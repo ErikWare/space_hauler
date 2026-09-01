@@ -68,7 +68,7 @@ Object.assign(GAME, {
             "station_N" drifting debris 500–800u around station N
             "hotspot_N" action-hotspot cluster N (s.junkClusters)
             "fill"      anywhere on the map, clear of stations
-     Hauled junk respawns back into its own zone. */
+     Hauled junk is gone for good (consumeJunk). */
   junkZonePos(zone) {
     const s = this.state, cfg = CONFIG;
     let a, d, pos;

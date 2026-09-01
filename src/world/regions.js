@@ -25,15 +25,15 @@ Object.assign(GAME, {
   },
   regionGet(id) { return this.state.regionById ? this.state.regionById.get(id) || null : null; },
   regionLabel(region) { return region ? "R-" + region.id : "—"; },
-  // faction territory: the system divides like a PIE — each faction owns a
-  // 120° wedge from the sun to the rim (Vex 0–120° · Krag 120–240° · Nox
-  // 240–360°). game/regions.js subdivides the wedges into the political
-  // sub-regions; the sector grid and outpost seeding inherit these wedges.
-  // (CONFIG.factionZones remains only for the legacy planet faction tags.)
+  // Faction ownership: nearest station within CONFIG.factionClaimR, else pirate.
   factionForPos(x, y) {
-    let a = Math.atan2(y, x) * 180 / Math.PI;
-    if (a < 0) a += 360;
-    return a < 120 ? "vex" : a < 240 ? "krag" : "nox";
+    if (typeof claimFactionAt === "function") return claimFactionAt(x, y);
+    return "pirate";
+  },
+  spawnFactionAt(x, y) {
+    if (typeof spawnFactionAt === "function") return spawnFactionAt(x, y);
+    const f = this.factionForPos(x, y);
+    return (f && f !== "pirate") ? f : "nox";
   },
 
   // Which anchors intersect a region (drives its guaranteed field type[s]).
@@ -87,6 +87,7 @@ Object.assign(GAME, {
   // planets / moons / enemy bases / nebulas exist (anchors need them).
   seedRegions() {
     const s = this.state, C = CONFIG, size = C.sectorSize;
+    if (typeof stampStationTerritories === "function") stampStationTerritories();
     const N = Math.ceil(C.WORLD_RADIUS / size), GW = 2 * N + 1;
     s.regionGrid = { size, N, GW };
     s.regions = []; s.regionById = new Map();
@@ -96,12 +97,19 @@ Object.assign(GAME, {
       if (dist > C.WORLD_RADIUS) continue;   // cell center outside the disc
       const faction = this.factionForPos(cx, cy);
       const region = { id: (row + N) * GW + (col + N), col, row, cx, cy, dist,
-        faction, owner: faction, outpostId: null,
+        faction, owner: faction === "pirate" ? "pirate" : faction, outpostId: null, politicalId: null,
         fields: [], resources: [], event: null, name: null, tier: 1, visited: false, static: false };
       s.regions.push(region);
       s.regionById.set(region.id, region);
     }
     for (const region of s.regions) this.populateRegion(region);
+    this.rebuildPoliticalGeometry();
+  },
+  rebuildPoliticalGeometry() {
+    const s = this.state;
+    if (!s || !s.regions) return;
+    if (typeof rebuildPoliticalNeighbors === "function")
+      rebuildPoliticalNeighbors(s.regions, (col, row) => this.regionByColRow(col, row));
   },
 
   // ---- Region Event Manager ------------------------------------------------

@@ -160,7 +160,10 @@ Object.assign(GAME, {
     const defs = CONFIG.solarPlanets, planets = [];
     for (let i = 0; i < defs.length; i++) {
       const def = defs[i];
-      const angle = (i / defs.length) * TAU + rnd() * 0.5 - 0.25;
+      // Authored angleDeg clusters factions; tiny jitter so the ring never looks ruled.
+      const angle = def.angleDeg != null
+        ? def.angleDeg * Math.PI / 180 + (rnd() * 0.10 - 0.05)
+        : (i / defs.length) * TAU + rnd() * 0.5 - 0.25;
       const x = Math.cos(angle) * def.orbit;
       const y = Math.sin(angle) * def.orbit;
       const dotN = CONFIG.planetRingDotsMin + ((rnd() * (CONFIG.planetRingDotsMax - CONFIG.planetRingDotsMin)) | 0);

@@ -13,13 +13,18 @@ const PLANET = (() => {
   // Engine handle (loaded before this file by build.py). Local alias for speed.
   const CWE = (typeof ClayWorldEngine !== "undefined") ? ClayWorldEngine : null;
   const ENGINE_LAYOUT_V = (CWE && CWE.LAYOUT_V) || 8;
+  // PNG pack off — procedural iso clay + emoji placeholders only.
+  const SURFACE_ART = false;
   // ── constants ───────────────────────────────────────────────────────────────
   // 96×72 (was 80×60): +44% land — room to build and farm between the port and
   // town, and space for the terrain to roll. NOTE: pre-existing saves keep
   // their positions (all old coords remain in-bounds) but their worlds regen
   // with the new dimensions, so terrain around saved structures may shift.
   const MAP_W = 96, MAP_H = 72;
-  const PLAYER_SPEED = 5.5;
+  // Explore pace (Pokémon overworld): walk around things, camera tight on the
+  // explorer. 5.5 tiles/s at z=0.9 was a god-sim plow.
+  const PLAYER_SPEED = 3.15;
+  const ZOOM_MIN = 1.28, ZOOM_MAX = 2.45, ZOOM_DEFAULT = 1.82;
   const INTERACT_R   = 2.4;
   const SHIP_R       = 3.5;
   const NODE_RESPAWN = 90;      // seconds before a harvested node regrows
@@ -64,10 +69,12 @@ const PLANET = (() => {
   };
 
   // ── camera ──────────────────────────────────────────────────────────────────
-  let _cam       = { x: 0, y: 0, z: 0.9, init: false };
-  let _zoomTgt   = 0.9;
+  let _cam       = { x: 0, y: 0, z: ZOOM_DEFAULT, init: false };
+  let _zoomTgt   = ZOOM_DEFAULT;
   let _camActive = false;
   let _frame     = 0;   // time accumulator for animated effects
+  let _stepAcc   = 0;   // footstep / grass-rustle cadence
+  let _walkCycle = 0;   // distance walked (tiles) — drives the explorer stride
 
   // ── world cache (regenerated from seed each session) ────────────────────────
   let _worldCache = null;
@@ -174,6 +181,10 @@ const PLANET = (() => {
   function isoWorld(tx, ty)     { return { x: (tx - ty) * ISO_HW, y: (tx + ty) * ISO_HH }; }
   function isoScreen(wx, wy, W, H) { return { x: (wx - _cam.x)*_cam.z + W/2, y: (wy - _cam.y)*_cam.z + H/2 }; }
   function tileScreen(tx, ty, W, H) { const {x,y} = isoWorld(tx,ty); return isoScreen(x, y, W, H); }
+  // Sprite feet sit on the visible top-face of the iso diamond (south of
+  // center). Anchoring at the diamond centroid printed a grid of floating
+  // props; the south tip buried them. Shared by deco, nodes, player.
+  function spriteFootY(sy, z) { return sy + ISO_HH * z * 0.58; }
 
   // ISO diamond (flat tile face)
   function flatTile(g, sx, sy, col, outline) {
@@ -205,7 +216,7 @@ const PLANET = (() => {
       g, sx, sy, z, ISO_HW, ISO_HH,
       col, ttype, tilled, crop, bio, tx, ty, elev,
       def: _pdef, frame: _frame,
-      ART: (typeof ART !== "undefined") ? ART : null,
+      ART: SURFACE_ART && typeof ART !== "undefined" ? ART : null,
     });
   }
   function drawDioramaCliff(g, sx, sy, z, col, ch, face, waterfall, lava) {
@@ -213,7 +224,7 @@ const PLANET = (() => {
     CWE.drawCliff({
       g, sx, sy, z, ISO_HW, ISO_HH, col, ch, face, waterfall, lava, frame: _frame,
       def: _pdef,
-      ART: (typeof ART !== "undefined") ? ART : null,
+      ART: SURFACE_ART && typeof ART !== "undefined" ? ART : null,
     });
   }
 
@@ -986,6 +997,26 @@ const PLANET = (() => {
       if (!ok(x,y)) continue;
       if (tiles[I(x,y)] === T_ROAD && y > ROAD_Y+1) { tiles[I(x,y)] = T_GRASS; elevA[I(x,y)] = 1; }
     }
+    // Walkable lane: a 2-wide spur from the pad column up to the eastbound road
+    // (farm tiles stay grass — this only paints north of the beds).
+    const spurX0 = HX + 2, spurX1 = HX + 3;
+    const spurY0 = Math.min(HY - 2, ROAD_Y), spurY1 = Math.max(HY - 2, ROAD_Y);
+    for (let y = spurY0; y <= spurY1; y++) {
+      if (y >= FARM_Y0 && y <= FARM_Y1) continue;
+      for (let x = spurX0; x <= spurX1; x++) {
+        if (!ok(x, y) || tiles[I(x, y)] === T_WATER) continue;
+        tiles[I(x, y)] = T_ROAD; elevA[I(x, y)] = 1;
+      }
+    }
+    const nearAnyRoad = (x, y, rad) => {
+      const r = Math.ceil(rad);
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        const tx = x + dx, ty = y + dy;
+        if (!ok(tx, ty)) continue;
+        if (tiles[I(tx, ty)] === T_ROAD && Math.hypot(dx, dy) <= rad) return true;
+      }
+      return false;
+    };
 
     // ─ 11. road tile colors + runway markings + perimeter trees + parking ──────
     // Assign road color in tileColors so markup overrides work through the renderer
@@ -1006,8 +1037,8 @@ const PLANET = (() => {
     }
     // Perimeter tree ring around city (top + bottom rows, spaced every 3 tiles)
     for (let tx = CX-2; tx <= CX+CW+2; tx += 3) {
-      addNode(tx, CY-1, 'tree');
-      addNode(tx, CY+CH+1, 'tree');
+      if (!nearAnyRoad(tx, CY-1, 1.2)) addNode(tx, CY-1, 'tree');
+      if (!nearAnyRoad(tx, CY+CH+1, 1.2)) addNode(tx, CY+CH+1, 'tree');
     }
     // Car spawn parking spot marker
     if (ok(CX+3, CY+CH+3)) tileColors[I(CX+3, CY+CH+3)] = '#C0A868';
@@ -1037,12 +1068,10 @@ const PLANET = (() => {
     // resource-node and emoji-prop tiles. One deco per tile, with sub-tile
     // jitter + size jitter so the meadow never reads as a grid.
     const deco = [];
-    // Sprite carpet: on diorama + carpetAll, EVERY open grass tile gets a
-    // full-tile grass/flower prop so no bare ground diamonds show through.
-    // City apron / farm / pad stay clearer for readability.
+    // Clustered props with real clearings — a tuft on every tile printed a
+    // sprite grid. 4×4 meadow patches: some empty, some light, some thick.
     if (def.ground === 'clay' || def.ground === 'diorama') {
-      const carpetAll = diorama && (proc.carpetAll !== false);
-      const dense = diorama ? (proc.decoDense || 2.0) : 1.0;
+      const dense = diorama ? (proc.decoDense || 1.35) : 1.0;
       for (let y = 1; y < MAP_H-1; y++) for (let x = 1; x < MAP_W-1; x++) {
         if (tiles[I(x,y)] !== T_GRASS) continue;
         if (x >= CX-1 && x <= CX+CW+1 && y >= CY-1 && y <= CY+CH+1) continue;
@@ -1051,55 +1080,39 @@ const PLANET = (() => {
         if (x >= FARM_X0 && x <= FARM_X1 && y >= FARM_Y0 && y <= FARM_Y1) continue;
         if (nodeSet.has(`${x},${y}`)) continue;
         if (props.some(p => p.x===x && p.y===y)) continue;
-        const bio = biomeA[I(x,y)];
+        const patch = hash2(((x / 4) | 0) * 19 + 3, ((y / 4) | 0) * 23 + 7);
+        if (patch < 0.30) continue;   // designed clearing
         const h1 = hash2(x*13, y*7), h2 = hash2(x*29+5, y*17+3);
+        const thick = patch > 0.62 ? 0.72 : 0.38;
+        if (h1 > thick * dense) continue;
+        const bio = biomeA[I(x,y)];
         let key = null;
         const nearWater = [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) =>
           ok(x+dx,y+dy) && tiles[I(x+dx,y+dy)]===T_WATER);
 
-        if (carpetAll) {
-          if (isMoon) {
-            // Lunar dust & rock only — no vegetation carpet
-            if (nearWater) key = h2 < 0.5 ? 'stone_mossy' : 'pebble_cluster';
-            else if (h1 < 0.22) key = 'pebble_cluster';
-            else if (h1 < 0.38) key = 'stone_mossy';
-            else if (h1 < 0.48) key = h2 < 0.5 ? 'stump_small' : 'bush_round'; // debris
-            else key = h2 < 0.5 ? 'grass_tuft_a' : 'grass_tuft_b'; // dust ridges
-          } else if (nearWater) key = h2 < 0.55 ? 'reed_clump' : 'grass_tuft_a';
-          else if (bio === B_JUNGLE) key = h2 < 0.4 ? 'bush_round' : (h2 < 0.7 ? 'grass_tuft_a' : 'grass_tuft_b');
-          else if (bio === B_DESERT) key = h2 < 0.35 ? 'pebble_cluster' : (h2 < 0.55 ? 'stone_mossy' : 'grass_tuft_b');
-          else if (bio === B_MOUNTAIN) key = h2 < 0.45 ? 'stone_mossy' : (h2 < 0.7 ? 'pebble_cluster' : 'grass_tuft_b');
-          else {
-            if (h1 < 0.18) key = h2 < 0.5 ? 'flower_white' : 'flower_pink';
-            else if (h1 < 0.28) key = 'bush_round';
-            else if (h1 < 0.34) key = h2 < 0.5 ? 'pebble_cluster' : 'stump_small';
-            else key = h2 < 0.5 ? 'grass_tuft_a' : 'grass_tuft_b';
-          }
-        } else {
-          if (nearWater) { if (h1 < 0.30 * dense) key = 'reed_clump'; }
-          else if (bio === B_GRASS) {
-            if      (h1 < 0.16 * dense) key = h2 < 0.5 ? 'grass_tuft_a' : 'grass_tuft_b';
-            else if (h1 < 0.21 * dense) key = h2 < 0.5 ? 'flower_white' : 'flower_pink';
-            else if (h1 < 0.24 * dense) key = h2 < 0.5 ? 'pebble_cluster' : 'stone_mossy';
-            else if (h1 < 0.25 * dense) key = h2 < 0.5 ? 'bush_round' : 'stump_small';
-          } else if (bio === B_JUNGLE) {
-            if (h1 < 0.18 * dense) key = h2 < 0.5 ? 'grass_tuft_a' : 'bush_round';
-          } else if (bio === B_DESERT) {
-            if (h1 < 0.08 * dense) key = 'pebble_cluster';
-          } else {
-            if (h1 < 0.07 * dense) key = h2 < 0.5 ? 'stone_mossy' : 'pebble_cluster';
-          }
+        if (isMoon) {
+          if (nearWater) key = h2 < 0.5 ? 'stone_mossy' : 'pebble_cluster';
+          else if (h1 < 0.45) key = 'pebble_cluster';
+          else if (h1 < 0.75) key = 'stone_mossy';
+          else key = 'stump_small';
+        } else if (nearWater) key = h2 < 0.55 ? 'reed_clump' : 'grass_tuft_a';
+        else if (bio === B_JUNGLE) key = h2 < 0.4 ? 'bush_round' : (h2 < 0.7 ? 'grass_tuft_a' : 'grass_tuft_b');
+        else if (bio === B_DESERT) key = h2 < 0.4 ? 'pebble_cluster' : (h2 < 0.7 ? 'stone_mossy' : 'grass_tuft_b');
+        else if (bio === B_MOUNTAIN) key = h2 < 0.5 ? 'stone_mossy' : (h2 < 0.8 ? 'pebble_cluster' : 'grass_tuft_b');
+        else {
+          if (h2 < 0.16) key = h1 < 0.5 ? 'flower_white' : 'flower_pink';
+          else if (h2 < 0.28) key = 'bush_round';
+          else if (h2 < 0.38) key = h1 < 0.5 ? 'pebble_cluster' : 'stump_small';
+          else key = h1 < 0.5 ? 'grass_tuft_a' : 'grass_tuft_b';
         }
         if (key) {
-          const full = diorama && proc.decoFullTile &&
-            (key.startsWith('grass') || key.startsWith('flower') || key === 'reed_clump' || key === 'bush_round');
           deco.push({
             x, y, key,
-            ox: full ? 0 : (hash2(x*3+1, y*5+2) - 0.5) * 0.25,
-            oy: full ? 0 : (hash2(x*7+3, y*3+1) - 0.5) * 0.25,
+            ox: (hash2(x*3+1, y*5+2) - 0.5) * 0.38,
+            oy: (hash2(x*7+3, y*3+1) - 0.5) * 0.28,
             s: diorama && CWE ? CWE.decoSize(x, y, proc)
                : (0.85 + hash2(x*11+7, y*13+5) * 0.30),
-            fullTile: !!full,
+            fullTile: false,
             flip: CWE ? CWE.decoFlip(x, y, proc) : (hash2(x, y) > 0.5),
           });
         }
@@ -1122,6 +1135,7 @@ const PLANET = (() => {
       if (Math.hypot(x - HX, y - HY) < 14 + rad) return false;
       if (x >= CX - 2 - rad && x <= CX + CW + 2 + rad &&
           y >= CY - 2 - rad && y <= CY + CH + 2 + rad) return false;
+      if (nearAnyRoad(x, y, rad + 2)) return false;
       for (const L of landmarks) {
         if (Math.hypot(L.x - x, L.y - y) < minSep + (L.w || 4) * 0.35) return false;
       }
@@ -1233,6 +1247,7 @@ const PLANET = (() => {
         if (inFarm(x, y)) continue;
         if (Math.hypot(x - HX, y - HY) < 12) continue;
         if (x >= CX - 2 && x <= CX + CW + 2 && y >= CY - 2 && y <= CY + CH + 2) continue;
+        if (nearAnyRoad(x, y, 2.4)) continue;
         if (nodeOn(x, y)) continue;
         if (features.some(F => Math.hypot(F.x - x, F.y - y) < 2.5)) continue;
         // Prefer cliff facing that matches local elevation drop (looks correct)
@@ -1256,8 +1271,9 @@ const PLANET = (() => {
         const sizeMul = isCliff ? (1.1 + rnd() * 0.6)
           : isRock ? (0.9 + rnd() * 0.8)
           : (0.7 + rnd() * 0.5);
-        // Hard-body radius (tile units) — cliffs/rocks block, plants don't
-        const r = isCliff ? (1.4 + sizeMul * 0.5) : isRock ? (0.9 + sizeMul * 0.4) : 0;
+        // Hard-body radius (tile units) — cliffs/rocks block, plants don't.
+        // Keep cores small vs the sprite so you walk around, not into invisible walls.
+        const r = isCliff ? (0.85 + sizeMul * 0.22) : isRock ? (0.50 + sizeMul * 0.18) : 0;
         features.push({
           x, y, key, sizeMul, r,
           collide: r > 0.4,
@@ -1338,6 +1354,45 @@ const PLANET = (() => {
       }
     }
 
+    // ─ 18. Lane + homestead carve — strip blockers off the walk the player
+    // actually uses (pad, farm, painted road). Wilderness keeps its maze.
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const n = nodes[i];
+      if (n.x < HX - 2) continue; // keep the west starter grove
+      if (inFarm(n.x, n.y) || nearAnyRoad(n.x, n.y, 1.35) || Math.hypot(n.x - HX, n.y - HY) < 8)
+        clearNodeAt(n.x, n.y);
+    }
+    for (let i = features.length - 1; i >= 0; i--) {
+      const F = features[i];
+      if (!F.collide) continue;
+      if (inFarm(F.x | 0, F.y | 0) || nearAnyRoad(F.x, F.y, (F.r || 1) + 0.9)
+          || Math.hypot(F.x - HX, F.y - HY) < 12) {
+        features.splice(i, 1);
+      }
+    }
+    if (!features.some(F => (F.key || '').startsWith('cliff_'))) {
+      const spots = [[8, 8], [MAP_W - 10, 10], [8, MAP_H - 12], [MAP_W - 12, MAP_H - 14]];
+      for (const [x, y] of spots) {
+        if (!ok(x, y) || !isL(x, y) || inFarm(x, y) || nearAnyRoad(x, y, 3)) continue;
+        if (Math.hypot(x - HX, y - HY) < 16) continue;
+        features.push({ x, y, key: 'cliff_s', sizeMul: 1.1, r: 0.9, collide: true, angle: 's' });
+        if (features.filter(F => (F.key || '').startsWith('cliff_')).length >= 2) break;
+      }
+    }
+    for (const L of landmarks) {
+      if (!L.collide) continue;
+      const hw = Math.ceil((L.w || 4) * 0.55), hh = Math.ceil((L.h || L.w || 4) * 0.55);
+      let hitsLane = false;
+      for (let dy = -hh; dy <= hh && !hitsLane; dy++)
+        for (let dx = -hw; dx <= hw && !hitsLane; dx++) {
+          const tx = (L.x | 0) + dx, ty = (L.y | 0) + dy;
+          if (!ok(tx, ty)) continue;
+          if (tiles[I(tx, ty)] !== T_ROAD && !inFarm(tx, ty)) continue;
+          if (CWE && CWE.landmarkBlocks(L, tx + 0.5, ty + 0.5)) hitsLane = true;
+        }
+      if (hitsLane) L.collide = false;
+    }
+
     return {
       tiles, biomeA, elevA, tileColors, nodes, cityBuildings, npcCars, npcPeds, props, deco, def,
       landmarks, landscapes, features, plates,
@@ -1358,23 +1413,148 @@ const PLANET = (() => {
     return _worldCache;
   }
 
-  // ── collision: water + multi-tile landmark massifs + oriented features ─────
-  function blocked(px, py, world) {
+  // ── collision: water + massifs + trees/rocks/buildings. Berries & grass stay
+  // walkable (tall-grass rustle). You go AROUND things, not through them.
+  function blocked(px, py, world, prog) {
     const tx = Math.floor(px), ty = Math.floor(py);
     if (tx < 0||tx >= MAP_W||ty < 0||ty >= MAP_H) return true;
     if (world.tiles[ty*MAP_W + tx] === T_WATER) return true;
-    // Multi-tile mountain / mesa ranges (elliptical footprint)
     for (const L of (world.landmarks || [])) {
       if (!L.collide) continue;
       if (CWE && CWE.landmarkBlocks(L, px, py)) return true;
       if (!CWE && Math.hypot(px - L.x, py - L.y) < (L.r || 1.2)) return true;
     }
-    // Oriented feature hard-bodies (cliffs / boulders) — circle approx
     for (const F of (world.features || [])) {
       if (!F.collide || !(F.r > 0)) continue;
       if (Math.hypot(px - F.x, py - F.y) < F.r) return true;
     }
+    if (prog) {
+      for (const n of (world.nodes || [])) {
+        if (prog.harvested && prog.harvested[n.id]) continue;
+        if (n.type === "berry") continue;   // tall grass — walk through
+        // Trunk/core only — canopy is visual. 0.62 made adjacent trees a wall.
+        const r = n.type === "tree" ? 0.26 : 0.24;
+        if (Math.hypot(px - n.x, py - n.y) < r) return true;
+      }
+      // Stardew occupancy: one tile per building. Radius collision on hw
+      // welded adjacent houses into a wall. Gates and street tiles stay open.
+      const occ = (bx, by, type) => {
+        if (type === 'city_gate') return false;
+        const btx = Math.floor(bx), bty = Math.floor(by);
+        if (btx < 0 || bty < 0 || btx >= MAP_W || bty >= MAP_H) return false;
+        if (world.tiles[bty * MAP_W + btx] === T_ROAD) return false;
+        return Math.floor(px) === btx && Math.floor(py) === bty;
+      };
+      for (const b of (world.cityBuildings || [])) {
+        if (occ(b.x, b.y, b.type)) return true;
+      }
+      for (const b of (prog.buildings || [])) {
+        if (occ(b.x, b.y, b.type)) return true;
+      }
+    }
+    // Pedestrians are crowd dressing — they must not pin the explorer.
     return false;
+  }
+  function inTallGrass(px, py, world) {
+    const tx = Math.floor(px), ty = Math.floor(py);
+    if (tx < 0 || tx >= MAP_W || ty < 0 || ty >= MAP_H) return false;
+    return world.tiles[ty * MAP_W + tx] === T_GRASS;
+  }
+
+  // 4-neighbor A* on walkable tiles. Goal may be blocked (a tree to harvest);
+  // we still path to it and stop on the last walkable cell.
+  function findWalkPath(sx, sy, gx, gy, world, prog) {
+    const s0 = Math.max(1, Math.min(MAP_W - 2, Math.floor(sx)));
+    const s1 = Math.max(1, Math.min(MAP_H - 2, Math.floor(sy)));
+    const g0 = Math.max(1, Math.min(MAP_W - 2, Math.floor(gx)));
+    const g1 = Math.max(1, Math.min(MAP_H - 2, Math.floor(gy)));
+    const idx = (x, y) => y * MAP_W + x;
+    const walkable = (x, y) => {
+      if (x === g0 && y === g1) return true;
+      return !blocked(x + 0.5, y + 0.5, world, prog);
+    };
+    if (!walkable(s0, s1) && !(s0 === g0 && s1 === g1)) {
+      // start is jammed — search a free neighbor to begin
+      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]) {
+        if (walkable(s0 + dx, s1 + dy)) return findWalkPath(s0 + dx + 0.5, s1 + dy + 0.5, gx, gy, world, prog);
+      }
+    }
+    const came = new Int32Array(MAP_W * MAP_H).fill(-1);
+    const gScore = new Float32Array(MAP_W * MAP_H).fill(1e9);
+    const open = [];
+    const heur = (x, y) => Math.abs(x - g0) + Math.abs(y - g1);
+    gScore[idx(s0, s1)] = 0;
+    open.push({ x: s0, y: s1, f: heur(s0, s1) });
+    let found = false;
+    let iters = 0;
+    const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
+    while (open.length && iters++ < 5000) {
+      let bi = 0;
+      for (let i = 1; i < open.length; i++) if (open[i].f < open[bi].f) bi = i;
+      const cur = open.splice(bi, 1)[0];
+      if (cur.x === g0 && cur.y === g1) { found = true; break; }
+      const ck = idx(cur.x, cur.y);
+      for (const [dx, dy] of DIRS) {
+        const nx = cur.x + dx, ny = cur.y + dy;
+        if (nx < 1 || ny < 1 || nx >= MAP_W - 1 || ny >= MAP_H - 1) continue;
+        if (!walkable(nx, ny)) continue;
+        const nk = idx(nx, ny);
+        const ng = gScore[ck] + 1;
+        if (ng >= gScore[nk]) continue;
+        came[nk] = ck;
+        gScore[nk] = ng;
+        open.push({ x: nx, y: ny, f: ng + heur(nx, ny) });
+      }
+    }
+    if (!found) {
+      // closest reachable to goal
+      let best = -1, bestD = 1e9;
+      for (let i = 0; i < gScore.length; i++) {
+        if (gScore[i] >= 1e8) continue;
+        const x = i % MAP_W, y = (i / MAP_W) | 0;
+        const d = Math.abs(x - g0) + Math.abs(y - g1);
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      if (best < 0) return null;
+      const path = [];
+      let k = best;
+      const seen = new Set();
+      while (k >= 0 && !seen.has(k)) {
+        seen.add(k);
+        path.push({ x: (k % MAP_W) + 0.5, y: ((k / MAP_W) | 0) + 0.5 });
+        k = came[k];
+      }
+      path.reverse();
+      return path.length ? path : null;
+    }
+    const path = [];
+    let k = idx(g0, g1);
+    const seen = new Set();
+    while (k >= 0 && !seen.has(k)) {
+      seen.add(k);
+      path.push({ x: (k % MAP_W) + 0.5, y: ((k / MAP_W) | 0) + 0.5 });
+      k = came[k];
+    }
+    path.reverse();
+    // last point is the actual tap (so we arrive at the sprite, not tile center)
+    if (path.length) path[path.length - 1] = { x: gx, y: gy };
+    return path;
+  }
+
+  function unstuckPush(prog, world) {
+    if (!blocked(prog.px, prog.py, world, prog)) return;
+    const cx = prog.px, cy = prog.py;
+    for (const r of [0.4, 0.8, 1.2, 1.8]) {
+      for (let a = 0; a < 8; a++) {
+        const nx = cx + Math.cos(a * Math.PI / 4) * r;
+        const ny = cy + Math.sin(a * Math.PI / 4) * r;
+        if (!blocked(nx, ny, world, prog)) {
+          prog.px = Math.max(1.5, Math.min(MAP_W - 2.5, nx));
+          prog.py = Math.max(1.5, Math.min(MAP_H - 2.5, ny));
+          return;
+        }
+      }
+    }
   }
 
   // ── progress state ──────────────────────────────────────────────────────────
@@ -1528,13 +1708,13 @@ const PLANET = (() => {
       landmarks:['mountain','mesa','ridge','boulder'], landmarkN:5,
       landmarkEmoji:{ mountain:'⛰️', mesa:'🪨', ridge:'⛰️', boulder:'🪨' },
       proc:{
-        seamlessSprite:true, carpetAll:true, groundOverlap:1.4, groundJitter:true,
-        decoDense:2.0, decoFullTile:true, decoTileFill:1.0, decoMirror:true,
-        decoSizeMin:0.45, decoSizeMax:0.72, decoHeroChance:0.16,
-        elevDramatic:true, fleckGrass:false, landscapeN:3,
+        seamlessSprite:true, carpetAll:true, groundOverlap:1.88, groundJitter:false,
+        decoDense:1.15, decoFullTile:true, decoTileFill:1.0, decoMirror:true,
+        decoSizeMin:0.40, decoSizeMax:0.62, decoHeroChance:0.10,
+        elevDramatic:true, fleckGrass:false, landscapeN:3, featureN:18,
         landmarkClusterMin:2, landmarkClusterMax:4,
-        // Trees: modest vs player (~34px); rocks keep engine defaults
-        treeScale:[0.95, 1.45], treeGiantChance:0.05, treeGiantScale:[1.6, 2.0],
+        // Explorer is the subject; trees 2–3× player, not half the screen
+        nodeBaseTree:58, treeScale:[0.70, 1.05], treeGiantChance:0.02, treeGiantScale:[1.20, 1.45],
       },
     },
     vesper: {
@@ -1888,10 +2068,10 @@ const PLANET = (() => {
       const w = base*z*s;
       nodeShadow(g, sx, sy, w, z);
       const set = _pdef.nodeset;
-      if (ART.drawProp(g, 'node_'+set+'_'+key, sx+shk, sy+2*z, w, 256)) return;
-      if (set !== 'mira' && ART.drawProp(g, 'node_mira_'+key, sx+shk, sy+2*z, w, 256)) return;
+      if (SURFACE_ART && ART.drawProp(g, 'node_'+set+'_'+key, sx+shk, spriteFootY(sy, z), w, 256)) return;
+      if (set !== 'mira' && SURFACE_ART && ART.drawProp(g, 'node_mira_'+key, sx+shk, spriteFootY(sy, z), w, 256)) return;
     }
-    if (USE_EMOJI) { drawEmoji(g, (_pdef.flora&&_pdef.flora[bio])||TREE_EMOJI[bio]||'🌳', sx, sy, 42*z*s, shk); return; }
+    if (USE_EMOJI) { drawEmoji(g, (_pdef.flora&&_pdef.flora[bio])||TREE_EMOJI[bio]||'🌳', sx, spriteFootY(sy, z), 42*z*s, shk); return; }
     const tH = 11*z, tW = 5*z;
     // shadow
     g.save(); g.globalAlpha=0.16; g.fillStyle=C.ink;
@@ -1940,8 +2120,8 @@ const PLANET = (() => {
       const w = base*z*s;
       nodeShadow(g, sx, sy, w, z);
       const set = _pdef.nodeset;
-      if (ART.drawProp(g, 'node_'+set+'_'+key, sx+shk, sy+2*z, w, 256)) return;
-      if (set !== 'mira' && ART.drawProp(g, 'node_mira_'+key, sx+shk, sy+2*z, w, 256)) return;
+      if (SURFACE_ART && ART.drawProp(g, 'node_'+set+'_'+key, sx+shk, spriteFootY(sy, z), w, 256)) return;
+      if (set !== 'mira' && SURFACE_ART && ART.drawProp(g, 'node_mira_'+key, sx+shk, spriteFootY(sy, z), w, 256)) return;
     }
     if (USE_EMOJI) { drawEmoji(g, _pdef.rock||'🪨', sx, sy, 22*z*s, shk); return; }
     const rs = 8*z*s;
@@ -1963,9 +2143,9 @@ const PLANET = (() => {
       const w = base*z*s;
       nodeShadow(g, sx, sy, w, z);
       const set = _pdef.nodeset;
-      if (ART.drawProp(g, 'node_'+set+'_'+bkey, sx+shk, sy+2*z, w, 256)) return;
-      if (set !== 'mira' && ART.drawProp(g, 'node_mira_'+bkey, sx+shk, sy+2*z, w, 256)) return;
-      if (ART.drawProp(g, 'node_mira_berry_bush', sx+shk, sy+2*z, w, 256)) return;
+      if (SURFACE_ART && ART.drawProp(g, 'node_'+set+'_'+bkey, sx+shk, spriteFootY(sy, z), w, 256)) return;
+      if (set !== 'mira' && SURFACE_ART && ART.drawProp(g, 'node_mira_'+bkey, sx+shk, spriteFootY(sy, z), w, 256)) return;
+      if (SURFACE_ART && ART.drawProp(g, 'node_mira_berry_bush', sx+shk, spriteFootY(sy, z), w, 256)) return;
     }
     if (USE_EMOJI) { drawEmoji(g, _pdef.berry||BERRY_EMOJI[bio]||'🫐', sx, sy, 20*z*s, shk); return; }
     // bush base
@@ -2151,31 +2331,17 @@ const PLANET = (() => {
              || BTYPES[0];
     const _nm = (showName===false) ? '' : def.name;
 
-    // Soft ground contact shadow — D2/AoE buildings sit ON the ground, not float
-    {
-      const _gs0 = BLDG_SCALE[type] || 1.1;
-      const shw = ISO_HW * z * (def.hw || 0.85) * _gs0 * 0.95;
-      const shh = ISO_HH * z * (def.hw || 0.85) * _gs0 * 0.55;
-      g.save();
-      g.globalAlpha = (_pdef && _pdef.worldType === 'moon') ? 0.38 : 0.26;
-      g.fillStyle = '#0A0A10';
-      g.beginPath();
-      g.ellipse(sx, sy + 2 * z, shw, shh, 0, 0, Math.PI * 2);
-      g.fill();
-      g.restore();
-    }
-
-    // ── Sprite-first: cute 3D PNG art when the Mira building pack covers this
-    //    type. Every procedural branch below stays as the fallback (headless,
-    //    art still loading, or a type the pack doesn't have).
+    // ── Sprite-first: cute 3D PNG art. Foot-anchor on the iso south face so
+    //    the building sits ON the tile (no hover, no detached shadow).
     {
       const _gs = BLDG_SCALE[type] || 1.1;
       const phw = ISO_HW*z*def.hw*_gs, phh = ISO_HH*z*def.hw*0.5;
-      const artH = ART.drawMiraBldg(g, type, sx, sy, phw, phh, (def.bh+30)*z*1.35*_gs, _pdef.bldgset);
+      const footY = spriteFootY(sy, z);
+      const artH = SURFACE_ART ? ART.drawMiraBldg(g, type, sx, footY, phw, phh, (def.bh+26)*z*1.15*_gs, _pdef.bldgset) : 0;
       if (artH) {
         if (_nm && z > 0.55) {
           g.fillStyle=C.ink; g.font=`bold ${Math.max(7,10*z)|0}px sans-serif`; g.textAlign='center';
-          g.fillText(_nm, sx, sy+phh-artH-5*z);
+          g.fillText(_nm, sx, footY-artH-4*z);
         }
         return;
       }
@@ -3030,32 +3196,54 @@ const PLANET = (() => {
   }
 
   // pDir: 0=S (camera), 1=W, 2=E, 3=N  — matches movement assignment
-  function drawPlayer(g, sx, sy, z, pDir, moving) {
+  function drawPlayer(g, sx, sy, z, pDir, moving, inGrass) {
     const dirKey = ({ 0: 's', 1: 'w', 2: 'e', 3: 'n' })[pDir|0] || 's';
-    // Walk cycle when moving; idle frame 0 when still
-    const frame = moving ? ((_frame * 8) | 0) % 4 : 0;
+    // 8-frame stride (~12 fps at walk speed). Missing in-betweens fall back
+    // to the nearest authored pose so the clock still holds.
+    const nFr = 8;
+    const frame = moving ? ((_walkCycle / 0.26) | 0) % nFr : 0;
     const key = 'player_explorer_' + dirKey + '_' + frame;
-    const im = (typeof ART !== 'undefined' && ART.get) ? ART.get(key) : null;
+    let im = (SURFACE_ART && typeof ART !== 'undefined' && ART.get) ? ART.get(key) : null;
+    if ((!im || !im.naturalWidth) && SURFACE_ART && typeof ART !== 'undefined' && ART.get) {
+      const fb = [0, 1, 1, 2, 2, 3, 3, 0][frame] || 0;
+      im = ART.get('player_explorer_' + dirKey + '_' + fb);
+    }
 
     // Locator ring + shadow (always)
     const ringPulse = (_frame * 0.9) % 1;
     g.save();
     g.globalAlpha = 0.40 * (1 - ringPulse);
     g.strokeStyle = '#FFFFFF'; g.lineWidth = Math.max(1, 2 * z);
+    const footY = spriteFootY(sy, z);
     g.beginPath();
-    g.ellipse(sx, sy + 2 * z, (10 + ringPulse * 10) * z, (5 + ringPulse * 5) * z, 0, 0, Math.PI * 2);
+    g.ellipse(sx, footY, (10 + ringPulse * 10) * z, (5 + ringPulse * 5) * z, 0, 0, Math.PI * 2);
     g.stroke();
     g.globalAlpha = 0.55; g.strokeStyle = '#FFF4CC';
-    g.beginPath(); g.ellipse(sx, sy + 2 * z, 10 * z, 5 * z, 0, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.ellipse(sx, footY, 10 * z, 5 * z, 0, 0, Math.PI * 2); g.stroke();
     g.restore();
     g.save(); g.globalAlpha = 0.22; g.fillStyle = '#2a2a1a';
-    g.beginPath(); g.ellipse(sx + 1 * z, sy + 2 * z, 10 * z, 4.5 * z, 0, 0, Math.PI * 2); g.fill(); g.restore();
+    g.beginPath(); g.ellipse(sx + 1 * z, footY, 10 * z, 4.5 * z, 0, 0, Math.PI * 2); g.fill(); g.restore();
+    // Tall-grass rustle at the explorer's feet (Pokémon route feel)
+    if (moving && inGrass) {
+      const rustle = 0.35 + 0.45 * Math.abs(Math.sin(_frame * 11));
+      g.save();
+      g.globalAlpha = rustle * 0.55;
+      g.strokeStyle = '#5a9a3a'; g.lineWidth = Math.max(1, 1.4 * z);
+      for (const dx of [-7, -2, 4]) {
+        const sway = Math.sin(_frame * 14 + dx) * 2.2 * z;
+        g.beginPath();
+        g.moveTo(sx + dx * z, footY + 2 * z);
+        g.lineTo(sx + dx * z + sway, footY - 8 * z);
+        g.stroke();
+      }
+      g.restore();
+    }
 
     if (im && im.naturalWidth) {
-      // Bottom-center anchor on tile; height scales with zoom
-      const h = 34 * z, w = h * (im.naturalWidth / im.naturalHeight);
-      const bob = moving ? Math.sin(_frame * 10) * 0.8 * z : Math.sin(_frame * 2.2) * 0.6 * z;
-      g.drawImage(im, sx - w / 2, sy - h + bob + 2 * z, w, h);
+      // Bottom-center anchor; explorer is the subject (trees scale around this)
+      const h = 54 * z, w = h * (im.naturalWidth / im.naturalHeight);
+      const bob = moving ? Math.sin(_walkCycle / 0.28 * Math.PI) * 0.55 * z : Math.sin(_frame * 2.2) * 0.35 * z;
+      g.drawImage(im, sx - w / 2, footY - h + bob, w, h);
     } else {
       // Procedural fallback (headless / art still loading)
       const bob = Math.sin(_frame * 2.6) * 1.6 * z;
@@ -3068,7 +3256,7 @@ const PLANET = (() => {
 
     // Gold chevron marker above head
     const markBob = Math.sin(_frame * 3.0) * 2 * z;
-    const markY = sy - 36 * z + markBob;
+    const markY = spriteFootY(sy, z) - 56 * z + markBob;
     const cw = 5 * z, chH = 5 * z;
     g.save();
     g.globalAlpha = 0.92;
@@ -3104,13 +3292,42 @@ const PLANET = (() => {
     g.restore();
   }
 
-  // Active player hull on the apron — ALWAYS draws a solid iso lander (never depends
-  // on beauty/hero PNGs). Space beauty shots are side-view hero art and look wrong
-  // (or vanish) on the 2.5:1 pad; procedural clay matches the surface language.
+  // Active player hull on the apron. Prefer the top-down flight sprite so the
+  // ship on the pad is the same craft you fly; iso lander is the fallback.
   function drawPlayerShip(g, sx, sy, z, s) {
     const hullKey = (s && s.ships && s.activeShipId != null)
       ? ((s.ships.find(sh => sh.id === s.activeShipId) || {}).hullKey || 'vulture')
       : 'vulture';
+    const footY = spriteFootY(sy, z);
+    const im = (SURFACE_ART && typeof ART !== 'undefined' && ART.get)
+      ? (ART.get('ship_' + hullKey) || ART.get('ship_vulture'))
+      : null;
+    if (im && im.naturalWidth) {
+      const h = 70 * z;
+      const w = h * (im.naturalWidth / Math.max(1, im.naturalHeight));
+      g.save(); g.globalAlpha = 0.28; g.fillStyle = '#101018';
+      g.beginPath(); g.ellipse(sx, footY, w * 0.38, ISO_HH * z * 0.85, 0, 0, Math.PI * 2); g.fill();
+      g.restore();
+      g.imageSmoothingEnabled = true;
+      g.drawImage(im, sx - w / 2, footY - h, w, h);
+      const label = (typeof CONFIG !== 'undefined' && CONFIG.hulls && CONFIG.hulls[hullKey])
+        ? CONFIG.hulls[hullKey].name : hullKey;
+      g.save();
+      g.font = `bold ${Math.max(9, 10 * z) | 0}px monospace`;
+      g.textAlign = 'center'; g.textBaseline = 'top';
+      g.fillStyle = 'rgba(8,12,20,0.82)';
+      const tw = g.measureText(label).width + 10 * z;
+      g.fillRect(sx - tw / 2, footY + 4 * z, tw, 13 * z);
+      g.fillStyle = '#9fd8ff';
+      g.fillText(label, sx, footY + 5 * z);
+      g.restore();
+      g.save();
+      g.globalAlpha = 0.22 + 0.12 * Math.sin(_frame * 1.6);
+      g.fillStyle = '#FF9A3C';
+      g.beginPath(); g.ellipse(sx, footY + 2 * z, ISO_HW * z * 0.28, ISO_HH * z * 0.22, 0, 0, Math.PI * 2); g.fill();
+      g.restore();
+      return;
+    }
     // Slightly larger than a tile so the lander reads at default zoom
     const hw = ISO_HW * z * 1.15, hh = ISO_HH * z * 1.15;
     const topC = C.shipTop || '#C8D0DC', sideC = C.shipSide || '#7A8494', dkC = C.shipDk || '#3A4050';
@@ -3315,8 +3532,8 @@ const PLANET = (() => {
         const d = deco[fb.deco];
         const e = elevA[d.y*MAP_W+d.x] || 0;
         const pw = (DECO_W[d.key] || 16) * d.s * z0;
-        ART.drawProp(b, 'prop_' + set + '_' + d.key,
-          BX(d.x,d.y) + d.ox*ISO_HW*z0, BY(d.x,d.y,e) + 2*z0 + d.oy*ISO_HH*z0, pw);
+        SURFACE_ART && ART.drawProp(b, 'prop_' + set + '_' + d.key,
+          BX(d.x,d.y) + d.ox*ISO_HW*z0, spriteFootY(BY(d.x,d.y,e), z0) + d.oy*ISO_HH*z0, pw);
       }
       if (fb.deco >= deco.length) fb.done = true;
     }
@@ -3336,11 +3553,12 @@ const PLANET = (() => {
     const lsy = lsy0 - le;
     const tiles = Math.max(L.w || 4, L.h || 4);
     const sm = L.sizeMul || 1;
-    const lh = tiles * ISO_HW * z * 0.72 * sm;
+    // Cap so a 8-tile range is a hill, not a screen-filling wall.
+    const lh = Math.min(92 * z, tiles * ISO_HH * z * 2.15 * sm) * (soft ? 1.15 : 1);
     const pack = _pdef.propset || 'mira';
     // Prefer oriented feature art (peak / cliff_*) when present
     let lim = null;
-    if (typeof ART !== 'undefined' && ART.get) {
+    if (SURFACE_ART && typeof ART !== 'undefined' && ART.get) {
       if (L.feat) lim = ART.get('feat_' + pack + '_' + L.feat);
       if (!lim && L.key === 'mountain') lim = ART.get('feat_' + pack + '_peak');
       if (!lim && L.key === 'volcano') lim = ART.get('feat_' + pack + '_peak') || ART.get('landmark_' + pack + '_volcano');
@@ -3359,7 +3577,7 @@ const PLANET = (() => {
         g.fill(); g.restore();
       }
       g.imageSmoothingEnabled = true;
-      g.drawImage(lim, lsx - lw / 2, lsy - lh + 6 * z, lw, lh);
+      g.drawImage(lim, lsx - lw / 2, spriteFootY(lsy, z) - lh, lw, lh);
     } else if (CWE) {
       CWE.drawLandmarkMass({
         g, sx: lsx, sy: lsy, z, ISO_HW, ISO_HH, L,
@@ -3382,7 +3600,7 @@ const PLANET = (() => {
     const { x: sx, y: sy0 } = tileScreen(P.x + 0.5, P.y + 0.5, W, H);
     const e = (elevA[I(Math.max(0, Math.min(MAP_W - 1, P.x | 0)), Math.max(0, Math.min(MAP_H - 1, P.y | 0)))] || 0) * CLIFF_PX * z;
     const sy = sy0 - e;
-    const im = (typeof ART !== 'undefined' && ART.get) ? ART.get(P.key) : null;
+    const im = (SURFACE_ART && typeof ART !== 'undefined' && ART.get) ? ART.get(P.key) : null;
     const sm = P.sizeMul || 1;
     const tiles = P.w || 4;
     const hPx = tiles * ISO_HW * z * 0.55 * sm;
@@ -3406,7 +3624,7 @@ const PLANET = (() => {
     const sy = sy0 - e;
     const pack = _pdef.propset || 'mira';
     const key = 'feat_' + pack + '_' + F.key;
-    const im = (typeof ART !== 'undefined' && ART.get) ? ART.get(key) : null;
+    const im = (SURFACE_ART && typeof ART !== 'undefined' && ART.get) ? ART.get(key) : null;
     const sm = F.sizeMul || 1;
     // Size: cliffs/peaks large; plants mid so player still reads
     const isBig = F.key.startsWith('cliff') || F.key === 'peak' || F.key === 'outcrop';
@@ -3421,7 +3639,7 @@ const PLANET = (() => {
         g.fill(); g.restore();
       }
       g.imageSmoothingEnabled = true;
-      g.drawImage(im, sx - wPx / 2, sy - hPx + 4 * z, wPx, hPx);
+      g.drawImage(im, sx - wPx / 2, spriteFootY(sy, z) - hPx, wPx, hPx);
     } else {
       // fallback: emoji / box
       drawEmoji(g, F.key.startsWith('plant') ? '🌿' : '🪨', sx, sy, hPx * 0.7);
@@ -3435,10 +3653,11 @@ const PLANET = (() => {
     const I = (x,y) => y*MAP_W+x;
     _pdef = world.def || PLANET_DEFS.mira;   // planet skin for flora/rock/glint lookups
 
-    // camera clamp
-    const pW = isoWorld(prog.px, prog.py);
-    _cam.x += (pW.x - _cam.x) * 0.12;
-    _cam.y += (pW.y - _cam.y) * 0.12;
+    // Camera is dt-smoothed in tick(); snap here if draw wins the first frame.
+    if (!_cam.init) {
+      const pW0 = isoWorld(prog.px, prog.py);
+      _cam.x = pW0.x; _cam.y = pW0.y; _cam.init = true;
+    }
 
     // viewport tile range
     const margin = Math.ceil(20 / _cam.z) + 2;
@@ -3457,6 +3676,17 @@ const PLANET = (() => {
     }
     const buildAtPos = {};
     for (const b of prog.buildings) buildAtPos[`${Math.floor(b.x)},${Math.floor(b.y)}`] = b;
+    let ghostBuild = null;
+    if (prog.tool === 'build' && prog.selBuildKey) {
+      if (prog.moveTarget && prog.moveTarget.action === 'build')
+        ghostBuild = { x: Math.round(prog.moveTarget.x), y: Math.round(prog.moveTarget.y), type: prog.selBuildKey };
+      else {
+        const d = prog.pDir | 0;
+        const gx = Math.round(prog.px) + (d === 2 ? 1 : d === 1 ? -1 : 0);
+        const gy = Math.round(prog.py) + (d === 0 ? 1 : d === 3 ? -1 : 0);
+        ghostBuild = { x: gx, y: gy, type: prog.selBuildKey };
+      }
+    }
     // city pre-built structures
     const cityBuildAtPos = {};
     for (const b of (cityBuildings||[])) cityBuildAtPos[`${b.x},${b.y}`] = b;
@@ -3803,12 +4033,12 @@ const PLANET = (() => {
             const pw = (CWE && _diorama)
               ? CWE.decoDisplayW(d.key, d.s, ISO_HW, proc) * z
               : (DECO_W[d.key] || 16) * d.s * z;
-            const ox = d.fullTile ? 0 : d.ox * ISO_HW * z;
-            const oy = d.fullTile ? 2 * z : (2 * z + d.oy * ISO_HH * z);
+            const ox = (d.ox || 0) * ISO_HW * z;
+            const oy = (d.oy || 0) * ISO_HH * z;
             const flip = d.flip != null ? d.flip
               : (CWE ? CWE.decoFlip(d.x, d.y, proc) : false);
-            ART.drawProp(g, 'prop_'+(_pdef.propset||'mira')+'_'+d.key,
-              sx + ox, sy + oy, pw, 220, flip);
+            SURFACE_ART && ART.drawProp(g, 'prop_'+(_pdef.propset||'mira')+'_'+d.key,
+              sx + ox, spriteFootY(sy, z) + oy, pw, 220, flip);
           }
         }
 
@@ -3832,6 +4062,11 @@ const PLANET = (() => {
 
         // player-placed building (with level pips)
         if (buildAtPos[key]) drawBuilding(g, sx, sy, buildAtPos[key].type, z, false, buildAtPos[key].level);
+        else if (ghostBuild && ghostBuild.x === tx && ghostBuild.y === ty) {
+          g.save(); g.globalAlpha = 0.42;
+          drawBuilding(g, sx, sy, ghostBuild.type, z, false, 1);
+          g.restore();
+        }
 
         // city pre-built structure
         if (cityBuildAtPos[key]) {
@@ -3952,7 +4187,7 @@ const PLANET = (() => {
           const { x:psx, y:psy0 } = tileScreen(prog.px, prog.py, W, H);
           const pe = (elevA[I(Math.floor(prog.px), Math.floor(prog.py))] || 0)*CLIFF_PX*_cam.z;
           const moving = !!(prog.moveTarget) || Math.hypot(input.ax||0, input.ay||0) > 0.15;
-          drawPlayer(g, psx, psy0-pe, z, prog.pDir||0, moving);
+          drawPlayer(g, psx, psy0-pe, z, prog.pDir||0, moving, inTallGrass(prog.px, prog.py, world));
         }
       }
     }
@@ -4060,6 +4295,8 @@ const PLANET = (() => {
   // biome pill (row 1 left) and the jobs chip (row 1 right). Shared by drawHUD
   // and hitUI so the drawn box and the tap box can never drift apart.
   function saveBtnRect(W) { return { x: (W || CONFIG.W) - 66, y: 52, w: 56, h: 28 }; }
+  // Lander bunk — sleep without hiking to the hotel (homestead loop).
+  function restBtnRect(W) { return { x: (W || CONFIG.W) - 66, y: 86, w: 56, h: 28 }; }
 
   function drawHUD(g, W, H, prog, world, s) {
     // resource bar (top-left) — cyberpunk dark panel
@@ -4086,24 +4323,34 @@ const PLANET = (() => {
     g.beginPath(); if (g.roundRect) g.roundRect(sb.x,sb.y,sb.w,sb.h,4); else g.rect(sb.x,sb.y,sb.w,sb.h); g.stroke();
     g.fillStyle='#7bd88f'; g.font='bold 9px monospace'; g.textAlign='center';
     g.fillText('SAVE', sb.x+sb.w/2, sb.y+18);
+    const rb = restBtnRect(W);
+    g.fillStyle='rgba(2,4,16,0.88)';
+    g.beginPath(); if (g.roundRect) g.roundRect(rb.x,rb.y,rb.w,rb.h,4); else g.rect(rb.x,rb.y,rb.w,rb.h); g.fill();
+    g.strokeStyle='rgba(168,136,255,0.5)'; g.lineWidth=0.8;
+    g.beginPath(); if (g.roundRect) g.roundRect(rb.x,rb.y,rb.w,rb.h,4); else g.rect(rb.x,rb.y,rb.w,rb.h); g.stroke();
+    g.fillStyle='#d8c8ff'; g.font='bold 9px monospace'; g.textAlign='center';
+    g.fillText('REST', rb.x+rb.w/2, rb.y+18);
     g.textAlign='left';
 
-    // Homestead / city wayfinding (when world has farm rect)
+    // Homestead / city wayfinding sits UNDER the season panel (y=52), not on it.
     if (s && world && world.farm && world.HX != null) {
+      const panH = _festival.active ? 46 : 32;
+      const fy = 52 + panH + 6;
       const dxF = ((world.farm.x0 + world.farm.x1) / 2) - prog.px;
       const dyF = ((world.farm.y0 + world.farm.y1) / 2) - prog.py;
       const dF = Math.hypot(dxF, dyF);
-      const dxC = (world.CX + 11) - prog.px, dyC = (world.CY + 11) - prog.py;
-      const dC = Math.hypot(dxC, dyC);
-      g.fillStyle = 'rgba(2,4,16,0.82)';
-      g.beginPath(); if (g.roundRect) g.roundRect(10, 52, 168, 28, 4); else g.rect(10, 52, 168, 28); g.fill();
-      g.fillStyle = '#9fd36a'; g.font = 'bold 8px monospace'; g.textAlign = 'left';
-      let hallU = dC;
-      if (world.plaza) {
-        const dxH = world.plaza.x - prog.px, dyH = world.plaza.y - prog.py;
-        hallU = Math.hypot(dxH, dyH);
+      let ripeN = 0, growN = 0;
+      for (const ck of Object.keys(prog.crops || {})) {
+        const c = prog.crops[ck], def = SEED_BY[c.type];
+        if (def && c.stage >= def.grow) ripeN++; else growN++;
       }
-      g.fillText(`🌾 plots ${dF < 3 ? 'HERE' : Math.round(dF) + 'u'}  ·  🏛 hall ${Math.round(hallU)}u`, 18, 70);
+      g.fillStyle = 'rgba(2,4,16,0.82)';
+      g.beginPath(); if (g.roundRect) g.roundRect(10, fy, 210, 28, 4); else g.rect(10, fy, 210, 28); g.fill();
+      g.fillStyle = ripeN ? '#a0ffa0' : '#9fd36a'; g.font = 'bold 8px monospace'; g.textAlign = 'left';
+      const farmTxt = ripeN || growN
+        ? `🌾 ${ripeN} ripe · ${growN} grow` + (dF >= 3 ? ` · ${Math.round(dF)}u` : '')
+        : `🌾 plots ${dF < 3 ? 'HERE' : Math.round(dF) + 'u'}`;
+      g.fillText(farmTxt, 18, fy + 18);
     }
 
     // Active City Hall quests chip (top-right)
@@ -4381,7 +4628,8 @@ const PLANET = (() => {
     // Rover hints take high priority (when in car, always show drive controls)
     if (prog.inCar) return "Arrow keys: drive  •  E or tap EXIT below to park";
     if (prog.car && Math.hypot(prog.px-prog.car.x, prog.py-prog.car.y) < 2) return "Press E to get in the Rover";
-    if (Math.hypot(prog.px-shipX, prog.py-shipY) < SHIP_R) return "E: Launch back to space";
+    if (Math.hypot(prog.px-shipX, prog.py-shipY) < SHIP_R)
+      return "E: Launch to space  ·  REST: bunk overnight (crops grow)";
     // the three interactive city buildings
     for (const b of (cityBuildings||[])) {
       const d = Math.hypot(prog.px-b.x, prog.py-b.y);
@@ -4398,6 +4646,13 @@ const PLANET = (() => {
         if (b.type==="shelter") return "Tap the Shelter — stores · transfer to ship · sleep";
       }
     }
+    for (const ck of Object.keys(prog.crops || {})) {
+      const [cx, cy] = ck.split(',').map(Number);
+      if (Math.hypot(prog.px - cx, prog.py - cy) >= INTERACT_R) continue;
+      const c = prog.crops[ck], def = SEED_BY[c.type];
+      if (def && c.stage >= def.grow) return `E: Harvest ${def.name} ${def.emoji} (ripe)`;
+      return `${def ? def.name : 'Crop'} growing ${c.stage}/${def ? def.grow : '?'} — REST to finish`;
+    }
     for (const n of world.nodes) {
       if (prog.harvested[n.id]) continue;
       if (Math.hypot(prog.px-n.x, prog.py-n.y) < INTERACT_R) {
@@ -4407,11 +4662,11 @@ const PLANET = (() => {
         return `E: Harvest ${res}${bonus}`;
       }
     }
-    if (prog.tool==='till')  return "TILL: tap grass to prepare soil";
-    if (prog.tool==='plant') return `PLANT ${SEED_BY[prog.selSeed]?.emoji||''}: tap tilled soil (pick a seed below)`;
-    if (prog.tool==='water') return "WATER: tap a crop to water · tap water/well to refill can";
-    if (prog.tool==='build') return prog.selBuildKey ? `BUILD: tap a spot to place ${BT_BY[prog.selBuildKey]?.name}` : "BUILD: pick a building below · tap yours to destroy";
-    return "Tap to walk · tap to harvest/use · use the tools below";
+    if (prog.tool==='till')  return "TILL: hoe a grass patch, then Plant";
+    if (prog.tool==='plant') return `PLANT ${SEED_BY[prog.selSeed]?.emoji||''}: tap a tilled bed (hoe first)`;
+    if (prog.tool==='water') return "WATER: tap a crop (splashes neighbors) · refill at water/well";
+    if (prog.tool==='build') return prog.selBuildKey ? `BUILD: tap homestead grass to place ${BT_BY[prog.selBuildKey]?.name}` : "BUILD: pick a building below · tap yours to destroy";
+    return "Till the beds by the pad · tap to harvest · walk the road to town";
   }
 
   // ════════════════════════════════════════════════════════════════════════════
@@ -4652,6 +4907,7 @@ const PLANET = (() => {
     const ui = computeUI(s, prog, pKey, W, H);
 
     if (inRect(saveBtnRect(W))){ GAME.saveAtBerth(); return true; }
+    if (inRect(restBtnRect(W))){ landerRest(s, prog); return true; }
 
     // Sawmill / Quarry upgrade menu eats all taps while open
     if (prog._bldgOpen){
@@ -5150,6 +5406,43 @@ const PLANET = (() => {
     sfx('buy');
   }
 
+  function waterOneCrop(prog, c) {
+    if (!c || c.watered || prog.water.fill <= 0) return false;
+    prog.water.fill--;
+    c.watered = true;
+    c.bonus = true;
+    const def = SEED_BY[c.type];
+    if (def && !c.dayBoost && c.stage < def.grow) {
+      c.stage = Math.min(def.grow, c.stage + 1);
+      c.dayBoost = true;
+    }
+    return true;
+  }
+
+  function harvestRipeCrop(prog, bestK) {
+    const c = prog.crops[bestK], def = SEED_BY[c && c.type];
+    if (!c || !def) return false;
+    if (c.stage < def.grow) {
+      toast(`${def.name} ${def.emoji} still growing (${c.stage}/${def.grow}) — REST in the lander to grow`, '#888');
+      return false;
+    }
+    const amt = def.yield + (c.bonus ? 1 : 0);
+    prog.inv[c.type] = (prog.inv[c.type] || 0) + amt;
+    delete prog.crops[bestK];   // soil stays tilled — replant without re-tilling
+    toast(`Harvested ${amt} ${def.name} ${def.emoji} — bed ready to replant`, '#a0ffa0');
+    sfx('drop');
+    return true;
+  }
+
+  function landerRest(s, prog) {
+    ensureShipState(s);
+    prog.harvested = {}; prog.cooldowns = {};
+    const r = advanceSleep(prog, s);
+    toast(`Bunked in the lander — ${r.season} (sleep ${r.sleep}/${SLEEPS_PER_SEASON}), ${r.weather}. Crops grew.`, '#d8c8ff', 2.8);
+    sfx('buy');
+    return r;
+  }
+
   // Execute a tool action once the player has walked to the target tile.
   function doToolAction(prog, world, act, tx, ty, s){
     const key = `${tx},${ty}`;
@@ -5159,8 +5452,8 @@ const PLANET = (() => {
       prog.tilled[key]=true; toast('Tilled soil — ready to plant', '#C89060'); sfx('drop');
     } else if (act==='plant'){
       ensureShipState(s);
-      if (!prog.tilled[key]){ toast('Till the soil first', '#ff9a3c'); return; }
       if (prog.crops[key]){ toast('Something already growing here', '#888'); return; }
+      if (!prog.tilled[key]){ toast('Hoe the soil first (Till tool)', '#ff9a3c'); return; }
       const sk = prog.selSeed, sdef = SEED_BY[sk];
       const pKey = s.currentPlanetName || 'mira';
       // crops only grow on their HOME soil — that's what makes exports valuable
@@ -5169,24 +5462,27 @@ const PLANET = (() => {
       }
       if ((s.seedBag[sk]||0)<=0){ toast(`No ${sdef?.name||'seed'} seeds — buy some at the Trade Guild`, '#ff9a3c'); return; }
       s.seedBag[sk]--; prog.crops[key]={ type:sk, stage:0, watered:false };
-      toast(`Planted ${sdef.name} — sleep to grow`, '#80ff80'); sfx('drop');
+      toast(`Planted ${sdef.name} — water, then REST in the lander`, '#80ff80'); sfx('drop');
     } else if (act==='water'){
       const c = prog.crops[key];
       if (!c){ toast('No crop here to water', '#888'); return; }
       if (c.watered){ toast('Already watered', '#888'); return; }
       if (prog.water.fill<=0){ toast('Watering can empty — refill at water or a Well', '#ff9a3c'); return; }
-      prog.water.fill--; c.watered=true; c.bonus=true;   // watered = faster growth + bigger harvest
-      // Day boost: first water also pushes +1 growth stage so farms feel responsive
-      const def = SEED_BY[c.type];
-      if (def && !c.dayBoost && c.stage < def.grow) {
-        c.stage = Math.min(def.grow, c.stage + 1);
-        c.dayBoost = true;
-        toast(c.stage >= def.grow
-          ? 'Watered — ripe! Harvest when ready'
-          : `Watered — grew to stage ${c.stage}/${def.grow} (+sleep bonus pending)`, '#3ec6ff');
-      } else {
-        toast('Watered — grows faster on sleep & yields +1', '#3ec6ff');
+      waterOneCrop(prog, c);
+      // Splash adjacent beds (same can) so a row doesn't take six trips
+      let extra = 0;
+      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        if (prog.water.fill <= 0) break;
+        const nk = `${tx+dx},${ty+dy}`;
+        const nc = prog.crops[nk];
+        if (nc && !nc.watered && waterOneCrop(prog, nc)) extra++;
       }
+      const def = SEED_BY[c.type];
+      const ripe = def && c.stage >= def.grow;
+      toast(ripe
+        ? (extra ? `Watered ${1+extra} beds — ripe! Harvest` : 'Watered — ripe! Harvest when ready')
+        : (extra ? `Watered ${1+extra} beds — REST in the lander to finish` : `Watered — grew to stage ${c.stage}/${def?def.grow:'?'}. REST to finish`),
+        '#3ec6ff');
       sfx('drop');
     } else if (act==='refill'){
       prog.water.fill = prog.water.max; toast('Filled the watering can', '#3ec6ff'); sfx('buy');
@@ -5212,10 +5508,19 @@ const PLANET = (() => {
     toast(`Demolished ${def.name} — recovered ${msg.join(', ')||'nothing'}`, '#ffcf5a'); sfx('drop');
   }
 
+  function inHomesteadLot(world, tx, ty){
+    const f = world && world.farm;
+    if (!f) return false;
+    return tx >= f.x0 - 3 && tx <= f.x1 + 6 && ty >= f.y0 - 4 && ty <= f.y1 + 3;
+  }
+
   function placeBuilding(prog, world, tx, ty){
     const k = prog.selBuildKey; if (!k) return;
     const def = BT_BY[k];
     if (hasBuilding(prog, k)){ toast(`You already have a ${def.name} (one of each)`, '#ff9a3c'); return; }
+    if (!inHomesteadLot(world, tx, ty)){ toast('Build on the homestead by the pad', '#ff9a3c'); return; }
+    if (world.tiles[ty * MAP_W + tx] === T_ROAD){ toast("Can't build on the road", '#ff9a3c'); return; }
+    if (Math.hypot(tx - world.HX, ty - world.HY) < 3.2){ toast("That's the landing pad", '#ff9a3c'); return; }
     if (!tileFree(prog, world, tx, ty) || prog.tilled[`${tx},${ty}`]){ toast("Can't build there", '#ff9a3c'); return; }
     if (!canAfford(prog.inv, def.cost)){ toast('Need: '+costStr(def.cost), '#ff9a3c'); return; }
     payCost(prog.inv, def.cost);
@@ -5228,7 +5533,7 @@ const PLANET = (() => {
   if (typeof window !== "undefined" && !HEADLESS) {
     window.addEventListener("wheel", e => {
       if (!_camActive) return; e.preventDefault();
-      _zoomTgt = Math.max(0.38, Math.min(2.6, _zoomTgt + (e.deltaY>0?-0.09:0.09)));
+      _zoomTgt = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, _zoomTgt + (e.deltaY>0?-0.07:0.07)));
     }, { passive:false });
     let _pd0=0, _pz0=1;
     window.addEventListener("touchstart", e => {
@@ -5239,7 +5544,7 @@ const PLANET = (() => {
     window.addEventListener("touchmove", e => {
       if (!_camActive||e.touches.length!==2||!_pd0) return;
       const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY);
-      _zoomTgt=Math.max(0.38,Math.min(2.6,_pz0*(d/_pd0)));
+      _zoomTgt=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,_pz0*(d/_pd0)));
     }, { passive:true });
   }
 
@@ -5265,7 +5570,11 @@ const PLANET = (() => {
     // Read-only accessor for the generated world — playtest/debug harnesses use
     // this for state-level asserts (tiles/buildings/elev) when pixels can't be
     // trusted (see the automated-pane rasterizer gotcha).
-    _debugWorld() { return _worldCache; },
+    _debugWorld() {
+      if (typeof MIRA_WORLD !== "undefined" && MIRA_WORLD.active && MIRA_WORLD.active())
+        return MIRA_WORLD._debugWorld();
+      return _worldCache;
+    },
     _debugCam() { return { z: _cam.z, tgt: _zoomTgt, x: _cam.x, y: _cam.y }; },
 
     // Headless farm → sleep → trade → quest smoke test
@@ -5296,50 +5605,11 @@ const PLANET = (() => {
         check(PLANET_DEFS.selene.ground === "diorama", "selene diorama ground");
         check(PLANET_DEFS.selene.parentPlanet === "mira", "selene orbits mira");
 
-        this.land(s, "mira");
-        check(s.onPlanet === true, "land mira");
-        check(s.currentPlanetName === "mira", "planet key");
-        const prog = s.planetProgress.mira;
-        check(!!prog, "progress created");
-        check(prog._welcomed === true, "first-land welcome");
-        check((s.seedBag.carrot || 0) >= 2, "starter seeds granted");
-        check((prog.layoutV | 0) >= ENGINE_LAYOUT_V, "layoutV engine-locked");
-        const world = this._debugWorld();
-        check(!!world && world.HX != null, "world gen");
-        check(!!world.farm, "farm rect on world");
-        // Variable node scales present (engine quality bar)
-        if (world && world.nodes && world.nodes.length) {
-          const scales = world.nodes.map(n => n.scale || 1);
-          const lo = Math.min(...scales), hi = Math.max(...scales);
-          check(hi > lo + 0.15, "node scale variety");
-        }
-        // Multi-tile collidable mountain ranges
-        if (world && world.landmarks && world.landmarks.length) {
-          const big = world.landmarks.filter(L => (L.w || 0) >= 6);
-          check(big.length >= 1, "has multi-tile landmarks (≥6 tiles)");
-          const L0 = big[0] || world.landmarks[0];
-          check(L0.collide === true, "landmark collides");
-          check(CWE.landmarkBlocks(L0, L0.x, L0.y) === true, "blocks center of massif");
-          check(CWE.landmarkBlocks(L0, L0.x + 50, L0.y + 50) === false, "clear far from massif");
-        }
-        check(world && world.landscapes && world.landscapes.length >= 1, "vista landscapes present");
-        // Sprite carpet: most open grass should have deco props
-        if (world && world.deco) {
-          check(world.deco.length > 500, "dense deco carpet got " + world.deco.length);
-          const full = world.deco.filter(d => d.fullTile).length;
-          check(full > 300, "full-tile props got " + full);
-        }
-        check(PLANET_DEFS.mira.proc.seamlessSprite === true, "mira seamlessSprite");
-        // Oriented feature packs (cliffs at 4 angles)
-        if (world && world.features) {
-          check(world.features.length >= 8, "features placed got " + world.features.length);
-          const cliffs = world.features.filter(F => (F.key || "").startsWith("cliff_"));
-          check(cliffs.length >= 1, "oriented cliffs present");
-          const angles = new Set(cliffs.map(F => F.angle).filter(Boolean));
-          check(angles.size >= 1, "cliff angles tagged");
-        }
-
-        // Selene moon-base surface smoke
+        if (typeof MIRA_WORLD !== "undefined" && MIRA_WORLD.selfTest) {
+          const mf = MIRA_WORLD.selfTest();
+          for (const f of mf) fails.push(f);
+        } else check(false, "MIRA_WORLD missing");
+        // Selene moon-base surface smoke (clay planet_surface path)
         s.onPlanet = false;
         this.land(s, "selene");
         check(s.onPlanet === true, "land selene");
@@ -5353,73 +5623,6 @@ const PLANET = (() => {
         check(hotTypes.has("city_market") || hotTypes.has("city_hall") || hotTypes.has("hangar"),
           "selene has port/city structures");
         s.onPlanet = false;
-        if (world.farm) {
-          const f = world.farm;
-          const farmNodes = (world.nodes || []).filter(n =>
-            n.x >= f.x0 && n.x <= f.x1 && n.y >= f.y0 && n.y <= f.y1);
-          check(farmNodes.length === 0, "no resource nodes in farm belt");
-          let grass = 0, water = 0;
-          for (let y = f.y0; y <= f.y1; y++) for (let x = f.x0; x <= f.x1; x++) {
-            const tt = world.tiles[y * MAP_W + x];
-            if (tt === T_GRASS) grass++;
-            if (tt === T_WATER) water++;
-          }
-          check(grass > 20, "farm belt mostly grass, grass=" + grass);
-          check(water === 0, "farm belt has no water");
-        }
-        const tilledN = Object.keys(prog.tilled || {}).length;
-        check(tilledN >= 4, "pre-tilled starter plots, got " + tilledN);
-        check(Array.isArray(world.landmarks) && world.landmarks.length >= 3,
-          "landmarks spawned, got " + ((world.landmarks && world.landmarks.length) || 0));
-        // free seeds, till+plant near pad
-        const tx = (world.HX + 2) | 0, ty = (world.HY + 2) | 0;
-        // force tilled/planted via direct state (tool path needs free tile)
-        prog.tilled[`${tx},${ty}`] = true;
-        prog.crops[`${tx},${ty}`] = { type: "carrot", stage: 0, watered: false };
-        prog.water = prog.water || { fill: 8, max: 8 };
-        prog.water.fill = 8;
-        // water day boost
-        doToolAction(prog, world, "water", tx, ty, s);
-        const c0 = prog.crops[`${tx},${ty}`];
-        check(c0 && c0.watered, "watered");
-        check(c0.stage >= 1, "dayBoost stage >= 1, got " + (c0 && c0.stage));
-        // sleep to ripen
-        advanceSleep(prog, s);
-        advanceSleep(prog, s);
-        check(prog.crops[`${tx},${ty}`].stage >= SEED_BY.carrot.grow, "ripe after sleep");
-        // harvest manually
-        const def = SEED_BY.carrot;
-        const yld = def.yield + (prog.crops[`${tx},${ty}`].bonus ? 1 : 0);
-        delete prog.crops[`${tx},${ty}`];
-        prog.inv.carrot = (prog.inv.carrot || 0) + yld;
-        check(prog.inv.carrot > 0, "harvest to inv");
-        // load ship
-        shelterTransact(s, prog, "mira", { kind: "crop", key: "carrot" });
-        check((s.planetCargo.carrot || 0) > 0, "cargo loaded");
-        // export sell on vesper
-        this.launch(s);
-        // force leave
-        s.onPlanet = false; s.currentPlanetName = null;
-        this.land(s, "vesper");
-        const pV = s.planetProgress.vesper;
-        const have = s.planetCargo.carrot;
-        marketTransact(s, pV, "vesper", {
-          tab: "sell", src: "cargo", key: "carrot", price: SEED_BY.carrot.sellEach * EXPORT_MULT, exp: true,
-        });
-        check((s.planetCargo.carrot || 0) === 0, "cargo sold");
-        check(s.credits > 200, "export credits earned");
-        // quests
-        this.land(s, "mira"); // re-land
-        const offers = genQuestOffers(s, "mira");
-        check(offers.length >= 3, "hall offers");
-        // barn income
-        const pM = s.planetProgress.mira;
-        pM.buildings = pM.buildings || [];
-        pM.buildings.push({ x: 10, y: 10, type: "barn", level: 0 });
-        const cr0 = s.credits;
-        advanceSleep(pM, s);
-        check(s.credits > cr0, "barn income on sleep");
-        s.onPlanet = false;
       } catch (e) {
         fails.push("FAIL: PLANET.selfTest threw: " + (e && e.message));
       }
@@ -5429,6 +5632,9 @@ const PLANET = (() => {
 
     land(s, planetName) {
       const pKey = toKey(planetName);
+      if (pKey === "mira" && typeof MIRA_WORLD !== "undefined" && MIRA_WORLD.land) {
+        return MIRA_WORLD.land(s);
+      }
       // Landable = has a PLANET_DEF (Mira, Vesper, Cinder, Dusk, Sorn).
       // Gas giants + Nox Prime stay blocked with their story stubs.
       if (!PLANET_DEFS[pKey]) {
@@ -5439,6 +5645,9 @@ const PLANET = (() => {
       }
       s.onPlanet = true;
       s.currentPlanetName = pKey;
+      const _landDef = PLANET_DEFS[pKey];
+      if (typeof ART !== "undefined" && ART.loadPack && _landDef)
+        ART.loadPack(_landDef.tileset || _landDef.propset || pKey);
       const prog = getProgress(s, pKey);
       // Layout version: bump when pad/city/slab rules change so existing saves
       // reseed once and pick up the fixed landing experience.
@@ -5446,6 +5655,8 @@ const PLANET = (() => {
       if ((prog.layoutV | 0) < ENGINE_LAYOUT_V) {
         prog.worldSeed = 1 + ((Math.random() * 0x7ffffffe) | 0);
         prog.layoutV = ENGINE_LAYOUT_V;
+        prog.tilled = {};
+        prog.crops = {};
         _worldCache = null;
         _farBake = null;
       }
@@ -5467,11 +5678,13 @@ const PLANET = (() => {
       if (!_pd.crops.includes(prog.selSeed)) prog.selSeed = _pd.crops[0];
       prog.fadeAlpha=1; prog.fadeDir=-1; prog.fadeMsg=planetDef(pKey).name+" Surface"; prog._launching=false;
       _cam.init = false;  // re-snap camera on entry
+      _zoomTgt = ZOOM_DEFAULT;      // tight explore cam (not a god pan)
       _camActive = false;
       // full repair + refuel on landing — breathable atmo, crew patches the ship
       if (s.hp) { s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax; }
       if (s.fuelMax) s.fuel = s.fuelMax;
-      // First visit: free native seeds + pre-tilled starter plots in the homestead
+      // First visit: a pocket of native seeds. The player hoes and plants —
+      // Stardew-style, nothing is pre-tilled or auto-planted.
       ensureShipState(s);
       if (!prog._welcomed) {
         prog._welcomed = true;
@@ -5479,25 +5692,17 @@ const PLANET = (() => {
         for (const sk of native) {
           if ((s.seedBag[sk] || 0) < 2) s.seedBag[sk] = (s.seedBag[sk] || 0) + 2;
         }
-        // Pre-till a small 3×2 bed near pad (farm belt center-ish)
-        const w0 = getWorld(prog.worldSeed, pKey);
-        const fx0 = (w0.farm ? w0.farm.x0 + 4 : (w0.HX || 14) + 2);
-        const fy0 = (w0.farm ? Math.floor((w0.farm.y0 + w0.farm.y1) / 2) : (w0.HY || 56) - 6);
-        for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 3; dx++) {
-          const tx = fx0 + dx, ty = fy0 + dy;
-          if (tileFree(prog, w0, tx, ty)) prog.tilled[`${tx},${ty}`] = true;
-        }
+        prog.tool = 'action';
         if (typeof toast === 'function') {
-          toast('◎ Homestead ready — tilled beds N of the pad. Seeds in your bag.', '#9fd36a', 3.5);
-          setTimeout(() => {
-            if (typeof toast === 'function')
-              toast('Plant → Water → Sleep at Shelter/Hotel → Harvest → load ship for export', '#57e6ff', 4);
-          }, 1200);
+          toast('Home. The soil north of the pad is yours to hoe.', '#9fd36a', 3.5);
         }
       }
     },
 
     launch(s) {
+      if ((s.currentPlanetName || "mira") === "mira" && typeof MIRA_WORLD !== "undefined" && MIRA_WORLD.launch) {
+        return MIRA_WORLD.launch(s);
+      }
       const prog = getProgress(s, s.currentPlanetName||"mira");
       if (prog._launching) return;
       prog._launching=true; prog.fadeAlpha=0; prog.fadeDir=1; prog.fadeMsg="Launching…";
@@ -5508,6 +5713,9 @@ const PLANET = (() => {
     // flagged so we auto-interact the instant the player arrives. This is the
     // primary mobile control: tap ground to walk, tap a building to go use it.
     tap(sx, sy, s) {
+      if ((s.currentPlanetName || "mira") === "mira" && typeof MIRA_WORLD !== "undefined" && MIRA_WORLD.tap) {
+        return MIRA_WORLD.tap(sx, sy, s);
+      }
       const pKey  = s.currentPlanetName||"mira";
       const prog  = getProgress(s, pKey);
       const world = getWorld(prog.worldSeed, pKey);
@@ -5642,6 +5850,9 @@ const PLANET = (() => {
     },
 
     tick(dt, s) {
+      if ((s.currentPlanetName || "mira") === "mira" && typeof MIRA_WORLD !== "undefined" && MIRA_WORLD.tick) {
+        return MIRA_WORLD.tick(dt, s);
+      }
       // NOTE: tick() is pure state mutation — no canvas calls.
       // getWorld() handles HEADLESS internally. Safe to run headlessly.
       const pKey = s.currentPlanetName||"mira";
@@ -5651,11 +5862,12 @@ const PLANET = (() => {
 
       // ── fade ────────────────────────────────────────────────────────────
       if (prog.fadeAlpha > 0 || prog.fadeDir !== 0) {
-        prog.fadeAlpha = Math.max(0, Math.min(1, prog.fadeAlpha + prog.fadeDir*dt*1.5));
+        prog.fadeAlpha = Math.max(0, Math.min(1, prog.fadeAlpha + prog.fadeDir*dt*2.4));
         if (prog.fadeDir < 0 && prog.fadeAlpha <= 0) prog.fadeDir = 0;
         if (prog.fadeDir > 0 && prog.fadeAlpha >= 1 && prog._launching) {
           prog.fadeDir=0; prog._launching=false; s.onPlanet=false;
           input.ax=input.ay=0; prog.moveTarget=null;   // don't leak walk intent into flight
+          if (typeof ART !== "undefined" && ART.dropSurfacePacks) ART.dropSurfacePacks();
           return;
         }
         input.dock=input.refuel=input.closeMenu=input.mapToggle=false; return;
@@ -5727,11 +5939,12 @@ const PLANET = (() => {
       let carSteer = manAx, carThrust = -manAy; // rover: steer / forward-thrust
       if (manual) {
         prog.moveTarget = null;               // any manual axis cancels auto-walk
+        prog.movePath = null; prog._pathKey = null;
       } else if (prog.moveTarget) {
         const tgt = prog.moveTarget;
         const dx = tgt.x - prog.px, dy = tgt.y - prog.py;
         const d  = Math.hypot(dx, dy);
-        const arriveR = prog.inCar ? 0.9 : 0.28;
+        const arriveR = prog.inCar ? 0.9 : (tgt.interact || tgt.action ? 1.05 : 0.32);
         if (d <= arriveR) {
           if (prog.inCar) { prog.car.vx *= 0.3; prog.car.vy *= 0.3; carThrust = 0; carSteer = 0; }
           else { walkAx = 0; walkAy = 0; }
@@ -5746,6 +5959,7 @@ const PLANET = (() => {
             }
           }
           prog.moveTarget = null;
+          prog.movePath = null; prog._pathKey = null;
         } else if (prog.inCar) {
           // steer the Rover toward the target, thrust forward
           const desired = Math.atan2(dy, dx);
@@ -5755,8 +5969,31 @@ const PLANET = (() => {
           carSteer  = Math.max(-1, Math.min(1, da * 2.5));
           carThrust = 1;
         } else {
-          // walk straight toward the target (normalized direction vector)
-          walkAx = dx / d; walkAy = dy / d;
+          const pathKey = tgt.x + ',' + tgt.y;
+          if (prog._pathKey !== pathKey) {
+            prog._pathKey = pathKey;
+            prog.movePath = findWalkPath(prog.px, prog.py, tgt.x, tgt.y, world, prog);
+          }
+          const path = prog.movePath;
+          if (path && path.length) {
+            const wp = path[0];
+            const pdx = wp.x - prog.px, pdy = wp.y - prog.py;
+            const pd = Math.hypot(pdx, pdy);
+            if (pd < 0.22) {
+              path.shift();
+              if (!path.length) { walkAx = dx / d; walkAy = dy / d; }
+              else {
+                const nwp = path[0];
+                const ndx = nwp.x - prog.px, ndy = nwp.y - prog.py;
+                const nd = Math.hypot(ndx, ndy) || 1;
+                walkAx = ndx / nd; walkAy = ndy / nd;
+              }
+            } else {
+              walkAx = pdx / pd; walkAy = pdy / pd;
+            }
+          } else {
+            walkAx = dx / d; walkAy = dy / d;
+          }
         }
       }
 
@@ -5797,11 +6034,8 @@ const PLANET = (() => {
 
         // 6. Move car (velocity is tiles/frame; scale by z60 → tiles/tick)
         const nx = car.x + car.vx*z60, ny = car.y + car.vy*z60;
-        const rx = Math.round(nx), ry = Math.round(ny);
-        const waterHit = rx>=0 && rx<MAP_W && ry>=0 && ry<MAP_H &&
-                         world.tiles[ry*MAP_W+rx] === T_WATER;
-        if (waterHit) {
-          car.vx *= -0.4; car.vy *= -0.4;          // bounce off water
+        if (blocked(nx, ny, world, prog)) {
+          car.vx *= -0.35; car.vy *= -0.35;          // bounce off trees / rock / water
         } else {
           car.x = Math.max(1, Math.min(MAP_W-2, nx));
           car.y = Math.max(1, Math.min(MAP_H-2, ny));
@@ -5815,12 +6049,26 @@ const PLANET = (() => {
           const len = Math.hypot(ax,ay)||1;
           const step = PLAYER_SPEED*dt;
           const mx = ax/len*step, my = ay/len*step;
+          const ox = prog.px, oy = prog.py;
           const nx = prog.px+mx, ny = prog.py+my;
-          if (!blocked(nx, prog.py, world)) prog.px = Math.max(1.5, Math.min(MAP_W-2.5, nx));
-          if (!blocked(prog.px, ny, world)) prog.py = Math.max(1.5, Math.min(MAP_H-2.5, ny));
+          const stuck = blocked(prog.px, prog.py, world, prog);
+          if (stuck || !blocked(nx, prog.py, world, prog))
+            prog.px = Math.max(1.5, Math.min(MAP_W-2.5, nx));
+          if (stuck || !blocked(prog.px, ny, world, prog))
+            prog.py = Math.max(1.5, Math.min(MAP_H-2.5, ny));
           if (Math.abs(ax)>Math.abs(ay)) prog.pDir=ax>0?2:1;
           else prog.pDir=ay>0?0:3;
-        }
+          _walkCycle += Math.hypot(prog.px - ox, prog.py - oy);
+          _stepAcc += dt;
+          if (_stepAcc > (inTallGrass(prog.px, prog.py, world) ? 0.22 : 0.32)) {
+            _stepAcc = 0;
+            const grass = inTallGrass(prog.px, prog.py, world);
+            const col = grass ? '#6aaa4a' : '#c8c0a8';
+            spawnParticle(prog.px, prog.py + 0.15, (Math.random()-0.5)*0.012, -0.008, 18, col, grass ? 1.3 : 0.8);
+            if (grass) spawnParticle(prog.px + 0.12, prog.py, (Math.random()-0.5)*0.01, -0.006, 14, '#8bc46a', 1.0);
+          }
+        } else { _stepAcc = 0; }
+        unstuckPush(prog, world);
       }
 
       // ── NPC city cars ────────────────────────────────────────────────────
@@ -5870,8 +6118,8 @@ const PLANET = (() => {
           // Exit: offset player 1 tile perpendicular to heading
           const hc = Math.cos(prog.car.heading), hs = Math.sin(prog.car.heading);
           let epx = prog.car.x - hs, epy = prog.car.y + hc;
-          if (blocked(epx, epy, world)) { epx = prog.car.x + hs; epy = prog.car.y - hc; }
-          if (blocked(epx, epy, world)) { epx = prog.car.x; epy = prog.car.y; }
+          if (blocked(epx, epy, world, prog)) { epx = prog.car.x + hs; epy = prog.car.y - hc; }
+          if (blocked(epx, epy, world, prog)) { epx = prog.car.x; epy = prog.car.y; }
           prog.px = Math.max(1.5, Math.min(MAP_W-2.5, epx));
           prog.py = Math.max(1.5, Math.min(MAP_H-2.5, epy));
           prog.car.vx = 0; prog.car.vy = 0;
@@ -5919,16 +6167,7 @@ const PLANET = (() => {
           }
           if (pb.type==='sawmill'||pb.type==='quarry'){ prog._bldgOpen = pb.type; sfx('buy'); }
         };
-        const harvestCrop = (bestK) => {
-          const c=prog.crops[bestK], def=SEED_BY[c.type];
-          if (c.stage>=def.grow){
-            const amt=def.yield + (c.bonus?1:0);
-            prog.inv[c.type]=(prog.inv[c.type]||0)+amt;
-            delete prog.crops[bestK]; delete prog.tilled[bestK];   // soil spent — re-till to replant
-            toast(`Harvested ${amt} ${def.name} ${def.emoji}`, '#a0ffa0'); sfx('drop'); return;
-          }
-          toast(`${def.name} ${def.emoji} still growing (${c.stage}/${def.grow}) — sleep to grow`, '#888');
-        };
+        const harvestCrop = (bestK) => { harvestRipeCrop(prog, bestK); };
         const hitNode = (best) => {
           const resK = resOf(best.type);
           // one tap = one hit. Init the hit counter on the first swing.
@@ -6053,7 +6292,7 @@ const PLANET = (() => {
       if (input.closeMenu) input.closeMenu=false;
 
       // ── camera ───────────────────────────────────────────────────────────
-      _zoomTgt=Math.max(0.38,Math.min(2.6,_zoomTgt));
+      _zoomTgt=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,_zoomTgt));
       // SNAP when close: an asymptotic lerp never exactly converges, which left
       // _cam.z jittering by float-epsilons forever — and anything keyed on "zoom
       // changed" (the terrain tile cache) rebuilt EVERY FRAME. That was the
@@ -6062,6 +6301,20 @@ const PLANET = (() => {
       else _cam.z += (_zoomTgt-_cam.z)*Math.min(1,dt*8);
       if (!_cam.init) {
         const {x,y}=isoWorld(prog.px,prog.py); _cam.x=x; _cam.y=y; _cam.init=true;
+      } else {
+        let cxT = prog.px, cyT = prog.py;
+        if (prog.inCar && prog.car) {
+          cxT += Math.cos(prog.car.heading) * 0.65;
+          cyT += Math.sin(prog.car.heading) * 0.65;
+        } else {
+          const look = 0.48;
+          if (prog.pDir === 2) cxT += look; else if (prog.pDir === 1) cxT -= look;
+          else if (prog.pDir === 0) cyT += look; else cyT -= look;
+        }
+        const pW = isoWorld(cxT, cyT);
+        const a = 1 - Math.exp(-9 * Math.min(dt, 0.05));
+        _cam.x += (pW.x - _cam.x) * a;
+        _cam.y += (pW.y - _cam.y) * a;
       }
       _camActive=true;
       _frame += dt;
@@ -6072,6 +6325,9 @@ const PLANET = (() => {
     },
 
     draw(g, s) {
+      if ((s.currentPlanetName || "mira") === "mira" && typeof MIRA_WORLD !== "undefined" && MIRA_WORLD.draw) {
+        return MIRA_WORLD.draw(g, s);
+      }
       if (HEADLESS) return;
       // Draw in LOGICAL units (CONFIG.W/H) — the frame loop applies a renderScale
       // transform that maps these onto the physical backing buffer. Using the raw
@@ -6275,7 +6531,14 @@ const PLANET = (() => {
           // Landing boot sequence — lines appear as the black fades away
           const bp = 1 - prog.fadeAlpha; // 0→1 as screen fades in
           const _bd = world.def || PLANET_DEFS.mira;
-          const BOOT = [
+          const isMoon = _bd.worldType === 'moon';
+          const BOOT = isMoon ? [
+            { at:0.04, t:`PAD ${_bd.name.toUpperCase()} // LUNAR OPS`, c:'#00FFEE' },
+            { at:0.14, t:'PRESSURE ........... LOCKED',     c:'#00FF88' },
+            { at:0.24, t:'MAG BOOTS .......... ENGAGED',    c:'#00FF88' },
+            { at:0.34, t:'GREENHOUSE ......... ONLINE',     c:'#FFEE00' },
+            { at:0.48, t:`> ${_bd.name.toUpperCase()} — ${_bd.tag.toUpperCase()}`, c:'#FF0088' },
+          ] : [
             { at:0.04, t:`PORT ${_bd.name.toUpperCase()} // SURFACE SYS v4.0`, c:'#00FFEE' },
             { at:0.14, t:'ATMOSPHERE ......... NOMINAL',     c:'#00FF88' },
             { at:0.24, t:'BIOME SCAN .......... COMPLETE',   c:'#00FF88' },

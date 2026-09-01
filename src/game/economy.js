@@ -6,12 +6,12 @@ Object.assign(GAME, {
   // deposit the tow chain: rocks → ore stacks, junk floaters → Forge salvage.
   depositTows() {
     const s = this.state; let ore = 0, mods = 0, fuel = 0;
-    // Battle: salvage cracked at an outpost is reprocessed into propellant. This
-    // is the arena's ONLY fuel source (no refuel button, nothing respawns), so a
-    // pilot has to break off the fight, haul wrecks home, and burn the trip —
-    // that round-trip is the pacing beat between engagements.
-    const battleFuel = s.playMode === "battle"
-      && typeof BATTLE_PACE !== "undefined" ? (BATTLE_PACE.junkFuel || 0) : 0;
+    // Each junk floater cracked at a station or outpost siphons a sip of fuel
+    // (CONFIG.junkFuel). Battle uses BATTLE_PACE.junkFuel so the arena can
+    // pace its only refill source without changing the campaign number.
+    const perJunk = s.playMode === "battle" && typeof BATTLE_PACE !== "undefined"
+      ? (BATTLE_PACE.junkFuel || 0)
+      : (CONFIG.junkFuel || 0);
     // what physically left the tow chain this dock — the onboarding ladder's
     // only delivery tap (game/quests.js questTutorDeposit). Counts BODIES, not
     // ore yield, so a danger-multiplied haul still reads as "1 rock towed".
@@ -28,11 +28,21 @@ Object.assign(GAME, {
         this.consumeRock(t.i);          // hauled home = gone from the world for good
       } else {
         hauled.junk++;
-        const drop = this.rollJunkDrop(s.junk[t.i].key, t.dangerLevel);
-        if (drop) { s.inventory.push(drop); mods++; this.onContractItem(drop); }   // Phase 4 salvage hook
-        if (battleFuel) {
+        const j = s.junk[t.i];
+        if (j && j.tutorCrate) {
+          for (const qq of (s.quests || []))
+            if (qq.kind === "tutor" && qq.action === "home_crate") qq.collected = true;
+        }
+        if (j && j.siteChest && this.openSiteChest) {
+          mods += this.openSiteChest(j);
+        } else {
+          const drop = this.rollJunkDrop(j && j.key, t.dangerLevel);
+          if (drop) { s.inventory.push(drop); mods++; this.onContractItem(drop); }   // Phase 4 salvage hook
+        }
+        if (perJunk) {
           const before = s.fuel;
-          s.fuel = Math.min(s.fuelMax, s.fuel + battleFuel);
+          s.fuel = Math.min(s.fuelMax, s.fuel + perJunk);
+          if (s.fuel > 0) s.fuelOut = false;
           fuel += s.fuel - before;
         }
         this.consumeJunk(t.i);          // ditto for salvage
@@ -51,10 +61,11 @@ Object.assign(GAME, {
   rollJunkDrop(junkKey, dangerLevel) {
     const s = this.state;
     const mods = ForgeWorld.getNebulaModifiers({ x: s.x, y: s.y });
-    const ilvl = 1 + (mods.tierBoost || 0);
+    const dl = dangerLevel || getDangerLevel(s.x, s.y);
+    const voided = (typeof claimFactionAt === "function" && claimFactionAt(s.x, s.y) === "pirate");
+    const ilvl = 1 + (mods.tierBoost || 0) + Math.max(0, (dl | 0) - 2) + (voided ? 2 : 0);
     const r = ForgeItemSystem.rollTier(junkKey, { ilvl, rng: rnd });
     if (!r.baseType) return null;
-    const dl = dangerLevel || getDangerLevel(s.x, s.y);
     return ForgeItemSystem.generateItem(r.baseType, rollDangerTier(dl, rnd), { ilvl, rng: rnd });
   },
   // NOTE: weapons no longer mine rocks or bust junk for loot. Rocks and junk are

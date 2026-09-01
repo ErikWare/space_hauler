@@ -25,7 +25,7 @@ const ClayWorldEngine = (() => {
   // Bump LAYOUT_V when generated layout shape changes (planet_surface reseed).
   const VERSION = 6;
   // 20: remove experimental moon sandbox/megatile/paint forks
-  const LAYOUT_V = 20;
+  const LAYOUT_V = 22;
   const ENGINE_ID = "ClayWorldEngine";
 
   // Shared tile / biome IDs (must match planet_surface.js)
@@ -43,9 +43,10 @@ const ClayWorldEngine = (() => {
   });
 
   // Deco keys that should FILL the iso tile (full diamond cover, not a speck)
+  // Only chunky bushes fill a diamond. Grass tufts as full-tile carpets
+  // printed a visible prop grid (the cheap procedural look).
   const FULL_TILE_DECO = Object.freeze([
-    "grass_tuft_a", "grass_tuft_b", "flower_white", "flower_pink",
-    "reed_clump", "bush_round",
+    "bush_round", "reed_clump",
   ]);
 
   // ── Default procedural knobs (high-quality clay diorama baseline) ─────────
@@ -61,17 +62,17 @@ const ClayWorldEngine = (() => {
 
     // Ground look: seamless sprite carpet (no visible iso grid)
     seamlessSprite: true,     // hide diamond/grout; paint overlapping ground sprites
-    groundOverlap: 1.38,      // heavy bleed — kills residual iso grid
+    groundOverlap: 1.58,      // bleed neighbors so the iso lattice never prints
     groundJitter: true,       // second sprite pass with sub-tile offset
-    carpetAll: true,          // every land/water/road cell gets a ground sprite
+    carpetAll: true,          // open land may receive deco (clustered, not per-tile)
     // Deco size mix: most mid-sized so player is visible; some stay huge for
     // "tiny explorer on alien world" feel. Values are multipliers on tile fill.
-    decoDense: 2.0,
-    decoSizeMin: 0.45,        // ~50% of previous full-tile bulk
-    decoSizeMax: 0.75,        // common shrubs/grass
-    decoHeroChance: 0.18,     // chance a prop stays LARGE (1.1–1.35 tile fill)
-    decoHeroMin: 1.05,
-    decoHeroMax: 1.35,
+    decoDense: 1.35,
+    decoSizeMin: 0.32,        // small tufts — player stays the subject
+    decoSizeMax: 0.62,
+    decoHeroChance: 0.12,     // occasional large bush/flower clump
+    decoHeroMin: 0.95,
+    decoHeroMax: 1.28,
     decoFullTile: true,
     decoTileFill: 1.0,        // base fill before size roll
     decoMirror: true,         // hash-flip props for free variety
@@ -340,18 +341,21 @@ const ClayWorldEngine = (() => {
    * Full-tile keys span ~2*ISO_HW so they carpet the diamond.
    */
   function decoDisplayW(key, s, ISO_HW, proc) {
-    const p = proc || DEFAULT_PROC;
     const scale = s == null ? 1 : s;
-    if (p.decoFullTile && FULL_TILE_DECO.indexOf(key) >= 0) {
-      return 2 * ISO_HW * (p.decoTileFill || 1.05) * scale;
-    }
-    // smaller ambient props still chunky
+    // Widths are fractions of one iso half-width — props sit IN a tile,
+    // they never stretch to cover the whole diamond (that made a grid).
     const base = {
-      pebble_cluster: ISO_HW * 1.1,
-      stone_mossy: ISO_HW * 1.25,
-      stump_small: ISO_HW * 1.15,
+      grass_tuft_a: ISO_HW * 0.70,
+      grass_tuft_b: ISO_HW * 0.70,
+      flower_white: ISO_HW * 0.58,
+      flower_pink: ISO_HW * 0.58,
+      reed_clump: ISO_HW * 0.82,
+      bush_round: ISO_HW * 0.95,
+      pebble_cluster: ISO_HW * 0.52,
+      stone_mossy: ISO_HW * 0.68,
+      stump_small: ISO_HW * 0.64,
     };
-    return (base[key] || ISO_HW * 1.0) * scale;
+    return (base[key] || ISO_HW * 0.68) * scale;
   }
 
   function nodeBaseW(type, proc) {
@@ -481,20 +485,19 @@ const ClayWorldEngine = (() => {
       return "slab_" + s + "_soil_tilled";
     }
     // Moon: dirt/regolith only — avoid grass_* keys that read as meadow
+    // Patch-scale carpets (3×3) so meadows/regolith read as fields, not a
+    // checkerboard of unique diamonds.
+    const px = (tx / 3) | 0, py = (ty / 3) | 0;
+    const hv = hash2(px * 17 + 3, py * 11 + 5);
     if (worldType === "moon") {
-      const hv = hash2(tx, ty);
-      if (hv > 0.78) return "slab_" + s + "_dirt_b";
-      if (hv > 0.42) return "slab_" + s + "_dirt";
-      if (hv > 0.18) return "slab_" + s + "_dirt_b";
-      return "slab_" + s + "_dirt";
+      return hv > 0.5 ? "slab_" + s + "_dirt_b" : "slab_" + s + "_dirt";
     }
     if (bio === B_DESERT || bio === B_MOUNTAIN) {
-      return hash2(tx + 3, ty + 9) > 0.5 ? "slab_" + s + "_dirt_b" : "slab_" + s + "_dirt";
+      return hv > 0.5 ? "slab_" + s + "_dirt_b" : "slab_" + s + "_dirt";
     }
-    const hv = hash2(tx, ty);
-    if (hv > 0.88) return "slab_" + s + "_grass_flowers";
-    if (hv > 0.62) return "slab_" + s + "_grass_b";
-    if (hv > 0.38) return "slab_" + s + "_grass_c";
+    if (hv > 0.82) return "slab_" + s + "_grass_flowers";
+    if (hv > 0.52) return "slab_" + s + "_grass_b";
+    if (hv > 0.28) return "slab_" + s + "_grass_c";
     return "slab_" + s + "_grass_a";
   }
 
@@ -526,13 +529,13 @@ const ClayWorldEngine = (() => {
     } = ctx;
     const proc = (def && def.proc) || DEFAULT_PROC;
     const seamless = proc.seamlessSprite !== false;
-    const ov = seamless ? (proc.groundOverlap || 1.18) : 1.0;
+    const ov = seamless ? (proc.groundOverlap || 1.55) : 1.0;
     const hw = IHW * z * ov, hh = IHH * z * ov;
-    const micro = hash2(tx * 3 + 1, ty * 5 + 2);
     const t = frame || 0;
     const set = (def && (def.propset || def.tileset)) || "mira";
 
-    // Continuous soft underpaint — ellipses, not diamonds
+    // Soft underpaint — oversized ellipses, almost no per-tile contrast
+    // (high-contrast neighbor blobs were printing as a honeycomb grid).
     let under = col || "#6EA843";
     if (def && def.worldType === "moon") {
       under = (ttype === T_WATER) ? "#0A0A0E"
@@ -540,13 +543,7 @@ const ClayWorldEngine = (() => {
         : (tilled) ? "#3A3836"
         : "#5A5856";
     }
-    softBlob(g, sx, sy, hw, hh, under);
-    if (seamless) {
-      g.save(); g.globalAlpha = 0.45;
-      softBlob(g, sx + (micro - 0.5) * IHW * z * 0.3, sy + (hash2(tx, ty) - 0.5) * IHH * z * 0.3,
-        hw * 1.05, hh * 1.05, shadeRgb(under, 0.97 + micro * 0.08));
-      g.restore();
-    }
+    softBlob(g, sx, sy, hw * 1.28, hh * 1.34, under);
 
     // ── SPRITE CARPET (primary look) ────────────────────────────────────────
     let drewSprite = false;
@@ -866,9 +863,9 @@ const ClayWorldEngine = (() => {
       check(landmarkBlocks(fakeL, 10.5, 10.2) === true, "blocks near center");
       check(landmarkBlocks(fakeL, 20, 20) === false, "clear far away");
 
-      // full-tile deco width
+      // grass tufts are props, not full-diamond carpets
       const dw = decoDisplayW("grass_tuft_a", 1, 40, r.proc);
-      check(dw >= 70, "grass fills tile-ish width got " + dw);
+      check(dw >= 22 && dw <= 40, "grass tuft is a prop not a diamond fill, got " + dw);
       check(nodeBaseW("tree", r.proc) >= 60, "tree base large");
       check(r.proc.seamlessSprite === true, "seamless sprite default");
       check(r.proc.carpetAll === true, "carpetAll default");

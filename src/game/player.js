@@ -14,11 +14,43 @@ Object.assign(GAME, {
     const sh = this.activeShip();
     return (sh && CONFIG.hulls[sh.hullKey]) || CONFIG.hulls.vulture;   // fallback: freshHp() runs mid-state-literal, before s.ships exists
   },
-  // Per-hull module rack size (3–6). CONFIG.equipSlots is the absolute max.
+  // Per-hull module rack. Guns on the top row, systems on the bottom.
+  hullWeaponSlots(hull) {
+    hull = hull || this.activeHull();
+    if (hull && hull.weaponSlots != null) return Math.max(0, Math.min(4, hull.weaponSlots | 0));
+    const n = this.hullEquipSlots(hull);
+    return Math.min(4, Math.max(1, Math.ceil(n / 2)));
+  },
+  hullSystemSlots(hull) {
+    hull = hull || this.activeHull();
+    // Cap matches HUD system rows (4 cols × 2 bottom rows = 8).
+    if (hull && hull.systemSlots != null) return Math.max(0, Math.min(8, hull.systemSlots | 0));
+    return Math.max(0, this.hullEquipSlots(hull) - this.hullWeaponSlots(hull));
+  },
   hullEquipSlots(hull) {
     hull = hull || this.activeHull();
+    if (hull && (hull.weaponSlots != null || hull.systemSlots != null))
+      return this.hullWeaponSlots(hull) + this.hullSystemSlots(hull);
     const n = (hull && hull.equipSlots != null) ? hull.equipSlots : CONFIG.equipSlots;
     return Math.max(1, Math.min(CONFIG.equipSlots, n | 0));
+  },
+  // Slot kind: guns 0..weaponSlots-1, systems after that.
+  slotKind(slotIndex, hull) {
+    const w = this.hullWeaponSlots(hull);
+    return (slotIndex | 0) < w ? "weapon" : "system";
+  },
+  itemFitsSlot(item, slotIndex, hull) {
+    if (!item) return true;
+    const kind = this.slotKind(slotIndex, hull);
+    if (kind === "weapon") return !!item.weapon;
+    return !item.weapon;
+  },
+  firstFitSlot(slots, item, hull) {
+    if (!slots) return -1;
+    for (let i = 0; i < slots.length; i++) {
+      if (slots[i] == null && this.itemFitsSlot(item, i, hull)) return i;
+    }
+    return -1;
   },
   // Resize a slots array to n: keep fitted modules that fit, dump overflow to inventory.
   _resizeShipSlots(slots, n, s) {
@@ -32,6 +64,18 @@ Object.assign(GAME, {
       }
     }
     return slots;
+  },
+  // Re-seat modules into gun/system rows. Overflow goes to inventory.
+  _rebinShipSlots(slots, hull, s) {
+    const n = this.hullEquipSlots(hull);
+    const items = (Array.isArray(slots) ? slots : []).filter(Boolean);
+    const next = new Array(n).fill(null);
+    for (const it of items) {
+      const i = this.firstFitSlot(next, it, hull);
+      if (i >= 0) next[i] = it;
+      else if (s) { s.inventory = s.inventory || []; s.inventory.push(it); }
+    }
+    return next;
   },
   // mirror the live rack into the active ship's record (call after any equip change)
   _syncActiveShipSlots() {
@@ -59,11 +103,11 @@ Object.assign(GAME, {
     if (cur) {
       cur.slots = ForgeEquipment.getEquipped().slots;      // snapshot OUT before the wipe
       const curHull = CONFIG.hulls[cur.hullKey] || CONFIG.hulls.vulture;
-      cur.slots = this._resizeShipSlots(cur.slots, this.hullEquipSlots(curHull), s);
+      cur.slots = this._rebinShipSlots(cur.slots, curHull, s);
     }
     const nextHull = CONFIG.hulls[next.hullKey] || CONFIG.hulls.vulture;
     const nSlots = this.hullEquipSlots(nextHull);
-    next.slots = this._resizeShipSlots(next.slots, nSlots, s);
+    next.slots = this._rebinShipSlots(next.slots, nextHull, s);
     ForgeEquipment.initEquipment(nSlots);
     next.slots.forEach((item, i) => { if (item) ForgeEquipment.equip(i, item); });
     s.activeShipId = shipId;
@@ -121,6 +165,8 @@ Object.assign(GAME, {
     d.tractorSlots += cargoBonus;
     s.towsCap = Math.min(6 + cargoBonus, d.tractorSlots);
     if (this.reapplyDroneStats) this.reapplyDroneStats(s);   // drone-skill max HP/shield/fuel (skills.js)
+    const radioPct = this._sumAttr(eq, "radio_range_pct");
+    d.radioRange = Math.round((typeof FLEET !== "undefined" ? FLEET.radioRange : 1900) * (1 + radioPct / 100));
     return d;
   },
 
@@ -144,6 +190,10 @@ Object.assign(GAME, {
   setTapFlyDest(sx, sy) {
     const s = this.state;
     if (!s || !s.tapFly || s.docked || s.onPlanet || s.dead) return false;
+    if ((s.scrambledT || 0) > 0) {
+      if (typeof toast === "function") toast("drive scrambled", "#ff6b6b", 1.4);
+      return false;
+    }
     if (s.fuelOut || s.fuel <= 0.01) {
       if (typeof toast === "function") toast("engines dead — no course", "#ff6b6b", 1.4);
       return false;
@@ -173,7 +223,12 @@ Object.assign(GAME, {
     // tractorStr (Magnetic Grip skill / tow affixes) eases the tow-mass penalty:
     // a stronger beam hauls heavy loads with less fuel cost + speed loss.
     const towMult = (1 + towMass * CONFIG.towK / (s.derived.tractorStr || 1)) * (s.derived.fuelCostK || 1);
-    const thrustMul = s.derived.thrust / 100 * (s.thrustPower || 0.75);
+    const burnMul = (s.buffs && s.buffs.burn && s.buffs.burn.t > 0)
+      ? (1 + (s.buffs.burn.thrust_pct || 0) / 100) : 1;
+    const evadeMul = (s.buffs && s.buffs.evade && s.buffs.evade.t > 0)
+      ? (1 + (s.buffs.evade.thrust_pct || 0) / 100) : 1;
+    const brownMul = this.isBrownout() ? (CONFIG.fuelBrownoutThrustMul != null ? CONFIG.fuelBrownoutThrustMul : 0.72) : 1;
+    const thrustMul = s.derived.thrust / 100 * (s.thrustPower || 0.75) * burnMul * evadeMul * brownMul;
 
     // Resolve thrust intent: keyboard/hold input, or tap-fly waypoint.
     let ax = input.ax || 0, ay = input.ay || 0;
@@ -262,6 +317,21 @@ Object.assign(GAME, {
     }
     if (!s.warned && s.fuel < s.fuelMax * 0.25) { s.warned = true; sfx("warn"); toast("fuel low"); }
     if (s.fuel > s.fuelMax * 0.3) s.warned = false;
+    // Brownout band: drama before engines die completely.
+    const bf = CONFIG.fuelBrownoutFrac != null ? CONFIG.fuelBrownoutFrac : 0.12;
+    const wasBrown = !!s.brownout;
+    s.brownout = !s.fuelOut && s.fuelMax > 0 && (s.fuel / s.fuelMax) < bf;
+    if (s.brownout && !wasBrown) {
+      sfx("warn");
+      toast("BROWNOUT — guns stutter · skills may fail", "#ff9a3c", 2.4);
+    }
+  },
+
+  isBrownout() {
+    const s = this.state;
+    if (s.brownout != null) return !!s.brownout;
+    const bf = CONFIG.fuelBrownoutFrac != null ? CONFIG.fuelBrownoutFrac : 0.12;
+    return !!(s.fuelMax > 0 && (s.fuel / s.fuelMax) < bf && !s.fuelOut);
   },
 
   // health regen: shield after shieldDelay since last hit; armor only if a
@@ -278,12 +348,181 @@ Object.assign(GAME, {
   // ---- skill slots (ForgeEquipment) ----
   tickSkills(dt) {
     const s = this.state;
-    const ship = { shield: s.hp.shield, shieldMax: s.hp.shieldMax, armor: s.hp.armor, armorMax: s.hp.armorMax,
-                   hull: s.hp.hull, hullMax: s.hp.hullMax, fuel: s.fuel, fuelMax: s.fuelMax };
+    if (!s.buffs) s.buffs = {};
+    for (const k of Object.keys(s.buffs)) {
+      const b = s.buffs[k];
+      if (!b || b.t == null) continue;
+      b.t -= dt;
+      if (b.t <= 0) delete s.buffs[k];
+    }
+    // Hardener overlays derived resists while the buff lasts.
+    const d = s.derived || {}, h = s.hp;
+    if (d.res) {
+      const hard = s.buffs.hardener;
+      const add = (hard && hard.t > 0) ? (hard.resist || 0) : 0;
+      h.res.shield = Math.min(0.75, (d.res.shield || 0) + add);
+      h.res.armor = Math.min(0.75, (d.res.armor || 0) + add);
+      h.res.hull = Math.min(0.75, (d.res.hull || 0) + add);
+    }
+    let lockTarget = null;
+    if (typeof ForgeCombat !== "undefined" && ForgeCombat.getLock) {
+      const lk = ForgeCombat.getLock();
+      if (lk && lk.targetId != null && this.findCombatTarget)
+        lockTarget = this.findCombatTarget(lk.targetId);
+    }
+    if (!s.skillShots) s.skillShots = [];
+    const ship = {
+      x: s.x, y: s.y, vx: s.vx, vy: s.vy,
+      shield: s.hp.shield, shieldMax: s.hp.shieldMax, armor: s.hp.armor, armorMax: s.hp.armorMax,
+      hull: s.hp.hull, hullMax: s.hp.hullMax, fuel: s.fuel, fuelMax: s.fuelMax,
+      fuelCostK: (s.derived && s.derived.fuelCostK) || 1,
+      buffs: s.buffs, lockTarget,
+      brownout: this.isBrownout(),
+      brownoutFail: CONFIG.fuelBrownoutSkillFail != null ? CONFIG.fuelBrownoutSkillFail : 0.38,
+      onBrownoutFizzle: (item) => {
+        if (typeof toast === "function") toast((item && item.name ? item.name : "skill") + " fizzled — brownout", "#ff9a3c", 1.4);
+        if (typeof sfx === "function") sfx("warn");
+      },
+      spawnSkillShot: (shot) => { if (shot) s.skillShots.push(shot); }
+    };
     const fired = ForgeEquipment.tickSkills(dt * 1000, ship);
     s.hp.shield = ship.shield; s.hp.armor = ship.armor; s.hp.hull = ship.hull; s.fuel = ship.fuel;
-    if (fired && fired.length) { sfx("buy"); for (let k = 0; k < fired.length; k++) burst(s.x, s.y, "#7df9ff", 5); }
+    if (ship._evadeKick) { s.vx = ship.vx; s.vy = ship.vy; }
+    s.buffs = ship.buffs || s.buffs;
+    if (fired && fired.length) {
+      sfx("buy");
+      const eq = ForgeEquipment.getEquipped();
+      for (let k = 0; k < fired.length; k++) {
+        const slot = fired[k];
+        const it = eq && eq.slots ? eq.slots[slot] : null;
+        const base = (it && it.base) || "";
+        const col = base === "emp_bomb" ? "#b06cff"
+          : base === "heavy_torpedo" ? "#ff9a3c"
+          : base === "cluster_bomb" ? "#57d1c9"
+          : base === "stasis_web" ? "#ff8a3c"
+          : base === "energy_neut" ? "#c47cff"
+          : base === "burn_drive" || base === "afterburner" ? "#ff9a3c"
+          : "#7df9ff";
+        if (typeof burst === "function") { burst(s.x, s.y, col, 7); burst(s.x, s.y, "#ffffff", 3); }
+        if (this.pushCombatFx) {
+          if (base === "stasis_web" && lockTarget)
+            this.pushCombatFx({ kind: "beam", x: s.x, y: s.y, x1: lockTarget.x, y1: lockTarget.y, color: col, life: 0.5 });
+          else if (base === "energy_neut" && lockTarget)
+            this.pushCombatFx({ kind: "beam", x: s.x, y: s.y, x1: lockTarget.x, y1: lockTarget.y, color: col, life: 0.45 });
+          else if (base === "burn_drive" || base === "afterburner")
+            this.pushCombatFx({ kind: "ring", x: s.x, y: s.y, color: col, life: 0.35, r0: 10, r1: 36 });
+        }
+      }
+    }
+    this.updateSkillShots(dt);
+    this.tickCombatFx(dt);
     return fired;
+  },
+
+  updateSkillShots(dt) {
+    const s = this.state;
+    if (!s.skillShots || !s.skillShots.length) return;
+    for (let i = s.skillShots.length - 1; i >= 0; i--) {
+      const p = s.skillShots[i];
+      let tgt = p.target;
+      if (p.targetId != null && this.findCombatTarget) {
+        const live = this.findCombatTarget(p.targetId);
+        if (live) { tgt = live; p.target = live; }
+      }
+      const tx = tgt ? tgt.x : p.tx, ty = tgt ? tgt.y : p.ty;
+      if (tx == null || ty == null) { s.skillShots.splice(i, 1); continue; }
+      const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy) || 1;
+      const step = (p.speed || 400) * dt;
+      if (step >= d) {
+        this._detonateSkillShot(p, tgt);
+        s.skillShots.splice(i, 1);
+      } else {
+        p.x += dx / d * step;
+        p.y += dy / d * step;
+      }
+    }
+  },
+
+  _detonateSkillShot(p, tgt) {
+    const s = this.state;
+    const applyEmp = (t, ms) => {
+      if (!t) return;
+      t._empT = Math.max(t._empT || 0, (ms || 3000) / 1000);
+    };
+    const applyDmg = (t, dS, dA, dH) => {
+      if (!t || !t.hp) return;
+      if (typeof ForgeCombat !== "undefined" && ForgeCombat.applyDamage) {
+        ForgeCombat.applyDamage(t, dS || 0, dA || 0, dH || 0);
+        if (t.hp.hull <= 0) {
+          if (t.kind === "subsystem") this._onSubsystemDestroyed(t);
+          else if (t.kind !== "enemyBase" && t.kind !== "outpost") {
+            if (this.onAlienKilled) this.onAlienKilled(t);
+          }
+        }
+      }
+    };
+    const splash = (cx, cy, r, fn) => {
+      if (!(r > 0) || !s.aliens) return;
+      const r2 = r * r;
+      for (const a of s.aliens) {
+        if (!a || a.state === "DEAD" || !a.hp) continue;
+        const dx = a.x - cx, dy = a.y - cy;
+        if (dx * dx + dy * dy <= r2) fn(a);
+      }
+    };
+    const col = p.color || "#ffd24a";
+    if (typeof burst === "function") {
+      burst(p.x, p.y, col, p.kind === "cluster_bomb" ? 22 : p.kind === "emp_bomb" ? 18 : 14);
+      burst(p.x, p.y, "#ffffff", 7);
+      if (p.kind === "cluster_bomb") burst(p.x, p.y, "#7df9ff", 10);
+      if (p.kind === "emp_bomb") burst(p.x, p.y, "#e0b0ff", 12);
+    }
+    this.pushCombatFx && this.pushCombatFx({
+      kind: p.kind === "emp_bomb" ? "emp_ring" : p.kind === "cluster_bomb" ? "blast" : "ring",
+      x: p.x, y: p.y, color: col,
+      life: p.kind === "emp_bomb" ? 0.55 : 0.35,
+      r0: 10, r1: p.kind === "cluster_bomb" ? (p.aoe || 280) * 0.45 : 70
+    });
+    // Hostile warheads (NPC specialists) hit the player ship.
+    if (p.hostile) {
+      if (p.kind === "emp_bomb") {
+        s._empT = Math.max(s._empT || 0, (p.empMs || 2800) / 1000);
+        if (typeof toast === "function") toast("EMP HIT", "#b06cff", 1.2);
+      } else if (p.kind === "heavy_torpedo" || p.kind === "cluster_bomb") {
+        const dmg = ((p.dmgShield || 0) + (p.dmgArmor || 0) + (p.dmgHull || 0)) / 3;
+        if (typeof this.damageShip === "function") this.damageShip(Math.max(12, dmg * 0.85));
+        if (typeof toast === "function")
+          toast(p.kind === "heavy_torpedo" ? "TORPEDO HIT" : "CLUSTER HIT", col, 1.0);
+      }
+      if (typeof sfx === "function") sfx("crunch");
+      return;
+    }
+    if (p.kind === "emp_bomb") {
+      applyEmp(tgt, p.empMs);
+      splash(p.x, p.y, p.aoe || 0, (a) => applyEmp(a, (p.empMs || 3500) * 0.7));
+      if (typeof toast === "function") toast("EMP!", "#b06cff", 1.2);
+    } else if (p.kind === "heavy_torpedo") {
+      applyDmg(tgt, p.dmgShield, p.dmgArmor, p.dmgHull);
+      if (typeof toast === "function") toast("TORPEDO", "#ff9a3c", 1.0);
+    } else if (p.kind === "cluster_bomb") {
+      applyDmg(tgt, p.dmgShield, p.dmgArmor, p.dmgHull);
+      splash(p.x, p.y, p.aoe || 280, (a) => {
+        if (a === tgt) return;
+        applyDmg(a, (p.dmgShield || 0) * 0.55, (p.dmgArmor || 0) * 0.55, (p.dmgHull || 0) * 0.55);
+      });
+      // Splash also chips nearby hardpoints on capitals.
+      for (const a of (s.aliens || [])) {
+        if (!a || a.state === "DEAD" || !a.subsystems) continue;
+        for (const sub of a.subsystems) {
+          if (!sub || sub.dead || sub === tgt) continue;
+          const dx = sub.x - p.x, dy = sub.y - p.y;
+          if (dx * dx + dy * dy <= (p.aoe || 280) * (p.aoe || 280))
+            applyDmg(sub, (p.dmgShield || 0) * 0.45, (p.dmgArmor || 0) * 0.45, (p.dmgHull || 0) * 0.45);
+        }
+      }
+      if (typeof toast === "function") toast("CLUSTER", "#57d1c9", 1.0);
+    }
+    if (typeof sfx === "function") sfx(p.kind === "emp_bomb" ? "boost" : "hit_armor");
   },
   toggleSkill(i) {
     const st = ForgeEquipment.getSkillState()[i];
@@ -335,9 +574,29 @@ Object.assign(GAME, {
     if (!s.weaponCds) s.weaponCds = [];
     return (s.weaponCds[slot] || 0) <= 0;
   },
+  // Muzzle punch: recoil, camera kick, flare, fire-frame, bow sparks.
+  _onWeaponFired(type) {
+    const s = this.state;
+    const hx = Math.cos(s.heading || 0), hy = Math.sin(s.heading || 0);
+    const kick = type === "cannon" ? 110 : type === "missile" ? 70 : 55;
+    s.vx -= hx * kick; s.vy -= hy * kick;
+    s.flare = Math.max(s.flare || 0, type === "cannon" ? 1.05 : 0.85);
+    s.fireAnimType = type;
+    s.fireAnimT = type === "cannon" ? 0.4 : type === "missile" ? 0.34 : 0.3;
+    s.camKick = Math.max(s.camKick || 0, type === "cannon" ? 0.62 : type === "missile" ? 0.48 : 0.42);
+    const mx = s.x + hx * (CONFIG.shipR || 16) * 1.2;
+    const my = s.y + hy * (CONFIG.shipR || 16) * 1.2;
+    const col = type === "laser" ? "#4ad2ff" : type === "cannon" ? "#ffb040" : "#57d1c9";
+    if (typeof burst === "function") {
+      burst(mx, my, col, type === "cannon" ? 12 : 8);
+      burst(mx, my, "#ffffff", 3);
+    }
+  },
   tryFireWeapon(dt) {
     const s = this.state;
     this._tickWeaponCds(dt);
+    if (s.hailMode) return; // hail = comms, no combat
+    if ((s._empT || 0) > 0) return; // EMP silence — match alien behavior
     if (!ForgeCombat.isLocked()) return;
     const armed = this.activeWeaponSlots();
     if (!armed.length) return;
@@ -354,13 +613,21 @@ Object.assign(GAME, {
       if (target.kind === "emplacement") { this.fireAtEmplacement(target, w, slot); continue; }
       if (target.kind === "torpedo") { this.fireAtTorpedo(target, w, slot); continue; }
       if (target.kind === "p2drone") { this.fireAtP2Drone(target, w, slot); continue; }
+      if (target.kind === "trader") { this.fireAtTrader(target, w, slot); continue; }
       // Range gate per weapon (missile can still fire when laser is out of range)
       const weapRange = (w.weapon.range || 800) * (1 + (s.derived.weaponRange || 0) / 100) * this.wpnRangeMult(w.weapon.type);
       const tgtDist = Math.hypot(target.x - s.x, target.y - s.y);
       if (tgtDist > weapRange) { s._outOfRange = 60; continue; }
       s._outOfRange = 0;
-      const shipState = { x: s.x, y: s.y, weaponDmg: s.derived.weaponDmg * this.territoryDamageMult(s.x, s.y),
-                          fireRate: s.derived.fireRate, fuel: s.fuel, fuelCostK: s.derived.fuelCostK };
+      const over = (s.buffs && s.buffs.overload && s.buffs.overload.t > 0) ? (1 + (s.buffs.overload.damage_pct || 0) / 100) : 1;
+      const paint = (s.buffs && s.buffs.painter && s.buffs.painter.t > 0) ? (s.buffs.painter.hitBonus || 0) : 0;
+      const brownHit = this.isBrownout() ? -(CONFIG.fuelBrownoutHitPenalty != null ? CONFIG.fuelBrownoutHitPenalty : 0.18) : 0;
+      const shipState = {
+        x: s.x, y: s.y, vx: s.vx, vy: s.vy,
+        weaponDmg: s.derived.weaponDmg * this.territoryDamageMult(s.x, s.y) * over,
+        fireRate: s.derived.fireRate, fuel: s.fuel, fuelCostK: s.derived.fuelCostK,
+        hitBonus: paint + brownHit, transversal: true
+      };
       this.applyWpnMods(shipState, w.weapon.type);
       const preShield = target.hp.shield;
       const res = ForgeCombat.fireWeapon(w, target, s.aliens, shipState);
@@ -368,13 +635,13 @@ Object.assign(GAME, {
         AUDIO.play("shoot");
         s.fuel = shipState.fuel;
         this._setWeaponCd(slot, ForgeCombat.weaponCooldownMs(w, shipState));
-        s.flare = Math.max(s.flare, 0.4);
-        s.fireAnimType = w.weapon.type; s.fireAnimT = 0.25;
+        this._onWeaponFired(w.weapon.type);
         if (res.hit) { AUDIO.play(preShield > 0 ? "hit_shield" : "hit_armor");
           const tag = res.crit ? "CRIT " + res.damage : res.glancing ? "graze " + res.damage : "-" + res.damage;
           toast(tag, res.crit ? "#ffd27a" : res.glancing ? "#9aa7b8" : "#ff8f6b"); }
         if (res.dead) {
-          if (target.kind === "enemyBase") this.onEnemyBaseDestroyed(target);
+          if (target.kind === "subsystem") this._onSubsystemDestroyed(target);
+          else if (target.kind === "enemyBase") this.onEnemyBaseDestroyed(target);
           else if (target.kind === "battlePilot") {
             target.dead = true; target.state = "DEAD";
             if (this.isBattleMatch && this.isBattleMatch()) this.endBattleMatch("p2_down");
@@ -405,8 +672,7 @@ Object.assign(GAME, {
       AUDIO.play("shoot");
       s.fuel = shipState.fuel;
       if (slot != null) this._setWeaponCd(slot, ForgeCombat.weaponCooldownMs(w, shipState));
-      s.flare = Math.max(s.flare, 0.4);
-      s.fireAnimType = w.weapon.type; s.fireAnimT = 0.25;
+      this._onWeaponFired(w.weapon.type);
       // Instant weapons (laser/cannon) already mutated the shared shell
       if (this._syncDroneFromCombatShell) this._syncDroneFromCombatShell(d);
       else { d.shield = live.hp.shield; d.hp = live.hp.hull; }
@@ -446,8 +712,7 @@ Object.assign(GAME, {
       s.fuel = shipState.fuel;
       if (slot != null) this._setWeaponCd(slot, ForgeCombat.weaponCooldownMs(w, shipState));
       else s.weaponCd = ForgeCombat.weaponCooldownMs(w, shipState);
-      s.flare = Math.max(s.flare, 0.4);
-      s.fireAnimType = w.weapon.type; s.fireAnimT = 0.25;   // swap in the muzzle-flash flight frame
+      this._onWeaponFired(w.weapon.type);
       if (res.hit) { rock.hp = Math.max(0, wrapper.hp.hull); rock.hitFlash = 0.3; }
       if (rock.hp <= 0) {                              // destroyed → no ore, just gone
         if (idx >= 0) { burst(rock.x, rock.y, rock.col, 12); sfx("crunch"); this.consumeRock(idx); }
@@ -466,8 +731,13 @@ Object.assign(GAME, {
       if (this.beginActiveScanPulse) this.beginActiveScanPulse(true);
       return true;
     }
-    // Heavy-body site cache unlock
-    if (this.trySiteScan && this.trySiteScan()) return true;
+    // Heavy-body CACHE sweep only when the body is actually ready (or already
+    // sweeping). A live garrison must not eat combat SCAN — we still need to
+    // paint those ships onto the contact list to target them.
+    const siteHud = this._siteScanHud && this._siteScanHud();
+    if (siteHud && (siteHud.mode === "ready" || siteHud.mode === "scanning")) {
+      if (this.trySiteScan && this.trySiteScan()) return true;
+    }
     // Cooldown blocks combat spam (same cadence as SURVEY)
     if ((s.scanPulseCd || 0) > 0 && !s.scanPulse) {
       if (typeof toast === "function")
@@ -501,6 +771,10 @@ Object.assign(GAME, {
         sfx("grab"); toast("locking enemy pilot…");
       } else if (al.kind === "p2drone") {
         sfx("grab"); toast("locking wing drone…");
+      } else if (al.kind === "subsystem") {
+        const parent = s.aliens.find(a => a.id === al.parentId);
+        if (parent) ForgeFaction.activateGroup(parent, s.aliens);
+        sfx("grab"); toast("locking " + (al.shortName || "hardpoint") + "…", al.color || "#ffd24a");
       } else if (al.kind === "enemyBase") {
         for (const a of s.aliens) if (a._baseId === al.id && a.state === "IDLE") ForgeFaction.activateGroup(a, s.aliens);
         sfx("grab"); toast("acquiring lock…");
@@ -519,6 +793,67 @@ Object.assign(GAME, {
       }
     } else toast("target out of scan range");
     return ok;
+  },
+
+  // Hardpoint kill: cripple parent systems; expose hull when all are down.
+  _onSubsystemDestroyed(sub) {
+    const s = this.state;
+    if (!sub || sub.kind !== "subsystem") return false;
+    const parent = s.aliens.find(a => a.id === sub.parentId && a.state !== "DEAD");
+    if (!parent || typeof ForgeFaction === "undefined" || !ForgeFaction.onSubsystemDestroyed)
+      return false;
+    const exposed = ForgeFaction.onSubsystemDestroyed(sub, parent);
+    if (typeof burst === "function") {
+      burst(sub.x, sub.y, sub.color || "#ffd24a", 18);
+      burst(sub.x, sub.y, "#ffffff", 8);
+      burst(parent.x, parent.y, "#ff8a3c", 10);
+    }
+    if (typeof sfx === "function") sfx("boom");
+    const label = sub.shortName || "HARDPOINT";
+    if (typeof toast === "function") {
+      if (sub.subKind === "shield") toast(label + " DOWN — shields offline", "#4ad2ff", 1.8);
+      else if (sub.subKind === "engines") toast(label + " DOWN — engines crippled", "#ff9a3c", 1.8);
+      else if (sub.subKind === "weapons") toast(label + " DOWN — guns silent", "#ff6b6b", 1.8);
+      else toast(label + " DESTROYED", "#ffd24a", 1.5);
+      if (exposed) toast("HULL EXPOSED", "#ffd24a", 2.2);
+    }
+    this.pushCombatFx && this.pushCombatFx({
+      kind: "sub_kill", x: sub.x, y: sub.y, color: sub.color || "#ffd24a", life: 0.7
+    });
+    if (ForgeCombat.getLock().targetId === sub.id) ForgeCombat.clearLock();
+    if (s.scanActiveId === sub.id) s.scanActiveId = null;
+    if (this.pruneScanList) this.pruneScanList();
+    // Auto-lock next hardpoint, or the exposed hull.
+    if (this.advanceScanTarget) this.advanceScanTarget();
+    else if (exposed && this.lockAlien) this.lockAlien(parent);
+    return true;
+  },
+
+  pushCombatFx(fx) {
+    const s = this.state;
+    if (!s.combatFx) s.combatFx = [];
+    if (!fx) return;
+    s.combatFx.push({
+      kind: fx.kind || "ring",
+      x: fx.x || 0, y: fx.y || 0,
+      x1: fx.x1, y1: fx.y1,
+      color: fx.color || "#ffd24a",
+      life: fx.life != null ? fx.life : 0.45,
+      t: 0,
+      r0: fx.r0 || 8,
+      r1: fx.r1 || 48,
+    });
+    if (s.combatFx.length > 48) s.combatFx.splice(0, s.combatFx.length - 48);
+  },
+
+  tickCombatFx(dt) {
+    const s = this.state;
+    if (!s.combatFx || !s.combatFx.length) return;
+    for (let i = s.combatFx.length - 1; i >= 0; i--) {
+      const f = s.combatFx[i];
+      f.t += dt;
+      if (f.t >= f.life) s.combatFx.splice(i, 1);
+    }
   },
   _provokeOutpost(o) {   // locking or shooting the platform wakes its garrison
     const s = this.state;
@@ -546,8 +881,7 @@ Object.assign(GAME, {
       s.fuel = shipState.fuel;
       if (slot != null) this._setWeaponCd(slot, ForgeCombat.weaponCooldownMs(w, shipState));
       else s.weaponCd = ForgeCombat.weaponCooldownMs(w, shipState);
-      s.flare = Math.max(s.flare, 0.4);
-      s.fireAnimType = w.weapon.type; s.fireAnimT = 0.25;   // swap in the muzzle-flash flight frame
+      this._onWeaponFired(w.weapon.type);
       this._provokeOutpost(o);
       if (res.hit) {
         AUDIO.play(o.shield > 0 ? "hit_shield" : "hit_armor");
@@ -573,8 +907,7 @@ Object.assign(GAME, {
       AUDIO.play("shoot"); s.fuel = shipState.fuel;
       if (slot != null) this._setWeaponCd(slot, ForgeCombat.weaponCooldownMs(w, shipState));
       else s.weaponCd = ForgeCombat.weaponCooldownMs(w, shipState);
-      s.flare = Math.max(s.flare, 0.4);
-      s.fireAnimType = w.weapon.type; s.fireAnimT = 0.25;   // swap in the muzzle-flash flight frame
+      this._onWeaponFired(w.weapon.type);
       this._provokeSite(this.siteById(emp.siteId));
       if (res.hit) {
         AUDIO.play(emp.hp.armor > 0 ? "hit_shield" : "hit_armor");
@@ -597,8 +930,7 @@ Object.assign(GAME, {
       AUDIO.play("shoot"); s.fuel = shipState.fuel;
       if (slot != null) this._setWeaponCd(slot, ForgeCombat.weaponCooldownMs(w, shipState));
       else s.weaponCd = ForgeCombat.weaponCooldownMs(w, shipState);
-      s.flare = Math.max(s.flare, 0.4);
-      s.fireAnimType = w.weapon.type; s.fireAnimT = 0.25;   // swap in the muzzle-flash flight frame
+      this._onWeaponFired(w.weapon.type);
       if (res.hit) { AUDIO.play("hit_armor"); burst(tp.x, tp.y, "#ff9a3c", 4); }
     } else if (res.reason === "insufficient fuel") { toast("no fuel to fire"); }
   },
@@ -635,11 +967,52 @@ Object.assign(GAME, {
         _battleP2: true, _p2Ref: p2,
       });
     }
+    if (!s.skillShots) s.skillShots = [];
     const playerState = {
-      x: s.x, y: s.y, hp: s.hp,
+      x: s.x, y: s.y, vx: s.vx, vy: s.vy, hp: s.hp, fuel: s.fuel,
       fleet,
       nebulae: ForgeWorld.getNebulas().map(n => ({ x: n.pos.x, y: n.pos.y })),
+      scrambled: false,
+      _webT: s._webT || 0, _webSlow: s._webSlow || 0, _empT: s._empT || 0,
+      onAlienHit: (shot) => {
+        if (!shot || !shot.hit) return;
+        s.hp._sinceHit = 0;
+        s.shieldFlash = Math.max(s.shieldFlash || 0, 0.35);
+        s.flash = Math.max(s.flash || 0, CONFIG.flashT * 0.45);
+        if (typeof sfx === "function") sfx("crunch");
+        if (typeof burst === "function")
+          burst(s.x, s.y, (s.hp.shield > 0) ? "#7df9ff" : "#ffb020", 7);
+      },
+      spawnHostileSkillShot: (shot) => {
+        if (!shot) return;
+        shot.hostile = true;
+        shot.target = shot.target || { x: s.x, y: s.y, id: "player" };
+        s.skillShots.push(shot);
+      },
+      onSpecialistProc: (kind, alien) => {
+        if (kind === "web" && typeof toast === "function") toast("WEBBED", "#ff8a3c", 1.0);
+        if (kind === "neut" && typeof toast === "function") toast("NEUTED — fuel drain", "#ff9a3c", 1.1);
+        if (kind === "emp" && typeof toast === "function") toast("EMP HIT — systems stutter", "#b06cff", 1.2);
+        if (typeof sfx === "function") sfx("warn");
+        // Beam / ring FX from the specialist to the player.
+        if (alien && this.pushCombatFx) {
+          const col = kind === "web" ? "#ff8a3c" : kind === "neut" ? "#c47cff" : kind === "emp" ? "#b06cff"
+            : kind === "torpedo" ? "#ff9a3c" : kind === "bomber" ? "#57d1c9" : "#ffd24a";
+          this.pushCombatFx({
+            kind: (kind === "web" || kind === "neut") ? "beam" : "ring",
+            x: alien.x, y: alien.y, x1: s.x, y1: s.y,
+            color: col, life: kind === "web" ? 0.55 : 0.4,
+            r0: 6, r1: kind === "emp" ? 90 : 40
+          });
+          if (typeof burst === "function") burst(s.x, s.y, col, 8);
+        }
+      },
     };
+    if (s.scrambledT > 0) s.scrambledT = Math.max(0, s.scrambledT - dt);
+    if (s.core == null) s.core = 1;
+    const sysOn = (ForgeEquipment.getSkillState() || []).some(sk => sk && sk.active && sk.item && !sk.item.weapon);
+    if (sysOn) s.core = Math.max(0, s.core - 0.12 * dt);
+    else s.core = Math.min(1, s.core + 0.16 * dt);
     for (const al of s.aliens) {
       if (al.state === "DEAD") continue;
       // Warp-in: hold still + no AI until the portal finishes, then go hot.
@@ -656,9 +1029,55 @@ Object.assign(GAME, {
         } else continue;
       }
       ForgeFaction.updateAlienAI(al, playerState, s.aliens, dt);
+      if (playerState.scrambled) s.scrambledT = Math.max(s.scrambledT || 0, 1.15);
+      // Heavy NPCs shove nearby asteroids (sandbox presence). Near-player only.
+      const pdx = al.x - s.x, pdy = al.y - s.y;
+      if ((al.mass || 0) >= 2.2 && (pdx * pdx + pdy * pdy) < 2.8e6 && typeof this.circleHit === "function") {
+        const ar = al.r || 20, am = al.mass;
+        for (let ri = 0; ri < s.rocks.length; ri++) {
+          const rock = s.rocks[ri];
+          if (!rock || rock.active === false) continue;
+          const rdx = rock.x - al.x, rdy = rock.y - al.y;
+          const lim = ar + rock.size * 20 + 60;
+          if (rdx * rdx + rdy * rdy > lim * lim) continue;
+          this.circleHit(al, ar, am, rock, rock.size * 20, rock.mass);
+        }
+      }
+      if (al.packRole === "carrier" && al.state === "COMBAT" && !al._warpIn) {
+        al._dripT = (al._dripT || 0) + dt;
+        if (al._dripT >= 7.5 && (al._dripN || 0) < 4) {
+          al._dripT = 0; al._dripN = (al._dripN || 0) + 1;
+          const spawned = ForgeFaction.generateAlienShip(al.faction, "normal", {
+            rng: rnd, x: al.x + 40, y: al.y + 30, groupId: al.groupId,
+            isLeader: false, role: "fighter", packRole: "fighter"
+          });
+          spawned.aggro = true; spawned.state = "COMBAT";
+          spawned._warpIn = { t: 0, dur: 0.7 };
+          if (typeof applyDangerToShip === "function")
+            applyDangerToShip(spawned, al._dangerLevel || getDangerLevel(al.x, al.y));
+          s.aliens.push(spawned);
+        }
+      }
       if (al.x != null) { const d = this.dist(s.x, s.y, al.x, al.y);
         if (d < (al.r || 15) + CONFIG.shipR && s.invuln <= 0 && !s.atStation) this.damageShip(4 + (al.isLeader ? 4 : 0)); }  // ram — no collision inside station exclusion zone
     }
+    // Specialist pressure — write back shared pools / status.
+    if (playerState.fuel != null && playerState.fuel !== s.fuel) s.fuel = Math.max(0, playerState.fuel);
+    if (playerState._webT != null) s._webT = playerState._webT;
+    if (playerState._webSlow != null) s._webSlow = playerState._webSlow;
+    if (playerState._empT != null) s._empT = playerState._empT;
+    if (playerState.vx != null && playerState._webT > 0) { s.vx = playerState.vx; s.vy = playerState.vy; }
+    // Age player web / EMP
+    if (s._webT > 0) {
+      s._webT = Math.max(0, s._webT - dt);
+      if (s._webT <= 0) s._webSlow = 0;
+      else {
+        const slow = Math.min(0.7, s._webSlow || 0.4);
+        s.vx *= (1 - slow * dt * 1.8);
+        s.vy *= (1 - slow * dt * 1.8);
+      }
+    }
+    if (s._empT > 0) s._empT = Math.max(0, s._empT - dt);
     // Cull drones killed by alien fire this frame
     if (s.playerFleet) {
       for (let i = s.playerFleet.length - 1; i >= 0; i--) {
@@ -668,8 +1087,16 @@ Object.assign(GAME, {
       }
     }
     if (s.hp.hull <= 0 && !s.dead) this.onShipDestroyed();
-    for (let i = s.aliens.length - 1; i >= 0; i--) { const al = s.aliens[i];
-      if (al.hp.hull <= 0 && !al._looted) this.onAlienKilled(al); }
+    for (let i = s.aliens.length - 1; i >= 0; i--) {
+      const al = s.aliens[i];
+      // Deferred missile impacts can kill hardpoints without going through tryFireWeapon.
+      if (al.subsystems) {
+        for (const sub of al.subsystems) {
+          if (sub && !sub.dead && sub.hp && sub.hp.hull <= 0) this._onSubsystemDestroyed(sub);
+        }
+      }
+      if (al.hp.hull <= 0 && !al._looted) this.onAlienKilled(al);
+    }
   },
   onAlienKilled(al) {
     if (al._looted) return; al._looted = true; al.state = "DEAD";
@@ -785,7 +1212,8 @@ Object.assign(GAME, {
     // haul CAME FROM, not by the (usually safe) wedge it gets sold in
     s.tows.push({ arr, i, dangerLevel: getDangerLevel(b.x, b.y) });
     b.vx = s.vx; b.vy = s.vy;
-    sfx("grab"); toast(`tractor lock: ${arr === "rocks" ? b.type.toUpperCase() : "DEBRIS"} (${s.tows.length}/${s.towsCap})`);
+    const label = arr === "rocks" ? b.type.toUpperCase() : (b.siteChest ? "CACHE CHEST" : "DEBRIS");
+    sfx("grab"); toast(`tractor lock: ${label} (${s.tows.length}/${s.towsCap})`);
     return true;
   },
   releaseTowAt(arr, i) {

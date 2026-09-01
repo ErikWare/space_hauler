@@ -20,7 +20,7 @@ const POLITICS = {
   killMemory: 300,                     // faction kill ledger window (5 min)
   aggroKills: 3,                       // kills inside the window → hostile patrols
   contestPulseT: 30,                   // map wedge pulses this long after a flip
-  factionCol: { vex: "#ff5060", krag: "#ffb040", nox: "#b06cff", player: "#57d1c9" },
+  factionCol: { vex: "#ff5060", krag: "#ffb040", nox: "#b06cff", player: "#57d1c9", pirate: "#6a7380" },
   factionName: { vex: "Vex", krag: "Krag", nox: "Nox", player: "the Commander" },
   msgs: {
     // {o} outpost designation · {r} region name · {f} opposing faction name
@@ -225,6 +225,7 @@ Object.assign(GAME, {
     const o = f.targets[(rnd() * f.targets.length) | 0];
     const prevOwner = o.owner;
     this._politicsFlipOutpost(o, f.attacker);
+    if (this.rebuildPoliticalGeometry) this.rebuildPoliticalGeometry();
     f.region.lastContestT = s.t;
     f.region.contestFrom = prevOwner;
     const pool = POLITICS.msgs[f.attacker + ">" + prevOwner] || POLITICS.msgs["vex>krag"];
@@ -280,6 +281,7 @@ Object.assign(GAME, {
     this._polTouchRegion(o, "player");
   },
   _polTouchRegion(o, fromSide) {
+    if (this.rebuildPoliticalGeometry) this.rebuildPoliticalGeometry();
     const s = this.state, pr = politicalRegionAt(o.x, o.y);
     if (!pr) return;
     pr.lastContestT = s.t;

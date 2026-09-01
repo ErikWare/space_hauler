@@ -46,6 +46,7 @@
     damage_pct:        { affects: "weaponDmg",    unit: "pct",    dir: 1 },
     rof_pct:           { affects: "fireRate",     unit: "pct",    dir: 1 },
     scan_range_pct:    { affects: "scanRange",    unit: "pct",    dir: 1 },
+    radio_range_pct:   { affects: "radioRange",   unit: "pct",    dir: 1 },
     weapon_range_pct:  { affects: "weaponRange",  unit: "pct",    dir: 1 },
     tractor_range_pct: { affects: "tractorRange", unit: "pct",    dir: 1 },
     tractor_str_pct:   { affects: "tractorStr",   unit: "pct",    dir: 1 },
@@ -109,6 +110,11 @@
     return cd > 1 ? cd : 1;
   }
 
+  function ensureBuffs(ship) {
+    if (!ship.buffs) ship.buffs = {};
+    return ship.buffs;
+  }
+
   var SKILL_FNS = {
     // Restore shield toward shieldMax.
     shield_regen: function (item, ship) {
@@ -129,6 +135,130 @@
     hull_repair: function (item, ship) {
       var cap = ship.hullMax != null ? ship.hullMax : Infinity;
       ship.hull = Math.min(cap, (ship.hull || 0) + skillAmount(item));
+    },
+    // Brief resist window (all layers). duration_ms + resist_pct on skill desc.
+    reactive_hardener: function (item, ship) {
+      var sk = item.skill || {};
+      var buffs = ensureBuffs(ship);
+      var dur = ((sk.duration_ms != null ? sk.duration_ms : 4000) * (1 + specialSum(item, "skill_amount_pct") / 200)) / 1000;
+      var resist = ((sk.resist_pct != null ? sk.resist_pct : 25) * (1 + specialSum(item, "skill_amount_pct") / 100)) / 100;
+      buffs.hardener = { t: dur, resist: resist };
+    },
+    // Speed spike for duration_ms. thrust_pct on skill desc.
+    afterburner: function (item, ship) {
+      var sk = item.skill || {};
+      var buffs = ensureBuffs(ship);
+      var dur = ((sk.duration_ms != null ? sk.duration_ms : 3000) * (1 + specialSum(item, "skill_amount_pct") / 200)) / 1000;
+      var thrust = (sk.thrust_pct != null ? sk.thrust_pct : 55) * (1 + specialSum(item, "skill_amount_pct") / 100);
+      buffs.burn = { t: dur, thrust_pct: thrust };
+    },
+    // Slow the current lock target. slow_pct + duration_ms on skill desc.
+    stasis_web: function (item, ship) {
+      var tgt = ship.lockTarget;
+      if (!tgt) return;
+      var sk = item.skill || {};
+      var dur = ((sk.duration_ms != null ? sk.duration_ms : 4500) * (1 + specialSum(item, "skill_amount_pct") / 200)) / 1000;
+      var slow = ((sk.slow_pct != null ? sk.slow_pct : 45) * (1 + specialSum(item, "skill_amount_pct") / 100)) / 100;
+      if (slow > 0.75) slow = 0.75;
+      tgt._webT = Math.max(tgt._webT || 0, dur);
+      tgt._webSlow = Math.max(tgt._webSlow || 0, slow);
+    },
+    // Thrown EMP — silence guns on impact.
+    emp_bomb: function (item, ship) {
+      var tgt = ship.lockTarget;
+      if (!tgt || !ship.spawnSkillShot) return;
+      var sk = item.skill || {};
+      var amt = 1 + specialSum(item, "skill_amount_pct") / 100;
+      ship.spawnSkillShot({
+        kind: "emp_bomb",
+        x: ship.x || 0, y: ship.y || 0,
+        target: tgt, targetId: tgt.id,
+        speed: sk.proj_speed != null ? sk.proj_speed : 520,
+        color: "#b06cff",
+        empMs: (sk.emp_ms != null ? sk.emp_ms : 3500) * amt,
+        aoe: sk.aoe != null ? sk.aoe : 90
+      });
+    },
+    // Heavy single-target torpedo.
+    heavy_torpedo: function (item, ship) {
+      var tgt = ship.lockTarget;
+      if (!tgt || !ship.spawnSkillShot) return;
+      var sk = item.skill || {};
+      var amt = 1 + specialSum(item, "skill_amount_pct") / 100;
+      var dmg = (sk.damage != null ? sk.damage : 220) * amt;
+      ship.spawnSkillShot({
+        kind: "heavy_torpedo",
+        x: ship.x || 0, y: ship.y || 0,
+        target: tgt, targetId: tgt.id,
+        speed: sk.proj_speed != null ? sk.proj_speed : 380,
+        color: "#ff9a3c",
+        dmgShield: dmg, dmgArmor: dmg, dmgHull: dmg * 1.1,
+        aoe: 0
+      });
+    },
+    // Splash warhead at lock.
+    cluster_bomb: function (item, ship) {
+      var tgt = ship.lockTarget;
+      if (!tgt || !ship.spawnSkillShot) return;
+      var sk = item.skill || {};
+      var amt = 1 + specialSum(item, "skill_amount_pct") / 100;
+      var dmg = (sk.damage != null ? sk.damage : 95) * amt;
+      ship.spawnSkillShot({
+        kind: "cluster_bomb",
+        x: ship.x || 0, y: ship.y || 0,
+        target: tgt, targetId: tgt.id,
+        speed: sk.proj_speed != null ? sk.proj_speed : 450,
+        color: "#57d1c9",
+        dmgShield: dmg, dmgArmor: dmg, dmgHull: dmg,
+        aoe: sk.aoe != null ? sk.aoe : 280
+      });
+    },
+    // Painter: brief hit-chance buff vs small/fast (ship-wide).
+    target_painter: function (item, ship) {
+      var sk = item.skill || {};
+      var buffs = ensureBuffs(ship);
+      var dur = ((sk.duration_ms != null ? sk.duration_ms : 6000) * (1 + specialSum(item, "skill_amount_pct") / 200)) / 1000;
+      var hit = ((sk.hit_bonus != null ? sk.hit_bonus : 18) * (1 + specialSum(item, "skill_amount_pct") / 100)) / 100;
+      buffs.painter = { t: dur, hitBonus: hit };
+    },
+    // Overload: short weapon damage window.
+    overload_pulse: function (item, ship) {
+      var sk = item.skill || {};
+      var buffs = ensureBuffs(ship);
+      var dur = ((sk.duration_ms != null ? sk.duration_ms : 3500) * (1 + specialSum(item, "skill_amount_pct") / 200)) / 1000;
+      var dmg = (sk.damage_pct != null ? sk.damage_pct : 35) * (1 + specialSum(item, "skill_amount_pct") / 100);
+      buffs.overload = { t: dur, damage_pct: dmg };
+    },
+    // Neut: drain target fire cadence / logi.
+    energy_neut: function (item, ship) {
+      var tgt = ship.lockTarget;
+      if (!tgt) return;
+      var sk = item.skill || {};
+      var dur = ((sk.duration_ms != null ? sk.duration_ms : 5000) * (1 + specialSum(item, "skill_amount_pct") / 200)) / 1000;
+      var drain = ((sk.drain_pct != null ? sk.drain_pct : 50) * (1 + specialSum(item, "skill_amount_pct") / 100)) / 100;
+      tgt._neutT = Math.max(tgt._neutT || 0, dur);
+      tgt._neutDrain = Math.max(tgt._neutDrain || 0, drain);
+    },
+    // Short dodge: thrust bump + damage reduction.
+    evade_boost: function (item, ship) {
+      var sk = item.skill || {};
+      var buffs = ensureBuffs(ship);
+      var amt = 1 + specialSum(item, "skill_amount_pct") / 100;
+      var dur = ((sk.duration_ms != null ? sk.duration_ms : 1600) * (1 + specialSum(item, "skill_amount_pct") / 200)) / 1000;
+      buffs.evade = {
+        t: dur,
+        thrust_pct: (sk.thrust_pct != null ? sk.thrust_pct : 35) * amt,
+        dmg_reduce: Math.min(0.55, ((sk.dmg_reduce != null ? sk.dmg_reduce : 30) * amt) / 100)
+      };
+      // Lateral kick so the dodge reads in-world.
+      if (ship.vx != null && ship.vy != null) {
+        var spd = Math.hypot(ship.vx, ship.vy) || 1;
+        var px = -ship.vy / spd, py = ship.vx / spd;
+        var kick = sk.kick != null ? sk.kick : 220;
+        ship.vx += px * kick;
+        ship.vy += py * kick;
+        ship._evadeKick = true;
+      }
     }
   };
 
@@ -327,10 +457,23 @@
     var fired = [];
     for (var i = 0; i < state.skills.length; i++) {
       var sk = state.skills[i];
-      if (!sk || !sk.item || !sk.active || !sk.item.skill) continue;
-      sk.cooldownRemaining -= deltaMs;
+      if (!sk || !sk.item || !sk.item.skill) continue;
+      // Always cool down — once-skills deactivate after fire but still need CD to elapse.
+      if (sk.cooldownRemaining > 0) {
+        sk.cooldownRemaining -= deltaMs;
+        if (sk.cooldownRemaining < 0) sk.cooldownRemaining = 0;
+      }
+      if (!sk.active) continue;
       if (sk.cooldownRemaining <= 0) {
         var desc = sk.item.skill;
+        // Lock-gated attack/control skills: wait for a target (no fuel / no CD burn).
+        if (desc.needs_lock && shipState && !shipState.lockTarget) continue;
+        // Charge-gated skills (EMP / torpedo): wait for a charge; dock restocks.
+        var maxCh = desc.charges != null ? desc.charges : null;
+        if (maxCh != null) {
+          if (sk.item.charges == null) sk.item.charges = maxCh;
+          if (sk.item.charges <= 0) continue;
+        }
         // Fuel-gated skills (repairs) cost fuel to fire and draw the shared pool.
         // If the ship can't afford it, skip WITHOUT re-arming — retry next tick.
         var fcost = desc.fuel_cost || 0;
@@ -340,9 +483,20 @@
           if (shipState.fuel < need) continue;
           shipState.fuel = round6(shipState.fuel - need);
         }
+        // Brownout: skills can fizzle after paying fuel (grid unstable).
+        if (shipState && shipState.brownout && shipState.brownoutFail != null
+            && (shipState.rng || Math.random)() < shipState.brownoutFail) {
+          sk.cooldownRemaining = sk.cooldownTotal * 0.35;
+          if (desc.once) sk.active = false;
+          if (shipState.onBrownoutFizzle) shipState.onBrownoutFizzle(sk.item);
+          continue;
+        }
         var fn = SKILL_FNS[desc.skill_fn];
         if (fn && shipState) { fn(sk.item, shipState); fired.push(i); }
+        if (maxCh != null && sk.item.charges > 0) sk.item.charges -= 1;
         sk.cooldownRemaining = sk.cooldownTotal;
+        // Burst / duration skills: fire once then clear active (tap again after CD).
+        if (desc.once) sk.active = false;
       }
     }
     return fired;
@@ -407,7 +561,7 @@
     return { ok: true, projectile: projectile };
   }
 
-  // Refill ammo-limited weapons (missiles) to their max — the station restock.
+  // Refill ammo-limited weapons (missiles) and skill charges — station restock.
   // Pass a slotIndex to restock one slot; omit to restock all.
   function restockAmmo(slotIndex) {
     ensureInit();
@@ -415,6 +569,7 @@
       if (slotIndex != null && i !== slotIndex) continue;
       var it = state.slots[i];
       if (it && it.weapon && it.weapon.ammo != null) it.ammo = it.weapon.ammo;
+      if (it && it.skill && it.skill.charges != null) it.charges = it.skill.charges;
     }
   }
 

@@ -181,16 +181,25 @@ Object.assign(GAME, {
     const pos = { x: st.pos.x + Math.cos(a) * d, y: st.pos.y + Math.sin(a) * d };
     let lead;
     if (c.difficulty <= 1) {                 // lone elite
-      lead = ForgeFaction.generateAlienShip(c.targetFaction, "elite", { rng: rnd, x: pos.x, y: pos.y, isLeader: true });
+      const dlSolo = getDangerLevel(pos.x, pos.y);
+      lead = ForgeFaction.generateAlienShip(c.targetFaction, "elite", {
+        rng: rnd, x: pos.x, y: pos.y, isLeader: true, role: "officer", danger: dlSolo,
+      });
+      applyDangerToShip(lead, dlSolo);
       s.aliens.push(lead);
     } else {                                 // elite + 2 guards / flagship + 5 guards
+      const dl = getDangerLevel(pos.x, pos.y);
       const grp = ForgeFaction.generateGroup(c.targetFaction, pos,
-        { rng: rnd, leaderTier: "elite", followerCount: c.difficulty >= 3 ? 4 : 2 });
+        { rng: rnd, leaderTier: "elite", followerCount: c.difficulty >= 3 ? 4 : 2,
+          packRole: c.difficulty >= 3 ? "peer" : "escort", danger: dl });
       lead = grp.leader;
-      s.aliens.push(lead); for (const f of grp.followers) s.aliens.push(f);
+      applyDangerToShip(lead, dl);
+      s.aliens.push(lead);
+      for (const f of grp.followers) { applyDangerToShip(f, dl); s.aliens.push(f); }
       if (c.difficulty >= 3) {               // 5th guard (generateGroup caps followers at 4)
         const g5 = ForgeFaction.generateAlienShip(c.targetFaction, "normal",
-          { rng: rnd, x: pos.x + 80, y: pos.y - 60, groupId: grp.groupId });
+          { rng: rnd, x: pos.x + 80, y: pos.y - 60, groupId: grp.groupId, danger: dl });
+        applyDangerToShip(g5, dl);
         g5.orbitRadius = 320; s.aliens.push(g5);
       }
     }
@@ -206,11 +215,15 @@ Object.assign(GAME, {
     const fac = CONFIG.factions[(rnd() * CONFIG.factions.length) | 0];
     for (let gI = 0; gI < c.difficulty; gI++) {      // difficulty × 3 ships (1 leader + 2 each)
       const a = rnd() * TAU, d = CONTRACTS.defenseWaveDist + rnd() * 200;
-      const grp = ForgeFaction.generateGroup(fac,
-        { x: st.pos.x + Math.cos(a) * d, y: st.pos.y + Math.sin(a) * d },
-        { rng: rnd, followerCount: 2 });
+      const wx = st.pos.x + Math.cos(a) * d, wy = st.pos.y + Math.sin(a) * d;
+      const dl = getDangerLevel(wx, wy);
+      const grp = ForgeFaction.generateGroup(fac, { x: wx, y: wy },
+        { rng: rnd, followerCount: 2, danger: dl });
       const squad = [grp.leader, ...grp.followers];
-      for (const al of squad) { al._contractId = c.id; s.aliens.push(al); }
+      for (const al of squad) {
+        applyDangerToShip(al, dl);
+        al._contractId = c.id; s.aliens.push(al);
+      }
       ForgeFaction.activateGroup(grp.leader, squad);
     }
     toast(`RAID WAVE ${c.raidWave}/${c.raidNeeded} INBOUND`, "#ff8a3c"); sfx("warn");

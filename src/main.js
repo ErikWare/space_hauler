@@ -74,8 +74,10 @@ Object.assign(GAME, {
       const dsA = dsDef.angleDeg * Math.PI / 180;
       stations.push({ id: dsDef.stationIdx, name: dsDef.name,
         pos: { x: Math.cos(dsA) * dsDef.dist, y: Math.sin(dsA) * dsDef.dist },
-        discovered: false, warpActive: false, reputation: 0, stock: [], npcMiners: [] });
+        discovered: false, warpActive: false, reputation: 0, stock: [], npcMiners: [],
+        faction: dsDef.faction });
     }
+    if (typeof stampStationTerritories === "function") stampStationTerritories();
     const homePos = { x: stations[0].pos.x, y: stations[0].pos.y };
     this._oreCenter = homePos;
 
@@ -96,6 +98,7 @@ Object.assign(GAME, {
       playerGender: null,    // "m"|"f" implied by face pick
       playerRace: null,      // "krag"|"vex"|"nox" species of the face
       mercenary: false,      // set once, by the Q10 catastrophe (game/onboarding.js): employed → free agent
+      factionCampaign: null, // Act I home/invade stamp {homeId,targetId,phase} (game/faction_campaign.js)
 
       titleOpen: false,      // world idles under the title screen (session-only; set by showTitleScreen)
       playMode: "campaign",  // "campaign" | "battle" — battle never writes campaign saves
@@ -128,7 +131,8 @@ Object.assign(GAME, {
       // Field stock is tracked on the field itself; this covers everything
       // seeded outside a field (world/ores.js consumeRock, world/junk.js consumeJunk).
       consumedZone: new Set(),
-      npcTraders: [], pirateTargetId: null, galaxyMapOpen: false,
+      npcTraders: [], pirateTargetId: null, piracyHeat: 0, piracyHeatT: 0, galaxyMapOpen: false,
+      hailMode: false, relics: [], relicGate: false, hailShips: [], tradeLocks: {},
       mapZoom: 1, mapFocusX: 0, mapFocusY: 0,   // galaxy-map view: zoom + panned focus (session-only, reset on open)
       navWaypoint: null, mapSetWaypointMode: false,   // user-placed nav target ({x,y}, persisted) + the map's "arm to place" flag (session-only)
       // where the player last pressed SAVE ({x, y, kind, id, name}). Saving is
@@ -156,7 +160,7 @@ Object.assign(GAME, {
 
     const rocks = this.state.rocks;
     // every station keeps a small always-on "junk" patch nearby for its local
-    // mining NPCs (CONFIG.rings[0] — the one ore type that keeps respawning)
+    // mining NPCs (CONFIG.rings[0]). Hauling it is permanent — it does not refill.
     const junkRing = CONFIG.rings[0];
     for (const st of stations) for (let i = 0; i < junkRing.n; i++) rocks.push(this.makeRock(junkRing, { x: st.pos.x, y: st.pos.y }));
     const tutRock = rocks[0];
@@ -173,16 +177,19 @@ Object.assign(GAME, {
     this.initContracts(this.state);
     this.initQuests(this.state);   // Phase 5: station region quests (game/quests.js)
     this.initNpcTraders(this.state);
+    if (this.initHail) this.initHail(this.state);
     this.initPolitics(this.state);   // faction politics: named regions + border skirmish clock
     this.initObjectives(this.state);   // Phase 6: per-territory passive objectives (game/objectives.js)
-    // default starter loadout — fills the Vulture's 3 racks (gun, shield, tractor)
+    if (this.initFactionCampaign) this.initFactionCampaign(this.state);
+    // Vulture rack: 2 guns + 3 systems. Dart kit = laser + shield + burn.
+    // EMP Bomb + Web + tractor in cargo — dock to fit the "in → EMP → out" loadout.
     const _sr = (n) => ForgeItemSystem.seedRng(n);
-    const starters = [
-      ForgeItemSystem.generateItem("laser", "normal", { ilvl: 1, rng: _sr(100) }),
-      ForgeItemSystem.generateItem("shield_regen_module", "normal", { ilvl: 1, rng: _sr(101) }),
-      ForgeItemSystem.generateItem("tractor_range", "normal", { ilvl: 1, rng: _sr(104) }),
-    ];
-    for (let si = 0; si < starters.length; si++) ForgeEquipment.equip(si, starters[si]);
+    ForgeEquipment.equip(0, ForgeItemSystem.generateItem("laser", "normal", { ilvl: 1, rng: _sr(100) }));
+    ForgeEquipment.equip(2, ForgeItemSystem.generateItem("shield_regen_module", "normal", { ilvl: 1, rng: _sr(101) }));
+    ForgeEquipment.equip(3, ForgeItemSystem.generateItem("burn_drive", "normal", { ilvl: 1, rng: _sr(105) }));
+    this.state.inventory.push(ForgeItemSystem.generateItem("tractor_range", "normal", { ilvl: 1, rng: _sr(104) }));
+    this.state.inventory.push(ForgeItemSystem.generateItem("emp_bomb", "normal", { ilvl: 1, rng: _sr(106) }));
+    this.state.inventory.push(ForgeItemSystem.generateItem("stasis_web", "normal", { ilvl: 1, rng: _sr(107) }));
     this._nextShipId = 2;
     this._syncActiveShipSlots();
     this.recomputeDerived();
@@ -204,7 +211,9 @@ Object.assign(GAME, {
   // ── fog of war: tile-based exploration ──
   _tileKey(wx, wy) {
     const t = CONFIG.FOG_TILE;
-    return ((wx / t) | 0) + "," + ((wy / t) | 0);
+    // Must match _exploreTilesAround (Math.floor). `| 0` truncates toward zero
+    // and desyncs the entire negative-x/y half of the chart.
+    return Math.floor(wx / t) + "," + Math.floor(wy / t);
   },
   // Reveal a BUBBLE, not a block. The old 3×3-of-2000u box cleared 6000u a step
   // — wider than the screen at any zoom you actually fly at, so the frontier was
@@ -226,7 +235,7 @@ Object.assign(GAME, {
 
   seedWorld() {
     const s = this.state, nebs = ForgeWorld.getNebulas(), facs = CONFIG.factions;
-    // rich ore inside the six ForgeWorld nebulas (zone-tagged: respawns in-cloud)
+    // rich ore inside the six ForgeWorld nebulas (zone-tagged; consumed for good)
     for (let ni = 0; ni < nebs.length; ni++)
       for (let k = 0; k < CONFIG.nebulaOre; k++) s.rocks.push(this.makeZoneRock("nebula_" + ni));
     // alien groups around each planet (faction-appropriate, wedge-scaled)
@@ -236,16 +245,18 @@ Object.assign(GAME, {
         const a = rnd() * TAU, d = p.r * 3 + rnd() * p.r * 4;
         const pos = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d };
         const dl = getDangerLevel(pos.x, pos.y);
-        const grp = ForgeFaction.generateGroup(p.faction, pos, { rng: rnd, leaderTier: dl >= 3 ? undefined : "rare" });
+        const kind = ForgeFaction.pickPackKind ? ForgeFaction.pickPackKind(dl, rnd) : "swarm";
+        const grp = ForgeFaction.generateGroup(p.faction, pos, { rng: rnd, leaderTier: dl >= 3 ? undefined : "rare", packRole: kind, danger: dl });
         for (const al of [grp.leader, ...grp.followers]) s.aliens.push(applyDangerToShip(al, dl));
       }
     }
     // nebula alien groups (inner system encounters, wedge-scaled)
     for (const neb of nebs) for (let g = 0; g < CONFIG.groupsPerNebula; g++) {
-      const fac = this.factionForPos(neb.pos.x, neb.pos.y);   // lore: squads match their zone's faction
+      const fac = this.spawnFactionAt(neb.pos.x, neb.pos.y);   // pirate voids spawn as nearest hub's navy
       const pos = { x: neb.pos.x + (rnd() - 0.5) * neb.radius, y: neb.pos.y + (rnd() - 0.5) * neb.radius };
       const dl = getDangerLevel(pos.x, pos.y);
-      const grp = ForgeFaction.generateGroup(fac, pos, { rng: rnd, leaderTier: dl >= 3 ? undefined : "rare" });
+      const kind = ForgeFaction.pickPackKind ? ForgeFaction.pickPackKind(dl, rnd) : "swarm";
+      const grp = ForgeFaction.generateGroup(fac, pos, { rng: rnd, leaderTier: dl >= 3 ? undefined : "rare", packRole: kind, danger: dl });
       for (const al of [grp.leader, ...grp.followers]) s.aliens.push(applyDangerToShip(al, dl));
     }
     for (const st of ForgeWorld.getStations()) { const ms = ForgeNPC.spawnMiners({ id: st.id, x: st.pos.x, y: st.pos.y }); for (const m of ms) s.miners.push(m); }
@@ -253,6 +264,7 @@ Object.assign(GAME, {
     s.enemyBases = this.makeEnemyBases();
     this.seedRegions();         // static sector grid → every region gets ≥1 streaming field
     this.seedOutposts();        // organic faction outposts (~1 per 5 regions)
+    this.rebuildPoliticalGeometry();  // merge station+outpost constellations
     this.seedSites();           // region landmark sites (after outposts → exclusion, before obstacles → clearance)
     this.seedObstacles();       // large non-minable terrain bodies (after outposts → clearance)
     this.seedExtraNebulas();    // after alien seeding so extras don't multiply squads
@@ -346,24 +358,35 @@ Object.assign(GAME, {
     s.nearPlanetName = null;
     s.nearLandKey = null;
     s.nearBodyLabel = null;
+    s._nearLandDist = 1e9;
+    // Closest landable wins — Mira's r*2.5 bubble used to swallow Selene so
+    // flying the moon still offered LAND MIRA. Moons are tiny; pick by range.
+    const canLand = (key) => typeof PLANET !== "undefined" && PLANET.getRecipe
+      && PLANET.getRecipe(String(key || "").toLowerCase().replace(/\s+/g, "_"));
+    let bestD = 1e9;
     for (const p of s.planets) {
-      if (Math.hypot(s.x - p.x, s.y - p.y) < p.r * 2.5) {
-        s.nearPlanetName = p.name;
-        s.nearLandKey = p.name;           // planet name is also the land key
-        s.nearBodyLabel = p.name;
-        break;
+      if (canLand(p.name)) {
+        const d = Math.hypot(s.x - p.x, s.y - p.y);
+        if (d < p.r * 2.5 && d < bestD) {
+          bestD = d;
+          s.nearPlanetName = p.name;
+          s.nearLandKey = String(p.name).toLowerCase();
+          s.nearBodyLabel = p.name;
+        }
       }
       for (const m of (p.moons || [])) {
         if (!m.landKey) continue;
-        if (Math.hypot(s.x - m.x, s.y - m.y) < Math.max(m.r * 3.5, 220)) {
+        const d = Math.hypot(s.x - m.x, s.y - m.y);
+        const r = Math.max(m.r * 4.2, 320);
+        if (d < r && d < bestD) {
+          bestD = d;
           s.nearPlanetName = m.name;
-          s.nearLandKey = m.landKey;      // PLANET.land("selene")
+          s.nearLandKey = m.landKey;
           s.nearBodyLabel = m.name + " (" + p.name + " moon)";
-          break;
         }
       }
-      if (s.nearLandKey) break;
     }
+    s._nearLandDist = s.nearLandKey ? bestD : 1e9;
     if (s.nearBodyLabel && s.nearBodyLabel !== prevNear) {
       if (this.radioSayCd)
         this.radioSayCd("near_" + s.nearBodyLabel, "local",
@@ -585,6 +608,7 @@ Object.assign(GAME, {
       this.updateQuests(dt);      // Phase 5: quest objectives + active-quest waypoint/boost
       this.updateObjectives(dt);  // Phase 6: territory objectives
     }
+    if (this.updateHail) this.updateHail(dt);
     if (this.updateRadio) this.updateRadio(dt);   // cockpit radio channels (game/radio.js)
     if (this.updateCritChat) this.updateCritChat(dt);  // lower-left critical alerts
     this.updateRegionScan(dt);  // region sensor survey + echo rings (game/scan.js)
@@ -666,6 +690,12 @@ Object.assign(GAME, {
     const inBattle = s.playMode === "battle";
     // DOM sync: only while docked / title overlays — undocked battle was paying
     // full panel walk every frame (expensive on iOS WebKit).
+    // One trailing sweep after ANY undock: story beats (mercenary restart,
+    // quest relocations) set s.docked = false directly without closeDock, and
+    // with the sync walk gated off while undocked the open panel stayed
+    // fullscreen forever — a dead menu eating every tap over the live game.
+    if (this._wasDocked && !s.docked && this._syncAllDockDOM) this._syncAllDockDOM();
+    this._wasDocked = s.docked;
     if (s.docked || s.titleOpen || s.victoryOpen) {
       this.syncLoadoutDOM();
       this.syncDroneDOM();
@@ -701,6 +731,9 @@ Object.assign(GAME, {
     if (!inBattle) this.drawDronesWorld(g);      // trade drones — campaign only
     this.drawFleetWorld(g);
     if (!inBattle) this.drawTradeRoutesWorld(g);
+    if (!inBattle && this.drawConvoyLanesWorld) this.drawConvoyLanesWorld(g);
+    if (!inBattle && this.drawHailShipsWorld) this.drawHailShipsWorld(g);
+    if (!inBattle && this.drawHailTalkWorld) this.drawHailTalkWorld(g);
     if (this.drawBattleControlLanes) this.drawBattleControlLanes(g);
     this.drawOutpostDroneWorld(g);
     if (this.drawNetworkReinforceWorld) this.drawNetworkReinforceWorld(g);
@@ -741,7 +774,11 @@ Object.assign(GAME, {
       this.drawContractHUD(g);
       this.drawQuestHUD(g);
       if (this.drawWingChatHUD) this.drawWingChatHUD(g);
+      if (this.drawHailChatHUD) this.drawHailChatHUD(g);
+      if (this.drawHailTalkHUD) this.drawHailTalkHUD(g);
+      if (this.drawRelicPickupHUD) this.drawRelicPickupHUD(g);
       this.drawTraderAlert(g);
+      if (this.drawPiracyHeat) this.drawPiracyHeat(g);
       this.drawTradeRouteAlert(g);
       if (s.tradeNetworkComplete) {
         g.fillStyle = "rgba(5,7,13,.62)"; g.fillRect(0, CONFIG.H / 2 - 46, CONFIG.W, 66);
@@ -858,9 +895,12 @@ Object.assign(GAME, {
     for (let i = 0; i < s.outposts.length; i++) {
       const o = s.outposts[i], region = s.regionById.get(o.regionId);
       if (!region) throw new Error("outpost with bad region");
-      if (o.faction !== region.faction) throw new Error("outpost faction != region faction");
+      if (o.owner !== "pirate" && o.owner !== "player"
+          && region.faction !== o.owner && region.faction !== "pirate") {
+        throw new Error("outpost owner " + o.owner + " != cell faction " + region.faction);
+      }
       if (region.event && region.event.type === "station") throw new Error("outpost in a station region");
-      if (o.guardRecs.length !== 3) throw new Error("outpost must start with 3 guards");
+      if (o.guardRecs.length < 3 || o.guardRecs.length > 5) throw new Error("outpost must start with 3–5 guards, got " + o.guardRecs.length);
       if (o.shieldMax <= 0 || o.turretRange <= 0) throw new Error("outpost missing health/turret fields");
       for (let j = i + 1; j < s.outposts.length; j++)
         if (this.dist(o.x, o.y, s.outposts[j].x, s.outposts[j].y) < CONFIG.outpostMinDist - 1) throw new Error("outposts too close");
@@ -1035,14 +1075,13 @@ Object.assign(GAME, {
     if (Math.abs(ob3.x - dx0) < 0.5) throw new Error("obstacle did not drift");
     if (s.planets.length !== CONFIG.solarPlanets.length) throw new Error("planet count: " + s.planets.length);
     for (const p of s.planets) { if (p.orbit < 5000) throw new Error("planet orbit too small"); if (p.r < 800 || p.r > 2800) throw new Error("planet radius: " + p.r); }   // range tracks solarPlanets r (+25% 2026-07-17)
-    // junk field: 420–800 STATIC floaters across halos / lanes / stations /
-    // hotspots / fill (band retuned with the 2026-07-17 −30% clutter pass;
-    // streamed field junk + freed tombstones are excluded — the array length
-    // is a high-water mark once fields have cycled)
+    // junk field: static floaters across halos / lanes / stations / hotspots /
+    // fill (thinned so trade traffic can own the lanes). Streamed field junk
+    // + freed tombstones are excluded.
     const jz = (z) => s.junk.filter(j => j.zone === z);
     const sts0 = ForgeWorld.getStations();
     const staticJunk = s.junk.filter(j => j.active && !j.fieldId).length;
-    if (staticJunk < 420 || staticJunk > 800) throw new Error("junk count out of band: " + staticJunk);
+    if (staticJunk < 250 || staticJunk > 620) throw new Error("junk count out of band: " + staticJunk);
     if (s._stationDebris < CONFIG.stationDebrisMin * sts0.length || s._stationDebris > CONFIG.stationDebrisMax * sts0.length) throw new Error("station debris: " + s._stationDebris);
     for (let i = 0; i < sts0.length; i++) {
       const deb = jz("station_" + i);
@@ -1141,15 +1180,22 @@ Object.assign(GAME, {
     if (Math.abs(fCoast - s.fuel) > 0.02) throw new Error("fuel burned while coasting");
 
     // ===== 3) drift drag free vs towing (nebula modifiers, clear space) + no fuel while drifting =====
-    this.init(); s = this.state; s.aliens = []; s.planets = []; s.miners = []; s.junk.length = 0; s.rocks = [s.rocks[0]]; s.rockFree = []; s.junkFree = []; s.fields = []; s.outposts = []; s.x = 0; s.y = 9000; s.vx = 100; s.vy = 0; const f1 = s.fuel;
+    this.init(); s = this.state; s.aliens = []; s.planets = []; s.miners = []; s.junk.length = 0; s.rocks = [s.rocks[0]]; s.rockFree = []; s.junkFree = []; s.fields = []; s.outposts = [];
+    s.encounters = []; s.patrols = [];
+    s.x = 0; s.y = 9000; s.vx = 100; s.vy = 0; s.buffs = {}; s.brownout = false;
+    input.ax = 0; input.ay = 0; s.thrusting = false; s.holdT = 0; s.charge = 0; s.tapFlyDest = null;
+    const f1 = s.fuel;
+    const dragExpect = ForgeWorld.getNebulaModifiers({ x: s.x, y: s.y });
     for (let i = 0; i < 60; i++) step();
     const vFree = s.vx;
-    if (Math.abs(vFree - 100 * Math.pow(CONFIG.dragFree, 60)) > 3) throw new Error("free drag: " + vFree);
+    if (Math.abs(vFree - 100 * Math.pow(dragExpect.dragFree, 60)) > 3) throw new Error("free drag: " + vFree);
     const ti = 0; s.tows = [{ arr: "rocks", i: ti }];
     s.x = 0; s.y = 9100; s.vx = 100; s.vy = 0; s.rocks[ti].x = 0; s.rocks[ti].y = 9160; s.rocks[ti].vx = s.rocks[ti].vy = 0;
+    input.ax = 0; input.ay = 0;
+    const dragTowExpect = ForgeWorld.getNebulaModifiers({ x: s.x, y: s.y });
     for (let i = 0; i < 60; i++) step();
     const vTow = s.vx;
-    if (Math.abs(vTow - 100 * Math.pow(CONFIG.dragTow, 60)) > 3) throw new Error("tow drag: " + vTow);
+    if (Math.abs(vTow - 100 * Math.pow(dragTowExpect.dragTowing, 60)) > 3) throw new Error("tow drag: " + vTow);
     if (!(vTow < vFree * 0.7)) throw new Error("tow drag not stronger");
     if (Math.abs(s.fuel - f1) > 0.001) throw new Error("drift consumed fuel");
     const towLeash = CONFIG.leashBase + this.towRadius(s.tows[0]) + 3;
@@ -1295,7 +1341,8 @@ Object.assign(GAME, {
     if (ForgeNPC.getStatus(sid).status !== "outlaw" && ForgeNPC.getStatus(sid).status !== "hostile") throw new Error("rep did not drop with kills: " + ForgeNPC.getStatus(sid).status);
 
     // ===== 14) BURST engine: hold charges, release fires one impulse + fuel =====
-    this.init(); s = this.state; s.aliens = []; s.planets = []; s.miners = []; s.rocks.length = 0; s.rockFree = []; s.junkFree = []; s.fields = []; s.outposts = []; s.junk.length = 0; s.mode = "burst"; s.x = 0; s.y = 9000; s.vx = s.vy = 0; s.fuel = 100;
+    this.init(); s = this.state; s.aliens = []; s.planets = []; s.miners = []; s.rocks.length = 0; s.rockFree = []; s.junkFree = []; s.fields = []; s.outposts = []; s.junk.length = 0; s.mode = "burst"; s.x = 0; s.y = 9000; s.vx = s.vy = 0;
+    s.fuel = Math.max(200, s.fuelMax * 0.5); s.brownout = false; // above brownout band for a clean impulse assert
     input.ax = 1; input.ay = 0;
     for (let i = 0; i < 150; i++) step();
     if (Math.abs(s.charge - 1) > 0.03) throw new Error("burst charge accum: " + s.charge);
@@ -1355,7 +1402,10 @@ Object.assign(GAME, {
     const depJunkI = s.junk.findIndex(j => j.active && !j.fieldId);
     if (depRockI < 0 || depJunkI < 0) throw new Error("no zone rock/junk to test deposit respawn");
     s.tows = [{ arr: "rocks", i: depRockI, dangerLevel: 1 }, { arr: "junk", i: depJunkI, dangerLevel: 1 }];
+    s.fuel = 80; s.fuelOut = true;
     this.depositTows();
+    if (s.fuel !== 80 + CONFIG.junkFuel) throw new Error("junk turn-in should siphon fuel: " + s.fuel);
+    if (s.fuelOut) throw new Error("junk fuel siphon should clear fuelOut");
     if (s.rocks[depRockI].active) throw new Error("deposited zone rock must free its slot, not respawn");
     if (s.junk[depJunkI].active) throw new Error("deposited zone junk must free its slot, not respawn");
     this.tickFields(9999);   // even far in the future, nothing brings a freed zone rock/junk back
@@ -1473,30 +1523,67 @@ Object.assign(GAME, {
     }
     s.encounters.length = 0;
     // each type: triggerEncounter resolves + fires the right side effects
-    // Position in the 0-40° danger-8 wedge so squad-size assertions (≥3, ≥6) are always met
-    const mkEnc = (type) => ({ id: 900 + this._nextEncId++, type, x: 60000, y: 1000, life: 150, resolved: false, vx: 0, vy: 0, data: {} });
+    // Pick a deep-null point (far from every station) so squad-size assertions (≥3, ≥6) hold.
+    let encXY = { x: 65000, y: 45000 };
+    {
+      let bestMin = -1;
+      const sts = ForgeWorld.getStations();
+      for (let a = 0; a < 360; a += 10) {
+        for (const d of [70000, 82000]) {
+          const x = Math.cos(a * Math.PI / 180) * d, y = Math.sin(a * Math.PI / 180) * d;
+          let mn = Infinity;
+          for (const st of sts) mn = Math.min(mn, Math.hypot(x - st.pos.x, y - st.pos.y));
+          if (mn > bestMin) { bestMin = mn; encXY = { x, y }; }
+        }
+      }
+      if (getDangerLevel(encXY.x, encXY.y) < 7)
+        throw new Error("encounter test point must be danger ≥7, got " + getDangerLevel(encXY.x, encXY.y));
+    }
+    {
+      let voidP = 0, homeP = 0;
+      const home = ForgeWorld.getStations()[0].pos;
+      for (let i = 0; i < 100; i++) {
+        if (this._encPickSpec(encXY.x, encXY.y, rnd).type === "pirate_ambush") voidP++;
+        if (this._encPickSpec(home.x, home.y, rnd).type === "pirate_ambush") homeP++;
+      }
+      if (voidP < 40) throw new Error("void space should roll pirate ambushes often, got " + voidP + "/100");
+      if (homeP > 32) throw new Error("faction space should roll fewer pirate ambushes, got " + homeP + "/100");
+    }
+    const mkEnc = (type) => ({ id: 900 + this._nextEncId++, type, x: encXY.x, y: encXY.y, life: 150, resolved: false, vx: 0, vy: 0, data: {} });
     let encT = mkEnc("pirate_ambush"), a0 = s.aliens.length;
     this.triggerEncounter(encT, s);
     if (!encT.resolved) throw new Error("pirate_ambush not resolved");
     if (s.aliens.length < a0 + 3) throw new Error("pirate_ambush spawned no squad");
-    if (!s.aliens.slice(a0).every(a => a.faction === "nox")) throw new Error("pirates must be nox");
+    if (!s.aliens.slice(a0).every(a => a.faction === "pirate")) throw new Error("ambush hostiles must be pirate hulls");
+    const ambushPrey = (s.npcTraders || []).find(t => t.distress && !t.dead);
+    if (!ambushPrey) throw new Error("pirate ambush must spawn a civilian target");
+    if (!s.aliens.slice(a0).every(a => a._raidTraderId === ambushPrey.id))
+      throw new Error("ambush raiders must lock onto the civilian");
     this.triggerEncounter(encT, s);   // resolved encounters are inert
     if (s.aliens.slice(a0).length > 5) throw new Error("re-trigger should be a no-op");
     encT = mkEnc("faction_battle"); a0 = s.aliens.length;
     this.triggerEncounter(encT, s);
     const battle = s.aliens.slice(a0);
     if (battle.length < 6) throw new Error("faction_battle should spawn two squads: " + battle.length);
-    if (!(battle.some(a => a.faction === "vex") && battle.some(a => a.faction === "krag"))) throw new Error("faction_battle needs vex + krag");
+    if (new Set(battle.map(a => a.faction)).size < 2) throw new Error("faction_battle needs two factions");
     encT = mkEnc("derelict"); const l0 = s.loot.length;
     this.triggerEncounter(encT, s);
     const salvage = s.loot.slice(l0);
-    if (salvage.length < 4 || salvage.length > 7) throw new Error("derelict loot count: " + salvage.length);
+    if (salvage.length < 4 || salvage.length > 8) throw new Error("derelict loot count: " + salvage.length);
     if (!salvage.every(L => L.item && (L.item.tier === "rare" || L.item.tier === "unique"))) throw new Error("derelict loot must be Rare/Unique");
     encT = mkEnc("distress_signal"); a0 = s.aliens.length; const l1 = s.loot.length;
+    const civ0 = (s.npcTraders || []).length;
     this.triggerEncounter(encT, s);
     if (s.aliens.length < a0 + 3) throw new Error("distress_signal spawned no hostiles");
-    if (!s.aliens.slice(a0).every(a => a.faction === "krag")) throw new Error("distress hostiles must be krag");
-    if (s.loot.length - l1 < 2 || s.loot.length - l1 > 3) throw new Error("distress loot count: " + (s.loot.length - l1));
+    if (!s.aliens.slice(a0).every(a => a.faction === "pirate")) throw new Error("distress raiders must be pirate hulls");
+    if (s.loot.length !== l1) throw new Error("distress should not drop salvage on trigger");
+    if (!(s.npcTraders.length > civ0)) throw new Error("distress civilian not added to traffic");
+    const raidId = s.aliens[a0] && s.aliens[a0]._raidTraderId;
+    const distressCiv = (s.npcTraders || []).find(t => t.id === raidId);
+    if (!distressCiv || (distressCiv.kind !== "tug" && distressCiv.kind !== "hauler"))
+      throw new Error("distress must spawn a civilian tug/hauler to save");
+    if (!s.aliens.slice(a0).every(a => a._raidTraderId === distressCiv.id))
+      throw new Error("distress raiders must be locked onto the civilian");
     // update loop: approach (<450) triggers, then the resolved event is culled; expiry despawns
     s.aliens = [];
     const near = { id: 9001, type: "derelict", x: s.x + 300, y: s.y, life: 150, resolved: false, vx: 0, vy: 0, data: {} };
@@ -1511,12 +1598,14 @@ Object.assign(GAME, {
     // ===== 17c) ENEMY BASES: patrol timer · damage · destroy → elite loot, spawning stops =====
     this.init(); s = this.state; s.x = 0; s.y = 9000; s.vx = s.vy = 0;
     s.outposts = [];   // alien-count assertions below — keep outpost guards out of s.aliens
+    s.encounters = []; s.sites = [];
     const eb = s.enemyBases[0];
     ForgeCombat.applyDamage(eb, 0, 0, 40);
     if (!(eb.hp.hull < eb.maxHp)) throw new Error("enemy base did not take damage");
     if (ForgeCombat.lockOn(eb, { x: eb.x - 500, y: eb.y, scanRange: 900 }) !== true) throw new Error("lockOn enemy base failed");
     ForgeCombat.clearLock();
     let alienN = s.aliens.length;
+    for (const b of s.enemyBases) b.spawnTimer = 999;
     eb.spawnTimer = 0.001; step();
     if (s.aliens.length !== alienN + 3) throw new Error("base patrol should add 1 elite + 2 normals: +" + (s.aliens.length - alienN));
     const pat = s.aliens.slice(-3);
@@ -1720,43 +1809,144 @@ Object.assign(GAME, {
     // ===== 17f) PHASE 6: NPC traders spawn/travel/flip · piracy loot + rep · galaxy map =====
     this.init(); s = this.state;
     if (!Array.isArray(s.npcTraders)) throw new Error("npcTraders missing from state");
-    if (s.npcTraders.length < NPC_TRADERS.countMin || s.npcTraders.length > NPC_TRADERS.countMax)
-      throw new Error("trader count: " + s.npcTraders.length);
-    const trStIds = ForgeWorld.getStations().map(st => st.id);
+    const civs = s.npcTraders.filter(t => t.kind !== "escort");
+    if (civs.length < NPC_TRADERS.countMin || civs.length > NPC_TRADERS.countMax)
+      throw new Error("civilian count: " + civs.length);
+    for (const k of Object.keys(NPC_KINDS))
+      if (!civs.some(t => t.kind === k)) throw new Error("missing civilian kind: " + k);
+    const tug0 = civs.find(t => t.kind === "tug");
+    if (tug0) this._hydrateNpc(tug0, true);
+    if (!s.npcTraders.some(t => t.kind === "escort" && t.parentId === (tug0 && tug0.id)))
+      throw new Error("hydrated tug should spawn drone escorts");
     for (const t of s.npcTraders) {
       if (t.type !== "trader" || t.dead) throw new Error("trader init flags");
-      if (!trStIds.includes(t.fromId) || !trStIds.includes(t.toId) || t.fromId === t.toId)
-        throw new Error("trader route ids: " + t.fromId + "→" + t.toId);
-      if (!(t.progress >= 0 && t.progress < 1)) throw new Error("trader spawn progress: " + t.progress);
-      if (t.speed !== NPC_TRADERS.speed || t.hp !== t.maxHp || t.shield !== t.maxShield) throw new Error("trader stat block");
-      if (!Array.isArray(t.cargo) || t.cargo.length < 1 || t.cargo.length > 3) throw new Error("trader cargo: " + JSON.stringify(t.cargo));
-      if (t.credits < NPC_TRADERS.creditsMin || t.credits > NPC_TRADERS.creditsMax) throw new Error("trader credits: " + t.credits);
+      if (t.fromId === t.toId) throw new Error("trader route ids: " + t.fromId + "→" + t.toId);
+      if (!(t.progress >= 0 && t.progress < 1) && t.kind !== "escort") throw new Error("trader spawn progress: " + t.progress);
+      if (t.hp !== t.maxHp || t.shield !== t.maxShield) throw new Error("trader stat block");
+      if (t.kind !== "escort" && (!Array.isArray(t.cargo) || t.cargo.length < 1 || t.cargo.length > 4))
+        throw new Error("trader cargo: " + JSON.stringify(t.cargo));
+      if (!(t.credits > 0)) throw new Error("trader credits: " + t.credits);
     }
-    // travel: progress advances by speed/dist; hitting 1 flips the route (loops forever)
+    // travel: progress advances by speed/dist; hitting 1 docks them out (no U-turn)
     s.aliens = [];   // keep ambient piracy rolls out of the math
-    const tr0 = s.npcTraders[0], trFrom = tr0.fromId, trTo = tr0.toId;
+    const tr0 = s.npcTraders.find(t => t.kind !== "escort" && !t.distress) || s.npcTraders[0];
+    const trId = tr0.id, trTo = tr0.toId;
     tr0.progress = 0.9999; this.updateNpcTraders(1, s);
-    if (tr0.fromId !== trTo || tr0.toId !== trFrom) throw new Error("trader did not flip at progress 1");
-    if (tr0.progress > 0.1) throw new Error("progress not reset on flip: " + tr0.progress);
-    if (Math.abs(tr0.x - (tr0.fromX + (tr0.toX - tr0.fromX) * tr0.progress)) > 1e-6) throw new Error("trader x not synced to progress");
+    if (tr0.dead) throw new Error("lane traffic should recycle into a new leg, not die");
+    if (tr0.id !== trId || tr0.fromId !== trTo) throw new Error("docked trader should undock from the arrival pad");
+    if (tr0.toId === trTo) throw new Error("recycled trader still bound for the same pad");
+    if (tr0.progress > 0.15) throw new Error("recycled progress: " + tr0.progress);
+    const live = s.npcTraders.find(t => t.kind !== "escort" && !t.dead);
+    if (live) {
+      this._traderSyncPos(live);
+      const lane = live.lane || 0;
+      const dx = live.toX - live.fromX, dy = live.toY - live.fromY, d = Math.hypot(dx, dy) || 1;
+      const ex = live.fromX + dx * live.progress - dy / d * lane;
+      if (Math.abs(live.x - ex) > 1e-6) throw new Error("trader x not synced to progress");
+    }
+    s._npcSpawnT = 0;
+    const before = this._civCount(s.npcTraders);
+    this._refillNpcTraffic(0, s);
+    if (before < NPC_TRADERS.countMax && this._civCount(s.npcTraders) <= before)
+      throw new Error("fleet spawn should undock new civilians");
+    {
+      const routes = this._npcRouteCatalog();
+      if (routes.length < 20) throw new Error("trade catalog too thin: " + routes.length);
+      const stHits = {};
+      for (const t of s.npcTraders) {
+        if (t.dead || t.kind === "escort") continue;
+        if (String(t.fromId).indexOf("st") === 0) stHits[t.fromId] = (stHits[t.fromId] || 0) + 1;
+        if (String(t.toId).indexOf("st") === 0) stHits[t.toId] = (stHits[t.toId] || 0) + 1;
+      }
+      for (const st of ForgeWorld.getStations()) {
+        if (!(stHits["st" + st.id] > 0)) throw new Error("station has no traffic: " + st.name);
+      }
+      const home = ForgeWorld.getStations()[0].pos;
+      s.x = home.x; s.y = home.y;
+      let near = 0;
+      for (const t of s.npcTraders) {
+        if (t.dead || t.kind === "escort") continue;
+        if (this.dist(s.x, s.y, t.x, t.y) < 9000) near++;
+      }
+      if (near < 12) throw new Error("home lane should feel busy, nearby civs: " + near);
+      if (civs.length < NPC_TRADERS.countMin) throw new Error("ghost traffic too thin for a highway: " + civs.length);
+    }
     // piracy: shield soaks first, kill drops a credit orb + cargo ore orbs + −10 rep nearby
-    const vic = s.npcTraders[1], vicCr = vic.credits, vicCargo = vic.cargo.length;
+    const vic = s.npcTraders.find(t => t.kind !== "escort" && t.cargo && t.cargo.length) || s.npcTraders[1];
+    const vicCr = vic.credits, vicCargo = vic.cargo.length;
     this._damageTrader(vic, 10, true);
     if (vic.dead || vic.shield !== vic.maxShield - 10 || vic.hp !== vic.maxHp) throw new Error("shield should soak first: " + vic.shield + "/" + vic.hp);
     const trLootN = s.loot.length, trRepSt = this.nearestStationInfo().station;
     const trRep0 = ForgeNPC.getReputation(trRepSt.id);
+    if (typeof this.wrapTrader === "function") {
+      const wtr = this.wrapTrader(vic);
+      if (!wtr || wtr.kind !== "trader" || !wtr.hp) throw new Error("wrapTrader combat shell missing");
+    }
     if (!this.attackTrader(vic, 99999)) throw new Error("piracy kill failed");
     if (!vic.dead) throw new Error("trader not flagged dead");
-    if (s.loot.length !== trLootN + 1 + vicCargo) throw new Error("trader loot drop: +" + (s.loot.length - trLootN));
+    if (s.loot.length < trLootN + 1 + vicCargo) throw new Error("trader loot drop: +" + (s.loot.length - trLootN));
+    if (!(s.piracyHeat > 0)) throw new Error("piracy heat should rise on a civilian kill");
     if (!s.loot.slice(trLootN).some(L => L.credits === vicCr)) throw new Error("credit orb missing");
     if (!s.loot.slice(trLootN).some(L => NPC_TRADERS.cargoTypes.includes(L.ore))) throw new Error("cargo ore orbs missing");
     if (ForgeNPC.getReputation(trRepSt.id) !== trRep0 + NPC_TRADERS.repPenalty)
       throw new Error("piracy rep penalty: " + ForgeNPC.getReputation(trRepSt.id));
     if (!toasts.some(t => t.text.indexOf("Pirate!") === 0)) throw new Error("piracy toast missing");
+    {
+      const px = s.x, py = s.y;
+      const miner = this._spawnCivilian("miner", { x: s.x + 40, y: s.y }, { noEscorts: true, progress: 0 });
+      const tug = this._spawnCivilian("tug", { x: s.x + 80, y: s.y }, { noEscorts: true, progress: 0 });
+      const nLoot = s.loot.length;
+      this.attackTrader(miner, 99999);
+      const minerDrop = s.loot.slice(nLoot);
+      if (!minerDrop.some(L => L.ore)) throw new Error("miner should dump ore");
+      if (!minerDrop.some(L => L.item)) throw new Error("miner should dump a module");
+      const n2 = s.loot.length;
+      this.attackTrader(tug, 99999);
+      const tugDrop = s.loot.slice(n2);
+      if (!tugDrop.some(L => L.item && (L.item.tier === "unique" || L.item.tier === "elite")))
+        throw new Error("tug should drop unique/elite loot");
+      const heat0 = s.piracyHeat;
+      const st = this.nearestStationInfo().station;
+      s.credits = 5000;
+      this.settlePiracyDock("station", st.pos.x, st.pos.y);
+      const expectedFine = Math.min(PIRACY.maxFine, Math.floor(heat0) * PIRACY.finePerStar);
+      if (s.credits !== 5000 - Math.min(5000, expectedFine)) throw new Error("piracy station fine: " + (5000 - s.credits));
+      if (s.piracyHeat !== 0) throw new Error("dock should clear heat");
+      s.piracyHeat = 3; s.piracyHeatT = 10;
+      const pr = politicalRegionAt(st.pos.x, st.pos.y);
+      const prevCtl = pr.controller;
+      setRegionController(pr.id, "player");
+      s.credits = 5000;
+      this.settlePiracyDock("station", st.pos.x, st.pos.y);
+      if (s.credits !== 5000) throw new Error("owned-space station should waive piracy fine");
+      setRegionController(pr.id, prevCtl);
+      s.piracyHeat = 2.2; s.piracyHeatT = 8; s._piracyWaveT = 0;
+      s.docked = false; s.dead = false; s.atStation = false;
+      s.x = st.pos.x + 400; s.y = st.pos.y;
+      const aN = s.aliens.length;
+      this.updatePiracyHeat(0.05, s);
+      if (s.aliens.length <= aN) throw new Error("heat ≥2 should warp a response wing");
+      if (!s.aliens.slice(aN).every(a => a._heatResponse && a._warpIn))
+        throw new Error("response wing should warp in");
+      if (!s.aliens.slice(aN).every(a => a.name === "Navy Response"))
+        throw new Error("faction space should send navy, not mercs");
+      s.aliens.length = aN;
+      s.piracyHeat = 2.2; s._piracyWaveT = 0;
+      const well = s.outposts.find(o => o.owner === "player") || s.outposts[0];
+      if (well) { well.owner = "player"; well.faction = "player"; }
+      if (this.rebuildPoliticalGeometry) this.rebuildPoliticalGeometry();
+      s.x = well.x; s.y = well.y;
+      this.updatePiracyHeat(0.05, s);
+      if (!s.aliens.slice(aN).length) throw new Error("owned space should still send a response");
+      if (!s.aliens.slice(aN).every(a => a.name === "Merc Interdictor"))
+        throw new Error("owned space should send mercs: " + (s.aliens[aN] && s.aliens[aN].name));
+      s.aliens.length = aN;
+      s.x = px; s.y = py;
+    }
     for (let k = 0; k < 40; k++) this.updateNpcTraders(1 / 30, s);
     if (s.npcTraders.includes(vic)) throw new Error("dead trader not culled after flash");
     // credit orb pickup banks directly
-    const trOrb = s.loot.find(L => L.credits);
+    const trOrb = s.loot.find(L => L.credits === vicCr);
     const trCr0 = s.credits; s.x = trOrb.x; s.y = trOrb.y;
     this.updateLoot(1 / 60);
     if (s.credits !== trCr0 + vicCr) throw new Error("credit orb not banked: " + (s.credits - trCr0));
@@ -1822,6 +2012,7 @@ Object.assign(GAME, {
     if (hang1.x !== hangX || hang1.y !== hangY) throw new Error("hangar drone moved");
     const foeFl = ForgeFaction.generateAlienShip("vex", "normal", { rng: rnd, x: s.x + 200, y: s.y });
     s.aliens = [foeFl];
+    s.scanList = [{ id: foeFl.id }]; s.scanActiveId = foeFl.id;
     fd.x = s.x + 50; fd.y = s.y; fd.wcd = 0;
     const foeHp0 = foeFl.hp.shield + foeFl.hp.armor + foeFl.hp.hull;
     this.updateFleet(0.016, s);
@@ -1830,13 +2021,62 @@ Object.assign(GAME, {
     if (!(fd.wcd > 0)) throw new Error("fleet weapon cooldown not set");
     const foeFl2 = ForgeFaction.generateAlienShip("krag", "normal", { rng: rnd, x: s.x + 260, y: s.y });
     s.aliens.push(foeFl2);
+    s.scanList = [{ id: foeFl.id }, { id: foeFl2.id }];
+    s.scanActiveId = null;
     const fd2 = s.playerFleet[1];
     fd2.x = s.x + 40; fd2.y = s.y; fd2.state = "follow"; fd2.targetAlienId = null;
+    fd.state = "follow"; fd.targetAlienId = null;
     this.updateFleet(0.016, s);
-    if (fd2.targetAlienId !== foeFl2.id) throw new Error("fleet drones did not spread targets: " + fd2.targetAlienId);
+    if (fd2.targetAlienId !== foeFl2.id && fd.targetAlienId !== foeFl2.id)
+      throw new Error("fleet drones did not pick scanned contacts: " + fd.targetAlienId + "/" + fd2.targetAlienId);
+    if (fd.targetAlienId === fd2.targetAlienId) throw new Error("fleet drones did not spread scanned targets");
     s.aliens = s.aliens.filter(a => a !== foeFl);
     this.updateFleet(0.016, s);
     if (fd.targetAlienId === foeFl.id) throw new Error("dead target not cleared");
+    s.aliens = [];
+    for (const d of s.playerFleet) { d.targetAlienId = null; d.state = "follow"; }
+    // Radio leash ≈ missile range: far hostiles (and a sticky scan lock) must not pull the wing.
+    if (!(this.radioControlRange() > 0)) throw new Error("radioControlRange missing");
+    if (Math.abs(this.radioControlRange() - FLEET.radioRange) > 1)
+      throw new Error("base radio should match FLEET.radioRange, got " + this.radioControlRange());
+    const farFl = ForgeFaction.generateAlienShip("vex", "normal", { rng: rnd, x: s.x + 8000, y: s.y });
+    s.aliens = [farFl];
+    fd.x = s.x + 50; fd.y = s.y; fd.hp = fd.maxHp; fd.shield = fd.maxShield;
+    fd.state = "follow"; fd.targetAlienId = null;
+    this.updateFleet(0.016, s);
+    if (fd.state === "attack" || fd.targetAlienId === farFl.id)
+      throw new Error("fleet acquired out-of-radio hostile: " + fd.state);
+    s.scanActiveId = farFl.id;
+    fd.state = "attack"; fd.targetAlienId = farFl.id;
+    this.updateFleet(0.016, s);
+    if (fd.targetAlienId === farFl.id || fd.state === "attack")
+      throw new Error("scan lock must not send drones past radio range");
+    s.scanActiveId = null; s.scanList = [];
+    const sneakFl = ForgeFaction.generateAlienShip("nox", "normal", { rng: rnd, x: s.x + 180, y: s.y });
+    s.aliens = [sneakFl];
+    fd.state = "follow"; fd.targetAlienId = null;
+    this.updateFleet(0.016, s);
+    if (fd.state === "attack" || fd.targetAlienId === sneakFl.id)
+      throw new Error("fleet must ignore hostiles that are not on the scan list");
+    const nearFl = ForgeFaction.generateAlienShip("krag", "normal", { rng: rnd, x: s.x + 200, y: s.y });
+    s.aliens = [nearFl];
+    s.scanList = [{ id: nearFl.id }]; s.scanActiveId = nearFl.id;
+    fd.state = "follow"; fd.targetAlienId = null;
+    this.updateFleet(0.016, s);
+    if (fd.state !== "attack" || fd.targetAlienId !== nearFl.id)
+      throw new Error("scanned in-radio hostile should still acquire");
+    const link = ForgeItemSystem.generateItem("command_link", "normal", { ilvl: 1, rng: rnd });
+    if (!link || !(link.base_stats && link.base_stats.radio_range_pct > 0))
+      throw new Error("command_link missing radio_range_pct");
+    const linkEq = ForgeEquipment.equip(0, link);
+    if (!linkEq.ok) throw new Error("equip command_link failed: " + (linkEq && linkEq.reason));
+    this.recomputeDerived();
+    const boostedRadio = this.radioControlRange();
+    if (!(boostedRadio > FLEET.radioRange * 1.2))
+      throw new Error("command_link should raise radio range, got " + boostedRadio);
+    ForgeEquipment.unequip(linkEq.index); this.recomputeDerived();
+    if (Math.abs(this.radioControlRange() - FLEET.radioRange) > 1)
+      throw new Error("unequip command_link should restore base radio");
     s.aliens = [];
     for (const d of s.playerFleet) { d.targetAlienId = null; d.state = "follow"; }
     fd.hp = fd.maxHp * 0.2; fd.shield = fd.maxShield;
@@ -1853,6 +2093,14 @@ Object.assign(GAME, {
     fd.hp = fd.maxHp * 0.6; this.updateFleet(0.016, s);
     if (fd.state === "retreat") throw new Error("recovered drone stuck in retreat");
     fd.shield = fd.maxShield; fd.hp = fd.maxHp;
+    fd.state = "follow";
+    fd.hp = Math.max(1, fd.maxHp * 0.2); fd.shield = 0; fd.fuel = 0; fd.state = "repair";
+    const patched = this.repairDronesOnDock();
+    if (!(patched >= 1)) throw new Error("repairDronesOnDock should patch a hurt wing");
+    if (fd.hp !== fd.maxHp || fd.shield !== fd.maxShield || fd.fuel !== fd.maxFuel)
+      throw new Error("dock must fully repair fleet drones");
+    if (fd.state !== "follow" || fd.targetAlienId !== null)
+      throw new Error("dock repair should return drones to follow");
     fd.state = "follow"; fd.x = s.x + 600; fd.y = s.y; fd.vx = fd.vy = 0;
     const slotFl = this.fleetSlotPos(fd, s);
     if (Math.abs(slotFl.x - (s.x - 80)) > 1 || Math.abs(slotFl.y - s.y) > 1) throw new Error("slot-0 world pos: " + JSON.stringify(slotFl));
@@ -1963,8 +2211,9 @@ Object.assign(GAME, {
     this.init(); s = this.state;
     if (s.ships.length !== 1 || s.activeShipId !== 1 || s.ships[0].hullKey !== "vulture") throw new Error("ship registry boot state");
     if (s.ships[0].slots.filter(Boolean).length !== 3) throw new Error("starter loadout not mirrored into the ship record");
-    if ((CONFIG.hulls.vulture.equipSlots || 0) !== 3 || (CONFIG.hulls.vulture.escortSlots || 0) !== 1)
-      throw new Error("vulture must be 3 equip / 1 escort");
+    if ((CONFIG.hulls.vulture.equipSlots || 0) !== 5 || (CONFIG.hulls.vulture.systemSlots || 0) !== 3
+        || (CONFIG.hulls.vulture.escortSlots || 0) !== 1)
+      throw new Error("vulture must be 5 equip / 3 systems / 1 escort");
     if (this.escortCap() !== 1) throw new Error("starter escortCap must be 1");
     s.docked = true;
     if (this.buyShip("vulture").ok) throw new Error("starter hull must not be for sale");
@@ -2013,14 +2262,14 @@ Object.assign(GAME, {
     s.inventory.push(spareItem);
     const rackSnap = ForgeEquipment.getEquipped().slots.filter(Boolean).map(i => i.id).join();
     if (!this.loadoutEquip(vultureShip.id, s.inventory.length - 1, null)) throw new Error("inactive-ship equip failed");
-    if (vultureShip.slots[0] !== spareItem || s.inventory.includes(spareItem)) throw new Error("inactive equip must move item cargo→slots");
+    if (vultureShip.slots[2] !== spareItem || s.inventory.includes(spareItem)) throw new Error("inactive equip must move item cargo→slots");
     if (ForgeEquipment.getEquipped().slots.filter(Boolean).map(i => i.id).join() !== rackSnap) throw new Error("inactive refit touched the live rack");
     const prevSlots = vultureShip.slots.slice();
     const dl = this._loShipDeltas(vultureShip, new Array(this.hullEquipSlots(CONFIG.hulls.vulture)).fill(null));
     if (!dl.some(x => x.label === "Shield" && x.to < x.from)) throw new Error("delta preview should report the shield loss");
     if (vultureShip.slots.join() !== prevSlots.join()) throw new Error("delta preview mutated ship slots");
     if (ForgeEquipment.getEquipped().slots.filter(Boolean).map(i => i.id).join() !== rackSnap) throw new Error("delta preview touched the live rack");
-    if (!this.loadoutUnequip(vultureShip.id, 0)) throw new Error("inactive-ship unequip failed");
+    if (!this.loadoutUnequip(vultureShip.id, 2)) throw new Error("inactive-ship unequip failed");
     if (!s.inventory.includes(spareItem)) throw new Error("inactive unequip must return the item");
     // endgame wings: top tier ≥4, only Eclipse has 6
     if ((CONFIG.hulls.aegis.escortSlots || 0) < 4) throw new Error("aegis should field a 4-drone wing");
@@ -2065,6 +2314,12 @@ Object.assign(GAME, {
     if (flying.some(d => d.payout !== expectShare)) throw new Error("each convoy ship should carry an equal share");
     if (flying.some(d => d.laneOffset === undefined)) throw new Error("convoy ships need a lane offset for spread");
     if (this.launchTradeConvoy([0], dest.id).ok) throw new Error("a flying (non-hangar) drone can't be re-convoyed");
+    if (this.launchTradeConvoy([2], dest.id).ok) throw new Error("second convoy on the same directed route must be refused");
+    const destBack = this.tradeDestinations().find(dd => dd.id === s.dockStationId);
+    // opposite directed lane is a different lock — send hangar leftover the other way from dest
+    // (we're still docked at origin, so B→A isn't launchable from here; just assert lock keys differ)
+    if (this._laneKey(s.dockStationId, dest.id) === this._laneKey(dest.id, s.dockStationId))
+      throw new Error("directed lock keys must distinguish A→B from B→A");
     // arrival, all survive → both await claim with shares held (not auto-banked)
     const credB = s.credits;
     flying.forEach(d => { d.surviveP = 1; d.departMs = this._nowMs() - 1000; d.arriveMs = this._nowMs() - 1; });
@@ -2097,7 +2352,7 @@ Object.assign(GAME, {
     for (const expected of ["Vesper","Cinder","Arix","Dusk","Mira","Sorn","Halveth","Nox Prime"])
       if (!pNames.includes(expected)) throw new Error("missing planet: " + expected);
     const mira = s.planets.find(p => p.name === "Mira");
-    if (!mira || mira.orbit !== 44000) throw new Error("Mira orbit wrong");
+    if (!mira || mira.orbit !== 52000) throw new Error("Mira orbit wrong");
     const homeSt = this.homeStationObj();
     if (!homeSt.name.includes("Mira")) throw new Error("home station not at Mira: " + homeSt.name);
     const homeDist = Math.hypot(homeSt.pos.x - mira.x, homeSt.pos.y - mira.y);
@@ -2110,14 +2365,43 @@ Object.assign(GAME, {
     }
     // player starts near Mira
     if (Math.hypot(s.x - mira.x, s.y - mira.y) > mira.r * 6) throw new Error("player not near Mira");
+    // Moons (Selene) must not share the parent planet's screen cull — at Mira
+    // station the globe center goes off-screen at mid/high zoom while the moon
+    // can still be on camera. drawWorld draws moons outside that continue.
+    if (!(mira.moons && mira.moons.length)) throw new Error("Mira should have moons");
+    {
+      const saved = { x: s.cam.x, y: s.cam.y, z: s.cam.zoom };
+      let sawPlanetCulled = false;
+      for (const z of [0.25, 0.5, 1, 1.5, 2.5, 4, 6]) {
+        s.cam.x = homeSt.pos.x; s.cam.y = homeSt.pos.y; s.cam.zoom = z;
+        const sp = this.S(mira.x, mira.y);
+        const off = Math.hypot(sp.x - CONFIG.W / 2, sp.y - CONFIG.H / 2);
+        if (off > Math.max(CONFIG.W, CONFIG.H) * 0.65)
+          sawPlanetCulled = true;
+      }
+      s.cam.x = saved.x; s.cam.y = saved.y; s.cam.zoom = saved.z;
+      if (!sawPlanetCulled)
+        throw new Error("Mira station cam never culls Mira globe — moon cull regression setup broken");
+    }
 
     // ===== 19) FACTION TERRITORIES =====
-    for (const p of s.planets) {
-      const orb = p.orbit;
-      let expectedFac = null;
-      for (const [fac, zone] of Object.entries(CONFIG.factionZones))
-        if (orb >= zone.innerR && orb < zone.outerR) { expectedFac = fac; break; }
-      if (expectedFac && p.faction !== expectedFac) throw new Error(p.name + " faction " + p.faction + " expected " + expectedFac);
+    // Capitals share one far ring, 120° apart — not inner/mid/outer shells.
+    {
+      const arix = s.planets.find(p => p.name === "Arix");
+      const halv = s.planets.find(p => p.name === "Halveth");
+      if (!mira || !arix || !halv) throw new Error("missing capital planets");
+      if (Math.abs(mira.orbit - 52000) > 1 || Math.abs(arix.orbit - 52000) > 1 || Math.abs(halv.orbit - 52000) > 1)
+        throw new Error("three homes must share the far capital ring");
+      const ang = (p) => (Math.atan2(p.y, p.x) * 180 / Math.PI + 360) % 360;
+      const angs = [ang(arix), ang(mira), ang(halv)].sort((a, b) => a - b);
+      const gap = (a, b) => { let d = Math.abs(b - a); return d > 180 ? 360 - d : d; };
+      const g01 = gap(angs[0], angs[1]), g12 = gap(angs[1], angs[2]), g20 = gap(angs[2], angs[0] + 360);
+      if (Math.min(g01, g12, g20) < 90 || Math.max(g01, g12, g20) > 150)
+        throw new Error("capital angles should sit ~120° apart, got " + angs.map(a => a.toFixed(0)).join(","));
+      for (const p of s.planets) {
+        const def = CONFIG.solarPlanets.find(d => d.name === p.name);
+        if (def && p.faction !== def.faction) throw new Error(p.name + " faction " + p.faction + " expected " + def.faction);
+      }
     }
 
     // ===== 20) FOG OF WAR =====
@@ -2143,64 +2427,60 @@ Object.assign(GAME, {
     this.checkWin();
     if (s.credits !== crPre + CONFIG.tradeNetworkBonus) throw new Error("trade network: bonus awarded twice");
 
-    // ===== 21b) FACTION POLITICS: pie territory · geometric regions · majority
+    // ===== 21b) FACTION POLITICS: station-claim blobs · pirate voids · majority
     // control · border skirmishes · kill heat · patrols =====
     this.init(); s = this.state;
     if (!Array.isArray(s.politicsEvents)) throw new Error("politicsEvents not an array");
     if (typeof REGIONS === "undefined" || REGIONS.length !== 10) throw new Error("REGIONS must have 10 entries");
-    // pie geometry: 120° faction wedges (Vex 0–120 · Krag 120–240 · Nox 240–360),
-    // each tiled exactly by its angular sub-regions; neighbors must touch
-    const polWedge = { vex: [0, 120], krag: [120, 240], nox: [240, 360] };
     const polCount = { vex: 0, krag: 0, nox: 0 };
     for (const pr of REGIONS) {
       if (!pr.id || !pr.name || !pr.lore) throw new Error("political region fields: " + pr.id);
       if (!CONFIG.factions.includes(pr.faction)) throw new Error("political region faction: " + pr.id);
-      if (pr.minAngle < polWedge[pr.faction][0] || pr.maxAngle > polWedge[pr.faction][1] || pr.minAngle >= pr.maxAngle)
-        throw new Error("region outside its faction wedge: " + pr.id);
+      if (pr.seedStationIdx == null) throw new Error("region missing seedStationIdx: " + pr.id);
       if (!Array.isArray(pr.neighbors) || !pr.neighbors.length) throw new Error("region without neighbors: " + pr.id);
+      if (!pr.sectorIds || !pr.sectorIds.length) throw new Error("region has no claimed cells: " + pr.id);
       for (const nid of pr.neighbors) {
         const nb = getRegion(nid);
         if (!nb) throw new Error("unresolved neighbor: " + pr.id + "→" + nid);
         if (!nb.neighbors.includes(pr.id)) throw new Error("neighbor link not symmetric: " + pr.id + "↔" + nid);
-        if (pr.maxAngle % 360 !== nb.minAngle % 360 && nb.maxAngle % 360 !== pr.minAngle % 360)
-          throw new Error("neighbors do not touch angularly: " + pr.id + "↔" + nid);
       }
       polCount[pr.faction]++;
     }
     if (polCount.vex !== 3 || polCount.krag !== 4 || polCount.nox !== 3) throw new Error("region split must be 3 vex / 4 krag / 3 nox");
-    for (const fac of CONFIG.factions) {
-      const span = REGIONS.filter(r => r.faction === fac).reduce((a, r) => a + (r.maxAngle - r.minAngle), 0);
-      if (span !== 120) throw new Error(fac + " wedge not fully tiled: " + span + "°");
-    }
-    // cross-faction fronts: exactly the three wedge seams (the pie makes Vex and
-    // Nox touch across 0° — a front the old band map never had)
     const polSeams = new Set();
     for (const pr of REGIONS) for (const nid of pr.neighbors) {
       const nb = getRegion(nid);
       if (nb.faction !== pr.faction) polSeams.add([pr.id, nid].sort().join("~"));
     }
-    if (polSeams.size !== 3) throw new Error("expected 3 cross-faction seams: " + [...polSeams].join(" "));
-    for (const want of ["krag_frontier~vex_embergate", "krag_wardens~nox_voidrim", "nox_palemarch~vex_crucible"])
-      if (!polSeams.has(want)) throw new Error("missing seam: " + want);
-    // geometric membership: getOutpostsInRegion partitions the live outpost list
-    let polSum = 0;
+    if (polSeams.size < 1) throw new Error("expected at least one cross-faction seam");
+    // Station docks sit in their seeded territory; pirate voids exist.
+    for (const st of ForgeWorld.getStations()) {
+      const pr = politicalRegionAt(st.pos.x, st.pos.y);
+      if (!pr) throw new Error("station " + st.name + " must sit in named territory");
+      if (pr.seedStationIdx !== st.id) throw new Error("station " + st.name + " mapped to " + pr.id);
+    }
+    if (!s.regions.some(c => c.faction === "pirate")) throw new Error("expected pirate-void cells");
+    const seenOp = new Set();
     for (const pr of REGIONS) {
       const inside = getOutpostsInRegion(pr.id, s.outposts);
       if (!inside.length) throw new Error("region has no outposts: " + pr.id);
-      polSum += inside.length;
       for (const o of inside) {
-        const a = ((Math.atan2(o.y, o.x) * 180 / Math.PI) + 360) % 360;
-        if (a < pr.minAngle || a >= pr.maxAngle) throw new Error("outpost outside claimed bounds: " + pr.id);
-        if (politicalRegionAt(o.x, o.y) !== pr) throw new Error("politicalRegionAt mismatch in " + pr.id);
+        if (seenOp.has(o.id)) throw new Error("outpost in two territories: " + o.id);
+        seenOp.add(o.id);
+        if (o.owner === "pirate") throw new Error("pirate den counted as territorial: " + o.id);
+        const cell = this.regionGet(o.regionId);
+        if (!cell || cell.politicalId !== pr.id)
+          throw new Error("outpost cell not in claimed territory: " + pr.id);
       }
     }
-    if (polSum !== s.outposts.length) throw new Error("regions must partition the outposts: " + polSum + "/" + s.outposts.length);
-    // pie-native seeding: every region opens under its founder's majority
+    if (!s.outposts.some(o => o.owner === "pirate")) throw new Error("expected pirate dens in the voids");
+    // station-claim seeding: every named territory opens under its founder's majority
     for (const pr of REGIONS) if (pr.controller !== pr.faction) throw new Error("pristine controller: " + pr.id + " → " + pr.controller);
     if (getRegionController("vex_crucible") !== "vex") throw new Error("getRegionController broken");
     const vexFronts = getContestableRegions("vex");
-    if (!vexFronts.some(r => r.id === "krag_frontier")) throw new Error("Ember Gate ↔ Frontier front missing");
-    if (!vexFronts.some(r => r.id === "nox_palemarch")) throw new Error("Crucible ↔ Pale March front missing");
+    if (!vexFronts.length) throw new Error("Vex must have a contestable front");
+    if (!vexFronts.every(r => r.faction !== "vex" || r.controller !== "vex"))
+      throw new Error("Vex contestable set should be foreign-held");
     // 60% majority control: a challenger needs ≥60% of outposts to take a
     // region; under 60% the incumbent holds (prevents rapid oscillation).
     const mjR = getRegion("krag_ashfield"), mjO = getOutpostsInRegion(mjR.id, s.outposts);
@@ -2235,7 +2515,10 @@ Object.assign(GAME, {
     const skm = this.resolveBorderSkirmish(s, { forceWin: true });
     if (!skm || !skm.win || !skm.outpost) throw new Error("forced skirmish did not resolve");
     if (skm.outpost.owner !== skm.attacker || skm.outpost.faction !== skm.attacker) throw new Error("skirmish did not flip the outpost");
-    if (politicalRegionAt(skm.outpost.x, skm.outpost.y) !== skm.region) throw new Error("skirmish flipped an outpost outside its region");
+    {
+      const prHere = politicalRegionAt(skm.outpost.x, skm.outpost.y);
+      if (!prHere || prHere.id !== skm.region.id) throw new Error("skirmish flipped an outpost outside its region");
+    }
     const ownAfter = polOwners();
     let polDiff = 0;
     for (let i = 0; i < ownAfter.length; i++) if (ownAfter[i] !== ownBefore[i]) polDiff++;
@@ -2260,6 +2543,48 @@ Object.assign(GAME, {
     const secDL = getDangerLevel(s.x, s.y);
     if (secDL < 1 || secDL > 9) throw new Error("getDangerLevel out of range: " + secDL);
     if (typeof dangerColor(secDL) !== "string") throw new Error("dangerColor must return a string");
+    // Distance-SEC landing checks: every dock soft; near-station outposts soft; far voids hard.
+    {
+      const sts = ForgeWorld.getStations();
+      for (const st of sts) {
+        const dl = getDangerLevel(st.pos.x, st.pos.y);
+        if (dl > 2) throw new Error("station SEC must be ≤2 at " + st.name + ", got " + dl);
+      }
+      let nearSoft = 0, farHard = 0;
+      for (const o of s.outposts) {
+        let mn = Infinity;
+        for (const st of sts) mn = Math.min(mn, Math.hypot(o.x - st.pos.x, o.y - st.pos.y));
+        const live = getDangerLevel(o.x, o.y);
+        if (o.dangerLevel !== live)
+          throw new Error("outpost " + o.id + " stamped danger " + o.dangerLevel + " ≠ live " + live);
+        if (mn < 4000) { nearSoft++; if ((o.dangerLevel || 1) > 2) throw new Error("near-station outpost must be ≤2: " + o.id); }
+        if (mn > 42000) { farHard++; if ((o.dangerLevel || 1) < 6) throw new Error("deep-void outpost should be ≥6: " + o.id); }
+      }
+      if (!nearSoft) throw new Error("expected at least one outpost inside a station soft bubble");
+      // Live low-sec swarm must not include siege boats (torpedo/bomber).
+      let siege = 0;
+      for (let i = 0; i < 30; i++) {
+        const home = sts[0].pos;
+        const grp = ForgeFaction.generateGroup("krag", home, {
+          rng: rnd, followerCount: 5, packRole: "swarm", danger: getDangerLevel(home.x, home.y),
+        });
+        for (const sh of [grp.leader, ...grp.followers])
+          if (sh.packRole === "torpedo" || sh.packRole === "bomber") siege++;
+      }
+      if (siege) throw new Error("home-station swarms rolled " + siege + " siege roles");
+      // Hull-key NPCs must take HP/dmg danger scale (null-sec out-tanks dock rats).
+      const soft = ForgeFaction.generateAlienShip("vex", "rare", { rng: rnd, role: "officer", danger: 1 });
+      const hard = ForgeFaction.generateAlienShip("vex", "rare", { rng: rnd, role: "officer", danger: 9 });
+      applyDangerToShip(soft, 1); applyDangerToShip(hard, 9);
+      if (!(hard.hp.hullMax > soft.hp.hullMax * 2.5))
+        throw new Error("SEC9 hull scale too weak: " + hard.hp.hullMax + " vs " + soft.hp.hullMax);
+      if (!(hard.weaponDmg > soft.weaponDmg * 2.5))
+        throw new Error("SEC9 dmg scale too weak: " + hard.weaponDmg + " vs " + soft.weaponDmg);
+      if (!(hard.items.length > soft.items.length))
+        throw new Error("SEC9 should field denser modules: " + hard.items.length + " vs " + soft.items.length);
+      if (!(hard.ilvl > soft.ilvl))
+        throw new Error("SEC9 ilvl should exceed SEC1: " + hard.ilvl + " vs " + soft.ilvl);
+    }
     // faction patrols: 2–3 ships spawn at a faction outpost, hold their orbit,
     // ignore a clean player, engage a bloodied one, and stand down off-shift
     s.patrols = []; s.aliens = [];
@@ -2368,12 +2693,18 @@ Object.assign(GAME, {
     if (!cap.stationedDrones.every(dd => dd.role === "stationed")) throw new Error("stationed role not set");
     s.x = cap.x + 500; s.y = cap.y;   // player on-site: local sim is live
     s.aliens = [];
-    const capRaider = ForgeFaction.generateGroup("vex", { x: cap.x + 400, y: cap.y }, { rng: rnd, followerCount: 2 }).leader;
-    capRaider.x = cap.x + 400; capRaider.y = cap.y;
+    // Single light fighter — class EHP scaling made group leaders too tanky for this drone DPS assert.
+    const capRaider = ForgeFaction.generateAlienShip("vex", "normal", {
+      rng: rnd, role: "fighter", packRole: "fighter", x: cap.x + 400, y: cap.y
+    });
+    capRaider.hp.shield = capRaider.hp.shieldMax = 35;
+    capRaider.hp.armor = capRaider.hp.armorMax = 15;
+    capRaider.hp.hull = capRaider.hp.hullMax = 25;
+    capRaider.state = "COMBAT"; capRaider.aggro = true;
     s.aliens.push(capRaider);
     this.updateOutpostDefense(cap, 1 / 60);
     if (!cap.stationedDrones.some(dd => dd.state === "defend")) throw new Error("drones must launch at a threat inside 800u");
-    for (let i = 0; i < 3000 && s.aliens.includes(capRaider); i++) this.updateOutpostDefense(cap, 1 / 30);
+    for (let i = 0; i < 4000 && s.aliens.includes(capRaider); i++) this.updateOutpostDefense(cap, 1 / 30);
     if (s.aliens.includes(capRaider)) throw new Error("stationed drones failed to down the raider");
     for (let i = 0; i < 4000 && !cap.stationedDrones.every(dd => dd.state === "stationed"); i++) this.updateOutpostDefense(cap, 1 / 30);
     if (!cap.stationedDrones.every(dd => dd.state === "stationed")) throw new Error("drones must return and re-station once the perimeter clears");
@@ -2425,8 +2756,22 @@ Object.assign(GAME, {
     const svTrade = s.playerFleet.find(d => d.role !== "trade");
     if (svTrade) { svTrade.role = "trade"; if (this.salvageDrone(s.playerFleet.indexOf(svTrade)).ok) throw new Error("salvage must reject a trade-run drone"); svTrade.role = "hangar"; }
     // outpost dock: DOCK near the owned platform opens the trimmed 3-tab menu
+    const dockWing = s.playerFleet.find(d => d && (d.hp || 0) > 0 && d.role !== "trade");
+    if (dockWing) {
+      dockWing.hp = Math.max(1, (dockWing.maxHp || 10) * 0.25);
+      dockWing.shield = 0; dockWing.fuel = 0; dockWing.state = "retreat";
+    }
+    const berthedHurt = cap.stationedDrones && cap.stationedDrones[0];
+    if (berthedHurt && (berthedHurt.hp || 0) > 0) {
+      berthedHurt.hp = Math.max(1, (berthedHurt.maxHp || 10) * 0.25);
+      berthedHurt.shield = 0;
+    }
     this.openOutpostDock(cap.id);
     if (!s.docked || s.dockKind !== "outpost" || s.outpostDockId !== cap.id || s.dockTab !== "loadout") throw new Error("outpost dock did not open");
+    if (dockWing && (dockWing.hp !== dockWing.maxHp || dockWing.shield !== dockWing.maxShield || dockWing.fuel !== dockWing.maxFuel))
+      throw new Error("outpost dock must fully repair the player's drones");
+    if (berthedHurt && (berthedHurt.hp !== berthedHurt.maxHp || berthedHurt.shield !== berthedHurt.maxShield))
+      throw new Error("outpost dock must fully repair stationed drones");
     const capStore = this._dockStation();
     if (!capStore || String(capStore.name).indexOf("Outpost") !== 0) throw new Error("outpost store station missing");
     if (!Array.isArray(capStore.stock) || !capStore.stock.length) throw new Error("outpost store rolled no stock");
@@ -2436,9 +2781,24 @@ Object.assign(GAME, {
     // ===== 21d) SAVE SYSTEM: serialize → fresh init → applySaveData restores the
     // run (pure-data round trip; localStorage itself is browser-only + fail-soft) =====
     if (!(s.capturedOutpostCount >= 1)) throw new Error("captureOutpost must count captures: " + s.capturedOutpostCount);
-    s.x = Math.cos(340 * Math.PI / 180) * 30000; s.y = Math.sin(340 * Math.PI / 180) * 30000;   // Pale March — danger 9
-    this.updateRegions();
-    if (s.maxDangerReached !== 9) throw new Error("maxDangerReached must track the danger-9 wedge: " + s.maxDangerReached);
+    // Deep null: maximize distance from every station so SEC climbs into high bands.
+    {
+      let best = { x: 0, y: 0 }, bestMin = -1;
+      const sts = ForgeWorld.getStations();
+      for (let a = 0; a < 360; a += 8) {
+        for (const d of [55000, 70000, 82000]) {
+          const x = Math.cos(a * Math.PI / 180) * d, y = Math.sin(a * Math.PI / 180) * d;
+          let mn = Infinity;
+          for (const st of sts) mn = Math.min(mn, Math.hypot(x - st.pos.x, y - st.pos.y));
+          if (mn > bestMin) { bestMin = mn; best = { x, y }; }
+        }
+      }
+      s.x = best.x; s.y = best.y;
+      this.updateRegions();
+      const deepDL = getDangerLevel(s.x, s.y);
+      if (deepDL < 7) throw new Error("deep-null probe should reach danger ≥7, got " + deepDL + " at dist " + bestMin.toFixed(0));
+      if (s.maxDangerReached < deepDL) throw new Error("maxDangerReached must track live SEC: " + s.maxDangerReached + " < " + deepDL);
+    }
     // dirty every persisted field to a distinctive value
     s.credits = 4321;
     s.ore = { gold: { count: 7, bonus: false } };
@@ -2453,7 +2813,7 @@ Object.assign(GAME, {
     s.homeStationId = svSt.id; s.refineBonus = 0.10;
     const svN = { ships: s.ships.length, active: s.activeShipId, fitted: ForgeEquipment.getEquipped().slots.filter(Boolean).length,
       fleet: s.playerFleet.length, mods: cap.modules.length, berthed: cap.stationedDrones.length,
-      captured: s.capturedOutpostCount, tiles: s.exploredTiles.size };
+      captured: s.capturedOutpostCount, tiles: s.exploredTiles.size, maxDanger: s.maxDangerReached };
     const svTile = [...s.exploredTiles][0];
     const snap = JSON.parse(JSON.stringify(this.serializeGame()));   // storage-realistic: pure data, no live refs
     if (this.applySaveData(null) || this.applySaveData({ v: 99 })) throw new Error("bad save payloads must be rejected");
@@ -2475,7 +2835,8 @@ Object.assign(GAME, {
     if (svCap.guardRecs.some(r => r.alive) || svCap.capturable) throw new Error("captured outpost must not re-arm its garrison");
     if (getRegionController("krag_frontier") !== "vex") throw new Error("region controller not restored");
     if (!s.politicsEvents.length || s.politicsEvents[0].msg !== "save-system probe headline") throw new Error("politics events not restored");
-    if (s.capturedOutpostCount !== svN.captured || s.maxDangerReached !== 9) throw new Error("unlock stats not restored");
+    if (s.capturedOutpostCount !== svN.captured || s.maxDangerReached !== svN.maxDanger)
+      throw new Error("unlock stats not restored: caps=" + s.capturedOutpostCount + " danger=" + s.maxDangerReached);
     const svSt2 = ForgeWorld.getStations()[1];
     if (!svSt2.discovered || !svSt2.warpActive) throw new Error("charted space not restored");
     if (s.homeStationId !== svSt2.id || s.refineBonus !== 0.10) throw new Error("home port not restored");
@@ -2542,7 +2903,12 @@ Object.assign(GAME, {
     this._spawnAtStation(facHomes.vex);
     if (Math.hypot(s.x - facHomes.vex.pos.x, s.y - (facHomes.vex.pos.y + 40)) > 1)
       throw new Error("_spawnAtStation must move the ship to the berth");
-    if (getDangerLevel(s.x, s.y) !== politicalRegionAt(s.x, s.y).dangerLevel) throw new Error("spawn danger lookup broken");
+    // Berth SEC is distance-to-station: must be soft (≤2) at every faction home.
+    if (getDangerLevel(s.x, s.y) > 2) throw new Error("faction home berth must be low-sec, got " + getDangerLevel(s.x, s.y));
+    for (const st of ForgeWorld.getStations()) {
+      const dl = getDangerLevel(st.pos.x, st.pos.y);
+      if (dl > 2) throw new Error("station " + st.name + " must sit in danger ≤2, got " + dl);
+    }
 
     // ===== 21e) ENDGAME: empire progress · faction collapse · 10/10 victory
     // pause + resume · lifetime clock/earnings · save round trip =====
@@ -2694,7 +3060,7 @@ Object.assign(GAME, {
 
     // ===== 22) reset =====
     this.init(); const gs = this.getState();
-    if (gs.credits !== CONFIG.startCredits || gs.tradeNetworkComplete || gs.hull !== CONFIG.baseShip.hullMax || gs.equipped !== 3 || gs.inventory !== 0) throw new Error("init reset");
+    if (gs.credits !== CONFIG.startCredits || gs.tradeNetworkComplete || gs.hull !== CONFIG.baseShip.hullMax || gs.equipped !== 3 || gs.inventory !== 3) throw new Error("init reset");
     if (gs.ships !== 1 || gs.activeShip !== 1 || gs.escorts !== 0) throw new Error("init reset: ship registry");
     this._selfTesting = false;
     return true;

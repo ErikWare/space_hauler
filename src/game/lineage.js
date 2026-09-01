@@ -8,7 +8,7 @@
 // rebuilds only when the underlying world arrays are replaced (a new init /
 // new game), detected by array identity.
 //
-// Terminology: TERRITORY = one of the 10 big political wedges ("The Crucible"
+// Terminology: TERRITORY = one of the 10 named station-claim blobs ("The Crucible"
 // … "Pale March"); REGION = an R-#### 4000u grid cell. Queries take the
 // territory's display name as used in game/regions.js (the political id like
 // "vex_crucible" is accepted too). Region ids returned are the NUMERIC grid
@@ -116,7 +116,11 @@ Object.assign(GAME, {
         }
         cellTotal += rids.length;
       }
-      check(cellTotal === s.regions.length, "territory region lists must cover the grid exactly once (" + cellTotal + "/" + s.regions.length + ")");
+      // Named territories partition claimed cells; pirate voids sit outside every list.
+      const pirateN = s.regions.filter(c => c.faction === "pirate" || !c.politicalId).length;
+      check(cellTotal + pirateN === s.regions.length,
+        "claimed + pirate cells must cover the grid (" + cellTotal + "+" + pirateN + "/" + s.regions.length + ")");
+      check(pirateN > 0, "expected some pirate-void cells beyond station claim radius");
 
       // 3. ownablesOfTerritory: valid array, one well-formed entry per cell.
       let sawOutpost = false, sawSite = false;

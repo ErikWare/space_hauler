@@ -33,6 +33,13 @@ Object.assign(GAME, {
       playerGender: s.playerGender === "f" ? "f" : (s.playerGender === "m" ? "m" : null),
       playerRace: s.playerRace || null,         // species of the chosen face (krag|vex|nox)
       mercenary: !!s.mercenary,                 // survived the Q10 ambush and works for nobody (game/onboarding.js)
+      factionCampaign: s.factionCampaign ? {
+        homeId: s.factionCampaign.homeId, targetId: s.factionCampaign.targetId,
+        faction: s.factionCampaign.faction || s.playerFaction,
+        phase: s.factionCampaign.phase || "home",
+        raidDone: !!s.factionCampaign.raidDone,
+        seen: s.factionCampaign.seen || {},
+      } : null,
       ships: s.ships, activeShipId: s.activeShipId,   // hull ownership + per-ship 6-slot loadouts (covers ship/equipped)
       inventory: s.inventory,
       ore: s.ore, refinedBars: s.refinedBars,          // the cargo hold
@@ -48,11 +55,20 @@ Object.assign(GAME, {
           drone: t.drone, path: t.path, hop: t.hop, destId: t.destId, originId: t.originId,
         })),
       })),
-      sites: (s.sites || []).map(t => ({ id: t.id, discovered: !!t.discovered,
-        lootScanned: !!t.lootScanned,
-        guardRecs: t.guardRecs.map(r => ({ frac: r.frac, alive: !!r.alive })),
-        emp: t.emplacement ? { destroyed: !!t.emplacement.destroyed,
-          armor: t.emplacement.hp.armor, hull: t.emplacement.hp.hull } : null })),
+      sites: (s.sites || []).map(t => {
+        const chest = (s.junk || []).find(j => j && j.active && j.siteChest && j.siteId === t.id);
+        return { id: t.id, discovered: !!t.discovered,
+          lootScanned: !!t.lootScanned, chestClaimed: !!t.chestClaimed,
+          chest: chest ? { x: chest.x, y: chest.y } : null,
+          clearWave: t.clearWave | 0,
+          respawnIn: t.respawnIn != null ? +t.respawnIn : null,
+          guardHpMult: t.guardHpMult != null ? +t.guardHpMult : null,
+          guardDmgMult: t.guardDmgMult != null ? +t.guardDmgMult : null,
+          baseGuardN: t.baseGuardN | 0,
+          guardRecs: t.guardRecs.map(r => ({ frac: r.frac, alive: !!r.alive })),
+          emp: t.emplacement ? { destroyed: !!t.emplacement.destroyed,
+            armor: t.emplacement.hp.armor, hull: t.emplacement.hp.hull } : null };
+      }),
       regionControllers: controllers,
       politicsEvents: (s.politicsEvents || []).slice(0, POLITICS.maxEvents),
       stations: stations.map(st => ({ id: st.id, discovered: !!st.discovered, warpActive: !!st.warpActive })),
@@ -96,6 +112,18 @@ Object.assign(GAME, {
       xp: s.xp || 0, level: s.level || 1, skillPoints: s.skillPoints || 0, skills: s.skills || {},
       // ---- outpost trade lanes (game/trade_routes.js) ----
       tradeRouteEarnings: s.tradeRouteEarnings || 0,
+      _tutorConvoyClaimed: !!s._tutorConvoyClaimed,
+      _tutorConvoySent: !!s._tutorConvoySent,
+      tradeLocks: s.tradeLocks || {},
+      relics: (s.relics || []).slice(),
+      relicGate: !!s.relicGate,
+      hailShips: (s.hailShips || []).map(h => ({
+        id: h.id, namedId: h.namedId, name: h.name, kind: h.kind, elite: !!h.elite,
+        fromX: h.fromX, fromY: h.fromY, toX: h.toX, toY: h.toY,
+        progress: h.progress, speed: h.speed, size: h.size, art: h.art,
+        hp: h.hp, maxHp: h.maxHp, shield: h.shield, maxShield: h.maxShield,
+        dead: !!h.dead, hailFirst: !!h.hailFirst,
+      })),
       // ---- endgame (game/victory.js) ----
       timePlayed: s.timePlayed || 0, creditsEarned: s.creditsEarned || 0,
       empireWon: !!s.empireWon, factionsDefeated: s.factionsDefeated,
@@ -115,6 +143,18 @@ Object.assign(GAME, {
     s.playerRace = typeof data.playerRace === "string" ? data.playerRace : null;
     // Old saves: no face pick — keep null so VN falls back to commander_portrait.
     s.mercenary = !!data.mercenary;   // pre-catastrophe saves → still employed
+    if (data.factionCampaign && data.factionCampaign.homeId && data.factionCampaign.targetId) {
+      s.factionCampaign = {
+        homeId: data.factionCampaign.homeId,
+        targetId: data.factionCampaign.targetId,
+        faction: data.factionCampaign.faction || s.playerFaction,
+        phase: data.factionCampaign.phase || "home",
+        raidDone: !!data.factionCampaign.raidDone,
+        seen: data.factionCampaign.seen || {},
+      };
+    } else if (s.playerFaction && this.stampFactionCampaign) {
+      this.stampFactionCampaign(s.playerFaction);   // pre-campaign saves: stamp from start faction
+    }
     // ---- skills / XP (set BEFORE the ships block so its recomputeDerived picks
     // up perk bonuses into the fresh hp maxes; game/skills.js) ----
     if (typeof data.xp === "number") s.xp = data.xp;
@@ -137,9 +177,12 @@ Object.assign(GAME, {
       const nSlots = this.hullEquipSlots
         ? this.hullEquipSlots(CONFIG.hulls[active.hullKey] || CONFIG.hulls.vulture)
         : CONFIG.equipSlots;
-      active.slots = this._resizeShipSlots
-        ? this._resizeShipSlots(active.slots, nSlots, s)
-        : (active.slots || []).slice(0, nSlots);
+      const hull = CONFIG.hulls[active.hullKey] || CONFIG.hulls.vulture;
+      active.slots = this._rebinShipSlots
+        ? this._rebinShipSlots(active.slots, hull, s)
+        : this._resizeShipSlots
+          ? this._resizeShipSlots(active.slots, nSlots, s)
+          : (active.slots || []).slice(0, nSlots);
       ForgeEquipment.initEquipment(nSlots);
       active.slots.forEach((item, i) => { if (item) ForgeEquipment.equip(i, item); });
       ForgeEquipment.restockAmmo();
@@ -153,6 +196,10 @@ Object.assign(GAME, {
       for (const d of s.playerFleet) if (d.role !== "trade") { d.x = s.x; d.y = s.y; d.vx = d.vy = 0; d.targetAlienId = null; }
       this.reindexFormation(s);
     }
+    s.tradeLocks = data.tradeLocks && typeof data.tradeLocks === "object" ? data.tradeLocks : {};
+    s.relics = Array.isArray(data.relics) ? data.relics.slice() : [];
+    s.relicGate = !!data.relicGate;
+    if (Array.isArray(data.hailShips) && data.hailShips.length) s.hailShips = data.hailShips;
     // ---- outposts (deterministic world gen → records match by id) ----
     if (Array.isArray(data.outposts)) for (const rec of data.outposts) {
       const o = this.outpostById(rec.id);
@@ -160,6 +207,7 @@ Object.assign(GAME, {
       o.owner = rec.owner || o.owner;
       o.faction = rec.faction || o.faction;
       o.discovered = !!rec.discovered || o.owner === "player";
+      if (typeof getDangerLevel === "function") o.dangerLevel = getDangerLevel(o.x, o.y);
       o.modules = Array.isArray(rec.modules) ? rec.modules : [];
       o.stationedDrones = Array.isArray(rec.stationedDrones) ? rec.stationedDrones : [];
       // normalize restored freighters back to their berth — wall-clock trade legs
@@ -203,6 +251,14 @@ Object.assign(GAME, {
       if (!t) continue;
       t.discovered = !!rec.discovered;
       t.lootScanned = !!rec.lootScanned;
+      t.chestClaimed = !!rec.chestClaimed;
+      if (rec.clearWave != null) t.clearWave = rec.clearWave | 0;
+      t.respawnIn = rec.respawnIn != null ? +rec.respawnIn : null;
+      if (rec.guardHpMult != null) t.guardHpMult = +rec.guardHpMult;
+      if (rec.guardDmgMult != null) t.guardDmgMult = +rec.guardDmgMult;
+      if (rec.baseGuardN) t.baseGuardN = rec.baseGuardN | 0;
+      if (t.lootScanned && !t.chestClaimed && this._spawnSiteChest)
+        this._spawnSiteChest(t, rec.chest);
       if (Array.isArray(rec.guardRecs)) t.guardRecs.forEach((r, i) => {
         const rr = rec.guardRecs[i];
         if (rr) { r.frac = clamp(+rr.frac || 0, 0, 1); r.alive = !!rr.alive; }
@@ -314,12 +370,15 @@ Object.assign(GAME, {
     s.capturedOutpostCount = data.capturedOutpostCount || 0;
     s.maxDangerReached = clamp(data.maxDangerReached || 1, 1, 9);
     if (typeof data.tradeRouteEarnings === "number") s.tradeRouteEarnings = data.tradeRouteEarnings;
+    s._tutorConvoyClaimed = !!data._tutorConvoyClaimed;
+    s._tutorConvoySent = !!data._tutorConvoySent;
     // ---- endgame (game/victory.js; absent in pre-victory saves → defaults) ----
     if (typeof data.timePlayed === "number") s.timePlayed = data.timePlayed;
     if (typeof data.creditsEarned === "number") s.creditsEarned = data.creditsEarned;
     s._lastCredits = s.credits;   // a restored purse is not "earnings"
     s.empireWon = !!data.empireWon;   // won overlay never re-fires on load
     if (data.factionsDefeated) for (const f of CONFIG.factions) s.factionsDefeated[f] = !!data.factionsDefeated[f];
+    if (this.rebuildPoliticalGeometry) this.rebuildPoliticalGeometry();
     s.empireRegions = this.empireRegionCount();   // recount from the restored controllers
     return true;
   },

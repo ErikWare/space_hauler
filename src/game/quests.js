@@ -127,6 +127,89 @@ const QUEST_TUTOR = {
       const n = (o.stationedDrones || []).length;
       return `${Math.min(1, n)}/1 drone stationed (tap the outpost to assign)`;
     } },
+  // Act I home front — split: 5 platforms → station convoy puzzle → more captures
+  // → wing crate haul → max the wedge. Invasion still follows the last rung.
+  home_push: { need: 1, reward: 800, unit: "home push", title: "FIVE FLAGS",
+    desc: "One platform is a start. Take five outposts in your home territory, expanding from what you already hold.",
+    poll: (G, s) => (G.campaignHomeHeld && G.campaignHomeHeld(5) ? 1 : 0),
+    text: (G, s) => {
+      const c = G.campaignDef && G.campaignDef();
+      if (!c || !G.campaignRegionProgress) return "home push pending";
+      const p = G.campaignRegionProgress(c.homeId);
+      const need = Math.min(5, p.total || 0);
+      const nxt = G.campaignNextOutpost && G.campaignNextOutpost(c.homeId);
+      const hint = nxt && p.held < need ? ("next: " + (nxt.name || nxt.id || "hostile platform")) : (p.held >= need ? "report home" : "capture the next platform");
+      return (p.name || "home") + " " + p.held + "/" + need + " · " + hint;
+    } },
+  home_convoy: { need: 1, reward: 600, unit: "trade run", title: "MAKE IT PAY",
+    desc: "Holdings that sit are scenery. Dock home, open FLEET, match the station-lane puzzle, dispatch a trade run, and claim the payout.",
+    poll: (G, s) => ((s._tutorConvoyClaimed || (s.playerFleet || []).some(d => d.role === "claim")) ? 1 : 0),
+    text: (G, s) => {
+      if (s._tutorConvoyClaimed) return "payout claimed — report home";
+      if ((s.playerFleet || []).some(d => d.role === "claim")) return "fleet arrived — CLAIM in FLEET";
+      if (s._tutorConvoySent || (s.playerFleet || []).some(d => d.role === "trade"))
+        return "convoy in flight — wait, then claim";
+      return "dock home · FLEET · match the lane puzzle · dispatch";
+    } },
+  home_hold: { need: 1, reward: 900, unit: "home hold", title: "HOLD THE LINE",
+    desc: "The yards still have holes. Take more home platforms — neighbors, not islands — and garrison what you take.",
+    poll: (G, s) => (G.campaignHomeHeld && G.campaignHomeHeld(8) ? 1 : 0),
+    text: (G, s) => {
+      const c = G.campaignDef && G.campaignDef();
+      if (!c || !G.campaignRegionProgress) return "home hold pending";
+      const p = G.campaignRegionProgress(c.homeId);
+      const need = Math.min(8, p.total || 0);
+      const nxt = G.campaignNextOutpost && G.campaignNextOutpost(c.homeId);
+      const hint = nxt && p.held < need ? ("next: " + (nxt.name || nxt.id || "hostile platform")) : (p.held >= need ? "report home" : "capture the next platform");
+      return (p.name || "home") + " " + p.held + "/" + need + " · " + hint;
+    } },
+  home_crate: { need: 1, reward: 700, unit: "crate", title: "HEAVY BODY",
+    desc: "Your wing lead is parked on a sealed crate. Tractor the heavy body home and deposit it at the dock.",
+    poll: (G, s, q) => (q && q.collected ? 1 : 0),
+    text: (G, s, q) => {
+      const n = (G._tutorWingName && G._tutorWingName()) || "WING";
+      if (q && q.collected) return "crate aboard — report home";
+      const towed = (s.tows || []).some(t => {
+        const j = t.arr === "junk" && s.junk[t.i];
+        return j && j.tutorCrate;
+      });
+      if (towed) return "crate on the beam — dock and deposit";
+      return "Meet " + n + " on the crate pin · tractor it home";
+    } },
+  // Act I home front finale: max the spawn wedge (hold + lanes + control).
+  home_war: { need: 1, reward: 2500, unit: "home front", title: "HOME FRONT",
+    desc: "Your home territory is yours on paper. Take the platforms, garrison them, and light the trade lanes until the wedge is actually yours.",
+    poll: (G, s) => (G.campaignHomeMaxed && G.campaignHomeMaxed() ? 1 : 0),
+    text: (G, s) => {
+      const c = G.campaignDef && G.campaignDef();
+      if (!c || !G.campaignRegionProgress) return "home front pending";
+      const p = G.campaignRegionProgress(c.homeId);
+      const need = Math.min((typeof FACTION_CAMPAIGN !== "undefined" ? FACTION_CAMPAIGN.homeHold : 10), p.total || 0);
+      const lanes = (G.campaignLanesInRegion && G.campaignLanesInRegion(c.homeId).length) || 0;
+      const laneNeed = (typeof FACTION_CAMPAIGN !== "undefined" ? FACTION_CAMPAIGN.homeLanes : 2);
+      const nxt = G.campaignNextOutpost && G.campaignNextOutpost(c.homeId);
+      let hint = p.held < need ? "capture the next platform" : (!p.playerControl ? "take more of the wedge" : (lanes < laneNeed ? "garrison neighbors to light lanes" : "report home"));
+      if (nxt && p.held < need) hint = "next: " + (nxt.name || nxt.id || "hostile platform");
+      return (p.name || "home") + " " + p.held + "/" + need + " · lanes " + lanes + "/" + laneNeed
+        + (p.playerControl ? " · control" : " · no majority") + " · " + hint;
+    } },
+  // Act I invasion: take the stamped enemy-neighbor wedge (Ember Gate for Krag).
+  invade_war: { need: 1, reward: 4000, unit: "invasion", title: "TAKE THE GATE",
+    desc: "The home yards are yours. Push into the neighboring enemy region — take platforms, garrison a lane, hold majority.",
+    poll: (G, s) => (G.campaignTargetSecured && G.campaignTargetSecured() ? 1 : 0),
+    text: (G, s) => {
+      const c = G.campaignDef && G.campaignDef();
+      if (!c || !G.campaignRegionProgress) return "invasion pending";
+      const p = G.campaignRegionProgress(c.targetId);
+      const need = Math.min((typeof FACTION_CAMPAIGN !== "undefined" ? FACTION_CAMPAIGN.targetHold : 8), p.total || 0);
+      const lanes = (G.campaignLanesInRegion && G.campaignLanesInRegion(c.targetId).length) || 0;
+      const laneNeed = (typeof FACTION_CAMPAIGN !== "undefined" ? FACTION_CAMPAIGN.targetLanes : 1);
+      const nxt = G.campaignNextOutpost && G.campaignNextOutpost(c.targetId);
+      let hint = p.held < need ? "capture the next platform" : (!p.playerControl ? "take majority of the wedge" : (lanes < laneNeed ? "garrison a neighbor to light a lane" : "report home"));
+      if (nxt && p.held < need) hint = "next: " + (nxt.name || nxt.id || "hostile platform");
+      return (p.name || "border") + " " + p.held + "/" + need + " · lanes " + lanes + "/" + laneNeed
+        + (p.playerControl ? " · control" : " · no majority") + " · " + hint;
+    } },
   // Special A (after Q6 office): multi-waypoint survey with wingman. Scripted
   // no-win ambush after the last mark — complete by docking home OR dying.
   // Does NOT mercenary-wipe; hands to Q7 after a close-call beat.
@@ -350,6 +433,7 @@ Object.assign(GAME, {
       boosts: {}, status: "offer" };
     if ((key === "special_scout" || key === "special_end") && this._prepareSpecialMission)
       this._prepareSpecialMission(q, station, key);
+    if (key === "home_crate" && this._prepareHomeCrate) this._prepareHomeCrate(q, station);
     return q;
   },
   // Wing lead name by faction (radio + world label).
@@ -614,7 +698,9 @@ Object.assign(GAME, {
     if (typeof toast === "function") toast("⊕ SCAN — locking " + (wp.label || "target") + "…", "#ff8a3c", 1.8);
     this.wingChat("scan_start_" + (wp.kind || "x"), this._tutorScanStartLine(wp));
     // Hostile response: sensors light them up — they warp in and attack mid-sweep.
-    this._spawnMarkSkirmish(q, wp);
+    // Last scout mark is the run-home beat — no extra wave.
+    const last = q.waypoints && (q.wpIndex | 0) >= q.waypoints.length - 1;
+    if (!(q.action === "special_scout" && last)) this._spawnMarkSkirmish(q, wp);
     return true;
   },
   _tutorScanReach(wp) {
@@ -630,14 +716,16 @@ Object.assign(GAME, {
     if (!q || !wp || wp.skirmishSpawned) return;
     wp.skirmishSpawned = true;
     const fac = s.playerFaction === "vex" ? "krag" : (s.playerFaction === "krag" ? "vex" : "krag");
-    const n = 2 + ((rnd() * 2) | 0); // 2–3 hulls
+    const idx = q.wpIndex | 0;
+    const n = idx === 0 ? 2 : 2 + ((rnd() * 2) | 0); // first mark 2 hulls; later 2–3
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + rnd() * 0.4;
       const d = 420 + rnd() * 280;
       const x = wp.x + Math.cos(a) * d, y = wp.y + Math.sin(a) * d;
       try {
-        const ship = ForgeFaction.generateAlienShip(fac, i === 0 ? "elite" : "normal",
-          { rng: rnd, x, y, groupId: "tutor_skirmish_" + q.id + "_" + (q.wpIndex | 0), orbitRadius: 200 });
+        // Rare raider lead — not an elite carrier. Starter + wing can actually kill it.
+        const ship = ForgeFaction.generateAlienShip(fac, i === 0 ? "rare" : "normal",
+          { rng: rnd, x, y, role: "fighter", groupId: "tutor_skirmish_" + q.id + "_" + idx, orbitRadius: 200 });
         ship._tutorSkirmish = true;
         ship._questId = q.id;
         ship._warpIn = { t: 0, dur: 0.85 + rnd() * 0.25 };
@@ -650,8 +738,8 @@ Object.assign(GAME, {
       toast("△ CONTACTS WARPING IN", "#ff8a8a", 2.2);
     if (this.radioSay)
       this.radioSay("traffic", "Traffic — unregistered burn signatures on the mark. Weapons free.", "#ff8a8a");
-    this.wingChatCd("skirmish_" + (q.wpIndex | 0),
-      "They felt the sweep. Hold the lock — I will keep them off your bow.", "#ff6b6b", 10);
+    this.wingChatCd("skirmish_" + idx,
+      "They felt the sweep. I am on your wing — we take them together.", "#ff6b6b", 10);
   },
   _tutorScanStartLine(wp) {
     const k = (wp && wp.kind) || "rock";
@@ -675,6 +763,27 @@ Object.assign(GAME, {
     if (k === "artifact") return "There — purple on the scope. Get in close and hit SCAN.";
     if (k === "wreck") return "Dead hull ahead. Match my vector. When you are on it, SCAN.";
     return "Rock field mark. Belly up to it and press SCAN — do not just fly past.";
+  },
+  _prepareHomeCrate(q, station) {
+    const s = this.state;
+    if (!q || !station) return;
+    const a = 1.15, d = 1500;
+    const x = station.pos.x + Math.cos(a) * d;
+    const y = station.pos.y + Math.sin(a) * d;
+    q.crateX = x; q.crateY = y; q.collected = false;
+    q.homeX = station.pos.x; q.homeY = station.pos.y;
+    q.rendezvous = { x, y, r: 240, label: "CRATE" };
+    const wing = this._tutorWingName();
+    q.description = `Meet ${wing} on the crate pin. Tractor the heavy body home and deposit it.`;
+    if (this.makeJunkAt && this._spawnJunk) {
+      const j = this.makeJunkAt(x, y, 0, null);
+      j.key = "junk_crate"; j.r = 32; j.tutorCrate = true; j.active = true;
+      j.vx = 0; j.vy = 0;
+      this._spawnJunk(j);
+    }
+    this._spawnTutorWing(q, station);
+    if (this.wingChat)
+      this.wingChat("rendezvous", "Heavy crate on my pin. Tractor it. I will hold the lane.");
   },
   _spawnTutorWing(q, station) {
     const s = this.state;
@@ -719,6 +828,12 @@ Object.assign(GAME, {
       w.vx = w.vy = 0;
       return;
     }
+    w._gunCd = Math.max(0, (w._gunCd || 0) - dt);
+    w._muzzleT = Math.max(0, (w._muzzleT || 0) - dt);
+    if (q.phase === "escort") {
+      const foe = this._tutorWingTarget(w, s);
+      if (foe) { this._tutorWingEngage(w, foe, dt, s); return; }
+    }
     let tx = q.homeX, ty = q.homeY;
     if (q.phase === "escort" && q.waypoints && q.waypoints[q.wpIndex]) {
       const wp = q.waypoints[q.wpIndex];
@@ -734,6 +849,40 @@ Object.assign(GAME, {
       w.angle = Math.atan2(dy, dx);
       w.x += w.vx * dt; w.y += w.vy * dt;
     } else { w.vx = w.vy = 0; }
+  },
+  _tutorWingTarget(w, s) {
+    let best = null, bd = 1600;
+    for (let i = 0; i < (s.aliens || []).length; i++) {
+      const a = s.aliens[i];
+      if (!a || a.state === "DEAD" || a._warpIn) continue;
+      if (!a._tutorSkirmish && !a.aggro) continue;
+      const dd = this.dist(w.x, w.y, a.x, a.y);
+      if (dd < bd) { bd = dd; best = a; }
+    }
+    return best;
+  },
+  _tutorWingEngage(w, foe, dt, s) {
+    const dx = foe.x - w.x, dy = foe.y - w.y, d = Math.hypot(dx, dy) || 1;
+    const hold = 240;
+    const spd = (w.speed || 95) + 20;
+    if (d > hold + 30) {
+      w.vx = (dx / d) * spd; w.vy = (dy / d) * spd;
+    } else if (d < hold - 40) {
+      w.vx = -(dx / d) * spd * 0.6; w.vy = -(dy / d) * spd * 0.6;
+    } else { w.vx *= 0.9; w.vy *= 0.9; }
+    w.angle = Math.atan2(dy, dx);
+    w.x += w.vx * dt; w.y += w.vy * dt;
+    w._gunCd = w._gunCd || 0;
+    if (d < 520 && w._gunCd <= 0) {
+      w._gunCd = 0.42;
+      const dmg = 12;
+      ForgeCombat.applyDamage(foe, dmg, dmg, dmg);
+      burst(foe.x, foe.y, w.col || "#ffd27a", 5);
+      w._muzzleT = 0.16;
+      if (this.pushCombatFx)
+        this.pushCombatFx({ kind: "beam", x: w.x, y: w.y, x1: foe.x, y1: foe.y, color: "#ffd27a", life: 0.16 });
+      if (foe.hp && foe.hp.hull <= 0 && this.onAlienKilled) this.onAlienKilled(foe);
+    }
   },
   drawTutorWing(g) {
     if (HEADLESS) return;
@@ -766,6 +915,11 @@ Object.assign(GAME, {
     g.fillStyle = "#ffd27a";
     g.fillText("◆ " + (w.name || "WING"), p.x, p.y - Math.max(16, 18 * z));
     g.textAlign = "left";
+    if ((w._muzzleT || 0) > 0) {
+      const hx = Math.cos(ang) * 14 * z, hy = Math.sin(ang) * 14 * z;
+      g.fillStyle = `rgba(255,210,122,${Math.min(1, w._muzzleT * 6)})`;
+      g.beginPath(); g.arc(p.x + hx, p.y + hy, 4 * z, 0, TAU); g.fill();
+    }
   },
   // Scripted no-win fleet — high tier, many hulls, tagged so we can cull them.
   // Staggered warp-in so the board floods with orange portals, not a teleport.
@@ -850,6 +1004,24 @@ Object.assign(GAME, {
         this._completeSpecialEnd(q);
         return true;
       }
+    }
+    return false;
+  },
+  // special_scout flee/ambush → dock at home (or the issuing station).
+  // MUST be called from openDock: main.js returns early while s.docked, so
+  // updateQuests never sees the berth and the quest only advanced on death.
+  checkTutorSpecialDock() {
+    const s = this.state;
+    if (!s || !s.docked || !s.quests) return false;
+    const home = this.homeStationObj && this.homeStationObj();
+    for (const q of s.quests) {
+      if (q.kind !== "tutor" || q.action !== "special_scout" || q.survived) continue;
+      if (q.phase !== "flee" && q.phase !== "ambush") continue;
+      const atIssuer = s.dockStationId == q.stationId;
+      const atHome = !!(home && s.dockStationId == home.id);
+      if (!atIssuer && !atHome) continue;
+      this._completeSpecialScout(q, "dock");
+      return true;
     }
     return false;
   },
@@ -999,6 +1171,7 @@ Object.assign(GAME, {
     return this.questSkipEnabled();
   },
   questObjectiveDone(q) {
+    if (q.kind === "hail") return !!q.collected && q.hailPhase === "done" && !q.shotClosed;
     if (q.kind === "tutor") {
       // Special missions complete in flight (dock/death/trap), not via have/need.
       if (q.action === "special_scout") return !!q.survived;
@@ -1021,6 +1194,12 @@ Object.assign(GAME, {
     return false;
   },
   questProgressText(q) {
+    if (q.kind === "hail") {
+      if (q.shotClosed) return "channel closed — you shot first";
+      if (q.hailPhase === "hail_mark") return "hail " + (q.hailName || "the marked hull");
+      if (q.hailPhase === "retrieve") return q.collected ? "box aboard" : "recover the lane box";
+      return q.collected ? "box aboard — dock to file" : "hail job";
+    }
     if (q.kind === "tutor") {
       const sp = QUEST_TUTOR[q.action];
       if (sp && sp.poll) {
@@ -1050,6 +1229,11 @@ Object.assign(GAME, {
       const st = this._questStation(q);
       return st ? { x: st.pos.x, y: st.pos.y } : null;
     }
+    if (q.kind === "hail") {
+      if (q.hailPhase === "retrieve" && q.cacheX != null) return { x: q.cacheX, y: q.cacheY };
+      const mark = (this.state.hailShips || []).find(h => h.id === q.hailShipId || h.namedId === q.hailNamedId);
+      if (mark) return { x: mark.x, y: mark.y };
+    }
     // Tutor field rungs: point at real work, not the dock, until ready to turn in
     if (q.kind === "tutor") {
       // Special wing jobs: rendezvous → current mark → home while fleeing
@@ -1060,6 +1244,28 @@ Object.assign(GAME, {
           return { x: q.homeX, y: q.homeY };
         if (q.waypoints && q.waypoints[q.wpIndex])
           return { x: q.waypoints[q.wpIndex].x, y: q.waypoints[q.wpIndex].y };
+      }
+      if (q.action === "home_crate") {
+        if (q.collected) {
+          const st = this._questStation(q);
+          return st ? { x: st.pos.x, y: st.pos.y } : null;
+        }
+        if (q.crateX != null) return { x: q.crateX, y: q.crateY };
+        if (q.rendezvous) return { x: q.rendezvous.x, y: q.rendezvous.y };
+      }
+      if (q.action === "home_convoy") {
+        const st = this._questStation(q);
+        const flying = (s.playerFleet || []).find(d => d.role === "trade");
+        if (flying) return { x: flying.x, y: flying.y };
+        return st ? { x: st.pos.x, y: st.pos.y } : null;
+      }
+      if (q.action === "home_war" || q.action === "home_push" || q.action === "home_hold" || q.action === "invade_war") {
+        const c = this.campaignDef && this.campaignDef();
+        const rid = c && (q.action === "invade_war" ? c.targetId : c.homeId);
+        if (rid && this.campaignNextOutpost) {
+          const nxt = this.campaignNextOutpost(rid);
+          if (nxt) return { x: nxt.x, y: nxt.y };
+        }
       }
       // Graded haul: aim the nav pin at the guided ore mark near the home dock
       if (this.tutorOreForAction && this.tutorOreForAction(q.action)) {
@@ -1321,8 +1527,10 @@ Object.assign(GAME, {
 
     } else if (q.phase === "flee" || q.phase === "ambush") {
       if (q.action === "special_scout") {
-        if (s.docked && s.dockStationId === q.stationId) {
-          this._completeSpecialScout(q, "dock");
+        // Docked completion is handled by checkTutorSpecialDock (openDock) —
+        // this branch never runs while berthing (update early-returns).
+        if (s.docked && this.checkTutorSpecialDock) {
+          this.checkTutorSpecialDock();
           return;
         }
         this.wingChatCd("flee_line", "Do not fight the board — RUN. Dock is the only win condition.", "#ff6b6b", 10);
@@ -1417,6 +1625,9 @@ Object.assign(GAME, {
             }
           }
         }
+      } else if (q.kind === "tutor" && (q.action === "home_war" || q.action === "home_push"
+          || q.action === "home_hold" || q.action === "invade_war")) {
+        if (this.tickFactionCampaign) this.tickFactionCampaign(dt);
       } else if (q.kind === "tutor" && (q.action === "special_scout" || q.action === "special_end")
           && !q.survived && !q.trapSprung) {
         this._tickSpecialMission(q, dt);
@@ -1558,7 +1769,7 @@ Object.assign(GAME, {
         const rec = recs[i];
         if (!rec.alive) continue;
         const ship = ForgeFaction.generateAlienShip(a.faction, a.tier,
-          { rng: rnd, x: a.x, y: a.y, groupId: a.groupId, orbitRadius: 260 });
+          { rng: rnd, x: a.x, y: a.y, groupId: a.groupId, orbitRadius: 260, danger: dl });
         applyDangerToShip(ship, dl);   // scale full pools first, then the saved frac
         const ang = i / recs.length * TAU + 2.1;
         ship.x = a.x + Math.cos(ang) * 320; ship.y = a.y + Math.sin(ang) * 320;
@@ -1726,6 +1937,7 @@ Object.assign(GAME, {
           skirmishSpawned: !!w.skirmishSpawned,
         }))
         : null,
+      crateX: q.crateX != null ? +q.crateX : null, crateY: q.crateY != null ? +q.crateY : null,
       homeX: q.homeX != null ? +q.homeX : null, homeY: q.homeY != null ? +q.homeY : null,
       rendezvous: q.rendezvous ? { x: +q.rendezvous.x, y: +q.rendezvous.y, r: +q.rendezvous.r || 200, label: q.rendezvous.label || "QUEST START" } : null,
       ambushSpawned: !!q.ambushSpawned,
@@ -1745,7 +1957,10 @@ Object.assign(GAME, {
       mercLootTier: q.mercLootTier || null,
       minEscortCap: q.minEscortCap || 0,
       boostMin: q.boostMin != null ? q.boostMin : null,
-      boostMax: q.boostMax != null ? q.boostMax : null };
+      boostMax: q.boostMax != null ? q.boostMax : null,
+      hailShipId: q.hailShipId || null, hailNamedId: q.hailNamedId || null, hailName: q.hailName || null,
+      hailPhase: q.hailPhase || null, hailFirst: !!q.hailFirst, shotClosed: !!q.shotClosed,
+      cacheX: q.cacheX != null ? +q.cacheX : null, cacheY: q.cacheY != null ? +q.cacheY : null };
   },
 
   // ================= DOM: lounge contacts on #contractsPanel ====================
@@ -2610,8 +2825,10 @@ Object.assign(GAME, {
       // Loadout slot count helper (same source as UI)
       const vN = this.hullEquipSlots(CONFIG.hulls.vulture);
       const eN = this.hullEquipSlots(CONFIG.hulls.nox_eclipse);
-      check(vN === 3, "vulture 3 slots, got " + vN);
-      check(eN === 6, "eclipse 6 slots, got " + eN);
+      check(vN === 5, "vulture 5 slots, got " + vN);
+      check(eN === 12, "eclipse 12 slots (4 guns + 8 systems), got " + eN);
+      check(this.hullWeaponSlots(CONFIG.hulls.vulture) === 2, "vulture 2 gun hardpoints");
+      check(this.hullSystemSlots(CONFIG.hulls.vulture) === 3, "vulture 3 system bays");
 
       // canAcceptQuestProvider gate messages
       const gate = this.canAcceptQuestProvider({ kind: "godo", status: "offer" }, s);

@@ -35,8 +35,15 @@ Object.assign(GAME, {
   },
   tickCamera(dt) {
     const s = this.state, c = s.cam;
-    c.x = lerp(c.x, s.x, Math.min(1, 6 * dt));
-    c.y = lerp(c.y, s.y, Math.min(1, 6 * dt));
+    s.camKick = Math.max(0, (s.camKick || 0) - dt * 4.2);
+    let tx = s.x, ty = s.y;
+    if (s.camKick > 0.02) {
+      const hx = Math.cos(s.heading || 0), hy = Math.sin(s.heading || 0);
+      const mag = s.camKick * 26;
+      tx -= hx * mag; ty -= hy * mag;
+    }
+    c.x = lerp(c.x, tx, Math.min(1, 6 * dt));
+    c.y = lerp(c.y, ty, Math.min(1, 6 * dt));
     c.zoom = lerp(c.zoom, c.tz, 1 - Math.pow(1 - CONFIG.zoomLerp, dt * 60));
   },
 });

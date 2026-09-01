@@ -79,6 +79,14 @@ const VN_ASSETS = {
   onboard_drone_wing:      { src: "sprites/intro/onboard_drone_wing.png" },
   onboard_outpost:         { src: "sprites/intro/onboard_outpost.png" },
   onboard_garrison:        { src: "sprites/intro/onboard_garrison.png" },
+  onboard_home_front:      { src: "sprites/intro/onboard_home_front.png" },
+  onboard_home_held:       { src: "sprites/intro/onboard_home_held.png" },
+  onboard_home_lanes:      { src: "sprites/intro/onboard_home_lanes.png" },
+  onboard_home_yards:      { src: "sprites/intro/onboard_home_yards.png" },
+  onboard_home_convoy:     { src: "sprites/intro/onboard_home_convoy.png" },
+  onboard_home_crate:      { src: "sprites/intro/onboard_home_crate.png" },
+  onboard_invade_front:    { src: "sprites/intro/onboard_invade_front.png" },
+  onboard_invade_lanes:    { src: "sprites/intro/onboard_invade_lanes.png" },
   onboard_dock_crowd:      { src: "sprites/intro/onboard_dock_crowd.png" },
   // act 1 interiors/exteriors
   bg_krag_relay:       { src: "sprites/intro/act_krag_ember_relay.png" },
@@ -2333,7 +2341,7 @@ Object.assign(GAME, {
     else {
       els.char.style.display = "block";
       els.char.style.backgroundImage = 'url("' + p.src + '")';
-      els.char.style.backgroundPosition = p.pos || "center 18%";
+      els.char.style.backgroundPosition = p.pos || "center 8%";
       els.char.style.backgroundSize = p.zoom || "cover";
       els.char.style.borderColor = p.edge || "#2a3a52";
       els.char.style.boxShadow = "0 10px 40px rgba(0,0,0,.65), 0 0 26px " + (p.edge || "#2a3a52") + "55";

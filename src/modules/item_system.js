@@ -31,14 +31,15 @@
     "_meta": {
       "version": 0,
       "tiers": {
-        "normal": { "specials": [0, 0], "weight": 100, "valueMult": 1.0, "color": "#e8edf4" },
-        "rare":   { "specials": [1, 2], "weight": 34,  "valueMult": 1.8, "color": "#5c8cff" },
-        "unique": { "specials": [2, 3], "weight": 10,  "valueMult": 3.2, "color": "#ffd24a" },
-        "elite":  { "specials": [4, 5], "weight": 3,   "valueMult": 6.0, "color": "#ff7a3c" }
+        // specials = exact affix count [n,n]; qualityLines = base-stat quality rolls (1–15%)
+        "normal": { "specials": [0, 0], "qualityLines": 0, "weight": 100, "valueMult": 1.0, "color": "#e8edf4" },
+        "rare":   { "specials": [1, 1], "qualityLines": 1, "weight": 34,  "valueMult": 1.8, "color": "#5c8cff" },
+        "unique": { "specials": [2, 2], "qualityLines": 2, "weight": 10,  "valueMult": 3.2, "color": "#ffd24a" },
+        "elite":  { "specials": [3, 3], "qualityLines": 3, "weight": 3,   "valueMult": 6.0, "color": "#ff7a3c" }
       }
     },
     "bases": {
-      "test_mod":    { "cat": "test", "slot": "mid", "name": "Test Module", "base_value": 80, "stats": { "stat_a_pct": 20 }, "affix_pool": ["stat_a_pct", "stat_b_flat", "stat_c_pct", "fx_eff_pct", "stat_d_ps"], "drop_from": ["src_x"] },
+      "test_mod":    { "cat": "test", "slot": "mid", "name": "Test Module", "base_value": 80, "stats": { "stat_a_pct": 20, "stat_b_flat": 10, "stat_d_ps": 2 }, "affix_pool": ["stat_a_pct", "stat_b_flat", "stat_c_pct", "fx_eff_pct", "stat_d_ps"], "drop_from": ["src_x"] },
       "test_small":  { "cat": "test", "slot": "low", "name": "Test Small",  "base_value": 60, "stats": { "stat_b_flat": 10 }, "affix_pool": ["stat_a_pct", "stat_b_flat"], "drop_from": ["src_x"] },
       "test_weapon": { "cat": "weapons", "slot": "high", "name": "Test Blaster", "base_value": 140, "stats": {}, "weapon": { "type": "laser", "dmgShield": 1.6, "dmgArmor": 0.6, "dmgHull": 1.0, "range": 600, "fuelPerShot": 8, "aoe": 0, "ammo": null, "fireRate_ms": 400, "projSpeed": 1600, "color": "#4ad2ff" }, "affix_pool": ["stat_c_pct", "fx_eff_pct"], "drop_from": [] },
       "test_pod":    { "cat": "weapons", "slot": "high", "name": "Test Pod", "base_value": 150, "stats": {}, "weapon": { "type": "missile", "dmgShield": 1.0, "dmgArmor": 1.0, "dmgHull": 1.0, "range": 400, "fuelPerShot": 3, "aoe": 120, "ammo": 20 }, "affix_pool": ["stat_c_pct"], "drop_from": [] },
@@ -64,7 +65,11 @@
 
   var TIER_ORDER = ["normal", "rare", "unique", "elite"];
 
-  var COL = { ink: "#e8edf4", dim: "#9aa7b8", good: "#7bd88f", gold: "#ffd24a" };
+  var COL = { ink: "#e8edf4", dim: "#9aa7b8", good: "#7bd88f", gold: "#ffd24a", perfect: "#ffd24a", quality: "#8fd0ff" };
+  var QUALITY_MIN = 1;
+  var QUALITY_MAX = 15;
+  var QUALITY_VALUE_PER = 0.12;   // Σ(pct/15) * this
+  var PERFECT_VALUE_MULT = 1.25;  // per perfect (15%) line
 
   /* Name generation vocabulary (spec §1.6): prefix by dominant special path,
    * elite gets a proper-noun suffix. Names stay ≤ 34 chars. Path keys are looked
@@ -150,7 +155,8 @@
   // from DB.drop_map[sourceType] and a weighted tier. baseType is null for unknown
   // sources (tier still rolls, so rollTier(null, {ilvl}) doubles as a plain tier roll).
   // A drop_map pool entry is either a base-key string (weight 1) or { base, w }.
-  // Weighted so a game can bias a loot table (e.g. skew junk toward weapons).
+  // When a pool has both weapons and modules, first coin-flip the class (50/50)
+  // then weighted-pick inside that class — stops weapon base-count from dominating.
   function poolBase(entry) { return (entry && typeof entry === "object") ? entry.base : entry; }
   function pickPool(pool, rng) {
     var total = 0, i;
@@ -162,12 +168,31 @@
     }
     return poolBase(pool[pool.length - 1]);
   }
+  function splitPoolByClass(pool) {
+    var weapons = [], modules = [];
+    for (var i = 0; i < pool.length; i++) {
+      var key = poolBase(pool[i]);
+      var b = key && DB.bases[key];
+      if (b && b.weapon) weapons.push(pool[i]);
+      else modules.push(pool[i]);
+    }
+    return { weapons: weapons, modules: modules };
+  }
   function rollTier(sourceType, opts) {
     opts = opts || {};
     var rng = opts.rng || Math.random;
     var pool = DB.drop_map[sourceType];
+    var baseType = null;
+    if (pool && pool.length) {
+      var split = splitPoolByClass(pool);
+      var use = pool;
+      if (split.weapons.length && split.modules.length) {
+        use = (rng() < 0.5) ? split.weapons : split.modules;
+      }
+      baseType = pickPool(use, rng);
+    }
     return {
-      baseType: (pool && pool.length) ? pickPool(pool, rng) : null,
+      baseType: baseType,
       tier: rollTierName(opts.ilvl == null ? 1 : opts.ilvl, rng)
     };
   }
@@ -184,13 +209,80 @@
     return Math.round(v * 100) / 100;
   }
 
-  function priceOf(base, tier, specials, ilvl) {
+  function qualityPriceMult(quality) {
+    var q = quality || [];
+    if (!q.length) return 1;
+    var sum = 0, perfects = 0;
+    for (var i = 0; i < q.length; i++) {
+      var pct = q[i].pct || 0;
+      sum += (pct / QUALITY_MAX) * QUALITY_VALUE_PER;
+      if (pct >= QUALITY_MAX) perfects++;
+    }
+    return (1 + sum) * Math.pow(PERFECT_VALUE_MULT, perfects);
+  }
+
+  function priceOf(base, tier, specials, ilvl, quality) {
     return Math.round(
       base.base_value *
       DB._meta.tiers[tier].valueMult *
       (1 + 0.04 * (ilvl || 0)) *
-      (1 + 0.10 * (specials ? specials.length : 0))
+      (1 + 0.10 * (specials ? specials.length : 0)) *
+      qualityPriceMult(quality)
     );
+  }
+
+  // Quality rolls ONLY on catalog base.stats (never affix/magic specials).
+  // Skills/weapons without stats get no quality lines until catalog defines them.
+  function qualityCandidateKeys(base) {
+    return Object.keys(base.stats || {}).filter(function (k) {
+      return base.stats[k] != null;
+    });
+  }
+
+  function qualityBaseline(base, key) {
+    var stats = base.stats || {};
+    if (stats[key] != null) return stats[key];
+    return 0;
+  }
+
+  function rollQuality(base, tier, rng) {
+    var meta = DB._meta.tiers[tier] || {};
+    var nWant = meta.qualityLines != null ? meta.qualityLines : 0;
+    var keys = qualityCandidateKeys(base);
+    var n = Math.min(nWant, keys.length);
+    if (n <= 0) return { quality: [], base_stats: clone(base.stats || {}) };
+    var picked = pickN(keys, n, rng);
+    var quality = [];
+    var base_stats = clone(base.stats || {});
+    for (var i = 0; i < picked.length; i++) {
+      var key = picked[i];
+      var pct = randInt(QUALITY_MIN, QUALITY_MAX, rng);
+      var from = qualityBaseline(base, key);
+      var to = Math.round(from * (1 + pct / 100) * 100) / 100;
+      quality.push({ key: key, pct: pct, from: from, to: to });
+      base_stats[key] = to;
+    }
+    return { quality: quality, base_stats: base_stats };
+  }
+
+  // Push quality-baked base_stats into skill numbers so combat uses them.
+  function applyQualityToPayload(item) {
+    if (!item || !item.skill) return;
+    var bs = item.base_stats || {}, sk = item.skill, p = bs.skill_power;
+    if (p != null) {
+      if (sk.regen_amount != null) sk.regen_amount = p;
+      else if (sk.damage != null) sk.damage = p;
+      else if (sk.emp_ms != null) sk.emp_ms = p;
+      else if (sk.resist_pct != null) sk.resist_pct = p;
+      else if (sk.slow_pct != null) sk.slow_pct = p;
+      else if (sk.drain_pct != null) sk.drain_pct = p;
+      else if (sk.hit_bonus != null) sk.hit_bonus = p;
+      else if (sk.damage_pct != null) sk.damage_pct = p;
+      else if (sk.dmg_reduce != null) sk.dmg_reduce = p;
+      else if (sk.thrust_pct != null) sk.thrust_pct = p;
+    }
+    if (bs.skill_duration != null && sk.duration_ms != null)
+      sk.duration_ms = Math.round(bs.skill_duration * 1000);
   }
 
   function dominantPath(specials) {
@@ -242,6 +334,8 @@
       return { key: k, val: rollAttr(k, tier, rng) };
     });
 
+    var qRoll = rollQuality(base, tier, rng);
+
     var item = {
       id: uid(),
       base: baseType,
@@ -250,9 +344,10 @@
       tier: tier,
       name: makeName(base, tier, specials, rng, nameOpts),
       ilvl: ilvl,
-      base_stats: clone(base.stats),
+      base_stats: qRoll.base_stats,
+      quality: qRoll.quality,
       specials: specials,
-      value: priceOf(base, tier, specials, ilvl)
+      value: priceOf(base, tier, specials, ilvl, qRoll.quality)
     };
 
     // Weapon bases carry a ballistics/damage profile (dmgShield/dmgArmor/dmgHull,
@@ -270,8 +365,12 @@
       if (item.weapon.ammo != null) item.ammo = item.weapon.ammo;
     }
     // Skill modules carry an activatable descriptor (skill_fn key, cooldown_ms,
-    // regen_amount|fuel_amount, optional fuel_cost); the equipment system runs it.
-    if (base.skill) item.skill = clone(base.skill);
+    // regen_amount|fuel_amount, optional fuel_cost / charges); equipment runs it.
+    if (base.skill) {
+      item.skill = clone(base.skill);
+      if (item.skill.charges != null) item.charges = item.skill.charges;
+    }
+    applyQualityToPayload(item);
 
     return item;
   }
@@ -286,7 +385,14 @@
     if (!item) return 0;
     var base = DB.bases[item.base];
     if (!base) return item.value || 0;
-    return priceOf(base, item.tier, item.specials, item.ilvl == null ? 1 : item.ilvl);
+    return priceOf(base, item.tier, item.specials, item.ilvl == null ? 1 : item.ilvl, item.quality);
+  }
+
+  function isPerfectLine(q) { return q && q.pct >= QUALITY_MAX; }
+  function perfectCount(item) {
+    var n = 0, q = (item && item.quality) || [];
+    for (var i = 0; i < q.length; i++) if (isPerfectLine(q[i])) n++;
+    return n;
   }
 
   function rarityColor(tier) {
@@ -296,31 +402,95 @@
 
   /* ── description / tooltip lines (spec §4.5) ─────────────────────────────── */
 
+  var BASE_STAT_LABELS = {
+    skill_power: "Power",
+    skill_duration: "Duration (s)",
+    skill_emp_ms: "EMP duration (ms)",
+    shield_cap_pct: "Shield capacity",
+    armor_hp: "Armor HP",
+    hull_hp: "Hull HP",
+    thrust_pct: "Thrust",
+    damage_pct: "Damage",
+    weapon_range_pct: "Weapon range",
+    rof_pct: "Rate of fire",
+    scan_range_pct: "Scan range",
+    tractor_range_pct: "Tractor range",
+    fuel_cap_pct: "Fuel capacity",
+    fuel_eff_pct: "Fuel efficiency",
+    solar_regen: "Solar recharge",
+    shield_regen: "Shield regen",
+    armor_repair: "Armor repair"
+  };
+
   function fmtStat(key, val) {
     var a = DB.attributes[key];
-    if (!a) return key + " " + val;
-    if (a.unit === "pct") return a.label.replace("%", val + "%");
-    if (a.unit === "perSec") return "+" + val + " " + a.label + "/s";
-    return a.label.replace("+", "+" + val + " ");
+    var label = (a && a.label) || BASE_STAT_LABELS[key] || key.replace(/_/g, " ");
+    if (a && a.unit === "pct") return label.replace("%", "").replace(/^\+%?\s*/, "") + " +" + val + "%";
+    if (!a && /_pct$/.test(key)) return (BASE_STAT_LABELS[key] || key.replace(/_pct$/, "").replace(/_/g, " ")) + " +" + val + "%";
+    if (a && a.unit === "perSec") return label + " +" + val + "/s";
+    if (typeof val === "number" && label.indexOf("+") === 0) return label.replace("+", "+" + val + " ");
+    return label + " " + val;
+  }
+
+  function qualityGradeLabel(quality) {
+    var q = quality || [];
+    if (!q.length) return null;
+    var perfects = 0, sum = 0;
+    for (var i = 0; i < q.length; i++) {
+      sum += q[i].pct || 0;
+      if ((q[i].pct || 0) >= QUALITY_MAX) perfects++;
+    }
+    if (perfects > 0) return perfects > 1 ? (perfects + "× PERFECT") : "PERFECT";
+    var avg = sum / q.length;
+    if (avg >= 12) return "High quality";
+    if (avg >= 7) return "Good quality";
+    return "Quality +" + Math.round(avg) + "%";
   }
 
   function capitalize(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 
   // describeItem(item) → array of { text, color } tooltip lines.
+  // Sections: header → BASE (catalog + quality) → AFFIXES (magic) → value.
   function describeItem(item) {
     var lines = [];
     lines.push({ text: item.name, color: rarityColor(item.tier) });
     var meta = capitalize(item.cat);
     if (item.slot) meta += " · " + capitalize(item.slot) + " slot";
     meta += " · ilvl " + item.ilvl;
-    lines.push({ text: meta, color: COL.dim });
+    var grade = qualityGradeLabel(item.quality);
+    if (grade) meta += " · " + grade;
+    lines.push({ text: meta, color: grade && grade.indexOf("PERFECT") >= 0 ? COL.perfect : COL.dim });
+
+    var qByKey = {};
+    ((item.quality) || []).forEach(function (q) { qByKey[q.key] = q; });
     var bs = item.base_stats || {};
-    Object.keys(bs).forEach(function (k) {
-      lines.push({ text: fmtStat(k, bs[k]), color: COL.ink });
-    });
-    (item.specials || []).forEach(function (s) {
-      lines.push({ text: fmtStat(s.key, s.val), color: COL.good });
-    });
+    var baseKeys = Object.keys(bs);
+    if (baseKeys.length) {
+      lines.push({ text: "— BASE —", color: COL.dim });
+      baseKeys.forEach(function (k) {
+        var q = qByKey[k];
+        if (q) {
+          var tag = isPerfectLine(q) ? " ★ PERFECT" : ("  +" + q.pct + "% quality");
+          lines.push({
+            text: fmtStat(k, q.to) + "  (stock " + q.from + " → " + q.to + tag + ")",
+            color: isPerfectLine(q) ? COL.perfect : COL.quality
+          });
+        } else {
+          lines.push({ text: fmtStat(k, bs[k]), color: COL.ink });
+        }
+      });
+    }
+    if (item.skill && item.skill.charges != null) {
+      var curC = item.charges != null ? item.charges : item.skill.charges;
+      lines.push({ text: "Charges " + curC + "/" + item.skill.charges + " (refill at dock)", color: COL.gold });
+    }
+    var specs = item.specials || [];
+    if (specs.length) {
+      lines.push({ text: "— AFFIXES —", color: COL.dim });
+      specs.forEach(function (s) {
+        lines.push({ text: fmtStat(s.key, s.val), color: COL.good });
+      });
+    }
     var dom = dominantPath(item.specials);
     if (dom.path && dom.count >= 2 && DB.paths[dom.path]) {
       lines.push({ text: "★ " + DB.paths[dom.path].label + " synergy", color: DB.paths[dom.path].color });
@@ -359,7 +529,8 @@
     DB = SYNTH_DB;                       // isolate from any game catalogue loaded
     try {
       var rng = seedRng(1234);
-      var expected = { normal: [0, 0], rare: [1, 2], unique: [2, 3], elite: [4, 5] };
+      var expected = { normal: [0, 0], rare: [1, 1], unique: [2, 2], elite: [3, 3] };
+      var qExpected = { normal: 0, rare: 1, unique: 2, elite: 3 };
 
       // 1. Specials count per tier (test_mod pool has 5 affixes → never clamps).
       TIER_ORDER.forEach(function (tier) {
@@ -368,6 +539,14 @@
           var n = it.specials.length;
           check(n >= expected[tier][0] && n <= expected[tier][1],
             tier + " rolled " + n + " specials, expected " + expected[tier].join("-"));
+          check((it.quality || []).length === qExpected[tier],
+            tier + " quality lines " + (it.quality || []).length + " != " + qExpected[tier]);
+          (it.quality || []).forEach(function (q) {
+            check(q.pct >= QUALITY_MIN && q.pct <= QUALITY_MAX, "quality pct out of range: " + q.pct);
+            check(Math.abs(q.to - Math.round(q.from * (1 + q.pct / 100) * 100) / 100) < 1e-6,
+              "quality bake mismatch " + JSON.stringify(q));
+            check(it.base_stats[q.key] === q.to, "base_stats missing quality bake for " + q.key);
+          });
           check(it.tier === tier, "tier not honored: " + it.tier);
           check(it.slot === "mid" && it.cat === "test", "slot/cat not resolved from base");
           var seen = {};
@@ -384,23 +563,25 @@
         }
       });
 
-      // 2. Elite clamps to pool size (test_small pool has only 2 affixes).
+      // 2. Elite clamps affixes to pool size; quality only uses base.stats (1 key on test_small).
       var clamped = generateItem("test_small", "elite", { rng: rng });
       check(clamped.specials.length === 2, "elite test_small should clamp to pool size 2, got " + clamped.specials.length);
+      check((clamped.quality || []).length === 1, "elite test_small quality should clamp to 1 base stat, got " + (clamped.quality || []).length);
 
-      // 3. Normal tier: no specials, name = plain base name.
+      // 3. Normal tier: no specials, no quality, name = plain base name.
       var plain = generateItem("test_mod", "normal", { rng: rng });
       check(plain.specials.length === 0, "normal tier rolled specials");
+      check((plain.quality || []).length === 0, "normal tier rolled quality");
       check(plain.name === "Test Module", "normal name should be base name, got '" + plain.name + "'");
 
-      // 4. Value formula: base_value × tierMult × (1+0.04·ilvl) × (1+0.10·nSpecials).
+      // 4. Value formula: base × tier × ilvl × specials × qualityMult.
       var priced = generateItem("test_mod", "rare", { ilvl: 5, rng: rng });
-      var want = Math.round(80 * 1.8 * (1 + 0.04 * 5) * (1 + 0.10 * priced.specials.length));
+      var want = Math.round(80 * 1.8 * (1 + 0.04 * 5) * (1 + 0.10 * priced.specials.length) * qualityPriceMult(priced.quality));
       check(priced.value === want, "value " + priced.value + " != formula " + want);
       check(getItemValue(priced) === priced.value, "getItemValue disagrees with rolled value");
 
       // 5. Determinism: same seed → identical roll (ids aside).
-      function strip(it) { return JSON.stringify({ b: it.base, t: it.tier, n: it.name, s: it.specials, v: it.value }); }
+      function strip(it) { return JSON.stringify({ b: it.base, t: it.tier, n: it.name, s: it.specials, q: it.quality, v: it.value }); }
       var a1 = generateItem("test_mod", "unique", { ilvl: 4, rng: seedRng(77) });
       var a2 = generateItem("test_mod", "unique", { ilvl: 4, rng: seedRng(77) });
       check(strip(a1) === strip(a2), "seeded rolls are not deterministic");
@@ -491,6 +672,8 @@
     rollAttr: rollAttr,
     getItemValue: getItemValue,
     describeItem: describeItem,
+    perfectCount: perfectCount,
+    qualityGradeLabel: qualityGradeLabel,
     rarityColor: rarityColor,
     loadDB: loadDB,
     uid: uid,

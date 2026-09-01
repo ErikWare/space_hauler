@@ -164,11 +164,11 @@ const STATION_MERC_POOL = [];
 })();
 
 Object.assign(GAME, {
-  // Danger 1–9 at a station berth (territory security).
+  // Danger 1–9 at a station berth (distance-to-station SEC; docks are soft).
   _stationDanger(st) {
     if (!st || !st.pos) return 1;
-    const r = politicalRegionAt(st.pos.x, st.pos.y);
-    return (r && r.dangerLevel) || 1;
+    return (typeof getDangerLevel === "function")
+      ? getDangerLevel(st.pos.x, st.pos.y) : 1;
   },
 
   // Highest completed rank at a station (0 if none).

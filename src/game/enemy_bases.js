@@ -150,8 +150,23 @@ Object.assign(GAME, {
       const d = s.battle.p2.fleet.find(dr => dr.id === id && (dr.hp || 0) > 0);
       if (d) return this.wrapP2Drone(d);
     }
-    return s.aliens.find(a => a.id === id && a.state !== "DEAD")
-        || s.enemyBases.find(b => b.id === id && !b.destroyed)
+    // Gunship/carrier hardpoints (Shield Gen / Engines / Weapons).
+    if (typeof ForgeFaction !== "undefined" && ForgeFaction.findSubsystemById) {
+      const sub = ForgeFaction.findSubsystemById(s.aliens, id);
+      if (sub) return sub;
+    }
+    const alien = s.aliens.find(a => a.id === id && a.state !== "DEAD");
+    // Hardpoints-only until crippled: parent hull is not lockable while any
+    // subsystem is still alive.
+    if (alien) {
+      if (typeof ForgeFaction !== "undefined" && ForgeFaction.hullExposed
+          && !ForgeFaction.hullExposed(alien))
+        return null;
+      return alien;
+    }
+    const civ = (s.npcTraders || []).find(t => t.id === id && !t.dead);
+    if (civ) return this.wrapTrader(civ);
+    return s.enemyBases.find(b => b.id === id && !b.destroyed)
         || (s.outposts || []).find(o => o.id === id && o.owner !== "player")
         || this.emplacementById(id)                                   // site base emplacement (game/sites.js)
         || (s.empTorpedoes || []).find(tp => tp.id === id)            // shootable inbound torpedo
@@ -165,11 +180,12 @@ Object.assign(GAME, {
   spawnBasePatrol(b) {   // 1 elite leader + 2 normals, tagged to the base
     const s = this.state;
     const pos = { x: b.x + (rnd() - 0.5) * 300, y: b.y + (rnd() - 0.5) * 300 };
-    const grp = ForgeFaction.generateGroup(b.faction, pos, { rng: rnd, leaderTier: "elite", followerCount: 2 });
-    const dl = getDangerLevel(b.x, b.y);   // patrol strength follows the base's wedge
+    const dl = getDangerLevel(b.x, b.y);   // patrol strength follows local SEC
+    const grp = ForgeFaction.generateGroup(b.faction, pos,
+      { rng: rnd, leaderTier: "elite", followerCount: 2, packRole: "escort", danger: dl });
     grp.leader._baseId = b.id;
     s.aliens.push(applyDangerToShip(grp.leader, dl));
-    for (const f of grp.followers) { f._baseId = b.id; s.aliens.push(applyDangerToShip(f, dl)); }
+    for (const f of grp.followers.slice(0, 2)) { f._baseId = b.id; s.aliens.push(applyDangerToShip(f, dl)); }
     return grp;
   },
   updateEnemyBases(dt) {

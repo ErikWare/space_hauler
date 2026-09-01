@@ -15,12 +15,8 @@ const TITLE_FACTIONS = [
 ];
 
 Object.assign(GAME, {
-  // Home port per faction: the faction's own-wedge station in its LOWEST-danger
-  // territory, mirroring Krag's Homeport Mira (Krag Depths, danger 1). Resolved
-  // from live geometry so it tracks any station/territory reshuffle — today
-  // that lands Vex at Arix Station (Ember Gate) and Nox at Halveth Station.
-  // TODO: confirm faction home — lore may prefer The Crucible / Shadow Basin,
-  // but those are danger 8/7 wedges (brutal spawns for a fresh pilot).
+  // Home port per faction: own-faction station in the LOWEST lore-danger
+  // territory (Krag stays Homeport Mira). Live SEC at the dock is always soft.
   factionHomeStation(faction) {
     const stations = ForgeWorld.getStations(), s = this.state;
     if (faction === "krag") return stations[0];   // Homeport Mira — the classic start
@@ -71,6 +67,7 @@ Object.assign(GAME, {
   _beginRun(faction, slot) {
     const s = this.state;
     s.playerFaction = faction;
+    if (this.stampFactionCampaign) this.stampFactionCampaign(faction);
     // Portrait / gender from the face picker (overwrite path keeps _pending*).
     if (this._pendingPortraitId) {
       s.playerPortraitId = this._pendingPortraitId;
@@ -162,7 +159,7 @@ Object.assign(GAME, {
     row.innerHTML = list.map(p => {
       const src = "sprites/player_portraits/" + p.id + ".png";
       return '<div class="titleCard titlePortraitCard" data-pid="' + p.id + '">' +
-        '<img class="tpFace" src="' + src + '" alt="">' +
+        '<img class="tpFace" src="' + src + '" alt="" loading="lazy" decoding="async">' +
         '<div class="tcName" style="color:' + (raceColor[p.race] || "#c7d2e0") + '">' + p.label + '</div>' +
         '<div class="tcBlurb">' + (raceLabel[p.race] || p.race) + ' · ' + (p.gender === "f" ? "♀" : "♂") + '</div>' +
         '<div class="tcHome">' + (p.blurb || "") + '</div></div>';

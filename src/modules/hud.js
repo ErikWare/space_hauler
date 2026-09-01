@@ -13,17 +13,18 @@
  *   resizeHUD(canvas)        → recompute W/H/k after a canvas resize; returns k
  *   chargeColor(t)           → charge-arc color ramp for the game's existing arc (§3.3)
  *   hitSkillButton(x,y)      → fit-slot index of the skill button hit | -1
- *   skillSlotRect(i)         → rect of the i-th drawn skill button (left column)
+ *   skillSlotRect(i)         → rect of reserved weapon/skill slot i in the 2×4 grid
  *   skillTap(x,y)            → hit-test a skill button and fire onSkillActivate; returns fit-slot | -1
+ *   bottomCluster()          → shared left-column layout (quest / 2×4 modules / SURVEY+SCAN)
  *   drawProjectile(ctx,proj) → render an in-flight shot (laser beam / cannon slug / missile)
  *   COL (canonical palette), getState(), selfTest()
  *
  * drawHUD state model (all plain numbers/objects, no engine coupling):
  *   { hp:{shield,shieldMax,armor,armorMax,hull,hullMax},
  *     fuel, fuelMax, solar, cargo, cargoMax, credits, dist,
- *     // one skill-button descriptor per equipped ACTIVE module (nulls skipped); the
- *     // array index is the ForgeEquipment fit-slot. Stacked down the left column.
- *     skills:[{item,active,cooldownRemaining,cooldownTotal} …6],
+ *     // one descriptor per ForgeEquipment fit-slot (nulls = empty reserved cells).
+ *     // 2x4 grid above SURVEY/SCAN, under the quest tracker.
+ *     skills:[{item,active,cooldownRemaining,cooldownTotal} ...8],
  *     weapon:{type:"laser"|"cannon"|"missile", ammo},  // equipped-weapon indicator (top-right)
  *     minimap:{ship:{x,y}, station:{x,y}, planets:[{x,y,r,mid}], rocks:[{x,y,color}], range},
  *     toasts:[{text,age}], flash:{hull,shield}, gameOver, t }
@@ -69,7 +70,21 @@
     if (item && item.weapon) { var t = item.weapon.type; return t === "laser" ? "LAS" : t === "cannon" ? "CAN" : t === "missile" ? "MSL" : "WPN"; }
     if (item && item.skill) {
       var f = item.skill.skill_fn;
-      return f === "hull_repair" ? "HULL+" : f === "shield_regen" ? "SHLD+" : f === "fuel_cell" ? "FUEL+" : f === "armor_repair" ? "ARM+" : "SKL+";
+      if (f === "hull_repair") return "HULL+";
+      if (f === "shield_regen") return "SHLD+";
+      if (f === "fuel_cell") return "FUEL+";
+      if (f === "armor_repair") return "ARM+";
+      if (f === "reactive_hardener") return "HARD";
+      if (f === "afterburner") return "BURN";
+      if (f === "evade_boost") return "EVADE";
+      if (f === "stasis_web") return "WEB";
+      if (f === "emp_bomb") return "EMP";
+      if (f === "heavy_torpedo") return "TORP";
+      if (f === "cluster_bomb") return "CLST";
+      if (f === "target_painter") return "PAINT";
+      if (f === "overload_pulse") return "OVLD";
+      if (f === "energy_neut") return "NEUT";
+      return "SKL+";
     }
     return "";
   }
@@ -146,27 +161,51 @@
 
   /* ── layout rects (single source for draw + hit-tests) ───────────────────── */
 
-  // Skill/weapon buttons stack down the LEFT column (v4.1: one per equipped active
-  // module — the room freed by removing the tractor + engine-mode buttons). The i-th
-  // drawn button lives at skillSlotRect(i); the real fit-slot index is tracked in
-  // _skillLayout so a tap maps to the right ForgeEquipment slot.
-  // Weapon / skill buttons: a horizontal row along the BOTTOM (was a left
-  // column running down from y150k, which crowded the play area and the match
-  // card). SKILL_BOTTOM is the row's offset up from the screen bottom; the
-  // SURVEY/SCAN/MAP tools sit under it (gameButtons in game/ui.js).
-  var SKILL_SIZE = 44, SKILL_GAP = 8, SKILL_X = 12, SKILL_BOTTOM = 158, SKILL_MAX = 6;
+  // Bottom-left cluster (single source for HUD + gameButtons):
+  //   quest tracker
+  //   3×4 weapon/skill pad — row 0 guns, rows 1–2 systems (up to 8 utilities)
+  //   SURVEY | SCAN  — equal-size pair on the bottom edge
+  var SKILL_SIZE = 36, SKILL_GAP = 5, SKILL_X = 12, SKILL_COLS = 4, SKILL_ROWS = 3;
+  var SKILL_MAX = SKILL_COLS * SKILL_ROWS;
+  var SKILL_SYSTEM_MAX = SKILL_COLS * (SKILL_ROWS - 1);
+  var TOOL_H = 26, CLUSTER_GAP = 8, CLUSTER_PAD = 12, QUEST_H = 40;
   var _skillLayout = [];
+  var _skillPadRects = [];
+  var _skillSlotN = SKILL_MAX;
+  var _weaponSlots = 4;
+  function bottomCluster() {
+    var size = SKILL_SIZE * k, gap = SKILL_GAP * k, x = SKILL_X * k;
+    var gridW = SKILL_COLS * size + (SKILL_COLS - 1) * gap;
+    var gridH = SKILL_ROWS * size + (SKILL_ROWS - 1) * gap;
+    var btnH = TOOL_H * k, pad = CLUSTER_PAD * k, stackGap = CLUSTER_GAP * k;
+    var toolsY = H - pad - btnH;
+    var gridY = toolsY - stackGap - gridH;
+    var questH = QUEST_H * k;
+    var btnW = (gridW - gap) / 2;
+    return {
+      x: x, gap: gap, size: size, cols: SKILL_COLS, rows: SKILL_ROWS,
+      gridW: gridW, gridH: gridH, gridY: gridY,
+      survey: { x: x, y: toolsY, w: btnW, h: btnH },
+      scan: { x: x + btnW + gap, y: toolsY, w: btnW, h: btnH },
+      skillRow: { x: x, y: gridY, w: gridW, h: gridH },
+      quest: { x: x, y: gridY - stackGap - questH, w: gridW, h: questH }
+    };
+  }
   function skillSlotRect(i) {
-    var size = SKILL_SIZE * k;
-    return { x: SKILL_X * k + i * (size + SKILL_GAP * k), y: H - SKILL_BOTTOM * k,
-             w: size, h: size };
+    var c = bottomCluster();
+    var wN = _weaponSlots > 0 ? _weaponSlots : SKILL_COLS;
+    var col, row;
+    if (i < wN) { col = i; row = 0; }
+    else {
+      var si = i - wN;
+      col = si % SKILL_COLS;
+      row = 1 + Math.floor(si / SKILL_COLS);
+    }
+    return { x: c.x + col * (c.size + c.gap),
+             y: c.gridY + row * (c.size + c.gap),
+             w: c.size, h: c.size };
   }
-  // Full row footprint — other HUD layers stack above this.
-  function skillRowRect() {
-    var size = SKILL_SIZE * k;
-    return { x: SKILL_X * k, y: H - SKILL_BOTTOM * k,
-             w: size * SKILL_MAX + SKILL_GAP * k * (SKILL_MAX - 1), h: size };
-  }
+  function skillRowRect() { return bottomCluster().skillRow; }
 
   // Weapon-type indicator badge, upper-right (below the mini-map disc).
   function weaponBadgeRect() {
@@ -190,14 +229,30 @@
     return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
   }
 
-  // Hit-test against the buttons drawn last frame; returns the ForgeEquipment fit-slot
-  // index (0..5) of the button hit, or −1.
+  // Hit-test against filled buttons drawn last frame; returns the ForgeEquipment
+  // fit-slot index, or −1. Empty-but-available cells are hitSkillPad, not this.
   function hitSkillButton(x, y) {
     for (var i = 0; i < _skillLayout.length; i++) {
       var r = _skillLayout[i].rect;
       if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return _skillLayout[i].slot;
     }
     return -1;
+  }
+  function hitSkillPad(x, y) {
+    for (var i = 0; i < _skillPadRects.length; i++) {
+      var r = _skillPadRects[i];
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return true;
+    }
+    return false;
+  }
+  function skillSlotCount(s) {
+    var n;
+    if (s && s.skillSlots != null) n = s.skillSlots | 0;
+    else if (s && s.skills && s.skills.length) n = s.skills.length;
+    else n = SKILL_MAX;
+    if (n < 0) n = 0;
+    if (n > SKILL_MAX) n = SKILL_MAX;
+    return n;
   }
 
   // Route a tap to the skill buttons: if one is hit, fire the onSkillActivate
@@ -620,6 +675,18 @@
     ctx.textBaseline = "alphabetic";
     ctx.fillText(skillTag(item), r.x + 4 * k, r.y + 11 * k);
 
+    // Charge pips (EMP / torpedo) bottom-left
+    var maxCh = item.skill && item.skill.charges;
+    if (maxCh != null) {
+      var cur = item.charges != null ? item.charges : maxCh;
+      for (var ci = 0; ci < maxCh; ci++) {
+        ctx.beginPath();
+        ctx.arc(r.x + 6 * k + ci * 6 * k, r.y + r.h - 6 * k, 2.2 * k, 0, Math.PI * 2);
+        ctx.fillStyle = ci < cur ? "#ffd24a" : "#2a3544";
+        ctx.fill();
+      }
+    }
+
     // status dot, bottom-right (green = active/firing, grey = idle)
     ctx.beginPath();
     ctx.arc(r.x + r.w - 7 * k, r.y + r.h - 7 * k, 3 * k, 0, Math.PI * 2);
@@ -627,19 +694,40 @@
     ctx.fill();
   }
 
-  // Draw one button per equipped ACTIVE module (skill or weapon), stacked down the
-  // left column. Records each button's fit-slot index for hit-testing.
+  function drawEmptySkillSlot(rect) {
+    rrect(ctx, rect.x, rect.y, rect.w, rect.h, 8 * k);
+    ctx.fillStyle = "rgba(20,29,43,0.55)";
+    ctx.fill();
+    ctx.strokeStyle = "#2a3544";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // 3×4 pad: draw only this hull's slots. Empty fitted cells keep the reserved
+  // look; slots past the hull's rack are omitted (not drawn, not hittable).
   function drawSkillButtons(s) {
     _skillLayout = [];
+    _skillPadRects = [];
     var list = s.skills || [];
-    var drawn = 0;
-    for (var i = 0; i < list.length; i++) {
+    var n = skillSlotCount(s);
+    var wN = (s && s.weaponSlots != null) ? (s.weaponSlots | 0) : Math.min(SKILL_COLS, n);
+    if (wN < 0) wN = 0;
+    if (wN > SKILL_COLS) wN = SKILL_COLS;
+    var sN = (s && s.systemSlots != null) ? (s.systemSlots | 0) : Math.max(0, n - wN);
+    if (sN > SKILL_SYSTEM_MAX) sN = SKILL_SYSTEM_MAX;
+    _weaponSlots = wN || SKILL_COLS;
+    _skillSlotN = wN + sN;
+    var total = wN + sN;
+    for (var i = 0; i < total; i++) {
+      var rect = skillSlotRect(i);
+      _skillPadRects.push(rect);
       var entry = list[i];
-      if (!entry || !entry.item) continue;
-      var rect = skillSlotRect(drawn);
-      drawSkillButton(rect, entry);
-      _skillLayout.push({ slot: i, rect: rect });
-      drawn++;
+      if (entry && entry.item) {
+        drawSkillButton(rect, entry);
+        _skillLayout.push({ slot: i, rect: rect });
+      } else {
+        drawEmptySkillSlot(rect);
+      }
     }
   }
 
@@ -811,6 +899,37 @@
     ctx.fillText("press R to restart", W / 2, H / 2 + 14 * k);
   }
 
+  function drawBuffStrip(s) {
+    var buffs = s.buffs;
+    if (!buffs) return;
+    var chips = [];
+    if (buffs.burn && buffs.burn.t > 0) chips.push({ t: "BURN", c: "#ff9a3c" });
+    if (buffs.evade && buffs.evade.t > 0) chips.push({ t: "EVADE", c: "#7fdfff" });
+    if (buffs.hardener && buffs.hardener.t > 0) chips.push({ t: "HARD", c: "#4ad2ff" });
+    if (buffs.overload && buffs.overload.t > 0) chips.push({ t: "OVLD", c: "#ff6b6b" });
+    if (buffs.painter && buffs.painter.t > 0) chips.push({ t: "PAINT", c: "#ffd24a" });
+    if (s.brownout) chips.push({ t: "BROWNOUT", c: "#ff9a3c" });
+    if (!chips.length) return;
+    var bc = bottomCluster();
+    var x = bc.x, y = bc.gridY - 16 * k, h = 12 * k;
+    ctx.font = font(8, true);
+    ctx.textBaseline = "middle";
+    for (var i = 0; i < chips.length; i++) {
+      var label = chips[i].t;
+      var tw = ctx.measureText(label).width + 10 * k;
+      rrect(ctx, x, y, tw, h, 3 * k);
+      ctx.fillStyle = "rgba(12,18,30,0.88)";
+      ctx.fill();
+      ctx.strokeStyle = chips[i].c;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = chips[i].c;
+      ctx.textAlign = "left";
+      ctx.fillText(label, x + 5 * k, y + h / 2 + 0.5 * k);
+      x += tw + 4 * k;
+    }
+  }
+
   function drawHUD(state) {
     if (!ctx) return; // headless / not initialized — draw is a no-op
     var s = state || {};
@@ -821,6 +940,7 @@
     drawProximity(s);
     drawWarpButton(s);
     drawSkillButtons(s);
+    drawBuffStrip(s);
     drawToasts(s);
     drawNebulaBorder(s);
     drawFlash(s);
@@ -923,6 +1043,7 @@
           { item: { cat: "shield", tier: "rare" }, active: true, cooldownRemaining: 1500, cooldownTotal: 3000 },
           { item: { cat: "fuel", tier: "normal" }, active: false, cooldownRemaining: 0, cooldownTotal: 8000 }
         ],
+        skillSlots: 8,
         weapon: { type: "missile", ammo: 20 },
         minimap: { ship: { x: 0, y: 0 }, range: 900 },
         t: 0.5
@@ -933,15 +1054,43 @@
       check(skTexts.indexOf("M20") !== -1, "weapon indicator should show missile 'M20'");
       check(skTexts.indexOf("SH") !== -1, "active skill glyph SH should draw");
 
-      // Skill buttons stack down the left column; hit-test returns the fit-slot index.
-      var sb0 = skillSlotRect(0), sb1 = skillSlotRect(1);
+      // 2×4 pad: slot 1 is same row as 0; slot 4 is the cell below 0.
+      var sb0 = skillSlotRect(0), sb1 = skillSlotRect(1), sb4 = skillSlotRect(4);
       check(hitSkillButton(sb0.x + sb0.w / 2, sb0.y + sb0.h / 2) === 0, "skill button 0 center should hit fit-slot 0");
       check(hitSkillButton(sb1.x + sb1.w / 2, sb1.y + sb1.h / 2) === 1, "skill button 1 center should hit fit-slot 1");
+      check(Math.abs(sb0.y - sb1.y) < 0.5, "slots 0 and 1 should share a row");
+      check(sb1.x > sb0.x, "slot 1 should sit to the right of slot 0");
+      check(sb4.y > sb0.y && Math.abs(sb4.x - sb0.x) < 0.5, "slot 4 should sit under slot 0");
       check(hitSkillButton(5, 5) === -1, "top-left corner should miss skill buttons");
+      var bc = bottomCluster();
+      check(Math.abs(bc.survey.y - bc.scan.y) < 0.5, "SURVEY and SCAN should share a baseline");
+      check(Math.abs(bc.survey.w - bc.scan.w) < 0.5, "SURVEY and SCAN should be equal width");
+      check(bc.scan.x > bc.survey.x, "SCAN should sit to the right of SURVEY");
+      check(bc.skillRow.y + bc.skillRow.h <= bc.survey.y + 0.5, "2×4 pad should sit above SURVEY/SCAN");
+      check(bc.quest.y + bc.quest.h <= bc.skillRow.y + 0.5, "quest box should sit above the 2×4 pad");
 
       // skillTap fires the onSkillActivate callback with the tapped fit-slot index.
       skillTap(sb1.x + sb1.w / 2, sb1.y + sb1.h / 2);
       check(activated.length === 1 && activated[0] === 1, "skillTap should fire onSkillActivate(1), got " + JSON.stringify(activated));
+
+      // Hulls with fewer than 8 slots omit the extra cells.
+      ops.length = 0;
+      var threeSlot = {
+        hp: skState.hp, fuel: 80, fuelMax: 100, credits: 10, dist: 0,
+        skills: [
+          { item: { cat: "shield", tier: "rare" }, active: true, cooldownRemaining: 0, cooldownTotal: 3000 },
+          { item: null },
+          { item: null }
+        ],
+        skillSlots: 3,
+        minimap: { ship: { x: 0, y: 0 }, range: 900 }, t: 0.5
+      };
+      drawHUD(threeSlot);
+      var t0 = skillSlotRect(0), t2 = skillSlotRect(2), t4 = skillSlotRect(4);
+      check(hitSkillButton(t0.x + t0.w / 2, t0.y + t0.h / 2) === 0, "3-slot hull: filled slot 0 still hits");
+      check(hitSkillPad(t2.x + t2.w / 2, t2.y + t2.h / 2) === true, "3-slot hull: empty fitted slot 2 is on the pad");
+      check(hitSkillPad(t4.x + t4.w / 2, t4.y + t4.h / 2) === false, "3-slot hull: slot 4 is not drawn");
+      check(hitSkillButton(t4.x + t4.w / 2, t4.y + t4.h / 2) === -1, "3-slot hull: slot 4 is not activatable");
 
       // drawProjectile renders all three shot types without throwing.
       var pOps = [];
@@ -1022,7 +1171,9 @@
     hitWarpButton: hitWarpButton,
     skillSlotRect: skillSlotRect,
     skillRowRect: skillRowRect,
+    bottomCluster: bottomCluster,
     skillTap: skillTap,
+    hitSkillPad: hitSkillPad,
     vitalsRect: vitalsRect,
     minimapRect: minimapRect,
     drawProjectile: drawProjectile,

@@ -58,6 +58,7 @@ Object.assign(GAME, {
   startRegionScan() {
     const s = this.state;
     if (s.docked || s.dead || s.onPlanet) return false;
+    if ((s.scrambledT || 0) > 0) { toast("⊙ sensors scrambled", "#ff6b6b", 1.4); sfx("warn"); return false; }
     // Deathmatch / sandbox battle: no survey — find enemies by eye through fog.
     if (s.playMode === "battle" && s.battle && s.battle.rules && !s.battle.rules.surveyAllowed) {
       toast("⊙ survey offline in this arena", "#ff9a3c", 1.6); sfx("warn"); return false;
@@ -210,6 +211,18 @@ Object.assign(GAME, {
         threat: 80,
       };
     }
+    // Gunship/carrier hardpoint (Shield Gen / Engines / Weapons).
+    if (ent.kind === "subsystem") {
+      return {
+        id: ent.id, kind: "subsystem",
+        name: ent.shortName || ent.name || "HARDPOINT",
+        cls: "HARDPOINT",
+        faction: ent.faction || null,
+        regionId: regionId != null ? regionId : null,
+        threat: 72,
+        parentId: ent.parentId || null,
+      };
+    }
     // NPC alien (default)
     const cls = (ent.shipClass || (ent.isLeader ? "elite" : "fighter") || "ship").toUpperCase();
     const fac = (ent.faction || "HOSTILE").toUpperCase();
@@ -244,7 +257,15 @@ Object.assign(GAME, {
     }
     for (const al of (s.aliens || [])) {
       if (al.state === "DEAD" || al._warpIn) continue;
-      if (this._regionInCell(region, al.x, al.y)) out.push(al);
+      if (!this._regionInCell(region, al.x, al.y)) continue;
+      // Multi-target capitals: list live hardpoints instead of the hull until exposed.
+      if (typeof ForgeFaction !== "undefined" && ForgeFaction.liveSubsystems
+          && ForgeFaction.hullExposed && !ForgeFaction.hullExposed(al)) {
+        const subs = ForgeFaction.liveSubsystems(al);
+        for (const sub of subs) out.push(sub);
+        continue;
+      }
+      out.push(al);
     }
     for (const b of (s.enemyBases || [])) {
       if (b.destroyed) continue;
@@ -327,6 +348,18 @@ Object.assign(GAME, {
       for (const a of s.aliens) if (a._baseId === ent.id && a.state === "IDLE")
         ForgeFaction.activateGroup(a, s.aliens);
       return true;
+    }
+    // Hardpoint → wake the parent capital/gunship wing
+    if (ent.kind === "subsystem") {
+      const parent = s.aliens.find(a => a.id === ent.parentId);
+      if (parent && typeof ForgeFaction !== "undefined" && ForgeFaction.activateGroup)
+        ForgeFaction.activateGroup(parent, s.aliens);
+      if (parent) {
+        parent.aggro = true;
+        if (parent.state === "IDLE" || parent.state === "PATROL" || parent.state === "HOLD")
+          parent.state = "COMBAT";
+      }
+      return !!parent;
     }
     // NPC alien — activate group / force combat
     if (typeof ForgeFaction !== "undefined" && ForgeFaction.activateGroup) {
@@ -641,14 +674,10 @@ Object.assign(GAME, {
     const headH = 14 * k, padH = 4 * k;
     // Bottom-anchored to the radio card: the list stacks directly on top of it
     // and rides its height, so expanding the radio (short↔tall) pushes the list
-    // up instead of letting the two overlap.
-    // Stack above the whole bottom cluster: the radio card (right) and the
-    // weapon-button row (left, but wide enough to reach under this list).
+    // up instead of letting the two overlap. The 2×4 module pad is left-column
+    // only, so it does not set this floor.
     const radio = this._radioGeom ? this._radioGeom() : null;
-    const skillRow = (typeof ForgeHUD !== "undefined" && ForgeHUD.skillRowRect)
-      ? ForgeHUD.skillRowRect() : null;
     let floor = radio ? radio.y : CONFIG.H - 10 * k;
-    if (skillRow) floor = Math.min(floor, skillRow.y);
     const bottom = floor - 6 * k;
     // Clear the minimap + SEC badge (and the match card, wherever it sits)
     const bLay = this.isBattleMatch && this.isBattleMatch() && this.battleHudLayout

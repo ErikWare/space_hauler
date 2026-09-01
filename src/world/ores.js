@@ -70,7 +70,7 @@ Object.assign(GAME, {
             "nebula_N" rich gold/platinum inside nebula N
             "base_N"   scatter field around enemy base N (≤2000u)
             "background" anywhere on the map, seeded in clusters of 3–8
-     A mined rock respawns back into its own zone (rockZonePos below); zones
+     A mined rock is gone for good (consumeRock); zones
      whose anchor is gone (selfTest sections clear s.planets) fall back to a
      background scatter instead of crashing. */
   // ore lookup by type (cached) — the distance-band mix references ores by name

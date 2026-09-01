@@ -34,7 +34,8 @@ Object.assign(GAME, {
   damageShip(dmg) {
     const s = this.state, h = s.hp;
     s.invuln = CONFIG.invulnT; s.flash = CONFIG.flashT; h._sinceHit = 0;
-    let d = dmg, toHull = 0;
+    const evade = s.buffs && s.buffs.evade && s.buffs.evade.t > 0 ? (s.buffs.evade.dmg_reduce || 0) : 0;
+    let d = dmg * (1 - evade), toHull = 0;
     if (h.shield > 0 && d > 0) {
       const eff = d * (1 - (h.res.shield || 0)), soak = Math.min(h.shield, eff);
       h.shield -= soak; d = eff > soak ? (eff - soak) / (1 - (h.res.shield || 0)) : 0;

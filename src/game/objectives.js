@@ -206,9 +206,8 @@ Object.assign(GAME, {
   },
 
   // ================= galaxy-map territory panel (P6c) ========================
-  // Tap a wedge on the open galaxy map → this panel; tap its ✕ (or open space
-  // outside the disc, or the same wedge again) → closed. Screen-space overlay,
-  // so it ignores the mapPoint pan/zoom funnel entirely.
+  // Tap an explored constellation blob on the galaxy map → this panel; tap
+  // its ✕ (or pirate void / same territory again) → closed.
   _territoryPanelRect() {
     return { x: 12, y: 120, w: Math.min(240, CONFIG.W - 24), h: 262 };
   },
@@ -221,11 +220,18 @@ Object.assign(GAME, {
     }
     const w = this.mapWorldAt(x, y);
     const t = Math.hypot(w.x, w.y) <= CONFIG.WORLD_RADIUS ? politicalRegionAt(w.x, w.y) : null;
-    if (!t) {   // off the disc: close an open panel, otherwise not ours
+    if (!t) {   // off the disc / pirate void: close an open panel
       if (s.mapTerritoryPanel != null) { s.mapTerritoryPanel = null; sfx("drop"); return true; }
       return false;
     }
+    if (!this.isTileExplored(w.x, w.y) && !this._mapTerritoryKnown(t)) {
+      toast("⊙ uncharted space", "#7f8ea6", 1.2);
+      return true;
+    }
     s.mapTerritoryPanel = s.mapTerritoryPanel === t.id ? null : t.id;
+    if (s.mapTerritoryPanel != null) {
+      s.mapEmpireOpen = false; s.mapEmpireNetId = null; s.mapEmpireOutpostId = null;
+    }
     sfx("grab");
     return true;
   },
@@ -234,8 +240,15 @@ Object.assign(GAME, {
     const t = getRegion(tid);
     if (!t || !this.state.territoryObjectives) return null;
     const st = stationOfTerritory(t.name);
+    // Live SEC at the territory station (distance-to-dock); lore wedge index kept separate.
+    let liveDanger = t.dangerLevel;
+    if (st && st.pos && typeof getDangerLevel === "function")
+      liveDanger = getDangerLevel(st.pos.x, st.pos.y);
+    else if (typeof getDangerLevel === "function" && t.seedX != null)
+      liveDanger = getDangerLevel(t.seedX, t.seedY);
     return { id: t.id, name: t.name, faction: t.faction, controller: t.controller,
-      dangerLevel: t.dangerLevel, station: st ? st.name : "—",
+      dangerLevel: liveDanger, frontierIndex: t.dangerLevel,
+      station: st ? st.name : "—",
       rows: this._objRows(t, this._objEntry(t.id)) };
   },
   drawTerritoryPanelOverlay(g) {   // drawGalaxyMap calls this last (topmost)
@@ -254,7 +267,7 @@ Object.assign(GAME, {
     g.textAlign = "left";
     let y = r.y + 20;
     g.fillStyle = dangerColor(m.dangerLevel); g.font = "bold 11px monospace";
-    g.fillText(m.name.toUpperCase() + "  [" + m.dangerLevel + "]", r.x + 12, y);
+    g.fillText(m.name.toUpperCase() + "  SEC " + m.dangerLevel, r.x + 12, y);
     g.fillStyle = "#9aa7b8"; g.font = "bold 12px monospace";
     g.fillText("✕", r.x + r.w - 24, y);
     y += 16;
@@ -309,6 +322,10 @@ Object.assign(GAME, {
         const m = this.territoryPanelModel(t.id);
         check(!!m && m.rows.length === 6 && m.name === t.name && typeof m.station === "string" && m.station !== "—",
           "panel model broken for '" + t.name + "'");
+        check(m.dangerLevel >= 1 && m.dangerLevel <= 9, "panel SEC out of range for " + t.name);
+        // Territories with a docked station must show soft live SEC at that berth.
+        if (m.station && m.station !== "—")
+          check(m.dangerLevel <= 2, "territory panel SEC at station must be ≤2 for " + t.name + ", got " + m.dangerLevel);
         const ops = [];
         this.drawTerritoryPanel(this._objStubCtx(ops), m);
         const texts = ops.filter(o => o[0] === "fillText").map(o => String(o[1][0]));
@@ -316,6 +333,7 @@ Object.assign(GAME, {
         check(texts.length >= 13, "panel drew only " + texts.length + " text ops for " + t.name);
         this.mapZoomReset();
         const cell = this.regionGet(regionsOfTerritory(t.name)[0]);
+        if (cell && this._exploreTilesAround) this._exploreTilesAround(cell.cx, cell.cy);
         const p = this.mapPoint(cell.cx, cell.cy);
         s.mapTerritoryPanel = null;
         check(this.galaxyMapTerritoryClick(p.x, p.y) && s.mapTerritoryPanel === t.id,

@@ -1,84 +1,59 @@
 /*=== HARNESS:POLITICAL_REGIONS ==============================================*/
-// Faction politics — the NAMED region map, PIE-CHART edition. Faction space
-// divides the solar disc like a pie: each faction owns a 120° wedge from the
-// sun to the rim (Vex 0–120° · Krag 120–240° · Nox 240–360°; factionForPos in
-// world/regions.js follows the same wedges, so the sector grid and outpost
-// seeding are pie-native too). Each wedge subdivides into angular sub-regions
-// spanning ALL radii — Vex ×3 and Nox ×3 at 40°, Krag ×4 at 30°, 10 regions
-// total. Region membership is pure geometry — NO outpost ID lists:
-// getOutpostsInRegion() filters the live outpost array by atan2 angle, and a
-// region's controller is whichever side owns the most outposts inside it, so
-// ALL ~150–400 organic outposts are the battlefield and the front line drifts
-// one outpost at a time. Border regions are the slices touching another
-// faction's wedge: Ember Gate ↔ The Frontier (120°), Warden's Reach ↔ The Void
-// Rim (240°), and Pale March ↔ The Crucible across the 0° seam — the pie is a
-// circle, so Vex and Nox share a front the old band map never had.
+// Faction politics — NAMED territories grown as organic blobs around the
+// 10 stations (Voronoi + claim radius), not sun-to-rim pie wedges.
+// Each REGIONS entry seeds at seedStationIdx; cells whose nearest station
+// is that hub AND within CONFIG.factionClaimR belong to it. Beyond the
+// claim radius is pirate void (no named region, no outposts).
+// getOutpostsInRegion() filters the live outpost array by politicalRegionAt;
+// a region's controller is whichever side owns the most outposts inside it.
 //
-// DANGER LEVELS (EVE-style sec rating, 1 safest → 9 deadliest). The player
-// spawns at Homeport Mira (~169°, Krag Depths), so danger radiates ANGULARLY
-// from that wedge in both directions around the pie and the two ramps meet at
-// the 0°/360° seam on the far side: Depths 1 → Ashfield 2 → Warden's 4 →
-// Void Rim 5 → Shadow Basin 7 → Pale March 9 one way, Depths 1 → Frontier 3 →
-// Ember Gate 4 → Iron Wall 6 → Crucible 8 the other. Every neighboring pair
-// (seam included) differs by ≤2, and each cross-faction border slice carries a
-// bump over the home-side interior it guards.
+// DANGER LEVELS (EVE-style sec rating, 1 safest → 9 deadliest).
+// LIVE danger (getDangerLevel) is distance-to-nearest-station.
+// REGIONS[].dangerLevel is a LORE / frontier index for home picks only.
 const REGIONS = [
-  // ---- Vex: 0°–120° (aggressive, militaristic) ----
   { id: "vex_crucible", name: "The Crucible", faction: "vex", controller: "vex",
-    minAngle: 0, maxAngle: 40, dangerLevel: 8,
-    neighbors: ["vex_ironwall", "nox_palemarch"],
+    seedStationIdx: 1, dangerLevel: 8, neighbors: [],
     lore: "Where the Vex Dominion tempers its officers in live-fire trials under the star's naked glare. The wrecks of the unworthy still orbit the proving grounds as instruction.",
     lastContestT: -1e9, contestFrom: null },
   { id: "vex_ironwall", name: "Iron Wall", faction: "vex", controller: "vex",
-    minAngle: 40, maxAngle: 80, dangerLevel: 6,
-    neighbors: ["vex_crucible", "vex_embergate"],
+    seedStationIdx: 2, dangerLevel: 6, neighbors: [],
     lore: "A lattice of gun-fortresses older than the Dominion itself, welded hull to hull from the sun-lanes to the rim. Nothing has breached the Wall in living memory; the Vex intend to keep the count at zero.",
     lastContestT: -1e9, contestFrom: null },
   { id: "vex_embergate", name: "Ember Gate", faction: "vex", controller: "vex",
-    minAngle: 80, maxAngle: 120, dangerLevel: 4,
-    neighbors: ["vex_ironwall", "krag_frontier"],
+    seedStationIdx: 3, dangerLevel: 4, neighbors: [],
     lore: "The Dominion's eastern gate, scorched black by a century of border wars with the Krag. Every scar on its bulkheads is logged, numbered, and owed.",
     lastContestT: -1e9, contestFrom: null },
-  // ---- Krag: 120°–240° (industrial scavengers) ----
   { id: "krag_frontier", name: "The Frontier", faction: "krag", controller: "krag",
-    minAngle: 120, maxAngle: 150, dangerLevel: 3,
-    neighbors: ["vex_embergate", "krag_depths"],
+    seedStationIdx: 4, dangerLevel: 3, neighbors: [],
     lore: "Boomtown rigs and claim-jumper fleets pressed hard against the Vex border. Everything here is bolted down twice — the Krag learned long ago that the Dominion takes what isn't.",
     lastContestT: -1e9, contestFrom: null },
   { id: "krag_depths", name: "Krag Depths", faction: "krag", controller: "krag",
-    minAngle: 150, maxAngle: 180, dangerLevel: 1,   // Homeport Mira spawns here — the safest wedge
-    neighbors: ["krag_frontier", "krag_ashfield"],
+    seedStationIdx: 0, dangerLevel: 1,
+    neighbors: [],
     lore: "Strip-mined moons and hollowed planetoids, worked by crews who haven't seen an open sky in generations. The Depths feed the Krag machine, and the machine is always hungry.",
     lastContestT: -1e9, contestFrom: null },
   { id: "krag_ashfield", name: "Ashfield", faction: "krag", controller: "krag",
-    minAngle: 180, maxAngle: 210, dangerLevel: 2,
-    neighbors: ["krag_depths", "krag_wardens"],
+    seedStationIdx: 8, dangerLevel: 2, neighbors: [],
     lore: "A graveyard of slag-tips and burnt-out refinery hulks from the first expansion, now picked over by third-generation wreckers. The Krag waste nothing — least of all their own ruins.",
     lastContestT: -1e9, contestFrom: null },
   { id: "krag_wardens", name: "Warden's Reach", faction: "krag", controller: "krag",
-    minAngle: 210, maxAngle: 240, dangerLevel: 4,
-    neighbors: ["krag_ashfield", "nox_voidrim"],
+    seedStationIdx: 5, dangerLevel: 4, neighbors: [],
     lore: "The watchtower line facing the Nox dark, crewed by Krag who volunteer once and never quite leave. They say the Wardens don't watch for the Nox — they watch for the moment the Nox stop pretending to be quiet.",
     lastContestT: -1e9, contestFrom: null },
-  // ---- Nox: 240°–360° (cold, ancient, calculating) ----
   { id: "nox_voidrim", name: "The Void Rim", faction: "nox", controller: "nox",
-    minAngle: 240, maxAngle: 280, dangerLevel: 5,
-    neighbors: ["krag_wardens", "nox_shadowbasin"],
+    seedStationIdx: 6, dangerLevel: 5, neighbors: [],
     lore: "Where the silence begins. Nox tithe-ships drift the Rim in patterns older than any charted war, and every Krag signal that crosses the line is answered — eventually, and on Nox terms.",
     lastContestT: -1e9, contestFrom: null },
   { id: "nox_shadowbasin", name: "Shadow Basin", faction: "nox", controller: "nox",
-    minAngle: 280, maxAngle: 320, dangerLevel: 7,
-    neighbors: ["nox_voidrim", "nox_palemarch"],
+    seedStationIdx: 7, dangerLevel: 7, neighbors: [],
     lore: "A depression in the dark where even starlight arrives thin. The Nox keep their oldest vaults here, and no salvager who went in after them has ever filed a claim.",
     lastContestT: -1e9, contestFrom: null },
   { id: "nox_palemarch", name: "Pale March", faction: "nox", controller: "nox",
-    minAngle: 320, maxAngle: 360, dangerLevel: 9,   // deepest null-sec — the far side of the ring from spawn
-    neighbors: ["nox_shadowbasin", "vex_crucible"],
+    seedStationIdx: 9, dangerLevel: 9, neighbors: [],
     lore: "The long cold road to the Vex frontier, marked by shrine-beacons that transmit nothing and miss nothing. The Nox call it a pilgrimage route. The Vex across the seam call it a siege line that has never once moved.",
     lastContestT: -1e9, contestFrom: null },
 ];
 
-// world angle in degrees, normalized 0–360 (the coordinate every bound uses)
 function polAngleDeg(x, y) {
   let a = Math.atan2(y, x) * 180 / Math.PI;
   if (a < 0) a += 360;
@@ -87,32 +62,168 @@ function polAngleDeg(x, y) {
 function getRegion(id) { return REGIONS.find(r => r.id === id) || null; }
 function getRegionController(id) { const r = getRegion(id); return r ? r.controller : null; }
 function setRegionController(id, faction) { const r = getRegion(id); if (r) r.controller = faction; return r; }
-// Border regions `faction` can legally attack: any region it does not control
-// whose neighbor graph touches a region it DOES control. Queried on live
-// controllers, so a captured region (player included) opens its whole
-// neighborhood as new fronts automatically.
+function factionClaimRadius() {
+  try { if (typeof CONFIG !== "undefined" && CONFIG.factionClaimR) return CONFIG.factionClaimR; }
+  catch (e) {}
+  return 30000;
+}
+function outpostClaimRadius() {
+  try { if (typeof CONFIG !== "undefined" && CONFIG.outpostClaimR) return CONFIG.outpostClaimR; }
+  catch (e) {}
+  return 11000;
+}
+function nearestStationHit(x, y) {
+  let best = null, bestD = Infinity;
+  try {
+    const sts = (typeof ForgeWorld !== "undefined" && ForgeWorld.getStations)
+      ? ForgeWorld.getStations() : null;
+    if (!sts || !sts.length) return { station: null, dist: Infinity };
+    for (let i = 0; i < sts.length; i++) {
+      const st = sts[i], p = st && st.pos;
+      if (!p) continue;
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d < bestD) { bestD = d; best = st; }
+    }
+  } catch (e) { /* pre-init */ }
+  return { station: best, dist: bestD };
+}
+function stampStationTerritories() {
+  let sts = [];
+  try { sts = (typeof ForgeWorld !== "undefined" && ForgeWorld.getStations) ? ForgeWorld.getStations() : []; }
+  catch (e) { sts = []; }
+  const byId = new Map();
+  for (let i = 0; i < sts.length; i++) byId.set(sts[i].id, sts[i]);
+  for (const r of REGIONS) {
+    r.neighbors = [];
+    r.sectorIds = [];
+    const st = byId.get(r.seedStationIdx);
+    if (!st) continue;
+    st.faction = r.faction;
+    st._regionId = r.id;
+    r.seedX = st.pos.x; r.seedY = st.pos.y;
+  }
+}
+function nearestInfluenceHit(x, y) {
+  const stHit = nearestStationHit(x, y);
+  const stR = factionClaimRadius();
+  let best = null, bestD = Infinity, bestR = 0;
+  if (stHit.station && stHit.dist <= stR) {
+    let fac = stHit.station.faction || "pirate";
+    try {
+      const rid = stHit.station._regionId;
+      const reg = rid && getRegion(rid);
+      if (reg && reg.controller) fac = reg.controller;
+    } catch (e) {}
+    best = { kind: "station", faction: fac, station: stHit.station };
+    bestD = stHit.dist; bestR = stR;
+  }
+  let ops = [];
+  try {
+    if (typeof GAME !== "undefined" && GAME.state && GAME.state.outposts)
+      ops = GAME.state.outposts;
+  } catch (e) { ops = []; }
+  const opR = outpostClaimRadius();
+  for (let i = 0; i < ops.length; i++) {
+    const o = ops[i];
+    if (!o || o.owner === "pirate" || !o.owner) continue;
+    const d = Math.hypot(x - o.x, y - o.y);
+    if (d <= opR && d < bestD) {
+      best = { kind: "outpost", faction: o.owner, outpost: o };
+      bestD = d; bestR = opR;
+    }
+  }
+  return { node: best, dist: bestD, r: bestR };
+}
+function regionForFactionNear(faction, x, y) {
+  let best = null, bestD = Infinity;
+  const fac = faction === "player" ? null : faction;
+  for (let i = 0; i < REGIONS.length; i++) {
+    const r = REGIONS[i];
+    if (fac && r.faction !== fac) continue;
+    const sx = r.seedX, sy = r.seedY;
+    if (sx == null || sy == null) continue;
+    const d = Math.hypot(x - sx, y - sy);
+    if (d < bestD) { bestD = d; best = r; }
+  }
+  if (best) return best;
+  const st = nearestStationHit(x, y).station;
+  return st && st._regionId ? getRegion(st._regionId) : null;
+}
+function claimFactionAt(x, y) {
+  const hit = nearestInfluenceHit(x, y);
+  if (!hit.node) return "pirate";
+  return hit.node.faction || "pirate";
+}
+function spawnFactionAt(x, y) {
+  const f = claimFactionAt(x, y);
+  if (f && f !== "pirate" && f !== "player") return f;
+  const hit = nearestStationHit(x, y);
+  if (hit.station && hit.station.faction) return hit.station.faction;
+  return "nox";
+}
 function getContestableRegions(faction) {
   return REGIONS.filter(r => r.controller !== faction &&
     r.neighbors.some(nid => { const n = getRegion(nid); return n && n.controller === faction; }));
 }
-// geometric membership — no ID lists; the live outpost array is the territory
 function getOutpostsInRegion(regionId, outposts) {
   const r = getRegion(regionId);
   if (!r || !outposts) return [];
-  return outposts.filter(o => { const a = polAngleDeg(o.x, o.y); return a >= r.minAngle && a < r.maxAngle; });
+  const ids = r.sectorIds && r.sectorIds.length ? new Set(r.sectorIds) : null;
+  return outposts.filter(o => {
+    if (o.owner === "pirate") return false;
+    if (ids) return ids.has(o.regionId);
+    const pr = politicalRegionAt(o.x, o.y);
+    return pr && pr.id === r.id;
+  });
 }
 function politicalRegionAt(x, y) {
-  const a = polAngleDeg(x, y);
-  for (const r of REGIONS) if (a >= r.minAngle && a < r.maxAngle) return r;
-  return null;
+  const inf = nearestInfluenceHit(x, y);
+  if (!inf.node || inf.node.faction === "pirate") return null;
+  // Named territory is the nearest hub — land stays put when a rival paints it.
+  const st = nearestStationHit(x, y).station;
+  if (st && st._regionId) return getRegion(st._regionId);
+  return regionForFactionNear(null, x, y);
+}
+function rebuildPoliticalNeighbors(gridRegions, byColRow) {
+  try { if (typeof LINEAGE !== "undefined") LINEAGE.cache = null; } catch (e) {}
+  for (const r of REGIONS) { r.neighbors = []; r.sectorIds = []; }
+  if (!gridRegions || !gridRegions.length) return;
+  for (const cell of gridRegions) {
+    const inf = nearestInfluenceHit(cell.cx, cell.cy);
+    const fac = inf.node ? inf.node.faction : "pirate";
+    const pr = (fac && fac !== "pirate") ? politicalRegionAt(cell.cx, cell.cy) : null;
+    cell.politicalId = pr ? pr.id : null;
+    cell.faction = fac || "pirate";
+    cell.claimFalloff = (inf.node && inf.r) ? Math.max(0, 1 - inf.dist / inf.r) : 0;
+    if (pr) pr.sectorIds.push(cell.id);
+  }
+  const adj = new Set();
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  for (const cell of gridRegions) {
+    const a = cell.politicalId;
+    if (!a) continue;
+    for (let d = 0; d < dirs.length; d++) {
+      const n = byColRow ? byColRow(cell.col + dirs[d][0], cell.row + dirs[d][1]) : null;
+      if (!n || !n.politicalId || n.politicalId === a) continue;
+      const key = a < n.politicalId ? a + "~" + n.politicalId : n.politicalId + "~" + a;
+      adj.add(key);
+    }
+  }
+  for (const key of adj) {
+    const parts = key.split("~");
+    const A = getRegion(parts[0]), B = getRegion(parts[1]);
+    if (!A || !B) continue;
+    if (!A.neighbors.includes(B.id)) A.neighbors.push(B.id);
+    if (!B.neighbors.includes(A.id)) B.neighbors.push(A.id);
+  }
 }
 
 // ---- DANGER SYSTEM (EVE-style sec rating) -----------------------------------
 // One table drives everything danger touches: item-tier odds on any drop,
 // ore/credit yield multipliers, enemy hp/damage/reward scaling, and encounter
-// squad sizes. Region dangerLevels live on REGIONS above; getDangerLevel(x,y)
-// is the single lookup every consumer (drops, spawns, turrets, HUD) goes
-// through, so danger is always a property of WHERE, never of what.
+// squad sizes. getDangerLevel(x,y) is distance-to-nearest-station (bands in
+// CONFIG.dangerDistBands); every consumer (drops, spawns, turrets, HUD) goes
+// through it so danger is always a property of WHERE, never of what.
 const DANGER = {
   // item tier odds (percent) per danger level
   tiers: {
@@ -127,17 +238,20 @@ const DANGER = {
     9: { normal:  5, rare: 20, unique: 35, elite: 40 },
   },
   // enemy stat scaling per danger level (hp × / damage × / credit bounty ×)
+  // Steep high end: starter hulls should not casually tank SEC 7–9 packs.
   enemy: {
-    1: { hp: 0.5, dmg: 0.6,  reward: 1.0 },
-    2: { hp: 0.7, dmg: 0.7,  reward: 1.2 },
-    3: { hp: 0.9, dmg: 0.85, reward: 1.5 },
-    4: { hp: 1.0, dmg: 1.0,  reward: 1.8 },
-    5: { hp: 1.3, dmg: 1.2,  reward: 2.2 },
-    6: { hp: 1.6, dmg: 1.4,  reward: 2.8 },
-    7: { hp: 2.0, dmg: 1.7,  reward: 3.5 },
-    8: { hp: 2.6, dmg: 2.1,  reward: 4.5 },
-    9: { hp: 3.5, dmg: 2.8,  reward: 6.0 },
+    1: { hp: 0.55, dmg: 0.55, reward: 1.0 },
+    2: { hp: 0.70, dmg: 0.70, reward: 1.2 },
+    3: { hp: 0.90, dmg: 0.85, reward: 1.5 },
+    4: { hp: 1.10, dmg: 1.05, reward: 1.8 },
+    5: { hp: 1.45, dmg: 1.30, reward: 2.2 },
+    6: { hp: 1.90, dmg: 1.65, reward: 2.8 },
+    7: { hp: 2.50, dmg: 2.15, reward: 3.5 },
+    8: { hp: 3.30, dmg: 2.70, reward: 4.5 },
+    9: { hp: 4.40, dmg: 3.50, reward: 6.0 },
   },
+  // Extra item level on NPC modules at this SEC (stacked on tier baseline).
+  ilvlBonus: { 1: 0, 2: 0, 3: 1, 4: 2, 5: 3, 6: 5, 7: 7, 8: 9, 9: 11 },
   // base credit bounty an enemy kill spills (× the reward mult above)
   bounty: { normal: 15, rare: 40, unique: 70, elite: 120 },
 };
@@ -145,9 +259,39 @@ function dangerColor(level) {   // 1-2 green · 3-4 yellow · 5-6 orange · 7-8 
   return level <= 2 ? "#22cc44" : level <= 4 ? "#cccc22" : level <= 6 ? "#cc7722"
        : level <= 8 ? "#cc2222" : "#880011";
 }
+function nearestStationDist(x, y) {
+  let best = Infinity;
+  try {
+    const sts = (typeof ForgeWorld !== "undefined" && ForgeWorld.getStations)
+      ? ForgeWorld.getStations() : null;
+    if (!sts || !sts.length) return best;
+    for (let i = 0; i < sts.length; i++) {
+      const st = sts[i], p = st && st.pos;
+      if (!p) continue;
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d < best) best = d;
+    }
+  } catch (e) { /* headless / pre-init */ }
+  return best;
+}
 function getDangerLevel(x, y) {
-  const r = politicalRegionAt(x, y);
-  return r ? r.dangerLevel : 1;
+  const dist = nearestStationDist(x, y);
+  if (!isFinite(dist)) {
+    const r = politicalRegionAt(x, y);
+    return r ? r.dangerLevel : 1;   // pre-station fallback: lore wedge index
+  }
+  const bands = (typeof CONFIG !== "undefined" && CONFIG.dangerDistBands)
+    || [
+      { maxDist: 4000, level: 1 }, { maxDist: 8000, level: 2 },
+      { maxDist: 14000, level: 3 }, { maxDist: 22000, level: 4 },
+      { maxDist: 32000, level: 5 }, { maxDist: 42000, level: 6 },
+      { maxDist: 52000, level: 7 }, { maxDist: 65000, level: 8 },
+      { maxDist: 1e12, level: 9 },
+    ];
+  for (let i = 0; i < bands.length; i++) {
+    if (dist <= bands[i].maxDist) return bands[i].level;
+  }
+  return 9;
 }
 function rollDangerTier(level, rng) {
   const w = DANGER.tiers[clamp(Math.round(level) || 1, 1, 9)];
@@ -168,12 +312,32 @@ function dangerGroupSize(level, rng) {
   return b[0] + ((((rng || rnd)()) * (b[1] - b[0] + 1)) | 0);
 }
 // scale a freshly generated ship (hp layers + weapon damage) to its spawn
-// wedge and stamp the level/reward so kill rewards read the SPAWN danger
+// danger and stamp the level/reward so kill rewards read the SPAWN danger.
+// Applies to ALL NPCs (including hullKey ships) — high SEC must out-tank starters.
 function applyDangerToShip(ship, level) {
   const m = dangerEnemyMult(level), hp = ship.hp;
-  for (const k of ["shield", "shieldMax", "armor", "armorMax", "hull", "hullMax"]) hp[k] *= m.hp;
+  if (hp) {
+    for (const k of ["shield", "shieldMax", "armor", "armorMax", "hull", "hullMax"]) {
+      if (hp[k] != null) hp[k] *= m.hp;
+    }
+    if (hp.shieldRegen) hp.shieldRegen *= (0.85 + 0.15 * m.hp);
+    if (hp.armorRepair) hp.armorRepair *= (0.85 + 0.15 * m.hp);
+  }
   ship.weaponDmg *= m.dmg;
+  if (ship._hullRegenAmt) ship._hullRegenAmt *= (0.85 + 0.15 * m.hp);
+  // Capitals: scale hardpoint pools the same way so SEC still matters after lock breaks.
+  if (ship.subsystems) {
+    for (const sub of ship.subsystems) {
+      if (!sub || !sub.hp) continue;
+      sub.hp *= m.hp;
+      if (sub.hpMax != null) sub.hpMax *= m.hp;
+    }
+  }
   ship._dangerLevel = level;
   ship._rewardMult = m.reward;
   return ship;
+}
+function dangerIlvlBonus(level) {
+  const t = DANGER.ilvlBonus || {};
+  return t[clamp(Math.round(level) || 1, 1, 9)] || 0;
 }

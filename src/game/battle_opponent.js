@@ -384,7 +384,7 @@ Object.assign(GAME, {
       const y = cy + Math.sin(a) * span;
       try {
         const grp = ForgeFaction.generateGroup(fac, { x, y }, {
-          rng: rnd, followerCount: 1, leaderTier: "normal",
+          rng: rnd, followerCount: 1, leaderTier: "normal", danger: dl,
         });
         for (const ship of [grp.leader].concat(grp.followers || [])) {
           if (!ship) continue;
@@ -750,7 +750,7 @@ Object.assign(GAME, {
 
   // All sandbox hull keys (for multi-hull balance suite).
   battleHullKeys() {
-    return Object.keys(CONFIG.hulls || {});
+    return Object.keys(CONFIG.hulls || {}).filter(k => !CONFIG.hulls[k].npc);
   },
 
   drawBattleP2(g) {

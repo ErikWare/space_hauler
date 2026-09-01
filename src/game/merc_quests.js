@@ -486,8 +486,10 @@ Object.assign(GAME, {
       q.title = spec.title;
       q.description = spec.briefLine2;
       q.reward = spec.reward;
-      // Light boost scaling by territory danger for global mercs
-      const d = (terr.dangerLevel || 1);
+      // Boost by live SEC at the board station (distance-to-dock), not lore wedge index.
+      const d = (typeof getDangerLevel === "function" && st.pos)
+        ? getDangerLevel(st.pos.x, st.pos.y)
+        : (terr.dangerLevel || 1);
       q.boostMin = d >= 6 ? 2 : 1;
       q.boostMax = d >= 7 ? 3 : (d >= 4 ? 2 : 1);
 

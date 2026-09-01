@@ -184,13 +184,19 @@ Object.assign(GAME, {
     return (pdef && pdef.faction) || "vex";
   },
 
+  // Sprite width multiplier per class (times hull r). Keep in lockstep with
+  // drawEnemyShip / pickAlienAt. Capitals must dwarf fighters on-screen.
+  enemySpriteW(cls) {
+    return { fighter: 3.2, raider: 3.6, gunship: 4.8, carrier: 5.6 }[cls] || 3.4;
+  },
+
   // HP bar + shield ring + leader name drawn over an ART alien PNG — the bits
   // ForgeFaction.drawAlienShip draws around its hull triangle, replicated here
   // because we swapped that triangle for a faction sprite (screen-space, SF).
   drawAlienStatus(g, al, p, z, isLocked) {
     // anchor radius tracks the drawn sprite (r × class width mult / 2 — keep in
     // sync with drawEnemyShip's sprW) so ring/bar/name clear the bigger hulls
-    const sprW = { fighter: 3.4, raider: 3.6, gunship: 3.9, carrier: 4.6 }[al.shipClass] || 3.4;
+    const sprW = this.enemySpriteW(al.shipClass);
     const hp = al.hp || {}, s = (al.r || 13) * sprW * 0.5 * z, clamp01 = v => Math.max(0, Math.min(1, v));
     if (hp.shieldMax > 0) {
       g.globalAlpha = 0.6 * clamp01((hp.shield || 0) / hp.shieldMax);
@@ -204,11 +210,24 @@ Object.assign(GAME, {
       g.fillStyle = "#1c2430"; g.fillRect(p.x - barW / 2, by, barW, 3 * z);
       g.fillStyle = "#ff5060"; g.fillRect(p.x - barW / 2, by, barW * clamp01((hp.hull || 0) / (hp.hullMax || 1)), 3 * z);
     }
-    if (al.isLeader) {
-      g.fillStyle = al.color || "#e8edf4";
+    const spec = al.specialistTag || (
+      al.packRole === "logi" ? "LOGI"
+      : al.packRole === "tackle" ? "SCRAM"
+      : al.packRole === "webber" ? "WEB"
+      : al.packRole === "neuter" ? "NEUT"
+      : al.packRole === "emp" ? "EMP"
+      : al.packRole === "torpedo" ? "TORP"
+      : al.packRole === "bomber" ? "BOMB"
+      : null);
+    if (al.isLeader || spec) {
+      g.fillStyle = spec === "LOGI" ? "#57e6ff"
+        : (spec === "WEB" || spec === "SCRAM" || spec === "NEUT" || spec === "EMP") ? "#ff8a3c"
+        : (spec === "TORP" || spec === "BOMB") ? "#ffd24a"
+        : (al.color || "#e8edf4");
       g.font = "bold " + Math.max(1, Math.round(8 * z)) + "px monospace";
       g.textAlign = "center"; g.textBaseline = "bottom";
-      g.fillText(al.name || al.faction, p.x, p.y - s - (isLocked ? 20 : 11) * z);
+      const tag = spec || (al.name || al.faction);
+      g.fillText(tag, p.x, p.y - s - (isLocked ? 20 : 11) * z);
       g.textAlign = "left"; g.textBaseline = "alphabetic";
     }
   },
@@ -225,10 +244,8 @@ Object.assign(GAME, {
     // Sprites are top-down, nose right at angle 0 — same convention as the
     // procedural hulls. Falls back to the tinted procedural shape (headless /
     // missing art).
-    // Bumped ~35% (2026-07-17 look/feel pass): fighters were 31px specks next
-    // to the 80px player hull. Fighter 41 / raider 58 / gunship 82 / carrier
-    // 129px @ z=1 — a carrier now clearly outclasses the player's Vulture.
-    const sprW = { fighter: 3.4, raider: 3.6, gunship: 3.9, carrier: 4.6 }[cls] || 3.4;
+    // Size ladder @ z=1: fighter ~45 / raider ~80 / gunship ~173 / carrier ~314.
+    const sprW = this.enemySpriteW(cls);
 
     // Warp-in portal (staggered arrivals from quest skirmish / ambush).
     if (al._warpIn && (al._warpIn.t || 0) >= 0) {
@@ -325,7 +342,8 @@ Object.assign(GAME, {
     const totalMax = shieldMax + armorMax + hullMax;
     if (totalMax <= 0) return;
     const z = s.cam.zoom, p = this.SF(t.x, t.y);
-    const tr = t.r || (t.kind === "outpost" ? 34 : 14);
+    let tr = t.r || (t.kind === "outpost" ? 34 : 14);
+    if (t.shipClass) tr = (t.r || 14) * this.enemySpriteW(t.shipClass) * 0.45;
     const barW = Math.max(56, (tr * 2 + 30) * z), barH = 6 * z;
     const bx = p.x - barW / 2, by = p.y - (tr + 20) * z;
     g.fillStyle = "rgba(6,10,18,0.85)"; g.fillRect(bx - 1.5, by - 1.5, barW + 3, barH + 3);   // backing
@@ -529,18 +547,24 @@ Object.assign(GAME, {
       grd.addColorStop(1, "rgba(0,0,0,0)");
       g.fillStyle = grd; g.beginPath(); g.ellipse(np.x, np.y, rr, rr * P, 0, 0, TAU); g.fill();
     }
-    // planets: back ring → globe → front ring, plus moons
+    // planets: back ring → globe → front ring. Moons are drawn AFTER the parent
+    // cull — they orbit at ~2.5–4× planet r (Selene at Mira), while the cull box
+    // only covers the globe/rings (~pRingOut×r). At Mira station (≈2.8×r out),
+    // zooming in used to drop Mira off-screen and skip Selene even when the moon
+    // was still on camera. drawMoon() has its own screen cull.
     for (const p of s.planets) {
       const sp = this.S(p.x, p.y), ext = p.r * CONFIG.pRingOut * z + 20;
-      if (sp.x < -ext || sp.x > CONFIG.W + ext || sp.y < -ext || sp.y > CONFIG.H + ext) continue;
-      if (p.dots && p.dots.length) this.drawPlanetRing(g, p, sp, z, false);
-      // Clay planet globe per planetDefs type (region variants reuse the nearest
-      // concept); rings stay procedural above/below. Baked-sprite fallback.
-      const pKey = { ice_world: "planet_ice", fire_world: "planet_lava" }["" + p.type] || ("planet_" + p.type);
-      if (!ART.draw(g, pKey, sp.x, sp.y, p.r * 2.05 * z, 0))
-        SPRITES.draw(g, this.planetSprite(p.type), sp.x, sp.y, p.r * z / 230, 0);
-      if (p.dots && p.dots.length) this.drawPlanetRing(g, p, sp, z, true);
-      if (z > 0.03) for (const m of (p.moons || [])) this.drawMoon(g, m, z);
+      const planetVis = !(sp.x < -ext || sp.x > CONFIG.W + ext || sp.y < -ext || sp.y > CONFIG.H + ext);
+      if (planetVis) {
+        if (p.dots && p.dots.length) this.drawPlanetRing(g, p, sp, z, false);
+        // Clay planet globe per planetDefs type (region variants reuse the nearest
+        // concept); rings stay procedural above/below. Baked-sprite fallback.
+        const pKey = { ice_world: "planet_ice", fire_world: "planet_lava" }["" + p.type] || ("planet_" + p.type);
+        if (!ART.draw(g, pKey, sp.x, sp.y, p.r * 2.05 * z, 0))
+          SPRITES.draw(g, this.planetSprite(p.type), sp.x, sp.y, p.r * z / 230, 0);
+        if (p.dots && p.dots.length) this.drawPlanetRing(g, p, sp, z, true);
+      }
+      for (const m of (p.moons || [])) this.drawMoon(g, m, z);
     }
     // ore ring guides around home station (n:0 exotic ores have no home ring)
     const base = this.S(this._oreCenter ? this._oreCenter.x : 0, this._oreCenter ? this._oreCenter.y : 0);
@@ -700,14 +724,183 @@ Object.assign(GAME, {
     }
     const lockId = ForgeCombat.getLock().targetId;
     for (const al of s.aliens) {
-      if (al.state === "DEAD" || !isWorldVisible(al.x, al.y, 80)) continue;
+      const visR = (al.r || 15) * this.enemySpriteW(al.shipClass) * 0.6;
+      if (al.state === "DEAD" || !isWorldVisible(al.x, al.y, visR)) continue;
       const ap = this.SF(al.x, al.y);
       this.drawEnemyShip(g, al, ap, z);   // class-shaped, faction-tinted procedural hull
       this.drawAlienStatus(g, al, ap, z, al.id === lockId);   // shield ring + hull bar / leader name
+      if (al._logiBeam && al.state !== "DEAD") {
+        const bp = this.SF(al._logiBeam.x, al._logiBeam.y);
+        g.strokeStyle = "rgba(87,209,201,0.55)"; g.lineWidth = Math.max(1.2, 2 * z);
+        g.setLineDash([5 * z, 4 * z]);
+        g.beginPath(); g.moveTo(ap.x, ap.y); g.lineTo(bp.x, bp.y); g.stroke();
+        g.setLineDash([]);
+      }
+      // Multi-target hardpoints on gunships/carriers.
+      if (al.subsystems && al.subsystems.length) {
+        if (typeof ForgeFaction !== "undefined" && ForgeFaction.syncSubsystems)
+          ForgeFaction.syncSubsystems(al);
+        for (const sub of al.subsystems) {
+          if (!sub || sub.dead) continue;
+          const sp = this.SF(sub.x, sub.y);
+          const locked = sub.id === lockId;
+          const pulse = 0.55 + Math.sin((s.t || 0) * 7 + (sub.angOff || 0)) * 0.25;
+          const rr = Math.max(4, (sub.r || 12) * z * (locked ? 1.15 : 0.9));
+          g.strokeStyle = hexA(sub.color || "#ffd24a", locked ? 0.95 : 0.55 * pulse);
+          g.lineWidth = Math.max(1.2, (locked ? 2.4 : 1.6) * z);
+          g.beginPath(); g.arc(sp.x, sp.y, rr, 0, TAU); g.stroke();
+          g.fillStyle = hexA(sub.color || "#ffd24a", locked ? 0.45 : 0.22);
+          g.beginPath(); g.arc(sp.x, sp.y, rr * 0.45, 0, TAU); g.fill();
+          // Mini hull pip
+          const frac = Math.max(0, Math.min(1, (sub.hp.hull || 0) / (sub.hp.hullMax || 1)));
+          g.fillStyle = "#1c2430";
+          g.fillRect(sp.x - rr, sp.y - rr - 5 * z, rr * 2, 2.5 * z);
+          g.fillStyle = sub.color || "#ffd24a";
+          g.fillRect(sp.x - rr, sp.y - rr - 5 * z, rr * 2 * frac, 2.5 * z);
+          if (locked || z > 0.55) {
+            g.fillStyle = sub.color || "#ffd24a";
+            g.font = "bold " + Math.max(1, Math.round(7 * z)) + "px monospace";
+            g.textAlign = "center"; g.textBaseline = "bottom";
+            g.fillText(sub.shortName || "HP", sp.x, sp.y - rr - 7 * z);
+            g.textAlign = "left"; g.textBaseline = "alphabetic";
+          }
+        }
+      }
+      // EMP silence aura on disabled NPCs
+      if ((al._empT || 0) > 0) {
+        const pulse = 0.4 + Math.sin((s.t || 0) * 10) * 0.25;
+        g.strokeStyle = hexA("#b06cff", pulse); g.lineWidth = Math.max(1.2, 1.8 * z);
+        g.beginPath(); g.arc(ap.x, ap.y, ((al.r || 14) + 10) * z, 0, TAU); g.stroke();
+      }
+      // Engine-cripple smoke puffs
+      if (al._engineCrippled) {
+        g.fillStyle = hexA("#8a6a4a", 0.35 + Math.sin((s.t || 0) * 5) * 0.15);
+        g.beginPath(); g.arc(ap.x - 6 * z, ap.y + 4 * z, 5 * z, 0, TAU); g.fill();
+      }
+    }
+    for (const d of (s.playerFleet || [])) {
+      if (!d._logiBeam || (d.role !== "tank" && d.role !== "escort")) continue;
+      const a = this.SF(d.x, d.y), b = this.SF(s.x, s.y);
+      g.strokeStyle = "rgba(125,216,143,0.5)"; g.lineWidth = Math.max(1.2, 2 * z);
+      g.setLineDash([5 * z, 4 * z]);
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+      g.setLineDash([]);
     }
     // Pass live lock target so P2 / drones / bases get a reticle even when not in s.aliens
     const lockT = lockId != null ? this.findCombatTarget(lockId) : null;
     ForgeCombat.drawCombat(g, cam, { targets: s.aliens, lockTarget: lockT });
+    // Player skill warheads (EMP / torpedo / cluster) — trail + head
+    if (s.skillShots && s.skillShots.length) {
+      for (const p of s.skillShots) {
+        if (!isWorldVisible(p.x, p.y, 40)) continue;
+        const pt = this.SF(p.x, p.y);
+        const col = p.color || "#ffd24a";
+        const rr = Math.max(3, (p.kind === "heavy_torpedo" ? 7 : p.kind === "emp_bomb" ? 6 : 5) * z);
+        const ang = Math.atan2(
+          (p.target ? p.target.y : p.y) - p.y,
+          (p.target ? p.target.x : p.x + 1) - p.x
+        );
+        // Longer glowing trail
+        g.strokeStyle = hexA(col, 0.35); g.lineWidth = Math.max(2, 3.5 * z);
+        g.beginPath();
+        g.moveTo(pt.x - Math.cos(ang) * rr * 5.5, pt.y - Math.sin(ang) * rr * 5.5);
+        g.lineTo(pt.x, pt.y); g.stroke();
+        g.strokeStyle = hexA(col, 0.75); g.lineWidth = Math.max(1.5, 2.2 * z);
+        g.beginPath();
+        g.moveTo(pt.x - Math.cos(ang) * rr * 3.2, pt.y - Math.sin(ang) * rr * 3.2);
+        g.lineTo(pt.x, pt.y); g.stroke();
+        const grd = g.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, rr * 2.8);
+        grd.addColorStop(0, hexA("#ffffff", 0.95));
+        grd.addColorStop(0.35, hexA(col, 0.95));
+        grd.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = grd; g.beginPath(); g.arc(pt.x, pt.y, rr * 2.8, 0, TAU); g.fill();
+        g.fillStyle = col; g.beginPath(); g.arc(pt.x, pt.y, rr, 0, TAU); g.fill();
+        if (p.kind === "emp_bomb") {
+          const pulse = 0.4 + Math.sin((s.t || 0) * 14) * 0.25;
+          g.strokeStyle = hexA(col, pulse); g.lineWidth = Math.max(1, 1.4 * z);
+          g.beginPath(); g.arc(pt.x, pt.y, rr * 3.2, 0, TAU); g.stroke();
+        }
+      }
+    }
+    // Ephemeral combat FX (web beams, EMP rings, hardpoint kills)
+    if (s.combatFx && s.combatFx.length) {
+      for (const fx of s.combatFx) {
+        const k = Math.max(0, Math.min(1, 1 - fx.t / (fx.life || 0.4)));
+        if (fx.kind === "beam" && fx.x1 != null) {
+          const a = this.SF(fx.x, fx.y), b = this.SF(fx.x1, fx.y1);
+          g.globalAlpha = 0.35 + 0.55 * k;
+          g.strokeStyle = fx.color || "#ff8a3c";
+          g.lineWidth = Math.max(1.5, 2.8 * z * k);
+          g.setLineDash([6 * z, 4 * z]);
+          g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+          g.setLineDash([]);
+          g.globalAlpha = 1;
+        } else {
+          const p = this.SF(fx.x, fx.y);
+          const r0 = (fx.r0 || 8) * z, r1 = (fx.r1 || 48) * z;
+          const rr = r0 + (r1 - r0) * (1 - k);
+          g.globalAlpha = 0.25 + 0.6 * k;
+          g.strokeStyle = fx.color || "#ffd24a";
+          g.lineWidth = Math.max(1.2, 2.2 * z * k);
+          g.beginPath(); g.arc(p.x, p.y, rr, 0, TAU); g.stroke();
+          if (fx.kind === "emp_ring" || fx.kind === "blast") {
+            g.globalAlpha = 0.15 * k;
+            g.fillStyle = fx.color || "#ffd24a";
+            g.beginPath(); g.arc(p.x, p.y, rr, 0, TAU); g.fill();
+          }
+          g.globalAlpha = 1;
+        }
+      }
+    }
+    // Active buff rings on the player ship
+    if (s.buffs && !s.dead) {
+      const sp = this.SF(s.x, s.y);
+      const pulse = 0.55 + Math.sin((s.t || 0) * 8) * 0.2;
+      if (s.buffs.burn && s.buffs.burn.t > 0) {
+        g.strokeStyle = hexA("#ff9a3c", pulse); g.lineWidth = Math.max(1.5, 2.2 * z);
+        g.beginPath(); g.arc(sp.x, sp.y, 18 * z, 0, TAU); g.stroke();
+        // Afterburner exhaust cone
+        const hx = Math.cos((s.heading || 0) + Math.PI), hy = Math.sin((s.heading || 0) + Math.PI);
+        g.strokeStyle = hexA("#ffb060", pulse * 0.85); g.lineWidth = Math.max(1.5, 2.5 * z);
+        g.beginPath();
+        g.moveTo(sp.x + hx * 8 * z, sp.y + hy * 8 * z);
+        g.lineTo(sp.x + hx * 28 * z, sp.y + hy * 28 * z); g.stroke();
+      }
+      if (s.buffs.evade && s.buffs.evade.t > 0) {
+        g.strokeStyle = hexA("#7fdfff", pulse); g.lineWidth = Math.max(1.2, 1.8 * z);
+        g.setLineDash([4 * z, 3 * z]);
+        g.beginPath(); g.arc(sp.x, sp.y, 22 * z, 0, TAU); g.stroke();
+        g.setLineDash([]);
+      }
+      if (s.buffs.hardener && s.buffs.hardener.t > 0) {
+        g.strokeStyle = hexA("#4ad2ff", pulse); g.lineWidth = Math.max(1.5, 2 * z);
+        g.beginPath(); g.arc(sp.x, sp.y, 15 * z, 0, TAU); g.stroke();
+      }
+      if (s.buffs.overload && s.buffs.overload.t > 0) {
+        g.strokeStyle = hexA("#ff6b6b", pulse); g.lineWidth = Math.max(1.2, 1.8 * z);
+        g.beginPath(); g.arc(sp.x, sp.y, 12 * z, 0, TAU); g.stroke();
+      }
+      if (s.buffs.painter && s.buffs.painter.t > 0) {
+        g.strokeStyle = hexA("#ffd24a", pulse * 0.85); g.lineWidth = Math.max(1, 1.5 * z);
+        g.beginPath(); g.arc(sp.x, sp.y, 26 * z, 0, TAU); g.stroke();
+      }
+    }
+    // Player status auras: web / EMP
+    if (!s.dead) {
+      const sp = this.SF(s.x, s.y);
+      if ((s._webT || 0) > 0) {
+        const pulse = 0.45 + Math.sin((s.t || 0) * 9) * 0.2;
+        g.strokeStyle = hexA("#ff8a3c", pulse); g.lineWidth = Math.max(1.5, 2 * z);
+        g.setLineDash([3 * z, 3 * z]);
+        g.beginPath(); g.arc(sp.x, sp.y, 20 * z, 0, TAU); g.stroke();
+        g.setLineDash([]);
+      }
+      if ((s._empT || 0) > 0) {
+        const pulse = 0.5 + Math.sin((s.t || 0) * 12) * 0.25;
+        g.strokeStyle = hexA("#b06cff", pulse); g.lineWidth = Math.max(1.5, 2.2 * z);
+        g.beginPath(); g.arc(sp.x, sp.y, 16 * z, 0, TAU); g.stroke();
+      }
+    }
     if (this.drawScanTargetMarkers) this.drawScanTargetMarkers(g);
     this.drawLockedHealthBar(g);   // rich shield→armor→hull bar for the locked enemy / outpost
 

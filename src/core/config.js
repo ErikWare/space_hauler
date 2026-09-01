@@ -25,6 +25,12 @@ const CONFIG = {
   // (must be ≤ solarMax so the trickle can eventually restart the engines).
   solarRegen: 0.45, solarMax: 10,
   fuelOutRecover: 8,                   // absolute fuel needed to clear fuelOut
+  // Brownout: below this fraction of fuelMax, guns track poorly and skills can
+  // fail to fire (shared-pool drama before full fuelOut).
+  fuelBrownoutFrac: 0.12,
+  fuelBrownoutSkillFail: 0.38,         // chance an active skill fizzles on fire
+  fuelBrownoutHitPenalty: 0.18,       // subtract from hit chance while brownout
+  fuelBrownoutThrustMul: 0.72,        // engines limp
   fuelOutDrag: 0.972,                  // heavier coast drag while engines are dead
   accel: 1100, impulse: 560,           // base magnitudes; scaled by derived.thrust/100
   // Tap-to-fly (mobile-friendly): rocket icon toggles; tap sets a world waypoint.
@@ -38,11 +44,12 @@ const CONFIG = {
   tapPickR: 30, towK: 0.50, baseTows: 3,
   // ---- economy / progression ----
   fuelPerCredit: 2.5, rationFuel: 30, dockR: 160,
+  junkFuel: 50,                      // siphoned per junk floater turned in at a dock
   // Station action row (DOCK / FUEL / WARP) appears together at this range.
   // Actual berth latch still uses dockR; UI is unified so warp is not early.
   stationActionR: 200,
   defeatPenalty: 100,
-  equipSlots: 6,                     // MAX rack size (ForgeEquipment); per-hull equipSlots may be smaller
+  equipSlots: 12,                    // MAX rack (4 guns + 8 systems). Per-hull weaponSlots/systemSlots are smaller.
   // ---- HULL registry (multi-ship) ------------------------------------------
   // Each hull is a full base stat block (ForgeEquipment.getActiveStats input;
   // 3-layer health: shield regens after shieldDelay, armor repairs only via
@@ -50,11 +57,13 @@ const CONFIG = {
   // SHIPS, never modules).
   //
   // PROGRESSION (slots drive capability):
-  //   equipSlots  — module rack size (3 → 6). HUD skills 1..N follow the live rack.
+  //   weaponSlots — TOP row hardpoints (guns only). 2 → 4.
+  //   systemSlots — BOTTOM rows (skills + non-guns). 3 → 8 (Albion kit depth).
+  //   equipSlots  — weaponSlots + systemSlots (save / rack length).
   //   escortSlots — drone wing that flies with you (1 → 6). Hangar can still own
   //                 up to DRONES.ownedMax; only escortSlots leave the bay in combat.
-  // Starter is intentionally weak (3 mods / 1 drone). Each line's MK III can push
-  // deep null-sec; only Nox Eclipse has the full 6-drone crown deck.
+  // Starter teaches a small kit (2 guns / 3 systems / 1 drone). MK III lines
+  // push 5–8 utility slots; Nox Eclipse keeps the 6-drone crown deck.
   //
   // cost:null = starter; buyable hulls at SHIPS market. unlock = outposts OR
   // maxDangerReached (either condition). Four LINES (shipLines carousel):
@@ -67,8 +76,8 @@ const CONFIG = {
     // ---- HAULER LINE ----
     vulture: {
       name: "Vulture Tug", tier: "STARTER", line: "hauler",
-      desc: "starter tug — 3 module racks, one drone hardpoint. Learn the lanes before you buy a deck.",
-      cost: null, baseTows: 2, equipSlots: 3, escortSlots: 1,
+      desc: "starter tug — 2 guns, 3 systems, one drone hardpoint. Learn the lanes before you buy a deck.",
+      cost: null, baseTows: 2, weaponSlots: 2, systemSlots: 3, equipSlots: 5, escortSlots: 1,
       baseShip: {
         shieldMax: 1100, shieldRegen: 55, shieldDelay: 3.2,
         armorMax: 900, armorRepair: 0,
@@ -85,8 +94,8 @@ const CONFIG = {
     },
     atlas: {
       name: "Atlas Freighter", tier: "MID-TIER", line: "hauler",
-      desc: "workhorse freighter — 4 racks, two-drone wing, big tows. Respectable mid-game hull.",
-      cost: { credits: 45000 }, baseTows: 4, equipSlots: 4, escortSlots: 2,
+      desc: "workhorse freighter — 2 guns + 5 systems, two-drone wing, big tows.",
+      cost: { credits: 45000 }, baseTows: 4, weaponSlots: 2, systemSlots: 5, equipSlots: 7, escortSlots: 2,
       unlock: { outposts: 2, danger: 3 },
       baseShip: {
         shieldMax: 1900, shieldRegen: 75, shieldDelay: 3.0,
@@ -104,8 +113,8 @@ const CONFIG = {
     },
     aegis: {
       name: "Aegis Warhauler", tier: "HEAVY", line: "hauler",
-      desc: "null-sec hauler — 5 racks, four-drone wing. Can push high ranks; not quite a crown deck.",
-      cost: { credits: 220000 }, baseTows: 4, equipSlots: 5, escortSlots: 4,
+      desc: "null-sec hauler — 3 guns + 5 systems, four-drone wing. Can push high ranks.",
+      cost: { credits: 220000 }, baseTows: 4, weaponSlots: 3, systemSlots: 5, equipSlots: 8, escortSlots: 4,
       unlock: { outposts: 8, danger: 6 },
       baseShip: {
         shieldMax: 3000, shieldRegen: 100, shieldDelay: 2.5,
@@ -124,8 +133,8 @@ const CONFIG = {
     // ---- KRAG battlecruisers (armor + mass; wing grows with tier) ----
     krag_ironclad: {
       name: "Krag Ironclad", tier: "BC MK I", line: "krag",
-      desc: "riveted brawler — 3 racks, one wing drone. Armor first, everything else second.",
-      cost: { credits: 35000 }, baseTows: 3, equipSlots: 3, escortSlots: 1,
+      desc: "riveted brawler — 2 guns + 3 systems, one wing drone. Armor first.",
+      cost: { credits: 35000 }, baseTows: 3, weaponSlots: 2, systemSlots: 3, equipSlots: 5, escortSlots: 1,
       unlock: { outposts: 2, danger: 3 },
       baseShip: {
         shieldMax: 1500, shieldRegen: 65, shieldDelay: 3.2,
@@ -143,8 +152,8 @@ const CONFIG = {
     },
     krag_warbarge: {
       name: "Krag Warbarge", tier: "BC MK II", line: "krag",
-      desc: "rolling fortress — 4 racks, three-drone wing. Hauls and holds.",
-      cost: { credits: 120000, ore: { iridium: 4 } }, baseTows: 4, equipSlots: 4, escortSlots: 3,
+      desc: "rolling fortress — 2 guns + 5 systems, three-drone wing. Hauls and holds.",
+      cost: { credits: 120000, ore: { iridium: 4 } }, baseTows: 4, weaponSlots: 2, systemSlots: 5, equipSlots: 7, escortSlots: 3,
       unlock: { outposts: 5, danger: 5 },
       baseShip: {
         shieldMax: 2100, shieldRegen: 80, shieldDelay: 3.0,
@@ -162,8 +171,8 @@ const CONFIG = {
     },
     krag_dreadnought: {
       name: "Krag Dreadnought", tier: "BC MK III", line: "krag",
-      desc: "flying fortress — 5 racks, four-drone wing. Endgame armor path; crown still wants Eclipse.",
-      cost: { credits: 280000, ore: { iridium: 8, cryonite: 4 } }, baseTows: 5, equipSlots: 5, escortSlots: 4,
+      desc: "flying fortress — 3 guns + 5 systems, four-drone wing. Endgame armor path.",
+      cost: { credits: 280000, ore: { iridium: 8, cryonite: 4 } }, baseTows: 5, weaponSlots: 3, systemSlots: 5, equipSlots: 8, escortSlots: 4,
       unlock: { outposts: 10, danger: 7 },
       baseShip: {
         shieldMax: 3000, shieldRegen: 95, shieldDelay: 2.8,
@@ -182,8 +191,8 @@ const CONFIG = {
     // ---- VEX destroyers (guns + speed; wing grows with tier) ----
     vex_lance: {
       name: "Vex Lance", tier: "DD MK I", line: "vex",
-      desc: "knife destroyer — 3 racks, one wing drone. First to the fight.",
-      cost: { credits: 70000 }, baseTows: 3, equipSlots: 3, escortSlots: 1,
+      desc: "knife destroyer — 2 guns + 3 systems, one wing drone. First to the fight.",
+      cost: { credits: 70000 }, baseTows: 3, weaponSlots: 2, systemSlots: 3, equipSlots: 5, escortSlots: 1,
       unlock: { outposts: 3, danger: 4 },
       baseShip: {
         shieldMax: 2100, shieldRegen: 90, shieldDelay: 2.7,
@@ -201,8 +210,8 @@ const CONFIG = {
     },
     vex_saber: {
       name: "Vex Saber", tier: "DD MK II", line: "vex",
-      desc: "twin spinals — 4 racks, three-drone wing. Executioner's mid-tier.",
-      cost: { credits: 230000, ore: { iridium: 5, cryonite: 3 } }, baseTows: 3, equipSlots: 4, escortSlots: 3,
+      desc: "twin spinals — 3 guns + 5 systems, three-drone wing. Executioner's mid-tier.",
+      cost: { credits: 230000, ore: { iridium: 5, cryonite: 3 } }, baseTows: 3, weaponSlots: 3, systemSlots: 5, equipSlots: 8, escortSlots: 3,
       unlock: { outposts: 8, danger: 6 },
       baseShip: {
         shieldMax: 3000, shieldRegen: 105, shieldDelay: 2.5,
@@ -220,8 +229,8 @@ const CONFIG = {
     },
     vex_executor: {
       name: "Vex Executor", tier: "DD MK III", line: "vex",
-      desc: "siege destroyer — 5 racks, four-drone wing. Glass-cannon endgame; not a tank, still clears high ranks.",
-      cost: { credits: 550000, ore: { cryonite: 7, solarite: 4 } }, baseTows: 4, equipSlots: 5, escortSlots: 4,
+      desc: "siege destroyer — 4 guns + 5 systems, four-drone wing. Glass-cannon endgame.",
+      cost: { credits: 550000, ore: { cryonite: 7, solarite: 4 } }, baseTows: 4, weaponSlots: 4, systemSlots: 5, equipSlots: 9, escortSlots: 4,
       unlock: { outposts: 13, danger: 8 },
       baseShip: {
         shieldMax: 4000, shieldRegen: 125, shieldDelay: 2.3,
@@ -240,8 +249,8 @@ const CONFIG = {
     // ---- NOX carriers (tank + largest wing; soft main guns) ----
     nox_veil: {
       name: "Nox Veil", tier: "CV MK I", line: "nox",
-      desc: "escort carrier — 4 racks, three-drone wing. Learn the tank-and-wing pattern.",
-      cost: { credits: 160000, ore: { iridium: 5 } }, baseTows: 4, equipSlots: 4, escortSlots: 3,
+      desc: "escort carrier — 1 gun + 5 systems, three-drone wing. Tank-and-wing pattern.",
+      cost: { credits: 160000, ore: { iridium: 5 } }, baseTows: 4, weaponSlots: 1, systemSlots: 5, equipSlots: 6, escortSlots: 3,
       unlock: { outposts: 5, danger: 5 },
       baseShip: {
         shieldMax: 3600, shieldRegen: 115, shieldDelay: 2.4,
@@ -259,8 +268,8 @@ const CONFIG = {
     },
     nox_umbra: {
       name: "Nox Umbra", tier: "CV MK II", line: "nox",
-      desc: "fleet carrier — 5 racks, five-drone wing. High-rank siege tank; one step below crown.",
-      cost: { credits: 400000, ore: { solarite: 5, cryonite: 5 } }, baseTows: 5, equipSlots: 5, escortSlots: 5,
+      desc: "fleet carrier — 2 guns + 6 systems, five-drone wing. High-rank siege tank.",
+      cost: { credits: 400000, ore: { solarite: 5, cryonite: 5 } }, baseTows: 5, weaponSlots: 2, systemSlots: 6, equipSlots: 8, escortSlots: 5,
       unlock: { outposts: 10, danger: 7 },
       baseShip: {
         shieldMax: 5200, shieldRegen: 150, shieldDelay: 2.15,
@@ -278,8 +287,8 @@ const CONFIG = {
     },
     nox_eclipse: {
       name: "Nox Eclipse", tier: "CV MK III", line: "nox",
-      desc: "cathedral supercarrier — 6 racks, SIX-drone wing. Only deck that clears station crown contracts.",
-      cost: { credits: 850000, ore: { voidium: 5, solarite: 6 } }, baseTows: 6, equipSlots: 6, escortSlots: 6,
+      desc: "cathedral supercarrier — 4 guns + 8 systems, SIX-drone wing. Crown deck.",
+      cost: { credits: 850000, ore: { voidium: 5, solarite: 6 } }, baseTows: 6, weaponSlots: 4, systemSlots: 8, equipSlots: 12, escortSlots: 6,
       unlock: { outposts: 15, danger: 8 },
       baseShip: {
         shieldMax: 7200, shieldRegen: 180, shieldDelay: 1.95,
@@ -293,6 +302,25 @@ const CONFIG = {
         fuelCostK: 1,
         weaponDmg: 10, fireRate: 0.85,
         mass: 15,
+      },
+    },
+    // NPC interceptor — same sim as the player, fighter-grade. Not sold.
+    npc_fighter: {
+      name: "Interceptor", tier: "NPC", line: null, npc: true,
+      desc: "faction interceptor — 1 gun, 1 system. Swarm hull.",
+      cost: null, baseTows: 0, weaponSlots: 1, systemSlots: 1, equipSlots: 2, escortSlots: 0,
+      baseShip: {
+        shieldMax: 90, shieldRegen: 8, shieldDelay: 2.4,
+        armorMax: 55, armorRepair: 0,
+        hullMax: 45,
+        res: { shield: 0, armor: 0.08, hull: 0 },
+        fuelMax: 80, solarRegen: 1,
+        thrust: 128, turnSpeed: 130,
+        scanRange: 700,
+        tractorRange: 80, tractorStr: 0.4,
+        fuelCostK: 1,
+        weaponDmg: 8, fireRate: 1.05,
+        mass: 0.7,
       },
     },
   },
@@ -377,34 +405,31 @@ const CONFIG = {
   // always fog at the edges to push into.
   FOG_TILE: 400,
   fogRevealR: 650,
+  // Three capitals share the HOME_RING, 120° apart. Inner/outer worlds sit in
+  // that same sky-third at other radii — factions are not inner/mid/outer shells.
   solarPlanets: [
-    // r +25% (2026-07-17 look/feel pass): planets read too small next to the
-    // clay globes' presence. Stations sit at r*2.8 (main.js) and rings/gravity
-    // scale off r, so everything follows; orbit gaps still clear the rings.
-    { name: "Vesper",    orbit: 8000,  r: 1000, type: "cratered",   moons: 0, rings: false, stationIdx: 1, faction: "vex" },
-    { name: "Cinder",    orbit: 14000, r: 1250, type: "lava",       moons: 1, rings: false, stationIdx: 2, faction: "vex" },
-    { name: "Arix",      orbit: 22000, r: 2250, type: "tan_gas",    moons: 2, rings: true,  stationIdx: 3, faction: "vex" },
-    { name: "Dusk",      orbit: 32000, r: 1500, type: "ice",        moons: 1, rings: false, stationIdx: 4, faction: "krag" },
-    { name: "Mira",      orbit: 44000, r: 1750, type: "life",       moons: 2, rings: false, stationIdx: 0, faction: "krag",
-      // Named landable moons → PLANET_DEFS landKey (Selene = moon base world)
+    { name: "Vesper",    orbit: 12000, r: 1000, type: "cratered",   moons: 0, rings: false, stationIdx: 1, faction: "vex",  angleDeg: 330 },
+    { name: "Cinder",    orbit: 20000, r: 1250, type: "lava",       moons: 1, rings: false, stationIdx: 2, faction: "vex",  angleDeg: 40 },
+    { name: "Arix",      orbit: 52000, r: 2250, type: "tan_gas",    moons: 2, rings: true,  stationIdx: 3, faction: "vex",  angleDeg: 0 },
+    { name: "Dusk",      orbit: 26000, r: 1500, type: "ice",        moons: 1, rings: false, stationIdx: 4, faction: "krag", angleDeg: 85 },
+    { name: "Mira",      orbit: 52000, r: 1750, type: "life",       moons: 2, rings: false, stationIdx: 0, faction: "krag", angleDeg: 120,
       moonNames: [
         { name: "Selene", landKey: "selene" },
         { name: "Mira Minor", landKey: null },
       ],
     },
-    { name: "Sorn",      orbit: 58000, r: 1375, type: "desert",     moons: 1, rings: false, stationIdx: 5, faction: "krag" },
-    { name: "Halveth",   orbit: 72000, r: 2500, type: "purple_gas", moons: 3, rings: true,  stationIdx: 6, faction: "nox" },
-    { name: "Nox Prime", orbit: 80000, r: 2000, type: "dark",       moons: 1, rings: false, stationIdx: 7, faction: "nox" },
+    { name: "Sorn",      orbit: 64000, r: 1375, type: "desert",     moons: 1, rings: false, stationIdx: 5, faction: "krag", angleDeg: 155 },
+    { name: "Halveth",   orbit: 52000, r: 2500, type: "purple_gas", moons: 3, rings: true,  stationIdx: 6, faction: "nox",  angleDeg: 240 },
+    { name: "Nox Prime", orbit: 78000, r: 2000, type: "dark",       moons: 1, rings: false, stationIdx: 7, faction: "nox",  angleDeg: 265 },
   ],
-  // Deep-space stations — free-floating quest hubs for the two territories the
-  // planet layout leaves stationless (Ashfield 180–210° · Pale March 320–360°;
-  // wedges in game/regions.js). stationIdx continues the ForgeWorld id sequence
-  // after the 8 planet-bound stations; angleDeg/dist must land inside the
-  // territory's wedge and the region grid (main.js pushes them at init).
   deepSpaceStations: [
-    { name: "Wrecker's Anchorage", territory: "Ashfield",   stationIdx: 8, angleDeg: 195, dist: 36000, faction: "krag" },
-    { name: "Shrine Terminus",     territory: "Pale March", stationIdx: 9, angleDeg: 340, dist: 62000, faction: "nox" },
+    { name: "Wrecker's Anchorage", territory: "Ashfield",   stationIdx: 8, angleDeg: 125, dist: 38000, faction: "krag" },
+    { name: "Shrine Terminus",     territory: "Pale March", stationIdx: 9, angleDeg: 205, dist: 60000, faction: "nox" },
   ],
+  // Station claim = hub gravity well. Outpost claim = constellation fringe.
+  // Overlapping same-faction wells merge into one nebula; gaps stay pirate void.
+  factionClaimR: 30000,
+  outpostClaimR: 12000,
   asteroidBelt: { innerR: 37000, outerR: 40000 },   // rock count: beltRocksMin/Max below
   factionZones: {
     vex:  { innerR: 0,     outerR: 27000 },
@@ -414,7 +439,7 @@ const CONFIG = {
   warpGateCosts: [500, 800, 1200, 2000, 4000, 8000, 14000, 20000],
   tradeNetworkBonus: 10000,
   // ---- planets (rendering; gravity in gravZone×r; ring ore = +50%) ----
-  planetGrav: 2, gravZone: 1.5, pRingIn: 1.4, pRingOut: 2.2, pRingRocks: 4,
+  planetGrav: 2, gravZone: 1.5, pRingIn: 1.4, pRingOut: 2.2, pRingRocks: 3,
   planetRingDotsMin: 30, planetRingDotsMax: 130,
   planetDefs: {
     cratered:    { base:"#b0a89a", mid:"#8a7f70", dark:"#4a4238", halo:"rgba(160,150,130,0.25)", ring:"#7a7060", label:"VESPER" },
@@ -436,14 +461,14 @@ const CONFIG = {
   // of these zones respawn (world/junk.js consumeJunk); expand to find more.
   // counts −30% (2026-07-17 look/feel pass — clay sprites made the old density
   // read as clutter)
-  junkPlanetHaloMin: 18, junkPlanetHaloMax: 27,
+  junkPlanetHaloMin: 12, junkPlanetHaloMax: 18,
   junkHaloDistMin: 1500, junkHaloDistMax: 4000,
-  junkLaneMin: 14, junkLaneMax: 21, junkLaneSpread: 2000,
-  junkClusterMin: 9, junkClusterMax: 12,
+  junkLaneMin: 8, junkLaneMax: 14, junkLaneSpread: 2000,
+  junkClusterMin: 7, junkClusterMax: 10,
   junkClusterRMin: 200, junkClusterRMax: 400, junkClusterStationGap: 1200,
-  junkHotspotMin: 4, junkHotspotMax: 7,
-  junkFillMin: 50, junkFillMax: 70,
-  stationDebrisMin: 14, stationDebrisMax: 21,
+  junkHotspotMin: 3, junkHotspotMax: 5,
+  junkFillMin: 28, junkFillMax: 42,
+  stationDebrisMin: 8, stationDebrisMax: 14,
   stationDebrisDistMin: 500, stationDebrisDistMax: 800,
   junkDriftMin: 0.1, junkDriftMax: 0.4,
   // THE WORLD IS A FINITE BUDGET. Every rock and floater is consumed for good the
@@ -469,11 +494,11 @@ const CONFIG = {
   // −30% across static zones (2026-07-17 look/feel pass): with the clay rock
   // sprites the old density read as clutter — fields should feel like finds,
   // not wallpaper.
-  beltRocksMin: 140, beltRocksMax: 168,
-  oreRingRocksMin: 35, oreRingRocksMax: 46, oreRingSpread: 3000,
-  moonRocksMin: 6, moonRocksMax: 9, moonRockDist: 600,
-  bgRocksMin: 70, bgRocksMax: 98, bgClusterMin: 3, bgClusterMax: 6,
-  baseRocksMin: 14, baseRocksMax: 20, baseRockDist: 2000,
+  beltRocksMin: 100, beltRocksMax: 124,
+  oreRingRocksMin: 24, oreRingRocksMax: 34, oreRingSpread: 3000,
+  moonRocksMin: 4, moonRocksMax: 7, moonRockDist: 600,
+  bgRocksMin: 48, bgRocksMax: 70, bgClusterMin: 3, bgClusterMax: 5,
+  baseRocksMin: 10, baseRocksMax: 15, baseRockDist: 2000,
   // ---- streaming mining fields (world/fields.js) ------------------------------
   // A field is a dormant descriptor + map icon until the ship comes within
   // (field.r + fieldActivatePad); then its `stock` rocks instantiate into
@@ -493,18 +518,13 @@ const CONFIG = {
   // overlap at the edges — a continuous resource fabric, not island clusters.
   // makeFieldRock biases toward the center (fieldSpreadPow) but reaches the rim.
   fieldSpreadPow: 0.7,        // radius = r·u^pow — 0.5 uniform, higher = denser core
-  fieldJunkFrac: 0.40,        // junk floaters spawned per field = frac × rock cap
-                              // (0.56→0.40 with the 2026-07-17 −30% clutter pass —
-                              // junk thins along with rocks this time)
-  // cap ranges: −20% 2026-07-16, then a further −30% (2026-07-17 look/feel
-  // pass) — the clay sprites carry more visual weight per rock, so fewer sell
-  // the same richness without clutter.
-  fieldBeltCount: 6,   fieldBeltR: 2400,  fieldBeltCapMin: 95, fieldBeltCapMax: 140,
-  fieldRingPerPlanet: 3, fieldRingR: 2700, fieldRingCapMin: 34, fieldRingCapMax: 62,
-  fieldMoonR: 900,     fieldMoonCapMin: 8, fieldMoonCapMax: 13,
-  fieldBaseR: 1600,    fieldBaseCapMin: 13, fieldBaseCapMax: 20,
-  fieldNebulaR: 1800,  fieldNebulaCapMin: 22, fieldNebulaCapMax: 39,
-  fieldBgRMin: 2400,   fieldBgRMax: 3000, fieldBgCapMin: 17, fieldBgCapMax: 50,
+  fieldJunkFrac: 0.32,        // junk floaters spawned per field = frac × rock cap
+  fieldBeltCount: 6,   fieldBeltR: 2400,  fieldBeltCapMin: 72, fieldBeltCapMax: 108,
+  fieldRingPerPlanet: 3, fieldRingR: 2700, fieldRingCapMin: 26, fieldRingCapMax: 48,
+  fieldMoonR: 900,     fieldMoonCapMin: 6, fieldMoonCapMax: 10,
+  fieldBaseR: 1600,    fieldBaseCapMin: 10, fieldBaseCapMax: 16,
+  fieldNebulaR: 1800,  fieldNebulaCapMin: 16, fieldNebulaCapMax: 30,
+  fieldBgRMin: 2400,   fieldBgRMax: 3000, fieldBgCapMin: 12, fieldBgCapMax: 38,
   // ---- exotic ore veins (world/fields.js kind "exotic") ------------------------
   // Tight, rare pockets of the four exotic ores; the vein's whole stock is ONE
   // ore. Tier is by distance band (deeper = better), roll chance per band keeps
@@ -619,10 +639,26 @@ const CONFIG = {
   regionStreamRadius: 1,      // manager window in cells around the ship (1 ⇒ 3×3)
   fieldOverviewZoom: 0.14,    // below this zoom, only landmark fields draw markers
   // ---- faction outposts + territory game (game/outposts.js) -------------------
-  // Organic min-distance placement lands ~1 outpost per 5 regions. 3 IDLE guards
-  // (passive until attacked) garrison each; kill them → dock captures the outpost
+  // Organic min-distance placement lands ~1 outpost per 5 regions. 3–5 guards
+  // aggro when the player enters turret range; kill them → dock captures the outpost
   // and claims its region. Owned outposts: local full-price turn-in + up to 3
   // purchased guard drones. Hold >reclaimFreeHolds and factions send waves.
+  // Live SEC rating (getDangerLevel): distance to nearest station → danger 1–9.
+  // Political REGIONS.dangerLevel remains lore/frontier index for map/home picks.
+  // Bands: maxDist inclusive upper edge for that level (first match wins).
+  dangerDistBands: [
+    { maxDist: 4000,  level: 1 },
+    { maxDist: 8000,  level: 2 },
+    { maxDist: 14000, level: 3 },
+    { maxDist: 22000, level: 4 },
+    { maxDist: 32000, level: 5 },
+    { maxDist: 42000, level: 6 },
+    { maxDist: 52000, level: 7 },
+    { maxDist: 65000, level: 8 },
+    { maxDist: 1e12,  level: 9 },
+  ],
+  // Siege specialists (torpedo / bomber) never roll at or below this danger.
+  dangerSiegeMin: 3,
   outpostMinDist: 7200,       // organic spacing (≈1-in-5 of the 1425 regions)
   outpostDockR: 110,          // turn-in / capture radius
   outpostGuardStreamR: 5200,  // materialize guards inside this ship distance

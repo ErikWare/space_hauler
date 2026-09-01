@@ -1,0 +1,270 @@
+{
+  "at": "2026-08-26T19:35:12.231Z",
+  "flight": [
+    {
+      "meanAccel": 460.3998601770005,
+      "p95Accel": 516.0960000000002,
+      "maxAccel": 516.0960000000008,
+      "finalSpeed": 199.96982668829006,
+      "finalDist": 387.51859853225073,
+      "label": "fighter",
+      "class": "fighter"
+    },
+    {
+      "meanAccel": 18.76917531158621,
+      "p95Accel": 31.200000000000035,
+      "maxAccel": 31.200000000000095,
+      "finalSpeed": 27.144000000000002,
+      "finalDist": 630.5095614218042,
+      "label": "gunship",
+      "class": "carrier"
+    },
+    {
+      "meanAccel": 12.958713503280967,
+      "p95Accel": 24.948000000000025,
+      "maxAccel": 24.948000000000047,
+      "finalSpeed": 30.145500000000002,
+      "finalDist": 709.3882474202214,
+      "label": "carrier",
+      "class": "carrier"
+    }
+  ],
+  "orbits": [
+    {
+      "want": 230,
+      "meanDist": 204.57414918940768,
+      "p10": 165.7326045971033,
+      "p90": 247.99408214536186,
+      "class": "fighter",
+      "role": "tackle"
+    },
+    {
+      "want": 280,
+      "meanDist": 269.67146076896955,
+      "p10": 213.05144402065025,
+      "p90": 313.8744250913403,
+      "class": "fighter",
+      "role": "fighter"
+    },
+    {
+      "want": 620,
+      "meanDist": 632.0451037941142,
+      "p10": 589.0994531045543,
+      "p90": 665.9953607930148,
+      "class": "carrier",
+      "role": "officer"
+    },
+    {
+      "want": 780,
+      "meanDist": 830.3858185653569,
+      "p10": 783.0022133225463,
+      "p90": 873.0580144376423,
+      "class": "carrier",
+      "role": "carrier"
+    }
+  ],
+  "classDps": [
+    {
+      "label": "fighter",
+      "class": "fighter",
+      "role": "fighter",
+      "r": 14,
+      "mass": 0.85,
+      "weaponDmg": 3.5,
+      "ehpAlien": 190,
+      "dpsOnPlayer": 13.1,
+      "dealt": 394,
+      "hitTicks": 25,
+      "deadAt": null,
+      "meanDist": 254
+    },
+    {
+      "label": "tackle",
+      "class": "fighter",
+      "role": "tackle",
+      "r": 14,
+      "mass": 0.85,
+      "weaponDmg": 3.5,
+      "ehpAlien": 190,
+      "dpsOnPlayer": 14.6,
+      "dealt": 437,
+      "hitTicks": 25,
+      "deadAt": null,
+      "meanDist": 201
+    },
+    {
+      "label": "gunship-leader",
+      "class": "carrier",
+      "role": "officer",
+      "r": 92,
+      "mass": 16,
+      "weaponDmg": 32.1,
+      "ehpAlien": 25733,
+      "dpsOnPlayer": 94.4,
+      "dealt": 2700,
+      "hitTicks": 13,
+      "deadAt": 28.6,
+      "meanDist": 608
+    },
+    {
+      "label": "carrier",
+      "class": "carrier",
+      "role": "carrier",
+      "r": 92,
+      "mass": 16,
+      "weaponDmg": 18.6,
+      "ehpAlien": 22983,
+      "dpsOnPlayer": 82.5,
+      "dealt": 2474,
+      "hitTicks": 16,
+      "deadAt": null,
+      "meanDist": 899
+    }
+  ],
+  "packs": [
+    {
+      "label": "swarm-low",
+      "kind": "swarm",
+      "n": 4,
+      "classes": [
+        "gunship",
+        "fighter",
+        "fighter",
+        "fighter"
+      ],
+      "roles": [
+        "fighter",
+        "fighter",
+        "fighter",
+        "fighter"
+      ],
+      "ehp0": 2700,
+      "ehp1": 736,
+      "dps": 43.6,
+      "deadAt": null,
+      "shieldEnd": 0,
+      "armorEnd": 36,
+      "hullEnd": 700,
+      "hitTicks": 85,
+      "meanOrbit": 434
+    },
+    {
+      "label": "tackle-pack",
+      "kind": "tackle",
+      "n": 4,
+      "classes": [
+        "raider",
+        "fighter",
+        "fighter",
+        "fighter"
+      ],
+      "roles": [
+        "tackle",
+        "tackle",
+        "tackle",
+        "tackle"
+      ],
+      "ehp0": 2700,
+      "ehp1": 892,
+      "dps": 40.2,
+      "deadAt": null,
+      "shieldEnd": 0,
+      "armorEnd": 192,
+      "hullEnd": 700,
+      "hitTicks": 121,
+      "meanOrbit": 290
+    },
+    {
+      "label": "carrier-group",
+      "kind": "carrier",
+      "n": 7,
+      "classes": [
+        "carrier",
+        "fighter",
+        "fighter",
+        "fighter",
+        "fighter",
+        "fighter",
+        "fighter"
+      ],
+      "roles": [
+        "carrier",
+        "tackle",
+        "fighter",
+        "fighter",
+        "fighter",
+        "fighter",
+        "fighter"
+      ],
+      "ehp0": 2700,
+      "ehp1": 0,
+      "dps": 109.5,
+      "deadAt": 24.7,
+      "shieldEnd": 0,
+      "armorEnd": 0,
+      "hullEnd": 0,
+      "hitTicks": 23,
+      "meanOrbit": 450
+    },
+    {
+      "label": "krag-brawl",
+      "kind": "swarm",
+      "n": 5,
+      "classes": [
+        "carrier",
+        "fighter",
+        "fighter",
+        "fighter",
+        "fighter"
+      ],
+      "roles": [
+        "fighter",
+        "fighter",
+        "fighter",
+        "fighter",
+        "fighter"
+      ],
+      "ehp0": 2700,
+      "ehp1": 0,
+      "dps": 152.3,
+      "deadAt": 17.7,
+      "shieldEnd": 1100,
+      "armorEnd": 900,
+      "hullEnd": 700,
+      "hitTicks": 26,
+      "meanOrbit": 384
+    }
+  ],
+  "sizes": {
+    "fighterR": 14,
+    "fighterMass": 0.85,
+    "fighterEhp": 190,
+    "carrierR": 92,
+    "carrierMass": 16,
+    "carrierEhp": 22983,
+    "spriteW": {
+      "fighter": 3.2,
+      "carrier": 9.2
+    }
+  },
+  "rockBump": {
+    "moved": 99.5,
+    "carrierMass": 16,
+    "rockMass": 2.5
+  },
+  "fun": {
+    "score": 100,
+    "verdict": "fun — ship it and play-tune",
+    "notes": [
+      "smooth flight on gunship",
+      "smooth flight on carrier",
+      "orbit ladder ok: fighter~205 carrier~632",
+      "threat ladder ok: fighter dps=13.1 TTK=— vs heavy dps=94.4 TTK=28.6",
+      "swarm-low pressure ok DPS 43.6/s TTK alive",
+      "tackle-pack pressure ok DPS 40.2/s TTK alive",
+      "carrier-group kill threat ok TTK 24.7s DPS 109.5/s",
+      "krag-brawl kill threat ok TTK 17.7s DPS 152.3/s",
+      "capital presence: carrier r=92 vs fighter r=14"
+    ]
+  }
+}

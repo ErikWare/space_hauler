@@ -96,9 +96,14 @@ Object.assign(GAME, {
     ForgeEquipment.restockAmmo();
     if (st) this.generateStationContracts(st, s);   // Phase 4: fresh board every dock
     if (st) this.generateStationQuests(st, s);      // Phase 5: fresh region-quest board too
-    // instant full repair on docking — station crew patches the ship
+    if (this.settlePiracyDock && st) this.settlePiracyDock("station", st.pos.x, st.pos.y);
+    // instant full repair on docking — station crew patches the ship and wing
     s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax;
     s.fuel = s.fuelMax;
+    if (this.repairDronesOnDock) this.repairDronesOnDock();
+    // REVA wing survey (special_scout): flee/ambush completes on berth — must
+    // run here because update() returns before updateQuests while docked.
+    if (this.checkTutorSpecialDock) this.checkTutorSpecialDock();
     this._openTab("loadout");
     AUDIO.play("dock");
   },
@@ -114,9 +119,11 @@ Object.assign(GAME, {
     s.dockTab = "loadout";
     s.vx = s.vy = 0; s.holdT = 0; s.charge = 0; s.thrusting = false; input.ax = input.ay = 0;
     ForgeEquipment.restockAmmo();
-    // instant full repair on docking — outpost crew patches the ship
+    // instant full repair on docking — outpost crew patches the ship and wing
     s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax;
     s.fuel = s.fuelMax;
+    if (this.repairDronesOnDock) this.repairDronesOnDock();
+    if (this.settlePiracyDock) this.settlePiracyDock("outpost", o.x, o.y);
     this._openTab("loadout");
     AUDIO.play("dock");
   },
@@ -143,7 +150,18 @@ Object.assign(GAME, {
     }
     this._closeAllOverlays();
     s.docked = false; s.dockKind = "station"; s.outpostDockId = null;
-    this.syncLoadoutDOM(); sfx("boost"); toast("launching");
+    // Sync EVERY dock panel, not just loadout: draw() stops walking the dock
+    // syncs once undocked (battle perf change), so a panel left .show here —
+    // exiting from STORE / FLEET / any non-loadout tab — stayed fullscreen
+    // forever over the live game, eating every tap. One sweep on the way out.
+    this._syncAllDockDOM(); sfx("boost"); toast("launching");
+  },
+  // One pass over every dock-panel sync (cheap class toggles). Used on undock —
+  // any panel whose show-condition is now false hides itself.
+  _syncAllDockDOM() {
+    for (const fn of ["syncLoadoutDOM", "syncDroneDOM", "syncContractsDOM", "syncFleetDOM",
+      "syncStoreDOM", "syncWarpDOM", "syncShipsDOM", "syncSkillsDOM", "syncFortifyDOM", "syncBattleDOM"])
+      if (typeof this[fn] === "function") this[fn]();
   },
   setDockTab(tab) {
     const s = this.state; if (!s.docked || s.dockTab === tab) return;
@@ -259,9 +277,68 @@ Object.assign(GAME, {
     this._lo = { panel, cred: $("loCred"), fuel: $("loFuel"),
                  canvas: $("loShipCanvas"), shipName: $("loShipName"), shipSub: $("loShipSub"),
                  activeBtn: $("loActiveBtn"), pageLbl: $("loPageLbl"),
+                 wingDots: $("loWingDots"),
                  slotsGrid: $("loSlotsGrid"),
                  stats: $("loStats"), inv: $("loInv") };
     return this._lo;
+  },
+  // Active-hull drone wing indicator under the loadout portrait: one dot per
+  // escortSlots hardpoint. Filled = escort/tank on the wing; empty = grey;
+  // .on = the drone page you're currently editing (when that drone is attached).
+  _loRenderWingDots(page) {
+    const lo = this._loadoutDOM(); if (!lo || !lo.wingDots) return;
+    const s = this.state;
+    const cap = typeof this.escortCap === "function" ? this.escortCap() : 1;
+    const wing = typeof this.escorts === "function" ? this.escorts(s) : [];
+    const bySlot = [];
+    for (const d of wing) {
+      if (d && d.formationIdx != null) bySlot[d.formationIdx] = d;
+    }
+    let selectedIdx = -1;
+    if (page && page.kind === "drone" && page.drone
+        && (page.drone.role === "escort" || page.drone.role === "tank")
+        && page.drone.formationIdx != null) {
+      selectedIdx = page.drone.formationIdx;
+    }
+    lo.wingDots.innerHTML = "";
+    lo.wingDots.style.display = cap > 0 ? "" : "none";
+    const lbl = document.createElement("span");
+    lbl.className = "loWingLbl";
+    // Slot index of the drone you're editing (1-based), not how full the wing is.
+    // Ship / hangar pages have no active wing slot → em dash.
+    lbl.textContent = selectedIdx >= 0
+      ? ("WING " + (selectedIdx + 1) + "/" + cap)
+      : ("WING —/" + cap);
+    lo.wingDots.appendChild(lbl);
+    for (let i = 0; i < cap; i++) {
+      const d = bySlot[i];
+      const dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = "loWingDot";
+      const slotName = (typeof FLEET !== "undefined" && FLEET.slotNames && FLEET.slotNames[i]) || ("SLOT " + (i + 1));
+      if (d) {
+        const isTank = d.role === "tank";
+        dot.classList.add(isTank ? "tank" : "filled");
+        const tier = (typeof DRONES !== "undefined" && DRONES.tiers && DRONES.tiers[d.tier]) || null;
+        dot.title = slotName + " · " + (tier ? tier.name : "drone")
+          + (isTank ? " (tank)" : " (escort)");
+        // Jump to that wing drone's loadout page when tapped.
+        dot.addEventListener("click", () => {
+          const pages = this._loPages();
+          const idx = pages.findIndex(p => p.kind === "drone" && p.drone === d);
+          if (idx < 0) return;
+          this._loUI = this._loUI || { idx: 0 };
+          this._loUI.idx = idx;
+          sfx("grab");
+          this.renderLoadoutPanel();
+        });
+      } else {
+        dot.disabled = true;
+        dot.title = slotName + " · empty";
+      }
+      if (i === selectedIdx) dot.classList.add("on");
+      lo.wingDots.appendChild(dot);
+    }
   },
   // Station docks show the full tab bar; outpost docks trim. Battle hub splits
   // sandbox (store + ships) vs career ladder (no store — bring farmed gear).
@@ -323,7 +400,18 @@ Object.assign(GAME, {
     // carousel once the player owned a few ships.
     const active = s.ships.find(sh => sh.id === s.activeShipId) || s.ships[0];
     if (active) pages.push({ kind: "ship", ship: active });
-    (s.playerFleet || []).forEach((d, fi) => pages.push({ kind: "drone", drone: d, fleetIdx: fi, source: "fleet" }));
+    // Fleet order for the carousel: wing drones first (formation slot 1..N),
+    // then bay/trade/claim/etc. by quality (tier desc) so the best hangar
+    // drones sit right after the escort wing when paging ◀ ▶.
+    const fleet = s.playerFleet || [];
+    const entries = fleet.map((d, fi) => ({ d, fi }));
+    const onWing = d => d.role === "escort" || d.role === "tank";
+    const wing = entries.filter(e => onWing(e.d))
+      .sort((a, b) => (a.d.formationIdx ?? 99) - (b.d.formationIdx ?? 99));
+    const bay = entries.filter(e => !onWing(e.d))
+      .sort((a, b) => (b.d.tier || 0) - (a.d.tier || 0) || a.fi - b.fi);
+    for (const { d, fi } of wing.concat(bay))
+      pages.push({ kind: "drone", drone: d, fleetIdx: fi, source: "fleet" });
     if (this.listNetworkQueueEntries) {
       for (const ent of this.listNetworkQueueEntries()) {
         pages.push({
@@ -424,7 +512,7 @@ Object.assign(GAME, {
     const loadout = (d && d.loadout) || [];
     const dps = Math.round(loadout.filter(m => m.type === "weapon").reduce((a, m) => a + m.dmg * (m.fireRate || 1), 0) * 10) / 10;
     const repairAmt = Math.round(loadout.filter(m => m.type === "repair").reduce((a, m) => a + m.amount, 0) * 10) / 10;
-    const utilAmt = Math.round(loadout.filter(m => m.type === "utility").reduce((a, m) => a + m.amount, 0) * 10) / 10;
+    const utilAmt = Math.round(loadout.filter(m => m.type === "utility" || m.type === "remote").reduce((a, m) => a + m.amount, 0) * 10) / 10;
     return { dps, repairAmt, utilAmt };
   },
   _ghWeaponType(items) {
@@ -453,6 +541,79 @@ Object.assign(GAME, {
     if (s.dockTab === "fortify") { this.renderFortifyPanel(); return; }
     this.renderLoadoutPanel();
   },
+  // Human labels for catalog base keys (quality rolls land here — not on affixes).
+  _ghStatLabel(key) {
+    const map = {
+      skill_power: "Power", skill_duration: "Duration", skill_emp_ms: "EMP ms",
+      shield_cap_pct: "Shield capacity", armor_hp: "Armor HP", hull_hp: "Hull HP",
+      thrust_pct: "Thrust", damage_pct: "Damage", weapon_range_pct: "Weapon range",
+      rof_pct: "Rate of fire", scan_range_pct: "Scan range", tractor_range_pct: "Tractor range",
+      fuel_cap_pct: "Fuel capacity", fuel_eff_pct: "Fuel efficiency", solar_regen: "Solar recharge",
+      shield_regen: "Shield regen", armor_repair: "Armor repair",
+    };
+    return map[key] || key.replace(/_pct$/, "").replace(/_/g, " ");
+  },
+
+  _ghSectionHead(box, title, color) {
+    const hd = document.createElement("div");
+    hd.className = "ghMRar";
+    hd.style.color = color || "#8a9bb0";
+    hd.style.marginTop = "4px";
+    hd.textContent = title;
+    box.appendChild(hd);
+  },
+
+  // BASE (catalog + 1–15% quality) then AFFIXES (magic rolls) — never mixed.
+  _ghAppendItemStats(box, item) {
+    const qByKey = {};
+    for (const q of (item.quality || [])) qByKey[q.key] = q;
+    const bs = item.base_stats || {};
+    const baseKeys = Object.keys(bs);
+    if (baseKeys.length) {
+      this._ghSectionHead(box, "BASE STATS", "#8fd0ff");
+      for (const k of baseKeys) {
+        const row = document.createElement("div"); row.className = "ghMStatRow";
+        const l = document.createElement("span"); l.className = "ghMStatLbl";
+        l.textContent = this._ghStatLabel(k);
+        const r = document.createElement("span"); r.className = "ghMStatVal";
+        const q = qByKey[k];
+        const v = bs[k];
+        const asPct = k.endsWith("_pct");
+        if (q) {
+          const perfect = q.pct >= 15;
+          r.textContent = (asPct ? "+" : "") + q.to + (asPct ? "%" : "")
+            + "  (stock " + q.from + " → " + q.to + (perfect ? " ★ PERFECT" : (" +" + q.pct + "%")) + ")";
+          r.style.color = perfect ? "#ffd24a" : "#8fd0ff";
+        } else {
+          r.textContent = (typeof v === "number" && asPct ? "+" + v + "%" : String(v));
+          r.style.color = "#c8d4e0";
+        }
+        row.appendChild(l); row.appendChild(r); box.appendChild(row);
+      }
+    }
+    if (item.skill && item.skill.charges != null) {
+      const row = document.createElement("div"); row.className = "ghMStatRow";
+      const l = document.createElement("span"); l.className = "ghMStatLbl"; l.textContent = "Charges";
+      const r = document.createElement("span"); r.className = "ghMStatVal";
+      const cur = item.charges != null ? item.charges : item.skill.charges;
+      r.textContent = cur + " / " + item.skill.charges + " (dock refill)";
+      r.style.color = "#ffd24a";
+      row.appendChild(l); row.appendChild(r); box.appendChild(row);
+    }
+    if (item.specials && item.specials.length) {
+      this._ghSectionHead(box, "AFFIXES", "#7bd88f");
+      for (const sp of item.specials) {
+        const row = document.createElement("div"); row.className = "ghMStatRow";
+        const l = document.createElement("span"); l.className = "ghMStatLbl";
+        l.textContent = this._ghStatLabel(sp.key);
+        const r = document.createElement("span"); r.className = "ghMStatVal";
+        r.textContent = (sp.val > 0 ? "+" : "") + sp.val + (sp.key.endsWith("_pct") ? "%" : "");
+        r.style.color = "#57d1c9";
+        row.appendChild(l); row.appendChild(r); box.appendChild(row);
+      }
+    }
+  },
+
   // ---- item modal ----
   _ghOpenModal(item, opts) {
     if (HEADLESS || typeof document === "undefined") return;
@@ -467,7 +628,14 @@ Object.assign(GAME, {
     box.appendChild(nm);
     const rar = document.createElement("div"); rar.className = "ghMRar";
     rar.style.color = GH_RARITY[item.tier] || GH_RARITY.normal;
-    rar.textContent = (GH_RARITY_LABEL[item.tier] || item.tier) + " · " + (item.cat || "misc");
+    let rarTxt = (GH_RARITY_LABEL[item.tier] || item.tier) + " · " + (item.cat || "misc");
+    const grade = (typeof ForgeItemSystem !== "undefined" && ForgeItemSystem.qualityGradeLabel)
+      ? ForgeItemSystem.qualityGradeLabel(item.quality) : null;
+    if (grade) {
+      rarTxt += " · " + grade;
+      if (grade.indexOf("PERFECT") >= 0) rar.style.color = "#ffd24a";
+    }
+    rar.textContent = rarTxt;
     box.appendChild(rar);
     if (opts.buyMode && opts.buyPrice != null) {
       const val = document.createElement("div"); val.className = "ghMVal";
@@ -520,28 +688,7 @@ Object.assign(GAME, {
         row.appendChild(l); row.appendChild(r); box.appendChild(row);
       }
     }
-    if (item.base_stats) {
-      for (const [k, v] of Object.entries(item.base_stats)) {
-        const row = document.createElement("div"); row.className = "ghMStatRow";
-        const l = document.createElement("span"); l.className = "ghMStatLbl";
-        l.textContent = k.replace(/_pct$/, "").replace(/_/g, " ");
-        const r = document.createElement("span"); r.className = "ghMStatVal";
-        r.textContent = (v > 0 ? "+" : "") + v + (k.endsWith("_pct") ? "%" : "");
-        r.style.color = "#7bd88f";
-        row.appendChild(l); row.appendChild(r); box.appendChild(row);
-      }
-    }
-    if (item.specials && item.specials.length) {
-      for (const sp of item.specials) {
-        const row = document.createElement("div"); row.className = "ghMStatRow";
-        const l = document.createElement("span"); l.className = "ghMStatLbl";
-        l.textContent = sp.key.replace(/_pct$/, "").replace(/_/g, " ");
-        const r = document.createElement("span"); r.className = "ghMStatVal";
-        r.textContent = (sp.val > 0 ? "+" : "") + sp.val + (sp.key.endsWith("_pct") ? "%" : "");
-        r.style.color = "#57d1c9";
-        row.appendChild(l); row.appendChild(r); box.appendChild(row);
-      }
-    }
+    this._ghAppendItemStats(box, item);
     // ---- stat delta preview ("what this module does for THIS ship") ----
     if (opts.deltas && opts.deltas.length) {
       const sep = document.createElement("hr"); sep.className = "ghMSep"; box.appendChild(sep);
@@ -563,7 +710,7 @@ Object.assign(GAME, {
       const b = document.createElement("button"); b.className = "eq"; b.textContent = "EQUIP";
       b.addEventListener("click", () => {
         const ship = this.state.ships.find(sh => sh.id === opts.equipShip);
-        const emptySlot = ship ? ship.slots.indexOf(null) : -1;
+        const emptySlot = ship ? this.firstFitSlot(ship.slots, item, CONFIG.hulls[ship.hullKey]) : -1;
         if (emptySlot >= 0) { this.loadoutEquip(opts.equipShip, opts.invIdx, emptySlot); this._ghCloseModal(); this.renderLoadoutPanel(); }
         else { toast("all slots full — unequip one first"); sfx("warn"); }
       });
@@ -729,7 +876,14 @@ Object.assign(GAME, {
     box.appendChild(nm);
     const rar = document.createElement("div"); rar.className = "ghMRar";
     rar.style.color = GH_RARITY[item.tier] || GH_RARITY.normal;
-    rar.textContent = (GH_RARITY_LABEL[item.tier] || item.tier) + " · " + (item.cat || "misc");
+    let rarTxt = (GH_RARITY_LABEL[item.tier] || item.tier) + " · " + (item.cat || "misc");
+    const grade = (typeof ForgeItemSystem !== "undefined" && ForgeItemSystem.qualityGradeLabel)
+      ? ForgeItemSystem.qualityGradeLabel(item.quality) : null;
+    if (grade) {
+      rarTxt += " · " + grade;
+      if (grade.indexOf("PERFECT") >= 0) rar.style.color = "#ffd24a";
+    }
+    rar.textContent = rarTxt;
     box.appendChild(rar);
     const price = ForgeStore.buyPrice(item);
     const val = document.createElement("div"); val.className = "ghMVal";
@@ -755,28 +909,7 @@ Object.assign(GAME, {
         row.appendChild(l); row.appendChild(r); box.appendChild(row);
       }
     }
-    if (item.base_stats) {
-      for (const [k, v] of Object.entries(item.base_stats)) {
-        const row = document.createElement("div"); row.className = "ghMStatRow";
-        const l = document.createElement("span"); l.className = "ghMStatLbl";
-        l.textContent = k.replace(/_pct$/, "").replace(/_/g, " ");
-        const r = document.createElement("span"); r.className = "ghMStatVal";
-        r.textContent = (v > 0 ? "+" : "") + v + (k.endsWith("_pct") ? "%" : "");
-        r.style.color = "#7bd88f";
-        row.appendChild(l); row.appendChild(r); box.appendChild(row);
-      }
-    }
-    if (item.specials && item.specials.length) {
-      for (const sp of item.specials) {
-        const row = document.createElement("div"); row.className = "ghMStatRow";
-        const l = document.createElement("span"); l.className = "ghMStatLbl";
-        l.textContent = sp.key.replace(/_pct$/, "").replace(/_/g, " ");
-        const r = document.createElement("span"); r.className = "ghMStatVal";
-        r.textContent = (sp.val > 0 ? "+" : "") + sp.val + (sp.key.endsWith("_pct") ? "%" : "");
-        r.style.color = "#57d1c9";
-        row.appendChild(l); row.appendChild(r); box.appendChild(row);
-      }
-    }
+    this._ghAppendItemStats(box, item);
     const acts = document.createElement("div"); acts.className = "ghMActions";
     const s = this.state;
     const canAfford = s.credits >= price;
@@ -830,6 +963,12 @@ Object.assign(GAME, {
     if (t0 !== t1) {
       const bt = (CONFIG.hulls[ship.hullKey] || CONFIG.hulls.vulture).baseTows;
       rows.push({ label: "Tow Slots", from: Math.min(6, bt + t0), to: Math.min(6, bt + t1) });
+    }
+    const rad0 = this._sumAttr(ship.slots.filter(Boolean), "radio_range_pct"),
+          rad1 = this._sumAttr(nextSlots.filter(Boolean), "radio_range_pct");
+    if (rad0 !== rad1) {
+      const baseR = (typeof FLEET !== "undefined" && FLEET.radioRange) || 1900;
+      rows.push({ label: "Radio", from: Math.round(baseR * (1 + rad0 / 100)), to: Math.round(baseR * (1 + rad1 / 100)) });
     }
     return rows;
   },
@@ -899,6 +1038,7 @@ Object.assign(GAME, {
 
     // ---- portrait + identity ----
     this._loDrawPortrait(page);
+    this._loRenderWingDots(page);
     lo.slotsGrid.innerHTML = "";
     if (page.kind === "ship") {
       const ship = page.ship, hull = CONFIG.hulls[ship.hullKey] || CONFIG.hulls.vulture;
@@ -910,13 +1050,20 @@ Object.assign(GAME, {
       lo.activeBtn.textContent = isActive ? "★ ACTIVE SHIP" : "SET ACTIVE";
       lo.activeBtn.classList.toggle("on", isActive);
       lo.activeBtn.disabled = isActive;
-      // Hull rack size (3–6). Prefer ship.slots length when already sized to this hull.
-      const nSlots = this.hullEquipSlots
-        ? this.hullEquipSlots(hull)
-        : (hull.equipSlots != null ? hull.equipSlots : CONFIG.equipSlots);
-      const n = Math.min(nSlots, (ship.slots && ship.slots.length) || nSlots);
-      for (let i = 0; i < n; i++)
-        this._loSlotEl(lo.slotsGrid, ship.slots[i], { slot: String(i) }, "slot " + (i + 1));
+      const nW = this.hullWeaponSlots ? this.hullWeaponSlots(hull) : 2;
+      const nS = this.hullSystemSlots ? this.hullSystemSlots(hull) : 1;
+      const addRow = (label, start, count, emptyLbl) => {
+        const wrap = document.createElement("div"); wrap.className = "loSlotBand";
+        const lbl = document.createElement("div"); lbl.className = "loSlotBandLbl"; lbl.textContent = label;
+        wrap.appendChild(lbl);
+        const row = document.createElement("div"); row.className = "loSlotRow";
+        for (let i = 0; i < count; i++)
+          this._loSlotEl(row, ship.slots[start + i], { slot: String(start + i) }, emptyLbl + " " + (i + 1));
+        wrap.appendChild(row);
+        lo.slotsGrid.appendChild(wrap);
+      };
+      addRow("GUNS", 0, nW, "gun");
+      addRow("SYSTEMS", nW, nS, "sys");
     } else {
       const d = page.drone, spec = DRONES.tiers[d.tier];
       const roleLbl = {
@@ -996,7 +1143,7 @@ Object.assign(GAME, {
       bar("HP", Math.round(d.hp), d.maxHp, "#7bd88f");
       if (repairAmt) bar("Repair", repairAmt, 20, "#7bd88f");   // only shown once a repair module is fitted
       bar("Shield", Math.round(d.shield), Math.max(1, d.maxShield), "#57d1c9");
-      if (utilAmt) bar("Shield Regen", utilAmt, 20, "#57d1c9");  // only shown once a utility module is fitted
+      if (utilAmt) bar("Remote/Shield", utilAmt, 20, "#57d1c9");
       bar("Fuel", Math.round(d.fuel), d.maxFuel, "#c7d2e0");
       const wt = document.createElement("div"); wt.className = "ghWeaponType";
       wt.textContent = "Trade payout " + spec.payout + "cr · survival " + Math.round(spec.successRate * 100) + "%";
@@ -1076,6 +1223,13 @@ Object.assign(GAME, {
   gearEquip(invIdx, slotIndex) {
     const s = this.state;
     const item = s.inventory[invIdx]; if (!item) return false;
+    if (slotIndex == null || slotIndex < 0)
+      slotIndex = this.firstFitSlot(ForgeEquipment.getEquipped().slots, item, this.activeHull());
+    if (slotIndex < 0) { toast("no matching slot — guns up, systems down"); sfx("warn"); return false; }
+    if (!this.itemFitsSlot(item, slotIndex, this.activeHull())) {
+      toast(this.slotKind(slotIndex) === "weapon" ? "gun hardpoint — weapons only" : "system bay — no guns");
+      sfx("warn"); return false;
+    }
     const r = ForgeEquipment.equip(slotIndex, item);
     if (!r.ok) { toast(r.reason || "can't equip"); sfx("warn"); return false; }
     s.inventory.splice(invIdx, 1);
@@ -1105,8 +1259,13 @@ Object.assign(GAME, {
     if (shipId === s.activeShipId) return this.gearEquip(invIdx, slotIndex);
     const ship = s.ships.find(sh => sh.id === shipId); if (!ship) return false;
     const item = s.inventory[invIdx]; if (!item) return false;
-    if (slotIndex == null || slotIndex < 0) slotIndex = ship.slots.indexOf(null);
-    if (slotIndex < 0 || slotIndex >= ship.slots.length) { toast("no free slot"); sfx("warn"); return false; }
+    const hull = CONFIG.hulls[ship.hullKey] || CONFIG.hulls.vulture;
+    if (slotIndex == null || slotIndex < 0) slotIndex = this.firstFitSlot(ship.slots, item, hull);
+    if (slotIndex < 0 || slotIndex >= ship.slots.length) { toast("no matching slot"); sfx("warn"); return false; }
+    if (!this.itemFitsSlot(item, slotIndex, hull)) {
+      toast(this.slotKind(slotIndex, hull) === "weapon" ? "gun hardpoint — weapons only" : "system bay — no guns");
+      sfx("warn"); return false;
+    }
     s.inventory.splice(invIdx, 1);
     const swapped = ship.slots[slotIndex];
     ship.slots[slotIndex] = item;
@@ -1366,6 +1525,19 @@ Object.assign(GAME, {
           kind: "dslot", di, fleetIdx: page.fleetIdx, drone: page.drone,
           name: mod.name, sx: x, sy: y, moved: false,
         };
+      } else {
+        // Fleet Command: drag a wing/hangar card between #ftWingSec / #ftHangarSec.
+        // Ignore presses that started on a button (JOIN ESCORT / DISMISS / …).
+        const btn = el.closest && el.closest("button,[data-act]");
+        const card = el.closest && el.closest(".flCard[data-drag]");
+        if (card && !btn && this.state && this.state.dockTab === "fleet") {
+          const fi = +card.dataset.fi;
+          const d = this.state.playerFleet[fi];
+          if (d) {
+            const nm = (DRONES.tiers[d.tier] && DRONES.tiers[d.tier].name) || "drone";
+            drag = { kind: "fleet", fi, name: nm, card, sx: x, sy: y, moved: false };
+          }
+        }
       }
       if (drag) { drag.touch = !!isTouch; drag.scroller = scroller; }
     };
@@ -1390,6 +1562,7 @@ Object.assign(GAME, {
       drag.moved = true;
       // prevent accidental scroll (touch) / text selection (mouse) during drag
       if (evt && evt.cancelable) evt.preventDefault();
+      if (drag.kind === "fleet") this._flDragging = true;
 
       ghost.textContent = drag.name;
       ghost.style.display = "block";
@@ -1399,6 +1572,12 @@ Object.assign(GAME, {
       clearOver();
       const under = elUnder(x, y);
       if (!under) return;
+      if (drag.kind === "fleet") {
+        const sec = under.closest && under.closest(".ftSection[data-drop]");
+        if (sec) sec.classList.add("ddOver");
+        if (drag.card) drag.card.classList.add("flDragging");
+        return;
+      }
       if (drag.kind === "inv" || drag.kind === "slot" || drag.kind === "dslot" || drag.kind === "bslot") {
         const dropSlot = under.closest && under.closest(".ghSlot.loSlot");
         if (dropSlot) { dropSlot.classList.add("ddOver"); return; }
@@ -1427,11 +1606,19 @@ Object.assign(GAME, {
       const { kind, moved } = drag;
       ghost.style.display = "none";
       clearOver();
+      if (drag.card) drag.card.classList.remove("flDragging");
+      this._flDragging = false;
 
       if (moved) {
         const under = elUnder(x, y);
         if (under) {
-          if (kind === "inv") {
+          if (kind === "fleet") {
+            const sec = under.closest && under.closest(".ftSection[data-drop]");
+            if (sec && this.fleetDropRole) {
+              this.fleetDropRole(drag.fi, sec.dataset.drop);
+              this.renderFleetPanel();
+            }
+          } else if (kind === "inv") {
             // Drop inventory item onto a slot → equip
             const dropSlot = under.closest && under.closest(".ghSlot.loSlot");
             if (dropSlot && dropSlot.dataset.slot != null) {
@@ -1469,9 +1656,15 @@ Object.assign(GAME, {
               if (targetSi !== drag.si) {
                 const ship = this.state.ships.find(sh => sh.id === drag.shipId);
                 if (ship) {
-                  const tmp = ship.slots[targetSi];
-                  ship.slots[targetSi] = ship.slots[drag.si];
-                  ship.slots[drag.si] = tmp;
+                  const hull = CONFIG.hulls[ship.hullKey];
+                  const a = ship.slots[drag.si], b = ship.slots[targetSi];
+                  if ((a && !this.itemFitsSlot(a, targetSi, hull)) || (b && !this.itemFitsSlot(b, drag.si, hull))) {
+                    toast("guns stay up, systems stay down"); sfx("warn");
+                  } else {
+                    const tmp = ship.slots[targetSi];
+                    ship.slots[targetSi] = ship.slots[drag.si];
+                    ship.slots[drag.si] = tmp;
+                  }
                   sfx("grab"); this.renderLoadoutPanel();
                 }
               }
@@ -1542,8 +1735,10 @@ Object.assign(GAME, {
       const el = document.elementFromPoint(e.clientX, e.clientY);
       const tile = el && el.closest && el.closest(".ghTile");
       const slot = el && el.closest && el.closest(".ghSlot.loSlot");
+      const flCard = el && el.closest && el.closest(".flCard[data-drag]");
       if ((tile && (tile.dataset.inv != null || tile.dataset.cargoIdx != null)) ||
-          (slot && (slot.dataset.slot != null || slot.dataset.dslot != null))) {
+          (slot && (slot.dataset.slot != null || slot.dataset.dslot != null)) ||
+          (flCard && !(el.closest && el.closest("button,[data-act]")))) {
         e.preventDefault();
       }
       processDragStart(e.clientX, e.clientY);
@@ -2276,13 +2471,13 @@ Object.assign(GAME, {
     const thrX0 = 10 + engW + 4;   // after engine glyph chip
     // ── Station action row (DOCK / FUEL / WARP) when near a berth ──────────
     const stY = 96 * k;
+    const cluster = (typeof ForgeHUD !== "undefined" && ForgeHUD.bottomCluster)
+      ? ForgeHUD.bottomCluster() : null;
     // ── Bottom: tools left · quest left · radio right ──────────────────────
     return {
       dock:    { x: 12,  y: stY, w: 72, h: 26 },
       fuel:    { x: 90,  y: stY, w: 68, h: 26 },
       warp:    { x: 164, y: stY, w: 68, h: 26 },
-      // Ship identity (short) sits right of thrust pills
-      shipName: { x: thrX0 + (thrW + thrG) * 4 + 6, y: shipY, w: 88, h: thrH },
       // Engine icon + thrust % on one row
       thrustIcon: { x: 10, y: shipY, w: engW, h: thrH },
       thrust25:  { x: thrX0,                     y: shipY, w: thrW, h: thrH },
@@ -2291,19 +2486,16 @@ Object.assign(GAME, {
       thrust100: { x: thrX0 + (thrW + thrG) * 3, y: shipY, w: thrW, h: thrH },
       // Mute below SEC badge (SEC draws at ~y 170*k)
       mute:    { x: W - 48 * k, y: 196 * k, w: 36 * k, h: 22 * k },
-      // Tools sit in a horizontal row UNDER the weapon/skill button row
-      // (ForgeHUD.skillRowRect, bottom-anchored at H - 158k) — was a vertical
-      // stack up the bottom-left corner.
-      survey:  { x: 12,  y: H - 106 * k, w: 84, h: 24 },
-      scan:    { x: 104, y: H - 106 * k, w: 84, h: 24 },
+      hail:    { x: W - 48 * k, y: 196 * k + 26 * k, w: 36 * k, h: 22 * k },
+      // Bottom-left cluster from ForgeHUD: quest → 2×4 modules → SURVEY|SCAN
+      survey:  cluster ? cluster.survey : { x: 12, y: H - 38, w: 84, h: 26 },
+      scan:    cluster ? cluster.scan   : { x: 102, y: H - 38, w: 84, h: 26 },
       // MAP has no button of its own: the mini-map dish IS the button (it draws
       // a ◈ badge on its lower-right rim). Saves a slot in the tool row.
       map: (typeof ForgeHUD !== "undefined" && ForgeHUD.minimapRect)
         ? ForgeHUD.minimapRect()
         : { x: W - 102 * k, y: 74 * k, w: 88 * k, h: 88 * k },
-      // Quest tracker above SURVEY/SCAN/MAP so progress + wing banter sit under
-      // the ship vitals band and clear of the bottom-left tools (was H-52).
-      quest:   { x: 10, y: H - 218, w: 168, h: 40 },
+      quest:   cluster ? cluster.quest : { x: 12, y: H - 180, w: 168, h: 40 },
       // Radio: x/w only — height is short/long from state (game/radio.js)
       radio:   { x: W - 186, w: 176 },
     };
@@ -2318,6 +2510,8 @@ Object.assign(GAME, {
     const hit = r => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h;
     if (hit(gb.map)) { input.mapToggle = true; return true; }
     if (hit(gb.mute)) { this.toggleMute(); return true; }
+    if (gb.hail && hit(gb.hail) && this.toggleHail) { this.toggleHail(); return true; }
+    if (this.hitHailTalk && this.hitHailTalk(x, y)) return true;
     if (this.hitRadioHUD && this.hitRadioHUD(x, y)) return true;
     // Contact queue first — select active target without moving
     if (this.hitScanList) {
@@ -2335,6 +2529,11 @@ Object.assign(GAME, {
     if (hit(gb.thrust50))  { this.setThrustPower(0.50); return true; }
     if (hit(gb.thrust75))  { this.setThrustPower(0.75); return true; }
     if (hit(gb.thrust100)) { this.setThrustPower(1.00); return true; }
+    const nearSt = this.nearestStationInfo && this.nearestStationInfo();
+    const landCloser = !!(s.nearLandKey && (!nearSt || !nearSt.station
+      || (s._nearLandDist != null && s._nearLandDist < (nearSt.dist || 1e9) - 40)));
+    const showLand = !!(s.nearLandKey && !s.atStation && !s.docked && (!s.stationUI || landCloser));
+    if (showLand && hit(gb.dock)) { input.landEdge = true; input.closeMenu = true; return true; }
     if (s.stationUI || s.atStation || s.docked) {
       if (hit(gb.dock)) {
         if (s.atStation || s.docked) input.dock = true;
@@ -2349,6 +2548,8 @@ Object.assign(GAME, {
     } else if (s.atOutpost && hit(gb.dock)) { input.dock = true; return true; }
     else if (s.nearPlanetName && hit(gb.dock)) { input.landEdge = true; input.closeMenu = true; return true; }
     if (ForgeHUD.skillTap(x, y) >= 0) return true;
+    // Empty fitted cells swallow the tap; cells past this hull's rack do not.
+    if (ForgeHUD.hitSkillPad && ForgeHUD.hitSkillPad(x, y)) return true;
     // WARP on the same stationUI row as DOCK/FUEL
     const near = this.nearestStationInfo();
     const actionR = (CONFIG.stationActionR != null) ? CONFIG.stationActionR : 200;
@@ -2374,6 +2575,7 @@ Object.assign(GAME, {
   },
   openWarpOverlay() {
     const s = this.state; if (s.warpOverlay) return;
+    if ((s.scrambledT || 0) > 0) { toast("warp scrambled — kill the disruptor", "#ff6b6b", 1.8); sfx("warn"); return; }
     s.warpOverlay = true; s.vx = s.vy = 0;
     ForgeWorld.openWarpUI((station) => { toast("⌘ warped to " + station.name); this._afterWarp(); });
   },
@@ -2393,8 +2595,7 @@ Object.assign(GAME, {
     const sk = ForgeEquipment.getSkillState();
     const w = this.activeWeaponItem(), near = this.nearestStationInfo();
     const mods = s._nebMods || { inNebula: false, color: null };
-    // One skill-button descriptor per slot (nulls skipped by the HUD). Weapons take
-    // their cooldown from the game-side weapon clock; skill modules from ForgeEquipment.
+    // One descriptor per fitted rack slot. HUD draws only hullEquipSlots cells.
     const skills = sk.map((x, i) => {
       const it = x.item;
       if (!it) return { item: null };
@@ -2420,6 +2621,11 @@ Object.assign(GAME, {
       stationDist: near.dist,
       stationUI: !!(s.stationUI || s.atStation || s.docked),
       skills: skills,
+      skillSlots: this.hullEquipSlots ? this.hullEquipSlots() : (skills.length || 0),
+      weaponSlots: this.hullWeaponSlots ? this.hullWeaponSlots() : 2,
+      systemSlots: this.hullSystemSlots ? this.hullSystemSlots() : 1,
+      buffs: s.buffs || null,
+      brownout: !!(s.brownout || (this.isBrownout && this.isBrownout())),
       toasts: toasts,
       inNebula: mods.inNebula, nebulaColor: mods.color,
       flash: { hull: s.flash / CONFIG.flashT, shield: s.shieldFlash || 0 },
@@ -2463,21 +2669,30 @@ Object.assign(GAME, {
     const questMarkNear = !!(aq && aq.nearObj && (aq.action === "special_scout" || aq.action === "special_end")
       && aq.phase === "escort" && !aq.scanning);
     const questScanning = !!(aq && aq.scanning);
+    const siteScan = this._siteScanHud && this._siteScanHud();
+    const siteReady = !!(siteScan && siteScan.mode === "ready");
+    const siteScanning = !!(siteScan && siteScan.mode === "scanning");
     const listN = (s.scanList && s.scanList.length) || 0;
     const outOfRange = (s._outOfRange || 0) > 0;
-    const onCd = (s.scanPulseCd || 0) > 0 && !s.scanPulse && !questMarkNear && !questScanning;
+    const onCd = (s.scanPulseCd || 0) > 0 && !s.scanPulse && !questMarkNear && !questScanning
+      && !siteReady && !siteScanning;
     // Always keep the word SCAN readable — never replace the label with a bare
     // contact count (that used to render as just "8" on the small button).
     let scanOn = false, scanCol = "#ff8a3c", scanLabel = "⊕ SCAN";
     if (outOfRange) {
       scanLabel = "TOO FAR"; scanCol = "#ff5050";
-    } else if (s.scanPulse) {
-      scanOn = true; scanCol = "#0d1017";
-      scanLabel = "SCAN " + Math.round((s.scanPulse.t / s.scanPulse.dur) * 100) + "%";
     } else if (questScanning) {
       scanOn = true; scanCol = "#0d1017";
       const hold = (aq && aq.scanHold) || 3;
       scanLabel = "SCAN " + Math.round(Math.min(1, (aq.scanT || 0) / hold) * 100) + "%";
+    } else if (siteScanning) {
+      scanOn = true; scanCol = "#0d1017";
+      scanLabel = "SCAN " + Math.round((siteScan.frac || 0) * 100) + "%";
+    } else if (siteReady) {
+      scanOn = true; scanCol = "#0d1017"; scanLabel = "⊕ CACHE";
+    } else if (s.scanPulse) {
+      scanOn = true; scanCol = "#0d1017";
+      scanLabel = "SCAN " + Math.round((s.scanPulse.t / s.scanPulse.dur) * 100) + "%";
     } else if (onCd) {
       scanLabel = "SCAN " + Math.ceil(s.scanPulseCd) + "s"; scanCol = "#8a5a3a";
     } else if (questMarkNear) {
@@ -2488,7 +2703,7 @@ Object.assign(GAME, {
     }
     btn(gb.scan, scanLabel, scanOn && !outOfRange, scanCol);
     // Small contact-count badge when the queue is populated (doesn't eat the label)
-    if (listN > 0 && !outOfRange && !s.scanPulse && !questScanning && !onCd) {
+    if (listN > 0 && !outOfRange && !s.scanPulse && !questScanning && !siteScanning && !onCd) {
       const bx = gb.scan.x + gb.scan.w - 2, by = gb.scan.y + 2;
       g.fillStyle = "#ff8a3c";
       g.beginPath(); g.arc(bx, by, 7, 0, TAU); g.fill();
@@ -2509,7 +2724,7 @@ Object.assign(GAME, {
       g.beginPath(); g.roundRect(gb.scan.x, gb.scan.y, gb.scan.w, gb.scan.h, 8); g.fill();
     }
     // Quest mark ready — soft orange glow on the SCAN button
-    if (questMarkNear && !outOfRange && ((s.t * 4) | 0) % 2 === 0) {
+    if ((questMarkNear || siteReady) && !outOfRange && ((s.t * 4) | 0) % 2 === 0) {
       g.fillStyle = "rgba(255,138,60,0.18)";
       g.beginPath(); g.roundRect(gb.scan.x, gb.scan.y, gb.scan.w, gb.scan.h, 8); g.fill();
     }
@@ -2521,17 +2736,35 @@ Object.assign(GAME, {
     g.textBaseline = "middle";
     g.fillStyle = s.audioMuted ? "#7f8ea6" : "#8fd0ff";
     g.fillText(s.audioMuted ? "🔇" : "🔊", mu.x + mu.w / 2, mu.y + mu.h / 2 + 1);
+    const hu = gb.hail;
+    if (hu) {
+      g.fillStyle = "rgba(20,29,43,0.9)";
+      g.strokeStyle = s.hailMode ? "#57e6ff" : "#333f50"; g.lineWidth = s.hailMode ? 1.6 : 1;
+      g.beginPath(); g.roundRect(hu.x, hu.y, hu.w, hu.h, 6); g.fill(); g.stroke();
+      g.font = `${Math.max(8, hu.h * 0.42) | 0}px monospace`; g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillStyle = s.hailMode ? "#57e6ff" : "#ff9a3c";
+      g.fillText(s.hailMode ? "HAIL" : "ATK", hu.x + hu.w / 2, hu.y + hu.h / 2 + 1);
+    }
     g.textAlign = "left"; g.textBaseline = "alphabetic";
     // Station actions — DOCK / FUEL / WARP share stationUI (same range as warp).
     // DOCK only latches when inside dockR (atStation); button still shows with WARP.
-    if (s.stationUI || s.atStation || s.docked) {
-      btn(gb.dock, "◈ DOCK", !!(s.atStation || s.docked), "#0d1017");
-      btn(gb.fuel, "⛽ FUEL", false, "#7bd88f");
-    } else if (s.atOutpost) btn(gb.dock, "◈ DOCK", true, "#0d1017");
-    else if (s.nearPlanetName) btn(gb.dock, "◈ LAND", true, "#0d1017");
-    // Ship strip: engine glyph + thrust pills + short hull chip (one row)
+    {
+      const nearSt2 = this.nearestStationInfo && this.nearestStationInfo();
+      const landCloser2 = !!(s.nearLandKey && (!nearSt2 || !nearSt2.station
+        || (s._nearLandDist != null && s._nearLandDist < (nearSt2.dist || 1e9) - 40)));
+      const showLand2 = !!(s.nearLandKey && !s.atStation && !s.docked && (!s.stationUI || landCloser2));
+      const landName = s.nearPlanetName ? String(s.nearPlanetName).toUpperCase() : "LAND";
+      const landLbl = landName.length <= 8 ? "◈ " + landName : "◈ LAND";
+      if (showLand2) btn(gb.dock, landLbl, true, "#0d1017");
+      else if (s.stationUI || s.atStation || s.docked) {
+        btn(gb.dock, "◈ DOCK", !!(s.atStation || s.docked), "#0d1017");
+        btn(gb.fuel, "⛽ FUEL", false, "#7bd88f");
+      } else if (s.atOutpost) btn(gb.dock, "◈ DOCK", true, "#0d1017");
+      else if (s.nearPlanetName) btn(gb.dock, landLbl, true, "#0d1017");
+    }
+    // Ship strip: engine glyph + thrust pills (hull name is not shown in flight)
     // Rocket = toggle hold-thrust ↔ tap-to-fly (lit when tap-fly is armed)
-    const sh = this.activeShip && this.activeShip();
     const ic = gb.thrustIcon;
     if (ic) {
       const tapOn = !!s.tapFly;
@@ -2553,16 +2786,11 @@ Object.assign(GAME, {
     btn(gb.thrust50,  "50",  tp === 0.50, tp === 0.50 ? "#0d1017" : "#9aa7b8");
     btn(gb.thrust75,  "75",  tp === 0.75, tp === 0.75 ? "#0d1017" : "#9aa7b8");
     btn(gb.thrust100, "100", tp === 1.00, tp === 1.00 ? "#0d1017" : "#9aa7b8");
-    const sn = gb.shipName;
-    if (sn && sh) {
-      g.fillStyle = "rgba(13,16,23,0.88)";
-      g.strokeStyle = "#3a6a8a"; g.lineWidth = 1;
-      g.beginPath(); g.roundRect(sn.x, sn.y, sn.w, sn.h, 5); g.fill(); g.stroke();
-      g.fillStyle = "#8fd0ff";
-      g.font = "bold 8px monospace"; g.textAlign = "left"; g.textBaseline = "middle";
-      const hull = (sh.hullKey || "ship").toUpperCase();
-      g.fillText("⬡ " + hull, sn.x + 5, sn.y + sn.h / 2);
-      g.textBaseline = "alphabetic";
+    if ((s.scrambledT || 0) > 0) {
+      g.fillStyle = "rgba(40,8,8,0.82)"; g.strokeStyle = "#ff6b6b"; g.lineWidth = 1.2;
+      g.beginPath(); g.roundRect(12, 100, 148, 22, 6); g.fill(); g.stroke();
+      g.fillStyle = "#ff8a8a"; g.font = "bold 10px monospace"; g.textAlign = "center";
+      g.fillText("SCRAMBLED — NO WARP", 86, 115); g.textAlign = "left";
     }
     // Weapon range ring — drawn in world space so player can see their effective reach
     if (!s.atStation && !s.atOutpost && !s.docked) this.drawWeaponRangeRing(g);

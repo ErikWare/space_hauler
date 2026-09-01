@@ -18,6 +18,15 @@
 // out on leave. Alien-derelict sentinels are the heaviest hull (nox elite →
 // carrier) renamed + retinted — there is no fourth species in the engine.
 const SITE_TYPE_ORDER = ["asteroid_cluster", "shipwreck", "alien_derelict"];
+const SITE_RESPAWN = {
+  delayS: 150,          // seconds after a clear (or claimed cache) before the body re-arms
+  delayStepS: 35,       // extra wait per wave
+  maxWaves: 6,          // after this, the site stays dead — no infinite farm
+  extraGuards: 1,       // +N hulls per wave
+  guardCap: 12,
+  hpStep: 0.45,         // × (1 + wave * hpStep) on guard pools
+  dmgStep: 0.28,
+};
 
 const SITE_DEFS = {
   asteroid_cluster: {
@@ -26,26 +35,27 @@ const SITE_DEFS = {
                 "asteroid_chunk_4", "asteroid_chunk_5", "asteroid_chunk_6"],
     pieceW: [300, 240, 170, 260, 250, 140],
     tumble: true,             // loose rocks spin; wreck/derelict pieces hang dead
-    // Heavy body packs — no more lone pickets. Scan the site to unlock the cache.
-    guards: [3, 5], guardFaction: "nox", guardTier: "normal",
-    hpMult: 1.35, lootN: [2, 4],
+    // Heavy body packs — no more lone pickets. Clear the garrison, confirm the
+    // sector is empty, then SCAN to pop a towable cache chest.
+    guards: [4, 6], guardFaction: "nox", guardTier: "rare",
+    hpMult: 1.55, lootN: [2, 4],
   },
   shipwreck: {
     label: "shipwreck", glyph: "✕", col: "#8a5f4a", mapCol: "#d08a5e",
     pieceKeys: ["wreck_bow", "wreck_hull", "wreck_stern", "wreck_debris"],
     pieceW: [330, 330, 320, 290],
     tumble: false,
-    guards: [4, 6], guardFaction: "nox", guardTier: "rare",
-    hpMult: 1.55, lootN: [3, 5],
+    guards: [5, 7], guardFaction: "nox", guardTier: "unique",
+    hpMult: 1.8, lootN: [3, 5],
   },
   alien_derelict: {
     label: "alien derelict", glyph: "✦", col: "#7a6a9e", mapCol: "#c084ff",
     pieceKeys: ["alien_body", "alien_wing", "alien_glyph", "alien_conduit"],
     pieceW: [520, 380, 170, 200],
     tumble: false,
-    guards: [3, 5], guardFaction: "nox", guardTier: "elite",
+    guards: [4, 6], guardFaction: "nox", guardTier: "elite",
     guardName: "Ancient Sentinel", guardColor: "#c084ff",
-    hpMult: 1.85, lootN: [4, 6],
+    hpMult: 2.15, lootN: [4, 6],
   },
 };
 
@@ -198,11 +208,16 @@ Object.assign(GAME, {
     // launch homing torpedoes). Resource clusters spawn none. Co-located with the
     // centrepiece (pieces[0], at the anchor) so the chunk shields the platform.
     site.emplacement = this._makeEmplacement(site);
-    // SCAN the heavy body to unlock a loot cache (not free on discover)
+    // SCAN the cleared body to pop a towable cache chest (not free on discover)
     site.lootScanned = false;
+    site.chestClaimed = false;
     site.scanArmed = false;
     site.scanT = 0;
     site.scanHold = 3.2;
+    site.clearWave = 0;
+    site.respawnIn = null;
+    site.guardHpMult = def.hpMult || 1;
+    site.baseGuardN = site.guardRecs.length;
   },
 
   // Build the stationary weapon platform for a site, or null if its theme is
@@ -260,14 +275,14 @@ Object.assign(GAME, {
       else if (i > 2 && tier === "unique") tier = "rare";
       else if (i > 0 && tier === "rare" && i % 2 === 1) tier = "normal";
       const ship = ForgeFaction.generateAlienShip(def.guardFaction, tier,
-        { rng: rnd, x: t.x, y: t.y, groupId: t.id, isLeader: i === 0, orbitRadius: t.r + 150 });
+        { rng: rnd, x: t.x, y: t.y, groupId: t.id, isLeader: i === 0, orbitRadius: t.r + 150, danger: dl });
       if (def.guardName) {
         ship.name = def.guardName + (t.guardRecs.length > 1 ? " " + (i + 1) : "");
         ship.color = def.guardColor;
       }
       applyDangerToShip(ship, dl);   // scale full pools first, then the saved frac
-      // Theme HP bump — heavy bodies hit harder to clear
-      const hm = def.hpMult || 1;
+      // Theme HP bump — heavy bodies hit harder to clear (and harder still on respawn waves)
+      const hm = t.guardHpMult || def.hpMult || 1;
       if (hm !== 1 && ship.hp) {
         ship.hp.shieldMax = Math.round(ship.hp.shieldMax * hm);
         ship.hp.armorMax = Math.round(ship.hp.armorMax * hm);
@@ -279,9 +294,16 @@ Object.assign(GAME, {
       const a = i / t.guardRecs.length * TAU + 0.4;
       ship.x = t.x + Math.cos(a) * (t.r + 130); ship.y = t.y + Math.sin(a) * (t.r + 130);
       ship.hp.shield *= rec.frac; ship.hp.armor *= rec.frac; ship.hp.hull *= rec.frac;
+      const dm = t.guardDmgMult || 1;
+      if (dm !== 1 && ship.weaponDmg) ship.weaponDmg = Math.round(ship.weaponDmg * dm * 10) / 10;
       ship._siteId = t.id; ship._guardIdx = i;
+      ship.retreatHull = Math.max(0.08, 0.14 - 0.015 * (t.clearWave || 0));
       s.aliens.push(ship); t._ships.push(ship);
-      if (t.provoked) ForgeFaction.activateGroup(ship, s.aliens);
+    }
+    const near = s && this.dist(s.x, s.y, t.x, t.y) < (t.r || 200) + 850;
+    if (t.provoked || near) {
+      t.provoked = true;
+      if (t._ships[0]) ForgeFaction.activateGroup(t._ships[0], s.aliens);
     }
   },
   _streamSiteGuardsOut(t) {
@@ -313,7 +335,7 @@ Object.assign(GAME, {
         const fort = t.emplacement && !t.emplacement.destroyed;
         const msg = def.glyph + " " + def.label + " sighted — " +
           this.regionLabel(this.regionGet(t.regionId)) + (fort ? " · FORTIFIED" : "") +
-          (t.lootScanned ? "" : " · SCAN to unlock cache");
+          (t.lootScanned ? "" : " · clear garrison, SCAN when sector empty");
         if (this.critNotify) this.critNotify(msg, fort ? "#ff9a3c" : (def.mapCol || "#c8a96e"), "local");
         else toast(msg, fort ? "#ff9a3c" : def.mapCol);
       }
@@ -340,17 +362,23 @@ Object.assign(GAME, {
       }
       if (!t.streamed && d < streamR) this._streamSiteGuardsIn(t);
       else if (t.streamed && d > streamR + 1500) this._streamSiteGuardsOut(t);
-      if (t.streamed && !t.provoked) {
-        // provoked the moment any defender takes damage or wakes — then the
-        // whole garrison turns (they share groupId = site id)
-        for (const ship of t._ships)
-          if (ship.hp.hull < ship.hp.hullMax || ship.aggro) {
-            t.provoked = true;
-            ForgeFaction.activateGroup(ship, s.aliens);
-            break;
-          }
+      if (t.streamed && t._ships && t._ships.length) {
+        const engageR = (t.r || 200) + 850;
+        if (!t.provoked && d < engageR) {
+          t.provoked = true;
+          ForgeFaction.activateGroup(t._ships[0], s.aliens);
+        }
+        if (!t.provoked) {
+          for (const ship of t._ships)
+            if (ship.hp.hull < ship.hp.hullMax || ship.aggro) {
+              t.provoked = true;
+              ForgeFaction.activateGroup(ship, s.aliens);
+              break;
+            }
+        }
       }
       if (t.emplacement && !t.emplacement.destroyed) this._updateEmplacements(t, dt, d);
+      this._tickSiteRespawn(t, dt);
     }
   },
 
@@ -845,25 +873,147 @@ Object.assign(GAME, {
     g.textAlign = "left"; g.restore();
   },
 
-  // ---- SCAN a heavy body to unlock its loot cache ---------------------------
-  // SCAN button arms this when the player is on a discovered, unscanned site.
-  trySiteScan() {
+  // After a clear (and after a claimed cache), the body re-arms. Each wave is
+  // denser and tankier so farming the same wreck gets worse, then stops.
+  _tickSiteRespawn(t, dt) {
+    if (!t) return;
     const s = this.state;
-    if (!s || s.docked || s.dead) return false;
+    const wave = t.clearWave | 0;
+    if (wave >= SITE_RESPAWN.maxWaves) { t.respawnIn = null; return; }
+    if (t.scanArmed) { t.respawnIn = null; return; }
+    if (!this.siteGarrisonClear(t)) { t.respawnIn = null; return; }
+    if (t.lootScanned && !t.chestClaimed) { t.respawnIn = null; return; }
+    if (t.respawnIn == null)
+      t.respawnIn = SITE_RESPAWN.delayS + wave * SITE_RESPAWN.delayStepS;
+    t.respawnIn -= dt;
+    if (t.respawnIn <= 0) this._respawnSiteDefense(t);
+  },
+  _respawnSiteDefense(t) {
+    const s = this.state;
+    if (!t) return;
+    const def = SITE_DEFS[t.type] || {};
+    const wave = (t.clearWave | 0) + 1;
+    t.clearWave = wave;
+    t.respawnIn = null;
+    t.lootScanned = false;
+    t.chestClaimed = false;
+    t.scanArmed = false;
+    t.scanT = 0;
+    t.provoked = false;
+    if (s && s.junk) {
+      for (let i = s.junk.length - 1; i >= 0; i--) {
+        const j = s.junk[i];
+        if (j && j.active && j.siteChest && j.siteId === t.id) {
+          if (this.consumeJunk) this.consumeJunk(i);
+          else j.active = false;
+        }
+      }
+    }
+    const baseN = t.baseGuardN || (def.guards && def.guards[0]) || 4;
+    const n = Math.min(SITE_RESPAWN.guardCap, baseN + wave * SITE_RESPAWN.extraGuards);
+    t.guardRecs = [];
+    for (let i = 0; i < n; i++) t.guardRecs.push({ frac: 1, alive: true });
+    t.guardHpMult = (def.hpMult || 1) * (1 + wave * SITE_RESPAWN.hpStep);
+    t.guardDmgMult = 1 + wave * SITE_RESPAWN.dmgStep;
+    if (t.emplacement) {
+      const fresh = this._makeEmplacement(t);
+      if (fresh) {
+        const m = 1 + wave * SITE_RESPAWN.hpStep;
+        fresh.hp.hullMax = Math.round(fresh.hp.hullMax * m);
+        fresh.hp.armorMax = Math.round(fresh.hp.armorMax * m);
+        fresh.hp.hull = fresh.hp.hullMax;
+        fresh.hp.armor = fresh.hp.armorMax;
+        fresh.destroyed = false;
+        t.emplacement = fresh;
+      }
+    }
+    if (t.streamed) {
+      this._streamSiteGuardsOut(t);
+      this._streamSiteGuardsIn(t);
+    }
+    const defL = (SITE_DEFS[t.type] && SITE_DEFS[t.type].label) || "heavy body";
+    if (typeof toast === "function")
+      toast("⚠ " + defL + " re-arming — wave " + wave, "#ff9a3c", 2.2);
+    if (this.critNotify)
+      this.critNotify("The " + defL + " is waking up again. Harder this time.", "#ff9a3c", "local");
+  },
+
+  // ---- SCAN a cleared heavy body → towable cache chest ----------------------
+  // Loop: kill the garrison (and emplacement), SCAN until the sector returns
+  // empty, then hold SCAN on the body. A crate pops that you tractor to a
+  // station or outpost; deposit rolls derelict-grade salvage scaled by danger.
+  _syncSiteGuardRecs(t) {
+    if (!t || !t.streamed || !t._ships) return;
+    for (const ship of t._ships) {
+      const rec = t.guardRecs[ship._guardIdx];
+      if (!rec) continue;
+      rec.frac = Math.max(0, ship.hp.hull / Math.max(1, ship.hp.hullMax));
+      rec.alive = ship.hp.hull > 0 && ship.state !== "DEAD";
+    }
+  },
+  siteGarrisonClear(t) {
+    if (!t) return false;
+    this._syncSiteGuardRecs(t);
+    if (t.emplacement && !t.emplacement.destroyed) return false;
+    if (t.streamed && t._ships && t._ships.length)
+      return t._ships.every(sh => !sh || sh.state === "DEAD" || (sh.hp && sh.hp.hull <= 0));
+    return !(t.guardRecs || []).some(r => r.alive);
+  },
+  siteRegionEmpty(t) {
+    if (!t || typeof this.regionHostiles !== "function") return true;
+    const region = this.regionGet(t.regionId);
+    const hostiles = this.regionHostiles(region) || [];
+    for (const ent of hostiles) {
+      if (!ent) continue;
+      if (ent.kind === "enemyBase" && ent.destroyed) continue;
+      if (ent.state === "DEAD") continue;
+      if (ent.hp && ent.hp.hull <= 0) continue;
+      return false;
+    }
+    return true;
+  },
+  siteChestReady(t) {
+    return !!(t && t.discovered && !t.lootScanned && this.siteGarrisonClear(t) && this.siteRegionEmpty(t));
+  },
+  _nearUnscannedSite() {
+    const s = this.state;
+    if (!s || !s.sites) return null;
     let best = null, bd = 1e9;
     const reach = (this.activeScanRange && this.activeScanRange() * 0.5) || 700;
-    for (const t of (s.sites || [])) {
+    for (const t of s.sites) {
       if (!t.discovered || t.lootScanned) continue;
       const d = this.dist(s.x, s.y, t.x, t.y);
       const maxD = (t.r || 120) + reach;
       if (d < maxD && d < bd) { bd = d; best = t; }
     }
+    return best;
+  },
+  _siteScanHud() {
+    const s = this.state;
+    if (!s || s.docked || s.dead) return null;
+    const t = this._nearUnscannedSite();
+    if (!t) return null;
+    if (t.scanArmed) {
+      const hold = t.scanHold || 3.2;
+      return { mode: "scanning", frac: Math.min(1, (t.scanT || 0) / hold) };
+    }
+    if (this.siteChestReady(t)) return { mode: "ready" };
+    return null;
+  },
+
+  trySiteScan() {
+    const s = this.state;
+    if (!s || s.docked || s.dead) return false;
+    const best = this._nearUnscannedSite();
     if (!best) return false;
     if (best.scanArmed) {
       if (this.critNotify)
         this.critNotify("Already sweeping the body — hold position.", "#ffb45e", "local");
       return true;
     }
+    // Live garrison / leftover hostiles: do NOT consume the SCAN button.
+    // Combat scan (scanNearestEnemy) needs to list those ships so drones can hunt.
+    if (!this.siteGarrisonClear(best) || !this.siteRegionEmpty(best)) return false;
     best.scanArmed = true;
     best.scanT = 0;
     if (this.beginActiveScanPulse) this.beginActiveScanPulse(true);
@@ -879,6 +1029,13 @@ Object.assign(GAME, {
     const hold = t.scanHold || 3.2;
     const reach = (t.r || 120) + ((this.activeScanRange && this.activeScanRange() * 0.55) || 750);
     if (t.scanArmed) {
+      if (!this.siteGarrisonClear(t) || !this.siteRegionEmpty(t)) {
+        t.scanArmed = false;
+        t.scanT = 0;
+        if (this.critNotify)
+          this.critNotify("Scan aborted — hostiles in the sector.", "#ff8a8a", "local");
+        return;
+      }
       if (d <= reach * 1.15) {
         t.scanT = Math.min(hold, (t.scanT || 0) + dt);
         if (t.scanT >= hold) this._finishSiteScan(t);
@@ -890,81 +1047,94 @@ Object.assign(GAME, {
       }
     }
   },
+  // Derelict encounter is 4–7 Rare/Unique at ilvl 6. Site chests match that
+  // in mid-sec and scale: high-sec a bit below, null-sec a bit above.
+  _siteChestRollSpec(dangerLevel) {
+    const dl = clamp(Math.round(dangerLevel || 1), 1, 9);
+    return {
+      nMin: dl <= 3 ? 4 : dl <= 6 ? 4 : 6,
+      nMax: dl <= 3 ? 5 : dl <= 6 ? 7 : 8,
+      uniqueP: dl <= 3 ? 0.22 : dl <= 6 ? 0.35 : 0.55,
+      eliteP: dl >= 7 ? 0.18 : 0,
+      ilvl: dl <= 3 ? 5 : dl <= 6 ? 6 : Math.min(9, 7 + (dl - 7)),
+      dl,
+    };
+  },
+  _spawnSiteChest(t, pos) {
+    const s = this.state;
+    if (!t || !s) return null;
+    const existing = (s.junk || []).find(j => j && j.active && j.siteChest && j.siteId === t.id);
+    if (existing) return existing;
+    const a = 0.9;
+    const off = (t.r || 120) * 0.55;
+    const j = {
+      key: "junk_crate", r: 18,
+      x: pos && typeof pos.x === "number" ? pos.x : t.x + Math.cos(a) * off,
+      y: pos && typeof pos.y === "number" ? pos.y : t.y + Math.sin(a) * off,
+      vx: 0, vy: 0, rot: 0.2, spinV: 0.18,
+      zone: null, fieldId: null, active: true,
+      siteChest: true, siteId: t.id,
+      dangerLevel: t.dangerLevel || getDangerLevel(t.x, t.y),
+    };
+    this._spawnJunk(j);
+    t.chestClaimed = false;
+    return j;
+  },
   _finishSiteScan(t) {
     const s = this.state;
     if (!t || t.lootScanned) return;
     t.lootScanned = true;
     t.scanArmed = false;
     t.scanT = 0;
+    t.chestClaimed = false;
     const def = SITE_DEFS[t.type] || {};
-    const nRange = def.lootN || [2, 4];
-    const n = nRange[0] + ((rnd() * (nRange[1] - nRange[0] + 1)) | 0);
-    const dl = t.dangerLevel || getDangerLevel(t.x, t.y);
-    // Loot cache box at the anchor + scatter of recoverable orbs
-    if (!s.siteLoot) s.siteLoot = [];
-    s.siteLoot.push({
-      id: "loot_" + t.id, siteId: t.id,
-      x: t.x, y: t.y, r: 28,
-      opened: false, n, dangerLevel: dl,
-      t: 0,
-    });
-    // Immediate visible orbs so the player sees the payout land
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + rnd() * 0.4;
-      const dist = 40 + rnd() * 50;
-      const lx = t.x + Math.cos(a) * dist, ly = t.y + Math.sin(a) * dist;
-      if (rnd() < 0.45) {
-        // ore chunk
-        const oreType = (CONFIG.rings && CONFIG.rings[(rnd() * CONFIG.rings.length) | 0]) || { type: "copper", col: "#c8d4e0" };
-        s.loot.push({
-          x: lx, y: ly, vx: (rnd() - 0.5) * 20, vy: (rnd() - 0.5) * 20,
-          ore: oreType.type, t: 0, _siteLoot: t.id,
-        });
-      } else {
-        // gear
-        try {
-          const bases = ["laser", "cannon", "missile", "shield_extender", "armor_plate", "fuel_cell"];
-          const base = bases[(rnd() * bases.length) | 0];
-          const tier = rollDangerTier ? rollDangerTier(dl, rnd) : "normal";
-          const item = ForgeItemSystem.generateItem(base, tier, { ilvl: Math.max(1, dl), rng: rnd });
-          s.loot.push({
-            x: lx, y: ly, vx: (rnd() - 0.5) * 20, vy: (rnd() - 0.5) * 20,
-            item, t: 0, _siteLoot: t.id,
-          });
-        } catch (e) {
-          s.loot.push({
-            x: lx, y: ly, vx: 0, vy: 0,
-            credits: 40 + ((rnd() * 80 * dl) | 0), t: 0, _siteLoot: t.id,
-          });
-        }
-      }
-    }
+    this._spawnSiteChest(t);
     if (typeof sfx === "function") sfx("sell");
     if (typeof burst === "function") burst(t.x, t.y, "#ffd24a", 18);
-    if (this.critNotify)
-      this.critNotify("Cache unlocked — " + n + " containers at the " + (def.label || "site") + ".", "#ffd24a", "local");
-    else if (typeof toast === "function")
-      toast("★ CACHE UNLOCKED — " + n + " containers", "#ffd24a", 2.8);
+    const msg = "Cache ejected — tractor the chest to a station or outpost.";
+    if (this.critNotify) this.critNotify(msg, "#ffd24a", "local");
+    else if (typeof toast === "function") toast("★ " + msg, "#ffd24a", 2.8);
+    if (this.radioSay)
+      this.radioSay("local", "Local net — cache crate off the " + (def.label || "body") + ". Tow it home.", "#ffd24a");
   },
-  // World draw: glowing cache marker on scanned sites until looted dry
+  // Banked at a station/outpost: derelict-grade salvage into inventory.
+  openSiteChest(j) {
+    const s = this.state;
+    if (!s || !j) return 0;
+    const spec = this._siteChestRollSpec(j.dangerLevel);
+    const n = spec.nMin + ((rnd() * (spec.nMax - spec.nMin + 1)) | 0);
+    let pushed = 0;
+    for (let i = 0; i < n; i++) {
+      const r = ForgeItemSystem.rollTier("junk_crate", { rng: rnd });
+      if (!r.baseType) continue;
+      const tier = rnd() < spec.eliteP ? "elite" : rnd() < spec.uniqueP ? "unique" : "rare";
+      const item = ForgeItemSystem.generateItem(r.baseType, tier, { ilvl: spec.ilvl, rng: rnd });
+      s.inventory.push(item);
+      if (this.onContractItem) this.onContractItem(item);
+      pushed++;
+    }
+    const site = this.siteById(j.siteId);
+    if (site) site.chestClaimed = true;
+    if (typeof toast === "function")
+      toast("★ CACHE OPENED — " + pushed + " salvage pieces", "#ffd24a", 2.8);
+    return pushed;
+  },
+  // World draw: glowing crate until the player tows it off
   drawSiteLoot(g) {
     if (HEADLESS) return;
     const s = this.state;
-    if (!s.sites) return;
+    if (!s.junk) return;
     const z = s.cam.zoom;
-    for (const t of s.sites) {
-      if (!t.discovered || !t.lootScanned) continue;
-      // Soft beacon at site center while any site-tagged loot remains nearby
-      const has = (s.loot || []).some(L => L._siteLoot === t.id);
-      if (!has) continue;
-      const p = this.SF(t.x, t.y);
+    for (const j of s.junk) {
+      if (!j || !j.active || !j.siteChest) continue;
+      const p = this.SF(j.x, j.y);
       const pulse = 0.5 + 0.5 * Math.sin((s.t || 0) * 3.2);
-      g.strokeStyle = `rgba(255,210,74,${0.35 + 0.4 * pulse})`;
+      g.strokeStyle = `rgba(255,210,74,${0.4 + 0.45 * pulse})`;
       g.lineWidth = 2;
-      g.beginPath(); g.arc(p.x, p.y, Math.max(12, 18 * z) + 4 * pulse, 0, TAU); g.stroke();
+      g.beginPath(); g.arc(p.x, p.y, Math.max(14, (j.r || 18) * 2.2 * z) + 4 * pulse, 0, TAU); g.stroke();
       g.font = `bold ${Math.max(8, 9 * z) | 0}px monospace`;
       g.textAlign = "center"; g.fillStyle = "#ffd27a";
-      g.fillText("★ CACHE", p.x, p.y - Math.max(16, 20 * z));
+      g.fillText("★ TOW CACHE", p.x, p.y - Math.max(18, 22 * z));
       g.textAlign = "left";
     }
   },
@@ -1011,7 +1181,7 @@ Object.assign(GAME, {
         const themed = t.pieces.filter(p => !p.scatter), scatter = t.pieces.filter(p => p.scatter);
         check(themed.length >= 3 && themed.length <= 5, t.id + " has " + themed.length + " theme pieces");
         check(scatter.length >= 2 && scatter.length <= 4, t.id + " has " + scatter.length + " scatter pieces");
-        check(t.guardRecs.length >= 3 && t.guardRecs.length <= 6, t.id + " has " + t.guardRecs.length + " defenders");
+        check(t.guardRecs.length >= 3 && t.guardRecs.length <= 8, t.id + " has " + t.guardRecs.length + " defenders");
         for (const p of themed) check(def.pieceKeys.includes(p.key), t.id + " off-theme piece '" + p.key + "'");
       }
 
@@ -1068,7 +1238,7 @@ Object.assign(GAME, {
       check(dArmed > dPlain + 0.5,
         "fortification must skew to dangerous wedges (armed avg danger " +
         dArmed.toFixed(2) + " vs plain " + dPlain.toFixed(2) + ")");
-      check(!armed.some(t => (t.dangerLevel || 1) <= 1), "the safest wedge must never fortify");
+      check(!armed.some(t => (t.dangerLevel || 1) <= 1), "danger-1 space must never fortify");
 
       // clay art: valid key, both looks per weapon in play, and stable across inits
       check(armed.every(t => /^emp_(laser|missile)_[ab]$/.test(t.emplacement.art)),
@@ -1168,21 +1338,27 @@ Object.assign(GAME, {
       const rest = this.siteById(vst.id).emplacement;
       check(Math.abs(rest.hp.hull - ve.hp.hullMax * 0.5) < 1 && rest.hp.armor === 0, "emplacement damage must survive a save round-trip");
 
-      // 9. flank avoidance: an alien tagged with a chunk to route around has its
-      //    pursuit velocity deflected more than open dogfight steering alone.
-      const al = { x: 200, y: 0, vx: 0, vy: 0, angle: 0, state: "COMBAT", speed: 1,
-        orbitRadius: 0, preferredRange: 200, retreatHull: 0, _fireCd: 0, _fireCdMax: 1000,
-        _strafeT: 0, _orbitSign: 1, _rangePhase: 0, _jitter: 0,
+      // 9. flank avoidance: with thruster+glide banking, deflection builds over
+      //    a short burn — compare lateral drift with vs without an avoid chunk.
+      // Stay in APPROACH (huge orbit band) so we compare pursuit curves, not orbit entry.
+      const mkAl = (avoid) => ({
+        x: 200, y: 0, vx: 50, vy: 0, angle: 0, state: "APPROACH", speed: 1,
+        shipClass: "fighter", packRole: "fighter",
+        orbitRadius: 5000, preferredRange: 5000, retreatHull: 0, _fireCd: 0, _fireCdMax: 1000,
+        _strafeT: 0, _orbitSign: 1, _jitter: 0,
         hp: { shield: 0, shieldMax: 0, armor: 0, armorMax: 0, hull: 100, hullMax: 100 },
-        _avoid: [{ x: 300, y: 0, r: 120 }] };   // chunk dead ahead on the path to (1000,0)
-      ForgeFaction.updateAlienAI(al, { x: 1000, y: 0 }, [al], 1 / 60);
-      check(Math.abs(al.vy) > 1, "avoidance must deflect pursuit off the straight line");
-      const al2 = { x: 200, y: 0, vx: 0, vy: 0, angle: 0, state: "COMBAT", speed: 1,
-        orbitRadius: 0, preferredRange: 200, retreatHull: 0, _fireCd: 0, _fireCdMax: 1000,
-        _strafeT: 0, _orbitSign: 1, _rangePhase: 0, _jitter: 0,
-        hp: { shield: 0, shieldMax: 0, armor: 0, armorMax: 0, hull: 100, hullMax: 100 } };   // no _avoid
-      ForgeFaction.updateAlienAI(al2, { x: 1000, y: 0 }, [al2], 1 / 60);
-      check(Math.abs(al.vy) > Math.abs(al2.vy) + 0.5,
+        _avoid: avoid
+      });
+      const al = mkAl([{ x: 450, y: 0, r: 160 }]);
+      const al2 = mkAl(null);
+      const pl = { x: 2000, y: 0 };
+      for (let k = 0; k < 90; k++) {
+        ForgeFaction.updateAlienAI(al, pl, [al], 1 / 30);
+        ForgeFaction.updateAlienAI(al2, pl, [al2], 1 / 30);
+      }
+      check(al.state === "APPROACH" && al2.state === "APPROACH", "test ships must stay in APPROACH");
+      check(Math.abs(al.y) > 12, "avoidance must deflect pursuit off the straight line");
+      check(Math.abs(al.y) > Math.abs(al2.y) + 8,
         "avoidance must deflect more than open dogfight strafe");
 
       // 10. cover shakes pursuit: sight blocked AT RANGE for guardLoseSightT drops a
@@ -1203,6 +1379,104 @@ Object.assign(GAME, {
       sg.x = 300; sg.y = 0;   // blocked, but only 600 apart — too close to shake
       for (let k = 0; k < 4 * 60; k++) this._guardSightCheck(stubSite, gNear, 1 / 60);
       check(gNear.state === "COMBAT", "hugging a chunk at close range must not shake pursuit");
+
+      // 11. cache chest: garrison + empty sector gate SCAN; crate tows home
+      //     and banks derelict-grade salvage scaled by the wedge's danger
+      this.init();
+      const chs = this.state;
+      const ast = chs.sites.find(t => t.type === "asteroid_cluster") || chs.sites[0];
+      ast.discovered = true;
+      chs.x = ast.x; chs.y = ast.y; chs.vx = chs.vy = 0; chs.docked = false; chs.dead = false;
+      chs.aliens = []; chs.enemyBases = [];   // isolate the sector-empty gate
+      check(this.trySiteScan() === false, "guarded site must not eat combat SCAN");
+      check(!ast.scanArmed && !ast.lootScanned, "SCAN must not arm while the garrison lives");
+      const gShip = ForgeFaction.generateAlienShip("nox", "normal", { rng: rnd, x: ast.x + 40, y: ast.y });
+      gShip._siteId = ast.id;
+      chs.aliens = [gShip];
+      const n0 = (chs.scanList && chs.scanList.length) || 0;
+      this.scanNearestEnemy();
+      check((chs.scanList || []).some(c => c.id === gShip.id),
+        "combat SCAN must list live site guards so they can be targeted");
+      check(this.trySiteScan() === false, "combat scan must still not arm cache while guards live");
+      chs.aliens = [];
+      if (chs.scanList) chs.scanList = chs.scanList.filter(c => c.id !== gShip.id);
+      ast.guardRecs.forEach(r => { r.alive = false; r.frac = 0; });
+      if (ast.emplacement) ast.emplacement.destroyed = true;
+      const dummy = { id: "dummy_host", state: "COMBAT", hp: { hull: 10 }, x: ast.x, y: ast.y };
+      chs.aliens = [dummy];
+      this.trySiteScan();
+      check(!ast.scanArmed, "SCAN must refuse while the sector still has hostiles");
+      chs.aliens = [];
+      this.trySiteScan();
+      check(ast.scanArmed === true, "SCAN must arm on a cleared empty site");
+      ast.scanT = 99;
+      this._finishSiteScan(ast);
+      check(ast.lootScanned === true, "finish marks the site scanned");
+      const chest = chs.junk.find(j => j && j.active && j.siteChest && j.siteId === ast.id);
+      check(!!chest, "cleared SCAN must pop a towable cache chest");
+      check(!(chs.loot || []).some(L => L._siteLoot === ast.id), "cache must not dump free orbs");
+      const specMid = this._siteChestRollSpec(5);
+      check(specMid.nMin === 4 && specMid.nMax === 7 && specMid.ilvl === 6,
+        "mid-sec chest must match derelict 4–7 / ilvl 6");
+      const specLo = this._siteChestRollSpec(2), specHi = this._siteChestRollSpec(8);
+      check(specLo.nMax < specHi.nMin || specLo.uniqueP < specHi.uniqueP,
+        "null-sec chests must scale above high-sec");
+      const ji = chs.junk.indexOf(chest);
+      chs.tows = [{ arr: "junk", i: ji, dangerLevel: ast.dangerLevel || 5 }];
+      chs.inventory = [];
+      const got = this.depositTows();
+      check(got.mods >= 4, "chest deposit must roll a derelict-sized haul, got " + got.mods);
+      check(chs.inventory.length === got.mods, "chest items land in inventory");
+      check(chs.inventory.every(it => it.tier === "rare" || it.tier === "unique" || it.tier === "elite"),
+        "chest rolls rare+ (derelict floor)");
+      check(ast.chestClaimed === true, "deposit claims the chest");
+      check(!chs.junk.some(j => j && j.active && j.siteChest && j.siteId === ast.id),
+        "claimed chest leaves the world");
+
+      this.init();
+      const csv = this.state, cst = csv.sites[0];
+      cst.discovered = true; cst.lootScanned = true; cst.chestClaimed = false;
+      cst.guardRecs.forEach(r => { r.alive = false; r.frac = 0; });
+      this._spawnSiteChest(cst, { x: cst.x + 80, y: cst.y - 40 });
+      const blobC = JSON.parse(JSON.stringify(this.serializeGame()));
+      this.init(); this.applySaveData(blobC);
+      const rst = this.siteById(cst.id);
+      check(!!rst && rst.lootScanned && !rst.chestClaimed, "unclaimed cache flag must survive a save");
+      const rj = this.state.junk.find(j => j && j.active && j.siteChest && j.siteId === rst.id);
+      check(!!rj, "unclaimed chest must respawn on load");
+      check(Math.abs(rj.x - (cst.x + 80)) < 1 && Math.abs(rj.y - (cst.y - 40)) < 1,
+        "restored chest keeps its world position");
+
+      // 12. site re-arms after a claimed cache, harder each wave, then stops
+      this.init();
+      const rw = this.state;
+      const rsite = rw.sites.find(t => t.type === "asteroid_cluster") || rw.sites[0];
+      const n0g = rsite.guardRecs.length;
+      rsite.discovered = true;
+      rsite.guardRecs.forEach(r => { r.alive = false; r.frac = 0; });
+      if (rsite.emplacement) rsite.emplacement.destroyed = true;
+      rsite.lootScanned = true; rsite.chestClaimed = true;
+      rsite.respawnIn = 0.01;
+      this._tickSiteRespawn(rsite, 0.02);
+      check(rsite.clearWave === 1, "claimed cache should schedule a harder re-arm");
+      check(rsite.guardRecs.some(r => r.alive), "respawn must restore live guards");
+      check(rsite.guardRecs.length > n0g, "wave 1 must field more hulls than the first garrison");
+      check(rsite.lootScanned === false && rsite.chestClaimed === false, "respawn reopens the cache");
+      const hp1 = rsite.guardHpMult;
+      rsite.guardRecs.forEach(r => { r.alive = false; r.frac = 0; });
+      rsite.lootScanned = true; rsite.chestClaimed = true;
+      rsite.respawnIn = 0.01;
+      this._tickSiteRespawn(rsite, 0.02);
+      check(rsite.clearWave === 2, "second clear should bump the wave");
+      check(rsite.guardHpMult > hp1, "each wave must raise guard HP");
+      rsite.clearWave = SITE_RESPAWN.maxWaves;
+      rsite.guardRecs.forEach(r => { r.alive = false; r.frac = 0; });
+      rsite.lootScanned = true; rsite.chestClaimed = true;
+      rsite.respawnIn = 0.01;
+      const nCap = rsite.guardRecs.length;
+      this._tickSiteRespawn(rsite, 1);
+      check(rsite.clearWave === SITE_RESPAWN.maxWaves, "max waves must stop re-arming");
+      check(rsite.guardRecs.length === nCap, "exhausted site must not grow another pack");
 
       this.init();   // leave a clean world behind (the walk moved the ship)
     } catch (e) {

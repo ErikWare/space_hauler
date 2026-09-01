@@ -61,8 +61,23 @@ Object.assign(GAME, {
     for (const al of s.aliens) {
       if (al.state === "DEAD") continue;
       if (this.dist(s.x, s.y, al.x, al.y) > scan) continue;
+      // Prefer hardpoints on gunships/carriers until the hull is exposed.
+      const exposed = !(typeof ForgeFaction !== "undefined" && ForgeFaction.hullExposed)
+        || ForgeFaction.hullExposed(al);
+      if (!exposed && al.subsystems) {
+        if (typeof ForgeFaction !== "undefined" && ForgeFaction.syncSubsystems)
+          ForgeFaction.syncSubsystems(al);
+        for (const sub of al.subsystems) {
+          if (!sub || sub.dead || !sub.hp || sub.hp.hull <= 0) continue;
+          const sp = this.SF(sub.x, sub.y), sdd = Math.hypot(sp.x - sx, sp.y - sy);
+          const sr = Math.max(CONFIG.tapPickR * 1.1, (sub.r || 12) * z * 1.35);
+          if (sdd < sr && sdd < bd + sr) { bd = sdd; best = sub; }
+        }
+        continue; // hull not lockable yet
+      }
       const p = this.SF(al.x, al.y), dd = Math.hypot(p.x - sx, p.y - sy);
-      const r = (al.r || 15) * z, hitR = Math.max(CONFIG.tapPickR, r);
+      const sprW = this.enemySpriteW ? this.enemySpriteW(al.shipClass) : 3.5;
+      const r = (al.r || 15) * sprW * 0.45 * z, hitR = Math.max(CONFIG.tapPickR, r);
       if (dd < hitR && dd < bd + r) { bd = dd; best = al; }
     }
     for (const b of s.enemyBases) {
@@ -114,16 +129,29 @@ Object.assign(GAME, {
 
   resolveTap(sx, sy) {
     const s = this.state;
+    if (this.hitHailTalk && this.hitHailTalk(sx, sy)) return "hail";
     // docked at an owned outpost: tapping the platform stations a guard drone
     const op = this.pickOutpostAt(sx, sy);
     if (op && op.owner === "player") { this.buyOutpostDrone(op); return "outpost"; }
     if (!s.tows.length) {
+      if (s.hailMode && this.hailTarget) {
+        const named = this.pickHailShipAt && this.pickHailShipAt(sx, sy);
+        if (named) { this.hailTarget(named); return "hail"; }
+        const trH = this.pickTraderAt(sx, sy);
+        if (trH) { this.hailTarget(trH); return "hail"; }
+        const alH = this.pickAlienAt(sx, sy);
+        if (alH && alH.kind === "trader") { this.hailTarget(alH._trader || alH); return "hail"; }
+      }
+      const namedA = this.pickHailShipAt && this.pickHailShipAt(sx, sy);
+      if (namedA && s.hailMode) { this.hailTarget(namedA); return "hail"; }
       const al = this.pickAlienAt(sx, sy);
       if (al) { this.lockAlien(al); return "lock"; }
       const tr = this.pickTraderAt(sx, sy);
       if (tr) {
-        if (s.pirateTargetId === tr.id) { s.pirateTargetId = null; toast("piracy called off"); sfx("drop"); }
-        else { s.pirateTargetId = tr.id; toast("⚠ targeting trader — piracy!", "#ff9a3c"); sfx("warn"); }
+        if (s.pirateTargetId === tr.id && ForgeCombat.getLock().targetId === tr.id) {
+          s.pirateTargetId = null; ForgeCombat.clearLock();
+          toast("piracy called off"); sfx("drop");
+        } else this.lockTrader(tr);
         return "pirate";
       }
     }

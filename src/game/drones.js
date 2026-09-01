@@ -60,7 +60,7 @@ const DRONES = {
       // Armored = tank hull (high shield/hp). DPS is modest — assign TANK role to soak.
       loadout: [{ type: "weapon", name: "Drone Cannon", dmg: 5, amount: 0, fuelCost: 1.5, fireRate: 0.95 },
                 { type: "repair", name: "Nano Repair Rig", dmg: 0, amount: 7, fuelCost: 0.5, fireRate: 0.5 },
-                { type: "utility", name: "Shield Booster", dmg: 0, amount: 7, fuelCost: 0.4, fireRate: 0.5 }] },
+                { type: "remote", name: "Remote Shield", dmg: 0, amount: 9, fuelCost: 0.4, fireRate: 0.5, range: 420 }] },
   ],
   // per-tier drone colour — quality reads at a glance, in the menu AND in flight:
   // Basic = steel blue, Reinforced = teal (the fleet signature), Armored = purple.
@@ -158,15 +158,23 @@ Object.assign(GAME, {
   // valid trade targets even while UNCHARTED — following the convoy to an unknown
   // station is how the player discovers what's out there (discovery still happens
   // via the player's own proximity; the drone doesn't reveal the map for you).
-  tradeDestinations() {
+  tradeDestinations(fleetDrones) {
     const s = this.state, stations = ForgeWorld.getStations();
     const from = stations.find(st => st.id === s.dockStationId);
     if (!from) return [];
+    const drones = fleetDrones || [];
     return stations.filter(st => st.id !== from.id).map(st => {
       const dist = this.dist(from.pos.x, from.pos.y, st.pos.x, st.pos.y);
+      const payout = Math.max(1, Math.round(dist * DRONES.tradeCrPerUnit));
+      const lane = this.directedLane ? this.directedLane(from.id, st.id) : null;
+      const locked = this.tradeRouteLocked ? this.tradeRouteLocked(from.id, st.id) : false;
+      const score = (lane && this.scoreTradeFleet)
+        ? this.scoreTradeFleet(drones, lane, { playerCover: false }) : null;
       return { id: st.id, name: st.name, dist, discovered: !!st.discovered,
-        payout: Math.max(1, Math.round(dist * DRONES.tradeCrPerUnit)),
-        etaSec: Math.max(4, dist / DRONES.tradeSpeed) };
+        payout, etaSec: Math.max(4, dist / DRONES.tradeSpeed),
+        band: lane && lane.band, puzzle: lane && lane.puzzle, flavor: lane && lane.flavor,
+        hint: lane && lane.hint, clicks: lane && lane.clicks, attacks: lane && lane.marks && lane.marks.length,
+        locked, success: score ? score.pct : null, failTell: score && score.failTell };
     }).sort((a, b) => a.dist - b.dist);
   },
   // ---- convoy math (shared by solo dispatch + the convoy builder) ----
@@ -201,6 +209,8 @@ Object.assign(GAME, {
     d.departMs = now; d.arriveMs = now + travelTime * 1000;
     d.payout = opts.share; d.surviveP = opts.surviveP;
     d.convoyId = opts.convoyId || null; d.laneOffset = opts.laneOffset || 0;
+    if (opts.lane && this._stampLaneOnDrone) this._stampLaneOnDrone(d, opts.lane, { pct: opts.surviveP });
+    s._tutorConvoySent = true;
     return travelTime;
   },
 
@@ -219,9 +229,20 @@ Object.assign(GAME, {
     if (!from) return { ok: false, reason: "no origin station" };
     const to = destId != null ? stations.find(st => st.id === destId && st.id !== from.id) : null;
     if (!to) return { ok: false, reason: "bad destination" };
+    if (this.tradeRouteLocked && this.tradeRouteLocked(from.id, to.id)) {
+      toast("route locked — claim the arriving fleet first"); sfx("warn");
+      return { ok: false, reason: "route locked" };
+    }
     const perShip = this._tradePerShip(to);
-    const surviveP = this._convoySurvive(1, d.tier);
-    const travelTime = this._beginTradeRun(d, from, to, { share: perShip, surviveP });
+    const lane = this.directedLane ? this.directedLane(from.id, to.id) : null;
+    const score = (lane && this.scoreTradeFleet) ? this.scoreTradeFleet([d], lane, { playerCover: false }) : null;
+    const surviveP = score ? score.pct : this._convoySurvive(1, d.tier);
+    const convoyId = this._nextConvoyId++;
+    if (this.lockTradeRoute && !this.lockTradeRoute(from.id, to.id, convoyId)) {
+      toast("route locked — claim the arriving fleet first"); sfx("warn");
+      return { ok: false, reason: "route locked" };
+    }
+    const travelTime = this._beginTradeRun(d, from, to, { share: perShip, surviveP, convoyId, lane });
     this.reindexFormation(s);          // free the vacated escort slot
     toast(`⇪ ${DRONES.tiers[d.tier].name} → ${to.name} (${this._fmtEta(travelTime)}, +${perShip}cr · ${Math.round(surviveP * 100)}% safe)`, "#57e6ff"); sfx("buy");
     return { ok: true, toId: to.id, payout: perShip, etaSec: travelTime, surviveP };
@@ -242,18 +263,28 @@ Object.assign(GAME, {
     const from = stations.find(st => st.id === s.dockStationId);
     const to = destId != null ? stations.find(st => st.id === destId && st.id !== from.id) : null;
     if (!from || !to) return { ok: false, reason: "bad destination" };
+    if (this.tradeRouteLocked && this.tradeRouteLocked(from.id, to.id)) {
+      toast("route locked — one convoy per directed lane"); sfx("warn");
+      return { ok: false, reason: "route locked" };
+    }
     const n = drones.length, perShip = this._tradePerShip(to);
     const total = this._convoyTotal(perShip, n);
     const share = Math.round(total / n);
     const convoyId = this._nextConvoyId++;
+    if (this.lockTradeRoute && !this.lockTradeRoute(from.id, to.id, convoyId)) {
+      toast("route locked — one convoy per directed lane"); sfx("warn");
+      return { ok: false, reason: "route locked" };
+    }
+    const lane = this.directedLane ? this.directedLane(from.id, to.id) : null;
+    const score = (lane && this.scoreTradeFleet) ? this.scoreTradeFleet(drones, lane, { playerCover: false }) : null;
     let travelTime = 0;
     drones.forEach((d, i) => {
-      const surviveP = this._convoySurvive(n, d.tier);
+      const surviveP = score ? score.pct : this._convoySurvive(n, d.tier);
       const laneOffset = (i - (n - 1) / 2) * DRONES.laneSpacing;   // spread across the lane
-      travelTime = this._beginTradeRun(d, from, to, { share, surviveP, convoyId, laneOffset });
+      travelTime = this._beginTradeRun(d, from, to, { share, surviveP, convoyId, laneOffset, lane });
     });
     this.reindexFormation(s);
-    const pct = Math.round(this._convoySurvive(n, Math.max(...drones.map(d => d.tier))) * 100);
+    const pct = Math.round((score ? score.pct : this._convoySurvive(n, Math.max(...drones.map(d => d.tier)))) * 100);
     toast(`⇪ ${n}× convoy → ${to.name} (${this._fmtEta(travelTime)}, +${total}cr · ~${pct}% each)`, "#57e6ff"); sfx("buy");
     return { ok: true, toId: to.id, count: n, total, share, etaSec: travelTime };
   },

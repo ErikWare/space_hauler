@@ -17,18 +17,20 @@
 //   • Missile deals equal 5.0× on all three layers (ratio = "equal vs all")
 //     and is unlimited-ammo; its cost lever is low fuel + slow fire + AoE.
 //   • Skill repair modules cost fuel to fire (skill.fuel_cost).
-//   • drop_map is the PLAYER junk-haul pool.
+//   • drop_map is the PLAYER junk-haul pool (equal weight per listed base;
+//     rollTier coin-flips weapon vs module 50/50 when both classes exist).
 //     Bases with "faction" carry faction naming (prefix/suffix) automatically.
-//     Base weapons (laser/cannon/missile) remain in all pools; faction variants
-//     appear at lower weight so they feel like real finds.
+//   • Tier qualityLines: normal 0 / rare 1 / unique 2 / elite 3 rolls of
+//     1–15% on base stats (Perfect = 15%); specials are exact 0/1/2/3.
 const SPACE_HAULER_CATALOG = {
   "_meta": {
-    "version": 2,
+    "version": 3,
     "tiers": {
-      "normal": { "specials": [0, 0], "weight": 100, "valueMult": 1.0, "color": "#e8edf4" },
-      "rare":   { "specials": [1, 2], "weight": 34,  "valueMult": 1.8, "color": "#5c8cff" },
-      "unique": { "specials": [2, 3], "weight": 10,  "valueMult": 3.2, "color": "#ffd24a" },
-      "elite":  { "specials": [4, 5], "weight": 3,   "valueMult": 6.0, "color": "#ff7a3c" }
+      // specials = exact affix count; qualityLines = base-stat quality rolls (1–15%, Perfect=15)
+      "normal": { "specials": [0, 0], "qualityLines": 0, "weight": 100, "valueMult": 1.0, "color": "#e8edf4" },
+      "rare":   { "specials": [1, 1], "qualityLines": 1, "weight": 34,  "valueMult": 1.8, "color": "#5c8cff" },
+      "unique": { "specials": [2, 2], "qualityLines": 2, "weight": 10,  "valueMult": 3.2, "color": "#ffd24a" },
+      "elite":  { "specials": [3, 3], "qualityLines": 3, "weight": 3,   "valueMult": 6.0, "color": "#ff7a3c" }
     }
   },
   "bases": {
@@ -62,21 +64,145 @@ const SPACE_HAULER_CATALOG = {
       "affix_pool": ["armor_resist","armor_hp_pct","armor_hp"],
       "drop_from": ["junk_debris"] },
 
+    // skill_power = catalog BASE number that 1–15% quality rolls enhance (never affixes).
     "shield_regen_module": { "cat": "shield", "slot": "skill",
-      "names": ["Shield Repair", "Shield Pulse", "Regen Rig", "Shield Injector"],
-      "name": "Shield Repair",  "base_value": 90,
-      "stats": {},
-      "skill": { "skill_fn": "shield_regen", "cooldown_ms": 2000, "regen_amount": 220, "fuel_cost": 55 },
-      "affix_pool": ["skill_amount_pct","skill_cooldown_pct"],
+      "names": ["Shield Booster", "Shield Pulse", "Aegis Injector", "Barrier Pump"],
+      "name": "Shield Booster",  "base_value": 110,
+      "stats": { "skill_power": 280 },
+      "skill": { "skill_fn": "shield_regen", "cooldown_ms": 2400, "regen_amount": 280, "fuel_cost": 60 },
+      "affix_pool": ["skill_amount_pct","skill_cooldown_pct","shield_cap_pct","fuel_eff_pct"],
       "drop_from": ["junk_panel"] },
 
     "armor_repair_module": { "cat": "armor", "slot": "skill",
       "names": ["Armor Repair", "Patch Welder", "Hull Forge", "Armor Injector"],
-      "name": "Armor Repair",   "base_value": 100,
-      "stats": {},
-      "skill": { "skill_fn": "armor_repair", "cooldown_ms": 3000, "regen_amount": 90, "fuel_cost": 50 },
-      "affix_pool": ["skill_amount_pct","skill_cooldown_pct"],
+      "name": "Armor Repair",   "base_value": 115,
+      "stats": { "skill_power": 140 },
+      "skill": { "skill_fn": "armor_repair", "cooldown_ms": 2800, "regen_amount": 140, "fuel_cost": 55 },
+      "affix_pool": ["skill_amount_pct","skill_cooldown_pct","armor_hp","fuel_eff_pct"],
       "drop_from": ["junk_crate"] },
+
+    // Combat skill kit (Albion-style once-buffs / control)
+    "combat_hardener": { "cat": "shield", "slot": "skill",
+      "names": ["Reactive Hardener", "Resist Script", "Phase Shell", "Impact Veil"],
+      "name": "Reactive Hardener", "base_value": 130,
+      "stats": { "skill_power": 28, "skill_duration": 4 },
+      "skill": { "skill_fn": "reactive_hardener", "cooldown_ms": 10000, "duration_ms": 4000,
+                 "resist_pct": 28, "fuel_cost": 45, "once": true },
+      "affix_pool": ["skill_amount_pct","skill_cooldown_pct","shield_resist","armor_resist"],
+      "drop_from": ["junk_panel"] },
+
+    "burn_drive": { "cat": "propulsion", "slot": "skill",
+      "names": ["Burn Drive", "Afterburner", "Thrust Spike", "Escape Burn"],
+      "name": "Burn Drive", "base_value": 125,
+      "stats": { "skill_power": 60, "skill_duration": 2.8 },
+      "skill": { "skill_fn": "afterburner", "cooldown_ms": 9000, "duration_ms": 2800,
+                 "thrust_pct": 60, "fuel_cost": 55, "once": true },
+      "affix_pool": ["skill_amount_pct","skill_cooldown_pct","thrust_pct","fuel_eff_pct"],
+      "drop_from": ["junk_can"] },
+
+    "evade_boost": { "cat": "propulsion", "slot": "skill",
+      "names": ["Evade Boost", "Dodge Burst", "Sidestep Drive", "Jink Thruster"],
+      "name": "Evade Boost", "base_value": 120,
+      "stats": { "skill_power": 30, "skill_duration": 1.6 },
+      "skill": { "skill_fn": "evade_boost", "cooldown_ms": 7000, "duration_ms": 1600,
+                 "thrust_pct": 35, "dmg_reduce": 30, "kick": 240, "fuel_cost": 30, "once": true },
+      "affix_pool": ["skill_amount_pct","skill_cooldown_pct","thrust_pct","turn_pct"],
+      "drop_from": ["junk_can"] },
+
+    "stasis_web": { "cat": "utility", "slot": "skill",
+      "names": ["Stasis Web", "Drag Net", "Hold Field", "Snare Lattice"],
+      "name": "Stasis Web", "base_value": 140,
+      "stats": { "skill_power": 45, "skill_duration": 4.5 },
+      "skill": { "skill_fn": "stasis_web", "cooldown_ms": 8000, "duration_ms": 4500,
+                 "slow_pct": 45, "fuel_cost": 40, "once": true, "needs_lock": true },
+      "affix_pool": ["skill_amount_pct","skill_cooldown_pct","scan_range_pct","fuel_eff_pct"],
+      "drop_from": ["junk_crate"] },
+
+    "emp_bomb": { "cat": "weapons", "slot": "skill",
+      "names": ["EMP Bomb", "Concussion Charge", "Silence Warhead", "Pulse Canister"],
+      "name": "EMP Bomb", "base_value": 160,
+      "stats": { "skill_power": 3500 },
+      "skill": { "skill_fn": "emp_bomb", "cooldown_ms": 12000, "fuel_cost": 70, "once": true,
+                 "needs_lock": true, "charges": 2, "emp_ms": 3500, "aoe": 110, "proj_speed": 520 },
+      "affix_pool": ["skill_amount_pct","skill_cooldown_pct","aoe_radius_pct","fuel_eff_pct"],
+      "drop_from": ["junk_crate"] },
+
+    "heavy_torpedo": { "cat": "weapons", "slot": "skill",
+      "names": ["Heavy Torpedo", "Siege Torpedo", "Warp Torpedo", "Keelbreaker"],
+      "name": "Heavy Torpedo", "base_value": 175,
+      "stats": { "skill_power": 240 },
+      "skill": { "skill_fn": "heavy_torpedo", "cooldown_ms": 14000, "fuel_cost": 85, "once": true,
+                 "needs_lock": true, "charges": 2, "damage": 240, "proj_speed": 360 },
+      "affix_pool": ["skill_amount_pct","skill_cooldown_pct","damage_pct","fuel_eff_pct"],
+      "drop_from": ["junk_debris"] },
+
+    "cluster_bomb": { "cat": "weapons", "slot": "skill",
+      "names": ["Cluster Bomb", "AoE Warhead", "Swarm Charge", "Scatter Canister"],
+      "name": "Cluster Bomb", "base_value": 155,
+      "stats": { "skill_power": 100 },
+      "skill": { "skill_fn": "cluster_bomb", "cooldown_ms": 11000, "fuel_cost": 65, "once": true,
+                 "needs_lock": true, "damage": 100, "aoe": 300, "proj_speed": 450 },
+      "affix_pool": ["skill_amount_pct","skill_cooldown_pct","aoe_radius_pct","damage_pct"],
+      "drop_from": ["junk_can"] },
+
+    "target_painter": { "cat": "utility", "slot": "skill",
+      "names": ["Target Painter", "Lock Paint", "Sig Flare", "Tracking Dye"],
+      "name": "Target Painter", "base_value": 135,
+      "stats": { "skill_power": 18, "skill_duration": 6 },
+      "skill": { "skill_fn": "target_painter", "cooldown_ms": 9000, "duration_ms": 6000,
+                 "hit_bonus": 18, "fuel_cost": 35, "once": true },
+      "affix_pool": ["skill_amount_pct","skill_cooldown_pct","scan_range_pct","weapon_range_pct"],
+      "drop_from": ["junk_panel"] },
+
+    "overload_pulse": { "cat": "weapons", "slot": "skill",
+      "names": ["Overload Pulse", "Damage Script", "Weapon Overclock", "Heat Dump"],
+      "name": "Overload Pulse", "base_value": 145,
+      "stats": { "skill_power": 35, "skill_duration": 3.5 },
+      "skill": { "skill_fn": "overload_pulse", "cooldown_ms": 10000, "duration_ms": 3500,
+                 "damage_pct": 35, "fuel_cost": 50, "once": true },
+      "affix_pool": ["skill_amount_pct","skill_cooldown_pct","damage_pct","rof_pct"],
+      "drop_from": ["junk_can"] },
+
+    "shield_vampire": { "cat": "utility", "slot": "mid",
+      "names": ["Shield Vampire", "Barrier Leech", "Aegis Tap", "Veil Siphon"],
+      "name": "Shield Vampire", "base_value": 145,
+      "stats": { "skill_power": 40 },
+      "skill": { "skill_fn": "shield_vamp", "cooldown_ms": 7000, "drain_pct": 35, "fuel_cost": 40, "once": true, "needs_lock": true },
+      "affix_pool": ["skill_amount_pct","skill_cooldown_pct","shield_resist"],
+      "drop_from": ["junk_panel"] },
+
+    "armor_vampire": { "cat": "utility", "slot": "mid",
+      "names": ["Armor Vampire", "Plate Leech", "Shell Tap", "Temper Siphon"],
+      "name": "Armor Vampire", "base_value": 145,
+      "stats": { "skill_power": 40 },
+      "skill": { "skill_fn": "armor_vamp", "cooldown_ms": 7000, "drain_pct": 35, "fuel_cost": 40, "once": true, "needs_lock": true },
+      "affix_pool": ["skill_amount_pct","skill_cooldown_pct","armor_resist"],
+      "drop_from": ["junk_crate"] },
+
+    "point_defense": { "cat": "weapons", "slot": "high",
+      "names": ["Point Defense", "Flak Screen", "Interceptor Grid", "Burst Swatter"],
+      "name": "Point Defense", "base_value": 155,
+      "stats": { "damage_pct": 12 },
+      "skill": { "skill_fn": "point_defense", "cooldown_ms": 2500, "fuel_cost": 20 },
+      "affix_pool": ["damage_pct","rof_pct","aoe_radius_pct"],
+      "drop_from": ["junk_can"] },
+
+    "damage_control": { "cat": "hull", "slot": "low",
+      "names": ["Damage Control", "DC Rig", "Breach Tape", "Casualty Plate"],
+      "name": "Damage Control", "base_value": 130,
+      "stats": { "hull_resist": 8, "armor_hp": 15 },
+      "skill": { "skill_fn": "damage_control", "cooldown_ms": 12000, "duration_ms": 4000, "fuel_cost": 35, "once": true },
+      "affix_pool": ["hull_resist","armor_hp","hull_hp"],
+      "drop_from": ["junk_debris"] },
+
+    "energy_neut": { "cat": "utility", "slot": "skill",
+      "names": ["Energy Neutralizer", "Cap Drain", "Power Siphon", "Grid Leech"],
+      "name": "Energy Neutralizer", "base_value": 150,
+      "stats": { "skill_power": 50, "skill_duration": 5 },
+      "skill": { "skill_fn": "energy_neut", "cooldown_ms": 9000, "duration_ms": 5000,
+                 "drain_pct": 50, "fuel_cost": 45, "once": true, "needs_lock": true },
+      "affix_pool": ["skill_amount_pct","skill_cooldown_pct","fuel_eff_pct","scan_range_pct"],
+      "drop_from": ["junk_debris"] },
 
     // Utility / propulsion
     "tractor_range":   { "cat": "tractor", "slot": "mid",
@@ -92,6 +218,13 @@ const SPACE_HAULER_CATALOG = {
       "stats": { "tractor_slots_flat": 1 },
       "affix_pool": ["tractor_range_pct","tractor_str_pct"],
       "drop_from": ["junk_crate"] },
+
+    "command_link":    { "cat": "utility", "slot": "mid",
+      "names": ["Command Link", "Drone Radio", "Wing Control Array", "Fleet Comms Rig"],
+      "name": "Command Link", "base_value": 140,
+      "stats": { "radio_range_pct": 35 },
+      "affix_pool": ["radio_range_pct","scan_range_pct"],
+      "drop_from": ["junk_panel"] },
 
     "ore_scanner":     { "cat": "utility", "slot": "mid",
       "names": ["Survey Scanner", "Deep Scan Array", "Ore Sniffer", "Field Mapper"],
@@ -163,7 +296,7 @@ const SPACE_HAULER_CATALOG = {
     // Three canonical weapon archetypes — the game's DPS reference. Faction
     // variants below are tuned relative to these baselines.
     "laser":   { "cat": "weapons", "slot": "high", "name": "Laser",   "base_value": 140,
-      "stats": {},
+      "stats": { "damage_pct": 5, "weapon_range_pct": 5 },
       "weapon": { "type": "laser",   "dmgShield": 1.6, "dmgArmor": 0.6, "dmgHull": 1.0,
                   "range": 950, "fuelPerShot": 8, "aoe": 0, "ammo": null,
                   "fireRate_ms": 400,  "projSpeed": 1800, "color": "#4ad2ff" },
@@ -178,7 +311,7 @@ const SPACE_HAULER_CATALOG = {
       "drop_from": [] },
 
     "cannon":  { "cat": "weapons", "slot": "high", "name": "Cannon",  "base_value": 140,
-      "stats": {},
+      "stats": { "damage_pct": 5, "weapon_range_pct": 5 },
       "weapon": { "type": "cannon",  "dmgShield": 1.5, "dmgArmor": 4.0, "dmgHull": 2.5,
                   "range": 1250, "fuelPerShot": 5, "aoe": 0, "ammo": null,
                   "fireRate_ms": 1000, "projSpeed": 1300, "color": "#ffb040" },
@@ -193,7 +326,7 @@ const SPACE_HAULER_CATALOG = {
       "drop_from": [] },
 
     "missile": { "cat": "weapons", "slot": "high", "name": "Missile", "base_value": 150,
-      "stats": {},
+      "stats": { "damage_pct": 5, "weapon_range_pct": 5 },
       "weapon": { "type": "missile", "dmgShield": 5.0, "dmgArmor": 5.0, "dmgHull": 5.0,
                   "range": 1900, "fuelPerShot": 3, "aoe": 220, "ammo": null,
                   "fireRate_ms": 2200, "projSpeed": 520, "color": "#57d1c9" },
@@ -320,6 +453,7 @@ const SPACE_HAULER_CATALOG = {
     "damage_pct":        { "label": "+% Weapon Damage",         "unit": "pct",    "dir": 1,  "affects": "weaponDmg",    "path": null,           "step": 1,   "range": { "normal": [0,0], "rare": [8,18],  "unique": [15,30], "elite": [26,48] } },
     "rof_pct":           { "label": "+% Rate of Fire",          "unit": "pct",    "dir": 1,  "affects": "fireRate",     "path": null,           "step": 1,   "range": { "normal": [0,0], "rare": [6,14],  "unique": [12,24], "elite": [20,38] } },
     "scan_range_pct":    { "label": "+% Scanner Range",         "unit": "pct",    "dir": 1,  "affects": "scanRange",    "path": null,           "step": 1,   "range": { "normal": [0,0], "rare": [10,25], "unique": [20,40], "elite": [35,65] } },
+    "radio_range_pct":   { "label": "+% Drone Radio Range",     "unit": "pct",    "dir": 1,  "affects": "radioRange",   "path": null,           "step": 1,   "range": { "normal": [0,0], "rare": [12,22], "unique": [20,35], "elite": [30,50] } },
     "tractor_range_pct": { "label": "+% Tractor Range",         "unit": "pct",    "dir": 1,  "affects": "tractorRange", "path": "hauler",       "step": 1,   "range": { "normal": [0,0], "rare": [8,18],  "unique": [15,30], "elite": [26,45] } },
     "tractor_str_pct":   { "label": "+% Tractor Strength",      "unit": "pct",    "dir": 1,  "affects": "tractorStr",   "path": "hauler",       "step": 1,   "range": { "normal": [0,0], "rare": [6,14],  "unique": [12,24], "elite": [20,38] } },
     "tractor_slots_flat":{ "label": "+Tow Slots",              "unit": "flat",   "dir": 1,  "affects": "tractorSlots", "path": "hauler",       "step": 1,   "range": { "normal": [0,0], "rare": [0,1],   "unique": [1,1],   "elite": [1,2] } },
@@ -334,39 +468,40 @@ const SPACE_HAULER_CATALOG = {
     "skill_cooldown_pct":{ "label": "-% Skill Cooldown",        "unit": "pct",    "dir": -1, "affects": "skillCooldown","path": null,           "step": 1,   "range": { "normal": [0,0], "rare": [6,12],  "unique": [10,20], "elite": [16,28] } },
     "cargo_cap_pct":     { "label": "+% Cargo Capacity",        "unit": "pct",    "dir": 1,  "affects": "cargoMax",     "path": null,           "step": 1,   "range": { "normal": [0,0], "rare": [8,18],  "unique": [15,32], "elite": [28,50] } }
   },
-  // PLAYER junk-haul loot pools. Base weapons (laser/cannon/missile) at w:20
-  // each dominate every pool. Faction variants appear at w:4–7 — rare enough
-  // to feel like finds, common enough that players see them regularly.
-  // New modules slot into their thematic pools alongside existing ones.
+  // PLAYER junk-haul loot pools. Equal weight per base (weapons no longer dominate).
+  // Thematic pools still bias *which* modules appear where; within a pool each
+  // listed base is equally likely. New combat skills join these pools later.
   "drop_map": {
-    "junk_can":    [ {"base":"laser","w":20},{"base":"cannon","w":20},{"base":"missile","w":20},
-                     {"base":"krag_scatter_rig","w":6},{"base":"krag_siege_breaker","w":4},
-                     {"base":"vex_lancer","w":5},{"base":"vex_disruptor","w":4},
-                     {"base":"nox_tendril","w":5},{"base":"nox_spore_pod","w":4},
-                     {"base":"fuel_cell","w":10},{"base":"engine_booster","w":10},
-                     {"base":"fuel_regulator","w":10},{"base":"tractor_range","w":10},
-                     {"base":"thruster_web","w":7} ],
-    "junk_panel":  [ {"base":"laser","w":20},{"base":"cannon","w":20},{"base":"missile","w":20},
-                     {"base":"krag_scatter_rig","w":4},{"base":"krag_siege_breaker","w":3},
-                     {"base":"vex_lancer","w":7},{"base":"vex_disruptor","w":6},
-                     {"base":"nox_tendril","w":4},{"base":"nox_spore_pod","w":3},
-                     {"base":"shield_extender","w":14},{"base":"shield_hardener","w":13},
-                     {"base":"shield_regen_module","w":13},
-                     {"base":"reactive_web","w":8},{"base":"void_capacitor","w":6} ],
-    "junk_crate":  [ {"base":"laser","w":20},{"base":"cannon","w":20},{"base":"missile","w":20},
-                     {"base":"krag_scatter_rig","w":7},{"base":"krag_siege_breaker","w":6},
-                     {"base":"vex_lancer","w":4},{"base":"vex_disruptor","w":3},
-                     {"base":"nox_tendril","w":5},{"base":"nox_spore_pod","w":4},
-                     {"base":"armor_plate","w":14},{"base":"armor_repair_module","w":13},
-                     {"base":"tractor_slots","w":13},
-                     {"base":"ablative_plating","w":8} ],
-    "junk_debris": [ {"base":"laser","w":20},{"base":"cannon","w":20},{"base":"missile","w":20},
-                     {"base":"krag_scatter_rig","w":5},{"base":"krag_siege_breaker","w":4},
-                     {"base":"vex_lancer","w":4},{"base":"vex_disruptor","w":3},
-                     {"base":"nox_tendril","w":7},{"base":"nox_spore_pod","w":6},
-                     {"base":"armor_plate","w":13},{"base":"armor_coating","w":14},
-                     {"base":"solar_wing","w":13},
-                     {"base":"ablative_plating","w":7} ]
+    "junk_can":    [ "laser","cannon","missile",
+                     "krag_scatter_rig","krag_siege_breaker",
+                     "vex_lancer","vex_disruptor",
+                     "nox_tendril","nox_spore_pod",
+                     "fuel_cell","engine_booster",
+                     "fuel_regulator","tractor_range",
+                     "thruster_web","burn_drive","evade_boost",
+                     "cluster_bomb","overload_pulse","point_defense" ],
+    "junk_panel":  [ "laser","cannon","missile",
+                     "krag_scatter_rig","krag_siege_breaker",
+                     "vex_lancer","vex_disruptor",
+                     "nox_tendril","nox_spore_pod",
+                     "shield_extender","shield_hardener",
+                     "shield_regen_module","combat_hardener",
+                     "reactive_web","void_capacitor",
+                     "target_painter","shield_vampire","command_link" ],
+    "junk_crate":  [ "laser","cannon","missile",
+                     "krag_scatter_rig","krag_siege_breaker",
+                     "vex_lancer","vex_disruptor",
+                     "nox_tendril","nox_spore_pod",
+                     "armor_plate","armor_repair_module",
+                     "tractor_slots","stasis_web",
+                     "ablative_plating","emp_bomb","armor_vampire" ],
+    "junk_debris": [ "laser","cannon","missile",
+                     "krag_scatter_rig","krag_siege_breaker",
+                     "vex_lancer","vex_disruptor",
+                     "nox_tendril","nox_spore_pod",
+                     "armor_plate","armor_coating",
+                     "solar_wing","burn_drive",
+                     "ablative_plating","heavy_torpedo","energy_neut","damage_control" ]
   },
   "ore": {
     "ore_copper":   { "label": "Copper Ore",   "refined_value": 30,  "refine_time": 6,  "refine_cost": 6,  "yield": 1, "raw_sell_penalty": 0.35 },
@@ -375,7 +510,7 @@ const SPACE_HAULER_CATALOG = {
     "ore_platinum": { "label": "Platinum Ore", "refined_value": 600, "refine_time": 26, "refine_cost": 80, "yield": 1, "raw_sell_penalty": 0.35 }
   },
   "paths": {
-    "shield_tank": { "label": "Shield Tank", "color": "#4ad2ff", "attrs": ["shield_cap_pct","shield_regen","shield_regen_pct","shield_resist","shield_delay_pct"], "bases": ["shield_extender","shield_hardener","shield_regen_module","reactive_web","void_capacitor"] },
+    "shield_tank": { "label": "Shield Tank", "color": "#4ad2ff", "attrs": ["shield_cap_pct","shield_regen","shield_regen_pct","shield_resist","shield_delay_pct"], "bases": ["shield_extender","shield_hardener","shield_regen_module","combat_hardener","reactive_web","void_capacitor"] },
     "armor_tank":  { "label": "Armor Tank",  "color": "#ffb040", "attrs": ["armor_hp","armor_hp_pct","armor_resist","armor_repair"], "bases": ["armor_plate","armor_coating","armor_repair_module","ablative_plating"] },
     "hauler":      { "label": "Hauler",      "color": "#57d1c9", "attrs": ["tractor_range_pct","tractor_str_pct","tractor_slots_flat"], "bases": ["tractor_range","tractor_slots"] }
   }

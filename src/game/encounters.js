@@ -6,16 +6,31 @@
 // the salvage. Minimap icons overlay ForgeHUD's minimap (same geometry) so the
 // forge module stays untouched.
 const ENCOUNTERS = {
-  maxActive: 5, spawnEvery: 25,            // avg seconds between spawns
+  maxActive: 5,
+  spawnEveryFaction: 32,                   // quieter inside claimed nebulae
+  spawnEveryVoid: 16,                      // voids hunt you
   spawnMin: 650, spawnMax: 2200,           // spawn ring around the player
   triggerR: 450, stationClearR: 600,       // approach trigger / station keep-out
   lifeMin: 120, lifeMax: 180,              // seconds before an ignored event despawns
   markerR: 1500,                           // world-space marker visible range
-  types: [                                 // weighted spawn table
+  types: [                                 // color / label lookup (weights unused)
     { type: "pirate_ambush",   w: 0.40, drift: true,  col: "#ff5060" },
     { type: "faction_battle",  w: 0.25, drift: true,  col: "#b06cff" },
     { type: "derelict",        w: 0.20, drift: false, col: "#ffd24a" },
     { type: "distress_signal", w: 0.15, drift: false, col: "#ff9a3c" },
+  ],
+  // Claimed space: navy drama + salvage. Pirate voids: ambushes + wrecks.
+  typesFaction: [
+    { type: "faction_battle",  w: 0.32, drift: true,  col: "#b06cff" },
+    { type: "distress_signal", w: 0.26, drift: false, col: "#ff9a3c" },
+    { type: "derelict",        w: 0.24, drift: false, col: "#ffd24a" },
+    { type: "pirate_ambush",   w: 0.18, drift: true,  col: "#ff5060" },
+  ],
+  typesVoid: [
+    { type: "pirate_ambush",   w: 0.56, drift: true,  col: "#ff5060" },
+    { type: "derelict",        w: 0.22, drift: false, col: "#ffd24a" },
+    { type: "distress_signal", w: 0.14, drift: false, col: "#ff9a3c" },
+    { type: "faction_battle",  w: 0.08, drift: true,  col: "#b06cff" },
   ],
 };
 
@@ -27,7 +42,8 @@ const ENCOUNTERS = {
 // that strays into its picket line. A patrol nobody provokes stands down after
 // its 3-minute shift.
 const PATROLS = {
-  maxActive: 2, spawnEvery: 55,        // avg seconds between spawn rolls
+  maxActiveFaction: 3, spawnEveryFaction: 36,
+  maxActiveVoid: 0,                    // no navy pickets in pirate space
   spawnMin: 2500, spawnMax: 7000,      // candidate outposts this far from the ship
   stationClearR: 3000,                 // no patrol theater on station approaches
   orbitMin: 800, orbitMax: 1200,       // orbit radius around the outpost
@@ -51,18 +67,36 @@ Object.assign(GAME, {
       if (e.resolved || e.life <= 0) enc.splice(i, 1);
     }
     if (s.atStation || s.dead) return;
-    if (enc.length < ENCOUNTERS.maxActive && rnd() < dt / ENCOUNTERS.spawnEvery) this.spawnEncounter(s);
+    const every = this._encSpawnEvery(s.x, s.y);
+    if (enc.length < ENCOUNTERS.maxActive && rnd() < dt / every) this.spawnEncounter(s);
     for (const e of enc)
       if (!e.resolved && this.dist(s.x, s.y, e.x, e.y) < ENCOUNTERS.triggerR) this.triggerEncounter(e, s);
   },
 
+  _encSpaceKind(x, y) {
+    const f = (typeof claimFactionAt === "function") ? claimFactionAt(x, y) : null;
+    return (!f || f === "pirate") ? "void" : "faction";
+  },
+  _encSpawnEvery(x, y) {
+    const kind = this._encSpaceKind(x, y);
+    let every = kind === "void" ? ENCOUNTERS.spawnEveryVoid : ENCOUNTERS.spawnEveryFaction;
+    const dl = (typeof getDangerLevel === "function") ? getDangerLevel(x, y) : 3;
+    if (kind === "faction" && dl <= 2) every *= 1.35;   // dock approaches stay quieter
+    return every;
+  },
+  _encPickSpec(x, y, rng) {
+    rng = rng || rnd;
+    const table = this._encSpaceKind(x, y) === "void" ? ENCOUNTERS.typesVoid : ENCOUNTERS.typesFaction;
+    let roll = rng(), spec = table[0];
+    for (const t of table) { roll -= t.w; if (roll < 0) { spec = t; break; } }
+    return spec;
+  },
   // weighted type roll + a spawn point on the 650–2200 ring that is clear of
   // every station (a few placement attempts; a crowded sky just skips a beat)
   spawnEncounter(s) {
     s = s || this.state;
     if (s.encounters.length >= ENCOUNTERS.maxActive) return null;
-    let roll = rnd(), spec = ENCOUNTERS.types[0];
-    for (const t of ENCOUNTERS.types) { roll -= t.w; if (roll < 0) { spec = t; break; } }
+    const spec = this._encPickSpec(s.x, s.y, rnd);
     const stations = ForgeWorld.getStations();
     let x = 0, y = 0, placed = false;
     for (let tries = 0; tries < 8 && !placed; tries++) {
@@ -80,17 +114,41 @@ Object.assign(GAME, {
   },
 
   // spawn a squad at (x,y) already ALERT — flying into an encounter drags you
-  // in. Squad SIZE and STATS follow the wedge's sec rating: danger 1-3 fields
-  // 1-2 ships at half strength, danger 7-9 fields 3-6 ships at up to 3.5× hp.
+  // in. Squad SIZE and STATS follow local SEC (distance-to-station): danger 1-3
+  // fields 1-2 ships at half strength, danger 7-9 fields 3-6 ships at up to 3.5× hp.
   // generateGroup clamps followers to 2-4, so over-provision and keep `size`.
-  _encGroup(s, faction, x, y) {
+  _encGroup(s, faction, x, y, opts) {
+    opts = opts || {};
     const dl = getDangerLevel(x, y);
     const size = dangerGroupSize(dl, rnd);
-    const grp = ForgeFaction.generateGroup(faction, { x, y }, { rng: rnd, followerCount: clamp(size - 1, 2, 4), leaderTier: dl >= 3 ? undefined : "rare" });
+    const grp = ForgeFaction.generateGroup(faction, { x, y }, {
+      rng: rnd, followerCount: clamp(size - 1, 2, 4),
+      leaderTier: dl >= 3 ? undefined : "rare", danger: dl,
+    });
     const squad = [grp.leader, ...grp.followers].slice(0, Math.max(1, size));
     for (const a of squad) { applyDangerToShip(a, dl); s.aliens.push(a); }
-    ForgeFaction.activateGroup(grp.leader, squad);
+    if (opts.alert !== false) ForgeFaction.activateGroup(grp.leader, squad);
     return squad;
+  },
+  // Fleeing civilian for pirate ambush / distress — one-way to nearest station.
+  _encSpawnPrey(s, e, civKind) {
+    if (typeof this._spawnCivilian !== "function") return null;
+    const stations = ForgeWorld.getStations();
+    let nearest = stations[0], nd = Infinity;
+    for (let i = 0; i < stations.length; i++) {
+      const st = stations[i];
+      const d = Math.hypot(st.pos.x - e.x, st.pos.y - e.y);
+      if (d < nd) { nd = d; nearest = st; }
+    }
+    const route = nearest
+      ? { from: { id: "distress", x: e.x, y: e.y, kind: "space" },
+          to: { id: "st" + nearest.id, x: nearest.pos.x, y: nearest.pos.y, kind: "station" } }
+      : null;
+    const civ = this._spawnCivilian(civKind, { x: e.x, y: e.y }, {
+      distress: true, progress: 0, noEscorts: true, route,
+    });
+    if (civ) this._hydrateNpc(civ, true);
+    return civ;
   },
   // scatter a rolled salvage item near (x,y) as a loot orb (player.js updateLoot)
   _encLoot(s, x, y, item) {
@@ -105,31 +163,72 @@ Object.assign(GAME, {
     return ForgeItemSystem.generateItem(r.baseType, rnd() < 0.65 ? "rare" : "unique", { ilvl: 6, rng: rnd });
   },
 
+  // Combat-skill biased loot so fights teach the new hotbar kit.
+  _encSkillDrop(pool, tier, ilvl) {
+    const SKILL_BIAS = [
+      "emp_bomb", "stasis_web", "burn_drive", "evade_boost", "combat_hardener",
+      "shield_regen_module", "armor_repair_module", "cluster_bomb", "target_painter",
+      "overload_pulse", "energy_neut", "heavy_torpedo"
+    ];
+    const prefer = SKILL_BIAS.filter(b => ForgeItemSystem.DB && ForgeItemSystem.DB.bases[b]);
+    let baseType = null;
+    if (prefer.length && rnd() < 0.72) baseType = prefer[(rnd() * prefer.length) | 0];
+    else {
+      const r = ForgeItemSystem.rollTier(pool || "junk_crate", { rng: rnd });
+      baseType = r.baseType;
+    }
+    if (!baseType) return null;
+    return ForgeItemSystem.generateItem(baseType, tier, { ilvl: ilvl || 4, rng: rnd });
+  },
+
+  _encTeachTip(type, s) {
+    if (!s || s._encSkillTip) return;
+    s._encSkillTip = true;
+    const tips = {
+      pirate_ambush: "TIP — peel the skipjacks off the hauler, then the wrecker",
+      faction_battle: "TIP — Web holds runners · Neut hurts logi packs",
+      distress_signal: "TIP — kill the raiders before they hole the tug",
+    };
+    const tip = tips[type];
+    if (tip) toast(tip, "#8fd0ff", 3.5);
+  },
+
   triggerEncounter(e, s) {
     s = s || this.state;
     if (e.resolved) return;
     e.resolved = true;
-    if (e.type === "pirate_ambush") {          // Nox are the pirate faction
-      this._encGroup(s, "nox", e.x, e.y);
-      toast("⚠ PIRATE AMBUSH", "#ff5060"); sfx("warn");
-    } else if (e.type === "faction_battle") {  // two squads on top of each other
-      this._encGroup(s, "vex", e.x, e.y);
-      this._encGroup(s, "krag", e.x + 200, e.y);
+    const voided = this._encSpaceKind(e.x, e.y) === "void";
+    const dl = getDangerLevel(e.x, e.y);
+    if (e.type === "pirate_ambush") {
+      const prey = this._encSpawnPrey(s, e, rnd() < 0.6 ? "hauler" : "trader");
+      const squad = this._encGroup(s, "pirate", e.x + 90, e.y, { alert: false });
+      if (prey) for (const al of squad) { al._raidTraderId = prey.id; al._raidCd = 0; }
+      toast(voided ? "⚠ PIRATE AMBUSH — convoy under fire" : "⚠ PIRATE AMBUSH — save the hauler", "#ff5060");
+      sfx("warn");
+      this._encTeachTip(e.type, s);
+    } else if (e.type === "faction_battle") {  // local navy vs a rival
+      const here = (typeof spawnFactionAt === "function") ? spawnFactionAt(e.x, e.y) : "vex";
+      const rivals = (CONFIG.factions || ["vex", "krag", "nox"]).filter(f => f !== here);
+      const other = rivals.length ? rivals[(rnd() * rivals.length) | 0] : "krag";
+      this._encGroup(s, here, e.x, e.y);
+      this._encGroup(s, other, e.x + 200, e.y);
       toast("⚔ FACTION BATTLE", "#b06cff"); sfx("warn");
+      this._encTeachTip(e.type, s);
     } else if (e.type === "derelict") {        // 4–7 high-tier salvage, no fight
-      const n = 4 + (rnd() * 4 | 0);
-      for (let i = 0; i < n; i++) this._encLoot(s, e.x, e.y, this._encRareDrop());
-      toast("◈ DERELICT — salvage adrift", "#ffd24a"); sfx("grab");
-    } else if (e.type === "distress_signal") { // hostiles + a small loot drop
-      this._encGroup(s, "krag", e.x, e.y);
-      const dl = getDangerLevel(e.x, e.y);
-      const n = 2 + (rnd() * 2 | 0);
-      for (let i = 0; i < n; i++) {   // loot tier follows the wedge's danger table
-        const roll = ForgeItemSystem.rollTier("junk_crate", { rng: rnd });
-        if (roll.baseType)
-          this._encLoot(s, e.x, e.y, ForgeItemSystem.generateItem(roll.baseType, rollDangerTier(dl, rnd), { ilvl: 3, rng: rnd }));
+      const n = 4 + (rnd() * 4 | 0) + (voided ? 1 : 0);
+      for (let i = 0; i < n; i++) {
+        const it = (i === 0)
+          ? this._encSkillDrop("junk_crate", rnd() < 0.5 ? "unique" : "rare", Math.max(6, dl + 2))
+          : this._encRareDrop();
+        if (it) this._encLoot(s, e.x, e.y, it);
       }
-      toast("DISTRESS SIGNAL RESOLVED", "#ff9a3c"); sfx("warn");
+      toast(voided ? "◈ DERELICT — void salvage" : "◈ DERELICT — salvage adrift", "#ffd24a"); sfx("grab");
+    } else if (e.type === "distress_signal") {
+      const civ = this._encSpawnPrey(s, e, rnd() < 0.55 ? "tug" : "hauler");
+      const squad = this._encGroup(s, "pirate", e.x + 90, e.y, { alert: false });
+      if (civ) for (const al of squad) { al._raidTraderId = civ.id; al._raidCd = 0; }
+      toast("◈ DISTRESS — civilian under fire, save the tug", "#ff9a3c"); sfx("warn");
+      this._encTeachTip(e.type, s);
     }
   },
 
@@ -164,8 +263,12 @@ Object.assign(GAME, {
       if (engage) { p.engaged = true; ForgeFaction.activateGroup(p.ships[0], s.aliens); }
     }
     // spawn roll — needs a free wing, open space, and a faction outpost nearby
-    if (s.dead || s.atStation || s.patrols.length >= PATROLS.maxActive) return;
-    if (rnd() >= dt / PATROLS.spawnEvery) return;
+    const space = this._encSpaceKind(s.x, s.y);
+    const maxP = space === "void" ? (PATROLS.maxActiveVoid || 0) : (PATROLS.maxActiveFaction || 3);
+    if (s.dead || s.atStation || s.patrols.length >= maxP) return;
+    if (space === "void") return;
+    const every = PATROLS.spawnEveryFaction || 36;
+    if (rnd() >= dt / every) return;
     for (const st of ForgeWorld.getStations())
       if (this.dist(s.x, s.y, st.pos.x, st.pos.y) < PATROLS.stationClearR) return;
     const cands = (s.outposts || []).filter(o => {
@@ -179,9 +282,9 @@ Object.assign(GAME, {
     s = s || this.state;
     const r = PATROLS.orbitMin + rnd() * (PATROLS.orbitMax - PATROLS.orbitMin);
     const angle = rnd() * TAU;
-    const dl = o.dangerLevel || getDangerLevel(o.x, o.y);   // stats scale with the wedge
+    const dl = o.dangerLevel || getDangerLevel(o.x, o.y);   // stats scale with local SEC
     const grp = ForgeFaction.generateGroup(o.owner, { x: o.x + Math.cos(angle) * r, y: o.y + Math.sin(angle) * r },
-      { rng: rnd, followerCount: 1 + (rnd() * 2 | 0), leaderTier: dl >= 3 ? undefined : "rare" });   // 2–3 ships
+      { rng: rnd, followerCount: 1 + (rnd() * 2 | 0), leaderTier: dl >= 3 ? undefined : "rare", danger: dl });   // 2–3 ships
     const ships = [grp.leader, ...grp.followers];
     for (const sh of ships) { applyDangerToShip(sh, dl); sh._patrol = true; s.aliens.push(sh); }
     const p = { outpostId: o.id, faction: o.owner, cx: o.x, cy: o.y,

@@ -36,7 +36,8 @@ GAME_FILES = [
     "world/stars.js", "world/planets.js", "world/ores.js", "world/fields.js", "world/regions.js", "world/junk.js", "world/obstacles.js", "world/rendering.js", "world/fog.js",
     "game/audio.js", "game/player.js", "game/economy.js", "game/item_icons.js", "game/ui.js", "game/encounters.js", "game/enemy_bases.js", "game/outposts.js", "game/reinforce_net.js",
     "game/regions.js", "game/sites.js", "game/scan.js", "game/lineage.js", "game/politics.js", "game/victory.js", "game/tutorial.js",
-    "game/drones.js", "game/ships.js", "game/contracts.js", "game/quests.js", "game/radio.js", "game/fleet.js", "game/npc_traders.js", "game/trade_routes.js", "game/galaxy_map.js", "game/objectives.js",
+    "game/faction_campaign.js",
+    "game/drones.js", "game/ships.js", "game/contracts.js", "game/quests.js", "game/radio.js", "game/fleet.js", "game/npc_traders.js", "game/trade_routes.js", "game/trade_lanes.js", "game/hail.js", "game/galaxy_map.js", "game/objectives.js",
     "game/battle_mode.js", "game/battle_arena.js", "game/battle_match.js", "game/battle_sandbox.js", "game/battle_opponent.js", "game/battle_control.js", "game/battle_net.js", "game/battle_ui.js",
     "game/save.js",
     "game/title.js",
@@ -174,13 +175,26 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   #loShipRow{display:flex;align-items:center;justify-content:center;gap:8px}
   .loArrow{padding:16px 8px;font-size:13px;flex:none}
   /* slots now live in a 3-col grid below the portrait, not flanking it */
-  #loSlotsGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-top:10px}
+  #loSlotsGrid{display:flex;flex-direction:column;gap:8px;margin-top:10px}
   #loSlotsGrid .ghSlot{aspect-ratio:auto}
+  .loSlotBandLbl{font:700 9px/1 monospace;color:#7a8aa0;letter-spacing:.08em;margin-bottom:4px}
+  .loSlotRow{display:grid;grid-template-columns:repeat(4,minmax(56px,1fr));gap:6px}
   #loPortrait{flex:none;display:flex;flex-direction:column;align-items:center;gap:5px;padding:2px 4px;min-width:140px;max-width:160px}
   #loShipCanvas{width:132px;height:132px}
   #loShipName{font-size:14px;font-weight:700;letter-spacing:1px;color:#8fd0ff;text-align:center;overflow-wrap:break-word;word-break:break-word}
   #loShipSub{font-size:10px;color:#7f8ea6;text-align:center;overflow-wrap:break-word;word-break:break-word}
   #loPageLbl{color:#57d1c9;letter-spacing:.5px}
+  /* Drone wing hardpoints for the active hull (escortSlots). Empty = grey;
+     filled escort = teal; tank = warm; .on = the drone page you're editing. */
+  #loWingDots{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;
+    min-height:18px;margin:2px 0 0}
+  #loWingDots .loWingLbl{font-size:9px;letter-spacing:.8px;color:#7f8ea6;margin-right:2px}
+  #loWingDots .loWingDot{width:11px;height:11px;border-radius:50%;padding:0;border:2px solid #3a4558;
+    background:#1a2230;box-shadow:none;cursor:default;flex:none;transition:transform .12s,box-shadow .12s,border-color .12s}
+  #loWingDots .loWingDot.filled{border-color:#00e5cc;background:#00e5cc;box-shadow:0 0 6px rgba(0,229,204,.45);cursor:pointer}
+  #loWingDots .loWingDot.tank{border-color:#ffb45e;background:#ffb45e;box-shadow:0 0 6px rgba(255,180,94,.45);cursor:pointer}
+  #loWingDots .loWingDot.on{transform:scale(1.35);border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.55),0 0 10px rgba(143,208,255,.7)}
+  #loWingDots .loWingDot:disabled{opacity:1}
   #loActiveBtn{font-size:10px;padding:6px 14px}
   #loActiveBtn.on{background:#1c4a30;border-color:#3a8a50;color:#7bd88f;cursor:default}
   #loStats{display:flex;flex-direction:column;gap:6px}
@@ -344,7 +358,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   #ctWork h2{font-size:11px;letter-spacing:1px;color:#8fd0ff;margin:4px 0 0;text-transform:uppercase}
 
   /* ---- STATION BAY · fleet tab (DOM overlay; role-assignment command board) ---- */
-  #fleetPanel{position:fixed;inset:0;display:none;flex-direction:column;z-index:20;touch-action:none;
+  #fleetPanel{position:fixed;inset:0;display:none;flex-direction:column;z-index:20;touch-action:pan-y;
     background:radial-gradient(120% 90% at 50% 0%,#122036 0%,#0a1120 55%,#070a12 100%);
     color:#e8edf4;font-family:ui-monospace,Menlo,Consolas,monospace;
     user-select:none;-webkit-user-select:none}
@@ -354,11 +368,40 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   #ftHead h1{font-size:14px;letter-spacing:2px;margin:0;color:#8fd0ff;text-transform:uppercase}
   #ftBody{flex:1;display:flex;flex-direction:column;gap:12px;padding:12px 16px;overflow:auto;min-height:0;touch-action:pan-y}
   #ftBody .ghCol{flex:none}
-  #ftBody #ftListWrap{flex:1;min-height:120px}
+  /* Size to content (not flex:1). flex:1 pinned a short viewport height and the
+     last drone cards hung past the ghCol / ftSection borders on mobile. */
+  #ftBody #ftListWrap{flex:none;min-height:0;overflow:visible}
   #ftSummary{font-size:12px;color:#c7d2e0;letter-spacing:.4px;padding:2px 0}
-  #ftList{display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0}
+  .ftRelics{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+  .ftRelic{width:44px;height:44px;border-radius:8px;border:1px solid #223047;background:#0b1526;
+    display:flex;align-items:center;justify-content:center;overflow:hidden;opacity:.35}
+  .ftRelic.have{opacity:1;border-color:#5a4a20;background:#14120c;box-shadow:inset 0 0 10px rgba(255,210,74,.12)}
+  .ftRelic img{width:100%;height:100%;object-fit:contain}
+  /* Escort wing ↔ hangar bay buckets — drag cards between them */
+  #ftSections{display:flex;flex-direction:column;gap:12px;min-height:0;width:100%}
+  @media (min-width:900px){
+    #ftSections{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+  }
+  .ftSection{border:1px solid #223047;border-radius:12px;background:rgba(10,16,28,.55);padding:10px 12px;
+    min-height:72px;height:auto;overflow:visible;box-sizing:border-box;width:100%;
+    display:flex;flex-direction:column;gap:0;
+    transition:border-color .12s,box-shadow .12s}
+  .ftSection.ddOver{border-color:#57d1c9 !important;box-shadow:inset 0 0 18px rgba(87,209,201,.22)}
+  #ftHangarSec.ddOver{border-color:#8a8f98 !important;box-shadow:inset 0 0 18px rgba(138,143,152,.18)}
+  .ftSecHead{font-size:11px;letter-spacing:1.2px;color:#7f8ea6;text-transform:uppercase;margin:0 0 4px;flex:none}
+  #ftWingSec .ftSecHead{color:#00e5cc}
+  .ftSecHint{font-size:9.5px;color:#7f8ea6;letter-spacing:.3px;margin:0 0 8px;flex:none}
+  .ftDropList{display:flex;flex-direction:column;gap:8px;min-height:36px;flex:none;width:100%;overflow:visible}
   .flCard{border:1px solid #223047;border-radius:10px;background:#0e1626;padding:10px 12px;
-    display:flex;flex-direction:column;gap:6px}
+    display:flex;flex-direction:column;gap:6px;box-sizing:border-box;width:100%;min-width:0;flex:none}
+  .flCard[data-drag]{cursor:grab}
+  .flCard.flDragging{opacity:.4}
+  @media (max-width:600px){
+    .ftSection{padding:8px 9px}
+    .flCard{padding:8px 9px}
+    .flToHangar,.flToEscort,.flToTank,.flTrade,.flRemove{padding:4px 7px;font-size:9px}
+    .flBarOut{width:72px}
+  }
   .flTop{display:flex;align-items:center;gap:8px}
   .flRole{flex:none;padding:2px 8px;border-radius:6px;border:1px solid;font-size:9px;font-weight:700;letter-spacing:.6px}
   .flSlotLbl{flex:1;font-size:10px;font-weight:700;letter-spacing:.6px;color:#00e5cc}
@@ -382,8 +425,9 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   .flEta{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:.4px}
   .flTradeBar{width:100%;height:7px}
   .flNote{font-size:9.5px;color:#7f8ea6;letter-spacing:.3px}
-  .flDest{display:flex;flex-direction:column;gap:5px;margin-top:6px;padding:8px;border:1px dashed #2c4a6a;
-    border-radius:9px;background:#0b1526}
+  .flDest{display:flex;flex-direction:column;gap:5px;margin-top:6px;padding:8px 8px 20px;border:1px dashed #2c4a6a;
+    border-radius:9px;background:#0b1526;max-height:min(42vh,280px);overflow-y:auto;overflow-x:hidden;
+    min-height:0;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
   .flDestHead{font-size:9.5px;color:#7f8ea6;letter-spacing:.4px;text-transform:uppercase}
   .flDestRow{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid #223047;border-radius:8px;
     background:#0e1626;color:#e8edf4;font-family:inherit;cursor:pointer;text-align:left;width:100%}
@@ -392,21 +436,66 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   .flDestEta{flex:none;font-size:10px;color:#9ab8e0}
   .flDestPay{flex:none;font-size:11px;font-weight:700;color:#ffd27a;min-width:56px;text-align:right}
   .flDestCancel{align-self:flex-start;padding:3px 10px;font-size:9px;border-color:#5a2a34;color:#ff8a8a}
-  /* ---- trade run management (convoy builder) ---- */
+  /* ---- trade convoy builder (3-step: ships → route → launch) ---- */
+  #ftConvoy{display:flex;flex-direction:column;gap:10px}
+  .ftConvoyIdle{border:1px solid #223047;border-radius:12px;background:rgba(10,16,28,.55);
+    padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+  .ftConvoyIdleTitle{font-size:13px;font-weight:700;letter-spacing:.8px;color:#ffd27a}
+  .ftConvoyIdleStat{font-size:12px;color:#c7d2e0;letter-spacing:.3px}
+  .ftConvoyIdleStat b{color:#57d1c9}
+  .ftConvoyIdleTip{font-size:9.5px;color:#7f8ea6;letter-spacing:.3px;line-height:1.35}
   .ftConvoyNew{align-self:flex-start}
-  #ftConvoyShips{display:flex;flex-direction:column;gap:5px;margin-bottom:8px}
-  .ftShipRow{display:flex;align-items:center;gap:9px;padding:7px 10px;border:1px solid #223047;border-radius:8px;
-    background:#0e1626;color:#e8edf4;font-family:inherit;cursor:pointer;text-align:left;width:100%}
+  .ftConvoyStep{border:1px solid #223047;border-radius:12px;background:rgba(10,16,28,.55);
+    padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
+  .ftConvoyStepHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .ftStepPill{flex:none;width:22px;height:22px;border-radius:50%;background:#1c5a54;border:1px solid #2c8b82;
+    color:#dffdf8;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .ftStepPill.dim{background:#16202f;border-color:#2a3a52;color:#7f8ea6}
+  .ftStepTitle{flex:1;font-size:11px;letter-spacing:1px;color:#8fd0ff;text-transform:uppercase;font-weight:700}
+  .ftStepChip{flex:none;padding:2px 8px;border-radius:6px;border:1px solid #2c4a6a;background:#0e1626;
+    font-size:10px;font-weight:700;letter-spacing:.4px;color:#57d1c9}
+  .ftStepHint{font-size:9.5px;color:#7f8ea6;letter-spacing:.3px;line-height:1.35}
+  #ftConvoyShips,.ftConvoyShips,#ftConvoyDests,.ftConvoyDests{
+    display:flex;flex-direction:column;gap:6px;max-height:min(42vh,280px);overflow-y:auto;overflow-x:hidden;
+    min-height:0;padding-bottom:24px;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
+  #ftConvoyDests .flDestRow:last-child,.ftConvoyDests .flDestRow:last-child,
+  .flDest .flDestRow:last-child,#ftConvoyShips .ftShipRow:last-child{margin-bottom:12px}
+  .ftListPad{flex:none;height:18px;pointer-events:none}
+  .ftShipRow{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid #223047;border-radius:9px;
+    background:#0e1626;color:#e8edf4;font-family:inherit;cursor:pointer;text-align:left;width:100%;box-sizing:border-box}
   .ftShipRow:hover{background:#14243a;border-color:#2c4a6a}
   .ftShipRow.sel{border-color:#57d1c9;background:#123028;box-shadow:inset 0 0 12px rgba(87,209,201,.22)}
-  .ftShipChk{flex:none;width:16px;height:16px;border-radius:5px;border:1px solid #2c4a6a;display:flex;
-    align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#57d1c9}
+  .ftShipChk{flex:none;width:18px;height:18px;border-radius:5px;border:1px solid #2c4a6a;display:flex;
+    align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#57d1c9}
   .ftShipRow.sel .ftShipChk{background:#1c5a54;border-color:#2c8b82;color:#dffdf8}
-  .ftShipHp{flex:1;text-align:right;font-size:10px;color:#9ab8e0}
-  #ftConvoyDests{display:flex;flex-direction:column;gap:5px;margin-bottom:8px}
+  .ftShipMeta{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+  .ftShipName{font-size:11px;font-weight:700;color:#e8edf4;letter-spacing:.3px}
+  .ftShipHp{font-size:9.5px;color:#9ab8e0}
+  .ftUncharted{flex:none;padding:1px 6px;border-radius:5px;border:1px solid #3a5070;background:#152033;
+    font-size:8.5px;font-weight:700;letter-spacing:.5px;color:#9ab8e0;text-transform:uppercase}
   .flDestRow.sel{border-color:#57d1c9;background:#123028;box-shadow:inset 0 0 12px rgba(87,209,201,.22)}
-  #ftConvoySum{font-size:11px;font-weight:700;color:#ffd27a;letter-spacing:.3px;margin:2px 0 8px}
-  .ftConvoyLaunch{flex:none}
+  .flDestRow.muted{opacity:.55}
+  .ftConvoyConfirm{border:1px solid #2c5a4a;border-radius:12px;background:rgba(18,40,36,.55);
+    padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+  .ftConvoyConfirm.ready{border-color:#2c8b82;box-shadow:inset 0 0 16px rgba(87,209,201,.12)}
+  .ftConvoyRoute{font-size:13px;font-weight:700;letter-spacing:.4px;color:#e8edf4}
+  .ftConvoyRoute span{color:#57d1c9}
+  .ftConvoyStats{display:flex;flex-wrap:wrap;gap:6px}
+  .ftConvoyStat{flex:1;min-width:88px;padding:6px 8px;border-radius:8px;border:1px solid #223047;
+    background:#0e1626;display:flex;flex-direction:column;gap:2px}
+  .ftConvoyStatLbl{font-size:8.5px;letter-spacing:.6px;color:#7f8ea6;text-transform:uppercase}
+  .ftConvoyStatVal{font-size:13px;font-weight:700;color:#ffd27a}
+  .ftConvoyStatVal.ok{color:#7bd88f}
+  .ftConvoyStatVal.eta{color:#8fd0ff}
+  .ftConvoyExplain{font-size:9.5px;color:#7f8ea6;letter-spacing:.3px;line-height:1.35}
+  .ftConvoyActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .ftConvoyLaunch{flex:1;min-width:140px;padding:10px 14px;font-size:12px}
+  .ftConvoyCancel{flex:none;padding:8px 12px;font-size:10px;border-color:#5a2a34;color:#ff8a8a}
+  @media (max-width:600px){
+    #ftConvoyShips,.ftConvoyShips,#ftConvoyDests,.ftConvoyDests,.flDest{max-height:min(38vh,220px)}
+    .ftConvoyActions{flex-direction:column;align-items:stretch}
+    .ftConvoyLaunch,.ftConvoyCancel{width:100%;min-width:0}
+  }
 
   /* ---- hangar ship showroom cards ---- */
   #drShips{display:flex;gap:10px;flex-wrap:wrap}
@@ -678,8 +767,8 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   #vnBgFade{opacity:0;transition:opacity .5s ease}
   #vnBgFade.in{opacity:1}
   /* Talker card: modestly smaller so more of the 16:9 plate stays readable. */
-  #vnChar{position:absolute;bottom:20vh;width:min(34vw,250px);aspect-ratio:3/4;border-radius:14px;
-    background:#0a1120 center 18%/cover no-repeat;border:1px solid #2a3a52;display:none;
+  #vnChar{position:absolute;bottom:34vh;width:min(34vw,250px);aspect-ratio:3/4;border-radius:14px;
+    background:#0a1120 center 8%/cover no-repeat;border:1px solid #2a3a52;display:none;
     box-shadow:0 10px 40px rgba(0,0,0,.65)}
   #vnChar.pos-left{left:6%}
   #vnChar.pos-right{right:6%}
@@ -705,7 +794,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     background:rgba(22,32,47,.85);color:#7f8ea6;font-family:inherit;font-size:11px;font-weight:700;
     cursor:pointer;letter-spacing:1px}
   #vnSkip:hover{color:#e8edf4;border-color:#57d1c9}
-  @media(max-width:600px){ #vnChar{width:42vw;bottom:24vh} #vnText{font-size:12px} #vnBox{min-height:22vh} }
+  @media(max-width:600px){ #vnChar{width:42vw;bottom:40vh} #vnText{font-size:12px} #vnBox{min-height:22vh} }
 
   /* ---- TITLE screen (boot landing: NEW GAME / LOAD GAME · faction pick ·
      save-slot cards; game/title.js drives the pages) ---- */
@@ -832,6 +921,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   #loInvWrap.ddOver{border-color:#7bd88f !important;box-shadow:0 0 10px rgba(123,216,143,.3) !important}
   /* Cargo wrap acts as a sell target when a cargo/inventory item is dragged over it */
   #stStockWrap.ddOver{outline:2px dashed #ffd27a;outline-offset:-3px;background:rgba(255,210,122,.06)}
+  .ftSection.ddOver{outline:2px dashed #57d1c9;outline-offset:-2px}
   /* Sell value shown directly on cargo tiles in the store */
   .ghTileSell{font-size:8px;color:#ffd27a;text-align:center;line-height:1.2}
   /* Sell All button + modal */
@@ -897,6 +987,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
           <canvas id="loShipCanvas" width="264" height="264"></canvas>
           <div id="loShipName">—</div>
           <div id="loShipSub"></div>
+          <div id="loWingDots" aria-label="Drone wing slots"></div>
           <button class="ghBtn" id="loActiveBtn">SET ACTIVE</button>
         </div>
         <button class="ghBtn loArrow" id="loNext">▶</button>
@@ -982,11 +1073,22 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       <div id="ftSummary">—</div>
     </div>
     <div class="ghCol" id="ftListWrap">
-      <h2>Drones — escort your ship, wait in the hangar, or run trade routes</h2>
-      <div id="ftList"></div>
+      <h2>Drones — drag between wing and hangar · buttons still work</h2>
+      <div id="ftSections">
+        <div class="ftSection" id="ftWingSec" data-drop="escort">
+          <div class="ftSecHead">Escort Wing · <span id="ftWingCount">0/1</span></div>
+          <div class="ftSecHint">On your ship — drag here from the hangar (or use JOIN ESCORT)</div>
+          <div id="ftWingList" class="ftDropList"></div>
+        </div>
+        <div class="ftSection" id="ftHangarSec" data-drop="hangar">
+          <div class="ftSecHead">Hangar Bay · <span id="ftHangarCount">0</span></div>
+          <div class="ftSecHint">Idle bay drones — drag to the wing · trade / claim stay here (not draggable)</div>
+          <div id="ftHangarList" class="ftDropList"></div>
+        </div>
+      </div>
     </div>
     <div class="ghCol" id="ftConvoyWrap">
-      <h2>Trade Run Management — bundle hangar drones into a convoy</h2>
+      <h2>Trade Convoy — send hangar drones for payout</h2>
       <div id="ftConvoy"></div>
     </div>
   </div>
@@ -1354,10 +1456,22 @@ def check():
     const trok = Array.isArray(trf) && trf.length === 0;
     console.log((trok ? 'GREEN  ' : 'FAIL   ') + 'GAME.tradeRoutesSelfTest' + (trok ? '' : ' ' + JSON.stringify(trf)));
     if (!trok) bad++;
+    const tlf = globalThis.GAME.tradeLanesSelfTest ? globalThis.GAME.tradeLanesSelfTest() : ['tradeLanesSelfTest missing'];
+    const tlok = Array.isArray(tlf) && tlf.length === 0;
+    console.log((tlok ? 'GREEN  ' : 'FAIL   ') + 'GAME.tradeLanesSelfTest' + (tlok ? '' : ' ' + JSON.stringify(tlf)));
+    if (!tlok) bad++;
+    const hf = globalThis.GAME.hailSelfTest ? globalThis.GAME.hailSelfTest() : ['hailSelfTest missing'];
+    const hok = Array.isArray(hf) && hf.length === 0;
+    console.log((hok ? 'GREEN  ' : 'FAIL   ') + 'GAME.hailSelfTest' + (hok ? '' : ' ' + JSON.stringify(hf)));
+    if (!hok) bad++;
     const lnf = globalThis.GAME.lineageSelfTest ? globalThis.GAME.lineageSelfTest() : ['lineageSelfTest missing'];
     const lnok = Array.isArray(lnf) && lnf.length === 0;
     console.log((lnok ? 'GREEN  ' : 'FAIL   ') + 'GAME.lineageSelfTest' + (lnok ? '' : ' ' + JSON.stringify(lnf)));
     if (!lnok) bad++;
+    const gmf = globalThis.GAME.galaxyMapSelfTest ? globalThis.GAME.galaxyMapSelfTest() : ['galaxyMapSelfTest missing'];
+    const gmok = Array.isArray(gmf) && gmf.length === 0;
+    console.log((gmok ? 'GREEN  ' : 'FAIL   ') + 'GAME.galaxyMapSelfTest' + (gmok ? '' : ' ' + JSON.stringify(gmf)));
+    if (!gmok) bad++;
     const stf = globalThis.GAME.sitesSelfTest ? globalThis.GAME.sitesSelfTest() : ['sitesSelfTest missing'];
     const stok = Array.isArray(stf) && stf.length === 0;
     console.log((stok ? 'GREEN  ' : 'FAIL   ') + 'GAME.sitesSelfTest' + (stok ? '' : ' ' + JSON.stringify(stf)));
@@ -1410,6 +1524,10 @@ def check():
     const rdok = Array.isArray(rdf) && rdf.length === 0;
     console.log((rdok ? 'GREEN  ' : 'FAIL   ') + 'GAME.radioSelfTest' + (rdok ? '' : ' ' + JSON.stringify(rdf)));
     if (!rdok) bad++;
+    const fcf = globalThis.GAME.factionCampaignSelfTest ? globalThis.GAME.factionCampaignSelfTest() : ['factionCampaignSelfTest missing'];
+    const fcok = Array.isArray(fcf) && fcf.length === 0;
+    console.log((fcok ? 'GREEN  ' : 'FAIL   ') + 'GAME.factionCampaignSelfTest' + (fcok ? '' : ' ' + JSON.stringify(fcf)));
+    if (!fcok) bad++;
     const plf = (globalThis.PLANET && globalThis.PLANET.selfTest) ? globalThis.PLANET.selfTest() : ['PLANET.selfTest missing'];
     const plok = Array.isArray(plf) && plf.length === 0;
     console.log((plok ? 'GREEN  ' : 'FAIL   ') + 'PLANET.selfTest' + (plok ? '' : ' ' + JSON.stringify(plf)));

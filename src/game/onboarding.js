@@ -41,17 +41,20 @@
 //   Q1–Q6 haul (junk → rock → copper → silver → gold → platinum)
 //   office VN (relationship) → special_scout (no-win survey + wingman)
 //   Q7–Q10 operative (refine, wing, outpost, garrison)
-//   special_end (scripted ambush → mercenary restart)
+//   home front (split): push 5 → convoy puzzle → hold more → crate with wing → max wedge
+//   invade_war → special_end (ambush → mercenary restart)
 const ONBOARD_STEPS = ["haul_junk", "haul_rock",
                        "haul_copper", "haul_silver", "haul_gold", "haul_platinum",
                        "special_scout",
                        "refine_drone", "wing_two", "take_outpost", "garrison_outpost",
+                       "home_push", "home_convoy", "home_hold", "home_crate",
+                       "home_war", "invade_war",
                        "special_end"];
 
 // Turning in platinum (index 5) plays the office outro and grants special_scout.
 const ONBOARD_ACT0_AT = 5;
 const ONBOARD_SCOUT_AT = 6;   // special_scout
-const ONBOARD_END_AT = 11;    // special_end
+const ONBOARD_END_AT = 17;    // special_end (after invade_war)
 
 // Per-faction onboarding VN. Each quest is a mini chain:
 //   splash plate (mission visual) → contact briefing on the dock.
@@ -73,6 +76,12 @@ const ONBOARD_MISSION_BG = {
   wing_two: "onboard_drone_wing",
   take_outpost: "onboard_outpost",
   garrison_outpost: "onboard_garrison",
+  home_push: "onboard_home_front",
+  home_convoy: "onboard_home_convoy",
+  home_hold: "onboard_home_held",
+  home_crate: "onboard_home_crate",
+  home_war: "onboard_home_yards",
+  invade_war: "onboard_invade_front",
 };
 
 const ONBOARD_VN = {
@@ -155,6 +164,30 @@ const ONBOARD_VN = {
         "Now station a drone on it. An outpost you cannot hold is a gift to whoever comes next.",
         "That platform works for you now. That is how this works.",
       ],
+      home_push: [
+        "One platform is a start. Five in the Depths makes it a war.",
+        "Take five. Expand from what you already hold — isolated flags die alone.",
+      ],
+      home_convoy: [
+        "You can hold steel. Now make it pay. FLEET tab. Pick a station lane.",
+        "Match the puzzle on the board, dispatch, then claim the payout when they dock.",
+      ],
+      home_hold: [
+        "The yards still have holes. Take more platforms — neighbors, not islands.",
+        "Garrison what you take. That is how a lane becomes real.",
+      ],
+      home_crate: [
+        "Reva is parked on a sealed crate. Heavy body. Tractor it home.",
+        "She will be on your wing. Do not make her wait in the black.",
+      ],
+      home_war: [
+        "Finish the wedge. Majority. Lanes. When the Depths file under you, we talk about the border.",
+        "Keep expanding from the line you already hold.",
+      ],
+      invade_war: [
+        "Ember Gate. Vex eastern door. Scorched for a century and they still pretend they own it.",
+        "Take their platforms. Plant a lane. When the Gate files under you, the Combine will notice — and so will they.",
+      ],
     },
     // short mission-splash narration before the contact speaks (visual UX)
     splashLines: {
@@ -170,6 +203,35 @@ const ONBOARD_VN = {
       wing_two: ["One on the wing. One in the bay. That is a plan."],
       take_outpost: ["Someone else's flag on a platform that should not be theirs."],
       garrison_outpost: ["Taking is loud. Holding is the quiet work that keeps it yours."],
+      home_push: ["Five flags. That is the first count that is not an anecdote."],
+      home_convoy: ["A lane that does not move cargo is scenery. Send the fleet."],
+      home_hold: ["More platforms. Neighbors that can see each other."],
+      home_crate: ["A sealed crate in the black. Reva is already there."],
+      home_war: ["The home yards on paper. Finish them in steel — platforms, garrisons, lanes."],
+      invade_war: ["Ember Gate. The Vex door. Take it, garrison it, light a lane across the scar."],
+    },
+    campBeats: {
+      held5: [
+        "Five platforms. Not a fluke. Keep expanding from what you already hold — isolated flags die alone.",
+      ],
+      lane: [
+        "There. A lane. That is the Combine noticing you. Two garrisons that can see each other is how money starts moving.",
+      ],
+      maxed: [
+        "The Depths file under your name now. Come in. The border is the next conversation.",
+      ],
+      inv_first: [
+        "First Gate platform. They will try to take it back. Hold the neighbor line.",
+      ],
+      inv_push: [
+        "Four into Ember Gate. That is a war, not a raid. Keep expanding from what you hold.",
+      ],
+      inv_lane: [
+        "A lane into their wedge. That is how you keep what you steal.",
+      ],
+      inv_taken: [
+        "The Gate is yours. Come in. I have one more job — quieter than this. Allegedly.",
+      ],
     },
     outro: [
       "Come in. Door. Now. I do not shout good news across a dock.",
@@ -179,6 +241,30 @@ const ONBOARD_VN = {
     trap: [
       "Last thing today. Milk run — manifest pickup off the old relay line, two jumps out.",
       "No garrison, no politics, nothing that shoots. You have earned a boring afternoon.",
+    ],
+    wingPortrait: "krag_reva", wingSpeaker: "REVA",
+    scoutDebrief: [
+      [
+        { speaker: "REVA", text: "You can unclench. We're on Combine steel. They don't get to follow us in." },
+        { speaker: "YOU", text: "That wasn't a survey." },
+        { speaker: "REVA", text: "No. That was a box with our names on the lid." },
+      ],
+      [
+        { speaker: "REVA", text: "Nine hulls don't just happen to be sitting on a three-mark sweep. Someone filed us as cargo." },
+        { speaker: "YOU", text: "Voss sent us." },
+        { speaker: "REVA", text: "Voss sent a survey. Somebody else sent the firing arc. Don't mix those up or you'll start shooting the wrong people." },
+      ],
+      [
+        { speaker: "YOU", text: "You didn't peel off." },
+        { speaker: "REVA", text: "I was already in the neighborhood." },
+        { speaker: "YOU", text: "That's twice now." },
+        { speaker: "REVA", text: "...That's not structural. Don't make me say thanks." },
+      ],
+    ],
+    scoutClose: [
+      "You are on my dock. Breathing. I will take that as the report.",
+      "Close shave. Whoever painted that arc knew the marks before you did. I am going to find out whose ledger that was.",
+      "You are not going back out empty-handed. Refinery. A drone. Then we talk about what you almost died for.",
     ] },
   vex: { bg: "bg_vex_hangar", portrait: "vex_dren", pos: "right", speaker: "DREN",
     hire: {
@@ -255,6 +341,30 @@ const ONBOARD_VN = {
         "Station a drone on it. An unheld position is a position you merely visited.",
         "That outpost files under your name now.",
       ],
+      home_push: [
+        "One corrected register is not a territory. Take five platforms in Ember Gate.",
+        "Continue from the ones you hold. Isolated gains are temporary.",
+      ],
+      home_convoy: [
+        "Holdings that do not move cargo are scenery. FLEET tab. Match the lane puzzle.",
+        "Dispatch. Claim the payout. Then the register includes logistics.",
+      ],
+      home_hold: [
+        "Continue the count. More platforms. Neighbors, not islands.",
+        "Garrison what you take so the lanes can file themselves.",
+      ],
+      home_crate: [
+        "Cade is holding on a sealed crate. Heavy. Tractor it. Do not lose the wing.",
+        "This is still a directed job. Treat it like one.",
+      ],
+      home_war: [
+        "Close the wedge. Majority. Lanes. Then we discuss the Frontier.",
+        "Keep correcting flags from the line you already hold.",
+      ],
+      invade_war: [
+        "The Frontier. Krag boomtowns bolted twice because they know we take what is loose.",
+        "Correct their flags. Garrison a neighbor. File a lane. Then the register matches the sky.",
+      ],
     },
     splashLines: {
       haul_junk: ["Debris on a Dominion approach is not trash. It is an unfinished filing."],
@@ -269,6 +379,35 @@ const ONBOARD_VN = {
       wing_two: ["One escort. One hangar reserve. Capacity is a filing category."],
       take_outpost: ["A platform flying the wrong flag. The register will not fix itself."],
       garrison_outpost: ["Hold what you took. Visiting is not victory."],
+      home_push: ["Five platforms on the board. That is the first count that files as a war."],
+      home_convoy: ["A lane that does not move cargo is an unfinished filing. Send the fleet."],
+      home_hold: ["More platforms. Adjacent. Logged."],
+      home_crate: ["A sealed crate. Cade is already on station."],
+      home_war: ["Home wedge on the board. Finish the remaining flags. Light the lanes."],
+      invade_war: ["The Frontier. Krag door. Take it, garrison it, light a lane."],
+    },
+    campBeats: {
+      held5: [
+        "Five platforms in the register. Continue from the ones you hold. Isolated gains are temporary.",
+      ],
+      lane: [
+        "A lane is live. Adjacent garrisons. That is the first logistics filing that is actually true.",
+      ],
+      maxed: [
+        "Ember Gate files clean. Come in. The Frontier is the next item.",
+      ],
+      inv_first: [
+        "First Frontier platform. They will contest it. Hold the neighbor line.",
+      ],
+      inv_push: [
+        "Four into the Frontier. Continue from held ground. Isolated gains revert.",
+      ],
+      inv_lane: [
+        "A lane across their boomtowns. Logistics is how a filing becomes a fact.",
+      ],
+      inv_taken: [
+        "The Frontier files under you. Come in. One more directed job remains.",
+      ],
     },
     outro: [
       "Inside. Not the bay — my office. Six filings without a black mark. That earns a conversation.",
@@ -278,6 +417,30 @@ const ONBOARD_VN = {
     trap: [
       "One more item. Routine collection at a relay picket, filed under maintenance.",
       "Nothing on the threat board. Go, sign for it, come back. I have a tribunal to be late for.",
+    ],
+    wingPortrait: "vex_cade", wingSpeaker: "CADE",
+    scoutDebrief: [
+      [
+        { speaker: "CADE", text: "We are berthed. That is the correct filing. You can stop holding the abort." },
+        { speaker: "YOU", text: "That wasn't a survey." },
+        { speaker: "CADE", text: "Correct. It was an interception wearing a survey's clothes." },
+      ],
+      [
+        { speaker: "CADE", text: "The marks were real. The empty sky around them was not. Someone authored a firing solution on our route." },
+        { speaker: "YOU", text: "Dren signed it." },
+        { speaker: "CADE", text: "Dren signed a survey. The hulls had a different author. Do not file those as the same person or you will start a war with the wrong office." },
+      ],
+      [
+        { speaker: "YOU", text: "You didn't leave the wing." },
+        { speaker: "CADE", text: "I was already in the lane." },
+        { speaker: "YOU", text: "That's not the same as staying." },
+        { speaker: "CADE", text: "Do not file it as sentiment. File it as I was not finished." },
+      ],
+    ],
+    scoutClose: [
+      "You are in my hangar. Alive. I will log that as a close shave, not a failure.",
+      "Someone used my survey as bait. I dislike being used. I dislike my pilots being used more.",
+      "Refine. Fit a drone. Then we discuss who thought Dominion signatures were expendable.",
     ] },
   nox: { bg: "bg_nox_cryo", portrait: "nox_sive", pos: "center", speaker: "SIVE",
     hire: {
@@ -354,6 +517,30 @@ const ONBOARD_VN = {
         "Station a drone. Holding is harder than taking, and far less satisfying.",
         "That outpost works for you now.",
       ],
+      home_push: [
+        "One platform is a data point. Five on the Rim is a policy.",
+        "Take five. Expand from what you hold. Isolated data dies.",
+      ],
+      home_convoy: [
+        "Investment that sits is waste. FLEET tab. Solve the lane. Dispatch. Claim.",
+        "I want the ledger to include motion, not just ownership.",
+      ],
+      home_hold: [
+        "More platforms. Neighbors that can see each other.",
+        "Garrison them. Holding is the unsatisfying half, and the one that counts.",
+      ],
+      home_crate: [
+        "Lira is parked on a crate. Heavy. Tractor it. She will measure whether you stay.",
+        "Do not treat her as scenery.",
+      ],
+      home_war: [
+        "Complete the Rim. Majority. Lanes. Then we measure the Wardens.",
+        "Keep expanding from the line you already hold.",
+      ],
+      invade_war: [
+        "Warden's Reach. Krag who volunteer once and never leave. Take their towers.",
+        "Hold neighbors. Light a lane. Then the Rim has a door that opens the right way.",
+      ],
     },
     splashLines: {
       haul_junk: ["Debris. Beneath you. That is the first measurement."],
@@ -368,6 +555,35 @@ const ONBOARD_VN = {
       wing_two: ["One on the wing. One waiting. Care, from a certain angle."],
       take_outpost: ["Taking, not carrying. Notice how little the difference troubles you."],
       garrison_outpost: ["Holding. The unsatisfying half of ownership."],
+      home_push: ["Five platforms. The sample is no longer an anecdote."],
+      home_convoy: ["A lane that does not move cargo is an unfinished measurement. Send the fleet."],
+      home_hold: ["More platforms. Adjacent investments."],
+      home_crate: ["A sealed crate in the dark. Lira is already measuring it."],
+      home_war: ["The Rim on paper. Finish the platforms, the garrisons, the lanes."],
+      invade_war: ["The Wardens. Krag door. Take it, garrison it, light a lane."],
+    },
+    campBeats: {
+      held5: [
+        "Five platforms. The sample is no longer an anecdote. Expand from what you hold.",
+      ],
+      lane: [
+        "A lane exists. Adjacent investments that can see each other. That is logistics.",
+      ],
+      maxed: [
+        "The Rim files under you. Come. The Wardens are the next measurement.",
+      ],
+      inv_first: [
+        "First Warden platform. They will notice. Hold the neighbor line.",
+      ],
+      inv_push: [
+        "Four into the Reach. Expand from what you hold. Isolated flags die.",
+      ],
+      inv_lane: [
+        "A lane into their watch-line. That is how an investment becomes a border.",
+      ],
+      inv_taken: [
+        "The Wardens file under you. Come. One further measurement remains.",
+      ],
     },
     outro: [
       "Come. Sit. Six tasks completed is enough data to update your classification.",
@@ -377,6 +593,30 @@ const ONBOARD_VN = {
     trap: [
       "One more errand before we settle your classification. A quiet pickup at the old relay.",
       "Nothing will happen there. I have modelled it carefully.",
+    ],
+    wingPortrait: "nox_lira", wingSpeaker: "LIRA",
+    scoutDebrief: [
+      [
+        { speaker: "LIRA", text: "The mooring has us. The dark does not. You can stop measuring the hatch." },
+        { speaker: "YOU", text: "They were waiting." },
+        { speaker: "LIRA", text: "Yes. The model did not include that. I noticed." },
+      ],
+      [
+        { speaker: "LIRA", text: "Three marks. One trap. That is not coincidence. That is authorship." },
+        { speaker: "YOU", text: "Sive assigned it." },
+        { speaker: "LIRA", text: "Sive assigned a measurement. Someone else assigned the ending. Those are different investments. Do not confuse them." },
+      ],
+      [
+        { speaker: "YOU", text: "You stayed on my wing." },
+        { speaker: "LIRA", text: "I was already assigned." },
+        { speaker: "YOU", text: "You could have dropped the assignment." },
+        { speaker: "LIRA", text: "I did not. That is the data I wanted you to have." },
+      ],
+    ],
+    scoutClose: [
+      "You returned. That is the only measurement that mattered on that board.",
+      "A close shave. I do not enjoy surprises that try to write off my investments.",
+      "Refine the ore. Fit a drone. Then we will discuss who treated you as expendable.",
     ] },
 };
 
@@ -437,6 +677,58 @@ const ONBOARD_VN = {
     add({ id: fac + "_onb_outro", background: v.bg,
       character: contact("neutral"),
       dialogue: (v.outro || []).map(text => ({ speaker: v.speaker, text })),
+      choices: null, next: null, autoAdvance: null });
+
+    // After special_scout: wing debrief (trap/bond) → contact close-shave → refine splash.
+    const debrief = v.scoutDebrief || [];
+    const wingCard = (expr) =>
+      ({ portrait: v.wingPortrait, expression: expr || "grave", position: "right" });
+    debrief.forEach((lines, di) => {
+      const id = fac + "_scout_debrief_0" + (di + 1);
+      const next = di + 1 < debrief.length
+        ? fac + "_scout_debrief_0" + (di + 2)
+        : fac + "_scout_close";
+      const expr = di === debrief.length - 1 ? "warm" : (di === 0 ? "grave" : "neutral");
+      add({ id, background: v.bg, character: v.wingPortrait ? wingCard(expr) : you("weary"),
+        dialogue: lines, choices: null, next, autoAdvance: null });
+    });
+    const refineIdx = ONBOARD_STEPS.indexOf("refine_drone");
+    const refineSplash = fac + "_onb_" + String(refineIdx + 1).padStart(2, "0") + "a";
+    add({ id: fac + "_scout_close", background: v.bg,
+      character: contact("neutral"),
+      dialogue: (v.scoutClose || ["Close shave. Come in."]).map(text =>
+        ({ speaker: v.speaker, text })),
+      choices: null, next: refineSplash, autoAdvance: null });
+
+    // Home-war mid-beats (not ladder rungs) — fired from tickFactionCampaign.
+    const beats = v.campBeats || {};
+    add({ id: fac + "_camp_held5", background: "onboard_home_held",
+      character: contact("neutral"),
+      dialogue: (beats.held5 || ["Five platforms. Keep going."]).map(text => ({ speaker: v.speaker, text })),
+      choices: null, next: null, autoAdvance: null });
+    add({ id: fac + "_camp_lane", background: "onboard_home_lanes",
+      character: contact("neutral"),
+      dialogue: (beats.lane || ["A lane is live. That is logistics."]).map(text => ({ speaker: v.speaker, text })),
+      choices: null, next: null, autoAdvance: null });
+    add({ id: fac + "_camp_maxed", background: "onboard_home_yards",
+      character: contact("neutral"),
+      dialogue: (beats.maxed || ["The home wedge is yours. Come in."]).map(text => ({ speaker: v.speaker, text })),
+      choices: null, next: null, autoAdvance: null });
+    add({ id: fac + "_camp_inv_first", background: "onboard_invade_front",
+      character: contact("neutral"),
+      dialogue: (beats.inv_first || ["First platform in their wedge. Hold it."]).map(text => ({ speaker: v.speaker, text })),
+      choices: null, next: null, autoAdvance: null });
+    add({ id: fac + "_camp_inv_push", background: "onboard_invade_front",
+      character: contact("neutral"),
+      dialogue: (beats.inv_push || ["Keep expanding from what you hold."]).map(text => ({ speaker: v.speaker, text })),
+      choices: null, next: null, autoAdvance: null });
+    add({ id: fac + "_camp_inv_lane", background: "onboard_invade_lanes",
+      character: contact("neutral"),
+      dialogue: (beats.inv_lane || ["A lane into their wedge."]).map(text => ({ speaker: v.speaker, text })),
+      choices: null, next: null, autoAdvance: null });
+    add({ id: fac + "_camp_inv_taken", background: "onboard_invade_lanes",
+      character: contact("neutral"),
+      dialogue: (beats.inv_taken || ["The border files under you. Come in."]).map(text => ({ speaker: v.speaker, text })),
       choices: null, next: null, autoAdvance: null });
   }
 
@@ -705,7 +997,7 @@ Object.assign(GAME, {
   // is deliberate — the quest must land even when the VN cannot play (headless,
   // no #vnPanel, a chain already on screen), so the briefing is a flourish that
   // can fail without costing the player their objective.
-  _onboardGrant(i) {
+  _onboardGrant(i, opts) {
     const key = ONBOARD_STEPS[i];
     if (!key) return null;
     const vn = this._vnSave();
@@ -719,7 +1011,11 @@ Object.assign(GAME, {
       this.ensureTutorOreField();
     else if (this.clearTutorOreFields) this.clearTutorOreFields();
     vn.seen["onb_" + key] = true;
-    this._onboardBrief(i);
+    if ((key === "home_push" || key === "home_hold" || key === "home_war" || key === "invade_war") && this.stampFactionCampaign)
+      this.stampFactionCampaign(this.state.playerFaction);
+    if (key === "invade_war" && this.state.factionCampaign)
+      this.state.factionCampaign.phase = "invade";
+    if (!(opts && opts.silent)) this._onboardBrief(i);
     return q;
   },
   _onboardBrief(i) {
@@ -727,6 +1023,13 @@ Object.assign(GAME, {
     if (this._vn) return false;                  // never stack over a playing chain
     const id = this.onboardSceneId(i);
     return id && VN_SCENES[id] ? this.vnStart(id) : false;
+  },
+  _onboardScoutDebrief() {
+    if (HEADLESS || typeof document === "undefined") return false;
+    if (this._vn) return false;
+    const fac = this.state.playerFaction;
+    const id = fac ? fac + "_scout_debrief_01" : null;
+    return id && typeof VN_SCENES !== "undefined" && VN_SCENES[id] ? this.vnStart(id) : false;
   },
 
   // Called by _beginRun (game/title.js) on a brand-new game, in the slot the
@@ -796,7 +1099,7 @@ Object.assign(GAME, {
 
   // Soft hook from turnInQuest / special-mission complete (game/quests.js).
   // Q6 platinum → office outro + special_scout.
-  // special_scout complete → Q7 (refine). Q10 garrison → special_end.
+  // special_scout complete → wing debrief + contact close-shave → Q7 (refine).
   // special_end → catastrophe (via _completeSpecialEnd).
   onboardQuestTurnedIn(q) {
     const i = ONBOARD_STEPS.indexOf(q.action);
@@ -804,9 +1107,14 @@ Object.assign(GAME, {
     if (i === ONBOARD_ACT0_AT) { this._onboardAct0Handoff(); this.saveGame(); return true; }
     if (q.action === "special_end") return false; // trap path owns the end
     if (q.action === "special_scout") {
-      // Already removed from log by _completeSpecialScout; grant Q7.
-      return !!this._onboardGrant(ONBOARD_SCOUT_AT + 1);
+      // Already removed from log by _completeSpecialScout; grant Q7 without
+      // jumping straight to the refinery splash — wing debrief + contact
+      // close-shave chain into that briefing.
+      const ok = !!this._onboardGrant(ONBOARD_SCOUT_AT + 1, { silent: true });
+      this._onboardScoutDebrief();
+      return ok;
     }
+    if (q.action === "home_crate" && this._clearTutorWing) this._clearTutorWing();
     if (i + 1 < ONBOARD_STEPS.length) return !!this._onboardGrant(i + 1);
     this._vnSave().seen.onb_done = true;
     this._onboardCatastrophe();
@@ -1011,6 +1319,26 @@ Object.assign(GAME, {
             check(!sc.next && !sc.choices, fac + " step " + i + ": briefing must terminate");
           }
         }
+        // special_scout dock: wing debrief (3) → contact close-shave → refine splash
+        const d1 = VN_SCENES[fac + "_scout_debrief_01"];
+        check(!!d1, fac + ": no scout debrief 01");
+        if (d1) {
+          const walk = [];
+          let cur = d1, guard = 0;
+          while (cur && guard++ < 12) {
+            walk.push(cur.id);
+            if (!cur.next) break;
+            cur = VN_SCENES[cur.next];
+          }
+          check(walk.length >= 4, fac + ": scout debrief should be 3 wing + contact, got " + walk.length);
+          const close = VN_SCENES[fac + "_scout_close"];
+          check(!!close, fac + ": no scout close-shave");
+          const refineSplash = fac + "_onb_08a";
+          check(close && close.next === refineSplash,
+            fac + ": close-shave must chain into refine splash, got " + (close && close.next));
+          check(walk.indexOf(fac + "_scout_close") >= 0, fac + ": debrief walk must reach contact close-shave");
+        }
+
         // ...and the ladder outro, which carries the last rung's completion beat
         const outro = VN_SCENES[fac + "_onb_outro"];
         check(!!outro, fac + ": no ladder outro scene");
@@ -1199,11 +1527,18 @@ Object.assign(GAME, {
         check(!!scout.rendezvous, fac + ": rendezvous pin required");
         check(!!s.tutorWing.parked, fac + ": wing must be parked at QUEST START");
 
-        // Force complete scout (same as dock/death success) → Q7 refine
-        this._completeSpecialScout(scout, "debug");
+        // Regression: flee → openDock must complete. update() returns before
+        // updateQuests while docked, so the berth check used to never fire and
+        // only death advanced the wing survey.
+        scout.phase = "flee";
+        scout.ambushSpawned = true;
+        s.docked = false;
+        this.openDock(home.id);
         check(s.mercenary !== true, fac + ": scout must NOT mercenary-wipe");
+        check(!s.quests.some(q => q.action === "special_scout"),
+          fac + ": docking home during flee must clear special_scout");
         check(s.quests.length === 1 && s.quests[0].action === "refine_drone",
-          fac + ": scout complete must grant refine_drone, got " + (s.quests[0] && s.quests[0].action));
+          fac + ": dock-complete scout must grant refine_drone, got " + (s.quests[0] && s.quests[0].action));
 
         // ---- Q7–Q10 compressed (state rungs) -------------------------------
         let qOp = s.quests[0];
@@ -1233,7 +1568,79 @@ Object.assign(GAME, {
         check(this.questObjectiveDone(qOp), fac + ": Q10 after garrison");
         check(this.turnInQuest(qOp), fac + ": Q10 turn-in failed");
         qOp = s.quests[0];
-        check(qOp && qOp.action === "special_end", fac + ": expected special_end after Q10, got " + (qOp && qOp.action));
+        check(qOp && qOp.action === "home_push", fac + ": expected home_push after Q10, got " + (qOp && qOp.action));
+        if (this.stampFactionCampaign) this.stampFactionCampaign(fac);
+        const camp = this.campaignDef && this.campaignDef();
+        check(!!camp && camp.homeId, fac + ": campaign stamp after home_push grant");
+        const homePosts = (typeof getOutpostsInRegion === "function" && camp)
+          ? getOutpostsInRegion(camp.homeId, s.outposts) : [];
+        const take5 = Math.min(5, homePosts.length);
+        for (let i = 0; i < take5; i++) homePosts[i].owner = "player";
+        if (this._recalcRegionController && camp)
+          this._recalcRegionController(this.campaignRegion(camp.homeId), s);
+        check(this.campaignHomeHeld && this.campaignHomeHeld(5), fac + ": home_push should complete at 5 held");
+        check(this.questObjectiveDone(qOp), fac + ": home_push should complete when 5 are held");
+        check(this.turnInQuest(qOp), fac + ": home_push turn-in failed");
+        qOp = s.quests[0];
+        check(qOp && qOp.action === "home_convoy", fac + ": expected home_convoy after push, got " + (qOp && qOp.action));
+        s._tutorConvoyClaimed = true;
+        check(this.questObjectiveDone(qOp), fac + ": home_convoy should complete after claim flag");
+        check(this.turnInQuest(qOp), fac + ": home_convoy turn-in failed");
+        qOp = s.quests[0];
+        check(qOp && qOp.action === "home_hold", fac + ": expected home_hold after convoy, got " + (qOp && qOp.action));
+        const take8 = Math.min(8, homePosts.length);
+        for (let i = 0; i < take8; i++) homePosts[i].owner = "player";
+        if (this._recalcRegionController && camp)
+          this._recalcRegionController(this.campaignRegion(camp.homeId), s);
+        check(this.questObjectiveDone(qOp), fac + ": home_hold should complete at 8 held");
+        check(this.turnInQuest(qOp), fac + ": home_hold turn-in failed");
+        qOp = s.quests[0];
+        check(qOp && qOp.action === "home_crate", fac + ": expected home_crate after hold, got " + (qOp && qOp.action));
+        qOp.collected = true;
+        check(this.questObjectiveDone(qOp), fac + ": home_crate should complete when collected");
+        check(this.turnInQuest(qOp), fac + ": home_crate turn-in failed");
+        qOp = s.quests[0];
+        check(qOp && qOp.action === "home_war", fac + ": expected home_war after crate, got " + (qOp && qOp.action));
+        const needHold = Math.min(10, homePosts.length);
+        const takeN = Math.max(needHold, Math.ceil(homePosts.length * 0.6));
+        for (let i = 0; i < takeN && i < homePosts.length; i++) homePosts[i].owner = "player";
+        if (this.computeOutpostNeighbors) this.computeOutpostNeighbors();
+        const ownedHome = homePosts.filter(o => o.owner === "player");
+        if (ownedHome[0]) ownedHome[0].stationedDrones = [{ id: 9101, tier: 0, state: "berth" }];
+        if (ownedHome[1]) ownedHome[1].stationedDrones = [{ id: 9102, tier: 0, state: "berth" }];
+        if (ownedHome[2]) ownedHome[2].stationedDrones = [{ id: 9103, tier: 0, state: "berth" }];
+        if (this._recalcRegionController && camp)
+          this._recalcRegionController(this.campaignRegion(camp.homeId), s);
+        const laneSave = (typeof FACTION_CAMPAIGN !== "undefined") ? FACTION_CAMPAIGN.homeLanes : 2;
+        if (typeof FACTION_CAMPAIGN !== "undefined") FACTION_CAMPAIGN.homeLanes = 1;
+        check(this.campaignHomeMaxed && this.campaignHomeMaxed(),
+          fac + ": home front should max after simulated captures (held "
+            + ownedHome.length + ", lanes " + ((this.campaignLanesInRegion && this.campaignLanesInRegion(camp.homeId).length) || 0) + ")");
+        check(this.questObjectiveDone(qOp), fac + ": home_war should complete when home is maxed");
+        check(this.turnInQuest(qOp), fac + ": home_war turn-in failed");
+        if (typeof FACTION_CAMPAIGN !== "undefined") FACTION_CAMPAIGN.homeLanes = laneSave;
+        qOp = s.quests[0];
+        check(qOp && qOp.action === "invade_war", fac + ": expected invade_war after home_war, got " + (qOp && qOp.action));
+        const tgtPosts = (typeof getOutpostsInRegion === "function" && camp)
+          ? getOutpostsInRegion(camp.targetId, s.outposts) : [];
+        const needT = Math.min(8, tgtPosts.length);
+        const takeT = Math.max(needT, Math.ceil(tgtPosts.length * 0.6));
+        for (let i = 0; i < takeT && i < tgtPosts.length; i++) tgtPosts[i].owner = "player";
+        if (this.computeOutpostNeighbors) this.computeOutpostNeighbors();
+        const ownedT = tgtPosts.filter(o => o.owner === "player");
+        if (ownedT[0]) ownedT[0].stationedDrones = [{ id: 9201, tier: 0, state: "berth" }];
+        if (ownedT[1]) ownedT[1].stationedDrones = [{ id: 9202, tier: 0, state: "berth" }];
+        if (this._recalcRegionController && camp)
+          this._recalcRegionController(this.campaignRegion(camp.targetId), s);
+        const laneT = (typeof FACTION_CAMPAIGN !== "undefined") ? FACTION_CAMPAIGN.targetLanes : 1;
+        if (typeof FACTION_CAMPAIGN !== "undefined") FACTION_CAMPAIGN.targetLanes = 1;
+        check(this.campaignTargetSecured && this.campaignTargetSecured(),
+          fac + ": invasion should secure after simulated captures");
+        check(this.questObjectiveDone(qOp), fac + ": invade_war should complete when target is secured");
+        check(this.turnInQuest(qOp), fac + ": invade_war turn-in failed");
+        if (typeof FACTION_CAMPAIGN !== "undefined") FACTION_CAMPAIGN.targetLanes = laneT;
+        qOp = s.quests[0];
+        check(qOp && qOp.action === "special_end", fac + ": expected special_end after invade_war, got " + (qOp && qOp.action));
 
         // ---- catastrophe via special_end ----------------------------------
         s.credits = 9999; s.inventory.push({ id: "wipe-probe" });

@@ -143,16 +143,18 @@
 
   /* ── stock generation ─────────────────────────────────────────────────────── */
 
-  /* Collapse identical catalog rows into qty stacks (base + tier + name).
-   * Stacks keep a representative item and set `_qty` so the UI can show ×N. */
+  /* Collapse identical catalog rows into qty stacks.
+   * Quality / affix variants stay separate so Perfect rolls remain visible. */
   function stackStock(list) {
     if (!list || !list.length) return [];
     var map = Object.create(null), order = [];
     for (var i = 0; i < list.length; i++) {
       var it = list[i];
       if (!it) continue;
+      var qSig = (it.quality || []).map(function (q) { return q.key + ":" + q.pct; }).sort().join(",");
+      var aSig = (it.specials || []).map(function (s) { return s.key + ":" + s.val; }).sort().join(",");
       var key = String(it.base || it.id || "?") + "|" + String(it.tier || "normal")
-        + "|" + String(it.name || "");
+        + "|" + String(it.name || "") + "|q:" + qSig + "|a:" + aSig;
       if (map[key]) {
         map[key]._qty = (map[key]._qty || 1) + (it._qty || 1);
       } else {
@@ -165,9 +167,39 @@
     return order.map(function (k) { return map[k]; });
   }
 
-  /* generateStock(station, seed?) — rolls a generous raw shelf, then stacks
-   * identical modules so the UI stays dense. Home is weighted-tier generateItem
-   * only (common/rare); outer mixes in rollDrop salvage. */
+  // Player-facing shelf buckets — guarantees combat skills show up, not only guns.
+  var STOCK_SKILL_BASES = [
+    "shield_regen_module", "armor_repair_module", "combat_hardener",
+    "burn_drive", "evade_boost", "stasis_web", "emp_bomb", "heavy_torpedo",
+    "cluster_bomb", "target_painter", "overload_pulse", "energy_neut"
+  ];
+  var STOCK_WEAPON_BASES = [
+    "laser", "cannon", "missile",
+    "krag_scatter_rig", "krag_siege_breaker", "vex_lancer", "vex_disruptor",
+    "nox_tendril", "nox_spore_pod"
+  ];
+  var STOCK_TANK_BASES = [
+    "shield_extender", "shield_hardener", "reactive_web", "void_capacitor",
+    "armor_plate", "armor_coating", "ablative_plating", "hull_plating"
+  ];
+  var STOCK_PROP_BASES = [
+    "engine_booster", "afterburner", "thruster_web", "fuel_cell",
+    "fuel_regulator", "solar_wing", "nav_computer"
+  ];
+  var STOCK_HAULER_BASES = [
+    "tractor_range", "tractor_slots", "cargo_expander", "ore_scanner", "command_link"
+  ];
+
+  function pickFromPool(pool, allKeys, rng) {
+    var avail = [];
+    for (var i = 0; i < pool.length; i++)
+      if (!allKeys.length || allKeys.indexOf(pool[i]) >= 0) avail.push(pool[i]);
+    if (!avail.length) return allKeys.length ? allKeys[Math.floor(rng() * allKeys.length)] : null;
+    return avail[Math.floor(rng() * avail.length)];
+  }
+
+  /* generateStock(station, seed?) — mixed shelf with guaranteed skill / weapon /
+   * tank / prop variety. Quality variants do not collapse into one stack. */
   function generateStock(station, seed) {
     var IS = items();
     if (!IS) return [];
@@ -178,17 +210,44 @@
     var keys = baseKeys(IS), sources = junkSources(IS);
     var n = STOCK_MIN + Math.floor(rng() * (STOCK_MAX - STOCK_MIN + 1));
     var out = [];
-    for (var i = 0; i < n; i++) {
-      // Outer stations pull ~1/3 of stock from junk drop tables (uses rollDrop);
-      // the rest — and all of home's stock — is a weighted-tier generateItem roll.
-      if (cls === "outer" && sources.length && rng() < 0.35) {
+
+    function rollOne(forcedPool) {
+      var tier = weightedPick(weights, TIER_ORDER, rng);
+      if (cls === "outer" && !forcedPool && sources.length && rng() < 0.22) {
         var src = sources[Math.floor(rng() * sources.length)];
         var salvage = IS.rollDrop(src, { ilvl: ilvl, rng: rng });
-        if (salvage) { out.push(salvage); continue; }
+        if (salvage) return salvage;
       }
-      var tier = weightedPick(weights, TIER_ORDER, rng);
-      var base = keys[Math.floor(rng() * keys.length)];
-      out.push(IS.generateItem(base, tier, { ilvl: ilvl, rng: rng }));
+      var base = forcedPool
+        ? pickFromPool(forcedPool, keys, rng)
+        : keys[Math.floor(rng() * keys.length)];
+      if (!base) return null;
+      try { return IS.generateItem(base, tier, { ilvl: ilvl, rng: rng }); }
+      catch (e) { return null; }
+    }
+
+    // Guaranteed mix so every restock teaches the combat kit.
+    var guaranteed = [
+      STOCK_SKILL_BASES, STOCK_SKILL_BASES, STOCK_SKILL_BASES,
+      STOCK_WEAPON_BASES, STOCK_WEAPON_BASES,
+      STOCK_TANK_BASES, STOCK_PROP_BASES, STOCK_HAULER_BASES
+    ];
+    for (var g = 0; g < guaranteed.length && out.length < n; g++) {
+      var it = rollOne(guaranteed[g]);
+      if (it) out.push(it);
+    }
+    while (out.length < n) {
+      // Bias remaining slots toward skills + tank (~55%).
+      var pool = null;
+      var r = rng();
+      if (r < 0.28) pool = STOCK_SKILL_BASES;
+      else if (r < 0.48) pool = STOCK_WEAPON_BASES;
+      else if (r < 0.68) pool = STOCK_TANK_BASES;
+      else if (r < 0.84) pool = STOCK_PROP_BASES;
+      else pool = STOCK_HAULER_BASES;
+      var more = rollOne(pool);
+      if (more) out.push(more);
+      else break;
     }
     return stackStock(out);
   }

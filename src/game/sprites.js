@@ -23,6 +23,10 @@ const ART_MANIFEST = {
   ship_vulture: "sprites/space/ship_vulture.png",
   ship_atlas:   "sprites/space/ship_atlas.png",
   ship_aegis:   "sprites/space/ship_aegis.png",
+  npc_miner:    "sprites/space/npc_miner.png",
+  npc_hauler:   "sprites/space/npc_hauler.png",
+  npc_trader:   "sprites/space/npc_trader.png",
+  npc_tug:      "sprites/space/npc_tug.png",
   // Player drone quality tiers (clay top-down; colours match DRONES.tierCol)
   drone_t0:     "sprites/space/drone_t0.png",
   drone_t1:     "sprites/space/drone_t1.png",
@@ -54,6 +58,10 @@ const ART_MANIFEST = {
   ship_nox_raider:   "sprites/space/ship_nox_raider.png",
   ship_nox_gunship:  "sprites/space/ship_nox_gunship.png",
   ship_nox_carrier:  "sprites/space/ship_nox_carrier.png",
+  ship_pirate_fighter: "sprites/space/ship_pirate_fighter.png",
+  ship_pirate_raider:  "sprites/space/ship_pirate_raider.png",
+  ship_pirate_gunship: "sprites/space/ship_pirate_gunship.png",
+  ship_pirate_carrier: "sprites/space/ship_pirate_carrier.png",
   outpost_player: "sprites/outpost_player.png",
   outpost_enemy:  "sprites/outpost_enemy.png",
   asteroid:       "sprites/asteroid_ore.png",
@@ -124,6 +132,18 @@ const ART_MANIFEST = {
   icon_vex:       "sprites/icon_vex.png",
   icon_krag:      "sprites/icon_krag.png",
   icon_nox:       "sprites/icon_nox.png",
+  relic_broken_nav_core:        "sprites/relics/relic_broken_nav_core.png",
+  relic_silent_comms_bead:      "sprites/relics/relic_silent_comms_bead.png",
+  relic_hull_saint_plate:       "sprites/relics/relic_hull_saint_plate.png",
+  relic_ember_capacitor:        "sprites/relics/relic_ember_capacitor.png",
+  relic_web_spinner_filament:   "sprites/relics/relic_web_spinner_filament.png",
+  relic_null_flag:              "sprites/relics/relic_null_flag.png",
+  relic_delegates_seal:         "sprites/relics/relic_delegates_seal.png",
+  relic_miners_last_claim:      "sprites/relics/relic_miners_last_claim.png",
+  relic_lane_ghost_transponder: "sprites/relics/relic_lane_ghost_transponder.png",
+  relic_vampire_coil:           "sprites/relics/relic_vampire_coil.png",
+  relic_empyrean_fuse:          "sprites/relics/relic_empyrean_fuse.png",
+  relic_unlisted_twelfth:       "sprites/relics/relic_unlisted_twelfth.png",
   // (Terrain tile sets are registered dynamically below — see TERRAIN_TILESETS.)
   // Mira building sprites — cute 3D iso PNGs with alpha (sprites/pipeline.py).
   // Keys are 'bldg_' + the CITY_BTYPES/BTYPES type key; drawBuilding tries the
@@ -183,6 +203,16 @@ const STORY_KEYS = new Set([
   'scene_opening', 'scene_victory',
   'portrait_commander', 'portrait_vex', 'portrait_krag', 'portrait_nox', 'portrait_station',
   'icon_vex', 'icon_krag', 'icon_nox',
+  'relic_broken_nav_core', 'relic_silent_comms_bead', 'relic_hull_saint_plate',
+  'relic_ember_capacitor', 'relic_web_spinner_filament', 'relic_null_flag',
+  'relic_delegates_seal', 'relic_miners_last_claim', 'relic_lane_ghost_transponder',
+  'relic_vampire_coil', 'relic_empyrean_fuse', 'relic_unlisted_twelfth',
+]);
+const RELIC_KEYS = new Set([
+  'relic_broken_nav_core', 'relic_silent_comms_bead', 'relic_hull_saint_plate',
+  'relic_ember_capacitor', 'relic_web_spinner_filament', 'relic_null_flag',
+  'relic_delegates_seal', 'relic_miners_last_claim', 'relic_lane_ghost_transponder',
+  'relic_vampire_coil', 'relic_empyrean_fuse', 'relic_unlisted_twelfth',
 ]);
 // Mira terrain tiles always render (not gated by GAMEPLAY_SPRITES).
 // Terrain tile sets on disk (sprites/<set>/<set>_flat_<variant>.png), one per
@@ -298,7 +328,7 @@ for (const set of SLAB_SETS)
 // Generated sheet: sprites/mira/player_explorer.png (see planet_surface drawPlayer).
 // PLAYER_KEYS keeps these out of the GAMEPLAY_SPRITES fetch-gate purge.
 const PLAYER_DIRS = ['s', 'e', 'n', 'w'];
-const PLAYER_FRAMES = 4;
+const PLAYER_FRAMES = 8;
 const PLAYER_KEYS = new Set();
 for (const d of PLAYER_DIRS)
   for (let f = 0; f < PLAYER_FRAMES; f++) {
@@ -345,8 +375,9 @@ const MIRA_BLDG_KEYS = new Set([
 // lore spec. drawMiraBldg tries the planet set first, then the shared pool
 // above. Add a set name here only once its PNGs are on disk.
 const BLDG_SETS = ['vesper', 'cinder', 'dusk', 'sorn', 'selene'];
+const MIRA_CORE_BLDG = new Set(MIRA_BLDG_KEYS);
 for (const set of BLDG_SETS)
-  for (const key of [...MIRA_BLDG_KEYS]) {
+  for (const key of MIRA_CORE_BLDG) {
     const k = key.replace('bldg_', `bldg_${set}_`);
     ART_MANIFEST[k] = `sprites/${set}/${k}.png`;
     MIRA_BLDG_KEYS.add(k);
@@ -362,10 +393,14 @@ for (const f of ['vex', 'krag', 'nox']) {
   for (const c of ['fighter', 'raider', 'gunship', 'carrier'])
     SPACE_CLAY_KEYS.add(`ship_${f}_${c}`);
 }
+for (const c of ['fighter', 'raider', 'gunship', 'carrier'])
+  SPACE_CLAY_KEYS.add(`ship_pirate_${c}`);
 // Wing companions (always load — used on the live onboarding ladder)
 SPACE_CLAY_KEYS.add('ship_reva');
 // drone tiers (pipeline.py `fleet`; the player hulls moved to PLAYER_LINE_HULLS below)
 for (const k of ['drone_t0', 'drone_t1', 'drone_t2'])
+  SPACE_CLAY_KEYS.add(k);
+for (const k of ['npc_miner', 'npc_hauler', 'npc_trader', 'npc_tug'])
   SPACE_CLAY_KEYS.add(k);
 // Player ship lines (pipeline.py `playerlines`): ALL 12 buyable hulls
 // (CONFIG.hulls keys — the hauler line included since its 2026-07-18 re-cut),
@@ -418,8 +453,38 @@ if (!GAMEPLAY_SPRITES)
     if (!STORY_KEYS.has(k) && !MIRA_TERRAIN_KEYS.has(k) && !SLAB_KEYS.has(k) &&
         !PROP_KEYS.has(k) && !NODE_KEYS.has(k) && !MIRA_BLDG_KEYS.has(k) &&
         !SPACE_CLAY_KEYS.has(k) && !LANDMARK_KEYS.has(k) && !PLAYER_KEYS.has(k) &&
-        !FEAT_KEYS.has(k) && !PLATE_KEYS.has(k))
+        !FEAT_KEYS.has(k) && !PLATE_KEYS.has(k) && !RELIC_KEYS.has(k))
       delete ART_MANIFEST[k];
+
+function _artIsSurfaceKey(k) {
+  return MIRA_TERRAIN_KEYS.has(k) || PROP_KEYS.has(k) || SLAB_KEYS.has(k) ||
+    LANDMARK_KEYS.has(k) || FEAT_KEYS.has(k) || NODE_KEYS.has(k) ||
+    MIRA_BLDG_KEYS.has(k) || PLATE_KEYS.has(k) || PLAYER_KEYS.has(k);
+}
+function _artIsBootKey(k) {
+  if (!ART_MANIFEST[k]) return false;
+  if (_artIsSurfaceKey(k) || RELIC_KEYS.has(k)) return false;
+  if (k.indexOf("_beauty") >= 0 || k.indexOf("_hero") >= 0) return false;
+  for (let i = 0; i < PLAYER_LINE_HULLS.length; i++) {
+    const h = PLAYER_LINE_HULLS[i];
+    if (h === "vulture") continue;
+    if (k === "ship_" + h || k.indexOf("ship_" + h + "_") === 0) return false;
+  }
+  return true;
+}
+function _artPackMatch(k, set) {
+  if (!set) return false;
+  if (k.indexOf(set + "_flat_") === 0) return true;
+  if (k.indexOf("prop_" + set + "_") === 0) return true;
+  if (k.indexOf("slab_" + set + "_") === 0) return true;
+  if (k.indexOf("landmark_" + set + "_") === 0) return true;
+  if (k.indexOf("feat_" + set + "_") === 0) return true;
+  if (k.indexOf("node_" + set + "_") === 0) return true;
+  if (k.indexOf("bldg_" + set + "_") === 0) return true;
+  if (k.indexOf("plate_" + set + "_") === 0) return true;
+  if (set === "mira" && (MIRA_CORE_BLDG.has(k) || PLAYER_KEYS.has(k))) return true;
+  return false;
+}
 
 const ART = {
   img: {},
@@ -427,27 +492,57 @@ const ART = {
   _tileCache: new Map(),
   _lastCacheHw: -1,
   _lastCacheHh: -1,
+  _surfacePack: null,
 
-  // Preload every manifest entry. onDone fires once ALL images settle (load OR
-  // error — a 404 must not hang the loading screen). No-op + instant-ready under
-  // HEADLESS so the selfTest and any non-DOM host never block.
+  // Kick a decode. First draw may fall back until onload; that is cheaper than
+  // holding every planet pack + unused hull in RAM for the whole session.
+  ensure(key) {
+    if (HEADLESS || typeof Image === "undefined") return null;
+    if (this.img[key]) return this.img[key];
+    const src = ART_MANIFEST[key];
+    if (!src) return null;
+    const im = new Image();
+    im.decoding = "async";
+    im.src = src;
+    this.img[key] = im;
+    return im;
+  },
+
+  // Space-flight boot set only (stations, pirates, vulture, world bodies).
+  // Surface packs load on land(); other hulls / relics / shop art on first get().
   load(onDone) {
     if (HEADLESS || typeof Image === "undefined") { this.ready = true; if (onDone) onDone(); return; }
-    const keys = Object.keys(ART_MANIFEST);
+    const keys = Object.keys(ART_MANIFEST).filter(_artIsBootKey);
     let remaining = keys.length;
     if (!remaining) { this.ready = true; if (onDone) onDone(); return; }
     const settle = () => { if (--remaining <= 0) { this.ready = true; if (onDone) onDone(); } };
     for (const k of keys) {
-      const im = new Image();
-      im.onload = settle;
-      im.onerror = settle;              // graceful fail — get() rejects the broken image, the draw site falls back
-      im.src = ART_MANIFEST[k];
-      // Warm-decode terrain tiles off the critical path: the browser decodes
-      // PNGs lazily on first draw, and paying 18 megapixel decodes inside the
-      // first buildTileCache() was a multi-second hitch on landing.
-      if (MIRA_TERRAIN_KEYS.has(k) && typeof im.decode === 'function') im.decode().catch(()=>{});
-      this.img[k] = im;
+      const im = this.ensure(k);
+      if (!im) { settle(); continue; }
+      if (im.complete) settle();
+      else { im.addEventListener("load", settle, { once: true }); im.addEventListener("error", settle, { once: true }); }
     }
+  },
+  loadPack(set) {
+    if (HEADLESS || !set) return;
+    if (this._surfacePack && this._surfacePack !== set) this.dropSurfacePacks();
+    this._surfacePack = set;
+    for (const k of Object.keys(ART_MANIFEST))
+      if (_artPackMatch(k, set)) this.ensure(k);
+  },
+  dropSurfacePacks() {
+    if (HEADLESS) return;
+    for (const k of Object.keys(this.img)) {
+      if (!_artIsSurfaceKey(k)) continue;
+      const im = this.img[k];
+      if (im) im.src = "";
+      delete this.img[k];
+    }
+    this._tileCache.clear();
+    this._lastCacheHw = this._lastCacheHh = -1;
+    if (this._slabCache) this._slabCache.clear();
+    if (this._propCache) this._propCache.clear();
+    this._surfacePack = null;
   },
 
   // Pre-bake each flat terrain tile into an OffscreenCanvas sized to the diamond
@@ -463,7 +558,9 @@ const ART = {
     this._tileCache.clear();
     this._cacheBuiltHw = hw; this._cacheBuiltHh = hh;
     const PAD = this._tilePad, HW = hw + PAD, HH = hh + PAD;
+    const pack = this._surfacePack;
     for (const key of MIRA_TERRAIN_KEYS) {
+      if (pack && key.indexOf(pack + "_flat_") !== 0) continue;
       const img = this.img[key];
       if (!img || !img.complete || !img.naturalWidth) continue;
       const w = img.naturalWidth, h = img.naturalHeight;
@@ -497,7 +594,7 @@ const ART = {
   // failed). Draw sites use `if (ART.get(k)) …use PNG… else …fallback…`.
   get(key) {
     if (HEADLESS) return null;
-    const im = this.img[key];
+    const im = this.ensure(key);
     return (im && im.complete && im.naturalWidth > 0) ? im : null;
   },
   has(key) { return !!this.get(key); },
@@ -508,7 +605,10 @@ const ART = {
   // images are still loading and under HEADLESS (where get() is always null).
   _warned: {},
   warnMissing(key, fallbackKey) {
-    if (HEADLESS || !this.ready || this._warned[key] || this.get(key)) return;
+    if (HEADLESS || this._warned[key]) return;
+    const im = this.img[key];
+    if (!im || !im.complete) return;   // not requested, or still decoding
+    if (im.naturalWidth > 0) return;
     this._warned[key] = true;
     console.warn("ART: missing sprite '" + key + "' — falling back to '" + fallbackKey + "'");
   },
@@ -573,9 +673,9 @@ const ART = {
     }
     const dw = 2 * hw;
     const topH = 2 * hh;
-    const thick = topH * 0.42;
-    const dh = topH + thick;
-    ctx.drawImage(oc, sx - hw, sy - hh, dw, dh);
+    // The PNG already paints the clay lip. Extra thickness stretched every
+    // diamond off its tile and printed a stacked grid.
+    ctx.drawImage(oc, sx - hw, sy - hh, dw, topH);
     return true;
   },
 
@@ -674,14 +774,15 @@ const ART = {
     if (!key || !MIRA_BLDG_KEYS.has(key) || !this.get(key)) key = 'bldg_' + type;
     if (!MIRA_BLDG_KEYS.has(key)) return 0;
     const im = this.get(key); if (!im) return 0;
-    let wPx = hw * 2.3, hPx = wPx * (im.naturalHeight / im.naturalWidth);
+    let wPx = hw * 2.05, hPx = wPx * (im.naturalHeight / im.naturalWidth);
     if (maxH && hPx > maxH) { wPx *= maxH / hPx; hPx = maxH; }
-    // soft contact shadow grounds the sprite on its tile
-    g.save(); g.globalAlpha = 0.16; g.fillStyle = '#000';
-    g.beginPath(); g.ellipse(sx, sy, hw * 0.92, hh * 0.92, 0, 0, Math.PI * 2); g.fill();
+    // `sy` is the FOOT on the tile (south of the iso centroid). One small
+    // contact shadow, then the sprite sits on it — no second hover-shadow.
+    g.save(); g.globalAlpha = 0.10; g.fillStyle = '#1a1810';
+    g.beginPath(); g.ellipse(sx, sy - 1, Math.max(5, wPx * 0.22), Math.max(2.5, hh * 0.70), 0, 0, Math.PI * 2); g.fill();
     g.restore();
     g.imageSmoothingEnabled = true;
-    g.drawImage(im, sx - wPx / 2, sy + hh - hPx, wPx, hPx);
+    g.drawImage(im, sx - wPx / 2, sy - hPx, wPx, hPx);
     return hPx;
   },
 

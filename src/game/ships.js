@@ -35,8 +35,8 @@ Object.assign(GAME, {
     const newHull = CONFIG.hulls[hullKey];
     const nSlots = this.hullEquipSlots ? this.hullEquipSlots(newHull) : CONFIG.equipSlots;
     const live = ForgeEquipment.getEquipped().slots.slice();
-    res.ship.slots = this._resizeShipSlots
-      ? this._resizeShipSlots(live, nSlots, this.state)
+    res.ship.slots = this._rebinShipSlots
+      ? this._rebinShipSlots(live, newHull, this.state)
       : live;
     const sw = this.switchActiveShip(res.ship.id, { quiet: true });
     if (sw.ok && prev) {
@@ -89,7 +89,7 @@ Object.assign(GAME, {
     if (sp._tick % 20 === 1 && sp._lastCred !== Math.round(s.credits)
         && !(this.uiPointerHeld && this.uiPointerHeld())) this.renderShipsPanel();
   },
-  _spHullKeys() { return Object.keys(CONFIG.hulls); },
+  _spHullKeys() { return Object.keys(CONFIG.hulls).filter(k => !CONFIG.hulls[k].npc); },
   _spPageKey() {
     const keys = this._spHullKeys();
     const ui = this._spUI || (this._spUI = { idx: 0 });
@@ -167,7 +167,8 @@ Object.assign(GAME, {
     chip("THRUST", b.thrust); chip("TURN", b.turnSpeed);
     chip("DPS", Math.round(b.weaponDmg * (b.fireRate || 1) * 10) / 10);
     chip("MASS", b.mass || CONFIG.shipMass);
-    chip("MOD SLOTS", hull.equipSlots != null ? hull.equipSlots : CONFIG.equipSlots);
+    chip("GUNS", hull.weaponSlots != null ? hull.weaponSlots : this.hullWeaponSlots(hull));
+    chip("SYSTEMS", hull.systemSlots != null ? hull.systemSlots : this.hullSystemSlots(hull));
     chip("DRONE WING", hull.escortSlots != null ? hull.escortSlots : 1);
     chip("TOWS", hull.baseTows); chip("SCAN", b.scanRange);
 

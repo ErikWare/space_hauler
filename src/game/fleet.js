@@ -18,6 +18,7 @@ const FLEET = {
   maxSpeed: 200,            // u/s velocity clamp
   damping: 0.85,            // velocity retention per frame @60fps (lerp toward goal)
   scanRange: 520, fireRange: 240, standoff: 180,
+  radioRange: 1900,         // command leash (≈ missile range); drones cannot hunt past this from the player
   // DPS nerf — drones were glass-cannon wiping packs alone (0.38× prior formula).
   dmgScale: 0.38,
   fireRateScale: 0.72,      // longer gap between volleys
@@ -42,6 +43,35 @@ Object.assign(GAME, {
     const h = this.activeHull ? this.activeHull() : null;
     const n = (h && h.escortSlots != null) ? h.escortSlots : FLEET.max;
     return Math.max(0, Math.min(FLEET.offsets.length, n | 0));
+  },
+  // How far from the PLAYER a companion may acquire or chase a hostile.
+  radioControlRange() {
+    const d = this.state && this.state.derived;
+    const r = d && d.radioRange;
+    return (r > 0 ? r : FLEET.radioRange);
+  },
+  _inRadioControl(x, y) {
+    const s = this.state;
+    return this.dist(s.x, s.y, x, y) <= this.radioControlRange();
+  },
+  // Drones only hunt what the player has painted: scan-list contacts, the
+  // sticky scan target, a live weapon lock, or a marked pirate hull.
+  _fleetCommandIds() {
+    const s = this.state, ids = new Set();
+    if (!s) return ids;
+    if (s.scanActiveId != null) ids.add(s.scanActiveId);
+    for (const c of (s.scanList || [])) if (c && c.id != null) ids.add(c.id);
+    if (typeof ForgeCombat !== "undefined" && ForgeCombat.getLock) {
+      const lk = ForgeCombat.getLock();
+      if (lk && lk.targetId != null && lk.status !== "none" && lk.status !== "broken")
+        ids.add(lk.targetId);
+    }
+    if (s.pirateTargetId != null) ids.add(s.pirateTargetId);
+    if (s.playMode === "battle") ids.add("battle_p2");
+    return ids;
+  },
+  _fleetMayHunt(id) {
+    return id != null && this._fleetCommandIds().has(id);
   },
   // hull swap can SHRINK the wing (carrier → tug): demote surplus escorts to
   // the hangar so formation slots never exceed the active hull's deck space.
@@ -125,6 +155,37 @@ Object.assign(GAME, {
     if (left > 0) d.hp = Math.max(0, (d.hp || 0) - left);
     return (d.hp || 0) <= 0;
   },
+  // Station / owned-outpost berth: full patch on every living owned drone so
+  // fitted wings come out of dock ready to fight. Does not resurrect wrecks.
+  repairDronesOnDock() {
+    const s = this.state;
+    if (!s) return 0;
+    const lists = [s.playerFleet];
+    if (s.dockKind === "outpost" && s.outpostDockId != null && this.outpostById) {
+      const o = this.outpostById(s.outpostDockId);
+      if (o && o.stationedDrones) lists.push(o.stationedDrones);
+    }
+    let n = 0;
+    for (const list of lists) {
+      if (!list) continue;
+      for (const d of list) {
+        if (!d || (d.hp || 0) <= 0) continue;
+        const hurt = d.hp < d.maxHp || (d.shield || 0) < (d.maxShield || 0)
+          || (d.maxFuel > 0 && (d.fuel || 0) < d.maxFuel);
+        if (this._setDronePools) this._setDronePools(d, d.maxShield || 0, d.maxHp);
+        else { d.hp = d.maxHp; d.shield = d.maxShield || 0; }
+        if (d.maxFuel > 0) d.fuel = d.maxFuel;
+        d.targetAlienId = null;
+        if (d.role === "escort" || d.role === "tank" || d.role === "hangar") {
+          d.state = "follow";
+          d.vx = 0; d.vy = 0;
+        }
+        if (hurt) n++;
+      }
+    }
+    if (n) toast("wing patched — " + n + " drone" + (n === 1 ? "" : "s"), "#7bd88f");
+    return n;
+  },
   destroyFleetDrone(d) {
     const s = this.state;
     if (!s || !d) return;
@@ -133,8 +194,11 @@ Object.assign(GAME, {
     if (typeof burst === "function") burst(d.x, d.y, "#ff8a3c", 14);
     if (typeof toast === "function") toast("✖ drone destroyed", "#ff6b6b", 2);
     if (typeof sfx === "function") sfx("warn");
+    const fromId = d.fromId, toId = d.toId;
     s.playerFleet.splice(i, 1);
     this.reindexFormation(s);
+    if (fromId != null && toId != null && this.unlockTradeRouteIfDone)
+      this.unlockTradeRouteIfDone(fromId, toId);
   },
 
   removeFromFleet(fleetIdx) {
@@ -161,13 +225,19 @@ Object.assign(GAME, {
     s.credits += pay;
     if (pay > 0 && typeof GAME.addXpFromCredits === "function") GAME.addXpFromCredits(pay);
     toast(`★ Claimed +${pay}cr from ${stName}`, "#57e6ff"); sfx("sell");
+    s._tutorConvoyClaimed = true;
     if (typeof this.checkWin === "function") this.checkWin();
     d.role = "hangar"; d.state = "follow"; d.targetAlienId = null;
     d.fuel = d.maxFuel; d.shield = d.maxShield;
+    const fromId = d.fromId, toId = d.toId != null ? d.toId : d.stationId;
     delete d.fromId; delete d.toId; delete d.fromX; delete d.fromY; delete d.toX; delete d.toY;
     delete d.departMs; delete d.arriveMs; delete d.travelTime; delete d.payout; delete d.progress;
     delete d.surviveP; delete d.convoyId; delete d.laneOffset;
+    delete d.laneKey; delete d.laneClicks; delete d.laneMarks; delete d.lanePuzzle;
+    delete d._afterAction;
     this.reindexFormation(s);
+    if (fromId != null && toId != null && this.unlockTradeRouteIfDone)
+      this.unlockTradeRouteIfDone(fromId, toId);
     return { ok: true, payout: pay };
   },
 
@@ -192,26 +262,28 @@ Object.assign(GAME, {
           pos.x += Math.cos(a) * d.laneOffset; pos.y += Math.sin(a) * d.laneOffset;
         }
         d.x = pos.x; d.y = pos.y;
+        if (this._tickTradeLaneProgress) this._tickTradeLaneProgress(d, dt);
         if (d.progress >= 1) {
-          const survived = rnd() < (d.surviveP != null ? d.surviveP : 1);
-          if (!survived) {
-            burst(d.x, d.y, "#ff5060", 16); sfx("warn");
-            toast(`✖ ${DRONES.tiers[d.tier].name} lost to pirates en route to ${this._stName(d.toId)}`, "#ff5060");
-            s.playerFleet.splice(fi, 1);
+          if (this._finishTradeArrival) this._finishTradeArrival(d, fi);
+          else {
+            const survived = rnd() < (d.surviveP != null ? d.surviveP : 1);
+            if (!survived) {
+              burst(d.x, d.y, "#ff5060", 16); sfx("warn");
+              toast(`✖ ${DRONES.tiers[d.tier].name} lost to pirates en route to ${this._stName(d.toId)}`, "#ff5060");
+              s.playerFleet.splice(fi, 1);
+              this.reindexFormation(s);
+              continue;
+            }
+            const destId = d.toId, destName = this._stName(destId), held = d.payout;
+            d.role = "claim"; d.state = "follow"; d.targetAlienId = null;
+            d.stationId = destId; d.fuel = d.maxFuel; d.shield = d.maxShield;
+            d.progress = 1;
+            delete d.fromId; delete d.fromX; delete d.fromY; delete d.toX; delete d.toY;
+            delete d.departMs; delete d.arriveMs; delete d.travelTime;
+            delete d.surviveP; delete d.convoyId; delete d.laneOffset;
+            toast(`Trade run arrived at ${destName} — claim +${held}cr in FLEET`, "#ffd27a"); sfx("buy");
             this.reindexFormation(s);
-            continue;
           }
-          // Hold the payout for CLAIM — no auto-bank (satisfaction loop).
-          const destId = d.toId, destName = this._stName(destId), held = d.payout;
-          d.role = "claim"; d.state = "follow"; d.targetAlienId = null;
-          d.stationId = destId; d.fuel = d.maxFuel; d.shield = d.maxShield;
-          d.progress = 1;
-          delete d.fromId; delete d.fromX; delete d.fromY; delete d.toX; delete d.toY;
-          delete d.departMs; delete d.arriveMs; delete d.travelTime;
-          delete d.surviveP; delete d.convoyId; delete d.laneOffset;
-          // keep d.toId + d.payout for claim UI / claimTradePayout
-          toast(`Trade run arrived at ${destName} — claim +${held}cr in FLEET`, "#ffd27a"); sfx("buy");
-          this.reindexFormation(s);
         }
         continue;
       }
@@ -224,9 +296,13 @@ Object.assign(GAME, {
       if (d.state === "repair" && d.hp > d.maxHp * FLEET.repairResume) d.state = "follow";
 
       // Tank soaks: hold the intercept line, fire sparingly (aggro is the job).
-      // Escorts pick targets and DPS at reduced power.
+      // Escorts pick targets and DPS at reduced power. Radio control: only
+      // hostiles inside the player's command bubble (missile-range leash).
+      const radioR = this.radioControlRange();
+      const inRadio = (x, y) => this.dist(s.x, s.y, x, y) <= radioR;
       if (d.state === "follow" || d.state === "attack" || d.role === "tank") {
         // Resolve current target: prefer player's sticky scan selection (one focus)
+        // — but only if that contact is still inside radio control.
         let tgt = null;
         const focusId = s.scanActiveId;
         if (focusId != null) {
@@ -234,6 +310,7 @@ Object.assign(GAME, {
             tgt = s.battle.p2;
           else if (this.findCombatTarget)
             tgt = this.findCombatTarget(focusId);
+          if (tgt && !inRadio(tgt.x, tgt.y)) tgt = null;
           if (tgt) {
             d.targetAlienId = focusId === "battle_p2" ? "battle_p2" : focusId;
             if (d.role !== "tank") d.state = "attack";
@@ -244,24 +321,31 @@ Object.assign(GAME, {
         else if (!tgt && d.targetAlienId != null)
           tgt = (this.findCombatTarget && this.findCombatTarget(d.targetAlienId))
             || s.aliens.find(a => a.id === d.targetAlienId && a.state !== "DEAD");
+        if (tgt && !inRadio(tgt.x, tgt.y)) tgt = null;
+        if (tgt && d.targetAlienId != null && !this._fleetMayHunt(d.targetAlienId)
+            && !(s.playMode === "battle" && d.targetAlienId === "battle_p2")) tgt = null;
         if (d.targetAlienId != null && !tgt) { d.targetAlienId = null; if (d.role !== "tank") d.state = "follow"; }
-        if (!tgt && !focusId) {
-          // No player focus: auto-pick (prefer P2 pilot, else free aliens)
+        if (!tgt) {
+          // Battle duel: P2 is always a legal command target.
           if (s.playMode === "battle" && s.battle && s.battle.p2 && !s.battle.p2.dead
               && s.battle.p2.hp && s.battle.p2.hp.hull > 0) {
             const p2 = s.battle.p2;
-            if (this.dist(d.x, d.y, p2.x, p2.y) < FLEET.scanRange) {
+            if (inRadio(p2.x, p2.y) && this.dist(d.x, d.y, p2.x, p2.y) < FLEET.scanRange) {
               tgt = p2; d.targetAlienId = "battle_p2";
               if (d.role !== "tank") d.state = "attack";
             }
           }
         }
-        if (!tgt && !focusId) {
+        if (!tgt) {
+          // Only hunt painted contacts (scan list / lock / pirate mark).
+          const allow = this._fleetCommandIds();
           const taken = new Set();
           for (const o of s.playerFleet) if (o !== d && o.targetAlienId != null) taken.add(o.targetAlienId);
-          let best = null, bd = FLEET.scanRange, bestFree = null, bdFree = FLEET.scanRange;
+          let best = null, bd = radioR, bestFree = null, bdFree = radioR;
           for (const a of s.aliens) {
             if (a.state === "DEAD" || a._warpIn) continue;
+            if (!allow.has(a.id)) continue;
+            if (!inRadio(a.x, a.y)) continue;
             const dd = this.dist(d.x, d.y, a.x, a.y);
             if (dd < bd) { bd = dd; best = a; }
             if (dd < bdFree && !taken.has(a.id)) { bdFree = dd; bestFree = a; }
@@ -311,6 +395,17 @@ Object.assign(GAME, {
           else if (m.type === "utility") d.shield = Math.min(d.maxShield, d.shield + m.amount * dt);
         }
       }
+      // Remote shield: tank/escort drones charge the player's shield in range.
+      if ((d.role === "escort" || d.role === "tank") && (d.hp || 0) > 0) {
+        for (const m of (d.loadout || [])) {
+          if (m.type !== "remote") continue;
+          const range = m.range || 420;
+          if (this.dist(d.x, d.y, s.x, s.y) > range) continue;
+          const rate = (m.amount || 6) * (d.role === "tank" ? 1.25 : 0.85);
+          s.hp.shield = Math.min(s.hp.shieldMax, s.hp.shield + rate * dt);
+          d._logiBeam = true;
+        }
+      } else d._logiBeam = false;
 
       if (this.dist(d.x, d.y, s.x, s.y) > FLEET.snapDist) {
         const slot = this.fleetSlotPos(d, s);
@@ -318,13 +413,19 @@ Object.assign(GAME, {
         continue;
       }
       let goal;
+      const radioRMove = this.radioControlRange();
+      const leashed = this.dist(d.x, d.y, s.x, s.y) > radioRMove;
+      if (leashed && d.state === "attack") { d.state = "follow"; d.targetAlienId = null; }
       if (d.role === "tank") {
         // Sit between the player and the nearest hostile so fire hits the tank first.
         let foe = d.targetAlienId != null ? s.aliens.find(a => a.id === d.targetAlienId && a.state !== "DEAD") : null;
+        if (foe && this.dist(s.x, s.y, foe.x, foe.y) > radioRMove) foe = null;
         if (!foe) {
-          let bd = FLEET.scanRange * 1.4;
+          const allow = this._fleetCommandIds();
+          let bd = radioRMove;
           for (const a of s.aliens) {
             if (a.state === "DEAD") continue;
+            if (!allow.has(a.id)) continue;
             const dd = this.dist(s.x, s.y, a.x, a.y);
             if (dd < bd) { bd = dd; foe = a; }
           }
@@ -334,19 +435,28 @@ Object.assign(GAME, {
           const hold = Math.min(140, dist * 0.35);
           goal = { x: s.x + (dx / dist) * hold, y: s.y + (dy / dist) * hold };
         } else goal = this.fleetSlotPos(d, s);
-      } else if (d.state === "attack") {
+      } else if (d.state === "attack" && !leashed) {
         let tgt = null;
         if (d.targetAlienId === "battle_p2" && s.battle && s.battle.p2 && !s.battle.p2.dead)
           tgt = s.battle.p2;
         else if (d.targetAlienId != null)
           tgt = (this.findCombatTarget && this.findCombatTarget(d.targetAlienId))
             || s.aliens.find(a => a.id === d.targetAlienId);
+        if (tgt && this.dist(s.x, s.y, tgt.x, tgt.y) > radioRMove) tgt = null;
         goal = tgt && this.dist(d.x, d.y, tgt.x, tgt.y) > FLEET.standoff
           ? { x: tgt.x, y: tgt.y } : { x: d.x, y: d.y };
       } else if (d.state === "retreat") {
         goal = { x: s.x - Math.cos(s.heading) * FLEET.retreatOffset,
                  y: s.y - Math.sin(s.heading) * FLEET.retreatOffset };
       } else goal = this.fleetSlotPos(d, s);
+      if (goal) {
+        const gDist = this.dist(s.x, s.y, goal.x, goal.y);
+        if (gDist > radioRMove) {
+          const gx = goal.x - s.x, gy = goal.y - s.y, gL = Math.hypot(gx, gy) || 1;
+          const capR = radioRMove * 0.92;
+          goal = { x: s.x + gx / gL * capR, y: s.y + gy / gL * capR };
+        }
+      }
 
       // Formation follow is a velocity controller: FEED-FORWARD the ship's own
       // velocity (the slot is rigidly attached to the ship, so it moves at the
@@ -494,29 +604,37 @@ Object.assign(GAME, {
   fleetItemToModule(item) {
     if (!item) return null;
     const mult = FLEET.tierMult[item.tier] || 1;
+    const base = item.base || "";
+    const fn = (item.skill && item.skill.skill_fn) || "";
+    const roleOf = (m) => this._modRole ? this._modRole(m) : null;
     if (item.weapon) {
       const w = item.weapon;
       // Nerf: was 10× layer-avg (drones melted packs). Now ~3.8× before dmgScale in fire.
-      return { type: "weapon", name: item.name, srcItem: item,
+      const mod = { type: "weapon", name: item.name, srcItem: item, base, skillFn: fn, itemTier: item.tier,
         dmg: Math.max(1, Math.round(3.8 * (w.dmgShield + w.dmgArmor + w.dmgHull) / 3 * mult)),
         amount: 0, fuelCost: 1,
         fireRate: Math.round(10000 / ForgeCombat.weaponCooldownMs(item, { fireRate: 1 })) / 10 };
+      mod.role = roleOf(mod) || "dps";
+      return mod;
     }
     // Read the item's REAL rolled stats (base_stats + specials) via _sumAttr —
     // items carry armor_repair / shield_regen flat values (catalog.js) that a
     // rarer roll pushes higher; a bare fallback would silently ignore all of it.
-    const fn = (item.skill && item.skill.skill_fn) || "";
     const armorRepair = this._sumAttr([item], "armor_repair") + ((fn === "armor_repair" || fn === "hull_repair") ? (item.skill.regen_amount || 0) : 0);
     if (armorRepair > 0 || fn === "armor_repair" || fn === "hull_repair" || (item.base && item.base.indexOf("repair") >= 0)) {
       const amt = armorRepair || 4;
-      return { type: "repair", name: item.name, srcItem: item, dmg: 0,
+      const mod = { type: "repair", name: item.name, srcItem: item, base, skillFn: fn, itemTier: item.tier, dmg: 0,
         amount: Math.round(amt * mult * 10) / 10, fuelCost: 0.5, fireRate: 0.5 };
+      mod.role = roleOf(mod);
+      return mod;
     }
     // fallback: anything else acts as a shield-recharge utility module
     const shieldRegen = this._sumAttr([item], "shield_regen") + (fn === "shield_regen" ? (item.skill.regen_amount || 0) : 0);
     const amt = shieldRegen || 5;
-    return { type: "utility", name: item.name, srcItem: item, dmg: 0,
-      amount: Math.round(amt * mult * 10) / 10, fuelCost: 0.4, fireRate: 0.5 };
+    const mod = { type: "remote", name: item.name, srcItem: item, base, skillFn: fn, itemTier: item.tier, dmg: 0,
+      amount: Math.round(amt * mult * 10) / 10, fuelCost: 0.4, fireRate: 0.5, range: 420 };
+    mod.role = roleOf(mod);
+    return mod;
   },
   // fit a cargo item into a slot by INDEX; a displaced player-fitted module hands
   // its source item back to cargo (factory built-ins just vanish). slotIdx beyond
@@ -581,7 +699,15 @@ Object.assign(GAME, {
     const $ = id => document.getElementById(id);
     const panel = $("fleetPanel");
     if (!panel) return null;
-    this._fl = { panel, cred: $("ftCred"), summary: $("ftSummary"), list: $("ftList"), convoy: $("ftConvoy"), _shown: false, _tick: 0 };
+    this._fl = {
+      panel, cred: $("ftCred"), summary: $("ftSummary"),
+      sections: $("ftSections"),
+      wingList: $("ftWingList"), hangarList: $("ftHangarList"),
+      wingCount: $("ftWingCount"), hangarCount: $("ftHangarCount"),
+      // legacy alias — click wiring + older callers used fl.list
+      list: $("ftSections") || $("ftList"),
+      convoy: $("ftConvoy"), _shown: false, _tick: 0,
+    };
     return this._fl;
   },
   syncFleetDOM() {
@@ -595,189 +721,373 @@ Object.assign(GAME, {
     // ~3Hz live trade progress/hp — but NEVER rebuild under a held finger: a tap
     // whose press/release straddles a rebuild targets a destroyed node and its
     // click never fires (reads as "the button ignored me"). Next tick catches up.
-    if (fl._tick % 20 === 1 && !(this.uiPointerHeld && this.uiPointerHeld()))
+    // Also freeze while a fleet-card drag is in flight.
+    if (fl._tick % 20 === 1 && !(this.uiPointerHeld && this.uiPointerHeld())
+        && !this._flDragging)
       this.renderFleetPanel();
   },
-  renderFleetPanel() {
-    const fl = this._flDOM(); if (!fl) return;
+  // One drone card into a wing/hangar bucket. Trade/claim land in hangar but
+  // are not draggable; escort/tank/hangar cards carry data-drag for DnD.
+  _renderFleetCard(d, fi, parent) {
     const s = this.state, ui = this._flUI = this._flUI || { pick: null };
-    fl.cred.textContent = Math.round(s.credits);
     const esc = this.escorts(s).length;
-    const trade = s.playerFleet.filter(d => d.role === "trade").length;
-    const claimN = s.playerFleet.filter(d => d.role === "claim").length;
-    fl.summary.textContent = `Owned ${s.playerFleet.length}/${DRONES.ownedMax} · Escorting ${esc}/${this.escortCap()} · On trade runs ${trade}`
-      + (claimN ? ` · Ready to claim ${claimN}` : "");
-    this.renderConvoyCard();
-    fl.list.innerHTML = "";
-    if (!s.playerFleet.length) { this._drEl("ghNote", "No drones yet — build one in the HANGAR tab.", fl.list); return; }
+    const flying = d.role === "trade";
+    const awaiting = d.role === "claim";
+    const onWing = d.role === "escort" || d.role === "tank";
+    const canDrag = onWing || d.role === "hangar";
+    const card = this._drEl("flCard" + (flying ? " flTradeCard" : "") + (awaiting ? " flClaimCard" : ""), null, parent);
+    card.dataset.fi = String(fi);
+    if (canDrag) card.dataset.drag = "1";
+    const top = this._drEl("flTop", null, card);
+    this._drEl("drTag t" + d.tier, DRONES.tiers[d.tier].name, top);
     const roleBadge = {
       escort: ["ESCORT", "#00e5cc"], tank: ["TANK", "#ffb45e"],
       hangar: ["HANGAR", "#8a8f98"], trade: ["TRADE RUN", "#ffd27a"],
       claim: ["READY", "#57e6ff"],
     };
-    s.playerFleet.forEach((d, fi) => {
-      const flying = d.role === "trade";
-      const awaiting = d.role === "claim";
-      const card = this._drEl("flCard" + (flying ? " flTradeCard" : "") + (awaiting ? " flClaimCard" : ""), null, fl.list);
-      const top = this._drEl("flTop", null, card);
-      this._drEl("drTag t" + d.tier, DRONES.tiers[d.tier].name, top);
-      const [rl, rc] = roleBadge[d.role] || [d.role, "#c7d2e0"];
-      const roleEl = this._drEl("flRole", rl, top); roleEl.style.color = rc; roleEl.style.borderColor = rc;
-      if ((d.role === "escort" || d.role === "tank") && d.formationIdx != null)
-        this._drEl("flSlotLbl",
-          d.role === "tank" ? "POINT" : (FLEET.slotNames[d.formationIdx] || `SLOT ${d.formationIdx + 1}`),
-          top);
-      const bars = this._drEl("flBars", null, card);
-      const bar = (v, max, cls) => {
-        const out = this._drEl("drBarOut flBarOut", null, bars);
-        const fill = this._drEl("drBarFill " + cls, null, out);
-        fill.style.width = Math.round(clamp(max > 0 ? v / max : 0, 0, 1) * 100) + "%";
-      };
-      bar(d.hp, d.maxHp, "flHp"); bar(d.shield, d.maxShield, "flSh");
+    const [rl, rc] = roleBadge[d.role] || [d.role, "#c7d2e0"];
+    const roleEl = this._drEl("flRole", rl, top); roleEl.style.color = rc; roleEl.style.borderColor = rc;
+    if (onWing && d.formationIdx != null)
+      this._drEl("flSlotLbl",
+        d.role === "tank" ? "POINT" : (FLEET.slotNames[d.formationIdx] || `SLOT ${d.formationIdx + 1}`),
+        top);
+    const bars = this._drEl("flBars", null, card);
+    const bar = (v, max, cls) => {
+      const out = this._drEl("drBarOut flBarOut", null, bars);
+      const fill = this._drEl("drBarFill " + cls, null, out);
+      fill.style.width = Math.round(clamp(max > 0 ? v / max : 0, 0, 1) * 100) + "%";
+    };
+    bar(d.hp, d.maxHp, "flHp"); bar(d.shield, d.maxShield, "flSh");
 
-      if (flying) {
-        // in flight → route + live progress bar + ETA countdown; no actions
-        const etaSec = Math.max(0, (d.arriveMs - this._nowMs()) / 1000);
-        const trRow = this._drEl("flBars", null, card);
-        this._drEl("drRoute", `${this._stName(d.fromId)} → ${this._stName(d.toId)}`, trRow);
-        this._drEl("flEta", "ETA " + this._fmtEta(etaSec), trRow).style.color = "#57e6ff";
-        const barOut = this._drEl("drBarOut flTradeBar", null, card);
-        const fill = this._drEl("drBarFill", null, barOut);
-        fill.style.width = Math.round(clamp(d.progress || 0, 0, 1) * 100) + "%";
-        this._drEl("flNote", `+${d.payout}cr ready to claim on arrival · in flight, can't redirect`, card);
-        return;
-      }
+    if (flying) {
+      const etaSec = Math.max(0, (d.arriveMs - this._nowMs()) / 1000);
+      const trRow = this._drEl("flBars", null, card);
+      this._drEl("drRoute", `${this._stName(d.fromId)} → ${this._stName(d.toId)}`, trRow);
+      this._drEl("flEta", "ETA " + this._fmtEta(etaSec), trRow).style.color = "#57e6ff";
+      const barOut = this._drEl("drBarOut flTradeBar", null, card);
+      const fill = this._drEl("drBarFill", null, barOut);
+      fill.style.width = Math.round(clamp(d.progress || 0, 0, 1) * 100) + "%";
+      this._drEl("flNote", `+${d.payout}cr ready to claim on arrival · in flight, can't redirect`, card);
+      return card;
+    }
 
-      if (awaiting) {
-        const dest = this._stName(d.stationId != null ? d.stationId : d.toId);
-        this._drEl("flNote", `Arrived at ${dest} — payout waiting`, card);
-        const actRow = this._drEl("flBars", null, card);
-        const claim = this._drEl("btn:ghBtn go flClaim", `★ CLAIM +${d.payout}cr`, actRow);
-        claim.dataset.act = "claim"; claim.dataset.fi = String(fi);
-        return;
-      }
-
-      // idle → role toggles + trade dispatch (opens the destination picker)
+    if (awaiting) {
+      const dest = this._stName(d.stationId != null ? d.stationId : d.toId);
+      this._drEl("flNote", `Arrived at ${dest} — payout waiting`, card);
+      if (d._afterAction && d._afterAction.length)
+        this._drEl("flNote", "after-action: " + d._afterAction.join(" · "), card);
       const actRow = this._drEl("flBars", null, card);
-      if (d.role === "escort" || d.role === "tank") {
-        const hg = this._drEl("btn:ghBtn flToHangar", "→ HANGAR", actRow);
-        hg.dataset.act = "hangar"; hg.dataset.fi = String(fi);
-        // Flip escort ↔ tank while deployed
-        if (d.role === "escort") {
-          const tk = this._drEl("btn:ghBtn flToTank", "→ TANK", actRow);
-          tk.dataset.act = "tank"; tk.dataset.fi = String(fi);
-        } else {
-          const es = this._drEl("btn:ghBtn flToEscort", "→ ESCORT", actRow);
-          es.dataset.act = "escort"; es.dataset.fi = String(fi);
-        }
-      } else if (d.role === "hangar") {
-        const es = this._drEl("btn:ghBtn flToEscort", "JOIN ESCORT", actRow);
-        es.dataset.act = "escort"; es.dataset.fi = String(fi);
-        es.disabled = esc >= this.escortCap();
-        const tk = this._drEl("btn:ghBtn flToTank", "JOIN AS TANK", actRow);
-        tk.dataset.act = "tank"; tk.dataset.fi = String(fi);
-        tk.disabled = esc >= this.escortCap();
-      }
-      // Queue into the docked outpost's network (career / sandbox / campaign / control)
-      if (this.dockedOutpost && this.dockedOutpost() && this.dockedOutpost().owner === "player"
-          && d.role !== "trade" && d.role !== "claim") {
-        const rfb = this._drEl("btn:ghBtn flToEscort", "→ QUEUE", actRow);
-        rfb.dataset.act = "reinforce"; rfb.dataset.fi = String(fi);
-      }
-      const tr = this._drEl("btn:ghBtn flTrade", ui.pick === fi ? "▾ CHOOSE DESTINATION" : "SEND ON TRADE RUN", actRow);
-      tr.dataset.act = "trade"; tr.dataset.fi = String(fi);
-      const rm = this._drEl("btn:ghBtn flRemove", "DISMISS", actRow);
-      rm.dataset.act = "remove"; rm.dataset.fi = String(fi);
+      const claim = this._drEl("btn:ghBtn go flClaim", `★ CLAIM +${d.payout}cr`, actRow);
+      claim.dataset.act = "claim"; claim.dataset.fi = String(fi);
+      return card;
+    }
 
-      if (ui.pick === fi) {
-        const picker = this._drEl("flDest", null, card);
-        const dests = this.tradeDestinations();
-        if (!dests.length) {
-          this._drEl("ghNote", "No other stations to trade with.", picker);
-        } else {
-          this._drEl("flDestHead", `From ${this._stName(s.dockStationId)} — payout scales with distance · ◇ = uncharted, follow to find out`, picker);
-          for (const dst of dests) {
-            const row = this._drEl("btn:flDestRow", null, picker);
-            row.dataset.act = "dispatch"; row.dataset.fi = String(fi); row.dataset.dest = String(dst.id);
-            const nm = this._drEl("flDestName", (dst.discovered ? "" : "◇ ") + dst.name, row);
-            if (!dst.discovered) nm.style.color = "#9ab8e0";   // muted — uncharted destination
-            this._drEl("flDestEta", this._fmtEta(dst.etaSec), row);
-            this._drEl("flDestPay", "+" + dst.payout + "cr", row);
-          }
-        }
-        const cancel = this._drEl("btn:ghBtn flDestCancel", "cancel", picker);
-        cancel.dataset.act = "cancelpick";
+    const actRow = this._drEl("flBars", null, card);
+    if (onWing) {
+      const hg = this._drEl("btn:ghBtn flToHangar", "→ HANGAR", actRow);
+      hg.dataset.act = "hangar"; hg.dataset.fi = String(fi);
+      if (d.role === "escort") {
+        const tk = this._drEl("btn:ghBtn flToTank", "→ TANK", actRow);
+        tk.dataset.act = "tank"; tk.dataset.fi = String(fi);
+      } else {
+        const es = this._drEl("btn:ghBtn flToEscort", "→ ESCORT", actRow);
+        es.dataset.act = "escort"; es.dataset.fi = String(fi);
       }
-    });
+    } else if (d.role === "hangar") {
+      const es = this._drEl("btn:ghBtn flToEscort", "JOIN ESCORT", actRow);
+      es.dataset.act = "escort"; es.dataset.fi = String(fi);
+      es.disabled = esc >= this.escortCap();
+      const tk = this._drEl("btn:ghBtn flToTank", "JOIN AS TANK", actRow);
+      tk.dataset.act = "tank"; tk.dataset.fi = String(fi);
+      tk.disabled = esc >= this.escortCap();
+    }
+    if (this.dockedOutpost && this.dockedOutpost() && this.dockedOutpost().owner === "player"
+        && d.role !== "trade" && d.role !== "claim") {
+      const rfb = this._drEl("btn:ghBtn flToEscort", "→ QUEUE", actRow);
+      rfb.dataset.act = "reinforce"; rfb.dataset.fi = String(fi);
+    }
+    const tr = this._drEl("btn:ghBtn flTrade", ui.pick === fi ? "▾ CHOOSE DESTINATION" : "SEND ON TRADE RUN", actRow);
+    tr.dataset.act = "trade"; tr.dataset.fi = String(fi);
+    const rm = this._drEl("btn:ghBtn flRemove", "DISMISS", actRow);
+    rm.dataset.act = "remove"; rm.dataset.fi = String(fi);
+
+    if (ui.pick === fi) {
+      const picker = this._drEl("flDest", null, card);
+      const dests = this.tradeDestinations([d]);
+      if (!dests.length) {
+        this._drEl("ghNote", "No other stations to trade with.", picker);
+      } else {
+        this._drEl("flDestHead", `From ${this._stName(s.dockStationId)} — outbound lanes only · live success for THIS drone`, picker);
+        for (const dst of dests) {
+          const row = this._drEl("btn:flDestRow" + (dst.locked ? " muted" : ""), null, picker);
+          row.dataset.act = "dispatch"; row.dataset.fi = String(fi); row.dataset.dest = String(dst.id);
+          if (dst.locked) row.disabled = true;
+          const nm = this._drEl("flDestName", (dst.discovered ? "" : "◇ ") + dst.name
+            + (dst.locked ? "  LOCKED" : ""), row);
+          if (!dst.discovered) nm.style.color = "#9ab8e0";
+          this._drEl("flDestEta", (dst.band ? dst.band.label + " · " : "") + this._fmtEta(dst.etaSec), row);
+          const payEl = this._drEl("flDestPay",
+            (dst.success != null ? Math.round(dst.success * 100) + "% · " : "") + "+" + dst.payout + "cr", row);
+          if (dst.success != null) payEl.style.color = dst.success >= 0.7 ? "#7bd88f" : dst.success >= 0.45 ? "#ffd27a" : "#ff8a8a";
+          if (dst.hint) row.title = (dst.flavor ? dst.flavor + " — " : "") + dst.hint;
+        }
+        this._drEl("ftListPad", null, picker);
+      }
+      const cancel = this._drEl("btn:ghBtn flDestCancel", "cancel", picker);
+      cancel.dataset.act = "cancelpick";
+    }
+    return card;
   },
-  // ================= TRADE RUN MANAGEMENT (#ftConvoy) ==========================
-  // A convoy builder below the drone list: multi-select 1-5 HANGAR (non-escort)
-  // drones, pick a destination, launch them together. Payout stacks (10% fleet
-  // penalty per extra ship); a bigger, hardier force has better survival odds.
+  _renderRelicGrid(fl) {
+    if (HEADLESS || typeof document === "undefined" || !fl) return;
+    let grid = document.getElementById("ftRelics");
+    if (!grid) {
+      grid = document.createElement("div");
+      grid.id = "ftRelics";
+      grid.className = "ftRelics";
+      const wrap = fl.summary && fl.summary.parentNode;
+      if (!wrap) return;
+      wrap.appendChild(grid);
+    }
+    grid.innerHTML = "";
+    if (typeof HAIL_RELICS === "undefined") return;
+    const have = new Set(this.state.relics || []);
+    for (const r of HAIL_RELICS) {
+      const cell = document.createElement("div");
+      cell.className = "ftRelic" + (have.has(r.id) ? " have" : "");
+      cell.title = have.has(r.id) ? r.name : "unknown relic";
+      if (have.has(r.id)) {
+        const img = document.createElement("img");
+        img.src = "sprites/relics/" + r.art + ".png";
+        img.alt = r.name;
+        cell.appendChild(img);
+      }
+      grid.appendChild(cell);
+    }
+  },
+  renderFleetPanel() {
+    const fl = this._flDOM(); if (!fl) return;
+    const s = this.state;
+    fl.cred.textContent = Math.round(s.credits);
+    const esc = this.escorts(s).length;
+    const cap = this.escortCap();
+    const trade = s.playerFleet.filter(d => d.role === "trade").length;
+    const claimN = s.playerFleet.filter(d => d.role === "claim").length;
+    const hangarN = s.playerFleet.filter(d => d.role === "hangar").length;
+    fl.summary.textContent = `Owned ${s.playerFleet.length}/${DRONES.ownedMax} · Escorting ${esc}/${cap} · On trade runs ${trade}`
+      + (claimN ? ` · Ready to claim ${claimN}` : "")
+      + ((s.relics && s.relics.length) ? ` · Relics ${s.relics.length}/12` : "");
+    this._renderRelicGrid(fl);
+    if (fl.wingCount) fl.wingCount.textContent = esc + "/" + cap;
+    if (fl.hangarCount) fl.hangarCount.textContent = String(hangarN + trade + claimN);
+    this.renderConvoyCard();
+
+    const wingList = fl.wingList, hangarList = fl.hangarList;
+    // Fallback if an old game.html is still open without the split sections.
+    if (!wingList || !hangarList) {
+      const list = fl.list; if (!list) return;
+      list.innerHTML = "";
+      if (!s.playerFleet.length) { this._drEl("ghNote", "No drones yet — build one in the HANGAR tab.", list); return; }
+      s.playerFleet.forEach((d, fi) => this._renderFleetCard(d, fi, list));
+      return;
+    }
+
+    wingList.innerHTML = "";
+    hangarList.innerHTML = "";
+    if (!s.playerFleet.length) {
+      this._drEl("ghNote", "No drones yet — build one in the HANGAR tab.", hangarList);
+      this._drEl("ghNote", "Wing empty — drag a hangar drone here.", wingList);
+      return;
+    }
+
+    const entries = s.playerFleet.map((d, fi) => ({ d, fi }));
+    const onWing = d => d.role === "escort" || d.role === "tank";
+    const wing = entries.filter(e => onWing(e.d))
+      .sort((a, b) => (a.d.formationIdx ?? 99) - (b.d.formationIdx ?? 99));
+    // Hangar bucket: idle hangar by tier desc, then claim, then in-flight trade.
+    const roleRank = { hangar: 0, claim: 1, trade: 2 };
+    const bay = entries.filter(e => !onWing(e.d))
+      .sort((a, b) => {
+        const ra = roleRank[a.d.role] ?? 9, rb = roleRank[b.d.role] ?? 9;
+        if (ra !== rb) return ra - rb;
+        return (b.d.tier || 0) - (a.d.tier || 0) || a.fi - b.fi;
+      });
+
+    if (!wing.length) this._drEl("ghNote", "Wing empty — drag a hangar drone here (or JOIN ESCORT).", wingList);
+    else wing.forEach(({ d, fi }) => this._renderFleetCard(d, fi, wingList));
+
+    if (!bay.length) this._drEl("ghNote", "Hangar empty — dismiss a wing drone or build one in HANGAR.", hangarList);
+    else bay.forEach(({ d, fi }) => this._renderFleetCard(d, fi, hangarList));
+  },
+  // ================= TRADE CONVOY (#ftConvoy) ==================================
+  // 3-step builder: hangar drones → destination → confirm/launch. Payout stacks
+  // (10% fleet penalty per extra ship); bigger/hardier force = better survival.
   _convoyUI() {
     const u = this._flUI = this._flUI || { pick: null };
     if (!u.convoy) u.convoy = { open: false, selIds: [], dest: null };
     return u.convoy;
   },
+  _ftConvoyStep(parent, num, title, chipText, hint, active) {
+    const step = this._drEl("ftConvoyStep", null, parent);
+    const head = this._drEl("ftConvoyStepHead", null, step);
+    const pill = this._drEl("ftStepPill" + (active ? "" : " dim"), String(num), head);
+    this._drEl("ftStepTitle", title, head);
+    if (chipText != null) this._drEl("ftStepChip", chipText, head);
+    if (hint) this._drEl("ftStepHint", hint, step);
+    return step;
+  },
   renderConvoyCard() {
     const fl = this._flDOM(); if (!fl || !fl.convoy) return;
     const s = this.state, cv = this._convoyUI();
     fl.convoy.innerHTML = "";
-    const eligible = s.playerFleet.filter(d => d.role === "hangar");
+    const eligible = s.playerFleet.filter(d => d.role === "hangar")
+      .slice()
+      .sort((a, b) => (b.tier || 0) - (a.tier || 0) || (a.id || 0) - (b.id || 0));
     // drop any selections that are no longer eligible (dispatched/dismissed)
     cv.selIds = cv.selIds.filter(id => eligible.some(d => d.id === id));
 
     if (!cv.open) {
-      const btn = this._drEl("btn:ghBtn go ftConvoyNew", "＋ NEW CONVOY", fl.convoy);
+      const idle = this._drEl("ftConvoyIdle", null, fl.convoy);
+      this._drEl("ftConvoyIdleTitle", "Trade Convoy", idle);
+      const stat = this._drEl("ftConvoyIdleStat", null, idle);
+      if (eligible.length) {
+        stat.innerHTML = `<b>${eligible.length}</b> hangar drone${eligible.length === 1 ? "" : "s"} free · up to <b>${DRONES.tradeConvoyMax}</b> per run`;
+      } else {
+        stat.textContent = "No hangar drones free right now";
+      }
+      const btn = this._drEl("btn:ghBtn go ftConvoyNew", "＋ START CONVOY", idle);
       btn.dataset.cv = "open"; btn.disabled = !eligible.length;
-      this._drEl("flNote", eligible.length
-        ? "Bundle hangar drones into one transport run — stacked payout, safer in numbers."
-        : "No hangar drones free — build more (HANGAR tab) or pull an escort back to the bay.", fl.convoy);
+      this._drEl("ftConvoyIdleTip", eligible.length
+        ? "Pick idle hangar drones, choose a station, launch together. More ships → safer trip, shared payout."
+        : "Build drones in the HANGAR tab, or drag an escort back to the Hangar Bay above.", idle);
       return;
     }
 
-    // ---- ship picker ----
-    this._drEl("flDestHead", `Choose ships — ${cv.selIds.length}/${DRONES.tradeConvoyMax} selected (hangar only)`, fl.convoy);
-    const ships = this._drEl("ftConvoyShips", null, fl.convoy);
-    eligible.forEach(d => {
-      const on = cv.selIds.indexOf(d.id) >= 0;
-      const row = this._drEl("btn:ftShipRow" + (on ? " sel" : ""), null, ships);
-      row.dataset.cv = "toggle"; row.dataset.id = String(d.id);
-      this._drEl("ftShipChk", on ? "✔" : "＋", row);
-      this._drEl("drTag t" + d.tier, DRONES.tiers[d.tier].name, row);
-      this._drEl("ftShipHp", `HP ${d.maxHp} · SH ${d.maxShield}`, row);
-    });
+    const nSel = cv.selIds.length;
+    const nPay = Math.max(1, nSel);
+    const hasShips = nSel > 0;
+    const selected = cv.selIds.map(id => eligible.find(d => d.id === id)).filter(Boolean);
+    const dests = this.tradeDestinations(hasShips ? selected : []);
+    const destObj = dests.find(dd => dd.id === cv.dest) || null;
+    const pct = hasShips && destObj && destObj.success != null
+      ? Math.round(destObj.success * 100)
+      : (hasShips ? Math.round(this._convoySurvive(nSel, Math.max(0, ...selected.map(d => d.tier || 0))) * 100) : 0);
+    const total = destObj ? this._convoyTotal(destObj.payout, nPay) : 0;
+    const ready = hasShips && !!destObj;
 
-    // ---- destination picker (each row shows THIS convoy's stacked total) ----
-    const n = Math.max(1, cv.selIds.length);
-    this._drEl("flDestHead", `Destination — payout for a ${n}-ship convoy · ◇ uncharted`, fl.convoy);
-    const dests = this.tradeDestinations();
-    const destWrap = this._drEl("ftConvoyDests", null, fl.convoy);
-    for (const dst of dests) {
-      const total = this._convoyTotal(dst.payout, n);
-      const on = cv.dest === dst.id;
-      const row = this._drEl("btn:flDestRow" + (on ? " sel" : ""), null, destWrap);
-      row.dataset.cv = "dest"; row.dataset.dest = String(dst.id);
-      const nm = this._drEl("flDestName", (dst.discovered ? "" : "◇ ") + dst.name, row);
-      if (!dst.discovered) nm.style.color = "#9ab8e0";
-      this._drEl("flDestEta", this._fmtEta(dst.etaSec), row);
-      this._drEl("flDestPay", "+" + total + "cr", row);
+    // ---- 1 · Ships ----
+    const step1 = this._ftConvoyStep(fl.convoy, 1, "Choose drones",
+      nSel + "/" + DRONES.tradeConvoyMax,
+      "Hangar bay only — wing escorts stay with the ship.",
+      true);
+    const ships = this._drEl("ftConvoyShips", null, step1);
+    ships.id = "ftConvoyShips";
+    if (!eligible.length) {
+      this._drEl("ghNote", "No hangar drones free — pull one from the wing or build in HANGAR.", ships);
+    } else {
+      eligible.forEach(d => {
+        const on = cv.selIds.indexOf(d.id) >= 0;
+        const spec = DRONES.tiers[d.tier] || { name: "Drone" };
+        const row = this._drEl("btn:ftShipRow" + (on ? " sel" : ""), null, ships);
+        row.dataset.cv = "toggle"; row.dataset.id = String(d.id);
+        this._drEl("ftShipChk", on ? "✔" : "", row);
+        const tag = this._drEl("drTag t" + d.tier, spec.name, row);
+        if (DRONES.tierCol && DRONES.tierCol[d.tier]) tag.style.borderColor = DRONES.tierCol[d.tier];
+        const meta = this._drEl("ftShipMeta", null, row);
+        this._drEl("ftShipName", "T" + d.tier + " · " + spec.name, meta);
+        this._drEl("ftShipHp",
+          "HP " + Math.round(d.hp) + "/" + d.maxHp + " · SH " + Math.round(d.shield) + "/" + Math.max(1, d.maxShield),
+          meta);
+      });
     }
 
-    // ---- summary + launch ----
-    const tiers = cv.selIds.map(id => (eligible.find(d => d.id === id) || {}).tier || 0);
-    const pct = cv.selIds.length ? Math.round(this._convoySurvive(cv.selIds.length, Math.max(...tiers)) * 100) : 0;
-    const destObj = dests.find(dd => dd.id === cv.dest);
-    const total = destObj ? this._convoyTotal(destObj.payout, cv.selIds.length || 1) : 0;
-    const sum = this._drEl("ftConvoySum", null, fl.convoy);
-    sum.textContent = cv.selIds.length && destObj
-      ? `${cv.selIds.length} ships → ${destObj.name} · +${total}cr · ~${pct}% each arrives`
-      : "Select ships and a destination.";
-    const row = this._drEl("flBars", null, fl.convoy);
-    const go = this._drEl("btn:ghBtn go ftConvoyLaunch", "LAUNCH CONVOY", row);
-    go.dataset.cv = "launch"; go.disabled = !(cv.selIds.length && cv.dest != null);
-    const cancel = this._drEl("btn:ghBtn flDestCancel", "cancel", row);
+    // ---- 2 · Route ----
+    const fromName = this._stName(s.dockStationId);
+    const step2 = this._ftConvoyStep(fl.convoy, 2, "Choose destination",
+      destObj ? destObj.name : "none",
+      "From " + fromName + " — outbound only. Flavor + hint + band + live success. Locked = convoy on that directed lane.",
+      hasShips);
+    const destWrap = this._drEl("ftConvoyDests", null, step2);
+    destWrap.id = "ftConvoyDests";
+    if (!dests.length) {
+      this._drEl("ghNote", "No other stations to trade with.", destWrap);
+    } else {
+      for (const dst of dests) {
+        const pay = this._convoyTotal(dst.payout, nPay);
+        const on = cv.dest === dst.id;
+        const row = this._drEl("btn:flDestRow" + (on ? " sel" : "") + (hasShips && !dst.locked ? "" : " muted"), null, destWrap);
+        row.dataset.cv = "dest"; row.dataset.dest = String(dst.id);
+        if (dst.locked) row.disabled = true;
+        const nm = this._drEl("flDestName", dst.name + (dst.locked ? "  LOCKED" : ""), row);
+        if (!dst.discovered) {
+          nm.style.color = "#9ab8e0";
+          this._drEl("ftUncharted", "◇ Uncharted", row);
+        }
+        const bandLbl = dst.band ? dst.band.label : "";
+        this._drEl("flDestEta", (bandLbl ? bandLbl + " · " : "") + this._fmtEta(dst.etaSec), row);
+        const suc = dst.success != null ? Math.round(dst.success * 100) + "% · " : "";
+        const payEl = this._drEl("flDestPay",
+          hasShips ? (suc + "+" + pay + "cr") : ("+" + dst.payout + "cr"), row);
+        if (dst.success != null) payEl.style.color = dst.success >= 0.7 ? "#7bd88f" : dst.success >= 0.45 ? "#ffd27a" : "#ff8a8a";
+        if (!hasShips) payEl.title = "Solo payout — select drones to see convoy total";
+        if (dst.hint) row.title = (dst.flavor ? dst.flavor + " — " : "") + dst.hint;
+      }
+      this._drEl("ftListPad", null, destWrap);
+    }
+
+    // ---- 3 · Confirm ----
+    const confirm = this._drEl("ftConvoyConfirm" + (ready ? " ready" : ""), null, fl.convoy);
+    const route = this._drEl("ftConvoyRoute", null, confirm);
+    if (ready) {
+      route.innerHTML = `<span>${nSel}</span> drone${nSel === 1 ? "" : "s"} → <span>${destObj.name}</span>`;
+    } else if (hasShips) {
+      route.textContent = nSel + " drone" + (nSel === 1 ? "" : "s") + " selected — pick a destination";
+    } else if (destObj) {
+      route.textContent = "Route set to " + destObj.name + " — pick drones";
+    } else {
+      route.textContent = "Select drones and a destination";
+    }
+    const stats = this._drEl("ftConvoyStats", null, confirm);
+    const chip = (lbl, val, cls) => {
+      const el = this._drEl("ftConvoyStat", null, stats);
+      this._drEl("ftConvoyStatLbl", lbl, el);
+      const v = this._drEl("ftConvoyStatVal" + (cls ? " " + cls : ""), val, el);
+      return v;
+    };
+    chip("Payout", ready ? ("+" + total + " cr") : "—");
+    chip("Survival", ready ? ("~" + pct + "%") : "—", ready ? "ok" : "");
+    chip("ETA", ready ? this._fmtEta(destObj.etaSec) : "—", ready ? "eta" : "");
+    const explain = destObj
+      ? ((destObj.flavor ? destObj.flavor + " " : "") + (destObj.hint || "")
+        + (destObj.puzzle ? " · " + destObj.puzzle.name : "")
+        + " · " + (destObj.attacks || "?") + " attacks / " + (destObj.clicks || "?") + " clicks")
+      : "Extra ships share the payout (−" + Math.round(DRONES.convoyPenalty * 100) + "% each beyond the first). Survival is the lane puzzle, not raw hull count.";
+    this._drEl("ftConvoyExplain", explain, confirm);
+    const actions = this._drEl("ftConvoyActions", null, confirm);
+    const go = this._drEl("btn:ghBtn go ftConvoyLaunch",
+      ready ? ("LAUNCH · +" + total + "cr") : "LAUNCH CONVOY", actions);
+    go.dataset.cv = "launch"; go.disabled = !ready;
+    const cancel = this._drEl("btn:ghBtn ftConvoyCancel", "Cancel", actions);
     cancel.dataset.cv = "close";
+  },
+
+  // Drop a fleet card onto escort/hangar section (from touch DnD in ui.js).
+  fleetDropRole(fi, dropRole) {
+    const d = this.state.playerFleet[fi];
+    if (!d) return { ok: false, reason: "no such drone" };
+    if (d.role === "trade" || d.role === "claim") {
+      toast("finish the trade run first"); sfx("warn");
+      return { ok: false, reason: "busy" };
+    }
+    if (dropRole === "escort") {
+      if (d.role === "escort" || d.role === "tank") return { ok: true, role: d.role }; // already on wing
+      return this.setDroneRole(fi, "escort");
+    }
+    if (dropRole === "hangar") {
+      if (d.role === "hangar") return { ok: true, role: "hangar" };
+      return this.setDroneRole(fi, "hangar");
+    }
+    return { ok: false, reason: "bad drop" };
   },
 
   // ---- DOM event wiring (boot-time, non-headless; mirrors wireContractsDOM) ----
@@ -788,7 +1098,8 @@ Object.assign(GAME, {
     });
     const launch = document.getElementById("ftLaunch");
     if (launch) launch.addEventListener("click", () => { input.closeMenu = true; });
-    fl.list.addEventListener("click", (e) => {
+    const clickRoot = fl.sections || fl.list;
+    if (clickRoot) clickRoot.addEventListener("click", (e) => {
       const btn = e.target.closest ? e.target.closest("[data-act]") : null;
       if (!btn) return;
       const ui = this._flUI = this._flUI || { pick: null };
@@ -821,7 +1132,13 @@ Object.assign(GAME, {
         else if (cv.selIds.length < DRONES.tradeConvoyMax) cv.selIds.push(id);
         else { toast(`convoy holds ${DRONES.tradeConvoyMax} ships max`); sfx("warn"); }
       }
-      else if (act === "dest") { cv.dest = +btn.dataset.dest; }
+      else if (act === "dest") {
+        const destId = +btn.dataset.dest;
+        if (this.tradeRouteLocked && this.tradeRouteLocked(this.state.dockStationId, destId)) {
+          toast("route locked — claim the arriving fleet first"); sfx("warn"); return;
+        }
+        cv.dest = destId;
+      }
       else if (act === "launch") {
         const idxs = cv.selIds.map(id => this.state.playerFleet.findIndex(d => d.id === id)).filter(i => i >= 0);
         const r = this.launchTradeConvoy(idxs, cv.dest);

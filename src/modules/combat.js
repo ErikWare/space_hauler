@@ -271,7 +271,30 @@
     // critBonus are ADDITIVE nudges (skills pass these; combat owns the base).
     var hitChance = (ship.hitChance != null ? ship.hitChance : HIT_CHANCE) + (ship.hitBonus || 0);
     var critChance = (ship.critChance != null ? ship.critChance : CRIT_CHANCE) + (ship.critBonus || 0);
+    var glanceChance = GLANCE_CHANCE;
+
+    // Transversal lite: angular motion across the shot line hurts tracking.
+    // Stationary selfTests (no velocities) keep the old 0.92 behaviour.
+    if (ship.transversal !== false && target) {
+      var losDx = to.x - from.x, losDy = to.y - from.y;
+      var losD = Math.hypot(losDx, losDy) || 1;
+      var ux = losDx / losD, uy = losDy / losD;
+      var rvx = (target.vx || 0) - (ship.vx || 0);
+      var rvy = (target.vy || 0) - (ship.vy || 0);
+      var radial = rvx * ux + rvy * uy;
+      var trans = Math.hypot(rvx - radial * ux, rvy - radial * uy);
+      var track = trans / Math.max(160, losD * 0.18);
+      hitChance -= Math.min(0.42, track * 0.085);
+      glanceChance = Math.min(0.55, glanceChance + track * 0.06);
+      if (losD < 320) hitChance += 0.05;
+      else if (losD > 1400) hitChance -= 0.07;
+      // Signature: small hulls (fighters) are harder to hit at range.
+      var sig = target.r || target.hullR || (target.shipClass === "fighter" ? 12 : 20);
+      if (sig < 16 && losD > 700) hitChance -= 0.06;
+    }
+
     if (hitChance > 1) hitChance = 1;
+    if (hitChance < 0.08) hitChance = 0.08;
     if (critChance > 1) critChance = 1;
 
     if (rng() >= hitChance) {                         // miss
@@ -281,7 +304,7 @@
 
     var crit = false, glancing = false, mult = 1;
     if (rng() < critChance) { crit = true; mult = CRIT_MULT; }
-    else if (rng() < GLANCE_CHANCE) { glancing = true; mult = GLANCE_MULT; }
+    else if (rng() < glanceChance) { glancing = true; mult = GLANCE_MULT; }
     proj.hit = true; proj.crit = crit; proj.glancing = glancing;
 
     // Per-layer damage multipliers ("boost shield/armor damage" skills); default
@@ -525,33 +548,91 @@
       var b = project(camera, p.from.x, p.from.y);
       ctx.strokeStyle = col;
       ctx.fillStyle = col;
+      var ang = Math.atan2(p.ty - p.from.y, p.tx - p.from.x);
+      var qx = -Math.sin(ang), qy = Math.cos(ang);
+      if (ctx.lineCap) ctx.lineCap = "round";
       if (p.type === "missile") {
-        // Seeker body + short exhaust — reads as a munition, not a laser tick
-        ctx.lineWidth = 2;
+        // Seeker body + long exhaust plume
+        var mx = Math.cos(ang), my = Math.sin(ang);
+        ctx.globalAlpha = 0.35;
+        ctx.strokeStyle = "#ff9a3c";
+        ctx.lineWidth = Math.max(3, 4.5 * z);
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
-        var ang = Math.atan2(p.ty - p.y, p.tx - p.x);
-        ctx.lineTo(a.x - Math.cos(ang) * 10 * z, a.y - Math.sin(ang) * 10 * z);
+        ctx.lineTo(a.x - mx * 18 * z, a.y - my * 18 * z);
         ctx.stroke();
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = "#ffe08a";
+        ctx.lineWidth = Math.max(1.5, 2 * z);
         ctx.beginPath();
-        ctx.arc(a.x, a.y, Math.max(2.5, 3.2 * z), 0, Math.PI * 2);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(a.x - mx * 11 * z, a.y - my * 11 * z);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, Math.max(3.4, 4.4 * z), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fff4d0";
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, Math.max(1.6, 2 * z), 0, Math.PI * 2);
         ctx.fill();
         if (p.aoe > 0) {
-          ctx.globalAlpha = 0.15;
-          ctx.beginPath(); ctx.arc(a.x, a.y, Math.min(28, p.aoe * 0.08) * z, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = 0.18;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = Math.max(1.2, 1.6 * z);
+          ctx.beginPath(); ctx.arc(a.x, a.y, Math.min(34, p.aoe * 0.1) * z, 0, Math.PI * 2); ctx.stroke();
           ctx.globalAlpha = 1;
         }
+      } else if (p.type === "laser") {
+        // Triple-barrel broadside: glow ribbon + three parallel cores
+        ctx.globalAlpha = 0.22;
+        ctx.lineWidth = Math.max(7, 11 * z);
+        ctx.strokeStyle = col;
+        ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(a.x, a.y); ctx.stroke();
+        var spread = 6.5 * z;
+        for (var k = -1; k <= 1; k++) {
+          var ox = qx * k * spread, oy = qy * k * spread;
+          ctx.globalAlpha = k === 0 ? 0.95 : 0.55;
+          ctx.lineWidth = k === 0 ? Math.max(2.4, 3.4 * z) : Math.max(1.5, 2.1 * z);
+          ctx.strokeStyle = k === 0 ? "#e8fbff" : col;
+          ctx.beginPath();
+          ctx.moveTo(b.x + ox, b.y + oy);
+          ctx.lineTo(a.x + ox, a.y + oy);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(3.2, 5 * z), 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(a.x, a.y, Math.max(2.2, 3 * z), 0, Math.PI * 2); ctx.fill();
       } else {
-        ctx.lineWidth = p.type === "laser" ? 2 : 1.5;
-        ctx.beginPath();
-        ctx.moveTo(b.x, b.y);
-        ctx.lineTo(a.x, a.y);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(a.x, a.y, 2, 0, Math.PI * 2);
-        ctx.fill();
+        // Cannon: twin-slug volley with fat amber tracers
+        var cSpread = 5.5 * z;
+        for (var ck = -1; ck <= 1; ck += 2) {
+          var cx = qx * ck * cSpread, cy = qy * ck * cSpread;
+          ctx.globalAlpha = 0.32;
+          ctx.lineWidth = Math.max(3.2, 5 * z);
+          ctx.strokeStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(b.x + cx, b.y + cy);
+          ctx.lineTo(a.x + cx, a.y + cy);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = "#ffe8b0";
+          ctx.beginPath(); ctx.arc(a.x + cx, a.y + cy, Math.max(3.4, 4.4 * z), 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.arc(a.x + cx, a.y + cy, Math.max(1.4, 1.8 * z), 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 0.5;
+        ctx.fillStyle = "#ffd27a";
+        ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(4, 6 * z), 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
       }
+      if (ctx.lineCap) ctx.lineCap = "butt";
       ctx.lineWidth = 1;
+      ctx.globalAlpha = 1;
     }
   }
 

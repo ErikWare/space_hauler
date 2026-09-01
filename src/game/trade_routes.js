@@ -247,10 +247,14 @@ Object.assign(GAME, {
       }
     } else if (this.dist(s.x, s.y, raid.x, raid.y) < TROUTE.raidEngageR) {
       // player answered the call — the ambush becomes a real fight
+      const dl = getDangerLevel(raid.x, raid.y);
       const grp = ForgeFaction.generateGroup(raid.faction, { x: raid.x + 400, y: raid.y + 400 },
-        { rng: rnd, followerCount: 2 });
+        { rng: rnd, followerCount: 2, danger: dl });
       const squad = [grp.leader, ...grp.followers];
-      for (const a of squad) { a._tradeRaid = true; s.aliens.push(a); }
+      for (const a of squad) {
+        applyDangerToShip(a, dl);
+        a._tradeRaid = true; s.aliens.push(a);
+      }
       ForgeFaction.activateGroup(grp.leader, s.aliens);
       raid.aliens = squad;
       if (this.critNotify) this.critNotify("Pirates sighted on the trade lane — engage!", "#ff6b6b", "dispatch");
