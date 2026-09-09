@@ -55997,18 +55997,22 @@ const OVERWORLD = (() => {
   //   lake:   w | e | se | center{at,r} | none
   //   zones:  rects with tree/rock/berry densities (hill = the world's hill species)
   //   rim:    a ring of boulders (Selene's crater wall)
+  // Every anchor below is in SETTLEMENT coordinates (the original small map). `origin`
+  // places that settlement inside the much larger `size`; the ring outside it is
+  // wilderness (biome patches + trails, generated in buildWorld). `legacy` is the old
+  // map size, used to remap tile-indexed saves written before the resize.
   const PLANS = {
-    mira:   { size: [56, 44], pad: [6, 35], farm: [14, 30], village: [22, 16], stream: { kind: 'ns', at: 40 }, lake: { kind: 'w' },
+    mira:   { size: [150, 120], origin: [47, 38], legacy: [56, 44], pad: [6, 35], farm: [14, 30], village: [22, 16], stream: { kind: 'ns', at: 40 }, lake: { kind: 'w' },
               zones: [{ r: [44, 4, 55, 43], tree: 0.26, rock: 0.08, berry: 0.04 }, { r: [12, 4, 36, 11], tree: 0.16, hill: true }], quarry: [2, 3, 9, 11], base: 0.035, rockBase: 0.012 },
-    cinder: { size: [64, 48], pad: [4, 40], farm: [12, 33], village: [44, 10], stream: { kind: 'ew', at: 24 }, lake: { kind: 'se' },
+    cinder: { size: [168, 128], origin: [52, 40], legacy: [64, 48], pad: [4, 40], farm: [12, 33], village: [44, 10], stream: { kind: 'ew', at: 24 }, lake: { kind: 'se' },
               zones: [{ r: [52, 4, 60, 47], tree: 0.2, rock: 0.1 }, { r: [20, 4, 40, 9], tree: 0.1, rock: 0.06, hill: true }, { r: [26, 27, 40, 31], rock: 0.16 }, { r: [4, 18, 12, 22], rock: 0.16 }], quarry: [30, 38, 40, 46], base: 0.03, rockBase: 0.025 },
-    sorn:   { size: [72, 48], pad: [60, 38], farm: [40, 32], village: [30, 12], stream: { kind: 'none' }, lake: { kind: 'center', at: [34, 27], r: [5, 3] },
+    sorn:   { size: [176, 128], origin: [52, 40], legacy: [72, 48], pad: [60, 38], farm: [40, 32], village: [30, 12], stream: { kind: 'none' }, lake: { kind: 'center', at: [34, 27], r: [5, 3] },
               zones: [{ r: [4, 4, 20, 44], tree: 0.12, berry: 0.05 }, { r: [56, 4, 68, 30], tree: 0.08, rock: 0.05 }], quarry: [4, 30, 14, 44], base: 0.02, rockBase: 0.01 },
-    dusk:   { size: [60, 52], pad: [48, 44], farm: [30, 38], village: [36, 14], stream: { kind: 'ns', at: 20, to: 26 }, lake: { kind: 'center', at: [20, 32], r: [8, 6] },
+    dusk:   { size: [160, 136], origin: [50, 42], legacy: [60, 52], pad: [48, 44], farm: [30, 38], village: [36, 14], stream: { kind: 'ns', at: 20, to: 26 }, lake: { kind: 'center', at: [20, 32], r: [8, 6] },
               zones: [{ r: [4, 4, 56, 9], tree: 0.3, hill: true }, { r: [4, 10, 10, 48], tree: 0.2, rock: 0.05 }, { r: [40, 26, 56, 40], tree: 0.14, berry: 0.05 }], quarry: [50, 4, 57, 12], base: 0.03, rockBase: 0.012 },
-    vesper: { size: [64, 56], pad: [8, 48], farm: [40, 40], village: [20, 16], stream: { kind: 'diag', at: 22, slope: 0.36 }, lake: { kind: 'none' },
+    vesper: { size: [168, 144], origin: [52, 44], legacy: [64, 56], pad: [8, 48], farm: [40, 40], village: [20, 16], stream: { kind: 'diag', at: 22, slope: 0.36 }, lake: { kind: 'none' },
               zones: [{ r: [56, 4, 60, 52], tree: 0.3, berry: 0.06 }, { r: [4, 30, 30, 44], tree: 0.18, berry: 0.05 }, { r: [46, 4, 60, 26], tree: 0.16 }], quarry: [52, 8, 58, 16], base: 0.09, rockBase: 0.012 },
-    selene: { size: [56, 48], pad: [10, 4], farm: [8, 30], village: [22, 22], stream: { kind: 'none' }, lake: { kind: 'center', at: [42, 36], r: [4, 3] },
+    selene: { size: [150, 128], origin: [47, 40], legacy: [56, 48], pad: [10, 4], farm: [8, 30], village: [22, 22], stream: { kind: 'none' }, lake: { kind: 'center', at: [42, 36], r: [4, 3] },
               zones: [{ r: [40, 26, 52, 44], tree: 0.08 }], quarry: [44, 6, 52, 14], base: 0.02, rockBase: 0.03, rim: { at: [28, 26], r: 21 } },
   };
   const SAVE_V = 1;
@@ -56248,6 +56252,20 @@ const OVERWORLD = (() => {
     let sv = s.overworld[key];
     if (!sv || typeof sv !== 'object') sv = s.overworld[key] = {};
     const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
+    // Map resize: tile indices (tilled/crops) and node ids (gone/hits) were written
+    // against the old MW; shift them by the settlement origin delta so beds survive.
+    { const P0 = PLANS[key] || PLANS.mira, [ox, oy] = P0.origin || [0, 0];
+      MW = P0.size[0]; MH = P0.size[1];
+      const omw = (sv.mw | 0) || (P0.legacy ? P0.legacy[0] : MW), oox = sv.mw ? (sv.ox | 0) : 0, ooy = sv.mw ? (sv.oy | 0) : 0;
+      if ((omw !== MW || oox !== ox || ooy !== oy) && (Array.isArray(sv.tilled) || isObj(sv.crops))) {
+        const dx = ox - oox, dy = oy - ooy;
+        const mapI = i => { const x = i % omw + dx, y = Math.floor(i / omw) + dy; return inMap(x, y) ? idx(x, y) : -1; };
+        if (Array.isArray(sv.tilled)) sv.tilled = sv.tilled.filter(Number.isInteger).map(mapI).filter(i => i >= 0);
+        if (isObj(sv.crops)) { const nc = {}; for (const k of Object.keys(sv.crops)) { const ni = mapI(+k); if (ni >= 0) nc[ni] = sv.crops[k]; } sv.crops = nc; }
+        const mapId = id => { const m = /^n_(\d+)_(\d+)$/.exec(id); return m ? 'n_' + (+m[1] + dx) + '_' + (+m[2] + dy) : id; };
+        for (const f of ['gone', 'hits']) if (isObj(sv[f])) { const o = {}; for (const k of Object.keys(sv[f])) o[mapId(k)] = sv[f][k]; sv[f] = o; }
+      }
+      sv.mw = MW; sv.mh = MH; sv.ox = ox; sv.oy = oy; }
     const def = { day: 1, time: DAY_START + 2, can: CAN_MAX, weather: 'clear' };
     for (const k of Object.keys(def)) if (typeof sv[k] !== typeof def[k] || (typeof sv[k] === 'number' && !isFinite(sv[k]))) sv[k] = def[k];
     for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats']) if (!isObj(sv[k])) sv[k] = {};
@@ -56262,8 +56280,19 @@ const OVERWORLD = (() => {
 
   // ── layout ───────────────────────────────────────────────────────────────
   function buildWorld(key, sv) {
-    const D = WORLD_DEFS[key] || WORLD_DEFS.mira, P = PLANS[key] || PLANS.mira;
-    MW = P.size[0]; MH = P.size[1];
+    const D = WORLD_DEFS[key] || WORLD_DEFS.mira, P0 = PLANS[key] || PLANS.mira;
+    MW = P0.size[0]; MH = P0.size[1];
+    const [ox, oy] = P0.origin || [0, 0];
+    const shr = r => [r[0] + ox, r[1] + oy, r[2] + ox, r[3] + oy];
+    const P = Object.assign({}, P0, {
+      pad: [P0.pad[0] + ox, P0.pad[1] + oy], farm: [P0.farm[0] + ox, P0.farm[1] + oy], village: [P0.village[0] + ox, P0.village[1] + oy],
+      stream: Object.assign({}, P0.stream, P0.stream.kind === 'ew' ? { at: P0.stream.at + oy } : P0.stream.kind === 'none' ? {} : { at: P0.stream.at + ox, to: P0.stream.to != null ? P0.stream.to + oy : undefined }),
+      lake: Object.assign({}, P0.lake, P0.lake.at ? { at: [P0.lake.at[0] + ox, P0.lake.at[1] + oy] } : {}),
+      zones: P0.zones.map(z => Object.assign({}, z, { r: shr(z.r) })), quarry: shr(P0.quarry),
+      rim: P0.rim ? Object.assign({}, P0.rim, { at: [P0.rim.at[0] + ox, P0.rim.at[1] + oy] }) : undefined,
+      home: [ox, oy, ox + (P0.legacy ? P0.legacy[0] : MW), oy + (P0.legacy ? P0.legacy[1] : MH)],   // settlement rect
+    });
+    const home = P.home, inHome = (x, y) => x >= home[0] - 2 && x < home[2] + 2 && y >= home[1] - 2 && y < home[3] + 2;
     const rnd = mulberry(D.seed || 1337);
     const NODE = v => 'node_' + D.set + '_' + v, PROP = v => 'prop_' + D.set + '_' + v;
     const WAY = v => 'way_' + D.set + '_' + v, SCAT = v => 'scat_' + D.set + '_' + v, VEH = v => 'veh_' + D.set + '_' + v;
@@ -56288,9 +56317,30 @@ const OVERWORLD = (() => {
     for (const [cx, cy] of [[vx, vy], [vx + 8, vy], [vx, vy + 5], [vx + 8, vy + 5], [vx + 1, vy], [vx + 7, vy]]) ground[idx(cx, cy)] = G.GRASS;
     fill(vx + 8, vy + 12, vx + 14, vy + 12, G.PATH, true); fill(vx + 11, vy + 7, vx + 11, vy + 12, G.PATH, true);
     fill(sx0 - 1, streetY - 1, sx1 + 1, streetY + 1, -1, true);
-    for (const sl of SLOTS) for (const sp of sl.spots) fill(sp[0] - 1, sp[1] - 1, sp[0] + 1, sp[1] + 1, -1, true);
+    for (const sl of SLOTS) for (const sp of sl.spots) fill(sp[0] + ox - 1, sp[1] + oy - 1, sp[0] + ox + 1, sp[1] + oy + 1, -1, true);
     for (let y = fy - 1; y <= fy + 6; y++) for (let x = fx - 1; x <= fx + 8; x++) reserved[idx(x, y)] = 1;
     for (let y = fy; y <= fy + 5; y++) for (let x = fx; x <= fx + 7; x++) farmable[idx(x, y)] = 1;
+    // ── trails: one winding dirt path from a street end toward each far quadrant ──
+    const trails = [];
+    for (const [qx, qy] of [[0.14, 0.14], [0.86, 0.14], [0.14, 0.86], [0.86, 0.86]]) {
+      const tx = clamp(Math.round(MW * qx + (rnd() - 0.5) * 12), 6, MW - 7), ty = clamp(Math.round(MH * qy + (rnd() - 0.5) * 10), 6, MH - 7);
+      if (inHome(tx, ty)) continue;
+      trails.push([tx, ty]);
+      let x = tx < (home[0] + home[2]) / 2 ? sx0 : sx1, y = streetY, guard = 0;
+      while ((x !== tx || y !== ty) && guard++ < 900) {
+        const i = idx(x, y); if (GFAM[ground[i]] !== 1) ground[i] = G.ROAD; reserved[i] = 1;
+        const dx = Math.sign(tx - x), dy = Math.sign(ty - y), r = rnd();
+        if (r < 0.5 && dx) x += dx; else if (r < 0.92 && dy) y += dy; else if (dx) x += dx; else y += dy;
+      }
+    }
+    // ── wilderness: biome patches scattered outside the settlement ──
+    const WILD = [{ tree: 0.34, hill: true }, { tree: 0.22, berry: 0.07 }, { rock: 0.2, tree: 0.04 }, { tree: 0.14, rock: 0.08, berry: 0.04 }, { tree: 0.3 }, { rock: 0.12, berry: 0.06 }];
+    for (let i = 0, tries = 0; i < 10 && tries < 60; tries++) {
+      const wdt = 12 + Math.floor(rnd() * 14), hgt = 10 + Math.floor(rnd() * 12);
+      const x0 = 5 + Math.floor(rnd() * Math.max(1, MW - 10 - wdt)), y0 = 5 + Math.floor(rnd() * Math.max(1, MH - 10 - hgt));
+      if (inHome(x0 + wdt / 2, y0 + hgt / 2)) continue;
+      P.zones.push(Object.assign({ r: [x0, y0, x0 + wdt, y0 + hgt] }, WILD[i % WILD.length])); i++;
+    }
 
     // ── water: stream + lake carve around roads; road tiles they cross become bridges ──
     const bridges = [];
@@ -56303,11 +56353,11 @@ const OVERWORLD = (() => {
     const wob = (v) => Math.round(Math.sin(v * 0.35) * 1.4 + Math.sin(v * 0.11) * 1.2);
     if (hasLiquid && P.stream.kind === 'ns') for (let y = 0; y < (P.stream.to || MH); y++) { const near = Math.abs(y - streetY) <= 3; const cx = P.stream.at + (near ? 0 : wob(y)); for (let x = cx - 1; x <= cx + 1; x++) carve(x, y); }
     if (hasLiquid && P.stream.kind === 'ew') for (let x = 0; x < MW; x++) { const near = Math.abs(x - (px + 2)) <= 3 || Math.abs(x - (fx + 3)) <= 3; const cy = P.stream.at + (near ? 0 : wob(x)); for (let y = cy - 1; y <= cy + 1; y++) carve(x, y); }
-    if (hasLiquid && P.stream.kind === 'diag') for (let y = 0; y < MH; y++) { const cx = Math.round(P.stream.at + y * P.stream.slope + wob(y) * 0.5); for (let x = cx - 1; x <= cx + 1; x++) carve(x, y); }
+    if (hasLiquid && P.stream.kind === 'diag') for (let y = 0; y < MH; y++) { const cx = Math.round(P.stream.at + (y - oy) * P.stream.slope + wob(y) * 0.5); for (let x = cx - 1; x <= cx + 1; x++) carve(x, y); }
     const blob = (cx, cy, rx, ry) => { for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const dx = (x - cx) / rx, dy = (y - cy) / ry; if (dx * dx + dy * dy < 1 + (rnd() - 0.5) * 0.25) carve(x, y); } };
     if (hasLiquid && P.lake.kind === 'w') for (let y = 0; y < MH; y++) { const sx = 3 + Math.round(Math.sin(y * 0.5) * 1.2 + Math.sin(y * 0.17) * 1.5); for (let x = 0; x <= Math.max(1, sx); x++) carve(x, y); }
     if (hasLiquid && P.lake.kind === 'e') for (let y = 0; y < MH; y++) { const sx = 3 + Math.round(Math.sin(y * 0.5) * 1.2 + Math.sin(y * 0.17) * 1.5); for (let x = MW - 1 - Math.max(1, sx); x < MW; x++) carve(x, y); }
-    if (hasLiquid && P.lake.kind === 'se') blob(MW - 7, MH - 8, 9, 6);
+    if (hasLiquid && P.lake.kind === 'se') blob(home[2] - 7, home[3] - 8, 9, 6);
     if (hasLiquid && P.lake.kind === 'center') blob(P.lake.at[0], P.lake.at[1], P.lake.r[0], P.lake.r[1]);
 
     const E = [];
@@ -56440,7 +56490,7 @@ const OVERWORLD = (() => {
     const player = { kind: 'player', x: (px + 6.5) * T, y: (py + 2.4) * T, vx: 0, vy: 0, dir: 'n', frame: 0, anim: 0, path: null, act: null, swing: 0 };
     E.push(player);
 
-    const world = { key, def: D, plan: P, sv, ground, reserved, farmable, E, npcs, flies, player, solid: null, byId: {}, dlg: null, fade: 1, fadeDir: -1, fadeMsg: D.name + ' Surface', launching: false, seedSel: 0, dayT: 0, farm: [fx, fy], grove: P.zones[0] ? [(P.zones[0].r[0] + P.zones[0].r[2]) >> 1, (P.zones[0].r[1] + P.zones[0].r[3]) >> 1] : [vx, vy] };
+    const world = { key, def: D, plan: P, sv, ground, reserved, farmable, E, npcs, flies, player, trails, solid: null, byId: {}, dlg: null, fade: 1, fadeDir: -1, fadeMsg: D.name + ' Surface', launching: false, seedSel: 0, dayT: 0, farm: [fx, fy], grove: P.zones[0] ? [(P.zones[0].r[0] + P.zones[0].r[2]) >> 1, (P.zones[0].r[1] + P.zones[0].r[3]) >> 1] : [vx, vy] };
     for (const e of E) if (e.id) world.byId[e.id] = e;
     for (const k of Object.keys(sv.gone)) if (!world.byId[k]) delete sv.gone[k];
     if (sv.hits) for (const k of Object.keys(sv.hits)) if (!world.byId[k]) delete sv.hits[k];
@@ -56812,10 +56862,19 @@ const OVERWORLD = (() => {
     if (chunks && chunks.world === world) return;
     const cw = Math.ceil(MW / CS), ch = Math.ceil(MH / CS);
     chunks = []; chunks.cw = cw; chunks.world = world;
-    for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) {
-      const cv = document.createElement('canvas'); cv.width = CS * T + 2; cv.height = CS * T + 2;   // +1px bleed each side
-      chunks.push({ cv, tx0: cx * CS, ty0: cy * CS, dirty: true, retryAt: 0 });
-    }
+    for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) chunks.push({ cv: null, tx0: cx * CS, ty0: cy * CS, dirty: true, retryAt: 0, used: 0 });
+  }
+  // Canvases are created on first view and the least-recently-seen ones are freed past
+  // CHUNK_CAP, so memory is bounded by the viewport, not the map (≈1.3 MB per canvas).
+  const CHUNK_CAP = 24;
+  function chunkCanvas(c) {
+    if (!c.cv) { c.cv = document.createElement('canvas'); c.cv.width = c.cv.height = CS * T + 2; c.dirty = true; c.retryAt = 0; }   // +1px bleed each side
+    return c.cv;
+  }
+  function trimChunks(now) {
+    const live = chunks.filter(c => c.cv); if (live.length <= CHUNK_CAP) return;
+    live.sort((a, b) => a.used - b.used);
+    for (let i = 0; i < live.length - CHUNK_CAP; i++) { live[i].cv = null; live[i].dirty = true; }
   }
 
   // ── drawing ──────────────────────────────────────────────────────────────
@@ -56908,9 +56967,11 @@ const OVERWORLD = (() => {
     for (const c of chunks) {
       const x = c.tx0 * T, y = c.ty0 * T;
       if (x > vx1 || y > vy1 || x + CS * T < vx0 || y + CS * T < vy0) continue;
+      chunkCanvas(c); c.used = w.dayT;
       if (c.dirty && w.dayT >= c.retryAt) bakeChunk(w, c);
       g.drawImage(c.cv, x - 1, y - 1);   // 1:1 blit; the baked bleed covers the seam
     }
+    if (((chunks.frame = (chunks.frame | 0) + 1) & 63) === 0) trimChunks(w.dayT);
     // wet soil + water shimmer + farm plot outline
     const tx0 = Math.max(0, Math.floor(vx0 / T)), ty0 = Math.max(0, Math.floor(vy0 / T)), tx1 = Math.min(MW - 1, Math.ceil(vx1 / T)), ty1 = Math.min(MH - 1, Math.ceil(vy1 / T));
     const now = w.dayT;
@@ -57071,6 +57132,18 @@ const OVERWORLD = (() => {
     const hr = Math.floor(sv.time), mn = Math.floor((sv.time - hr) * 60);
     const clock = 'Day ' + sv.day + ' · ' + ((hr + 11) % 12 + 1) + ':' + (mn < 10 ? '0' : '') + mn + (hr < 12 ? ' am' : ' pm') + (nightAlpha(sv.time) > 0.3 ? ' 🌙' : ' ☀');
     pill(g, 12, 12, 168, 28, clock, null, 'left');
+    const fh = w.byId.farmhouse;
+    if (fh) {   // home compass: edge marker pointing back to the farmhouse once it is off screen
+      const dx = (fh.x - cam.x) * cam.z, dy = (fh.y - 40 - cam.y) * cam.z;
+      if (Math.abs(dx) > W / 2 - 40 || Math.abs(dy) > H / 2 - 40) {
+        const k = Math.min((W / 2 - 46) / Math.max(1, Math.abs(dx)), (H / 2 - 52) / Math.max(1, Math.abs(dy)));
+        const x = W / 2 + dx * k, y = H / 2 + dy * k, a = Math.atan2(dy, dx), tiles = Math.round(Math.hypot(fh.x - cam.x, fh.y - cam.y) / T);
+        g.save(); g.globalAlpha = 0.85; g.fillStyle = 'rgba(20,24,30,0.8)'; g.beginPath(); g.arc(x, y, 15, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#ffd98a'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⌂', x, y + 1);
+        g.translate(x + Math.cos(a) * 20, y + Math.sin(a) * 20); g.rotate(a); g.beginPath(); g.moveTo(6, 0); g.lineTo(-4, -5); g.lineTo(-4, 5); g.closePath(); g.fill();
+        g.restore(); g.fillStyle = '#ffd98a'; g.font = '11px sans-serif'; g.textAlign = 'center'; g.fillText(tiles + ' tiles', x, y + 28); g.textBaseline = 'alphabetic';
+      }
+    }
     const jr = { x: W - 110, y: 12, w: 98, h: 28, id: 'journal' }; ui.rects.push(jr);
     pill(g, jr.x, jr.y, jr.w, jr.h, '◈ ' + (s.credits | 0) + '  📖', '#ffd24a');
     // inventory strip
@@ -57387,18 +57460,19 @@ const OVERWORLD = (() => {
         const guild = w.byId.guild, hall = w.byId.hall, farmhouse = w.byId.farmhouse;
         ck(guild && hall && farmhouse, 'key buildings exist');
         ck(findPath(w, Math.floor(p.x / T), Math.floor(p.y / T), guild.tx, guild.ty + 1), 'pad → guild door reachable');
-        ck(findPath(w, Math.floor(p.x / T), Math.floor(p.y / T), 50, 30), 'pad → east grove reachable (bridge)');
+        const [OX, OY] = PLANS.mira.origin;
+        ck(findPath(w, Math.floor(p.x / T), Math.floor(p.y / T), 50 + OX, 30 + OY), 'pad → east grove reachable (bridge)');
         for (const n of w.npcs) ck(walkable(w, Math.floor(n.x / T), Math.floor(n.y / T)), 'npc ' + n.id + ' spawns on walkable tile');
         // farm loop: till → plant → water → grow → harvest
-        const sv = w.sv, i = idx(19, 33);
+        const sv = w.sv, i = idx(19 + OX, 33 + OY);
         ck(w.farmable[i] && w.ground[i] !== G.SOIL, 'farm tile starts untilled');
-        p.x = 19.5 * T; p.y = 34.5 * T;
-        let a = actionFor(w, s, 19.5 * T, 33.5 * T); ck(a && a.type === 'till', 'grass in plot → till'); doAction(w, s, a);
+        p.x = (19.5 + OX) * T; p.y = (34.5 + OY) * T;
+        let a = actionFor(w, s, (19.5 + OX) * T, (33.5 + OY) * T); ck(a && a.type === 'till', 'grass in plot → till'); doAction(w, s, a);
         ck(w.ground[i] === G.SOIL && sv.tilled.includes(i), 'tilled + recorded');
         s.seedBag.carrot = 1; w.seedSel = 0;
-        a = actionFor(w, s, 19.5 * T, 33.5 * T); ck(a && a.type === 'plant', 'soil → plant'); doAction(w, s, a);
+        a = actionFor(w, s, (19.5 + OX) * T, (33.5 + OY) * T); ck(a && a.type === 'plant', 'soil → plant'); doAction(w, s, a);
         ck(sv.crops[i] && sv.crops[i].sp === 'carrot' && s.seedBag.carrot === 0, 'planted, seed consumed');
-        sv.can = 0; a = actionFor(w, s, 19.5 * T, 33.5 * T); ck(a.type === 'water', 'dry crop → water'); doAction(w, s, a); ck(!sv.crops[i].wet, 'empty can refuses');
+        sv.can = 0; a = actionFor(w, s, (19.5 + OX) * T, (33.5 + OY) * T); ck(a.type === 'water', 'dry crop → water'); doAction(w, s, a); ck(!sv.crops[i].wet, 'empty can refuses');
         doAction(w, s, { type: 'refill', x: 0, y: 0 }); ck(sv.can === CAN_MAX, 'refill fills can');
         // friendship: daily talk point, liked gift, hearts on the nameplate; export bonus at the shop
         const smith = w.byId.bram; sv.inv.stone = 2; openTalk(w, s, smith); ck((sv.friend.bram | 0) === 1 && w.dlg && w.dlg.then, 'first chat = 1 point + gift offer'); w.dlg.then(); ck(w.dlg && w.dlg.choices, 'gift prompt'); w.dlg.choices[0][1](); w.dlg = null;
@@ -57412,13 +57486,13 @@ const OVERWORLD = (() => {
         sv.inv.carrot = 2; sv.inv.grain = 1; openCraft(w, s); row = w.dlg.rows.find(r => r.k === 'stew_mira'); ck(row && row.have === 1, 'stew makeable'); shopTap(w, s, row); ck(sv.inv.stew_mira === 1, 'stew cooked');
         row = w.dlg.rows.find(r => r.mode === 'eat'); ck(!!row, 'eat row'); shopTap(w, s, row); ck(!sv.inv.stew_mira && sv.flags.fed === sv.day, 'meal eaten');
         ck(!w.dlg.rows.some(r => r.k === 'stew_cinder'), 'foreign stew not cookable here'); w.dlg = null;
-        sv.inv.fertilizer = 1; s.seedBag.carrot = 1; w.ground[idx(20, 33)] = G.SOIL; doAction(w, s, { type: 'plant', i: idx(20, 33), x: 0, y: 0 }); ck(sv.crops[idx(20, 33)].prog === 1 && !sv.inv.fertilizer, 'fertilizer consumed on planting');
+        sv.inv.fertilizer = 1; s.seedBag.carrot = 1; w.ground[idx(20 + OX, 33 + OY)] = G.SOIL; doAction(w, s, { type: 'plant', i: idx(20 + OX, 33 + OY), x: 0, y: 0 }); ck(sv.crops[idx(20 + OX, 33 + OY)].prog === 1 && !sv.inv.fertilizer, 'fertilizer consumed on planting');
         openShop(w, s); sv.inv.stew_cinder = 1; openShop(w, s); const fr = w.dlg.rows.find(r => r.k === 'stew_cinder'); ck(fr && fr.price === GOODS.stew_cinder.sell * EXPORT_MULT, 'foreign meal exports at 2×'); w.dlg = null; delete sv.inv.stew_cinder;
         doAction(w, s, a); ck(sv.crops[i].wet === 1 && sv.can === canMax(sv) - 1, 'watered');
         const d0 = sv.day; newDay(w, true); newDay(w, false); newDay(w, false);
         ck(sv.day === d0 + 3 && sv.crops[i].prog >= 2, 'days advance + growth (' + sv.crops[i].prog + ')');
         sv.crops[i].prog = 3;
-        a = actionFor(w, s, 19.5 * T, 33.5 * T); ck(a.type === 'harvest', 'ripe → harvest'); doAction(w, s, a);
+        a = actionFor(w, s, (19.5 + OX) * T, (33.5 + OY) * T); ck(a.type === 'harvest', 'ripe → harvest'); doAction(w, s, a);
         ck(!sv.crops[i] && (sv.inv.carrot | 0) >= 1, 'harvested into inv');
         // node loop
         const tree = w.E.find(e => e.node === 'tree'); ck(!!tree, 'a tree exists');
@@ -57441,7 +57515,7 @@ const OVERWORLD = (() => {
         // save roundtrip
         const blob = JSON.parse(JSON.stringify(s.overworld));
         const s2 = { onPlanet: false, credits: 0, seedBag: {}, overworld: blob };
-        land(s2, 'mira'); ck(w.sv.day === sv.day && w.ground[idx(19, 33)] === G.SOIL && w.sv.quests.q_carrots === 2, 'save diff re-applied on land');
+        land(s2, 'mira'); ck(w.sv.day === sv.day && w.ground[idx(19 + OX, 33 + OY)] === G.SOIL && w.sv.quests.q_carrots === 2, 'save diff re-applied on land');
         // launch
         w.launching = true; w.fadeDir = 1; w.fade = 0.99; tick(0.1, s2); ck(!s2.onPlanet, 'launch leaves planet');
         // every registered world builds on the shared gameplay
@@ -57464,6 +57538,7 @@ const OVERWORLD = (() => {
           ck(treeE && rockE && berryE && treeE.key.indexOf('node_' + WORLD_DEFS[wk].set) === 0, wk + ': species keyed to its set');
           if (typeof ART_MANIFEST !== 'undefined') { const missing = new Set(); for (const e of w.E) if (e.key && !ART_MANIFEST[e.key]) missing.add(e.key); ck(!missing.size, wk + ': unregistered art keys ' + [...missing].join(',')); }
           ck(w.byId.farmhouse.key.indexOf(WORLD_DEFS[wk].bldgPrefix || ('bldg_' + WORLD_DEFS[wk].set + '_')) === 0, wk + ': buildings keyed to its set');
+          if (wk === 'mira') { const P0 = PLANS.mira, [ox, oy] = P0.origin, L = P0.legacy[0]; const s4 = { overworld: { mira: { tilled: [30 * L + 14], crops: { [30 * L + 15]: { sp: 'carrot', prog: 1, wet: 0 } }, gone: { n_44_4: 5 } } } }; const sv4 = ensureSave(s4, 'mira'); ck(sv4.tilled[0] === idx(14 + ox, 30 + oy) && !!sv4.crops[idx(15 + ox, 30 + oy)] && sv4.gone['n_' + (44 + ox) + '_' + (4 + oy)] === 5 && sv4.mw === MW, 'legacy save remaps into the shifted settlement'); ck(MW >= 140 && w.trails.length >= 3, 'map is wilderness-sized with trails'); }
           const Dk = WORLD_DEFS[wk], qids = Object.keys(Dk.quests);
           ck(Dk.crops.length === 3 && Dk.crops.every(c => SEEDS[c] && SEEDS[c].home === wk), wk + ': three native crops');
           if (typeof ART_MANIFEST !== 'undefined') ck(Dk.crops.every(c => [1, 2, 3].every(st => ART_MANIFEST[SEEDS[c].key + st])), wk + ': crop art registered');
