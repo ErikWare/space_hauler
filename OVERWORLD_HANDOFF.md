@@ -1,6 +1,6 @@
 # Overworld (planet surface) — handoff
 
-Status as of 2026-09-09 (evening: pathing + per-world prop kits landed). Everything below is built into `game.html` and green in the
+Status as of 2026-09-09 (late: wilderness maps, salvage sites, expansion plots landed). Everything below is built into `game.html` and green in the
 headless suite (`python3 build.py --check`). Read this first when picking the work back up.
 
 ## What exists
@@ -42,7 +42,13 @@ surface memory freed).
   MUST exist under `sprites/<set>/node_*.png`), liquid, weather {kind,p,sub}, tint keyframes
   (start at hour 5, end at 21), ambientDay/Night sfx names, seed, `base:true` (Selene
   building remap), `crops` (3 ids from SEEDS with `home === key`).
-- `PLANS[key]` — size, pad/farm/village anchors (top-left tiles), stream {ns|ew|diag|none},
+- `PLANS[key]` — `size` is the FULL map (150–176 × 120–144); every other anchor is in
+  settlement coordinates and `origin` places the settlement inside it (`legacy` = the old
+  size, used to remap tile-indexed saves — `sv.mw/mh/ox/oy` record what a save was written
+  against). buildWorld makes a shifted copy `P` and exposes `P.home` (settlement rect).
+  Outside it: 10 random biome patches (WILD table) and 4 winding dirt trails from the street
+  ends to the far quadrants (`world.trails`), each ending at a salvage site.
+  pad/farm/village anchors (top-left tiles), stream {ns|ew|diag|none},
   lake {w|e|se|center|none}, zones (rects with tree/rock/berry densities, `hill`), quarry,
   base/rockBase densities, `rim` (boulder ring). Everything else is derived in
   `buildWorld`: roads first (pad apron, pad column, main street at village y+6, farm lane),
@@ -56,7 +62,7 @@ surface memory freed).
   `LIKES` (gift taste per slot), `SLOTS`.
 - Save: `s.overworld[key]` = {v, day, time, tilled[], crops{idx:{sp,prog,wet}}, gone{},
   hits{}, quests{}, inv{}, can, canMax, weather, friend{}, talked{}, gifted{}, stats{},
-  chat{}, flags{}}. `ensureSave` MIGRATES (fills/coerces), never wipes. Whitelisted in
+  chat{}, flags{}, events[], plots{}, mw, mh, ox, oy}. `ensureSave` MIGRATES (fills/coerces), never wipes. Whitelisted in
   `save.js`. Node ids are `n_<tx>_<ty>` so layout edits don't orphan felled nodes.
 
 ## Art pipeline (`sprites/pipeline.py`, xAI image API, token in ~/.grok/auth.json)
@@ -109,6 +115,28 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
   canvas memory eviction after backgrounding (≈27 MB of baked chunks per world), first-view
   bake hitch on old phones, drag magnitude off slightly on notched screens.
 
+## Wilderness layer
+
+- **Ground chunks are lazy**: `chunks[]` entries have `cv: null` until first seen; past
+  `CHUNK_CAP` (24 ≈ 32 MB) the least-recently-used canvases are freed (`trimChunks`). Never
+  pre-allocate them again — a 176×128 map is ~160 chunks.
+- **Salvage sites** (`SITES`, kind `'site'`, ids `s_<tx>_<ty>`, art `site_<set>_<type>` from
+  `pipeline.py kits <world> salvage`): 4 at trail ends + 12 scattered, multi-hit like nodes,
+  `rollLoot` draws from `world.loot` (= `lootPool`: wood/stone/berry, native crops + their
+  seeds → `s.seedBag`, shared crafted goods, this world's stew/preserve; capsules add
+  credits). Stripped fixed sites use `sv.gone` and reset after `SITE_RESET` days.
+- **Crash events**: `tickEvents` at every new day drops expired `sv.events`, rolls 0–2 new
+  ones (`EVENT_TYPES`, ≥22 tiles from the farmhouse, on free walkable ground), spawns them
+  via `spawnEvent` and returns the morning-card notice. `land()` respawns live events.
+  Salvaged events are deleted outright.
+- **Expansion plots** (`definePlots`): first four candidates around the farm that are ≥85%
+  grass (pad/roads/buildings excluded) at `PLOT_PRICES`; unowned plots draw dashed stakes +
+  price and carry a `sign` entity with `.plot`; `openPlotDialog` gates on `plotBlockers`
+  (live nodes/sites/solid deco inside) then credits; `applyPlot` clears for good, marks
+  `farmable`, removes the sign and calls `addFence` (fence kit, 2-tile gap top/bottom,
+  `open` side facing the home farm left unfenced). Owned plots re-apply at build.
+- Home compass: HUD edge marker to the farmhouse once it is off screen.
+
 ## Movement
 
 Tap paths are BFS on the tile grid, then string-pulled (`smoothPath` / `lineClear`, same 4
@@ -122,6 +150,10 @@ a fixed per-leg timer, legs are long now. NPCs share `findPath(..., n.x, n.y)`.
 - Real-device pass still owed (simulator boots fine): phantom pointers after system
   gestures, canvas eviction after backgrounding, first-view bake hitch, notched-screen drag.
 - Sorn wayside pieces carry small sand pads under them (cosmetic).
+- Wilderness is still fairly uniform between biome patches; no fog/discovery yet, and the
+  galaxy/planet map does not show explored area or site markers.
+- Fixed sites and events are only ever placed on `reserved === 0` ground, so a busy zone
+  can leave fewer than 12 scattered sites.
 - A few generated ground textures carry a faint baked seam line (cinder/selene road);
   regenerate the tile or scrub the column (replace an outlier row/column by its
   neighbours' average).
