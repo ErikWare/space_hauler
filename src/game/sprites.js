@@ -391,6 +391,7 @@ const WAY_VARIANTS = ['signpost', 'well', 'craftbench', 'wreck', 'bench', 'lamp'
   'fence_h', 'fence_h_b', 'fence_v', 'fence_post', 'gate', 'railing'];
 const SCAT_VARIANTS = ['flowers', 'critter', 'bale', 'scarecrow', 'crates', 'trough'];
 const SITE_VARIANTS = ['wreck_ship', 'wreck_pod', 'ruin_hut', 'ruin_tower', 'cache', 'wreck_truck'];   // salvage sites (pipeline.py `kits <world> salvage`)
+const DNG_VARIANTS = ['cave_mouth', 'hatch', 'door', 'chest', 'chest_open', 'shrine', 'lantern', 'core', 'crystal'];   // interiors (pipeline.py `kits <world> dungeon`)
 // Native crops per world (pipeline.py `crops <planet>` → sprites/<set>/crop_<name>_<1..3>.png)
 const CROP_DEFS = {
   mira: ['carrot', 'grain', 'tomato'], cinder: ['pepper', 'gourd', 'root'], sorn: ['melon', 'bean', 'pear'],
@@ -411,6 +412,7 @@ for (const set of KIT_SETS) {
   reg('scat', SCAT_VARIANTS);
   reg('way', WAY_VARIANTS);
   reg('site', SITE_VARIANTS);
+  reg('dng', DNG_VARIANTS);
   for (const n of CROP_DEFS[set]) for (let st = 1; st <= 3; st++) {
     const k = `crop_${set}_${n}_${st}`; ART_MANIFEST[k] = `sprites/${set}/crop_${n}_${st}.png`; LIFE_KEYS.add(k);
   }
