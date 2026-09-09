@@ -55966,6 +55966,7 @@ if (typeof globalThis !== "undefined") globalThis.PLANET = PLANET;
 // is spliced in front of PLANET for the planets listed in OW_WORLDS.
 const OVERWORLD = (() => {
   const T = 48;                 // world px per tile at zoom 1
+  const PR = 11;                // body half-width for collision + path clearance
   let MW = 56, MH = 44;         // map size in tiles — set per world by buildWorld
   const CS = 12;                // chunk size (tiles)  → 576px bakes
   // Data-driven worlds. Every world shares the layout generator, farming,
@@ -56470,7 +56471,32 @@ const OVERWORLD = (() => {
 
   // BFS on the tile grid → array of tile centres (world px). Target may be solid:
   // we then path to the nearest walkable neighbour.
-  function findPath(world, fx, fy, tx, ty) {
+  function findPath(world, fx, fy, tx, ty, sx, sy) {
+    const raw = findTilePath(world, fx, fy, tx, ty);
+    return raw ? smoothPath(world, sx != null ? sx : (fx + 0.5) * T, sy != null ? sy : (fy + 0.5) * T, raw) : raw;
+  }
+  // Straight segment clear for the body box (same 4 sample points moveBody tests)?
+  function lineClear(world, x0, y0, x1, y1) {
+    const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(L / 8));
+    for (let i = 1; i <= n; i++) {
+      const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
+      for (const [px, py] of [[x - PR, y - PR * 0.6], [x + PR, y - PR * 0.6], [x - PR, y], [x + PR, y]]) if (!walkable(world, Math.floor(px / T), Math.floor(py / T))) return false;
+    }
+    return true;
+  }
+  // Greedy string-pull: from each kept point jump to the farthest waypoint reachable
+  // in a straight line, so the tile staircase becomes a few diagonal legs.
+  function smoothPath(world, sx, sy, pts) {
+    if (pts.length < 2) return pts;
+    const out = []; let cx = sx, cy = sy, i = -1;
+    while (i < pts.length - 1) {
+      let j = pts.length - 1;
+      while (j > i + 1 && !lineClear(world, cx, cy, pts[j].x, pts[j].y)) j--;
+      out.push(pts[j]); cx = pts[j].x; cy = pts[j].y; i = j;
+    }
+    return out;
+  }
+  function findTilePath(world, fx, fy, tx, ty) {
     if (!inMap(tx, ty)) return null;
     const goal = new Set();
     if (walkable(world, tx, ty)) goal.add(idx(tx, ty));
@@ -56501,7 +56527,6 @@ const OVERWORLD = (() => {
   }
 
   // ── movement / collision ─────────────────────────────────────────────────
-  const PR = 11;
   function moveBody(world, b, dx, dy) {
     const inside = !walkable(world, Math.floor(b.x / T), Math.floor(b.y / T));   // wedged in a solid tile → any move is an escape
     const tryAxis = (ax, ay) => {
@@ -56696,10 +56721,10 @@ const OVERWORLD = (() => {
     const p = world.player;
     if (!a) return;
     const ptx = Math.floor(p.x / T), pty = Math.floor(p.y / T);
-    const path = findPath(world, ptx, pty, a.goal.tx, a.goal.ty);
+    const path = findPath(world, ptx, pty, a.goal.tx, a.goal.ty, p.x, p.y);
     if (!path) { say('Can\'t get there.', '#ff9a3c', 1.4); return; }
     if (a.type === 'walk' && walkable(world, a.goal.tx, a.goal.ty)) path.push({ x: a.x, y: a.y });
-    p.path = path; p.act = a.type === 'walk' ? null : a; p.wpT = 0;
+    p.path = path; p.act = a.type === 'walk' ? null : a; p.wpT = 0; p.wpD = null;
     if (typeof input !== 'undefined') { p.axIgn = input.ax; p.ayIgn = input.ay; }   // whatever the stick reads now is not a new command
     tapMark = { x: a.x, y: a.y, t: 0.8, col: a.type === 'walk' ? '#ffffff' : a.type === 'till' ? '#c58a4a' : a.type === 'plant' ? '#9fd36a' : a.type === 'water' || a.type === 'refill' ? '#6fb7ff' : '#ffd24a' };
   }
@@ -57198,34 +57223,48 @@ const OVERWORLD = (() => {
       else if (typeof input !== 'undefined' && (input.ax || input.ay) && !(p.axIgn != null && input.ax === p.axIgn && input.ay === p.ayIgn)) { ax = input.ax; ay = input.ay; p.path = null; p.act = null; p.axIgn = null; }
       else if (p.path) {
         const tgt = p.path[0];
-        if (tgt) { const dx = tgt.x - p.x, dy = tgt.y - p.y, L = Math.hypot(dx, dy); if (L < 6) { p.path.shift(); p.wpT = 0; } else { ax = dx / L; ay = dy / L; p.wpT = (p.wpT || 0) + dt; } }
-        if (!p.path.length || p.wpT > 1.2) { p.path = null; p.wpT = 0; }   // reached, or wedged on a corner
+        if (tgt) {
+          const dx = tgt.x - p.x, dy = tgt.y - p.y, L = Math.hypot(dx, dy);
+          if (L < 6) { p.path.shift(); p.wpT = 0; p.wpD = null; }
+          else { ax = dx / L; ay = dy / L; if (p.wpD == null || L < p.wpD - 0.5) { p.wpD = L; p.wpT = 0; } else p.wpT = (p.wpT || 0) + dt; }
+        }
+        if (!p.path.length || p.wpT > 0.5) { p.path = null; p.wpT = 0; p.wpD = null; }   // reached, or no progress for half a second (wedged)
       }
       if (!p.path && p.act) {
         const a = p.act;
         if (Math.hypot(a.x - p.x, a.y - p.y) <= a.range) { p.act = null; faceToward(p, a.x, a.y); doAction(w, s, a); }
-        else if (!a.retried) { a.retried = true; p.path = [{ x: a.x, y: a.y }]; p.wpT = 0; }   // close the last gap head-on
+        else if (!a.retried) { a.retried = true; p.path = [{ x: a.x, y: a.y }]; p.wpT = 0; p.wpD = null; }   // close the last gap head-on
         else p.act = null;
       }
     }
     if (typeof input !== 'undefined' && !input.ax && !input.ay) p.axIgn = null;   // stick released → next press steers again
-    const L = Math.hypot(ax, ay);
-    const spd = WALK * (sv.flags.fed === sv.day ? 1.2 : 1) * (L > 1 ? 1 / L : 1);
+    // Ease the heading toward the command so waypoint turns arc instead of snapping.
+    { const Lc = Math.hypot(ax, ay); if (Lc > 1) { ax /= Lc; ay /= Lc; } }
+    const ek = Math.min(1, dt * 14);
+    p.vx = (p.vx || 0) + (ax - (p.vx || 0)) * ek; p.vy = (p.vy || 0) + (ay - (p.vy || 0)) * ek;
+    if (!ax && !ay && Math.hypot(p.vx, p.vy) < 0.05) { p.vx = 0; p.vy = 0; }
+    const L = Math.hypot(p.vx, p.vy);
+    const spd = WALK * (sv.flags.fed === sv.day ? 1.2 : 1);
     p.walking = L > 0.05;
     if (p.walking) {
-      moveBody(w, p, ax * spd * dt, ay * spd * dt); p.anim += dt * Math.min(1, L); p.dir = Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'e' : 'w') : (ay > 0 ? 's' : 'n');
+      moveBody(w, p, p.vx * spd * dt, p.vy * spd * dt); p.anim += dt * Math.min(1, L);
+      // Facing only flips once the other axis clearly dominates (no e/s thrash on diagonals).
+      const hx = Math.abs(p.vx), hy = Math.abs(p.vy), horiz = p.dir === 'e' || p.dir === 'w';
+      if (horiz ? hy > hx * 1.4 : hx > hy * 1.4) p.dir = hx > hy ? (p.vx > 0 ? 'e' : 'w') : (p.vy > 0 ? 's' : 'n');
+      else if (horiz && hx > 0.05 && (p.vx > 0) !== (p.dir === 'e')) p.dir = p.vx > 0 ? 'e' : 'w';
+      else if (!horiz && hy > 0.05 && (p.vy > 0) !== (p.dir === 's')) p.dir = p.vy > 0 ? 's' : 'n';
       p.stepT = (p.stepT || 0) + dt;
       if (p.stepT > 0.26) {   // footstep: dust puff + sound keyed to the ground
         p.stepT = 0; const gt = w.ground[idx(Math.floor(p.x / T), Math.floor(p.y / T))];
         const dusty = GFAM[gt] === 1 || GFAM[gt] === 3;
-        parts.push({ x: p.x + (Math.random() - 0.5) * 10, y: p.y - 2, vx: -ax * 12, vy: -8, life: 0.45, col: dusty ? 'rgba(190,160,120,0.55)' : 'rgba(120,180,90,0.45)', smoke: true, r0: 2 });
+        parts.push({ x: p.x + (Math.random() - 0.5) * 10, y: p.y - 2, vx: -p.vx * 12, vy: -8, life: 0.45, col: dusty ? 'rgba(190,160,120,0.55)' : 'rgba(120,180,90,0.45)', smoke: true, r0: 2 });
         sfx(dusty ? 'ow_step_dirt' : 'ow_step_grass');
       }
     } else p.stepT = 0.2;
     if (p.swing > 0) p.swing -= dt;
     if (p.punch > 0) p.punch -= dt;
     // camera look-ahead + decaying hit shake
-    if (p.walking) { w.lookX = (w.lookX || 0) + ((ax * 26) - (w.lookX || 0)) * Math.min(1, dt * 2); w.lookY = (w.lookY || 0) + ((ay * 20) - (w.lookY || 0)) * Math.min(1, dt * 2); }
+    if (p.walking) { w.lookX = (w.lookX || 0) + ((p.vx * 26) - (w.lookX || 0)) * Math.min(1, dt * 2); w.lookY = (w.lookY || 0) + ((p.vy * 20) - (w.lookY || 0)) * Math.min(1, dt * 2); }
     else { w.lookX = (w.lookX || 0) * (1 - Math.min(1, dt * 2)); w.lookY = (w.lookY || 0) * (1 - Math.min(1, dt * 2)); }
     if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 14);
     tickAmbient(dt);
@@ -57269,8 +57308,9 @@ const OVERWORLD = (() => {
     if (near && !n.path) { n.flip = p.x < n.x; n.wait = Math.max(n.wait, 1.5); }
     if (n.path && n.path.length) {
       const t = n.path[0], dx = t.x - n.x, dy = t.y - n.y, L = Math.hypot(dx, dy);
-      if (L < 4) { n.path.shift(); n.wpT = 0; } else { n.x += dx / L * NPC_WALK * dt; n.y += dy / L * NPC_WALK * dt; if (Math.abs(dx) > 2) n.flip = dx < 0; n.wpT = (n.wpT || 0) + dt; }
-      if (n.wpT > 3) { n.path = null; n.wpT = 0; }
+      if (L < 4) { n.path.shift(); n.wpT = 0; n.wpD = null; }
+      else { n.x += dx / L * NPC_WALK * dt; n.y += dy / L * NPC_WALK * dt; if (Math.abs(dx) > 2) n.flip = dx < 0; if (n.wpD == null || L < n.wpD - 0.5) { n.wpD = L; n.wpT = 0; } else n.wpT = (n.wpT || 0) + dt; }
+      if (n.wpT > 1) { n.path = null; n.wpT = 0; n.wpD = null; }
       n.walking = true; n.anim = (n.anim || 0) + dt; return;
     }
     n.walking = false; n.wait -= dt;
@@ -57278,11 +57318,11 @@ const OVERWORLD = (() => {
     if (night && n.home) return;
     if (n.wait <= 0) {
       n.wait = 4 + Math.random() * 9;
-      if (night) { const h = n.def.spots[0]; const path = findPath(w, Math.floor(n.x / T), Math.floor(n.y / T), h[0], h[1]); if (path && path.length) n.path = path; n.home = true; return; }
+      if (night) { const h = n.def.spots[0]; const path = findPath(w, Math.floor(n.x / T), Math.floor(n.y / T), h[0], h[1], n.x, n.y); if (path && path.length) n.path = path; n.home = true; return; }
       n.home = false;
       const sp = n.def.spots[Math.floor(Math.random() * n.def.spots.length)];
       const tx = sp[0] + Math.floor(Math.random() * 3) - 1, ty = sp[1] + Math.floor(Math.random() * 3) - 1;
-      const path = findPath(w, Math.floor(n.x / T), Math.floor(n.y / T), tx, ty);
+      const path = findPath(w, Math.floor(n.x / T), Math.floor(n.y / T), tx, ty, n.x, n.y);
       if (path && path.length) n.path = path;
     }
   }
