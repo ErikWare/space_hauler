@@ -349,7 +349,7 @@ const OVERWORLD = (() => {
       sv.mw = MW; sv.mh = MH; sv.ox = ox; sv.oy = oy; }
     const def = { day: 1, time: DAY_START + 2, can: CAN_MAX, weather: 'clear' };
     for (const k of Object.keys(def)) if (typeof sv[k] !== typeof def[k] || (typeof sv[k] === 'number' && !isFinite(sv[k]))) sv[k] = def[k];
-    for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats']) if (!isObj(sv[k])) sv[k] = {};
+    for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats', 'plots']) if (!isObj(sv[k])) sv[k] = {};
     sv.tilled = Array.isArray(sv.tilled) ? sv.tilled.filter(i => Number.isInteger(i) && i >= 0 && i < MW * MH) : [];
     sv.tilled = Array.from(new Set(sv.tilled));
     for (const k of Object.keys(sv.crops)) { const c = sv.crops[k]; if (!isObj(c) || !SEEDS[c.sp] || !(+k >= 0 && +k < MW * MH)) delete sv.crops[k]; else { c.prog = +c.prog || 0; c.wet = c.wet ? 1 : 0; } }
@@ -592,6 +592,8 @@ const OVERWORLD = (() => {
     for (const k of Object.keys(sv.gone)) if (!world.byId[k]) delete sv.gone[k];
     if (sv.hits) for (const k of Object.keys(sv.hits)) if (!world.byId[k]) delete sv.hits[k];
     for (const i of sv.tilled) ground[i] = G.SOIL;
+    world.plots = definePlots(world, fx, fy);
+    for (const pl of world.plots) { if (sv.plots[pl.id]) applyPlot(world, pl, true); else addPlotSign(world, pl); }
     if (!sv.flags.seeded) {
       sv.flags.seeded = true;
       for (let y = fy + 1; y <= fy + 2; y++) for (let x = fx + 1; x <= fx + 4; x++) { ground[idx(x, y)] = G.SOIL; sv.tilled.push(idx(x, y)); }
@@ -715,6 +717,62 @@ const OVERWORLD = (() => {
   }
 
   // ── actions ──────────────────────────────────────────────────────────────
+  // ── farm expansion plots ─────────────────────────────────────────────────
+  // Four staked rectangles around the home farm. A plot can be bought at its sign once
+  // nothing minable is left inside the stakes; buying fences it, clears it for good and
+  // makes it tillable. sv.plots[id] = 1 marks ownership (re-applied at build).
+  const PLOT_PRICES = [350, 700, 1200, 1800];
+  const inRect = (r, x, y) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
+  function definePlots(world, fx, fy) {
+    // candidates in preference order; the first four that are ≥85% open grass (no pad,
+    // buildings, water or roads to speak of) become the plots
+    const defs = [['west', fx - 10, fy, fx - 3, fy + 5, 'e'], ['south', fx, fy + 8, fx + 7, fy + 13, 'n'], ['north', fx, fy - 7, fx + 7, fy - 3, 's'],
+      ['southwest', fx - 10, fy + 8, fx - 3, fy + 13, ''], ['southeast', fx + 9, fy + 8, fx + 16, fy + 13, ''], ['northwest', fx - 10, fy - 7, fx - 3, fy - 3, ''], ['far west', fx - 19, fy, fx - 12, fy + 5, ''], ['far south', fx, fy + 15, fx + 7, fy + 20, '']];
+    const out = [];
+    for (const [id, x0, y0, x1, y1, open] of defs) {
+      if (out.length >= 4) break;
+      let usable = 0, total = 0;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { total++; if (inMap(x, y) && world.reserved[idx(x, y)] !== 2 && GFAM[world.ground[idx(x, y)]] === 0) usable++; }   // nodes inside are fine (they are what you clear)
+      if (usable / total >= 0.85) out.push({ id, r: [x0, y0, x1, y1], open, price: PLOT_PRICES[out.length] || 1800 });
+    }
+    return out;
+  }
+  const plotBlockers = (world, pl, all) => world.E.filter(e => (e.kind === 'node' || e.kind === 'site' || (e.kind === 'deco' && e.solid)) && e.tx != null && inRect(pl.r, e.tx, e.ty) && (all || !isGone(world, e)));
+  function addPlotSign(world, pl) {
+    const [x0, y0, x1] = pl.r, tx = (x0 + x1) >> 1, ty = y0 + 1;
+    const e = { id: 'plot_' + pl.id, kind: 'sign', key: 'way_' + world.def.set + '_signpost', x: (tx + 0.5) * T, y: (ty + 0.95) * T, h: 64, name: 'Plot stakes', plot: pl.id, tx, ty };
+    world.E.push(e); world.byId[e.id] = e;
+  }
+  function applyPlot(world, pl, atBuild) {
+    const [x0, y0, x1, y1] = pl.r, sv = world.sv;
+    for (const e of plotBlockers(world, pl, true)) { removeEntity(world, e); delete sv.gone[e.id]; }
+    for (const e of world.E.filter(e => e.kind === 'deco' && inRect(pl.r, Math.floor(e.x / T), Math.floor(e.y / T)))) removeEntity(world, e);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!inMap(x, y)) continue; const i = idx(x, y); if (world.reserved[i] !== 2 && GFAM[world.ground[i]] === 0) { world.farmable[i] = 1; world.reserved[i] = 1; } }
+    const sign = world.byId['plot_' + pl.id]; if (sign) removeEntity(world, sign);
+    addFence(world, pl.r, pl.open);
+    if (!atBuild) rebuildSolid(world);
+    world.staticSorted = null;
+  }
+  // Post-and-rail ring around a rect: 2-tile straight runs top and bottom (with a 2-tile
+  // gap in the middle), end-on strips down the sides; `open` names sides left unfenced
+  // because they face the home farm's own fence.
+  function addFence(world, r, open) {
+    const [x0, y0, x1, y1] = r, W_ = v => 'way_' + world.def.set + '_' + v, ok = (x, y) => inMap(x, y) && GFAM[world.ground[idx(x, y)]] === 0;
+    const push = e => { if (!world.byId[e.id]) { world.E.push(e); world.byId[e.id] = e; } };
+    const mid = (x0 + x1 - 1) >> 1; let n = 0;
+    for (const [y, side] of [[y0 - 1, 'n'], [y1 + 1, 's']]) { if (open.indexOf(side) >= 0) continue;
+      for (let x = x0; x <= x1 - 1; x += 2) { if (x <= mid && x + 1 >= mid) continue; if (!ok(x, y) || !ok(x + 1, y)) continue;
+        push({ id: 'pf_' + (x + 1) + '_' + y, kind: 'prop', key: W_(n++ % 2 ? 'fence_h_b' : 'fence_h'), x: (x + 1) * T, y: (y + 0.95) * T, h: 0, w: T * 2 + 6, tx: x + 1, ty: y, fw: 2, solid: true }); } }
+    for (const [x, side] of [[x0 - 1, 'w'], [x1 + 1, 'e']]) { if (open.indexOf(side) >= 0) continue;
+      for (let y = y0; y <= y1; y++) { if (!ok(x, y)) continue; push({ id: 'pf_' + x + '_' + y, kind: 'fencev', key: W_('fence_v'), post: W_('fence_post'), x: (x + 0.5) * T, y: (y + 0.95) * T, tx: x, ty: y, solid: true }); } }
+  }
+  function openPlotDialog(world, s, id) {
+    const pl = (world.plots || []).find(p => p.id === id), sv = world.sv; if (!pl) return;
+    const bl = plotBlockers(world, pl), nn = bl.filter(e => e.kind !== 'site').length, ns = bl.length - nn, name = 'Expansion plot · ' + pl.id;
+    if (bl.length) return openDialog(world, { name, text: 'Staked for sale at ' + pl.price + '◈. Clear it first — ' + (nn ? nn + ' trees, rocks or bushes' : '') + (nn && ns ? ' and ' : '') + (ns ? ns + ' derelict' + (ns > 1 ? 's' : '') : '') + ' still inside the stakes.', choices: [['Close', null]] });
+    if ((s.credits | 0) < pl.price) return openDialog(world, { name, text: 'Cleared and ready. ' + pl.price + '◈ to buy — you have ' + (s.credits | 0) + '◈. Sell crops or salvage at the Guild.', choices: [['Close', null]] });
+    openDialog(world, { name, text: 'Cleared and ready. Buy this plot for ' + pl.price + '◈? It becomes fenced farmland you can till.', choices: [['Buy (' + pl.price + '◈)', () => { s.credits -= pl.price; sv.plots[pl.id] = 1; applyPlot(world, pl, false); sv.stats.plots = (sv.stats.plots | 0) + 1; say('Plot bought — the fence is up, get tilling.', '#ffd24a', 3); sfx('ow_quest'); }], ['Not now', null]] });
+  }
   function removeEntity(world, e) {
     const i = world.E.indexOf(e); if (i >= 0) world.E.splice(i, 1);
     delete world.byId[e.id]; world.staticSorted = null;
@@ -809,6 +867,7 @@ const OVERWORLD = (() => {
       else if (e.use === 'craft') openCraft(world, s);
       else if (e.use === 'board') openDialog(world, { name: 'Town Hall', text: boardText(world), choices: [['Close', null]] });
       else if (e.use === 'cantina') openDialog(world, { name: 'Cantina', text: 'The stew is on and the room is warm. Old Wen nods from the corner table.', choices: [['Eat (5◈)', () => { if (s.credits >= 5) { s.credits -= 5; say('Warm and full. Walk speed up for the day.', '#ffd98a'); sv.flags.fed = sv.day; } else say('Not enough credits.', '#ff9a3c'); }], ['Leave', null]] });
+      else if (e.kind === 'sign' && e.plot) openPlotDialog(world, s, e.plot);
       else if (e.kind === 'sign') openDialog(world, { name: 'Signpost', text: e.text, choices: [['Close', null]] });
       return;
     }
@@ -1132,6 +1191,13 @@ const OVERWORLD = (() => {
         g.fillStyle = 'rgba(30,15,5,0.35)'; g.beginPath(); g.roundRect(tx * T + 3, ty * T + 3, T - 6, T - 6, 8); g.fill();
       }
     }
+    for (const pl of (w.plots || [])) {
+      if (sv.plots[pl.id]) continue;
+      const [x0, y0, x1, y1] = pl.r, X = x0 * T, Y = y0 * T, Wd = (x1 - x0 + 1) * T, Hd = (y1 - y0 + 1) * T;
+      if (X > vx1 || Y > vy1 || X + Wd < vx0 || Y + Hd < vy0) continue;
+      g.save(); g.setLineDash([10, 8]); g.strokeStyle = 'rgba(255,230,150,0.55)'; g.lineWidth = 2; g.strokeRect(X + 2, Y + 2, Wd - 4, Hd - 4); g.setLineDash([]);
+      g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.strokeText('For sale · ' + pl.price + '◈', X + Wd / 2, Y + Hd - 8); g.fillStyle = 'rgba(255,230,150,0.95)'; g.fillText('For sale · ' + pl.price + '◈', X + Wd / 2, Y + Hd - 8); g.restore();
+    }
     if (tapMark && tapMark.t > 0) { g.strokeStyle = tapMark.col; g.globalAlpha = Math.min(1, tapMark.t * 2); g.lineWidth = 2; g.beginPath(); g.arc(tapMark.x, tapMark.y, 10 + (0.8 - tapMark.t) * 14, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
     const near0 = w.near;
     if (near0) { const b = spriteBox(near0); g.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.2 * Math.sin(now * 5)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(near0.x, near0.y - 2, Math.max(16, b.w * 0.42), Math.max(6, b.w * 0.14), 0, 0, Math.PI * 2); g.stroke(); }
@@ -1225,7 +1291,7 @@ const OVERWORLD = (() => {
     if (e.kind === 'well') return e.name + ' · refill can';
     if (e.use === 'craft') return 'Craft Bench · craft';
     if (e.kind === 'ship') return 'Your Ship · launch';
-    if (e.kind === 'sign') return 'Signpost · read';
+    if (e.kind === 'sign') return e.plot ? 'Plot stakes · buy' : 'Signpost · read';
     return e.name + ' · ' + ({ bed: 'sleep', shop: 'trade', board: 'jobs', cantina: 'enter' }[e.use] || 'use');
   }
   // Side fence (N-S run): one end-on strip per tile, drawn tall enough to overlap
@@ -1341,7 +1407,7 @@ const OVERWORLD = (() => {
       y += 6; line('Trader ♥ = better prices · Grower ♥ = a seed a day · Leader ♥♥ = bigger rewards', '#9aa7b8');
     } else {
       const st = sv.stats; line('Day ' + sv.day + ' on ' + w.def.name, '#ffd98a');
-      line('Harvested: ' + (st.harvest | 0)); line('Trees felled: ' + (st.tree | 0)); line('Rocks mined: ' + (st.rock | 0)); line('Bushes picked: ' + (st.berry | 0)); line('Sites salvaged: ' + (st.salvage | 0));
+      line('Harvested: ' + (st.harvest | 0)); line('Trees felled: ' + (st.tree | 0)); line('Rocks mined: ' + (st.rock | 0)); line('Bushes picked: ' + (st.berry | 0)); line('Sites salvaged: ' + (st.salvage | 0)); line('Plots bought: ' + (st.plots | 0));
       line('Credits earned here: ' + (st.earned | 0)); line('Crafted: ' + (st.crafted | 0)); line('Watering can: ' + canMax(sv));
       const homeCrops = w.def.crops.map(k => SEEDS[k].em + ' ' + SEEDS[k].name).join(', '); y += 6; line('Native crops: ' + homeCrops, '#9aa7b8');
       line('Foreign crops sell here at ' + EXPORT_MULT + '× — haul them in.', '#9aa7b8');
@@ -1691,7 +1757,14 @@ const OVERWORLD = (() => {
           if (wk === 'mira') { const P0 = PLANS.mira, [ox, oy] = P0.origin, L = P0.legacy[0]; const s4 = { overworld: { mira: { tilled: [30 * L + 14], crops: { [30 * L + 15]: { sp: 'carrot', prog: 1, wet: 0 } }, gone: { n_44_4: 5 } } } }; const sv4 = ensureSave(s4, 'mira'); ck(sv4.tilled[0] === idx(14 + ox, 30 + oy) && !!sv4.crops[idx(15 + ox, 30 + oy)] && sv4.gone['n_' + (44 + ox) + '_' + (4 + oy)] === 5 && sv4.mw === MW, 'legacy save remaps into the shifted settlement'); ck(MW >= 140 && w.trails.length >= 3, 'map is wilderness-sized with trails');
             const site = w.E.find(e => e.kind === 'site' && !e.event); ck(!!site && site.key.indexOf('site_' + WORLD_DEFS[wk].set) === 0, 'salvage sites placed, keyed to set');
             if (site) { const s5 = { credits: 0, seedBag: {} }, inv0 = JSON.stringify(w.sv.inv); for (let k = 0; k < SITES[site.site].hits; k++) doAction(w, s5, { type: 'salvage', ent: site, x: site.x, y: site.y }); ck(JSON.stringify(w.sv.inv) !== inv0 || Object.keys(s5.seedBag).length > 0, 'salvage yields loot'); ck(w.sv.gone[site.id] === w.sv.day + SITE_RESET && isGone(w, site), 'stripped site resets later'); }
-            const n0 = w.E.length; let spawned = 0; for (let k = 0; k < 6 && !spawned; k++) { tickEvents(w); spawned = w.sv.events.length; } ck(spawned > 0 && w.E.length > n0 && w.byId[w.sv.events[0].id], 'crash events spawn as site entities'); w.sv.day += EVENT_DAYS; tickEvents(w); ck(w.sv.events.every(ev => ev.until > w.sv.day), 'expired events are dropped'); }
+            const n0 = w.E.length; let spawned = 0; for (let k = 0; k < 6 && !spawned; k++) { tickEvents(w); spawned = w.sv.events.length; } ck(spawned > 0 && w.E.length > n0 && w.byId[w.sv.events[0].id], 'crash events spawn as site entities'); w.sv.day += EVENT_DAYS; tickEvents(w); ck(w.sv.events.every(ev => ev.until > w.sv.day), 'expired events are dropped');
+            ck(w.plots && w.plots.length >= 2 && w.byId['plot_' + w.plots[0].id], 'expansion plots staked with signs');
+            { const pl = w.plots[0], s6 = { credits: 0, seedBag: {} }; for (const e of plotBlockers(w, pl)) w.sv.gone[e.id] = w.sv.day + 5;
+              ck(plotBlockers(w, pl).length === 0, 'gone entities do not block a plot');
+              openPlotDialog(w, s6, pl.id); ck(w.dlg && w.dlg.choices.length === 1, 'plot refuses without credits'); w.dlg = null;
+              s6.credits = pl.price; openPlotDialog(w, s6, pl.id); ck(w.dlg && w.dlg.choices.length === 2, 'plot offers buy'); w.dlg.choices[0][1](); w.dlg = null;
+              let farmTiles = 0; for (let y = pl.r[1]; y <= pl.r[3]; y++) for (let x = pl.r[0]; x <= pl.r[2]; x++) farmTiles += w.farmable[idx(x, y)];
+              ck(w.sv.plots[pl.id] === 1 && s6.credits === 0 && farmTiles > 20 && w.E.some(e => e.id && e.id.indexOf('pf_') === 0) && !w.byId['plot_' + pl.id] && plotBlockers(w, pl, true).length === 0, 'bought plot is farmable, fenced, cleared'); } }
           const Dk = WORLD_DEFS[wk], qids = Object.keys(Dk.quests);
           ck(Dk.crops.length === 3 && Dk.crops.every(c => SEEDS[c] && SEEDS[c].home === wk), wk + ': three native crops');
           if (typeof ART_MANIFEST !== 'undefined') ck(Dk.crops.every(c => [1, 2, 3].every(st => ART_MANIFEST[SEEDS[c].key + st])), wk + ': crop art registered');
