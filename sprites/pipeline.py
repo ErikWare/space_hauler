@@ -762,6 +762,7 @@ def _run_billboard_sheet(kind, planet="mira", from_sheet=None):
         "scatter":  (SCATTER_SHEETS, "scat", 260),
         "wayside":  (WAYSIDE_SHEETS, "way",  260),
         "fences":   (FENCE_SHEETS,   "way",  260),
+        "salvage":  (SALVAGE_SHEETS, "site", 340),
         "craft":    (CRAFT_SHEETS,   "way",  260),
     }[kind]
     spec = table.get(planet)
@@ -1726,6 +1727,8 @@ FENCE_KEYS = ["fence_h", "fence_h_b", "fence_v", "fence_post", "gate", "railing"
 WAYSIDE_KEYS = ["signpost", "well", "craftbench", "wreck", "bench", "lamp"]
 SCATTER_KEYS = ["flowers", "critter", "bale", "scarecrow", "crates", "trough"]
 VEHICLE_KEYS = ["pickup", "van", "hauler", "rover", "tractor", "trike"]
+SALVAGE_KEYS = ["wreck_ship", "wreck_pod", "ruin_hut", "ruin_tower", "cache", "wreck_truck"]
+SALVAGE_SHEETS = {}
 PROP_KIT_KEYS = ["grass_tuft_a", "grass_tuft_b", "flower_white", "flower_pink", "pebble_cluster", "bush_round", "reed_clump", "stone_mossy", "stump_small"]
 
 def _kit_grid(items, cols):
@@ -1755,6 +1758,14 @@ for _w, _k in KITS.items():
         "Every object is seen from a three-quarter view slightly above and stands upright from a single point at the bottom of the shape."))
     SCATTER_SHEETS[_w] = dict(cols=3, rows=2, keys=SCATTER_KEYS, prompt=_kit_prompt(_k, "farmyard set piece", _k["scatter"], 3, 2,
         "Every object is seen from a three-quarter view slightly above and stands upright from a single point at the bottom of the shape."))
+    _salv = ["CRASHED HAULER — a mid-size cargo spaceship crash-landed nose-down and half buried, hull cracked open, one wing snapped, scorched panels, a thin wisp of smoke, cargo crates spilled beside it",
+             "CRASHED ESCAPE POD — a small round landing pod on its side with the hatch blown open, deployed orange parachute crumpled behind it, scorch marks",
+             "DERELICT HUT — a small abandoned one-room shelter with a collapsed roof corner, boarded window, door hanging open, overgrown by the local plants",
+             "FALLEN RELAY TOWER — a lattice comms mast toppled and bent, dish hanging loose, cables trailing, base still standing",
+             "SUPPLY CAPSULE — a stout sealed supply drop canister standing upright with a folded parachute draped over it and a blinking beacon light on top",
+             "OVERTURNED TRUCK — a colony cargo truck flipped onto its side, wheels in the air, doors open, crates tumbled out"]
+    SALVAGE_SHEETS[_w] = dict(cols=3, rows=2, keys=SALVAGE_KEYS, prompt=_kit_prompt(_k, "salvage site", _salv, 3, 2,
+        "Every object is a wrecked or abandoned structure seen from a three-quarter view slightly above, built from this setting's materials, weathered and dusty, sitting flat with its lowest point at the bottom of the shape. Larger and more detailed than a prop — a landmark you walk up to."))
     if _k.get("props"):
         PROP_SHEETS[_w] = dict(cols=3, rows=3, keys=PROP_KIT_KEYS, prompt=_kit_prompt(_k, "tiny ground prop", _k["props"], 3, 3,
             "Every prop is small and LOW — wider than it is tall, sitting flat like a game decoration."))
@@ -1764,11 +1775,11 @@ for _w, _k in KITS.items():
 def run_kits(world="all", only=None):
     """Generate every missing per-world kit sheet (resumable)."""
     worlds = list(KITS) if world == "all" else [world]
-    cats = [only] if only else ["fences", "nodes", "wayside", "scatter", "vehicles", "props"]
+    cats = [only] if only else ["fences", "nodes", "wayside", "scatter", "vehicles", "props", "salvage"]
     for w in worlds:
         for cat in cats:
             table, prefix = {"fences": (FENCE_SHEETS, "way"), "nodes": (NODE_SHEETS, "node"), "wayside": (WAYSIDE_SHEETS, "way"),
-                             "scatter": (SCATTER_SHEETS, "scat"), "vehicles": (VEHICLE_SHEETS, "veh"), "props": (PROP_SHEETS, "prop")}[cat]
+                             "scatter": (SCATTER_SHEETS, "scat"), "vehicles": (VEHICLE_SHEETS, "veh"), "props": (PROP_SHEETS, "prop"), "salvage": (SALVAGE_SHEETS, "site")}[cat]
             if cat == "props" and w not in table: print(f"[skip] {w} props — keeps its own set"); continue
             if all((HERE / w / f"{prefix}_{k}.png").exists() for k in table[w]["keys"]):
                 print(f"[skip] {w} {cat} — all outputs present"); continue
@@ -1802,7 +1813,7 @@ if __name__ == "__main__":
                   from_sheet=sys.argv[3] if len(sys.argv) > 3 else None)
     if cmd == "cliffs":
         run_cliffs(from_sheet=sys.argv[2] if len(sys.argv) > 2 else None)
-    if cmd in ("folk", "vehicles", "crops", "scatter", "wayside", "fences", "craft"):
+    if cmd in ("folk", "vehicles", "crops", "scatter", "wayside", "fences", "salvage", "craft"):
         # pipeline.py folk|vehicles|crops|scatter|wayside [planet] [saved_sheet]
         _run_billboard_sheet(cmd, planet=arg or "mira",
                              from_sheet=sys.argv[3] if len(sys.argv) > 3 else None)

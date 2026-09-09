@@ -101,6 +101,39 @@ const OVERWORLD = (() => {
   };
   const CAN_MAX = 8;
   const canMax = (sv) => sv.canMax || CAN_MAX;
+  // Salvage sites: derelicts scattered through the wilderness. Loot is drawn from the
+  // world's own economy (raw goods, native crops + seeds, crafted goods). Fixed sites
+  // reset after SITE_RESET days (sv.gone, like nodes); daily crash EVENTS are stored in
+  // sv.events and vanish after a few days whether or not you reach them.
+  const SITES = {
+    wreck_ship:  { name: 'Crashed Hauler',   hits: 5, h: 164, fw: 3, rolls: [3, 5], rich: 1 },
+    wreck_pod:   { name: 'Escape Pod',       hits: 3, h: 104, fw: 2, rolls: [2, 3] },
+    ruin_hut:    { name: 'Derelict Hut',     hits: 4, h: 144, fw: 2, rolls: [2, 4] },
+    ruin_tower:  { name: 'Fallen Relay',     hits: 4, h: 152, fw: 2, rolls: [2, 4] },
+    cache:       { name: 'Supply Capsule',   hits: 2, h: 86,  fw: 1, rolls: [2, 3], credits: [25, 70] },
+    wreck_truck: { name: 'Overturned Truck', hits: 3, h: 106, fw: 2, rolls: [2, 4] },
+  };
+  const SITE_RESET = 8, EVENT_DAYS = 3;
+  const EVENT_TYPES = ['wreck_pod', 'wreck_pod', 'cache', 'cache', 'wreck_ship', 'wreck_truck'];
+  function lootPool(D, key) {
+    const pool = [];
+    for (const g of ['wood', 'stone', 'berry']) pool.push({ w: 5, k: g, n: [2, 4] });
+    for (const c of D.crops) { pool.push({ w: 4, k: c, n: [1, 3] }); pool.push({ w: 3, seed: c, n: [2, 3] }); }
+    for (const r of RECIPES) if (!r.home) pool.push({ w: 2, k: r.id, n: [1, 2] }); else if (r.home === key) pool.push({ w: 1, k: r.id, n: [1, 1] });
+    return pool;
+  }
+  function rollLoot(world, s, def) {
+    const sv = world.sv, pool = world.loot, tot = pool.reduce((a, e) => a + e.w, 0), out = [];
+    const n = def.rolls[0] + Math.floor(Math.random() * (def.rolls[1] - def.rolls[0] + 1)) + (def.rich | 0);
+    for (let i = 0; i < n; i++) {
+      let r = Math.random() * tot, e = pool[0]; for (const c of pool) { r -= c.w; if (r <= 0) { e = c; break; } }
+      const q = e.n[0] + Math.floor(Math.random() * (e.n[1] - e.n[0] + 1));
+      if (e.seed) { s.seedBag[e.seed] = (s.seedBag[e.seed] | 0) + q; out.push(q + ' ' + SEEDS[e.seed].name + ' seeds'); }
+      else { inv(sv, e.k, q); out.push(q + ' ' + GD(e.k).name); }
+    }
+    if (def.credits) { const c = def.credits[0] + Math.floor(Math.random() * (def.credits[1] - def.credits[0] + 1)); s.credits = (s.credits | 0) + c; sv.stats.earned = (sv.stats.earned | 0) + c; out.push(c + '◈'); }
+    return out;
+  }
   const HOUR = 20;              // real seconds per game hour
   const DAY_START = 6, DAY_END = 24;
   const WALK = 150, NPC_WALK = 55;
@@ -410,7 +443,7 @@ const OVERWORLD = (() => {
 
     const E = [];
     let nid = 0;
-    const add = (o) => { o.id = o.id || (o.kind === 'node' && o.tx != null ? 'n_' + o.tx + '_' + o.ty : 'e' + (nid++)); E.push(o); return o; };
+    const add = (o) => { o.id = o.id || (o.kind === 'node' && o.tx != null ? 'n_' + o.tx + '_' + o.ty : o.kind === 'site' && o.tx != null ? 's_' + o.tx + '_' + o.ty : 'e' + (nid++)); E.push(o); return o; };
     const BASE = { town_house: ['shelter', 'Your Quarters'], barn: ['hangar', 'Hangar'], traders_guild: ['cargo_bay', 'Supply Depot'], city_hall: ['ctrl_tower', 'Control Tower'], cantina: ['med_bay', 'Mess Hall'], town_house_b: ['apartment', 'Crew Block'], town_house_c: ['barracks', 'Barracks'], blacksmith: ['power_station', 'Power Station'] };
     const bldg = (id, bkey, tx, ty, fw, fh, wTiles, name, use) => {
       if (D.base && BASE[bkey]) { name = BASE[bkey][1]; bkey = BASE[bkey][0]; }
@@ -491,8 +524,24 @@ const OVERWORLD = (() => {
     for (const y of [fy - 5, fy - 3, fy - 2]) for (const x of [fx - 5, fx - 3, fx - 1]) if (dry(x, y) && !reserved[idx(x, y)]) prop(BERRY(x, y), x, y, 44, 'Berry Bush', 'node', { node: 'berry', solid: true });
     const [qx0, qy0, qx1, qy1] = P.quarry;
     for (let i = 0; i < 14; i++) { const x = qx0 + Math.floor(rnd() * (qx1 - qx0 + 1)), y = qy0 + Math.floor(rnd() * (qy1 - qy0 + 1)); if (dry(x, y) && !reserved[idx(x, y)]) prop(NODE(pick(D.rocks)), x, y, 46, 'Rock', 'node', { node: 'rock', solid: true }); }
-    const tree = (x, y, kind) => prop(kind, x, y, /pine|spire|crystal|joshua|jungle_b/.test(kind) ? 104 : /cactus|fern|lichen/.test(kind) ? 80 : 96, 'Tree', 'node', { node: 'tree', solid: true });
+    const SITE = v => 'site_' + D.set + '_' + v, siteKeys = Object.keys(SITES);
+    const siteSpots = [];
+    const siteAt = (x, y, type) => {
+      const def = SITES[type], half = Math.floor(def.fw / 2);
+      for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - half - 1; xx <= x - half + def.fw; xx++) if (!inMap(xx, yy) || reserved[idx(xx, yy)] || GSOLID[ground[idx(xx, yy)]] || band(xx, yy)) return false;
+      if (siteSpots.some(([sx, sy]) => Math.abs(sx - x) + Math.abs(sy - y) < 12)) return false;
+      for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - half - 1; xx <= x - half + def.fw; xx++) reserved[idx(xx, yy)] = 1;   // apron keeps scatter off
+      prop(SITE(type), x, y, def.h, def.name, 'site', { site: type, solid: true, fw: def.fw });
+      siteSpots.push([x, y]); return true;
+    };
     const band = (x, y) => x < 4 || x >= MW - 4 || y < 4 || y >= MH - 4;
+    for (const [tx, ty] of trails) { const type = pick(siteKeys); for (let k = 0; k < 20 && !siteAt(tx + Math.round((rnd() - 0.5) * 6), ty + Math.round((rnd() - 0.5) * 6), type); k++); }
+    for (let i = 0, tries = 0; i < 12 && tries < 400; tries++) {
+      const x = 6 + Math.floor(rnd() * (MW - 12)), y = 6 + Math.floor(rnd() * (MH - 12));
+      if (inHome(x, y)) continue;
+      if (siteAt(x, y, pick(siteKeys))) i++;
+    }
+    const tree = (x, y, kind) => prop(kind, x, y, /pine|spire|crystal|joshua|jungle_b/.test(kind) ? 104 : /cactus|fern|lichen/.test(kind) ? 80 : 96, 'Tree', 'node', { node: 'tree', solid: true });
     const zoneAt = (x, y) => P.zones.find(z => x >= z.r[0] && x <= z.r[2] && y >= z.r[1] && y <= z.r[3]);
     for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) {
       const i = idx(x, y); if (reserved[i] || GSOLID[ground[i]] || band(x, y)) continue;
@@ -538,7 +587,7 @@ const OVERWORLD = (() => {
     const player = { kind: 'player', x: (px + 6.5) * T, y: (py + 2.4) * T, vx: 0, vy: 0, dir: 'n', frame: 0, anim: 0, path: null, act: null, swing: 0 };
     E.push(player);
 
-    const world = { key, def: D, plan: P, sv, ground, reserved, farmable, E, npcs, flies, player, trails, solid: null, byId: {}, dlg: null, fade: 1, fadeDir: -1, fadeMsg: D.name + ' Surface', launching: false, seedSel: 0, dayT: 0, farm: [fx, fy], grove: P.zones[0] ? [(P.zones[0].r[0] + P.zones[0].r[2]) >> 1, (P.zones[0].r[1] + P.zones[0].r[3]) >> 1] : [vx, vy] };
+    const world = { key, def: D, plan: P, sv, ground, reserved, farmable, E, npcs, flies, player, trails, loot: lootPool(D, key), solid: null, byId: {}, dlg: null, fade: 1, fadeDir: -1, fadeMsg: D.name + ' Surface', launching: false, seedSel: 0, dayT: 0, farm: [fx, fy], grove: P.zones[0] ? [(P.zones[0].r[0] + P.zones[0].r[2]) >> 1, (P.zones[0].r[1] + P.zones[0].r[3]) >> 1] : [vx, vy] };
     for (const e of E) if (e.id) world.byId[e.id] = e;
     for (const k of Object.keys(sv.gone)) if (!world.byId[k]) delete sv.gone[k];
     if (sv.hits) for (const k of Object.keys(sv.hits)) if (!world.byId[k]) delete sv.hits[k];
@@ -568,7 +617,7 @@ const OVERWORLD = (() => {
     }
     world.solid = sol;
   }
-  const isGone = (world, e) => !!(e.kind === 'node' && world.sv.gone[e.id]);
+  const isGone = (world, e) => !!((e.kind === 'node' || e.kind === 'site') && world.sv.gone[e.id]);
   const walkable = (world, tx, ty) => inMap(tx, ty) && !world.solid[idx(tx, ty)];
 
   // BFS on the tile grid → array of tile centres (world px). Target may be solid:
@@ -659,12 +708,46 @@ const OVERWORLD = (() => {
     }
     sv.weather = (sv.weather === 'clear' && Math.random() < WD.p) ? WD.kind : 'clear';
     if (sv.weather === 'rain') for (const k of Object.keys(sv.crops)) sv.crops[k].wet = 1;
+    const news = tickEvents(world);
     rebuildSolid(world);
-    world.card = { text: 'Day ' + sv.day, sub: sv.weather !== 'clear' ? WD.sub : viaSleep ? 'You slept well' : 'A new morning', t: 3.2 };
+    world.card = { text: 'Day ' + sv.day, sub: news || (sv.weather !== 'clear' ? WD.sub : viaSleep ? 'You slept well' : 'A new morning'), t: 3.2 };
     sfx('ow_morning');
   }
 
   // ── actions ──────────────────────────────────────────────────────────────
+  function removeEntity(world, e) {
+    const i = world.E.indexOf(e); if (i >= 0) world.E.splice(i, 1);
+    delete world.byId[e.id]; world.staticSorted = null;
+  }
+  // Drop expired crash events, roll today's (0–2), and add their entities. Returns the
+  // morning notice for the day card, or null.
+  function tickEvents(world) {
+    const sv = world.sv; sv.events = Array.isArray(sv.events) ? sv.events : [];
+    for (const ev of sv.events.filter(ev => ev.until <= sv.day)) { const e = world.byId[ev.id]; if (e) removeEntity(world, e); }
+    sv.events = sv.events.filter(ev => ev.until > sv.day);
+    let news = null;
+    const fh = world.byId.farmhouse, count = Math.random() < 0.7 ? (Math.random() < 0.3 ? 2 : 1) : 0;
+    for (let n = 0; n < count; n++) {
+      const type = EVENT_TYPES[Math.floor(Math.random() * EVENT_TYPES.length)], def = SITES[type], half = Math.floor(def.fw / 2);
+      for (let tries = 0; tries < 200; tries++) {
+        const x = 6 + Math.floor(Math.random() * (MW - 12)), y = 6 + Math.floor(Math.random() * (MH - 12));
+        if (fh && Math.hypot(x - fh.tx, y - fh.ty) < 22) continue;
+        let ok = true;
+        for (let yy = y - 1; yy <= y + 1 && ok; yy++) for (let xx = x - half - 1; xx <= x - half + def.fw; xx++) { const i = idx(xx, yy); if (!inMap(xx, yy) || world.reserved[i] || GSOLID[world.ground[i]] || world.solid[i]) { ok = false; break; } }
+        if (!ok) continue;
+        const ev = { id: 'ev_' + sv.day + '_' + n + '_' + x + '_' + y, type, tx: x, ty: y, until: sv.day + EVENT_DAYS };
+        sv.events.push(ev); spawnEvent(world, ev);
+        if (fh) { const dx = x - fh.tx, dy = y - fh.ty; const dir = (Math.abs(dy) > Math.abs(dx) * 0.4 ? (dy < 0 ? 'north' : 'south') : '') + (Math.abs(dx) > Math.abs(dy) * 0.4 ? (dx < 0 ? 'west' : 'east') : ''); news = (type === 'cache' ? 'A supply capsule came down to the ' : 'Something crashed to the ') + dir + ' — salvage it before it is picked clean'; }
+        break;
+      }
+    }
+    return news;
+  }
+  function spawnEvent(world, ev) {
+    const def = SITES[ev.type];
+    const e = { id: ev.id, kind: 'site', key: 'site_' + world.def.set + '_' + ev.type, x: (ev.tx - Math.floor(def.fw / 2) + def.fw / 2) * T, y: (ev.ty + 0.95) * T, h: def.h, name: def.name, tx: ev.tx, ty: ev.ty, site: ev.type, event: true, solid: true, fw: def.fw };
+    world.E.push(e); world.byId[e.id] = e; world.staticSorted = null; return e;
+  }
   function inv(sv, k, d) { sv.inv[k] = Math.max(0, (sv.inv[k] || 0) + d); return sv.inv[k]; }
   function burst(x, y, col, n) { for (let i = 0; i < n; i++) parts.push({ x, y: y - 20, vx: (Math.random() - 0.5) * 120, vy: -60 - Math.random() * 90, life: 0.5 + Math.random() * 0.3, col }); }
 
@@ -701,6 +784,21 @@ const OVERWORLD = (() => {
       inv(sv, nd.yield, n); sv.stats[e.node] = (sv.stats[e.node] | 0) + 1; floatText(e.x, e.y - 20, '+' + n + ' ' + GOODS[nd.yield].name, '#ffd24a');
       burst(e.x, e.y - 30, '#ffffff', 10); sfx('ow_fall');
       sv.gone[e.id] = sv.day + nd.regrow; rebuildSolid(world); return;
+    }
+    if (a.type === 'salvage') {
+      const e = a.ent, def = SITES[e.site];
+      sv.hits = sv.hits || {};
+      const left = (sv.hits[e.id] == null ? def.hits : sv.hits[e.id]) - 1;
+      hitFx[e.id] = 0.3; cam.shake = 3; sfx('ow_mine'); burst(e.x, e.y - 20, '#c8b48a', 7);
+      if (left > 0) { sv.hits[e.id] = left; return; }
+      delete sv.hits[e.id];
+      const got = rollLoot(world, s, def);
+      sv.stats.salvage = (sv.stats.salvage | 0) + 1;
+      floatText(e.x, e.y - 30, 'Salvaged!', '#ffd24a'); burst(e.x, e.y - 30, '#ffffff', 12); sfx('ow_harvest');
+      say('Salvaged: ' + got.join(', '), '#ffd24a', 3.2);
+      if (e.event) { sv.events = (sv.events || []).filter(ev => ev.id !== e.id); removeEntity(world, e); }
+      else sv.gone[e.id] = sv.day + SITE_RESET;
+      rebuildSolid(world); return;
     }
     if (a.type === 'talk') { openTalk(world, s, a.ent); return; }
     if (a.type === 'use') {
@@ -791,7 +889,7 @@ const OVERWORLD = (() => {
     let best = null, bd = 1.05;
     for (const e of world.E) {
       if (e.kind === 'deco' || e.kind === 'player' || isGone(world, e)) continue;
-      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || (e.kind === 'bldg' && e.use))) continue;
+      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || (e.kind === 'bldg' && e.use))) continue;
       const b = spriteBox(e);
       const nd = Math.hypot((wx - (b.x0 + b.x1) / 2) / (b.w / 2), (wy - (b.y0 + b.y1) / 2) / (b.h / 2));
       if (nd < bd) { bd = nd; best = e; }
@@ -807,6 +905,7 @@ const OVERWORLD = (() => {
       const goal = e.kind === 'bldg' ? { tx: e.tx, ty: e.ty + 1 } : { tx, ty };
       if (e.kind === 'npc') return { type: 'talk', ent: e, x: e.x, y: e.y, goal, range: T * 1.7 };
       if (e.kind === 'node') return { type: 'node', ent: e, x: e.x, y: e.y, goal, range: T * 1.5 };
+      if (e.kind === 'site') return { type: 'salvage', ent: e, x: e.x, y: e.y, goal, range: T * (1.2 + SITES[e.site].fw * 0.6) };
       if (e.kind === 'well') return { type: 'refill', ent: e, x: e.x, y: e.y, goal, range: T * 1.6 };
       return { type: 'use', ent: e, x: e.x, y: e.y, goal, range: T * (e.kind === 'ship' ? 2.6 : 1.7) };
     }
@@ -834,7 +933,7 @@ const OVERWORLD = (() => {
     const p = world.player; let best = null, bd = 1e9;
     for (const e of world.E) {
       if (e.kind === 'deco' || e.kind === 'player' || isGone(world, e)) continue;
-      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || (e.kind === 'bldg' && e.use))) continue;
+      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || (e.kind === 'bldg' && e.use))) continue;
       const ax = e.kind === 'bldg' ? e.x : e.x, ay = e.kind === 'bldg' ? e.y + T : e.y;
       const d = Math.hypot(p.x - ax, p.y - ay) - (e.kind === 'ship' ? T : 0);
       if (d < bd) { bd = d; best = e; }
@@ -1122,6 +1221,7 @@ const OVERWORLD = (() => {
   function plateText(world, e) {
     if (e.kind === 'npc') { const l = friendLvl(world.sv, e.id); return e.name + (l ? ' ' + '♥'.repeat(l) : '') + ' · talk'; }
     if (e.kind === 'node') { const left = world.sv.hits && world.sv.hits[e.id]; return e.name + ' · ' + NODES[e.node].verb + (left ? ' (' + left + ')' : ''); }
+    if (e.kind === 'site') { const left = world.sv.hits && world.sv.hits[e.id]; return e.name + ' · salvage' + (left ? ' (' + left + ')' : ''); }
     if (e.kind === 'well') return e.name + ' · refill can';
     if (e.use === 'craft') return 'Craft Bench · craft';
     if (e.kind === 'ship') return 'Your Ship · launch';
@@ -1241,7 +1341,7 @@ const OVERWORLD = (() => {
       y += 6; line('Trader ♥ = better prices · Grower ♥ = a seed a day · Leader ♥♥ = bigger rewards', '#9aa7b8');
     } else {
       const st = sv.stats; line('Day ' + sv.day + ' on ' + w.def.name, '#ffd98a');
-      line('Harvested: ' + (st.harvest | 0)); line('Trees felled: ' + (st.tree | 0)); line('Rocks mined: ' + (st.rock | 0)); line('Bushes picked: ' + (st.berry | 0));
+      line('Harvested: ' + (st.harvest | 0)); line('Trees felled: ' + (st.tree | 0)); line('Rocks mined: ' + (st.rock | 0)); line('Bushes picked: ' + (st.berry | 0)); line('Sites salvaged: ' + (st.salvage | 0));
       line('Credits earned here: ' + (st.earned | 0)); line('Crafted: ' + (st.crafted | 0)); line('Watering can: ' + canMax(sv));
       const homeCrops = w.def.crops.map(k => SEEDS[k].em + ' ' + SEEDS[k].name).join(', '); y += 6; line('Native crops: ' + homeCrops, '#9aa7b8');
       line('Foreign crops sell here at ' + EXPORT_MULT + '× — haul them in.', '#9aa7b8');
@@ -1470,6 +1570,8 @@ const OVERWORLD = (() => {
     if (s.hp) { s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax; }
     if (s.fuelMax) s.fuel = s.fuelMax;
     w = buildWorld(key, sv);
+    sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day) : [];
+    for (const ev of sv.events) spawnEvent(w, ev);
     s.onPlanet = true; s.currentPlanetName = key;   // only once the world exists
     // Space flight (tap-fly / hold-to-aim) leaves its last thrust vector in the
     // shared input axes; on the surface that read as "manual steering" and
@@ -1586,7 +1688,10 @@ const OVERWORLD = (() => {
           ck(treeE && rockE && berryE && treeE.key.indexOf('node_' + WORLD_DEFS[wk].set) === 0, wk + ': species keyed to its set');
           if (typeof ART_MANIFEST !== 'undefined') { const missing = new Set(); for (const e of w.E) if (e.key && !ART_MANIFEST[e.key]) missing.add(e.key); ck(!missing.size, wk + ': unregistered art keys ' + [...missing].join(',')); }
           ck(w.byId.farmhouse.key.indexOf(WORLD_DEFS[wk].bldgPrefix || ('bldg_' + WORLD_DEFS[wk].set + '_')) === 0, wk + ': buildings keyed to its set');
-          if (wk === 'mira') { const P0 = PLANS.mira, [ox, oy] = P0.origin, L = P0.legacy[0]; const s4 = { overworld: { mira: { tilled: [30 * L + 14], crops: { [30 * L + 15]: { sp: 'carrot', prog: 1, wet: 0 } }, gone: { n_44_4: 5 } } } }; const sv4 = ensureSave(s4, 'mira'); ck(sv4.tilled[0] === idx(14 + ox, 30 + oy) && !!sv4.crops[idx(15 + ox, 30 + oy)] && sv4.gone['n_' + (44 + ox) + '_' + (4 + oy)] === 5 && sv4.mw === MW, 'legacy save remaps into the shifted settlement'); ck(MW >= 140 && w.trails.length >= 3, 'map is wilderness-sized with trails'); }
+          if (wk === 'mira') { const P0 = PLANS.mira, [ox, oy] = P0.origin, L = P0.legacy[0]; const s4 = { overworld: { mira: { tilled: [30 * L + 14], crops: { [30 * L + 15]: { sp: 'carrot', prog: 1, wet: 0 } }, gone: { n_44_4: 5 } } } }; const sv4 = ensureSave(s4, 'mira'); ck(sv4.tilled[0] === idx(14 + ox, 30 + oy) && !!sv4.crops[idx(15 + ox, 30 + oy)] && sv4.gone['n_' + (44 + ox) + '_' + (4 + oy)] === 5 && sv4.mw === MW, 'legacy save remaps into the shifted settlement'); ck(MW >= 140 && w.trails.length >= 3, 'map is wilderness-sized with trails');
+            const site = w.E.find(e => e.kind === 'site' && !e.event); ck(!!site && site.key.indexOf('site_' + WORLD_DEFS[wk].set) === 0, 'salvage sites placed, keyed to set');
+            if (site) { const s5 = { credits: 0, seedBag: {} }, inv0 = JSON.stringify(w.sv.inv); for (let k = 0; k < SITES[site.site].hits; k++) doAction(w, s5, { type: 'salvage', ent: site, x: site.x, y: site.y }); ck(JSON.stringify(w.sv.inv) !== inv0 || Object.keys(s5.seedBag).length > 0, 'salvage yields loot'); ck(w.sv.gone[site.id] === w.sv.day + SITE_RESET && isGone(w, site), 'stripped site resets later'); }
+            const n0 = w.E.length; let spawned = 0; for (let k = 0; k < 6 && !spawned; k++) { tickEvents(w); spawned = w.sv.events.length; } ck(spawned > 0 && w.E.length > n0 && w.byId[w.sv.events[0].id], 'crash events spawn as site entities'); w.sv.day += EVENT_DAYS; tickEvents(w); ck(w.sv.events.every(ev => ev.until > w.sv.day), 'expired events are dropped'); }
           const Dk = WORLD_DEFS[wk], qids = Object.keys(Dk.quests);
           ck(Dk.crops.length === 3 && Dk.crops.every(c => SEEDS[c] && SEEDS[c].home === wk), wk + ': three native crops');
           if (typeof ART_MANIFEST !== 'undefined') ck(Dk.crops.every(c => [1, 2, 3].every(st => ART_MANIFEST[SEEDS[c].key + st])), wk + ': crop art registered');
