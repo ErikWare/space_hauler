@@ -1,6 +1,6 @@
 # Overworld (planet surface) — handoff
 
-Status as of 2026-09-09 (late: wilderness maps, salvage sites, expansion plots landed). Everything below is built into `game.html` and green in the
+Status as of 2026-09-09 (night: wilderness, salvage, homesteads, town arc, interiors, lore all landed — every step committed, suite green). Everything below is built into `game.html` and green in the
 headless suite (`python3 build.py --check`). Read this first when picking the work back up.
 
 ## What exists
@@ -137,6 +137,52 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
   `open` side facing the home farm left unfenced). Owned plots re-apply at build.
 - Home compass: HUD edge marker to the farmhouse once it is off screen.
 
+## Town arc (farms → standing → mayor)
+
+- `definePlots` keeps ONE cheap starter plot beside the farm; growth after that is the
+  three **homesteads** (`HOMES`: Harrow Farm 700◈, Ridge Steading 1300◈, Far Acre 2200◈),
+  placed one per third of the compass 24–41 tiles out, seeded with overgrowth, broken
+  fence (`addFence(..., skip)`), a derelict `site_*_ruin_hut` and a dry well.
+  States in `sv.plots[id]`: 0 deed for sale (gated: `gate` = index into `questChain`,
+  i.e. after quest 1/2/3), 1 owned (clear blockers, then repair with `h.repair`
+  materials), 2 repaired (`setHomestead(world,h,2)`: fenced, farmable, a `bed` house of
+  the world's town_house key, a working `well`). `openPlotDialog` routes homesteads to
+  `openHomesteadDialog`.
+- **Standing** = `farmsOwned` (starter plot + repaired homesteads) → `RANKS`
+  Newcomer…Pillar of the Town; `GREET` prefixes every third chat, Guild prices shift 2%
+  per rank, `openHall` shows rank and, at top rank with all quests done, ≥5 townsfolk at ♥
+  and 600◈, offers **Run for mayor** → `sv.flags.mayor`, rank "Mayor", daily levy in
+  `newDay` (`s_credits`, 15◈/farm + 20).
+
+## Interiors (caves, freighter, old hall)
+
+- `ENTRANCES` (4 per world, kind `'door'`, ids `door_cave1|wreck1|ruin1|cave2`; cave2 is
+  `sealed` until the whole chain is done). Tap → dialog → `enterInterior` fades and
+  `switchWorld`s to `buildInterior(parent, ent)`; `w.parent` holds the surface; the
+  `exit` door calls `leaveInterior`. `switchWorld` resets MW/MH, chunks, particles, cam.
+- `buildInterior`: all `G.WALL` (new ground type: GFAM 4, GSOLID, drawn as the paving
+  texture under `world.wallCol`), 1 entrance room + up to 6 rooms joined by L corridors,
+  ~65% of corridors plugged with a minable node (`INTERIORS[kind].plug`: ore/rubble),
+  lanterns (`light:true`) at room tops, `chests` (one-shot, `sv.flags[id]`, roll
+  `rollLoot` + 2 crystal in caves), a `shrine` (lore line from `LORE[kind]` + hint to the
+  nearest unsalvaged wreck + 3 seeds first time), and in the freighter the `pickup`
+  power core while `q_core_<world>` is state 1 and `sv.flags.core_<world>` unset.
+  Node ids `i_<door>_<x>_<y>` persist in `sv.gone/hits` (the surface build only purges
+  `n_`/`s_` ids). New NODES ore/crystal/rubble, GOODS ore/crystal/power_core (sell 0 →
+  hidden from the shop). `tickEvents` no-ops inside.
+- `drawDarkness`: offscreen cover with destination-out holes at the player and every
+  `light` entity; weather/night are skipped inside; tint is the interior's fixed one.
+- **Quest 4** (`q_core_<world>`, bound after CONTENT): given by the first folk without a
+  quest, needs `power_core`, reward 220◈, after the old chain's last link. The HUD compass
+  points at `door_wreck1` while it is active.
+
+## Lore packs
+
+- `LORE_PACK[world]` = 8 entries (the Wardens / the Hollow / the six-world seeding, one
+  facet per world, last entry is colony-era steel tying to the power cores). `LORE_N`
+  glyph stones (kind `relic`, shrine art) per world; `analyzeRelic` reveals entries in
+  discovery order (`sv.lore[]`, `sv.flags.relic_<id>`); journal tab 4 "Lore" lists them.
+
 ## Movement
 
 Tap paths are BFS on the tile grid, then string-pulled (`smoothPath` / `lineClear`, same 4
@@ -152,6 +198,13 @@ a fixed per-leg timer, legs are long now. NPCs share `findPath(..., n.x, n.y)`.
 - Sorn wayside pieces carry small sand pads under them (cosmetic).
 - Wilderness is still fairly uniform between biome patches; no fog/discovery yet, and the
   galaxy/planet map does not show explored area or site markers.
+- Not yet browser-verified after the last commit: homestead repair visuals, hall/mayor
+  dialog, glyph stones on the surface, Lore tab layout (all covered by selfTest only).
+  Interiors verified visually (cave: darkness, lanterns, crystals, exit).
+- Ideas queued next: crash-event rewards scaling with standing; a mayor-only building or
+  decree menu; the Sealed Cave (cave2) could hold a unique reward; more interior art
+  variety (wall textures are the paving tile darkened); a 'six cores' meta-quest across
+  worlds that the lore already points at.
 - Fixed sites and events are only ever placed on `reserved === 0` ground, so a busy zone
   can leave fewer than 12 scattered sites.
 - A few generated ground textures carry a faint baked seam line (cinder/selene road);

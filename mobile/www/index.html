@@ -10385,6 +10385,7 @@ const WAY_VARIANTS = ['signpost', 'well', 'craftbench', 'wreck', 'bench', 'lamp'
   'fence_h', 'fence_h_b', 'fence_v', 'fence_post', 'gate', 'railing'];
 const SCAT_VARIANTS = ['flowers', 'critter', 'bale', 'scarecrow', 'crates', 'trough'];
 const SITE_VARIANTS = ['wreck_ship', 'wreck_pod', 'ruin_hut', 'ruin_tower', 'cache', 'wreck_truck'];   // salvage sites (pipeline.py `kits <world> salvage`)
+const DNG_VARIANTS = ['cave_mouth', 'hatch', 'door', 'chest', 'chest_open', 'shrine', 'lantern', 'core', 'crystal'];   // interiors (pipeline.py `kits <world> dungeon`)
 // Native crops per world (pipeline.py `crops <planet>` → sprites/<set>/crop_<name>_<1..3>.png)
 const CROP_DEFS = {
   mira: ['carrot', 'grain', 'tomato'], cinder: ['pepper', 'gourd', 'root'], sorn: ['melon', 'bean', 'pear'],
@@ -10405,6 +10406,7 @@ for (const set of KIT_SETS) {
   reg('scat', SCAT_VARIANTS);
   reg('way', WAY_VARIANTS);
   reg('site', SITE_VARIANTS);
+  reg('dng', DNG_VARIANTS);
   for (const n of CROP_DEFS[set]) for (let st = 1; st <= 3; st++) {
     const k = `crop_${set}_${n}_${st}`; ART_MANIFEST[k] = `sprites/${set}/crop_${n}_${st}.png`; LIFE_KEYS.add(k);
   }
@@ -56020,11 +56022,11 @@ const OVERWORLD = (() => {
   const SAVE_V = 1;
 
   // ── ground ──────────────────────────────────────────────────────────────
-  const G = { GRASS: 0, PEBBLE: 1, FLOWER: 2, PATH: 3, ROAD: 4, WATER: 5, SOIL: 6, HARVEST: 7 };
-  const GTEX = ['grass_base', 'grass_pebbles', 'wildflowers', 'path_stone', 'road_dirt', 'water_stream', 'soil_tilled', 'crop_harvest'];
-  const GCOL = ['#6db24f', '#79b35a', '#7cb85c', '#b9ae97', '#a58a62', '#4f8fd6', '#6e4a2c', '#8a6a3e'];
-  const GFAM = [0, 0, 0, 1, 1, 2, 3, 3];      // blob family: grass / paving / water / soil
-  const GSOLID = { 5: true };
+  const G = { GRASS: 0, PEBBLE: 1, FLOWER: 2, PATH: 3, ROAD: 4, WATER: 5, SOIL: 6, HARVEST: 7, WALL: 8 };
+  const GTEX = ['grass_base', 'grass_pebbles', 'wildflowers', 'path_stone', 'road_dirt', 'water_stream', 'soil_tilled', 'crop_harvest', 'path_stone'];   // WALL reuses the paving texture, darkened in the bake
+  const GCOL = ['#6db24f', '#79b35a', '#7cb85c', '#b9ae97', '#a58a62', '#4f8fd6', '#6e4a2c', '#8a6a3e', '#2a2630'];
+  const GFAM = [0, 0, 0, 1, 1, 2, 3, 3, 4];      // blob family: grass / paving / water / soil / wall (interiors)
+  const GSOLID = { 5: true, 8: true };
 
   // Every world grows three native crops; seeds are sold only at home, and a
   // crop sold on a foreign world fetches EXPORT_MULT — the reason to haul.
@@ -56043,6 +56045,8 @@ const OVERWORLD = (() => {
   const GOODS = {
     wood: { name: 'Wood', sell: 5, em: '🪵' }, stone: { name: 'Stone', sell: 7, em: '🪨' },
     berry: { name: 'Berries', sell: 4, em: '🫐' },
+    ore: { name: 'Ore', sell: 16, em: '⛏️' }, crystal: { name: 'Crystal', sell: 30, em: '💎' },
+    power_core: { name: 'Power Core', sell: 0, em: '🔋' },   // quest item, not for sale
   };
   // what each roster slot likes as a gift (crop indexes refer to the world's native crops)
   const LIKES = ['crop0', 'stone', 'crop1', 'wood', 'berry', 'crop2', 'wood', 'berry', 'stone'];
@@ -56052,7 +56056,11 @@ const OVERWORLD = (() => {
     tree:  { hits: 3, yield: 'wood',  n: [2, 3], regrow: 3, verb: 'chop' },
     rock:  { hits: 3, yield: 'stone', n: [2, 3], regrow: 4, verb: 'mine' },
     berry: { hits: 1, yield: 'berry', n: [2, 2], regrow: 2, verb: 'pick' },
+    ore:     { hits: 4, yield: 'ore',     n: [2, 3], regrow: 30, verb: 'mine' },     // interiors only
+    crystal: { hits: 3, yield: 'crystal', n: [1, 2], regrow: 30, verb: 'mine' },
+    rubble:  { hits: 2, yield: 'stone',   n: [1, 2], regrow: 30, verb: 'clear' },
   };
+  const MINEY = { rock: 1, ore: 1, crystal: 1, rubble: 1 };
   const CAN_MAX = 8;
   const canMax = (sv) => sv.canMax || CAN_MAX;
   // Salvage sites: derelicts scattered through the wilderness. Loot is drawn from the
@@ -56229,6 +56237,17 @@ const OVERWORLD = (() => {
   };
 
   for (const k of Object.keys(CONTENT)) if (WORLD_DEFS[k]) { WORLD_DEFS[k].quests = CONTENT[k].quests; WORLD_DEFS[k].folk = CONTENT[k].folk; }
+  // Fourth link on every chain: recover the power core from the downed freighter
+  // (an interior — see INTERIORS). The core only spawns while this quest is active.
+  for (const k of Object.keys(WORLD_DEFS)) {
+    const D = WORLD_DEFS[k]; if (!D.quests) continue;
+    const ids = Object.keys(D.quests); let last = ids.find(id => !D.quests[id].after); while (ids.find(id => D.quests[id].after === last)) last = ids.find(id => D.quests[id].after === last);
+    const giver = D.folk.find(f => !f.quest) || D.folk[3]; const qid = 'q_core_' + k; giver.quest = qid;
+    D.quests[qid] = Q(giver.id, { power_core: 1 }, 220, last,
+      ['Years back our supply freighter came down out in the wild. The crew walked home; the power core did not.', 'The hatch is still open. Go in, find the core in her belly and bring it back — the town could light every street with it.'],
+      ['Any sign of the core? Follow the trails out past the tree line; the hatch faces the path.'],
+      ['That is the core! You just lit ' + D.name + ' for a decade. The council will remember who did that.']);
+  }
 
   // ── crafting: one bench cooks and builds ─────────────────────────────────
   // Shared recipes everywhere; each world adds a stew and a preserve from its
@@ -56398,7 +56417,6 @@ const OVERWORLD = (() => {
     const E = [];
     let nid = 0;
     const add = (o) => { o.id = o.id || (o.kind === 'node' && o.tx != null ? 'n_' + o.tx + '_' + o.ty : o.kind === 'site' && o.tx != null ? 's_' + o.tx + '_' + o.ty : 'e' + (nid++)); E.push(o); return o; };
-    const BASE = { town_house: ['shelter', 'Your Quarters'], barn: ['hangar', 'Hangar'], traders_guild: ['cargo_bay', 'Supply Depot'], city_hall: ['ctrl_tower', 'Control Tower'], cantina: ['med_bay', 'Mess Hall'], town_house_b: ['apartment', 'Crew Block'], town_house_c: ['barracks', 'Barracks'], blacksmith: ['power_station', 'Power Station'] };
     const bldg = (id, bkey, tx, ty, fw, fh, wTiles, name, use) => {
       if (D.base && BASE[bkey]) { name = BASE[bkey][1]; bkey = BASE[bkey][0]; }
       const o = add({ id, kind: 'bldg', key: (D.bldgPrefix || ('bldg_' + D.set + '_')) + bkey, x: (tx - Math.floor(fw / 2) + fw / 2) * T, y: (ty + 1) * T, w: wTiles * T, fw, fh, name, use, solid: true, tx, ty, sink: T * 0.22 });
@@ -56496,6 +56514,45 @@ const OVERWORLD = (() => {
       if (siteAt(x, y, pick(siteKeys))) i++;
     }
     const tree = (x, y, kind) => prop(kind, x, y, /pine|spire|crystal|joshua|jungle_b/.test(kind) ? 104 : /cactus|fern|lichen/.test(kind) ? 80 : 96, 'Tree', 'node', { node: 'tree', solid: true });
+    // ── old homesteads: two overgrown, broken-fenced farms out in the wilderness ──
+    // Bought as a deed once the planet quest line has progressed, then repaired with
+    // materials (see openPlotDialog). Overgrowth is seeded here so it is there to clear.
+    const homesteads = [];
+    const HOMES = [{ name: 'Harrow Farm', price: 700, repair: { wood: 8, stone: 6 } }, { name: 'Ridge Steading', price: 1300, repair: { wood: 10, stone: 8, plank: 2 } }, { name: 'Far Acre', price: 2200, repair: { wood: 12, stone: 10, plank: 4, brick: 2 } }];
+    for (let n = 0, tries = 0; n < 3 && tries < 600; tries++) {
+      // one per third of the compass so the farms ring the town instead of clustering
+      const ang = (n + 0.15 + rnd() * 0.7) * Math.PI * 2 / 3 + 0.4, dist = 24 + n * 5 + rnd() * 12, cx = Math.round(fx + 4 + Math.cos(ang) * dist), cy = Math.round(fy + 3 + Math.sin(ang) * dist);
+      const r = [cx - 5, cy - 3, cx + 4, cy + 3];
+      let ok = true;
+      for (let y = r[1] - 2; y <= r[3] + 2 && ok; y++) for (let x = r[0] - 2; x <= r[2] + 2; x++) if (!inMap(x, y) || reserved[idx(x, y)] || GSOLID[ground[idx(x, y)]] || band(x, y) || inHome(x, y) && Math.hypot(x - fx, y - fy) < 22) { ok = false; break; }
+      if (!ok || homesteads.some(h => Math.abs(h.cx - cx) + Math.abs(h.cy - cy) < 24)) continue;
+      for (let y = r[1] - 1; y <= r[3] + 1; y++) for (let x = r[0] - 1; x <= r[2] + 1; x++) reserved[idx(x, y)] = 1;
+      homesteads.push(Object.assign({ id: 'homestead' + (n + 1), kind: 'homestead', cx, cy, r, open: '', gate: n }, HOMES[n]));
+      for (let y = r[1]; y <= r[3]; y++) for (let x = r[0]; x <= r[2]; x++) {
+        if (y <= r[1] + 1 && Math.abs(x - cx) <= 1) continue;   // farmhouse footprint stays clear
+        if (rnd() < 0.32) { const rr = rnd(); if (rr < 0.5) tree(x, y, NODE(pick(D.trees))); else if (rr < 0.8) prop(NODE(pick(D.rocks)), x, y, 46, 'Rock', 'node', { node: 'rock', solid: true }); else prop(BERRY(x, y), x, y, 44, 'Berry Bush', 'node', { node: 'berry', solid: true }); }
+      }
+      n++;
+    }
+    // ── interior entrances: two caves (one sealed until the chain is done), the freighter, the old hall ──
+    const DNG = v => 'dng_' + D.set + '_' + v;
+    for (const en of ENTRANCES) {
+      for (let tries = 0; tries < 300; tries++) {
+        const ang = rnd() * Math.PI * 2, dist = 18 + rnd() * 30, x = Math.round(fx + 4 + Math.cos(ang) * dist), y = Math.round(fy + 3 + Math.sin(ang) * dist);
+        let ok = true; for (let yy = y - 1; yy <= y + 1 && ok; yy++) for (let xx = x - 2; xx <= x + 2; xx++) if (!inMap(xx, yy) || reserved[idx(xx, yy)] || GSOLID[ground[idx(xx, yy)]] || band(xx, yy) || (inHome(xx, yy) && Math.hypot(xx - fx, yy - fy) < 16)) { ok = false; break; }
+        if (!ok || E.some(e => e.kind === 'door' && Math.abs(e.tx - x) + Math.abs(e.ty - y) < 16)) continue;
+        for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 2; xx <= x + 2; xx++) reserved[idx(xx, yy)] = 1;
+        prop(DNG(en.art), x, y, 112, en.name, 'door', Object.assign({}, en, { solid: true, fw: 3, id: 'door_' + en.id, door: en.id }));
+        break;
+      }
+    }
+    // ── glyph stones (lore) ──
+    for (let n = 0, tries = 0; n < LORE_N && tries < 400; tries++) {
+      const x = 5 + Math.floor(rnd() * (MW - 10)), y = 5 + Math.floor(rnd() * (MH - 10));
+      if (reserved[idx(x, y)] || GSOLID[ground[idx(x, y)]] || (n < LORE_N - 2 ? inHome(x, y) && Math.hypot(x - fx, y - fy) < 14 : false)) continue;
+      if (E.some(e => e.kind === 'relic' && Math.abs(e.tx - x) + Math.abs(e.ty - y) < 14)) continue;
+      prop(DNG('shrine'), x, y, 58, 'Glyph Stone', 'relic', { solid: true, id: 'relic_' + n }); n++;
+    }
     const zoneAt = (x, y) => P.zones.find(z => x >= z.r[0] && x <= z.r[2] && y >= z.r[1] && y <= z.r[3]);
     for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) {
       const i = idx(x, y); if (reserved[i] || GSOLID[ground[i]] || band(x, y)) continue;
@@ -56543,11 +56600,11 @@ const OVERWORLD = (() => {
 
     const world = { key, def: D, plan: P, sv, ground, reserved, farmable, E, npcs, flies, player, trails, loot: lootPool(D, key), solid: null, byId: {}, dlg: null, fade: 1, fadeDir: -1, fadeMsg: D.name + ' Surface', launching: false, seedSel: 0, dayT: 0, farm: [fx, fy], grove: P.zones[0] ? [(P.zones[0].r[0] + P.zones[0].r[2]) >> 1, (P.zones[0].r[1] + P.zones[0].r[3]) >> 1] : [vx, vy] };
     for (const e of E) if (e.id) world.byId[e.id] = e;
-    for (const k of Object.keys(sv.gone)) if (!world.byId[k]) delete sv.gone[k];
-    if (sv.hits) for (const k of Object.keys(sv.hits)) if (!world.byId[k]) delete sv.hits[k];
+    for (const k of Object.keys(sv.gone)) if (/^[ns]_/.test(k) && !world.byId[k]) delete sv.gone[k];   // interior ids (i_…) keep their state
+    if (sv.hits) for (const k of Object.keys(sv.hits)) if (/^[ns]_/.test(k) && !world.byId[k]) delete sv.hits[k];
     for (const i of sv.tilled) ground[i] = G.SOIL;
-    world.plots = definePlots(world, fx, fy);
-    for (const pl of world.plots) { if (sv.plots[pl.id]) applyPlot(world, pl, true); else addPlotSign(world, pl); }
+    world.plots = definePlots(world, fx, fy).concat(homesteads);
+    for (const pl of world.plots) { if (pl.kind === 'homestead') setHomestead(world, pl, sv.plots[pl.id] | 0, true); else if (sv.plots[pl.id]) applyPlot(world, pl, true); else addPlotSign(world, pl); }
     if (!sv.flags.seeded) {
       sv.flags.seeded = true;
       for (let y = fy + 1; y <= fy + 2; y++) for (let x = fx + 1; x <= fx + 4; x++) { ground[idx(x, y)] = G.SOIL; sv.tilled.push(idx(x, y)); }
@@ -56665,6 +56722,7 @@ const OVERWORLD = (() => {
     sv.weather = (sv.weather === 'clear' && Math.random() < WD.p) ? WD.kind : 'clear';
     if (sv.weather === 'rain') for (const k of Object.keys(sv.crops)) sv.crops[k].wet = 1;
     const news = tickEvents(world);
+    if (sv.flags.mayor) { const levy = 15 * farmsOwned(world) + 20; s_credits(world, levy); sv.stats.levy = (sv.stats.levy | 0) + levy; }
     rebuildSolid(world);
     world.card = { text: 'Day ' + sv.day, sub: news || (sv.weather !== 'clear' ? WD.sub : viaSleep ? 'You slept well' : 'A new morning'), t: 3.2 };
     sfx('ow_morning');
@@ -56675,6 +56733,7 @@ const OVERWORLD = (() => {
   // Four staked rectangles around the home farm. A plot can be bought at its sign once
   // nothing minable is left inside the stakes; buying fences it, clears it for good and
   // makes it tillable. sv.plots[id] = 1 marks ownership (re-applied at build).
+  const BASE = { town_house: ['shelter', 'Your Quarters'], barn: ['hangar', 'Hangar'], traders_guild: ['cargo_bay', 'Supply Depot'], city_hall: ['ctrl_tower', 'Control Tower'], cantina: ['med_bay', 'Mess Hall'], town_house_b: ['apartment', 'Crew Block'], town_house_c: ['barracks', 'Barracks'], blacksmith: ['power_station', 'Power Station'] };
   const PLOT_PRICES = [350, 700, 1200, 1800];
   const inRect = (r, x, y) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
   function definePlots(world, fx, fy) {
@@ -56684,7 +56743,7 @@ const OVERWORLD = (() => {
       ['southwest', fx - 10, fy + 8, fx - 3, fy + 13, ''], ['southeast', fx + 9, fy + 8, fx + 16, fy + 13, ''], ['northwest', fx - 10, fy - 7, fx - 3, fy - 3, ''], ['far west', fx - 19, fy, fx - 12, fy + 5, ''], ['far south', fx, fy + 15, fx + 7, fy + 20, '']];
     const out = [];
     for (const [id, x0, y0, x1, y1, open] of defs) {
-      if (out.length >= 4) break;
+      if (out.length >= 1) break;   // one starter expansion; growth after that is the homesteads
       let usable = 0, total = 0;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { total++; if (inMap(x, y) && world.reserved[idx(x, y)] !== 2 && GFAM[world.ground[idx(x, y)]] === 0) usable++; }   // nodes inside are fine (they are what you clear)
       if (usable / total >= 0.85) out.push({ id, r: [x0, y0, x1, y1], open, price: PLOT_PRICES[out.length] || 1800 });
@@ -56710,23 +56769,208 @@ const OVERWORLD = (() => {
   // Post-and-rail ring around a rect: 2-tile straight runs top and bottom (with a 2-tile
   // gap in the middle), end-on strips down the sides; `open` names sides left unfenced
   // because they face the home farm's own fence.
-  function addFence(world, r, open) {
+  function addFence(world, r, open, skip) {
     const [x0, y0, x1, y1] = r, W_ = v => 'way_' + world.def.set + '_' + v, ok = (x, y) => inMap(x, y) && GFAM[world.ground[idx(x, y)]] === 0;
     const push = e => { if (!world.byId[e.id]) { world.E.push(e); world.byId[e.id] = e; } };
     const mid = (x0 + x1 - 1) >> 1; let n = 0;
     for (const [y, side] of [[y0 - 1, 'n'], [y1 + 1, 's']]) { if (open.indexOf(side) >= 0) continue;
-      for (let x = x0; x <= x1 - 1; x += 2) { if (x <= mid && x + 1 >= mid) continue; if (!ok(x, y) || !ok(x + 1, y)) continue;
-        push({ id: 'pf_' + (x + 1) + '_' + y, kind: 'prop', key: W_(n++ % 2 ? 'fence_h_b' : 'fence_h'), x: (x + 1) * T, y: (y + 0.95) * T, h: 0, w: T * 2 + 6, tx: x + 1, ty: y, fw: 2, solid: true }); } }
+      for (let x = x0; x <= x1 - 1; x += 2) { if (x <= mid && x + 1 >= mid) continue; if (!ok(x, y) || !ok(x + 1, y) || (skip && skip(x, y))) continue;
+        push({ id: 'pf_' + (x + 1) + '_' + y, kind: 'prop', key: W_(skip || n++ % 2 ? 'fence_h_b' : 'fence_h'), x: (x + 1) * T, y: (y + 0.95) * T, h: 0, w: T * 2 + 6, tx: x + 1, ty: y, fw: 2, solid: true }); } }
     for (const [x, side] of [[x0 - 1, 'w'], [x1 + 1, 'e']]) { if (open.indexOf(side) >= 0) continue;
-      for (let y = y0; y <= y1; y++) { if (!ok(x, y)) continue; push({ id: 'pf_' + x + '_' + y, kind: 'fencev', key: W_('fence_v'), post: W_('fence_post'), x: (x + 0.5) * T, y: (y + 0.95) * T, tx: x, ty: y, solid: true }); } }
+      for (let y = y0; y <= y1; y++) { if (!ok(x, y) || (skip && skip(x, y))) continue; push({ id: 'pf_' + x + '_' + y, kind: 'fencev', key: W_('fence_v'), post: W_('fence_post'), x: (x + 0.5) * T, y: (y + 0.95) * T, tx: x, ty: y, solid: true }); } }
+  }
+  // Homestead states: 0 derelict (deed for sale), 1 owned (clear + repair), 2 repaired
+  // (fenced, farmable, a house you can sleep in, a working well).
+  function setHomestead(world, h, state, atBuild) {
+    const set = world.def.set, D = world.def, [x0, y0, x1, y1] = h.r, cx = h.cx;
+    const push = e => { if (!world.byId[e.id]) { world.E.push(e); world.byId[e.id] = e; } return e; };
+    for (const e of world.E.filter(e => e.id && (e.id.indexOf('hh_' + h.id) === 0 || (e.id.indexOf('pf_') === 0 && inRect([x0 - 1, y0 - 1, x1 + 1, y1 + 1], e.tx, e.ty))))) removeEntity(world, e);
+    if (state < 2) {
+      push({ id: 'hh_' + h.id + '_house', kind: 'prop', key: 'site_' + set + '_ruin_hut', x: (cx + 0.5) * T, y: (y0 + 1.95) * T, h: 132, name: 'Old Farmhouse', tx: cx, ty: y0 + 1, fw: 3, solid: true });
+      push({ id: 'hh_' + h.id + '_well', kind: 'prop', key: 'way_' + set + '_well', x: (x1 - 0.5) * T, y: (y0 + 1.95) * T, h: 70, name: 'Dry Well', tx: x1 - 1, ty: y0 + 1, solid: true });
+      addFence(world, h.r, '', (x, y) => ((x * 7 + y * 3) % 10) < 4);   // broken run: ~40% of segments missing
+      if (!world.byId['plot_' + h.id]) push({ id: 'plot_' + h.id, kind: 'sign', key: 'way_' + set + '_signpost', x: (x0 + 1.5) * T, y: (y1 + 0.95) * T, h: 64, name: 'Deed', plot: h.id, tx: x0 + 1, ty: y1 });
+    } else {
+      applyPlot(world, h, true);
+      const bkey = D.base && BASE.town_house ? BASE.town_house[0] : 'town_house';
+      const hs = push({ id: 'hh_' + h.id + '_house', kind: 'bldg', key: (D.bldgPrefix || ('bldg_' + set + '_')) + bkey, x: (cx + 0.5) * T, y: (y0 + 2) * T, w: 2.6 * T, fw: 3, fh: 2, name: h.name, use: 'bed', solid: true, tx: cx, ty: y0 + 1, sink: T * 0.22 });
+      for (let y = y0; y <= y0 + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) { world.reserved[idx(x, y)] = 2; world.farmable[idx(x, y)] = 0; }
+      push({ id: 'hh_' + h.id + '_well', kind: 'well', key: 'way_' + set + '_well', x: (x1 - 0.5) * T, y: (y0 + 1.95) * T, h: 78, name: 'Well', tx: x1 - 1, ty: y0 + 1, solid: true });
+      world.farmable[idx(x1 - 1, y0 + 1)] = 0;
+      void hs;
+    }
+    if (!atBuild) rebuildSolid(world);
+    world.staticSorted = null;
+  }
+  // ── interiors: caves, the downed freighter, the old hall ─────────────────
+  // Small carved sub-maps run by the same engine (w is swapped; parent kept on
+  // w.parent). Walls are G.WALL; rooms join by corridors, some plugged by a minable
+  // node; lanterns light the dark; chests roll loot once (sv.flags[id]); the shrine
+  // gives lore + a hint to the nearest unsalvaged wreck; the wreck holds the power core
+  // while q_core_<world> is active. Node ids i_<door>_<x>_<y> live in sv.gone/hits.
+  const INTERIORS = {
+    cave:  { name: 'Cave',             size: [34, 24], wallCol: 'rgba(22,15,10,0.8)',  tint: [12, 8, 16, 0.42],  plug: 'ore',    fill: [['ore', 0.11], ['crystal', 0.06]], shrine: true, chests: 3 },
+    wreck: { name: 'Downed Freighter', size: [30, 22], wallCol: 'rgba(28,38,52,0.82)', tint: [8, 14, 26, 0.4],   plug: 'rubble', fill: [['rubble', 0.1]],                 shrine: false, chests: 2 },
+    ruin:  { name: 'Old Hall',         size: [28, 20], wallCol: 'rgba(58,30,22,0.8)',  tint: [20, 10, 6, 0.4],   plug: 'rubble', fill: [['rubble', 0.09]],                shrine: true, chests: 2 },
+  };
+  const ENTRANCES = [{ id: 'cave1', ikind: 'cave', art: 'cave_mouth', name: 'Cave' }, { id: 'wreck1', ikind: 'wreck', art: 'hatch', name: 'Downed Freighter' }, { id: 'ruin1', ikind: 'ruin', art: 'door', name: 'Old Hall' }, { id: 'cave2', ikind: 'cave', art: 'cave_mouth', name: 'Sealed Cave', sealed: true }];
+  // ── lore packs ────────────────────────────────────────────────────────────
+  // Every world scatters LORE_N glyph stones (kind 'relic', shrine art). Analyzing one
+  // reveals the next entry of that world's pack in order, so the story assembles the
+  // same way for everyone; the journal's Lore tab keeps what you have found. All six
+  // packs are facets of one buried history: the Wardens, the Hollow, and the seeding.
+  const LORE_N = 8;
+  const LORE_PACK = {
+    mira: ['Strange symbols under the moss: a sun, a furrow, and a hand that is not a hand. Whoever carved this farmed here first.',
+      'A row of pictograms shows seed-shapes falling from the sky onto six worlds. Mira is drawn largest, at the centre.',
+      'The carving names them — as near as the pattern can be read — the WARDENS. Every glyph of theirs is a circle with a gap.',
+      'A second hand appears in the carvings: long, many-jointed, closing around a star. The stone is scorched where it was cut.',
+      'Vault doors, sealed with the gapped circle. The Wardens hid seed here against something they called THE HOLLOW.',
+      'A battle across the sky, scratched fast and deep: the Wardens\' rings against the closing hand. Half the stone is missing.',
+      'Tally marks by the thousand, then a single glyph: "we go under." The vaults were meant to open when the sky was clear.',
+      'The last stone is new — colony-era steel bolted to the old slab. It reads: "Beacon relit. Core recovered. They are not all gone."'],
+    cinder: ['Basalt polished to glass and cut with a circle-and-gap. The same mark as the old stones in the belt.',
+      'Furnaces the size of towns, drawn in silhouette. Cinder was the Wardens\' forge; the lava was harnessed, not feared.',
+      'Weapon shapes: long rings, spinning. Beside each, a tally of how many the Hollow took before it fell.',
+      'A map of vents and a warning glyph repeated eleven times. Something was buried in the deep magma to keep it hot.',
+      'The many-jointed hand again, here pressed INTO the stone as if it touched the slab while it cooled.',
+      'Forge-marks stop mid-line. The Wardens left in a hurry; the last kiln still holds its charge.',
+      'A shrine to the "ones who stayed" — figures walking into the lava on purpose, rings held high.',
+      'Colony steel, new: "Cinder core signature matches the Warden rings. Do not let the furnaces go cold."'],
+    sorn: ['Windworn sandstone, but the circle-and-gap still cuts deep. The desert was not always a desert.',
+      'A fleet drawn nose-down in the dunes: the Wardens buried their ships here, sails folded, waiting.',
+      'Water-glyphs everywhere. The oasis is marked as a valve, not a spring. Someone is still turning it.',
+      'The closing hand arrives from the east across three panels; on the fourth the panels are blank sand.',
+      'A single figure with a ring, alone, walking toward the hand. The tally beneath reads one.',
+      'Salvage-pictograms: the townsfolk\'s ancestors pulling metal from the sand. They found the ships first.',
+      'A warning under the valve glyph: "Do not wake the fleet before the beacon." The beacon glyph matches the freighter core.',
+      'Colony steel: "Fleet hulls intact under the north dunes. Whatever the Wardens were holding back, they meant to come back for it."'],
+    dusk: ['Frost-split stone, the gap-circle glowing faintly violet. The motes rise thicker here at night.',
+      'The long night, drawn as a hand covering a sun. The Wardens named this world their watch-post against it.',
+      'Lanterns in rows across the ice — hundreds — and figures tending them. The light held the Hollow at the shore.',
+      'The motes are named: "the ash of rings." Every violet spark is a Warden weapon spent.',
+      'A frozen lake glyph with something beneath it, coiled. The warning ring around it is cut three fingers deep.',
+      'The lantern lines break. One panel of pure scratches, then silence. The night here has never fully lifted.',
+      'A promise-glyph: "when six cores burn, the dawn." The six worlds again, each with a ring at its heart.',
+      'Colony steel: "Motes intensify near the lake. Do not fish it. Do not light it. Recommend the farms stay small." They did not.'],
+    vesper: ['Crystal grown OVER a carving, not around it. The stone underneath still glows through: circle, gap.',
+      'The crystals hum in the rain. The Wardens grew them on purpose — the whole jungle is an antenna.',
+      'A message-glyph repeated in every crystal seam: "listen." The panel beside shows the closing hand — deaf, blind, hungry.',
+      'The Hollow could not hear the crystal song and so could not find the Wardens who hid in it. Vesper was the last safe world.',
+      'Grape-vines and glow-fruit grown in ring shapes: they fed the listeners. Your farm is on their old beds.',
+      'A crystal shattered and re-grown around a spear of black metal. Something got in once.',
+      'The song has a receiver: a moon glyph — Selene — drawn as an ear turned to the six worlds.',
+      'Colony steel: "Crystal resonance spikes when a freighter core is powered nearby. The network is still listening."'],
+    selene: ['Regolith fused to glass in a perfect gap-circle. No wind here to wear it; the cut is as sharp as the day it was made.',
+      'The moon drawn as an eye above the six worlds. The Wardens watched from here. The base is built on their footings.',
+      'Star charts scored into rock: a dark region growing year by year toward the six. Dated by pin-holes; the last is recent.',
+      'The Hollow, at last, described: not a fleet. A tide. "It eats warmth and leaves the shape."',
+      'A ring-weapon pictogram with a core at its heart. The cores are not power supplies. They are the rings, resting.',
+      'The Wardens\' retreat into the deep: seed, cores, lanterns, listeners, forge — one world for each piece of the plan.',
+      'An empty panel with six sockets, one still faintly warm. Whatever completes this was never finished.',
+      'Colony steel, welded here last: "Six cores. Six worlds. One socket warm. Recommend we find the other five before the tide turns." — signed by a name you have not met yet.'],
+  };
+  function analyzeRelic(world, s, e) {
+    const sv = world.sv, pack = LORE_PACK[world.key] || LORE_PACK.mira, found = sv.flags['relic_' + e.id] | 0;
+    if (!found) { sv.lore = sv.lore || []; const n = sv.lore.length; if (n < pack.length) { sv.lore.push(n); sv.flags['relic_' + e.id] = n + 1; } }
+    const n = (sv.flags['relic_' + e.id] | 0) - 1, text = n >= 0 ? pack[n] : 'Weathered past reading.';
+    sfx('ow_talk'); burst(e.x, e.y - 30, '#9fe8ff', 6);
+    openDialog(world, { name: 'Analysis · Glyph Stone ' + (n + 1) + '/' + pack.length, text: text + (!found && n === pack.length - 1 ? '\n\nYou have read every stone on ' + world.def.name + '.' : ''), choices: [['Close', null]] });
+  }
+  const LORE = { cave: ['Tool marks older than the town. Someone dug here for the glow-stones.', 'A tally scratched into the wall: thirty days, then nothing.', 'The deeper seams are richer. Bring a lantern next time — or trust these.'], ruin: ['The hall ledger: harvests, taxes, a mayor\'s seal. The town was bigger once.', 'A survey map of the old farms — the ones the town now sells as deeds.', 'Last entry: "The freighter is down past the ridge. Sending a party for the core." No one came back for it.'] };
+  function buildInterior(parent, ent) {
+    const D = parent.def, def = INTERIORS[ent.ikind], key = parent.key, sv = parent.sv;
+    MW = def.size[0]; MH = def.size[1];
+    const rnd = mulberry((D.seed || 1337) * 7 + ent.tx * 31 + ent.ty * 17);
+    const ground = new Uint8Array(MW * MH).fill(G.WALL), reserved = new Uint8Array(MW * MH), farmable = new Uint8Array(MW * MH);
+    const DNG = v => 'dng_' + D.set + '_' + v, NODE = v => 'node_' + D.set + '_' + v, pick = arr => arr[Math.floor(rnd() * arr.length)];
+    const rooms = [], carve = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x > 0 && y > 0 && x < MW - 1 && y < MH - 1) ground[idx(x, y)] = G.PATH; };
+    const ex = MW >> 1, ey = MH - 3; carve(ex - 2, ey - 2, ex + 2, ey); rooms.push({ x0: ex - 2, y0: ey - 2, x1: ex + 2, y1: ey, cx: ex, cy: ey - 1 });
+    for (let i = 0, tries = 0; i < 6 && tries < 120; tries++) {
+      const rw = 3 + Math.floor(rnd() * 5), rh = 2 + Math.floor(rnd() * 4), x0 = 2 + Math.floor(rnd() * (MW - 5 - rw)), y0 = 2 + Math.floor(rnd() * (MH - 8 - rh));
+      const r = { x0, y0, x1: x0 + rw, y1: y0 + rh, cx: x0 + (rw >> 1), cy: y0 + (rh >> 1) };
+      if (rooms.some(o => !(r.x1 + 1 < o.x0 || r.x0 - 1 > o.x1 || r.y1 + 1 < o.y0 || r.y0 - 1 > o.y1))) continue;
+      carve(x0, y0, r.x1, r.y1); rooms.push(r); i++;
+    }
+    const plugs = [];
+    for (let i = 1; i < rooms.length; i++) {
+      let best = 0, bd = 1e9; for (let j = 0; j < i; j++) { const d = Math.abs(rooms[j].cx - rooms[i].cx) + Math.abs(rooms[j].cy - rooms[i].cy); if (d < bd) { bd = d; best = j; } }
+      const a = rooms[i], b = rooms[best], tiles = []; let x = a.cx, y = a.cy; const hf = rnd() < 0.5;
+      const step = () => { if (ground[idx(x, y)] === G.WALL) { ground[idx(x, y)] = G.PATH; tiles.push([x, y]); } };
+      if (hf) { while (x !== b.cx) { x += Math.sign(b.cx - x); step(); } while (y !== b.cy) { y += Math.sign(b.cy - y); step(); } }
+      else { while (y !== b.cy) { y += Math.sign(b.cy - y); step(); } while (x !== b.cx) { x += Math.sign(b.cx - x); step(); } }
+      if (tiles.length > 4 && rnd() < 0.65) plugs.push(tiles[tiles.length >> 1]);
+    }
+    const E = [], byId = {};
+    const add = o => { E.push(o); if (o.id) byId[o.id] = o; return o; };
+    const spot = (tx, ty, extra) => Object.assign({ x: (tx + 0.5) * T, y: (ty + 0.95) * T, tx, ty }, extra);
+    const player = { kind: 'player', x: (ex + 0.5) * T, y: (ey - 0.4) * T, vx: 0, vy: 0, dir: 'n', frame: 0, anim: 0, path: null, act: null, swing: 0 };
+    add(player);
+    add(spot(ex, ey + 1, { id: 'exit', kind: 'door', exit: true, key: DNG(ent.art), h: 100, name: 'Way out' }));
+    const taken = new Set([idx(ex, ey), idx(ex, ey - 1)]);
+    const dist = r => Math.abs(r.cx - ex) + Math.abs(r.cy - ey);
+    const far = rooms.slice(1).sort((a, b) => dist(b) - dist(a));
+    for (const r of rooms) add(spot(r.cx, r.y0, { id: 'lt_' + r.cx + '_' + r.cy, kind: 'deco', key: DNG('lantern'), h: 46, light: true, solid: true })), taken.add(idx(r.cx, r.y0));
+    far.slice(0, def.chests).forEach((r, n) => { const id = 'x_' + key + '_' + ent.id + '_' + n, opened = !!sv.flags[id]; add(spot(r.x1, r.y1, { id, kind: 'chest', key: DNG(opened ? 'chest_open' : 'chest'), h: 44, name: 'Chest', opened, solid: true })); taken.add(idx(r.x1, r.y1)); });
+    if (def.shrine && far.length > 1) { const r = far[Math.min(1, far.length - 1)]; add(spot(r.x0, r.y0 + 1, { id: 'sh_' + ent.id, kind: 'shrine', key: DNG('shrine'), h: 62, name: 'Records', solid: true, light: true })); taken.add(idx(r.x0, r.y0 + 1)); }
+    if (ent.ikind === 'wreck' && (sv.quests['q_core_' + key] | 0) === 1 && !sv.flags['core_' + key] && far.length) { const r = far[0]; add(spot(r.cx, r.cy, { id: 'core_' + key, kind: 'pickup', key: DNG('core'), h: 44, name: 'Power Core', good: 'power_core', solid: true, light: true })); taken.add(idx(r.cx, r.cy)); }
+    for (const [x, y] of plugs) if (!taken.has(idx(x, y))) { add(spot(x, y, { id: 'i_' + ent.id + '_' + x + '_' + y, kind: 'node', node: def.plug, key: def.plug === 'crystal' ? DNG('crystal') : NODE(pick(D.rocks)), h: 44, name: def.plug === 'rubble' ? 'Rubble' : 'Ore', solid: true })); taken.add(idx(x, y)); }
+    for (const r of rooms.slice(1)) for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
+      if (taken.has(idx(x, y)) || (Math.abs(x - r.cx) <= 1 && Math.abs(y - r.cy) <= 1)) continue;
+      const roll = rnd(); let acc = 0;
+      for (const [nk, p_] of def.fill) { acc += p_; if (roll < acc) { add(spot(x, y, { id: 'i_' + ent.id + '_' + x + '_' + y, kind: 'node', node: nk, key: nk === 'crystal' ? DNG('crystal') : NODE(pick(D.rocks)), h: nk === 'crystal' ? 40 : 44, name: nk === 'crystal' ? 'Crystal' : nk === 'ore' ? 'Ore' : 'Rubble', solid: true })); taken.add(idx(x, y)); break; } }
+    }
+    const world = { key, interior: def, ikind: ent.ikind, entrance: ent, parent, def: Object.assign({}, D, { weather: { kind: 'none', p: 0, sub: '' }, tint: [[5, def.tint], [21, def.tint]], ambientDay: 'ow_hum', ambientNight: 'ow_hum' }), plan: { size: [MW, MH] }, sv, ground, reserved, farmable, E, npcs: [], flies: [], player, trails: [], plots: [], loot: parent.loot, solid: null, byId, dlg: null, fade: 1, fadeDir: -1, fadeMsg: ent.name, launching: false, seedSel: parent.seedSel, dayT: 0, farm: parent.farm, grove: [ex, ey], wallCol: def.wallCol, rooms };
+    rebuildSolid(world);
+    return world;
+  }
+  function switchWorld(next) { w = next; MW = next.plan.size[0]; MH = next.plan.size[1]; chunks = null; pats = {}; parts = []; floats = []; hitFx = {}; tapMark = null; ptr = null; pendingPress = null; next.staticSorted = null; next.dlg = null; cam.x = next.player.x; cam.y = next.player.y - 20; cam.shake = 0; }
+  function enterInterior(world, s, ent) {
+    world.fade = 0; world.fadeDir = 1; world.fadeMsg = ent.name;
+    world.afterFade = () => { const inner = buildInterior(world, ent); world.fadeDir = 0; world.fade = 0; switchWorld(inner); inner.fade = 1; inner.fadeDir = -1; say(ent.ikind === 'cave' ? 'Dark in here. Follow the lanterns; mine through the seams.' : ent.ikind === 'wreck' ? 'Emergency lights only. Clear the debris and search the holds.' : 'Dust and old records. Mind the rubble.', '#cfd8ff', 3.5); };
+  }
+  function leaveInterior(world) {
+    world.fade = 0; world.fadeDir = 1; world.fadeMsg = 'Back outside';
+    world.afterFade = () => { const par = world.parent; switchWorld(par); par.fade = 1; par.fadeDir = -1; };
+  }
+  // Standing: how many working farms you hold (starter plot + repaired homesteads).
+  // Townsfolk greet by rank, the Guild sharpens its prices, and at the top rank the
+  // Town Hall lets you stand for mayor.
+  const RANKS = ['Newcomer', 'Settler', 'Landholder', 'Notable', 'Pillar of the Town'];
+  const farmsOwned = world => (world.plots || []).filter(p => (world.sv.plots[p.id] | 0) >= (p.kind === 'homestead' ? 2 : 1)).length;
+  const standing = world => world.sv.flags.mayor ? RANKS.length : Math.min(RANKS.length - 1, farmsOwned(world));
+  const rankName = world => world.sv.flags.mayor ? 'Mayor' : RANKS[standing(world)];
+  const GREET = [null, 'Settling in, then. ', 'Landholder — good to see you. ', 'Half the fields round here are yours now. ', 'The town would be lost without you. ', 'Mayor! '];
+  const MAYOR_FEE = 600, MAYOR_FRIENDS = 5;
+  function mayorEligible(world) { const sv = world.sv; const friends = world.def.folk.filter(f => friendLvl(sv, f.id) >= 1).length; const chain = questChain(world.def); return { rank: standing(world) >= RANKS.length - 1, quests: chain.every(q => (sv.quests[q] | 0) === 2), friends, ok: false }; }
+  // quest ids in chain order (root first)
+  function questChain(D) { const ids = Object.keys(D.quests), out = []; let cur = ids.find(id => !D.quests[id].after); while (cur && out.length < ids.length) { out.push(cur); cur = ids.find(id => D.quests[id].after === out[out.length - 1]); } return out; }
+  function openHomesteadDialog(world, s, h) {
+    const sv = world.sv, state = sv.plots[h.id] | 0, name = h.name + (state >= 2 ? '' : ' (derelict)');
+    if (state === 0) {
+      const chain = questChain(world.def), gateQ = chain[h.gate], done = !gateQ || (sv.quests[gateQ] | 0) === 2;
+      if (!done) { const giver = world.def.folk.find(f => f.id === world.def.quests[gateQ].giver); return openDialog(world, { name, text: 'An abandoned farm — overgrown, fence down, roof half gone. The Town Hall holds the deed and will not part with it to a stranger. Finish ' + (giver ? giver.name + "'s" : 'the town\'s') + ' job first.', choices: [['Close', null]] }); }
+      if ((s.credits | 0) < h.price) return openDialog(world, { name, text: 'The deed is yours for ' + h.price + '◈ — you have ' + (s.credits | 0) + '◈.', choices: [['Close', null]] });
+      return openDialog(world, { name, text: 'The deed is yours for ' + h.price + '◈. It needs clearing and repairs before it will grow anything, but it is a second farm — and a bed out here.', choices: [['Buy the deed (' + h.price + '◈)', () => { s.credits -= h.price; sv.plots[h.id] = 1; sv.stats.plots = (sv.stats.plots | 0) + 1; say('Deed signed. Clear the overgrowth, then bring ' + needText(h.repair) + ' to repair it.', '#ffd24a', 4); sfx('ow_quest'); }], ['Not now', null]] });
+    }
+    if (state === 1) {
+      const bl = plotBlockers(world, h);
+      if (bl.length) return openDialog(world, { name, text: bl.length + ' trees, rocks or bushes still choke the plot. Clear them, then bring ' + needText(h.repair) + ' for the repair.', choices: [['Close', null]] });
+      const has = Object.keys(h.repair).every(k => (sv.inv[k] | 0) >= h.repair[k]);
+      if (!has) return openDialog(world, { name, text: 'Cleared. Repairs need ' + needText(h.repair) + ' (fence, roof and well).', choices: [['Close', null]] });
+      return openDialog(world, { name, text: 'Cleared and you have the materials. Repair the fence, roof and well?', choices: [['Repair (' + needText(h.repair) + ')', () => { for (const k of Object.keys(h.repair)) inv(sv, k, -h.repair[k]); sv.plots[h.id] = 2; setHomestead(world, h, 2, false); say('Homestead repaired — sleep here, refill at the well, and get planting.', '#ffd24a', 4); sfx('ow_quest'); }], ['Not now', null]] });
+    }
+    openDialog(world, { name, text: h.name + ' is yours and working. The house sleeps you and the well is sweet again.', choices: [['Close', null]] });
   }
   function openPlotDialog(world, s, id) {
+    { const h = (world.plots || []).find(p => p.id === id && p.kind === 'homestead'); if (h) return openHomesteadDialog(world, s, h); }
     const pl = (world.plots || []).find(p => p.id === id), sv = world.sv; if (!pl) return;
     const bl = plotBlockers(world, pl), nn = bl.filter(e => e.kind !== 'site').length, ns = bl.length - nn, name = 'Expansion plot · ' + pl.id;
     if (bl.length) return openDialog(world, { name, text: 'Staked for sale at ' + pl.price + '◈. Clear it first — ' + (nn ? nn + ' trees, rocks or bushes' : '') + (nn && ns ? ' and ' : '') + (ns ? ns + ' derelict' + (ns > 1 ? 's' : '') : '') + ' still inside the stakes.', choices: [['Close', null]] });
     if ((s.credits | 0) < pl.price) return openDialog(world, { name, text: 'Cleared and ready. ' + pl.price + '◈ to buy — you have ' + (s.credits | 0) + '◈. Sell crops or salvage at the Guild.', choices: [['Close', null]] });
     openDialog(world, { name, text: 'Cleared and ready. Buy this plot for ' + pl.price + '◈? It becomes fenced farmland you can till.', choices: [['Buy (' + pl.price + '◈)', () => { s.credits -= pl.price; sv.plots[pl.id] = 1; applyPlot(world, pl, false); sv.stats.plots = (sv.stats.plots | 0) + 1; say('Plot bought — the fence is up, get tilling.', '#ffd24a', 3); sfx('ow_quest'); }], ['Not now', null]] });
   }
+  function s_credits(world, d) { const st = world.state || (typeof GAME !== 'undefined' && GAME.state); if (st) { st.credits = (st.credits | 0) + d; world.sv.stats.earned = (world.sv.stats.earned | 0) + d; } }
   function removeEntity(world, e) {
     const i = world.E.indexOf(e); if (i >= 0) world.E.splice(i, 1);
     delete world.byId[e.id]; world.staticSorted = null;
@@ -56735,6 +56979,7 @@ const OVERWORLD = (() => {
   // morning notice for the day card, or null.
   function tickEvents(world) {
     const sv = world.sv; sv.events = Array.isArray(sv.events) ? sv.events : [];
+    if (world.interior) return null;
     for (const ev of sv.events.filter(ev => ev.until <= sv.day)) { const e = world.byId[ev.id]; if (e) removeEntity(world, e); }
     sv.events = sv.events.filter(ev => ev.until > sv.day);
     let news = null;
@@ -56788,8 +57033,8 @@ const OVERWORLD = (() => {
       sv.hits = sv.hits || {};
       const left = (sv.hits[e.id] == null ? nd.hits : sv.hits[e.id]) - 1;
       hitFx[e.id] = 0.3; cam.shake = e.node === 'berry' ? 1 : 3;
-      sfx(e.node === 'rock' ? 'ow_mine' : e.node === 'berry' ? 'ow_pick' : 'ow_chop');
-      burst(e.x, e.y - 10, e.node === 'rock' ? '#c8c8d0' : e.node === 'berry' ? '#7a4cff' : '#a86a3a', 6);
+      sfx(MINEY[e.node] ? 'ow_mine' : e.node === 'berry' ? 'ow_pick' : 'ow_chop');
+      burst(e.x, e.y - 10, e.node === 'crystal' ? '#9fe8ff' : MINEY[e.node] ? '#c8c8d0' : e.node === 'berry' ? '#7a4cff' : '#a86a3a', 6);
       if (left > 0) { sv.hits[e.id] = left; return; }
       delete sv.hits[e.id];
       const n = nd.n[0] + Math.floor(Math.random() * (nd.n[1] - nd.n[0] + 1));
@@ -56812,6 +57057,28 @@ const OVERWORLD = (() => {
       else sv.gone[e.id] = sv.day + SITE_RESET;
       rebuildSolid(world); return;
     }
+    if (a.type === 'chest') {
+      const e = a.ent; if (e.opened) { say('Empty. Someone was here first — you.', '#9aa7b8', 2); return; }
+      const got = rollLoot(world, s, { rolls: [3, 4], credits: [40, 120], rich: 1 });
+      if (world.ikind === 'cave') { inv(sv, 'crystal', 2); got.push('2 Crystal'); }
+      sv.flags[e.id] = 1; e.opened = true; e.key = 'dng_' + world.def.set + '_chest_open'; sv.stats.chests = (sv.stats.chests | 0) + 1;
+      burst(e.x, e.y - 20, '#ffd24a', 12); sfx('ow_harvest'); say('Chest: ' + got.join(', '), '#ffd24a', 3.2); return;
+    }
+    if (a.type === 'shrine') {
+      const e = a.ent, seen = sv.flags[e.id] | 0, L = LORE[world.ikind] || LORE.cave, text = L[Math.min(seen, L.length - 1)];
+      let hint = '';
+      const par = world.parent, fh = par && par.byId.farmhouse, target = par && par.E.filter(x => x.kind === 'site' && !isGone(par, x)).sort((a1, b1) => Math.hypot(a1.x - fh.x, a1.y - fh.y) - Math.hypot(b1.x - fh.x, b1.y - fh.y))[0];
+      if (target && fh) { const dx = target.tx - fh.tx, dy = target.ty - fh.ty; hint = ' The map marks ' + (target.event ? 'a fresh crash' : 'a wreck') + ' to the ' + (Math.abs(dy) > Math.abs(dx) * 0.4 ? (dy < 0 ? 'north' : 'south') : '') + (Math.abs(dx) > Math.abs(dy) * 0.4 ? (dx < 0 ? 'west' : 'east') : '') + ' of your farm.'; }
+      if (!seen) { const c = world.def.crops[0]; s.seedBag[c] = (s.seedBag[c] | 0) + 3; hint += ' Tucked behind the slab: 3 ' + SEEDS[c].name + ' seeds.'; }
+      sv.flags[e.id] = seen + 1; sfx('ow_talk');
+      openDialog(world, { name: 'Records', text: text + hint, choices: [['Close', null]] }); return;
+    }
+    if (a.type === 'relic') { analyzeRelic(world, s, a.ent); return; }
+    if (a.type === 'pickup') {
+      const e = a.ent; inv(sv, e.good, 1); sv.flags['core_' + world.key] = 1; removeEntity(world, e); rebuildSolid(world);
+      const q = world.def.quests['q_core_' + world.key], giver = q && world.def.folk.find(f => f.id === q.giver);
+      burst(e.x, e.y - 20, '#9fe8ff', 14); sfx('ow_quest'); say('Power core recovered — take it back to ' + (giver ? giver.name : 'town') + '.', '#9fe8ff', 4); return;
+    }
     if (a.type === 'talk') { openTalk(world, s, a.ent); return; }
     if (a.type === 'use') {
       const e = a.ent;
@@ -56819,8 +57086,13 @@ const OVERWORLD = (() => {
       else if (e.use === 'bed') openDialog(world, { name: 'Your House', text: 'Rest until morning? Crops grow overnight.', choices: [['Sleep', () => { world.fade = 0; world.fadeDir = 1; world.fadeMsg = 'Sleeping…'; world.afterFade = () => { newDay(world, true); autosave(); world.fadeDir = -1; }; }], ['Not yet', null]] });
       else if (e.use === 'shop') openShop(world, s);
       else if (e.use === 'craft') openCraft(world, s);
-      else if (e.use === 'board') openDialog(world, { name: 'Town Hall', text: boardText(world), choices: [['Close', null]] });
+      else if (e.use === 'board') openHall(world, s);
       else if (e.use === 'cantina') openDialog(world, { name: 'Cantina', text: 'The stew is on and the room is warm. Old Wen nods from the corner table.', choices: [['Eat (5◈)', () => { if (s.credits >= 5) { s.credits -= 5; say('Warm and full. Walk speed up for the day.', '#ffd98a'); sv.flags.fed = sv.day; } else say('Not enough credits.', '#ff9a3c'); }], ['Leave', null]] });
+      else if (e.kind === 'door' && e.exit) leaveInterior(world);
+      else if (e.kind === 'door') {
+        if (e.sealed && !questChain(world.def).every(q => (sv.quests[q] | 0) === 2)) openDialog(world, { name: e.name, text: 'Rockfall seals the mouth. Tool marks around it — the town knows this place. Finish the job board and someone may open it for you.', choices: [['Close', null]] });
+        else openDialog(world, { name: e.name, text: e.ikind === 'cave' ? 'Cold air breathes out of the dark. Go in?' : e.ikind === 'wreck' ? 'The hatch hangs open; emergency lights flicker inside. Board her?' : 'The door gives. Dust, and something glowing further in. Go in?', choices: [['Enter', () => enterInterior(world, s, e)], ['Stay', null]] });
+      }
       else if (e.kind === 'sign' && e.plot) openPlotDialog(world, s, e.plot);
       else if (e.kind === 'sign') openDialog(world, { name: 'Signpost', text: e.text, choices: [['Close', null]] });
       return;
@@ -56828,6 +57100,15 @@ const OVERWORLD = (() => {
   }
 
   const questOpen = (world, qid) => { const q = world.def.quests[qid]; return !!q && (!q.after || (world.sv.quests[q.after] | 0) === 2); };
+  function openHall(world, s) {
+  const sv = world.sv, el = mayorEligible(world), farms = farmsOwned(world), total = (world.plots || []).length;
+    const head = 'Standing: ' + rankName(world) + ' · farms ' + farms + '/' + total + '\n';
+    if (sv.flags.mayor) return openDialog(world, { name: 'Town Hall', text: head + 'Your hall now. The levy comes in each morning.\n\n' + boardText(world), choices: [['Close', null]] });
+    if (!el.rank) return openDialog(world, { name: 'Town Hall', text: head + (farms ? 'Hold every farm round the town and the council will hear you out.\n\n' : '') + boardText(world), choices: [['Close', null]] });
+    const why = [!el.quests ? 'finish every job on the board' : null, el.friends < MAYOR_FRIENDS ? 'win over ' + (MAYOR_FRIENDS - el.friends) + ' more townsfolk (♥)' : null, (s.credits | 0) < MAYOR_FEE ? 'raise ' + MAYOR_FEE + '◈ for the campaign' : null].filter(Boolean);
+    if (why.length) return openDialog(world, { name: 'Town Hall', text: head + 'The council would back you for mayor — first ' + why.join(', ') + '.\n\n' + boardText(world), choices: [['Close', null]] });
+    openDialog(world, { name: 'Town Hall', text: head + 'The council will put your name forward. Stand for mayor? (' + MAYOR_FEE + '◈ campaign)', choices: [['Run for mayor', () => { s.credits -= MAYOR_FEE; sv.flags.mayor = 1; sv.stats.mayorDay = sv.day; world.card = { text: 'Mayor ' + (s.pilotName || ''), sub: 'The town voted — ' + world.def.name + ' is yours to run', t: 4 }; say('Elected! The town levy arrives every morning.', '#ffd24a', 4); sfx('ow_quest'); }], ['Not yet', null]] });
+  }
   function boardText(world) {
     const sv = world.sv, QS = world.def.quests; const lines = [];
     for (const q of Object.keys(QS)) {
@@ -56858,7 +57139,8 @@ const OVERWORLD = (() => {
     sv.chat = sv.chat || {}; const ci = (sv.chat[def.id] | 0); sv.chat[def.id] = ci + 1;
     const likeKey = LIKES[def.slot].indexOf('crop') === 0 ? world.def.crops[+LIKES[def.slot][4]] : LIKES[def.slot];
     const canGift = sv.gifted[def.id] !== sv.day && (sv.inv[likeKey] | 0) > 0;
-    lines([def.chat[ci % def.chat.length]], canGift ? () => openDialog(world, { name: def.name, npc, text: 'Give ' + def.name + ' a ' + GD(likeKey).name.toLowerCase() + '?', choices: [['Give ' + GD(likeKey).em, () => { inv(sv, likeKey, -1); sv.gifted[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 3; floatText(npc.x, npc.y - 30, '♥ ' + def.name, '#ff8fb0'); sfx('ow_harvest'); }], ['Not today', null]] }) : null);
+    const greet = GREET[standing(world)] && sv.chat[def.id] % 3 === 1 ? GREET[standing(world)] : '';
+    lines([greet + def.chat[ci % def.chat.length]], canGift ? () => openDialog(world, { name: def.name, npc, text: 'Give ' + def.name + ' a ' + GD(likeKey).name.toLowerCase() + '?', choices: [['Give ' + GD(likeKey).em, () => { inv(sv, likeKey, -1); sv.gifted[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 3; floatText(npc.x, npc.y - 30, '♥ ' + def.name, '#ff8fb0'); sfx('ow_harvest'); }], ['Not today', null]] }) : null);
   }
   function advanceDialog(world, s) {
     const d = world.dlg; if (!d) return;
@@ -56867,15 +57149,15 @@ const OVERWORLD = (() => {
     world.dlg = null; if (d.then) d.then();
   }
   function openShop(world, s, keep) {
-    const sv = world.sv, trader = world.def.folk[2], lvl = friendLvl(sv, trader.id), disc = 1 - 0.1 * lvl, bonus = 1 + 0.1 * lvl;
+    const sv = world.sv, trader = world.def.folk[2], lvl = friendLvl(sv, trader.id), rk = standing(world), disc = 1 - 0.1 * lvl - 0.02 * rk, bonus = 1 + 0.1 * lvl + 0.02 * rk;
     const rows = [];
     for (const k of world.def.crops) rows.push({ k, label: SEEDS[k].em + ' ' + SEEDS[k].name + ' seed', price: Math.max(1, Math.round(SEEDS[k].cost * disc)), mode: 'buy', have: s.seedBag[k] | 0 });
-    for (const k of Object.keys(sv.inv)) if (GD(k) && ((sv.inv[k] | 0) > 0 || (keep && keep.has(k)))) {
+    for (const k of Object.keys(sv.inv)) if (GD(k) && GD(k).sell > 0 && ((sv.inv[k] | 0) > 0 || (keep && keep.has(k)))) {
       const foreign = GD(k).home && GD(k).home !== world.key;
       rows.push({ k, label: GD(k).em + ' ' + GD(k).name + (foreign ? ' (export)' : ''), price: Math.round(GD(k).sell * (foreign ? EXPORT_MULT : 1) * bonus), mode: 'sell', have: sv.inv[k] | 0 });
     }
     if (canMax(sv) < CAN_BIG) rows.push({ k: 'can', label: '💧 Bigger watering can (' + CAN_BIG + ')', price: CAN_UP_COST, mode: 'item', have: 0 });
-    openDialog(world, { name: trader.name + ' · ' + (world.def.base ? 'Supply Depot' : 'Traders Guild'), shop: true, rows, text: (lvl ? '♥'.repeat(lvl) + ' friend prices. ' : '') + 'Seeds are native here; foreign crops sell at ' + EXPORT_MULT + '×.' });
+    openDialog(world, { name: trader.name + ' · ' + (world.def.base ? 'Supply Depot' : 'Traders Guild'), shop: true, rows, text: (lvl ? '♥'.repeat(lvl) + ' friend prices. ' : '') + (rk ? rankName(world) + ' rates. ' : '') + 'Seeds are native here; foreign crops sell at ' + EXPORT_MULT + '×.' });
   }
   function openCraft(world, s) {
     const sv = world.sv, rows = [];
@@ -56902,7 +57184,7 @@ const OVERWORLD = (() => {
     let best = null, bd = 1.05;
     for (const e of world.E) {
       if (e.kind === 'deco' || e.kind === 'player' || isGone(world, e)) continue;
-      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || (e.kind === 'bldg' && e.use))) continue;
+      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || (e.kind === 'bldg' && e.use))) continue;
       const b = spriteBox(e);
       const nd = Math.hypot((wx - (b.x0 + b.x1) / 2) / (b.w / 2), (wy - (b.y0 + b.y1) / 2) / (b.h / 2));
       if (nd < bd) { bd = nd; best = e; }
@@ -56919,6 +57201,8 @@ const OVERWORLD = (() => {
       if (e.kind === 'npc') return { type: 'talk', ent: e, x: e.x, y: e.y, goal, range: T * 1.7 };
       if (e.kind === 'node') return { type: 'node', ent: e, x: e.x, y: e.y, goal, range: T * 1.5 };
       if (e.kind === 'site') return { type: 'salvage', ent: e, x: e.x, y: e.y, goal, range: T * (1.2 + SITES[e.site].fw * 0.6) };
+      if (e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic') return { type: e.kind, ent: e, x: e.x, y: e.y, goal, range: T * 1.6 };
+      if (e.kind === 'door') return { type: 'use', ent: e, x: e.x, y: e.y, goal, range: T * 2.2 };
       if (e.kind === 'well') return { type: 'refill', ent: e, x: e.x, y: e.y, goal, range: T * 1.6 };
       return { type: 'use', ent: e, x: e.x, y: e.y, goal, range: T * (e.kind === 'ship' ? 2.6 : 1.7) };
     }
@@ -56946,7 +57230,7 @@ const OVERWORLD = (() => {
     const p = world.player; let best = null, bd = 1e9;
     for (const e of world.E) {
       if (e.kind === 'deco' || e.kind === 'player' || isGone(world, e)) continue;
-      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || (e.kind === 'bldg' && e.use))) continue;
+      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || (e.kind === 'bldg' && e.use))) continue;
       const ax = e.kind === 'bldg' ? e.x : e.x, ay = e.kind === 'bldg' ? e.y + T : e.y;
       const d = Math.hypot(p.x - ax, p.y - ay) - (e.kind === 'ship' ? T : 0);
       if (d < bd) { bd = d; best = e; }
@@ -56992,6 +57276,7 @@ const OVERWORLD = (() => {
       }
       if (blob) {
         blobPath(g, world, tx, ty, x, y, GFAM[gt]); g.fill();
+        if (gt === G.WALL) { g.fillStyle = world.wallCol || 'rgba(20,14,10,0.78)'; g.fill(); }
         // shade only the edges that face a different family (no inner grid)
         const fam = GFAM[gt], same = (dx, dy) => inMap(tx + dx, ty + dy) && GFAM[world.ground[idx(tx + dx, ty + dy)]] === fam;
         g.strokeStyle = 'rgba(0,0,0,0.20)'; g.lineWidth = 2; g.beginPath();
@@ -57004,8 +57289,8 @@ const OVERWORLD = (() => {
       else g.fillRect(x, y, T, T);
     };
     // pass order: grass family → soil → paving → water (later families sit on top)
-    for (let pass = 0; pass < 4; pass++) {
-      const fam = [0, 3, 1, 2][pass];
+    for (let pass = 0; pass < 5; pass++) {
+      const fam = [0, 3, 1, 2, 4][pass];
       for (let ty = c.ty0 - 1; ty <= c.ty0 + CS; ty++) for (let tx = c.tx0 - 1; tx <= c.tx0 + CS; tx++) {   // one ring of neighbours = the bleed
         if (!inMap(tx, ty)) continue;
         const gt = world.ground[idx(tx, ty)]; if (GFAM[gt] !== fam) continue;
@@ -57146,11 +57431,12 @@ const OVERWORLD = (() => {
       }
     }
     for (const pl of (w.plots || [])) {
-      if (sv.plots[pl.id]) continue;
+      const st = sv.plots[pl.id] | 0; if (pl.kind === 'homestead' ? st >= 2 : st) continue;
+      const label = pl.kind !== 'homestead' ? 'For sale · ' + pl.price + '◈' : st === 0 ? pl.name + ' · deed ' + pl.price + '◈' : pl.name + ' · repair ' + needText(pl.repair);
       const [x0, y0, x1, y1] = pl.r, X = x0 * T, Y = y0 * T, Wd = (x1 - x0 + 1) * T, Hd = (y1 - y0 + 1) * T;
       if (X > vx1 || Y > vy1 || X + Wd < vx0 || Y + Hd < vy0) continue;
       g.save(); g.setLineDash([10, 8]); g.strokeStyle = 'rgba(255,230,150,0.55)'; g.lineWidth = 2; g.strokeRect(X + 2, Y + 2, Wd - 4, Hd - 4); g.setLineDash([]);
-      g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.strokeText('For sale · ' + pl.price + '◈', X + Wd / 2, Y + Hd - 8); g.fillStyle = 'rgba(255,230,150,0.95)'; g.fillText('For sale · ' + pl.price + '◈', X + Wd / 2, Y + Hd - 8); g.restore();
+      g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.strokeText(label, X + Wd / 2, Y + Hd - 8); g.fillStyle = 'rgba(255,230,150,0.95)'; g.fillText(label, X + Wd / 2, Y + Hd - 8); g.restore();
     }
     if (tapMark && tapMark.t > 0) { g.strokeStyle = tapMark.col; g.globalAlpha = Math.min(1, tapMark.t * 2); g.lineWidth = 2; g.beginPath(); g.arc(tapMark.x, tapMark.y, 10 + (0.8 - tapMark.t) * 14, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
     const near0 = w.near;
@@ -57217,14 +57503,15 @@ const OVERWORLD = (() => {
     g.restore();
     // time-of-day colour: dawn rose → clear day → golden hour → violet dusk → deep night
     const tint = dayTint(sv.time, w.def.tint);
-    const WX = { rain: 'rgba(70,90,120,0.16)', ash: 'rgba(90,60,40,0.2)', sand: 'rgba(220,180,110,0.22)', motes: 'rgba(60,20,90,0.18)' }[sv.weather];
+    const WX = w.interior ? null : { rain: 'rgba(70,90,120,0.16)', ash: 'rgba(90,60,40,0.2)', sand: 'rgba(220,180,110,0.22)', motes: 'rgba(60,20,90,0.18)' }[sv.weather];
     if (WX) { g.fillStyle = WX; g.fillRect(0, 0, W, H); }
     if (tint[3] > 0.005) { g.fillStyle = 'rgba(' + tint[0] + ',' + tint[1] + ',' + tint[2] + ',' + tint[3] + ')'; g.fillRect(0, 0, W, H); }
-    if (sv.weather !== 'clear') drawWeather(g, W, H, sv.weather);
+    if (sv.weather !== 'clear' && !w.interior) drawWeather(g, W, H, sv.weather);
+    if (w.interior) drawDarkness(g, W, H, z);
     // vignette
     if (!w._vig || w._vig.W !== W || w._vig.H !== H) { const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.78); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)'); w._vig = { W, H, vg }; }
     g.fillStyle = w._vig.vg; g.fillRect(0, 0, W, H);
-    const na = nightAlpha(sv.time);
+    const na = w.interior ? 0 : nightAlpha(sv.time);
     if (na > 0.2) {
       g.save(); g.globalCompositeOperation = 'lighter'; g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-cam.x, -cam.y);
       if (!_glow) { _glow = document.createElement('canvas'); _glow.width = _glow.height = 64; const c = _glow.getContext('2d'), gr = c.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,190,90,0.55)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); }
@@ -57242,10 +57529,15 @@ const OVERWORLD = (() => {
     if (e.kind === 'npc') { const l = friendLvl(world.sv, e.id); return e.name + (l ? ' ' + '♥'.repeat(l) : '') + ' · talk'; }
     if (e.kind === 'node') { const left = world.sv.hits && world.sv.hits[e.id]; return e.name + ' · ' + NODES[e.node].verb + (left ? ' (' + left + ')' : ''); }
     if (e.kind === 'site') { const left = world.sv.hits && world.sv.hits[e.id]; return e.name + ' · salvage' + (left ? ' (' + left + ')' : ''); }
+    if (e.kind === 'door') return e.name + (e.exit ? ' · leave' : ' · enter');
+    if (e.kind === 'chest') return 'Chest · ' + (e.opened ? 'empty' : 'open');
+    if (e.kind === 'shrine') return 'Records · read';
+    if (e.kind === 'pickup') return e.name + ' · take';
+    if (e.kind === 'relic') return 'Glyph Stone · ' + (world.sv.flags['relic_' + e.id] ? 'analyzed' : 'analyze');
     if (e.kind === 'well') return e.name + ' · refill can';
     if (e.use === 'craft') return 'Craft Bench · craft';
     if (e.kind === 'ship') return 'Your Ship · launch';
-    if (e.kind === 'sign') return e.plot ? 'Plot stakes · buy' : 'Signpost · read';
+    if (e.kind === 'sign') return e.plot ? (e.name === 'Deed' ? 'Old farm · deed' : 'Plot stakes · buy') : 'Signpost · read';
     return e.name + ' · ' + ({ bed: 'sleep', shop: 'trade', board: 'jobs', cantina: 'enter' }[e.use] || 'use');
   }
   // Side fence (N-S run): one end-on strip per tile, drawn tall enough to overlap
@@ -57294,20 +57586,32 @@ const OVERWORLD = (() => {
     g.fillStyle = col || '#f0eadb'; g.font = 'bold 13px sans-serif'; g.textAlign = align || 'center'; g.textBaseline = 'middle';
     g.fillText(text, align === 'left' ? x + 12 : x + wpx / 2, y + h / 2 + 1); g.textBaseline = 'alphabetic';
   }
+  // Interiors are dark: a cover the player's lantern radius and every light entity punch through.
+  let _dark = null;
+  function drawDarkness(g, W, H, z) {
+    if (!_dark || _dark.width !== W || _dark.height !== H) { _dark = document.createElement('canvas'); _dark.width = W; _dark.height = H; }
+    const d = _dark.getContext('2d'); d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W, H); d.fillStyle = 'rgba(3,2,6,0.93)'; d.fillRect(0, 0, W, H);
+    d.globalCompositeOperation = 'destination-out';
+    const hole = (x, y, r) => { const gr = d.createRadialGradient(x, y, r * 0.25, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; d.beginPath(); d.arc(x, y, r, 0, Math.PI * 2); d.fill(); };
+    const sx = x => W / 2 + (x - cam.x) * z, sy = y => H / 2 + (y - cam.y) * z;
+    hole(sx(w.player.x), sy(w.player.y - 24), 200 * z);
+    for (const e of w.E) if (e.light && !isGone(w, e)) hole(sx(e.x), sy(e.y - 20), (e.kind === 'pickup' ? 150 : 110) * z);
+    g.drawImage(_dark, 0, 0);
+  }
   function drawHUD(g, s) {
     const W = CONFIG.W, H = CONFIG.H, sv = w.sv;
     ui = { rects: [] };
     const hr = Math.floor(sv.time), mn = Math.floor((sv.time - hr) * 60);
     const clock = 'Day ' + sv.day + ' · ' + ((hr + 11) % 12 + 1) + ':' + (mn < 10 ? '0' : '') + mn + (hr < 12 ? ' am' : ' pm') + (nightAlpha(sv.time) > 0.3 ? ' 🌙' : ' ☀');
     pill(g, 12, 12, 168, 28, clock, null, 'left');
-    const fh = w.byId.farmhouse;
-    if (fh) {   // home compass: edge marker pointing back to the farmhouse once it is off screen
+    const coreQ = w.sv.quests['q_core_' + w.key] | 0, fh = w.interior ? null : (coreQ === 1 && !w.sv.flags['core_' + w.key] && w.byId.door_wreck1) || w.byId.farmhouse;
+    if (fh) {   // home compass (or the freighter while the core quest is active): edge marker pointing back to the farmhouse once it is off screen
       const dx = (fh.x - cam.x) * cam.z, dy = (fh.y - 40 - cam.y) * cam.z;
       if (Math.abs(dx) > W / 2 - 40 || Math.abs(dy) > H / 2 - 40) {
         const k = Math.min((W / 2 - 46) / Math.max(1, Math.abs(dx)), (H / 2 - 52) / Math.max(1, Math.abs(dy)));
         const x = W / 2 + dx * k, y = H / 2 + dy * k, a = Math.atan2(dy, dx), tiles = Math.round(Math.hypot(fh.x - cam.x, fh.y - cam.y) / T);
         g.save(); g.globalAlpha = 0.85; g.fillStyle = 'rgba(20,24,30,0.8)'; g.beginPath(); g.arc(x, y, 15, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#ffd98a'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⌂', x, y + 1);
+        g.fillStyle = '#ffd98a'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(fh.kind === 'door' ? '🔋' : '⌂', x, y + 1);
         g.translate(x + Math.cos(a) * 20, y + Math.sin(a) * 20); g.rotate(a); g.beginPath(); g.moveTo(6, 0); g.lineTo(-4, -5); g.lineTo(-4, 5); g.closePath(); g.fill();
         g.restore(); g.fillStyle = '#ffd98a'; g.font = '11px sans-serif'; g.textAlign = 'center'; g.fillText(tiles + ' tiles', x, y + 28); g.textBaseline = 'alphabetic';
       }
@@ -57345,8 +57649,8 @@ const OVERWORLD = (() => {
     ui.rects.push({ x: 0, y: 0, w: W, h: H, id: 'dlg' });
     g.fillStyle = 'rgba(14,18,26,0.94)'; g.beginPath(); g.roundRect(bx, by, bw, bh, 14); g.fill();
     g.strokeStyle = 'rgba(255,220,150,0.35)'; g.lineWidth = 1.5; g.stroke();
-    const tabs = ['Quests', 'Friends', 'Stats'];
-    tabs.forEach((tn, i) => { const r = { x: bx + 12 + i * 96, y: by + 12, w: 88, h: 28, id: 'jtab', i }; ui.rects.push(r); pill(g, r.x, r.y, r.w, r.h, tn, J.tab === i ? '#ffd98a' : '#9aa7b8'); });
+    const tabs = ['Quests', 'Friends', 'Stats', 'Lore'];
+    tabs.forEach((tn, i) => { const r = { x: bx + 12 + i * 84, y: by + 12, w: 78, h: 28, id: 'jtab', i }; ui.rects.push(r); pill(g, r.x, r.y, r.w, r.h, tn, J.tab === i ? '#ffd98a' : '#9aa7b8'); });
     const cl = { x: bx + bw - 70, y: by + 12, w: 58, h: 28, id: 'jclose' }; ui.rects.push(cl); pill(g, cl.x, cl.y, cl.w, cl.h, 'Close');
     g.font = '13px sans-serif'; g.textAlign = 'left'; let y = by + 66;
     const line = (txt, col) => { g.fillStyle = col || '#f0eadb'; g.fillText(txt, bx + 18, y); y += 20; };
@@ -57359,9 +57663,15 @@ const OVERWORLD = (() => {
       line('Talk daily, bring what they like', '#ffd98a');
       w.def.folk.forEach((f, si) => { const l = friendLvl(sv, f.id), p = sv.friend[f.id] | 0; const lk = LIKES[si].indexOf('crop') === 0 ? w.def.crops[+LIKES[si][4]] : LIKES[si]; line(f.name + '  ' + ('♥'.repeat(l) || '·') + '  ' + p + ' pts   likes ' + GD(lk).em, l ? '#ffb3c6' : '#f0eadb'); });
       y += 6; line('Trader ♥ = better prices · Grower ♥ = a seed a day · Leader ♥♥ = bigger rewards', '#9aa7b8');
+    } else if (J.tab === 3) {
+      const pack = LORE_PACK[w.key] || LORE_PACK.mira, got = sv.lore || [];
+      line('Glyph stones of ' + w.def.name + ' — ' + got.length + ' / ' + pack.length + ' analyzed', '#ffd98a');
+      g.font = '12px sans-serif';
+      for (let i = 0; i < pack.length; i++) { const txt = i < got.length ? pack[i] : '· · ·  (find another stone)'; for (const chunk of txt.match(/.{1,110}(\s|$)/g) || [txt]) line((i < got.length ? (i + 1) + '. ' : '   ') + chunk.trim(), i < got.length ? '#f0eadb' : '#5f6a7a'); }
+      g.font = '13px sans-serif';
     } else {
       const st = sv.stats; line('Day ' + sv.day + ' on ' + w.def.name, '#ffd98a');
-      line('Harvested: ' + (st.harvest | 0)); line('Trees felled: ' + (st.tree | 0)); line('Rocks mined: ' + (st.rock | 0)); line('Bushes picked: ' + (st.berry | 0)); line('Sites salvaged: ' + (st.salvage | 0)); line('Plots bought: ' + (st.plots | 0));
+      line('Harvested: ' + (st.harvest | 0)); line('Trees felled: ' + (st.tree | 0)); line('Rocks mined: ' + (st.rock | 0)); line('Bushes picked: ' + (st.berry | 0)); line('Standing: ' + rankName(w) + ' · farms ' + farmsOwned(w) + '/' + (w.plots || []).length); line('Sites salvaged: ' + (st.salvage | 0)); line('Plots bought: ' + (st.plots | 0)); if (st.levy) line('Levy collected: ' + st.levy + '◈'); if (st.chests) line('Chests opened: ' + st.chests);
       line('Credits earned here: ' + (st.earned | 0)); line('Crafted: ' + (st.crafted | 0)); line('Watering can: ' + canMax(sv));
       const homeCrops = w.def.crops.map(k => SEEDS[k].em + ' ' + SEEDS[k].name).join(', '); y += 6; line('Native crops: ' + homeCrops, '#9aa7b8');
       line('Foreign crops sell here at ' + EXPORT_MULT + '× — haul them in.', '#9aa7b8');
@@ -57718,13 +58028,41 @@ const OVERWORLD = (() => {
               openPlotDialog(w, s6, pl.id); ck(w.dlg && w.dlg.choices.length === 1, 'plot refuses without credits'); w.dlg = null;
               s6.credits = pl.price; openPlotDialog(w, s6, pl.id); ck(w.dlg && w.dlg.choices.length === 2, 'plot offers buy'); w.dlg.choices[0][1](); w.dlg = null;
               let farmTiles = 0; for (let y = pl.r[1]; y <= pl.r[3]; y++) for (let x = pl.r[0]; x <= pl.r[2]; x++) farmTiles += w.farmable[idx(x, y)];
-              ck(w.sv.plots[pl.id] === 1 && s6.credits === 0 && farmTiles > 20 && w.E.some(e => e.id && e.id.indexOf('pf_') === 0) && !w.byId['plot_' + pl.id] && plotBlockers(w, pl, true).length === 0, 'bought plot is farmable, fenced, cleared'); } }
+              ck(w.sv.plots[pl.id] === 1 && s6.credits === 0 && farmTiles > 20 && w.E.some(e => e.id && e.id.indexOf('pf_') === 0) && !w.byId['plot_' + pl.id] && plotBlockers(w, pl, true).length === 0, 'bought plot is farmable, fenced, cleared'); }
+            { const hs = w.plots.filter(p => p.kind === 'homestead'); ck(hs.length === 3 && hs.every(h => w.byId['hh_' + h.id + '_house'] && w.byId['plot_' + h.id]), 'three derelict homesteads placed'); ck(new Set(hs.map(h => Math.round(Math.atan2(h.cy - w.farm[1], h.cx - w.farm[0]) / (Math.PI * 2 / 3)))).size >= 2, 'homesteads spread around the town');
+              const h = hs[0], s7 = { credits: 5000, seedBag: {} }; openPlotDialog(w, s7, h.id); ck(w.dlg && w.dlg.choices.length === 1 && /job first/.test(w.dlg.text), 'homestead deed gated on the quest line'); w.dlg = null;
+              for (const q of questChain(w.def)) w.sv.quests[q] = 2; openPlotDialog(w, s7, h.id); ck(w.dlg && w.dlg.choices.length === 2, 'deed offered after quests'); w.dlg.choices[0][1](); w.dlg = null;
+              ck(w.sv.plots[h.id] === 1 && s7.credits === 5000 - h.price, 'deed bought');
+              openPlotDialog(w, s7, h.id); ck(w.dlg && /choke|Clear/.test(w.dlg.text), 'repair blocked by overgrowth'); w.dlg = null;
+              for (const e of plotBlockers(w, h)) w.sv.gone[e.id] = w.sv.day + 5; for (const k of Object.keys(h.repair)) w.sv.inv[k] = h.repair[k];
+              openPlotDialog(w, s7, h.id); ck(w.dlg && w.dlg.choices.length === 2 && /Repair/.test(w.dlg.choices[0][0]), 'repair offered with materials'); w.dlg.choices[0][1](); w.dlg = null;
+              const house = w.byId['hh_' + h.id + '_house'], well = w.byId['hh_' + h.id + '_well']; let ft = 0; for (let y = h.r[1]; y <= h.r[3]; y++) for (let x = h.r[0]; x <= h.r[2]; x++) ft += w.farmable[idx(x, y)];
+              ck(w.sv.plots[h.id] === 2 && house && house.use === 'bed' && well && well.kind === 'well' && ft > 40 && (w.sv.inv.wood | 0) === 0 && !w.byId['plot_' + h.id], 'repaired homestead: bed, well, farmable, materials spent');
+              ck(farmsOwned(w) === 2 && standing(w) === 2 && rankName(w) === 'Landholder', 'standing counts working farms');
+              openHall(w, s7); ck(w.dlg && /Standing: Landholder/.test(w.dlg.text) && w.dlg.choices.length === 1, 'hall shows standing, no run yet'); w.dlg = null;
+              for (const h2 of hs.slice(1)) { w.sv.plots[h2.id] = 2; setHomestead(w, h2, 2, false); } ck(standing(w) === 4, 'top rank at four farms');
+              openHall(w, s7); ck(w.dlg && /win over|raise|finish/.test(w.dlg.text), 'mayor run gated on friends/credits'); w.dlg = null;
+              for (const f of w.def.folk.slice(0, MAYOR_FRIENDS)) w.sv.friend[f.id] = 6; s7.credits = MAYOR_FEE; openHall(w, s7); ck(w.dlg && w.dlg.choices.length === 2, 'mayor run offered'); w.dlg.choices[0][1](); w.dlg = null;
+              ck(w.sv.flags.mayor === 1 && s7.credits === 0 && rankName(w) === 'Mayor', 'elected mayor');
+              const relics = w.E.filter(e => e.kind === 'relic'); ck(relics.length === LORE_N, 'glyph stones scattered');
+              { const s9 = {}; analyzeRelic(w, s9, relics[3]); ck(w.dlg && /Glyph Stone 1\//.test(w.dlg.name) && w.sv.lore.length === 1, 'first stone reveals entry 1 whichever it is'); w.dlg = null; analyzeRelic(w, s9, relics[0]); ck(w.sv.lore.length === 2 && w.sv.flags['relic_' + relics[0].id] === 2, 'second stone reveals entry 2'); w.dlg = null; analyzeRelic(w, s9, relics[3]); ck(w.sv.lore.length === 2 && /Stone 1\//.test(w.dlg.name), 're-reading a stone repeats its entry'); w.dlg = null; }
+              const doors = w.E.filter(e => e.kind === 'door'); ck(doors.length === 4 && doors.every(d => d.key.indexOf('dng_' + w.def.set) === 0), 'four interior entrances placed');
+              const outer = w, OM = [MW, MH], wd = w.byId.door_wreck1, s8 = { credits: 0, seedBag: {} };
+              w.sv.quests['q_core_' + w.key] = 1; const inner = buildInterior(outer, wd);
+              ck(inner.rooms.length >= 3 && inner.byId.exit && inner.E.filter(e => e.kind === 'chest').length >= 1 && walkable(inner, Math.floor(inner.player.x / T), Math.floor(inner.player.y / T)), 'freighter interior: rooms, exit, chests, walkable spawn');
+              const core = inner.byId['core_' + w.key]; ck(!!core && core.kind === 'pickup', 'power core spawns while the quest is active');
+              for (const e of inner.E) if (e.kind === 'node') w.sv.gone[e.id] = w.sv.day + 1;   // pretend the plugs are mined
+              rebuildSolid(inner); ck(!!findPath(inner, Math.floor(inner.player.x / T), Math.floor(inner.player.y / T), core.tx, core.ty), 'core reachable once plugs are cleared');
+              for (const e of inner.E) if (e.kind === 'node') delete w.sv.gone[e.id];
+              const chest = inner.E.find(e => e.kind === 'chest'), inv1 = JSON.stringify(w.sv.inv); w = inner; doAction(inner, s8, { type: 'chest', ent: chest, x: chest.x, y: chest.y }); ck(chest.opened && w.sv.flags[chest.id] === 1 && JSON.stringify(w.sv.inv) !== inv1, 'chest rolls loot once');
+              doAction(inner, s8, { type: 'pickup', ent: core, x: core.x, y: core.y }); ck((w.sv.inv.power_core | 0) === 1 && w.sv.flags['core_' + w.key] === 1 && !inner.byId['core_' + w.key], 'power core picked up');
+              w = outer; MW = OM[0]; MH = OM[1]; const inner2 = buildInterior(outer, wd); ck(!inner2.byId['core_' + w.key] && inner2.byId[chest.id].opened, 'interior state persists (core gone, chest open)'); w = outer; MW = OM[0]; MH = OM[1]; w.state = s7; const c0 = s7.credits; newDay(w, false); ck(s7.credits > c0, 'mayor collects the morning levy'); w.state = null; } }
           const Dk = WORLD_DEFS[wk], qids = Object.keys(Dk.quests);
           ck(Dk.crops.length === 3 && Dk.crops.every(c => SEEDS[c] && SEEDS[c].home === wk), wk + ': three native crops');
           if (typeof ART_MANIFEST !== 'undefined') ck(Dk.crops.every(c => [1, 2, 3].every(st => ART_MANIFEST[SEEDS[c].key + st])), wk + ': crop art registered');
           ck(Dk.folk.every(f => !f.gift || SEEDS[f.gift].home === wk), wk + ': gifts are native seeds');
           ck(Dk.folk.length === 9 && new Set(Dk.folk.map(f => f.id)).size === 9, wk + ': nine unique folk');
-          ck(qids.length === 3 && qids.every(q => { const Qd = Dk.quests[q]; return Dk.folk.some(f => f.id === Qd.giver && f.quest === q) && Object.keys(Qd.need).every(k => GD(k) && (!SEEDS[k] || SEEDS[k].home === wk)) && (!Qd.after || Dk.quests[Qd.after]) && Qd.intro.length && Qd.remind.length && Qd.done.length; }), wk + ': quest line valid');
+          ck(qids.length === 4 && qids.every(q => { const Qd = Dk.quests[q]; return Dk.folk.some(f => f.id === Qd.giver && f.quest === q) && Object.keys(Qd.need).every(k => GD(k) && (!SEEDS[k] || SEEDS[k].home === wk)) && (!Qd.after || Dk.quests[Qd.after]) && Qd.intro.length && Qd.remind.length && Qd.done.length; }), wk + ': quest line valid');
           ck(qids.filter(q => !Dk.quests[q].after).length === 1, wk + ': one chain root');
           ck(w.npcs.every(n => n.key === 'folk_' + Dk.set + '_' + 'abcdefghi'[n.def.slot]), wk + ': folk keyed to its set');
           if (WORLD_DEFS[wk].liquid === 'lava') { const wt = []; for (let i = 0; i < w.ground.length; i++) if (w.ground[i] === G.WATER) { wt.push(i); break; } if (wt.length) { const a3 = actionFor(w, s3, (wt[0] % MW + 0.5) * T, ((wt[0] / MW | 0) + 0.5) * T); ck(a3.type !== 'refill', wk + ': lava does not refill'); } }
