@@ -475,6 +475,37 @@ const ClayWorldEngine = (() => {
    * Pick ground carpet sprite key for a cell (slab_* art — clay objects, not flat tiles).
    * set = propset / planet art pack name.
    */
+  /**
+   * Seamless-tile key for the ground carpet. These textures are square and
+   * wrap edge-to-edge; drawFlatTexture clips them to the exact iso diamond, so
+   * neighbouring tiles meet at their vertices and the ground reads as one
+   * continuous surface. (The slab_* sprites are clay OBJECTS with rounded
+   * corners — they can never tile, which is why the carpet used to need a 1.9x
+   * overlap smear to hide the gaps between them.)
+   */
+  function flatTileKey(set, ttype, tilled, crop, bio, tx, ty, worldType) {
+    const s = (set || "mira") + "_flat_";
+    if (ttype === T_WATER) return s + "water_stream";
+    // Paving in 2x2 patches, not per tile — a coin flip per tile made every
+    // road and apron read as noise instead of a surface.
+    if (ttype === T_ROAD)
+      return hash2(((tx / 2) | 0) * 13 + 7, ((ty / 2) | 0) * 5 + 2) > 0.3
+        ? s + "path_stone" : s + "road_dirt";
+    if (tilled) {
+      if (crop && crop.ripe) return s + "crop_harvest";
+      if (crop) return s + "soil_seedling";
+      return s + "soil_tilled";
+    }
+    // Dry ground uses the packed-dirt tile; meadows mix three grass looks in
+    // 3x3 patches so a field reads as a field, not a checkerboard.
+    if (worldType === "moon" || bio === B_DESERT || bio === B_MOUNTAIN) return s + "road_dirt";
+    const px = (tx / 3) | 0, py = (ty / 3) | 0;
+    const hv = hash2(px * 17 + 3, py * 11 + 5);
+    if (hv > 0.82) return s + "wildflowers";
+    if (hv > 0.45) return s + "grass_pebbles";
+    return s + "grass_base";
+  }
+
   function carpetSpriteKey(set, ttype, tilled, crop, bio, tx, ty, worldType) {
     const s = set || "mira";
     if (ttype === T_WATER) return "slab_" + s + "_water";
@@ -499,6 +530,14 @@ const ClayWorldEngine = (() => {
     if (hv > 0.52) return "slab_" + s + "_grass_b";
     if (hv > 0.28) return "slab_" + s + "_grass_c";
     return "slab_" + s + "_grass_a";
+  }
+
+  /** Iso cell outline as a path (caller fills/clips). */
+  function diamond(g, sx, sy, hw, hh) {
+    g.beginPath();
+    g.moveTo(sx, sy - hh); g.lineTo(sx + hw, sy);
+    g.lineTo(sx, sy + hh); g.lineTo(sx - hw, sy);
+    g.closePath();
   }
 
   /**
@@ -543,11 +582,38 @@ const ClayWorldEngine = (() => {
         : (tilled) ? "#3A3836"
         : "#5A5856";
     }
-    softBlob(g, sx, sy, hw * 1.28, hh * 1.34, under);
-
-    // ── SPRITE CARPET (primary look) ────────────────────────────────────────
+    // ── SEAMLESS TILE CARPET (primary look) ─────────────────────────────────
+    // One diamond-clipped wrapping texture per cell: tiles interlock exactly,
+    // so the ground is continuous and objects sit on a surface instead of
+    // floating between detached slabs.
+    // The soft underpaint below is deliberately drawn ONLY when this fails:
+    // it is an oversized ellipse, and every tile's blob spills across the
+    // neighbours drawn before it. Under the old oversized-slab carpet that
+    // spill filled the gaps; under an exact tile it eats the edges, which left
+    // the ground a checkerboard of shrunken diamonds.
     let drewSprite = false;
-    if (ART && typeof ART.drawSlab === "function") {
+    if (ART && typeof ART.drawFlatTexture === "function") {
+      const tset = (def && (def.tileset || def.propset)) || "mira";
+      let fk = flatTileKey(tset, ttype, tilled, crop, bio, tx, ty, def && def.worldType);
+      // 180deg-rotated cache variant breaks up the repeat on open ground
+      if (ttype !== T_ROAD && ttype !== T_WATER && hash2(tx * 7, ty * 11) > 0.5) fk += "#r";
+      drewSprite = !!ART.drawFlatTexture(g, fk, sx, sy, IHW * z, IHH * z);
+      // Biome wash: one shared tile set covers grass/jungle/desert/mountain, so
+      // the recipe's biome colour is what tells them apart.
+      if (drewSprite && !tilled && ttype === T_GRASS && def && def.biomeHI && bio > 0) {
+        g.save();
+        g.globalAlpha = bio === B_JUNGLE ? 0.30 : 0.42;
+        g.globalCompositeOperation = "multiply";
+        diamond(g, sx, sy, IHW * z, IHH * z);
+        g.fillStyle = def.biomeHI[bio];
+        g.fill();
+        g.restore();
+      }
+    }
+
+    // Soft underpaint / slab fallback — worlds whose flat tile set is missing.
+    if (!drewSprite) softBlob(g, sx, sy, hw * 1.28, hh * 1.34, under);
+    if (!drewSprite && ART && typeof ART.drawSlab === "function") {
       let key = carpetSpriteKey(set, ttype, tilled, crop, bio, tx, ty, def && def.worldType);
       const earthLike = !set || set === "mira";
       if ((!ART.slabReady || !ART.slabReady(key)) && earthLike) {
@@ -648,9 +714,13 @@ const ClayWorldEngine = (() => {
     }
     g.restore();
 
-    // Textured cliff panel (Selene and any pack with cliff_<pack>_s/e)
-    const cliffKey = "cliff_" + pack + "_" + (face === "S" ? "s" : "e");
-    const cliffIm = (ART && ART.get) ? ART.get(cliffKey) : null;
+    // Textured rock face (pipeline.py `cliffs` -> sprites/<pack>/cliff_wall.png).
+    // The old key here was "cliff_<pack>_s|e", which nothing ever registered —
+    // the manifest calls that art feat_<pack>_cliff_s — so this branch never
+    // ran on any world and every cliff fell back to flat banded fills.
+    // One panel serves both facets; the east one is darkened below.
+    let drewPanel = false;
+    const cliffIm = (ART && ART.get) ? ART.get("cliffwall_" + pack) : null;
     if (cliffIm && cliffIm.naturalWidth) {
       g.save();
       g.beginPath();
@@ -695,9 +765,10 @@ const ClayWorldEngine = (() => {
       }
       g.stroke();
       g.restore();
-      return;
+      drewPanel = true;
     }
 
+    if (!drewPanel) {
     if (face === "S") {
       // Left facet (lit) + right facet (shade) — basalt block look
       g.beginPath();
@@ -764,6 +835,8 @@ const ClayWorldEngine = (() => {
     }
     g.stroke();
     g.restore();
+    }   // !drewPanel
+
     if (waterfall && ch > 5 && !lunar) {
       const t = frame || 0;
       g.save();

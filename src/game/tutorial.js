@@ -83,7 +83,10 @@ Object.assign(GAME, {
   syncTutorialDOM() {
     const els = this._tutorialDOM(); if (!els) return;
     const s = this.state;
-    const show = s.tutorialActive && !s.docked && !s.warpOverlay && !s.galaxyMapOpen && !s.victoryOpen && !s.dead;
+    // Every tip is about flying the ship (thrust, tractor beam, docking). On a
+    // planet surface they are wrong instructions over a farming HUD — hold them
+    // until the player launches back to space.
+    const show = s.tutorialActive && !s.onPlanet && !s.docked && !s.warpOverlay && !s.galaxyMapOpen && !s.victoryOpen && !s.dead;
     els.panel.classList.toggle("show", show);
     if (!show) { this._tutRendered = -1; return; }
     const vp = innerWidth * 100000 + innerHeight;   // cheap viewport fingerprint (re-place on resize/rotate)

@@ -222,14 +222,6 @@ Object.assign(GAME, {
     mk("ctrl_2x2", "CONTROL 2×2 · QUICK", "Capture · fortify · hunting drones · vision · 10 min");
     mk("ctrl_3x3", "CONTROL 3×3 · LONG", "Big DOTA map · more outposts · strategy · 20 min");
 
-    const online = document.createElement("button");
-    online.className = "btMatchCard dim";
-    online.type = "button";
-    online.innerHTML = "<div class='btMatchName'>ONLINE 1v1</div>"
-      + "<div class='btMatchBlurb'>Game Center PVP — coming later</div>";
-    online.addEventListener("click", () => this.startOnlineBattle());
-    dm.body.appendChild(online);
-
     const row = document.createElement("div");
     row.className = "btRow";
     const back = document.createElement("button");

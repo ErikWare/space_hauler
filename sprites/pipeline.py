@@ -30,6 +30,7 @@ import json
 import os
 import pathlib
 import sys
+import time
 
 import numpy as np
 import requests
@@ -41,12 +42,41 @@ DEBUG = OUT / "_debug"
 
 # ───────────────────────────── auth + generation ─────────────────────────────
 
+AUTH_PATH = os.path.expanduser("~/.grok/auth.json")
+
+
 def get_token():
     """Token lives in ~/.grok/auth.json under a namespaced key, JWT under 'key'
-    (NOT 'token'/'access_token'). ~6h expiry — re-auth the grok CLI on 401."""
-    data = json.load(open(os.path.expanduser("~/.grok/auth.json")))
-    first = list(data.values())[0]
-    return first.get("token") or first["key"]
+    (NOT 'token'/'access_token'). It expires every ~6h, which used to mean every
+    other run of this script died on a 403 — so refresh it in place first, using
+    the refresh_token and OIDC client the grok CLI already stored."""
+    data = json.load(open(AUTH_PATH))
+    key = list(data)[0]
+    entry = data[key]
+    try: exp = float(entry.get("expires_at") or 0)
+    except (TypeError, ValueError): exp = 0
+    if entry.get("refresh_token") and exp - 120 < time.time():
+        try:
+            r = requests.post(
+                entry.get("oidc_issuer", "https://auth.x.ai").rstrip("/") + "/oauth2/token",
+                data={"grant_type": "refresh_token",
+                      "refresh_token": entry["refresh_token"],
+                      "client_id": entry["oidc_client_id"]},
+                timeout=30)
+            if r.ok:
+                tok = r.json()
+                entry["key"] = tok["access_token"]
+                if tok.get("refresh_token"):
+                    entry["refresh_token"] = tok["refresh_token"]
+                if tok.get("expires_in"):
+                    entry["expires_at"] = int(time.time()) + int(tok["expires_in"])
+                json.dump(data, open(AUTH_PATH, "w"), indent=2)
+                print("  refreshed grok token")
+            else:
+                print(f"  token refresh failed ({r.status_code}) — re-auth the grok CLI")
+        except Exception as exc:
+            print(f"  token refresh error: {exc}")
+    return entry.get("token") or entry["key"]
 
 
 def generate(prompt, tries=2):
@@ -288,6 +318,11 @@ Row 3: [7] ICE PAVERS — rounded pale-blue ice flagstones with deep blue seams,
         cells="""Row 1: [1] DUST FLATS — smooth soft pale-gold sand clay surface, mostly plain, with sparse low rounded dune ripples and warm ochre shadows. [2] SALVAGE FIELD — the exact same pale sand with a few small half-buried rusted metal scraps and sienna pebbles pressed in sparsely. [3] TILLED SAND-SOIL — warm ochre irrigated soil combed into straight vertical furrows, darker moisture deep in the grooves.
 Row 2: [4] SUNCORN SPROUTS — the exact same ochre furrowed soil with small bright yellow-green clay sprouts spaced out in neat rows. [5] SUNCORN HARVEST — rows of golden corn stubble with warm ochre soil visible between rows. [6] CARAVAN ROAD — smooth hard-packed pale sand clay, mostly plain, with faint pressed cart tracks, sun-bleached.
 Row 3: [7] SANDSTONE PAVERS — rounded sun-bleached sandstone clay pavers with warm sand seams, gentle occlusion between stones. [8] OASIS WATER — calm smooth turquoise clay water, mostly plain, with a few small soft wavelets scattered sparsely, two close turquoise tones, NO ripple rings. [9] BLOOM FLATS — the exact same pale sand sparsely dotted with tiny clay desert blooms in coral and white."""),
+    "selene": dict(   # moon base — regolith outside, greenhouse beds and deck plate inside the domes
+        palette="pale moon-dust greys, charcoal shadows, brushed steel, pale cyan glow",
+        cells="""Row 1: [1] REGOLITH — smooth pale-grey moon dust clay surface, mostly plain, with faint tiny pits and one or two soft low mounds. [2] REGOLITH WITH STONES — the exact same smooth pale dust with a few small rounded darker grey stones pressed in sparsely. [3] TILLED GREENHOUSE BEDS — dark grey-brown soil combed into straight vertical furrows.
+Row 2: [4] HYDROPONIC SPROUTS — the exact same dark furrowed soil with small pale-green clay sprouts spaced out in neat rows. [5] MOON-MELON HARVEST — rows of small round pale-teal clay fruits with dark soil visible between rows. [6] ROVER TRACK — smooth packed grey dust road clay, mostly plain, with two faint parallel pressed tire treads.
+Row 3: [7] DECK PLATES — flat brushed-steel floor plates in a grid with thin dark seams and tiny round rivets at the corners, subtle blue-grey. [8] COOLANT POOL — smooth glowing pale-cyan liquid surface, mostly plain, two close tones, faint soft light spots, NO ripple rings. [9] CRYSTAL DUST — the exact same smooth pale regolith sparsely dotted with tiny pale-blue glowing crystal shards."""),
 }
 
 
@@ -479,6 +514,281 @@ Row 1: [1] GRASS TUFT — small rounded clump of short fat clay grass blades, un
 Row 2: [4] PINK FLOWERS — a low clump of tiny pink clay blossoms with green leaves. [5] PEBBLES — four smooth rounded grey-brown clay pebbles clustered together, very low. [6] ROUND BUSH — one chunky rounded clay bush, bright leafy green, squat and wide.
 Row 3: [7] REEDS — a short clump of fat clay cattail reeds with two brown seed heads, low and chunky. [8] MOSSY STONE — one smooth rounded grey clay boulder with a soft green moss cap, low and wide. [9] TREE STUMP — one tiny cut clay tree stump with visible rings and a leaf sprout, low."""),
 }
+
+
+
+# ─────────────────────── townsfolk / vehicles / crops ────────────────────────
+# The last three emoji layers on the planet surface. Same clay language as the
+# buildings and nodes so a street reads as one diorama instead of painted
+# houses with emoji stickers walking between them.
+#   folk_*  — NPC pedestrians. One 3/4 front view each; the engine mirrors them
+#             for the westward walk, so they must face STRAIGHT DOWN-CAMERA.
+#   veh_*   — NPC town traffic, 3/4 view nose to the RIGHT (engine mirrors).
+#   crop_*  — three growth stages per plantable crop, sitting in the bed.
+# All three parse like props: black-bg flood removal + tight crop.
+
+FOLK_SHEETS = {
+    "mira": dict(cols=3, rows=3, keys=[
+        "a", "b", "c",
+        "d", "e", "f",
+        "g", "h", "i"],
+        prompt="""Cute stylized 3D game characters in soft matte clay-render style, chunky rounded proportions, big head, tiny simple facial features, hand-painted feel, soft warm saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon city-builder. Each character is ONE connected standing figure floating on a PURE BLACK background: no ground plane, no cast shadow, no text, no borders, no base or podium.
+
+Every figure faces STRAIGHT TOWARD THE CAMERA in a three-quarter downward view, standing upright with arms at its sides, full body visible head to feet, same height in every cell.
+
+A 3x3 grid, one colony townsfolk per cell, generous black margin around each:
+Row 1: [1] DOCK WORKER — orange hi-vis coveralls, yellow hard hat, work gloves. [2] FARMER — denim overalls, straw sun hat, green shirt. [3] TRADER — long teal coat, satchel bag across the chest, short dark hair.
+Row 2: [4] MECHANIC — grey jumpsuit smudged with grease, goggles pushed up on the forehead, red bandana. [5] SHOPKEEPER — cream apron over a red shirt, rolled sleeves, tied-back hair. [6] SPACER — white and blue flight suit with a soft collar ring, short pale hair.
+Row 3: [7] MINER — brown canvas jacket, headlamp helmet, heavy boots. [8] ELDER — long plum robe with a woven belt, white hair, walking stick held close to the body. [9] CHILD — small figure in a yellow tunic and blue shorts, round cheeks, holding a tiny toy ship."""),
+    "cinder": dict(cols=3, rows=3, keys=[
+        "a", "b", "c",
+        "d", "e", "f",
+        "g", "h", "i"],
+        prompt="""Cute stylized 3D game characters in soft matte clay-render style, chunky rounded proportions, big head, tiny simple facial features, hand-painted feel, soft warm saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon city-builder. Each character is ONE connected standing figure floating on a PURE BLACK background: no ground plane, no cast shadow, no text, no borders, no base or podium.
+
+Every figure faces STRAIGHT TOWARD THE CAMERA in a three-quarter downward view, standing upright with arms at its sides, full body visible head to feet, same height in every cell.
+
+A 3x3 grid, one colony townsfolk per cell, generous black margin around each:
+Row 1: [1] ASH FARMER — grey heat-shield poncho over a rust-red tunic, wide brimmed leather hat, thick gloves. [2] FORGE MASTER — dark leather apron over bare arms, welding mask pushed up, glowing orange-lined gloves. [3] SOOT TRADER — long charcoal coat with copper buckles, goggles on a strap, a heavy satchel.
+Row 2: [4] FOUNDRY OVERSEER — crimson officer coat with black trim, brass shoulder plate, short grey hair. [5] EMBER KID — small figure in an oversized orange jacket and goggles, holding a tiny lantern. [6] LANTERN ELDER — long ash-grey robe, red sash, white beard, an ember lantern hanging from a short staff held close.
+Row 3: [7] PAD TECH — silver reflective heat suit with orange stripes, helmet under one arm. [8] GLASSHOUSE KEEPER — green canvas overalls with a brass watering tank on the back, red bandana. [9] LAVA FISHER — dark scaled coat, wide hat, a coiled rope over one shoulder."""),
+    "sorn": dict(cols=3, rows=3, keys=[
+        "a", "b", "c",
+        "d", "e", "f",
+        "g", "h", "i"],
+        prompt="""Cute stylized 3D game characters in soft matte clay-render style, chunky rounded proportions, big head, tiny simple facial features, hand-painted feel, soft warm saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon city-builder. Each character is ONE connected standing figure floating on a PURE BLACK background: no ground plane, no cast shadow, no text, no borders, no base or podium.
+
+Every figure faces STRAIGHT TOWARD THE CAMERA in a three-quarter downward view, standing upright with arms at its sides, full body visible head to feet, same height in every cell.
+
+A 3x3 grid, one colony townsfolk per cell, generous black margin around each:
+Row 1: [1] DUNE FARMER — sand-colored wrapped robes, orange headscarf, sun goggles, worn boots. [2] SCRAP SMITH — sleeveless brown vest, one bronze prosthetic arm, welding goggles, heavy tool belt. [3] CARAVAN TRADER — layered cream and teal robes, many small pouches, a wide woven hat.
+Row 2: [4] MARSHAL — long dust-brown duster coat, wide dark hat, bronze star badge, short beard. [5] KITE KID — small figure in a yellow wrap and shorts, dusty goggles, holding a tiny orange kite. [6] SUN ELDER — sun-bleached white robes, wooden walking staff held close, wrinkled kind face.
+Row 3: [7] RIG MECHANIC — tan jumpsuit rolled to the waist over a white shirt, wrench in a belt loop, red cap. [8] GROVE KEEPER — green apron over tan robes, straw hat, a small cactus pot held at the chest. [9] NOMAD — dark indigo cloak with sand-colored trim, face wrap, a tall staff held close."""),
+    "dusk": dict(cols=3, rows=3, keys=[
+        "a", "b", "c",
+        "d", "e", "f",
+        "g", "h", "i"],
+        prompt="""Cute stylized 3D game characters in soft matte clay-render style, chunky rounded proportions, big head, tiny simple facial features, hand-painted feel, soft warm saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon city-builder. Each character is ONE connected standing figure floating on a PURE BLACK background: no ground plane, no cast shadow, no text, no borders, no base or podium.
+
+Every figure faces STRAIGHT TOWARD THE CAMERA in a three-quarter downward view, standing upright with arms at its sides, full body visible head to feet, same height in every cell.
+
+A 3x3 grid, one colony townsfolk per cell, generous black margin around each:
+Row 1: [1] FROST FARMER — thick blue fur-lined parka, knitted red hat, mittens, snow boots. [2] ICE MINER — heavy grey coat with a headlamp helmet, ice pick held close, frost on the shoulders. [3] FUR TRADER — long white fur coat with a teal scarf, a satchel across the chest, dark braided hair.
+Row 2: [4] WARDEN — long dark navy coat with silver buttons, amber scarf, stern face, short white hair. [5] SNOW KID — small figure in a puffy purple snowsuit and pom-pom hat, round cheeks, holding a tiny sled. [6] SHAWL ELDER — grey wool shawl over a deep-blue dress, cane held close, silver hair in a bun.
+Row 3: [7] PAD CREW — insulated orange work suit with reflective stripes, ear-flap hat. [8] GREENHOUSE KEEPER — green quilted jacket, mint scarf, a small watering can held at the side. [9] NIGHT WALKER — dark hooded cloak with a violet lining, a glowing pale-blue lantern held close."""),
+    "vesper": dict(cols=3, rows=3, keys=[
+        "a", "b", "c",
+        "d", "e", "f",
+        "g", "h", "i"],
+        prompt="""Cute stylized 3D game characters in soft matte clay-render style, chunky rounded proportions, big head, tiny simple facial features, hand-painted feel, soft warm saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon city-builder. Each character is ONE connected standing figure floating on a PURE BLACK background: no ground plane, no cast shadow, no text, no borders, no base or podium.
+
+Every figure faces STRAIGHT TOWARD THE CAMERA in a three-quarter downward view, standing upright with arms at its sides, full body visible head to feet, same height in every cell.
+
+A 3x3 grid, one colony townsfolk per cell, generous black margin around each:
+Row 1: [1] TERRACE FARMER — green leaf-woven hat, cream tunic with a vine-patterned sash, bare arms, sandals. [2] CRYSTAL CUTTER — dark red visor over the eyes, black leather vest, gloves, a small crystal on a cord around the neck. [3] GROVE TRADER — teal wrap coat, wide satchel, dark hair with a red flower.
+Row 2: [4] GARRISON CAPTAIN — dark red armored coat with black shoulder plates, short cropped hair, stern face. [5] VINE KID — small figure in a green tunic and red shorts, messy hair, holding a tiny glowing crystal. [6] SHAMAN ELDER — long moss-green robe with feathers at the collar, a crystal-topped staff held close, white braided hair.
+Row 3: [7] DOCK TECH — olive jumpsuit with red trim, headset, tool belt. [8] ORCHARD KEEPER — brown apron over a yellow shirt, wide straw hat, a basket of glowing berries held at the chest. [9] RANGER — dark green hooded cloak, leather bracers, a short bow on the back."""),
+    "selene": dict(cols=3, rows=3, keys=[
+        "a", "b", "c",
+        "d", "e", "f",
+        "g", "h", "i"],
+        prompt="""Cute stylized 3D game characters in soft matte clay-render style, chunky rounded proportions, big head, tiny simple facial features, hand-painted feel, soft warm saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon city-builder. Each character is ONE connected standing figure floating on a PURE BLACK background: no ground plane, no cast shadow, no text, no borders, no base or podium.
+
+Every figure faces STRAIGHT TOWARD THE CAMERA in a three-quarter downward view, standing upright with arms at its sides, full body visible head to feet, same height in every cell.
+
+A 3x3 grid, one colony townsfolk per cell, generous black margin around each:
+Row 1: [1] HYDROPONICS TECH — white coveralls with pale-green trim, clear visor pushed up, gloves. [2] DRILL OPERATOR — bulky orange EVA suit with a helmet under one arm, grey stubble. [3] QUARTERMASTER — grey uniform jacket with silver trim, a data slate held at the chest, tied-back hair.
+Row 2: [4] BASE COMMANDER — dark navy uniform with a pale-blue collar and silver insignia, short grey hair, calm face. [5] MOON KID — small figure in a tiny white suit with blue stripes, huge round helmet under one arm, freckles. [6] OLD ASTRONAUT — faded cream flight suit with mission patches, white beard, a cane held close.
+Row 3: [7] PAD CREW — yellow high-visibility EVA vest over a grey suit, headset. [8] BOTANIST — pale-green lab coat over white coveralls, goggles, a small potted sprout held at the chest. [9] SURVEYOR — silver-grey suit with a backpack sensor mast, helmet with a cyan visor."""),
+}
+
+VEHICLE_SHEETS = {
+    "mira": dict(cols=3, rows=2, keys=[
+        "pickup", "van", "hauler",
+        "rover", "tractor", "trike"],
+        prompt="""Cute stylized 3D toy vehicles in soft matte clay-render style, chunky rounded proportions, fat rounded wheels, hand-painted feel, soft warm saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon city-builder. Each vehicle is ONE connected shape floating on a PURE BLACK background: no ground plane, no road, no cast shadow, no text, no borders.
+
+Every vehicle is seen from a three-quarter view slightly ABOVE, with its NOSE POINTING TO THE RIGHT of the frame, wheels level, same scale in every cell.
+
+A 3x2 grid, one small colony vehicle per cell, generous black margin around each:
+Row 1: [1] PICKUP TRUCK — stubby cab, short open cargo bed, cheerful red paint. [2] DELIVERY VAN — rounded boxy body, pale cream paint with a teal stripe. [3] CARGO HAULER — chunky flatbed truck carrying two strapped crates, deep blue paint.
+Row 2: [4] SIX-WHEEL ROVER — rounded bubble canopy, six fat tyres, sandy tan and orange paint. [5] FARM TRACTOR — tiny cab, huge rear wheels, bright green paint with a yellow engine block. [6] CARGO TRIKE — three wheels, tiny open cab, one crate on the back, mustard yellow paint."""),
+}
+
+CROP_SHEETS = {
+    "mira": dict(cols=3, rows=3, keys=[
+        "carrot_1", "carrot_2", "carrot_3",
+        "grain_1", "grain_2", "grain_3",
+        "tomato_1", "tomato_2", "tomato_3"],
+        prompt="""Cute stylized 3D crop plants in soft matte clay-render style, chunky rounded proportions, hand-painted feel, soft saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon farming game. Each plant is ONE connected shape floating on a PURE BLACK background: no soil, no ground plane, no pot, no cast shadow, no text, no borders.
+
+Every plant stands upright, seen from a three-quarter view slightly above, growing UPWARD from a single point at the bottom of the shape. Each row shows the SAME crop at three growth stages, getting taller and fuller left to right.
+
+A 3x3 grid, one plant per cell, generous black margin around each:
+Row 1 CARROT: [1] two tiny bright green sprout leaves, very small. [2] a fuller tuft of feathery carrot greens, medium. [3] tall lush carrot greens with one fat orange carrot shoulder pushing up at the base.
+Row 2 GRAIN: [4] three short pale green shoots, very small. [5] a clump of taller green wheat stalks, medium. [6] tall golden wheat stalks heavy with ripe seed heads, bending slightly.
+Row 3 TOMATO: [7] a tiny two-leaf seedling, very small. [8] a small bushy green tomato plant, medium. [9] a full leafy tomato bush hung with three big glossy red tomatoes."""),
+    "cinder": dict(cols=3, rows=3, keys=["pepper_1", "pepper_2", "pepper_3", "gourd_1", "gourd_2", "gourd_3", "root_1", "root_2", "root_3"],
+        prompt="""Cute stylized 3D crop plants in soft matte clay-render style, chunky rounded proportions, hand-painted feel, soft saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon farming game. Each plant is ONE connected shape floating on a PURE BLACK background: no soil, no ground plane, no pot, no cast shadow, no text, no borders.
+
+Every plant stands upright, seen from a three-quarter view slightly above, growing UPWARD from a single point at the bottom of the shape. Each row shows the SAME crop at three growth stages, getting taller and fuller left to right.
+
+A 3x3 grid, one plant per cell, generous black margin around each:
+Row 1 EMBER PEPPER: [1] two tiny dark-green sprout leaves, very small. [2] a small bushy dark plant with a few orange buds, medium. [3] a full dark bush hung with glowing orange-red curved peppers.
+Row 2 ASH GOURD: [4] a tiny pale-grey two-leaf seedling, very small. [5] a spreading grey-green vine with one small pale bud, medium. [6] a vine with two fat ash-grey ribbed gourds resting at its base.
+Row 3 CINDER ROOT: [7] three short red-veined shoots, very small. [8] a tuft of taller red-veined leaves, medium. [9] tall red-veined leaves with a glowing ember-orange knobbly root pushing up at the base."""),
+    "sorn": dict(cols=3, rows=3, keys=["melon_1", "melon_2", "melon_3", "bean_1", "bean_2", "bean_3", "pear_1", "pear_2", "pear_3"],
+        prompt="""Cute stylized 3D crop plants in soft matte clay-render style, chunky rounded proportions, hand-painted feel, soft saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon farming game. Each plant is ONE connected shape floating on a PURE BLACK background: no soil, no ground plane, no pot, no cast shadow, no text, no borders.
+
+Every plant stands upright, seen from a three-quarter view slightly above, growing UPWARD from a single point at the bottom of the shape. Each row shows the SAME crop at three growth stages, getting taller and fuller left to right.
+
+A 3x3 grid, one plant per cell, generous black margin around each:
+Row 1 SUN MELON: [1] two tiny pale-green sprout leaves, very small. [2] a low sprawling vine with small yellow flowers, medium. [3] a vine with one big golden-yellow striped melon at its base.
+Row 2 DUNE BEAN: [4] three short pale shoots, very small. [5] a bushy sand-green bean plant, medium. [6] a full bean bush hung with long tan pods.
+Row 3 CACTUS PEAR: [7] a tiny round green cactus pad, very small. [8] two stacked green cactus pads with small spines, medium. [9] stacked cactus pads topped with three fat magenta-pink fruits."""),
+    "dusk": dict(cols=3, rows=3, keys=["leek_1", "leek_2", "leek_3", "turnip_1", "turnip_2", "turnip_3", "frostberry_1", "frostberry_2", "frostberry_3"],
+        prompt="""Cute stylized 3D crop plants in soft matte clay-render style, chunky rounded proportions, hand-painted feel, soft saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon farming game. Each plant is ONE connected shape floating on a PURE BLACK background: no soil, no ground plane, no pot, no cast shadow, no text, no borders.
+
+Every plant stands upright, seen from a three-quarter view slightly above, growing UPWARD from a single point at the bottom of the shape. Each row shows the SAME crop at three growth stages, getting taller and fuller left to right.
+
+A 3x3 grid, one plant per cell, generous black margin around each:
+Row 1 ICE LEEK: [1] two tiny pale-blue sprout blades, very small. [2] a clump of taller pale-blue-green blades, medium. [3] tall frosted blue-green blades with thick white stalks at the base.
+Row 2 SNOW TURNIP: [4] a tiny two-leaf seedling with a frost sheen, very small. [5] a rosette of round frosted leaves, medium. [6] a rosette of leaves with a fat white and violet turnip shoulder pushing up at the base.
+Row 3 FROST BERRY: [7] a tiny dark twig with two small leaves, very small. [8] a small dark bush with pale-blue buds, medium. [9] a full dark bush dotted with glowing icy-blue berries."""),
+    "vesper": dict(cols=3, rows=3, keys=["glowfruit_1", "glowfruit_2", "glowfruit_3", "grape_1", "grape_2", "grape_3", "corn_1", "corn_2", "corn_3"],
+        prompt="""Cute stylized 3D crop plants in soft matte clay-render style, chunky rounded proportions, hand-painted feel, soft saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon farming game. Each plant is ONE connected shape floating on a PURE BLACK background: no soil, no ground plane, no pot, no cast shadow, no text, no borders.
+
+Every plant stands upright, seen from a three-quarter view slightly above, growing UPWARD from a single point at the bottom of the shape. Each row shows the SAME crop at three growth stages, getting taller and fuller left to right.
+
+A 3x3 grid, one plant per cell, generous black margin around each:
+Row 1 GLOW FRUIT: [1] two tiny bright-green sprout leaves, very small. [2] a small leafy plant with one pale bud, medium. [3] a leafy plant hung with three softly glowing yellow-green fruits.
+Row 2 VINE GRAPE: [4] a tiny curling green tendril, very small. [5] a climbing vine with broad leaves, medium. [6] a full vine heavy with two clusters of glowing purple grapes.
+Row 3 CRYSTAL CORN: [7] three short green shoots, very small. [8] a taller green stalk with leaves, medium. [9] a tall stalk bearing two ears with translucent pale-cyan crystal kernels."""),
+    "selene": dict(cols=3, rows=3, keys=["sprout_1", "sprout_2", "sprout_3", "tuber_1", "tuber_2", "tuber_3", "domeberry_1", "domeberry_2", "domeberry_3"],
+        prompt="""Cute stylized 3D crop plants in soft matte clay-render style, chunky rounded proportions, hand-painted feel, soft saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon farming game. Each plant is ONE connected shape floating on a PURE BLACK background: no soil, no ground plane, no pot, no cast shadow, no text, no borders.
+
+Every plant stands upright, seen from a three-quarter view slightly above, growing UPWARD from a single point at the bottom of the shape. Each row shows the SAME crop at three growth stages, getting taller and fuller left to right.
+
+A 3x3 grid, one plant per cell, generous black margin around each:
+Row 1 LUNAR SPROUT: [1] two tiny pale-mint sprout leaves, very small. [2] a small pale-mint leafy plant, medium. [3] a full pale-mint leafy plant with white blossoms.
+Row 2 STAR TUBER: [4] a tiny two-leaf seedling, very small. [5] a low bushy plant with silver-green leaves, medium. [6] a bushy plant with two knobbly silver-grey tubers at the base, faintly glowing.
+Row 3 DOME BERRY: [7] a tiny pale twig with two leaves, very small. [8] a small round pale-green bush, medium. [9] a round pale bush dotted with glowing white-cyan berries."""),
+}
+
+CRAFT_SHEETS = {
+    "mira": dict(cols=3, rows=1, keys=["craftbench", "craftbench_b", "craftbench_c"],
+        prompt="""Cute stylized 3D roadside set pieces in soft matte clay-render style, chunky rounded proportions, hand-painted feel, soft warm saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon city-builder. Each object is ONE connected shape floating on a PURE BLACK background: no ground plane, no grass, no cast shadow, no text, no borders, no base plinth.
+
+Every object is seen from a three-quarter view slightly above, facing the camera, same scale in every cell, ONE object per cell.
+
+A 1x3 row, one crafting station per cell, generous black margin around each:
+[1] CRAFT BENCH — a sturdy wooden workbench with a small iron cooking pot on one end, a hammer and a wooden mallet resting on top, a tiny shelf of jars underneath, warm honey-brown timber. [2] CRAFT BENCH variant — the same bench with a brass kettle instead of the pot and a coil of rope hanging off the side. [3] CRAFT BENCH variant — the same bench with a small stone hearth built into one end, a faint warm glow inside."""),
+}
+
+# ── cliff wall panels ────────────────────────────────────────────────────────
+# The engine draws an elevation drop as two quads (south + east facet) and
+# clips a texture into each. Until now no texture existed under the key it
+# looked for, so every cliff on every world fell back to flat banded fills.
+# One tall rock-face panel per world climate; the engine shades the east facet.
+CLIFF_SHEETS = dict(cols=2, rows=2, planets=["mira", "dusk", "cinder", "sorn"],
+    prompt="""Four vertical rock-face wall panels in soft matte clay-render style, chunky rounded forms, hand-painted feel, soft daylight from the upper left, gentle ambient occlusion, cozy miniature diorama feel like a cartoon city-builder.
+
+A 2x2 grid. Each cell is ONE flat rectangular wall panel that COMPLETELY FILLS its cell edge to edge, corner to corner — a cliff face seen straight on, no top surface, no ground, no sky, no border, no black margin, no text. Each panel reads as horizontal strata: three or four stacked bands of rounded rock with soft shadow seams between them and a few small rounded stones embedded.
+
+Row 1: [1] EARTH CLIFF — warm brown and tan sedimentary rock strata with a little green moss caught in the upper seams. [2] ICE CLIFF — pale blue-white packed snow and ice strata with deeper blue shadow seams and frost on the ledges.
+Row 2: [3] BASALT CLIFF — dark charcoal volcanic rock strata with faint warm ember-orange glow deep in the seams. [4] SANDSTONE CLIFF — pale gold and ochre desert sandstone strata, sun-bleached, with wind-worn rounded ledges.""")
+
+
+def run_cliffs(from_sheet=None):
+    """One sheet, four worlds — cell i lands in sprites/<planet_i>/cliff_wall.png."""
+    spec = CLIFF_SHEETS
+    DEBUG.mkdir(parents=True, exist_ok=True)
+    if from_sheet:
+        sheet = Image.open(from_sheet).convert("RGB")
+        print(f"reprocessing cliffs from {from_sheet}…")
+    else:
+        print("generating cliff wall sheet…")
+        sheet = generate(spec["prompt"])
+        sheet.save(DEBUG / "cliffs_sheet.png")
+    print(f"  sheet {sheet.size[0]}x{sheet.size[1]}")
+    cells = grid_cells(sheet, spec["cols"], spec["rows"], inset=6)
+    for planet, cell in zip(spec["planets"], cells):
+        out_dir = HERE / planet
+        out_dir.mkdir(parents=True, exist_ok=True)
+        # Panels fill their cell — keep the rectangle, no black cut-out pass.
+        cell.convert("RGB").save(out_dir / "cliff_wall.png")
+        print(f"  {planet}/cliff_wall.png  {cell.size[0]}x{cell.size[1]}  "
+              f"({(out_dir/'cliff_wall.png').stat().st_size:,} B)")
+    print("\nINTEGRATION: sprites.js registers cliffwall_<set>; "
+          "clay_world_engine drawCliff clips it into each facet.")
+
+
+SCATTER_SHEETS = {
+    "mira": dict(cols=3, rows=2, keys=[
+        "sunflowers", "butterfly", "hay_bale",
+        "scarecrow", "crate_stack", "trough"],
+        prompt="""Cute stylized 3D farmland set pieces in soft matte clay-render style, chunky rounded proportions, hand-painted feel, soft warm saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon farming game. Each object is ONE connected shape floating on a PURE BLACK background: no ground plane, no grass base, no cast shadow, no text, no borders.
+
+Every object is seen from a three-quarter view slightly above and stands upright from a single point at the bottom of the shape.
+
+A 3x2 grid, one farm object per cell, generous black margin around each:
+Row 1: [1] SUNFLOWERS — a clump of three tall clay sunflowers with fat golden petals, brown centres and broad green leaves. [2] BUTTERFLY — one single chunky clay butterfly with rounded orange and cream wings spread open, small body, no stick and no flowers. [3] HAY BALE — one round clay hay bale of coiled golden straw, wider than it is tall, with two rope bands.
+Row 2: [4] SCARECROW — a friendly clay scarecrow: crossed wooden post, patched brown burlap shirt, straw hat, straw poking from the cuffs. [5] CRATE STACK — three stacked wooden clay crates with visible plank slats, warm honey-brown wood. [6] WATER TROUGH — one long rounded wooden clay trough filled with pale blue water, low and wide."""),
+}
+
+
+
+WAYSIDE_SHEETS = {
+    "mira": dict(cols=3, rows=2, keys=[
+        "signpost", "well", "fence_a",
+        "fence_b", "wreck", "bench"],
+        prompt="""Cute stylized 3D roadside set pieces in soft matte clay-render style, chunky rounded proportions, hand-painted feel, soft warm saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon city-builder. Each object is ONE connected shape floating on a PURE BLACK background: no ground plane, no grass, no cast shadow, no text, no borders, no base plinth.
+
+Every object is seen from a three-quarter view slightly above and stands upright from a single point at the bottom of the shape.
+
+A 3x2 grid, one object per cell, generous black margin around each:
+Row 1: [1] SIGNPOST — one chunky wooden post with two blank pointed arrow boards nailed near the top pointing opposite ways, warm honey-brown timber, NO writing on the boards. [2] STONE WELL — a low round fieldstone well with a small peaked wooden roof on two posts and a bucket on a rope. [3] FENCE SECTION — a short run of rustic wooden post-and-rail fence, three posts and two horizontal rails, running from LOWER-LEFT to UPPER-RIGHT of the cell, warm weathered timber.
+Row 2: [4] FENCE SECTION mirrored — the exact same rustic post-and-rail fence but running from LOWER-RIGHT to UPPER-LEFT of the cell. [5] BROKEN CART — a small wrecked wooden hauler cart tipped on its side with one wheel off and a cracked axle, weathered grey-brown timber with faded orange paint. [6] BENCH — one simple wooden slat bench with iron legs, side view, warm timber."""),
+}
+
+
+def _run_billboard_sheet(kind, planet="mira", from_sheet=None):
+    """Shared runner for the sheets that parse exactly like props: cut each grid
+    cell off black and write sprites/<planet>/<prefix>_<key>.png."""
+    table, prefix, cap = {
+        "folk":     (FOLK_SHEETS,    "folk", 260),
+        "vehicles": (VEHICLE_SHEETS, "veh",  300),
+        "crops":    (CROP_SHEETS,    "crop", 220),
+        "scatter":  (SCATTER_SHEETS, "scat", 260),
+        "wayside":  (WAYSIDE_SHEETS, "way",  260),
+        "craft":    (CRAFT_SHEETS,   "way",  260),
+    }[kind]
+    spec = table.get(planet)
+    if not spec:
+        print(f"no {kind.upper()} sheet spec for '{planet}' — add one first"); return
+    out_dir = HERE / planet
+    out_dir.mkdir(parents=True, exist_ok=True)
+    DEBUG.mkdir(parents=True, exist_ok=True)
+    if from_sheet:
+        sheet = Image.open(from_sheet).convert("RGB")
+        print(f"reprocessing {kind} '{planet}' from {from_sheet}…")
+    else:
+        print(f"generating {kind} '{planet}' sheet…")
+        sheet = generate(spec["prompt"])
+        sheet.save(DEBUG / f"{kind}_{planet}_sheet.png")
+    print(f"  sheet {sheet.size[0]}x{sheet.size[1]}")
+    for key, cell in zip(spec["keys"], grid_cells(sheet, spec["cols"], spec["rows"], inset=4)):
+        spr = cut_out(cell, max_dim=cap)
+        if spr is None:
+            print(f"  !! {key}: nothing found in cell — regenerate this sheet")
+            continue
+        spr.save(out_dir / f"{prefix}_{key}.png")
+        print(f"  {prefix}_{key}.png  {spr.size[0]}x{spr.size[1]}  "
+              f"({(out_dir/f'{prefix}_{key}.png').stat().st_size:,} B)")
+    print(f"\nINTEGRATION — {kind} set '{planet}':")
+    print(f"  1. src/game/sprites.js registers {prefix}_<set>_<key> manifest entries")
+    print(f"  2. src/game/planet_surface.js draws them (emoji stays the fallback)")
+    print(f"  3. python3 build.py --check")
 
 
 # ──────────────────────────────── clay slabs ──────────────────────────────────
@@ -1089,6 +1399,68 @@ def cut_out_registered(cells, pad=3, max_dim=420, dark_max=34):
     return out
 
 
+# ─────────────────────────────── hero (player) ───────────────────────────────
+# The walkable-surface player. One 1x5 sheet PER FACING (idle + 4 walk poses)
+# so every frame of a cycle comes from ONE image (consistent design) and is
+# cut with cut_out_registered (pixel-registered, no jitter). West = east
+# mirrored in-engine. sprites/mira/hero_<s|n|e>_<0..4>.png
+HERO_LOCK = """The character is a young colony hauler pilot who farms on the side: a big round head with tiny simple facial features, short tousled auburn hair, brass aviator goggles pushed up on the forehead, a worn brown leather flight jacket with rolled sleeves over a cream henley shirt, a bright orange scarf knotted at the neck, olive-green work trousers with a tool belt, tall brown lace-up boots, and a small tan canvas satchel across the back. Exact same character, same outfit, same colors and same size in every cell."""
+HERO_STYLE = """Cute stylized 3D game character in soft matte clay-render style, chunky rounded proportions, hand-painted feel, soft warm saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon farming game. Each pose is ONE connected standing figure floating on a PURE BLACK background: no ground plane, no cast shadow, no props, no text, no labels, no numbers, no borders, no grid lines, generous black margin around each figure, full body visible head to boots.
+
+A single row of 5 cells, one pose per cell, the figure the SAME height and at the SAME vertical position in every cell — a walk-cycle sprite sheet."""
+HERO_SHEETS = {
+    "s": HERO_STYLE + "\n\n" + HERO_LOCK + """
+
+Every pose FACES STRAIGHT TOWARD THE CAMERA (front view, three-quarter downward angle, face fully visible), walking toward the camera:
+[1] idle: standing still, feet together, arms relaxed at the sides.
+[2] mid-stride: left leg forward and right leg back, right arm swung forward, left arm back.
+[3] passing: legs nearly together, right knee lifted slightly, arms near the body.
+[4] mid-stride: right leg forward and left leg back, left arm swung forward, right arm back.
+[5] passing: legs nearly together, left knee lifted slightly, arms near the body.""",
+    "n": HERO_STYLE + "\n\n" + HERO_LOCK + """
+
+Every pose is seen from BEHIND — the character faces AWAY from the camera, walking away, so only the back of the head, the back of the jacket and the satchel are visible, no face:
+[1] idle: standing still, feet together, arms relaxed at the sides.
+[2] mid-stride: left leg forward and right leg back, right arm swung forward.
+[3] passing: legs nearly together, one knee lifted slightly.
+[4] mid-stride: right leg forward and left leg back, left arm swung forward.
+[5] passing: legs nearly together, the other knee lifted slightly.""",
+    "e": HERO_STYLE + "\n\n" + HERO_LOCK + """
+
+Every pose is a SIDE VIEW: the character faces to the RIGHT of the frame and walks rightward, nose and toes pointing right, the same direction in all five cells:
+[1] idle: standing still in profile, feet together, arms relaxed.
+[2] mid-stride: front leg reaching forward, back leg trailing, arms swinging.
+[3] passing: legs crossing under the body, knee lifted.
+[4] mid-stride: the other leg reaching forward, arms swinging the other way.
+[5] passing: legs crossing under the body, the other knee lifted.""",
+}
+
+
+def run_hero(only=None, from_sheet=None):
+    out_dir = HERE / "mira"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    DEBUG.mkdir(parents=True, exist_ok=True)
+    for d, prompt in HERO_SHEETS.items():
+        if only and d != only:
+            continue
+        if from_sheet:
+            sheet = Image.open(from_sheet).convert("RGB")
+            print(f"reprocessing hero '{d}' from {from_sheet}…")
+        else:
+            print(f"generating hero '{d}' sheet…")
+            sheet = generate(prompt)
+            sheet.save(DEBUG / f"hero_mira_{d}_sheet.png")
+        cells = list(grid_cells(sheet, 5, 1, inset=4))
+        sprs = cut_out_registered(cells, max_dim=420)
+        for i, spr in enumerate(sprs):
+            if spr is None:
+                print(f"  !! hero_{d}_{i}: nothing found in cell — regenerate this sheet")
+                continue
+            spr.save(out_dir / f"hero_{d}_{i}.png")
+            print(f"  hero_{d}_{i}.png  {spr.size[0]}x{spr.size[1]}")
+    print("\nINTEGRATION: sprites.js HERO keys (hero_<d>_<i>), overworld.js PFRAMES; python3 build.py")
+
+
 def run_playerlines(only=None, job_only=None, from_sheet=None, dark_max=34):
     if only and only not in PLAYER_LINE_SHIPS:
         sys.exit(f"unknown ship '{only}' — one of: {', '.join(PLAYER_LINE_SHIPS)}")
@@ -1152,6 +1524,12 @@ if __name__ == "__main__":
         # optional 3rd arg: re-cut a saved sheet (no API call)
         run_slabs(planet=arg or "mira",
                   from_sheet=sys.argv[3] if len(sys.argv) > 3 else None)
+    if cmd == "cliffs":
+        run_cliffs(from_sheet=sys.argv[2] if len(sys.argv) > 2 else None)
+    if cmd in ("folk", "vehicles", "crops", "scatter", "wayside", "craft"):
+        # pipeline.py folk|vehicles|crops|scatter|wayside [planet] [saved_sheet]
+        _run_billboard_sheet(cmd, planet=arg or "mira",
+                             from_sheet=sys.argv[3] if len(sys.argv) > 3 else None)
     if cmd == "props":
         # optional 3rd arg: re-cut a saved sheet (no API call), e.g.
         #   pipeline.py props mira sprites/mira/_debug/props_mira_sheet.png
@@ -1168,6 +1546,10 @@ if __name__ == "__main__":
         run_fleet(only=(arg if arg in ("ships", "drones") else None),
                   from_sheet=sys.argv[3] if len(sys.argv) > 3 else None,
                   dark_max=int(sys.argv[4]) if len(sys.argv) > 4 else 34)
+    if cmd == "hero":
+        # pipeline.py hero [s|n|e] [saved_sheet]  — walkable-surface player frames
+        run_hero(only=(arg if arg in ("s", "n", "e") else None),
+                 from_sheet=sys.argv[3] if len(sys.argv) > 3 else None)
     if cmd == "playerlines":
         # pipeline.py playerlines [ship_key] [flight|beauty] [saved_sheet] [dark_max]
         run_playerlines(only=arg,

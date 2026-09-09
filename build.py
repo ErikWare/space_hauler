@@ -52,8 +52,10 @@ GAME_FILES = [
     "game/merc_quests.js",
     "game/station_merc.js",
     "game/skills.js",
+    "game/authored_map.js",        # hand-placed regions stamped over the generator
     "game/clay_world_engine.js",   # locked procedural clay diorama engine (before planet_surface)
     "game/planet_surface.js",
+    "game/overworld.js",          # walkable top-down surface (Mira) — splices in front of PLANET
     "game/phase7.js",
     "main.js",
 ]
@@ -1532,6 +1534,10 @@ def check():
     const plok = Array.isArray(plf) && plf.length === 0;
     console.log((plok ? 'GREEN  ' : 'FAIL   ') + 'PLANET.selfTest' + (plok ? '' : ' ' + JSON.stringify(plf)));
     if (!plok) bad++;
+    const owf = (globalThis.OVERWORLD && globalThis.OVERWORLD.selfTest) ? globalThis.OVERWORLD.selfTest() : ['OVERWORLD.selfTest missing'];
+    const owok = Array.isArray(owf) && owf.length === 0;
+    console.log((owok ? 'GREEN  ' : 'FAIL   ') + 'OVERWORLD.selfTest' + (owok ? '' : ' ' + JSON.stringify(owf)));
+    if (!owok) bad++;
     console.log(bad ? ('SELFTEST FAILED (' + bad + ')') : 'ALL GREEN');
     process.exit(bad ? 1 : 0);
     """

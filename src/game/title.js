@@ -200,7 +200,7 @@ Object.assign(GAME, {
         html += '<div class="titleCard" data-sb-slot="' + n + '">' +
           '<button type="button" class="tsTrash" data-del-sb="' + n + '" title="Delete sandbox profile">🗑</button>' +
           '<div class="tsSlotLbl">SLOT ' + n + '</div>' +
-          '<div class="tcName" style="color:#57d1c9">' + (m && m.name ? m.name : ("Sandbox " + n)) + '</div>' +
+          '<div class="tcName" style="color:#57d1c9"></div>' +
           '<div class="tsRow"><span>CREDITS</span><b>' + ((m && m.credits) || 0).toLocaleString() + '</b></div>' +
           '<div class="tsRow"><span>HULL</span><b>' + hull + '</b></div>' +
           '<div class="tsRow"><span>SHIPS</span><b>' + ((m && m.shipCount) || 1) + '</b></div>' +
@@ -223,6 +223,10 @@ Object.assign(GAME, {
       }
       for (const card of row.querySelectorAll("[data-sb-slot]")) {
         const n = +card.getAttribute("data-sb-slot");
+        const m = meta[n];
+        const nameEl = card.querySelector(".tcName");
+        if (nameEl && this.sandboxSlotUsed && this.sandboxSlotUsed(n))
+          nameEl.textContent = (m && m.name) ? m.name : ("Sandbox " + n);
         card.addEventListener("click", () => {
           if (typeof this.enterBattleSandboxHub === "function") this.enterBattleSandboxHub(n);
         });

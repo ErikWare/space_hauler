@@ -14,7 +14,7 @@ const PLANET = (() => {
   const CWE = (typeof ClayWorldEngine !== "undefined") ? ClayWorldEngine : null;
   const ENGINE_LAYOUT_V = (CWE && CWE.LAYOUT_V) || 8;
   // PNG pack off — procedural iso clay + emoji placeholders only.
-  const SURFACE_ART = false;
+  const SURFACE_ART = true;
   // ── constants ───────────────────────────────────────────────────────────────
   // 96×72 (was 80×60): +44% land — room to build and farm between the port and
   // town, and space for the terrain to roll. NOTE: pre-existing saves keep
@@ -489,11 +489,28 @@ const PLANET = (() => {
     }
 
     // ── residential scatter — low buildings, never in admin clear zone ──────
+    // Houses line the KERB. Random sampling over the whole footprint left one
+    // building marooned in the middle of each block with a lawn around it — the
+    // town read as a diagram. Walk the actual road frontage instead: every tile
+    // orthogonally touching a street is a plot, taken in a seed-stable shuffled
+    // order so streets fill evenly rather than row by row.
+    const frontage = [];
+    { const seenF = new Set();
+      for (const k of roadSet) {
+        const ci = k.indexOf(','), rx = +k.slice(0, ci), ry = +k.slice(ci + 1);
+        for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+          const fx = rx + dx, fy = ry + dy, fk = fx + ',' + fy;
+          if (seenF.has(fk)) continue;
+          seenF.add(fk); frontage.push([fx, fy]);
+        }
+      }
+      frontage.sort((a, b) =>
+        hash2(a[0] * 31 + 7, a[1] * 17 + 3) - hash2(b[0] * 31 + 7, b[1] * 17 + 3));
+    }
     let homes = 0;
-    for (let t = 0; t < 460 && homes < 40; t++) {
-      const x = 2 + ((rnd() * (CW - 3)) | 0), y = 1 + ((rnd() * (CH - 1)) | 0);
+    for (const [x, y] of frontage) {
+      if (homes >= 56) break;
       if (adminClear(x, y, 4)) continue;
-      if (!nearRoad(x, y, homes < 28 ? 1 : 2)) continue;
       if (put(x, y, SMALL[(rnd() * SMALL.length) | 0], 1)) homes++;
     }
     let utils = 0;
@@ -517,7 +534,8 @@ const PLANET = (() => {
       pedRoutes.push([V(a2[0]+.5,a2[1]+.5), V(b2[0]+.5,b2[1]+.5)]);
     }
 
-    return { buildings, carRoutes, pedRoutes, plaza:{ x:CX+px, y:CY+py, r:pr }, downtown:{ x:CX+ax, y:CY+ay, r:ar } };
+    return { buildings, carRoutes, pedRoutes, gate:{ x:CX+1, y:CY+gy },
+             plaza:{ x:CX+px, y:CY+py, r:pr }, downtown:{ x:CX+ax, y:CY+ay, r:ar } };
   }
 
   function genWorld(seed, def) {
@@ -556,7 +574,10 @@ const PLANET = (() => {
       if (Math.sqrt(dx*dx+dy*dy)<=HOME_LAND_R) tiles[I(x,y)]=T_GRASS;
     }
     // Homestead rectangle: flat farmable land between pad and road (playability)
-    const FARM_X0 = HX - 2, FARM_X1 = HX + 18, FARM_Y0 = HY - 14, FARM_Y1 = HY + 2;
+    // Beds stop two rows short of the apron (PORT_Y0 = HY-1). They used to run
+    // to HY+2, straight through the pad, and the farm re-stamp below then tore
+    // the paving out from under the lander.
+    const FARM_X0 = HX - 2, FARM_X1 = HX + 18, FARM_Y0 = HY - 14, FARM_Y1 = HY - 3;
     for (let y = FARM_Y0; y <= FARM_Y1; y++) for (let x = FARM_X0; x <= FARM_X1; x++) {
       if (ok(x,y)) tiles[I(x,y)] = T_GRASS;
     }
@@ -982,7 +1003,7 @@ const PLANET = (() => {
 
     // ─ 10. connecting road pad → city (2-wide), keeps a grass farm strip free ─
     const ROAD_Y = Math.min(HY - 3, FARM_Y0 - 1);
-    const hx0 = Math.min(HX+3, CX), hx1 = Math.max(HX+3, CX+1);
+    const hx0 = Math.min(HX-4, CX), hx1 = Math.max(HX+3, CX+1);
     for (let x = hx0; x <= hx1; x++) {
       if (ok(x, ROAD_Y))   { tiles[I(x, ROAD_Y)]   = T_ROAD; elevA[I(x, ROAD_Y)]   = 1; }
       if (ok(x, ROAD_Y+1)) { tiles[I(x, ROAD_Y+1)] = T_ROAD; elevA[I(x, ROAD_Y+1)] = 1; }
@@ -997,14 +1018,18 @@ const PLANET = (() => {
       if (!ok(x,y)) continue;
       if (tiles[I(x,y)] === T_ROAD && y > ROAD_Y+1) { tiles[I(x,y)] = T_GRASS; elevA[I(x,y)] = 1; }
     }
-    // Walkable lane: a 2-wide spur from the pad column up to the eastbound road
-    // (farm tiles stay grass — this only paints north of the beds).
-    const spurX0 = HX + 2, spurX1 = HX + 3;
+    // Walkable lane: a 2-wide spur from the apron up to the eastbound road. It
+    // runs up the apron's west columns, which sit outside the bed rect, so the
+    // road reaches the pad without paving a single crop tile.
+    // (The old guard tested the farm's Y range only — since the beds span the
+    // whole run, every row was skipped and the lane was never laid: the hint
+    // said "walk the road to town" with no road to walk.)
+    const spurX0 = PORT_X0 + 1, spurX1 = PORT_X0 + 2;
     const spurY0 = Math.min(HY - 2, ROAD_Y), spurY1 = Math.max(HY - 2, ROAD_Y);
     for (let y = spurY0; y <= spurY1; y++) {
-      if (y >= FARM_Y0 && y <= FARM_Y1) continue;
       for (let x = spurX0; x <= spurX1; x++) {
         if (!ok(x, y) || tiles[I(x, y)] === T_WATER) continue;
+        if (x >= FARM_X0 && x <= FARM_X1 && y >= FARM_Y0 && y <= FARM_Y1) continue;
         tiles[I(x, y)] = T_ROAD; elevA[I(x, y)] = 1;
       }
     }
@@ -1054,7 +1079,7 @@ const PLANET = (() => {
           if (x >= CX-2 && x <= CX+CW+2 && y >= CY-2 && y <= CY+CH+2) continue;    // keep out of town
           if (Math.hypot(x-HX, y-HY) < 10) continue;                               // and the landing zone
           if (props.some(q => Math.abs(q.x-x)<2 && Math.abs(q.y-y)<2)) continue;
-          props.push({ x, y, e:p.e, big:!!p.big, phase:rnd()*6 });
+          props.push({ x, y, e:p.e, art:p.art||null, big:!!p.big, phase:rnd()*6 });
           break;
         }
       }
@@ -1068,13 +1093,20 @@ const PLANET = (() => {
     // resource-node and emoji-prop tiles. One deco per tile, with sub-tile
     // jitter + size jitter so the meadow never reads as a grid.
     const deco = [];
+    const cityTiles = new Set();
+    for (const b of cityBuildings) cityTiles.add(`${Math.floor(b.x)},${Math.floor(b.y)}`);
     // Clustered props with real clearings — a tuft on every tile printed a
     // sprite grid. 4×4 meadow patches: some empty, some light, some thick.
     if (def.ground === 'clay' || def.ground === 'diorama') {
       const dense = diorama ? (proc.decoDense || 1.35) : 1.0;
       for (let y = 1; y < MAP_H-1; y++) for (let x = 1; x < MAP_W-1; x++) {
         if (tiles[I(x,y)] !== T_GRASS) continue;
-        if (x >= CX-1 && x <= CX+CW+1 && y >= CY-1 && y <= CY+CH+1) continue;
+        // Town blocks get deco too. Excluding the whole city rect left every
+        // block a flat empty lawn with one house floating in it — the main
+        // reason the town read as a diagram instead of a place. Streets and
+        // plazas are T_ROAD so the T_GRASS test above already skips them;
+        // only the building footprints need keeping clear.
+        if (cityTiles.has(`${x},${y}`)) continue;
         if (x >= PORT_X0-1 && x <= PORT_X1+1 && y >= PORT_Y0-1 && y <= PORT_Y1+1) continue;
         if (Math.hypot(x-HX, y-HY) < PLAZA+1) continue;
         if (x >= FARM_X0 && x <= FARM_X1 && y >= FARM_Y0 && y <= FARM_Y1) continue;
@@ -1129,13 +1161,23 @@ const PLANET = (() => {
     const cMin = proc.landmarkClusterMin || 2;
     const cMax = proc.landmarkClusterMax || 4;
 
+    // Everywhere a massif must not land: it raises terrain to elev 3-4 under its
+    // footprint, so one dropped on the town buries the buildings and the streets.
+    const inKeepOut = (x, y, rad) => {
+      // Radius-aware on every zone: a 10-tile massif centred one tile outside
+      // the beds still buries five columns of them.
+      if (x >= FARM_X0 - rad && x <= FARM_X1 + rad &&
+          y >= FARM_Y0 - rad && y <= FARM_Y1 + rad) return true;
+      if (Math.hypot(x - HX, y - HY) < 14 + rad) return true;
+      if (x >= CX - 2 - rad && x <= CX + CW + 2 + rad &&
+          y >= CY - 2 - rad && y <= CY + CH + 2 + rad) return true;
+      if (nearAnyRoad(x, y, rad + 2)) return true;
+      return false;
+    };
+
     const siteClear = (x, y, rad) => {
       if (!isL(x, y)) return false;
-      if (inFarm(x, y)) return false;
-      if (Math.hypot(x - HX, y - HY) < 14 + rad) return false;
-      if (x >= CX - 2 - rad && x <= CX + CW + 2 + rad &&
-          y >= CY - 2 - rad && y <= CY + CH + 2 + rad) return false;
-      if (nearAnyRoad(x, y, rad + 2)) return false;
+      if (inKeepOut(x, y, rad)) return false;
       for (const L of landmarks) {
         if (Math.hypot(L.x - x, L.y - y) < minSep + (L.w || 4) * 0.35) return false;
       }
@@ -1165,7 +1207,7 @@ const PLANET = (() => {
       for (let att = 0; att < 100; att++) {
         cx = 6 + ((rnd() * (MAP_W - 12)) | 0);
         cy = 6 + ((rnd() * (MAP_H - 12)) | 0);
-        if (siteClear(cx, cy, 5)) { found = true; break; }
+        if (siteClear(cx, cy, 8)) { found = true; break; }
       }
       if (!found) continue;
 
@@ -1182,8 +1224,9 @@ const PLANET = (() => {
           const dist = 3 + rnd() * 4;
           x = Math.round(cx + Math.cos(ang) * dist);
           y = Math.round(cy + Math.sin(ang) * dist);
-          if (!ok(x, y) || !isL(x, y) || inFarm(x, y)) continue;
-          if (Math.hypot(x - HX, y - HY) < 14) continue;
+          // Satellites used to skip every keep-out the cluster centre honours, so
+          // a range seeded just outside town threw peaks 3-6 tiles INTO it.
+          if (!ok(x, y) || !isL(x, y) || inKeepOut(x, y, 8)) continue;
         }
         const key = m === 0 ? primaryKey : lmKeys[(rnd() * lmKeys.length) | 0];
         const tiles = CWE
@@ -1204,6 +1247,19 @@ const PLANET = (() => {
       }
     }
 
+    // ─ 14b. AUTHORED REGIONS — hand-placed places over the generated world ──
+    // Runs after the procedural passes so a person's intent always wins, and
+    // before the vista pass so a backdrop can still be pushed off them.
+    if (typeof stampAuthoredMaps === 'function') {
+      const ANCHORS = {
+        roadJunction: [spurX0, ROAD_Y],
+        farmSW:       [FARM_X0, FARM_Y1],
+        townGate:     [_cg.gate.x, _cg.gate.y],
+      };
+      stampAuthoredMaps(def.propset || 'mira', ANCHORS,
+        { ok, I, tiles, T_GRASS, T_ROAD, T_WATER, addNode, clearNodeAt, props, deco, hash2 });
+    }
+
     // ─ 15. Large landscape overlays (vista mountains — decorative, no collision)
     // Big sprite / clay massifs on the horizon to sell depth without blocking.
     const landscapes = [];
@@ -1213,8 +1269,11 @@ const PLANET = (() => {
         const x = 5 + ((rnd() * (MAP_W - 10)) | 0);
         const y = 4 + ((rnd() * (MAP_H * 0.45)) | 0); // prefer north / deeper map
         if (!isL(x, y)) continue;
-        if (Math.hypot(x - HX, y - HY) < 18) continue;
-        if (x >= CX - 4 && x <= CX + CW + 4 && y >= CY - 4 && y <= CY + CH + 4) continue;
+        // Margins have to cover the SPAN, not just the anchor: these are 10-15
+        // tiles wide, so a 4-tile keep-out still let one hang over the town.
+        // Same span-aware keep-outs as the massifs — these are 10-15 tiles wide.
+        if (inKeepOut(x, y, 9)) continue;
+        if (x >= CX - 12 && x <= CX + CW + 12 && y >= CY - 10 && y <= CY + CH + 10) continue;
         if (landscapes.some(V => Math.hypot(V.x - x, V.y - y) < 12)) continue;
         if (landmarks.some(L => Math.hypot(L.x - x, L.y - y) < 8)) continue;
         const w = 10 + ((rnd() * 6) | 0); // 10–15 tiles wide
@@ -1398,6 +1457,8 @@ const PLANET = (() => {
       landmarks, landscapes, features, plates,
       HX, HY, CX, CY,
       farm: { x0: FARM_X0, x1: FARM_X1, y0: FARM_Y0, y1: FARM_Y1 },
+      port: { x0: PORT_X0, x1: PORT_X1, y0: PORT_Y0, y1: PORT_Y1 },
+      city: { x0: CX, x1: CX + CW, y0: CY, y1: CY + CH },
     };
   }
 
@@ -1701,20 +1762,26 @@ const PLANET = (() => {
       water:["#4FA9D8","#2C6FA6"], glint:'#E8F6FF', road:'#B9AE97',
       crops:['carrot','grain','tomato'],
       flora:{[B_GRASS]:'🌳',[B_JUNGLE]:'🌴',[B_DESERT]:'🌵',[B_MOUNTAIN]:'🌲'}, rock:'🪨', berry:'🫐',
-      props:[{e:'🌻',n:9},{e:'🦋',n:5}],
+      props:[{e:'🌻',art:'sunflowers',n:6},{e:'🦋',art:'butterfly',n:4},
+             {e:'🌾',art:'hay_bale',n:4},{e:'🎃',art:'scarecrow',n:3},
+             {e:'📦',art:'crate_stack',n:3},{e:'💧',art:'trough',n:2}],
       port:{ flip:false, hangars:3 },
       city:{ pattern:'grid', monument:'obelisk', skyline:'towers' },
       ground:'diorama', theme:'temperate', propset:'mira', nodeset:'mira', bldgset:'mira', tileset:'mira',
       landmarks:['mountain','mesa','ridge','boulder'], landmarkN:5,
       landmarkEmoji:{ mountain:'⛰️', mesa:'🪨', ridge:'⛰️', boulder:'🪨' },
       proc:{
-        seamlessSprite:true, carpetAll:true, groundOverlap:1.88, groundJitter:false,
+        seamlessSprite:true, carpetAll:true, groundOverlap:1.0, groundJitter:false,
         decoDense:1.15, decoFullTile:true, decoTileFill:1.0, decoMirror:true,
         decoSizeMin:0.40, decoSizeMax:0.62, decoHeroChance:0.10,
         elevDramatic:true, fleckGrass:false, landscapeN:3, featureN:18,
         landmarkClusterMin:2, landmarkClusterMax:4,
         // Explorer is the subject; trees 2–3× player, not half the screen
         nodeBaseTree:58, treeScale:[0.70, 1.05], treeGiantChance:0.02, treeGiantScale:[1.20, 1.45],
+        // Rocks had been left on the engine default (0.9–2.5 × 64px) while the
+        // trees were tuned down — a top-roll boulder stood ~4.5 explorers tall
+        // and a rock field walled off whole approaches. Same ruler as the trees.
+        nodeBaseRock:52, rockScale:[0.75, 1.35],
       },
     },
     vesper: {
@@ -1976,6 +2043,10 @@ const PLANET = (() => {
   //  placeholder; swap to bundled Twemoji later for a locked cross-device look.
   // ════════════════════════════════════════════════════════════════════════════
   const USE_EMOJI = true;
+  // Clay sprite sets that replace the emoji townsfolk / traffic / crops.
+  const FOLK_ART = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
+  const VEH_ART = ['pickup', 'van', 'hauler', 'rover', 'tractor', 'trike'];
+  const CROP_STAGE_ART = { carrot: 'carrot', grain: 'grain', tomato: 'tomato' };
   const EMOJI_PX  = 72;
   const EMOJI_FONT = `${EMOJI_PX}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",system-ui,sans-serif`;
   const _emojiCache = {};
@@ -2168,14 +2239,29 @@ const PLANET = (() => {
     const ripe = crop.stage >= def.grow;
     const t = Math.max(0.15, Math.min(1, crop.stage / def.grow));   // growth fraction
 
+    // watered soil sheen (shared by the sprite and emoji paths)
+    const _sheen = () => { if (crop.watered){ g.save(); g.globalAlpha=0.30; g.fillStyle='#2b6fb0'; g.beginPath(); g.ellipse(sx, sy+2*z, 8*z, 3.4*z, 0,0,Math.PI*2); g.fill(); g.restore(); } };
+    const _ripeTick = (bob) => { g.fillStyle='#a0ffa0'; g.font=`bold ${Math.max(7,9*z)|0}px sans-serif`; g.textAlign='center'; g.fillText('✓', sx, sy-24*z+bob); };
+
+    // Clay crop plants (pipeline.py `crops`) — three stages per crop. Only the
+    // Mira-native crops have art; anything else falls through to the emoji.
+    if (SURFACE_ART && CROP_STAGE_ART[crop.type]) {
+      const stage = ripe ? 3 : (t < 0.55 ? 1 : 2);
+      const wPx = (stage === 1 ? 9 : stage === 2 ? 14 : 17) * z;
+      const bob = ripe ? Math.sin(_frame*3 + sx*0.3)*1.5*z : 0;
+      _sheen();
+      if (ART.drawProp(g, `crop_mira_${CROP_STAGE_ART[crop.type]}_${stage}`, sx, sy - bob + 2*z, wPx, 192)) {
+        if (ripe) _ripeTick(bob);
+        return;
+      }
+    }
+
     if (USE_EMOJI) {
-      // watered soil sheen
-      if (crop.watered){ g.save(); g.globalAlpha=0.30; g.fillStyle='#2b6fb0'; g.beginPath(); g.ellipse(sx, sy+2*z, 8*z, 3.4*z, 0,0,Math.PI*2); g.fill(); g.restore(); }
+      _sheen();
       const bob = ripe ? Math.sin(_frame*3 + sx*0.3)*1.5*z : 0;
       if (ripe) {
         drawEmoji(g, CROP_EMOJI[crop.type]||'🌱', sx, sy - bob, 20*z);
-        g.fillStyle='#a0ffa0'; g.font=`bold ${Math.max(7,9*z)|0}px sans-serif`; g.textAlign='center';
-        g.fillText('✓', sx, sy-24*z+bob);
+        _ripeTick(bob);
       } else {
         drawEmoji(g, t<0.6 ? '🌱' : '🌿', sx, sy, (10 + 8*t)*z);
       }
@@ -2923,8 +3009,17 @@ const PLANET = (() => {
 
   function drawNPCCar(g, sx, sy, z, color, heading) {
     if (HEADLESS) return;
+    const cHh0 = ISO_HH*z*0.42;
+    // Clay town traffic (pipeline.py `vehicles`) — sheet is drawn nose-right,
+    // so mirror it whenever the route is heading west.
+    if (SURFACE_ART) {
+      g.save(); g.globalAlpha=0.22; g.fillStyle='#000';
+      g.beginPath(); g.ellipse(sx, sy+cHh0*0.9, 15*z, 5*z, 0, 0, Math.PI*2); g.fill(); g.restore();
+      const vk = VEH_ART[strHash(color) % VEH_ART.length];
+      if (ART.drawProp(g, `veh_mira_${vk}`, sx, sy+cHh0*1.15, 30*z, 256, Math.cos(heading) < 0)) return;
+    }
     if (USE_EMOJI) {
-      const cHh = ISO_HH*z*0.42;
+      const cHh = cHh0;
       // keep the neon underglow so cars still pop on the dark street
       g.save(); g.globalAlpha=0.30; g.fillStyle=color;
       g.beginPath(); g.ellipse(sx, sy+cHh*0.7, 16*z, 5*z, 0, 0, Math.PI*2); g.fill(); g.restore();
@@ -2965,6 +3060,25 @@ const PLANET = (() => {
     const fog = (wt === 'FOG');
     const rain = (wt === 'RAIN' || wt === 'STORM');
     const snow = (wt === 'SNOW' || wt === 'BLIZZARD');
+
+    // Clay townsfolk (pipeline.py `folk`). Every figure is a front three-quarter
+    // view, so they are never mirrored — a flipped townsperson reads as facing
+    // away. The walk bounce carries the motion instead.
+    if (SURFACE_ART) {
+      const bob = Math.abs(Math.sin(_frame*4.5 + legPhase))*1.6*z;
+      g.save();
+      if (fog) g.globalAlpha = 0.6;
+      g.globalAlpha *= 0.24; g.fillStyle = '#000';
+      g.beginPath(); g.ellipse(sx, sy+1.5*z, 5.5*z, 2.2*z, 0, 0, Math.PI*2); g.fill();
+      g.restore();
+      g.save();
+      if (fog) g.globalAlpha = 0.6;
+      const ok = ART.drawProp(g, `folk_mira_${FOLK_ART[strHash(color)%FOLK_ART.length]}`,
+                              sx, sy - bob, 15*z, 224);
+      if (ok && rain) drawEmoji(g, '☂️', sx, sy-24*z-bob, 12*z);
+      g.restore();
+      if (ok) return;
+    }
 
     if (USE_EMOJI) {
       g.save();
@@ -3294,7 +3408,7 @@ const PLANET = (() => {
 
   // Active player hull on the apron. Prefer the top-down flight sprite so the
   // ship on the pad is the same craft you fly; iso lander is the fallback.
-  function drawPlayerShip(g, sx, sy, z, s) {
+  function drawPlayerShip(g, sx, sy, z, s, showName) {
     const hullKey = (s && s.ships && s.activeShipId != null)
       ? ((s.ships.find(sh => sh.id === s.activeShipId) || {}).hullKey || 'vulture')
       : 'vulture';
@@ -3312,15 +3426,19 @@ const PLANET = (() => {
       g.drawImage(im, sx - w / 2, footY - h, w, h);
       const label = (typeof CONFIG !== 'undefined' && CONFIG.hulls && CONFIG.hulls[hullKey])
         ? CONFIG.hulls[hullKey].name : hullKey;
-      g.save();
-      g.font = `bold ${Math.max(9, 10 * z) | 0}px monospace`;
-      g.textAlign = 'center'; g.textBaseline = 'top';
-      g.fillStyle = 'rgba(8,12,20,0.82)';
-      const tw = g.measureText(label).width + 10 * z;
-      g.fillRect(sx - tw / 2, footY + 4 * z, tw, 13 * z);
-      g.fillStyle = '#9fd8ff';
-      g.fillText(label, sx, footY + 5 * z);
-      g.restore();
+      // Suppressed while the proximity card is up — "Your Ship" and the hull
+      // plate stacked two labels on the same object in the middle of the frame.
+      if (showName !== false) {
+        g.save();
+        g.font = `bold ${Math.max(9, 10 * z) | 0}px monospace`;
+        g.textAlign = 'center'; g.textBaseline = 'top';
+        g.fillStyle = 'rgba(8,12,20,0.82)';
+        const tw = g.measureText(label).width + 10 * z;
+        g.fillRect(sx - tw / 2, footY + 4 * z, tw, 13 * z);
+        g.fillStyle = '#9fd8ff';
+        g.fillText(label, sx, footY + 5 * z);
+        g.restore();
+      }
       g.save();
       g.globalAlpha = 0.22 + 0.12 * Math.sin(_frame * 1.6);
       g.fillStyle = '#FF9A3C';
@@ -3397,6 +3515,24 @@ const PLANET = (() => {
   function drawCar(g, sx, sy, heading, z, occupied) {
     const hw = ISO_HW*z*0.85, hh = ISO_HH*z*0.85;
     const bh = 8*z;
+    // The player's Rover had no art at all — it drew as a flat orange slab with
+    // a white arrow while the NPC traffic beside it used painted sprites. The
+    // vehicle sheet already ships a six-wheel rover; use it, nose mirrored to
+    // the heading, and keep the procedural box as the headless/fallback path.
+    if (SURFACE_ART) {
+      g.save(); g.globalAlpha = 0.24; g.fillStyle = '#000';
+      g.beginPath(); g.ellipse(sx, sy + hh*0.5, hw*0.62, hh*0.55, 0, 0, Math.PI*2); g.fill();
+      g.restore();
+      if (ART.drawProp(g, `veh_${_pdef.propset||'mira'}_rover`, sx, sy + hh*0.85,
+                       46*z, 320, Math.cos(heading) < 0)) {
+        if (occupied) {
+          g.save(); g.globalAlpha = 0.9; g.fillStyle = '#FFD24A';
+          g.beginPath(); g.arc(sx, sy - 26*z, 2.2*z, 0, Math.PI*2); g.fill();
+          g.restore();
+        }
+        return;
+      }
+    }
     isoBox(g, sx, sy, hw, hh, bh, '#D04820', '#903218', '#A03A1E', C.ink);
     // Heading arrow on top face — project heading direction into iso screen space
     const hcos = Math.cos(heading), hsin = Math.sin(heading);
@@ -3442,7 +3578,7 @@ const PLANET = (() => {
 
   function _tickFarBake(world) {
     const set = (world.def && world.def.propset) || 'mira';
-    if (!ART.get('slab_' + set + '_grass_a')) return null;     // art not loaded yet
+    if (!SURFACE_ART || !ART.get('slab_' + set + '_grass_a')) return null;     // art not loaded yet
     if (_farBake && _farBake.seed === world.seed) {
       if (_farBake.done) return _farBake;
     } else {
@@ -3504,7 +3640,7 @@ const PLANET = (() => {
           else if (slabKey === 'stone_path' && st.path) tint = st.path;
           else if (slabKey.startsWith('soil') && st.dirt) tint = st.dirt;
         }
-        ART.drawSlab(b, fbk, bx, by, hw0, hh0, tint);
+        SURFACE_ART && ART.drawSlab(b, fbk, bx, by, hw0, hh0, tint);
         if (ttype === T_ROAD && col !== def.road) {
           b.save(); b.globalAlpha = 0.42; flatTile(b, bx, by, col, null); b.restore();
         }
@@ -3726,7 +3862,7 @@ const PLANET = (() => {
     const _softGround = CWE ? CWE.isSoftGround(_pdef) : (_clay || _diorama);
     const _thw = ISO_HW*z, _thh = ISO_HH*z;
     const _zoomSettled = (_cam.z === _zoomTgt);
-    if (!_softGround && (_zoomSettled || ART._lastCacheHw < 0) &&
+    if ((_zoomSettled || ART._lastCacheHw < 0) &&
         (ART._lastCacheHw !== _thw || ART._lastCacheHh !== _thh)) {
       const count = ART.buildTileCache(_thw, _thh);
       if (count > 0) { ART._lastCacheHw = _thw; ART._lastCacheHh = _thh; }
@@ -3766,7 +3902,7 @@ const PLANET = (() => {
                    : cr0 ? 'soil_seedling' : 'soil_tilled';
           let fk = 'slab_'+(_pdef.propset||'mira')+'_'+sk;
           if (!ART.slabReady(fk)) fk = 'slab_mira_'+sk;
-          ART.drawSlab(g, fk, p2.x, p2.y-et, ISO_HW*z, ISO_HH*z);
+          SURFACE_ART && ART.drawSlab(g, fk, p2.x, p2.y-et, ISO_HW*z, ISO_HH*z);
         }
         // landing-pad bullseyes stay visible on the apron
         for (const k in padDecals) {
@@ -3829,7 +3965,7 @@ const PLANET = (() => {
           }
           let fullKey = 'slab_' + (_pdef.propset || 'mira') + '_' + slabKey;
           if (!ART.slabReady(fullKey)) fullKey = 'slab_mira_' + slabKey;
-          const has = thh >= 8 && ART.slabReady(fullKey);
+          const has = thh >= 8 && SURFACE_ART && ART.slabReady(fullKey);
           flatTile(g, sx, sy, has ? darker(col, 0.74) : col, null);
           if (has) {
             const st = _pdef.slabTint || null;
@@ -3845,7 +3981,7 @@ const PLANET = (() => {
               else if (slabKey === 'stone_path' && st.path) tint = st.path;
               else if (slabKey.startsWith('soil') && st.dirt) tint = st.dirt;
             }
-            ART.drawSlab(g, fullKey, sx, sy, thw, thh, tint);
+            SURFACE_ART && ART.drawSlab(g, fullKey, sx, sy, thw, thh, tint);
             if (ttype === T_ROAD && col !== _pdef.road) {
               g.save(); g.globalAlpha = 0.42; flatTile(g, sx, sy, col, null); g.restore();
             }
@@ -3906,7 +4042,10 @@ const PLANET = (() => {
           if (solidHere && e > eS) {
             cliffS = true;
             const ch = (e - eS) * CLIFF_PX * _cam.z;
-            const fall = tiles[I(tx, ty + 1)] === T_WATER && ch > 5;
+            // A waterfall needs a real drop. Keyed off screen height it fired on
+            // every single shoreline tile and lined whole rivers with white posts;
+            // two elevation steps means a gorge, which is what it is meant to be.
+            const fall = tiles[I(tx, ty + 1)] === T_WATER && (e - eS) >= 2;
             if (_diorama) {
               drawDioramaCliff(g, sx, sy, z, col, ch, 'S', fall, isLavaCliff);
             } else {
@@ -3941,7 +4080,7 @@ const PLANET = (() => {
           if (solidHere && e > eE) {
             cliffE = true;
             const ch = (e - eE) * CLIFF_PX * _cam.z;
-            const fall = tiles[I(tx + 1, ty)] === T_WATER && ch > 5;
+            const fall = tiles[I(tx + 1, ty)] === T_WATER && (e - eE) >= 2;
             if (_diorama) {
               drawDioramaCliff(g, sx, sy, z, col, ch, 'E', fall, isLavaCliff);
             } else {
@@ -4071,11 +4210,22 @@ const PLANET = (() => {
         // city pre-built structure
         if (cityBuildAtPos[key]) {
           const _cbDef = CITY_BY_KEY[cityBuildAtPos[key].type];
-          const _cbNear = Math.hypot(prog.px-tx, prog.py-ty) < 3.5;
-          drawBuilding(g, sx, sy, cityBuildAtPos[key].type, z, true, undefined, _cbNear);
+          // Nameplates only surface within 3.5 tiles — exactly the range where an
+          // interactive building also raises its proximity card, so those two
+          // stacked a white "Traders Guild" over a green "Trade Guild" on the
+          // same roof. Scenery keeps its plate; anything with a card defers.
+          const _cbType = cityBuildAtPos[key].type;
+          const _cbCard = !!(BUILDING_CARDS[_cbType] && BUILDING_CARDS[_cbType].key === 'E');
+          const _cbNear = !_cbCard && Math.hypot(prog.px-tx, prog.py-ty) < 3.5;
+          drawBuilding(g, sx, sy, _cbType, z, true, undefined, _cbNear);
+          // Shop sign = mid-range wayfinding. It used to appear within 3.2 tiles,
+          // which is inside the proximity card's 3.4, so every approach ended
+          // with the sign and the card printing the same name on top of each
+          // other. Hand over to the card once it takes the screen.
           const _bCard = BUILDING_CARDS[cityBuildAtPos[key].type];
+          const _bd = Math.hypot(prog.px - tx, prog.py - ty);
           if (_cbDef && _bCard && _bCard.key === 'E' && z > 0.6 &&
-              Math.hypot(prog.px-tx, prog.py-ty) < 3.2) {
+              _bd >= 3.4 && _bd < 9) {
             const _signBob = Math.sin(_frame * 1.1 + tx * 0.7 + ty * 0.5) * 3 * z;
             const _signY = sy - _cbDef.bh * z - 14 * z + _signBob;
             const _nCol = _cbDef.neon || '#00FFEE';
@@ -4115,6 +4265,10 @@ const PLANET = (() => {
             const { x:psx2, y:psy2 } = tileScreen(p.x, p.y, W, H);
             const pe4 = (elevA[I(p.x,p.y)]||0)*CLIFF_PX*_cam.z;
             const bob2 = p.big ? 0 : Math.sin(_frame*1.2 + p.phase)*0.8*_cam.z;
+            // Clay set piece (pipeline.py `scatter`) if this prop has art, else emoji.
+            if (SURFACE_ART && p.art &&
+                ART.drawProp(g, `${p.pset||'scat'}_${_pdef.propset||'mira'}_${p.art}`,
+                             psx2, psy2 - pe4 - bob2, (p.big ? 60 : 26)*_cam.z, 256) ) continue;
             drawEmoji(g, p.e, psx2, psy2 - pe4 - bob2, (p.big ? 72 : 32)*_cam.z);
           }
         }
@@ -4196,7 +4350,8 @@ const PLANET = (() => {
     {
       const se = (elevA[I(shipX, shipY)] || 0) * CLIFF_PX * z;
       const { x: ssx, y: ssy0 } = tileScreen(shipX + 0.5, shipY + 0.5, W, H);
-      drawPlayerShip(g, ssx, ssy0 - se, z, s);
+      const shipCardUp = Math.hypot(prog.px - (shipX + 0.5), prog.py - (shipY + 0.5)) < 3.4;
+      drawPlayerShip(g, ssx, ssy0 - se, z, s, !shipCardUp);
     }
 
     // ── Tap-to-move destination marker ──────────────────────────────────────────
@@ -4415,17 +4570,23 @@ const PLANET = (() => {
       }
     }
 
-    // biome label (top-center) — neon
+    // Place label (top-center). Where you ARE beats what the soil is: standing in
+    // a town square under a badge reading "Jungle" told the player nothing.
     const bNames=["Grassland","Jungle","Desert","Mountains"];
     const btx=Math.floor(prog.px), bty=Math.floor(prog.py);
+    const inRect=(r)=>r && btx>=r.x0 && btx<=r.x1 && bty>=r.y0 && bty<=r.y1;
     if (btx>=0&&btx<MAP_W&&bty>=0&&bty<MAP_H) {
       const bio = world.biomeA[bty*MAP_W+btx];
+      const place = inRect(world.port) ? 'Spaceport'
+                  : inRect(world.city) ? 'Town'
+                  : inRect(world.farm) ? 'Homestead'
+                  : null;
       g.fillStyle='rgba(2,4,16,0.80)';
       g.beginPath(); if (g.roundRect) g.roundRect(W/2-52,10,104,24,4); else g.rect(W/2-52,10,104,24); g.fill();
       g.strokeStyle='rgba(0,220,255,0.25)'; g.lineWidth=0.8;
       g.beginPath(); if (g.roundRect) g.roundRect(W/2-52,10,104,24,4); else g.rect(W/2-52,10,104,24); g.stroke();
       g.fillStyle='#00FFEE'; g.font='11px sans-serif'; g.textAlign='center';
-      g.fillText(bNames[bio]||"Grassland", W/2, 27);
+      g.fillText(place || bNames[bio] || "Grassland", W/2, 27);
     }
 
     // (build selection is now the bottom toolbar's Build strip — no top-right panel)
@@ -4606,7 +4767,10 @@ const PLANET = (() => {
       if (t.age < 0.15) a = t.age/0.15;
       else if (t.age > life-0.5) a = Math.max(0, (life-t.age)/0.5);
       if (a <= 0) continue;
-      const txt = t.text.length>46 ? t.text.slice(0,45)+'…' : t.text;
+      // Cap by available width, not a magic 46 — that clipped the very first
+      // line the player reads ("...is yours to h…").
+      const maxCh = Math.max(46, Math.floor((W - 70) / 6.2));
+      const txt = t.text.length>maxCh ? t.text.slice(0,maxCh-1)+'…' : t.text;
       const tw = g.measureText(txt).width, pw = tw+26, ph = 19, px = W/2-pw/2;
       g.globalAlpha = a*0.85;
       g.fillStyle = 'rgba(2,4,16,0.82)';
@@ -5570,11 +5734,7 @@ const PLANET = (() => {
     // Read-only accessor for the generated world — playtest/debug harnesses use
     // this for state-level asserts (tiles/buildings/elev) when pixels can't be
     // trusted (see the automated-pane rasterizer gotcha).
-    _debugWorld() {
-      if (typeof MIRA_WORLD !== "undefined" && MIRA_WORLD.active && MIRA_WORLD.active())
-        return MIRA_WORLD._debugWorld();
-      return _worldCache;
-    },
+    _debugWorld() { return _worldCache; },
     _debugCam() { return { z: _cam.z, tgt: _zoomTgt, x: _cam.x, y: _cam.y }; },
 
     // Headless farm → sleep → trade → quest smoke test
@@ -5605,10 +5765,72 @@ const PLANET = (() => {
         check(PLANET_DEFS.selene.ground === "diorama", "selene diorama ground");
         check(PLANET_DEFS.selene.parentPlanet === "mira", "selene orbits mira");
 
-        if (typeof MIRA_WORLD !== "undefined" && MIRA_WORLD.selfTest) {
-          const mf = MIRA_WORLD.selfTest();
-          for (const f of mf) fails.push(f);
-        } else check(false, "MIRA_WORLD missing");
+        this.land(s, "mira");
+        check(s.onPlanet === true, "land mira");
+        check(s.currentPlanetName === "mira", "planet key");
+        const prog = s.planetProgress.mira;
+        check(!!prog, "progress created");
+        check(prog._welcomed === true, "first-land welcome");
+        check((s.seedBag.carrot || 0) >= 2, "starter seeds granted");
+        const world = this._debugWorld();
+        check(!!world && world.HX != null, "world gen");
+        check(!!world.farm, "farm rect on world");
+        check(!blocked(world.HX + 0.5, world.HY + 0.5, world, prog), "pad is walkable");
+        // Layout invariants, over a spread of seeds — the two that silently broke
+        // before: massifs dropped onto the town/beds, and a pad whose road did
+        // not actually reach town while the hint said "walk the road to town".
+        {
+          const ovl = (a0, a1, b0, b1) => a0 <= b1 && b0 <= a1;
+          let footBad = 0, cutOff = 0;
+          for (let i = 0; i < 24; i++) {
+            prog.worldSeed = 1000 + i * 7919;
+            _worldCache = null;
+            const wS = getWorld(prog.worldSeed, "mira");
+            const rects = [wS.city, wS.port, wS.farm];
+            const over = (o, span) => {
+              const r = Math.max(1, (span || 3) / 2);
+              return rects.some(R => ovl(o.x - r, o.x + r, R.x0, R.x1) &&
+                                     ovl(o.y - r, o.y + r, R.y0, R.y1));
+            };
+            for (const L of (wS.landmarks || [])) if (over(L, L.w)) footBad++;
+            for (const V of (wS.landscapes || [])) if (over(V, V.w)) footBad++;
+            // flood the road network out of the apron; it must reach the town
+            const seen = new Uint8Array(MAP_W * MAP_H), q = [];
+            const st = (wS.port.y0 + 2) * MAP_W + (wS.port.x0 + 1);
+            if (wS.tiles[st] === T_ROAD) { q.push(st); seen[st] = 1; }
+            while (q.length) {
+              const k = q.pop(), x = k % MAP_W, y = (k / MAP_W) | 0;
+              for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+                const nx = x + dx, ny = y + dy;
+                if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H) continue;
+                const nk = ny * MAP_W + nx;
+                if (seen[nk] || wS.tiles[nk] !== T_ROAD) continue;
+                seen[nk] = 1; q.push(nk);
+              }
+            }
+            let touch = 0;
+            for (let y = wS.city.y0; y <= wS.city.y1; y++)
+              for (let x = wS.city.x0; x <= wS.city.x1; x++) if (seen[y * MAP_W + x]) touch++;
+            if (touch < 10) cutOff++;
+          }
+          check(footBad === 0, "no massif lands on town/port/beds (" + footBad + ")");
+          check(cutOff === 0, "pad road reaches town on every seed (" + cutOff + " cut off)");
+          _worldCache = null;
+        }
+        {
+          const kPlant = `${(world.farm.x0 + 4) | 0},${(world.farm.y1 - 1) | 0}`;
+          const [ptx, pty] = kPlant.split(',').map(Number);
+          delete prog.tilled[kPlant]; delete prog.crops[kPlant];
+          s.seedBag.carrot = (s.seedBag.carrot || 0) + 2;
+          prog.selSeed = 'carrot';
+          doToolAction(prog, world, 'plant', ptx, pty, s);
+          check(!prog.crops[kPlant], "plant refuses untilled soil");
+          doToolAction(prog, world, 'till', ptx, pty, s);
+          check(!!prog.tilled[kPlant], "till prepares the bed");
+          doToolAction(prog, world, 'plant', ptx, pty, s);
+          check(!!prog.crops[kPlant], "plant after till");
+        }
+        s.onPlanet = false;
         // Selene moon-base surface smoke (clay planet_surface path)
         s.onPlanet = false;
         this.land(s, "selene");
@@ -5632,9 +5854,6 @@ const PLANET = (() => {
 
     land(s, planetName) {
       const pKey = toKey(planetName);
-      if (pKey === "mira" && typeof MIRA_WORLD !== "undefined" && MIRA_WORLD.land) {
-        return MIRA_WORLD.land(s);
-      }
       // Landable = has a PLANET_DEF (Mira, Vesper, Cinder, Dusk, Sorn).
       // Gas giants + Nox Prime stay blocked with their story stubs.
       if (!PLANET_DEFS[pKey]) {
@@ -5700,9 +5919,6 @@ const PLANET = (() => {
     },
 
     launch(s) {
-      if ((s.currentPlanetName || "mira") === "mira" && typeof MIRA_WORLD !== "undefined" && MIRA_WORLD.launch) {
-        return MIRA_WORLD.launch(s);
-      }
       const prog = getProgress(s, s.currentPlanetName||"mira");
       if (prog._launching) return;
       prog._launching=true; prog.fadeAlpha=0; prog.fadeDir=1; prog.fadeMsg="Launching…";
@@ -5713,9 +5929,6 @@ const PLANET = (() => {
     // flagged so we auto-interact the instant the player arrives. This is the
     // primary mobile control: tap ground to walk, tap a building to go use it.
     tap(sx, sy, s) {
-      if ((s.currentPlanetName || "mira") === "mira" && typeof MIRA_WORLD !== "undefined" && MIRA_WORLD.tap) {
-        return MIRA_WORLD.tap(sx, sy, s);
-      }
       const pKey  = s.currentPlanetName||"mira";
       const prog  = getProgress(s, pKey);
       const world = getWorld(prog.worldSeed, pKey);
@@ -5850,9 +6063,6 @@ const PLANET = (() => {
     },
 
     tick(dt, s) {
-      if ((s.currentPlanetName || "mira") === "mira" && typeof MIRA_WORLD !== "undefined" && MIRA_WORLD.tick) {
-        return MIRA_WORLD.tick(dt, s);
-      }
       // NOTE: tick() is pure state mutation — no canvas calls.
       // getWorld() handles HEADLESS internally. Safe to run headlessly.
       const pKey = s.currentPlanetName||"mira";
@@ -6325,9 +6535,6 @@ const PLANET = (() => {
     },
 
     draw(g, s) {
-      if ((s.currentPlanetName || "mira") === "mira" && typeof MIRA_WORLD !== "undefined" && MIRA_WORLD.draw) {
-        return MIRA_WORLD.draw(g, s);
-      }
       if (HEADLESS) return;
       // Draw in LOGICAL units (CONFIG.W/H) — the frame loop applies a renderScale
       // transform that maps these onto the physical backing buffer. Using the raw

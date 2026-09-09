@@ -251,7 +251,7 @@ const PLANET_DATA = (() => {
     cinder:    { name: "Cinder",    msg: "Lava plains. No landing without heat shielding." },
     arix:      { name: "Arix",      msg: "Gas giant — no surface to land on." },
     dusk:      { name: "Dusk",      msg: "Ice fields, Krag ice-drilling rigs. Pad not yet cleared." },
-    sorn:      { name: "Sorn",      msg: "Desert heat. Krag sand-caravan hub. Landing zone coming soon." },
+    sorn:      { name: "Sorn",      msg: "Desert heat. Krag sand-caravan hub. No cleared landing pad." },
     halveth:   { name: "Halveth",   msg: "Gas giant — no surface. The moons are another matter." },
     nox_prime: { name: "Nox Prime", msg: "Silence. The beacon on approach reads only static." },
   };

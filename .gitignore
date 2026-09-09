@@ -8,6 +8,8 @@ __pycache__/
 
 # Sprite-pipeline scratch (regenerable via sprites/pipeline.py)
 sprites/*/_debug/
+sprites/**/*.bak
+sprites/**/*.bak2
 sprites/test_ship.*
 
 # Stale one-off build snapshots — game.html is the canonical build (build.py)

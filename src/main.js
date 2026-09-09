@@ -3075,7 +3075,7 @@ if (HEADLESS) {
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
   GAME._canvas = canvas; GAME._ctx = ctx;
-  window.GAME = GAME; window.GAME_CONFIG = CONFIG; GAME._input = input;   // debug handles (console access)
+  GAME._input = input;
   // Bind a LOGICAL-dims proxy (not the raw canvas) so warp-UI draw + hit-boxes
   // use CONFIG.W/H units, matching the logical tap coords — the backing buffer
   // is now physical (device) pixels and would mis-scale both.
@@ -3251,6 +3251,7 @@ if (HEADLESS) {
   const applyKeys = () => { input.ax = (held.right ? 1 : 0) - (held.left ? 1 : 0); input.ay = (held.down ? 1 : 0) - (held.up ? 1 : 0); };
   const keyDir = k => ({ arrowleft: "left", a: "left", arrowright: "right", d: "right", arrowup: "up", w: "up", arrowdown: "down", s: "down" }[k]);
   addEventListener("keydown", e => {
+    if (e.repeat) return;   // held keys never re-fire edge intents (E on a confirm dialog would launch)
     const m = keyDir(e.key.toLowerCase());
     if (m) { held[m] = true; applyKeys(); e.preventDefault(); }
     if (e.key === " ") { input.tractorEdge = true; e.preventDefault(); }
@@ -3315,7 +3316,7 @@ if (HEADLESS) {
       // On the planet surface a single-finger tap sets a walk destination; a
       // second finger is a pinch-zoom, handled by PLANET's own touch listeners, so
       // don't let it register as a tap.
-      if (s.onPlanet) { if (ptrs.size === 1) GAME.overlayClick(p.x, p.y); return; }
+      if (s.onPlanet) { if (e.isPrimary) GAME.overlayClick(p.x, p.y); return; }   // primary finger, not ptrs.size: a lost pointerup must not deaden taps
       // Galaxy map: one finger drags to pan, two pinch to zoom; a clean tap (no
       // drag) falls through to the on-map buttons on pointerup.
       if (s.galaxyMapOpen) {
@@ -3387,6 +3388,9 @@ if (HEADLESS) {
     if (ptrs.size < 2) pinch0 = 0;
   };
   addEventListener("pointerup", endPtr); addEventListener("pointercancel", endPtr);
+  // iOS drops pointerup after system gestures → phantom pointers; purge on focus loss
+  const purgePtrs = () => { ptrs.clear(); heldPtrs.clear(); aimPtr = aimId = null; pending = flyPending = mapPtr = null; pinch0 = 0; for (const k in held) held[k] = false; applyKeys(); input.ax = input.ay = 0; };
+  addEventListener("blur", purgePtrs); document.addEventListener("visibilitychange", () => { if (document.hidden) purgePtrs(); });
 
   const applyAim = () => {
     // Hold-to-thrust only — tap-fly never latches aim from a held finger
