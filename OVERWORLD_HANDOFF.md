@@ -1,6 +1,6 @@
 # Overworld (planet surface) — handoff
 
-Status as of 2026-09-09. Everything below is built into `game.html` and green in the
+Status as of 2026-09-09 (evening: pathing + per-world prop kits landed). Everything below is built into `game.html` and green in the
 headless suite (`python3 build.py --check`). Read this first when picking the work back up.
 
 ## What exists
@@ -38,7 +38,7 @@ surface memory freed).
 
 ## Data model (all in overworld.js)
 
-- `WORLD_DEFS[key]` — name, set (art prefix), trees/hill/rocks/berry (node variants that
+- `WORLD_DEFS[key]` — name, set (art prefix), trees/hill/rocks/berries (node variants that
   MUST exist under `sprites/<set>/node_*.png`), liquid, weather {kind,p,sub}, tint keyframes
   (start at hour 5, end at 21), ambientDay/Night sfx names, seed, `base:true` (Selene
   building remap), `crops` (3 ids from SEEDS with `home === key`).
@@ -65,11 +65,28 @@ surface memory freed).
 - `python3 pipeline.py crops <set>` — 3 crops × 3 stages (CROP_SHEETS has all six).
 - `python3 pipeline.py tiles <set>` — 9 seamless ground textures (PLANET_TILES; selene added).
 - `python3 pipeline.py hero [s|n|e]` — player frames, one sheet per facing (HERO_*).
-- `python3 pipeline.py craft mira` — the bench (`way_craftbench`).
+- `python3 pipeline.py kits <world|all> [fences|nodes|wayside|scatter|vehicles]` — the
+  per-world prop kits (KITS table: one key vocabulary, per-world materials). Resumable:
+  skips any sheet whose outputs exist, so re-run one category with a tweaked prompt via the
+  single commands (`nodes selene`, `wayside sorn`, `fences cinder`, …). Fence kit keys:
+  `fence_h`/`fence_h_b` (straight-on runs, tile end to end), `fence_v` (end-on strip for
+  N-S runs), `fence_post`, `gate`, `railing`. Node kit per world = 4 trees (one `hill`
+  species), 3 rocks, 2 berries (`WORLD_DEFS[key].berries`, picked by tile hash so the
+  layout rnd() stream is untouched). Wayside/scatter/vehicle kits share generic keys
+  (`signpost well craftbench wreck bench lamp` / `flowers critter bale scarecrow crates
+  trough` / `pickup van hauler rover tractor trike`) and the engine addresses them via
+  `WAY()/SCAT()/VEH()` with `D.set`.
+- If a sheet comes back with white grid lines between cells, re-cut it from
+  `_debug/<kind>_<world>_sheet.png` with `grid_cells(..., inset=16)` (the border flood
+  stops at the white line and keeps the whole cell otherwise). Baked captions under cells
+  are harmless — the parser keeps only the main connected blob.
 - Re-run a sheet if a row comes out cropped at the head (sorn/dusk folk needed a 2nd run).
-- Registration lives in `src/game/sprites.js`: FOLK_SETS, CROP_DEFS, WAY_VARIANTS,
-  PLAYER_KEYS (hero), TERRAIN_TILESETS; `_artPackMatch` loads only the landing world's
-  folk/crops. The engine selfTest asserts every emitted key is in ART_MANIFEST.
+- Registration lives in `src/game/sprites.js`: NODE_KIT (per-set node lists — only
+  register what is on disk), KIT_SETS × WAY/SCAT/VEH_VARIANTS, CROP_DEFS, FOLK_VARIANTS,
+  PLAYER_KEYS (hero), TERRAIN_TILESETS. Every life key is `prefix_<set>_variant` and
+  `_artPackMatch` loads only the landing world's. The engine selfTest asserts every
+  emitted key is in ART_MANIFEST. Mira keeps `tree_palm/cactus/dead` + `veh_*` legacy
+  keys for the iso engine (planet_surface.js).
 
 ## Build / test / verify
 
@@ -88,18 +105,27 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
   canvas memory eviction after backgrounding (≈27 MB of baked chunks per world), first-view
   bake hitch on old phones, drag magnitude off slightly on notched screens.
 
+## Movement
+
+Tap paths are BFS on the tile grid, then string-pulled (`smoothPath` / `lineClear`, same 4
+body sample points as `moveBody`) into a few diagonal legs. Heading eases toward the
+command (`p.vx/vy`, k = dt·14), facing flips only when the other axis dominates by 1.4×,
+and waypoint stalls are progress-based (`wpD`, 0.5 s player / 1 s NPC) — do NOT reintroduce
+a fixed per-leg timer, legs are long now. NPCs share `findPath(..., n.x, n.y)`.
+
 ## Known gaps / next ideas
 
-- Mobile `www` sprite copy not refreshed for the iOS build (`build_mobile.py` copies ALL
-  sprites; run it before `cap sync`).
-- Vehicles/scatter/wayside art is still the shared Mira set on every world.
+- Real-device pass still owed (simulator boots fine): phantom pointers after system
+  gestures, canvas eviction after backgrounding, first-view bake hitch, notched-screen drag.
+- Ground-scatter `prop_*` decor (grass tufts/flowers) is still the shared Mira set on all
+  six worlds (PROP_SHEETS has mira only); a `props <world>` per world is the next art gap.
+- Cinder `fence_v` came out as a V of two boards — usable but a regen (`fences cinder`)
+  with "one post" stressed would read better. Sorn wayside pieces carry small sand pads.
 - A few generated ground textures carry a faint baked seam line (cinder/selene road);
-  regenerate the tile or scrub the column (see the seam-scrub snippet in the session log:
-  replace an outlier row/column by its neighbours' average).
-- Selene has no crystal tree sprite (uses dead trees); `node_selene_tree_crystal` would
-  need generating.
+  regenerate the tile or scrub the column (replace an outlier row/column by its
+  neighbours' average).
 - Ideas queued: animals around the barn, surface music loop, festivals on a day cadence,
-  interiors, per-world vehicles.
+  interiors, walk-cycle frame rate (4 frames at ~7 fps still reads a little steppy).
 
 ## Memory pointer
 

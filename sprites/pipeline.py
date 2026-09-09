@@ -761,6 +761,7 @@ def _run_billboard_sheet(kind, planet="mira", from_sheet=None):
         "crops":    (CROP_SHEETS,    "crop", 220),
         "scatter":  (SCATTER_SHEETS, "scat", 260),
         "wayside":  (WAYSIDE_SHEETS, "way",  260),
+        "fences":   (FENCE_SHEETS,   "way",  260),
         "craft":    (CRAFT_SHEETS,   "way",  260),
     }[kind]
     spec = table.get(planet)
@@ -1506,9 +1507,260 @@ def run_playerlines(only=None, job_only=None, from_sheet=None, dark_max=34):
     print("  3. python3 build.py --check")
 
 
+# ─────────────────────── overworld per-world prop kits ───────────────────────
+# One vocabulary of keys shared by every world (game/overworld.js addresses
+# them as way_<set>_<key> / scat_<set>_<key> / veh_<set>_<key> / node_<set>_<key>)
+# with per-world materials baked into the prompt. Fences are drawn STRAIGHT-ON:
+# fence_h tiles end to end along an E-W row, fence_v is the end-on view for
+# N-S runs, gate/railing share the fence_h footprint.
+#   python3 pipeline.py kits <world|all> [fences|nodes|wayside|scatter|vehicles]
+# Skips any sheet whose outputs already exist, so it is safe to re-run.
+
+KIT_LOCK = ("Cute stylized 3D game objects in soft matte clay-render style, chunky rounded proportions, "
+            "hand-painted feel, soft saturated colors, one soft daylight from the upper left, gentle per-element "
+            "ambient occlusion, cozy miniature diorama feel like a cartoon city-builder. Each object is ONE connected "
+            "shape floating on a PURE BLACK background: no ground plane, no grass base, no cast shadow, no text, "
+            "no borders, no base plinth. Same scale in every cell, generous black margin around each object.")
+
+KITS = {
+    "mira": dict(
+        world="a temperate farm world — warm honey timber, grey fieldstone, spring-green foliage",
+        post="warm honey timber", rail="honey timber rail",
+        nodes=[("tree_oak_a", "OAK TREE — fat rounded leafy green canopy on a short thick brown trunk"),
+               ("tree_oak_b", "OAK TREE variant — a second whole oak tree, rounder and slightly taller, broad canopy of two rounded leafy clumps on a thick trunk"),
+               ("tree_birch", "BIRCH — slim pale white trunk with black flecks, airy yellow-green canopy"),
+               ("tree_pine", "PINE — plump conifer of three stacked rounded green tiers, TALLER than the others"),
+               ("rock_a", "BOULDER — one big smooth rounded grey boulder with two small ones at its base"),
+               ("rock_b", "CRACKED ROCK — rounded grey-brown rock with a pale quartz vein"),
+               ("rock_mossy", "MOSSY ROCK — grey boulder with a soft green moss cap"),
+               ("berry_bush", "BERRY BUSH — fat rounded bush loaded with glossy blueberries"),
+               ("berry_bramble", "BRAMBLE — low tangled bush with red raspberries and thorny canes")],
+        wayside=["SIGNPOST — chunky timber post with two blank arrow boards pointing opposite ways, NO writing",
+                 "STONE WELL — low round fieldstone well with a small peaked wooden roof on two posts and a bucket on a rope",
+                 "CRAFT BENCH — sturdy timber workbench with a vice, a hammer and a saw laid on top, front view",
+                 "BROKEN CART — small wrecked wooden hauler cart tipped on its side, one wheel off, faded orange paint",
+                 "BENCH — simple timber slat bench with iron legs, side view",
+                 "LAMP POST — short iron lamp post with a warm glowing glass lantern"],
+        scatter=["SUNFLOWERS — clump of three tall sunflowers with fat golden petals and broad leaves",
+                 "BUTTERFLY — one chunky butterfly with rounded orange and cream wings spread open, no flowers",
+                 "HAY BALE — one round bale of coiled golden straw with two rope bands, wider than tall",
+                 "SCARECROW — friendly scarecrow on a crossed post, patched burlap shirt, straw hat",
+                 "CRATE STACK — three stacked wooden crates with visible plank slats",
+                 "WATER TROUGH — long rounded wooden trough of pale blue water, low and wide"],
+        vehicles=["PICKUP TRUCK — stubby cab, short open cargo bed, cheerful red paint",
+                  "DELIVERY VAN — rounded boxy body, cream paint with a teal stripe",
+                  "CARGO HAULER — chunky flatbed truck carrying two strapped crates, deep blue paint",
+                  "SIX-WHEEL ROVER — rounded bubble canopy, six fat tyres, sandy tan and orange paint",
+                  "FARM TRACTOR — tiny cab, huge rear wheels, bright green paint with a yellow engine block",
+                  "CARGO TRIKE — three wheels, tiny open cab, one crate on the back, mustard yellow paint"]),
+    "cinder": dict(
+        world="a volcanic foundry world — charred black timber, dark basalt, riveted cast iron, glowing orange ember cracks",
+        post="charred black timber post with a glowing orange crack", rail="riveted dark iron rail",
+        nodes=[("tree_ember_a", "EMBER TREE — scorched black trunk and branches with glowing orange cracks, sparse dark red leaves"),
+               ("tree_ember_b", "EMBER TREE variant — wider crown, more glowing cracks, a few floating embers"),
+               ("tree_thorn", "THORN TREE — twisted dark grey trunk with red-tipped thorny branches"),
+               ("tree_charspire", "CHAR SPIRE — TALL narrow charred conifer, black with orange ember tips"),
+               ("rock_basalt_a", "BASALT BOULDER — dark charcoal chunk of columnar basalt"),
+               ("rock_basalt_b", "BASALT ROCK — rounded black rock split by one glowing orange crack"),
+               ("rock_obsidian", "OBSIDIAN — glossy black glassy rock with sharp facets"),
+               ("berry_cactus", "FIRE CACTUS — chunky dark green cactus with glowing orange fruit"),
+               ("berry_firepod", "EMBER POD BUSH — low dark bush with glowing red seed pods")],
+        wayside=["SIGNPOST — riveted iron post with two blank arrow plates, NO writing",
+                 "COOLANT CISTERN — squat riveted iron cistern with a hand pump, a glowing orange gauge and a spout",
+                 "FORGE BENCH — heavy iron workbench with an anvil, tongs and a glowing coal tray, front view",
+                 "WRECKED ORE CART — iron mine cart tipped over with spilled black ore and a bent wheel",
+                 "BENCH — a slab of dark basalt on two iron legs, side view",
+                 "BRAZIER LAMP — short iron post topped with an open brazier of glowing coals"],
+        scatter=["FIRE LILIES — clump of three orange-red lilies with glowing tips and dark leaves",
+                 "EMBER MOTH — one chunky moth with glowing orange-veined dark wings spread open",
+                 "COAL SACKS — pile of three fat grey sacks of coal, wider than tall",
+                 "IRON EFFIGY — scarecrow made of scrap iron on a post with a bucket head and a glowing eye",
+                 "CRATE STACK — three stacked iron-banded dark crates",
+                 "SLAG TROUGH — long iron trough of dull glowing molten slag, low and wide"],
+        vehicles=["PICKUP TRUCK — stubby heat-shielded cab, open bed, dark iron with orange glow vents",
+                  "DELIVERY VAN — boxy riveted iron body, soot-black with an orange stripe",
+                  "CARGO HAULER — chunky flatbed hauling two ore bins, dark gunmetal",
+                  "SIX-WHEEL ROVER — armoured bubble canopy, six thick treaded tyres, charcoal and ember orange",
+                  "FOUNDRY TRACTOR — small crawler on fat wheels with a glowing furnace box on the back",
+                  "CARGO TRIKE — three wheels, open iron cab, one glowing slag pot on the back"]),
+    "sorn": dict(
+        world="a sun-bleached desert salvage world — pale weathered driftwood, rusted scrap metal plates, sandstone, faded turquoise paint. No outline, no sticker border, no sand patch under the objects",
+        post="pale weathered driftwood post", rail="rusted scrap-metal rail",
+        nodes=[("tree_cactus_a", "SAGUARO — chunky rounded saguaro cactus with two arms and a pink flower"),
+               ("tree_cactus_b", "BARREL CACTI — three fat ribbed barrel cacti with yellow blooms in one clump"),
+               ("tree_acacia", "ACACIA — flat wide umbrella canopy of dusty green on a thin bent trunk"),
+               ("tree_joshua", "JOSHUA TREE — TALL shaggy forked trunk with spiky green tufts"),
+               ("rock_sand_a", "SANDSTONE BOULDER — rounded orange-tan layered rock"),
+               ("rock_sand_b", "SANDSTONE ROCK — striped red-orange rock with a wind-worn hollow"),
+               ("rock_scrap", "SCRAP HEAP — rounded mound of rusted metal plates and pipes"),
+               ("berry_cactus", "PRICKLY PEAR — paddle cactus with purple fruit"),
+               ("berry_desertfig", "DESERT FIG — low dusty-green shrub with brown-orange figs")],
+        wayside=["SIGNPOST — scrap-metal post with two blank arrow plates cut from rusty sheet, NO writing",
+                 "OASIS WELL — low sandstone well with a canvas sun shade on two poles and a rope bucket",
+                 "SALVAGE BENCH — workbench built from scrap plates with a wrench, coils of wire and a lamp, front view",
+                 "BURIED WRECK — half-buried wrecked sand skiff, rusted hull, tattered turquoise sail",
+                 "BENCH — driftwood plank bench on two stones, side view",
+                 "SOLAR LAMP — short post with a small solar panel and a glowing bulb"],
+        scatter=["DESERT BLOOMS — clump of three pale yellow desert flowers with succulent leaves",
+                 "DESERT LIZARD — one chunky sand-coloured lizard with a striped tail",
+                 "REED BUNDLE — round bundle of dry tan reeds tied with twine, wider than tall",
+                 "SCRAP SCARECROW — scarecrow made of a rusty can head, a striped shirt and a wide hat",
+                 "SALVAGE CRATES — three stacked dented metal crates with faded turquoise paint",
+                 "WATER BARREL — a rusty half-barrel trough of clear water, low and wide"],
+        vehicles=["PICKUP TRUCK — patched rusty cab, open bed, faded turquoise paint, balloon tyres",
+                  "DELIVERY VAN — dented sand-coloured van with a rusted roof rack",
+                  "CARGO HAULER — flatbed salvage truck stacked with scrap plates, rust and cream",
+                  "SIX-WHEEL ROVER — open-frame desert rover with six balloon tyres and a canvas shade",
+                  "FARM TRACTOR — rusty tractor with huge rear wheels and a faded orange hood",
+                  "CARGO TRIKE — three-wheeled scrap trike with a water drum on the back"]),
+    "dusk": dict(
+        world="a twilight snow world — frost-rimed dark blue-grey timber, packed snow caps, pale violet glow accents",
+        post="frost-rimed dark blue-grey timber post with a snow cap", rail="dark timber rail dusted with snow",
+        nodes=[("tree_pine_a", "SNOW PINE — plump dark blue-green conifer with snow-capped tiers"),
+               ("tree_pine_b", "SNOW PINE variant — leaning slightly, heavier snow load"),
+               ("tree_frostoak", "FROST OAK — bare dark oak with frost-white branch tips and a faint violet glow"),
+               ("tree_darkspire", "DARK SPIRE — TALL narrow black-violet conifer with faint glowing motes"),
+               ("rock_ice", "ICE ROCK — pale blue translucent ice boulder"),
+               ("rock_a", "DARK BOULDER — rounded dark slate boulder with a snow cap"),
+               ("rock_snowcap", "SNOW ROCKS — cluster of three grey rocks half buried in snow"),
+               ("berry_frost", "FROSTBERRY BUSH — dark bush with pale blue glowing berries"),
+               ("berry_night", "NIGHT BUSH — low violet-leaved bush with deep purple berries")],
+        wayside=["SIGNPOST — frosted dark timber post with two blank snow-capped arrow boards, NO writing",
+                 "STONE WELL — round dark stone well with a snow-capped roof and icicles, rope bucket",
+                 "CRAFT BENCH — dark timber workbench with a snow dusting, tools and a glowing violet lamp, front view",
+                 "WRECKED SLED — broken cargo sled tipped over in the snow with a snapped runner",
+                 "BENCH — snow-dusted dark timber bench, side view",
+                 "CRYSTAL LAMP — short dark post topped with a glowing pale violet crystal"],
+        scatter=["FROST FLOWERS — clump of three pale violet bell flowers with frosted leaves",
+                 "GLOW MOTH — one chunky moth with soft violet glowing wings spread open",
+                 "SNOW BALE — round hay bale covered with a thick cap of snow, wider than tall",
+                 "SNOW SCARECROW — scarecrow in a dark coat and scarf, snow on its hat",
+                 "CRATE STACK — three stacked frosted dark timber crates",
+                 "ICED TROUGH — long dark timber trough with a skin of ice, low and wide"],
+        vehicles=["PICKUP TRUCK — stubby dark navy pickup on snow tracks with violet running lights",
+                  "DELIVERY VAN — boxy slate-blue van on fat snow tyres, roof lamp",
+                  "CARGO HAULER — flatbed snow crawler on two wide tracks hauling crates",
+                  "SIX-WHEEL ROVER — enclosed rover with a heated dome and six spiked tyres, dark blue",
+                  "SNOW TRACTOR — small tractor on tracks with a front snow blade, dark teal",
+                  "CARGO TRIKE — three-wheeled trike on skis with a lantern and one crate"]),
+    "vesper": dict(
+        world="a humid crystal jungle world — living bamboo, vine-wrapped wood, mossy stone, teal and magenta bioluminescent crystal accents",
+        post="thick green bamboo post wrapped in vine", rail="bamboo rail",
+        nodes=[("tree_jungle_a", "JUNGLE TREE — broad-leaved tropical tree with a fat teal-green canopy"),
+               ("tree_jungle_b", "JUNGLE TREE variant — taller with hanging vines and magenta blossoms"),
+               ("tree_fern", "GIANT FERN — cluster of huge arching fern fronds, low and wide"),
+               ("tree_crystal", "CRYSTAL TREE — TALL trunk topped with glowing teal crystal shards"),
+               ("rock_a", "MOSSY BOULDER — grey boulder mostly covered in bright moss"),
+               ("rock_crystal", "CRYSTAL ROCK — grey rock with glowing magenta crystal clusters"),
+               ("rock_b", "JUNGLE ROCK — rounded dark rock with small ferns sprouting from cracks"),
+               ("berry_glow", "GLOW BUSH — round bush with glowing teal berries"),
+               ("berry_vine", "VINE FRUIT — tangle of vines with fat purple fruit")],
+        wayside=["SIGNPOST — bamboo post with two blank arrow boards of woven leaf, NO writing",
+                 "MOSSY WELL — round mossy stone well with a vine-covered bamboo roof and a bucket",
+                 "CRAFT BENCH — bamboo workbench with a stone mortar, a knife and a glowing crystal, front view",
+                 "OVERGROWN WRECK — small crashed landing pod swallowed by vines and moss",
+                 "BENCH — a split log bench on two stones, side view",
+                 "CRYSTAL LANTERN — bamboo pole holding a glowing teal crystal lantern"],
+        scatter=["ORCHIDS — clump of three giant magenta orchids with glossy leaves",
+                 "JEWEL BEETLE — one chunky beetle with an iridescent teal shell",
+                 "BAMBOO BUNDLE — round bundle of cut bamboo poles tied with vine, wider than tall",
+                 "VINE SCARECROW — scarecrow wrapped in vines with a woven leaf hat",
+                 "BASKET STACK — three stacked woven bamboo baskets",
+                 "MOSSY TROUGH — long carved stone trough of glowing teal water, low and wide"],
+        vehicles=["PICKUP TRUCK — rounded pickup of lacquered bamboo and brass with teal lamps",
+                  "DELIVERY VAN — boxy jungle-green van with a woven cargo roof",
+                  "CARGO HAULER — flatbed hauler of bamboo and brass carrying crystal crates",
+                  "SIX-WHEEL ROVER — open rover with six knobbly tyres and a leaf canopy",
+                  "FARM TRACTOR — green tractor with huge cleated wheels and brass trim",
+                  "CARGO TRIKE — three-wheeled trike with a woven basket on the back"]),
+    "selene": dict(
+        world="an airless moon base — brushed white and grey alloy panels, orange safety stripes, blue status lights, grey regolith. Objects rest directly on the black void with absolutely NO pedestal, NO platform, NO disc and NO base under them",
+        post="white alloy post with an orange safety stripe", rail="brushed alloy handrail",
+        nodes=[("tree_crystal_a", "CRYSTAL SPIRE — TALL cluster of pale blue-white glowing crystal shards"),
+               ("tree_crystal_b", "CRYSTAL CLUSTER — shorter wide cluster of blue crystals"),
+               ("tree_lichen", "LICHEN TOWER — pale glowing fungal column with stacked shelf caps"),
+               ("tree_dead", "PETRIFIED TREE — bare grey stone tree with stubby branches"),
+               ("rock_moon_a", "MOON BOULDER — rounded pale grey regolith boulder with small craters"),
+               ("rock_moon_b", "MOON ROCK — angular grey rock dusted with white"),
+               ("rock_meteor", "METEORITE — dark pitted iron-black rock with a rusty sheen"),
+               ("berry_glow", "GLOW POD — low cluster of glowing blue bulbs"),
+               ("berry_dome", "DOME PLANT — pale plant with pink berries under a small glass dome")],
+        wayside=["SIGNPOST — white alloy post with two blank lit arrow panels, NO writing",
+                 "COOLANT TAP — white alloy tank on legs with a coiled hose, a tap and a blue status light",
+                 "TECH BENCH — white alloy workbench with tools, a small monitor and a blue light, front view",
+                 "CRASHED DRONE — small wrecked cargo drone, cracked white hull, orange stripe, sparking",
+                 "BENCH — white alloy bench with an orange stripe, side view",
+                 "LIGHT MAST — short alloy mast with a glowing blue floodlight"],
+        scatter=["HYDROPONIC POTS — three white pots of leafy green plants under a blue grow light",
+                 "MAINTENANCE DRONE — one small chunky white drone with four tiny rotors and a blue eye",
+                 "CANISTER STACK — pile of three fat white supply canisters with orange stripes, wider than tall",
+                 "SUIT MANNEQUIN — an empty white spacesuit on a stand with an orange stripe",
+                 "CARGO CRATES — three stacked white alloy cargo crates with orange corners",
+                 "NUTRIENT TANK — long low white tank of glowing blue liquid, low and wide"],
+        vehicles=["PICKUP TRUCK — white moon pickup with wire-mesh wheels and an orange stripe",
+                  "DELIVERY VAN — boxy white pressurised van with round porthole windows",
+                  "CARGO HAULER — white flatbed moon hauler on six mesh wheels carrying canisters",
+                  "SIX-WHEEL ROVER — classic moon buggy with a bubble canopy and six mesh wheels",
+                  "UTILITY TRACTOR — small white crawler with a front scoop and blue lights",
+                  "CARGO TRIKE — three-wheeled white trike with a canister on the back"]),
+}
+FENCE_KEYS = ["fence_h", "fence_h_b", "fence_v", "fence_post", "gate", "railing"]
+WAYSIDE_KEYS = ["signpost", "well", "craftbench", "wreck", "bench", "lamp"]
+SCATTER_KEYS = ["flowers", "critter", "bale", "scarecrow", "crates", "trough"]
+VEHICLE_KEYS = ["pickup", "van", "hauler", "rover", "tractor", "trike"]
+
+def _kit_grid(items, cols):
+    rows, out = [], []
+    for i, txt in enumerate(items):
+        out.append(f"[{i + 1}] {txt}.")
+        if (i + 1) % cols == 0: rows.append(f"Row {len(rows) + 1}: " + " ".join(out)); out = []
+    return "\n".join(rows)
+
+def _kit_prompt(k, intro, items, cols, rows, extra=""):
+    return (f"{KIT_LOCK}\nSetting: {k['world']}.\n{extra}\n"
+            f"A {cols}x{rows} grid, one {intro} per cell:\n{_kit_grid(items, cols)}")
+
+FENCE_SHEETS = {}
+for _w, _k in KITS.items():
+    _fence = [f"FENCE RUN — a straight fence section seen EXACTLY FROM THE FRONT with no perspective: one upright {_k['post']} at the far LEFT edge and one at the far RIGHT edge joined by two perfectly horizontal {_k['rail']}s, the section spanning the full cell width",
+              "FENCE RUN worn variant — the same front-facing section, one rail slightly sagging and a patch or knot",
+              f"FENCE END-ON — one upright {_k['post']} in the foreground with two {_k['rail']}s running straight UP behind it toward the top of the cell in steep perspective, tall and narrow",
+              f"SINGLE POST — one lone upright {_k['post']}",
+              f"GATE — a front-facing gate the same width as the fence run: two {_k['post']}s and a swinging slatted gate standing half OPEN",
+              f"BRIDGE RAILING — a front-facing bridge handrail section spanning the full cell width, {_k['rail']} on short balusters"]
+    FENCE_SHEETS[_w] = dict(cols=3, rows=2, keys=FENCE_KEYS, prompt=_kit_prompt(_k, "fence piece", _fence, 3, 2,
+        "Every piece is seen straight on from the front at eye level, never from an angle, and is built from the same material family."))
+    NODE_SHEETS[_w] = dict(cols=3, rows=3, keys=[n[0] for n in _k["nodes"]], prompt=_kit_prompt(_k, "nature object", [n[1] for n in _k["nodes"]], 3, 3,
+        "Every object stands upright from a single point at the bottom of the shape, seen from a three-quarter view slightly above, with NO pedestal, platform or disc under it."))
+    WAYSIDE_SHEETS[_w] = dict(cols=3, rows=2, keys=WAYSIDE_KEYS, prompt=_kit_prompt(_k, "roadside set piece", _k["wayside"], 3, 2,
+        "Every object is seen from a three-quarter view slightly above and stands upright from a single point at the bottom of the shape."))
+    SCATTER_SHEETS[_w] = dict(cols=3, rows=2, keys=SCATTER_KEYS, prompt=_kit_prompt(_k, "farmyard set piece", _k["scatter"], 3, 2,
+        "Every object is seen from a three-quarter view slightly above and stands upright from a single point at the bottom of the shape."))
+    VEHICLE_SHEETS[_w] = dict(cols=3, rows=2, keys=VEHICLE_KEYS, prompt=_kit_prompt(_k, "small colony vehicle", _k["vehicles"], 3, 2,
+        "Cute toy vehicles with fat rounded wheels. Every vehicle is seen from a three-quarter view slightly ABOVE with its NOSE POINTING TO THE RIGHT of the frame, wheels level."))
+
+def run_kits(world="all", only=None):
+    """Generate every missing per-world kit sheet (resumable)."""
+    worlds = list(KITS) if world == "all" else [world]
+    cats = [only] if only else ["fences", "nodes", "wayside", "scatter", "vehicles"]
+    for w in worlds:
+        for cat in cats:
+            table, prefix = {"fences": (FENCE_SHEETS, "way"), "nodes": (NODE_SHEETS, "node"), "wayside": (WAYSIDE_SHEETS, "way"),
+                             "scatter": (SCATTER_SHEETS, "scat"), "vehicles": (VEHICLE_SHEETS, "veh")}[cat]
+            if all((HERE / w / f"{prefix}_{k}.png").exists() for k in table[w]["keys"]):
+                print(f"[skip] {w} {cat} — all outputs present"); continue
+            print(f"\n=== {w} {cat} ===")
+            if cat == "nodes": run_nodes(planet=w)
+            else: _run_billboard_sheet(cat, planet=w)
+
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "all"
     arg = sys.argv[2] if len(sys.argv) > 2 else None
+    if cmd == "kits":
+        # pipeline.py kits <world|all> [fences|nodes|wayside|scatter|vehicles]
+        run_kits(arg or "all", only=sys.argv[3] if len(sys.argv) > 3 else None)
     if cmd in ("tiles", "all"):
         # optional 3rd arg: re-cut a saved sheet (no API call), e.g.
         #   pipeline.py tiles mira sprites/mira/_debug/tiles_mira_sheet.png
@@ -1526,7 +1778,7 @@ if __name__ == "__main__":
                   from_sheet=sys.argv[3] if len(sys.argv) > 3 else None)
     if cmd == "cliffs":
         run_cliffs(from_sheet=sys.argv[2] if len(sys.argv) > 2 else None)
-    if cmd in ("folk", "vehicles", "crops", "scatter", "wayside", "craft"):
+    if cmd in ("folk", "vehicles", "crops", "scatter", "wayside", "fences", "craft"):
         # pipeline.py folk|vehicles|crops|scatter|wayside [planet] [saved_sheet]
         _run_billboard_sheet(cmd, planet=arg or "mira",
                              from_sheet=sys.argv[3] if len(sys.argv) > 3 else None)

@@ -17,20 +17,20 @@ const OVERWORLD = (() => {
   // Art: <set>_flat_* ground, node_<set>_*, prop_<set>_*, bldg_<set>_* (mira
   // buildings are the un-namespaced core set). Folk/crops/hero are shared.
   const WORLD_DEFS = {
-    mira:   { crops: ['carrot', 'grain', 'tomato'], name: 'Mira', set: 'mira', bldgPrefix: 'bldg_', trees: ['tree_oak_a', 'tree_oak_b'], hill: 'tree_pine', rocks: ['rock_a', 'rock_b'], berry: 'berry_bush',
+    mira:   { crops: ['carrot', 'grain', 'tomato'], name: 'Mira', set: 'mira', bldgPrefix: 'bldg_', trees: ['tree_oak_a', 'tree_oak_b', 'tree_birch'], hill: 'tree_pine', rocks: ['rock_a', 'rock_b', 'rock_mossy'], berries: ['berry_bush', 'berry_bramble'],
               liquid: 'water', weather: { kind: 'rain', p: 0.28, sub: 'Rain — the beds water themselves' }, ambientDay: 'ow_bird', ambientNight: 'ow_cricket', seed: 1337 },
-    cinder: { crops: ['pepper', 'gourd', 'root'], name: 'Cinder', set: 'cinder', trees: ['tree_oak_a', 'tree_oak_b'], hill: 'tree_oak_b', rocks: ['rock_a', 'rock_b', 'rock_basalt'], berry: 'berry_cactus',
+    cinder: { crops: ['pepper', 'gourd', 'root'], name: 'Cinder', set: 'cinder', trees: ['tree_ember_a', 'tree_ember_b', 'tree_thorn'], hill: 'tree_charspire', rocks: ['rock_basalt_a', 'rock_basalt_b', 'rock_obsidian'], berries: ['berry_cactus', 'berry_firepod'],
               liquid: 'lava', weather: { kind: 'ash', p: 0.35, sub: 'Ashfall — keep the beds watered' }, ambientDay: 'ow_rumble', ambientNight: 'ow_rumble', seed: 2201,
               tint: [[5, [40, 16, 10, 0.55]], [6.5, [255, 120, 60, 0.22]], [8, [255, 200, 150, 0.06]], [12, [255, 240, 220, 0.03]], [17, [255, 150, 60, 0.12]], [18.5, [255, 90, 30, 0.25]], [20, [80, 20, 30, 0.4]], [21, [40, 16, 10, 0.55]]] },
-    sorn:   { crops: ['melon', 'bean', 'pear'], name: 'Sorn', set: 'sorn', trees: ['tree_cactus', 'tree_oak_a'], hill: 'tree_cactus', rocks: ['rock_a', 'rock_b'], berry: 'berry_cactus',
+    sorn:   { crops: ['melon', 'bean', 'pear'], name: 'Sorn', set: 'sorn', trees: ['tree_cactus_a', 'tree_cactus_b', 'tree_acacia'], hill: 'tree_joshua', rocks: ['rock_sand_a', 'rock_sand_b', 'rock_scrap'], berries: ['berry_cactus', 'berry_desertfig'],
               liquid: 'water', weather: { kind: 'sand', p: 0.3, sub: 'Sandstorm — the wind is up' }, ambientDay: 'ow_wind', ambientNight: 'ow_cricket', seed: 3303,
               tint: [[5, [30, 20, 60, 0.55]], [6.5, [255, 170, 110, 0.2]], [8, [255, 235, 200, 0.06]], [12, [255, 250, 235, 0.05]], [17, [255, 210, 140, 0.1]], [18.5, [255, 130, 60, 0.22]], [20, [90, 50, 110, 0.35]], [21, [30, 20, 60, 0.55]]] },
-    dusk:   { crops: ['leek', 'turnip', 'frostberry'], name: 'Dusk', set: 'dusk', trees: ['tree_pine', 'tree_oak_b'], hill: 'tree_pine', rocks: ['rock_a', 'rock_ice'], berry: 'berry_bush',
+    dusk:   { crops: ['leek', 'turnip', 'frostberry'], name: 'Dusk', set: 'dusk', trees: ['tree_pine_a', 'tree_pine_b', 'tree_frostoak'], hill: 'tree_darkspire', rocks: ['rock_ice', 'rock_a', 'rock_snowcap'], berries: ['berry_frost', 'berry_night'],
               liquid: 'water', weather: { kind: 'motes', p: 0.4, sub: 'Dark tide — motes drift up from the ground' }, ambientDay: 'ow_hum', ambientNight: 'ow_hum', seed: 4404,
               tint: [[5, [10, 10, 40, 0.6]], [7, [120, 80, 160, 0.3]], [10, [80, 70, 140, 0.16]], [14, [70, 60, 130, 0.14]], [18, [110, 60, 150, 0.28]], [20, [20, 14, 60, 0.5]], [21, [10, 10, 40, 0.6]]] },
-    vesper: { crops: ['glowfruit', 'grape', 'corn'], name: 'Vesper', set: 'vesper', trees: ['tree_oak_a', 'tree_oak_b', 'tree_crystal'], hill: 'tree_crystal', rocks: ['rock_a', 'rock_crystal'], berry: 'berry_glow',
+    vesper: { crops: ['glowfruit', 'grape', 'corn'], name: 'Vesper', set: 'vesper', trees: ['tree_jungle_a', 'tree_jungle_b', 'tree_fern'], hill: 'tree_crystal', rocks: ['rock_a', 'rock_crystal', 'rock_b'], berries: ['berry_glow', 'berry_vine'],
               liquid: 'water', weather: { kind: 'rain', p: 0.4, sub: 'Warm rain — the beds water themselves' }, ambientDay: 'ow_bird', ambientNight: 'ow_cricket', seed: 5505 },
-    selene: { crops: ['sprout', 'tuber', 'domeberry'], name: 'Selene', set: 'selene', trees: ['tree_dead'], hill: 'tree_dead', rocks: ['rock_a', 'rock_b', 'rock_crystal', 'rock_basalt'], berry: 'berry_glow',
+    selene: { crops: ['sprout', 'tuber', 'domeberry'], name: 'Selene', set: 'selene', trees: ['tree_crystal_b', 'tree_lichen', 'tree_dead'], hill: 'tree_crystal_a', rocks: ['rock_moon_a', 'rock_moon_b', 'rock_meteor'], berries: ['berry_glow', 'berry_dome'],
               liquid: 'coolant', base: true, weather: { kind: 'motes', p: 0.2, sub: 'Static bloom — dust lifts in the low gravity' }, ambientDay: 'ow_hum', ambientNight: 'ow_hum', seed: 6606,
               tint: [[5, [10, 12, 30, 0.6]], [7, [200, 200, 230, 0.12]], [12, [255, 255, 255, 0]], [18, [180, 190, 230, 0.1]], [20, [20, 24, 60, 0.45]], [21, [10, 12, 30, 0.6]]] },
   };
@@ -312,6 +312,9 @@ const OVERWORLD = (() => {
     MW = P.size[0]; MH = P.size[1];
     const rnd = mulberry(D.seed || 1337);
     const NODE = v => 'node_' + D.set + '_' + v, PROP = v => 'prop_' + D.set + '_' + v;
+    const WAY = v => 'way_' + D.set + '_' + v, SCAT = v => 'scat_' + D.set + '_' + v, VEH = v => 'veh_' + D.set + '_' + v;
+    // berry species by tile hash (not rnd()) so the layout stream is untouched
+    const BERRY = (x, y) => NODE(D.berries[(x * 7 + y * 13) % D.berries.length]);
     const pick = arr => arr[Math.floor(rnd() * arr.length)];
     const hasLiquid = D.liquid !== 'none';
     const ground = new Uint8Array(MW * MH);
@@ -378,35 +381,38 @@ const OVERWORLD = (() => {
       for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
         const nx = bx + dx, ny = by + dy; if (!inMap(nx, ny)) continue; const ni = idx(nx, ny);
         if (ground[ni] !== G.WATER || railed.has(ni)) continue; railed.add(ni);
-        if (dy) prop('way_mira_fence_a', nx, ny, 0, null, 'prop', { w: T + 6, y: (ny + 0.85) * T });
-        else prop('way_mira_fence_a', nx, ny, 0, null, 'fencev', {});
+        if (dy) prop(WAY('railing'), nx, ny, 0, null, 'prop', { w: T + 6, y: (ny + 0.85) * T });
+        else prop(WAY('fence_v'), nx, ny, 0, null, 'fencev', { post: WAY('fence_post') });
       }
     }
 
     // ── farmstead ─────────────────────────────────────────────────────────
     bldg('farmhouse', 'town_house', fx + 10, fy + 4, 3, 2, 2.6, 'Your House', 'bed');
     bldg('barn', 'barn', fx + 15, fy + 3, 3, 2, 3.2, 'Barn', null);
-    prop('way_mira_well', fx + 7, fy - 2, 78, 'Well', 'well', { solid: true });
-    prop('way_mira_craftbench', fx + 12, fy + 5, 44, 'Craft Bench', 'bldg', { solid: true, use: 'craft', w: T * 1.4, fw: 1, fh: 1 });
-    prop('scat_mira_scarecrow', fx - 1, fy + 1, 70, null, 'prop', { solid: true });
-    prop('scat_mira_hay_bale', fx + 17, fy + 5, 40, null, 'prop', { solid: true });
-    prop('scat_mira_hay_bale', fx + 18, fy + 5, 40, null, 'prop', { solid: true });
-    prop('scat_mira_trough', fx + 13, fy + 2, 30);
-    prop('veh_mira_tractor', fx + 17, fy + 7, 62, null, 'prop', { solid: true, flip: true });
-    prop('scat_mira_crate_stack', fx + 12, fy + 6, 44, null, 'prop', { solid: true });
-    prop('scat_mira_sunflowers', fx + 13, fy, 52);
-    prop('scat_mira_sunflowers', fx - 2, fy + 4, 52);
-    for (const x of [fx, fx + 2, fx + 6, fx + 8]) prop('way_mira_fence_a', x, fy - 1, 0, null, 'prop', { solid: true, fw: 2, w: T * 2 + 6 });
-    for (const x of [fx, fx + 2, fx + 4, fx + 6]) prop('way_mira_fence_a', x, fy + 6, 0, null, 'prop', { solid: true, fw: 2, w: T * 2 + 6 });
-    for (let y = fy; y <= fy + 5; y++) { prop('way_mira_fence_a', fx - 1, y, 0, null, 'fencev', { solid: true, first: y === fy, last: y === fy + 5 }); prop('way_mira_fence_a', fx + 8, y, 0, null, 'fencev', { solid: true, first: y === fy, last: y === fy + 5 }); }
+    prop(WAY('well'), fx + 7, fy - 2, 78, 'Well', 'well', { solid: true });
+    prop(WAY('craftbench'), fx + 12, fy + 5, 44, 'Craft Bench', 'bldg', { solid: true, use: 'craft', w: T * 1.4, fw: 1, fh: 1 });
+    prop(SCAT('scarecrow'), fx - 1, fy + 1, 70, null, 'prop', { solid: true });
+    prop(SCAT('bale'), fx + 17, fy + 5, 40, null, 'prop', { solid: true });
+    prop(SCAT('bale'), fx + 18, fy + 5, 40, null, 'prop', { solid: true });
+    prop(SCAT('trough'), fx + 13, fy + 2, 30);
+    prop(VEH('tractor'), fx + 17, fy + 7, 62, null, 'prop', { solid: true, flip: true });
+    prop(SCAT('crates'), fx + 12, fy + 6, 44, null, 'prop', { solid: true });
+    prop(SCAT('flowers'), fx + 13, fy, 52);
+    prop(SCAT('flowers'), fx - 2, fy + 4, 52);
+    const fenceH = (x, y, i) => prop(WAY(i % 2 ? 'fence_h_b' : 'fence_h'), x, y, 0, null, 'prop', { solid: true, fw: 2, w: T * 2 + 6 });
+    [fx, fx + 2, fx + 6, fx + 8].forEach((x, i) => fenceH(x, fy - 1, i));
+    [fx, fx + 2, fx + 4, fx + 6].forEach((x, i) => fenceH(x, fy + 6, i + 1));
+    prop(WAY('gate'), fx + 4, fy - 1, 54, null, 'prop', { fw: 2 });   // north gate (open, walkable); sized by height so any aspect matches the fence
+    prop(WAY('gate'), fx + 8, fy + 6, 54, null, 'prop', { fw: 2 });   // south gate
+    for (let y = fy; y <= fy + 5; y++) { prop(WAY('fence_v'), fx - 1, y, 0, null, 'fencev', { solid: true, post: WAY('fence_post') }); prop(WAY('fence_v'), fx + 8, y, 0, null, 'fencev', { solid: true, post: WAY('fence_post') }); }
     fill(fx + 3, fy - 1, fx + 4, fy - 1, G.ROAD, true);   // north gate; south gate is the gap at fx+7..fx+8
 
     // ── pad ───────────────────────────────────────────────────────────────
     add({ id: 'ship', kind: 'ship', x: (px + 3.5) * T, y: (py + 3.2) * T, w: 3.4 * T, name: 'Your Ship', use: 'launch', solid: true, tx: px + 3, ty: py + 2, fw: 3, fh: 2 });
     for (let y = py + 1; y <= py + 3; y++) for (let x = px + 2; x <= px + 4; x++) reserved[idx(x, y)] = 2;
-    prop('scat_mira_crate_stack', px, py + 1, 44, null, 'prop', { solid: true });
-    prop('way_mira_signpost', px + 5, py - 1, 64, 'Signpost', 'sign', { solid: true, text: '← Pad   Town ↑   Farm →' });
-    if (dry(px + 6, py + 4)) prop('veh_mira_rover', px + 6, py + 4, 54, null, 'prop', { solid: true });
+    prop(SCAT('crates'), px, py + 1, 44, null, 'prop', { solid: true });
+    prop(WAY('signpost'), px + 5, py - 1, 64, 'Signpost', 'sign', { solid: true, text: '← Pad   Town ↑   Farm →' });
+    if (dry(px + 6, py + 4)) prop(VEH('rover'), px + 6, py + 4, 54, null, 'prop', { solid: true });
 
     // ── village ───────────────────────────────────────────────────────────
     bldg('guild', 'traders_guild', vx - 2, vy + 4, 3, 2, 3.0, 'Traders Guild', 'shop');
@@ -418,20 +424,22 @@ const OVERWORLD = (() => {
     bldg('h4', 'town_house_b', vx + 9, vy + 11, 2, 2, 2.3, 'Cottage', null);
     bldg('h5', 'town_house_c', vx + 13, vy + 11, 2, 2, 2.3, 'Cottage', null);
     bldg('h6', 'blacksmith', vx + 11, vy + 11, 2, 2, 2.3, 'Forge', null);
-    prop('way_mira_well', vx + 4, vy + 2, 78, 'Plaza Well', 'well', { solid: true });
-    prop('way_mira_bench', vx + 1, vy + 1, 34, null, 'prop', { solid: true });
-    prop('way_mira_bench', vx + 7, vy + 1, 34, null, 'prop', { solid: true, flip: true });
-    prop('way_mira_signpost', vx + 1, vy + 5, 64, 'Signpost', 'sign', { solid: true, text: 'Plaza · Guild ←  Hall ↑  Cantina →' });
-    if (dry(vx - 9, vy + 5)) prop('veh_mira_pickup', vx - 9, vy + 5, 58, null, 'prop', { solid: true });
-    if (dry(vx + 14, vy + 7)) prop('veh_mira_van', vx + 14, vy + 7, 58, null, 'prop', { solid: true, flip: true });
-    prop('scat_mira_crate_stack', vx - 4, vy + 5, 44, null, 'prop', { solid: true });
-    if (dry(vx - 15, vy + 1) && !reserved[idx(vx - 15, vy + 1)]) prop('way_mira_wreck', vx - 15, vy + 1, 70, 'Old Wreck', 'prop', { solid: true });
+    prop(WAY('well'), vx + 4, vy + 2, 78, 'Plaza Well', 'well', { solid: true });
+    prop(WAY('bench'), vx + 1, vy + 1, 34, null, 'prop', { solid: true });
+    prop(WAY('bench'), vx + 7, vy + 1, 34, null, 'prop', { solid: true, flip: true });
+    prop(WAY('lamp'), vx + 2, vy + 2, 60, null, 'prop', { solid: true });
+    prop(WAY('lamp'), vx + 6, vy + 2, 60, null, 'prop', { solid: true });
+    prop(WAY('signpost'), vx + 1, vy + 5, 64, 'Signpost', 'sign', { solid: true, text: 'Plaza · Guild ←  Hall ↑  Cantina →' });
+    if (dry(vx - 9, vy + 5)) prop(VEH('pickup'), vx - 9, vy + 5, 58, null, 'prop', { solid: true });
+    if (dry(vx + 14, vy + 7)) prop(VEH('van'), vx + 14, vy + 7, 58, null, 'prop', { solid: true, flip: true });
+    prop(SCAT('crates'), vx - 4, vy + 5, 44, null, 'prop', { solid: true });
+    if (dry(vx - 15, vy + 1) && !reserved[idx(vx - 15, vy + 1)]) prop(WAY('wreck'), vx - 15, vy + 1, 70, 'Old Wreck', 'prop', { solid: true });
 
     // ── orchard, quarry, zones, rim, border ───────────────────────────────
-    for (const y of [fy - 5, fy - 3, fy - 2]) for (const x of [fx - 5, fx - 3, fx - 1]) if (dry(x, y) && !reserved[idx(x, y)]) prop(NODE(D.berry), x, y, 44, 'Berry Bush', 'node', { node: 'berry', solid: true });
+    for (const y of [fy - 5, fy - 3, fy - 2]) for (const x of [fx - 5, fx - 3, fx - 1]) if (dry(x, y) && !reserved[idx(x, y)]) prop(BERRY(x, y), x, y, 44, 'Berry Bush', 'node', { node: 'berry', solid: true });
     const [qx0, qy0, qx1, qy1] = P.quarry;
     for (let i = 0; i < 14; i++) { const x = qx0 + Math.floor(rnd() * (qx1 - qx0 + 1)), y = qy0 + Math.floor(rnd() * (qy1 - qy0 + 1)); if (dry(x, y) && !reserved[idx(x, y)]) prop(NODE(pick(D.rocks)), x, y, 46, 'Rock', 'node', { node: 'rock', solid: true }); }
-    const tree = (x, y, kind) => prop(kind, x, y, kind.indexOf('pine') > 0 || kind.indexOf('crystal') > 0 ? 104 : kind.indexOf('cactus') > 0 ? 80 : 96, 'Tree', 'node', { node: 'tree', solid: true });
+    const tree = (x, y, kind) => prop(kind, x, y, /pine|spire|crystal|joshua|jungle_b/.test(kind) ? 104 : /cactus|fern|lichen/.test(kind) ? 80 : 96, 'Tree', 'node', { node: 'tree', solid: true });
     const band = (x, y) => x < 4 || x >= MW - 4 || y < 4 || y >= MH - 4;
     const zoneAt = (x, y) => P.zones.find(z => x >= z.r[0] && x <= z.r[2] && y >= z.r[1] && y <= z.r[3]);
     for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) {
@@ -440,7 +448,7 @@ const OVERWORLD = (() => {
       const r = rnd();
       if (r < dT) tree(x, y, NODE(z && z.hill ? D.hill : (rnd() < 0.85 ? pick(D.trees) : D.hill)));
       else if (r < dT + dR) prop(NODE(pick(D.rocks)), x, y, 46, 'Rock', 'node', { node: 'rock', solid: true });
-      else if (r < dT + dR + dB) prop(NODE(D.berry), x, y, 44, 'Berry Bush', 'node', { node: 'berry', solid: true });
+      else if (r < dT + dR + dB) prop(BERRY(x, y), x, y, 44, 'Berry Bush', 'node', { node: 'berry', solid: true });
     }
     if (P.rim) { const [rcx, rcy] = P.rim.at; for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const d = Math.hypot(x - rcx, y - rcy); const i = idx(x, y); if (Math.abs(d - P.rim.r) < 0.8 && !reserved[i] && !GSOLID[ground[i]]) { add({ kind: 'deco', key: NODE(pick(D.rocks)), x: (x + 0.5) * T, y: (y + 0.95) * T, h: 46 + rnd() * 20, flip: rnd() < 0.5, solid: true, tx: x, ty: y }); reserved[i] = 2; } } }
     const wood = (x, y, dense) => {
@@ -991,7 +999,7 @@ const OVERWORLD = (() => {
         if (st === 3) { g.fillStyle = '#ffffff'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText('✓', e.x + 12, e.y - h - 2); }
         continue;
       }
-      if (e.kind === 'fly') { const im = art('scat_mira_butterfly'); const sc = 0.9 + 0.1 * Math.sin(e.f.t * 18); if (im) g.drawImage(im, e.x - 9 * sc, e.y - 40, 18 * sc, 18 * sc * im.naturalHeight / im.naturalWidth); continue; }
+      if (e.kind === 'fly') { const im = art('scat_' + w.def.set + '_critter'); const sc = 0.9 + 0.1 * Math.sin(e.f.t * 18); if (im) g.drawImage(im, e.x - 9 * sc, e.y - 40, 18 * sc, 18 * sc * im.naturalHeight / im.naturalWidth); continue; }
       if (e.kind === 'player') { drawPlayer(g, p); continue; }
       let wob = 0; if (hitFx[e.id] > 0) wob = Math.sin(hitFx[e.id] * 40) * 3;
       if (e.kind === 'ship') { drawShip(g, e); continue; }
@@ -1057,19 +1065,19 @@ const OVERWORLD = (() => {
     if (e.kind === 'sign') return 'Signpost · read';
     return e.name + ' · ' + ({ bed: 'sleep', shop: 'trade', board: 'jobs', cantina: 'enter' }[e.use] || 'use');
   }
-  // Side fence: two rails running down the tile plus posts cropped from the
-  // front-facing fence art (its left 15% is a clean post).
+  // Side fence (N-S run): one end-on strip per tile, drawn tall enough to overlap
+  // the tile above so the rails read as continuous. Falls back to a post sprite
+  // (or a plain block) with stroked rails when the strip art is missing.
   function drawFenceV(g, e) {
-    const x = e.x, y0 = e.y - T, y1 = e.y;
+    const x = e.x, y = e.y;
+    drawShadow(g, x, y - 3, 9, 4, 0.85);
+    const strip = art(e.key);
+    if (strip) { const dw = 22, dh = dw * strip.naturalHeight / strip.naturalWidth; g.drawImage(strip, x - dw / 2, y - dh, dw, dh); return; }
     g.strokeStyle = '#8a5a34'; g.lineWidth = 4; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(x, y0 - 22 + (e.first ? 4 : 0)); g.lineTo(x, y1 - 22 - (e.last ? 4 : 0)); g.moveTo(x, y0 - 10 + (e.first ? 4 : 0)); g.lineTo(x, y1 - 10 - (e.last ? 4 : 0)); g.stroke();
-    g.strokeStyle = '#5c3a1e'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 2, y0 - 21); g.lineTo(x + 2, y1 - 21); g.moveTo(x + 2, y0 - 9); g.lineTo(x + 2, y1 - 9); g.stroke();
-    const im = art(e.key);
-    for (const py of [y0 + 12, y1 - 12]) {
-      g.fillStyle = 'rgba(0,0,0,0.22)'; g.beginPath(); g.ellipse(x, py + 2, 8, 3, 0, 0, Math.PI * 2); g.fill();
-      if (im) { const sw = im.naturalWidth * 0.15, sh = im.naturalHeight; const dh = 40, dw = dh * sw / sh; g.drawImage(im, 0, 0, sw, sh, x - dw / 2, py - dh + 3, dw, dh); }
-      else { g.fillStyle = '#b07a48'; g.fillRect(x - 4, py - 36, 8, 38); }
-    }
+    g.beginPath(); g.moveTo(x, y - T - 22); g.lineTo(x, y - 22); g.moveTo(x, y - T - 10); g.lineTo(x, y - 10); g.stroke();
+    const post = e.post && art(e.post);
+    if (post) { const dh = 40, dw = dh * post.naturalWidth / post.naturalHeight; g.drawImage(post, x - dw / 2, y - dh + 3, dw, dh); }
+    else { g.fillStyle = '#b07a48'; g.fillRect(x - 4, y - 36, 8, 38); }
   }
   function drawShip(g, e) {
     // pad decal
