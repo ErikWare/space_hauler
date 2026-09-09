@@ -865,6 +865,7 @@ def run_props(planet="mira", from_sheet=None):
             print(f"  !! {key}: nothing found in cell — regenerate this sheet")
             continue
         spr.save(out_dir / f"prop_{key}.png")
+        spr.transpose(Image.FLIP_LEFT_RIGHT).save(out_dir / f"prop_{key}_m.png")   # *_m mirror variant (registered in sprites.js)
         print(f"  prop_{key}.png  {spr.size[0]}x{spr.size[1]}  "
               f"({(out_dir/f'prop_{key}.png').stat().st_size:,} B)")
     print(f"\nINTEGRATION — prop set '{planet}':")
@@ -1404,36 +1405,48 @@ def cut_out_registered(cells, pad=3, max_dim=420, dark_max=34):
 # The walkable-surface player. One 1x5 sheet PER FACING (idle + 4 walk poses)
 # so every frame of a cycle comes from ONE image (consistent design) and is
 # cut with cut_out_registered (pixel-registered, no jitter). West = east
-# mirrored in-engine. sprites/mira/hero_<s|n|e>_<0..4>.png
+# mirrored in-engine. sprites/mira/hero_<s|n|e>_<0..8>.png (0 idle, 1-8 walk)
 HERO_LOCK = """The character is a young colony hauler pilot who farms on the side: a big round head with tiny simple facial features, short tousled auburn hair, brass aviator goggles pushed up on the forehead, a worn brown leather flight jacket with rolled sleeves over a cream henley shirt, a bright orange scarf knotted at the neck, olive-green work trousers with a tool belt, tall brown lace-up boots, and a small tan canvas satchel across the back. Exact same character, same outfit, same colors and same size in every cell."""
 HERO_STYLE = """Cute stylized 3D game character in soft matte clay-render style, chunky rounded proportions, hand-painted feel, soft warm saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon farming game. Each pose is ONE connected standing figure floating on a PURE BLACK background: no ground plane, no cast shadow, no props, no text, no labels, no numbers, no borders, no grid lines, generous black margin around each figure, full body visible head to boots.
 
-A single row of 5 cells, one pose per cell, the figure the SAME height and at the SAME vertical position in every cell — a walk-cycle sprite sheet."""
+A single row of 9 cells, one pose per cell, the figure the SAME height and at the SAME vertical position in every cell — a walk-cycle sprite sheet."""
 HERO_SHEETS = {
     "s": HERO_STYLE + "\n\n" + HERO_LOCK + """
 
 Every pose FACES STRAIGHT TOWARD THE CAMERA (front view, three-quarter downward angle, face fully visible), walking toward the camera:
 [1] idle: standing still, feet together, arms relaxed at the sides.
-[2] mid-stride: left leg forward and right leg back, right arm swung forward, left arm back.
-[3] passing: legs nearly together, right knee lifted slightly, arms near the body.
-[4] mid-stride: right leg forward and left leg back, left arm swung forward, right arm back.
-[5] passing: legs nearly together, left knee lifted slightly, arms near the body.""",
+[2] contact: left leg fully forward heel down, right leg back on the toe, right arm swung forward, left arm back.
+[3] recoil: weight settling onto the left leg, right foot lifting, arms starting to swing back.
+[4] passing: legs together under the body, right knee lifted, arms near the body.
+[5] high point: right leg swinging forward past the left, body slightly higher.
+[6] contact: right leg fully forward heel down, left leg back on the toe, left arm swung forward, right arm back.
+[7] recoil: weight settling onto the right leg, left foot lifting, arms starting to swing back.
+[8] passing: legs together under the body, left knee lifted, arms near the body.
+[9] high point: left leg swinging forward past the right, body slightly higher.""",
     "n": HERO_STYLE + "\n\n" + HERO_LOCK + """
 
 Every pose is seen from BEHIND — the character faces AWAY from the camera, walking away, so only the back of the head, the back of the jacket and the satchel are visible, no face:
 [1] idle: standing still, feet together, arms relaxed at the sides.
-[2] mid-stride: left leg forward and right leg back, right arm swung forward.
-[3] passing: legs nearly together, one knee lifted slightly.
-[4] mid-stride: right leg forward and left leg back, left arm swung forward.
-[5] passing: legs nearly together, the other knee lifted slightly.""",
+[2] contact: left leg fully forward heel down, right leg back on the toe, right arm swung forward, left arm back.
+[3] recoil: weight settling onto the left leg, right foot lifting, arms starting to swing back.
+[4] passing: legs together under the body, right knee lifted, arms near the body.
+[5] high point: right leg swinging forward past the left, body slightly higher.
+[6] contact: right leg fully forward heel down, left leg back on the toe, left arm swung forward, right arm back.
+[7] recoil: weight settling onto the right leg, left foot lifting, arms starting to swing back.
+[8] passing: legs together under the body, left knee lifted, arms near the body.
+[9] high point: left leg swinging forward past the right, body slightly higher.""",
     "e": HERO_STYLE + "\n\n" + HERO_LOCK + """
 
-Every pose is a SIDE VIEW: the character faces to the RIGHT of the frame and walks rightward, nose and toes pointing right, the same direction in all five cells:
-[1] idle: standing still in profile, feet together, arms relaxed.
-[2] mid-stride: front leg reaching forward, back leg trailing, arms swinging.
-[3] passing: legs crossing under the body, knee lifted.
-[4] mid-stride: the other leg reaching forward, arms swinging the other way.
-[5] passing: legs crossing under the body, the other knee lifted.""",
+Every pose is a SIDE VIEW: the character faces to the RIGHT of the frame and walks rightward, nose and toes pointing right, the same direction in all nine cells:
+[1] idle: standing still, feet together, arms relaxed at the sides.
+[2] contact: NEAR leg fully forward heel down, FAR leg back on the toe, far arm swung forward, near arm back.
+[3] recoil: weight settling onto the NEAR leg, far foot lifting, arms starting to swing back.
+[4] passing: legs together under the body, far knee lifted, arms near the body.
+[5] high point: FAR leg swinging forward past the near leg, body slightly higher.
+[6] contact: FAR leg fully forward heel down, NEAR leg back on the toe, near arm swung forward, far arm back.
+[7] recoil: weight settling onto the FAR leg, near foot lifting, arms starting to swing back.
+[8] passing: legs together under the body, near knee lifted, arms near the body.
+[9] high point: NEAR leg swinging forward past the far leg, body slightly higher.""",
 }
 
 
@@ -1451,7 +1464,7 @@ def run_hero(only=None, from_sheet=None):
             print(f"generating hero '{d}' sheet…")
             sheet = generate(prompt)
             sheet.save(DEBUG / f"hero_mira_{d}_sheet.png")
-        cells = list(grid_cells(sheet, 5, 1, inset=4))
+        cells = list(grid_cells(sheet, 9, 1, inset=4))
         sprs = cut_out_registered(cells, max_dim=420)
         for i, spr in enumerate(sprs):
             if spr is None:
@@ -1554,6 +1567,7 @@ KITS = {
                   "FARM TRACTOR — tiny cab, huge rear wheels, bright green paint with a yellow engine block",
                   "CARGO TRIKE — three wheels, tiny open cab, one crate on the back, mustard yellow paint"]),
     "cinder": dict(
+        props=['ASH GRASS — small low clump of short charcoal-grey blades with orange ember tips', 'ASH GRASS variant — same clump, one glowing seed head', 'PALE FLOWERS — three tiny bone-white fire flowers in one low clump', 'EMBER FLOWERS — low clump of tiny orange-red glowing blossoms', 'CINDERS — four rounded black basalt pebbles with a faint glow between them, very low', 'ASH BUSH — one squat rounded dark bush with sparse dark red leaves', 'VENT REEDS — short clump of stiff dark reeds with glowing tips, low', 'SLAG STONE — one low rounded black stone with an orange crack', 'CHARRED STUMP — one tiny burnt tree stump with a glowing core, low'],
         world="a volcanic foundry world — charred black timber, dark basalt, riveted cast iron, glowing orange ember cracks",
         post="charred black timber post with a glowing orange crack", rail="riveted dark iron rail",
         nodes=[("tree_ember_a", "EMBER TREE — scorched black trunk and branches with glowing orange cracks, sparse dark red leaves"),
@@ -1584,6 +1598,7 @@ KITS = {
                   "FOUNDRY TRACTOR — small crawler on fat wheels with a glowing furnace box on the back",
                   "CARGO TRIKE — three wheels, open iron cab, one glowing slag pot on the back"]),
     "sorn": dict(
+        props=['DRY GRASS — small low clump of short tan dry grass blades', 'DRY GRASS variant — same clump with one pale seed head', 'WHITE BLOOMS — three tiny white desert flowers with succulent leaves, low', 'YELLOW BLOOMS — low clump of tiny yellow desert poppies', 'PEBBLES — four smooth rounded orange-tan sandstone pebbles, very low', 'SAGE BUSH — one squat rounded dusty grey-green desert shrub', 'DRY REEDS — short clump of stiff tan reeds, low', 'SUN STONE — one low rounded red-orange sandstone with pale stripes', 'OLD STUMP — one tiny bleached dead stump, low'],
         world="a sun-bleached desert salvage world — pale weathered driftwood, rusted scrap metal plates, sandstone, faded turquoise paint. No outline, no sticker border, no sand patch under the objects",
         post="pale weathered driftwood post", rail="rusted scrap-metal rail",
         nodes=[("tree_cactus_a", "SAGUARO — chunky rounded saguaro cactus with two arms and a pink flower"),
@@ -1614,6 +1629,7 @@ KITS = {
                   "FARM TRACTOR — rusty tractor with huge rear wheels and a faded orange hood",
                   "CARGO TRIKE — three-wheeled scrap trike with a water drum on the back"]),
     "dusk": dict(
+        props=['FROST GRASS — small low clump of short dark blue-grey blades rimed with frost', 'FROST GRASS variant — same clump with one icy seed head', 'SNOWDROPS — three tiny white bell flowers in one low clump with frosted leaves', 'VIOLET BLOOMS — low clump of tiny pale violet glowing flowers', 'ICE PEBBLES — four smooth pale blue ice pebbles clustered, very low', 'SNOW BUSH — one squat rounded dark bush with a cap of snow', 'FROZEN REEDS — short clump of frosted dark reeds with two brown seed heads, low', 'SNOW STONE — one low rounded dark grey stone with a snow cap', 'FROSTED STUMP — one tiny dark stump dusted with snow, low'],
         world="a twilight snow world — frost-rimed dark blue-grey timber, packed snow caps, pale violet glow accents",
         post="frost-rimed dark blue-grey timber post with a snow cap", rail="dark timber rail dusted with snow",
         nodes=[("tree_pine_a", "SNOW PINE — plump dark blue-green conifer with snow-capped tiers"),
@@ -1644,6 +1660,7 @@ KITS = {
                   "SNOW TRACTOR — small tractor on tracks with a front snow blade, dark teal",
                   "CARGO TRIKE — three-wheeled trike on skis with a lantern and one crate"]),
     "vesper": dict(
+        props=['JUNGLE GRASS — small low clump of fat teal-green blades', 'JUNGLE GRASS variant — same clump with one curling frond', 'WHITE ORCHIDS — three tiny white orchids in one low clump with glossy leaves', 'MAGENTA BLOOMS — low clump of tiny glowing magenta flowers', 'MOSSY PEBBLES — four rounded grey pebbles furred with bright moss, very low', 'FERN BUSH — one squat rounded bush of broad teal leaves', 'REEDS — short clump of fat green reeds with two brown seed heads, low', 'CRYSTAL STONE — one low mossy grey stone with a tiny teal crystal growing from it', 'OVERGROWN STUMP — one tiny stump wrapped in vine with a magenta shoot, low'],
         world="a humid crystal jungle world — living bamboo, vine-wrapped wood, mossy stone, teal and magenta bioluminescent crystal accents",
         post="thick green bamboo post wrapped in vine", rail="bamboo rail",
         nodes=[("tree_jungle_a", "JUNGLE TREE — broad-leaved tropical tree with a fat teal-green canopy"),
@@ -1674,6 +1691,7 @@ KITS = {
                   "FARM TRACTOR — green tractor with huge cleated wheels and brass trim",
                   "CARGO TRIKE — three-wheeled trike with a woven basket on the back"]),
     "selene": dict(
+        props=['LICHEN TUFT — small low clump of pale blue-white glowing lichen strands', 'LICHEN TUFT variant — same clump with one taller glowing strand', 'WHITE BUDS — three tiny white glowing buds in one low clump on pale stalks', 'PINK BUDS — low clump of tiny pink glowing buds', 'REGOLITH PEBBLES — four smooth pale grey moon pebbles, very low', 'DOME BUSH — one squat rounded pale blue-grey lichen mound', 'ANTENNA REEDS — short clump of thin white alloy antenna stalks with blue tips, low', 'MOON STONE — one low rounded pale grey stone with a small crater', 'STUMP MARKER — one tiny white alloy stump-shaped survey marker with an orange stripe, low'],
         world="an airless moon base — brushed white and grey alloy panels, orange safety stripes, blue status lights, grey regolith. Objects rest directly on the black void with absolutely NO pedestal, NO platform, NO disc and NO base under them",
         post="white alloy post with an orange safety stripe", rail="brushed alloy handrail",
         nodes=[("tree_crystal_a", "CRYSTAL SPIRE — TALL cluster of pale blue-white glowing crystal shards"),
@@ -1708,6 +1726,7 @@ FENCE_KEYS = ["fence_h", "fence_h_b", "fence_v", "fence_post", "gate", "railing"
 WAYSIDE_KEYS = ["signpost", "well", "craftbench", "wreck", "bench", "lamp"]
 SCATTER_KEYS = ["flowers", "critter", "bale", "scarecrow", "crates", "trough"]
 VEHICLE_KEYS = ["pickup", "van", "hauler", "rover", "tractor", "trike"]
+PROP_KIT_KEYS = ["grass_tuft_a", "grass_tuft_b", "flower_white", "flower_pink", "pebble_cluster", "bush_round", "reed_clump", "stone_mossy", "stump_small"]
 
 def _kit_grid(items, cols):
     rows, out = [], []
@@ -1724,7 +1743,7 @@ FENCE_SHEETS = {}
 for _w, _k in KITS.items():
     _fence = [f"FENCE RUN — a straight fence section seen EXACTLY FROM THE FRONT with no perspective: one upright {_k['post']} at the far LEFT edge and one at the far RIGHT edge joined by two perfectly horizontal {_k['rail']}s, the section spanning the full cell width",
               "FENCE RUN worn variant — the same front-facing section, one rail slightly sagging and a patch or knot",
-              f"FENCE END-ON — one upright {_k['post']} in the foreground with two {_k['rail']}s running straight UP behind it toward the top of the cell in steep perspective, tall and narrow",
+              f"FENCE END-ON — EXACTLY ONE upright {_k['post']} in the foreground, with two thin {_k['rail']}s receding straight UP behind it toward the top of the cell in steep perspective; a single post only, tall and narrow",
               f"SINGLE POST — one lone upright {_k['post']}",
               f"GATE — a front-facing gate the same width as the fence run: two {_k['post']}s and a swinging slatted gate standing half OPEN",
               f"BRIDGE RAILING — a front-facing bridge handrail section spanning the full cell width, {_k['rail']} on short balusters"]
@@ -1736,21 +1755,26 @@ for _w, _k in KITS.items():
         "Every object is seen from a three-quarter view slightly above and stands upright from a single point at the bottom of the shape."))
     SCATTER_SHEETS[_w] = dict(cols=3, rows=2, keys=SCATTER_KEYS, prompt=_kit_prompt(_k, "farmyard set piece", _k["scatter"], 3, 2,
         "Every object is seen from a three-quarter view slightly above and stands upright from a single point at the bottom of the shape."))
+    if _k.get("props"):
+        PROP_SHEETS[_w] = dict(cols=3, rows=3, keys=PROP_KIT_KEYS, prompt=_kit_prompt(_k, "tiny ground prop", _k["props"], 3, 3,
+            "Every prop is small and LOW — wider than it is tall, sitting flat like a game decoration."))
     VEHICLE_SHEETS[_w] = dict(cols=3, rows=2, keys=VEHICLE_KEYS, prompt=_kit_prompt(_k, "small colony vehicle", _k["vehicles"], 3, 2,
         "Cute toy vehicles with fat rounded wheels. Every vehicle is seen from a three-quarter view slightly ABOVE with its NOSE POINTING TO THE RIGHT of the frame, wheels level."))
 
 def run_kits(world="all", only=None):
     """Generate every missing per-world kit sheet (resumable)."""
     worlds = list(KITS) if world == "all" else [world]
-    cats = [only] if only else ["fences", "nodes", "wayside", "scatter", "vehicles"]
+    cats = [only] if only else ["fences", "nodes", "wayside", "scatter", "vehicles", "props"]
     for w in worlds:
         for cat in cats:
             table, prefix = {"fences": (FENCE_SHEETS, "way"), "nodes": (NODE_SHEETS, "node"), "wayside": (WAYSIDE_SHEETS, "way"),
-                             "scatter": (SCATTER_SHEETS, "scat"), "vehicles": (VEHICLE_SHEETS, "veh")}[cat]
+                             "scatter": (SCATTER_SHEETS, "scat"), "vehicles": (VEHICLE_SHEETS, "veh"), "props": (PROP_SHEETS, "prop")}[cat]
+            if cat == "props" and w not in table: print(f"[skip] {w} props — keeps its own set"); continue
             if all((HERE / w / f"{prefix}_{k}.png").exists() for k in table[w]["keys"]):
                 print(f"[skip] {w} {cat} — all outputs present"); continue
             print(f"\n=== {w} {cat} ===")
             if cat == "nodes": run_nodes(planet=w)
+            elif cat == "props": run_props(planet=w)
             else: _run_billboard_sheet(cat, planet=w)
 
 

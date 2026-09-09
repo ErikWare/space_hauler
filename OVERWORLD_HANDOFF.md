@@ -64,8 +64,9 @@ surface memory freed).
 - `python3 pipeline.py folk <set>` — 3×3 townsfolk sheet (FOLK_SHEETS has all six).
 - `python3 pipeline.py crops <set>` — 3 crops × 3 stages (CROP_SHEETS has all six).
 - `python3 pipeline.py tiles <set>` — 9 seamless ground textures (PLANET_TILES; selene added).
-- `python3 pipeline.py hero [s|n|e]` — player frames, one sheet per facing (HERO_*).
-- `python3 pipeline.py kits <world|all> [fences|nodes|wayside|scatter|vehicles]` — the
+- `python3 pipeline.py hero [s|n|e]` — player frames, one 1×9 sheet per facing (idle + 8-frame
+  walk; `cut_out_registered` keeps them pixel-registered). PFRAMES walks 8 frames at WALK_FPS=14.
+- `python3 pipeline.py kits <world|all> [fences|nodes|wayside|scatter|vehicles|props]` — the
   per-world prop kits (KITS table: one key vocabulary, per-world materials). Resumable:
   skips any sheet whose outputs exist, so re-run one category with a tweaked prompt via the
   single commands (`nodes selene`, `wayside sorn`, `fences cinder`, …). Fence kit keys:
@@ -75,7 +76,10 @@ surface memory freed).
   layout rnd() stream is untouched). Wayside/scatter/vehicle kits share generic keys
   (`signpost well craftbench wreck bench lamp` / `flowers critter bale scarecrow crates
   trough` / `pickup van hauler rover tractor trike`) and the engine addresses them via
-  `WAY()/SCAT()/VEH()` with `D.set`.
+  `WAY()/SCAT()/VEH()` with `D.set`. Ground decor `prop_*` (9 keys, engine hard-codes the
+  names + heights) is per world too — `KITS[w].props`; `props <world>` also writes the `*_m`
+  mirror files the manifest registers. NOTE `kits` skips categories whose outputs exist, so
+  a prop refresh must be run per world with `props <world>` (old copies satisfy the check).
 - If a sheet comes back with white grid lines between cells, re-cut it from
   `_debug/<kind>_<world>_sheet.png` with `grid_cells(..., inset=16)` (the border flood
   stops at the white line and keeps the whole cell otherwise). Baked captions under cells
@@ -117,15 +121,12 @@ a fixed per-leg timer, legs are long now. NPCs share `findPath(..., n.x, n.y)`.
 
 - Real-device pass still owed (simulator boots fine): phantom pointers after system
   gestures, canvas eviction after backgrounding, first-view bake hitch, notched-screen drag.
-- Ground-scatter `prop_*` decor (grass tufts/flowers) is still the shared Mira set on all
-  six worlds (PROP_SHEETS has mira only); a `props <world>` per world is the next art gap.
-- Cinder `fence_v` came out as a V of two boards — usable but a regen (`fences cinder`)
-  with "one post" stressed would read better. Sorn wayside pieces carry small sand pads.
+- Sorn wayside pieces carry small sand pads under them (cosmetic).
 - A few generated ground textures carry a faint baked seam line (cinder/selene road);
   regenerate the tile or scrub the column (replace an outlier row/column by its
   neighbours' average).
 - Ideas queued: animals around the barn, surface music loop, festivals on a day cadence,
-  interiors, walk-cycle frame rate (4 frames at ~7 fps still reads a little steppy).
+  interiors.
 
 ## Memory pointer
 

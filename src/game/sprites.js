@@ -345,10 +345,10 @@ for (const d of PLAYER_DIRS)
     ART_MANIFEST[k] = `sprites/mira/player_explorer_${d}_${f}.png`;
     PLAYER_KEYS.add(k);
   }
-// Walkable-surface hero (game/overworld.js): pipeline.py `hero` — one 1x5
-// sheet per facing (idle + 4-pose walk cycle), west = east mirrored in-engine.
+// Walkable-surface hero (game/overworld.js): pipeline.py `hero` — one 1x9
+// sheet per facing (idle + 8-pose walk cycle), west = east mirrored in-engine.
 for (const d of ['s', 'n', 'e'])
-  for (let f = 0; f < 5; f++) {
+  for (let f = 0; f < 9; f++) {
     const k = `hero_${d}_${f}`;
     ART_MANIFEST[k] = `sprites/mira/hero_${d}_${f}.png`;
     PLAYER_KEYS.add(k);

@@ -102,15 +102,17 @@ const OVERWORLD = (() => {
   const WALK = 150, NPC_WALK = 55;
   // Explorer walk cycles — only frames whose alpha is clean (some generated
   // frames carry a ghosted double or are fully faded; see sprites/mira/*.bak).
-  // Hero frames (pipeline.py `hero`): hero_<s|n|e>_<0 idle, 1-4 walk cycle>.
+  // Hero frames (pipeline.py `hero`): hero_<s|n|e>_<0 idle, 1-8 walk cycle>.
   // West is the east sheet mirrored. Frames within a facing come from one
   // generated sheet and are pixel-registered, so the cycle never jitters.
+  const WALK8 = d => Array.from({ length: 8 }, (_, i) => 'hero_' + d + '_' + (i + 1));
   const PFRAMES = {
-    s: { idle: 'hero_s_0', walk: ['hero_s_1', 'hero_s_2', 'hero_s_3', 'hero_s_4'] },
-    n: { idle: 'hero_n_0', walk: ['hero_n_1', 'hero_n_2', 'hero_n_3', 'hero_n_4'] },
-    e: { idle: 'hero_e_0', walk: ['hero_e_1', 'hero_e_2', 'hero_e_3', 'hero_e_4'] },
-    w: { idle: 'hero_e_0', walk: ['hero_e_1', 'hero_e_2', 'hero_e_3', 'hero_e_4'], flip: true },
+    s: { idle: 'hero_s_0', walk: WALK8('s') },
+    n: { idle: 'hero_n_0', walk: WALK8('n') },
+    e: { idle: 'hero_e_0', walk: WALK8('e') },
+    w: { idle: 'hero_e_0', walk: WALK8('e'), flip: true },
   };
+  const WALK_FPS = 14;   // 8 frames → same ~0.57 s stride as the old 4 @ 7
   const HERO_H = 68;
 
   // ── NPC + quest content ───────────────────────────────────────────────────
@@ -1092,7 +1094,7 @@ const OVERWORLD = (() => {
     if (Math.sin(w.dayT * 6) > 0.6) { g.fillStyle = '#ff5050'; g.beginPath(); g.arc(e.x, e.y - 84, 3, 0, Math.PI * 2); g.fill(); }
   }
   function drawPlayer(g, p) {
-    const cyc = PFRAMES[p.dir]; const key = p.walking ? cyc.walk[Math.floor(p.anim * 7) % cyc.walk.length] : cyc.idle;
+    const cyc = PFRAMES[p.dir]; const key = p.walking ? cyc.walk[Math.floor(p.anim * WALK_FPS) % cyc.walk.length] : cyc.idle;
     const im = art(key), h = HERO_H, wpx = im ? h * im.naturalWidth / im.naturalHeight : 40;
     drawShadow(g, p.x, p.y - 3, 18, 6, 0.9);
     g.save(); g.translate(p.x, p.y);
