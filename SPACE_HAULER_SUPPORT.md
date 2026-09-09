@@ -20,3 +20,4 @@ This document provides the required support contact information for App Store re
 - The app collects zero personal data.
 - Support is handled by email only.
 - For policy or privacy inquiries, refer to the Space Hauler Privacy Policy.
+- Legal: Privacy, Terms, EULA, Disclaimer, License — see LEGAL.md or https://erikware.github.io/space_hauler/support.html

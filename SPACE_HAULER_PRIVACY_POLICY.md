@@ -8,7 +8,8 @@ This Privacy Policy applies to the Space Hauler mobile application (the “Appli
 
 The Application does not collect any personal information or usage data from users.
 
-- No personal data is requested or stored.
+- Progress, settings, and save slots are stored **only on this device** (browser `localStorage`). They are not uploaded to our servers.
+- No personal data is requested or transmitted.
 - No analytics, SDKs, tracking pixels, or cookies are used by the Application.
 - The Application does not collect IP addresses, device identifiers, usage behavior, or location data.
 
@@ -31,3 +32,5 @@ We may update this Privacy Policy from time to time. If material changes are mad
 ### Contact
 
 For questions about this Privacy Policy, please contact DSTrading LLC at: erikware01@gmail.com
+
+Related: Terms, EULA, Disclaimer, License — see LEGAL.md or https://erikware.github.io/space_hauler/privacy.html
