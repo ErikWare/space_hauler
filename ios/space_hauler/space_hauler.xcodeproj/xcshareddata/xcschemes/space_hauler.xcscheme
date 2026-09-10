@@ -15,9 +15,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "504EC3031FED79650016851F"
-               BuildableName = "Space Hauler.app"
-               BlueprintName = "Space Hauler"
-               ReferencedContainer = "container:App.xcodeproj">
+               BuildableName = "space_hauler.app"
+               BlueprintName = "space_hauler"
+               ReferencedContainer = "container:space_hauler.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -44,9 +44,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "504EC3031FED79650016851F"
-            BuildableName = "Space Hauler.app"
-            BlueprintName = "Space Hauler"
-            ReferencedContainer = "container:App.xcodeproj">
+            BuildableName = "space_hauler.app"
+            BlueprintName = "space_hauler"
+            ReferencedContainer = "container:space_hauler.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -61,9 +61,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "504EC3031FED79650016851F"
-            BuildableName = "Space Hauler.app"
-            BlueprintName = "Space Hauler"
-            ReferencedContainer = "container:App.xcodeproj">
+            BuildableName = "space_hauler.app"
+            BlueprintName = "space_hauler"
+            ReferencedContainer = "container:space_hauler.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

@@ -1,0 +1,63 @@
+This is a template provided for convenience and is not legal advice. Consult a qualified attorney for your jurisdiction. These terms do not prevent lawsuits.
+
+End User License Agreement
+Effective date: September 10, 2026
+
+This End User License Agreement (“EULA”) is a contract between you and DSTrading LLC (“Licensor,” “we,” “us”) for the Space Hauler application and related content (the “Software”). By downloading, installing, or using the Software, you agree to this EULA. If you do not agree, do not use the Software and delete it.
+
+This EULA is intended for use as a custom license in Apple App Store Connect. Where Apple’s Licensed Application End User License Agreement would otherwise apply, this custom EULA governs to the extent permitted by Apple’s program rules.
+
+The Software is a work of fiction for entertainment only. Characters, factions, events, and locations are imaginary. Nothing in the Software is real-world advice of any kind (including medical, legal, financial, or military advice).
+
+1. License grant
+
+We grant you a personal, limited, non-exclusive, non-transferable, revocable license to install and use the Software on devices you own or control, solely for your personal, non-commercial entertainment, in accordance with this EULA and applicable store rules (including Apple’s). We retain all rights not expressly granted. The Software is licensed, not sold.
+
+2. Apple as third-party beneficiary (iOS)
+
+If you obtained the Software from the Apple App Store, you acknowledge that this EULA is between you and DSTrading LLC only, not Apple. Apple is not responsible for the Software or its content. Apple has no obligation to provide maintenance or support. To the maximum extent permitted by law, Apple has no warranty obligation; any claims, losses, liabilities, damages, costs, or expenses attributable to any failure to conform to a warranty are our responsibility, not Apple’s, subject to the disclaimers below. Apple is not responsible for addressing claims relating to the Software or your possession or use of it, including product-liability claims, failure to meet legal or regulatory requirements, and consumer-protection or similar claims. If a third party claims the Software infringes intellectual property rights, we—not Apple—will be responsible for investigation, defense, settlement, and discharge of that claim as required by applicable law and Apple’s terms. You represent that you are not located in a country subject to a U.S. government embargo or designated as a “terrorist supporting” country, and that you are not on any U.S. government list of prohibited or restricted parties. Apple and Apple’s subsidiaries are third-party beneficiaries of this EULA and may enforce it against you. You must comply with applicable third-party terms when using the Software.
+
+3. Restrictions
+
+You may not, except to the extent that applicable law does not allow us to prohibit it:
+
+- copy, modify, distribute, sell, sublicense, or commercially exploit the Software or its assets;
+- reverse engineer, decompile, or disassemble the Software beyond what the law permits;
+- circumvent technical measures, use cheats, unauthorized servers, bots, or exploits;
+- use the Software for illegal activity, or to harm others or their devices;
+- remove proprietary notices.
+
+4. Virtual items and in-game currency
+
+Any in-game items, credits, progress, or similar virtual goods are licensed to you for use only in the Software. They have no real-world cash value, are not redeemable for money or other consideration, are not property you can sell or transfer (except as we expressly allow in-game), and may be modified or removed. Purchases through the App Store are processed by Apple; we do not sell those goods as real-world property.
+
+5. Age
+
+The Software is intended for users 13 years of age and older. It is not directed to children under 13. Do not use the Software if you are under 13. If you are 13–17, a parent or legal guardian must review and agree to this EULA and is responsible for your use.
+
+6. Disclaimer of warranties
+
+The Software is provided “AS IS” and “AS AVAILABLE,” without warranties of any kind, express or implied, including merchantability, fitness for a particular purpose, title, and non-infringement, to the maximum extent permitted by law. We do not warrant that the Software will be uninterrupted, error-free, or free of harmful components, or that saves will be preserved. Some jurisdictions do not allow certain warranty disclaimers; those limits apply only to the extent permitted. Nothing in this EULA excludes mandatory consumer guarantees that cannot be waived (including in the EU, UK, Australia, and similar regimes).
+
+7. Limitation of liability
+
+To the maximum extent permitted by law, DSTrading LLC and its officers, members, and contractors will not be liable for any indirect, incidental, special, consequential, or punitive damages, or for lost profits, lost data, lost progress, device damage, or business interruption, arising from the Software or this EULA, whether in contract, tort, or otherwise, even if advised of the possibility. Our total liability for any claim relating to the Software will not exceed the amount you paid us for the Software in the twelve months before the claim (or, if you paid nothing to us, fifty U.S. dollars), except where a higher cap is required by law. This does not limit liability for death or personal injury caused by negligence, fraud, or other liability that cannot legally be limited. Mandatory consumer rights remain unaffected.
+
+8. U.S. government restricted rights
+
+If the Software is used by or for the U.S. Government, it is commercial computer software and commercial computer software documentation provided with restricted rights as defined in applicable FAR/DFARS clauses. Use, duplication, or disclosure is subject to the restrictions in this EULA.
+
+9. Termination
+
+This license lasts until terminated. It terminates automatically if you breach it. We may suspend or terminate access if we reasonably believe you violated this EULA or applicable law. On termination, you must stop using the Software and delete it. Sections that by their nature should survive (including ownership, disclaimers, liability limits, and governing law) survive.
+
+10. Governing law and venue
+
+This EULA is governed by the laws of the State of California, USA, excluding conflict-of-laws rules, except that mandatory consumer protection laws of your country of residence may apply and cannot be displaced by this clause. Subject to those mandatory rights, exclusive venue for disputes we may litigate in court is the state or federal courts located in California, USA. You and we may also have access to alternative dispute processes required by local law (for example, EU consumer ADR). Nothing here requires you to waive non-waivable rights.
+
+11. Contact
+
+DSTrading LLC — erikware01@gmail.com
+
+Hosted copy: https://erikware.github.io/space_hauler/eula.html
+Related: Privacy, Terms, Disclaimer — see that page.

@@ -1,0 +1,181 @@
+# App Store Connect — Space Hauler (beta / 1.0)
+
+Operator paste pack for App Store Connect. **Not legal advice.** Fill these fields in Connect by hand (no API key is configured in this environment). Legal URLs and EULA steps also live in `LEGAL.md`.
+
+**Binary to upload:** `ios/space_hauler/build/ipa-release/space_hauler.ipa`  
+**Bundle ID:** `com.spacehauler.game`  
+**Version:** 1.0 · **Build:** see IPA / Xcode Organizer (target **8+** for current content)
+
+---
+
+## 1. App Information
+
+| Field | Paste |
+| --- | --- |
+| **Name** | Space Hauler |
+| **Subtitle** (30 chars max) | Haul. Fight. Farm. Conquer. |
+| **Privacy Policy URL** | https://erikware.github.io/space_hauler/privacy.html |
+| **Category (primary)** | Games |
+| **Category (secondary)** | Adventure (or Strategy) |
+| **Content rights** | You own / have rights to publish (DSTrading LLC) |
+| **Age** | Complete questionnaire for **13+** (see `LEGAL.md`) |
+| **License Agreement** | Custom — paste `eula.txt` (see `LEGAL.md`) |
+
+**Subtitle alternates (≤30):** `Space haul & planet farming` · `Indie space trader RPG`
+
+---
+
+## 2. Pricing & Availability
+
+| Field | Suggestion for beta |
+| --- | --- |
+| **Price** | Free (or your paid tier) |
+| **Availability** | All territories you sell in |
+| **Pre-order** | Off for first beta |
+
+---
+
+## 3. Version 1.0 — listing copy
+
+### Promotional text (170 chars, optional, editable anytime)
+
+```
+Beta: haul cargo, fight for lanes, and farm planet outposts. New ship showroom art, Music/SFX mute, and rotating space music beds.
+```
+
+### Description
+
+```
+Space Hauler is an indie space trading and combat game from DSTrading LLC.
+
+Take a tug into the lanes. Haul ore and salvage, fight for outposts, upgrade through freighters, battlecruisers, destroyers, and carriers, then land on living planets to farm, explore, and launch again.
+
+FEATURES
+• Open-space hauling, towing, and combat
+• Multiple ship lines — hauler, Krag, Vex, and Nox — with distinct looks and loadouts
+• Station markets, contracts, and faction pressure
+• Walkable planet surfaces — farm, gather, and return to orbit
+• On-device saves (progress stays on your device)
+• Separate Music and SFX mute controls
+• No ads and no account required in this build
+
+Support: https://erikware.github.io/space_hauler/support.html
+Privacy: https://erikware.github.io/space_hauler/privacy.html
+Terms & EULA: linked from the support page and in-app title menu
+
+This build is intended for ages 13+. Cartoon / stylized sci-fi combat. Virtual credits have no real-world cash value.
+```
+
+### Keywords (100 characters max, comma-separated, no spaces after commas preferred)
+
+```
+space,trader,hauler,rpg,combat,farming,indie,sci-fi,ships,strategy,sandbox,ore
+```
+
+(Count ≈ 78 — room to tweak.)
+
+### Support URL
+
+```
+https://erikware.github.io/space_hauler/support.html
+```
+
+### Marketing URL (optional)
+
+Leave blank, or use your site / GitHub Pages root if you prefer.
+
+### What’s New (1.0 / first beta)
+
+```
+Initial App Store beta.
+
+• Full haul / fight / planet loop
+• Ship showroom portraits and combat flight FX
+• Rotating space music beds (CC0) + Music/SFX mute menu
+• On-device saves; Data Not Collected privacy posture
+```
+
+### Review notes (for App Review)
+
+```
+No login. No IAP in this build. No ads.
+
+Smoke path for reviewers:
+1. Start / continue → undock into space.
+2. Fly briefly; open station dock → SHIPS tab to view hulls.
+3. Land on a planet (near a world marker) → walk the pad → launch.
+4. Tap the speaker icon (under SEC) for Music / SFX toggles.
+
+Contact: erikware01@gmail.com (DSTrading LLC)
+```
+
+---
+
+## 4. App Privacy
+
+Declare **Data Not Collected** (must match `privacy.html`).
+
+| Question | Answer for current binary |
+| --- | --- |
+| Collects data? | **No** |
+| Tracking? | **No** |
+| Analytics / crash / contacts / IDs / purchases | **None** — do not list |
+| Saves | On-device only (`localStorage`) |
+
+If you later add analytics, accounts, ads, Game Center, or IAP, update privacy + this section **before** shipping those features.
+
+---
+
+## 5. Encryption
+
+Connect: app does **not** use non-exempt encryption.  
+Xcode: `ITSAppUsesNonExemptEncryption = false` (already set).
+
+---
+
+## 6. Screenshots (you still capture these)
+
+Required for the devices you support. Minimum for phone:
+
+| Device class | Typical size (px) | Notes |
+| --- | --- | --- |
+| 6.7" iPhone | 1290 × 2796 (or current ASC requirement) | Portrait **or** landscape if you declare landscape — this game supports both; match what you show |
+| 6.5" / 5.5" | Per Connect’s current checklist | Upload if Connect requires older sizes |
+
+**Suggested 5–8 shots (landscape-friendly gameplay):**
+1. Open space flight / haul  
+2. Combat engagement  
+3. Station dock / SHIPS showroom  
+4. Planet surface / farm pad with ship  
+5. Galaxy / region context if readable  
+6. Title / menu with legal footer visible (optional)
+
+Capture from a device or Simulator running **build 8+**. Store files under something like `store/screenshots/` when you have them (not required in-repo for upload).
+
+---
+
+## 7. Build upload
+
+1. Upload `ios/space_hauler/build/ipa-release/space_hauler.ipa` with **Transporter** or Xcode Organizer.  
+2. Wait for processing (minutes).  
+3. In the 1.0 version page → **Build** → select the new build.  
+4. Complete missing listing fields above → **Add for Review** or **Save** for TestFlight-only.
+
+TestFlight: enable the build for internal/external testers once processed. External may need a brief Beta App Review the first time.
+
+---
+
+## 8. Pre-submit checklist
+
+- [ ] IPA build **8+** (not build 7) selected in Connect  
+- [ ] Privacy URL live (no 404)  
+- [ ] Support URL live (no 404)  
+- [ ] Custom EULA pasted from `eula.txt`  
+- [ ] App Privacy = Data Not Collected  
+- [ ] Age questionnaire completed (13+)  
+- [ ] Screenshots uploaded for required sizes  
+- [ ] Description / keywords / What’s New pasted  
+- [ ] Review notes + contact email set  
+- [ ] Smoke path played on a device build  
+
+Contact: erikware01@gmail.com · DSTrading LLC
