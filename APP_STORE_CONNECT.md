@@ -4,7 +4,27 @@ Operator paste pack for App Store Connect. **Not legal advice.** Fill these fiel
 
 **Binary to upload:** `ios/space_hauler/build/ipa-release/space_hauler.ipa`  
 **Bundle ID:** `com.spacehauler.game`  
-**Version:** 1.0 · **Build:** see IPA / Xcode Organizer (target **8+** for current content)
+**Version:** 1.0 · **Build:** **8** (current export)
+
+### Publish legal URLs (required — Pages was 404)
+
+Legal HTML is on `main` under `docs/`. Until GitHub Pages is enabled, Connect can use the raw HTTPS URLs below (they return 200). Prefer Pages once enabled.
+
+1. Repo → **Settings → Pages**
+2. **Build and deployment** → Source: **Deploy from a branch**
+3. Branch: **main** · folder: **/docs** → Save
+4. Wait ~1 minute, then confirm:
+   - https://erikware.github.io/space_hauler/privacy.html
+   - https://erikware.github.io/space_hauler/support.html
+
+**Until Pages is live, paste these in Connect:**
+
+| Field | Interim URL (works now) |
+| --- | --- |
+| Privacy | https://raw.githubusercontent.com/ErikWare/space_hauler/main/docs/privacy.html |
+| Support | https://raw.githubusercontent.com/ErikWare/space_hauler/main/docs/support.html |
+
+After Pages is live, switch Connect to the `erikware.github.io` URLs (and update in-app title links in a follow-up if needed).
 
 ---
 
@@ -14,7 +34,7 @@ Operator paste pack for App Store Connect. **Not legal advice.** Fill these fiel
 | --- | --- |
 | **Name** | Space Hauler |
 | **Subtitle** (30 chars max) | Haul. Fight. Farm. Conquer. |
-| **Privacy Policy URL** | https://erikware.github.io/space_hauler/privacy.html |
+| **Privacy Policy URL** | Interim raw URL above, or Pages URL once live |
 | **Category (primary)** | Games |
 | **Category (secondary)** | Adventure (or Strategy) |
 | **Content rights** | You own / have rights to publish (DSTrading LLC) |
