@@ -340,7 +340,7 @@ light. Chimney smoke comes from `pic.smoke`. `unloadWorld` frees the pictures. T
   dialog were verified by forcing `sv.plots`/quests/friends in the save and re-landing.
   Interiors verified visually earlier.
 - Ideas queued next: crash-event rewards scaling with standing; a mayor-only building or
-  decree menu; the Sealed Cave (cave2) could hold a unique reward; more interior art
+  decree menu; more interior art
   variety (wall textures are the paving tile darkened); a 'six cores' meta-quest across
   worlds that the lore already points at.
 - Fixed sites and events are only ever placed on `reserved === 0` ground, so a busy zone
