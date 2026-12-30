@@ -63979,7 +63979,7 @@ const OVERWORLD = (() => {
     // fades
     if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * 1.6, 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) w.fadeDir = 0; }
     // inputs
-    if (ptr && typeof GAME !== 'undefined' && GAME.uiPointerHeld && !GAME.uiPointerHeld()) ptr = null;   // the up never reached us
+    if (ptr && !_testing && typeof GAME !== 'undefined' && GAME.uiPointerHeld && !GAME.uiPointerHeld()) ptr = null;   // the up never reached us (the self-test's finger is not a real one)
     if (ptr && ptr.list != null) {
       const r = !ptr.moved && (ptr.still += dt) >= HOLD && ui && ui.rects.find(q => (q.mode === 'load' || q.mode === 'unload') && within(q, ptr.x, ptr.y));
       if (r) { ptr.fired = true; ptr.still = HOLD - 0.08; hitUI(s, ptr.x, ptr.y); }
@@ -64200,7 +64200,7 @@ const OVERWORLD = (() => {
     selfTest() {
       const fails = [];
       const ck = (c, m) => { if (!c) fails.push('FAIL: ' + m); };
-      const saveW = w, saveChunks = chunks; _testing = true;
+      const saveW = w, saveChunks = chunks, saveCam = Object.assign({}, cam), saveSize = [MW, MH]; _testing = true;
       try {
         const s = { onPlanet: false, credits: 100, seedBag: {}, planetCargo: {}, hp: { shield: 1, shieldMax: 5, armor: 1, armorMax: 5, hull: 1, hullMax: 5 }, fuel: 1, fuelMax: 9 };
         land(s, 'mira');
@@ -64359,7 +64359,7 @@ const OVERWORLD = (() => {
           put(fh.x, (fh.ty + 1.6) * T); steer(0, -40); run(1); const wy = p.y; run(0.5); ck(p.y === wy && !p.walking && p.speed === 0 && p.gait === 0, 'pushing a wall stands idle'); ck(Math.abs(p.heading + Math.PI / 2) < 0.01, 'heading faces the push'); OVERWORLD.release();
           let lane = null; for (let y = MH >> 1; y < MH - 12 && !lane; y++) for (let x = 14; x < MW - 30 && !lane; x++) { let k = 0; while (k < 12 && free(x + k, y) && free(x + k, y - 1)) k++; if (k === 12) lane = at(x, y); }
           let falls = 0; const play = typeof AUDIO !== 'undefined' && AUDIO.play; if (play) AUDIO.play = n => { if (/^ow_step/.test(n)) falls++; };
-          put(...lane); steer(40, 0); let first = null; while (first == null) { tick(1 / 60, s9); if (p.walking) first = p.gait; } const g0 = p.gait, d0x = p.x; run(1.5);
+          put(...lane); steer(40, 0); let first = null; for (let k = 0; k < 60 && first == null; k++) { tick(1 / 60, s9); if (p.walking) first = p.gait; } ck(first != null, 'steering sets off'); const g0 = p.gait, d0x = p.x; run(1.5);
           if (play) AUDIO.play = play;
           ck(first < STRIDE / 8, 'a walk starts on its first frame'); ck(Math.abs((p.gait - g0) - (p.x - d0x)) < 0.01 && p.x > d0x + 150, 'the cycle advances by distance moved'); ck(!play || falls === Math.floor(p.gait / STRIDE * 2), 'one footfall per half stride'); ck(Math.abs(p.speed - WALK) < 1 && Math.abs(Math.sin(p.heading)) < 0.01, 'speed and heading are live');
           OVERWORLD.drag(30, 30); run(0.6); ck(Math.abs(Math.sin(p.heading) - Math.SQRT1_2) < 0.01, 'heading takes any angle'); OVERWORLD.release(); run(0.6); ck(!p.walking && p.gait === 0, 'letting go stands idle');
@@ -64473,7 +64473,8 @@ const OVERWORLD = (() => {
           if (WORLD_DEFS[wk].liquid === 'lava') { const wt = []; for (let i = 0; i < w.ground.length; i++) if (w.ground[i] === G.WATER) { wt.push(i); break; } if (wt.length) { const a3 = actionFor(w, s3, (wt[0] % MW + 0.5) * T, ((wt[0] / MW | 0) + 0.5) * T); ck(a3.type !== 'refill', wk + ': lava does not refill'); } }
         }
       } catch (e) { fails.push('FAIL: exception ' + (e && e.stack || e)); }
-      w = saveW; chunks = saveChunks; _testing = false;
+      w = saveW; chunks = saveChunks; [MW, MH] = saveSize; Object.assign(cam, saveCam); pats = {}; tool = 'hand'; ptr = null; _testing = false;
+      if (w && typeof ART !== 'undefined' && ART.loadPack) ART.loadPack(w.def.set);   // run on a live page: the player's world goes on
       return fails;
     },
   };
