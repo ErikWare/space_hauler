@@ -1022,7 +1022,7 @@ const OVERWORLD = (() => {
     rebuildSolid(world);
     return world;
   }
-  function switchWorld(next) { w = next; MW = next.plan.size[0]; MH = next.plan.size[1]; chunks = null; pats = {}; parts = []; floats = []; hitFx = {}; tapMark = null; ptr = null; next.staticSorted = null; next.dlg = null; cam.x = next.player.x; cam.y = next.player.y - 20; cam.shake = 0; }
+  function switchWorld(next) { dropCast(); w = next; MW = next.plan.size[0]; MH = next.plan.size[1]; chunks = null; pats = {}; parts = []; floats = []; hitFx = {}; tapMark = null; ptr = null; next.staticSorted = null; next.dlg = null; cam.x = next.player.x; cam.y = next.player.y - 20; cam.shake = 0; }
   function enterInterior(world, s, ent) {
     world.fade = 0; world.fadeDir = 1; world.fadeMsg = ent.name;
     world.afterFade = () => { const inner = buildInterior(world, ent); world.fadeDir = 0; world.fade = 0; switchWorld(inner); inner.fade = 1; inner.fadeDir = -1; say(ent.ikind === 'cave' ? 'Dark in here. Follow the lanterns; mine through the seams.' : ent.ikind === 'wreck' ? 'Emergency lights only. Clear the debris and search the holds.' : 'Dust and old records. Mind the rubble.', '#cfd8ff', 3.5); };
@@ -1498,6 +1498,34 @@ const OVERWORLD = (() => {
       g.beginPath(); g.arc(d.x * W, d.y * H, up ? 1.8 : 2.4 * d.s, 0, Math.PI * 2); g.fill();
     }
   }
+  // ── rigged characters ────────────────────────────────────────────────────
+  // Anyone on the map can be a rigged model: poseFigure() once per drawn frame, one
+  // CharRig.render() for everybody posed, then drawFigure() at the character's place in
+  // the y-sorted pass. drawFigure returns false whenever the rig cannot draw (no WebGL,
+  // context lost), and the caller draws its sprite instead.
+  let cast = [];   // entities holding a figure on this map
+  const rigged = () => typeof CharRig !== 'undefined' && CharRig.available();
+  // look: CharRig look data; h: world px tall; heading: radians, + = south. Speed is the
+  // ground e really covered since its last pose, so nothing walks in place.
+  function poseFigure(e, look, h, heading, action) {
+    let f = e.fig; const first = !f || f.look !== look;
+    if (first) { if (f) f.c.dispose(); else cast.push(e); f = e.fig = { look, c: CharRig.create(look, { height: h, seed: 1 + Math.floor(e.x * 7 + e.y) }), x: e.x, y: e.y, t: w.dayT }; }
+    const c = f.c, dt = w.dayT - f.t; let dx = e.x - f.x, dy = e.y - f.y; f.x = e.x; f.y = e.y; f.t = w.dayT;
+    const jump = first || dt > 0.5 || Math.hypot(dx, dy) > T; if (jump) dx = dy = 0;   // placed, or back from off screen
+    c.setHeading(heading, jump); c.setAction(action || null); c.advance(dt, dx, dy);
+    return c;
+  }
+  function drawFigure(g, e) {
+    if (!e.fig || !rigged()) return false;
+    drawShadow(g, e.x, e.y - 3, 18, 6, 0.9);
+    return e.fig.c.draw(g, e.x, e.y);
+  }
+  // Give the GPU its buffers back; the sculpted meshes stay in memory and upload again on the next draw.
+  function dropCast() {
+    for (const e of cast) { const o = e.fig.c.gl; if (o) for (const m of [o.mesh, ...Object.values(o.tools)]) { m.geometry.dispose(); m.skeleton.dispose(); } e.fig = null; }
+    cast = [];
+  }
+
   function drawNPC(g, e) {
     const idleBob = e.walking ? Math.abs(Math.sin(e.anim * 9)) * 3 : Math.sin(w.dayT * 2 + e.x) * 0.8;
     drawSprite(g, e, e.x, e.y, e.h + idleBob, e.flip);
@@ -1566,6 +1594,7 @@ const OVERWORLD = (() => {
     for (const k in sv.crops) { const i = +k, tx = i % MW, ty = (i / MW) | 0; const cy = (ty + 0.92) * T; if (cy < vy0 || cy > vy1 + 40) continue; dyn.push({ kind: 'crop', x: (tx + 0.5) * T, y: cy, c: sv.crops[k] }); }
     for (const f of w.flies) dyn.push({ kind: 'fly', x: f.x + f.ox, y: f.y + f.oy, f });
     dyn.sort((a, b) => a.y - b.y);
+    if (rigged()) CharRig.render([poseFigure(p, CharRig.LOOKS.hero, HERO_H, p.headTo)], g.getTransform().a);
     const list = []; let di = 0;
     for (const e of w.staticSorted) {
       if (isGone(w, e) || e.y < vy0 - 160 || e.y > vy1 + 40 || e.x < vx0 - 120 || e.x > vx1 + 120) continue;
@@ -1703,6 +1732,7 @@ const OVERWORLD = (() => {
     }
   }
   function drawPlayer(g, p) {
+    if (drawFigure(g, p)) return;
     const cyc = PFRAMES[p.dir]; const key = p.walking ? cyc.walk[Math.floor(p.gait / STRIDE * cyc.walk.length) % cyc.walk.length] : cyc.idle;
     const im = art(key), h = HERO_H, wpx = im ? h * im.naturalWidth / im.naturalHeight : 40;
     drawShadow(g, p.x, p.y - 3, 18, 6, 0.9);
@@ -1852,7 +1882,13 @@ const OVERWORLD = (() => {
     pill(g, jr.x, jr.y, jr.w, jr.h, '◈ ' + (s.credits | 0) + '  📖', '#ffd24a');
     // inventory strip
     const items = Object.keys(sv.inv).filter(k => (sv.inv[k] | 0) > 0 && GD(k)).map(k => GD(k).em + (sv.inv[k] | 0));
-    if (items.length) pill(g, 12, aq ? 76 : 46, Math.min(W - 24, 14 + items.length * 44), 26, items.join('  '), null, 'left');   // below the quest tracker when one is up
+    if (items.length) {   // below the quest tracker when one is up; wraps short of the minimap, and above the toasts
+      g.font = 'bold 13px sans-serif';
+      const wide = a => Math.ceil(g.measureText(a.join('  ')).width) + 24, room = W - 132, most = aq ? 2 : 3, rows = [[]];
+      for (const t of items) { const r = rows[rows.length - 1]; if (r.length && wide(r.concat(t)) > room) rows.push([t]); else r.push(t); }
+      if (rows.length > most) { const r = rows[most - 1]; let more = rows.slice(most).reduce((n, q) => n + q.length, 0); while (wide(r.concat('+' + more)) > room) { r.pop(); more++; } r.push('+' + more); rows.length = most; }
+      rows.forEach((r, i) => pill(g, 12, (aq ? 76 : 46) + i * 28, wide(r), 26, r.join('  '), null, 'left'));
+    }
     // bottom bar: seed selector + can + quest chip
     const by = H - 62;
     const sp = w.def.crops[w.seedSel % w.def.crops.length];
@@ -2086,10 +2122,11 @@ const OVERWORLD = (() => {
     if (dt > 0) p.speed += (moved / dt - p.speed) * Math.min(1, dt * 20);
     p.heading += Math.atan2(Math.sin(p.headTo - p.heading), Math.cos(p.headTo - p.heading)) * Math.min(1, dt * 16);
     p.walking = p.speed > 8;
-    if (!p.walking) { p.gait = 0; if (!moved) p.speed = 0; }
+    if (!p.walking) { p.gait = 0; p.foot = null; if (!moved) p.speed = 0; }
     else {
-      const foot = Math.floor(p.gait / STRIDE * 2); p.gait += moved;
-      if (Math.floor(p.gait / STRIDE * 2) !== foot) {   // footfall: dust puff + sound keyed to the ground
+      p.gait += moved;
+      const foot = p.fig && rigged() ? Math.floor(p.fig.c.p * 2) : Math.floor(p.gait / STRIDE * 2), fell = p.foot != null && foot !== p.foot; p.foot = foot;
+      if (fell) {   // footfall (the rig's own feet when it is drawing): dust puff + sound keyed to the ground
         const gt = w.ground[idx(Math.floor(p.x / T), Math.floor(p.y / T))];
         const dusty = GFAM[gt] === 1 || GFAM[gt] === 3;
         parts.push({ x: p.x + (Math.random() - 0.5) * 10, y: p.y - 2, vx: -p.vx * 12, vy: -8, life: 0.45, col: dusty ? 'rgba(190,160,120,0.55)' : 'rgba(120,180,90,0.45)', smoke: true, r0: 2 });
@@ -2162,8 +2199,9 @@ const OVERWORLD = (() => {
     }
   }
 
-  // Free the baked chunks / patterns / pack when leaving (≈26 MB of canvases).
+  // Free the baked chunks / patterns / pack / rig buffers when leaving (≈26 MB of canvases).
   function unloadWorld() {
+    dropCast();
     chunks = null; pats = {}; parts = []; floats = []; specks = []; rain = null; hitFx = {};
     if (typeof ART !== 'undefined' && ART.dropSurfacePacks && !(typeof HEADLESS !== 'undefined' && HEADLESS)) { try { ART.dropSurfacePacks(); } catch (e) { /* soft */ } }
   }
@@ -2179,7 +2217,8 @@ const OVERWORLD = (() => {
     if (!sv.flags.welcomed) { sv.flags.welcomed = 1; for (const k of D.crops.slice(0, 2)) s.seedBag[k] = Math.max(s.seedBag[k] | 0, 3); say('Touchdown on ' + D.name + '. Your farmhouse is up the lane.', '#9fd36a', 3.5); }
     if (s.hp) { s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax; }
     if (s.fuelMax) s.fuel = s.fuelMax;
-    w = buildWorld(key, sv);
+    if (rigged()) CharRig.prepare(CharRig.LOOKS.hero);   // about 0.1 s of sculpting, once, behind the landing fade
+    dropCast(); w = buildWorld(key, sv);
     sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && !eventBlocked(w, ev)) : [];
     for (const ev of sv.events) spawnEvent(w, ev);
     s.onPlanet = true; s.currentPlanetName = key;   // only once the world exists

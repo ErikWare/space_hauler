@@ -78,6 +78,7 @@ surface memory freed).
   turning never pops the hero's size (the old east sheet was 30% taller than south). Saved sheets
   live in `sprites/mira/_debug/hero_mira_<d>_sheet.png`; pass one as the 2nd arg to re-cut
   without spending an API call. PFRAMES walks 8 frames at WALK_FPS=14; west = east mirrored.
+  Since v1.1.0 these frames only draw when the 3D model cannot (see Rigged characters).
   Regenerated 2026-09-10 (all three facings consistent, ≤2 px head/feet drift across frames).
 - `python3 pipeline.py kits <world|all> [fences|nodes|wayside|scatter|vehicles|props]` — the
   per-world prop kits (KITS table: one key vocabulary, per-world materials). Resumable:
@@ -235,8 +236,24 @@ a fixed per-leg timer, legs are long now. NPCs share `findPath(..., n.x, n.y)`.
 
 Walk animation runs on ground really covered: `p.gait` (px since the walk began) picks the frame, one
 8-frame cycle per `STRIDE` (86 px), a footfall (sound + dust) every half stride; a blocked hero is idle.
-For the rig, read `p.heading` (radians, unwrapped, 0 = east, + = south, eases to `p.headTo`), `p.speed`
-(actual px/s) and `p.gait`, not `p.dir`.
+The map arrow reads `p.heading` (radians, unwrapped, 0 = east, + = south, eases to `p.headTo`); `p.speed`
+is actual px/s; `p.dir` only picks a sprite.
+
+## Rigged characters
+
+The hero is a live 3D model (`char_rig.js` over `src/vendor/three.bundle.js`, both inlined by `build.py`
+just before `overworld.js`). Three calls, meant for townsfolk too:
+
+- `poseFigure(e, look, h, heading, action)` once per drawn frame for everyone in view. It keeps the model
+  on `e.fig`, and takes speed from the ground `e` covered since its last pose. The hero passes `p.headTo`:
+  the model does its own turn smoothing, so `p.heading` would smooth twice and lag.
+- `CharRig.render([...], scale)` once per frame with everyone posed.
+- `drawFigure(g, e)` at the entity's place in the y-sorted list. It returns false when there is no WebGL
+  or its context is lost: draw the sprite then (`drawPlayer` shows how). It recovers by itself.
+
+Footfall dust and sound follow the model's own feet while it draws, `STRIDE` otherwise. `dropCast()` frees
+the vertex buffers on launch, landing and entering or leaving an interior; sculpted meshes stay in memory
+(about 0.1 s each to rebuild), and so does the small WebGL canvas, which `char_rig.js` cannot release.
 
 ## Known gaps / next ideas
 
