@@ -1353,6 +1353,15 @@ Object.assign(GAME, {
     const lo = this._loadoutDOM(); if (!lo) return;
     const panel = lo.panel;
 
+    // Every dock tab: on a phone the header is one scrolling row and Launch is its
+    // last button, so it stays pinned to the right edge while the tabs scroll. The
+    // short title makes room for the first tab to show beside it.
+    for (const head of document.querySelectorAll("#loHead,#stHead,#drHead,#ftHead,#ctHead,#wpHead,#spHead,#foHead")) {
+      if (innerWidth <= 600) { const h1 = head.querySelector("h1"); h1.textContent = h1.textContent.split(" · ").pop(); }
+      Object.assign(head.querySelector(".ghBtn.go").style, { position: "sticky", right: "0", flex: "none",
+        alignSelf: "stretch", boxShadow: "-4px 0 8px 8px #0a1120, 12px 0 0 #0a1120" });
+    }
+
     // header: tab buttons + launch
     panel.querySelectorAll(".ghTab").forEach(btn => {
       btn.addEventListener("click", () => this.setDockTab(btn.dataset.tab));
@@ -2505,6 +2514,15 @@ Object.assign(GAME, {
       radio:   { x: W - 186, w: 176 },
     };
   },
+  // The LAND button takes DOCK + FUEL's place when a world is the nearer thing to act on.
+  landButton() {
+    const s = this.state, near = this.nearestStationInfo();
+    if (!s.nearLandKey || s.atStation || s.docked) return null;
+    if (s.stationUI && near.station && s._nearLandDist >= near.dist - 40) return null;
+    const { dock, fuel } = this.gameButtons();
+    return { x: dock.x, y: dock.y, w: fuel.x + fuel.w - dock.x, h: dock.h,
+      label: "◈ LAND ON " + String(s.nearPlanetName).toUpperCase() };
+  },
   setThrustPower(v) {
     this.state.thrustPower = v;
     if (!HEADLESS && typeof localStorage !== "undefined") localStorage.setItem("sh_thrustPower", String(v));
@@ -2543,11 +2561,7 @@ Object.assign(GAME, {
     if (hit(gb.thrust50))  { this.setThrustPower(0.50); return true; }
     if (hit(gb.thrust75))  { this.setThrustPower(0.75); return true; }
     if (hit(gb.thrust100)) { this.setThrustPower(1.00); return true; }
-    const nearSt = this.nearestStationInfo && this.nearestStationInfo();
-    const landCloser = !!(s.nearLandKey && (!nearSt || !nearSt.station
-      || (s._nearLandDist != null && s._nearLandDist < (nearSt.dist || 1e9) - 40)));
-    const showLand = !!(s.nearLandKey && !s.atStation && !s.docked && (!s.stationUI || landCloser));
-    if (showLand && hit(gb.dock)) { input.landEdge = true; input.closeMenu = true; return true; }
+    if (hit(this.landButton())) { input.landEdge = true; input.closeMenu = true; return true; }
     if (s.stationUI || s.atStation || s.docked) {
       if (hit(gb.dock)) {
         if (s.atStation || s.docked) input.dock = true;
@@ -2560,7 +2574,6 @@ Object.assign(GAME, {
         return true;
       }
     } else if (s.atOutpost && hit(gb.dock)) { input.dock = true; return true; }
-    else if (s.nearPlanetName && hit(gb.dock)) { input.landEdge = true; input.closeMenu = true; return true; }
     if (ForgeHUD.skillTap(x, y) >= 0) return true;
     // Empty fitted cells swallow the tap; cells past this hull's rack do not.
     if (ForgeHUD.hitSkillPad && ForgeHUD.hitSkillPad(x, y)) return true;
@@ -2786,18 +2799,12 @@ Object.assign(GAME, {
     // Station actions — DOCK / FUEL / WARP share stationUI (same range as warp).
     // DOCK only latches when inside dockR (atStation); button still shows with WARP.
     {
-      const nearSt2 = this.nearestStationInfo && this.nearestStationInfo();
-      const landCloser2 = !!(s.nearLandKey && (!nearSt2 || !nearSt2.station
-        || (s._nearLandDist != null && s._nearLandDist < (nearSt2.dist || 1e9) - 40)));
-      const showLand2 = !!(s.nearLandKey && !s.atStation && !s.docked && (!s.stationUI || landCloser2));
-      const landName = s.nearPlanetName ? String(s.nearPlanetName).toUpperCase() : "LAND";
-      const landLbl = landName.length <= 8 ? "◈ " + landName : "◈ LAND";
-      if (showLand2) btn(gb.dock, landLbl, true, "#0d1017");
+      const land = this.landButton();
+      if (land) btn(land, land.label, true, "#0d1017");
       else if (s.stationUI || s.atStation || s.docked) {
         btn(gb.dock, "◈ DOCK", !!(s.atStation || s.docked), "#0d1017");
         btn(gb.fuel, "⛽ FUEL", false, "#7bd88f");
       } else if (s.atOutpost) btn(gb.dock, "◈ DOCK", true, "#0d1017");
-      else if (s.nearPlanetName) btn(gb.dock, landLbl, true, "#0d1017");
     }
     // Ship strip: engine glyph + thrust pills (hull name is not shown in flight)
     // Rocket = toggle hold-thrust ↔ tap-to-fly (lit when tap-fly is armed)
