@@ -66301,7 +66301,7 @@ const OVERWORLD = (() => {
     if (ne) {
       const b = spriteBox(ne); const label = plateText(w, ne);
       g.font = 'bold 11px sans-serif'; const tw = g.measureText(label).width + 16;
-      const top = doorstep ? ne.y + 4 : b.y0 - 22; g.fillStyle = 'rgba(20,24,30,0.78)'; g.beginPath(); g.roundRect(ne.x - tw / 2, top, tw, 18, 9); g.fill();
+      const top = doorstep ? ne.y - 22 : b.y0 - 22; g.fillStyle = 'rgba(20,24,30,0.78)'; g.beginPath(); g.roundRect(ne.x - tw / 2, top, tw, 18, 9); g.fill();
       g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(label, ne.x, top + 13);
     }
     g.restore();

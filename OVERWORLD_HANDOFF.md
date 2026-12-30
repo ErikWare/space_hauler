@@ -221,11 +221,33 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
   per rank, `openHall` shows rank and, at top rank with all quests done, ≥5 townsfolk at ♥
   and 600◈, offers **Run for mayor** → `sv.flags.mayor`, rank "Mayor", daily levy in
   `newDay` (`s_credits`, 15◈/farm + 20).
+- **Mayor**: `deputise` renames the old leader "Deputy …" on a copy of the world's def. The hall's Projects tab (`TOWN`:
+  lamps, stall, road) runs one at a time; `sv.town[id]` = the day it is finished. `buildTown` puts what is finished on the
+  map at landing and on the morning itself: free ground by the permanent map (felled trees count as standing), in the
+  order built, no random numbers, so it stands in the same place each time.
+
+## Rooms (house, guild, cantina, hall, forge)
+
+- `ROOMS` maps a building's **id** to a `room_rig.js` room, so a building can move without touching its room. Same world swap
+  as the caves: `buildInterior` → `buildRoom` (floor offset 1,3), `w.room` = `{b, plan, x, y, pics}`. Tap = walk in
+  (`canEnter`); past the door row = out. Without WebGL `canEnter` is false and the menu opens at the door (`serve`).
+- `roomPics` makes the pictures from the tap on, 8 ms a tick, going on after the fade; `drawPlainRoom` stands in.
+  `w.fill` (rooms, vault) = no ground chunks, darkness or minimap. `roomCam` lifts the room above an open panel.
+- Things are entities of kind `thing` (`act`, `seats` = tiles to stand on) from the rig's `uses`; `useThing` says what they
+  do. Tapping a keeper means the counter.
+- `serve(world, s, b)`: news or a job of the keeper first (`business`), then `MENU[b.use]`. "Later" gives the menu.
+- `LIVES[slot]` = who lives where, `whereIs(slot, t)` = indoors at this hour. `n.in` hides someone; `tickNPC` walks him to
+  the door and in. Smith, trader and leader are always in; elder and wanderer in the cantina 17:30 to 23:00. Without WebGL
+  too. A `!` or `✓` over a building means its occupant. Cottages are locked, unless the occupant has business.
+- House: `sv.house` 1..3 (`HOUSE` costs), `setHouse` swaps the Mira model; other worlds only grow inside. Chest:
+  `sv.chest`, 30/60/120, stays on its world. `pay` takes bag, then hold, then chest.
+- `newDay` always runs on the surface (`dawn(top, …)`), also from a room or a cave. A save made inside loads as any other:
+  the hero's place is not saved.
 
 ## Interiors (caves, freighter, old hall)
 
 - `ENTRANCES` (4 per world, kind `'door'`, ids `door_cave1|wreck1|ruin1|cave2`; cave2 is
-  `sealed` until the whole chain is done). Tap → dialog → `enterInterior` fades and
+  `sealed` until the whole chain is done). Tap → `enterInterior` fades and
   `switchWorld`s to `buildInterior(parent, ent)`; `w.parent` holds the surface; the
   `exit` door calls `leaveInterior`. `switchWorld` resets MW/MH, chunks, particles, cam.
 - `buildInterior`: all `G.WALL` (new ground type: GFAM 4, GSOLID, drawn as the paving
@@ -349,7 +371,7 @@ Buying: Guild Buy tab or an empty stall (`buyAnimal`). Product = dearest native 
 
 ## Building models
 
-`e.model` names a `bldg_rig.js` building; so far farmhouse, barn and well of the Mira farm (`buildWorld`); landmarks (`e.lm`) use the same path through `LandmarkRig.picture`. They stand
+`e.model` names a `bldg_rig.js` building; so far farmhouse (three levels), barn and well of the Mira farm (`buildWorld`) and the mayor's market stall (`stallDef`, all worlds); `freshModels` pictures one that appears or changes later; landmarks (`e.lm`) use the same path through `LandmarkRig.picture`. They stand
 on the sprite's own tiles, so solid tiles and beds are the same with or without them. `sculptCast` draws one picture per
 tick into `e.pic` behind the landing fade, before the people; without WebGL `e.pic` stays empty and the sprite draws.
 `spriteBox` takes its size from the picture. `veilModels` turns a building see-through while the hero is behind it. At
@@ -371,8 +393,7 @@ light. Chimney smoke comes from `pic.smoke`. `unloadWorld` frees the pictures. T
   wrap by measured width. Repaired-homestead visuals (house/well/fence) and the mayor run
   dialog were verified by forcing `sv.plots`/quests/friends in the save and re-landing.
   Interiors verified visually earlier.
-- Ideas queued next: crash-event rewards scaling with standing; a mayor-only building or
-  decree menu; more interior art
+- Ideas queued next: crash-event rewards scaling with standing; more interior art
   variety (wall textures are the paving tile darkened); a 'six cores' meta-quest across
   worlds that the lore already points at.
 - Fixed sites and events are only ever placed on `reserved === 0` ground, so a busy zone
