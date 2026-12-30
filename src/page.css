@@ -770,6 +770,30 @@
   .tsDate{font-size:9px;color:#5a6b80}
   @media(max-width:480px){ #titleBox{padding:20px 14px} #titleLogo{font-size:22px;letter-spacing:5px} .titleCard{width:44vw} }
 
+  /* ---- WRIST console (game/wrist.js sets its place and height; touch targets 44 px, text 12 px and up) ---- */
+  #wristPanel{position:fixed;display:none;flex-direction:column;z-index:16;box-sizing:border-box;overflow:hidden;
+    background:rgba(10,16,26,.92);border:1px solid #57d1c9;border-radius:10px;color:#e8edf4;
+    font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;user-select:none;-webkit-user-select:none;touch-action:none}
+  #wristPanel.show{display:flex}
+  #wristPanel.folded #wrTabs,#wristPanel.folded #wrBody{display:none}
+  #wristPanel button{height:44px;min-width:44px;padding:0;border:0;background:none;color:#7f8ea6;font:inherit;font-weight:700;cursor:pointer}
+  #wrHead,#wrTabs{flex:none;display:flex}
+  #wristPanel #wrTitle{flex:1;padding-left:12px;text-align:left;letter-spacing:2px;color:#57d1c9}
+  #wristPanel #wrClose{color:#e8edf4;font-size:15px}
+  #wrTabs{border:solid #223047;border-width:1px 0}
+  #wrTabs button{flex:1 1 auto}
+  #wristPanel #wrTabs .on{color:#dffdf8;background:#1c5a54}
+  #wrBody{min-height:0;overflow-y:auto;padding:6px 10px 8px;touch-action:pan-y;overscroll-behavior:contain;overflow-wrap:anywhere}
+  #wrBody p{margin:4px 0;color:#c7d2e0}
+  #wrBody h3{margin:6px 0 2px;border-bottom:1px solid #223047;font:inherit;color:#7f8ea6}
+  #wrBody ul{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0;padding:0;list-style:none}
+  #wrBody li{padding:1px 6px;border:1px solid #223047;border-radius:6px;background:#0e1626}
+  .wrRow{display:flex;gap:8px} .wrRow i{flex:none;width:52px;font-style:normal;color:#7f8ea6} .wrRow div{flex:1}
+  .wrShip,.wrLife{display:flex;align-items:center;column-gap:6px;white-space:nowrap} .wrShip{flex-wrap:wrap} .wrShip b{flex:1 1 auto;color:#8fd0ff;white-space:normal}
+  .wrBar{width:52px;height:7px;border-radius:4px;background:#1c2430;overflow:hidden} .wrBar span{display:block;height:100%} .wrLife .wrBar{flex:1 1 20px}
+  .wrCard{margin:4px 0;padding:4px 8px;border:1px solid #223047;border-radius:8px;background:#0e1626;color:#c7d2e0}
+  .wrCard b{color:#8fd0ff} .wrCard.on{border-color:#57e6ff}
+
   /* ---- TUTORIAL coach marks (first-run contextual tips; GAME.renderTutorialDOM
      positions the panel near the UI element each tip explains) ---- */
   #tutPanel{position:fixed;display:none;z-index:15;max-width:min(300px,calc(100vw - 24px));

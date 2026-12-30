@@ -62,6 +62,7 @@ GAME_FILES = [
     "game/ambient.js",            # Ambient: small life of the outdoor maps
     "game/overworld.js",          # walkable top-down surface (Mira) — splices in front of PLANET
     "game/station_room.js",       # STATION_ROOM: the rooms behind the docks, one data entry per station
+    "game/wrist.js",              # WRIST: ship, quests, hold, fleet and map from anywhere; it only looks
     "game/phase7.js",
     "main.js",
 ]
@@ -135,6 +136,7 @@ def check():
       'GAME.phase7SelfTest', 'GAME.vnSelfTest', 'GAME.onboardingSelfTest', 'GAME.radioSelfTest',
       'GAME.factionCampaignSelfTest',
       'PLANET.selfTest', 'OVERWORLD.selfTest', 'STATION_ROOM.selfTest',
+      'WRIST.selfTest',
     ];
     let bad = 0;
     for (const name of tests) {

@@ -2970,9 +2970,14 @@ const OVERWORLD = (() => {
     g.fillStyle = 'rgba(240,234,219,' + (hint ? 0.9 : Math.max(0, Math.min(0.85, (60 - w.dayT) / 8))) + ')'; g.font = '12px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,14,20,' + (hint ? 0.6 : 0) + ')'; const line = hint || idle; g.strokeText(line, W / 2, y); g.fillText(line, W / 2, y);
   }
   function drawStick(g) { if (steering()) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.beginPath(); g.arc(ptr.x, ptr.y, 34, 0, Math.PI * 2); g.stroke(); g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(ptr.x + ptr.dx * 30, ptr.y + ptr.dy * 30, 14, 0, Math.PI * 2); g.fill(); } }
+  // The wrist console's button, left of the purse. A dialog, the journal or the big map puts the console away.
+  function wristButton(g, end) {
+    const x = end - 62, free = !w.dlg && !w.journal && !w.bigMap; if (free) ui.rects.push({ x, y: 2, w: 56, h: 44, id: 'wrist' }); else WRIST.close();
+    pill(g, x, 12, 56, 28, 'WRIST', WRIST.isOpen() ? '#ffd98a' : null);
+  }
   function drawHostHUD(g, s) {
     const W = CONFIG.W, H = CONFIG.H, purse = '◈ ' + (s.credits | 0), bw = Math.min(W - 24, 220); ui = { rects: [] };
-    g.font = 'bold 13px sans-serif'; const pw = Math.ceil(g.measureText(purse).width) + 24; pill(g, 12, 12, Math.ceil(g.measureText(w.host.title).width) + 24, 28, w.host.title, null, 'left'); pill(g, W - 12 - pw, 12, pw, 28, purse, '#ffd24a');
+    g.font = 'bold 13px sans-serif'; const pw = Math.ceil(g.measureText(purse).width) + 24; pill(g, 12, 12, Math.ceil(g.measureText(w.host.title).width) + 24, 28, w.host.title, null, 'left'); pill(g, W - 12 - pw, 12, pw, 28, purse, '#ffd24a'); wristButton(g, W - 12 - pw);
     const r = { x: W / 2 - bw / 2, y: H - 66, w: bw, h: 44, id: 'host' }; g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(r.x, r.y + 4, r.w, r.h - 8, 10); g.fill(); button(g, r, w.host.button[0], '#ffd98a');
     drawHint(g, w.hint, 'Tap to walk · tap things to use them · drag to steer'); drawStick(g); if (w.dlg) drawDialog(g, s);
   }
@@ -2982,7 +2987,7 @@ const OVERWORLD = (() => {
     ui = { rects: [] };
     const hr = Math.floor(sv.time), mn = Math.floor((sv.time - hr) * 60);
     const clock = 'Day ' + sv.day + ' · ' + ((hr + 11) % 12 + 1) + ':' + (mn < 10 ? '0' : '') + mn + (hr < 12 ? ' am' : ' pm') + (nightAlpha(sv.time) > 0.3 ? ' 🌙' : ' ☀');
-    pill(g, 12, 12, 168, 28, clock, null, 'left');
+    pill(g, 12, 12, 168, 28, clock, null, 'left'); wristButton(g, W - 110);
     // quest tracker: the active job's needs, live, under the clock — and once they are
     // all in hand the edge compass points at the giver instead of home
     const aq = activeQuest(w); let qReady = false;
@@ -3181,6 +3186,7 @@ const OVERWORLD = (() => {
       if (within(r, sx, sy)) {
         if (r.id === 'tool') { if (tool === 'seeds' && r.tool === 'seeds') w.seedSel = (w.seedSel + 1) % w.def.crops.length; tool = r.tool; w.tip = null; sfx('ow_ui'); return true; }
         if (r.id === 'journal') { w.journal = w.journal ? null : { tab: 0 }; w.bigMap = false; sfx('ow_ui'); return true; }
+        if (r.id === 'wrist') { WRIST.toggle(); return true; }
         if (r.id === 'mmap') { w.bigMap = true; sfx('ow_ui'); return true; }
         if (r.id === 'bigpanel') return true;
         if (r.id === 'bigmap') { w.bigMap = false; const tx = Math.floor((sx - r.ox) / r.sc), ty = Math.floor((sy - r.oy) / r.sc); if (!w.interior && inMap(tx, ty)) orderAction(w, s, { type: 'walk', x: (tx + 0.5) * T, y: (ty + 0.5) * T, goal: { tx, ty }, dark: !known(w, tx, ty) }); return true; }
@@ -3568,6 +3574,7 @@ const OVERWORLD = (() => {
     active: (s) => !!(w && s && s.onPlanet && OW_WORLDS[normKey(s.currentPlanetName)]),
     land, tick, draw, visit, ready, quit, say: (npc, d) => openDialog(w, { npc, ...d }),
     order: e => { orderAction(w, w.state, actionFor(w, w.state, e.x, e.y - 10)); return !!w.player.path; },   // harness only
+    map: () => { w.bigMap = true; },
     hush: () => { const open = !!(w && w.dlg); if (open) w.dlg = null; return open; },
     // tap = the press (PLANET.tap's name for it); the window listeners feed drag/release.
     tap(sx, sy, s) { press(sx, sy, s); return true; }, drag, release,
