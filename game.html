@@ -58325,10 +58325,12 @@ const SiteRig = (() => {
   // A cable hangs from one building to the next: dark hide, brass rings, light running to what it feeds. on: 0..1; cut: 0..1, how
   // far the darkness has run from the source; t: seconds; k: size. Points in px.
   function cable(ctx, a, b, { on = 1, cut = 0, t = 0, k = 1 } = {}) {
-    const dx = b.x - a.x, dy = b.y - a.y, l = hypot(dx, dy) || 1, sag = min(46 * k, l * 0.16), P = u => [a.x + dx * u, a.y + dy * u + sag * 4 * u * (1 - u)], path = (u0, u1) => { ctx.beginPath(); for (let i = 0, n = 22; i <= n; i++) { const p = P(lerp(u0, u1, i / n)); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); } }, line = (w, c) => { ctx.lineWidth = w * k; ctx.strokeStyle = c; ctx.stroke(); };
+    const dx = b.x - a.x, dy = b.y - a.y, l = hypot(dx, dy) || 1, sag = min(46 * k, l * 0.16), P = u => [a.x + dx * u, a.y + dy * u + sag * 4 * u * (1 - u)], fall = u => dy + sag * 4 * (1 - 2 * u), line = (w, c) => { ctx.lineWidth = w * k; ctx.strokeStyle = c; ctx.stroke(); };
+    const path = (u0, u1) => { const p = P(u0), q = P(u1), h = (u1 - u0) / 2; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(p[0] + dx * h, p[1] + fall(u0) * h, q[0], q[1]); };   // it hangs in a parabola: one curve
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; path(0, 1); line(11, '#0b0a0d'); line(8, '#3a363c'); ctx.translate(-0.8 * k, -1.6 * k); line(3, '#6d665f'); ctx.translate(0.8 * k, 1.6 * k);
     if (on > 0.01 && cut < 1) { ctx.globalCompositeOperation = 'lighter'; path(cut, 1); line(20, `rgba(110,190,20,${0.13 * on})`); line(3.4, `rgba(150,230,40,${0.75 * on})`); ctx.setLineDash([10 * k, 30 * k]); ctx.lineDashOffset = -t * 90 * k; line(5, `rgba(228,255,150,${0.95 * on})`); ctx.setLineDash([]); ctx.globalCompositeOperation = 'source-over'; }
-    const n = max(3, round(l / (34 * k))); for (let i = 1; i < n; i++) { const p = P(i / n), q = P(i / n + 0.01), g = atan2(q[1] - p[1], q[0] - p[0]); ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(g); ctx.fillStyle = '#4a3516'; ctx.fillRect(-3 * k, -6.5 * k, 6 * k, 13 * k); ctx.fillStyle = '#c99a48'; ctx.fillRect(-2.2 * k, -6 * k, 4.4 * k, 11 * k); ctx.fillStyle = '#f0d08a'; ctx.fillRect(-2.2 * k, -5 * k, 4.4 * k, 2.4 * k); ctx.restore(); }
+    const n = max(3, round(l / (34 * k))); ctx.lineCap = 'butt';   // the rings, all of one tone in one stroke across the cable
+    for (const [w, y0, y1, c] of [[6, -6.5, 6.5, '#4a3516'], [4.4, -6, 5, '#c99a48'], [4.4, -5, -2.6, '#f0d08a']]) { ctx.beginPath(); for (let i = 1; i < n; i++) { const p = P(i / n), f = fall(i / n), m = hypot(dx, f) || 1, nx = -f / m * k, ny = dx / m * k; ctx.moveTo(p[0] + nx * y0, p[1] + ny * y0); ctx.lineTo(p[0] + nx * y1, p[1] + ny * y1); } line(w, c); }
     if (cut > 0 && cut < 1) { const p = P(cut); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], 26 * k); g.addColorStop(0, 'rgba(255,255,220,1)'); g.addColorStop(0.3, 'rgba(255,170,60,.8)'); g.addColorStop(1, 'rgba(255,90,10,0)'); ctx.fillStyle = g; ctx.fillRect(p[0] - 26 * k, p[1] - 26 * k, 52 * k, 52 * k); }
     ctx.restore();
   }
@@ -58716,8 +58718,12 @@ const SiteView = (() => {
     }
   }
   // Words in as few lines of even length as the room allows; bottom: y of the last line.
+  let kept = {};   // the last words, laid out
+  function rowsOf(g, s, room) {
+    g.font = 'bold 12' + FONT; const full = g.measureText(s).width, fit = full > room ? max(full / ceil(full / room) * 1.15, 120) : room, rows = ['']; for (const w of s.split(' ')) if (g.measureText(rows[rows.length - 1] + ' ' + w).width > fit) rows.push(w); else rows[rows.length - 1] += (rows[rows.length - 1] ? ' ' : '') + w; return rows;
+  }
   function lines(g, s, x, bottom, room) {
-    g.font = 'bold 12' + FONT; const full = g.measureText(s).width, fit = full > room ? max(full / ceil(full / room) * 1.15, 120) : room, rows = ['']; for (const w of s.split(' ')) if (g.measureText(rows[rows.length - 1] + ' ' + w).width > fit) rows.push(w); else rows[rows.length - 1] += (rows[rows.length - 1] ? ' ' : '') + w; rows.forEach((r, i) => label(g, r, x, bottom - (rows.length - 1 - i) * 16, '#ffe0a0', 12));
+    if (kept.s !== s || kept.room !== room) kept = { s, room, rows: rowsOf(g, s, room) }; const { rows } = kept; rows.forEach((r, i) => label(g, r, x, bottom - (rows.length - 1 - i) * 16, '#ffe0a0', 12));
   }
   return { create: fight => new View(fight), onScreen, label, lines, art };
 })();

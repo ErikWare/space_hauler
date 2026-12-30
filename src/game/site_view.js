@@ -217,8 +217,12 @@ const SiteView = (() => {
     }
   }
   // Words in as few lines of even length as the room allows; bottom: y of the last line.
+  let kept = {};   // the last words, laid out
+  function rowsOf(g, s, room) {
+    g.font = 'bold 12' + FONT; const full = g.measureText(s).width, fit = full > room ? max(full / ceil(full / room) * 1.15, 120) : room, rows = ['']; for (const w of s.split(' ')) if (g.measureText(rows[rows.length - 1] + ' ' + w).width > fit) rows.push(w); else rows[rows.length - 1] += (rows[rows.length - 1] ? ' ' : '') + w; return rows;
+  }
   function lines(g, s, x, bottom, room) {
-    g.font = 'bold 12' + FONT; const full = g.measureText(s).width, fit = full > room ? max(full / ceil(full / room) * 1.15, 120) : room, rows = ['']; for (const w of s.split(' ')) if (g.measureText(rows[rows.length - 1] + ' ' + w).width > fit) rows.push(w); else rows[rows.length - 1] += (rows[rows.length - 1] ? ' ' : '') + w; rows.forEach((r, i) => label(g, r, x, bottom - (rows.length - 1 - i) * 16, '#ffe0a0', 12));
+    if (kept.s !== s || kept.room !== room) kept = { s, room, rows: rowsOf(g, s, room) }; const { rows } = kept; rows.forEach((r, i) => label(g, r, x, bottom - (rows.length - 1 - i) * 16, '#ffe0a0', 12));
   }
   return { create: fight => new View(fight), onScreen, label, lines, art };
 })();
