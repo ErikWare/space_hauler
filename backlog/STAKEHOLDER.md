@@ -31,4 +31,4 @@
 - **U-30** ANSWERED 2026-12-30: "yes this is all great in the direction, lets do this" (SH-103). A loot design in the manner of Diablo 2 (short runs, random drops, rare finds worth a lot of gold), on today's item system, for space fights and caves? Default: yes, a design first, after the battle simulator reports.
 - **U-31** Judge Mira Station's four halls in the game (SH-52): dock at Mira, walk through the doorways. Default: they stay as built and SH-42 builds the other nine stations the same way.
 - **U-32** ANSWERED 2026-12-30: no Grok any more, go with what we have (decision 19). Painted portraits of Hobb, Tolva and Jory need `grok login` on this Mac. Default: close pictures of their models stay.
-- **U-33** Judge the clay look and the new walking on the Mira patch (SH-64, artifact 03b3858c-3dfe-417e-b997-e8d847c5a66a). Default: this look and this walk go to all six worlds.
+- **U-33** ANSWERED 2026-12-30: "perfect" (decision 20). Judge the clay look and the new walking on the Mira patch (SH-64, artifact 03b3858c-3dfe-417e-b997-e8d847c5a66a). Default: this look and this walk go to all six worlds.
