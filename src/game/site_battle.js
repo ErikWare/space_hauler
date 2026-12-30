@@ -49,9 +49,9 @@ Object.assign(GAME, {
   // type owns the low bits). The first 50 armed sites keep what they have; the others stop at two turrets, fortresses come with SH-59c.
   // t.spent: an old save had cleared or looted it before it got guns, so it never gets them.
   _siteGuns(t, dl, h) {
-    if (t.spent) return 0; const draw = ((h >>> 11) & 1023) / 1023;
-    return CONFIG.empThemeWeapon[t.type] && draw < CONFIG.empChanceByDanger[dl] ? dl : draw < SITE_ARMED[dl] ? Math.min(dl, 6) : 0;
+    return t.spent ? 0 : this._siteAmongFirst(t, dl, h) ? dl : ((h >>> 11) & 1023) / 1023 < SITE_ARMED[dl] ? Math.min(dl, 6) : 0;
   },
+  _siteAmongFirst(t, dl, h) { return !!CONFIG.empThemeWeapon[t.type] && ((h >>> 11) & 1023) / 1023 < CONFIG.empChanceByDanger[dl]; },
   siteStands(t) { return t.fight.phase !== "cleared"; },
 
   // ---- targets ---------------------------------------------------------------
@@ -131,13 +131,6 @@ Object.assign(GAME, {
     t.guardRecs[i] = { frac: 1, alive: true }; t._ships = t._ships.filter(a => a._guardIdx !== i);
     const ship = this._siteGuardShip(t, i); ship.x = x; ship.y = y; this.state.aliens.push(ship); t._ships.push(ship); ForgeFaction.activateGroup(ship, this.state.aliens);
   },
-  // Sends the guards of a site home: they go with the player well past the ring, up to SITE_FIGHT.follow from the site, then they fly
-  // back and wait. Nothing starts over: damage and the dead stay as they are.
-  _siteLeash(t, dt, d) {
-    if (t.provoked && d > SITE_FIGHT.follow) { t.provoked = false; for (const a of t._ships) { a.state = "IDLE"; a.aggro = false; a.calm = a.hp.hull; } }
-    if (!t.provoked) for (const a of t._ships) { const dx = t.x - a.x, dy = t.y - a.y, r = Math.hypot(dx, dy), over = r - (t.r + 200); if (over > 0 && a.state === "IDLE") { const k = Math.min(over, 260 * dt) / r; a.x += dx * k; a.y += dy * k; a.angle = Math.atan2(dy, dx); } }
-  },
-
   // ---- camera: eases out near a site until it fits, answers { zoom: times the player's zoom, x: where to look } ----
   siteEye() {
     const s = this.state, W = CONFIG.W, H = CONFIG.H; let eye = null;
