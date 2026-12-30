@@ -149,6 +149,16 @@ const SITE_THINGS = {
   vein: { name: 'VEIN', reach: 420, sign: 'TAP TO MINE', line: 'There is ore in the rock: tap the vein', rocks: 3, says: ['The vein breaks open. Tow the ore home.'] },
 };
 
+// Jobs at these sites, offered at stations (game/site_quests.js). share: how often a board has one. suits: the highest danger offered is one above the
+// highest the player has been to, and at most base + the ship's points (shield, armour, hull) / points.
+// spare: so far below that, for all its places, because a site without guns has more guards. pay: credits, times the loot factor of the danger. near: one of so many nearest. %name: the site.
+const SITE_QUESTS = {
+  share: 0.45, suits: { base: 1.7, points: 1250 },
+  raze: { near: 3, pay: 2400, title: 'FORTRESS: %name', text: 'Something has made a fortress of %name (danger %danger). It opens its core only when everything else there is down. Bring it down, then come back for your pay.' },
+  core: { near: 3, pay: 3200, chase: 3, title: 'STEAL THE CORE: %name', text: 'We want the core of %name (danger %danger). Bring the fortress down, take what is left of the core in tow and bring it to any station. What is left of the hive will come after you: it turns back at its limit.' },
+  beacons: { n: 3, spare: 1, pay: 500, title: 'THREE BEACONS', text: 'Three old beacons sleep out here (danger %danger at most). Wake all three and their bearings cross at a place that is on no chart. Go and see what it is.' },
+};
+
 // Names: every pair of first and second is one, no site shares it (game/site_log.js). No list may have a multiple of 7 entries.
 const SITE_NAMES = {
   asteroid_cluster: { say: 'The %1 %2',
@@ -176,4 +186,4 @@ const SITE_LORE = {
     quiet: ['The lamps beside it are lit fresh every day.', 'It is warm to the touch.', 'Something in it breathes, very slowly.', 'Radios go quiet near it.', 'It has turned a little since last year.', 'There is one more lamp than there was.', 'Nothing grows on it and nothing rots in it.', 'Sit still long enough and it looks back.', 'The bones are polished. Somebody does that.', 'It only opens for those who ask.'],
     armed: ['It does not like to be looked at.', 'Its eye is open, and it is armed.', 'What guards it has never slept.', 'It lets dust in, and nothing else.', 'Come in peace or not, it is the same to the guns.', 'The last ones who knocked are still out there.', 'It was built to keep something. It still does.', 'It counts to three before it fires.'] },
 };
-if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_SPAN, SITE_SHIPS, SITE_GROUNDS, SITE_ARMS, SITE_QUIET, SITE_ARMED, SITE_NAMES, SITE_LORE, SITE_PAY, SITE_THINGS };
+if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_SPAN, SITE_SHIPS, SITE_GROUNDS, SITE_ARMS, SITE_QUIET, SITE_ARMED, SITE_NAMES, SITE_LORE, SITE_PAY, SITE_THINGS, SITE_QUESTS };

@@ -725,6 +725,7 @@ Object.assign(GAME, {
       if (this.drawTutorWing) this.drawTutorWing(g);
     }
     if (this.drawSiteLoot) this.drawSiteLoot(g);
+    this.drawCores(g);
     this.drawScanWorld(g);
     if (!inBattle && this.drawSurveyPOIs) this.drawSurveyPOIs(g);
     ForgeHUD.drawHUD(this.buildHudState());

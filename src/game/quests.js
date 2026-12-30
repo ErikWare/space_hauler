@@ -324,6 +324,7 @@ Object.assign(GAME, {
       }
       list.push(q);
     }
+    if (rnd() < SITE_QUESTS.share) { const q = { ...list[0], id: s.nextQuestId++, kind: "godo", siteId: null, outpostId: null, tiers: null, nodes: null, holdR: null, holdDur: null, needClear: false, boosts: {} }; if (this.offerSiteQuest(q, station)) { list.pop(); list.unshift(q); } }   // first: the bay shows one job (game/site_quests.js)
     s.stationQuests[station.id] = list;
     this._mercMaybeOffer(station, s);   // adds the fixers' jobs to the same list (game/merc_quests.js)
     return list;
@@ -1179,7 +1180,7 @@ Object.assign(GAME, {
     if (q.kind === "chain") return q.tiers.every(t => t.done);
     if (q.kind === "multi") return q.nodes.every(n => n.done);
     if (q.action === "scan") return q.scanT >= QUESTS.scanHold;
-    if (q.action === "collect") return !!q.collected;
+    if (q.action === "collect" || SITE_JOBS[q.action]) return !!q.collected;
     if (q.action === "defeat") return this._questDefendersLeft(q) === 0;
     const spec = QUEST_GODO[q.action];
     if (spec) {
@@ -1209,6 +1210,7 @@ Object.assign(GAME, {
     if (q.action === "scan") return `scan ${Math.round(Math.min(1, q.scanT / QUESTS.scanHold) * 100)}%`;
     if (q.action === "collect") return q.collected ? "cache aboard" : "cache adrift in " + this.regionLabel(this.regionGet(q.regionId));
     if (q.action === "defeat") return `${this._questDefendersLeft(q)} defenders left`;
+    if (SITE_JOBS[q.action]) return SITE_JOBS[q.action].text(this, q);
     const spec = QUEST_GODO[q.action];
     if (spec) {
       if (spec.mech === "bounty") return this._questOutpostLeaderAlive(q) ? "commander at large" : "commander down";
@@ -1313,6 +1315,7 @@ Object.assign(GAME, {
       return best;
     }
     if (q.action === "collect") return this._questCachePos(q);
+    if (SITE_JOBS[q.action]) { const p = SITE_JOBS[q.action].points(this, q)[0]; return { x: p.x, y: p.y }; }
     return this._questActionPos(q);
   },
 
@@ -1387,7 +1390,7 @@ Object.assign(GAME, {
   abandonQuest(q) {
     const s = this.state, i = s.quests.indexOf(q);
     if (i < 0) return false;
-    this._questDespawnBoost(q);
+    this._questDespawnBoost(q); if (SITE_JOBS[q.action]) SITE_JOBS[q.action].end(this, q);
     s.quests.splice(i, 1);
     if (s.activeQuestId === q.id) this.setActiveQuest(null);
     toast("QUEST ABANDONED: " + q.title, "#ff5060"); sfx("warn");
@@ -1426,7 +1429,7 @@ Object.assign(GAME, {
     }
     if (skip && !this.questObjectiveDone(q) && typeof toast === "function")
       toast("DEBUG: skip objectives — " + (q.title || q.action || "quest"), "#ffd24a", 1.8);
-    this._questDespawnBoost(q);
+    this._questDespawnBoost(q); if (SITE_JOBS[q.action]) SITE_JOBS[q.action].end(this, q);
     s.quests.splice(s.quests.indexOf(q), 1);
     if (s.activeQuestId === q.id) this.setActiveQuest(null);
     s.credits += q.reward;
@@ -1646,6 +1649,8 @@ Object.assign(GAME, {
         if (p && this.dist(s.x, s.y, p.x, p.y) < QUESTS.collectR) {
           q.collected = true; toast("+ supply cache recovered", "#ffd27a"); sfx("grab");
         }
+      } else if (SITE_JOBS[q.action]) {
+        if (!q.collected) SITE_JOBS[q.action].tick(this, q);
       } else if (QUEST_GODO[q.action]) {
         const spec = QUEST_GODO[q.action];
         const cleared = !q.needClear || this._questTargetDefendersLeft(q) === 0;
@@ -1713,7 +1718,7 @@ Object.assign(GAME, {
   // Boost targets: the godo site target, or every incomplete chain tier that
   // points at a hostile site/outpost. Player-owned outposts never boost.
   _questBoostAnchors(q) {
-    const out = [];
+    const out = []; if (SITE_JOBS[q.action]) return out;   // their sites are strong enough
     const addSite = (siteId) => {
       const t = this.siteById(siteId);
       if (t) out.push({ regionId: t.regionId, x: t.x, y: t.y, groupId: t.id,
@@ -1843,8 +1848,7 @@ Object.assign(GAME, {
         if (p) pts.push(p);
       }
     } else if (!this.questObjectiveDone(q)) {
-      const p = this._questObjectivePoint(q);
-      if (p) pts.push(p);
+      if (SITE_JOBS[q.action]) pts.push(...SITE_JOBS[q.action].points(this, q)); else { const p = this._questObjectivePoint(q); if (p) pts.push(p); }
     }
     // escort: draw the mining drone the player is covering, orbiting the cluster
     if (q.kind === "godo" && q.action === "escort" && !this.questObjectiveDone(q)) {
@@ -2367,7 +2371,7 @@ Object.assign(GAME, {
           shapes.add(q.kind === "chain" ? "chain" : q.action);
           check(q.territory === terr.name, q.title + " carries the wrong territory");
           const targets = q.kind === "chain" ? q.tiers.map(t => t.regionId) : [q.regionId];
-          for (const rid of targets)
+          if (!SITE_JOBS[q.action]) for (const rid of targets)   // there are fortresses in no station's territory
             check(rids.has(rid), st.name + " quest '" + q.title + "' targets R-" + rid + " outside " + terr.name);
           if (q.kind === "chain") {
             check(q.tiers.length === QUESTS.chainTiers, "chain tier count " + q.tiers.length);
