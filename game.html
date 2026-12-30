@@ -65301,7 +65301,8 @@ const OVERWORLD = (() => {
     const build = {
       lamps() { for (let x = x0 + 1, n = 0; x <= x1; x++) for (const y of [sy + 1, sy - 1]) if (open(x, y, 1)) { put({ id: n ? 'town_lamps_' + n : 'town_lamps', kind: 'prop', key: 'way_' + set + '_lamp', x: (x + 0.5) * T, y: (y + 0.95) * T, h: 60, tx: x, ty: y, solid: true }); n++; x += 5; break; } },
       stall() {
-        let best = null, bd = 1e9; for (let y = sy - 8; y < sy + 8; y++) for (let x = hall.tx - 12; x < hall.tx + 12; x++) { const d = Math.hypot(x + 1 - hall.tx, (y - hall.ty - 5) * 1.3); if (d < bd && open(x, y, 3)) { bd = d; best = [x, y]; } }
+        const seen = (x, y) => !world.E.some(e => (e.kind === 'bldg' || e.node === 'tree') && Math.abs(e.tx - x - 1) < 2 + (e.fw || 1) / 2 && (e.ty > y ? e.ty - y < (e.node ? 4 : 6) : !e.node && y - e.ty < 4));   // in plain sight, and hides no door
+        let best = null, bd = 1e9; for (let y = sy - 8; y < sy + 8; y++) for (let x = hall.tx - 12; x < hall.tx + 12; x++) { const d = Math.hypot(x + 1 - hall.tx, (y - hall.ty - 5) * 1.3); if (d < bd && open(x, y, 3) && seen(x, y)) { bd = d; best = [x, y]; } }
         if (best) { const [x, y] = best; put({ id: 'town_stall', kind: 'bldg', use: 'stall', name: 'Market stall', key: 'scat_' + set + '_crates', model: stallDef(world.key), x: (x + 1.5) * T, y: (y + 1) * T, w: 1.6 * T, tx: x + 1, ty: y, fw: 3, fh: 1, left: 1, solid: true }); }
       },
       road() { const G0 = world.ground, pave = (a, b, c, d) => { for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) if (G0[idx(x, y)] === G.ROAD) G0[idx(x, y)] = G.PATH; }; pave(x0, sy, x1, sy); pave(fx + 3, sy + 1, fx + 3, fy - 1); pave(px + 2, Math.min(py - 1, sy), px + 3, Math.max(py - 1, sy)); },
