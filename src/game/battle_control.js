@@ -1004,31 +1004,6 @@ Object.assign(GAME, {
     }
   },
 
-  drawBattleReinforceDrones(g) {
-    if (HEADLESS || !this.isBattleControl()) return;
-    const s = this.state, rf = this._ensureBattleReinforce();
-    if (!rf) return;
-    const z = s.cam.zoom, viewR = Math.max(CONFIG.W, CONFIG.H) * 0.6 / z + 900;
-    const drawOne = (d, col) => {
-      const v = DronePilot.view(d);
-      if (this.dist(v.x, v.y, s.cam.x, s.cam.y) > viewR) return;
-      const p = DronePilot.screen(this, d), sz = 9 * z, ang = v.heading;
-      if (!ART.draw(g, "drone_t" + (d.tier || 0), p.x, p.y, sz * (2.8 + (d.tier || 0) * 0.4), ang))
-        this.drawDroneShape(g, p.x, p.y, ang, sz, col);
-      const barW = 26 * z, barY = p.y - sz - 8 * z;
-      g.fillStyle = "#1c2430"; g.fillRect(p.x - barW / 2, barY, barW, 3 * z);
-      g.fillStyle = col; g.fillRect(p.x - barW / 2, barY, barW * clamp(d.hp / Math.max(1, d.maxHp), 0, 1), 3 * z);
-      if (d.role === "snd" && d.maxFuel) {
-        g.fillStyle = "#1c2430"; g.fillRect(p.x - barW / 2, barY + 4 * z, barW, 2 * z);
-        g.fillStyle = "#c7d2e0";
-        g.fillRect(p.x - barW / 2, barY + 4 * z, barW * clamp(d.fuel / d.maxFuel, 0, 1), 2 * z);
-      }
-    };
-    for (const t of rf.transit) drawOne(t.drone, REINFORCE.transitCol);
-    for (const d of rf.snD) drawOne(d, REINFORCE.snDCol);
-    for (const d of rf.rival.snD) drawOne(d, REINFORCE.rivalCol);
-  },
-
   // ---- P2 pilot strategy ----------------------------------------------------
   updateBattleControlP2(dt) {
     if (!this.isBattleControl()) return;

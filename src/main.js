@@ -1,7 +1,6 @@
 /*=== HARNESS:MAIN ===========================================================*/
 // Game loop: init → update → draw, wiring every Forge module together, plus the
 // headless selfTest that plays the whole loop in Node.
-const LEASH = CONFIG.leashBase;   // the Vulture's; update() sets CONFIG.leashBase for the hull being flown
 Object.assign(GAME, {
   // Age-of-sail retune: slow, heavy, fuel-hungry guns. Applied ONCE to the shared
   // weapon catalog (idempotent — init() re-runs in selfTests) BEFORE loadDB, so
@@ -531,7 +530,6 @@ Object.assign(GAME, {
       if (inBattle && j.battle) { j.rot += (j.spinV || 0) * dt * 0.25; continue; }
       j.x += (j.vx || 0) * dt; j.y += (j.vy || 0) * dt; j.rot += (j.spinV || 0) * dt;
     }
-    CONFIG.leashBase = LEASH + this.leashExtra();   // the first load clears the stern of a big hull; the Vulture's leash is LEASH
     this.tickTows(dt);
 
     if (input.skillTap != null) { this.toggleSkill(input.skillTap); input.skillTap = null; }
@@ -732,15 +730,12 @@ Object.assign(GAME, {
     if (!inBattle) this.drawEmpProjectiles(g);
     else if (s.sites && s.sites.length) this.drawEmpProjectiles(g);
     if (!inBattle) this.drawDronesWorld(g);      // trade drones — campaign only
-    this.drawFleetWorld(g);
     if (!inBattle) this.drawTradeRoutesWorld(g);
     if (!inBattle && this.drawConvoyLanesWorld) this.drawConvoyLanesWorld(g);
     if (!inBattle && this.drawHailShipsWorld) this.drawHailShipsWorld(g);
     if (!inBattle && this.drawHailTalkWorld) this.drawHailTalkWorld(g);
     if (this.drawBattleControlLanes) this.drawBattleControlLanes(g);
-    this.drawOutpostDroneWorld(g);
-    if (this.drawNetworkReinforceWorld) this.drawNetworkReinforceWorld(g);
-    if (this.drawBattleReinforceDrones) this.drawBattleReinforceDrones(g);
+    this.drawDrones(g);
     if (!inBattle) {
       this.drawTradersWorld(g);
       this.drawEncounterMarkers(g);
@@ -1201,17 +1196,21 @@ Object.assign(GAME, {
     if (Math.abs(vTow - 100 * Math.pow(dragTowExpect.dragTowing, 60)) > 3) throw new Error("tow drag: " + vTow);
     if (!(vTow < vFree * 0.7)) throw new Error("tow drag not stronger");
     if (Math.abs(s.fuel - f1) > 0.001) throw new Error("drift consumed fuel");
-    const towLeash = CONFIG.leashBase + this.towRadius(s.tows[0]) + 3;
+    const towLeash = this.towLeash(0) + 3;
     if (this.shipTo(s.rocks[ti]) > towLeash) throw new Error("tow exceeded leash: " + this.shipTo(s.rocks[ti]));
     // the leash grows with the hull: every stern is as clear of the first load as the Vulture's, whose leash stays 48
-    if (CONFIG.leashBase !== 48) throw new Error("Vulture leash changed: " + CONFIG.leashBase);
+    const own = this.towLeash(0) - this.towRadius(s.tows[0]); if (own !== 48) throw new Error("Vulture leash changed: " + own);
     const flown = s.ships[0].hullKey;
     for (const key in CONFIG.hulls) {
       s.ships[0].hullKey = key; s.x = 0; s.y = 9100; s.vx = 100; s.vy = 0; s.rocks[ti].x = -400; s.rocks[ti].y = 9100; step();
-      const stern = this.hullWidth(key) / 2 * CONFIG.shipR, gap = CONFIG.leashBase * CONFIG.pitch - stern, own = LEASH * CONFIG.pitch - this.hullWidth("vulture") / 2 * CONFIG.shipR;
-      if (Math.abs(gap - own) > 1e-6) throw new Error(key + " leash does not clear its stern: " + gap);
+      const stern = this.hullWidth(key) / 2 * CONFIG.shipR, leash = this.towLeash(0) - this.towRadius(s.tows[0]), gap = leash * CONFIG.pitch - stern;
+      if (Math.abs(gap - (own * CONFIG.pitch - this.hullWidth("vulture") / 2 * CONFIG.shipR)) > 1e-6) throw new Error(key + " leash does not clear its stern: " + gap);
       const far = this.shipTo(s.rocks[ti]) - this.towRadius(s.tows[0]);
-      if (Math.abs(far - CONFIG.leashBase) > 3) throw new Error(key + " load is not held at its leash: " + far + " vs " + CONFIG.leashBase);
+      if (Math.abs(far - leash) > 3) throw new Error(key + " load is not held at its leash: " + far + " vs " + leash);
+      // a second load hangs on the first as it does behind the Vulture, whatever the hull
+      const a = s.rocks[ti], b = { ...a, x: a.x - 900, vx: 0, vy: 0 }; s.rocks.push(b); s.tows.push({ arr: "rocks", i: s.rocks.length - 1 }); step();
+      const link = this.dist(a.x, a.y, b.x, b.y) - this.towRadius(s.tows[1]); s.tows.pop(); s.rocks.pop();
+      if (Math.abs(link - 88) > 3) throw new Error(key + " second link is " + link + ", not 88");
     }
     s.ships[0].hullKey = flown; step();
 

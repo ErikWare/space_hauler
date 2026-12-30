@@ -61,6 +61,7 @@ SPRITES.define("outpost", { w: 128, h: 128, brief: "hex outpost deck + hub tower
   },
 });
 
+const onDuty = d => d.state === "stationed";
 Object.assign(GAME, {
   outpostById(id) {
     const s = this.state;
@@ -412,12 +413,11 @@ Object.assign(GAME, {
         d.state = "stationed";
         if (onPad(d)) DronePilot.park(this, o, d, di, dt);
         else DronePilot.guard(this, o, d, crew, dt);
-        for (const m of d.loadout || []) {
-          if (m.type === "repair") d.hp = Math.min(d.maxHp, d.hp + m.amount * dt);
-          else if (m.type === "utility") d.shield = Math.min(d.maxShield, d.shield + m.amount * dt);
-        }
       }
     }
+    // on duty at the platform they mend themselves; for a while after the last enemy only as in a fight
+    if (threat || o.underAttack) o._foeAt = s.t;
+    DroneMend.mendSelf(drones, onDuty, s.playMode === "battle" ? CONFIG.mend.battleCap : CONFIG.mend.cap[getDangerLevel(o.x, o.y) - 1], s.t - o._foeAt < CONFIG.mend.quiet, dt);
   },
   buyOutpostDrone(o) {
     const s = this.state, n = o.droneGuards.length;
@@ -711,45 +711,12 @@ Object.assign(GAME, {
         if (o.underAttack) { const pulse = 0.5 + 0.5 * Math.sin(s.t * 6);
           g.strokeStyle = `rgba(255,80,96,${0.4 + pulse * 0.5})`; g.lineWidth = Math.max(1.5, 3 * z);
           g.beginPath(); g.ellipse(pt.x, pt.y, oW * 0.72, oW * 0.72 * P, 0, 0, TAU); g.stroke(); }
-        // stationed guard drones orbit the platform as little cyan craft
-        for (const d of o.droneGuards) {
-          const p = DronePilot.screen(this, d);
-          if (Number.isFinite(p.x)) this.drawDroneShape(g, p.x, p.y, DronePilot.view(d).heading, 5.5 * z, "#57d1c9", { thrust: false });
-        }
         if (z > 0.10) { g.font = `bold ${Math.max(8, 10 * z) | 0}px monospace`; g.textAlign = "center";
           g.fillStyle = col;
           const tag = o.owner === "player" ? "★ " : "◆ ";
           g.fillText(tag + "OUTPOST " + this.regionLabel(this.regionGet(o.regionId)), pt.x, pt.y - oR - 6);
           g.textAlign = "left"; }
       } });
-    }
-  },
-  // FORTIFY-stationed drones (flat SF plane, like the fleet wingmen): cyan
-  // triangles orbiting a held platform, breaking formation to engage raiders.
-  drawOutpostDroneWorld(g) {
-    if (HEADLESS) return;
-    const s = this.state, z = s.cam.zoom, viewR = Math.max(CONFIG.W, CONFIG.H) * 0.6 / z + 900;
-    for (const o of s.outposts) {
-      if (o.owner !== "player" || !o.stationedDrones || !o.stationedDrones.length) continue;
-      for (const d of o.stationedDrones) {
-        // per-DRONE visibility: a mid-route freighter can be far from its home
-        // outpost, so cull on the drone's own position, not the platform's
-        const v = DronePilot.view(d);
-        if (!(this.dist(v.x, v.y, s.cam.x, s.cam.y) <= viewR)) continue;
-        const p = DronePilot.screen(this, d), sz = 9 * z, ang = v.heading;
-        if (d.state === "defend" && d.targetAlienId != null) {
-          const t = s.aliens.find(a => a.id === d.targetAlienId);
-          if (t) { const tp = this.SF(t.x, t.y);
-            g.strokeStyle = "rgba(255,80,96,0.30)"; g.lineWidth = Math.max(0.8, 1 * z);
-            g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(tp.x, tp.y); g.stroke(); }
-        }
-        const dcol = (DRONES.tierCol && DRONES.tierCol[d.tier]) || "#22cccc";   // colour by quality tier
-        if (!ART.draw(g, "drone_t" + (d.tier || 0), p.x, p.y, sz * (2.8 + (d.tier || 0) * 0.4), ang))
-          this.drawDroneShape(g, p.x, p.y, ang, sz, dcol);
-        const barW = 26 * z, barY = p.y - sz - 8 * z;
-        g.fillStyle = "#1c2430"; g.fillRect(p.x - barW / 2, barY, barW, 3 * z);
-        g.fillStyle = "#7bd88f"; g.fillRect(p.x - barW / 2, barY, barW * clamp(d.hp / d.maxHp, 0, 1), 3 * z);
-      }
     }
   },
   drawOutpostHUD(g) {   // screen-space banners (called after the world pass)

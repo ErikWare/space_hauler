@@ -683,6 +683,8 @@ const CONFIG = {
     cap: [6, 7, 9, 18, 25, 33, 75, 110, 150], battleCap: 20,
     droneCap: 0.13,             // of cap, for a drone as the friend: enemies hit drones about 7 times softer than a ship
                                 // (2, 2, 3, 6, 8, 11, 20, 44, 51 a second on a whole wing), and shoot at them first
+    self: 0.2,                  // of cap, for all drones of a wing or garrison together that withdrew to mend themselves: under
+                                // what enemies deal to a wing, so they can be chased down
     share: 0.85,                // of a shield module, on an Attack or Tank drone: it charges the ship's shield only
     range: 420, near: 900,      // u: reach of a beam; friends this close to the ship are looked after
     clear: 1100, quiet: 4,      // the fight is over with no enemy this close and no damage for this many seconds
@@ -690,6 +692,7 @@ const CONFIG = {
     low: 0.35,                  // the ship below this: every drone comes at once
     think: 4,                   // times a second a drone looks for a patient
     after: 0.03, lone: 0.01,    // after a fight, on top: share of the friend's pool a second; a drone mending itself
+                                // (after also for withdrawn drones)
   },
   // ---- extra game-side nebula clouds (on top of ForgeWorld's 6) ----
   // 2–3 per orbital zone; the asteroid-belt clouds are larger and denser.

@@ -1852,10 +1852,10 @@ Object.assign(GAME, {
     if (q.kind === "godo" && q.action === "escort" && !this.questObjectiveDone(q)) {
       const t = this.siteById(q.siteId);
       if (t && this.dist(t.x, t.y, s.cam.x, s.cam.y) <= viewR) {
-        const dp = this.SF(t.x + Math.cos(s.t * 0.8) * 90, t.y + Math.sin(s.t * 0.8) * 90);
-        g.fillStyle = "#ffd27a"; g.beginPath(); g.arc(dp.x, dp.y, Math.max(3, 5 * z), 0, TAU); g.fill();
+        const a = s.t * 0.8, dp = this.SF(t.x + Math.cos(a) * 90, t.y + Math.sin(a) * 90);
+        if (!FLIGHT.draw(g, QUEST_MINER, dp.x, dp.y)) ART.draw(g, "drone_t0", dp.x, dp.y, 25 * z, a + Math.PI / 2);
         g.strokeStyle = "rgba(255,210,122,0.5)"; g.lineWidth = 1;
-        g.beginPath(); g.arc(dp.x, dp.y, Math.max(6, 9 * z), 0, TAU); g.stroke();
+        g.beginPath(); g.arc(dp.x, dp.y, Math.max(6, 17 * z), 0, TAU); g.stroke();
       }
     }
     for (const w of pts) {
@@ -2844,5 +2844,14 @@ Object.assign(GAME, {
 FLIGHT.from((G, see) => {
   const s = G.state, w = s.tutorWing, q = w && w.alive && s.playMode !== "battle" && see(w); if (!q) return;
   q.id = (w.spriteKey || G._tutorWingSpriteKey()).replace("ship_", ""); q.width = CONFIG.shipR * 4.6 * s.cam.zoom; q.heading = w.angle || 0;
-  q.cruise = w.speed; q.fired = w._muzzleT || 0;
+  q.cruise = w.speed; q.fired = w._muzzleT || 0; q.mark = FLIGHT.FRIEND;
+});
+const QUEST_MINER = { x: 0, y: 0 };   // the mining drone of an escort quest, circling its site
+FLIGHT.from((G, see) => {
+  const s = G.state; if (s.playMode === "battle") return;
+  for (const w of s.quests || []) {
+    const t = w.kind === "godo" && w.action === "escort" && !G.questObjectiveDone(w) && G.siteById(w.siteId); if (!t) continue;
+    const a = s.t * 0.8; QUEST_MINER.x = t.x + Math.cos(a) * 90; QUEST_MINER.y = t.y + Math.sin(a) * 90; const q = see(QUEST_MINER); if (!q) return;
+    q.id = "drone_repair_t0"; q.loadout = MINER_KIT; q.width = 25 * s.cam.zoom; q.heading = a + Math.PI / 2; q.thrust = 0.6; q.mark = FLIGHT.FRIEND; return;
+  }
 });
