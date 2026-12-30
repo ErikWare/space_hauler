@@ -134,6 +134,7 @@ Object.assign(GAME, {
           payout: TROUTE.payoutTier[d.tier] || TROUTE.payoutTier[0],
           turnT: 0,
         };
+        this._tickTradeLeg(o, d, dt, now);
       }
     }
   },
@@ -169,11 +170,16 @@ Object.assign(GAME, {
   _tickTradeLeg(o, d, dt, now) {
     const r = d.route;
     if (!r) { d.state = "stationed"; return; }
+    const di = o.stationedDrones.indexOf(d), home = DronePilot.pad(o, di);
+    const raid = this.state.tradeRaid, busy = !!(raid && raid.droneId === d.id);
+    // what is seen: from pad to pad along the lane, by the same clock
+    const fly = (from, to, p, start, end, reach) => DronePilot.lane(this, d, dt, { key: r.leg + r.departMs, p, dur: r.legMs / 1000, O: from, T: to, off: r.laneOffset, start, end, reach, busy });
     if (r.leg === "recall") {   // outpost under attack — off the lane, burning home
       const prog = clamp((now - r.departMs) / r.legMs, 0, 1);
       d.x = lerp(r.fx, o.x, prog); d.y = lerp(r.fy, o.y, prog);
       const a = Math.atan2(o.y - r.fy, o.x - r.fx), spd = TROUTE.speed * TROUTE.recallSpeedMult;
       d.vx = Math.cos(a) * spd; d.vy = Math.sin(a) * spd;
+      fly({ x: r.fx, y: r.fy }, o, prog, { x: r.fx, y: r.fy }, home, 2000);
       if (prog >= 1) this._dockFreighter(o, d, r.payout);   // re-berthed → defense AI can launch it
       return;
     }
@@ -181,6 +187,8 @@ Object.assign(GAME, {
     if (!dest) { delete d.route; d.state = "stationed"; return; }
     if (r.leg === "turn") {   // brief far-end turnaround: hold position, then run home
       r.turnT -= dt;
+      const pad = DronePilot.pad(dest, di, o); pad.face = Math.atan2(o.y - dest.y, o.x - dest.x);
+      DronePilot.follow(this, d, dt, () => ({ x: pad.x, y: pad.y, vx: 0, vy: 0, face: pad.face }), true);
       if (r.turnT <= 0) { r.leg = "back"; r.departMs = now; }
       return;
     }
@@ -193,6 +201,8 @@ Object.assign(GAME, {
     d.y = lerp(fy, ty, prog) + Math.sin(a) * r.laneOffset;
     d.vx = Math.cos(a - Math.PI / 2) * TROUTE.speed;   // heading for the renderer
     d.vy = Math.sin(a - Math.PI / 2) * TROUTE.speed;
+    const far = DronePilot.pad(dest, di, o);
+    if (back) fly(dest, o, prog, far, home); else fly(o, dest, prog, home, far);
     if (prog < 1) return;
     if (!back) { r.leg = "turn"; r.turnT = TROUTE.turnS; return; }
     this._dockFreighter(o, d, r.payout);   // full round trip complete — bank the run
@@ -276,7 +286,7 @@ Object.assign(GAME, {
       if (d.hp <= 0) {
         const i = o.stationedDrones.indexOf(d);
         if (i >= 0) o.stationedDrones.splice(i, 1);
-        burst(d.x, d.y, "#ff5060", 16);
+        const seen = DronePilot.view(d); burst(seen.x, seen.y, "#ff5060", 16);
         if (this.critNotify)
           this.critNotify("Freighter lost to pirates — " + this.regionLabel(this.regionGet(o.regionId)) + " lane.", "#ff6b6b", "dispatch");
         else
@@ -305,7 +315,7 @@ Object.assign(GAME, {
     if (!pairs.length) return;
     g.save();
     for (const pr of pairs) {
-      const pa = this.SF(pr.a.x, pr.a.y), pb = this.SF(pr.b.x, pr.b.y);
+      const pa = this.S(pr.a.x, pr.a.y), pb = this.S(pr.b.x, pr.b.y);
       if (pr.raided) {
         const pulse = 0.5 + 0.5 * Math.sin(s.t * 6);
         g.strokeStyle = TROUTE.laneRaidCol; g.globalAlpha = 0.25 + pulse * 0.45;
@@ -320,7 +330,7 @@ Object.assign(GAME, {
     if (g.setLineDash) g.setLineDash([]);
     // ambush marker: pulsing red diamond at the raid point
     if (s.tradeRaid) {
-      const p = this.SF(s.tradeRaid.x, s.tradeRaid.y);
+      const p = this.S(s.tradeRaid.x, s.tradeRaid.y);
       const pulse = 0.5 + 0.5 * Math.sin(s.t * 6), r = 8 + pulse * 5;
       g.globalAlpha = 0.5 + pulse * 0.5; g.strokeStyle = TROUTE.laneRaidCol; g.lineWidth = 2;
       g.beginPath(); g.moveTo(p.x, p.y - r); g.lineTo(p.x + r, p.y); g.lineTo(p.x, p.y + r); g.lineTo(p.x - r, p.y);

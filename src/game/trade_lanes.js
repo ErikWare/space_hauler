@@ -510,7 +510,7 @@ Object.assign(GAME, {
   },
   _loseTradeDrone(d, fi, why) {
     const s = this.state;
-    burst(d.x, d.y, "#ff5060", 16); sfx("warn");
+    const seen = DronePilot.view(d); burst(seen.x, seen.y, "#ff5060", 16); sfx("warn");
     const tell = (d.failReasons && d.failReasons[0]) || why || "lost to pirates";
     toast(`✖ ${DRONES.tiers[d.tier].name} ${tell} en route to ${this._stName(d.toId)}`, "#ff5060");
     const fromId = d.fromId, toId = d.toId;
@@ -527,7 +527,7 @@ Object.assign(GAME, {
     const s = this.state, z = s.cam.zoom;
     g.save();
     for (const d of runs) {
-      const pa = this.SF(d.fromX, d.fromY), pb = this.SF(d.toX, d.toY);
+      const pa = this.S(d.fromX, d.fromY), pb = this.S(d.toX, d.toY);
       const combat = !!d.combat;
       if (combat) {
         const pulse = 0.5 + 0.5 * Math.sin(s.t * 6);
@@ -539,8 +539,8 @@ Object.assign(GAME, {
       }
       if (g.setLineDash) g.setLineDash([Math.max(5, 12 * z), Math.max(5, 10 * z)]);
       g.beginPath(); g.moveTo(pa.x, pa.y); g.lineTo(pb.x, pb.y); g.stroke();
-      const pos = this.dronePos(d);
-      const pt = this.SF(pos.x, pos.y);
+      const mates = s.playerFleet.filter(m => m === d || m.role === "trade" && m.convoyId != null && m.convoyId === d.convoyId).map(m => DronePilot.view(m));
+      const pt = this.S(mates.reduce((a, m) => a + m.x, 0) / mates.length, mates.reduce((a, m) => a + m.y, 0) / mates.length);
       g.setLineDash && g.setLineDash([]);
       g.globalAlpha = 1;
       if (combat) {

@@ -332,7 +332,9 @@ Object.assign(GAME, {
         if (!path.length) continue;
         st.queue.splice(qi, 1);
         d.role = "reinforce"; d.state = "transit";
-        d.x = launch.x; d.y = launch.y; d.vx = 0; d.vy = 0;
+        const pad = DronePilot.pad(launch, st.transit.length);
+        DronePilot.moor(d, pad.x, pad.y, pad.face);
+        d.x = launch.x; d.y = launch.y;
         d.outpostId = gap.o.id; d.originId = launch.id;
         d.fuel = d.maxFuel;
         st.transit.push({ drone: d, path, hop: 0, destId: gap.o.id, originId: launch.id });
@@ -374,6 +376,10 @@ Object.assign(GAME, {
       const dx = wp.x - d.x, dy = wp.y - d.y;
       const dist = Math.hypot(dx, dy) || 1;
       const step = speed * dt;
+      // what is seen: abreast of the others, and braking in time to join the circle at the last outpost
+      const side = (st.transit.filter(q => q.destId === t.destId).indexOf(t) - 1) * 50, ux = dx / dist, uy = dy / dist;
+      const land = t.hop >= t.path.length - 1 && dist < 420, go = land ? dist - DronePilot.RING.r : Math.min(step, dist), v = land ? 0 : speed;
+      DronePilot.follow(this, d, dt, (b, ago) => ({ x: d.x + ux * (go - v * ago) - uy * side, y: d.y + uy * (go - v * ago) + ux * side, vx: ux * v, vy: uy * v }));
       if (dist <= step + RF_NET.arriveR) {
         d.x = wp.x; d.y = wp.y;
         if (t.hop < t.path.length - 1) {
@@ -416,16 +422,11 @@ Object.assign(GAME, {
       if (!st) continue;
       for (const t of st.transit) {
         const d = t.drone;
-        if (this.dist(d.x, d.y, s.cam.x, s.cam.y) > viewR) continue;
-        const p = this.SF(d.x, d.y), sz = 9 * z;
-        const ang = Math.atan2(d.vy || 0, d.vx || 1);
-        const dcol = "#57e6ff";
-        if (typeof ART !== "undefined" && ART.draw
-            && !ART.draw(g, "drone_t" + (d.tier || 0), p.x, p.y, sz * (2.8 + (d.tier || 0) * 0.4), ang)) {
-          if (this.drawDroneShape) this.drawDroneShape(g, p.x, p.y, ang, sz, dcol);
-        } else if (this.drawDroneShape) {
-          this.drawDroneShape(g, p.x, p.y, ang, sz, dcol);
-        }
+        const v = DronePilot.view(d);
+        if (!(this.dist(v.x, v.y, s.cam.x, s.cam.y) <= viewR)) continue;
+        const p = DronePilot.screen(this, d), sz = 9 * z;
+        if (!ART.draw(g, v.model, p.x, p.y, sz * (2.8 + v.tier * 0.4), v.heading))
+          this.drawDroneShape(g, p.x, p.y, v.heading, sz, "#57e6ff");
       }
     }
   },
