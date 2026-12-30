@@ -7,7 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 # In the game's load order (build.py).
 SOURCES = ["content/residents.js", "content/mira_station.js", "content/catalog.js", "vendor/three.bundle.js",
-           "game/char_rig.js", "game/bldg_rig.js", "game/landmark_rig.js", "game/ship_rig.js", "game/hall_light.js", "game/hall_rig.js", "game/hall_pieces.js",
+           "game/char_rig.js", "game/bldg_rig.js", "game/landmark_rig.js", "game/ship_rig.js", "game/hall_view.js", "game/hall_light.js", "game/hall_rig.js", "game/hall_pieces.js",
            "game/room_rig.js", "game/farm_rig.js", "game/animal_rig.js", "game/ambient.js", "game/overworld.js", "game/station_walk.js"]
 FACES = {"fixer_brek": "face_brek.jpg", "krag_voss": "face_voss.jpg"}   # small copies of their portraits in sprites/
 
@@ -17,21 +17,22 @@ def read(*p):
         return f.read()
 
 
-def build():
-    page = read(HERE, "template.html")
+def build(where=HERE, name="mira_demo.html", pictures=FACES):
+    """The page `name` from the template in `where`; tools/iso_demo builds its own with it."""
+    page = read(where, "template.html")
     parts = []
     for src in SOURCES:
         body = read(ROOT, "src", src)
         assert "</script" not in body, src
         parts.append("<script>/* " + src + " */\n" + body + "\n</script>")
     faces = []
-    for key, path in FACES.items():
+    for key, path in pictures.items():
         with open(os.path.join(HERE, path), "rb") as f:
             faces.append('"%s": "data:image/jpeg;base64,%s"' % (key, base64.b64encode(f.read()).decode()))
     for mark, text in (("<!--SOURCES-->", "\n".join(parts)), ("/*FACES*/", ", ".join(faces))):
         assert page.count(mark) == 1, mark
         page = page.replace(mark, text)
-    out = os.path.join(HERE, "mira_demo.html")
+    out = os.path.join(where, name)
     with open(out, "w", encoding="utf-8") as f:
         f.write(page)
     return out, page

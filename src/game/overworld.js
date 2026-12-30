@@ -1476,7 +1476,8 @@ const OVERWORLD = (() => {
     RoomRig.ROOMS[plan.id].things.forEach(([what, tx, ty], i) => {
       const P = plan.pieces[what], [tw, th] = P.size, uses = plan.uses.filter(u => u.thing === i && u.act !== 'sit'); if (!uses.length) return;
       const act = uses[0].act, who = act === 'talk' && npcs.find(n => n.keeper);
-      put({ id: 'thing_' + i, kind: 'thing', i, act, counter: !!who, keeps: !!P.keeper, name: who ? who.name : P.name, ...about(act, who), x: x + (tx + tw / 2) * T, y: y + (ty + th) * T, w: tw * T, h: th * T + (who ? 90 : 56), seats: uses.map(u => [u.x + X, u.y + Y]) });
+      const box = plan.boxes && plan.boxes[i], front = !box ? [tx + tw / 2, ty + th] : box.turn ? [box.x1 / T, (box.y0 + box.y1) / 2 / T] : [(box.x0 + box.x1) / 2 / T, box.y1 / T];
+      put({ id: 'thing_' + i, kind: 'thing', i, act, counter: !!who, keeps: !!P.keeper, name: who ? who.name : P.name, ...about(act, who), x: x + front[0] * T, y: y + front[1] * T, w: tw * T, h: th * T + (who ? 90 : 56), seats: uses.map(u => [u.x + X, u.y + Y]) });
     });
     if (plan.door) put({ id: 'exit', kind: 'door', exit: true, name: 'Way out', x: x + (plan.door.x + 0.5) * T, y: y + (plan.h + 0.9) * T, tx: plan.door.x + X, ty: plan.h + Y, w: 70, h: 44 });
     return inside(parent, b, INTERIORS.room, { ground, reserved: new Uint8Array(MW * MH), farmable: new Uint8Array(MW * MH), E, player, npcs, byId, grove: [X, Y], rooms: [], icons: parent.icons, fill: plan.fill || '#17131a', room: { b, plan, x, y, pics: {} } });
@@ -1494,11 +1495,12 @@ const OVERWORLD = (() => {
   }
   // The room stands in the middle of the screen, and moves up from under an open panel as far as the clock.
   function roomCam() {
-    if (w.host) return hostCam();
+    const hall = hallOf(w); if (hall) return hallCam(hall, 0, w.lookY || 0).y; if (w.host) return hostCam();
     const q = w.room, z = cam.z, high = (q.plan.h * T + 116) * z, free = (CONFIG.H - high) / 2 - 20, at = w.dlg && ui && ui.panel ? clamp(ui.panel.y - high - 8, Math.min(60, free), free) : free;
     return q.y - 104 + (CONFIG.H / 2 - at) / z;
   }
   function drawPlainRoom(g) {   // the pictures are late, or the context was lost
+    if (hallOf(w)) return;
     const { x, y, plan } = w.room, [wall, floor, thing] = w.host ? ['#5b4c49', '#655b61', '#4c4144'] : ['#5d4636', '#8a6a4c', '#6b4c33']; g.fillStyle = wall; g.fillRect(x, y - plan.wall, plan.w * T, plan.wall); g.fillStyle = floor; g.fillRect(x, y, plan.w * T, plan.h * T); g.fillStyle = thing;
     for (let ty = 0; ty < plan.h; ty++) for (let tx = 0; tx < plan.w; tx++) if (plan.solid(tx, ty)) g.fillRect(x + tx * T, y + ty * T, T, T);
   }
@@ -1538,7 +1540,12 @@ const OVERWORLD = (() => {
   // The whole room on the screen if it can be read that way; else the view follows the hero (hostCam).
   const HEAD = 48, FOOT = 64, SIGN = 34;   // what the names above and the button below take, px; the way out's sign below the floor, units
   function fitRoom() { const p = w.room.plan; w.fit = CONFIG.W + 'x' + CONFIG.H; zoomTgt = p.zoom || clamp(Math.min(CONFIG.W / (p.w * T + 28), (CONFIG.H - HEAD - FOOT) / (p.h * T + p.wall + 10 + SIGN)), 0.7, 1.5); }
-  function roomCamX(ahead) { const { x, plan } = w.room, all = plan.w * T + 28, half = CONFIG.W / 2 / cam.z, at = w.player.x + ahead - x + 14; return x - 14 + (all < half * 2 ? all / 2 : clamp(at, half, all - half)); }
+  function roomCamX(ahead) { const q = hallOf(w); if (q) return hallCam(q, ahead, 0).x; const { x, plan } = w.room, all = plan.w * T + 28, half = CONFIG.W / 2 / cam.z, at = w.player.x + ahead - x + 14; return x - 14 + (all < half * 2 ? all / 2 : clamp(at, half, all - half)); }
+  // In a turned hall the view is on the hero, as far as there is something to see.
+  function hallCam(q, ahead, down) {
+    const { sight } = q.plan, W2 = CONFIG.W / 2 / cam.z, H2 = CONFIG.H / 2 / cam.z, p = drawnAt(w.player), hold = (v, lo, hi) => hi < lo ? (lo + hi) / 2 : clamp(v, lo, hi), d = w.dlg, x = hold(p.x + ahead, q.x + sight.x0 + W2, q.x + sight.x1 - W2), y = hold(p.y - 34 + down, q.y + sight.y0 + H2 - HEAD / cam.z, q.y + sight.y1 - H2);
+    return { x, y: d && ui && ui.panel ? Math.max(y, drawnAt(d.npc || w.player).y + 34 - (ui.panel.y - CONFIG.H / 2) / cam.z) : y };
+  }
   function hostCam() {
     const { plan, y } = w.room, z = cam.z, H2 = CONFIG.H / 2, hi = y - plan.wall - 10 + (H2 - HEAD) / z, lo = y + plan.h * T + SIGN - (H2 - FOOT) / z, d = w.dlg, at = hi < lo ? clamp(w.player.y - 20, hi, lo) : (hi + lo) / 2;
     return d && ui && ui.panel ? Math.max(at, (d.npc || w.player).y + 34 - (ui.panel.y - H2) / z) : at;   // an open panel never covers who is talking
@@ -2176,7 +2183,18 @@ const OVERWORLD = (() => {
   // These two alone know by how much: the whole canvas in logical units, and the piece of map on it in world px.
   const full = () => { const e = CONFIG.EDGE; return { x: -e.l, y: -e.t, w: CONFIG.W + e.l + e.r, h: CONFIG.H + e.t + e.b }; };
   const inSight = () => { const F = full(), at = (c, v, size) => c + (v - size / 2) / cam.z; return [at(cam.x, F.x, CONFIG.W), at(cam.y, F.y, CONFIG.H), at(cam.x, F.x + F.w, CONFIG.W), at(cam.y, F.y + F.h, CONFIG.H)]; };
-  function screenToWorld(sx, sy) { return { x: (sx - CONFIG.W / 2) / cam.z + cam.x, y: (sy - CONFIG.H / 2) / cam.z + cam.y }; }
+  // A hall says itself how its floor lies on the screen (hall_view.js): drawnAt() is where a spot of the ground is drawn, and what
+  // the camera follows; spotOf() is the way back. Everywhere else the ground is the picture.
+  const hallOf = world => { const q = world && world.room; return q && q.plan.turned ? q : null; };
+  const drawnAt = (e, q = hallOf(w)) => { if (!q) return e; const p = q.plan.see(e.x - q.x, e.y - q.y); return { x: p.x + q.x, y: p.y + q.y }; };
+  const spotOf = (x, y, q = hallOf(w)) => { if (!q) return { x, y }; const p = q.plan.spot(x - q.x, y - q.y); return { x: p.x + q.x, y: p.y + q.y }; };
+  const screenToWorld = (sx, sy) => spotOf((sx - CONFIG.W / 2) / cam.z + cam.x, (sy - CONFIG.H / 2) / cam.z + cam.y);
+  // How far from the middle of someone or something a spot of a turned hall's picture is, 1 at the rim. People come before what they stand at.
+  function pickTurned(q, e, wx, wy) {
+    const at = drawnAt({ x: wx, y: wy }, q); if (e.kind !== 'thing') { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42); }
+    const b = q.plan.boxes[e.i], y0 = b.open ? b.y0 - T / 3 : b.y0, y1 = b.open && !b.turn ? b.y0 + T / 4 : b.y1, x0 = b.open && b.turn ? b.x0 - T / 3 : b.x0, x1 = b.open && b.turn ? b.x0 + T / 4 : b.x1, h0 = q.plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T);
+    for (let i = 0; i <= 24; i++) { const p = q.plan.view.from(at.x - q.x, at.y - q.y, h0 + b.high * i / 24); if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) return 1; } return 9;
+  }
   function spriteBox(e) { if (e.pic) { const q = e.pic, x0 = (e.tx - q.left) * T, y1 = (e.ty + 1) * T; return { x0, x1: x0 + q.fw * T, y0: y1 - q.top, y1, w: q.fw * T, h: q.top }; } const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
   function entH(e) { return e.h || 64; }
   function pickEntity(world, wx, wy) {
@@ -2184,8 +2202,8 @@ const OVERWORLD = (() => {
     for (const e of world.E) {
       if (e.kind === 'deco' || e.kind === 'player' || isGone(world, e)) continue;
       if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || e.kind === 'ring' || e.kind === 'animal' || e.kind === 'thing' || (e.kind === 'bldg' && e.use))) continue;
-      const b = spriteBox(e);
-      const nd = Math.hypot((wx - (b.x0 + b.x1) / 2) / (b.w / 2), (wy - (b.y0 + b.y1) / 2) / (b.h / 2));
+      const b = spriteBox(e), q = hallOf(world);
+      const nd = q ? pickTurned(q, e, wx, wy) : Math.hypot((wx - (b.x0 + b.x1) / 2) / (b.w / 2), (wy - (b.y0 + b.y1) / 2) / (b.h / 2));
       if (nd < bd) { bd = nd; best = e; }
     }
     return best;
@@ -2418,11 +2436,11 @@ const OVERWORLD = (() => {
   // ground e really covered since its last pose, so nothing walks in place. phase drives the
   // clip by hand (0..1); without it the clip runs at its own pace. weight: least blend-in.
   function poseFigure(e, look, h, heading, action, phase, weight) {
-    let f = e.fig; const first = !f || f.look !== look;
-    if (first) { if (f) f.c.dispose(); else cast.push(e); f = e.fig = { look, c: (e.kind === 'animal' ? AnimalRig : CharRig).create(look, { height: h, seed: 1 + Math.floor(e.x * 7 + e.y) }), x: e.x, y: e.y, t: w.dayT }; }
+    let f = e.fig; const first = !f || f.look !== look, V = hallOf(w) && w.room.plan.view;
+    if (first) { if (f) f.c.dispose(); else cast.push(e); f = e.fig = { look, c: (e.kind === 'animal' ? AnimalRig : CharRig).create(look, { height: h, view: V ? V.body : null, seed: 1 + Math.floor(e.x * 7 + e.y) }), x: e.x, y: e.y, t: w.dayT }; }
     const c = f.c, dt = w.dayT - f.t; let dx = e.x - f.x, dy = e.y - f.y; f.x = e.x; f.y = e.y; f.t = w.dayT;
     const jump = first || dt > 0.5 || Math.hypot(dx, dy) > T; if (jump) dx = dy = 0;   // placed, or back from off screen
-    c.setHeading(heading, jump); c.setAction(action || null);
+    if (V) { heading = V.facing(heading); [dx, dy] = V.step(dx, dy); } c.setHeading(heading, jump); c.setAction(action || null);
     if (action && phase != null) { const k = c.acts[action]; k.t = phase; k.w = Math.max(k.w, weight); }
     c.advance(dt, dx, dy);
     return c;
@@ -2518,8 +2536,8 @@ const OVERWORLD = (() => {
   function drawFigure(g, e) {
     if (!e.fig || !rigged()) return false;
     const k = e.fig.c.height / HERO_H, q = e.kind === 'animal' && e.fig.c.look.shadow, c = Math.abs(Math.cos(e.heading)) * HERO_H, n = Math.abs(Math.sin(e.heading)) * HERO_H;
-    const lit = w.room && w.room.pics.r; if (e.fig.c.light) lit.cast(g, e.x, e.y, HERO_H * k, e.fig.c.light); else if (q) drawShadow(g, e.x, e.y - 3, q[0] * n + q[1] * c, (q[0] * c + q[1] * n) * 0.5, 0.9); else drawShadow(g, e.x, e.y - 3, 18 * k, 6 * k, 0.9);
-    return e.fig.c.draw(g, e.x, e.y);
+    const lit = w.room && w.room.pics.r, at = drawnAt(e); if (e.fig.c.light) lit.cast(g, at.x, at.y, HERO_H * k, e.fig.c.light, e.fig.c); else if (q) drawShadow(g, e.x, e.y - 3, q[0] * n + q[1] * c, (q[0] * c + q[1] * n) * 0.5, 0.9); else drawShadow(g, e.x, e.y - 3, 18 * k, 6 * k, 0.9);
+    return e.fig.c.draw(g, at.x, at.y);
   }
   // Give the GPU its buffers back; the sculpted meshes stay in memory and upload again on the next draw.
   function dropCast() {
@@ -2532,7 +2550,7 @@ const OVERWORLD = (() => {
     if (!drawFigure(g, e) && e.key) drawSprite(g, e, e.x, e.y, e.h + (e.walking ? Math.abs(Math.sin(e.anim * 9)) * 3 : Math.sin(w.dayT * 2 + e.x) * 0.8), Math.cos(e.heading) < -0.05);
     // bubbles: quest available (!) / ready to turn in (✓) / passing thought
     const glyph = business(w, e.def) || (e.mood > 0 ? e.def.kid ? '♪' : '…' : null);
-    if (glyph) bubble(g, e.x, e.y - e.h - 16, glyph, HUE[glyph] || '#e8e2c8');
+    if (glyph) { const at = drawnAt(e); bubble(g, at.x, at.y - e.h - 16, glyph, HUE[glyph] || '#e8e2c8'); }
   }
 
   const HUE = { '!': '#ffd24a', '✓': '#9fd36a' };
@@ -2597,7 +2615,7 @@ const OVERWORLD = (() => {
       g.drawImage(c.cv, x - 1, y - 1);   // 1:1 blit; the baked bleed covers the seam
     }
     if (((chunks.frame = (chunks.frame | 0) + 1) & 63) === 0) trimChunks(w.dayT);
-    const room = w.room, lit = room && room.pics.r, dusk = nightAlpha(sv.time) / 0.62; if (lit) for (const v of lit.views) { g.save(); g.beginPath(); g.rect(room.x + v.x, room.y + v.y, v.w, v.h); g.clip(); g.translate(room.x + v.x, room.y + v.y); w.host.view(g, v.w, v.h, w.dayT); g.restore(); }
+    const room = w.room, hall = hallOf(w), lit = room && room.pics.r, dusk = nightAlpha(sv.time) / 0.62; if (lit) for (const v of lit.views) { g.save(); g.beginPath(); g.rect(room.x + v.x, room.y + v.y, v.w, v.h); g.clip(); g.translate(room.x + v.x, room.y + v.y); w.host.view(g, v.w, v.h, w.dayT); g.restore(); }
     if (lit) lit.draw(g, room.x, room.y, dusk, w.dayT, [p, ...w.npcs]); else if (room) drawPlainRoom(g);
     // wet soil + water shimmer + farm plot outline
     const tx0 = Math.max(0, Math.floor(vx0 / T)), ty0 = Math.max(0, Math.floor(vy0 / T)), tx1 = Math.min(MW - 1, Math.ceil(vx1 / T)), ty1 = Math.min(MH - 1, Math.ceil(vy1 / T));
@@ -2627,14 +2645,14 @@ const OVERWORLD = (() => {
       g.restore(); prices.push([label, X, X + Wd / 2, Y + Hd - 8]);
     }
     if (p.queue) for (const [i, type] of new Map(p.queue.flatMap(a => swingBeds(s, a).map(i => [i, a.type])))) { g.strokeStyle = MARK[type]; g.lineWidth = 3; g.beginPath(); g.roundRect(i % MW * T + 4, ((i / MW) | 0) * T + 4, T - 8, T - 8, 8); g.stroke(); }
-    if (tapMark && tapMark.t > 0) { g.strokeStyle = tapMark.col; g.globalAlpha = Math.min(1, tapMark.t * 2); g.lineWidth = 2; g.beginPath(); g.arc(tapMark.x, tapMark.y, 10 + (0.8 - tapMark.t) * 14, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
+    if (tapMark && tapMark.t > 0) { g.strokeStyle = tapMark.col; g.globalAlpha = Math.min(1, tapMark.t * 2); g.lineWidth = 2; const at = drawnAt(tapMark), n = 10 + (0.8 - tapMark.t) * 14; g.beginPath(); g.ellipse(at.x, at.y, n, hall ? n / 2 : n, 0, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
     const near0 = w.near, doorstep = !!near0 && near0.exit && !!room;
-    if (near0 && !doorstep) { const b = spriteBox(near0); g.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.2 * Math.sin(now * 5)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(near0.x, frontOf(near0) - 2, Math.max(16, b.w * 0.42), Math.max(6, b.w * 0.14), 0, 0, Math.PI * 2); g.stroke(); }
+    if (near0 && hall) markTurned(g, hall, near0, 0.35 + 0.2 * Math.sin(now * 5)); else if (near0 && !doorstep) { const b = spriteBox(near0); g.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.2 * Math.sin(now * 5)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(near0.x, frontOf(near0) - 2, Math.max(16, b.w * 0.42), Math.max(6, b.w * 0.14), 0, 0, Math.PI * 2); g.stroke(); }
     // pass 2: Y-sorted entities + crops
     // statics were sorted once at build; only the movers + crops are sorted per frame, then merged
     if (!w.staticSorted) { w.staticSorted = w.E.filter(e => !MOVERS[e.kind]).sort((a, b) => a.y - b.y); }
     const dyn = [];
-    for (const e of w.E) if (MOVERS[e.kind] && !e.in) { if (e.y < vy0 - 160 || e.y > vy1 + 40 || e.x < vx0 - 120 || e.x > vx1 + 120) continue; dyn.push(e); }
+    for (const e of w.E) if (MOVERS[e.kind] && !e.in) { const { x, y } = drawnAt(e); if (y < vy0 - 160 || y > vy1 + 40 || x < vx0 - 120 || x > vx1 + 120) continue; dyn.push(e); }
     if (!w.interior) {
       for (const k in sv.crops) { const i = +k, tx = i % MW, ty = (i / MW) | 0; const cy = (ty + 0.92) * T; if (cy < vy0 || cy > vy1 + 40) continue; dyn.push({ kind: 'crop', i, x: (tx + 0.5) * T, y: cy, c: sv.crops[k] }); }
       for (const piece in PIECES) for (const k in sv[PIECES[piece].at]) {   // edge: the front edge it is drawn from. A dome is three pictures with the beds between them
@@ -2644,11 +2662,11 @@ const OVERWORLD = (() => {
       }
     }
     if (w.vault) dyn.push(...vaultPieces()); if (lit) for (const q of lit.things) dyn.push({ kind: 'part', thing: q, y: room.y + q.y });
-    dyn.sort((a, b) => a.y - b.y);
+    dyn.sort(hall ? (a, b) => hall.plan.view.depth(a.x, a.y) - hall.plan.view.depth(b.x, b.y) : (a, b) => a.y - b.y);
     if (lit && lit.shine) for (const e of dyn) if (e.fig) e.fig.c.light = lit.shine(e.x - room.x, e.y - room.y, now);
     if (rigged()) CharRig.render(dyn.map(e => e.kind === 'player' ? CharRig.ready(CharRig.LOOKS.hero) && poseHero(p) : e.kind === 'npc' && CharRig.ready(e.look) && poseNPC(e) || e.kind === 'animal' && poseAnimal(e)), g.getTransform().a);
     const list = []; let di = 0;
-    for (const e of w.staticSorted) {
+    if (!hall) for (const e of w.staticSorted) {   // a turned hall has its things in the picture
       const over = e.kind === 'landmark' ? 200 : 0;   // these reach far past their tiles
       if (isGone(w, e) || e.y < vy0 - 160 || e.y > vy1 + 40 + over || e.x < vx0 - 120 - over || e.x > vx1 + 120 + over) continue;
       while (di < dyn.length && dyn[di].y <= e.y) list.push(dyn[di++]);
@@ -2658,7 +2676,7 @@ const OVERWORLD = (() => {
     w.behind = new Set();   // beds whose mark is already drawn, behind the hero
     for (const e of list) {
       if (e.kind === 'player') for (const c of list) if (c.kind === 'crop' && c.y > e.y && Math.abs(c.x - e.x) < 44 && Math.abs(c.y - 0.92 * T + 10 - e.y + HERO_H / 2) < HERO_H / 2 + 8) { bedMarks(g, c.i); w.behind.add(c.i); }
-      paintEntity(g, e, now);
+      paintEntity(g, e, now); if (hall && lit) lit.over(g, room.x, room.y, e.x - room.x, e.y - room.y, e === p);
     }
     if (lit) lit.drawNight(g, room.x, room.y, dusk, now);
     for (const n of w.npcs) { const b = n.in && w.byId[n.in], q = b && business(w, n.def); if (q) bubble(g, b.x, b.y - 92, q, HUE[q]); }   // whoever is in has something for you
@@ -2746,15 +2764,21 @@ const OVERWORLD = (() => {
   }
   // In a visited room everything carries its name: things on their front, people under their feet. A hall has its own painted
   // signs, so only people's names show, close by.
+  // What the hero could use: a ring round a person, the edge of the floor it takes round a thing.
+  function markTurned(g, q, e, a) {
+    g.strokeStyle = 'rgba(255,240,205,' + a + ')'; g.lineWidth = 2; g.beginPath(); if (e.kind !== 'thing') { const p = drawnAt(e, q); g.ellipse(p.x, p.y, 20, 10, 0, 0, Math.PI * 2); g.stroke(); return; }
+    const b = q.plan.boxes[e.i], m = b.open ? -5 : 5, list = [[b.x0 - m, b.y1 + m], [b.x1 + m, b.y1 + m], [b.x1 + m, b.y0 - m]]; for (const [x, y] of list) { const p = drawnAt({ x: x + q.x, y: y + q.y }, q); g.lineTo(p.x, p.y); } g.lineJoin = 'round'; g.stroke();
+  }
   function drawSigns(g) {
+    const hall = hallOf(w);
     g.textAlign = 'center'; g.lineJoin = 'round';
     for (const e of w.E) if (e.kind === 'thing' || e.kind === 'door' || (e.kind === 'npc' && !e.keeper)) {
       if (w.room.plan.zoom && e.kind !== 'npc' && !e.counter) continue;
       const who = e.counter ? w.npcs.find(n => n.keeper) : e.kind === 'npc' && e; if (who && !who.fig) continue;   // no name before the figure it names
-      const on = e === w.near; if (w.room.plan.zoom && (w.dlg ? w.dlg.npc !== e : !on && Math.hypot(e.x - w.player.x, e.y - w.player.y) > T * 2.4)) continue; const y = e.kind === 'npc' ? e.y + 13 : e.exit ? e.y - 18 : frontOf(e) + 1; g.font = 'bold 12px sans-serif';
-      if (e.kind !== 'npc') { const wd = g.measureText(e.name).width + 16; g.fillStyle = on ? 'rgba(255,217,138,0.95)' : 'rgba(16,20,28,0.82)'; g.beginPath(); g.roundRect(e.x - wd / 2, y - 13, wd, 18, 6); g.fill(); g.fillStyle = on ? '#1a1f28' : '#ffd98a'; g.fillText(e.name, e.x, y); }
-      else { g.lineWidth = 3; g.strokeStyle = 'rgba(10,12,18,0.85)'; g.strokeText(e.name, e.x, y); g.fillStyle = on ? '#ffd98a' : '#fff'; g.fillText(e.name, e.x, y); }
-      if (e.sub) { g.font = '11px sans-serif'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,12,18,0.85)'; g.strokeText(e.sub, e.x, y + 16); g.fillStyle = '#e8e2d4'; g.fillText(e.sub, e.x, y + 16); }
+      const on = e === w.near; if (w.room.plan.zoom && (w.dlg ? w.dlg.npc !== e : !on && Math.hypot(e.x - w.player.x, e.y - w.player.y) > T * 2.4)) continue; const { x, y } = hall ? (at => ({ x: at.x, y: at.y + 17 }))(drawnAt(e.counter ? w.npcs.find(n => n.keeper) : e, hall)) : { x: e.x, y: e.kind === 'npc' ? e.y + 13 : e.exit ? e.y - 18 : frontOf(e) + 1 }; g.font = 'bold 12px sans-serif';
+      if (e.kind !== 'npc') { const wd = g.measureText(e.name).width + 16; g.fillStyle = on ? 'rgba(255,217,138,0.95)' : 'rgba(16,20,28,0.82)'; g.beginPath(); g.roundRect(x - wd / 2, y - 13, wd, 18, 6); g.fill(); g.fillStyle = on ? '#1a1f28' : '#ffd98a'; g.fillText(e.name, x, y); }
+      else { g.lineWidth = 3; g.strokeStyle = 'rgba(10,12,18,0.85)'; g.strokeText(e.name, x, y); g.fillStyle = on ? '#ffd98a' : '#fff'; g.fillText(e.name, x, y); }
+      if (e.sub) { g.font = '11px sans-serif'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,12,18,0.85)'; g.strokeText(e.sub, x, y + 16); g.fillStyle = '#e8e2d4'; g.fillText(e.sub, x, y + 16); }
     }
   }
   function plateText(world, e) {
@@ -2820,7 +2844,7 @@ const OVERWORLD = (() => {
     }
   }
   function drawPlayer(g, p) {
-    const it = p.held, im0 = it && art(it.key), held = () => { const wd = it.h * im0.naturalWidth / im0.naturalHeight; g.drawImage(im0, p.x + it.x - wd / 2, p.y + it.y - it.h * 0.8, wd, it.h); };
+    const it = p.held, im0 = it && art(it.key), held = () => { const wd = it.h * im0.naturalWidth / im0.naturalHeight, at = drawnAt(p); g.drawImage(im0, at.x + it.x - wd / 2, at.y + it.y - it.h * 0.8, wd, it.h); };
     if (im0 && Math.sin(p.headTo) < -0.3 && rigged()) held();   // facing away: the body hides it
     if (drawFigure(g, p)) { if (im0 && Math.sin(p.headTo) >= -0.3) held(); return; }
     const cyc = PFRAMES[p.dir]; const key = p.walking ? cyc.walk[Math.floor(p.gait / STRIDE * cyc.walk.length) % cyc.walk.length] : cyc.idle;
@@ -3301,13 +3325,13 @@ const OVERWORLD = (() => {
     if (!w.host && !w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { const t0 = sv.time, R = ruleOf(w); sv.time += dt / HOUR; if (R && t0 < R.noon && sv.time >= R.noon) noonDry(w); if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
     (w.interior ? mmSee : look)(w, Math.floor(p.x / T), Math.floor(p.y / T));
     // player movement
-    let ax = 0, ay = 0;
+    let ax = 0, ay = 0, steered = false; const hall = hallOf(w);
     if (w.vault) tickVault(dt); if (w.scene) tickScene(dt);
     const show = w.scene || (w.vault && w.vault.end != null);   // something to watch: the hero stands still and the clock waits
     if (!w.dlg && !w.journal && w.fade < 0.6 && !show) {
       if (p.queue && !p.path && !p.act && !(p.swing && (p.swing.due || (p.swing.hit && p.swing.t < p.swing.m.row)))) nextBed(w, s);
-      if (steering()) { ax = ptr.dx; ay = ptr.dy; }
-      else if (typeof input !== 'undefined' && (input.ax || input.ay) && !(p.axIgn != null && input.ax === p.axIgn && input.ay === p.ayIgn)) { ax = input.ax; ay = input.ay; p.path = null; p.act = null; p.queue = null; p.axIgn = null; landWork(w); p.swing = null; }
+      if (steering()) { ax = ptr.dx; ay = ptr.dy; steered = true; }
+      else if (typeof input !== 'undefined' && (input.ax || input.ay) && !(p.axIgn != null && input.ax === p.axIgn && input.ay === p.ayIgn)) { ax = input.ax; ay = input.ay; steered = true; p.path = null; p.act = null; p.queue = null; p.axIgn = null; landWork(w); p.swing = null; }
       else if (p.path) {
         const tgt = p.path[0], a = p.act, m = a && moveOf(a);
         if (a && a.type === 'talk') { a.x = a.ent.x; a.y = a.ent.y; }   // they wander while you walk over
@@ -3348,6 +3372,7 @@ const OVERWORLD = (() => {
       const n = reaches(p, job.a, job.m, SLIDE), L = Math.hypot(job.a.x - p.x, job.a.y - p.y);
       if (n > 1 && L > 1) { ax = (job.a.x - p.x) / L; ay = (job.a.y - p.y) / L; } else job.step = 0;
     }
+    if (hall && steered) [ax, ay] = hall.plan.view.steer(ax, ay);   // a push goes where it points on the screen
     if (typeof input !== 'undefined' && !input.ax && !input.ay) p.axIgn = null;   // stick released → next press steers again
     // Ease the heading toward the command so waypoint turns arc instead of snapping.
     { const Lc = Math.hypot(ax, ay); if (Lc > 1) { ax /= Lc; ay /= Lc; } }
@@ -3388,7 +3413,8 @@ const OVERWORLD = (() => {
     if (p.jolt > 0) p.jolt -= dt;
     if (p.punch > 0) p.punch -= dt;
     // camera look-ahead + decaying hit shake
-    if (p.walking) { w.lookX = (w.lookX || 0) + ((p.vx * 26) - (w.lookX || 0)) * Math.min(1, dt * 2); w.lookY = (w.lookY || 0) + ((p.vy * 20) - (w.lookY || 0)) * Math.min(1, dt * 2); }
+    const [vx, vy] = hall ? hall.plan.view.step(p.vx, p.vy) : [p.vx, p.vy];
+    if (p.walking) { w.lookX = (w.lookX || 0) + ((vx * 26) - (w.lookX || 0)) * Math.min(1, dt * 2); w.lookY = (w.lookY || 0) + ((vy * (hall ? 13 : 20)) - (w.lookY || 0)) * Math.min(1, dt * 2); }
     else { w.lookX = (w.lookX || 0) * (1 - Math.min(1, dt * 2)); w.lookY = (w.lookY || 0) * (1 - Math.min(1, dt * 2)); }
     if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 14);
     if (!w.host) tickAmbient(dt);
@@ -3600,7 +3626,7 @@ const OVERWORLD = (() => {
     // tap = the press; the window listeners feed drag/release.
     tap(sx, sy, s) { press(sx, sy, s); return true; }, drag, release,
     launch(s) { if (w) liftOff(w); },
-    _world: () => w, _cam: () => cam, _tapAt: tapAt, _findPath: findPath, _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
+    drawnAt, _world: () => w, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
 
     selfTest() {
       const fails = [];
