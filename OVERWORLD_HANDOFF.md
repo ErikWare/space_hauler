@@ -256,8 +256,8 @@ is actual px/s; `p.dir` only picks a sprite.
 
 ## Rigged characters
 
-The hero is a live 3D model (`char_rig.js` over `src/vendor/three.bundle.js`, both inlined by `build.py`
-just before `overworld.js`). Three calls, meant for townsfolk too:
+The hero and all townsfolk are live 3D models (`char_rig.js` over `src/vendor/three.bundle.js`, both inlined by `build.py`
+just before `overworld.js`). Three calls:
 
 - `poseFigure(e, look, h, heading, action, phase, weight)` once per drawn frame for everyone in view. It keeps the model
   on `e.fig`, and takes speed from the ground `e` covered since its last pose. `action` is a rig clip name or null; it runs at its own pace unless `phase`
@@ -275,12 +275,28 @@ effect lands on arrival, on the clip's contact frame. Ordered while already in p
 `WORK_GAP`, unchanged. Ground jobs stop beside the tile (`reach`), talking stops at arm's length. Never
 stretch `LEAD` to fit a clip; change the clip phases in `MOVES`. After salvage, a chest or a power core
 `p.carry` shows a carry pose for 1.6 s; it never blocks walking or work. Harvest and power core show the
-real art in the hand (`p.held`), because the rig's `pick` clip only knows a carrot. Tools are sculpted one per
-frame behind the first landing fade (`warmTool`).
+real art in the hand (`p.held`), because the rig's `pick` clip only knows a carrot.
+
+**Townsfolk**: `e.look = CharRig.look(set, letter)`; `folkArt(set, slot)` gives the letter for sprite and look alike
+(Mira's art is lettered in another order, `FOLK_ART`). `n.heading` is the way they walk or the hero they talk to; the
+sprite's flip comes from it. `talksTo(n)` is true while their dialog (or the trader's Guild list) is open: they stand,
+face the hero and play `talk`. `sculptCast` builds hero, nine people and tools a slice per tick; the landing fade
+waits for it (`HOLD_FADE`, 2.5 s at most), anyone not `ready` draws as a sprite. `land` calls `CharRig.keep`, so only
+the current world's people stay in memory.
 
 Footfall dust and sound follow the model's own feet while it draws, `STRIDE` otherwise. `dropCast()` frees
 the vertex buffers on launch, landing and entering or leaving an interior; sculpted meshes stay in memory
 (about 0.1 s each to rebuild), and so does the small WebGL canvas, which `char_rig.js` cannot release.
+
+## Building models
+
+`e.model` names a `bldg_rig.js` building; so far only farmhouse, barn and well of the Mira farm (`buildWorld`). They stand
+on the sprite's own tiles, so solid tiles and beds are the same with or without them. `sculptCast` draws one picture per
+tick into `e.pic` behind the landing fade, before the people; without WebGL `e.pic` stays empty and the sprite draws.
+`spriteBox` takes its size from the picture. `veilModels` turns a building see-through while the hero is behind it. At
+night `drawLamps` paints the lit windows on a second canvas in scene order (`paintEntity`), so people in front hide the
+light. Chimney smoke comes from `pic.smoke`. `unloadWorld` frees the pictures. To add one: give the entity a `model` whose
+`fw`, `fh` and `left` match its tiles; selfTest checks this and that no other world has any yet.
 
 ## Known gaps / next ideas
 

@@ -191,6 +191,8 @@ const OVERWORLD = (() => {
     { spots: [[27, 21], [26, 19], [29, 20]] }, { spots: [[25, 18], [23, 19], [28, 18], [26, 21], [16, 22]], kid: true }, { spots: [[37, 21], [36, 19]] },
     { spots: [[13, 37], [14, 35], [15, 38]] }, { spots: [[10, 26], [12, 28], [9, 29]] }, { spots: [[38, 26], [39, 30], [37, 24], [38, 15]] },
   ];
+  // Which of a world's nine figures (a..i: sprite and 3D look alike) plays each slot. Mira's were painted in another order.
+  const FOLK_ART = { mira: 'bdcfihaeg' }, folkArt = (set, slot) => (FOLK_ART[set] || 'abcdefghi')[slot];
   const Q = (giver, need, reward, after, intro, remind, done) => ({ giver, need, reward, after, intro, remind, done });
   const CONTENT = {
     mira: {
@@ -512,9 +514,9 @@ const OVERWORLD = (() => {
     }
 
     // ── farmstead ─────────────────────────────────────────────────────────
-    bldg('farmhouse', 'town_house', fx + 10, fy + 4, 3, 2, 2.6, 'Your House', 'bed');
-    bldg('barn', 'barn', fx + 15, fy + 3, 3, 2, 3.2, 'Barn', null);
-    prop(WAY('well'), fx + 7, fy - 2, 78, 'Well', 'well', { solid: true });
+    const house = bldg('farmhouse', 'town_house', fx + 10, fy + 4, 3, 2, 2.6, 'Your House', 'bed');
+    const barn = bldg('barn', 'barn', fx + 15, fy + 3, 3, 2, 3.2, 'Barn', null), well = prop(WAY('well'), fx + 7, fy - 2, 78, 'Well', 'well', { solid: true });
+    if (key === 'mira') { house.model = 'mira_house_1'; barn.model = 'mira_barn'; well.model = 'mira_well'; }   // drawn by bldg_rig.js, on the same tiles
     prop(WAY('craftbench'), fx + 12, fy + 5, 44, 'Craft Bench', 'bldg', { solid: true, use: 'craft', w: T * 1.4, fw: 1, fh: 1 });
     prop(SCAT('scarecrow'), fx - 1, fy + 1, 70, null, 'prop', { solid: true });
     prop(SCAT('bale'), fx + 17, fy + 5, 40, null, 'prop', { solid: true });
@@ -691,7 +693,7 @@ const OVERWORLD = (() => {
       [[vx + 5, vy + 5], [vx + 4, vy + 3], [vx + 7, vy + 4]], [[vx + 3, vy + 2], [vx + 1, vy + 3], [vx + 6, vy + 2], [vx + 4, vy + 5], [vx - 6, vy + 6]], [[vx + 15, vy + 5], [vx + 14, vy + 3]],
       [[px + 7, py + 2], [px + 8, py], [px + 9, py + 3]], [[fx - 4, fy - 4], [fx - 2, fy - 2], [fx - 5, fy - 1]], [[bx - 2, by + 4], [bx - 1, by + 8], [bx - 3, by + 2], [bx - 2, by - 6]],
     ];
-    const npcs = D.folk.map((f, si) => { const n = Object.assign({ slot: si, spots: SPOTS[si], role: SLOTS[si].role, kid: SLOTS[si].kid, key: 'folk_' + D.set + '_' + 'abcdefghi'[si] }, f); return { id: n.id, kind: 'npc', def: n, key: n.key, name: n.name, h: 60, x: (n.spots[0][0] + 0.5) * T, y: (n.spots[0][1] + 0.9) * T, path: null, wait: 2 + Math.random() * 5, flip: false, spot: 0 }; });
+    const npcs = D.folk.map((f, si) => { const n = Object.assign({ slot: si, spots: SPOTS[si], role: SLOTS[si].role, kid: SLOTS[si].kid, key: 'folk_' + D.set + '_' + folkArt(D.set, si) }, f), look = typeof CharRig !== 'undefined' ? CharRig.look(D.set, folkArt(D.set, si)) : null; return { id: n.id, kind: 'npc', def: n, key: n.key, look, name: n.name, h: HERO_H * (look && look.h || 1), x: (n.spots[0][0] + 0.5) * T, y: (n.spots[0][1] + 0.9) * T, path: null, wait: 2 + Math.random() * 5, heading: Math.PI / 2, spot: 0 }; });
     for (const n of npcs) E.push(n);
     const flies = [];
     for (let i = 0; i < 7; i++) flies.push({ x: (vx - 10 + rnd() * 30) * T, y: (vy + rnd() * 24) * T, t: rnd() * 10, ox: 0, oy: 0 });
@@ -1328,7 +1330,6 @@ const OVERWORLD = (() => {
   function openTalk(world, s, npc) {
     const def = npc.def, sv = world.sv, q = def.quest && world.def.quests[def.quest], st = def.quest ? (sv.quests[def.quest] | 0) : 2;
     npc.talkT = 3; npc.path = null;
-    npc.flip = world.player.x < npc.x;
     const lines = (arr, then) => openDialog(world, { name: def.name, npc, lines: arr, li: 0, text: arr[0], then });
     if (def.role === 'shop') { openShop(world, s); return; }
     // friendship: first chat of the day is worth a point; growers hand a friend a seed
@@ -1427,7 +1428,7 @@ const OVERWORLD = (() => {
 
   // ── tap resolution ───────────────────────────────────────────────────────
   function screenToWorld(sx, sy) { return { x: (sx - CONFIG.W / 2) / cam.z + cam.x, y: (sy - CONFIG.H / 2) / cam.z + cam.y }; }
-  function spriteBox(e) { const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
+  function spriteBox(e) { if (e.pic) { const q = e.pic, x0 = (e.tx - q.left) * T, y1 = (e.ty + 1) * T; return { x0, x1: x0 + q.fw * T, y0: y1 - q.top, y1, w: q.fw * T, h: q.top }; } const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
   function entH(e) { return e.h || 64; }
   function pickEntity(world, wx, wy) {
     let best = null, bd = 1.05;
@@ -1677,17 +1678,48 @@ const OVERWORLD = (() => {
     }
     return c;
   }
-  // Tools are sculpted on first use; do them one per frame behind the first landing fade instead.
-  let toolsWarm = false;
-  function warmTool() {
-    const n = w.warm.pop(), c = CharRig.create(CharRig.LOOKS.hero, { height: HERO_H });
-    if (!w.warm.length) { w.warm = null; toolsWarm = true; }
-    c.setAction(n); c.acts[n].t = 0.5; c.acts[n].w = 1; c.advance(0.02, 0, 0); cast.push({ fig: { c } });
-    return c;
+  // Talking is a gesture for as long as the conversation is open; the trader's is the Guild list.
+  const talksTo = (n) => { const d = w.dlg; return !!d && (d.npc === n || (d.tab && n.def.role === 'shop' && Math.hypot(w.player.x - n.x, w.player.y - n.y) < T * 2.2)); };
+  const poseNPC = (n) => poseFigure(n, n.look, HERO_H, n.heading, talksTo(n) ? 'talk' : null);
+  // Sculpting a world's people takes about a second in all, so it runs a slice per frame: the landing fade waits
+  // for it (HOLD_FADE seconds at most), then whoever is left keeps a sprite until their turn. Nearest people first.
+  const HOLD_FADE = 2.5;
+  function sculptCast() {
+    if (w.models.length) {   // one building picture per tick: 20 to 110 ms each, so they come first, in the dark
+      const e = w.models.pop(); e.veil = 1; e.pic = BldgRig.picture(e.model, document.getElementById('game').width / CONFIG.W);
+      if (!w.models.length) BldgRig.release();
+      return;
+    }
+    const p = w.player, far = (n) => Math.hypot(n.x - p.x, n.y - p.y), black = w.fadeDir < 0 && w.fade >= 1;
+    const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), 'hoe', 'chop', 'mine', 'water', 'pick', 'carry'];
+    if (!CharRig.prepareStep(list, black ? 8 : 3)) w.sculpt = false;
+  }
+  // Buildings with a `model` are pictures from bldg_rig.js, anchored on the front edge of the door tile; the
+  // sprite is the fallback. Their lit windows go on a layer of their own, painted in the same order as the
+  // scene, so whatever stands in front rubs the light out.
+  const drawModel = (g, e, layer = 'draw') => { const a = g.globalAlpha; g.globalAlpha = a * e.veil; e.pic[layer](g, (e.tx + 0.5) * T, (e.ty + 1) * T); g.globalAlpha = a; };
+  // These are tall enough to hide the hero: one he stands behind turns see-through.
+  function veilModels(dt) {
+    const p = w.player;
+    for (const e of w.E) if (e.pic) { const b = spriteBox(e), hid = p.y < b.y1 - e.pic.fh * T + 4 && p.y > b.y0 + 20 && p.x > b.x0 - 14 && p.x < b.x1 + 14; e.veil = e.veil + ((hid ? 0.4 : 1) - e.veil) * Math.min(1, dt * 8); }
+  }
+  let lamps = null;
+  function drawLamps(g, list, now, night) {
+    const lit = list.filter(e => e.pic); if (!lit.length) return;
+    const cv = g.canvas, L = lamps = lamps || document.createElement('canvas').getContext('2d'), k = cv.width / CONFIG.W;
+    if (L.canvas.width !== cv.width || L.canvas.height !== cv.height) { L.canvas.width = cv.width; L.canvas.height = cv.height; }
+    L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, cv.width, cv.height); L.setTransform(k * cam.z, 0, 0, k * cam.z, w.view[0] * k, w.view[1] * k);
+    const over = (e) => lit.some(b => { const q = b.pic.box, x = (b.tx + 0.5) * T + q.x, y = (b.ty + 1) * T + q.y; return e.x > x - 60 && e.x < x + q.w + 60 && e.y > y && e.y - 170 < y + q.h; });
+    for (const e of list.slice(list.indexOf(lit[0]))) {
+      if (!over(e)) continue;
+      L.globalCompositeOperation = 'destination-out'; paintEntity(L, e, now);
+      if (e.pic) { L.globalCompositeOperation = 'lighter'; drawModel(L, e, 'drawGlow'); }
+    }
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, night / 0.62); g.drawImage(L.canvas, 0, 0); g.restore();
   }
   function drawFigure(g, e) {
     if (!e.fig || !rigged()) return false;
-    drawShadow(g, e.x, e.y - 3, 18, 6, 0.9);
+    const k = e.fig.c.height / HERO_H; drawShadow(g, e.x, e.y - 3, 18 * k, 6 * k, 0.9);
     return e.fig.c.draw(g, e.x, e.y);
   }
   // Give the GPU its buffers back; the sculpted meshes stay in memory and upload again on the next draw.
@@ -1697,8 +1729,7 @@ const OVERWORLD = (() => {
   }
 
   function drawNPC(g, e) {
-    const idleBob = e.walking ? Math.abs(Math.sin(e.anim * 9)) * 3 : Math.sin(w.dayT * 2 + e.x) * 0.8;
-    drawSprite(g, e, e.x, e.y, e.h + idleBob, e.flip);
+    if (!drawFigure(g, e)) drawSprite(g, e, e.x, e.y, e.h + (e.walking ? Math.abs(Math.sin(e.anim * 9)) * 3 : Math.sin(w.dayT * 2 + e.x) * 0.8), Math.cos(e.heading) < -0.05);
     // bubbles: quest available (!) / ready to turn in (✓) / passing thought
     const def = e.def, sv = w.sv, QS = w.def.quests, st = def.quest ? (sv.quests[def.quest] | 0) : -1;
     let glyph = null, col = '#ffd24a';
@@ -1713,6 +1744,33 @@ const OVERWORLD = (() => {
     }
   }
 
+  function paintEntity(g, e, now) {
+    if (e.kind === 'crop') {
+      const sp = SEEDS[e.c.sp] || SEEDS.carrot, st = e.c.prog >= sp.days ? 3 : e.c.prog >= sp.days / 2 ? 2 : 1;
+      const im = art(sp.key + st); const h = st === 1 ? 18 : st === 2 ? 26 : 34;
+      g.save(); g.translate(e.x, e.y); g.rotate(Math.sin(now * 1.6 + e.x * 0.05) * 0.03); g.translate(-e.x, -e.y);
+      if (im) g.drawImage(im, e.x - h * im.naturalWidth / im.naturalHeight / 2, e.y - h, h * im.naturalWidth / im.naturalHeight, h);
+      else { g.fillStyle = st === 3 ? '#ffb347' : '#5fb04a'; g.beginPath(); g.arc(e.x, e.y - h / 2, h / 2, 0, Math.PI * 2); g.fill(); }
+      g.restore();
+      bedBadge(g, e.x + 15, e.y - T * 0.92 + 10, st === 3 ? 'ripe' : e.c.wet ? 'wet' : 'dry');
+      return;
+    }
+    if (e.kind === 'fly') { const im = art('scat_' + w.def.set + '_critter'); const sc = 0.9 + 0.1 * Math.sin(e.f.t * 18); if (im) g.drawImage(im, e.x - 9 * sc, e.y - 40, 18 * sc, 18 * sc * im.naturalHeight / im.naturalWidth); return; }
+    if (e.kind === 'player') { drawPlayer(g, w.player); return; }
+    let wob = 0; if (hitFx[e.id] > 0) wob = Math.sin(hitFx[e.id] * 40) * 3;
+    if (e.kind === 'ship') { drawShip(g, e); return; }
+    if (e.kind === 'npc') { drawNPC(g, e); return; }
+    if (e.pic) { drawModel(g, e); return; }
+    if (e.kind === 'fencev') { drawFenceV(g, e); return; }
+    // wind: trees, bushes and reeds sway about their base
+    const k = e.key || '', sways = k.indexOf('tree') >= 0 || k.indexOf('bush') >= 0 || k.indexOf('reed') >= 0 || k.indexOf('sunflower') >= 0;
+    const sw = sways ? Math.sin(now * 1.1 + e.x * 0.012 + e.y * 0.017) * 0.014 * (w.sv.weather === 'rain' ? 1.8 : 1) : 0;
+    const punch = hitFx[e.id] > 0 ? 1 + hitFx[e.id] * 0.25 : 1;
+    g.save(); if (wob || sw || punch !== 1) { g.translate(e.x, e.y); g.rotate(wob * 0.02 + sw); g.scale(punch, 2 - punch); g.translate(-e.x, -e.y); }
+    drawSprite(g, e, e.x, e.y, e.h, e.flip, e.w);
+    g.restore();
+  }
+
   function draw(g, s) {
     if (!w) return;
     const W = CONFIG.W, H = CONFIG.H, sv = w.sv, p = w.player, z = cam.z;
@@ -1721,7 +1779,7 @@ const OVERWORLD = (() => {
     g.fillStyle = groundCol(w.def, w.interior ? G.WALL : G.GRASS); g.fillRect(0, 0, W, H);
     // pixel-snap the camera so chunk edges never land on a half pixel (bilinear seams)
     const shk = cam.shake > 0 ? cam.shake : 0, sx_ = shk ? (Math.random() - 0.5) * shk * 2 : 0, sy_ = shk ? (Math.random() - 0.5) * shk * 2 : 0;
-    g.translate(Math.round(W / 2 - cam.x * z + sx_), Math.round(H / 2 - cam.y * z + sy_)); g.scale(z, z);
+    w.view = [Math.round(W / 2 - cam.x * z + sx_), Math.round(H / 2 - cam.y * z + sy_)]; g.translate(...w.view); g.scale(z, z);
     const vx0 = cam.x - W / 2 / z, vy0 = cam.y - H / 2 / z, vx1 = cam.x + W / 2 / z, vy1 = cam.y + H / 2 / z;
     // pass 1: ground chunks
     for (const c of chunks) {
@@ -1767,7 +1825,7 @@ const OVERWORLD = (() => {
     for (const k in sv.crops) { const i = +k, tx = i % MW, ty = (i / MW) | 0; const cy = (ty + 0.92) * T; if (cy < vy0 || cy > vy1 + 40) continue; dyn.push({ kind: 'crop', x: (tx + 0.5) * T, y: cy, c: sv.crops[k] }); }
     for (const f of w.flies) dyn.push({ kind: 'fly', x: f.x + f.ox, y: f.y + f.oy, f });
     dyn.sort((a, b) => a.y - b.y);
-    if (rigged()) CharRig.render([poseHero(p), w.warm && warmTool()], g.getTransform().a);
+    if (rigged()) CharRig.render(dyn.map(e => e.kind === 'player' ? CharRig.ready(CharRig.LOOKS.hero) && poseHero(p) : e.kind === 'npc' && CharRig.ready(e.look) && poseNPC(e)), g.getTransform().a);
     const list = []; let di = 0;
     for (const e of w.staticSorted) {
       if (isGone(w, e) || e.y < vy0 - 160 || e.y > vy1 + 40 || e.x < vx0 - 120 || e.x > vx1 + 120) continue;
@@ -1775,31 +1833,7 @@ const OVERWORLD = (() => {
       list.push(e);
     }
     while (di < dyn.length) list.push(dyn[di++]);
-    for (const e of list) {
-      if (e.kind === 'crop') {
-        const sp = SEEDS[e.c.sp] || SEEDS.carrot, st = e.c.prog >= sp.days ? 3 : e.c.prog >= sp.days / 2 ? 2 : 1;
-        const im = art(sp.key + st); const h = st === 1 ? 18 : st === 2 ? 26 : 34;
-        g.save(); g.translate(e.x, e.y); g.rotate(Math.sin(now * 1.6 + e.x * 0.05) * 0.03); g.translate(-e.x, -e.y);
-        if (im) g.drawImage(im, e.x - h * im.naturalWidth / im.naturalHeight / 2, e.y - h, h * im.naturalWidth / im.naturalHeight, h);
-        else { g.fillStyle = st === 3 ? '#ffb347' : '#5fb04a'; g.beginPath(); g.arc(e.x, e.y - h / 2, h / 2, 0, Math.PI * 2); g.fill(); }
-        g.restore();
-        bedBadge(g, e.x + 15, e.y - T * 0.92 + 10, st === 3 ? 'ripe' : e.c.wet ? 'wet' : 'dry');
-        continue;
-      }
-      if (e.kind === 'fly') { const im = art('scat_' + w.def.set + '_critter'); const sc = 0.9 + 0.1 * Math.sin(e.f.t * 18); if (im) g.drawImage(im, e.x - 9 * sc, e.y - 40, 18 * sc, 18 * sc * im.naturalHeight / im.naturalWidth); continue; }
-      if (e.kind === 'player') { drawPlayer(g, p); continue; }
-      let wob = 0; if (hitFx[e.id] > 0) wob = Math.sin(hitFx[e.id] * 40) * 3;
-      if (e.kind === 'ship') { drawShip(g, e); continue; }
-      if (e.kind === 'npc') { drawNPC(g, e); continue; }
-      if (e.kind === 'fencev') { drawFenceV(g, e); continue; }
-      // wind: trees, bushes and reeds sway about their base
-      const k = e.key || '', sways = k.indexOf('tree') >= 0 || k.indexOf('bush') >= 0 || k.indexOf('reed') >= 0 || k.indexOf('sunflower') >= 0;
-      const sw = sways ? Math.sin(now * 1.1 + e.x * 0.012 + e.y * 0.017) * 0.014 * (w.sv.weather === 'rain' ? 1.8 : 1) : 0;
-      const punch = hitFx[e.id] > 0 ? 1 + hitFx[e.id] * 0.25 : 1;
-      g.save(); if (wob || sw || punch !== 1) { g.translate(e.x, e.y); g.rotate(wob * 0.02 + sw); g.scale(punch, 2 - punch); g.translate(-e.x, -e.y); }
-      drawSprite(g, e, e.x, e.y, e.h, e.flip, e.w);
-      g.restore();
-    }
+    for (const e of list) paintEntity(g, e, now);
     // pickup text
     for (const f of floats) { g.globalAlpha = Math.min(1, f.life * 1.5); g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.strokeText(f.text, f.x, f.y); g.fillStyle = f.col; g.fillText(f.text, f.x, f.y); }
     g.globalAlpha = 1;
@@ -1831,11 +1865,12 @@ const OVERWORLD = (() => {
     if (!w._vig || w._vig.W !== W || w._vig.H !== H) { const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.78); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)'); w._vig = { W, H, vg }; }
     g.fillStyle = w._vig.vg; g.fillRect(0, 0, W, H);
     const na = w.interior ? 0 : nightAlpha(sv.time);
+    if (na > 0.01) drawLamps(g, list, now, na);
     if (na > 0.2) {
       g.save(); g.globalCompositeOperation = 'lighter'; g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-cam.x, -cam.y);
       if (!_glow) { _glow = document.createElement('canvas'); _glow.width = _glow.height = 64; const c = _glow.getContext('2d'), gr = c.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,190,90,0.55)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); }
       g.globalAlpha = na;
-      for (const e of w.E) if ((e.kind === 'bldg' || e.kind === 'sign') && e.x > vx0 - 200 && e.x < vx1 + 200 && e.y > vy0 - 200 && e.y < vy1 + 200) {
+      for (const e of w.E) if ((e.kind === 'bldg' || e.kind === 'sign') && !e.pic && e.x > vx0 - 200 && e.x < vx1 + 200 && e.y > vy0 - 200 && e.y < vy1 + 200) {
         const r = e.kind === 'bldg' ? 90 : 50; g.drawImage(_glow, e.x - r, e.y - 30 - r, r * 2, r * 2);
       }
       g.globalAlpha = 1;
@@ -2297,7 +2332,9 @@ const OVERWORLD = (() => {
     const sv = w.sv, p = w.player;
     w.dayT += dt; tickWork(w, dt);
     // fades
-    if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * 1.6, 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) w.fadeDir = 0; }
+    if (w.sculpt && rigged()) sculptCast(); else w.sculpt = false;
+    if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < HOLD_FADE) { /* still black */ }
+    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * 1.6, 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) w.fadeDir = 0; }
     // inputs
     if (ptr && !_testing && typeof GAME !== 'undefined' && GAME.uiPointerHeld && !GAME.uiPointerHeld()) ptr = null;   // the up never reached us (the self-test's finger is not a real one)
     if (ptr && ptr.list != null) {
@@ -2408,6 +2445,7 @@ const OVERWORLD = (() => {
     tickAmbient(dt);
     // NPCs
     for (const n of w.npcs) tickNPC(n, dt);
+    veilModels(dt);
     for (const f of floats) { f.life -= dt; f.y -= 28 * dt; }
     floats = floats.filter(f => f.life > 0);
     if (w.card) { w.card.t -= dt; if (w.card.t <= 0) w.card = null; }
@@ -2416,7 +2454,7 @@ const OVERWORLD = (() => {
     for (const k of specks) { k.t += dt; }
     // butterflies
     w.smokeT = (w.smokeT || 0) - dt;
-    if (w.smokeT <= 0) { w.smokeT = 0.35; for (const id of ['farmhouse', 'cantina']) { const b = w.byId[id]; if (b) parts.push({ x: b.x + b.w * 0.28, y: b.y - b.w * 0.95, vx: 6 + Math.random() * 8, vy: -14, life: 2.4, col: 'rgba(235,235,240,0.45)', smoke: true }); } }
+    if (w.smokeT <= 0) { w.smokeT = 0.35; for (const id of ['farmhouse', 'cantina']) { const b = w.byId[id]; if (b) for (const q of b.pic ? b.pic.smoke : [{ x: b.w * 0.28, y: -b.w * 0.95 }]) parts.push({ x: b.x + q.x, y: b.y + q.y, vx: 6 + Math.random() * 8, vy: -14, life: 2.4, col: 'rgba(235,235,240,0.45)', smoke: true }); } }
     for (const f of w.flies) { f.t += dt; f.ox = Math.sin(f.t * 0.7) * 60 + Math.sin(f.t * 2.3) * 8; f.oy = Math.cos(f.t * 0.5) * 40 + Math.sin(f.t * 5) * 4; }
     for (const id of Object.keys(hitFx)) { hitFx[id] -= dt; if (hitFx[id] <= 0) delete hitFx[id]; }
     for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; if (!q.smoke) q.vy += 300 * dt; if (q.life <= 0) parts.splice(i, 1); }
@@ -2448,12 +2486,13 @@ const OVERWORLD = (() => {
     const p = w.player, near = Math.hypot(p.x - n.x, p.y - n.y) < T * 2.2;
     n.mood = (n.mood || 0) - dt;
     if (n.mood < -8 - Math.random() * 10 && !near) n.mood = 2.2;   // a passing thought
-    if (n.talkT > 0) { n.talkT -= dt; n.walking = false; n.flip = p.x < n.x; return; }
-    if (near && !n.path) { n.flip = p.x < n.x; n.wait = Math.max(n.wait, 1.5); }
+    const toHero = () => { n.heading = Math.atan2(p.y - n.y, p.x - n.x); };
+    if (n.talkT > 0 || talksTo(n)) { n.talkT -= dt; n.path = null; n.walking = false; toHero(); return; }
+    if (near && !n.path) { toHero(); n.wait = Math.max(n.wait, 1.5); }
     if (n.path && n.path.length) {
       const t = n.path[0], dx = t.x - n.x, dy = t.y - n.y, L = Math.hypot(dx, dy);
       if (L < 4) { n.path.shift(); n.wpT = 0; n.wpD = null; }
-      else { n.x += dx / L * NPC_WALK * dt; n.y += dy / L * NPC_WALK * dt; if (Math.abs(dx) > 2) n.flip = dx < 0; if (n.wpD == null || L < n.wpD - 0.5) { n.wpD = L; n.wpT = 0; } else n.wpT = (n.wpT || 0) + dt; }
+      else { n.x += dx / L * NPC_WALK * dt; n.y += dy / L * NPC_WALK * dt; n.heading = Math.atan2(dy, dx); if (n.wpD == null || L < n.wpD - 0.5) { n.wpD = L; n.wpT = 0; } else n.wpT = (n.wpT || 0) + dt; }
       if (n.wpT > 1) { n.path = null; n.wpT = 0; n.wpD = null; }
       n.walking = true; n.anim = (n.anim || 0) + dt; return;
     }
@@ -2473,7 +2512,7 @@ const OVERWORLD = (() => {
 
   // Free the baked chunks / patterns / pack / rig buffers when leaving (≈26 MB of canvases).
   function unloadWorld() {
-    landWork(w); dropCast();
+    landWork(w); dropCast(); lamps = null; for (const e of w.E) e.pic = null; if (typeof BldgRig !== 'undefined') BldgRig.forget();
     chunks = null; pats = {}; parts = []; floats = []; specks = []; rain = null; hitFx = {};
     if (typeof ART !== 'undefined' && ART.dropSurfacePacks && !(typeof HEADLESS !== 'undefined' && HEADLESS)) { try { ART.dropSurfacePacks(); } catch (e) { /* soft */ } }
   }
@@ -2489,8 +2528,8 @@ const OVERWORLD = (() => {
     if (!sv.flags.welcomed) { sv.flags.welcomed = 1; for (const k of D.crops.slice(0, 2)) s.seedBag[k] = Math.max(s.seedBag[k] | 0, 3); say('Touchdown on ' + D.name + '. Your farmhouse is up the lane.', '#9fd36a', 3.5); }
     if (s.hp) { s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax; }
     if (s.fuelMax) s.fuel = s.fuelMax;
-    if (rigged()) CharRig.prepare(CharRig.LOOKS.hero);   // about 0.1 s of sculpting, once, behind the landing fade
-    dropCast(); w = buildWorld(key, sv); if (rigged() && !toolsWarm) w.warm = ['hoe', 'chop', 'mine', 'water', 'pick', 'carry'];
+    dropCast(); w = buildWorld(key, sv);
+    if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); w.models = w.E.filter(e => e.model); w.sculpt = true; }   // the last world's people go
     sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && !eventBlocked(w, ev)) : [];
     for (const ev of sv.events) spawnEvent(w, ev);
     s.onPlanet = true; s.currentPlanetName = key;   // only once the world exists
@@ -2786,10 +2825,16 @@ const OVERWORLD = (() => {
           ck(Dk.crops.length === 3 && Dk.crops.every(c => SEEDS[c] && SEEDS[c].home === wk), wk + ': three native crops');
           if (typeof ART_MANIFEST !== 'undefined') ck(Dk.crops.every(c => [1, 2, 3].every(st => ART_MANIFEST[SEEDS[c].key + st])), wk + ': crop art registered');
           ck(Dk.folk.every(f => !f.gift || SEEDS[f.gift].home === wk), wk + ': gifts are native seeds');
+          { const M3 = w.E.filter(e => e.model); ck(M3.length === (wk === 'mira' ? 3 : 0), wk + ': only the Mira farm has building models');   // same solid tiles as the sprites, so no save loses a bed
+            if (typeof BldgRig !== 'undefined') ck(M3.every(e => { const d = BldgRig.DEFS[e.model]; return d && d.fw === (e.fw || 1) && d.fh === (e.fh || 1) && d.left === Math.floor((e.fw || 1) / 2) && (e.kind === 'well' || walkable(w, e.tx, e.ty + 1)); }), wk + ': models keep the footprint and the door tile is free'); }
+          { const n = w.npcs[0], p = w.player, a0 = [p.x, p.y, w.dlg]; p.x = n.x - 40; p.y = n.y - 30; n.path = [{ x: n.x + 200, y: n.y }]; n.talkT = 0;   // a long talk: stays put, faces the hero, then walks where it looks
+            openDialog(w, { name: n.name, npc: n, text: 'x' }); for (let k = 0; k < 400; k++) tickNPC(n, 1 / 60); ck(talksTo(n) && !n.path && Math.abs(n.heading - Math.atan2(-30, -40)) < 1e-6, wk + ': stays and faces the hero for the whole talk');
+            w.dlg = null; n.talkT = 0; n.path = [{ x: n.x, y: n.y + 60 }]; tickNPC(n, 1 / 60); ck(!talksTo(n) && Math.abs(n.heading - Math.PI / 2) < 1e-6, wk + ': looks where it walks'); n.path = null; [p.x, p.y, w.dlg] = a0; }
+          ck(new Set(w.npcs.map(n => n.look)).size === 9 && w.npcs.find(n => n.def.kid).look.build === 'kid' && w.npcs[5].look.id.indexOf('elder') > 0, wk + ': nine looks, the child is a child and the elder an elder');
           ck(Dk.folk.length === 9 && new Set(Dk.folk.map(f => f.id)).size === 9, wk + ': nine unique folk');
           ck(qids.length === 4 && qids.every(q => { const Qd = Dk.quests[q]; return Dk.folk.some(f => f.id === Qd.giver && f.quest === q) && Object.keys(Qd.need).every(k => GD(k) && (!SEEDS[k] || SEEDS[k].home === wk)) && (!Qd.after || Dk.quests[Qd.after]) && Qd.intro.length && Qd.remind.length && Qd.done.length; }), wk + ': quest line valid');
           ck(qids.filter(q => !Dk.quests[q].after).length === 1, wk + ': one chain root');
-          ck(w.npcs.every(n => n.key === 'folk_' + Dk.set + '_' + 'abcdefghi'[n.def.slot]), wk + ': folk keyed to its set');
+          ck(w.npcs.every(n => n.key === 'folk_' + Dk.set + '_' + folkArt(Dk.set, n.def.slot) && n.look && n.look.set === Dk.set && n.key.endsWith(n.look.slot)), wk + ': folk keyed to its set, sprite and look alike');
           if (WORLD_DEFS[wk].liquid === 'lava') { const wt = []; for (let i = 0; i < w.ground.length; i++) if (w.ground[i] === G.WATER) { wt.push(i); break; } if (wt.length) { const a3 = actionFor(w, s3, (wt[0] % MW + 0.5) * T, ((wt[0] / MW | 0) + 0.5) * T); ck(a3.type !== 'refill', wk + ': lava does not refill'); } }
         }
       } catch (e) { fails.push('FAIL: exception ' + (e && e.stack || e)); }
