@@ -1024,6 +1024,11 @@ Object.assign(GAME, {
     const id = this.onboardSceneId(i);
     return id && VN_SCENES[id] ? this.vnStart(id) : false;
   },
+  // Act 0 has closed (_vnAct0Complete): hand over special_scout if the haul seam already fired.
+  _onboardAfterAct0() {
+    if (!this._vnSave().seen.onb_act0_seam) return;
+    if (!this._onboardGrant(ONBOARD_SCOUT_AT)) this._onboardBrief(ONBOARD_SCOUT_AT);
+  },
   _onboardScoutDebrief() {
     if (HEADLESS || typeof document === "undefined") return false;
     if (this._vn) return false;
@@ -1674,31 +1679,5 @@ Object.assign(GAME, {
       f.push("FAIL: onboardingSelfTest threw: " + (e && e.message));
     }
     return f;
-  },
-});
-
-// ---- Act 0 close → ensure special_scout if the haul seam already fired ----
-const _onbBaseAct0Complete = GAME._vnAct0Complete;
-Object.assign(GAME, {
-  _vnAct0Complete(seenKey) {
-    _onbBaseAct0Complete.call(this, seenKey);
-    if (!this._vnSave().seen.onb_act0_seam) return;
-    if (!this._onboardGrant(ONBOARD_SCOUT_AT)) this._onboardBrief(ONBOARD_SCOUT_AT);
-  },
-});
-
-// ---- refinery latch (Q7) ---------------------------------------------------
-// Q7 asks for two things that fight each other: refine ore into bars, and build
-// a drone — which spends bars. So "did you refine" is recorded as an EVENT here
-// rather than inferred from holdings, and it rides s.vn.seen, which save.js
-// already whitelists (same trick the ladder's own progress uses). Loads after
-// game/drones.js (build.py), so the base method exists to wrap.
-const _onbBaseRefineAllOre = GAME.refineAllOre;
-Object.assign(GAME, {
-  refineAllOre() {
-    const before = this._tutorBarsHeld(this.state);
-    const out = _onbBaseRefineAllOre.apply(this, arguments);
-    if (this._tutorBarsHeld(this.state) > before) this._vnSave().seen.onb_refined = true;
-    return out;
   },
 });
