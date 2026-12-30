@@ -156,7 +156,7 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
 - Outdoors and in caves the camera stops where the canvas, not the safe area, meets the edge of the map.
 - When iOS ends the graphics process every 2D canvas loses its pixels too. `CharRig.revived()` counts the returns; `tick`
   then calls `repaint()`. A new cached canvas belongs in there. Test it by clearing the canvases as well as losing the
-  context (`CharRig.loseContext`). Open: the glow pictures in `ambient.js` (`halos`) are kept for good and stay lost.
+  context (`CharRig.loseContext`).
 
 ## Wilderness layer
 
