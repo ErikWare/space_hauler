@@ -86,7 +86,10 @@ Object.assign(GAME, {
       if (o.count <= 0) delete s.ore[type];
       made += n;
     }
-    if (made > 0) { sfx("sell"); toast(`⚒ refined ${made} bar${made > 1 ? "s" : ""}`); }
+    if (made > 0) {
+      sfx("sell"); toast(`⚒ refined ${made} bar${made > 1 ? "s" : ""}`);
+      this._vnSave().seen.onb_refined = true;   // the latch of the ladder's Q7 (_tutorRefined, game/quests.js)
+    }
     else toast("need 2+ ore of a type to refine");
     return made;
   },

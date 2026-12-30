@@ -91,8 +91,8 @@ const QUEST_TUTOR = {
   // leave the rung reading IN PROGRESS on the very screen the player finished it
   // on. questObjectiveDone/questProgressText call the poll instead, which is
   // exactly what the dock's turn-in button (renderQuestsPanel) already reads.
-  // The refine half is a LATCH (vn.seen.onb_refined, set by the refineAllOre
-  // wrapper in game/onboarding.js), not a "do you hold bars" level — because
+  // The refine half is a LATCH (vn.seen.onb_refined, set by refineAllOre in
+  // game/drones.js), not a "do you hold bars" level — because
   // building the drone this same rung asks for SPENDS those bars
   // (drones.js:103). A holdings test would un-complete itself the moment the
   // player did the other half of their own quest. Bars-on-hand still satisfies
@@ -277,6 +277,7 @@ Object.assign(GAME, {
     s = s || this.state;
     s.quests = []; s.stationQuests = {}; s.activeQuestId = null; s.nextQuestId = 1;
     s._questWp = null; s._questWpKey = null;   // last quest-set waypoint (session-only)
+    s.mercCompleted = [];   // merc spec ids the player has completed (never reoffered)
   },
 
   // ---- generation (fresh board every dock, targets via lineage only) ------
@@ -324,6 +325,7 @@ Object.assign(GAME, {
       list.push(q);
     }
     s.stationQuests[station.id] = list;
+    this._mercMaybeOffer(station, s);   // adds the fixers' jobs to the same list (game/merc_quests.js)
     return list;
   },
 
@@ -1031,8 +1033,8 @@ Object.assign(GAME, {
     for (const k in bars) n += bars[k] | 0;
     return n;
   },
-  // "Has this save ever used the refinery?" — the latch set by onboarding.js's
-  // refineAllOre wrapper, or bars simply on hand right now.
+  // "Has this save ever used the refinery?" — the latch set by
+  // refineAllOre, or bars simply on hand right now.
   _tutorRefined(s) {
     return !!(this._vnSave().seen.onb_refined) || this._tutorBarsHeld(s) > 0;
   },
@@ -1363,8 +1365,11 @@ Object.assign(GAME, {
   },
 
   // ---- accept / abandon / turn in (provider slots; track one) ------------------
-  acceptQuest(q) {
+  // act1: false for the job a prologue hands over: Act 1 is the cutscene for the first
+  // quest the PLAYER chooses and must not stack on the prologue that just closed.
+  acceptQuest(q, { act1 = true } = {}) {
     const s = this.state;
+    if (!this._mercEscortOk(q)) return false;
     if (!q || q.status !== "offer") return false;
     const gate = this.canAcceptQuestProvider(q, s);
     if (!gate.ok) {
@@ -1379,6 +1384,7 @@ Object.assign(GAME, {
     // MAIN always tracks; others auto-track only if nothing is tracked
     if (gate.provider === "main" || s.activeQuestId == null) this.setActiveQuest(q.id);
     toast("QUEST ACCEPTED: " + q.title, "#57d1c9"); sfx("buy");
+    if (act1) this._vnMaybeAct1();
     return true;
   },
   abandonQuest(q) {

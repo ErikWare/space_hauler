@@ -17163,6 +17163,10 @@ Object.assign(GAME, {
     if (this.checkTutorSpecialDock) this.checkTutorSpecialDock();
     if (!STATION_ROOM.enter(s)) this._openTab("loadout");
     AUDIO.play("dock");
+    if (stationId === s.homeStationId) {
+      this._vnMaybeAct2();         // the homecoming of a mercenary
+      this._storyMaybePending();   // safety net: a story quest still owed after a reload
+    }
   },
   // Docking at a player-owned outpost: same DOM overlay flow as a station, but
   // the tab set trims to GEAR / STORE / FORTIFY (no warp/hangar/fleet/jobs) and
@@ -25116,12 +25120,13 @@ const TUTORIAL_TIPS = [
 ];
 
 Object.assign(GAME, {
-  // Intro cutscene: fade the scene_opening hero shot over the whole screen for
-  // ~3s at the start of a brand-new game (before the coach marks). Pure DOM +
-  // timers — decoupled from the sim, so the world keeps running underneath and
-  // the headless selfTest never touches it. Called from boot once ART is ready.
+  // The opening of a story: the faction's Act 0 chain (game/visual_novel.js). Without
+  // one, or on a save that already saw it, the scene_opening hero shot fades over the
+  // whole screen for ~3s. Pure DOM + timers — decoupled from the sim, so the world
+  // keeps running underneath and the headless selfTest never touches it.
   showOpeningScene() {
     if (HEADLESS || typeof document === "undefined") return;
+    if (this._vnStartPrologue()) return;
     const el = document.getElementById("openingScene"); if (!el) return;
     const img = document.getElementById("openingSceneImg");
     if (img && !img.getAttribute("src")) img.src = ART_MANIFEST.scene_opening;
@@ -25668,7 +25673,10 @@ Object.assign(GAME, {
       if (o.count <= 0) delete s.ore[type];
       made += n;
     }
-    if (made > 0) { sfx("sell"); toast(`⚒ refined ${made} bar${made > 1 ? "s" : ""}`); }
+    if (made > 0) {
+      sfx("sell"); toast(`⚒ refined ${made} bar${made > 1 ? "s" : ""}`);
+      this._vnSave().seen.onb_refined = true;   // the latch of the ladder's Q7 (_tutorRefined, game/quests.js)
+    }
     else toast("need 2+ ore of a type to refine");
     return made;
   },
@@ -27173,8 +27181,8 @@ const QUEST_TUTOR = {
   // leave the rung reading IN PROGRESS on the very screen the player finished it
   // on. questObjectiveDone/questProgressText call the poll instead, which is
   // exactly what the dock's turn-in button (renderQuestsPanel) already reads.
-  // The refine half is a LATCH (vn.seen.onb_refined, set by the refineAllOre
-  // wrapper in game/onboarding.js), not a "do you hold bars" level — because
+  // The refine half is a LATCH (vn.seen.onb_refined, set by refineAllOre in
+  // game/drones.js), not a "do you hold bars" level — because
   // building the drone this same rung asks for SPENDS those bars
   // (drones.js:103). A holdings test would un-complete itself the moment the
   // player did the other half of their own quest. Bars-on-hand still satisfies
@@ -27359,6 +27367,7 @@ Object.assign(GAME, {
     s = s || this.state;
     s.quests = []; s.stationQuests = {}; s.activeQuestId = null; s.nextQuestId = 1;
     s._questWp = null; s._questWpKey = null;   // last quest-set waypoint (session-only)
+    s.mercCompleted = [];   // merc spec ids the player has completed (never reoffered)
   },
 
   // ---- generation (fresh board every dock, targets via lineage only) ------
@@ -27406,6 +27415,7 @@ Object.assign(GAME, {
       list.push(q);
     }
     s.stationQuests[station.id] = list;
+    this._mercMaybeOffer(station, s);   // adds the fixers' jobs to the same list (game/merc_quests.js)
     return list;
   },
 
@@ -28113,8 +28123,8 @@ Object.assign(GAME, {
     for (const k in bars) n += bars[k] | 0;
     return n;
   },
-  // "Has this save ever used the refinery?" — the latch set by onboarding.js's
-  // refineAllOre wrapper, or bars simply on hand right now.
+  // "Has this save ever used the refinery?" — the latch set by
+  // refineAllOre, or bars simply on hand right now.
   _tutorRefined(s) {
     return !!(this._vnSave().seen.onb_refined) || this._tutorBarsHeld(s) > 0;
   },
@@ -28445,8 +28455,11 @@ Object.assign(GAME, {
   },
 
   // ---- accept / abandon / turn in (provider slots; track one) ------------------
-  acceptQuest(q) {
+  // act1: false for the job a prologue hands over: Act 1 is the cutscene for the first
+  // quest the PLAYER chooses and must not stack on the prologue that just closed.
+  acceptQuest(q, { act1 = true } = {}) {
     const s = this.state;
+    if (!this._mercEscortOk(q)) return false;
     if (!q || q.status !== "offer") return false;
     const gate = this.canAcceptQuestProvider(q, s);
     if (!gate.ok) {
@@ -28461,6 +28474,7 @@ Object.assign(GAME, {
     // MAIN always tracks; others auto-track only if nothing is tracked
     if (gate.provider === "main" || s.activeQuestId == null) this.setActiveQuest(q.id);
     toast("QUEST ACCEPTED: " + q.title, "#57d1c9"); sfx("buy");
+    if (act1) this._vnMaybeAct1();
     return true;
   },
   abandonQuest(q) {
@@ -41543,10 +41557,10 @@ Object.assign(GAME, {
 // chains). Renders a background + a composited character portrait card +
 // a typewriter dialogue box with choice buttons, all DOM (#vnPanel, z=62,
 // over title/opening). The world sim keeps running underneath, same as the
-// old static opening scene. Entirely opt-in: the only gameplay hook is the
-// showOpeningScene() override at the bottom, which plays the picked faction's
-// Act 0 chain on a brand-new game (falling back to the legacy static art if
-// a chain is missing or already seen).
+// old static opening scene. The game calls the story by name: showOpeningScene
+// (game/tutorial.js) plays the picked faction's Act 0 chain and falls back to
+// the static art, acceptQuest (game/quests.js) and openDock (game/ui.js) try
+// Act 1 and Act 2.
 //
 // Scene node format (canonical copy + authoring notes: storyline/scene-schema.js):
 //   { id, background, character: {portrait, expression, position} | null,
@@ -41768,15 +41782,15 @@ const VN_TYPE_MS = 14;          // typewriter cadence (2 chars per tick)
 // Root per faction; every chain terminates in a next:null scene.
 const VN_PROLOGUES = { krag: "krag_a0_01", vex: "vex_a0_01", nox: "nox_a0_01" };
 // Act 1 — the proving job. Fires once, on the first quest the player accepts
-// after their prologue (see the acceptQuest override at the bottom). Same
+// after their prologue (_vnMaybeAct1, called by acceptQuest). Same
 // per-faction isolation rule as Act 0: a chain only ever references its own
 // faction's scenes, so a player sees exactly one of these three, ever.
 const VN_ACT1 = { krag: "krag_a1_01", vex: "vex_a1_01", nox: "nox_a1_01" };
 // Act 2 — the reveal begins. Act 3 — confrontation and resolution. Same
 // per-faction isolation rule; same "chain only references its own act" rule
 // that vnSelfTest enforces. Act 2 fires the first time the player docks at
-// their original faction's home station after becoming a mercenary (see the
-// openDock wrapper at the bottom). Act 3 has no gameplay trigger yet.
+// their original faction's home station after becoming a mercenary
+// (_vnMaybeAct2, called by openDock). Act 3 has no gameplay trigger yet.
 const VN_ACT2 = { krag: "krag_a2_01", vex: "vex_a2_01", nox: "nox_a2_01" };
 const VN_ACT3 = { krag: "krag_a3_01", vex: "vex_a3_01", nox: "nox_a3_01" };
 
@@ -44037,7 +44051,7 @@ Object.assign(GAME, {
     // quest in the log, auto-tracked, and a second grant is a no-op. (The "act 1
     // must not stack on top of it" half is not assertable here — _vnMaybeAct1
     // bails on the HEADLESS guard either way; it is enforced by _vnGrantFirstQuest
-    // calling the BASE acceptQuest rather than the wrapper.)
+    // accepting with act1: false.)
     for (const fac of CONFIG.factions) {
       this.init();
       const s = this.state;
@@ -44055,45 +44069,33 @@ Object.assign(GAME, {
   },
 });
 
-// ---- opening-scene override (the single gameplay hook) ---------------------
-// _beginRun (game/title.js) calls showOpeningScene() on a brand-new game after
-// the faction pick. Play that faction's Act 0 chain; fall back to the legacy
-// 3-second static art if the chain is missing or this save already saw it.
-const _vnLegacyOpeningScene = GAME.showOpeningScene;
+// ---- opening scene --------------------------------------------------------
 Object.assign(GAME, {
-  showOpeningScene() {
-    if (HEADLESS || typeof document === "undefined") return;
+  // The picked faction's Act 0 chain, first thing in showOpeningScene (game/tutorial.js).
+  // false: the chain is missing or this save already saw it.
+  _vnStartPrologue() {
     const s = this.state;
     const fac = s.playerFaction;
     const root = VN_PROLOGUES[fac];
     const seenKey = fac + "_act0";
-    if (!root || !VN_SCENES[root] || (s.vn && s.vn.seen && s.vn.seen[seenKey])) {
-      _vnLegacyOpeningScene.call(this);
-      return;
-    }
-    this.vnStart(root, () => {
+    if (!root || !VN_SCENES[root] || (s.vn && s.vn.seen && s.vn.seen[seenKey])) return false;
+    return this.vnStart(root, () => {
       this._vnAct0Complete(seenKey);
       this.saveGame();   // the prologue (and its choice flags) is a one-time event
     });
   },
 });
 
-// ---- act 1 trigger (the second and last gameplay hook) --------------------
+// ---- act 1 trigger ---------------------------------------------------------
 // Act 1 is the "proving job": it plays once, the first time the player accepts
-// ANY quest after having seen their prologue. Deliberately wired here as an
-// acceptQuest wrapper rather than as a new quest `kind` — the kind switch
+// ANY quest after having seen their prologue. acceptQuest (game/quests.js) calls
+// it by name; it is no quest `kind` of its own — the kind switch
 // (questObjectiveDone / questProgressText / _questObjectivePoint in
 // game/quests.js) is the extension point for story quests that own an
 // OBJECTIVE, which these scenes don't; they're a cutscene on an existing
 // quest, so they stay entirely inside this module. seen["<fac>_act1"] rides
 // the same s.vn blob save.js already whitelists, so it survives reload.
-const _vnBaseAcceptQuest = GAME.acceptQuest;
 Object.assign(GAME, {
-  acceptQuest(q) {
-    const ok = _vnBaseAcceptQuest.call(this, q);
-    if (ok) this._vnMaybeAct1();
-    return ok;
-  },
   // Guard order matters: bail in headless/self-test, don't stack over a
   // playing chain, and require the prologue to have actually been seen so a
   // pre-story save (or a legacy-opening fallback) never opens mid-act.
@@ -44236,11 +44238,10 @@ Object.assign(GAME, {
   _vnAct0Complete(seenKey) {
     this._vnSave().seen[seenKey] = true;
     this._vnGrantFirstQuest();   // the lead just offered work — hand it over
+    this._onboardAfterAct0();
   },
   // Idempotent via seen["<fac>_job1"] (rides the same s.vn blob save.js already
-  // whitelists). Deliberately calls the BASE acceptQuest: Act 1 is the cutscene
-  // for the first quest the PLAYER chooses, and going through the wrapper would
-  // stack a second chain on top of the prologue the instant the overlay closed.
+  // whitelists).
   _vnGrantFirstQuest() {
     const s = this.state, fac = s.playerFaction;
     const spec = VN_FIRST_JOB[fac]; if (!spec) return false;
@@ -44268,7 +44269,7 @@ Object.assign(GAME, {
     }
     if (!pick) return false;
     pick.description = spec.brief + " " + pick.description;   // the lead's framing, on the generated job
-    if (!_vnBaseAcceptQuest.call(this, pick)) return false;   // auto-tracks: a new game holds no other quest
+    if (!this.acceptQuest(pick, { act1: false })) return false;   // auto-tracks: a new game holds no other quest
     vn.seen[fac + "_job1"] = true;
     return true;
   },
@@ -44276,20 +44277,9 @@ Object.assign(GAME, {
 
 // ---- act 2 trigger ----------------------------------------------------------
 // Fires the first time the player docks at their original faction's home
-// station after becoming a mercenary. Wired as an openDock wrapper so the
-// station check is exact — the player has to choose to go back.
-const _vnBaseOpenDock = GAME.openDock;
+// station after becoming a mercenary: openDock (game/ui.js) calls it there, so
+// the player has to choose to go back.
 Object.assign(GAME, {
-  openDock(stationId) {
-    const s = this.state;
-    const wasDocked = s.docked;
-    _vnBaseOpenDock.call(this, stationId);
-    if (!wasDocked && stationId === s.homeStationId) {
-      this._vnMaybeAct2();
-      // Safety net: re-grant any pending story quest on reload.
-      if (this._storyMaybePending) this._storyMaybePending();
-    }
-  },
   _vnMaybeAct2() {
     if (HEADLESS || typeof document === "undefined") return false;
     if (this._vn) return false;
@@ -45443,6 +45433,11 @@ Object.assign(GAME, {
     const id = this.onboardSceneId(i);
     return id && VN_SCENES[id] ? this.vnStart(id) : false;
   },
+  // Act 0 has closed (_vnAct0Complete): hand over special_scout if the haul seam already fired.
+  _onboardAfterAct0() {
+    if (!this._vnSave().seen.onb_act0_seam) return;
+    if (!this._onboardGrant(ONBOARD_SCOUT_AT)) this._onboardBrief(ONBOARD_SCOUT_AT);
+  },
   _onboardScoutDebrief() {
     if (HEADLESS || typeof document === "undefined") return false;
     if (this._vn) return false;
@@ -46093,32 +46088,6 @@ Object.assign(GAME, {
       f.push("FAIL: onboardingSelfTest threw: " + (e && e.message));
     }
     return f;
-  },
-});
-
-// ---- Act 0 close → ensure special_scout if the haul seam already fired ----
-const _onbBaseAct0Complete = GAME._vnAct0Complete;
-Object.assign(GAME, {
-  _vnAct0Complete(seenKey) {
-    _onbBaseAct0Complete.call(this, seenKey);
-    if (!this._vnSave().seen.onb_act0_seam) return;
-    if (!this._onboardGrant(ONBOARD_SCOUT_AT)) this._onboardBrief(ONBOARD_SCOUT_AT);
-  },
-});
-
-// ---- refinery latch (Q7) ---------------------------------------------------
-// Q7 asks for two things that fight each other: refine ore into bars, and build
-// a drone — which spends bars. So "did you refine" is recorded as an EVENT here
-// rather than inferred from holdings, and it rides s.vn.seen, which save.js
-// already whitelists (same trick the ladder's own progress uses). Loads after
-// game/drones.js (build.py), so the base method exists to wrap.
-const _onbBaseRefineAllOre = GAME.refineAllOre;
-Object.assign(GAME, {
-  refineAllOre() {
-    const before = this._tutorBarsHeld(this.state);
-    const out = _onbBaseRefineAllOre.apply(this, arguments);
-    if (this._tutorBarsHeld(this.state) > before) this._vnSave().seen.onb_refined = true;
-    return out;
   },
 });
 /*=== HARNESS:STORY_QUESTS ===================================================*/
@@ -48151,7 +48120,7 @@ const MERC_SITE_LORE = {
 //
 // Flow:
 //   openDock (ui.js) → generateStationQuests (quests.js) →
-//     [this override] → _mercMaybeOffer(station) appends 3 offers to the board
+//     _mercMaybeOffer(station) appends up to 2 offers to the board
 //   player taps offer → VN briefing plays (merc_brief_<id>) →
 //     "I'll take the job" → acceptQuest [provider slot] → kind:"merc" quest
 //     "Not my problem"   → declined, no penalty
@@ -48526,51 +48495,16 @@ if (MERC_QUEST_POOL.length !== 50) {
   }
 })();
 
-/* ---- Patch initQuests to also clear merc state ---------------------------
-   Called from main.js init() on new game and from selfTest resets.           */
-(function () {
-  const _orig = GAME.initQuests;
-  GAME.initQuests = function (s) {
-    _orig.call(this, s);
-    const st = s || this.state;
-    st.mercCompleted = [];   // spec IDs the player has completed (never reoffered)
-  };
-})();
-
-/* ---- Patch generateStationQuests to append merc offers -------------------
-   Called on every dock (ui.js openDock).
-   Returns the same array as before (for the existing board-size self-test);
-   merc offers are pushed onto the same stationQuests array but only when
-   onb_done is true, which it never is during questsSelfTest.                 */
-(function () {
-  const _orig = GAME.generateStationQuests;
-  GAME.generateStationQuests = function (station, state) {
-    const list = _orig.call(this, station, state);
-    this._mercMaybeOffer(station, state);
-    return list;
-  };
-})();
-
-/* ---- Patch acceptQuest: escort-cap gates for hard ranks (provider caps in quests.js) ---- */
-(function () {
-  const _orig = GAME.acceptQuest;
-  GAME.acceptQuest = function (q) {
-    if (q && q.kind === "merc") {
-      const need = q.minEscortCap | 0;
-      if (need > 0 && typeof this.escortCap === "function" && this.escortCap() < need) {
-        if (typeof toast === "function") {
-          toast("escort deck too small — need wing capacity ≥ " + need, "#ff5060", 3);
-        }
-        if (typeof sfx === "function") sfx("warn");
-        return false;
-      }
-    }
-    return _orig.call(this, q);
-  };
-})();
-
 /* ---- Core methods -------------------------------------------------------- */
 Object.assign(GAME, {
+
+  // The escort-cap gate of the hard ranks, first thing in acceptQuest (provider caps are in quests.js).
+  _mercEscortOk(q) {
+    const need = q && q.kind === "merc" ? q.minEscortCap | 0 : 0;
+    if (!need || this.escortCap() >= need) return true;
+    toast("escort deck too small — need wing capacity ≥ " + need, "#ff5060", 3); sfx("warn");
+    return false;
+  },
 
   // Populate the station board with:
   //   • 1 station-campaign rank job (next incomplete rank for THIS berth)

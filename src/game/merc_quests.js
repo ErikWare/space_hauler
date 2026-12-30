@@ -12,7 +12,7 @@
 //
 // Flow:
 //   openDock (ui.js) → generateStationQuests (quests.js) →
-//     [this override] → _mercMaybeOffer(station) appends 3 offers to the board
+//     _mercMaybeOffer(station) appends up to 2 offers to the board
 //   player taps offer → VN briefing plays (merc_brief_<id>) →
 //     "I'll take the job" → acceptQuest [provider slot] → kind:"merc" quest
 //     "Not my problem"   → declined, no penalty
@@ -387,51 +387,16 @@ if (MERC_QUEST_POOL.length !== 50) {
   }
 })();
 
-/* ---- Patch initQuests to also clear merc state ---------------------------
-   Called from main.js init() on new game and from selfTest resets.           */
-(function () {
-  const _orig = GAME.initQuests;
-  GAME.initQuests = function (s) {
-    _orig.call(this, s);
-    const st = s || this.state;
-    st.mercCompleted = [];   // spec IDs the player has completed (never reoffered)
-  };
-})();
-
-/* ---- Patch generateStationQuests to append merc offers -------------------
-   Called on every dock (ui.js openDock).
-   Returns the same array as before (for the existing board-size self-test);
-   merc offers are pushed onto the same stationQuests array but only when
-   onb_done is true, which it never is during questsSelfTest.                 */
-(function () {
-  const _orig = GAME.generateStationQuests;
-  GAME.generateStationQuests = function (station, state) {
-    const list = _orig.call(this, station, state);
-    this._mercMaybeOffer(station, state);
-    return list;
-  };
-})();
-
-/* ---- Patch acceptQuest: escort-cap gates for hard ranks (provider caps in quests.js) ---- */
-(function () {
-  const _orig = GAME.acceptQuest;
-  GAME.acceptQuest = function (q) {
-    if (q && q.kind === "merc") {
-      const need = q.minEscortCap | 0;
-      if (need > 0 && typeof this.escortCap === "function" && this.escortCap() < need) {
-        if (typeof toast === "function") {
-          toast("escort deck too small — need wing capacity ≥ " + need, "#ff5060", 3);
-        }
-        if (typeof sfx === "function") sfx("warn");
-        return false;
-      }
-    }
-    return _orig.call(this, q);
-  };
-})();
-
 /* ---- Core methods -------------------------------------------------------- */
 Object.assign(GAME, {
+
+  // The escort-cap gate of the hard ranks, first thing in acceptQuest (provider caps are in quests.js).
+  _mercEscortOk(q) {
+    const need = q && q.kind === "merc" ? q.minEscortCap | 0 : 0;
+    if (!need || this.escortCap() >= need) return true;
+    toast("escort deck too small — need wing capacity ≥ " + need, "#ff5060", 3); sfx("warn");
+    return false;
+  },
 
   // Populate the station board with:
   //   • 1 station-campaign rank job (next incomplete rank for THIS berth)

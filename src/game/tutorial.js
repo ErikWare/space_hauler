@@ -26,12 +26,13 @@ const TUTORIAL_TIPS = [
 ];
 
 Object.assign(GAME, {
-  // Intro cutscene: fade the scene_opening hero shot over the whole screen for
-  // ~3s at the start of a brand-new game (before the coach marks). Pure DOM +
-  // timers — decoupled from the sim, so the world keeps running underneath and
-  // the headless selfTest never touches it. Called from boot once ART is ready.
+  // The opening of a story: the faction's Act 0 chain (game/visual_novel.js). Without
+  // one, or on a save that already saw it, the scene_opening hero shot fades over the
+  // whole screen for ~3s. Pure DOM + timers — decoupled from the sim, so the world
+  // keeps running underneath and the headless selfTest never touches it.
   showOpeningScene() {
     if (HEADLESS || typeof document === "undefined") return;
+    if (this._vnStartPrologue()) return;
     const el = document.getElementById("openingScene"); if (!el) return;
     const img = document.getElementById("openingSceneImg");
     if (img && !img.getAttribute("src")) img.src = ART_MANIFEST.scene_opening;

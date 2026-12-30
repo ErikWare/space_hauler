@@ -3,10 +3,10 @@
 // chains). Renders a background + a composited character portrait card +
 // a typewriter dialogue box with choice buttons, all DOM (#vnPanel, z=62,
 // over title/opening). The world sim keeps running underneath, same as the
-// old static opening scene. Entirely opt-in: the only gameplay hook is the
-// showOpeningScene() override at the bottom, which plays the picked faction's
-// Act 0 chain on a brand-new game (falling back to the legacy static art if
-// a chain is missing or already seen).
+// old static opening scene. The game calls the story by name: showOpeningScene
+// (game/tutorial.js) plays the picked faction's Act 0 chain and falls back to
+// the static art, acceptQuest (game/quests.js) and openDock (game/ui.js) try
+// Act 1 and Act 2.
 //
 // Scene node format (canonical copy + authoring notes: storyline/scene-schema.js):
 //   { id, background, character: {portrait, expression, position} | null,
@@ -228,15 +228,15 @@ const VN_TYPE_MS = 14;          // typewriter cadence (2 chars per tick)
 // Root per faction; every chain terminates in a next:null scene.
 const VN_PROLOGUES = { krag: "krag_a0_01", vex: "vex_a0_01", nox: "nox_a0_01" };
 // Act 1 — the proving job. Fires once, on the first quest the player accepts
-// after their prologue (see the acceptQuest override at the bottom). Same
+// after their prologue (_vnMaybeAct1, called by acceptQuest). Same
 // per-faction isolation rule as Act 0: a chain only ever references its own
 // faction's scenes, so a player sees exactly one of these three, ever.
 const VN_ACT1 = { krag: "krag_a1_01", vex: "vex_a1_01", nox: "nox_a1_01" };
 // Act 2 — the reveal begins. Act 3 — confrontation and resolution. Same
 // per-faction isolation rule; same "chain only references its own act" rule
 // that vnSelfTest enforces. Act 2 fires the first time the player docks at
-// their original faction's home station after becoming a mercenary (see the
-// openDock wrapper at the bottom). Act 3 has no gameplay trigger yet.
+// their original faction's home station after becoming a mercenary
+// (_vnMaybeAct2, called by openDock). Act 3 has no gameplay trigger yet.
 const VN_ACT2 = { krag: "krag_a2_01", vex: "vex_a2_01", nox: "nox_a2_01" };
 const VN_ACT3 = { krag: "krag_a3_01", vex: "vex_a3_01", nox: "nox_a3_01" };
 
@@ -2497,7 +2497,7 @@ Object.assign(GAME, {
     // quest in the log, auto-tracked, and a second grant is a no-op. (The "act 1
     // must not stack on top of it" half is not assertable here — _vnMaybeAct1
     // bails on the HEADLESS guard either way; it is enforced by _vnGrantFirstQuest
-    // calling the BASE acceptQuest rather than the wrapper.)
+    // accepting with act1: false.)
     for (const fac of CONFIG.factions) {
       this.init();
       const s = this.state;
@@ -2515,45 +2515,33 @@ Object.assign(GAME, {
   },
 });
 
-// ---- opening-scene override (the single gameplay hook) ---------------------
-// _beginRun (game/title.js) calls showOpeningScene() on a brand-new game after
-// the faction pick. Play that faction's Act 0 chain; fall back to the legacy
-// 3-second static art if the chain is missing or this save already saw it.
-const _vnLegacyOpeningScene = GAME.showOpeningScene;
+// ---- opening scene --------------------------------------------------------
 Object.assign(GAME, {
-  showOpeningScene() {
-    if (HEADLESS || typeof document === "undefined") return;
+  // The picked faction's Act 0 chain, first thing in showOpeningScene (game/tutorial.js).
+  // false: the chain is missing or this save already saw it.
+  _vnStartPrologue() {
     const s = this.state;
     const fac = s.playerFaction;
     const root = VN_PROLOGUES[fac];
     const seenKey = fac + "_act0";
-    if (!root || !VN_SCENES[root] || (s.vn && s.vn.seen && s.vn.seen[seenKey])) {
-      _vnLegacyOpeningScene.call(this);
-      return;
-    }
-    this.vnStart(root, () => {
+    if (!root || !VN_SCENES[root] || (s.vn && s.vn.seen && s.vn.seen[seenKey])) return false;
+    return this.vnStart(root, () => {
       this._vnAct0Complete(seenKey);
       this.saveGame();   // the prologue (and its choice flags) is a one-time event
     });
   },
 });
 
-// ---- act 1 trigger (the second and last gameplay hook) --------------------
+// ---- act 1 trigger ---------------------------------------------------------
 // Act 1 is the "proving job": it plays once, the first time the player accepts
-// ANY quest after having seen their prologue. Deliberately wired here as an
-// acceptQuest wrapper rather than as a new quest `kind` — the kind switch
+// ANY quest after having seen their prologue. acceptQuest (game/quests.js) calls
+// it by name; it is no quest `kind` of its own — the kind switch
 // (questObjectiveDone / questProgressText / _questObjectivePoint in
 // game/quests.js) is the extension point for story quests that own an
 // OBJECTIVE, which these scenes don't; they're a cutscene on an existing
 // quest, so they stay entirely inside this module. seen["<fac>_act1"] rides
 // the same s.vn blob save.js already whitelists, so it survives reload.
-const _vnBaseAcceptQuest = GAME.acceptQuest;
 Object.assign(GAME, {
-  acceptQuest(q) {
-    const ok = _vnBaseAcceptQuest.call(this, q);
-    if (ok) this._vnMaybeAct1();
-    return ok;
-  },
   // Guard order matters: bail in headless/self-test, don't stack over a
   // playing chain, and require the prologue to have actually been seen so a
   // pre-story save (or a legacy-opening fallback) never opens mid-act.
@@ -2696,11 +2684,10 @@ Object.assign(GAME, {
   _vnAct0Complete(seenKey) {
     this._vnSave().seen[seenKey] = true;
     this._vnGrantFirstQuest();   // the lead just offered work — hand it over
+    this._onboardAfterAct0();
   },
   // Idempotent via seen["<fac>_job1"] (rides the same s.vn blob save.js already
-  // whitelists). Deliberately calls the BASE acceptQuest: Act 1 is the cutscene
-  // for the first quest the PLAYER chooses, and going through the wrapper would
-  // stack a second chain on top of the prologue the instant the overlay closed.
+  // whitelists).
   _vnGrantFirstQuest() {
     const s = this.state, fac = s.playerFaction;
     const spec = VN_FIRST_JOB[fac]; if (!spec) return false;
@@ -2728,7 +2715,7 @@ Object.assign(GAME, {
     }
     if (!pick) return false;
     pick.description = spec.brief + " " + pick.description;   // the lead's framing, on the generated job
-    if (!_vnBaseAcceptQuest.call(this, pick)) return false;   // auto-tracks: a new game holds no other quest
+    if (!this.acceptQuest(pick, { act1: false })) return false;   // auto-tracks: a new game holds no other quest
     vn.seen[fac + "_job1"] = true;
     return true;
   },
@@ -2736,20 +2723,9 @@ Object.assign(GAME, {
 
 // ---- act 2 trigger ----------------------------------------------------------
 // Fires the first time the player docks at their original faction's home
-// station after becoming a mercenary. Wired as an openDock wrapper so the
-// station check is exact — the player has to choose to go back.
-const _vnBaseOpenDock = GAME.openDock;
+// station after becoming a mercenary: openDock (game/ui.js) calls it there, so
+// the player has to choose to go back.
 Object.assign(GAME, {
-  openDock(stationId) {
-    const s = this.state;
-    const wasDocked = s.docked;
-    _vnBaseOpenDock.call(this, stationId);
-    if (!wasDocked && stationId === s.homeStationId) {
-      this._vnMaybeAct2();
-      // Safety net: re-grant any pending story quest on reload.
-      if (this._storyMaybePending) this._storyMaybePending();
-    }
-  },
   _vnMaybeAct2() {
     if (HEADLESS || typeof document === "undefined") return false;
     if (this._vn) return false;
