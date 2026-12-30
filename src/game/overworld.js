@@ -127,7 +127,20 @@ const OVERWORLD = (() => {
   };
   const MINEY = { rock: 1, ore: 1, crystal: 1, rubble: 1 };
   const CAN_MAX = 8;
-  const canMax = (sv) => sv.canMax || CAN_MAX;
+  // The six Warden rings, one in each world's vault. Each works on every world: flag relic_ring_<world> in that world's save.
+  const RINGS = {
+    mira:   { quote: 'The vaults were meant to open when the sky was clear.', gives: 'One harvest in four now returns a seed.' },
+    cinder: { quote: 'The last kiln still holds its charge.', gives: 'Trees and rocks now need one hit fewer.' },
+    sorn:   { quote: 'A valve, not a spring. Someone is still turning it.', gives: 'Your watering can now holds 6 more.' },
+    dusk:   { quote: 'The light held the Hollow at the shore.', gives: 'You now see much further in caves.' },
+    vesper: { quote: 'The network is still listening.', gives: 'Unread glyph stones now show on your map.' },
+    selene: { quote: 'The Wardens watched from here.', gives: 'New worlds now start 20% explored.' },
+  };
+  const hasRing = (k, s) => { const o = ((s || (w && w.state) || {}).overworld || {})[k]; return !!(o && o.flags && o.flags['relic_ring_' + k]); };
+  const ringsFound = (s) => Object.keys(RINGS).filter(k => hasRing(k, s)).length;
+  const TITLE = 'Warden of the Six Worlds', titled = (s) => { const o = ((s || (w && w.state) || {}).overworld || {}).selene; return !!(o && o.flags && o.flags.ending); };
+  const canMax = (sv, s) => (sv.canMax || CAN_MAX) + (hasRing('sorn', s) ? 6 : 0);
+  const hitsOf = (node, s) => NODES[node].hits - ((node === 'tree' || node === 'rock') && hasRing('cinder', s) ? 1 : 0);
   // Salvage sites: derelicts scattered through the wilderness. Loot is drawn from the
   // world's own economy (raw goods, native crops + seeds, crafted goods). Fixed sites
   // reset after SITE_RESET days (sv.gone, like nodes); daily crash EVENTS are stored in
@@ -402,7 +415,7 @@ const OVERWORLD = (() => {
     sv.tilled = Array.isArray(sv.tilled) ? sv.tilled.filter(i => Number.isInteger(i) && i >= 0 && i < MW * MH) : [];
     sv.tilled = Array.from(new Set(sv.tilled));
     for (const k of Object.keys(sv.crops)) { const c = sv.crops[k]; if (!isObj(c) || !SEEDS[c.sp] || !(+k >= 0 && +k < MW * MH)) delete sv.crops[k]; else { c.prog = +c.prog || 0; c.wet = c.wet ? 1 : 0; } }
-    sv.day = Math.max(1, sv.day | 0); if (sv.time >= DAY_END - 0.05) { sv.day++; sv.time = DAY_START; } else if (sv.time < DAY_START) sv.time = DAY_START; sv.canMax = sv.canMax === CAN_BIG ? CAN_BIG : CAN_MAX; sv.can = clamp(sv.can | 0, 0, sv.canMax);
+    sv.day = Math.max(1, sv.day | 0); if (sv.time >= DAY_END - 0.05) { sv.day++; sv.time = DAY_START; } else if (sv.time < DAY_START) sv.time = DAY_START; sv.canMax = sv.canMax === CAN_BIG ? CAN_BIG : CAN_MAX; sv.can = clamp(sv.can | 0, 0, canMax(sv, s));
     if (!['clear', 'rain', 'ash', 'sand', 'motes'].includes(sv.weather)) sv.weather = 'clear';
     sv.v = SAVE_V;
     return sv;
@@ -616,7 +629,7 @@ const OVERWORLD = (() => {
       }
       n++;
     }
-    // ── interior entrances: two caves (one sealed until the chain is done), the freighter, the old hall ──
+    // ── interior entrances: a cave, the freighter, the old hall, and the Warden vault, sealed until the chain is done ──
     const DNG = v => 'dng_' + D.set + '_' + v;
     for (const en of ENTRANCES) {
       for (let tries = 0; tries < 300; tries++) {
@@ -752,7 +765,6 @@ const OVERWORLD = (() => {
     const nearestOpen = (tx, ty) => { for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (walkable(world, tx + dx, ty + dy)) return [tx + dx, ty + dy]; return [tx, ty]; };
     for (const n of npcs) { n.def.spots = n.def.spots.map(sp => nearestOpen(sp[0], sp[1])); const s0 = n.def.spots[0]; n.x = (s0[0] + 0.5) * T; n.y = (s0[1] + 0.9) * T; }
     { const ps = nearestOpen(Math.floor(player.x / T), Math.floor(player.y / T)); player.x = (ps[0] + 0.5) * T; player.y = (ps[1] + 0.5) * T; }
-    openMap(world);
     return world;
   }
 
@@ -781,7 +793,8 @@ const OVERWORLD = (() => {
   const known = (world, tx, ty) => inMap(tx, ty) && !!world.seen[cellAt(world, tx, ty)];
   const explored = (world) => Math.floor(100 * world.seenN / world.seen.length);
   const coreHunt = (world) => (world.sv.quests['q_core_' + world.key] | 0) === 1 && !world.sv.flags['core_' + world.key];   // the job names the freighter, and the compass points at it
-  const foundOut = (world, e) => known(world, e.tx, e.ty) || !!world.sv.marks[e.id] || (e.id === 'door_wreck1' && coreHunt(world));
+  const foundOut = (world, e) => known(world, e.tx, e.ty) || !!world.sv.marks[e.id] || (e.id === 'door_wreck1' && coreHunt(world)) || (e.sealed && sealReady(world)) || (e.kind === 'relic' && hasRing('vesper', world.state));
+  const sealReady = (world) => questChain(world.def).every(q => (world.sv.quests[q] | 0) === 2);   // the job board is done: the vault may be opened
   const lostCrashes = (world) => (world.sv.events || []).filter(ev => !ev.found);
   // Where to look for a crash: a circle (tiles) with the wreck somewhere inside.
   const searchArea = (ev) => { let h = 7; for (const c of ev.id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return { x: ev.tx + h % 9 - 4, y: ev.ty + (h >> 5) % 9 - 4, r: 8 }; };
@@ -802,7 +815,8 @@ const OVERWORLD = (() => {
     const n = Math.ceil(world.seen.length / 4);
     if (typeof sv.seen === 'string' && sv.seen.length === n && /^[0-9a-f]+$/.test(sv.seen)) { for (let i = 0; i < world.seen.length; i++) if (parseInt(sv.seen[i >> 2], 16) >> (i & 3) & 1) { world.seen[i] = 1; world.seenN++; } return; }
     const rect = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y += CELL) for (let x = x0; x <= x1; x += CELL) see(world, x, y, CELL); };
-    rect(H[0], H[1], H[2] - 1, H[3] - 1);
+    const fresh = sv.day === 1 && !Object.keys(sv.gone).length; rect(H[0], H[1], H[2] - 1, H[3] - 1);
+    if (fresh && hasRing('selene', world.state)) for (let n = CELL; explored(world) < 20; n += CELL) rect(Math.max(0, H[0] - n), Math.max(0, H[1] - n), Math.min(MW, H[2] + n) - 1, Math.min(MH, H[3] + n) - 1);
     for (const pl of world.plots) if (sv.plots[pl.id]) rect(pl.r[0] - 2, pl.r[1] - 2, pl.r[2] + 2, pl.r[3] + 2);
     const been = [...Object.keys(sv.gone), ...Object.keys(sv.hits), ...Object.keys(sv.flags)];
     for (const id of been) { const m = /^[ns]_(\d+)_(\d+)$/.exec(id); if (m) see(world, +m[1], +m[2], SIGHT); }
@@ -884,7 +898,7 @@ const OVERWORLD = (() => {
   function moveBody(world, b, dx, dy) {
     const inside = !walkable(world, Math.floor(b.x / T), Math.floor(b.y / T));   // wedged in a solid tile → any move is an escape
     const tryAxis = (ax, ay) => {
-      const nx = b.x + ax, ny = b.y + ay;
+      const nx = b.x + ax, ny = b.y + ay; if (world.vault && vaultHit(world, nx, ny)) return false;
       if (inside) { b.x = nx; b.y = ny; return true; }
       const pts = [[nx - PR, ny - PR * 0.6], [nx + PR, ny - PR * 0.6], [nx - PR, ny], [nx + PR, ny]];
       for (const [px, py] of pts) if (!walkable(world, Math.floor(px / T), Math.floor(py / T))) return false;
@@ -1002,8 +1016,9 @@ const OVERWORLD = (() => {
     cave:  { name: 'Cave',             size: [34, 24], wallCol: 'rgba(22,15,10,0.8)',  tint: [12, 8, 16, 0.42],  plug: 'ore',    fill: [['ore', 0.11], ['crystal', 0.06]], shrine: true, chests: 3 },
     wreck: { name: 'Downed Freighter', size: [30, 22], tex: { floor: 'freighter_deck', wall: 'freighter_wall', top: 'freighter_wall_top' }, dark: ['rgba(8,14,26,0.72)', 120], tint: [8, 14, 26, 0.12],   plug: 'rubble', fill: [['rubble', 0.1]],                 shrine: false, chests: 2 },
     ruin:  { name: 'Old Hall',         size: [28, 20], wallCol: 'rgba(58,30,22,0.8)',  tint: [20, 10, 6, 0.4],   plug: 'rubble', fill: [['rubble', 0.09]],                shrine: true, chests: 2 },
+    vault: { name: 'Warden Vault', tint: [6, 6, 18, 0.45] },
   };
-  const ENTRANCES = [{ id: 'cave1', ikind: 'cave', art: 'cave_mouth', name: 'Cave' }, { id: 'wreck1', ikind: 'wreck', art: 'hatch', name: 'Downed Freighter' }, { id: 'ruin1', ikind: 'ruin', art: 'door', name: 'Old Hall' }, { id: 'cave2', ikind: 'cave', art: 'cave_mouth', name: 'Sealed Cave', sealed: true }];
+  const ENTRANCES = [{ id: 'cave1', ikind: 'cave', art: 'cave_mouth', name: 'Cave' }, { id: 'wreck1', ikind: 'wreck', art: 'hatch', name: 'Downed Freighter' }, { id: 'ruin1', ikind: 'ruin', art: 'door', name: 'Old Hall' }, { id: 'cave2', ikind: 'vault', art: 'cave_mouth', name: 'Warden Vault', sealed: true }];
   // ── lore packs ────────────────────────────────────────────────────────────
   // Every world scatters LORE_N glyph stones (kind 'relic', shrine art). Analyzing one
   // reveals the next entry of that world's pack in order, so the story assembles the
@@ -1068,7 +1083,13 @@ const OVERWORLD = (() => {
     openDialog(world, { name: 'Analysis · Glyph Stone ' + (n + 1) + '/' + pack.length, text: text + (!found && n === pack.length - 1 ? '\n\nYou have read every stone on ' + world.def.name + '.' : ''), choices: [['Close', null]] });
   }
   const LORE = { cave: ['Tool marks older than the town. Someone dug here for the glow-stones.', 'A tally scratched into the wall: thirty days, then nothing.', 'The deeper seams are richer. Bring a lantern next time — or trust these.'], ruin: ['The hall ledger: harvests, taxes, a mayor\'s seal. The town was bigger once.', 'A survey map of the old farms — the ones the town now sells as deeds.', 'Last entry: "The freighter is down past the ridge. Sending a party for the core." No one came back for it.'] };
+  function inside(parent, ent, def, o) {
+    const world = Object.assign({ key: parent.key, interior: def, ikind: ent.ikind, entrance: ent, parent, def: Object.assign({}, parent.def, { weather: { kind: 'none', p: 0, sub: '' }, tint: [[5, def.tint], [21, def.tint]], ambientDay: 'ow_hum', ambientNight: 'ow_hum' }), plan: { size: [MW, MH] }, sv: parent.sv, state: parent.state, npcs: [], flies: [], trails: [], plots: [], loot: parent.loot, solid: null, dlg: null, fade: 1, fadeDir: -1, fadeMsg: ent.name, launching: false, seedSel: parent.seedSel, dayT: 0, farm: parent.farm, wallCol: def.wallCol }, o);
+    rebuildSolid(world);
+    return world;
+  }
   function buildInterior(parent, ent) {
+    if (ent.ikind === 'vault') return buildVault(parent, ent);
     const D = parent.def, def = INTERIORS[ent.ikind], key = parent.key, sv = parent.sv;
     MW = def.size[0]; MH = def.size[1];
     const rnd = mulberry((D.seed || 1337) * 7 + ent.tx * 31 + ent.ty * 17);
@@ -1116,18 +1137,106 @@ const OVERWORLD = (() => {
       const roll = rnd(); let acc = 0;
       for (const [nk, p_] of def.fill) { acc += p_; if (roll < acc) { add(spot(x, y, { id: 'i_' + ent.id + '_' + x + '_' + y, kind: 'node', node: nk, key: nk === 'crystal' ? DNG('crystal') : NODE(pick(D.rocks)), h: nk === 'crystal' ? 40 : 44, name: nk === 'crystal' ? 'Crystal' : nk === 'ore' ? 'Ore' : 'Rubble', solid: true })); taken.add(idx(x, y)); break; } }
     }
-    const world = { key, interior: def, ikind: ent.ikind, entrance: ent, parent, def: Object.assign({}, D, { weather: { kind: 'none', p: 0, sub: '' }, tint: [[5, def.tint], [21, def.tint]], ambientDay: 'ow_hum', ambientNight: 'ow_hum' }), plan: { size: [MW, MH] }, sv, ground, reserved, farmable, E, npcs: [], flies: [], player, trails: [], plots: [], loot: parent.loot, solid: null, byId, dlg: null, fade: 1, fadeDir: -1, fadeMsg: ent.name, launching: false, seedSel: parent.seedSel, dayT: 0, farm: parent.farm, grove: [ex, ey], wallCol: def.wallCol, rooms };
-    rebuildSolid(world);
-    return world;
+    return inside(parent, ent, def, { ground, reserved, farmable, E, player, byId, grove: [ex, ey], rooms });
   }
-  function switchWorld(next) { landWork(w); dropCast(); w = next; MW = next.plan.size[0]; MH = next.plan.size[1]; chunks = null; pats = {}; parts = []; floats = []; hitFx = {}; tapMark = null; ptr = null; next.staticSorted = null; next.dlg = null; cam.x = next.player.x; cam.y = next.player.y - 20; cam.shake = 0; }
+  // The Warden vault: one hall, the same on every world, drawn by landmark_rig.js. A ring of stones turns round the plinth;
+  // its gap is the only way in, and stones that meet the hero carry him along. world.vault: x, y the middle of the hall,
+  // turn the ring's angle, pics its pictures, end the seconds since Selene's panel began to light (null: not playing).
+  const SY = Math.sin(27 * Math.PI / 180), RING_TURN = 0.22;   // the rig's camera squash; radians a second
+  function buildVault(parent, ent) {
+    MW = 17; MH = 24; const key = parent.key, x0 = 3, y0 = 8, O = { x: 8.5 * T, y: 12 * T }, ground = new Uint8Array(MW * MH).fill(G.WALL);
+    for (let y = y0; y < y0 + 8; y++) for (let x = x0; x < x0 + 11; x++) ground[idx(x, y)] = G.PATH;
+    const player = { kind: 'player', x: O.x, y: O.y + 140, vx: 0, vy: 0, dir: 'n', heading: -Math.PI / 2, headTo: -Math.PI / 2, speed: 0, gait: 0, path: null, act: null, swing: null };
+    const exit = { id: 'exit', kind: 'door', exit: true, name: 'Way out', x: O.x, y: O.y + 194, tx: 8, ty: y0 + 8, w: 84, h: 40 };
+    const ring = { id: 'ring', kind: 'ring', name: LandmarkRig.RELIC[key].name, x: O.x, y: O.y, tx: 8, ty: 12, w: 60, h: 92 };
+    return inside(parent, ent, INTERIORS.vault, { ground, reserved: new Uint8Array(MW * MH), farmable: new Uint8Array(MW * MH), E: [player, exit, ring], player, byId: { exit, ring }, grove: [8, 12], rooms: [], vault: { x: O.x, y: O.y, turn: 0, pics: null, end: null } });
+  }
+  // Walls, plinth, corner lamps and the turning stones, for a foot at (x, y).
+  function vaultHit(world, x, y) {
+    const dx = x - world.vault.x, dy = y - world.vault.y;
+    return Math.abs(dx) > 242 || dy < (world.key === 'selene' ? -144 : -176) || dy > 172 || LandmarkRig.ringHit(world.vault.turn, dx, dy) || Math.hypot(dx, dy / SY) < 40 || [-127, 170].some(b => Math.hypot(Math.abs(dx) - 235, (dy - b) * 1.5) < 24);
+  }
+  const atPlinth = (world, x, y) => Math.hypot(x - world.vault.x, (y - world.vault.y) / SY) < 141;   // inside the ring of stones
+  const ENDING = 4.2;   // s of light before the story takes over
+  function tickVault(dt) {
+    const v = w.vault, p = w.player, d = dt * RING_TURN; v.turn += d;
+    if (LandmarkRig.ringHit(v.turn, p.x - v.x, p.y - v.y)) { const x = p.x - v.x, z = (p.y - v.y) / SY, a = d + 0.001, c = Math.cos(a), n = Math.sin(a); p.x = v.x + x * c + z * n; p.y = v.y + (z * c - x * n) * SY; }
+    if (w.key !== 'selene' || w.dlg || w.fadeDir || titled()) return;
+    if (v.end == null) { if (ringsFound() < 6) return; v.end = 0; p.path = p.act = null; ptr = null; }
+    const t0 = v.end, past = t => t0 < t && v.end >= t; v.end += dt;
+    for (let i = 0; i < 6; i++) if (past(0.3 + i * 0.35)) sfx('ow_pick');
+    if (past(2.6)) { cam.shake = 5; sfx('ow_quest'); burst(v.x, v.y - 230, '#9fe8ff', 30); }
+    if (past(ENDING)) {
+      const world = w, done = () => { world.sv.flags.ending = 1; world.vault.end = null; world.card = { text: TITLE, sub: 'The title is yours on every world.', t: 3.2, at: 0.68 }; sfx('ow_quest'); autosave(); };
+      paintEnding(); if (typeof GAME === 'undefined' || !GAME.vnStart || !GAME.vnStart('warden_01', done)) done();
+    }
+  }
+  // The story's plate: the six rings in their circle, drawn by the rig.
+  function paintEnding() {
+    const S = 1200, plates = typeof document !== 'undefined' && rigged() && Object.keys(RINGS).map(k => LandmarkRig.relic(k, 2, 180)); if (!plates || !plates.every(Boolean)) return;
+    const cv = document.createElement('canvas'), g = cv.getContext('2d'), rnd = mulberry(6), C = S / 2; cv.width = cv.height = S;
+    const bg = g.createRadialGradient(C, C, 40, C, C, S * 0.7); bg.addColorStop(0, '#2b4a72'); bg.addColorStop(0.35, '#13213c'); bg.addColorStop(1, '#05070f'); g.fillStyle = bg; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 420; i++) { g.fillStyle = 'rgba(220,235,255,' + (0.15 + rnd() * 0.6) + ')'; g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 1.6, 1 + rnd() * 1.6); }
+    g.lineCap = 'round'; for (const [wd, a] of [[22, 0.12], [10, 0.3], [3, 1]]) { g.strokeStyle = 'rgba(190,230,255,' + a + ')'; g.lineWidth = wd; g.beginPath(); g.arc(C, C, 110, -Math.PI / 2 + 0.38, Math.PI * 1.5 - 0.38); g.stroke(); }
+    plates.forEach((q, i) => { const a = -Math.PI / 2 + (i + 0.5) / 6 * Math.PI * 2, x = C + Math.cos(a) * 275, y = C + Math.sin(a) * 275; g.globalCompositeOperation = 'source-over'; q.draw(g, x, y); g.globalCompositeOperation = 'lighter'; q.drawGlow(g, x, y); });
+    VN_ASSETS.warden_rings.src = cv.toDataURL('image/jpeg', 0.9);
+  }
+  function openRing(world, s) {
+    const k = world.key, got = hasRing(k, s), R = RINGS[k];
+    openDialog(world, { name: LandmarkRig.RELIC[k].name, ring: k, text: '"' + R.quote + '"\n\n' + R.gives + '\nWorks on every world.', choices: got ? [['Close', null]] : [['Take it', () => {
+      world.sv.flags['relic_ring_' + k] = 1; world.player.carry = { t: CARRY }; burst(world.vault.x, world.vault.y - 50, '#ffd24a', 24); sfx('ow_quest'); autosave();
+      const n = ringsFound(s); if (n < 6 || k !== 'selene') say(LandmarkRig.RELIC[k].name + ' is yours. ' + (n < 6 ? n + ' of 6 rings found.' : 'All six rings found: take them to the panel in the vault on Selene.'), '#ffd24a', 4);
+    }], ['Leave it', null]] });
+  }
+  // Six dots and a count: on the ring's card and on top of the journal's Lore tab. `also`: a ring to count as found.
+  function drawRings(g, x, y, wd, also) {
+    const on = k => k === also || hasRing(k), ks = Object.keys(RINGS); g.textAlign = 'left';
+    ks.forEach((k, i) => { const cx = x + 6 + (i % 3) * (wd - 40) / 3, cy = y + 10 + ((i / 3) | 0) * 21; g.beginPath(); g.arc(cx, cy, 5, 0, Math.PI * 2); g.lineWidth = 1.5; g.strokeStyle = on(k) ? '#ffd24a' : '#7a8494'; g.stroke(); if (on(k)) { g.fillStyle = '#ffd24a'; g.fill(); } g.font = '13px sans-serif'; g.fillStyle = on(k) ? '#f0eadb' : '#9aa7b8'; g.fillText(WORLD_DEFS[k].name, cx + 12, cy + 4.5); });
+    g.textAlign = 'right'; g.font = 'bold 13px sans-serif'; g.fillStyle = '#ffd98a'; g.fillText(ks.filter(on).length + '/6', x + wd, y + 35.5); g.textAlign = 'left';
+  }
+  // What stands in the hall this frame, for the sorted draw list. Found rings sit in the wall; Selene's wall has the panel.
+  function vaultPieces() {
+    const v = w.vault, h = v.pics, R = LandmarkRig.ROOM, out = [], add = (pic, x, y, sort) => { if (pic) out.push({ kind: 'piece', pic, veil: 1, at: [v.x + x, v.y + y], x: v.x + x, y: v.y + (sort == null ? y : sort) }); };
+    if (!h || !h.floor) return [{ kind: 'piece', plain: true, x: v.x, y: v.y - 9e3 }];   // no WebGL
+    const sel = w.key === 'selene', slab = sel ? R.panel : R.wall, lit = sel && (titled() || v.end > 2.6);
+    add(h.floor, 0, 0, -9e3); add(h.wall, R.wall.x, R.wall.y, -8e3); if (sel) add(lit ? h.panel_lit : h.panel, slab.x, slab.y, -7e3);
+    LandmarkRig.SETS.forEach((k, i) => { const q = (sel ? R.sockets : R.niches)[i]; if (hasRing(k) && (!sel || titled() || v.end > 0.3 + i * 0.35)) add(h.small[i], slab.x + q.x, slab.y + q.y, -6e3); });
+    add(h.plinth, 0, 0); if (!hasRing(w.key)) add(h.own, R.relic.x, R.relic.y + Math.sin(w.dayT * 2) * 2, 0.1);
+    for (const b of LandmarkRig.ringBlocks(w.key, picScale(), v.turn)) add(b, b.x, b.y);
+    return out;
+  }
+  function drawPlainVault(g) {
+    const v = w.vault, col = groundCol(w.def, G.ROAD); g.save(); g.translate(v.x, v.y); g.fillStyle = '#3a3d46'; g.fillRect(-264, -192, 528, 384); g.fillStyle = '#565a66'; g.fillRect(-264, -292, 528, 100); g.fillRect(-264, 178, 222, 14); g.fillRect(42, 178, 222, 14);
+    LandmarkRig.SETS.forEach((k, i) => { g.lineWidth = 5; g.strokeStyle = hasRing(k) ? '#ffd24a' : '#2b2e36'; g.beginPath(); g.arc((i - 2.5) * 80, -242, 20, 0, Math.PI * 2); g.stroke(); });
+    g.save(); g.scale(1, SY); g.lineWidth = 42; g.strokeStyle = col; g.beginPath(); g.arc(0, 0, 172, Math.PI / 2 - v.turn + Math.PI / 8, Math.PI / 2 - v.turn - Math.PI / 8 + Math.PI * 2); g.stroke(); g.fillStyle = '#8a8f9c'; g.beginPath(); g.arc(0, 0, 36, 0, Math.PI * 2); g.fill(); g.restore();
+    if (!hasRing(w.key)) { g.lineWidth = 5; g.strokeStyle = '#ffd24a'; g.beginPath(); g.arc(0, -26, 16, -1.1, Math.PI + 1.1); g.stroke(); } g.restore();
+  }
+  function vaultJobs(world) {
+    const k = world.key, h = world.vault.pics = { small: [] }, sets = LandmarkRig.SETS;
+    return [q => { h.big = LandmarkRig.relic(k, q, 150); }, q => { h.own = LandmarkRig.relic(k, q); }, ...sets.map((n, i) => q => { h.small[i] = LandmarkRig.relic(n, q, 34); }), ...LandmarkRig.vaultParts(k).map(id => q => { h[id.slice(k.length + 7)] = LandmarkRig.picture(id, q); })];
+  }
+  // ── the door outside ──
+  // Opens once the job board is done, in a scene (world.scene: when it began); a tap skips it.
+  function openSeal(world, s, e) {
+    world.sv.flags.vault_open = 1; autosave();
+    world.scene = { e, s, t: 0 }; world.player.path = world.player.act = null; ptr = null; sfx('ow_mine'); world.tip = { text: 'Tap to skip', t: LandmarkRig.DOOR.seconds };
+  }
+  function tickScene(dt) {
+    const q = w.scene, t0 = q.t, past = t => t0 < t && q.t >= t; q.t += dt;
+    if ([0.3, 0.6, 0.9, 1.2].some(past)) sfx('ow_mine'); if (past(1.45)) sfx('ow_quest'); if (past(2.5)) { cam.shake = 6; sfx('ow_fall'); }
+    if (!q.e.pic || q.t >= LandmarkRig.DOOR.seconds) endScene();
+  }
+  function endScene() { const q = w.scene; w.scene = w.tip = null; askIn(w, q.s, q.e); }
+  const askIn = (world, s, e) => openDialog(world, { name: e.name, text: { cave: 'Cold air breathes out of the dark. Go in?', wreck: 'The hatch hangs open; emergency lights flicker inside. Board her?', ruin: 'The door gives. Dust, and something glowing further in. Go in?', vault: 'The stones stand open. Inside, something heavy is turning, slowly. Go in?' }[e.ikind], choices: [['Enter', () => enterInterior(world, s, e)], ['Stay', null]] });
+
+  function switchWorld(next) { landWork(w); dropCast(); w = next; MW = next.plan.size[0]; MH = next.plan.size[1]; chunks = null; pats = {}; parts = []; floats = []; hitFx = {}; tapMark = null; ptr = null; next.staticSorted = null; next.dlg = null; cam.x = next.player.x; cam.y = (next.vault ? next.vault.y - 30 : next.player.y) - 20; cam.shake = 0; }
   function enterInterior(world, s, ent) {
     world.fade = 0; world.fadeDir = 1; world.fadeMsg = ent.name;
-    world.afterFade = () => { const inner = buildInterior(world, ent); world.fadeDir = 0; world.fade = 0; switchWorld(inner); inner.fade = 1; inner.fadeDir = -1; say(ent.ikind === 'cave' ? 'Dark in here. Follow the lanterns; mine through the seams.' : ent.ikind === 'wreck' ? 'Emergency lights only. Clear the debris and search the holds.' : 'Dust and old records. Mind the rubble.', '#cfd8ff', 3.5); };
+    world.afterFade = () => { const inner = buildInterior(world, ent); world.fadeDir = 0; world.fade = 0; switchWorld(inner); inner.fade = 1; inner.fadeDir = -1; if (inner.vault) buildPics(inner, vaultJobs); say(inner.vault ? (inner.key === 'selene' && !titled(s) && ringsFound(s) < 6 ? 'Six sockets in the panel. Rings found: ' + ringsFound(s) + ' of 6.' : 'The gap in the ring is the way in.') : ent.ikind === 'cave' ? 'Dark in here. Follow the lanterns; mine through the seams.' : ent.ikind === 'wreck' ? 'Emergency lights only. Clear the debris and search the holds.' : 'Dust and old records. Mind the rubble.', '#cfd8ff', 3.5); };
   }
   function leaveInterior(world) {
     world.fade = 0; world.fadeDir = 1; world.fadeMsg = 'Back outside';
-    world.afterFade = () => { const par = world.parent; switchWorld(par); par.fade = 1; par.fadeDir = -1; };
+    world.afterFade = () => { const par = world.parent; switchWorld(par); if (world.vault) buildPics(par, surfaceJobs); par.fade = 1; par.fadeDir = -1; };
   }
   // Standing: how many working farms you hold (starter plot + repaired homesteads).
   // Townsfolk greet by rank, the Guild sharpens its prices, and at the top rank the
@@ -1323,13 +1432,14 @@ const OVERWORLD = (() => {
     if (a.type === 'harvest') {
       const c = sv.crops[a.i]; if (!c) return; delete sv.crops[a.i];
       const n = 1 + (c.wet ? 1 : 0) + (Math.random() < 0.3 ? 1 : 0);
-      inv(sv, c.sp, n); sv.stats.harvest = (sv.stats.harvest | 0) + n; floatText(a.x, a.y, '+' + n + ' ' + SEEDS[c.sp].name, '#ffd24a'); burst(a.x, a.y, '#ffd24a', 10); sfx('ow_harvest'); return;
+      inv(sv, c.sp, n); sv.stats.harvest = (sv.stats.harvest | 0) + n; const seed = hasRing('mira', s) && Math.random() < 0.25; if (seed) s.seedBag[c.sp] = (s.seedBag[c.sp] | 0) + 1;
+      floatText(a.x, a.y, '+' + n + ' ' + SEEDS[c.sp].name + (seed ? ' +1 seed' : ''), '#ffd24a'); burst(a.x, a.y, '#ffd24a', 10); sfx('ow_harvest'); return;
     }
-    if (a.type === 'refill') { sv.can = canMax(sv); floatText(p.x, p.y, 'Can filled', '#9fd0ff'); burst(a.x, a.y, '#6fb7ff', 6); sfx('ow_water'); return; }
+    if (a.type === 'refill') { sv.can = canMax(sv, s); floatText(p.x, p.y, 'Can filled', '#9fd0ff'); burst(a.x, a.y, '#6fb7ff', 6); sfx('ow_water'); return; }
     if (a.type === 'node') {
       const e = a.ent, nd = NODES[e.node];
       sv.hits = sv.hits || {};
-      const left = (sv.hits[e.id] == null ? nd.hits : sv.hits[e.id]) - 1;
+      const left = (sv.hits[e.id] == null ? hitsOf(e.node, s) : sv.hits[e.id]) - 1;
       hitFx[e.id] = 0.3; cam.shake = e.node === 'berry' ? 1 : 3;
       sfx(MINEY[e.node] ? 'ow_mine' : e.node === 'berry' ? 'ow_pick' : 'ow_chop');
       burst(e.x, e.y - 10, e.node === 'crystal' ? '#9fe8ff' : MINEY[e.node] ? '#c8c8d0' : e.node === 'berry' ? '#7a4cff' : '#a86a3a', 6);
@@ -1373,6 +1483,7 @@ const OVERWORLD = (() => {
       openDialog(world, { name: 'Records', text: text + hint, choices: [['Close', null]] }); return;
     }
     if (a.type === 'relic') { analyzeRelic(world, s, a.ent); return; }
+    if (a.type === 'ring') { openRing(world, s); return; }
     if (a.type === 'landmark') {
       const e = a.ent; let text = e.lm.about;
       if (sv.flags[e.id] !== 2) {
@@ -1397,8 +1508,9 @@ const OVERWORLD = (() => {
       else if (e.use === 'cantina') openDialog(world, { name: e.name, text: 'The stew is on and the room is warm. ' + world.def.folk[5].name + ' nods from the corner table.', choices: [['Eat (5◈)', () => { if (s.credits >= 5) { s.credits -= 5; say('Warm and full. Walk speed up for the day.', '#ffd98a'); sv.flags.fed = sv.day; } else say('Not enough credits.', '#ff9a3c'); }], ['Leave', null]] });
       else if (e.kind === 'door' && e.exit) leaveInterior(world);
       else if (e.kind === 'door') {
-        if (e.sealed && !questChain(world.def).every(q => (sv.quests[q] | 0) === 2)) openDialog(world, { name: e.name, text: 'Rockfall seals the mouth. Tool marks around it — the town knows this place. Finish the job board and someone may open it for you.', choices: [['Close', null]] });
-        else openDialog(world, { name: e.name, text: e.ikind === 'cave' ? 'Cold air breathes out of the dark. Go in?' : e.ikind === 'wreck' ? 'The hatch hangs open; emergency lights flicker inside. Board her?' : 'The door gives. Dust, and something glowing further in. Go in?', choices: [['Enter', () => enterInterior(world, s, e)], ['Stay', null]] });
+        if (e.sealed && !sealReady(world)) openDialog(world, { name: e.name, text: 'A round stone door, shut tight. A ring is cut into it, and the ring has a gap. The town knows this place: finish the job board and it will open for you.', choices: [['Close', null]] });
+        else if (e.sealed && !sv.flags.vault_open) openSeal(world, s, e);
+        else askIn(world, s, e);
       }
       else if (e.kind === 'sign' && e.plot) openPlotDialog(world, s, e.plot);
       else if (e.kind === 'sign') openDialog(world, { name: 'Signpost', text: e.text, choices: [['Close', null]] });
@@ -1439,7 +1551,7 @@ const OVERWORLD = (() => {
     if (q && st === 0 && questOpen(world, def.quest)) { lines(q.intro, () => openDialog(world, { name: def.name, npc, text: 'Take the job?', choices: [['Accept', () => { sv.quests[def.quest] = 1; sfx('ow_quest'); say('Quest accepted: ' + Object.keys(q.need).map(k => q.need[k] + ' ' + GD(k).name.toLowerCase()).join(', '), '#ffd98a', 3); }], ['Later', null]] })); return; }
     if (q && st === 1) {
       const has = Object.keys(q.need).every(k => (sv.inv[k] | 0) >= q.need[k]);
-      if (has) { const rw = Math.round(q.reward * (def.slot === 3 && friendLvl(sv, def.id) >= 2 ? 1.5 : 1)); for (const k of Object.keys(q.need)) inv(sv, k, -q.need[k]); sv.quests[def.quest] = 2; s.credits = (s.credits | 0) + rw; sv.stats.earned = (sv.stats.earned | 0) + rw; lines(q.done, null); floatText(npc.x, npc.y - 30, '+' + rw + '◈', '#ffd24a'); sfx('ow_quest'); return; }
+      if (has) { const rw = Math.round(q.reward * (def.slot === 3 && friendLvl(sv, def.id) >= 2 ? 1.5 : 1)); for (const k of Object.keys(q.need)) inv(sv, k, -q.need[k]); sv.quests[def.quest] = 2; s.credits = (s.credits | 0) + rw; sv.stats.earned = (sv.stats.earned | 0) + rw; lines(q.done, null); floatText(npc.x, npc.y - 30, '+' + rw + '◈', '#ffd24a'); sfx('ow_quest'); if (sealReady(world)) say('Every job is done. A sealed door out there has begun to hum: it is on your map.', '#ffd24a', 5); return; }
       lines(q.remind, null); return;
     }
     sv.chat = sv.chat || {}; const ci = (sv.chat[def.id] | 0); sv.chat[def.id] = ci + 1;
@@ -1465,7 +1577,7 @@ const OVERWORLD = (() => {
     if (tab === 'buy') {
       const buy = (o) => rows.push(Object.assign(o, { acts: [[o.mode, (o.mode === 'item' ? '' : 'Buy ') + o.price + '◈', 82, (s.credits | 0) >= o.price ? GREEN : DIM]] }));
       for (const k of world.def.crops) buy({ k, label: SEEDS[k].em + ' ' + SEEDS[k].name + ' seed', sub: 'have ' + (s.seedBag[k] | 0) + ' · ' + SEEDS[k].days + ' days', price: Math.max(1, Math.round(SEEDS[k].cost * disc)), mode: 'buy' });
-      if (canMax(sv) < CAN_BIG) buy({ k: 'can', label: '💧 Bigger watering can', sub: 'holds ' + CAN_BIG, price: CAN_UP_COST, mode: 'item' });
+      if (sv.canMax < CAN_BIG) buy({ k: 'can', label: '💧 Bigger watering can', sub: 'holds ' + (canMax(sv, s) - sv.canMax + CAN_BIG), price: CAN_UP_COST, mode: 'item' });
     } else {
       for (const k of cargoKeys()) for (const src of ['hold', 'bag']) {
         const have = src === 'hold' ? held(s, k) : sv.inv[k] | 0, id = src + ':' + k; if (have <= 0 && !(keep && keep.has(id))) continue;   // sold out: the row stays, so the next tap cannot hit another one
@@ -1522,7 +1634,7 @@ const OVERWORLD = (() => {
     }
     if ((s.credits | 0) < row.price) return no('Not enough credits.');
     s.credits -= row.price;
-    if (mode === 'item') { sv.canMax = CAN_BIG; sv.can = CAN_BIG; say('Bigger can. Holds ' + CAN_BIG + '.', '#9fd0ff'); }
+    if (mode === 'item') { sv.canMax = CAN_BIG; sv.can = canMax(sv, s); say('Bigger can. Holds ' + sv.can + '.', '#9fd0ff'); }
     else s.seedBag[row.k] = (s.seedBag[row.k] | 0) + 1;
     sfx('ow_coin'); back();
   }
@@ -1535,7 +1647,7 @@ const OVERWORLD = (() => {
     let best = null, bd = 1.05;
     for (const e of world.E) {
       if (e.kind === 'deco' || e.kind === 'player' || isGone(world, e)) continue;
-      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || (e.kind === 'bldg' && e.use))) continue;
+      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || e.kind === 'ring' || (e.kind === 'bldg' && e.use))) continue;
       const b = spriteBox(e);
       const nd = Math.hypot((wx - (b.x0 + b.x1) / 2) / (b.w / 2), (wy - (b.y0 + b.y1) / 2) / (b.h / 2));
       if (nd < bd) { bd = nd; best = e; }
@@ -1553,6 +1665,7 @@ const OVERWORLD = (() => {
       if (e.kind === 'site') return { type: 'salvage', ent: e, x: e.x, y: e.y, goal, range: T * (1.2 + SITES[e.site].fw * 0.6) };
       if (e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic') return { type: e.kind, ent: e, x: e.x, y: e.y, goal, range: T * 1.6 };
       if (e.kind === 'landmark') return { type: 'landmark', ent: e, x: e.x, y: e.y, goal, range: T * 1.6 };
+      if (e.kind === 'ring') return { type: 'ring', ent: e, x: e.x, y: e.y, goal, range: 60 };
       if (e.kind === 'door') return { type: 'use', ent: e, x: e.x, y: e.y, goal, range: T * 2.2 };
       if (e.kind === 'well') return { type: 'refill', ent: e, x: e.x, y: e.y, goal, range: T * 1.6 };
       return { type: 'use', ent: e, x: e.x, y: e.y, goal, range: T * (e.kind === 'ship' ? 2.6 : 1.7) };
@@ -1584,12 +1697,12 @@ const OVERWORLD = (() => {
     const p = world.player; let best = null, bd = 1e9;
     for (const e of world.E) {
       if (e.kind === 'deco' || e.kind === 'player' || isGone(world, e)) continue;
-      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || (e.kind === 'bldg' && e.use))) continue;
+      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || e.kind === 'ring' || (e.kind === 'bldg' && e.use))) continue;
       const ax = e.kind === 'bldg' ? e.x : e.x, ay = e.kind === 'bldg' ? e.y + T : e.y;
       const d = Math.hypot(p.x - ax, p.y - ay) - (e.kind === 'ship' ? T : 0);
       if (d < bd) { bd = d; best = e; }
     }
-    return bd < T * 1.7 ? best : null;
+    return bd < T * 1.7 && !(best.kind === 'ring' && !atPlinth(world, p.x, p.y)) ? best : null;
   }
 
   // ── chunks (baked ground) ────────────────────────────────────────────────
@@ -1787,10 +1900,21 @@ const OVERWORLD = (() => {
   const poseNPC = (n) => poseFigure(n, n.look, HERO_H, n.heading, talksTo(n) ? 'talk' : null);
   // Sculpting a world's people takes about a second in all, so it runs a slice per frame: the landing fade waits
   // for it (HOLD_FADE seconds at most), then whoever is left keeps a sprite until their turn. Nearest people first.
-  const HOLD_FADE = 2.5;
+  const HOLD_FADE = 2.5, picScale = () => document.getElementById('game').width / CONFIG.W;
+  // The pictures of what we leave go before the next ones are built, one job a tick, last job first.
+  function buildPics(world, jobs) {
+    if (!rigged()) return;
+    BldgRig.forget(); for (const e of (world.parent || world).E) e.pic = null;
+    world.models = jobs(world); world.sculpt = true; world.held = 0;
+  }
+  function surfaceJobs(world) {
+    const put = (e, pic) => { e.veil = 1; e.pic = pic; }, door = world.byId.door_cave2;
+    const seal = door ? [q => { const d = LandmarkRig.door(world.key, q); put(door, d && Object.assign(d, { fw: 3, fh: 1, left: 1, smoke: [] })); }, ...LandmarkRig.doorParts(world.key).map(id => q => LandmarkRig.picture(id, q))] : [];
+    return [...world.E.filter(e => e.model).map(e => q => put(e, (e.lm ? LandmarkRig : BldgRig).picture(e.model, q))), ...seal];
+  }
   function sculptCast() {
     if (w.models.length) {   // one building picture per tick: 20 to 110 ms each, so they come first, in the dark
-      const e = w.models.pop(); e.veil = 1; e.pic = (e.lm ? LandmarkRig : BldgRig).picture(e.model, document.getElementById('game').width / CONFIG.W);
+      w.models.pop()(picScale());
       if (!w.models.length) BldgRig.release();
       return;
     }
@@ -1801,7 +1925,7 @@ const OVERWORLD = (() => {
   // Buildings with a `model` are pictures from bldg_rig.js, anchored on the front edge of the door tile; the
   // sprite is the fallback. Their lit windows go on a layer of their own, painted in the same order as the
   // scene, so whatever stands in front rubs the light out.
-  const drawModel = (g, e, layer = 'draw') => { const a = g.globalAlpha; g.globalAlpha = a * e.veil; e.pic[layer](g, (e.tx + 0.5) * T, (e.ty + 1) * T, w.dayT); g.globalAlpha = a; };
+  const drawModel = (g, e, layer = 'draw') => { const a = g.globalAlpha; g.globalAlpha = a * e.veil; const [x, y] = e.at || [(e.tx + 0.5) * T, (e.ty + 1) * T]; e.pic[layer](g, x, y, e.sealed ? (!w.sv.flags.vault_open ? 0 : w.scene ? w.scene.t : Infinity) : w.dayT); g.globalAlpha = a; };
   // These are tall enough to hide the hero: one he stands behind turns see-through.
   function veilModels(dt) {
     const p = w.player;
@@ -1813,7 +1937,7 @@ const OVERWORLD = (() => {
     const cv = g.canvas, L = lamps = lamps || document.createElement('canvas').getContext('2d'), k = cv.width / CONFIG.W;
     if (L.canvas.width !== cv.width || L.canvas.height !== cv.height) { L.canvas.width = cv.width; L.canvas.height = cv.height; }
     L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, cv.width, cv.height); L.setTransform(k * cam.z, 0, 0, k * cam.z, w.view[0] * k, w.view[1] * k);
-    const over = (e) => lit.some(b => { const q = b.pic.box, x = (b.tx + 0.5) * T + q.x, y = (b.ty + 1) * T + q.y; return e.x > x - 60 && e.x < x + q.w + 60 && e.y > y && e.y - 170 < y + q.h; });
+    const over = (e) => w.vault || lit.some(b => { const q = b.pic.box, x = (b.tx + 0.5) * T + q.x, y = (b.ty + 1) * T + q.y; return e.x > x - 60 && e.x < x + q.w + 60 && e.y > y && e.y - 170 < y + q.h; });
     for (const e of list.slice(list.indexOf(lit[0]))) {
       if (!over(e)) continue;
       L.globalCompositeOperation = 'destination-out'; paintEntity(L, e, now);
@@ -1865,6 +1989,8 @@ const OVERWORLD = (() => {
     if (e.kind === 'ship') { drawShip(g, e); return; }
     if (e.kind === 'npc') { drawNPC(g, e); return; }
     if (e.pic) { drawModel(g, e); return; }
+    if (e.plain) { drawPlainVault(g); return; }
+    if (e.kind === 'ring' || (w.vault && e.kind === 'door')) return;   // drawn with the hall
     if (e.kind === 'fencev') { drawFenceV(g, e); return; }
     if (e.flat) { const im = art(e.key); if (im) g.drawImage(im, e.x - T / 2, e.y, T, T); return; }   // lies on the floor
     // wind: trees, bushes and reeds sway about their base
@@ -1881,13 +2007,13 @@ const OVERWORLD = (() => {
     const W = CONFIG.W, H = CONFIG.H, sv = w.sv, p = w.player, z = cam.z;
     ensureChunks(w);
     g.save();
-    g.fillStyle = groundCol(w.def, w.interior ? G.WALL : G.GRASS); g.fillRect(0, 0, W, H);
+    g.fillStyle = w.vault ? '#08080d' : groundCol(w.def, w.interior ? G.WALL : G.GRASS); g.fillRect(0, 0, W, H);
     // pixel-snap the camera so chunk edges never land on a half pixel (bilinear seams)
     const shk = cam.shake > 0 ? cam.shake : 0, sx_ = shk ? (Math.random() - 0.5) * shk * 2 : 0, sy_ = shk ? (Math.random() - 0.5) * shk * 2 : 0;
     w.view = [Math.round(W / 2 - cam.x * z + sx_), Math.round(H / 2 - cam.y * z + sy_)]; g.translate(...w.view); g.scale(z, z);
     const vx0 = cam.x - W / 2 / z, vy0 = cam.y - H / 2 / z, vx1 = cam.x + W / 2 / z, vy1 = cam.y + H / 2 / z;
     // pass 1: ground chunks
-    for (const c of chunks) {
+    if (!w.vault) for (const c of chunks) {
       const x = c.tx0 * T, y = c.ty0 * T;
       if (x > vx1 || y > vy1 || x + CS * T < vx0 || y + CS * T < vy0) continue;
       chunkCanvas(c); c.used = w.dayT;
@@ -1929,6 +2055,7 @@ const OVERWORLD = (() => {
     for (const e of w.E) if (e.kind === 'npc' || e.kind === 'player') { if (e.y < vy0 - 160 || e.y > vy1 + 40 || e.x < vx0 - 120 || e.x > vx1 + 120) continue; dyn.push(e); }
     for (const k in sv.crops) { const i = +k, tx = i % MW, ty = (i / MW) | 0; const cy = (ty + 0.92) * T; if (cy < vy0 || cy > vy1 + 40) continue; dyn.push({ kind: 'crop', x: (tx + 0.5) * T, y: cy, c: sv.crops[k] }); }
     for (const f of w.flies) dyn.push({ kind: 'fly', x: f.x + f.ox, y: f.y + f.oy, f });
+    if (w.vault) dyn.push(...vaultPieces());
     dyn.sort((a, b) => a.y - b.y);
     if (rigged()) CharRig.render(dyn.map(e => e.kind === 'player' ? CharRig.ready(CharRig.LOOKS.hero) && poseHero(p) : e.kind === 'npc' && CharRig.ready(e.look) && poseNPC(e)), g.getTransform().a);
     const list = []; let di = 0;
@@ -1966,11 +2093,11 @@ const OVERWORLD = (() => {
     if (WX) { g.fillStyle = WX; g.fillRect(0, 0, W, H); }
     if (tint[3] > 0.005) { g.fillStyle = 'rgba(' + tint[0] + ',' + tint[1] + ',' + tint[2] + ',' + tint[3] + ')'; g.fillRect(0, 0, W, H); }
     if (sv.weather !== 'clear' && !w.interior) drawWeather(g, W, H, sv.weather);
-    if (w.interior) drawDarkness(g, W, H, z);
+    if (w.interior && !w.vault) drawDarkness(g, W, H, z);
     // vignette
     if (!w._vig || w._vig.W !== W || w._vig.H !== H) { const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.78); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)'); w._vig = { W, H, vg }; }
     g.fillStyle = w._vig.vg; g.fillRect(0, 0, W, H);
-    const na = w.interior ? 0 : nightAlpha(sv.time);
+    const na = w.vault ? 0.62 : w.interior ? 0 : nightAlpha(sv.time);
     if (na > 0.01) drawLamps(g, list, now, na);
     if (na > 0.2) {
       g.save(); g.globalCompositeOperation = 'lighter'; g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-cam.x, -cam.y);
@@ -1996,7 +2123,8 @@ const OVERWORLD = (() => {
     if (e.kind === 'npc') { const l = friendLvl(world.sv, e.id); return e.name + (l ? ' ' + '♥'.repeat(l) : '') + ' · talk'; }
     if (e.kind === 'node') { const left = world.sv.hits && world.sv.hits[e.id]; return e.name + ' · ' + NODES[e.node].verb + (left ? ' (' + left + ')' : ''); }
     if (e.kind === 'site') { const left = world.sv.hits && world.sv.hits[e.id]; return e.name + ' · salvage' + (left ? ' (' + left + ')' : ''); }
-    if (e.kind === 'door') return e.name + (e.exit ? ' · leave' : ' · enter');
+    if (e.kind === 'door') return e.name + (e.exit ? ' · leave' : !e.sealed || world.sv.flags.vault_open ? ' · enter' : sealReady(world) ? ' · open' : ' · sealed');
+    if (e.kind === 'ring') return e.name + (hasRing(world.key) ? ' · look' : ' · take');
     if (e.kind === 'chest') return 'Chest · ' + (e.opened ? 'empty' : 'open');
     if (e.kind === 'shrine') return 'Records · read';
     if (e.kind === 'pickup') return e.name + ' · take';
@@ -2085,7 +2213,7 @@ const OVERWORLD = (() => {
     d.globalCompositeOperation = 'destination-out';
     const hole = (x, y, r) => { const gr = d.createRadialGradient(x, y, r * 0.25, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; d.beginPath(); d.arc(x, y, r, 0, Math.PI * 2); d.fill(); };
     const sx = x => W / 2 + (x - cam.x) * z, sy = y => H / 2 + (y - cam.y) * z;
-    hole(sx(w.player.x), sy(w.player.y - 24), reach * z);
+    hole(sx(w.player.x), sy(w.player.y - 24), reach * z * (hasRing('dusk') ? 1.8 : 1));
     for (const e of w.E) if (e.light && !isGone(w, e)) hole(sx(e.x), sy(e.flat ? e.y + T / 2 : e.y - 20), (e.kind === 'pickup' ? 150 : 110) * z);
     g.drawImage(_dark, 0, 0);
   }
@@ -2132,6 +2260,7 @@ const OVERWORLD = (() => {
     for (const e of w.E) {
       if (e.tx == null || isGone(w, e) || !seen(e)) continue;
       if (e.kind === 'bldg') { const fw = e.fw || 2, fh = e.fh || 2, bx = ox + (e.x / T - fw / 2 - x0) * sc, by = oy + (e.ty - fh + 1 - y0) * sc; g.fillStyle = rim; g.fillRect(bx - 0.8, by - 0.8, fw * sc + 1.6, fh * sc + 1.6); g.fillStyle = e.id === 'farmhouse' ? '#ffd24a' : '#e6d3aa'; g.fillRect(bx, by, fw * sc, fh * sc); }
+      else if (e.sealed) { const [x, y] = P(e.tx, e.ty); gapRing(g, x, y, big ? 6 : 5, sealReady(w) ? '#ffd24a' : '#8b93a0'); }
       else if (e.kind === 'door') { const [x, y] = P(e.tx, e.ty); g.fillStyle = e.exit ? '#ffffff' : '#cfd8ff'; g.beginPath(); g.moveTo(x, y - r1 * 1.6); g.lineTo(x + r1 * 1.6, y); g.lineTo(x, y + r1 * 1.6); g.lineTo(x - r1 * 1.6, y); g.closePath(); g.strokeStyle = rim; g.lineWidth = 1.6; g.stroke(); g.fill(); }
       else if (e.kind === 'landmark') { const [x, y] = P(e.tx, e.ty); star(g, x, y, big ? 7 : 6, w.sv.flags[e.id] ? '#ffd24a' : '#8b93a0'); }
       else if (e.kind === 'site') dot(e.tx, e.ty, e.event ? (Math.sin(w.dayT * 6) > 0 ? '#ff6a5a' : '#ffb0a0') : '#e8c070', r1);
@@ -2157,6 +2286,7 @@ const OVERWORLD = (() => {
     g.restore();
   }
   function mapText(g, text, x, y, col, px) { g.font = 'bold ' + px + 'px sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = 'rgba(16,20,24,0.85)'; g.strokeText(text, x, y); g.fillStyle = col; g.fillText(text, x, y); }
+  function gapRing(g, x, y, r, col) { for (const [wd, c] of [[5, 'rgba(16,20,24,0.85)'], [2.4, col]]) { g.lineWidth = wd; g.strokeStyle = c; g.beginPath(); g.arc(x, y, r, Math.PI / 2 + 0.6, Math.PI * 2.5 - 0.6); g.stroke(); } }
   function star(g, x, y, r, col) {
     g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath();
     g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#101418'; g.stroke(); g.fillStyle = col; g.fill();
@@ -2200,10 +2330,11 @@ const OVERWORLD = (() => {
       const poly = (col, ...pts) => x => { g.fillStyle = col; g.beginPath(); for (const [u, v] of pts) g.lineTo(x + u, y - 4 + v); g.closePath(); g.fill(); };
       const items = [['unexplored', x => { box('rgb(' + DARK[0] + ')')(x); g.beginPath(); g.moveTo(x - 4, y); g.lineTo(x + 4, y - 8); g.stroke(); }], ['you', poly('#ff6a1a', [6, 0], [-5, -5], [-2, 0], [-5, 5])], ['ship', poly('#ffffff', [0, -5], [4, 4], [-4, 4])], ['landmark', x => star(g, x, y - 4, 6, '#ffd24a')],
         ['cave or ruin', poly('#cfd8ff', [0, -5], [5, 0], [0, 5], [-5, 0])], ['wreck', dot('#e8c070')], ['glyph stone', dot('#9fe8ff')], ['well', dot('#6fb7ff')], ['people', dot('#ffb3c6')]];
+      if (foundOut(w, w.byId.door_cave2)) items.push([sealReady(w) ? 'Warden vault' : 'sealed vault', x => gapRing(g, x, y - 4, 5, sealReady(w) ? '#ffd24a' : '#8b93a0')]);
       if (lost.length) items.push([(lost.length > 1 ? lost.length + ' crashes, ' : 'crash, ') + days + (days === 1 ? ' day left' : ' days left'), x => { g.strokeStyle = '#ff8a7a'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y - 4, 6, 0, Math.PI * 2); g.stroke(); put('?', x, y, '#ffb0a0', 'bold 10px sans-serif', 'center'); }]);
       let x = x0; g.font = '11px sans-serif';
       for (const [label, icon] of items) { const wd = g.measureText(label).width; if (x + 13 + wd > bx + bw - 12) { x = x0; y += 18; } icon(x + 5); put(label, x + 15, y, '#aab4c2', '11px sans-serif'); x += wd + 27; }
-      y += 25; put('Landmarks ' + w.marks.filter(e => sv.flags[e.id]).length + '/' + w.marks.length + '  ·  Wrecks ' + n(e => e.kind === 'site' && !e.event && foundOut(w, e)) + ' found  ·  Stones ' + n(e => e.kind === 'relic' && foundOut(w, e)) + '/' + LORE_N, x0, y, '#f0eadb', 'bold 12px sans-serif');
+      y += 25; put('Landmarks ' + w.marks.filter(e => sv.flags[e.id]).length + '/' + w.marks.length + '  ·  Wrecks ' + n(e => e.kind === 'site' && !e.event && foundOut(w, e)) + ' found  ·  Stones ' + n(e => e.kind === 'relic' && known(w, e.tx, e.ty)) + '/' + LORE_N, x0, y, '#f0eadb', 'bold 12px sans-serif');
       const next = EXPLORE.find(([pct]) => !sv.flags['map_' + pct]); y += 20; put(next ? 'Next reward at ' + next[0] + '%: ' + next[1] + '◈' : 'Every reward for this map is yours.', x0, y, '#ffd24a');
       const far = lost.filter(ev => !known(w, ev.tx, ev.ty)).length; y += 20; put(far ? '⚠ ' + (far > 1 ? far + ' crash sites are' : 'Crash site is') + ' in unexplored land' : 'Tap a spot to walk there.', x0, y, far ? '#ffb45e' : '#9aa7b8');
     }
@@ -2280,7 +2411,7 @@ const OVERWORLD = (() => {
       }
     }
     if (w.dlg) drawDialog(g, s);
-    if (!w.dlg && !w.journal && !w.bigMap && w.fade < 0.9) drawMiniMap(g, s);
+    if (!w.dlg && !w.journal && !w.bigMap && !w.vault && w.fade < 0.9) drawMiniMap(g, s);
     if (w.journal && !w.dlg) drawJournal(g, s);
     if (w.bigMap && !w.dlg && !w.journal) drawBigMap(g, s);
   }
@@ -2292,8 +2423,8 @@ const OVERWORLD = (() => {
     g.strokeStyle = 'rgba(255,220,150,0.35)'; g.lineWidth = 1.5; g.stroke();
     const tabs = ['Quests', 'Friends', 'Stats', 'Lore'];
     const tp = Math.floor((bw - 24 - 78) / tabs.length);   // tabs share the row left of Close
-    tabs.forEach((tn, i) => { const r = { x: bx + 12 + i * tp, y: by + 12, w: tp - 6, h: 28, id: 'jtab', i }; ui.rects.push(r); pill(g, r.x, r.y, r.w, r.h, tn, J.tab === i ? '#ffd98a' : '#9aa7b8'); });
-    const cl = { x: bx + bw - 70, y: by + 12, w: 58, h: 28, id: 'jclose' }; ui.rects.push(cl); pill(g, cl.x, cl.y, cl.w, cl.h, 'Close');
+    tabs.forEach((tn, i) => { const r = { x: bx + 12 + i * tp, y: by + 12, w: tp - 6, h: 28, id: 'jtab', i }; ui.rects.push({ ...r, y: by + 4, h: 44 }); pill(g, r.x, r.y, r.w, r.h, tn, J.tab === i ? '#ffd98a' : '#9aa7b8'); });
+    const cl = { x: bx + bw - 70, y: by + 12, w: 58, h: 28, id: 'jclose' }; ui.rects.push({ ...cl, y: by + 4, h: 44 }); pill(g, cl.x, cl.y, cl.w, cl.h, 'Close');
     g.font = '13px sans-serif'; g.textAlign = 'left'; let y = by + 66;
     const line = (txt, col) => { g.fillStyle = col || '#f0eadb'; g.fillText(txt, bx + 18, y); y += 20; };
     if (J.tab === 0) {
@@ -2307,15 +2438,16 @@ const OVERWORLD = (() => {
       y += 6; line('Trader ♥ = better prices · Grower ♥ = a seed a day · Leader ♥♥ = bigger rewards', '#9aa7b8');
     } else if (J.tab === 3) {
       const pack = LORE_PACK[w.key] || LORE_PACK.mira, got = sv.lore || [];
+      line('Warden rings', '#ffd98a'); drawRings(g, bx + 18, y - 14, bw - 36); y += 48;
       line('Glyph stones of ' + w.def.name + ' — ' + got.length + ' / ' + pack.length + ' analyzed', '#ffd98a');
       g.font = '12px sans-serif';
       for (let i = 0; i < pack.length; i++) { const had = i < got.length, txt = had ? pack[i] : '· · ·  (find another stone)'; wrapText(g, txt, bw - 56).forEach((chunk, ci) => line((ci ? '     ' : had ? (i + 1) + '. ' : '   ') + chunk, had ? '#f0eadb' : '#5f6a7a')); }
       g.font = '13px sans-serif';
     } else {
-      const st = sv.stats; line('Day ' + sv.day + ' on ' + w.def.name, '#ffd98a');
+      const st = sv.stats; line('Day ' + sv.day + ' on ' + w.def.name, '#ffd98a'); if (titled()) line('Title: ' + TITLE, '#ffd24a');
       line('Harvested: ' + (st.harvest | 0)); line('Trees felled: ' + (st.tree | 0)); line('Rocks mined: ' + (st.rock | 0)); line('Bushes picked: ' + (st.berry | 0)); line('Standing: ' + rankName(w) + ' · farms ' + farmsOwned(w) + '/' + (w.plots || []).length); line('Sites salvaged: ' + (st.salvage | 0)); line('Plots bought: ' + (st.plots | 0)); if (st.levy) line('Levy collected: ' + st.levy + '◈'); if (st.chests) line('Chests opened: ' + st.chests);
       line('Credits earned here: ' + (st.earned | 0)); line('Crafted: ' + (st.crafted | 0)); line('Watering can: ' + canMax(sv));
-      const homeCrops = w.def.crops.map(k => SEEDS[k].em + ' ' + SEEDS[k].name).join(', '); y += 6; line('Native crops: ' + homeCrops, '#9aa7b8');
+      const homeCrops = w.def.crops.map(k => SEEDS[k].em + ' ' + SEEDS[k].name).join(', '); y += 6; wrapText(g, 'Native crops: ' + homeCrops, bw - 36).forEach(l => line(l, '#9aa7b8'));
       line('Foreign crops sell here at ' + EXPORT_MULT + '× — haul them in.', '#9aa7b8');
     }
   }
@@ -2377,8 +2509,9 @@ const OVERWORLD = (() => {
     const bx = 12, bw = W - 24, cx = d.npc ? bx + 70 : bx + 16, maxW = bw - (cx - bx) - 16;
     g.font = '13px sans-serif';
     if (d.shop) { drawList(g, d); return; }
+    if (d.ring) { g.fillStyle = 'rgba(8,8,13,0.66)'; g.fillRect(0, 0, W, H); }
     const nLines = wrapText(g, d.text || '', maxW).length;
-    const bh = Math.min(H - 100, Math.max(d.lines || d.choices ? 132 : 118, 62 + nLines * 17) + (d.choices ? d.choices.length * 48 : 0));
+    const bh = Math.min(H - 100, Math.max(d.lines || d.choices ? 132 : 118, 62 + nLines * 17 + (d.ring ? 52 : 0)) + (d.choices ? d.choices.length * 48 : 0));
     const byy = H - 80 - bh;
     ui.rects.push({ x: 0, y: 0, w: W, h: H, id: 'dlg' });
     g.fillStyle = 'rgba(14,18,26,0.92)'; g.beginPath(); g.roundRect(bx, byy, bw, bh, 14); g.fill();
@@ -2389,6 +2522,10 @@ const OVERWORLD = (() => {
     g.fillStyle = '#f0eadb'; g.font = '13px sans-serif';
     let ly = byy + 48;
     for (const line of wrapText(g, text, maxW)) { g.fillText(line, cx, ly); ly += 17; }
+    if (d.ring) {
+      drawRings(g, cx, byy + 48 + nLines * 17, bw - 32, d.ring);
+      const big = w.vault.pics && w.vault.pics.big; if (big) { big.draw(g, W / 2, byy - 96); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.35; big.drawGlow(g, W / 2, byy - 96); g.restore(); }
+    }
     if (d.choices && d.shown >= (d.text || '').length) {
       let cy = byy + bh - 8 - d.choices.length * 48;
       d.choices.forEach((c, i) => { button(g, { x: bx + 24, y: cy, w: bw - 48, h: 44, id: 'choice', i }, c[0], i === 0 ? '#ffd98a' : '#cfd6e0'); cy += 48; });
@@ -2427,7 +2564,7 @@ const OVERWORLD = (() => {
   function press(sx, sy, s) {
     const at = screenToWorld(sx, sy), tx = Math.floor(at.x / T), ty = Math.floor(at.y / T);
     const bed = !!w.farmable && inMap(tx, ty) && w.ground[idx(tx, ty)] === G.SOIL && (tool !== 'hand' || takes(w, idx(tx, ty), 'harvest'));   // a drag from here works beds; from anywhere else it steers
-    ptr = null; landWork(w);
+    ptr = null; landWork(w); if (w.scene) { endScene(); return; } if (w.vault && w.vault.end != null) return;
     if (w.dlg && w.dlg.shop && ui && ui.list && within(ui.list, sx, sy)) { ptr = { pid: null, list: w.dlg.scroll || 0, x: sx, y: sy, s, still: 0, moved: false, fired: false }; return; }
     if (hitUI(s, sx, sy)) return;
     if (w.dlg) { advanceDialog(w, s); return; }   // dialog open but no HUD geometry yet (first frame / headless)
@@ -2486,20 +2623,22 @@ const OVERWORLD = (() => {
     } else if (ptr && !ptr.moved && !ptr.fired && (ptr.still += dt) >= HOLD) firePress(ptr);
     // typewriter runs on the clock, not on draw frames (120 Hz phones were 2× faster)
     if (w.dlg && w.dlg.text) w.dlg.shown = Math.min(w.dlg.text.length, (w.dlg.shown || 0) + dt * 48);
-    w.near = w.dlg ? null : nearest(w, s);
+    w.near = w.dlg || w.scene || (w.vault && w.vault.end != null) ? null : nearest(w, s);
     if (typeof input !== 'undefined') {
       if (input.closeMenu) { input.closeMenu = false; if (w.dlg) w.dlg = null; else if (w.journal) w.journal = null; else if (w.bigMap) w.bigMap = false; }
-      if (input.dock) { input.dock = false; if (w.dlg) { if (w.dlg.choices) { const d = w.dlg; if (d.shown >= (d.text || '').length) { w.dlg = null; const fn = d.choices[0][1]; if (fn) fn(); } } else if (w.dlg.ship) liftOff(w); else advanceDialog(w, s); } else { landWork(w); const ne = w.near; if (ne && !isGone(w, ne)) orderAction(w, s, actionFor(w, s, ne.x, ne.y - 10)); } }
+      if (input.dock) { input.dock = false; if (w.scene) endScene(); else if (w.vault && w.vault.end != null) { /* the ending plays */ } else if (w.dlg) { if (w.dlg.choices) { const d = w.dlg; if (d.shown >= (d.text || '').length) { w.dlg = null; const fn = d.choices[0][1]; if (fn) fn(); } } else if (w.dlg.ship) liftOff(w); else advanceDialog(w, s); } else { landWork(w); const ne = w.near; if (ne && !isGone(w, ne)) orderAction(w, s, actionFor(w, s, ne.x, ne.y - 10)); } }
       if (input.zoomEdge) { zoomTgt = clamp(zoomTgt * (input.zoomEdge > 0 ? 1.15 : 1 / 1.15), 0.75, 1.6); input.zoomEdge = 0; }
       input.mapToggle = false; input.landEdge = false;
     }
     cam.z += (zoomTgt - cam.z) * Math.min(1, dt * 8); if (Math.abs(zoomTgt - cam.z) < 0.002) cam.z = zoomTgt;
     // time
-    if (!w.dlg && !w.journal && !w.bigMap && !w.fadeDir) { sv.time += dt / HOUR; if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
+    if (!w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { sv.time += dt / HOUR; if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
     (w.interior ? mmSee : look)(w, Math.floor(p.x / T), Math.floor(p.y / T));
     // player movement
     let ax = 0, ay = 0;
-    if (!w.dlg && !w.journal && w.fade < 0.6) {
+    if (w.vault) tickVault(dt); if (w.scene) tickScene(dt);
+    const show = w.scene || (w.vault && w.vault.end != null);   // something to watch: the hero stands still and the clock waits
+    if (!w.dlg && !w.journal && w.fade < 0.6 && !show) {
       if (p.queue && !p.path && !p.act && !(p.swing && (p.swing.due || (p.swing.hit && p.swing.t < p.swing.m.row)))) nextBed(w, s);
       if (steering()) { ax = ptr.dx; ay = ptr.dy; }
       else if (typeof input !== 'undefined' && (input.ax || input.ay) && !(p.axIgn != null && input.ax === p.axIgn && input.ay === p.ayIgn)) { ax = input.ax; ay = input.ay; p.path = null; p.act = null; p.queue = null; p.axIgn = null; landWork(w); p.swing = null; }
@@ -2526,7 +2665,7 @@ const OVERWORLD = (() => {
         const a = p.act;
         if (Math.hypot(a.x - p.x, a.y - p.y) <= a.range) { p.act = null; startWork(w, s, a); }
         else if (!a.retried) { a.retried = true; p.path = [{ x: a.x, y: a.y }]; p.wpT = 0; p.wpD = null; }   // close the last gap head-on
-        else p.act = null;
+        else { p.act = null; if (w.vault) say('The stones are in the way. Wait for the gap, then walk through.', '#cfd8ff', 3); }
       }
       // Holding the press on a node keeps swinging; lifting the finger (or dragging,
       // or any new order) stops it. A plain tap is exactly one hit.
@@ -2604,7 +2743,8 @@ const OVERWORLD = (() => {
     if (tapMark) { tapMark.t -= dt; if (tapMark.t <= 0) tapMark = null; }
     // camera follow (clamped to the map)
     const W = CONFIG.W, H = CONFIG.H, z = cam.z;
-    const cx = clamp(p.x + (w.lookX || 0), W / 2 / z, MW * T - W / 2 / z), cy = clamp(p.y - 20 + (w.lookY || 0), H / 2 / z, MH * T - H / 2 / z);
+    const hold = (v, half, size) => size < half * 2 ? size / 2 : clamp(v, half, size - half), aim = w.vault ? { x: w.vault.end != null ? w.vault.x : p.x, y: w.vault.y - 50 + (p.y - w.vault.y) * 0.15 } : p;   // the hall fits the screen from wall to door
+    const cx = hold(aim.x + (w.lookX || 0), W / 2 / z, MW * T), cy = hold(aim.y - 20 + (w.lookY || 0), H / 2 / z, MH * T);
     if (ptr && ptr.stroke) {   // hold the view still under the finger; slide it when the finger nears an edge it was drawn towards
       const fx = ptr.x + ptr.ox, fy = ptr.y + ptr.oy, slide = (f, o, lo, hi) => f < lo && o < -60 ? -1 : f > hi && o > 60 ? 1 : 0, mx = W / 2 / z, my = H / 2 / z;
       cam.x = clamp(clamp(cam.x + slide(fx, ptr.ox, 48, W - 48) * WALK * dt, p.x - mx + 40, p.x + mx - 40), mx, MW * T - mx);
@@ -2671,8 +2811,8 @@ const OVERWORLD = (() => {
     if (!sv.flags.welcomed) { sv.flags.welcomed = 1; for (const k of D.crops.slice(0, 2)) s.seedBag[k] = Math.max(s.seedBag[k] | 0, 3); say('Touchdown on ' + D.name + '. Your farmhouse is up the lane.', '#9fd36a', 3.5); }
     if (s.hp) { s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax; }
     if (s.fuelMax) s.fuel = s.fuelMax;
-    dropCast(); w = buildWorld(key, sv); w.state = s;
-    if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); w.models = w.E.filter(e => e.model); w.sculpt = true; }   // the last world's people go
+    dropCast(); w = buildWorld(key, sv); w.state = s; openMap(w);
+    if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); buildPics(w, surfaceJobs); }   // the last world's people go
     sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && clearEvent(w, ev)) : [];
     for (const ev of sv.events) spawnEvent(w, ev);
     s.onPlanet = true; s.currentPlanetName = key;   // only once the world exists
@@ -2999,6 +3139,30 @@ const OVERWORLD = (() => {
             ck(lostCrashes(w).length === 1 && Math.hypot(a.x - ev.tx, a.y - ev.ty) < a.r, wk + ': crash news is a circle round the wreck'); look(w, ev.tx + 5, ev.ty); ck(ev.found && !lostCrashes(w).length, wk + ': seen from nearby, it is on the map'); removeEntity(w, e); sv.events = [];
             const outer = w, cave = buildInterior(w, w.byId.door_cave1); w = cave; doAction(w, s6, { type: 'shrine', ent: { id: 'sh_x' } }); w = outer; [MW, MH] = PLANS[wk].size; const told = Object.keys(sv.marks); ck(told.length === 1 && foundOut(w, w.byId[told[0]]) && !known(w, w.byId[told[0]].tx, w.byId[told[0]].ty), wk + ': a shrine marks a wreck on the map');
             const d = w.marks[0], p = w.player; w.fade = 0; w.dlg = null; orderAction(w, s6, { type: 'walk', x: 0, y: 0, goal: { tx: d.tx, ty: d.ty + 1 }, dark: true }); const last = p.path && p.path[p.path.length - 1]; ck(last && known(w, Math.floor(last.x / T), Math.floor(last.y / T)) && Math.hypot(last.x / T - d.tx, last.y / T - d.ty) < Math.hypot(p.x / T - d.tx, p.y / T - d.ty), wk + ': a tap into the dark walks to its edge'); }
+          // the vault: sealed until the jobs are done, opened in a scene, the turning ring, its relic; an old save that emptied the cave here
+          { const s7 = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {} }; land(s7, wk); const sv = w.sv, seal = w.byId.door_cave2, use = () => doAction(w, s7, { type: 'use', ent: seal }), run = (n, stop) => { for (let i = 0; i < n * 60 && !(stop && stop()); i++) tick(1 / 60, s7); };
+            for (let n = 0; n < 3; n++) sv.flags['x_' + wk + '_cave2_' + n] = 1; sv.gone.i_cave2_9_9 = 30; sv.inv.crystal = 5; run(2);
+            use(); ck(w.dlg && !w.scene && !sv.flags.vault_open && (known(w, seal.tx, seal.ty) || !foundOut(w, seal)), wk + ': the vault is sealed while jobs are open'); w.dlg = null;
+            for (const q of questChain(w.def)) sv.quests[q] = 2; ck(foundOut(w, seal), wk + ': with the jobs done the map marks the vault');
+            seal.pic = { left: 1, fw: 3, fh: 1, top: 152, smoke: [] }; use(); const t0 = sv.time; run(2); ck(w.scene && !w.dlg && sv.flags.vault_open === 1 && sv.time === t0, wk + ': the door opens in a scene'); press(200, 300, s7); ck(!w.scene && w.dlg && w.dlg.choices[0][0] === 'Enter', wk + ': a tap skips it');
+            w.dlg = null; use(); ck(!w.scene && w.dlg, wk + ': it stays open'); const outer = w; w.dlg.choices[0][1](); run(3, () => w !== outer && !w.fadeDir); const v = w.vault, p = w.player; ck(!!v && p.y > v.y, wk + ': the way in leads to the vault');
+            const tapRing = () => orderAction(w, s7, actionFor(w, s7, v.x, v.y - 40)), stuck = () => vaultHit(w, p.x, p.y);
+            v.turn = Math.PI; tapRing(); run(3); ck(!w.dlg && !atPlinth(w, p.x, p.y) && !hasRing(wk, s7), wk + ': the stones bar the way while the gap is elsewhere');
+            p.x = v.x; p.y = v.y + 78; v.turn = 0.3; { const a0 = Math.atan2(p.x - v.x, p.y - v.y); run(6); ck(Math.atan2(p.x - v.x, (p.y - v.y) / SY) > a0 + 0.8 && !stuck(), wk + ': stones that meet the hero carry him along, and he is not caught in them'); }
+            p.x = v.x; p.y = v.y + 140; v.turn = -0.25; tapRing(); run(4, () => w.dlg); ck(w.dlg && w.dlg.ring === wk && w.dlg.choices[0][0] === 'Take it' && atPlinth(w, p.x, p.y), wk + ': through the gap to the relic');
+            const b4 = JSON.stringify(sv.inv); w.dlg.choices[0][1](); w.dlg = null; ck(sv.flags['relic_ring_' + wk] === 1 && hasRing(wk, s7) && ringsFound(s7) === 1 && JSON.stringify(sv.inv) === b4 && sv.flags['x_' + wk + '_cave2_2'] === 1, wk + ': whoever emptied the old cave keeps the loot and still earns the ring');
+            openRing(w, s7); ck(w.dlg.choices[0][0] === 'Close', wk + ': once'); w.dlg = null; v.turn = 0; p.x = v.x; p.y = v.y + 30; orderAction(w, s7, actionFor(w, s7, w.byId.exit.x, w.byId.exit.y - 10)); run(8, () => w === outer); ck(w === outer && MW === PLANS[wk].size[0], wk + ': and out again'); }
+          // the rings' powers hold on this world whichever world they came from
+          { const with_ = (...ks) => { const o = {}; for (const k of ks) o[k] = { flags: { ['relic_ring_' + k]: 1 } }; return { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {}, overworld: o }; }, go = (...ks) => { const q = with_(...ks); land(q, wk); return q; }, rand = Math.random;
+            let q = go('mira'); const sp = Dk.crops[0], seeds = q.seedBag[sp] | 0; Math.random = () => 0.2; w.sv.crops[9] = { sp, prog: 9, wet: 0 }; doAction(w, q, { type: 'harvest', i: 9, x: 0, y: 0 }); Math.random = () => 0.3; w.sv.crops[9] = { sp, prog: 9, wet: 0 }; doAction(w, q, { type: 'harvest', i: 9, x: 0, y: 0 }); Math.random = rand; ck(q.seedBag[sp] === seeds + 1, wk + ': Seed Ring');
+            q = go('cinder'); for (const node of ['tree', 'rock', 'berry']) { const e = w.E.find(e => e.node === node); let n = 0; while (!isGone(w, e) && n < 9) { doAction(w, q, { type: 'node', ent: e }); n++; } ck(n === (node === 'berry' ? 1 : 2), wk + ': Forge Ring, ' + node); }
+            q = go('sorn'); doAction(w, q, { type: 'refill' }); ck(w.sv.can === 14, wk + ': Valve Ring'); land(q, wk); ck(w.sv.can === 14, wk + ': a full can stays full on landing');
+            q = go('vesper'); ck(w.E.filter(e => e.kind === 'relic').every(e => foundOut(w, e)) && w.E.some(e => e.kind === 'site' && !foundOut(w, e)), wk + ': Listening Ring');
+            if (wk !== 'selene') { q = go('selene'); ck(explored(w) >= 20 && explored(w) < 45, wk + ': Watcher Ring (' + explored(w) + '%)'); }
+            q = go(); ck(ringsFound(q) === 0 && canMax(w.sv, q) === 8 && hitsOf('tree', q) === 3, wk + ': no ring, no power');
+            if (wk === 'selene') { q = go(...Object.keys(RINGS)); w.sv.quests = {}; for (const k of questChain(w.def)) w.sv.quests[k] = 2; w.sv.flags.vault_open = 1; const outer = w; enterInterior(w, q, w.byId.door_cave2); const run = (n, stop) => { for (let i = 0; i < n * 60 && !(stop && stop()); i++) tick(1 / 60, q); };
+              run(3, () => w !== outer && !w.fadeDir); run(5, () => GAME._vn); ck(GAME._vn && GAME._vn.id === 'warden_01' && !w.sv.flags.ending, 'six rings: the panel lights and the ending plays'); for (let i = 0; i < 40 && GAME._vn; i++) GAME.vnAdvance(); ck(!GAME._vn && w.sv.flags.ending === 1 && titled(q), 'and grants the title'); run(6); ck(!GAME._vn && w.vault.end == null, 'once');
+              const out = w.parent; w = out; [MW, MH] = PLANS[wk].size; } }
           land({ onPlanet: false, credits: 50, seedBag: {}, planetCargo: {} }, wk);
           { const n = w.npcs[0], p = w.player, a0 = [p.x, p.y, w.dlg]; p.x = n.x - 40; p.y = n.y - 30; n.path = [{ x: n.x + 200, y: n.y }]; n.talkT = 0;   // a long talk: stays put, faces the hero, then walks where it looks
             openDialog(w, { name: n.name, npc: n, text: 'x' }); for (let k = 0; k < 400; k++) tickNPC(n, 1 / 60); ck(talksTo(n) && !n.path && Math.abs(n.heading - Math.atan2(-30, -40)) < 1e-6, wk + ': stays and faces the hero for the whole talk');
