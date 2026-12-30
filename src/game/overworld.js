@@ -2825,9 +2825,9 @@ const OVERWORLD = (() => {
   }
 
   // HUD: every tappable rect is registered in `ui` so hitUI() shares geometry.
-  function pill(g, x, y, wpx, h, text, col, align) {
+  function pill(g, x, y, wpx, h, text, col, align, size = 13) {
     g.fillStyle = 'rgba(16,20,28,0.72)'; g.beginPath(); g.roundRect(x, y, wpx, h, h / 2); g.fill();
-    g.fillStyle = col || '#f0eadb'; g.font = 'bold 13px sans-serif'; g.textAlign = align || 'center'; g.textBaseline = 'middle';
+    g.fillStyle = col || '#f0eadb'; g.font = 'bold ' + size + 'px sans-serif'; g.textAlign = align || 'center'; g.textBaseline = 'middle';
     g.fillText(text, align === 'left' ? x + 12 : x + wpx / 2, y + h / 2 + 1); g.textBaseline = 'alphabetic';
   }
   // Interiors are dark: a cover the player's lantern radius and every light entity punch through.
@@ -2973,7 +2973,7 @@ const OVERWORLD = (() => {
   // The wrist console's button, left of the purse. A dialog, the journal or the big map puts the console away.
   function wristButton(g, end) {
     const x = end - 62, free = !w.dlg && !w.journal && !w.bigMap; if (free) ui.rects.push({ x, y: 2, w: 56, h: 44, id: 'wrist' }); else WRIST.close();
-    pill(g, x, 12, 56, 28, 'WRIST', WRIST.isOpen() ? '#ffd98a' : null);
+    pill(g, x, 12, 56, 28, 'CONSOLE', WRIST.isOpen() ? '#ffd98a' : null, 'center', 11);
   }
   function drawHostHUD(g, s) {
     const W = CONFIG.W, H = CONFIG.H, purse = '◈ ' + (s.credits | 0), bw = Math.min(W - 24, 220); ui = { rects: [] };
