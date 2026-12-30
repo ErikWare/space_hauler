@@ -17,6 +17,9 @@ const SCENARIOS = (() => {
   };
   sector('weak', 'starter', 2, 2, 'open'); sector('early', 'starter', 3, 2, 'held'); sector('strong', 'freighter', 5, 3, 'strong'); sector('deep', 'destroyer', 7, 3, 'citadel');
   sector('strong_by_starter', 'starter', 5, 3, 'strong'); sector('strong_by_destroyer', 'destroyer', 5, 3, 'strong'); sector('deep_by_freighter', 'freighter', 7, 3, 'citadel');
+  // Armed heavy body sites with their guards (sites.js). new: what a new game starts with, nothing bought.
+  const sites = {}; for (const danger of [2, 3]) sites['site' + danger] = SITES.scene({ note: 'an armed site of danger ' + danger + ' with its guards, the ship of a new game', ship: 'vulture', tier: 'normal', guns: ['laser'], systems: ['shield_regen_module', 'burn_drive'], danger });
+  for (const danger of [2, 3]) sites['site' + danger + ' bare'] = { ...sites['site' + danger], ...SITES.scene({ ...sites['site' + danger], bare: true }) };
   return {
     // Even fights: the enemy has gear of the player's own kind, and a little more of everything than guns alone can beat.
     early: { note: 'starter ship, plain gear, 5 pirates', ship: 'vulture', tier: 'normal', danger: 3, guns: ['laser'], systems: ['shield_regen_module', 'combat_hardener', 'emp_bomb'], enemies: [ships('pirate', 3, '4 fighter rare, webber normal')] },
@@ -24,7 +27,7 @@ const SCENARIOS = (() => {
     late: { note: 'destroyer in unique gear, a Nox gunship with 10 ships and 3 more that join in', ship: 'vex_executor', tier: 'unique', ilvl: 12, danger: 7, guns: ['laser', 'cannon', 'cannon', 'missile'], systems: ['shield_regen_module', 'armor_repair_module', 'combat_hardener', 'overload_pulse', 'emp_bomb'], enemies: [ships('nox', 7, 'officer elite, 7 fighter elite, 2 bomber rare, webber rare'), ships('nox', 7, '3 fighter elite', [700, 500])] },
     // The user, 2026-12-30: "the player would get stuck with 10 of them following and couldn't escape". A pack of the starting map and a second one that joins in.
     stuck: { pilots: ['flee', 'stick', 'managed'], note: 'starter ship, early sector, ten behind it, 4000 u from the berth', ship: 'vulture', tier: 'normal', danger: 2, home: 4000, limit: 180, guns: ['laser'], systems: ['shield_regen_module', 'burn_drive', 'stasis_web'], enemies: [foe('vex', 2, 6, 'rare', [300, 0], { kind: 'tackle' }), foe('pirate', 2, 4, 'rare', [-250, 200], { kind: 'swarm' })] },
-    ...ways, ...SPAWNS.scenes,
+    ...sites, ...ways, ...SPAWNS.scenes,
   };
 })();
 globalThis.SCENARIOS = SCENARIOS;
@@ -34,4 +37,5 @@ globalThis.SCENARIO_CHECKS = [
     { sc, pilot: 'none', want: { won: [0.2, 0.8], fuel: [0.08, 0.35] } }, { sc, pilot: 'all', want: { won: [0, 0.75], fuel: [0.75, 1.15] } }, { sc, pilot: 'managed', want: { won: [0.8, 1], fuel: [0.15, 0.4], secs: [40, 100] } }]),
   { sc: 'stuck', pilot: 'flee', want: { safe: [0.95, 1] } },   // the user's case; 1 % before SH-92, 35 % before SH-93
   ...['d1 story ambush', 'd2 pack + patrol', 'd3 outpost + ambush', 'd3 pack + pack + faction battle'].flatMap(sc => ['careful', 'flee'].map(pilot => ({ sc, pilot, want: { safe: [0.95, 1] } }))),   // all ways and dangers: run.js spawns
+  ...[2, 3].flatMap(d => [{ sc: 'site' + d, pilot: 'careful', want: { won: [d === 2 ? 0.75 : 0.4, 1], safe: [0.95, 1], fuel: [0.35, 0.85] } }, { sc: 'site' + d, pilot: 'leave', want: { safe: [0.95, 1] } }]),   // 200 fights each: 95 and 56 % won, all got away
 ];

@@ -1,0 +1,174 @@
+#!/usr/bin/env node
+// The world builder's economy, played by numbers:  node tools/world_sim/run.js
+// Three players (only flies, only farms, half and half) buy what pays back soonest, and what the next stage asks for. Exit 1 if a rule at the end is broken.
+// game.js: the game's own numbers, read from its source. table.js: what the game does not have yet. Here: what a person does with them.
+const G = require('./game.js'), { THINGS, LAND } = require('./table.js');
+
+const ASSUME = {
+  hands: 0.5,        // of the time on the beds and in the wood the hero really works; the rest goes on drawing strokes, changing tools, looking
+  night: 20,         // s: to the bed, asleep, back to the field
+  trade: 45,         // s: to the Guild, sell, buy seeds, back; once a harvest
+  refill: 4,         // s: to the well and back
+  away: 20,          // s: to one of the old farms and back, a day it needs you
+  cave: 15,          // s more for each ore or crystal: they lie in caves and come back after 30 nights
+  step: 2,           // s: from one tree or rock to the next
+  visit: 75,         // s: empty the stores of an area nobody lives in, once an hour (they hold that much)
+  landing: 60,       // s: a flyer comes down and leaves again for that, once an hour
+  desk: 90,          // s a job: take it, hand it in, sell the finds, dock and leave
+  search: 60,        // s a job: find the spot, hold it, turn round
+  sold: 0.5,         // of the finds; the rest is fitted, or left behind
+  area: 1600,        // tiles in a wild area, as the patch of SH-62; its trees and rocks as thick as in Mira's wilds today
+};
+// The ships a flyer goes through: the danger up to which it takes jobs, seconds a fight, jobs lost, prices from the game.
+const SHIPS = [{ hull: 'vulture', danger: 3, fight: 300, lost: 0.25 }, { hull: 'krag_ironclad', danger: 4, fight: 200, lost: 0.15 }, { hull: 'krag_warbarge', danger: 5, fight: 150, lost: 0.1 }];
+const PLAYERS = [{ id: 'flies', fly: 1 }, { id: 'half', fly: 0.5 }, { id: 'farms', fly: 0 }];
+const STAGES = [
+  { name: 'claimed', wants: { deed: 1 } }, { name: 'full farm', wants: { field: 5, barn: 2 } }, { name: 'village', wants: { cottage: 3, shop: 1, workshop: 1 } },
+  { name: 'town', wants: { townhouse: 2, market: 1, inn: 1 } }, { name: 'city', wants: { landmark: 1, villa: 1, inn: 3, market: 2, townhouse: 4 } },
+];
+const PATIENCE = 3, END = 24;   // hours: what pays back within that is bought before what the next stage asks for; and so long a game is played
+
+const avg = (a, f) => a.reduce((n, x) => n + f(x), 0) / (a.length || 1), mid = ([a, b]) => (a + b) / 2, sum = a => a.reduce((n, x) => n + x, 0);
+const N = (s, k) => sum(s.areas.map(a => a.n[k] || 0));   // so many of a thing in all areas
+const used = a => sum(Object.keys(a.n).map(k => a.n[k] * THINGS[k].draw));
+
+// ── what people earn themselves, gold an hour ──
+function flying(ship) {
+  const S = SHIPS[ship], jobs = G.jobs.filter(j => j.danger <= S.danger), one = j => { const q = G.spoils[j.danger]; return j.pay * (1 - S.lost) - j.way * G.flight.gold + j.fight * q.ships * (q.bounty + q.finds * ASSUME.sold); };
+  const secs = j => ASSUME.desk + ASSUME.search + j.way / G.flight.speed + j.fight * S.fight;
+  return { hour: 3600 * avg(jobs, one) / avg(jobs, secs), job: avg(jobs, one), mins: avg(jobs, secs) / 60 };
+}
+// One harvest after the other on every bed by hand, nights slept through; the crop that pays best. dry: beds without a sprinkler or irrigation.
+function handwork(s) {
+  const L = s.tools, h = G.hand[L], far = s.plots.filter(p => p.homestead), beds = G.beds.home + sum(s.plots.map(p => p.beds)), dry = Math.max(0, beds - s.home.sprinkler * 8 );
+  return Math.max(...G.CROPS.map(k => { const c = G.SEEDS[k], work = beds * (h.plant + h.harvest) + dry * c.days * (h.water + ASSUME.refill / G.CAN_HOLDS[L - 1]);
+    const secs = work / ASSUME.hands + c.days * ASSUME.night + ASSUME.trade + far.length * ASSUME.away * (c.days + 1); return 3600 * beds * ((c.n + 1 + G.LUCK) * c.sell - c.cost) / secs; }));
+}
+const nodeSecs = (node, L) => (Math.max(1, G.NODES[node].hits - L + 1) * G.WORK_GAP + ASSUME.step) / ASSUME.hands;
+const unitSecs = (k, L) => { const node = { wood: 'tree', stone: 'rock', ore: 'ore', crystal: 'crystal' }[k]; return nodeSecs(node, L) / mid(G.NODES[node].n) + (k === 'ore' || k === 'crystal' ? ASSUME.cave : 0); };
+
+// ── what an area works, gold a day of work ──
+const CROP = G.CROPS.map(k => { const c = G.SEEDS[k]; return { k, day: LAND.field * (c.n * c.sell - c.cost) / c.days, gross: LAND.field * c.n * c.sell / c.days, more: LAND.field * c.sell / c.days }; }).sort((a, b) => b.day - a.day)[0];
+const DISH = G.RECIPES.filter(r => r.home === 'mira' && r.id.startsWith('stew')).map(r => r.sell / sum(Object.keys(r.need).map(k => r.need[k] * G.SEEDS[k].sell)))[0];
+const PET = G.GOODS[G.ANIMALS.mira.good].sell - G.SEEDS[G.feedOf('mira')[0]].sell, CUT = LAND.makes.wood / 2 * G.RECIPES.find(r => r.id === 'plank').sell + LAND.makes.stone / 2 * G.RECIPES.find(r => r.id === 'brick').sell;
+function works(s) {
+  const n = k => N(s, k), fields = Math.min(n('irrigation'), n('collector')), homes = 2 * n('cottage') + 6 * n('townhouse'); let hands = homes; const manned = k => { const m = Math.min(n(k), Math.floor(hands / THINGS[k].staff)); hands -= m * THINGS[k].staff; return m; };
+  const market = manned('market'), inn = manned('inn'), shop = manned('shop'), workshop = manned('workshop'), v = LAND.guests;
+  const sold = Math.min(fields, market * LAND.sells), cooked = Math.min(fields - sold, shop * LAND.cooks), guests = Math.min(inn * v.inn, v.wild + v.work * (shop + workshop + market) + v.villa * n('villa') + v.landmark * n('landmark'));
+  const by = { fields: fields * CROP.day, dung: Math.min(fields, n('barn') * LAND.dung) * CROP.more, animals: n('barn') * G.STALLS * PET, kitchen: cooked * CROP.gross * (DISH - 1), market: sold * CROP.gross * (G.EXPORT - 1), guests: guests * v.pay, rent: homes * LAND.rent };
+  return { by, gold: sum(Object.values(by)), workshop };
+}
+const DAYS = 60 / LAND.workDay;   // days of work in an hour of play
+// Everything an hour. mats: what the workshops' wood and stone are worth, in time not spent in the wood, or sold as planks and bricks.
+function income(s, p) {
+  const lone = s.areas.filter(a => (a.n.collector || a.n.barn) && !a.n.cottage && !a.n.townhouse).length, idle = (lone * ASSUME.visit + (lone ? p.fly * ASSUME.landing : 0)) / 3600;
+  const own = (p.fly * flying(s.ship).hour + (1 - p.fly) * handwork(s)) * Math.max(0, 1 - idle), w = works(s), mats = w.workshop * DAYS * Math.max(CUT, sum(['wood', 'stone'].map(k => LAND.makes[k] * unitSecs(k, s.tools))) * own / 3600);
+  return { own, land: w.gold * DAYS, day: w.gold, by: w.by, total: own + w.gold * DAYS, worth: own + w.gold * DAYS + mats, workshop: w.workshop };
+}
+
+// ── buying ──
+const empty = () => ({ t: 0, spent: 0, areas: [], tools: 1, ship: 0, plots: [], home: { sprinkler: 0 }, stock: { wood: 0, stone: 0 } });
+const copy = s => JSON.parse(JSON.stringify(s)), add = (c, d) => { for (const k in d) if (typeof d[k] === 'number') c[k] = (c[k] || 0) + d[k]; };
+const priceOf = k => k === 'sprinkler' ? { gold: G.PIECES.sprinkler.cost.credits, ore: G.PIECES.sprinkler.cost.ore, crystal: G.PIECES.sprinkler.cost.crystal } : (({ gold, wood, stone }) => ({ gold, wood, stone }))(THINGS[k]);
+// Clearing a third of an area for a station: its trees and rocks give wood and stone, and cost time.
+const third = node => ASSUME.area * G.wild[node] / LAND.sites;
+function claim(s, cost) { add(cost, LAND.deed(s.areas.length)); s.areas.push({ st: 0, n: {} }); }
+function station(s, a, cost) { add(cost, LAND.station(a.st)); a.st++; for (const [node, k] of [['tree', 'wood'], ['rock', 'stone']]) { cost.secs = (cost.secs || 0) + third(node) * nodeSecs(node, s.tools); s.stock[k] += third(node) * mid(G.NODES[node].n); } }
+// Puts a thing where there is power for it, building stations and claiming areas as needed. false: no area is left.
+function put(s, k, cost) {
+  const t = THINGS[k], room = a => LAND.sites * LAND.power - used(a) >= t.draw && (a.n[k] || 0) < (t.most || Infinity); let a = s.areas.find(room);
+  if (!a) { if (s.areas.length >= LAND.areas) return false; claim(s, cost); a = s.areas[s.areas.length - 1]; }
+  while (a.st * LAND.power - used(a) < t.draw) station(s, a, cost);
+  a.n[k] = (a.n[k] || 0) + 1; add(cost, priceOf(k)); return true;
+}
+const many = (k, n) => Array(n).fill(k), field = ['irrigation', 'collector'], land = list => (s, c) => list.every(k => put(s, k, c));
+const OFFERS = {
+  field: land(field), barn: land(['barn']), cottage: land(['cottage']), kitchen: land(['shop', 'cottage']), workshop: land(['workshop', 'cottage']), market: land(['market', ...many('cottage', 2)]), 'market and town house': land(['market', 'townhouse']),
+  'market and fields': land(['market', 'townhouse', ...field, ...field]), 'kitchen and fields': land(['shop', 'cottage', ...field, ...field]), inn: land(['inn', ...many('cottage', 2)]), 'inn and town house': land(['inn', 'townhouse']), villa: land(['villa']), 'villa and inn': land(['villa', 'inn', 'cottage', 'cottage']), landmark: land(['landmark']), 'landmark and inns': land(['landmark', 'inn', 'inn', 'townhouse']),
+  ship: (s, c, p) => p.fly > 0 && s.ship < SHIPS.length - 1 && (add(c, { gold: G.HULLS[SHIPS[++s.ship].hull].cost.credits }), true),
+  tools: (s, c) => s.tools < 3 && (s.tools++, add(c, { gold: 3 * G.LEVELS[s.tools].credits, ore: 3 * G.LEVELS[s.tools].ore, crystal: 3 * G.LEVELS[s.tools].crystal }), true),   // can, axe, pick
+  plot: (s, c) => { const q = G.beds.plots[s.plots.length]; if (!q) return false; s.plots.push(q); add(c, { gold: q.gold, wood: (q.wood || 0) + 2 * (q.plank || 0), stone: (q.stone || 0) + 2 * (q.brick || 0) }); return true; },
+  sprinkler: (s, c) => (s.home.sprinkler + 1) * THINGS.sprinkler.draw <= LAND.home && (s.home.sprinkler++, add(c, priceOf('sprinkler')), true),
+};
+// Hours until it is there: hands for wood, stone and clearing, during which only the land earns; then gold.
+function offer(s, p, name, make) {
+  const n = copy(s), cost = {}; if (!make(n, cost, p)) return null; let secs = cost.secs || 0;
+  for (const k of ['wood', 'stone', 'ore', 'crystal']) { const need = cost[k] || 0, have = n.stock[k] || 0; n.stock[k] = Math.max(0, have - need); secs += Math.max(0, need - have) * unitSecs(k, s.tools); }
+  const i = income(s, p), wait = secs / 3600 + Math.max(0, cost.gold - i.land * secs / 3600) / i.total, gain = income(n, p).worth - i.worth;
+  return { name, n, cost, wait, secs, gain, back: gain > 1 ? (cost.gold + secs / 3600 * i.own) / gain : Infinity };
+}
+const has = (s, k) => k === 'deed' ? s.areas.length : k === 'field' ? Math.min(N(s, 'irrigation'), N(s, 'collector')) : N(s, k), done = (s, g) => Object.keys(g.wants).every(k => has(s, k) >= g.wants[k]);
+
+function play(p) {
+  let s = empty(), stage = 0; const log = [], marks = [{ name: 'wild', t: 0, i: income(s, p), s }], bought = new Set(), areas = [];
+  while (s.t < END) {
+    const next = STAGES[stage]; let best = Object.entries(OFFERS).map(([k, f]) => offer(s, p, k, f)).filter(o => o && o.back <= PATIENCE).sort((a, b) => a.back - b.back)[0];
+    // The first claim before anything else; then what pays back soon; then what the stage still wants.
+    if (next && !(stage && best)) {
+      const k = Object.keys(next.wants).find(k => has(s, k) < next.wants[k]);
+      best = offer(s, p, k, k === 'deed' ? (n, c) => { claim(n, c); return true; } : OFFERS[k] || ((n, c) => put(n, k, c)));
+      if (!best) break;
+    }
+    if (!best) best = Object.entries(OFFERS).map(([k, f]) => offer(s, p, k, f)).filter(o => o && o.cost.gold > 0).sort((a, b) => a.back - b.back)[0]; if (!best) break;
+    const made = income(s, p); best.n.t = s.t + best.wait; best.n.spent = s.spent + best.cost.gold; for (const k of ['wood', 'stone']) best.n.stock[k] += made.workshop * LAND.makes[k] * DAYS * best.wait;
+    const was = s; s = best.n; log.push({ t: s.t, ...best, n: undefined }); for (const k in THINGS) if (N(s, k) > N(was, k) || (s.home[k] || 0) > (was.home[k] || 0)) bought.add(k);
+    if (s.areas.length > was.areas.length) areas.push(s.t);
+    while (STAGES[stage] && done(s, STAGES[stage])) marks.push({ name: STAGES[stage++].name, t: s.t, i: income(s, p), s: copy(s) });
+  }
+  return { p, log, marks, bought, areas, s };
+}
+
+// ── the tables ──
+const k0 = v => Math.round(v).toLocaleString('en-US'), h = v => v.toFixed(1), row = (...c) => console.log(c.map((x, i) => i ? String(x).padStart(11) : String(x).padEnd(30)).join(' ')), title = t => console.log('\n' + t);
+const runs = PLAYERS.map(play), [fly, half, farm] = runs, claimed = r => r.marks[1].t;
+title('Assumptions'); console.log(JSON.stringify(ASSUME).replace(/[{}"]/g, '').replace(/,/g, '  '));
+console.log('A day of work: ' + LAND.workDay + ' min of play; stores hold ' + LAND.store + ' days = ' + LAND.store * LAND.workDay + ' min. Crop of the machines: ' + CROP.k + '. No luck, no rain, no friends\' prices; orders, finds in the wild and story pay are left out.');
+console.log('Job bands offered by the ten stations: ' + JSON.stringify(G.bands) + ' (1 and 2 are never offered). Seconds a bed: planting ' + G.hand[1].plant.toFixed(2) + ', watering ' + G.hand[1].water.toFixed(2) + ', harvest ' + G.hand[1].harvest.toFixed(2) + ', measured in the game.');
+row('A ship', 'price', 'danger', 'min a job', 'gold a job', 'an hour'); SHIPS.forEach((S, i) => { const f = flying(i); row(S.hull, k0((G.HULLS[S.hull].cost || {}).credits || 0), 'to ' + S.danger, h(f.mins), k0(f.job), k0(f.hour)); });
+row('By hand on the farm', 'beds', 'tools', 'an hour'); { const s = empty(); for (const [n, t] of [[0, 1], [1, 1], [2, 2], [4, 3]]) { s.plots = G.beds.plots.slice(0, n); s.tools = t; row('', G.beds.home + sum(s.plots.map(q => q.beds)), t, k0(handwork(s))); } }
+title('Income at each stage (gold an hour of play = own work + land; a day of work; the stores when full; the workshops\' wood and stone not counted)'); row('', 'own work', 'land', 'together', 'a day away', '3 days away');
+for (const r of runs) for (const m of r.marks) row(r.p.id + ', ' + m.name, k0(m.i.own), k0(m.i.land), k0(m.i.total), k0(m.i.day), k0(m.i.day * LAND.store));
+title('Hours of play from the first claim, gold spent since then, areas'); row('', ...PLAYERS.flatMap(p => [p.id, 'gold', 'areas']));
+STAGES.forEach((g, i) => row(g.name, ...runs.flatMap(r => { const m = r.marks[i + 1]; return m ? [h(m.t - claimed(r)), k0(m.s.spent), m.s.areas.length] : ['never', '', '']; }))); row('(the deed itself, from nothing)', ...runs.flatMap(r => [h(claimed(r)), '', '']));
+title('Areas owned after so many hours'); row('', ...[1, 2, 4, 6, 8, 12, 16, 20, 24].map(t => t + ' h')); for (const r of runs) row(r.p.id, ...[1, 2, 4, 6, 8, 12, 16, 20, 24].map(t => r.areas.filter(a => a <= t).length));
+if (process.argv.includes('log')) for (const r of runs) { title('What ' + r.p.id + ' buys'); for (const b of r.log) row(b.name, h(b.t), k0(b.cost.gold), 'wait ' + b.wait.toFixed(2), 'back ' + h(b.back)); }
+
+// What each thing is worth: a land without slack, and the same without one of it. Every settler has work, every guest a bed.
+title('What a thing earns: a whole land with everything in it, and the same with one of it less'); row('', 'draw', 'gold', 'wood', 'stone', 'a day', 'a day/power', 'back in h');
+const whole = Object.assign(empty(), { tools: 2, ship: 1, plots: G.beds.plots, home: { sprinkler: 1 }, areas: [{ irrigation: 5, collector: 5, barn: 2 }, { irrigation: 4, collector: 4, barn: 1, shop: 1, cottage: 1 }, { townhouse: 3, market: 1, inn: 1, workshop: 1 }, { landmark: 1, inn: 2 }, { villa: 1, inn: 1 }].map(n => ({ st: 3, n })) }), less = {};
+for (const k in THINGS) {
+  const s = copy(whole), c = priceOf(k), a = s.areas.find(a => a.n[k]), i = income(whole, PLAYERS[1]), secs = ['wood', 'stone', 'ore', 'crystal'].reduce((n, m) => n + (c[m] || 0) * unitSecs(m, 2), 0); if (a) a.n[k]--; else s.home[k]--;
+  const gain = (i.worth - income(s, PLAYERS[1]).worth) / DAYS; less[k] = { gain, per: gain / THINGS[k].draw, back: (c.gold + secs / 3600 * i.own) / (gain * DAYS) };
+  row(THINGS[k].name, THINGS[k].draw, k0(c.gold), k0(c.wood || 0), k0(c.stone || 0), k0(gain), h(less[k].per), h(less[k].back));
+}
+// Whole areas of one kind, 60 power, gold a day.
+title('Areas of 60 power, each alone'); const plan = (name, n) => { const s = empty(); s.areas = [{ st: 3, n }]; const day = works(s).gold; row(name, 'power ' + used(s.areas[0]), k0(day)); return day; };
+const alone = [plan('7 fields', { irrigation: 7, collector: 7 }), plan('6 barns', { barn: 6 }), plan('20 cottages', { cottage: 20 }), plan('6 shops, 6 cottages', { shop: 6, cottage: 6 }), plan('3 markets, 2 town houses', { market: 3, townhouse: 2 }), plan('3 inns, 2 town houses', { inn: 3, townhouse: 2 }), plan('landmark, inn, 2 town houses', { landmark: 1, inn: 1, townhouse: 2 })];
+const mixes = [plan('5 fields, 2 barns', { irrigation: 5, collector: 5, barn: 2 }), plan('4 fields, barn, shop, 4 cottages', { irrigation: 4, collector: 4, barn: 1, shop: 1, cottage: 4 }), plan('4 fields, market, 4 cottages', { irrigation: 4, collector: 4, market: 1, cottage: 4 })];
+
+// Lands of five areas: does trade beside farms stand up to farms alone?
+title('Five areas'); const farms = { irrigation: 5, collector: 5, barn: 2 }, lands = (name, list) => { const s = empty(); s.areas = list.map(n => ({ st: 3, n })); const day = works(s).gold; row(name, 'power ' + sum(s.areas.map(used)), k0(day)); return day; };
+const five = lands('5 farms', Array(5).fill(farms)), trade = lands('4 farms, 1 town of trade', [...Array(4).fill(farms), { market: 2, shop: 1, townhouse: 2, cottage: 2 }]);
+
+// How much hangs on the guesses: the flyer's hours over the farmer's, first claim to each stage.
+title('If the guesses are off: a flyer\'s income for one of a farmer\'s before the first claim, then his hours for one of the farmer\'s, first claim to each stage'); row('', 'income', ...STAGES.slice(1).map(g => g.name));
+const over = (name, change) => { const keep = { ...ASSUME }, fights = SHIPS.map(S => S.fight); change(); const [a, b] = [PLAYERS[0], PLAYERS[2]].map(play); Object.assign(ASSUME, keep); SHIPS.forEach((S, i) => { S.fight = fights[i]; }); row(name, (a.marks[0].i.total / b.marks[0].i.total).toFixed(2), ...STAGES.slice(1).map((g, i) => a.marks[i + 2] && b.marks[i + 2] ? ((a.marks[i + 2].t - claimed(a)) / (b.marks[i + 2].t - claimed(b))).toFixed(2) : 'never')); };
+const pace = f => () => { ASSUME.desk *= f; ASSUME.search *= f; SHIPS.forEach(S => { S.fight *= f; }); };
+over('as assumed', () => {}); over('jobs take a quarter longer', pace(1.25)); over('jobs take a quarter less', pace(0.75)); over('hands work 40 % of the time', () => { ASSUME.hands = 0.4; }); over('hands work 60 % of the time', () => { ASSUME.hands = 0.6; }); over('all finds are sold', () => { ASSUME.sold = 1; });
+
+// ── the rules ──
+title('Checks'); let bad = 0; const ck = (ok, t) => { console.log((ok ? 'GREEN  ' : 'FAIL   ') + t); if (!ok) bad++; };
+for (const r of runs) { ck(r.marks.length === STAGES.length + 1, r.p.id + ': reaches every stage'); const w = r.log.reduce((a, b) => b.wait > a.wait ? b : a); ck(w.wait <= 3, r.p.id + ': never waits more than 3 h for the next thing (longest ' + h(w.wait) + ' h, ' + w.name + ')'); ck(r.s.t >= END, r.p.id + ': has something to buy for ' + END + ' h (' + r.areas.length + ' of ' + LAND.areas + ' areas)'); }
+STAGES.forEach((g, i) => { const a = fly.marks[i + 1], b = farm.marks[i + 1]; if (!a || !b) return; const q = (a.t - fly.marks[i].t) / (b.t - farm.marks[i].t), e = fly.marks[i].i.total / farm.marks[i].i.total; ck(q <= 1.5 && q >= 1 / 1.5, 'to ' + g.name + ': flying takes ' + q.toFixed(2) + ' times as long as farming (income before it: ' + e.toFixed(2) + ' times)'); ck(e <= 1.5 && e >= 1 / 1.5, 'before ' + g.name + ': flying and farming earn within 1.5 of each other'); });
+// Every order of up to 7 steps of building and tearing down in one area: nobody ends with more than he began, whatever stands.
+{ let worst = 0; const kinds = ['station', ...Object.keys(THINGS)], back = (c, b) => ({ gold: Math.floor((c.gold || 0) * b.gold), wood: (c.wood || 0) * b.wood, stone: (c.stone || 0) * b.stone, ore: c.ore || 0, crystal: c.crystal || 0 });
+  const go = (a, purse, depth) => { worst = Math.max(worst, ...Object.values(purse)); if (!depth) return; const pay = (c, sign) => { const q = { ...purse }; for (const k in q) q[k] += sign * (c[k] || 0); return q; };
+    for (const k of kinds) { if (k === 'station') { if (a.st < LAND.sites) go({ ...a, st: a.st + 1 }, pay(LAND.station(a.st), -1), depth - 1); if (a.st && (a.st - 1) * LAND.power >= used(a)) go({ ...a, st: a.st - 1 }, pay(back(LAND.station(a.st - 1), LAND.back), 1), depth - 1); continue; }
+      const n = a.n[k] || 0; if (a.st * LAND.power - used(a) >= THINGS[k].draw) go({ ...a, n: { ...a.n, [k]: n + 1 } }, pay(priceOf(k), -1), depth - 1); if (n) go({ ...a, n: { ...a.n, [k]: n - 1 } }, pay(back(priceOf(k), LAND.back), 1), depth - 1); } };
+  go({ st: 0, n: {} }, { gold: 0, wood: 0, stone: 0, ore: 0, crystal: 0 }, 6); ck(worst <= 0, 'building and tearing down never makes gold or materials (every order of 6 steps)');
+  ck(G.STALLS * G.ANIMAL_PRICE < THINGS.barn.gold, 'a barn costs more than its animals alone'); }
+ck(G.CROPS.every(k => G.SEEDS[k].cost < G.SEEDS[k].n * G.SEEDS[k].sell), 'every crop pays for its seed'); ck(!Object.values(THINGS).some(t => t.gold != null && !(t.gold > 0)), 'nothing is free');
+const all = new Set(runs.flatMap(r => [...r.bought])); ck(Object.keys(THINGS).every(k => all.has(k)), 'every thing is bought by somebody' + Object.keys(THINGS).filter(k => !all.has(k)).map(k => ', not: ' + k).join(''));
+for (const k in less) { const most = THINGS[k].luxury ? 40 : 10; ck(less[k].back > 0 && less[k].back <= most, THINGS[k].name + ' is worth its power: back within ' + most + ' h (' + h(less[k].back) + ')'); }
+{ const most = Math.max(...alone), best = Math.max(...mixes); ck(best >= most, 'no area of one kind alone beats a mixed one (' + k0(most) + ' against ' + k0(best) + ')'); ck(trade > five && trade < 1.5 * five, 'a town beside farms earns more than farms alone, and not half as much again (' + k0(trade) + ' against ' + k0(five) + ')'); }
+console.log(bad ? 'WORLD SIM FAILED (' + bad + ')' : 'WORLD SIM GREEN'); process.exit(bad ? 1 : 0);

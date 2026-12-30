@@ -31,6 +31,10 @@ const job = q => pick(q, ["id", "kind", "action", "stationId", "title", "reward"
 const farm = f => ({ day: f.day, tilled: [...new Set(f.tilled)].sort(), crops: Object.fromEntries(Object.entries(f.crops).map(([k, c]) => [k, [c.sp, c.prog]])),
   store: some(f.inv), jobs: some(f.quests), friends: some(f.friend), plots: some(f.plots), felled: Object.keys(f.gone).sort() });
 const each = (o, f) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, f(v)]));
+// Heavy body sites. broken and hurt: parts by id, where the old build knew parts; what a site has lost since long ago (fallen) is not the player's doing.
+const guardsLeft = old => { const now = G.siteById(old.id); return now.fight.armed && (!old.emp || now.dangerLevel <= 3) ? Math.min(now.guardRecs.length, old.guardRecs.length) : old.guardRecs.length; };   // an armed site in an early sector has fewer since 1.1
+const site = (t, live, old) => ({ found: !!t.discovered, scanned: !!t.lootScanned, claimed: !!t.chestClaimed, wave: t.clearWave | 0, guards: t.guardRecs.slice(0, guardsLeft(old)).map(r => [!!r.alive, r.frac]),   // July had fewer of them
+  ...(!old.emp || !old.emp.broken ? {} : live ? { over: !G.siteStands(t), broken: t.fight.saved().broken.filter(id => !t.fight.plan.parts.find(p => p.id === id).fallen).sort(), hurt: t.fight.saved().hurt } : { over: t.emp.destroyed, broken: t.emp.broken.filter(id => !/^ruin/.test(id)).sort(), hurt: t.emp.hurt }) });
 const NUMBERS = ["credits", "xp", "level", "skillPoints", "capturedOutpostCount", "maxDangerReached", "creditsEarned", "timePlayed", "tradeRouteEarnings", "refineBonus"];
 
 // The same list of fields, read from an old file (x = the file) or from the running game (x = GAME.state).
@@ -52,6 +56,7 @@ function view(x, live, ids) {
     "finished contracts": x.mercCompleted || [], "story seen": some((x.vn || {}).seen), "story flags": some((x.vn || {}).flags),
     "city hall jobs": x.questState || null, "July farms": x.planetProgress || {},
     farms: each(x.overworld, farm), "ship's hold": some(x.planetCargo), "seed bag": some(x.seedBag),
+    sites: Object.fromEntries((x.sites || []).filter(t => ids.sites.has(t.id)).map(t => [t.id, site(t, live, ids.sites.get(t.id))])),
     "field stock": live ? x.fields.map(f => Math.round(f.stock)) : x.fieldStock,
     "field salvage": live ? x.fields.map(f => Math.round(f.junkStock || 0)) : x.fieldJunk,
   };
@@ -87,6 +92,8 @@ function checkSave(file) {
       if (eq && expected[f]) fail(when, f + ": no longer differs, remove it from EXPECTED");
     }
     for (const f of ["field stock", "field salvage"]) if (expected[f] && s.fields.some(q => !q.active && f === "field stock" && q.stock < q.cap)) fail(when, f + ": must start full");
+    // a site taken before it had guns never gets them
+    for (const t of old.sites || []) if (!t.emp && ids.sites.has(t.id) && G.siteById(t.id).fight.armed && (t.lootScanned || t.chestClaimed || t.clearWave > 0 || !t.guardRecs.some(r => r.alive))) fail(when, "site " + t.id + ": it was cleared, now it has guns");
     const seen = old.exploredTiles.filter(t => !s.exploredTiles.has(t)).length;
     if (seen) fail(when, "explored map: " + seen + " tiles lost");
     // the ship starts at the berth it was saved at, wherever that berth is in today's world
@@ -101,7 +108,7 @@ function checkSave(file) {
   const mineOld = new Set(old.outposts.filter(o => o.owner === "player").map(o => o.id));
   const mineNow = new Set(G.state.outposts.filter(o => o.owner === "player").map(o => o.id));
   const exist = old.outposts.map(o => o.id).filter(id => G.outpostById(id));
-  ids = { kept: new Set(exist.filter(id => mineOld.has(id))), others: new Set(exist.filter(id => !mineOld.has(id) && !mineNow.has(id))) };
+  ids = { kept: new Set(exist.filter(id => mineOld.has(id))), others: new Set(exist.filter(id => !mineOld.has(id) && !mineNow.has(id))), sites: new Map((old.sites || []).filter(t => G.siteById(t.id)).map(t => [t.id, t])) };
   compare("first load");
   for (const world of Object.keys(old.overworld || {})) { OW.land(G.state, world); G.state.onPlanet = false; }   // landing migrates the farm
   compare("after landing");

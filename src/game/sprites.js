@@ -94,23 +94,6 @@ const ART_MANIFEST = {
   junk_panel:     "sprites/space/junk_panel.png",
   junk_crate:     "sprites/space/junk_crate.png",
   junk_debris:    "sprites/space/junk_debris.png",
-  // Region-site landmarks (pipeline.py `sites`, Phase 4): asteroid-cluster
-  // rocks, human shipwreck parts, derelict alien station. Placed by
-  // game/sites.js at region centres.
-  asteroid_chunk_1: "sprites/space/asteroid_chunk_1.png",
-  asteroid_chunk_2: "sprites/space/asteroid_chunk_2.png",
-  asteroid_chunk_3: "sprites/space/asteroid_chunk_3.png",
-  asteroid_chunk_4: "sprites/space/asteroid_chunk_4.png",
-  asteroid_chunk_5: "sprites/space/asteroid_chunk_5.png",
-  asteroid_chunk_6: "sprites/space/asteroid_chunk_6.png",
-  wreck_bow:        "sprites/space/wreck_bow.png",
-  wreck_hull:       "sprites/space/wreck_hull.png",
-  wreck_stern:      "sprites/space/wreck_stern.png",
-  wreck_debris:     "sprites/space/wreck_debris.png",
-  alien_body:       "sprites/space/alien_body.png",
-  alien_wing:       "sprites/space/alien_wing.png",
-  alien_glyph:      "sprites/space/alien_glyph.png",
-  alien_conduit:    "sprites/space/alien_conduit.png",
   warp_gate:      "sprites/warp_gate.png",
   nebula_blue:    "sprites/nebula_blue.png",
   nebula_red:     "sprites/nebula_red.png",
@@ -257,13 +240,6 @@ for (const k of ['junk_can', 'junk_panel', 'junk_crate', 'junk_debris',
                  'planet_life', 'planet_desert', 'planet_purple_gas', 'planet_dark',
                  'planet_gas_giant', 'moon_a', 'moon_b', 'moon_c',
                  'planetoid_a', 'planetoid_b', 'planetoid_c'])
-  SPACE_CLAY_KEYS.add(k);
-// region-site landmarks (pipeline.py `sites`): asteroid clusters, shipwreck,
-// derelict alien station — placed by game/sites.js
-for (const k of ['asteroid_chunk_1', 'asteroid_chunk_2', 'asteroid_chunk_3',
-                 'asteroid_chunk_4', 'asteroid_chunk_5', 'asteroid_chunk_6',
-                 'wreck_bow', 'wreck_hull', 'wreck_stern', 'wreck_debris',
-                 'alien_body', 'alien_wing', 'alien_glyph', 'alien_conduit'])
   SPACE_CLAY_KEYS.add(k);
 // Battle / sky nebula plates (parallax backgrounds — not gameplay hero shots)
 for (const k of ['nebula_blue', 'nebula_red', 'nebula_green'])

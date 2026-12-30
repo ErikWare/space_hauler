@@ -7,7 +7,7 @@
 //   v.look(cam, W, H);                 // the camera { x, y, zoom } of this frame, the picture in px: before everything below
 //   v.hear(e, ship);                   // an event of the fight
 //   v.step(dt, ship);                  // ship: null when there is none
-//   v.render(dpr); v.under(g, ship);   // what lies under everything that flies
+//   v.render(dpr); v.under(g, ship);   // what lies under everything that flies; v.plain(g, ship) instead while v.built is false
 //   v.over(g, ship, { lock, locked, block });   // what flies, and the signs. lock: a part or missile; locked: false while the lock still closes; block: why the last shot did nothing
 //   v.line(ship);                      // what to do now, in words
 //   v.top(part); v.lift(part);         // where a part stands on the screen, px; how far above the ground that is
@@ -33,13 +33,13 @@ const SiteView = (() => {
 
   class View {
     constructor(fight) {
-      this.fight = fight; this.time = 0; this.fx = []; this.texts = []; this.wait = []; this.rounds = []; this.hint = ['', 0]; this.told = {}; this.end = null; this.kick = 0; this.cam = { x: 0, y: 0, zoom: 1 }; this.W = this.H = 100; this.zoom = 1; this.seen = [];
+      this.fight = fight; this.time = 0; this.fx = []; this.texts = []; this.wait = []; this.rounds = []; this.hint = ['', 0]; this.told = {}; this.end = null; this.kick = 0; this.cam = { x: 0, y: 0, zoom: 1 }; this.W = this.H = 100; this.zoom = 1; this.seen = []; this.glow = 1;   // glow: how bright its lamps burn, more in the moment it is found
       this.bodies = fight.bodies.map(b => ({ b, pic: SiteRig.create(b.model, { heading: b.turn, size: b.size }) })).sort((p, q) => p.b.y - q.b.y);
-      this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.ids = [...new Set([...fight.bodies.map(b => b.model), ...fight.parts.map(p => p.kind), 'missile'])]; this.built = false;
+      this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.thing = fight.thing && SiteRig.create(fight.thing.kind); this.ids = [...new Set([...fight.bodies.map(b => b.model), ...[...fight.parts, fight.thing].filter(Boolean).map(p => p.kind), ...fight.armed ? ['missile'] : []])]; this.built = false;
     }
     stand(p) { const pic = SiteRig.create(p.kind, { aim: p.turret ? 1 : null }); pic.fell = 0; if (p.dead) pic.destroy(true); return pic; }
-    build(ms, dpr = 2) { if (this.built) return true; if (StationRig.prepareStep(this.ids, ms)) return false; this.reel = SiteRig.reel('missile', dpr); return this.built = this.reel.step(); }
-    rest() { for (const { pic } of this.bodies) pic.rest(); for (const pic of this.pics.values()) pic.rest(); }
+    build(ms, dpr = 2) { if (this.built) return true; if (StationRig.prepareStep(this.ids, ms)) return false; if (!this.fight.armed) return this.built = true; this.reel = SiteRig.reel('missile', dpr); return this.built = this.reel.step(); }
+    rest() { for (const { pic } of this.bodies) pic.rest(); for (const pic of this.pics.values()) pic.rest(); if (this.thing) this.thing.rest(); }
 
     // ── where things are on the screen ──
     look(cam, W, H) { this.cam = cam; this.zoom = cam.zoom; this.W = W; this.H = H; }
@@ -105,18 +105,19 @@ const SiteView = (() => {
       for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; if (f.t >= f.life) { fx[i] = fx[fx.length - 1]; fx.pop(); continue; } const d = exp(-dt * (f.kind === 'bit' ? 0.8 : 3.4)); f.vx *= d; f.vy *= d; f.x += f.vx * dt; f.y += f.vy * dt; }
       this.texts = this.texts.filter(t => (t.t += dt) < 1.5); this.rounds = this.rounds.filter(q => (q.t += dt) < 0.14);
       for (const [p, pic] of this.pics) {
-        pic.damage = p.dead ? 0.6 : p.armour > 0 ? 0.3 * (1 - p.armour / p.armourMax) : 0.42 + 0.5 * (1 - p.hull / p.hullMax); pic.stripped = p.armour <= 0 ? 1 : 0; pic.open = p.guarded === 'lids' ? 0 : 1; pic.alarm = p.sees || p.mode === 'warn' ? 1 : 0; pic.power = p.pace; if (p.turret) pic.aim = onScreen(p.a);
+        pic.damage = p.dead ? 0.6 : p.armour > 0 ? 0.3 * (1 - p.armour / p.armourMax) : 0.42 + 0.5 * (1 - p.hull / p.hullMax); pic.stripped = p.armour <= 0 ? 1 : 0; pic.open = p.guarded === 'lids' ? 0 : 1; pic.alarm = p.sees || p.mode === 'warn' ? 1 : 0; pic.power = fight.armed ? p.pace : 0.4 * this.glow; if (p.turret) pic.aim = onScreen(p.a);
         pic.hold = p.guarded === 'shield' && !p.dead ? 1 : pic.hold > 0 && fight.links.some(l => l.to === p && this.since(l.from) < FELL) ? 1 : 0;   // the shield stands until the dark has reached it
         pic.advance(dt);
       }
-      for (const { pic } of this.bodies) pic.advance(dt);
+      for (const { pic } of this.bodies) { pic.power = this.glow; pic.advance(dt); }
+      if (this.thing) { const { kind, done } = fight.thing, pic = this.thing; pic.stripped = kind === 'vein' ? +done : kind === 'hatch' ? +!done : 0; pic.open = kind === 'hatch' ? +done : 1; pic.power = done || kind === 'recorder' ? 1 : 0.4; pic.advance(dt); }
     }
     since(p) { const f = this.pics.get(p).fell; return f ? this.time - f : 9; }
 
     // ── drawing ──
     render(dpr) {
-      const { zoom, W, H, seen } = this, near = (o, r) => { const x = this.X(o.x), y = this.Y(o.y); return x > -r * zoom && x < W + r * zoom && y > -r * 1.4 * zoom && y < H + r * zoom; }; seen.length = 0;
-      for (const { b, pic } of this.bodies) if (near(b, 220)) seen.push(pic); for (const [p, pic] of this.pics) if (near(p, 160)) seen.push(pic); if (seen.length) SiteRig.render(seen, zoom, dpr);
+      const { fight, zoom, W, H, seen } = this, near = (o, r) => { const x = this.X(o.x), y = this.Y(o.y); return x > -r * zoom && x < W + r * zoom && y > -r * 1.4 * zoom && y < H + r * zoom; }; seen.length = 0;
+      for (const { b, pic } of this.bodies) if (near(b, 220)) seen.push(pic); for (const [p, pic] of this.pics) if (near(p, 160)) seen.push(pic); if (this.thing && near(fight.thing, 120)) seen.push(this.thing); if (seen.length) SiteRig.render(seen, zoom, dpr);
     }
     zone(g, p, r, a0 = 0, a1 = TAU) { const part = a1 - a0 < TAU - 0.01; g.beginPath(); if (part) g.moveTo(this.X(p.x), this.Y(p.y)); g.ellipse(this.X(p.x), this.Y(p.y), r * this.zoom, r * this.zoom * P, 0, a0, a1); if (part) g.closePath(); }
     under(g, ship) {
@@ -125,8 +126,23 @@ const SiteView = (() => {
         const a = this.pics.get(l.from), b = this.pics.get(l.to); if (!seen.includes(a) && !seen.includes(b)) continue; const A = this.top(l.from), B = this.top(l.to), sa = a.place(a.def.socket), sb = b.place(b.def.socket), s = sign(B.x - A.x), f = this.since(l.from) / FELL;
         SiteRig.cable(g, { x: A.x + sa.x + s * 24 * zoom, y: A.y + sa.y }, { x: B.x + sb.x - s * 26 * zoom, y: B.y + sb.y }, { on: l.to.dead && f >= 1 ? 0 : l.does === 'power' ? 0.6 : 1, cut: l.from.dead ? clamp(f, 0, 1) : 0, t: time, k: zoom * 1.05 });
       }
-      for (const [p, pic] of this.pics) if (seen.includes(pic)) { const at = this.top(p), r = pic.width * 0.42; g.fillStyle = 'rgba(4,4,8,.34)'; g.beginPath(); g.ellipse(at.x + r * 0.13, at.y + r * 0.2, r, r * 0.6, 0, 0, TAU); g.fill(); pic.draw(g, at.x, at.y); }
+      for (const [p, pic] of this.thing ? [...this.pics, [fight.thing, this.thing]] : this.pics) if (seen.includes(pic)) { const at = this.top(p), r = pic.width * 0.42; g.fillStyle = 'rgba(4,4,8,.34)'; g.beginPath(); g.ellipse(at.x + r * 0.13, at.y + r * 0.2, r, r * 0.6, 0, 0, TAU); g.fill(); pic.draw(g, at.x, at.y); }
       this.warnings(g, ship); this.effects(g, true);
+    }
+    // The same site without its models, while they are made or where there is no WebGL: plain shapes.
+    plain(g, ship) {
+      const { fight, zoom } = this, shape = (x, y, r, n, a, f) => { g.beginPath(); for (let i = 0; i < n; i++) { const q = a + i * TAU / n, k = r * f(i); g.lineTo(x + k * cos(q), y + k * sin(q) * P); } g.closePath(); }; this.threats(g);
+      for (const { b } of this.bodies) {
+        const { stuff } = SiteRig.MODELS[b.model], x = this.X(b.x), y = this.Y(b.y), r = b.r * 1.15 * zoom, stone = stuff === 'rock', bone = stuff === 'stone';
+        for (const [k, dy, col] of [[1, 0.14, stone ? '#4b443c' : bone ? '#2c2a33' : '#3d2a22'], [0.94, -0.06, stone ? '#83796a' : bone ? '#55515e' : '#7a5340']]) {
+          if (stone) shape(x, y + dy * r, r * k, 11, b.turn, i => 0.86 + 0.2 * abs(sin(i * 5.3 + b.x))); else if (bone) shape(x, y + dy * r, r * k, 8, PI / 8, () => 1); else shape(x, y + dy * r, r * k * 1.15, 6, b.turn, i => i % 3 ? 0.72 : 1.1);
+          g.fillStyle = col; g.fill();
+        }
+        if (bone) { g.strokeStyle = '#c9a24a'; g.lineWidth = max(1, 3 * zoom); g.stroke(); }
+      }
+      for (const p of fight.parts) { const at = this.top(p), r = p.r * zoom * 0.7; shape(at.x, at.y, r, p.turret ? 3 : 6, p.turret ? onScreen(p.a) : 0, () => 1); g.fillStyle = p.dead ? '#3a3636' : p.turret ? '#a6f02a' : fight.armed ? '#ffb040' : '#8f8470'; g.fill(); }
+      if (fight.thing) { const at = this.top(fight.thing); shape(at.x, at.y, 26 * zoom, 4, 0, () => 1); g.fillStyle = fight.thing.done ? '#5b5860' : '#d6ff7a'; g.fill(); }
+      this.warnings(g, ship);
     }
     // How far each turret reaches, and where it looks.
     threats(g) {
@@ -172,6 +188,8 @@ const SiteView = (() => {
       g.globalCompositeOperation = 'source-over'; g.lineCap = 'butt'; this.effects(g, false); this.signs(g, ship, lock, locked, block);
       if (this.end !== null && this.end < 0.6) { g.fillStyle = `rgba(240,255,210,${0.6 * (1 - this.end / 0.6) ** 2})`; g.fillRect(-20, -20, this.W + 40, this.H + 40); }
     }
+    // The one thing to do here is open to the ship: near enough, the guards gone, not done yet.
+    near(ship) { const { thing, guards } = this.fight; return !!(thing && !thing.done && !guards && ship && hypot(ship.x - thing.x, ship.y - thing.y) < SITE_THINGS[thing.kind].reach); }
     signs(g, ship, lock, locked, block) {
       const { fight, zoom, time, W } = this, on = fight.phase === 'fight', goal = on && ship ? fight.next(ship) : null;
       if (on) for (const p of fight.parts) {
@@ -180,6 +198,7 @@ const SiteView = (() => {
         label(g, KIND[p.kind].name, at.x, y, p === goal ? '#d6ff7a' : '#c9d3e0', 9.5); if (p.guarded) label(g, p.guarded === 'lids' ? 'SHUT' : '⛨ SHIELDED', at.x, y + 12, '#a6f02a', 9.5); else { bar(g, at.x, y + 8, w, p.armour / p.armourMax, '#ffb040'); bar(g, at.x, y + 14, w, p.hull / p.hullMax, '#ff5060'); }
         if ((p.kind === 'generator' || p.kind === 'twin') && p.jam > 0.02) { const hug = SITE_FIGHT.missile.hug * zoom; g.lineWidth = 2.5; g.strokeStyle = p.jam >= 1 ? `rgba(255,255,255,${0.6 + 0.3 * sin(time * 8)})` : 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(this.X(p.x), this.Y(p.y), hug, hug * P, 0, -PI / 2, -PI / 2 + TAU * p.jam); g.stroke(); if (p.jam >= 1) label(g, fight.missiles.length ? 'LET IT COME' : 'MISSILES BLIND HERE', at.x, at.y - 62 * zoom - 12, '#ffffff'); }
       }
+      if (this.near(ship)) { const { kind } = fight.thing, at = this.heart(fight.thing), r = 34 * zoom * (1 + 0.12 * sin(time * 6)) + 8; g.strokeStyle = '#d6ff7a'; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(at.x, at.y, r, i * PI / 2 + 0.4, i * PI / 2 + 1.17); g.stroke(); } label(g, SITE_THINGS[kind].sign, at.x, at.y - r - 9, '#d6ff7a', 11); }
       if (goal && !lock) { const at = this.heart(goal), r = goal.r * zoom * 1.5 * (1 + 0.12 * sin(time * 6)); g.strokeStyle = '#d6ff7a'; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(at.x, at.y, r, i * PI / 2 + 0.4, i * PI / 2 + 1.17); g.stroke(); } label(g, 'TAP TO LOCK', at.x, at.y - r - 9, '#d6ff7a', 11); }
       if (lock) { const at = this.heart(lock), r = max(14, lock.r * zoom * (locked ? 1.35 : 1.8 + 0.2 * sin(time * 20))), y = at.y; g.strokeStyle = block ? '#8fa3b8' : '#4ad2ff'; g.lineWidth = 2; g.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(at.x + a * r, y + b * r * 0.55); g.lineTo(at.x + a * r, y + b * r); g.lineTo(at.x + a * r * 0.55, y + b * r); } g.stroke(); if (block) label(g, block, at.x, y - r - 8, block === 'SHIELDED' || block === 'SHUT' ? '#a6f02a' : '#c9d3e0'); }
       for (const m of fight.missiles) if (lock !== m) { const x = this.X(m.x), y = this.Y(m.y), r = 13 + 2 * sin(time * 12); g.strokeStyle = 'rgba(255,96,60,.9)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.stroke(); }
@@ -191,15 +210,19 @@ const SiteView = (() => {
       for (const t of this.texts) label(g, t.s, this.X(t.x), this.Y(t.y) - 30 * t.t - 26 * zoom, t.col, 11.5, min(1, 3 - 2 * t.t));
     }
     line(ship) {
-      const { fight } = this; if (this.hint[0] && this.time < this.hint[1]) return this.hint[0]; const goal = fight.phase === 'fight' && ship ? fight.next(ship) : null; if (!goal) return '';
+      const { fight } = this; if (this.hint[0] && this.time < this.hint[1]) return this.hint[0]; if (this.near(ship)) return SITE_THINGS[fight.thing.kind].line; const goal = fight.phase === 'fight' && ship ? fight.next(ship) : null; if (!goal) return '';
       if (fight.links.some(l => l.from === goal && l.to.guarded === 'shield')) return goal.kind === 'twin' ? `⚠ Shield holds: break both generators within ${SITE_FIGHT.pair} s` : '⚠ Shield holds: break the generator first';
       const was = fight.links.some(l => l.to === goal && l.does === 'shield') ? 'Shield is down: t' : 'T';
       return { launcher: was + 'ake out the launcher' + (was === 'T' ? ', shoot its missiles down' : ''), ion: was + 'ake out the ion cannon', mast: 'Break the mast and the turrets see half as far', flak: was + 'ake out the flak turret: come from the side', core: 'The core is open: finish it' }[goal.kind] || 'Break the ' + KIND[goal.kind].name.toLowerCase();
     }
   }
   // Words in as few lines of even length as the room allows; bottom: y of the last line.
+  let kept = {};   // the last words, laid out
+  function rowsOf(g, s, room) {
+    g.font = 'bold 12' + FONT; const full = g.measureText(s).width, fit = full > room ? max(full / ceil(full / room) * 1.15, 120) : room, rows = ['']; for (const w of s.split(' ')) if (g.measureText(rows[rows.length - 1] + ' ' + w).width > fit) rows.push(w); else rows[rows.length - 1] += (rows[rows.length - 1] ? ' ' : '') + w; return rows;
+  }
   function lines(g, s, x, bottom, room) {
-    g.font = 'bold 12' + FONT; const full = g.measureText(s).width, fit = full > room ? max(full / ceil(full / room) * 1.15, 120) : room, rows = ['']; for (const w of s.split(' ')) if (g.measureText(rows[rows.length - 1] + ' ' + w).width > fit) rows.push(w); else rows[rows.length - 1] += (rows[rows.length - 1] ? ' ' : '') + w; rows.forEach((r, i) => label(g, r, x, bottom - (rows.length - 1 - i) * 16, '#ffe0a0', 12));
+    if (kept.s !== s || kept.room !== room) kept = { s, room, rows: rowsOf(g, s, room) }; const { rows } = kept; rows.forEach((r, i) => label(g, r, x, bottom - (rows.length - 1 - i) * 16, '#ffe0a0', 12));
   }
   return { create: fight => new View(fight), onScreen, label, lines, art };
 })();

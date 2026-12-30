@@ -141,6 +141,7 @@ Object.assign(GAME, {
         return "pirate";
       }
     }
+    const st = this.pickSiteThingAt(sx, sy); if (st) { this.tapSiteThing(st); return "site"; }   // game/site_log.js
     const hit = this.pickGrabbableAt(sx, sy);
     if (hit) { this.toggleGrabAt(hit.arr, hit.i); return "tow"; }
     const ri = this.pickRockAt(sx, sy);

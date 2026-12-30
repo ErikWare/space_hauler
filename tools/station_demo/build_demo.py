@@ -9,7 +9,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-PICTURES = ["station_vex", "station_krag", "station_nox", "outpost_vex", "outpost_krag", "outpost_nox", "alien_station_a", "alien_station_b"]
+PICTURES = ["station_vex", "station_krag", "station_nox", "outpost_vex", "outpost_krag", "outpost_nox"]
 
 
 def read(*p):

@@ -17,13 +17,13 @@ let src = git("show", commit + ":game.html").match(/<script>([\s\S]*?)<\/script>
 // a window into the two planet closures, so their own functions can be called; nothing else is touched
 for (const mark of ["\n  return {\n\n    // Read-only accessor", "\n  return {\n\n    // Locked clay diorama engine", "\n  return {\n    T, G, SEEDS, GOODS"])
   src = src.replace(mark, m => m.replace("return {", "return { _in: c => eval(c),"));
-(0, eval)(src + "\n;globalThis.__api = { ForgeWorld, PLANET, OW: typeof OVERWORLD === 'undefined' ? null : OVERWORLD };");
+(0, eval)(src + "\n;globalThis.__api = { ForgeWorld, PLANET: typeof PLANET === 'undefined' ? null : PLANET, OW: typeof OVERWORLD === 'undefined' ? null : OVERWORLD };");
 const G = globalThis.GAME, api = globalThis.__api;
 G.init();
 const s = G.state, log = [], did = (what, ok = true) => { log.push(what); if (!ok) throw new Error("the old build refused: " + what); };
 const stations = api.ForgeWorld.getStations();
 
-const tick = n => { for (let i = 0; i < n; i++) { s.invuln = 9; s.fuel = s.fuelMax; G.update(1 / 20); } };
+const tick = n => { for (let i = 0; i < n; i++) { s.invuln = 9; s.fuel = s.fuelMax; if (commit === "ed8c94d") for (const l of ["shield", "armor", "hull"]) s.hp[l] = s.hp[l + "Max"]; G.update(1 / 20); } };
 const go = (x, y, n = 3) => { if (s.docked) G.closeDock(); s.x = x; s.y = y; s.vx = s.vy = 0; tick(n); };
 const dock = id => { const st = stations.find(q => q.id === id); go(st.pos.x, st.pos.y + 40, 0); G.openDock(id); };   // no tick: in July a tow could turn into another rock on the way
 
@@ -141,6 +141,20 @@ const P = {
     did(world + ": openTalk, town jobs done " + done, done >= n);
     s.onPlanet = false;
   },
+  // heavy body sites by id: found; guards shot down; the cache scanned, its crate left there; the crate towed home and the site back with its
+  // first wave; an armed one with one part broken and one hurt; an armed one won; an armed one won, scanned and its crate banked, and back with its first wave
+  sites({ found, cleared, scanned, towed, hurt, won, again = [] }) {
+    const FC = globalThis.ForgeCombat, at = id => { const t = G.siteById(id); go(t.x, t.y + t.r + 200, 4); did("find " + id, t.discovered); return t; };
+    const shoot = t => { for (let k = 0; k < 40 && (t._ships.some(a => a.hp.hull > 0) || !G.siteRegionEmpty(t)); k++) { for (const a of s.aliens) FC.applyDamage(a, 1e6, 1e6, 1e6); tick(2); } };
+    const scan = t => { shoot(t); did("trySiteScan " + t.id, G.trySiteScan()); for (let k = 0; k < 40 && !t.lootScanned; k++) { shoot(t); tick(5); } did("scanned " + t.id, t.lootScanned); };
+    const none = { found: [], cleared: [], scanned: [], towed: [], hurt: [], won: [] }; if (again.length) { this.sites({ ...none, won: again }); this.sites({ ...none, towed: again }); }   // first: the others would come back in that time
+    for (const id of found) at(id);
+    for (const id of scanned) scan(at(id));
+    for (const id of towed) { const t = at(id); scan(t); G.grabTow("junk", s.junk.findIndex(j => j.active && j.siteChest && j.siteId === id)); dock(s.homeStationId); G.depositTows(); did("crate of " + id + " banked", t.chestClaimed); if (s.docked) G.closeDock(); go(t.x + 9000, t.y, 1); tick(20 * 200); did(id + " wave " + t.clearWave, t.clearWave === 1); }
+    for (const id of cleared) { const t = at(id); shoot(t); did("guards of " + id + " shot down", t._ships.every(a => a.hp.hull <= 0)); }
+    for (const id of hurt) { const t = at(id), [a, b] = t.fight.parts.filter(q => !q.guarded); t.fight.hurt(a.id, 1e6); t.fight.hurt(b.id, b.armourMax + 50); tick(1); did(id + ": " + a.id + " broken, " + b.id + " hurt", a.dead && !b.dead); }
+    for (const id of won) { const t = at(id); shoot(t); for (let k = 0; k < 3; k++) for (const q of t.fight.parts) t.fight.hurt(q.id, 1e6); tick(200); did(id + " won", !G.siteStands(t)); }
+  },
   // what saveGame does, minus the browser store it needs: berth, then snapshot
   save(at) {
     if (typeof at === "string") { const o = G.outpostById(at); go(o.x, o.y + 40, 2); G.openOutpostDock(o.id); } else dock(at);
@@ -184,5 +198,9 @@ const RECIPES = {
     P.station("op12"); P.station("op247"); P.contract(1);
     P.farm("mira", 3, 12); P.townJobs("mira", 1); P.farm("sorn", 2, 4); P.save("op1");
   },
+  // 2026-12-30, the last build with 50 armed sites and flat pictures for the rest
+  "69ae39e": () => { P.begin("krag"); P.visit([4]); P.sites({ found: ["site267"], cleared: ["site247"], scanned: ["site252"], towed: ["site203"], hurt: ["site282", "site292"], won: ["site255"] }); P.save(0); },
+  // 2026-12-30, the last build in which only the first armed sites of danger 7 and up are fortresses; the rest there has two turrets
+  "ed8c94d": () => { P.begin("vex"); P.visit([1]); P.sites({ found: ["site22", "site263"], cleared: ["site253"], scanned: ["site61"], towed: ["site285"], hurt: ["site44", "site32", "site249"], won: ["site289", "site43"], again: ["site262"] }); P.save(0); },
 };
 RECIPES[commit]();
