@@ -1101,11 +1101,19 @@ Object.assign(GAME, {
     if (this.pruneScanList) this.pruneScanList();
     if (this.activeWeaponItem() && this.advanceScanTarget) this.advanceScanTarget();
   },
+  // A dropped module near the ship drifts to it as if it fell, faster the closer it is, and goes along with a ship that
+  // flies past. With a full hold it waits where it is, and does not run out while the ship is near.
   updateLoot(dt) {
-    const s = this.state;
+    const s = this.state, R = CONFIG.lootDriftR; let waits = false;
     for (let i = s.loot.length - 1; i >= 0; i--) {
       const L = s.loot[i]; L.x += L.vx * dt; L.y += L.vy * dt; L.vx *= 0.95; L.vy *= 0.95; L.t += dt;
-      if (this.dist(s.x, s.y, L.x, L.y) < CONFIG.lootPickR) {
+      const d = this.dist(s.x, s.y, L.x, L.y);
+      if (L.item && d < R) {
+        if (s.inventory.length >= s.inventoryMax) { waits = true; L.t -= dt; continue; }
+        const v = 0.7 * R * R / Math.max(d, CONFIG.lootPickR) / (d || 1), near = 1 - d / R, ease = 1 - Math.exp(-10 * dt);
+        L.vx = lerp(L.vx, (s.x - L.x) * v + s.vx * near, ease); L.vy = lerp(L.vy, (s.y - L.y) * v + s.vy * near, ease);
+      }
+      if (d < CONFIG.lootPickR) {
         // Phase 6 trader spills: credit orbs bank directly, ore orbs stack in the hold
         if (L.credits) { s.credits += L.credits; sfx("sell"); toast(`+${L.credits}cr salvaged`, "#ffd24a"); this.checkWin(); }
         else if (L.ore) {
@@ -1118,6 +1126,8 @@ Object.assign(GAME, {
         s.loot.splice(i, 1);
       } else if (L.t > 90) s.loot.splice(i, 1);
     }
+    if (waits && !s.holdTold) { sfx("warn"); toast("CARGO FULL", "#ff5060"); }
+    s.holdTold = waits;
   },
   onShipDestroyed() {
     const s = this.state;
@@ -1225,8 +1235,8 @@ Object.assign(GAME, {
     s.tows = []; sfx("drop"); toast("all loads released");
   },
   toggleGrabAt(arr, i) { if (this.isTowed(arr, i)) this.releaseTowAt(arr, i); else this.grabTow(arr, i); },
-  // Longest reach of link k, middle to middle. Only the first grows with the hull, to clear its stern.
-  towLeash(k) { return CONFIG.leashBase + (k ? k * CONFIG.leashStep : this.leashExtra()) + this.towRadius(this.state.tows[k]); },
+  // Longest reach of link k, middle to middle. Only the first grows with the hull, to keep the load clear of it.
+  towLeash(k) { const t = this.state.tows[k]; return k ? CONFIG.leashBase + k * CONFIG.leashStep + this.towRadius(t) : this.firstLink(t); },
   tickTows(dt) {
     const s = this.state;
     const dragK = 1 - (1 - CONFIG.towBodyDrag) * (s.derived.towDrag || 1);

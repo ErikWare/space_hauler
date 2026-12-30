@@ -1179,15 +1179,21 @@ Object.assign(GAME, {
     if (Math.abs(s.fuel - f1) > 0.001) throw new Error("drift consumed fuel");
     const towLeash = this.towLeash(0) + 3;
     if (this.shipTo(s.rocks[ti]) > towLeash) throw new Error("tow exceeded leash: " + this.shipTo(s.rocks[ti]));
-    // the leash grows with the hull: every stern is as clear of the first load as the Vulture's, whose leash stays 48
-    const own = this.towLeash(0) - this.towRadius(s.tows[0]); if (own !== 48) throw new Error("Vulture leash changed: " + own);
-    const flown = s.ships[0].hullKey;
+    // The first link keeps hull and load apart on the screen, whatever the hull, with the largest rock and the tallest
+    // floater. The reach of both pictures was measured in the browser: a hull at most 0.46 of its width, the can 37.4.
+    const flown = s.ships[0].hullKey, can = { ...this.makeJunkAt(0, 0, 0, null), key: "junk_can", r: 14 }, slack = { rocks: 1.9 * 20 * 1.22, junk: 37.4 }, small = s.rocks[ti].size;
+    s.junk.push(can);
     for (const key in CONFIG.hulls) {
-      s.ships[0].hullKey = key; s.x = 0; s.y = 9100; s.vx = 100; s.vy = 0; s.rocks[ti].x = -400; s.rocks[ti].y = 9100; step();
-      const stern = this.hullWidth(key) / 2 * CONFIG.shipR, leash = this.towLeash(0) - this.towRadius(s.tows[0]), gap = leash * CONFIG.pitch - stern;
-      if (Math.abs(gap - (own * CONFIG.pitch - this.hullWidth("vulture") / 2 * CONFIG.shipR)) > 1e-6) throw new Error(key + " leash does not clear its stern: " + gap);
-      const far = this.shipTo(s.rocks[ti]) - this.towRadius(s.tows[0]);
-      if (Math.abs(far - leash) > 3) throw new Error(key + " load is not held at its leash: " + far + " vs " + leash);
+      s.ships[0].hullKey = key;
+      for (const arr of ["rocks", "junk"]) for (const a of [0, Math.PI / 2]) {
+        const b = arr === "rocks" ? s.rocks[ti] : can, cx = Math.cos(a), cy = Math.sin(a), hull = this.hullWidth(key) * CONFIG.shipR * 0.46; s.tows = [{ arr, i: 0 }]; if (arr === "rocks") b.size = 1.9;
+        s.x = 0; s.y = 9100; s.vx = s.vy = 0; b.x = -cx * 300; b.y = 9100 - cy * 300; b.vx = b.vy = 0;
+        const fly = (what, n, steer) => { for (let i = 0; i < n; i++) { const [x, y] = steer(); input.ax = x; input.ay = y; s.fuel = s.fuelMax; s.aliens.length = s.encounters.length = 0; step();
+          const gap = Math.hypot(b.x - s.x, (b.y - s.y) * CONFIG.pitch) - hull - slack[arr]; if (gap < 0) throw new Error(key + ": the load covers the ship by " + -gap + ", " + arr + ", " + what); } };
+        fly("flying", 60, () => [cx, cy]); fly("braking", 90, () => s.vx * cx + s.vy * cy > 40 ? [-cx, -cy] : [0, 0]); fly("at rest", 60, () => [0, 0]);
+        fly("flying on", 60, () => [cx, cy]); fly("turning", 60, () => [-cy, cx]);
+      }
+      s.rocks[ti].size = small; s.tows = [{ arr: "rocks", i: ti }]; input.ax = input.ay = 0;
       // a second load hangs on the first as it does behind the Vulture, whatever the hull
       const a = s.rocks[ti], b = { ...a, x: a.x - 900, vx: 0, vy: 0 }; s.rocks.push(b); s.tows.push({ arr: "rocks", i: s.rocks.length - 1 }); step();
       const link = this.dist(a.x, a.y, b.x, b.y) - this.towRadius(s.tows[1]); s.tows.pop(); s.rocks.pop();
@@ -1377,6 +1383,11 @@ Object.assign(GAME, {
     if (!flyTo({ x: home.pos.x, y: home.pos.y }, () => s.atStation, 9000)) throw new Error("never reached home station");
     if (s.tows.length !== 0) throw new Error("haul not auto-banked");
     if (!s.ore.junk || s.ore.junk.count !== 1) throw new Error("ore not auto-stored: " + JSON.stringify(s.ore));
+
+    // the same load behind the largest hull, brought to an outpost of the player's
+    const pad = s.outposts[0]; pad.owner = "player"; pad.discovered = true; s.ships[0].hullKey = "nox_eclipse"; s.x = pad.x; s.y = pad.y + 900; s.vx = s.vy = 0; step();
+    const rock1 = s.rocks[1]; rock1.active = true; rock1.x = s.x; rock1.y = s.y + 100; if (!this.grabTow("rocks", 1)) throw new Error("grab before the outpost");
+    if (!flyTo(pad, () => !s.tows.length, 3000) || s.rocks[1].active) throw new Error("haul not banked at the outpost");
 
     // ===== 15b) dock zone refuses NEW grabs (anti "mine from the pad" exploit) =====
     // Auto-deposit + tap-to-tow from the pad banked rocks without ever flying out;
@@ -1964,6 +1975,18 @@ Object.assign(GAME, {
     const trCr0 = s.credits; s.x = trOrb.x; s.y = trOrb.y;
     this.updateLoot(1 / 60);
     if (s.credits !== trCr0 + vicCr) throw new Error("credit orb not banked: " + (s.credits - trCr0));
+    // a dropped module drifts to a ship near it, waiting or passing; further off, and with a full hold, it stays put
+    { const hold = s.inventory, at = [s.x, s.y, s.vx, s.vy], R = CONFIG.lootDriftR, item = ForgeItemSystem.generateItem(Object.keys(ForgeItemSystem.DB.bases)[0], "normal", { rng: () => 0.5 });
+      const pass = (what, vx, off, n = 0) => { s.inventory = Array(n).fill(item); s.loot = [{ x: 0, y: off, vx: 0, vy: 0, t: 0, ...what }]; s.x = vx ? -400 : 0; s.y = 0; s.vx = vx; s.vy = 0; const L = s.loot[0], v = [];
+        for (let i = 0; i < 480 && s.loot.length; i++) { s.x += vx / 60; this.updateLoot(1 / 60); v.push(Math.hypot(L.vx, L.vy)); } return { got: !s.loot.length, moved: Math.hypot(L.x, L.y - off), v, t: L.t }; };
+      const still = pass({ item }, 0, R - 5); if (!still.got || s.inventory.length !== 1) throw new Error("a drop near the ship must come aboard");
+      if (still.v[still.v.length - 1] < still.v[20] * 1.5) throw new Error("a drop must come faster the closer it is: " + still.v.map(Math.round));
+      if (!pass({ item }, 60, 200).got || !pass({ item }, 400, 150).got) throw new Error("a drop must reach a slow and a passing ship");
+      if (pass({ item }, 0, R + 5).moved) throw new Error("a drop out of reach must stay put");
+      if (pass({ credits: 5 }, 0, R / 2).moved || pass({ ore: "gold" }, 0, R / 2).moved) throw new Error("only modules drift");
+      const kept = pass({ item }, 0, 30, s.inventoryMax); if (kept.got || kept.moved || kept.t > 1e-6 || s.inventory.length !== s.inventoryMax || !s.holdTold) throw new Error("a full hold must leave the drop where it is and say so");
+      if (pass({ item }, 200, 100, s.inventoryMax).moved || s.holdTold) throw new Error("a full hold must not drag a drop along");
+      s.inventory = hold; [s.x, s.y, s.vx, s.vy] = at; s.loot = []; }
     // galaxy map: open pauses pilot input while the loop keeps ticking; close restores
     this.openGalaxyMap();
     if (!s.galaxyMapOpen) throw new Error("galaxy map did not open");
