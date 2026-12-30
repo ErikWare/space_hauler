@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inline three.js and the three rigs into one page: python3 tools/room_demo/build_demo.py"""
+"""Inline three.js and the four rigs into one page: python3 tools/room_demo/build_demo.py"""
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -12,7 +12,7 @@ def read(*p):
 
 
 page = read(HERE, "template.html")
-for mark, src in (("/*THREE*/", "vendor/three.bundle.js"), ("/*RIG*/", "game/char_rig.js"), ("/*BLDG*/", "game/bldg_rig.js"), ("/*ROOM*/", "game/room_rig.js")):
+for mark, src in (("/*THREE*/", "vendor/three.bundle.js"), ("/*RIG*/", "game/char_rig.js"), ("/*BLDG*/", "game/bldg_rig.js"), ("/*LAND*/", "game/landmark_rig.js"), ("/*ROOM*/", "game/room_rig.js")):
     body = read(ROOT, "src", src)
     assert page.count(mark) == 1 and "</script" not in body, mark
     page = page.replace(mark, body)
