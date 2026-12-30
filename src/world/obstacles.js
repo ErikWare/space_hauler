@@ -97,8 +97,8 @@ Object.assign(GAME, {
     }
   },
   _paintObstacle(g, o, x, y, R, simple) {
-    // Battle terrain carries a real PNG body (planetoid / asteroid chunk / hull
-    // wreck) assigned at arena seed — procedural polygons read as flat grey
+    // Battle terrain carries a real PNG body (planetoid / asteroid)
+    // assigned at arena seed — procedural polygons read as flat grey
     // blobs next to the sprite-art rocks around them. Falls through to the
     // procedural paint whenever the art isn't loaded (headless, first frames).
     if (o.art && typeof ART !== "undefined" && ART.draw

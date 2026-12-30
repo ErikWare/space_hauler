@@ -20,7 +20,7 @@ Object.assign(GAME, {
     this.mapZoomReset();   // always open on the full-system view
     s.mapSetWaypointMode = false;   // never open already armed
     s.mapTerritoryPanel = null;     // objectives panel starts closed
-    s.mapEmpireOpen = false; s.mapEmpireNetId = null; s.mapEmpireOutpostId = null;
+    s.mapEmpireOpen = false; s.mapEmpireNetId = null; s.mapEmpireOutpostId = null; s.mapSites = null;
     input.ax = input.ay = 0; s.thrusting = false; s.holdT = 0; s.charge = 0;
     sfx("grab");
   },
@@ -28,7 +28,7 @@ Object.assign(GAME, {
     const s = this.state;
     if (!s.galaxyMapOpen) return;
     s.galaxyMapOpen = false; s.mapSetWaypointMode = false; s.mapTerritoryPanel = null;
-    s.mapEmpireOpen = false; s.mapEmpireNetId = null; s.mapEmpireOutpostId = null; sfx("drop");
+    s.mapEmpireOpen = false; s.mapEmpireNetId = null; s.mapEmpireOutpostId = null; s.mapSites = null; sfx("drop");
   },
   toggleGalaxyMap() { if (this.state.galaxyMapOpen) this.closeGalaxyMap(); else this.openGalaxyMap(); },
 
@@ -163,6 +163,7 @@ Object.assign(GAME, {
       return true;
     }
     if (s.mapSetWaypointMode) { this._setNavWaypointAt(x, y); return true; }   // armed → drop it here
+    if (this.galaxyMapSitesClick(x, y)) return true;       // the log of heavy body sites (game/site_log.js)
     if (this.galaxyMapEmpireClick(x, y)) return true;      // player outpost networks (not station lanes)
     if (this.galaxyMapTerritoryClick(x, y)) return true;   // Phase 6: wedge tap → objectives panel
     return true;
@@ -312,10 +313,11 @@ Object.assign(GAME, {
     // region sites: typed glyphs — ⬡ asteroid cluster, ✕ shipwreck, ✦ alien derelict
     g.font = "bold 9px monospace"; g.textAlign = "center";
     for (const t of (s.sites || [])) {
-      if (!t.discovered) continue;
+      if (!t.discovered && !t.marked) continue;
       const p = this.mapPoint(t.x, t.y), def = SITE_DEFS[t.type];
-      g.fillStyle = def.mapCol;
-      g.fillText(def.glyph, p.x, p.y + 3);
+      g.fillStyle = t.discovered ? def.mapCol : "#d6ff7a";
+      g.fillText(t.discovered ? def.glyph : "?", p.x, p.y + 3);   // ?: another site has pointed to it
+      if (!t.discovered) { g.strokeStyle = "#d6ff7a"; g.lineWidth = 1; g.beginPath(); g.arc(p.x, p.y, 7, 0, TAU); g.stroke(); }
     }
 
     // survey contacts: whatever the sweeps picked up but you haven't flown to.
@@ -501,6 +503,7 @@ Object.assign(GAME, {
     // Phase 6: territory objectives panel — topmost (game/objectives.js)
     this.drawTerritoryPanelOverlay(g);
     if (this.drawEmpirePanelOverlay) this.drawEmpirePanelOverlay(g);
+    this.drawSiteLog(g);
     this._drawMapCloseButton(g);
   },
 
@@ -667,13 +670,13 @@ Object.assign(GAME, {
     g.fillRect(12, lay.pirateY - 3, 7, 7);
     g.fillStyle = "#9aa7b8";
     g.fillText(lay.pirateLabel, 30, lay.pirateY);
-    if (lay.empireBtn) {
-      const b = lay.empireBtn, open = !!this.state.mapEmpireOpen;
+    for (const [b, open, shut, name] of [[lay.empireBtn, !!this.state.mapEmpireOpen, "EMPIRE ▸  inspect nets", "EMPIRE ▾"], [lay.sitesBtn, !!this.state.mapSites, "SITES ▸  " + this.state.sites.filter(t => t.discovered).length + " found", "SITES ▾"]]) {
+      if (!b) continue;
       g.fillStyle = open ? "rgba(20,50,56,0.92)" : "rgba(12,22,30,0.88)";
       g.strokeStyle = open ? "#57e6ff" : "#2a6a72"; g.lineWidth = 1;
       g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 6); g.fill(); g.stroke();
       g.fillStyle = "#57e6ff"; g.font = "bold 8px monospace";
-      g.fillText(open ? "EMPIRE ▾" : "EMPIRE ▸  inspect nets", b.x + 8, b.y + b.h / 2);
+      g.fillText(open ? name : shut, b.x + 8, b.y + b.h / 2);
     }
     g.textBaseline = "alphabetic";
   },
@@ -699,10 +702,11 @@ Object.assign(GAME, {
     const empireBtn = counts.player
       ? { x: 12, y: y + 2, w: 168, h: 20 }
       : null;
+    if (empireBtn) y += 26;
     return {
       rows, yours, pirateY,
       pirateLabel: "PIRATE VOID · " + (counts.pirate || 0) + " dens · " + voids + " cells",
-      empireBtn, counts,
+      empireBtn, sitesBtn: { x: 12, y: y + 2, w: 140, h: 24 }, counts,
     };
   },
 
@@ -810,7 +814,7 @@ Object.assign(GAME, {
   _empireOpen(root, outpost) {
     const s = this.state;
     s.mapEmpireOpen = true;
-    s.mapTerritoryPanel = null;
+    s.mapTerritoryPanel = null; s.mapSites = null;
     if (root) s.mapEmpireNetId = root.id != null ? root.id : root;
     if (outpost) s.mapEmpireOutpostId = outpost.id != null ? outpost.id : outpost;
     else if (root && s.mapEmpireOutpostId == null) s.mapEmpireOutpostId = root.id;

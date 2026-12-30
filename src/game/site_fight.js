@@ -3,6 +3,8 @@
 // Rules only: no page, no pictures, no GAME, no random numbers. The host owns the ship and tells the player what happens.
 //
 //   const plan = SiteFight.plan(type, danger, seed);   // a site from the grounds and arms of content/sites.js: the same three, the same site
+//                                  // a fourth argument, the strongest row of SITE_ARMS it may take; 0: no guns, only old buildings and f.thing, the one thing to do there
+//   f.armed;                       // has turrets. Without them there is nothing to win: f.phase is 'cleared' from the start
 //   const f = SiteFight.create(plan, { x, y, tough: 1, ...saved });   // tough: times hp. saved: what saved() gave before, { broken, hurt }. cleared: it is over
 //   f.step(dt, ship, view);        // ship { x, y, vx, vy, r }, null when there is none. view { x0, y0, x1, y1 }, what the player can see, in world units: a turret
 //                                  // out of it holds its fire. Left out: everything is in view
@@ -31,15 +33,16 @@ const SiteFight = (() => {
 
   class Fight {
     constructor(plan, o = {}) {
-      this.plan = plan; this.x = o.x || 0; this.y = o.y || 0; this.danger = o.danger || plan.danger; const k = this.k = strength(this.danger), hp = k * (o.tough || 1); this.t = 0; this.phase = 'fight'; this.events = []; this.missiles = []; this.pellets = []; this.beams = []; this.guards = 0; this.made = 0; this.queue = [];
+      this.plan = plan; this.armed = plan.parts.some(p => KIND[p.kind].turret); this.x = o.x || 0; this.y = o.y || 0; this.danger = o.danger || plan.danger; const k = this.k = strength(this.danger), hp = k * (o.tough || 1); this.t = 0; this.phase = 'fight'; this.events = []; this.missiles = []; this.pellets = []; this.beams = []; this.guards = 0; this.made = 0; this.queue = [];
       this.bodies = plan.bodies.map(([model, x, y, turn, size]) => ({ model, x: this.x + x, y: this.y + y, turn, size, r: o.radius(model) * size }));
       this.parts = plan.parts.map((p, i) => { const K = KIND[p.kind], b = this.bodies[p.on]; return { id: p.id, kind: p.kind, i, on: p.on, x: b.x + (p.dx || 0), y: b.y + (p.dy || 0), r: K.r, turret: !!K.turret, armour: K.hp[0] * hp, armourMax: K.hp[0] * hp, hull: K.hp[1] * hp, hullMax: K.hp[1] * hp, dead: false, downT: 0, brood: 3, gunT: i * 0.3, pace: 1,
         a: atan2(p.dy || 0.4, p.dx || 0) + i * 1.3, home: PI / 2 + (i % 2 ? 0.5 : -0.5), mode: 'sweep', modeT: 0, aware: 0, jam: 0, sees: false, dim: false }; });
+      const q = plan.thing; this.thing = q ? { kind: q.kind, on: q.on, x: this.bodies[q.on].x + q.dx, y: this.bodies[q.on].y + q.dy, done: !!o.done } : null;
       const by = id => { const p = this.parts.find(p => p.id === id); if (!p) throw Error(plan.name + ': no part ' + id); return p; };
       this.links = plan.links.map(([a, b]) => ({ from: by(a), to: by(b), does: FEEDS[by(a).kind], live: true }));
       for (const p of this.parts) {   // a save may name parts this plan has not
         const h = o.hurt && o.hurt[p.id]; if (h) { p.armour = clamp(+h[0] || 0, 0, p.armourMax); p.hull = clamp(+h[1] || 0, 0, p.hullMax); if (h[2] > 0) p.downT = min(PAIR, h[2]); }
-        if (p.hull <= 0 || o.broken && o.broken.includes(p.id)) { p.dead = true; p.armour = p.hull = 0; p.mode = 'dead'; }
+        if (p.hull <= 0 || plan.parts[p.i].fallen || o.broken && o.broken.includes(p.id)) { p.dead = true; p.armour = p.hull = 0; p.mode = 'dead'; }
       }
       if (o.cleared) for (const p of this.parts) { p.dead = true; p.downT = p.armour = p.hull = 0; p.mode = 'dead'; }
       this.settle(true); if (this.won()) this.phase = 'cleared';
@@ -130,12 +133,25 @@ const SiteFight = (() => {
     pointers(view, pad = 0) { const cx = (view.x0 + view.x1) / 2, cy = (view.y0 + view.y1) / 2, w = (view.x1 - view.x0) / 2 - pad, h = (view.y1 - view.y0) / 2 - pad, out = []; for (const p of this.phase === 'fight' ? this.targets() : []) { const dx = p.x - cx, dy = p.y - cy, k = max(abs(dx) / w, abs(dy) / h); if (k > 1) out.push({ target: p, x: cx + dx / k, y: cy + dy / k, angle: atan2(dy, dx) }); } return out; }
   }
   // A site for this type and danger. seed: a whole number of its own; it picks the ground and the arms, which side is which, and how the loose rocks lie.
-  function plan(type, danger, seed) {
+  function plan(type, danger, seed, most = danger) {
     let x = (seed ^ 0x5bd1e995) >>> 0; const roll = () => { x = (x + 0x6d2b79f5) >>> 0; let t = Math.imul(x ^ x >>> 15, 1 | x); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; }, pick = a => a[floor(roll() * a.length)];
-    const row = SITE_ARMS.find(r => danger <= r.upTo) || SITE_ARMS[SITE_ARMS.length - 1], arms = pick(row.arms), ground = pick(SITE_GROUNDS[row.ground][type]), side = roll() < 0.5 ? -1 : 1, used = new Set(ground.mounts.filter((m, i) => arms.parts[i]).map(m => m[0]));
-    const bodies = ground.bodies.map(([model, bx, by, turn, size], i) => { const loose = used.has(i) ? 0 : 1; return [model, side * bx + loose * (roll() - 0.5) * 20, by + loose * (roll() - 0.5) * 20, side * turn, size]; });
+    const S = SITE_SHIPS.length, n = (seed >>> 21) % S, ship = SITE_SHIPS[n].id, call = m => m.replace('wreck_', ship + '_').replace('other_', SITE_SHIPS[(n + 1 + (seed >>> 25) % (S - 1)) % S].id + '_');
+    if (!most) return { ...quiet(type, danger, roll, pick, call), ship };
+    const row = SITE_ARMS.find(r => min(danger, most) <= r.upTo) || SITE_ARMS[SITE_ARMS.length - 1], arms = pick(row.arms), ground = pick(SITE_GROUNDS[row.ground][type]), side = roll() < 0.5 ? -1 : 1, up = roll() < 0.5 && !ground.bodies.some(b => (SiteRig.MODELS[b[0]] || {}).stuff === 'stone') ? -1 : 1, used = new Set(ground.mounts.filter((m, i) => arms.parts[i]).map(m => m[0]));
+    const bodies = ground.bodies.map(([model, bx, by, turn, size], i) => { const loose = used.has(i) ? 0 : 1; return [call(model), side * bx + loose * (roll() - 0.5) * 20, up * by + loose * (roll() - 0.5) * 20, side * up * turn, size]; });   // temples stand upright, the rest may lie either way up
     const id = i => arms.parts[i] + i, parts = []; ground.mounts.forEach(([on, dx = 0, dy = 0], i) => { if (arms.parts[i]) parts.push({ id: id(i), kind: arms.parts[i], on, dx: side * dx, dy }); });
-    return { name: type, type, danger, bodies, parts, links: arms.links.map(([a, b]) => [id(a), id(b)]) };
+    bodies.forEach(([model, , , , size], i) => { if (!used.has(i) && SiteRig.MODELS[model].holds && radius(model) * size > 75 && roll() < 0.6) { const kind = pick(SITE_QUIET[type].buildings); parts.push({ id: 'ruin' + i, kind, on: i, dx: 0, dy: 4, fallen: true }); } });   // what fell long ago
+    return { name: type, type, danger, ship, bodies, parts, links: arms.links.map(([a, b]) => [id(a), id(b)]) };
+  }
+  // A site without guns: a ground with buildings that are dark or down, small bodies wherever there is room, and one thing to do.
+  function quiet(type, danger, roll, pick, call) {
+    const Q = SITE_QUIET[type], ground = pick(Q.grounds), side = roll() < 0.5 ? -1 : 1, many = ([a, b]) => a + floor(roll() * (b - a + 1)), bodies = ground.bodies.map(([model, x, y, turn, size]) => [call(model), side * x + (roll() - 0.5) * 12, y + (roll() - 0.5) * 12, side * turn, size]);
+    for (let n = many(Q.loose.n), tries = 0; n > 0 && tries < 60; tries++) {
+      const model = pick(Q.loose.models), size = Q.loose.size[0] + roll() * (Q.loose.size[1] - Q.loose.size[0]), r = radius(model) * size, x = (roll() * 2 - 1) * (SITE_SPAN.x - r), y = (roll() * 2 - 1) * (SITE_SPAN.y - r), turn = roll() * TAU;
+      if (bodies.every(b => hypot(b[1] - x, b[2] - y) > radius(b[0]) * b[4] + r + SITE_SPAN.way)) { bodies.push([model, x, y, SiteRig.MODELS[model].stuff === 'stone' ? 0 : turn, size]); n--; }
+    }
+    const [on, dx, dy] = ground.thing, parts = ground.stands.filter(s => s[0] !== on || hypot(s[1] - dx, s[2] - dy) > 60).slice(0, many(Q.n)).map(([on, dx = 0, dy = 0], i) => { const kind = pick(Q.buildings); return { id: kind + i, kind, on, dx: side * dx, dy, fallen: roll() < Q.fallen }; });
+    return { name: type, type, danger, bodies, parts, links: [], thing: { kind: pick(Q.things), on, dx: side * dx, dy } };
   }
   // o.radius(model): how far a body is solid at size 1; from the models when they are there.
   const radius = m => { const d = SiteRig.MODELS[m]; return d.width / 2 * d.solid; };

@@ -451,11 +451,11 @@ Object.assign(GAME, {
   // Survey body archetypes at each mark (sprite + Reva-style chatter keys).
   _tutorMarkKinds() {
     return [
-      { kind: "rock", art: "asteroid_b", kindLabel: "ORE MASS", r: 95,
+      { kind: "rock", kindLabel: "ORE MASS", r: 95,
         label: "ORE MASS" },
-      { kind: "wreck", art: "wreck_hull", kindLabel: "DERELICT HULL", r: 110,
+      { kind: "wreck", kindLabel: "DERELICT HULL", r: 110,
         label: "DERELICT" },
-      { kind: "artifact", art: "alien_body", kindLabel: "ALIEN RELIC", r: 85,
+      { kind: "artifact", kindLabel: "ALIEN RELIC", r: 85,
         label: "ALIEN RELIC" },
     ];
   },
@@ -500,7 +500,6 @@ Object.assign(GAME, {
         label: mk.label,
         kind: mk.kind,
         kindLabel: mk.kindLabel,
-        art: mk.art,
         r: mk.r,
         rot: rnd() * Math.PI * 2,
       });
@@ -547,7 +546,7 @@ Object.assign(GAME, {
       x: wp.x, y: wp.y,
       r: wp.r || 90,
       kind: wp.kind,
-      art: wp.art || "asteroid_b",
+      model: { rock: "rock_tall", wreck: "hauler_mid", artifact: "shrine" }[wp.kind],
       rot: wp.rot || 0,
       done: !!wp.done,
       label: wp.label || ("MARK " + (i + 1)),
@@ -654,10 +653,7 @@ Object.assign(GAME, {
       if (q && q.phase === "rendezvous") continue;
       const p = this.SF(o.x, o.y);
       const W = Math.max(28, (o.r || 90) * 1.15 * z);
-      let drew = false;
-      if (typeof ART !== "undefined" && ART.draw)
-        drew = ART.draw(g, o.art, p.x, p.y, W, o.rot || 0);
-      if (!drew) {
+      if (!o.pic || !o.pic.draw(g, p.x, p.y)) {   // siteFrame paints it
         g.fillStyle = o.kind === "artifact" ? "#b78aff" : (o.kind === "wreck" ? "#8a8f98" : "#c9784a");
         g.beginPath(); g.ellipse(p.x, p.y, W * 0.45, W * 0.32, o.rot || 0, 0, TAU); g.fill();
       }
@@ -1933,7 +1929,7 @@ Object.assign(GAME, {
         ? q.waypoints.map(w => ({
           x: +w.x, y: +w.y, done: !!w.done, label: w.label || null,
           kind: w.kind || null, kindLabel: w.kindLabel || null,
-          art: w.art || null, r: w.r != null ? +w.r : null, rot: w.rot != null ? +w.rot : null,
+          r: w.r != null ? +w.r : null, rot: w.rot != null ? +w.rot : null,
           skirmishSpawned: !!w.skirmishSpawned,
         }))
         : null,
