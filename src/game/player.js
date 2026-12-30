@@ -1160,7 +1160,8 @@ Object.assign(GAME, {
     }
     const home = this.homeStationObj();
     // Onboarding specials: death is a scripted exit (scout survive / end trap).
-    if (this.onTutorSpecialDeath && this.onTutorSpecialDeath()) {
+    const scripted = !!(this.onTutorSpecialDeath && this.onTutorSpecialDeath());
+    if (scripted) {
       // Scout path already advanced the ladder; still need a recovery berth.
       // End path fires the ambush VN / merc restart and may wipe holdings.
       if (s.mercenary) return;
@@ -1169,14 +1170,40 @@ Object.assign(GAME, {
     // thing that moves your respawn, so an unsaved deep run is a real gamble
     const sp = s.savePoint;
     const at = sp ? { x: sp.x, y: sp.y, name: sp.name } : { x: home.pos.x, y: home.pos.y, name: home.name };
+    const lost = this.lossReport(at.name);   // before the ship is moved: it reads who was shooting, and where
     ForgeCombat.onPlayerDeath(s, { x: at.x, y: at.y });
-    s.onPlanet = false;
+    s.onPlanet = false; s.tapFlyDest = null;   // the old course would fly the new ship straight back
     s.cam.x = s.x; s.cam.y = s.y;
     s.fuel = Math.max(s.fuel, s.fuelMax * 0.5); s.invuln = CONFIG.invulnT * 4;
     if (s.tows.length) this.dropAllTows();
     for (const al of s.aliens) { al.aggro = false; if (al.state !== "DEAD") al.state = "IDLE"; }
     sfx("boom"); toast("SHIP DESTROYED — recovered at " + at.name + " (−" + CONFIG.defeatPenalty + "cr)");
     this.onPlayerDeathContracts();   // Phase 4: defender down → defense contract fails
+    if (!scripted) this.showLoss(lost);      // the story missions tell their own ending
+  },
+  // What a lost ship cost, one line each. By the existing rules the fee and the towed bodies go;
+  // everything aboard (goods, ore, items) stays.
+  lossReport(berth) {
+    const s = this.state, near = (a) => this.dist(s.x, s.y, a.x, a.y);
+    const foe = s.aliens.filter(a => a.state === "COMBAT" && near(a) < 1600).sort((a, b) => near(a) - near(b))[0];
+    const F = foe && ForgeFaction.FACTIONS[foe.faction], R = this.regionAt(s.x, s.y), where = R ? " in " + this.regionLabel(R) : "";
+    const goods = Object.values(s.planetCargo || {}).reduce((n, v) => n + Math.max(0, v | 0), 0);
+    const out = [(F ? F.name + " raiders shot you down" : "Your ship broke up") + where + ".",
+      "You are back at " + berth + " with the ship repaired.",
+      "Recovery fee: " + Math.min(s.credits, CONFIG.defeatPenalty) + "cr."];
+    if (s.tows.length) out.push("What you had in tow was left behind.");
+    out.push(goods ? "Your hold is safe: " + goods + (goods === 1 ? " good" : " goods") + " still aboard." : "Nothing aboard was lost.");
+    return out;
+  },
+  showLoss(lines) {
+    if (HEADLESS || typeof document === "undefined") return;
+    const old = document.getElementById("lostModal"); if (old) old.remove();
+    const box = document.createElement("div"); box.id = "lostModal";
+    box.innerHTML = '<div class="saCard"><h3>SHIP DESTROYED</h3>' + lines.map(() => "<p></p>").join("") + "<button disabled>Continue</button></div>";
+    box.querySelectorAll("p").forEach((p, i) => { p.textContent = lines[i]; });
+    const b = box.querySelector("button"); b.addEventListener("click", () => box.remove());
+    setTimeout(() => { b.disabled = false; }, 700);   // a tap meant for flying must not dismiss it unread
+    document.body.appendChild(box);
   },
 
   // ---- tractor tow chain ----

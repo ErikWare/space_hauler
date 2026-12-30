@@ -872,9 +872,9 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     background:#0e1626;color:#57d1c9;font-family:inherit;font-size:11px;font-weight:700;
     cursor:pointer;letter-spacing:.5px}
   .stSellAllBtn:hover{background:#13343a}
-  #sellAllModal{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
+  #sellAllModal,#lostModal{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
     background:rgba(2,5,12,.66);font-family:inherit}
-  #sellAllModal .saCard{width:340px;max-width:88vw;background:rgba(6,10,22,.98);border:1px solid #1c5a54;
+  #sellAllModal .saCard,#lostModal .saCard{width:340px;max-width:88vw;background:rgba(6,10,22,.98);border:1px solid #1c5a54;
     border-radius:12px;padding:18px 20px;box-shadow:0 0 26px rgba(87,209,201,.28);color:#e8edf4}
   #sellAllModal h3{margin:0 0 12px;color:#57d1c9;font-size:15px;letter-spacing:.5px;font-weight:700}
   #sellAllModal .saLbl{font-size:12px;color:#9aa7b8;margin-bottom:8px}
@@ -894,6 +894,13 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   #sellAllModal .saConfirm{border-color:#1c5a54;color:#57d1c9}
   #sellAllModal .saConfirm:hover{background:#13343a}
   #sellAllModal .saConfirm:disabled{opacity:.45;cursor:default}
+  /* Ship lost: who, where, what it cost, what was kept (player.js showLoss) */
+  #lostModal{font-family:ui-monospace,Menlo,monospace} #lostModal .saCard{box-sizing:border-box}
+  #lostModal h3{margin:0 0 12px;color:#ff6b6b;font-size:17px;letter-spacing:.5px}
+  #lostModal p{margin:0 0 10px;font-size:14px;line-height:1.4}
+  #lostModal button{width:100%;min-height:46px;margin-top:8px;border-radius:8px;border:1px solid #1c5a54;
+    background:#13343a;color:#57d1c9;font-family:inherit;font-size:14px;font-weight:700}
+  #lostModal button:disabled{opacity:.45}
 </style>
 </head>
 <body>
@@ -15588,7 +15595,8 @@ Object.assign(GAME, {
     }
     const home = this.homeStationObj();
     // Onboarding specials: death is a scripted exit (scout survive / end trap).
-    if (this.onTutorSpecialDeath && this.onTutorSpecialDeath()) {
+    const scripted = !!(this.onTutorSpecialDeath && this.onTutorSpecialDeath());
+    if (scripted) {
       // Scout path already advanced the ladder; still need a recovery berth.
       // End path fires the ambush VN / merc restart and may wipe holdings.
       if (s.mercenary) return;
@@ -15597,14 +15605,40 @@ Object.assign(GAME, {
     // thing that moves your respawn, so an unsaved deep run is a real gamble
     const sp = s.savePoint;
     const at = sp ? { x: sp.x, y: sp.y, name: sp.name } : { x: home.pos.x, y: home.pos.y, name: home.name };
+    const lost = this.lossReport(at.name);   // before the ship is moved: it reads who was shooting, and where
     ForgeCombat.onPlayerDeath(s, { x: at.x, y: at.y });
-    s.onPlanet = false;
+    s.onPlanet = false; s.tapFlyDest = null;   // the old course would fly the new ship straight back
     s.cam.x = s.x; s.cam.y = s.y;
     s.fuel = Math.max(s.fuel, s.fuelMax * 0.5); s.invuln = CONFIG.invulnT * 4;
     if (s.tows.length) this.dropAllTows();
     for (const al of s.aliens) { al.aggro = false; if (al.state !== "DEAD") al.state = "IDLE"; }
     sfx("boom"); toast("SHIP DESTROYED — recovered at " + at.name + " (−" + CONFIG.defeatPenalty + "cr)");
     this.onPlayerDeathContracts();   // Phase 4: defender down → defense contract fails
+    if (!scripted) this.showLoss(lost);      // the story missions tell their own ending
+  },
+  // What a lost ship cost, one line each. By the existing rules the fee and the towed bodies go;
+  // everything aboard (goods, ore, items) stays.
+  lossReport(berth) {
+    const s = this.state, near = (a) => this.dist(s.x, s.y, a.x, a.y);
+    const foe = s.aliens.filter(a => a.state === "COMBAT" && near(a) < 1600).sort((a, b) => near(a) - near(b))[0];
+    const F = foe && ForgeFaction.FACTIONS[foe.faction], R = this.regionAt(s.x, s.y), where = R ? " in " + this.regionLabel(R) : "";
+    const goods = Object.values(s.planetCargo || {}).reduce((n, v) => n + Math.max(0, v | 0), 0);
+    const out = [(F ? F.name + " raiders shot you down" : "Your ship broke up") + where + ".",
+      "You are back at " + berth + " with the ship repaired.",
+      "Recovery fee: " + Math.min(s.credits, CONFIG.defeatPenalty) + "cr."];
+    if (s.tows.length) out.push("What you had in tow was left behind.");
+    out.push(goods ? "Your hold is safe: " + goods + (goods === 1 ? " good" : " goods") + " still aboard." : "Nothing aboard was lost.");
+    return out;
+  },
+  showLoss(lines) {
+    if (HEADLESS || typeof document === "undefined") return;
+    const old = document.getElementById("lostModal"); if (old) old.remove();
+    const box = document.createElement("div"); box.id = "lostModal";
+    box.innerHTML = '<div class="saCard"><h3>SHIP DESTROYED</h3>' + lines.map(() => "<p></p>").join("") + "<button disabled>Continue</button></div>";
+    box.querySelectorAll("p").forEach((p, i) => { p.textContent = lines[i]; });
+    const b = box.querySelector("button"); b.addEventListener("click", () => box.remove());
+    setTimeout(() => { b.disabled = false; }, 700);   // a tap meant for flying must not dismiss it unread
+    document.body.appendChild(box);
   },
 
   // ---- tractor tow chain ----
@@ -66154,6 +66188,19 @@ Object.assign(GAME, {
     if (Math.hypot(s.x - home2.pos.x, s.y - home2.pos.y) > 250) throw new Error("unsaved defeat must fall back to home");
     if (s.hp.hull !== s.hp.hullMax) throw new Error("hull not restored on respawn");
     if (s.credits !== 150) throw new Error("defeat penalty wrong: " + s.credits);
+
+    // ===== 17b) A lost ship keeps its hold, drops its course, and the report says who, where and what =====
+    this.init(); s = this.state; s.savePoint = null; s.credits = 60; s.planetCargo = { carrot: 10, stone: 3 };
+    s.x = 5000; s.y = 5000; s.tapFlyDest = { x: 9000, y: 5000 };
+    s.aliens = [ForgeFaction.generateAlienShip("nox", "normal", { rng: rnd, x: 5300, y: 5000 })]; s.aliens[0].state = "COMBAT";
+    let lossLines = null; const showLoss = this.showLoss; this.showLoss = (l) => { lossLines = l; };
+    s.hp.shield = 0; s.hp.armor = 0; s.hp.hull = 1; s.invuln = 0;
+    try { this.damageShip(500); } finally { this.showLoss = showLoss; }
+    if (JSON.stringify(s.planetCargo) !== '{"carrot":10,"stone":3}') throw new Error("a lost ship must keep its hold: " + JSON.stringify(s.planetCargo));
+    if (s.tapFlyDest) throw new Error("a lost ship must drop its course");
+    const lossText = (lossLines || []).join(" ");
+    for (const bit of ["Nox raiders shot you down in ", "back at " + home2.name, "fee: 60cr", "13 goods still aboard"])
+      if (lossText.indexOf(bit) < 0) throw new Error("loss report lacks '" + bit + "': " + lossText);
 
     // ===== 17a) SAVE POINTS: berth-gated saving; save point drives respawn =====
     // Saving is only legal at a station/outpost berth or on a planet — that is
