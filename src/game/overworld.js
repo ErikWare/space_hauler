@@ -425,7 +425,6 @@ const OVERWORLD = (() => {
   let hitFx = {};        // entity id → wobble timer
   let parts = [];        // particles
   let floats = [];       // rising pickup text
-  let specks = [];       // drifting pollen / leaves
   let tapMark = null;
   let tool = 'hand';     // the tool bar: hand / hoe / seeds / can; back to hand on landing and every morning
   let rain = null;       // screen-space rain streaks
@@ -795,12 +794,10 @@ const OVERWORLD = (() => {
     ];
     const npcs = D.folk.map((f, si) => { const n = Object.assign({ slot: si, spots: SPOTS[si], role: SLOTS[si].role, kid: SLOTS[si].kid, key: 'folk_' + D.set + '_' + folkArt(D.set, si) }, f), look = typeof CharRig !== 'undefined' ? CharRig.look(D.set, folkArt(D.set, si)) : null; return { id: n.id, kind: 'npc', def: n, key: n.key, look, name: n.name, h: HERO_H * (look && look.h || 1), x: (n.spots[0][0] + 0.5) * T, y: (n.spots[0][1] + 0.9) * T, path: null, wait: 2 + Math.random() * 5, heading: Math.PI / 2, spot: 0 }; });
     for (const n of npcs) E.push(n);
-    const flies = [];
-    for (let i = 0; i < 7; i++) flies.push({ x: (vx - 10 + rnd() * 30) * T, y: (vy + rnd() * 24) * T, t: rnd() * 10, ox: 0, oy: 0 });
     const player = { kind: 'player', x: (px + 6.5) * T, y: (py + 2.4) * T, vx: 0, vy: 0, dir: 'n', heading: -Math.PI / 2, headTo: -Math.PI / 2, speed: 0, gait: 0, path: null, act: null, swing: null };
     E.push(player);
 
-    const world = { key, def: D, plan: P, sv, ground, reserved, farmable, E, npcs, flies, player, trails, marks, loot: lootPool(D, key), solid: null, byId: {}, dlg: null, fade: 1, fadeDir: -1, fadeMsg: D.name + ' Surface', launching: false, seedSel: 0, dayT: 0, farm: [fx, fy], grove: P.zones[0] ? [(P.zones[0].r[0] + P.zones[0].r[2]) >> 1, (P.zones[0].r[1] + P.zones[0].r[3]) >> 1] : [vx, vy] };
+    const world = { key, def: D, plan: P, sv, ground, reserved, farmable, E, npcs, player, trails, marks, loot: lootPool(D, key), solid: null, byId: {}, dlg: null, fade: 1, fadeDir: -1, fadeMsg: D.name + ' Surface', launching: false, seedSel: 0, dayT: 0, farm: [fx, fy], grove: P.zones[0] ? [(P.zones[0].r[0] + P.zones[0].r[2]) >> 1, (P.zones[0].r[1] + P.zones[0].r[3]) >> 1] : [vx, vy] };
     for (const e of E) if (e.id) world.byId[e.id] = e;
     for (const k of Object.keys(sv.gone)) if (/^[ns]_/.test(k) && !world.byId[k]) delete sv.gone[k];   // interior ids (i_…) keep their state
     if (sv.hits) for (const k of Object.keys(sv.hits)) if (/^[ns]_/.test(k) && !world.byId[k]) delete sv.hits[k];
@@ -816,6 +813,8 @@ const OVERWORLD = (() => {
       startRules(world);
     }
     rebuildSolid(world); addPen(world);
+    world.folk = [player, ...npcs].map(who => ({ who, x: 0, y: 0, dir: 0 }));
+    world.life = Ambient.start(key, { seed: D.seed, ground: (tx, ty) => inMap(tx, ty) && !world.stands[ty * MW + tx] ? LIFE_GROUND[world.ground[ty * MW + tx]] || 'solid' : 'solid', lamps: E.filter(e => e.key === WAY('lamp')).map(e => ({ x: e.x, y: e.y, h: 46 })) });
     // every waypoint and spawn must be walkable: nudge to the nearest open tile
     const nearestOpen = (tx, ty) => { for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (walkable(world, tx + dx, ty + dy)) return [tx + dx, ty + dy]; return [tx, ty]; };
     for (const n of npcs) { n.def.spots = n.def.spots.map(sp => nearestOpen(sp[0], sp[1])); const s0 = n.def.spots[0]; n.x = (s0[0] + 0.5) * T; n.y = (s0[1] + 0.9) * T; }
@@ -828,15 +827,17 @@ const OVERWORLD = (() => {
     const fw = e.fw || 1, fh = e.fh || 1, x0 = e.tx - (e.left != null ? e.left : Math.floor(fw / 2));
     for (let y = e.ty - fh + 1; y <= e.ty; y++) for (let k = 0; k < fw; k++) if (inMap(x0 + k, y) && !(e.open && e.open.includes(k))) f(idx(x0 + k, y));
   }
+  const LIFE_GROUND = { [G.GRASS]: 'soft', [G.PEBBLE]: 'soft', [G.FLOWER]: 'soft', [G.PATH]: 'dust', [G.ROAD]: 'dust', [G.WATER]: 'wet', [G.SOIL]: 'bed', [G.HARVEST]: 'bed' };   // for ambient.js
   function rebuildSolid(world) {
-    const sol = new Uint8Array(MW * MH);
+    const sol = new Uint8Array(MW * MH), stands = new Uint8Array(MW * MH);   // stands: anything at all, walked through or not
     for (let i = 0; i < sol.length; i++) if (GSOLID[world.ground[i]]) sol[i] = 1;
     for (const e of world.E) {
-      if (!e.solid || isGone(world, e)) continue;
-      footprint(e, i => { sol[i] = 1; });
+      if (MOVERS[e.kind] || isGone(world, e)) continue;
+      if (e.tx == null) { const x = Math.floor(e.x / T), y = Math.floor((e.y - 1) / T); if (inMap(x, y)) stands[idx(x, y)] = 1; continue; }
+      footprint(e, i => { stands[i] = 1; if (e.solid) sol[i] = 1; });
     }
     if (!world.interior) for (const P of Object.values(PIECES)) if (P.solid) for (const i in world.sv[P.at]) sol[i] = 1;
-    world.solid = sol;
+    world.solid = sol; world.stands = stands;
   }
   const isGone = (world, e) => !!((e.kind === 'node' || e.kind === 'site') && world.sv.gone[e.id]);
   const walkable = (world, tx, ty) => inMap(tx, ty) && !world.solid[idx(tx, ty)];
@@ -2290,7 +2291,6 @@ const OVERWORLD = (() => {
       return;
     }
     if (e.kind === 'piece') { drawPiece(g, e, now); return; }
-    if (e.kind === 'fly') { const im = art('scat_' + w.def.set + '_critter'); const sc = 0.9 + 0.1 * Math.sin(e.f.t * 18); if (im) g.drawImage(im, e.x - 9 * sc, e.y - 40, 18 * sc, 18 * sc * im.naturalHeight / im.naturalWidth); return; }
     if (e.kind === 'player') { drawPlayer(g, w.player); return; }
     let wob = 0; if (hitFx[e.id] > 0) wob = Math.sin(hitFx[e.id] * 40) * 3;
     if (e.kind === 'ship') { drawShip(g, e); return; }
@@ -2348,6 +2348,7 @@ const OVERWORLD = (() => {
         if (lies && R.grime === 'vine') lay();
       }
     }
+    if (w.life) w.life.below(g);   // under every label, ring and mark
     for (const pl of (w.plots || [])) {
       const st = sv.plots[pl.id] | 0; if (pl.kind === 'homestead' ? st >= 2 : st) continue;
       const label = pl.kind !== 'homestead' ? 'For sale · ' + pl.price + '◈' : st === 0 ? pl.name + ' · deed ' + pl.price + '◈' : pl.name + ' · repair ' + needText(pl.repair);
@@ -2360,7 +2361,7 @@ const OVERWORLD = (() => {
     if (tapMark && tapMark.t > 0) { g.strokeStyle = tapMark.col; g.globalAlpha = Math.min(1, tapMark.t * 2); g.lineWidth = 2; g.beginPath(); g.arc(tapMark.x, tapMark.y, 10 + (0.8 - tapMark.t) * 14, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
     const near0 = w.near;
     if (near0) { const b = spriteBox(near0); g.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.2 * Math.sin(now * 5)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(near0.x, near0.y - 2, Math.max(16, b.w * 0.42), Math.max(6, b.w * 0.14), 0, 0, Math.PI * 2); g.stroke(); }
-    // pass 2: Y-sorted entities + crops + butterflies
+    // pass 2: Y-sorted entities + crops
     // statics were sorted once at build; only the movers + crops are sorted per frame, then merged
     if (!w.staticSorted) { w.staticSorted = w.E.filter(e => !MOVERS[e.kind]).sort((a, b) => a.y - b.y); }
     const dyn = [];
@@ -2373,7 +2374,6 @@ const OVERWORLD = (() => {
         if (piece === 'dome') { for (const layer of ['back', 'mid', 'front']) dyn.push(Object.assign({ layer, y: edge + { back: -3, mid: -1.5, front: 0 }[layer] * T }, e, layer === 'front' ? { glow } : null)); } else dyn.push(Object.assign({ y: edge - 0.2 * T }, e, piece === 'lantern' ? { glow } : null));
       }
     }
-    for (const f of w.flies) dyn.push({ kind: 'fly', x: f.x + f.ox, y: f.y + f.oy, f });
     if (w.vault) dyn.push(...vaultPieces());
     dyn.sort((a, b) => a.y - b.y);
     if (rigged()) CharRig.render(dyn.map(e => e.kind === 'player' ? CharRig.ready(CharRig.LOOKS.hero) && poseHero(p) : e.kind === 'npc' && CharRig.ready(e.look) && poseNPC(e) || e.kind === 'animal' && poseAnimal(e)), g.getTransform().a);
@@ -2386,16 +2386,12 @@ const OVERWORLD = (() => {
     }
     while (di < dyn.length) list.push(dyn[di++]);
     for (const e of list) paintEntity(g, e, now);
+    if (w.life) w.life.above(g);
     // pickup text
     for (const f of floats) { g.globalAlpha = Math.min(1, f.life * 1.5); g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.strokeText(f.text, f.x, f.y); g.fillStyle = f.col; g.fillText(f.text, f.x, f.y); }
     g.globalAlpha = 1;
-    // drifting pollen / leaves in the view
-    for (const k of specks) {
-      const px = vx0 + ((k.x + k.t * 0.02 * k.sp) % 1) * (vx1 - vx0), py = vy0 + ((k.y + k.t * 0.012 * k.sp + Math.sin(k.t * 0.8) * 0.01) % 1) * (vy1 - vy0);
-      g.fillStyle = 'rgba(255,250,200,' + (0.35 + 0.25 * Math.sin(k.t * 2)) + ')'; g.beginPath(); g.arc(px, py, 1.6, 0, Math.PI * 2); g.fill();
-    }
     // particles
-    for (const q of parts) { if (q.smoke) { const r0 = q.r0 || 4; g.globalAlpha = Math.min(0.5, q.life * (q.r0 ? 1.2 : 0.25)); g.fillStyle = q.col; g.beginPath(); g.arc(q.x, q.y, r0 + (q.r0 ? (0.45 - q.life) * 12 : (2.4 - q.life) * 4), 0, Math.PI * 2); g.fill(); continue; } g.globalAlpha = Math.max(0, q.life * 2); g.fillStyle = q.col; g.fillRect(q.x - 2, q.y - 2, 4, 4); }
+    for (const q of parts) { if (q.smoke) { g.globalAlpha = Math.min(0.5, q.life * 0.25); g.fillStyle = q.col; g.beginPath(); g.arc(q.x, q.y, 4 + (2.4 - q.life) * 4, 0, Math.PI * 2); g.fill(); continue; } g.globalAlpha = Math.max(0, q.life * 2); g.fillStyle = q.col; g.fillRect(q.x - 2, q.y - 2, 4, 4); }
     g.globalAlpha = 1;
     // nameplate for the nearest interactable
     const ne = w.near;
@@ -2419,6 +2415,7 @@ const OVERWORLD = (() => {
     const na = w.vault ? 0.62 : w.interior ? 0 : nightAlpha(sv.time);
     if (na > 0.01) drawLamps(g, list, now, na);
     if (na > 0.01 && w.rig && w.rig.pool) { g.save(); g.translate(...w.view); g.scale(z, z); for (const e of list) if (e.piece === 'lantern') w.rig.pool(g, e.x, e.edge, na / 0.62); g.restore(); }
+    if (w.life) { g.save(); g.translate(...w.view); g.scale(z, z); w.life.glow(g); g.restore(); }
     if (na > 0.2) {
       g.save(); g.globalCompositeOperation = 'lighter'; g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-cam.x, -cam.y);
       if (!_glow) { _glow = document.createElement('canvas'); _glow.width = _glow.height = 64; const c = _glow.getContext('2d'), gr = c.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,190,90,0.55)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); }
@@ -3064,10 +3061,10 @@ const OVERWORLD = (() => {
     else {
       p.gait += moved;
       const foot = p.fig && rigged() ? Math.floor(p.fig.c.p * 2) : Math.floor(p.gait / STRIDE * 2), fell = p.foot != null && foot !== p.foot; p.foot = foot;
-      if (fell) {   // footfall (the rig's own feet when it is drawing): dust puff + sound keyed to the ground
+      if (fell) {   // footfall (the rig's own feet when it is drawing): print, dust and sound keyed to the ground
         const gt = w.ground[idx(Math.floor(p.x / T), Math.floor(p.y / T))];
         const dusty = GFAM[gt] === 1 || GFAM[gt] === 3;
-        parts.push({ x: p.x + (Math.random() - 0.5) * 10, y: p.y - 2, vx: -p.vx * 12, vy: -8, life: 0.45, col: dusty ? 'rgba(190,160,120,0.55)' : 'rgba(120,180,90,0.45)', smoke: true, r0: 2 });
+        if (w.life) w.life.foot(p.x, p.y, p.heading, foot & 1 ? 1 : -1);
         sfx(dusty ? 'ow_step_dirt' : 'ow_step_grass');
       }
     }
@@ -3086,12 +3083,9 @@ const OVERWORLD = (() => {
     floats = floats.filter(f => f.life > 0);
     if (w.card) { w.card.t -= dt; if (w.card.t <= 0) w.card = null; }
     if (w.tip && (w.tip.t -= dt) <= 0) w.tip = null;
-    if (!specks.length) for (let i = 0; i < 14; i++) specks.push({ x: Math.random(), y: Math.random(), t: Math.random() * 9, sp: 0.4 + Math.random() * 0.6 });
-    for (const k of specks) { k.t += dt; }
-    // butterflies
+    // chimney smoke
     w.smokeT = (w.smokeT || 0) - dt;
     if (w.smokeT <= 0) { w.smokeT = 0.35; for (const b of [w.byId.farmhouse, w.byId.cantina, ...(w.marks || []).filter(e => e.pic && Math.hypot(e.x - p.x, e.y - p.y) < 14 * T)]) { if (b) for (const q of b.pic ? b.pic.smoke : [{ x: b.w * 0.28, y: -b.w * 0.95 }]) parts.push({ x: b.x + q.x, y: b.y + q.y, vx: 6 + Math.random() * 8, vy: -14, life: 2.4, col: 'rgba(235,235,240,0.45)', smoke: true }); } }
-    for (const f of w.flies) { f.t += dt; f.ox = Math.sin(f.t * 0.7) * 60 + Math.sin(f.t * 2.3) * 8; f.oy = Math.cos(f.t * 0.5) * 40 + Math.sin(f.t * 5) * 4; }
     for (const id of Object.keys(hitFx)) { hitFx[id] -= dt; if (hitFx[id] <= 0) delete hitFx[id]; }
     for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; if (!q.smoke) q.vy += 300 * dt; if (q.life <= 0) parts.splice(i, 1); }
     if (tapMark) { tapMark.t -= dt; if (tapMark.t <= 0) tapMark = null; }
@@ -3105,6 +3099,10 @@ const OVERWORLD = (() => {
       cam.y = clamp(clamp(cam.y + slide(fy, ptr.oy, 150, H - 130) * WALK * dt, p.y - my + 100, p.y + my - 100), my, MH * T - my);
       if (p.queue) { const at = screenToWorld(fx, fy); crossBeds(w, at.x, at.y); }
     } else { const k = Math.min(1, dt * 6); cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k; }
+    if (w.life) {
+      for (const f of w.folk) { f.x = f.who.x; f.y = f.who.y; f.dir = f.who.heading; }
+      w.life.weather = w.sv.weather; w.life.step(dt, cam.x - W / 2 / z, cam.y - H / 2 / z, cam.x + W / 2 / z, cam.y + H / 2 / z, w.folk, nightAlpha(w.sv.time) / 0.62);
+    }
     // contextual hint
     const ne = w.near; w.hint = ne ? plateText(w, ne).replace(' · ', ': ') + '  (tap or E)' : null;
   }
@@ -3150,7 +3148,7 @@ const OVERWORLD = (() => {
   // Free the baked chunks / patterns / pack / rig buffers when leaving (≈26 MB of canvases).
   function unloadWorld() {
     landWork(w); dropCast(); lamps = null; w.rig = null; for (const e of w.E) e.pic = null; if (typeof BldgRig !== 'undefined') BldgRig.forget();
-    chunks = null; pats = {}; parts = []; floats = []; specks = []; rain = null; hitFx = {};
+    chunks = null; pats = {}; parts = []; floats = []; rain = null; hitFx = {};
     if (typeof ART !== 'undefined' && ART.dropSurfacePacks && !(typeof HEADLESS !== 'undefined' && HEADLESS)) { try { ART.dropSurfacePacks(); } catch (e) { /* soft */ } }
   }
   // ── entry points ─────────────────────────────────────────────────────────
@@ -3175,7 +3173,7 @@ const OVERWORLD = (() => {
     // cancelled every tap. Landing starts from a clean stick.
     if (typeof input !== 'undefined') { input.ax = input.ay = 0; input.dock = input.closeMenu = input.mapToggle = input.landEdge = false; }
     s.tapFlyDest = null;
-    chunks = null; pats = {}; parts = []; floats = []; specks = []; rain = null; hitFx = {}; tapMark = null; tool = 'hand'; ptr = null; ui = null; cam.shake = 0; w.staticSorted = null;
+    chunks = null; pats = {}; parts = []; floats = []; rain = null; hitFx = {}; tapMark = null; tool = 'hand'; ptr = null; ui = null; cam.shake = 0; w.staticSorted = null;
     w.card = { text: D.name, sub: sv.weather !== 'clear' ? D.weather.sub : 'Day ' + sv.day, t: 3.2 };
     cam.z = zoomTgt = 1; cam.x = w.player.x; cam.y = w.player.y - 20;
     w.fade = 1; w.fadeDir = -1; w.fadeMsg = D.name + ' Surface';
@@ -3334,6 +3332,11 @@ const OVERWORLD = (() => {
           h.planetCargo = {}; bag.stone = 30; openShip(w, h); show(); b = ui.rects.find(q => q.mode === 'load' && q.row.k === 'stone') || ui.rects.find(q => q.mode === 'load'); const k0 = b.row.k; bag[k0] = 30; press(b.x + 5, b.y + 5, h); for (let k = 0; k < 120; k++) { tick(1 / 60, h); if (w.dlg) show(); } release(); ck(h.planetCargo[k0] > 12 && h.planetCargo[k0] + bag[k0] === 30, 'resting on Load keeps loading (' + h.planetCargo[k0] + ')');
           show(); press(ui.panel.x + 3, ui.panel.y + 60, h); release(); ck(w.dlg, 'a near miss inside the list keeps it open'); w.dlg = null; ui = null;
         }
+        // ambient life: every outdoor map has its own, it knows the ground, and nothing of it is left on a bed or indoors
+        for (const wk of Object.keys(WORLD_DEFS)) { const q = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {} }; land(q, wk); const L = w.life, p = w.player, F = Ambient.WORLDS[wk].foot, [fx, fy] = w.farm, printed = () => JSON.parse(L.state()).pop(), step = (x, y) => { const n = printed(); L.foot((x + 0.5) * T, (y + 0.5) * T, 0, 1); return printed() - n; };
+          w.fade = w.fadeDir = 0; w.sv.weather = w.def.weather.kind; for (let n = 0; n < 60; n++) tick(1 / 60, q); ck(L && L.world === wk && L.weather === w.def.weather.kind && Math.abs(w.folk[0].x - p.x) < 1 && w.folk.length === w.npcs.length + 1, wk + ': the small life sees the weather and the people');
+          ck(step(fx + 1, fy + 1) === 0, wk + ': no footprint on a bed'); const at = [...w.ground.keys()].find(i => w.ground[i] === G.GRASS && !w.stands[i]), road = [...w.ground.keys()].find(i => w.ground[i] === G.PATH && !w.stands[i]); ck(step(at % MW, at / MW | 0) === (F.soft.print ? 1 : 0) && step(road % MW, road / MW | 0) === 0, wk + ': prints only where the ground takes them'); }
+        { const inner = buildInterior(w, w.E.find(e => e.ikind)); ck(!inner.life, 'no small life indoors'); }
         // income: work a bed from digging to harvest, count every tap (one per swing, seed, crop and refill), and compare with mining at the same tool level
         // On each world with its own rule: waterings, clearings and the bonus for care. No world may lie more than a third off Mira
         { const rock = l => { const nd = NODES.rock; return (nd.n[0] + nd.n[1]) / 2 * GOODS.stone.sell / hitsOf('rock', {}, l); }, beds = [1, 3, 9];

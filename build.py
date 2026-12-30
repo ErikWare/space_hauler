@@ -57,6 +57,7 @@ GAME_FILES = [
     "game/clay_world_engine.js",   # locked procedural clay diorama engine (before planet_surface)
     "game/planet_surface.js",
     "vendor/three.bundle.js", "game/char_rig.js", "game/bldg_rig.js", "game/landmark_rig.js", "game/farm_rig.js", "game/animal_rig.js",   # models: global THREE, CharRig, BldgRig, LandmarkRig, FarmRig, AnimalRig, in this order, all before overworld
+    "game/ambient.js",            # Ambient: small life of the outdoor maps
     "game/overworld.js",          # walkable top-down surface (Mira) — splices in front of PLANET
     "game/phase7.js",
     "main.js",
