@@ -41,21 +41,17 @@ GAME_FILES = [
     "game/regions.js", "game/sites.js", "game/scan.js", "game/lineage.js", "game/politics.js", "game/victory.js", "game/tutorial.js",
     "game/faction_campaign.js",
     "game/drones.js", "game/ships.js", "game/contracts.js", "game/quests.js", "game/radio.js", "game/fleet.js", "game/npc_traders.js", "game/trade_routes.js", "game/trade_lanes.js", "game/hail.js", "game/galaxy_map.js", "game/objectives.js",
-    "game/battle_mode.js", "game/battle_arena.js", "game/battle_match.js", "game/battle_sandbox.js", "game/battle_opponent.js", "game/battle_control.js", "game/battle_net.js", "game/battle_ui.js",
+    "game/battle_mode.js", "game/battle_arena.js", "game/battle_match.js", "game/battle_sandbox.js", "game/battle_opponent.js", "game/battle_control.js", "game/battle_ui.js",
     "game/save.js",
     "game/title.js",
     "game/visual_novel.js",
     "game/player_portraits.js",
     "game/onboarding.js",
     "game/story_quests.js",
-    "lore/universe_history.js",
-    "lore/named_ships.js",
-    "lore/factions.js",
     "lore/site_lore.js",
     "game/merc_quests.js",
     "game/station_merc.js",
     "game/skills.js",
-    "game/authored_map.js",        # hand-placed regions stamped over the generator
     "vendor/three.bundle.js", "game/char_rig.js", "game/bldg_rig.js", "game/landmark_rig.js", "game/room_rig.js", "game/farm_rig.js", "game/animal_rig.js", "game/ship_rig.js", "game/station_rig.js", "game/showroom.js",   # models: global THREE, CharRig, BldgRig, LandmarkRig, RoomRig, FarmRig, AnimalRig, ShipRig, StationRig, SHOWROOM (models in the dock menus), in this order, all before overworld
     "game/ambient.js",            # Ambient: small life of the outdoor maps
     "game/overworld.js",          # walkable top-down surface (Mira) — splices in front of PLANET
