@@ -10,30 +10,8 @@
 //
 // Spec id form: st{stationId}_r{rank}  e.g. st0_r7
 
-const FIXERS = [
-  { key: "fixer_brek", name: "BREK",  color: "#c8a96e", title: "Dock Foreman",
-    voice: "gruff", blurb: "Mira's berth boss — wastes nothing, least of all words." },
-  { key: "fixer_june", name: "JUNE",  color: "#e07a4a", title: "Ash Broker",
-    voice: "dry", blurb: "Vesper/Cinder ash-trade fixer. Counts slag like coin." },
-  { key: "fixer_sol", name: "SOL",   color: "#ff8c4a", title: "Cinder Runner",
-    voice: "hot", blurb: "Runs heat and ore through Cinder's furnaces." },
-  { key: "fixer_kith", name: "KITH",  color: "#ff6a5e", title: "Gate Clerk",
-    voice: "formal", blurb: "Arix approach clerk who 'loses' paperwork for a fee." },
-  { key: "fixer_yara", name: "YARA",  color: "#8fd0ff", title: "Ice Warden",
-    voice: "cool", blurb: "Dusk ice-lane warden. Soft voice, hard contracts." },
-  { key: "fixer_toll", name: "TOLL",  color: "#d8884a", title: "Claim Agent",
-    voice: "sharp", blurb: "Sorn claim-jumper turned legitimate. Mostly." },
-  { key: "fixer_niv", name: "NIV",   color: "#b48aff", title: "Tithe Broker",
-    voice: "soft", blurb: "Halveth tithe-ship broker. Never says the whole price." },
-  { key: "fixer_qen", name: "QEN",   color: "#9a86c4", title: "Vault Liaison",
-    voice: "cold", blurb: "Nox Prime vault liaison. Patience as a weapon." },
-  { key: "fixer_gash", name: "GASH",  color: "#9fd36a", title: "Scrap Broker",
-    voice: "merc", blurb: "Wrecker's Anchorage scrap king. Free agent, free fire." },
-  { key: "fixer_sil", name: "SIL",   color: "#c9a8ff", title: "Shrine Keeper",
-    voice: "quiet", blurb: "Pale March shrine-keeper. Contracts that feel like rites." },
-];
 // by station id
-const STATION_FIXERS = STATION_TABLE.map(row => FIXERS.find(f => f.key === row.fixer));
+const STATION_FIXERS = STATION_TABLE.map(row => RESIDENT_TABLE.find(r => r.role === "fixer" && r.station === row.id));
 
 // Rank ladder: action escalates; late ranks require carrier decks + pay loot.
 // minEscortCap gates accept (escortCap from hull.escortSlots).
@@ -85,7 +63,6 @@ const STATION_MERC_POOL = [];
         minEscortCap: step.minEscort,
         boostMin: step.boost[0], boostMax: step.boost[1],
         rewardK: step.rewardK, lootTier: step.loot,
-        npc: fixer.key, npcName: fixer.name, npcColor: fixer.color,
         tag: step.tag, ask: step.ask,
         siteType: step.rank <= 3 ? "debris_field"
           : step.rank <= 5 ? "shipwreck"
@@ -98,29 +75,8 @@ const STATION_MERC_POOL = [];
   }
 })();
 
-// Register VN brief scenes for station mercs + cast colours.
+// Register VN brief scenes for station mercs.
 (function registerStationMercVN() {
-  if (typeof VN_SCENES === "undefined") return;
-  // Cast colours
-  if (typeof VN_CAST !== "undefined") {
-    for (const f of FIXERS) VN_CAST[f.name] = f.color;
-  }
-  // Portraits: prefer generated sprites/intro/<key>.png; else fall back to
-  // commander with the fixer's edge colour (no wrong faction-leader face).
-  if (typeof VN_ASSETS !== "undefined") {
-    for (const f of FIXERS) {
-      const key = f.key + "_neutral";
-      if (!VN_ASSETS[key]) {
-        VN_ASSETS[key] = {
-          src: "sprites/intro/" + f.key + ".png",
-          edge: f.color,
-        };
-        // If the PNG is missing at runtime the browser shows empty; generate
-        // via storyline/prompts/gen_station_fixers.py. Soft alias:
-        VN_ASSETS[f.key] = VN_ASSETS[key];
-      }
-    }
-  }
   if (!VN_SCENES.merc_accept) {
     VN_SCENES.merc_accept = {
       id: "merc_accept", background: "bg_wreckers_anchorage", character: null,
@@ -300,7 +256,9 @@ Object.assign(GAME, {
       for (const { id: sid } of STATION_TABLE)
         for (let r = 1; r <= 10; r++)
           check(ids.has("st" + sid + "_r" + r), "missing st" + sid + "_r" + r);
-      check(STATION_FIXERS.every(Boolean) && new Set(STATION_FIXERS).size === FIXERS.length, "every station has its own fixer");
+      check(STATION_TABLE.every(row => STATION_FIXERS[row.id] === RESIDENTS[row.fixer]), "every station has its own fixer, the same in both tables");
+      check(RESIDENT_TABLE.filter(r => r.role === "fixer").length === STATION_TABLE.length, "one fixer per station");
+      for (const r of RESIDENT_TABLE) if (r.look) check(!!CharRig.LOOKS[r.look], r.key + ": no look " + r.look);
 
       this.init();
       const s = this.state;

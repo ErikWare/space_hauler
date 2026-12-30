@@ -106,6 +106,10 @@ Object.assign(GAME, {
     if (this.checkTutorSpecialDock) this.checkTutorSpecialDock();
     if (!STATION_ROOM.enter(s)) this._openTab("loadout");
     AUDIO.play("dock");
+    if (stationId === s.homeStationId) {
+      this._vnMaybeAct2();         // the homecoming of a mercenary
+      this._storyMaybePending();   // safety net: a story quest still owed after a reload
+    }
   },
   // Docking at a player-owned outpost: same DOM overlay flow as a station, but
   // the tab set trims to GEAR / STORE / FORTIFY (no warp/hangar/fleet/jobs) and

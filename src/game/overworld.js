@@ -319,7 +319,7 @@ const OVERWORLD = (() => {
       folk: [
         { id: 'ingrid', name: 'Ingrid', quest: 'd_grain', chat: ['Snow on the beds is fine. Ice is not.', 'Long nights here. Sleep when you can.'] },
         { id: 'bjorn', name: 'Bjorn', quest: 'd_ice', chat: ['Ice miner, thirty years. Fingers still work.', 'The crystals sing when it is cold enough.'] },
-        { id: 'sol', name: 'Sol', chat: ['Furs, seeds, tools. All cost more in the dark.', 'Grain sells well when the storms come.'] },
+        { id: 'sol', name: 'Rurik', chat: ['Furs, seeds, tools. All cost more in the dark.', 'Grain sells well when the storms come.'] },
         { id: 'vale', name: 'Warden Vale', quest: 'd_lanterns', chat: ['The dark comes early. We keep the lanterns lit.', 'Nothing walks the road at night. Nothing we have seen.'] },
         { id: 'nils', name: 'Nils', chat: ['My sled goes faster than your ship!', 'I saw motes over the lake. Purple ones!'] },
         { id: 'greta', name: 'Old Greta', chat: ['We came for the crystals and stayed for the quiet.', 'Amber light keeps the cold out. Sit by it.'] },
@@ -340,7 +340,7 @@ const OVERWORLD = (() => {
         { id: 'mirela', name: 'Mirela', chat: ['Fortress prices, but fair.', 'Glow berries fetch a fortune off-world.'] },
         { id: 'orin', name: 'Captain Orin', quest: 'v_palisade', chat: ['The garrison keeps the jungle out. Mostly.', 'Stay inside the palisade after dark.'] },
         { id: 'fen', name: 'Fen', chat: ['My crystal glows when I sing to it!', 'The vines grow a hand a day. I measured.'] },
-        { id: 'yara', name: 'Elder Yara', chat: ['The crystals were here before us. They will be here after.', 'Listen to the grove. It hums.'] },
+        { id: 'yara', name: 'Elder Amsel', chat: ['The crystals were here before us. They will be here after.', 'Listen to the grove. It hums.'] },
         { id: 'cal', name: 'Cal', chat: ['Pad is cleared of vines. For now.', 'Fuelled and patched. Watch the canopy on lift.'] },
         { id: 'sable', name: 'Sable', gift: 'grape', chat: ['Orchard is mine, but the berries share themselves.', 'Vine grapes go wild here. Take seeds.'] },
         { id: 'rhys', name: 'Rhys', chat: ['I range the far bank. Nothing out there but trees. Probably.', 'The bridge is older than the fort.'] },
