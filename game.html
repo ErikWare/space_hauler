@@ -1280,7 +1280,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
 
 <!-- ===== WRIST console (over flight, planets and station rooms; game/wrist.js) ===== -->
 <div id="wristPanel">
-  <div id="wrHead"><button id="wrTitle">WRIST</button><button id="wrClose" aria-label="Close">✕</button></div>
+  <div id="wrHead"><button id="wrTitle">CONSOLE</button><button id="wrClose" aria-label="Close">✕</button></div>
   <div id="wrTabs"><button data-tab="ship">SHIP</button><button data-tab="quests">QUESTS</button><button data-tab="hold">HOLD</button><button data-tab="fleet">FLEET</button><button data-tab="map">MAP</button></div>
   <div id="wrBody"></div>
 </div>
@@ -69777,9 +69777,9 @@ const OVERWORLD = (() => {
   }
 
   // HUD: every tappable rect is registered in `ui` so hitUI() shares geometry.
-  function pill(g, x, y, wpx, h, text, col, align) {
+  function pill(g, x, y, wpx, h, text, col, align, size = 13) {
     g.fillStyle = 'rgba(16,20,28,0.72)'; g.beginPath(); g.roundRect(x, y, wpx, h, h / 2); g.fill();
-    g.fillStyle = col || '#f0eadb'; g.font = 'bold 13px sans-serif'; g.textAlign = align || 'center'; g.textBaseline = 'middle';
+    g.fillStyle = col || '#f0eadb'; g.font = 'bold ' + size + 'px sans-serif'; g.textAlign = align || 'center'; g.textBaseline = 'middle';
     g.fillText(text, align === 'left' ? x + 12 : x + wpx / 2, y + h / 2 + 1); g.textBaseline = 'alphabetic';
   }
   // Interiors are dark: a cover the player's lantern radius and every light entity punch through.
@@ -69925,7 +69925,7 @@ const OVERWORLD = (() => {
   // The wrist console's button, left of the purse. A dialog, the journal or the big map puts the console away.
   function wristButton(g, end) {
     const x = end - 62, free = !w.dlg && !w.journal && !w.bigMap; if (free) ui.rects.push({ x, y: 2, w: 56, h: 44, id: 'wrist' }); else WRIST.close();
-    pill(g, x, 12, 56, 28, 'WRIST', WRIST.isOpen() ? '#ffd98a' : null);
+    pill(g, x, 12, 56, 28, 'CONSOLE', WRIST.isOpen() ? '#ffd98a' : null, 'center', 11);
   }
   function drawHostHUD(g, s) {
     const W = CONFIG.W, H = CONFIG.H, purse = '◈ ' + (s.credits | 0), bw = Math.min(W - 24, 220); ui = { rects: [] };
@@ -71279,7 +71279,7 @@ const WRIST = (() => {
     const css = 'left:' + px(E.l + a.x) + ';top:' + px(E.t + a.y) + ';width:' + px(a.w) + ';max-height:' + px(a.end - a.y);
     if (p.css !== css) p.style.cssText = p.css = css;
     p.classList.add('show'); p.classList.toggle('folded', folded);
-    const title = (flying(s) && hit(s) ? '⚠ UNDER FIRE' : 'WRIST') + (folded ? ' ▾' : ''); if (p.title_.textContent !== title) p.title_.textContent = title;
+    const title = (flying(s) && hit(s) ? '⚠ UNDER FIRE' : 'CONSOLE') + (folded ? ' ▾' : ''); if (p.title_.textContent !== title) p.title_.textContent = title;
     for (const b of p.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === tab);
     const now = folded ? html : PAGES[tab](s); if (now !== html) p.body.innerHTML = html = now;
   }
@@ -71315,7 +71315,7 @@ const WRIST = (() => {
       if (!may(GAME.state)) return;
       const r = button(); g.fillStyle = open ? '#57d1c9' : 'rgba(20,29,43,0.9)'; g.strokeStyle = '#333f50'; g.lineWidth = 1;
       g.beginPath(); g.roundRect(r.x, r.y + 8, r.w, r.h - 16, 8); g.fill(); g.stroke();
-      g.fillStyle = open ? '#0d1017' : '#e8edf4'; g.font = 'bold 12px monospace'; g.textAlign = 'center'; g.fillText('WRIST', r.x + r.w / 2, r.y + r.h / 2 + 4); g.textAlign = 'left';
+      g.fillStyle = open ? '#0d1017' : '#e8edf4'; g.font = 'bold 12px monospace'; g.textAlign = 'center'; g.fillText('CONSOLE', r.x + r.w / 2, r.y + r.h / 2 + 4); g.textAlign = 'left';
     },
     tap(x, y) {
       const r = button(); if (!may(GAME.state) || x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) return false;

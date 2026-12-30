@@ -99,7 +99,7 @@ const WRIST = (() => {
     const css = 'left:' + px(E.l + a.x) + ';top:' + px(E.t + a.y) + ';width:' + px(a.w) + ';max-height:' + px(a.end - a.y);
     if (p.css !== css) p.style.cssText = p.css = css;
     p.classList.add('show'); p.classList.toggle('folded', folded);
-    const title = (flying(s) && hit(s) ? '⚠ UNDER FIRE' : 'WRIST') + (folded ? ' ▾' : ''); if (p.title_.textContent !== title) p.title_.textContent = title;
+    const title = (flying(s) && hit(s) ? '⚠ UNDER FIRE' : 'CONSOLE') + (folded ? ' ▾' : ''); if (p.title_.textContent !== title) p.title_.textContent = title;
     for (const b of p.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === tab);
     const now = folded ? html : PAGES[tab](s); if (now !== html) p.body.innerHTML = html = now;
   }
@@ -135,7 +135,7 @@ const WRIST = (() => {
       if (!may(GAME.state)) return;
       const r = button(); g.fillStyle = open ? '#57d1c9' : 'rgba(20,29,43,0.9)'; g.strokeStyle = '#333f50'; g.lineWidth = 1;
       g.beginPath(); g.roundRect(r.x, r.y + 8, r.w, r.h - 16, 8); g.fill(); g.stroke();
-      g.fillStyle = open ? '#0d1017' : '#e8edf4'; g.font = 'bold 12px monospace'; g.textAlign = 'center'; g.fillText('WRIST', r.x + r.w / 2, r.y + r.h / 2 + 4); g.textAlign = 'left';
+      g.fillStyle = open ? '#0d1017' : '#e8edf4'; g.font = 'bold 12px monospace'; g.textAlign = 'center'; g.fillText('CONSOLE', r.x + r.w / 2, r.y + r.h / 2 + 4); g.textAlign = 'left';
     },
     tap(x, y) {
       const r = button(); if (!may(GAME.state) || x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) return false;
