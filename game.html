@@ -105,6 +105,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.5px}
   .ghTab:hover,.ghBtn:hover{background:#1e2b3e}
   .ghTab.on{background:#1c5a54;border-color:#2c8b82;color:#dffdf8}
+  .toRoom{display:none} .hasRoom .toRoom{display:inline-block;order:-1}   /* only docked where there is a room: station_room.js */
   .ghBtn.go{background:#1c5a54;border-color:#2c8b82;color:#dffdf8}
   #loBody{flex:1;display:flex;flex-direction:column;gap:12px;padding:12px 16px;overflow:auto;min-height:0;touch-action:pan-y}
   #loBody .ghCol{flex:none}
@@ -918,6 +919,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <span class="ghPill">◇ <b id="loCred">0</b> cr</span>
     <span class="ghPill">⛽ <b id="loFuel">0/0</b></span>
     <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
     <button class="ghTab on" data-tab="loadout">⚙ Loadout</button>
     <button class="ghTab" data-tab="store">☰ Store</button>
     <button class="ghTab" data-tab="fortify" style="display:none">⛨ Fortify</button>
@@ -968,6 +970,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <h1>Station Bay · Hangar</h1>
     <span class="ghPill">◇ <b id="drCred">0</b> cr</span>
     <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
     <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
     <button class="ghTab" data-tab="store">☰ Store</button>
     <button class="ghTab" data-tab="fortify" style="display:none">⛨ Fortify</button>
@@ -1010,6 +1013,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <h1>Station Bay · Fleet Command</h1>
     <span class="ghPill">◇ <b id="ftCred">0</b> cr</span>
     <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
     <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
     <button class="ghTab" data-tab="store">☰ Store</button>
     <button class="ghTab" data-tab="warp">⌘ Warp</button>
@@ -1071,6 +1075,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <h1>Station Bay · Work</h1>
     <span class="ghPill">◇ <b id="ctCred">0</b> cr</span>
     <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
     <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
     <button class="ghTab" data-tab="store">☰ Store</button>
     <button class="ghTab" data-tab="warp">⌘ Warp</button>
@@ -1106,6 +1111,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <h1>Station Bay · Store</h1>
     <span class="ghPill">◇ <b id="stCred">0</b> cr</span>
     <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
     <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
     <button class="ghTab on" data-tab="store">☰ Store</button>
     <button class="ghTab" data-tab="fortify" style="display:none">⛨ Fortify</button>
@@ -1137,6 +1143,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <h1>Station Bay · Warp Network</h1>
     <span class="ghPill">◇ <b id="wpCred">0</b> cr</span>
     <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
     <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
     <button class="ghTab" data-tab="store">☰ Store</button>
     <button class="ghTab on" data-tab="warp">⌘ Warp</button>
@@ -1162,6 +1169,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <h1>Station Bay · Ship Market</h1>
     <span class="ghPill">◇ <b id="spCred">0</b> cr</span>
     <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
     <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
     <button class="ghTab" data-tab="store">☰ Store</button>
     <button class="ghTab" data-tab="warp">⌘ Warp</button>
@@ -1201,6 +1209,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <span class="ghPill">XP <b id="skXp">0/0</b></span>
     <span class="ghPill" id="skPtsPill">◆ <b id="skPts">0</b> pts</span>
     <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
     <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
     <button class="ghTab" data-tab="store">☰ Store</button>
     <button class="ghTab" data-tab="warp">⌘ Warp</button>
@@ -17139,7 +17148,7 @@ Object.assign(GAME, {
     // REVA wing survey (special_scout): flee/ambush completes on berth — must
     // run here because update() returns before updateQuests while docked.
     if (this.checkTutorSpecialDock) this.checkTutorSpecialDock();
-    this._openTab("loadout");
+    if (!STATION_ROOM.enter(s)) this._openTab("loadout");
     AUDIO.play("dock");
   },
   // Docking at a player-owned outpost: same DOM overlay flow as a station, but
@@ -17184,7 +17193,7 @@ Object.assign(GAME, {
       return;
     }
     this._closeAllOverlays();
-    s.docked = false; s.dockKind = "station"; s.outpostDockId = null;
+    s.docked = false; s.dockKind = "station"; s.outpostDockId = null; STATION_ROOM.leave();
     // Sync EVERY dock panel, not just loadout: draw() stops walking the dock
     // syncs once undocked (battle perf change), so a panel left .show here —
     // exiting from STORE / FLEET / any non-loadout tab — stayed fullscreen
@@ -19638,6 +19647,7 @@ Object.assign(GAME, {
       else if (r.action === "jump" && r.result && r.result.ok) this._afterWarp();
       return true;
     }
+    if (STATION_ROOM.here(s)) return STATION_ROOM.tap(x, y, s);
     // store + warp dock tabs are DOM panels now — canvas click is a no-op
     if (s.docked && (s.dockTab === "store" || s.dockTab === "warp")) return true;
     return false;
@@ -62128,7 +62138,7 @@ const CharRig = (() => {
     } else {
       const ex = 0.053, ey = 0.002, ez = faceZ(ex, ey), eo = qe(-0.02, 0.36, 0);
       if (look.eyes === 'shut') put(H(sym(tube([-0.021, -0.011, 0, 0.011, 0.021].map(d => { const x = ex + d, y = ey + 0.004 - d * d * 26; return [x, y, faceZ(x, y) + 0.001, abs(d) > 0.02 ? 0.003 : 0.0042]; })))), 0x4a2418, B.eyes, { cell: 0.0056, ghost: 1, grain: 0 });
-      else put(H(sym(at(ell(0.0135, 0.0215, 0.0085), [ex, ey, ez], eo))), 0x2a1712, B.eyes, { g: 1, cell: 0.0062, grain: 0, ghost: 1 });
+      else put(H(sym(at(ell(0.0135, 0.0215, 0.0085), [ex, ey, ez], eo))), look.eyes || 0x2a1712, B.eyes, { g: 1, cell: 0.0062, grain: 0, ghost: 1, glow: look.eyes ? 1 : 0 });   // a colour: they burn
       if (look.eyes !== 'shut') put(H(uni(0, ...[ex, -ex].map(x => at(ell(0.0048, 0.0055, 0.004), [x - 0.0045, ey + 0.009, ez + 0.0068])))), 0xffffff, B.eyes, { g: 0, glow: 0.8, cell: 0.0036, grain: 0, ghost: 1 });
       if (look.freckles) put(H(sym(uni(0, ...[[0.064, -0.03], [0.08, -0.022], [0.094, -0.034], [0.076, -0.042]].map(p => at(ell(0.0042, 0.0042, 0.003), [p[0], p[1], faceZ(p[0], p[1])]))))), look.freckles, B.head, { cell: 0.0046, ghost: 1, grain: 0 });
       const br = look.brow || {}, bc = br.c || (look.hair && look.hair.c) || 0x3a2418, ba = (br.a || 0) - 0.45, bw = br.w || 1, by = 0.045 + (br.y || 0), bp = [[0.03, by - 0.003 - ba * 0.02], [0.052, by + 0.005], [0.075, by - 0.004 + ba * 0.012]];
@@ -62930,7 +62940,16 @@ const CharRig = (() => {
       { id: 'selene_surveyor', name: 'Surveyor', skin: 0x26282c, blush: 0x26282c, visor: [0x1e2226, 0x5ff0ff], hat: { s: 'helmet', c: 0xb4aea6, c2: 0x7c766e, c3: 0x9ca6a8 }, top: { s: 'suit', c: 0xb0a99f, puff: 1, smooth: 1, collar: 0x8a847a, vee: 0, cuff: 0xc4beb4, cuffW: 0.018, line: 0x958e84, g: 0.7 }, harness: 0x8a5438, badge: [0xc4beb4, 0x4a4640], gloves: 0xa49d93, legs: { c: 0xb0a99f }, boots: { c: 0xa8a198, sole: 0x6a645c }, pack: 0xd8d4cc, mast: [0xc8c4bc, 0x6ce8f4] },
     ],
   };
+  // Who lives aboard the stations. Every resident has a look of their own.
+  const CREW = [
+    { id: 'crew_brek', name: 'Brek', build: 'stout', skin: 0xb5764c, hair: { s: 'crop', c: 0x8b8b8e }, brow: { a: 0.45, w: 1.35, c: 0x5a5552 }, frown: 1, top: { s: 'jacket', c: 0x4a4c50, shirt: 0xd0672a, collar: 0x54565a, lapel: 0x54565a, open: 0.04, cuff: 0x3e4044, pocket: 1, pat: { s: 'smudge', c: 0x9a5230, k: 0.4 } }, belt: { c: 0x4a3a30, b: 0xb59a60 }, legs: { c: 0x45423f, pocket: 1 }, boots: { c: 0x4f3a2e, tall: 1 } },
+    { id: 'crew_voss', name: 'Voss', build: 'stout', h: 1.2, skin: 0x6b6468, blush: 0x5a4a50, eyes: 0xff9a2c, brow: { a: 0.6, w: 1.8, c: 0x4c464a }, frown: 1, top: { s: 'coat', c: 0x6d2c26, long: 0.5, flare: 0.03, collar: 0xe6dcc0, col: 'stand', cuff: 0x54221e, edge: 0xb0a488 }, cross: { c: 0x5a3a2a, two: 1 }, epaul: 0xe9dfc4, gaunt: { c: 0xe0d5b6, k: 0.85, rim: 0xf0e8d0 }, belt: { c: 0x4a3022, b: 0xe6dcc0, h: 0.02 }, gloves: 0x57504f, legs: { c: 0x3b3231 }, boots: { c: 0xd8cdaf, tall: 1, sole: 0x3a2c28 } },
+    { id: 'crew_barkeep', name: 'Barkeep', skin: 0xe2a078, hair: { s: 'bun', c: 0x4a2a3a }, brow: { a: -0.1 }, top: { s: 'shirt', c: 0x2f6f78, roll: 1, cuff: 0x3c838c, collar: 0x2f6f78 }, apron: 0xd9c49a, legs: { c: 0x3a3a44 }, boots: { c: 0x5a4034 } },
+    { id: 'crew_pilot_a', name: 'Pilot', skin: 0x8a5236, hair: { s: 'short', c: 0x241a18 }, headset: [0xd8d4cc, 0x35312f], top: { s: 'suit', c: 0xe08a2c, side: 0x3b4048, collar: 0x3b4048, col: 'ring', cuff: 0x3b4048, cuffW: 0.018, g: 0.2 }, badge: [0xe6e0d0, 0x4a8fc0], belt: { c: 0x3b4048, h: 0.015 }, gloves: 0x3b4048, legs: { c: 0xe08a2c }, boots: { c: 0x3a332f } },
+    { id: 'crew_pilot_b', name: 'Pilot', skin: 0xf0b48e, hair: { s: 'swept', c: 0xb5472a }, brow: { a: -0.2 }, top: { s: 'jacket', c: 0x34507a, shirt: 0xe8e2d2, collar: 0xd9cba8, lapel: 0xd9cba8, open: 0.035, cuff: 0x2a4266 }, neck: { s: 'scarf', c: 0xe8dcc0 }, patch: 0xe0a33c, belt: { c: 0x4a3428, b: 0xc0a878 }, legs: { c: 0x55504a, pocket: 1 }, boots: { c: 0x54382a, tall: 1 } },
+  ];
   const LOOKS = { hero: HERO }, toolGap = {};
+  for (const l of CREW) LOOKS[l.id] = l;
   for (const set in FOLK) FOLK[set].forEach((l, i) => { l.set = set; l.slot = 'abcdefghi'[i]; l.world = set[0].toUpperCase() + set.slice(1); LOOKS[l.id] = l; });
   // The look of a townsperson by art set and slot ('a'..'i' or 0..8); undefined when there is none.
   const look = (set, slot) => (FOLK[set] || [])[typeof slot === 'number' ? slot : 'abcdefghi'.indexOf(slot)];
@@ -63945,7 +63964,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LandmarkRi
 //
 // plan.solid(tx, ty), plan.uses = [{ x, y, act, name, thing }], plan.door = tile below the last row,
 // plan.start = where the hero comes in, plan.keeper = { x, y } or null, in floor tiles; plan.stand =
-// the keeper's foot point in px. The back wall rises r.wall px above row 0.
+// the keeper's foot point in px. The back wall rises plan.wall px above row 0.
+//
+// RoomRig.add(id, room) takes a room from another file, in the form of ROOMS below, with style: whose materials it wears
+// and high: its back wall, in units. The wall is open behind its viewports: r.views = [{ x, y, w, h }], px from the
+// floor's top left. Paint there before r.draw().
 const RoomRig = (() => {
   'use strict';
   const { sin, cos, abs, min, max, sqrt, hypot, PI, floor, ceil, round } = Math, TAU = PI * 2;
@@ -63964,12 +63987,14 @@ const RoomRig = (() => {
     dusk: { wall: 'log', floor: ['plank', 0x82583a], cloth: [0x4a71a6, 0xeef3fa], cloth2: 0xc4564a, sky: 0xb9cdea, land: 0xe6eef8 },
     vesper: { wall: 'panel', floor: ['plank', 0xa8703f], cloth: [0xe0597c, 0xf6dfb0], cloth2: 0x3f9a6a, pane: 'round', sky: 0x9be0c2, land: 0x2f8450, plant: 2 },
     selene: { wall: 'panel', floor: ['slab', 0xc4c9c5], cloth: [0x6fb98a, 0xf7f4ea], cloth2: 0xf0944a, pane: 'round', sky: 0x232a48, land: 0xb9bcc4 },
+    // aboard stations. base: the world whose materials it takes where it has none of its own
+    krag: { base: 'cinder', wall: 'panel', floor: ['plate', 0x736a70], cloth: [0xa8452f, 0xe9cfa4], cloth2: 0x4a5a66, sky: 0x10131f, land: 0x86b957, plant: 0, panels: [0x7b6660, 0x6e5a55, 0x86716a].map(c => M(c, 'metal', { g: 0.4 })), accent: M(0xb95240, 'metal', { g: 0.5 }), crate: M(0x8a5a44, 'metal', { g: 0.4 }), top: M(0xc2a27c, 'metal', { g: 0.45 }) },
   };
   const FEEL = { clay: [0.3, 0.3], plaster: [0.05, 0.8], wood: [0.22, 0.6], stone: [0.15, 0.8], metal: [0.65, 0.1], rust: [0.4, 0.6], cloth: [0.02, 1], leaf: [0.35, 0.3], glow: [0.2, 0], glass: [0.8, 0] };   // gloss, grain
   const looks = {};
   function look(world) {
-    if (looks[world]) return looks[world]; const A = BldgRig.WORLDS[world], S = STYLE[world], metal = A.crate.m === 'metal';
-    return looks[world] = { ...A, ...S, world, wood: metal ? A.crate : A.trim.m === 'wood' ? A.trim : A.crate, top: metal ? M(0xf4f2ea, 'metal', { g: 0.4 }) : M(tone(A.crate.c, 0.16), 'wood'), dark: metal ? A.accent : A.beam, steel: A.steel || M(0x9aa1a8, 'metal'), red: M(S.cloth[0], 'cloth'), pale: M(S.cloth[1], 'cloth'), other: M(S.cloth2, 'cloth'), flame: M(0xffa23a, 'glow', { glow: 0.95 }), ash: M(0x2c2527, 'stone'), wax: M(0xfff1c4, 'glow', { glow: 0.8 }), paper: M(0xf6ecd2, 'cloth'), bright: [0xd0563f, 0x4b8d90, 0xe0a33c, 0x6d8f4c, 0x7d6aa8, 0xeadfc6] };
+    if (looks[world]) return looks[world]; const S = STYLE[world], A = { ...BldgRig.WORLDS[S.base || world], ...S }, metal = A.crate.m === 'metal';
+    return looks[world] = { ...A, world, wood: metal ? A.crate : A.trim.m === 'wood' ? A.trim : A.crate, top: S.top ? S.top : metal ? M(0xf4f2ea, 'metal', { g: 0.4 }) : M(tone(A.crate.c, 0.16), 'wood'), dark: metal ? A.accent : A.beam, steel: A.steel || M(0x9aa1a8, 'metal'), red: M(S.cloth[0], 'cloth'), pale: M(S.cloth[1], 'cloth'), other: M(S.cloth2, 'cloth'), flame: M(0xffa23a, 'glow', { glow: 0.95 }), ash: M(0x2c2527, 'stone'), wax: M(0xfff1c4, 'glow', { glow: 0.8 }), paper: M(0xf6ecd2, 'cloth'), bright: [0xd0563f, 0x4b8d90, 0xe0a33c, 0x6d8f4c, 0x7d6aa8, 0xeadfc6] };
   }
   const tone = (c, t) => { const v = shade(hex(c), t).map(q => clamp(round(q * 255), 0, 255)); return v[0] << 16 | v[1] << 8 | v[2]; };
 
@@ -64095,6 +64120,37 @@ const RoomRig = (() => {
     else { k.can(0.42, y, -0.24, 0.07, 0.022, W.brass); k.rod([[0.42, y, -0.24], [0.42, y + 0.25, -0.24]], 0.012, W.brass); k.rod([[0.25, y + 0.24, -0.24], [0.42, y + 0.255, -0.24], [0.59, y + 0.24, -0.24]], 0.011, W.brass); for (const u of [-1, 1]) { k.turn(0.42 + u * 0.17, y + 0.07, -0.24, [[0.03, 0], [0.075, 0.03]], W.brass, { cell: 0.013 }); for (const a of [-1, 1]) k.rod([[0.42 + u * 0.17, y + 0.24, -0.24], [0.42 + u * 0.17 + a * 0.066, y + 0.1, -0.24]], 0.005, W.brass, { cell: 0.009 }); } goods(k, 0.25, y + 0.085, -0.24, 5); k.box(-0.3, y, -0.12, 0.3, 0.03, 0.24, W.paper, { r: 0.012, q: qy(0.12) }); for (const i of [0, 1, 2]) k.can(-0.02 + i * 0.03, y + 0.0, -0.15 - i * 0.05, 0.03, 0.02 + i * 0.018, W.brass); goods(k, -0.62, y, -0.2, 4); lamp(k, -0.84, y, -0.38, 1); }
   }
 
+  // ── aboard stations ──
+  // A screen: dark frame, lit face leaning back by a; lines: what is written on it.
+  function screen(k, x, y, z, w, h, c, a = -0.3) {
+    const q = qx(a), M_ = M(c, 'glow', { glow: 0.55 }), C = hex(c); k.box(x, y, z, w, h, 0.05, k.W.iron, { q, r: 0.02 });
+    k.put(at(box(w / 2 - 0.03, h / 2 - 0.03, 0.012, 0.008), add([x, y + h / 2, z - 0.025], [0, 0, 0.026]), q), M_, { cell: 0.013, ghost: 1, c: (u, v) => { const p = (u - x) / w + 0.5, r = floor((v - y) / 0.036), on = p > 0.14 && p < 0.3 + 0.55 * rand(r, x * 7) && (v - y) / 0.036 - r > 0.42; return on ? shade(C, 0.6) : mul(C, 0.38); } });
+  }
+  const desk = (k, w, h, d) => { const W = k.W; k.box(0, 0.05, -0.06, w - 0.08, h - 0.05, d - 0.06, W.wood); k.box(0, 0, -0.1, w - 0.16, 0.06, d - 0.12, W.iron); k.box(0, h, 0, w, 0.05, d, W.top, { r: 0.02 }); for (const u of [-1, 1]) k.box(u * (w / 2 - 0.07), 0.06, -0.035, 0.1, h - 0.08, 0.05, W.accent, { r: 0.015 }); };
+  const drone = (k, x, y, z, c) => { const W = k.W; k.ball(x, y, z, [0.1, 0.06, 0.1], c); k.ball(x, y + 0.01, z + 0.085, 0.03, M(0x7fe6ff, 'glow', { glow: 0.8 })); for (const u of [-1, 1]) { k.rod([[x + u * 0.08, y, z], [x + u * 0.17, y + 0.02, z]], 0.014, W.iron); k.put(at(tor(0.045, 0.014), [x + u * 0.19, y + 0.02, z], qx(PI / 2)), W.steel, { cell: 0.013 }); } };
+  Object.assign(PIECES, {
+    shipbay: { name: 'Ship bay', size: [2, 1], back: 1, use: [[0, 1, 'shipbay'], [1, 1, 'shipbay']], make: k => {   // the ship's plan over a desk of controls
+      const W = k.W, h = 0.4, holo = M(0x5fd8ff, 'glow', { glow: 0.7 }); desk(k, 1.26, h, 0.5); screen(k, -0.42, h + 0.05, -0.16, 0.34, 0.24, 0x4fc3ff); screen(k, 0.42, h + 0.05, -0.16, 0.34, 0.24, 0xffa64a); k.can(0, h + 0.04, -0.22, 0.15, 0.035, W.iron); k.can(0, h + 0.07, -0.22, 0.12, 0.012, holo);
+      const y = h + 0.25, z = -0.22; k.ball(0, y, z, [0.17, 0.035, 0.05], holo, { cell: 0.012 }); for (const u of [-1, 1]) k.box(-0.05, y - 0.012, z + u * 0.075 + 0.04, 0.12, 0.022, 0.08, holo, { cell: 0.011 }); k.ball(0.06, y + 0.035, z, [0.05, 0.028, 0.03], holo, { cell: 0.011 });
+    } },
+    dronerack: { name: 'Drone rack', size: [2, 1], use: [[0, 1, 'dronerack'], [1, 1, 'dronerack']], make: k => {
+      const W = k.W, h = 0.74; for (const x of [-0.6, 0, 0.6]) for (const z of [-0.08, -0.5]) k.box(x, 0, z, 0.06, h, 0.06, W.iron); k.box(0, 0.03, -0.05, 1.26, 0.05, 0.52, W.wood); k.box(0, 0.38, -0.05, 1.26, 0.045, 0.52, W.wood); k.box(0, h, -0.03, 1.32, 0.05, 0.56, W.top);
+      drone(k, -0.3, 0.19, -0.24, W.accent); drone(k, 0.3, 0.19, -0.24, W.steel); drone(k, -0.3, 0.53, -0.24, W.steel); drone(k, 0.3, 0.53, -0.24, W.brass); drone(k, -0.26, h + 0.14, -0.28, W.accent); screen(k, 0.32, h + 0.05, -0.2, 0.4, 0.22, 0x62ff9c);
+    } },
+    storefront: { name: 'Store', size: [2, 1], use: [[0, 1, 'storefront'], [1, 1, 'storefront']], make: k => {
+      const W = k.W, h = 0.42; desk(k, 1.3, h, 0.6); range(4, i => goods(k, -0.45 + i * 0.17, h + 0.05, -0.14, [5, 1, 3, 2][i])); crate(k, -0.36, -0.28, 0.26, W.other, h + 0.05); crate(k, -0.04, -0.3, 0.22, W.accent, h + 0.05); screen(k, 0.4, h + 0.05, -0.18, 0.4, 0.28, 0xffd24a);
+    } },
+    jobsboard: { name: 'Jobs board', size: [2, 1], use: [[0, 1, 'jobsboard'], [1, 1, 'jobsboard']], make: k => {
+      const W = k.W, y = 0.3; for (const u of [-1, 1]) { k.box(u * 0.56, 0, -0.2, 0.07, 0.9, 0.07, W.iron); k.box(u * 0.56, 0, -0.08, 0.1, 0.05, 0.32, W.iron); } k.box(0, y, -0.2, 1.16, 0.6, 0.05, W.wood); k.box(0, y + 0.6, -0.17, 1.24, 0.05, 0.11, W.accent);
+      for (const [x, v, w, h, c, a] of [[-0.41, 0.31, 0.2, 0.22, 0, 0.04], [-0.16, 0.34, 0.19, 0.18, 1, -0.05], [-0.38, 0.05, 0.24, 0.2, 2, -0.03], [-0.1, 0.06, 0.18, 0.23, 0, 0.05]]) { k.box(x, y + v, -0.185, w, h, 0.02, c === 1 ? M(0xe9b04a, 'cloth') : c ? W.pale : W.paper, { q: qz(a), r: 0.006, cell: 0.014 }); k.ball(x, y + v + h - 0.03, -0.178, 0.014, W.red); }
+      screen(k, 0.29, y + 0.07, -0.16, 0.46, 0.46, 0xff9a4a, 0);
+    } },
+    starmap: { name: 'Warp map', size: [2, 1], back: 1, use: [[0, 1, 'starmap'], [1, 1, 'starmap']], make: k => {   // stations and routes over a round table
+      const W = k.W, h = 0.36, z = -0.28, holo = M(0x9a7bff, 'glow', { glow: 0.7 }); k.can(0, 0, z, 0.2, h, W.wood); k.can(0, 0, z, 0.3, 0.05, W.iron); k.put(at(k.cyl(0.42, 0.07), [0, h, z]), W.top, { ax: 0 }); k.can(0, h + 0.06, z, 0.36, 0.015, M(0x2b2150, 'glow', { glow: 0.5 }));
+      const P = [[-0.24, 0.16, 0.05], [-0.05, 0.27, -0.08], [0.17, 0.17, 0.06], [0.26, 0.33, -0.05], [-0.18, 0.4, -0.04]]; P.forEach(([x, y, d], i) => k.ball(x, h + y, z + d, i === 1 ? 0.045 : 0.03, i === 1 ? M(0xffc46a, 'glow', { glow: 0.9 }) : holo)); for (const [a, b] of [[0, 1], [1, 2], [2, 3], [1, 4]]) k.rod([a, b].map(i => [P[i][0], h + P[i][1], z + P[i][2]]), 0.007, holo, { cell: 0.009 }); k.put(at(tor(0.3, 0.008), [0, h + 0.24, z], qx(0.35)), holo, { cell: 0.011 });
+    } },
+  });
+
   // ── wall pieces, on the back wall: x from the middle, face at z = 0 ──────
   const faceOf = W => W.wall === 'timber' || W.wall === 'adobe' ? BldgRig.WORLDS[W.world].wall.c : W.wall === 'block' ? W.blocks2[0].c : W.wall === 'log' ? W.logs[0].c : tone(W.panels[0].c, W.world === 'vesper' ? 0.16 : 0);
   const HUNG = {
@@ -64108,6 +64164,7 @@ const RoomRig = (() => {
     banner: (k, x, o) => { const W = k.W, w = o.w || 0.42, h = o.h || 0.86, y1 = 1.42, a = hex(W.cloth[0]), c = hex(W.cloth[1]); k.rod([[x - w / 2 - 0.06, y1, 0.07], [x + w / 2 + 0.06, y1, 0.07]], 0.02, W.brass); k.put({ b: [x - w / 2, y1 - h, 0.02, x + w / 2, y1, 0.12], f: (p, y, z) => max(abs(p - x) - w / 2, y - y1, y1 - h + 0.16 * (1 - abs(abs(p - x) / (w / 2) * 2 - 1)) - y, abs(z - 0.07 - 0.012 * sin((p - x) * 22)) - 0.012) }, W.red, { cell: 0.016, air: 1, c: (p, y) => { const r = hypot(p - x, y - y1 + h * 0.42); return abs(r - w * 0.24) < 0.026 && !(y < y1 - h * 0.42 && abs(p - x) < 0.035) || abs(p - x) > w / 2 - 0.035 ? c : a; } }); },
     notice: (k, x) => { const W = k.W; k.box(x, 0.66, 0.05, 0.86, 0.6, 0.05, M(0xc49a63, 'cloth'), { air: 1 }); for (const u of [-1, 1]) { k.box(x + u * 0.43, 0.63, 0.075, 0.06, 0.66, 0.08, W.dark, { air: 1 }); k.box(x, u > 0 ? 1.24 : 0.62, 0.075, 0.92, 0.06, 0.08, W.dark, { air: 1 }); } range(6, i => { const a = x - 0.27 + (i % 3) * 0.27, b = 0.7 + (i > 2 ? 0.28 : 0) + rand(i, 9) * 0.03; k.box(a, b, 0.066, 0.19, 0.21, 0.014, i % 4 === 1 ? W.pale : W.paper, { r: 0.006, cell: 0.014, air: 1, q: qz((rand(i, 5) - 0.5) * 0.25) }); k.ball(a, b + 0.18, 0.075, 0.014, W.bright[i % 3]); }); },
     tools: (k, x) => { for (const u of [-1, 1]) k.from((q, V) => B.prop(q, V, 'tools', x + u * 0.25, 1.2, 0.04), { ...k.W, beam: k.W.dark, handle: M(0x9a6238, 'wood') }); },
+    viewport: (k, x, o) => { const W = k.W, { w, y, h } = o, b = 0.075, n = max(1, round(w / 1.3)); for (const v of [y - b, y + h]) k.box(x, v, 0.09, w + b * 2, b, 0.14, W.steel, { air: 1 }); for (const u of [-1, 1]) k.box(x + u * (w + b) / 2, y - b, 0.09, b, h + b * 2, 0.14, W.steel, { air: 1 }); range(n - 1, i => k.box(x - w / 2 + (i + 1) * w / n, y, 0.05, 0.035, h, 0.06, W.iron, { air: 1 })); k.box(x, y - b - 0.05, 0.11, w * 0.9, 0.03, 0.03, M(0xffb45e, 'glow', { glow: 0.8 }), { air: 1 }); },   // the wall is open behind it: see viewports()
     shelf: (k, x, o) => { const W = k.W, w = o.w || 0.9; for (const u of [-1, 1]) k.box(x + u * w * 0.36, 0.86, 0.13, 0.04, 0.12, 0.13, W.dark, { air: 1 }); k.box(x, 0.97, 0.2, w, 0.045, 0.2, W.wood, { air: 1 }); const n = round(w / 0.17); range(n, i => goods(k, x + (i - (n - 1) / 2) * 0.165, 1.015, 0.1, i * 5 + 1)); },
     picture: (k, x) => { const W = k.W, L = hex(W.land), S = hex(W.sky), P = hex(W.cloth2); k.box(x, 0.82, 0.05, 0.5, 0.4, 0.05, W.brass, { air: 1, r: 0.03 }); k.box(x, 0.87, 0.062, 0.4, 0.3, 0.03, W.paper, { air: 1, cell: 0.014, ghost: 1, r: 0.006, c: (a, b) => { const u = a - x, v = b - 0.87; return hypot(u - 0.09, v - 0.22) < 0.035 ? [1, 0.9, 0.6] : v < 0.09 + 0.03 * sin(u * 14) ? L : v < 0.15 + 0.05 * sin(u * 9 + 2) ? mix(L, P, 0.5) : S; } }); },
     ropes: (k, x) => { const W = k.W; for (const [a, r, c] of [[-0.16, 0.12, W.rope], [0.15, 0.1, W.other]]) { k.ball(x + a, 1.17, 0.05, 0.022, W.iron); for (const q of [0, 1]) k.put(at(tor(r - q * 0.03, 0.02), [x + a, 1.16 - r, 0.06 + q * 0.03]), c, { air: 1 }); } },
@@ -64126,26 +64183,30 @@ const RoomRig = (() => {
     forge: { name: 'Forge', size: [9, 6], door: 4, things: [['coal', 0, 0], ['forge', 1, 0], ['bars', 3, 0], ['barrel', 8, 0], ['counter', 4, 2, { s: 'smith' }], ['anvil', 1, 3], ['quench', 0, 2], ['crates', 7, 4], ['lampstand', 0, 5]], hung: [['tools', 5.4], ['window', 7.3, { drape: 0 }]], rugs: [] },
   };
 
+  const addRoom = (id, room) => { ROOMS[id] = room; }, highOf = id => ROOMS[id].high || HIGH;
+  // The openings in the back wall, in units: x from the middle to the left edge, y up.
+  const viewports = id => ROOMS[id].hung.filter(q => q[0] === 'viewport').map(([, x, o]) => ({ x: (x - ROOMS[id].size[0] / 2) * TILE / UNIT - o.w / 2, y: o.y, w: o.w, h: o.h }));
+
   // Tiles of a room: what blocks, what can be used from where. Runs without a DOM.
   const plans = {};
   function plan(id) {
     if (plans[id]) return plans[id]; const R = ROOMS[id], [w, h] = R.size, grid = new Uint8Array(w * h), uses = []; let keeper = null, stand = null;
     const each = (t, fn) => { const P = PIECES[t[0]], x0 = floor(t[1]), x1 = ceil(t[1] + P.size[0]); for (let y = t[2]; y < t[2] + P.size[1]; y++) for (let x = x0; x < x1; x++) fn(x, y); };
     R.things.forEach(t => each(t, (x, y) => { grid[x + y * w] = 1; }));
-    R.things.forEach(t => { const P = PIECES[t[0]]; if (P.keeper) { keeper = { x: t[1] + P.keeper[0], y: t[2] + P.keeper[1] }; stand = { x: (keeper.x + 0.5) * TILE, y: t[2] * TILE - 1 }; for (let x = t[1]; x < t[1] + P.size[0]; x++) for (let y = keeper.y; y >= 0; y--) grid[x + y * w] = 1; } });   // staff only behind the counter
+    R.things.forEach(t => { const P = PIECES[t[0]]; if (P.keeper) { keeper = { x: t[1] + P.keeper[0], y: t[2] + P.keeper[1] }; stand = { x: (keeper.x + 0.5) * TILE, y: t[2] * TILE - 1 }; for (let x = t[1]; x < t[1] + P.size[0]; x++) for (let y = keeper.y; y >= (t[3] && t[3].isle ? keeper.y : 0); y--) grid[x + y * w] = 1; } });   // staff only behind the counter
     const solid = (x, y) => x === R.door && y === h ? false : x < 0 || y < 0 || x >= w || y >= h || !!grid[x + y * w];
     R.things.forEach((t, i) => { for (const [dx, dy, act] of PIECES[t[0]].use || []) for (const x of new Set([floor(t[1] + dx), ceil(t[1] + dx)])) if (!solid(x, t[2] + dy) && !uses.some(u => u.x === x && u.y === t[2] + dy && u.thing === i)) uses.push({ x, y: t[2] + dy, act, name: PIECES[t[0]].name, thing: i }); });
-    return plans[id] = { id, name: R.name, level: R.level, w, h, solid, uses, door: { x: R.door, y: h }, start: { x: R.door, y: h - 1 }, keeper, stand };
+    return plans[id] = { id, name: R.name, level: R.level, w, h, wall: highOf(id) * CP * UNIT, solid, uses, door: { x: R.door, y: h }, start: R.start || { x: R.door, y: h - 1 }, keeper, stand };
   }
 
   // ── the shell: floor and walls ──────────────────────────────────────────
   // Floor parts lie in their own space, one unit of z = one unit on screen; stretch() lays them down.
   function floorParts(id, W) {
-    const R = ROOMS[id], [w, h] = R.size, k = bench(W, 3), X = w * TILE / UNIT, Z = h * TILE / UNIT, U = TILE / UNIT, [kind, c0] = W.floor, C = hex(c0), up = HIGH * CP;
+    const R = ROOMS[id], [w, h] = R.size, k = bench(W, 3), X = w * TILE / UNIT, Z = h * TILE / UNIT, U = TILE / UNIT, [kind, c0] = W.floor, C = hex(c0), up = highOf(id) * CP;
     const plank = (x, z) => { const i = floor(x / U * 2.5 + 40), q = z / U / 2.6 + rand(i, 1) * 3, j = floor(q); return [min(abs(x / U * 2.5 + 40 - i), abs(1 - (x / U * 2.5 + 40 - i))) * U / 2.5, min(q - j, 1 - q + j) * U * 2.6, i, j]; };
-    const slab = (x, z) => { const s = U * 1.0, j = floor(z / s + 40), p = x / s + 40 + (j & 1) * 0.5, i = floor(p), q = z / s + 40 - j; return [min(p - i, 1 - p + i) * s, min(q, 1 - q) * s, i, j]; }, cell = kind === 'plank' ? plank : slab;
+    const slab = (x, z) => { const s = U * 1.0, j = floor(z / s + 40), p = x / s + 40 + (j & 1) * 0.5, i = floor(p), q = z / s + 40 - j; return [min(p - i, 1 - p + i) * s, min(q, 1 - q) * s, i, j]; }, plate = (x, z) => { const s = U * 1.333, p = x / s + 40.5, q = z / s + 40, i = floor(p), j = floor(q); return [min(p - i, 1 - p + i) * s, min(q - j, 1 - q + j) * s, i, j]; }, cell = { plank, slab, plate }[kind];
     k.put({ b: [-X / 2 - 0.02, -0.06, -Z - 0.02, X / 2 + 0.02, 0.03, 0.04], f: (x, y, z) => { const [a, b, i, j] = cell(x, z), e = min(a, b); return y + 0.022 * (1 - ss(0, 0.028, e)) - (rand(i, j) - 0.5) * 0.006; } }, M(c0), { cell: 0.028, c: (x, y, z) => {
-      const [a, b, i, j] = cell(x, z), t = rand(i, j + 5), e = min(a, b), back = 0.9 + 0.1 * ss(-Z, -Z + 0.3, z); let c = kind === 'plank' ? shade(C, (t - 0.5) * 0.26 + (wave(x * 26 + i * 7, z * 2.4 + t * 9) - 0.5) * 0.24) : shade(C, (t - 0.5) * 0.2 + (wave(x * 7, z * 7) - 0.5) * 0.16);
+      const [a, b, i, j] = cell(x, z), t = rand(i, j + 5), e = min(a, b), back = 0.9 + 0.1 * ss(-Z, -Z + 0.3, z); let c = kind === 'plank' ? shade(C, (t - 0.5) * 0.26 + (wave(x * 26 + i * 7, z * 2.4 + t * 9) - 0.5) * 0.24) : shade(C, (t - 0.5) * 0.2 + (wave(x * 7, z * 7) - 0.5) * 0.16); if (kind === 'plate') c = shade(C, (t - 0.5) * 0.1 + (wave(x * 3, z * 22) - 0.5) * 0.08 - (hypot(a - 0.06, b - 0.06) < 0.02 ? 0.35 : 0));   // riveted deck
       if (W.world === 'selene' && t > 0.9) c = mix(c, hex(W.accent.c), 0.4); return mul(shade(c, -0.42 * (1 - ss(0.004, 0.022, e))), back); } });
     for (const [x, y, a, b, r] of R.rugs) rug(k, (x + a / 2 - w / 2) * U, (y + b / 2 - h) * U, a * U / 2, b * U / 2, r);
     k.put(at(box(0.31, 0.03, 0.19, 0.03), [(R.door + 0.5 - w / 2) * U, 0.02, -0.24]), W.other, { air: 1, cell: 0.022, c: (x, y, z) => shade(hex(W.cloth2), abs(z + 0.24) > 0.13 || abs(x - (R.door + 0.5 - w / 2) * U) > 0.25 ? 0.4 : (floor(z * 40) & 1) * -0.12) });
@@ -64159,22 +64220,22 @@ const RoomRig = (() => {
     if (!round_) for (const u of [-1, 1]) range(ceil(a * 2 / 0.07), i => k.box(x - a + 0.035 + i * 0.07, 0, z + u * (b + 0.045) + 0.03, 0.03, 0.02, 0.06, W.pale, { air: 1, cell: 0.014 }));
   }
   // Relief of a wall face in its world's manner: [height, colour] at x, y.
-  function face(W) {
+  function face(W, H) {
     const base = hex(faceOf(W)), low = 0.5;
     if (W.wall === 'timber') { const wd = hex(W.trim.c); return (x, y) => { if (y < low) { const p = x / 0.17 + 80, i = floor(p), e = min(p - i, 1 - p + i) * 0.17; return [0.035 - 0.024 * (1 - ss(0, 0.024, e)), shade(wd, (rand(i, 2) - 0.5) * 0.2 + (wave(x * 26, y * 3 + i) - 0.5) * 0.24 - 0.35 * (1 - ss(0.003, 0.018, e)))]; } return [0.006 * wave(x * 5, y * 5), shade(base, (wave(x * 4, y * 4) - 0.5) * 0.1)]; }; }
     if (W.wall === 'log') return (x, y) => { const p = y / 0.18, i = floor(p), q = (p - i) * 2 - 1, C = hex(W.logs[abs(i) % 3].c); return [0.075 * sqrt(max(0, 1 - q * q)), shade(C, (wave(x * 3 + i * 7, y * 40) - 0.5) * 0.24 - 0.3 * ss(0.8, 1, abs(q)))]; };
     if (W.wall === 'adobe') return (x, y) => [0.022 * wave(x * 2.2, y * 2.6) + 0.02 * ss(0.35, 0, y), y < 0.345 ? shade(hex(W.cloth[0]), (wave(x * 6, y * 6) - 0.5) * 0.14) : y < 0.4 ? hex(W.cloth[1]) : shade(base, (wave(x * 4, y * 4) - 0.5) * 0.14)];
     if (W.wall === 'block') return (x, y) => { const j = floor(y / 0.205), p = x / 0.38 + 60 + (j & 1) * 0.5, i = floor(p), e = min((p - i) * 0.38, (1 - p + i) * 0.38, y - j * 0.205, (j + 1) * 0.205 - y); return [0.035 * ss(0, 0.035, e) + rand(i, j) * 0.012, shade(hex(W.blocks2[floor(rand(i, j) * 3)].c), (rand(j, i) - 0.5) * 0.16 + (wave(x * 9, y * 9) - 0.5) * 0.14 - 0.5 * (1 - ss(0.002, 0.02, e)))]; };
-    const pn = W.panels.map(p => hex(W.world === 'vesper' ? tone(p.c, 0.16) : p.c)), ac = hex(W.world === 'vesper' ? W.trim.c : W.accent.c); return (x, y) => { const p = x / 0.62 + 60, i = floor(p), j = y < 0.52 ? 0 : y < 1.1 ? 1 : 2, y0 = [0, 0.52, 1.1][j], y1 = [0.52, 1.1, HIGH][j], a = min(p - i, 1 - p + i) * 0.62, b = min(y - y0, y1 - y), e = min(a, b), rv = hypot(a - 0.055, b - 0.055); return [0.03 * ss(0, 0.03, e) + (rv < 0.018 ? 0.012 : 0), j === 0 && b > 0.17 && b < 0.23 && a > 0.09 ? ac : shade(pn[floor(rand(i, j) * pn.length)], (rand(j, i) - 0.5) * 0.06 - 0.45 * (1 - ss(0.002, 0.02, e)) - (rv < 0.02 ? 0.2 : 0))]; };
+    const pn = W.panels.map(p => hex(W.world === 'vesper' ? tone(p.c, 0.16) : p.c)), ac = hex(W.world === 'vesper' ? W.trim.c : W.accent.c); return (x, y) => { const p = x / 0.62 + 60, i = floor(p), j = y < 0.52 ? 0 : y < 1.1 ? 1 : 2, y0 = [0, 0.52, 1.1][j], y1 = [0.52, 1.1, H][j], a = min(p - i, 1 - p + i) * 0.62, b = min(y - y0, y1 - y), e = min(a, b), rv = hypot(a - 0.055, b - 0.055); return [0.03 * ss(0, 0.03, e) + (rv < 0.018 ? 0.012 : 0), j === 0 && b > 0.17 && b < 0.23 && a > 0.09 ? ac : shade(pn[floor(rand(i, j) * pn.length)], (rand(j, i) - 0.5) * 0.06 - 0.45 * (1 - ss(0.002, 0.02, e)) - (rv < 0.02 ? 0.2 : 0))]; };
   }
   const push = (q, z) => { for (let i = 2; i < q.pos.length; i += 3) q.pos[i] += z; };
   function wallParts(id, W) {
-    const R = ROOMS[id], [w, h] = R.size, k = bench(W, 5), U = TILE / UNIT, X = w * U, zb = -h * DZ, F = face(W), dx = x => (x - w / 2) * U;
-    k.put({ b: [-X / 2, -0.02, -0.03, X / 2, HIGH, 0.09], f: (x, y, z) => (z - F(x, y)[0]) * 0.8 }, M(faceOf(W), W.wall === 'panel' ? 'metal' : W.wall === 'timber' ? 'plaster' : W.wall === 'log' ? 'wood' : 'stone', { g: W.wall === 'panel' ? 0.4 : undefined }), { cell: 0.026, c: (x, y) => mul(F(x, y)[1], 0.8 + 0.2 * ss(0, 0.2, y)) });
-    const trim = W.wall === 'panel' ? W.steel : W.dark; k.box(0, 0, 0.075, X, 0.07, 0.06, trim); k.box(0, HIGH - 0.09, 0.1, X + 0.02, 0.1, 0.34, W.wall === 'adobe' ? M(tone(faceOf(W), 0.1), 'plaster') : W.wall === 'block' ? M(0x4a434a, 'stone') : trim, { r: 0.03, air: 1 });
-    if (W.wall === 'timber') { k.box(0, 0.48, 0.085, X, 0.06, 0.06, W.dark, { air: 1 }); for (const x of [-X / 2 + 0.05, X / 2 - 0.05]) k.box(x, 0, 0.08, 0.1, HIGH, 0.08, W.dark); }
+    const R = ROOMS[id], [w, h] = R.size, k = bench(W, 5), U = TILE / UNIT, X = w * U, zb = -h * DZ, H = highOf(id), F = face(W, H), open = viewports(id), dx = x => (x - w / 2) * U;
+    k.put({ b: [-X / 2, -0.02, -0.03, X / 2, H, 0.09], f: (x, y, z) => open.reduce((d, v) => max(d, min(v.w / 2 - abs(x - v.x - v.w / 2), v.h / 2 - abs(y - v.y - v.h / 2))), (z - F(x, y)[0]) * 0.8) }, M(faceOf(W), W.wall === 'panel' ? 'metal' : W.wall === 'timber' ? 'plaster' : W.wall === 'log' ? 'wood' : 'stone', { g: W.wall === 'panel' ? 0.4 : undefined }), { cell: 0.026, c: (x, y) => mul(F(x, y)[1], 0.8 + 0.2 * ss(0, 0.2, y)) });
+    const trim = W.wall === 'panel' ? W.steel : W.dark; k.box(0, 0, 0.075, X, 0.07, 0.06, trim); k.box(0, H - 0.09, 0.1, X + 0.02, 0.1, 0.34, W.wall === 'adobe' ? M(tone(faceOf(W), 0.1), 'plaster') : W.wall === 'block' ? M(0x4a434a, 'stone') : trim, { r: 0.03, air: 1 });
+    if (W.wall === 'timber') { k.box(0, 0.48, 0.085, X, 0.06, 0.06, W.dark, { air: 1 }); for (const x of [-X / 2 + 0.05, X / 2 - 0.05]) k.box(x, 0, 0.08, 0.1, H, 0.08, W.dark); }
     if (W.wall === 'block') { k.box(0, 1.36, 0.075, X - 0.1, 0.035, 0.03, W.hot, { air: 1 }); }
-    if (W.world === 'vesper') range(floor(X / 0.5), i => k.from((q, V) => B.prop(q, V, 'vine', -X / 2 + 0.12 + i * 0.5 + rand(i, 3) * 0.2, HIGH - 0.02, 0.12, 0.12 + rand(i, 4) * 0.2)));
+    if (W.world === 'vesper') range(floor(X / 0.5), i => k.from((q, V) => B.prop(q, V, 'vine', -X / 2 + 0.12 + i * 0.5 + rand(i, 3) * 0.2, H - 0.02, 0.12, 0.12 + rand(i, 4) * 0.2)));
     { const n = k.parts.length, l = k.lamps.length, m = k.shared.length, z = { log: 0.06, block: 0.035, adobe: 0.035, panel: 0.03 }[W.wall] || 0; for (const [q, x, o] of R.hung) HUNG[q](k, dx(x), o || {}); for (const p of k.parts.slice(n)) p.s = at(p.s, [0, 0, z]); for (const q of k.lamps.slice(l)) q[2] += z; for (const q of k.shared.slice(m)) push(q, z); }   // clear of the wall's relief
     for (const p of k.parts) p.s = at(p.s, [0, 0, zb]), p.c = (c => (x, y, z) => c(x, y, z - zb))(p.c); for (const l of k.lamps) l[2] += zb; for (const q of k.shared) push(q, zb);
     return k;
@@ -64187,7 +64248,7 @@ const RoomRig = (() => {
     return k;
   }
 
-  const WORLDS = Object.keys(STYLE), RELIC = 23;                    // RELIC: height of a ring on the shelf, px
+  const WORLDS = Object.keys(STYLE).filter(k => !STYLE[k].base), RELIC = 23;                    // RELIC: height of a ring on the shelf, px
 
   // ── drawing ─────────────────────────────────────────────────────────────
   // Shadows: every piece flattened along 16 rays of a soft sun and 24 of the sky, onto the floor and the back wall.
@@ -64228,12 +64289,12 @@ const RoomRig = (() => {
 
   function* compose(id, world, scale) {                              // pauses after every picture
     yield;
-    const R = ROOMS[id], W = look(world), [w, h] = R.size, U = TILE / UNIT, X = w * U, zb = -h * DZ, fl = meshes[id + ':floor@' + world], wl = meshes[id + ':wall@' + world], fr = meshes[id + ':front@' + world], rect = [-X / 2 - 0.23, -0.02, X + 0.46, h * U + HIGH * CP + 0.08], px = (x, y) => ({ x: (x + X / 2) * UNIT, y: h * TILE - y * UNIT });   // unit x, screen up -> px from the floor's top left
+    const R = ROOMS[id], W = look(world), [w, h] = R.size, U = TILE / UNIT, X = w * U, zb = -h * DZ, fl = meshes[id + ':floor@' + world], wl = meshes[id + ':wall@' + world], fr = meshes[id + ':front@' + world], rect = [-X / 2 - 0.23, -0.02, X + 0.46, h * U + highOf(id) * CP + 0.08], px = (x, y) => ({ x: (x + X / 2) * UNIT, y: h * TILE - y * UNIT });   // unit x, screen up -> px from the floor's top left
     const box_ = q => { const p = px(q[0], q[1] + q[3]); return { x: p.x, y: p.y, w: ceil(q[2] * UNIT * scale) / scale, h: ceil(q[3] * UNIT * scale) / scale }; }, frame = box_(rect);
     const items = R.things.map(t => { const P = PIECES[t[0]], m = meshes[keyOf(t, world)], cx = (t[1] + P.size[0] / 2 - w / 2) * U; let z = (t[2] + P.size[1] - h) * DZ - 0.12; if (P.back && t[2] === 0) { m.deep = m.deep || depthOf(m.geo); z = zb + m.deep + 0.07; } return { id: t[0], name: P.name, tx: t[1], ty: t[2], tw: P.size[0], th: P.size[1], m, geo: m.geo, x: cx, z }; });
     const base = shot([fl.geo, wl.geo], rect, scale); yield; const sh = []; for (const wall of [0, 1]) { sh.push(shadow(items, rect, scale, zb + 0.05, wall)); yield; } if (!base || !sh[0] || !sh[1]) return null; const g = base.getContext('2d'), S = scale;
     const clip = (x, y, a, b, fn) => { g.save(); g.setTransform(S, 0, 0, S, -frame.x * S, -frame.y * S); g.beginPath(); g.rect(x, y, a, b); g.clip(); fn(); g.restore(); };
-    clip(0, 0, w * TILE, h * TILE, () => g.drawImage(sh[0], frame.x, frame.y, frame.w, frame.h)); clip(0, -HIGH * CP * UNIT + 8, w * TILE, HIGH * CP * UNIT - 8, () => { g.globalAlpha = 0.75; g.drawImage(sh[1], frame.x, frame.y, frame.w, frame.h); });
+    clip(0, 0, w * TILE, h * TILE, () => g.drawImage(sh[0], frame.x, frame.y, frame.w, frame.h)); clip(0, 8 - plan(id).wall, w * TILE, plan(id).wall - 8, () => { g.globalAlpha = 0.75; g.drawImage(sh[1], frame.x, frame.y, frame.w, frame.h); });
     // the corner along the walls, and daylight falling in from windows and door
     clip(0, 0, w * TILE, h * TILE, () => { for (const [x0, y0, x1, y1, a] of [[0, 0, 0, 20, 0.3], [0, 0, 14, 0, 0.26], [w * TILE, 0, w * TILE - 12, 0, 0.16]]) { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, 'rgba(24,14,26,' + a + ')'); q.addColorStop(1, 'rgba(24,14,26,0)'); g.fillStyle = q; g.fillRect(0, 0, w * TILE, h * TILE); } });
     const sun = document.createElement('canvas'), q4 = 4; sun.width = w * TILE / q4; sun.height = h * TILE / q4; { const s = sun.getContext('2d'); s.scale(1 / q4, 1 / q4); const beam = (x0, x1, y0, y1, lean, a) => { for (const e of [0, 4, 8, 12]) { const q = s.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, 'rgba(255,240,196,' + a * 0.3 + ')'); q.addColorStop(1, 'rgba(255,240,196,0)'); s.fillStyle = q; s.beginPath(); s.moveTo(x0 + e, y0); s.lineTo(x1 - e, y0); s.lineTo(x1 - e + lean, y1); s.lineTo(x0 + e + lean, y1); s.fill(); } };
@@ -64243,7 +64304,7 @@ const RoomRig = (() => {
       if (flames.length) fires.push({ x: at_.x, y: at_.y - 14 }); if (slots.length) { for (const w of api.found) { LandmarkRig.relic(w, scale, RELIC); yield; } BldgRig.release(); } }
     const night = nightOf(W, { x: -0.2 * UNIT, y: frame.y, w: w * TILE + 0.4 * UNIT, h: h * TILE - frame.y + 12 }, lights, wl.view.map(v => { const p = px(v[0], (v[1] + v[3]) * CP - zb * SP); return [p.x, p.y, v[2] * UNIT, v[3] * CP * UNIT, v[4] * UNIT, v[5] * UNIT]; }));
     const bytes = [base, sun, night.map, night.glow, ...new Set(things.map(t => t.canvas))].reduce((a, c) => a + c.width * c.height * 4, 0), verts = fl.verts + wl.verts + fr.verts + [...new Set(items.map(i => i.m))].reduce((a, m) => a + m.verts, 0);
-    return { id, world, scale, plan: plan(id), wall: HIGH * CP * UNIT, box: { x: frame.x, y: frame.y, w: frame.w, h: h * TILE - frame.y + 12 }, things, lights, bytes, verts, draw: (ctx, x, y, k = 0) => { ctx.drawImage(base, x + frame.x, y + frame.y, frame.w, frame.h); if (k < 1) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 1 - k; ctx.drawImage(sun, x, y, w * TILE, h * TILE); ctx.restore(); } }, drawNight: (ctx, x, y, k, t = 0) => {
+    return { id, world, scale, plan: plan(id), views: viewports(id).map(v => { const p = px(v.x, (v.y + v.h) * CP - zb * SP); return { x: p.x, y: p.y, w: v.w * UNIT, h: v.h * CP * UNIT }; }), box: { x: frame.x, y: frame.y, w: frame.w, h: h * TILE - frame.y + 12 }, things, lights, bytes, verts, draw: (ctx, x, y, k = 0) => { ctx.drawImage(base, x + frame.x, y + frame.y, frame.w, frame.h); if (k < 1) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 1 - k; ctx.drawImage(sun, x, y, w * TILE, h * TILE); ctx.restore(); } }, drawNight: (ctx, x, y, k, t = 0) => {
       ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = k; if (k > 0) for (const [c, op] of [[night.map, 'multiply'], [night.glow, 'lighter']]) { ctx.globalCompositeOperation = op; ctx.drawImage(c, x + night.x, y + night.y, night.w, night.h); }
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 + 0.3 * k; for (const f of fires) { const q = 1 + 0.06 * sin(t * 5.3) + 0.04 * sin(t * 12.1 + 1); ctx.drawImage(night.fire, x + f.x - 58 * q, y + f.y - 46 * q, 116 * q, 92 * q); } ctx.restore();
     } };
@@ -64258,7 +64319,7 @@ const RoomRig = (() => {
   const NIGHT = { mira: [124, 110, 154], cinder: [150, 118, 130], sorn: [132, 114, 146], dusk: [112, 118, 166], vesper: [116, 128, 154], selene: [106, 112, 150] };
   function nightOf(W, f, lights, views) {
     const m = 4, { x, y, w, h } = f, mk = () => { const c = document.createElement('canvas'); c.width = ceil(w / m); c.height = ceil(h / m); const g = c.getContext('2d'), sx = c.width / w, sy = c.height / h; g.setTransform(sx, 0, 0, sy, -x * sx, -y * sy); return [c, g]; }, [map, a] = mk(), [glow, b] = mk(), L = W.lamp, warm = L.map(v => lerp(v, 1, 0.24));
-    a.fillStyle = 'rgb(' + NIGHT[W.world] + ')'; a.fillRect(x, y, w, h); a.globalCompositeOperation = 'screen'; b.globalCompositeOperation = 'lighter';
+    a.fillStyle = 'rgb(' + NIGHT[W.base || W.world] + ')'; a.fillRect(x, y, w, h); a.globalCompositeOperation = 'screen'; b.globalCompositeOperation = 'lighter';
     const pool = (g, px, py, rx, ry, k) => { g.save(); g.translate(px, py); g.scale(rx, ry); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (const [t, v] of [[0, 1], [0.25, 0.72], [0.5, 0.36], [0.75, 0.11], [1, 0]]) q.addColorStop(t, 'rgba(' + warm.map(c => round(c * 255)) + ',' + v * k + ')'); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
     for (const l of lights) { const r = 104 + 66 * l.r; pool(a, l.x, lerp(l.y, l.foot, 0.45), r, r * 0.86, min(0.95, 0.42 + 0.3 * l.r)); pool(b, l.x, l.y, 20 + 22 * l.r, 20 + 20 * l.r, 0.24); }
     a.globalCompositeOperation = 'source-over'; a.fillStyle = 'rgba(26,30,66,0.86)'; a.beginPath(); for (const [x, y, w, h, top, foot] of views) { const p = { x: top, y: top * CP }, q = { x: foot, y: foot * CP }; a.roundRect(x, y, w, h, [p, p, q, q]); } a.fill();
@@ -64268,7 +64329,7 @@ const RoomRig = (() => {
   function scrap() { for (const k in meshes) { meshes[k].geo.dispose(); delete meshes[k]; } for (const k in running) delete running[k]; if (flat) { flat.dispose(); flat = null; } }
   function forget() { for (const k in cache) delete cache[k]; scrap(); }
 
-  const api = { available, plan, room, prepareStep, forget, found: [], ROOMS, PIECES, WORLDS, TILE, jobs: jobsOf, sculpt: k => weld(CharRig.clay.sculpt(k.parts, 1), k.shared) };
+  const api = { available, add: addRoom, plan, room, prepareStep, forget, found: [], ROOMS, PIECES, WORLDS, TILE, jobs: jobsOf, sculpt: k => weld(CharRig.clay.sculpt(k.parts, 1), k.shared) };
   return api;
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = RoomRig;
@@ -68240,6 +68301,7 @@ const OVERWORLD = (() => {
   }
   function leaveInterior(world) {
     if (world.fadeDir > 0) return;
+    if (world.host) return world.host.leave();
     world.fade = 0; world.fadeDir = 1; world.fadeMsg = 'Back outside';
     world.afterFade = () => {
       const par = world.parent, p = par.player, b = world.room && world.room.b; switchWorld(par); settleFolk(par); par.fade = 1; par.fadeDir = -1;
@@ -68267,19 +68329,25 @@ const OVERWORLD = (() => {
   function settleFolk(world) { for (const n of world.npcs) { const at = whereIs(n.def.slot, world.sv.time); if (at) goIn(world, n, at); else n.in = null; } }
   const SEATS = { 5: [1, 5], 8: [8, 5] };   // floor tiles in the cantina
   const DOES = { rest: 'sleep', cook: 'cook', store: 'open', rings: 'look', read: 'read', plan: 'plans', smelt: 'tools', forge: 'tools' }, SELLS = { shop: 'trade', board: 'orders', forge: 'tools', cantina: 'eat' };
+  const RX = 1, RY = 3;   // the tile of a room's map where its floor begins
   function buildRoom(parent, b) {
-    const id = roomId(parent, b), plan = RoomRig.plan(id), X = 1, Y = 3, x = X * T, y = Y * T, E = [], byId = Object.create(parent.byId), key = parent.key; MW = plan.w + 2; MH = plan.h + Y + 2;
-    const ground = new Uint8Array(MW * MH).fill(G.WALL), put = e => { E.push(e); byId[e.id] = e; }; for (let ty = 0; ty <= plan.h; ty++) for (let tx = 0; tx < plan.w; tx++) if (!plan.solid(tx, ty)) ground[idx(tx + X, ty + Y)] = G.PATH;
-    const player = heroAt(x + (plan.start.x + 0.5) * T, y + (plan.start.y + 0.75) * T); E.push(player);
-    const npcs = parent.npcs.filter(n => n.in === b.id).map(n => Object.assign({}, n, { in: null, fig: null, talkT: 0 }));
+    const id = roomId(parent, b), plan = RoomRig.plan(id), x = RX * T, y = RY * T, key = parent.key, npcs = parent.npcs.filter(n => n.in === b.id).map(n => Object.assign({}, n, { in: null, fig: null, talkT: 0 }));
     if (b.id === 'cantina') { const look = CharRig.LOOKS[key === 'mira' ? 'dusk_keeper' : 'mira_cook']; npcs.push({ id: 'cook', kind: 'npc', def: { id: 'cook', name: 'The cook', slot: -1 }, look, key: '', name: 'The cook', h: HERO_H * (look.h || 1), keeper: true }); }
     for (const n of npcs) {
-      const at = SEATS[n.def.slot]; if (!at) n.keeper = true; Object.assign(n, { path: null, wait: 0, face: at ? Math.PI / 2 + (at[0] < 4 ? -0.7 : 0.7) : Math.PI / 2 }, at ? { x: x + (at[0] + 0.5) * T, y: y + (at[1] + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }); n.heading = n.face; put(n);
+      const at = SEATS[n.def.slot]; if (!at) n.keeper = true; Object.assign(n, { path: null, wait: 0, face: at ? Math.PI / 2 + (at[0] < 4 ? -0.7 : 0.7) : Math.PI / 2 }, at ? { x: x + (at[0] + 0.5) * T, y: y + (at[1] + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }); n.heading = n.face;
     }
-    RoomRig.ROOMS[id].things.forEach(([what, tx, ty], i) => {
+    return furnish(parent, b, plan, npcs, (act, who) => ({ does: who || (b.id === 'cantina' && act === 'cook') || (b.id === 'guild' && act === 'store') ? SELLS[b.use] : DOES[act] }));
+  }
+  // The world inside a room of RoomRig: the hero at its start, its people, what can be used and the way out.
+  // about(act, who) adds what the room itself has to say about a thing; who: whoever stands behind it.
+  function furnish(parent, b, plan, npcs, about) {
+    const X = RX, Y = RY, x = X * T, y = Y * T, E = [], byId = Object.create(parent.byId); MW = plan.w + 2; MH = plan.h + Y + 2;
+    const ground = new Uint8Array(MW * MH).fill(G.WALL), put = e => { E.push(e); byId[e.id] = e; }; for (let ty = 0; ty <= plan.h; ty++) for (let tx = 0; tx < plan.w; tx++) if (!plan.solid(tx, ty)) ground[idx(tx + X, ty + Y)] = G.PATH;
+    const player = heroAt(x + (plan.start.x + 0.5) * T, y + (plan.start.y + 0.75) * T); E.push(player); npcs.forEach(put);
+    RoomRig.ROOMS[plan.id].things.forEach(([what, tx, ty], i) => {
       const P = RoomRig.PIECES[what], [tw, th] = P.size, uses = plan.uses.filter(u => u.thing === i && u.act !== 'sit'); if (!uses.length) return;
-      const act = uses[0].act, who = act === 'talk' && npcs.find(n => n.keeper), sells = who || (b.id === 'cantina' && act === 'cook') || (b.id === 'guild' && act === 'store');
-      put({ id: 'thing_' + i, kind: 'thing', i, act, counter: !!who, name: who ? who.name : P.name, does: sells ? SELLS[b.use] : DOES[act], x: x + (tx + tw / 2) * T, y: y + (ty + th) * T, w: tw * T, h: th * T + (who ? 90 : 56), seats: uses.map(u => [u.x + X, u.y + Y]) });
+      const act = uses[0].act, who = act === 'talk' && npcs.find(n => n.keeper);
+      put({ id: 'thing_' + i, kind: 'thing', i, act, counter: !!who, name: who ? who.name : P.name, ...about(act, who), x: x + (tx + tw / 2) * T, y: y + (ty + th) * T, w: tw * T, h: th * T + (who ? 90 : 56), seats: uses.map(u => [u.x + X, u.y + Y]) });
     });
     put({ id: 'exit', kind: 'door', exit: true, name: 'Way out', x: x + (plan.door.x + 0.5) * T, y: y + (plan.h + 0.9) * T, tx: plan.door.x + X, ty: plan.h + Y, w: 70, h: 44 });
     return inside(parent, b, INTERIORS.room, { ground, reserved: new Uint8Array(MW * MH), farmable: new Uint8Array(MW * MH), E, player, npcs, byId, grove: [X, Y], rooms: [], icons: parent.icons, fill: '#17131a', room: { b, plan, x, y, pics: {} } });
@@ -68288,24 +68356,61 @@ const OVERWORLD = (() => {
   const frontOf = e => { const q = e.kind === 'thing' && w.room.pics.r && w.room.pics.r.things[e.i]; return q ? w.room.y + q.y : e.y; };
   // The room's pictures, a few ms at a time: from the moment the door is tapped, and on behind the dark screen.
   function roomPics(top, s, b) {
-    const id = roomId(top, b), pics = { r: null }; let left = 600; RoomRig.found = Object.keys(RINGS).filter(k => hasRing(k, s));
-    pics.job = q => { if (RoomRig.prepareStep(id, top.key, q, 8)) { if (left--) w.models.push(pics.job); } else pics.r = RoomRig.room(id, top.key, q); };
+    RoomRig.found = Object.keys(RINGS).filter(k => hasRing(k, s)); return picsOf(roomId(top, b), top.key);
+  }
+  function picsOf(id, key) {
+    const pics = { r: null }; let left = 600;
+    pics.job = q => { if (RoomRig.prepareStep(id, key, q, 8)) { if (left--) w.models.push(pics.job); } else pics.r = RoomRig.room(id, key, q); };
     return pics;
   }
   // The room stands in the middle of the screen, and moves up from under an open panel as far as the clock.
   function roomCam() {
+    if (w.host) return hostCam();
     const q = w.room, z = cam.z, high = (q.plan.h * T + 116) * z, free = (CONFIG.H - high) / 2 - 20, at = w.dlg && ui && ui.panel ? clamp(ui.panel.y - high - 8, Math.min(60, free), free) : free;
     return q.y - 104 + (CONFIG.H / 2 - at) / z;
   }
   function drawPlainRoom(g) {   // the pictures are late, or the context was lost
-    const { x, y, plan } = w.room; g.fillStyle = '#5d4636'; g.fillRect(x, y - 100, plan.w * T, 100); g.fillStyle = '#8a6a4c'; g.fillRect(x, y, plan.w * T, (plan.h) * T); g.fillStyle = '#6b4c33';
+    const { x, y, plan } = w.room, [wall, floor, thing] = w.host ? ['#5b4c49', '#655b61', '#4c4144'] : ['#5d4636', '#8a6a4c', '#6b4c33']; g.fillStyle = wall; g.fillRect(x, y - plan.wall, plan.w * T, plan.wall); g.fillStyle = floor; g.fillRect(x, y, plan.w * T, plan.h * T); g.fillStyle = thing;
     for (let ty = 0; ty < plan.h; ty++) for (let tx = 0; tx < plan.w; tx++) if (plan.solid(tx, ty)) g.fillRect(x + tx * T, y + ty * T, T, T);
+  }
+
+  // ── a room on no planet ──
+  // visit(s, host) puts the hero in a room of RoomRig with nothing around it: the same floor, people, walking, taps and
+  // dialogs, but no clock, nothing saved and no surface to go back to. What a thing or a person means is the host's own
+  // affair, and asked of it:
+  //   room, style, title    RoomRig's room and materials, and the name over it
+  //   folk                  [{ id, name, sub, look, portrait: an image, at: [x, y] in floor tiles, turn: radians, keeper }]
+  //   places[act]           { name, sub } for what the pieces call act, and for 'exit'
+  //   use(act), talk(npc), leave()    what the hero does; leave() must not call quit() at once
+  //   mark(npc)             '!', '✓' or null, over a head
+  //   view(g, w, h, t)      what is seen through a viewport of the room, px
+  //   button                [text, run], under the room
+  // ready(host, ms) works ahead for up to ms, until it returns true: then visit() opens at once. quit() ends the visit.
+  function visit(s, host) {
+    dropCast(); const plan = RoomRig.plan(host.room), b = { id: 'host', name: host.title }, x = RX * T, y = RY * T, sv = ensureSave({}, 'mira'); sv.time = 12;   // the farm of nobody, at noon
+    const top = { key: 'mira', def: WORLD_DEFS.mira, sv, state: s, E: [], byId: {} };
+    const npcs = host.folk.map(f => { const look = CharRig.LOOKS[f.look], at = f.keeper ? plan.stand : { x: (f.at[0] + 0.5) * T, y: (f.at[1] + 0.8) * T }; return { ...f, kind: 'npc', def: f, look, key: '', h: HERO_H * (look.h || 1), x: x + at.x, y: y + at.y, face: f.turn, heading: f.turn, path: null, wait: 0, talkT: 0 }; });
+    const next = furnish(top, b, plan, npcs, (act, who) => who ? { sub: who.sub } : host.places[act]); Object.assign(next.byId.exit, host.places.exit);
+    for (const f of host.folk) if (f.at) next.ground[idx(f.at[0] + RX, f.at[1] + RY)] = G.WALL;   // nobody walks through them
+    next.host = host; rebuildSolid(next); w = next; w.room.pics = picsOf(host.room, host.style); w.models = [w.room.pics.job]; w.sculpt = true;
+    chunks = null; parts = []; floats = []; hitFx = {}; tapMark = ptr = ui = null; tool = 'hand'; cam.shake = 0; fitRoom(); cam.z = zoomTgt; cam.x = x + plan.w * T / 2; cam.y = roomCam();
+    if (typeof input !== 'undefined') { input.ax = input.ay = 0; input.dock = false; } wireListeners(); return w;
+  }
+  const ready = (host, ms) => rigged() && !RoomRig.prepareStep(host.room, host.style, picScale(), ms) && !CharRig.prepareStep([CharRig.LOOKS.hero, ...host.folk.map(f => CharRig.LOOKS[f.look])], ms);
+  function quit() { if (!w || !w.host) return; dropCast(); w = chunks = ptr = ui = null; parts = []; floats = []; }
+  // The whole room on the screen if it can be read that way; else the view follows the hero (hostCam).
+  const HEAD = 48, FOOT = 64, SIGN = 34;   // what the names above and the button below take, px; the way out's sign below the floor, units
+  function fitRoom() { const p = w.room.plan; w.fit = CONFIG.W + 'x' + CONFIG.H; zoomTgt = clamp(Math.min(CONFIG.W / (p.w * T + 28), (CONFIG.H - HEAD - FOOT) / (p.h * T + p.wall + 10 + SIGN)), 0.7, 1.5); }
+  function hostCam() {
+    const { plan, y } = w.room, z = cam.z, H2 = CONFIG.H / 2, hi = y - plan.wall - 10 + (H2 - HEAD) / z, lo = y + plan.h * T + SIGN - (H2 - FOOT) / z, d = w.dlg, at = hi < lo ? clamp(w.player.y - 20, hi, lo) : (hi + lo) / 2;
+    return d && ui && ui.panel ? Math.max(at, (d.npc || w.player).y + 34 - (ui.panel.y - H2) / z) : at;   // an open panel never covers who is talking
   }
 
   // ── what is done in there ──
   // A person's business with the hero: '!' something to tell, '✓' a job to hand in.
   const inHand = (world, q) => Object.keys(q.need).every(k => (world.sv.inv[k] | 0) >= q.need[k]);
   function business(world, def) {
+    if (world.host) return world.host.mark(def);
     const sv = world.sv, q = def.quest && world.def.quests[def.quest], st = q ? sv.quests[def.quest] | 0 : -1;
     return untold(world, def) || (st === 0 && questOpen(world, def.quest)) ? '!' : st === 1 && inHand(world, q) ? '✓' : def.gift && !sv.flags['gift_' + def.id] ? '!' : null;
   }
@@ -68317,6 +68422,7 @@ const OVERWORLD = (() => {
   }
   const talkKey = (world, slot) => { const n = world.npcs.find(n => n.def.slot === slot); return n && (world.room || !RoomRig.available()) ? [['talk', 'Talk to ' + n.name.split(' ').pop(), '#cfd6e0']] : []; };
   function useThing(world, s, e) {
+    if (world.host) return e.counter ? openTalk(world, s, world.npcs.find(n => n.keeper)) : world.host.use(e.act);
     const b = world.room.b, act = e.act, home = { rest: openBed, cook: openCraft, store: openChest };
     if (b.id !== 'farmhouse') { if (act === 'plan') openHall(world, s, world.sv.flags.mayor ? 'projects' : 'standing'); else if (act === 'read') openHall(world, s, 'jobs'); else serve(world, s, b); }
     else if (home[act]) home[act](world, s); else { world.journal = { tab: 3 }; sfx('ow_ui'); }
@@ -68786,6 +68892,7 @@ const OVERWORLD = (() => {
   function openDialog(world, d) { if (d.npc) world.player.talk = 1.9; world.player.carry = null; d.shown = 0; world.dlg = d; world.player.path = null; world.player.act = null; world.player.work = null; world.player.queue = null; sfx('ow_talk'); }
   const untold = (world, def) => def.slot === 0 && !!ruleOf(world) && !world.sv.flags.rule_told;   // the farmer explains the world's rule, once
   function openTalk(world, s, npc) {
+    if (world.host) { npc.talkT = 3; return world.host.talk(npc); }
     const def = npc.def, sv = world.sv, q = def.quest && world.def.quests[def.quest], st = def.quest ? (sv.quests[def.quest] | 0) : 2;
     npc.talkT = 3; npc.path = null;
     const lines = (arr, then) => openDialog(world, { name: def.name, npc, lines: arr, li: 0, text: arr[0], then });
@@ -69232,8 +69339,8 @@ const OVERWORLD = (() => {
       return;
     }
     const p = w.player, far = (n) => Math.hypot(n.x - p.x, n.y - p.y), black = w.fadeDir < 0 && w.fade >= 1;
-    const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), 'hoe', 'chop', 'mine', 'water', 'pick', 'carry'];
-    if (!CharRig.prepareStep(list, black ? 8 : 3)) w.sculpt = false;
+    const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), ...(w.host ? [] : ['hoe', 'chop', 'mine', 'water', 'pick', 'carry'])];
+    if (!CharRig.prepareStep(list, black || w.host ? 8 : 3)) w.sculpt = false;
   }
   // Buildings with a `model` are pictures from bldg_rig.js, anchored on the front edge of the door tile; the
   // sprite is the fallback. Their lit windows go on a layer of their own, painted in the same order as the
@@ -69282,7 +69389,7 @@ const OVERWORLD = (() => {
   }
 
   function drawNPC(g, e) {
-    if (!drawFigure(g, e)) drawSprite(g, e, e.x, e.y, e.h + (e.walking ? Math.abs(Math.sin(e.anim * 9)) * 3 : Math.sin(w.dayT * 2 + e.x) * 0.8), Math.cos(e.heading) < -0.05);
+    if (!drawFigure(g, e) && e.key) drawSprite(g, e, e.x, e.y, e.h + (e.walking ? Math.abs(Math.sin(e.anim * 9)) * 3 : Math.sin(w.dayT * 2 + e.x) * 0.8), Math.cos(e.heading) < -0.05);
     // bubbles: quest available (!) / ready to turn in (✓) / passing thought
     const glyph = business(w, e.def) || (e.mood > 0 ? e.def.kid ? '♪' : '…' : null);
     if (glyph) bubble(g, e.x, e.y - e.h - 16, glyph, HUE[glyph] || '#e8e2c8');
@@ -69350,7 +69457,8 @@ const OVERWORLD = (() => {
       g.drawImage(c.cv, x - 1, y - 1);   // 1:1 blit; the baked bleed covers the seam
     }
     if (((chunks.frame = (chunks.frame | 0) + 1) & 63) === 0) trimChunks(w.dayT);
-    const room = w.room, lit = room && room.pics.r, dusk = nightAlpha(sv.time) / 0.62; if (lit) lit.draw(g, room.x, room.y, dusk); else if (room) drawPlainRoom(g);
+    const room = w.room, lit = room && room.pics.r, dusk = nightAlpha(sv.time) / 0.62; if (lit) for (const v of lit.views) { g.save(); g.beginPath(); g.rect(room.x + v.x, room.y + v.y, v.w, v.h); g.clip(); g.translate(room.x + v.x, room.y + v.y); w.host.view(g, v.w, v.h, w.dayT); g.restore(); }
+    if (lit) lit.draw(g, room.x, room.y, dusk); else if (room) drawPlainRoom(g);
     // wet soil + water shimmer + farm plot outline
     const tx0 = Math.max(0, Math.floor(vx0 / T)), ty0 = Math.max(0, Math.floor(vy0 / T)), tx1 = Math.min(MW - 1, Math.ceil(vx1 / T)), ty1 = Math.min(MH - 1, Math.ceil(vy1 / T));
     const now = w.dayT, R = w.interior ? null : ruleOf(w); w.messy = 0;
@@ -69424,8 +69532,8 @@ const OVERWORLD = (() => {
     g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.fillStyle = 'rgba(255,230,150,0.95)';
     for (const [label, X, mid, y] of prices) { const half = g.measureText(label).width / 2 + 6, x = y - 14 < (MM.y + MM.s - w.view[1]) / z ? Math.min(mid, Math.max(X + half, (MM.x() - w.view[0]) / z - half)) : mid; g.strokeText(label, x, y); g.fillText(label, x, y); }
     // nameplate for the nearest interactable
-    const ne = w.near;
-    if (ne) {
+    const ne = w.near; if (w.host) drawSigns(g);
+    else if (ne) {
       const b = spriteBox(ne); const label = plateText(w, ne);
       g.font = 'bold 11px sans-serif'; const tw = g.measureText(label).width + 16;
       const top = doorstep ? ne.y - 22 : b.y0 - 22; g.fillStyle = 'rgba(20,24,30,0.78)'; g.beginPath(); g.roundRect(ne.x - tw / 2, top, tw, 18, 9); g.fill();
@@ -69495,7 +69603,18 @@ const OVERWORLD = (() => {
     g.moveTo(x, y - 8); g.quadraticCurveTo(x + 6, y - 1, x + 5, y + 2.5); g.arc(x, y + 2.5, 5, 0, Math.PI); g.quadraticCurveTo(x - 6, y - 1, x, y - 8); g.closePath();
     g.fillStyle = state === 'wet' ? '#58b4ff' : 'rgba(30,18,8,0.55)'; g.fill(); g.strokeStyle = state === 'dry' ? '#ffe9c4' : '#dff1ff'; g.lineWidth = 1.5; g.stroke(); if (state === 'half') { g.fillStyle = '#58b4ff'; g.beginPath(); g.arc(x, y + 2.5, 4.4, 0, Math.PI); g.fill(); }
   }
+  // In a visited room everything carries its name: things on their front, people under their feet.
+  function drawSigns(g) {
+    g.textAlign = 'center'; g.lineJoin = 'round';
+    for (const e of w.E) if (e.kind === 'thing' || e.kind === 'door' || (e.kind === 'npc' && !e.keeper)) {
+      const on = e === w.near, y = e.kind === 'npc' ? e.y + 13 : e.exit ? e.y - 18 : frontOf(e) + 1; g.font = 'bold 12px sans-serif';
+      if (e.kind !== 'npc') { const wd = g.measureText(e.name).width + 16; g.fillStyle = on ? 'rgba(255,217,138,0.95)' : 'rgba(16,20,28,0.82)'; g.beginPath(); g.roundRect(e.x - wd / 2, y - 13, wd, 18, 6); g.fill(); g.fillStyle = on ? '#1a1f28' : '#ffd98a'; g.fillText(e.name, e.x, y); }
+      else { g.lineWidth = 3; g.strokeStyle = 'rgba(10,12,18,0.85)'; g.strokeText(e.name, e.x, y); g.fillStyle = on ? '#ffd98a' : '#fff'; g.fillText(e.name, e.x, y); }
+      if (e.sub) { g.font = '11px sans-serif'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,12,18,0.85)'; g.strokeText(e.sub, e.x, y + 16); g.fillStyle = '#e8e2d4'; g.fillText(e.sub, e.x, y + 16); }
+    }
+  }
   function plateText(world, e) {
+    if (world.host) return e.name + (e.kind === 'npc' || e.counter ? ' · talk' : e.exit ? ' · go aboard' : ' · open');
     if (e.kind === 'npc') { const l = friendLvl(world.sv, e.id); return e.name + (l ? ' ' + '♥'.repeat(l) : '') + ' · talk'; }
     if (e.kind === 'node') { const left = world.sv.hits && world.sv.hits[e.id]; return e.name + ' · ' + NODES[e.node].verb + (left ? ' (' + left + ')' : ''); }
     if (e.kind === 'site') { const left = world.sv.hits && world.sv.hits[e.id]; return e.name + ' · salvage' + (left ? ' (' + left + ')' : ''); }
@@ -69715,7 +69834,19 @@ const OVERWORLD = (() => {
     }
     ui.rects.push({ x: bx, y: by, w: bw, h: bh, id: 'bigpanel' }, { x: 0, y: 0, w: W, h: H, id: 'bigclose' });
   }
+  function drawHint(g, hint, idle) {
+    if (w.dlg || !(hint || w.dayT < 60)) return; const W = CONFIG.W, y = CONFIG.H - 10;
+    g.fillStyle = 'rgba(240,234,219,' + (hint ? 0.9 : Math.max(0, Math.min(0.85, (60 - w.dayT) / 8))) + ')'; g.font = '12px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,14,20,' + (hint ? 0.6 : 0) + ')'; const line = hint || idle; g.strokeText(line, W / 2, y); g.fillText(line, W / 2, y);
+  }
+  function drawStick(g) { if (steering()) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.beginPath(); g.arc(ptr.x, ptr.y, 34, 0, Math.PI * 2); g.stroke(); g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(ptr.x + ptr.dx * 30, ptr.y + ptr.dy * 30, 14, 0, Math.PI * 2); g.fill(); } }
+  function drawHostHUD(g, s) {
+    const W = CONFIG.W, H = CONFIG.H, purse = '◈ ' + (s.credits | 0), bw = Math.min(W - 24, 220); ui = { rects: [] };
+    g.font = 'bold 13px sans-serif'; const pw = Math.ceil(g.measureText(purse).width) + 24; pill(g, 12, 12, Math.ceil(g.measureText(w.host.title).width) + 24, 28, w.host.title, null, 'left'); pill(g, W - 12 - pw, 12, pw, 28, purse, '#ffd24a');
+    const r = { x: W / 2 - bw / 2, y: H - 66, w: bw, h: 44, id: 'host' }; g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(r.x, r.y + 4, r.w, r.h - 8, 10); g.fill(); button(g, r, w.host.button[0], '#ffd98a');
+    drawHint(g, w.hint, 'Tap to walk · tap things to use them · drag to steer'); drawStick(g); if (w.dlg) drawDialog(g, s);
+  }
   function drawHUD(g, s) {
+    if (w.host) return drawHostHUD(g, s);
     const W = CONFIG.W, H = CONFIG.H, sv = w.sv;
     ui = { rects: [] };
     const hr = Math.floor(sv.time), mn = Math.floor((sv.time - hr) * 60);
@@ -69773,11 +69904,10 @@ const OVERWORLD = (() => {
     if (low) { g.font = 'bold 13px sans-serif'; const tw = g.measureText(low).width + 24; pill(g, W / 2 - tw / 2, by - 34, tw, 26, low, '#ffb45e'); }
     // hint (the generic one fades out after the first minute on the surface)
     const how = w.vault ? vaultHint() : w.interior ? null : { hoe: 'Tap grass inside a fence to dig · drag from a bed to dig a row', seeds: 'Tap an empty bed, or drag from one to plant a row', can: 'Tap a dry bed, or drag from one to water a row', hand: w.messy ? ruleOf(w).clear : null }[tool];
-    const hint = (w.tip && w.tip.text) || w.hint || how; if (!w.dlg && (hint || w.dayT < 60)) { g.fillStyle = 'rgba(240,234,219,' + (hint ? 0.9 : Math.max(0, Math.min(0.85, (60 - w.dayT) / 8))) + ')'; g.font = '12px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,14,20,' + (hint ? 0.6 : 0) + ')'; const line = hint || 'Tap to walk · tap things to use them · drag to steer'; g.strokeText(line, W / 2, H - 10); g.fillText(line, W / 2, H - 10); }
+    drawHint(g, (w.tip && w.tip.text) || w.hint || how, 'Tap to walk · tap things to use them · drag to steer');
     // morning card
     if (w.card) { const a = Math.min(1, w.card.t * 1.5, (3.2 - w.card.t) * 2); g.globalAlpha = Math.max(0, a); g.font = '13px sans-serif'; const sub = wrapText(g, w.card.sub, W - 32); g.fillStyle = 'rgba(14,18,26,0.55)'; const cy = H * (w.card.at || 0.3); g.fillRect(0, cy, W, 60 + sub.length * 18); g.fillStyle = '#ffd98a'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText(w.card.text, W / 2, cy + 34); g.fillStyle = '#f0eadb'; g.font = '13px sans-serif'; sub.forEach((l, i) => g.fillText(l, W / 2, cy + 58 + i * 18)); g.globalAlpha = 1; }
-    // joystick nub
-    if (steering()) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.beginPath(); g.arc(ptr.x, ptr.y, 34, 0, Math.PI * 2); g.stroke(); g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(ptr.x + ptr.dx * 30, ptr.y + ptr.dy * 30, 14, 0, Math.PI * 2); g.fill(); }
+    drawStick(g);
     // toasts (planet draws its own; ForgeHUD is space-only)
     if (typeof toasts !== 'undefined') {
       let ty = MM.y + MM.s + 8;   // below the minimap, so a message can use the full width
@@ -69887,7 +70017,7 @@ const OVERWORLD = (() => {
   }
   function drawDialog(g, s) {
     const W = CONFIG.W, H = CONFIG.H, d = w.dlg;
-    const bx = 12, bw = W - 24, cx = d.npc ? bx + 70 : bx + 16, maxW = bw - (cx - bx) - 16;
+    const face = d.npc && (d.npc.portrait || art(d.npc.key)), im = face && face.naturalWidth ? face : null, bx = 12, bw = W - 24, cx = im ? bx + 70 : bx + 16, maxW = bw - (cx - bx) - 16;
     g.font = '13px sans-serif';
     if (d.shop) { drawList(g, d); return; }
     if (d.ring) { const F = full(); g.fillStyle = 'rgba(8,8,13,0.66)'; g.fillRect(F.x, F.y, F.w, F.h); }
@@ -69897,7 +70027,7 @@ const OVERWORLD = (() => {
     ui.rects.push({ x: 0, y: 0, w: W, h: H, id: 'dlg' }); ui.panel = { x: bx, y: byy, w: bw, h: bh };
     g.fillStyle = 'rgba(14,18,26,0.92)'; g.beginPath(); g.roundRect(bx, byy, bw, bh, 14); g.fill();
     g.strokeStyle = 'rgba(255,220,150,0.35)'; g.lineWidth = 1.5; g.stroke();
-    if (d.npc) { const im = art(d.npc.key); if (im) { g.save(); g.beginPath(); g.arc(bx + 36, byy + 34, 24, 0, Math.PI * 2); g.clip(); g.drawImage(im, bx + 36 - 24, byy + 8, 48, 48 * im.naturalHeight / im.naturalWidth); g.restore(); } }
+    if (im) { const k = 48 / Math.min(im.naturalWidth, im.naturalHeight), iw = im.naturalWidth * k; g.save(); g.beginPath(); g.arc(bx + 36, byy + 34, 24, 0, Math.PI * 2); g.clip(); g.drawImage(im, bx + 36 - iw / 2, byy + 8, iw, im.naturalHeight * k); g.restore(); }
     g.fillStyle = '#ffd98a'; g.font = 'bold 14px sans-serif'; g.textAlign = 'left'; g.fillText(d.name, cx, byy + 26);
     const text = (d.text || '').slice(0, Math.ceil(d.shown || 0));
     g.fillStyle = '#f0eadb'; g.font = '13px sans-serif';
@@ -69926,6 +70056,7 @@ const OVERWORLD = (() => {
         if (r.id === 'bigclose') { w.bigMap = false; return true; }
         if (r.id === 'jtab') { w.journal.tab = r.i; sfx('ow_ui'); return true; }
         if (r.id === 'jclose') { w.journal = null; return true; }
+        if (r.id === 'host') { sfx('ow_ui'); w.host.button[1](); return true; }
         if (r.id === 'house') { openHouse(w, s); return true; }
         if (r.id === 'shop') { shopTap(w, s, r.row, r.mode); return true; }
         if (r.id === 'tab') { if (w.dlg.tab !== r.tab) { w.dlg.open(r.tab); w.dlg.shown = 999; } return true; }
@@ -69996,8 +70127,8 @@ const OVERWORLD = (() => {
     if (rigged() && CharRig.revived() !== revived) { revived = CharRig.revived(); repaint(); }
     // fades
     if (w.sculpt && rigged()) sculptCast(); else w.sculpt = false;
-    if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < HOLD_FADE) { /* still black */ }
-    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * 1.6, 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) w.fadeDir = 0; }
+    if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < (w.host ? 0.15 : HOLD_FADE)) { /* still black */ }
+    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * (w.host ? 6 : 1.6), 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) w.fadeDir = 0; }
     // inputs
     if (ptr && !_testing && typeof GAME !== 'undefined' && GAME.uiPointerHeld && !GAME.uiPointerHeld()) ptr = null;   // the up never reached us (the self-test's finger is not a real one)
     if (ptr && ptr.list != null) {
@@ -70013,9 +70144,10 @@ const OVERWORLD = (() => {
       if (input.zoomEdge) { zoomTgt = clamp(zoomTgt * (input.zoomEdge > 0 ? 1.15 : 1 / 1.15), 0.75, 1.6); input.zoomEdge = 0; }
       input.mapToggle = false; input.landEdge = false;
     }
+    if (w.host && w.fit !== CONFIG.W + 'x' + CONFIG.H) fitRoom();
     cam.z += (zoomTgt - cam.z) * Math.min(1, dt * 8); if (Math.abs(zoomTgt - cam.z) < 0.002) cam.z = zoomTgt;
     // time
-    if (!w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { const t0 = sv.time, R = ruleOf(w); sv.time += dt / HOUR; if (R && t0 < R.noon && sv.time >= R.noon) noonDry(w); if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
+    if (!w.host && !w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { const t0 = sv.time, R = ruleOf(w); sv.time += dt / HOUR; if (R && t0 < R.noon && sv.time >= R.noon) noonDry(w); if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
     (w.interior ? mmSee : look)(w, Math.floor(p.x / T), Math.floor(p.y / T));
     // player movement
     let ax = 0, ay = 0;
@@ -70108,7 +70240,7 @@ const OVERWORLD = (() => {
     if (p.walking) { w.lookX = (w.lookX || 0) + ((p.vx * 26) - (w.lookX || 0)) * Math.min(1, dt * 2); w.lookY = (w.lookY || 0) + ((p.vy * 20) - (w.lookY || 0)) * Math.min(1, dt * 2); }
     else { w.lookX = (w.lookX || 0) * (1 - Math.min(1, dt * 2)); w.lookY = (w.lookY || 0) * (1 - Math.min(1, dt * 2)); }
     if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 14);
-    tickAmbient(dt);
+    if (!w.host) tickAmbient(dt);
     // NPCs
     for (const n of w.npcs) tickNPC(n, dt);
     if (!w.interior) for (const n of w.animals) tickAnimal(n, dt);
@@ -70248,7 +70380,7 @@ const OVERWORLD = (() => {
       Object.assign(CONFIG, { W: 773, H: 390 }); for (const tab of ['sell', 'buy']) { w.sv.inv = { wood: 3, stone: 3, ore: 3, crystal: 3, berry: 3 }; openShop(w, q, tab); ui = { rects: [{ x: 700, y: 60, w: 60, h: 60, id: 'mmap' }, { x: 12, y: 320, w: 60, h: 44, id: 'tool' }] }; drawDialog(recorder([...K]), q); ck(ui.list.h >= 3 * ROW && ui.panel.y >= 42 && ui.panel.y + ui.panel.h <= 390, tab + ': three rows with the phone held sideways (' + ui.list.h + ')'); ck(!ui.rects.some(r => r.id === 'mmap' || r.id === 'tool'), 'nothing under the list takes its taps'); } w.dlg = null; ui = null;
       Object.assign(CONFIG, { W: 390, H: 762 });
       // the graphics process ends and comes back
-      const was = revived; let back = was; const swapBack = swapIn([[CharRig, { available: () => true, keep() {}, revived: () => back, render: () => true, ready: () => false, prepareStep: () => 0 }], [BldgRig, { picture: id => ({ id: (id.id ? id : BldgRig.DEFS[id]).id, run: back, box: { x: 0, y: 0, w: 9, h: 9 }, day: {}, glow: {}, smoke: [], lights: [], draw() {}, drawGlow() {} }), release() {}, forget() {} }], [RoomRig, { available: () => true, prepareStep: () => 0, room: () => ({ run: back, things: [], draw() {}, drawNight() {} }) }]]);
+      const was = revived; let back = was; const swapBack = swapIn([[CharRig, { available: () => true, keep() {}, revived: () => back, render: () => true, ready: () => false, prepareStep: () => 0 }], [BldgRig, { picture: id => ({ id: (id.id ? id : BldgRig.DEFS[id]).id, run: back, box: { x: 0, y: 0, w: 9, h: 9 }, day: {}, glow: {}, smoke: [], lights: [], draw() {}, drawGlow() {} }), release() {}, forget() {} }], [RoomRig, { available: () => true, prepareStep: () => 0, room: () => ({ run: back, things: [], views: [], draw() {}, drawNight() {} }) }]]);
       try {
         const run = n => { for (let k = 0; k < n; k++) tick(0.05, q); }, houses = x => x.E.filter(e => e.model); land(q, 'mira'); newDay(w, true); run(200); const top = w, ok = n => houses(top).length > 5 && houses(top).every(e => e.pic && e.pic.run === n) && !!top.rig; ck(ok(was), 'the surface has its pictures, also when the first day ends before they are painted'); draw(recorder([...K]), q);
         const life = Ambient.start('vesper', { seed: 1, ground: () => 'soft', lamps: [] }), glows = () => { const g = recorder([...K]); life.step(0.1, 0, 0, 800, 800, [{ x: 0, y: 0, dir: 0 }], 1); life.glow(g); return g.calls.filter(c => c[0] === 'drawImage').map(c => c[5]); }, lit = glows();
@@ -70303,7 +70435,9 @@ const OVERWORLD = (() => {
     handles: (key) => !!OW_WORLDS[normKey(key)],
     _buildInterior: (world, ent) => buildInterior(world, ent),   // harness only
     active: (s) => !!(w && s && s.onPlanet && OW_WORLDS[normKey(s.currentPlanetName)]),
-    land, tick, draw,
+    land, tick, draw, visit, ready, quit, say: (npc, d) => openDialog(w, { npc, ...d }),
+    order: e => { orderAction(w, w.state, actionFor(w, w.state, e.x, e.y - 10)); return !!w.player.path; },   // harness only
+    hush: () => { const open = !!(w && w.dlg); if (open) w.dlg = null; return open; },
     // tap = the press (PLANET.tap's name for it); the window listeners feed drag/release.
     tap(sx, sy, s) { press(sx, sy, s); return true; }, drag, release,
     launch(s) { if (w) liftOff(w); },
@@ -70789,6 +70923,171 @@ if (typeof PLANET !== 'undefined') {
 }
 
 if (typeof globalThis !== "undefined") globalThis.OVERWORLD = OVERWORLD;   // headless runner (build.py --check) reads it off globalThis
+// station_room.js: the room behind a station's dock. You walk through it instead of starting in the menus.
+//
+// A station with an entry in STATIONS below has a room; every other station opens its tabs as ever, and so does every
+// station without WebGL. In the room s.dockTab is 'room', so no panel shows; places and the quick menu open the same
+// tabs, and the tabs' Room button (setDockTab('room')) leads back. Jobs, talks and rewards are the Jobs tab's own:
+// this file only calls GAME._providerStatus and GAME.questDomAct and keeps nothing of its own.
+//
+// To give a station a room, add its entry. Nothing else has to change:
+//   style      materials: RoomRig's STYLE (krag, or a world: mira, cinder, selene ...)
+//   floor      a room in the form of RoomRig.ROOMS: size, door, start, high, things, hung, rugs. The pieces shipbay,
+//              dronerack, storefront, jobsboard and starmap are the PLACES; all five are needed.
+//   planet     colours of the world outside the window: [day side, night side], null: only stars
+//   folk       the residents. look: a CharRig look; at: floor tile, or keeper: 1 for whoever stands behind the counter;
+//              turn: where they look, radians, 0 = east, PI / 2 = south.
+//              job: a provider of the Jobs tab ('station', 'main'). 'station' takes name, title and portrait from the
+//              station's fixer. of: the faction whose players he deals with. lines: what is said when there is no job.
+//
+// The rest of the game knows five calls: enter() at the end of docking, leave() on launch, approach() in flight,
+// back() for Escape, and tick / draw / tap while here() is true. Walking, people, taps and dialogs are OVERWORLD.visit().
+const STATION_ROOM = (() => {
+  const S = Math.PI / 2;
+  const STATIONS = {
+    0: {
+      style: 'krag', planet: ['#5f9c57', '#142a3a'],
+      floor: {
+        size: [8, 11], door: 3, start: { x: 3, y: 7 }, high: 2.3,
+        things: [['shipbay', 0, 0], ['starmap', 6, 0], ['counter', 4, 3, { s: 'bar', isle: 1 }], ['dronerack', 0, 5], ['round', 5, 5], ['storefront', 6, 7], ['jobsboard', 5, 9]],
+        hung: [['viewport', 4, { w: 4.9, y: 0.68, h: 1.4 }]], rugs: [[2.85, 4.5, 1.3, 5.7]],
+      },
+      folk: [
+        { id: 'brek', job: 'station', look: 'crew_brek', at: [1, 2], turn: S - 0.3 },
+        { id: 'voss', job: 'main', of: 'krag', look: 'crew_voss', portrait: 'krag_voss', name: 'VOSS', sub: 'Krag contact', at: [1, 8], turn: 0.4 },
+        { id: 'barkeep', look: 'crew_barkeep', name: 'Barkeep', sub: 'rumors', keeper: 1, turn: S, lines: HAIL_RUMORS },
+        { id: 'pilot_a', look: 'crew_pilot_a', name: 'Pilot', at: [4, 5], turn: 0.5, lines: HAIL_LINES.hauler },
+        { id: 'pilot_b', look: 'crew_pilot_b', name: 'Pilot', at: [6, 5], turn: Math.PI - 0.5, lines: HAIL_LINES.trader },
+      ],
+    },
+  };
+  // What the pieces are for, the same at every station: the tab each opens.
+  const PLACES = {
+    shipbay: { name: 'SHIP BAY', sub: 'loadout, ships', tab: 'loadout' },
+    dronerack: { name: 'DRONE RACK', sub: 'hangar, fleet', tab: 'drones' },
+    storefront: { name: 'STORE', tab: 'store' },
+    jobsboard: { name: 'JOBS BOARD', tab: 'contracts' },
+    starmap: { name: 'WARP MAP', sub: 'routes', tab: 'warp' },
+    exit: { name: 'LAUNCH' },
+  };
+  const AHEAD = 3600, BUILD = 4;   // from how far away a room is built, units; ms of a frame spent on it
+  const said = {}, faces = {}, ship = { key: '', pic: null };
+  let held = false;                // pictures of a room are in memory
+
+  for (const id in STATIONS) RoomRig.add('station_' + id, { name: 'Station', ...STATIONS[id].floor });
+  const here = s => s.docked && s.dockTab === 'room';
+  const tab = t => GAME.setDockTab(t);
+
+  // ── the people ──
+  function portrait(key) {
+    if (!key || HEADLESS) return null;
+    if (!faces[key]) { faces[key] = new Image(); faces[key].src = GAME._jobPortraitSrc(key); }
+    return faces[key];
+  }
+  const deals = f => f.job && (!f.of || f.of === (GAME.state.playerFaction || 'krag'));
+  const status = f => GAME._providerStatus(f.job, GAME.state.dockStationId);
+  const jobOf = st => st.held || st.offer;
+  const payable = (st, sid) => st.state === 'turnin' && st.held && st.held.stationId === sid;
+  function mark(f) {
+    if (!deals(f)) return null; const st = status(f);
+    return payable(st, GAME.state.dockStationId) ? '✓' : st.offer ? '!' : null;
+  }
+  // One card per talk: the job he has for you or you have from him, as the Jobs tab knows it, or a line.
+  function talk(n) {
+    const f = n.def, name = f.name + (f.job ? ' · ' + f.sub : ''), bye = ['Leave', null];
+    if (!f.job) { const i = said[f.id] = (said[f.id] === undefined ? 0 : said[f.id] + 1) % f.lines.length; return OVERWORLD.say(n, { name, text: f.lines[i], choices: [bye] }); }
+    const board = ['Jobs board', () => { GAME.questDomAct({ dataset: { lact: 'select', provider: f.job } }); tab('contracts'); }];
+    if (!deals(f)) return OVERWORLD.say(n, { name, text: 'Your main jobs come from ' + GAME._mainContactInfo().name + '.', choices: [board, bye] });
+    const st = status(f), q = jobOf(st), act = (label, qact) => [label, () => GAME.questDomAct({ dataset: { qact, qid: String(q.id) } })];
+    if (!q) return OVERWORLD.say(n, { name, text: st.note, choices: [board, bye] });
+    const text = q.title + '\n' + (q.description || '') + '\n◇ ' + q.reward + 'cr' + (st.held ? ' · ' + GAME.questProgressText(q) : '');
+    OVERWORLD.say(n, { name, text, choices: [...(st.offer ? [act('Take the job', 'accept')] : payable(st, GAME.state.dockStationId) ? [act('Turn in, +' + q.reward + 'cr', 'turnin')] : []), board, bye] });
+  }
+
+  // ── the window: the player's own ship on the pad ──
+  // Drawn once, and again when the ship, the screen or the graphics context changes.
+  function shipPic(width, scale) {
+    const id = (GAME.activeShip() || {}).hullKey || 'vulture'; if (!ShipRig.SHIPS[id] || !ShipRig.available()) return null;
+    const px = Math.ceil(scale * 2) / 2, key = [id, Math.round(width), px, CharRig.revived()].join();
+    if (ship.key !== key && !ShipRig.prepareStep([id], BUILD, true)) {
+      const r = ShipRig.create(id, { width, auto: false, cold: true, pitch: 0.5, persp: 0.12 }), c = document.createElement('canvas'), side = Math.ceil(width * 1.2); r.heading = -0.5; r.close = true;
+      if (ShipRig.render([r], px)) { c.width = c.height = Math.ceil(side * px); const x = c.getContext('2d'); x.scale(px, px); r.draw(x, side / 2, side / 2); ship.key = key; ship.pic = { c, side }; }
+    }
+    return ship.pic;
+  }
+  const STARS = Array.from({ length: 70 }, (_, i) => { const r = n => { const v = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v); }; return [r(1), r(2) * 0.75, 0.4 + r(3) * 0.8, r(4)]; });
+  function view(planet, g, w, h, t) {
+    const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#0b0e1c'); sky.addColorStop(1, '#1a2036'); g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    for (const [x, y, r, k] of STARS) { g.fillStyle = 'rgba(255,255,255,' + (0.35 + 0.5 * k) + ')'; g.fillRect(x * w, y * h, r, r); }
+    if (planet) { const x = w * 0.84, y = h * 0.52, r = h * 0.62, q = g.createRadialGradient(x - r * 0.5, y - r * 0.5, r * 0.1, x, y, r); q.addColorStop(0, planet[0]); q.addColorStop(1, planet[1]); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+    // the pad: a deck running out from under the window, its ring, lamps that blink in turn
+    const y0 = h * 0.66, cx = w / 2, cy = h * 0.83; g.fillStyle = '#3d383f'; g.beginPath(); g.moveTo(w * 0.17, y0); g.lineTo(w * 0.83, y0); g.lineTo(w * 1.02, h); g.lineTo(-w * 0.02, h); g.fill(); g.fillStyle = '#5a5157'; g.fillRect(w * 0.17, y0 - 1.5, w * 0.66, 2);
+    g.strokeStyle = '#d99a3e'; g.lineWidth = 2; g.beginPath(); g.ellipse(cx, cy, w * 0.25, h * 0.13, 0, 0, Math.PI * 2); g.stroke();
+    for (let i = 0; i < 6; i++) { const u = i % 2 ? 1 : -1, d = (i >> 1) / 2, on = Math.floor(t * 1.5) % 3 === i >> 1; g.fillStyle = on ? '#ffcf6e' : '#7a5a34'; g.beginPath(); g.arc(cx + u * w * (0.31 + d * 0.13), y0 + 4 + d * (h - y0 - 10), 2, 0, Math.PI * 2); g.fill(); }
+    const p = shipPic(h * 1.45, g.getTransform().a); g.fillStyle = 'rgba(0,0,0,0.4)'; g.beginPath(); g.ellipse(cx, cy, h * 0.5, h * 0.1, 0, 0, Math.PI * 2); g.fill();
+    if (p) g.drawImage(p.c, cx - p.side / 2, cy - h * 0.24 - p.side / 2, p.side, p.side);
+  }
+
+  // What OVERWORLD.visit() asks of a room, made of one entry above.
+  function host(id) {
+    const R = STATIONS[id], st = ForgeWorld.getStations().find(q => q.id === id);
+    const folk = R.folk.map(f => { const who = f.job === 'station' ? GAME._stationFixerInfo(id) : null; return { ...f, ...(who && { name: who.name, sub: who.title }), portrait: portrait(who ? who.portraitKey : f.portrait) }; });
+    return { room: 'station_' + id, style: R.style, title: st.name.toUpperCase(), folk, places: PLACES, mark, talk, use: act => tab(PLACES[act].tab), leave: () => { input.closeMenu = true; }, view: (...a) => view(R.planet, ...a), button: ['☰ Quick menu', () => tab('loadout')] };
+  }
+  const has = (s, id) => !!STATIONS[id] && s.playMode !== 'battle' && RoomRig.available();
+  // The tabs carry a way back only where there is a room to go back to.
+  const sign = on => { if (!HEADLESS) document.body.classList.toggle('hasRoom', on); };
+
+  return {
+    STATIONS, PLACES, here,
+    // Docked at a station: true when its room opens. false: the tabs do.
+    enter(s) {
+      const on = has(s, s.dockStationId); sign(on); if (!on) return false;
+      s.dockTab = 'room'; held = true; OVERWORLD.visit(s, host(s.dockStationId)); return true;
+    },
+    leave() { sign(false); OVERWORLD.quit(); },
+    // Every frame in flight: the room of the station ahead is built before anyone docks, and let go of when it is far behind.
+    approach(s, station, dist) {
+      if (station && dist < AHEAD && has(s, station.id)) { held = true; OVERWORLD.ready(host(station.id), BUILD); }
+      else if (held && dist > AHEAD * 1.5) { held = false; RoomRig.forget(); }
+    },
+    // Escape: closes a talk, or leads from a tab back into the room. false: nothing to go back from.
+    back(s) {
+      if (here(s)) return OVERWORLD.hush();
+      if (!s.docked || s.dockKind !== 'station' || !has(s, s.dockStationId)) return false;
+      tab('room'); return true;
+    },
+    tick(dt, s) { if (GAME._vn) input.dock = false; OVERWORLD.tick(dt, s); },
+    draw: (g, s) => OVERWORLD.draw(g, s),
+    tap: (x, y, s) => OVERWORLD.tap(x, y, s),
+    // Plays every room without a screen: walks to everything, and takes and pays a job. Returns the failures.
+    selfTest() {
+      const fails = [], ck = (c, m) => { if (!c) fails.push('FAIL: ' + m); }, was = RoomRig.available, run = (n, until) => { for (let i = 0; i < n && !until(); i++) GAME.update(1 / 30); return until(); };
+      try {
+        GAME.init(); const s = GAME.state; s.titleOpen = false; s.tutorialActive = false;
+        GAME.openDock(0); ck(s.dockTab === 'loadout', 'without WebGL docking opens the tabs'); ck(!this.back(s), 'and Escape launches'); GAME.closeDock();
+        RoomRig.available = () => true;
+        const other = ForgeWorld.getStations().find(st => !STATIONS[st.id]); if (other) { GAME.openDock(other.id); ck(s.dockTab === 'loadout', other.name + ' has no room and opens its tabs'); GAME.closeDock(); }
+        for (const key in STATIONS) {
+          const id = +key, name = 'room ' + id + ': ', R = STATIONS[id], acts = Object.keys(PLACES).filter(a => a !== 'exit'); GAME.openDock(id); ck(here(s), name + 'docking starts in it');
+          const w = OVERWORLD.visit(s, host(id)), floor = { x: w.player.x, y: w.player.y + 100, name: 'the free floor' }, order = e => ck(OVERWORLD.order(e), name + 'there is a way to ' + e.name);
+          ck(acts.every(a => w.E.some(e => e.act === a)), name + 'has every place'); ck(R.folk.every(f => CharRig.LOOKS[f.look]) && new Set(R.folk.map(f => f.look)).size === R.folk.length, name + 'every resident has a look of their own');
+          order(floor); ck(run(400, () => !w.player.path) && here(s), name + 'walks about');
+          for (const a of acts) { const e = w.E.find(q => q.act === a); order(e); ck(run(400, () => s.dockTab === PLACES[a].tab), name + a + ' opens ' + PLACES[a].tab); ck(this.back(s) && here(s), name + 'and Escape leads back'); }
+          for (const f of R.folk) { order(f.keeper ? w.E.find(e => e.counter) : w.byId[f.id]); ck(run(400, () => !!w.dlg) && w.dlg.npc.def.id === f.id, name + f.id + ' talks'); ck(this.back(s) && !w.dlg && here(s), name + 'Escape ends the talk'); }
+          run(400, () => !!w.near); input.dock = true; ck(run(60, () => !!w.dlg), name + 'E talks to who is near'); this.back(s);
+          // the jobs of the room are the jobs of the tab
+          const f = R.folk.find(q => q.job === 'station'); GAME._vnSave().seen.onb_done = true; GAME.generateStationQuests(ForgeWorld.getStations().find(q => q.id === id), s); const q = GAME._providerStatus('station', id).offer;
+          ck(!!q && mark(f) === '!', name + 'a job on offer shows'); order(w.byId[f.id]); run(400, () => !!w.dlg); const take = w.dlg.choices.find(c => c[0] === 'Take the job'); ck(!!take, name + 'and can be taken'); w.dlg = null; if (take) take[1]();
+          ck(s.quests.includes(q) && GAME._providerStatus('station', id).held === q && mark(f) === null, name + 'the job taken in the room is the one in the Jobs tab');
+          order(w.byId.exit); ck(run(400, () => !s.docked), name + 'the way out launches');
+        }
+      } catch (e) { fails.push('FAIL: exception ' + (e && e.stack || e)); }
+      RoomRig.available = was; OVERWORLD.quit(); GAME.init(); return fails;
+    },
+  };
+})();
+if (typeof globalThis !== 'undefined') globalThis.STATION_ROOM = STATION_ROOM;   // headless runner (build.py --check)
 /*=== HARNESS:PHASE7 =========================================================*/
 // Phase 7 — cross-phase invariants. Each earlier layer proves itself in its
 // own selfTest; this suite proves the JOINS between them: every territory is
@@ -71371,7 +71670,7 @@ Object.assign(GAME, {
     if (s.docked || s.onPlanet || s.galaxyMapOpen || s.warpOverlay) {
       if (s.tapFlyDest) s.tapFlyDest = null;
     }
-    if (input.dock) { input.dock = false;
+    if (input.dock && !STATION_ROOM.here(s)) { input.dock = false;   // in a room it is the key that uses what is near
       if (!s.docked) {
         if (s.atStation) this.openDock(s.dockStationId);
         else if (s.atOutpost) this.openOutpostDock(s.atOutpost);   // owned platform → gear/store/fortify
@@ -71392,6 +71691,7 @@ Object.assign(GAME, {
       s.hp.hull = Math.min(s.hp.hullMax, s.hp.hull + CONFIG.dockHeal * 2 * dt);
       // Battle: keep match clock + menu-gank alive while the player is in loadout/hangar
       if (inBattle && this.updateBattleMatch) this.updateBattleMatch(dt);
+      if (STATION_ROOM.here(s)) STATION_ROOM.tick(dt, s);
       ForgeWorld.tickWarp(dt); stepToasts(dt); return;
     }
 
@@ -71631,6 +71931,7 @@ Object.assign(GAME, {
     s.atStation = !!(near.station && near.station.discovered && near.dist < CONFIG.dockR);
     s.stationUI = !!(near.station && near.station.discovered && near.dist < actionR)
       || !!s.atStation || !!s.docked;
+    STATION_ROOM.approach(s, near.station, near.dist);
     if (s.atStation) {
       s.dockStationId = near.station.id;
       if (s.tows.length) { const got = this.depositTows(); if (got.ore || got.mods) { toast(`stored +${got.ore} ore, +${got.mods} salvage`); sfx("sell"); } }
@@ -71675,6 +71976,7 @@ Object.assign(GAME, {
     }
     if (s.warpOverlay) { ForgeWorld.drawWarpUI(this._ctx, { width: CONFIG.W, height: CONFIG.H }); return; }
     if (s.onPlanet) { FLIGHT.rest(); PLANET.draw(g, s); return; }
+    if (STATION_ROOM.here(s)) { FLIGHT.rest(); STATION_ROOM.draw(g, s); return; }
     if (s.docked) {
       g.fillStyle = "#070a12"; g.fillRect(0, 0, CONFIG.W, CONFIG.H);
       return;
@@ -74327,7 +74629,7 @@ if (HEADLESS) {
     if (e.key === "y" || e.key === "Y") input.radioCycle = true;
     if (e.key === "k" || e.key === "K") input.deepScan = true;
     if (e.key === "l" || e.key === "L") { input.landEdge = true; input.closeMenu = true; }
-    if (e.key === "Escape") input.closeMenu = true;
+    if (e.key === "Escape" && !STATION_ROOM.back(GAME.state)) input.closeMenu = true;
     if (e.key >= "1" && e.key <= "6") input.skillTap = +e.key - 1;   // toggle skill/weapon in slot 0–5
     if (e.key === "g" || e.key === "G") {
       DEBUG = !DEBUG;
@@ -74385,7 +74687,7 @@ if (HEADLESS) {
         else mapPtr = { id: e.pointerId, x: p.x, y: p.y, moved: false };
         return;
       }
-      if (s.docked && GAME.hitDockTabs(p.x, p.y)) return;
+      if (s.docked && !STATION_ROOM.here(s) && GAME.hitDockTabs(p.x, p.y)) return;
       GAME.overlayClick(p.x, p.y); return;
     }
     if (ptrs.size === 1) {
