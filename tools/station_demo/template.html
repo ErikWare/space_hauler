@@ -50,7 +50,7 @@ const ART = /*ART*/{};
   const $ = id => document.getElementById(id), cv = $('view'), g = cv.getContext('2d'), img = {}, q = new URLSearchParams(location.search), TAU = Math.PI * 2, DEFS = StationRig.STATIONS, IDS = Object.keys(DEFS), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), CYAN = 0x22cccc;
   for (const k in ART) { img[k] = new Image(); img[k].src = ART[k]; }
   // picture widths of the ships in the game at zoom 1; ships the rig has but this list has not get a middling one
-  const SHIP = { vulture: 80, krag_ironclad: 105.6, vex_saber: 124.8, nox_veil: 124.8, vex_fighter: 44.8, pirate_raider: 79.2 }, SHORT = { station_vex: 'Vex now', station_nox: 'Nox now', outpost_vex: 'Vex post', outpost_krag: 'Krag post', outpost_nox: 'Nox post', alien_station_a: 'Hive', alien_station_b: 'Watcher' };
+  const SHIP = { vulture: 80, krag_ironclad: 105.6, vex_saber: 124.8, nox_veil: 124.8, vex_fighter: 44.8, pirate_raider: 79.2 }, SHORT = { outpost_vex: 'Vex post', outpost_krag: 'Krag post', outpost_nox: 'Nox post', alien_station_a: 'Hive', alien_station_b: 'Watcher' };
   const ESCORT = { vex: ['vex_saber', 'vex_fighter', 'vulture'], krag: ['krag_ironclad', 'vulture', 'krag_ironclad'], nox: ['nox_veil', 'vulture', 'nox_veil'], alien: ['pirate_raider', 'vulture', 'vex_fighter'] };
   // Name, faction and place of the ten stations: the game's own table, by the model each row names.
   const WORLD = { cratered: 'cratered world', lava: 'lava world', tan_gas: 'tan gas giant', ice: 'ice world', life: 'living world', desert: 'desert world', purple_gas: 'purple gas giant', dark: 'dark world' }, SEATS = {};

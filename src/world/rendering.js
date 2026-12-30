@@ -288,8 +288,9 @@ const PLACES = (() => {
   const STATE = {
     // Charted stations cannot be fought over. Their lamps run when DOCK works, and turn red for an outlaw, whom their guns fire at.
     station(k, st) {
-      const s = G.state, r = k.rig;
-      owned(k, G.stationFlag(st) === st.faction ? null : CYAN);                       // a territory of the player's
+      const s = G.state, r = k.rig, own = s.playerFaction, land = own && own !== st.faction && politicalRegionAt(st.pos.x, st.pos.y);
+      owned(k, land && land.controller === "player" ? CYAN : null);                   // taken by the player from another faction (outpost majority, game/regions.js)
+      r.power = G.isNewFind(st) ? NEW_FIND.lamps : 1;
       r.dock = s.atStation && s.dockStationId === st.id ? 1 : 0;
       r.alarm = ForgeNPC.getStatus(st.id).status === "outlaw" ? 1 : 0;
     },
@@ -322,7 +323,7 @@ const PLACES = (() => {
   // number, so a base keeps its look; veins and eye burn in the faction's colour.
   const alien = b => (parseInt(b.id.slice(5), 10) || 0) % 2 ? "alien_station_b" : "alien_station_a";
 
-  const LOOK = { station: st => G.stationSkin(st), outpost: o => G.outpostSkin(o), base: b => alien(b) };
+  const LOOK = { station: st => STATION_TABLE[st.id].model, outpost: o => G.outpostSkin(o), base: b => alien(b) };
 
   // far: how many units o is outside of the screen.
   function visit(kind, o, x, y, size) {
@@ -375,6 +376,8 @@ const PLACES = (() => {
   };
 })();
 
+const NEW_FIND = { time: 3.4, lamps: 1.8, top: 215, side: 52 };   // the moment a station is found, see stepNewFinds: seconds; how much brighter; px at the screen's edges that belong to the HUD
+
 Object.assign(GAME, {
   nebulaHex(color) { return { cyan: "#4fd6c8", purple: "#b06cff", orange: "#ff9a3c" }[color] || "#8a6cff"; },
 
@@ -414,15 +417,31 @@ Object.assign(GAME, {
     g.restore();
   },
 
-  // The faction whose colours a station flies: its founder's (st.faction, from STATION_TABLE), or the player's once the player
-  // holds its political wedge (controller === "player", set by the outpost-majority recalc, game/regions.js). Pre-faction
-  // saves (playerFaction null) keep the founder's.
-  stationFlag(st) {
-    const own = this.state.playerFaction, wedge = own && politicalRegionAt(st.pos.x, st.pos.y);
-    return wedge && wedge.controller === "player" ? own : st.faction;
+  stationTop(st) { return (PLACES.top(st) || 142 * this.state.cam.zoom - 2) + 6; },   // px from its middle up to its label
+  // The moment a station is found: its name and faction stand over it and its lamps burn brighter, once. main.js puts it
+  // into s.newFinds, { st, from }, not saved; there it waits until it is in view and no fight is on, one after the other.
+  // from: when its moment began; null: still waiting.
+  isNewFind(st) { return this.state.newFinds.some(f => f.st === st && f.from !== null); },
+  stepNewFinds() {
+    const s = this.state, list = s.newFinds; if (!list.length) return;
+    const now = list.findIndex(f => f.from !== null), fight = s.dead || s._battle || s.outpostShots.length || ForgeCombat.getLock().status !== "none";   // _battle: a hostile is after the player (game/objectives.js)
+    if (now >= 0) { if (fight || s.t - list[now].from > NEW_FIND.time) list.splice(now, 1); return; }
+    if (fight || s.galaxyMapOpen) return;
+    const next = list.find(f => { const p = this.S(f.st.pos.x, f.st.pos.y); return ForgeNPC.getStatus(f.st.id).status !== "outlaw" && p.x > 0 && p.x < CONFIG.W && p.y > 0 && p.y < CONFIG.H; });
+    if (next) next.from = s.t;
   },
-  // The three models of today, one per faction, stand in for STATION_TABLE's `model`. SH-41 stage 2 deletes this function.
-  stationSkin(st) { return "station_" + this.stationFlag(st); },
+  // Over the ships and the fog.
+  drawNewFind(g) {
+    const f = this.state.newFinds.find(q => q.from !== null); if (!f) return;
+    const st = f.st, p = this.S(st.pos.x, st.pos.y), t = this.state.t - f.from, name = st.name.toUpperCase();
+    g.save(); g.globalAlpha = clamp(Math.min(t, NEW_FIND.time - t) / 0.35, 0, 1); g.textAlign = "center";
+    g.font = "bold 18px monospace"; const half = g.measureText(name).width / 2 + 10;
+    const x = clamp(p.x, half + NEW_FIND.side, CONFIG.W - half - NEW_FIND.side), edge = NEW_FIND.top * Math.min(CONFIG.W / 390, CONFIG.H / 700), y = clamp(p.y - this.stationTop(st), edge, CONFIG.H - edge);   // clear of the HUD, which has this scale
+    g.fillStyle = "rgba(5,7,13,.62)"; g.fillRect(x - half, y - 35, half * 2, 44);
+    g.fillStyle = "#e8edf4"; g.fillText(name, x, y - 16);
+    g.font = "bold 11px monospace"; g.fillStyle = POLITICS.factionCol[st.faction]; g.fillText(TITLE_FACTIONS.find(q => q.key === st.faction).name, x, y);
+    g.restore();
+  },
 
   // Sprite width multiplier per class (times hull r). Keep in lockstep with
   // drawEnemyShip / pickAlienAt. Capitals must dwarf fighters on-screen.
@@ -760,7 +779,7 @@ Object.assign(GAME, {
 
   drawWorld(g) {
     if (HEADLESS) return;
-    PLACES.frame(this, g); FLIGHT.frame(this, g);
+    this.stepNewFinds(); PLACES.frame(this, g); FLIGHT.frame(this, g);
     const s = this.state, c = s.cam, z = c.zoom, P = CONFIG.pitch, cam = this.drawCamera();
     const inBattle = s.playMode === "battle";
     const isWorldVisible = (wx, wy, radius = 50) => {
@@ -855,11 +874,11 @@ Object.assign(GAME, {
         // zoom-out (z=0.08 → 45px today; the floor only binds if the zoom
         // range ever widens).
         const stW = Math.max(24, 560 * z), model = PLACES.draw(g, st, pt.x, pt.y);
-        if (!model && !ART.draw(g, this.stationSkin(st), pt.x, pt.y, stW, 0))
+        if (!model && !ART.draw(g, "station_" + st.faction, pt.x, pt.y, stW, 0))
           SPRITES.draw(g, "station", pt.x, pt.y, stW / 240, 0);   // procedural fallback at the same width (native 240px)
-        if (z > 0.22) { g.font = `bold ${Math.max(9, 11 * z) | 0}px monospace`; g.textAlign = "center";
+        if (z > 0.22 && !this.isNewFind(st)) { g.font = `bold ${Math.max(9, 11 * z) | 0}px monospace`; g.textAlign = "center";
           g.fillStyle = st.id === s.homeStationId ? "#7fd0ff" : "#cdd8e6";
-          g.fillText((st.id === s.homeStationId ? "⌂ " : "") + st.name, pt.x, pt.y - (model ? PLACES.top(st) + 6 : 142 * z + 4)); g.textAlign = "left"; }   // clear of its highest part
+          g.fillText((st.id === s.homeStationId ? "⌂ " : "") + st.name, pt.x, pt.y - this.stationTop(st)); g.textAlign = "left"; }
       } });
     }
     const battleRocks = s.playMode === "battle";
@@ -1186,6 +1205,7 @@ Object.assign(GAME, {
 
     // fog of war overlay
     this.drawFogOverlay(g, z);
+    this.drawNewFind(g);
 
     // outpost proximity banner + territory-under-attack alert (screen space)
     this.drawOutpostHUD(g);

@@ -2,7 +2,7 @@
 //
 // One table holds them all, StationRig.STATIONS, one entry each: kind (station, outpost or base), family (whose style and
 // lamps), width, mid and tall (sizes), dock, and the shape. Nothing is read from an id. Which station of the game has which model is
-// in STATION_TABLE (content/stations.js, `model`); no row names station_vex and station_nox: the game draws them until SH-41 is done.
+// in STATION_TABLE (content/stations.js, `model`).
 // A new station: a row there, an entry here; check_station.js wants a model for every row and no two outlines alike.
 // An entry is data: the ship rig's parts and materials, plus moving groups (turning ring, turrets,
 // feelers) and lamps. ShipRig builds every mesh; this file adds the lamps, the states and a picture that is kept
@@ -11,7 +11,7 @@
 // Load it after char_rig.js and ship_rig.js.
 //
 //   if (StationRig.available()) {                      // false: no DOM, no WebGL2, context lost
-//     const s = StationRig.create('station_vex', { width: 560 });   // width = what ART.draw() got: same pivot, same width
+//     const s = StationRig.create('station_krag', { width: 560 });   // width = what ART.draw() got: same pivot, same width
 //     s.owner = 0x22cccc;                              // owner's colour on the rim lamps, null = the faction's own
 //     s.dock = 1; s.alarm = 1; s.damage = 0.4; s.power = 0;   // 0..1, read every frame. power 0: defences down
 //     s.aim = angle;                                   // turrets turn there; null: they sweep. Screen angle, y down
@@ -75,19 +75,7 @@ const StationRig = (() => {
   const NOX = { ...lamps(0x7dffd8, 0xb070ff, 0x8affe0), shell: [0x35325a, 'paint', 0.5, 0.25, 0.08], sea: [0x23807e, 'gem', 0.7, 0, 0.3], iris: [0x6440a6, 'gem', 0.7, 0, 0.26], tide: [0x2c5296, 'gem', 0.7, 0, 0.26], coral: [0x3f7fa6, 'paint', 0.5, 0.1, 0.1], limb: [0x3b5f8c, 'paint', 0.6, 0.1, 0.1], core: glow(0xb070ff, 'steady') };
   const STONE = { win0: glow(0x46f0f0, 'vein', 0), vein: glow(0x35e6ee, 'vein', 0.3), veil: glow(0x9a4cff, 'vein', 0.7), alarm: glow(0xff2a20, 'alarm'), eye: glow(0x5affea, 'eye'), maw: glow(0xa34cff, 'eye', 0.5), owner: glow(0xffffff, 'owner'), hull: [0x5b5670, 'paint', 0.32, 1, 0.1], hull2: [0x474463, 'paint', 0.36, 1, 0.1], pale: [0x7d7487, 'paint', 0.3, 1, 0.08], claw: [0x3a3654, 'paint', 0.5, 0.7, 0.08], hole: [0x0c0a14, 'hole', 0.1, 0] };
 
-  // Vex: black rounded pods, chrome rails, thin red lines. Pod along +x from the hub.
-  const vexPod = (i, tall) => [
-    ['hull', { m: 'black', round: 2.9, secs: [[0.34, 0.24, 0.19, 0.13], [0.48, 0.285, 0.215, 0.15], [0.76, 0.29, 0.215, 0.15], [0.9, 0.24, 0.17, 0.12], [0.975, 0.14, 0.09, 0.07]], cols: [0.34, 0.56, 0.76, 0.88, 0.975], rows: [0, 0.27, 0.42, 0.6, 1], key: { k: 'black', d: 'dark' }, paint: 'kkkk kkkk kkkk dddd', bands: [{ m: 'silver', x: [0.36, 0.93], q: [0.268, 0.29], h: 0.007 }, { m: 'silver', x: [0.885, 0.9], q: [0, 0.42], h: 0.006 }] }],
-    ['plate', { m: 'black', y: [0.17, 0.232], b: 0.01, slope: 0.008, shape: soft(0.46, 0.86, -0.18, 0.18, 0.06), frame: [0.014, 'silver', 'black'] }],
-    ['plate', { m: 'line', y: [0.2, 0.236], b: 0.002, shape: soft(0.5, 0.82, -0.14, 0.14, 0.042), frame: [0.009, 'line', 'black'] }],
-    ['plate', { m: 'dark', y: [-0.17, -0.02], b: 0.012, shape: soft(0.4, 1.03, -0.325, 0.325, 0.2, 6) }],
-    ...[-0.03, -0.165].map(y => ['tube', { m: 'silver', closed: 1, r: 0.0105, pts: soft(0.41, 1.035, -0.33, 0.33, 0.205, 3).map(([x, z]) => [x, y, z]) }]),
-    ['tube', { m: 'owner', closed: 1, r: 0.0085, pts: soft(0.41, 1.008, -0.303, 0.303, 0.19, 3).map(([x, z]) => [x, -0.013, z]) }],
-    ...two(s => around(4, 0, (_, j) => [['plate', { m: 'win' + (i + j) % 4, at: [0.61 + j * 0.076, -0.09, s * 0.326], rot: [s * 90, 0, 0], y: [-0.01, 0.01], b: 0.003, shape: box(-0.03, 0.03, -0.02, 0.02) }], ['plate', { m: 'win' + (i + j * 3 + 1) % 4, at: [0.61 + j * 0.076, -0.016, s * 0.297], y: [-0.01, 0.012], b: 0.003, shape: box(-0.022, 0.022, -0.007, 0.007) }]])),
-    ...around(3, -1, (_, j) => [['plate', { m: 'win' + (i + j) % 4, at: [1.031, -0.09, (j - 1) * 0.095], rot: [0, 0, -90], y: [-0.01, 0.01], b: 0.003, shape: box(-0.028, 0.028, -0.014, 0.014) }]]),
-    ['plate', { m: 'silver', fine: 1, at: [0.79, 0.222, 0], y: [0, 0.03], b: 0.006, shape: soft(-0.022, 0.022, -0.05, 0.05, 0.012, 2) }],
-    ...(tall ? [...mast('silver', 'bea' + i, [0.66, 0.22, -0.06], 0.0115, 0.56), ...mast('silver', 'bea' + (i + 2) % 4, [0.56, 0.22, 0.055], 0.01, 0.34, 0.02), orb('silver', 0.036, [0.76, 0.25, 0.07])]
-      : [['lathe', { m: 'silver', axis: 'y', at: [0.6, 0.222, 0], prof: [[0, 0.05], [0.02, 0.048], [0.022, 0.036, 'black'], [0.04, 0.03, 'black'], [0.045, 0]] }], ['plate', { m: 'line', at: [0.71, 0.226, 0], y: [0, 0.014], b: 0.003, shape: [[-0.04, -0.05], [-0.018, -0.05], [0.035, 0], [-0.018, 0.05], [-0.04, 0.05], [0.01, 0]] }]])];
+  // Vex: black rounded pods, chrome rails, thin red lines.
   const ARIX = [[50, 0.5], [130, 0.5], [203, 0.62], [337, 0.62]];     // its tanks: angle, height
   const vexTank = (h, i) => [
     ['lathe', { m: 'black', axis: 'y', seg: 30, prof: [[-0.3, 0], [-0.29, 0.06, 'silver'], [-0.26, 0.09, 'dark'], [-0.18, 0.15, 'silver'], [-0.16, 0.168, 'silver'], [-0.13, 0.168], [h - 0.24, 0.165, 'line'], [h - 0.225, 0.164, 'line'], [h - 0.215, 0.163], [h - 0.105, 0.143], [h - 0.05, 0.085, 'silver'], [h - 0.03, 0.08, 'silver'], [h, 0.05, 'silver'], [h + 0.01, 0]] }],
@@ -95,7 +83,6 @@ const StationRig = (() => {
     ...around(8, 22, (a, k) => [pane('win' + (i + k) % 4, 0.168, a, -0.08, 0.05, 0.04)]), ['tube', { m: 'owner', closed: 1, r: 0.0095, pts: at12(0.172, h - 0.2) }],
     ['tube', { m: 'silver', r: [0.034, 0.024], pts: [[0, -0.28, 0], [0, -0.62, 0]] }], ['lathe', { m: 'silver', axis: 'y', prof: [[-0.72, 0], [-0.72, 0.05, 'line'], [-0.7, 0.055], [-0.62, 0.03]] }], orb('bea' + i, 0.02, [0, h + 0.03, 0], { halo: 0.1 })];
   const vexBoom = a => move([['lathe', { m: 'silver', prof: [[0, 0.045, 'black'], [0.05, 0.042], [0.06, 0.026], [0.2, 0.024], [0.2, 0.034], [0.23, 0.034], [0.23, 0.024], [0.31, 0.022], [0.31, 0.044], [0.36, 0.042], [0.365, 0.025, 'line'], [0.372, 0]] }]], a, 0.5, 0.07);
-  const shuttle = (hull, trim, win) => [['hull', { m: hull, round: 2.6, secs: [[-0.11, 0.04, 0.035, 0.035], [-0.06, 0.052, 0.045, 0.04], [0.04, 0.05, 0.042, 0.04], [0.1, 0.02, 0.018, 0.018]], cols: [-0.11, -0.03, 0.04, 0.1] }], ['plate', { m: win, y: [0.03, 0.045], b: 0.004, shape: soft(0.03, 0.07, -0.022, 0.022, 0.01, 2) }], ['plate', { m: trim, y: [-0.012, 0.01], b: 0.004, shape: [[-0.1, -0.1], [-0.06, -0.1], [0.02, -0.03], [0.02, 0.03], [-0.06, 0.1], [-0.1, 0.1]] }], ['lathe', { m: trim, prof: [[-0.135, 0.02, 'hole'], [-0.135, 0.032], [-0.1, 0.03], [-0.1, 0]] }]];
 
   // Krag: patched ring of riveted sections. One section lies along x and is turned into its place.
   const KEYK = { t: 'teal', o: 'orange', p: 'plum', r: 'rust', h: 'hull', i: 'iron', b: 'bronze' };
@@ -118,15 +105,6 @@ const StationRig = (() => {
 
   // Nox: grown, not built. A dark shell over glowing cells, feelers that never quite hold still.
   const KEYN = { s: 'sea', i: 'iris', t: 'tide', k: 'shell' };
-  const noxSection = (m, i) => [
-    ['hull', { m, round: 2.2, secs: [[-0.19, 0.08, 0.08, 0.08], [-0.1, 0.092, 0.095, 0.085], [0, 0.084, 0.084, 0.085], [0.1, 0.092, 0.095, 0.085], [0.19, 0.08, 0.08, 0.08]], cols: [-0.19, 0.19], rows: [0, 0.55, 1], key: KEYN, paint: m[0] + ' k' }],
-    ['lathe', { m: 'trim', seg: 16, prof: [[-0.012, 0.06], [-0.012, 0.096], [0.012, 0.096], [0.012, 0.06], [0.012, 0]] }],
-    ...around(4, 0, (_, j) => [['plate', { m: 'win' + (i + j) % 4, at: [[-0.135, -0.065, 0.065, 0.135][j], 0.064, -0.068], rot: [-48, 0, 0], y: [-0.012, 0.008], b: 0.003, shape: soft(-0.022, 0.022, -0.01, 0.01, 0.009, 2) }]])];
-  const noxModule = i => [
-    ['hull', { m: 'shell', round: 2.3, secs: [[-0.19, 0.09, 0.09, 0.09], [-0.11, 0.145, 0.13, 0.12], [0.11, 0.145, 0.13, 0.12], [0.19, 0.09, 0.09, 0.09]], cols: [-0.19, 0.19] }],
-    ['lathe', { m: ['iris', 'sea', 'tide'][i % 3], axis: 'y', flat: 1, twist: 1, seg: 7, turn: i * 40, sq: [1.12, 0.95], at: [0, 0.08, 0], prof: [[0, 0.118], [0.055, 0.112], [0.105, 0.075], [0.13, 0.03], [0.135, 0]] }],
-    ['tube', { m: 'shell', closed: 1, r: 0.022, pts: oval(0.135, 0.116, 10).map(([x, z]) => [x, 0.09 + 0.012 * sin(x * 30), z]) }],
-    ...(i % 2 ? coral([-0.09, 0.1, 0.07], 0.2, i) : [['lathe', { m: 'trim', axis: 'y', at: [0.1, 0.1, 0.07], rot: [20, 0, -20], prof: [[0, 0.04], [0.03, 0.036], [0.03, 0.024, 'core'], [0.044, 0]] }]])];
   const coral = (p, h, k) => [-1, 0, 1, 2].map((j, n) => ['tube', { m: 'coral', r: [0.014, 0.006], pts: [p, add(p, [j * 0.018, h * 0.35, 0.012 * sin(k + n)]), add(p, [j * 0.034 + 0.012, h * 0.65, 0.02 * cos(k * 2 + n)]), add(p, [j * 0.04 - 0.006, h * [0.75, 1, 0.85, 0.6][n], 0.01])] }]);
   const feeler = (a, r0, r1, bend, y = -0.05, w = 0.042) => move([['tube', { m: 'limb', r: [w, w * 0.2], pts: [[r0, y, 0], [lerp(r0, r1, 0.35), y - 0.05, bend * 0.35], [lerp(r0, r1, 0.7), y - 0.09, bend * 0.2], [r1, y - 0.05, bend]] }]], a);
   const kragPad = (R, y) => pad('plum', 'iron', R, y, 12, [['plate', { m: 'trim', y: [y - 0.02, y + 0.006], b: 0.003, shape: { gear: [8, R / 2, R * 72 / 190] }, frame: [0.02, 'trim', 'plum'] }]]);
@@ -159,31 +137,6 @@ const StationRig = (() => {
   const socket = (lon, lat, R) => onto([0.52, 0.5, 0.52], lat, lon, [['lathe', { m: 'pale', axis: 'y', seg: 22, prof: [[-0.1, R * 1.05, 'hull2'], [0, R * 1.08], [0.03, R], [0.045, R * 0.8], [0.035, R * 0.5, 'hole'], [0.015, R * 0.46, 'hole'], [0.01, 0]] }], orb('eye', R * 0.36, [0, 0.022, 0], { seg: 14, halo: R * 1.3 }), orb('hole', R * 0.13, [0, 0.022 + R * 0.29, 0], { sq: [1.5, 0.45] }), ['tube', { m: 'veil', closed: 1, r: 0.009, pts: oval(R * 1.12, R * 1.12, 12).map(([x, z]) => [x, -0.012, z]) }]]);
 
   const STATIONS = {
-    station_vex: { kind: 'station', name: 'Vex station of today', mid: 0.06, tall: 1.2, family: 'vex', width: 560, mats: VEX, dock: [0, 0.16, 0], spill: 0xff5a52,
-      parts: [
-        ['lathe', { m: 'black', axis: 'y', seg: 60, prof: [[-0.18, 0], [-0.18, 0.5, 'dark'], [-0.03, 0.525, 'silver'], [-0.01, 0.525], [0.12, 0.505], [0.16, 0.47], [0.165, 0.34, 'silver'], [0.15, 0.33, 'dark'], [0.13, 0.32, 'dark'], [0.11, 0.3], [0.11, 0]] }],
-        ...[37, 143, 217, 323].flatMap((a, i) => move(vexPod(i, i > 1), a, 0.03)),
-        ...[180, 256, 284].flatMap(vexBoom),
-        // bays between the pods: red arcs on the shoulder, windows below
-        ...[0, 90, 180, 270].flatMap(a => [[-13, -2], [2, 13]].map(([p, q]) => ['plate', { m: 'line', y: [0.12, 0.151], b: 0.003, shape: arc(0.486, 0.499, a + p, a + q, 4) }])),
-        ...[70, 80, 90, 100, 110].map((a, i) => pane('win' + i % 4, 0.524, a, -0.095, 0.05, 0.03)), ...[72, 108].map((a, i) => pane('win' + i, 0.512, a, 0.045, 0.05, 0.024, 12)),
-        // the well: landing pad with the V
-        ...vexPad(0.27, 0.16),
-        ...around(8, 22.5, (a, i) => [pane('line', 0.322, a + 180, 0.2, 0.05, 0.014, 0, { rot: [0, -a, 90], at: at(0.322, a, 0.2) })]),
-        ...[37, 143, 217, 323].flatMap(a => move(siren(0.955, [0], 0.165, 0.022), a)),
-        // front bay: gangway with the lead-in lamps; right bay: berth with a shuttle
-        ...move([['plate', { m: 'black', y: [-0.03, 0.02], b: 0.01, shape: [[0.49, -0.1], [0.74, -0.075], [0.78, -0.04], [0.78, 0.04], [0.74, 0.075], [0.49, 0.1]], frame: [0.013, 'silver', 'dark'] }]], 90), ...lane('silver', 0.545, 0.74, 90, 0.014, 4, 0.085),
-        ...move([['lathe', { m: 'silver', prof: [[0.5, 0.05, 'black'], [0.6, 0.05], [0.61, 0.062], [0.65, 0.062], [0.655, 0.05, 'line'], [0.665, 0.045], [0.67, 0]] }], ...shift(shuttle('black', 'silver', 'line'), [0.8, 0, 0])], 0, 0, 0.04),
-      ],
-      groups: [{ spin: 0.055, parts: [
-        ['lathe', { m: 'black', axis: 'y', seg: 72, prof: [[0.14, 0.345], [0.14, 0.462, 'silver'], [0.158, 0.474, 'silver'], [0.178, 0.474], [0.27, 0.452], [0.3, 0.435, 'silver'], [0.313, 0.425, 'silver'], [0.313, 0.412], [0.322, 0.405], [0.322, 0.372, 'silver'], [0.31, 0.36, 'silver'], [0.3, 0.35, 'dark'], [0.14, 0.345]] }],
-        ...around(6, 0, (a, i) => [...move([['plate', { m: 'silver', y: [0.17, 0.335], b: 0.01, slope: 0.012, shape: box(-0.05, 0.05, -0.036, 0.036) }], ['plate', { m: 'line', y: [0.32, 0.342], b: 0.003, shape: box(-0.022, 0.022, -0.006, 0.006) }]], a, 0.425), ['plate', { m: 'line', y: [0.3, 0.327], b: 0.002, shape: arc(0.383, 0.392, a + 13, a + 47, 8) }], pane('win' + i % 4, 0.463, a + 22, 0.225, 0.05, 0.022, 14), pane('win' + (i + 2) % 4, 0.463, a + 38, 0.225, 0.05, 0.022, 14)]),
-      ] }, { spin: -0.5, at: [0, 0.18, -0.62], parts: [
-        ['lathe', { m: 'silver', axis: 'y', prof: [[-0.2, 0.05, 'black'], [-0.05, 0.045], [-0.04, 0.02], [0.02, 0.018], [0.02, 0]] }],
-        ['lathe', { m: 'silver', axis: 'y', seg: 26, rot: [0, 0, -38], prof: [[0, 0.02, 'dark'], [0.004, 0.05, 'dark'], [0.03, 0.105], [0.036, 0.105], [0.012, 0.05], [0.008, 0]] }],
-        ['tube', { m: 'silver', r: 0.006, pts: [[0, 0, 0], [0.06, 0.078, 0]] }], orb('bea1', 0.014, [0.064, 0.084, 0], { halo: 0.05 }),
-      ] }] },
-
     station_krag: { kind: 'station', mid: 0.14, tall: 1.35, family: 'krag', width: 560, mats: KRAG, dock: [0.415, 0.26, 0.361], spill: 0xff8a24,
       parts: [
         ['lathe', { m: 'rust', axis: 'y', seg: 44, prof: [[-0.3, 0], [-0.3, 0.36, 'iron'], [-0.27, 0.41, 'iron'], [-0.23, 0.41], [-0.23, 0.36], [-0.2, 0]] }],
@@ -205,27 +158,6 @@ const StationRig = (() => {
         ...two(s => [['tube', { m: 'iron', r: 0.02, pts: [at(0.36, 180 + s * 35, 0.0), at(0.45, 180 + s * 33, 0.03), at(0.45, 180 + s * 20, 0.03), at(0.36, 180 + s * 18, 0.0)] }]]),
       ],
       groups: [{ spin: 0.04, parts: kragRing }] },
-
-    station_nox: { kind: 'station', name: 'Nox station of today', mid: 0.1, tall: 1.2, family: 'nox', width: 560, mats: NOX, dock: [0.424, 0.23, 0.343], spill: 0x46d8c0,
-      parts: [
-        drum('shell', [[-0.24, 0.26], [-0.12, 0.36], [0.02, 0.405], [0.06, 0.408]], { cols: [-0.24, -0.08, 0.06], rows: [0, 0.2, 0.45, 0.7, 1], key: KEYN, paint: 'kt ks kt ki', port: 'ks kt ki kt' }),
-        ['lathe', { m: 'shell', axis: 'y', seg: 48, prof: [[0.03, 0.4], [0.05, 0.428], [0.075, 0.428], [0.125, 0.385], [0.135, 0.36], [0.135, 0]] }],
-        ...around(28, 4, (a, i) => i % 7 === 6 ? [] : [pane('win' + i % 4, 0.409, a, 0.1, 0.05, 0.02, 45, { shape: soft(-0.011, 0.011, -0.03, 0.03, 0.01, 2) })]),
-        // the bulb: cells of light under dark ribs
-        ['lathe', { m: 'tide', axis: 'y', flat: 1, twist: 1, seg: 11, prof: [[0.11, 0.375, 'tide'], [0.2, 0.37, 'sea'], [0.31, 0.318, 'sea'], [0.4, 0.235, 'iris'], [0.46, 0.13, 'iris'], [0.48, 0]] }],
-        ...noxRibs([0.03, 0.019], [[0.4, 0.11], [0.372, 0.2], [0.325, 0.3], [0.245, 0.392], [0.12, 0.462]]),
-        ...[46, 172, 290].map(a => ['tube', { m: 'trim', r: [0.013, 0.008], pts: [at(0.4, a, 0.12), at(0.36, a + 12, 0.225), at(0.3, a + 4, 0.325), at(0.2, a + 16, 0.42)] }]),
-        ['tube', { m: 'trim', closed: 1, r: 0.017, pts: oval(0.125, 0.125, 12).map(([x, z]) => [x, 0.468, z]) }], ['lathe', { m: 'core', axis: 'y', flat: 1, twist: 1, seg: 7, prof: [[0.44, 0.112, 'gem'], [0.49, 0.1, 'gem'], [0.525, 0.055, 'core'], [0.54, 0]] }], orb('bea0', 0.03, [0, 0.54, 0], { halo: 0.22 }),
-        ...siren(0.41, [110, 185, 235, 330, 5], 0.14, 0.02),
-        ...coral([-0.27, 0.27, 0.13], 0.34, 3), ...coral([-0.2, 0.33, -0.17], 0.44, 5), ...coral([0.26, 0.26, -0.2], 0.3, 8),
-        ...move([['tube', { m: 'shell', r: [0.06, 0.05], pts: [[0.34, 0.04, 0], [0.45, 0.1, 0.02], [0.56, 0.15, 0]] }]], 39), ...shift(noxPad(0.185, 0.23), at(0.545, 39)), ...shift(around(6, 0, a => move([['plate', { m: 'violet', y: [0.15, 0.2], b: 0.012, shape: [[0.12, -0.08], [0.2, -0.055], [0.235, 0], [0.2, 0.055], [0.12, 0.08]] }]], a)), at(0.545, 39)),
-        ...lane('trim', 0.83, 0.95, 39, 0.17, 3, 0.07), ...two(s => [['tube', { m: 'shell', r: [0.026, 0.018], pts: [at(0.72, 39 + s * 4, 0.16), at(0.83, 39 + s * 3.4, 0.155), at(0.965, 39 + s * 2.6, 0.155)] }]]),
-      ],
-      groups: [{ spin: -0.035, parts: [
-        ...around(12, 0, (a, i) => move(move(i % 2 ? noxModule(i >> 1) : noxSection(['tide', 'sea', 'iris'][i / 2 % 3], i), 90), a, 0.7)),
-        ...around(3, 15, a => [['tube', { m: 'violet', r: [0.03, 0.03], pts: [at(0.36, a, -0.04), at(0.5, a + 5, -0.02), at(0.66, a, 0)] }], ['tube', { m: 'trim', r: 0.012, pts: [at(0.38, a + 1, 0.0), at(0.5, a + 6, 0.02), at(0.64, a + 1, 0.035)] }]]),
-        ['tube', { m: 'owner', closed: 1, r: 0.0115, pts: at12(0.612, 0.035) }],
-      ] }, { spin: -0.035, sway: 0.72, parts: around(6, 30, (a, i) => [...feeler(a - 9, 0.74, 0.985, 0.09), ...feeler(a + 9, 0.74, 0.95 + 0.03 * (i % 2), -0.1), ...feeler(a, 0.76, 0.99, i % 2 ? 0.05 : -0.05, -0.09, 0.03)]) }] },
 
     // Dusk, ice world: a boiler house. Three tall stacks of falling height keep it warm; ice hangs from its raft.
     station_krag_dusk: { kind: 'station', mid: 0.05, family: 'krag', width: 560, mats: COLD, dock: [0.1, -0.12, 0.53], spill: 0xff8a24,

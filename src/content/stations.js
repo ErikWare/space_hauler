@@ -4,7 +4,7 @@
 // outposts of every running game, since the world is laid out around the stations (tests/check_saves.js shows it). Data only.
 //   faction   whose station it is: founder, lamps, store, territory (game/regions.js); not who holds the territory now
 //   place     { planet }: beside that planet of CONFIG.solarPlanets; { territory, angleDeg, dist }: alone in deep space, seen from the sun
-//   model     its own model in game/station_rig.js; drawn from SH-41 stage 2 on, until then see GAME.stationSkin
+//   model     its own model in game/station_rig.js, for good: a new owner changes its lamps only
 //   fixer     key of the person who gives its ten jobs (game/station_merc.js)
 const STATION_TABLE = [
   { id: 0, name: "Homeport Mira",       faction: "krag", place: { planet: "Mira" },      model: "station_krag",        fixer: "fixer_brek" },
