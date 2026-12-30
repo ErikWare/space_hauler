@@ -6,6 +6,7 @@
 // module owns tick/draw/tap, for the worlds listed in OW_WORLDS and for station rooms.
 const OVERWORLD = (() => {
   const T = 48;                 // world px per tile at zoom 1
+  const BODY = 9;               // the hero on a turned floor: round, so nothing catches a corner of him
   const PR = 11;                // body half-width for collision + path clearance
   let MW = 56, MH = 44;         // map size in tiles — set per world by buildWorld
   const CS = 12;                // chunk size (tiles)  → 576px bakes
@@ -223,6 +224,7 @@ const OVERWORLD = (() => {
   const HOUR = 20;              // real seconds per game hour
   const DAY_START = 6, DAY_END = 24;
   const WALK = 150, NPC_WALK = 55;
+  const RUN = 1.43, RUN_IN = 0.8, RUN_WAY = 6;   // over open land: how much faster than its walk; after so many seconds of a full push, or with so many tiles of a way ahead
   const HOLD = 0.3, DRAG = 14;   // a press acts on release (tap) or after resting HOLD seconds; moving DRAG px first makes it a steer
   const WORK_GAP = 0.45;   // seconds between swings while the press is HELD on a node/site (a tap is one hit)
   // Explorer walk cycles — only frames whose alpha is clean (some generated
@@ -474,7 +476,7 @@ const OVERWORLD = (() => {
   }
 
   // ── layout ───────────────────────────────────────────────────────────────
-  const heroAt = (x, y) => ({ kind: 'player', x, y, vx: 0, vy: 0, dir: 'n', heading: -Math.PI / 2, headTo: -Math.PI / 2, speed: 0, gait: 0, path: null, act: null, swing: null });
+  const heroAt = (x, y) => ({ kind: 'player', x, y, vx: 0, vy: 0, dir: 'n', heading: -Math.PI / 2, headTo: -Math.PI / 2, speed: 0, pace: WALK, gait: 0, path: null, act: null, swing: null });
   function buildWorld(key, sv) {
     const D = WORLD_DEFS[key] || WORLD_DEFS.mira, P0 = PLANS[key] || PLANS.mira;
     MW = P0.size[0]; MH = P0.size[1];
@@ -893,18 +895,18 @@ const OVERWORLD = (() => {
     }
   }
 
-  // BFS on the tile grid → array of tile centres (world px). Target may be solid:
-  // we then path to the nearest walkable neighbour.
+  // The shortest way on the tile grid → array of tile centres (world px); on a turned floor diagonals count as steps too.
+  // Target may be solid: we then path to the nearest walkable neighbour.
   // `only` keeps the way to land it accepts: the path then ends at the accepted tile nearest the target.
   function findPath(world, fx, fy, tx, ty, sx, sy, only) {
     const raw = findTilePath(world, fx, fy, tx, ty, only);
     return raw ? smoothPath(world, sx != null ? sx : (fx + 0.5) * T, sy != null ? sy : (fy + 0.5) * T, raw) : raw;
   }
-  // Straight segment clear for the body box (same 4 sample points moveBody tests)?
+  // Straight segment clear for the body (as moveBody tests it)?
   function lineClear(world, x0, y0, x1, y1) {
-    const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(L / 8));
+    const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(L / 8)), round = !!hallOf(world);
     for (let i = 1; i <= n; i++) {
-      const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
+      const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; if (round) { if (touch(world, x, y)) return false; continue; }
       for (const [px, py] of [[x - PR, y - PR * 0.6], [x + PR, y - PR * 0.6], [x - PR, y], [x + PR, y]]) if (!walkable(world, Math.floor(px / T), Math.floor(py / T))) return false;
     }
     return true;
@@ -928,15 +930,17 @@ const OVERWORLD = (() => {
     else for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (walkable(world, tx + dx, ty + dy)) goal.add(idx(tx + dx, ty + dy));
     const start = idx(fx, fy);
     if (goal.has(start)) return [];   // (an empty goal set falls through to the nearest-reachable search)
-    const prev = new Int32Array(MW * MH).fill(-1);
-    const q = [start]; prev[start] = start;
+    const prev = new Int32Array(MW * MH).fill(-1), cost = new Int32Array(MW * MH).fill(1e9), rings = [[start]], mid = i => [(i % MW + 0.5) * T, (((i / MW) | 0) + 0.5) * T];   // rings[c]: tiles c away, 5 a step and 7 a diagonal one
+    const steps = hallOf(world) ? [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]] : [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    prev[start] = start; cost[start] = 0;
     let found = -1;
-    for (let qi = 0; qi < q.length && found < 0; qi++) {
-      const c = q[qi], cx = c % MW, cy = (c / MW) | 0;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = cx + dx, ny = cy + dy; if (!walkable(world, nx, ny) || (only && !only(nx, ny))) continue;
-        const n = idx(nx, ny); if (prev[n] >= 0) continue;
-        prev[n] = c; if (goal.has(n)) { found = n; break; } q.push(n);
+    for (let at = 0; at < rings.length && found < 0; at++) for (const c of rings[at] || []) {
+      if (cost[c] !== at) continue; if (goal.has(c)) { found = c; break; }
+      const cx = c % MW, cy = (c / MW) | 0;
+      for (const [dx, dy] of steps) {
+        const nx = cx + dx, ny = cy + dy, n = idx(nx, ny), far = at + (dx && dy ? 7 : 5); if (!walkable(world, nx, ny) || cost[n] <= far || (only && !only(nx, ny))) continue;
+        if (dx && dy && !(walkable(world, nx, cy) && walkable(world, cx, ny)) && !lineClear(world, ...mid(c), ...mid(n))) continue;
+        prev[n] = c; cost[n] = far; (rings[far] = rings[far] || []).push(n);
       }
     }
     if (found < 0) {
@@ -952,7 +956,37 @@ const OVERWORLD = (() => {
   }
 
   // ── movement / collision ─────────────────────────────────────────────────
+  // What stands on a tile of a turned floor, as rounded boxes in world px: [x0, y0, x1, y1, r]. A floor that says nothing fills its tiles.
+  function shapesAt(world, tx, ty) {
+    if (walkable(world, tx, ty)) return []; const { x, y, plan } = world.room, own = plan.shapes && plan.shapes(tx - RX, ty - RY);
+    if (own) return own.map(q => [x + q[0], y + q[1], x + q[2], y + q[3], q[4]]); const px = (tx + 0.5) * T, py = (ty + 0.7) * T;
+    return plan.solid(tx - RX, ty - RY) ? [[tx * T, ty * T, (tx + 1) * T, (ty + 1) * T, 0]] : [[px, py, px, py, 0.22 * T]];   // else someone stands there
+  }
+  // Where the round body at x, y goes deepest into something: which way out, how far, and whether that thing is small enough to step round.
+  function touch(world, x, y) {
+    let best = null; const tx = Math.floor(x / T), ty = Math.floor(y / T);
+    for (let j = ty - 1; j <= ty + 1; j++) for (let i = tx - 1; i <= tx + 1; i++) for (const [x0, y0, x1, y1, r] of shapesAt(world, i, j)) {
+      const dx = x - clamp(x, x0, x1), dy = y - clamp(y, y0, y1), d = Math.hypot(dx, dy), deep = BODY + r - d;
+      if (deep > 0.01 && (!best || deep > best.deep)) best = { nx: d ? dx / d : 0, ny: d ? dy / d : 0, deep, inside: !d, small: x1 - x0 + y1 - y0 + r * 2 < T * 1.2 };
+    }
+    return best;
+  }
+  // On a turned floor walls run slantwise over the screen, so a push nearly always meets them at an angle: the round body slides along
+  // them without losing much speed, and steps round whatever is small.
+  function moveRound(world, b, dx, dy) {
+    const L = Math.hypot(dx, dy), n = Math.ceil(L / 5), first = touch(world, b.x, b.y);
+    if (first && first.inside) { b.x += dx; b.y += dy; return; }   // something was set on him: any move leads out
+    for (let k = 0; k < n; k++) {
+      const x = b.x, y = b.y, ux = dx / L, uy = dy / L, step = L / n; b.x += dx / n; b.y += dy / n;
+      let q = touch(world, b.x, b.y); if (!q) continue;
+      const along = q.ny * -ux + q.nx * uy, keep = q.small ? 0.9 : Math.min(0.9, Math.abs(along) * 1.4), more = Math.max(0, keep - Math.abs(along)) * step * (along < 0 ? -1 : 1);
+      if (Math.abs(along) > 0.12 || q.small) { b.x -= q.ny * more; b.y += q.nx * more; }
+      for (let i = 0; i < 4 && (q = touch(world, b.x, b.y)); i++) { b.x += q.nx * q.deep; b.y += q.ny * q.deep; }
+      if (q && touch(world, b.x, b.y)) { b.x = x; b.y = y; return; }
+    }
+  }
   function moveBody(world, b, dx, dy) {
+    if (hallOf(world)) { moveRound(world, b, dx, dy); b.x = clamp(b.x, 0, MW * T); b.y = clamp(b.y, 0, MH * T); return; }
     const hits = (x, y) => [[x - PR, y - PR * 0.6], [x + PR, y - PR * 0.6], [x - PR, y], [x + PR, y]].some(([px, py]) => !walkable(world, Math.floor(px / T), Math.floor(py / T)));
     if (b.freeing && !hits(b.x, b.y)) b.freeing = false;   // out from under what was set on him
     const inside = b.freeing || !walkable(world, Math.floor(b.x / T), Math.floor(b.y / T));   // wedged in a solid tile → any move is an escape
@@ -1516,6 +1550,18 @@ const OVERWORLD = (() => {
     for (let ty = 0; ty < plan.h; ty++) for (let tx = 0; tx < plan.w; tx++) if (plan.solid(tx, ty)) g.fillRect(x + tx * T, y + ty * T, T, T);
   }
 
+  // ── how often open land is drawn ──
+  // tick() runs with every frame of the screen, a picture is drawn when it is due: 30 a second while anybody walks or anything
+  // happens, 12 while only water, smoke and breath move. Whoever owns the canvas asks before wiping it. Elsewhere always.
+  const LIVELY = 1000 / 30, QUIET = 1000 / 12, EARLY = 5; let drawnLast = -1e9;   // ms; EARLY: a frame of the screen this much too soon will do
+  function due(t) {
+    if (!w || !hallOf(w) || !w.room.plan.gaze) return true;
+    const calm = w.calm && !ptr && !w.fadeDir && !w.sculpt && !(typeof input !== 'undefined' && (input.ax || input.ay || input.dock));
+    if (t >= drawnLast && t - drawnLast < (calm ? QUIET : LIVELY) - EARLY) return false; drawnLast = t; return true;
+  }
+  const inView = e => { const p = drawnAt(e), z = cam.z; return Math.abs(p.x - cam.x) < CONFIG.W / 2 / z + 60 && Math.abs(p.y - cam.y) < CONFIG.H / 2 / z + 90; };
+  const isCalm = (p, dx, dy) => !p.walking && !p.path && !p.swing && !p.carry && !w.dlg && !w.card && !floats.length && !parts.length && !tapMark && Math.abs(dx) + Math.abs(dy) < 0.5 && Math.abs(zoomTgt - cam.z) < 0.002 && ![...w.npcs, ...(w.animals || [])].some(n => (n.walking || n.to) && inView(n));
+
   // ── a hall on no planet ──
   // visit(s, host) puts the hero in a hall of HallRig with nothing around it: the same floor, people, walking, taps and
   // dialogs as in a room, but no clock, nothing saved and no surface to go back to. The view follows the hero. What a thing or a
@@ -1544,7 +1590,7 @@ const OVERWORLD = (() => {
     const npcs = host.folk.map(f => { const look = CharRig.LOOKS[f.look], at = f.keeper ? plan.stand : { x: (f.at[0] + 0.5) * T, y: (f.at[1] + 0.8) * T }; return { ...f, kind: 'npc', def: f, look, key: '', h: HERO_H * (look.h || 1), x: x + at.x, y: y + at.y, face: f.turn, heading: f.turn, path: null, wait: 0, talkT: 0 }; });
     const next = host.land ? afield(top, b, plan, npcs, host) : furnish(top, b, plan, npcs, (act, who) => who ? { sub: who.sub } : host.places[act]); if (host.start) { const q = next.player, S = host.start; q.x = x + (S.x + 0.5) * T; q.y = y + (S.y + 0.75) * T; q.heading = q.headTo = S.turn; }
     for (const f of host.folk) if (f.at && !f.rounds) next.ground[idx(f.at[0] + RX, f.at[1] + RY)] = G.WALL;   // nobody walks through them
-    next.host = host; rebuildSolid(next); w = next; w.room.pics = host.land ? landPics(plan) : picsOf(host.room); w.models = [w.room.pics.job]; w.sculpt = true;
+    next.host = host; rebuildSolid(next); w = next; w.room.pics = host.land ? landPics(plan) : picsOf(host.room); w.models = [...(host.herd ? [() => AnimalRig.prepare(top.key)] : []), w.room.pics.job]; w.sculpt = true; w.calm = false;
     chunks = null; parts = []; floats = []; hitFx = {}; tapMark = ui = null; tool = 'hand'; cam.shake = 0; cam.z = zoomTgt = plan.zoom; cam.x = roomCamX(0); cam.y = roomCam(); const on = host.going && steering(); if (!on) ptr = null;
     if (typeof input !== 'undefined') { if (!host.going) input.ax = input.ay = 0; input.dock = false; } wireListeners(); return w;
   }
@@ -1787,7 +1833,7 @@ const OVERWORLD = (() => {
   // Nothing to swing at: doAction only says why (no seeds, dry can, empty chest).
   const refused = (world, s, a) => a.type === 'plant' ? (s.seedBag[a.sp] | 0) <= 0 : a.type === 'water' ? world.sv.can <= 0 : a.type === 'chest' && a.ent.opened;
   // Distance to the job in reaches: 1 = the tool lands on it. ahead: seconds of coasting to allow for.
-  const reaches = (p, a, m, ahead) => Math.hypot((a.x - p.x - (p.vx || 0) * WALK * ahead) / m.reach[0], (a.y - p.y - (p.vy || 0) * WALK * ahead) / m.reach[hallOf(w) ? 0 : 1]);   // a turned floor is not squashed
+  const reaches = (p, a, m, ahead) => Math.hypot((a.x - p.x - (p.vx || 0) * p.pace * ahead) / m.reach[0], (a.y - p.y - (p.vy || 0) * p.pace * ahead) / m.reach[hallOf(w) ? 0 : 1]);   // a turned floor is not squashed
   function newSwing(world, s, a) {
     const m = moveOf(a), old = world.player.swing;
     world.player.carry = null;
@@ -2252,9 +2298,10 @@ const OVERWORLD = (() => {
     const p = world.player;
     if (!a) return;
     const ptx = Math.floor(p.x / T), pty = Math.floor(p.y / T);
-    const path = findPath(world, ptx, pty, a.goal.tx, a.goal.ty, p.x, p.y, a.dark ? (x, y) => known(world, x, y) : null);
+    let path = findPath(world, ptx, pty, a.goal.tx, a.goal.ty, p.x, p.y, a.dark ? (x, y) => known(world, x, y) : null);
     if (!path) { say(a.dark ? 'Unexplored land starts here. Walk on to map it.' : 'Can\'t get there.', '#ff9a3c', a.dark ? 2.4 : 1.4); return; }
-    if (a.dark) say('Unexplored land: walking as far as your map goes.', '#cfd8ff'); else if (a.type === 'walk' && walkable(world, a.goal.tx, a.goal.ty)) path.push({ x: a.x, y: a.y });
+    if (a.dark) say('Unexplored land: walking as far as your map goes.', '#cfd8ff'); else if (a.type === 'walk' && hallOf(world)) { const e = path[path.length - 1] || p; if (!touch(world, a.x, a.y) && Math.hypot(a.x - e.x, a.y - e.y) < T * 1.5) path = smoothPath(world, p.x, p.y, [...path.slice(0, -1), { x: a.x, y: a.y }]); }
+    else if (a.type === 'walk' && walkable(world, a.goal.tx, a.goal.ty)) path.push({ x: a.x, y: a.y });
     p.path = path; p.act = a.type === 'walk' ? null : a; p.queue = null; p.wpT = 0; p.wpD = null;
     if (a.type === 'walk' && !world.interior) {   // say what this bed wants
       const i = idx(a.goal.tx, a.goal.ty), R = ruleOf(world), hand = tool === 'hand', want = waits(world, i) ? R.wait : tool === 'can' && R && R.moist && world.sv.crops[i] ? 'Beds here never dry. No need for the can' : !hand ? null : takes(world, i, 'water') ? 'Pick the Can to water' : takes(world, i, 'plant') ? 'Pick Seeds to plant here' : takes(world, i, 'till') ? 'Pick the Hoe to dig here' : dim(world, i) ? 'Too far from a lantern: this grows at half speed' : null;
@@ -2545,15 +2592,30 @@ const OVERWORLD = (() => {
     const L = lampLayer(g, col); L.globalCompositeOperation = 'destination-out'; for (const e of lanterns) w.rig.light(L, e.x, e.edge, night);
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(L.canvas, 0, 0); g.restore();
   }
+  // Whoever stays where they are is drawn anew ten times a second and kept in between, shadow and all.
+  const REST = 0.095, KEPT = { x: 62, y: 100, w: 150, h: 124 };   // s; px round the feet
+  function rest(e, now) {
+    const still = !!e.fig && !(e.walking || e.to) && e.kept !== undefined && e.keptX === e.x && e.keptY === e.y; e.asleep = still && !!e.kept && now - e.keptAt < REST && now >= e.keptAt; e.still = still; e.keptX = e.x; e.keptY = e.y; if (e.kept === undefined) e.kept = null;
+  }
   function drawFigure(g, e) {
     if (!e.fig || !rigged()) return false;
+    if (e.still) {
+      const at = drawnAt(e), k = g.getTransform().a, W = Math.ceil(KEPT.w * k), H = Math.ceil(KEPT.h * k); if (!e.asleep) {
+        if (!e.kept || e.kept.width !== W) { e.kept = document.createElement('canvas'); e.kept.width = W; e.kept.height = H; }
+        const c = e.kept.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.setTransform(k, 0, 0, k, (KEPT.x - at.x) * k, (KEPT.y - at.y) * k); if (!paintFigure(c, e)) return false; e.keptAt = w.dayT;
+      }
+      g.drawImage(e.kept, at.x - KEPT.x, at.y - KEPT.y, W / k, H / k); return true;
+    }
+    return paintFigure(g, e);
+  }
+  function paintFigure(g, e) {
     const k = e.fig.c.height / HERO_H, q = e.kind === 'animal' && e.fig.c.look.shadow, c = Math.abs(Math.cos(e.heading)) * HERO_H, n = Math.abs(Math.sin(e.heading)) * HERO_H;
     const lit = w.room && w.room.pics.r, at = drawnAt(e); if (e.fig.c.light && lit) lit.cast(g, at.x, at.y, HERO_H * k, e.fig.c.light, e.fig.c); else if (q) drawShadow(g, e.x, e.y - 3, q[0] * n + q[1] * c, (q[0] * c + q[1] * n) * 0.5, 0.9); else drawShadow(g, e.x, e.y - 3, 18 * k, 6 * k, 0.9);
     return e.fig.c.draw(g, at.x, at.y);
   }
   // Give the GPU its buffers back; the sculpted meshes stay in memory and upload again on the next draw.
   function dropCast() {
-    for (const e of cast) { const o = e.fig.c.gl; if (o) for (const m of [o.mesh, ...Object.values(o.tools)]) { m.geometry.dispose(); m.skeleton.dispose(); } e.fig = null; }
+    for (const e of cast) { const o = e.fig.c.gl; if (o) for (const m of [o.mesh, ...Object.values(o.tools)]) { m.geometry.dispose(); m.skeleton.dispose(); } e.fig = null; e.kept = undefined; }
     cast = [];
   }
 
@@ -2678,7 +2740,8 @@ const OVERWORLD = (() => {
     if (w.vault) dyn.push(...vaultPieces()); if (lit) for (const q of lit.things) dyn.push({ kind: 'part', thing: q, y: room.y + q.y });
     dyn.sort(hall ? (a, b) => hall.plan.view.depth(a.x, a.y) - hall.plan.view.depth(b.x, b.y) : (a, b) => a.y - b.y);
     if (lit && lit.shine) for (const e of dyn) if (e.fig) e.fig.c.light = lit.shine(e.x - room.x, e.y - room.y, now);
-    if (rigged()) CharRig.render(dyn.map(e => e.kind === 'player' ? CharRig.ready(CharRig.LOOKS.hero) && poseHero(p) : e.kind === 'npc' && CharRig.ready(e.look) && poseNPC(e) || e.kind === 'animal' && poseAnimal(e)), g.getTransform().a);
+    if (lit && room.plan.gaze) for (const e of dyn) if (e.kind === 'npc' || e.kind === 'animal') rest(e, now);
+    if (rigged()) CharRig.render(dyn.map(e => e.asleep ? null : e.kind === 'player' ? CharRig.ready(CharRig.LOOKS.hero) && poseHero(p) : e.kind === 'npc' && CharRig.ready(e.look) && poseNPC(e) || e.kind === 'animal' && poseAnimal(e)), g.getTransform().a);
     const list = []; let di = 0;
     if (!hall) for (const e of w.staticSorted) {   // a turned hall has its things in the picture
       const over = e.kind === 'landmark' ? 200 : 0;   // these reach far past their tiles
@@ -3356,7 +3419,7 @@ const OVERWORLD = (() => {
           if (L < 6) { p.path.shift(); p.wpT = 0; p.wpD = null; }
           else { ax = dx / L; ay = dy / L;
             if (m && p.path.length === 1 && !refused(w, s, a) && Math.hypot(a.x - tgt.x, a.y - tgt.y) <= a.range) {   // wind up over the last steps
-              const left = a.ent ? L - 6 : L * Math.max(0, 1 - 1 / reaches(p, a, m, SLIDE)), u = 1 - left / (WALK * WIND);
+              const left = a.ent ? L - 6 : L * Math.max(0, 1 - 1 / reaches(p, a, m, SLIDE)), u = 1 - left / (p.pace * WIND);
               if (u > 0) { if (!p.swing) p.swing = newSwing(w, s, a); p.swing.u = Math.max(p.swing.u, u); }
             }
             if (p.wpD == null || L < p.wpD - 0.5) { p.wpD = L; p.wpT = 0; } else p.wpT = (p.wpT || 0) + dt; }
@@ -3392,7 +3455,9 @@ const OVERWORLD = (() => {
     p.vx = (p.vx || 0) + (ax - (p.vx || 0)) * ek; p.vy = (p.vy || 0) + (ay - (p.vy || 0)) * ek;
     if (!ax && !ay && Math.hypot(p.vx, p.vy) < 0.05) { p.vx = 0; p.vy = 0; }
     const L = Math.hypot(p.vx, p.vy);
-    const spd = WALK * (sv.flags.fed === sv.day ? 1.2 : 1);
+    const brisk = hall && hall.plan.pace, way = brisk && !steered && p.path ? p.path.reduce((d, q, i, a) => d + Math.hypot(q.x - (i ? a[i - 1] : p).x, q.y - (i ? a[i - 1] : p).y), 0) : 0;
+    p.push = steered && Math.hypot(ax, ay) > 0.95 ? (p.push || 0) + dt : 0; p.pace += (WALK * (sv.flags.fed === sv.day ? 1.2 : 1) * (brisk ? brisk * (p.push > RUN_IN || way > (p.pace > WALK * brisk * 1.1 ? 1.5 : RUN_WAY) * T ? RUN : 1) : 1) - p.pace) * (brisk ? Math.min(1, dt * 6) : 1);
+    const spd = p.pace;
     const ox = p.x, oy = p.y;
     if (L > 0.05) {
       moveBody(w, p, p.vx * spd * dt, p.vy * spd * dt); p.headTo = Math.atan2(p.vy, p.vx);
@@ -3406,7 +3471,7 @@ const OVERWORLD = (() => {
     // starts on frame 1. `heading` (radians, unwrapped, 0 = east, + = south) and
     // `speed` (px/s, ~50 ms smoothing) are the rig's inputs; `dir` only picks a sprite.
     const moved = Math.hypot(p.x - ox, p.y - oy);
-    if (job) job.step -= Math.max(moved, WALK * dt * 0.8);   // blocked: give up soon
+    if (job) job.step -= Math.max(moved, spd * dt * 0.8);   // blocked: give up soon
     if (p.swing && (job || p.swing.u > 0.4)) faceToward(p, p.swing.a.x, p.swing.a.y);
     if (dt > 0) p.speed += (moved / dt - p.speed) * Math.min(1, dt * 20);
     p.heading += Math.atan2(Math.sin(p.headTo - p.heading), Math.cos(p.headTo - p.heading)) * Math.min(1, dt * 16);
@@ -3456,6 +3521,7 @@ const OVERWORLD = (() => {
       cam.y = clamp(clamp(cam.y + slide(fy, ptr.oy, 150, H - 130) * WALK * dt, q.y - my + 100, q.y + my - 100), lim[2], lim[3]);
       if (p.queue) { const at = screenToWorld(fx, fy); crossBeds(w, at.x, at.y); }
     } else { const k = Math.min(1, dt * 6); cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k; }
+    w.calm = !!hall && isCalm(p, cx - cam.x, cy - cam.y);
     if (w.life) {
       for (const f of w.folk) { f.x = f.who.in ? -1e4 : f.who.x; f.y = f.who.y; f.dir = f.who.heading; }
       w.life.weather = w.sv.weather; w.life.step(dt, ...inSight(), w.folk, nightAlpha(w.sv.time) / 0.62);
@@ -3643,7 +3709,7 @@ const OVERWORLD = (() => {
     // tap = the press; the window listeners feed drag/release.
     tap(sx, sy, s) { press(sx, sy, s); return true; }, drag, release,
     launch(s) { if (w) liftOff(w); },
-    drawnAt, _world: () => w, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
+    due, drawnAt, _world: () => w, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
 
     selfTest() {
       const fails = [];
