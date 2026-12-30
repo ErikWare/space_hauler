@@ -782,14 +782,6 @@ Object.assign(GAME, {
         g.beginPath(); g.arc(ap.x - 6 * z, ap.y + 4 * z, 5 * z, 0, TAU); g.fill();
       }
     }
-    for (const d of (s.playerFleet || [])) {
-      if (!d._logiBeam || (d.role !== "tank" && d.role !== "escort")) continue;
-      const a = this.SF(d.x, d.y), b = this.SF(s.x, s.y);
-      g.strokeStyle = "rgba(125,216,143,0.5)"; g.lineWidth = Math.max(1.2, 2 * z);
-      g.setLineDash([5 * z, 4 * z]);
-      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
-      g.setLineDash([]);
-    }
     // Pass live lock target so P2 / drones / bases get a reticle even when not in s.aliens
     const lockT = lockId != null ? this.findCombatTarget(lockId) : null;
     ForgeCombat.drawCombat(g, cam, { targets: s.aliens, lockTarget: lockT });
