@@ -1,0 +1,188 @@
+// Makes the old-save fixtures by PLAYING an old build:  node tests/saves/make.js <commit>
+// The build comes out of git history; every change to the run goes through that build's own game
+// functions. The only liberties: the ship is moved by setting x/y, and it cannot be shot down.
+// Random and the clock are fixed, so a rerun writes the same file. No fixture is ever edited by hand,
+// and none is remade with a newer build: that would test today's code against itself.
+"use strict";
+const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
+const git = (...a) => execFileSync("git", a, { cwd: __dirname, encoding: "utf8", maxBuffer: 1 << 28 });
+const commit = process.argv[2];
+const date = git("log", "-1", "--format=%cI", commit).trim();
+
+let seed = 1234567;
+Math.random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+Date.now = () => Date.parse(date);
+globalThis.__HARNESS_HEADLESS__ = true;
+let src = git("show", commit + ":game.html").match(/<script>([\s\S]*?)<\/script>/)[1];
+// a window into the two planet closures, so their own functions can be called; nothing else is touched
+for (const mark of ["\n  return {\n\n    // Read-only accessor", "\n  return {\n\n    // Locked clay diorama engine", "\n  return {\n    T, G, SEEDS, GOODS"])
+  src = src.replace(mark, m => m.replace("return {", "return { _in: c => eval(c),"));
+(0, eval)(src + "\n;globalThis.__api = { ForgeWorld, PLANET, OW: typeof OVERWORLD === 'undefined' ? null : OVERWORLD };");
+const G = globalThis.GAME, api = globalThis.__api;
+G.init();
+const s = G.state, log = [], did = (what, ok = true) => { log.push(what); if (!ok) throw new Error("the old build refused: " + what); };
+const stations = api.ForgeWorld.getStations();
+
+const tick = n => { for (let i = 0; i < n; i++) { s.invuln = 9; s.fuel = s.fuelMax; G.update(1 / 20); } };
+const go = (x, y, n = 3) => { if (s.docked) G.closeDock(); s.x = x; s.y = y; s.vx = s.vy = 0; tick(n); };
+const dock = id => { const st = stations.find(q => q.id === id); go(st.pos.x, st.pos.y + 40, 0); G.openDock(id); };   // no tick: in July a tow could turn into another rock on the way
+
+const P = {
+  begin(faction) { G._beginRun(faction, 1); did("_beginRun " + faction); },
+  visit(ids) { for (const id of ids) { const st = stations.find(q => q.id === id); go(st.pos.x, st.pos.y + 60, 5); did("fly to station " + id, st.discovered); } },
+  // tow rocks of one ore type home, field after field
+  mine(type, want) {
+    const home = s.homeStationId; let got = 0;
+    const near = s.fields.map(f => [f, Math.hypot(f.x - stations[home].pos.x, f.y - stations[home].pos.y)]).sort((a, b) => a[1] - b[1]);
+    for (const [f, d] of near) {
+      if (got >= want) break;
+      if (d < 1500) continue;
+      go(f.x, f.y);
+      while (got < want) {
+        const i = s.rocks.findIndex((r, k) => r.active && r.fieldId === f.id && r.type === type && !G.isTowed("rocks", k));
+        if (i < 0) break;
+        for (let k = 0; k < s.rocks.length && s.tows.length < s.towsCap; k++)
+          if (s.rocks[k].active && s.rocks[k].fieldId === f.id && s.rocks[k].type === type && !G.isTowed("rocks", k)) G.grabTow("rocks", k);
+        if (!s.tows.length) break;
+        got += s.tows.length;
+        dock(home); G.depositTows();
+        go(f.x, f.y);
+      }
+    }
+    did("grabTow + depositTows: " + got + " " + type, got >= want);
+  },
+  salvage(want) {   // tow wrecks home until `want` modules are in the bag
+    const home = s.homeStationId, near = s.fields.slice().sort((a, b) => Math.hypot(a.x - stations[home].pos.x, a.y - stations[home].pos.y) - Math.hypot(b.x - stations[home].pos.x, b.y - stations[home].pos.y));
+    for (const f of near) {
+      if (s.inventory.length >= want) break;
+      go(f.x, f.y);
+      s.junk.forEach((j, k) => { if (j.active && s.tows.length < s.towsCap && !G.isTowed("junk", k)) G.grabTow("junk", k); });
+      if (s.tows.length) { dock(home); G.depositTows(); }
+    }
+    did("grabTow + depositTows: salvage, " + s.inventory.length + " modules", s.inventory.length >= want);
+  },
+  refine() { dock(s.homeStationId); did("refineAllOre", G.refineAllOre() > 0); },
+  sell(type) { dock(s.homeStationId); did("sellOre " + type, !!s.ore[type]); G.sellOre(type); },
+  capture(ids) { for (const id of ids) { G.captureOutpost(G.outpostById(id)); did("captureOutpost " + id, G.outpostById(id).owner === "player"); } },
+  hit(id) {   // shoot up a hostile platform and leave it damaged
+    const o = G.outpostById(id), gun = globalThis.ForgeEquipment.getEquipped().slots.find(i => i && i.weapon); go(o.x + 300, o.y, 1);
+    for (let k = 0; k < 60 && o.shield > 100; k++) { G.fireAtOutpost(o, gun); tick(2); }
+    did("fireAtOutpost " + id + ", shield " + Math.round(o.shield), o.shield < o.shieldMax && o.owner !== "player");
+  },
+  fortify(id, n) { const o = G.outpostById(id); for (let k = 0; k < n; k++) did("fortifyEquipModule " + id, G.fortifyEquipModule(o, 0)); },
+  drones(tier, n) { for (let k = 0; k < n; k++) did("buildDrone " + tier, G.buildDrone(tier).ok); },
+  station(id) { did("assignDroneToOutpost " + id, G.assignDroneToOutpost(G.outpostById(id), 0).ok); },
+  ship(key) { dock(s.homeStationId); did("buyShip " + key, G.buyShip(key).ok); },
+  skill(key) { did("allocSkill " + key, G.allocSkill(key) !== false && s.skills[key] > 0); },
+  contract(n) {   // take open jobs at the board and fly them until n are turned in and one is left running
+    let done = 0;
+    for (const st of stations) {
+      if (!st.discovered) continue;
+      dock(st.id);
+      for (let guard = 0; guard < 6; guard++) {
+        const q = (s.stationQuests[st.id] || []).find(o => (done >= n ? G.questProvider(o) === "open" : o.kind === "chain") && G.canAcceptQuestProvider(o, s).ok);
+        if (!q || !G.acceptQuest(q)) break;
+        if (done >= n) { did("acceptQuest " + (q.action || q.kind) + " (left running)"); return; }
+        for (let k = 0; k < 400 && !G.questObjectiveDone(q); k++) { const p = G._questObjectivePoint(q); go(p.x, p.y, 5); }
+        dock(st.id);
+        did("acceptQuest + turnInQuest " + (q.action || q.kind), G.turnInQuest(q)); done++;
+      }
+    }
+    did("quests: " + done, false);
+  },
+  // the planet surface of July: seeds from the market, three beds, a night, one harvest loaded aboard
+  oldFarm() {
+    const L = api.PLANET; if (s.docked) G.closeDock();
+    L.land(s, "Mira"); globalThis.__s = s;
+    const r = L._in(`(() => { const s = globalThis.__s, prog = getProgress(s, 'mira'), at = [];
+      const world = _worldCache = { seed: prog.worldSeed, ...genWorld(prog.worldSeed, planetDef('mira')) };   // as in a browser; one build stubs it headless
+      for (let y = 0; y < MAP_H && at.length < 3; y++) for (let x = 0; x < MAP_W && at.length < 3; x++) if (tileFree(prog, world, x, y)) at.push([x, y]);
+      marketTransact(s, prog, 'mira', { tab: 'seeds', key: 'carrot', price: 5 });
+      marketTransact(s, prog, 'mira', { tab: 'seeds', key: 'grain', price: 4 });
+      for (const [x, y] of at) for (const act of ['till', 'plant', 'water']) { prog.selSeed = 'carrot'; doToolAction(prog, world, act, x, y, s); }
+      advanceSleep(prog, s);
+      prog.fadeAlpha = 0; prog.fadeDir = 0; prog.px = at[0][0]; prog.py = at[0][1]; input.dock = true; PLANET.tick(1 / 60, s);
+      const got = prog.inv.carrot | 0; shelterTransact(s, prog, 'mira', { kind: 'crop', key: 'carrot' });
+      genQuestOffers(s, 'mira'); hallTransact(s, prog, 'mira', { kind: 'offer', q: s.questState.offers.mira[0] });
+      return { got, crops: Object.keys(prog.crops).length, hold: s.planetCargo.carrot, jobs: s.questState.active.length }; })()`);
+    did("PLANET: marketTransact, doToolAction till/plant/water x3, advanceSleep, harvest, shelterTransact, hallTransact " + JSON.stringify(r), r.got > 0 && r.crops === 2 && r.hold > 0 && r.jobs === 1);
+    s.onPlanet = false;
+  },
+  // the walkable planets: till, plant, water, chop, harvest, buy a plot, town job, all by doAction
+  farm(world, days, extra) {
+    const O = api.OW; if (s.docked) G.closeDock();
+    O.land(s, world); const w = O._world(), sv = w.sv, act = a => O._doAction(w, s, a); globalThis.__w = w; globalThis.__s = s;
+    const [fx, fy] = w.farm, MW = O.size()[0], T = O.T, tile = (x, y) => ({ i: y * MW + x, x: (x + 0.5) * T, y: (y + 0.5) * T });
+    const beds = [0, 1, 2, 3, 4, 5].map(k => tile(fx + 1 + k, fy + 1)), standing = () => beds.filter(b => sv.crops[b.i]);
+    const plant = () => { for (const b of beds.slice(0, 5)) if (!sv.crops[b.i]) { w.seedSel = b === beds[4] ? 1 : 0; act({ type: "plant", ...b }); } };
+    for (let k = 0; k < 6; k++) O._in("openShop(globalThis.__w, globalThis.__s); shopTap(globalThis.__w, globalThis.__s, globalThis.__w.dlg.rows[0]); globalThis.__w.dlg = null");
+    for (const b of beds) act({ type: "till", ...b });
+    plant();
+    did(world + ": shopTap seed x6, doAction till x6, plant x5", standing().length === 5);
+    const strike = (kind, n) => { let c = 0; for (const e of w.E.slice()) { if (c >= n) break; if (e.kind !== "node" || e.node !== kind || sv.gone[e.id]) continue; for (let k = 0; k < 20 && !sv.gone[e.id]; k++) act({ type: "node", ent: e, x: e.x, y: e.y }); c++; } return c; };
+    did(world + ": doAction node: trees, rocks, berries", strike("tree", extra) + strike("rock", extra) + strike("berry", 3) > 3);
+    const water = () => { act({ type: "refill", x: 0, y: 0 }); for (const b of standing()) act({ type: "water", ...b }); };
+    for (let d = 0; d < days; d++) { water(); O._newDay(w, true); }
+    water();
+    let ripe = 0; for (const b of standing()) if (sv.crops[b.i].prog >= O.SEEDS[sv.crops[b.i].sp].days) { act({ type: "harvest", ...b }); ripe++; }
+    plant();
+    did(world + ": doAction water + newDay x" + days + ", harvest x" + ripe + ", plant again", standing().length > 0);
+    s.onPlanet = false;
+  },
+  townJobs(world, n) {   // hand in the first jobs of the town, with goods the player really holds
+    const O = api.OW; O.land(s, world); const w = O._world(), sv = w.sv; globalThis.__w = w; globalThis.__s = s;
+    let done = 0;
+    for (let k = 0; k < 60 && done < n; k++) for (const npc of w.npcs) {
+      O._in("openTalk(globalThis.__w, globalThis.__s, globalThis.__w.npcs[" + w.npcs.indexOf(npc) + "])");
+      for (let g = 0; g < 12 && w.dlg; g++) { const c = w.dlg.choices && w.dlg.choices[0]; w.dlg.choices ? (w.dlg = null, c && c[1] && c[1]()) : O._in("advanceDialog(globalThis.__w, globalThis.__s)"); }
+      done = Object.values(sv.quests).filter(q => q === 2).length;
+      if (done >= n) break;
+    }
+    did(world + ": openTalk, town jobs done " + done, done >= n);
+    s.onPlanet = false;
+  },
+  // what saveGame does, minus the browser store it needs: berth, then snapshot
+  save(at) {
+    if (typeof at === "string") { const o = G.outpostById(at); go(o.x, o.y + 40, 2); G.openOutpostDock(o.id); } else dock(at);
+    if (G.saveBerth) { s.savePoint = G.saveBerth(); did("saveBerth " + s.savePoint.kind, !!s.savePoint); }
+    did("serializeGame");
+    const data = JSON.parse(JSON.stringify(G.serializeGame()));
+    const file = path.join(__dirname, date.slice(0, 10) + "-" + commit + ".json");
+    fs.writeFileSync(file, JSON.stringify({ madeBy: { commit, date, steps: log }, save: data }) + "\n");
+    console.log(path.basename(file), fs.statSync(file).size, "bytes", log.length, "steps");
+  },
+};
+
+const RECIPES = {
+  // 2026-07-16, first build: 8 stations, 253 outposts, no quests yet
+  "48c36fa": () => {
+    P.visit([1, 2, 3]); P.mine("platinum", 100); P.mine("copper", 26); P.mine("silver", 14); P.mine("gold", 8);
+    P.sell("platinum"); P.refine(); P.salvage(6); P.ship("atlas");
+    P.capture(["op2", "op29", "op250", "op253"]); P.hit("op30"); P.skill("shield_cap"); P.drones(0, 3); P.drones(1, 1);
+    P.fortify("op2", 1); P.fortify("op250", 2); P.station("op2"); P.station("op250");
+    P.oldFarm(); P.mine("copper", 5); P.save(0);
+  },
+  // 2026-07-28, app launch: 10 stations, fields run dry for good, save points
+  "9126dae": () => {
+    P.begin("vex"); P.visit([0, 1, 2, 3, 4]); P.mine("platinum", 20); P.mine("copper", 26); P.mine("silver", 14); P.mine("gold", 8);
+    P.sell("platinum"); P.refine(); P.salvage(7); P.capture(["op5", "op40", "op255"]); P.hit("op30"); P.skill("tractor_range");
+    P.drones(0, 3); P.drones(1, 1); P.fortify("op5", 1); P.fortify("op255", 2); P.station("op5"); P.station("op255");
+    P.contract(1); P.oldFarm(); P.save("op255");
+  },
+  // 2026-09-01, today's world layout for the first time; an early run
+  "69c2d92": () => { P.begin("krag"); P.mine("copper", 6); P.salvage(1); P.visit([8]); P.save(0); },
+  // 2026-09-09, first walkable planets
+  "d9f9b92": () => {
+    P.begin("krag"); P.visit([4, 8]); P.mine("copper", 9); P.refine(); P.drones(0, 1); P.salvage(5);
+    P.capture(["op19"]); P.fortify("op19", 1); P.farm("mira", 3, 3); P.farm("dusk", 1, 3); P.save(8);
+  },
+  // 2026-12-29 19:55, the last build before the 1.1.0 work
+  "65d78e1": () => {
+    P.begin("nox"); P.visit([6, 7, 9, 0, 1]); P.mine("platinum", 100); P.mine("copper", 26); P.mine("silver", 14); P.mine("gold", 10);
+    P.sell("platinum"); P.refine(); P.salvage(8); P.ship("atlas"); P.capture(["op1", "op12", "op20", "op247"]);
+    P.hit("op30"); P.skill("armor_hp"); P.skill("shield_cap"); P.drones(0, 4); P.drones(1, 1); P.fortify("op12", 2); P.fortify("op247", 1);
+    P.station("op12"); P.station("op247"); P.contract(1);
+    P.farm("mira", 3, 12); P.townJobs("mira", 1); P.farm("sorn", 2, 4); P.save("op1");
+  },
+};
+RECIPES[commit]();
