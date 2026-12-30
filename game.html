@@ -2060,6 +2060,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     rollTier: rollTier,
     rollDrop: rollDrop,
     rollAttr: rollAttr,
+    applyQualityToPayload: applyQualityToPayload,
     getItemValue: getItemValue,
     describeItem: describeItem,
     perfectCount: perfectCount,
@@ -2130,7 +2131,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     rof_pct:           { affects: "fireRate",     unit: "pct",    dir: 1 },
     scan_range_pct:    { affects: "scanRange",    unit: "pct",    dir: 1 },
     radio_range_pct:   { affects: "radioRange",   unit: "pct",    dir: 1 },
-    weapon_range_pct:  { affects: "weaponRange",  unit: "pct",    dir: 1 },
+    weapon_range_pct:  { affects: "weaponRange",  unit: "flat",   dir: 1 },   // percent points on top of every gun's own range
     tractor_range_pct: { affects: "tractorRange", unit: "pct",    dir: 1 },
     tractor_str_pct:   { affects: "tractorStr",   unit: "pct",    dir: 1 },
     tractor_slots_flat:{ affects: "tractorSlots", unit: "flat",   dir: 1 },
@@ -2182,6 +2183,25 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     var base = sk.regen_amount != null ? sk.regen_amount : (sk.fuel_amount != null ? sk.fuel_amount : 0);
     return base * (1 + specialSum(item, "skill_amount_pct") / 100);
   }
+  // Points of shield, armor, hull or damage: the catalog's number is for the smallest hull, a bigger one drives it harder (ship.size).
+  function points(ship, n) { return n * (ship.size || 1); }
+  function blastRadius(item, r) { return r * (1 + specialSum(item, "aoe_radius_pct") / 100); }
+
+  // Take up to n points of a layer from the target, give them to the ship.
+  function drainLayer(layer) {
+    return function (item, ship) {
+      var hp = ship.lockTarget.hp, got = Math.min(hp[layer], points(ship, skillAmount(item)));
+      hp[layer] -= got; hp._sinceHit = 0;
+      ship[layer] = Math.min(ship[layer + "Max"], ship[layer] + got);
+    };
+  }
+  function hasLayer(layer) { return function (item, ship) { var t = ship.lockTarget; return !!(t && t.hp && t.hp[layer] > 0); }; }
+  // Skills that wait, armed and free of cost, until there is something to work on.
+  var READY = {
+    shield_vamp: hasLayer("shield"),
+    armor_vamp: hasLayer("armor"),
+    point_defense: function (item, ship) { return !!(ship.inbound && ship.inbound(blastRadius(item, item.skill.range))); }
+  };
 
   // Cooldown in ms after skill_cooldown_pct reduction (dir −1); floored at 1ms.
   // Weapons (no item.skill) have no skill cooldown here (0) — combat.js clocks them.
@@ -2202,12 +2222,12 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     // Restore shield toward shieldMax.
     shield_regen: function (item, ship) {
       var cap = ship.shieldMax != null ? ship.shieldMax : Infinity;
-      ship.shield = Math.min(cap, (ship.shield || 0) + skillAmount(item));
+      ship.shield = Math.min(cap, (ship.shield || 0) + points(ship, skillAmount(item)));
     },
     // Restore armor toward armorMax.
     armor_repair: function (item, ship) {
       var cap = ship.armorMax != null ? ship.armorMax : Infinity;
-      ship.armor = Math.min(cap, (ship.armor || 0) + skillAmount(item));
+      ship.armor = Math.min(cap, (ship.armor || 0) + points(ship, skillAmount(item)));
     },
     // Restore fuel toward fuelMax.
     fuel_cell: function (item, ship) {
@@ -2217,7 +2237,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     // Restore hull toward hullMax (hull otherwise never passively regens).
     hull_repair: function (item, ship) {
       var cap = ship.hullMax != null ? ship.hullMax : Infinity;
-      ship.hull = Math.min(cap, (ship.hull || 0) + skillAmount(item));
+      ship.hull = Math.min(cap, (ship.hull || 0) + points(ship, skillAmount(item)));
     },
     // Brief resist window (all layers). duration_ms + resist_pct on skill desc.
     reactive_hardener: function (item, ship) {
@@ -2259,7 +2279,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
         speed: sk.proj_speed != null ? sk.proj_speed : 520,
         color: "#b06cff",
         empMs: (sk.emp_ms != null ? sk.emp_ms : 3500) * amt,
-        aoe: sk.aoe != null ? sk.aoe : 90
+        aoe: blastRadius(item, sk.aoe != null ? sk.aoe : 90)
       });
     },
     // Heavy single-target torpedo.
@@ -2268,7 +2288,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       if (!tgt || !ship.spawnSkillShot) return;
       var sk = item.skill || {};
       var amt = 1 + specialSum(item, "skill_amount_pct") / 100;
-      var dmg = (sk.damage != null ? sk.damage : 220) * amt;
+      var dmg = points(ship, (sk.damage != null ? sk.damage : 220) * amt);
       ship.spawnSkillShot({
         kind: "heavy_torpedo",
         x: ship.x || 0, y: ship.y || 0,
@@ -2285,7 +2305,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       if (!tgt || !ship.spawnSkillShot) return;
       var sk = item.skill || {};
       var amt = 1 + specialSum(item, "skill_amount_pct") / 100;
-      var dmg = (sk.damage != null ? sk.damage : 95) * amt;
+      var dmg = points(ship, (sk.damage != null ? sk.damage : 95) * amt);
       ship.spawnSkillShot({
         kind: "cluster_bomb",
         x: ship.x || 0, y: ship.y || 0,
@@ -2293,7 +2313,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
         speed: sk.proj_speed != null ? sk.proj_speed : 450,
         color: "#57d1c9",
         dmgShield: dmg, dmgArmor: dmg, dmgHull: dmg,
-        aoe: sk.aoe != null ? sk.aoe : 280
+        aoe: blastRadius(item, sk.aoe != null ? sk.aoe : 280)
       });
     },
     // Painter: brief hit-chance buff vs small/fast (ship-wide).
@@ -2311,6 +2331,15 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       var dur = ((sk.duration_ms != null ? sk.duration_ms : 3500) * (1 + specialSum(item, "skill_amount_pct") / 200)) / 1000;
       var dmg = (sk.damage_pct != null ? sk.damage_pct : 35) * (1 + specialSum(item, "skill_amount_pct") / 100);
       buffs.overload = { t: dur, damage_pct: dmg };
+    },
+    shield_vamp: drainLayer("shield"),
+    armor_vamp: drainLayer("armor"),
+    // Shoots down the nearest warhead on its way to the ship.
+    point_defense: function (item, ship) { ship.inbound(blastRadius(item, item.skill.range)).drop(); },
+    // Seals the breach: the hull takes less and is mended while it lasts.
+    damage_control: function (item, ship) {
+      var sk = item.skill, dur = sk.duration_ms / 1000;
+      ensureBuffs(ship).sealed = { t: dur, resist: sk.hull_resist_pct / 100, perSec: points(ship, skillAmount(item)) / dur };
     },
     // Neut: drain target fire cadence / logi.
     energy_neut: function (item, ship) {
@@ -2364,12 +2393,31 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
 
   function inRange(i) { return typeof i === "number" && i >= 0 && i < state.slots.length; }
 
+  // What a saved item says it does is the catalog's word: only its rolls (quality, affixes) are its own. So a mended or
+  // rebalanced module is mended in every old save too, on its way into the rack.
+  function upToDate(item) {
+    var base = SPACE_HAULER_CATALOG.bases[item.base];
+    if (!base || !item.quality) return item;
+    item.quality.forEach(function (q) { if (base.stats[q.key] != null) { q.from = base.stats[q.key]; q.to = Math.round(q.from * (100 + q.pct)) / 100; } });
+    Object.keys(base.stats || {}).forEach(function (k) {
+      var q = item.quality.filter(function (l) { return l.key === k; })[0]; item.base_stats[k] = q ? q.to : base.stats[k];
+    });
+    if (base.skill) { item.skill = clone(base.skill); ForgeItemSystem.applyQualityToPayload(item); }
+    if (base.weapon && item.weapon) item.weapon.fuelPerShot = base.weapon.fuelPerShot + variantOf(base, item, "fuelPerShot");
+    return item;
+  }
+  function variantOf(base, item, key) {
+    var v = (base.variants || []).filter(function (x) { return item.name.indexOf(x.name) >= 0; })[0];
+    return (v && v.mods[key]) || 0;
+  }
+
   // Put an item in slots[slotIndex] (0..n-1). Any item fits any slot — no validation.
   function equip(slotIndex, item) {
     ensureInit();
     if (!item) return { ok: false, reason: "no item" };
     if (!inRange(slotIndex)) return { ok: false, reason: "slot index " + slotIndex + " out of range (0.." + (state.slots.length - 1) + ")" };
     var prev = state.slots[slotIndex];
+    upToDate(item);
     state.slots[slotIndex] = item;
     state.skills[slotIndex] = skillFor(item);   // (re)seed the runtime skill slot
     return { ok: true, index: slotIndex, swapped: prev || null };
@@ -2557,6 +2605,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
           if (sk.item.charges == null) sk.item.charges = maxCh;
           if (sk.item.charges <= 0) continue;
         }
+        if (READY[desc.skill_fn] && !READY[desc.skill_fn](sk.item, shipState || {})) continue;
         // Fuel-gated skills (repairs) cost fuel to fire and draw the shared pool.
         // If the ship can't afford it, skip WITHOUT re-arming — retry next tick.
         var fcost = desc.fuel_cost || 0;
@@ -5848,6 +5897,10 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     return out;
   }
 
+  // Missiles in flight that will hit this hp block (the ship's), and taking one out of the air.
+  function inbound(hp) { ensure(); return state.projectiles.filter(function (p) { return p.pending && hpOf(p.pending.target) === hp; }); }
+  function shootDown(p) { p.pending = null; p.homeTarget = null; p.tx = p.x; p.ty = p.y; p.life = p.ttl; }
+
   function resolveMissileImpact(p) {
     if (!p || !p.pending) return;
     var pay = p.pending;
@@ -6360,6 +6413,8 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     fireWeapon: fireWeapon,
     applyDamage: applyDamage,
     updateProjectiles: updateProjectiles,
+    inbound: inbound,
+    shootDown: shootDown,
     getProjectiles: getProjectiles,
     getFloaters: getFloaters,
     drawCombat: drawCombat,
@@ -6488,6 +6543,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     torpedo: { signatureBase: "heavy_torpedo",   orbit: 720, tag: "TORP",  close: false },
     bomber:  { signatureBase: "cluster_bomb",    orbit: 580, tag: "BOMB",  close: false }
   };
+  var NEUT_FUEL = 25;   // what a neuter takes from the tank each time; it never comes back in flight
   var SPECIALIST_ROLES = ["webber", "neuter", "emp", "torpedo", "bomber"];
 
   // Floor module tier by SEC so high-null fits are not "normal" tack-ons on elite hulls.
@@ -6786,15 +6842,8 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       _sinceHit: 99
     };
 
-    // Passive hull regen (Nox hull_repair_module): read amount/interval off the item.
-    var hullRegenAmt = 0, hullRegenInterval = 10000;
-    for (var j = 0; j < items.length; j++) {
-      var it = items[j];
-      if (it.base === "hull_repair_module" && it.skill) {
-        hullRegenAmt = it.skill.regen_amount != null ? it.skill.regen_amount : 5;
-        hullRegenInterval = it.skill.cooldown_ms != null ? it.skill.cooldown_ms : 10000;
-      }
-    }
+    // An enemy with a hull repair module mends a little all the time (the player's works by tap and costs fuel).
+    var hullRegenAmt = items.some(function (it) { return it.base === "hull_repair_module"; }) ? 5 : 0, hullRegenInterval = 10000;
 
     var Combat = CB();
     var fireCdMax = Combat ? Combat.weaponCooldownMs(weapon, { fireRate: d.fireRate })
@@ -7189,6 +7238,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       mul *= 0.35;
       turn *= 0.35;
     }
+    if (alien._webT > 0) mul *= Math.max(0.25, 1 - (alien._webSlow || 0));   // stasis web
     return {
       maxSpeed: f.maxSpeed * mul,
       accel: f.accel * mul,
@@ -7421,7 +7471,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       x: alien.x, y: alien.y,
       vx: alien.vx || 0, vy: alien.vy || 0,
       weaponDmg: alien.weaponDmg, fireRate: alien.fireRate,
-      transversal: true, hitBonus: npcHit
+      transversal: true, hitBonus: npcHit - (target.kind === "player" && player.evade || 0)   // a dodging ship is missed more
     });
     if (shot && shot.ok) {
       var cd = alien._fireCdMax || 1000;
@@ -7464,7 +7514,6 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     if (alien._webT > 0) {
       alien._webT = Math.max(0, alien._webT - delta);
       if (alien._webT <= 0) alien._webSlow = 0;
-      else speed *= Math.max(0.25, 1 - (alien._webSlow || 0));
     }
     if (alien._empT > 0) alien._empT = Math.max(0, alien._empT - delta);
     if (alien._neutT > 0) {
@@ -7558,7 +7607,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       return;
     }
     if (alien.packRole === "neuter" && dPlayer < 400) {
-      if (player.fuel != null) player.fuel = Math.max(0, player.fuel - 55);
+      if (player.fuel != null) player.fuel = Math.max(0, player.fuel - NEUT_FUEL);
       player.scrambled = true;
       alien._specCd = 6.0;
       if (typeof player.onSpecialistProc === "function") player.onSpecialistProc("neut", alien);
@@ -9630,16 +9679,16 @@ const SPACE_HAULER_CATALOG = {
     "shield_regen_module": { "cat": "shield", "slot": "skill",
       "names": ["Shield Booster", "Shield Pulse", "Aegis Injector", "Barrier Pump"],
       "name": "Shield Booster",  "base_value": 110,
-      "stats": { "skill_power": 280 },
-      "skill": { "skill_fn": "shield_regen", "cooldown_ms": 2400, "regen_amount": 280, "fuel_cost": 60 },
+      "stats": { "skill_power": 250 },
+      "skill": { "skill_fn": "shield_regen", "cooldown_ms": 2400, "regen_amount": 250, "fuel_cost": 45 },
       "affix_pool": ["skill_amount_pct","skill_cooldown_pct","shield_cap_pct","fuel_eff_pct"],
       "drop_from": ["junk_panel"] },
 
     "armor_repair_module": { "cat": "armor", "slot": "skill",
       "names": ["Armor Repair", "Patch Welder", "Hull Forge", "Armor Injector"],
       "name": "Armor Repair",   "base_value": 115,
-      "stats": { "skill_power": 140 },
-      "skill": { "skill_fn": "armor_repair", "cooldown_ms": 2800, "regen_amount": 140, "fuel_cost": 55 },
+      "stats": { "skill_power": 220 },
+      "skill": { "skill_fn": "armor_repair", "cooldown_ms": 2800, "regen_amount": 220, "fuel_cost": 45 },
       "affix_pool": ["skill_amount_pct","skill_cooldown_pct","armor_hp","fuel_eff_pct"],
       "drop_from": ["junk_crate"] },
 
@@ -9647,9 +9696,9 @@ const SPACE_HAULER_CATALOG = {
     "combat_hardener": { "cat": "shield", "slot": "skill",
       "names": ["Reactive Hardener", "Resist Script", "Phase Shell", "Impact Veil"],
       "name": "Reactive Hardener", "base_value": 130,
-      "stats": { "skill_power": 28, "skill_duration": 4 },
-      "skill": { "skill_fn": "reactive_hardener", "cooldown_ms": 10000, "duration_ms": 4000,
-                 "resist_pct": 28, "fuel_cost": 45, "once": true },
+      "stats": { "skill_power": 45, "skill_duration": 6 },
+      "skill": { "skill_fn": "reactive_hardener", "cooldown_ms": 10000, "duration_ms": 6000,
+                 "resist_pct": 45, "fuel_cost": 20, "once": true },
       "affix_pool": ["skill_amount_pct","skill_cooldown_pct","shield_resist","armor_resist"],
       "drop_from": ["junk_panel"] },
 
@@ -9665,36 +9714,36 @@ const SPACE_HAULER_CATALOG = {
     "evade_boost": { "cat": "propulsion", "slot": "skill",
       "names": ["Evade Boost", "Dodge Burst", "Sidestep Drive", "Jink Thruster"],
       "name": "Evade Boost", "base_value": 120,
-      "stats": { "skill_power": 30, "skill_duration": 1.6 },
-      "skill": { "skill_fn": "evade_boost", "cooldown_ms": 7000, "duration_ms": 1600,
-                 "thrust_pct": 35, "dmg_reduce": 30, "kick": 240, "fuel_cost": 30, "once": true },
+      "stats": { "skill_power": 45, "skill_duration": 3 },
+      "skill": { "skill_fn": "evade_boost", "cooldown_ms": 7000, "duration_ms": 3000,
+                 "thrust_pct": 35, "dmg_reduce": 45, "kick": 240, "fuel_cost": 25, "once": true },
       "affix_pool": ["skill_amount_pct","skill_cooldown_pct","thrust_pct","turn_pct"],
       "drop_from": ["junk_can"] },
 
     "stasis_web": { "cat": "utility", "slot": "skill",
       "names": ["Stasis Web", "Drag Net", "Hold Field", "Snare Lattice"],
       "name": "Stasis Web", "base_value": 140,
-      "stats": { "skill_power": 45, "skill_duration": 4.5 },
-      "skill": { "skill_fn": "stasis_web", "cooldown_ms": 8000, "duration_ms": 4500,
-                 "slow_pct": 45, "fuel_cost": 40, "once": true, "needs_lock": true },
+      "stats": { "skill_power": 60, "skill_duration": 6 },
+      "skill": { "skill_fn": "stasis_web", "cooldown_ms": 8000, "duration_ms": 6000,
+                 "slow_pct": 60, "fuel_cost": 25, "once": true, "needs_lock": true },
       "affix_pool": ["skill_amount_pct","skill_cooldown_pct","scan_range_pct","fuel_eff_pct"],
       "drop_from": ["junk_crate"] },
 
     "emp_bomb": { "cat": "weapons", "slot": "skill",
       "names": ["EMP Bomb", "Concussion Charge", "Silence Warhead", "Pulse Canister"],
       "name": "EMP Bomb", "base_value": 160,
-      "stats": { "skill_power": 3500 },
-      "skill": { "skill_fn": "emp_bomb", "cooldown_ms": 12000, "fuel_cost": 70, "once": true,
-                 "needs_lock": true, "charges": 2, "emp_ms": 3500, "aoe": 110, "proj_speed": 520 },
+      "stats": { "skill_power": 5000 },
+      "skill": { "skill_fn": "emp_bomb", "cooldown_ms": 12000, "fuel_cost": 30, "once": true,
+                 "needs_lock": true, "charges": 3, "emp_ms": 5000, "aoe": 260, "proj_speed": 520 },
       "affix_pool": ["skill_amount_pct","skill_cooldown_pct","aoe_radius_pct","fuel_eff_pct"],
       "drop_from": ["junk_crate"] },
 
     "heavy_torpedo": { "cat": "weapons", "slot": "skill",
       "names": ["Heavy Torpedo", "Siege Torpedo", "Warp Torpedo", "Keelbreaker"],
       "name": "Heavy Torpedo", "base_value": 175,
-      "stats": { "skill_power": 240 },
+      "stats": { "skill_power": 320 },
       "skill": { "skill_fn": "heavy_torpedo", "cooldown_ms": 14000, "fuel_cost": 85, "once": true,
-                 "needs_lock": true, "charges": 2, "damage": 240, "proj_speed": 360 },
+                 "needs_lock": true, "charges": 2, "damage": 320, "proj_speed": 360 },
       "affix_pool": ["skill_amount_pct","skill_cooldown_pct","damage_pct","fuel_eff_pct"],
       "drop_from": ["junk_debris"] },
 
@@ -9710,34 +9759,34 @@ const SPACE_HAULER_CATALOG = {
     "target_painter": { "cat": "utility", "slot": "skill",
       "names": ["Target Painter", "Lock Paint", "Sig Flare", "Tracking Dye"],
       "name": "Target Painter", "base_value": 135,
-      "stats": { "skill_power": 18, "skill_duration": 6 },
+      "stats": { "skill_power": 25, "skill_duration": 6 },
       "skill": { "skill_fn": "target_painter", "cooldown_ms": 9000, "duration_ms": 6000,
-                 "hit_bonus": 18, "fuel_cost": 35, "once": true },
+                 "hit_bonus": 25, "fuel_cost": 25, "once": true },
       "affix_pool": ["skill_amount_pct","skill_cooldown_pct","scan_range_pct","weapon_range_pct"],
       "drop_from": ["junk_panel"] },
 
     "overload_pulse": { "cat": "weapons", "slot": "skill",
       "names": ["Overload Pulse", "Damage Script", "Weapon Overclock", "Heat Dump"],
       "name": "Overload Pulse", "base_value": 145,
-      "stats": { "skill_power": 35, "skill_duration": 3.5 },
-      "skill": { "skill_fn": "overload_pulse", "cooldown_ms": 10000, "duration_ms": 3500,
-                 "damage_pct": 35, "fuel_cost": 50, "once": true },
+      "stats": { "skill_power": 50, "skill_duration": 6 },
+      "skill": { "skill_fn": "overload_pulse", "cooldown_ms": 10000, "duration_ms": 6000,
+                 "damage_pct": 50, "fuel_cost": 30, "once": true },
       "affix_pool": ["skill_amount_pct","skill_cooldown_pct","damage_pct","rof_pct"],
       "drop_from": ["junk_can"] },
 
     "shield_vampire": { "cat": "utility", "slot": "mid",
       "names": ["Shield Vampire", "Barrier Leech", "Aegis Tap", "Veil Siphon"],
       "name": "Shield Vampire", "base_value": 145,
-      "stats": { "skill_power": 40 },
-      "skill": { "skill_fn": "shield_vamp", "cooldown_ms": 7000, "drain_pct": 35, "fuel_cost": 40, "once": true, "needs_lock": true },
+      "stats": { "skill_power": 150 },
+      "skill": { "skill_fn": "shield_vamp", "cooldown_ms": 7000, "regen_amount": 150, "fuel_cost": 45, "once": true, "needs_lock": true },
       "affix_pool": ["skill_amount_pct","skill_cooldown_pct","shield_resist"],
       "drop_from": ["junk_panel"] },
 
     "armor_vampire": { "cat": "utility", "slot": "mid",
       "names": ["Armor Vampire", "Plate Leech", "Shell Tap", "Temper Siphon"],
       "name": "Armor Vampire", "base_value": 145,
-      "stats": { "skill_power": 40 },
-      "skill": { "skill_fn": "armor_vamp", "cooldown_ms": 7000, "drain_pct": 35, "fuel_cost": 40, "once": true, "needs_lock": true },
+      "stats": { "skill_power": 120 },
+      "skill": { "skill_fn": "armor_vamp", "cooldown_ms": 7000, "regen_amount": 120, "fuel_cost": 40, "once": true, "needs_lock": true },
       "affix_pool": ["skill_amount_pct","skill_cooldown_pct","armor_resist"],
       "drop_from": ["junk_crate"] },
 
@@ -9745,7 +9794,7 @@ const SPACE_HAULER_CATALOG = {
       "names": ["Point Defense", "Flak Screen", "Interceptor Grid", "Burst Swatter"],
       "name": "Point Defense", "base_value": 155,
       "stats": { "damage_pct": 12 },
-      "skill": { "skill_fn": "point_defense", "cooldown_ms": 2500, "fuel_cost": 20 },
+      "skill": { "skill_fn": "point_defense", "cooldown_ms": 2500, "range": 420, "fuel_cost": 20 },
       "affix_pool": ["damage_pct","rof_pct","aoe_radius_pct"],
       "drop_from": ["junk_can"] },
 
@@ -9753,16 +9802,17 @@ const SPACE_HAULER_CATALOG = {
       "names": ["Damage Control", "DC Rig", "Breach Tape", "Casualty Plate"],
       "name": "Damage Control", "base_value": 130,
       "stats": { "hull_resist": 8, "armor_hp": 15 },
-      "skill": { "skill_fn": "damage_control", "cooldown_ms": 12000, "duration_ms": 4000, "fuel_cost": 35, "once": true },
+      "skill": { "skill_fn": "damage_control", "cooldown_ms": 12000, "duration_ms": 4000, "hull_resist_pct": 40,
+                 "regen_amount": 180, "fuel_cost": 35, "once": true },
       "affix_pool": ["hull_resist","armor_hp","hull_hp"],
       "drop_from": ["junk_debris"] },
 
     "energy_neut": { "cat": "utility", "slot": "skill",
       "names": ["Energy Neutralizer", "Cap Drain", "Power Siphon", "Grid Leech"],
       "name": "Energy Neutralizer", "base_value": 150,
-      "stats": { "skill_power": 50, "skill_duration": 5 },
-      "skill": { "skill_fn": "energy_neut", "cooldown_ms": 9000, "duration_ms": 5000,
-                 "drain_pct": 50, "fuel_cost": 45, "once": true, "needs_lock": true },
+      "stats": { "skill_power": 100, "skill_duration": 8 },
+      "skill": { "skill_fn": "energy_neut", "cooldown_ms": 9000, "duration_ms": 8000,
+                 "drain_pct": 100, "fuel_cost": 25, "once": true, "needs_lock": true },
       "affix_pool": ["skill_amount_pct","skill_cooldown_pct","fuel_eff_pct","scan_range_pct"],
       "drop_from": ["junk_debris"] },
 
@@ -9860,29 +9910,29 @@ const SPACE_HAULER_CATALOG = {
     "laser":   { "cat": "weapons", "slot": "high", "name": "Laser",   "base_value": 140,
       "stats": { "damage_pct": 5, "weapon_range_pct": 5 },
       "weapon": { "type": "laser",   "dmgShield": 1.6, "dmgArmor": 0.6, "dmgHull": 1.0,
-                  "range": 950, "fuelPerShot": 8, "aoe": 0, "ammo": null,
+                  "range": 950, "fuelPerShot": 1, "aoe": 0, "ammo": null,
                   "fireRate_ms": 400,  "projSpeed": 1800, "color": "#4ad2ff" },
       "affix_pool": ["damage_pct","weapon_range_pct","fuel_eff_pct","rof_pct"],
       "variants": [
         { "name": "Beam Cutter",  "mods": { "dmgShield": 0.3, "dmgArmor": 0.1, "dmgHull": 0.2, "range": -150 } },
-        { "name": "Pulse Lance",  "mods": { "range": 200, "fireRate_ms": 150, "fuelPerShot": 3 } },
+        { "name": "Pulse Lance",  "mods": { "range": 200, "fireRate_ms": 150, "fuelPerShot": 1 } },
         { "name": "Arc Emitter",  "mods": { "dmgShield": 0.5, "dmgArmor": -0.1, "dmgHull": -0.3, "range": -50, "fuelPerShot": 1 } },
         { "name": "Photon Drill", "mods": { "dmgShield": -0.3, "dmgArmor": 0.3 } },
-        { "name": "Ray Repeater", "mods": { "dmgShield": -0.2, "dmgArmor": -0.1, "dmgHull": -0.1, "range": -100, "fireRate_ms": -100, "fuelPerShot": 2 } }
+        { "name": "Ray Repeater", "mods": { "dmgShield": -0.2, "dmgArmor": -0.1, "dmgHull": -0.1, "range": -100, "fireRate_ms": -100, "fuelPerShot": 1 } }
       ],
       "drop_from": [] },
 
     "cannon":  { "cat": "weapons", "slot": "high", "name": "Cannon",  "base_value": 140,
       "stats": { "damage_pct": 5, "weapon_range_pct": 5 },
       "weapon": { "type": "cannon",  "dmgShield": 1.5, "dmgArmor": 4.0, "dmgHull": 2.5,
-                  "range": 1250, "fuelPerShot": 5, "aoe": 0, "ammo": null,
+                  "range": 1250, "fuelPerShot": 1, "aoe": 0, "ammo": null,
                   "fireRate_ms": 1000, "projSpeed": 1300, "color": "#ffb040" },
       "affix_pool": ["damage_pct","weapon_range_pct","fuel_eff_pct","rof_pct"],
       "variants": [
-        { "name": "Rail Driver",  "mods": { "range": 300, "fireRate_ms": 400, "fuelPerShot": 3 } },
+        { "name": "Rail Driver",  "mods": { "range": 300, "fireRate_ms": 400, "fuelPerShot": 1 } },
         { "name": "Slug Thrower", "mods": { "dmgShield": 0.2, "dmgArmor": 0.5, "dmgHull": 0.5, "range": -200 } },
-        { "name": "Coil Gun",     "mods": { "dmgShield": -0.2, "dmgArmor": -0.5, "dmgHull": -0.3, "fireRate_ms": -100, "fuelPerShot": -2 } },
-        { "name": "Mass Driver",  "mods": { "dmgShield": -0.3, "dmgArmor": 1.0, "dmgHull": 1.0, "range": -100, "fireRate_ms": 400, "fuelPerShot": 2 } },
+        { "name": "Coil Gun",     "mods": { "dmgShield": -0.2, "dmgArmor": -0.5, "dmgHull": -0.3, "fireRate_ms": -100, "fuelPerShot": -1 } },
+        { "name": "Mass Driver",  "mods": { "dmgShield": -0.3, "dmgArmor": 1.0, "dmgHull": 1.0, "range": -100, "fireRate_ms": 400, "fuelPerShot": 1 } },
         { "name": "Bore Hammer",  "mods": { "dmgShield": -0.5, "dmgArmor": 1.5, "dmgHull": 0.5, "range": -300, "fireRate_ms": 200, "fuelPerShot": 1 } }
       ],
       "drop_from": [] },
@@ -9890,7 +9940,7 @@ const SPACE_HAULER_CATALOG = {
     "missile": { "cat": "weapons", "slot": "high", "name": "Missile", "base_value": 150,
       "stats": { "damage_pct": 5, "weapon_range_pct": 5 },
       "weapon": { "type": "missile", "dmgShield": 5.0, "dmgArmor": 5.0, "dmgHull": 5.0,
-                  "range": 1900, "fuelPerShot": 3, "aoe": 220, "ammo": null,
+                  "range": 1900, "fuelPerShot": 2, "aoe": 220, "ammo": null,
                   "fireRate_ms": 2200, "projSpeed": 520, "color": "#57d1c9" },
       "affix_pool": ["damage_pct","aoe_radius_pct","fuel_eff_pct","rof_pct"],
       "variants": [
@@ -9898,7 +9948,7 @@ const SPACE_HAULER_CATALOG = {
         { "name": "Seeker Pod",   "mods": { "range": 400, "fireRate_ms": 400, "fuelPerShot": 1 } },
         { "name": "Warhead Rack", "mods": { "dmgShield": -1.0, "dmgArmor": -1.0, "dmgHull": -1.0, "range": -200, "fireRate_ms": -400, "aoe": 80 } },
         { "name": "Salvo Array",  "mods": { "dmgShield": -1.5, "dmgArmor": -1.5, "dmgHull": -1.5, "range": -200, "fireRate_ms": -600, "fuelPerShot": 1, "aoe": -20 } },
-        { "name": "Swarm Pod",    "mods": { "dmgShield": -2.0, "dmgArmor": -2.0, "dmgHull": -2.0, "range": -400, "fireRate_ms": -800, "fuelPerShot": 2, "aoe": 130 } }
+        { "name": "Swarm Pod",    "mods": { "dmgShield": -2.0, "dmgArmor": -2.0, "dmgHull": -2.0, "range": -400, "fireRate_ms": -800, "fuelPerShot": 1, "aoe": 130 } }
       ],
       "drop_from": [] },
 
@@ -9915,7 +9965,7 @@ const SPACE_HAULER_CATALOG = {
       "name": "Scatter-Rig", "base_value": 145,
       "stats": {},
       "weapon": { "type": "cannon", "dmgShield": 0.8, "dmgArmor": 4.5, "dmgHull": 2.5,
-                  "range": 520, "fuelPerShot": 5, "aoe": 60, "ammo": null,
+                  "range": 520, "fuelPerShot": 1, "aoe": 60, "ammo": null,
                   "fireRate_ms": 900, "projSpeed": 950, "color": "#ffb040" },
       "affix_pool": ["damage_pct","rof_pct","fuel_eff_pct","weapon_range_pct"],
       "drop_from": [] },
@@ -9925,7 +9975,7 @@ const SPACE_HAULER_CATALOG = {
       "name": "Siege-Breaker", "base_value": 155,
       "stats": {},
       "weapon": { "type": "cannon", "dmgShield": 1.0, "dmgArmor": 6.5, "dmgHull": 3.0,
-                  "range": 1100, "fuelPerShot": 4, "aoe": 0, "ammo": null,
+                  "range": 1100, "fuelPerShot": 2, "aoe": 0, "ammo": null,
                   "fireRate_ms": 1700, "projSpeed": 1400, "color": "#e89030" },
       "affix_pool": ["damage_pct","weapon_range_pct","rof_pct","fuel_eff_pct"],
       "drop_from": [] },
@@ -9942,7 +9992,7 @@ const SPACE_HAULER_CATALOG = {
       "name": "Lancer Array", "base_value": 145,
       "stats": {},
       "weapon": { "type": "laser", "dmgShield": 1.6, "dmgArmor": 0.5, "dmgHull": 0.9,
-                  "range": 800, "fuelPerShot": 9, "aoe": 0, "ammo": null,
+                  "range": 800, "fuelPerShot": 1, "aoe": 0, "ammo": null,
                   "fireRate_ms": 350, "projSpeed": 1900, "color": "#7ce8ff" },
       "affix_pool": ["rof_pct","weapon_range_pct","damage_pct","fuel_eff_pct"],
       "drop_from": [] },
@@ -9952,7 +10002,7 @@ const SPACE_HAULER_CATALOG = {
       "name": "Phase Disruptor", "base_value": 155,
       "stats": {},
       "weapon": { "type": "laser", "dmgShield": 2.8, "dmgArmor": 0.2, "dmgHull": 1.3,
-                  "range": 520, "fuelPerShot": 11, "aoe": 0, "ammo": null,
+                  "range": 520, "fuelPerShot": 2, "aoe": 0, "ammo": null,
                   "fireRate_ms": 550, "projSpeed": 2000, "color": "#a0c8ff" },
       "affix_pool": ["damage_pct","fuel_eff_pct","rof_pct","weapon_range_pct"],
       "drop_from": [] },
@@ -9969,7 +10019,7 @@ const SPACE_HAULER_CATALOG = {
       "name": "Tendril Caster", "base_value": 150,
       "stats": {},
       "weapon": { "type": "missile", "dmgShield": 3.2, "dmgArmor": 3.5, "dmgHull": 3.5,
-                  "range": 950, "fuelPerShot": 4, "aoe": 80, "ammo": null,
+                  "range": 950, "fuelPerShot": 2, "aoe": 80, "ammo": null,
                   "fireRate_ms": 1500, "projSpeed": 850, "color": "#57d1c9" },
       "affix_pool": ["damage_pct","aoe_radius_pct","rof_pct","fuel_eff_pct"],
       "drop_from": [] },
@@ -9979,7 +10029,7 @@ const SPACE_HAULER_CATALOG = {
       "name": "Spore Pod", "base_value": 160,
       "stats": {},
       "weapon": { "type": "missile", "dmgShield": 4.0, "dmgArmor": 4.5, "dmgHull": 4.5,
-                  "range": 1300, "fuelPerShot": 3, "aoe": 200, "ammo": null,
+                  "range": 1300, "fuelPerShot": 2, "aoe": 200, "ammo": null,
                   "fireRate_ms": 3000, "projSpeed": 580, "color": "#7bffb0" },
       "affix_pool": ["aoe_radius_pct","damage_pct","fuel_eff_pct","rof_pct"],
       "drop_from": [] },
@@ -9996,8 +10046,8 @@ const SPACE_HAULER_CATALOG = {
     "turret":          { "cat": "weapons", "slot": "high", "name": "Turret",     "base_value": 130, "stats": { "damage_pct": 20 }, "affix_pool": ["damage_pct","rof_pct","scan_range_pct"], "drop_from": [] },
     "mine_layer":      { "cat": "weapons", "slot": "high", "name": "Mine Layer",  "base_value": 110, "stats": { "damage_pct": 25 }, "affix_pool": ["damage_pct","rof_pct"], "drop_from": [] },
     "nav_computer":    { "cat": "utility", "slot": "mid", "name": "Nav Computer",   "base_value": 70, "stats": { "turn_pct": 15 },      "affix_pool": ["turn_pct","thrust_pct","fuel_eff_pct"], "drop_from": [] },
-    "fuel_cell_module":    { "cat": "fuel",   "slot": "skill", "name": "Fuel Cell Module",    "base_value": 85,  "stats": {}, "skill": { "skill_fn": "fuel_cell",    "cooldown_ms": 8000, "fuel_amount": 20 },  "affix_pool": ["skill_amount_pct","skill_cooldown_pct"], "drop_from": [] },
-    "hull_repair_module":  { "cat": "hull",   "slot": "skill", "name": "Hull Repair Module",  "base_value": 95,  "stats": {}, "skill": { "skill_fn": "hull_repair",  "cooldown_ms": 10000, "regen_amount": 5 }, "affix_pool": ["skill_amount_pct","skill_cooldown_pct"], "drop_from": [] }
+    "fuel_cell_module":    { "cat": "fuel",   "slot": "skill", "name": "Fuel Cell Module",    "base_value": 85,  "stats": {}, "skill": { "skill_fn": "fuel_cell", "cooldown_ms": 8000, "fuel_amount": 300, "charges": 1, "once": true },  "affix_pool": ["skill_amount_pct","skill_cooldown_pct"], "drop_from": [] },
+    "hull_repair_module":  { "cat": "hull",   "slot": "skill", "name": "Hull Repair Module",  "base_value": 95,  "stats": {}, "skill": { "skill_fn": "hull_repair", "cooldown_ms": 10000, "regen_amount": 40, "fuel_cost": 30 }, "affix_pool": ["skill_amount_pct","skill_cooldown_pct"], "drop_from": [] }
   },
   "attributes": {
     "shield_cap_pct":    { "label": "+% Shield Capacity",       "unit": "pct",    "dir": 1,  "affects": "shieldMax",    "path": "shield_tank",  "step": 1,   "range": { "normal": [0,0], "rare": [6,12],  "unique": [10,18], "elite": [16,26] } },
@@ -10021,7 +10071,7 @@ const SPACE_HAULER_CATALOG = {
     "tractor_slots_flat":{ "label": "+Tow Slots",              "unit": "flat",   "dir": 1,  "affects": "tractorSlots", "path": "hauler",       "step": 1,   "range": { "normal": [0,0], "rare": [0,1],   "unique": [1,1],   "elite": [1,2] } },
     "fuel_eff_pct":      { "label": "-% Fuel Cost",             "unit": "pct",    "dir": -1, "affects": "fuelCostK",    "path": null,           "step": 1,   "range": { "normal": [0,0], "rare": [5,12],  "unique": [10,20], "elite": [17,30] } },
     "fuel_cap_pct":      { "label": "+% Fuel Capacity",         "unit": "pct",    "dir": 1,  "affects": "fuelMax",      "path": null,           "step": 1,   "range": { "normal": [0,0], "rare": [8,18],  "unique": [15,30], "elite": [26,45] } },
-    "solar_regen":       { "label": "Solar Recharge",           "unit": "perSec", "dir": 1,  "affects": "solarRegen",   "path": null,           "step": 0.5, "range": { "normal": [0,0], "rare": [1,2],   "unique": [1.5,3], "elite": [2.5,4.5] } },
+    "solar_regen":       { "label": "Solar Recharge, last 10 fuel", "unit": "perSec", "dir": 1,  "affects": "solarRegen",   "path": null,           "step": 0.5, "range": { "normal": [0,0], "rare": [1,2],   "unique": [1.5,3], "elite": [2.5,4.5] } },
     "thrust_pct":        { "label": "+% Thrust",                "unit": "pct",    "dir": 1,  "affects": "thrust",       "path": null,           "step": 1,   "range": { "normal": [0,0], "rare": [6,14],  "unique": [12,24], "elite": [20,36] } },
     "turn_pct":          { "label": "+% Turn Speed",            "unit": "pct",    "dir": 1,  "affects": "turnSpeed",    "path": null,           "step": 1,   "range": { "normal": [0,0], "rare": [6,14],  "unique": [12,22], "elite": [18,32] } },
     "weapon_range_pct":  { "label": "+% Weapon Range",          "unit": "pct",    "dir": 1,  "affects": "weaponRange",  "path": null,           "step": 1,   "range": { "normal": [0,0], "rare": [8,16],  "unique": [14,26], "elite": [22,40] } },
@@ -15400,6 +15450,8 @@ Object.assign(GAME, {
     const evadeMul = (s.buffs && s.buffs.evade && s.buffs.evade.t > 0)
       ? (1 + (s.buffs.evade.thrust_pct || 0) / 100) : 1;
     const brownMul = this.isBrownout() ? (CONFIG.fuelBrownoutThrustMul != null ? CONFIG.fuelBrownoutThrustMul : 0.72) : 1;
+    // How much better than its bare hull the ship turns: it changes course faster, most of all straight back.
+    const turnUp = s.derived.turnSpeed / this.activeHull().baseShip.turnSpeed - 1;
     const thrustMul = s.derived.thrust / 100 * (s.thrustPower || 0.75) * burnMul * evadeMul * brownMul;
 
     // Resolve thrust intent: keyboard/hold input, or tap-fly waypoint.
@@ -15431,6 +15483,7 @@ Object.assign(GAME, {
       s.aimX = ax / dirMag; s.aimY = ay / dirMag;
       s.heading = Math.atan2(s.aimY, s.aimX);
     }
+    const spd = Math.hypot(s.vx, s.vy), turnMul = spd > 1 ? 1 + turnUp * (1 - (s.vx * s.aimX + s.vy * s.aimY) / spd) / 2 : 1;
     // Dead engines: may aim / face, but no acceleration whatsoever
     if (s.fuelOut || s.fuel <= 0.01) {
       s.thrusting = false;
@@ -15444,7 +15497,7 @@ Object.assign(GAME, {
     if (tapNav || s.mode === "constant") {
       if (dirMag > 0.02 && s.fuel > 0.01) {
         const cost = CONFIG.thrustFuelRate * towMult * dt, eff = cost > 0 ? Math.min(1, s.fuel / cost) : 0;
-        const acc = CONFIG.accel * thrustMul * eff;
+        const acc = CONFIG.accel * thrustMul * turnMul * eff;
         s.vx += s.aimX * acc * dt; s.vy += s.aimY * acc * dt;
         s.fuel = Math.max(0, s.fuel - cost * eff);
         if (!s.thrusting) sfx("boost"); s.thrusting = true;
@@ -15454,7 +15507,7 @@ Object.assign(GAME, {
       if (dirMag > 0.02) { s.thrusting = true; if (s.fuel > 0.01) s.holdT += dt; s.charge = clamp(s.holdT / CONFIG.chargeTime, 0, 1); }
       else if (s.holdT > 0) {
         const c = s.charge, cost = c * CONFIG.burstCost * towMult, eff = cost > 0 ? Math.min(1, s.fuel / cost) : 0;
-        if (eff > 0) { const imp = c * CONFIG.impulse * thrustMul * eff;
+        if (eff > 0) { const imp = c * CONFIG.impulse * thrustMul * turnMul * eff;
           s.vx += s.aimX * imp; s.vy += s.aimY * imp; s.fuel = Math.max(0, s.fuel - cost * eff); s.flare = 0.5 + c * 0.8; sfx("boost"); }
         s.holdT = 0; s.charge = 0; s.thrusting = false;
       }
@@ -15472,11 +15525,10 @@ Object.assign(GAME, {
       if (s.tows.length) { this.dropAllTows(); toast("FUEL OUT — loads dropped", "#ff6b6b"); }
       toast("ENGINES DEAD — solar trickle only · helpless until recharged", "#ff6b6b", 3.2);
     }
-    // Emergency floor only — while fuelOut, ignore module solarRegen buffs so a
-    // dry tank cannot fly on a strong solar rig.
+    // Emergency floor only. A dry ship has the bare trickle, plus what its solar modules add.
     const solar = s.fuelOut
-      ? CONFIG.solarRegen
-      : ((s.derived && s.derived.solarRegen) || CONFIG.solarRegen);
+      ? CONFIG.solarRegen + s.derived.solarRegen - this.activeHull().baseShip.solarRegen
+      : s.derived.solarRegen;
     if (s.fuel < CONFIG.solarMax)
       s.fuel = Math.min(CONFIG.solarMax, s.fuel + solar * dt);
     // Recover once the floor has crawled to fuelOutRecover (≤ solarMax).
@@ -15534,7 +15586,9 @@ Object.assign(GAME, {
       const add = (hard && hard.t > 0) ? (hard.resist || 0) : 0;
       h.res.shield = Math.min(0.75, (d.res.shield || 0) + add);
       h.res.armor = Math.min(0.75, (d.res.armor || 0) + add);
-      h.res.hull = Math.min(0.75, (d.res.hull || 0) + add);
+      const sealed = s.buffs.sealed;   // damage control
+      h.res.hull = Math.min(0.75, (d.res.hull || 0) + add + (sealed ? sealed.resist : 0));
+      if (sealed) h.hull = Math.min(h.hullMax, h.hull + sealed.perSec * dt);
     }
     let lockTarget = null;
     if (typeof ForgeCombat !== "undefined" && ForgeCombat.getLock) {
@@ -15550,7 +15604,7 @@ Object.assign(GAME, {
       shield: s.hp.shield, shieldMax: s.hp.shieldMax, armor: s.hp.armor, armorMax: s.hp.armorMax,
       hull: s.hp.hull, hullMax: s.hp.hullMax, fuel: s.fuel, fuelMax: s.fuelMax,
       fuelCostK: (s.derived && s.derived.fuelCostK) || 1,
-      buffs: s.buffs, lockTarget,
+      buffs: s.buffs, lockTarget, size: this.hullSize(), inbound: (r) => this.inboundWarhead(r),
       brownout: this.isBrownout(),
       brownoutFail: CONFIG.fuelBrownoutSkillFail != null ? CONFIG.fuelBrownoutSkillFail : 0.38,
       onBrownoutFizzle: (item) => {
@@ -15574,14 +15628,14 @@ Object.assign(GAME, {
           : base === "heavy_torpedo" ? "#ff9a3c"
           : base === "cluster_bomb" ? "#57d1c9"
           : base === "stasis_web" ? "#ff8a3c"
-          : base === "energy_neut" ? "#c47cff"
+          : base === "energy_neut" || base === "shield_vampire" || base === "armor_vampire" ? "#c47cff"
           : base === "burn_drive" || base === "afterburner" ? "#ff9a3c"
           : "#7df9ff";
         if (typeof burst === "function") { burst(s.x, s.y, col, 7); burst(s.x, s.y, "#ffffff", 3); }
         if (this.pushCombatFx) {
           if (base === "stasis_web" && lockTarget)
             this.pushCombatFx({ kind: "beam", x: s.x, y: s.y, x1: lockTarget.x, y1: lockTarget.y, color: col, life: 0.5 });
-          else if (base === "energy_neut" && lockTarget)
+          else if ((base === "energy_neut" || base === "shield_vampire" || base === "armor_vampire") && lockTarget)
             this.pushCombatFx({ kind: "beam", x: s.x, y: s.y, x1: lockTarget.x, y1: lockTarget.y, color: col, life: 0.45 });
           else if (base === "burn_drive" || base === "afterburner")
             this.pushCombatFx({ kind: "ring", x: s.x, y: s.y, color: col, life: 0.35, r0: 10, r1: 36 });
@@ -15593,6 +15647,19 @@ Object.assign(GAME, {
     return fired;
   },
 
+  // The hull's size against the starter's, by its bare pools: what a module's points are multiplied with.
+  hullSize() { const p = b => b.shieldMax + b.armorMax + b.hullMax; return p(this.activeHull().baseShip) / p(CONFIG.hulls.vulture.baseShip); },
+  // The nearest warhead or missile on its way to the ship within r, with the way to take it out of the air.
+  inboundWarhead(r) {
+    const s = this.state, near = [];
+    for (const p of s.skillShots) if (p.hostile) near.push({ x: p.x, y: p.y, drop: () => s.skillShots.splice(s.skillShots.indexOf(p), 1) });
+    for (const p of ForgeCombat.inbound(s.hp)) near.push({ x: p.x, y: p.y, drop: () => ForgeCombat.shootDown(p) });
+    const d = p => Math.hypot(p.x - s.x, p.y - s.y), best = near.filter(p => d(p) < r).sort((a, b) => d(a) - d(b))[0];
+    return best && { x: best.x, y: best.y, drop: () => {
+      best.drop(); burst(best.x, best.y, "#ffd24a", 8);
+      this.pushCombatFx({ kind: "beam", x: s.x, y: s.y, x1: best.x, y1: best.y, color: "#ffd24a", life: 0.25 });
+    } };
+  },
   updateSkillShots(dt) {
     const s = this.state;
     if (!s.skillShots || !s.skillShots.length) return;
@@ -15798,9 +15865,10 @@ Object.assign(GAME, {
         x: s.x, y: s.y, vx: s.vx, vy: s.vy,
         weaponDmg: s.derived.weaponDmg * this.territoryDamageMult(s.x, s.y) * over,
         fireRate: s.derived.fireRate, fuel: s.fuel, fuelCostK: s.derived.fuelCostK,
-        hitBonus: paint + brownHit, transversal: true
+        transversal: true
       };
       this.applyWpnMods(shipState, w.weapon.type);
+      shipState.hitBonus = (shipState.hitBonus || 0) + paint + brownHit;
       const preShield = target.hp.shield;
       const res = ForgeCombat.fireWeapon(w, target.flat || target, this.blastTargets(), shipState);
       if (res.ok) {
@@ -16099,7 +16167,7 @@ Object.assign(GAME, {
       x: s.x, y: s.y, vx: s.vx, vy: s.vy, hp: s.hp, fuel: s.fuel,
       fleet,
       nebulae: ForgeWorld.getNebulas().map(n => ({ x: n.pos.x, y: n.pos.y })),
-      scrambled: false,
+      scrambled: false, evade: s.buffs.evade ? s.buffs.evade.dmg_reduce : 0,
       _webT: s._webT || 0, _webSlow: s._webSlow || 0, _empT: s._empT || 0,
       onAlienHit: (shot) => {
         if (!shot || !shot.hit) return;
@@ -17159,7 +17227,7 @@ Object.assign(GAME, {
       shield_cap_pct: "Shield capacity", armor_hp: "Armor HP", hull_hp: "Hull HP",
       thrust_pct: "Thrust", damage_pct: "Damage", weapon_range_pct: "Weapon range",
       rof_pct: "Rate of fire", scan_range_pct: "Scan range", tractor_range_pct: "Tractor range",
-      fuel_cap_pct: "Fuel capacity", fuel_eff_pct: "Fuel efficiency", solar_regen: "Solar recharge",
+      fuel_cap_pct: "Fuel capacity", fuel_eff_pct: "Fuel efficiency", solar_regen: "Solar recharge, last 10 fuel",
       shield_regen: "Shield regen", armor_repair: "Armor repair",
     };
     return map[key] || key.replace(/_pct$/, "").replace(/_/g, " ");
@@ -17199,6 +17267,8 @@ Object.assign(GAME, {
           r.textContent = (typeof v === "number" && asPct ? "+" + v + "%" : String(v));
           r.style.color = "#c8d4e0";
         }
+        const sk = item.skill, pts = k === "skill_power" && sk && (sk.regen_amount != null || sk.damage != null) ? Math.round(bs[k] * this.hullSize()) : 0;
+        if (pts && pts !== Math.round(bs[k])) r.textContent += " · " + pts + " on this ship";   // a bigger hull drives a module harder
         row.appendChild(l); row.appendChild(r); box.appendChild(row);
       }
     }

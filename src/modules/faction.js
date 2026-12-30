@@ -110,6 +110,7 @@
     torpedo: { signatureBase: "heavy_torpedo",   orbit: 720, tag: "TORP",  close: false },
     bomber:  { signatureBase: "cluster_bomb",    orbit: 580, tag: "BOMB",  close: false }
   };
+  var NEUT_FUEL = 25;   // what a neuter takes from the tank each time; it never comes back in flight
   var SPECIALIST_ROLES = ["webber", "neuter", "emp", "torpedo", "bomber"];
 
   // Floor module tier by SEC so high-null fits are not "normal" tack-ons on elite hulls.
@@ -408,15 +409,8 @@
       _sinceHit: 99
     };
 
-    // Passive hull regen (Nox hull_repair_module): read amount/interval off the item.
-    var hullRegenAmt = 0, hullRegenInterval = 10000;
-    for (var j = 0; j < items.length; j++) {
-      var it = items[j];
-      if (it.base === "hull_repair_module" && it.skill) {
-        hullRegenAmt = it.skill.regen_amount != null ? it.skill.regen_amount : 5;
-        hullRegenInterval = it.skill.cooldown_ms != null ? it.skill.cooldown_ms : 10000;
-      }
-    }
+    // An enemy with a hull repair module mends a little all the time (the player's works by tap and costs fuel).
+    var hullRegenAmt = items.some(function (it) { return it.base === "hull_repair_module"; }) ? 5 : 0, hullRegenInterval = 10000;
 
     var Combat = CB();
     var fireCdMax = Combat ? Combat.weaponCooldownMs(weapon, { fireRate: d.fireRate })
@@ -811,6 +805,7 @@
       mul *= 0.35;
       turn *= 0.35;
     }
+    if (alien._webT > 0) mul *= Math.max(0.25, 1 - (alien._webSlow || 0));   // stasis web
     return {
       maxSpeed: f.maxSpeed * mul,
       accel: f.accel * mul,
@@ -1043,7 +1038,7 @@
       x: alien.x, y: alien.y,
       vx: alien.vx || 0, vy: alien.vy || 0,
       weaponDmg: alien.weaponDmg, fireRate: alien.fireRate,
-      transversal: true, hitBonus: npcHit
+      transversal: true, hitBonus: npcHit - (target.kind === "player" && player.evade || 0)   // a dodging ship is missed more
     });
     if (shot && shot.ok) {
       var cd = alien._fireCdMax || 1000;
@@ -1086,7 +1081,6 @@
     if (alien._webT > 0) {
       alien._webT = Math.max(0, alien._webT - delta);
       if (alien._webT <= 0) alien._webSlow = 0;
-      else speed *= Math.max(0.25, 1 - (alien._webSlow || 0));
     }
     if (alien._empT > 0) alien._empT = Math.max(0, alien._empT - delta);
     if (alien._neutT > 0) {
@@ -1180,7 +1174,7 @@
       return;
     }
     if (alien.packRole === "neuter" && dPlayer < 400) {
-      if (player.fuel != null) player.fuel = Math.max(0, player.fuel - 55);
+      if (player.fuel != null) player.fuel = Math.max(0, player.fuel - NEUT_FUEL);
       player.scrambled = true;
       alien._specCd = 6.0;
       if (typeof player.onSpecialistProc === "function") player.onSpecialistProc("neut", alien);

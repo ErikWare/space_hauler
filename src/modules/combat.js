@@ -359,6 +359,10 @@
     return out;
   }
 
+  // Missiles in flight that will hit this hp block (the ship's), and taking one out of the air.
+  function inbound(hp) { ensure(); return state.projectiles.filter(function (p) { return p.pending && hpOf(p.pending.target) === hp; }); }
+  function shootDown(p) { p.pending = null; p.homeTarget = null; p.tx = p.x; p.ty = p.y; p.life = p.ttl; }
+
   function resolveMissileImpact(p) {
     if (!p || !p.pending) return;
     var pay = p.pending;
@@ -871,6 +875,8 @@
     fireWeapon: fireWeapon,
     applyDamage: applyDamage,
     updateProjectiles: updateProjectiles,
+    inbound: inbound,
+    shootDown: shootDown,
     getProjectiles: getProjectiles,
     getFloaters: getFloaters,
     drawCombat: drawCombat,

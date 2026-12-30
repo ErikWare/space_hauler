@@ -554,7 +554,7 @@ Object.assign(GAME, {
       shield_cap_pct: "Shield capacity", armor_hp: "Armor HP", hull_hp: "Hull HP",
       thrust_pct: "Thrust", damage_pct: "Damage", weapon_range_pct: "Weapon range",
       rof_pct: "Rate of fire", scan_range_pct: "Scan range", tractor_range_pct: "Tractor range",
-      fuel_cap_pct: "Fuel capacity", fuel_eff_pct: "Fuel efficiency", solar_regen: "Solar recharge",
+      fuel_cap_pct: "Fuel capacity", fuel_eff_pct: "Fuel efficiency", solar_regen: "Solar recharge, last 10 fuel",
       shield_regen: "Shield regen", armor_repair: "Armor repair",
     };
     return map[key] || key.replace(/_pct$/, "").replace(/_/g, " ");
@@ -594,6 +594,8 @@ Object.assign(GAME, {
           r.textContent = (typeof v === "number" && asPct ? "+" + v + "%" : String(v));
           r.style.color = "#c8d4e0";
         }
+        const sk = item.skill, pts = k === "skill_power" && sk && (sk.regen_amount != null || sk.damage != null) ? Math.round(bs[k] * this.hullSize()) : 0;
+        if (pts && pts !== Math.round(bs[k])) r.textContent += " · " + pts + " on this ship";   // a bigger hull drives a module harder
         row.appendChild(l); row.appendChild(r); box.appendChild(row);
       }
     }
