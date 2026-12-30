@@ -670,6 +670,7 @@
     rollTier: rollTier,
     rollDrop: rollDrop,
     rollAttr: rollAttr,
+    applyQualityToPayload: applyQualityToPayload,
     getItemValue: getItemValue,
     describeItem: describeItem,
     perfectCount: perfectCount,

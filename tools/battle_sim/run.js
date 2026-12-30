@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Battles without a screen:  node tools/battle_sim/run.js [scenario,scenario|all] [pilots=none,all,managed] [runs=200] [seed=0] [json=<file>]
-//                            node tools/battle_sim/run.js --check    the short fixed set, with bounds; exit 1 if one is broken
+//                            node tools/battle_sim/run.js modules    what every module, passive and affix is worth, measured (modules.js)
+//                            node tools/battle_sim/run.js --check    both in short: the fixed set, with bounds; exit 1 if one is broken
 // The same seed gives the same battle. What is what: scenarios.js (the battles), pilots.js (who flies), fight.js (stage and measures).
 const fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm'), { fork } = require('child_process');
-const PARTS = ['scenarios', 'pilots', 'fight'];
+const PARTS = ['scenarios', 'pilots', 'fight', 'modules'];
 function load() { require('./load.js')(); for (const f of PARTS) vm.runInThisContext(fs.readFileSync(path.join(__dirname, f + '.js'), 'utf8'), { filename: f + '.js' }); }
 
 if (process.send) {   // a helper: plays what it is sent
@@ -14,7 +15,8 @@ if (process.send) {   // a helper: plays what it is sent
 async function main() {
   const args = process.argv.slice(2), opt = Object.fromEntries(args.filter(a => a.includes('=')).map(a => a.split('=')));
   if (args.includes('--check')) return check();
-  load(); const want = args.find(a => !a.includes('=')) || 'all', names = want === 'all' ? Object.keys(SCENARIOS) : want.split(','), jobs = [];
+  load(); if (args[0] === 'modules') return MODULES.check((ok, t) => console.log((ok ? 'GREEN  ' : 'FAIL   ') + t));
+  const want = args.find(a => !a.includes('=')) || 'all', names = want === 'all' ? Object.keys(SCENARIOS) : want.split(','), jobs = [];
   for (const n of names) { if (!SCENARIOS[n]) { console.error('no scenario ' + n + '; there are: ' + Object.keys(SCENARIOS).join(' ')); process.exit(1); } for (const p of (opt.pilots ? opt.pilots.split(',') : SCENARIOS[n].pilots || ['none', 'all', 'managed'])) jobs.push([n, p]); }
   const rows = await many(jobs, +(opt.runs || 200), +(opt.seed || 0)); head(); for (const r of rows) line(r.sc, r.pilot, r.runs); if (opt.json) fs.writeFileSync(opt.json, JSON.stringify(rows));
 }
@@ -40,5 +42,6 @@ async function check() {
   const one = () => JSON.stringify(FIGHT.play(SCENARIOS.early, 'managed', 7)), a = one(); FIGHT.play(SCENARIOS.middle, 'all', 3); say(a === one(), 'the same seed gives the same battle');
   const rows = await many(CHECKS.map(c => [c.sc, c.pilot]), runs, 0);
   rows.forEach((r, i) => { const v = sums(r.runs), c = CHECKS[i], out = Object.entries(c.want).filter(([k, [lo, hi]]) => v[k] < lo || v[k] > hi).map(([k, w]) => k + ' ' + v[k].toFixed(2) + ' not in ' + w.join('..')); say(!out.length, c.sc + ' / ' + c.pilot + ': ' + (out.join(', ') || Object.keys(c.want).map(k => k + ' ' + v[k].toFixed(2)).join(', '))); });
+  MODULES.check((ok, t) => { if (!ok) say(false, t); }); if (!bad) say(true, 'every module, passive and affix does what it says');
   console.log(bad ? 'BATTLE SIM FAILED (' + bad + ')' : 'BATTLE SIM GREEN'); process.exit(bad ? 1 : 0);
 }
