@@ -29,11 +29,11 @@ own tint palette, weather effect, ambience, tree/rock/berry species, size and pl
 Land → walk (tap-to-path with BFS, drag-joystick, WASD) → contextual taps: hoe the fenced
 plot, plant the selected native seed, water (can refills at wells / water, not lava or
 coolant), harvest; chop/mine/pick nodes (multi-hit, regrow after N days); talk (friendship
-points, gifts, chained quests with locks); trade (native seeds, export bonus 2× on foreign
-crops/meals, trader ♥ discounts, bigger can); craft at the single bench by the farmhouse
+points, gifts, chained quests with locks); trade (Buy and Sell tabs, native seeds, 2× for foreign
+crops/meals straight from the ship's hold, trader ♥ discounts, bigger can); craft at the single bench by the farmhouse
 (planks/bricks/jam/fertilizer + a stew and a preserve per world; meals = day speed buff;
 fertilizer auto-applies on the next planting); sleep in the farmhouse (new day, autosave);
-journal (tap the credits pill: quests / friends / stats); tap the ship to launch (autosave,
+journal (tap the credits pill: quests / friends / stats); tap the ship to load its hold and launch (autosave,
 surface memory freed).
 
 ## Data model (all in overworld.js)
@@ -64,6 +64,14 @@ surface memory freed).
   hits{}, quests{}, inv{}, can, canMax, weather, friend{}, talked{}, gifted{}, stats{},
   chat{}, flags{}, events[], plots{}, mw, mh, ox, oy}. `ensureSave` MIGRATES (fills/coerces), never wipes. Whitelisted in
   `save.js`. Node ids are `n_<tx>_<ty>` so layout edits don't orphan felled nodes.
+
+- **Ship's hold**: `s.planetCargo` {good: n}, shared by all worlds, `CARGO` (40) items. `sv.inv` is the bag and
+  stays on its world. Only `sellable` goods count (`holdUsed`); keys left by the old engine are kept and ignored,
+  and a hold that an old save overfilled just takes nothing more. `openShip` / `stow` move goods, `openShop`
+  sells from hold and bag.
+- **List dialogs** (`dlg.shop`: Guild, ship, bench) are drawn by `drawList`: rows carry their buttons in `acts`
+  [mode, label, width, colour], `shopTap(world, s, row, mode)` does them. The list scrolls by finger, so inside it a
+  press acts on release; resting on Load or Unload repeats. A sold-out row stays until the panel closes.
 
 ## Art pipeline (`sprites/pipeline.py`, xAI image API, token in ~/.grok/auth.json)
 
