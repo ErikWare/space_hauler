@@ -203,11 +203,7 @@ Object.assign(GAME, {
     // garrison packs — 3–6 hulls depending on theme (was 1–3)
     const n = def.guards[0] + ((rng() * (def.guards[1] - def.guards[0] + 1)) | 0);
     for (let i = 0; i < n; i++) site.guardRecs.push({ frac: 1, alive: true });
-    // base emplacement: a fixed heavy-weapon platform on the two guarded themes
-    // (alien_derelict → charged laser, shipwreck → missile barrage; both also
-    // launch homing torpedoes). Resource clusters spawn none. Co-located with the
-    // centrepiece (pieces[0], at the anchor) so the chunk shields the platform.
-    site.emplacement = this._makeEmplacement(site);
+    // An armed site is a fight between its own rocks (game/site_battle.js); it has no pieces to look at, they only give it its size.
     // SCAN the cleared body to pop a towable cache chest (not free on discover)
     site.lootScanned = false;
     site.chestClaimed = false;
@@ -215,89 +211,54 @@ Object.assign(GAME, {
     site.scanT = 0;
     site.scanHold = 3.2;
     site.clearWave = 0;
+    site.fight = this._makeFight(site);
     site.respawnIn = null;
     site.guardHpMult = def.hpMult || 1;
     site.baseGuardN = site.guardRecs.length;
   },
 
-  // Build the stationary weapon platform for a site, or null if its theme is
-  // unarmed. Hull + armor pools scale with the site's danger wedge (like guards),
-  // so a null-sec fortress is a genuine grind. Timers start staggered so a fresh
-  // stream-in never fires on frame one.
-  _makeEmplacement(site) {
-    const weapon = CONFIG.empThemeWeapon[site.type];
-    if (!weapon) return null;
-    // Rarity gate — most guarded sites are just a garrison fleet. Odds climb with
-    // the wedge's danger rating, so home space is plain fights and null-sec holds
-    // the strongholds. Rolled off bits 11-20 of the region hash (the theme picker
-    // owns the low bits, the art variant bit 5), so it is stable across inits and
-    // independent of both.
-    const dl = clamp(Math.round(site.dangerLevel || 1), 1, 9);
-    const roll = ((this._siteHash(site.regionId) >>> 11) & 1023) / 1023;
-    if (roll >= (CONFIG.empChanceByDanger[dl] || 0)) return null;
-    const C = CONFIG, m = dangerEnemyMult(site.dangerLevel || 1).hp;
-    const dmgM = dangerEnemyMult(site.dangerLevel || 1).dmg;
-    // Heavier platforms — fortresses should feel like bosses, not pop-tarts
-    const body = 1.45;
-    const hullMax = Math.round(C.empHpBase * m * body);
-    const armorMax = Math.round(C.empHpBase * 0.65 * m * body);
-    // Two clay looks per weapon so ~100 armed sites don't read identically.
-    // Bit 5 of the region hash — the theme picker already spent the low bits
-    // (h % 3), so a different bit keeps look and theme uncorrelated.
-    const art = "emp_" + weapon + (((this._siteHash(site.regionId) >>> 5) & 1) ? "_b" : "_a");
-    return {
-      id: site.id + "_emp", kind: "emplacement", siteId: site.id, weapon, art,
-      x: site.x, y: site.y, r: 30, destroyed: false,
-      hp: { shield: 0, shieldMax: 0, armor: armorMax, armorMax, hull: hullMax, hullMax,
-            res: { shield: 0, armor: 0, hull: 0 }, _sinceHit: 99 },
-      missileDmg: Math.round(C.empMissileDmg * dmgM * 10) / 10,
-      torpedoDmg: Math.round(C.empTorpedoDmg * dmgM * 10) / 10,
-      primaryCd: 2500 + (weapon === "laser" ? 1500 : 0),   // brief spin-up before the first shot
-      torpedoCd: C.empTorpedoCdMin,
-      locking: false, lockT: 0, aimX: site.x, aimY: site.y,
-      beamT: 0, beamX: site.x, beamY: site.y,
-    };
-  },
-
   // ---- defenders: the outpost garrison pattern (persistent recs + streaming)
+  _siteGuardShip(t, i) {
+    const def = SITE_DEFS[t.type], dl = t.dangerLevel || getDangerLevel(t.x, t.y), rec = t.guardRecs[i];
+    // Pack mix: leader is top tier; wingmen step down one tier for variety
+    let tier = def.guardTier || "normal";
+    if (i > 0 && tier === "elite") tier = "unique";
+    else if (i > 2 && tier === "unique") tier = "rare";
+    else if (i > 0 && tier === "rare" && i % 2 === 1) tier = "normal";
+    const ship = ForgeFaction.generateAlienShip(def.guardFaction, tier,
+      { rng: rnd, x: t.x, y: t.y, groupId: t.id, isLeader: i === 0, orbitRadius: t.r + 150, danger: dl });
+    if (def.guardName) {
+      ship.name = def.guardName + (t.guardRecs.length > 1 ? " " + (i + 1) : "");
+      ship.color = def.guardColor;
+    }
+    applyDangerToShip(ship, dl);   // scale full pools first, then the saved frac
+    // Theme HP bump — heavy bodies hit harder to clear (and harder still on respawn waves)
+    const hm = t.guardHpMult || def.hpMult || 1;
+    if (hm !== 1 && ship.hp) {
+      ship.hp.shieldMax = Math.round(ship.hp.shieldMax * hm);
+      ship.hp.armorMax = Math.round(ship.hp.armorMax * hm);
+      ship.hp.hullMax = Math.round(ship.hp.hullMax * hm);
+      ship.hp.shield = ship.hp.shieldMax;
+      ship.hp.armor = ship.hp.armorMax;
+      ship.hp.hull = ship.hp.hullMax;
+    }
+    const a = i / t.guardRecs.length * TAU + 0.4;
+    ship.x = t.x + Math.cos(a) * (t.r + 130); ship.y = t.y + Math.sin(a) * (t.r + 130);
+    ship.hp.shield *= rec.frac; ship.hp.armor *= rec.frac; ship.hp.hull *= rec.frac;
+    const dm = t.guardDmgMult || 1;
+    if (dm !== 1 && ship.weaponDmg) ship.weaponDmg = Math.round(ship.weaponDmg * dm * 10) / 10;
+    ship._siteId = t.id; ship._guardIdx = i; ship.home = { kind: "site", x: ship.x, y: ship.y };
+    ship.retreatHull = Math.max(0.08, 0.14 - 0.015 * (t.clearWave || 0));
+    return ship;
+  },
   _streamSiteGuardsIn(t) {
     if (t.streamed) return;
     t.streamed = true; t._ships = [];
     if (!t.guardRecs.some(r => r.alive)) return;
-    const s = this.state, def = SITE_DEFS[t.type];
-    const dl = t.dangerLevel || getDangerLevel(t.x, t.y);
+    const s = this.state;
     for (let i = 0; i < t.guardRecs.length; i++) {
-      const rec = t.guardRecs[i];
-      if (!rec.alive) continue;
-      // Pack mix: leader is top tier; wingmen step down one tier for variety
-      let tier = def.guardTier || "normal";
-      if (i > 0 && tier === "elite") tier = "unique";
-      else if (i > 2 && tier === "unique") tier = "rare";
-      else if (i > 0 && tier === "rare" && i % 2 === 1) tier = "normal";
-      const ship = ForgeFaction.generateAlienShip(def.guardFaction, tier,
-        { rng: rnd, x: t.x, y: t.y, groupId: t.id, isLeader: i === 0, orbitRadius: t.r + 150, danger: dl });
-      if (def.guardName) {
-        ship.name = def.guardName + (t.guardRecs.length > 1 ? " " + (i + 1) : "");
-        ship.color = def.guardColor;
-      }
-      applyDangerToShip(ship, dl);   // scale full pools first, then the saved frac
-      // Theme HP bump — heavy bodies hit harder to clear (and harder still on respawn waves)
-      const hm = t.guardHpMult || def.hpMult || 1;
-      if (hm !== 1 && ship.hp) {
-        ship.hp.shieldMax = Math.round(ship.hp.shieldMax * hm);
-        ship.hp.armorMax = Math.round(ship.hp.armorMax * hm);
-        ship.hp.hullMax = Math.round(ship.hp.hullMax * hm);
-        ship.hp.shield = ship.hp.shieldMax;
-        ship.hp.armor = ship.hp.armorMax;
-        ship.hp.hull = ship.hp.hullMax;
-      }
-      const a = i / t.guardRecs.length * TAU + 0.4;
-      ship.x = t.x + Math.cos(a) * (t.r + 130); ship.y = t.y + Math.sin(a) * (t.r + 130);
-      ship.hp.shield *= rec.frac; ship.hp.armor *= rec.frac; ship.hp.hull *= rec.frac;
-      const dm = t.guardDmgMult || 1;
-      if (dm !== 1 && ship.weaponDmg) ship.weaponDmg = Math.round(ship.weaponDmg * dm * 10) / 10;
-      ship._siteId = t.id; ship._guardIdx = i;
-      ship.retreatHull = Math.max(0.08, 0.14 - 0.015 * (t.clearWave || 0));
+      if (!t.guardRecs[i].alive) continue;
+      const ship = this._siteGuardShip(t, i);
       s.aliens.push(ship); t._ships.push(ship);
     }
     const near = s && this.dist(s.x, s.y, t.x, t.y) < (t.r || 200) + 850;
@@ -322,17 +283,18 @@ Object.assign(GAME, {
   updateSites(dt) {
     const s = this.state;
     if (!s.sites) return;
-    this._updateEmpProjectiles(dt);   // emplacement missiles/torpedoes advance even while dead
-    for (const al of s.aliens) if (al._avoid) al._avoid = null;   // reset per-frame flank targets
-    if (s.dead) return;
     const C = CONFIG, streamR = C.outpostGuardStreamR;
+    for (const al of s.aliens) { if (al._avoid) al._avoid = null; al._blind = false; }   // reset per-frame flank targets
+    s.liveSites = s.sites.filter(t => t.fight && this.dist(s.x, s.y, t.x, t.y) < streamR);
+    for (const t of s.liveSites) this._updateSiteFight(t, dt);   // shots in the air fly on when the ship is gone
+    if (s.dead) return;
     for (const t of s.sites) {
       const d = this.dist(s.x, s.y, t.x, t.y);
       if (!t.discovered && d < C.fieldDiscoverR) {   // proximity only — a survey gives a contact, not an ID
         t.discovered = true;
         const def = SITE_DEFS[t.type];
         // a fortified site is the exception — say so, the player is about to be shot at
-        const fort = t.emplacement && !t.emplacement.destroyed;
+        const fort = this.siteStands(t);
         const msg = def.glyph + " " + def.label + " sighted — " +
           this.regionLabel(this.regionGet(t.regionId)) + (fort ? " · FORTIFIED" : "") +
           (t.lootScanned ? "" : " · clear garrison, SCAN when sector empty");
@@ -355,6 +317,7 @@ Object.assign(GAME, {
           const adx = al.x - t.x, ady = al.y - t.y;
           if (adx * adx + ady * ady < reach * reach) {
             this._pushOutOfSite(t, al, al.r || 15);
+            if (t.fight && t.fight.block(al.x, al.y, s.x, s.y) < 1) al._blind = true;   // rock stops their guns too
             al._avoid = al._avoid ? al._avoid.concat(circles) : circles;   // read-only share
             this._guardSightCheck(t, al, dt);   // cover can shake a pursuing garrison
           }
@@ -364,22 +327,19 @@ Object.assign(GAME, {
       else if (t.streamed && d > streamR + 1500) this._streamSiteGuardsOut(t);
       if (t.streamed && t._ships && t._ships.length) {
         const engageR = (t.r || 200) + 850;
+        if (t.provoked && d > engageR && t._ships.every(a => a.state === "IDLE" || a.state === "DEAD")) t.provoked = false;   // home again (CONFIG.home.site)
         if (!t.provoked && d < engageR) {
           t.provoked = true;
           ForgeFaction.activateGroup(t._ships[0], s.aliens);
         }
         if (!t.provoked) {
           for (const ship of t._ships)
-            if (ship.hp.hull < ship.hp.hullMax || ship.aggro) {
+            if (ship.state !== "DEAD" && (ship.aggro || ship.hp._sinceHit < 1)) {
               t.provoked = true;
               ForgeFaction.activateGroup(ship, s.aliens);
               break;
             }
         }
-      }
-      if (t.emplacement && !t.emplacement.destroyed) {
-        if (t.emplacement.hp.hull <= 0) this._destroyEmplacement(t.emplacement);   // whatever took the last of it, late hits too
-        else this._updateEmplacements(t, dt, d);
       }
       this._tickSiteRespawn(t, dt);
     }
@@ -393,7 +353,7 @@ Object.assign(GAME, {
   // through the existing paths. t.provoked is deliberately left set so a merely
   // wounded guard doesn't re-aggro itself on the very next frame.
   _guardSightCheck(t, al, dt) {
-    if (al._siteId !== t.id || al.state === "IDLE" || al.state === "DEAD") return;
+    if (al._siteId !== t.id || al.state === "IDLE" || al.state === "DEAD" || this.siteStands(t)) return;   // while its turrets stand they do not lose it
     const s = this.state, C = CONFIG;
     const far = this.dist(al.x, al.y, s.x, s.y) > C.guardLoseSightDist;
     if (far && this._losBlocked(al.x, al.y, s.x, s.y, t)) {
@@ -404,13 +364,13 @@ Object.assign(GAME, {
     } else al._losLostT = 0;
   },
 
-  // World-space collision circles for a site's chunks, cached (pieces are static).
+  // What is solid at a site: its chunks, or the bodies of its fight. soft: a ram into it does not hurt. Cached (they are static).
   // Rebuilt lazily; invalidated in _buildSitePieces when a site is (re)themed.
   _siteAvoidCircles(t) {
     if (t._avoidCircles) return t._avoidCircles;
-    const k = CONFIG.siteCollK, arr = [];
-    for (const pc of t.pieces) arr.push({ x: t.x + pc.dx, y: t.y + pc.dy, r: pc.w * k });
-    return (t._avoidCircles = arr);
+    const k = CONFIG.siteCollK;
+    return (t._avoidCircles = t.fight ? t.fight.bodies.map((b, i) => ({ x: b.x, y: b.y, r: b.r, soft: !t.fight.parts.some(q => q.on === i) }))
+      : t.pieces.map(pc => ({ x: t.x + pc.dx, y: t.y + pc.dy, r: pc.w * k, soft: pc.scatter })));
   },
 
   // The place nearest to (x, y), a world point at the site, where the ship fits between the pieces: quest points stand here.
@@ -437,12 +397,11 @@ Object.assign(GAME, {
     const s = this.state, C = CONFIG, shipR = C.shipR;
     const impact = Math.hypot(s.vx, s.vy);   // incoming closing speed (pieces are static)
     let ramSolid = false;
-    for (const pc of t.pieces) {
-      const px = t.x + pc.dx, py = t.y + pc.dy, pr = pc.w * C.siteCollK;
-      const dx = px - s.x, dy = py - s.y, reach = pr + shipR;
+    for (const q of this._siteAvoidCircles(t)) {
+      const dx = q.x - s.x, dy = q.y - s.y, reach = q.r + shipR;
       if (dx * dx + dy * dy > reach * reach) continue;
-      const body = { x: px, y: py, vx: 0, vy: 0 };   // discarded: the landmark never moves
-      if (this.circleHit(s, shipR, this.shipMass(), body, pr, C.siteMass) && !pc.scatter) ramSolid = true;
+      const body = { x: q.x, y: q.y, vx: 0, vy: 0 };   // discarded: the landmark never moves
+      if (this.circleHit(s, shipR, this.shipMass(), body, q.r, C.siteMass) && !q.soft) ramSolid = true;
     }
     if (ramSolid && s.invuln <= 0 && !s.atStation && impact > C.obstacleRamMinSpeed) {
       this.damageShip(Math.max(1, Math.min(C.obstacleRamMax, C.obstacleRamDmg + impact * C.obstacleRamSpeedK) * this.shipRamMult(3)));
@@ -456,29 +415,12 @@ Object.assign(GAME, {
   // penetrating normal component is corrected while tangential motion survives,
   // so over frames the entity slides along the hull instead of phasing through.
   _pushOutOfSite(t, ent, er) {
-    const k = CONFIG.siteCollK;
-    for (const pc of t.pieces) {
-      const px = t.x + pc.dx, py = t.y + pc.dy, rr = pc.w * k + er;
-      const dx = ent.x - px, dy = ent.y - py, d2 = dx * dx + dy * dy;
+    for (const q of this._siteAvoidCircles(t)) {
+      const rr = q.r + er, dx = ent.x - q.x, dy = ent.y - q.y, d2 = dx * dx + dy * dy;
       if (d2 >= rr * rr) continue;
       const d = Math.sqrt(d2) || 0.001, push = rr - d;
       ent.x += dx / d * push; ent.y += dy / d * push;
     }
-  },
-
-  /*=== SITE BASE EMPLACEMENTS ==============================================*/
-  // A fixed weapon platform bolted to a guarded site's centrepiece. It engages
-  // the player inside empRange with a danger-scaled arsenal, every shot honoring
-  // line of sight so the site's own heavy chunks are cover. It has its own hull
-  // pool, is lockable + destroyable (fireAtEmplacement, player.js), and pays out
-  // like an enemy base when it falls. Provoking it wakes the garrison too.
-
-  emplacementById(id) {
-    for (const t of (this.state.sites || [])) {
-      const e = t.emplacement;
-      if (e && e.id === id && !e.destroyed) return e;
-    }
-    return null;
   },
 
   _provokeSite(t) {
@@ -487,147 +429,6 @@ Object.assign(GAME, {
     const s = this.state;
     const g0 = (t._ships || []).find(sh => sh.state !== "DEAD" && sh.hp.hull > 0);
     if (g0) ForgeFaction.activateGroup(g0, s.aliens);
-  },
-
-  // Per-site emplacement tick (updateSites; d = ship→platform distance).
-  _updateEmplacements(t, dt, d) {
-    const emp = t.emplacement, s = this.state, C = CONFIG, dtMs = dt * 1000;
-    emp.primaryCd = Math.max(0, emp.primaryCd - dtMs);
-    emp.torpedoCd = Math.max(0, emp.torpedoCd - dtMs);
-    if (emp.beamT > 0) emp.beamT = Math.max(0, emp.beamT - dtMs);
-    emp.hp._sinceHit = (emp.hp._sinceHit || 0) + dt;
-    const inRange = !s.dead && !s.atStation && d <= C.empRange;
-    if (emp.weapon === "laser") this._empLaserTick(t, emp, inRange, dtMs);
-    else this._empMissileTick(t, emp, inRange);
-    // both armed themes also launch homing torpedo drones on their own timer
-    if (inRange && emp.torpedoCd <= 0) {
-      this._empLaunchTorpedo(t, emp);
-      emp.torpedoCd = C.empTorpedoCdMin + rnd() * (C.empTorpedoCdMax - C.empTorpedoCdMin);
-    }
-  },
-
-  // Charged laser cannon: a 3s telegraphed lock that fires a near-instant heavy
-  // beam. Breaking line of sight (duck behind a chunk) or leaving range during
-  // the lock cancels it — that is the whole fight.
-  _empLaserTick(t, emp, inRange, dtMs) {
-    const s = this.state, C = CONFIG;
-    if (emp.locking) {
-      if (!inRange || this._losBlocked(emp.x, emp.y, s.x, s.y, t)) {   // dodged out of the kill line
-        emp.locking = false; emp.lockT = 0;
-        return;
-      }
-      emp.lockT += dtMs; emp.aimX = s.x; emp.aimY = s.y;   // track the ship through the charge
-      if (emp.lockT >= C.empLaserLockMs) {
-        emp.locking = false; emp.lockT = 0; emp.primaryCd = C.empLaserCdMs;
-        this._empFireBeam(t, emp);
-      }
-    } else if (inRange && emp.primaryCd <= 0 && !this._losBlocked(emp.x, emp.y, s.x, s.y, t)) {
-      emp.locking = true; emp.lockT = 0; emp.aimX = s.x; emp.aimY = s.y;
-      this._provokeSite(t);
-      AUDIO.play("warning");
-      toast("⚠ CANNON LOCK-ON — break line of sight!", "#ff3b3b");
-    }
-  },
-
-  _empFireBeam(t, emp) {
-    const s = this.state, C = CONFIG;
-    emp.beamT = C.empLaserBeamMs; emp.beamX = s.x; emp.beamY = s.y;
-    AUDIO.play("explosion");
-    // fires at the player's live position; only lands if LoS is still clear and
-    // they are still in range (they had the full lock window to break it)
-    const d = Math.hypot(s.x - emp.x, s.y - emp.y);
-    if (d > C.empRange + C.empLaserR || this._losBlocked(emp.x, emp.y, s.x, s.y, t)) {
-      toast("beam grazed the rocks — you're clear", "#7fdfff"); return;
-    }
-    if (s.dead || s.atStation || s.invuln > 0) return;
-    s.hp.shield = 0; s.shieldFlash = 0.3;                       // shields instantly gone
-    this.damageShip(s.hp.armorMax * C.empLaserArmorFrac);       // + 50% max-armor bite (armor→hull overflow)
-    burst(s.x, s.y, "#ff2b2b", 18); AUDIO.play("hit_armor");
-    toast("✖ CHARGED BEAM HIT — shields down!", "#ff2b2b");
-  },
-
-  // Missile barrage: a cone of dumb-fire missiles — area denial. Held while LoS
-  // is blocked so it does not waste a volley into a rock.
-  _empMissileTick(t, emp, inRange) {
-    const s = this.state, C = CONFIG;
-    if (!inRange || emp.primaryCd > 0) return;
-    if (this._losBlocked(emp.x, emp.y, s.x, s.y, t)) return;
-    emp.primaryCd = C.empMissileCdMin + rnd() * (C.empMissileCdMax - C.empMissileCdMin);
-    this._provokeSite(t);
-    const n = C.empMissileCount[0] + ((rnd() * (C.empMissileCount[1] - C.empMissileCount[0] + 1)) | 0);
-    const base = Math.atan2(s.y - emp.y, s.x - emp.x), spread = C.empMissileSpreadDeg * Math.PI / 180;
-    const shots = s.empShots || (s.empShots = []), arm2 = (t.r * 1.08) * (t.r * 1.08);
-    for (let i = 0; i < n; i++) {
-      const frac = n > 1 ? (i / (n - 1) - 0.5) * 2 : 0;   // spread across the cone (-1..1)
-      const a = base + frac * spread;
-      shots.push({ kind: "missile", siteId: t.id, x: emp.x, y: emp.y, ox: emp.x, oy: emp.y, arm2, armed: false,
-        vx: Math.cos(a) * C.empMissileSpeed, vy: Math.sin(a) * C.empMissileSpeed,
-        dmg: emp.missileDmg, life: C.empMissileLife, r: C.empMissileR });
-    }
-    sfx("boom");
-  },
-
-  // Homing torpedo drone: slow, relentless, one-shots a weak ship. Destroyed by
-  // any heavy body (lead it into a cluster) and shootable (own hp pool + id).
-  _empLaunchTorpedo(t, emp) {
-    const s = this.state, C = CONFIG;
-    const a = Math.atan2(s.y - emp.y, s.x - emp.x), arm2 = (t.r * 1.08) * (t.r * 1.08);
-    const list = s.empTorpedoes || (s.empTorpedoes = []);
-    list.push({ kind: "torpedo", id: "tp" + (s.nextTorpedoId++), siteId: t.id,
-      x: emp.x, y: emp.y, ox: emp.x, oy: emp.y, arm2, armed: false, angle: a,
-      vx: Math.cos(a) * C.empTorpedoSpeed, vy: Math.sin(a) * C.empTorpedoSpeed,
-      dmg: emp.torpedoDmg, r: C.empTorpedoR, life: C.empTorpedoLife,
-      hp: { shield: 0, shieldMax: 0, armor: 0, armorMax: 0, hull: C.empTorpedoHp, hullMax: C.empTorpedoHp, res: {}, _sinceHit: 99 } });
-    this._provokeSite(t);
-    AUDIO.play("warning"); toast("◈ TORPEDO INBOUND — lead it into the rocks", "#ff9a3c");
-  },
-
-  // Advance all live emplacement projectiles (runs every frame, even while dead,
-  // so nothing lingers). Missiles fly straight; torpedoes home. Both arm only
-  // after clearing their own site so they never self-detonate on launch.
-  _updateEmpProjectiles(dt) {
-    const s = this.state, C = CONFIG, dtMs = dt * 1000;
-    const hittable = !s.dead && !s.atStation && s.invuln <= 0;
-    const ms = s.empShots;
-    if (ms) for (let i = ms.length - 1; i >= 0; i--) {
-      const m = ms[i];
-      m.x += m.vx * dt; m.y += m.vy * dt; m.life -= dtMs;
-      if (!m.armed && (m.x - m.ox) * (m.x - m.ox) + (m.y - m.oy) * (m.y - m.oy) > m.arm2) m.armed = true;
-      if (m.life <= 0) { ms.splice(i, 1); continue; }
-      if (this._pointInHeavyBody(m.x, m.y, m)) { burst(m.x, m.y, "#ffb08a", 5); ms.splice(i, 1); continue; }
-      if (hittable && Math.hypot(s.x - m.x, s.y - m.y) < C.shipR + m.r) {
-        this.damageShip(m.dmg); burst(m.x, m.y, "#ff8a5a", 8); ms.splice(i, 1);
-      }
-    }
-    const ts = s.empTorpedoes;
-    if (ts) for (let i = ts.length - 1; i >= 0; i--) {
-      const tp = ts[i];
-      tp.life -= dtMs;
-      if (tp.life <= 0 || tp.hp.hull <= 0) {
-        if (tp.hp.hull <= 0) { burst(tp.x, tp.y, "#ff5060", 12); sfx("boom"); }
-        if (ForgeCombat.getLock().targetId === tp.id) ForgeCombat.clearLock();
-        ts.splice(i, 1); continue;
-      }
-      if (!s.dead) {   // continuous homing toward the player
-        let da = Math.atan2(s.y - tp.y, s.x - tp.x) - tp.angle;
-        while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
-        const mt = C.empTorpedoTurn * dt;
-        tp.angle += da > mt ? mt : da < -mt ? -mt : da;
-      }
-      tp.vx = Math.cos(tp.angle) * C.empTorpedoSpeed; tp.vy = Math.sin(tp.angle) * C.empTorpedoSpeed;
-      tp.x += tp.vx * dt; tp.y += tp.vy * dt;
-      if (!tp.armed && (tp.x - tp.ox) * (tp.x - tp.ox) + (tp.y - tp.oy) * (tp.y - tp.oy) > tp.arm2) tp.armed = true;
-      if (this._pointInHeavyBody(tp.x, tp.y, tp)) {   // smashed into terrain — dead
-        burst(tp.x, tp.y, "#ff5060", 16); sfx("boom");
-        if (ForgeCombat.getLock().targetId === tp.id) ForgeCombat.clearLock();
-        ts.splice(i, 1); continue;
-      }
-      if (hittable && Math.hypot(s.x - tp.x, s.y - tp.y) < C.shipR + tp.r) {   // direct hit — massive
-        this.damageShip(tp.dmg); burst(tp.x, tp.y, "#ff2b2b", 22); AUDIO.play("explosion");
-        if (ForgeCombat.getLock().targetId === tp.id) ForgeCombat.clearLock();
-        ts.splice(i, 1);
-      }
-    }
   },
 
   // Segment (x1,y1)-(x2,y2) intersects circle (cx,cy,r)?
@@ -647,56 +448,13 @@ Object.assign(GAME, {
   // given site's own chunks (skipping any the origin sits inside — a platform
   // sees out past its own centrepiece) plus every large terrain obstacle.
   _losBlocked(x1, y1, x2, y2, site) {
-    const C = CONFIG;
-    if (site) for (const pc of site.pieces) {
-      const px = site.x + pc.dx, py = site.y + pc.dy, pr = pc.w * C.siteCollK;
-      if ((x1 - px) * (x1 - px) + (y1 - py) * (y1 - py) <= pr * pr) continue;
-      if (this._segCircleHit(x1, y1, x2, y2, px, py, pr)) return true;
+    if (site) for (const q of this._siteAvoidCircles(site)) {
+      if ((x1 - q.x) * (x1 - q.x) + (y1 - q.y) * (y1 - q.y) <= q.r * q.r) continue;
+      if (this._segCircleHit(x1, y1, x2, y2, q.x, q.y, q.r)) return true;
     }
     const obs = this.state.obstacles;
     if (obs) for (const o of obs) if (this._segCircleHit(x1, y1, x2, y2, o.x, o.y, o.r * 0.92)) return true;
     return false;
-  },
-
-  // Is a world point buried in a heavy body (site chunk or terrain obstacle)?
-  // A projectile skips its own site until armed so it clears the launch tube.
-  _pointInHeavyBody(x, y, proj) {
-    const C = CONFIG, s = this.state;
-    if (s.sites) for (const t of s.sites) {
-      if (proj && !proj.armed && t.id === proj.siteId) continue;
-      const rr = t.r + 40;
-      if ((x - t.x) * (x - t.x) + (y - t.y) * (y - t.y) > rr * rr) continue;
-      for (const pc of t.pieces) {
-        const px = t.x + pc.dx, py = t.y + pc.dy, pr = pc.w * C.siteCollK;
-        if ((x - px) * (x - px) + (y - py) * (y - py) <= pr * pr) return true;
-      }
-    }
-    if (s.obstacles) for (const o of s.obstacles)
-      if ((x - o.x) * (x - o.x) + (y - o.y) * (y - o.y) <= (o.r * 0.9) * (o.r * 0.9)) return true;
-    return false;
-  },
-
-  // Destroy the platform: burst + payout (a danger-scaled bounty and a couple of
-  // elite-leaning drops), the reward for clearing a defended site.
-  _destroyEmplacement(emp) {
-    if (emp.destroyed) return;
-    emp.destroyed = true; emp.hp.hull = 0; emp.locking = false; emp.beamT = 0;
-    const s = this.state, t = this.siteById(emp.siteId);
-    burst(emp.x, emp.y, "#ff5060", 30); burst(emp.x, emp.y, "#ffd27a", 20); burst(emp.x, emp.y, "#ffffff", 12);
-    AUDIO.play("explosion"); sfx("boom");
-    toast("★ BASE EMPLACEMENT DESTROYED", "#ffb020");
-    const dl = t ? (t.dangerLevel || getDangerLevel(emp.x, emp.y)) : getDangerLevel(emp.x, emp.y);
-    const bounty = Math.round(600 * dangerLootMult(dl).credits);
-    s.loot.push({ x: emp.x + (rnd() - 0.5) * 40, y: emp.y + (rnd() - 0.5) * 40,
-                  vx: (rnd() - 0.5) * 24, vy: (rnd() - 0.5) * 24, credits: bounty, t: 0 });
-    const pool = Object.keys(ForgeItemSystem.DB.bases), n = 2 + ((rnd() * 2) | 0);
-    for (let k = 0; k < n; k++) {
-      const it = ForgeItemSystem.generateItem(pool[(rnd() * pool.length) | 0], rollDangerTier(dl, rnd), { rng: rnd });
-      s.loot.push({ x: emp.x + (rnd() - 0.5) * 60, y: emp.y + (rnd() - 0.5) * 60,
-                    vx: (rnd() - 0.5) * 30, vy: (rnd() - 0.5) * 30, item: it, t: 0 });
-    }
-    if (ForgeCombat.getLock().targetId === emp.id) ForgeCombat.clearLock();
-    this._provokeSite(t);
   },
 
   // ---- rendering: pieces join the depth-sorted static pass ----------------
@@ -705,6 +463,7 @@ Object.assign(GAME, {
     if (!s.sites) return;
     for (const t of s.sites) {
       if (!isWorldVisible(t.x, t.y, t.r + 300)) continue;
+      if (t.fight) { items.push({ y: -1e9, f: () => this.drawSiteUnder(g, t) }); continue; }   // under everything that flies
       const def = SITE_DEFS[t.type];
       for (const pc of t.pieces) {
         const p = this.S(t.x + pc.dx, t.y + pc.dy), W = Math.max(12, pc.w * z);
@@ -721,170 +480,6 @@ Object.assign(GAME, {
         } });
       }
     }
-    // NB: the platform itself is NOT pushed into `items` — it sits at the site
-    // anchor, so any chunk with a larger world-y sorts after it and would bury
-    // the one thing the player needs to see and shoot. It is drawn in its own
-    // pass (drawEmpProjectiles) above the whole static layer instead.
-  },
-
-  // The base structure: an angular battery on the centrepiece. Colored by weapon
-  // (laser = violet-red, missile = amber). Shows a charge/HP overlay, a pulsing
-  // LOCK ring while a laser charges, and the player's lock reticle when targeted.
-  _drawEmplacement(g, t, p, z) {
-    const emp = t.emplacement, s = this.state;
-    const wpnCol = emp.weapon === "laser" ? "#c23bd6" : "#ffae42";
-    const W = Math.max(30, 94 * z), R = W * 0.36;
-    // The turret art is strict top-down with the muzzle at rot 0 (pointing right)
-    // and its base plate recentred on the image pivot (pipeline recenter_pivot),
-    // so it can be spun to track the player without the base wandering.
-    // The aim angle is measured in SCREEN space — the platform projects through
-    // the pitched S() while the ship draws through the flat SF(), so a world-space
-    // atan2 would aim slightly off the ship you actually see.
-    const shipP = this.SF(s.x, s.y);
-    const ang = emp.destroyed ? (emp._aimAng || 0) : Math.atan2(shipP.y - p.y, shipP.x - p.x);
-    if (!emp.destroyed) emp._aimAng = ang;   // a dead turret freezes where it died
-    if (emp.destroyed) {
-      g.save(); g.globalAlpha = 0.3;
-      if (!ART.draw(g, emp.art, p.x, p.y, W, ang)) {
-        g.translate(p.x, p.y); g.fillStyle = "#3a2630"; this._empBattery(g, R);
-      }
-      g.globalAlpha = 1; g.restore();
-      return;
-    }
-    if (!ART.draw(g, emp.art, p.x, p.y, W, ang)) {
-      ART.warnMissing(emp.art, "procedural battery");
-      g.save(); g.translate(p.x, p.y);
-      g.fillStyle = "#20141c"; this._empBattery(g, R * 1.15);
-      g.fillStyle = hexA(wpnCol, 0.9); this._empBattery(g, R);
-      g.strokeStyle = hexA(wpnCol, 0.9); g.lineWidth = Math.max(1, 1.6 * z);
-      this._empBattery(g, R, true);
-      g.rotate(ang); g.fillStyle = "#12060c";                 // barrel tracks the ship
-      g.fillRect(0, -R * 0.22, R * 1.5, R * 0.44);
-      g.fillStyle = emp.locking ? "#ff3b3b" : hexA(wpnCol, 0.8);
-      g.fillRect(R * 1.1, -R * 0.16, R * 0.5, R * 0.32);
-      g.restore();
-    }
-    // laser lock telegraph: pulsing red ring that fills as the charge completes
-    if (emp.locking) {
-      const frac = Math.min(1, emp.lockT / CONFIG.empLaserLockMs);
-      const pr = R + 6 + Math.sin(s.t * 16) * 3;
-      g.strokeStyle = "#ff2b2b"; g.lineWidth = Math.max(1.5, 2.5 * z);
-      g.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(s.t * 10));
-      g.beginPath(); g.arc(p.x, p.y, pr, 0, TAU); g.stroke();
-      g.globalAlpha = 1;
-      g.strokeStyle = "#ffd24a"; g.lineWidth = Math.max(2, 3 * z);
-      g.beginPath(); g.arc(p.x, p.y, pr, -Math.PI / 2, -Math.PI / 2 + frac * TAU); g.stroke();
-      g.lineWidth = 1;
-    }
-    if (ForgeCombat.getLock().targetId === emp.id) this.drawSelectRing(g, p, (R + 8), "#ff8a3c", z);
-    if (z > 0.3) {   // HP bar + tag
-      const dmgd = emp.hp.hull < emp.hp.hullMax || emp.hp.armor < emp.hp.armorMax;
-      if (dmgd) {
-        const bw = Math.max(28, R * 2), by = p.y - R * 1.5 - 8;
-        g.fillStyle = "#1c2430"; g.fillRect(p.x - bw / 2, by, bw, 4);
-        g.fillStyle = "#ff5060"; g.fillRect(p.x - bw / 2, by, bw * Math.max(0, emp.hp.hull / emp.hp.hullMax), 4);
-        if (emp.hp.armorMax > 0) { g.fillStyle = hexA("#ffb020", 0.9);
-          g.fillRect(p.x - bw / 2, by - 3, bw * Math.max(0, emp.hp.armor / emp.hp.armorMax), 2); }
-      }
-      g.font = `bold ${Math.max(8, 9 * z) | 0}px monospace`; g.textAlign = "center";
-      g.fillStyle = wpnCol;
-      g.fillText(emp.weapon === "laser" ? "⚡ ION CANNON" : "❖ MISSILE BATTERY", p.x, p.y - R * 1.5 - 12);
-      g.textAlign = "left";
-    }
-  },
-  _empBattery(g, r, stroke) {   // 6-sided battery silhouette centered at origin
-    g.beginPath();
-    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.26, x = Math.cos(a) * r, y = Math.sin(a) * r;
-      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
-    g.closePath(); stroke ? g.stroke() : g.fill();
-  },
-
-  // Flat (SF) pass for emplacement projectiles + beams — drawn with the ship /
-  // combat layer so tracers line up with the ship they target. Called from draw().
-  drawEmpProjectiles(g) {
-    if (HEADLESS) return;
-    const s = this.state, z = s.cam.zoom;
-    // base platforms first, on the pitched plane with their host chunks but above
-    // the whole static layer so a chunk in front can never bury the target
-    if (s.sites) for (const t of s.sites) {
-      if (!t.emplacement) continue;
-      const p = this.S(t.emplacement.x, t.emplacement.y);
-      if (p.x < -120 || p.x > CONFIG.W + 120 || p.y < -120 || p.y > CONFIG.H + 120) continue;
-      this._drawEmplacement(g, t, p, z);
-    }
-    // charged-laser beams (bright thick flash, fades over beamT)
-    if (s.sites) for (const t of s.sites) {
-      const emp = t.emplacement;
-      if (!emp || emp.beamT <= 0) continue;
-      const a = this.SF(emp.x, emp.y), b = this.SF(emp.beamX, emp.beamY);
-      const al = Math.min(1, emp.beamT / CONFIG.empLaserBeamMs);
-      g.strokeStyle = hexA("#ff3bd0", al); g.lineWidth = Math.max(3, 7 * z);
-      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
-      g.strokeStyle = hexA("#ffffff", al); g.lineWidth = Math.max(1, 2.5 * z);
-      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
-      g.lineWidth = 1;
-    }
-    // missiles: small amber darts with a stub trail
-    if (s.empShots) for (const m of s.empShots) {
-      const p = this.SF(m.x, m.y), tr = this.SF(m.x - m.vx * 0.04, m.y - m.vy * 0.04);
-      g.strokeStyle = hexA("#ff8a3c", 0.7); g.lineWidth = Math.max(1, 2 * z);
-      g.beginPath(); g.moveTo(tr.x, tr.y); g.lineTo(p.x, p.y); g.stroke();
-      g.fillStyle = "#ffd27a"; g.beginPath(); g.arc(p.x, p.y, Math.max(2, 3 * z), 0, TAU); g.fill();
-    }
-    // torpedoes: unmistakable glowing red drone + long trail
-    if (s.empTorpedoes) for (const tp of s.empTorpedoes) {
-      const p = this.SF(tp.x, tp.y), tr = this.SF(tp.x - tp.vx * 0.06, tp.y - tp.vy * 0.06);
-      const grd = g.createLinearGradient(tr.x, tr.y, p.x, p.y);
-      grd.addColorStop(0, "rgba(255,40,60,0)"); grd.addColorStop(1, "rgba(255,80,90,0.85)");
-      g.strokeStyle = grd; g.lineWidth = Math.max(2, 4 * z);
-      g.beginPath(); g.moveTo(tr.x, tr.y); g.lineTo(p.x, p.y); g.stroke();
-      const rr = Math.max(3, tp.r * z);
-      const gl = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, rr * 2.2);
-      gl.addColorStop(0, "rgba(255,90,96,0.95)"); gl.addColorStop(1, "rgba(255,90,96,0)");
-      g.fillStyle = gl; g.beginPath(); g.arc(p.x, p.y, rr * 2.2, 0, TAU); g.fill();
-      g.fillStyle = "#ff2b2b"; g.beginPath(); g.arc(p.x, p.y, rr, 0, TAU); g.fill();
-      if (ForgeCombat.getLock().targetId === tp.id) this.drawSelectRing(g, p, rr + 6, "#ff8a3c", z);
-      g.lineWidth = 1;
-    }
-  },
-
-  // Combat telegraph for emplacement lock/torps — mid-screen, not over vitals.
-  // Also pushes a one-shot crit/radio line when lock starts.
-  drawEmpAlert(g) {
-    if (HEADLESS) return;
-    const s = this.state, C = CONFIG, W = CONFIG.W;
-    let locking = null;
-    if (s.sites) for (const t of s.sites) {
-      const emp = t.emplacement;
-      if (emp && !emp.destroyed && emp.locking) { locking = emp; break; }
-    }
-    const torps = (s.empTorpedoes || []).length;
-    if (locking && !s._empLockLatch) {
-      s._empLockLatch = true;
-      if (this.critNotify)
-        this.critNotify("Emplacement locking on — break line of sight!", "#ff3b3b", "traffic");
-    }
-    if (!locking) s._empLockLatch = false;
-    if (!locking && !torps) return;
-    const H = CONFIG.H, k = Math.min(W / 390, H / 700);
-    let y = H * 0.42;   // clear of top vitals / under the ship band
-    g.save(); g.textAlign = "center";
-    if (locking) {
-      const frac = Math.min(1, locking.lockT / C.empLaserLockMs);
-      const pulse = 0.55 + 0.45 * Math.abs(Math.sin(s.t * 12));
-      g.fillStyle = "rgba(5,7,13,0.55)"; g.fillRect(W * 0.15, y - 13 * k, W * 0.7, 26 * k);
-      g.fillStyle = hexA("#ff3b3b", pulse); g.font = `bold ${12 * k | 0}px monospace`;
-      g.fillText("⚠ LOCKED ON — BREAK LOS", W / 2, y);
-      g.fillStyle = "#1c2430"; g.fillRect(W / 2 - 70 * k, y + 6 * k, 140 * k, 5 * k);
-      g.fillStyle = "#ff2b2b"; g.fillRect(W / 2 - 70 * k, y + 6 * k, 140 * k * frac, 5 * k);
-      y += 26 * k;
-    }
-    if (torps) {
-      g.fillStyle = hexA("#ff9a3c", 0.5 + 0.5 * Math.abs(Math.sin(s.t * 8)));
-      g.font = `bold ${11 * k | 0}px monospace`;
-      g.fillText("◈ " + torps + " TORPEDO" + (torps > 1 ? "ES" : "") + " INBOUND", W / 2, y);
-    }
-    g.textAlign = "left"; g.restore();
   },
 
   // After a clear (and after a claimed cache), the body re-arms. Each wave is
@@ -929,18 +524,8 @@ Object.assign(GAME, {
     for (let i = 0; i < n; i++) t.guardRecs.push({ frac: 1, alive: true });
     t.guardHpMult = (def.hpMult || 1) * (1 + wave * SITE_RESPAWN.hpStep);
     t.guardDmgMult = 1 + wave * SITE_RESPAWN.dmgStep;
-    if (t.emplacement) {
-      const fresh = this._makeEmplacement(t);
-      if (fresh) {
-        const m = 1 + wave * SITE_RESPAWN.hpStep;
-        fresh.hp.hullMax = Math.round(fresh.hp.hullMax * m);
-        fresh.hp.armorMax = Math.round(fresh.hp.armorMax * m);
-        fresh.hp.hull = fresh.hp.hullMax;
-        fresh.hp.armor = fresh.hp.armorMax;
-        fresh.destroyed = false;
-        t.emplacement = fresh;
-      }
-    }
+    if (t.view) { t.view.rest(); t.view = null; }
+    t.fight = this._makeFight(t); t.wonAt = null;
     if (t.streamed) {
       this._streamSiteGuardsOut(t);
       this._streamSiteGuardsIn(t);
@@ -953,7 +538,7 @@ Object.assign(GAME, {
   },
 
   // ---- SCAN a cleared heavy body → towable cache chest ----------------------
-  // Loop: kill the garrison (and emplacement), SCAN until the sector returns
+  // Loop: kill the garrison (and the turrets), SCAN until the sector returns
   // empty, then hold SCAN on the body. A crate pops that you tractor to a
   // station or outpost; deposit rolls derelict-grade salvage scaled by danger.
   _syncSiteGuardRecs(t) {
@@ -968,7 +553,7 @@ Object.assign(GAME, {
   siteGarrisonClear(t) {
     if (!t) return false;
     this._syncSiteGuardRecs(t);
-    if (t.emplacement && !t.emplacement.destroyed) return false;
+    if (this.siteStands(t)) return false;
     if (t.streamed && t._ships && t._ships.length)
       return t._ships.every(sh => !sh || sh.state === "DEAD" || (sh.hp && sh.hp.hull <= 0));
     return !(t.guardRecs || []).some(r => r.alive);
@@ -1229,143 +814,101 @@ Object.assign(GAME, {
       this._pushOutOfSite(site, foe, foe.r);
       check(this.dist(foe.x, foe.y, pcx, pcy) >= pr + foe.r - 0.5, "enemy must be pushed clear of a site piece");
 
-      // 8. base emplacements: RARE, and only on the two guarded themes. Most
-      //    guarded sites are just a garrison fleet — a fortified one is the exception.
+      // 8. armed sites: RARE, and only on the two guarded themes. Most guarded sites are just a garrison fleet
       this.init();
-      const se = this.state;
-      const laserSite = se.sites.find(t => t.type === "alien_derelict" && t.emplacement);
-      const missileSite = se.sites.find(t => t.type === "shipwreck" && t.emplacement);
-      check(laserSite && laserSite.emplacement.weapon === "laser", "some alien_derelict must mount a laser cannon");
-      check(missileSite && missileSite.emplacement.weapon === "missile", "some shipwreck must mount a missile battery");
-      check(!se.sites.some(t => t.type === "asteroid_cluster" && t.emplacement), "resource clusters must never be armed");
-      check(laserSite.emplacement.hp.hullMax > 0 && laserSite.emplacement.hp.armorMax > 0, "emplacement must have an armor+hull pool");
-
-      // rarity: a clear minority of eligible sites, and biased to dangerous space
-      const eligible = se.sites.filter(t => CONFIG.empThemeWeapon[t.type]);
-      const armed = se.sites.filter(t => t.emplacement);
-      const frac = armed.length / Math.max(1, eligible.length);
-      check(frac > 0.02 && frac < 0.45,
-        "fortified sites must stay a minority of eligible sites, got " +
-        (frac * 100).toFixed(0) + "% (" + armed.length + "/" + eligible.length + ")");
+      const se = this.state, eligible = se.sites.filter(t => CONFIG.empThemeWeapon[t.type]), armed = se.sites.filter(t => t.fight);
+      for (const ty of Object.keys(CONFIG.empThemeWeapon)) check(armed.some(t => t.type === ty), "some " + ty + " must be armed");
+      check(armed.length === 50 && armed.every(t => CONFIG.empThemeWeapon[t.type]), "the same 50 sites as ever must be armed, got " + armed.length);
       const mean = list => list.reduce((a, t) => a + (t.dangerLevel || 1), 0) / Math.max(1, list.length);
-      const dArmed = mean(armed), dPlain = mean(eligible.filter(t => !t.emplacement));
-      check(dArmed > dPlain + 0.5,
-        "fortification must skew to dangerous wedges (armed avg danger " +
-        dArmed.toFixed(2) + " vs plain " + dPlain.toFixed(2) + ")");
-      check(!armed.some(t => (t.dangerLevel || 1) <= 1), "danger-1 space must never fortify");
-
-      // clay art: valid key, both looks per weapon in play, and stable across inits
-      check(armed.every(t => /^emp_(laser|missile)_[ab]$/.test(t.emplacement.art)),
-        "every emplacement must carry a valid clay art key");
-      check(armed.every(t => t.emplacement.art.startsWith("emp_" + t.emplacement.weapon)),
-        "art key must match the platform's weapon type");
-      const looks = new Set(armed.map(t => t.emplacement.art));
-      check(looks.size === 4, "both looks of both weapons should appear across the map, got " + [...looks].sort().join(","));
-      const artSig = t => armed.slice(0, 8).map(x => x.id + ":" + x.emplacement.art).join("|");
-      const sigBefore = artSig();
-      this.init();
-      const armed2 = this.state.sites.filter(t => t.emplacement);
-      check(armed2.slice(0, 8).map(x => x.id + ":" + x.emplacement.art).join("|") === sigBefore,
-        "emplacement art must be deterministic across inits (hashed off the region)");
+      check(armed.length / eligible.length < 0.45, "armed sites must stay a minority");
+      check(mean(armed) > mean(eligible.filter(t => !t.fight)) + 0.5 && !armed.some(t => (t.dangerLevel || 1) <= 1), "arms must skew to dangerous wedges, danger 1 has none");
+      const looks = () => JSON.stringify(this.state.sites.filter(t => t.fight).map(t => [t.id, t.fight.plan]));
+      const lookBefore = looks(); this.init();
+      check(looks() === lookBefore, "an armed site must be the same after every start");
+      check(new Set(armed.map(t => JSON.stringify([t.fight.plan.bodies, t.fight.plan.parts]))).size > 40, "armed sites must differ from each other");
 
       // line of sight: a chunk on the line blocks; a clear lane doesn't
       const stub = { x: 0, y: 0, pieces: [{ dx: 300, dy: 0, w: 200, scatter: false }] };
-      se.obstacles = [];
+      this.state.obstacles = [];
       check(this._losBlocked(-100, 0, 500, 0, stub) === true, "a chunk on the sightline blocks LoS");
       check(this._losBlocked(-100, 0, -100, 900, stub) === false, "a clear lane is not blocked");
 
-      // charged laser: enters range with clear LoS → begins locking; break LoS → cancel;
-      // full charge → beam fires, drops shields to 0, chews armor, goes on cooldown
-      this.init();
-      const sl = this.state, lst = sl.sites.find(t => t.type === "alien_derelict" && t.emplacement), le = lst.emplacement;
-      sl.obstacles = []; sl.aliens = []; sl.atStation = false; sl.dead = false; sl.invuln = 0;
-      lst.pieces = lst.pieces.slice(0, 1); lst._avoidCircles = null;   // keep only the (skipped) centrepiece → clear LoS
-      sl.x = le.x + 400; sl.y = le.y; sl.vx = sl.vy = 0;
-      le.primaryCd = 0; le.locking = false; le.lockT = 0; le.beamT = 0;
-      this._updateEmplacements(lst, 1 / 60, 400);
-      check(le.locking === true, "laser must begin locking on a clear in-range shot");
-      lst.pieces.push({ dx: 200, dy: 0, w: 400, scatter: false }); lst._avoidCircles = null;   // block the line
-      this._updateEmplacements(lst, 1 / 60, 400);
-      check(le.locking === false, "breaking line of sight must cancel the lock");
-      lst.pieces = lst.pieces.slice(0, 1); lst._avoidCircles = null;
-      le.primaryCd = 0; le.locking = false; le.lockT = 0; le.torpedoCd = 9e9;
-      sl.hp.shield = sl.hp.shieldMax; sl.hp.armor = sl.hp.armorMax;
-      let beamed = false;
-      for (let k = 0; k < 220 && !beamed; k++) { this._updateEmplacements(lst, 1 / 60, 400); if (le.beamT > 0) beamed = true; }
-      check(beamed, "laser must fire a beam after the lock window");
-      check(sl.hp.shield === 0, "beam must drop shields to zero");
-      check(sl.hp.armor < sl.hp.armorMax, "beam must deal armor damage");
-      check(le.primaryCd > 0, "laser must go on cooldown after firing");
+      // A site with its garrison gone, and a way to put the ship in front of one of its parts with no rock between.
+      const step = n => { for (let i = 0; i < n; i++) this.updateSites(1 / 60); };
+      const meet = (want = () => true) => {
+        this.init(); const s = this.state, t = s.sites.find(t => t.fight && want(t.fight)); t.discovered = true; t.guardRecs.forEach(r => { r.alive = false; });
+        s.aliens = []; s.obstacles = []; s.loot = []; s.playerFleet = []; s.dead = s.atStation = s.docked = false; s.invuln = 0; s.fuel = s.fuelMax; s.cam.zoom = 0.6; ForgeCombat.clearLock();   // zoom: a turret out of the picture holds its fire
+        const front = q => { for (const r of [240, 300, 200, 180, 350]) for (let i = 0; i < 48; i++) { const a = i * TAU / 48, x = q.x + Math.cos(a) * r, y = q.y + Math.sin(a) * r; if (t.fight.block(x, y, q.x, q.y, [q.on]) === 1) { s.x = s.cam.x = x; s.y = s.cam.y = y; s.vx = s.vy = 0; return; } } throw new Error("no place in front of " + q.id); };
+        return { s, t, f: t.fight, front, aim: q => this.siteTarget(t, q) };
+      };
+      const gun = { base: "test", weapon: { type: "laser", dmgShield: 5, dmgArmor: 5, dmgHull: 5, range: 950, fuelPerShot: 10, fireRate_ms: 1 } }, slots = this.activeWeaponSlots;
+      const shoot = (m, w) => {   // one shot at m; answers the fuel it took
+        this.activeWeaponSlots = () => [{ slot: 0, item: w || gun }]; ForgeCombat.initCombat({ rng: () => 0.5 });
+        this.selectScanTarget(m.id, { quiet: true }); ForgeCombat.updateProjectiles(1);
+        const s = this.state, fuel = s.fuel; s.weaponCds = []; this.tryFireWeapon(1 / 60); this.activeWeaponSlots = slots; return fuel - s.fuel;
+      };
 
-      // missile barrage: a clear in-range shot launches a cone volley
-      this.init();
-      const sm = this.state, mst = sm.sites.find(t => t.type === "shipwreck" && t.emplacement), me = mst.emplacement;
-      sm.obstacles = []; sm.empShots = []; sm.dead = false; sm.atStation = false;
-      mst.pieces = mst.pieces.slice(0, 1); mst._avoidCircles = null;
-      sm.x = me.x + 400; sm.y = me.y; me.primaryCd = 0; me.torpedoCd = 9e9;
-      this._updateEmplacements(mst, 1 / 60, 400);
-      check(sm.empShots.length >= CONFIG.empMissileCount[0], "missile barrage must launch a volley");
-      check(sm.empShots.every(m => m.siteId === mst.id && m.dmg > 0), "each missile is tagged + damaging");
+      // the turrets hurt the ship that they see, and not the one that is out of range
+      { const big = q => q.turret && q.kind !== "flak", { s, t, f, front } = meet(f => f.parts.some(big)), q = f.parts.find(big), full = s.hp.shield + s.hp.armor + s.hp.hull; front(q); const x = s.x, y = s.y;
+        for (let i = 0; i < 60 * 12; i++) { s.x = x; s.y = y; step(1); }
+        check(s.hp.shield + s.hp.armor + s.hp.hull < full - 150, "a turret must hurt a ship that hangs in front of it");
+        s.x = t.x + 1500; f.missiles.length = 0; const left = s.hp.shield; step(300); check(s.hp.shield === left, "no turret may hit a ship 1500 off"); }
+      // shield and rock hold the guns back before a shot is spent; without them the shot goes through the fight
+      { const { s, f, front, aim } = meet(f => f.links.some(l => l.does === "shield")), to = f.links.find(l => l.does === "shield").to; step(1); front(to); step(1);
+        check(to.guarded === "shield" && shoot(aim(to)) === 0 && to.armour === to.armourMax, "a shielded part must hold: no shot, no fuel, no damage");
+        for (const m of f.links) if (m.to === to && m.does === "shield") f.hurt(m.from.id, 1e6); step(1);
+        check(!to.guarded && shoot(aim(to)) > 0 && to.armour < to.armourMax, "with its generators down the same part must take the shot");
+        const b = f.bodies.find(b => b !== f.bodies[to.on]), a = Math.atan2(b.y - to.y, b.x - to.x), r = Math.hypot(b.y - to.y, b.x - to.x) + b.r + 40; s.x = to.x + Math.cos(a) * r; s.y = to.y + Math.sin(a) * r;
+        check(aim(to).stop(s.x, s.y) === "ROCK IN THE WAY" && !this.siteShotClear(aim(to)), "rock between must stop the guns"); }
+      // a missile of the site is a target like any other
+      { const { s, t, f, aim } = meet(), q = f.parts.find(q => q.turret); s.x = t.x; s.y = t.y + 900; step(1); f.missiles.push({ id: "missileT", kind: "missile", by: q, x: t.x, y: t.y + 700, a: 0, v: 1, t: 0, r: 13, hp: SITE_FIGHT.missile.hp, off: true, dmg: 1 });
+        const m = aim(f.missiles[0]); check(this.findCombatTarget(m.id) === m, "a missile must be lockable"); ForgeCombat.applyDamage(m, 99, 99, 99); check(!f.missiles.length && !this.findCombatTarget(m.id), "a missile must be shot down");
+        f.missiles.push({ id: "missileU", kind: "missile", by: q, x: s.x, y: s.y - 60, a: 0, v: 1, t: 0, r: 13, hp: SITE_FIGHT.missile.hp, off: true, dmg: 1 }); s.skillShots = []; this.inboundWarhead(300).drop(); check(!f.missiles.length, "point defence must take a missile of the site");
+        const e = aim(q), was = q.armour; if (!q.guarded) { e.hp.armor -= 50; check(q.armour === was - 50, "an armour vampire must drink from the part"); } }
 
-      // torpedo drone: launches, homes toward the player, dies on terrain, is shootable
-      this.init();
-      const st = this.state, tst = st.sites.find(t => t.type === "alien_derelict" && t.emplacement), te = tst.emplacement;
-      st.obstacles = []; st.empTorpedoes = []; st.dead = false; st.atStation = false; st.invuln = 0;
-      st.x = te.x + 400; st.y = te.y; te.torpedoCd = 0;
-      this._updateEmplacements(tst, 1 / 60, 400);
-      check(st.empTorpedoes.length === 1, "emplacement must launch a homing torpedo");
-      const tp = st.empTorpedoes[0];
-      const angDiff = (a, b) => { let dd = (a - b) % TAU; if (dd > Math.PI) dd -= TAU; if (dd < -Math.PI) dd += TAU; return Math.abs(dd); };
-      st.x = te.x; st.y = te.y + 500;   // player now off to the side
-      const d1 = angDiff(tp.angle, Math.atan2(st.y - tp.y, st.x - tp.x));
-      this._updateEmpProjectiles(1 / 60);
-      const d2 = angDiff(tp.angle, Math.atan2(st.y - tp.y, st.x - tp.x));
-      check(d2 <= d1 + 1e-6, "torpedo must turn toward the player each frame");
-      // destroyed on contact with a heavy body
-      st.sites = []; st.obstacles = [{ x: 0, y: 0, r: 300 }]; st.dead = true;
-      st.empTorpedoes = [{ kind: "torpedo", id: "tpTerr", siteId: "none", x: 0, y: 0, ox: -9e9, oy: 0, arm2: 1, armed: true,
-        angle: 0, vx: 0, vy: 0, dmg: 10, r: 14, life: 5000, hp: { shield: 0, armor: 0, hull: 14, hullMax: 14, res: {} } }];
-      this._updateEmpProjectiles(1 / 60);
-      check(st.empTorpedoes.length === 0, "a torpedo must be destroyed by a heavy body");
-      // shot down (hull to 0)
-      st.sites = []; st.obstacles = [];
-      st.empTorpedoes = [{ kind: "torpedo", id: "tpShot", siteId: "none", x: 9e9, y: 0, ox: 9e9, oy: 0, arm2: 1, armed: true,
-        angle: 0, vx: 0, vy: 0, dmg: 10, r: 14, life: 5000, hp: { shield: 0, armor: 0, hull: 0, hullMax: 14, res: {} } }];
-      this._updateEmpProjectiles(1 / 60);
-      check(st.empTorpedoes.length === 0, "a torpedo shot to 0 hull is destroyed");
-
-      // destruction pays out (bounty + drops)
-      this.init();
-      const sd = this.state, dst = sd.sites.find(t => t.emplacement), de = dst.emplacement;
-      sd.loot = []; de.hp.hull = 0;
-      this._destroyEmplacement(de);
-      check(de.destroyed === true, "emplacement must flip to destroyed at 0 hull");
-      check(sd.loot.length > 0, "destroying an emplacement must drop loot/credits");
-      check(this.emplacementById(de.id) === null, "a destroyed emplacement is no longer a combat target");
-
-      // the last hit may come from anything: the turret dies the same way, once, with its reward
-      const warhead = kind => (s, e) => { s.skillShots = [{ kind, x: e.x, y: e.y, target: e, targetId: e.id, dmgShield: 1e6, dmgArmor: 1e6, dmgHull: 1e6, aoe: 280 }]; };
+      // the last hit may come from anything: the part dies the same way, and the site falls once, with its reward
+      const warhead = kind => (s, e) => { s.skillShots = [{ kind, x: e.flat.x, y: e.flat.y, target: e.flat, targetId: e.id, dmgShield: 1e6, dmgArmor: 1e6, dmgHull: 1e6, aoe: 280 }]; };
       const last = {
-        gun: (s, e) => { ForgeCombat.initCombat({ rng: () => 0.1 }); this.fireAtEmplacement(e, { weapon: { type: "laser", dmgShield: 1e6, dmgArmor: 1e6, dmgHull: 1e6 } }); },
-        "late missile": (s, e) => { ForgeCombat.applyDamage({ hp: e.hp }, 1e6, 1e6, 1e6); },
+        gun: (s, e) => { shoot(e, { base: "test", weapon: { ...gun.weapon, dmgArmor: 1e6, dmgHull: 1e6 } }); },
+        "late missile": (s, e) => { ForgeCombat.applyDamage(e.flat, 1e6, 1e6, 1e6); },
         torpedo: warhead("heavy_torpedo"), "cluster bomb": warhead("cluster_bomb"),
         drone: (s, e) => {
-const q = DRONES.tiers[0];
-          s.playerFleet.push({ id: 1, tier: 0, role: "escort", state: "follow", x: e.x + 60, y: e.y, vx: 0, vy: 0, wcd: 0, hp: q.maxHp, maxHp: q.maxHp, shield: q.maxShield, maxShield: q.maxShield,
+          const q = DRONES.tiers[0];
+          s.playerFleet.push({ id: 1, tier: 0, role: "escort", state: "follow", x: s.x, y: s.y, vx: 0, vy: 0, wcd: 0, hp: q.maxHp, maxHp: q.maxHp, shield: q.maxShield, maxShield: q.maxShield,
             fuel: q.maxFuel, maxFuel: q.maxFuel, loadout: [{ type: "weapon", dmg: 1e7, fireRate: 1 }] });
           s.scanActiveId = e.id;
         },
       };
       for (const by in last) {
-        this.init();
-        const s = this.state, t = s.sites.find(t => t.emplacement), e = t.emplacement;
-        s.x = e.x + 200; s.y = e.y; s.loot = []; s.playerFleet = []; s.obstacles = []; t.guardRecs.forEach(r => { r.alive = false; }); s.aliens = [];
-        last[by](s, e); this.updateFleet(1 / 60); this.updateSkillShots(1 / 60); this.updateSites(1 / 60);
-        check(e.destroyed && e.hp.hull === 0, by + ": the turret must be destroyed");
+        const { s, t, f, front, aim } = meet(); step(1);
+        for (const q of f.parts) if (!q.turret) f.hurt(q.id, 1e6); const turrets = f.parts.filter(q => q.turret), end = turrets.pop(); for (const q of turrets) f.hurt(q.id, 1e6); front(end); step(1);
+        last[by](s, aim(end)); this.updateFleet(1 / 60); this.updateSkillShots(1 / 60);
+        check(end.dead, by + ": the last turret must fall"); check(!this.siteGarrisonClear(t), by + ": not cleared while it still blows up");
+        s.x = t.x + 3000; step(60 * 12);
+        check(f.phase === "cleared" && this.siteGarrisonClear(t), by + ": the cache must open");
         check(s.loot.filter(L => L.credits === Math.round(600 * dangerLootMult(t.dangerLevel).credits)).length === 1 && s.loot.filter(L => L.item).length >= 2, by + ": its reward, once");
-        check(this.siteGarrisonClear(t), by + ": the cache must open");
       }
       ForgeCombat.initCombat();
+
+      // out of the ring and back: broken parts, damage and dead guards stay; the guards follow for a while, fly home and fight on
+      { this.init(); const s = this.state, t = s.sites.find(t => t.fight && t.fight.parts.filter(q => q.turret).length > 1), f = t.fight; s.obstacles = []; s.atStation = s.docked = false; s.invuln = 1e9; s.x = t.x; s.y = t.y + t.r + 300; step(2);
+        const [p, q] = f.parts.filter(q => !q.guarded); f.hurt(p.id, 1e6); if (q) f.hurt(q.id, 100);
+        check(t.provoked && t._ships.length > 0 && t._ships.every(a => a.state !== "IDLE"), "the garrison must wake up");
+        const lost = t._ships[1]; lost.hp.hull = 0; s.aliens.splice(s.aliens.indexOf(lost), 1); lost.state = "DEAD"; const live = t._ships.filter(a => a !== lost);
+        s.x = t.x + CONFIG.home.site.limit - 100; s.y = t.y; step(2); const worn = JSON.stringify(f.saved().hurt); check(t.provoked && live.every(a => a.state !== "IDLE"), "guards must follow well past the ring");
+        live.forEach(a => { a.x = t.x + 2000; a.hp.hull *= 0.6; }); s.x = t.x + CONFIG.home.site.limit + 1500; s.buffs = {}; for (let i = 0; i < 60 * 60; i++) { this.updateAliens(1 / 60); step(1); }
+        check(!t.provoked && live.every(a => a.state === "IDLE" && this.dist(a.x, a.y, a.home.x, a.home.y) < CONFIG.homePost), "further off they must go home and stay calm");
+        check(p.dead && JSON.stringify(f.saved().hurt) === worn, "the fight must not start over"); s.x = t.x; s.y = t.y + t.r + 300; step(2); check(t.provoked && live.every(a => a.state !== "IDLE"), "coming back must go on with the same fight");
+        s.x = t.x + 9000; step(1); const blob = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); this.applySaveData(blob); check(this.siteById(t.id).guardRecs.filter(r => r.alive).length === live.length, "a guard that was drawn out and killed must stay dead"); }
+
+      // the camera eases out at a fight, only there, and a tap still hits what is under it
+      { const { s, t } = meet(); s.x = t.x + 4000; step(1); const far = this.siteEye(); s.x = s.cam.x = t.x; s.y = s.cam.y = t.y + 300; step(1); const near = this.siteEye(), fit = Math.min(1, CONFIG.W / SITE_EYE.wide, CONFIG.H / CONFIG.pitch / SITE_EYE.tall);
+        check(!far && near && Math.abs(near.zoom - fit) < 1e-6, "the camera must ease out at an armed site and nowhere else");
+        const z = s.cam.zoom; s.cam.zoom = fit; const q = t.fight.targets()[0], p = this.S(q.x, q.y), hit = this.resolveTap(p.x, p.y), aim = this.findCombatTarget(ForgeCombat.getLock().targetId); s.cam.zoom = z; check(hit === "lock" && aim && aim.site === t, "a tap on a part must lock it at that zoom, got " + hit); }
+
+      // a CLEAR job waits for the turrets too; one taken before 1.1 does not
+      { const { s, t } = meet(); s.x = t.x + 3000; s.y = t.y; step(1); const job = { siteId: t.id, regionId: t.regionId, turrets: true }; check(this._questDefendersLeft(job) > 0 && this._questDefendersLeft({ ...job, turrets: false }) === 0, "clear must count the turrets, for new jobs");
+        for (let k = 0; k < 3; k++) for (const q of t.fight.parts) t.fight.hurt(q.id, 1e6); step(60 * 12); check(this._questDefendersLeft(job) === 0, "the job must end with the last turret"); }
 
       // every quest point of every site can be reached: flood the free space from outside the site
       this.init();
@@ -1385,21 +928,19 @@ const q = DRONES.tiers[0];
       }
       check(this.state.sites.length > 300 && !shut.length, "quest points out of reach: " + shut.join());
 
-      // a save of a build that left a turret at 0 hull standing loads it as destroyed
-      this.init();
-      const stuck = this.state.sites.find(t => t.emplacement), old = JSON.parse(JSON.stringify(this.serializeGame()));
-      Object.assign(old.sites.find(r => r.id === stuck.id).emp, { destroyed: false, armor: 0, hull: 0 });
-      this.init(); this.applySaveData(old);
-      check(this.siteById(stuck.id).emplacement.destroyed, "a turret saved at 0 hull must load as destroyed");
-
-      // save round-trip: emplacement wear + fate persist
-      this.init();
-      const sv = this.state, vst = sv.sites.find(t => t.emplacement), ve = vst.emplacement;
-      ve.hp.hull = ve.hp.hullMax * 0.5; ve.hp.armor = 0;
-      const blob = JSON.parse(JSON.stringify(this.serializeGame()));
-      this.init(); this.applySaveData(blob);
-      const rest = this.siteById(vst.id).emplacement;
-      check(Math.abs(rest.hp.hull - ve.hp.hullMax * 0.5) < 1 && rest.hp.armor === 0, "emplacement damage must survive a save round-trip");
+      // saves of builds with one flat turret: down (0 hull too), or its cache found, is a cleared site; a damaged one stands whole
+      for (const [emp, more, over] of [[{ destroyed: false, armor: 0, hull: 0 }, {}, true], [{ destroyed: true, armor: 0, hull: 0 }, {}, true], [{ destroyed: false, armor: 0, hull: 90 }, {}, false], [{ destroyed: false, armor: 40, hull: 90 }, { lootScanned: true, chestClaimed: true }, true]]) {
+        this.init();
+        const t = this.state.sites.find(t => t.fight), old = JSON.parse(JSON.stringify(this.serializeGame()));
+        Object.assign(old.sites.find(r => r.id === t.id), { emp }, more);
+        this.init(); this.applySaveData(old); const now = this.siteById(t.id);
+        check(this.siteStands(now) === !over && (over || !Object.keys(now.fight.saved().hurt).length), "an old turret record must load right: " + JSON.stringify([emp, more]));
+      }
+      // round trip: broken parts and damage by part, dead guards and the guards of a later wave
+      { this.init(); let t = this.state.sites.find(t => t.fight && t.fight.parts.filter(q => !q.guarded).length > 1); this._respawnSiteDefense(t);
+        const f = t.fight, [a, b] = f.parts.filter(q => !q.guarded); f.hurt(a.id, 1e6); f.hurt(b.id, b.armourMax + 7); t.guardRecs[0].alive = false; const was = JSON.stringify([f.saved(), t.guardRecs]);
+        const blob = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); this.applySaveData(blob); t = this.siteById(t.id);
+        const now = JSON.stringify([t.fight.saved(), t.guardRecs]); check(now === was, "the state of a fight must survive a save: " + was + " / " + now); }
 
       // 9. flank avoidance: with thruster+glide banking, deflection builds over
       //    a short burn — compare lateral drift with vs without an avoid chunk.
@@ -1464,7 +1005,7 @@ const q = DRONES.tiers[0];
       chs.aliens = [];
       if (chs.scanList) chs.scanList = chs.scanList.filter(c => c.id !== gShip.id);
       ast.guardRecs.forEach(r => { r.alive = false; r.frac = 0; });
-      if (ast.emplacement) ast.emplacement.destroyed = true;
+      ast.fight = null;
       const dummy = { id: "dummy_host", state: "COMBAT", hp: { hull: 10 }, x: ast.x, y: ast.y };
       chs.aliens = [dummy];
       this.trySiteScan();
@@ -1517,7 +1058,7 @@ const q = DRONES.tiers[0];
       const n0g = rsite.guardRecs.length;
       rsite.discovered = true;
       rsite.guardRecs.forEach(r => { r.alive = false; r.frac = 0; });
-      if (rsite.emplacement) rsite.emplacement.destroyed = true;
+      rsite.fight = null;
       rsite.lootScanned = true; rsite.chestClaimed = true;
       rsite.respawnIn = 0.01;
       this._tickSiteRespawn(rsite, 0.02);

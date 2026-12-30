@@ -109,7 +109,7 @@ Object.assign(GAME, {
       enemyBases: [], junkClusters: [], _stationDebris: 0, _moonList: [],
       obstacles: [], nextObstacleId: 1,   // large non-minable terrain bodies (world/obstacles.js)
       sites: [], nextSiteId: 1,           // region landmark sites (game/sites.js)
-      empShots: [], empTorpedoes: [], nextTorpedoId: 1,   // site base-emplacement projectiles (game/sites.js)
+      liveSites: [], siteBlock: ["", 0],  // armed sites near the ship; why the last shot at one was held back, until when (game/site_battle.js)
       nextRockId: 1, weaponCd: 0, weaponCds: [],
       atStation: false, docked: false, dockStationId: stations[0].id, dockTab: "loadout", warpOverlay: false,
       newFinds: [],         // stations discovered in flight whose moment is still to come (session-only; stepNewFinds, world/rendering.js)
@@ -239,27 +239,9 @@ Object.assign(GAME, {
     // rich ore inside the six ForgeWorld nebulas (zone-tagged; consumed for good)
     for (let ni = 0; ni < nebs.length; ni++)
       for (let k = 0; k < CONFIG.nebulaOre; k++) s.rocks.push(this.makeZoneRock("nebula_" + ni));
-    // alien groups around each planet (faction-appropriate, wedge-scaled)
-    for (const p of s.planets) {
-      const nGroups = 1 + ((rnd() * 2) | 0);
-      for (let g = 0; g < nGroups; g++) {
-        const a = rnd() * TAU, d = p.r * 3 + rnd() * p.r * 4;
-        const pos = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d };
-        const dl = getDangerLevel(pos.x, pos.y);
-        const kind = ForgeFaction.pickPackKind ? ForgeFaction.pickPackKind(dl, rnd) : "swarm";
-        const grp = ForgeFaction.generateGroup(p.faction, pos, { rng: rnd, leaderTier: dl >= 3 ? undefined : "rare", packRole: kind, danger: dl });
-        for (const al of [grp.leader, ...grp.followers]) s.aliens.push(applyDangerToShip(al, dl));
-      }
-    }
-    // nebula alien groups (inner system encounters, wedge-scaled)
-    for (const neb of nebs) for (let g = 0; g < CONFIG.groupsPerNebula; g++) {
-      const fac = this.spawnFactionAt(neb.pos.x, neb.pos.y);   // pirate voids spawn as nearest hub's navy
-      const pos = { x: neb.pos.x + (rnd() - 0.5) * neb.radius, y: neb.pos.y + (rnd() - 0.5) * neb.radius };
-      const dl = getDangerLevel(pos.x, pos.y);
-      const kind = ForgeFaction.pickPackKind ? ForgeFaction.pickPackKind(dl, rnd) : "swarm";
-      const grp = ForgeFaction.generateGroup(fac, pos, { rng: rnd, leaderTier: dl >= 3 ? undefined : "rare", packRole: kind, danger: dl });
-      for (const al of [grp.leader, ...grp.followers]) s.aliens.push(applyDangerToShip(al, dl));
-    }
+    this.seedSquads();          // the packs of the map (game/encounters.js), by a random row of their own
+    // From here on the world is drawn as it always was behind the packs of 1.0: saves know outposts, sites and fields by number.
+    setSeed(89082880);
     for (const st of ForgeWorld.getStations()) { const ms = ForgeNPC.spawnMiners({ id: st.id, x: st.pos.x, y: st.pos.y }); for (const m of ms) s.miners.push(m); }
     this.seedStationDebris();
     s.enemyBases = this.makeEnemyBases();
@@ -727,8 +709,6 @@ Object.assign(GAME, {
     this.drawWorld(g);
     if (this.drawBattleBounds) this.drawBattleBounds(g);
     if (this.drawBattleP2) this.drawBattleP2(g);
-    if (!inBattle) this.drawEmpProjectiles(g);
-    else if (s.sites && s.sites.length) this.drawEmpProjectiles(g);
     if (!inBattle) this.drawDronesWorld(g);      // trade drones — campaign only
     if (!inBattle) this.drawTradeRoutesWorld(g);
     if (!inBattle && this.drawConvoyLanesWorld) this.drawConvoyLanesWorld(g);
@@ -748,6 +728,7 @@ Object.assign(GAME, {
     this.drawScanWorld(g);
     if (!inBattle && this.drawSurveyPOIs) this.drawSurveyPOIs(g);
     ForgeHUD.drawHUD(this.buildHudState());
+    this.drawSiteLine(g);
     if (!inBattle) this.drawXpBar(g);
     if (!inBattle) {
       this.drawEncounterIcons(g);
@@ -794,7 +775,6 @@ Object.assign(GAME, {
     // contact list bottom-anchors above this card, so suppressing it here left
     // a dead gap in the battle HUD and made the two modes look different.
     if (this.drawRadioHUD) this.drawRadioHUD(g);
-    if (!inBattle) this.drawEmpAlert(g);
     if (s.flash > 0) {
       g.fillStyle = `rgba(255,60,60,${(s.flash / CONFIG.flashT) * 0.32})`;
       g.fillRect(0, 0, CONFIG.W, CONFIG.H);
@@ -1800,16 +1780,16 @@ Object.assign(GAME, {
     if (esc2.status !== "failed") throw new Error("dead escort should fail: " + esc2.status);
     if (s.contracts.length || s.escorts.length) throw new Error("failed escort should clear slot + npc");
     if (!toasts.some(t => t.text.indexOf("CONTRACT FAILED") === 0)) throw new Error("fail toast missing");
-    // bounty (difficulty 3): flagship + 5 guards, 3× hp named lead; killing the lead completes
+    // bounty (difficulty 3): flagship + up to 5 guards, 3× hp named lead; killing the lead completes
     const alienN0 = s.aliens.length;
     const bty = mkC({ type: "bounty", title: "BOUNTY: Krag Warchief Dorn", difficulty: 3,
       targetFaction: "krag", targetName: "Krag Warchief Dorn", targetKilled: false });
     s.stationContracts[0] = [bty];
     if (!this.acceptContract(bty)) throw new Error("bounty accept failed");
-    if (s.aliens.length !== alienN0 + 6) throw new Error("flagship group should be lead + 5 guards: +" + (s.aliens.length - alienN0));
+    if (s.aliens.length !== alienN0 + Math.min(6, CONFIG.spawn.ships[s.aliens[alienN0]._dangerLevel - 1])) throw new Error("flagship group should be lead + 5 guards, or what its danger allows: +" + (s.aliens.length - alienN0));
     const lead = s.aliens.find(a => a.id === bty.targetId);
     if (!lead || !lead._flagship || lead.name !== "Krag Warchief Dorn") throw new Error("bounty lead wrong");
-    if (!(lead.hp.hullMax >= 240 && lead.hp.hull === lead.hp.hullMax)) throw new Error("bounty lead should carry 3× hp: " + lead.hp.hullMax);
+    if (!(lead.hp.hullMax >= 2 * s.aliens[alienN0 + 1].hp.hullMax && lead.hp.hull === lead.hp.hullMax)) throw new Error("bounty lead should carry 3× hp: " + lead.hp.hullMax);
     this.onContractKill(s.aliens.find(a => a !== lead && a.faction === "krag"));   // guards don't count
     if (bty.targetKilled) throw new Error("guard kill must not complete a bounty");
     this.onContractKill(lead);

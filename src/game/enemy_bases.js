@@ -58,7 +58,7 @@ Object.assign(GAME, {
               res: { shield: 0, armor: 0, hull: 0 }, _sinceHit: 99 },
         maxHp: hp,
         spawnCooldown: CONFIG.enemyBaseSpawnMin + rnd() * (CONFIG.enemyBaseSpawnMax - CONFIG.enemyBaseSpawnMin),
-        spawnTimer: 0, destroyed: false,
+        spawnTimer: 0, destroyed: false, _ships: [], lost: [],   // lost: when each of its ships fell, clock()
       });
       bases[bases.length - 1].spawnTimer = bases[bases.length - 1].spawnCooldown;
     }
@@ -168,14 +168,8 @@ Object.assign(GAME, {
     if (civ) return this.wrapTrader(civ);
     return s.enemyBases.find(b => b.id === id && !b.destroyed)
         || (s.outposts || []).find(o => o.id === id && o.owner !== "player")
-        || this.emplacementById(id)                                   // site base emplacement (game/sites.js)
-        || (s.empTorpedoes || []).find(tp => tp.id === id)            // shootable inbound torpedo
+        || this.siteTargetById(id)                                    // part or missile of an armed site (game/site_battle.js)
         || s.rocks.find(r => r.active && r.id === id) || null;
-  },
-  baseAlienCount(baseId) {
-    let n = 0;
-    for (const a of this.state.aliens) if (a._baseId === baseId && a.state !== "DEAD") n++;
-    return n;
   },
   spawnBasePatrol(b) {   // 1 elite leader + 2 normals, tagged to the base
     const s = this.state;
@@ -183,9 +177,10 @@ Object.assign(GAME, {
     const dl = getDangerLevel(b.x, b.y);   // patrol strength follows local SEC
     const grp = ForgeFaction.generateGroup(b.faction, pos,
       { rng: rnd, leaderTier: "elite", followerCount: 2, packRole: "escort", danger: dl });
-    grp.leader._baseId = b.id;
-    s.aliens.push(applyDangerToShip(grp.leader, dl));
-    for (const f of grp.followers.slice(0, 2)) { f._baseId = b.id; s.aliens.push(applyDangerToShip(f, dl)); }
+    for (const a of [grp.leader, ...grp.followers]) {
+      a._baseId = b.id; a.home = { kind: "base", x: a.x, y: a.y };
+      b._ships.push(a); s.aliens.push(applyDangerToShip(a, dl));
+    }
     return grp;
   },
   updateEnemyBases(dt) {
@@ -193,10 +188,13 @@ Object.assign(GAME, {
     for (const b of s.enemyBases) {
       if (b.destroyed) continue;
       if (b.hp.hull <= 0) { this.onEnemyBaseDestroyed(b); continue; }
+      const now = this.clock();
+      b._ships = b._ships.filter(a => { if (a.state !== "DEAD" && a.hp.hull > 0) return true; b.lost.push(now); return false; });
+      b.lost = b.lost.filter(t => now - t < CONFIG.home.base.dead);
       b.spawnTimer -= dt;
       if (b.spawnTimer <= 0) {
         b.spawnTimer = b.spawnCooldown;
-        if (this.baseAlienCount(b.id) < CONFIG.enemyBasePatrolCap) this.spawnBasePatrol(b);
+        if (b._ships.length + b.lost.length <= CONFIG.enemyBasePatrolCap - 3) this.spawnBasePatrol(b);   // a lost ship is not replaced at once
       }
     }
   },

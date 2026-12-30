@@ -1152,6 +1152,7 @@ Object.assign(GAME, {
     if (t) n += t.streamed
       ? t._ships.filter(sh => sh.hp.hull > 0 && sh.state !== "DEAD").length
       : t.guardRecs.filter(r => r.alive).length;
+    if (t && q.turrets && this.siteStands(t)) n += Math.max(1, t.fight.parts.filter(p => p.turret && !p.dead).length);
     const recs = q.boosts && q.boosts[q.regionId];
     if (recs) n += (q._bShips && q._bShips[q.regionId])
       ? q._bShips[q.regionId].filter(sh => sh.hp.hull > 0 && sh.state !== "DEAD").length
@@ -1379,6 +1380,7 @@ Object.assign(GAME, {
     const board = s.stationQuests[q.stationId];
     if (board) { const i = board.indexOf(q); if (i >= 0) board.splice(i, 1); }
     q.status = "held";
+    q.turrets = true;   // clear means the turrets too; jobs taken before 1.1 count the guards only
     s.quests.push(q);
     // MAIN always tracks; others auto-track only if nothing is tracked
     if (gate.provider === "main" || s.activeQuestId == null) this.setActiveQuest(q.id);
@@ -1921,7 +1923,7 @@ Object.assign(GAME, {
       outpostId: q.outpostId || null,
       scanT: +q.scanT || 0, collected: !!q.collected,
       holdT: +q.holdT || 0, holdR: q.holdR != null ? q.holdR : null,
-      holdDur: q.holdDur != null ? q.holdDur : null, needClear: !!q.needClear,
+      holdDur: q.holdDur != null ? q.holdDur : null, needClear: !!q.needClear, turrets: !!q.turrets,
       need: q.need != null ? q.need : null, have: +q.have || 0, base: +q.base || 0,
       // special_scout / special_end
       phase: q.phase || null,
@@ -2561,6 +2563,7 @@ Object.assign(GAME, {
         const site = this.siteById(qm.siteId);
         site.streamed = false; site._ships = [];
         site.guardRecs.forEach(r => { r.alive = false; r.frac = 0; });   // outer sentinels down
+        site.fight = this._makeFight(site, { cleared: true });           // and its turrets, if it has any
         const relic = qm.nodes.find(n => n.action === "collect");
         const hold = qm.nodes.find(n => n.action === "hold");
         const rp = this._questNodePos(qm, relic); s2.x = rp.x; s2.y = rp.y; s2.vx = s2.vy = 0;

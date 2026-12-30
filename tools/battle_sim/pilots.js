@@ -2,6 +2,8 @@
 //   none     guns on, no other module            all      every module on, tapped again whenever it is ready
 //   managed  each module when it does the most   flee     flies home from the first moment as on a phone: a tap at the edge of the screen, then the next
 //                                                stick    the same with the course held by hand
+//   careful  managed, and from under half of armour and hull or a quarter of the tank on as flee
+//   raid     a whole sector (sectors.js): the places of the plan in turn, each fight as managed; home to the berth when fuel or hull run low, then back
 const PILOTS = (() => {
   const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), sum = hp => hp.shield + hp.armor + hp.hull;
   // When a module earns its fuel. c: what the pilot sees (look()).
@@ -29,8 +31,8 @@ const PILOTS = (() => {
     const c = { s, hp: s.hp, foes: live, awake, gap: l => s.hp[l + 'Max'] - s.hp[l], fast: a => Math.hypot(a.vx || 0, a.vy || 0) };
     c.firing = awake.filter(a => a.state === 'COMBAT' && a.weapon && near(a, s) < a.weapon.weapon.range).length; c.hot = c.firing > 0 || s.hp._sinceHit < 4;
     // Will the ship outlast them? The rates of the fight so far; under k times the time it takes, it needs help.
-    const mine = sum(s.hp), theirs = live.reduce((v, a) => v + sum(a.hp), 0), took = run.taken[0] + run.taken[1] + run.taken[2], dealt = Math.max(1, run.foePool - theirs);
-    c.need = k => run.t > 5 && mine / (took || 1) < k * theirs / dealt;
+    const mark = run.mark || { t: 0, took: 0, dealt: 0 }, mine = sum(s.hp), theirs = live.reduce((v, a) => v + sum(a.hp), 0); c.took = run.taken[0] + run.taken[1] + run.taken[2]; c.dealt = run.foePool - theirs;
+    const took = c.took - mark.took, dealt = Math.max(1, c.dealt - mark.dealt); c.need = k => run.t - mark.t > 5 && mine / (took || 1) < k * theirs / dealt;
     c.inbound = (s.skillShots || []).some(p => p.hostile && near(p, s) < 420) || (s.empShots || []).some(p => near(p, s) < 420) || (s.empTorpedoes || []).some(p => near(p, s) < 500);
     return c;
   }
@@ -47,19 +49,41 @@ const PILOTS = (() => {
   const thrust = (s, x, y) => { const d = Math.hypot(x - s.x, y - s.y) || 1; input.ax = (x - s.x) / d; input.ay = (y - s.y) / d; };
 
   function make(kind, run) {
-    let wait = 0, go = null; const manage = kind === 'managed', away = kind === 'flee' || kind === 'stick';
+    let wait = 0, go = null; const raid = kind === 'raid' && raider(run), manage = kind === 'managed' || kind === 'careful' || !!raid; let away = kind === 'flee' || kind === 'stick';
     return dt => {
-      const s = GAME.state; wait -= dt; if (away) { if (kind === 'stick') thrust(s, run.home.x, run.home.y); else { s.tapFly = true; if (wait <= 0 && !(s.tapFlyDest && near(s.tapFlyDest, s) > 200)) tap(s, run.home.x, run.home.y); } if (wait <= 0) { wait = 0.3; getAway(run); } return; } if (go) { if (near(go, s) > go.r) thrust(s, go.x, go.y); }
+      const s = GAME.state; wait -= dt; if (raid && raid(dt)) return;
+      if (kind === 'careful' && !away && (s.fuel < s.fuelMax * 0.25 || s.hp.armor + s.hp.hull < 0.5 * (s.hp.armorMax + s.hp.hullMax))) { away = run.flee = true; for (const k of slots()) if (k.active) GAME.toggleSkill(k.i); }
+      if (away) { if (kind === 'stick') thrust(s, run.home.x, run.home.y); else { s.tapFly = true; if (wait <= 0 && !(s.tapFlyDest && near(s.tapFlyDest, s) > 200)) tap(s, run.home.x, run.home.y); } if (wait <= 0) { wait = 0.3; getAway(run); } return; } if (go) { if (near(go, s) > go.r) thrust(s, go.x, go.y); }
       if (wait > 0) return; wait = 0.3; go = null;
       const c = look(run), t = c.tgt = pick(run, c), all = slots(), guns = all.filter(k => k.item.weapon), reach = Math.min(...guns.map(k => k.item.weapon.range), s.derived.scanRange);
       c.goal = t ? near(t, s) - reach : 0; c.locked = !!t && ForgeCombat.isLocked(); c.inReach = c.locked && c.goal < 0; c.away = !!t && t.vx * (t.x - s.x) + t.vy * (t.y - s.y) > 60 * near(t, s);
       if (t && near(t, s) > reach * 0.8) go = { x: t.x + (t.vx || 0) * 0.5, y: t.y + (t.vy || 0) * 0.5, r: reach * 0.6 };
+      if (raid) go = raid.go(c, go);
       for (const g of guns) set(run, g, !manage || !t || useful(g, guns, t, s));
       if (kind === 'none') return;
       for (const k of all) { const sk = k.item.skill; if (!sk) continue; if (kind === 'all') { set(run, k, true); continue; }
         const f = WHEN[sk.skill_fn], ready = k.cooldownRemaining <= 0, spare = s.fuel > s.fuelMax * 0.12; if (!f) continue;
         if (sk.once) { if (ready && spare && !k.active && f(c, sk)) set(run, k, true); else if (k.active && !f(c, sk)) set(run, k, false); } else set(run, k, spare && !!f(c, sk)); }
     };
+  }
+  // The raid. Returns true while it flies by itself (home, at the berth); raid.go: where to be in a fight.
+  function raider(run) {
+    const s = GAME.state, { at, done, unit } = SECTORS, plan = run.sc.plan, lure = run.sc.lure; let home = false, dock = 0;
+    const next = () => plan.find(p => !done(p)), low = () => s.fuel < s.fuelMax * 0.2 || s.hp.hull < s.hp.hullMax * 0.55 || s.hp.shield < 1 && s.hp.armor < s.hp.armorMax * 0.15;
+    const raid = dt => {
+      if (dock > 0) { dock -= dt; Object.assign(s, { x: run.home.x, y: run.home.y, vx: 0, vy: 0, invuln: 1 }); if (dock <= 0) { for (const l of ['shield', 'armor', 'hull']) s.hp[l] = s.hp[l + 'Max']; s.fuel = s.fuelMax; s.fuelOut = false; run.trips++; const c = look(run); run.mark = { t: run.t, took: c.took, dealt: c.dealt }; } return true; }
+      if (!home && low()) { home = true; ForgeCombat.clearLock(); for (const k of slots()) if (k.active) GAME.toggleSkill(k.i); }
+      if (!home) return false; thrust(s, run.home.x, run.home.y); if (near(run.home, s) < CONFIG.dockR) { home = false; dock = 20; } return true;
+    };
+    raid.go = (c, go) => {
+      const o = at(next()); if (!o) return go; const seen = c.awake.filter(a => near(a, s) < 2500), left = o._ships.some(a => a.hp.hull > 0) || !o.streamed;
+      if (!left && !seen.length) return { x: o.x, y: o.y, r: 40 };                                   // nobody left: take it
+      const u = unit(o, run.home), edge = { x: o.x + u.x * (o.turretRange + 450), y: o.y + u.y * (o.turretRange + 450), r: 150 };
+      if (!seen.length) return { x: o.x, y: o.y, r: 700 };                                             // in, until they wake
+      if (lure && near(s, o) < o.turretRange + 150) return edge;                                       // out again, they follow
+      return lure && go && near(go, o) < o.turretRange + 150 ? edge : go;
+    };
+    return raid;
   }
   // A tap as far that way as the free part of the screen goes, at the zoom the game starts with.
   function tap(s, x, y) { const dx = x - s.x, dy = (y - s.y) * CONFIG.pitch, k = Math.min(170 / (Math.abs(dx) || 1e-9), 280 / (Math.abs(dy) || 1e-9), s.cam.zoom); return GAME.setTapFlyDest(CONFIG.W / 2 + dx * k, CONFIG.H / 2 + dy * k); }

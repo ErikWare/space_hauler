@@ -187,21 +187,15 @@ Object.assign(GAME, {
       });
       applyDangerToShip(lead, dlSolo);
       s.aliens.push(lead);
-    } else {                                 // elite + 2 guards / flagship + 5 guards
+    } else {                                 // leader + 2 guards / flagship + 5 guards
       const dl = getDangerLevel(pos.x, pos.y);
       const grp = ForgeFaction.generateGroup(c.targetFaction, pos,
-        { rng: rnd, leaderTier: "elite", followerCount: c.difficulty >= 3 ? 4 : 2,
+        { rng: rnd, leaderTier: "elite", followerCount: c.difficulty >= 3 ? 5 : 2,   // CONFIG.spawn may allow fewer here
           packRole: c.difficulty >= 3 ? "peer" : "escort", danger: dl });
       lead = grp.leader;
       applyDangerToShip(lead, dl);
       s.aliens.push(lead);
       for (const f of grp.followers) { applyDangerToShip(f, dl); s.aliens.push(f); }
-      if (c.difficulty >= 3) {               // 5th guard (generateGroup caps followers at 4)
-        const g5 = ForgeFaction.generateAlienShip(c.targetFaction, "normal",
-          { rng: rnd, x: pos.x + 80, y: pos.y - 60, groupId: grp.groupId, danger: dl });
-        applyDangerToShip(g5, dl);
-        g5.orbitRadius = 320; s.aliens.push(g5);
-      }
     }
     lead.name = c.targetName;                // forge draws leader names above the hull bar
     for (const L of ["shield", "armor", "hull"]) { lead.hp[L] *= 3; lead.hp[L + "Max"] *= 3; }

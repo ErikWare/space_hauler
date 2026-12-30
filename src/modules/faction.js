@@ -31,7 +31,7 @@
   function EQ() { return root.ForgeEquipment || (typeof require !== "undefined" ? require("./equipment_system.js") : null); }
   function CB() { return root.ForgeCombat || (typeof require !== "undefined" ? require("./combat.js") : null); }
 
-  var TIER_ORDER = ["normal", "rare", "unique", "elite"];
+  var TIER_ORDER = ["normal", "rare", "unique", "elite"], CLASS_ORDER = ["fighter", "raider", "gunship", "carrier"];
   var ILVL_BY_TIER = { normal: 3, rare: 8, unique: 11, elite: 15 };
   var WEAPON_DMG = { normal: 8, rare: 11, unique: 13, elite: 15 };
   var DROP_CHANCE = { normal: 0.30, rare: 0.40, unique: 0.45, elite: 0.50 };
@@ -111,7 +111,7 @@
     bomber:  { signatureBase: "cluster_bomb",    orbit: 580, tag: "BOMB",  close: false }
   };
   var NEUT_FUEL = 25;   // what a neuter takes from the tank each time; it never comes back in flight
-  var SPECIALIST_ROLES = ["webber", "neuter", "emp", "torpedo", "bomber"];
+  var SPECIALIST_ROLES = ["webber", "neuter", "emp", "torpedo", "bomber"], TRICKS = { webber: 1, neuter: 1, emp: 1, tackle: 1 };
 
   // Floor module tier by SEC so high-null fits are not "normal" tack-ons on elite hulls.
   function moduleTierFloor(danger) {
@@ -219,6 +219,12 @@
     if (d <= 6) return r < 0.25 ? "normal" : r < 0.65 ? "rare" : r < 0.90 ? "unique" : "elite";
     return r < 0.15 ? "rare" : r < 0.50 ? "unique" : "elite";
   }
+  // What the game may send at this danger: one column of CONFIG.spawn.
+  function spawnRow(danger) {
+    var S = CONFIG.spawn, i = clamp(Math.round(danger || 1), 1, 9) - 1;
+    return { ships: S.ships[i], lead: S.lead[i], crew: S.crew[i], hull: S.hull[i], tricks: S.tricks[i], siege: S.siege[i], kinds: S.kinds };
+  }
+  function lower(order, a, b) { return order.indexOf(a) < order.indexOf(b) ? a : b; }
   function pickLeaderTierByDanger(danger, rng) {
     rng = rng || Math.random;
     var d = danger || 1;
@@ -270,21 +276,10 @@
   }
 
   function pickSpecialistRole(rng, danger) {
-    rng = rng || Math.random;
-    var d = danger || 3;
-    var siegeMin = 3;
-    try {
-      if (typeof CONFIG !== "undefined" && CONFIG.dangerSiegeMin != null)
-        siegeMin = CONFIG.dangerSiegeMin;
-    } catch (e) {}
-    // Low danger: web/neut/EMP only — no torpedo/bomber (early hulls cannot tank siege).
-    // Mid: siege opens. High: siege-heavy mix.
-    var table = d < siegeMin
-      ? [["webber", 0.42], ["neuter", 0.28], ["emp", 0.30]]
-      : d <= 5
+    var table = (danger || 3) <= 5
       ? [["webber", 0.28], ["neuter", 0.22], ["emp", 0.22], ["bomber", 0.16], ["torpedo", 0.12]]
       : [["webber", 0.18], ["neuter", 0.18], ["emp", 0.22], ["bomber", 0.22], ["torpedo", 0.20]];
-    var r = rng(), acc = 0;
+    var r = (rng || Math.random)(), acc = 0;
     for (var i = 0; i < table.length; i++) {
       acc += table[i][1];
       if (r < acc) return table[i][0];
@@ -300,30 +295,19 @@
     return null;
   }
 
-  function hpScaleForRole(role) {
-    if (role === "logi") return 0.42;
+  function hpScaleForRole(role, row) {   // these fly a player's hull, the others npc_fighter
+    if (role === "logi") return 0.25;
     if (role === "carrier") return 0.38;
-    if (role === "officer") return 0.40;
+    if (role === "officer") return row.hull === "raider" ? 0.15 : 0.40;
+    if (role === "bomber" || role === "torpedo") return 0.15;
     return 1;
   }
 
-  // Pack kinds favor dense specialist swarms. True capitals are rare bosses.
+  // Which kind of pack; generateGroup turns one that CONFIG.spawn does not have yet at this danger into a swarm.
   function pickPackKind(danger, rng) {
-    rng = rng || Math.random;
-    var r = rng(), d = danger || 1;
-    var siegeMin = 3;
-    try {
-      if (typeof CONFIG !== "undefined" && CONFIG.dangerSiegeMin != null)
-        siegeMin = CONFIG.dangerSiegeMin;
-    } catch (e) {}
-    if (d <= 2) return r < 0.70 ? "swarm" : r < 0.90 ? "tackle" : "logi";
+    var r = (rng || Math.random)(), d = danger || 1;
     if (d <= 4) return r < 0.45 ? "swarm" : r < 0.75 ? "tackle" : r < 0.92 ? "logi" : "peer";
-    if (d <= 6) {
-      // Capitals only once siege roles are legal.
-      if (d < siegeMin + 2)
-        return r < 0.40 ? "swarm" : r < 0.70 ? "tackle" : r < 0.90 ? "peer" : "logi";
-      return r < 0.35 ? "swarm" : r < 0.60 ? "tackle" : r < 0.82 ? "peer" : r < 0.94 ? "logi" : "carrier";
-    }
+    if (d <= 6) return r < 0.35 ? "swarm" : r < 0.60 ? "tackle" : r < 0.82 ? "peer" : r < 0.94 ? "logi" : "carrier";
     // Null-sec: mostly big specialist clouds; capitals uncommon (~8%).
     return r < 0.30 ? "swarm" : r < 0.55 ? "tackle" : r < 0.78 ? "peer" : r < 0.92 ? "logi" : "carrier";
   }
@@ -347,11 +331,11 @@
     opts = opts || {};
     var F = normFaction(faction);
     if (!F) throw new Error("ForgeFaction: unknown faction '" + faction + "'");
-    tier = normTier(tier);
+    var danger = opts.danger != null ? opts.danger : 1, row = spawnRow(danger);
+    tier = lower(TIER_ORDER, normTier(tier), opts.isLeader ? row.lead : row.crew);
     var Items = IS(), Equip = EQ();
     if (!Items || !Equip) throw new Error("ForgeFaction: ForgeItemSystem + ForgeEquipment required");
     var rng = opts.rng || Math.random;
-    var danger = opts.danger != null ? opts.danger : 1;
     var ilvl = ilvlForDanger(tier, danger, opts.ilvl);
     var role = opts.role || "fighter";
     var hullKey = opts.hullKey || pickHullKey(F, role, tier);
@@ -374,7 +358,7 @@
     }
 
     // Same rules as the player: hull.baseShip + catalog modules.
-    var scale = opts.hpScale != null ? opts.hpScale : hpScaleForRole(role);
+    var scale = opts.hpScale != null ? opts.hpScale : hpScaleForRole(role, row);
     var base;
     if (spec) {
       base = {
@@ -428,6 +412,7 @@
     else if (packRole === "tackle" || packRole === "swarm"
         || packRole === "webber" || packRole === "neuter" || packRole === "emp")
       shipClass = (shipClass === "carrier" || shipClass === "gunship") ? "raider" : (shipClass === "raider" ? "fighter" : shipClass);
+    shipClass = lower(CLASS_ORDER, lower(CLASS_ORDER, shipClass, row.hull), opts.maxClass || "carrier");
     var hullR = HULLR_BY_CLASS[shipClass] || 14;
     var ehpMul = EHP_BY_CLASS[shipClass] || 1;
     var dmgMul = DMG_BY_CLASS[shipClass] || 1;
@@ -614,7 +599,9 @@
     var rng = opts.rng || Math.random;
     var dang = opts.danger != null ? opts.danger : 1;
     var leaderTier = opts.leaderTier != null ? opts.leaderTier : pickLeaderTierByDanger(dang, rng);
+    var row = spawnRow(dang), tricks = row.tricks, siege = row.siege;   // the last two: how many of them are still allowed
     var kind = opts.packRole || opts.kind || (opts.followerCount != null ? "escort" : "swarm");
+    if (dang < row.kinds[kind]) kind = "swarm";
     var count;
     if (opts.followerCount != null) count = opts.followerCount;
     else if (kind === "swarm") {
@@ -627,40 +614,25 @@
     else if (kind === "carrier") count = 5 + Math.floor(rng() * 3);    // capital + fat wing
     else if (kind === "peer") count = 6 + Math.floor(rng() * 3);       // gunship lead + mix
     else count = 4 + Math.floor(rng() * 3);
-    count = clamp(count, 0, 14);
+    count = clamp(count, 0, row.ships - 1);
     _gid += 1;
     var groupId = "grp_" + F.key + "_" + _gid;
 
     // Swarm/tackle leads stay small; peer = gunship (not capital); carrier rare boss.
     var leadRole = "officer";
-    if (kind === "swarm" || kind === "escort") leadRole = (rng() < 0.55) ? "emp" : "fighter";
+    if (kind === "swarm" || kind === "escort") leadRole = (tricks && rng() < 0.55) ? "emp" : "fighter";
     else if (kind === "logi") leadRole = "logi";
     else if (kind === "tackle") leadRole = "webber";
     else if (kind === "carrier") leadRole = "carrier";
     else if (kind === "peer") leadRole = "officer"; // gunship-class perimeter gun
 
+    if (TRICKS[leadRole]) tricks--;
+
     var leader = generateAlienShip(faction, leaderTier, {
       rng: rng, x: pos.x, y: pos.y, groupId: groupId, isLeader: true, ilvl: opts.ilvl,
       role: leadRole, packRole: leadRole === "officer" ? "officer" : leadRole,
-      danger: dang
+      danger: dang, maxClass: kind === "carrier" ? "carrier" : kind === "peer" ? "gunship" : "raider"
     });
-    // Swarm/tackle/logi leads stay frigate/raider — no accidental capital from elite bump.
-    if (kind === "swarm" || kind === "escort" || kind === "tackle" || kind === "logi") {
-      if (leader.shipClass === "carrier" || leader.shipClass === "gunship") {
-        leader.shipClass = "raider";
-        leader.r = HULLR_BY_CLASS.raider;
-        leader.mass = MASS_BY_CLASS.raider;
-        leader.subsystems = null;
-      }
-    }
-    // Cap peer leaders at gunship — no accidental capital from elite tier bump.
-    if (kind === "peer" && leader.shipClass === "carrier") {
-      leader.shipClass = "gunship";
-      leader.r = HULLR_BY_CLASS.gunship;
-      leader.mass = MASS_BY_CLASS.gunship;
-      // Re-attach if the elite bump briefly made a carrier before the cap.
-      if (!leader.subsystems || !leader.subsystems.length) attachSubsystems(leader, rng);
-    }
     leader.orbitRadius = leadRole === "carrier" ? 780
       : leadRole === "webber" || leadRole === "tackle" ? 220
       : leadRole === "emp" ? 300
@@ -675,11 +647,6 @@
       attachSubsystems(leader, rng);
 
     var followers = [];
-    var siegeMin = 3;
-    try {
-      if (typeof CONFIG !== "undefined" && CONFIG.dangerSiegeMin != null)
-        siegeMin = CONFIG.dangerSiegeMin;
-    } catch (e) {}
     for (var i = 0; i < count; i++) {
       var a = (i / Math.max(1, count)) * Math.PI * 2;
       var fRole = "fighter";
@@ -689,7 +656,7 @@
         // Capital wing: tacklers + EMP + siege on the perimeter (siege only when legal).
         if (i === 0) fRole = "webber";
         else if (i === 1) fRole = "emp";
-        else if (i === 2) fRole = (dang >= siegeMin) ? "bomber" : "neuter";
+        else if (i === 2) fRole = "bomber";
         else fRole = pickSpecialistRole(rng, dang);
       } else if (kind === "swarm" || kind === "escort") {
         // Swarm cloud: mostly close specialists + a few gun drones.
@@ -697,6 +664,7 @@
         // Keep siege roles rarer in pure swarms even when legal.
         if ((fRole === "torpedo" || fRole === "bomber") && rng() < 0.55) fRole = "webber";
       } else if (kind === "logi" && i === 0) fRole = "webber";
+      if (TRICKS[fRole] && --tricks < 0 || (fRole === "bomber" || fRole === "torpedo") && --siege < 0) fRole = "fighter";
       var fTier = pickFollowerTier(dang, rng);
       var f = generateAlienShip(faction, fTier, {
         rng: rng, x: pos.x + Math.cos(a) * 70, y: pos.y + Math.sin(a) * 70,
@@ -717,13 +685,41 @@
     var gid = (alienOrId && typeof alienOrId === "object") ? alienOrId.groupId : alienOrId;
     var n = 0;
     if (alienOrId && typeof alienOrId === "object" && !gid) { // solo alien, no squad
-      if (alienOrId.state !== "DEAD") { alienOrId.state = "ALERT"; alienOrId.aggro = true; n = 1; }
+      if (alienOrId.state !== "DEAD") { wake(alienOrId); n = 1; }
       return n;
     }
     (allAliens || []).forEach(function (a) {
-      if (a && a.groupId === gid && a.state !== "DEAD") { a.state = "ALERT"; a.aggro = true; n++; }
+      if (a && a.groupId === gid && a.state !== "DEAD") { wake(a); n++; }
     });
     return n;
+  }
+  function wake(a) { a.state = "ALERT"; a.aggro = true; a._woken = true; }
+
+  /* ── home: where a ship belongs, how far it follows (CONFIG.home) ─────────── */
+
+  // alien.home = { kind, x, y } comes from the place that sends it (outpost, base, patrol); a ship without one belongs where it wakes.
+  function homeRule(alien) {
+    if (!alien.home) alien.home = { kind: "squad", x: alien.x, y: alien.y };
+    return CONFIG.home[alien.home.kind];
+  }
+  // Break off: too far from home, or enough others are out there already. `player._out` counts them over one frame.
+  function atLimit(alien, rule) {   // before the limit: it flies on while it turns, big ships for long
+    var dx = alien.x - alien.home.x, dy = alien.y - alien.home.y, far = Math.hypot(dx, dy) || 1;
+    return far + 3 / flightStats(alien).turn * Math.max(0, ((alien.vx || 0) * dx + (alien.vy || 0) * dy) / far) > rule.limit;
+  }
+  function mustTurnBack(alien, rule, player) {
+    var far = dist(alien, alien.home);
+    if (atLimit(alien, rule) || dist(player, alien.home) > rule.limit + 1500) return true;   // out of its reach, or the player long gone
+    if (far < CONFIG.homePost + 150) return false;
+    player._out = (player._out || 0) + 1;
+    return player._out > spawnRow(alien._dangerLevel || alien._genDanger).ships;
+  }
+  function goHome(alien) { alien.state = "HOME"; alien.aggro = false; alien._homeT = 0; }
+  function mendAtHome(alien, delta) {
+    var hp = alien.hp; if (hp._sinceHit < 8) return;
+    var k = delta / CONFIG.homeMend;
+    hp.armor = Math.min(hp.armorMax, hp.armor + hp.armorMax * k);
+    hp.hull = Math.min(hp.hullMax, hp.hull + hp.hullMax * k);
   }
 
   /* ── AI ──────────────────────────────────────────────────────────────────── */
@@ -983,14 +979,6 @@
     return null;
   }
 
-  function nearestNebula(alien, player) {
-    var list = player && player.nebulae;
-    if (!list || !list.length) return null;
-    var best = null, bd = Infinity;
-    for (var i = 0; i < list.length; i++) { var d = dist(alien, list[i]); if (d < bd) { bd = d; best = list[i]; } }
-    return best;
-  }
-
   // Guns free-track — range check only, no facing requirement.
   function tickLogi(alien, allAliens, delta) {
     alien._logiBeam = null;
@@ -1014,7 +1002,7 @@
     var Combat = CB();
     if (!Combat || alien._fireCd > 0) return { fired: false, shot: null, killedDrone: false };
     if (alien._weaponsCrippled) return { fired: false, shot: null, killedDrone: false };
-    if ((alien._empT || 0) > 0) return { fired: false, shot: null, killedDrone: false };
+    if ((alien._empT || 0) > 0 || alien._blind) return { fired: false, shot: null, killedDrone: false };   // _blind: rock between (the host says so)
     // Energy neut stretches fire cooldown (slower volleys / weaker logi tempo).
     if ((alien._neutT || 0) > 0 && alien._fireCd > 0) {
       /* already waiting */
@@ -1088,7 +1076,7 @@
       if (alien._neutT <= 0) alien._neutDrain = 0;
     }
 
-    if (alien._scatterT > 0) {   // flee erratically away from the player, then resume
+    if (alien._scatterT > 0 && !(alien.home && atLimit(alien, homeRule(alien)))) {   // flee erratically away from the player, then resume
       var sa = Math.atan2(alien.y - player.y, alien.x - player.x) + (alien._jitter || 0);
       steerTo(alien, alien.x + Math.cos(sa) * 300, alien.y + Math.sin(sa) * 300, speed, delta);
       return { state: alien.state, scattering: true, fired: false, shot: null };
@@ -1101,10 +1089,23 @@
     var retreatAt = (alien.retreatHull != null && alien.retreatHull > 0) ? alien.retreatHull : SOFT_RETREAT;
     var fs = flightStats(alien);
     var cruise = fs.maxSpeed;
+    var rule = alien.state !== "IDLE" || alien.home ? homeRule(alien) : null, atHome = rule && dist(alien, alien.home) < CONFIG.homePost, near = rule && dist(player, alien.home) < rule.wake;
+    if (rule && (alien.state === "APPROACH" || alien.state === "COMBAT") && mustTurnBack(alien, rule, player)) goHome(alien);
 
     switch (alien.state) {
-      case "IDLE":
-        break;                                   // dormant until activateGroup wakes it
+      case "IDLE":                               // dormant until activateGroup wakes it, or the player comes back
+        if (!rule) break;
+        if (alien._woken && near) wake(alien);
+        else if (alien._woken && !atHome) goHome(alien);
+        else mendAtHome(alien, delta);
+        break;
+      case "HOME":                               // breaks off: does not fire, turns only on whoever hits it or comes to its home
+        alien._raidTraderId = null;              // no trader is worth another turn (npc_traders.js would send it off again)
+        alien._homeT = (alien._homeT || 0) + delta;
+        if (dist(alien, alien.home) < rule.limit * 0.7 && (near || alien._homeT > 4 && alien.hp._sinceHit < 0.5 && dist(player, alien.home) < rule.limit)) { wake(alien); break; }
+        if (dist(alien, alien.home) < 150) { alien.state = "IDLE"; alien.vx = alien.vy = 0; break; }
+        steerTo(alien, alien.home.x, alien.home.y, cruise, delta);
+        break;
       case "ALERT":
         alien.state = "APPROACH";
         steerTo(alien, tgt.x, tgt.y, cruise, delta);
@@ -1132,14 +1133,12 @@
         fired = r.fired; shot = r.shot; killedDrone = !!r.killedDrone;
         break;
       case "RETREAT":
-        // Stay away until hull recovers above the threshold + buffer, or run long enough
-        if (alien.hp.hull / alien.hp.hullMax >= retreatAt + 0.12) { alien.state = "COMBAT"; break; }
-        var nb = nearestNebula(alien, player);
-        if (nb) steerTo(alien, nb.x, nb.y, cruise * 0.95, delta);
-        else {
-          var fa = Math.atan2(alien.y - player.y, alien.x - player.x);
-          steerTo(alien, alien.x + Math.cos(fa) * 450, alien.y + Math.sin(fa) * 450, cruise, delta);
-        }
+        // Home, and behind it from the player's side, until the hull is well above the threshold again
+        if (alien.hp.hull / alien.hp.hullMax >= retreatAt + 0.12) { alien.state = near ? "COMBAT" : "HOME"; break; }
+        mendAtHome(alien, delta);
+        var hd = dist(alien.home, player) || 1, hx = alien.home.x + (alien.home.x - player.x) / hd * CONFIG.homeHide, hy = alien.home.y + (alien.home.y - player.y) / hd * CONFIG.homeHide;
+        if (Math.hypot(hx - alien.x, hy - alien.y) > 80) steerTo(alien, hx, hy, cruise, delta);
+        else { alien.vx = 0; alien.vy = 0; }
         break;
       default: break;
     }
@@ -1342,7 +1341,7 @@
       check(vex.state === "IDLE" && vex.hp.shield === vex.hp.shieldMax, "new ship starts IDLE at full shield");
 
       // 2. Krag: heavily armored, cannon, resist above base, high damage (damage rig).
-      var krag = generateAlienShip("krag", "elite", { rng: rng, role: "officer" });
+      var krag = generateAlienShip("krag", "elite", { rng: rng, role: "officer", isLeader: true, danger: 5 });
       check(krag.weapon.weapon.type === "cannon", "krag should carry a cannon");
       check(krag.hp.armorMax > 400, "krag officer armor should be player-grade, got " + krag.hp.armorMax);
       check(krag.hp.res.armor > 0.1, "krag armor resist should exceed 0.1, got " + krag.hp.res.armor);
@@ -1364,7 +1363,7 @@
       check(nox.hp.hull === 55, "nox hull should regen 50→55 after 10s, got " + nox.hp.hull);
 
       // 5. Group: elite swarm lead (fighter/EMP closer) + specialist wing, shared id.
-      var grp = generateGroup("vex", { x: 0, y: 0 }, { rng: seedRng(7), leaderTier: "elite", followerCount: 3, packRole: "swarm" });
+      var grp = generateGroup("vex", { x: 0, y: 0 }, { rng: seedRng(7), leaderTier: "elite", followerCount: 3, packRole: "swarm", danger: 4 });
       check(grp.leader.isLeader && grp.leader.tier === "elite" && grp.leader.orbitRadius >= 200,
         "leader wrong orbit=" + grp.leader.orbitRadius);
       check(grp.followers.length === 3, "should spawn 3 followers, got " + grp.followers.length);
@@ -1373,37 +1372,21 @@
       // Specialist orbits span close web (~170) through siege (~720); stagger stays in band.
       check(grp.followers.every(function (f) { return f.groupId === grp.groupId && !f.isLeader && f.orbitRadius >= 150 && f.orbitRadius <= 800; }),
         "followers should share groupId and orbit 150–800: " + grp.followers.map(function (f) { return f.orbitRadius; }));
-      var logiG = generateGroup("vex", { x: 0, y: 0 }, { rng: seedRng(19), packRole: "logi", followerCount: 3, leaderTier: "rare" });
+      var logiG = generateGroup("vex", { x: 0, y: 0 }, { rng: seedRng(19), packRole: "logi", followerCount: 3, leaderTier: "rare", danger: 5 });
       check(logiG.leader.packRole === "logi" && logiG.leader.logiRate > 0, "logi pack leader should transmit shields");
       check(logiG.followers.some(function (f) { return f.packRole === "webber" || f.packRole === "fighter"; }),
         "logi screen should include support wing");
 
-      // 5b. Low-sec siege gate: no torpedo/bomber roles at danger < siegeMin.
-      var siegeHits = 0, siegeMinT = 3;
-      try {
-        if (typeof CONFIG !== "undefined" && CONFIG.dangerSiegeMin != null) siegeMinT = CONFIG.dangerSiegeMin;
-      } catch (e2) {}
-      for (var si = 0; si < 80; si++) {
-        var lowSw = generateGroup("vex", { x: 0, y: 0 }, {
-          rng: seedRng(1000 + si), followerCount: 6, packRole: "swarm", danger: 1 + (si % 2)
-        });
-        var wing = [lowSw.leader].concat(lowSw.followers);
-        for (var wi = 0; wi < wing.length; wi++) {
-          var pr = wing[wi].packRole;
-          if (pr === "torpedo" || pr === "bomber") siegeHits++;
+      // 5b. No squad is more than CONFIG.spawn allows at its danger, whatever is asked for.
+      ["swarm", "escort", "tackle", "logi", "peer", "carrier"].forEach(function (kind, k) {
+        for (var d = 1; d <= 9; d++) for (var n = 0; n < 12; n++) {
+          var g = generateGroup("vex", { x: 0, y: 0 }, { rng: seedRng(1000 + n + d * 20 + k * 200), leaderTier: "elite", followerCount: 14, packRole: kind, danger: d });
+          var all = [g.leader].concat(g.followers), row = spawnRow(d), of = function (roles) { return all.filter(function (a) { return roles.indexOf(a.packRole) !== -1; }).length; };
+          check(all.length === row.ships && of(["webber", "neuter", "emp", "tackle"]) <= row.tricks && of(["bomber", "torpedo"]) <= row.siege
+            && all.every(function (a) { return lower(CLASS_ORDER, a.shipClass, row.hull) === a.shipClass && lower(TIER_ORDER, a.tier, a.isLeader ? row.lead : row.crew) === a.tier; }),
+            kind + " at danger " + d + " breaks the table");
         }
-      }
-      check(siegeHits === 0, "low-sec swarms must not roll torpedo/bomber, got " + siegeHits);
-      var midSiege = 0;
-      for (var mi = 0; mi < 40; mi++) {
-        var midSw = generateGroup("krag", { x: 0, y: 0 }, {
-          rng: seedRng(2000 + mi), followerCount: 6, packRole: "swarm", danger: siegeMinT + 1
-        });
-        midSw.followers.forEach(function (f) {
-          if (f.packRole === "torpedo" || f.packRole === "bomber") midSiege++;
-        });
-      }
-      check(midSiege > 0, "mid-sec swarms should still be able to roll siege roles");
+      });
 
       // 5c. High-SEC fits + HP scale: null-sec officers out-tank / out-gun dock rats.
       var softOff = generateAlienShip("vex", "rare", { rng: seedRng(9), role: "officer", danger: 1 });
@@ -1448,16 +1431,20 @@
       check(everFired, "leader should fire in COMBAT (combat.js present)");
       check(player.hp.shield < 200, "player should have taken alien fire, shield=" + player.hp.shield);
 
-      // 8. Nox RETREAT when hull < 30%, fleeing toward the nearest nebula.
-      var noxR = generateAlienShip("nox", "normal", { rng: seedRng(3), x: 500, y: 0, role: "fighter" });
-      noxR.state = "COMBAT"; noxR._hullRegenAmt = 0; // isolate movement from regen
-      noxR.hp.hull = noxR.hp.hullMax * 0.2;
-      var pl2 = { x: 0, y: 0, nebulae: [{ x: 5000, y: 0 }] };
-      var evR = updateAlienAI(noxR, pl2, [noxR], 0.5);   // COMBAT → RETREAT (transition frame)
-      check(evR.state === "RETREAT", "low-hull nox should RETREAT, got " + evR.state);
-      var before = noxR.x;
-      updateAlienAI(noxR, pl2, [noxR], 0.5);             // now flee toward the nebula
-      check(noxR.x > before, "retreating nox should move toward the nebula (away from player at origin)");
+      // 8. Home: a hurt ship flees to it, a drawn out one breaks off at the limit, does not fire, and rests there; the table caps how many follow.
+      var foe = function (id, danger) { var a = generateAlienShip("nox", "normal", { rng: seedRng(id), x: id * 20, y: 0, role: "fighter", danger: danger }); activateGroup(a, [a]); return a; };
+      var hurt = foe(3, 1); hurt._hullRegenAmt = 0; hurt.state = "COMBAT"; hurt.x = 1500; hurt.home = { kind: "squad", x: 0, y: 0 }; hurt.hp.hull = hurt.hp.hullMax * 0.2;
+      var far = { x: 1700, y: 0 };
+      check(updateAlienAI(hurt, far, [hurt], 0.1).state === "RETREAT", "low-hull nox should RETREAT, got " + hurt.state);
+      for (t = 0; t < 300; t++) updateAlienAI(hurt, far, [hurt], 1 / 30);
+      check(hurt.x < 700, "a hurt ship should flee home, is at " + hurt.x);
+      var one = foe(1, 1), run = { x: 0, y: 0, hp: { shield: 1e9, shieldMax: 1e9, armor: 1, armorMax: 1, hull: 1, hullMax: 1, res: {} } }, out = 0, shots = 0;
+      for (t = 0; t < 1800; t++) { run.x = Math.min(9000, run.x + 10); run._out = 0; var ho = updateAlienAI(one, run, [one], 1 / 30); out = Math.max(out, dist(one, one.home)); if (ho.state === "HOME" && ho.fired) shots++; }
+      check(out > 1500 && out < CONFIG.home.squad.limit, "should follow to its limit, went " + Math.round(out));
+      check(one.state === "IDLE" && dist(one, one.home) < CONFIG.homePost && !shots, "should be home and quiet, is " + one.state + " at " + Math.round(dist(one, one.home)));
+      var ten = []; for (t = 0; t < 10; t++) ten.push(foe(t + 20, 2));
+      for (t = 0; t < 240; t++) { run.x = 2500; run._out = 0; ten.forEach(function (a) { updateAlienAI(a, run, ten, 1 / 30); }); }
+      check(ten.filter(function (a) { return dist(a, a.home) > CONFIG.homePost + 200; }).length <= spawnRow(2).ships, "no more than the table's number may follow");
 
       // 9. Leader death → followers scatter for ~3s, then resume.
       var grp2 = generateGroup("krag", { x: 0, y: 0 }, { rng: seedRng(11), leaderTier: "rare", followerCount: 2, packRole: "swarm" });
@@ -1498,7 +1485,7 @@
       check(pir.faction === "pirate" && /Pirate/.test(pir.name), "pirate hull should name a raider, got " + pir.name);
 
       // 14. Gunship/carrier hardpoints: lock hull only after all subs down.
-      var peer = generateGroup("vex", { x: 0, y: 0 }, { rng: seedRng(42), packRole: "peer", followerCount: 2 });
+      var peer = generateGroup("vex", { x: 0, y: 0 }, { rng: seedRng(42), packRole: "peer", followerCount: 2, danger: 5 });
       check(peer.leader.shipClass === "gunship" || peer.leader.shipClass === "carrier",
         "peer lead should be gunship/carrier, got " + peer.leader.shipClass);
       check(peer.leader.subsystems && peer.leader.subsystems.length === 3, "gunship should attach 3 hardpoints");
@@ -1512,7 +1499,7 @@
         if (exposed) check(hullExposed(peer.leader) === true, "final hardpoint should expose hull");
       });
       check(hullExposed(peer.leader) === true, "all hardpoints down → hull exposed");
-      var cap = generateGroup("krag", { x: 10, y: 10 }, { rng: seedRng(7), packRole: "carrier", followerCount: 2 });
+      var cap = generateGroup("krag", { x: 10, y: 10 }, { rng: seedRng(7), packRole: "carrier", followerCount: 2, danger: 9 });
       check(cap.leader.subsystems && cap.leader.subsystems.length === 3, "carrier should attach 3 hardpoints");
       var swarm = generateGroup("nox", { x: 0, y: 0 }, { rng: seedRng(3), packRole: "swarm", followerCount: 3 });
       check(!swarm.leader.subsystems || swarm.leader.subsystems.length === 0

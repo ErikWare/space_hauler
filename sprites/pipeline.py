@@ -1140,25 +1140,6 @@ Row 2: [3] ENGINE STERN — the rear engine block, two dead cold thruster cones,
         prompt=_WORLD_BASE.format(count="Two", grid="2x1 (two cells side by side in one row)") +
 """Ancient derelict ALIEN space station of an unknown vanished race — organic-geometric hybrid architecture, clearly NON-HUMAN: asymmetric curved spires and tendril-like arms grown rather than built, dark corroded grey-violet shell material pitted with age (mid-tone, never near-black), thin bioluminescent veins of cyan and purple still faintly glowing along the surface seams:
 Left cell: [1] MAIN BODY — the large central mass of the derelict station: a lopsided organic hulk with two bent spires and several short broken tendril stumps, faint cyan-purple vein glow tracing its ridges. [2] DETACHED WING — a torn-off arm section drifting separately: one long curved tendril-wing with a frayed broken root end, the same corroded shell and faint purple vein glow."""),
-    # Site base emplacements (game/sites.js). TWO looks per weapon type so the
-    # ~228 armed sites don't all read identically; the variant is picked off the
-    # stable _siteHash. These are drawn ROTATED to track the player, so they MUST
-    # come back strict top-down with the muzzle RIGHT — same convention as the civ
-    # fleets. First attempt (2026-07-17) came back as 3/4 pedestal views because
-    # the prompt described "a weapon assembly ON TOP OF a base": you can only show
-    # something on top of something else by tilting the camera. Fixed by leading
-    # with a CRITICAL VIEW RULE block (the phrasing that works for the ship
-    # sheets) and by demanding the base plate read as a PERFECT CIRCLE — an
-    # ellipse is the tell-tale of a tilted camera. Colors are locked to the UI
-    # accents in _drawEmplacement (laser #c23bd6 violet, missile #ffae42 amber).
-    "emplacements": dict(cols=2, rows=2, max_dim=300, sheet="emplacements_sheet.png", pivot=True,
-        keys=["emp_laser_a", "emp_laser_b", "emp_missile_a", "emp_missile_b"],
-        prompt=_WORLD_BASE.format(count="Four", grid="2x2") +
-"""CRITICAL VIEW RULE: STRICT TOP-DOWN bird's-eye view in EVERY cell — the camera looks straight DOWN at each turret from directly overhead, exactly like a turret unit sprite in a top-down strategy game. ZERO perspective, zero tilt, no horizon: the round armored base plate under each turret must read as a PERFECT CIRCLE, never an oval or an ellipse, and NONE of that base's side wall may be visible. Every barrel, muzzle and launch rail points exactly RIGHT, long axis perfectly horizontal. Each turret sits centred on its round base plate at the exact centre of its own cell.
-
-Four fixed heavy WEAPON EMPLACEMENTS seen from directly above — each one is a round armored base plate with a single weapon assembly lying flat across it aimed right. Only the turret itself: no rock, no asteroid, no ground, no crew, no projectiles, no muzzle flash.
-Row 1 — ION BEAM CANNONS, dark violet-grey armor plating with glowing magenta-violet energy parts: [1] SINGLE-LENS ION CANNON — one thick stubby barrel aimed right, ending in a large round glowing magenta lens seen as a perfect circle, two curved capacitor coils lying flat either side of the breech. [2] PRONG EMITTER ION CANNON — three slender parallel emitter prongs aimed right from a central breech block, violet energy arcing between the prong tips, ribbed heat sinks lying flat either side.
-Row 2 — MISSILE BATTERIES, gunmetal and warm amber-orange armor plating with hazard striping: [3] TUBE-RACK MISSILE BATTERY — a rectangular launcher block aimed right, its open launch tubes seen as a 3x2 grid of round mouths across the right-hand end, amber missile noses visible inside. [4] DRUM MISSILE LAUNCHER — a round rotary drum seen as a perfect circle from above, launch ports spaced around its rim, one short guide rail projecting right, amber hazard stripes across the drum's flat top face."""),
     "alien_station_b": dict(cols=2, rows=1, max_dim=300, sheet="alien_station_b.png",
         keys=["alien_glyph", "alien_conduit"],
         prompt=_WORLD_BASE.format(count="Two", grid="2x1 (two cells side by side in one row)") +

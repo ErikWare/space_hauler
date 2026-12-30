@@ -8,7 +8,7 @@ PARTS = {
     "/*CONFIG*/": ["core/config.js", "world/stars.js", "modules/hud.js"],
     "/*THREE*/": ["vendor/three.bundle.js"],
     "/*RIGS*/": ["game/char_rig.js", "game/ship_rig.js", "game/station_rig.js", "game/site_rig.js"],
-    "/*SITES*/": ["content/sites.js", "game/site_fight.js"],
+    "/*SITES*/": ["content/sites.js", "game/site_fight.js", "game/site_view.js", "../tools/site_demo/plans.js"],
 }
 
 

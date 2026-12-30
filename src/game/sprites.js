@@ -111,10 +111,6 @@ const ART_MANIFEST = {
   alien_wing:       "sprites/space/alien_wing.png",
   alien_glyph:      "sprites/space/alien_glyph.png",
   alien_conduit:    "sprites/space/alien_conduit.png",
-  emp_laser_a:      "sprites/space/emp_laser_a.png",
-  emp_laser_b:      "sprites/space/emp_laser_b.png",
-  emp_missile_a:    "sprites/space/emp_missile_a.png",
-  emp_missile_b:    "sprites/space/emp_missile_b.png",
   warp_gate:      "sprites/warp_gate.png",
   nebula_blue:    "sprites/nebula_blue.png",
   nebula_red:     "sprites/nebula_red.png",
@@ -267,10 +263,7 @@ for (const k of ['junk_can', 'junk_panel', 'junk_crate', 'junk_debris',
 for (const k of ['asteroid_chunk_1', 'asteroid_chunk_2', 'asteroid_chunk_3',
                  'asteroid_chunk_4', 'asteroid_chunk_5', 'asteroid_chunk_6',
                  'wreck_bow', 'wreck_hull', 'wreck_stern', 'wreck_debris',
-                 'alien_body', 'alien_wing', 'alien_glyph', 'alien_conduit',
-                 // site base emplacements (pipeline.py `sites emplacements`) —
-                 // two looks per weapon, picked off the site hash in sites.js
-                 'emp_laser_a', 'emp_laser_b', 'emp_missile_a', 'emp_missile_b'])
+                 'alien_body', 'alien_wing', 'alien_glyph', 'alien_conduit'])
   SPACE_CLAY_KEYS.add(k);
 // Battle / sky nebula plates (parallax backgrounds — not gameplay hero shots)
 for (const k of ['nebula_blue', 'nebula_red', 'nebula_green'])
