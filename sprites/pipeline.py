@@ -1275,24 +1275,27 @@ def run_buildings(only=None, set_name=None, from_sheet=None):
 
 # ─────────────────────── player faction ship lines ───────────────────────────
 # The player-ship overhaul: three buyable faction lines (Krag battlecruisers /
-# Vex destroyers / Nox carriers, 3 tiers each — keys match CONFIG.hulls). ONE
-# 3x3 sheet per ship: cells 1-5 are strict top-down nose-RIGHT flight frames
-# (idle / full burn / laser / cannon / missile fire — rendering.js swaps them
-# live), cells 6-9 are glamour beauty shots for the SHIPS market carousel.
+# Vex destroyers / Nox carriers, 3 tiers each — keys match CONFIG.hulls) plus
+# the hauler starter line. Flight is ONE 3x3 top-down nose-RIGHT sheet (idle,
+# 2-frame thrust, 3 muzzle flashes, afterburner boost, shield hit, damage —
+# rendering.js swaps them live). Beauty is a separate 2x2 showroom sheet.
 # Same clay language as the civ fleets, plus the militaristic-steampunk accent.
 
-PLAYER_LINE_FLIGHT_STYLE = """Six top-down views of ONE single stylized 3D spacecraft in soft matte clay-render style, chunky rounded proportions, hand-painted feel, soft saturated colors, one soft key light from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon fleet game. Arranged in a 3x2 grid (three columns, two rows) separated by thin solid black lines, one view per cell, generous PURE BLACK margin around each view, pure black background — no stars, no planet, no ground, no cast shadow, absolutely NO text, NO labels, NO numbers, NO borders.
+PLAYER_LINE_FLIGHT_STYLE = """Nine top-down views of ONE single stylized 3D spacecraft in soft matte clay-render style, chunky rounded proportions, hand-painted feel, soft saturated colors, one soft key light from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon fleet game. Arranged in a 3x3 grid (three columns, three rows) separated by thin solid black lines, one view per cell, pure black background — no stars, no planet, no ground, no cast shadow, absolutely NO text, NO labels, NO numbers, NO borders.
 
-CRITICAL VIEW RULE: STRICT TOP-DOWN bird's-eye view in EVERY cell, looking straight down at the spacecraft's dorsal side like a unit sprite in a top-down strategy game — the nose points RIGHT, engine nozzles at the LEFT end, long axis perfectly horizontal, zero perspective. The EXACT SAME spacecraft at IDENTICAL size and IDENTICAL centered position in all six cells; ONLY the engine flames and weapon flashes differ between cells, the hull never changes.
+SCALE AND MARGIN (ABSOLUTE, EVERY CELL): the spacecraft is SMALL in its cell — the full silhouette including nose, wings/fins, engines, and any flame, muzzle flash, afterburner plume, shield shimmer, or smoke occupies AT MOST 60% of the cell width AND 60% of the cell height. Leave at least 18% of the cell as empty PURE BLACK padding on ALL FOUR SIDES (top, bottom, left, and right). Center the ship. The entire hull must be fully visible; nothing may touch or cross a grid line or cell edge. Do NOT fill the cell. Do NOT crop, clip, or cut off the nose, engines, wings, plumes, or any other part.
+
+CRITICAL VIEW RULE: STRICT TOP-DOWN bird's-eye view in EVERY cell, looking straight down at the spacecraft's dorsal side like a unit sprite in a top-down strategy game — the nose points RIGHT, engine nozzles at the LEFT end, long axis perfectly horizontal, zero perspective. The EXACT SAME spacecraft at IDENTICAL size and IDENTICAL centered position in all nine cells; ONLY the engine flames, weapon flashes, shield shimmer, and damage FX differ between cells, the hull never changes. No turn frames, no perspective, no three-quarter views.
 
 THE SHIP — a spacefaring vessel, NOT a sea boat: no keel, no rudder, no sails, a spacecraft hull with engine nozzles at the stern and any weapons visible on the dorsal deck. Design: {design}
 
 {accent}
 
 Row 1: [1] engines idle — dim cool engine glow, weapons cold. [2] engines at FULL BURN — bright thick flame plumes attached to the engine nozzles. [3] engines at FULL BURN, alternate flicker — the same flame plumes slightly shorter and brighter at the core.
-Row 2: [4] FIRING LASERS — short bright cyan-blue muzzle flashes at the gun tips, flashes touching the guns, NO long beams. [5] FIRING CANNONS — orange-yellow muzzle blasts with tiny smoke puffs touching the cannon barrels. [6] FIRING MISSILES — two small missiles with short bright exhaust trails just leaving their rails, still overlapping the hull."""
+Row 2: [4] FIRING LASERS — short bright cyan-blue muzzle flashes at the gun tips, flashes touching the guns, NO long beams. [5] FIRING CANNONS — orange-yellow muzzle blasts with tiny smoke puffs touching the cannon barrels. [6] FIRING MISSILES — two small missiles with short bright exhaust trails just leaving their rails, still overlapping the hull.
+Row 3: [7] AFTERBURNER BOOST — engines at MAXIMUM afterburner: huge bright hot plumes much larger than the full-burn cells, still attached to the nozzles and fully inside the cell with the 18% black pad. [8] SHIELD HIT — idle engines, weapons cold, a bright cyan-white shield-impact shimmer wrapping the hull like a thin energy-bubble flash; no beams, shimmer stays inside the cell. [9] DAMAGED — idle engines, weapons cold, the same hull with dark scorch marks and wispy grey hull smoke; smoke stays inside the cell."""
 
-PLAYER_LINE_BEAUTY_STYLE = """Four dramatic glamour views of ONE single stylized 3D spacecraft in soft matte clay-render style, chunky rounded proportions, hand-painted feel, soft saturated colors, one soft key light from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel — a shipyard showroom presentation. Arranged in a 2x2 grid separated by thin solid black lines, one view per cell, the ship filling most of each cell, generous PURE BLACK margin, pure black background — no stars, no planet, no ground, no cast shadow, absolutely NO text, NO labels, NO numbers, NO borders.
+PLAYER_LINE_BEAUTY_STYLE = """Four dramatic glamour views of ONE single stylized 3D spacecraft in soft matte clay-render style, chunky rounded proportions, hand-painted feel, soft saturated colors, one soft key light from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel — a shipyard showroom presentation. Arranged in a 2x2 grid separated by thin solid black lines, one view per cell, the ship filling most of each cell, generous PURE BLACK margin, pure black background — no stars, no planet, no ground, no cast shadow, absolutely NO text, NO labels, NO numbers, NO borders. Leave a clear PURE BLACK pad on all four sides of each cell so the hull, engines, and glow never touch a grid line or cell edge.
 
 THE SHIP — the EXACT SAME spacecraft in all four cells, identical design and materials. Design: {design}
 
@@ -1306,8 +1309,8 @@ Row 2: [3] HERO SHOT — dramatic low three-quarter angle from the front, the sh
 PLAYER_LINE_ACCENTS = {
     "hauler": "Fleet style: INDEPENDENT TRADE GUILD / bounty-hunter freighter — a lived-in working ship with the soul of a smuggler: warm teal-and-cream painted plating gone sun-faded, rust-orange accent stripes, mismatched welded patch panels over old damage, brass steampunk pipework and pressure gauges, exposed cabling, warm amber cockpit and cabin lights, a cargo clamp and tow rig up front. Scruffy, beloved, clearly modified by its owner — not military, never factory-clean. THIS FLEET STYLE OVERRIDES any other material or color: render ALL materials, colors and lighting in this style.",
     "krag": "Fleet style: KRAG industrial steampunk navy — riveted rust-iron slab armor, brass pipes and pressure tanks, exposed gearwork, steam vents, smokestack-style engine funnels, warm amber engine glow and amber running lights, chunky brutal silhouette with a heavy reinforced ram prow. THIS FLEET STYLE OVERRIDES any other material or color: render ALL materials, colors and lighting in this style.",
-    "vex":  "Fleet style: VEX military-order steampunk — smooth black basalt and chrome armor with polished brass trim rails, riveted armor seams, sharp knife-edge symmetry, thin glowing red tactical light lines, cold white floodlights, red engine glow — a ruthless precision war machine with a Victorian ironclad edge. THIS FLEET STYLE OVERRIDES any other material or color: render ALL materials, colors and lighting in this style.",
-    "nox":  "Fleet style: NOX ancient crystalline steampunk — grown dark iridescent crystal hull with curved organic lines, brass Victorian ribbing and porthole rings like a deep-sea nautilus submarine, bioluminescent teal and violet glow from within, violet engine glow — beautiful, alien, unsettling. THIS FLEET STYLE OVERRIDES any other material or color: render ALL materials, colors and lighting in this style.",
+    "vex":  "Fleet style: VEX military-order steampunk — mid charcoal / gunmetal-slate plating (readable grey-blue, NEVER a pure-black fill), polished chrome and brass trim rails, riveted armor seams, sharp knife-edge symmetry, thin glowing red tactical light lines, cold white floodlights, red engine glow — a ruthless precision war machine with a Victorian ironclad edge. Hull silhouette must stay well above pure black so it reads on a black background. THIS FLEET STYLE OVERRIDES any other material or color: render ALL materials, colors and lighting in this style.",
+    "nox":  "Fleet style: NOX ancient crystalline steampunk — grown deep purple / indigo crystal hull (not void black — hull mass must read on a black background), curved organic lines, brass Victorian ribbing and porthole rings like a deep-sea nautilus submarine, strong bioluminescent teal and violet glow from within, violet engine glow — beautiful, alien, unsettling. THIS FLEET STYLE OVERRIDES any other material or color: render ALL materials, colors and lighting in this style.",
 }
 
 # key → (faction, ship design line). Keys ARE the CONFIG.hulls keys.
@@ -1330,8 +1333,9 @@ PLAYER_LINE_SHIPS = {
 
 # per-sheet cell suffixes (installed as ship_<key><suffix>.png)
 PLAYER_LINE_JOBS = {
-    "flight": dict(style_attr="PLAYER_LINE_FLIGHT_STYLE", cols=3, rows=2, max_dim=420,
-                   cells=["", "_thrust", "_thrust_b", "_fire_laser", "_fire_cannon", "_fire_missile"]),
+    "flight": dict(style_attr="PLAYER_LINE_FLIGHT_STYLE", cols=3, rows=3, max_dim=448,
+                   cells=["", "_thrust", "_thrust_b", "_fire_laser", "_fire_cannon", "_fire_missile",
+                          "_thrust_boost", "_shield_hit", "_damage"]),
     "beauty": dict(style_attr="PLAYER_LINE_BEAUTY_STYLE", cols=2, rows=2, max_dim=640,
                    cells=["_beauty_front", "_beauty", "_hero", "_beauty_rear"]),
 }
@@ -1363,7 +1367,7 @@ def _keep_components(fg, min_px=250):
     return out
 
 
-def cut_out_registered(cells, pad=3, max_dim=420, dark_max=34):
+def cut_out_registered(cells, pad=8, max_dim=420, dark_max=34):
     """Animation-frame cutter: every cell is cropped to the UNION bbox of all
     cells' foreground, so the hull stays pixel-registered across frames — a
     per-cell tight crop would make the ship jump when the game swaps frames.
@@ -1408,10 +1412,10 @@ def cut_out_registered(cells, pad=3, max_dim=420, dark_max=34):
 # so every frame of a cycle comes from ONE image (consistent design) and is
 # cut with cut_out_registered (pixel-registered, no jitter). West = east
 # mirrored in-engine. sprites/mira/hero_<s|n|e>_<0..8>.png (0 idle, 1-8 walk)
-HERO_LOCK = """The character is a young colony hauler pilot who farms on the side: a big round head with tiny simple facial features, short tousled auburn hair, brass aviator goggles pushed up on the forehead, a worn brown leather flight jacket with rolled sleeves over a cream henley shirt, a bright orange scarf knotted at the neck, olive-green work trousers with a tool belt, tall brown lace-up boots, and a small tan canvas satchel across the back. Exact same character, same outfit, same colors and same size in every cell."""
+HERO_LOCK = """The character is a young colony hauler pilot who farms on the side: a big round head with tiny simple facial features, short tousled auburn hair, brass aviator goggles pushed up on the forehead, a worn brown leather flight jacket with rolled sleeves over a cream henley shirt, a bright orange scarf knotted at the neck, olive-green work trousers with a tool belt, tall brown lace-up boots, and a small tan canvas satchel that ALWAYS hangs at the character's left hip from a strap over the right shoulder. Exact same character, same outfit, same colors, same satchel side and same size in every cell."""
 HERO_STYLE = """Cute stylized 3D game character in soft matte clay-render style, chunky rounded proportions, hand-painted feel, soft warm saturated colors, one soft daylight from the upper left, gentle per-element ambient occlusion, cozy miniature diorama feel like a cartoon farming game. Each pose is ONE connected standing figure floating on a PURE BLACK background: no ground plane, no cast shadow, no props, no text, no labels, no numbers, no borders, no grid lines, generous black margin around each figure, full body visible head to boots.
 
-A single row of 9 cells, one pose per cell, the figure the SAME height and at the SAME vertical position in every cell — a walk-cycle sprite sheet."""
+{GRID}, one pose per cell, the figure the SAME height with the feet on the SAME invisible baseline in every cell — a walk-cycle sprite sheet. The walk is a lively, bouncy stride: knees clearly bent, the lifted foot well off the ground, arms swinging widely, so each pose reads clearly different from its neighbours."""
 HERO_SHEETS = {
     "s": HERO_STYLE + "\n\n" + HERO_LOCK + """
 
@@ -1427,7 +1431,7 @@ Every pose FACES STRAIGHT TOWARD THE CAMERA (front view, three-quarter downward 
 [9] high point: left leg swinging forward past the right, body slightly higher.""",
     "n": HERO_STYLE + "\n\n" + HERO_LOCK + """
 
-Every pose is seen from BEHIND — the character faces AWAY from the camera, walking away, so only the back of the head, the back of the jacket and the satchel are visible, no face:
+Every pose is seen from BEHIND — the character faces AWAY from the camera, walking away, so only the back of the head, the back of the jacket and the satchel are visible. NO face, NO eyes, NO nose in ANY cell — if a face is visible the sheet is wrong. All nine cells are back views:
 [1] idle: standing still, feet together, arms relaxed at the sides.
 [2] contact: left leg fully forward heel down, right leg back on the toe, right arm swung forward, left arm back.
 [3] recoil: weight settling onto the left leg, right foot lifting, arms starting to swing back.
@@ -1439,7 +1443,7 @@ Every pose is seen from BEHIND — the character faces AWAY from the camera, wal
 [9] high point: left leg swinging forward past the right, body slightly higher.""",
     "e": HERO_STYLE + "\n\n" + HERO_LOCK + """
 
-Every pose is a SIDE VIEW: the character faces to the RIGHT of the frame and walks rightward, nose and toes pointing right, the same direction in all nine cells:
+Every pose is a SIDE VIEW: the character faces to the RIGHT of the frame and walks rightward, nose and toes pointing right, the same direction in all nine cells. Keep the whole figure, swinging arms included, well inside its own cell with black margin all round; nothing crosses into a neighbouring cell:
 [1] idle: standing still, feet together, arms relaxed at the sides.
 [2] contact: NEAR leg fully forward heel down, FAR leg back on the toe, far arm swung forward, near arm back.
 [3] recoil: weight settling onto the NEAR leg, far foot lifting, arms starting to swing back.
@@ -1452,6 +1456,82 @@ Every pose is a SIDE VIEW: the character faces to the RIGHT of the frame and wal
 }
 
 
+def sheet_figures(sheet, n, pad=6, max_dim=420, dark_max=34, min_frac=0.25):
+    """Layout-free animation cutter: find every figure blob on a black sheet
+    (whatever grid the model actually drew), order them row-major, and cut the
+    first n with a SHARED window registered on each figure's head centre and
+    foot line — so frames stay pixel-registered like cut_out_registered, but a
+    5x2 sheet asked for as 3x3 still cuts cleanly."""
+    from collections import deque
+    arr = np.asarray(sheet.convert("RGB"), dtype=np.float32)
+    fg = ~flood_bg(arr, dark_max=dark_max)
+    h, w = fg.shape
+    lab = np.zeros(fg.shape, dtype=np.int32)
+    blobs = []
+    ys_all, xs_all = np.where(fg)
+    for sy, sx in zip(ys_all, xs_all):
+        if lab[sy, sx]:
+            continue
+        k = len(blobs) + 1
+        lab[sy, sx] = k
+        q = deque([(sy, sx)])
+        pts = []
+        while q:
+            y, x = q.popleft()
+            pts.append((y, x))
+            for ny, nx in ((y-1, x), (y+1, x), (y, x-1), (y, x+1), (y-1, x-1), (y-1, x+1), (y+1, x-1), (y+1, x+1)):
+                if 0 <= ny < h and 0 <= nx < w and fg[ny, nx] and not lab[ny, nx]:
+                    lab[ny, nx] = k
+                    q.append((ny, nx))
+        blobs.append((k, np.array(pts)))
+    if not blobs:
+        return [None] * n
+    big = max(len(p) for _, p in blobs)
+    keep = [(k, p) for k, p in blobs if len(p) >= big * min_frac]
+    # merge blobs that a stray gap split (a hand, a boot) into their figure: same column band
+    boxes = []
+    for k, p in keep:
+        y0, x0 = p.min(axis=0); y1, x1 = p.max(axis=0)
+        boxes.append([k, y0, y1, x0, x1])
+    merged = []
+    for b in sorted(boxes, key=lambda b: -(b[2]-b[1])*(b[4]-b[3])):
+        for m in merged:
+            if b[3] < m[4] + 4 and b[4] > m[3] - 4 and b[1] < m[2] + 4 and b[2] > m[1] - 4:
+                m[0].append(b[0]); m[1] = min(m[1], b[1]); m[2] = max(m[2], b[2]); m[3] = min(m[3], b[3]); m[4] = max(m[4], b[4]); break
+        else:
+            merged.append([[b[0]], b[1], b[2], b[3], b[4]])
+    rowh = max(m[2] - m[1] for m in merged)
+    merged.sort(key=lambda m: (round((m[1] + m[2]) / 2 / rowh), m[3]))
+    figs = merged[:n]
+    fw = max(m[4] - m[3] for m in figs) + 2 * pad
+    fh = max(m[2] - m[1] for m in figs) + 2 * pad
+    out = []
+    for ks, y0, y1, x0, x1 in figs:
+        m = np.isin(lab, ks)
+        top = m[y0:y0 + max(1, (y1 - y0) // 3)]          # head band → horizontal anchor
+        hx = int(round(np.where(top)[1].mean()))
+        wx0, wy1 = hx - fw // 2, y1 + pad
+        canvas = np.zeros((fh, fw, 4), dtype=np.uint8)
+        alpha = Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.0))
+        rgba = np.dstack([arr.astype(np.uint8), np.asarray(alpha)])
+        sy0, sx0 = wy1 - fh, wx0
+        cy0, cx0 = max(0, -sy0), max(0, -sx0)
+        sy0, sx0 = max(0, sy0), max(0, sx0)
+        ch, cw = min(fh - cy0, h - sy0), min(fw - cx0, w - sx0)
+        canvas[cy0:cy0 + ch, cx0:cx0 + cw] = rgba[sy0:sy0 + ch, sx0:sx0 + cw]
+        spr = Image.fromarray(canvas)
+        scale = min(1.0, max_dim / max(fw, fh))
+        if scale < 1.0:
+            spr = spr.resize((round(fw * scale), round(fh * scale)), Image.LANCZOS)
+        out.append(spr)
+    return out + [None] * (n - len(out))
+
+
+HERO_FIG_H = 300   # idle figure height after normalisation (px)
+# cols x rows per facing sheet: wide side/back poses need the bigger 3x3 cells
+HERO_GRID = {"s": (9, 1), "n": (3, 3), "e": (3, 3)}
+
+
 def run_hero(only=None, from_sheet=None):
     out_dir = HERE / "mira"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1459,6 +1539,8 @@ def run_hero(only=None, from_sheet=None):
     for d, prompt in HERO_SHEETS.items():
         if only and d != only:
             continue
+        cols, rows = HERO_GRID[d]
+        prompt = prompt.replace("{GRID}", "A single row of 9 cells" if rows == 1 else f"A {cols}x{rows} grid of 9 equal cells read left to right then top to bottom")   # (cut is layout-free; the grid only shapes the prompt)
         if from_sheet:
             sheet = Image.open(from_sheet).convert("RGB")
             print(f"reprocessing hero '{d}' from {from_sheet}…")
@@ -1466,8 +1548,15 @@ def run_hero(only=None, from_sheet=None):
             print(f"generating hero '{d}' sheet…")
             sheet = generate(prompt)
             sheet.save(DEBUG / f"hero_mira_{d}_sheet.png")
-        cells = list(grid_cells(sheet, 9, 1, inset=4))
-        sprs = cut_out_registered(cells, max_dim=420)
+        sprs = sheet_figures(sheet, 9)   # layout-free: the model rarely honours the exact grid
+        # Normalise across facings: scale this sheet so the idle figure is HERO_FIG_H
+        # px tall. The engine draws every frame at one fixed height from the canvas, so
+        # facings cut from different sheets would otherwise pop in size when turning.
+        if sprs[0] is not None:
+            bb = sprs[0].getchannel("A").point(lambda a: 255 if a > 40 else 0).getbbox()
+            if bb:
+                k = HERO_FIG_H / (bb[3] - bb[1])
+                sprs = [None if sp is None else sp.resize((max(1, round(sp.width * k)), max(1, round(sp.height * k))), Image.LANCZOS) for sp in sprs]
         for i, spr in enumerate(sprs):
             if spr is None:
                 print(f"  !! hero_{d}_{i}: nothing found in cell — regenerate this sheet")
@@ -1477,7 +1566,37 @@ def run_hero(only=None, from_sheet=None):
     print("\nINTEGRATION: sprites.js HERO keys (hero_<d>_<i>), overworld.js PFRAMES; python3 build.py")
 
 
-def run_playerlines(only=None, job_only=None, from_sheet=None, dark_max=34):
+def _alpha_margins(spr, a_min=8):
+    """Px from alpha bbox to canvas edges, or None if empty."""
+    if spr is None:
+        return None
+    bb = spr.getchannel("A").point(lambda p: 255 if p > a_min else 0).getbbox()
+    if not bb:
+        return None
+    w, h = spr.size
+    return {"w": w, "h": h, "L": bb[0], "R": w - bb[2], "T": bb[1], "B": h - bb[3]}
+
+
+def _flight_edge_ok(saved, min_px=4):
+    """Idle + boost + damage must sit ≥min_px from canvas edges. Returns (ok, lines)."""
+    lines, ok = [], True
+    for suf in ("", "_thrust_boost", "_damage"):
+        m = _alpha_margins(saved.get(suf))
+        tag = f"cell '{suf or 'idle'}'"
+        if m is None:
+            lines.append(f"  {tag}: empty")
+            ok = False
+        elif min(m["L"], m["R"], m["T"], m["B"]) < min_px:
+            lines.append(f"  {tag}: edge {m} (need ≥{min_px}px)")
+            ok = False
+        else:
+            lines.append(f"  {tag}: {m}")
+    return ok, lines
+
+
+def run_playerlines(only=None, job_only=None, from_sheet=None, dark_max=22):
+    # Stricter than flood_bg/cut_out default 34: only near-pure black is BG, so
+    # dark vex/nox plating is not eaten as background. Lower = less hull eaten.
     if only and only not in PLAYER_LINE_SHIPS:
         sys.exit(f"unknown ship '{only}' — one of: {', '.join(PLAYER_LINE_SHIPS)}")
     if job_only and job_only not in PLAYER_LINE_JOBS:
@@ -1487,39 +1606,65 @@ def run_playerlines(only=None, job_only=None, from_sheet=None, dark_max=34):
     DEBUG.mkdir(parents=True, exist_ok=True)
     styles = {"PLAYER_LINE_FLIGHT_STYLE": PLAYER_LINE_FLIGHT_STYLE,
               "PLAYER_LINE_BEAUTY_STYLE": PLAYER_LINE_BEAUTY_STYLE}
+    flags = []
     for key, (faction, design) in PLAYER_LINE_SHIPS.items():
         if only and key != only:
             continue
         for job, spec in PLAYER_LINE_JOBS.items():
             if job_only and job != job_only:
                 continue
-            if from_sheet:
-                sheet = Image.open(from_sheet).convert("RGB")
-                print(f"reprocessing player line '{key}' {job} from {from_sheet}…")
-            else:
-                print(f"generating player line '{key}' {job} sheet…")
-                sheet = generate(styles[spec["style_attr"]].format(
-                    design=design, accent=PLAYER_LINE_ACCENTS[faction]))
-                sheet.save(DEBUG / f"playerline_{key}_{job}_sheet.png")
-            print(f"  sheet {sheet.size[0]}x{sheet.size[1]}")
-            cells = list(grid_cells(sheet, spec["cols"], spec["rows"], inset=4))
-            if job == "flight":   # frame-registered union crop (no hull jitter on swap)
-                sprs = cut_out_registered(cells, max_dim=spec["max_dim"], dark_max=dark_max)
-            else:                 # showroom shots — per-cell tight crop is what we want
-                sprs = [cut_out(c, max_dim=spec["max_dim"], dark_max=dark_max) for c in cells]
-            for suffix, spr in zip(spec["cells"], sprs):
-                if spr is None:
-                    print(f"  !! ship_{key}{suffix}: nothing found in cell — regenerate this sheet")
-                    continue
-                fname = f"ship_{key}{suffix}.png"
-                spr.save(out_dir / fname)
-                print(f"  {fname}  {spr.size[0]}x{spr.size[1]}  "
-                      f"({(out_dir/fname).stat().st_size:,} B)")
+            attempts = 2 if (job == "flight" and not from_sheet) else 1
+            flight_ok = True
+            for attempt in range(1, attempts + 1):
+                if from_sheet:
+                    sheet = Image.open(from_sheet).convert("RGB")
+                    print(f"reprocessing player line '{key}' {job} from {from_sheet}…")
+                else:
+                    print(f"generating player line '{key}' {job} sheet"
+                          f"{f' (attempt {attempt}/{attempts})' if attempts > 1 else ''}…")
+                    sheet = generate(styles[spec["style_attr"]].format(
+                        design=design, accent=PLAYER_LINE_ACCENTS[faction]))
+                    sheet.save(DEBUG / f"playerline_{key}_{job}_sheet.png")
+                print(f"  sheet {sheet.size[0]}x{sheet.size[1]}")
+                cells = list(grid_cells(sheet, spec["cols"], spec["rows"], inset=4))
+                if job == "flight":   # frame-registered union crop (no hull jitter on swap)
+                    sprs = cut_out_registered(cells, pad=8, max_dim=spec["max_dim"], dark_max=dark_max)
+                else:                 # showroom shots — per-cell tight crop is what we want
+                    sprs = [cut_out(c, max_dim=spec["max_dim"], dark_max=dark_max) for c in cells]
+                saved = {}
+                for suffix, spr in zip(spec["cells"], sprs):
+                    if spr is None:
+                        print(f"  !! ship_{key}{suffix}: nothing found in cell — regenerate this sheet")
+                        continue
+                    fname = f"ship_{key}{suffix}.png"
+                    spr.save(out_dir / fname)
+                    saved[suffix] = spr
+                    print(f"  {fname}  {spr.size[0]}x{spr.size[1]}  "
+                          f"({(out_dir/fname).stat().st_size:,} B)")
+                if job != "flight":
+                    break
+                ok, lines = _flight_edge_ok(saved)
+                for ln in lines:
+                    print(ln)
+                if ok:
+                    flight_ok = True
+                    break
+                flight_ok = False
+                if attempt < attempts:
+                    print(f"  retrying '{key}' flight — edge/empty check failed")
+            if job == "flight" and not flight_ok:
+                msg = f"FLAG {key}: flight edge/empty after {attempts} attempts"
+                print(f"  {msg}")
+                flags.append(msg)
     print("\nINTEGRATION — player faction lines:")
     print("  1. src/game/sprites.js: register ship_<key> flight frames in SPACE_CLAY_KEYS")
     print("     + ship_<key>_beauty/_hero in STORY_KEYS (ships market carousel)")
-    print("  2. rendering.js frame swap (thrust/fire) + ships.js carousel")
+    print("  2. rendering.js frame swap (thrust/fire/boost/shield/damage) + ships.js carousel")
     print("  3. python3 build.py --check")
+    if flags:
+        print("\nFLAGS:")
+        for f in flags:
+            print(f"  {f}")
 
 
 # ─────────────────────── overworld per-world prop kits ───────────────────────
@@ -1856,7 +2001,7 @@ if __name__ == "__main__":
         run_playerlines(only=arg,
                         job_only=(sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] in ("flight", "beauty") else None),
                         from_sheet=sys.argv[4] if len(sys.argv) > 4 else None,
-                        dark_max=int(sys.argv[5]) if len(sys.argv) > 5 else 34)
+                        dark_max=int(sys.argv[5]) if len(sys.argv) > 5 else 22)
     if cmd == "world":
         # pipeline.py world [junk|asteroids|planets_a..planets_e|moons] [saved_sheet] [dark_max]
         if arg and arg not in WORLD_SHEETS:

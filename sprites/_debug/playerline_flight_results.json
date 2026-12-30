@@ -1,0 +1,132 @@
+[
+  {
+    "key": "aegis",
+    "status": "OK",
+    "attempts": 1,
+    "idle": {
+      "w": 396,
+      "h": 157,
+      "L": 21,
+      "R": 8,
+      "T": 6,
+      "B": 9
+    }
+  },
+  {
+    "key": "krag_ironclad",
+    "status": "OK",
+    "attempts": 1,
+    "idle": {
+      "w": 371,
+      "h": 202,
+      "L": 24,
+      "R": 6,
+      "T": 9,
+      "B": 7
+    }
+  },
+  {
+    "key": "krag_warbarge",
+    "status": "OK",
+    "attempts": 1,
+    "idle": {
+      "w": 366,
+      "h": 195,
+      "L": 20,
+      "R": 8,
+      "T": 7,
+      "B": 6
+    }
+  },
+  {
+    "key": "krag_dreadnought",
+    "status": "OK",
+    "attempts": 1,
+    "idle": {
+      "w": 379,
+      "h": 243,
+      "L": 26,
+      "R": 12,
+      "T": 8,
+      "B": 6
+    }
+  },
+  {
+    "key": "vex_lance",
+    "status": "OK",
+    "attempts": 1,
+    "idle": {
+      "w": 387,
+      "h": 228,
+      "L": 49,
+      "R": 12,
+      "T": 6,
+      "B": 21
+    }
+  },
+  {
+    "key": "vex_saber",
+    "status": "OK",
+    "attempts": 1,
+    "idle": {
+      "w": 374,
+      "h": 225,
+      "L": 36,
+      "R": 8,
+      "T": 8,
+      "B": 6
+    }
+  },
+  {
+    "key": "vex_executor",
+    "status": "OK",
+    "attempts": 1,
+    "idle": {
+      "w": 373,
+      "h": 212,
+      "L": 42,
+      "R": 7,
+      "T": 10,
+      "B": 6
+    }
+  },
+  {
+    "key": "nox_veil",
+    "status": "OK",
+    "attempts": 1,
+    "idle": {
+      "w": 388,
+      "h": 243,
+      "L": 32,
+      "R": 46,
+      "T": 7,
+      "B": 6
+    }
+  },
+  {
+    "key": "nox_umbra",
+    "status": "OK",
+    "attempts": 1,
+    "idle": {
+      "w": 360,
+      "h": 296,
+      "L": 6,
+      "R": 16,
+      "T": 6,
+      "B": 8
+    }
+  },
+  {
+    "key": "nox_eclipse",
+    "status": "OK",
+    "attempts": 1,
+    "idle": {
+      "w": 371,
+      "h": 209,
+      "L": 14,
+      "R": 6,
+      "T": 10,
+      "B": 6
+    }
+  }
+]

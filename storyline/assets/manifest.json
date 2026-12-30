@@ -32,16 +32,16 @@
     "krag_voss_angry":  { "status": "needs-generation", "fallback": "krag_voss_neutral", "faction": "krag", "lock_from": "krag_voss_neutral", "scene": "Chest-up portrait, facing the viewer three-quarters, furious snarl, ember eyes flaring bright, dim industrial dock interior behind him.", "aspect": "tall" },
 
     "krag_reva_neutral": {
-      "status": "needs-generation",
-      "fallback": "krag_voss_neutral",
+      "status": "existing",
+      "file": "sprites/intro/krag_reva_neutral.png",
       "character": "Reva, Krag companion",
       "faction": "krag",
       "lock": "REVA, a woman in her late 30s, weathered face, cropped practical hair with a streak of gray at the temple, mismatched salvager gear with visible repairs, pragmatic expression that defaults to unimpressed.",
       "scene": "Chest-up portrait, facing the viewer three-quarters, neutral unimpressed expression, cluttered salvage bay with stacked scrap and hanging work lamps behind her.",
       "aspect": "tall"
     },
-    "krag_reva_warm":  { "status": "needs-generation", "fallback": "krag_reva_neutral", "faction": "krag", "lock_from": "krag_reva_neutral", "scene": "Chest-up portrait, facing the viewer three-quarters, a small reluctant smile she did not plan on giving, caught slightly off guard, cluttered salvage bay with stacked scrap and hanging work lamps behind her.", "aspect": "tall" },
-    "krag_reva_grave": { "status": "needs-generation", "fallback": "krag_reva_neutral", "faction": "krag", "lock_from": "krag_reva_neutral", "scene": "Chest-up portrait, facing the viewer three-quarters, grave and hollowed out, gaze lowered, every trace of the unimpressed set gone from her face, cluttered salvage bay with stacked scrap and hanging work lamps behind her.", "aspect": "tall" },
+    "krag_reva_warm":  { "status": "existing", "file": "sprites/intro/krag_reva_warm.png", "faction": "krag", "lock_from": "krag_reva_neutral", "scene": "Chest-up portrait, facing the viewer three-quarters, a small reluctant smile she did not plan on giving, caught slightly off guard, cluttered salvage bay with stacked scrap and hanging work lamps behind her.", "aspect": "tall" },
+    "krag_reva_grave": { "status": "existing", "file": "sprites/intro/krag_reva_grave.png", "faction": "krag", "lock_from": "krag_reva_neutral", "scene": "Chest-up portrait, facing the viewer three-quarters, grave and hollowed out, gaze lowered, every trace of the unimpressed set gone from her face, cluttered salvage bay with stacked scrap and hanging work lamps behind her.", "aspect": "tall" },
 
     "vex_kael_neutral": {
       "status": "existing",
@@ -66,16 +66,16 @@
     },
 
     "vex_cade_neutral": {
-      "status": "needs-generation",
-      "fallback": "vex_dren_neutral",
+      "status": "existing",
+      "file": "sprites/intro/vex_cade_neutral.png",
       "character": "Cade, Vex companion",
       "faction": "vex",
       "lock": "CADE, a man in his early 40s, former military bearing that hasn't quite left despite the civilian clothes, short-cropped hair going silver at the sides, faint scar along jawline, expression of someone who still believes in something.",
       "scene": "Chest-up portrait, facing the viewer three-quarters, neutral expression, a quiet ship compartment with fleet-issue lockers and dim console glow behind him.",
       "aspect": "tall"
     },
-    "vex_cade_warm":  { "status": "needs-generation", "fallback": "vex_cade_neutral", "faction": "vex", "lock_from": "vex_cade_neutral", "scene": "Chest-up portrait, facing the viewer three-quarters, an open unguarded smile, the old bearing loosening for a moment, a quiet ship compartment with fleet-issue lockers and dim console glow behind him.", "aspect": "tall" },
-    "vex_cade_grave": { "status": "needs-generation", "fallback": "vex_cade_neutral", "faction": "vex", "lock_from": "vex_cade_neutral", "scene": "Chest-up portrait, facing the viewer three-quarters, grave and stricken, jaw locked, the belief in his face visibly costing him, a quiet ship compartment with fleet-issue lockers and dim console glow behind him.", "aspect": "tall" },
+    "vex_cade_warm":  { "status": "existing", "file": "sprites/intro/vex_cade_warm.png", "faction": "vex", "lock_from": "vex_cade_neutral", "scene": "Chest-up portrait, facing the viewer three-quarters, an open unguarded smile, the old bearing loosening for a moment, a quiet ship compartment with fleet-issue lockers and dim console glow behind him.", "aspect": "tall" },
+    "vex_cade_grave": { "status": "existing", "file": "sprites/intro/vex_cade_grave.png", "faction": "vex", "lock_from": "vex_cade_neutral", "scene": "Chest-up portrait, facing the viewer three-quarters, grave and stricken, jaw locked, the belief in his face visibly costing him, a quiet ship compartment with fleet-issue lockers and dim console glow behind him.", "aspect": "tall" },
 
     "nox_sive_neutral": {
       "status": "existing",
@@ -89,8 +89,8 @@
     "nox_sive_pleased": { "status": "needs-generation", "fallback": "nox_sive_neutral", "faction": "nox", "lock_from": "nox_sive_neutral", "scene": "Chest-up portrait, facing the viewer three-quarters, the thin smile widened a fraction too far, violet eyes brightening, dark cryo-bay frost haze behind them.", "aspect": "tall" },
 
     "nox_lira_neutral": {
-      "status": "needs-generation",
-      "fallback": "nox_sive_neutral",
+      "status": "existing",
+      "file": "sprites/intro/nox_lira_neutral.png",
       "character": "Lira, Nox companion",
       "faction": "nox",
       "note": "Lock v2. v1 said 'Nox administrative insignia' and 8 of 9 candidates baked a legible 'NOX' word-badge onto her chest, which the shared STYLE block explicitly forbids. Describing the insignia as a wordless geometric sigil is what fixed it — keep it that way.",
@@ -98,8 +98,8 @@
       "scene": "Chest-up portrait, facing the viewer three-quarters, neutral composed expression, a dim Nox administrative alcove with thin violet data-light tracing the wall behind her.",
       "aspect": "tall"
     },
-    "nox_lira_warm":  { "status": "needs-generation", "fallback": "nox_lira_neutral", "faction": "nox", "lock_from": "nox_lira_neutral", "scene": "Chest-up portrait, facing the viewer three-quarters, a brief genuine smile that arrives before she can file it away, a dim Nox administrative alcove with thin violet data-light tracing the wall behind her.", "aspect": "tall" },
-    "nox_lira_grave": { "status": "needs-generation", "fallback": "nox_lira_neutral", "faction": "nox", "lock_from": "nox_lira_neutral", "scene": "Chest-up portrait, facing the viewer three-quarters, grave and very still, composure held together by effort alone, a dim Nox administrative alcove with thin violet data-light tracing the wall behind her.", "aspect": "tall" },
+    "nox_lira_warm":  { "status": "existing", "file": "sprites/intro/nox_lira_warm.png", "faction": "nox", "lock_from": "nox_lira_neutral", "scene": "Chest-up portrait, facing the viewer three-quarters, a brief genuine smile that arrives before she can file it away, a dim Nox administrative alcove with thin violet data-light tracing the wall behind her.", "aspect": "tall" },
+    "nox_lira_grave": { "status": "existing", "file": "sprites/intro/nox_lira_grave.png", "faction": "nox", "lock_from": "nox_lira_neutral", "scene": "Chest-up portrait, facing the viewer three-quarters, grave and very still, composure held together by effort alone, a dim Nox administrative alcove with thin violet data-light tracing the wall behind her.", "aspect": "tall" },
 
     "player_hauler_neutral": {
       "status": "existing",
@@ -111,12 +111,13 @@
       "aspect": "tall"
     },
     "player_hauler_weary": { "status": "needs-generation", "fallback": "player_hauler_neutral", "faction": "krag", "lock_from": "player_hauler_neutral", "scene": "Chest-up portrait, facing the viewer three-quarters, exhausted thousand-yard stare, shoulders slumped, scuffed station corridor behind them.", "aspect": "tall" },
+    "player_hauler_battered": { "status": "existing", "file": "sprites/intro/player_hauler_battered.png", "faction": "krag", "aspect": "tall", "note": "Act 2 reaction plate. Generic battered-pilot card (not lock_from player_hauler_neutral)." },
 
     "vex_dren_grim": { "status": "needs-generation", "fallback": "vex_dren_neutral", "faction": "vex", "lock_from": "vex_dren_neutral", "scene": "Chest-up portrait, facing the viewer three-quarters, the easy smile entirely gone, mouth set, eyes tired and level, starship bridge consoles softly lit behind him.", "aspect": "tall", "note": "Act 1 vex_a1_06 — Dren reading the picket log." },
 
     "explosion_debris_portrait": {
-      "status": "needs-generation", "fallback": "player_hauler_neutral", "faction": "krag", "aspect": "tall",
-      "note": "Explosion set — reaction shot. Standalone lock, NOT lock_from player_hauler_neutral: written as a generic battered pilot rather than the Act 0 protagonist. Switch to lock_from if this should be the same person.",
+      "status": "existing", "file": "sprites/intro/player_hauler_battered.png", "faction": "krag", "aspect": "tall",
+      "note": "Explosion set — reaction shot. Shipped as player_hauler_battered. Standalone lock, NOT lock_from player_hauler_neutral.",
       "lock": "A battered space hauler pilot just after their ship took damage. Helmet visor cracked, soot on face.",
       "scene": "Close portrait, emergency light casting dramatic red glow, expression of grim determination mixed with shock. 3:4 portrait card, painterly space-opera art style, dark moody lighting."
     }
@@ -157,17 +158,17 @@
       "scene": "Exterior of an unlit mooring spar of dark metal far out in empty space, no lights and no markings, a small tug sealed against it, deep violet nebula haze behind, overwhelming emptiness, no people."
     },
     "explosion_debris_field": {
-      "status": "needs-generation", "fallback": "bg_space_contested", "faction": "krag", "aspect": "wide",
+      "status": "existing", "file": "sprites/intro/explosion_debris_field.png", "faction": "krag", "aspect": "wide",
       "note": "Explosion set — the aftermath wide shot.",
       "scene": "Deep space debris field after a freighter explosion, 5-minute OHLCV trading game art style. Glowing hull fragments tumbling in slow motion, emergency beacon lights blinking amber, gas venting in iridescent plumes against star-field. Widescreen 16:9 cinematic background, painterly space-opera aesthetic, dark moody palette with warm orange-red fire glow."
     },
     "explosion_cockpit_impact": {
-      "status": "needs-generation", "fallback": "bg_space_contested", "faction": "krag", "aspect": "wide",
+      "status": "existing", "file": "sprites/intro/explosion_cockpit_impact.png", "faction": "krag", "aspect": "wide",
       "note": "Explosion set — the moment of impact, from inside.",
       "scene": "Interior cockpit view during ship impact, trading freighter game visual novel scene. Warning lights flooding the cabin red, cracked viewport showing fireball outside, dust and sparks, pilot gripping controls, cinematic widescreen 16:9. Dark space-opera palette, painterly style, high emotional tension."
     },
     "explosion_silent_wreck": {
-      "status": "needs-generation", "fallback": "bg_space_contested", "faction": "nox", "aspect": "wide",
+      "status": "existing", "file": "sprites/intro/explosion_silent_wreck.png", "faction": "nox", "aspect": "wide",
       "note": "Explosion set — the cold aftermath. Nox palette chosen for the blue-black/violet cast the prompt asks for.",
       "scene": "Silent wreck of a small freighter tumbling in deep space, no fire left — just cold metal and stars. Bodies of cargo containers drifting apart. Haunting, quiet, cinematic 16:9 background. Dark blue-black space palette, painterly style — the emotional aftermath, not the explosion."
     }

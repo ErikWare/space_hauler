@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate 10 station fixer portraits + 4 global merc NPC portraits."""
+"""Generate 10 station fixer portraits + 4 global merc NPC portraits + lounge dispatch clerk."""
 import base64, json, os, pathlib, sys, time
 import requests
 
@@ -30,6 +30,7 @@ FIXERS = [
   ("zera", "ZERA, a HUMAN woman, mid 40s, cool pale skin, short ash hair, analytical blue-grey eyes. Always wears a clean instrument-blue data coat. Clinical curiosity."),
   ("pell", "PELL, a HUMAN woman, mid 30s, cool olive-brown skin, dark hair under a half-hood, knowing eyes. Always wears soft violet fringe gear. Oblique fixer."),
   ("oryn", "ORYN, a HUMAN man, early 50s, scarred cheek, close-cropped iron hair, hard brown eyes. Always wears orange-trimmed security kit. Ex-militia contractor."),
+  ("station_clerk", "STATION CLERK, a HUMAN woman, mid 40s, warm olive-brown skin, short practical dark hair with grey at the temples, calm brown eyes. Always wears a slate-grey station ops uniform with a small amber collar tab and a comms headset. Calm professional, dispatch-board bearing."),
 ]
 
 
