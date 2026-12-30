@@ -14,5 +14,6 @@
 - **U-13** ANSWERED 2026-12-30: drone switch mockup approved; repair order is player, tank, attack, repair drones; after a fight the repair drones mend the whole fleet by themselves (SH-30).
 - **U-14** Run the stress battle (SH-33) on a real iPhone and read out the numbers; no Mac can measure a phone's graphics chip. Default: the budget is judged on the Mac at 4x CPU slowdown.
 - **U-15** Should the guns fitted to the player's own ship show on its hull, as modules do on the drones (SH-35)? Default: yes, after the stations are in.
-- **U-16** Online battles between real players do not exist yet: the button says "coming soon" and nothing is sent. Build them (Game Center matchmaking and live sync) as the main item of the next version? Default: not in v1.1.0; the battle data is made ready for it (SH-38).
-- **U-17** Approve the cantina and wrist console mockups shown 2026-12-30, and say whether they belong in v1.1.0 or the next version. Default: one station first as a playable demo, then all ten; the tabs of today stay as the quick way.
+- **U-16** ANSWERED 2026-12-30 by default: online battles are not in v1.1.0; the user saw "next version" and did not object. Ask again when the next version opens.
+- **U-17** ANSWERED 2026-12-30: both mockups and their defaults approved; ten unique stations with their own residents, dock foreman one per faction (SH-39 to SH-42).
+- **U-18** Approve the cast list for the ten station rooms (SH-42), when written. Default: none; the rooms after Mira wait for it.
