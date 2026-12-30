@@ -854,10 +854,6 @@ Object.assign(GAME, {
       toast("RELIC GATE — all twelve. Endgame unlocked.", "#ffd24a", 4);
     }
   },
-  relicArtPath(id) {
-    const spec = HAIL_RELICS.find(r => r.id === id);
-    return spec ? ("sprites/relics/" + spec.art + ".png") : null;
-  },
   drawRelicPickupHUD(g) {
     if (HEADLESS) return;
     const s = this.state, pk = s && s._relicPickup;
