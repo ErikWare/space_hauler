@@ -60,6 +60,7 @@ function fit() {                                                     // as the g
 }
 const at = e => { const dpr = Math.min(2, devicePixelRatio || 1); return [(e.clientX * dpr - ox) / sx, (e.clientY * dpr - oy) / sy]; };
 canvas.addEventListener('pointerdown', e => { const [x, y] = at(e); OVERWORLD.tap(x, y, S); });
+canvas.addEventListener('wheel', e => { e.preventDefault(); input.zoomEdge = e.deltaY < 0 ? 1 : -1; }, { passive: false });
 const down = {}, KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
 const steer = () => { input.ax = input.ay = 0; for (const k in down) if (down[k] && KEYS[k]) { input.ax += KEYS[k][0]; input.ay += KEYS[k][1]; } };
 addEventListener('keydown', e => { if (KEYS[e.code]) { down[e.code] = 1; steer(); e.preventDefault(); } if (e.repeat) return; if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') input.dock = true; if (e.code === 'KeyV') look(today.hidden); if (e.code === 'Escape') { look(false); OVERWORLD.hush(); } });
