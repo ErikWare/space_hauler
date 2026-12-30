@@ -1596,6 +1596,10 @@ def check():
     console.log(bad ? ('SELFTEST FAILED (' + bad + ')') : 'ALL GREEN');
     process.exit(bad ? 1 : 0);
     """
+    if subprocess.run(["node", os.path.join(ROOT, "tests", "check_saves.js"), OUT], cwd=ROOT, timeout=120).returncode:
+        print("SELFTEST FAILED (old saves)")
+        return 1
+
     r = subprocess.run(["node", "-e", runner, OUT], cwd=ROOT)
     return r.returncode
 
