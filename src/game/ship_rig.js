@@ -1006,6 +1006,9 @@ const ShipRig = (() => {
   function release() { if (!gpu) return; const g = gpu; gpu = null; g.rt.depthTexture.dispose(); g.rt.dispose(); g.fxMesh.geometry.dispose(); for (const m of [g.lit, g.far, g.deep, g.veil, g.fx]) m.dispose(); g.copy.width = g.copy.height = 0; g.r.setSize(...g.was, false); }
   function keep(ids) { for (const k in cache) if (!ids.includes(k.replace('+', '')) && !FITTINGS[k.replace('+', '')]) { cache[k].geo.dispose(); cache[k].bubble.dispose(); delete cache[k]; } for (const k in jobs) delete jobs[k]; }
 
+  // Free the close-up meshes, all but those of ids. Flight detail stays.
+  function trim(ids) { for (const k in cache) if (k.endsWith('+') && !ids.includes(k.slice(0, -1))) { cache[k].geo.dispose(); cache[k].bubble.dispose(); delete cache[k]; } for (const k in jobs) if (k.endsWith('+') && !ids.includes(k.slice(0, -1))) delete jobs[k]; }
+
   function geometry(d) {
     const A = (a, n, q) => new THREE.BufferAttribute(a, n, q), geo = new THREE.BufferGeometry(), bubble = new THREE.BufferGeometry();
     geo.setAttribute('position', A(d.pos, 3)); geo.setAttribute('normal', A(d.nrm, 3, true)); geo.setAttribute('aCol', A(d.col, 4, true)); geo.setAttribute('aMat', A(d.mat, 4, true)); geo.setAttribute('aCell', A(d.cell, 4)); geo.setAttribute('aLit', A(d.lit, 4, true)); geo.setIndex(A(d.idx, 1));
@@ -1201,6 +1204,6 @@ const ShipRig = (() => {
   }
   const memory = () => { const g = gpu; let mesh = 0; for (const k in cache) mesh += cache[k].bytes; return { mesh, shadow: g ? SHADOW * SHADOW * 3 : 0, canvas: g ? g.canvas.width * g.canvas.height * 4 * 9 : 0, copy: g ? g.copy.width * g.copy.height * 4 : 0, atlas: g ? g.size : null }; };   // canvas: 4x colour and depth, plus the resolved picture
   const sculpt = (id, close = false) => { const j = make(model(id), close); for (;;) { const r = j.next(); if (r.done) return r.value; } };   // typed arrays; runs without a DOM
-  return { available, create: (id, o) => new Ship(id, o), prepare, prepareStep, ready, keep, render, release, sculpt, memory, fitting, DETAIL, SHIPS, FAMILIES, FITTINGS };
+  return { available, create: (id, o) => new Ship(id, o), prepare, prepareStep, ready, keep, trim, render, release, sculpt, memory, fitting, DETAIL, SHIPS, FAMILIES, FITTINGS };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ShipRig;
