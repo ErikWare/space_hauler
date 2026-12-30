@@ -68,14 +68,17 @@ const PILOTS = (() => {
   }
   // The raid. Returns true while it flies by itself (home, at the berth); raid.go: where to be in a fight.
   function raider(run) {
-    const s = GAME.state, { at, done, unit } = SECTORS, plan = run.sc.plan, lure = run.sc.lure; let home = false, dock = 0;
+    const s = GAME.state, { at, done, unit } = SECTORS, plan = run.sc.plan, lure = run.sc.lure, trick = run.sc.feint; let home = false, dock = 0, feint = trick != null, wait = 0;
     const next = () => plan.find(p => !done(p)), low = () => s.fuel < s.fuelMax * 0.2 || s.hp.hull < s.hp.hullMax * 0.55 || s.hp.shield < 1 && s.hp.armor < s.hp.armorMax * 0.15;
     const raid = dt => {
-      if (dock > 0) { dock -= dt; Object.assign(s, { x: run.home.x, y: run.home.y, vx: 0, vy: 0, invuln: 1 }); if (dock <= 0) { for (const l of ['shield', 'armor', 'hull']) s.hp[l] = s.hp[l + 'Max']; s.fuel = s.fuelMax; s.fuelOut = false; run.trips++; const c = look(run); run.mark = { t: run.t, took: c.took, dealt: c.dealt }; } return true; }
+      if (dock > 0) { dock -= dt; Object.assign(s, { x: run.home.x, y: run.home.y, vx: 0, vy: 0, invuln: 1 }); if (dock <= 0) { for (const l of ['shield', 'armor', 'hull']) s.hp[l] = s.hp[l + 'Max']; s.fuel = s.fuelMax; s.fuelOut = false; run.trips++; feint = trick != null; wait = 0; const c = look(run); run.mark = { t: run.t, took: c.took, dealt: c.dealt }; } return true; }
       if (!home && low()) { home = true; ForgeCombat.clearLock(); for (const k of slots()) if (k.active) GAME.toggleSkill(k.i); }
       if (!home) return false; thrust(s, run.home.x, run.home.y); if (near(run.home, s) < CONFIG.dockR) { home = false; dock = 20; } return true;
     };
     raid.go = (c, go) => {
+      if (feint) {   // wake an outer place until it calls, give the helpers time to leave the main one, then go there
+        const p = at(trick); if (done(trick)) feint = false; else if (SECTORS.now.called.has(p) && (wait += 0.3) > 8) { feint = false; ForgeCombat.clearLock(); } else return { x: p.x, y: p.y, r: 700 };
+      }
       const o = at(next()); if (!o) return go; const seen = c.awake.filter(a => near(a, s) < 2500), left = o._ships.some(a => a.hp.hull > 0) || !o.streamed;
       if (!left && !seen.length) return { x: o.x, y: o.y, r: 40 };                                   // nobody left: take it
       const u = unit(o, run.home), edge = { x: o.x + u.x * (o.turretRange + 450), y: o.y + u.y * (o.turretRange + 450), r: 150 };

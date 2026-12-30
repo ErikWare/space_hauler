@@ -9,11 +9,14 @@ const SCENARIOS = (() => {
     freighter: { ship: 'atlas', tier: 'rare', ilvl: 5, guns: ['laser', 'cannon'], systems: ['shield_regen_module', 'armor_repair_module', 'combat_hardener', 'overload_pulse', 'energy_neut'] },
     destroyer: { ship: 'vex_executor', tier: 'unique', ilvl: 12, guns: ['laser', 'cannon', 'cannon', 'missile'], systems: ['shield_regen_module', 'armor_repair_module', 'combat_hardener', 'overload_pulse', 'emp_bomb'] },
   };
-  const all = { second: true, help: true, shield: 0.5 }, ways = {}, sector = (name, fit, danger, outer) => {   // the same sector four ways
-    for (const [way, o] of Object.entries({ head: { plan: ['main'] }, cut: { plan: ['main'], cut: outer }, outer: { plan: [...Array(outer).keys(), 'main'], lure: true }, lure: { plan: ['main'], lure: true } }))
-      ways[name + '_' + way] = SECTORS.scene({ sector: true, pilots: ['raid'], note: name + ' ' + way, ...fits[fit], danger, outer, try: all, ...o });
+  // The rules sectors.js tries out, by kind of sector (backlog/v1.1.0-sectors.md); each sector five ways.
+  const KINDS = { open: { help: true }, held: { help: true, yard: 90 }, strong: { help: true, yard: 45, squads: 1 }, citadel: { help: true, yard: 15, squads: 2, grade: 2 } };
+  const ways = {}, sector = (name, fit, danger, outer, kind) => {
+    for (const [way, o] of Object.entries({ head: { plan: ['main'] }, cut: { plan: ['main'], cut: outer }, outer: { plan: [...Array(outer).keys(), 'main'], lure: true }, lure: { plan: ['main'], lure: true }, feint: { plan: ['main'], feint: 0 } }))
+      ways[name + '_' + way] = SECTORS.scene({ sector: true, pilots: ['raid'], note: name + ' ' + way, ...fits[fit], danger, outer, try: KINDS[kind], ...o });
   };
-  sector('weak', 'starter', 2, 2); sector('early', 'starter', 3, 2); sector('strong', 'freighter', 5, 3); sector('deep', 'destroyer', 7, 3);
+  sector('weak', 'starter', 2, 2, 'open'); sector('early', 'starter', 3, 2, 'held'); sector('strong', 'freighter', 5, 3, 'strong'); sector('deep', 'destroyer', 7, 3, 'citadel');
+  sector('strong_by_starter', 'starter', 5, 3, 'strong'); sector('strong_by_destroyer', 'destroyer', 5, 3, 'strong'); sector('deep_by_freighter', 'freighter', 7, 3, 'citadel');
   return {
     // Even fights: the enemy has gear of the player's own kind, and a little more of everything than guns alone can beat.
     early: { note: 'starter ship, plain gear, 5 pirates', ship: 'vulture', tier: 'normal', danger: 3, guns: ['laser'], systems: ['shield_regen_module', 'combat_hardener', 'emp_bomb'], enemies: [ships('pirate', 3, '4 fighter rare, webber normal')] },
