@@ -18,6 +18,11 @@
 //     ShipRig.render([s, ...], zoom * dpr);          // once per frame: every visible ship
 //     s.draw(ctx, x, y);                             // then in y-sort order; false = draw the sprite
 //   }
+//   Drones: ids 'drone_<attack|tank|repair>_t<0|1|2>'; s.fit(d.loadout) puts its modules on the mounts.
+//   Towing: s.towing([{ key, x, y, r, leash }, ...]) every frame before advance(): the loads as the game has them, nearest
+//   first, measured from the ship. Grab, release, weight and the bow of the line follow from that; nothing is moved.
+//   Helping: s.beam = { type: 'repair' | 'shield', x, y, r } to a friend, measured from the ship; null ends it.
+//   s.drawLines(ctx, x, y) draws both, after the ships and the loads.
 //   ShipRig.release();                               // when flight ends: gives the shared canvas back as it was
 //
 // Units: a model is written in the frame of its old picture. x = 0, z = 0 is the picture's middle (the pivot), 1 = half
@@ -28,7 +33,7 @@
 // ShipRig.prepare(id) builds at once; prepareStep([ids], ms) a few ms at a time, until it returns 0.
 const ShipRig = (() => {
   'use strict';
-  const { sin, cos, abs, min, max, sqrt, hypot, PI, exp, floor, ceil, round, pow } = Math, TAU = PI * 2, RAD = PI / 180;
+  const { sin, cos, atan2, sign, abs, min, max, sqrt, hypot, PI, exp, floor, ceil, round, pow } = Math, TAU = PI * 2, RAD = PI / 180;
   const { clamp, lerp, ss, add, sub, mul, dot, cross, norm, len } = CharRig.clay;
   const wrap = a => { a = (a + PI) % TAU; return (a < 0 ? a + TAU : a) - PI; }, rgb = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
   const steps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));
@@ -712,6 +717,10 @@ const ShipRig = (() => {
     remote: { tip: [0.17, 0.27, 0], parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.085], [0.04, 0.08], [0.05, 0.034], [0.15, 0.03], [0.16, 0]] }], ['lathe', { m: 'white', at: [0.02, 0.18, 0], rot: [0, 0, 35], prof: [[-0.05, 0], [-0.045, 0.05], [0.0, 0.13], [0.05, 0.175, 'trim'], [0.065, 0.17, 'trim'], [0.05, 0.155, 'steel'], [0.01, 0.1, 'steel'], [-0.015, 0.04, 'steel'], [-0.02, 0]] }], ['lathe', { m: 'steel', at: [0.02, 0.18, 0], rot: [0, 0, 35], prof: [[-0.02, 0.014], [0.09, 0.012, 'cyan'], [0.1, 0.034, 'cyan'], [0.15, 0.034, 'cyan'], [0.165, 0]] }]] },
     utility: { parts: [['plate', { m: 'white', y: [-0.01, 0.12], b: 0.016, slope: 0.012, shape: box(-0.1, 0.1, -0.085, 0.085), frame: [0.022, 'trim', 'dark'] }], ['tube', { m: 'steel', r: 0.013, pts: [[-0.05, 0.1, 0.04], [-0.08, 0.32, 0.04]] }], ['lathe', { m: 'lamp', axis: 'y', at: [0.03, 0.11, -0.01], prof: [[0, 0.035], [0.02, 0.03], [0.03, 0]] }]] },
   };
+  // The grapple at the end of a tow line, jaws open in flight and shut on a load.
+  for (const [id, side, top] of [['claw', [[0, 0, 0.17], [0.24, 0, 0.52], [0.6, 0, 0.56], [0.9, 0, 0.24]], [[0, 0.15, 0], [0.3, 0.44, 0], [0.64, 0.42, 0], [0.9, 0.14, 0]]], ['claw_open', [[0, 0, 0.17], [0.1, 0, 0.6], [0.4, 0, 0.88], [0.82, 0, 0.8]], [[0, 0.15, 0], [0.12, 0.55, 0], [0.42, 0.72, 0], [0.8, 0.6, 0]]]]) FITTINGS[id] = { grain: 5, parts: [
+    ['lathe', { m: 'steel', prof: [[-0.6, 0], [-0.58, 0.1], [-0.46, 0.14, 'trim'], [-0.36, 0.14, 'trim'], [-0.34, 0.2], [-0.02, 0.24], [0.02, 0.2, 'lamp'], [0.1, 0.17, 'lamp'], [0.12, 0]] }], ['tube', { m: 'trim', closed: 1, r: 0.045, pts: [[-0.6, 0, -0.12], [-0.76, 0, 0], [-0.6, 0, 0.12], [-0.48, 0, 0]] }],
+    ['tube', { m: 'orange', sym: 1, r: [0.13, 0.07], flat: 0.8, pts: side }], ['tube', { m: 'orange', r: [0.12, 0.06], pts: top }], ['lathe', { m: 'steel', axis: 'y', sym: 1, at: [0.0, 0.0, 0.2], prof: [[-0.14, 0], [-0.14, 0.12], [0.14, 0.12], [0.15, 0.05, 'trim'], [0.18, 0]] }]] };
   for (const id in FITTINGS) Object.assign(FITTINGS[id], { id, family: 'drone', aspect: 1 });
   // Which part shows a module of the game's loadout: weapons by their item, or by name for the ones built in.
   function fitting(m) { if (!m) return null; if (typeof m === 'string') return m; if (m.type !== 'weapon') return FITTINGS[m.type] ? m.type : 'utility'; const w = m.srcItem && m.srcItem.weapon, k = w ? w.type : /missile|torpedo|rocket/i.test(m.name) ? 'missile' : /cannon|gun|flak/i.test(m.name) ? 'cannon' : 'laser'; return FITTINGS[k] ? k : 'laser'; }
@@ -873,7 +882,7 @@ const ShipRig = (() => {
 
   // One ship's mesh, a step at a time: shape, then occlusion from 48 directions by small depth pictures made on the CPU.
   function* make(def, close) {
-    const m = kit(def, close); yield; refine(m, close ? 0.075 : 0.13); yield;
+    const m = kit(def, close); yield; refine(m, (close ? 0.075 : 0.13) * (def.grain || 1)); yield;
     const P = m.pos, N = m.nrm, I = m.idx, n = P.length / 3, lo = [9, 9, 9], hi = [-9, -9, -9];
     for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], v = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], q = cross(u, v); if (q[0] * (N[a] + N[b] + N[c]) + q[1] * (N[a + 1] + N[b + 1] + N[c + 1]) + q[2] * (N[a + 2] + N[b + 2] + N[c + 2]) < 0) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } }
     for (let i = 0; i < n; i++) { const l = hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; for (let a = 0; a < 3; a++) { N[i * 3 + a] /= l; lo[a] = min(lo[a], P[i * 3 + a]); hi[a] = max(hi[a], P[i * 3 + a]); } }
@@ -1006,23 +1015,50 @@ const ShipRig = (() => {
   function prepareStep(ids, ms = 4, close = false) { const end = performance.now() + ms; let left = 0; for (const id of ids) if (performance.now() > end ? !ready(id, close) : !step(id, close, end)) left++; return left; }
 
   // ── a ship in flight ────────────────────────────────────────────────────
-  const FLASH = { laser: 0.16, cannon: 0.34, missile: 0.55 }; let born = 0;
+  const FLASH = { laser: 0.16, cannon: 0.34, missile: 0.55 }, GRAB = 0.24, REEL = 0.38; let born = 0;   // GRAB, REEL: seconds the grapple flies out and back
   class Ship {
     constructor(id, o = {}) {
-      if (!SHIPS[id]) throw Error('no ship ' + id); this.def = SHIPS[id]; this.fam = { ...FAMILIES[this.def.family], ...(this.def.jet && { jet: this.def.jet }), ...(this.def.beam && { beam: this.def.beam }) }; this.width = 80; this.heading = 0; this.pitch = PI / 2; this.persp = 0; this.bank = 0; this.nose = 0; this.auto = true;
-      this.fits = []; this.thrust = 0; this.boost = 0; this.damage = 0; this.shield = 0; this.hitAt = [0.6, 0, 0]; this.shot = null; this.shotAge = 0; this.power = 0; this.push = 0; this.t = born++ * 1.7; this.last = null; this.vb = 0; this.vn = 0; Object.assign(this, o); if (o.loadout) this.fit(o.loadout);
+      this.def = model(id); if (!this.def) throw Error('no ship ' + id); this.fam = { ...FAMILIES[this.def.family], ...(this.def.jet && { jet: this.def.jet }), ...(this.def.beam && { beam: this.def.beam }) }; this.width = 80; this.heading = 0; this.pitch = PI / 2; this.persp = 0; this.bank = 0; this.nose = 0; this.auto = true;
+      this.fits = []; this.lines = []; this.weight = 0; this.lean = 0; this.beam = null; this.beamOn = 0; this.thrust = 0; this.boost = 0; this.damage = 0; this.shield = 0; this.hitAt = [0.6, 0, 0]; this.shot = null; this.shotAge = 0; this.power = 0; this.push = 0; this.t = born++ * 1.7; this.last = null; this.vb = 0; this.vn = 0; Object.assign(this, o); if (o.loadout) this.fit(o.loadout);
     }
     // Modules on the mounts, in slot order: the drone's loadout, or names of FITTINGS. Costs no build once the parts are made.
     fit(loadout) { this.fits = (this.def.mounts || []).flatMap((p, i) => { const id = fitting(loadout[i]); return id ? [{ id, at: [...p, 1] }] : []; }); }
     muzzles(g) { const own = this.fits.flatMap(f => (FITTINGS[f.id].muz || []).map(q => ({ id: f.id, p: add(q, f.at) }))), same = own.filter(q => q.id === this.shot); return own.length ? (same.length ? same : own).map(q => q.p) : g.muz; }
+    tip() { const want = (this.aim || {}).type === 'shield' ? 'remote' : 'repair', f = this.fits.find(f => f.id === want) || this.fits.find(f => FITTINGS[f.id].tip); return f ? add(FITTINGS[f.id].tip, f.at) : [0.7, 0.1, 0]; }
     fire(type) { this.shot = type; this.shotAge = 0; }
     hit(angle) { this.shield = 1; const a = (angle === undefined ? this.heading : angle) - this.heading; this.hitAt = [cos(a) * 0.7, sin(a) * 0.45, 0]; }
     advance(dt) {
       this.t += dt; if (this.shot && (this.shotAge += dt / FLASH[this.shot]) >= 1) this.shot = null; this.shield = max(0, this.shield - dt * 1.9);
       const ease = r => 1 - exp(-dt * r); this.power += (this.thrust - this.power) * ease(9); this.push += (this.boost - this.push) * ease(7);
-      const rate = this.last === null || dt <= 0 ? 0 : wrap(this.heading - this.last) / dt; this.last = this.heading; if (!this.auto) return;
-      // banks into the turn, lifts the nose under power: two springs
-      const want = clamp(rate * 0.24, -0.62, 0.62) + 0.025 * sin(this.t * 1.3), lift = 0.05 * this.power + 0.07 * this.push + 0.012 * sin(this.t * 0.9 + 1); for (let i = 0; i < 2; i++) { const h = min(dt, 0.05) / 2; this.vb += ((want - this.bank) * 90 - this.vb * 15) * h; this.bank += this.vb * h; this.vn += ((lift - this.nose) * 60 - this.vn * 13) * h; this.nose += this.vn * h; }
+      const rate = this.last === null || dt <= 0 ? 0 : wrap(this.heading - this.last) / dt; this.last = this.heading; if (this.lines.length || this.weight > 0.001) this.haul(dt); this.beamOn = clamp(this.beamOn + (this.beam ? dt : -dt) * 5, 0, 1); if (this.beam) this.aim = this.beam; if (!this.auto) return;
+      // banks into the turn, lifts the nose under power: two springs. A load makes them slow and soft and pulls the stern down and over
+      const w = this.weight, want = clamp(rate * 0.24, -0.62, 0.62) + 0.025 * sin(this.t * 1.3) + 0.42 * w * this.lean, lift = 0.05 * this.power + 0.07 * this.push + 0.012 * sin(this.t * 0.9 + 1) + w * (0.06 + this.power * (0.2 + 0.03 * sin(this.t * 9))); for (let i = 0; i < 2; i++) { const h = min(dt, 0.05) / 2; this.vb += ((want - this.bank) * (90 - 58 * w) - this.vb * (15 - 8 * w)) * h; this.bank += this.vb * h; this.vn += ((lift - this.nose) * (60 - 30 * w) - this.vn * (13 - 6 * w)) * h; this.nose += this.vn * h; }
+    }
+    // Loads on the line, nearest first, every frame before advance(): { key, x, y, r, leash } from the ship, in the unit of
+    // width; nothing here moves them. A key not seen before is grabbed, one that is missing is let go.
+    towing(loads) {
+      const held = loads.map((q, i) => { const key = q.key === undefined ? i : q.key, o = this.lines.find(o => !o.gone && o.key === key) || { key, age: 0, gone: 0, taut: 0, snap: 0, whip: 1, bow: 0, vb: 0, side: i % 2 ? -1 : 1, dist: 0, ang: null, claw: new Ship('claw', { auto: false }) }; o.x = q.x; o.y = q.y; o.r = q.r; o.leash = q.leash; return o; });
+      for (const o of this.lines) if (!held.includes(o)) { if (!o.gone) { o.gone = 1e-6; o.whip = 1; } held.push(o); } this.lines = held;
+    }
+    haul(dt) {
+      let mass = 0, side = 0, prev = { x: 0, y: 0 };
+      for (const o of this.lines) {
+        o.whip *= exp(-dt * 5); o.snap *= exp(-dt * 6); if (o.gone) { o.gone += dt; continue; } const was = o.age; o.age += dt; if (was < GRAB && o.age >= GRAB) { o.snap = 1; o.whip = 0.6; }
+        const dx = o.x - prev.x, dy = o.y - prev.y, d = hypot(dx, dy), a = atan2(dy, dx), full = o.leash || (o.far = max(d, (o.far || 0) * exp(-dt * 0.3))), taut = ss(0.92, 0.99, d / full), speed = dt > 0 ? (d - o.dist) / dt : 0, w = o.ang === null || dt <= 0 ? 0 : wrap(a - o.ang) / dt; prev = o;
+        if (taut > 0.5 && o.taut <= 0.5 && speed > 20 && o.age > GRAB) { o.snap = max(o.snap, clamp(speed / 160, 0.35, 1)); o.whip = max(o.whip, 0.5 * o.snap); this.vn += 1.5 * o.snap * this.weight; }
+        o.dist = d; o.ang = a; o.taut += (taut - o.taut) * (1 - exp(-dt * 14)); const bow = clamp(-w * 0.1, -0.25, 0.25); for (let i = 0; i < 2; i++) { const h = min(dt, 0.05) / 2; o.vb += ((bow - o.bow) * 70 - o.vb * 7) * h; o.bow += o.vb * h; } if (abs(o.bow) > 0.05) o.side = sign(o.bow);
+        if (o.age > GRAB) { const m = o.r * o.r; mass += m; side += m * o.taut * sin(a - this.heading); }
+      }
+      this.lines = this.lines.filter(o => o.gone < REEL); const e = 1 - exp(-dt * 3.5), want = 1 - exp(-6.8 * mass / (this.width * this.width)); this.weight += (want - this.weight) * e; this.lean += ((mass ? side / mass : 0) - this.lean) * e;
+    }
+    // Where each line runs right now: from the tow point, or the load before, to the ring of its grapple.
+    route() {
+      const hook = this.points('tow')[0]; let prev = null;
+      for (const o of this.lines) {
+        const f = o.gone ? 1 - pow(min(1, o.gone / REEL), 2) : 1 - pow(1 - min(1, o.age / GRAB), 2), size = clamp(o.r * 1.25, 13, 30), from = prev && !o.gone ? prev : null, [px, py] = from ? [from.x, from.y] : [hook.x, hook.y]; let dx = o.x - px, dy = o.y - py; const d = hypot(dx, dy) || 1; dx /= d; dy /= d;
+        o.ax = px + dx * (from ? from.r * 0.7 : 0); o.ay = py + dy * (from ? from.r * 0.7 : 0); const cx = o.x - dx * (o.r * 0.86 + size * 0.12), cy = o.y - dy * (o.r * 0.86 + size * 0.12); o.cx = lerp(o.ax, cx, f); o.cy = lerp(o.ay, cy, f); o.bx = o.cx - dx * size * 0.33; o.by = o.cy - dy * size * 0.33;
+        const c = o.claw; c.def = FITTINGS[o.gone || o.age < GRAB ? 'claw_open' : 'claw']; c.width = size; c.heading = atan2(dy, dx); c.t = this.t; if (!o.gone) prev = o;
+      }
     }
     // Rows of model to view: x right, y up the screen, z to the viewer.
     turnMatrix() {
@@ -1031,9 +1067,46 @@ const ShipRig = (() => {
     }
     view(p) { const m = this.m, c = this.centre, a = p[0] - c[0], b = p[1] - c[1], d = p[2] - c[2]; return [m[0] * a + m[3] * b + m[6] * d, m[1] * a + m[4] * b + m[7] * d, m[2] * a + m[5] * b + m[8] * d]; }
     get flat() { return abs(this.pitch - PI / 2) < 0.01; }
-    // Muzzle or engine positions in px from the point the ship is drawn at.
-    points(what) { const g = prepare(this.def.id); this.centre = this.flat ? [0, 0, 0] : this.centre || [0, 0, 0]; this.m = this.turnMatrix(); const k = this.flat ? SHEAR : 0; return (what === 'engine' ? g.jets.map(j => j.p) : this.muzzles(g)).map(p => { const v = this.view(p); return { x: v[0] * this.width / 2, y: -(v[1] + k * v[2]) * this.width / 2 }; }); }
+    // Positions in px from the point the ship is drawn at: 'gun', 'engine', 'tow' or 'beam'.
+    points(what) { const g = (what === 'tow' && this.def.tow) || what === 'beam' ? null : prepare(this.def.id); this.centre = this.flat ? [0, 0, 0] : this.centre || [0, 0, 0]; this.m = this.turnMatrix(); const k = this.flat ? SHEAR : 0; return (what === 'engine' ? g.jets.map(j => j.p) : what === 'tow' ? [this.def.tow || [g.lo[0] * 0.55, g.hi[1] * 0.9, 0]] : what === 'beam' ? [this.tip()] : this.muzzles(g)).map(p => { const v = this.view(p); return { x: v[0] * this.width / 2, y: -(v[1] + k * v[2]) * this.width / 2 }; }); }
     draw(ctx, x, y) { const q = this.cell; if (!gpu || !q || this.frame !== gpu.frame) return false; const s = q.scale; ctx.drawImage(gpu.copy, q.x, q.y, q.w, q.h, x - q.ox / s, y - q.oy / s, q.w / s, q.h / s); return true; }
+    // Tow lines and the beam to a friend. Call it when the ships and the loads are drawn; it works without WebGL too.
+    drawLines(ctx, x, y) {
+      if (!this.lines.length && this.beamOn <= 0) return; ctx.save(); ctx.translate(x, y); ctx.lineCap = ctx.lineJoin = 'round'; if (this.lines.length) { this.route(); for (const o of this.lines) cable(ctx, this, o); } if (this.beamOn > 0) help(ctx, this); ctx.restore();
+    }
+  }
+
+  // ── lines and beams, in 2D over the ships ───────────────────────────────
+  const css = ([r, g, b], a) => `rgba(${round(r * 255)},${round(g * 255)},${round(b * 255)},${clamp(a, 0, 1).toFixed(3)})`, whiter = (c, f) => c.map(v => lerp(v, 1, f));
+  const trace = (ctx, w, style, pts) => { ctx.lineWidth = w; ctx.strokeStyle = style; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); };
+  const glow = (ctx, x, y, r, c, a) => { const d = ctx.createRadialGradient(x, y, 0, x, y, r); d.addColorStop(0, css(c, a)); d.addColorStop(1, css(c, 0)); ctx.fillStyle = d; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
+  function cable(ctx, c, o) {
+    const col = rgb(c.fam.beam), k = clamp(c.width / 100, 0.75, 1.4), dx = o.bx - o.ax, dy = o.by - o.ay, l = hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, held = !o.gone && o.age >= GRAB, taut = held ? o.taut : 0, spare = held && o.leash ? max(0, o.leash - o.dist) : 0, sag = min(l * 0.42, sqrt(0.375 * l * spare)) * o.side + o.bow * l * (1 - 0.6 * taut), wave = o.whip * min(9 * k, l * 0.14), n = 18, pts = [];
+    for (let i = 0; i <= n; i++) { const u = i / n, e = sin(u * PI), q = e * (sag + wave * sin((u * 1.6 - c.t * 4.5) * TAU)); pts.push([o.ax + dx * u + nx * q, o.ay + dy * u + ny * q]); }
+    trace(ctx, 4.4 * k, 'rgba(7,9,15,.8)', pts); trace(ctx, 2.5 * k, css([0.36, 0.38, 0.45], 1), pts); trace(ctx, 1.4 * k, css(whiter([0.62, 0.66, 0.74], 0.3 * taut), 1), pts);
+    ctx.globalCompositeOperation = 'lighter'; ctx.setLineDash([3.5 * k, 8 * k]); ctx.lineDashOffset = c.t * 46 * k; trace(ctx, 1.7 * k, css(col, held ? 0.35 + 0.6 * taut : 0.3), pts); ctx.setLineDash([]); if (taut + o.snap > 0.05) trace(ctx, (5.5 + 5 * o.snap) * k, css(col, 0.16 * taut + 0.4 * o.snap), pts); glow(ctx, o.ax, o.ay, (6 + 8 * o.snap) * k, col, 0.4 + 0.4 * o.snap); ctx.globalCompositeOperation = 'source-over';
+    // brackets close round the load, or fly off it
+    const on = held ? 1 - pow(1 - min(1, (o.age - GRAB) / 0.22), 3) : 0, off = o.gone ? min(1, o.gone / 0.2) : 1, R = o.r + 5 + (held ? (1 - on) * o.r : off * o.r * 0.6), A = held ? on : 1 - off;
+    if (A > 0) { const arcs = () => { for (let i = 0; i < 3; i++) { const a = c.t * 0.7 + i * TAU / 3; ctx.beginPath(); ctx.arc(o.x, o.y, R, a, a + 0.8); ctx.moveTo(o.x + cos(a) * (R - 3.5), o.y + sin(a) * (R - 3.5)); ctx.lineTo(o.x + cos(a) * R, o.y + sin(a) * R); ctx.moveTo(o.x + cos(a + 0.8) * R, o.y + sin(a + 0.8) * R); ctx.lineTo(o.x + cos(a + 0.8) * (R - 3.5), o.y + sin(a + 0.8) * (R - 3.5)); ctx.stroke(); } }; ctx.lineWidth = 4; ctx.strokeStyle = css(col, 0.2 * A); arcs(); ctx.lineWidth = 1.6; ctx.strokeStyle = css(whiter(col, 0.35), 0.85 * A); arcs(); }
+    if (held && o.age < GRAB + 0.3) { const f = (o.age - GRAB) / 0.3; ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = 3 * (1 - f); ctx.strokeStyle = css(whiter(col, 0.5), 1 - f); ctx.beginPath(); ctx.arc(o.x, o.y, o.r * (0.9 + 0.9 * f), 0, TAU); ctx.stroke(); glow(ctx, o.cx, o.cy, o.r * 1.3, whiter(col, 0.4), 0.8 * (1 - f)); for (let i = 0; i < 7; i++) { const a = o.claw.heading + PI + (i - 3) * 0.42, q = o.r * (0.2 + (0.7 + 0.3 * sin(i * 5)) * f); trace(ctx, 1.5, css([1, 0.85, 0.5], 1 - f), [[o.cx + cos(a) * q, o.cy + sin(a) * q], [o.cx + cos(a) * (q + 5), o.cy + sin(a) * (q + 5)]]); } ctx.globalCompositeOperation = 'source-over'; }
+    if (!o.claw.draw(ctx, o.cx, o.cy)) { const a = o.claw.heading, w = o.claw.width / 2, open = held ? 0.55 : 0.95; for (const s of [-1, 1]) trace(ctx, 3 * k, '#d98a3c', [[0, 0], [0.35, open * s], [0.95, open * 0.6 * s]].map(([u, v]) => [o.cx + (u * cos(a) - v * sin(a)) * w, o.cy + (u * sin(a) + v * cos(a)) * w])); }
+  }
+  // Repair: two green strands with crosses running along them, welding sparks on the friend. Shield: a cyan fan and a dome of cells.
+  function help(ctx, c) {
+    const q = c.aim, p = c.points('beam')[0], on = c.beamOn, t = c.t, shield = q.type === 'shield', col = shield ? [0.3, 0.85, 1] : [0.35, 1, 0.55], lite = whiter(col, 0.6), dx = q.x - p.x, dy = q.y - p.y, l = hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, r = q.r, end = max(0, l - r * (shield ? 0.95 : 0.55)) * on, at = (d, s) => [p.x + ux * d - uy * s, p.y + uy * d + ux * s], A = on * (0.9 + 0.1 * sin(t * 23));
+    ctx.globalCompositeOperation = 'lighter'; glow(ctx, p.x, p.y, 9, lite, 0.9 * A);
+    if (shield) {
+      const w = r * 0.8, fan = ctx.createLinearGradient(p.x, p.y, ...at(end, 0)); fan.addColorStop(0, css(col, 0.5 * A)); fan.addColorStop(1, css(col, 0.10 * A)); ctx.fillStyle = fan; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(...at(end, w)); ctx.lineTo(...at(end, -w)); ctx.fill(); for (const s of [-1, 1]) trace(ctx, 1.1, css(lite, 0.55 * A), [[p.x, p.y], at(end, w * s)]);
+      for (let i = 0; i < 4; i++) { const f = (t * 1.1 + i / 4) % 1, d = end * f, h = w * f; ctx.lineWidth = 1.8; ctx.strokeStyle = css(lite, A * sin(f * PI) * 0.8); ctx.beginPath(); ctx.moveTo(...at(d, h)); ctx.quadraticCurveTo(...at(d + h * 0.5, 0), ...at(d, -h)); ctx.stroke(); }
+      const R = r * 1.12, dome = ctx.createRadialGradient(q.x, q.y, R * 0.45, q.x, q.y, R); dome.addColorStop(0, css(col, 0)); dome.addColorStop(1, css(col, 0.34 * A)); ctx.fillStyle = dome; ctx.beginPath(); ctx.arc(q.x, q.y, R, 0, TAU); ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = css(lite, 0.75 * A); ctx.stroke();
+      const cell = R / 3.1; ctx.lineWidth = 1; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const hx = (i + j / 2) * cell * 1.0, hy = j * cell * 0.866, d = hypot(hx, hy); if (d > R - cell * 0.45) continue; const a = (0.12 + 0.55 * pow(d / R, 2)) * (0.45 + 0.55 * sin(t * 3 - d / R * 5 + i)); if (a < 0.03) continue; ctx.strokeStyle = css(lite, a * A); ctx.beginPath(); for (let v = 0; v <= 6; v++) { const b = (v + 0.5) * TAU / 6; ctx.lineTo(q.x + hx + cos(b) * cell * 0.52, q.y + hy + sin(b) * cell * 0.52); } ctx.stroke(); }
+    } else {
+      const off = r * 0.35 * sin(t * 2.3) * on, strand = s => steps(0, 1, 22).map(u => at(end * u, off * u + s * sin(u * PI) * 4.5 * sin(u * l * 0.09 - t * 11))); trace(ctx, 9, css(col, 0.14 * A), [at(0, 0), at(end, off)]); trace(ctx, 3.4, css(col, 0.28 * A), [at(0, 0), at(end, off)]); for (const s of [-1, 1]) trace(ctx, 1.5, css(lite, 0.9 * A), strand(s));
+      const cross = (x, y, z, a) => { trace(ctx, z * 0.62, css(lite, a), [[x - z, y], [x + z, y]]); trace(ctx, z * 0.62, css(lite, a), [[x, y - z], [x, y + z]]); }; for (let i = 0; i < 3; i++) { const f = (t * 0.9 + i / 3) % 1; cross(...at(end * f, off * f), 2.6, A * sin(f * PI)); }
+      if (on > 0.95) { const [hx, hy] = at(end, off); glow(ctx, hx, hy, r * 0.55, col, 0.6 * A); glow(ctx, hx, hy, 5, [1, 1, 1], A); for (let i = 0; i < 7; i++) { const f = (t * 2.6 + i * 0.37) % 1, a = i * 2.4 + floor(t * 2.6 + i * 0.37) * 1.9, d = r * 0.6 * f; trace(ctx, 1.4, css([0.85, 1, 0.7], (1 - f) * A), [[hx + cos(a) * d, hy + sin(a) * d], [hx + cos(a) * (d + 4), hy + sin(a) * (d + 4)]]); }
+        for (let i = 0; i < 4; i++) { const f = (t * 0.55 + i / 4) % 1, a = i * 2.1 + 0.6; cross(q.x + cos(a) * r * 0.6, q.y + sin(a) * r * 0.45 - f * r * 0.7, 3, A * sin(f * PI)); } ctx.lineWidth = 1.6; ctx.strokeStyle = css(col, 0.5 * A); for (let i = 0; i < 4; i++) { const a = -t * 0.8 + i * TAU / 4; ctx.beginPath(); ctx.arc(q.x, q.y, r * 1.1, a, a + 0.9); ctx.stroke(); } }
+    }
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   // Everything that glows or smokes, as flat pictures around the ship. put(view point, axis on screen, half width, ...)
@@ -1044,8 +1117,9 @@ const ShipRig = (() => {
     const core = mixc(J.idle[0], J.hot[0], hot), rim = mixc(J.idle[1], J.hot[1], hot); c.jetColour = rim.map(v => pow(v, 2.2));
     // smoke first: flames and flashes go over it
     if (d > 0.12) g.hurt.forEach((h, i) => { const on = ss(i * 0.19 + 0.05, i * 0.19 + 0.2, d); if (on <= 0 || h[0] > 5) return; for (let j = 0; j < 6; j++) { const f = (t * 0.42 + j / 6 + i * 0.37) % 1, w = sin(j * 2.4 + i + t * 0.8) * 0.05 * f; spot(to([h[0] - f * (0.34 + 0.2 * c.power), h[1] + 0.02 + f * 0.24, h[2] + w]), 0.028 + 0.1 * f, 4, [0.46, 0.42, 0.42], on * 0.7 * min(1, f * 7) * pow(1 - f, 1.1), [1, 0.42, 0.1], (1 - ss(0, 0.2, f)) * 0.8, j * 5 + i * 9 + floor(t * 0.42 + j / 6 + i * 0.37) * 3 + f * 1.5, 0.1); } if ((t * 1.7 + i * 0.31) % 1 < 0.10 * d) spot(to(h), 0.08, 2, [1, 0.8, 0.45], 0.9, null, 0, t * 9, 0.12); });
-    const cough = d > 0.55 ? (sin(t * 23) * sin(t * 7.3) > 0.25 ? 0.35 : 1) : 1; c.live = (0.42 + 0.58 * c.power + 0.5 * c.push) * cough;
-    for (const j of g.jets) { if (j.small && c.power < 0.3) { spot(to(j.p), j.r * 1.6, 1, rim, 0.5, null, 0, 0, 0.02); continue; } const pw = c.power + c.push * 0.55, l = (0.13 + 0.23 * pw) * (0.8 + 2.6 * j.r) * cough * (1 + 0.07 * sin(t * 31 + j.p[2] * 40)), p = to([j.p[0] + 0.012, j.p[1], j.p[2]]), q = to([j.p[0] - l, j.p[1], j.p[2]]); spot(to([j.p[0] - l * 0.2, j.p[1], j.p[2]]), j.r * (2.6 + 2.4 * pw), 1, rim, (0.34 + 0.24 * pw) * cough, null, 0, 0, -0.1); beam(p, q, j.r * (1.75 + 0.6 * pw + 0.2 * c.push), 0, core, 1, rim, c.push, j.p[2] * 13 + t); spot(to([j.p[0] - 0.01, j.p[1], j.p[2]]), j.r * 1.25, 1, core, 0.55 * cough, null, 0, 0, 0.01); }
+    const cough = d > 0.55 ? (sin(t * 23) * sin(t * 7.3) > 0.25 ? 0.35 : 1) : 1; const toil = c.weight * c.power, heave = 1 - 0.3 * toil * (0.5 + 0.5 * sin(t * 27) * sin(t * 11)); c.live = (0.42 + 0.58 * c.power + 0.5 * c.push + 0.35 * toil) * cough;   // toil: a loaded ship burns longer and unevenly
+    if (toil > 0.08) for (const j of g.jets) if (!j.small) for (let i = 0; i < 4; i++) { const g = t * 1.5 + i / 4 + 9 + j.p[2] * 1.7, f = g % 1, n = floor(g) * 7.3 + i * 2.1; spot(to([j.p[0] - 0.22 - f * (0.42 + 0.12 * sin(n)), j.p[1] + 0.02, j.p[2] + sin(n * 1.7) * j.r * (0.4 + 1.3 * f)]), j.r * (0.7 + 1.7 * f), 4, [0.46, 0.43, 0.46], toil * 0.75 * sin(sqrt(f) * PI), [1, 0.5, 0.2], 0.5 * (1 - f), n + f * 1.5, -0.12); }
+    for (const j of g.jets) { if (j.small && c.power < 0.3) { spot(to(j.p), j.r * 1.6, 1, rim, 0.5, null, 0, 0, 0.02); continue; } const pw = c.power + c.push * 0.55 + toil * 0.55, l = (0.13 + 0.23 * pw) * (0.8 + 2.6 * j.r) * cough * heave * (1 + 0.07 * sin(t * 31 + j.p[2] * 40)), p = to([j.p[0] + 0.012, j.p[1], j.p[2]]), q = to([j.p[0] - l, j.p[1], j.p[2]]); spot(to([j.p[0] - l * 0.2, j.p[1], j.p[2]]), j.r * (2.6 + 2.4 * pw), 1, rim, (0.34 + 0.24 * pw) * cough, null, 0, 0, -0.1); beam(p, q, j.r * (1.75 + 0.6 * pw + 0.2 * c.push), 0, core, 1, rim, c.push, j.p[2] * 13 + t); spot(to([j.p[0] - 0.01, j.p[1], j.p[2]]), j.r * 1.25, 1, core, 0.55 * cough, null, 0, 0, 0.01); }
     c.flash = [0, 0, 0, 0]; c.kick = 0; if (!c.shot) return; const muz = c.muzzles(g);
     const f = c.shotAge, n = 1 - f, beamc = rgb(c.fam.beam), dir = (p, l) => to([p[0] + l, p[1], p[2]]);
     if (c.shot === 'laser') { c.flash = [...beamc, n]; c.kick = 0.012 * n; for (const p of muz) { beam(to(p), dir(p, 0.16 + 0.36 * f), 0.024, 5, beamc, sqrt(n), null, 0, 0, 0.05); spot(to(p), 0.105 + 0.03 * n, 2, beamc, sqrt(n), null, 0, 0, 0.06); spot(to(p), 0.13, 1, beamc, 0.55 * n, null, 0, 0, 0.05); } }
@@ -1072,7 +1146,7 @@ const ShipRig = (() => {
 
   const CLOSE = 440;                                                 // px of frame width from which the finer mesh is used
   function render(list, scale = 1) {
-    const g = open(); if (!g) return false; list = list.filter(Boolean); let W, H, cells;
+    const g = open(); if (!g) return false; list = list.filter(Boolean).flatMap(c => { if (!c.lines.length) return [c]; c.route(); return [c, ...c.lines.map(o => o.claw)]; }); let W, H, cells;
     for (;;) {                                                       // smaller until it fits a phone's texture limit
       cells = list.map(c => {
         const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= CLOSE, m = prepare(c.def.id, close), k = c.flat ? SHEAR : 0, fx = []; c.m = c.turnMatrix(); c.centre = c.flat ? [0, 0, 0] : [(m.lo[0] + m.hi[0]) / 2, (m.lo[1] + m.hi[1]) / 2, 0]; effects(c, m, S, fx);
