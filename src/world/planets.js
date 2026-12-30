@@ -159,7 +159,7 @@ Object.assign(GAME, {
   makePlanets() {
     const defs = CONFIG.solarPlanets, planets = [];
     for (let i = 0; i < defs.length; i++) {
-      const def = defs[i];
+      const def = defs[i], station = STATION_TABLE.find(row => row.place.planet === def.name);
       // Authored angleDeg clusters factions; tiny jitter so the ring never looks ruled.
       const angle = def.angleDeg != null
         ? def.angleDeg * Math.PI / 180 + (rnd() * 0.10 - 0.05)
@@ -189,7 +189,7 @@ Object.assign(GAME, {
         });
       }
       planets.push({ name: def.name, type: def.type, x, y, r: def.r, dots, moons,
-        orbit: def.orbit, stationIdx: def.stationIdx, faction: def.faction });
+        orbit: def.orbit, stationIdx: station.id, faction: station.faction });
     }
     return planets;
   },

@@ -407,24 +407,21 @@ const CONFIG = {
   fogRevealR: 650,
   // Three capitals share the HOME_RING, 120° apart. Inner/outer worlds sit in
   // that same sky-third at other radii — factions are not inner/mid/outer shells.
+  // Which station is at which planet, and its faction: STATION_TABLE (content/stations.js).
   solarPlanets: [
-    { name: "Vesper",    orbit: 12000, r: 1000, type: "cratered",   moons: 0, rings: false, stationIdx: 1, faction: "vex",  angleDeg: 330 },
-    { name: "Cinder",    orbit: 20000, r: 1250, type: "lava",       moons: 1, rings: false, stationIdx: 2, faction: "vex",  angleDeg: 40 },
-    { name: "Arix",      orbit: 52000, r: 2250, type: "tan_gas",    moons: 2, rings: true,  stationIdx: 3, faction: "vex",  angleDeg: 0 },
-    { name: "Dusk",      orbit: 26000, r: 1500, type: "ice",        moons: 1, rings: false, stationIdx: 4, faction: "krag", angleDeg: 85 },
-    { name: "Mira",      orbit: 52000, r: 1750, type: "life",       moons: 2, rings: false, stationIdx: 0, faction: "krag", angleDeg: 120,
+    { name: "Vesper",    orbit: 12000, r: 1000, type: "cratered",   moons: 0, rings: false, angleDeg: 330 },
+    { name: "Cinder",    orbit: 20000, r: 1250, type: "lava",       moons: 1, rings: false, angleDeg: 40 },
+    { name: "Arix",      orbit: 52000, r: 2250, type: "tan_gas",    moons: 2, rings: true,  angleDeg: 0 },
+    { name: "Dusk",      orbit: 26000, r: 1500, type: "ice",        moons: 1, rings: false, angleDeg: 85 },
+    { name: "Mira",      orbit: 52000, r: 1750, type: "life",       moons: 2, rings: false, angleDeg: 120,
       moonNames: [
         { name: "Selene", landKey: "selene" },
         { name: "Mira Minor", landKey: null },
       ],
     },
-    { name: "Sorn",      orbit: 64000, r: 1375, type: "desert",     moons: 1, rings: false, stationIdx: 5, faction: "krag", angleDeg: 155 },
-    { name: "Halveth",   orbit: 52000, r: 2500, type: "purple_gas", moons: 3, rings: true,  stationIdx: 6, faction: "nox",  angleDeg: 240 },
-    { name: "Nox Prime", orbit: 78000, r: 2000, type: "dark",       moons: 1, rings: false, stationIdx: 7, faction: "nox",  angleDeg: 265 },
-  ],
-  deepSpaceStations: [
-    { name: "Wrecker's Anchorage", territory: "Ashfield",   stationIdx: 8, angleDeg: 125, dist: 38000, faction: "krag" },
-    { name: "Shrine Terminus",     territory: "Pale March", stationIdx: 9, angleDeg: 205, dist: 60000, faction: "nox" },
+    { name: "Sorn",      orbit: 64000, r: 1375, type: "desert",     moons: 1, rings: false, angleDeg: 155 },
+    { name: "Halveth",   orbit: 52000, r: 2500, type: "purple_gas", moons: 3, rings: true,  angleDeg: 240 },
+    { name: "Nox Prime", orbit: 78000, r: 2000, type: "dark",       moons: 1, rings: false, angleDeg: 265 },
   ],
   // Station claim = hub gravity well. Outpost claim = constellation fringe.
   // Overlapping same-faction wells merge into one nebula; gaps stay pirate void.
