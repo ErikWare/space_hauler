@@ -5,3 +5,4 @@
 - **U-4** Grok is signed out on this Mac (seen 2026-12-29). To use it for art again, run `grok login`. Default: art is made from code.
 - **U-5** Tapping to fly straight from Mira to Cinder gets the ship shot down by the Nox garrison (16 of 16 scripted runs); holding thrust gets through (6 of 6). Goods are kept, a fee is paid. Should tap-to-fly be that dangerous on the first trade route? Default: leave the danger as it is; the new card explains it.
 - **U-6** The Watcher Ring makes new worlds start 20% explored, but they already start at 15 to 17%, so it adds little. Make it 20 points on top instead? Default: yes, with WR-7.
+- **U-7** Farming now earns 3.6 to 8 times more per bed and day than before: beds give 2 to 5 crops, because the approved +1 for care alone left farming below selling stone. Too generous? Default: keep it. Table: `.desk/reports/v1.1.0/worker-B7.md`.
