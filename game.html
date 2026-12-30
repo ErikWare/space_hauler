@@ -12137,7 +12137,7 @@ const FLIGHT = (() => {
       // A mesh takes 30 to 100 ms: a little per frame, before the ship is in view. Until it is there the sprite draws.
       // In quiet moments drones' and enemies' hulls are built ahead, so a launch or a raid that warps in finds its models ready.
       want(soon, GRIP[0]); want(soon, GRIP[1]);
-      if (!ShipRig.prepareStep(soon, BUILD) && !(fine.length && ShipRig.prepareStep(fine, BUILD, true)) && !PLACES.build(BUILD) && !ahead) {
+      if (!ShipRig.prepareStep(soon, BUILD) && !(fine.length && ShipRig.prepareStep(fine, BUILD, true)) && !PLACES.build(BUILD) && !ahead && ShipRig.quiet()) {
         const next = Object.keys(ShipRig.SHIPS).find(id => /^(drone|(vex|krag|nox|pirate)_(fighter|raider|gunship|carrier)$)/.test(id) && !ShipRig.ready(id));
         if (next) { one[0] = next; ShipRig.prepareStep(one, 1); } else ahead = true;
       }
@@ -12690,10 +12690,11 @@ Object.assign(GAME, {
     }
     // 3-layer parallax star field
     const starCol = (inBattle && s.battle && s.battle.sky && s.battle.sky.star) || "#bfd0e8";
+    const W = CONFIG.W, H = CONFIG.H, cx = c.x, cy = c.y; g.fillStyle = starCol;
     for (const st of STARS) {
-      const sx = (st.x - c.x * st.z) * z + CONFIG.W / 2, sy = (st.y - c.y * st.z) * z + CONFIG.H / 2;
-      const wx = ((sx % CONFIG.W) + CONFIG.W) % CONFIG.W, wy = ((sy % CONFIG.H) + CONFIG.H) % CONFIG.H;
-      g.globalAlpha = st.b * (0.3 + st.z * 0.7) * (inBattle ? 0.85 : 1); g.fillStyle = starCol;
+      const sx = (st.x - cx * st.z) * z + W / 2, sy = (st.y - cy * st.z) * z + H / 2;
+      const wx = ((sx % W) + W) % W, wy = ((sy % H) + H) % H;
+      g.globalAlpha = st.b * (0.3 + st.z * 0.7) * (inBattle ? 0.85 : 1);
       const px = st.z > 0.7 ? 2 : 1; g.fillRect(wx, wy, px, px);
     }
     g.globalAlpha = 1;
@@ -57187,14 +57188,18 @@ const ShipRig = (() => {
       else { float w = (1.0 - smoothstep(0.0, 1.0, abs(y))) * smoothstep(0.0, 0.06, x) * pow(max(0.0, 1.0 - x), 0.7); a = clamp(w * 1.4, 0.0, 1.0) * vA.a; c = mix(vA.rgb, vec3(1.0), smoothstep(0.45, 1.0, w)); }
       gl_FragColor = vec4(c * a, a * max(max(c.r, c.g), max(c.b, 0.001))); }`;
 
+  // All that is a ship's own goes to the GPU as one array, not as twenty uniforms with a call for each: 17 vec4, laid out here
+  // and filled in by load(). The shaders keep their names, which station_rig.js reads too.
+  const SHIP = { uR: 'mat3(uShip[0].xyz, uShip[1].xyz, uShip[2].xyz)', uShear: 'uShip[0].w', uRecoil: 'uShip[1].w', uPx: 'uShip[2].w', uBall: 'uShip[3]', uSh: 'uShip[4]', uCell: 'uShip[5]', uC: 'uShip[6].xyz', uT: 'uShip[6].w', uV: 'uShip[7].xyz', uPower: 'uShip[7].w', uJet: 'uShip[8].xyz', uShield: 'uShip[8].w', uFlash: 'uShip[9]', uHit: 'uShip[10]', uFar: 'uShip[11]', uDamage: 'uShip[12].w' };
+  const packed = src => 'uniform vec4 uShip[17];\n' + Object.entries(SHIP).map(([k, v]) => `#define ${k} ${v}\n`).join('') + src.replace(/uniform \w+ (\w+)(\[5\])?;/g, (all, k) => SHIP[k] || k === 'uHurt' ? '' : all).replace(/uHurt\[i\]/g, 'uShip[12 + i].xyz');
   const WHOLE = [0, 0, 0]; let gpu = null;
   const available = () => typeof CharRig !== 'undefined' && CharRig.available();
   function open() {
     const r = available() ? CharRig.renderer() : null; if (!r) return null; const life = CharRig.revived(); if (gpu && gpu.life === life) return gpu;   // after a lost context the old GPU objects are gone: start afresh
     const depth = new THREE.DepthTexture(SHADOW, SHADOW, THREE.UnsignedShortType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
     const rt = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: depth, format: THREE.RedFormat }), U = v => ({ value: v });
-    const u = { uDepth: U(depth), uR: U([1, 0, 0, 0, 1, 0, 0, 0, 1]), uC: U([0, 0, 0]), uCell: U([0, 0, 1, 0]), uAtlas: U([1, 1]), uShear: U(0), uRecoil: U(0), uBall: U([0, 0, 0, 1]), uSh: U([0, 0, 1, 0]), uV: U([0, 0, 1]), uPx: U(0.01), uT: U(0), uJet: U([0, 0, 0]), uPower: U(0), uFlash: U([0, 0, 0, 0]), uShield: U(0), uDamage: U(0), uHurt: U(new Float32Array(15)), uHit: U([0, 0, 0, 0]), uFar: U([0, 0, 0, 0]) };
-    const mat = (vertexShader, fragmentShader, o) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, ...o }), veil = { transparent: true, depthWrite: false, blending: 5, blendSrc: 201, blendDst: 205, blendEquation: 100 };   // CustomBlending: One, OneMinusSrcAlpha
+    const u = { uDepth: U(depth), uAtlas: U([1, 1]), uShip: U(null) };
+    const mat = (v, f, o) => new THREE.ShaderMaterial({ vertexShader: packed(v), fragmentShader: packed(f), uniforms: u, ...o }), veil = { transparent: true, depthWrite: false, blending: 5, blendSrc: 201, blendDst: 205, blendEquation: 100 };   // CustomBlending: One, OneMinusSrcAlpha
     const g = gpu = { r, life, canvas: r.domElement, rt, u, cam: new THREE.OrthographicCamera(), scene: new THREE.Scene(), lit: mat(VERT, '#define TAPS 6\n#define BUMP true\n#define FINE vn(vL * 60.0)\n#define BIG vn(vL * 5.0)\n' + FRAG), far: mat(VERT, '#define TAPS 3\n#define BUMP false\n#define FINE 0.5\n#define BIG 0.5\n' + FRAG), deep: mat(VERT_D, 'void main() { gl_FragColor = vec4(1.0); }'), veil: mat(VERT_S, FRAG_S, veil), fx: mat(VERT_F, FRAG_F, { ...veil, side: THREE.DoubleSide }), copy: document.createElement('canvas'), pool: [], frame: 0, fxN: 0, size: [1, 1] };
     g.ctx = g.copy.getContext('2d'); g.scene.matrixWorldAutoUpdate = false; g.fxMesh = new THREE.Mesh(new THREE.BufferGeometry(), g.fx); g.fxMesh.frustumCulled = false; g.fxMesh.renderOrder = 3; g.scene.add(g.fxMesh); return g;
   }
@@ -57430,12 +57435,16 @@ const ShipRig = (() => {
     if (P) { for (const [k, w] of FXA) { const a = at[k]; a.clearUpdateRanges(); a.addUpdateRange(0, v * w); a.needsUpdate = true; } g.fxMesh.geometry.setDrawRange(0, fxN * 6); } g.fxMesh.visible = fxN > 0;
   }
 
-  // The uniforms of one ship, set just before each of its meshes is drawn.
-  function dress(o) {
-    const { u } = gpu, c = o.c, g = o.g; u.uR.value = c.m; u.uC.value = c.centre; u.uCell.value = o.cell; u.uShear.value = c.flat ? SHEAR : 0; u.uRecoil.value = c.kick; u.uBall.value = o.ball; u.uSh.value = o.sh; u.uV.value = o.eye; u.uPx.value = o.px; u.uT.value = c.t; u.uJet.value = c.jetColour; u.uPower.value = c.live; u.uFlash.value = c.flash; u.uShield.value = c.shield * c.shield; u.uDamage.value = c.damage; u.uHurt.value = g.sore; u.uHit.value = c.hitAt; const w = SIDE[c.side].rim, r = u.uFar.value; r[0] = w[0]; r[1] = w[1]; r[2] = w[2]; r[3] = c.far;
+  // One ship's numbers for the shaders, once a frame; its two or three draws share them. The layout is in SHIP.
+  function load(o, g) {
+    const p = o.ship, c = o.c, m = c.m, e = c.centre, v = o.eye, J = c.jetColour, F = c.flash, H = c.hitAt, w = SIDE[c.side].rim, sore = g.sore;
+    for (let i = 0; i < 3; i++) { p[i] = m[i]; p[4 + i] = m[3 + i]; p[8 + i] = m[6 + i]; p[24 + i] = e[i]; p[28 + i] = v[i]; p[32 + i] = J[i]; p[44 + i] = w[i]; }
+    for (let i = 0; i < 4; i++) { p[12 + i] = g.ball[i]; p[16 + i] = o.sh[i]; p[20 + i] = o.cell[i]; p[36 + i] = F[i]; p[40 + i] = H[i]; }
+    for (let i = 0; i < 5; i++) { p[48 + i * 4] = sore[i * 3]; p[49 + i * 4] = sore[i * 3 + 1]; p[50 + i * 4] = sore[i * 3 + 2]; }
+    p[3] = c.flat ? SHEAR : 0; p[7] = c.kick; p[11] = o.px; p[27] = c.t; p[31] = c.live; p[35] = c.shield * c.shield; p[47] = c.far; p[51] = c.damage;
   }
   function slot(g, i) {
-    if (g.pool[i]) return g.pool[i]; const o = g.pool[i] = { cell: [0, 0, 1, 0], sh: [0, 0, 1, 0], ball: null, eye: FLATEYE }, mesh = (m, order) => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = order; q.onBeforeRender = (r, s, c, geo, mat) => { dress(o); mat.uniformsNeedUpdate = true; }; g.scene.add(q); return q; };
+    if (g.pool[i]) return g.pool[i]; const o = g.pool[i] = { cell: [0, 0, 1, 0], sh: [0, 0, 1, 0], ship: new Float32Array(68), eye: FLATEYE }, mesh = (m, order) => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = order; q.onBeforeRender = (r, s, c, geo, mat) => { gpu.u.uShip.value = o.ship; mat.uniformsNeedUpdate = true; }; g.scene.add(q); return q; };
     o.hull = mesh(g.lit, 1); o.bubble = mesh(g.veil, 2); return o;
   }
 
@@ -57457,10 +57466,13 @@ const ShipRig = (() => {
   // with room to spare; a step up that did not last makes the next wait twice as long, so it cannot swing to and fro.
   const PACE = { budget: 8, frame: 1000 / 60, window: 30, small: 60, wait: 4, most: 64 }, COARSE = [1, 1, 1, 1, 0.72, 0.5];   // ms, ms, frames, device px of half a ship, s, s
   let step = 0, held = false, frames = 0, heavy = 0, late = 0, tight = 0, spent = 0, calm = 0, rest = PACE.wait, risen = 1e9, fell = 0, usual = Infinity;
+  let worked = 0;
+  const quiet = () => worked < PACE.budget / 2;                      // the last frame left room for work that can wait
   const plain = (c, S) => step > 0 && !c.first && S < PACE.small;
   function level(n) { if (n !== undefined) { held = n !== null; step = held ? clamp(n, 0, COARSE.length - 1) : 0; } return step; }
   // cpu: ms of work; gap: ms since the frame before; flying: ships were drawn, so detail matters.
   function pace(cpu, gap, flying) {
+    worked = cpu;
     if (gap > 250) { frames = heavy = late = tight = spent = 0; return; }     // the page was asleep
     const due = max(PACE.frame, usual); frames++; spent += gap; if (cpu > PACE.budget) heavy++; if (gap > due * 1.4) late++; if (cpu > PACE.budget * 0.75 || gap > due * 1.4) tight++;
     if (frames < PACE.window) return; const mean = spent / frames, over = max(heavy, late) > frames / 3, easy = tight < frames / 10, only = late > frames / 3 && heavy <= frames / 3, secs = spent / 1000; frames = heavy = late = tight = spent = 0;
@@ -57488,7 +57500,7 @@ const ShipRig = (() => {
     // sz: side of one shadow square as a part of the map, no finer than the ships are drawn
     const n = max(1, ceil(sqrt(cells.length))); let most = 96; for (const q of cells) most = max(most, 2.8 * q.S); const sz = min(1 / n, 0.5, most / SHADOW); g.u.uAtlas.value[0] = W; g.u.uAtlas.value[1] = H;
     for (let i = 0; i < cells.length; i++) {
-      const q = cells[i], o = slot(g, i), c = q.c, a = o.cell, h = o.sh; o.c = c; o.g = q.g; o.ball = q.g.ball; a[0] = q.x + q.ox; a[1] = H - q.y - q.oy; a[2] = q.S; a[3] = c.persp; h[0] = (i % n * 2 + 1) * sz - 1; h[1] = (floor(i / n) * 2 + 1) * sz - 1; h[2] = sz * 0.985; o.eye = c.flat ? FLATEYE : ID.Z; o.px = 1 / q.S;
+      const q = cells[i], o = slot(g, i), c = q.c, a = o.cell, h = o.sh; o.c = c; a[0] = q.x + q.ox; a[1] = H - q.y - q.oy; a[2] = q.S; a[3] = c.persp; h[0] = (i % n * 2 + 1) * sz - 1; h[1] = (floor(i / n) * 2 + 1) * sz - 1; h[2] = sz * 0.985; o.eye = c.flat ? FLATEYE : ID.Z; o.px = 1 / q.S; load(o, q.g);
       o.hull.geometry = q.g.geo; o.hull.material = q.close ? g.lit : g.far; o.hull.visible = true;
       o.bubble.geometry = q.g.bubble; o.bubble.visible = false; for (let k = q.from; k < q.upto; k++) { const e = FX[k]; e.px = e.x + a[0]; e.py = e.y + a[1]; } c.cell = q;
     }
@@ -57500,7 +57512,7 @@ const ShipRig = (() => {
   const memory = () => { const g = gpu; let worn = 0; for (const q of outfits.values()) worn += q.bytes; return { mesh: hulls.bytes() + worn, shadow: g ? SHADOW * SHADOW * 3 : 0, canvas: g ? g.canvas.width * g.canvas.height * 4 * 9 : 0, copy: g ? g.copy.width * g.copy.height * 4 : 0, atlas: g ? g.size : null }; };   // canvas: 4x colour and depth, plus the resolved picture
   // What station_rig.js shares with the ships: view and light, shaders, mesh store, and the flat pictures of light and smoke.
   const shared = { SHEAR, KEY, LU, LV, VERT, VERT_D, FRAG, VERT_S, FRAG_S, VERT_F, FRAG_F, store, flushEffects, to, spot, beam, FX, begin(k, S) { fxN = 0; eyeK = k; eyeS = S; }, count: () => fxN };
-  return { available, create: (id, o) => new Ship(id, o), prepare, prepareStep, ready, keep, trim, render, release, aura, pace, level, sculpt, memory, fitting, shared, DETAIL, SHIPS, FAMILIES, FITTINGS };
+  return { available, create: (id, o) => new Ship(id, o), prepare, prepareStep, ready, keep, trim, render, release, aura, pace, level, quiet, sculpt, memory, fitting, shared, DETAIL, SHIPS, FAMILIES, FITTINGS };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ShipRig;
 // station_rig.js — space stations, outposts and alien bases as real 3D models, in the family of the ships.

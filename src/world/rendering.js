@@ -239,7 +239,7 @@ const FLIGHT = (() => {
       // A mesh takes 30 to 100 ms: a little per frame, before the ship is in view. Until it is there the sprite draws.
       // In quiet moments drones' and enemies' hulls are built ahead, so a launch or a raid that warps in finds its models ready.
       want(soon, GRIP[0]); want(soon, GRIP[1]);
-      if (!ShipRig.prepareStep(soon, BUILD) && !(fine.length && ShipRig.prepareStep(fine, BUILD, true)) && !PLACES.build(BUILD) && !ahead) {
+      if (!ShipRig.prepareStep(soon, BUILD) && !(fine.length && ShipRig.prepareStep(fine, BUILD, true)) && !PLACES.build(BUILD) && !ahead && ShipRig.quiet()) {
         const next = Object.keys(ShipRig.SHIPS).find(id => /^(drone|(vex|krag|nox|pirate)_(fighter|raider|gunship|carrier)$)/.test(id) && !ShipRig.ready(id));
         if (next) { one[0] = next; ShipRig.prepareStep(one, 1); } else ahead = true;
       }
@@ -792,10 +792,11 @@ Object.assign(GAME, {
     }
     // 3-layer parallax star field
     const starCol = (inBattle && s.battle && s.battle.sky && s.battle.sky.star) || "#bfd0e8";
+    const W = CONFIG.W, H = CONFIG.H, cx = c.x, cy = c.y; g.fillStyle = starCol;
     for (const st of STARS) {
-      const sx = (st.x - c.x * st.z) * z + CONFIG.W / 2, sy = (st.y - c.y * st.z) * z + CONFIG.H / 2;
-      const wx = ((sx % CONFIG.W) + CONFIG.W) % CONFIG.W, wy = ((sy % CONFIG.H) + CONFIG.H) % CONFIG.H;
-      g.globalAlpha = st.b * (0.3 + st.z * 0.7) * (inBattle ? 0.85 : 1); g.fillStyle = starCol;
+      const sx = (st.x - cx * st.z) * z + W / 2, sy = (st.y - cy * st.z) * z + H / 2;
+      const wx = ((sx % W) + W) % W, wy = ((sy % H) + H) % H;
+      g.globalAlpha = st.b * (0.3 + st.z * 0.7) * (inBattle ? 0.85 : 1);
       const px = st.z > 0.7 ? 2 : 1; g.fillRect(wx, wy, px, px);
     }
     g.globalAlpha = 1;

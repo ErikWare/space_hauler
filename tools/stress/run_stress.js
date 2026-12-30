@@ -13,7 +13,7 @@ setTimeout(() => { console.error('out of time'); process.exit(2); }, minutes ? m
   const b = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--mute-audio'], executablePath: process.env.CHROME || undefined }), all = pages.map(() => []), errors = [];
   const open = async url => {
     const p = await (await b.newContext({ viewport: { width: SIZE[0], height: SIZE[1] }, deviceScaleFactor: 2 })).newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
-    await p.goto(url + '?qa_stress=1&art=' + (opt.art || 'new') + (opt.level ? '&level=' + opt.level : '') + '&craft=' + (opt.craft || 40) + (opt.panel === '0' ? '&panel=0' : '')); await p.waitForFunction('globalThis.STRESS && STRESS.stats().craft > 0', null, { timeout: 30000 }); await wait(9000);   // meshes are built in the first seconds
+    await p.goto(url + '?qa_stress=1&art=' + (opt.art || 'new') + (opt.level ? '&level=' + opt.level : '') + '&craft=' + (opt.craft || 40) + (opt.panel === '0' ? '&panel=0' : '')); await p.waitForFunction('globalThis.STRESS && STRESS.stats().craft > 0', null, { timeout: 30000 }); await wait(7000);   // meshes are built in the first seconds
     const c = await p.context().newCDPSession(p); if (cpu > 1) await c.send('Emulation.setCPUThrottlingRate', { rate: cpu }); return { p, c };
   };
   if (minutes) {
