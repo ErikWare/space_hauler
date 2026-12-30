@@ -198,17 +198,22 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
 
 ## Movement
 
+- **Press gestures** (`press` / `drag` / `release`; public as `tap` / `drag` / `release`): HUD, dialogs
+  and maps react on the press. A press on the world only records its spot and acts when lifted (a tap)
+  or after resting `HOLD` (0.3 s, so a pointerup iOS drops still acts); travelling `DRAG` (14 px) first
+  makes it a steer that never acts. A slow drag keeps resetting the rest timer. `_tapAt` = press + release.
 - Multi-hit nodes/sites: a TAP is one hit by design (tree/rock 3, berry 1) — the repeated tap is
   part of the gathering feel. HOLDING the press on the node keeps swinging every `WORK_GAP`
-  (0.45 s) via `p.work`, which `tick` clears the moment `ptr` is gone/moved or a new order lands.
+  (0.45 s) via `p.work`, which `tick` clears the moment `ptr` is gone/moved/not yet acted or a new order lands.
 - Quest tracker pill under the clock (`activeQuest`: the one state-1 job, its giver and entity)
   shows every need live; at ✓ the edge compass points at the giver with a `!` instead of home.
   The pickup/items pill drops to y=76 while a tracker is up; the old bottom-bar need pill is gone.
 - **Minimap** (`drawMiniMap`, 96 px under the credits pill, 2 px/tile outdoors, 3 inside):
   `mmTerrain` caches a 1 px/tile canvas of `w.ground` (rebuilt every 2 s so tilled soil shows,
   0.4 s inside), `drawMapMarks` overlays buildings/farmhouse/doors/sites/folk/quest giver `!`/
-  wells/ship/relics/player. Tap it → `w.bigMap` full-world overlay (pauses the clock like the
-  journal, Escape/closeMenu closes); tapping a spot on it orders a walk there (outdoors only).
+  wells/ship/relics, and the player as an orange heading arrow drawn last. The window stops at the
+  world edges and its origin lands on whole device pixels (a fractional one makes the terrain shimmer). Tap it → `w.bigMap` full-world overlay (pauses the clock like the
+  journal, Escape/closeMenu closes); tapping a spot on it orders a plain walk there, never the tile's action (outdoors only).
   Interiors show only tiles within ~6 of where the player has stood (`w.mmSeen`, filled by
   `mmSee` when the player's tile changes) so the dark stays unexplored. The home compass marker
   is pushed left of the panel. Headless: `mmTerrain` returns null without `document`.
@@ -216,9 +221,14 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
 
 Tap paths are BFS on the tile grid, then string-pulled (`smoothPath` / `lineClear`, same 4
 body sample points as `moveBody`) into a few diagonal legs. Heading eases toward the
-command (`p.vx/vy`, k = dt·14), facing flips only when the other axis dominates by 1.4×,
+command (`p.vx/vy`, k = dt·14), sprite facing (`p.dir`) flips only when the other axis dominates by 1.4×,
 and waypoint stalls are progress-based (`wpD`, 0.5 s player / 1 s NPC) — do NOT reintroduce
 a fixed per-leg timer, legs are long now. NPCs share `findPath(..., n.x, n.y)`.
+
+Walk animation runs on ground really covered: `p.gait` (px since the walk began) picks the frame, one
+8-frame cycle per `STRIDE` (86 px), a footfall (sound + dust) every half stride; a blocked hero is idle.
+For the rig, read `p.heading` (radians, unwrapped, 0 = east, + = south, eases to `p.headTo`), `p.speed`
+(actual px/s) and `p.gait`, not `p.dir`.
 
 ## Known gaps / next ideas
 
