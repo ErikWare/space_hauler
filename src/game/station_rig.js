@@ -340,7 +340,7 @@ const StationRig = (() => {
     float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
   const FRAG = `precision highp sampler2DShadow;
-    uniform sampler2DShadow uDepth; uniform vec3 uV; uniform float uPx; uniform float uT; uniform vec3 uJet; uniform float uPower; uniform vec4 uFlash; uniform float uShield; uniform float uDamage; uniform vec3 uHurt[5]; uniform vec4 uSh; uniform vec4 uBall;
+    uniform sampler2DShadow uDepth; uniform vec3 uV; uniform float uPx; uniform float uT; uniform vec3 uJet; uniform float uPower; uniform vec4 uFlash; uniform float uShield; uniform float uDamage; uniform vec3 uHurt[5]; uniform vec4 uSh; uniform vec4 uBall; uniform vec4 uFar;
     varying vec3 vN; varying vec3 vL; varying vec4 vC; varying vec4 vM; varying vec4 vP; varying vec4 vG; varying vec3 vS;
     ${NOISE}
     const vec3 L = ${v3(KEY)};
@@ -383,6 +383,7 @@ const StationRig = (() => {
       if (kind == 4.0) c = mix(uJet * (0.35 + 0.9 * uPower), vec3(1.0), 0.45 * gl * min(1.0, uPower)) * mix(0.35, 1.4, gl) + 0.02;
       c += vec3(1.0, 0.34, 0.06) * ember * (0.8 + 0.7 * sin(uT * 7.0 + vL.x * 30.0)) * 0.9;
       if (uShield > 0.0) { float z = abs(vn(vL * 7.0 + vec3(0.0, uT * 3.0, uT * 1.7)) - 0.5); c = mix(c, c * 0.55 + vec3(0.10, 0.38, 0.80) * (0.35 + 0.65 * k) , uShield * 0.42) + vec3(0.35, 0.8, 1.0) * uShield * (fr * 1.1 + smoothstep(0.035, 0.0, z) * 0.7); }
+      if (uFar.w > 0.0) { c *= 1.0 + uFar.w * 1.5 * smoothstep(0.30, 0.04, max(c.r, max(c.g, c.b))); c += uFar.w * uFar.rgb * smoothstep(0.85, 0.25, nv); }   // small on screen: dark paint is lifted and the outline takes the light of its side
       c = c / (1.0 + max(c - 0.72, 0.0) * 0.55); gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(0.4545)), 1.0);
     }`.replace('n0 - ROT * g', 'n0 - uR * g').replace('uniform vec3 uV;', 'uniform vec3 uV; uniform mat3 uR;');
   // Shield bubble: bright at the rim, cells that light up where the hit landed, a ring running out from it.
@@ -439,7 +440,7 @@ const StationRig = (() => {
     const r = available() ? CharRig.renderer() : null; if (!r) return null; const life = CharRig.revived(), was = gpu ? gpu.was : [r.domElement.width, r.domElement.height]; if (gpu && gpu.life === life) return gpu;   // after a lost context the old GPU objects are gone: start afresh
     const depth = new THREE.DepthTexture(SHADOW, SHADOW, THREE.UnsignedShortType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
     const rt = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: depth, format: THREE.RedFormat }), U = v => ({ value: v }), Z = () => U([0, 0, 0, 0]);
-    const u = { uDepth: U(depth), uR: U([1, 0, 0, 0, 1, 0, 0, 0, 1]), uC: U([0, 0, 0]), uCell: U([0, 0, 1, 0]), uAtlas: U([1, 1]), uShear: U(0), uRecoil: U(0), uAt: U([0, 0, 0, 1]), uBall: U([0, 0, 0, 1]), uSh: U([0, 0, 0.985, 0]), uV: U([0, 0, 1]), uPx: U(0.01), uT: U(0), uJet: U([0, 0, 0]), uPower: U(0), uFlash: Z(), uShield: U(0), uDamage: U(0), uHurt: U(new Float32Array(15)), uHit: Z(), uState: Z(), uOwner: Z(), uOld: Z(), uWave: U([0, 0, 0]) };
+    const u = { uDepth: U(depth), uR: U([1, 0, 0, 0, 1, 0, 0, 0, 1]), uC: U([0, 0, 0]), uCell: U([0, 0, 1, 0]), uAtlas: U([1, 1]), uShear: U(0), uRecoil: U(0), uAt: U([0, 0, 0, 1]), uBall: U([0, 0, 0, 1]), uSh: U([0, 0, 0.985, 0]), uV: U([0, 0, 1]), uPx: U(0.01), uT: U(0), uJet: U([0, 0, 0]), uPower: U(0), uFlash: Z(), uShield: U(0), uDamage: U(0), uHurt: U(new Float32Array(15)), uHit: Z(), uFar: Z(), uState: Z(), uOwner: Z(), uOld: Z(), uWave: U([0, 0, 0]) };
     const mat = (vertexShader, fragmentShader, o) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, ...o }), veil = { transparent: true, depthWrite: false, blending: 5, blendSrc: 201, blendDst: 205, blendEquation: 100 };   // CustomBlending: One, OneMinusSrcAlpha
     const g = gpu = { r, life, canvas: r.domElement, was, rt, u, cam: new THREE.OrthographicCamera(), scene: new THREE.Scene(), lit: mat(HULL_V, '#define TAPS 6\n#define BUMP true\n#define FINE vn(vL * 60.0)\n#define BIG vn(vL * 5.0)\n' + HULL_F), far: mat(HULL_V, '#define TAPS 3\n#define BUMP false\n#define FINE 0.5\n#define BIG 0.5\n' + HULL_F), deep: mat(DEEP_V, 'void main() { gl_FragColor = vec4(1.0); }'), veil: mat(VERT_S, FRAG_S, veil), fx: mat(VERT_F, FRAG_F, { ...veil, side: THREE.DoubleSide }), pool: [], painted: 0 };
     const n = 512, geo = new THREE.BufferGeometry(), ix = new Uint16Array(n * 6); for (let i = 0; i < n; i++) ix.set([0, 1, 2, 0, 2, 3].map(v => v + i * 4), i * 6); for (const [k, w] of FXA) { const a = new THREE.BufferAttribute(new Float32Array(n * 4 * w), w); a.usage = 35048; geo.setAttribute(k, a); } geo.setIndex(new THREE.BufferAttribute(ix, 1));   // 35048 = DYNAMIC_DRAW

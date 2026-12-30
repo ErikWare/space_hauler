@@ -13,7 +13,7 @@
 //
 // For the renderer, in every role, also for drones the pilot does not fly (a battle opponent's):
 //   const v = DronePilot.view(d)
-//   v.x, v.y      world place to draw; DronePilot.screen(GAME, d) gives the place on screen
+//   v.x, v.y      world place to draw; DronePilot.screen(GAME, d, out) puts the place on screen into out
 //   v.heading     nose, screen angle, y down     v.bank    radians, as ShipRig banks (use with auto = false)
 //   v.thrust, v.boost, v.damage, v.shield        0..1
 //   v.shots, v.shotKind                          shots counts up on each shot: laser, cannon, missile (ShipRig.fire)
@@ -23,7 +23,7 @@
 //   v.mend                                       null, or the beam it holds now (game/drone_mend.js): { to, ship, hull,
 //                                                shield, rate }. From v.x, v.y to the friend `to`: the ship when `ship`,
 //                                                else a drone with a view of its own. hull, shield: which beams are on.
-//                                                The same object every frame: read it, do not keep it.
+//   The view and the beam are the same objects every frame: read them, do not keep them.
 // Flight state lives beside the drones, never on them, so nothing of it is saved.
 const DronePilot = (() => {
   const { sin, cos, abs, min, max, hypot, atan2, sqrt, exp, ceil, sign, PI } = Math;
@@ -407,6 +407,11 @@ const DronePilot = (() => {
       return { x: d.x + cos(e) * R, y: d.y + sin(e) * R, vx: -sin(e) * R * w, vy: cos(e) * R * w, face: foe ? atan2(foe.y - q.y, foe.x - q.x) : null };
     });
   }
+  // An opponent's drone: its rules move the record, often several to one spot; what is seen follows close by, keeps
+  // clear of its mates, turns like any other drone and faces its target.
+  function shadow(G, d, dt, foe) {
+    follow(G, d, dt, (q, ago) => ({ x: d.x - d.vx * ago, y: d.y - d.vy * ago, vx: d.vx, vy: d.vy, face: foe ? atan2(foe.y - q.y, foe.x - q.x) : null }));
+  }
   // Pads of a station for a run to or from another place: a row on the side that faces it.
   function stationPad(at, to, off) {
     const L = hypot(to.x - at.x, to.y - at.y) || 1, ux = (to.x - at.x) / L, uy = (to.y - at.y) / L;
@@ -414,7 +419,8 @@ const DronePilot = (() => {
   }
 
   // ---- what the renderer reads ---------------------------------------------------------
-  const NONE = [], tier = d => clamp(d.tier | 0, 0, DRONES.tiers.length - 1);
+  const NONE = [], MODEL = {}, tier = d => clamp(d.tier | 0, 0, DRONES.tiers.length - 1);
+  for (const cls of ["attack", "tank", "repair"]) MODEL[cls] = [0, 1, 2].map(t => "drone_" + cls + "_t" + t);
   function view(d) {
     const s = GAME.state, b = body(d);
     if (abs(b.seen - s.t) > 0.06 && !b.record) {                // not flown here: follow its own movement
@@ -425,23 +431,24 @@ const DronePilot = (() => {
       b.bank = ease(b.bank, clamp(b.spin * 0.24, -0.62, 0.62), 8, dt); b.thrust = ease(b.thrust, sp > 8 ? 0.6 : 0.1, 8, dt); b.boost = 0; b.plane = b.ride = 0;
       if (dt > 0) feel(s, b);
     }
-    const cls = GAME.droneClass(d), job = DroneMend.job(d);
-    return { x: b.x, y: b.y, vx: b.vx, vy: b.vy, heading: b.h, bank: b.bank, thrust: b.thrust, boost: b.boost,
-      damage: d.maxHp ? 1 - clamp((d.hp || 0) / d.maxHp, 0, 1) : 0, shield: d.maxShield ? clamp((d.shield || 0) / d.maxShield, 0, 1) : 0,
-      shots: b.shots, shotKind: b.shotKind, hits: b.hits, hitAngle: b.hitAngle, cls, tier: tier(d), loadout: d.loadout || NONE, model: "drone_" + cls + "_t" + tier(d), mend: job && job.rate > 0 && !job.self ? job : null, goalX: b.gx, goalY: b.gy };
+    const job = DroneMend.job(d), v = b.view || (b.view = {});
+    v.x = b.x; v.y = b.y; v.vx = b.vx; v.vy = b.vy; v.heading = b.h; v.bank = b.bank; v.thrust = b.thrust; v.boost = b.boost;
+    v.damage = d.maxHp ? 1 - clamp((d.hp || 0) / d.maxHp, 0, 1) : 0; v.shield = d.maxShield ? clamp((d.shield || 0) / d.maxShield, 0, 1) : 0;
+    v.shots = b.shots; v.shotKind = b.shotKind; v.hits = b.hits; v.hitAngle = b.hitAngle; v.cls = GAME.droneClass(d); v.tier = tier(d); v.loadout = d.loadout || NONE; v.model = MODEL[v.cls][v.tier];
+    v.mend = job && job.rate > 0 && !job.self ? job : null; v.goalX = b.gx; v.goalY = b.gy; return v;
   }
   // Outposts, stations and lanes are drawn on the pitched plane, ships in a fight on the flat one. A drone on duty at
   // an outpost or on a lane is drawn with them, an escort with its ship; it moves over smoothly when its duty changes.
-  function screen(G, d) {
-    const s = G.state, c = s.cam, b = body(d), p = G.SF(b.x, b.y), squash = (CONFIG.pitch - 1) * c.zoom;
-    p.y += squash * (b.plane * (b.y - c.y) + b.ride * (s.y - c.y)); return p;
+  function screen(G, d, out) {
+    const s = G.state, c = s.cam, b = body(d), p = out || {}, squash = (CONFIG.pitch - 1) * c.zoom;
+    p.x = (b.x - c.x) * c.zoom + CONFIG.W / 2; p.y = (b.y - c.y) * c.zoom + CONFIG.H / 2 + squash * (b.plane * (b.y - c.y) + b.ride * (s.y - c.y)); return p;
   }
   function shot(d, mod) {
     const b = body(d), w = mod.srcItem && mod.srcItem.weapon;
     b.shots++; b.shotKind = w ? w.type : /cannon/i.test(mod.name || "") ? "cannon" : "laser";
   }
 
-  return { LIMIT, RING, view, screen, shot, place, moor, slot, pointSlot, pad, stationPad, wing, escort, tank, attack, retreat, beside, guard, screenLine, defend, park, lane, follow, sortie };
+  return { LIMIT, RING, view, screen, shot, place, moor, slot, pointSlot, pad, stationPad, wing, escort, tank, attack, retreat, beside, guard, screenLine, defend, park, lane, follow, sortie, shadow };
 })();
 
 Object.assign(GAME, {
@@ -565,7 +572,7 @@ Object.assign(GAME, {
       for (const role of ["escort", "trade", "claim", "stationed", "reinforce", "hangar", "snd", "guard"]) for (const cls of ["attack", "tank", "repair"]) for (const tier of [0, 1, 2]) check(P.view(drone(role, tier, cls)).model === "drone_" + cls + "_t" + tier, "class and tier of " + role);
 
       // shots and hits are counted for the renderer
-      fresh(); wing(1); const g1 = s.playerFleet[0]; step(1 / 60); const v0 = P.view(g1); foe(0, 900); P.shot(g1, { name: "x", srcItem: { weapon: { type: "missile" } } }); g1.hp -= 5; step(1 / 60); const v1 = P.view(g1);
+      fresh(); wing(1); const g1 = s.playerFleet[0]; step(1 / 60); const v0 = { ...P.view(g1) }; foe(0, 900); P.shot(g1, { name: "x", srcItem: { weapon: { type: "missile" } } }); g1.hp -= 5; step(1 / 60); const v1 = P.view(g1);
       check(v1.shots === v0.shots + 1 && v1.shotKind === "missile", "a shot is counted"); check(v1.hits === v0.hits + 1 && Math.abs(v1.hitAngle - Math.PI / 2) < 0.3, "a hit is counted, with its side");
     } catch (e) { fails.push("FAIL: dronePilotSelfTest threw: " + (e && e.stack || e).slice(0, 500)); }
     finally { this.state = real; this._nowMs = realNow; }

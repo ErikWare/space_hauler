@@ -504,33 +504,18 @@ Object.assign(GAME, {
              armor:  r1(base * w.dmgArmor * arM * perSec),
              hull:   r1(base * (w.dmgHull || 0) * perSec) };
   },
-  // Companion-drone loadout summary — shared by the LOADOUT drone page and the
-  // FORTIFY berth cards so a fitted module (weapon/repair/utility) always shows
-  // up somewhere: DPS sums weapon modules, repairAmt/utilAmt sum the hp/s and
-  // shield/s a fitted repair or utility module actually contributes.
-  _droneStatSummary(d) {
-    const loadout = (d && d.loadout) || [];
-    const dps = Math.round(loadout.filter(m => m.type === "weapon").reduce((a, m) => a + m.dmg * (m.fireRate || 1), 0) * 10) / 10;
-    const repairAmt = Math.round(loadout.filter(m => m.type === "repair").reduce((a, m) => a + m.amount, 0) * 10) / 10;
-    const utilAmt = Math.round(loadout.filter(m => m.type === "utility" || m.type === "remote").reduce((a, m) => a + m.amount, 0) * 10) / 10;
-    return { dps, repairAmt, utilAmt };
-  },
-  // What a drone's modules really mend a second in a fight, at the danger level here: one step of the game's own
-  // healing (DroneMend.tick) on stand-ins. Shield modules, and a Repair drone's repair modules, on the player's ship;
-  // another class's repair modules mend only the drone itself. max: the bar's full width.
-  _droneMendRates(d) {
-    const s = this.state, C = CONFIG.mend, dt = 1 / 60;
-    const cap = s.playMode === "battle" ? C.battleCap : C.cap[getDangerLevel(s.x, s.y) - 1];
-    const ship = { x: 0, y: 0, hp: { hull: 1, hullMax: 1e9, armor: 0, armorMax: 0, shield: 0, shieldMax: 1e9 } };
-    const q = DroneMend.side(ship); q.fleet = [{ ...d, role: "escort", x: 0, y: 0, hp: 1 }]; q.foe = true; q.cap = cap;
-    DroneMend.tick(this, q, dt);
-    let repair = (ship.hp.hull - 1) / dt;
-    if (this.droneClass(d) !== "repair") {
-      const own = DroneMend.power(d).canHull, top = cap * C.droneCap;
-      repair = top * own / (top + own);
-    }
-    const r1 = v => Math.round(v * 10) / 10;
-    return { repair: r1(repair), shield: r1(ship.hp.shield / dt), max: Math.max(20, cap) };
+  // What a drone's modules give, for the LOADOUT page and the FORTIFY berth cards: DPS of its weapons, and what it really
+  // mends a second in a fight, by one step of the game's own healing (DroneMend) on stand-ins at the danger level there.
+  // In the wing shield modules, and a Repair drone's repair modules, mend the player's ship; another class's repair
+  // modules mend only the drone itself. A guard of outpost o mends only itself. max: the bar's full width.
+  _droneStats(d, o) {
+    const s = this.state, C = CONFIG.mend, dt = 1 / 60, at = o || s, r1 = v => Math.round(v * 10) / 10, big = 1e9;
+    const cap = s.playMode === "battle" ? C.battleCap : C.cap[getDangerLevel(at.x, at.y) - 1];
+    const ship = { x: 0, y: 0, hp: { hull: 1, hullMax: big, armor: 0, armorMax: 0, shield: 0, shieldMax: big } }, me = { loadout: d.loadout, hp: 1, maxHp: big, shield: 0, maxShield: big };
+    const q = DroneMend.side(ship); q.fleet = o ? [] : [{ ...d, role: "escort", x: 0, y: 0, hp: 1 }]; q.foe = true; q.cap = cap;
+    DroneMend.tick(this, q, dt); DroneMend.mendSelf([me], () => true, cap, true, dt);
+    return { dps: r1((d.loadout || []).reduce((a, m) => a + (m.type === "weapon" ? m.dmg * (m.fireRate || 1) : 0), 0)),
+      repair: r1((o || this.droneClass(d) !== "repair" ? me.hp - 1 : ship.hp.hull - 1) / dt), shield: r1((o ? me.shield : ship.hp.shield) / dt), max: Math.max(20, cap) };
   },
   _ghWeaponType(items) {
     const eq = items || ForgeEquipment.getEquipped().slots;
@@ -1160,13 +1145,12 @@ Object.assign(GAME, {
       }
     } else {
       const d = page.drone, spec = DRONES.tiers[d.tier];
-      const { dps, repairAmt, utilAmt } = this._droneStatSummary(d);
-      const mend = this._droneMendRates(d);
+      const { dps, repair, shield, max } = this._droneStats(d);
       bar("DPS", dps, 40, "#ff5060");
       bar("HP", Math.round(d.hp), d.maxHp, "#7bd88f");
-      if (repairAmt) bar("Repair", mend.repair, mend.max, "#7bd88f");   // only shown once a repair module is fitted
+      if (repair) bar("Repair", repair, max, "#7bd88f");   // only shown once a repair module is fitted
       bar("Shield", Math.round(d.shield), Math.max(1, d.maxShield), "#57d1c9");
-      if (utilAmt) bar("Remote/Shield", mend.shield, mend.max, "#57d1c9");
+      if (shield) bar("Shield/s", shield, max, "#57d1c9");
       bar("Fuel", Math.round(d.fuel), d.maxFuel, "#c7d2e0");
       const wt = document.createElement("div"); wt.className = "ghWeaponType";
       wt.textContent = "Trade payout " + spec.payout + "cr · survival " + Math.round(spec.successRate * 100) + "%";
@@ -2336,11 +2320,11 @@ Object.assign(GAME, {
         rc.dataset.recall = String(i);
         // fitted-module readout: DPS / repair / shield-regen only show once a module
         // actually contributes them, so this is the "modules are working" confirmation
-        const { dps, repairAmt, utilAmt } = this._droneStatSummary(d);
+        const { dps, repair, shield } = this._droneStats(d, o);
         const statParts = ["HP " + Math.round(d.hp) + "/" + d.maxHp, "Shield " + Math.round(d.shield) + "/" + Math.max(1, d.maxShield)];
         if (dps) statParts.push("DPS " + dps);
-        if (repairAmt) statParts.push("Repair +" + repairAmt + "/s");
-        if (utilAmt) statParts.push("Shield Regen +" + utilAmt + "/s");
+        if (repair) statParts.push("Repair +" + repair + "/s");
+        if (shield) statParts.push("Shield Regen +" + shield + "/s");
         this._drEl("foBerthStats", statParts.join(" · "), card);
         // the drone's own 3 module slots — drag a cargo module on, tap to remove
         const grid = this._drEl("foBerthSlots", null, card);

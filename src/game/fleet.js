@@ -33,6 +33,7 @@ const FLEET = {
   tierMult: { normal: 1, rare: 1.35, unique: 1.65, elite: 2.1 },   // cargo-item swap scaling
 };
 
+const withdrew = d => (d.state === "repair" || d.state === "retreat") && GAME.onWing(d);
 Object.assign(GAME, {
   initFleet(s) { (s || this.state).playerFleet = []; },
 
@@ -414,12 +415,6 @@ Object.assign(GAME, {
         }
       }
 
-      if (d.state === "repair" || d.state === "retreat") {
-        for (const m of d.loadout) {
-          if (m.type === "repair") d.hp = Math.min(d.maxHp, d.hp + m.amount * dt);
-          else if (m.type === "utility") d.shield = Math.min(d.maxShield, d.shield + m.amount * dt);
-        }
-      }
       if (this.dist(d.x, d.y, s.x, s.y) > FLEET.snapDist) {
         const slot = this.fleetSlotPos(d, s);
         DronePilot.place(d, slot.x, slot.y, s.heading);
@@ -451,13 +446,7 @@ Object.assign(GAME, {
       for (const o of s.outposts || []) if (o.owner === "player" && this.dist(o.x, o.y, s.x, s.y) < C.near + 400) q.guards.push(...(o.stationedDrones || []), ...(o.droneGuards || []));
     }
     DroneMend.tick(this, q, dt);
-  },
-  // The beam from a mending drone to its friend: one plain line. rival: drones the pilot does not fly.
-  drawMendBeam(g, d, rival) {
-    const m = DroneMend.job(d); if (!m || !(m.rate > 0) || m.self) return;
-    const a = rival ? this.SF(d.x, d.y) : DronePilot.screen(this, d), b = m.ship || rival ? this.SF(m.to.x, m.to.y) : DronePilot.screen(this, m.to);
-    g.strokeStyle = m.hull ? "rgba(125,216,143,0.6)" : "rgba(74,210,255,0.6)"; g.lineWidth = Math.max(1.2, 2 * this.state.cam.zoom);
-    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    DroneMend.mendSelf(s.playerFleet, withdrew, q.cap, q.fight, dt);
   },
   _wingTarget(id) {
     const s = this.state, p2 = s.battle && s.battle.p2;
@@ -488,64 +477,39 @@ Object.assign(GAME, {
     DronePilot.follow(this, d, dt, () => ({ x: pad.x, y: pad.y, vx: 0, vy: 0, face: pad.face }), true);
   },
 
-  // ---- world drawing (flat plane via SF, like aliens/miners) ----
-  drawFleetWorld(g) {
+  // ---- world drawing: every drone in view, whoever owns it and whatever its duty ----
+  // FLYING is filled once a frame by the FLIGHT source at the end of this file.
+  drawDrones(g) {
     if (HEADLESS) return;
-    const s = this.state; if (!s.playerFleet.length) return;
-    const z = s.cam.zoom, viewR = Math.max(CONFIG.W, CONFIG.H) * 0.6 / z + 250;
-    for (const d of s.playerFleet) {
-      if (d.role === "hangar") continue;   // bay drones have no world presence
-      const v = DronePilot.view(d);
-      if (!(this.dist(v.x, v.y, s.cam.x, s.cam.y) <= viewR)) continue;
-      const p = DronePilot.screen(this, d), sz = 9 * z, away = Math.hypot(v.goalX - v.x, v.goalY - v.y);
-      const cls = this.droneClass(d);
-      const col = this.onWing(d) && cls !== "attack"
-        ? FLEET.classes[cls].col
-        : ((DRONES.tierCol && DRONES.tierCol[d.tier]) || FLEET.trail);
-      this.drawMendBeam(g, d);
-      // thin leash to the place it is on its way to (the wing only — traders fly routes)
-      if (this.onWing(d) && d.state !== "attack" && away > 24) {
-        const sl = { x: p.x + (v.goalX - v.x) * z, y: p.y + (v.goalY - v.y) * z };
-        g.strokeStyle = hexA(col, 0.20); g.lineWidth = Math.max(0.8, 1 * z);
-        g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(sl.x, sl.y); g.stroke();
+    const s = this.state, z = s.cam.zoom, sz = 9 * z;
+    for (const q of FLYING) {
+      const d = q.o, t = d.state === "attack" ? this._wingTarget(d.targetAlienId) : d.state === "defend" ? s.aliens.find(a => a.id === d.targetAlienId) : null;
+      if (t) {   // faint red line to its target
+        g.strokeStyle = "rgba(255,80,96,0.30)"; g.lineWidth = Math.max(0.8, z);
+        g.beginPath(); g.moveTo(q.x, q.y); g.lineTo((t.x - s.cam.x) * z + CONFIG.W / 2, (t.y - s.cam.y) * z + CONFIG.H / 2); g.stroke();
       }
-      // faint red line to the target while attacking
-      if (d.state === "attack" && d.targetAlienId != null) {
-        let t = null;
-        if (d.targetAlienId === "battle_p2" && s.battle && s.battle.p2 && !s.battle.p2.dead) t = s.battle.p2;
-        else t = (this.findCombatTarget && this.findCombatTarget(d.targetAlienId))
-          || s.aliens.find(a => a.id === d.targetAlienId);
-        if (t) { const tp = this.SF(t.x, t.y);
-          g.strokeStyle = "rgba(255,80,96,0.30)"; g.lineWidth = Math.max(0.8, 1 * z);
-          g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(tp.x, tp.y); g.stroke(); }
-      }
-      // teal drive trail opposite the motion vector
-      const sp = Math.hypot(v.vx, v.vy), ang = v.heading;
-      const tl = (10 + sp * 0.12) * z;
-      const bx = p.x - Math.cos(ang) * sz, by = p.y - Math.sin(ang) * sz;
-      const grd = g.createLinearGradient(bx, by, bx - Math.cos(ang) * tl, by - Math.sin(ang) * tl);
-      grd.addColorStop(0, hexA(col, 0.7)); grd.addColorStop(1, hexA(col, 0));
-      g.strokeStyle = grd; g.lineWidth = Math.max(1.5, 3 * z); g.lineCap = "round";
-      g.beginPath(); g.moveTo(bx, by); g.lineTo(bx - Math.cos(ang) * tl, by - Math.sin(ang) * tl); g.stroke();
-      g.lineCap = "butt";
-      // hull — clay tier sprite first (drone_t0/1/2, cooler as tiers advance;
-      // width grows a touch per tier), procedural wedge as fallback (the trail
-      // above already renders the drive, so the fallback skips engine bloom)
-      if (!ART.draw(g, "drone_t" + (d.tier || 0), p.x, p.y, sz * (2.8 + (d.tier || 0) * 0.4), ang))
-        this.drawDroneShape(g, p.x, p.y, ang, sz, col, { thrust: false });
-      // shield ring + health bar + name tag (alien bar geometry, friendly colors)
+      if (FLIGHT.draw(g, d, q.x, q.y)) continue;
+      // no model: the sprite of its tier, else a drawn wedge; with a ring for the shield
+      if (!ART.draw(g, "drone_t" + (d.tier || 0), q.x, q.y, q.width, q.heading))
+        this.drawDroneShape(g, q.x, q.y, q.heading, sz, q.side === "foe" ? "#ff6a5e" : (DRONES.tierCol && DRONES.tierCol[d.tier]) || FLEET.trail);
       if (d.maxShield > 0 && d.shield > 0) {
-        g.globalAlpha = 0.6 * Math.min(1, d.shield / d.maxShield);
-        g.strokeStyle = "#4ad2ff"; g.beginPath(); g.arc(p.x, p.y, sz + 4 * z, 0, TAU); g.stroke();
-        g.globalAlpha = 1;
+        g.globalAlpha = 0.6 * Math.min(1, d.shield / d.maxShield); g.strokeStyle = "#4ad2ff"; g.lineWidth = 1;
+        g.beginPath(); g.arc(q.x, q.y, sz + 4 * z, 0, TAU); g.stroke(); g.globalAlpha = 1;
       }
-      const barW = 26 * z, barY = p.y - sz - 8 * z;
-      g.fillStyle = "#1c2430"; g.fillRect(p.x - barW / 2, barY, barW, 3 * z);
-      g.fillStyle = "#7bd88f"; g.fillRect(p.x - barW / 2, barY, barW * clamp(d.hp / d.maxHp, 0, 1), 3 * z);
-      g.fillStyle = "#e8edf4"; g.font = `bold ${Math.max(6, Math.round(7 * z))}px monospace`; g.textAlign = "center";
-      g.fillText(d.role === "trade" ? "TRADE" : d.role === "claim" ? "READY" : "FLEET-" + (d.formationIdx + 1), p.x, barY - 3);
-      g.textAlign = "left";
     }
+    FLIGHT.beams(g);
+    // bars and names over everything: red for the other side's drones, as on enemies
+    const barW = 26 * z; g.font = `bold ${Math.max(6, Math.round(7 * z))}px monospace`; g.textAlign = "center";
+    const bar = (x, y, h, part, col) => { g.fillStyle = "#1c2430"; g.fillRect(x, y, barW, h); g.fillStyle = col; g.fillRect(x, y, barW * clamp(part, 0, 1), h); };
+    for (const q of FLYING) {
+      const d = q.o, x = q.x - barW / 2, y = q.y - sz - 8 * z, model = FLIGHT.drew(d) && d.maxShield > 0;
+      bar(x, y, 3 * z, d.hp / d.maxHp, q.side === "foe" ? "#ff5060" : "#7bd88f");
+      if (model) bar(x, y - 3 * z, 2 * z, d.shield / d.maxShield, "#4ad2ff");
+      if (d.role === "snd" && d.maxFuel) bar(x, y + 4 * z, 2 * z, d.fuel / d.maxFuel, "#c7d2e0");
+      const name = d.role === "trade" ? "TRADE" : d.role === "claim" ? "READY" : this.onWing(d) && q.side !== "foe" ? WING_TAGS[d.formationIdx] : null;
+      if (name) { g.fillStyle = "#e8edf4"; g.fillText(name, q.x, y - (model ? 4 * z : 0) - 3); }
+    }
+    g.textAlign = "left";
   },
 
   // teal ▲ on the minimap disc, player-marker sized (same overlay geometry
@@ -890,7 +854,7 @@ Object.assign(GAME, {
     const hangarN = s.playerFleet.filter(d => d.role === "hangar").length;
     fl.summary.textContent = `Owned ${s.playerFleet.length}/${DRONES.ownedMax} · Wing ${esc}/${cap} · On trade runs ${trade}`
       + (claimN ? ` · Ready to claim ${claimN}` : "")
-      + ((s.relics && s.relics.length) ? ` · Relics ${s.relics.length}/12` : "");
+      + ` · Relics ${(s.relics || []).length}/12`;   // always: it names the empty shelf below
     this._renderRelicGrid(fl);
     if (fl.wingCount) fl.wingCount.textContent = esc + "/" + cap;
     if (fl.hangarCount) fl.hangarCount.textContent = String(hangarN + trade + claimN);
@@ -1160,4 +1124,30 @@ Object.assign(GAME, {
       this.renderFleetPanel();
     });
   },
+});
+
+// ---- who flies: every drone in view, with its class, tier and modules, in every duty and on both sides ----
+const FLYING = [], WING_TAGS = FLEET.slotNames.map((_, i) => "FLEET-" + (i + 1));
+function flyDrone(G, see, d, side) {
+  const v = DronePilot.view(d), q = see(d, v), m = v.mend; if (!q) return;   // where it is seen: on a run its record stays behind
+  DronePilot.screen(G, d, q);
+  q.id = v.model; q.width = 9 * G.state.cam.zoom * (2.8 + 0.4 * v.tier); q.loadout = v.loadout; q.side = side;
+  q.heading = v.heading; q.bank = v.bank; q.thrust = v.thrust; q.boost = v.boost; q.hull = 1 - v.damage; q.shield = d.shield || 0;
+  q.fired = v.shots; q.shot = v.shotKind; q.hitFrom = v.hits ? v.hitAngle : undefined;
+  q.friend = m ? m.to : null; q.mends = !!(m && m.hull); q.charges = !!(m && m.shield);
+  if (q.x > -80 && q.y > -80 && q.x < CONFIG.W + 80 && q.y < CONFIG.H + 80) FLYING.push(q);
+}
+FLIGHT.from((G, see) => {
+  const s = G.state, mine = "friend", foe = "foe"; FLYING.length = 0;
+  for (const d of s.playerFleet) if (d.role !== "hangar") flyDrone(G, see, d, mine);   // the bay has no place in the world
+  for (const o of s.outposts) {
+    if (o.owner !== "player") continue;
+    for (const d of o.stationedDrones || []) flyDrone(G, see, d, mine);
+    for (const d of o.droneGuards || []) flyDrone(G, see, d, mine);
+    for (const t of o.reinforceTransit || []) flyDrone(G, see, t.drone, mine);
+  }
+  const b = s.playMode === "battle" && s.battle; if (!b) return;
+  const rf = b.reinforce, p2 = b.p2;
+  if (rf) { for (const d of rf.snD) flyDrone(G, see, d, mine); for (const d of rf.rival.snD) flyDrone(G, see, d, foe); }
+  if (p2 && !p2.dead && p2.fleet) for (const d of p2.fleet) if (d.hp > 0) flyDrone(G, see, d, foe);
 });

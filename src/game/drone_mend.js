@@ -7,6 +7,7 @@
 //   In a fight the rate on any one friend is capped, whoever mends it, on a drone lower than on the ship. After it, a round without the cap until all
 //   are whole. A drone mends itself only after a fight and only when it is the last one hurt.
 //   Shield modules on Attack and Tank drones charge the ship's shield, under the same cap.
+//   mendSelf(): drones that withdrew, and guards at an outpost, under a cap of their own.
 //
 // job(d) is what a drone is doing now, or null: { to, ship, hull, shield, rate, visit }. to is the friend (ship: it is
 // the ship itself, the state object or the battle pilot), hull and shield say which beams are on, rate is points a
@@ -130,9 +131,23 @@ const DroneMend = (() => {
     }
   }
 
+  // Drones that withdrew mend themselves with their own modules, on the spot, repair for hull and utility for shield.
+  // All of them share one cap, by the same formula; after a fight each also gets a share of its pool.
+  const own = (m, type) => m && m.type === type ? perSecond(m) : 0;
+  function mendSelf(drones, out, cap, fight, dt) {
+    const C = CONFIG.mend; let x = 0;
+    for (const d of drones) if (out(d) && d.hp > 0) for (const m of d.loadout || []) x += (d.hp < d.maxHp ? own(m, "repair") : 0) + (d.shield < d.maxShield ? own(m, "utility") : 0);
+    if (!x) return;
+    const k = cap * C.self / (cap * C.self + x), more = fight ? 0 : C.after;
+    for (const d of drones) if (out(d) && d.hp > 0) {
+      let h = 0, q = 0; for (const m of d.loadout || []) { h += own(m, "repair"); q += own(m, "utility"); }
+      if (h) d.hp = min(d.maxHp, d.hp + (h * k + d.maxHp * more) * dt); if (q) d.shield = min(d.maxShield, d.shield + (q * k + d.maxShield * more) * dt);
+    }
+  }
+
   function job(d) { const j = d.role === "escort" ? jobs.get(d) : null; return j && j.to ? j : null; }
   function stop(drones) { for (const d of drones || []) { const j = jobs.get(d); if (j) idle(j); } }
-  return { power, able, side, due, tick, job, stop };
+  return { power, able, side, due, tick, mendSelf, job, stop };
 })();
 
 Object.assign(GAME, {
@@ -188,6 +203,16 @@ Object.assign(GAME, {
       fly(24, t => { const k = (t | 0) % 2; a1.hp = 160 * (k ? 0.3 : 0.6); a2.hp = 160 * (k ? 0.6 : 0.3); const now = to(r); if (now !== last) { swaps++; last = now; } });
       check(swaps <= 7, "it does not flit between two, " + swaps + " changes in 24 s"); s.hp.hull = s.hp.armor = 1; fly(0.3); check(to(r) === s, "it leaves at once when the ship is in danger");
       [r] = fresh(["repair", [FIX]]); foe(); r.hp = 100; fly(5); check(r.hp === 100, "in a fight it does not mend itself");
+
+      // drones that withdrew mend themselves: in a fight all together under one cap, which enemies can beat; after it soon whole
+      const REP = [item("repair", 338, 2800)], CAP = [{ type: "utility", name: "U", amount: 9 }], runs = (crew, sec, foes = true, lvl = 0, st = "retreat") => { const w = fresh(...crew); if (foes) foe(); for (const d of w) { d.hp = d.maxHp * 0.1; d.shield = 0; d.state = st; } fly(0.05); const q = M.side(s); if (lvl) q.cap = C.cap[lvl - 1]; q.next = 1e9; const b = w.reduce((a, d) => a + d.hp + d.shield, 0); fly(sec); return w.reduce((a, d) => a + d.hp + d.shield, 0) - b; };
+      soft.forEach((hit, i) => { const one = runs([["attack", [FIX]]], 1, true, i + 1), best = runs([["attack", REP]], 1, true, i + 1), all = runs(Array.from({ length: 6 }, () => ["attack", [...REP, ...REP, ...CAP]]), 1, true, i + 1);
+        check(all < hit * 0.75 && all < C.cap[i] * C.self, "danger " + (i + 1) + ": six withdrawn drones with elite modules mend " + all.toFixed(1) + " a second, enemies deal " + hit); check(best > one && one > 0, "danger " + (i + 1) + ": a better module still mends more, " + one.toFixed(2) + " and " + best.toFixed(2)); });
+      check(runs([["attack", CAP]], 1) > 0 && s.playerFleet[0].hp < 17, "a shield module of its own mends only the shield"); check(runs([["attack", [GUN]]], 2, false) === 0, "without modules it does not mend itself");
+      [a1] = fresh(["attack", [FIX]]); a1.hp = 20; a1.shield = 0; let left = 0; fly(60, () => { if (a1.state !== "follow") left += H; }); check(left > 4 && left < 25, "after a fight a drone is back in the wing in " + left.toFixed(0) + " s");
+      { [a1] = fresh(); const w = drone("attack", REP), o = { id: "mend-op2", x: s.x + 2500, y: s.y, owner: "player", stationedDrones: [w], droneGuards: [] }; Object.assign(w, { role: "stationed", state: "stationed", x: o.x, y: o.y, hp: 20, shield: 0 }); s.outposts = [o];
+        const beat = (sec, at) => { o.underAttack = at; const b = w.hp; for (let i = 0; i < sec / H; i++) { s.t += H; this.updateOutpostDefense(o, H); } return (w.hp - b) / sec; };
+        const top = C.cap[getDangerLevel(o.x, o.y) - 1] * C.self, hot = beat(1, { t: 9 }), after = beat(1, null), calm = (beat(5, null), w.hp = 20, beat(0.5, null)); check(hot > 0 && hot < top && after < top && calm > top * 3, "a guard under attack and shortly after is capped, later not: " + [hot, after, calm].map(v => v.toFixed(1))); }
 
       // after the fight: no input, everyone whole, faster than in it, and back to the wing
       let crew = fresh(["repair", [FIX, SHD], 1], ["tank", [GUN], 2], ["attack", [GUN]], ["repair", [FIX, SHD]]); foe(); crew.forEach(d => { d.hp *= 0.6; d.shield *= 0.6; }); hurtShip(0.6); fly(1);

@@ -411,23 +411,4 @@ Object.assign(GAME, {
       }
     }
   },
-
-  // World draw: reinforce transit (queued drones are off-map / at platform)
-  drawNetworkReinforceWorld(g) {
-    if (HEADLESS) return;
-    const s = this.state; if (!s || !s.outposts) return;
-    const z = s.cam.zoom, viewR = Math.max(CONFIG.W, CONFIG.H) * 0.6 / z + 900;
-    for (const root of this.allPlayerNetworkRoots()) {
-      const st = this.networkReinforceState(root);
-      if (!st) continue;
-      for (const t of st.transit) {
-        const d = t.drone;
-        const v = DronePilot.view(d);
-        if (!(this.dist(v.x, v.y, s.cam.x, s.cam.y) <= viewR)) continue;
-        const p = DronePilot.screen(this, d), sz = 9 * z;
-        if (!ART.draw(g, v.model, p.x, p.y, sz * (2.8 + v.tier * 0.4), v.heading))
-          this.drawDroneShape(g, p.x, p.y, v.heading, sz, "#57e6ff");
-      }
-    }
-  },
 });

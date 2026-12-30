@@ -547,7 +547,7 @@ Object.assign(GAME, {
       q.fleet = pilot.fleet; q.cap = C.battleCap;
       q.foe = !!(target.hp && target.hp.hull > 0) && Math.hypot(target.x - pilot.x, target.y - pilot.y) < C.clear;
       DroneMend.tick(this, q, dt);
-      const fireR = (typeof FLEET !== "undefined" && FLEET.fireRange) || 260;
+      const fireR = (typeof FLEET !== "undefined" && FLEET.fireRange) || 260, live = this.state.battle, shown = !HEADLESS && !!live && live.p2 === pilot;
       for (let i = 0; i < pilot.fleet.length; i++) {
         const d = pilot.fleet[i];
         if ((d.hp || 0) <= 0) continue;
@@ -570,8 +570,9 @@ Object.assign(GAME, {
             gy = target.y - Math.sin(ang) * standoff;
           }
         }
-        d.x += (gx - d.x) * Math.min(1, 5 * dt);
-        d.y += (gy - d.y) * Math.min(1, 5 * dt);
+        const mx = (gx - d.x) * Math.min(1, 5 * dt), my = (gy - d.y) * Math.min(1, 5 * dt);
+        d.x += mx; d.y += my;
+        if (shown && dt > 0) { d.vx = mx / dt; d.vy = my / dt; DronePilot.shadow(this, d, dt, cls === "attack" && gx !== ox ? target : null); }   // the look of it
         d.wcd = Math.max(0, (d.wcd || 0) - dt);
         if (canFight && d.wcd <= 0 && target.hp && target.hp.hull > 0) {
           const dd = Math.hypot(target.x - d.x, target.y - d.y);
@@ -587,6 +588,7 @@ Object.assign(GAME, {
               if (target.hp) target.hp._sinceHit = 0;
             }
             d.wcd = (1 / Math.max(0.4, (wpn && wpn.fireRate) || 1.1)) / Math.max(0.4, droneFireMul);
+            if (wpn && shown) DronePilot.shot(d, wpn);
             if (target.hp && target.hp.hull <= 0 && opts.onKill) opts.onKill(tgt);
           }
         }
@@ -779,34 +781,12 @@ Object.assign(GAME, {
     const P = CONFIG.pitch || 1;
     // Same hull sprite language as P1 (ship_<hullKey>), so even matches look like real ships.
     const hullKey = p2.hullKey || (s.battle.p2Snap && s.battle.p2Snap.hullKey) || "atlas";
-    const hullW = {
-      vulture: 5.0, atlas: 6.0, aegis: 6.8,
-      krag_ironclad: 6.6, krag_warbarge: 7.6, krag_dreadnought: 8.8,
-      vex_lance: 6.8, vex_saber: 7.8, vex_executor: 9.0,
-      nox_veil: 7.8, nox_umbra: 9.0, nox_eclipse: 10.4,
-    }[hullKey] || 5.4;
-    const shipW = (CONFIG.shipR || 16) * hullW * z;
+    const hullW = this.hullWidth(hullKey), shipW = (CONFIG.shipR || 16) * hullW * z;
     const heading = p2.heading != null ? p2.heading : 0;
-    // Same frame priority as P1 (rendering.js): fire → shield hit → boost →
-    // thrust → damage-while-drifting. Missing ART falls back to idle.
-    const sp = Math.hypot(p2.vx || 0, p2.vy || 0);
-    const thrusting = sp > 40;
-    const hullFrac = (p2.hp && p2.hp.hullMax > 0) ? p2.hp.hull / p2.hp.hullMax : 1;
-    let frame = "";
-    if ((p2.fireAnimT || 0) > 0 && p2.fireAnimType) frame = "_fire_" + p2.fireAnimType;
-    else if ((p2.shieldFlash || 0) > 0.25) frame = "_shield_hit";
-    else if (p2.buffs && p2.buffs.burn && p2.buffs.burn.t > 0) frame = "_thrust_boost";
-    else if (thrusting) frame = ((s.t * 9 | 0) % 2) ? "_thrust_b" : "_thrust";
-    else if (hullFrac < 0.35) frame = "_damage";
-    if (frame && typeof ART !== "undefined" && ART.get && !ART.get("ship_" + hullKey + frame)) frame = "";
-
     g.save();
     if (p2.invuln > 0 && (s.t * 10 | 0) % 2) g.globalAlpha = 0.45;
-    let drew = false;
-    if (typeof ART !== "undefined" && ART.draw) {
-      drew = ART.draw(g, "ship_" + hullKey + frame, pt.x, pt.y, shipW, heading);
-      if (!drew) drew = ART.draw(g, "ship_" + hullKey, pt.x, pt.y, shipW, heading);
-    }
+    const model = FLIGHT.draw(g, p2, pt.x, pt.y);
+    let drew = model || ART.draw(g, "ship_" + hullKey, pt.x, pt.y, shipW, heading);
     if (!drew && typeof SPRITES !== "undefined" && SPRITES.draw) {
       SPRITES.draw(g, "ship", pt.x, pt.y, 0.68 * z, heading);
       drew = true;
@@ -826,8 +806,8 @@ Object.assign(GAME, {
     g.globalAlpha = 1;
     g.restore();
 
-    // Shield ring (same language as player)
-    if (p2.hp && p2.hp.shield > 0 && p2.hp.shieldMax > 0) {
+    // Shield ring, where no model shows its own
+    if (!model && p2.hp && p2.hp.shield > 0 && p2.hp.shieldMax > 0) {
       const sr = ((CONFIG.shipR || 16) + 7) * z;
       const a = 0.22 + 0.14 * (p2.hp.shield / p2.hp.shieldMax);
       g.strokeStyle = "rgba(255,120,100," + Math.min(0.85, a) + ")";
@@ -850,28 +830,13 @@ Object.assign(GAME, {
     g.textAlign = "center";
     g.fillText(p2.label || "P2", pt.x, barY - 4);
     g.textAlign = "left";
-
-    // Wing drones — real drone sprites when available
-    if (p2.fleet) {
-      for (const d of p2.fleet) {
-        if ((d.hp || 0) <= 0) continue;
-        const dp = this.SF(d.x, d.y);
-        this.drawMendBeam(g, d, true);
-        const ang = Math.atan2(d.y - p2.y, d.x - p2.x);
-        const sz = Math.max(8, 11 * z);
-        let ddrew = false;
-        if (typeof ART !== "undefined" && ART.draw) {
-          const key = "drone_t" + (d.tier || 0);
-          ddrew = ART.draw(g, key, dp.x, dp.y, sz * 2.4, ang);
-          if (!ddrew) ddrew = ART.draw(g, "ship_drone", dp.x, dp.y, sz * 2.2, ang);
-        }
-        if (!ddrew && typeof this.drawDroneShape === "function") {
-          this.drawDroneShape(g, dp.x, dp.y, ang, sz * 0.7, "#ffb45e");
-        } else if (!ddrew) {
-          g.fillStyle = "#ffb45e";
-          g.beginPath(); g.arc(dp.x, dp.y, Math.max(2.5, 3.5 * z), 0, Math.PI * 2); g.fill();
-        }
-      }
-    }
   },
+});
+
+// The opponent's ship; its drones are listed with all others (game/fleet.js).
+FLIGHT.from((G, see) => {
+  const s = G.state, p2 = s.playMode === "battle" && s.battle && s.battle.p2, q = p2 && !p2.dead && p2.hp && see(p2); if (!q) return;
+  q.id = p2.hullKey || (s.battle.p2Snap && s.battle.p2Snap.hullKey) || "atlas"; q.width = CONFIG.shipR * G.hullWidth(q.id) * s.cam.zoom; q.heading = p2.heading || 0; q.side = "foe";
+  q.thrust = Math.hypot(p2.vx || 0, p2.vy || 0) > 40 ? 1 : 0; q.boost = p2.buffs && p2.buffs.burn && p2.buffs.burn.t > 0 ? 1 : 0;
+  q.shield = p2.hp.shield; q.hull = p2.hp.hull / (p2.hp.hullMax || 1); q.fired = p2.fireAnimT || 0; q.shot = p2.fireAnimType;
 });
