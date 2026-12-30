@@ -68,8 +68,22 @@ const OVERWORLD = (() => {
   // ── ground ──────────────────────────────────────────────────────────────
   const G = { GRASS: 0, PEBBLE: 1, FLOWER: 2, PATH: 3, ROAD: 4, WATER: 5, SOIL: 6, HARVEST: 7, WALL: 8 };
   const GTEX = ['grass_base', 'grass_pebbles', 'wildflowers', 'path_stone', 'road_dirt', 'water_stream', 'soil_tilled', 'crop_harvest', 'path_stone'];   // WALL reuses the paving texture, darkened in the bake
-  const GCOL = ['#6db24f', '#79b35a', '#7cb85c', '#b9ae97', '#a58a62', '#4f8fd6', '#6e4a2c', '#8a6a3e', '#2a2630'];
   const GFAM = [0, 0, 0, 1, 1, 2, 3, 3, 4];      // blob family: grass / paving / water / soil / wall (interiors)
+  // Flat colour of each world's ground for both maps, and for tiles whose texture is still
+  // decoding: [ground, paving, road, liquid, soil]. Each is the average of the
+  // <set>_flat_* texture, pushed apart only where two averages would merge on a map
+  // (Sorn, Dusk and Cinder paint their roads with the ground texture). Dusk includes the
+  // violet cast it wears even at noon.
+  const GCOL = {
+    mira:   ['#72a34c', '#a59579', '#c89363', '#50769f', '#82513c'],
+    cinder: ['#31313b', '#6a4a3a', '#5a5560', '#d9482f', '#5e3328'],
+    sorn:   ['#ecca8a', '#d9a866', '#c89f62', '#6fc4ba', '#c98340'],
+    dusk:   ['#c4c1d2', '#94a9cb', '#9e9bb8', '#4d74ad', '#7a6e82'],
+    vesper: ['#838183', '#2e2e33', '#545355', '#46658f', '#3d3a39'],
+    selene: ['#c1c6c2', '#929ba6', '#a4a6a3', '#8fdbe0', '#615e5b'],
+  };
+  const WALL_COL = '#282430';
+  const groundCol = (D, gt) => gt === G.WALL ? WALL_COL : GCOL[D.set][gt === G.PATH ? 1 : gt === G.ROAD ? 2 : gt === G.WATER ? 3 : GFAM[gt] === 3 ? 4 : 0];
   const GSOLID = { 5: true, 8: true };
 
   // Every world grows three native crops; seeds are sold only at home, and a
@@ -484,8 +498,8 @@ const OVERWORLD = (() => {
       for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
         const nx = bx + dx, ny = by + dy; if (!inMap(nx, ny)) continue; const ni = idx(nx, ny);
         if (ground[ni] !== G.WATER || railed.has(ni)) continue; railed.add(ni);
-        if (dy) prop(WAY('railing'), nx, ny, 0, null, 'prop', { w: T + 6, y: (ny + 0.85) * T });
-        else prop(WAY('fence_v'), nx, ny, 0, null, 'fencev', { post: WAY('fence_post') });
+        if (dy) prop(WAY('railing'), nx, ny, 0, null, 'prop', { w: T + 6, y: (ny + 0.85) * T, rail: true });
+        else prop(WAY('fence_v'), nx, ny, 0, null, 'fencev', { post: WAY('fence_post'), rail: true });
       }
     }
 
@@ -526,7 +540,12 @@ const OVERWORLD = (() => {
     bldg('h3', 'town_house', vx + 15, vy + 4, 2, 2, 2.4, 'Cottage', null);
     bldg('h4', 'town_house_b', vx + 9, vy + 11, 2, 2, 2.3, 'Cottage', null);
     bldg('h5', 'town_house_c', vx + 13, vy + 11, 2, 2, 2.3, 'Cottage', null);
-    bldg('h6', 'blacksmith', vx + 11, vy + 11, 2, 2, 2.3, 'Forge', null);
+    // The forge used to stand here, squeezed between h4 and h5. Its old footprint stays
+    // reserved until the scatter is done, so every tree and rock keeps its place.
+    const oldForge = [[vx + 10, vy + 10], [vx + 11, vy + 10], [vx + 10, vy + 11], [vx + 11, vy + 11]].map(([x, y]) => idx(x, y));
+    for (const i of oldForge) { reserved[i] = 2; if (ground[i] === G.WATER) ground[i] = G.GRASS; }
+    // buildings dry out the water they stand on: a bridge rail left there guards nothing
+    for (let i = E.length - 1; i >= 0; i--) if (E[i].rail && ground[idx(E[i].tx, E[i].ty)] !== G.WATER) E.splice(i, 1);
     prop(WAY('well'), vx + 4, vy + 2, 78, 'Plaza Well', 'well', { solid: true });
     prop(WAY('bench'), vx + 1, vy + 1, 34, null, 'prop', { solid: true });
     prop(WAY('bench'), vx + 7, vy + 1, 34, null, 'prop', { solid: true, flip: true });
@@ -629,6 +648,32 @@ const OVERWORLD = (() => {
       if (nearWater && D.liquid === 'water') k = 'reed_clump';
       const h = k === 'bush_round' ? 40 : k.indexOf('flower') === 0 ? 22 : k === 'stump_small' ? 28 : k === 'stone_mossy' ? 26 : k === 'reed_clump' ? 40 : 20;
       add({ kind: 'deco', key: PROP(k), x: (x + rnd()) * T, y: (y + 0.4 + rnd() * 0.6) * T, h, flip: rnd() < 0.5 });
+    }
+
+    // ── late additions: nothing above may move, so these draw no rnd() ─────
+    for (const i of oldForge) reserved[i] = 1;
+    bldg('h6', 'blacksmith', vx + 5, vy + 9, 2, 2, 2.3, 'Forge', null);   // open ground on all six maps
+    // A cramped map (Vesper) can miss homesteads in the pass above. The rest go in here,
+    // with their own generator, around the trees already standing: those become the
+    // overgrowth to clear. The fence line, house, well and sign tiles must be free, so the
+    // search ring widens until a clearing turns up.
+    if (homesteads.length < HOMES.length) {
+      const rnd2 = mulberry((D.seed || 1337) ^ 0x5eed), nodeAt = new Set(), full = new Set();
+      for (const e of E) if (e.tx != null) { full.add(idx(e.tx, e.ty)); if (e.kind === 'node') nodeAt.add(idx(e.tx, e.ty)); }
+      for (let n = homesteads.length, tries = 0; n < HOMES.length && tries < 20000; tries++) {
+        const ang = rnd2() * Math.PI * 2, dist = 24 + n * 5 + rnd2() * (12 + tries / 500), cx = Math.round(fx + 4 + Math.cos(ang) * dist), cy = Math.round(fy + 3 + Math.sin(ang) * dist);
+        const r = [cx - 5, cy - 3, cx + 4, cy + 3];
+        if (homesteads.some(h => Math.abs(h.cx - cx) + Math.abs(h.cy - cy) < 24)) continue;
+        let ok = true;
+        for (let y = r[1] - 2; y <= r[3] + 2 && ok; y++) for (let x = r[0] - 2; x <= r[2] + 2; x++) {
+          const i = idx(x, y), ring = x === r[0] - 1 || x === r[2] + 1 || y === r[1] - 1 || y === r[3] + 1;
+          const kept = ring || (y <= r[1] + 2 && Math.abs(x - cx) <= 1) || (x === r[2] - 1 && y === r[1] + 1) || (y === r[3] && x <= r[0] + 2);
+          if (!inMap(x, y) || band(x, y) || GFAM[ground[i]] !== 0 || (reserved[i] && !nodeAt.has(i)) || (kept && full.has(i)) || (inHome(x, y) && Math.hypot(x - fx, y - fy) < 22)) { ok = false; break; }
+        }
+        if (!ok) continue;
+        for (let y = r[1] - 1; y <= r[3] + 1; y++) for (let x = r[0] - 1; x <= r[2] + 1; x++) reserved[idx(x, y)] = 1;
+        homesteads.push(Object.assign({ id: 'homestead' + (n + 1), kind: 'homestead', cx, cy, r, open: '', gate: n }, HOMES[n])); n++;
+      }
     }
 
     // ── people: slots relative to the anchors ─────────────────────────────
@@ -1025,7 +1070,7 @@ const OVERWORLD = (() => {
     const pl = (world.plots || []).find(p => p.id === id), sv = world.sv; if (!pl) return;
     const bl = plotBlockers(world, pl), nn = bl.filter(e => e.kind !== 'site').length, ns = bl.length - nn, name = 'Expansion plot · ' + pl.id;
     if (bl.length) return openDialog(world, { name, text: 'Staked for sale at ' + pl.price + '◈. Clear it first — ' + (nn ? nn + ' trees, rocks or bushes' : '') + (nn && ns ? ' and ' : '') + (ns ? ns + ' derelict' + (ns > 1 ? 's' : '') : '') + ' still inside the stakes.', choices: [['Close', null]] });
-    if ((s.credits | 0) < pl.price) return openDialog(world, { name, text: 'Cleared and ready. ' + pl.price + '◈ to buy — you have ' + (s.credits | 0) + '◈. Sell crops or salvage at the Guild.', choices: [['Close', null]] });
+    if ((s.credits | 0) < pl.price) return openDialog(world, { name, text: 'Cleared and ready. ' + pl.price + '◈ to buy — you have ' + (s.credits | 0) + '◈. Sell crops or salvage at the ' + world.byId.guild.name + '.', choices: [['Close', null]] });
     openDialog(world, { name, text: 'Cleared and ready. Buy this plot for ' + pl.price + '◈? It becomes fenced farmland you can till.', choices: [['Buy (' + pl.price + '◈)', () => { s.credits -= pl.price; sv.plots[pl.id] = 1; applyPlot(world, pl, false); sv.stats.plots = (sv.stats.plots | 0) + 1; say('Plot bought — the fence is up, get tilling.', '#ffd24a', 3); sfx('ow_quest'); }], ['Not now', null]] });
   }
   function s_credits(world, d) { const st = world.state || (typeof GAME !== 'undefined' && GAME.state); if (st) { st.credits = (st.credits | 0) + d; world.sv.stats.earned = (world.sv.stats.earned | 0) + d; } }
@@ -1058,6 +1103,8 @@ const OVERWORLD = (() => {
     }
     return news;
   }
+  // a crash saved by an older build may lie where a building stands now
+  const eventBlocked = (world, ev) => { const fw = SITES[ev.type].fw, x0 = ev.tx - Math.floor(fw / 2); for (let x = x0; x < x0 + fw; x++) if (!walkable(world, x, ev.ty)) return true; return false; };
   function spawnEvent(world, ev) {
     const def = SITES[ev.type];
     const e = { id: ev.id, kind: 'site', key: 'site_' + world.def.set + '_' + ev.type, x: (ev.tx - Math.floor(def.fw / 2) + def.fw / 2) * T, y: (ev.ty + 0.95) * T, h: def.h, name: def.name, tx: ev.tx, ty: ev.ty, site: ev.type, event: true, solid: true, fw: def.fw };
@@ -1072,7 +1119,7 @@ const OVERWORLD = (() => {
     if (a.type === 'till') { world.ground[a.i] = G.SOIL; sv.tilled.push(a.i); dirtyTile(a.i); burst(a.x, a.y, '#8a5a30', 8); sfx('ow_dig'); cam.shake = 2; return; }
     if (a.type === 'plant') {
       const sp = world.def.crops[world.seedSel % world.def.crops.length];
-      if ((s.seedBag[sp] | 0) <= 0) { say('No ' + SEEDS[sp].name.toLowerCase() + ' seeds. Tessa at the Guild sells them.', '#ff9a3c'); return; }
+      if ((s.seedBag[sp] | 0) <= 0) { say('No ' + SEEDS[sp].name.toLowerCase() + ' seeds. ' + world.def.folk[2].name + ' at the ' + world.byId.guild.name + ' sells them.', '#ff9a3c'); return; }
       s.seedBag[sp]--; const fert = (sv.inv.fertilizer | 0) > 0; if (fert) inv(sv, 'fertilizer', -1);
       sv.crops[a.i] = { sp, prog: fert ? 1 : 0, wet: sv.weather === 'rain' ? 1 : 0 }; burst(a.x, a.y, '#9fd36a', 6); sfx('ow_plant'); floatText(a.x, a.y, SEEDS[sp].name + (fert ? ' +fertilizer' : ''), '#cfe8b0'); return;
     }
@@ -1145,7 +1192,7 @@ const OVERWORLD = (() => {
       else if (e.use === 'shop') openShop(world, s);
       else if (e.use === 'craft') openCraft(world, s);
       else if (e.use === 'board') openHall(world, s);
-      else if (e.use === 'cantina') openDialog(world, { name: 'Cantina', text: 'The stew is on and the room is warm. Old Wen nods from the corner table.', choices: [['Eat (5◈)', () => { if (s.credits >= 5) { s.credits -= 5; say('Warm and full. Walk speed up for the day.', '#ffd98a'); sv.flags.fed = sv.day; } else say('Not enough credits.', '#ff9a3c'); }], ['Leave', null]] });
+      else if (e.use === 'cantina') openDialog(world, { name: e.name, text: 'The stew is on and the room is warm. ' + world.def.folk[5].name + ' nods from the corner table.', choices: [['Eat (5◈)', () => { if (s.credits >= 5) { s.credits -= 5; say('Warm and full. Walk speed up for the day.', '#ffd98a'); sv.flags.fed = sv.day; } else say('Not enough credits.', '#ff9a3c'); }], ['Leave', null]] });
       else if (e.kind === 'door' && e.exit) leaveInterior(world);
       else if (e.kind === 'door') {
         if (e.sealed && !questChain(world.def).every(q => (sv.quests[q] | 0) === 2)) openDialog(world, { name: e.name, text: 'Rockfall seals the mouth. Tool marks around it — the town knows this place. Finish the job board and someone may open it for you.', choices: [['Close', null]] });
@@ -1215,7 +1262,7 @@ const OVERWORLD = (() => {
       rows.push({ k, label: GD(k).em + ' ' + GD(k).name + (foreign ? ' (export)' : ''), price: Math.round(GD(k).sell * (foreign ? EXPORT_MULT : 1) * bonus), mode: 'sell', have: sv.inv[k] | 0 });
     }
     if (canMax(sv) < CAN_BIG) rows.push({ k: 'can', label: '💧 Bigger watering can (' + CAN_BIG + ')', price: CAN_UP_COST, mode: 'item', have: 0 });
-    openDialog(world, { name: trader.name + ' · ' + (world.def.base ? 'Supply Depot' : 'Traders Guild'), shop: true, rows, text: (lvl ? '♥'.repeat(lvl) + ' friend prices. ' : '') + (rk ? rankName(world) + ' rates. ' : '') + 'Seeds are native here; foreign crops sell at ' + EXPORT_MULT + '×.' });
+    openDialog(world, { name: trader.name + ' · ' + world.byId.guild.name, shop: true, rows, text: (lvl ? '♥'.repeat(lvl) + ' friend prices. ' : '') + (rk ? rankName(world) + ' rates. ' : '') + 'Seeds are native here; foreign crops sell at ' + EXPORT_MULT + '×.' });
   }
   function openCraft(world, s) {
     const sv = world.sv, rows = [];
@@ -1326,34 +1373,46 @@ const OVERWORLD = (() => {
       const x = (tx - c.tx0) * T + 1, y = (ty - c.ty0) * T + 1;
       const key = world.def.set + '_flat_' + GTEX[gt], p = pattern(g, key);
       if (!p) complete = false;
-      g.fillStyle = p || GCOL[gt];
+      g.fillStyle = p || groundCol(world.def, gt);
       if (!blob && (gt === G.PEBBLE || gt === G.FLOWER)) {   // variant = base + 55% overlay
         const pb = pattern(g, world.def.set + '_flat_' + GTEX[G.GRASS]); if (!pb) complete = false;
-        g.fillStyle = pb || GCOL[G.GRASS]; g.fillRect(x, y, T, T);
-        g.globalAlpha = 0.55; g.fillStyle = p || GCOL[gt]; g.fillRect(x, y, T, T); g.globalAlpha = 1; return;
+        g.fillStyle = pb || groundCol(world.def, G.GRASS); g.fillRect(x, y, T, T);
+        g.globalAlpha = 0.55; g.fillStyle = p || groundCol(world.def, gt); g.fillRect(x, y, T, T); g.globalAlpha = 1; return;
       }
       if (blob) {
         blobPath(g, world, tx, ty, x, y, GFAM[gt]); g.fill();
         if (gt === G.WALL) { g.fillStyle = world.wallCol || 'rgba(20,14,10,0.78)'; g.fill(); }
-        // shade only the edges that face a different family (no inner grid)
-        const fam = GFAM[gt], same = (dx, dy) => inMap(tx + dx, ty + dy) && GFAM[world.ground[idx(tx + dx, ty + dy)]] === fam;
-        g.strokeStyle = 'rgba(0,0,0,0.20)'; g.lineWidth = 2; g.beginPath();
-        if (!same(0, -1)) { g.moveTo(x + 6, y + 1); g.lineTo(x + T - 6, y + 1); }
-        if (!same(0, 1)) { g.moveTo(x + 6, y + T - 1); g.lineTo(x + T - 6, y + T - 1); }
-        if (!same(-1, 0)) { g.moveTo(x + 1, y + 6); g.lineTo(x + 1, y + T - 6); }
-        if (!same(1, 0)) { g.moveTo(x + T - 1, y + 6); g.lineTo(x + T - 1, y + T - 6); }
-        g.stroke();
       }
       else g.fillRect(x, y, T, T);
+    };
+    // Shade the outline of a family (no inner grid). One path, one stroke: straight runs
+    // overlap by 2px so inner corners close, rounded corners follow blobPath.
+    const outline = (fam) => {
+      const r = 14; g.beginPath();
+      for (let ty = c.ty0 - 1; ty <= c.ty0 + CS; ty++) for (let tx = c.tx0 - 1; tx <= c.tx0 + CS; tx++) {
+        const same = (dx, dy) => inMap(tx + dx, ty + dy) && GFAM[world.ground[idx(tx + dx, ty + dy)]] === fam;
+        if (!same(0, 0)) continue;
+        const x = (tx - c.tx0) * T + 1, y = (ty - c.ty0) * T + 1, n = same(0, -1), s_ = same(0, 1), w_ = same(-1, 0), e = same(1, 0);
+        const lo = open => open ? -2 : r, hi = open => open ? T + 2 : T - r;
+        if (!n) { g.moveTo(x + lo(w_), y + 1); g.lineTo(x + hi(e), y + 1); }
+        if (!s_) { g.moveTo(x + lo(w_), y + T - 1); g.lineTo(x + hi(e), y + T - 1); }
+        if (!w_) { g.moveTo(x + 1, y + lo(n)); g.lineTo(x + 1, y + hi(s_)); }
+        if (!e) { g.moveTo(x + T - 1, y + lo(n)); g.lineTo(x + T - 1, y + hi(s_)); }
+        for (const [open, x0, y0, sx, sy] of [[n || w_, x + 1, y + 1, 1, 1], [n || e, x + T - 1, y + 1, -1, 1], [s_ || w_, x + 1, y + T - 1, 1, -1], [s_ || e, x + T - 1, y + T - 1, -1, -1]])
+          if (!open) { g.moveTo(x0, y0 + sy * (r - 1)); g.quadraticCurveTo(x0, y0, x0 + sx * (r - 1), y0); }
+      }
+      g.strokeStyle = 'rgba(0,0,0,0.20)'; g.lineWidth = 2; g.stroke();
     };
     // pass order: grass family → soil → paving → water (later families sit on top)
     for (let pass = 0; pass < 5; pass++) {
       const fam = [0, 3, 1, 2, 4][pass];
       for (let ty = c.ty0 - 1; ty <= c.ty0 + CS; ty++) for (let tx = c.tx0 - 1; tx <= c.tx0 + CS; tx++) {   // one ring of neighbours = the bleed
         if (!inMap(tx, ty)) continue;
-        const gt = world.ground[idx(tx, ty)]; if (GFAM[gt] !== fam) continue;
-        fillTile(tx, ty, gt, fam !== 0);
+        const gt = world.ground[idx(tx, ty)];
+        if (pass === 0) fillTile(tx, ty, GFAM[gt] === 0 ? gt : world.interior ? G.PATH : G.GRASS, false);   // under everything, so rounded corners show this world's ground
+        else if (GFAM[gt] === fam) fillTile(tx, ty, gt, true);
       }
+      if (pass) outline(fam);
     }
     // final only when EVERY ground texture of this world is decoded — a chunk baked
     // mid-load (some tiles on fallback colour) keeps retrying a few times a second
@@ -1461,7 +1520,7 @@ const OVERWORLD = (() => {
     const W = CONFIG.W, H = CONFIG.H, sv = w.sv, p = w.player, z = cam.z;
     ensureChunks(w);
     g.save();
-    g.fillStyle = '#5f9e4a'; g.fillRect(0, 0, W, H);
+    g.fillStyle = groundCol(w.def, w.interior ? G.WALL : G.GRASS); g.fillRect(0, 0, W, H);
     // pixel-snap the camera so chunk edges never land on a half pixel (bilinear seams)
     const shk = cam.shake > 0 ? cam.shake : 0, sx_ = shk ? (Math.random() - 0.5) * shk * 2 : 0, sy_ = shk ? (Math.random() - 0.5) * shk * 2 : 0;
     g.translate(Math.round(W / 2 - cam.x * z + sx_), Math.round(H / 2 - cam.y * z + sy_)); g.scale(z, z);
@@ -1687,10 +1746,9 @@ const OVERWORLD = (() => {
     if (typeof document === 'undefined') return null;
     const cv = mm && mm.world === w ? mm.cv : document.createElement('canvas'); cv.width = MW; cv.height = MH;
     const c = cv.getContext('2d'), img = c.createImageData(MW, MH), d = img.data;
-    const liq = { water: [79, 143, 214], lava: [224, 96, 42], coolant: [95, 208, 200] }[w.def.liquid] || [79, 143, 214];
-    const cols = GCOL.map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+    const cols = GTEX.map((_, gt) => { const h = groundCol(w.def, gt); return [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)); });
     for (let i = 0; i < MW * MH; i++) {
-      const gt = w.ground[i], col = gt === G.WATER ? liq : gt === G.WALL ? [40, 36, 48] : gt === G.PATH && w.interior ? [150, 140, 120] : cols[gt];
+      const gt = w.ground[i], col = gt === G.PATH && w.interior ? [150, 140, 120] : cols[gt];
       d[i * 4] = col[0]; d[i * 4 + 1] = col[1]; d[i * 4 + 2] = col[2]; d[i * 4 + 3] = !w.interior || (w.mmSeen && w.mmSeen[i]) ? 255 : 0;
     }
     c.putImageData(img, 0, 0); mm = { world: w, cv, t: w.dayT };
@@ -1705,14 +1763,15 @@ const OVERWORLD = (() => {
   function drawMapMarks(g, ox, oy, sc, x0, y0, big) {
     const P = (tx, ty) => [ox + (tx - x0 + 0.5) * sc, oy + (ty - y0 + 0.5) * sc];
     const seen = e => !w.interior || (w.mmSeen && w.mmSeen[idx(e.tx, e.ty)]);
-    const dot = (tx, ty, col, r) => { const [x, y] = P(tx, ty); g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
+    const rim = 'rgba(16,20,24,0.6)';   // dark edge: marks must read on pale ground too
+    const dot = (tx, ty, col, r) => { const [x, y] = P(tx, ty); g.fillStyle = rim; g.beginPath(); g.arc(x, y, r + 0.8, 0, Math.PI * 2); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
     const aq = w.interior ? null : activeQuest(w), r1 = Math.min(4, Math.max(1.5, sc * 0.7));   // capped: interior maps scale up ~10×
     for (const e of w.E) {
       if (e.tx == null || isGone(w, e) || !seen(e)) continue;
-      if (e.kind === 'bldg') { const fw = e.fw || 2, fh = e.fh || 2; g.fillStyle = e.id === 'farmhouse' ? '#ffd24a' : '#e6d3aa'; g.fillRect(ox + (e.x / T - fw / 2 - x0) * sc, oy + (e.ty - fh + 1 - y0) * sc, fw * sc, fh * sc); }
-      else if (e.kind === 'door') { const [x, y] = P(e.tx, e.ty); g.fillStyle = e.exit ? '#ffffff' : '#cfd8ff'; g.beginPath(); g.moveTo(x, y - r1 * 1.6); g.lineTo(x + r1 * 1.6, y); g.lineTo(x, y + r1 * 1.6); g.lineTo(x - r1 * 1.6, y); g.closePath(); g.fill(); }
+      if (e.kind === 'bldg') { const fw = e.fw || 2, fh = e.fh || 2, bx = ox + (e.x / T - fw / 2 - x0) * sc, by = oy + (e.ty - fh + 1 - y0) * sc; g.fillStyle = rim; g.fillRect(bx - 0.8, by - 0.8, fw * sc + 1.6, fh * sc + 1.6); g.fillStyle = e.id === 'farmhouse' ? '#ffd24a' : '#e6d3aa'; g.fillRect(bx, by, fw * sc, fh * sc); }
+      else if (e.kind === 'door') { const [x, y] = P(e.tx, e.ty); g.fillStyle = e.exit ? '#ffffff' : '#cfd8ff'; g.beginPath(); g.moveTo(x, y - r1 * 1.6); g.lineTo(x + r1 * 1.6, y); g.lineTo(x, y + r1 * 1.6); g.lineTo(x - r1 * 1.6, y); g.closePath(); g.strokeStyle = rim; g.lineWidth = 1.6; g.stroke(); g.fill(); }
       else if (e.kind === 'site') dot(e.tx, e.ty, e.event ? (Math.sin(w.dayT * 6) > 0 ? '#ff6a5a' : '#ffb0a0') : '#e8c070', r1);
-      else if (e.kind === 'ship') { const [x, y] = P(e.tx, e.ty); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(x, y - r1 * 2); g.lineTo(x + r1 * 1.5, y + r1 * 1.5); g.lineTo(x - r1 * 1.5, y + r1 * 1.5); g.closePath(); g.fill(); }
+      else if (e.kind === 'ship') { const [x, y] = P(e.tx, e.ty); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(x, y - r1 * 2); g.lineTo(x + r1 * 1.5, y + r1 * 1.5); g.lineTo(x - r1 * 1.5, y + r1 * 1.5); g.closePath(); g.strokeStyle = rim; g.lineWidth = 1.6; g.stroke(); g.fill(); }
       else if (e.kind === 'well') dot(e.tx, e.ty, '#6fb7ff', r1);
       else if (e.kind === 'chest') dot(e.tx, e.ty, e.opened ? '#8a7a55' : '#ffd24a', r1);
       else if (e.kind === 'shrine' || e.kind === 'pickup') dot(e.tx, e.ty, '#9fe8ff', r1);
@@ -1803,13 +1862,18 @@ const OVERWORLD = (() => {
     // hint (the generic one fades out after the first minute on the surface)
     if (!w.dlg && (w.hint || w.dayT < 60)) { g.fillStyle = 'rgba(240,234,219,' + (w.hint ? 0.9 : Math.max(0, Math.min(0.85, (60 - w.dayT) / 8))) + ')'; g.font = '12px sans-serif'; g.textAlign = 'center'; g.fillText(w.hint || 'Tap to walk · tap things to use them · drag to steer', W / 2, H - 12); }
     // morning card
-    if (w.card) { const a = Math.min(1, w.card.t * 1.5, (3.2 - w.card.t) * 2); g.globalAlpha = Math.max(0, a); g.fillStyle = 'rgba(14,18,26,0.55)'; g.fillRect(0, H * 0.3, W, 78); g.fillStyle = '#ffd98a'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText(w.card.text, W / 2, H * 0.3 + 34); g.fillStyle = '#f0eadb'; g.font = '13px sans-serif'; g.fillText(w.card.sub, W / 2, H * 0.3 + 58); g.globalAlpha = 1; }
+    if (w.card) { const a = Math.min(1, w.card.t * 1.5, (3.2 - w.card.t) * 2); g.globalAlpha = Math.max(0, a); g.font = '13px sans-serif'; const sub = wrapText(g, w.card.sub, W - 32); g.fillStyle = 'rgba(14,18,26,0.55)'; g.fillRect(0, H * 0.3, W, 60 + sub.length * 18); g.fillStyle = '#ffd98a'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText(w.card.text, W / 2, H * 0.3 + 34); g.fillStyle = '#f0eadb'; g.font = '13px sans-serif'; sub.forEach((l, i) => g.fillText(l, W / 2, H * 0.3 + 58 + i * 18)); g.globalAlpha = 1; }
     // joystick nub
     if (ptr && ptr.moved) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.beginPath(); g.arc(ptr.x, ptr.y, 34, 0, Math.PI * 2); g.stroke(); g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(ptr.x + ptr.dx * 30, ptr.y + ptr.dy * 30, 14, 0, Math.PI * 2); g.fill(); }
     // toasts (planet draws its own; ForgeHUD is space-only)
     if (typeof toasts !== 'undefined') {
-      let ty = 84;
-      for (const t of toasts.slice(-2)) { const a = clamp(Math.min(t.age * 4, (t.life - t.age) * 2), 0, 1); if (a <= 0) continue; g.globalAlpha = a; g.font = 'bold 12px sans-serif'; const tw = g.measureText(t.text).width + 24; pill(g, W / 2 - tw / 2, ty, tw, 24, t.text, t.col); g.globalAlpha = 1; ty += 28; }
+      let ty = MM.y + MM.s + 8;   // below the minimap, so a message can use the full width
+      for (const t of toasts.slice(-2)) {
+        const a = clamp(Math.min(t.age * 4, (t.life - t.age) * 2), 0, 1); if (a <= 0) continue;
+        g.font = 'bold 13px sans-serif'; const lines = wrapText(g, t.text, W - 48), tw = Math.max(...lines.map(l => g.measureText(l).width)) + 24, th = lines.length * 16 + 10;
+        g.globalAlpha = a; g.fillStyle = 'rgba(16,20,28,0.72)'; g.beginPath(); g.roundRect(W / 2 - tw / 2, ty, tw, th, 13); g.fill();
+        g.fillStyle = t.col || '#f0eadb'; g.textAlign = 'center'; lines.forEach((l, i) => g.fillText(l, W / 2, ty + 17 + i * 16)); g.globalAlpha = 1; ty += th + 5;
+      }
     }
     if (w.dlg) drawDialog(g, s);
     if (!w.dlg && !w.journal && !w.bigMap && w.fade < 0.9) drawMiniMap(g, s);
@@ -2116,7 +2180,7 @@ const OVERWORLD = (() => {
     if (s.hp) { s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax; }
     if (s.fuelMax) s.fuel = s.fuelMax;
     w = buildWorld(key, sv);
-    sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day) : [];
+    sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && !eventBlocked(w, ev)) : [];
     for (const ev of sv.events) spawnEvent(w, ev);
     s.onPlanet = true; s.currentPlanetName = key;   // only once the world exists
     // Space flight (tap-fly / hold-to-aim) leaves its last thrust vector in the
@@ -2241,7 +2305,7 @@ const OVERWORLD = (() => {
           ck(first < STRIDE / 8, 'a walk starts on its first frame'); ck(Math.abs((p.gait - g0) - (p.x - d0x)) < 0.01 && p.x > d0x + 150, 'the cycle advances by distance moved'); ck(!play || falls === Math.floor(p.gait / STRIDE * 2), 'one footfall per half stride'); ck(Math.abs(p.speed - WALK) < 1 && Math.abs(Math.sin(p.heading)) < 0.01, 'speed and heading are live');
           OVERWORLD.drag(30, 30); run(0.6); ck(Math.abs(Math.sin(p.heading) - Math.SQRT1_2) < 0.01, 'heading takes any angle'); OVERWORLD.release(); run(0.6); ck(!p.walking && p.gait === 0, 'letting go stands idle');
           // maps, drawn into a recording context at a fractional phone scale
-          let calls = []; const K = 2.2051, rec = new Proxy({}, { get: (o, k) => k in o ? o[k] : k === 'getTransform' ? () => ({ a: K, d: K, e: 0, f: 0 }) : k === 'measureText' ? () => ({ width: 10 }) : (...a) => { calls.push([k, ...a]); } });
+          let calls = []; const K = 2.2051, rec = new Proxy({}, { get: (o, k) => k in o ? o[k] : k === 'getTransform' ? () => ({ a: K, d: K, e: 0, f: 0 }) : k === 'measureText' ? s => ({ width: String(s).length * 7 }) : (...a) => { calls.push([k, ...a]); } });
           const hud = () => { calls = []; mm = { world: w, cv: 'terrain', t: w.dayT }; drawHUD(rec, s9); const c = calls.find(q => q[0] === 'drawImage' && q[1] === 'terrain'); return { x: c[6], y: c[7], w: c[8], h: c[9], turn: calls.filter(q => q[0] === 'rotate').pop()[1] }; };
           const inside = m => m.x <= MM.x() + 0.5 && m.y <= MM.y + 0.5 && m.x + m.w >= MM.x() + MM.s - 0.5 && m.y + m.h >= MM.y + MM.s - 0.5;
           for (const [x, y] of [[T, T], [MW * T - T, MH * T - T], [T, MH * T - T], [MW * T - T, T]]) { p.x = x; p.y = y; ck(inside(hud()), 'minimap window stops at the world edge'); }
@@ -2250,6 +2314,9 @@ const OVERWORLD = (() => {
           const mapTap = (tx, ty) => { w.bigMap = true; ck(hud().turn === p.heading, 'big map arrow shows the heading'); const r = ui.rects.find(q => q.id === 'bigmap'); OVERWORLD.tap(r.ox + (tx + 0.5) * r.sc, r.oy + (ty + 0.5) * r.sc, s9); OVERWORLD.release(); ui = null; };
           const n0 = w.sv.tilled.length; put(...at(fx, fy + 3)); mapTap(fx + 2, fy); ck(!w.bigMap && p.path && !p.act, 'big-map tap orders a walk'); run(2); ck(w.sv.tilled.length === n0 && Math.hypot(p.x - (fx + 2.5) * T, p.y - (fy + 0.5) * T) < 12, 'big-map tap arrives without tilling');
           const t2 = w.E.find(e => e.node === 'tree' && !isGone(w, e) && free(e.tx, e.ty + 1)); put(t2.x, (t2.ty + 1.6) * T); mapTap(t2.tx, t2.ty); run(1); ck(!(w.sv.hits && w.sv.hits[t2.id]) && !isGone(w, t2), 'big-map tap on a tree does not chop');
+          // messages wrap inside the screen and stay clear of the minimap
+          if (typeof toasts !== 'undefined') { const keep = toasts.slice(), msg = 'Salvaged: 4 Wood, 3 Berries, 2 Carrot seeds, 2 Grain seeds, 1 Berry Jam, 1 Fertilizer'; toasts.length = 0; toasts.push({ text: msg, col: '#abcdef', age: 1, life: 9 }); hud(); toasts.length = 0; toasts.push(...keep);
+            const said = calls.filter(q => q[0] === 'fillText' && msg.indexOf(q[1]) >= 0 && q[1].length > 8); ck(said.length > 1 && said.map(q => q[1]).join(' ') === msg && said.every(q => q[1].length * 7 <= W - 24 && q[3] - 13 >= MM.y + MM.s), 'long messages wrap below the minimap'); }
           ptr = null; mm = null; ui = null;
         }
         // every registered world builds on the shared gameplay
@@ -2322,6 +2389,21 @@ const OVERWORLD = (() => {
               doAction(inner, s8, { type: 'pickup', ent: core, x: core.x, y: core.y }); ck((w.sv.inv.power_core | 0) === 1 && w.sv.flags['core_' + w.key] === 1 && !inner.byId['core_' + w.key], 'power core picked up');
               w = outer; MW = OM[0]; MH = OM[1]; const inner2 = buildInterior(outer, wd); ck(!inner2.byId['core_' + w.key] && inner2.byId[chest.id].opened, 'interior state persists (core gone, chest open)'); w = outer; MW = OM[0]; MH = OM[1]; w.state = s7; const c0 = s7.credits; newDay(w, false); ck(s7.credits > c0, 'mayor collects the morning levy'); w.state = null; } }
           const Dk = WORLD_DEFS[wk], qids = Object.keys(Dk.quests);
+          land({ onPlanet: false, credits: 50, seedBag: {}, planetCargo: {} }, wk);
+          // four farms = the mayor's rank; every deed can be walked to
+          { const near = (tx, ty) => { const q = findPath(w, Math.floor(w.player.x / T), Math.floor(w.player.y / T), tx, ty), e = q && q[q.length - 1]; return !!e && Math.hypot(e.x / T - tx - 0.5, e.y / T - ty - 0.5) < 1.5; };
+            ck(w.plots.length === 4 && w.plots.filter(h => h.kind === 'homestead').every(h => w.byId['hh_' + h.id + '_house']) && w.plots.every(h => w.byId['plot_' + h.id] && near(w.byId['plot_' + h.id].tx, w.byId['plot_' + h.id].ty)), wk + ': four farms for sale, all reachable');
+            for (const h of w.plots) { w.sv.plots[h.id] = h.kind === 'homestead' ? 2 : 1; if (h.kind === 'homestead') setHomestead(w, h, 2, false); else applyPlot(w, h, false); } ck(mayorEligible(w).rank, wk + ': four farms reach the mayor rank');
+            for (const e of w.E) if (e.kind === 'node') w.sv.gone[e.id] = 99; rebuildSolid(w); ck(w.plots.every(h => near((h.r[0] + h.r[2]) >> 1, h.r[1] + 3)), wk + ': all four farms can be walked into once the way is cleared'); }
+          { const bl = w.E.filter(e => e.kind === 'bldg' && e.fh), fg = w.byId.h6;
+            ck(bl.every(b => b === fg || Math.abs(b.ty - fg.ty) > 3 || Math.abs(b.x - fg.x) >= (b.w + fg.w) / 2), wk + ': forge clear of its neighbours');
+            ck(w.E.every(e => !e.rail || (w.ground[idx(e.tx, e.ty)] === G.WATER && !bl.some(b => { const x0 = b.tx - Math.floor(b.fw / 2); return e.ty <= b.ty && e.ty > b.ty - b.fh && e.tx >= x0 && e.tx < x0 + b.fw; }))), wk + ': no bridge rail inside a building'); }
+          { const trader = Dk.folk[2].name, elder = Dk.folk[5].name; w.dlg = null; openShop(w, s3); ck(w.dlg.name.indexOf(trader + ' · ') === 0, wk + ': shop names the local trader');
+            doAction(w, s3, { type: 'use', ent: w.byId.cantina }); ck(w.dlg.text.indexOf(elder) > 0 && w.dlg.name === w.byId.cantina.name, wk + ': cantina names the local elder'); w.dlg = null;
+            const keep = typeof toasts !== 'undefined' ? toasts.slice() : null; s3.seedBag = {}; doAction(w, s3, { type: 'plant', i: 0, x: 0, y: 0 });
+            if (keep) { ck(toasts.length && toasts[toasts.length - 1].text.indexOf(trader + ' at the ' + w.byId.guild.name) > 0, wk + ': no-seeds message names the local trader'); toasts.length = 0; toasts.push(...keep); } }
+          { const rgb = gt => [1, 3, 5].map(k => parseInt(groundCol(Dk, gt).slice(k, k + 2), 16)), kinds = [G.GRASS, G.ROAD, G.WATER, G.SOIL].map(rgb);
+            ck(kinds.every((a, i) => kinds.every((b, j) => j <= i || Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 30)), wk + ': ground, roads, liquid and soil differ on the map'); }
           ck(Dk.crops.length === 3 && Dk.crops.every(c => SEEDS[c] && SEEDS[c].home === wk), wk + ': three native crops');
           if (typeof ART_MANIFEST !== 'undefined') ck(Dk.crops.every(c => [1, 2, 3].every(st => ART_MANIFEST[SEEDS[c].key + st])), wk + ': crop art registered');
           ck(Dk.folk.every(f => !f.gift || SEEDS[f.gift].home === wk), wk + ': gifts are native seeds');
