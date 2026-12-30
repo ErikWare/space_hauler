@@ -141,7 +141,7 @@ const MIRA_STATION = {
       ],
       things: [['cradle', 1, 6], ['slings', 1, 8], ['planbench', 9, 5, { act: 'shipbay' }], ['dronecage', 0, 10, { act: 'drones' }], ['steps', 7, 9], ['toolcart', 7, 10], ['crates', 9, 9], ['brazier', 9, 12], ['barrels', 0, 13], ['door', 11, 0, { act: 'cantina', sign: 'CANTINA' }], ['tank', 5, 3], ['worklamp', 0, 4], ['pillar', 7, 12, { iron: 1 }], ['hose', 4, 9], ['hose', 9, 13], ['railing', 9, 1, { w: 2 }], ['lock', 12, 7, { sign: 'MARKET', act: 'market' }], ['lock', 12, 12, { sign: 'ENGINE DECK', act: 'deck' }], ['launch', 3, 13, { act: 'launch' }]],
       hung: [['bay', 4, 2, { w: 4.4 }], ['lamp', 7.9, 2, {}], ['crane', 4.3, 2, { w: 6, at: [-1.35, 1.35] }], ['downpipe', 8.6, 2], ['gears', 10.1, 0, { s: 0.42, y: 1.75 }]],
-      front: [['beam', 7, 17, { y: 0.4, w: 11, near: -0.1 }], ['dangle', 10.6, 7, { l: 2.2, hook: 1, near: -0.12, sway: 0.03 }]],
+      front: [['beam', 7, 17, { y: 0.4, w: 11, near: -0.1 }], ['dangle', 8.6, 7, { l: 2.2, hook: 1, near: -0.12, sway: 0.03 }]],
       lights: [[4.2, 9.4, 2.4, { r: 6.5, k: 5, halo: 0 }], [2, 12.4, 1.6, { r: 4, k: 1.6, halo: 0 }]],
       stains: [[4, 9, 1.4, 'oil'], [7, 12, 1, 'oil'], [9.5, 12.8, 1, 'scorch'], [2, 4, 1.2, 'oil'], [11, 10.5, 0.9, 'oil']],
     },
@@ -9388,7 +9388,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HallRig;
     dangle: { make: (k, o, s) => { k.chain([0, 0, 0], [0, -(o.l || 1.8), 0], 0.042, M.black); if (o.hook) hook(k, 0, -(o.l || 1.8) - 0.14, 0, 1.1); if (o.lamp) { k.lathe([0, -(o.l || 1.8) - 0.2, 0], [[0.0, 0.2], [0.13, 0.09], [0.2, 0.04], [0.24, 0]], M.old); k.ball(0, -(o.l || 1.8) - 0.2, 0, [0.05, 0.07, 0.05], M.lamp); } } },
     column: { make: (k, o) => { k.pipe([[0, 0, 0], [0, o.h || 4, 0]], 0.11, M.copper, { joint: 1 }); k.pipe([[0.2, 0, -0.05], [0.2, o.h || 4, -0.05]], 0.05, M.rust, { joint: 1 }); for (const y of [0.7, 1.7, 2.7, 3.7]) k.box(0.07, y, 0.13, 0.5, 0.08, 0.24, M.black); valve(k, 0, 1.3, 0.12, 0.17); } },
   });
-  HallRig.bits = { hanging, sconce, gauge, valve, bottle, mug, crate, barrel, drum, sack, spanner, bench, stool, drone, rail, hook, AMBER, FIRE, PALE, Z, UP, ID, U };
 })();
 
 </script>
