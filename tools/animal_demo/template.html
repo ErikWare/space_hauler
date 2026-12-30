@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Space Hauler: animals of six worlds</title>
+<meta name="claude:search" content="Playable demo of six rigged 3D farm animals for a top-down space farming game, one per world, beside the hero. Steer an animal by dragging or with WASD, try idle, walk, graze and happy, and switch between game size and close-up.">
+<style>
+  :root { --ink: #101418; --cream: #f0eadb; --amber: #f2a24a; --panel: rgba(16, 20, 28, .78); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1a2230; color: var(--cream); font: 500 14px/1.3 -apple-system, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  .top { position: fixed; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top) + 10px) 12px 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; }
+  .tag { background: var(--panel); border-radius: 12px; padding: 7px 12px; }
+  .tag b { display: block; font-weight: 650; }
+  .tag span { font-size: 12px; opacity: .75; font-variant-numeric: tabular-nums; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .zoom { pointer-events: auto; background: var(--panel); border-radius: 12px; padding: 3px; display: flex; }
+  .zoom button { min-height: 38px; padding: 0 11px; white-space: nowrap; border-radius: 9px; }
+  button.on { background: var(--amber) !important; color: var(--ink); }
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 10px calc(env(safe-area-inset-bottom) + 10px); display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+  .who, .clips { pointer-events: auto; width: min(100%, 460px); display: grid; gap: 5px; }
+  .who { grid-template-columns: repeat(6, 1fr); background: var(--panel); border-radius: 16px; padding: 5px; }
+  .who button { border-radius: 12px; padding: 0 0 4px; font-size: 10px; line-height: 1.15; min-width: 0; }
+  .who canvas { display: block; width: 100%; height: 48px; object-fit: contain; }
+  .clips { grid-template-columns: repeat(6, 1fr); }
+  .clips button { min-height: 42px; border-radius: 11px; background: var(--panel); }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Six pens, one for each world, with an animal in each. Drag to steer the chosen one."></canvas>
+<div class="top"><div class="tag"><b id="name">Loading</b><span id="stat">Drag to steer, or WASD</span></div>
+  <div class="zoom" role="group" aria-label="View size"><button id="zGame" class="on">Game size</button><button id="zClose">Close-up</button></div></div>
+<div class="dock"><div class="who" id="who"></div><div class="clips" id="clips"></div></div>
+<script>/*THREE*/</script>
+<script>/*RIG*/</script>
+<script>/*ANIMALS*/</script>
+<script>
+const ART = /*ART*/{};
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id), cv = $('view'), g = cv.getContext('2d'), img = {}; for (const k in ART) { img[k] = new Image(); img[k].src = ART[k]; }
+  const S = AnimalRig.SPECIES, ids = Object.keys(S), PW = 192, PH = 178, GAP = 6, W = PW * 2 + GAP, H = PH * 3 + GAP * 2, WALK = 40, U = 68 / 0.97;
+  const pens = ids.map((id, i) => ({ id, x: (i % 2) * (PW + GAP), y: (i >> 1) * (PH + GAP) }));
+  const make = (p, n) => { const x = p.x + [104, 60, 146, 100][n], y = p.y + [104, 142, 146, 162][n], c = AnimalRig.create(p.id, { seed: 5 + ids.indexOf(p.id) * 17 + n * 5 }); c.setHeading(n % 2 ? 0.5 : 2.3, true); return { id: p.id, p, c, x, y, wait: 1 + n + ids.indexOf(p.id) * 0.6, to: null }; };
+  const first = pens.map(p => make(p, 0)); let herd = []; const hero = { c: CharRig.create(CharRig.LOOKS.hero, { height: 68, seed: 3 }), x: 40, y: 120, hero: 1 };
+  const ready = new Set(), q = new URLSearchParams(location.search); let me = first[0], clip = null, stick = null, close = q.has('close'), zoom = 1, cam = { x: W / 2, y: H / 2 }, still = false, fps = 60, cost = 0, lap = 0;
+  const all = () => first.concat(herd), hold = e => { const p = e.p; e.x = Math.max(p.x + 34, Math.min(p.x + PW - 34, e.x)); e.y = Math.max(p.y + 62, Math.min(p.y + PH - 20, e.y)); };
+  const go = (e, a, v, dt) => { const x = e.x, y = e.y; e.c.setHeading(a); e.x += Math.cos(a) * v * dt; e.y += Math.sin(a) * v * dt; if (e.p) hold(e); e.c.advance(dt, e.x - x, e.y - y); };
+
+  // ── controls ──
+  const CL = ['auto', 'idle', 'walk', 'graze', 'happy'], btn = {}, pick = {};
+  for (const n of CL) { const b = btn[n] = document.createElement('button'); b.textContent = n[0].toUpperCase() + n.slice(1); b.onclick = () => play(n); $('clips').append(b); }
+  function play(n) { clip = n; for (const e of all()) { e.c.setAction(n); e.to = null; if (n !== 'auto' && n !== 'walk') e.c.setHeading(Math.cos(e.c.heading) < 0 ? 2.4 : 0.7); } for (const k of CL) btn[k].classList.toggle('on', k === n); }
+  for (const e of first) { const b = pick[e.id] = document.createElement('button'), c = e.face = document.createElement('canvas'); c.width = 174; c.height = 150; b.append(c, S[e.id].name); b.onclick = () => take(e); $('who').append(b); }
+  function take(e, four) { me = e; herd = four ? [1, 2, 3].map(n => make(e.p, n)) : []; for (const h of herd) h.c.setAction(clip); btn.herd.classList.toggle('on', !!four); $('name').textContent = S[e.id].name + ', ' + e.id[0].toUpperCase() + e.id.slice(1); for (const k in pick) pick[k].classList.toggle('on', k === e.id); }
+  { const b = btn.herd = document.createElement('button'); b.textContent = 'Herd'; b.setAttribute('aria-label', 'Four animals in the chosen pen'); b.onclick = () => take(me, !herd.length); $('clips').append(b); }
+  function view(on) { close = on; $('zClose').classList.toggle('on', on); $('zGame').classList.toggle('on', !on); }
+  $('zGame').onclick = () => view(false); $('zClose').onclick = () => view(true);
+  const keys = {}, KEY = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+  addEventListener('keydown', e => { if (KEY[e.code]) { keys[e.code] = 1; e.preventDefault(); } }); addEventListener('keyup', e => { delete keys[e.code]; }); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
+  cv.addEventListener('pointerdown', e => { if (!stick) { stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} } });
+  cv.addEventListener('pointermove', e => { if (stick && e.pointerId === stick.id) { stick.x = e.clientX; stick.y = e.clientY; } });
+  for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (!stick || e.pointerId !== stick.id) return; if (Math.hypot(stick.x - stick.x0, stick.y - stick.y0) < 6) { const x = (e.clientX - T.ox) / T.z, y = (e.clientY - T.oy) / T.z, p = pens.find(p => x > p.x && x < p.x + PW && y > p.y && y < p.y + PH); if (p) take(first[pens.indexOf(p)]); } stick = null; });
+  function steer() { if (stick) { const dx = stick.x - stick.x0, dy = stick.y - stick.y0, d = Math.hypot(dx, dy); return d < 9 ? null : [Math.atan2(dy, dx), d < 50 ? WALK : 100]; } let x = 0, y = 0; for (const k in keys) { x += KEY[k][0]; y += KEY[k][1]; } return x || y ? [Math.atan2(y, x), 60] : null; }
+
+  // ── everyone moves ──
+  function step(dt) {
+    const s = steer(); lap += dt * 0.95;
+    for (const e of all()) {
+      if (e === me && s) { e.to = null; e.wait = 1; e.c.setAction(null); go(e, s[0], s[1], dt); continue; }
+      if (e === me && clip !== 'auto') e.c.setAction(clip);
+      if (clip === 'walk') { go(e, lap + e.wait, WALK, dt); continue; }
+      if (clip !== 'auto') { e.c.advance(dt, 0, 0); continue; }
+      e.wait -= dt; if (!e.to && e.wait < 0) { const r = Math.random(); if (r < 0.5) { e.c.setAction(null); e.to = [e.p.x + 45 + Math.random() * (PW - 90), e.p.y + 80 + Math.random() * (PH - 105)]; } else { e.c.setAction(r < 0.85 ? 'graze' : 'happy'); } e.wait = 3 + Math.random() * 3; }
+      if (e.to) { const dx = e.to[0] - e.x, dy = e.to[1] - e.y; if (Math.hypot(dx, dy) < 4 || e.wait < 0) e.to = null; go(e, Math.atan2(dy, dx), e.to ? 30 : 0, dt); } else e.c.advance(dt, 0, 0);
+    }
+    const tx = close ? me.x + (me.x > me.p.x + 96 ? -64 : 64) : me.p.x + 38, ty = close ? me.y + 8 : me.p.y + PH - 40, dx = tx - hero.x, dy = ty - hero.y, d = Math.hypot(dx, dy); if (d > 3) go(hero, Math.atan2(dy, dx), Math.min(150, 40 + d), dt); else { hero.c.setHeading(Math.atan2(Math.max(20, me.y - hero.y), me.x - hero.x)); hero.c.advance(dt, 0, 0); }
+  }
+
+  // ── drawing ──
+  const T = { z: 1, ox: 0, oy: 0 }; let ground = null;
+  function paintGround() { const c = document.createElement('canvas'), k = 2; c.width = W * k; c.height = H * k; const x = c.getContext('2d'); x.scale(k, k); x.imageSmoothingQuality = 'high';
+    for (const p of pens) { x.save(); x.beginPath(); x.roundRect(p.x, p.y, PW, PH, 14); x.clip(); const im = img[p.id + '/ground']; for (let j = 0; j < 4; j++) for (let i = 0; i < 2; i++) { x.save(); x.translate(p.x + (i + 0.5) * 96, p.y + (j + 0.5) * 48); x.scale(i % 2 ? -1 : 1, j % 2 ? -1 : 1); x.drawImage(im, -48.3, -24.3, 96.6, 48.6); x.restore(); } x.restore(); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 2; x.beginPath(); x.roundRect(p.x + 1, p.y + 1, PW - 2, PH - 2, 13); x.stroke(); }
+    ground = c; }
+  function shadow(e) { const [a, b] = e.hero ? [0.2, 0.17] : e.c.look.shadow, c = Math.cos(e.c.psi), s = Math.sin(e.c.psi), k = U * (1 - Math.min(0.3, (e.c.air || 0) * 2)); g.save(); g.translate(e.x, e.y); g.scale(k, k * CharRig.DEPTH); g.transform(c, -s, s, c, 0, 0); g.scale(a, b); g.fillStyle = 'rgba(12,16,24,.3)'; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); }
+  function draw() {
+    const dpr = Math.min(3, devicePixelRatio || 1), vw = innerWidth, vh = innerHeight, cw = Math.round(vw * dpr), ch = Math.round(vh * dpr); if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+    const dock = document.querySelector('.dock').offsetHeight, room = vh - dock - 62, want = close ? Math.min(room / 122, vw / 150) : Math.max(0.6, Math.min(vw / W, room / H)); zoom += (want - zoom) * (still ? 1 : 0.16); if (Math.abs(want - zoom) < 0.002) zoom = want;
+    const cx = close ? (me.x + hero.x) / 2 : W / 2, cy = close ? (me.y + hero.y) / 2 - 24 : H / 2, k = still ? 1 : 0.2; cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k; me.c.detail = hero.c.detail = zoom > 2 ? 1 : 0.7;
+    T.z = zoom; T.ox = vw / 2 - cam.x * zoom; T.oy = 60 + room / 2 - cam.y * zoom; const z = zoom * dpr; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1a2230'; g.fillRect(0, 0, cw, ch); g.setTransform(z, 0, 0, z, T.ox * dpr, T.oy * dpr); g.imageSmoothingQuality = 'high'; if (ground) g.drawImage(ground, 0, 0, W, H);
+    const vis = all().concat(hero).filter(e => ready.has(e.hero ? 'hero' : e.id) && Math.abs(e.x - cam.x) < vw / zoom / 2 + 60 && Math.abs(e.y - 30 - cam.y) < vh / zoom / 2 + 60), ok = CharRig.render(vis.map(e => e.c), z); for (const e of vis) shadow(e);
+    const list = vis.concat(pens.map(p => ({ p, node: 1, x: p.x + PW - 30, y: p.y + 58 }))).sort((a, b) => a.y - b.y);
+    for (const e of list) if (e.node) { const im = img[e.p.id + '/node'], h = 52, w = h * im.naturalWidth / im.naturalHeight; g.drawImage(im, e.x - w / 2, e.y - h, w, h); } else if (ok) e.c.draw(g, e.x, e.y);
+  }
+  function portrait(e) { const c = AnimalRig.create(e.id); c.setHeading(0.5, true); if (!CharRig.render([c], 2)) return; const x = e.face.getContext('2d'); x.setTransform(2, 0, 0, 2, 80, 128); x.scale(0.82, 0.82); c.draw(x, 0, 0); c.dispose(); }
+
+  // one mesh is sculpted per frame, so the page is never blocked for long
+  let last = 0, n = 0;
+  function frame(t) {
+    const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t; fps += (1 / Math.max(dt, 0.004) - fps) * 0.05;
+    if (CharRig.available()) { const e = first.find(e => !ready.has(e.id)); if (e) { AnimalRig.prepare(e.id); ready.add(e.id); portrait(e); } else if (!ready.has('hero')) { CharRig.prepare(CharRig.LOOKS.hero); ready.add('hero'); } }
+    if (!still) { const a = performance.now(); step(dt); draw(); cost += (performance.now() - a - cost) * 0.05; if (++n % 20 === 0) $('stat').textContent = CharRig.available() ? Math.round(fps) + ' fps, ' + cost.toFixed(1) + ' ms' + (herd.length ? ', herd of 4' : '') : 'WebGL is off'; }
+    requestAnimationFrame(frame);
+  }
+  window.DEMO = { all, hero, pens, ready, play, view, step, draw, take: (id, four) => take(first[ids.indexOf(id)], four), freeze(v) { still = v; }, get me() { return me; } };
+  Promise.all(Object.values(img).map(i => i.decode().catch(() => 0))).then(() => { paintGround(); take(first[0]); play('auto'); view(close); hero.x = 38; hero.y = PH - 40; requestAnimationFrame(frame); });
+})();
+</script>
+</body>
+</html>
