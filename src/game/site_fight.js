@@ -17,6 +17,7 @@
 //   f.next(ship); f.pointers(view, pad);   // the part to go for now; a mark at the edge of view for every target outside it
 //   f.guards = n;                  // the host counts the guard ships that live; a hive sends more while there are fewer than CREW
 //   part.pace = 0.5;               // a turret works at this speed: jammed, webbed or drained by the ship's modules; 0 it stands still
+//   f.berths = [{ x, y }, ...];    // the host: where its guards stand, only drawn; f.patient(), f.mend(part, amount): for a guard that repairs
 //   f.saved();                     // to save: { broken: ids, hurt: { id: [armour, hull, seconds until a twin starts again] } }. f.phase: 'fight', 'falling', 'cleared'
 //
 // events: { type, ... }: warn (part, time), fire (part, x, y, angle), shot (part, x, y) a round of the light gun, beam (part, x, y, x1, y1), hit (dmg, by, x, y) the ship is hit,
@@ -72,6 +73,9 @@ const SiteFight = (() => {
       return { dealt: this.wound(p, amount), stop: null };
     }
     wound(p, amount) { const a = min(p.armour, amount), h = min(p.hull, amount - a), had = p.armour > 0; p.armour -= a; p.hull -= h; if (had && p.armour <= 0) this.say('strip', { part: p }); if (p.hull <= 0) this.fell(p); return a + h; }
+    // The turret that a guard should mend, the worst off, or null; mend gives it armour and hull back, never one that is down.
+    patient() { let best = null, least = 0.98; for (const p of this.parts) if (p.turret && !p.dead) { const f = (p.armour + p.hull) / (p.armourMax + p.hullMax); if (f < least) { least = f; best = p; } } return best; }
+    mend(p, amount) { const h = min(p.hullMax - p.hull, amount); p.hull += h; p.armour = min(p.armourMax, p.armour + amount - h); }
     fell(p) {
       p.dead = true; p.armour = p.hull = 0; p.mode = 'dead'; this.say('broke', { part: p }); this.say('blast', { x: p.x, y: p.y, size: p.r * 2.4, by: p.kind });
       const q = this.pair(p); if (q) { if (q.dead) p.downT = q.downT = 0; else p.downT = PAIR; } this.settle();

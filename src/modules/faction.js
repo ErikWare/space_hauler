@@ -1083,9 +1083,9 @@
     }
 
     var fired = false, shot = null, killedDrone = false;
-    var tgt = pickCombatTarget(alien, player);
+    var ward = alien.ward, tgt = ward || pickCombatTarget(alien, player);   // ward: { x, y } it stays with while it is awake, and does not shoot
     var dp = dist(alien, tgt);
-    var desired = roleOrbitRadius(alien);
+    var desired = ward ? 150 : roleOrbitRadius(alien);
     var retreatAt = (alien.retreatHull != null && alien.retreatHull > 0) ? alien.retreatHull : SOFT_RETREAT;
     var fs = flightStats(alien);
     var cruise = fs.maxSpeed;
@@ -1117,6 +1117,7 @@
       case "COMBAT":
         if (alien.hp.hull / alien.hp.hullMax < retreatAt) { alien.state = "RETREAT"; break; }
         holdRange(alien, tgt.x, tgt.y, desired, cruise, delta);
+        if (ward) break;
         if (alien.logiRate > 0) {
           var savedLogi = alien.logiRate;
           if ((alien._neutT || 0) > 0) alien.logiRate *= Math.max(0.15, 1 - (alien._neutDrain || 0.5));

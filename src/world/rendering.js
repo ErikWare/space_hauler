@@ -480,7 +480,7 @@ Object.assign(GAME, {
         g.fillStyle = "#4ad2ff"; g.fillRect(p.x - barW / 2, by - 3 * z, barW * clamp01((hp.shield || 0) / hp.shieldMax), 2 * z);
       }
     }
-    const spec = al.specialistTag || (
+    const spec = al.look ? al.look.tag : al.specialistTag || (
       al.packRole === "logi" ? "LOGI"
       : al.packRole === "tackle" ? "SCRAM"
       : al.packRole === "webber" ? "WEB"
@@ -490,7 +490,7 @@ Object.assign(GAME, {
       : al.packRole === "bomber" ? "BOMB"
       : null);
     if (al.isLeader || spec) {
-      g.fillStyle = spec === "LOGI" ? "#57e6ff"
+      g.fillStyle = al.look ? al.look.col : spec === "LOGI" ? "#57e6ff"
         : (spec === "WEB" || spec === "SCRAM" || spec === "NEUT" || spec === "EMP") ? "#ff8a3c"
         : (spec === "TORP" || spec === "BOMB") ? "#ffd24a"
         : (al.color || "#e8edf4");
@@ -991,7 +991,7 @@ Object.assign(GAME, {
       this.drawAlienStatus(g, al, ap, z, al.id === lockId, model);   // shield ring + hull bar / leader name
       if (al._logiBeam && al.state !== "DEAD") {
         const bp = this.SF(al._logiBeam.x, al._logiBeam.y);
-        g.strokeStyle = "rgba(87,209,201,0.55)"; g.lineWidth = Math.max(1.2, 2 * z);
+        g.strokeStyle = hexA(al._logiBeam.col || "#57d1c9", 0.55); g.lineWidth = Math.max(1.2, 2 * z);
         g.setLineDash([5 * z, 4 * z]);
         g.beginPath(); g.moveTo(ap.x, ap.y); g.lineTo(bp.x, bp.y); g.stroke();
         g.setLineDash([]);
@@ -1238,7 +1238,8 @@ FLIGHT.from((G, see) => {
   for (const al of G.state.aliens) {
     const q = al.state !== "DEAD" && see(al); if (!q) continue;
     const cls = al.shipClass || "fighter", hp = al.hp || {}, w = al._warpIn, k = w && w.t >= 0 ? clamp(w.t / (w.dur || 0.9), 0, 1) : 1;
-    q.id = (al.faction || "vex") + "_" + cls; q.width = (al.r || 12) * G.enemySpriteW(cls) * z * (0.2 + 0.8 * k); q.heading = al.angle || 0;
+    q.id = al.look ? al.look.model : (al.faction || "vex") + "_" + cls; q.width = (al.look ? al.look.width : (al.r || 12) * G.enemySpriteW(cls)) * z * (0.2 + 0.8 * k);   // look: a guard with a role (content/sites.js)
+     q.heading = al.angle || 0;
     q.side = "foe"; q.thrust = w ? 1 : undefined; q.cruise = CRUISE[cls] * (al.speed || 1) * 0.8; q.shield = hp.shield || 0; q.hull = Math.min((hp.hull || 0) / (hp.hullMax || 1), al._engineCrippled ? 0.5 : 1);
     q.fired = al._fireCd || 0; q.shot = al.weapon && al.weapon.weapon ? al.weapon.weapon.type : "laser";
   }

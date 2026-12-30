@@ -20,6 +20,9 @@ const SITE_FIGHT = {
   pair: 20, pairNear: 900,   // the second twin must fall within pair seconds; the clock stands while the ship is further off than pairNear
   crew: 2, brood: 9,         // a hive sends a guard every brood seconds while fewer than crew live
   early: { upTo: 3, guards: [0, 2, 2], hp: 0.8 },   // where a run begins, an armed site has so many guards at danger 1, 2, 3, with so many times the points of a ship there, and not what its type has
+  // Guards have the roles of the player's drones and their outline: the one with number `at` in the garrison, from danger `from` on; all others attack.
+  // shield: gives its shield to the others (faction.js, logi); repair: gives a hurt turret so many points a second within reach, times the strength of the danger, and shoots while there is none
+  roles: { shield: { at: 1, from: 4, pack: 'logi', look: { model: 'drone_tank_t2', width: 74, tag: 'SHIELD', col: '#ffb45e' } }, repair: { at: 2, from: 6, rate: 22, reach: 300, look: { model: 'drone_repair_t2', width: 74, tag: 'REPAIR', col: '#7bd88f' } } },
   sight: 34, memory: 4, sweep: 0.55, dim: 0.5, chain: 0.3,   // sight: half angle of the sweep light; dim: what is left of range and turn without a mast
 };
 

@@ -127,7 +127,16 @@ const SiteView = (() => {
         SiteRig.cable(g, { x: A.x + sa.x + s * 24 * zoom, y: A.y + sa.y }, { x: B.x + sb.x - s * 26 * zoom, y: B.y + sb.y }, { on: l.to.dead && f >= 1 ? 0 : l.does === 'power' ? 0.6 : 1, cut: l.from.dead ? clamp(f, 0, 1) : 0, t: time, k: zoom * 1.05 });
       }
       for (const [p, pic] of this.thing ? [...this.pics, [fight.thing, this.thing]] : this.pics) if (seen.includes(pic)) { const at = this.top(p), r = pic.width * 0.42; g.fillStyle = 'rgba(4,4,8,.34)'; g.beginPath(); g.ellipse(at.x + r * 0.13, at.y + r * 0.2, r, r * 0.6, 0, 0, TAU); g.fill(); pic.draw(g, at.x, at.y); }
-      this.warnings(g, ship); this.effects(g, true);
+      this.berths(g); this.warnings(g, ship); this.effects(g, true);
+    }
+    // The berths of the guards: a ring with four lamps, lit while there are guards.
+    berths(g) {
+      const { fight, zoom, time } = this, lit = fight.guards > 0; if (!lit && fight.armed && fight.phase === 'cleared') return;
+      for (const [i, b] of (fight.berths || []).entries()) {
+        if (i >= fight.crewed) break; const x = this.X(b.x), y = this.Y(b.y), r = 25 * zoom; if (x < -r || x > this.W + r || y < -r || y > this.H + r) continue;
+        g.strokeStyle = 'rgba(201,162,74,.5)'; g.lineWidth = max(1, 2 * zoom); g.beginPath(); g.ellipse(x, y, r, r * P, 0, 0, TAU); g.stroke();
+        g.fillStyle = lit ? `rgba(214,255,122,${0.55 + 0.4 * sin(time * 3 - i)})` : 'rgba(120,120,120,.5)'; for (let k = 0; k < 4; k++) { const a = PI / 4 + k * PI / 2, s = max(1.2, 2.4 * zoom); g.fillRect(x + r * cos(a) - s / 2, y + r * P * sin(a) - s / 2, s, s); }
+      }
     }
     // The same site without its models, while they are made or where there is no WebGL: plain shapes.
     plain(g, ship) {

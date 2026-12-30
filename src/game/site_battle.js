@@ -90,6 +90,7 @@ Object.assign(GAME, {
     const s = this.state, f = t.fight, ship = s.dead || s.atStation || s.docked ? null : { x: s.x, y: s.y, vx: s.vx, vy: s.vy, r: CONFIG.shipR };
     for (const q of f.targets()) if (q.target) q.target.tick(dt);
     f.guards = t._ships.reduce((n, a) => n + (a.hp.hull > 0 && a.state !== "DEAD"), 0);
+    f.crewed = t.guardRecs.length;
     this._hearSite(t, f.events.splice(0), ship);            // what the ship's guns did since the last step
     const c = s.cam, z = c.zoom, H = z * CONFIG.pitch;      // a turret the player cannot see holds its fire: the margins are bars and buttons
     f.step(dt, ship, { x0: c.x + (8 - CONFIG.W / 2) / z, x1: c.x + (CONFIG.W / 2 - 8) / z, y0: c.y + (70 - CONFIG.H / 2) / H, y1: c.y + (CONFIG.H / 2 - 40) / H });

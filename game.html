@@ -7516,9 +7516,9 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     }
 
     var fired = false, shot = null, killedDrone = false;
-    var tgt = pickCombatTarget(alien, player);
+    var ward = alien.ward, tgt = ward || pickCombatTarget(alien, player);   // ward: { x, y } it stays with while it is awake, and does not shoot
     var dp = dist(alien, tgt);
-    var desired = roleOrbitRadius(alien);
+    var desired = ward ? 150 : roleOrbitRadius(alien);
     var retreatAt = (alien.retreatHull != null && alien.retreatHull > 0) ? alien.retreatHull : SOFT_RETREAT;
     var fs = flightStats(alien);
     var cruise = fs.maxSpeed;
@@ -7550,6 +7550,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       case "COMBAT":
         if (alien.hp.hull / alien.hp.hullMax < retreatAt) { alien.state = "RETREAT"; break; }
         holdRange(alien, tgt.x, tgt.y, desired, cruise, delta);
+        if (ward) break;
         if (alien.logiRate > 0) {
           var savedLogi = alien.logiRate;
           if ((alien._neutT || 0) > 0) alien.logiRate *= Math.max(0.15, 1 - (alien._neutDrain || 0.5));
@@ -10097,6 +10098,9 @@ const SITE_FIGHT = {
   pair: 20, pairNear: 900,   // the second twin must fall within pair seconds; the clock stands while the ship is further off than pairNear
   crew: 2, brood: 9,         // a hive sends a guard every brood seconds while fewer than crew live
   early: { upTo: 3, guards: [0, 2, 2], hp: 0.8 },   // where a run begins, an armed site has so many guards at danger 1, 2, 3, with so many times the points of a ship there, and not what its type has
+  // Guards have the roles of the player's drones and their outline: the one with number `at` in the garrison, from danger `from` on; all others attack.
+  // shield: gives its shield to the others (faction.js, logi); repair: gives a hurt turret so many points a second within reach, times the strength of the danger, and shoots while there is none
+  roles: { shield: { at: 1, from: 4, pack: 'logi', look: { model: 'drone_tank_t2', width: 74, tag: 'SHIELD', col: '#ffb45e' } }, repair: { at: 2, from: 6, rate: 22, reach: 300, look: { model: 'drone_repair_t2', width: 74, tag: 'REPAIR', col: '#7bd88f' } } },
   sight: 34, memory: 4, sweep: 0.55, dim: 0.5, chain: 0.3,   // sight: half angle of the sweep light; dim: what is left of range and turn without a mast
 };
 
@@ -12760,7 +12764,7 @@ Object.assign(GAME, {
         g.fillStyle = "#4ad2ff"; g.fillRect(p.x - barW / 2, by - 3 * z, barW * clamp01((hp.shield || 0) / hp.shieldMax), 2 * z);
       }
     }
-    const spec = al.specialistTag || (
+    const spec = al.look ? al.look.tag : al.specialistTag || (
       al.packRole === "logi" ? "LOGI"
       : al.packRole === "tackle" ? "SCRAM"
       : al.packRole === "webber" ? "WEB"
@@ -12770,7 +12774,7 @@ Object.assign(GAME, {
       : al.packRole === "bomber" ? "BOMB"
       : null);
     if (al.isLeader || spec) {
-      g.fillStyle = spec === "LOGI" ? "#57e6ff"
+      g.fillStyle = al.look ? al.look.col : spec === "LOGI" ? "#57e6ff"
         : (spec === "WEB" || spec === "SCRAM" || spec === "NEUT" || spec === "EMP") ? "#ff8a3c"
         : (spec === "TORP" || spec === "BOMB") ? "#ffd24a"
         : (al.color || "#e8edf4");
@@ -13271,7 +13275,7 @@ Object.assign(GAME, {
       this.drawAlienStatus(g, al, ap, z, al.id === lockId, model);   // shield ring + hull bar / leader name
       if (al._logiBeam && al.state !== "DEAD") {
         const bp = this.SF(al._logiBeam.x, al._logiBeam.y);
-        g.strokeStyle = "rgba(87,209,201,0.55)"; g.lineWidth = Math.max(1.2, 2 * z);
+        g.strokeStyle = hexA(al._logiBeam.col || "#57d1c9", 0.55); g.lineWidth = Math.max(1.2, 2 * z);
         g.setLineDash([5 * z, 4 * z]);
         g.beginPath(); g.moveTo(ap.x, ap.y); g.lineTo(bp.x, bp.y); g.stroke();
         g.setLineDash([]);
@@ -13518,7 +13522,8 @@ FLIGHT.from((G, see) => {
   for (const al of G.state.aliens) {
     const q = al.state !== "DEAD" && see(al); if (!q) continue;
     const cls = al.shipClass || "fighter", hp = al.hp || {}, w = al._warpIn, k = w && w.t >= 0 ? clamp(w.t / (w.dur || 0.9), 0, 1) : 1;
-    q.id = (al.faction || "vex") + "_" + cls; q.width = (al.r || 12) * G.enemySpriteW(cls) * z * (0.2 + 0.8 * k); q.heading = al.angle || 0;
+    q.id = al.look ? al.look.model : (al.faction || "vex") + "_" + cls; q.width = (al.look ? al.look.width : (al.r || 12) * G.enemySpriteW(cls)) * z * (0.2 + 0.8 * k);   // look: a guard with a role (content/sites.js)
+     q.heading = al.angle || 0;
     q.side = "foe"; q.thrust = w ? 1 : undefined; q.cruise = CRUISE[cls] * (al.speed || 1) * 0.8; q.shield = hp.shield || 0; q.hull = Math.min((hp.hull || 0) / (hp.hullMax || 1), al._engineCrippled ? 0.5 : 1);
     q.fired = al._fireCd || 0; q.shot = al.weapon && al.weapon.weapon ? al.weapon.weapon.type : "laser";
   }
@@ -22086,8 +22091,10 @@ Object.assign(GAME, {
     if (i > 0 && tier === "elite") tier = "unique";
     else if (i > 2 && tier === "unique") tier = "rare";
     else if (i > 0 && tier === "rare" && i % 2 === 1) tier = "normal";
+    const duty = Object.values(SITE_FIGHT.roles).find(q => q.at === i && dl >= q.from), pack = duty && duty.pack;
     const ship = ForgeFaction.generateAlienShip(def.guardFaction, tier,
-      { rng: rnd, x: t.x, y: t.y, groupId: t.id, isLeader: i === 0, orbitRadius: t.r + 150, danger: dl });
+      { rng: rnd, x: t.x, y: t.y, groupId: t.id, isLeader: i === 0, packRole: pack, danger: dl });
+    if (duty) { ship.look = duty.look; ship.mends = duty.rate || 0; }
     if (def.guardName) {
       ship.name = def.guardName + (t.guardRecs.length > 1 ? " " + (i + 1) : "");
       ship.color = def.guardColor;
@@ -22103,8 +22110,7 @@ Object.assign(GAME, {
       ship.hp.armor = ship.hp.armorMax;
       ship.hp.hull = ship.hp.hullMax;
     }
-    const a = i / t.guardRecs.length * TAU + 0.4;
-    ship.x = t.x + Math.cos(a) * (t.r + 130); ship.y = t.y + Math.sin(a) * (t.r + 130);
+    const at = this._siteBerths(t)[i]; ship.x = at.x; ship.y = at.y; ship.angle = at.a;
     ship.hp.shield *= rec.frac; ship.hp.armor *= rec.frac; ship.hp.hull *= rec.frac;
     const dm = t.guardDmgMult;
     if (dm !== 1 && ship.weaponDmg) ship.weaponDmg = Math.round(ship.weaponDmg * dm * 10) / 10;
@@ -22122,10 +22128,34 @@ Object.assign(GAME, {
       const ship = this._siteGuardShip(t, i);
       s.aliens.push(ship); t._ships.push(ship);
     }
-    const near = s && this.dist(s.x, s.y, t.x, t.y) < (t.r || 200) + 850;
-    if (t.provoked || near) {
+    if (t.provoked || this._siteSees(t)) {
       t.provoked = true;
       if (t._ships[0]) ForgeFaction.activateGroup(t._ships[0], s.aliens);
+    }
+  },
+  // Its guards take off when the player can see them do it: their berths are on the screen; or when the ship is that near.
+  _siteSees(t) {
+    const s = this.state, d = this.dist(s.x, s.y, t.x, t.y), b = this._siteBerths(t)[0]; if (d > CONFIG.home.site.wake + 300) return false; if (d < 700) return true;
+    const p = this.S(b.x, b.y); return p.x > 20 && p.x < CONFIG.W - 20 && p.y > 80 && p.y < CONFIG.H - 60;
+  },
+  // Where the guards stand and come home to: in front of the hive, or of the largest body that carries no turret. { x, y, a }: a, the way they look.
+  _siteBerths(t) {
+    const f = t.fight; if (f.berths) return f.berths; const list = f.berths = [], hive = f.parts.find(q => q.kind === "hive"), held = new Set(f.parts.filter(q => q.turret).map(q => q.on)), free = f.bodies.filter((b, i) => !held.has(i));
+    const b = hive ? f.bodies[hive.on] : (free.length ? free : f.bodies).reduce((m, q) => q.r > m.r ? q : m), rocks = this._siteAvoidCircles(t);
+    for (let r = b.r + 48; list.length < SITE_RESPAWN.guardCap; r += 58) for (let k = 0, n = (r * TAU / 62) | 0; k < n && list.length < SITE_RESPAWN.guardCap; k++) {
+      const a = Math.PI / 2 + (k % 2 ? 1 : -1) * ((k + 1) >> 1) * TAU / n, x = b.x + Math.cos(a) * r, y = b.y + Math.sin(a) * r;
+      if (rocks.every(q => Math.hypot(x - q.x, y - q.y) > q.r + 34) && list.every(q => Math.hypot(x - q.x, y - q.y) > 56)) list.push({ x, y, a });
+    }
+    return list;
+  },
+  // At home they settle on their berths; the one that repairs flies to the turret that is worst off.
+  _siteGuardsWork(t, dt) {
+    const f = t.fight, k = Math.min(1, 2 * dt);
+    for (const a of t._ships) {
+      if (a.state === "IDLE") { const at = f.berths[a._guardIdx]; a.x += (at.x - a.x) * k; a.y += (at.y - a.y) * k; a.angle = at.a; }
+      if (!a.mends) continue;
+      a._logiBeam = null; const q = f.phase === "fight" && a.state !== "DEAD" ? f.patient() : null; a.ward = q;
+      if (q && (a.state === "COMBAT" || a.state === "APPROACH") && !(a._empT > 0) && this.dist(a.x, a.y, q.x, q.y) < SITE_FIGHT.roles.repair.reach) { f.mend(q, a.mends * f.k * dt); const at = this.siteTarget(t, q).flat; a._logiBeam = { x: at.x, y: at.y, col: a.look.col }; }
     }
   },
   _streamSiteGuardsOut(t) {
@@ -22177,9 +22207,9 @@ Object.assign(GAME, {
       if (!t.streamed && d < streamR) this._streamSiteGuardsIn(t);
       else if (t.streamed && d > streamR + 1500) this._streamSiteGuardsOut(t);
       if (t.streamed && t._ships && t._ships.length) {
-        const engageR = (t.r || 200) + 850;
-        if (t.provoked && d > engageR && t._ships.every(a => a.state === "IDLE" || a.state === "DEAD")) t.provoked = false;   // home again (CONFIG.home.site)
-        if (!t.provoked && d < engageR) {
+        this._siteGuardsWork(t, dt);
+        if (t.provoked && d > C.home.site.wake + 400 && t._ships.every(a => a.state === "IDLE" || a.state === "DEAD")) t.provoked = false;   // home again (CONFIG.home.site)
+        if (!t.provoked && this._siteSees(t)) {
           t.provoked = true;
           ForgeFaction.activateGroup(t._ships[0], s.aliens);
         }
@@ -22719,15 +22749,28 @@ Object.assign(GAME, {
       ForgeCombat.initCombat();
 
       // out of the ring and back: broken parts, damage and dead guards stay; the guards follow for a while, fly home and fight on
-      { this.init(); const s = this.state, t = s.sites.find(t => t.fight.parts.filter(q => q.turret).length > 1), f = t.fight; s.obstacles = []; s.atStation = s.docked = false; s.invuln = 1e9; s.x = t.x; s.y = t.y + t.r + 300; step(2);
+      { this.init(); const s = this.state, t = s.sites.find(t => t.fight.parts.filter(q => q.turret).length > 1), f = t.fight; s.obstacles = []; s.atStation = s.docked = false; s.invuln = 1e9; s.x = s.cam.x = t.x; s.y = s.cam.y = t.y + 690; step(2);
         const [p, q] = f.parts.filter(q => !q.guarded); f.hurt(p.id, 1e6); if (q) f.hurt(q.id, 100);
         check(t.provoked && t._ships.length > 0 && t._ships.every(a => a.state !== "IDLE"), "the garrison must wake up");
         const lost = t._ships[1]; lost.hp.hull = 0; s.aliens.splice(s.aliens.indexOf(lost), 1); lost.state = "DEAD"; const live = t._ships.filter(a => a !== lost);
         s.x = t.x + CONFIG.home.site.limit - 100; s.y = t.y; step(2); const worn = JSON.stringify(f.saved().hurt); check(t.provoked && live.every(a => a.state !== "IDLE"), "guards must follow well past the ring");
         live.forEach(a => { a.x = t.x + 2000; a.hp.hull *= 0.6; }); s.x = t.x + CONFIG.home.site.limit + 1500; s.buffs = {}; for (let i = 0; i < 60 * 60; i++) { this.updateAliens(1 / 60); step(1); }
         check(!t.provoked && live.every(a => a.state === "IDLE" && this.dist(a.x, a.y, a.home.x, a.home.y) < CONFIG.homePost), "further off they must go home and stay calm");
-        check(p.dead && JSON.stringify(f.saved().hurt) === worn, "the fight must not start over"); s.x = t.x; s.y = t.y + t.r + 300; step(2); check(t.provoked && live.every(a => a.state !== "IDLE"), "coming back must go on with the same fight");
+        check(p.dead && JSON.stringify(f.saved().hurt) === worn, "the fight must not start over"); s.x = t.x; s.y = t.y + 690; step(2); check(t.provoked && live.every(a => a.state !== "IDLE"), "coming back must go on with the same fight");
         s.x = t.x + 9000; step(1); const blob = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); this.applySaveData(blob); check(this.siteById(t.id).guardRecs.filter(r => r.alive).length === live.length, "a guard that was drawn out and killed must stay dead"); }
+
+      // guards: on their berths, clear of the rock and near enough to be seen; up with the ship in sight; one with the shield from danger 4, one that repairs from 6
+      for (const t of this.state.sites) {
+        const at = this._siteBerths(t).slice(0, t.guardRecs.length), rocks = this._siteAvoidCircles(t); check(at.every((b, i) => rocks.every(q => Math.hypot(q.x - b.x, q.y - b.y) > q.r + 30) && Math.abs(b.x - t.x) < SITE_SPAN.x + 260 && Math.abs(b.y - t.y) < SITE_SPAN.y + 260 && at.every((c, k) => k === i || Math.hypot(b.x - c.x, b.y - c.y) > 50)), t.id + ": a berth in the rock or far away");
+        const role = tag => [0, 1, 2, 3].filter(i => i < t.guardRecs.length && (this._siteGuardShip(t, i).look || {}).tag === tag).length; check(role("SHIELD") === (t.dangerLevel >= 4 ? 1 : 0) && role("REPAIR") === (t.dangerLevel >= 6 ? 1 : 0), t.id + ": wrong roles at danger " + t.dangerLevel);
+      }
+      { this.init(); const s = this.state, t = s.sites.find(t => t.dangerLevel >= 6 && t.fight.parts.filter(q => q.turret).length > 1), f = t.fight; s.obstacles = []; s.atStation = s.docked = false; s.x = s.cam.x = t.x; s.y = s.cam.y = t.y + 4000; step(2);
+        check(t._ships.every((a, i) => a.state === "IDLE" && a.x === f.berths[i].x && a.home.y === f.berths[i].y), "guards must wait on their berths"); const a = t._ships[2], q = f.parts.find(q => q.turret), down = f.parts.find(p => p.turret && p !== q);
+        f.wound(q, q.armourMax + 50); f.fell(down); const hull = q.hull, x0 = a.x; a.state = "COMBAT"; step(1); check(a.ward === q && f.patient() === q, "the one that repairs must go to the turret that is hurt"); a.x = q.x; a.y = q.y + 100; step(60);
+        check(q.hull > hull + 10 && a._logiBeam && down.dead, "and mend it, not the one that is down"); a._empT = 9; const was = q.hull; step(5); check(q.hull === was, "not while it is jammed"); a.hp.hull = 0; a.state = "DEAD"; step(5); check(q.hull === was, "nor when it is shot down"); }
+      // a hive sends guards while it stands, and none after
+      { const { s, t, f } = meet(f => f.parts.some(q => q.kind === "hive")), hive = f.parts.find(q => q.kind === "hive"); s.x = hive.x; s.y = hive.y + 200; t._ships = []; const up = () => t._ships.filter(a => a.hp.hull > 0).length; for (let i = 0; i < 60 * 12; i++) { s.hp.shield = s.hp.shieldMax; step(1); } const n = up(); check(n > 0, "a hive must send a guard");
+        t._ships.forEach(a => { a.hp.hull = 0; }); f.fell(hive); for (let i = 0; i < 60 * 24; i++) { s.hp.shield = s.hp.shieldMax; step(1); } check(up() === 0, "a broken hive must send none"); }
 
       // the camera eases out at a fight, only there, and a tap still hits what is under it
       { const { s, t } = meet(); s.x = t.x + 4000; step(1); const far = this.siteEye(); s.x = s.cam.x = t.x; s.y = s.cam.y = t.y + 300; step(1); const near = this.siteEye(), fit = Math.min(1, CONFIG.W / SITE_EYE.wide, CONFIG.H / CONFIG.pitch / SITE_EYE.tall);
@@ -23011,6 +23054,7 @@ Object.assign(GAME, {
     const s = this.state, f = t.fight, ship = s.dead || s.atStation || s.docked ? null : { x: s.x, y: s.y, vx: s.vx, vy: s.vy, r: CONFIG.shipR };
     for (const q of f.targets()) if (q.target) q.target.tick(dt);
     f.guards = t._ships.reduce((n, a) => n + (a.hp.hull > 0 && a.state !== "DEAD"), 0);
+    f.crewed = t.guardRecs.length;
     this._hearSite(t, f.events.splice(0), ship);            // what the ship's guns did since the last step
     const c = s.cam, z = c.zoom, H = z * CONFIG.pitch;      // a turret the player cannot see holds its fire: the margins are bars and buttons
     f.step(dt, ship, { x0: c.x + (8 - CONFIG.W / 2) / z, x1: c.x + (CONFIG.W / 2 - 8) / z, y0: c.y + (70 - CONFIG.H / 2) / H, y1: c.y + (CONFIG.H / 2 - 40) / H });
@@ -58820,6 +58864,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SiteRig;
 //   f.next(ship); f.pointers(view, pad);   // the part to go for now; a mark at the edge of view for every target outside it
 //   f.guards = n;                  // the host counts the guard ships that live; a hive sends more while there are fewer than CREW
 //   part.pace = 0.5;               // a turret works at this speed: jammed, webbed or drained by the ship's modules; 0 it stands still
+//   f.berths = [{ x, y }, ...];    // the host: where its guards stand, only drawn; f.patient(), f.mend(part, amount): for a guard that repairs
 //   f.saved();                     // to save: { broken: ids, hurt: { id: [armour, hull, seconds until a twin starts again] } }. f.phase: 'fight', 'falling', 'cleared'
 //
 // events: { type, ... }: warn (part, time), fire (part, x, y, angle), shot (part, x, y) a round of the light gun, beam (part, x, y, x1, y1), hit (dmg, by, x, y) the ship is hit,
@@ -58875,6 +58920,9 @@ const SiteFight = (() => {
       return { dealt: this.wound(p, amount), stop: null };
     }
     wound(p, amount) { const a = min(p.armour, amount), h = min(p.hull, amount - a), had = p.armour > 0; p.armour -= a; p.hull -= h; if (had && p.armour <= 0) this.say('strip', { part: p }); if (p.hull <= 0) this.fell(p); return a + h; }
+    // The turret that a guard should mend, the worst off, or null; mend gives it armour and hull back, never one that is down.
+    patient() { let best = null, least = 0.98; for (const p of this.parts) if (p.turret && !p.dead) { const f = (p.armour + p.hull) / (p.armourMax + p.hullMax); if (f < least) { least = f; best = p; } } return best; }
+    mend(p, amount) { const h = min(p.hullMax - p.hull, amount); p.hull += h; p.armour = min(p.armourMax, p.armour + amount - h); }
     fell(p) {
       p.dead = true; p.armour = p.hull = 0; p.mode = 'dead'; this.say('broke', { part: p }); this.say('blast', { x: p.x, y: p.y, size: p.r * 2.4, by: p.kind });
       const q = this.pair(p); if (q) { if (q.dead) p.downT = q.downT = 0; else p.downT = PAIR; } this.settle();
@@ -59090,7 +59138,16 @@ const SiteView = (() => {
         SiteRig.cable(g, { x: A.x + sa.x + s * 24 * zoom, y: A.y + sa.y }, { x: B.x + sb.x - s * 26 * zoom, y: B.y + sb.y }, { on: l.to.dead && f >= 1 ? 0 : l.does === 'power' ? 0.6 : 1, cut: l.from.dead ? clamp(f, 0, 1) : 0, t: time, k: zoom * 1.05 });
       }
       for (const [p, pic] of this.thing ? [...this.pics, [fight.thing, this.thing]] : this.pics) if (seen.includes(pic)) { const at = this.top(p), r = pic.width * 0.42; g.fillStyle = 'rgba(4,4,8,.34)'; g.beginPath(); g.ellipse(at.x + r * 0.13, at.y + r * 0.2, r, r * 0.6, 0, 0, TAU); g.fill(); pic.draw(g, at.x, at.y); }
-      this.warnings(g, ship); this.effects(g, true);
+      this.berths(g); this.warnings(g, ship); this.effects(g, true);
+    }
+    // The berths of the guards: a ring with four lamps, lit while there are guards.
+    berths(g) {
+      const { fight, zoom, time } = this, lit = fight.guards > 0; if (!lit && fight.armed && fight.phase === 'cleared') return;
+      for (const [i, b] of (fight.berths || []).entries()) {
+        if (i >= fight.crewed) break; const x = this.X(b.x), y = this.Y(b.y), r = 25 * zoom; if (x < -r || x > this.W + r || y < -r || y > this.H + r) continue;
+        g.strokeStyle = 'rgba(201,162,74,.5)'; g.lineWidth = max(1, 2 * zoom); g.beginPath(); g.ellipse(x, y, r, r * P, 0, 0, TAU); g.stroke();
+        g.fillStyle = lit ? `rgba(214,255,122,${0.55 + 0.4 * sin(time * 3 - i)})` : 'rgba(120,120,120,.5)'; for (let k = 0; k < 4; k++) { const a = PI / 4 + k * PI / 2, s = max(1.2, 2.4 * zoom); g.fillRect(x + r * cos(a) - s / 2, y + r * P * sin(a) - s / 2, s, s); }
+      }
     }
     // The same site without its models, while they are made or where there is no WebGL: plain shapes.
     plain(g, ship) {
