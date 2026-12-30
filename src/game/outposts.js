@@ -78,6 +78,13 @@ Object.assign(GAME, {
     return { vex: "#4ad2ff", krag: "#ffb040", nox: "#b06cff" }[o.owner] || "#9aa7b8";
   },
 
+  // Its look: the pad of its owner's civ, the player's by s.playerFaction (game/title.js). Owners without a civ (pirates,
+  // battle rivals, nobody) and players of a pre-faction save keep the pad that was built there.
+  outpostSkin(o) {
+    const own = o.owner === "player" ? this.state.playerFaction : o.owner, fits = f => OUTPOST_CIV_PADS.includes("outpost_" + f);
+    return "outpost_" + (fits(own) ? own : fits(o.faction) ? o.faction : "krag");
+  },
+
   // organic placement: shuffled regions, min-distance rejection — settlements
   // cluster loosely and drift off cell centers, never reading as a grid.
   seedOutposts() {
@@ -670,51 +677,29 @@ Object.assign(GAME, {
     for (const o of s.outposts) {
       if (!o.discovered || !isWorldVisible(o.x, o.y, 120)) continue;
       const pt = this.S(o.x, o.y), col = this.outpostFactionCol(o);
-      items.push({ y: o.y, f: () => {
-        // Per-civ clay outpost first (outpost_vex/krag/nox, sprites/space/) —
-        // captured player outposts fly the pad of the player's chosen civ
-        // (s.playerFaction, game/title.js); pre-faction saves (null) and a
-        // missing civ PNG (warn-once) keep the neutral outpost_player pad.
-        // Legacy outpost_enemy then procedural as fallbacks. 130→170px @ z=1
-        // (Phase 2 size bump) with a 24px screen-size floor so a held pad
-        // never vanishes at max zoom-out; ring/drones/label key off oW and
-        // follow the floor.
-        const oW = Math.max(24, 170 * z);
-        let oKey = o.owner === "player" ? "outpost_player" : "outpost_" + o.owner;
-        if (o.owner === "player" && s.playerFaction) {
-          const fk = "outpost_" + s.playerFaction;
-          if (!ART.ready || ART.has(fk)) oKey = fk;
-          else ART.warnMissing(fk, "outpost_player");
-        }
-        // Battle has no playerFaction and its "rival" owner has no pad art, so
-        // both sides fell through to the flat procedural deck. Any civ pad reads
-        // fine — the ownership ring below already says whose it is.
-        if (ART.ready && !ART.has(oKey)) {
-          const fk = "outpost_" + o.faction;
-          if (ART.has(fk)) oKey = fk;
-          else {
-            let hsh = 0;
-            const idStr = String(o.id);
-            for (let i = 0; i < idStr.length; i++) hsh = (hsh * 31 + idStr.charCodeAt(i)) | 0;
-            oKey = OUTPOST_CIV_PADS[Math.abs(hsh) % OUTPOST_CIV_PADS.length];
-          }
-        }
-        if (!ART.draw(g, oKey, pt.x, pt.y, oW, 0) &&
+      items.push({ y: PLACES.under(o, o.y), f: () => {
+        // 130→170px @ z=1 (Phase 2 size bump) with a 24px screen-size floor so a held pad never vanishes at max
+        // zoom-out; ring/drones/label key off oW and follow the floor.
+        const oW = Math.max(24, 170 * z), model = PLACES.draw(g, o, pt.x, pt.y), small = !model || oW < PLACES.LAMPS;
+        const art = o.owner === "player" && !s.playerFaction ? "outpost_player" : this.outpostSkin(o);
+        if (!model && !ART.draw(g, art, pt.x, pt.y, oW, 0) &&
             !(o.owner !== "player" && ART.draw(g, "outpost_enemy", pt.x, pt.y, oW, 0)))
           SPRITES.draw(g, "outpost", pt.x, pt.y, oW * 1.5 / 128, 0);   // procedural fallback (native 128, deck ≈ ownership ring)
         // ownership ring — hugs the platform edge (line width keeps a floor so
-        // the stroke never vanishes, matching the ship's shield ring)
+        // the stroke never vanishes, matching the ship's shield ring). The model's own lamps say both, once they can be seen.
         const oR = oW * 0.53;
-        g.strokeStyle = col; g.lineWidth = Math.max(1.2, 2 * z); g.globalAlpha = 0.85;
-        g.beginPath(); g.ellipse(pt.x, pt.y, oR, oR * P, 0, 0, TAU); g.stroke();
-        g.globalAlpha = 1;
-        if (o.underAttack) { const pulse = 0.5 + 0.5 * Math.sin(s.t * 6);
+        if (small) {
+          g.strokeStyle = col; g.lineWidth = Math.max(1.2, 2 * z); g.globalAlpha = 0.85;
+          g.beginPath(); g.ellipse(pt.x, pt.y, oR, oR * P, 0, 0, TAU); g.stroke();
+          g.globalAlpha = 1;
+        }
+        if (small && o.underAttack) { const pulse = 0.5 + 0.5 * Math.sin(s.t * 6);
           g.strokeStyle = `rgba(255,80,96,${0.4 + pulse * 0.5})`; g.lineWidth = Math.max(1.5, 3 * z);
           g.beginPath(); g.ellipse(pt.x, pt.y, oW * 0.72, oW * 0.72 * P, 0, 0, TAU); g.stroke(); }
         if (z > 0.10) { g.font = `bold ${Math.max(8, 10 * z) | 0}px monospace`; g.textAlign = "center";
           g.fillStyle = col;
           const tag = o.owner === "player" ? "★ " : "◆ ";
-          g.fillText(tag + "OUTPOST " + this.regionLabel(this.regionGet(o.regionId)), pt.x, pt.y - oR - 6);
+          g.fillText(tag + "OUTPOST " + this.regionLabel(this.regionGet(o.regionId)), pt.x, pt.y - (model ? PLACES.top(o) : oR) - 6);
           g.textAlign = "left"; }
       } });
     }

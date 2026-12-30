@@ -750,7 +750,7 @@ const ShipRig = (() => {
     out.push(ix.slice()); return out;
   }
 
-  function kit(def, close) {
+  function* kit(def, close) {
     const F = FAMILIES[def.family], mats = Object.assign({ jet: [0xffffff, 'jet', 1, 0], jetwall: [0xffffff, 'jet', 0.35, 0] }, F.mats, def.mats), rand = rnd(def.id.length * 7919 + 77);
     const pos = [], nrm = [], col = [], mat = [], cell = [], lit = [], idx = [], jets = [], muz = []; let T = ID, back = 0, hull = null, bolts = 0;
     const style = m => { const s = mats[m]; if (!s) throw Error(def.id + ': no material ' + m); return s; };
@@ -865,7 +865,7 @@ const ShipRig = (() => {
         T = side > 0 ? ID : { ...ID, Z: [0, 0, -1] }; const d = mul(rep.slice(1), i);
         const e = o.each && o.each[i], put = e && e.slice(0, 3), spin = e ? e.length > 3 && e.slice(3) : o.rot;
         if (o.on) { const [x, q, h] = put || add(o.on, d), n = hull.nor(x, q, 1), X = norm(sub(hull.P(x + 0.01, q, 1), hull.P(x - 0.01, q, 1))); T = join(T, { X, Y: n, Z: cross(X, n), O: add(hull.P(x, q, 1), mul(n, h || 0)) }); }
-        else if (put || o.at || o.repeat) T = join(T, { ...ID, O: put || add(o.at || ID.O, d) }); if (spin) T = join(T, turn(spin)); PART[type](o);
+        else if (put || o.at || o.repeat) T = join(T, { ...ID, O: put || add(o.at || ID.O, d) }); if (spin) T = join(T, turn(spin)); PART[type](o); yield;
       }
     }
     for (const p of def.mounts || []) { T = { ...ID, O: p }; PART.lathe({ m: 'dark', axis: 'y', seg: close ? 16 : 10, prof: [[-0.05, 0.1], [0.02, 0.1, 'trim'], [0.034, 0.094, 'trim'], [0.034, 0.07, 'dark'], [0.01, 0.062, 'hole'], [0.01, 0]] }); }   // empty sockets
@@ -873,11 +873,11 @@ const ShipRig = (() => {
   }
 
   // Split long edges so that baked occlusion has somewhere to live. An edge is split by its length alone, so both sides agree.
-  function refine(m, L) {
+  function* refine(m, L) {
     const A = [['pos', 3], ['nrm', 3], ['col', 4], ['mat', 4], ['cell', 4], ['lit', 4]];
     for (let pass = 0; pass < 4; pass++) {
       const mids = new Map(), out = [], P = m.pos, mid = (a, b) => { const k = a < b ? a * 1e6 + b : b * 1e6 + a, got = mids.get(k); if (got !== undefined) return got; const i = P.length / 3; for (const [n, w] of A) for (let c = 0; c < w; c++) m[n].push((m[n][a * w + c] + m[n][b * w + c]) / 2); mids.set(k, i); return i; }, long = (a, b) => hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]) > L;
-      for (let i = 0; i < m.idx.length; i += 3) { let a = m.idx[i], b = m.idx[i + 1], c = m.idx[i + 2], x = long(a, b), y = long(b, c), z = long(c, a); const n = x + y + z; if (!n) { out.push(a, b, c); continue; } if (n === 3) { const p = mid(a, b), q = mid(b, c), r = mid(c, a); out.push(a, p, r, p, b, q, r, q, c, p, q, r); continue; }
+      for (let i = 0; i < m.idx.length; i += 3) { if (i % 3072 === 3069) yield; let a = m.idx[i], b = m.idx[i + 1], c = m.idx[i + 2], x = long(a, b), y = long(b, c), z = long(c, a); const n = x + y + z; if (!n) { out.push(a, b, c); continue; } if (n === 3) { const p = mid(a, b), q = mid(b, c), r = mid(c, a); out.push(a, p, r, p, b, q, r, q, c, p, q, r); continue; }
         while (!(x && !z)) { [a, b, c] = [b, c, a]; [x, y, z] = [y, z, x]; } const p = mid(a, b); if (n === 1) out.push(a, p, c, p, b, c); else { const q = mid(b, c); out.push(p, b, q, a, p, q, a, q, c); } }
       if (!mids.size) break; m.idx = out;
     }
@@ -885,7 +885,7 @@ const ShipRig = (() => {
 
   // One ship's mesh, a step at a time: shape, then occlusion from 48 directions by small depth pictures made on the CPU.
   function* make(def, close) {
-    const m = kit(def, close); yield; refine(m, (close ? 0.075 : 0.13) * (def.grain || 1)); yield;
+    const m = yield* kit(def, close); yield; yield* refine(m, (close ? 0.075 : 0.13) * (def.grain || 1)); yield;
     const P = m.pos, N = m.nrm, I = m.idx, n = P.length / 3, lo = [9, 9, 9], hi = [-9, -9, -9];
     for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], v = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], q = cross(u, v); if (q[0] * (N[a] + N[b] + N[c]) + q[1] * (N[a + 1] + N[b + 1] + N[c + 1]) + q[2] * (N[a + 2] + N[b + 2] + N[c + 2]) < 0) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } }
     for (let i = 0; i < n; i++) { const l = hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; for (let a = 0; a < 3; a++) { N[i * 3 + a] /= l; lo[a] = min(lo[a], P[i * 3 + a]); hi[a] = max(hi[a], P[i * 3 + a]); } }
@@ -897,17 +897,19 @@ const ShipRig = (() => {
       for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2], x0 = sx[a], y0 = sy[a], x1 = sx[b] - x0, y1 = sy[b] - y0, x2 = sx[c] - x0, y2 = sy[c] - y0, det = x1 * y2 - x2 * y1; if (det < 1e-4 && det > -1e-4) continue; const xa = ceil(min(0, x1, x2) + x0 - 0.5), xb = floor(max(0, x1, x2) + x0 - 0.5), ya = ceil(min(0, y1, y2) + y0 - 0.5), yb = floor(max(0, y1, y2) + y0 - 0.5), z0 = sz[a], z1 = sz[b] - z0, z2 = sz[c] - z0;
         for (let q = ya; q <= yb; q++) for (let p = xa; p <= xb; p++) { const X = p + 0.5 - x0, Y = q + 0.5 - y0, s = (X * y2 - x2 * Y) / det, t = (x1 * Y - X * y1) / det; if (s < 0 || t < 0 || s + t > 1) continue; const z = z0 + s * z1 + t * z2, k = q * S + p; if (z > Z[k]) Z[k] = z; } }
       for (let i = 0; i < n; i++) { const c = N[i * 3] * dir[0] + N[i * 3 + 1] * dir[1] + N[i * 3 + 2] * dir[2]; if (c < 0.02) continue; const k = floor(sy[i] + (N[i * 3] * v[0] + N[i * 3 + 1] * v[1] + N[i * 3 + 2] * v[2]) * 1.2) * S + floor(sx[i] + (N[i * 3] * u[0] + N[i * 3 + 1] * u[1] + N[i * 3 + 2] * u[2]) * 1.2); wt[i] += c; if (sz[i] + bias > Z[k]) sum[i] += c; }
-      if (d % 2) yield;
+      yield;
     }
-    // light that flames and muzzles throw on the hull, and the places where damage shows
+    yield;   // light that flames and muzzles throw on the hull, and the places where damage shows
     const rand = rnd(def.id.length * 131 + def.parts.length), glow = (list, i, r, dx) => { let s = 0; for (const q of list) { const p = q.p || q, d = [p[0] + dx - P[i * 3], p[1] + 0.02 - P[i * 3 + 1], p[2] - P[i * 3 + 2]], l = hypot(...d) || 1, c = (d[0] * N[i * 3] + d[1] * N[i * 3 + 1] + d[2] * N[i * 3 + 2]) / l; s += max(0, c * 0.8 + 0.2) / (1 + l * l / (r * r)); } return min(1, s); }, hurt = [];
     for (let i = 0; i < n; i++) { m.col[i * 4 + 3] = pow(wt[i] ? sum[i] / wt[i] : 1, 1.5); m.lit[i * 4] = glow(m.jets, i, 0.09, -0.07); m.lit[i * 4 + 1] = glow(m.muz, i, 0.08, 0.03); }
     for (let k = 0; k < 4000 && hurt.length < 5; k++) { const i = floor(rand() * n), kind = round(m.mat[i * 4 + 1] * 15); if (N[i * 3 + 1] < 0.6 || m.col[i * 4 + 3] < 0.7 || ![0, 6, 9].includes(kind) || hurt.some(h => hypot(h[0] - P[i * 3], h[2] - P[i * 3 + 2]) < 0.24)) continue; hurt.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]); } while (hurt.length < 5) hurt.push([9, 9, 9]);
     // shield: the hull's outline seen from above, grown and domed
-    const M = 64, far = steps(0, M - 1, M - 1).map(k => { const c = cos(k * TAU / M), s = sin(k * TAU / M); let r = 0; for (let i = 0; i < n; i++) r = max(r, (P[i * 3] - mid[0]) * c + (P[i * 3 + 2] - mid[2]) * s); return r; }); let rr = far.map((_, k) => { let r = 9; for (let j = -15; j <= 15; j++) r = min(r, far[(k + j + M) % M] / cos(j * TAU / M)); return r + 0.06; }); for (let t = 0; t < 2; t++) rr = rr.map((v, k) => (rr[(k + M - 1) % M] + 2 * v + rr[(k + 1) % M]) / 4);
+    const M = 64, far = []; for (let k = 0; k < M; k++) { if (k % 8 === 0) yield; const c = cos(k * TAU / M), s = sin(k * TAU / M); let r = 0; for (let i = 0; i < n; i++) r = max(r, (P[i * 3] - mid[0]) * c + (P[i * 3 + 2] - mid[2]) * s); far.push(r); } let rr = far.map((_, k) => { let r = 9; for (let j = -15; j <= 15; j++) r = min(r, far[(k + j + M) % M] / cos(j * TAU / M)); return r + 0.06; }); for (let t = 0; t < 2; t++) rr = rr.map((v, k) => (rr[(k + M - 1) % M] + 2 * v + rr[(k + 1) % M]) / 4);
     const sp = [], sn = [], si = [], hy = (hi[1] - lo[1]) / 2 + 0.07, rows = 14, at = (j, k) => { const a = j * PI / rows, s = pow(sin(a), 0.72), f = rr[(k + M) % M], t = k * TAU / M; return [mid[0] + f * s * cos(t), mid[1] + hy * cos(a), mid[2] + f * s * sin(t)]; };
     for (let j = 0; j <= rows; j++) for (let k = 0; k < M; k++) { const e = min(j + 0.3, rows - 0.01), f = max(j - 0.3, 0.01), q = at(clamp(j, 0.01, rows - 0.01), k), nn = norm(cross(sub(at(clamp(j, 0.4, rows - 0.4), k + 1), at(clamp(j, 0.4, rows - 0.4), k - 1)), sub(at(e, k), at(f, k)))), o = dot(nn, sub(q, mid)) < 0 ? -1 : 1; sp.push(...q); sn.push(...mul(nn, o)); if (j < rows) { const a = j * M + k, b = j * M + (k + 1) % M; si.push(a, b, a + M, b, b + M, a + M); } }
-    return { pos: new Float32Array(P), nrm: new Int8Array(N.map(v => round(v * 127))), col: new Uint8Array(m.col.map(v => round(v * 255))), mat: new Uint8Array(m.mat.map(v => round(v * 255))), cell: new Float32Array(m.cell), lit: new Uint8Array(m.lit.map(v => round(v * 255))), idx: n > 65535 ? new Uint32Array(I) : new Uint16Array(I), ball: [...mid, R * 1.04], lo, hi, jets: m.jets, muz: m.muz, hurt, shield: { pos: new Float32Array(sp), nrm: new Float32Array(sn), idx: new Uint16Array(si) } };
+    const bytes = (a, k, T) => { const q = new T(a.length); for (let i = 0; i < a.length; i++) q[i] = round(a[i] * k); return q; };
+    yield; const pos = new Float32Array(P), nrm = bytes(N, 127, Int8Array); yield; const col = bytes(m.col, 255, Uint8Array), mat = bytes(m.mat, 255, Uint8Array); yield; const cell = new Float32Array(m.cell), lit = bytes(m.lit, 255, Uint8Array); yield;
+    return { pos, nrm, col, mat, cell, lit, idx: n > 65535 ? new Uint32Array(I) : new Uint16Array(I), ball: [...mid, R * 1.04], lo, hi, jets: m.jets, muz: m.muz, hurt, shield: { pos: new Float32Array(sp), nrm: new Float32Array(sn), idx: new Uint16Array(si) } };
   }
 
   // ── drawing ─────────────────────────────────────────────────────────────
@@ -993,33 +995,47 @@ const ShipRig = (() => {
       else { float w = (1.0 - smoothstep(0.0, 1.0, abs(y))) * smoothstep(0.0, 0.06, x) * pow(max(0.0, 1.0 - x), 0.7); a = clamp(w * 1.4, 0.0, 1.0) * vA.a; c = mix(vA.rgb, vec3(1.0), smoothstep(0.45, 1.0, w)); }
       gl_FragColor = vec4(c * a, a * max(max(c.r, c.g), max(c.b, 0.001))); }`;
 
-  const WHOLE = [0, 0, 0, 1]; let gpu = null; const cache = {}, jobs = {}, key = (id, close) => id + (close ? '+' : '');
+  const WHOLE = [0, 0, 0, 1]; let gpu = null;
   const available = () => typeof CharRig !== 'undefined' && CharRig.available();
   function open() {
-    const r = available() ? CharRig.renderer() : null; if (!r) return null; if (gpu) return gpu;
+    const r = available() ? CharRig.renderer() : null; if (!r) return null; const life = CharRig.revived(); if (gpu && gpu.life === life) return gpu;   // after a lost context the old GPU objects are gone: start afresh
     const depth = new THREE.DepthTexture(SHADOW, SHADOW, THREE.UnsignedShortType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
     const rt = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: depth, format: THREE.RedFormat }), U = v => ({ value: v });
     const u = { uDepth: U(depth), uR: U([1, 0, 0, 0, 1, 0, 0, 0, 1]), uC: U([0, 0, 0]), uCell: U([0, 0, 1, 0]), uAtlas: U([1, 1]), uShear: U(0), uRecoil: U(0), uBall: U([0, 0, 0, 1]), uSh: U([0, 0, 1, 0]), uAt: U(WHOLE), uV: U([0, 0, 1]), uPx: U(0.01), uT: U(0), uJet: U([0, 0, 0]), uPower: U(0), uFlash: U([0, 0, 0, 0]), uShield: U(0), uDamage: U(0), uHurt: U(new Float32Array(15)), uHit: U([0, 0, 0, 0]), uFar: U([0, 0, 0, 0]) };
     const mat = (vertexShader, fragmentShader, o) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, ...o }), veil = { transparent: true, depthWrite: false, blending: 5, blendSrc: 201, blendDst: 205, blendEquation: 100 };   // CustomBlending: One, OneMinusSrcAlpha
-    const g = gpu = { r, canvas: r.domElement, was: [r.domElement.width, r.domElement.height], rt, u, cam: new THREE.OrthographicCamera(), scene: new THREE.Scene(), lit: mat(VERT, '#define TAPS 6\n#define BUMP true\n#define FINE vn(vL * 60.0)\n#define BIG vn(vL * 5.0)\n' + FRAG), far: mat(VERT, '#define TAPS 3\n#define BUMP false\n#define FINE 0.5\n#define BIG 0.5\n' + FRAG), deep: mat(VERT_D, 'void main() { gl_FragColor = vec4(1.0); }'), veil: mat(VERT_S, FRAG_S, veil), fx: mat(VERT_F, FRAG_F, { ...veil, side: THREE.DoubleSide }), copy: document.createElement('canvas'), pool: [], frame: 0, fxN: 0, size: [1, 1] };
+    const g = gpu = { r, life, canvas: r.domElement, rt, u, cam: new THREE.OrthographicCamera(), scene: new THREE.Scene(), lit: mat(VERT, '#define TAPS 6\n#define BUMP true\n#define FINE vn(vL * 60.0)\n#define BIG vn(vL * 5.0)\n' + FRAG), far: mat(VERT, '#define TAPS 3\n#define BUMP false\n#define FINE 0.5\n#define BIG 0.5\n' + FRAG), deep: mat(VERT_D, 'void main() { gl_FragColor = vec4(1.0); }'), veil: mat(VERT_S, FRAG_S, veil), fx: mat(VERT_F, FRAG_F, { ...veil, side: THREE.DoubleSide }), copy: document.createElement('canvas'), pool: [], frame: 0, fxN: 0, size: [1, 1] };
     g.ctx = g.copy.getContext('2d'); g.scene.matrixWorldAutoUpdate = false; g.fxMesh = new THREE.Mesh(new THREE.BufferGeometry(), g.fx); g.fxMesh.frustumCulled = false; g.fxMesh.renderOrder = 3; g.scene.add(g.fxMesh); return g;
   }
-  // Give the shared canvas back at the size it was found and free the shadow map. Meshes stay; keep() drops those.
-  function release() { if (!gpu) return; const g = gpu; gpu = null; g.rt.depthTexture.dispose(); g.rt.dispose(); g.fxMesh.geometry.dispose(); for (const m of [g.lit, g.far, g.deep, g.veil, g.fx]) m.dispose(); g.copy.width = g.copy.height = 0; g.r.setSize(...g.was, false); }
-  function keep(ids) { for (const k in cache) if (!ids.includes(k.replace('+', '')) && !FITTINGS[k.replace('+', '')]) { cache[k].geo.dispose(); cache[k].bubble.dispose(); delete cache[k]; } for (const k in jobs) delete jobs[k]; }
-
+  // Frees the shadow map and the shared canvas; whoever draws next makes it as large as it needs. Meshes stay; keep() drops those.
+  function release() { if (!gpu) return; const g = gpu; gpu = null; if (g.life === CharRig.revived()) { g.rt.depthTexture.dispose(); g.rt.dispose(); g.fxMesh.geometry.dispose(); for (const m of [g.lit, g.far, g.deep, g.veil, g.fx]) m.dispose(); } g.copy.width = g.copy.height = 0; g.r.setSize(64, 64, false); }
+  function keep(ids) { hulls.drop(id => !ids.includes(id) && !FITTINGS[id]); }
   // Free the close-up meshes, all but those of ids. Flight detail stays.
-  function trim(ids) { for (const k in cache) if (k.endsWith('+') && !ids.includes(k.slice(0, -1))) { cache[k].geo.dispose(); cache[k].bubble.dispose(); delete cache[k]; } for (const k in jobs) if (k.endsWith('+') && !ids.includes(k.slice(0, -1))) delete jobs[k]; }
+  function trim(ids) { hulls.drop((id, close) => close && !ids.includes(id)); }
 
   function geometry(d) {
     const A = (a, n, q) => new THREE.BufferAttribute(a, n, q), geo = new THREE.BufferGeometry(), bubble = new THREE.BufferGeometry();
     geo.setAttribute('position', A(d.pos, 3)); geo.setAttribute('normal', A(d.nrm, 3, true)); geo.setAttribute('aCol', A(d.col, 4, true)); geo.setAttribute('aMat', A(d.mat, 4, true)); geo.setAttribute('aCell', A(d.cell, 4)); geo.setAttribute('aLit', A(d.lit, 4, true)); geo.setIndex(A(d.idx, 1));
     bubble.setAttribute('position', A(d.shield.pos, 3)); bubble.setAttribute('normal', A(d.shield.nrm, 3)); bubble.setIndex(A(d.shield.idx, 1));
-    const bytes = [d.pos, d.nrm, d.col, d.mat, d.cell, d.lit, d.idx, d.shield.pos, d.shield.nrm, d.shield.idx].reduce((s, a) => s + a.byteLength, 0); return { geo, bubble, bytes, tris: d.idx.length / 3, verts: d.pos.length / 3, ball: d.ball, lo: d.lo, hi: d.hi, jets: d.jets, muz: d.muz, hurt: d.hurt, sore: Float32Array.from({ length: 15 }, (_, i) => (d.hurt[i / 3 | 0] || [9, 9, 9])[i % 3]) };
+    const bytes = [d.pos, d.nrm, d.col, d.mat, d.cell, d.lit, d.idx, d.shield.pos, d.shield.nrm, d.shield.idx].reduce((s, a) => s + a.byteLength, 0); return { geo, bubble, bytes, life: CharRig.revived(), data: d, tris: d.idx.length / 3, verts: d.pos.length / 3, ball: d.ball, lo: d.lo, hi: d.hi, jets: d.jets, muz: d.muz, hurt: d.hurt, sore: Float32Array.from({ length: 15 }, (_, i) => (d.hurt[i / 3 | 0] || [9, 9, 9])[i % 3]) };
   }
-  function step(id, close, until) { const k = key(id, close); while (!cache[k]) { const j = jobs[k] || (jobs[k] = make(model(id), close)), r = j.next(); if (r.done) { cache[k] = geometry(r.value); delete jobs[k]; } else if (performance.now() > until) return false; } return true; }
-  const prepare = (id, close = false) => { step(id, close, Infinity); return cache[key(id, close)]; }, ready = (id, close = false) => !!cache[key(id, close)];
-  function prepareStep(ids, ms = 4, close = false) { const end = performance.now() + ms; let left = 0; for (const id of ids) if (performance.now() > end ? !ready(id, close) : !step(id, close, end)) left++; return left; }
+  // A set of meshes, built a few ms at a time and kept until dropped. find(id) gives the definition; finish(id, d), if there
+  // is one, is a generator that adds to the arrays of a new mesh. Ships and stations have a store each.
+  function store(find, finish) {
+    const cache = new Map(), jobs = new Map(), key = (id, close) => close ? id + '+' : id;
+    function* job(id, close) { const d = yield* make(find(id), close); if (finish) yield* finish(id, d); return d; }
+    function get(id, close) { const k = key(id, close); let q = cache.get(k); if (q && q.life !== CharRig.revived()) cache.set(k, q = geometry(q.data)); return q; }   // the arrays outlive a lost context, their GPU copies do not
+    function step(id, close, until) { const k = key(id, close); while (!cache.has(k)) { let j = jobs.get(k); if (!j) jobs.set(k, j = job(id, close)); const r = j.next(); if (r.done) { cache.set(k, geometry(r.value)); jobs.delete(k); } else if (performance.now() > until) return false; } return true; }
+    return {
+      ready: (id, close = false) => cache.has(key(id, close)),
+      prepare(id, close = false) { step(id, close, Infinity); return get(id, close); },
+      // Until it returns 0: how many of ids are still to be built.
+      prepareStep(ids, ms = 4, close = false) { const end = performance.now() + ms; let left = 0; for (const id of ids) if (performance.now() > end ? !cache.has(key(id, close)) : !step(id, close, end)) left++; return left; },
+      drop(which) { for (const m of [cache, jobs]) for (const [k, q] of m) if (which(k.replace('+', ''), k.endsWith('+'))) { m.delete(k); if (m === cache && q.life === CharRig.revived()) { q.geo.dispose(); q.bubble.dispose(); } } },
+      bytes() { let n = 0; for (const q of cache.values()) n += q.bytes; return n; },
+      sculpt(id, close = false) { const j = job(id, close); for (;;) { const r = j.next(); if (r.done) return r.value; } },   // typed arrays; runs without a DOM
+    };
+  }
+  const hulls = store(model), { prepare, prepareStep, ready, sculpt } = hulls;
 
   // ── a ship in flight ────────────────────────────────────────────────────
   const FLASH = { laser: 0.16, cannon: 0.34, missile: 0.55 }, GRAB = 0.24, REEL = 0.38; let born = 0;   // GRAB, REEL: seconds the grapple flies out and back
@@ -1216,6 +1232,7 @@ const ShipRig = (() => {
     effects: true,     // smoke and glow; flames, muzzle flashes and shields always draw
     far: [20, 46],     // px of frame width: below the second a ship starts to be lit up against the dark, at the first it is so in full
     pixels: 2.4e6,     // most device pixels one frame of ships may take, at 36 bytes each on the GPU: more, and all draw coarser
+    places: { pixels: 1.8e6, every: 1 / 20, busy: 1 / 30 },   // stations and outposts: most device px of one picture; seconds between two of them, at rest and while something flashes
   };
   const FLATEYE = norm([0, -SHEAR, 1]), cellPool = [], cells = [], crew = [], taller = (a, b) => b.h - a.h; let cx0 = 0, cx1 = 0, cy0 = 0, cy1 = 0;
   const grow = (x, y, r) => { if (x - r < cx0) cx0 = x - r; if (x + r > cx1) cx1 = x + r; if (y - r < cy0) cy0 = y - r; if (y + r > cy1) cy1 = y + r; };
@@ -1233,7 +1250,7 @@ const ShipRig = (() => {
       cells.length = fxN = 0; let area = 0, wide = 1; for (let i = 0; i < crew.length; i++) { const q = measure(cellPool[i] || (cellPool[i] = { fits: [], lo: [0, 0, 0], hi: [0, 0, 0], ball: [0, 0, 0, 1] }), crew[i], scale); cells.push(q); area += q.w * q.h; wide = max(wide, q.w); } cells.sort(taller);
       wide = max(ceil(sqrt(area) * 1.12), wide); let x = 0, y = 0, row = 0; W = H = 1; for (const q of cells) { if (x + q.w > wide && x > 0) { x = 0; y += row; row = 0; } q.x = x; q.y = y; x += q.w; row = max(row, q.h); W = max(W, x); H = max(H, y + row); } if (max(W, H) <= 4096) break; scale *= 0.8;
     }
-    const cv = g.canvas; if (cv.width < W || cv.height < H) g.r.setSize(max(cv.width, W + 63 & ~63), max(cv.height, H + 63 & ~63), false); if (g.copy.width < W || g.copy.height < H) { g.copy.width = cv.width; g.copy.height = cv.height; }
+    const cv = g.canvas; if (cv.width < W || cv.height < H) g.r.setSize(max(cv.width, W + 63 & ~63), max(cv.height, H + 63 & ~63), false); if (g.copy.width < W || g.copy.height < H) { g.copy.width = max(g.copy.width, W + 63 & ~63); g.copy.height = max(g.copy.height, H + 63 & ~63); }
     // sz: side of one shadow square as a part of the map, no finer than the ships are drawn
     const n = max(1, ceil(sqrt(cells.length))); let most = 96; for (const q of cells) most = max(most, 2.8 * q.S); const sz = min(1 / n, 0.5, most / SHADOW); g.u.uAtlas.value[0] = W; g.u.uAtlas.value[1] = H;
     for (let i = 0; i < cells.length; i++) {
@@ -1246,8 +1263,9 @@ const ShipRig = (() => {
     for (let i = 0; i < cells.length; i++) g.pool[i].bubble.visible = cells[i].c.shield > 0.01; g.fxMesh.visible = fx; g.scene.overrideMaterial = null; r.setRenderTarget(null); r.setScissorTest(false); r.setViewport(0, 0, cv.width, cv.height); r.clear(); r.setViewport(0, cv.height - H, W, H); r.render(g.scene, g.cam);
     if (!CharRig.available()) return false; g.ctx.clearRect(0, 0, W + 2, H + 2); g.ctx.drawImage(cv, 0, 0, W, H, 0, 0, W, H); g.frame++; for (const q of cells) q.c.frame = g.frame; g.size[0] = W; g.size[1] = H; return true;
   }
-  const memory = () => { const g = gpu; let mesh = 0; for (const k in cache) mesh += cache[k].bytes; return { mesh, shadow: g ? SHADOW * SHADOW * 3 : 0, canvas: g ? g.canvas.width * g.canvas.height * 4 * 9 : 0, copy: g ? g.copy.width * g.copy.height * 4 : 0, atlas: g ? g.size : null }; };   // canvas: 4x colour and depth, plus the resolved picture
-  const sculpt = (id, close = false) => { const j = make(model(id), close); for (;;) { const r = j.next(); if (r.done) return r.value; } };   // typed arrays; runs without a DOM
-  return { available, create: (id, o) => new Ship(id, o), prepare, prepareStep, ready, keep, trim, render, release, aura, sculpt, memory, fitting, DETAIL, SHIPS, FAMILIES, FITTINGS };
+  const memory = () => { const g = gpu; return { mesh: hulls.bytes(), shadow: g ? SHADOW * SHADOW * 3 : 0, canvas: g ? g.canvas.width * g.canvas.height * 4 * 9 : 0, copy: g ? g.copy.width * g.copy.height * 4 : 0, atlas: g ? g.size : null }; };   // canvas: 4x colour and depth, plus the resolved picture
+  // What station_rig.js shares with the ships: view and light, shaders, mesh store, and the flat pictures of light and smoke.
+  const shared = { SHEAR, KEY, LU, LV, VERT, VERT_D, FRAG, VERT_S, FRAG_S, VERT_F, FRAG_F, store, flushEffects, to, spot, beam, FX, begin(k, S) { fxN = 0; eyeK = k; eyeS = S; }, count: () => fxN };
+  return { available, create: (id, o) => new Ship(id, o), prepare, prepareStep, ready, keep, trim, render, release, aura, sculpt, memory, fitting, shared, DETAIL, SHIPS, FAMILIES, FITTINGS };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ShipRig;

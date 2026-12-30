@@ -219,20 +219,23 @@ Object.assign(GAME, {
 
   // ---- drawing (world sprite via the pitched S(); called from the depth-sorted pass) ----
   drawEnemyBase(g, b, pt, z) {
-    const s = this.state, P = CONFIG.pitch;
+    const s = this.state, P = CONFIG.pitch, model = PLACES.draw(g, b, pt.x, pt.y);
     if (b.destroyed) {   // burnt-out wreck: dim, no ring, no bar
+      if (model) return;
       g.globalAlpha = 0.35;
       SPRITES.draw(g, "enemy_base", pt.x, pt.y, b.r * 2.4 / 200 * z, 0.4);
       g.globalAlpha = 1;
       return;
     }
     const fcol = (ForgeFaction.FACTIONS[b.faction] || {}).color || "#ff5060";
-    g.strokeStyle = hexA(fcol, Math.min(0.8, 0.35 + Math.sin(s.t * 2.5) * 0.15));
-    g.lineWidth = Math.max(1, 2.5 * z);
-    if (g.setLineDash) g.setLineDash([8 * z, 6 * z]);
-    g.beginPath(); g.ellipse(pt.x, pt.y, b.r * 1.7 * z, b.r * 1.7 * z * P, 0, 0, TAU); g.stroke();
-    if (g.setLineDash) g.setLineDash([]);
-    SPRITES.draw(g, "enemy_base", pt.x, pt.y, b.r * 2.4 / 200 * z, s.t * 0.05);
+    if (!model || b.r * 2.4 * z < PLACES.LAMPS) {   // whose it is; close up the model's lamps say so
+      g.strokeStyle = hexA(fcol, Math.min(0.8, 0.35 + Math.sin(s.t * 2.5) * 0.15));
+      g.lineWidth = Math.max(1, 2.5 * z);
+      if (g.setLineDash) g.setLineDash([8 * z, 6 * z]);
+      g.beginPath(); g.ellipse(pt.x, pt.y, b.r * 1.7 * z, b.r * 1.7 * z * P, 0, 0, TAU); g.stroke();
+      if (g.setLineDash) g.setLineDash([]);
+    }
+    if (!model) SPRITES.draw(g, "enemy_base", pt.x, pt.y, b.r * 2.4 / 200 * z, s.t * 0.05);
     if (ForgeCombat.getLock().targetId === b.id)
       this.drawSelectRing(g, pt, (b.r + 10) * z, "#ff8a3c", z);
     if (z > 0.35) {   // HP bar + tag, visible when zoomed in
