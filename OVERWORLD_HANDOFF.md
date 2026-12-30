@@ -30,7 +30,7 @@ Land → walk (tap-to-path with BFS, drag-joystick, WASD) → contextual taps, w
 hand deciding what a bed gets: Hoe digs, Seeds plants the selected native seed, Can waters (refills at wells /
 water, not lava or coolant), Hand only harvests; chop/mine/pick nodes (multi-hit, regrow after N days); talk (friendship
 points, gifts, chained quests with locks); trade (Buy and Sell tabs, native seeds, 2× for foreign
-crops/meals straight from the ship's hold, trader ♥ discounts); orders at the Town Hall; tool levels and the sprinkler at the forge; craft at the single bench by the farmhouse
+crops/meals straight from the ship's hold, trader ♥ discounts); orders at the Town Hall; tool levels and the sprinkler at the forge; barn animals fed with native crops; craft at the single bench by the farmhouse
 (planks/bricks/jam/fertilizer + a stew and a preserve per world; meals = day speed buff;
 fertilizer auto-applies on the next planting); sleep in the farmhouse (new day, autosave);
 journal (tap the credits pill: quests / friends / stats); tap the ship to load its hold and launch (autosave,
@@ -62,7 +62,7 @@ surface memory freed).
   `LIKES` (gift taste per slot), `SLOTS`.
 - Save: `s.overworld[key]` = {v, day, time, tilled[], crops{idx:{sp,prog,wet}}, gone{},
   hits{}, quests{}, inv{}, can, weather, sprinklers{}, orders[], friend{}, talked{}, gifted{}, stats{},
-  chat{}, flags{}, events[], plots{}, mw, mh, ox, oy}. `ensureSave` MIGRATES (fills/coerces), never wipes. Whitelisted in
+  chat{}, flags{}, events[], plots{}, barn[], mw, mh, ox, oy}. `ensureSave` MIGRATES (fills/coerces), never wipes. Whitelisted in
   `save.js`. Node ids are `n_<tx>_<ty>` so layout edits don't orphan felled nodes.
 
 - **Ship's hold**: `s.planetCargo` {good: n}, shared by all worlds, `CARGO` (40) items. `sv.inv` is the bag and
@@ -322,6 +322,21 @@ Footfall dust and sound follow the model's own feet while it draws, `STRIDE` oth
 the vertex buffers on launch, landing and entering or leaving an interior; sculpted meshes stay in memory
 (about 0.1 s each to rebuild), and so does the small WebGL canvas, which `char_rig.js` cannot release.
 
+## Barn animals
+
+`ANIMALS[world]`: species, product (`good`), dish, names, bubble height. `sv.barn` = up to `STALLS` of `{name, fed, due, ready, love}`,
+empty in older saves. `feed` takes the cheapest native crop from bag then hold; `milk(sv)`, on a new day and on load, turns
+a past day's feed into `ready`. An unfed day costs that product only. Hearts count days fed and change nothing else.
+Buying: Guild Buy tab or an empty stall (`buyAnimal`). Product = dearest native crop + 6◈ (selfTest holds it there);
+`dish_<world>` cooks it; the hall asks for either only while the barn has animals.
+
+- **Pen** (`addPen`): placed last in `buildWorld`, no random numbers: the nearest open ground to the barn (6x3 tiles, or 4x3 where that
+  would be far off), only if nothing that could be reached is cut off. `e.pen` marks its parts; `PLACED` skips them.
+  The entity `pen` is the trough and makes the whole inside solid.
+- **Animals** (`w.animals`, kind `animal`): `tickAnimal` roams inside `pen.box` and never steps closer than `pen.gap`.
+  `poseAnimal` / `drawFigure` / the shared `CharRig.render` draw them with `animal_rig.js`; without WebGL an emoji stands in. `AnimalRig.prepare`
+  runs behind the landing fade. Tapping an animal opens the barn list from in front of the gate.
+
 ## Building models
 
 `e.model` names a `bldg_rig.js` building; so far farmhouse, barn and well of the Mira farm (`buildWorld`); landmarks (`e.lm`) use the same path through `LandmarkRig.picture`. They stand
@@ -355,7 +370,7 @@ light. Chimney smoke comes from `pic.smoke`. `unloadWorld` frees the pictures. T
 - A few generated ground textures carry a faint baked seam line (cinder/selene road);
   regenerate the tile or scrub the column (replace an outlier row/column by its
   neighbours' average).
-- Ideas queued: animals around the barn, surface music loop, festivals on a day cadence,
+- Ideas queued: surface music loop, festivals on a day cadence,
   interiors.
 
 ## Memory pointer

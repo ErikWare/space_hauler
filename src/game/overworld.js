@@ -109,6 +109,18 @@ const OVERWORLD = (() => {
     power_core: { name: 'Power Core', sell: 0, em: '🔋' },   // quest item, not for sale
     sprinkler: { name: 'Sprinkler', sell: 0, em: '💦' },     // set on a bed, not for sale
   };
+  // Barn animals, one species a world, drawn by animal_rig.js. top: px from feet to the bubble; lamp: px its own light reaches at night. One native crop a day gives one product the next morning.
+  // The product sells for a little more than the dearest native crop, so feeding always beats selling the feed (selfTest "barn").
+  const STALLS = 4, ANIMAL_PRICE = 300;
+  const ANIMALS = {
+    mira:   { name: 'Cloudcow',    top: 72, em: '🐄', good: 'milk',   gives: ['Milk', '🥛'],            dish: ['Milk Pudding', '🍮'],  names: ['Clover', 'Biscuit', 'Moss', 'Butter'] },
+    cinder: { name: 'Embertusk',   top: 66, em: '🦏', good: 'salt',   gives: ['Ember Salt', '🧂'],      dish: ['Salt-baked Roast', '🍖'], names: ['Cobble', 'Soot', 'Flint', 'Toast'] },
+    sorn:   { name: 'Dunestrider', top: 90, em: '🐪', good: 'butter', gives: ['Dune Butter', '🧈'],     dish: ['Butter Flatbread', '🫓'], names: ['Saffron', 'Date', 'Amber', 'Drift'] },
+    dusk:   { name: 'Lanternhorn', top: 88, lamp: 46, em: '🦌', good: 'cheese', gives: ['Night Cheese', '🧀'],    dish: ['Cheese Pie', '🥧'],    names: ['Wick', 'Frost', 'Tallow', 'Hush'] },
+    vesper: { name: 'Bloomtail',   top: 68, em: '🦎', good: 'nectar', gives: ['Petal Nectar', '🍯'],    dish: ['Nectar Cake', '🍰'],   names: ['Fern', 'Petal', 'Willow', 'Dew'] },
+    selene: { name: 'Moonlop',     top: 82, em: '🐇', good: 'cream',  gives: ['Moon Cream', '🍦'],      dish: ['Moon Trifle', '🍨'],   names: ['Puff', 'Comet', 'Nib', 'Halo'] },
+  };
+  for (const k of Object.keys(ANIMALS)) { const A = ANIMALS[k]; GOODS[A.good] = { name: A.gives[0], em: A.gives[1], sell: Math.max(...WORLD_DEFS[k].crops.map(c => SEEDS[c].sell)) + 6, home: k }; }
   // what each roster slot likes as a gift (crop indexes refer to the world's native crops)
   const LIKES = ['crop0', 'stone', 'crop1', 'wood', 'berry', 'crop2', 'wood', 'berry', 'stone'];
   const LUCK = 0.3;   // chance of one crop more
@@ -168,7 +180,7 @@ const OVERWORLD = (() => {
     const pool = [];
     for (const g of ['wood', 'stone', 'berry']) pool.push({ w: 5, k: g, n: [2, 4] });
     for (const c of D.crops) { pool.push({ w: 4, k: c, n: [1, 3] }); pool.push({ w: 3, seed: c, n: [2, 3] }); }
-    for (const r of RECIPES) if (!r.home) pool.push({ w: 2, k: r.id, n: [1, 2] }); else if (r.home === key) pool.push({ w: 1, k: r.id, n: [1, 1] });
+    for (const r of RECIPES) if (!r.home) pool.push({ w: 2, k: r.id, n: [1, 2] }); else if (r.home === key && r.id !== 'dish_' + key) pool.push({ w: 1, k: r.id, n: [1, 1] });
     return pool;
   }
   function rollLoot(world, s, def) {
@@ -356,10 +368,12 @@ const OVERWORLD = (() => {
     { id: 'jam', name: 'Berry Jam', em: '🫙', need: { berry: 3 }, sell: 20 },
     { id: 'fertilizer', name: 'Fertilizer', em: '🧪', need: { berry: 1, wood: 1 }, sell: 8, use: 'fert' },
   ];
+  const feedOf = (key) => WORLD_DEFS[key].crops.slice().sort((a, b) => SEEDS[a].sell - SEEDS[b].sell);   // what the animals eat, cheapest first
   for (const wk of Object.keys(WORLD_DEFS)) {
     const c = WORLD_DEFS[wk].crops, nm = WORLD_DEFS[wk].name;
     RECIPES.push({ id: 'stew_' + wk, name: nm + ' Stew', em: '🍲', need: { [c[0]]: 2, [c[1]]: 1 }, sell: Math.round((2 * SEEDS[c[0]].sell + SEEDS[c[1]].sell) * 1.6), home: wk, use: 'meal' });
     RECIPES.push({ id: 'preserve_' + wk, name: SEEDS[c[2]].name + ' Preserve', em: '🫙', need: { [c[2]]: 2, berry: 1 }, sell: Math.round((2 * SEEDS[c[2]].sell + 4) * 1.7), home: wk });
+    const A = ANIMALS[wk]; RECIPES.push({ id: 'dish_' + wk, name: A.dish[0], em: A.dish[1], need: { [A.good]: 1, [feedOf(wk)[0]]: 1 }, sell: Math.round((GOODS[A.good].sell + SEEDS[feedOf(wk)[0]].sell) * 1.6), home: wk, use: 'meal' });
   }
   for (const r of RECIPES) GOODS[r.id] = { name: r.name, em: r.em, sell: r.sell, home: r.home, use: r.use };
   const many = (n, k) => { const q = GD(k).name; return n + ' ' + (n === 1 || !SEEDS[k] || /(Grain|Corn|Fruit)$/.test(q) ? q : /y$/.test(q) ? q.slice(0, -1) + 'ies' : q + (/o$/.test(q) ? 'es' : 's')); };
@@ -434,6 +448,8 @@ const OVERWORLD = (() => {
     sv.day = Math.max(1, sv.day | 0); if (sv.time >= DAY_END - 0.05) { sv.day++; sv.time = DAY_START; } else if (sv.time < DAY_START) sv.time = DAY_START; sv.can = clamp(sv.can | 0, 0, canMax(s));
     if (!['clear', 'rain', 'ash', 'sand', 'motes'].includes(sv.weather)) sv.weather = 'clear';
     if (sv.orders) sv.orders = Array.isArray(sv.orders) ? sv.orders.filter(o => isObj(o) && ORDERS.includes(o.kind) && sellable(o.k) && o.n > 0 && o.pay > 0 && Number.isInteger(o.until)) : [];
+    sv.barn = Array.isArray(sv.barn) ? sv.barn.filter(isObj).slice(0, STALLS).map(a => ({ name: String(a.name || ANIMALS[key].name), fed: clamp(a.fed | 0, 0, sv.day), due: a.due ? 1 : 0, ready: Math.max(0, a.ready | 0), love: Math.max(0, a.love | 0) })) : [];
+    milk(sv);
     sv.v = SAVE_V;
     return sv;
   }
@@ -551,7 +567,7 @@ const OVERWORLD = (() => {
 
     // ── farmstead ─────────────────────────────────────────────────────────
     const house = bldg('farmhouse', 'town_house', fx + 10, fy + 4, 3, 2, 2.6, 'Your House', 'bed');
-    const barn = bldg('barn', 'barn', fx + 15, fy + 3, 3, 2, 3.2, 'Barn', null), well = prop(WAY('well'), fx + 7, fy - 2, 78, 'Well', 'well', { solid: true });
+    const barn = bldg('barn', 'barn', fx + 15, fy + 3, 3, 2, 3.2, 'Barn', 'barn'), well = prop(WAY('well'), fx + 7, fy - 2, 78, 'Well', 'well', { solid: true });
     if (key === 'mira') { house.model = 'mira_house_1'; barn.model = 'mira_barn'; well.model = 'mira_well'; }   // drawn by bldg_rig.js, on the same tiles
     prop(WAY('craftbench'), fx + 12, fy + 5, 44, 'Craft Bench', 'bldg', { solid: true, use: 'craft', w: T * 1.4, fw: 1, fh: 1 });
     prop(SCAT('scarecrow'), fx - 1, fy + 1, 70, null, 'prop', { solid: true });
@@ -777,7 +793,7 @@ const OVERWORLD = (() => {
       sv.crops[idx(fx + 2, fy + 1)] = { sp: D.crops[1], prog: 2, wet: 0 };
       sv.crops[idx(fx + 3, fy + 1)] = { sp: D.crops[2], prog: 9, wet: 0 };
     }
-    rebuildSolid(world);
+    rebuildSolid(world); addPen(world);
     // every waypoint and spawn must be walkable: nudge to the nearest open tile
     const nearestOpen = (tx, ty) => { for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (walkable(world, tx + dx, ty + dy)) return [tx + dx, ty + dy]; return [tx, ty]; };
     for (const n of npcs) { n.def.spots = n.def.spots.map(sp => nearestOpen(sp[0], sp[1])); const s0 = n.def.spots[0]; n.x = (s0[0] + 0.5) * T; n.y = (s0[1] + 0.9) * T; }
@@ -943,7 +959,7 @@ const OVERWORLD = (() => {
     sv.weather = (sv.weather === 'clear' && Math.random() < WD.p) ? WD.kind : 'clear';
     if (sv.weather === 'rain') for (const k of Object.keys(sv.crops)) sv.crops[k].wet = 1;
     for (const i of Object.keys(sv.sprinklers)) for (const j of around(+i, sv.mw)) if (sv.crops[j]) sv.crops[j].wet = 1;
-    if (sv.orders) fillOrders(world);
+    milk(sv); if (sv.orders) fillOrders(world);
     const news = tickEvents(world), due = (sv.orders || []).filter(o => o.until === sv.day).map(o => many(o.n, o.k)).join(', ');
     if (sv.flags.mayor) { const levy = 15 * farmsOwned(world) + 20; s_credits(world, levy); sv.stats.levy = (sv.stats.levy | 0) + levy; }
     rebuildSolid(world);
@@ -1001,6 +1017,90 @@ const OVERWORLD = (() => {
         push({ id: 'pf_' + (x + 1) + '_' + y, kind: 'prop', key: W_(skip || n++ % 2 ? 'fence_h_b' : 'fence_h'), x: (x + 1) * T, y: (y + 0.95) * T, h: 0, w: T * 2 + 6, tx: x + 1, ty: y, fw: 2, solid: true }); } }
     for (const [x, side] of [[x0 - 1, 'w'], [x1 + 1, 'e']]) { if (open.indexOf(side) >= 0) continue;
       for (let y = y0; y <= y1; y++) { if (!ok(x, y) || (skip && skip(x, y))) continue; push({ id: 'pf_' + x + '_' + y, kind: 'fencev', key: W_('fence_v'), post: W_('fence_post'), x: (x + 0.5) * T, y: (y + 0.95) * T, tx: x, ty: y, solid: true }); } }
+  }
+  // ── the barn and its animals ─────────────────────────────────────────────
+  // sv.barn: up to STALLS of { name, fed: last day fed, due: that feed has not paid yet, ready: products waiting, love: days fed }.
+  // An unfed day gives no product and nothing worse. milk() turns the feed of a day gone by into a product.
+  function milk(sv) { for (const a of sv.barn) if (a.due && a.fed < sv.day) { a.due = 0; a.ready++; } }
+  // The pen goes on to a finished map: the open grass nearest the barn that holds nothing, where neither a building nor the
+  // barn itself hides it, and only if every place that could be walked to still can be. Nothing makes way for it but loose tufts.
+  const PENS = [[6, 3], [4, 3]];   // tiles inside the fence; the small one where the big one would end up far away
+  function addPen(world) {
+    const [fx, fy] = world.farm, full = new Set(), bx = fx + 15, by = fy + 4, spots = [];
+    for (const e of world.E) if (e.tx != null) footprint(e, i => full.add(i));
+    const free = (x, y) => inMap(x, y) && !full.has(idx(x, y)) && !world.reserved[idx(x, y)] && !world.farmable[idx(x, y)] && GFAM[world.ground[idx(x, y)]] === 0 && !world.plots.some(q => x >= q.r[0] - 2 && x <= q.r[2] + 2 && y >= q.r[1] - 2 && y <= q.r[3] + 2);
+    const hides = world.E.filter(e => e.kind === 'bldg' || e.node === 'tree');
+    const walk = () => { const seen = new Uint8Array(MW * MH), q = [idx(bx, by)]; seen[q[0]] = 1; for (const i of q) for (const j of [i + 1, i - 1, i + MW, i - MW]) if (!seen[j] && !world.solid[j]) { seen[j] = 1; q.push(j); } return seen; };
+    for (const [pw, ph] of PENS) for (let y0 = by - 14; y0 < by + 16; y0++) for (let x0 = bx - 20; x0 < bx + 16; x0++) {
+      const x1 = x0 + pw - 1, y1 = y0 + ph - 1; let ok = true;
+      for (let y = y0 - 1; y <= y1 + 1 && ok; y++) for (let x = x0 - 1; x <= x1 + 1 && ok; x++) ok = free(x, y);
+      if (!ok) continue;
+      let cost = Math.abs(x0 + pw / 2 - bx - 0.5) * 1.5 + Math.abs(y0 + ph / 2 - by) + (6 - pw) * 2;
+      for (const e of hides) if (e.tx + (e.fw || 1) / 2 >= x0 && e.tx - (e.fw || 1) / 2 <= x1 + 1 && e.ty > y1 && e.ty - (e.kind === 'bldg' ? 5 : 3) <= y1) cost += e.kind === 'bldg' ? 40 : 2;
+      spots.push([cost, x0, y0, pw, ph]);
+    }
+    spots.sort((a, b) => a[0] - b[0]);
+    const was = walk();
+    for (const [, x0, y0, pw, ph] of spots) {
+      const x1 = x0 + pw - 1, y1 = y0 + ph - 1, gx = x0 + pw - 3, fence = (x, y) => x >= x0 - 1 && x <= x1 + 1 && y >= y0 - 1 && y <= y1 + 1;
+      for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) world.solid[idx(x, y)] = 1;
+      const now = walk(); if (!now[idx(gx, y1 + 2)] || was.some((v, i) => v && !now[i] && !fence(i % MW, (i / MW) | 0))) { rebuildSolid(world); continue; }
+      const n = world.E.length, W_ = v => 'way_' + world.def.set + '_' + v, push = e => { world.E.push(e); world.byId[e.id] = e; }, side = { kind: 'prop', x: gx * T, tx: gx, fw: 2, solid: true };
+      addFence(world, [x0, y0, x1, y1], '');   // leaves a gap in the middle of both long sides
+      push(Object.assign({ id: 'pf_' + gx + '_' + (y0 - 1), key: W_('fence_h'), y: (y0 - 0.05) * T, h: 0, w: T * 2 + 6, ty: y0 - 1 }, side));
+      push(Object.assign({ id: 'pen_gate', key: W_('gate'), y: (y1 + 1.95) * T, h: 54, ty: y1 + 1 }, side));
+      push({ id: 'pen', kind: 'prop', key: 'scat_' + world.def.set + (world.key === 'mira' ? '_critter' : '_trough'), x: (x0 + 1) * T, y: (y0 + 0.72) * T, h: 30, tx: x0, ty: y1, left: 0, fw: pw, fh: ph, solid: true });   // the trough (Mira's scatter pictures are filed under each other's names: its trough shows sunflowers, its critter a hay bale); its tiles are the whole inside, so nobody walks in
+      for (const e of world.E.slice(n)) { e.pen = true; if (e.kind === 'fencev') e.x += e.tx < x0 ? T / 2 : -T / 2; }   // the sides meet the ends of the rails
+      for (let i = world.E.length - 1; i >= 0; i--) if (world.E[i].kind === 'deco' && !world.E[i].solid && fence(Math.floor(world.E[i].x / T), Math.floor(world.E[i].y / T))) world.E.splice(i, 1);
+      for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) world.reserved[idx(x, y)] = 1;
+      world.pen = { gap: pw > 4 ? 76 : 62, r: [x0, y0, x1, y1], box: [x0 * T + 42, y0 * T + 66, (x1 + 1) * T - 42, (y1 + 1) * T - 8] };
+      break;
+    }
+    rebuildSolid(world); world.animals = []; settle(world);
+  }
+  // Distance between two animals; depth counts 1.7 times. They keep pen.gap apart.
+  const apart = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.7);
+  // Everyone in the barn stands in the pen; the first takes a corner, a newcomer the roomiest place.
+  function settle(world) {
+    if (!world.pen) return; const [l, t, r, b] = world.pen.box;
+    for (const a of world.sv.barn.slice(world.animals.length)) {
+      let best = null, room = -1;
+      for (let k = 0; k < 28; k++) { const at = { x: l + (r - l) * (k % 7) / 6, y: t + (b - t) * ((k / 7) | 0) / 3 }, gap = Math.min(999 - k, ...world.animals.map(o => apart(o, at))); if (gap > room) { room = gap; best = at; } }
+      const n = { id: 'animal_' + world.animals.length, kind: 'animal', use: 'barn', a, name: a.name, x: best.x, y: best.y, w: 60, h: 62, heading: Math.PI / 2 + (world.animals.length % 2 ? 0.9 : -0.9), wait: 1 + Math.random() * 3, to: null, eat: true, glad: 0 };
+      world.animals.push(n); world.E.push(n); world.byId[n.id] = n;
+    }
+  }
+  function tickAnimal(n, dt) {
+    const p = w.player, [l, t, r, b] = w.pen.box; if ((n.glad -= dt) > 0) return;
+    if (n.to) {
+      const dx = n.to.x - n.x, dy = n.to.y - n.y, L = Math.hypot(dx, dy), go = Math.min(L, 26 * dt), at = { x: n.x + dx / (L || 1) * go, y: n.y + dy / (L || 1) * go };
+      if (L < 1 || w.animals.some(o => o !== n && apart(at, o) < Math.min(w.pen.gap, apart(n, o)))) { n.to = null; n.eat = Math.random() < 0.75; n.wait = L < 1 ? 4 + Math.random() * 7 : 0.6; return; }
+      n.heading = Math.atan2(dy, dx); n.x = at.x; n.y = at.y; return;
+    }
+    if (n.a.fed !== w.sv.day && Math.hypot(p.x - n.x, p.y - n.y) < T * 3.5) { n.heading = Math.atan2(p.y - n.y, p.x - n.x); return; }   // hungry: looks up at whoever comes by
+    if ((n.wait -= dt) <= 0 && nightAlpha(w.sv.time) < 0.6) n.to = { x: l + Math.random() * (r - l), y: t + Math.random() * (b - t) };
+  }
+  const poseAnimal = (n) => poseFigure(n, w.key, HERO_H, n.heading, n.glad > 0 ? 'happy' : !n.to && n.eat && n.a.fed === w.sv.day ? 'graze' : null);
+  // Crops for up to n meals, cheapest first, from the bag and then the hold: { crop: count }.
+  function ration(world, s, n) { const out = {}; for (const k of feedOf(world.key)) { const m = Math.min(n, stock(world, s, k)); if (m > 0) { out[k] = m; n -= m; } } return out; }
+  const hearts = a => '♥'.repeat(1 + (a.love >= 5) + (a.love >= 15));
+  function openBarn(world, s) {
+    const sv = world.sv, A = ANIMALS[world.key], good = A.gives[0], hungry = sv.barn.filter(a => a.fed !== sv.day), have = feedOf(world.key).filter(k => stock(world, s, k) > 0), meal = ration(world, s, hungry.length), n = Object.values(meal).reduce((x, y) => x + y, 0);
+    const rows = sv.barn.map(a => {
+      const fed = a.fed === sv.day, acts = [];
+      if (a.ready) acts.push(['collect', 'Collect', 72, GOLD]); if (!fed) acts.push(['feed', 'Feed', 58, n ? GREEN : DIM]);
+      return { a, hot: !fed, label: (fed ? '' : '⚠ ') + a.name + '  ' + hearts(a), sub: (fed ? 'fed' : 'hungry') + ' · ' + (a.ready ? (a.ready > 1 ? a.ready + ' ' : '') + good + ' ready' : fed ? good + ' tomorrow' : a.fed && a.fed === sv.day - 1 ? 'feed for ' + good + ' tomorrow' : 'no ' + good + ' today'), acts };
+    });
+    while (rows.length < STALLS) rows.push(buyRow(world, s, '(empty stall)', A.em + ' ' + A.name));
+    openDialog(world, { name: world.byId.barn.name + ' · ' + world.def.name, shop: true, rows, text: 'Feed: ' + (have.map(k => SEEDS[k].em + ' ' + SEEDS[k].name + ' ×' + stock(world, s, k)).join(' · ') || 'none. They eat ' + feedOf(world.key).map(k => SEEDS[k].name).join(', ') + '.'),
+      foot: sv.barn.length ? [['feedAll', !hungry.length ? 'All fed today' : !n ? 'Feed all: nothing to feed' : (n < hungry.length ? 'Feed ' + n + ' of ' + hungry.length : 'Feed all') + ': ' + Object.keys(meal).map((k, i, all) => meal[k] + ' ' + (all.length > 1 ? SEEDS[k].em : SEEDS[k].name)).join(', '), n ? GREEN : DIM]] : null });
+  }
+  const buyRow = (world, s, label, sub) => ({ mode: 'buyAnimal', label, sub, acts: [['buyAnimal', 'Buy ' + ANIMAL_PRICE + '◈', 82, (s.credits | 0) >= ANIMAL_PRICE && world.sv.barn.length < STALLS ? GREEN : DIM]] });
+  function feed(world, s, a) {
+    const k = Object.keys(ration(world, s, 1))[0]; if (!k || a.fed === world.sv.day) return false;
+    spend(world, s, k, 1); a.fed = world.sv.day; a.due = 1; a.love++;
+    const n = world.animals.find(q => q.a === a); if (n) { n.glad = 1.3; n.to = null; n.eat = true; n.wait = 5; floatText(n.x, n.y - 30, '♥', '#ff8fb0'); }
+    return true;
   }
   // Homestead states: 0 derelict (deed for sale), 1 owned (clear + repair), 2 repaired
   // (fenced, farmable, a house you can sleep in, a working well).
@@ -1539,6 +1639,7 @@ const OVERWORLD = (() => {
       else if (e.use === 'craft') openCraft(world, s);
       else if (e.use === 'board') openHall(world, s);
       else if (e.use === 'forge') openForge(world, s);
+      else if (e.use === 'barn') openBarn(world, s);
       else if (e.use === 'cantina') openDialog(world, { name: e.name, text: 'The stew is on and the room is warm. ' + world.def.folk[5].name + ' nods from the corner table.', choices: [['Eat (5◈)', () => { if (s.credits >= 5) { s.credits -= 5; say('Warm and full. Walk speed up for the day.', '#ffd98a'); sv.flags.fed = sv.day; } else say('Not enough credits.', '#ff9a3c'); }], ['Leave', null]] });
       else if (e.kind === 'door' && e.exit) leaveInterior(world);
       else if (e.kind === 'door') {
@@ -1563,7 +1664,7 @@ const OVERWORLD = (() => {
     for (const kind of ORDERS) {
       if (sv.orders.some(o => o.kind === kind)) continue;
       const away = one(Object.keys(WORLD_DEFS).filter(k => k !== world.key)), A = WORLD_DEFS[away];
-      const k = one((kind === 'crop' ? D.crops : kind === 'haul' ? A.crops : ['stew_' + world.key, 'preserve_' + world.key]).filter(k => !filled || k !== filled.k));
+      const k = one((kind === 'crop' ? D.crops : kind === 'haul' ? A.crops : ['stew_' + world.key, 'preserve_' + world.key, ...(sv.barn.length ? ['dish_' + world.key, ANIMALS[world.key].good] : [])]).filter(k => !filled || k !== filled.k));
       const n = kind === 'crop' ? some(4, 8) : kind === 'haul' ? some(5, 10) : some(2, 3), v = n * GD(k).sell, grow = SEEDS[k] ? SEEDS[k].days : 5;
       const pay = clamp(Math.round(v * (kind === 'haul' ? 2.8 + Math.random() * 0.2 : 1.5 + Math.random() * 0.9) / 5) * 5, Math.ceil(v * 1.5), v * 3);   // a haul beats the Guild's 2x and its best friend price
       const who = kind === 'cook' ? (D.base ? BASE.cantina[1] : 'Cantina') : kind === 'crop' && Math.random() < 0.5 ? one(A.folk).name + ', ' + A.name : one(D.folk).name;
@@ -1660,6 +1761,7 @@ const OVERWORLD = (() => {
     if (tab === 'buy') {
       const buy = (o) => rows.push(Object.assign(o, { acts: [[o.mode, 'Buy ' + o.price + '◈', 82, (s.credits | 0) >= o.price ? GREEN : DIM]] }));
       for (const k of world.def.crops) buy({ k, label: SEEDS[k].em + ' ' + SEEDS[k].name + ' seed', sub: 'have ' + (s.seedBag[k] | 0) + ' · ' + SEEDS[k].days + ' days · ' + SEEDS[k].n + ' a bed', price: Math.max(1, Math.round(SEEDS[k].cost * disc)), mode: 'buy' });
+      const A = ANIMALS[world.key]; rows.push(buyRow(world, s, A.em + ' ' + A.name, sv.barn.length + '/' + STALLS + ' stalls · 1 crop a day gives 1 ' + A.gives[0]));
     } else {
       for (const k of cargoKeys()) for (const src of ['hold', 'bag']) {
         const have = src === 'hold' ? held(s, k) : sv.inv[k] | 0, id = src + ':' + k; if (have <= 0 && !(keep && keep.has(id))) continue;   // sold out: the row stays, so the next tap cannot hit another one
@@ -1704,22 +1806,36 @@ const OVERWORLD = (() => {
     mode = mode || row.mode;
     if (mode === 'launch') { liftOff(world); return; }
     if (world.hush > world.dayT) return;   // a double tap must not deliver the order that took this one's place, or buy two levels
-    const settle = (open) => { world.hush = world.dayT + 0.6; sfx('ow_quest'); reopen(world, open); };
+    const done = (open) => { world.hush = world.dayT + 0.6; sfx('ow_quest'); reopen(world, open); };
     if (mode === 'deliver') {
       const o = row.order; if (!sv.orders.includes(o)) return no(); if (stock(world, s, o.k) < o.n) return no('You need ' + many(o.n, o.k) + '.');
       spend(world, s, o.k, o.n); s.credits = (s.credits | 0) + o.pay; sv.stats.earned = (sv.stats.earned | 0) + o.pay; sv.stats.orders = (sv.stats.orders | 0) + 1; say('Delivered ' + many(o.n, o.k) + ': +' + o.pay + '◈', '#ffd24a', 3);
-      fillOrders(world, o); settle(() => openHall(world, s, 'orders')); return;
+      fillOrders(world, o); done(() => openHall(world, s, 'orders')); return;
     }
     if (mode === 'upgrade' || mode === 'sprinkler') {
       const c = row.cost; if (row.late) return no('The smith wants to see a level 3 can first.'); if (lacks(world, s, c)) return no('You are short of ore, crystal or credits.');
       for (const k of ['ore', 'crystal']) spend(world, s, k, c[k]); s.credits -= c.credits;
       if (mode === 'sprinkler') { inv(sv, 'sprinkler', 1); say('Sprinkler bought. With the Hand, tap an empty bed to set it down.', '#9fd0ff', 4); }
       else { s.tools[row.id]++; if (row.id === 'can') sv.can = canMax(s); say('Your ' + row.id + ' is now level ' + s.tools[row.id] + '.', '#ffd24a', 3); }
-      settle(() => openForge(world, s)); return;
+      done(() => openForge(world, s)); return;
     }
     if (mode === 'mayor') {
       const el = mayorEligible(world); if (!el.rank || !el.quests || el.friends < MAYOR_FRIENDS || (s.credits | 0) < MAYOR_FEE) return no('Not yet: the list above shows what is missing.');
       s.credits -= MAYOR_FEE; sv.flags.mayor = 1; sv.stats.mayorDay = sv.day; world.dlg = null; world.card = { text: 'Mayor ' + (s.pilotName || ''), sub: 'The town voted — ' + world.def.name + ' is yours to run', t: 4 }; say('Elected! The town levy arrives every morning.', '#ffd24a', 4); sfx('ow_quest'); return;
+    }
+    if (mode === 'feed' || mode === 'feedAll') {
+      const hungry = row.a ? [row.a] : sv.barn.filter(a => a.fed !== sv.day); if (!hungry.length) return no();
+      if (!hungry.filter(a => feed(world, s, a)).length) return no('No feed. They eat ' + feedOf(world.key).map(k => SEEDS[k].name.toLowerCase()).join(', ') + '.');
+      sfx('ow_harvest'); reopen(world, () => openBarn(world, s)); return;
+    }
+    if (mode === 'collect') {
+      const g = ANIMALS[world.key].good, n = row.a.ready, e = world.animals.find(q => q.a === row.a); if (!n) return no();
+      inv(sv, g, n); row.a.ready = 0; sv.stats.collected = (sv.stats.collected | 0) + n; if (e) floatText(e.x, e.y - 30, '+' + n + ' ' + GOODS[g].name, '#ffd24a'); sfx('ow_coin'); reopen(world, () => openBarn(world, s)); return;
+    }
+    if (mode === 'buyAnimal') {
+      const A = ANIMALS[world.key], guild = !!world.dlg.tab; if (sv.barn.length >= STALLS) return no('The barn is full.'); if ((s.credits | 0) < ANIMAL_PRICE) return no('Not enough credits.');
+      const name = A.names.find(q => !sv.barn.some(a => a.name === q)) || A.name; s.credits -= ANIMAL_PRICE; sv.barn.push({ name, fed: 0, due: 0, ready: 0, love: 0 }); settle(world);
+      say(name + ' the ' + A.name + ' has moved in' + (guild ? '. Feed at the ' + world.byId.barn.name + '.' : '.'), '#ffd24a', 4); done(() => guild ? openShop(world, s, 'buy') : openBarn(world, s)); return;
     }
     if (mode === 'load' || mode === 'unload') { if (!stow(world, s, row.k, mode === 'load' ? 1 : -1)) return no(); sfx('ow_ui'); reopen(world, () => openShip(world, s)); return; }
     if (mode === 'loadCrops') { let n = 0; for (const k of Object.keys(SEEDS).sort((a, b) => SEEDS[b].sell - SEEDS[a].sell)) n += stow(world, s, k, CARGO); if (!n) return no(); sfx('ow_harvest'); reopen(world, () => openShip(world, s)); return; }   // the dearest first when room is short
@@ -1746,7 +1862,7 @@ const OVERWORLD = (() => {
     let best = null, bd = 1.05;
     for (const e of world.E) {
       if (e.kind === 'deco' || e.kind === 'player' || isGone(world, e)) continue;
-      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || e.kind === 'ring' || (e.kind === 'bldg' && e.use))) continue;
+      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || e.kind === 'ring' || e.kind === 'animal' || (e.kind === 'bldg' && e.use))) continue;
       const b = spriteBox(e);
       const nd = Math.hypot((wx - (b.x0 + b.x1) / 2) / (b.w / 2), (wy - (b.y0 + b.y1) / 2) / (b.h / 2));
       if (nd < bd) { bd = nd; best = e; }
@@ -1767,6 +1883,7 @@ const OVERWORLD = (() => {
       if (e.kind === 'ring') return { type: 'ring', ent: e, x: e.x, y: e.y, goal, range: 60 };
       if (e.kind === 'door') return { type: 'use', ent: e, x: e.x, y: e.y, goal, range: T * 2.2 };
       if (e.kind === 'well') return { type: 'refill', ent: e, x: e.x, y: e.y, goal, range: T * 1.6 };
+      if (e.kind === 'animal') return { type: 'use', ent: e, x: e.x, y: e.y, goal: { tx, ty: world.pen.r[3] + 2 }, range: T * 5 };   // from the front of the fence
       return { type: 'use', ent: e, x: e.x, y: e.y, goal, range: T * (e.kind === 'ship' ? 2.6 : 1.7) };
     }
     const tx = Math.floor(wx / T), ty = Math.floor(wy / T);
@@ -1797,7 +1914,7 @@ const OVERWORLD = (() => {
     const p = world.player; let best = null, bd = 1e9;
     for (const e of world.E) {
       if (e.kind === 'deco' || e.kind === 'player' || isGone(world, e)) continue;
-      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || e.kind === 'ring' || (e.kind === 'bldg' && e.use))) continue;
+      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || e.kind === 'ring' || e.kind === 'animal' || (e.kind === 'bldg' && e.use))) continue;
       const ax = e.kind === 'bldg' ? e.x : e.x, ay = e.kind === 'bldg' ? e.y + T : e.y;
       const d = Math.hypot(p.x - ax, p.y - ay) - (e.kind === 'ship' ? T : 0);
       if (d < bd) { bd = d; best = e; }
@@ -1974,7 +2091,7 @@ const OVERWORLD = (() => {
   // clip by hand (0..1); without it the clip runs at its own pace. weight: least blend-in.
   function poseFigure(e, look, h, heading, action, phase, weight) {
     let f = e.fig; const first = !f || f.look !== look;
-    if (first) { if (f) f.c.dispose(); else cast.push(e); f = e.fig = { look, c: CharRig.create(look, { height: h, seed: 1 + Math.floor(e.x * 7 + e.y) }), x: e.x, y: e.y, t: w.dayT }; }
+    if (first) { if (f) f.c.dispose(); else cast.push(e); f = e.fig = { look, c: (e.kind === 'animal' ? AnimalRig : CharRig).create(look, { height: h, seed: 1 + Math.floor(e.x * 7 + e.y) }), x: e.x, y: e.y, t: w.dayT }; }
     const c = f.c, dt = w.dayT - f.t; let dx = e.x - f.x, dy = e.y - f.y; f.x = e.x; f.y = e.y; f.t = w.dayT;
     const jump = first || dt > 0.5 || Math.hypot(dx, dy) > T; if (jump) dx = dy = 0;   // placed, or back from off screen
     c.setHeading(heading, jump); c.setAction(action || null);
@@ -2010,7 +2127,7 @@ const OVERWORLD = (() => {
   function surfaceJobs(world) {
     const put = (e, pic) => { e.veil = 1; e.pic = pic; }, door = world.byId.door_cave2;
     const seal = door ? [q => { const d = LandmarkRig.door(world.key, q); put(door, d && Object.assign(d, { fw: 3, fh: 1, left: 1, smoke: [] })); }, ...LandmarkRig.doorParts(world.key).map(id => q => LandmarkRig.picture(id, q))] : [];
-    return [...world.E.filter(e => e.model).map(e => q => put(e, (e.lm ? LandmarkRig : BldgRig).picture(e.model, q))), ...seal];
+    return [() => AnimalRig.prepare(world.key), ...world.E.filter(e => e.model).map(e => q => put(e, (e.lm ? LandmarkRig : BldgRig).picture(e.model, q))), ...seal];
   }
   function sculptCast() {
     if (w.models.length) {   // one building picture per tick: 20 to 110 ms each, so they come first, in the dark
@@ -2047,7 +2164,8 @@ const OVERWORLD = (() => {
   }
   function drawFigure(g, e) {
     if (!e.fig || !rigged()) return false;
-    const k = e.fig.c.height / HERO_H; drawShadow(g, e.x, e.y - 3, 18 * k, 6 * k, 0.9);
+    const k = e.fig.c.height / HERO_H, q = e.kind === 'animal' && e.fig.c.look.shadow, c = Math.abs(Math.cos(e.heading)) * HERO_H, n = Math.abs(Math.sin(e.heading)) * HERO_H;
+    if (q) drawShadow(g, e.x, e.y - 3, q[0] * n + q[1] * c, (q[0] * c + q[1] * n) * 0.5, 0.9); else drawShadow(g, e.x, e.y - 3, 18 * k, 6 * k, 0.9);
     return e.fig.c.draw(g, e.x, e.y);
   }
   // Give the GPU its buffers back; the sculpted meshes stay in memory and upload again on the next draw.
@@ -2065,13 +2183,18 @@ const OVERWORLD = (() => {
     else if (st === 1 && Object.keys(QS[def.quest].need).every(k => (sv.inv[k] | 0) >= QS[def.quest].need[k])) { glyph = '✓'; col = '#9fd36a'; }
     else if (def.gift && !sv.flags['gift_' + def.id]) glyph = '!';
     else if (e.mood > 0) { glyph = def.kid ? '♪' : '…'; col = '#e8e2c8'; }
-    if (glyph) {
-      const by = e.y - e.h - 16 + Math.sin(w.dayT * 3) * 2;
-      g.fillStyle = 'rgba(20,24,30,0.8)'; g.beginPath(); g.roundRect(e.x - 10, by - 10, 20, 20, 7); g.fill();
-      g.fillStyle = col; g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(glyph, e.x, by + 1); g.textBaseline = 'alphabetic';
-    }
+    if (glyph) bubble(g, e.x, e.y - e.h - 16, glyph, col);
   }
 
+  function bubble(g, x, y, glyph, col) {
+    y += Math.sin(w.dayT * 3) * 2; g.fillStyle = 'rgba(20,24,30,0.8)'; g.beginPath(); g.roundRect(x - 10, y - 10, 20, 20, 7); g.fill();
+    g.fillStyle = col; g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(glyph, x, y + 1); g.textBaseline = 'alphabetic';
+  }
+  function drawAnimal(g, e) {
+    const A = ANIMALS[w.key];
+    if (!drawFigure(g, e)) { drawShadow(g, e.x, e.y - 3, 22, 8, 0.9); g.fillStyle = '#fff'; g.font = '40px sans-serif'; g.textAlign = 'center'; g.fillText(A.em, e.x, e.y - 4); }   // no WebGL: there is no sprite for them
+    if (e.a.ready) bubble(g, e.x, e.y - A.top, A.gives[1], '#ffd24a'); else if (e.a.fed !== w.sv.day) bubble(g, e.x, e.y - A.top, SEEDS[feedOf(w.key)[0]].em, '#e8e2c8');   // wants
+  }
   function paintEntity(g, e, now) {
     if (e.kind === 'crop') {
       const sp = SEEDS[e.c.sp] || SEEDS.carrot, st = e.c.prog >= sp.days ? 3 : e.c.prog >= sp.days / 2 ? 2 : 1;
@@ -2089,6 +2212,7 @@ const OVERWORLD = (() => {
     let wob = 0; if (hitFx[e.id] > 0) wob = Math.sin(hitFx[e.id] * 40) * 3;
     if (e.kind === 'ship') { drawShip(g, e); return; }
     if (e.kind === 'npc') { drawNPC(g, e); return; }
+    if (e.kind === 'animal') { drawAnimal(g, e); return; }
     if (e.pic) { drawModel(g, e); return; }
     if (e.plain) { drawPlainVault(g); return; }
     if (e.kind === 'ring' || (w.vault && e.kind === 'door')) return;   // drawn with the hall
@@ -2103,6 +2227,7 @@ const OVERWORLD = (() => {
     g.restore();
   }
 
+  const MOVERS = { npc: 1, animal: 1, player: 1 };
   function draw(g, s) {
     if (!w) return;
     const W = CONFIG.W, H = CONFIG.H, sv = w.sv, p = w.player, z = cam.z;
@@ -2151,15 +2276,15 @@ const OVERWORLD = (() => {
     if (near0) { const b = spriteBox(near0); g.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.2 * Math.sin(now * 5)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(near0.x, near0.y - 2, Math.max(16, b.w * 0.42), Math.max(6, b.w * 0.14), 0, 0, Math.PI * 2); g.stroke(); }
     // pass 2: Y-sorted entities + crops + butterflies
     // statics were sorted once at build; only the movers + crops are sorted per frame, then merged
-    if (!w.staticSorted) { w.staticSorted = w.E.filter(e => e.kind !== 'npc' && e.kind !== 'player').sort((a, b) => a.y - b.y); }
+    if (!w.staticSorted) { w.staticSorted = w.E.filter(e => !MOVERS[e.kind]).sort((a, b) => a.y - b.y); }
     const dyn = [];
-    for (const e of w.E) if (e.kind === 'npc' || e.kind === 'player') { if (e.y < vy0 - 160 || e.y > vy1 + 40 || e.x < vx0 - 120 || e.x > vx1 + 120) continue; dyn.push(e); }
+    for (const e of w.E) if (MOVERS[e.kind]) { if (e.y < vy0 - 160 || e.y > vy1 + 40 || e.x < vx0 - 120 || e.x > vx1 + 120) continue; dyn.push(e); }
     for (const k in sv.crops) { const i = +k, tx = i % MW, ty = (i / MW) | 0; const cy = (ty + 0.92) * T; if (cy < vy0 || cy > vy1 + 40) continue; dyn.push({ kind: 'crop', x: (tx + 0.5) * T, y: cy, c: sv.crops[k] }); }
     if (!w.interior) for (const k in sv.sprinklers) dyn.push({ kind: 'sprinkler', x: (k % MW + 0.5) * T, y: (((k / MW) | 0) + 0.8) * T });
     for (const f of w.flies) dyn.push({ kind: 'fly', x: f.x + f.ox, y: f.y + f.oy, f });
     if (w.vault) dyn.push(...vaultPieces());
     dyn.sort((a, b) => a.y - b.y);
-    if (rigged()) CharRig.render(dyn.map(e => e.kind === 'player' ? CharRig.ready(CharRig.LOOKS.hero) && poseHero(p) : e.kind === 'npc' && CharRig.ready(e.look) && poseNPC(e)), g.getTransform().a);
+    if (rigged()) CharRig.render(dyn.map(e => e.kind === 'player' ? CharRig.ready(CharRig.LOOKS.hero) && poseHero(p) : e.kind === 'npc' && CharRig.ready(e.look) && poseNPC(e) || e.kind === 'animal' && poseAnimal(e)), g.getTransform().a);
     const list = []; let di = 0;
     for (const e of w.staticSorted) {
       const over = e.kind === 'landmark' ? 200 : 0;   // these reach far past their tiles
@@ -2208,6 +2333,7 @@ const OVERWORLD = (() => {
       for (const e of w.E) if ((e.kind === 'bldg' || e.kind === 'sign') && !e.pic && e.x > vx0 - 200 && e.x < vx1 + 200 && e.y > vy0 - 200 && e.y < vy1 + 200) {
         const r = e.kind === 'bldg' ? 90 : 50; g.drawImage(_glow, e.x - r, e.y - 30 - r, r * 2, r * 2);
       }
+      const lamp = !w.interior && ANIMALS[w.key].lamp; if (lamp) for (const n of w.animals) g.drawImage(_glow, n.x + Math.cos(n.heading) * 22 - lamp, n.y - 48 - lamp, lamp * 2, lamp * 2);
       g.globalAlpha = 1;
       g.restore();
     }
@@ -2240,10 +2366,11 @@ const OVERWORLD = (() => {
     if (e.kind === 'relic') return 'Glyph Stone · ' + (world.sv.flags['relic_' + e.id] ? 'analyzed' : 'analyze');
     if (e.kind === 'well') return e.name + ' · refill can';
     if (e.kind === 'landmark') return e.name + ' · ' + (world.sv.flags[e.id] === 2 ? 'look' : 'search');
+    if (e.kind === 'animal') return e.name + ' · ' + (e.a.ready ? ANIMALS[world.key].gives[0] + ' ready' : e.a.fed === world.sv.day ? 'fed' : 'hungry');
     if (e.use === 'craft') return 'Craft Bench · craft';
     if (e.kind === 'ship') return 'Your Ship · hold and launch';
     if (e.kind === 'sign') return e.plot ? (e.name === 'Deed' ? 'Old farm · deed' : 'Plot stakes · buy') : 'Signpost · read';
-    return e.name + ' · ' + ({ bed: 'sleep', shop: 'trade', board: 'orders', cantina: 'enter', forge: 'tools' }[e.use] || 'use');
+    return e.name + ' · ' + ({ bed: 'sleep', shop: 'trade', board: 'orders', cantina: 'enter', forge: 'tools', barn: 'animals' }[e.use] || 'use');
   }
   // Side fence (N-S run): one end-on strip per tile, drawn tall enough to overlap
   // the tile above so the rails read as continuous. Falls back to a post sprite
@@ -2837,6 +2964,7 @@ const OVERWORLD = (() => {
     tickAmbient(dt);
     // NPCs
     for (const n of w.npcs) tickNPC(n, dt);
+    if (!w.interior) for (const n of w.animals) tickAnimal(n, dt);
     veilModels(dt);
     for (const f of floats) { f.life -= dt; f.y -= 28 * dt; }
     floats = floats.filter(f => f.life > 0);
@@ -3042,7 +3170,7 @@ const OVERWORLD = (() => {
           tapRow('sellAll', 'carrot'); ck(h.credits === c.price * n && h.planetCargo.carrot === 0, 'and sells nothing more');
           w.sv.inv.crystal = 20; openShop(w, h, 'sell'); const c1 = h.credits; tapRow('sellAll', 'crystal'); ck(h.credits === c1 && w.dlg.choices, 'above ' + SELL_ASK + '◈ Sell all asks'); w.dlg.choices[1][1](); ck(w.sv.inv.crystal === 20 && w.dlg.tab === 'sell', 'Keep them returns to the list');
           tapRow('sellAll', 'crystal'); w.dlg.choices[0][1](); ck(h.credits === c1 + 600 && !w.sv.inv.crystal && w.dlg.shop, 'yes sells the lot');
-          openShop(w, h, 'buy'); ck(w.dlg.rows.length === 3 && w.dlg.rows.every(r => !r.src), 'Buy lists seeds'); w.dlg = null;
+          openShop(w, h, 'buy'); ck(w.dlg.rows.length === 4 && w.dlg.rows.every(r => !r.src), 'Buy lists seeds and the animal'); w.dlg = null;
           // a long list drawn and driven by finger: every row can be reached, dragging never presses, resting repeats
           const rec = new Proxy({}, { get: (o, k) => k in o ? o[k] : k === 'measureText' ? s => ({ width: String(s).length * 7 }) : () => {} }), show = () => { ui = { rects: [] }; drawDialog(rec, h); };
           const bag = w.sv.inv; for (const k of cargoKeys()) bag[k] = 2; openShop(w, h, 'sell'); const all = w.dlg.rows.length, seen = new Set(); let guard = 0;
@@ -3062,6 +3190,16 @@ const OVERWORLD = (() => {
           const care = grow(-1), missed = grow(1); Math.random = rand; w.def.weather = W0; ck(care.join() === '6,4' && missed[1] === 3, 'full care gives one crop more (' + care + ' / ' + missed + '), and waiting when ripe costs nothing');
           // old saves: levels start at 1, a big can on any world is a level 2 can, a growing crop goes on
           const old = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {}, overworld: { mira: { canMax: 8, can: 8, day: 4 }, dusk: { canMax: 14, can: 14, day: 9 } } }; land(old, 'mira'); ck(JSON.stringify(old.tools) === '{"hoe":1,"can":2,"axe":1,"pick":1}' && canMax(old) === 14 && !w.sv.orders, 'an old save has level 1 tools and keeps its big can'); }
+        // barn: buy, feed, sleep, collect, cook, order, skip a day; nothing is ever lost
+        { const b = { onPlanet: false, credits: 700, seedBag: {}, planetCargo: { carrot: 1 }, overworld: { mira: { day: 5, inv: { grain: 1 } } } }; land(b, 'mira'); const sv = w.sv, row = n => w.dlg.rows[n], tap = (n, mode) => { w.dayT += 1; shopTap(w, b, row(n), mode); }, barn = w.byId.barn;
+          ck(sv.barn.length === 0 && sv.day === 5 && sv.inv.grain === 1, 'an old save starts with an empty barn');
+          doAction(w, b, actionFor(w, b, barn.x, barn.y - 40)); ck(w.dlg && w.dlg.rows.length === STALLS && !w.dlg.foot, 'the barn opens on empty stalls'); tap(0, 'buyAnimal'); openShop(w, b, 'buy'); tap(3, 'buyAnimal'); ck(b.credits === 100 && sv.barn.length === 2 && w.dlg.tab === 'buy', 'animals are bought in the barn and at the Guild'); shopTap(w, b, row(3), 'buyAnimal'); tap(3, 'buyAnimal'); ck(b.credits === 100 && sv.barn.length === 2, 'not without credits');
+          openBarn(w, b); ck(/1 🌾, 1 🥕/.test(w.dlg.foot[0][1]), 'Feed all names the crops, cheapest first (' + w.dlg.foot[0][1] + ')'); shopTap(w, b, {}, 'feedAll'); ck(sv.inv.grain === 0 && b.planetCargo.carrot === 0 && sv.barn.every(a => a.fed === 5), 'fed from the bag, then the hold'); shopTap(w, b, {}, 'feedAll'); w.dlg = null;
+          newDay(w, true); openBarn(w, b); ck(sv.barn.every(a => a.ready === 1) && /ready/.test(row(0).sub), 'a fed animal gives one product the next morning'); tap(0, 'collect'); tap(0, 'collect'); ck(sv.inv.milk === 1 && sv.barn[0].ready === 0, 'collected once'); tap(0, 'feed'); ck(sv.barn[0].fed === 5, 'no crop, no meal'); w.dlg = null;
+          newDay(w, true); newDay(w, true); ck(sv.barn.length === 2 && sv.barn[0].ready === 0 && sv.barn[1].ready === 1 && sv.barn[0].love === 1, 'unfed days give nothing and take nothing'); openBarn(w, b); ck(/no Milk today/.test(row(0).sub) && row(0).hot, 'the list says so');
+          sv.inv.grain = 1; openCraft(w, b); const dish = w.dlg.rows.find(r => r.k === 'dish_mira'); shopTap(w, b, dish); ck(sv.inv.dish_mira === 1 && !sv.inv.milk, 'the product cooks'); w.dlg = null;
+          let asked = 0; for (let k = 0; k < 80; k++) { sv.orders = null; fillOrders(w); if (sv.orders.some(o => o.k === 'milk')) asked++; } const herd = sv.barn; sv.barn = []; for (let k = 0; k < 80; k++) { sv.orders = null; fillOrders(w); if (sv.orders.some(o => o.k === 'milk' || o.k === 'dish_mira')) asked = -999; } sv.barn = herd; ck(asked > 0, 'the hall asks for products only of those who keep animals');
+          sv.barn[0].fed = sv.day; sv.barn[0].due = 1; sv.time = DAY_END; const back = JSON.parse(JSON.stringify(b)); land(back, 'mira'); ck(w.sv.barn.length === 2 && w.sv.barn[0].ready === 1 && w.animals.length === 2, 'the barn survives saving, and midnight'); w.dlg = null; }
         // movement, press gestures and maps, driven like a finger: tap / drag / release / tick
         {
           const s9 = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {} }; land(s9, 'mira'); w.fade = 0; w.fadeDir = 0; w.npcs = []; tool = 'hoe';
@@ -3239,12 +3377,22 @@ const OVERWORLD = (() => {
             if (typeof BldgRig !== 'undefined') ck(M3.every(e => { const d = BldgRig.DEFS[e.model]; return d && d.fw === (e.fw || 1) && d.fh === (e.fh || 1) && d.left === Math.floor((e.fw || 1) / 2) && (e.kind === 'well' || walkable(w, e.tx, e.ty + 1)); }), wk + ': models keep the footprint and the door tile is free'); }
           // landmarks: added to a finished map. PLACED is every tree, rock, wreck, door, stone and homestead as the build before them placed it.
           { const PLACED = { mira: 1145621577, cinder: 2561745244, sorn: 1429275631, dusk: 3031593430, vesper: 1617927748, selene: 103084848 }, s4 = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {} }; land(s4, wk);
-            const all = w.E.filter(e => e.tx != null && e.kind !== 'npc' && e.kind !== 'landmark').map(e => [e.kind, e.key, Math.round(e.x), Math.round(e.y)].join()).sort().join('|'); let h = 2166136261; for (let i = 0; i < all.length; i++) h = Math.imul(h ^ all.charCodeAt(i), 16777619) >>> 0;
+            const all = w.E.filter(e => e.tx != null && e.kind !== 'npc' && e.kind !== 'landmark' && !e.pen).map(e => [e.kind, e.key, Math.round(e.x), Math.round(e.y)].join()).sort().join('|'); let h = 2166136261; for (let i = 0; i < all.length; i++) h = Math.imul(h ^ all.charCodeAt(i), 16777619) >>> 0;
             ck(h === PLACED[wk], wk + ': nothing on the map has moved (' + h + ')');
             const pt = [Math.floor(w.player.x / T), Math.floor(w.player.y / T)], reach = () => { const seen = new Set([idx(...pt)]), q = [...seen]; for (const i of q) for (const j of [i + 1, i - 1, i + MW, i - MW]) if (!seen.has(j) && !w.solid[j]) { seen.add(j); q.push(j); } return seen; }, on = reach();
             ck(w.marks.length === 4 && new Set(w.marks.map(e => e.lm.region)).size === 4 && w.marks.every(e => LandmarkRig.DEFS[e.model].world === wk), wk + ': four landmarks in four regions');
             ck(w.marks.every(e => on.has(idx(e.tx, e.ty + 1)) && w.ground[idx(e.tx, e.ty + 1)] === G.ROAD), wk + ': a path leads to each landmark, with every tree standing');
             ck(w.marks.every(e => { let ok = true; for (let k = 0; k < e.fw; k++) for (let y = e.ty - e.fh + 1; y <= e.ty; y++) ok = ok && !!w.solid[idx(e.tx - e.left + k, y)] === !(e.open || []).includes(k); return ok && (e.open || []).every(k => on.has(idx(e.tx - e.left + k, e.ty - e.fh))); }), wk + ': arches let you through, the rest is solid');
+            // the pen: by the barn, shut, on free ground, and the animals stay in it and apart
+            { const [x0, y0, x1, y1] = w.pen ? w.pen.r : [0, 0, 0, 0], barn = w.byId.barn, mine = w.E.filter(e => e.pen), was = new Set(), hit = [];
+              for (const e of w.E) if (e.tx != null && !e.pen) footprint(e, i => was.add(i)); for (const e of mine) footprint(e, i => { if (was.has(i) || w.farmable[i] || GFAM[w.ground[i]] !== 0) hit.push(e.id); });
+              ck(w.pen && Math.hypot((x0 + x1) / 2 - barn.tx, (y0 + y1) / 2 - barn.ty) < 14 && !hit.length, wk + ': a pen stands on free ground by the barn (' + hit + ')');
+              let shut = true, open = 0; for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) if ((x >= x0 && x <= x1) || (y >= y0 && y <= y1)) { shut = shut && !!w.solid[idx(x, y)]; if (on.has(idx(x, y))) open++; } ck(shut && !open && on.has(idx(barn.tx, barn.ty + 1)) && on.has(idx(w.byId.pen_gate.tx, y1 + 2)), wk + ': the pen is shut, barn door and gate can be reached');
+              ck([1, 2, 3, 4].every(() => { w.dlg = { shop: true }; w.hush = 0; s4.credits = ANIMAL_PRICE; w.dayT += 1; shopTap(w, s4, {}, 'buyAnimal'); return s4.credits === 0; }) && w.animals.length === STALLS && new Set(w.sv.barn.map(a => a.name)).size === STALLS, wk + ': four animals, four names'); w.dlg = null; w.fade = w.fadeDir = 0;
+              for (const a of w.sv.barn) a.fed = w.sv.day; let near = 1e9, out = 0, went = 0; const [l, tp, r, b] = w.pen.box, at0 = w.animals.map(n => n.x);
+              for (let k = 0; k < 9000; k++) { for (const n of w.animals) tickAnimal(n, 1 / 30); w.animals.forEach((n, i) => { if (n.x < l - 1 || n.x > r + 1 || n.y < tp - 1 || n.y > b + 1) out++; went = Math.max(went, Math.abs(n.x - at0[i])); for (const o of w.animals.slice(i + 1)) near = Math.min(near, apart(n, o)); }); }
+              ck(near >= w.pen.gap - 1 && !out && went > 40, wk + ': animals keep apart (' + near.toFixed(0) + ') and stay in the pen while they roam');
+              const A = ANIMALS[wk], dear = Math.max(...w.def.crops.map(k => SEEDS[k].sell)); ck(GOODS[A.good].sell > dear && GOODS[A.good].sell < dear * 1.5 && GOODS['dish_' + wk].sell > GOODS[A.good].sell + SEEDS[feedOf(wk)[0]].sell && cargoKeys().includes(A.good), wk + ': feeding pays a little better than selling any native crop, cooking more, and the hold takes it'); }
             const e0 = w.marks[0], far = e => lootFor(w, e).rich - (SITES[e.site].rich | 0), wrecks = w.E.filter(e => e.kind === 'site').sort((a, b) => farOut(w, a) - farOut(w, b)); ck(far(wrecks[wrecks.length - 1]) > far(wrecks[0]) && w.marks.every(e => { const L = landmarkLoot(w, e); return wrecks.every(q => farOut(w, q) > farOut(w, e) + 8 || L.rolls[0] + L.rich >= SITES[q.site].rolls[0] + lootFor(w, q).rich); }), wk + ': loot grows with distance and is best at landmarks');
             // the dark map
             ck(explored(w) >= 8 && explored(w) < 25 && known(w, w.farm[0], w.farm[1]) && w.npcs.every(n => known(w, Math.floor(n.x / T), Math.floor(n.y / T))) && w.marks.every(e => !known(w, e.tx, e.ty)), wk + ': only the settlement is on the map at first (' + explored(w) + '%)');

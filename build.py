@@ -56,7 +56,7 @@ GAME_FILES = [
     "game/authored_map.js",        # hand-placed regions stamped over the generator
     "game/clay_world_engine.js",   # locked procedural clay diorama engine (before planet_surface)
     "game/planet_surface.js",
-    "vendor/three.bundle.js", "game/char_rig.js", "game/bldg_rig.js", "game/landmark_rig.js",   # models: global THREE, CharRig, BldgRig, LandmarkRig, in this order, all before overworld
+    "vendor/three.bundle.js", "game/char_rig.js", "game/bldg_rig.js", "game/landmark_rig.js", "game/animal_rig.js",   # models: global THREE, CharRig, BldgRig, LandmarkRig, AnimalRig, in this order, all before overworld
     "game/overworld.js",          # walkable top-down surface (Mira) — splices in front of PLANET
     "game/phase7.js",
     "main.js",
