@@ -5,19 +5,24 @@
 // tip, NEXT walks the sequence, SKIP dismisses the lot. Tip 1 auto-advances
 // the moment the ship actually moves. Dismissal sets s.tutorialDone and saves;
 // applySaveData treats any loaded save as "seen", so the tips never return.
+// Texts take (state, keys): keys is true where a keyboard is in use (namesKeys).
 const TUTORIAL_TIPS = [
   { tag: "MOVEMENT", anchor: "thrust",
-    text: "Hold anywhere on the screen to thrust toward that point — or steer with WASD / arrow keys. The THRUST buttons below set your engine power (25% to 100%)." },
+    text: (s, keys) => (s.tapFly ? "Tap empty space and the ship flies there."
+        : "Hold anywhere on the screen to thrust toward that point.")
+      + (keys ? " WASD / arrow keys steer too." : "")
+      + " The 🚀 button above switches to " + (s.tapFly ? "hold-to-steer" : "tap-to-fly")
+      + "; the numbers beside it set your engine power (25% to 100%)." },
   { tag: "TRACTOR BEAM", anchor: "beam",
-    text: "Fly near ore rocks or salvage and tap them (or press SPACE) to tractor-tow them. Collected ore refines into bars at space stations — your main income." },
+    text: (s, keys) => "Fly near ore rocks or salvage and tap them" + (keys ? " (or press SPACE)" : "") + " to tractor-tow them. Collected ore refines into bars at space stations — your main income." },
   { tag: "SPACE STATIONS", anchor: "minimap",
-    text: "Dock at a space station (the large structures) to repair, buy modules, sell cargo, and upgrade your equipment. Stations appear on your minimap." },
+    text: () => "Dock at a space station (the large structures) to repair, buy modules, sell cargo, and upgrade your equipment. Stations appear on your minimap." },
   { tag: "COMBAT", anchor: "bars",
-    text: "Enemy ships patrol by faction. Tap a target to lock on — your weapon auto-fires while its skill button is toggled on (tap it, or keys 1–6). Your shield regenerates; armor and hull repair at stations." },
+    text: (s, keys) => "Enemy ships patrol by faction. Tap a target to lock on — your weapon auto-fires while its skill button is toggled on (tap it" + (keys ? ", or keys 1–6" : "") + "). Your shield regenerates; armor and hull repair at stations." },
   { tag: "OUTPOSTS", anchor: "center",
-    text: "Hundreds of outposts dot the solar system. Attack and capture them to build your empire. Each region is controlled by whoever owns the most outposts." },
+    text: () => "Hundreds of outposts dot the solar system. Attack and capture them to build your empire. Each region is controlled by whoever owns the most outposts." },
   { tag: "DANGER ZONES", anchor: "sec",
-    text: "The SEC badge shows your current danger level (1–9). Deeper zones have tougher enemies but better loot. Check the galaxy map (◈ MAP) to see faction territory and plan your expansion." },
+    text: (s, keys) => "The SEC badge shows your current danger level (1–9). Deeper zones have tougher enemies but better loot. Tap the minimap" + (keys ? " (or press M)" : "") + " for the galaxy map: faction territory, and your next move." },
 ];
 
 Object.assign(GAME, {
@@ -42,15 +47,46 @@ Object.assign(GAME, {
     s.tutorialStep = 0;
   },
 
+  // May a text name keys? Yes without a touch screen, or once a key has been pressed.
+  namesKeys() {
+    return !!input.keyed || typeof navigator === "undefined"
+      || !(navigator.maxTouchPoints > 0 || "ontouchstart" in globalThis);
+  },
+
+  // ---- the planet hint: nothing in the quest ladder sends the player to a world,
+  // so one tip does, on the first launch after the first job is turned in. Owed by
+  // new games only (seen.planet_hint = "due", set before the run's first save).
+  armPlanetHint() { this._vnSave().seen.planet_hint = "due"; },
+  // The nearest world to the home dock that can be landed on (Mira for Krag).
+  planetHintText() {
+    const s = this.state, home = this.homeStationObj(), far = p => Math.hypot(p.x - home.pos.x, p.y - home.pos.y);
+    const p = s.planets.filter(q => PLANET.getRecipe(q.name.toLowerCase())).sort((a, b) => far(a) - far(b))[0];
+    const dirs = ["right", "down and right", "down", "down and left", "left", "up and left", "up", "up and right"];
+    const dir = dirs[(Math.round(Math.atan2(p.y - home.pos.y, p.x - home.pos.x) / (TAU / 8)) + 8) % 8];
+    const next = far(p) < p.r * 4;
+    return p.name + " has a farm to work and a town to visit. "
+      + (next ? "Fly " + dir + " from " + home.name : "It is a long flight " + dir + " from " + home.name + ", a grey dot on the ◈ map. Get close")
+      + ", then tap LAND ON " + p.name.toUpperCase() + (this.namesKeys() ? " or press L" : "") + ". No rush: your jobs will wait.";
+  },
+
   // per-frame: tip 1 auto-advances once the ship actually moves; every other
   // tip waits for NEXT (reading pace is the player's).
   updateTutorial(s) {
+    const seen = this._vnSave().seen;
+    if (s.docked || s.onPlanet) s.planetHint = false;
+    if (seen.planet_hint === "due") {
+      if (s.onPlanet) seen.planet_hint = "told";   // found a world unaided
+      else if (seen.onb_haul_rock && !s.docked && !s.dead && !this._vn) {
+        seen.planet_hint = "told"; s.planetHint = true;
+      }
+    }
     if (!s.tutorialActive) return;
     if (s.tutorialStep === 0 && Math.hypot(s.vx, s.vy) > 2) this.advanceTutorial();
   },
 
   advanceTutorial() {
     const s = this.state;
+    if (s.planetHint) { s.planetHint = false; return; }
     if (!s.tutorialActive) return;
     if (s.tutorialStep >= TUTORIAL_TIPS.length - 1) { this._finishTutorial(); return; }
     s.tutorialStep++;
@@ -86,22 +122,23 @@ Object.assign(GAME, {
     // Every tip is about flying the ship (thrust, tractor beam, docking). On a
     // planet surface they are wrong instructions over a farming HUD — hold them
     // until the player launches back to space.
-    const show = s.tutorialActive && !s.onPlanet && !s.docked && !s.warpOverlay && !s.galaxyMapOpen && !s.victoryOpen && !s.dead;
+    const show = !!(s.tutorialActive || s.planetHint) && !s.onPlanet && !s.docked && !s.warpOverlay && !s.galaxyMapOpen && !s.victoryOpen && !s.dead;
     els.panel.classList.toggle("show", show);
-    if (!show) { this._tutRendered = -1; return; }
-    const vp = innerWidth * 100000 + innerHeight;   // cheap viewport fingerprint (re-place on resize/rotate)
-    if (this._tutRendered !== s.tutorialStep || this._tutViewport !== vp) {
-      this._tutRendered = s.tutorialStep; this._tutViewport = vp;
-      this.renderTutorialDOM();
-    }
+    // re-render when the tip, the steering setting, the keyboard or the viewport changes
+    const key = show && [s.planetHint, s.tutorialStep, s.tapFly, this.namesKeys(), innerWidth, innerHeight].join();
+    if (key === this._tutRendered) return;
+    this._tutRendered = key;
+    if (show) this.renderTutorialDOM();
   },
 
   renderTutorialDOM() {
     const els = this._tutorialDOM(); if (!els) return;
-    const s = this.state, tip = TUTORIAL_TIPS[s.tutorialStep] || TUTORIAL_TIPS[0];
-    els.tag.textContent = "TIP " + (s.tutorialStep + 1) + "/" + TUTORIAL_TIPS.length + " · " + tip.tag;
-    els.text.textContent = tip.text;
-    els.next.textContent = s.tutorialStep >= TUTORIAL_TIPS.length - 1 ? "FINISH ✓" : "NEXT ▸";
+    const s = this.state, hint = s.planetHint;
+    const tip = hint ? { anchor: "minimap", text: () => this.planetHintText() } : TUTORIAL_TIPS[s.tutorialStep] || TUTORIAL_TIPS[0];
+    els.tag.textContent = hint ? "TIP · SOLID GROUND" : "TIP " + (s.tutorialStep + 1) + "/" + TUTORIAL_TIPS.length + " · " + tip.tag;
+    els.text.textContent = tip.text(s, this.namesKeys());
+    els.skip.style.display = hint ? "none" : "";
+    els.next.textContent = hint ? "GOT IT ✓" : s.tutorialStep >= TUTORIAL_TIPS.length - 1 ? "FINISH ✓" : "NEXT ▸";
     // position: logical HUD units → CSS px, the same mapping as boot's fit()
     // (short viewport axis = 390 logical units) and the corner HUD glyph scale
     // k = min(W/390, H/700) used by the minimap / SEC badge / top bars.
@@ -112,9 +149,9 @@ Object.assign(GAME, {
     const px = (v) => Math.round(v) + "px";
     let arrow = "";
     switch (tip.anchor) {
-      case "thrust":   // 25/50/75/100% thrust cluster, bottom-right corner
-        st.right = px(10 * scale); st.bottom = px(48 * scale);
-        arrow = "down edge-right"; break;
+      case "thrust":   // 🚀 + 25/50/75/100 strip, top left (gameButtons: y 72k, 20 tall)
+        st.left = px(10 * scale); st.top = px((72 * k + 30) * scale);
+        arrow = "up edge-left"; break;
       case "beam":     // tow targets float in the world — sit low, centered
         st.left = "50%"; st.transform = "translateX(-50%)"; st.bottom = px(64 * scale);
         arrow = "down edge-center"; break;

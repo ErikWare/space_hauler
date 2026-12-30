@@ -312,7 +312,7 @@ Object.assign(GAME, {
     const s = this.state;
     if (s.titleOpen) { AUDIO.setBgm(null); return; }     // boot menu up — the sim (and its clocks) wait for NEW GAME / LOAD GAME
     if (s.victoryOpen) { AUDIO.setBgm(null); return; }   // EMPIRE ESTABLISHED — world frozen under the victory overlay
-    if (s.newRun) this.stampNewRun();
+    if (s.newRun) { this.armPlanetHint(); this.stampNewRun(); }
     // Menu-exit clicks are TOP priority — consumed before any warp/overlay
     // early-return below can starve them. (Launch ▸ / Escape only set this flag;
     // if an early return fires first the tap silently does nothing and the
@@ -392,12 +392,9 @@ Object.assign(GAME, {
     }
     s._nearLandDist = s.nearLandKey ? bestD : 1e9;
     if (s.nearBodyLabel && s.nearBodyLabel !== prevNear) {
-      if (this.radioSayCd)
-        this.radioSayCd("near_" + s.nearBodyLabel, "local",
-          "Local net — near " + s.nearBodyLabel + ". [L] to land.",
-          "#57d1c9", 12);
-      else if (this.radioSay)
-        this.radioSay("local", "Local net — near " + s.nearBodyLabel + ". [L] to land.", "#57d1c9");
+      this.radioSayCd("near_" + s.nearBodyLabel, "local",
+        "Local net — near " + s.nearBodyLabel + (this.namesKeys() ? ". [L] to land." : ". Tap LAND to set down."),
+        "#57d1c9", 12);
     }
     // Landing while BERTHED is forbidden: it left s.docked true on the surface,
     // where PLANET.tick swallows every menu input — the dock overlay stayed up
@@ -3030,6 +3027,59 @@ Object.assign(GAME, {
     this.init(); s = this.state; this.applySaveData(tutSnap); this.initTutorial(s);
     if (!s.tutorialDone || s.tutorialActive) throw new Error("pre-tutorial saves must skip the tutorial");
 
+    {
+      // tips follow the steering setting, and name keys only where there is a keyboard
+      const realKeys = this.namesKeys, KEY_NAMES = /WASD|SPACE|keys|\b(press|or) [A-Z]\b/;
+      for (const tapFly of [true, false]) for (const keys of [true, false]) {
+        s.tapFly = tapFly; this.namesKeys = () => keys;
+        const all = TUTORIAL_TIPS.map(t => t.text(s, keys)).join(" ");
+        if (KEY_NAMES.test(all) !== keys) throw new Error("tips must name keys only with a keyboard: " + all);
+        if (/Tap empty space/.test(all) !== tapFly || /Hold anywhere/.test(all) === tapFly) throw new Error("tip 1 must match the steering setting");
+        if (KEY_NAMES.test(this.planetHintText()) !== keys) throw new Error("planet hint keys: " + this.planetHintText());
+      }
+      // the planet hint: a new game only, after the first job, in flight, once
+      this.init(); s = this.state; this.namesKeys = () => false;
+      s.playerFaction = "krag"; s.homeStationId = this.factionHomeStation("krag").id;
+      const seen = this._vnSave().seen, stepHint = () => { this.updateTutorial(s); return s.planetHint; };
+      seen.onb_haul_rock = true;
+      if (stepHint()) throw new Error("a save from before the hint must never get it");
+      delete seen.onb_haul_rock; this.armPlanetHint();
+      if (stepHint()) throw new Error("the hint must wait for the first job");
+      seen.onb_haul_rock = true; s.docked = true;
+      if (stepHint()) throw new Error("the hint must wait for launch");
+      const hintSnap = JSON.parse(JSON.stringify(this.serializeGame()));
+      s.docked = false;
+      const jobs = JSON.stringify([s.quests, s.activeQuestId, s.navWaypoint]);
+      if (!stepHint() || !/^Mira has a farm/.test(this.planetHintText())) throw new Error("the hint must show and name Mira: " + this.planetHintText());
+      if (JSON.stringify([s.quests, s.activeQuestId, s.navWaypoint]) !== jobs) throw new Error("the hint must not touch jobs or course");
+      this.advanceTutorial();
+      if (stepHint()) throw new Error("the hint must show once");
+      const toldSnap = JSON.parse(JSON.stringify(this.serializeGame()));
+      this.init(); s = this.state; this.applySaveData(hintSnap); s.docked = false;
+      if (!stepHint()) throw new Error("a hint still owed must survive a save");
+      s.docked = true;
+      if (stepHint()) throw new Error("docking must put the hint away");
+      this.init(); s = this.state; this.applySaveData(toldSnap); s.docked = false;
+      if (stepHint()) throw new Error("a told hint must stay told after a load");
+      this.init(); s = this.state; this.applySaveData(hintSnap); s.docked = false;
+      s.onPlanet = true; stepHint(); s.onPlanet = false;
+      if (stepHint()) throw new Error("a player who has already landed needs no hint");
+      // near a world: the button says what it does, and lands
+      this.init(); s = this.state; s.docked = false;
+      const mira = s.planets.find(p => p.name === "Mira");
+      s.x = mira.x + mira.r; s.y = mira.y; s.vx = s.vy = 0; s._radioLog = []; s._radioCd = {};
+      this.update(1 / 60);
+      const landB = this.landButton(), landLine = () => (s._radioLog.find(e => /near Mira/.test(e.text)) || {}).text || "";
+      if (!landB || landB.label !== "◈ LAND ON MIRA") throw new Error("land button label: " + JSON.stringify(landB));
+      if (!/Tap LAND/.test(landLine()) || /\[L\]/.test(landLine())) throw new Error("radio on touch: " + landLine());
+      if (!this.flightTap(landB.x + landB.w - 3, landB.y + 5) || !input.landEdge) throw new Error("the whole land button must land");
+      input.landEdge = input.closeMenu = false;
+      s.nearBodyLabel = null; s._radioLog = []; s._radioCd = {}; this.namesKeys = () => true;
+      this.update(1 / 60);
+      if (!/\[L\] to land/.test(landLine())) throw new Error("radio with a keyboard: " + landLine());
+      this.namesKeys = realKeys;
+    }
+
     // ===== 21g) BATTLE MODE: hub · duel · AI tiers · multi-hull · save isolation =====
     this.init(); s = this.state;
     if (s.playMode !== "campaign" || s.battle !== null) throw new Error("boot playMode must be campaign");
@@ -3295,6 +3345,7 @@ if (HEADLESS) {
   const keyDir = k => ({ arrowleft: "left", a: "left", arrowright: "right", d: "right", arrowup: "up", w: "up", arrowdown: "down", s: "down" }[k]);
   addEventListener("keydown", e => {
     if (e.repeat) return;   // held keys never re-fire edge intents (E on a confirm dialog would launch)
+    input.keyed = true;     // a keyboard is in use: texts may name keys (tutorial.js namesKeys)
     const m = keyDir(e.key.toLowerCase());
     if (m) { held[m] = true; applyKeys(); e.preventDefault(); }
     if (e.key === " ") { input.tractorEdge = true; e.preventDefault(); }
