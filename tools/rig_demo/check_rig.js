@@ -7,6 +7,13 @@ const Rig = require(path.join(root, 'src/game/char_rig.js'));
 let bad = 0; const ck = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) bad++; };
 ck(Rig.available() === false, 'no DOM: not available, no throw');
 ck(Rig.render([Rig.create(Rig.LOOKS.hero)], 1) === false, 'no DOM: render reports false');
+{ const all = Rig.SETS.flatMap(s => [...'abcdefghi'].map(k => Rig.look(s, k))); ck(all.length === 54 && all.every((l, i) => l && l === Rig.look(l.set, i % 9) && Rig.LOOKS[l.id] === l) && new Set(all).size === 54 && !Rig.look('mira', 'j') && !Rig.look('nowhere', 'a'), '54 townsfolk, one per world and slot'); }
+for (const id in Rig.LOOKS) {                                     // a raised tool stays clear of a wide brim, hood or helmet
+  // half a pixel is allowed: bent over a strike, the butt of the handle grazes under the chin of a hood
+  const L = Rig.LOOKS[id]; if (!L.hat || !['straw', 'brim', 'hood', 'helmet', 'dome'].includes(L.hat.s)) continue; const gaps = {};
+  for (const n of ['hoe', 'chop', 'mine', 'water', 'pick', 'carry']) { const c = Rig.create(L); c.setAction(n); gaps[n] = 9; for (let i = 0; i < 300; i++) { c.advance(1 / 60, 0, 0); gaps[n] = Math.min(gaps[n], Rig.brimGap(c)); } }
+  ck(Object.values(gaps).every(g => g * 68 > -0.5), id + ': tool to hat, px at 68 tall: ' + Object.entries(gaps).map(([n, g]) => n + ' ' + (g * 68).toFixed(1)).join(', '));
+}
 
 function drift(look, moveAt, secs) {                              // moveAt(t) -> [heading, px/s]
   const c = Rig.create(look, { height: 68 }), dt = 1 / 60, hold = [{}, {}], out = { max: 0, sum: 0, n: 0, steps: 0 }; let x = 0, y = 0; c.setHeading(moveAt(0)[0], true);
