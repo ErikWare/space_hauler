@@ -46,7 +46,11 @@ Object.assign(GAME, {
       fleet: s.playerFleet,
       factionKills: s.factionKills,
       // ---- world ----
-      outposts: s.outposts.map(o => ({ id: o.id, owner: o.owner, faction: o.faction,
+      clock: this.clock(),   // seconds of play; the times below are read against it (game/outposts.js)
+      squads: s.squads.filter(q => Object.keys(q.lost).length).map(q => ({ k: q.k, lost: q.lost })),   // killed ships of the map's packs (game/encounters.js)
+      enemyBases: s.enemyBases.map(b => ({ id: b.id, hull: b.hp.hull, destroyed: b.destroyed, lost: b.lost })),
+      outposts: s.outposts.map(o => (this._noteGuards(o), { id: o.id, owner: o.owner, faction: o.faction,
+        guards: o.guardRecs, patrolLost: o.patrolLost,
         discovered: !!o.discovered, shield: o.shield, armor: o.armor, hull: o.hull,
         modules: o.modules || [], stationedDrones: o.stationedDrones || [], droneGuards: o.droneGuards || [],
         // Per-network reinforce backlog lives on the network root outpost
@@ -205,6 +209,16 @@ Object.assign(GAME, {
     s.relics = Array.isArray(data.relics) ? data.relics.slice() : [];
     s.relicGate = !!data.relicGate;
     if (Array.isArray(data.hailShips) && data.hailShips.length) s.hailShips = data.hailShips;
+    // ---- enemies the player has killed (saved since v1.1.0; in an older save all are alive) ----
+    s.clock0 = (+data.clock || 0) - s.t;
+    for (const rec of data.squads || []) {
+      const q = s.squads[rec.k]; if (!q) continue;
+      q.lost = rec.lost; s.aliens = s.aliens.filter(a => !(q.ships.indexOf(a) in q.lost));
+    }
+    for (const rec of data.enemyBases || []) {
+      const b = s.enemyBases.find(b => b.id === rec.id); if (!b) continue;
+      b.hp.hull = clamp(+rec.hull || 0, 0, b.hp.hullMax); b.destroyed = !!rec.destroyed; b.lost = rec.lost || [];
+    }
     // ---- outposts (deterministic world gen → records match by id) ----
     // The worlds of July 2026 had up to 258 outposts, today's has 247: one the player held beyond that
     // moves to a free platform, with its modules and drones.
@@ -216,6 +230,8 @@ Object.assign(GAME, {
       o.owner = rec.owner || o.owner;
       o.faction = rec.faction || o.faction;
       o.discovered = !!rec.discovered || o.owner === "player";
+      o.patrolLost = rec.patrolLost;
+      if (rec.guards) o.guardRecs = o.guardRecs.map((r, i) => rec.guards[i] || r);
       if (typeof getDangerLevel === "function") o.dangerLevel = getDangerLevel(o.x, o.y);
       o.modules = Array.isArray(rec.modules) ? rec.modules : [];
       o.stationedDrones = Array.isArray(rec.stationedDrones) ? rec.stationedDrones : [];

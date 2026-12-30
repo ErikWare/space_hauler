@@ -118,7 +118,7 @@ Object.assign(GAME, {
         turretDmg: Math.round(9 * dangerEnemyMult(dl).dmg * 10) / 10,
         turretRange: 720 + (dl - 1) * 60,
         guardRecs: Array.from({ length: 3 + (dl >= 4 ? 1 : 0) + (dl >= 7 ? 1 : 0) },
-          () => ({ frac: 1, alive: true })),
+          () => ({ frac: 1, alive: true, at: 0 })),   // share of armour and hull, and life, at that time of clock()
         _ships: [], droneGuards: [], underAttack: null,
         modules: [], stationedDrones: [] };
       // fortify recompute rebuilds from this pristine block (modules stack on top)
@@ -137,8 +137,10 @@ Object.assign(GAME, {
     if (o.streamed) return;
     o.streamed = true; o._ships = [];
     if (o.owner === "player") return;                     // player outposts use drone guards
+    this.settleGuards(o.guardRecs, CONFIG.home.outpost.dead);
     const alive = o.guardRecs.filter(r => r.alive);
     if (!alive.length) { o.capturable = true; return; }
+    o.capturable = false;
     const s = this.state, dl = o.dangerLevel || getDangerLevel(o.x, o.y);
     const n = o.guardRecs.length;
     const lead = dl >= 6 ? "elite" : "unique";
@@ -153,11 +155,12 @@ Object.assign(GAME, {
       ship.x = o.x + Math.cos(a) * 170; ship.y = o.y + Math.sin(a) * 170;
       ship.hp.shield *= rec.frac; ship.hp.armor *= rec.frac; ship.hp.hull *= rec.frac;
       ship._outpostId = o.id; ship._guardIdx = i;
+      ship.home = { kind: "outpost", x: o.x, y: o.y };
       ship.retreatHull = 0.16;
       s.aliens.push(ship); o._ships.push(ship);
     }
     const near = this.dist(s.x, s.y, o.x, o.y) < (o.turretRange || 800);
-    if (o.provoked || near) {
+    if (near) {
       o.provoked = true;
       if (o._ships[0]) ForgeFaction.activateGroup(o._ships[0], s.aliens);
     }
@@ -165,13 +168,31 @@ Object.assign(GAME, {
   _streamGuardsOut(o) {
     if (!o.streamed) return;
     const s = this.state;
-    for (const ship of o._ships) {
-      const rec = o.guardRecs[ship._guardIdx];
-      rec.frac = Math.max(0, ship.hp.hull / ship.hp.hullMax);
-      rec.alive = ship.hp.hull > 0 && ship.state !== "DEAD";
-    }
+    this._noteGuards(o);
     s.aliens = s.aliens.filter(a => a._outpostId !== o.id);
     o._ships = []; o.streamed = false;
+  },
+
+  // Seconds of play since the game was started, over all sessions.
+  clock() { return (this.state.clock0 || 0) + this.state.t; },
+  // What became of guards while nobody watched: the dead are replaced after a time, the hurt mend.
+  settleGuards(recs, dead) {
+    const now = this.clock();
+    for (const r of recs) {
+      if (!r.alive && now - r.at > dead) { r.alive = true; r.frac = 1; }
+      else if (r.alive) r.frac = Math.min(1, r.frac + (now - r.at) / CONFIG.homeMend);
+      else continue;
+      r.at = now;
+    }
+  },
+  _noteGuards(o) {   // records of the ships that are out; a death counts from the moment it is first seen
+    if (o.owner === "player") return;
+    const now = this.clock();
+    for (const ship of o._ships) {
+      const rec = o.guardRecs[ship._guardIdx], alive = ship.hp.hull > 0 && ship.state !== "DEAD";
+      if (!alive && !rec.alive) continue;
+      rec.alive = alive; rec.frac = Math.max(0, (ship.hp.armor + ship.hp.hull) / (ship.hp.armorMax + ship.hp.hullMax)); rec.at = now;
+    }
   },
 
   // dock turn-in: tows are stowed into cargo (raw ore + salvage), same as a
@@ -514,7 +535,7 @@ Object.assign(GAME, {
     const region = this.regionGet(o.regionId);
     if (dmg > 0) {   // defenses fell — the faction takes it back
       o.owner = o.faction; o.droneGuards = [];
-      o.guardRecs.forEach(r => { r.alive = true; r.frac = 1; });
+      o.guardRecs.forEach(r => { r.alive = true; r.frac = 1; r.at = this.clock(); });
       // surviving stationed companions escape home; fitted modules are seized
       if (o.stationedDrones && o.stationedDrones.length) {
         for (const d of o.stationedDrones) {
@@ -555,6 +576,7 @@ Object.assign(GAME, {
       if (!o.streamed && d < streamR) this._streamGuardsIn(o);
       else if (o.streamed && d > streamR + 1500) this._streamGuardsOut(o);
       if (o.streamed && o.owner !== "player" && o._ships && o._ships.length) {
+        this._noteGuards(o);
         const engageR = Math.max(o.turretRange || 720, 800);
         if (!o.provoked && d < engageR) {
           o.provoked = true;
@@ -651,7 +673,7 @@ Object.assign(GAME, {
         }
       }
       // shield regen
-      if (o.shield < o.shieldMax) o.shield = Math.min(o.shieldMax, o.shield + o.shieldRegen * dt / 1000);
+      if (o.shield < o.shieldMax) o.shield = Math.min(o.shieldMax, o.shield + o.shieldRegen * dt);
       // Stationed drones and bought guards: campaign streams when near; battle CONTROL always
       // sim-live so sorties hunt the enemy pilot across the map.
       if (o.owner === "player") {

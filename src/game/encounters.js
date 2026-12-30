@@ -50,15 +50,50 @@ const PATROLS = {
   orbitOmega: 0.05,                    // rad/s (~50 u/s at 1000u)
   engageR: 500, aggroEngageR: 1500,    // picket trigger / aggressive-on-sight
   life: 180,                           // seconds before an unbothered patrol stands down
+  strayR: 9000,                        // a squad of no place, home again and this far from the player, is gone
   despawnR: 12000,                     // player past this → fold the patrol out
 };
 
 Object.assign(GAME, {
   initEncounters(s) { s = s || this.state; s.encounters = []; s.patrols = []; this._nextEncId = 1; },
 
+  // ---- the packs of the map: round every planet and in the big clouds, the same in every game ----
+  // squads: { k, x, y, faction, n, lost: { ship: clock() of its death } }. A dead ship is missing until its time is up,
+  // over saves too; then the pack is whole again, but never while the player is near.
+  seedSquads() {
+    const s = this.state, at = (x, y, faction) => s.squads.push({ k: s.squads.length, x, y, faction, lost: {}, ships: [] });
+    const rng = ForgeItemSystem.seedRng(4242); s.squads = [];
+    for (const p of s.planets) for (let n = 1 + ((rng() * 2) | 0); n > 0; n--) {
+      const a = rng() * TAU, d = p.r * 3 + rng() * p.r * 4;
+      at(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.faction);
+    }
+    for (const neb of ForgeWorld.getNebulas()) for (let g = 0; g < CONFIG.groupsPerNebula; g++)   // pirate voids: the nearest hub's navy
+      at(neb.pos.x + (rng() - 0.5) * neb.radius, neb.pos.y + (rng() - 0.5) * neb.radius, this.spawnFactionAt(neb.pos.x, neb.pos.y));
+    for (const q of s.squads) this._fillSquad(q);
+  },
+  _fillSquad(q) {   // the same ships every time: rolled from the pack's own number
+    const s = this.state, rng = ForgeItemSystem.seedRng(7000 + q.k), danger = getDangerLevel(q.x, q.y);
+    const grp = ForgeFaction.generateGroup(q.faction, q, { rng, packRole: ForgeFaction.pickPackKind(danger, rng), danger });
+    q.ships = [grp.leader, ...grp.followers];
+    q.ships.forEach((a, i) => { if (q.lost[i] == null) s.aliens.push(applyDangerToShip(a, danger)); });
+  },
+  updateSquads() {
+    const s = this.state, now = this.clock();
+    for (const q of s.squads) {
+      q.ships.forEach((a, i) => { if (a.hp.hull <= 0 && q.lost[i] == null) q.lost[i] = now; });
+      const due = Object.values(q.lost).some(t => now - t > CONFIG.home.squad.dead);
+      if (!due || this.dist(s.x, s.y, q.x, q.y) < PATROLS.strayR) continue;
+      s.aliens = s.aliens.filter(a => !q.ships.includes(a));
+      for (const i in q.lost) if (now - q.lost[i] > CONFIG.home.squad.dead) delete q.lost[i];
+      this._fillSquad(q);
+    }
+    if (s.aliens.some(a => a._stray)) s.aliens = s.aliens.filter(a => !(a._stray && a.state === "IDLE" && !a._raidTraderId && this.dist(s.x, s.y, a.x, a.y) > PATROLS.strayR));
+  },
+
   // per-frame: age + drift + cull, roll a spawn, trigger on player approach
   updateEncounters(dt, s) {
     s = s || this.state;
+    this.updateSquads();
     this.updateFactionPatrols(dt, s);
     const enc = s.encounters;
     for (let i = enc.length - 1; i >= 0; i--) {
@@ -114,19 +149,16 @@ Object.assign(GAME, {
   },
 
   // spawn a squad at (x,y) already ALERT — flying into an encounter drags you
-  // in. Squad SIZE and STATS follow local SEC (distance-to-station): danger 1-3
-  // fields 1-2 ships at half strength, danger 7-9 fields 3-6 ships at up to 3.5× hp.
-  // generateGroup clamps followers to 2-4, so over-provision and keep `size`.
+  // in. Size by local danger (dangerGroupSize), strength by CONFIG.spawn.
   _encGroup(s, faction, x, y, opts) {
     opts = opts || {};
     const dl = getDangerLevel(x, y);
     const size = dangerGroupSize(dl, rnd);
     const grp = ForgeFaction.generateGroup(faction, { x, y }, {
-      rng: rnd, followerCount: clamp(size - 1, 2, 4),
-      leaderTier: dl >= 3 ? undefined : "rare", danger: dl,
+      rng: rnd, followerCount: size - 1, danger: dl,
     });
-    const squad = [grp.leader, ...grp.followers].slice(0, Math.max(1, size));
-    for (const a of squad) { applyDangerToShip(a, dl); s.aliens.push(a); }
+    const squad = [grp.leader, ...grp.followers];
+    for (const a of squad) { applyDangerToShip(a, dl); a._stray = true; s.aliens.push(a); }
     if (opts.alert !== false) ForgeFaction.activateGroup(grp.leader, squad);
     return squad;
   },
@@ -239,9 +271,10 @@ Object.assign(GAME, {
     for (let i = s.patrols.length - 1; i >= 0; i--) {
       const p = s.patrols[i];
       p.ships = p.ships.filter(sh => sh.state !== "DEAD" && sh.hp.hull > 0 && s.aliens.includes(sh));
-      if (!p.ships.length) { s.patrols.splice(i, 1); continue; }
-      if (!p.engaged && p.ships.some(sh => sh.aggro || sh.hp.hull < sh.hp.hullMax)) p.engaged = true;
+      if (!p.ships.length) { p.host.patrolLost = this.clock(); s.patrols.splice(i, 1); continue; }
+      if (!p.engaged && p.ships.some(sh => sh.aggro || sh.hp._sinceHit < 1)) p.engaged = true;
       if (this.dist(s.x, s.y, p.cx, p.cy) > PATROLS.despawnR) { this._despawnPatrol(p, s, i); continue; }
+      if (p.engaged && p.ships.every(sh => sh.state === "IDLE")) { p.engaged = false; p.t = PATROLS.life; p.r = CONFIG.homePost; for (const sh of p.ships) sh._woken = false; }   // home again: back to their rounds
       if (p.engaged) continue;   // ForgeFaction AI owns them once the shooting starts
       p.t -= dt;
       if (p.t <= 0) { this._despawnPatrol(p, s, i); continue; }   // shift over, nothing happened
@@ -272,7 +305,7 @@ Object.assign(GAME, {
     for (const st of ForgeWorld.getStations())
       if (this.dist(s.x, s.y, st.pos.x, st.pos.y) < PATROLS.stationClearR) return;
     const cands = (s.outposts || []).filter(o => {
-      if (!CONFIG.factions.includes(o.owner)) return false;
+      if (!CONFIG.factions.includes(o.owner) || this.clock() - o.patrolLost < CONFIG.home.patrol.dead) return false;
       const d = this.dist(s.x, s.y, o.x, o.y);
       return d > PATROLS.spawnMin && d < PATROLS.spawnMax;
     });
@@ -284,10 +317,10 @@ Object.assign(GAME, {
     const angle = rnd() * TAU;
     const dl = o.dangerLevel || getDangerLevel(o.x, o.y);   // stats scale with local SEC
     const grp = ForgeFaction.generateGroup(o.owner, { x: o.x + Math.cos(angle) * r, y: o.y + Math.sin(angle) * r },
-      { rng: rnd, followerCount: 1 + (rnd() * 2 | 0), leaderTier: dl >= 3 ? undefined : "rare", danger: dl });   // 2–3 ships
+      { rng: rnd, followerCount: 1 + (rnd() * 2 | 0), danger: dl });   // 2–3 ships
     const ships = [grp.leader, ...grp.followers];
-    for (const sh of ships) { applyDangerToShip(sh, dl); sh._patrol = true; s.aliens.push(sh); }
-    const p = { outpostId: o.id, faction: o.owner, cx: o.x, cy: o.y,
+    for (const sh of ships) { applyDangerToShip(sh, dl); sh._patrol = true; sh.home = { kind: "patrol", x: o.x, y: o.y }; s.aliens.push(sh); }
+    const p = { host: o, faction: o.owner, cx: o.x, cy: o.y,
       r, angle, t: PATROLS.life, engaged: false, ships };
     s.patrols.push(p);
     return p;

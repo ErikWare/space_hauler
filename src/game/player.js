@@ -190,10 +190,6 @@ Object.assign(GAME, {
   setTapFlyDest(sx, sy) {
     const s = this.state;
     if (!s || !s.tapFly || s.docked || s.onPlanet || s.dead) return false;
-    if ((s.scrambledT || 0) > 0) {
-      if (typeof toast === "function") toast("drive scrambled", "#ff6b6b", 1.4);
-      return false;
-    }
     if (s.fuelOut || s.fuel <= 0.01) {
       if (typeof toast === "function") toast("engines dead — no course", "#ff6b6b", 1.4);
       return false;

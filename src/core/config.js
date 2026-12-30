@@ -657,8 +657,27 @@ const CONFIG = {
     { maxDist: 65000, level: 8 },
     { maxDist: 1e12,  level: 9 },
   ],
-  // Siege specialists (torpedo / bomber) never roll at or below this danger.
-  dangerSiegeMin: 3,
+  // ---- what may spawn at danger 1..9, for every squad in the game (generateGroup, src/modules/faction.js) ----
+  spawn: {
+    ships:  [3, 4, 5, 6, 7, 8, 9, 10, 12],   // in a squad; also how many leave their post to follow the player at once, all squads together
+    lead:   ["rare", "rare", "unique", "elite", "elite", "elite", "elite", "elite", "elite"],       // best tier of a leader
+    crew:   ["normal", "rare", "rare", "unique", "unique", "elite", "elite", "elite", "elite"],     // of the others
+    hull:   ["raider", "raider", "raider", "gunship", "gunship", "gunship", "gunship", "carrier", "carrier"],   // biggest class
+    tricks: [0, 0, 1, 2, 3, 4, 4, 5, 6],     // ships with web, neuter or EMP in a squad
+    siege:  [0, 0, 0, 0, 1, 1, 2, 2, 3],     // bombers and torpedo boats in a squad
+    kinds:  { swarm: 1, escort: 1, logi: 4, tackle: 4, peer: 5, carrier: 8 },   // first danger of each kind of pack; below it a swarm comes
+  },
+  // ---- where enemies belong (updateAlienAI): units from home, seconds of play ----
+  // limit: that far they follow, then they break off and fly home. wake: a player this close to their home is attacked again.
+  // dead: a killed ship is missing that long, saved with the game.
+  home: {
+    squad:   { limit: 3500, wake: 900, dead: 1800 },   // a pack on the map, and whatever has no other place: where it was woken
+    patrol:  { limit: 3000, wake: 500, dead: 600 },    // its outpost; dead: until that outpost sends the next one
+    outpost: { limit: 2500, wake: 800, dead: 1800 },
+    base:    { limit: 4000, wake: 1000, dead: 1800 },
+  },
+  homePost: 450, homeHide: 900,   // u: this near counts as at home; a badly hurt ship keeps this far behind its home
+  homeMend: 300,                  // s at home without a hit, from wreck to whole
   outpostMinDist: 7200,       // organic spacing (≈1-in-5 of the 1425 regions)
   outpostDockR: 110,          // turn-in / capture radius
   outpostGuardStreamR: 5200,  // materialize guards inside this ship distance
