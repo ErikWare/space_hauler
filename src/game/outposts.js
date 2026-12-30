@@ -426,7 +426,9 @@ Object.assign(GAME, {
     const cost = CONFIG.outpostDroneCosts[n];
     if (s.credits < cost) { toast(`need ${cost}cr for a guard drone`, "#ff6b6b"); return false; }
     s.credits -= cost;
-    o.droneGuards.push({ hp: CONFIG.outpostDroneHp, hpMax: CONFIG.outpostDroneHp, tier: n });
+    const tier = Math.min(n, DRONES.tiers.length - 1), hp = CONFIG.outpostDroneHp;
+    o.droneGuards.push({ id: this._nextDroneId++, tier, cls: "attack", role: "guard", hp, maxHp: hp, shield: 0, maxShield: 0,
+      loadout: DRONES.tiers[tier].loadout.map(m => ({ ...m })) });
     toast(`guard drone stationed (${o.droneGuards.length}/${CONFIG.outpostDroneMax})`, "#57d1c9"); sfx("buy");
     return true;
   },
@@ -579,7 +581,7 @@ Object.assign(GAME, {
               const dd = this.dist(o.x, o.y, dr.x, dr.y);
               if (dd < bd) {
                 // tanks are preferred even a bit farther
-                const score = dd / (dr.role === "tank" ? 1.35 : 1);
+                const score = dd / (dr.cls === "tank" ? 1.35 : 1);
                 if (score < bd) { bd = score; bestDrone = dr; }
               }
             }
@@ -783,5 +785,31 @@ Object.assign(GAME, {
     g.fillStyle = col; g.fillText("◆ " + label, CONFIG.W / 2, 196 * bk);
     g.font = "10px monospace"; g.fillStyle = "#9aa7b8"; g.fillText(sub, CONFIG.W / 2, 210 * bk);
     g.textAlign = "left";
+  },
+
+  // What was paid for is still there after save, close and load.
+  garrisonSelfTest() {
+    const fails = [], check = (c, m) => { if (!c) fails.push("FAIL: " + m); };
+    const real = this.state;
+    try {
+      this.init(); let s = this.state;
+      const o = s.outposts[0]; o.owner = "player"; s.credits = 1e5;
+      while (this.buyOutpostDrone(o));
+      check(o.droneGuards.length === CONFIG.outpostDroneMax, "a full garrison is bought");
+      o.droneGuards[1].hp = 37; o.droneGuards[2].cls = "tank";
+      const had = o.droneGuards.map(g => [g.tier, this.droneClass(g), g.hp, g.maxHp, g.loadout.map(m => m.name).join()]);
+      const blob = JSON.parse(JSON.stringify(this.serializeGame()));
+      this.init(); s = this.state; this.applySaveData(blob);
+      const p = s.outposts.find(q => q.id === o.id);
+      check(JSON.stringify(p.droneGuards.map(g => [g.tier, this.droneClass(g), g.hp, g.maxHp, (g.loadout || []).map(m => m.name).join()])) === JSON.stringify(had),
+        "bought guards come back with tier, class, damage and modules, came back: " + JSON.stringify(p.droneGuards));
+      for (let i = 0; i < 60; i++) { s.t += 1 / 60; this.updateOutpostDefense(p, 1 / 60); }
+      check(p.droneGuards.every(g => this.dist(g.x, g.y, p.x, p.y) < 400), "and are on duty");
+      check(new Set(p.droneGuards.map(g => g.id)).size === p.droneGuards.length && p.droneGuards.every(g => g.id < this._nextDroneId), "with numbers of their own");
+      for (const r of blob.outposts) delete r.droneGuards;                      // a save from before this was kept
+      this.init(); check(this.applySaveData(blob) && this.outpostById(o.id).droneGuards.length === 0, "an older save loads, with no guards");
+    } catch (e) { fails.push("FAIL: garrisonSelfTest threw: " + (e && e.stack || e).slice(0, 400)); }
+    finally { this.state = real; }
+    return fails;
   },
 });

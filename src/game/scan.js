@@ -428,10 +428,10 @@ Object.assign(GAME, {
     const s = this.state;
     if (!s.playerFleet) return;
     for (const d of s.playerFleet) {
-      if (d.role !== "escort" && d.role !== "tank") continue;
+      if (!this.onWing(d)) continue;
       if (d.state === "retreat" || d.state === "repair") continue;
       d.targetAlienId = id === "battle_p2" ? "battle_p2" : id;
-      if (d.role !== "tank") d.state = "attack";
+      if (this.droneClass(d) === "attack") d.state = "attack";
     }
   },
 

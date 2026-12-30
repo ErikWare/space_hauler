@@ -96,16 +96,15 @@ Object.assign(GAME, {
 
     const d = s.derived || {};
     const hp = s.hp || {};
-    // Wing parity: P2 flies the same ACTIVE wing a real pilot would — escorts
-    // and tanks only (hangar drones stay benched), capped at the hull's escort
-    // slots. Without this P2 fielded the whole 6+ drone roster and alpha-struck.
+    // Wing parity: P2 flies the same ACTIVE wing a real pilot would (hangar
+    // drones stay benched), capped at the hull's escort slots. Without this P2 fielded the whole 6+ drone roster and alpha-struck.
     const wingCap = hull.escortSlots != null ? hull.escortSlots
       : ((typeof FLEET !== "undefined" && FLEET.max) || 3);
     const fleet = (s.playerFleet || [])
-      .filter(dr => dr.role === "escort" || dr.role === "tank")
+      .filter(this.onWing)
       .slice(0, wingCap)
       .map(dr => ({
-        id: "p2d_" + dr.id, tier: dr.tier, role: dr.role,
+        id: "p2d_" + dr.id, tier: dr.tier, role: dr.role, cls: this.droneClass(dr),
         hp: dr.maxHp, maxHp: dr.maxHp, shield: dr.maxShield, maxShield: dr.maxShield,
         loadout: (dr.loadout || []).map(m => ({ ...m })),
         x: 0, y: 0, vx: 0, vy: 0, wcd: 0, state: "follow", targetId: null,
@@ -168,19 +167,19 @@ Object.assign(GAME, {
     let weapon = null;
     for (const it of slots) if (it && it.weapon) { weapon = JSON.parse(JSON.stringify(it)); break; }
 
-    // Same wing-parity rule as captureBattleCombatant: active escorts/tanks
+    // Same wing-parity rule as captureBattleCombatant: the active wing
     // only, capped at the hull's escort slots (old saves can hold 6+ drones).
     const wingCap = hull.escortSlots != null ? hull.escortSlots
       : ((typeof FLEET !== "undefined" && FLEET.max) || 3);
     const fleet = (Array.isArray(data.fleet) ? data.fleet : [])
-      .filter(dr => dr && (dr.role === "escort" || dr.role === "tank"))
+      .filter(Boolean).map(dr => this.migrateDrone({ ...dr })).filter(this.onWing)
       .slice(0, wingCap)
       .map((dr, i) => {
         const tier = dr.tier || 0;
         const spec = (typeof DRONES !== "undefined" && DRONES.tiers[tier]) || { maxHp: 160, maxShield: 100 };
         return {
           id: "cv_" + (dr.id || i),
-          tier, role: dr.role || "escort",
+          tier, role: dr.role, cls: dr.cls,
           hp: dr.maxHp || spec.maxHp, maxHp: dr.maxHp || spec.maxHp,
           shield: dr.maxShield || spec.maxShield, maxShield: dr.maxShield || spec.maxShield,
           loadout: (dr.loadout || []).map(m => m ? { ...m } : m),
@@ -316,7 +315,7 @@ Object.assign(GAME, {
     // Refresh P1 drones to full
     if (s.playerFleet) {
       for (const d of s.playerFleet) {
-        if (d.role === "escort" || d.role === "tank") {
+        if (this.onWing(d)) {
           d.hp = d.maxHp; d.shield = d.maxShield;
           d.x = s.x; d.y = s.y; d.vx = d.vy = 0;
         }
@@ -544,19 +543,25 @@ Object.assign(GAME, {
 
     // drones: formation follow + combat (parity with player wing DPS curve)
     if (pilot.fleet && pilot.fleet.length) {
+      const C = CONFIG.mend, q = DroneMend.side(pilot);
+      q.fleet = pilot.fleet; q.cap = C.battleCap;
+      q.foe = !!(target.hp && target.hp.hull > 0) && Math.hypot(target.x - pilot.x, target.y - pilot.y) < C.clear;
+      DroneMend.tick(this, q, dt);
       const fireR = (typeof FLEET !== "undefined" && FLEET.fireRange) || 260;
       for (let i = 0; i < pilot.fleet.length; i++) {
         const d = pilot.fleet[i];
         if ((d.hp || 0) <= 0) continue;
-        // tank on point, escorts fan back
-        const isTank = d.role === "tank";
+        // tank on point, the others fan back
+        const cls = this.droneClass(d), isTank = cls === "tank", job = DroneMend.job(d);
         const offA = pilot.heading + Math.PI + (isTank ? 0 : (i - (pilot.fleet.length - 1) / 2) * 0.55);
         const distOff = isTank ? 55 : 85;
         const ox = pilot.x + Math.cos(offA) * distOff;
         const oy = pilot.y + Math.sin(offA) * distOff;
         // engage: close on target if in combat envelope
         let gx = ox, gy = oy;
-        if (canFight && target.hp && target.hp.hull > 0) {
+        if (cls === "repair") {   // keeps its place, or goes to its patient
+          if (job && job.visit) { gx = job.to.x + 60; gy = job.to.y; }
+        } else if (canFight && target.hp && target.hp.hull > 0) {
           const dd = Math.hypot(target.x - d.x, target.y - d.y);
           if (dd < fireR * 2.2) {
             const standoff = isTank ? 70 : 110;
@@ -576,7 +581,7 @@ Object.assign(GAME, {
             // an even wing can't alpha-strike a pilot (droneDmgMul = difficulty)
             const raw = wpn ? (wpn.dmg || 2) : 2;
             const scale = (typeof FLEET !== "undefined" && FLEET.dmgScale) || 0.38;
-            const dmg = Math.max(1, Math.round(raw * scale * (isTank ? 0.55 : 1) * droneDmgMul));
+            const dmg = Math.max(1, Math.round(raw * scale * (cls === "attack" ? 1 : 0.55) * droneDmgMul));
             if (typeof ForgeCombat !== "undefined" && ForgeCombat.applyDamage) {
               ForgeCombat.applyDamage(target, dmg, dmg, dmg);
               if (target.hp) target.hp._sinceHit = 0;
@@ -851,6 +856,7 @@ Object.assign(GAME, {
       for (const d of p2.fleet) {
         if ((d.hp || 0) <= 0) continue;
         const dp = this.SF(d.x, d.y);
+        this.drawMendBeam(g, d, true);
         const ang = Math.atan2(d.y - p2.y, d.x - p2.x);
         const sz = Math.max(8, 11 * z);
         let ddrew = false;

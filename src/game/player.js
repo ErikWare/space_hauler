@@ -952,16 +952,15 @@ Object.assign(GAME, {
   // ---- alien AI (ForgeFaction) — aliens fire on the player inside updateAlienAI ----
   updateAliens(dt) {
     const s = this.state;
-    // Live escort/tank refs — alien AI mutates shield/hp on these objects.
-    const fleet = (s.playerFleet || []).filter(d =>
-      (d.role === "escort" || d.role === "tank") && (d.hp || 0) > 0);
+    // Live wing refs — alien AI mutates shield/hp on these objects.
+    const fleet = (s.playerFleet || []).filter(d => this.onWing(d) && (d.hp || 0) > 0);
     // Battle duel: expose P2 as a targetable entity so NPC noise doesn't
     // only punish P1 (which skewed even-match balance hard toward P2).
     if (s.playMode === "battle" && s.battle && s.battle.p2 && !s.battle.p2.dead
         && s.battle.p2.hp && s.battle.p2.hp.hull > 0) {
       const p2 = s.battle.p2;
       fleet.push({
-        id: p2.id, x: p2.x, y: p2.y, role: "tank",
+        id: p2.id, x: p2.x, y: p2.y, cls: "tank",
         // Flat pools for hitDrone path — map 3-layer into shield+hp
         shield: p2.hp.shield, hp: p2.hp.armor + p2.hp.hull,
         _battleP2: true, _p2Ref: p2,
@@ -1082,7 +1081,7 @@ Object.assign(GAME, {
     if (s.playerFleet) {
       for (let i = s.playerFleet.length - 1; i >= 0; i--) {
         const d = s.playerFleet[i];
-        if ((d.role === "escort" || d.role === "tank") && (d.hp || 0) <= 0)
+        if (this.onWing(d) && (d.hp || 0) <= 0)
           this.destroyFleetDrone(d);
       }
     }

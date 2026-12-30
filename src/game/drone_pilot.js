@@ -5,20 +5,25 @@
 // that returns aim(...).
 //
 // Two kinds of drone:
-//   free    escorts, tanks, guards. The pilot moves d.x, d.y, d.vx, d.vy: combat reads those.
-//   record  trade runs, freighters, reinforcements. The rules move d.x, d.y by the clock; the pilot flies a visible
+//   free    the wing and outpost guards. The pilot moves d.x, d.y, d.vx, d.vy: combat reads those.
+//   record  trade runs, freighters, reinforcements, search and destroy. The rules move d.x, d.y by the clock; the pilot flies a visible
 //           path beside that record and never writes to it. Off screen it costs nothing: the drone is put on its path.
 // A drone that goes from record to free duty flies on from where it was seen. If anything else moves a free drone
 // (dock, respawn, battle bounds), the pilot takes that over.
 //
-// For the renderer, in every role, also for drones the pilot does not fly (search and destroy):
+// For the renderer, in every role, also for drones the pilot does not fly (a battle opponent's):
 //   const v = DronePilot.view(d)
 //   v.x, v.y      world place to draw; DronePilot.screen(GAME, d) gives the place on screen
 //   v.heading     nose, screen angle, y down     v.bank    radians, as ShipRig banks (use with auto = false)
 //   v.thrust, v.boost, v.damage, v.shield        0..1
 //   v.shots, v.shotKind                          shots counts up on each shot: laser, cannon, missile (ShipRig.fire)
 //   v.hits, v.hitAngle                           hits counts up on each hit taken (ShipRig.hit)
-//   v.tier, v.model                              0..2 and 'drone_t0'..'drone_t2'
+//   v.cls, v.tier, v.loadout                     'attack', 'tank' or 'repair', 0..2, the fitted modules
+//   v.model                                      the ShipRig id, 'drone_repair_t1'; put v.loadout on it with fit()
+//   v.mend                                       null, or the beam it holds now (game/drone_mend.js): { to, ship, hull,
+//                                                shield, rate }. From v.x, v.y to the friend `to`: the ship when `ship`,
+//                                                else a drone with a view of its own. hull, shield: which beams are on.
+//                                                The same object every frame: read it, do not keep it.
 // Flight state lives beside the drones, never on them, so nothing of it is saved.
 const DronePilot = (() => {
   const { sin, cos, abs, min, max, hypot, atan2, sqrt, exp, ceil, sign, PI } = Math;
@@ -292,7 +297,7 @@ const DronePilot = (() => {
   }
 
   // Keep station beside a friend, the ship or another drone, on the side the drone comes from. The friend may change at
-  // any time. Not used yet: SH-30 repair drones.
+  // any time. For repair drones on their round.
   function beside(G, d, dt, mate, gap) {
     const s = G.state; gap = gap || (mate === s ? 80 : 60);
     wingFlight(G, d, dt, null, (b, ago) => {
@@ -300,6 +305,7 @@ const DronePilot = (() => {
       if (b.mate !== mate) {
         b.mate = mate; b.mateAt = b.clock; b.mateRun = run; b.mateSide = (b.x - mate.x) * lx + (b.y - mate.y) * ly < 0 ? -1 : 1;
         const at = b.mateSide * gap; if (others(b).some(q => hypot(q.x - mate.x - lx * at, q.y - mate.y - ly * at) < 45)) b.mateSide *= -1;   // that side is taken
+        const at2 = b.mateSide * gap; if (mate !== s && hypot(mate.x + lx * at2 - s.x, mate.y + ly * at2 - s.y) < hull(G, s).r + 12) b.mateSide *= -1;   // or the ship is there
       }
       const swing = 1.8 * (b.clock - b.mateAt); b.mateAt = b.clock;
       b.mateRun = wrap(b.mateRun + clamp(wrap(run - b.mateRun), -swing, swing));
@@ -392,6 +398,15 @@ const DronePilot = (() => {
     fly(s, b, dt, (q, ago) => { const p = mark(q, ago), v = hypot(p.vx, p.vy), gap = hypot(p.x - q.x, p.y - q.y);
       return aim(p.x, p.y, p.vx, p.vy, { cap: max(FLEET.maxSpeed, v * 1.3 + 120 + gap * 0.3), face: p.face, still, hook: 1, apart: !still || gap > 36, turn: still ? 1.8 : LIMIT.turn, plane: 1 }); });
   }
+  // Search and destroy (battle): the rules fly the record in a straight line to within reach of the target. What is
+  // seen follows it, swings in when it arrives, and weaves there, each drone in its own time, while it shoots.
+  function sortie(G, d, dt, foe, moving) {
+    follow(G, d, dt, (q, ago) => {
+      if (moving) return { x: d.x - d.vx * ago, y: d.y - d.vy * ago, vx: d.vx, vy: d.vy };
+      const e = q.clock * 1.9 + (d.id || 0) * 2.4, w = 1.9, R = 38;
+      return { x: d.x + cos(e) * R, y: d.y + sin(e) * R, vx: -sin(e) * R * w, vy: cos(e) * R * w, face: foe ? atan2(foe.y - q.y, foe.x - q.x) : null };
+    });
+  }
   // Pads of a station for a run to or from another place: a row on the side that faces it.
   function stationPad(at, to, off) {
     const L = hypot(to.x - at.x, to.y - at.y) || 1, ux = (to.x - at.x) / L, uy = (to.y - at.y) / L;
@@ -399,7 +414,7 @@ const DronePilot = (() => {
   }
 
   // ---- what the renderer reads ---------------------------------------------------------
-  const tier = d => clamp(d.tier | 0, 0, DRONES.tiers.length - 1);
+  const NONE = [], tier = d => clamp(d.tier | 0, 0, DRONES.tiers.length - 1);
   function view(d) {
     const s = GAME.state, b = body(d);
     if (abs(b.seen - s.t) > 0.06 && !b.record) {                // not flown here: follow its own movement
@@ -410,9 +425,10 @@ const DronePilot = (() => {
       b.bank = ease(b.bank, clamp(b.spin * 0.24, -0.62, 0.62), 8, dt); b.thrust = ease(b.thrust, sp > 8 ? 0.6 : 0.1, 8, dt); b.boost = 0; b.plane = b.ride = 0;
       if (dt > 0) feel(s, b);
     }
+    const cls = GAME.droneClass(d), job = DroneMend.job(d);
     return { x: b.x, y: b.y, vx: b.vx, vy: b.vy, heading: b.h, bank: b.bank, thrust: b.thrust, boost: b.boost,
-      damage: d.maxHp || d.hpMax ? 1 - clamp((d.hp || 0) / (d.maxHp || d.hpMax), 0, 1) : 0, shield: d.maxShield ? clamp((d.shield || 0) / d.maxShield, 0, 1) : 0,
-      shots: b.shots, shotKind: b.shotKind, hits: b.hits, hitAngle: b.hitAngle, tier: tier(d), model: "drone_t" + tier(d), goalX: b.gx, goalY: b.gy };
+      damage: d.maxHp ? 1 - clamp((d.hp || 0) / d.maxHp, 0, 1) : 0, shield: d.maxShield ? clamp((d.shield || 0) / d.maxShield, 0, 1) : 0,
+      shots: b.shots, shotKind: b.shotKind, hits: b.hits, hitAngle: b.hitAngle, cls, tier: tier(d), loadout: d.loadout || NONE, model: "drone_" + cls + "_t" + tier(d), mend: job && job.rate > 0 && !job.self ? job : null, goalX: b.gx, goalY: b.gy };
   }
   // Outposts, stations and lanes are drawn on the pitched plane, ships in a fight on the flat one. A drone on duty at
   // an outpost or on a lane is drawn with them, an escort with its ship; it moves over smoothly when its duty changes.
@@ -425,7 +441,7 @@ const DronePilot = (() => {
     b.shots++; b.shotKind = w ? w.type : /cannon/i.test(mod.name || "") ? "cannon" : "laser";
   }
 
-  return { LIMIT, RING, view, screen, shot, place, moor, slot, pointSlot, pad, stationPad, wing, escort, tank, attack, retreat, beside, guard, screenLine, defend, park, lane, follow };
+  return { LIMIT, RING, view, screen, shot, place, moor, slot, pointSlot, pad, stationPad, wing, escort, tank, attack, retreat, beside, guard, screenLine, defend, park, lane, follow, sortie };
 })();
 
 Object.assign(GAME, {
@@ -438,9 +454,9 @@ Object.assign(GAME, {
     let s, clock = 5e6;
     const fresh = () => { s = this.state = Object.assign(Object.create(real), { x: 0, y: 0, vx: 0, vy: 0, heading: 0, t: clock, cam: { x: 0, y: 0, zoom: 1 }, docked: false, onPlanet: null,
       dead: false, aliens: [], tows: [], playerFleet: [], battle: null, playMode: "campaign", scanActiveId: null }); };
-    const drone = (role, tier = 0) => { const q = DRONES.tiers[tier]; return { id: 990000 + s.playerFleet.length, tier, role, state: "follow", x: undefined, y: undefined, vx: 0, vy: 0, wcd: 1e9,
+    const drone = (role, tier = 0, cls) => { const q = DRONES.tiers[tier]; return { id: 990000 + s.playerFleet.length, tier, role, cls, state: "follow", x: undefined, y: undefined, vx: 0, vy: 0, wcd: 1e9,
       targetAlienId: null, hp: q.maxHp, maxHp: q.maxHp, shield: q.maxShield, maxShield: q.maxShield, fuel: q.maxFuel, maxFuel: q.maxFuel, loadout: q.loadout.map(m => ({ ...m })) }; };
-    const wing = (n, role = "escort") => { for (let i = 0; i < n; i++) s.playerFleet.push(drone(role, i % 3)); this.reindexFormation(s); };
+    const wing = (n, cls) => { for (let i = 0; i < n; i++) s.playerFleet.push(drone("escort", i % 3, cls)); this.reindexFormation(s); };
     const foe = (x, y) => { const a = { id: "pilot-test-" + s.aliens.length, x, y, vx: 0, vy: 0, state: "COMBAT", hp: { hull: 1e9, hullMax: 1e9, armor: 0, shield: 0 } }; s.aliens.push(a); return a; };
     // Step the world; watch every drone for overlap, jumps, too hard a turn or push, flying sideways.
     const watch = (label, hz, list) => { const m = { sep: 1e9, turn: 0, step: 0, slip: 0, gain: 0 }, last = new Map();
@@ -493,7 +509,7 @@ Object.assign(GAME, {
         fresh(); wing(2); s.vx = 180; fly(1); const [d, mate] = s.playerFleet, b = foe(700, 300); m = watch("role change", hz, () => [d]);
         const run = (sec, f) => { for (let i = 0; i < sec * hz; i++) tick(() => { s.x += s.vx * h; s.cam.x = s.x; P.wing(s, h, 2); P.escort(this, mate, h, null); f(); m.look(); }); };
         run(0.7, () => P.tank(this, d, h, b)); run(0.7, () => { d.targetAlienId = b.id; P.attack(this, d, h, b); }); run(0.7, () => P.retreat(this, d, h, b)); run(0.7, () => P.escort(this, d, h, b));
-        run(3, () => P.beside(this, d, h, mate)); check(Math.abs(hyp(d.x - mate.x, d.y - mate.y) - 60) < 12, "keeps station beside a wing drone, " + hyp(d.x - mate.x, d.y - mate.y).toFixed(0) + "u");
+        run(3, () => P.beside(this, d, h, mate)); check(hyp(d.x - s.x, d.y - s.y) > 70, "beside a wing drone and not on the ship, " + hyp(d.x - s.x, d.y - s.y).toFixed(0) + "u"); check(Math.abs(hyp(d.x - mate.x, d.y - mate.y) - 60) < 12, "keeps station beside a wing drone, " + hyp(d.x - mate.x, d.y - mate.y).toFixed(0) + "u");
         run(3, () => P.beside(this, d, h, s)); check(Math.abs(hyp(d.x - s.x, d.y - s.y) - 80) < 12, "then beside the ship, " + hyp(d.x - s.x, d.y - s.y).toFixed(0) + "u"); m.judge(30, 1000);
 
         // garrisons of 1 to 6: equal gaps, nose along the path, never over the deck
@@ -545,8 +561,8 @@ Object.assign(GAME, {
         if (i === 0) check(Math.abs(hyp(v.x - A.pos.x, v.y - A.pos.y) - 157) < 30, "a trader leaves from its pad"); if (prev) jump = Math.max(jump, hyp(v.x - prev.x, v.y - prev.y)); prev = v; if (arrive != null) slow = Math.min(slow, hyp(v.vx, v.vy)); }
       check(arrive != null && Math.abs(arrive - eta) <= 0.07, "arrives when it always did, " + arrive + " s for " + eta.toFixed(2)); check(trader.payout === 123, "pay unchanged"); check(rec < 0.01, "the pilot never writes to the record of a run, off by " + rec.toFixed(1));
       check(worst < 260, "what is seen stays with the record, off by " + worst.toFixed(0) + "u"); check(jump < DRONES.tradeSpeed * 1.3 / 30 + 1, "no jump on the lane, " + jump.toFixed(1) + "u"); check(cruise < DRONES.tradeSpeed * 1.25, "cruise speed " + cruise.toFixed(0)); check(brake < DRONES.tradeSpeed * 0.2, "slows down before the pad, " + brake.toFixed(0) + " u/s on arrival"); check(slow < 5, "stops on the pad, " + slow.toFixed(1) + " u/s");
-      check(P.view(trader).tier === 2 && P.view(trader).model === "drone_t2", "a trader keeps its own tier");
-      for (const role of ["escort", "tank", "claim", "stationed", "reinforce", "hangar"]) for (const tier of [0, 1, 2]) check(P.view(drone(role, tier)).model === "drone_t" + tier, "tier of " + role);
+      check(P.view(trader).tier === 2 && P.view(trader).model === "drone_attack_t2", "a trader keeps its own tier");
+      for (const role of ["escort", "trade", "claim", "stationed", "reinforce", "hangar", "snd", "guard"]) for (const cls of ["attack", "tank", "repair"]) for (const tier of [0, 1, 2]) check(P.view(drone(role, tier, cls)).model === "drone_" + cls + "_t" + tier, "class and tier of " + role);
 
       // shots and hits are counted for the renderer
       fresh(); wing(1); const g1 = s.playerFleet[0]; step(1 / 60); const v0 = P.view(g1); foe(0, 900); P.shot(g1, { name: "x", srcItem: { weapon: { type: "missile" } } }); g1.hp -= 5; step(1 / 60); const v1 = P.view(g1);

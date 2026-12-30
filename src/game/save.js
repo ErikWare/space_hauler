@@ -48,7 +48,7 @@ Object.assign(GAME, {
       // ---- world ----
       outposts: s.outposts.map(o => ({ id: o.id, owner: o.owner, faction: o.faction,
         discovered: !!o.discovered, shield: o.shield, armor: o.armor, hull: o.hull,
-        modules: o.modules || [], stationedDrones: o.stationedDrones || [],
+        modules: o.modules || [], stationedDrones: o.stationedDrones || [], droneGuards: o.droneGuards || [],
         // Per-network reinforce backlog lives on the network root outpost
         reinforceQueue: o.reinforceQueue || [],
         reinforceTransit: (o.reinforceTransit || []).map(t => ({
@@ -197,6 +197,7 @@ Object.assign(GAME, {
     // ---- companion fleet (trade-run drones keep their wall-clock route) ----
     if (Array.isArray(data.fleet)) {
       s.playerFleet = data.fleet;
+      s.playerFleet.forEach(this.migrateDrone, this);
       for (const d of s.playerFleet) if (d.role !== "trade") { d.x = s.x; d.y = s.y; d.vx = d.vy = 0; d.targetAlienId = null; }
       this.reindexFormation(s);
     }
@@ -214,6 +215,9 @@ Object.assign(GAME, {
       if (typeof getDangerLevel === "function") o.dangerLevel = getDangerLevel(o.x, o.y);
       o.modules = Array.isArray(rec.modules) ? rec.modules : [];
       o.stationedDrones = Array.isArray(rec.stationedDrones) ? rec.stationedDrones : [];
+      // guards bought with credits: saved since v1.1.0, none in older saves
+      o.droneGuards = Array.isArray(rec.droneGuards) ? rec.droneGuards : [];
+      for (const d of o.droneGuards) { d.x = o.x; d.y = o.y; d.vx = d.vy = 0; }
       // normalize restored freighters back to their berth — wall-clock trade legs
       // (route.departMs) are stale across sessions; loops re-depart on their own
       for (const d of o.stationedDrones) {
@@ -237,6 +241,7 @@ Object.assign(GAME, {
           o.reinforceQueue.push(d);
         }
       }
+      for (const list of [o.stationedDrones, o.droneGuards, o.reinforceQueue]) list.forEach(this.migrateDrone, this);
       const region = this.regionGet(o.regionId);
       if (o.owner === "player") {
         o.capturable = false; o.provoked = false;
@@ -275,10 +280,10 @@ Object.assign(GAME, {
         e.hp.hull = e.destroyed ? 0 : clamp(+rec.emp.hull || 0, 0, e.hp.hullMax);
       }
     }
-    // drone id counter must clear everything restored (fleet + outpost berths)
+    // drone id counter must clear everything restored (fleet, outpost berths, guards, queues)
     let maxDrone = 0;
     for (const d of s.playerFleet) maxDrone = Math.max(maxDrone, d.id || 0);
-    for (const o of s.outposts) for (const d of (o.stationedDrones || [])) maxDrone = Math.max(maxDrone, d.id || 0);
+    for (const o of s.outposts) for (const d of [...(o.stationedDrones || []), ...(o.droneGuards || []), ...(o.reinforceQueue || [])]) maxDrone = Math.max(maxDrone, d.id || 0);
     this._nextDroneId = Math.max(this._nextDroneId || 1, maxDrone + 1);
     // ---- political map (the saved controllers are authoritative over any recalc) ----
     if (data.regionControllers) for (const id in data.regionControllers) setRegionController(id, data.regionControllers[id]);

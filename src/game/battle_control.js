@@ -524,7 +524,7 @@ Object.assign(GAME, {
     s.invuln = 3;
     if (s.tows && s.tows.length && typeof this.dropAllTows === "function") this.dropAllTows();
     for (const d of s.playerFleet || []) {
-      if (d.role === "escort" || d.role === "tank") {
+      if (this.onWing(d)) {
         d.hp = d.maxHp; d.shield = d.maxShield;
         d.x = s.x; d.y = s.y; d.vx = d.vy = 0;
       }
@@ -830,12 +830,14 @@ Object.assign(GAME, {
         }
       }
 
+      let moving = false;
       if (tgt) {
         const tx = tgt.x != null ? tgt.x : s.x, ty = tgt.y != null ? tgt.y : s.y;
         const dx = tx - d.x, dy = ty - d.y;
         const dist = Math.hypot(dx, dy) || 1;
         const standoff = tKind === "outpost" ? 150 : 85;
         if (dist > standoff) {
+          moving = true;
           const step = REINFORCE.snDSpeed * dt;
           d.x += (dx / dist) * step;
           d.y += (dy / dist) * step;
@@ -899,11 +901,13 @@ Object.assign(GAME, {
                 }
               }
               d.wcd = 1 / (ws[0].fireRate || 1);
+              DronePilot.shot(d, ws[0]);
             }
           }
         }
       }
 
+      DronePilot.sortie(this, d, dt, tgt, moving);   // the look of it; the record above stays the truth
       // Incoming
       if (owner === "player")
         this._battleDroneCombatTick(d, dt, fireR, p2, false, { canKillPilot: false, unlimitedFuel: unlimited });
@@ -1006,10 +1010,9 @@ Object.assign(GAME, {
     if (!rf) return;
     const z = s.cam.zoom, viewR = Math.max(CONFIG.W, CONFIG.H) * 0.6 / z + 900;
     const drawOne = (d, col) => {
-      if (this.dist(d.x, d.y, s.cam.x, s.cam.y) > viewR) return;
-      const p = this.SF(d.x, d.y), sz = 9 * z;
-      const sp = Math.hypot(d.vx || 0, d.vy || 0);
-      const ang = sp > 8 ? Math.atan2(d.vy, d.vx) : s.t * 0.5;
+      const v = DronePilot.view(d);
+      if (this.dist(v.x, v.y, s.cam.x, s.cam.y) > viewR) return;
+      const p = DronePilot.screen(this, d), sz = 9 * z, ang = v.heading;
       if (!ART.draw(g, "drone_t" + (d.tier || 0), p.x, p.y, sz * (2.8 + (d.tier || 0) * 0.4), ang))
         this.drawDroneShape(g, p.x, p.y, ang, sz, col);
       const barW = 26 * z, barY = p.y - sz - 8 * z;
@@ -1220,5 +1223,38 @@ Object.assign(GAME, {
     }
     const end = snap();
     return { ok: true, start, end, seconds, starvedRival: !!opts.starveRival, starvedPlayer: !!opts.starvePlayer };
+  },
+
+  // Search and destroy flies on the pilot, and the pilot changes nothing: with it and without it the same records.
+  sndPilotSelfTest() {
+    const fails = [], check = (c, m) => { if (!c) fails.push("FAIL: " + m); };
+    const real = this.state, rnd = Math.random, sortie = DronePilot.sortie, H = 1 / 60;
+    const run = seen => {
+      let seed = 7; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      DronePilot.sortie = seen ? sortie : () => {};
+      this.init(); const s = this.state, [home, goal] = s.outposts;
+      Object.assign(s, { playMode: "battle", aliens: [], docked: false, x: home.x + 9e4, y: home.y, battle: { t: 0, p2: null } });
+      for (const o of s.outposts) o.owner = "player"; goal.owner = "rival"; goal._ships = null;
+      Object.assign(s.cam, { x: goal.x - 500, y: goal.y, zoom: 0.4 });
+      const mk = i => ({ id: 98e4 + i, tier: i % 3, role: "snd", state: "snd", x: goal.x - 1500 - i * 30, y: goal.y + i * 40, vx: 0, vy: 0, hp: 200, maxHp: 200, shield: 60, maxShield: 60, fuel: 1e4, maxFuel: 1e4, wcd: 0,
+        loadout: [{ type: "weapon", name: "G", dmg: 2, fireRate: 1.4 }] });
+      const mine = [0, 1, 2].map(mk), theirs = [3, 4].map(mk); theirs.forEach(d => { d.hp = 30; }); this._ensureBattleReinforce().snD = mine; this._ensureBattleReinforce().rival.snD = theirs;
+      const log = []; let far = 0, off = 0, still = 0, n = 0;
+      for (let i = 0; i < 900; i++) {
+        s.t += H; const was = mine.map(d => { const v = DronePilot.view(d); return [v.x, v.y]; });
+        this._updateSnDList(mine, H, "player"); this._updateSnDList(theirs, H, "rival");
+        log.push([...mine, ...theirs].map(d => [d.id, d.x, d.y, d.hp, d.shield, d.fuel, d.wcd]).join(";") + "|" + goal.hull);
+        if (seen) mine.forEach((d, k) => { const v = DronePilot.view(d); n++; far = Math.hypot(v.x - d.x, v.y - d.y); if (far > 150) off++; if (i > 60 && was[k] && Math.hypot(v.x - was[k][0], v.y - was[k][1]) < 0.02) still++; });
+      }
+      return { log: log.join(), off, still, n, left: goal.hull, full: goal.hullMax };
+    };
+    try {
+      const a = run(true), b = run(false);
+      check(a.log === b.log, "with the pilot and without it: the same places, fuel, damage and hits");
+      check(a.left < a.full, "they reach the outpost and hurt it");
+      check(a.n > 1000 && a.off < a.n * 0.08 && a.still < a.n * 0.02, "seen near their record, but for a turn when it dashes off, and never frozen: " + a.off + " and " + a.still + " of " + a.n);
+    } catch (e) { fails.push("FAIL: sndPilotSelfTest threw: " + (e && e.stack || e).slice(0, 400)); }
+    finally { Math.random = rnd; DronePilot.sortie = sortie; this.state = real; }
+    return fails;
   },
 });

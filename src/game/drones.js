@@ -57,7 +57,7 @@ const DRONES = {
                 { type: "repair", name: "Repair Bot", dmg: 0, amount: 5, fuelCost: 0.5, fireRate: 0.5 }] },
     { name: "Armored",    cost: 150, materials: [{ type: "platinum", n: 2 }, { type: "gold", n: 3 }],
       payout: 450, successRate: 0.91, maxFuel: 180, maxHp: 480, maxShield: 320,
-      // Armored = tank hull (high shield/hp). DPS is modest — assign TANK role to soak.
+      // Armored = tank hull (high shield/hp). DPS is modest — set it to TANK to soak.
       loadout: [{ type: "weapon", name: "Drone Cannon", dmg: 5, amount: 0, fuelCost: 1.5, fireRate: 0.95 },
                 { type: "repair", name: "Nano Repair Rig", dmg: 0, amount: 7, fuelCost: 0.5, fireRate: 0.5 },
                 { type: "remote", name: "Remote Shield", dmg: 0, amount: 9, fuelCost: 0.4, fireRate: 0.5, range: 420 }] },
@@ -526,7 +526,7 @@ Object.assign(GAME, {
     const cap = document.getElementById("drCap");
     if (cap) {
       const wing = typeof this.escortCap === "function" ? this.escortCap() : FLEET.max;
-      let txt = `owned ${s.playerFleet.length}/${DRONES.ownedMax} · escorts ${this.escorts(s).length}/${wing}`;
+      let txt = `owned ${s.playerFleet.length}/${DRONES.ownedMax} · wing ${this.escorts(s).length}/${wing}`;
       txt += ` · reinforce ${netQ}q/${netFly}fly`;
       cap.textContent = txt;
     }
@@ -539,7 +539,7 @@ Object.assign(GAME, {
       s.playerFleet.forEach((d, fi) => {
         const row = this._drEl("drDrone", null, dm.list);
         this._drEl("drTag t" + d.tier, DRONES.tiers[d.tier].name, row);
-        this._drEl("drRoute", (d.role || "hangar").toUpperCase() + " · HP " + Math.round(d.hp) + "/" + d.maxHp, row);
+        this._drEl("drRoute", this.droneLabel(d) + " · HP " + Math.round(d.hp) + "/" + d.maxHp, row);
         const out = this._drEl("drBarOut", null, row);
         const fill = this._drEl("drBarFill flHp", null, out);
         fill.style.width = Math.round(clamp(d.hp / d.maxHp, 0, 1) * 100) + "%";

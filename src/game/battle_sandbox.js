@@ -376,7 +376,7 @@ Object.assign(GAME, {
       const spec = DRONES.tiers[tier] || DRONES.tiers[0];
       s.playerFleet.push({
         id: (this._nextDroneId = (this._nextDroneId || 1) + 1) - 1,
-        tier, role: i === 0 && wing > 1 ? "tank" : "escort",
+        tier, role: "escort", cls: i === 0 && wing > 1 ? "tank" : "attack",
         hp: spec.maxHp, maxHp: spec.maxHp,
         shield: spec.maxShield, maxShield: spec.maxShield,
         fuel: spec.maxFuel, maxFuel: spec.maxFuel,

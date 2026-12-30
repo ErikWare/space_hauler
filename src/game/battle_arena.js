@@ -449,7 +449,7 @@ Object.assign(GAME, {
     // Keep wingmen inside too
     if (s.playerFleet) {
       for (const d of s.playerFleet) {
-        if (d.role !== "escort" && d.role !== "tank") continue;
+        if (!this.onWing(d)) continue;
         if (d.x < b.minX) d.x = b.minX;
         if (d.x > b.maxX) d.x = b.maxX;
         if (d.y < b.minY) d.y = b.minY;

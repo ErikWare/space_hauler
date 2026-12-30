@@ -443,7 +443,7 @@ Object.assign(GAME, {
     // Sync fleet drones to player
     if (s.playerFleet) {
       for (const d of s.playerFleet) {
-        if (d.role === "escort" || d.role === "tank") {
+        if (this.onWing(d)) {
           d.x = s.x; d.y = s.y; d.vx = d.vy = 0; d.hp = d.maxHp; d.shield = d.maxShield;
         }
       }
@@ -474,7 +474,7 @@ Object.assign(GAME, {
       s.activeShipId = data.activeShipId || s.ships[0].id;
     }
     if (Array.isArray(data.fleet)) {
-      s.playerFleet = data.fleet.map(d => ({ ...d, loadout: (d.loadout || []).map(m => m ? { ...m } : m) }));
+      s.playerFleet = data.fleet.map(d => this.migrateDrone({ ...d, loadout: (d.loadout || []).map(m => m ? { ...m } : m) }));
     }
     // Rebind equipment rack from active ship
     const ship = (s.ships || []).find(sh => sh.id === s.activeShipId) || (s.ships && s.ships[0]);

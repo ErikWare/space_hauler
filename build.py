@@ -35,7 +35,7 @@ MODULES = [
 GAME_FILES = [
     "core/config.js", "content/catalog.js", "content/planet_data.js", "game/sprites.js", "core/camera.js", "core/input.js", "core/physics.js",
     "world/stars.js", "world/planets.js", "world/ores.js", "world/fields.js", "world/regions.js", "world/junk.js", "world/obstacles.js", "world/rendering.js", "world/fog.js",
-    "game/drone_pilot.js", "game/audio.js", "game/player.js", "game/economy.js", "game/item_icons.js", "game/ui.js", "game/encounters.js", "game/enemy_bases.js", "game/outposts.js", "game/reinforce_net.js",
+    "game/drone_pilot.js", "game/drone_mend.js", "game/audio.js", "game/player.js", "game/economy.js", "game/item_icons.js", "game/ui.js", "game/encounters.js", "game/enemy_bases.js", "game/outposts.js", "game/reinforce_net.js",
     "game/regions.js", "game/sites.js", "game/scan.js", "game/lineage.js", "game/politics.js", "game/victory.js", "game/tutorial.js",
     "game/faction_campaign.js",
     "game/drones.js", "game/ships.js", "game/contracts.js", "game/quests.js", "game/radio.js", "game/fleet.js", "game/npc_traders.js", "game/trade_routes.js", "game/trade_lanes.js", "game/hail.js", "game/galaxy_map.js", "game/objectives.js",
@@ -198,6 +198,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     background:#1a2230;box-shadow:none;cursor:default;flex:none;transition:transform .12s,box-shadow .12s,border-color .12s}
   #loWingDots .loWingDot.filled{border-color:#00e5cc;background:#00e5cc;box-shadow:0 0 6px rgba(0,229,204,.45);cursor:pointer}
   #loWingDots .loWingDot.tank{border-color:#ffb45e;background:#ffb45e;box-shadow:0 0 6px rgba(255,180,94,.45);cursor:pointer}
+  #loWingDots .loWingDot.repair{border-color:#7bd88f;background:#7bd88f;box-shadow:0 0 6px rgba(123,216,143,.45);cursor:pointer}
   #loWingDots .loWingDot.on{transform:scale(1.35);border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.55),0 0 10px rgba(143,208,255,.7)}
   #loWingDots .loWingDot:disabled{opacity:1}
   #loActiveBtn{font-size:10px;padding:6px 14px}
@@ -404,18 +405,20 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   @media (max-width:600px){
     .ftSection{padding:8px 9px}
     .flCard{padding:8px 9px}
-    .flToHangar,.flToEscort,.flToTank,.flTrade,.flRemove{padding:4px 7px;font-size:9px}
+    .flToHangar,.flToEscort,.flTrade,.flRemove{padding:4px 7px;font-size:9px}
     .flBarOut{width:72px}
   }
   .flTop{display:flex;align-items:center;gap:8px}
   .flRole{flex:none;padding:2px 8px;border-radius:6px;border:1px solid;font-size:9px;font-weight:700;letter-spacing:.6px}
   .flSlotLbl{flex:1;font-size:10px;font-weight:700;letter-spacing:.6px;color:#00e5cc}
   .flRemove{border-color:#5a2a34;color:#ff8a8a;padding:4px 9px;font-size:10px}
-  .flToHangar,.flToEscort,.flToTank,.flTrade{padding:4px 9px;font-size:10px}
+  .flToHangar,.flToEscort,.flTrade{padding:4px 9px;font-size:10px}
   .flToEscort{border-color:#1c5a54;color:#dffdf8}
   .flToEscort:disabled{opacity:.45;cursor:default}
-  .flToTank{border-color:#5a4a2a;color:#ffb45e}
-  .flToTank:disabled{opacity:.45;cursor:default}
+  .flClassRow{display:flex;gap:6px}
+  .flClass{flex:1;min-width:0;min-height:44px;padding:4px 2px;font-size:11px;font-weight:700;letter-spacing:.6px;color:#8a97ab}
+  .flClass.on{background:#1b2a3f;border-color:currentColor}
+  .flClass:disabled{opacity:.45;cursor:default}
   .flClaim{padding:8px 14px;font-size:12px;font-weight:700;letter-spacing:.6px;
     background:#1c5a54;border-color:#2c8b82;color:#dffdf8}
   .flClaim:hover{background:#247a72}
@@ -1091,8 +1094,8 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       <h2>Drones — drag between wing and hangar · buttons still work</h2>
       <div id="ftSections">
         <div class="ftSection" id="ftWingSec" data-drop="escort">
-          <div class="ftSecHead">Escort Wing · <span id="ftWingCount">0/1</span></div>
-          <div class="ftSecHint">On your ship — drag here from the hangar (or use JOIN ESCORT)</div>
+          <div class="ftSecHead">Wing · <span id="ftWingCount">0/1</span></div>
+          <div class="ftSecHint">On your ship — drag here from the hangar (or use JOIN WING)</div>
           <div id="ftWingList" class="ftDropList"></div>
         </div>
         <div class="ftSection" id="ftHangarSec" data-drop="hangar">
@@ -1484,6 +1487,18 @@ def check():
     const dpok = Array.isArray(dpf) && dpf.length === 0;
     console.log((dpok ? 'GREEN  ' : 'FAIL   ') + 'GAME.dronePilotSelfTest' + (dpok ? '' : ' ' + JSON.stringify(dpf)));
     if (!dpok) bad++;
+    const dmf = globalThis.GAME.droneMendSelfTest ? globalThis.GAME.droneMendSelfTest() : ['droneMendSelfTest missing'];
+    const dmok = Array.isArray(dmf) && dmf.length === 0;
+    console.log((dmok ? 'GREEN  ' : 'FAIL   ') + 'GAME.droneMendSelfTest' + (dmok ? '' : ' ' + JSON.stringify(dmf)));
+    if (!dmok) bad++;
+    const sdf = globalThis.GAME.sndPilotSelfTest ? globalThis.GAME.sndPilotSelfTest() : ['sndPilotSelfTest missing'];
+    const sdok = Array.isArray(sdf) && sdf.length === 0;
+    console.log((sdok ? 'GREEN  ' : 'FAIL   ') + 'GAME.sndPilotSelfTest' + (sdok ? '' : ' ' + JSON.stringify(sdf)));
+    if (!sdok) bad++;
+    const gaf = globalThis.GAME.garrisonSelfTest ? globalThis.GAME.garrisonSelfTest() : ['garrisonSelfTest missing'];
+    const gaok = Array.isArray(gaf) && gaf.length === 0;
+    console.log((gaok ? 'GREEN  ' : 'FAIL   ') + 'GAME.garrisonSelfTest' + (gaok ? '' : ' ' + JSON.stringify(gaf)));
+    if (!gaok) bad++;
     const tlf = globalThis.GAME.tradeLanesSelfTest ? globalThis.GAME.tradeLanesSelfTest() : ['tradeLanesSelfTest missing'];
     const tlok = Array.isArray(tlf) && tlf.length === 0;
     console.log((tlok ? 'GREEN  ' : 'FAIL   ') + 'GAME.tradeLanesSelfTest' + (tlok ? '' : ' ' + JSON.stringify(tlf)));
