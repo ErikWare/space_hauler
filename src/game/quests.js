@@ -100,13 +100,13 @@ const QUEST_TUTOR = {
   refine_drone: { need: 2, reward: 1200, unit: "milestones", title: "BARS AND A WINGMAN",
     desc: "Raw ore is ballast with a price tag. Run it through the station refinery into bars, and put one drone on your wing while you are docked.",
     poll: (G, s) => (G._tutorRefined(s) ? 1 : 0) + (G.escorts(s).length >= 1 ? 1 : 0),
-    text: (G, s) => `refine ore ${G._tutorRefined(s) ? "✓" : "✗"} · 1 drone escorting ${G.escorts(s).length >= 1 ? "✓" : "✗"}` },
+    text: (G, s) => `refine ore ${G._tutorRefined(s) ? "✓" : "✗"} · 1 drone on your wing ${G.escorts(s).length >= 1 ? "✓" : "✗"}` },
   // Starter Vulture only fields 1 escort; Q8 teaches ownership vs wing space —
   // build a second drone that waits in the hangar (garrison / trade / next hull).
   wing_two: { need: 2, reward: 400, unit: "drones owned", title: "HANGAR RESERVE",
     desc: "Your tug only flies one wing drone. Build a second for the hangar — garrison work, trade runs, and the next hull's bigger deck.",
     poll: (G, s) => (s.playerFleet || []).length,
-    text: (G, s) => `${Math.min(2, (s.playerFleet || []).length)}/2 drones owned (build at DRONES; only one can escort on a starter tug)` },
+    text: (G, s) => `${Math.min(2, (s.playerFleet || []).length)}/2 drones owned (build at DRONES; only one fits the wing of a starter tug)` },
   // Baselined against the LIFETIME capture counter (outposts.js:182) rather than
   // against "do you own one": a player who took an outpost during Q1-Q6 should
   // still be asked to take one now, and capturedOutpostCount only ever rises, so
