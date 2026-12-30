@@ -330,6 +330,6 @@ const LandRig = (() => {
     if (!work.all) { const p = P.see((P.start.x + 0.5) * T, (P.start.y + 0.75) * T), at = (v, o) => floor((v + o) / CH); for (let j = at(p.y, -H * 0.6); j <= at(p.y, H * 0.6); j++) for (let i = at(p.x, -W * 0.6); i <= at(p.x, W * 0.6); i++) if (!work.r.square(i, j)) { work.r.bake(i, j, true); if (late()) return 1; } work.all = true; } return 0;
   }
   const ready = P => work && work.P === P ? work.r : null, forget = () => { work = null; gpu = null; };
-  return { plan, picture, sorted, turn, prepareStep, ready, forget, GROUNDS, VIEWS, SUN, CH };
+  return { plan: def => work && work.P.def === def ? work.P : plan(def), picture, sorted, turn, prepareStep, ready, forget, GROUNDS, VIEWS, SUN, CH };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = LandRig;
