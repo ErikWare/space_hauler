@@ -79,7 +79,7 @@ const OVERWORLD = (() => {
     cinder: ['#31313b', '#6a4a3a', '#5a5560', '#d9482f', '#5e3328'],
     sorn:   ['#ecca8a', '#d9a866', '#c89f62', '#6fc4ba', '#c98340'],
     dusk:   ['#c4c1d2', '#94a9cb', '#9e9bb8', '#4d74ad', '#7a6e82'],
-    vesper: ['#838183', '#2e2e33', '#545355', '#46658f', '#3d3a39'],
+    vesper: ['#5b8248', '#b08a58', '#80603f', '#2f8a96', '#54392a'],
     selene: ['#c1c6c2', '#929ba6', '#a4a6a3', '#8fdbe0', '#615e5b'],
   };
   const WALL_COL = '#282430';
@@ -88,14 +88,16 @@ const OVERWORLD = (() => {
 
   // Every world grows three native crops; seeds are sold only at home, and a
   // crop sold on a foreign world fetches EXPORT_MULT — the reason to haul.
-  const S = (home, name, cost, sell, days, em) => ({ home, name, cost, sell, days, em, key: 'crop_' + home + '_' });
+  // n: crops a bed gives, before +1 for full care and a 30% chance of +1. Cheap crops come in bunches, so that
+  // tap for tap every cared-for crop beats raw stone at equal tool levels (selfTest "income").
+  const S = (home, name, cost, sell, days, em, n) => ({ home, name, cost, sell, days, em, n, key: 'crop_' + home + '_' });
   const SEEDS = {
-    carrot: S('mira', 'Carrot', 8, 14, 3, '🥕'), grain: S('mira', 'Grain', 6, 10, 4, '🌾'), tomato: S('mira', 'Tomato', 10, 18, 5, '🍅'),
-    pepper: S('cinder', 'Ember Pepper', 9, 16, 3, '🌶'), gourd: S('cinder', 'Ash Gourd', 7, 12, 4, '🎃'), root: S('cinder', 'Cinder Root', 11, 20, 5, '🫚'),
-    melon: S('sorn', 'Sun Melon', 10, 18, 4, '🍈'), bean: S('sorn', 'Dune Bean', 6, 10, 3, '🫘'), pear: S('sorn', 'Cactus Pear', 9, 16, 5, '🍐'),
-    leek: S('dusk', 'Ice Leek', 8, 14, 4, '🧅'), turnip: S('dusk', 'Snow Turnip', 7, 12, 3, '🥬'), frostberry: S('dusk', 'Frost Berry', 11, 20, 5, '🫐'),
-    glowfruit: S('vesper', 'Glow Fruit', 10, 18, 4, '🍋'), grape: S('vesper', 'Vine Grape', 9, 16, 5, '🍇'), corn: S('vesper', 'Crystal Corn', 7, 12, 3, '🌽'),
-    sprout: S('selene', 'Lunar Sprout', 6, 10, 3, '🌱'), tuber: S('selene', 'Star Tuber', 9, 16, 4, '🥔'), domeberry: S('selene', 'Dome Berry', 11, 20, 5, '🍒'),
+    carrot: S('mira', 'Carrot', 8, 14, 3, '🥕', 3), grain: S('mira', 'Grain', 6, 10, 4, '🌾', 5), tomato: S('mira', 'Tomato', 10, 18, 5, '🍅', 3),
+    pepper: S('cinder', 'Ember Pepper', 9, 16, 3, '🌶', 3), gourd: S('cinder', 'Ash Gourd', 7, 12, 4, '🎃', 4), root: S('cinder', 'Cinder Root', 11, 20, 5, '🫚', 2),
+    melon: S('sorn', 'Sun Melon', 10, 18, 4, '🍈', 2), bean: S('sorn', 'Dune Bean', 6, 10, 3, '🫘', 4), pear: S('sorn', 'Cactus Pear', 9, 16, 5, '🍐', 3),
+    leek: S('dusk', 'Ice Leek', 8, 14, 4, '🧅', 3), turnip: S('dusk', 'Snow Turnip', 7, 12, 3, '🥬', 4), frostberry: S('dusk', 'Frost Berry', 11, 20, 5, '🫐', 2),
+    glowfruit: S('vesper', 'Glow Fruit', 10, 18, 4, '🍋', 2), grape: S('vesper', 'Vine Grape', 9, 16, 5, '🍇', 3), corn: S('vesper', 'Crystal Corn', 7, 12, 3, '🌽', 4),
+    sprout: S('selene', 'Lunar Sprout', 6, 10, 3, '🌱', 4), tuber: S('selene', 'Star Tuber', 9, 16, 4, '🥔', 3), domeberry: S('selene', 'Dome Berry', 11, 20, 5, '🍒', 2),
   };
   for (const k of Object.keys(SEEDS)) SEEDS[k].key = 'crop_' + SEEDS[k].home + '_' + k + '_';   // crop_<set>_<crop>_<stage>
   const EXPORT_MULT = 2;
@@ -105,10 +107,15 @@ const OVERWORLD = (() => {
     berry: { name: 'Berries', sell: 4, em: '🫐' },
     ore: { name: 'Ore', sell: 16, em: '⛏️' }, crystal: { name: 'Crystal', sell: 30, em: '💎' },
     power_core: { name: 'Power Core', sell: 0, em: '🔋' },   // quest item, not for sale
+    sprinkler: { name: 'Sprinkler', sell: 0, em: '💦' },     // set on a bed, not for sale
   };
   // what each roster slot likes as a gift (crop indexes refer to the world's native crops)
   const LIKES = ['crop0', 'stone', 'crop1', 'wood', 'berry', 'crop2', 'wood', 'berry', 'stone'];
-  const CAN_BIG = 14, CAN_UP_COST = 40;
+  const LUCK = 0.3;   // chance of one crop more
+  // Tools travel with the hero: s.tools {hoe, can, axe, pick: level 1 to 3}. The price of a level, and what the forge asks for a sprinkler.
+  const LEVELS = { 2: { ore: 6, crystal: 2, credits: 150 }, 3: { ore: 8, crystal: 4, credits: 400 } }, SPRINKLER = { ore: 6, crystal: 3, credits: 300 };
+  const CAN_HOLDS = [8, 14, 20], TOOL_IDS = ['hoe', 'can', 'axe', 'pick'];
+  const level = (id, s) => ((s || (w && w.state) || {}).tools || {})[id] || 1;
   const friendLvl = (sv, id) => { const p = sv.friend[id] | 0; return p >= 30 ? 3 : p >= 15 ? 2 : p >= 5 ? 1 : 0; };
   // The ship's hold (s.planetCargo) travels; the bag (sv.inv) stays on its world. Older saves
   // may hold goods this engine does not know: they are left alone and take no room.
@@ -126,8 +133,23 @@ const OVERWORLD = (() => {
     rubble:  { hits: 2, yield: 'stone',   n: [1, 2], regrow: 30, verb: 'clear' },
   };
   const MINEY = { rock: 1, ore: 1, crystal: 1, rubble: 1 };
-  const CAN_MAX = 8;
-  const canMax = (sv) => sv.canMax || CAN_MAX;
+  // The six Warden rings, one in each world's vault. Each works on every world: flag relic_ring_<world> in that world's save.
+  const RINGS = {
+    mira:   { quote: 'The vaults were meant to open when the sky was clear.', gives: 'One harvest in four now returns a seed.' },
+    cinder: { quote: 'The last kiln still holds its charge.', gives: 'Trees and rocks now need one hit fewer, or give one more if one hit is all they need.' },
+    sorn:   { quote: 'A valve, not a spring. Someone is still turning it.', gives: 'Your watering can now holds 6 more.' },
+    dusk:   { quote: 'The light held the Hollow at the shore.', gives: 'You now see much further in caves.' },
+    vesper: { quote: 'The network is still listening.', gives: 'Unread glyph stones now show on your map.' },
+    selene: { quote: 'The Wardens watched from here.', gives: 'New worlds now start with 20% more of the map.' },
+  };
+  const hasRing = (k, s) => { const o = ((s || (w && w.state) || {}).overworld || {})[k]; return !!(o && o.flags && o.flags['relic_ring_' + k]); };
+  const ringsFound = (s) => Object.keys(RINGS).filter(k => hasRing(k, s)).length;
+  const TITLE = 'Warden of the Six Worlds', titled = (s) => { const o = ((s || (w && w.state) || {}).overworld || {}).selene; return !!(o && o.flags && o.flags.ending); };
+  const canMax = (s) => CAN_HOLDS[level('can', s) - 1] + (hasRing('sorn', s) ? 6 : 0);
+  // Hits a node takes: one fewer per level of its tool, one fewer again with the Forge Ring, never below 1. bonusOf: what the ring gives when there is no hit left to save.
+  const toolFor = { tree: 'axe', rock: 'pick', ore: 'pick', crystal: 'pick', rubble: 'pick' }, forged = (node, s) => (node === 'tree' || node === 'rock') && hasRing('cinder', s) ? 1 : 0;
+  const hitsLeft = (node, s, lvl) => NODES[node].hits - (toolFor[node] ? (lvl || level(toolFor[node], s)) - 1 : 0) - forged(node, s);
+  const hitsOf = (node, s, lvl) => Math.max(1, hitsLeft(node, s, lvl)), bonusOf = (node, s, lvl) => forged(node, s) && hitsLeft(node, s, lvl) < 1 ? 1 : 0;
   // Salvage sites: derelicts scattered through the wilderness. Loot is drawn from the
   // world's own economy (raw goods, native crops + seeds, crafted goods). Fixed sites
   // reset after SITE_RESET days (sv.gone, like nodes); daily crash EVENTS are stored in
@@ -150,17 +172,23 @@ const OVERWORLD = (() => {
     return pool;
   }
   function rollLoot(world, s, def) {
-    const sv = world.sv, pool = world.loot, tot = pool.reduce((a, e) => a + e.w, 0), out = [];
+    const sv = world.sv, pool = world.loot, tot = pool.reduce((a, e) => a + e.w, 0), got = {}, add = (k, q) => { got[k] = (got[k] | 0) + q; };
     const n = def.rolls[0] + Math.floor(Math.random() * (def.rolls[1] - def.rolls[0] + 1)) + (def.rich | 0);
     for (let i = 0; i < n; i++) {
       let r = Math.random() * tot, e = pool[0]; for (const c of pool) { r -= c.w; if (r <= 0) { e = c; break; } }
       const q = e.n[0] + Math.floor(Math.random() * (e.n[1] - e.n[0] + 1));
-      if (e.seed) { s.seedBag[e.seed] = (s.seedBag[e.seed] | 0) + q; out.push(q + ' ' + SEEDS[e.seed].name + ' seeds'); }
-      else { inv(sv, e.k, q); out.push(q + ' ' + GD(e.k).name); }
+      if (e.seed) { s.seedBag[e.seed] = (s.seedBag[e.seed] | 0) + q; add(SEEDS[e.seed].name + ' seeds', q); }
+      else { inv(sv, e.k, q); add(GD(e.k).name, q); }
     }
+    const out = Object.keys(got).map(k => got[k] + ' ' + k);
     if (def.credits) { const c = def.credits[0] + Math.floor(Math.random() * (def.credits[1] - def.credits[0] + 1)); s.credits = (s.credits | 0) + c; sv.stats.earned = (sv.stats.earned | 0) + c; out.push(c + '◈'); }
     return out;
   }
+  // Wrecks pay better the farther they lie from the farm: one roll more per 30 tiles.
+  const farOut = (world, e) => Math.hypot(e.tx - world.farm[0], e.ty - world.farm[1]);
+  const lootFor = (world, e) => { const def = SITES[e.site], d = farOut(world, e); return Object.assign({}, def, { rich: (def.rich | 0) + Math.floor(d / 30), credits: def.credits && def.credits.map(c => Math.round(c * (1 + d / 60))) }); };
+  // The best find of a region lies at its landmark, once.
+  const landmarkLoot = (world, e) => { const d = farOut(world, e); return { rolls: [4, 5], rich: 2 + Math.floor(d / 30), credits: [Math.round(100 + d * 2), Math.round(140 + d * 3)] }; };
   const HOUR = 20;              // real seconds per game hour
   const DAY_START = 6, DAY_END = 24;
   const WALK = 150, NPC_WALK = 55;
@@ -191,6 +219,8 @@ const OVERWORLD = (() => {
     { spots: [[27, 21], [26, 19], [29, 20]] }, { spots: [[25, 18], [23, 19], [28, 18], [26, 21], [16, 22]], kid: true }, { spots: [[37, 21], [36, 19]] },
     { spots: [[13, 37], [14, 35], [15, 38]] }, { spots: [[10, 26], [12, 28], [9, 29]] }, { spots: [[38, 26], [39, 30], [37, 24], [38, 15]] },
   ];
+  // Which of a world's nine figures (a..i: sprite and 3D look alike) plays each slot. Mira's were painted in another order.
+  const FOLK_ART = { mira: 'bdcfihaeg' }, folkArt = (set, slot) => (FOLK_ART[set] || 'abcdefghi')[slot];
   const Q = (giver, need, reward, after, intro, remind, done) => ({ giver, need, reward, after, intro, remind, done });
   const CONTENT = {
     mira: {
@@ -332,6 +362,7 @@ const OVERWORLD = (() => {
     RECIPES.push({ id: 'preserve_' + wk, name: SEEDS[c[2]].name + ' Preserve', em: '🫙', need: { [c[2]]: 2, berry: 1 }, sell: Math.round((2 * SEEDS[c[2]].sell + 4) * 1.7), home: wk });
   }
   for (const r of RECIPES) GOODS[r.id] = { name: r.name, em: r.em, sell: r.sell, home: r.home, use: r.use };
+  const many = (n, k) => { const q = GD(k).name; return n + ' ' + (n === 1 || !SEEDS[k] || /(Grain|Corn|Fruit)$/.test(q) ? q : /y$/.test(q) ? q.slice(0, -1) + 'ies' : q + (/o$/.test(q) ? 'es' : 's')); };
   const needText = (need) => Object.keys(need).map(k => GD(k).em + need[k]).join(' ');
   const canMake = (sv, r) => Object.keys(r.need).every(k => (sv.inv[k] | 0) >= r.need[k]);
 
@@ -366,12 +397,18 @@ const OVERWORLD = (() => {
   const sfx = (n) => { if (typeof AUDIO !== 'undefined' && AUDIO.play) AUDIO.play(n); };
   function floatText(x, y, text, col) { floats.push({ x, y: y - 40, text, col: col || '#fff', life: 1.3 }); }
 
+  // Tool levels. A save from before them starts at 1, and whoever owned the big can on any world has the level 2 can.
+  function ensureTools(s) {
+    const t = s.tools = s.tools && typeof s.tools === 'object' ? s.tools : {};
+    for (const id of TOOL_IDS) t[id] = clamp(t[id] | 0, 1, 3);
+    for (const sv of Object.values(s.overworld)) if (sv && sv.canMax) { if (sv.canMax === CAN_HOLDS[1]) t.can = Math.max(t.can, 2); delete sv.canMax; }
+  }
   // Save slot per world. Never wipes on a version bump: missing fields are
   // filled with defaults and malformed ones are coerced, so a farm survives
   // every engine update and a corrupted blob cannot throw mid-landing.
   function ensureSave(s, key) {
     if (!s.overworld || typeof s.overworld !== 'object') s.overworld = {};
-    let sv = s.overworld[key];
+    ensureTools(s); let sv = s.overworld[key];
     if (!sv || typeof sv !== 'object') sv = s.overworld[key] = {};
     const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
     // Map resize: tile indices (tilled/crops) and node ids (gone/hits) were written
@@ -383,19 +420,20 @@ const OVERWORLD = (() => {
         const dx = ox - oox, dy = oy - ooy;
         const mapI = i => { const x = i % omw + dx, y = Math.floor(i / omw) + dy; return inMap(x, y) ? idx(x, y) : -1; };
         if (Array.isArray(sv.tilled)) sv.tilled = sv.tilled.filter(Number.isInteger).map(mapI).filter(i => i >= 0);
-        if (isObj(sv.crops)) { const nc = {}; for (const k of Object.keys(sv.crops)) { const ni = mapI(+k); if (ni >= 0) nc[ni] = sv.crops[k]; } sv.crops = nc; }
+        for (const f of ['crops', 'sprinklers']) if (isObj(sv[f])) { const nc = {}; for (const k of Object.keys(sv[f])) { const ni = mapI(+k); if (ni >= 0) nc[ni] = sv[f][k]; } sv[f] = nc; }
         const mapId = id => { const m = /^n_(\d+)_(\d+)$/.exec(id); return m ? 'n_' + (+m[1] + dx) + '_' + (+m[2] + dy) : id; };
         for (const f of ['gone', 'hits']) if (isObj(sv[f])) { const o = {}; for (const k of Object.keys(sv[f])) o[mapId(k)] = sv[f][k]; sv[f] = o; }
       }
       sv.mw = MW; sv.mh = MH; sv.ox = ox; sv.oy = oy; }
-    const def = { day: 1, time: DAY_START + 2, can: CAN_MAX, weather: 'clear' };
+    const def = { day: 1, time: DAY_START + 2, can: CAN_HOLDS[0], weather: 'clear' };
     for (const k of Object.keys(def)) if (typeof sv[k] !== typeof def[k] || (typeof sv[k] === 'number' && !isFinite(sv[k]))) sv[k] = def[k];
-    for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats', 'plots']) if (!isObj(sv[k])) sv[k] = {};
+    for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats', 'plots', 'marks', 'sprinklers']) if (!isObj(sv[k])) sv[k] = {};
     sv.tilled = Array.isArray(sv.tilled) ? sv.tilled.filter(i => Number.isInteger(i) && i >= 0 && i < MW * MH) : [];
     sv.tilled = Array.from(new Set(sv.tilled));
     for (const k of Object.keys(sv.crops)) { const c = sv.crops[k]; if (!isObj(c) || !SEEDS[c.sp] || !(+k >= 0 && +k < MW * MH)) delete sv.crops[k]; else { c.prog = +c.prog || 0; c.wet = c.wet ? 1 : 0; } }
-    sv.day = Math.max(1, sv.day | 0); if (sv.time >= DAY_END - 0.05) { sv.day++; sv.time = DAY_START; } else if (sv.time < DAY_START) sv.time = DAY_START; sv.canMax = sv.canMax === CAN_BIG ? CAN_BIG : CAN_MAX; sv.can = clamp(sv.can | 0, 0, sv.canMax);
+    sv.day = Math.max(1, sv.day | 0); if (sv.time >= DAY_END - 0.05) { sv.day++; sv.time = DAY_START; } else if (sv.time < DAY_START) sv.time = DAY_START; sv.can = clamp(sv.can | 0, 0, canMax(s));
     if (!['clear', 'rain', 'ash', 'sand', 'motes'].includes(sv.weather)) sv.weather = 'clear';
+    if (sv.orders) sv.orders = Array.isArray(sv.orders) ? sv.orders.filter(o => isObj(o) && ORDERS.includes(o.kind) && sellable(o.k) && o.n > 0 && o.pay > 0 && Number.isInteger(o.until)) : [];
     sv.v = SAVE_V;
     return sv;
   }
@@ -512,9 +550,9 @@ const OVERWORLD = (() => {
     }
 
     // ── farmstead ─────────────────────────────────────────────────────────
-    bldg('farmhouse', 'town_house', fx + 10, fy + 4, 3, 2, 2.6, 'Your House', 'bed');
-    bldg('barn', 'barn', fx + 15, fy + 3, 3, 2, 3.2, 'Barn', null);
-    prop(WAY('well'), fx + 7, fy - 2, 78, 'Well', 'well', { solid: true });
+    const house = bldg('farmhouse', 'town_house', fx + 10, fy + 4, 3, 2, 2.6, 'Your House', 'bed');
+    const barn = bldg('barn', 'barn', fx + 15, fy + 3, 3, 2, 3.2, 'Barn', null), well = prop(WAY('well'), fx + 7, fy - 2, 78, 'Well', 'well', { solid: true });
+    if (key === 'mira') { house.model = 'mira_house_1'; barn.model = 'mira_barn'; well.model = 'mira_well'; }   // drawn by bldg_rig.js, on the same tiles
     prop(WAY('craftbench'), fx + 12, fy + 5, 44, 'Craft Bench', 'bldg', { solid: true, use: 'craft', w: T * 1.4, fw: 1, fh: 1 });
     prop(SCAT('scarecrow'), fx - 1, fy + 1, 70, null, 'prop', { solid: true });
     prop(SCAT('bale'), fx + 17, fy + 5, 40, null, 'prop', { solid: true });
@@ -608,7 +646,7 @@ const OVERWORLD = (() => {
       }
       n++;
     }
-    // ── interior entrances: two caves (one sealed until the chain is done), the freighter, the old hall ──
+    // ── interior entrances: a cave, the freighter, the old hall, and the Warden vault, sealed until the chain is done ──
     const DNG = v => 'dng_' + D.set + '_' + v;
     for (const en of ENTRANCES) {
       for (let tries = 0; tries < 300; tries++) {
@@ -660,7 +698,7 @@ const OVERWORLD = (() => {
 
     // ── late additions: nothing above may move, so these draw no rnd() ─────
     for (const i of oldForge) reserved[i] = 1;
-    bldg('h6', 'blacksmith', vx + 5, vy + 9, 2, 2, 2.3, 'Forge', null);   // open ground on all six maps
+    bldg('h6', 'blacksmith', vx + 5, vy + 9, 2, 2, 2.3, 'Forge', 'forge');   // open ground on all six maps
     // A cramped map (Vesper) can miss homesteads in the pass above. The rest go in here,
     // with their own generator, around the trees already standing: those become the
     // overgrowth to clear. The fence line, house, well and sign tiles must be free, so the
@@ -684,6 +722,33 @@ const OVERWORLD = (() => {
       }
     }
 
+    // Landmarks: one near the end of each trail, with a path on to it. They have their own generator and
+    // take open ground only (loose tufts are all that is cleared), with a free ring round them, so no
+    // tree, farm or way in moves and no way is ever closed.
+    const marks = [], rnd3 = mulberry((D.seed || 1337) ^ 0x1a4d), shut = new Uint8Array(MW * MH);
+    for (let i = 0; i < shut.length; i++) if (GSOLID[ground[i]]) shut[i] = 1;
+    for (const e of E) if (e.solid) footprint(e, i => { shut[i] = 1; });
+    for (const h of homesteads) for (let y = h.r[1] - 1; y <= h.r[3] + 1; y++) for (let x = h.r[0] - 1; x <= h.r[2] + 1; x++) shut[idx(x, y)] = 1;
+    (typeof LandmarkRig === 'undefined' ? [] : LandmarkRig.of(key)).forEach((d, n) => {
+      if (!trails[n]) return; const [ex, ey] = trails[n];
+      const from = new Int32Array(MW * MH).fill(-1), q = [idx(ex, ey)]; from[q[0]] = q[0];   // every tile the trail's end leads to
+      for (let k = 0; k < q.length; k++) for (const j of [1, -1, MW, -MW]) { const i = q[k] + j; if (from[i] < 0 && !shut[i]) { from[i] = q[k]; q.push(i); } }   // the border is solid, so i stays on the map
+      for (let tries = 0; tries < 9000; tries++) {
+        const r = 4 + tries / 250, x0 = ex + Math.round((rnd3() - 0.5) * 2 * r) - d.left, y1 = ey + Math.round((rnd3() - 0.5) * 2 * r), y0 = y1 - d.fh + 1, x1 = x0 + d.fw - 1;
+        let ok = true;
+        for (let y = y0 - 1; y <= y1 + 2 && ok; y++) for (let x = x0 - 1; x <= x1 + 1; x++) if (!inMap(x, y) || band(x, y) || inHome(x, y) || reserved[idx(x, y)] || GFAM[ground[idx(x, y)]] !== 0) { ok = false; break; }
+        const tx = x0 + d.left, door = idx(tx, y1 + 1);
+        if (!ok || from[door] < 0 || E.some(e => (e.kind === 'door' || e.kind === 'relic' || e.kind === 'site') && e.tx >= x0 - 2 && e.tx <= x1 + 2 && e.ty >= y0 - 6 && e.ty <= y1 + 4)) continue;   // it is tall: nothing worth finding may hide behind it
+        const path = new Set(); for (let i = door; from[i] !== i; i = from[i]) { if (GFAM[ground[i]] === 0) ground[i] = G.ROAD; reserved[i] = 1; path.add(i); }
+        const e = add({ id: 'lm_' + d.id, kind: 'landmark', lm: d, model: d.id, key: 'site_' + D.set + '_ruin_tower', name: d.name, x: (tx + 0.5) * T, y: (y1 + 1) * T, h: 152, tx, ty: y1, fw: d.fw, fh: d.fh, left: d.left, open: d.open, solid: true });
+        for (let y = y0 - 1; y <= y1 + 2; y++) for (let x = x0 - 1; x <= x1 + 1; x++) reserved[idx(x, y)] = 1;
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) path.add(idx(x, y));
+        footprint(e, i => { shut[i] = 1; reserved[i] = 2; });
+        for (let i = E.length - 1; i >= 0; i--) if (E[i].kind === 'deco' && !E[i].solid && path.has(idx(Math.floor(E[i].x / T), Math.floor(E[i].y / T)))) E.splice(i, 1);
+        marks.push(e); break;
+      }
+    });
+
     // ── people: slots relative to the anchors ─────────────────────────────
     const b0 = bridges.length ? bridges[Math.floor(bridges.length / 2)] : null, bx = b0 != null ? b0 % MW : vx + 4, by = b0 != null ? (b0 / MW) | 0 : vy + 2;
     const SPOTS = [
@@ -691,14 +756,14 @@ const OVERWORLD = (() => {
       [[vx + 5, vy + 5], [vx + 4, vy + 3], [vx + 7, vy + 4]], [[vx + 3, vy + 2], [vx + 1, vy + 3], [vx + 6, vy + 2], [vx + 4, vy + 5], [vx - 6, vy + 6]], [[vx + 15, vy + 5], [vx + 14, vy + 3]],
       [[px + 7, py + 2], [px + 8, py], [px + 9, py + 3]], [[fx - 4, fy - 4], [fx - 2, fy - 2], [fx - 5, fy - 1]], [[bx - 2, by + 4], [bx - 1, by + 8], [bx - 3, by + 2], [bx - 2, by - 6]],
     ];
-    const npcs = D.folk.map((f, si) => { const n = Object.assign({ slot: si, spots: SPOTS[si], role: SLOTS[si].role, kid: SLOTS[si].kid, key: 'folk_' + D.set + '_' + 'abcdefghi'[si] }, f); return { id: n.id, kind: 'npc', def: n, key: n.key, name: n.name, h: 60, x: (n.spots[0][0] + 0.5) * T, y: (n.spots[0][1] + 0.9) * T, path: null, wait: 2 + Math.random() * 5, flip: false, spot: 0 }; });
+    const npcs = D.folk.map((f, si) => { const n = Object.assign({ slot: si, spots: SPOTS[si], role: SLOTS[si].role, kid: SLOTS[si].kid, key: 'folk_' + D.set + '_' + folkArt(D.set, si) }, f), look = typeof CharRig !== 'undefined' ? CharRig.look(D.set, folkArt(D.set, si)) : null; return { id: n.id, kind: 'npc', def: n, key: n.key, look, name: n.name, h: HERO_H * (look && look.h || 1), x: (n.spots[0][0] + 0.5) * T, y: (n.spots[0][1] + 0.9) * T, path: null, wait: 2 + Math.random() * 5, heading: Math.PI / 2, spot: 0 }; });
     for (const n of npcs) E.push(n);
     const flies = [];
     for (let i = 0; i < 7; i++) flies.push({ x: (vx - 10 + rnd() * 30) * T, y: (vy + rnd() * 24) * T, t: rnd() * 10, ox: 0, oy: 0 });
     const player = { kind: 'player', x: (px + 6.5) * T, y: (py + 2.4) * T, vx: 0, vy: 0, dir: 'n', heading: -Math.PI / 2, headTo: -Math.PI / 2, speed: 0, gait: 0, path: null, act: null, swing: null };
     E.push(player);
 
-    const world = { key, def: D, plan: P, sv, ground, reserved, farmable, E, npcs, flies, player, trails, loot: lootPool(D, key), solid: null, byId: {}, dlg: null, fade: 1, fadeDir: -1, fadeMsg: D.name + ' Surface', launching: false, seedSel: 0, dayT: 0, farm: [fx, fy], grove: P.zones[0] ? [(P.zones[0].r[0] + P.zones[0].r[2]) >> 1, (P.zones[0].r[1] + P.zones[0].r[3]) >> 1] : [vx, vy] };
+    const world = { key, def: D, plan: P, sv, ground, reserved, farmable, E, npcs, flies, player, trails, marks, loot: lootPool(D, key), solid: null, byId: {}, dlg: null, fade: 1, fadeDir: -1, fadeMsg: D.name + ' Surface', launching: false, seedSel: 0, dayT: 0, farm: [fx, fy], grove: P.zones[0] ? [(P.zones[0].r[0] + P.zones[0].r[2]) >> 1, (P.zones[0].r[1] + P.zones[0].r[3]) >> 1] : [vx, vy] };
     for (const e of E) if (e.id) world.byId[e.id] = e;
     for (const k of Object.keys(sv.gone)) if (/^[ns]_/.test(k) && !world.byId[k]) delete sv.gone[k];   // interior ids (i_…) keep their state
     if (sv.hits) for (const k of Object.keys(sv.hits)) if (/^[ns]_/.test(k) && !world.byId[k]) delete sv.hits[k];
@@ -720,23 +785,79 @@ const OVERWORLD = (() => {
     return world;
   }
 
+  // The tiles e stands on; `open` lists the columns one can walk through (an arch).
+  function footprint(e, f) {
+    const fw = e.fw || 1, fh = e.fh || 1, x0 = e.tx - (e.left != null ? e.left : Math.floor(fw / 2));
+    for (let y = e.ty - fh + 1; y <= e.ty; y++) for (let k = 0; k < fw; k++) if (inMap(x0 + k, y) && !(e.open && e.open.includes(k))) f(idx(x0 + k, y));
+  }
   function rebuildSolid(world) {
     const sol = new Uint8Array(MW * MH);
     for (let i = 0; i < sol.length; i++) if (GSOLID[world.ground[i]]) sol[i] = 1;
     for (const e of world.E) {
       if (!e.solid || isGone(world, e)) continue;
-      const fw = e.fw || 1, fh = e.fh || 1, tx = e.tx, ty = e.ty;
-      for (let y = ty - fh + 1; y <= ty; y++) for (let x = tx - Math.floor(fw / 2); x < tx - Math.floor(fw / 2) + fw; x++) if (inMap(x, y)) sol[idx(x, y)] = 1;
+      footprint(e, i => { sol[i] = 1; });
     }
     world.solid = sol;
   }
   const isGone = (world, e) => !!((e.kind === 'node' || e.kind === 'site') && world.sv.gone[e.id]);
   const walkable = (world, tx, ty) => inMap(tx, ty) && !world.solid[idx(tx, ty)];
 
+  // ── discovery ────────────────────────────────────────────────────────────
+  // Both maps are dark until the hero has been near. Land is remembered in 4 x 4 tile cells: world.seen while
+  // landed, sv.seen (hex, four cells a digit) in the save. sv.marks: places a record told of, shown before they are seen.
+  const CELL = 4, SIGHT = 9, REACH = 4, VISTA = 20, EXPLORE = [[50, 200], [100, 600]];   // tiles, tiles, tiles, tiles; [percent, credits], each paid once
+  const cellAt = (world, tx, ty) => Math.floor(ty / CELL) * world.cw + Math.floor(tx / CELL);
+  const known = (world, tx, ty) => inMap(tx, ty) && !!world.seen[cellAt(world, tx, ty)];
+  const explored = (world) => Math.floor(100 * world.seenN / world.seen.length);
+  const coreHunt = (world) => (world.sv.quests['q_core_' + world.key] | 0) === 1 && !world.sv.flags['core_' + world.key];   // the job names the freighter, and the compass points at it
+  const foundOut = (world, e) => known(world, e.tx, e.ty) || !!world.sv.marks[e.id] || (e.id === 'door_wreck1' && coreHunt(world)) || (e.sealed && sealReady(world)) || (e.kind === 'relic' && hasRing('vesper', world.state));
+  const sealReady = (world) => questChain(world.def).every(q => (world.sv.quests[q] | 0) === 2);   // the job board is done: the vault may be opened
+  const lostCrashes = (world) => (world.sv.events || []).filter(ev => !ev.found);
+  // Where to look for a crash: a circle (tiles) with the wreck somewhere inside.
+  const searchArea = (ev) => { let h = 7; for (const c of ev.id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return { x: ev.tx + h % 9 - 4, y: ev.ty + (h >> 5) % 9 - 4, r: 8 }; };
+  function see(world, tx, ty, r) {
+    const sv = world.sv, S = world.seen, n0 = world.seenN;
+    for (let cy = Math.max(0, Math.floor((ty - r) / CELL)); cy < world.ch && cy * CELL <= ty + r; cy++) for (let cx = Math.max(0, Math.floor((tx - r) / CELL)); cx < world.cw && cx * CELL <= tx + r; cx++) {
+      const i = cy * world.cw + cx; if (!S[i] && Math.hypot((cx + 0.5) * CELL - tx - 0.5, (cy + 0.5) * CELL - ty - 0.5) <= r) { S[i] = 1; world.seenN++; }
+    }
+    if (world.seenN === n0) return;
+    let hex = ''; for (let i = 0; i < S.length; i += 4) hex += (S[i] | S[i + 1] << 1 | S[i + 2] << 2 | S[i + 3] << 3).toString(16); sv.seen = hex;
+    for (const [pct, pay] of EXPLORE) if (explored(world) >= pct && !sv.flags['map_' + pct]) { sv.flags['map_' + pct] = 1; s_credits(world, pay); sfx('ow_quest'); say((pct < 100 ? 'Half of ' + world.def.name + ' is on your map' : 'Every corner of ' + world.def.name + ' is on your map') + ': +' + pay + '◈', '#ffd24a', 4); }
+  }
+  // On landing. A save from before the dark map keeps all it can prove: the settlement, owned land, and
+  // the ground round everything felled, mined, salvaged, opened or read.
+  function openMap(world) {
+    const sv = world.sv, H = world.plan.home;
+    world.cw = Math.ceil(MW / CELL); world.ch = Math.ceil(MH / CELL); world.seen = new Uint8Array(world.cw * world.ch); world.seenN = 0;
+    const n = Math.ceil(world.seen.length / 4);
+    if (typeof sv.seen === 'string' && sv.seen.length === n && /^[0-9a-f]+$/.test(sv.seen)) { for (let i = 0; i < world.seen.length; i++) if (parseInt(sv.seen[i >> 2], 16) >> (i & 3) & 1) { world.seen[i] = 1; world.seenN++; } return; }
+    const rect = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y += CELL) for (let x = x0; x <= x1; x += CELL) see(world, x, y, CELL); };
+    const fresh = sv.day === 1 && !Object.keys(sv.gone).length; rect(H[0], H[1], H[2] - 1, H[3] - 1);
+    const goal = explored(world) + 20; if (fresh && hasRing('selene', world.state)) for (let n = CELL; explored(world) < goal; n += CELL) rect(Math.max(0, H[0] - n), Math.max(0, H[1] - n), Math.min(MW, H[2] + n) - 1, Math.min(MH, H[3] + n) - 1);
+    for (const pl of world.plots) if (sv.plots[pl.id]) rect(pl.r[0] - 2, pl.r[1] - 2, pl.r[2] + 2, pl.r[3] + 2);
+    const been = [...Object.keys(sv.gone), ...Object.keys(sv.hits), ...Object.keys(sv.flags)];
+    for (const id of been) { const m = /^[ns]_(\d+)_(\d+)$/.exec(id); if (m) see(world, +m[1], +m[2], SIGHT); }
+    for (const e of world.E) {
+      if (e.kind === 'relic' ? sv.flags['relic_' + e.id] : e.kind === 'landmark' ? sv.flags[e.id] : e.kind === 'door' && been.some(id => id.indexOf('i_' + e.door + '_') === 0 || id.indexOf('x_' + world.key + '_' + e.door + '_') === 0 || id === 'sh_' + e.door || (e.door === 'wreck1' && id === 'core_' + world.key))) see(world, e.tx, e.ty, SIGHT);
+    }
+    for (const ev of Array.isArray(sv.events) ? sv.events : []) if (ev) ev.found = 1;   // the old map had shown them
+  }
+  // The hero looks round from a new tile.
+  function look(world, tx, ty) {
+    if (world.lookAt === idx(tx, ty)) return; world.lookAt = idx(tx, ty);
+    see(world, tx, ty, SIGHT);
+    for (const ev of lostCrashes(world)) if (Math.hypot(ev.tx - tx, ev.ty - ty) <= SIGHT) ev.found = 1;
+    for (const e of world.marks) if (!world.sv.flags[e.id] && Math.hypot(e.tx - tx, e.ty + 1 - ty) <= REACH) {
+      world.sv.flags[e.id] = 1; see(world, e.tx, e.ty, VISTA); sfx('ow_quest');
+      world.card = { text: e.lm.region, sub: 'You found ' + e.name.replace(/^The /, 'the ') + '. Your map opens up here.', t: 3.2, at: 0.6 };
+    }
+  }
+
   // BFS on the tile grid → array of tile centres (world px). Target may be solid:
   // we then path to the nearest walkable neighbour.
-  function findPath(world, fx, fy, tx, ty, sx, sy) {
-    const raw = findTilePath(world, fx, fy, tx, ty);
+  // `only` keeps the way to land it accepts: the path then ends at the accepted tile nearest the target.
+  function findPath(world, fx, fy, tx, ty, sx, sy, only) {
+    const raw = findTilePath(world, fx, fy, tx, ty, only);
     return raw ? smoothPath(world, sx != null ? sx : (fx + 0.5) * T, sy != null ? sy : (fy + 0.5) * T, raw) : raw;
   }
   // Straight segment clear for the body box (same 4 sample points moveBody tests)?
@@ -760,7 +881,7 @@ const OVERWORLD = (() => {
     }
     return out;
   }
-  function findTilePath(world, fx, fy, tx, ty) {
+  function findTilePath(world, fx, fy, tx, ty, only) {
     if (!inMap(tx, ty)) return null;
     const goal = new Set();
     if (walkable(world, tx, ty)) goal.add(idx(tx, ty));
@@ -773,7 +894,7 @@ const OVERWORLD = (() => {
     for (let qi = 0; qi < q.length && found < 0; qi++) {
       const c = q[qi], cx = c % MW, cy = (c / MW) | 0;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = cx + dx, ny = cy + dy; if (!walkable(world, nx, ny)) continue;
+        const nx = cx + dx, ny = cy + dy; if (!walkable(world, nx, ny) || (only && !only(nx, ny))) continue;
         const n = idx(nx, ny); if (prev[n] >= 0) continue;
         prev[n] = c; if (goal.has(n)) { found = n; break; } q.push(n);
       }
@@ -794,7 +915,7 @@ const OVERWORLD = (() => {
   function moveBody(world, b, dx, dy) {
     const inside = !walkable(world, Math.floor(b.x / T), Math.floor(b.y / T));   // wedged in a solid tile → any move is an escape
     const tryAxis = (ax, ay) => {
-      const nx = b.x + ax, ny = b.y + ay;
+      const nx = b.x + ax, ny = b.y + ay; if (world.vault && vaultHit(world, nx, ny)) return false;
       if (inside) { b.x = nx; b.y = ny; return true; }
       const pts = [[nx - PR, ny - PR * 0.6], [nx + PR, ny - PR * 0.6], [nx - PR, ny], [nx + PR, ny]];
       for (const [px, py] of pts) if (!walkable(world, Math.floor(px / T), Math.floor(py / T))) return false;
@@ -812,7 +933,7 @@ const OVERWORLD = (() => {
     const sv = world.sv;
     sv.day++; sv.time = DAY_START; tool = 'hand'; world.player.queue = null;
     const WD = world.def.weather, wasWet = sv.weather === 'rain';
-    for (const k of Object.keys(sv.crops)) { const c = sv.crops[k]; c.prog += (c.wet || wasWet) ? 1 : 0.5; c.wet = 0; }
+    for (const k of Object.keys(sv.crops)) { const c = sv.crops[k], wet = c.wet || wasWet; if (!wet && !ripe(c)) c.dry = 1; c.prog += wet ? 1 : 0.5; c.wet = 0; }   // dry: a day of care missed
     for (const id of Object.keys(sv.gone)) {
       if (sv.gone[id] > sv.day) continue;
       const e = world.byId[id];
@@ -821,10 +942,12 @@ const OVERWORLD = (() => {
     }
     sv.weather = (sv.weather === 'clear' && Math.random() < WD.p) ? WD.kind : 'clear';
     if (sv.weather === 'rain') for (const k of Object.keys(sv.crops)) sv.crops[k].wet = 1;
-    const news = tickEvents(world);
+    for (const i of Object.keys(sv.sprinklers)) for (const j of around(+i, sv.mw)) if (sv.crops[j]) sv.crops[j].wet = 1;
+    if (sv.orders) fillOrders(world);
+    const news = tickEvents(world), due = (sv.orders || []).filter(o => o.until === sv.day).map(o => many(o.n, o.k)).join(', ');
     if (sv.flags.mayor) { const levy = 15 * farmsOwned(world) + 20; s_credits(world, levy); sv.stats.levy = (sv.stats.levy | 0) + levy; }
     rebuildSolid(world);
-    world.card = { text: 'Day ' + sv.day, sub: news || (sv.weather !== 'clear' ? WD.sub : viaSleep ? 'You slept well' : 'A new morning'), t: 3.2 };
+    world.card = { text: 'Day ' + sv.day, sub: (news || (sv.weather !== 'clear' ? WD.sub : viaSleep ? 'You slept well' : 'A new morning')) + (due ? '. Last day for an order: ' + due : ''), t: 3.2 };
     sfx('ow_morning');
   }
 
@@ -910,10 +1033,11 @@ const OVERWORLD = (() => {
   // while q_core_<world> is active. Node ids i_<door>_<x>_<y> live in sv.gone/hits.
   const INTERIORS = {
     cave:  { name: 'Cave',             size: [34, 24], wallCol: 'rgba(22,15,10,0.8)',  tint: [12, 8, 16, 0.42],  plug: 'ore',    fill: [['ore', 0.11], ['crystal', 0.06]], shrine: true, chests: 3 },
-    wreck: { name: 'Downed Freighter', size: [30, 22], wallCol: 'rgba(28,38,52,0.82)', tint: [8, 14, 26, 0.4],   plug: 'rubble', fill: [['rubble', 0.1]],                 shrine: false, chests: 2 },
+    wreck: { name: 'Downed Freighter', size: [30, 22], tex: { floor: 'freighter_deck', wall: 'freighter_wall', top: 'freighter_wall_top' }, dark: ['rgba(8,14,26,0.72)', 120], tint: [8, 14, 26, 0.12],   plug: 'rubble', fill: [['rubble', 0.1]],                 shrine: false, chests: 2 },
     ruin:  { name: 'Old Hall',         size: [28, 20], wallCol: 'rgba(58,30,22,0.8)',  tint: [20, 10, 6, 0.4],   plug: 'rubble', fill: [['rubble', 0.09]],                shrine: true, chests: 2 },
+    vault: { name: 'Warden Vault', tint: [6, 6, 18, 0.45] },
   };
-  const ENTRANCES = [{ id: 'cave1', ikind: 'cave', art: 'cave_mouth', name: 'Cave' }, { id: 'wreck1', ikind: 'wreck', art: 'hatch', name: 'Downed Freighter' }, { id: 'ruin1', ikind: 'ruin', art: 'door', name: 'Old Hall' }, { id: 'cave2', ikind: 'cave', art: 'cave_mouth', name: 'Sealed Cave', sealed: true }];
+  const ENTRANCES = [{ id: 'cave1', ikind: 'cave', art: 'cave_mouth', name: 'Cave' }, { id: 'wreck1', ikind: 'wreck', art: 'hatch', name: 'Downed Freighter' }, { id: 'ruin1', ikind: 'ruin', art: 'door', name: 'Old Hall' }, { id: 'cave2', ikind: 'vault', art: 'cave_mouth', name: 'Warden Vault', sealed: true }];
   // ── lore packs ────────────────────────────────────────────────────────────
   // Every world scatters LORE_N glyph stones (kind 'relic', shrine art). Analyzing one
   // reveals the next entry of that world's pack in order, so the story assembles the
@@ -978,7 +1102,13 @@ const OVERWORLD = (() => {
     openDialog(world, { name: 'Analysis · Glyph Stone ' + (n + 1) + '/' + pack.length, text: text + (!found && n === pack.length - 1 ? '\n\nYou have read every stone on ' + world.def.name + '.' : ''), choices: [['Close', null]] });
   }
   const LORE = { cave: ['Tool marks older than the town. Someone dug here for the glow-stones.', 'A tally scratched into the wall: thirty days, then nothing.', 'The deeper seams are richer. Bring a lantern next time — or trust these.'], ruin: ['The hall ledger: harvests, taxes, a mayor\'s seal. The town was bigger once.', 'A survey map of the old farms — the ones the town now sells as deeds.', 'Last entry: "The freighter is down past the ridge. Sending a party for the core." No one came back for it.'] };
+  function inside(parent, ent, def, o) {
+    const world = Object.assign({ key: parent.key, interior: def, ikind: ent.ikind, entrance: ent, parent, def: Object.assign({}, parent.def, { weather: { kind: 'none', p: 0, sub: '' }, tint: [[5, def.tint], [21, def.tint]], ambientDay: 'ow_hum', ambientNight: 'ow_hum' }), plan: { size: [MW, MH] }, sv: parent.sv, state: parent.state, npcs: [], flies: [], trails: [], plots: [], loot: parent.loot, solid: null, dlg: null, fade: 1, fadeDir: -1, fadeMsg: ent.name, launching: false, seedSel: parent.seedSel, dayT: 0, farm: parent.farm, wallCol: def.wallCol }, o);
+    rebuildSolid(world);
+    return world;
+  }
   function buildInterior(parent, ent) {
+    if (ent.ikind === 'vault') return buildVault(parent, ent);
     const D = parent.def, def = INTERIORS[ent.ikind], key = parent.key, sv = parent.sv;
     MW = def.size[0]; MH = def.size[1];
     const rnd = mulberry((D.seed || 1337) * 7 + ent.tx * 31 + ent.ty * 17);
@@ -1016,7 +1146,7 @@ const OVERWORLD = (() => {
     const place = (cands, mk) => { const c = free(cands); if (c) { add(spot(c[0], c[1], mk(c))); taken.add(idx(c[0], c[1])); } };
     const dist = r => Math.abs(r.cx - ex) + Math.abs(r.cy - ey);
     const far = rooms.slice(1).sort((a, b) => dist(b) - dist(a));
-    for (const r of rooms) place([[r.x0, r.y0], [r.x1, r.y0], [r.cx, r.y0], [r.x0, r.y1]], () => ({ id: 'lt_' + r.cx + '_' + r.cy, kind: 'deco', key: DNG('lantern'), h: 46, light: true, solid: true }));
+    for (const r of rooms) place([[r.x0, r.y0], [r.x1, r.y0], [r.cx, r.y0], [r.x0, r.y1]], c => Object.assign({ id: 'lt_' + r.cx + '_' + r.cy, kind: 'deco', key: DNG('lantern'), h: 46, light: true, solid: true }, def.tex ? { key: 'freighter_light', flat: true, solid: false, y: c[1] * T } : null));
     far.slice(0, def.chests).forEach((r, n) => { const id = 'x_' + key + '_' + ent.id + '_' + n, opened = !!sv.flags[id]; place([[r.x1, r.y1], [r.x0, r.y1], [r.x1, r.y0]], () => ({ id, kind: 'chest', key: DNG(opened ? 'chest_open' : 'chest'), h: 44, name: 'Chest', opened, solid: true })); });
     if (def.shrine && far.length > 1) { const r = far[Math.min(1, far.length - 1)]; place([[r.x0, r.y0 + 1], [r.x1, r.y0 + 1], [r.x0, r.y0]], () => ({ id: 'sh_' + ent.id, kind: 'shrine', key: DNG('shrine'), h: 62, name: 'Records', solid: true, light: true })); }
     if (ent.ikind === 'wreck' && (sv.quests['q_core_' + key] | 0) === 1 && !sv.flags['core_' + key] && far.length) { const r = far[0]; place([[r.cx, r.cy], [r.cx + 1, r.cy], [r.cx, r.cy + 1]], () => ({ id: 'core_' + key, kind: 'pickup', key: DNG('core'), h: 44, name: 'Power Core', good: 'power_core', solid: true, light: true })); }
@@ -1026,18 +1156,106 @@ const OVERWORLD = (() => {
       const roll = rnd(); let acc = 0;
       for (const [nk, p_] of def.fill) { acc += p_; if (roll < acc) { add(spot(x, y, { id: 'i_' + ent.id + '_' + x + '_' + y, kind: 'node', node: nk, key: nk === 'crystal' ? DNG('crystal') : NODE(pick(D.rocks)), h: nk === 'crystal' ? 40 : 44, name: nk === 'crystal' ? 'Crystal' : nk === 'ore' ? 'Ore' : 'Rubble', solid: true })); taken.add(idx(x, y)); break; } }
     }
-    const world = { key, interior: def, ikind: ent.ikind, entrance: ent, parent, def: Object.assign({}, D, { weather: { kind: 'none', p: 0, sub: '' }, tint: [[5, def.tint], [21, def.tint]], ambientDay: 'ow_hum', ambientNight: 'ow_hum' }), plan: { size: [MW, MH] }, sv, ground, reserved, farmable, E, npcs: [], flies: [], player, trails: [], plots: [], loot: parent.loot, solid: null, byId, dlg: null, fade: 1, fadeDir: -1, fadeMsg: ent.name, launching: false, seedSel: parent.seedSel, dayT: 0, farm: parent.farm, grove: [ex, ey], wallCol: def.wallCol, rooms };
-    rebuildSolid(world);
-    return world;
+    return inside(parent, ent, def, { ground, reserved, farmable, E, player, byId, grove: [ex, ey], rooms });
   }
-  function switchWorld(next) { landWork(w); dropCast(); w = next; MW = next.plan.size[0]; MH = next.plan.size[1]; chunks = null; pats = {}; parts = []; floats = []; hitFx = {}; tapMark = null; ptr = null; next.staticSorted = null; next.dlg = null; cam.x = next.player.x; cam.y = next.player.y - 20; cam.shake = 0; }
+  // The Warden vault: one hall, the same on every world, drawn by landmark_rig.js. A ring of stones turns round the plinth;
+  // its gap is the only way in, and stones that meet the hero carry him along. world.vault: x, y the middle of the hall,
+  // turn the ring's angle, pics its pictures, end the seconds since Selene's panel began to light (null: not playing).
+  const SY = Math.sin(27 * Math.PI / 180), RING_TURN = 0.22;   // the rig's camera squash; radians a second
+  function buildVault(parent, ent) {
+    MW = 17; MH = 24; const key = parent.key, x0 = 3, y0 = 8, O = { x: 8.5 * T, y: 12 * T }, ground = new Uint8Array(MW * MH).fill(G.WALL);
+    for (let y = y0; y < y0 + 8; y++) for (let x = x0; x < x0 + 11; x++) ground[idx(x, y)] = G.PATH;
+    const player = { kind: 'player', x: O.x, y: O.y + 140, vx: 0, vy: 0, dir: 'n', heading: -Math.PI / 2, headTo: -Math.PI / 2, speed: 0, gait: 0, path: null, act: null, swing: null };
+    const exit = { id: 'exit', kind: 'door', exit: true, name: 'Way out', x: O.x, y: O.y + 194, tx: 8, ty: y0 + 8, w: 84, h: 40 };
+    const ring = { id: 'ring', kind: 'ring', name: LandmarkRig.RELIC[key].name, x: O.x, y: O.y, tx: 8, ty: 12, w: 60, h: 92 };
+    return inside(parent, ent, INTERIORS.vault, { ground, reserved: new Uint8Array(MW * MH), farmable: new Uint8Array(MW * MH), E: [player, exit, ring], player, byId: { exit, ring }, grove: [8, 12], rooms: [], vault: { x: O.x, y: O.y, turn: 0, pics: null, end: null } });
+  }
+  // Walls, plinth, corner lamps and the turning stones, for a foot at (x, y).
+  function vaultHit(world, x, y) {
+    const dx = x - world.vault.x, dy = y - world.vault.y;
+    return Math.abs(dx) > 242 || dy < (world.key === 'selene' ? -144 : -176) || dy > 172 || LandmarkRig.ringHit(world.vault.turn, dx, dy) || Math.hypot(dx, dy / SY) < 40 || [-127, 170].some(b => Math.hypot(Math.abs(dx) - 235, (dy - b) * 1.5) < 24);
+  }
+  const atPlinth = (world, x, y) => Math.hypot(x - world.vault.x, (y - world.vault.y) / SY) < 141;   // inside the ring of stones
+  const ENDING = 4.2;   // s of light before the story takes over
+  function tickVault(dt) {
+    const v = w.vault, p = w.player, d = dt * RING_TURN; v.turn += d;
+    if (LandmarkRig.ringHit(v.turn, p.x - v.x, p.y - v.y)) { const x = p.x - v.x, z = (p.y - v.y) / SY, a = d + 0.001, c = Math.cos(a), n = Math.sin(a); p.x = v.x + x * c + z * n; p.y = v.y + (z * c - x * n) * SY; }
+    if (w.key !== 'selene' || w.dlg || w.fadeDir || titled()) return;
+    if (v.end == null) { if (ringsFound() < 6) return; v.end = 0; p.path = p.act = null; ptr = null; }
+    const t0 = v.end, past = t => t0 < t && v.end >= t; v.end += dt;
+    for (let i = 0; i < 6; i++) if (past(0.3 + i * 0.35)) sfx('ow_pick');
+    if (past(2.6)) { cam.shake = 5; sfx('ow_quest'); burst(v.x, v.y - 230, '#9fe8ff', 30); }
+    if (past(ENDING)) {
+      const world = w, done = () => { world.sv.flags.ending = 1; world.vault.end = null; world.card = { text: TITLE, sub: 'The title is yours on every world.', t: 3.2, at: 0.68 }; sfx('ow_quest'); autosave(); };
+      paintEnding(); if (typeof GAME === 'undefined' || !GAME.vnStart || !GAME.vnStart('warden_01', done)) done();
+    }
+  }
+  // The story's plate: the six rings in their circle, drawn by the rig.
+  function paintEnding() {
+    const S = 1200, plates = typeof document !== 'undefined' && rigged() && Object.keys(RINGS).map(k => LandmarkRig.relic(k, 2, 180)); if (!plates || !plates.every(Boolean)) return;
+    const cv = document.createElement('canvas'), g = cv.getContext('2d'), rnd = mulberry(6), C = S / 2; cv.width = cv.height = S;
+    const bg = g.createRadialGradient(C, C, 40, C, C, S * 0.7); bg.addColorStop(0, '#2b4a72'); bg.addColorStop(0.35, '#13213c'); bg.addColorStop(1, '#05070f'); g.fillStyle = bg; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 420; i++) { g.fillStyle = 'rgba(220,235,255,' + (0.15 + rnd() * 0.6) + ')'; g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 1.6, 1 + rnd() * 1.6); }
+    g.lineCap = 'round'; for (const [wd, a] of [[22, 0.12], [10, 0.3], [3, 1]]) { g.strokeStyle = 'rgba(190,230,255,' + a + ')'; g.lineWidth = wd; g.beginPath(); g.arc(C, C, 110, -Math.PI / 2 + 0.38, Math.PI * 1.5 - 0.38); g.stroke(); }
+    plates.forEach((q, i) => { const a = -Math.PI / 2 + (i + 0.5) / 6 * Math.PI * 2, x = C + Math.cos(a) * 275, y = C + Math.sin(a) * 275; g.globalCompositeOperation = 'source-over'; q.draw(g, x, y); g.globalCompositeOperation = 'lighter'; q.drawGlow(g, x, y); });
+    VN_ASSETS.warden_rings.src = cv.toDataURL('image/jpeg', 0.9);
+  }
+  function openRing(world, s) {
+    const k = world.key, got = hasRing(k, s), R = RINGS[k];
+    openDialog(world, { name: LandmarkRig.RELIC[k].name, ring: k, text: '"' + R.quote + '"\n\n' + R.gives + '\nWorks on every world.', choices: got ? [['Close', null]] : [['Take it', () => {
+      world.sv.flags['relic_ring_' + k] = 1; world.player.carry = { t: CARRY }; burst(world.vault.x, world.vault.y - 50, '#ffd24a', 24); sfx('ow_quest'); autosave();
+      const n = ringsFound(s); if (n < 6 || k !== 'selene') say(LandmarkRig.RELIC[k].name + ' is yours. ' + (n < 6 ? n + ' of 6 rings found.' : 'All six rings found: take them to the panel in the vault on Selene.'), '#ffd24a', 4);
+    }], ['Leave it', null]] });
+  }
+  // Six dots and a count: on the ring's card and on top of the journal's Lore tab. `also`: a ring to count as found.
+  function drawRings(g, x, y, wd, also) {
+    const on = k => k === also || hasRing(k), ks = Object.keys(RINGS); g.textAlign = 'left';
+    ks.forEach((k, i) => { const cx = x + 6 + (i % 3) * (wd - 40) / 3, cy = y + 10 + ((i / 3) | 0) * 21; g.beginPath(); g.arc(cx, cy, 5, 0, Math.PI * 2); g.lineWidth = 1.5; g.strokeStyle = on(k) ? '#ffd24a' : '#7a8494'; g.stroke(); if (on(k)) { g.fillStyle = '#ffd24a'; g.fill(); } g.font = '13px sans-serif'; g.fillStyle = on(k) ? '#f0eadb' : '#9aa7b8'; g.fillText(WORLD_DEFS[k].name, cx + 12, cy + 4.5); });
+    g.textAlign = 'right'; g.font = 'bold 13px sans-serif'; g.fillStyle = '#ffd98a'; g.fillText(ks.filter(on).length + '/6', x + wd, y + 35.5); g.textAlign = 'left';
+  }
+  // What stands in the hall this frame, for the sorted draw list. Found rings sit in the wall; Selene's wall has the panel.
+  function vaultPieces() {
+    const v = w.vault, h = v.pics, R = LandmarkRig.ROOM, out = [], add = (pic, x, y, sort) => { if (pic) out.push({ kind: 'piece', pic, veil: 1, at: [v.x + x, v.y + y], x: v.x + x, y: v.y + (sort == null ? y : sort) }); };
+    if (!h || !h.floor) return [{ kind: 'piece', plain: true, x: v.x, y: v.y - 9e3 }];   // no WebGL
+    const sel = w.key === 'selene', slab = sel ? R.panel : R.wall, lit = sel && (titled() || v.end > 2.6);
+    add(h.floor, 0, 0, -9e3); add(h.wall, R.wall.x, R.wall.y, -8e3); if (sel) add(lit ? h.panel_lit : h.panel, slab.x, slab.y, -7e3);
+    LandmarkRig.SETS.forEach((k, i) => { const q = (sel ? R.sockets : R.niches)[i]; if (hasRing(k) && (!sel || titled() || v.end > 0.3 + i * 0.35)) add(h.small[i], slab.x + q.x, slab.y + q.y, -6e3); });
+    add(h.plinth, 0, 0); if (!hasRing(w.key)) add(h.own, R.relic.x, R.relic.y + Math.sin(w.dayT * 2) * 2, 0.1);
+    for (const b of LandmarkRig.ringBlocks(w.key, picScale(), v.turn)) add(b, b.x, b.y);
+    return out;
+  }
+  function drawPlainVault(g) {
+    const v = w.vault, col = groundCol(w.def, G.ROAD); g.save(); g.translate(v.x, v.y); g.fillStyle = '#3a3d46'; g.fillRect(-264, -192, 528, 384); g.fillStyle = '#565a66'; g.fillRect(-264, -292, 528, 100); g.fillRect(-264, 178, 222, 14); g.fillRect(42, 178, 222, 14);
+    LandmarkRig.SETS.forEach((k, i) => { g.lineWidth = 5; g.strokeStyle = hasRing(k) ? '#ffd24a' : '#2b2e36'; g.beginPath(); g.arc((i - 2.5) * 80, -242, 20, 0, Math.PI * 2); g.stroke(); });
+    g.save(); g.scale(1, SY); g.lineWidth = 42; g.strokeStyle = col; g.beginPath(); g.arc(0, 0, 172, Math.PI / 2 - v.turn + Math.PI / 8, Math.PI / 2 - v.turn - Math.PI / 8 + Math.PI * 2); g.stroke(); g.fillStyle = '#8a8f9c'; g.beginPath(); g.arc(0, 0, 36, 0, Math.PI * 2); g.fill(); g.restore();
+    if (!hasRing(w.key)) { g.lineWidth = 5; g.strokeStyle = '#ffd24a'; g.beginPath(); g.arc(0, -26, 16, -1.1, Math.PI + 1.1); g.stroke(); } g.restore();
+  }
+  function vaultJobs(world) {
+    const k = world.key, h = world.vault.pics = { small: [] }, sets = LandmarkRig.SETS;
+    return [q => { h.big = LandmarkRig.relic(k, q, 150); }, q => { h.own = LandmarkRig.relic(k, q); }, ...sets.map((n, i) => q => { h.small[i] = LandmarkRig.relic(n, q, 34); }), ...LandmarkRig.vaultParts(k).map(id => q => { h[id.slice(k.length + 7)] = LandmarkRig.picture(id, q); })];
+  }
+  // ── the door outside ──
+  // Opens once the job board is done, in a scene (world.scene: when it began); a tap skips it.
+  function openSeal(world, s, e) {
+    world.sv.flags.vault_open = 1; autosave();
+    world.scene = { e, s, t: 0 }; world.player.path = world.player.act = null; ptr = null; sfx('ow_mine'); world.tip = { text: 'Tap to skip', t: LandmarkRig.DOOR.seconds };
+  }
+  function tickScene(dt) {
+    const q = w.scene, t0 = q.t, past = t => t0 < t && q.t >= t; q.t += dt;
+    if ([0.3, 0.6, 0.9, 1.2].some(past)) sfx('ow_mine'); if (past(1.45)) sfx('ow_quest'); if (past(2.5)) { cam.shake = 6; sfx('ow_fall'); }
+    if (!q.e.pic || q.t >= LandmarkRig.DOOR.seconds) endScene();
+  }
+  function endScene() { const q = w.scene; w.scene = w.tip = null; askIn(w, q.s, q.e); }
+  const askIn = (world, s, e) => openDialog(world, { name: e.name, text: { cave: 'Cold air breathes out of the dark. Go in?', wreck: 'The hatch hangs open; emergency lights flicker inside. Board her?', ruin: 'The door gives. Dust, and something glowing further in. Go in?', vault: 'The stones stand open. Inside, something heavy is turning, slowly. Go in?' }[e.ikind], choices: [['Enter', () => enterInterior(world, s, e)], ['Stay', null]] });
+
+  function switchWorld(next) { landWork(w); dropCast(); w = next; MW = next.plan.size[0]; MH = next.plan.size[1]; chunks = null; pats = {}; parts = []; floats = []; hitFx = {}; tapMark = null; ptr = null; next.staticSorted = null; next.dlg = null; cam.x = next.player.x; cam.y = (next.vault ? next.vault.y - 30 : next.player.y) - 20; cam.shake = 0; }
   function enterInterior(world, s, ent) {
     world.fade = 0; world.fadeDir = 1; world.fadeMsg = ent.name;
-    world.afterFade = () => { const inner = buildInterior(world, ent); world.fadeDir = 0; world.fade = 0; switchWorld(inner); inner.fade = 1; inner.fadeDir = -1; say(ent.ikind === 'cave' ? 'Dark in here. Follow the lanterns; mine through the seams.' : ent.ikind === 'wreck' ? 'Emergency lights only. Clear the debris and search the holds.' : 'Dust and old records. Mind the rubble.', '#cfd8ff', 3.5); };
+    world.afterFade = () => { const inner = buildInterior(world, ent); world.fadeDir = 0; world.fade = 0; switchWorld(inner); inner.fade = 1; inner.fadeDir = -1; if (inner.vault) buildPics(inner, vaultJobs); say(inner.vault ? (inner.key === 'selene' && !titled(s) && ringsFound(s) < 6 ? 'Six sockets in the panel. Rings found: ' + ringsFound(s) + ' of 6.' : 'The gap in the ring is the way in.') : ent.ikind === 'cave' ? 'Dark in here. Follow the lanterns; mine through the seams.' : ent.ikind === 'wreck' ? 'Emergency lights only. Clear the debris and search the holds.' : 'Dust and old records. Mind the rubble.', '#cfd8ff', 3.5); };
   }
   function leaveInterior(world) {
     world.fade = 0; world.fadeDir = 1; world.fadeMsg = 'Back outside';
-    world.afterFade = () => { const par = world.parent; switchWorld(par); par.fade = 1; par.fadeDir = -1; };
+    world.afterFade = () => { const par = world.parent; switchWorld(par); if (world.vault) buildPics(par, surfaceJobs); par.fade = 1; par.fadeDir = -1; };
   }
   // Standing: how many working farms you hold (starter plot + repaired homesteads).
   // Townsfolk greet by rank, the Guild sharpens its prices, and at the top rank the
@@ -1105,14 +1323,18 @@ const OVERWORLD = (() => {
         if (!ok) continue;
         const ev = { id: 'ev_' + sv.day + '_' + n + '_' + x + '_' + y, type, tx: x, ty: y, until: sv.day + EVENT_DAYS };
         sv.events.push(ev); spawnEvent(world, ev);
-        if (fh) { const dx = x - fh.tx, dy = y - fh.ty; const dir = (Math.abs(dy) > Math.abs(dx) * 0.4 ? (dy < 0 ? 'north' : 'south') : '') + (Math.abs(dx) > Math.abs(dy) * 0.4 ? (dx < 0 ? 'west' : 'east') : ''); news = (type === 'cache' ? 'A supply capsule came down to the ' : 'Something crashed to the ') + dir + ' — salvage it before it is picked clean'; }
+        if (fh) { const dx = x - fh.tx, dy = y - fh.ty; const dir = (Math.abs(dy) > Math.abs(dx) * 0.4 ? (dy < 0 ? 'north' : 'south') : '') + (Math.abs(dx) > Math.abs(dy) * 0.4 ? (dx < 0 ? 'west' : 'east') : ''); news = (type === 'cache' ? 'A supply capsule came down to the ' : 'Something crashed to the ') + dir + '. Your map shows where to look, for ' + EVENT_DAYS + ' days'; }
         break;
       }
     }
     return news;
   }
-  // a crash saved by an older build may lie where a building stands now
-  const eventBlocked = (world, ev) => { const fw = SITES[ev.type].fw, x0 = ev.tx - Math.floor(fw / 2); for (let x = x0; x < x0 + fw; x++) if (!walkable(world, x, ev.ty)) return true; return false; };
+  // a crash saved by an older build may lie where a building, a landmark or its path stands now
+  const eventBlocked = (world, ev) => { const fw = SITES[ev.type].fw, x0 = ev.tx - Math.floor(fw / 2); for (let x = x0; x < x0 + fw; x++) if (!walkable(world, x, ev.ty) || world.reserved[idx(x, ev.ty)]) return true; return false; };
+  function clearEvent(world, ev) {   // nudge it to the nearest free ground
+    for (let r = 0; r <= 9; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const at = { type: ev.type, tx: ev.tx + dx, ty: ev.ty + dy }; if (Math.max(Math.abs(dx), Math.abs(dy)) === r && !eventBlocked(world, at)) { ev.tx = at.tx; ev.ty = at.ty; return true; } }
+    return false;
+  }
   function spawnEvent(world, ev) {
     const def = SITES[ev.type];
     const e = { id: ev.id, kind: 'site', key: 'site_' + world.def.set + '_' + ev.type, x: (ev.tx - Math.floor(def.fw / 2) + def.fw / 2) * T, y: (ev.ty + 0.95) * T, h: def.h, name: def.name, tx: ev.tx, ty: ev.ty, site: ev.type, event: true, solid: true, fw: def.fw };
@@ -1145,12 +1367,23 @@ const OVERWORLD = (() => {
   const moveOf = a => MOVES[a.type === 'node' ? (MINEY[a.ent.node] ? 'mine' : a.ent.node === 'berry' ? 'reach' : 'chop') : JOB[a.type]] || null;
   // What each tool does to a bed, and whether tile i can take it now.
   const TOOLS = { hand: 'harvest', hoe: 'till', seeds: 'plant', can: 'water' };
+  const ripe = c => c.prog >= SEEDS[c.sp].days;
   function takes(world, i, job) {
-    const c = world.sv.crops[i], g = world.ground[i], ripe = c && c.prog >= SEEDS[c.sp].days;
-    return job === 'till' ? !c && !!world.farmable[i] && GFAM[g] === 0 && !world.solid[i] : job === 'plant' ? !c && g === G.SOIL : job === 'water' ? !!c && !ripe && !c.wet : !!ripe;
+    const c = world.sv.crops[i], g = world.ground[i]; if (world.sv.sprinklers[i]) return false;
+    return job === 'till' ? !c && !!world.farmable[i] && GFAM[g] === 0 && !world.solid[i] : job === 'plant' ? !c && g === G.SOIL : job === 'water' ? !!c && !ripe(c) && !c.wet : !!c && ripe(c);
   }
   const seedOf = (world) => world.def.crops[world.seedSel % world.def.crops.length];
-  const bedJob = (world, i, job) => ({ type: job, i, sp: seedOf(world), x: (i % MW + 0.5) * T, y: (((i / MW) | 0) + 0.5) * T, goal: { tx: i % MW, ty: (i / MW) | 0 }, range: T * 1.3 });
+  const bedJob = (world, i, job, dir) => ({ type: job, i, dir, sp: seedOf(world), x: (i % MW + 0.5) * T, y: (((i / MW) | 0) + 0.5) * T, goal: { tx: i % MW, ty: (i / MW) | 0 }, range: T * 1.3 });
+  const around = (i, mw) => [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx => i + dy * mw + dx)).filter(j => j !== i);   // beds never touch the map's edge
+  // The beds one swing of the hoe or can works, the ordered one first: 1, then 3 in a line, then 3x3.
+  // A tap centres on its bed. In a stroke a.dir is the way the finger went, and the tool reaches ahead that way.
+  const reachOf = (s, a) => a.type === 'till' ? level('hoe', s) : a.type === 'water' ? level('can', s) : 1;
+  function swingBeds(s, a) {
+    const lvl = reachOf(s, a), [dx, dy] = a.dir || [0, 0], c = a.i + dx + dy * MW;
+    return [...new Set(lvl === 1 ? [a.i] : [a.i, ...(lvl === 2 ? (dy ? [c - MW, c, c + MW] : [c - 1, c, c + 1]) : [c, ...around(c, MW)])])].filter(i => takes(w, i, a.type));
+  }
+  // Is there work at a bed of a stroke? At level 3 the beds either side of the stroke count too.
+  const wanted = (world, s, a) => (reachOf(s, a) === 3 ? a.dir[0] ? [a.i, a.i - MW, a.i + MW] : [a.i, a.i - 1, a.i + 1] : [a.i]).some(i => takes(world, i, a.type));
   // Nothing to swing at: doAction only says why (no seeds, dry can, empty chest).
   const refused = (world, s, a) => a.type === 'plant' ? (s.seedBag[a.sp] | 0) <= 0 : a.type === 'water' ? world.sv.can <= 0 : a.type === 'chest' && a.ent.opened;
   // Distance to the job in reaches: 1 = the tool lands on it. ahead: seconds of coasting to allow for.
@@ -1174,15 +1407,17 @@ const OVERWORLD = (() => {
     const p = world.player, q = ptr, n = Math.ceil(Math.hypot(x - q.wx, y - q.wy) / 8) || 1;
     for (let k = 1; k <= n; k++) {
       const tx = Math.floor((q.wx + (x - q.wx) * k / n) / T), ty = Math.floor((q.wy + (y - q.wy) * k / n) / T), i = inMap(tx, ty) ? idx(tx, ty) : -1;
+      if (i !== q.tile) { const ox = q.tile == null ? q.ox : tx - q.tile % MW, oy = q.tile == null ? q.oy : ty - ((q.tile / MW) | 0); q.dir = Math.abs(ox) >= Math.abs(oy) ? [Math.sign(ox), 0] : [0, Math.sign(oy)]; if (i >= 0) q.tile = i; }
       const doing = p.act || (p.swing && p.swing.due ? p.swing.a : null);
-      if (i >= 0 && takes(world, i, q.stroke) && !(doing && doing.i === i) && !p.queue.some(a => a.i === i)) p.queue.push(bedJob(world, i, q.stroke));
+      if (i < 0 || (doing && doing.i === i) || p.queue.some(a => a.i === i)) continue;
+      const a = bedJob(world, i, q.stroke, q.dir); if (wanted(world, q.s, a)) p.queue.push(a);
     }
     q.wx = x; q.wy = y;
   }
   function nextBed(world, s) {
     const p = world.player;
     while (p.queue.length) {
-      const a = p.queue.shift(); if (!takes(world, a.i, a.type)) continue;
+      const a = p.queue.shift(); if (!wanted(world, s, a)) continue;
       if (refused(world, s, a)) { doAction(world, s, a); p.queue = null; return; }   // says what ran out
       p.path = findPath(world, Math.floor(p.x / T), Math.floor(p.y / T), a.goal.tx, a.goal.ty, p.x, p.y); if (!p.path) continue;
       p.act = a; p.wpT = 0; p.wpD = null; return;
@@ -1213,7 +1448,7 @@ const OVERWORLD = (() => {
   function doAction(world, s, a) {
     const sv = world.sv, p = world.player;
     p.jolt = 0.25; p.punch = 0.22;
-    if (a.type === 'till') { if (world.ground[a.i] === G.SOIL) return; world.ground[a.i] = G.SOIL; sv.tilled.push(a.i); dirtyTile(a.i); burst(a.x, a.y, '#8a5a30', 8); sfx('ow_dig'); cam.shake = 2; return; }
+    if (a.type === 'till') { const beds = swingBeds(s, a); if (!beds.length) return; for (const i of beds) { world.ground[i] = G.SOIL; sv.tilled.push(i); dirtyTile(i); burst((i % MW + 0.5) * T, (((i / MW) | 0) + 0.5) * T, '#8a5a30', 8); } sfx('ow_dig'); cam.shake = 2; return; }
     if (a.type === 'plant') {
       if (sv.crops[a.i]) return;
       const sp = a.sp || seedOf(world);
@@ -1222,26 +1457,28 @@ const OVERWORLD = (() => {
       sv.crops[a.i] = { sp, prog: fert ? 1 : 0, wet: sv.weather === 'rain' ? 1 : 0 }; burst(a.x, a.y, '#9fd36a', 6); sfx('ow_plant'); floatText(a.x, a.y, SEEDS[sp].name + (fert ? ' +fertilizer' : ''), '#cfe8b0'); return;
     }
     if (a.type === 'water') {
-      if (!sv.crops[a.i] || sv.crops[a.i].wet) return;
+      const beds = swingBeds(s, a); if (!beds.length) return;
       if (sv.can <= 0) { say('Watering can is empty. Refill at a well or the stream.', '#6fb7ff'); return; }
-      sv.can--; sv.crops[a.i].wet = 1; burst(a.x, a.y, '#6fb7ff', 8); sfx('ow_water'); return;
+      for (const i of beds) { if (sv.can <= 0) break; sv.can--; sv.crops[i].wet = 1; burst((i % MW + 0.5) * T, (((i / MW) | 0) + 0.5) * T, '#6fb7ff', 8); } sfx('ow_water'); return;
     }
     if (a.type === 'harvest') {
       const c = sv.crops[a.i]; if (!c) return; delete sv.crops[a.i];
-      const n = 1 + (c.wet ? 1 : 0) + (Math.random() < 0.3 ? 1 : 0);
-      inv(sv, c.sp, n); sv.stats.harvest = (sv.stats.harvest | 0) + n; floatText(a.x, a.y, '+' + n + ' ' + SEEDS[c.sp].name, '#ffd24a'); burst(a.x, a.y, '#ffd24a', 10); sfx('ow_harvest'); return;
+      const n = SEEDS[c.sp].n + (c.dry ? 0 : 1) + (Math.random() < LUCK ? 1 : 0);   // full care: watered every day it grew
+      inv(sv, c.sp, n); sv.stats.harvest = (sv.stats.harvest | 0) + n; const seed = hasRing('mira', s) && Math.random() < 0.25; if (seed) s.seedBag[c.sp] = (s.seedBag[c.sp] | 0) + 1;
+      floatText(a.x, a.y, '+' + n + ' ' + SEEDS[c.sp].name + (c.dry ? '' : ' · full care') + (seed ? ' +1 seed' : ''), '#ffd24a'); burst(a.x, a.y, '#ffd24a', 10); sfx('ow_harvest'); return;
     }
-    if (a.type === 'refill') { sv.can = canMax(sv); floatText(p.x, p.y, 'Can filled', '#9fd0ff'); burst(a.x, a.y, '#6fb7ff', 6); sfx('ow_water'); return; }
+    if (a.type === 'sprinkler') { openSprinkler(world, a.i); return; }
+    if (a.type === 'refill') { sv.can = canMax(s); floatText(p.x, p.y, 'Can filled', '#9fd0ff'); burst(a.x, a.y, '#6fb7ff', 6); sfx('ow_water'); return; }
     if (a.type === 'node') {
       const e = a.ent, nd = NODES[e.node];
       sv.hits = sv.hits || {};
-      const left = (sv.hits[e.id] == null ? nd.hits : sv.hits[e.id]) - 1;
+      const left = Math.min(sv.hits[e.id] == null ? 9 : sv.hits[e.id], hitsOf(e.node, s)) - 1;
       hitFx[e.id] = 0.3; cam.shake = e.node === 'berry' ? 1 : 3;
       sfx(MINEY[e.node] ? 'ow_mine' : e.node === 'berry' ? 'ow_pick' : 'ow_chop');
       burst(e.x, e.y - 10, e.node === 'crystal' ? '#9fe8ff' : MINEY[e.node] ? '#c8c8d0' : e.node === 'berry' ? '#7a4cff' : '#a86a3a', 6);
       if (left > 0) { sv.hits[e.id] = left; p.work = { a, t: WORK_GAP }; return; }
       delete sv.hits[e.id]; p.work = null;
-      const n = nd.n[0] + Math.floor(Math.random() * (nd.n[1] - nd.n[0] + 1));
+      const n = nd.n[0] + Math.floor(Math.random() * (nd.n[1] - nd.n[0] + 1)) + bonusOf(e.node, s);
       inv(sv, nd.yield, n); sv.stats[e.node] = (sv.stats[e.node] | 0) + 1; floatText(e.x, e.y - 20, '+' + n + ' ' + GOODS[nd.yield].name, '#ffd24a');
       burst(e.x, e.y - 30, '#ffffff', 10); sfx('ow_fall');
       sv.gone[e.id] = sv.day + nd.regrow; rebuildSolid(world); return;
@@ -1253,7 +1490,7 @@ const OVERWORLD = (() => {
       hitFx[e.id] = 0.3; cam.shake = 3; sfx('ow_mine'); burst(e.x, e.y - 20, '#c8b48a', 7);
       if (left > 0) { sv.hits[e.id] = left; p.work = { a, t: WORK_GAP }; return; }
       delete sv.hits[e.id]; p.work = null;
-      const got = rollLoot(world, s, def);
+      const got = rollLoot(world, s, lootFor(world, e));
       sv.stats.salvage = (sv.stats.salvage | 0) + 1;
       floatText(e.x, e.y - 30, 'Salvaged!', '#ffd24a'); burst(e.x, e.y - 30, '#ffffff', 12); sfx('ow_harvest');
       say('Salvaged: ' + got.join(', '), '#ffd24a', 3.2);
@@ -1271,13 +1508,23 @@ const OVERWORLD = (() => {
     if (a.type === 'shrine') {
       const e = a.ent, seen = sv.flags[e.id] | 0, L = LORE[world.ikind] || LORE.cave, text = L[Math.min(seen, L.length - 1)];
       let hint = '';
-      const par = world.parent, fh = par && par.byId.farmhouse, target = par && par.E.filter(x => x.kind === 'site' && !isGone(par, x)).sort((a1, b1) => Math.hypot(a1.x - fh.x, a1.y - fh.y) - Math.hypot(b1.x - fh.x, b1.y - fh.y))[0];
-      if (target && fh) { const dx = target.tx - fh.tx, dy = target.ty - fh.ty; hint = ' The map marks ' + (target.event ? 'a fresh crash' : 'a wreck') + ' to the ' + (Math.abs(dy) > Math.abs(dx) * 0.4 ? (dy < 0 ? 'north' : 'south') : '') + (Math.abs(dx) > Math.abs(dy) * 0.4 ? (dx < 0 ? 'west' : 'east') : '') + ' of your farm.'; }
+      const par = world.parent, fh = par.byId.farmhouse, hid = x => x.event ? lostCrashes(par).some(ev => ev.id === x.id) : !sv.marks[x.id] && !par.seen[Math.floor(x.ty / CELL) * par.cw + Math.floor(x.tx / CELL)];
+      const target = par.E.filter(x => x.kind === 'site' && !isGone(par, x)).sort((a1, b1) => hid(b1) - hid(a1) || Math.hypot(a1.x - fh.x, a1.y - fh.y) - Math.hypot(b1.x - fh.x, b1.y - fh.y))[0];   // something new first
+      if (target) { if (target.event) for (const ev of sv.events) { if (ev.id === target.id) ev.found = 1; } else sv.marks[target.id] = 1; const dx = target.tx - fh.tx, dy = target.ty - fh.ty; hint = ' Your map now marks ' + (target.event ? 'a fresh crash' : 'a wreck') + ' to the ' + (Math.abs(dy) > Math.abs(dx) * 0.4 ? (dy < 0 ? 'north' : 'south') : '') + (Math.abs(dx) > Math.abs(dy) * 0.4 ? (dx < 0 ? 'west' : 'east') : '') + ' of your farm.'; }
       if (!seen) { const c = world.def.crops[0]; s.seedBag[c] = (s.seedBag[c] | 0) + 3; hint += ' Tucked behind the slab: 3 ' + SEEDS[c].name + ' seeds.'; }
       sv.flags[e.id] = seen + 1; sfx('ow_talk');
       openDialog(world, { name: 'Records', text: text + hint, choices: [['Close', null]] }); return;
     }
     if (a.type === 'relic') { analyzeRelic(world, s, a.ent); return; }
+    if (a.type === 'ring') { openRing(world, s); return; }
+    if (a.type === 'landmark') {
+      const e = a.ent; let text = e.lm.about;
+      if (sv.flags[e.id] !== 2) {
+        const got = rollLoot(world, s, landmarkLoot(world, e)), n = 2 + Math.floor(farOut(world, e) / 30); inv(sv, 'crystal', n); got.push(n + ' Crystal');
+        sv.flags[e.id] = 2; p.carry = { t: CARRY }; burst(e.x, e.y - 20, '#ffd24a', 14); sfx('ow_harvest'); text += '\n\nSomeone left a store here: ' + got.join(', ') + '.';
+      }
+      const carry = p.carry; openDialog(world, { name: e.name, text, choices: [['Close', null]] }); p.carry = carry; return;
+    }
     if (a.type === 'pickup') {
       const e = a.ent; p.carry = { t: CARRY, item: e.key }; inv(sv, e.good, 1); sv.flags['core_' + world.key] = 1; removeEntity(world, e); rebuildSolid(world);
       const q = world.def.quests['q_core_' + world.key], giver = q && world.def.folk.find(f => f.id === q.giver);
@@ -1291,11 +1538,13 @@ const OVERWORLD = (() => {
       else if (e.use === 'shop') openShop(world, s);
       else if (e.use === 'craft') openCraft(world, s);
       else if (e.use === 'board') openHall(world, s);
+      else if (e.use === 'forge') openForge(world, s);
       else if (e.use === 'cantina') openDialog(world, { name: e.name, text: 'The stew is on and the room is warm. ' + world.def.folk[5].name + ' nods from the corner table.', choices: [['Eat (5◈)', () => { if (s.credits >= 5) { s.credits -= 5; say('Warm and full. Walk speed up for the day.', '#ffd98a'); sv.flags.fed = sv.day; } else say('Not enough credits.', '#ff9a3c'); }], ['Leave', null]] });
       else if (e.kind === 'door' && e.exit) leaveInterior(world);
       else if (e.kind === 'door') {
-        if (e.sealed && !questChain(world.def).every(q => (sv.quests[q] | 0) === 2)) openDialog(world, { name: e.name, text: 'Rockfall seals the mouth. Tool marks around it — the town knows this place. Finish the job board and someone may open it for you.', choices: [['Close', null]] });
-        else openDialog(world, { name: e.name, text: e.ikind === 'cave' ? 'Cold air breathes out of the dark. Go in?' : e.ikind === 'wreck' ? 'The hatch hangs open; emergency lights flicker inside. Board her?' : 'The door gives. Dust, and something glowing further in. Go in?', choices: [['Enter', () => enterInterior(world, s, e)], ['Stay', null]] });
+        if (e.sealed && !sealReady(world)) openDialog(world, { name: e.name, text: 'A round stone door, shut tight. A ring is cut into it, and the ring has a gap. The town knows this place: finish the job board and it will open for you.', choices: [['Close', null]] });
+        else if (e.sealed && !sv.flags.vault_open) openSeal(world, s, e);
+        else askIn(world, s, e);
       }
       else if (e.kind === 'sign' && e.plot) openPlotDialog(world, s, e.plot);
       else if (e.kind === 'sign') openDialog(world, { name: 'Signpost', text: e.text, choices: [['Close', null]] });
@@ -1304,23 +1553,72 @@ const OVERWORLD = (() => {
   }
 
   const questOpen = (world, qid) => { const q = world.def.quests[qid]; return !!q && (!q.after || (world.sv.quests[q.after] | 0) === 2); };
-  function openHall(world, s) {
-  const sv = world.sv, el = mayorEligible(world), farms = farmsOwned(world), total = (world.plots || []).length;
-    const head = 'Standing: ' + rankName(world) + ' · farms ' + farms + '/' + total + '\n';
-    if (sv.flags.mayor) return openDialog(world, { name: 'Town Hall', text: head + 'Your hall now. The levy comes in each morning.\n\n' + boardText(world), choices: [['Close', null]] });
-    if (!el.rank) return openDialog(world, { name: 'Town Hall', text: head + (farms ? 'Hold every farm round the town and the council will hear you out.\n\n' : '') + boardText(world), choices: [['Close', null]] });
-    const why = [!el.quests ? 'finish every job on the board' : null, el.friends < MAYOR_FRIENDS ? 'win over ' + (MAYOR_FRIENDS - el.friends) + ' more townsfolk (♥)' : null, (s.credits | 0) < MAYOR_FEE ? 'raise ' + MAYOR_FEE + '◈ for the campaign' : null].filter(Boolean);
-    if (why.length) return openDialog(world, { name: 'Town Hall', text: head + 'The council would back you for mayor — first ' + why.join(', ') + '.\n\n' + boardText(world), choices: [['Close', null]] });
-    openDialog(world, { name: 'Town Hall', text: head + 'The council will put your name forward. Stand for mayor? (' + MAYOR_FEE + '◈ campaign)', choices: [['Run for mayor', () => { s.credits -= MAYOR_FEE; sv.flags.mayor = 1; sv.stats.mayorDay = sv.day; world.card = { text: 'Mayor ' + (s.pilotName || ''), sub: 'The town voted — ' + world.def.name + ' is yours to run', t: 4 }; say('Elected! The town levy arrives every morning.', '#ffd24a', 4); sfx('ow_quest'); }], ['Not yet', null]] });
-  }
-  function boardText(world) {
-    const sv = world.sv, QS = world.def.quests; const lines = [];
-    for (const q of Object.keys(QS)) {
-      const st = sv.quests[q] | 0, Qd = QS[q], giver = (world.def.folk.find(n => n.id === Qd.giver) || {}).name;
-      const need = Object.keys(Qd.need).map(k => Qd.need[k] + ' ' + GD(k).name.toLowerCase()).join(', ');
-      lines.push((st === 2 ? '✓ ' : st === 1 ? '▸ ' : questOpen(world, q) ? '• ' : '🔒 ') + giver + ': ' + need + ' — ' + Qd.reward + '◈' + (st === 2 ? ' (done)' : st === 1 ? ' (active)' : questOpen(world, q) ? '' : ' (later)'));
+  // ── Town Hall orders ─────────────────────────────────────────────────────
+  // Three at a time, one of each kind: a native crop, another world's crop, something cooked. sv.orders appears at the
+  // first visit to the hall. until = last day it can be filled; a missed one is simply replaced by another.
+  const ORDERS = ['crop', 'haul', 'cook'];
+  function fillOrders(world, filled) {
+    const sv = world.sv, D = world.def, one = a => a[Math.floor(Math.random() * a.length)], some = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+    sv.orders = (sv.orders || []).filter(o => o !== filled && o.until >= sv.day);
+    for (const kind of ORDERS) {
+      if (sv.orders.some(o => o.kind === kind)) continue;
+      const away = one(Object.keys(WORLD_DEFS).filter(k => k !== world.key)), A = WORLD_DEFS[away];
+      const k = one((kind === 'crop' ? D.crops : kind === 'haul' ? A.crops : ['stew_' + world.key, 'preserve_' + world.key]).filter(k => !filled || k !== filled.k));
+      const n = kind === 'crop' ? some(4, 8) : kind === 'haul' ? some(5, 10) : some(2, 3), v = n * GD(k).sell, grow = SEEDS[k] ? SEEDS[k].days : 5;
+      const pay = clamp(Math.round(v * (kind === 'haul' ? 2.8 + Math.random() * 0.2 : 1.5 + Math.random() * 0.9) / 5) * 5, Math.ceil(v * 1.5), v * 3);   // a haul beats the Guild's 2x and its best friend price
+      const who = kind === 'cook' ? (D.base ? BASE.cantina[1] : 'Cantina') : kind === 'crop' && Math.random() < 0.5 ? one(A.folk).name + ', ' + A.name : one(D.folk).name;
+      sv.orders.push({ kind, who, k, n, pay, until: sv.day + clamp(grow + some(1, 3), 3, 8) });
     }
-    return 'JOB BOARD\n' + lines.join('\n');
+    sv.orders.sort((a, b) => ORDERS.indexOf(a.kind) - ORDERS.indexOf(b.kind));
+  }
+  const daysLeft = (sv, o) => o.until === sv.day ? 'today' : o.until - sv.day + (o.until - sv.day === 1 ? ' day' : ' days');
+  // Orders and the forge take goods from the bag first, then from the ship's hold.
+  const stock = (world, s, k) => (world.sv.inv[k] | 0) + held(s, k);
+  function spend(world, s, k, n) { const b = Math.min(n, world.sv.inv[k] | 0); inv(world.sv, k, -b); if (n > b) s.planetCargo[k] = held(s, k) - (n - b); }
+  function jobList(world) {
+    const sv = world.sv, QS = world.def.quests;
+    return Object.keys(QS).map(q => {
+      const st = sv.quests[q] | 0, Qd = QS[q], open = questOpen(world, q);
+      return { mark: st === 2 ? '✓ ' : st === 1 ? '▸ ' : open ? '• ' : '🔒 ', text: (world.def.folk.find(n => n.id === Qd.giver) || {}).name + ': ' + Object.keys(Qd.need).map(k => Qd.need[k] + ' ' + GD(k).name.toLowerCase()).join(', '), pay: Qd.reward + '◈', state: st === 2 ? 'done' : st === 1 ? 'active' : open ? '' : 'later' };
+    });
+  }
+  const boardText = (world) => jobList(world).map(j => j.mark + j.text + ' — ' + j.pay + (j.state && ' (' + j.state + ')')).join('\n');
+  function openHall(world, s, tab) {
+    const sv = world.sv, el = mayorEligible(world), farms = farmsOwned(world), total = (world.plots || []).length, mayor = sv.flags.mayor;
+    if (!sv.orders) fillOrders(world);
+    const d = { name: world.byId.hall.name + ' (' + world.def.name + ')', shop: true, tabs: [['orders', 'Orders'], ['jobs', 'Town jobs'], ['standing', 'Standing']], tab: tab || 'orders', open: t => openHall(world, s, t), rows: [] };
+    if (d.tab === 'orders') {
+      d.text = 'Paid on delivery, from your bag and the ship\'s hold.';
+      for (const o of sv.orders) { const have = Math.min(o.n, stock(world, s, o.k)); d.rows.push({ order: o, mode: 'deliver', label: GD(o.k).em + ' ' + many(o.n, o.k) + (o.kind === 'haul' ? ' from ' + WORLD_DEFS[SEEDS[o.k].home].name : '') + ' · ' + o.pay + '◈', sub: (o.until === sv.day ? '⚠ ' : '') + o.who + ' · ' + daysLeft(sv, o) + ' · have ' + have + '/' + o.n, hot: o.until === sv.day, acts: [['deliver', 'Deliver', 76, have >= o.n ? GREEN : DIM]] }); }
+    } else if (d.tab === 'jobs') {
+      d.text = 'Talk to the giver to take a job or hand it in.';
+      for (const j of jobList(world)) d.rows.push({ label: j.mark + j.text, sub: j.pay + (j.state && ' · ' + j.state), acts: [] });
+    } else {
+      const jobs = questChain(world.def), done = jobs.filter(q => (sv.quests[q] | 0) === 2).length, row = (ok, label, sub) => d.rows.push({ label: (ok ? '✓ ' : '○ ') + label, sub, acts: [] });
+      d.text = 'Standing: ' + rankName(world) + '. ' + (mayor ? 'Your hall now. The levy comes in each morning.' : 'Meet all four and the council will back you for mayor.');
+      row(el.rank, 'Working farms ' + farms + '/' + total, 'the plot and homesteads round the town');
+      row(el.quests, 'Town jobs ' + done + '/' + jobs.length, 'see the Town jobs tab');
+      row(el.friends >= MAYOR_FRIENDS, 'Friends ' + el.friends + '/' + MAYOR_FRIENDS, 'townsfolk at ♥');
+      if (!mayor) { const rich = (s.credits | 0) >= MAYOR_FEE; row(rich, 'Campaign fund ' + MAYOR_FEE + '◈', 'you have ' + (s.credits | 0) + '◈'); d.foot = [['mayor', 'Run for mayor (' + MAYOR_FEE + '◈)', rich && el.rank && el.quests && el.friends >= MAYOR_FRIENDS ? GREEN : DIM]]; }
+    }
+    openDialog(world, d);
+  }
+  // ── the forge: tool levels and the sprinkler ─────────────────────────────
+  // TODO(WR-7): tool icons per level and the sprinkler model come from farm_rig.js (WR-10a) when it lands.
+  const lacks = (world, s, c) => (s.credits | 0) < c.credits || ['ore', 'crystal'].some(k => stock(world, s, k) < c[k]);
+  function openForge(world, s) {
+    const cost = c => { const no = lacks(world, s, c), of = (have, need, txt) => (no && have < need ? have + '/' : '') + need + txt; return (no ? '✕ have ' : '') + of(stock(world, s, 'ore'), c.ore, ' Ore') + ' · ' + of(stock(world, s, 'crystal'), c.crystal, ' Crystal') + ' · ' + of(s.credits | 0, c.credits, '◈'); };
+    const hits = (node, l) => { const n = hitsOf(node, s, l), b = bonusOf(node, s, l); return n + (n > 1 ? ' hits' : ' hit') + ' a ' + node + (b ? ', +1 ' + NODES[node].yield : ''); };
+    const does = { hoe: l => ['1 bed', '3 beds', '3×3 beds'][l - 1] + ' a swing', can: l => ['', 'waters 3, ', 'waters 3×3, '][l - 1] + 'holds ' + (CAN_HOLDS[l - 1] + (hasRing('sorn', s) ? 6 : 0)), axe: l => hits('tree', l), pick: l => hits('rock', l) };
+    const rows = TOOL_IDS.map(id => { const l = level(id, s), c = LEVELS[l + 1], name = id[0].toUpperCase() + id.slice(1) + ' level ' + l;
+      return c ? { id, mode: 'upgrade', cost: c, label: name + ' → ' + (l + 1) + ' · ' + does[id](l + 1), sub: cost(c), acts: [['upgrade', 'Upgrade', 76, lacks(world, s, c) ? DIM : GREEN]] } : { id, label: name + ' · ' + does[id](l), sub: 'the best there is', acts: [] }; });
+    const late = level('can', s) < 3; rows.push({ id: 'sprinkler', mode: 'sprinkler', cost: SPRINKLER, late, label: '💦 Sprinkler · waters 8 beds a day', sub: late ? '✕ needs the level 3 can first' : cost(SPRINKLER), acts: [['sprinkler', 'Buy', 76, late || lacks(world, s, SPRINKLER) ? DIM : GREEN]] });
+    openDialog(world, { name: world.def.folk[1].name + '\'s ' + world.byId.h6.name, shop: true, rows, text: 'Tools travel with you. Paid from your bag and the hold.' });
+  }
+  function openSprinkler(world, i) {
+    const sv = world.sv, on = sv.sprinklers[i]; if (!on && (!takes(world, i, 'plant') || !sv.inv.sprinkler)) return;
+    openDialog(world, { name: 'Sprinkler', text: on ? 'It waters the 8 beds around it every morning. Take it up?' : 'Set the sprinkler on this bed? It waters the 8 beds around it every morning.',
+      choices: [[on ? 'Take it up' : 'Set it here', () => { if (on) delete sv.sprinklers[i]; else sv.sprinklers[i] = 1; inv(sv, 'sprinkler', on ? 1 : -1); sfx(on ? 'ow_pick' : 'ow_plant'); }], ['Leave it', null]] });
   }
 
   // ── dialog ───────────────────────────────────────────────────────────────
@@ -1328,7 +1626,6 @@ const OVERWORLD = (() => {
   function openTalk(world, s, npc) {
     const def = npc.def, sv = world.sv, q = def.quest && world.def.quests[def.quest], st = def.quest ? (sv.quests[def.quest] | 0) : 2;
     npc.talkT = 3; npc.path = null;
-    npc.flip = world.player.x < npc.x;
     const lines = (arr, then) => openDialog(world, { name: def.name, npc, lines: arr, li: 0, text: arr[0], then });
     if (def.role === 'shop') { openShop(world, s); return; }
     // friendship: first chat of the day is worth a point; growers hand a friend a seed
@@ -1337,7 +1634,7 @@ const OVERWORLD = (() => {
     if (q && st === 0 && questOpen(world, def.quest)) { lines(q.intro, () => openDialog(world, { name: def.name, npc, text: 'Take the job?', choices: [['Accept', () => { sv.quests[def.quest] = 1; sfx('ow_quest'); say('Quest accepted: ' + Object.keys(q.need).map(k => q.need[k] + ' ' + GD(k).name.toLowerCase()).join(', '), '#ffd98a', 3); }], ['Later', null]] })); return; }
     if (q && st === 1) {
       const has = Object.keys(q.need).every(k => (sv.inv[k] | 0) >= q.need[k]);
-      if (has) { const rw = Math.round(q.reward * (def.slot === 3 && friendLvl(sv, def.id) >= 2 ? 1.5 : 1)); for (const k of Object.keys(q.need)) inv(sv, k, -q.need[k]); sv.quests[def.quest] = 2; s.credits = (s.credits | 0) + rw; sv.stats.earned = (sv.stats.earned | 0) + rw; lines(q.done, null); floatText(npc.x, npc.y - 30, '+' + rw + '◈', '#ffd24a'); sfx('ow_quest'); return; }
+      if (has) { const rw = Math.round(q.reward * (def.slot === 3 && friendLvl(sv, def.id) >= 2 ? 1.5 : 1)); for (const k of Object.keys(q.need)) inv(sv, k, -q.need[k]); sv.quests[def.quest] = 2; s.credits = (s.credits | 0) + rw; sv.stats.earned = (sv.stats.earned | 0) + rw; lines(q.done, null); floatText(npc.x, npc.y - 30, '+' + rw + '◈', '#ffd24a'); sfx('ow_quest'); if (sealReady(world)) say('Every job is done. A sealed door out there has begun to hum: it is on your map.', '#ffd24a', 5); return; }
       lines(q.remind, null); return;
     }
     sv.chat = sv.chat || {}; const ci = (sv.chat[def.id] | 0); sv.chat[def.id] = ci + 1;
@@ -1361,9 +1658,8 @@ const OVERWORLD = (() => {
     const abroad = k => !!GD(k).home && GD(k).home !== world.key, rows = [];
     if (!tab) tab = cargoKeys().some(k => abroad(k) && held(s, k) + (sv.inv[k] | 0) > 0) ? 'sell' : 'buy';   // a hauler came to sell
     if (tab === 'buy') {
-      const buy = (o) => rows.push(Object.assign(o, { acts: [[o.mode, (o.mode === 'item' ? '' : 'Buy ') + o.price + '◈', 82, (s.credits | 0) >= o.price ? GREEN : DIM]] }));
-      for (const k of world.def.crops) buy({ k, label: SEEDS[k].em + ' ' + SEEDS[k].name + ' seed', sub: 'have ' + (s.seedBag[k] | 0) + ' · ' + SEEDS[k].days + ' days', price: Math.max(1, Math.round(SEEDS[k].cost * disc)), mode: 'buy' });
-      if (canMax(sv) < CAN_BIG) buy({ k: 'can', label: '💧 Bigger watering can', sub: 'holds ' + CAN_BIG, price: CAN_UP_COST, mode: 'item' });
+      const buy = (o) => rows.push(Object.assign(o, { acts: [[o.mode, 'Buy ' + o.price + '◈', 82, (s.credits | 0) >= o.price ? GREEN : DIM]] }));
+      for (const k of world.def.crops) buy({ k, label: SEEDS[k].em + ' ' + SEEDS[k].name + ' seed', sub: 'have ' + (s.seedBag[k] | 0) + ' · ' + SEEDS[k].days + ' days · ' + SEEDS[k].n + ' a bed', price: Math.max(1, Math.round(SEEDS[k].cost * disc)), mode: 'buy' });
     } else {
       for (const k of cargoKeys()) for (const src of ['hold', 'bag']) {
         const have = src === 'hold' ? held(s, k) : sv.inv[k] | 0, id = src + ':' + k; if (have <= 0 && !(keep && keep.has(id))) continue;   // sold out: the row stays, so the next tap cannot hit another one
@@ -1373,8 +1669,8 @@ const OVERWORLD = (() => {
       }
       rows.sort((a, b) => b.abroad - a.abroad || b.price - a.price);
     }
-    openDialog(world, { name: trader.name + ' · ' + world.byId.guild.name + ' (' + world.def.name + ')', shop: true, tabs: [['buy', 'Buy'], ['sell', 'Sell']], tab, rows, empty: 'Nothing to sell. Harvest, gather or haul something in.',
-      text: (tab === 'sell' ? 'Foreign goods sell for double here.' : 'Seeds grow on their own world only.') + (lvl ? ' ' + '♥'.repeat(lvl) + ' friend prices.' : '') + (rk ? ' ' + rankName(world) + ' rates.' : '') });
+    openDialog(world, { name: trader.name + ' · ' + world.byId.guild.name + ' (' + world.def.name + ')', shop: true, tabs: [['buy', 'Buy'], ['sell', 'Sell']], tab, open: t => openShop(world, s, t), rows, empty: 'Nothing to sell. Harvest, gather or haul something in.',
+      text: (tab === 'sell' ? 'Foreign goods sell for double here.' : 'Seeds grow on their own world only. Watered every day, a bed gives 1 more.') + (lvl ? ' ' + '♥'.repeat(lvl) + ' friend prices.' : '') + (rk ? ' ' + rankName(world) + ' rates.' : '') });
   }
   function sell(world, s, row, n) {
     if (row.src === 'hold') s.planetCargo[row.k] = held(s, row.k) - n; else inv(world.sv, row.k, -n);
@@ -1407,6 +1703,24 @@ const OVERWORLD = (() => {
     const sv = world.sv, no = (why) => { if (why) say(why, '#ff9a3c'); sfx('ow_deny'); };
     mode = mode || row.mode;
     if (mode === 'launch') { liftOff(world); return; }
+    if (world.hush > world.dayT) return;   // a double tap must not deliver the order that took this one's place, or buy two levels
+    const settle = (open) => { world.hush = world.dayT + 0.6; sfx('ow_quest'); reopen(world, open); };
+    if (mode === 'deliver') {
+      const o = row.order; if (!sv.orders.includes(o)) return no(); if (stock(world, s, o.k) < o.n) return no('You need ' + many(o.n, o.k) + '.');
+      spend(world, s, o.k, o.n); s.credits = (s.credits | 0) + o.pay; sv.stats.earned = (sv.stats.earned | 0) + o.pay; sv.stats.orders = (sv.stats.orders | 0) + 1; say('Delivered ' + many(o.n, o.k) + ': +' + o.pay + '◈', '#ffd24a', 3);
+      fillOrders(world, o); settle(() => openHall(world, s, 'orders')); return;
+    }
+    if (mode === 'upgrade' || mode === 'sprinkler') {
+      const c = row.cost; if (row.late) return no('The smith wants to see a level 3 can first.'); if (lacks(world, s, c)) return no('You are short of ore, crystal or credits.');
+      for (const k of ['ore', 'crystal']) spend(world, s, k, c[k]); s.credits -= c.credits;
+      if (mode === 'sprinkler') { inv(sv, 'sprinkler', 1); say('Sprinkler bought. With the Hand, tap an empty bed to set it down.', '#9fd0ff', 4); }
+      else { s.tools[row.id]++; if (row.id === 'can') sv.can = canMax(s); say('Your ' + row.id + ' is now level ' + s.tools[row.id] + '.', '#ffd24a', 3); }
+      settle(() => openForge(world, s)); return;
+    }
+    if (mode === 'mayor') {
+      const el = mayorEligible(world); if (!el.rank || !el.quests || el.friends < MAYOR_FRIENDS || (s.credits | 0) < MAYOR_FEE) return no('Not yet: the list above shows what is missing.');
+      s.credits -= MAYOR_FEE; sv.flags.mayor = 1; sv.stats.mayorDay = sv.day; world.dlg = null; world.card = { text: 'Mayor ' + (s.pilotName || ''), sub: 'The town voted — ' + world.def.name + ' is yours to run', t: 4 }; say('Elected! The town levy arrives every morning.', '#ffd24a', 4); sfx('ow_quest'); return;
+    }
     if (mode === 'load' || mode === 'unload') { if (!stow(world, s, row.k, mode === 'load' ? 1 : -1)) return no(); sfx('ow_ui'); reopen(world, () => openShip(world, s)); return; }
     if (mode === 'loadCrops') { let n = 0; for (const k of Object.keys(SEEDS).sort((a, b) => SEEDS[b].sell - SEEDS[a].sell)) n += stow(world, s, k, CARGO); if (!n) return no(); sfx('ow_harvest'); reopen(world, () => openShip(world, s)); return; }   // the dearest first when room is short
     if (mode === 'craft') { const r = row.recipe; if (!canMake(sv, r)) return no(); for (const k of Object.keys(r.need)) inv(sv, k, -r.need[k]); inv(sv, r.id, 1); sv.stats.crafted = (sv.stats.crafted | 0) + 1; floatText(world.player.x, world.player.y, '+1 ' + r.name, '#ffd24a'); sfx('ow_harvest'); reopen(world, () => openCraft(world, s)); return; }
@@ -1420,20 +1734,19 @@ const OVERWORLD = (() => {
     }
     if ((s.credits | 0) < row.price) return no('Not enough credits.');
     s.credits -= row.price;
-    if (mode === 'item') { sv.canMax = CAN_BIG; sv.can = CAN_BIG; say('Bigger can. Holds ' + CAN_BIG + '.', '#9fd0ff'); }
-    else s.seedBag[row.k] = (s.seedBag[row.k] | 0) + 1;
+    s.seedBag[row.k] = (s.seedBag[row.k] | 0) + 1;
     sfx('ow_coin'); back();
   }
 
   // ── tap resolution ───────────────────────────────────────────────────────
   function screenToWorld(sx, sy) { return { x: (sx - CONFIG.W / 2) / cam.z + cam.x, y: (sy - CONFIG.H / 2) / cam.z + cam.y }; }
-  function spriteBox(e) { const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
+  function spriteBox(e) { if (e.pic) { const q = e.pic, x0 = (e.tx - q.left) * T, y1 = (e.ty + 1) * T; return { x0, x1: x0 + q.fw * T, y0: y1 - q.top, y1, w: q.fw * T, h: q.top }; } const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
   function entH(e) { return e.h || 64; }
   function pickEntity(world, wx, wy) {
     let best = null, bd = 1.05;
     for (const e of world.E) {
       if (e.kind === 'deco' || e.kind === 'player' || isGone(world, e)) continue;
-      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || (e.kind === 'bldg' && e.use))) continue;
+      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || e.kind === 'ring' || (e.kind === 'bldg' && e.use))) continue;
       const b = spriteBox(e);
       const nd = Math.hypot((wx - (b.x0 + b.x1) / 2) / (b.w / 2), (wy - (b.y0 + b.y1) / 2) / (b.h / 2));
       if (nd < bd) { bd = nd; best = e; }
@@ -1441,15 +1754,17 @@ const OVERWORLD = (() => {
     return best;
   }
   function actionFor(world, s, wx, wy) {
-    const e = pickEntity(world, wx, wy);
-    if (e) {
+    const e = pickEntity(world, wx, wy), under = e && e.open && walkable(world, Math.floor(wx / T), Math.floor(wy / T)) && wy > e.y - e.fh * T;   // the way through an arch
+    if (e && !under) {
       const tx = e.tx != null ? e.tx : Math.floor(e.x / T), ty = e.ty != null ? e.ty : Math.floor(e.y / T);
       // reach the door tile for buildings, an adjacent tile for everything else
-      const goal = e.kind === 'bldg' ? { tx: e.tx, ty: e.ty + 1 } : { tx, ty };
+      const goal = e.kind === 'bldg' || e.kind === 'landmark' ? { tx: e.tx, ty: e.ty + 1 } : { tx, ty };
       if (e.kind === 'npc') return { type: 'talk', ent: e, x: e.x, y: e.y, goal, range: T * 1.7 };
       if (e.kind === 'node') return { type: 'node', ent: e, x: e.x, y: e.y, goal, range: T * 1.5 };
       if (e.kind === 'site') return { type: 'salvage', ent: e, x: e.x, y: e.y, goal, range: T * (1.2 + SITES[e.site].fw * 0.6) };
       if (e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic') return { type: e.kind, ent: e, x: e.x, y: e.y, goal, range: T * 1.6 };
+      if (e.kind === 'landmark') return { type: 'landmark', ent: e, x: e.x, y: e.y, goal, range: T * 1.6 };
+      if (e.kind === 'ring') return { type: 'ring', ent: e, x: e.x, y: e.y, goal, range: 60 };
       if (e.kind === 'door') return { type: 'use', ent: e, x: e.x, y: e.y, goal, range: T * 2.2 };
       if (e.kind === 'well') return { type: 'refill', ent: e, x: e.x, y: e.y, goal, range: T * 1.6 };
       return { type: 'use', ent: e, x: e.x, y: e.y, goal, range: T * (e.kind === 'ship' ? 2.6 : 1.7) };
@@ -1458,6 +1773,7 @@ const OVERWORLD = (() => {
     if (!inMap(tx, ty)) return null;
     const i = idx(tx, ty), g = world.ground[i], cx = (tx + 0.5) * T, cy = (ty + 0.5) * T;
     if (g === G.WATER) return world.def.liquid === 'water' ? { type: 'refill', x: cx, y: cy, goal: { tx, ty }, range: T * 1.6 } : { type: 'walk', x: wx, y: wy, goal: { tx, ty } };
+    if (world.sv.sprinklers[i] && !world.interior || (tool === 'hand' && world.sv.inv.sprinkler && takes(world, i, 'plant'))) return bedJob(world, i, 'sprinkler');
     for (const job of [TOOLS[tool], 'harvest']) if (takes(world, i, job)) return bedJob(world, i, job);   // a ripe bed is picked whatever is in hand
     return { type: 'walk', x: wx, y: wy, goal: { tx, ty } };
   }
@@ -1466,9 +1782,9 @@ const OVERWORLD = (() => {
     const p = world.player;
     if (!a) return;
     const ptx = Math.floor(p.x / T), pty = Math.floor(p.y / T);
-    const path = findPath(world, ptx, pty, a.goal.tx, a.goal.ty, p.x, p.y);
-    if (!path) { say('Can\'t get there.', '#ff9a3c', 1.4); return; }
-    if (a.type === 'walk' && walkable(world, a.goal.tx, a.goal.ty)) path.push({ x: a.x, y: a.y });
+    const path = findPath(world, ptx, pty, a.goal.tx, a.goal.ty, p.x, p.y, a.dark ? (x, y) => known(world, x, y) : null);
+    if (!path) { say(a.dark ? 'Unexplored land starts here. Walk on to map it.' : 'Can\'t get there.', '#ff9a3c', a.dark ? 2.4 : 1.4); return; }
+    if (a.dark) say('Unexplored land: walking as far as your map goes.', '#cfd8ff'); else if (a.type === 'walk' && walkable(world, a.goal.tx, a.goal.ty)) path.push({ x: a.x, y: a.y });
     p.path = path; p.act = a.type === 'walk' ? null : a; p.queue = null; p.wpT = 0; p.wpD = null;
     if (a.type === 'walk' && tool === 'hand' && !world.interior) {   // say which tool this bed wants
       const i = idx(a.goal.tx, a.goal.ty), want = takes(world, i, 'water') ? 'Pick the Can to water' : takes(world, i, 'plant') ? 'Pick Seeds to plant here' : takes(world, i, 'till') ? 'Pick the Hoe to dig here' : null;
@@ -1481,12 +1797,12 @@ const OVERWORLD = (() => {
     const p = world.player; let best = null, bd = 1e9;
     for (const e of world.E) {
       if (e.kind === 'deco' || e.kind === 'player' || isGone(world, e)) continue;
-      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || (e.kind === 'bldg' && e.use))) continue;
+      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || e.kind === 'ring' || (e.kind === 'bldg' && e.use))) continue;
       const ax = e.kind === 'bldg' ? e.x : e.x, ay = e.kind === 'bldg' ? e.y + T : e.y;
       const d = Math.hypot(p.x - ax, p.y - ay) - (e.kind === 'ship' ? T : 0);
       if (d < bd) { bd = d; best = e; }
     }
-    return bd < T * 1.7 ? best : null;
+    return bd < T * 1.7 && !(best.kind === 'ring' && !atPlinth(world, p.x, p.y)) ? best : null;
   }
 
   // ── chunks (baked ground) ────────────────────────────────────────────────
@@ -1517,7 +1833,8 @@ const OVERWORLD = (() => {
     let complete = true;
     const fillTile = (tx, ty, gt, blob) => {
       const x = (tx - c.tx0) * T + 1, y = (ty - c.ty0) * T + 1;
-      const key = world.def.set + '_flat_' + GTEX[gt], p = pattern(g, key);
+      const tex = world.interior && world.interior.tex, open = (yy) => inMap(tx, yy) && world.ground[idx(tx, yy)] !== G.WALL;
+      const key = !tex ? world.def.set + '_flat_' + GTEX[gt] : gt !== G.WALL ? tex.floor : open(ty + 1) ? tex.wall : tex.top, p = pattern(g, key);
       if (!p) complete = false;
       g.fillStyle = p || groundCol(world.def, gt);
       if (!blob && (gt === G.PEBBLE || gt === G.FLOWER)) {   // variant = base + 55% overlay
@@ -1525,7 +1842,8 @@ const OVERWORLD = (() => {
         g.fillStyle = pb || groundCol(world.def, G.GRASS); g.fillRect(x, y, T, T);
         g.globalAlpha = 0.55; g.fillStyle = p || groundCol(world.def, gt); g.fillRect(x, y, T, T); g.globalAlpha = 1; return;
       }
-      if (blob) {
+      if (tex) { g.fillRect(x, y, T, T); if (gt !== G.WALL && !open(ty - 1)) { const q = g.createLinearGradient(0, y, 0, y + 14); q.addColorStop(0, 'rgba(0,0,0,0.5)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x, y, T, 14); } }   // plates, not blobs; the wall throws a shadow
+      else if (blob) {
         blobPath(g, world, tx, ty, x, y, GFAM[gt]); g.fill();
         if (gt === G.WALL) { g.fillStyle = world.wallCol || 'rgba(20,14,10,0.78)'; g.fill(); }
       }
@@ -1558,11 +1876,11 @@ const OVERWORLD = (() => {
         if (pass === 0) fillTile(tx, ty, GFAM[gt] === 0 ? gt : world.interior ? G.PATH : G.GRASS, false);   // under everything, so rounded corners show this world's ground
         else if (GFAM[gt] === fam) fillTile(tx, ty, gt, true);
       }
-      if (pass) outline(fam);
+      if (pass && !(world.interior && world.interior.tex)) outline(fam);
     }
     // final only when EVERY ground texture of this world is decoded — a chunk baked
     // mid-load (some tiles on fallback colour) keeps retrying a few times a second
-    const allLoaded = GTEX.every(v => !!art(world.def.set + '_flat_' + v));
+    const allLoaded = world.interior && world.interior.tex ? Object.values(world.interior.tex).every(art) : GTEX.every(v => !!art(world.def.set + '_flat_' + v));
     c.dirty = !(complete && allLoaded);
     if (c.dirty) c.retryAt = (world.dayT || 0) + 0.35;   // textures still decoding: retry a few times a second, not every frame
   }
@@ -1677,17 +1995,59 @@ const OVERWORLD = (() => {
     }
     return c;
   }
-  // Tools are sculpted on first use; do them one per frame behind the first landing fade instead.
-  let toolsWarm = false;
-  function warmTool() {
-    const n = w.warm.pop(), c = CharRig.create(CharRig.LOOKS.hero, { height: HERO_H });
-    if (!w.warm.length) { w.warm = null; toolsWarm = true; }
-    c.setAction(n); c.acts[n].t = 0.5; c.acts[n].w = 1; c.advance(0.02, 0, 0); cast.push({ fig: { c } });
-    return c;
+  // Talking is a gesture for as long as the conversation is open; the trader's is the Guild list.
+  const talksTo = (n) => { const d = w.dlg; return !!d && (d.npc === n || (d.tab && n.def.role === 'shop' && Math.hypot(w.player.x - n.x, w.player.y - n.y) < T * 2.2)); };
+  const poseNPC = (n) => poseFigure(n, n.look, HERO_H, n.heading, talksTo(n) ? 'talk' : null);
+  // Sculpting a world's people takes about a second in all, so it runs a slice per frame: the landing fade waits
+  // for it (HOLD_FADE seconds at most), then whoever is left keeps a sprite until their turn. Nearest people first.
+  const HOLD_FADE = 2.5, picScale = () => document.getElementById('game').width / CONFIG.W;
+  // The pictures of what we leave go before the next ones are built, one job a tick, last job first.
+  function buildPics(world, jobs) {
+    if (!rigged()) return;
+    BldgRig.forget(); for (const e of (world.parent || world).E) e.pic = null;
+    world.models = jobs(world); world.sculpt = true; world.held = 0;
+  }
+  function surfaceJobs(world) {
+    const put = (e, pic) => { e.veil = 1; e.pic = pic; }, door = world.byId.door_cave2;
+    const seal = door ? [q => { const d = LandmarkRig.door(world.key, q); put(door, d && Object.assign(d, { fw: 3, fh: 1, left: 1, smoke: [] })); }, ...LandmarkRig.doorParts(world.key).map(id => q => LandmarkRig.picture(id, q))] : [];
+    return [...world.E.filter(e => e.model).map(e => q => put(e, (e.lm ? LandmarkRig : BldgRig).picture(e.model, q))), ...seal];
+  }
+  function sculptCast() {
+    if (w.models.length) {   // one building picture per tick: 20 to 110 ms each, so they come first, in the dark
+      w.models.pop()(picScale());
+      if (!w.models.length) BldgRig.release();
+      return;
+    }
+    const p = w.player, far = (n) => Math.hypot(n.x - p.x, n.y - p.y), black = w.fadeDir < 0 && w.fade >= 1;
+    const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), 'hoe', 'chop', 'mine', 'water', 'pick', 'carry'];
+    if (!CharRig.prepareStep(list, black ? 8 : 3)) w.sculpt = false;
+  }
+  // Buildings with a `model` are pictures from bldg_rig.js, anchored on the front edge of the door tile; the
+  // sprite is the fallback. Their lit windows go on a layer of their own, painted in the same order as the
+  // scene, so whatever stands in front rubs the light out.
+  const drawModel = (g, e, layer = 'draw') => { const a = g.globalAlpha; g.globalAlpha = a * e.veil; const [x, y] = e.at || [(e.tx + 0.5) * T, (e.ty + 1) * T]; e.pic[layer](g, x, y, e.sealed ? (!w.sv.flags.vault_open ? 0 : w.scene ? w.scene.t : Infinity) : w.dayT); g.globalAlpha = a; };
+  // These are tall enough to hide the hero: one he stands behind turns see-through.
+  function veilModels(dt) {
+    const p = w.player;
+    for (const e of w.E) if (e.pic) { const b = spriteBox(e), hid = p.y < b.y1 - e.pic.fh * T + 4 && p.y > b.y0 + 20 && p.x > b.x0 - 14 && p.x < b.x1 + 14; e.veil = e.veil + ((hid ? 0.4 : 1) - e.veil) * Math.min(1, dt * 8); }
+  }
+  let lamps = null;
+  function drawLamps(g, list, now, night) {
+    const lit = list.filter(e => e.pic); if (!lit.length) return;
+    const cv = g.canvas, L = lamps = lamps || document.createElement('canvas').getContext('2d'), k = cv.width / CONFIG.W;
+    if (L.canvas.width !== cv.width || L.canvas.height !== cv.height) { L.canvas.width = cv.width; L.canvas.height = cv.height; }
+    L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, cv.width, cv.height); L.setTransform(k * cam.z, 0, 0, k * cam.z, w.view[0] * k, w.view[1] * k);
+    const over = (e) => w.vault || lit.some(b => { const q = b.pic.box, x = (b.tx + 0.5) * T + q.x, y = (b.ty + 1) * T + q.y; return e.x > x - 60 && e.x < x + q.w + 60 && e.y > y && e.y - 170 < y + q.h; });
+    for (const e of list.slice(list.indexOf(lit[0]))) {
+      if (!over(e)) continue;
+      L.globalCompositeOperation = 'destination-out'; paintEntity(L, e, now);
+      if (e.pic) { L.globalCompositeOperation = 'lighter'; drawModel(L, e, 'drawGlow'); }
+    }
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, night / 0.62); g.drawImage(L.canvas, 0, 0); g.restore();
   }
   function drawFigure(g, e) {
     if (!e.fig || !rigged()) return false;
-    drawShadow(g, e.x, e.y - 3, 18, 6, 0.9);
+    const k = e.fig.c.height / HERO_H; drawShadow(g, e.x, e.y - 3, 18 * k, 6 * k, 0.9);
     return e.fig.c.draw(g, e.x, e.y);
   }
   // Give the GPU its buffers back; the sculpted meshes stay in memory and upload again on the next draw.
@@ -1697,8 +2057,7 @@ const OVERWORLD = (() => {
   }
 
   function drawNPC(g, e) {
-    const idleBob = e.walking ? Math.abs(Math.sin(e.anim * 9)) * 3 : Math.sin(w.dayT * 2 + e.x) * 0.8;
-    drawSprite(g, e, e.x, e.y, e.h + idleBob, e.flip);
+    if (!drawFigure(g, e)) drawSprite(g, e, e.x, e.y, e.h + (e.walking ? Math.abs(Math.sin(e.anim * 9)) * 3 : Math.sin(w.dayT * 2 + e.x) * 0.8), Math.cos(e.heading) < -0.05);
     // bubbles: quest available (!) / ready to turn in (✓) / passing thought
     const def = e.def, sv = w.sv, QS = w.def.quests, st = def.quest ? (sv.quests[def.quest] | 0) : -1;
     let glyph = null, col = '#ffd24a';
@@ -1713,18 +2072,49 @@ const OVERWORLD = (() => {
     }
   }
 
+  function paintEntity(g, e, now) {
+    if (e.kind === 'crop') {
+      const sp = SEEDS[e.c.sp] || SEEDS.carrot, st = e.c.prog >= sp.days ? 3 : e.c.prog >= sp.days / 2 ? 2 : 1;
+      const im = art(sp.key + st); const h = st === 1 ? 18 : st === 2 ? 26 : 34;
+      g.save(); g.translate(e.x, e.y); g.rotate(Math.sin(now * 1.6 + e.x * 0.05) * 0.03); g.translate(-e.x, -e.y);
+      if (im) g.drawImage(im, e.x - h * im.naturalWidth / im.naturalHeight / 2, e.y - h, h * im.naturalWidth / im.naturalHeight, h);
+      else { g.fillStyle = st === 3 ? '#ffb347' : '#5fb04a'; g.beginPath(); g.arc(e.x, e.y - h / 2, h / 2, 0, Math.PI * 2); g.fill(); }
+      g.restore();
+      bedBadge(g, e.x + 15, e.y - T * 0.92 + 10, st === 3 ? 'ripe' : e.c.wet ? 'wet' : 'dry');
+      return;
+    }
+    if (e.kind === 'sprinkler') { drawSprinkler(g, e.x, e.y, now); return; }
+    if (e.kind === 'fly') { const im = art('scat_' + w.def.set + '_critter'); const sc = 0.9 + 0.1 * Math.sin(e.f.t * 18); if (im) g.drawImage(im, e.x - 9 * sc, e.y - 40, 18 * sc, 18 * sc * im.naturalHeight / im.naturalWidth); return; }
+    if (e.kind === 'player') { drawPlayer(g, w.player); return; }
+    let wob = 0; if (hitFx[e.id] > 0) wob = Math.sin(hitFx[e.id] * 40) * 3;
+    if (e.kind === 'ship') { drawShip(g, e); return; }
+    if (e.kind === 'npc') { drawNPC(g, e); return; }
+    if (e.pic) { drawModel(g, e); return; }
+    if (e.plain) { drawPlainVault(g); return; }
+    if (e.kind === 'ring' || (w.vault && e.kind === 'door')) return;   // drawn with the hall
+    if (e.kind === 'fencev') { drawFenceV(g, e); return; }
+    if (e.flat) { const im = art(e.key); if (im) g.drawImage(im, e.x - T / 2, e.y, T, T); return; }   // lies on the floor
+    // wind: trees, bushes and reeds sway about their base
+    const k = e.key || '', sways = k.indexOf('tree') >= 0 || k.indexOf('bush') >= 0 || k.indexOf('reed') >= 0 || k.indexOf('sunflower') >= 0;
+    const sw = sways ? Math.sin(now * 1.1 + e.x * 0.012 + e.y * 0.017) * 0.014 * (w.sv.weather === 'rain' ? 1.8 : 1) : 0;
+    const punch = hitFx[e.id] > 0 ? 1 + hitFx[e.id] * 0.25 : 1;
+    g.save(); if (wob || sw || punch !== 1) { g.translate(e.x, e.y); g.rotate(wob * 0.02 + sw); g.scale(punch, 2 - punch); g.translate(-e.x, -e.y); }
+    drawSprite(g, e, e.x, e.y, e.h, e.flip, e.w);
+    g.restore();
+  }
+
   function draw(g, s) {
     if (!w) return;
     const W = CONFIG.W, H = CONFIG.H, sv = w.sv, p = w.player, z = cam.z;
     ensureChunks(w);
     g.save();
-    g.fillStyle = groundCol(w.def, w.interior ? G.WALL : G.GRASS); g.fillRect(0, 0, W, H);
+    g.fillStyle = w.vault ? '#08080d' : groundCol(w.def, w.interior ? G.WALL : G.GRASS); g.fillRect(0, 0, W, H);
     // pixel-snap the camera so chunk edges never land on a half pixel (bilinear seams)
     const shk = cam.shake > 0 ? cam.shake : 0, sx_ = shk ? (Math.random() - 0.5) * shk * 2 : 0, sy_ = shk ? (Math.random() - 0.5) * shk * 2 : 0;
-    g.translate(Math.round(W / 2 - cam.x * z + sx_), Math.round(H / 2 - cam.y * z + sy_)); g.scale(z, z);
+    w.view = [Math.round(W / 2 - cam.x * z + sx_), Math.round(H / 2 - cam.y * z + sy_)]; g.translate(...w.view); g.scale(z, z);
     const vx0 = cam.x - W / 2 / z, vy0 = cam.y - H / 2 / z, vx1 = cam.x + W / 2 / z, vy1 = cam.y + H / 2 / z;
     // pass 1: ground chunks
-    for (const c of chunks) {
+    if (!w.vault) for (const c of chunks) {
       const x = c.tx0 * T, y = c.ty0 * T;
       if (x > vx1 || y > vy1 || x + CS * T < vx0 || y + CS * T < vy0) continue;
       chunkCanvas(c); c.used = w.dayT;
@@ -1755,7 +2145,7 @@ const OVERWORLD = (() => {
       g.save(); g.setLineDash([10, 8]); g.strokeStyle = 'rgba(255,230,150,0.55)'; g.lineWidth = 2; g.strokeRect(X + 2, Y + 2, Wd - 4, Hd - 4); g.setLineDash([]);
       g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.strokeText(label, X + Wd / 2, Y + Hd - 8); g.fillStyle = 'rgba(255,230,150,0.95)'; g.fillText(label, X + Wd / 2, Y + Hd - 8); g.restore();
     }
-    if (p.queue) for (const a of p.queue) { g.strokeStyle = MARK[a.type]; g.lineWidth = 3; g.beginPath(); g.roundRect(a.x - T / 2 + 4, a.y - T / 2 + 4, T - 8, T - 8, 8); g.stroke(); }
+    if (p.queue) for (const i of new Set(p.queue.flatMap(a => swingBeds(s, a)))) { g.strokeStyle = MARK[p.queue[0].type]; g.lineWidth = 3; g.beginPath(); g.roundRect(i % MW * T + 4, ((i / MW) | 0) * T + 4, T - 8, T - 8, 8); g.stroke(); }
     if (tapMark && tapMark.t > 0) { g.strokeStyle = tapMark.col; g.globalAlpha = Math.min(1, tapMark.t * 2); g.lineWidth = 2; g.beginPath(); g.arc(tapMark.x, tapMark.y, 10 + (0.8 - tapMark.t) * 14, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
     const near0 = w.near;
     if (near0) { const b = spriteBox(near0); g.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.2 * Math.sin(now * 5)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(near0.x, near0.y - 2, Math.max(16, b.w * 0.42), Math.max(6, b.w * 0.14), 0, 0, Math.PI * 2); g.stroke(); }
@@ -1765,41 +2155,20 @@ const OVERWORLD = (() => {
     const dyn = [];
     for (const e of w.E) if (e.kind === 'npc' || e.kind === 'player') { if (e.y < vy0 - 160 || e.y > vy1 + 40 || e.x < vx0 - 120 || e.x > vx1 + 120) continue; dyn.push(e); }
     for (const k in sv.crops) { const i = +k, tx = i % MW, ty = (i / MW) | 0; const cy = (ty + 0.92) * T; if (cy < vy0 || cy > vy1 + 40) continue; dyn.push({ kind: 'crop', x: (tx + 0.5) * T, y: cy, c: sv.crops[k] }); }
+    if (!w.interior) for (const k in sv.sprinklers) dyn.push({ kind: 'sprinkler', x: (k % MW + 0.5) * T, y: (((k / MW) | 0) + 0.8) * T });
     for (const f of w.flies) dyn.push({ kind: 'fly', x: f.x + f.ox, y: f.y + f.oy, f });
+    if (w.vault) dyn.push(...vaultPieces());
     dyn.sort((a, b) => a.y - b.y);
-    if (rigged()) CharRig.render([poseHero(p), w.warm && warmTool()], g.getTransform().a);
+    if (rigged()) CharRig.render(dyn.map(e => e.kind === 'player' ? CharRig.ready(CharRig.LOOKS.hero) && poseHero(p) : e.kind === 'npc' && CharRig.ready(e.look) && poseNPC(e)), g.getTransform().a);
     const list = []; let di = 0;
     for (const e of w.staticSorted) {
-      if (isGone(w, e) || e.y < vy0 - 160 || e.y > vy1 + 40 || e.x < vx0 - 120 || e.x > vx1 + 120) continue;
+      const over = e.kind === 'landmark' ? 200 : 0;   // these reach far past their tiles
+      if (isGone(w, e) || e.y < vy0 - 160 || e.y > vy1 + 40 + over || e.x < vx0 - 120 - over || e.x > vx1 + 120 + over) continue;
       while (di < dyn.length && dyn[di].y <= e.y) list.push(dyn[di++]);
       list.push(e);
     }
     while (di < dyn.length) list.push(dyn[di++]);
-    for (const e of list) {
-      if (e.kind === 'crop') {
-        const sp = SEEDS[e.c.sp] || SEEDS.carrot, st = e.c.prog >= sp.days ? 3 : e.c.prog >= sp.days / 2 ? 2 : 1;
-        const im = art(sp.key + st); const h = st === 1 ? 18 : st === 2 ? 26 : 34;
-        g.save(); g.translate(e.x, e.y); g.rotate(Math.sin(now * 1.6 + e.x * 0.05) * 0.03); g.translate(-e.x, -e.y);
-        if (im) g.drawImage(im, e.x - h * im.naturalWidth / im.naturalHeight / 2, e.y - h, h * im.naturalWidth / im.naturalHeight, h);
-        else { g.fillStyle = st === 3 ? '#ffb347' : '#5fb04a'; g.beginPath(); g.arc(e.x, e.y - h / 2, h / 2, 0, Math.PI * 2); g.fill(); }
-        g.restore();
-        bedBadge(g, e.x + 15, e.y - T * 0.92 + 10, st === 3 ? 'ripe' : e.c.wet ? 'wet' : 'dry');
-        continue;
-      }
-      if (e.kind === 'fly') { const im = art('scat_' + w.def.set + '_critter'); const sc = 0.9 + 0.1 * Math.sin(e.f.t * 18); if (im) g.drawImage(im, e.x - 9 * sc, e.y - 40, 18 * sc, 18 * sc * im.naturalHeight / im.naturalWidth); continue; }
-      if (e.kind === 'player') { drawPlayer(g, p); continue; }
-      let wob = 0; if (hitFx[e.id] > 0) wob = Math.sin(hitFx[e.id] * 40) * 3;
-      if (e.kind === 'ship') { drawShip(g, e); continue; }
-      if (e.kind === 'npc') { drawNPC(g, e); continue; }
-      if (e.kind === 'fencev') { drawFenceV(g, e); continue; }
-      // wind: trees, bushes and reeds sway about their base
-      const k = e.key || '', sways = k.indexOf('tree') >= 0 || k.indexOf('bush') >= 0 || k.indexOf('reed') >= 0 || k.indexOf('sunflower') >= 0;
-      const sw = sways ? Math.sin(now * 1.1 + e.x * 0.012 + e.y * 0.017) * 0.014 * (w.sv.weather === 'rain' ? 1.8 : 1) : 0;
-      const punch = hitFx[e.id] > 0 ? 1 + hitFx[e.id] * 0.25 : 1;
-      g.save(); if (wob || sw || punch !== 1) { g.translate(e.x, e.y); g.rotate(wob * 0.02 + sw); g.scale(punch, 2 - punch); g.translate(-e.x, -e.y); }
-      drawSprite(g, e, e.x, e.y, e.h, e.flip, e.w);
-      g.restore();
-    }
+    for (const e of list) paintEntity(g, e, now);
     // pickup text
     for (const f of floats) { g.globalAlpha = Math.min(1, f.life * 1.5); g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.strokeText(f.text, f.x, f.y); g.fillStyle = f.col; g.fillText(f.text, f.x, f.y); }
     g.globalAlpha = 1;
@@ -1826,16 +2195,17 @@ const OVERWORLD = (() => {
     if (WX) { g.fillStyle = WX; g.fillRect(0, 0, W, H); }
     if (tint[3] > 0.005) { g.fillStyle = 'rgba(' + tint[0] + ',' + tint[1] + ',' + tint[2] + ',' + tint[3] + ')'; g.fillRect(0, 0, W, H); }
     if (sv.weather !== 'clear' && !w.interior) drawWeather(g, W, H, sv.weather);
-    if (w.interior) drawDarkness(g, W, H, z);
+    if (w.interior && !w.vault) drawDarkness(g, W, H, z);
     // vignette
     if (!w._vig || w._vig.W !== W || w._vig.H !== H) { const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.78); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)'); w._vig = { W, H, vg }; }
     g.fillStyle = w._vig.vg; g.fillRect(0, 0, W, H);
-    const na = w.interior ? 0 : nightAlpha(sv.time);
+    const na = w.vault ? 0.62 : w.interior ? 0 : nightAlpha(sv.time);
+    if (na > 0.01) drawLamps(g, list, now, na);
     if (na > 0.2) {
       g.save(); g.globalCompositeOperation = 'lighter'; g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-cam.x, -cam.y);
       if (!_glow) { _glow = document.createElement('canvas'); _glow.width = _glow.height = 64; const c = _glow.getContext('2d'), gr = c.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,190,90,0.55)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); }
       g.globalAlpha = na;
-      for (const e of w.E) if ((e.kind === 'bldg' || e.kind === 'sign') && e.x > vx0 - 200 && e.x < vx1 + 200 && e.y > vy0 - 200 && e.y < vy1 + 200) {
+      for (const e of w.E) if ((e.kind === 'bldg' || e.kind === 'sign') && !e.pic && e.x > vx0 - 200 && e.x < vx1 + 200 && e.y > vy0 - 200 && e.y < vy1 + 200) {
         const r = e.kind === 'bldg' ? 90 : 50; g.drawImage(_glow, e.x - r, e.y - 30 - r, r * 2, r * 2);
       }
       g.globalAlpha = 1;
@@ -1843,6 +2213,13 @@ const OVERWORLD = (() => {
     }
     drawHUD(g, s);
     if (w.fade > 0.001) { g.fillStyle = 'rgba(0,0,0,' + w.fade + ')'; g.fillRect(0, 0, W, H); if (w.fade > 0.4) { g.fillStyle = '#e8e2c8'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText(w.fadeMsg, W / 2, H / 2); } }
+  }
+  // Placeholder until farm_rig.js: a brass head on a post, throwing water over the 3x3 for the first hour of the day.
+  function drawSprinkler(g, x, y, now) {
+    drawShadow(g, x, y, 12, 5, 0.3);
+    g.lineCap = 'round'; for (const [col, wd] of [['#2b1c0e', 7], ['#a9763a', 4]]) { g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 20); g.moveTo(x - 9, y); g.lineTo(x + 9, y); g.stroke(); }
+    const a = Math.cos(now * 3) * 11; g.strokeStyle = '#2b1c0e'; g.lineWidth = 7; g.beginPath(); g.moveTo(x - a, y - 21); g.lineTo(x + a, y - 21); g.stroke(); g.strokeStyle = '#ffd98a'; g.lineWidth = 4; g.stroke(); g.lineCap = 'butt';
+    if (w.sv.time < DAY_START + 1) for (let k = 0; k < 40; k++) { const u = (now * 0.9 + k * 0.137) % 1, r = u * T * 1.45, t = k * 2.4 + now; g.globalAlpha = 0.9 * (1 - u * 0.6); g.fillStyle = '#bfe4ff'; g.beginPath(); g.arc(x + Math.cos(t) * r, y - 21 * (1 - u) + Math.sin(t) * r * 0.95 - Math.sin(u * Math.PI) * 20, 2, 0, Math.PI * 2); g.fill(); } g.globalAlpha = 1;
   }
   // Told apart by shape as well as colour: gold tick, full drop, empty drop.
   function bedBadge(g, x, y, state) {
@@ -1855,16 +2232,18 @@ const OVERWORLD = (() => {
     if (e.kind === 'npc') { const l = friendLvl(world.sv, e.id); return e.name + (l ? ' ' + '♥'.repeat(l) : '') + ' · talk'; }
     if (e.kind === 'node') { const left = world.sv.hits && world.sv.hits[e.id]; return e.name + ' · ' + NODES[e.node].verb + (left ? ' (' + left + ')' : ''); }
     if (e.kind === 'site') { const left = world.sv.hits && world.sv.hits[e.id]; return e.name + ' · salvage' + (left ? ' (' + left + ')' : ''); }
-    if (e.kind === 'door') return e.name + (e.exit ? ' · leave' : ' · enter');
+    if (e.kind === 'door') return e.name + (e.exit ? ' · leave' : !e.sealed || world.sv.flags.vault_open ? ' · enter' : sealReady(world) ? ' · open' : ' · sealed');
+    if (e.kind === 'ring') return e.name + (hasRing(world.key) ? ' · look' : ' · take');
     if (e.kind === 'chest') return 'Chest · ' + (e.opened ? 'empty' : 'open');
     if (e.kind === 'shrine') return 'Records · read';
     if (e.kind === 'pickup') return e.name + ' · take';
     if (e.kind === 'relic') return 'Glyph Stone · ' + (world.sv.flags['relic_' + e.id] ? 'analyzed' : 'analyze');
     if (e.kind === 'well') return e.name + ' · refill can';
+    if (e.kind === 'landmark') return e.name + ' · ' + (world.sv.flags[e.id] === 2 ? 'look' : 'search');
     if (e.use === 'craft') return 'Craft Bench · craft';
     if (e.kind === 'ship') return 'Your Ship · hold and launch';
     if (e.kind === 'sign') return e.plot ? (e.name === 'Deed' ? 'Old farm · deed' : 'Plot stakes · buy') : 'Signpost · read';
-    return e.name + ' · ' + ({ bed: 'sleep', shop: 'trade', board: 'jobs', cantina: 'enter' }[e.use] || 'use');
+    return e.name + ' · ' + ({ bed: 'sleep', shop: 'trade', board: 'orders', cantina: 'enter', forge: 'tools' }[e.use] || 'use');
   }
   // Side fence (N-S run): one end-on strip per tile, drawn tall enough to overlap
   // the tile above so the rails read as continuous. Falls back to a post sprite
@@ -1939,12 +2318,12 @@ const OVERWORLD = (() => {
   let _dark = null;
   function drawDarkness(g, W, H, z) {
     if (!_dark || _dark.width !== W || _dark.height !== H) { _dark = document.createElement('canvas'); _dark.width = W; _dark.height = H; }
-    const d = _dark.getContext('2d'); d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W, H); d.fillStyle = 'rgba(3,2,6,0.93)'; d.fillRect(0, 0, W, H);
+    const d = _dark.getContext('2d'), [cover, reach] = w.interior.dark || ['rgba(3,2,6,0.93)', 200]; d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W, H); d.fillStyle = cover; d.fillRect(0, 0, W, H);
     d.globalCompositeOperation = 'destination-out';
     const hole = (x, y, r) => { const gr = d.createRadialGradient(x, y, r * 0.25, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; d.beginPath(); d.arc(x, y, r, 0, Math.PI * 2); d.fill(); };
     const sx = x => W / 2 + (x - cam.x) * z, sy = y => H / 2 + (y - cam.y) * z;
-    hole(sx(w.player.x), sy(w.player.y - 24), 200 * z);
-    for (const e of w.E) if (e.light && !isGone(w, e)) hole(sx(e.x), sy(e.y - 20), (e.kind === 'pickup' ? 150 : 110) * z);
+    hole(sx(w.player.x), sy(w.player.y - 24), reach * z * (hasRing('dusk') ? 1.8 : 1));
+    for (const e of w.E) if (e.light && !isGone(w, e)) hole(sx(e.x), sy(e.flat ? e.y + T / 2 : e.y - 20), (e.kind === 'pickup' ? 150 : 110) * z);
     g.drawImage(_dark, 0, 0);
   }
   // ── minimap ───────────────────────────────────────────────────────────────
@@ -1952,19 +2331,23 @@ const OVERWORLD = (() => {
   // a 48-tile window at 2 px/tile under the credits pill, and a tap-to-expand full map
   // that pauses the clock and walks you to wherever you tap. Interiors only show tiles
   // the player has been near (w.mmSeen), so the dark stays dark until you explore it.
+  // Outdoors the land not yet seen (w.seen) is dark, with a soft edge.
   const MM = { x: () => CONFIG.W - 108, y: 46, s: 96, sc: 2 };
-  let mm = null;
+  let mm = null; const DARK = [[9, 11, 18], [30, 35, 48]];   // hatched, so it never passes for dark ground
   function mmTerrain() {
-    if (mm && mm.world === w && w.dayT - mm.t < (w.interior ? 0.4 : 2)) return mm.cv;
+    if (mm && mm.world === w && w.dayT - mm.t < (w.interior || mm.seen !== w.seenN ? 0.4 : 2)) return mm.cv;
     if (typeof document === 'undefined') return null;
     const cv = mm && mm.world === w ? mm.cv : document.createElement('canvas'); cv.width = MW; cv.height = MH;
     const c = cv.getContext('2d'), img = c.createImageData(MW, MH), d = img.data;
     const cols = GTEX.map((_, gt) => { const h = groundCol(w.def, gt); return [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)); });
+    const cell = (cx, cy) => w.seen[clamp(cy, 0, w.ch - 1) * w.cw + clamp(cx, 0, w.cw - 1)];
+    const lit = (i) => { const u = (i % MW + 0.5) / CELL - 0.5, v = (((i / MW) | 0) + 0.5) / CELL - 0.5, a = Math.floor(u), b = Math.floor(v), f = u - a, k = v - b;
+      return clamp(((cell(a, b) * (1 - f) + cell(a + 1, b) * f) * (1 - k) + (cell(a, b + 1) * (1 - f) + cell(a + 1, b + 1) * f) * k - 0.3) / 0.4, 0, 1); };
     for (let i = 0; i < MW * MH; i++) {
       const gt = w.ground[i], col = gt === G.PATH && w.interior ? [150, 140, 120] : cols[gt];
-      d[i * 4] = col[0]; d[i * 4 + 1] = col[1]; d[i * 4 + 2] = col[2]; d[i * 4 + 3] = !w.interior || (w.mmSeen && w.mmSeen[i]) ? 255 : 0;
+      const q = w.interior ? 1 : lit(i), un = DARK[(i % MW + ((i / MW) | 0)) % 6 ? 0 : 1]; for (let k = 0; k < 3; k++) d[i * 4 + k] = un[k] + (col[k] - un[k]) * q; d[i * 4 + 3] = !w.interior || (w.mmSeen && w.mmSeen[i]) ? 255 : 0;
     }
-    c.putImageData(img, 0, 0); mm = { world: w, cv, t: w.dayT };
+    c.putImageData(img, 0, 0); mm = { world: w, cv, t: w.dayT, seen: w.seenN };
     return cv;
   }
   function mmSee(world, ptx, pty) {   // interiors: reveal a disc of tiles around the player
@@ -1975,14 +2358,20 @@ const OVERWORLD = (() => {
   // markers shared by both maps: tile (tx,ty) → screen (ox + (tx - x0) * sc, oy + (ty - y0) * sc)
   function drawMapMarks(g, ox, oy, sc, x0, y0, big) {
     const P = (tx, ty) => [ox + (tx - x0 + 0.5) * sc, oy + (ty - y0 + 0.5) * sc];
-    const seen = e => !w.interior || (w.mmSeen && w.mmSeen[idx(e.tx, e.ty)]);
+    const lost = w.interior ? [] : lostCrashes(w), seen = e => w.interior ? w.mmSeen && w.mmSeen[idx(e.tx, e.ty)] : e.event ? !lost.some(ev => ev.id === e.id) : foundOut(w, e);
     const rim = 'rgba(16,20,24,0.6)';   // dark edge: marks must read on pale ground too
     const dot = (tx, ty, col, r) => { const [x, y] = P(tx, ty); g.fillStyle = rim; g.beginPath(); g.arc(x, y, r + 0.8, 0, Math.PI * 2); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
-    const aq = w.interior ? null : activeQuest(w), r1 = Math.min(4, Math.max(1.5, sc * 0.7));   // capped: interior maps scale up ~10×
+    const aq = w.interior ? null : activeQuest(w), r1 = Math.min(4, Math.max(big ? 2.3 : 1.5, sc * 0.7));   // capped: interior maps scale up ~10×
+    for (const ev of lost) {   // a crash somewhere in here
+      const a = searchArea(ev), [x, y] = P(a.x, a.y), r = a.r * sc; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = 'rgba(255,106,90,0.2)'; g.fill();
+      g.save(); g.setLineDash([4, 3]); g.strokeStyle = '#ff8a7a'; g.lineWidth = 1.5; g.stroke(); g.restore(); mapText(g, '?', x, y + 5, '#ffb0a0', 14);
+    }
     for (const e of w.E) {
       if (e.tx == null || isGone(w, e) || !seen(e)) continue;
       if (e.kind === 'bldg') { const fw = e.fw || 2, fh = e.fh || 2, bx = ox + (e.x / T - fw / 2 - x0) * sc, by = oy + (e.ty - fh + 1 - y0) * sc; g.fillStyle = rim; g.fillRect(bx - 0.8, by - 0.8, fw * sc + 1.6, fh * sc + 1.6); g.fillStyle = e.id === 'farmhouse' ? '#ffd24a' : '#e6d3aa'; g.fillRect(bx, by, fw * sc, fh * sc); }
+      else if (e.sealed) { const [x, y] = P(e.tx, e.ty); gapRing(g, x, y, big ? 6 : 5, sealReady(w) ? '#ffd24a' : '#8b93a0'); }
       else if (e.kind === 'door') { const [x, y] = P(e.tx, e.ty); g.fillStyle = e.exit ? '#ffffff' : '#cfd8ff'; g.beginPath(); g.moveTo(x, y - r1 * 1.6); g.lineTo(x + r1 * 1.6, y); g.lineTo(x, y + r1 * 1.6); g.lineTo(x - r1 * 1.6, y); g.closePath(); g.strokeStyle = rim; g.lineWidth = 1.6; g.stroke(); g.fill(); }
+      else if (e.kind === 'landmark') { const [x, y] = P(e.tx, e.ty); star(g, x, y, big ? 7 : 6, w.sv.flags[e.id] ? '#ffd24a' : '#8b93a0'); }
       else if (e.kind === 'site') dot(e.tx, e.ty, e.event ? (Math.sin(w.dayT * 6) > 0 ? '#ff6a5a' : '#ffb0a0') : '#e8c070', r1);
       else if (e.kind === 'ship') { const [x, y] = P(e.tx, e.ty); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(x, y - r1 * 2); g.lineTo(x + r1 * 1.5, y + r1 * 1.5); g.lineTo(x - r1 * 1.5, y + r1 * 1.5); g.closePath(); g.strokeStyle = rim; g.lineWidth = 1.6; g.stroke(); g.fill(); }
       else if (e.kind === 'well') dot(e.tx, e.ty, '#6fb7ff', r1);
@@ -1993,6 +2382,10 @@ const OVERWORLD = (() => {
       else if (e.kind === 'sign' && e.plot) dot(e.tx, e.ty, '#ffd98a', r1 * 0.8);
     }
     for (const n of w.npcs || []) { if (n.tx == null && n.x == null) continue; const tx = n.x / T, ty = n.y / T; if (aq && aq.npc === n) { const [x, y] = P(tx - 0.5, ty - 0.5); g.fillStyle = '#ffd24a'; g.font = 'bold ' + Math.round(sc * 5) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', x, y); g.textBaseline = 'alphabetic'; } else dot(tx - 0.5, ty - 0.5, '#ffb3c6', r1 * 0.8); }
+    if (big && !w.interior) {   // names: the town, the farm and every landmark reached
+      const names = [[w.byId.hall.tx, w.byId.hall.ty - 3, 'Town'], [w.byId.farmhouse.tx, w.byId.farmhouse.ty - 3, 'Farm'], ...w.marks.filter(e => w.sv.flags[e.id]).map(e => [e.tx, e.ty - 4, e.name])];
+      g.font = 'bold 11px sans-serif'; for (const [tx, ty, name] of names) { const [x, y] = P(tx, ty), half = g.measureText(name).width / 2 + 3; mapText(g, name, clamp(x, ox + half, ox + MW * sc - half), Math.max(oy + 11, y), '#fff6dc', 11); }
+    }
     if (big) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; g.strokeRect(ox + (cam.x / T - CONFIG.W / 2 / T / cam.z - x0) * sc, oy + (cam.y / T - CONFIG.H / 2 / T / cam.z - y0) * sc, CONFIG.W / T / cam.z * sc, CONFIG.H / T / cam.z * sc); }
     // the player: an orange heading arrow, larger than and unlike every other mark, drawn last
     const p = w.player, [px, py] = P(p.x / T - 0.5, p.y / T - 0.5), r = big ? 10 : 8;
@@ -2000,6 +2393,12 @@ const OVERWORLD = (() => {
     g.beginPath(); g.moveTo(r, 0); g.lineTo(-r * 0.75, -r * 0.7); g.lineTo(-r * 0.35, 0); g.lineTo(-r * 0.75, r * 0.7); g.closePath();
     g.lineJoin = 'round'; g.strokeStyle = '#101418'; g.lineWidth = 5; g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = 2.5; g.stroke(); g.fillStyle = '#ff6a1a'; g.fill();
     g.restore();
+  }
+  function mapText(g, text, x, y, col, px) { g.font = 'bold ' + px + 'px sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = 'rgba(16,20,24,0.85)'; g.strokeText(text, x, y); g.fillStyle = col; g.fillText(text, x, y); }
+  function gapRing(g, x, y, r, col) { for (const [wd, c] of [[5, 'rgba(16,20,24,0.85)'], [2.4, col]]) { g.lineWidth = wd; g.strokeStyle = c; g.beginPath(); g.arc(x, y, r, Math.PI / 2 + 0.6, Math.PI * 2.5 - 0.6); g.stroke(); } }
+  function star(g, x, y, r, col) {
+    g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath();
+    g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#101418'; g.stroke(); g.fillStyle = col; g.fill();
   }
   function drawMiniMap(g, s) {
     const cv = mmTerrain(); if (!cv) return;
@@ -2019,18 +2418,36 @@ const OVERWORLD = (() => {
   }
   function drawBigMap(g, s) {
     const cv = mmTerrain(); if (!cv) return;
-    const W = CONFIG.W, H = CONFIG.H, bx = 12, by = 52, bw = W - 24, bh = H - 130;
+    const W = CONFIG.W, H = CONFIG.H, bx = 12, by = 52, bw = W - 24, out = !w.interior, foot = out ? 136 : 40, x0 = bx + 16;
+    const sc = Math.min((bw - 24) / MW, (H - 130 - 52 - foot) / MH), mw = MW * sc, mh = MH * sc, bh = 52 + mh + foot, ox = bx + (bw - mw) / 2, oy = by + 52;   // the panel is as tall as the map needs
+    const put = (txt, x, y, col, f, al) => { g.fillStyle = col; g.font = f || '12px sans-serif'; g.textAlign = al || 'left'; g.fillText(txt, x, y); };
     g.fillStyle = 'rgba(14,18,26,0.94)'; g.beginPath(); g.roundRect(bx, by, bw, bh, 14); g.fill();
     g.strokeStyle = 'rgba(255,220,150,0.35)'; g.lineWidth = 1.5; g.stroke();
-    g.fillStyle = '#ffd98a'; g.font = 'bold 14px sans-serif'; g.textAlign = 'left'; g.fillText(w.interior ? w.interior.name : w.def.name, bx + 16, by + 26);
-    g.fillStyle = '#9aa7b8'; g.font = '12px sans-serif'; g.textAlign = 'right'; g.fillText(w.interior ? 'explored so far' : 'tap a spot to walk there', bx + bw - 16, by + 26);
-    const mx = bx + 12, my = by + 40, mw = bw - 24, mh = bh - 80, sc = Math.min(mw / MW, mh / MH), ox = mx + (mw - MW * sc) / 2, oy = my + (mh - MH * sc) / 2;
-    ui.rects.push({ x: ox, y: oy, w: MW * sc, h: MH * sc, id: 'bigmap', ox, oy, sc });
-    g.imageSmoothingEnabled = false; g.drawImage(cv, 0, 0, MW, MH, ox, oy, MW * sc, MH * sc); g.imageSmoothingEnabled = true;
-    drawMapMarks(g, ox, oy, sc, 0, 0, true);
-    g.fillStyle = '#9aa7b8'; g.font = '11px sans-serif'; g.textAlign = 'center';
-    g.fillText(w.interior ? '◆ way out · ● chest · ● records · ● lantern' : '⌂ home · ! job · ◆ door · ● salvage · ● folk · ● well · ▲ ship', bx + bw / 2, by + bh - 14);
-    ui.rects.push({ x: 0, y: 0, w: W, h: H, id: 'bigclose' });
+    put(out ? w.def.name : w.interior.name, x0, by + 31, '#ffd98a', 'bold 14px sans-serif');
+    put(out ? 'Explored ' + explored(w) + '%' : 'explored so far', bx + bw - 84, by + 31, '#f0eadb', out ? 'bold 13px sans-serif' : '12px sans-serif', 'right');
+    button(g, { x: bx + bw - 76, y: by + 4, w: 64, h: 44, id: 'bigclose' }, 'Close', '#f0eadb');
+    ui.rects.push({ x: ox, y: oy, w: mw, h: mh, id: 'bigmap', ox, oy, sc });
+    g.save(); g.beginPath(); g.rect(ox, oy, mw, mh); g.clip();
+    g.imageSmoothingEnabled = false; g.drawImage(cv, 0, 0, MW, MH, ox, oy, mw, mh); g.imageSmoothingEnabled = true;
+    drawMapMarks(g, ox, oy, sc, 0, 0, true); g.restore();
+    let y = oy + mh + 20;
+    if (!out) put('◆ way out · ● chest · ● records · ● lantern', bx + bw / 2, y, '#9aa7b8', '11px sans-serif', 'center');
+    else {
+      const sv = w.sv, lost = lostCrashes(w), days = Math.min(...lost.map(ev => ev.until - sv.day)), n = f => w.E.filter(f).length;
+      // legend: each mark as it looks on the map
+      const dot = col => x => { g.fillStyle = col; g.beginPath(); g.arc(x, y - 4, 4, 0, Math.PI * 2); g.fill(); }, box = col => x => { g.fillStyle = col; g.fillRect(x - 5, y - 9, 10, 10); g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 1; g.strokeRect(x - 5, y - 9, 10, 10); };
+      const poly = (col, ...pts) => x => { g.fillStyle = col; g.beginPath(); for (const [u, v] of pts) g.lineTo(x + u, y - 4 + v); g.closePath(); g.fill(); };
+      const items = [['unexplored', x => { box('rgb(' + DARK[0] + ')')(x); g.beginPath(); g.moveTo(x - 4, y); g.lineTo(x + 4, y - 8); g.stroke(); }], ['you', poly('#ff6a1a', [6, 0], [-5, -5], [-2, 0], [-5, 5])], ['ship', poly('#ffffff', [0, -5], [4, 4], [-4, 4])], ['landmark', x => star(g, x, y - 4, 6, '#ffd24a')],
+        ['cave or ruin', poly('#cfd8ff', [0, -5], [5, 0], [0, 5], [-5, 0])], ['wreck', dot('#e8c070')], ['glyph stone', dot('#9fe8ff')], ['well', dot('#6fb7ff')], ['people', dot('#ffb3c6')]];
+      if (foundOut(w, w.byId.door_cave2)) items.push([sealReady(w) ? 'Warden vault' : 'sealed vault', x => gapRing(g, x, y - 4, 5, sealReady(w) ? '#ffd24a' : '#8b93a0')]);
+      if (lost.length) items.push([(lost.length > 1 ? lost.length + ' crashes, ' : 'crash, ') + days + (days === 1 ? ' day left' : ' days left'), x => { g.strokeStyle = '#ff8a7a'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y - 4, 6, 0, Math.PI * 2); g.stroke(); put('?', x, y, '#ffb0a0', 'bold 10px sans-serif', 'center'); }]);
+      let x = x0; g.font = '11px sans-serif';
+      for (const [label, icon] of items) { const wd = g.measureText(label).width; if (x + 13 + wd > bx + bw - 12) { x = x0; y += 18; } icon(x + 5); put(label, x + 15, y, '#aab4c2', '11px sans-serif'); x += wd + 27; }
+      y += 25; put('Landmarks ' + w.marks.filter(e => sv.flags[e.id]).length + '/' + w.marks.length + '  ·  Wrecks ' + n(e => e.kind === 'site' && !e.event && foundOut(w, e)) + ' found  ·  Stones ' + n(e => e.kind === 'relic' && known(w, e.tx, e.ty)) + '/' + LORE_N, x0, y, '#f0eadb', 'bold 12px sans-serif');
+      const next = EXPLORE.find(([pct]) => !sv.flags['map_' + pct]); y += 20; put(next ? 'Next reward at ' + next[0] + '%: ' + next[1] + '◈' : 'Every reward for this map is yours.', x0, y, '#ffd24a');
+      const far = lost.filter(ev => !known(w, ev.tx, ev.ty)).length; y += 20; put(far ? '⚠ ' + (far > 1 ? far + ' crash sites are' : 'Crash site is') + ' in unexplored land' : 'Tap a spot to walk there.', x0, y, far ? '#ffb45e' : '#9aa7b8');
+    }
+    ui.rects.push({ x: bx, y: by, w: bw, h: bh, id: 'bigpanel' }, { x: 0, y: 0, w: W, h: H, id: 'bigclose' });
   }
   function drawHUD(g, s) {
     const W = CONFIG.W, H = CONFIG.H, sv = w.sv;
@@ -2082,14 +2499,14 @@ const OVERWORLD = (() => {
     };
     cell('hand', 60, '#f0eadb', 'Hand'); cell('hoe', 56, '#e8c39a', 'Hoe');
     cell('seeds', W - 24 - 60 - 56 - 72 - 18, bag ? '#cfe8b0' : '#8b93a0', 'Seeds', SEEDS[sp].em + ' ' + SEEDS[sp].name + ' ×' + bag + ' ▸');
-    cell('can', 72, dry ? '#ff9a3c' : '#9fd0ff', 'Can', sv.can + '/' + canMax(sv));
+    cell('can', 72, dry ? '#ff9a3c' : '#9fd0ff', 'Can', sv.can + '/' + canMax(s));
     const low = w.dlg || w.interior ? null : tool === 'can' && sv.can <= 2 ? (dry ? '⚠ Can empty: refill at a well' + (w.def.liquid === 'water' ? ' or the water' : '') : '⚠ Can nearly empty: ' + sv.can + ' left') : tool === 'seeds' && !bag ? '⚠ No ' + SEEDS[sp].name.toLowerCase() + ' seeds: the ' + w.byId.guild.name + ' sells them' : null;
     if (low) { g.font = 'bold 13px sans-serif'; const tw = g.measureText(low).width + 24; pill(g, W / 2 - tw / 2, by - 34, tw, 26, low, '#ffb45e'); }
     // hint (the generic one fades out after the first minute on the surface)
     const how = w.interior ? null : { hoe: 'Tap grass inside a fence to dig · drag from a bed to dig a row', seeds: 'Tap an empty bed, or drag from one to plant a row', can: 'Tap a dry bed, or drag from one to water a row' }[tool];
     const hint = (w.tip && w.tip.text) || w.hint || how; if (!w.dlg && (hint || w.dayT < 60)) { g.fillStyle = 'rgba(240,234,219,' + (hint ? 0.9 : Math.max(0, Math.min(0.85, (60 - w.dayT) / 8))) + ')'; g.font = '12px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,14,20,' + (hint ? 0.6 : 0) + ')'; const line = hint || 'Tap to walk · tap things to use them · drag to steer'; g.strokeText(line, W / 2, H - 10); g.fillText(line, W / 2, H - 10); }
     // morning card
-    if (w.card) { const a = Math.min(1, w.card.t * 1.5, (3.2 - w.card.t) * 2); g.globalAlpha = Math.max(0, a); g.font = '13px sans-serif'; const sub = wrapText(g, w.card.sub, W - 32); g.fillStyle = 'rgba(14,18,26,0.55)'; g.fillRect(0, H * 0.3, W, 60 + sub.length * 18); g.fillStyle = '#ffd98a'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText(w.card.text, W / 2, H * 0.3 + 34); g.fillStyle = '#f0eadb'; g.font = '13px sans-serif'; sub.forEach((l, i) => g.fillText(l, W / 2, H * 0.3 + 58 + i * 18)); g.globalAlpha = 1; }
+    if (w.card) { const a = Math.min(1, w.card.t * 1.5, (3.2 - w.card.t) * 2); g.globalAlpha = Math.max(0, a); g.font = '13px sans-serif'; const sub = wrapText(g, w.card.sub, W - 32); g.fillStyle = 'rgba(14,18,26,0.55)'; const cy = H * (w.card.at || 0.3); g.fillRect(0, cy, W, 60 + sub.length * 18); g.fillStyle = '#ffd98a'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText(w.card.text, W / 2, cy + 34); g.fillStyle = '#f0eadb'; g.font = '13px sans-serif'; sub.forEach((l, i) => g.fillText(l, W / 2, cy + 58 + i * 18)); g.globalAlpha = 1; }
     // joystick nub
     if (steering()) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.beginPath(); g.arc(ptr.x, ptr.y, 34, 0, Math.PI * 2); g.stroke(); g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(ptr.x + ptr.dx * 30, ptr.y + ptr.dy * 30, 14, 0, Math.PI * 2); g.fill(); }
     // toasts (planet draws its own; ForgeHUD is space-only)
@@ -2103,7 +2520,7 @@ const OVERWORLD = (() => {
       }
     }
     if (w.dlg) drawDialog(g, s);
-    if (!w.dlg && !w.journal && !w.bigMap && w.fade < 0.9) drawMiniMap(g, s);
+    if (!w.dlg && !w.journal && !w.bigMap && !w.vault && w.fade < 0.9) drawMiniMap(g, s);
     if (w.journal && !w.dlg) drawJournal(g, s);
     if (w.bigMap && !w.dlg && !w.journal) drawBigMap(g, s);
   }
@@ -2115,30 +2532,32 @@ const OVERWORLD = (() => {
     g.strokeStyle = 'rgba(255,220,150,0.35)'; g.lineWidth = 1.5; g.stroke();
     const tabs = ['Quests', 'Friends', 'Stats', 'Lore'];
     const tp = Math.floor((bw - 24 - 78) / tabs.length);   // tabs share the row left of Close
-    tabs.forEach((tn, i) => { const r = { x: bx + 12 + i * tp, y: by + 12, w: tp - 6, h: 28, id: 'jtab', i }; ui.rects.push(r); pill(g, r.x, r.y, r.w, r.h, tn, J.tab === i ? '#ffd98a' : '#9aa7b8'); });
-    const cl = { x: bx + bw - 70, y: by + 12, w: 58, h: 28, id: 'jclose' }; ui.rects.push(cl); pill(g, cl.x, cl.y, cl.w, cl.h, 'Close');
+    tabs.forEach((tn, i) => { const r = { x: bx + 12 + i * tp, y: by + 12, w: tp - 6, h: 28, id: 'jtab', i }; ui.rects.push({ ...r, y: by + 4, h: 44 }); pill(g, r.x, r.y, r.w, r.h, tn, J.tab === i ? '#ffd98a' : '#9aa7b8'); });
+    const cl = { x: bx + bw - 70, y: by + 12, w: 58, h: 28, id: 'jclose' }; ui.rects.push({ ...cl, y: by + 4, h: 44 }); pill(g, cl.x, cl.y, cl.w, cl.h, 'Close');
     g.font = '13px sans-serif'; g.textAlign = 'left'; let y = by + 66;
     const line = (txt, col) => { g.fillStyle = col || '#f0eadb'; g.fillText(txt, bx + 18, y); y += 20; };
     if (J.tab === 0) {
       line(w.def.name + ' — job line', '#ffd98a');
-      for (const l of boardText(w).split('\n').slice(1)) line(l);
+      for (const l of boardText(w).split('\n')) line(l);
       const done = Object.keys(w.def.quests).filter(q => sv.quests[q] === 2).length;
       y += 6; line(done + ' / ' + Object.keys(w.def.quests).length + ' complete', '#9aa7b8');
+      if (sv.orders) { y += 6; line('Orders at the ' + (w.parent || w).byId.hall.name, '#ffd98a'); for (const o of sv.orders) line(GD(o.k).em + ' ' + many(o.n, o.k) + ' — ' + o.pay + '◈ · ' + daysLeft(sv, o), o.until === sv.day ? '#ffb45e' : null); }
     } else if (J.tab === 1) {
       line('Talk daily, bring what they like', '#ffd98a');
       w.def.folk.forEach((f, si) => { const l = friendLvl(sv, f.id), p = sv.friend[f.id] | 0; const lk = LIKES[si].indexOf('crop') === 0 ? w.def.crops[+LIKES[si][4]] : LIKES[si]; line(f.name + '  ' + ('♥'.repeat(l) || '·') + '  ' + p + ' pts   likes ' + GD(lk).em, l ? '#ffb3c6' : '#f0eadb'); });
       y += 6; line('Trader ♥ = better prices · Grower ♥ = a seed a day · Leader ♥♥ = bigger rewards', '#9aa7b8');
     } else if (J.tab === 3) {
       const pack = LORE_PACK[w.key] || LORE_PACK.mira, got = sv.lore || [];
+      line('Warden rings', '#ffd98a'); drawRings(g, bx + 18, y - 14, bw - 36); y += 48;
       line('Glyph stones of ' + w.def.name + ' — ' + got.length + ' / ' + pack.length + ' analyzed', '#ffd98a');
       g.font = '12px sans-serif';
       for (let i = 0; i < pack.length; i++) { const had = i < got.length, txt = had ? pack[i] : '· · ·  (find another stone)'; wrapText(g, txt, bw - 56).forEach((chunk, ci) => line((ci ? '     ' : had ? (i + 1) + '. ' : '   ') + chunk, had ? '#f0eadb' : '#5f6a7a')); }
       g.font = '13px sans-serif';
     } else {
-      const st = sv.stats; line('Day ' + sv.day + ' on ' + w.def.name, '#ffd98a');
+      const st = sv.stats; line('Day ' + sv.day + ' on ' + w.def.name, '#ffd98a'); if (titled()) line('Title: ' + TITLE, '#ffd24a');
       line('Harvested: ' + (st.harvest | 0)); line('Trees felled: ' + (st.tree | 0)); line('Rocks mined: ' + (st.rock | 0)); line('Bushes picked: ' + (st.berry | 0)); line('Standing: ' + rankName(w) + ' · farms ' + farmsOwned(w) + '/' + (w.plots || []).length); line('Sites salvaged: ' + (st.salvage | 0)); line('Plots bought: ' + (st.plots | 0)); if (st.levy) line('Levy collected: ' + st.levy + '◈'); if (st.chests) line('Chests opened: ' + st.chests);
-      line('Credits earned here: ' + (st.earned | 0)); line('Crafted: ' + (st.crafted | 0)); line('Watering can: ' + canMax(sv));
-      const homeCrops = w.def.crops.map(k => SEEDS[k].em + ' ' + SEEDS[k].name).join(', '); y += 6; line('Native crops: ' + homeCrops, '#9aa7b8');
+      line('Credits earned here: ' + (st.earned | 0)); line('Crafted: ' + (st.crafted | 0)); line('Orders filled: ' + (st.orders | 0)); line('Tools: ' + TOOL_IDS.map(id => id + ' ' + level(id, s)).join(', '));
+      const homeCrops = w.def.crops.map(k => SEEDS[k].em + ' ' + SEEDS[k].name).join(', '); y += 6; wrapText(g, 'Native crops: ' + homeCrops, bw - 36).forEach(l => line(l, '#9aa7b8'));
       line('Foreign crops sell here at ' + EXPORT_MULT + '× — haul them in.', '#9aa7b8');
     }
   }
@@ -2183,7 +2602,7 @@ const OVERWORLD = (() => {
       const dim = r.have === 0, tw = (r.cols ? colX(0) - 24 : bxr - 8) - x0; g.font = font;
       const lab = r.cols ? wrapText(g, r.label, tw) : [r.label];
       if (r.sub) lab.push(r.sub);
-      lab.slice(0, 2).forEach((l, k) => put(l, x0, ry + (lab.length > 1 ? 21 + k * 16 : 29), r.sub && k ? '#9aa7b8' : dim ? '#8b93a0' : '#f0eadb', r.sub && k ? '12px sans-serif' : font));
+      lab.slice(0, 2).forEach((l, k) => put(l, x0, ry + (lab.length > 1 ? 21 + k * 16 : 29), r.sub && k ? r.hot ? '#ffb45e' : '#9aa7b8' : dim ? '#8b93a0' : '#f0eadb', r.sub && k ? '12px sans-serif' : font));
       if (r.cols) r.cols.forEach((n, k) => put(n, colX(k), ry + 29, n ? '#f0eadb' : '#6b7280', 'bold 14px sans-serif', 'center'));
       for (const [mode, txt, bwid, col] of r.acts) {   // the touch target ends where the list does
         const t0 = Math.max(y, ry + 2), t1 = Math.min(y + lh, ry + 46); if (t1 > t0) ui.rects.push({ x: bxr, y: t0, w: bwid, h: t1 - t0, id: 'shop', row: r, mode });
@@ -2200,8 +2619,9 @@ const OVERWORLD = (() => {
     const bx = 12, bw = W - 24, cx = d.npc ? bx + 70 : bx + 16, maxW = bw - (cx - bx) - 16;
     g.font = '13px sans-serif';
     if (d.shop) { drawList(g, d); return; }
+    if (d.ring) { g.fillStyle = 'rgba(8,8,13,0.66)'; g.fillRect(0, 0, W, H); }
     const nLines = wrapText(g, d.text || '', maxW).length;
-    const bh = Math.min(H - 100, Math.max(d.lines || d.choices ? 132 : 118, 62 + nLines * 17) + (d.choices ? d.choices.length * 48 : 0));
+    const bh = Math.min(H - 100, Math.max(d.lines || d.choices ? 132 : 118, 62 + nLines * 17 + (d.ring ? 52 : 0)) + (d.choices ? d.choices.length * 48 : 0));
     const byy = H - 80 - bh;
     ui.rects.push({ x: 0, y: 0, w: W, h: H, id: 'dlg' });
     g.fillStyle = 'rgba(14,18,26,0.92)'; g.beginPath(); g.roundRect(bx, byy, bw, bh, 14); g.fill();
@@ -2212,6 +2632,10 @@ const OVERWORLD = (() => {
     g.fillStyle = '#f0eadb'; g.font = '13px sans-serif';
     let ly = byy + 48;
     for (const line of wrapText(g, text, maxW)) { g.fillText(line, cx, ly); ly += 17; }
+    if (d.ring) {
+      drawRings(g, cx, byy + 48 + nLines * 17, bw - 32, d.ring);
+      const big = w.vault.pics && w.vault.pics.big; if (big) { big.draw(g, W / 2, byy - 96); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.35; big.drawGlow(g, W / 2, byy - 96); g.restore(); }
+    }
     if (d.choices && d.shown >= (d.text || '').length) {
       let cy = byy + bh - 8 - d.choices.length * 48;
       d.choices.forEach((c, i) => { button(g, { x: bx + 24, y: cy, w: bw - 48, h: 44, id: 'choice', i }, c[0], i === 0 ? '#ffd98a' : '#cfd6e0'); cy += 48; });
@@ -2226,12 +2650,13 @@ const OVERWORLD = (() => {
         if (r.id === 'tool') { if (tool === 'seeds' && r.tool === 'seeds') w.seedSel = (w.seedSel + 1) % w.def.crops.length; tool = r.tool; w.tip = null; sfx('ow_ui'); return true; }
         if (r.id === 'journal') { w.journal = w.journal ? null : { tab: 0 }; w.bigMap = false; sfx('ow_ui'); return true; }
         if (r.id === 'mmap') { w.bigMap = true; sfx('ow_ui'); return true; }
-        if (r.id === 'bigmap') { w.bigMap = false; const tx = Math.floor((sx - r.ox) / r.sc), ty = Math.floor((sy - r.oy) / r.sc); if (!w.interior && inMap(tx, ty)) orderAction(w, s, { type: 'walk', x: (tx + 0.5) * T, y: (ty + 0.5) * T, goal: { tx, ty } }); return true; }
+        if (r.id === 'bigpanel') return true;
+        if (r.id === 'bigmap') { w.bigMap = false; const tx = Math.floor((sx - r.ox) / r.sc), ty = Math.floor((sy - r.oy) / r.sc); if (!w.interior && inMap(tx, ty)) orderAction(w, s, { type: 'walk', x: (tx + 0.5) * T, y: (ty + 0.5) * T, goal: { tx, ty }, dark: !known(w, tx, ty) }); return true; }
         if (r.id === 'bigclose') { w.bigMap = false; return true; }
         if (r.id === 'jtab') { w.journal.tab = r.i; sfx('ow_ui'); return true; }
         if (r.id === 'jclose') { w.journal = null; return true; }
         if (r.id === 'shop') { shopTap(w, s, r.row, r.mode); return true; }
-        if (r.id === 'tab') { if (w.dlg.tab !== r.tab) { openShop(w, s, r.tab); w.dlg.shown = 999; } return true; }
+        if (r.id === 'tab') { if (w.dlg.tab !== r.tab) { w.dlg.open(r.tab); w.dlg.shown = 999; } return true; }
         if (r.id === 'close') { w.dlg = null; return true; }
         if (r.id === 'choice') { const d = w.dlg; if (!d || !d.choices || !d.choices[r.i]) return true; w.dlg = null; const fn = d.choices[r.i][1]; if (fn) fn(); return true; }
       }
@@ -2249,7 +2674,7 @@ const OVERWORLD = (() => {
   function press(sx, sy, s) {
     const at = screenToWorld(sx, sy), tx = Math.floor(at.x / T), ty = Math.floor(at.y / T);
     const bed = !!w.farmable && inMap(tx, ty) && w.ground[idx(tx, ty)] === G.SOIL && (tool !== 'hand' || takes(w, idx(tx, ty), 'harvest'));   // a drag from here works beds; from anywhere else it steers
-    ptr = null; landWork(w);
+    ptr = null; landWork(w); if (w.scene) { endScene(); return; } if (w.vault && w.vault.end != null) return;
     if (w.dlg && w.dlg.shop && ui && ui.list && within(ui.list, sx, sy)) { ptr = { pid: null, list: w.dlg.scroll || 0, x: sx, y: sy, s, still: 0, moved: false, fired: false }; return; }
     if (hitUI(s, sx, sy)) return;
     if (w.dlg) { advanceDialog(w, s); return; }   // dialog open but no HUD geometry yet (first frame / headless)
@@ -2297,7 +2722,9 @@ const OVERWORLD = (() => {
     const sv = w.sv, p = w.player;
     w.dayT += dt; tickWork(w, dt);
     // fades
-    if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * 1.6, 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) w.fadeDir = 0; }
+    if (w.sculpt && rigged()) sculptCast(); else w.sculpt = false;
+    if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < HOLD_FADE) { /* still black */ }
+    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * 1.6, 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) w.fadeDir = 0; }
     // inputs
     if (ptr && !_testing && typeof GAME !== 'undefined' && GAME.uiPointerHeld && !GAME.uiPointerHeld()) ptr = null;   // the up never reached us (the self-test's finger is not a real one)
     if (ptr && ptr.list != null) {
@@ -2306,20 +2733,22 @@ const OVERWORLD = (() => {
     } else if (ptr && !ptr.moved && !ptr.fired && (ptr.still += dt) >= HOLD) firePress(ptr);
     // typewriter runs on the clock, not on draw frames (120 Hz phones were 2× faster)
     if (w.dlg && w.dlg.text) w.dlg.shown = Math.min(w.dlg.text.length, (w.dlg.shown || 0) + dt * 48);
-    w.near = w.dlg ? null : nearest(w, s);
+    w.near = w.dlg || w.scene || (w.vault && w.vault.end != null) ? null : nearest(w, s);
     if (typeof input !== 'undefined') {
       if (input.closeMenu) { input.closeMenu = false; if (w.dlg) w.dlg = null; else if (w.journal) w.journal = null; else if (w.bigMap) w.bigMap = false; }
-      if (input.dock) { input.dock = false; if (w.dlg) { if (w.dlg.choices) { const d = w.dlg; if (d.shown >= (d.text || '').length) { w.dlg = null; const fn = d.choices[0][1]; if (fn) fn(); } } else if (w.dlg.ship) liftOff(w); else advanceDialog(w, s); } else { landWork(w); const ne = w.near; if (ne && !isGone(w, ne)) orderAction(w, s, actionFor(w, s, ne.x, ne.y - 10)); } }
+      if (input.dock) { input.dock = false; if (w.scene) endScene(); else if (w.vault && w.vault.end != null) { /* the ending plays */ } else if (w.dlg) { if (w.dlg.choices) { const d = w.dlg; if (d.shown >= (d.text || '').length) { w.dlg = null; const fn = d.choices[0][1]; if (fn) fn(); } } else if (w.dlg.ship) liftOff(w); else advanceDialog(w, s); } else { landWork(w); const ne = w.near; if (ne && !isGone(w, ne)) orderAction(w, s, actionFor(w, s, ne.x, ne.y - 10)); } }
       if (input.zoomEdge) { zoomTgt = clamp(zoomTgt * (input.zoomEdge > 0 ? 1.15 : 1 / 1.15), 0.75, 1.6); input.zoomEdge = 0; }
       input.mapToggle = false; input.landEdge = false;
     }
     cam.z += (zoomTgt - cam.z) * Math.min(1, dt * 8); if (Math.abs(zoomTgt - cam.z) < 0.002) cam.z = zoomTgt;
     // time
-    if (!w.dlg && !w.journal && !w.bigMap && !w.fadeDir) { sv.time += dt / HOUR; if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
-    if (w.interior) mmSee(w, Math.floor(p.x / T), Math.floor(p.y / T));
+    if (!w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { sv.time += dt / HOUR; if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
+    (w.interior ? mmSee : look)(w, Math.floor(p.x / T), Math.floor(p.y / T));
     // player movement
     let ax = 0, ay = 0;
-    if (!w.dlg && !w.journal && w.fade < 0.6) {
+    if (w.vault) tickVault(dt); if (w.scene) tickScene(dt);
+    const show = w.scene || (w.vault && w.vault.end != null);   // something to watch: the hero stands still and the clock waits
+    if (!w.dlg && !w.journal && w.fade < 0.6 && !show) {
       if (p.queue && !p.path && !p.act && !(p.swing && (p.swing.due || (p.swing.hit && p.swing.t < p.swing.m.row)))) nextBed(w, s);
       if (steering()) { ax = ptr.dx; ay = ptr.dy; }
       else if (typeof input !== 'undefined' && (input.ax || input.ay) && !(p.axIgn != null && input.ax === p.axIgn && input.ay === p.ayIgn)) { ax = input.ax; ay = input.ay; p.path = null; p.act = null; p.queue = null; p.axIgn = null; landWork(w); p.swing = null; }
@@ -2346,7 +2775,7 @@ const OVERWORLD = (() => {
         const a = p.act;
         if (Math.hypot(a.x - p.x, a.y - p.y) <= a.range) { p.act = null; startWork(w, s, a); }
         else if (!a.retried) { a.retried = true; p.path = [{ x: a.x, y: a.y }]; p.wpT = 0; p.wpD = null; }   // close the last gap head-on
-        else p.act = null;
+        else { p.act = null; if (w.vault) say('The stones are in the way. Wait for the gap, then walk through.', '#cfd8ff', 3); }
       }
       // Holding the press on a node keeps swinging; lifting the finger (or dragging,
       // or any new order) stops it. A plain tap is exactly one hit.
@@ -2408,6 +2837,7 @@ const OVERWORLD = (() => {
     tickAmbient(dt);
     // NPCs
     for (const n of w.npcs) tickNPC(n, dt);
+    veilModels(dt);
     for (const f of floats) { f.life -= dt; f.y -= 28 * dt; }
     floats = floats.filter(f => f.life > 0);
     if (w.card) { w.card.t -= dt; if (w.card.t <= 0) w.card = null; }
@@ -2416,14 +2846,15 @@ const OVERWORLD = (() => {
     for (const k of specks) { k.t += dt; }
     // butterflies
     w.smokeT = (w.smokeT || 0) - dt;
-    if (w.smokeT <= 0) { w.smokeT = 0.35; for (const id of ['farmhouse', 'cantina']) { const b = w.byId[id]; if (b) parts.push({ x: b.x + b.w * 0.28, y: b.y - b.w * 0.95, vx: 6 + Math.random() * 8, vy: -14, life: 2.4, col: 'rgba(235,235,240,0.45)', smoke: true }); } }
+    if (w.smokeT <= 0) { w.smokeT = 0.35; for (const b of [w.byId.farmhouse, w.byId.cantina, ...(w.marks || []).filter(e => e.pic && Math.hypot(e.x - p.x, e.y - p.y) < 14 * T)]) { if (b) for (const q of b.pic ? b.pic.smoke : [{ x: b.w * 0.28, y: -b.w * 0.95 }]) parts.push({ x: b.x + q.x, y: b.y + q.y, vx: 6 + Math.random() * 8, vy: -14, life: 2.4, col: 'rgba(235,235,240,0.45)', smoke: true }); } }
     for (const f of w.flies) { f.t += dt; f.ox = Math.sin(f.t * 0.7) * 60 + Math.sin(f.t * 2.3) * 8; f.oy = Math.cos(f.t * 0.5) * 40 + Math.sin(f.t * 5) * 4; }
     for (const id of Object.keys(hitFx)) { hitFx[id] -= dt; if (hitFx[id] <= 0) delete hitFx[id]; }
     for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; if (!q.smoke) q.vy += 300 * dt; if (q.life <= 0) parts.splice(i, 1); }
     if (tapMark) { tapMark.t -= dt; if (tapMark.t <= 0) tapMark = null; }
     // camera follow (clamped to the map)
     const W = CONFIG.W, H = CONFIG.H, z = cam.z;
-    const cx = clamp(p.x + (w.lookX || 0), W / 2 / z, MW * T - W / 2 / z), cy = clamp(p.y - 20 + (w.lookY || 0), H / 2 / z, MH * T - H / 2 / z);
+    const hold = (v, half, size) => size < half * 2 ? size / 2 : clamp(v, half, size - half), aim = w.vault ? { x: w.vault.end != null ? w.vault.x : p.x, y: w.vault.y - 50 + (p.y - w.vault.y) * 0.15 } : p;   // the hall fits the screen from wall to door
+    const cx = hold(aim.x + (w.lookX || 0), W / 2 / z, MW * T), cy = hold(aim.y - 20 + (w.lookY || 0), H / 2 / z, MH * T);
     if (ptr && ptr.stroke) {   // hold the view still under the finger; slide it when the finger nears an edge it was drawn towards
       const fx = ptr.x + ptr.ox, fy = ptr.y + ptr.oy, slide = (f, o, lo, hi) => f < lo && o < -60 ? -1 : f > hi && o > 60 ? 1 : 0, mx = W / 2 / z, my = H / 2 / z;
       cam.x = clamp(clamp(cam.x + slide(fx, ptr.ox, 48, W - 48) * WALK * dt, p.x - mx + 40, p.x + mx - 40), mx, MW * T - mx);
@@ -2448,12 +2879,13 @@ const OVERWORLD = (() => {
     const p = w.player, near = Math.hypot(p.x - n.x, p.y - n.y) < T * 2.2;
     n.mood = (n.mood || 0) - dt;
     if (n.mood < -8 - Math.random() * 10 && !near) n.mood = 2.2;   // a passing thought
-    if (n.talkT > 0) { n.talkT -= dt; n.walking = false; n.flip = p.x < n.x; return; }
-    if (near && !n.path) { n.flip = p.x < n.x; n.wait = Math.max(n.wait, 1.5); }
+    const toHero = () => { n.heading = Math.atan2(p.y - n.y, p.x - n.x); };
+    if (n.talkT > 0 || talksTo(n)) { n.talkT -= dt; n.path = null; n.walking = false; toHero(); return; }
+    if (near && !n.path) { toHero(); n.wait = Math.max(n.wait, 1.5); }
     if (n.path && n.path.length) {
       const t = n.path[0], dx = t.x - n.x, dy = t.y - n.y, L = Math.hypot(dx, dy);
       if (L < 4) { n.path.shift(); n.wpT = 0; n.wpD = null; }
-      else { n.x += dx / L * NPC_WALK * dt; n.y += dy / L * NPC_WALK * dt; if (Math.abs(dx) > 2) n.flip = dx < 0; if (n.wpD == null || L < n.wpD - 0.5) { n.wpD = L; n.wpT = 0; } else n.wpT = (n.wpT || 0) + dt; }
+      else { n.x += dx / L * NPC_WALK * dt; n.y += dy / L * NPC_WALK * dt; n.heading = Math.atan2(dy, dx); if (n.wpD == null || L < n.wpD - 0.5) { n.wpD = L; n.wpT = 0; } else n.wpT = (n.wpT || 0) + dt; }
       if (n.wpT > 1) { n.path = null; n.wpT = 0; n.wpD = null; }
       n.walking = true; n.anim = (n.anim || 0) + dt; return;
     }
@@ -2473,7 +2905,7 @@ const OVERWORLD = (() => {
 
   // Free the baked chunks / patterns / pack / rig buffers when leaving (≈26 MB of canvases).
   function unloadWorld() {
-    landWork(w); dropCast();
+    landWork(w); dropCast(); lamps = null; for (const e of w.E) e.pic = null; if (typeof BldgRig !== 'undefined') BldgRig.forget();
     chunks = null; pats = {}; parts = []; floats = []; specks = []; rain = null; hitFx = {};
     if (typeof ART !== 'undefined' && ART.dropSurfacePacks && !(typeof HEADLESS !== 'undefined' && HEADLESS)) { try { ART.dropSurfacePacks(); } catch (e) { /* soft */ } }
   }
@@ -2489,9 +2921,9 @@ const OVERWORLD = (() => {
     if (!sv.flags.welcomed) { sv.flags.welcomed = 1; for (const k of D.crops.slice(0, 2)) s.seedBag[k] = Math.max(s.seedBag[k] | 0, 3); say('Touchdown on ' + D.name + '. Your farmhouse is up the lane.', '#9fd36a', 3.5); }
     if (s.hp) { s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax; }
     if (s.fuelMax) s.fuel = s.fuelMax;
-    if (rigged()) CharRig.prepare(CharRig.LOOKS.hero);   // about 0.1 s of sculpting, once, behind the landing fade
-    dropCast(); w = buildWorld(key, sv); if (rigged() && !toolsWarm) w.warm = ['hoe', 'chop', 'mine', 'water', 'pick', 'carry'];
-    sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && !eventBlocked(w, ev)) : [];
+    dropCast(); w = buildWorld(key, sv); w.state = s; openMap(w);
+    if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); buildPics(w, surfaceJobs); }   // the last world's people go
+    sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && clearEvent(w, ev)) : [];
     for (const ev of sv.events) spawnEvent(w, ev);
     s.onPlanet = true; s.currentPlanetName = key;   // only once the world exists
     // Space flight (tap-fly / hold-to-aim) leaves its last thrust vector in the
@@ -2544,12 +2976,12 @@ const OVERWORLD = (() => {
         a = actionFor(w, s, (19.5 + OX) * T, (33.5 + OY) * T); ck(a && a.type === 'plant', 'soil → plant'); doAction(w, s, a);
         ck(sv.crops[i] && sv.crops[i].sp === 'carrot' && s.seedBag.carrot === 0, 'planted, seed consumed');
         tool = 'can'; sv.can = 0; a = actionFor(w, s, (19.5 + OX) * T, (33.5 + OY) * T); ck(a.type === 'water', 'dry crop → water'); doAction(w, s, a); ck(!sv.crops[i].wet, 'empty can refuses');
-        doAction(w, s, { type: 'refill', x: 0, y: 0 }); ck(sv.can === CAN_MAX, 'refill fills can');
+        doAction(w, s, { type: 'refill', x: 0, y: 0 }); ck(sv.can === CAN_HOLDS[0], 'refill fills can');
         // friendship: daily talk point, liked gift, hearts on the nameplate
         const smith = w.byId.bram; sv.inv.stone = 2; openTalk(w, s, smith); ck((sv.friend.bram | 0) === 1 && w.dlg && w.dlg.then, 'first chat = 1 point + gift offer'); w.dlg.then(); ck(w.dlg && w.dlg.choices, 'gift prompt'); w.dlg.choices[0][1](); w.dlg = null;
         ck(sv.friend.bram === 4 && sv.inv.stone === 1 && sv.gifted.bram === sv.day, 'liked gift = +3, one per day');
         sv.friend.bram = 15; ck(plateText(w, smith).indexOf('♥♥') > 0, 'hearts on nameplate');
-        s.credits = 100; openShop(w, s); shopTap(w, s, w.dlg.rows.find(r => r.mode === 'item')); ck(sv.canMax === CAN_BIG && s.credits === 100 - CAN_UP_COST, 'can upgrade bought'); w.dlg = null;
+        s.credits = 100;
         w.journal = { tab: 0 }; ck(!!w.journal, 'journal opens'); tick(0.1, s); ck(w.journal, 'journal pauses without closing'); w.journal = null;
         // crafting: plank from wood, stew from native crops, eat it, fertilizer speeds the next seed
         sv.inv.wood = 2; openCraft(w, s); let row = w.dlg.rows.find(r => r.k === 'plank'); ck(row && row.have === 1, 'plank makeable'); shopTap(w, s, row); ck(sv.inv.plank === 1 && !sv.inv.wood, 'plank crafted');
@@ -2557,7 +2989,7 @@ const OVERWORLD = (() => {
         row = w.dlg.rows.find(r => r.mode === 'eat'); ck(!!row, 'eat row'); shopTap(w, s, row); ck(!sv.inv.stew_mira && sv.flags.fed === sv.day, 'meal eaten');
         ck(!w.dlg.rows.some(r => r.k === 'stew_cinder'), 'foreign stew not cookable here'); w.dlg = null;
         sv.inv.fertilizer = 1; s.seedBag.carrot = 1; w.ground[idx(20 + OX, 33 + OY)] = G.SOIL; doAction(w, s, { type: 'plant', i: idx(20 + OX, 33 + OY), x: 0, y: 0 }); ck(sv.crops[idx(20 + OX, 33 + OY)].prog === 1 && !sv.inv.fertilizer, 'fertilizer consumed on planting');
-                doAction(w, s, a); ck(sv.crops[i].wet === 1 && sv.can === canMax(sv) - 1, 'watered');
+                doAction(w, s, a); ck(sv.crops[i].wet === 1 && sv.can === canMax(s) - 1, 'watered');
         const d0 = sv.day; newDay(w, true); newDay(w, false); newDay(w, false); ck(tool === 'hand', 'mornings start with the Hand');
         ck(sv.day === d0 + 3 && sv.crops[i].prog >= 2, 'days advance + growth (' + sv.crops[i].prog + ')');
         sv.crops[i].prog = 3;
@@ -2610,7 +3042,7 @@ const OVERWORLD = (() => {
           tapRow('sellAll', 'carrot'); ck(h.credits === c.price * n && h.planetCargo.carrot === 0, 'and sells nothing more');
           w.sv.inv.crystal = 20; openShop(w, h, 'sell'); const c1 = h.credits; tapRow('sellAll', 'crystal'); ck(h.credits === c1 && w.dlg.choices, 'above ' + SELL_ASK + '◈ Sell all asks'); w.dlg.choices[1][1](); ck(w.sv.inv.crystal === 20 && w.dlg.tab === 'sell', 'Keep them returns to the list');
           tapRow('sellAll', 'crystal'); w.dlg.choices[0][1](); ck(h.credits === c1 + 600 && !w.sv.inv.crystal && w.dlg.shop, 'yes sells the lot');
-          openShop(w, h, 'buy'); ck(w.dlg.rows.length === 4 && w.dlg.rows.some(r => r.mode === 'item') && w.dlg.rows.every(r => !r.src), 'Buy lists seeds and the can'); w.dlg = null;
+          openShop(w, h, 'buy'); ck(w.dlg.rows.length === 3 && w.dlg.rows.every(r => !r.src), 'Buy lists seeds'); w.dlg = null;
           // a long list drawn and driven by finger: every row can be reached, dragging never presses, resting repeats
           const rec = new Proxy({}, { get: (o, k) => k in o ? o[k] : k === 'measureText' ? s => ({ width: String(s).length * 7 }) : () => {} }), show = () => { ui = { rects: [] }; drawDialog(rec, h); };
           const bag = w.sv.inv; for (const k of cargoKeys()) bag[k] = 2; openShop(w, h, 'sell'); const all = w.dlg.rows.length, seen = new Set(); let guard = 0;
@@ -2620,6 +3052,16 @@ const OVERWORLD = (() => {
           h.planetCargo = {}; bag.stone = 30; openShip(w, h); show(); b = ui.rects.find(q => q.mode === 'load' && q.row.k === 'stone') || ui.rects.find(q => q.mode === 'load'); const k0 = b.row.k; bag[k0] = 30; press(b.x + 5, b.y + 5, h); for (let k = 0; k < 120; k++) { tick(1 / 60, h); if (w.dlg) show(); } release(); ck(h.planetCargo[k0] > 12 && h.planetCargo[k0] + bag[k0] === 30, 'resting on Load keeps loading (' + h.planetCargo[k0] + ')');
           show(); press(ui.panel.x + 3, ui.panel.y + 60, h); release(); ck(w.dlg, 'a near miss inside the list keeps it open'); w.dlg = null; ui = null;
         }
+        // income: work a bed from digging to harvest, count every tap (one per swing, seed, crop and refill), and compare with mining at the same tool level
+        { const rock = l => { const nd = NODES.rock; return (nd.n[0] + nd.n[1]) / 2 * GOODS.stone.sell / hitsOf('rock', {}, l); }, beds = [1, 3, 9];
+          const crop = (k, l) => { const c = SEEDS[k], jobs = (1 + c.days) / beds[l - 1] + 1 + 1 + c.days / CAN_HOLDS[l - 1]; return ((c.n + 1 + LUCK) * c.sell - c.cost) / jobs; };
+          for (const k of Object.keys(SEEDS)) for (const l of [1, 2, 3]) ck(crop(k, l) > rock(l), 'level ' + l + ': a tap on cared-for ' + k + ' earns ' + crop(k, l).toFixed(1) + ', on rock ' + rock(l).toFixed(1));
+          // the same by doing it: one carrot bed, no luck
+          const q = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {} }; land(q, 'mira'); const sv = w.sv, rand = Math.random, i = idx(w.farm[0] + 5, w.farm[1] + 4), go = type => doAction(w, q, { type, i, sp: 'carrot', x: 0, y: 0 }), W0 = w.def.weather; w.def.weather = Object.assign({}, W0, { p: 0 }); Math.random = () => 0.9;
+          const grow = (skip) => { let taps = 2; go('till'); go('plant'); q.seedBag.carrot = 3; for (let d = 0; !takes(w, i, 'harvest'); d++) { if (d !== skip) { go('water'); taps++; sv.can = 8; } newDay(w, true); } newDay(w, true); sv.inv.carrot = 0; go('harvest'); return [taps + 1, sv.inv.carrot]; };
+          const care = grow(-1), missed = grow(1); Math.random = rand; w.def.weather = W0; ck(care.join() === '6,4' && missed[1] === 3, 'full care gives one crop more (' + care + ' / ' + missed + '), and waiting when ripe costs nothing');
+          // old saves: levels start at 1, a big can on any world is a level 2 can, a growing crop goes on
+          const old = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {}, overworld: { mira: { canMax: 8, can: 8, day: 4 }, dusk: { canMax: 14, can: 14, day: 9 } } }; land(old, 'mira'); ck(JSON.stringify(old.tools) === '{"hoe":1,"can":2,"axe":1,"pick":1}' && canMax(old) === 14 && !w.sv.orders, 'an old save has level 1 tools and keeps its big can'); }
         // movement, press gestures and maps, driven like a finger: tap / drag / release / tick
         {
           const s9 = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {} }; land(s9, 'mira'); w.fade = 0; w.fadeDir = 0; w.npcs = []; tool = 'hoe';
@@ -2673,6 +3115,13 @@ const OVERWORLD = (() => {
             for (const i of row) sv.crops[i].prog = 9; sv.crops[row[4]].prog = 0; tool = 'hand'; sv.inv.carrot = 0; mid(); stroke(x0, x0 + 7); finish(); ck(n(i => sv.crops[i]) === 1 && sv.crops[row[4]] && sv.inv.carrot >= 7, 'one drag harvests the ripe beds');
             tool = 'seeds'; bag.carrot = 9; mid(); stroke(x0, x0 + 3); stroke(x0 + 5, x0 + 7); finish(); ck(n(i => sv.crops[i]) === 8, 'a second stroke joins the first');
             for (const i of row) sv.crops[i].wet = 0; tool = 'can'; sv.can = 8; mid(); stroke(x0, x0 + 7); run(1); const wet = n(i => sv.crops[i].wet); steer_(); ck(!p.queue && wet >= 1 && n(i => sv.crops[i].wet) <= wet + 1 && 8 - sv.can === n(i => sv.crops[i].wet), 'steering away stops the row'); function steer_() { OVERWORLD.tap(W / 2, H / 2 + 200, s9); OVERWORLD.drag(0, 40); run(0.5); OVERWORLD.release(); run(0.3); }
+            // levels 2 and 3: the tool reaches ahead along the stroke, so a row of eight takes three swings
+            { const rows = [0, -1, 1].flatMap(k => row.map(i => i + k * MW)), clear = () => { for (const i of rows) { delete sv.crops[i]; w.ground[i] = G.GRASS; } sv.tilled = sv.tilled.filter(i => !rows.includes(i)); p.swing = null; }, m = f => rows.filter(f).length;
+              let swings = 0; const was = p.jolt; const count = () => { let k = 0; swings = 0; p.jolt = 0; while ((p.queue || p.act || p.swing) && k++ < 1200) { const j = p.jolt; tick(1 / 60, s9); if (p.jolt > j) swings++; } };
+              for (const l of [2, 3]) for (const back of [false, true]) { const [a, b] = back ? [x0 + 7, x0] : [x0, x0 + 7], all = l === 2 ? 8 : 24; clear(); s9.tools.hoe = s9.tools.can = l; w.ground[idx(a, y0)] = G.SOIL; sv.tilled.push(idx(a, y0)); w.ground[idx(back ? a - 1 : a + 1, y0)] = G.GRASS;
+                tool = 'hoe'; mid(); stroke(a, b); count(); ck(m(soil) === all && new Set(sv.tilled).size === sv.tilled.length && swings <= 4, 'hoe level ' + l + (back ? ' leftwards' : '') + ': ' + m(soil) + ' beds in ' + swings + ' swings');
+                for (const i of rows.slice(0, all)) sv.crops[i] = { sp: 'carrot', prog: 0, wet: 0 }; sv.crops[row[3]].wet = 1; tool = 'can'; sv.can = 30; mid(); stroke(a, b); count(); ck(m(i => sv.crops[i] && sv.crops[i].wet) === all && sv.can === 31 - all && swings === 3, 'can level ' + l + (back ? ' leftwards' : '') + ': wet beds cost no water, ' + swings + ' swings'); }
+              for (const i of rows) sv.crops[i].wet = 0; sv.can = 4; mid(); pressAt(...at(x0 + 3, y0)); OVERWORLD.release(); count(); ck(sv.can === 0 && m(i => sv.crops[i].wet) === 4 && sv.crops[row[3]].wet, 'a can that runs dry waters the bed you tapped first'); clear(); s9.tools.hoe = s9.tools.can = 1; p.jolt = was; }
             for (const i of row) { delete sv.crops[i]; w.ground[i] = G.GRASS; } sv.tilled = sv.tilled.filter(i => !row.includes(i)); tool = 'hoe'; p.swing = null; }
           // legs follow the ground: blocked = idle, a walk starts on frame 1, footfalls every half stride
           const steer = (dx, dy) => { OVERWORLD.tap(W / 2, H / 2, s9); OVERWORLD.drag(dx, dy); }, fh = w.byId.farmhouse;
@@ -2739,10 +3188,10 @@ const OVERWORLD = (() => {
               const house = w.byId['hh_' + h.id + '_house'], well = w.byId['hh_' + h.id + '_well']; let ft = 0; for (let y = h.r[1]; y <= h.r[3]; y++) for (let x = h.r[0]; x <= h.r[2]; x++) ft += w.farmable[idx(x, y)];
               ck(w.sv.plots[h.id] === 2 && house && house.use === 'bed' && well && well.kind === 'well' && ft > 40 && (w.sv.inv.wood | 0) === 0 && !w.byId['plot_' + h.id], 'repaired homestead: bed, well, farmable, materials spent');
               ck(farmsOwned(w) === 2 && standing(w) === 2 && rankName(w) === 'Landholder', 'standing counts working farms');
-              openHall(w, s7); ck(w.dlg && /Standing: Landholder/.test(w.dlg.text) && w.dlg.choices.length === 1, 'hall shows standing, no run yet'); w.dlg = null;
+              const run = () => { openHall(w, s7, 'standing'); const d = w.dlg; shopTap(w, s7, {}, 'mayor'); return d; }, d0 = run(); ck(/Standing: Landholder/.test(d0.text) && d0.rows[0].label === '○ Working farms 2/4' && !w.sv.flags.mayor, 'hall shows standing, no run yet'); w.dlg = null;
               for (const h2 of hs.slice(1)) { w.sv.plots[h2.id] = 2; setHomestead(w, h2, 2, false); } ck(standing(w) === 4, 'top rank at four farms');
-              openHall(w, s7); ck(w.dlg && /win over|raise|finish/.test(w.dlg.text), 'mayor run gated on friends/credits'); w.dlg = null;
-              for (const f of w.def.folk.slice(0, MAYOR_FRIENDS)) w.sv.friend[f.id] = 6; s7.credits = MAYOR_FEE; openHall(w, s7); ck(w.dlg && w.dlg.choices.length === 2, 'mayor run offered'); w.dlg.choices[0][1](); w.dlg = null;
+              ck(run().rows.map(r => r.label[0]).join('') === '✓✓○✓' && !w.sv.flags.mayor, 'mayor run gated on friends/credits'); w.dlg = null;
+              for (const f of w.def.folk.slice(0, MAYOR_FRIENDS)) w.sv.friend[f.id] = 6; s7.credits = MAYOR_FEE; ck(run().rows.every(r => r.label[0] === '✓'), 'mayor run offered'); w.dlg = null;
               ck(w.sv.flags.mayor === 1 && s7.credits === 0 && rankName(w) === 'Mayor', 'elected mayor');
               const relics = w.E.filter(e => e.kind === 'relic'); ck(relics.length === LORE_N, 'glyph stones scattered');
               { const s9 = {}; analyzeRelic(w, s9, relics[3]); ck(w.dlg && /Glyph Stone 1\//.test(w.dlg.name) && w.sv.lore.length === 1, 'first stone reveals entry 1 whichever it is'); w.dlg = null; analyzeRelic(w, s9, relics[0]); ck(w.sv.lore.length === 2 && w.sv.flags['relic_' + relics[0].id] === 2, 'second stone reveals entry 2'); w.dlg = null; analyzeRelic(w, s9, relics[3]); ck(w.sv.lore.length === 2 && /Stone 1\//.test(w.dlg.name), 're-reading a stone repeats its entry'); w.dlg = null; }
@@ -2786,10 +3235,91 @@ const OVERWORLD = (() => {
           ck(Dk.crops.length === 3 && Dk.crops.every(c => SEEDS[c] && SEEDS[c].home === wk), wk + ': three native crops');
           if (typeof ART_MANIFEST !== 'undefined') ck(Dk.crops.every(c => [1, 2, 3].every(st => ART_MANIFEST[SEEDS[c].key + st])), wk + ': crop art registered');
           ck(Dk.folk.every(f => !f.gift || SEEDS[f.gift].home === wk), wk + ': gifts are native seeds');
+          { const M3 = w.E.filter(e => e.model && !e.lm); ck(M3.length === (wk === 'mira' ? 3 : 0), wk + ': only the Mira farm has building models');   // same solid tiles as the sprites, so no save loses a bed
+            if (typeof BldgRig !== 'undefined') ck(M3.every(e => { const d = BldgRig.DEFS[e.model]; return d && d.fw === (e.fw || 1) && d.fh === (e.fh || 1) && d.left === Math.floor((e.fw || 1) / 2) && (e.kind === 'well' || walkable(w, e.tx, e.ty + 1)); }), wk + ': models keep the footprint and the door tile is free'); }
+          // landmarks: added to a finished map. PLACED is every tree, rock, wreck, door, stone and homestead as the build before them placed it.
+          { const PLACED = { mira: 1145621577, cinder: 2561745244, sorn: 1429275631, dusk: 3031593430, vesper: 1617927748, selene: 103084848 }, s4 = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {} }; land(s4, wk);
+            const all = w.E.filter(e => e.tx != null && e.kind !== 'npc' && e.kind !== 'landmark').map(e => [e.kind, e.key, Math.round(e.x), Math.round(e.y)].join()).sort().join('|'); let h = 2166136261; for (let i = 0; i < all.length; i++) h = Math.imul(h ^ all.charCodeAt(i), 16777619) >>> 0;
+            ck(h === PLACED[wk], wk + ': nothing on the map has moved (' + h + ')');
+            const pt = [Math.floor(w.player.x / T), Math.floor(w.player.y / T)], reach = () => { const seen = new Set([idx(...pt)]), q = [...seen]; for (const i of q) for (const j of [i + 1, i - 1, i + MW, i - MW]) if (!seen.has(j) && !w.solid[j]) { seen.add(j); q.push(j); } return seen; }, on = reach();
+            ck(w.marks.length === 4 && new Set(w.marks.map(e => e.lm.region)).size === 4 && w.marks.every(e => LandmarkRig.DEFS[e.model].world === wk), wk + ': four landmarks in four regions');
+            ck(w.marks.every(e => on.has(idx(e.tx, e.ty + 1)) && w.ground[idx(e.tx, e.ty + 1)] === G.ROAD), wk + ': a path leads to each landmark, with every tree standing');
+            ck(w.marks.every(e => { let ok = true; for (let k = 0; k < e.fw; k++) for (let y = e.ty - e.fh + 1; y <= e.ty; y++) ok = ok && !!w.solid[idx(e.tx - e.left + k, y)] === !(e.open || []).includes(k); return ok && (e.open || []).every(k => on.has(idx(e.tx - e.left + k, e.ty - e.fh))); }), wk + ': arches let you through, the rest is solid');
+            const e0 = w.marks[0], far = e => lootFor(w, e).rich - (SITES[e.site].rich | 0), wrecks = w.E.filter(e => e.kind === 'site').sort((a, b) => farOut(w, a) - farOut(w, b)); ck(far(wrecks[wrecks.length - 1]) > far(wrecks[0]) && w.marks.every(e => { const L = landmarkLoot(w, e); return wrecks.every(q => farOut(w, q) > farOut(w, e) + 8 || L.rolls[0] + L.rich >= SITES[q.site].rolls[0] + lootFor(w, q).rich); }), wk + ': loot grows with distance and is best at landmarks');
+            // the dark map
+            ck(explored(w) >= 8 && explored(w) < 25 && known(w, w.farm[0], w.farm[1]) && w.npcs.every(n => known(w, Math.floor(n.x / T), Math.floor(n.y / T))) && w.marks.every(e => !known(w, e.tx, e.ty)), wk + ': only the settlement is on the map at first (' + explored(w) + '%)');
+            { const c0 = s4.credits, d = w.marks[1]; look(w, d.tx, d.ty + 1); ck(w.sv.flags[d.id] === 1 && known(w, d.tx - 12, d.ty) + known(w, d.tx + 12, d.ty) > 0 && w.card.text === d.lm.region, wk + ': reaching a landmark names it and opens the land around it');
+              doAction(w, s4, { type: 'landmark', ent: d }); const inv0 = JSON.stringify([w.sv.inv, s4]); ck(w.sv.flags[d.id] === 2 && w.sv.inv.crystal >= 2 && s4.credits > c0, wk + ': a landmark pays'); doAction(w, s4, { type: 'landmark', ent: d }); ck(JSON.stringify([w.sv.inv, s4]) === inv0, wk + ': once'); w.dlg = null; }
+            { const c0 = s4.credits, S0 = w.seenN, pay = []; w.state = s4; for (const i of reach()) { look(w, i % MW, (i / MW) | 0); if (s4.credits !== c0 + pay.reduce((a, b) => a + b, 0)) pay.push(s4.credits - c0 - pay.reduce((a, b) => a + b, 0)); }
+              ck(w.seenN > S0 && explored(w) === 100 && pay.join() === '200,600', wk + ': all of it can be explored on foot, and 50% and 100% pay once (' + explored(w) + '%, ' + pay + ')'); }
+            const kept = w.sv.seen; land(s4, wk); ck(w.sv.seen === kept && explored(w) === 100, wk + ': the map is saved'); }
+          // a save from before the dark map: beds, crops and farms stay, what was found stays on the map, nothing else shows
+          { const M = MW, [fx, fy] = w.farm, hs = w.plots.filter(h => h.kind === 'homestead'), site = w.E.filter(e => e.kind === 'site')[5], tree = w.E.filter(e => e.node === 'tree').pop(), stone = w.byId.relic_1, beds = [fy * M + fx + 5, (w.plots[0].r[1] + 1) * M + w.plots[0].r[0] + 1, (hs[0].r[1] + 4) * M + hs[0].r[0] + 1, (hs[1].r[1] + 4) * M + hs[1].r[0] + 6], lm = w.marks[2];
+            const old = { v: 1, day: 9, time: 9, mw: MW, mh: MH, ox: PLANS[wk].origin[0], oy: PLANS[wk].origin[1], tilled: beds.slice(), crops: { [beds[1]]: { sp: Dk.crops[0], prog: 2, wet: 1 }, [beds[3]]: { sp: Dk.crops[1], prog: 1, wet: 0 } }, plots: { [w.plots[0].id]: 1, homestead1: 2, homestead2: 2 }, gone: { [site.id]: 12, [tree.id]: 11, i_cave1_5_5: 30 }, hits: {}, flags: { seeded: true, welcomed: 1, relic_relic_1: 1 }, lore: [0], inv: { wood: 7 }, quests: {}, events: [{ id: 'ev_8_0_9_9', type: 'cache', tx: lm.tx, ty: lm.ty, until: 11 }] };
+            const s5 = { onPlanet: false, credits: 77, seedBag: {}, planetCargo: {}, overworld: { [wk]: JSON.parse(JSON.stringify(old)) } }; land(s5, wk); const sv = w.sv;
+            ck(sv.tilled.join() === beds.join() && JSON.stringify(sv.crops) === JSON.stringify(old.crops) && beds.every(i => w.ground[i] === G.SOIL) && JSON.stringify([sv.gone, sv.plots, sv.inv, sv.lore]) === JSON.stringify([old.gone, old.plots, old.inv, old.lore]), wk + ': an old save keeps its beds, crops, farms and finds');
+            ck(w.marks.every(e => { const x0 = e.tx - e.left; return w.plots.every(p => p.r[2] < x0 - 1 || p.r[0] > x0 + e.fw || p.r[3] < e.ty - e.fh || p.r[1] > e.ty + 1); }), wk + ': no landmark on farm land');
+            ck([site, tree, stone, w.byId.door_cave1, ...beds.map(i => ({ tx: i % MW, ty: (i / MW) | 0 }))].every(e => known(w, e.tx, e.ty)) && explored(w) < 45 && w.marks.some(e => !known(w, e.tx, e.ty)), wk + ': an old save keeps what it found on the map, and only that');
+            const ev = sv.events[0], e = w.byId.ev_8_0_9_9; ck(ev && ev.found && e && !w.marks.some(m => Math.abs(m.tx - e.tx) < 2 && Math.abs(m.ty - e.ty) < 1), wk + ': a crash under a landmark is moved beside it'); }
+          // crashes, hints and taps into the dark
+          { const s6 = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {} }; land(s6, wk); const sv = w.sv, ev = { id: 'ev_1_0_3_3', type: 'cache', tx: w.marks[3].tx, ty: w.marks[3].ty + 1, until: 4 }; sv.events = [ev]; const e = spawnEvent(w, ev), a = searchArea(ev);
+            ck(lostCrashes(w).length === 1 && Math.hypot(a.x - ev.tx, a.y - ev.ty) < a.r, wk + ': crash news is a circle round the wreck'); look(w, ev.tx + 5, ev.ty); ck(ev.found && !lostCrashes(w).length, wk + ': seen from nearby, it is on the map'); removeEntity(w, e); sv.events = [];
+            const outer = w, cave = buildInterior(w, w.byId.door_cave1); w = cave; doAction(w, s6, { type: 'shrine', ent: { id: 'sh_x' } }); w = outer; [MW, MH] = PLANS[wk].size; const told = Object.keys(sv.marks); ck(told.length === 1 && foundOut(w, w.byId[told[0]]) && !known(w, w.byId[told[0]].tx, w.byId[told[0]].ty), wk + ': a shrine marks a wreck on the map');
+            const d = w.marks[0], p = w.player; w.fade = 0; w.dlg = null; orderAction(w, s6, { type: 'walk', x: 0, y: 0, goal: { tx: d.tx, ty: d.ty + 1 }, dark: true }); const last = p.path && p.path[p.path.length - 1]; ck(last && known(w, Math.floor(last.x / T), Math.floor(last.y / T)) && Math.hypot(last.x / T - d.tx, last.y / T - d.ty) < Math.hypot(p.x / T - d.tx, p.y / T - d.ty), wk + ': a tap into the dark walks to its edge'); }
+          // the vault: sealed until the jobs are done, opened in a scene, the turning ring, its relic; an old save that emptied the cave here
+          { const s7 = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {} }; land(s7, wk); const sv = w.sv, seal = w.byId.door_cave2, use = () => doAction(w, s7, { type: 'use', ent: seal }), run = (n, stop) => { for (let i = 0; i < n * 60 && !(stop && stop()); i++) tick(1 / 60, s7); };
+            for (let n = 0; n < 3; n++) sv.flags['x_' + wk + '_cave2_' + n] = 1; sv.gone.i_cave2_9_9 = 30; sv.inv.crystal = 5; run(2);
+            use(); ck(w.dlg && !w.scene && !sv.flags.vault_open && (known(w, seal.tx, seal.ty) || !foundOut(w, seal)), wk + ': the vault is sealed while jobs are open'); w.dlg = null;
+            for (const q of questChain(w.def)) sv.quests[q] = 2; ck(foundOut(w, seal), wk + ': with the jobs done the map marks the vault');
+            seal.pic = { left: 1, fw: 3, fh: 1, top: 152, smoke: [] }; use(); const t0 = sv.time; run(2); ck(w.scene && !w.dlg && sv.flags.vault_open === 1 && sv.time === t0, wk + ': the door opens in a scene'); press(200, 300, s7); ck(!w.scene && w.dlg && w.dlg.choices[0][0] === 'Enter', wk + ': a tap skips it');
+            w.dlg = null; use(); ck(!w.scene && w.dlg, wk + ': it stays open'); const outer = w; w.dlg.choices[0][1](); run(3, () => w !== outer && !w.fadeDir); const v = w.vault, p = w.player; ck(!!v && p.y > v.y, wk + ': the way in leads to the vault');
+            const tapRing = () => orderAction(w, s7, actionFor(w, s7, v.x, v.y - 40)), stuck = () => vaultHit(w, p.x, p.y);
+            v.turn = Math.PI; tapRing(); run(3); ck(!w.dlg && !atPlinth(w, p.x, p.y) && !hasRing(wk, s7), wk + ': the stones bar the way while the gap is elsewhere');
+            p.x = v.x; p.y = v.y + 78; v.turn = 0.3; { const a0 = Math.atan2(p.x - v.x, p.y - v.y); run(6); ck(Math.atan2(p.x - v.x, (p.y - v.y) / SY) > a0 + 0.8 && !stuck(), wk + ': stones that meet the hero carry him along, and he is not caught in them'); }
+            p.x = v.x; p.y = v.y + 140; v.turn = -0.25; tapRing(); run(4, () => w.dlg); ck(w.dlg && w.dlg.ring === wk && w.dlg.choices[0][0] === 'Take it' && atPlinth(w, p.x, p.y), wk + ': through the gap to the relic');
+            const b4 = JSON.stringify(sv.inv); w.dlg.choices[0][1](); w.dlg = null; ck(sv.flags['relic_ring_' + wk] === 1 && hasRing(wk, s7) && ringsFound(s7) === 1 && JSON.stringify(sv.inv) === b4 && sv.flags['x_' + wk + '_cave2_2'] === 1, wk + ': whoever emptied the old cave keeps the loot and still earns the ring');
+            openRing(w, s7); ck(w.dlg.choices[0][0] === 'Close', wk + ': once'); w.dlg = null; v.turn = 0; p.x = v.x; p.y = v.y + 30; orderAction(w, s7, actionFor(w, s7, w.byId.exit.x, w.byId.exit.y - 10)); run(8, () => w === outer); ck(w === outer && MW === PLANS[wk].size[0], wk + ': and out again'); }
+          // the rings' powers hold on this world whichever world they came from
+          { const with_ = (...ks) => { const o = {}; for (const k of ks) o[k] = { flags: { ['relic_ring_' + k]: 1 } }; return { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {}, overworld: o }; }, go = (...ks) => { const q = with_(...ks); land(q, wk); return q; }, rand = Math.random;
+            let q = go('mira'); const sp = Dk.crops[0], seeds = q.seedBag[sp] | 0; Math.random = () => 0.2; w.sv.crops[9] = { sp, prog: 9, wet: 0 }; doAction(w, q, { type: 'harvest', i: 9, x: 0, y: 0 }); Math.random = () => 0.3; w.sv.crops[9] = { sp, prog: 9, wet: 0 }; doAction(w, q, { type: 'harvest', i: 9, x: 0, y: 0 }); Math.random = rand; ck(q.seedBag[sp] === seeds + 1, wk + ': Seed Ring');
+            q = go('cinder'); for (const node of ['tree', 'rock', 'berry']) { const e = w.E.find(e => e.node === node); let n = 0; while (!isGone(w, e) && n < 9) { doAction(w, q, { type: 'node', ent: e }); n++; } ck(n === (node === 'berry' ? 1 : 2), wk + ': Forge Ring, ' + node); }
+            q = go('sorn'); doAction(w, q, { type: 'refill' }); ck(w.sv.can === 14, wk + ': Valve Ring'); land(q, wk); ck(w.sv.can === 14, wk + ': a full can stays full on landing');
+            q = go('vesper'); ck(w.E.filter(e => e.kind === 'relic').every(e => foundOut(w, e)) && w.E.some(e => e.kind === 'site' && !foundOut(w, e)), wk + ': Listening Ring');
+            if (wk !== 'selene') { go(); const plain = explored(w); q = go('selene'); ck(explored(w) >= plain + 20 && explored(w) < 50, wk + ': Watcher Ring (' + plain + ' to ' + explored(w) + '%)'); }
+            q = go(); ck(ringsFound(q) === 0 && canMax(q) === 8 && hitsOf('tree', q) === 3, wk + ': no ring, no power');
+            if (wk === 'selene') { q = go(...Object.keys(RINGS)); w.sv.quests = {}; for (const k of questChain(w.def)) w.sv.quests[k] = 2; w.sv.flags.vault_open = 1; const outer = w; enterInterior(w, q, w.byId.door_cave2); const run = (n, stop) => { for (let i = 0; i < n * 60 && !(stop && stop()); i++) tick(1 / 60, q); };
+              run(3, () => w !== outer && !w.fadeDir); run(5, () => GAME._vn); ck(GAME._vn && GAME._vn.id === 'warden_01' && !w.sv.flags.ending, 'six rings: the panel lights and the ending plays'); for (let i = 0; i < 40 && GAME._vn; i++) GAME.vnAdvance(); ck(!GAME._vn && w.sv.flags.ending === 1 && titled(q), 'and grants the title'); run(6); ck(!GAME._vn && w.vault.end == null, 'once');
+              const out = w.parent; w = out; [MW, MH] = PLANS[wk].size; } }
+          // orders: three at a time, paid 1.5 to 3x, filled from bag and hold; the forge and its levels; the sprinkler
+          { const q = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {} }; land(q, wk); const sv = w.sv, hall = () => { w.hush = 0; doAction(w, q, { type: 'use', ent: w.byId.hall }); return w.dlg.rows; }, O = () => sv.orders;
+            newDay(w, true); ck(!sv.orders, wk + ': no order runs out before the first visit');
+            let ok = true, short = 9, long = 0; for (let n = 0; n < 60; n++) { sv.orders = null; hall(); ok = ok && O().length === 3 && O().every(o => { const x = o.pay / (o.n * GD(o.k).sell); short = Math.min(short, o.until - sv.day); long = Math.max(long, o.until - sv.day); return x >= 1.5 && x <= 3; }) && SEEDS[O()[0].k].home === wk && SEEDS[O()[1].k].home !== wk && canMake({ inv: { [Dk.crops[0]]: 9, [Dk.crops[1]]: 9, [Dk.crops[2]]: 9, berry: 9 } }, RECIPES.find(r => r.id === O()[2].k)); }
+            ck(ok && short >= 3 && long <= 8, wk + ': three orders, one of them for another world, 1.5 to 3x, ' + short + ' to ' + long + ' days');
+            const [home, haul] = O(), row = o => w.dlg.rows.find(r => r.order === o); sv.inv[home.k] = home.n - 1; hall(); shopTap(w, q, row(home)); ck(O().includes(home) && q.credits === 0 && sv.inv[home.k] === home.n - 1, wk + ': one short delivers nothing');
+            q.planetCargo[haul.k] = haul.n + 2; hall(); shopTap(w, q, row(haul)); ck(q.credits === haul.pay && q.planetCargo[haul.k] === 2 && O().length === 3 && !O().includes(haul) && O()[1].k !== haul.k, wk + ': an order is filled from the ship\'s hold and a new one comes');
+            sv.inv[O()[1].k] = 99; hall(); shopTap(w, q, w.dlg.rows[1]); const c1 = q.credits, k1 = O()[1].k; sv.inv[k1] = 99; shopTap(w, q, w.dlg.rows[1]); ck(q.credits === c1 && sv.inv[k1] === 99, wk + ': a double tap delivers once');
+            q.planetCargo[home.k] = 5; hall(); shopTap(w, q, row(home)); ck(q.credits === c1 + home.pay && !sv.inv[home.k] && q.planetCargo[home.k] === 4, wk + ': the bag goes first, the hold makes up the rest');
+            const left = O().slice(), c2 = q.credits, last = Math.max(...left.map(o => o.until)); while (sv.day < last) { newDay(w, true); ck(left.every(o => O().includes(o) === (o.until >= sv.day)) && O().length === 3, wk + ': orders last to their day'); } newDay(w, true); ck(q.credits === c2 && !left.some(o => O().includes(o)), wk + ': a missed order costs nothing');
+            // the forge
+            const pt = [Math.floor(w.player.x / T), Math.floor(w.player.y / T)], way = findPath(w, ...pt, w.byId.h6.tx, w.byId.h6.ty + 1), end = way[way.length - 1]; ck(Math.hypot(end.x / T - w.byId.h6.tx - 0.5, end.y / T - w.byId.h6.ty - 1.5) < 0.5, wk + ': the forge door can be walked to');
+            const forge = (id) => { w.hush = 0; doAction(w, q, { type: 'use', ent: w.byId.h6 }); shopTap(w, q, w.dlg.rows.find(r => r.id === id)); }; sv.inv.ore = 5; sv.inv.crystal = 99; q.credits = 9999; q.planetCargo = {}; forge('hoe'); ck(q.tools.hoe === 1 && sv.inv.ore === 5, wk + ': no upgrade without the ore');
+            q.planetCargo.ore = 95; forge('sprinkler'); ck(!sv.inv.sprinkler, wk + ': the sprinkler comes after the level 3 can'); for (const id of TOOL_IDS) { forge(id); ck(q.tools[id] === 2, wk + ': ' + id + ' level 2'); if (id === 'hoe') { ck(!sv.inv.ore && q.planetCargo.ore === 94 && sv.inv.crystal === 97 && q.credits === 9849, wk + ': paid from bag and hold'); shopTap(w, q, w.dlg.rows[0]); ck(q.tools.hoe === 2, wk + ': a double tap buys one level'); } forge(id); ck(q.tools[id] === 3, wk + ': ' + id + ' level 3'); } forge('sprinkler'); ck(sv.inv.sprinkler === 1 && sv.can === 20, wk + ': sprinkler bought, the can comes full'); w.dlg = null;
+            ck(['tree', 'rock', 'ore', 'crystal', 'rubble', 'berry'].map(n => [1, 2, 3].map(l => hitsOf(n, q, l)).join('')).join() === '321,321,432,321,211,111', wk + ': axe and pick need fewer hits');
+            { const e = w.E.find(e => e.node === 'rock'), rand = Math.random; Math.random = () => 0; sv.inv.stone = 0; sv.hits[e.id] = 3; doAction(w, q, { type: 'node', ent: e }); ck(isGone(w, e) && sv.inv.stone === 2, wk + ': level 3 splits a rock at one blow, even one begun before'); delete sv.gone[e.id]; q.overworld.cinder = Object.assign(q.overworld.cinder || {}, { flags: Object.assign((q.overworld.cinder || {}).flags || {}, { relic_ring_cinder: 1 }) }); ck(hitsOf('rock', q, 2) === 1 && hitsOf('ore', q, 1) === 4, wk + ': the Forge Ring saves a hit on top of the level'); doAction(w, q, { type: 'node', ent: e }); ck(sv.inv.stone === 5, wk + ': or gives one more stone'); Math.random = rand; }
+            // sprinkler: a dry field of nine, one night
+            const [fx, fy] = w.farm, mid = idx(fx + 4, fy + 4); tool = 'hoe'; w.player.x = (fx + 4.5) * T; w.player.y = (fy + 5.6) * T; let a = actionFor(w, q, (fx + 4.5) * T, (fy + 4.5) * T); doAction(w, q, a); const nine = [mid, ...around(mid, MW)]; ck(a.type === 'till' && nine.every(i => w.ground[i] === G.SOIL && sv.tilled.filter(j => j === i).length === 1), wk + ': the level 3 hoe digs 3x3');
+            tool = 'hand'; a = actionFor(w, q, a.x, a.y); ck(a.type === 'sprinkler', wk + ': with a sprinkler in the bag, the Hand sets it on an empty bed'); doAction(w, q, a); w.dlg.choices[0][1](); w.dlg = null; ck(sv.sprinklers[mid] && !sv.inv.sprinkler && !takes(w, mid, 'plant'), wk + ': and it takes up that bed');
+            for (const i of around(mid, MW)) sv.crops[i] = { sp: Dk.crops[0], prog: 0, wet: 0 }; sv.weather = 'clear'; const W0 = w.def.weather; w.def.weather = Object.assign({}, W0, { p: 0 }); newDay(w, true); const wet = around(mid, MW).filter(i => sv.crops[i].wet).length; newDay(w, true); ck(wet === 8 && around(mid, MW).every(i => sv.crops[i].prog === 1.5 && sv.crops[i].wet), wk + ': it waters eight beds every morning'); w.def.weather = W0;
+            const kept = JSON.parse(JSON.stringify(q)); land(kept, wk); ck(w.sv.sprinklers[mid] && kept.tools.axe === 3, wk + ': tools and sprinklers are saved'); doAction(w, kept, actionFor(w, kept, a.x, a.y)); w.dlg.choices[0][1](); w.dlg = null; ck(!w.sv.sprinklers[mid] && w.sv.inv.sprinkler === 1, wk + ': and it can be taken up again'); tool = 'hand'; }
+          land({ onPlanet: false, credits: 50, seedBag: {}, planetCargo: {} }, wk);
+          { const n = w.npcs[0], p = w.player, a0 = [p.x, p.y, w.dlg]; p.x = n.x - 40; p.y = n.y - 30; n.path = [{ x: n.x + 200, y: n.y }]; n.talkT = 0;   // a long talk: stays put, faces the hero, then walks where it looks
+            openDialog(w, { name: n.name, npc: n, text: 'x' }); for (let k = 0; k < 400; k++) tickNPC(n, 1 / 60); ck(talksTo(n) && !n.path && Math.abs(n.heading - Math.atan2(-30, -40)) < 1e-6, wk + ': stays and faces the hero for the whole talk');
+            w.dlg = null; n.talkT = 0; n.path = [{ x: n.x, y: n.y + 60 }]; tickNPC(n, 1 / 60); ck(!talksTo(n) && Math.abs(n.heading - Math.PI / 2) < 1e-6, wk + ': looks where it walks'); n.path = null; [p.x, p.y, w.dlg] = a0; }
+          ck(new Set(w.npcs.map(n => n.look)).size === 9 && w.npcs.find(n => n.def.kid).look.build === 'kid' && w.npcs[5].look.id.indexOf('elder') > 0, wk + ': nine looks, the child is a child and the elder an elder');
           ck(Dk.folk.length === 9 && new Set(Dk.folk.map(f => f.id)).size === 9, wk + ': nine unique folk');
           ck(qids.length === 4 && qids.every(q => { const Qd = Dk.quests[q]; return Dk.folk.some(f => f.id === Qd.giver && f.quest === q) && Object.keys(Qd.need).every(k => GD(k) && (!SEEDS[k] || SEEDS[k].home === wk)) && (!Qd.after || Dk.quests[Qd.after]) && Qd.intro.length && Qd.remind.length && Qd.done.length; }), wk + ': quest line valid');
           ck(qids.filter(q => !Dk.quests[q].after).length === 1, wk + ': one chain root');
-          ck(w.npcs.every(n => n.key === 'folk_' + Dk.set + '_' + 'abcdefghi'[n.def.slot]), wk + ': folk keyed to its set');
+          ck(w.npcs.every(n => n.key === 'folk_' + Dk.set + '_' + folkArt(Dk.set, n.def.slot) && n.look && n.look.set === Dk.set && n.key.endsWith(n.look.slot)), wk + ': folk keyed to its set, sprite and look alike');
           if (WORLD_DEFS[wk].liquid === 'lava') { const wt = []; for (let i = 0; i < w.ground.length; i++) if (w.ground[i] === G.WATER) { wt.push(i); break; } if (wt.length) { const a3 = actionFor(w, s3, (wt[0] % MW + 0.5) * T, ((wt[0] / MW | 0) + 0.5) * T); ck(a3.type !== 'refill', wk + ': lava does not refill'); } }
         }
       } catch (e) { fails.push('FAIL: exception ' + (e && e.stack || e)); }

@@ -24,14 +24,14 @@
   .two .row { flex: 1; grid-template-columns: 1fr 1fr; }
   .tag { max-width: 340px; }
   .worlds { grid-template-columns: repeat(3, 1fr); }
-  @media (min-width: 760px), (max-height: 520px) { .dock { grid-template-columns: auto auto; justify-content: center; } .worlds { grid-template-columns: repeat(6, 74px); width: auto; } .two { width: 330px; } }
+  @media (min-width: 860px), (max-height: 520px) { .dock { grid-template-columns: auto auto; justify-content: center; } .worlds { grid-template-columns: repeat(6, 74px); width: auto; } .two { width: 330px; } }
 </style>
 </head>
 <body>
 <canvas id="view" aria-label="A world with four landmarks. Drag to steer the hero."></canvas>
 <div class="top"><div class="tag"><b id="name">Loading</b><span id="stat">Drag to walk, or use WASD</span></div></div>
 <div class="dock">
-  <div class="two"><div class="row" role="group" aria-label="Time"><button id="bDay">Day</button><button id="bNight">Night</button></div><div class="row" style="grid-template-columns:auto auto"><button id="bNext" style="white-space:nowrap">Next landmark</button><button id="bVault">Vault</button></div></div>
+  <div class="two"><div class="row" role="group" aria-label="Time"><button id="bDay">Day</button><button id="bNight">Night</button></div><div class="row" style="grid-template-columns:auto auto auto"><button id="bNext" style="white-space:nowrap">Next</button><button id="bDoor">Door</button><button id="bVault">Vault</button></div></div>
   <div class="row worlds" id="worlds" role="group" aria-label="World"></div>
 </div>
 <script>/*THREE*/</script>
@@ -48,14 +48,17 @@ const ART = /*ART*/{};
   const TINT = { mira: '20,26,80,.6', cinder: '40,16,10,.55', sorn: '30,20,60,.55', dusk: '10,10,40,.6', vesper: '20,26,80,.6', selene: '10,12,30,.6' }, EDGE = { mira: '#6aa84c', cinder: '#33333d', sorn: '#efcd8a', dusk: '#dadcea', vesper: '#5b8148', selene: '#c3ccc7' };   // night colours as in the game
 
   // One field for every world: four landmarks round a crossroads. Spots are [anchor tile x, row of the front edge].
-  const W = 34, H = 28, SPOT = [[8, 10], [25, 10], [8, 24], [25, 24]], PATH = [[16, 6, 2, 21], [7.6, 11, 18.8, 2], [7.6, 25, 18.8, 1.8], [7.6, 10, 1.8, 2.4], [24.6, 10, 1.8, 2.4], [7.6, 24, 1.8, 2.4], [24.6, 24, 1.8, 2.4]];
+  const W = 34, H = 28, SPOT = [[8, 10], [25, 10], [8, 24], [25, 24]], GATE = [16, 5], PATH = [[15.5, 5, 2, 22], [7.6, 11, 18.8, 2], [7.6, 25, 18.8, 1.8], [7.6, 10, 1.8, 2.4], [24.6, 10, 1.8, 2.4], [7.6, 24, 1.8, 2.4], [24.6, 24, 1.8, 2.4]];
   const hero = { c: CharRig.create(CharRig.LOOKS.hero, { height: 68, seed: 7 }), x: 0, y: 0 }; let world = null, marks = [], pics = [], props = [], night = q.has('night'), dark = night ? 1 : 0, cam = null, stick = null, near = '', puffs = [], clock = 0, now = 0, at = 0, pat = {};
   const shadow = g.createRadialGradient(0, 0, 0.1, 0, 0, 1); shadow.addColorStop(0, 'rgba(14,16,20,.45)'); shadow.addColorStop(0.55, 'rgba(14,16,20,.27)'); shadow.addColorStop(1, 'rgba(14,16,20,0)');
   function pattern(key) { if (pat[key]) return pat[key]; const im = img[key], S = 3, c = document.createElement('canvas'); c.width = 2 * T * S; c.height = T * S; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); const p = g.createPattern(c, 'repeat'); p.setTransform(new DOMMatrix().scale(1 / S)); return pat[key] = p; }
 
   const cell = (i, x, y) => { const d = marks[i], cx = Math.floor(x / T) - (SPOT[i][0] - d.left), cy = Math.floor(y / T) - (SPOT[i][1] - d.fh); return cx >= 0 && cx < d.fw && cy >= 0 && cy < d.fh ? cx : -1; };
-  const blocked = (x, y) => { for (let i = 0; i < 4; i++) { const c = cell(i, x, y); if (c >= 0 && !(marks[i].open || []).includes(c)) return true; } return false; };
+  const atGate = (x, y) => x > (GATE[0] - 1) * T && x < (GATE[0] + 2) * T && y > (GATE[1] - 1) * T && y < GATE[1] * T, blocked = (x, y) => { if (atGate(x, y)) return !(opened >= LandmarkRig.DOOR.seconds && Math.abs(x - gx) < 34); for (let i = 0; i < 4; i++) { const c = cell(i, x, y); if (c >= 0 && !(marks[i].open || []).includes(c)) return true; } return false; };
 
+  // The way in: walk up to it, tap to open it, tap again to skip; then walk in.
+  const gx = (GATE[0] + 0.5) * T, gy = GATE[1] * T; let gate = null, todo = null, opened = 0, opening = false;
+  const tapGate = () => { if (vault || near !== 'gate') return; if (opening) { opened = LandmarkRig.DOOR.seconds; opening = false; } else if (!opened) opening = true; else enter(); };
   // The mock vault: its middle is at O; the ring turns, and carries along whoever stands in its way.
   const O = { x: 300, y: 460 }, ROOM = LandmarkRig.ROOM, SY = Math.sin(27 * Math.PI / 180); let vault = false, turn = 0, jobs = [], hall = null, held = 0;
   const inVault = (x, y) => Math.abs(x - O.x) > ROOM.fw * T / 2 - 22 || y < O.y - ROOM.fh * T / 2 + (world === 'selene' ? 48 : 16) || y > O.y + ROOM.fh * T / 2 - 20 || LandmarkRig.ringHit(turn, x - O.x, y - O.y) || Math.hypot(x - O.x, (y - O.y) / SY) < 40 || [-1, 1].some(a => [-127, 170].some(b => Math.hypot(x - O.x - a * 235, (y - O.y - b) * 1.5) < 24));
@@ -72,27 +75,27 @@ const ART = /*ART*/{};
   const solid = (x, y) => vault ? inVault(x, y) :  x < 24 || y < 5 * T || x > W * T - 24 || y > H * T - 16 || blocked(x - 9, y) || blocked(x + 9, y) || props.some(p => Math.hypot(x - p.x, (y - p.y + 4) * 1.5) < 22);
   function move(e, a, v, dt) { const nx = e.x + Math.cos(a) * v * dt, ny = e.y + Math.sin(a) * v * dt, x0 = e.x, y0 = e.y; if (!solid(nx, e.y)) e.x = nx; if (!solid(e.x, ny)) e.y = ny; e.c.advance(dt, e.x - x0, e.y - y0); }
   const keys = {}, KEY = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
-  addEventListener('keydown', e => { if (KEY[e.code]) { keys[e.code] = 1; e.preventDefault(); } }); addEventListener('keyup', e => delete keys[e.code]); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
+  addEventListener('keydown', e => { if (e.code === 'KeyE' || e.code === 'Space') { tapGate(); e.preventDefault(); } if (KEY[e.code]) { keys[e.code] = 1; e.preventDefault(); } }); addEventListener('keyup', e => delete keys[e.code]); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
   cv.addEventListener('pointerdown', e => { if (stick) return; stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
   cv.addEventListener('pointermove', e => { if (stick && e.pointerId === stick.id) { stick.x = e.clientX; stick.y = e.clientY; const dx = stick.x - stick.x0, dy = stick.y - stick.y0, d = Math.hypot(dx, dy); if (d > 70) { stick.x0 = stick.x - dx / d * 70; stick.y0 = stick.y - dy / d * 70; } } });
-  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(n, e => { if (stick && e.pointerId === stick.id) stick = null; });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(n, e => { if (stick && e.pointerId === stick.id) { if (n === 'pointerup' && Math.hypot(e.clientX - stick.x0, e.clientY - stick.y0) < 9) tapGate(); stick = null; } });
   function steer() { if (stick) { const dx = stick.x - stick.x0, dy = stick.y - stick.y0, d = Math.hypot(dx, dy); return d < 9 ? null : [Math.atan2(dy, dx), d < 38 ? 34 + (d - 9) * 1.6 : 150]; } let x = 0, y = 0; for (const k in keys) { x += KEY[k][0]; y += KEY[k][1]; } return x || y ? [Math.atan2(y, x), 150] : null; }
 
   // ── choosing ──
   const anchor = i => [(SPOT[i][0] + 0.5) * T, SPOT[i][1] * T], wb = {}; for (const w in NAMES) { const b = wb[w] = document.createElement('button'); b.textContent = NAMES[w]; b.onclick = () => { const v = vault; go(w); if (v) enter(); }; $('worlds').append(b); }
   function visit(i) { vault = false; jobs = []; $('bVault').classList.remove('on'); at = i; const [x, y] = anchor(i); hero.x = x + 30; hero.y = y + 62; hero.c.setHeading(1.2, true); cam = null; near = ''; }
   function go(w, i = 0) {
-    world = w; for (const k in wb) wb[k].classList.toggle('on', k === w); BldgRig.forget(); marks = LandmarkRig.of(w); pics = marks.map(() => null); puffs = []; props = []; let s = 5; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    world = w; gate = todo = null; opened = 0; opening = false; for (const k in wb) wb[k].classList.toggle('on', k === w); BldgRig.forget(); marks = LandmarkRig.of(w); pics = marks.map(() => null); puffs = []; props = []; let s = 5; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
     for (let n = 0; n < 400 && props.length < 34; n++) { const x = 1 + rnd() * (W - 2), y = 6 + rnd() * (H - 7), k = Math.floor(rnd() * 3); if (PATH.some(([a, b, c, d]) => x > a - 1 && x < a + c + 1 && y > b - 0.3 && y < b + d + 1.2) || SPOT.some(([a, b], j) => x > a - marks[j].left - 1.6 && x < a - marks[j].left + marks[j].fw + 1.6 && y > b - marks[j].fh - 0.5 && y < b + 3.4) || props.some(p => Math.hypot(p.x / T - x, p.y / T - y) < 2.2)) continue; props.push({ im: img[w + '/node' + k], x: x * T, y: y * T, h: k === 2 ? 46 : 120 + rnd() * 34 }); }
     visit(i);
   }
   const time = v => { night = v; $('bNight').classList.toggle('on', v); $('bDay').classList.toggle('on', !v); };
-  $('bDay').onclick = () => time(false); $('bNight').onclick = () => time(true); $('bNext').onclick = () => visit(vault ? at : (at + 1) % 4); $('bVault').onclick = () => vault ? visit(at) : enter();
+  $('bDay').onclick = () => time(false); $('bNight').onclick = () => time(true); $('bNext').onclick = () => visit(vault ? at : (at + 1) % 4); $('bDoor').onclick = () => { opened = 0; opening = false; visit(at); hero.x = gx; hero.y = gy + 46; hero.c.setHeading(-1.57, true); }; $('bVault').onclick = () => vault ? visit(at) : enter();
 
   function step(dt) {
-    now += dt; const s = steer(); if (s) { hero.c.setHeading(s[0]); move(hero, s[0], s[1], dt); } else hero.c.advance(dt, 0, 0); dark += (night - dark) * Math.min(1, dt * 5); clock -= dt; if (vault) return stepVault(dt);
+    now += dt; const s = steer(); if (s) { hero.c.setHeading(s[0]); move(hero, s[0], s[1], dt); } else hero.c.advance(dt, 0, 0); dark += (night - dark) * Math.min(1, dt * 5); clock -= dt; if (vault) return stepVault(dt); if (opening) { opened += dt; if (opened >= LandmarkRig.DOOR.seconds) opening = false; } if (opened && !opening && atGate(hero.x, hero.y - 8)) return enter();
     if (clock < 0) { clock = 0.4; pics.forEach((p, i) => { if (p) for (const v of p.smoke) puffs.push({ x: anchor(i)[0] + v.x, y: anchor(i)[1] + v.y, t: 0, k: Math.random() }); }); } for (const p of puffs) p.t += dt / 2.6; puffs = puffs.filter(p => p.t < 1);
-    let best = 230, i = -1; marks.forEach((d, j) => { const [x, y] = anchor(j), l = Math.hypot(hero.x - x, hero.y - y); if (l < best) { best = l; i = j; } }); const name = i < 0 ? NAMES[world] : marks[i].name; if (name !== near) { near = name; if (i >= 0) at = i; $('name').textContent = i < 0 ? name : marks[i].region; $('stat').textContent = i < 0 ? 'Drag to walk, or use WASD' : (marks[i].name === marks[i].region ? '' : marks[i].name + '. ') + marks[i].about; }
+    let best = 230, i = -1; marks.forEach((d, j) => { const [x, y] = anchor(j), l = Math.hypot(hero.x - x, hero.y - y); if (l < best) { best = l; i = j; } }); if (Math.hypot(hero.x - gx, hero.y - gy) < 110) { const k = opening ? 'Tap to skip' : opened ? 'Walk in, or tap' : 'Tap to open it, or press E'; near = 'gate'; $('name').textContent = opened && !opening ? 'The way in' : 'Sealed vault'; if ($('stat').textContent !== k) $('stat').textContent = k; return; } const name = i < 0 ? NAMES[world] : marks[i].name; if (name !== near) { near = name; if (i >= 0) at = i; $('name').textContent = i < 0 ? name : marks[i].region; $('stat').textContent = i < 0 ? 'Drag to walk, or use WASD' : (marks[i].name === marks[i].region ? '' : marks[i].name + '. ') + marks[i].about; }
   }
 
   function draw() {
@@ -101,12 +104,13 @@ const ART = /*ART*/{};
     const half = vw / 2 / zoom, wide = vault ? 2 * O.x : W * T, cx = wide > half * 2 ? Math.max(half, Math.min(wide - half, cam.x)) : wide / 2, ox = Math.round(cw / 2 - cx * z), oy = Math.round(room * 0.78 * dpr - ((vault ? O.y + 100 + (cam.y - O.y) * 0.3 : cam.y) - 20) * z), set = c => { c.setTransform(z, 0, 0, z, ox, oy); c.imageSmoothingQuality = 'high'; };
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = vault ? '#08080d' : EDGE[world]; g.fillRect(0, 0, cw, ch); set(g); if (vault && !hall) return z; if (!vault) { g.fillStyle = pattern(world + '/ground'); g.fillRect(-ox / z, -oy / z, cw / z, ch / z);
     const road = new Path2D(); for (const [x, y, w, h] of PATH) road.roundRect(x * T, y * T, w * T, h * T, 16); g.strokeStyle = 'rgba(0,0,0,.16)'; g.lineWidth = 4; g.stroke(road); g.fillStyle = pattern(world + '/path'); g.fill(road); }
-    const ok = CharRig.render([hero.c], z), list = [hero], lit = vault || dark > 0.02, lamp = vault ? 1 : dark; if (vault) drawVault(list); else list.push(...props, ...marks.map((d, i) => ({ i, x: anchor(i)[0], y: anchor(i)[1] }))); list.sort((a, b) => (a.sort || a.y) - (b.sort || b.y)); if (lit) { lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, cw, ch); set(lg); }
+    const ok = CharRig.render([hero.c], z), list = [hero], lit = vault || dark > 0.02, lamp = vault ? 1 : dark; if (vault) drawVault(list); else list.push({ gate: 1, x: gx, y: gy }, ...props, ...marks.map((d, i) => ({ i, x: anchor(i)[0], y: anchor(i)[1] }))); list.sort((a, b) => (a.sort || a.y) - (b.sort || b.y)); if (lit) { lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, cw, ch); set(lg); }
     const blob = (x, y, rx, ry) => { g.save(); g.translate(x, y); g.scale(rx, ry); g.fillStyle = shadow; g.fillRect(-1, -1, 2, 2); g.restore(); };
     for (const e of list) {                                            // glows are gathered on a second canvas; whatever stands in front rubs them out
       if (e.c) { blob(e.x + 2, e.y - 1, 20, 9); if (!(ok && e.c.draw(g, e.x, e.y))) g.drawImage(img.hero, e.x - 20, e.y - 68, 40, 68); if (lit) { lg.globalCompositeOperation = 'destination-out'; e.c.draw(lg, e.x, e.y); } }
       else if (e.im) { const w = e.h * e.im.naturalWidth / e.im.naturalHeight; blob(e.x, e.y - 4, w * 0.5, Math.min(16, w * 0.17)); g.drawImage(e.im, e.x - w / 2, e.y - e.h, w, e.h); if (lit) { lg.globalCompositeOperation = 'destination-out'; lg.drawImage(e.im, e.x - w / 2, e.y - e.h, w, e.h); } }
-      else if (e.p || pics[e.i]) { const p = e.p || pics[e.i]; p.draw(g, e.x, e.y, now); if (lit) { lg.globalCompositeOperation = 'destination-out'; p.draw(lg, e.x, e.y, now); lg.globalCompositeOperation = 'lighter'; p.drawGlow(lg, e.x, e.y, now); } }
+      else if (e.p || pics[e.i] || (e.gate && gate)) { const p = e.p || (e.gate ? gate : pics[e.i]), t = e.gate ? opened : now; p.draw(g, e.x, e.y, t); if (lit) { lg.globalCompositeOperation = 'destination-out'; p.draw(lg, e.x, e.y, t); lg.globalCompositeOperation = 'lighter'; p.drawGlow(lg, e.x, e.y, t); } }
+      else if (e.gate) blob(e.x, e.y - 24, 72, 24);
       else { const d = marks[e.i]; blob(e.x + (d.fw / 2 - d.left - 0.5) * T, e.y - d.fh * T / 2, d.fw * T / 2, d.fh * T / 2); }
     }
     for (const p of puffs) { g.globalAlpha = 0.3 * Math.sin(Math.PI * Math.min(1, p.t * 1.1 + 0.08)); g.fillStyle = '#8a7f7c'; g.beginPath(); g.arc(p.x + p.t * 14 + Math.sin(p.t * 5 + p.k * 6) * 4, p.y - p.t * 46, 5 + p.t * 12, 0, 7); g.fill(); } g.globalAlpha = 1;
@@ -119,12 +123,13 @@ const ART = /*ART*/{};
   // ── run: one new picture per frame ──
   let last = 0, scale = 0;
   function frame(t) {
-    const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t; step(dt); const z = draw(); if (Math.abs(z - scale) > 0.01) { scale = z; BldgRig.forget(); pics = pics.map(() => null); if (vault) enter(); }
-    const i = pics.indexOf(null); if (jobs.length && BldgRig.available()) { jobs.shift()(); last = performance.now(); } else if (i >= 0 && BldgRig.available()) { pics[i] = LandmarkRig.picture(marks[i].id, scale); last = performance.now(); if (pics.indexOf(null) < 0) BldgRig.release(); }
+    const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t; step(dt); const z = draw(); if (Math.abs(z - scale) > 0.01) { scale = z; BldgRig.forget(); pics = pics.map(() => null); gate = todo = null; if (vault) enter(); }
+    const i = pics.indexOf(null); if (jobs.length && BldgRig.available()) { jobs.shift()(); last = performance.now(); } else if (i >= 0 && BldgRig.available()) { pics[i] = LandmarkRig.picture(marks[i].id, scale); last = performance.now(); }
+    else if (!vault && !gate && BldgRig.available()) { todo = todo || LandmarkRig.doorParts(world); if (todo.length) LandmarkRig.picture(todo.shift(), scale); else { gate = LandmarkRig.door(world, scale); BldgRig.release(); } last = performance.now(); }
     requestAnimationFrame(frame);
   }
-  window.DEMO = { hero, go, visit, time, get pics() { return pics; }, enter, get hall() { return hall; }, get turn() { return turn; } };
-  Promise.all(Object.values(img).map(i => i.decode().catch(() => 0))).then(() => { time(night); go(NAMES[q.get('world')] ? q.get('world') : 'mira', (q.get('at') | 0) % 4); if (q.has('vault')) enter(); requestAnimationFrame(frame); });
+  window.DEMO = { hero, go, visit, time, get pics() { return pics; }, enter, get hall() { return hall; }, get gate() { return gate; }, get opened() { return opened; }, get turn() { return turn; } };
+  Promise.all(Object.values(img).map(i => i.decode().catch(() => 0))).then(() => { time(night); go(NAMES[q.get('world')] ? q.get('world') : 'mira', (q.get('at') | 0) % 4); if (q.has('door')) { $('bDoor').onclick(); opened = +q.get('door') || 0; } if (q.has('vault')) enter(); requestAnimationFrame(frame); });
 })();
 </script>
 </body>

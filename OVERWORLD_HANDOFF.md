@@ -30,7 +30,7 @@ Land → walk (tap-to-path with BFS, drag-joystick, WASD) → contextual taps, w
 hand deciding what a bed gets: Hoe digs, Seeds plants the selected native seed, Can waters (refills at wells /
 water, not lava or coolant), Hand only harvests; chop/mine/pick nodes (multi-hit, regrow after N days); talk (friendship
 points, gifts, chained quests with locks); trade (Buy and Sell tabs, native seeds, 2× for foreign
-crops/meals straight from the ship's hold, trader ♥ discounts, bigger can); craft at the single bench by the farmhouse
+crops/meals straight from the ship's hold, trader ♥ discounts); orders at the Town Hall; tool levels and the sprinkler at the forge; craft at the single bench by the farmhouse
 (planks/bricks/jam/fertilizer + a stew and a preserve per world; meals = day speed buff;
 fertilizer auto-applies on the next planting); sleep in the farmhouse (new day, autosave);
 journal (tap the credits pill: quests / friends / stats); tap the ship to load its hold and launch (autosave,
@@ -61,7 +61,7 @@ surface memory freed).
 - `SEEDS` (18 crops, `home`), `GOODS` (wood/stone/berry + crafted goods), `RECIPES`,
   `LIKES` (gift taste per slot), `SLOTS`.
 - Save: `s.overworld[key]` = {v, day, time, tilled[], crops{idx:{sp,prog,wet}}, gone{},
-  hits{}, quests{}, inv{}, can, canMax, weather, friend{}, talked{}, gifted{}, stats{},
+  hits{}, quests{}, inv{}, can, weather, sprinklers{}, orders[], friend{}, talked{}, gifted{}, stats{},
   chat{}, flags{}, events[], plots{}, mw, mh, ox, oy}. `ensureSave` MIGRATES (fills/coerces), never wipes. Whitelisted in
   `save.js`. Node ids are `n_<tx>_<ty>` so layout edits don't orphan felled nodes.
 
@@ -69,8 +69,15 @@ surface memory freed).
   stays on its world. Only `sellable` goods count (`holdUsed`); keys left by the old engine are kept and ignored,
   and a hold that an old save overfilled just takes nothing more. `openShip` / `stow` move goods, `openShop`
   sells from hold and bag.
-- **List dialogs** (`dlg.shop`: Guild, ship, bench) are drawn by `drawList`: rows carry their buttons in `acts`
-  [mode, label, width, colour], `shopTap(world, s, row, mode)` does them. The list scrolls by finger, so inside it a
+- **Yields**: `SEEDS[k].n` a bed, +1 for full care (`crop.dry` is set when a growing bed goes a night unwatered), `LUCK` for one more.
+  selfTest "income" keeps every cared-for crop above raw stone, tap for tap, at equal tool levels: rerun it before touching a price, a yield or `hits`.
+- **Orders** (`fillOrders`, `sv.orders`, absent until the hall is first opened): one each of `crop`, `haul` (another world's crop) and `cook`;
+  `until` is the last day. Orders and the forge spend from the bag first, then the hold (`stock`, `spend`). `world.hush` blocks a double tap after a deal.
+- **Tool levels**: `s.tools` {hoe, can, axe, pick}, 1 to 3, shared by all worlds and saved; `ensureTools` turns an old `sv.canMax` 14 into can level 2.
+  `hitsOf` (axe, pick, Forge Ring) and `canMax(s)` (can, Valve Ring) are the only readers. `swingBeds` is what one swing of hoe or can works.
+- **Sprinkler**: `sv.sprinklers{tile:1}`, bagged as good `sprinkler`; waters `around` it in `newDay`. `drawSprinkler` and the forge rows are placeholders, see `TODO(WR-7)`.
+- **List dialogs** (`dlg.shop`: Guild, ship, bench, hall, forge) are drawn by `drawList`: rows carry their buttons in `acts`
+  [mode, label, width, colour], `shopTap(world, s, row, mode)` does them; `dlg.open(tab)` switches tabs. The list scrolls by finger, so inside it a
   press acts on release; resting on Load or Unload repeats. A sold-out row stays until the panel closes.
 
 ## Art pipeline (`sprites/pipeline.py`, xAI image API, token in ~/.grok/auth.json)
@@ -160,6 +167,33 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
   as the fallback while textures decode. Chunks bake this world's ground under every tile, then
   one `outline()` stroke per family, so road edges are continuous.
 
+## Map discovery and landmarks
+
+- **Dark map**: `openMap` / `see` / `look` ("discovery"). Land is seen in 4x4-tile cells, `SIGHT` 9 tiles round the hero:
+  `world.seen` while landed, `sv.seen` (hex string) in the save. No `sv.seen` = a save from before: settlement, owned
+  land and the ground round everything in `gone`, `hits` and `flags` is opened, and its live crashes stay marked. `EXPLORE` pays at 50% and 100%, once (`flags.map_<pct>`).
+- `foundOut(world, e)` decides whether a map shows a place: seen, told of by a shrine (`sv.marks[id]`), or the freighter
+  while its job is on. A crash is a circle (`searchArea`) until the hero is near (`ev.found`). A map tap into the dark
+  (`dark: true`) walks to the edge of the known land (`findPath`'s `only`).
+- **Landmarks** (`world.marks`, kind `landmark`, ids `lm_<model>`): four a world from `landmark_rig.js`, one near each
+  trail's end with a path on to it, placed last with their own `mulberry` on ground nobody uses. `flags[id]`: 1 reached, 2 searched.
+  selfTest `PLACED` is a fingerprint of everything else on each map; if it changes, saved worlds have moved.
+- Loot: wrecks roll once more per 30 tiles from the farm (`lootFor`); a landmark pays once and best (`landmarkLoot`).
+- The freighter has its own tiles (`INTERIORS.wreck.tex`, `sprites/interior/`), flat floor lights and a lighter dark (`dark`).
+
+## Warden vaults and the six rings
+
+- `door_cave2` (kind `vault`, `sealed`) is the Warden door from `landmark_rig.js`; the cave mouth sprite is its fallback.
+  `sealReady` = every quest in `questChain` done; then the map marks it. First use plays `world.scene` (4 s, a tap skips)
+  and sets `flags.vault_open`. Its place comes from the old cave's random draws: do not touch them.
+- Inside: `buildVault`, the same hall on every world. `world.vault` holds the ring's `turn`; `vaultHit` is its collision,
+  `tickVault` turns it and carries the hero, `vaultPieces` feeds the sorted draw list. The camera is nearly fixed, no minimap.
+- Pictures: `buildPics(world, jobs)` drops the last place's pictures and builds the next behind the fade, one a tick.
+- `RINGS`: flag `relic_ring_<world>` in that world's save; `hasRing(k, s)` reads it from any world. Effects sit where they
+  act: harvest, `hitsOf`, `canMax`, `drawDarkness`, `foundOut`, `openMap`. At axe or pick level 3 the Forge Ring has no hit left to save and gives one more instead (`bonusOf`).
+- All six and the hero in Selene's vault: the panel lights (`vault.end`), story `warden_01` to `_03` in `visual_novel.js`, then
+  `overworld.selene.flags.ending` (`titled`). `openMap` needs `world.state`, so `land` calls it, not `buildWorld`.
+
 ## Town arc (farms → standing → mayor)
 
 - `definePlots` keeps ONE cheap starter plot beside the farm; growth after that is the
@@ -223,10 +257,10 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
   the Hand back. `takes(world, i, job)` is the one rule for what a bed accepts, `bedJob` the order. A drag that
   starts on soil with a tool out (or on a ripe bed with the Hand) is a stroke: `crossBeds` queues beds into `p.queue`,
   `nextBed` walks and works them through the usual `startWork`, checking each again so nothing is wasted. Everywhere
-  else a drag steers. A second stroke joins the queue; a tap, steering, a dialog or a new day drops it. The camera
+  else a drag steers. At level 2 and 3 a stroke's `a.dir` makes hoe and can reach ahead, and at level 3 beds either side count (`wanted`). A second stroke joins the queue; a tap, steering, a dialog or a new day drops it. The camera
   holds still under the finger and slides only near the edge the finger moved towards. Ripe beds are also picked by
   a tap with any tool. Bed states: pale with an empty drop = dry, dark with a full drop = watered, gold tick = ripe.
-- Multi-hit nodes/sites: a TAP is one hit by design (tree/rock 3, berry 1) — the repeated tap is
+- Multi-hit nodes/sites: a TAP is one hit by design (tree/rock 3 at tool level 1, berry 1) — the repeated tap is
   part of the gathering feel. HOLDING the press on the node keeps swinging every `WORK_GAP`
   (0.45 s) via `p.work`, which `tick` clears the moment `ptr` is gone/moved/not yet acted or a new order lands.
 - Quest tracker pill under the clock (`activeQuest`: the one state-1 job, its giver and entity)
@@ -256,8 +290,8 @@ is actual px/s; `p.dir` only picks a sprite.
 
 ## Rigged characters
 
-The hero is a live 3D model (`char_rig.js` over `src/vendor/three.bundle.js`, both inlined by `build.py`
-just before `overworld.js`). Three calls, meant for townsfolk too:
+The hero and all townsfolk are live 3D models (`char_rig.js` over `src/vendor/three.bundle.js`, both inlined by `build.py`
+just before `overworld.js`). Three calls:
 
 - `poseFigure(e, look, h, heading, action, phase, weight)` once per drawn frame for everyone in view. It keeps the model
   on `e.fig`, and takes speed from the ground `e` covered since its last pose. `action` is a rig clip name or null; it runs at its own pace unless `phase`
@@ -275,12 +309,28 @@ effect lands on arrival, on the clip's contact frame. Ordered while already in p
 `WORK_GAP`, unchanged. Ground jobs stop beside the tile (`reach`), talking stops at arm's length. Never
 stretch `LEAD` to fit a clip; change the clip phases in `MOVES`. After salvage, a chest or a power core
 `p.carry` shows a carry pose for 1.6 s; it never blocks walking or work. Harvest and power core show the
-real art in the hand (`p.held`), because the rig's `pick` clip only knows a carrot. Tools are sculpted one per
-frame behind the first landing fade (`warmTool`).
+real art in the hand (`p.held`), because the rig's `pick` clip only knows a carrot.
+
+**Townsfolk**: `e.look = CharRig.look(set, letter)`; `folkArt(set, slot)` gives the letter for sprite and look alike
+(Mira's art is lettered in another order, `FOLK_ART`). `n.heading` is the way they walk or the hero they talk to; the
+sprite's flip comes from it. `talksTo(n)` is true while their dialog (or the trader's Guild list) is open: they stand,
+face the hero and play `talk`. `sculptCast` builds hero, nine people and tools a slice per tick; the landing fade
+waits for it (`HOLD_FADE`, 2.5 s at most), anyone not `ready` draws as a sprite. `land` calls `CharRig.keep`, so only
+the current world's people stay in memory.
 
 Footfall dust and sound follow the model's own feet while it draws, `STRIDE` otherwise. `dropCast()` frees
 the vertex buffers on launch, landing and entering or leaving an interior; sculpted meshes stay in memory
 (about 0.1 s each to rebuild), and so does the small WebGL canvas, which `char_rig.js` cannot release.
+
+## Building models
+
+`e.model` names a `bldg_rig.js` building; so far farmhouse, barn and well of the Mira farm (`buildWorld`); landmarks (`e.lm`) use the same path through `LandmarkRig.picture`. They stand
+on the sprite's own tiles, so solid tiles and beds are the same with or without them. `sculptCast` draws one picture per
+tick into `e.pic` behind the landing fade, before the people; without WebGL `e.pic` stays empty and the sprite draws.
+`spriteBox` takes its size from the picture. `veilModels` turns a building see-through while the hero is behind it. At
+night `drawLamps` paints the lit windows on a second canvas in scene order (`paintEntity`), so people in front hide the
+light. Chimney smoke comes from `pic.smoke`. `unloadWorld` frees the pictures. To add one: give the entity a `model` whose
+`fw`, `fh` and `left` match its tiles; selfTest checks this and that no other world has any yet.
 
 ## Known gaps / next ideas
 
@@ -289,8 +339,6 @@ the vertex buffers on launch, landing and entering or leaving an interior; sculp
 - Real-device pass still owed (simulator boots fine): phantom pointers after system
   gestures, canvas eviction after backgrounding, first-view bake hitch, notched-screen drag.
 - Sorn wayside pieces carry small sand pads under them (cosmetic).
-- Wilderness is still fairly uniform between biome patches; no fog/discovery yet, and the
-  galaxy/planet map does not show explored area or site markers.
 - Browser-verified 2026-09-09: glyph stones + analysis dialog, homestead deed sign/dialog,
   hall board, Lore tab, home compass. Fixes from that pass: dialog box height now follows
   the wrapped text (`wrapText`), deed-sign tile kept clear of overgrowth, compass marker
@@ -299,7 +347,7 @@ the vertex buffers on launch, landing and entering or leaving an interior; sculp
   dialog were verified by forcing `sv.plots`/quests/friends in the save and re-landing.
   Interiors verified visually earlier.
 - Ideas queued next: crash-event rewards scaling with standing; a mayor-only building or
-  decree menu; the Sealed Cave (cave2) could hold a unique reward; more interior art
+  decree menu; more interior art
   variety (wall textures are the paving tile darkened); a 'six cores' meta-quest across
   worlds that the lore already points at.
 - Fixed sites and events are only ever placed on `reserved === 0` ground, so a busy zone
