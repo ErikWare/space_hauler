@@ -276,6 +276,7 @@ const LANDMARK_VARIANTS = ['mesa', 'boulder', 'ridge', 'mountain', 'volcano', 'd
 const LANDMARK_KEYS = new Set();
 for (const set of LANDMARK_SETS)
   for (const v of LANDMARK_VARIANTS) {
+    if (set === 'sorn' ? v === 'volcano' : v === 'dune') continue;   // the desert has dune art and no volcano; the rest the reverse
     const k = `landmark_${set}_${v}`;
     ART_MANIFEST[k] = `sprites/${set}/landmark_${v}.png`;
     LANDMARK_KEYS.add(k);

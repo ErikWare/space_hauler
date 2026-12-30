@@ -78,6 +78,7 @@ surface memory freed).
   turning never pops the hero's size (the old east sheet was 30% taller than south). Saved sheets
   live in `sprites/mira/_debug/hero_mira_<d>_sheet.png`; pass one as the 2nd arg to re-cut
   without spending an API call. PFRAMES walks 8 frames at WALK_FPS=14; west = east mirrored.
+  Since v1.1.0 these frames only draw when the 3D model cannot (see Rigged characters).
   Regenerated 2026-09-10 (all three facings consistent, ≤2 px head/feet drift across frames).
 - `python3 pipeline.py kits <world|all> [fences|nodes|wayside|scatter|vehicles|props]` — the
   per-world prop kits (KITS table: one key vocabulary, per-world materials). Resumable:
@@ -144,11 +145,19 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
   `open` side facing the home farm left unfenced). Owned plots re-apply at build.
 - Home compass: HUD edge marker to the farmhouse once it is off screen.
 
+- **Late additions** (`buildWorld`, after the scatter): anything added to an existing map goes
+  here, draws from its own `mulberry` and never from `rnd()`, so saved trees, beds and farms keep
+  their tiles. The forge lives here; its old footprint stays reserved during the scatter.
+- **Ground colours**: `GCOL[set]` = [ground, paving, road, liquid, soil], used by both maps and
+  as the fallback while textures decode. Chunks bake this world's ground under every tile, then
+  one `outline()` stroke per family, so road edges are continuous.
+
 ## Town arc (farms → standing → mayor)
 
 - `definePlots` keeps ONE cheap starter plot beside the farm; growth after that is the
   three **homesteads** (`HOMES`: Harrow Farm 700◈, Ridge Steading 1300◈, Far Acre 2200◈),
-  placed one per third of the compass 24–41 tiles out, seeded with overgrowth, broken
+  placed one per third of the compass 24–41 tiles out (Vesper's map only fits one that way;
+  its other two come from the "late additions" pass, 55 tiles out), seeded with overgrowth, broken
   fence (`addFence(..., skip)`), a derelict `site_*_ruin_hut` and a dry well.
   States in `sv.plots[id]`: 0 deed for sale (gated: `gate` = index into `questChain`,
   i.e. after quest 1/2/3), 1 owned (clear blockers, then repair with `h.repair`
@@ -227,8 +236,36 @@ a fixed per-leg timer, legs are long now. NPCs share `findPath(..., n.x, n.y)`.
 
 Walk animation runs on ground really covered: `p.gait` (px since the walk began) picks the frame, one
 8-frame cycle per `STRIDE` (86 px), a footfall (sound + dust) every half stride; a blocked hero is idle.
-For the rig, read `p.heading` (radians, unwrapped, 0 = east, + = south, eases to `p.headTo`), `p.speed`
-(actual px/s) and `p.gait`, not `p.dir`.
+The map arrow reads `p.heading` (radians, unwrapped, 0 = east, + = south, eases to `p.headTo`); `p.speed`
+is actual px/s; `p.dir` only picks a sprite.
+
+## Rigged characters
+
+The hero is a live 3D model (`char_rig.js` over `src/vendor/three.bundle.js`, both inlined by `build.py`
+just before `overworld.js`). Three calls, meant for townsfolk too:
+
+- `poseFigure(e, look, h, heading, action, phase, weight)` once per drawn frame for everyone in view. It keeps the model
+  on `e.fig`, and takes speed from the ground `e` covered since its last pose. `action` is a rig clip name or null; it runs at its own pace unless `phase`
+  (0..1) drives it by hand. `poseHero` is the hero's use of it. The hero passes `p.headTo`:
+  the model does its own turn smoothing, so `p.heading` would smooth twice and lag.
+- `CharRig.render([...], scale)` once per frame with everyone posed.
+- `drawFigure(g, e)` at the entity's place in the y-sorted list. It returns false when there is no WebGL
+  or its context is lost: draw the sprite then (`drawPlayer` shows how). It recovers by itself.
+
+**Work** (`MOVES`, `startWork`, `landWork`, `tickWork`, `swingPhase`): `doAction` is still the whole game
+effect; `p.swing` is the move that leads to it. The wind-up runs over the last 0.2 s of the walk and the
+effect lands on arrival, on the clip's contact frame. Ordered while already in place it lands `LEAD`
+(0.08 s) after the tap. From arrival the job is `due`: a new touch, steering, a dialog or leaving calls
+`landWork`, so it happens once and at once. Before arrival, turning away cancels it. Held swings loop on
+`WORK_GAP`, unchanged. Ground jobs stop beside the tile (`reach`), talking stops at arm's length. Never
+stretch `LEAD` to fit a clip; change the clip phases in `MOVES`. After salvage, a chest or a power core
+`p.carry` shows a carry pose for 1.6 s; it never blocks walking or work. Harvest and power core show the
+real art in the hand (`p.held`), because the rig's `pick` clip only knows a carrot. Tools are sculpted one per
+frame behind the first landing fade (`warmTool`).
+
+Footfall dust and sound follow the model's own feet while it draws, `STRIDE` otherwise. `dropCast()` frees
+the vertex buffers on launch, landing and entering or leaving an interior; sculpted meshes stay in memory
+(about 0.1 s each to rebuild), and so does the small WebGL canvas, which `char_rig.js` cannot release.
 
 ## Known gaps / next ideas
 
