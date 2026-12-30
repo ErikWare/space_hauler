@@ -12,3 +12,4 @@
 - **U-11** Answered 2026-12-30: ship look and animations approved. Still open: a try on a real iPhone (https://claude.ai/artifact/CML92yW8JxgYpRhUcHwyj3), which also answers U-10. Default: assume it runs well.
 - **U-12** Judge the station and outpost models in the SH-27 demo (link follows when built). Default: same style as the approved ships, so they go into the game after SH-23.
 - **U-13** ANSWERED 2026-12-30: drone switch mockup approved; repair order is player, tank, attack, repair drones; after a fight the repair drones mend the whole fleet by themselves (SH-30).
+- **U-14** Run the stress battle (SH-33) on a real iPhone and read out the numbers; no Mac can measure a phone's graphics chip. Default: the budget is judged on the Mac at 4x CPU slowdown.
