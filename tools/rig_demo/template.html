@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Space Hauler: rigged characters</title>
+<style>
+  :root { --ink: #101418; --cream: #f0eadb; --amber: #f2a24a; --panel: rgba(16, 20, 28, .78); --line: rgba(240, 234, 219, .16); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #5d8a45; color: var(--cream); font: 500 14px/1.3 -apple-system, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas#view:active { cursor: grabbing; }
+  .top { position: fixed; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top) + 10px) 12px 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; }
+  .tag { background: var(--panel); border-radius: 12px; padding: 7px 12px; }
+  .tag b { display: block; font-weight: 650; }
+  .tag span { font-size: 12px; opacity: .75; font-variant-numeric: tabular-nums; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .zoom { pointer-events: auto; background: var(--panel); border-radius: 12px; padding: 3px; display: flex; }
+  .zoom button { min-height: 38px; padding: 0 13px; border-radius: 9px; }
+  .on { background: var(--amber); color: var(--ink); font-weight: 650; }
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 10px calc(env(safe-area-inset-bottom) + 10px); background: linear-gradient(transparent, rgba(16, 20, 28, .55) 30%); display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+  .who, .clips { pointer-events: auto; max-width: 100%; }
+  .who { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; background: var(--panel); border-radius: 16px; padding: 6px; }
+  .who::-webkit-scrollbar { display: none; }
+  .who button { flex: 0 0 auto; width: 58px; border-radius: 12px; padding: 0 0 4px; font-size: 11px; line-height: 1.15; }
+  .who canvas { display: block; width: 58px; height: 50px; }
+  .clips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; width: min(100%, 430px); }
+  .clips button { min-height: 42px; border-radius: 11px; background: var(--panel); }
+  .clips button.on { background: var(--amber); }
+  @media (min-width: 900px) { .clips { grid-template-columns: repeat(10, 1fr); width: 820px; } }
+  @media (max-height: 520px) { .clips { grid-template-columns: repeat(10, 1fr); width: min(100%, 720px); } .who canvas { height: 38px; } .clips button { min-height: 36px; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="A patch of Mira with rigged characters. Drag to steer."></canvas>
+<div class="top"><div class="tag"><b id="name">Loading</b><span id="stat">Drag to steer, or WASD</span></div>
+  <div class="zoom" role="group" aria-label="View size"><button id="zGame" class="on">Game size</button><button id="zClose">Close-up</button></div></div>
+<div class="dock"><div class="who" id="who"></div><div class="clips" id="clips"></div></div>
+<script>/*THREE*/</script>
+<script>/*RIG*/</script>
+<script>
+const ART = /*ART*/{};
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id), cv = $('view'), g = cv.getContext('2d'), img = {};
+  for (const k in ART) { img[k] = new Image(); img[k].src = ART[k]; }
+  const L = CharRig.LOOKS, ids = Object.keys(L), T = 48, W = 22 * T, H = 20 * T, WALK = 62, RUN = 150;
+  const q = new URLSearchParams(location.search);
+
+  // ── the patch of ground ──
+  const props = [
+    { k: 'house', x: 500, y: 330, h: 190, r: 74, ry: 40 }, { k: 'oak', x: 250, y: 420, h: 130, r: 16 }, { k: 'oak', x: 840, y: 700, h: 138, r: 16 }, { k: 'rock', x: 806, y: 452, h: 50, r: 30 }, { k: 'rock', x: 210, y: 742, h: 42, r: 26 },
+    { k: 'bush', x: 372, y: 352, h: 34, r: 16 }, { k: 'bush', x: 640, y: 350, h: 38, r: 18 }, { k: 'flower', x: 418, y: 372, h: 26 }, { k: 'flower', x: 594, y: 374, h: 24 }, { k: 'flower', x: 700, y: 760, h: 26 }, { k: 'oak', x: 120, y: 240, h: 140, r: 16 }, { k: 'oak', x: 960, y: 250, h: 146, r: 16 },
+  ];
+  const beds = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) beds.push([300 + i * T, 560 + j * T]);
+  for (let i = 0; i < 4; i++) props.push({ k: 'carrot', x: 324 + i * T, y: 646, h: 30 });
+  let ground = null, grass = null; const GX = 290, GY = 330; const soft = g.createRadialGradient(0, 0, 0.1, 0, 0, 1); soft.addColorStop(0, 'rgba(14,24,8,.5)'); soft.addColorStop(0.55, 'rgba(14,24,8,.3)'); soft.addColorStop(1, 'rgba(14,24,8,0)');
+  function paintGround() {
+    const S = 2, sheet = (w, h) => { const c = document.createElement('canvas'); c.width = w * S; c.height = h * S; const x = c.getContext('2d'); x.scale(S, S); return x; };
+    // every other tile is mirrored, so the edges always meet
+    const lay = (x, im, x0, y0, w, h, nx, ny) => { for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { x.save(); x.translate(x0 + (i + 0.5) * w, y0 + (j + 0.5) * h); x.scale(i % 2 ? -1 : 1, j % 2 ? -1 : 1); x.drawImage(im, -w / 2 - 0.3, -h / 2 - 0.3, w + 0.6, h + 0.6); x.restore(); } };
+    const t = sheet(192, 100); lay(t, img.grass, 0, 0, 96, 50, 2, 2); grass = g.createPattern(t.canvas, 'repeat'); grass.setTransform(new DOMMatrix().scale(1 / S));
+    const x = sheet(600, 340); x.translate(-GX, -GY);
+    const cell = (im, a, b) => { x.save(); x.beginPath(); x.roundRect(a, b, T + 0.6, T + 0.6, 0); x.clip(); x.drawImage(im, a - T * 0.5, b, T * 2, T + 0.6); x.restore(); };
+    x.save(); x.beginPath(); x.roundRect(456, 340, 88, 200, 18); x.roundRect(456, 480, 420, 62, 20); x.clip(); lay(x, img.path, 456, 336, 84, 44, 6, 5); x.restore();
+    x.save(); x.beginPath(); x.roundRect(300, 560, T * 4, T * 2, 9); x.clip(); for (const b of beds) cell(img.soil, b[0], b[1]); x.restore(); x.strokeStyle = 'rgba(60,34,20,.45)'; x.lineWidth = 2; x.beginPath(); x.roundRect(300, 560, T * 4, T * 2, 9); x.stroke();
+    ground = x.canvas;
+  }
+
+  // ── everyone ──
+  const start = [[560, 600], [330, 540], [600, 420], [640, 470], [720, 500], [790, 590], [440, 700], [690, 640], [460, 440], [590, 720]];
+  const all = ids.map((id, i) => { const c = CharRig.create(L[id], { height: 68, seed: 7 + i * 31 }); return { id, look: L[id], c, x: start[i % 10][0], y: start[i % 10][1], hx: start[i % 10][0], hy: start[i % 10][1], wait: 1 + i * 0.7, to: null, ready: false, sp: L[id].build === 'kid' ? 95 : 34 + (i * 7) % 14 }; });
+  let stick = null, me = all[0], clip = 'idle', auto = 0, zoom = 1, close = q.has('close'), cam = { x: me.x, y: me.y }, bits = [], fps = 60, drawn = 0, spill = 0;
+  const free = (e, x, y) => { x = Math.max(30, Math.min(W - 30, x)); y = Math.max(70, Math.min(H - 20, y)); for (const p of props) if (p.r) { const ry = p.ry || p.r * 0.6, cy = p.y - ry * 0.6, dx = (x - p.x) / (p.r + 12), dy = (y - cy) / (ry + 8), d = Math.hypot(dx, dy); if (d < 1 && d > 0) { x = p.x + dx / d * (p.r + 12); y = cy + dy / d * (ry + 8); } } return [x, y]; };
+  function move(e, a, v, dt) { const [x, y] = free(e, e.x + Math.cos(a) * v * dt, e.y + Math.sin(a) * v * dt), dx = x - e.x, dy = y - e.y; e.x = x; e.y = y; e.c.advance(dt, dx, dy); }
+
+  // ── controls ──
+  const CL = ['idle', 'walk', 'run', 'carry', 'talk', 'hoe', 'water', 'chop', 'mine', 'pick'], btn = {};
+  for (const n of CL) { const b = btn[n] = document.createElement('button'); b.textContent = n[0].toUpperCase() + n.slice(1); b.onclick = () => play(n); $('clips').append(b); }
+  function play(n) { clip = n; if (!stick && me.c.v < 0.1 && Math.sin(me.c.heading) < 0.3) me.c.setHeading(Math.cos(me.c.heading) < 0 ? 2.2 : 0.95);   // turn to the viewer
+    auto = n === 'walk' ? WALK : n === 'run' ? RUN : 0; me.c.setAction(n); for (const k of CL) btn[k].classList.toggle('on', k === n); }
+  const pick = {}; for (const e of all) { const b = pick[e.id] = document.createElement('button'), c = document.createElement('canvas'); c.width = 174; c.height = 150; b.append(c, e.look.name); b.setAttribute('aria-label', e.look.name + (e.look.world ? ', ' + e.look.world : '')); b.onclick = () => take(e); $('who').append(b); e.face = c; }
+  function take(e) { if (me !== e) { me.c.setAction(null); me.hx = me.x; me.hy = me.y; me.to = null; me.wait = 1; me.c.detail = 0.7; } me = e; $('name').textContent = e.look.name + (e.look.world ? ', ' + e.look.world : ''); for (const k in pick) pick[k].classList.toggle('on', k === e.id); play(clip); }
+  function view(on) { close = on; $('zClose').classList.toggle('on', on); $('zGame').classList.toggle('on', !on); }
+  $('zGame').onclick = () => view(false); $('zClose').onclick = () => view(true);
+  const keys = {}, KEY = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+  addEventListener('keydown', e => { if (KEY[e.code]) { keys[e.code] = 1; e.preventDefault(); } if (e.key === 'Shift') keys.slow = 1; }); addEventListener('keyup', e => { delete keys[e.code]; if (e.key === 'Shift') delete keys.slow; }); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
+  cv.addEventListener('pointerdown', e => { if (stick) return; stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
+  cv.addEventListener('pointermove', e => { if (stick && e.pointerId === stick.id) { stick.x = e.clientX; stick.y = e.clientY; const dx = stick.x - stick.x0, dy = stick.y - stick.y0, d = Math.hypot(dx, dy); if (d > 70) { stick.x0 = stick.x - dx / d * 70; stick.y0 = stick.y - dy / d * 70; } } });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(n, e => { if (stick && e.pointerId === stick.id) stick = null; });
+  function steer() {
+    if (stick) { const dx = stick.x - stick.x0, dy = stick.y - stick.y0, d = Math.hypot(dx, dy); return d < 9 ? null : [Math.atan2(dy, dx), d < 38 ? 34 + (d - 9) * 1.6 : RUN]; }
+    let x = 0, y = 0; for (const k in keys) if (KEY[k]) { x += KEY[k][0]; y += KEY[k][1]; } return x || y ? [Math.atan2(y, x), keys.slow || clip === 'walk' ? WALK : RUN] : null;
+  }
+
+  // ── chips, soil and water ──
+  const FX = { hoe: ['#6d4530', '#8a5a3c', '#57341f'], chop: ['#d9a866', '#b9834a', '#8a5a30'], mine: ['#c9c6bf', '#8f8d88', '#ffe6a0'] };
+  for (const e of all) e.c.onHit = n => { const t = e.c.toolTip(); if (!t || !FX[n]) return; for (let i = 0; i < 9; i++) { const a = -Math.PI * Math.random(), v = 25 + Math.random() * 55; bits.push({ x: e.x + t.x, y: e.y + 1, z: -t.y, vx: Math.cos(a) * v, vz: 30 + Math.random() * 70, c: FX[n][i % 3], r: 1 + Math.random() * 1.5, t: 0.7 }); } };
+
+  function step(dt) {
+    const s = steer(); let a = null, v = 0;
+    if (s) { [a, v] = s; if (auto) { auto = 0; } if (!['idle', 'walk', 'run', 'carry'].includes(clip)) play('idle'); }
+    else if (auto) { me.lap = (me.lap === undefined ? me.c.heading : me.lap) + dt * auto / 105; a = me.lap; v = auto; }
+    if (!auto) me.lap = undefined;
+    if (a !== null) { me.c.setHeading(a); move(me, a, v, dt); } else me.c.advance(dt, 0, 0);
+    for (const e of all) {
+      if (e === me) continue; const near = Math.hypot(e.x - me.x, e.y - me.y) < 58; e.wait -= dt;
+      { const dx = e.x - me.x, dy = (e.y - me.y) * 1.4, d = Math.hypot(dx, dy); if (d < 40 && d > 0) { const k = Math.min(40 - d, 90 * dt) / d, [x, y] = free(e, e.x + dx * k, e.y + dy * k / 1.4), mx = x - e.x, my = y - e.y; e.x = x; e.y = y; e.to = null; e.wait = 1.2; e.c.advance(dt, mx, my); continue; } }   // step aside
+      if (near && a === null) { e.c.setHeading(Math.atan2(me.y - e.y, me.x - e.x)); e.c.setAction('talk'); e.to = null; e.wait = 1.2; e.c.advance(dt, 0, 0); continue; }
+      if (e.wait < 0.6) e.c.setAction(null);
+      if (!e.to && e.wait < 0) { const r = 40 + Math.random() * 80, b = Math.random() * 6.3; e.to = free(e, e.hx + Math.cos(b) * r, e.hy + Math.sin(b) * r); e.max = 5; }
+      if (e.to) { const dx = e.to[0] - e.x, dy = e.to[1] - e.y; e.max -= dt; if (Math.hypot(dx, dy) < 4 || e.max < 0) { e.to = null; e.wait = 1.5 + Math.random() * 4; e.c.advance(dt, 0, 0); } else { const b = Math.atan2(dy, dx); e.c.setHeading(b); move(e, b, e.sp, dt); } } else e.c.advance(dt, 0, 0);
+    }
+    for (const e of all) if (e.c.tool === 'water' && e.c.toolS > 0.9) { const t = e.c.toolTip(), k = e.c.acts.water ? e.c.acts.water.t : 0; spill += dt * 130; while (spill > 1) { spill--; if (t && k > 0.14 && k < 0.86) { const h = e.c.psi; bits.push({ x: e.x + t.x + (Math.random() - 0.5) * 5, y: e.y + 4 + Math.cos(h) * 12 * CharRig.DEPTH, z: -t.y + 4 + Math.cos(h) * 12 * CharRig.DEPTH, vx: Math.sin(h) * 34 + (Math.random() - 0.5) * 22, vz: -20, c: i2(['#bfe8f5', '#8fd0ea', '#e8fbff']), r: 0.75, t: 0.9 }); } } }
+    for (const b of bits) { b.t -= dt; b.x += b.vx * dt; b.z += b.vz * dt; b.vz -= 330 * dt; if (b.z < 0) { b.z = 0; b.vx *= 0.3; b.vz = 0; b.t -= dt * 2; } } bits = bits.filter(b => b.t > 0);
+  }
+  const i2 = a => a[Math.random() * a.length | 0];
+
+  function draw() {
+    const dpr = Math.min(3, devicePixelRatio || 1), vw = innerWidth, vh = innerHeight, cw = Math.round(vw * dpr), ch = Math.round(vh * dpr); if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+    const fit = Math.max(1, Math.min(vw / 390, vh / 700)), dock = document.querySelector('.dock').offsetHeight, room = vh - dock - 60, want = close ? Math.min(room / 92, vw / 80) : fit; zoom += (want - zoom) * (still ? 1 : 0.16); if (Math.abs(want - zoom) < 0.002) zoom = want;
+    me.c.detail = zoom > 2 ? 1 : 0.7;
+    const cy = 60 + room / 2, lift = close ? 36 : 24; cam.x += (me.x - cam.x) * (still ? 1 : 0.2); cam.y += (me.y - cam.y) * (still ? 1 : 0.2);
+    const z = zoom * dpr, ox = vw / 2 * dpr - cam.x * z, oy = cy * dpr - (cam.y - lift) * z; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#5d8a45'; g.fillRect(0, 0, cw, ch); g.setTransform(z, 0, 0, z, ox, oy); g.imageSmoothingQuality = 'high';
+    if (ground) { g.fillStyle = grass; g.fillRect(-ox / z, -oy / z, cw / z, ch / z); g.drawImage(ground, GX, GY, 600, 340); }
+    const inV = (x, y, m) => { const sx = x * z + ox, sy = y * z + oy; return sx > -m * z && sx < cw + m * z && sy > -20 * z && sy < ch + 2 * m * z; };
+    const vis = all.filter(e => e.ready && inV(e.x, e.y, 60)); drawn = vis.length; const ok = CharRig.render(vis.map(e => e.c), z);
+    for (const e of all) if (e.ready) { const k = (e.look.h || 1) * (e.look.build === 'slim' ? 0.92 : 1.08); g.save(); g.translate(e.x + 2, e.y - 1); g.scale(19 * k, 8.5 * k); g.fillStyle = soft; g.fillRect(-1, -1, 2, 2); g.restore(); }
+    const list = props.filter(p => inV(p.x, p.y, 120)).concat(vis).sort((a, b) => a.y - b.y);
+    for (const e of list) { if (e.c) { if (!(ok && e.c.draw(g, e.x, e.y)) && img.sprite) g.drawImage(img.sprite, e.x - 20, e.y - 68, 40, 68); } else { const im = img[e.k], w = e.h * im.naturalWidth / im.naturalHeight; if (e.r) { g.fillStyle = 'rgba(18,28,10,.2)'; g.beginPath(); g.ellipse(e.x, e.y - 3, w * 0.42, Math.min(14, w * 0.14), 0, 0, 7); g.fill(); } g.drawImage(im, e.x - w / 2, e.y - e.h, w, e.h); } }
+    for (const b of bits) { g.globalAlpha = Math.min(1, b.t * 4); g.fillStyle = b.c; g.beginPath(); g.arc(b.x, b.y - b.z, b.r, 0, 7); g.fill(); } g.globalAlpha = 1;
+    if (stick) { g.setTransform(dpr, 0, 0, dpr, 0, 0); const dx = stick.x - stick.x0, dy = stick.y - stick.y0; if (Math.hypot(dx, dy) > 4) { g.strokeStyle = 'rgba(240,234,219,.5)'; g.lineWidth = 2; g.beginPath(); g.arc(stick.x0, stick.y0, 38, 0, 7); g.stroke(); g.fillStyle = 'rgba(240,234,219,.7)'; g.beginPath(); g.arc(stick.x, stick.y, 15, 0, 7); g.fill(); } }
+  }
+  function portrait(e) { const c = CharRig.create(e.look, { height: 68 }); c.setHeading(1.2, true); if (!CharRig.render([c], 4.1)) return; const x = e.face.getContext('2d'); x.setTransform(4.1, 0, 0, 4.1, 87, 262 * (e.look.h || 1) + (e.look.build === 'slim' ? 22 : 14)); c.draw(x, 0, 0); c.dispose(); }
+
+  // ── run: sculpt one look per frame so the page is never blocked for long ──
+  let last = 0, still = false, n = 0;
+  function frame(t) {
+    const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t; fps += (1 / Math.max(dt, 0.004) - fps) * 0.05;
+    const e = all.find(e => !e.ready); if (e && CharRig.available()) { CharRig.prepare(e.look); e.ready = true; portrait(e); last = performance.now(); }
+    if (!still) { step(dt); draw(); if (++n % 20 === 0) $('stat').textContent = CharRig.available() ? Math.round(fps) + ' fps, ' + drawn + ' in view' : 'WebGL is off: old sprites'; }
+    requestAnimationFrame(frame);
+  }
+  window.DEMO = { all, get me() { return me; }, play, take: id => take(all.find(e => e.id === id)), view, step, draw, freeze(v) { still = v; }, move, props };
+  Promise.all(Object.values(img).map(i => i.decode().catch(() => 0))).then(() => { paintGround(); take(all[0]); view(close); requestAnimationFrame(frame); });
+})();
+</script>
+</body>
+</html>
