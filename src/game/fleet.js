@@ -491,7 +491,7 @@ Object.assign(GAME, {
       if (FLIGHT.draw(g, d, q.x, q.y)) continue;
       // no model: the sprite of its tier, else a drawn wedge; with a ring for the shield
       if (!ART.draw(g, "drone_t" + (d.tier || 0), q.x, q.y, q.width, q.heading))
-        this.drawDroneShape(g, q.x, q.y, q.heading, sz, q.mark === FLIGHT.FOE ? "#ff6a5e" : (DRONES.tierCol && DRONES.tierCol[d.tier]) || FLEET.trail);
+        this.drawDroneShape(g, q.x, q.y, q.heading, sz, q.side === "foe" ? "#ff6a5e" : (DRONES.tierCol && DRONES.tierCol[d.tier]) || FLEET.trail);
       if (d.maxShield > 0 && d.shield > 0) {
         g.globalAlpha = 0.6 * Math.min(1, d.shield / d.maxShield); g.strokeStyle = "#4ad2ff"; g.lineWidth = 1;
         g.beginPath(); g.arc(q.x, q.y, sz + 4 * z, 0, TAU); g.stroke(); g.globalAlpha = 1;
@@ -503,10 +503,10 @@ Object.assign(GAME, {
     const bar = (x, y, h, part, col) => { g.fillStyle = "#1c2430"; g.fillRect(x, y, barW, h); g.fillStyle = col; g.fillRect(x, y, barW * clamp(part, 0, 1), h); };
     for (const q of FLYING) {
       const d = q.o, x = q.x - barW / 2, y = q.y - sz - 8 * z, model = FLIGHT.drew(d) && d.maxShield > 0;
-      bar(x, y, 3 * z, d.hp / d.maxHp, q.mark === FLIGHT.FOE ? "#ff5060" : "#7bd88f");
+      bar(x, y, 3 * z, d.hp / d.maxHp, q.side === "foe" ? "#ff5060" : "#7bd88f");
       if (model) bar(x, y - 3 * z, 2 * z, d.shield / d.maxShield, "#4ad2ff");
       if (d.role === "snd" && d.maxFuel) bar(x, y + 4 * z, 2 * z, d.fuel / d.maxFuel, "#c7d2e0");
-      const name = d.role === "trade" ? "TRADE" : d.role === "claim" ? "READY" : this.onWing(d) && q.mark !== FLIGHT.FOE ? WING_TAGS[d.formationIdx] : null;
+      const name = d.role === "trade" ? "TRADE" : d.role === "claim" ? "READY" : this.onWing(d) && q.side !== "foe" ? WING_TAGS[d.formationIdx] : null;
       if (name) { g.fillStyle = "#e8edf4"; g.fillText(name, q.x, y - (model ? 4 * z : 0) - 3); }
     }
     g.textAlign = "left";
@@ -1128,17 +1128,17 @@ Object.assign(GAME, {
 
 // ---- who flies: every drone in view, with its class, tier and modules, in every duty and on both sides ----
 const FLYING = [], WING_TAGS = FLEET.slotNames.map((_, i) => "FLEET-" + (i + 1));
-function flyDrone(G, see, d, mark) {
-  const q = Number.isFinite(d.x) && see(d); if (!q) return;
-  const v = DronePilot.view(d), m = v.mend; DronePilot.screen(G, d, q);
-  q.id = v.model; q.width = 9 * G.state.cam.zoom * (2.8 + 0.4 * v.tier); q.loadout = v.loadout; q.mark = mark;
+function flyDrone(G, see, d, side) {
+  const v = DronePilot.view(d), q = see(d, v), m = v.mend; if (!q) return;   // where it is seen: on a run its record stays behind
+  DronePilot.screen(G, d, q);
+  q.id = v.model; q.width = 9 * G.state.cam.zoom * (2.8 + 0.4 * v.tier); q.loadout = v.loadout; q.side = side;
   q.heading = v.heading; q.bank = v.bank; q.thrust = v.thrust; q.boost = v.boost; q.hull = 1 - v.damage; q.shield = d.shield || 0;
   q.fired = v.shots; q.shot = v.shotKind; q.hitFrom = v.hits ? v.hitAngle : undefined;
   q.friend = m ? m.to : null; q.mends = !!(m && m.hull); q.charges = !!(m && m.shield);
   if (q.x > -80 && q.y > -80 && q.x < CONFIG.W + 80 && q.y < CONFIG.H + 80) FLYING.push(q);
 }
 FLIGHT.from((G, see) => {
-  const s = G.state, mine = FLIGHT.FRIEND, foe = FLIGHT.FOE; FLYING.length = 0;
+  const s = G.state, mine = "friend", foe = "foe"; FLYING.length = 0;
   for (const d of s.playerFleet) if (d.role !== "hangar") flyDrone(G, see, d, mine);   // the bay has no place in the world
   for (const o of s.outposts) {
     if (o.owner !== "player") continue;
@@ -1148,6 +1148,6 @@ FLIGHT.from((G, see) => {
   }
   const b = s.playMode === "battle" && s.battle; if (!b) return;
   const rf = b.reinforce, p2 = b.p2;
-  if (rf) { for (const t of rf.transit) flyDrone(G, see, t.drone, mine); for (const d of rf.snD) flyDrone(G, see, d, mine); for (const d of rf.rival.snD) flyDrone(G, see, d, foe); }
+  if (rf) { for (const d of rf.snD) flyDrone(G, see, d, mine); for (const d of rf.rival.snD) flyDrone(G, see, d, foe); }
   if (p2 && !p2.dead && p2.fleet) for (const d of p2.fleet) if (d.hp > 0) flyDrone(G, see, d, foe);
 });

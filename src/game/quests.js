@@ -2844,7 +2844,7 @@ Object.assign(GAME, {
 FLIGHT.from((G, see) => {
   const s = G.state, w = s.tutorWing, q = w && w.alive && s.playMode !== "battle" && see(w); if (!q) return;
   q.id = (w.spriteKey || G._tutorWingSpriteKey()).replace("ship_", ""); q.width = CONFIG.shipR * 4.6 * s.cam.zoom; q.heading = w.angle || 0;
-  q.cruise = w.speed; q.fired = w._muzzleT || 0; q.mark = FLIGHT.FRIEND;
+  q.cruise = w.speed; q.fired = w._muzzleT || 0; q.side = "friend";
 });
 const QUEST_MINER = { x: 0, y: 0 };   // the mining drone of an escort quest, circling its site
 FLIGHT.from((G, see) => {
@@ -2852,6 +2852,6 @@ FLIGHT.from((G, see) => {
   for (const w of s.quests || []) {
     const t = w.kind === "godo" && w.action === "escort" && !G.questObjectiveDone(w) && G.siteById(w.siteId); if (!t) continue;
     const a = s.t * 0.8; QUEST_MINER.x = t.x + Math.cos(a) * 90; QUEST_MINER.y = t.y + Math.sin(a) * 90; const q = see(QUEST_MINER); if (!q) return;
-    q.id = "drone_repair_t0"; q.loadout = MINER_KIT; q.width = 25 * s.cam.zoom; q.heading = a + Math.PI / 2; q.thrust = 0.6; q.mark = FLIGHT.FRIEND; return;
+    q.id = "drone_repair_t0"; q.loadout = MINER_KIT; q.width = 25 * s.cam.zoom; q.heading = a + Math.PI / 2; q.thrust = 0.6; q.side = "friend"; return;
   }
 });

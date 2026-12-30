@@ -139,7 +139,7 @@ SPRITES.define("station", { w: 240, h: 300, brief: "twin-torus station: stacked 
 // ---- ships in flight as models (game/ship_rig.js) ----
 // The one place where game state becomes model state. A source says, every frame, which ships there are and what they do:
 //   FLIGHT.from((G, see) => { for (const t of G.state.npcTraders) { const q = see(t); if (q) { q.id = ...; q.width = ...; } } });
-// see(t) is null while t is far away; else a record that stays with t, so nothing is made anew per frame. Fill in:
+// see(t) or see(t, place) is null while it is far away; else a record that stays with t, so nothing is made anew per frame. Fill in:
 //   id      ShipRig id           width, heading     as handed to ART.draw(): screen px, and the game's angle
 //   shield, hull   points, and what is left of the hull 0..1       shot, fired   weapon type, and a timer that jumps up with each shot
 //   thrust, boost  0..1; left alone, thrust comes from the speed of t against cruise
@@ -147,7 +147,7 @@ SPRITES.define("station", { w: 240, h: 300, brief: "twin-torus station: stacked 
 //   bank                    if t's own flight gives it: then its heading is smooth too, and both are taken as they are
 //   hitFrom                 where a hit came from, if no shot is found that landed there
 //   friend, mends, charges  whom t helps (another ship a source has given), and with which beams: hull, shield
-//   mark                    FLIGHT.FRIEND or FLIGHT.FOE: the glow round a ship that is small on screen
+//   side                    "friend" or "foe": the light round a ship that is small on screen, the colour of its beams
 //   x, y    screen px, already set for the flat plane (SF); set them if t is drawn elsewhere
 // The draw code then says: if (!FLIGHT.draw(g, t, x, y)) ART.draw(...the old sprite...), and FLIGHT.lines(g, t, x, y) if t
 // tows. FLIGHT.beams(g) draws all beams, once a frame. Banking, flames, flashes, shield hits, smoke, loading, culling and the one render call follow from that.
@@ -160,10 +160,10 @@ const FLIGHT = (() => {
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), want = (list, id) => { if (!list.includes(id)) list.push(id); };
 
   // Anything further off than reach cannot be on screen soon.
-  function see(o) {
-    const c = G.state.cam; if (Math.abs(o.x - c.x) > reach || Math.abs(o.y - c.y) > reach) return null;
-    let k = kept.get(o); if (!k) kept.set(o, k = { o, rig: null, at: -9, shield: 0, fired: 0, turn: 0, live: -9, drew: false, fit: null, id: "", x: 0.5, y: 0.5, width: 0.5, heading: 0.5, thrust: undefined, boost: 0, cruise: 100, hull: 1, loadout: null, tows: null, shot: "laser", bank: undefined, hitFrom: undefined, mark: null, friend: null, mends: false, charges: false, seen: -9, aim: null, patient: null, repair: 0, shieldUp: 0, wasShield: 0.5, wasFired: 0.5 });
-    k.wasShield = k.shield; k.wasFired = k.fired; k.x = (o.x - c.x) * c.zoom + CONFIG.W / 2; k.y = (o.y - c.y) * c.zoom + CONFIG.H / 2; k.seen = tick; seen.push(k); return k;
+  function see(o, at = o) {
+    const c = G.state.cam; if (Math.abs(at.x - c.x) > reach || Math.abs(at.y - c.y) > reach) return null;
+    let k = kept.get(o); if (!k) kept.set(o, k = { o, rig: null, at: -9, shield: 0, fired: 0, turn: 0, live: -9, drew: false, fit: null, id: "", x: 0.5, y: 0.5, width: 0.5, heading: 0.5, thrust: undefined, boost: 0, cruise: 100, hull: 1, loadout: null, tows: null, shot: "laser", bank: undefined, hitFrom: undefined, side: "none", friend: null, mends: false, charges: false, seen: -9, aim: null, patient: null, repair: 0, shieldUp: 0, wasShield: 0.5, wasFired: 0.5 });
+    k.wasShield = k.shield; k.wasFired = k.fired; k.x = (at.x - c.x) * c.zoom + CONFIG.W / 2; k.y = (at.y - c.y) * c.zoom + CONFIG.H / 2; k.seen = tick; seen.push(k); return k;
   }
   function pose(k) {
     want(soon, k.id); if (k.loadout) for (const f of k.loadout) { const part = ShipRig.fitting(f); if (part) want(soon, part); }
@@ -183,7 +183,7 @@ const FLIGHT = (() => {
     r.thrust = k.thrust !== undefined ? k.thrust : clamp(Math.hypot(o.vx || 0, o.vy || 0) / k.cruise, 0, 1);
     r.boost = k.boost; r.damage = clamp(1 - k.hull, 0, 1);
     if (k.loadout) { let same = k.fit && k.fit.length === k.loadout.length; for (let i = 0; same && i < k.fit.length; i++) same = k.fit[i] === k.loadout[i]; if (!same) { k.fit = k.loadout.slice(); r.fit(k.fit); } }
-    if (k.tows) r.towing(k.tows); r.beam = aim; r.mark = k.mark; r.advance(dt); show.push(k);
+    if (k.tows) r.towing(k.tows); r.beam = aim; r.side = k.side; r.advance(dt); show.push(k);
   }
   // The beam from k to its friend, both as they stand in this frame.
   function aimAt(k) {
@@ -216,7 +216,6 @@ const FLIGHT = (() => {
   }
   let shots = [];
   return {
-    FRIEND: [0.16, 0.86, 0.78], FOE: [1, 0.24, 0.2],
     from(fn) { sources.push(fn); },
     // Once per frame, before anything is drawn.
     frame(game, g) {
@@ -235,10 +234,10 @@ const FLIGHT = (() => {
         if (ok) { k.live = tick; rigs.push(r); area += (k.width * scale) ** 2; }
       }
       // A mesh takes 30 to 100 ms: a little per frame, before the ship is in view. Until it is there the sprite draws.
-      // In quiet moments the enemies' hulls are built ahead, so a raid that warps in finds its models ready.
+      // In quiet moments drones' and enemies' hulls are built ahead, so a launch or a raid that warps in finds its models ready.
       want(soon, GRIP[0]); want(soon, GRIP[1]);
       if (!ShipRig.prepareStep(soon, BUILD) && !(fine.length && ShipRig.prepareStep(fine, BUILD, true)) && !ahead) {
-        const next = Object.keys(ShipRig.SHIPS).find(id => /^(vex|krag|nox|pirate)_(fighter|raider|gunship|carrier)$/.test(id) && !ShipRig.ready(id));
+        const next = Object.keys(ShipRig.SHIPS).find(id => /^(drone|(vex|krag|nox|pirate)_(fighter|raider|gunship|carrier)$)/.test(id) && !ShipRig.ready(id));
         if (next) { one[0] = next; ShipRig.prepareStep(one, 0); } else ahead = true;
       }
       drawn = rigs.length && ShipRig.render(rigs, scale * Math.min(1, Math.sqrt(D.pixels / area))) ? tick : -9;
@@ -250,7 +249,7 @@ const FLIGHT = (() => {
     beams(g) {
       for (const k of show) { const r = k.rig, f = k.patient; if (!f || r.beamOn <= 0) continue; r.drawBeam(g, k.x, k.y);
         if (r.aim.type !== "shield") f.repair = Math.max(f.repair, r.beamOn); if (r.aim.type !== "repair") f.shieldUp = Math.max(f.shieldUp, r.beamOn); }
-      for (const f of seen) { if (f.repair) ShipRig.aura(g, false, f.x, f.y, f.width * 0.52, f.repair, last); if (f.shieldUp) ShipRig.aura(g, true, f.x, f.y, f.width * 0.52, f.shieldUp, last); f.repair = f.shieldUp = 0; }
+      for (const f of seen) { if (f.repair) ShipRig.aura(g, f.side, false, f.x, f.y, f.width * 0.52, f.repair, last); if (f.shieldUp) ShipRig.aura(g, f.side, true, f.x, f.y, f.width * 0.52, f.shieldUp, last); f.repair = f.shieldUp = 0; }
     },
     // Tow lines, over the ships and the loads; they need no WebGL.
     lines(g, o, x, y) { const k = kept.get(o); if (k && k.at === tick) k.rig.drawLines(g, x, y); },
@@ -1103,7 +1102,7 @@ FLIGHT.from((G, see) => {
   const s = G.state, q = see(s); if (!q) return;
   const z = s.cam.zoom, p = G.S(s.x, s.y), burn = s.buffs && s.buffs.burn;
   q.id = G.hullKeyNow(); q.x = p.x; q.y = p.y; q.width = CONFIG.shipR * G.hullWidth(q.id) * z; q.heading = s.heading;
-  q.mark = FLIGHT.FRIEND; q.thrust = s.thrusting || (s.mode !== "constant" && s.flare > 0.1) ? 1 : 0; q.boost = burn && burn.t > 0 ? 1 : 0;
+  q.side = "friend"; q.thrust = s.thrusting || (s.mode !== "constant" && s.flare > 0.1) ? 1 : 0; q.boost = burn && burn.t > 0 ? 1 : 0;
   q.shield = s.hp.shield; q.hull = s.hp.hull / (s.hp.hullMax || 1); q.fired = s.fireAnimT || 0; q.shot = s.fireAnimType;
   LOADS.length = 0; q.tows = LOADS;
   for (let k = 0; k < s.tows.length; k++) {
@@ -1119,7 +1118,7 @@ FLIGHT.from((G, see) => {
     const q = al.state !== "DEAD" && see(al); if (!q) continue;
     const cls = al.shipClass || "fighter", hp = al.hp || {}, w = al._warpIn, k = w && w.t >= 0 ? clamp(w.t / (w.dur || 0.9), 0, 1) : 1;
     q.id = (al.faction || "vex") + "_" + cls; q.width = (al.r || 12) * G.enemySpriteW(cls) * z * (0.2 + 0.8 * k); q.heading = al.angle || 0;
-    q.mark = FLIGHT.FOE; q.thrust = w ? 1 : undefined; q.cruise = CRUISE[cls] * (al.speed || 1) * 0.8; q.shield = hp.shield || 0; q.hull = Math.min((hp.hull || 0) / (hp.hullMax || 1), al._engineCrippled ? 0.5 : 1);
+    q.side = "foe"; q.thrust = w ? 1 : undefined; q.cruise = CRUISE[cls] * (al.speed || 1) * 0.8; q.shield = hp.shield || 0; q.hull = Math.min((hp.hull || 0) / (hp.hullMax || 1), al._engineCrippled ? 0.5 : 1);
     q.fired = al._fireCd || 0; q.shot = al.weapon && al.weapon.weapon ? al.weapon.weapon.type : "laser";
   }
 });

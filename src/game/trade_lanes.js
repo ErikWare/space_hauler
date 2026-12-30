@@ -549,7 +549,7 @@ Object.assign(GAME, {
         g.beginPath();
         g.moveTo(pt.x, pt.y - r); g.lineTo(pt.x + r, pt.y); g.lineTo(pt.x, pt.y + r); g.lineTo(pt.x - r, pt.y);
         g.closePath(); g.stroke();
-      } else {
+      } else if (!FLIGHT.drew(d)) {
         g.fillStyle = "#ffd27a";
         g.beginPath(); g.arc(pt.x, pt.y, Math.max(2.4, 3.2 * z), 0, TAU); g.fill();
       }

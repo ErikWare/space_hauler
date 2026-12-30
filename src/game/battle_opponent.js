@@ -836,7 +836,7 @@ Object.assign(GAME, {
 // The opponent's ship; its drones are listed with all others (game/fleet.js).
 FLIGHT.from((G, see) => {
   const s = G.state, p2 = s.playMode === "battle" && s.battle && s.battle.p2, q = p2 && !p2.dead && p2.hp && see(p2); if (!q) return;
-  q.id = p2.hullKey || (s.battle.p2Snap && s.battle.p2Snap.hullKey) || "atlas"; q.width = CONFIG.shipR * G.hullWidth(q.id) * s.cam.zoom; q.heading = p2.heading || 0; q.mark = FLIGHT.FOE;
+  q.id = p2.hullKey || (s.battle.p2Snap && s.battle.p2Snap.hullKey) || "atlas"; q.width = CONFIG.shipR * G.hullWidth(q.id) * s.cam.zoom; q.heading = p2.heading || 0; q.side = "foe";
   q.thrust = Math.hypot(p2.vx || 0, p2.vy || 0) > 40 ? 1 : 0; q.boost = p2.buffs && p2.buffs.burn && p2.buffs.burn.t > 0 ? 1 : 0;
   q.shield = p2.hp.shield; q.hull = p2.hp.hull / (p2.hp.hullMax || 1); q.fired = p2.fireAnimT || 0; q.shot = p2.fireAnimType;
 });

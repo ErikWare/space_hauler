@@ -19,7 +19,7 @@
 //     s.draw(ctx, x, y);                             // then in y-sort order; false = draw the sprite
 //   }
 //   Beams: s.beam = { type: 'repair' | 'shield' | 'both', x, y, r, key }, the friend measured from the ship; a new key starts a new
-//   beam. s.mark = [r, g, b]: the glow of its side, shown when it is small.
+//   beam. s.side = 'friend' | 'foe': tells sides apart by the light round a small ship and the colour of the beams.
 //   Drones: ids 'drone_<attack|tank|repair>_t<0|1|2>'; s.fit(d.loadout) puts its modules on the mounts.
 //   Towing: s.towing([{ key, x, y, r, leash }, ...]) every frame before advance(): the loads as the game has them, nearest
 //   first, measured from the ship. Grab, release, weight and the bow of the line follow from that; nothing is moved.
@@ -924,7 +924,7 @@ const ShipRig = (() => {
     float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
   const FRAG = `precision highp sampler2DShadow;
-    uniform sampler2DShadow uDepth; uniform vec3 uV; uniform float uPx; uniform float uT; uniform vec3 uJet; uniform float uPower; uniform vec4 uFlash; uniform float uShield; uniform float uDamage; uniform vec3 uHurt[5]; uniform vec4 uSh; uniform vec4 uBall; uniform float uFar;
+    uniform sampler2DShadow uDepth; uniform vec3 uV; uniform float uPx; uniform float uT; uniform vec3 uJet; uniform float uPower; uniform vec4 uFlash; uniform float uShield; uniform float uDamage; uniform vec3 uHurt[5]; uniform vec4 uSh; uniform vec4 uBall; uniform vec4 uFar;
     varying vec3 vN; varying vec3 vL; varying vec4 vC; varying vec4 vM; varying vec4 vP; varying vec4 vG; varying vec3 vS;
     ${NOISE}
     const vec3 L = ${v3(KEY)};
@@ -967,7 +967,7 @@ const ShipRig = (() => {
       if (kind == 4.0) c = mix(uJet * (0.35 + 0.9 * uPower), vec3(1.0), 0.45 * gl * min(1.0, uPower)) * mix(0.35, 1.4, gl) + 0.02;
       c += vec3(1.0, 0.34, 0.06) * ember * (0.8 + 0.7 * sin(uT * 7.0 + vL.x * 30.0)) * 0.9;
       if (uShield > 0.0) { float z = abs(vn(vL * 7.0 + vec3(0.0, uT * 3.0, uT * 1.7)) - 0.5); c = mix(c, c * 0.55 + vec3(0.10, 0.38, 0.80) * (0.35 + 0.65 * k) , uShield * 0.42) + vec3(0.35, 0.8, 1.0) * uShield * (fr * 1.1 + smoothstep(0.035, 0.0, z) * 0.7); }
-      if (uFar > 0.0) { c *= 1.0 + uFar * 1.5 * smoothstep(0.30, 0.04, max(c.r, max(c.g, c.b))); c += uFar * vec3(0.30, 0.38, 0.52) * smoothstep(0.85, 0.25, nv); }   // small on screen: dark paint is lifted and the outline catches light
+      if (uFar.w > 0.0) { c *= 1.0 + uFar.w * 1.5 * smoothstep(0.30, 0.04, max(c.r, max(c.g, c.b))); c += uFar.w * uFar.rgb * smoothstep(0.85, 0.25, nv); }   // small on screen: dark paint is lifted and the outline takes the light of its side
       c = c / (1.0 + max(c - 0.72, 0.0) * 0.55); gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(0.4545)), 1.0);
     }`.replace('n0 - ROT * g', 'n0 - uR * g').replace('uniform vec3 uV;', 'uniform vec3 uV; uniform mat3 uR;');
   // Shield bubble: bright at the rim, cells that light up where the hit landed, a ring running out from it.
@@ -999,7 +999,7 @@ const ShipRig = (() => {
     const r = available() ? CharRig.renderer() : null; if (!r) return null; if (gpu) return gpu;
     const depth = new THREE.DepthTexture(SHADOW, SHADOW, THREE.UnsignedShortType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
     const rt = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: depth, format: THREE.RedFormat }), U = v => ({ value: v });
-    const u = { uDepth: U(depth), uR: U([1, 0, 0, 0, 1, 0, 0, 0, 1]), uC: U([0, 0, 0]), uCell: U([0, 0, 1, 0]), uAtlas: U([1, 1]), uShear: U(0), uRecoil: U(0), uBall: U([0, 0, 0, 1]), uSh: U([0, 0, 1, 0]), uAt: U(WHOLE), uV: U([0, 0, 1]), uPx: U(0.01), uT: U(0), uJet: U([0, 0, 0]), uPower: U(0), uFlash: U([0, 0, 0, 0]), uShield: U(0), uDamage: U(0), uHurt: U(new Float32Array(15)), uHit: U([0, 0, 0, 0]), uFar: U(0) };
+    const u = { uDepth: U(depth), uR: U([1, 0, 0, 0, 1, 0, 0, 0, 1]), uC: U([0, 0, 0]), uCell: U([0, 0, 1, 0]), uAtlas: U([1, 1]), uShear: U(0), uRecoil: U(0), uBall: U([0, 0, 0, 1]), uSh: U([0, 0, 1, 0]), uAt: U(WHOLE), uV: U([0, 0, 1]), uPx: U(0.01), uT: U(0), uJet: U([0, 0, 0]), uPower: U(0), uFlash: U([0, 0, 0, 0]), uShield: U(0), uDamage: U(0), uHurt: U(new Float32Array(15)), uHit: U([0, 0, 0, 0]), uFar: U([0, 0, 0, 0]) };
     const mat = (vertexShader, fragmentShader, o) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, ...o }), veil = { transparent: true, depthWrite: false, blending: 5, blendSrc: 201, blendDst: 205, blendEquation: 100 };   // CustomBlending: One, OneMinusSrcAlpha
     const g = gpu = { r, canvas: r.domElement, was: [r.domElement.width, r.domElement.height], rt, u, cam: new THREE.OrthographicCamera(), scene: new THREE.Scene(), lit: mat(VERT, '#define TAPS 6\n#define BUMP true\n#define FINE vn(vL * 60.0)\n#define BIG vn(vL * 5.0)\n' + FRAG), far: mat(VERT, '#define TAPS 3\n#define BUMP false\n#define FINE 0.5\n#define BIG 0.5\n' + FRAG), deep: mat(VERT_D, 'void main() { gl_FragColor = vec4(1.0); }'), veil: mat(VERT_S, FRAG_S, veil), fx: mat(VERT_F, FRAG_F, { ...veil, side: THREE.DoubleSide }), copy: document.createElement('canvas'), pool: [], frame: 0, fxN: 0, size: [1, 1] };
     g.ctx = g.copy.getContext('2d'); g.scene.matrixWorldAutoUpdate = false; g.fxMesh = new THREE.Mesh(new THREE.BufferGeometry(), g.fx); g.fxMesh.frustumCulled = false; g.fxMesh.renderOrder = 3; g.scene.add(g.fxMesh); return g;
@@ -1023,7 +1023,7 @@ const ShipRig = (() => {
   class Ship {
     constructor(id, o = {}) {
       this.def = model(id); if (!this.def) throw Error('no ship ' + id); this.fam = { ...FAMILIES[this.def.family], ...(this.def.jet && { jet: this.def.jet }), ...(this.def.beam && { beam: this.def.beam }) }; this.width = 80; this.heading = 0; this.pitch = PI / 2; this.persp = 0; this.bank = 0; this.nose = 0; this.auto = true; this.cold = false;   // cold: parked, engines off
-      this.fits = []; this.lines = []; this.weight = 0; this.lean = 0; this.beam = null; this.beamOn = 0; this.aim = null; this.aimKey = null; this.mouth = [0, 0]; this.mark = null; this.far = 0; this.thrust = 0; this.boost = 0; this.damage = 0; this.shield = 0; this.hitAt = [0.6, 0, 0, 0]; this.shot = null; this.shotAge = 0; this.power = 0; this.push = 0; this.t = born++ * 1.7; this.last = null; this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.centre = [0, 0, 0]; this.flash = [0, 0, 0, 0]; this.jetCore = [0, 0, 0]; this.jetRim = [0, 0, 0]; this.jetColour = [0, 0, 0]; this.glare = rgb(this.fam.beam); this.vb = 0; this.vn = 0; Object.assign(this, o); if (o.loadout) this.fit(o.loadout);
+      this.fits = []; this.lines = []; this.weight = 0; this.lean = 0; this.beam = null; this.beamOn = 0; this.aim = null; this.aimKey = null; this.mouth = [0, 0]; this.side = 'none'; this.far = 0; this.thrust = 0; this.boost = 0; this.damage = 0; this.shield = 0; this.hitAt = [0.6, 0, 0, 0]; this.shot = null; this.shotAge = 0; this.power = 0; this.push = 0; this.t = born++ * 1.7; this.last = null; this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.centre = [0, 0, 0]; this.flash = [0, 0, 0, 0]; this.jetCore = [0, 0, 0]; this.jetRim = [0, 0, 0]; this.jetColour = [0, 0, 0]; this.glare = rgb(this.fam.beam); this.vb = 0; this.vn = 0; Object.assign(this, o); if (o.loadout) this.fit(o.loadout);
     }
     // Modules on the mounts, in slot order: the drone's loadout, or names of FITTINGS. Costs no build once the parts are made.
     fit(loadout) { this.fits = (this.def.mounts || []).flatMap((p, i) => { const id = fitting(loadout[i]); return id ? [{ id, at: [...p, 1] }] : []; }); }
@@ -1082,11 +1082,11 @@ const ShipRig = (() => {
     points(what) { const g = what === 'tow' && this.def.tow ? null : prepare(this.def.id); if (this.flat) this.centre.fill(0); this.turnMatrix(); const k = this.flat ? SHEAR : 0; return (what === 'engine' ? g.jets.map(j => j.p) : what === 'tow' ? [this.def.tow || [g.lo[0] * 0.55, g.hi[1] * 0.9, 0]] : this.muzzles(g)).map(p => { const v = this.view(p); return { x: v[0] * this.width / 2, y: -(v[1] + k * v[2]) * this.width / 2 }; }); }
     draw(ctx, x, y) { const q = this.cell; if (!gpu || !q || this.frame !== gpu.frame) return false; const s = q.scale; ctx.drawImage(gpu.copy, q.x, q.y, q.w, q.h, x - q.ox / s, y - q.oy / s, q.w / s, q.h / s); return true; }
     // The beam alone. What it does to the friend is ShipRig.aura(): once per friend, however many ships help it.
-    drawBeam(ctx, x, y) { const s = this.aim && SHEET(); if (!s || this.beamOn <= 0) return; if (this.aim.type !== 'shield') ray(ctx, s, this, false, x, y); if (this.aim.type !== 'repair') ray(ctx, s, this, true, x, y); }
+    drawBeam(ctx, x, y) { const s = this.aim && SHEET(this.side); if (!s || this.beamOn <= 0) return; if (this.aim.type !== 'shield') ray(ctx, s, this, false, x, y); if (this.aim.type !== 'repair') ray(ctx, s, this, true, x, y); }
     // Tow lines and the beam to a friend. Call it when the ships and the loads are drawn; it works without WebGL too.
     drawLines(ctx, x, y) {
       if (this.lines.length) { ctx.save(); ctx.translate(x, y); ctx.lineCap = ctx.lineJoin = 'round'; this.route(); for (const o of this.lines) cable(ctx, this, o); ctx.restore(); }
-      if (this.beamOn > 0) { this.drawBeam(ctx, x, y); const q = this.aim, on = this.beamOn; if (q.type !== 'shield') aura(ctx, false, x + q.x, y + q.y, q.r, on, this.t); if (q.type !== 'repair') aura(ctx, true, x + q.x, y + q.y, q.r, on, this.t); }
+      if (this.beamOn > 0) { this.drawBeam(ctx, x, y); const q = this.aim, on = this.beamOn; if (q.type !== 'shield') aura(ctx, this.side, false, x + q.x, y + q.y, q.r, on, this.t); if (q.type !== 'repair') aura(ctx, this.side, true, x + q.x, y + q.y, q.r, on, this.t); }
     }
   }
 
@@ -1109,49 +1109,52 @@ const ShipRig = (() => {
     if (held && o.age < GRAB + 0.3) { const f = (o.age - GRAB) / 0.3; ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = 3 * (1 - f); ctx.strokeStyle = css(whiter(col, 0.5), 1 - f); ctx.beginPath(); ctx.arc(o.x, o.y, o.r * (0.9 + 0.9 * f), 0, TAU); ctx.stroke(); glow(ctx, o.cx, o.cy, o.r * 1.3, whiter(col, 0.4), 0.8 * (1 - f)); for (let i = 0; i < 7; i++) { const a = o.claw.heading + PI + (i - 3) * 0.42, q = o.r * (0.2 + (0.7 + 0.3 * sin(i * 5)) * f); trace(ctx, 1.5, css([1, 0.85, 0.5], 1 - f), [[o.cx + cos(a) * q, o.cy + sin(a) * q], [o.cx + cos(a) * (q + 5), o.cy + sin(a) * (q + 5)]]); } ctx.globalCompositeOperation = 'source-over'; }
     if (!o.claw.draw(ctx, o.cx, o.cy)) { const a = o.claw.heading, w = o.claw.width / 2, open = held ? 0.55 : 0.95; for (const s of [-1, 1]) trace(ctx, 3 * k, '#d98a3c', [[0, 0], [0.35, open * s], [0.95, open * 0.6 * s]].map(([u, v]) => [o.cx + (u * cos(a) - v * sin(a)) * w, o.cy + (u * sin(a) + v * cos(a)) * w])); }
   }
+  // The light of each side: rim and halo of a ship that is small on screen, colours of its repair and shield beams.
+  const SIDE = { none: { rim: [0.30, 0.38, 0.52] }, friend: { rim: [0.16, 0.50, 0.50], halo: [0.16, 0.86, 0.78] }, foe: { rim: [1.1, 0.16, 0.10], halo: [1, 0.24, 0.2] } };
   // Beams to friends. Many burn at once, so they are cut from one sheet of pictures, drawn once: a frame strokes no paths
   // and makes no objects, and the browser can send all of them to the GPU together. The sheet holds, at twice their size:
   // the green strands with crosses (they scroll), a fan and its arcs, soft lights, a burst of sparks, a cross, and what
-  // the friend wears: a ring of arcs, or a dome with its cells in three sets that light up in turn.
-  const NOSE = [0.7, 0.1, 0], WAVE = 70, STRIP = 11 * WAVE, GREEN = [0.35, 1, 0.55], CYAN = [0.3, 0.85, 1], SX = 1600, SY = 580;
+  // the friend wears: a ring of arcs, or a dome with its cells in three sets that light up in turn. The other side has a
+  // sheet of its own, amber and red for green and blue.
+  const NOSE = [0.7, 0.1, 0], WAVE = 70, STRIP = 11 * WAVE, SX = 1600, SY = 580;
   const CUT = { strip: [0, 0, STRIP * 2, 56], fan: [0, 60, 256, 192], arc: [260, 60, 96, 192], glowG: [360, 60, 128, 128], glowC: [492, 60, 128, 128], burst: [624, 60, 128, 128], cross: [756, 60, 48, 48], ring: [0, 256, 320, 320], dome: [320, 256, 320, 320], cells0: [640, 256, 320, 320], cells1: [960, 256, 320, 320], cells2: [1280, 256, 320, 320] };
-  let sheet = null;
-  function SHEET() {
-    if (sheet || typeof document === 'undefined') return sheet; const v = document.createElement('canvas'); v.width = SX; v.height = SY; const g = v.getContext('2d'), lg = whiter(GREEN, 0.6), lc = whiter(CYAN, 0.6);
+  const sheets = {};
+  function SHEET(side) {
+    const foe = side === 'foe', done = sheets[foe]; if (done || typeof document === 'undefined') return done; const GREEN = foe ? [1, 0.6, 0.12] : [0.35, 1, 0.55], CYAN = foe ? [1, 0.26, 0.3] : [0.3, 0.85, 1], v = document.createElement('canvas'); v.width = SX; v.height = SY; const g = v.getContext('2d'), lg = whiter(GREEN, 0.6), lc = whiter(CYAN, 0.6);
     const on = (name, f) => { const [x, y, w, h] = CUT[name]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y + h / 2); g.scale(2, 2); g.lineCap = g.lineJoin = 'round'; g.globalCompositeOperation = 'lighter'; f(w / 2, h / 2); g.restore(); };
     const cross = (x, y, z, a) => { trace(g, z * 0.62, css(lg, a), [[x - z, y], [x + z, y]]); trace(g, z * 0.62, css(lg, a), [[x, y - z], [x, y + z]]); };
     on('strip', w => { trace(g, 9, css(GREEN, 0.14), [[-9, 0], [w + 9, 0]]); trace(g, 3.4, css(GREEN, 0.28), [[-9, 0], [w + 9, 0]]); for (const s of [-1, 1]) trace(g, 1.5, css(lg, 0.9), steps(-1, w + 1, 400).map(x => [x, s * 4.5 * sin(x / WAVE * TAU)])); for (let x = 0; x <= w; x += WAVE / 2) cross(x, 0, 2.6, 0.8); });
     on('fan', (w, h) => { const f = g.createLinearGradient(0, 0, w, 0); f.addColorStop(0, css(CYAN, 0.5)); f.addColorStop(1, css(CYAN, 0.1)); g.fillStyle = f; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h / 2); g.lineTo(w, -h / 2); g.fill(); for (const s of [-1, 1]) trace(g, 1.1, css(lc, 0.55), [[0, 0], [w, s * (h / 2 - 1)]]); });
     on('arc', (w, h) => { g.lineWidth = 1.8; g.strokeStyle = css(lc, 0.85); g.beginPath(); g.moveTo(8, h / 2 - 2); g.quadraticCurveTo(8 + h / 4, 0, 8, 2 - h / 2); g.stroke(); });
     for (const [name, c] of [['glowG', GREEN], ['glowC', CYAN]]) on(name, w => { glow(g, 32, 0, 32, c, 0.75); glow(g, 32, 0, 12, whiter(c, 0.6), 1); });
-    on('burst', () => { for (let i = 0; i < 7; i++) { const a = i * 2.4, d = 18 + 5 * sin(i * 5); trace(g, 2, css([0.85, 1, 0.7], 1), [[32 + cos(a) * d, sin(a) * d], [32 + cos(a) * (d + 7), sin(a) * (d + 7)]]); } });
+    on('burst', () => { for (let i = 0; i < 7; i++) { const a = i * 2.4, d = 18 + 5 * sin(i * 5); trace(g, 2, css(lg, 1), [[32 + cos(a) * d, sin(a) * d], [32 + cos(a) * (d + 7), sin(a) * (d + 7)]]); } });
     on('cross', () => cross(12, 0, 7, 1));
     on('ring', () => { g.lineWidth = 2; g.strokeStyle = css(GREEN, 0.6); for (let i = 0; i < 4; i++) { const a = i * TAU / 4; g.beginPath(); g.arc(80, 0, 76, a, a + 0.9); g.stroke(); } });
     const R = 76, cell = R / 3.1, hex = (x, y) => steps(0, 6, 6).map(i => [x + cos((i + 0.5) * TAU / 6) * 0.52 * cell, y + sin((i + 0.5) * TAU / 6) * 0.52 * cell]);
-    on('dome', () => { stamp(g, 80, 0, R, CYAN, 0.34, 0.45); g.lineWidth = 2; g.strokeStyle = css(lc, 0.75); g.beginPath(); g.arc(80, 0, R, 0, TAU); g.stroke(); });
-    for (let k = 0; k < 3; k++) on('cells' + k, () => { for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const x = (i + j / 2) * cell, y = j * cell * 0.866, d = hypot(x, y); if (d > R - cell * 0.45) continue; const near = 0.5 + 0.5 * cos(5 * d / R - i - k * TAU / 3); trace(g, 1.4, css(lc, (0.12 + 0.55 * pow(d / R, 2)) * near), hex(80 + x, y)); } });
-    return sheet = v;
+    on('dome', () => { stamp(g, 80, 0, R, CYAN, 0.24, 0.5); g.lineWidth = 2; g.strokeStyle = css(lc, 0.6); g.beginPath(); g.arc(80, 0, R, 0, TAU); g.stroke(); });
+    for (let k = 0; k < 3; k++) on('cells' + k, () => { for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const x = (i + j / 2) * cell, y = j * cell * 0.866, d = hypot(x, y); if (d > R - cell * 0.45) continue; const near = 0.5 + 0.5 * cos(5 * d / R - i - k * TAU / 3); trace(g, 1.4, css(lc, (0.05 + 0.5 * pow(d / R, 3)) * near), hex(80 + x, y)); } });
+    return sheets[foe] = v;
   }
   // One picture from the sheet, its middle at x, y.
   function paste(ctx, s, cut, x, y, w, h, a) { if (a <= 0.004) return; ctx.globalAlpha = min(1, a); ctx.drawImage(s, cut[0], cut[1], cut[2], cut[3], x - w / 2, y - h / 2, w, h); }
   // Repair: strands from the arm to a spot on the friend, welding sparks there. Shield: a fan with arcs running out.
   function ray(ctx, s, c, shield, x, y) {
-    const q = c.aim, on = c.beamOn, t = c.t, m = c.beamFrom(shield), dx = q.x - m[0], dy = q.y - m[1], r = q.r, l = max(1, hypot(dx, dy) - r * (shield ? 0.95 : 0.55)) * on, k = clamp(c.width / 29, 0.4, 1), A = on * (0.9 + 0.1 * sin(t * 23)), wave = sin(t * 2.3);
+    const q = c.aim, on = c.beamOn, t = c.t, m = c.beamFrom(shield), dx = q.x - m[0], dy = q.y - m[1], r = q.r, l = max(1, hypot(dx, dy) - r * (shield ? 0.95 : 0.3)) * on, k = clamp(c.width / 29, 0.4, 1), A = on * (0.9 + 0.1 * sin(t * 23)), wave = sin(t * 2.3);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(x + m[0], y + m[1]); ctx.rotate(atan2(dy, dx) + (shield ? 0 : atan2(r * 0.35 * wave, l)));
     if (shield) {
       const W = min(r * 1.6, 8 + l * 1.2), soft = A * clamp(40 / r, 0.6, 1); paste(ctx, s, CUT.fan, l / 2, 0, l, W, soft);   // a big friend is not drowned in light
       for (let i = 0; i < 4; i++) { const f = (t * 1.1 + i / 4) % 1, h = W * f; paste(ctx, s, CUT.arc, l * f + h * 0.17, 0, h * 0.5, h, soft * sin(f * PI)); }
-      paste(ctx, s, CUT.glowC, 0, 0, 24 * k, 24 * k, A);
+      paste(ctx, s, CUT.glowC, 0, 0, 18 * k, 18 * k, A);
     } else {
       const S = CUT.strip, len = min(l / k, STRIP - WAVE), shift = (WAVE - t * 122 % WAVE) * 2; ctx.globalAlpha = A; ctx.drawImage(s, shift, S[1], len * 2, S[3], 0, -14 * k, l, 28 * k);
-      paste(ctx, s, CUT.glowG, 0, 0, 24 * k, 24 * k, A);
-      if (on > 0.9) { const w = clamp(r * 1.1, 14, 44); paste(ctx, s, CUT.glowG, l, 0, w, w, A); for (let i = 0; i < 2; i++) { const f = (t * 2.6 + i / 2) % 1, z = w * (0.35 + 0.9 * f); paste(ctx, s, CUT.burst, l, 0, z, i ? z : -z, A * (1 - f)); } }
+      paste(ctx, s, CUT.glowG, 0, 0, 18 * k, 18 * k, A);
+      if (on > 0.9) { const w = clamp(r * 0.9, 12, 34); paste(ctx, s, CUT.glowG, l, 0, w, w, A); for (let i = 0; i < 2; i++) { const f = (t * 2.6 + i / 2) % 1, z = w * (0.35 + 0.9 * f); paste(ctx, s, CUT.burst, l, 0, z, i ? z : -z, A * (1 - f)); } }
     }
     ctx.restore();
   }
   // What a friend wears while it is mended (shield: while its shield is charged). r: half its size.
-  function aura(ctx, shield, x, y, r, on, t) {
-    const s = SHEET(); if (!s || on <= 0) return; const A = on * (0.9 + 0.1 * sin(t * 23)) * clamp(34 / r, 0.45, 1); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(x, y);
+  function aura(ctx, side, shield, x, y, r, on, t) {
+    const s = SHEET(side); if (!s || on <= 0) return; const A = on * (0.9 + 0.1 * sin(t * 23)) * clamp(34 / r, 0.45, 1); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(x, y);
     if (shield) { const d = r * 1.12 * 2 * 80 / 76; paste(ctx, s, CUT.dome, 0, 0, d, d, A); for (let i = 0; i < 3; i++) paste(ctx, s, i ? i > 1 ? CUT.cells2 : CUT.cells1 : CUT.cells0, 0, 0, d, d, A * (0.62 + 0.38 * cos(t * 3 - i * TAU / 3))); }
     else { for (let i = 0; i < 4; i++) { const f = (t * 0.55 + i / 4) % 1, a = i * 2.1 + 0.6, z = clamp(r * 0.3, 5, 10); paste(ctx, s, CUT.cross, cos(a) * r * 0.6, sin(a) * r * 0.45 - f * r * 0.7, z, z, A * sin(f * PI)); } const d = r * 1.1 * 2 * 80 / 76; ctx.rotate(-t * 0.8); paste(ctx, s, CUT.ring, 0, 0, d, d, A * 0.85); }
     ctx.restore();
@@ -1169,7 +1172,7 @@ const ShipRig = (() => {
   function beam(p, q, w, type, A, a, B, b, seed, lift) { let ax = q[0] - p[0], ay = q[1] - p[1]; const l = hypot(ax, ay), m = w * p[3] * 1.1; if (l < m) { if (l < 1e-3) { ax = m; ay = 0; } else { ax *= m / l; ay *= m / l; } } puff(p, (p[2] + q[2]) / 2 + lift, ax, ay, w * p[3], 0, type, A, a, B, b, seed); }
   function effects(c, g, S) {
     eyeK = c.flat ? SHEAR : 0; eyeS = S; const d = c.damage, t = c.t, J = c.fam.jet, hot = clamp(c.power * 1.25, 0, 1), rich = DETAIL.effects, core = mixTo(c.jetCore, J.idle[0], J.hot[0], hot), rim = mixTo(c.jetRim, J.idle[1], J.hot[1], hot); for (let i = 0; i < 3; i++) c.jetColour[i] = pow(rim[i], 2.2);
-    c.far = 1 - ss(DETAIL.far[0], DETAIL.far[1], c.width); if (c.mark && c.far > 0) spot(to(c, 0, 0, 0), 1.35, 1, c.mark, 0.8 * c.far, null, 0, 0, -0.6);   // whose side it is on, seen from afar
+    c.far = 1 - ss(DETAIL.far[0], DETAIL.far[1], c.width); if (c.side !== 'none' && c.far > 0) spot(to(c, 0, 0, 0), 1.35, 1, SIDE[c.side].halo, 0.8 * c.far, null, 0, 0, -0.6);   // whose side it is on, seen from afar
     c.flash.fill(0); c.kick = 0; if (c.cold) { c.live = 0; return; }
     // smoke first: flames and flashes go over it
     if (d > 0.12 && rich) for (let i = 0; i < g.hurt.length; i++) { const h = g.hurt[i], on = ss(i * 0.19 + 0.05, i * 0.19 + 0.2, d); if (on <= 0 || h[0] > 5) continue; for (let j = 0; j < 6; j++) { const f = (t * 0.42 + j / 6 + i * 0.37) % 1, w = sin(j * 2.4 + i + t * 0.8) * 0.05 * f; spot(to(c, h[0] - f * (0.34 + 0.2 * c.power), h[1] + 0.02 + f * 0.24, h[2] + w), 0.028 + 0.1 * f, 4, SMOKE, on * 0.7 * min(1, f * 7) * pow(1 - f, 1.1), EMBER, (1 - ss(0, 0.2, f)) * 0.8, j * 5 + i * 9 + floor(t * 0.42 + j / 6 + i * 0.37) * 3 + f * 1.5, 0.1); } if ((t * 1.7 + i * 0.31) % 1 < 0.10 * d) spot(to(c, h[0], h[1], h[2]), 0.08, 2, SPARK, 0.9, null, 0, t * 9, 0.12); }
@@ -1194,7 +1197,7 @@ const ShipRig = (() => {
 
   // The uniforms of one ship, set just before each of its meshes is drawn.
   function dress(o, at) {
-    const { u } = gpu, c = o.c, g = o.g; u.uR.value = c.m; u.uC.value = c.centre; u.uCell.value = o.cell; u.uShear.value = c.flat ? SHEAR : 0; u.uRecoil.value = c.kick; u.uBall.value = o.ball; u.uSh.value = o.sh; u.uV.value = o.eye; u.uPx.value = o.px; u.uT.value = c.t; u.uJet.value = c.jetColour; u.uPower.value = c.live; u.uFlash.value = c.flash; u.uShield.value = c.shield * c.shield; u.uDamage.value = c.damage; u.uHurt.value = g.sore; u.uHit.value = c.hitAt; u.uFar.value = c.far; u.uAt.value = at;
+    const { u } = gpu, c = o.c, g = o.g; u.uR.value = c.m; u.uC.value = c.centre; u.uCell.value = o.cell; u.uShear.value = c.flat ? SHEAR : 0; u.uRecoil.value = c.kick; u.uBall.value = o.ball; u.uSh.value = o.sh; u.uV.value = o.eye; u.uPx.value = o.px; u.uT.value = c.t; u.uJet.value = c.jetColour; u.uPower.value = c.live; u.uFlash.value = c.flash; u.uShield.value = c.shield * c.shield; u.uDamage.value = c.damage; u.uHurt.value = g.sore; u.uHit.value = c.hitAt; const w = SIDE[c.side].rim, r = u.uFar.value; r[0] = w[0]; r[1] = w[1]; r[2] = w[2]; r[3] = c.far; u.uAt.value = at;
   }
   function slot(g, i) {
     if (g.pool[i]) return g.pool[i]; const o = g.pool[i] = { fits: [], cell: [0, 0, 1, 0], sh: [0, 0, 1, 0], ball: null, eye: FLATEYE }, mesh = o.mesh = (m, order, k = -1) => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = order; q.onBeforeRender = (r, s, c, geo, mat) => { dress(o, k < 0 ? WHOLE : o.c.fits[k].at); mat.uniformsNeedUpdate = true; }; g.scene.add(q); return q; };

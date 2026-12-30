@@ -33,7 +33,6 @@ const REINFORCE = {
   visionEvery: 0.55,         // fog re-stamp interval (iOS fill-rate)
   toastQuiet: true,
   laneCol: "#57e6ff",
-  transitCol: "#ffd24a",
   snDCol: "#ff9a3c",
   rallyCol: "#b06cff",
   rivalCol: "#ff6a5e",
