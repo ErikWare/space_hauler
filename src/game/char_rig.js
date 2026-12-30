@@ -917,9 +917,9 @@ const CharRig = (() => {
       const r = new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true }); r.setPixelRatio(1); r.autoClear = false; r.setClearColor(0, 0);
       const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 12); cam.position.set(0, 6 * sin(BODY_PITCH), 6 * cos(BODY_PITCH)); cam.lookAt(0, 0, 0);
       const copy = document.createElement('canvas');
-      gpu = { r, cam, canvas, copy, ctx: copy.getContext('2d'), ok: true, frame: 0, scale: 1, mat: new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG }), id: new THREE.Matrix4() };
+      gpu = { r, cam, canvas, copy, ctx: copy.getContext('2d'), ok: true, revived: 0, frame: 0, scale: 1, mat: new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG }), id: new THREE.Matrix4() };
       canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); gpu.ok = false; });
-      canvas.addEventListener('webglcontextrestored', () => { gpu.ok = true; });
+      canvas.addEventListener('webglcontextrestored', () => { gpu.ok = true; gpu.revived++; });
     } catch (e) { dead = true; gpu = null; }
     return gpu;
   }
@@ -1054,7 +1054,8 @@ const CharRig = (() => {
 
   const clay = { clamp, lerp, ss, add, sub, mul, dot, cross, len, norm, ortho, qm, qr, qc, qx, qy, qz, qe, basis, smin, smax, ell, box, tor, tube, ring, lathe, rev, uni, cut, and, off, gem, slab, half, sym, at,
     hex, mix, sculptor, sculpt, geometry, skinned, mat4, BODY_PITCH, DEPTH, TILT, VIS };
-  return { available, renderer, clay, create: (look, o) => new Char(look, o), prepare, prepareStep, ready, keep, look, render, LOOKS, SETS: Object.keys(FOLK), CLIPS: Object.keys(CLIPS), DEPTH,
+  const revived = () => gpu ? gpu.revived : 0;                     // how often the context was lost and came back: other canvases lost their pixels too
+  return { available, renderer, revived, clay, create: (look, o) => new Char(look, o), prepare, prepareStep, ready, keep, look, render, LOOKS, SETS: Object.keys(FOLK), CLIPS: Object.keys(CLIPS), DEPTH,
     sculptStats: (look, detail = 0.7) => { const s = sculpt(buildParts(look, frameOf(look)), detail); return { verts: s.pos.length / 3, tris: s.idx.length / 3 }; },
     // test hook: gap between the tool and a wide hat, hood or helmet, in figure heights (negative = it cuts the brim)
     brimGap: c => {

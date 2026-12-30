@@ -145,8 +145,18 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
   `sx = W/2 + (wx - cam.x)*cam.z` (center the cam on the player first), then step ~200
   frames per action. `OVERWORLD.land(state, key)` switches worlds in place.
 - Real-device risks still open: WebKit phantom-primary pointers after system gestures,
-  canvas memory eviction after backgrounding (≈27 MB of baked chunks per world), first-view
-  bake hitch on old phones, drag magnitude off slightly on notched screens.
+  first-view bake hitch on old phones.
+
+## Notched screens and lost pictures
+
+- Drawing starts inside the safe area, but the canvas is the whole screen. `CONFIG.EDGE` (`fit()` in main.js) holds the
+  insets in logical units; `full()` is the whole canvas and `inSight()` the map on it. Anything that must fill the screen,
+  or decides what is in view, uses these two and never `0, 0, W, H`. HUD and dialogs stay on `CONFIG.W/H`.
+- A canvas drawn on top of the scene takes its transform from `g.getTransform()` (`drawLamps`), not from `canvas.width / CONFIG.W`.
+- Outdoors and in caves the camera stops where the canvas, not the safe area, meets the edge of the map.
+- When iOS ends the graphics process every 2D canvas loses its pixels too. `CharRig.revived()` counts the returns; `tick`
+  then calls `repaint()`. A new cached canvas belongs in there. Test it by clearing the canvases as well as losing the
+  context (`CharRig.loseContext`). Open: the glow pictures in `ambient.js` (`halos`) are kept for good and stay lost.
 
 ## Wilderness layer
 
@@ -384,7 +394,7 @@ light. Chimney smoke comes from `pic.smoke`. `unloadWorld` frees the pictures. T
 - Polish pass 2026-09-10 (scripted exploration on Mira: 12 far walks eff ≤1.35, no fails/stalls;
   gather/farm/refill/talk/quest loops; drag-steer cancels tap path and stops on release).
 - Real-device pass still owed (simulator boots fine): phantom pointers after system
-  gestures, canvas eviction after backgrounding, first-view bake hitch, notched-screen drag.
+  gestures, first-view bake hitch.
 - Sorn wayside pieces carry small sand pads under them (cosmetic).
 - Browser-verified 2026-09-09: glyph stones + analysis dialog, homestead deed sign/dialog,
   hall board, Lore tab, home compass. Fixes from that pass: dialog box height now follows

@@ -3106,6 +3106,7 @@ Object.assign(GAME, {
 });
 
 /*=== HARNESS:BOOT ===========================================================*/
+CONFIG.EDGE = { l: 0, r: 0, t: 0, b: 0 };   // set by fit()
 if (HEADLESS) {
   globalThis.GAME = GAME; globalThis.GAME_CONFIG = CONFIG;
   GAME.wireUI(null, null); GAME.init();
@@ -3140,6 +3141,7 @@ if (HEADLESS) {
   // Returns zeros on desktop/Android-without-cutout, which makes this a no-op there.
   // Cached — getComputedStyle forces layout, and toLog() runs on every
   // pointermove. Insets only change on resize / orientation, so fit() refreshes it.
+  // CONFIG.EDGE holds the same insets in logical units, for what must reach under them (overworld.js full()).
   let safeIns = { t: 0, b: 0, l: 0, r: 0 }, safePoll = 0;
   const safeInsets = () => safeIns;
   // Measure the four probe boxes rather than parsing computed padding: WKWebView
@@ -3186,6 +3188,7 @@ if (HEADLESS) {
     canvas.style.width = vw + "px"; canvas.style.height = vh + "px";   // fill the viewport (no letterbox)
     renderScaleX = (sw * dpr) / CONFIG.W;                // logical unit → device px
     renderScaleY = (sh * dpr) / CONFIG.H;
+    CONFIG.EDGE = { l: ins.l * dpr / renderScaleX, r: ins.r * dpr / renderScaleX, t: ins.t * dpr / renderScaleY, b: ins.b * dpr / renderScaleY };
     renderOffX = ins.l * dpr; renderOffY = ins.t * dpr;  // logical origin → inside the safe box
     // ForgeHUD lays out from the dims it's handed — feed it LOGICAL, not the
     // physical buffer, so its k/font sizing stays in logical units.
