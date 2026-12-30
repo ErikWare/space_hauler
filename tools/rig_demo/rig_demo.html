@@ -4448,6 +4448,7 @@ void main() {
 // CharRig.renderer()    the three.js renderer the characters use, or null; bldg_rig.js draws with it too, so
 //                        the page opens one WebGL context. Leave its size and render target as you found them.
 // CharRig.keep([looks])  frees every other look's mesh; call it when a world is left.
+// CharRig.clay          the clay kit the other rigs are built from: vectors, shapes, sculptor, shading, camera.
 // { detail: 1 } makes a finer mesh for close-ups; the default 0.7 is for the map.
 const CharRig = (() => {
   'use strict';
@@ -5472,7 +5473,9 @@ const CharRig = (() => {
   // The look of a townsperson by art set and slot ('a'..'i' or 0..8); undefined when there is none.
   const look = (set, slot) => (FOLK[set] || [])[typeof slot === 'number' ? slot : 'abcdefghi'.indexOf(slot)];
 
-  return { available, renderer, create: (look, o) => new Char(look, o), prepare, prepareStep, ready, keep, look, render, LOOKS, SETS: Object.keys(FOLK), CLIPS: Object.keys(CLIPS), DEPTH,
+  const clay = { clamp, lerp, ss, add, sub, mul, dot, cross, len, norm, ortho, qm, qr, qc, qx, qy, qz, qe, basis, smin, smax, ell, box, tor, tube, ring, lathe, rev, uni, cut, and, off, gem, slab, half, sym, at,
+    hex, mix, sculptor, sculpt, geometry, skinned, mat4, BODY_PITCH, DEPTH, TILT, VIS };
+  return { available, renderer, clay, create: (look, o) => new Char(look, o), prepare, prepareStep, ready, keep, look, render, LOOKS, SETS: Object.keys(FOLK), CLIPS: Object.keys(CLIPS), DEPTH,
     sculptStats: (look, detail = 0.7) => { const s = sculpt(buildParts(look, frameOf(look)), detail); return { verts: s.pos.length / 3, tris: s.idx.length / 3 }; },
     // test hook: gap between the tool and a wide hat, hood or helmet, in figure heights (negative = it cuts the brim)
     brimGap: c => {
