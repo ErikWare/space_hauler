@@ -9,7 +9,9 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-SHIPS = ["vulture", "krag_ironclad", "vex_saber", "nox_veil", "vex_fighter", "pirate_raider"]
+PLAYER = ["vulture", "atlas", "aegis", "krag_ironclad", "krag_warbarge", "krag_dreadnought", "vex_lance", "vex_saber", "vex_executor", "nox_veil", "nox_umbra", "nox_eclipse"]
+RAIDERS = [f + "_" + k for f in ("krag", "vex", "nox", "pirate") for k in ("fighter", "raider", "gunship", "carrier")]
+PLAIN = ["drone_t0", "drone_t1", "drone_t2", "npc_miner", "npc_hauler", "npc_trader", "npc_tug", "asteroid_a", "asteroid_b", "asteroid_c", "junk_crate", "junk_panel", "junk_can"]
 FRAMES = ["", "_thrust", "_thrust_b", "_thrust_boost", "_fire_laser", "_fire_cannon", "_fire_missile", "_shield_hit", "_damage", "_beauty"]
 
 
@@ -19,13 +21,14 @@ def read(*p):
 
 
 art = {}
-for s in SHIPS:
+for name, file in [(s, "ship_" + s) for s in PLAYER + RAIDERS + ["reva"]] + [(s, s) for s in PLAIN]:
     for f in FRAMES:
-        p = os.path.join(ROOT, "sprites", "space", "ship_" + s + f + ".png")
+        p = os.path.join(ROOT, "sprites", "space", file + f + ".png")
         if os.path.exists(p):
-            b = io.BytesIO()
-            Image.open(p).save(b, "WEBP", quality=88, method=4)
-            art[s + f] = "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
+            im, b = Image.open(p), io.BytesIO()
+            im.thumbnail((400, 400))
+            im.save(b, "WEBP", quality=84, method=4)
+            art[name + f] = "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
 page = read(HERE, "template.html")
 for mark, body in (("/*THREE*/", read(ROOT, "src/vendor/three.bundle.js")), ("/*RIG*/", read(ROOT, "src/game/char_rig.js")), ("/*SHIPS*/", read(ROOT, "src/game/ship_rig.js")), ("/*ART*/{}", json.dumps(art))):
     assert page.count(mark) == 1 and "</script" not in body, mark

@@ -8,7 +8,7 @@ const BUDGET = { false: 12000, true: 26000 };                        // triangle
 const s0 = Rig.create('vulture', { width: 80 }); s0.fire('laser'); s0.hit(1); s0.advance(0.016);
 ck(Rig.available() === false && Rig.render([s0], 2) === false && !s0.draw(null, 0, 0), 'no DOM: not available, draws nothing, no throw');
 for (const id in Rig.SHIPS) {
-  const d = Rig.SHIPS[id], png = fs.readFileSync(path.join(root, 'sprites/space/ship_' + id + '.png')), ratio = png.readUInt32BE(20) / png.readUInt32BE(16);
+  const d = Rig.SHIPS[id], old = d.cls ? 'drone_t' + d.tier : /^npc_/.test(id) ? id : 'ship_' + id, png = fs.readFileSync(path.join(root, 'sprites/space/' + old + '.png')), ratio = png.readUInt32BE(20) / png.readUInt32BE(16);
   ck(Math.abs(d.aspect - ratio) < 0.01, id + ': frame has the shape of the old picture');
   for (const close of [false, true]) {
     const s = Rig.sculpt(id, close), again = Rig.sculpt(id, close), n = s.pos.length / 3, t = s.idx.length / 3, what = id + (close ? ' close' : '') + ': ';
@@ -20,7 +20,30 @@ for (const id in Rig.SHIPS) {
       const face = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; if (face[0] * s.nrm[a] + face[1] * s.nrm[a + 1] + face[2] * s.nrm[a + 2] < -1e-7) wrong++;
     }
     ck(wrong / t < 0.01, what + 'faces point outward (' + wrong + ' of ' + t + ' do not)');
-    ck(s.jets.length > 0 && s.muz.length > 0 && s.hurt.length > 0, what + s.jets.length + ' engines, ' + s.muz.length + ' muzzles, ' + s.hurt.length + ' damage spots');
+    ck(s.jets.length > 0 && s.hurt.length > 0 && (d.mounts ? d.mounts.length === 3 && !s.muz.length : d.unarmed ? !s.muz.length : s.muz.length > 0), what + s.jets.length + ' engines, ' + s.muz.length + ' muzzles, ' + s.hurt.length + ' damage spots');
   }
 }
+// fitted modules: meshes of their own, chosen by the game's loadout
+for (const id in Rig.FITTINGS) { const f = Rig.FITTINGS[id], s = Rig.sculpt(id), t = s.idx.length / 3; ck(s.pos.every(Number.isFinite) && t < 1500, 'fitting ' + id + ': clean mesh, ' + t + ' triangles'); ck(!f.muz === !['laser', 'cannon', 'missile'].includes(id) && !f.tip === !['repair', 'remote'].includes(id), 'fitting ' + id + ': weapons have a muzzle, helpers a beam tip'); }
+const load = [{ type: 'weapon', name: 'Light Laser' }, { type: 'weapon', name: 'Drone Cannon' }, { type: 'weapon', name: 'x', srcItem: { weapon: { type: 'missile' } } }, { type: 'repair' }, { type: 'remote' }, { type: 'utility' }, undefined].map(Rig.fitting);
+ck(load.join() === 'laser,cannon,missile,repair,remote,utility,', 'loadout to parts: ' + load);
+const d9 = Object.values(Rig.SHIPS).filter(d => d.cls); ck(d9.length === 9 && new Set(d9.map(d => d.cls + d.tier)).size === 9, 'nine drones: three classes in three tiers');
+
+// towing: the game's loads go in, only a picture comes out
+const pen = () => { const at = []; return new Proxy({ at }, { get: (o, k) => k === 'at' ? at : k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k in o ? o[k] : (x, y) => { if (k === 'moveTo' || k === 'arc' || k === 'lineTo') at.push([k, x, y]); }, set: () => true }); };
+const PLAYER = ['vulture', 'atlas', 'aegis', 'krag_ironclad', 'krag_warbarge', 'krag_dreadnought', 'vex_lance', 'vex_saber', 'vex_executor', 'nox_veil', 'nox_umbra', 'nox_eclipse'];
+for (const id of PLAYER) {
+  const d = Rig.SHIPS[id], s = Rig.sculpt(id, true); let top = -9; if (d.tow) for (let i = 0; i < s.pos.length; i += 3) if (Math.hypot(s.pos[i] - d.tow[0], s.pos[i + 2] - d.tow[2]) < 0.045) top = Math.max(top, s.pos[i + 1]);
+  ck(d.tow && Math.abs(top - d.tow[1]) < 0.05, id + ': tow point on the deck, ' + (d.tow && (d.tow[1] - top).toFixed(3)) + ' over it');
+  let off = 0, moved = 0, seen = 0; for (let k = 0; k < 8; k++) for (const bank of [-0.5, 0, 0.5]) {
+    const c = Rig.create(id, { width: 100, heading: k * Math.PI / 4 }), loads = [{ key: 'rock', x: -70, y: 12, r: 20, leash: 72 }, { key: 'crate', x: -150, y: 40, r: 10, leash: 98 }], was = JSON.stringify(loads);
+    for (let i = 0; i < 60; i++) { c.towing(loads); c.advance(1 / 60); } if (JSON.stringify(loads) !== was || c.x !== undefined) moved++; c.bank = bank; const g = pen(); c.drawLines(g, 500, 300); const [x, y, z] = d.tow, y1 = y * Math.cos(bank) - z * Math.sin(bank), z1 = y * Math.sin(bank) + z * Math.cos(bank), x2 = x * Math.cos(c.nose) - y1 * Math.sin(c.nose), up = x * Math.sin(c.nose) + y1 * Math.cos(c.nose), h = c.heading;
+    const want = [(x2 * Math.cos(h) - z1 * Math.sin(h)) * 50, (x2 * Math.sin(h) + z1 * Math.cos(h) - 0.32 * up) * 50], first = g.at.find(p => p[0] === 'moveTo'); if (first) seen++; off = Math.max(off, first ? Math.hypot(first[1] - want[0], first[2] - want[1]) : 99);
+  }
+  ck(off < 0.01 && seen === 24 && !moved, id + ': line starts at the tow point at 8 headings and 3 banks, loads untouched');
+}
+{ const c = Rig.create('vulture', { width: 80, thrust: 1 }), free = Rig.create('vulture', { width: 80, thrust: 1 }), run = (l, t) => { for (let i = 0; i < t * 60; i++) { c.towing(l); c.advance(1 / 60); free.advance(1 / 60); } }, A = { key: 'a', x: -70, y: 0, r: 20, leash: 68 }, B = { key: 'b', x: -140, y: 0, r: 10, leash: 98 };
+  run([A], 2); const one = c.weight; run([A, B], 2); const two = c.weight; ck(one > 0.3 && two > one && c.nose > free.nose + 0.04, 'weight: ' + one.toFixed(2) + ' with a rock, ' + two.toFixed(2) + ' with a crate behind it, nose up');
+  run([B], 0.1); ck(c.lines.length === 2 && c.lines[0].key === 'b' && c.lines[1].gone > 0, 'dropping the first load keeps the second and reels one line in'); run([], 3); ck(!c.lines.length && c.weight < 0.01, 'all let go: no line, no weight'); c.towing([]); const g = pen(); c.drawLines(g, 0, 0); ck(!g.at.length, 'nothing drawn without a load'); }
+for (const type of ['repair', 'shield']) { const c = Rig.create('drone_repair_t1', { width: 28.8, loadout: ['remote', 'repair'], auto: false }), aim = { type, x: 90, y: 20, r: 30 }; c.beam = aim; for (let i = 0; i < 30; i++) c.advance(1 / 60); const g = pen(), id = type === 'repair' ? 'repair' : 'remote', f = c.fits.find(f => f.id === id), t = Rig.FITTINGS[id].tip, p = c.points('beam')[0]; c.drawLines(g, 0, 0); const lit = g.at.length, x = (t[0] + f.at[0]) * 14.4; c.beam = null; for (let i = 0; i < 30; i++) c.advance(1 / 60); const h = pen(); c.drawLines(h, 0, 0); ck(lit > 20 && Math.abs(p.x - x) < 0.01 && !h.at.length, type + ' beam: leaves from its own fitting, ends with the target'); }
 process.exit(bad ? 1 : 0);
