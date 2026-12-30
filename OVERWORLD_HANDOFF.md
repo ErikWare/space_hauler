@@ -26,9 +26,9 @@ own tint palette, weather effect, ambience, tree/rock/berry species, size and pl
 
 ## Player loop (all worlds)
 
-Land → walk (tap-to-path with BFS, drag-joystick, WASD) → contextual taps: hoe the fenced
-plot, plant the selected native seed, water (can refills at wells / water, not lava or
-coolant), harvest; chop/mine/pick nodes (multi-hit, regrow after N days); talk (friendship
+Land → walk (tap-to-path with BFS, drag-joystick, WASD) → contextual taps, with the tool in
+hand deciding what a bed gets: Hoe digs, Seeds plants the selected native seed, Can waters (refills at wells /
+water, not lava or coolant), Hand only harvests; chop/mine/pick nodes (multi-hit, regrow after N days); talk (friendship
 points, gifts, chained quests with locks); trade (Buy and Sell tabs, native seeds, 2× for foreign
 crops/meals straight from the ship's hold, trader ♥ discounts, bigger can); craft at the single bench by the farmhouse
 (planks/bricks/jam/fertilizer + a stew and a preserve per world; meals = day speed buff;
@@ -219,6 +219,13 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
   and maps react on the press. A press on the world only records its spot and acts when lifted (a tap)
   or after resting `HOLD` (0.3 s, so a pointerup iOS drops still acts); travelling `DRAG` (14 px) first
   makes it a steer that never acts. A slow drag keeps resetting the rest timer. `_tapAt` = press + release.
+- **Tools and strokes**: `tool` (hand / hoe / seeds / can, `TOOLS`) is never saved; landing and every morning put
+  the Hand back. `takes(world, i, job)` is the one rule for what a bed accepts, `bedJob` the order. A drag that
+  starts on soil with a tool out (or on a ripe bed with the Hand) is a stroke: `crossBeds` queues beds into `p.queue`,
+  `nextBed` walks and works them through the usual `startWork`, checking each again so nothing is wasted. Everywhere
+  else a drag steers. A second stroke joins the queue; a tap, steering, a dialog or a new day drops it. The camera
+  holds still under the finger and slides only near the edge the finger moved towards. Ripe beds are also picked by
+  a tap with any tool. Bed states: pale with an empty drop = dry, dark with a full drop = watered, gold tick = ripe.
 - Multi-hit nodes/sites: a TAP is one hit by design (tree/rock 3, berry 1) — the repeated tap is
   part of the gathering feel. HOLDING the press on the node keeps swinging every `WORK_GAP`
   (0.45 s) via `p.work`, which `tick` clears the moment `ptr` is gone/moved/not yet acted or a new order lands.

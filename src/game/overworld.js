@@ -361,6 +361,7 @@ const OVERWORLD = (() => {
   let floats = [];       // rising pickup text
   let specks = [];       // drifting pollen / leaves
   let tapMark = null;
+  let tool = 'hand';     // the tool bar: hand / hoe / seeds / can; back to hand on landing and every morning
   let rain = null;       // screen-space rain streaks
   const sfx = (n) => { if (typeof AUDIO !== 'undefined' && AUDIO.play) AUDIO.play(n); };
   function floatText(x, y, text, col) { floats.push({ x, y: y - 40, text, col: col || '#fff', life: 1.3 }); }
@@ -809,7 +810,7 @@ const OVERWORLD = (() => {
   function autosave() { if (_testing) return; try { if (typeof GAME !== 'undefined' && GAME.saveGame) GAME.saveGame(); } catch (e) { /* soft */ } }
   function newDay(world, viaSleep) {
     const sv = world.sv;
-    sv.day++; sv.time = DAY_START;
+    sv.day++; sv.time = DAY_START; tool = 'hand'; world.player.queue = null;
     const WD = world.def.weather, wasWet = sv.weather === 'rain';
     for (const k of Object.keys(sv.crops)) { const c = sv.crops[k]; c.prog += (c.wet || wasWet) ? 1 : 0.5; c.wet = 0; }
     for (const id of Object.keys(sv.gone)) {
@@ -1128,21 +1129,30 @@ const OVERWORLD = (() => {
   // arrival on the job is accepted: moving, a new touch or leaving lands it at once
   // (landWork), so a hit is never lost, doubled, or paid for twice.
   //   clip: rig clip · from/top/hit/end: clip phases where it starts, is fully raised, lands,
-  //   and lets go · tail: seconds from hit to end · reach: px from the feet to the contact spot
+  //   and lets go · tail: seconds from hit to end · reach: px from the feet to the contact spot ·
+  //   row: seconds given to each bed of a stroke before walking on
   const LEAD = 0.08, WIND = 0.2, CARRY = 1.6, SLIDE = 1 / 14;   // SLIDE: s the hero coasts after the stick or path lets go
   const MOVES = {
-    hoe:   { clip: 'hoe',   from: 0.12, top: 0.34, hit: 0.47, end: 0.8,  tail: 0.42, reach: [21, 12] },
+    hoe:   { clip: 'hoe',   from: 0.12, top: 0.34, hit: 0.47, end: 0.8,  tail: 0.42, reach: [21, 12], row: 0.2 },
     chop:  { clip: 'chop',  from: 0.12, top: 0.33, hit: 0.46, end: 0.7,  tail: 0.32, reach: [30, 18] },
     mine:  { clip: 'mine',  from: 0.12, top: 0.36, hit: 0.48, end: 0.72, tail: 0.32, reach: [26, 14] },
-    water: { clip: 'water', from: 0,    top: 0.1,  hit: 0.2,  end: 0.55, tail: 0.8,  reach: [20, 12] },
-    reach: { clip: 'pick',  from: 0,    top: 0.12, hit: 0.24, end: 0.34, tail: 0.22, reach: [19, 12] },
-    pull:  { clip: 'pick',  from: 0,    top: 0.2,  hit: 0.36, end: 0.9,  tail: 0.95, reach: [19, 12] },
+    water: { clip: 'water', from: 0,    top: 0.1,  hit: 0.2,  end: 0.55, tail: 0.8,  reach: [20, 12], row: 0.3 },
+    reach: { clip: 'pick',  from: 0,    top: 0.12, hit: 0.24, end: 0.34, tail: 0.22, reach: [19, 12], row: 0.15 },
+    pull:  { clip: 'pick',  from: 0,    top: 0.2,  hit: 0.36, end: 0.9,  tail: 0.95, reach: [19, 12], row: 0.3 },
   };
   const BESIDE = { reach: [36, 30] };
   const JOB = { till: 'hoe', plant: 'reach', water: 'water', refill: 'water', harvest: 'pull', salvage: 'mine', chest: 'reach', pickup: 'reach' };
   const moveOf = a => MOVES[a.type === 'node' ? (MINEY[a.ent.node] ? 'mine' : a.ent.node === 'berry' ? 'reach' : 'chop') : JOB[a.type]] || null;
+  // What each tool does to a bed, and whether tile i can take it now.
+  const TOOLS = { hand: 'harvest', hoe: 'till', seeds: 'plant', can: 'water' };
+  function takes(world, i, job) {
+    const c = world.sv.crops[i], g = world.ground[i], ripe = c && c.prog >= SEEDS[c.sp].days;
+    return job === 'till' ? !c && !!world.farmable[i] && GFAM[g] === 0 && !world.solid[i] : job === 'plant' ? !c && g === G.SOIL : job === 'water' ? !!c && !ripe && !c.wet : !!ripe;
+  }
+  const seedOf = (world) => world.def.crops[world.seedSel % world.def.crops.length];
+  const bedJob = (world, i, job) => ({ type: job, i, sp: seedOf(world), x: (i % MW + 0.5) * T, y: (((i / MW) | 0) + 0.5) * T, goal: { tx: i % MW, ty: (i / MW) | 0 }, range: T * 1.3 });
   // Nothing to swing at: doAction only says why (no seeds, dry can, empty chest).
-  const refused = (world, s, a) => a.type === 'plant' ? (s.seedBag[world.def.crops[world.seedSel % world.def.crops.length]] | 0) <= 0 : a.type === 'water' ? world.sv.can <= 0 : a.type === 'chest' && a.ent.opened;
+  const refused = (world, s, a) => a.type === 'plant' ? (s.seedBag[a.sp] | 0) <= 0 : a.type === 'water' ? world.sv.can <= 0 : a.type === 'chest' && a.ent.opened;
   // Distance to the job in reaches: 1 = the tool lands on it. ahead: seconds of coasting to allow for.
   const reaches = (p, a, m, ahead) => Math.hypot((a.x - p.x - (p.vx || 0) * WALK * ahead) / m.reach[0], (a.y - p.y - (p.vy || 0) * WALK * ahead) / m.reach[1]);
   function newSwing(world, s, a) {
@@ -1157,6 +1167,27 @@ const OVERWORLD = (() => {
     if (!m || refused(world, s, a)) { p.swing = null; doAction(world, s, a); return; }
     if (!p.swing || p.swing.a !== a || p.swing.hit) p.swing = newSwing(world, s, a);
     p.swing.due = true; if (p.swing.u > 0.85) landWork(world);
+  }
+  // A stroke: dragging from a bed queues every bed it crosses that can take the tool, and the
+  // hero works them in order. Each bed is checked again when its turn comes, so nothing is wasted.
+  function crossBeds(world, x, y) {
+    const p = world.player, q = ptr, n = Math.ceil(Math.hypot(x - q.wx, y - q.wy) / 8) || 1;
+    for (let k = 1; k <= n; k++) {
+      const tx = Math.floor((q.wx + (x - q.wx) * k / n) / T), ty = Math.floor((q.wy + (y - q.wy) * k / n) / T), i = inMap(tx, ty) ? idx(tx, ty) : -1;
+      const doing = p.act || (p.swing && p.swing.due ? p.swing.a : null);
+      if (i >= 0 && takes(world, i, q.stroke) && !(doing && doing.i === i) && !p.queue.some(a => a.i === i)) p.queue.push(bedJob(world, i, q.stroke));
+    }
+    q.wx = x; q.wy = y;
+  }
+  function nextBed(world, s) {
+    const p = world.player;
+    while (p.queue.length) {
+      const a = p.queue.shift(); if (!takes(world, a.i, a.type)) continue;
+      if (refused(world, s, a)) { doAction(world, s, a); p.queue = null; return; }   // says what ran out
+      p.path = findPath(world, Math.floor(p.x / T), Math.floor(p.y / T), a.goal.tx, a.goal.ty, p.x, p.y); if (!p.path) continue;
+      p.act = a; p.wpT = 0; p.wpD = null; return;
+    }
+    if (!(ptr && ptr.stroke)) p.queue = null;
   }
   function landWork(world) {
     const q = world.player.swing; if (!q || !q.due) return;
@@ -1185,7 +1216,7 @@ const OVERWORLD = (() => {
     if (a.type === 'till') { if (world.ground[a.i] === G.SOIL) return; world.ground[a.i] = G.SOIL; sv.tilled.push(a.i); dirtyTile(a.i); burst(a.x, a.y, '#8a5a30', 8); sfx('ow_dig'); cam.shake = 2; return; }
     if (a.type === 'plant') {
       if (sv.crops[a.i]) return;
-      const sp = world.def.crops[world.seedSel % world.def.crops.length];
+      const sp = a.sp || seedOf(world);
       if ((s.seedBag[sp] | 0) <= 0) { say('No ' + SEEDS[sp].name.toLowerCase() + ' seeds. ' + world.def.folk[2].name + ' at the ' + world.byId.guild.name + ' sells them.', '#ff9a3c'); return; }
       s.seedBag[sp]--; const fert = (sv.inv.fertilizer | 0) > 0; if (fert) inv(sv, 'fertilizer', -1);
       sv.crops[a.i] = { sp, prog: fert ? 1 : 0, wet: sv.weather === 'rain' ? 1 : 0 }; burst(a.x, a.y, '#9fd36a', 6); sfx('ow_plant'); floatText(a.x, a.y, SEEDS[sp].name + (fert ? ' +fertilizer' : ''), '#cfe8b0'); return;
@@ -1293,7 +1324,7 @@ const OVERWORLD = (() => {
   }
 
   // ── dialog ───────────────────────────────────────────────────────────────
-  function openDialog(world, d) { if (d.npc) world.player.talk = 1.9; world.player.carry = null; d.shown = 0; world.dlg = d; world.player.path = null; world.player.act = null; world.player.work = null; sfx('ow_talk'); }
+  function openDialog(world, d) { if (d.npc) world.player.talk = 1.9; world.player.carry = null; d.shown = 0; world.dlg = d; world.player.path = null; world.player.act = null; world.player.work = null; world.player.queue = null; sfx('ow_talk'); }
   function openTalk(world, s, npc) {
     const def = npc.def, sv = world.sv, q = def.quest && world.def.quests[def.quest], st = def.quest ? (sv.quests[def.quest] | 0) : 2;
     npc.talkT = 3; npc.path = null;
@@ -1411,7 +1442,6 @@ const OVERWORLD = (() => {
   }
   function actionFor(world, s, wx, wy) {
     const e = pickEntity(world, wx, wy);
-    const sv = world.sv;
     if (e) {
       const tx = e.tx != null ? e.tx : Math.floor(e.x / T), ty = e.ty != null ? e.ty : Math.floor(e.y / T);
       // reach the door tile for buildings, an adjacent tile for everything else
@@ -1428,11 +1458,10 @@ const OVERWORLD = (() => {
     if (!inMap(tx, ty)) return null;
     const i = idx(tx, ty), g = world.ground[i], cx = (tx + 0.5) * T, cy = (ty + 0.5) * T;
     if (g === G.WATER) return world.def.liquid === 'water' ? { type: 'refill', x: cx, y: cy, goal: { tx, ty }, range: T * 1.6 } : { type: 'walk', x: wx, y: wy, goal: { tx, ty } };
-    if (sv.crops[i]) { const c = sv.crops[i]; if (c.prog >= SEEDS[c.sp].days) return { type: 'harvest', i, x: cx, y: cy, goal: { tx, ty }, range: T * 1.3 }; if (!c.wet) return { type: 'water', i, x: cx, y: cy, goal: { tx, ty }, range: T * 1.3 }; return { type: 'walk', x: cx, y: cy, goal: { tx, ty } }; }
-    if (g === G.SOIL) return { type: 'plant', i, x: cx, y: cy, goal: { tx, ty }, range: T * 1.3 };
-    if (world.farmable[i] && GFAM[g] === 0) return { type: 'till', i, x: cx, y: cy, goal: { tx, ty }, range: T * 1.3 };
+    for (const job of [TOOLS[tool], 'harvest']) if (takes(world, i, job)) return bedJob(world, i, job);   // a ripe bed is picked whatever is in hand
     return { type: 'walk', x: wx, y: wy, goal: { tx, ty } };
   }
+  const MARK = { walk: '#ffffff', till: '#e0a45e', plant: '#9fd36a', water: '#6fb7ff', refill: '#6fb7ff', harvest: '#ffd24a' };
   function orderAction(world, s, a) {
     const p = world.player;
     if (!a) return;
@@ -1440,9 +1469,13 @@ const OVERWORLD = (() => {
     const path = findPath(world, ptx, pty, a.goal.tx, a.goal.ty, p.x, p.y);
     if (!path) { say('Can\'t get there.', '#ff9a3c', 1.4); return; }
     if (a.type === 'walk' && walkable(world, a.goal.tx, a.goal.ty)) path.push({ x: a.x, y: a.y });
-    p.path = path; p.act = a.type === 'walk' ? null : a; p.wpT = 0; p.wpD = null;
+    p.path = path; p.act = a.type === 'walk' ? null : a; p.queue = null; p.wpT = 0; p.wpD = null;
+    if (a.type === 'walk' && tool === 'hand' && !world.interior) {   // say which tool this bed wants
+      const i = idx(a.goal.tx, a.goal.ty), want = takes(world, i, 'water') ? 'Pick the Can to water' : takes(world, i, 'plant') ? 'Pick Seeds to plant here' : takes(world, i, 'till') ? 'Pick the Hoe to dig here' : null;
+      if (want) world.tip = { text: want, t: 3 };
+    }
     if (typeof input !== 'undefined') { p.axIgn = input.ax; p.ayIgn = input.ay; }   // whatever the stick reads now is not a new command
-    tapMark = { x: a.x, y: a.y, t: 0.8, col: a.type === 'walk' ? '#ffffff' : a.type === 'till' ? '#c58a4a' : a.type === 'plant' ? '#9fd36a' : a.type === 'water' || a.type === 'refill' ? '#6fb7ff' : '#ffd24a' };
+    tapMark = { x: a.x, y: a.y, t: 0.8, col: MARK[a.type] || '#ffd24a' };
   }
   function nearest(world, s) {
     const p = world.player; let best = null, bd = 1e9;
@@ -1708,8 +1741,10 @@ const OVERWORLD = (() => {
         const ph = (now * 0.6 + tx * 0.7 + ty * 1.3) % 1;
         g.fillStyle = 'rgba(255,255,255,' + (0.10 + 0.10 * Math.sin(ph * Math.PI * 2)) + ')';
         g.fillRect(tx * T + 6 + ph * 20, ty * T + 12 + ((tx * 7) % 20), 14, 2);
-      } else if (gt === G.SOIL && sv.crops[i] && sv.crops[i].wet) {
-        g.fillStyle = 'rgba(30,15,5,0.35)'; g.beginPath(); g.roundRect(tx * T + 3, ty * T + 3, T - 6, T - 6, 8); g.fill();
+      } else if (gt === G.SOIL && sv.crops[i]) {   // ripe glows gold, watered is dark, dry is pale
+        const ripe = takes(w, i, 'harvest');
+        g.fillStyle = ripe ? 'rgba(255,200,60,0.3)' : sv.crops[i].wet ? 'rgba(22,16,30,0.5)' : 'rgba(255,228,178,0.24)'; g.beginPath(); g.roundRect(tx * T + 3, ty * T + 3, T - 6, T - 6, 8); g.fill();
+        if (ripe) { g.strokeStyle = 'rgba(255,214,90,0.85)'; g.lineWidth = 2; g.stroke(); }
       }
     }
     for (const pl of (w.plots || [])) {
@@ -1720,6 +1755,7 @@ const OVERWORLD = (() => {
       g.save(); g.setLineDash([10, 8]); g.strokeStyle = 'rgba(255,230,150,0.55)'; g.lineWidth = 2; g.strokeRect(X + 2, Y + 2, Wd - 4, Hd - 4); g.setLineDash([]);
       g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.strokeText(label, X + Wd / 2, Y + Hd - 8); g.fillStyle = 'rgba(255,230,150,0.95)'; g.fillText(label, X + Wd / 2, Y + Hd - 8); g.restore();
     }
+    if (p.queue) for (const a of p.queue) { g.strokeStyle = MARK[a.type]; g.lineWidth = 3; g.beginPath(); g.roundRect(a.x - T / 2 + 4, a.y - T / 2 + 4, T - 8, T - 8, 8); g.stroke(); }
     if (tapMark && tapMark.t > 0) { g.strokeStyle = tapMark.col; g.globalAlpha = Math.min(1, tapMark.t * 2); g.lineWidth = 2; g.beginPath(); g.arc(tapMark.x, tapMark.y, 10 + (0.8 - tapMark.t) * 14, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
     const near0 = w.near;
     if (near0) { const b = spriteBox(near0); g.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.2 * Math.sin(now * 5)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(near0.x, near0.y - 2, Math.max(16, b.w * 0.42), Math.max(6, b.w * 0.14), 0, 0, Math.PI * 2); g.stroke(); }
@@ -1747,7 +1783,7 @@ const OVERWORLD = (() => {
         if (im) g.drawImage(im, e.x - h * im.naturalWidth / im.naturalHeight / 2, e.y - h, h * im.naturalWidth / im.naturalHeight, h);
         else { g.fillStyle = st === 3 ? '#ffb347' : '#5fb04a'; g.beginPath(); g.arc(e.x, e.y - h / 2, h / 2, 0, Math.PI * 2); g.fill(); }
         g.restore();
-        if (st === 3) { g.fillStyle = '#ffffff'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText('✓', e.x + 12, e.y - h - 2); }
+        bedBadge(g, e.x + 15, e.y - T * 0.92 + 10, st === 3 ? 'ripe' : e.c.wet ? 'wet' : 'dry');
         continue;
       }
       if (e.kind === 'fly') { const im = art('scat_' + w.def.set + '_critter'); const sc = 0.9 + 0.1 * Math.sin(e.f.t * 18); if (im) g.drawImage(im, e.x - 9 * sc, e.y - 40, 18 * sc, 18 * sc * im.naturalHeight / im.naturalWidth); continue; }
@@ -1807,6 +1843,13 @@ const OVERWORLD = (() => {
     }
     drawHUD(g, s);
     if (w.fade > 0.001) { g.fillStyle = 'rgba(0,0,0,' + w.fade + ')'; g.fillRect(0, 0, W, H); if (w.fade > 0.4) { g.fillStyle = '#e8e2c8'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText(w.fadeMsg, W / 2, H / 2); } }
+  }
+  // Told apart by shape as well as colour: gold tick, full drop, empty drop.
+  function bedBadge(g, x, y, state) {
+    g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath();
+    if (state === 'ripe') { g.arc(x, y, 8, 0, Math.PI * 2); g.fillStyle = '#ffd24a'; g.fill(); g.strokeStyle = '#3a2408'; g.beginPath(); g.moveTo(x - 4, y); g.lineTo(x - 1, y + 3.5); g.lineTo(x + 4, y - 3.5); g.stroke(); return; }
+    g.moveTo(x, y - 8); g.quadraticCurveTo(x + 6, y - 1, x + 5, y + 2.5); g.arc(x, y + 2.5, 5, 0, Math.PI); g.quadraticCurveTo(x - 6, y - 1, x, y - 8); g.closePath();
+    g.fillStyle = state === 'wet' ? '#58b4ff' : 'rgba(30,18,8,0.55)'; g.fill(); g.strokeStyle = state === 'wet' ? '#dff1ff' : '#ffe9c4'; g.lineWidth = 1.5; g.stroke();
   }
   function plateText(world, e) {
     if (e.kind === 'npc') { const l = friendLvl(world.sv, e.id); return e.name + (l ? ' ' + '♥'.repeat(l) : '') + ' · talk'; }
@@ -2029,18 +2072,26 @@ const OVERWORLD = (() => {
       if (rows.length > most) { const r = rows[most - 1]; let more = rows.slice(most).reduce((n, q) => n + q.length, 0); while (wide(r.concat('+' + more)) > room) { r.pop(); more++; } r.push('+' + more); rows.length = most; }
       rows.forEach((r, i) => pill(g, 12, (aq ? 76 : 46) + i * 28, wide(r), 26, r.join('  '), null, 'left'));
     }
-    // bottom bar: seed selector + can + quest chip
-    const by = H - 62;
-    const sp = w.def.crops[w.seedSel % w.def.crops.length];
-    const seedR = { x: 12, y: by, w: 150, h: 40, id: 'seed' }; ui.rects.push(seedR);
-    pill(g, seedR.x, seedR.y, seedR.w, seedR.h, SEEDS[sp].em + ' ' + SEEDS[sp].name + ' ×' + (s.seedBag[sp] | 0) + '  ▸', '#cfe8b0');
-    pill(g, 172, by, 92, 40, '💧 ' + sv.can + '/' + canMax(sv), '#9fd0ff');
+    // tool bar (44 px targets); the tool in hand is lit, tapping Seeds again changes the crop
+    const by = H - 70, sp = seedOf(w), bag = s.seedBag[sp] | 0, dry = sv.can <= 0;
+    let bx = 12; const cell = (id, wd, col, l1, l2) => {
+      const on = tool === id; ui.rects.push({ x: bx, y: by, w: wd, h: 44, id: 'tool', tool: id });
+      g.fillStyle = on ? '#ffd98a' : 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(bx, by, wd, 44, 12); g.fill();
+      g.textAlign = 'center'; g.fillStyle = on ? '#1a1f28' : col; g.font = 'bold 13px sans-serif'; g.fillText(l1, bx + wd / 2, by + (l2 ? 18 : 27)); if (l2) { g.font = '12px sans-serif'; g.fillText(l2, bx + wd / 2, by + 35); }
+      bx += wd + 6;
+    };
+    cell('hand', 60, '#f0eadb', 'Hand'); cell('hoe', 56, '#e8c39a', 'Hoe');
+    cell('seeds', W - 24 - 60 - 56 - 72 - 18, bag ? '#cfe8b0' : '#8b93a0', 'Seeds', SEEDS[sp].em + ' ' + SEEDS[sp].name + ' ×' + bag + ' ▸');
+    cell('can', 72, dry ? '#ff9a3c' : '#9fd0ff', 'Can', sv.can + '/' + canMax(sv));
+    const low = w.dlg || w.interior ? null : tool === 'can' && sv.can <= 2 ? (dry ? '⚠ Can empty: refill at a well' + (w.def.liquid === 'water' ? ' or the water' : '') : '⚠ Can nearly empty: ' + sv.can + ' left') : tool === 'seeds' && !bag ? '⚠ No ' + SEEDS[sp].name.toLowerCase() + ' seeds: the ' + w.byId.guild.name + ' sells them' : null;
+    if (low) { g.font = 'bold 13px sans-serif'; const tw = g.measureText(low).width + 24; pill(g, W / 2 - tw / 2, by - 34, tw, 26, low, '#ffb45e'); }
     // hint (the generic one fades out after the first minute on the surface)
-    if (!w.dlg && (w.hint || w.dayT < 60)) { g.fillStyle = 'rgba(240,234,219,' + (w.hint ? 0.9 : Math.max(0, Math.min(0.85, (60 - w.dayT) / 8))) + ')'; g.font = '12px sans-serif'; g.textAlign = 'center'; g.fillText(w.hint || 'Tap to walk · tap things to use them · drag to steer', W / 2, H - 12); }
+    const how = { hoe: 'Tap grass inside a fence to dig · drag from a bed to dig a row', seeds: 'Tap an empty bed, or drag from one to plant a row', can: 'Tap a dry bed, or drag from one to water a row' }[tool];
+    const hint = (w.tip && w.tip.text) || w.hint || how; if (!w.dlg && (hint || w.dayT < 60)) { g.fillStyle = 'rgba(240,234,219,' + (hint ? 0.9 : Math.max(0, Math.min(0.85, (60 - w.dayT) / 8))) + ')'; g.font = '12px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,14,20,' + (hint ? 0.6 : 0) + ')'; const line = hint || 'Tap to walk · tap things to use them · drag to steer'; g.strokeText(line, W / 2, H - 10); g.fillText(line, W / 2, H - 10); }
     // morning card
     if (w.card) { const a = Math.min(1, w.card.t * 1.5, (3.2 - w.card.t) * 2); g.globalAlpha = Math.max(0, a); g.font = '13px sans-serif'; const sub = wrapText(g, w.card.sub, W - 32); g.fillStyle = 'rgba(14,18,26,0.55)'; g.fillRect(0, H * 0.3, W, 60 + sub.length * 18); g.fillStyle = '#ffd98a'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText(w.card.text, W / 2, H * 0.3 + 34); g.fillStyle = '#f0eadb'; g.font = '13px sans-serif'; sub.forEach((l, i) => g.fillText(l, W / 2, H * 0.3 + 58 + i * 18)); g.globalAlpha = 1; }
     // joystick nub
-    if (ptr && ptr.moved && ptr.list == null) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.beginPath(); g.arc(ptr.x, ptr.y, 34, 0, Math.PI * 2); g.stroke(); g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(ptr.x + ptr.dx * 30, ptr.y + ptr.dy * 30, 14, 0, Math.PI * 2); g.fill(); }
+    if (steering()) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.beginPath(); g.arc(ptr.x, ptr.y, 34, 0, Math.PI * 2); g.stroke(); g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(ptr.x + ptr.dx * 30, ptr.y + ptr.dy * 30, 14, 0, Math.PI * 2); g.fill(); }
     // toasts (planet draws its own; ForgeHUD is space-only)
     if (typeof toasts !== 'undefined') {
       let ty = MM.y + MM.s + 8;   // below the minimap, so a message can use the full width
@@ -2172,7 +2223,7 @@ const OVERWORLD = (() => {
     for (const r of ui.rects) {
       if (r.id === 'dlg') continue;
       if (within(r, sx, sy)) {
-        if (r.id === 'seed') { w.seedSel = (w.seedSel + 1) % w.def.crops.length; sfx('ow_ui'); return true; }
+        if (r.id === 'tool') { if (tool === 'seeds' && r.tool === 'seeds') w.seedSel = (w.seedSel + 1) % w.def.crops.length; tool = r.tool; w.tip = null; sfx('ow_ui'); return true; }
         if (r.id === 'journal') { w.journal = w.journal ? null : { tab: 0 }; w.bigMap = false; sfx('ow_ui'); return true; }
         if (r.id === 'mmap') { w.bigMap = true; sfx('ow_ui'); return true; }
         if (r.id === 'bigmap') { w.bigMap = false; const tx = Math.floor((sx - r.ox) / r.sc), ty = Math.floor((sy - r.oy) / r.sc); if (!w.interior && inMap(tx, ty)) orderAction(w, s, { type: 'walk', x: (tx + 0.5) * T, y: (ty + 0.5) * T, goal: { tx, ty } }); return true; }
@@ -2196,22 +2247,30 @@ const OVERWORLD = (() => {
   // In a scrolling list the press waits too: dragging scrolls, lifting presses the button,
   // and resting on Load or Unload repeats it.
   function press(sx, sy, s) {
+    const at = screenToWorld(sx, sy), tx = Math.floor(at.x / T), ty = Math.floor(at.y / T);
+    const bed = !!w.farmable && inMap(tx, ty) && w.ground[idx(tx, ty)] === G.SOIL && (tool !== 'hand' || takes(w, idx(tx, ty), 'harvest'));   // a drag from here works beds; from anywhere else it steers
     ptr = null; landWork(w);
     if (w.dlg && w.dlg.shop && ui && ui.list && within(ui.list, sx, sy)) { ptr = { pid: null, list: w.dlg.scroll || 0, x: sx, y: sy, s, still: 0, moved: false, fired: false }; return; }
     if (hitUI(s, sx, sy)) return;
     if (w.dlg) { advanceDialog(w, s); return; }   // dialog open but no HUD geometry yet (first frame / headless)
     if (w.journal || w.fade > 0.5) return;
-    const at = screenToWorld(sx, sy);
-    ptr = { pid: null, x: sx, y: sy, wx: at.x, wy: at.y, s, dx: 0, dy: 0, restX: 0, restY: 0, still: 0, moved: false, fired: false };
+    ptr = { pid: null, bed, x: sx, y: sy, wx: at.x, wy: at.y, s, dx: 0, dy: 0, restX: 0, restY: 0, still: 0, moved: false, fired: false };
   }
   function drag(dx, dy) {   // finger offset from the press, logical px
     if (!ptr) return;
     const L = Math.hypot(dx, dy) || 1, m = Math.min(1, L / 40);
     if (ptr.list != null) { if (L > DRAG) ptr.moved = true; if (ptr.moved && w.dlg) w.dlg.scroll = ptr.list - dy; return; }
     if (Math.hypot(dx - ptr.restX, dy - ptr.restY) > 4) { ptr.restX = dx; ptr.restY = dy; ptr.still = 0; }   // still travelling: a slow drag is not a hold
-    if (!ptr.moved && L > DRAG) { ptr.moved = true; w.player.path = null; w.player.act = null; landWork(w); w.player.swing = null; }
+    const p = w.player;
+    if (!ptr.moved && L > DRAG) {
+      ptr.moved = true;
+      if (ptr.bed) { ptr.stroke = TOOLS[tool]; landWork(w); if (!p.queue) { p.path = p.act = null; p.queue = []; } }   // a second stroke joins the first
+      else { p.path = p.act = p.queue = null; landWork(w); p.swing = null; }
+    }
+    if (ptr.stroke) { ptr.ox = dx; ptr.oy = dy; if (p.queue) { const at = screenToWorld(ptr.x + dx, ptr.y + dy); crossBeds(w, at.x, at.y); } return; }
     if (ptr.moved) { ptr.dx = dx / L * m; ptr.dy = dy / L * m; }
   }
+  const steering = () => !!ptr && ptr.moved && ptr.list == null && !ptr.stroke;
   function release() { const q = ptr; ptr = null; if (q && !q.moved && !q.fired) { if (q.list != null) hitUI(q.s, q.x, q.y); else firePress(q); } }
   function firePress(q) {
     q.fired = true; landWork(w);
@@ -2227,7 +2286,7 @@ const OVERWORLD = (() => {
     window.addEventListener('pointerdown', e => {   // bubble phase: runs AFTER the canvas handler that calls press()
       if (!ptr) return;
       if (ptr.pid == null) { ptr.pid = e.pointerId; ptr.cx = e.clientX; ptr.cy = e.clientY; }
-      else if (ptr.pid !== e.pointerId) ptr = null;   // second finger = pinch, never steer
+      else if (ptr.pid !== e.pointerId) { if (ptr.stroke) w.player.queue = null; ptr = null; }   // second finger = pinch, never steer or farm
     });
   }
 
@@ -2261,8 +2320,9 @@ const OVERWORLD = (() => {
     // player movement
     let ax = 0, ay = 0;
     if (!w.dlg && !w.journal && w.fade < 0.6) {
-      if (ptr && ptr.moved && ptr.list == null) { ax = ptr.dx; ay = ptr.dy; }
-      else if (typeof input !== 'undefined' && (input.ax || input.ay) && !(p.axIgn != null && input.ax === p.axIgn && input.ay === p.ayIgn)) { ax = input.ax; ay = input.ay; p.path = null; p.act = null; p.axIgn = null; landWork(w); p.swing = null; }
+      if (p.queue && !p.path && !p.act && !(p.swing && (p.swing.due || (p.swing.hit && p.swing.t < p.swing.m.row)))) nextBed(w, s);
+      if (steering()) { ax = ptr.dx; ay = ptr.dy; }
+      else if (typeof input !== 'undefined' && (input.ax || input.ay) && !(p.axIgn != null && input.ax === p.axIgn && input.ay === p.ayIgn)) { ax = input.ax; ay = input.ay; p.path = null; p.act = null; p.queue = null; p.axIgn = null; landWork(w); p.swing = null; }
       else if (p.path) {
         const tgt = p.path[0], a = p.act, m = a && moveOf(a);
         if (a && a.type === 'talk') { a.x = a.ent.x; a.y = a.ent.y; }   // they wander while you walk over
@@ -2351,6 +2411,7 @@ const OVERWORLD = (() => {
     for (const f of floats) { f.life -= dt; f.y -= 28 * dt; }
     floats = floats.filter(f => f.life > 0);
     if (w.card) { w.card.t -= dt; if (w.card.t <= 0) w.card = null; }
+    if (w.tip && (w.tip.t -= dt) <= 0) w.tip = null;
     if (!specks.length) for (let i = 0; i < 14; i++) specks.push({ x: Math.random(), y: Math.random(), t: Math.random() * 9, sp: 0.4 + Math.random() * 0.6 });
     for (const k of specks) { k.t += dt; }
     // butterflies
@@ -2363,7 +2424,12 @@ const OVERWORLD = (() => {
     // camera follow (clamped to the map)
     const W = CONFIG.W, H = CONFIG.H, z = cam.z;
     const cx = clamp(p.x + (w.lookX || 0), W / 2 / z, MW * T - W / 2 / z), cy = clamp(p.y - 20 + (w.lookY || 0), H / 2 / z, MH * T - H / 2 / z);
-    const k = Math.min(1, dt * 6); cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k;
+    if (ptr && ptr.stroke) {   // hold the view still under the finger; slide it when the finger nears an edge it was drawn towards
+      const fx = ptr.x + ptr.ox, fy = ptr.y + ptr.oy, slide = (f, o, lo, hi) => f < lo && o < -60 ? -1 : f > hi && o > 60 ? 1 : 0, mx = W / 2 / z, my = H / 2 / z;
+      cam.x = clamp(clamp(cam.x + slide(fx, ptr.ox, 48, W - 48) * WALK * dt, p.x - mx + 40, p.x + mx - 40), mx, MW * T - mx);
+      cam.y = clamp(clamp(cam.y + slide(fy, ptr.oy, 150, H - 130) * WALK * dt, p.y - my + 100, p.y + my - 100), my, MH * T - my);
+      if (p.queue) { const at = screenToWorld(fx, fy); crossBeds(w, at.x, at.y); }
+    } else { const k = Math.min(1, dt * 6); cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k; }
     // contextual hint
     const ne = w.near; w.hint = ne ? plateText(w, ne).replace(' · ', ': ') + '  (tap or E)' : null;
   }
@@ -2433,7 +2499,7 @@ const OVERWORLD = (() => {
     // cancelled every tap. Landing starts from a clean stick.
     if (typeof input !== 'undefined') { input.ax = input.ay = 0; input.dock = input.closeMenu = input.mapToggle = input.landEdge = false; }
     s.tapFlyDest = null;
-    chunks = null; pats = {}; parts = []; floats = []; specks = []; rain = null; hitFx = {}; tapMark = null; ptr = null; ui = null; cam.shake = 0; w.staticSorted = null;
+    chunks = null; pats = {}; parts = []; floats = []; specks = []; rain = null; hitFx = {}; tapMark = null; tool = 'hand'; ptr = null; ui = null; cam.shake = 0; w.staticSorted = null;
     w.card = { text: D.name, sub: sv.weather !== 'clear' ? D.weather.sub : 'Day ' + sv.day, t: 3.2 };
     cam.z = zoomTgt = 1; cam.x = w.player.x; cam.y = w.player.y - 20;
     w.fade = 1; w.fadeDir = -1; w.fadeMsg = D.name + ' Surface';
@@ -2472,12 +2538,12 @@ const OVERWORLD = (() => {
         const sv = w.sv, i = idx(19 + OX, 33 + OY);
         ck(w.farmable[i] && w.ground[i] !== G.SOIL, 'farm tile starts untilled');
         p.x = (19.5 + OX) * T; p.y = (34.5 + OY) * T;
-        let a = actionFor(w, s, (19.5 + OX) * T, (33.5 + OY) * T); ck(a && a.type === 'till', 'grass in plot → till'); doAction(w, s, a);
+        let a = actionFor(w, s, (19.5 + OX) * T, (33.5 + OY) * T); ck(a && a.type === 'walk', 'Hand on farm grass only walks'); tool = 'hoe'; a = actionFor(w, s, (19.5 + OX) * T, (33.5 + OY) * T); ck(a && a.type === 'till', 'grass in plot → till'); doAction(w, s, a);
         ck(w.ground[i] === G.SOIL && sv.tilled.includes(i), 'tilled + recorded');
-        s.seedBag.carrot = 1; w.seedSel = 0;
+        s.seedBag.carrot = 1; w.seedSel = 0; tool = 'seeds';
         a = actionFor(w, s, (19.5 + OX) * T, (33.5 + OY) * T); ck(a && a.type === 'plant', 'soil → plant'); doAction(w, s, a);
         ck(sv.crops[i] && sv.crops[i].sp === 'carrot' && s.seedBag.carrot === 0, 'planted, seed consumed');
-        sv.can = 0; a = actionFor(w, s, (19.5 + OX) * T, (33.5 + OY) * T); ck(a.type === 'water', 'dry crop → water'); doAction(w, s, a); ck(!sv.crops[i].wet, 'empty can refuses');
+        tool = 'can'; sv.can = 0; a = actionFor(w, s, (19.5 + OX) * T, (33.5 + OY) * T); ck(a.type === 'water', 'dry crop → water'); doAction(w, s, a); ck(!sv.crops[i].wet, 'empty can refuses');
         doAction(w, s, { type: 'refill', x: 0, y: 0 }); ck(sv.can === CAN_MAX, 'refill fills can');
         // friendship: daily talk point, liked gift, hearts on the nameplate
         const smith = w.byId.bram; sv.inv.stone = 2; openTalk(w, s, smith); ck((sv.friend.bram | 0) === 1 && w.dlg && w.dlg.then, 'first chat = 1 point + gift offer'); w.dlg.then(); ck(w.dlg && w.dlg.choices, 'gift prompt'); w.dlg.choices[0][1](); w.dlg = null;
@@ -2492,7 +2558,7 @@ const OVERWORLD = (() => {
         ck(!w.dlg.rows.some(r => r.k === 'stew_cinder'), 'foreign stew not cookable here'); w.dlg = null;
         sv.inv.fertilizer = 1; s.seedBag.carrot = 1; w.ground[idx(20 + OX, 33 + OY)] = G.SOIL; doAction(w, s, { type: 'plant', i: idx(20 + OX, 33 + OY), x: 0, y: 0 }); ck(sv.crops[idx(20 + OX, 33 + OY)].prog === 1 && !sv.inv.fertilizer, 'fertilizer consumed on planting');
                 doAction(w, s, a); ck(sv.crops[i].wet === 1 && sv.can === canMax(sv) - 1, 'watered');
-        const d0 = sv.day; newDay(w, true); newDay(w, false); newDay(w, false);
+        const d0 = sv.day; newDay(w, true); newDay(w, false); newDay(w, false); ck(tool === 'hand', 'mornings start with the Hand');
         ck(sv.day === d0 + 3 && sv.crops[i].prog >= 2, 'days advance + growth (' + sv.crops[i].prog + ')');
         sv.crops[i].prog = 3;
         a = actionFor(w, s, (19.5 + OX) * T, (33.5 + OY) * T); ck(a.type === 'harvest', 'ripe → harvest'); doAction(w, s, a);
@@ -2556,7 +2622,7 @@ const OVERWORLD = (() => {
         }
         // movement, press gestures and maps, driven like a finger: tap / drag / release / tick
         {
-          const s9 = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {} }; land(s9, 'mira'); w.fade = 0; w.fadeDir = 0; w.npcs = [];
+          const s9 = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {} }; land(s9, 'mira'); w.fade = 0; w.fadeDir = 0; w.npcs = []; tool = 'hoe';
           const p = w.player, W = CONFIG.W, H = CONFIG.H, run = t => { for (let k = 0; k < t * 60; k++) tick(1 / 60, s9); };
           const put = (x, y) => { Object.assign(p, { x, y, vx: 0, vy: 0, path: null, act: null, work: null }); cam.x = x; cam.y = y - 20; run(0.3); };
           const pressAt = (x, y) => OVERWORLD.tap(W / 2 + (x - cam.x) * cam.z, H / 2 + (y - cam.y) * cam.z, s9);
@@ -2573,7 +2639,7 @@ const OVERWORLD = (() => {
           byTree(); run(1.5); ck(hits() === 0, 'holding on a node keeps swinging'); OVERWORLD.release();
           // work: the effect lands on the contact frame, once, however it is interrupted
           { const frames = (done, max) => { let n = 0; while (!done() && n < max) { tick(1 / 60, s9); n++; } return n; }, sv = w.sv, bag = s9.seedBag;
-            let bed = -1; for (let i = 0; i < w.farmable.length && bed < 0; i++) { const x = i % MW, y = (i / MW) | 0, a = w.farmable[i] && [0, 1, 2, 3].every(k => walkable(w, x - k, y)) && actionFor(w, s9, ...at(x, y)); if (a && a.type === 'till') bed = i; }
+            let bed = -1; for (let i = 0; i < w.farmable.length && bed < 0; i++) { const x = i % MW, y = (i / MW) | 0, a = w.farmable[i] && [0, 1, 2, 3].every(k => walkable(w, x - k, y)) && (tool = 'hoe') && actionFor(w, s9, ...at(x, y)); if (a && a.type === 'till') bed = i; }
             const spot = at(bed % MW, (bed / MW) | 0), near = [spot[0] - 20, spot[1]];
             const clear = () => { p.swing = null; p.carry = null; w.ground[bed] = G.GRASS; delete sv.crops[bed]; sv.tilled = sv.tilled.filter(i => i !== bed); }, tapBed = () => { pressAt(...spot); OVERWORLD.release(); };
             clear(); put(...near); tapBed(); tick(1 / 60, s9); ck(p.swing && p.swing.due && !soil(bed), 'a tap starts the swing at once'); let n = 1 + frames(() => soil(bed), 60);
@@ -2581,9 +2647,9 @@ const OVERWORLD = (() => {
             clear(); put(spot[0] - 3 * T, spot[1]); tapBed(); n = frames(() => soil(bed), 200); ck(n <= Math.ceil(3 * T / WALK * 60) + 5, 'a job walked to is done on arrival (' + n + ' frames)'); ck(spot[0] - p.x > 8, 'from beside the tile');
             clear(); put(...near); tapBed(); tick(1 / 60, s9); pressAt(...spot); OVERWORLD.drag(-40, 0); ck(soil(bed) && !p.swing, 'steering away lands the hit and drops the tool'); run(0.5); OVERWORLD.release(); ck(sv.tilled.filter(i => i === bed).length === 1, 'exactly once');
             clear(); put(...near); pressAt(...spot); frames(() => p.swing && p.swing.due, 60); OVERWORLD.drag(-40, 0); ck(soil(bed) && !p.swing, 'so does dragging off after a hold'); OVERWORLD.release(); run(0.5);
-            bag.carrot = 5; bag.grain = 5; w.seedSel = 0; put(...near); tapBed(); tick(1 / 60, s9); ui = { rects: [{ id: 'seed', x: 0, y: 0, w: 9, h: 9 }] }; OVERWORLD.tap(4, 4, s9); ui = null; run(0.3); ck(sv.crops[bed] && sv.crops[bed].sp === 'carrot' && bag.grain === 5 && w.seedSel === 1, 'switching seeds mid-swing plants the one ordered'); delete sv.crops[bed];
+            tool = 'seeds'; bag.carrot = 5; bag.grain = 5; w.seedSel = 0; put(...near); tapBed(); tick(1 / 60, s9); ui = { rects: [{ id: 'tool', tool: 'seeds', x: 0, y: 0, w: 9, h: 9 }] }; OVERWORLD.tap(4, 4, s9); ui = null; run(0.3); ck(sv.crops[bed] && sv.crops[bed].sp === 'carrot' && bag.grain === 5 && w.seedSel === 1, 'switching seeds mid-swing plants the one ordered'); delete sv.crops[bed];
             bag.carrot = 5; w.seedSel = 0; put(...near); tapBed(); tick(1 / 60, s9); tapBed(); run(0.5); ck(sv.crops[bed] && bag.carrot === 4, 'an impatient second tap wastes no seed');
-            sv.crops[bed].wet = 0; sv.can = 5; put(...near); tapBed(); tick(1 / 60, s9); tapBed(); run(0.5); ck(sv.crops[bed].wet === 1 && sv.can === 4, 'nor water');
+            tool = 'can'; sv.crops[bed].wet = 0; sv.can = 5; put(...near); tapBed(); tick(1 / 60, s9); tapBed(); run(0.5); ck(sv.crops[bed].wet === 1 && sv.can === 4, 'nor water');
             sv.crops[bed].wet = 0; put(...near); tapBed(); tick(1 / 60, s9); openDialog(w, { name: '', text: '' }); run(0.2); ck(sv.crops[bed].wet === 1 && sv.can === 3, 'a dialog cannot swallow the hit'); w.dlg = null;
             sv.crops[bed].wet = 0; sv.can = 0; put(...near); p.swing = null; tapBed(); tick(1 / 60, s9); ck(!p.swing && !sv.crops[bed].wet, 'a dry can is not swung'); sv.can = 5;
             const regrow = () => { delete sv.gone[tree.id]; delete sv.hits[tree.id]; rebuildSolid(w); p.swing = null; };
@@ -2593,6 +2659,21 @@ const OVERWORLD = (() => {
             // no rig (or its context lost): the sprite draws
             const sh = _shadow, got = []; _shadow = {}; if (!rigged()) { p.fig = { c: { draw: () => { got.push('rig'); return true; } } }; drawPlayer(new Proxy({}, { get: (o, k) => k in o ? o[k] : () => { got.push(k); } }), p); p.fig = null; ck(!got.includes('rig') && (got.includes('fill') || got.filter(k => k === 'drawImage').length === 2), 'the sprite stands in for the rig'); } _shadow = sh;
             clear(); regrow(); }
+          // the tool bar and strokes: one drag per row, from a bed only
+          { const sv = w.sv, bag = s9.seedBag, [x0, y0] = [w.farm[0], w.farm[1] + 4], row = [0, 1, 2, 3, 4, 5, 6, 7].map(k => idx(x0 + k, y0)), n = f => row.filter(f).length, mid = () => put(...at(x0 + 3.5, y0 + 1));
+            const finish = () => { let k = 0; while ((p.queue || p.act || p.swing) && k++ < 1200) tick(1 / 60, s9); return k; }, stroke = (a, b) => { pressAt(...at(a, y0)); const d = (b - a) * T; for (let k = 1; k <= 12; k++) { OVERWORLD.drag(d * k / 12, 0); tick(1 / 60, s9); } OVERWORLD.release(); };
+            for (const i of row) { delete sv.crops[i]; w.ground[i] = G.GRASS; } sv.tilled = sv.tilled.filter(i => !row.includes(i)); p.swing = null;
+            for (const id of ['hand', 'hoe', 'seeds', 'can']) { tool = id; mid(); const x = p.x; pressAt(...at(x0, y0)); OVERWORLD.drag(40, 0); run(0.4); ck(p.x > x + 20 && !p.queue, id + ': a drag from grass steers'); OVERWORLD.release(); run(0.3); } ck(!n(soil), 'and digs nothing');
+            tool = 'hand'; mid(); pressAt(...at(x0 + 3, y0)); OVERWORLD.release(); run(1.5); ck(!n(soil), 'Hand never digs');
+            tool = 'hoe'; pressAt(...at(x0, y0)); OVERWORLD.release(); finish(); ck(soil(row[0]) && n(soil) === 1, 'a tap digs one bed'); mid(); stroke(x0, x0 + 7); ck(p.queue && p.queue.length >= 6, 'a drag from a bed queues the row'); finish(); ck(n(soil) === 8 && sv.tilled.filter(i => row.includes(i)).length === 8, 'and digs it, each bed once');
+            tool = 'hand'; bag.carrot = 9; w.seedSel = 0; pressAt(...at(x0 + 2, y0)); OVERWORLD.release(); run(1.5); ck(!n(i => sv.crops[i]) && bag.carrot === 9, 'Hand never plants'); mid(); { const x = p.x; pressAt(...at(x0 + 2, y0)); OVERWORLD.drag(40, 0); run(0.4); OVERWORLD.release(); ck(p.x > x + 20 && !p.queue, 'Hand steers from an empty bed'); }
+            tool = 'seeds'; bag.carrot = 6; mid(); stroke(x0, x0 + 7); finish(); ck(n(i => sv.crops[i]) === 6 && bag.carrot === 0, 'seeds run out cleanly'); bag.carrot = 5; mid(); stroke(x0, x0 + 7); finish(); ck(n(i => sv.crops[i]) === 8 && bag.carrot === 3, 'planted beds are skipped');
+            for (const i of row) sv.crops[i].wet = 0; sv.crops[row[1]].wet = 1; sv.crops[row[2]].prog = 9; tool = 'can'; sv.can = 8; mid(); stroke(x0, x0 + 7); const f = finish(); ck(sv.can === 2 && n(i => sv.crops[i].wet) === 7 && !sv.crops[row[2]].wet, 'one drag waters the row; wet and ripe beds cost no water'); ck(f < 8 * 60, 'in good time (' + f + ' frames)');
+            for (const i of row) sv.crops[i].wet = 0; sv.can = 3; mid(); stroke(x0 + 7, x0); finish(); ck(sv.can === 0 && n(i => sv.crops[i].wet) === 3 && !p.queue, 'a dry can ends the stroke');
+            for (const i of row) sv.crops[i].prog = 9; sv.crops[row[4]].prog = 0; tool = 'hand'; sv.inv.carrot = 0; mid(); stroke(x0, x0 + 7); finish(); ck(n(i => sv.crops[i]) === 1 && sv.crops[row[4]] && sv.inv.carrot >= 7, 'one drag harvests the ripe beds');
+            tool = 'seeds'; bag.carrot = 9; mid(); stroke(x0, x0 + 3); stroke(x0 + 5, x0 + 7); finish(); ck(n(i => sv.crops[i]) === 8, 'a second stroke joins the first');
+            for (const i of row) sv.crops[i].wet = 0; tool = 'can'; sv.can = 8; mid(); stroke(x0, x0 + 7); run(1); const wet = n(i => sv.crops[i].wet); steer_(); ck(!p.queue && wet >= 1 && n(i => sv.crops[i].wet) <= wet + 1 && 8 - sv.can === n(i => sv.crops[i].wet), 'steering away stops the row'); function steer_() { OVERWORLD.tap(W / 2, H / 2 + 200, s9); OVERWORLD.drag(0, 40); run(0.5); OVERWORLD.release(); run(0.3); }
+            for (const i of row) { delete sv.crops[i]; w.ground[i] = G.GRASS; } sv.tilled = sv.tilled.filter(i => !row.includes(i)); tool = 'hoe'; p.swing = null; }
           // legs follow the ground: blocked = idle, a walk starts on frame 1, footfalls every half stride
           const steer = (dx, dy) => { OVERWORLD.tap(W / 2, H / 2, s9); OVERWORLD.drag(dx, dy); }, fh = w.byId.farmhouse;
           put(fh.x, (fh.ty + 1.6) * T); steer(0, -40); run(1); const wy = p.y; run(0.5); ck(p.y === wy && !p.walking && p.speed === 0 && p.gait === 0, 'pushing a wall stands idle'); ck(Math.abs(p.heading + Math.PI / 2) < 0.01, 'heading faces the push'); OVERWORLD.release();
@@ -2631,8 +2712,8 @@ const OVERWORLD = (() => {
           ck(!!w.E.find(e => e.use === 'craft'), wk + ': craft bench placed');
           for (const n of w.npcs) ck(walkable(w, Math.floor(n.x / T), Math.floor(n.y / T)), wk + ': npc ' + n.id + ' walkable');
           const [ffx, ffy] = w.farm, fi = idx(ffx + 5, ffy + 4); pl.x = (ffx + 5.5) * T; pl.y = (ffy + 5.5) * T;
-          const a1 = actionFor(w, s3, (ffx + 5.5) * T, (ffy + 4.5) * T); ck(a1 && a1.type === 'till', wk + ': plot tills'); doAction(w, s3, a1); ck(w.ground[fi] === G.SOIL, wk + ': soil set');
-          const a2 = actionFor(w, s3, (ffx + 5.5) * T, (ffy + 4.5) * T); ck(a2 && a2.type === 'plant', wk + ': soil plants');
+          const a1 = (tool = 'hoe') && actionFor(w, s3, (ffx + 5.5) * T, (ffy + 4.5) * T); ck(a1 && a1.type === 'till', wk + ': plot tills'); doAction(w, s3, a1); ck(w.ground[fi] === G.SOIL, wk + ': soil set');
+          const a2 = (tool = 'seeds') && actionFor(w, s3, (ffx + 5.5) * T, (ffy + 4.5) * T); ck(a2 && a2.type === 'plant', wk + ': soil plants');
           const treeE = w.E.find(e => e.node === 'tree'), rockE = w.E.find(e => e.node === 'rock'), berryE = w.E.find(e => e.node === 'berry');
           ck(treeE && rockE && berryE && treeE.key.indexOf('node_' + WORLD_DEFS[wk].set) === 0, wk + ': species keyed to its set');
           if (typeof ART_MANIFEST !== 'undefined') { const missing = new Set(); for (const e of w.E) if (e.key && !ART_MANIFEST[e.key]) missing.add(e.key); ck(!missing.size, wk + ': unregistered art keys ' + [...missing].join(',')); }
