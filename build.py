@@ -8,7 +8,8 @@ self-contained game.html with the HARNESS comment markers preserved.
 
 The nine modules are plain IIFEs that attach their global (ForgeItemSystem …
 ForgeNPC); inlined first, they satisfy every bare-global reference the game code
-makes. No external dependencies, no build tooling — just string concatenation.
+makes. The one library, three.js, is vendored as a plain script (src/vendor/). No
+build tooling — just string concatenation.
 
     python3 build.py            # → game.html
     python3 build.py --check    # build, then run the headless selfTest in Node
@@ -55,6 +56,7 @@ GAME_FILES = [
     "game/authored_map.js",        # hand-placed regions stamped over the generator
     "game/clay_world_engine.js",   # locked procedural clay diorama engine (before planet_surface)
     "game/planet_surface.js",
+    "vendor/three.bundle.js", "game/char_rig.js",   # rigged characters: global THREE, then CharRig, both before overworld
     "game/overworld.js",          # walkable top-down surface (Mira) — splices in front of PLANET
     "game/phase7.js",
     "main.js",
