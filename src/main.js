@@ -2884,6 +2884,17 @@ Object.assign(GAME, {
     if (!migMeta[1] || migMeta[1].faction !== "nox" || migMeta[1].credits !== 777 || migMeta[1].territoriesHeld !== 0)
       throw new Error("migration must stamp the slot-1 meta card: " + JSON.stringify(migMeta[1]));
     if (this.migrateLegacySave()) throw new Error("migration must be one-shot");
+    // save on hide: goes through saveGame (and its berth rules), but not mid-scene
+    // and not once the run has been given up (title button, cleared slot)
+    {
+      let n = 0; const realSave = this.saveGame; this.saveGame = () => { n++; return true; };
+      this._activeSlot = 1; this.saveOnHide(); this.saveOnHide();
+      if (n !== 2) throw new Error("saveOnHide must save the run");
+      this._vn = {}; this.saveOnHide(); this._vn = null;
+      this.clearSave(); this.saveOnHide(); this._leaving = false;
+      this.saveGame = realSave;
+      if (n !== 2) throw new Error("saveOnHide must not save mid-scene or into a cleared slot");
+    }
     // 3 slots save + load independently, each with its own meta card
     for (let n = 1; n <= SAVE_SLOTS; n++) {
       const d = JSON.parse(JSON.stringify(facSnap));
@@ -3260,7 +3271,9 @@ if (HEADLESS) {
   });
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   addEventListener("keydown", () => AUDIO.unlock());
-  document.addEventListener("visibilitychange", () => { if (document.hidden) AUDIO.stopAll(); });   // RAF pauses hidden — don't leave the hum running
+  // RAF pauses hidden — don't leave the hum running; and save, as iOS may close a hidden app
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { AUDIO.stopAll(); GAME.saveOnHide(); } });
+  addEventListener("pagehide", () => GAME.saveOnHide());
 
   // ---- keyboard ----
   const held = {};
