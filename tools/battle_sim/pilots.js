@@ -1,0 +1,72 @@
+// The pilots. They only do what a player's hands can: thrust, tap a module, pick a target, three times a second.
+//   none     guns on, no other module            all      every module on, tapped again whenever it is ready
+//   managed  each module when it does the most   flee     flies home from the first moment as on a phone: a tap at the edge of the screen, then the next
+//                                                stick    the same with the course held by hand
+const PILOTS = (() => {
+  const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), sum = hp => hp.shield + hp.armor + hp.hull;
+  // When a module earns its fuel. c: what the pilot sees (look()).
+  const WHEN = {
+    shield_regen: (c, sk) => c.hot && c.gap('shield') >= sk.regen_amount && c.hp.shield < c.hp.shieldMax * 0.7,
+    armor_repair: (c, sk) => c.gap('armor') >= sk.regen_amount && (c.hot ? c.hp.armor < c.hp.armorMax * 0.75 && c.hp.shield < c.hp.shieldMax * 0.35 : false),
+    reactive_hardener: c => c.firing >= 1 && c.hp.shield < c.hp.shieldMax * 0.6,
+    evade_boost: c => c.inbound || (c.firing >= 1 && c.hp.shield < c.hp.shieldMax * 0.35),
+    afterburner: c => c.goal > 500,
+    stasis_web: c => c.inReach && c.tgt.hp && c.fast(c.tgt) > 90,
+    emp_bomb: c => c.firing >= 2 && c.hp.shield < c.hp.shieldMax * 0.8,
+    heavy_torpedo: c => c.inReach && sum(c.tgt.hp) > 250,
+    cluster_bomb: c => c.inReach && c.foes.filter(a => near(a, c.tgt) < 280).length >= 2,
+    target_painter: c => c.inReach && c.fast(c.tgt) > 60 && sum(c.tgt.hp) > 150,
+    overload_pulse: c => c.inReach && sum(c.tgt.hp) > 200,
+    energy_neut: c => c.inReach && c.firing >= 1 && sum(c.tgt.hp) > 200,
+    shield_vamp: (c, sk) => c.inReach && c.tgt.hp && c.tgt.hp.shield > 40 && c.gap('shield') > 150,
+    armor_vamp: (c, sk) => c.inReach && c.tgt.hp && c.tgt.hp.armor > 40 && c.gap('armor') > 100,
+    point_defense: c => c.inbound,
+    damage_control: c => c.hot && c.hp.armor < c.hp.armorMax * 0.5 && c.hp.shield < 50,
+  };
+
+  function look(run) {
+    const s = GAME.state, live = run.foes.filter(a => a.state !== 'DEAD' && a.hp.hull > 0 && s.aliens.includes(a)), awake = live.filter(a => a.state !== 'IDLE');
+    const c = { s, hp: s.hp, foes: live, awake, gap: l => s.hp[l + 'Max'] - s.hp[l], fast: a => Math.hypot(a.vx || 0, a.vy || 0) };
+    c.firing = awake.filter(a => a.state === 'COMBAT' && a.weapon && near(a, s) < a.weapon.weapon.range).length; c.hot = c.firing > 0 || s.hp._sinceHit < 4;
+    c.inbound = (s.skillShots || []).some(p => p.hostile && near(p, s) < 420) || (s.empShots || []).some(p => near(p, s) < 420) || (s.empTorpedoes || []).some(p => near(p, s) < 500);
+    return c;
+  }
+  const slots = () => ForgeEquipment.getSkillState().map((k, i) => ({ ...k, i })).filter(k => k.item);
+  const set = (run, k, on) => { if (k.active !== on) { GAME.toggleSkill(k.i); if (on) run.used[k.item.base] = (run.used[k.item.base] || 0) + 1; } };
+
+  // Which enemy: the one it has, until it is gone or out of reach; else the nearest, the soft ones first.
+  function pick(run, c) {
+    const lock = ForgeCombat.getLock().targetId, now = lock != null && GAME.findCombatTarget(lock), scan = c.s.derived.scanRange;
+    if (now && near(now, c.s) < scan) return now;
+    const can = c.foes.map(a => GAME.findCombatTarget(a.id) || ForgeFaction.liveSubsystems(a)[0]).filter(Boolean); can.sort((a, b) => near(a, c.s) + sum(a.hp) * 0.15 - near(b, c.s) - sum(b.hp) * 0.15);
+    const t = can[0]; if (t && near(t, c.s) < scan) { GAME.lockAlien(t); return GAME.findCombatTarget(t.id); } return t || null;
+  }
+  const thrust = (s, x, y) => { const d = Math.hypot(x - s.x, y - s.y) || 1; input.ax = (x - s.x) / d; input.ay = (y - s.y) / d; };
+
+  function make(kind, run) {
+    let wait = 0, go = null; const manage = kind === 'managed', away = kind === 'flee' || kind === 'stick';
+    return dt => {
+      const s = GAME.state; wait -= dt; if (away) { if (kind === 'stick') thrust(s, run.home.x, run.home.y); else { s.tapFly = true; if (wait <= 0 && !(s.tapFlyDest && near(s.tapFlyDest, s) > 200)) tap(s, run.home.x, run.home.y); } if (wait <= 0) { wait = 0.3; getAway(run); } return; } if (go) { if (near(go, s) > go.r) thrust(s, go.x, go.y); }
+      if (wait > 0) return; wait = 0.3; go = null;
+      const c = look(run), t = c.tgt = pick(run, c), all = slots(), guns = all.filter(k => k.item.weapon), reach = Math.min(...guns.map(k => k.item.weapon.range), s.derived.scanRange);
+      c.goal = t ? near(t, s) - reach : 0; c.inReach = !!t && c.goal < 0 && ForgeCombat.isLocked();
+      if (t && near(t, s) > reach * 0.8) go = { x: t.x + (t.vx || 0) * 0.5, y: t.y + (t.vy || 0) * 0.5, r: reach * 0.6 };
+      for (const g of guns) set(run, g, !manage || !t || useful(g, guns, t, s));
+      if (kind === 'none') return;
+      for (const k of all) { const sk = k.item.skill; if (!sk) continue; if (kind === 'all') { set(run, k, true); continue; }
+        const f = WHEN[sk.skill_fn], ready = k.cooldownRemaining <= 0, spare = s.fuel > s.fuelMax * 0.12; if (!f) continue;
+        if (sk.once) { if (ready && spare && !k.active && f(c, sk)) set(run, k, true); else if (k.active && !f(c, sk)) set(run, k, false); } else set(run, k, spare && !!f(c, sk)); }
+    };
+  }
+  // A tap as far that way as the free part of the screen goes, at the zoom the game starts with.
+  function tap(s, x, y) { const dx = x - s.x, dy = (y - s.y) * CONFIG.pitch, k = Math.min(170 / (Math.abs(dx) || 1e-9), 280 / (Math.abs(dy) || 1e-9), s.cam.zoom); return GAME.setTapFlyDest(CONFIG.W / 2 + dx * k, CONFIG.H / 2 + dy * k); }
+  // Away: burn and evade whenever ready, the shield when it pays.
+  function getAway(run) { const c = look(run); for (const k of slots()) { const f = k.item.skill && k.item.skill.skill_fn; if (f === 'afterburner' || f === 'evade_boost') { if (k.cooldownRemaining <= 0) set(run, k, true); } else if (f === 'shield_regen') set(run, k, WHEN[f](c, k.item.skill)); } }
+  // A gun that can hardly hurt the layer that is up wastes fuel, if another gun can.
+  function useful(g, guns, t, s) {
+    if (!t.hp || typeof t.hp === 'number') return true; const layer = t.hp.shield > 1 ? 'dmgShield' : t.hp.armor > 1 ? 'dmgArmor' : 'dmgHull', worth = k => k.item.weapon[layer] / Math.max(1, k.item.weapon.fuelPerShot), best = Math.max(...guns.map(worth));
+    return worth(g) >= best * 0.3;
+  }
+  return { make, look, WHEN, near };
+})();
+globalThis.PILOTS = PILOTS;
