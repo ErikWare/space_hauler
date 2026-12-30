@@ -727,6 +727,7 @@ const CONFIG = {
   groupsPerNebula: 2,          // 2–3 alien groups seeded per nebula cloud
   nebulaOre: 4,                // rich gold/platinum rocks seeded per nebula
   lootPickR: 46,
+  lootDriftR: 280,             // inside this a dropped module drifts to the ship
   // ---- enemy bases (spread across solar system) ----
   enemyBaseMin: 2, enemyBaseMax: 3,
   enemyBaseRMin: 20000, enemyBaseRMax: 75000, enemyBaseGap: 8000,

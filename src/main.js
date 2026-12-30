@@ -1975,6 +1975,18 @@ Object.assign(GAME, {
     const trCr0 = s.credits; s.x = trOrb.x; s.y = trOrb.y;
     this.updateLoot(1 / 60);
     if (s.credits !== trCr0 + vicCr) throw new Error("credit orb not banked: " + (s.credits - trCr0));
+    // a dropped module drifts to a ship near it, waiting or passing; further off, and with a full hold, it stays put
+    { const hold = s.inventory, at = [s.x, s.y, s.vx, s.vy], R = CONFIG.lootDriftR, item = ForgeItemSystem.generateItem(Object.keys(ForgeItemSystem.DB.bases)[0], "normal", { rng: () => 0.5 });
+      const pass = (what, vx, off, n = 0) => { s.inventory = Array(n).fill(item); s.loot = [{ x: 0, y: off, vx: 0, vy: 0, t: 0, ...what }]; s.x = vx ? -400 : 0; s.y = 0; s.vx = vx; s.vy = 0; const L = s.loot[0], v = [];
+        for (let i = 0; i < 480 && s.loot.length; i++) { s.x += vx / 60; this.updateLoot(1 / 60); v.push(Math.hypot(L.vx, L.vy)); } return { got: !s.loot.length, moved: Math.hypot(L.x, L.y - off), v, t: L.t }; };
+      const still = pass({ item }, 0, R - 5); if (!still.got || s.inventory.length !== 1) throw new Error("a drop near the ship must come aboard");
+      if (still.v[still.v.length - 1] < still.v[20] * 1.5) throw new Error("a drop must come faster the closer it is: " + still.v.map(Math.round));
+      if (!pass({ item }, 60, 200).got || !pass({ item }, 400, 150).got) throw new Error("a drop must reach a slow and a passing ship");
+      if (pass({ item }, 0, R + 5).moved) throw new Error("a drop out of reach must stay put");
+      if (pass({ credits: 5 }, 0, R / 2).moved || pass({ ore: "gold" }, 0, R / 2).moved) throw new Error("only modules drift");
+      const kept = pass({ item }, 0, 30, s.inventoryMax); if (kept.got || kept.moved || kept.t > 1e-6 || s.inventory.length !== s.inventoryMax || !s.holdTold) throw new Error("a full hold must leave the drop where it is and say so");
+      if (pass({ item }, 200, 100, s.inventoryMax).moved || s.holdTold) throw new Error("a full hold must not drag a drop along");
+      s.inventory = hold; [s.x, s.y, s.vx, s.vy] = at; s.loot = []; }
     // galaxy map: open pauses pilot input while the loop keeps ticking; close restores
     this.openGalaxyMap();
     if (!s.galaxyMapOpen) throw new Error("galaxy map did not open");
