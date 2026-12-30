@@ -245,7 +245,7 @@ const LandRig = (() => {
   const { PIECES, crop, modelOf } = LandPieces, picture = (id, many, q, world, S) => BldgRig.picture(modelOf(id, many, world), S, VIEWS[q]);
 
   // ── on the screen ───────────────────────────────────────────────────────
-  const CH = 160, NEAR = 0.6, WET = 0.2, HERO = 68, E = 1e-3;          // side of a square of the picture, px, and how much of one beyond the screen is kept ready; how far the water lies below the banks
+  const CH = 160, NEAR = 0.6, WET = 0.2, HERO = 68, E = 1e-3;          // side of a square of the picture, px, and how much of one beyond the screen is kept ready, less while a neighbour is painted too; how far the water lies below the banks
   const soft = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; }, radial = (g, w, h, stops) => { g.setTransform(w / 2, 0, 0, h / 2, w / 2, h / 2); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (const [t, c] of stops) q.addColorStop(t, c); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); };
   // Whoever takes less floor than a wall or a thing lies wholly behind it, or beside it: 1 a first, -1 b first, 0 either.
   const order = (a, b) => { const ab = a.x1 <= b.x0 + E || a.y1 <= b.y0 + E, ba = b.x1 <= a.x0 + E || b.y1 <= a.y0 + E; return ab === ba ? 0 : ab ? 1 : -1; }, meet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -284,9 +284,10 @@ const LandRig = (() => {
     const shades = soft(SIDE, ceil(SIDE / 4) + 1, () => {}), hatch = shades.getContext('2d'), spots = soft(256, 256, g => { for (let i = 0; i < 90; i++) { const x = rand(i, 1) * 256, y = rand(i, 2) * 256, n = 3 + 9 * rand(i, 3) ** 2; for (const a of [-256, 0, 256]) for (const b of [-256, 0, 256]) { if (x + a < -40 || x + a > 296 || y + b < -40 || y + b > 296) continue; g.save(); g.translate(x + a, y + b); g.scale(1, 0.5); const q = g.createRadialGradient(0, 0, 0, 0, 0, n * 1.6); q.addColorStop(0, 'rgba(0,0,0,' + (0.55 + 0.45 * rand(i, 4)) + ')'); q.addColorStop(0.55, 'rgba(0,0,0,.45)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(-n * 2, -n * 2, n * 4, n * 4); g.restore(); } } });
     const clear = q => q.mist ? 1 - q.mist * (1.6 - 0.6 * q.mist) : 1; let mistCv = null; const veiled = (g, q) => { const { width: w, height: h } = q.pic.day, b = q.pic.box; mistCv = mistCv || soft(16, 16, () => {}); if (mistCv.width < w || mistCv.height < h) { mistCv.width = max(w, mistCv.width); mistCv.height = max(h, mistCv.height); } const c = mistCv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, mistCv.width, mistCv.height); c.drawImage(q.pic.day, 0, 0); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = 1 - clear(q); c.fillStyle = fog; c.fillRect(0, 0, w, h); g.drawImage(mistCv, 0, 0, w, h, q.x + b.x, q.y + b.y, b.w, b.h); };
     const square = (i, j) => squares.get(cell(i, j)), out = c => c.i < ring[0] || c.j < ring[1] || c.i > ring[2] || c.j > ring[3];   // ring: the squares worth keeping
+    const loose = () => { if (ring) for (const [k, q] of squares) if (out(q)) { squares.delete(k); return q.cv; } return null; };   // a canvas nobody here needs
     // Works at one square: the next part of what is left to paint of it, or all. False without a graphics card.
     function bake(i, j, all) {
-      let c = square(i, j); if (!c) { let cv = pool.pop(); if (!cv && ring) for (const q of squares.values()) if (out(q)) { cv = q.cv; squares.delete(cell(q.i, q.j)); break; } if (!cv || cv.width !== SIDE) cv = soft(SIDE, SIDE, () => {}); c = { i, j, x: i * CH - 1 / S, y: j * CH - 1 / S, cv, todo: range(4, k => { const a = round(SIDE * k / 4); return [0, a, SIDE, round(SIDE * (k + 1) / 4) - a]; }) }; squares.set(cell(i, j), c); }
+      let c = square(i, j); if (!c) { let cv = pool.pop(); if (!cv) for (const { r } of works.values()) if (r && (cv = r.loose())) break; if (!cv || cv.width !== SIDE) cv = soft(SIDE, SIDE, () => {}); c = { i, j, x: i * CH - 1 / S, y: j * CH - 1 / S, cv, todo: range(4, k => { const a = round(SIDE * k / 4); return [0, a, SIDE, round(SIDE * (k + 1) / 4) - a]; }) }; squares.set(cell(i, j), c); }
       const g = c.cv.getContext('2d'); do {
         const b = c.todo[0]; g.setTransform(1, 0, 0, 1, 0, 0); if (!ground(c.cv, c.x, c.y, b)) return false; g.save(); g.beginPath(); g.rect(...b); g.clip(); g.setTransform(S, 0, 0, S, -c.x * S, -c.y * S); const here = { x: c.x + b[0] / S, y: c.y + b[1] / S, w: b[2] / S, h: b[3] / S }, list = [...heap.get(cell(i, j)) || none]; for (const q of plants.values()) if (meet(q.at, here) || q.dark && meet(q.dark, here)) list.push(q);
         const dark = list.filter(q => q.dark && q.mist !== 1 && meet(q.dark, here)), leafy = q => q.t && q.t.P.crown; for (const q of dark) if (!leafy(q)) { g.globalAlpha = clear(q) ** 2; q.pic.drawShade(g, q.x, q.y); } g.globalAlpha = 1;
@@ -295,7 +296,7 @@ const LandRig = (() => {
       } while (all && c.todo.length); return true;
     }
     // Leaving: only the squares round one spot of the floor stay, the rest of the canvases go to whoever paints next.
-    function shrink(x, y, W, H) { const p = P.see(x, y); for (const [k, c] of squares) if (abs(c.x + CH / 2 - p.x) > (W + CH) / 2 || abs(c.y + CH / 2 - p.y) > (H + CH) / 2) { squares.delete(k); pool.push(c.cv); } ring = null; }
+    function shrink(x, y, W, H) { const p = P.see(x, y); for (const [k, c] of squares) if (abs(c.x + CH / 2 - p.x) > (W + CH) / 2 || abs(c.y + CH / 2 - p.y) > (H + CH) / 2) { squares.delete(k); reuse(c.cv); } ring = null; }
     // Something changed within this box of the picture.
     function touch(b) { for (const c of squares.values()) { const x0 = max(0, floor((b.x - c.x) * S)), y0 = max(0, floor((b.y - c.y) * S)), x1 = min(SIDE, ceil((b.x + b.w - c.x) * S)), y1 = min(SIDE, ceil((b.y + b.h - c.y) * S)); if (x1 > x0 && y1 > y0) c.todo.push([x0, y0, x1 - x0, y1 - y0]); } }
     // ── people on it ──
@@ -324,18 +325,19 @@ const LandRig = (() => {
       }
     }
     return {
-      plan: P, views: [], things: [], square, squares, bake, fog, shrink, sync, free() { for (const t of [map, high, beds]) t.dispose(); },
+      plan: P, views: [], things: [], square, squares, bake, fog, shrink, loose, sync, free() { for (const t of [map, high, beds]) t.dispose(); },
       get bytes() { let n = 0; for (const c of squares.values()) n += c.cv.width * c.cv.height * 4; return n + data; },   // its own squares and maps; the pictures of things are shared: LandRig.bytes()
       get pics() { return [...[...things.values(), ...plants.values()].map(q => q.pic), ...[...sails].map(q => q.flat)]; },
-      // The beds as they are: [[x, y, { wet, crop: its name and how far it is 0..2, or null }], ...], all that are dug
+      // The beds as they are: [[x, y, { wet, crop: its name and how far it is 0..2, or null, cover: what lies on it, or none }], ...], all that are dug
       tend(list) {
-        let change = false; const left = new Set(told.keys()), put = (x, y, b, v, key) => { change = true; if (b) told.set(key, v); else told.delete(key); dug.set([b ? 255 : 0, b && b.wet ? 255 : 0, 0, 255], key * 4); plants.delete(key);
+        let change = false; const left = new Set(told.keys()), put = (x, y, b, v, key) => { change = true; if (b) told.set(key, v); else told.delete(key); dug.set([b ? 255 : 0, b && b.wet ? 255 : 0, 0, 255], key * 4); plants.delete(key); plants.delete(-1 - key);
+          if (b && b.cover) { const pic = picture(b.cover, 0, 0, def.world, S), lies = !PIECES[b.cover].over, at = lies ? y * T : (y + 1) * T - 2; if (pic) plants.set(-1 - key, stand(pic, (x + 0.5) * T, (y + 0.5) * T, 0, { x0: x * T + 4, x1: (x + 1) * T - 4, y0: at, y1: at + 2, high: 0.05 })); }   // ash and cracks under the crop, vines over it
           if (b && b.crop) { const pic = grown(b.crop); if (pic) plants.set(key, stand(pic, (x + 0.5) * T, (y + 0.5) * T, 0, { x0: x * T + 4, x1: (x + 1) * T - 4, y0: y * T + 4, y1: (y + 1) * T - 4, high: 0.3 })); } const p = V.to((x + 0.5) * T, (y + 0.5) * T); touch({ x: p.x - 46, y: p.y - 52, w: 108, h: 80 }); };
-        for (const [x, y, b] of list) { const v = (b.wet ? 'w' : 'd') + (b.crop || ''), key = y * P.w + x; left.delete(key); if (told.get(key) !== v) put(x, y, b, v, key); } for (const key of left) put(key % P.w, floor(key / P.w), null, '', key);
+        for (const [x, y, b] of list) { const v = (b.wet ? 'w' : 'd') + (b.crop || '') + ' ' + (b.cover || ''), key = y * P.w + x; left.delete(key); if (told.get(key) !== v) put(x, y, b, v, key); } for (const key of left) put(key % P.w, floor(key / P.w), null, '', key);
         if (change) beds.needsUpdate = true;
       },
       draw(g, x, y, k0, t = 0, [hero] = []) {
-        const m = g.getTransform(), x0 = -m.e / m.a - x, y0 = -m.f / m.d - y, i0 = max(I0, floor(x0 / CH)), i1 = min(I1, floor((x0 + g.canvas.width / m.a) / CH)), j0 = max(J0, floor(y0 / CH)), j1 = min(J1, floor((y0 + g.canvas.height / m.d) / CH)); const view = { x: x0, y: y0, w: g.canvas.width / m.a, h: g.canvas.height / m.d }, e = (v, o) => floor(v / CH + o * NEAR); let spare = 2;
+        const m = g.getTransform(), x0 = -m.e / m.a - x, y0 = -m.f / m.d - y, i0 = max(I0, floor(x0 / CH)), i1 = min(I1, floor((x0 + g.canvas.width / m.a) / CH)), j0 = max(J0, floor(y0 / CH)), j1 = min(J1, floor((y0 + g.canvas.height / m.d) / CH)); const view = { x: x0, y: y0, w: g.canvas.width / m.a, h: g.canvas.height / m.d }, slim = [...works.values()].some(({ r }) => r && r.plan !== P && r.squares.size) ? 0.4 : 1, e = (v, o) => floor(v / CH + o * NEAR * slim); let spare = 2;
         ring = [max(I0, e(x0, -1)), max(J0, e(y0, -1)), min(I1, e(x0 + view.w, 1)), min(J1, e(y0 + view.h, 1))];
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { let c = square(i, j); if (!c || c.todo.length) { spare = 0; if (!bake(i, j, true)) continue; c = square(i, j); } g.drawImage(c.cv, x + c.x, y + c.y, SIDE / S, SIDE / S); }
         for (let j = ring[1]; spare && j <= ring[3]; j++) for (let i = ring[0]; spare && i <= ring[2]; i++) for (let c = square(i, j); spare && (!c || c.todo.length); c = square(i, j)) { spare--; if (!bake(i, j)) spare = 0; }   // two quarters of one more with each picture, for the next steps
@@ -343,7 +345,7 @@ const LandRig = (() => {
         falling(g, x, y, t, view);
         for (const q of sails) { g.save(); g.translate(x + q.x, y + q.y); g.transform(...q.m, 0, 0); g.rotate(t * q.rate); q.flat.draw(g, 0, 0); g.restore(); }
         g.save(); g.globalCompositeOperation = 'lighter'; for (const [u, v, w, dx, dy] of drift) { const f = (t * 0.16 * (0.7 + w * 0.6) + w) % 1, p = V.to((u + dx * (f - 0.5) * 1.6) * T, (v + dy * (f - 0.5) * 1.6) * T, -WET); if (p.x < x0 - 30 || p.x > x0 + g.canvas.width / m.a + 30 || p.y < y0 - 30 || p.y > y0 + g.canvas.height / m.d + 30) continue; g.globalAlpha = 0.34 * sin(f * PI) ** 2; const a = Math.atan2((dx + dy) * B1, (dx - dy) * A1), n = 13 + 12 * w; g.save(); g.translate(x + p.x, y + p.y); g.rotate(a); g.drawImage(glint, -n, -1.6, n * 2, 3.2); g.restore(); } g.restore();
-        if (sky) { const p = g.createPattern(sky, 'repeat'), k = 3.4, u = t * 9, v = t * 4.5; g.save(); g.translate(x + u, y + v); g.scale(k, k * 0.6); g.fillStyle = p; g.fillRect((x0 - u) / k, (y0 - v) / k / 0.6, view.w / k, view.h / k / 0.6); g.restore(); }   // the shadows of clouds
+        if (sky && k0 < 1) { const p = g.createPattern(sky, 'repeat'), k = 3.4, u = t * 9, v = t * 4.5; g.save(); g.globalAlpha = 1 - k0; g.translate(x + u, y + v); g.scale(k, k * 0.6); g.fillStyle = p; g.fillRect((x0 - u) / k, (y0 - v) / k / 0.6, view.w / k, view.h / k / 0.6); g.restore(); }   // the shadows of clouds
       },
       cast(g, X, Y, h, L, c) {                                        // their own outline laid on the ground away from the sun, and the dark right under the feet
         const sun = L.sun; if (sun > 0.05) { ink.setTransform(Q, 0, 0, Q, 0, 0); ink.globalCompositeOperation = 'source-over'; ink.clearRect(0, 0, 118, 118); if (c.draw(ink, 59, 96)) { ink.globalCompositeOperation = 'source-in'; ink.fillStyle = '#0b0d1c'; ink.fillRect(0, 0, 118, 118); g.save(); g.globalAlpha = 0.52 * sun; g.translate(X, Y); g.transform(...fall, 0, 0); g.drawImage(slip, -59, -96, 118, 118); g.restore(); } }
@@ -375,16 +377,16 @@ const LandRig = (() => {
     const day = soft(round(side * S), round(side * S), g => { g.scale(S, S); r.draw(g, side / 2, side / 2); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(120,88,58,.16)'; g.fillRect(0, 0, side, side); }), shade = soft(day.width >> 1, day.width >> 1, (g, w) => { g.filter = 'blur(3px)'; g.drawImage(day, 0, 0, w, w); g.filter = 'none'; g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgba(11,12,28,.58)'; g.fillRect(0, 0, w, w); });
     const put = (c, b) => (g, x, y) => g.drawImage(c, x + b.x, y + b.y, b.w, b.h); return { day, box, shadeBox, smoke: [], bytes: day.width * day.height * 5, draw: put(day, box), drawShade: put(shade, shadeBox) };
   }
-  // Works for up to ms at the stage of a plan and then at the squares a W x H px screen shows round a tile: 0 once all is there.
+  // Works for up to ms at the stage of a plan and then at the squares a W x H px screen shows round a tile (W 0: none): 0 once all is there.
   // Several lands can be worked at; whoever moves on calls forget(...plans to keep).
-  const works = new Map(), pool = [];
+  const works = new Map(), pool = [], reuse = cv => { if (pool.length < 8) pool.push(cv); else cv.width = 0; };
   function prepareStep(P, S, ms, W, H, at = P.start) {
     let work = works.get(P); if (!work || work.S !== S) works.set(P, work = { S, run: stage(P, S), r: null, all: '' }); const t0 = performance.now(), late = () => performance.now() - t0 >= ms, name = at.x + ',' + at.y;
-    while (!work.r) { const n = work.run.next(); if (n.done) { if (!n.value) { works.delete(P); return 1; } work.r = n.value; } if (late()) return 1; }
-    if (work.all !== name) { const p = P.see((at.x + 0.5) * T, (at.y + 0.75) * T), k = (v, o) => floor((v + o) / CH); for (let j = k(p.y, -H * 0.6); j <= k(p.y, H * 0.6); j++) for (let i = k(p.x, -W * 0.6); i <= k(p.x, W * 0.6); i++) if (!work.r.square(i, j)) { work.r.bake(i, j, true); if (late()) return 1; } work.all = name; } return 0;
+    while (!work.r) { const n = work.run.next(); if (n.done) { if (!n.value) { works.delete(P); return 1; } work.r = n.value; } if (late()) return 1; } if (!W) { work.all = work.at = ''; return 0; }
+    if (work.all !== name) { if (work.at !== name) { work.at = name; work.r.shrink((at.x + 0.5) * T, (at.y + 0.75) * T, W * 1.2, H * 1.2); } const p = P.see((at.x + 0.5) * T, (at.y + 0.75) * T), k = (v, o) => floor((v + o) / CH); for (let j = k(p.y, -H * 0.6); j <= k(p.y, H * 0.6); j++) for (let i = k(p.x, -W * 0.6); i <= k(p.x, W * 0.6); i++) if (!work.r.square(i, j)) { work.r.bake(i, j, true); if (late()) return 1; } work.all = name; } return 0;
   }
   const ready = P => { const w = works.get(P); return w ? w.r : null; };
-  function forget(...keep) { for (const [P, w] of works) if (!keep.includes(P)) { works.delete(P); if (w.r) { for (const c of w.r.squares.values()) pool.push(c.cv); w.r.squares.clear(); w.r.free(); } } if (!keep.length) { for (const c of pool) c.width = 0; pool.length = 0; gpu = null; } }
+  function forget(...keep) { for (const [P, w] of works) if (!keep.includes(P)) { works.delete(P); if (w.r) { for (const c of w.r.squares.values()) reuse(c.cv); w.r.squares.clear(); w.r.free(); } } if (!keep.length) { for (const c of pool) c.width = 0; pool.length = 0; gpu = null; } }
   // All the pictures there are: of every land worked at, and those of the things on them, which they share.
   function bytes() { let n = 0; const pics = new Set(); for (const { r } of works.values()) if (r) { n += r.bytes; for (const p of r.pics) pics.add(p); } for (const p of pics) n += p.bytes; for (const c of pool) n += c.width * c.height * 4; return n; }
   return { plan, planning, bytes, picture, sorted, turn, prepareStep, ready, forget, GROUNDS, VIEWS, SUN, CH };

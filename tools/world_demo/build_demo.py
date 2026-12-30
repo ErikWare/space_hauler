@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A patch of Mira at the new angle, one page from the game's own files: python3 tools/world_demo/build_demo.py"""
+"""A patch of Mira at the new angle, and Mira in three bare areas, each one page from the game's own files: python3 tools/world_demo/build_demo.py"""
 import base64
 import importlib.util
 import os
@@ -18,4 +18,9 @@ if __name__ == "__main__":
         text = text.replace(mark, body)
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)
+    print(path, len(text) // 1024, "KB")
+    path, text = mira.build(HERE, "areas_demo.html", {}, "areas_template.html")
+    assert text.count("/*AREAS*/") == 1
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text.replace("/*AREAS*/", mira.read(HERE, "areas.js")))
     print(path, len(text) // 1024, "KB")

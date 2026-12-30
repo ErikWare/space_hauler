@@ -93,4 +93,5 @@ for (const hz of [60, 90, 120]) { enter([20, 12]); const w = world(); w.npcs.for
   tool('seeds'); tapTile(19, 28); idle(w); ck(d.crop(19, 28) && d.crop(19, 28).sp === 'carrot', 'seeds go into the bed tapped');
   w = enter([17, 28]); d = dug(w); tool('can'); tapTile(20, 26); idle(w); ck(d.crop(20, 26).wet && !d.crop(19, 26).wet && !d.crop(20, 25).wet, 'the can waters just the bed tapped'); row(w, [[18, 26], [19, 26]]); ck(d.crop(19, 26).wet && d.crop(18, 26).wet, 'a drag waters the row');
   tool('hand'); tapTile(17, 25); idle(w); ck(!d.crop(17, 25) && d.crop(16, 25), 'a ripe bed is picked by hand'); console.log('field: hoe, seeds, can and hand on the right beds, rows by a drag'); }
-console.log(fails.length ? fails.map(f => 'FAIL  ' + f).join('\n') + '\nWORLD TEST FAILED (' + fails.length + ')' : 'WORLD TEST ALL GREEN'); process.exit(fails.length ? 1 : 0);
+console.log(fails.length ? fails.map(f => 'FAIL  ' + f).join('\n') + '\nWORLD TEST FAILED (' + fails.length + ')' : 'WORLD TEST ALL GREEN'); process.exitCode = fails.length ? 1 : 0;
+require('./check_areas.js');

@@ -838,8 +838,10 @@ const OVERWORLD = (() => {
       if (e.tx == null) { const x = Math.floor(e.x / T), y = Math.floor((e.y - 1) / T); if (inMap(x, y)) stands[idx(x, y)] = 1; continue; }
       footprint(e, i => { stands[i] = 1; if (e.solid) sol[i] = 1; });
     }
-    if (!world.interior) for (const P of Object.values(PIECES)) if (P.solid) for (const i in world.sv[P.at]) sol[i] = 1;
-    world.solid = sol; world.stands = stands; if (world.host && world.host.land) world.room.plan.place(world.E.filter(e => e.look && e.box && !isGone(world, e)).map(e => ({ key: e.id, id: e.look.id, x: e.look.X, y: e.look.Y, o: { ...e.look.o, kind: e.kind === 'chest' ? +e.opened : e.look.many } })));
+    if (!world.interior && !world.top) for (const P of Object.values(PIECES)) if (P.solid) for (const i in world.sv[P.at]) sol[i] = 1;
+    world.solid = sol; world.stands = stands; if (!world.room || !world.room.plan.place) return;
+    if (world.areas && world.areas.whole) { const { plan } = world.room; for (let i = 0; i < sol.length; i++) if (!plan.bare(i % MW, (i / MW) | 0)) sol[i] = 1; return; }
+    if (world.areas && !world.top) scatter(world); settleLand(world);
   }
   const isGone = (world, e) => !!e.in || !!((e.kind === 'node' || e.kind === 'site') && world.sv.gone[e.id]);
   const walkable = (world, tx, ty) => inMap(tx, ty) && !world.solid[idx(tx, ty)];
@@ -850,7 +852,7 @@ const OVERWORLD = (() => {
   const CELL = 4, SIGHT = 9, REACH = 4, VISTA = 20, EXPLORE = [[50, 200], [100, 600]];   // tiles, tiles, tiles, tiles; [percent, credits], each paid once
   const cellAt = (world, tx, ty) => Math.floor(ty / CELL) * world.cw + Math.floor(tx / CELL);
   const known = (world, tx, ty) => inMap(tx, ty) && !!world.seen[cellAt(world, tx, ty)];
-  const explored = (world) => Math.floor(100 * world.seenN / world.seen.length);
+  const explored = (world) => { const M = world.areas ? Object.values(world.areas.maps).filter(m => !m.fleeting) : [world]; return Math.floor(100 * M.reduce((n, m) => n + m.seenN, 0) / M.reduce((n, m) => n + m.seen.length, 0)); };
   const coreHunt = (world) => (world.sv.quests['q_core_' + world.key] | 0) === 1 && !world.sv.flags['core_' + world.key];   // the job names the freighter, and the compass points at it
   const foundOut = (world, e) => known(world, e.tx, e.ty) || !!world.sv.marks[e.id] || (e.id === 'door_wreck1' && coreHunt(world)) || (e.sealed && sealReady(world)) || (e.kind === 'relic' && hasRing('vesper', world.state));
   const sealReady = (world) => questChain(world.def).every(q => (world.sv.quests[q] | 0) === 2);   // the job board is done: the vault may be opened
@@ -863,7 +865,8 @@ const OVERWORLD = (() => {
       const i = cy * world.cw + cx; if (!S[i] && Math.hypot((cx + 0.5) * CELL - tx - 0.5, (cy + 0.5) * CELL - ty - 0.5) <= r) { S[i] = 1; world.seenN++; }
     }
     if (world.seenN === n0) return;
-    let hex = ''; for (let i = 0; i < S.length; i += 4) hex += (S[i] | S[i + 1] << 1 | S[i + 2] << 2 | S[i + 3] << 3).toString(16); sv.seen = hex;
+    let hex = ''; for (let i = 0; i < S.length; i += 4) hex += (S[i] | S[i + 1] << 1 | S[i + 2] << 2 | S[i + 3] << 3).toString(16);
+    if (!world.top) sv.seen = hex; else { const id = world.room.area, m = world.areas.maps[id]; m.seenN = world.seenN; if (!m.fleeting) (sv.areas[id] = sv.areas[id] || {}).seen = hex; }
     for (const [pct, pay] of EXPLORE) if (explored(world) >= pct && !sv.flags['map_' + pct]) { sv.flags['map_' + pct] = 1; s_credits(world, pay); sfx('ow_quest'); say((pct < 100 ? 'Half of ' + world.def.name + ' is on your map' : 'Every corner of ' + world.def.name + ' is on your map') + ': +' + pay + '◈', '#ffd24a', 4); }
   }
   // On landing. A save from before the dark map keeps all it can prove: the settlement, owned land, and
@@ -888,8 +891,8 @@ const OVERWORLD = (() => {
   function look(world, tx, ty) {
     if (world.lookAt === idx(tx, ty)) return; world.lookAt = idx(tx, ty);
     see(world, tx, ty, SIGHT);
-    for (const ev of lostCrashes(world)) if (Math.hypot(ev.tx - tx, ev.ty - ty) <= SIGHT) ev.found = 1;
-    for (const e of world.marks) if (!world.sv.flags[e.id] && Math.hypot(e.tx - tx, e.ty + 1 - ty) <= REACH) {
+    if (!world.top) for (const ev of lostCrashes(world)) if (Math.hypot(ev.tx - tx, ev.ty - ty) <= SIGHT) ev.found = 1;
+    for (const e of world.marks) if (!world.sv.flags[e.id] && isHere(world, e) && Math.hypot(e.tx - tx, e.ty + 1 - ty) <= REACH) {
       world.sv.flags[e.id] = 1; see(world, e.tx, e.ty, VISTA); sfx('ow_quest');
       world.card = { text: e.lm.region, sub: 'You found ' + e.name.replace(/^The /, 'the ') + '. Your map opens up here.', t: 3.2, at: 0.6 };
     }
@@ -1015,7 +1018,7 @@ const OVERWORLD = (() => {
   const dim = (world, i) => { const R = ruleOf(world), c = world.sv.crops[i]; return !!R && !!c && !ripe(c) && R.piece === 'lantern' && !near(world.sv, 'lantern', i); };
   const sprayed = (sv) => new Set(Object.keys(sv.sprinklers).flatMap(i => around(+i, sv.mw)));
   function startRules(world) {
-    const sv = world.sv, M = sv.mw, R = RULES[world.key], top = world.parent || world; sv.flags.rules = 1; if (!R) return;
+    const sv = world.sv, M = sv.mw, R = RULES[world.key], top = topOf(world); sv.flags.rules = 1; if (!R) return;
     if (R.piece === 'lantern') inv(sv, 'lantern', 1);
     if (R.moist) for (const k in sv.crops) sv.crops[k].wet = 1;
     if (R.piece === 'dome') for (const k in sv.crops) {   // free domes over all that grows, side by side in threes from the corner of its field
@@ -1031,10 +1034,13 @@ const OVERWORLD = (() => {
   }
   // A night indoors is a night outside too: everything happens to the surface, and what stands inside grows back round the hero.
   function newDay(world, viaSleep) {
-    onTop(world, top => dawn(top, world, viaSleep)); if (world.parent) { rebuildSolid(world); world.card = world.parent.card; world.parent.card = null; }
+    onTop(world, top => dawn(top, world, viaSleep)); const top = topOf(world); if (top !== world) { rebuildSolid(world); if (world.top) settleFolk(world); world.card = top.card; top.card = null; }
   }
-  // fn(surface), with the grid set to the surface's size
-  function onTop(world, fn) { const top = world.parent || world, size = [MW, MH]; [MW, MH] = top.plan.size; fn(top); [MW, MH] = size; }
+  // fn(surface), with the grid set to the surface's size and everything of its map in the place it has there
+  function onTop(world, fn) {
+    const top = topOf(world), size = [MW, MH], A = top.areas; [MW, MH] = top.plan.size; if (A) { A.whole = true; gather(top); } fn(top);
+    if (A) { A.whole = false; rebuildSolid(top); for (const [id, x] of A.worlds) x.E = [...(A.away[id] || []), ...x.E.filter(e => e.look || MOVERS[e.kind])]; } [MW, MH] = size;
+  }
   function dawn(world, at, viaSleep) {
     const sv = world.sv;
     sv.day++; sv.time = DAY_START; tool = 'hand'; at.player.queue = null;
@@ -1076,15 +1082,15 @@ const OVERWORLD = (() => {
   const inRect = (r, x, y) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
   function definePlots(world, fx, fy) {
     // candidates in preference order; the first four that are ≥85% open grass (no pad,
-    // buildings, water or roads to speak of) become the plots
+    // buildings, water or roads to speak of) become the plots. What was bought stays a plot, whatever was dug in it since
     const defs = [['west', fx - 10, fy, fx - 3, fy + 5, 'e'], ['south', fx, fy + 8, fx + 7, fy + 13, 'n'], ['north', fx, fy - 7, fx + 7, fy - 3, 's'],
       ['southwest', fx - 10, fy + 8, fx - 3, fy + 13, ''], ['southeast', fx + 9, fy + 8, fx + 16, fy + 13, ''], ['northwest', fx - 10, fy - 7, fx - 3, fy - 3, ''], ['far west', fx - 19, fy, fx - 12, fy + 5, ''], ['far south', fx, fy + 15, fx + 7, fy + 20, '']];
     const out = [];
     for (const [id, x0, y0, x1, y1, open] of defs) {
-      if (out.length >= 1) break;   // one starter expansion; growth after that is the homesteads
+      const mine = world.sv.plots[id]; if (out.length >= 1 && !mine) continue;   // one starter expansion; growth after that is the homesteads
       let usable = 0, total = 0;
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { total++; if (inMap(x, y) && world.reserved[idx(x, y)] !== 2 && GFAM[world.ground[idx(x, y)]] === 0) usable++; }   // nodes inside are fine (they are what you clear)
-      if (usable / total >= 0.85) out.push({ id, r: [x0, y0, x1, y1], open, price: PLOT_PRICES[out.length] || 1800 });
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { total++; if (inMap(x, y) && world.reserved[idx(x, y)] !== 2 && (GFAM[world.ground[idx(x, y)]] === 0 || world.ground[idx(x, y)] === G.SOIL)) usable++; }   // nodes inside are fine (they are what you clear)
+      if (mine || usable / total >= 0.85) out.push({ id, r: [x0, y0, x1, y1], open, price: PLOT_PRICES[out.length] || 1800 });
     }
     return out;
   }
@@ -1467,13 +1473,14 @@ const OVERWORLD = (() => {
     world.fade = 0; world.fadeDir = 1; world.fadeMsg = 'Back outside';
     world.afterFade = () => {
       const par = world.parent, p = par.player, b = world.room && world.room.b; switchWorld(par); settleFolk(par); par.fade = 1; par.fadeDir = -1;
-      if (!par.rig) buildPics(par, surfaceJobs);   // the vault's pictures took their place, or they were lost
-      if (b) { Object.assign(p, { x: (b.tx + 0.5) * T, y: (b.ty + 1.6) * T, vx: 0, vy: 0, dir: 's', heading: Math.PI / 2, headTo: Math.PI / 2 }); cam.x = p.x; cam.y = p.y - 20; RoomRig.forget(); }
+      if (areaOf(par)) { rebuildSolid(par); paintLand(par); } else if (!par.rig) buildPics(par, surfaceJobs);   // the vault's pictures took their place, or they were lost
+      if (b) { const [x, y] = doorOf(b), way = b.turned && b.turned.turn ? 0 : Math.PI / 2; Object.assign(p, { x: (x + 0.5) * T, y: (y + 0.6) * T, vx: 0, vy: 0, dir: 's', heading: way, headTo: way }); cam.x = p.x; cam.y = p.y - 20; RoomRig.forget(); }
+      if (areaOf(par)) { cam.z = zoomTgt = gazeOf(par.room).zoom; cam.x = roomCamX(0); cam.y = roomCam(); }
       freshModels(par);
     };
   }
   // A house that grew or a stall that opened gets its picture.
-  function freshModels(world) { if (rigged()) for (const e of world.E) if (e.model && e.shown !== e.model) { e.shown = e.model; addJob(world, q => { e.veil = 1; e.pic = modelPic(e, q); }); } }
+  function freshModels(world) { if (rigged() && !areaOf(world)) for (const e of world.E) if (e.model && e.shown !== e.model) { e.shown = e.model; addJob(world, q => { e.veil = 1; e.pic = modelPic(e, q); }); } }
   const modelPic = (e, q) => (e.lm ? LandmarkRig : BldgRig).picture(e.model, q);
   const addJob = (world, job) => { world.models = [...(world.models || []), job]; world.sculpt = true; world.held = 0; };
 
@@ -1486,9 +1493,12 @@ const OVERWORLD = (() => {
   const roomId = (world, b) => ROOMS[b.id] + (b.id === 'farmhouse' ? world.sv.house : '');
   // Which building someone is in at this hour, or null: out and about. The elder and the wanderer spend the evening in the cantina.
   const whereIs = (slot, t) => slot > 0 && slot < 4 ? LIVES[slot] : (slot === 5 || slot === 8) && t >= 17.5 && t < 23 ? 'cantina' : t >= 20 || t < 6.5 ? LIVES[slot] : null;
+  // The same for somebody of this area: a building in another one is too far for tonight.
+  const goesIn = (world, n) => { const id = whereIs(n.def.slot, world.sv.time); return id && isHere(world, world.byId[id]) ? id : null; };
+  const isHere = (world, e) => !areaOf(world) || (e.area || world.areas.L.home) === world.room.area;
   // n.in: the building n is in. Nobody sees, meets or draws him then, but he keeps standing at its door.
-  function goIn(world, n, id) { const b = world.byId[id]; Object.assign(n, { in: id, path: null, walking: false, tries: 0, x: (b.tx + 0.5) * T, y: (b.ty + 1.6) * T, wait: Math.random() * 4 }); }
-  function settleFolk(world) { for (const n of world.npcs) { const at = whereIs(n.def.slot, world.sv.time); if (at) goIn(world, n, at); else n.in = null; } }
+  function goIn(world, n, id) { const [x, y] = doorOf(world.byId[id]); Object.assign(n, { in: id, path: null, walking: false, tries: 0, x: (x + 0.5) * T, y: (y + 0.6) * T, wait: Math.random() * 4 }); }
+  function settleFolk(world) { for (const n of world.npcs) { const at = goesIn(world, n); if (at) goIn(world, n, at); else n.in = null; } }
   const SEATS = { 5: [1, 5], 8: [8, 5] };   // floor tiles in the cantina
   const DOES = { rest: 'sleep', cook: 'cook', store: 'open', rings: 'look', read: 'read', plan: 'plans', smelt: 'tools', forge: 'tools' }, SELLS = { shop: 'trade', board: 'orders', forge: 'tools', cantina: 'eat' };
   const RX = 1, RY = 3;   // the tile of a room's map where its floor begins
@@ -1538,7 +1548,11 @@ const OVERWORLD = (() => {
     pics.job = q => { if (RoomRig.prepareStep(id, key, q, 8)) { if (left--) w.models.push(pics.job); } else pics.r = RoomRig.room(id, key, q); };
     return pics;
   }
-  function landPics(plan) { const pics = { r: null }; pics.job = q => { if (LandRig.prepareStep(plan, q * plan.zoom, 12, CONFIG.W / plan.zoom, CONFIG.H / plan.zoom)) w.models.push(pics.job); else pics.r = LandRig.ready(plan); }; return pics; }
+  function landPics(plan) {
+    const pics = { r: null }; pics.job = q => { const p = w.player, at = w.host ? plan.start : { x: Math.floor(p.x / T), y: Math.floor(p.y / T) }; if (LandRig.prepareStep(plan, q * plan.zoom, 12, CONFIG.W / plan.zoom, CONFIG.H / plan.zoom, at)) w.models.push(pics.job); else pics.r = LandRig.ready(plan); }; return pics;
+  }
+  function paintLand(world) { const { room } = world; if (!rigged() || room.pics.r && LandRig.ready(room.plan) === room.pics.r) return; dropPics(world); LandRig.forget(room.plan); room.pics = landPics(room.plan); world.models = [...landJobs(world), room.pics.job]; world.sculpt = true; world.held = 0; if (world.areas) world.areas.next = null; }
+  const landJobs = world => [q => { topOf(world).icons = q; }, ...FarmRig.icons.map(id => q => FarmRig.picture(id, q)), () => AnimalRig.prepare(world.key)];
   // The room stands in the middle of the screen, and moves up from under an open panel as far as the clock.
   function roomCam() {
     const hall = hallOf(w); if (hall) return hallCam(hall, 0, w.lookY || 0).y;
@@ -1548,6 +1562,120 @@ const OVERWORLD = (() => {
   function drawPlainRoom(g) {   // the pictures are late, or the context was lost
     const { x, y, plan } = w.room, [wall, floor, thing] = ['#5d4636', '#8a6a4c', '#6b4c33']; if (plan.turned) { if (!plan.gaze) HallRig.plain(plan.id).draw(g, x, y); return; } g.fillStyle = wall; g.fillRect(x, y - plan.wall, plan.w * T, plan.wall); g.fillStyle = floor; g.fillRect(x, y, plan.w * T, plan.h * T); g.fillStyle = thing;
     for (let ty = 0; ty < plan.h; ty++) for (let tx = 0; tx < plan.w; tx++) if (plan.solid(tx, ty)) g.fillRect(x + tx * T, y + ty * T, T, T);
+  }
+
+  // ── worlds of several areas ──────────────────────────────────────────────
+  // A world with a layout in land_areas.js is walked as open land under the turned camera, area by area. The home area is the world
+  // buildWorld() makes, tile for tile, so everything owned stays where the save has it; only what the layout names moves to another area,
+  // under its old name. Every other area is a world of its own that stands on the home world: `top` is the home world there, and what it
+  // does not have itself it reads from it. top.areas:
+  //   L          the layout
+  //   away       { area: [things of today's map that stand in it] }; aside: those that stand nowhere any more
+  //   maps       { area: { cw, ch, seen, seenN, chart } }: what is discovered there
+  //   worlds     the areas walked last; next: the one being made ready, { id, way, plan, world }
+  const indoors = world => !!(world.room && world.room.b), topOf = world => { const a = world.parent || world; return a.top || a; }, areaOf = world => world.areas && world.room && !world.room.b ? world.room.area : null;
+  const defOf = (top, id) => LandAreas.area(top.areas.L, id, top.sv);
+  // Things of today go to their areas. Whatever is built anew at home later goes the same way, from rebuildSolid().
+  function scatter(top) {
+    const { L, away, aside } = top.areas, home = L.areas[L.home], bare = e => { const x = e.tx != null ? e.tx : Math.floor(e.x / T), y = e.ty != null ? e.ty : Math.floor(e.y / T); return (home.bare || []).some(r => inRect(r, x, y)); }, gone = new Set();
+    for (const id in L.areas) for (const [name, x, y, o] of L.areas[id].kept || []) { const e = top.byId[name]; if (!e || e.here) continue; e.here = [e.tx, e.ty, e.x, e.y]; Object.assign(e, { area: id, tx: x, ty: y, x: (x + 0.5) * T, y: (y + 1) * T, turned: o || null }); if (id !== L.home) { (away[id] = away[id] || []).push(e); gone.add(e); } }
+    for (const e of top.E) if (!e.here && !MOVERS[e.kind] && !e.pen && bare(e)) { aside.push(e); gone.add(e); }
+    if (gone.size) top.E = top.E.filter(e => !gone.has(e));
+  }
+  // And back, for as long as something is decided on the whole of today's map.
+  function gather(top) {
+    const A = top.areas, back = e => { if (!e.here) return; [e.tx, e.ty, e.x, e.y] = e.here; e.here = e.area = null; };
+    top.E.forEach(back); for (const e of [...Object.values(A.away).flat(), ...A.aside]) { back(e); if (!e.id || top.byId[e.id] === e) top.E.push(e); } A.away = {}; A.aside = []; top.staticSorted = null;
+  }
+  // What stands in an area now, as LandRig.plan().place() wants it.
+  function onLand(world, sv = world.sv) {
+    const out = [], home = !world.top, set = world.def.set, hull = typeof GAME !== 'undefined' && GAME.activeShip && GAME.activeShip() && GAME.activeShip().hullKey;
+    world.E.forEach((e, n) => {
+      if (MOVERS[e.kind] || e.kind === 'deco' && e.light) return; if (e.look) { if (!isGone(world, e)) out.push({ e, key: e.id, id: e.look.id, x: e.look.X, y: e.look.Y, o: { ...e.look.o, kind: e.kind === 'chest' ? +e.opened : e.look.many } }); return; }
+      const key = e.id || e.key + e.x + ',' + e.y; if (isGone(world, e)) { if (e.node === 'tree') out.push({ key: key + '/', id: 'felled', x: e.tx, y: e.ty }); return; }
+      (LandAreas.stand(e, set, { ...e.turned, ...(e.kind === 'ship' && hull ? { hull } : null) }) || []).forEach((q, k) => { if (e.solid || e.kind === 'door' || LandPieces.PIECES[q.id].walk) out.push({ e: k ? null : e, key: key + (k ? '/' + k : ''), ...q }); });
+    });
+    if (home) for (const [piece, p] of Object.entries(PIECES)) for (const i in sv[p.at]) { const x = i % MW, y = (i / MW) | 0, key = p.at + i; if (p.at === 'domes') for (let n = 0; n < 4; n++) out.push({ key: key + '/' + n, id: 'dome', x: x + (n & 1 ? 1 : -1), y: y + (n & 2 ? 1 : -1), o: { kind: n } }); else out.push({ key, id: piece, x, y }); }
+    return out;
+  }
+  // The land says what is in the way, and each thing knows the ground it takes.
+  function settleLand(world) {
+    const { plan } = world.room, rows = onLand(world), at = plan.place(rows), sol = world.solid; for (const { e, key } of rows) if (e) { const t = at.get(key); e.box = t.box; e.door = t.door; }
+    if (!world.host) for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) sol[idx(x, y)] = +plan.solid(x, y);
+  }
+  const doorOf = e => e.door || [e.tx, e.ty + 1];                       // the tile before a building
+  // On landing, once everything of today's map is there. A save that comes here for the first time finds what it knew on the new maps as well.
+  function openAreas(top) {
+    const L = LandAreas.WORLDS[top.key]; if (!L || !RoomRig.available()) return; const { sv } = top, home = L.areas[L.home], A = top.areas = { L, away: {}, aside: [], maps: {}, worlds: new Map(), next: null };
+    const fresh = sv.lay !== L.lay, met = fresh ? top.E.filter(e => e.tx != null && foundOut(top, e)) : []; if (!sv.areas || typeof sv.areas !== 'object' || Array.isArray(sv.areas)) sv.areas = {};
+    scatter(top); A.maps[L.home] = top; for (const id in L.areas) if (id !== L.home) mapOf(top, id);
+    const plan = LandRig.plan(home, onLand(top)); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const i = idx(x, y), wet = plan.ground(x, y) === 'water'; if (wet !== (top.ground[i] === G.WATER)) top.ground[i] = wet ? G.WATER : G.GRASS; }
+    Object.assign(top, { room: { b: null, area: L.home, plan, x: 0, y: 0, pics: landPics(plan) }, fill: '#0b0c09', life: null }); rebuildSolid(top);
+    for (const n of top.npcs.slice()) for (const id in L.areas) if (id !== L.home && L.areas[id].spots && L.areas[id].spots[n.def.slot]) { n.area = id; n.def = Object.assign({}, n.def, { spots: L.areas[id].spots[n.def.slot] }); const [x, y] = n.def.spots[0]; Object.assign(n, { x: (x + 0.5) * T, y: (y + 0.9) * T, in: null }); top.npcs.splice(top.npcs.indexOf(n), 1); top.E.splice(top.E.indexOf(n), 1); (A.folk = A.folk || []).push(n); }
+    if (fresh) { for (const e of met) for (const id in A.away) if (A.away[id].includes(e)) lightUp(top, id, e.tx, e.ty); sv.lay = L.lay; }
+  }
+  // What is known of an area's land; the home area's is the world's own.
+  function mapOf(top, id) {
+    const M = top.areas.maps; if (M[id]) return M[id]; const d = defOf(top, id), cw = Math.ceil(d.w / CELL), ch = Math.ceil(d.h / CELL), was = (top.sv.areas[id] || {}).seen, m = M[id] = { cw, ch, seen: new Uint8Array(cw * ch), seenN: 0, fleeting: !!d.fleeting };
+    if (typeof was === 'string' && was.length === Math.ceil(m.seen.length / 4) && /^[0-9a-f]+$/.test(was)) for (let i = 0; i < m.seen.length; i++) if (parseInt(was[i >> 2], 16) >> (i & 3) & 1) { m.seen[i] = 1; m.seenN++; } return m;
+  }
+  function lightUp(top, id, tx, ty) { const d = defOf(top, id), size = [MW, MH], m = mapOf(top, id); [MW, MH] = [d.w, d.h]; see(Object.assign(Object.create(top), m, { room: { area: id }, top }), tx, ty, SIGHT); m.seenN = m.seen.reduce((a, b) => a + b, 0); [MW, MH] = size; }
+  // An area other than home, on its plan. Its people and the things that moved there are always the same ones.
+  function areaWorld(top, id, plan) {
+    const A = top.areas, def = plan.def, size = [MW, MH]; [MW, MH] = [plan.w, plan.h]; const byId = Object.create(top.byId), E = (A.away[id] || []).slice(), npcs = (A.folk || []).filter(n => n.area === id), KIND = { grass: G.GRASS, water: G.WATER }, ground = new Uint8Array(MW * MH);
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const k = plan.ground(x, y); ground[idx(x, y)] = k !== 'water' && !plan.bare(x, y) ? G.WALL : k in KIND ? KIND[k] : k === 'stone' ? G.PATH : G.ROAD; }
+    for (const t of plan.finds) { const name = 'f_' + id + '_' + t.x0 + '_' + t.y0, e = { id: name, look: t, tx: t.x0, ty: t.y0, solid: true, opened: !!top.sv.flags[name], ...t.o.find, x: t.at.x, y: t.at.y }; ground[idx(t.x0, t.y0)] = G.PATH; E.push(e); byId[name] = e; }
+    const m = mapOf(top, id), world = Object.assign(Object.create(top), { top, plan: { ...top.plan, size: [MW, MH] }, ground, reserved: new Uint8Array(MW * MH), farmable: new Uint8Array(MW * MH), E: [...E, ...npcs, top.player], npcs, animals: null, pen: null, plots: [], marks: E.filter(e => e.kind === 'landmark'), byId, cw: m.cw, ch: m.ch, seen: m.seen, seenN: m.seenN, trails: [], rig: null, vault: null, scene: null, staticSorted: null, models: [],
+      dlg: null, journal: null, bigMap: false, card: null, tip: null, near: null, hint: null, trip: null, sculpt: false, held: 0, lookAt: -1, lookX: 0, lookY: 0, fade: 0, fadeDir: 0, afterFade: null, calm: false, messy: 0, room: { b: null, area: id, plan, x: 0, y: 0, pics: landPics(plan) } });
+    rebuildSolid(world); clearSpots(world); settleFolk(world); [MW, MH] = size; return world;
+  }
+
+  // ── from one area into the next ──
+  // One walks through a way: a short dark, and the same step goes on in the other area at the same place across the way. The way one came
+  // by stays shut until one has left it or let go of the stick, so nobody is thrown back.
+  const SWIFT = 12, NEARER = 6, SOON = 18;                             // fades a second; tiles a second way must be nearer before it is made ready instead; how near a way must be for the ground behind it to be painted
+  const beyond = ([x0, y0, x1, y1], x, y) => Math.hypot(Math.max(x0 - x, x - x1 - 1, 0), Math.max(y0 - y, y - y1 - 1, 0));   // tiles from a way
+  function tickWays(steered) {
+    const p = w.player, { ways = {} } = w.room.plan.def, x = p.x / T, y = p.y / T, id = Object.keys(ways).find(k => beyond(ways[k].at, x, y) <= 0);
+    if (w.shut && (!ways[w.shut] || beyond(ways[w.shut].at, x, y) > 1.5 || !(steered || p.path))) w.shut = null;
+    if (id && id !== w.shut && !w.fadeDir && !w.dlg && !w.scene) { const k = ways[id], from = w; w.fade = 0; w.fadeDir = 1; w.swift = true; w.fadeMsg = ''; w.afterFade = () => pass(from, k); } else if (!id && !w.fadeDir) tickAhead();
+  }
+  // The area behind the way that is nearest, or the one the hero is on the way to, is laid out and painted a few ms at a time.
+  function tickAhead(ms = 3) {
+    const top = topOf(w), A = top.areas, q = w.room, { ways = {} } = q.plan.def, p = w.player, far = k => beyond(ways[k].at, p.x / T, p.y / T), ids = Object.keys(ways); if (!ids.length || !q.pics.r || w.sculpt) return;
+    const now = A.next && ways[A.next.way] ? A.next.way : null; let best = w.trip ? LandAreas.way(A.L, q.area, w.trip.area, id => visited(top, id), top.sv) : ids.reduce((a, b) => far(b) < far(a) ? b : a); if (!best) return; if (now && !w.trip && far(best) > far(now) - NEARER) best = now;
+    if (best !== now || A.next.id !== ways[best].to) { const id = ways[best].to, old = id === A.L.home ? top : A.worlds.get(id); A.next = { id, way: best, plan: old && old.room.plan }; for (const k of [...A.worlds.keys()]) if (k !== id && k !== q.area && k !== A.L.home) A.worlds.delete(k); LandRig.forget(q.plan, ...(A.next.plan ? [A.next.plan] : [])); }
+    const N = A.next, soon = far(best) < SOON + (N.soon ? 5 : 0); if (N.soon !== soon) { N.soon = soon; N.ready = false; const r = !soon && N.plan && LandRig.ready(N.plan); if (r) r.shrink(0, 0, 0, 0); } if (N.ready) return; const t0 = performance.now(), late = () => performance.now() - t0 > ms;
+    if (!N.plan) { N.run = N.run || LandRig.planning(defOf(top, N.id), standingAway(top, N.id)); do { const r = N.run.next(); if (r.done) { N.plan = r.value; N.run = null; } } while (!N.plan && !late()); if (!N.plan || late()) return; }
+    if (N.id !== A.L.home && !A.worlds.has(N.id)) { A.worlds.set(N.id, areaWorld(top, N.id, N.plan)); return; }
+    const z = N.plan.zoom, [ax, ay] = N.plan.def.ways[ways[N.way].into].out; if (!rigged() || !LandRig.prepareStep(N.plan, picScale() * z, ms, soon ? CONFIG.W / z : 0, CONFIG.H / z, { x: ax, y: ay })) N.ready = true;
+  }
+  const visited = (top, id) => id === top.areas.L.home || mapOf(top, id).seenN > 0;
+  const standingAway = (top, id) => { const d = defOf(top, id), size = [MW, MH]; [MW, MH] = [d.w, d.h]; const out = onLand({ top, E: top.areas.away[id] || [], def: top.def, sv: top.sv }); [MW, MH] = size; return out; };
+  // way: the one that is walked, or null to be put down anywhere.
+  function pass(from, way, to = way.to) {
+    const top = topOf(from), A = top.areas, p = from.player, hold = ptr; let next = to === A.L.home ? top : A.worlds.get(to); if (!next) A.worlds.set(to, next = areaWorld(top, to, A.next && A.next.id === to && A.next.plan || LandRig.plan(defOf(top, to), standingAway(top, to))));
+    const { plan } = next.room, z = plan.zoom, back = way && plan.def.ways[way.into], trip = from.trip, first = !visited(top, to);
+    if (way) {   // as far to the side as one was in the way out
+      const [x0, y0, x1, y1] = way.at, [u0, v0, u1, v1] = back.at, wide = u1 - u0 > v1 - v0, half = (wide ? u1 - u0 : v1 - v0) / 2, side = clamp(x1 - x0 > y1 - y0 ? p.x / T - (x0 + x1 + 1) / 2 : p.y / T - (y0 + y1 + 1) / 2, -half, half), [x, y] = back.out;
+      p.x = (x + 0.5 + (wide ? side : 0)) * T; p.y = (y + 0.5 + (wide ? 0 : side)) * T; if (plan.solid(Math.floor(p.x / T), Math.floor(p.y / T))) { p.x = (x + 0.5) * T; p.y = (y + 0.5) * T; }
+    }
+    Object.assign(p, { path: null, act: null, queue: null, freeing: false }); from.fade = from.fadeDir = 0; from.swift = false; from.trip = null; const { dayT, seedSel, lookX, lookY } = from;
+    switchWorld(next); Object.assign(next, { dayT, seedSel, lookX, lookY, fade: 1, fadeDir: -1, fadeMsg: '', swift: true, shut: way ? way.into : null, trip, near: null }); ptr = hold; if (next.top) tool = 'hand';
+    rebuildSolid(next); settleFolk(next); const r = LandRig.ready(plan), was = LandRig.ready(from.room.plan); if (r) next.room.pics.r = r; else { next.room.pics = landPics(plan); addJob(next, next.room.pics.job); }
+    LandRig.forget(plan, ...(way ? [from.room.plan] : [])); if (was && way) was.shrink((way.out[0] + 0.5) * T, (way.out[1] + 0.5) * T, CONFIG.W / z, CONFIG.H / z); if (from !== top) A.worlds.set(from.room.area, from); A.next = way && was ? { id: from.room.area, way: way.into, plan: from.room.plan, ready: true, soon: true } : null;
+    cam.z = zoomTgt = gazeOf(next.room).zoom; cam.x = roomCamX(0); cam.y = roomCam(); if (first && plan.def.name) next.card = { text: plan.def.name, sub: plan.def.about || '', t: 3.2 }; if (trip) nextLeg(next);
+  }
+  // Puts the hero on a tile of an area at once (harness only).
+  function goArea(id, x, y) { const p = w.player; if (id !== areaOf(w)) pass(w, null, id); Object.assign(p, { x: (x + 0.5) * T, y: (y + 0.5) * T, path: null }); cam.x = roomCamX(0); cam.y = roomCam(); w.shut = null; }
+  // A walk to a place in another area: to the way there, through it, and on.
+  function setOut(world, s, area, tx, ty) {
+    const top = topOf(world), inside = [(tx + 0.5) * T, (ty + 0.5) * T]; if (area === world.room.area) { world.trip = null; return orderAction(world, s, { type: 'walk', x: inside[0], y: inside[1], goal: { tx, ty }, dark: !known(world, tx, ty) }); }
+    if (!LandAreas.way(top.areas.L, world.room.area, area, id => visited(top, id), top.sv)) { say('No way there that you know of.', '#ff9a3c'); return; } world.trip = { area, tx, ty, s }; nextLeg(world);
+  }
+  function nextLeg(world) {
+    const { area, tx, ty, s } = world.trip; if (area === world.room.area) return setOut(world, s, area, tx, ty); const top = topOf(world), k = world.room.plan.def.ways[LandAreas.way(top.areas.L, world.room.area, area, id => visited(top, id), top.sv)], [x0, y0, x1, y1] = k.at, x = (x0 + x1 + 1) / 2, y = (y0 + y1 + 1) / 2, trip = world.trip;
+    orderAction(world, s, { type: 'walk', x: x * T, y: y * T, goal: { tx: Math.floor(x), ty: Math.floor(y) } }); world.trip = world.player.path ? trip : null;
   }
 
   // ── how often open land is drawn ──
@@ -1622,7 +1750,7 @@ const OVERWORLD = (() => {
     const n = world.npcs.find(n => LIVES[n.def.slot] === b.id), menu = () => MENU[b.use](world, s);
     if (n && !n.later && business(world, n.def)) { n.menu = () => { n.later = true; menu(); }; openTalk(world, s, n); } else menu();
   }
-  const talkKey = (world, slot) => { const n = world.npcs.find(n => n.def.slot === slot); return n && (world.room || !RoomRig.available()) ? [['talk', 'Talk to ' + n.name.split(' ').pop(), '#cfd6e0']] : []; };
+  const talkKey = (world, slot) => { const n = world.npcs.find(n => n.def.slot === slot); return n && (indoors(world) || !RoomRig.available()) ? [['talk', 'Talk to ' + n.name.split(' ').pop(), '#cfd6e0']] : []; };
   function useThing(world, s, e) {
     if (world.host) return e.counter ? openTalk(world, s, world.npcs.find(n => n.keeper)) : world.host.use(e.act);
     const b = world.room.b, act = e.act, home = { rest: openBed, cook: openCraft, store: openChest };
@@ -1634,11 +1762,11 @@ const OVERWORLD = (() => {
     openDialog(world, { name: b.name, text: at.length ? 'Locked for the night. A lamp is lit inside.' : 'Locked. ' + who[who.length - 1].name + ' is out and about.', choices: [['Close', null]] });
   }
   function openMeal(world, s) {
-    const elder = world.npcs.find(n => n.def.slot === 5 && (world.room || n.in === 'cantina'));
+    const elder = world.npcs.find(n => n.def.slot === 5 && (indoors(world) || n.in === 'cantina'));
     openDialog(world, { name: world.byId.cantina.name, text: 'The stew is on and the room is warm.' + (elder ? ' ' + elder.name + ' nods from the corner table.' : ''), choices: [['Eat (5◈)', () => { if (s.credits >= 5) { s.credits -= 5; say('Warm and full. Walk speed up for the day.', '#ffd98a'); world.sv.flags.fed = world.sv.day; } else say('Not enough credits.', '#ff9a3c'); }], ['Leave', null]] });
   }
   function openBed(world, s, away) {
-    const more = world.room || away ? [] : [['Open the chest', () => openChest(world, s)], ['A bigger house', () => openHouse(world, s)]];
+    const more = indoors(world) || away ? [] : [['Open the chest', () => openChest(world, s)], ['A bigger house', () => openHouse(world, s)]];
     openDialog(world, { name: world.byId.farmhouse.name, text: 'Rest until morning? Crops grow overnight.', choices: [['Sleep', () => { world.fade = 0; world.fadeDir = 1; world.fadeMsg = 'Sleeping…'; world.afterFade = () => { newDay(world, true); autosave(); world.fadeDir = -1; }; }], ...more, ['Not yet', null]] });
   }
 
@@ -1958,7 +2086,7 @@ const OVERWORLD = (() => {
     if (a.type === 'shrine') {
       const e = a.ent, seen = sv.flags[e.id] | 0, L = LORE[world.ikind] || LORE.cave, text = L[Math.min(seen, L.length - 1)];
       let hint = '';
-      const par = world.parent, fh = par.byId.farmhouse, hid = x => x.event ? lostCrashes(par).some(ev => ev.id === x.id) : !sv.marks[x.id] && !par.seen[Math.floor(x.ty / CELL) * par.cw + Math.floor(x.tx / CELL)];
+      const par = topOf(world), fh = par.byId.farmhouse, hid = x => x.event ? lostCrashes(par).some(ev => ev.id === x.id) : !sv.marks[x.id] && !par.seen[Math.floor(x.ty / CELL) * par.cw + Math.floor(x.tx / CELL)];
       const target = par.E.filter(x => x.kind === 'site' && !isGone(par, x)).sort((a1, b1) => hid(b1) - hid(a1) || Math.hypot(a1.x - fh.x, a1.y - fh.y) - Math.hypot(b1.x - fh.x, b1.y - fh.y))[0];   // something new first
       if (target) { if (target.event) for (const ev of sv.events) { if (ev.id === target.id) ev.found = 1; } else sv.marks[target.id] = 1; const dx = target.tx - fh.tx, dy = target.ty - fh.ty; hint = ' Your map now marks ' + (target.event ? 'a fresh crash' : 'a wreck') + ' to the ' + (Math.abs(dy) > Math.abs(dx) * 0.4 ? (dy < 0 ? 'north' : 'south') : '') + (Math.abs(dx) > Math.abs(dy) * 0.4 ? (dx < 0 ? 'west' : 'east') : '') + ' of your farm.'; }
       if (!seen) { const c = world.def.crops[0]; s.seedBag[c] = (s.seedBag[c] | 0) + 3; hint += ' Tucked behind the slab: 3 ' + SEEDS[c].name + ' seeds.'; }
@@ -2168,7 +2296,7 @@ const OVERWORLD = (() => {
     const sv = world.sv, rows = [];
     for (const r of RECIPES) if (!r.home || r.home === world.key) { const can = canMake(sv, r); rows.push({ k: r.id, label: r.em + ' ' + r.name, sub: needText(r.need), mode: 'craft', have: can ? 1 : 0, recipe: r, acts: [['craft', 'Make', 82, can ? GREEN : DIM]] }); }
     for (const k of Object.keys(sv.inv)) if ((sv.inv[k] | 0) > 0 && GD(k) && GD(k).use === 'meal') rows.push({ k, label: GD(k).em + ' ' + GD(k).name + ' ×' + sv.inv[k], sub: 'walk faster today', mode: 'eat', have: 1, acts: [['eat', 'Eat', 82, '#ffd98a']] });
-    openDialog(world, { name: world.room ? 'Hearth' : 'Craft Bench', shop: true, rows, text: 'Cook and build from what you grew and gathered. Meals feed you for the day; fertilizer goes in with the next seed.' });
+    openDialog(world, { name: indoors(world) ? 'Hearth' : 'Craft Bench', shop: true, rows, text: 'Cook and build from what you grew and gathered. Meals feed you for the day; fertilizer goes in with the next seed.' });
   }
   function shopTap(world, s, row, mode) {
     const sv = world.sv, no = (why) => { if (why) say(why, '#ff9a3c'); sfx('ow_deny'); };
@@ -2194,7 +2322,7 @@ const OVERWORLD = (() => {
       pay(world, s, row.cost);
       if (mode === 'project') { const P = TOWN[row.id]; sv.town[row.id] = sv.day + P.days; say('Work begins: ' + P.name.toLowerCase() + ' in ' + P.days + ' days.', '#ffd24a', 3); done(() => openHall(world, s, 'projects')); return; }
       sv.house++; world.dlg = null; onTop(world, setHouse); sfx('ow_quest'); say('Your house is now level ' + sv.house + '.', '#ffd24a', 3); autosave();
-      if (world.room) enterInterior(world, s, world.room.b, 'Building…'); return;
+      if (indoors(world)) enterInterior(world, s, world.room.b, 'Building…'); return;
     }
     if (mode === 'store' || mode === 'take') {
       const k = row.k, room = CHEST[sv.house] - Object.values(sv.chest).reduce((a, b) => a + b, 0); if (mode === 'store' ? !sv.inv[k] || room <= 0 : !sv.chest[k]) return no();
@@ -2202,7 +2330,7 @@ const OVERWORLD = (() => {
     }
     if (mode === 'mayor') {
       const el = mayorEligible(world); if (!el.rank || !el.quests || el.friends < MAYOR_FRIENDS || (s.credits | 0) < MAYOR_FEE) return no('Not yet: the list above shows what is missing.');
-      s.credits -= MAYOR_FEE; sv.flags.mayor = 1; sv.stats.mayorDay = sv.day; world.dlg = null; for (const q of [world, world.parent]) if (q) deputise(q); world.card = { text: 'Mayor ' + (s.pilotName || ''), sub: 'The town voted — ' + world.def.name + ' is yours to run', t: 4 }; say('Elected! The levy arrives every morning, and the town plan in the hall is yours.', '#ffd24a', 4); sfx('ow_quest'); return;
+      s.credits -= MAYOR_FEE; sv.flags.mayor = 1; sv.stats.mayorDay = sv.day; world.dlg = null; for (const q of new Set([world, world.parent, topOf(world)])) if (q) deputise(q); world.card = { text: 'Mayor ' + (s.pilotName || ''), sub: 'The town voted — ' + world.def.name + ' is yours to run', t: 4 }; say('Elected! The levy arrives every morning, and the town plan in the hall is yours.', '#ffd24a', 4); sfx('ow_quest'); return;
     }
     if (mode === 'feed' || mode === 'feedAll') {
       const hungry = row.a ? [row.a] : sv.barn.filter(a => a.fed !== sv.day); if (!hungry.length) return no();
@@ -2215,7 +2343,7 @@ const OVERWORLD = (() => {
     }
     if (mode === 'buyAnimal') {
       const A = ANIMALS[world.key], guild = !!world.dlg.tab; if (sv.barn.length >= STALLS) return no('The barn is full.'); if ((s.credits | 0) < ANIMAL_PRICE) return no('Not enough credits.');
-      const name = A.names.find(q => !sv.barn.some(a => a.name === q)) || A.name; s.credits -= ANIMAL_PRICE; sv.barn.push({ name, fed: 0, due: 0, ready: 0, love: 0 }); settle(world.parent || world);
+      const name = A.names.find(q => !sv.barn.some(a => a.name === q)) || A.name; s.credits -= ANIMAL_PRICE; sv.barn.push({ name, fed: 0, due: 0, ready: 0, love: 0 }); settle(topOf(world));
       say(name + ' the ' + A.name + ' has moved in' + (guild ? '. Feed at the ' + world.byId.barn.name + '.' : '.'), '#ffd24a', 4); done(() => guild ? openShop(world, s, 'buy') : openBarn(world, s)); return;
     }
     if (mode === 'load' || mode === 'unload') { if (!stow(world, s, row.k, mode === 'load' ? 1 : -1)) return no(); sfx('ow_ui'); reopen(world, () => openShip(world, s)); return; }
@@ -2272,7 +2400,7 @@ const OVERWORLD = (() => {
     if (e && !under) {
       const tx = e.tx != null ? e.tx : Math.floor(e.x / T), ty = e.ty != null ? e.ty : Math.floor(e.y / T);
       // reach the door tile for buildings, an adjacent tile for everything else
-      const goal = e.kind === 'bldg' || e.kind === 'landmark' ? { tx: e.tx, ty: e.ty + 1 } : { tx, ty };
+      const goal = e.kind === 'bldg' || e.kind === 'landmark' ? { tx: doorOf(e)[0], ty: doorOf(e)[1] } : { tx, ty };
       if (e.kind === 'thing') { const p = world.player, far = q => Math.hypot((q[0] + 0.5) * T - p.x, (q[1] + 0.5) * T - p.y), q = e.seats.slice().sort((a, b) => far(a) - far(b))[0]; return { type: 'use', ent: e, x: e.x, y: e.y, goal: { tx: q[0], ty: q[1] }, range: T * 2.2 }; }
       if (e.kind === 'npc') return { type: 'talk', ent: e, x: e.x, y: e.y, goal, range: T * 1.7 };
       if (e.kind === 'node') return { type: 'node', ent: e, x: e.x, y: e.y, goal, range: T * 1.5 };
@@ -2314,9 +2442,10 @@ const OVERWORLD = (() => {
   function nearest(world, s) {
     const p = world.player; let best = null, bd = 1e9;
     for (const e of world.E) {
+      if (!e.seats && (Math.abs(e.x - p.x) > 6 * T || Math.abs(e.y - p.y) > 6 * T)) continue;
       if (e.kind === 'deco' || e.kind === 'player' || e.keeper || e.way || isGone(world, e)) continue;   // a doorway needs no asking: one walks through
       if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || e.kind === 'ring' || e.kind === 'animal' || e.kind === 'thing' || (e.kind === 'bldg' && e.use))) continue; if (world.host && e.kind === 'animal') continue;
-      const ax = e.kind === 'bldg' ? e.x : e.x, ay = e.kind === 'bldg' ? e.y + T : e.y;
+      const D = e.kind === 'bldg' && doorOf(e), ax = D ? (D[0] + 0.5) * T : e.x, ay = D ? (D[1] + 1) * T : e.y;
       const d = e.seats ? Math.min(...e.seats.map(q => Math.hypot((q[0] + 0.5) * T - p.x, (q[1] + 0.5) * T - p.y))) : Math.hypot(p.x - ax, p.y - ay) - (e.kind === 'ship' ? T : 0);
       if (d < bd) { bd = d; best = e; }
     }
@@ -2527,14 +2656,14 @@ const OVERWORLD = (() => {
   // Sculpting a world's people takes about a second in all, so it runs a slice per frame: the landing fade waits
   // for it (HOLD_FADE seconds at most), then whoever is left keeps a sprite until their turn. Nearest people first.
   const HOLD_FADE = 2.5, picScale = () => document.getElementById('game').width / full().w;
-  function dropPics(world) { BldgRig.release(); BldgRig.forget(); const top = world.parent || world; top.rig = null; top.icons = 0; for (const e of top.E) e.pic = null; }
+  function dropPics(world) { BldgRig.release(); BldgRig.forget(); const top = topOf(world); top.rig = null; top.icons = 0; for (const e of top.E) e.pic = null; }
   // The system can end the graphics process while the game sleeps. It takes the pixels of every 2D canvas along, and
   // nothing says so but the WebGL context coming back (CharRig.revived). Whatever was painted once is painted again;
   // the surface around a cave or a room follows on the way out.
   let revived = 0;
   function repaint() {
     chunks = null; pats = {}; _shadow = _glow = _dark = lamps = mm = null; RoomRig.forget(); LandRig.forget(); Ambient.forget();
-    if (w.vault) buildPics(w, vaultJobs); else if (!w.interior) buildPics(w, surfaceJobs);
+    if (w.vault) buildPics(w, vaultJobs); else if (areaOf(w)) { w.room.pics.r = null; paintLand(w); } else if (!w.interior) buildPics(w, surfaceJobs);
     else { dropPics(w); w.models = []; if (w.room) { w.room.pics.r = null; addJob(w, w.room.pics.job); } }
   }
   // The pictures of what we leave go before the next ones are built, one job a tick, last job first.
@@ -2557,7 +2686,7 @@ const OVERWORLD = (() => {
     }
     const p = w.player, far = (n) => Math.hypot(n.x - p.x, n.y - p.y), black = w.fadeDir < 0 && w.fade >= 1;
     const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), ...(w.host && !w.host.land ? toolsOf(w.host.folk) : ['hoe', 'chop', 'mine', 'water', 'pick', 'carry'])];
-    if (!CharRig.prepareStep(list, black || w.host ? 8 : 3)) w.sculpt = false;
+    if (!CharRig.prepareStep(list, black || w.host || w.areas && !CharRig.ready(CharRig.LOOKS.hero) ? 8 : 3)) w.sculpt = false;
   }
   // Buildings with a `model` are pictures from bldg_rig.js, anchored on the front edge of the door tile; the
   // sprite is the fallback. Their lit windows go on a layer of their own, painted in the same order as the
@@ -2591,6 +2720,12 @@ const OVERWORLD = (() => {
   // The night tint, thinner round every bed lantern: what stands there keeps its own colours.
   function drawTint(g, col, lanterns, night) {
     const L = lampLayer(g, col); L.globalCompositeOperation = 'destination-out'; for (const e of lanterns) w.rig.light(L, e.x, e.edge, night);
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(L.canvas, 0, 0); g.restore();
+  }
+  // The night over open land, thinner round every lamp and lit window.
+  function thinTint(g, col, land, night) {
+    const L = lampLayer(g, col), { x, y } = w.room, [x0, y0, x1, y1] = inSight(); L.globalCompositeOperation = 'destination-out';
+    land.pools({ x: x0 - x, y: y0 - y, w: x1 - x0, h: y1 - y0 }, (u, v, r) => { const n = r * 1.5, q = L.createRadialGradient(0, 0, 0, 0, 0, n); q.addColorStop(0, 'rgba(0,0,0,' + 0.75 * night + ')'); q.addColorStop(1, 'rgba(0,0,0,0)'); L.save(); L.translate(x + u, y + v); L.scale(1, 0.7); L.fillStyle = q; L.beginPath(); L.arc(0, 0, n, 0, 7); L.fill(); L.restore(); });
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(L.canvas, 0, 0); g.restore();
   }
   // Whoever stays where they are is drawn anew ten times a second and kept in between, shadow and all.
@@ -2636,7 +2771,7 @@ const OVERWORLD = (() => {
   function drawAnimal(g, e) {
     const A = ANIMALS[w.key];
     if (!drawFigure(g, e)) { drawShadow(g, e.x, e.y - 3, 22, 8, 0.9); g.fillStyle = '#fff'; g.font = '40px sans-serif'; g.textAlign = 'center'; g.fillText(A.em, e.x, e.y - 4); }   // no WebGL: there is no sprite for them
-    if (w.host) return; if (e.a.ready) bubble(g, e.x, e.y - A.top, A.gives[1], '#ffd24a'); else if (e.a.fed !== w.sv.day) bubble(g, e.x, e.y - A.top, SEEDS[feedOf(w.key)[0]].em, '#e8e2c8');   // wants
+    if (w.host) return; const at = drawnAt(e); if (e.a.ready) bubble(g, at.x, at.y - A.top, A.gives[1], '#ffd24a'); else if (e.a.fed !== w.sv.day) bubble(g, at.x, at.y - A.top, SEEDS[feedOf(w.key)[0]].em, '#e8e2c8');   // wants
   }
   function paintEntity(g, e, now) {
     if (e.kind === 'crop') {
@@ -2691,12 +2826,12 @@ const OVERWORLD = (() => {
     }
     if (((chunks.frame = (chunks.frame | 0) + 1) & 63) === 0) trimChunks(w.dayT);
     const room = w.room, hall = hallOf(w), lit = room && room.pics.r, dusk = nightAlpha(sv.time) / 0.62; 
-    if (lit && lit.tend) { lit.sync(); lit.tend(sv.tilled.map(i => [i % MW - room.x / T, ((i / MW) | 0) - room.y / T, bedLook(sv, i)]).filter(q => q[2])); }
+    if (lit && lit.tend) { lit.sync(); if (!w.top) lit.tend(sv.tilled.map(i => [i % MW - room.x / T, ((i / MW) | 0) - room.y / T, bedLook(sv, i)]).filter(q => q[2])); }
     if (lit) lit.draw(g, room.x, room.y, dusk, w.dayT, [p, ...w.npcs]); else if (room) drawPlainRoom(g);
     // wet soil + water shimmer + farm plot outline
     const tx0 = Math.max(0, Math.floor(vx0 / T)), ty0 = Math.max(0, Math.floor(vy0 / T)), tx1 = Math.min(MW - 1, Math.ceil(vx1 / T)), ty1 = Math.min(MH - 1, Math.ceil(vy1 / T));
-    const now = w.dayT, R = w.interior ? null : ruleOf(w); w.messy = 0;
-    if (!w.interior) for (const k in sv.lanterns) { const x = (k % MW + 0.5) * T, y = (((k / MW) | 0) + 1) * T; if (w.rig) w.rig.pool(g, x, y); else { g.fillStyle = 'rgba(255,196,110,0.22)'; g.beginPath(); g.arc(x, y - T / 2, 2.5 * T, 0, 7); g.fill(); } }
+    const now = w.dayT, R = w.interior || w.top ? null : ruleOf(w); w.messy = 0;
+    if (!w.interior && !hall) for (const k in sv.lanterns) { const x = (k % MW + 0.5) * T, y = (((k / MW) | 0) + 1) * T; if (w.rig) w.rig.pool(g, x, y); else { g.fillStyle = 'rgba(255,196,110,0.22)'; g.beginPath(); g.arc(x, y - T / 2, 2.5 * T, 0, 7); g.fill(); } }
     if (!hall) for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const i = idx(tx, ty), gt = w.ground[i];
       if (gt === G.WATER) {
@@ -2716,6 +2851,10 @@ const OVERWORLD = (() => {
       const st = sv.plots[pl.id] | 0; if (pl.kind === 'homestead' ? st >= 2 : st) continue;
       const label = pl.kind !== 'homestead' ? 'For sale · ' + pl.price + '◈' : st === 0 ? pl.name + ' · deed ' + pl.price + '◈' : pl.name + ' · repair ' + needText(pl.repair);
       const [x0, y0, x1, y1] = pl.r, X = x0 * T, Y = y0 * T, Wd = (x1 - x0 + 1) * T, Hd = (y1 - y0 + 1) * T;
+      if (hall) {   // stakes on a turned floor: the edge of the ground, its price at the near corner
+        if (Math.hypot(X + Wd / 2 - p.x, Y + Hd / 2 - p.y) > 22 * T) continue; const c = [[X, Y], [X + Wd, Y], [X + Wd, Y + Hd], [X, Y + Hd]].map(([x, y]) => drawnAt({ x, y }));
+        g.save(); g.setLineDash([10, 8]); g.strokeStyle = 'rgba(255,230,150,0.55)'; g.lineWidth = 2; g.beginPath(); for (const q of c) g.lineTo(q.x, q.y); g.closePath(); g.stroke(); g.restore(); prices.push([label, c[3].x, c[2].x, c[2].y - 14]); continue;
+      }
       if (X > vx1 || Y > vy1 || X + Wd < vx0 || Y + Hd < vy0) continue;
       g.save(); g.setLineDash([10, 8]); g.strokeStyle = 'rgba(255,230,150,0.55)'; g.lineWidth = 2; g.strokeRect(X + 2, Y + 2, Wd - 4, Hd - 4); g.setLineDash([]);
       g.restore(); prices.push([label, X, X + Wd / 2, Y + Hd - 8]);
@@ -2729,7 +2868,7 @@ const OVERWORLD = (() => {
     if (!w.staticSorted) { w.staticSorted = w.E.filter(e => !MOVERS[e.kind]).sort((a, b) => a.y - b.y); }
     const dyn = [];
     for (const e of w.E) if (MOVERS[e.kind] && !e.in) { const { x, y } = drawnAt(e); if (y < vy0 - 160 || y > vy1 + 40 || x < vx0 - 120 || x > vx1 + 120) continue; dyn.push(e); }
-    if (!w.interior) {
+    if (!w.interior && !hall) {
       for (const k in sv.crops) { const i = +k, tx = i % MW, ty = (i / MW) | 0; const cy = (ty + 0.92) * T; if (cy < vy0 || cy > vy1 + 40) continue; dyn.push({ kind: 'crop', i, x: (tx + 0.5) * T, y: cy, c: sv.crops[k] }); }
       for (const piece in PIECES) for (const k in sv[PIECES[piece].at]) {   // edge: the front edge it is drawn from. A dome is three pictures with the beds between them
         const x = (k % MW + 0.5) * T, edge = (((k / MW) | 0) + 1 + (piece === 'dome' ? 1 : 0)) * T, e = { kind: 'piece', piece, i: +k, x, edge }, glow = w.rig && { x: -80, y: -170, w: 160, h: 175 };
@@ -2739,7 +2878,7 @@ const OVERWORLD = (() => {
     }
     if (w.vault) dyn.push(...vaultPieces()); if (lit) for (const q of lit.things) dyn.push({ kind: 'part', thing: q, y: room.y + q.y });
     dyn.sort(hall ? (a, b) => hall.plan.view.depth(a.x, a.y) - hall.plan.view.depth(b.x, b.y) : (a, b) => a.y - b.y);
-    if (lit && lit.shine) for (const e of dyn) if (e.fig) e.fig.c.light = lit.shine(e.x - room.x, e.y - room.y, now);
+    if (lit && lit.shine) for (const e of dyn) if (e.fig) e.fig.c.light = lit.shine(e.x - room.x, e.y - room.y, now, dusk);
     if (lit && room.plan.gaze) for (const e of dyn) if (e.kind === 'npc' || e.kind === 'animal') rest(e, now);
     if (rigged()) CharRig.render(dyn.map(e => e.asleep ? null : e.kind === 'player' ? CharRig.ready(CharRig.LOOKS.hero) && poseHero(p) : e.kind === 'npc' && CharRig.ready(e.look) && poseNPC(e) || e.kind === 'animal' && poseAnimal(e)), g.getTransform().a);
     const list = []; let di = 0;
@@ -2755,8 +2894,8 @@ const OVERWORLD = (() => {
       if (e.kind === 'player') for (const c of list) if (c.kind === 'crop' && c.y > e.y && Math.abs(c.x - e.x) < 44 && Math.abs(c.y - 0.92 * T + 10 - e.y + HERO_H / 2) < HERO_H / 2 + 8) { bedMarks(g, c.i); w.behind.add(c.i); }
       paintEntity(g, e, now); if (hall && lit) lit.over(g, room.x, room.y, e.x - room.x, e.y - room.y, e === p);
     }
-    if (lit) lit.drawNight(g, room.x, room.y, dusk, now); if (lit && lit.tend) for (const k in sv.crops) if (takes(w, +k, TOOLS[tool])) { const at = drawnAt({ x: (k % MW + 0.5) * T, y: (((k / MW) | 0) + 0.5) * T }); bedBadge(g, at.x, at.y - 34, ripe(sv.crops[k]) ? 'ripe' : 'dry'); }   // what the tool in hand can do
-    for (const n of w.npcs) { const b = n.in && w.byId[n.in], q = b && business(w, n.def); if (q) bubble(g, b.x, b.y - 92, q, HUE[q]); }   // whoever is in has something for you
+    if (lit) lit.drawNight(g, room.x, room.y, dusk, now); if (lit && lit.tend && !w.top) for (const k in sv.crops) { const c = sv.crops[k], state = ripe(c) ? 'ripe' : waits(w, +k) ? 'waits' : dim(w, +k) ? 'dim' : 'dry'; if (R && c.over > 0 && !ripe(c)) w.messy++; if (!takes(w, +k, TOOLS[tool]) && (state === 'ripe' || state === 'dry')) continue; const at = drawnAt({ x: (k % MW + 0.5) * T, y: (((k / MW) | 0) + 0.5) * T }); if (at.x > vx0 - 20 && at.x < vx1 + 20 && at.y > vy0 && at.y < vy1 + 40) bedBadge(g, at.x, at.y - 34, state); }   // what the tool in hand can do
+    for (const n of w.npcs) { const b = n.in && w.byId[n.in], q = b && business(w, n.def); if (q) { const at = hall ? overIt(hall, b) : { x: b.x, y: b.y - 92 }; bubble(g, at.x, at.y, q, HUE[q]); } }   // whoever is in has something for you
     if (w.life) w.life.above(g);
     // pickup text
     for (const f of floats) { g.globalAlpha = Math.min(1, f.life * 1.5); g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.strokeText(f.text, f.x, f.y); g.fillStyle = f.col; g.fillText(f.text, f.x, f.y); }
@@ -2769,6 +2908,7 @@ const OVERWORLD = (() => {
     for (const [label, X, mid, y] of prices) { const half = g.measureText(label).width / 2 + 6, x = y - 14 < (MM.y + MM.s - w.view[1]) / z ? Math.min(mid, Math.max(X + half, (MM.x() - w.view[0]) / z - half)) : mid; g.strokeText(label, x, y); g.fillText(label, x, y); }
     // nameplate for the nearest interactable
     const ne = w.near; if (w.host) drawSigns(g);
+    else if (ne && hall) { const at = overIt(hall, ne), label = plateText(w, ne); g.font = 'bold 11px sans-serif'; const tw = g.measureText(label).width + 16; g.fillStyle = 'rgba(20,24,30,0.78)'; g.beginPath(); g.roundRect(at.x - tw / 2, at.y - 20, tw, 18, 9); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(label, at.x, at.y - 7); }
     else if (ne) {
       const b = spriteBox(ne); const label = plateText(w, ne);
       g.font = 'bold 11px sans-serif'; const tw = g.measureText(label).width + 16;
@@ -2781,29 +2921,29 @@ const OVERWORLD = (() => {
     const WX = w.interior ? null : { rain: 'rgba(70,90,120,0.16)', ash: 'rgba(90,60,40,0.2)', sand: 'rgba(220,180,110,0.22)', motes: 'rgba(60,20,90,0.18)' }[sv.weather];
     if (WX) flood(WX);
     const na = w.vault ? 0.62 : w.interior ? 0 : nightAlpha(sv.time), lanterns = na > 0.01 && w.rig && w.rig.light ? list.filter(e => e.piece === 'lantern') : [];
-    if (tint[3] > 0.005 && !(hall && w.interior === INTERIORS.cave)) { const col = 'rgba(' + tint[0] + ',' + tint[1] + ',' + tint[2] + ',' + tint[3] + ')'; if (lanterns.length) drawTint(g, col, lanterns, na / 0.62); else flood(col); }
+    if (tint[3] > 0.005 && !(hall && w.interior === INTERIORS.cave)) { const col = 'rgba(' + tint[0] + ',' + tint[1] + ',' + tint[2] + ',' + tint[3] + ')'; if (lanterns.length) drawTint(g, col, lanterns, na / 0.62); else if (na > 0.01 && lit && lit.pools) thinTint(g, col, lit, na / 0.62); else flood(col); }
     if (sv.weather !== 'clear' && !w.interior) drawWeather(g, F, sv.weather);
     if (w.interior && (!w.fill || w.interior === INTERIORS.cave)) drawDarkness(g, F, z);
     // vignette
     if (!w._vig || w._vig.w !== F.w || w._vig.h !== F.h || w._vig.x !== F.x) { const cx = F.x + F.w / 2, cy = F.y + F.h / 2, vg = g.createRadialGradient(cx, cy, Math.min(F.w, F.h) * 0.45, cx, cy, Math.max(F.w, F.h) * 0.78); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)'); w._vig = { ...F, vg }; }
     flood(w._vig.vg);
-    if (na > 0.01) drawLamps(g, list, now, na);
+    if (na > 0.01 && hall && lit) { g.save(); g.translate(...w.view); g.scale(z, z); lit.drawLamps(g, room.x, room.y, na / 0.62, now, { x: vx0 - room.x, y: vy0 - room.y, w: vx1 - vx0, h: vy1 - vy0 }); g.restore(); } else if (na > 0.01) drawLamps(g, list, now, na);
     if (w.life) { g.save(); g.translate(...w.view); g.scale(z, z); w.life.glow(g); g.restore(); }
     if (na > 0.2) {
       g.save(); g.globalCompositeOperation = 'lighter'; g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-cam.x, -cam.y);
       if (!_glow) { _glow = document.createElement('canvas'); _glow.width = _glow.height = 64; const c = _glow.getContext('2d'), gr = c.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,190,90,0.55)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); }
       g.globalAlpha = na;
-      const post = 'way_' + w.def.set + '_lamp'; for (const e of w.E) if ((e.kind === 'bldg' || e.kind === 'sign' || e.key === post) && !e.pic && e.x > vx0 - 200 && e.x < vx1 + 200 && e.y > vy0 - 200 && e.y < vy1 + 200) {
+      const post = 'way_' + w.def.set + '_lamp'; for (const e of w.E) if ((e.kind === 'bldg' || e.kind === 'sign' || e.key === post) && !e.pic && !hall && e.x > vx0 - 200 && e.x < vx1 + 200 && e.y > vy0 - 200 && e.y < vy1 + 200) {
         const r = e.kind === 'bldg' ? 90 : e.kind === 'sign' ? 50 : 76; g.drawImage(_glow, e.x - r, e.y - 30 - r, r * 2, r * 2);
       }
-      const lamp = !w.interior && ANIMALS[w.key].lamp; if (lamp) for (const n of w.animals) g.drawImage(_glow, n.x + Math.cos(n.heading) * 22 - lamp, n.y - 48 - lamp, lamp * 2, lamp * 2);
+      const lamp = !w.interior && ANIMALS[w.key].lamp; if (lamp) for (const n of w.animals || []) { const at = drawnAt(n); g.drawImage(_glow, at.x + Math.cos(n.heading) * 22 - lamp, at.y - 48 - lamp, lamp * 2, lamp * 2); }
       g.globalAlpha = 1;
       g.restore();
     }
     drawHUD(g, s);
     if (w.fade > 0.001) { flood('rgba(0,0,0,' + w.fade + ')'); if (w.fade > 0.4) { g.fillStyle = '#e8e2c8'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText(w.fadeMsg, W / 2, H / 2); } }
   }
-  const bedLook = (sv, i) => { const c = sv.crops[i]; return w.ground[i] !== G.SOIL ? null : { wet: !!c && !!c.wet, crop: c ? c.sp + (ripe(c) ? 2 : c.prog >= SEEDS[c.sp].days / 2 ? 1 : 0) : null }; };
+  const bedLook = (sv, i) => { const c = sv.crops[i]; return w.ground[i] !== G.SOIL ? null : { wet: !!c && !!c.wet, cover: c && c.over > 0 && !ripe(c) && ruleOf(w).grime === 'vine' ? 'vine' + c.over : coverOf(w, i), crop: c ? c.sp + (ripe(c) ? 2 : c.prog >= SEEDS[c.sp].days / 2 ? 1 : 0) : null }; };
   function tilePath(g, i, m) { const x = i % MW * T, y = ((i / MW) | 0) * T; for (const [a, b] of [[m, m], [T - m, m], [T - m, T - m], [m, T - m]]) { const p = drawnAt({ x: x + a, y: y + b }); g.lineTo(p.x, p.y); } g.closePath(); }   // a tile of a turned floor
   // What lies on bed i under its world's rule: a name from FarmRig.BEDS, or null.
   function coverOf(world, i) {
@@ -2841,6 +2981,8 @@ const OVERWORLD = (() => {
     g.moveTo(x, y - 8); g.quadraticCurveTo(x + 6, y - 1, x + 5, y + 2.5); g.arc(x, y + 2.5, 5, 0, Math.PI); g.quadraticCurveTo(x - 6, y - 1, x, y - 8); g.closePath();
     g.fillStyle = state === 'wet' ? '#58b4ff' : 'rgba(30,18,8,0.55)'; g.fill(); g.strokeStyle = state === 'dry' ? '#ffe9c4' : '#dff1ff'; g.lineWidth = 1.5; g.stroke(); if (state === 'half') { g.fillStyle = '#58b4ff'; g.beginPath(); g.arc(x, y + 2.5, 4.4, 0, Math.PI); g.fill(); }
   }
+  // The spot over someone or something on a turned floor, for what is written there.
+  const overIt = (q, e) => { const b = boxOf(q, e); if (!b || !b.high) { const at = drawnAt(e, q); return { x: at.x, y: at.y - (e.h || 60) - 8 }; } const at = q.plan.view.to((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.lift || 0) + b.high + 0.1); return { x: at.x + q.x, y: at.y + q.y - 6 }; };
   // What the hero could use: a ring round a person, the edge of the floor it takes round a thing.
   function markTurned(g, q, e, a) {
     g.strokeStyle = 'rgba(255,240,205,' + a + ')'; g.lineWidth = 2; g.beginPath(); const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); g.ellipse(p.x, p.y, 20, 10, 0, 0, Math.PI * 2); g.stroke(); return; }
@@ -2959,7 +3101,7 @@ const OVERWORLD = (() => {
   // that pauses the clock and walks you to wherever you tap. Interiors only show tiles
   // the player has been near (w.mmSeen), so the dark stays dark until you explore it.
   // Outdoors the land not yet seen (w.seen) is dark, with a soft edge.
-  const MM = { x: () => CONFIG.W - 108, y: 46, s: 96, sc: 2 };
+  const MM = { x: () => CONFIG.W - 108, y: 46, s: 96, sc: 2, pad: 14 };
   let mm = null; const DARK = [[9, 11, 18], [30, 35, 48]];   // hatched, so it never passes for dark ground
   function mmTerrain() {
     if (mm && mm.world === w && w.dayT - mm.t < (w.interior || mm.seen !== w.seenN ? 0.4 : 2)) return mm.cv;
@@ -2982,10 +3124,10 @@ const OVERWORLD = (() => {
     if (world.mmTile === ptx + pty * MW) return; world.mmTile = ptx + pty * MW;
     for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) if (x * x + y * y <= 40 && inMap(ptx + x, pty + y)) world.mmSeen[idx(ptx + x, pty + y)] = 1;
   }
+  const here = () => w;
   // markers shared by both maps: tile (tx,ty) → screen (ox + (tx - x0) * sc, oy + (ty - y0) * sc)
-  function drawMapMarks(g, ox, oy, sc, x0, y0, big) {
-    const P = (tx, ty) => [ox + (tx - x0 + 0.5) * sc, oy + (ty - y0 + 0.5) * sc];
-    const lost = w.interior ? [] : lostCrashes(w), seen = e => w.interior ? w.mmSeen && w.mmSeen[idx(e.tx, e.ty)] : e.event ? !lost.some(ev => ev.id === e.id) : foundOut(w, e);
+  function drawMapMarks(g, ox, oy, sc, x0, y0, big, P = (tx, ty) => [ox + (tx - x0 + 0.5) * sc, oy + (ty - y0 + 0.5) * sc], w = here(), turned) {
+    const lost = w.interior || w.top ? [] : lostCrashes(w), seen = e => w.interior ? w.mmSeen && w.mmSeen[idx(e.tx, e.ty)] : e.event ? !lost.some(ev => ev.id === e.id) : foundOut(w, e);
     const rim = 'rgba(16,20,24,0.6)';   // dark edge: marks must read on pale ground too
     const dot = (tx, ty, col, r) => { const [x, y] = P(tx, ty); g.fillStyle = rim; g.beginPath(); g.arc(x, y, r + 0.8, 0, Math.PI * 2); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
     const aq = w.interior ? null : activeQuest(w), r1 = Math.min(4, Math.max(big ? 2.3 : 1.5, sc * 0.7));   // capped: interior maps scale up ~10×
@@ -2995,7 +3137,8 @@ const OVERWORLD = (() => {
     }
     for (const e of w.E) {
       if (e.tx == null || isGone(w, e) || !seen(e)) continue;
-      if (e.kind === 'bldg') { const fw = e.fw || 2, fh = e.fh || 2, bx = ox + (e.tx - (e.left != null ? e.left : Math.floor(fw / 2)) - x0) * sc, by = oy + (e.ty - fh + 1 - y0) * sc; g.fillStyle = rim; g.fillRect(bx - 0.8, by - 0.8, fw * sc + 1.6, fh * sc + 1.6); g.fillStyle = e.id === 'farmhouse' ? '#ffd24a' : '#e6d3aa'; g.fillRect(bx, by, fw * sc, fh * sc); }
+      if (e.kind === 'bldg' && turned) { const n = Math.max(3, sc * (e.fw || 2) * 0.7), [x, y] = P(e.tx, e.ty - 0.5); g.beginPath(); for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) g.lineTo(x + a * n, y + b * n); g.closePath(); g.strokeStyle = rim; g.lineWidth = 1.6; g.stroke(); g.fillStyle = e.id === 'farmhouse' ? '#ffd24a' : '#e6d3aa'; g.fill(); }
+      else if (e.kind === 'bldg') { const fw = e.fw || 2, fh = e.fh || 2, bx = ox + (e.tx - (e.left != null ? e.left : Math.floor(fw / 2)) - x0) * sc, by = oy + (e.ty - fh + 1 - y0) * sc; g.fillStyle = rim; g.fillRect(bx - 0.8, by - 0.8, fw * sc + 1.6, fh * sc + 1.6); g.fillStyle = e.id === 'farmhouse' ? '#ffd24a' : '#e6d3aa'; g.fillRect(bx, by, fw * sc, fh * sc); }
       else if (e.sealed) { const [x, y] = P(e.tx, e.ty); gapRing(g, x, y, big ? 6 : 5, sealReady(w) ? '#ffd24a' : '#8b93a0'); }
       else if (e.kind === 'door') { const [x, y] = P(e.tx, e.ty); g.fillStyle = e.exit ? '#ffffff' : '#cfd8ff'; g.beginPath(); g.moveTo(x, y - r1 * 1.6); g.lineTo(x + r1 * 1.6, y); g.lineTo(x, y + r1 * 1.6); g.lineTo(x - r1 * 1.6, y); g.closePath(); g.strokeStyle = rim; g.lineWidth = 1.6; g.stroke(); g.fill(); }
       else if (e.kind === 'landmark') { const [x, y] = P(e.tx, e.ty); star(g, x, y, big ? 7 : 6, w.sv.flags[e.id] ? '#ffd24a' : '#8b93a0'); }
@@ -3009,14 +3152,19 @@ const OVERWORLD = (() => {
       else if (e.kind === 'sign' && e.plot) dot(e.tx, e.ty, '#ffd98a', r1 * 0.8);
     }
     for (const n of w.npcs || []) { if (n.in && !(aq && aq.npc === n)) continue; const tx = n.x / T, ty = n.y / T; if (aq && aq.npc === n) { const [x, y] = P(tx - 0.5, ty - 0.5); g.fillStyle = '#ffd24a'; g.font = 'bold ' + Math.round(sc * 5) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', x, y); g.textBaseline = 'alphabetic'; } else dot(tx - 0.5, ty - 0.5, '#ffb3c6', r1 * 0.8); }
-    if (big && !w.interior) {   // names: the town, the farm and every landmark reached
+    if (big && turned) for (const e of (w.marks || []).filter(e => w.sv.flags[e.id] && isHere(w, e))) { const [x, y] = P(e.tx, e.ty - 4); mapText(g, e.name, x, y, '#fff6dc', 11); }
+    else if (big && !w.interior) {   // names: the town, the farm and every landmark reached
       const names = [[w.byId.hall.tx, w.byId.hall.ty - 3, 'Town'], [w.byId.farmhouse.tx, w.byId.farmhouse.ty - 3, 'Farm'], ...w.marks.filter(e => w.sv.flags[e.id]).map(e => [e.tx, e.ty - 4, e.name])];
       g.font = 'bold 11px sans-serif'; for (const [tx, ty, name] of names) { const [x, y] = P(tx, ty), half = g.measureText(name).width / 2 + 3; mapText(g, name, clamp(x, ox + half, ox + MW * sc - half), Math.max(oy + 11, y), '#fff6dc', 11); }
     }
+    if (turned) return;
     if (big) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; g.strokeRect(ox + (cam.x / T - CONFIG.W / 2 / T / cam.z - x0) * sc, oy + (cam.y / T - CONFIG.H / 2 / T / cam.z - y0) * sc, CONFIG.W / T / cam.z * sc, CONFIG.H / T / cam.z * sc); }
     // the player: an orange heading arrow, larger than and unlike every other mark, drawn last
     const p = w.player, [px, py] = P(p.x / T - 0.5, p.y / T - 0.5), r = big ? 10 : 8;
-    g.save(); g.translate(big ? px : clamp(px, ox + r, ox + MM.s - r), big ? py : clamp(py, oy + r, oy + MM.s - r)); g.rotate(p.heading);
+    mapArrow(g, big ? px : clamp(px, ox + r, ox + MM.s - r), big ? py : clamp(py, oy + r, oy + MM.s - r), p.heading, r);
+  }
+  function mapArrow(g, x, y, way, r) {
+    g.save(); g.translate(x, y); g.rotate(way);
     g.beginPath(); g.moveTo(r, 0); g.lineTo(-r * 0.75, -r * 0.7); g.lineTo(-r * 0.35, 0); g.lineTo(-r * 0.75, r * 0.7); g.closePath();
     g.lineJoin = 'round'; g.strokeStyle = '#101418'; g.lineWidth = 5; g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = 2.5; g.stroke(); g.fillStyle = '#ff6a1a'; g.fill();
     g.restore();
@@ -3027,7 +3175,39 @@ const OVERWORLD = (() => {
     g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath();
     g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#101418'; g.stroke(); g.fillStyle = col; g.fill();
   }
+  // ── the maps of a world of several areas: turned as the land is, with every area visited in its place ──
+  const S2 = Math.SQRT1_2, hex = c => '#' + c.toString(16).padStart(6, '0');
+  // The plain picture of an area, a dot a tile, drawn from its data; and the dark over what is not discovered yet.
+  function chart(top, id) {
+    const m = mapOf(top, id), d = defOf(top, id), sv = top.sv, home = id === top.areas.L.home, key = home ? sv.tilled.length + ',' + farmsOwned(top) : ''; if (typeof document === 'undefined') return null; const make = (wd, h, f) => { const cv = document.createElement('canvas'); cv.width = wd; cv.height = h; f(cv.getContext('2d')); return cv; };
+    if (!m.chart || m.chartOf !== key) { m.chartOf = key; m.chart = make(d.w * 2, d.h * 2, g => {
+      const C = LandRig.GROUNDS[d.earth || d.world], line = (col, r, pts) => { g.strokeStyle = hex(col); g.lineWidth = Math.max(1, r * 2); g.beginPath(); for (const [x, y] of pts) g.lineTo(x, y); g.stroke(); }; g.scale(2, 2); g.lineCap = g.lineJoin = 'round'; g.fillStyle = hex(C.grass[0]); g.fillRect(0, 0, d.w, d.h);
+      for (const [x0, y0, x1, y1, thick, list] of d.woods || []) if (list.some(k => LandPieces.PIECES[k].crown)) { g.fillStyle = 'rgba(24,52,30,' + Math.min(0.55, thick * 1.4) + ')'; g.fillRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1); }
+      d.rows.forEach((r, y) => { for (let x = 0; x < d.w; x++) if (r[x] === '#' || r[x] === '^') { g.fillStyle = r[x] === '#' ? hex(C.rock[1]) : hex(C.grass[1]); g.fillRect(x, y, 1, 1); } }); for (const [r, ...pts] of d.streams) line(C.water[0], r, pts); for (const [kind, r, ...pts] of d.paths) line(kind === 'stone' ? C.stone[0] : C.earth[0], r, pts);
+      if (home) { g.fillStyle = hex(C.soil[0]); for (const i of sv.tilled) g.fillRect(i % d.w, (i / d.w) | 0, 1, 1); }
+    }); }
+    if (m.maskOf !== m.seenN) { m.maskOf = m.seenN; m.mask = make(m.cw, m.ch, g => { g.fillStyle = 'rgb(' + DARK[0] + ')'; for (let i = 0; i < m.seen.length; i++) if (!m.seen[i]) g.fillRect(i % m.cw, (i / m.cw) | 0, 1, 1); }); }
+    return m;
+  }
+  // Every area visited, with its marks, about the spot ox, oy of the screen, where the whole world's first tile lies.
+  function drawLand(g, ox, oy, sc, big) {
+    const top = topOf(w), A = top.areas, at = areaOf(w), ids = Object.keys(A.maps).filter(id => visited(top, id)), size = [MW, MH];
+    for (const id of ids) { const d = defOf(top, id), m = chart(top, id); if (!m) continue; g.save(); g.translate(ox, oy); g.rotate(Math.PI / 4); g.scale(sc, sc); g.translate(...d.at); g.drawImage(m.chart, 0, 0, d.w, d.h); g.beginPath(); g.rect(0, 0, d.w, d.h); g.clip(); g.drawImage(m.mask, 0, 0, m.cw * CELL, m.ch * CELL); g.restore(); }
+    for (const id of ids) {
+      const d = defOf(top, id), [ax, ay] = d.at, P = (tx, ty) => { const x = ax + tx + 0.5, y = ay + ty + 0.5; return [ox + (x - y) * S2 * sc, oy + (x + y) * S2 * sc]; }, there = id === at ? w : id === A.L.home ? top : Object.assign(Object.create(top), mapOf(top, id), { top, E: A.away[id] || [], npcs: [], room: { area: id }, marks: (A.away[id] || []).filter(e => e.kind === 'landmark') });
+      [MW, MH] = [d.w, d.h]; drawMapMarks(g, ox, oy, sc, 0, 0, big, P, there, true); if (big && d.name) { const [x, y] = P(d.w / 2, d.h / 2); mapText(g, d.name, x, y, id === at ? '#ffd98a' : '#fff6dc', 13); }
+    }
+    [MW, MH] = size; if (!big) return; const [ax, ay] = defOf(top, at).at, p = w.player, x = ax + p.x / T, y = ay + p.y / T; mapArrow(g, ox + (x - y) * S2 * sc, oy + (x + y) * S2 * sc, p.heading + Math.PI / 4, 10);
+  }
   function drawMiniMap(g, s) {
+    if (areaOf(w)) {
+      const x = MM.x(), y = MM.y, S = MM.s, sc = MM.sc, p = w.player, [ax, ay] = defOf(topOf(w), areaOf(w)).at, u = ax + p.x / T, v = ay + p.y / T; ui.rects.push({ x, y, w: S, h: S, id: 'mmap' }); g.save(); g.fillStyle = 'rgb(' + DARK[0] + ')'; g.beginPath(); g.roundRect(x, y, S, S, 10); g.fill(); g.clip();
+      const at = [(u - v) * S2 * sc, (u + v) * S2 * sc], D = g.getTransform().a, R = MM.pad, side = Math.ceil((S + 2 * R) * D);   // drawn a little larger than it shows, twice a second, and moved along
+      let k = topOf(w).areas.mini; if (!k || k.w !== w || k.cv.width !== side || Math.abs(w.dayT - k.t) > 0.5 || Math.hypot(at[0] - k.at[0], at[1] - k.at[1]) > R - 1) {
+        const cv = k ? k.cv : document.createElement('canvas'); if (cv.width !== side) cv.width = cv.height = side; const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, side, side); c.setTransform(D, 0, 0, D, 0, 0); drawLand(c, S / 2 + R - at[0], S / 2 + R - at[1], sc, false); k = topOf(w).areas.mini = { w, cv, at, t: w.dayT };
+      }
+      g.drawImage(k.cv, x - R + k.at[0] - at[0], y - R + k.at[1] - at[1], side / D, side / D); mapArrow(g, x + S / 2, y + S / 2, p.heading + Math.PI / 4, 8); g.restore(); g.strokeStyle = 'rgba(255,220,150,0.35)'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x, y, S, S, 10); g.stroke(); return;
+    }
     const cv = mmTerrain(); if (!cv) return;
     const x = MM.x(), y = MM.y, S = MM.s, sc = w.interior ? 3 : MM.sc, p = w.player, n = S / sc, m = g.getTransform();
     // Window origin in tiles: centred on the player, stopped at the world edges (a map
@@ -3044,23 +3224,22 @@ const OVERWORLD = (() => {
     g.strokeStyle = 'rgba(255,220,150,0.35)'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x, y, S, S, 10); g.stroke();
   }
   function drawBigMap(g, s) {
-    const cv = mmTerrain(); if (!cv) return;
-    const W = CONFIG.W, H = CONFIG.H, bx = 12, by = 52, bw = W - 24, out = !w.interior, foot = out ? 136 : 40, x0 = bx + 16;
-    const sc = Math.min((bw - 24) / MW, (H - 130 - 52 - foot) / MH), mw = MW * sc, mh = MH * sc, bh = 52 + mh + foot, ox = bx + (bw - mw) / 2, oy = by + 52;   // the panel is as tall as the map needs
+    const land = areaOf(w), top = topOf(w), cv = land ? null : mmTerrain(); if (!cv && !land) return;
+    const W = CONFIG.W, H = CONFIG.H, bx = 12, by = 52, bw = W - 24, out = !w.interior, foot = out ? 136 : 40, x0 = bx + 16, B = land && LandAreas.box(top.areas.L, Object.keys(top.areas.maps).filter(id => visited(top, id)), top.sv), wide = land ? (B[2] - B[0] + B[3] - B[1]) * S2 : 0;
+    const sc = land ? Math.min(bw - 24, H - 130 - 52 - foot) / wide : Math.min((bw - 24) / MW, (H - 130 - 52 - foot) / MH), mw = land ? wide * sc : MW * sc, mh = land ? wide * sc : MH * sc, bh = 52 + mh + foot, ox = bx + (bw - mw) / 2, oy = by + 52;   // the panel is as tall as the map needs
     const put = (txt, x, y, col, f, al) => { g.fillStyle = col; g.font = f || '12px sans-serif'; g.textAlign = al || 'left'; g.fillText(txt, x, y); };
     g.fillStyle = 'rgba(14,18,26,0.94)'; g.beginPath(); g.roundRect(bx, by, bw, bh, 14); g.fill();
     g.strokeStyle = 'rgba(255,220,150,0.35)'; g.lineWidth = 1.5; g.stroke();
     put(out ? w.def.name : w.interior.name, x0, by + 31, '#ffd98a', 'bold 14px sans-serif');
     put(out ? 'Explored ' + explored(w) + '%' : 'explored so far', bx + bw - 84, by + 31, '#f0eadb', out ? 'bold 13px sans-serif' : '12px sans-serif', 'right');
     button(g, { x: bx + bw - 76, y: by + 4, w: 64, h: 44, id: 'bigclose' }, 'Close', '#f0eadb');
-    ui.rects.push({ x: ox, y: oy, w: mw, h: mh, id: 'bigmap', ox, oy, sc });
+    const lx = ox + (B ? (B[3] - B[0]) * S2 * sc : 0), ly = oy - (B ? (B[0] + B[1]) * S2 * sc : 0); ui.rects.push(land ? { x: ox, y: oy, w: mw, h: mh, id: 'bigland', ox: lx, oy: ly, sc } : { x: ox, y: oy, w: mw, h: mh, id: 'bigmap', ox, oy, sc });
     g.save(); g.beginPath(); g.rect(ox, oy, mw, mh); g.clip();
-    g.imageSmoothingEnabled = false; g.drawImage(cv, 0, 0, MW, MH, ox, oy, mw, mh); g.imageSmoothingEnabled = true;
-    drawMapMarks(g, ox, oy, sc, 0, 0, true); g.restore();
+    if (land) drawLand(g, lx, ly, sc, true); else { g.imageSmoothingEnabled = false; g.drawImage(cv, 0, 0, MW, MH, ox, oy, mw, mh); g.imageSmoothingEnabled = true; drawMapMarks(g, ox, oy, sc, 0, 0, true); } g.restore();
     let y = oy + mh + 20;
     if (!out) put('◆ way out · ● chest · ● records · ● lantern', bx + bw / 2, y, '#9aa7b8', '11px sans-serif', 'center');
     else {
-      const sv = w.sv, lost = lostCrashes(w), days = Math.min(...lost.map(ev => ev.until - sv.day)), n = f => w.E.filter(f).length;
+      const sv = w.sv, lost = lostCrashes(w), days = Math.min(...lost.map(ev => ev.until - sv.day)), n = f => (land ? [...top.E, ...Object.values(top.areas.away).flat()] : w.E).filter(f).length;
       // legend: each mark as it looks on the map
       const dot = col => x => { g.fillStyle = col; g.beginPath(); g.arc(x, y - 4, 4, 0, Math.PI * 2); g.fill(); }, box = col => x => { g.fillStyle = col; g.fillRect(x - 5, y - 9, 10, 10); g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 1; g.strokeRect(x - 5, y - 9, 10, 10); };
       const poly = (col, ...pts) => x => { g.fillStyle = col; g.beginPath(); for (const [u, v] of pts) g.lineTo(x + u, y - 4 + v); g.closePath(); g.fill(); };
@@ -3070,7 +3249,7 @@ const OVERWORLD = (() => {
       if (lost.length) items.push([(lost.length > 1 ? lost.length + ' crashes, ' : 'crash, ') + days + (days === 1 ? ' day left' : ' days left'), x => { g.strokeStyle = '#ff8a7a'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y - 4, 6, 0, Math.PI * 2); g.stroke(); put('?', x, y, '#ffb0a0', 'bold 10px sans-serif', 'center'); }]);
       let x = x0; g.font = '11px sans-serif';
       for (const [label, icon] of items) { const wd = g.measureText(label).width; if (x + 13 + wd > bx + bw - 12) { x = x0; y += 18; } icon(x + 5); put(label, x + 15, y, '#aab4c2', '11px sans-serif'); x += wd + 27; }
-      y += 25; put('Landmarks ' + w.marks.filter(e => sv.flags[e.id]).length + '/' + w.marks.length + '  ·  Wrecks ' + n(e => e.kind === 'site' && !e.event && foundOut(w, e)) + ' found  ·  Stones ' + n(e => e.kind === 'relic' && known(w, e.tx, e.ty)) + '/' + LORE_N, x0, y, '#f0eadb', 'bold 12px sans-serif');
+      y += 25; put('Landmarks ' + top.marks.filter(e => sv.flags[e.id]).length + '/' + top.marks.length + '  ·  Wrecks ' + n(e => e.kind === 'site' && !e.event && foundOut(w, e)) + ' found  ·  Stones ' + n(e => e.kind === 'relic' && known(w, e.tx, e.ty)) + '/' + LORE_N, x0, y, '#f0eadb', 'bold 12px sans-serif');
       const next = EXPLORE.find(([pct]) => !sv.flags['map_' + pct]); y += 20; put(next ? 'Next reward at ' + next[0] + '%: ' + next[1] + '◈' : 'Every reward for this map is yours.', x0, y, '#ffd24a');
       const far = lost.filter(ev => !known(w, ev.tx, ev.ty)).length; y += 20; put(far ? '⚠ ' + (far > 1 ? far + ' crash sites are' : 'Crash site is') + ' in unexplored land' : 'Tap a spot to walk there.', x0, y, far ? '#ffb45e' : '#9aa7b8');
     }
@@ -3122,8 +3301,10 @@ const OVERWORLD = (() => {
       g.font = 'bold 13px sans-serif'; const pw = Math.min(W - 132, Math.ceil(g.measureText(label).width) + 26);   // stops short of the minimap
       pill(g, 12, 46, pw, 24, label, qReady ? '#9fd36a' : '#ffd98a', 'left');
     }
-    const coreQ = w.sv.quests['q_core_' + w.key] | 0, fh = w.interior ? null : (qReady && aq.npc && (w.byId[aq.npc.in] || aq.npc)) || (coreQ === 1 && !w.sv.flags['core_' + w.key] && w.byId.door_wreck1) || w.byId.farmhouse;
-    if (fh) {   // home compass (or the freighter while the core quest is active): edge marker pointing back to the farmhouse once it is off screen
+    const coreQ = w.sv.quests['q_core_' + w.key] | 0; let fh = w.interior ? null : (qReady && aq.npc && (w.byId[aq.npc.in] || aq.npc)) || (coreQ === 1 && !w.sv.flags['core_' + w.key] && w.byId.door_wreck1) || w.byId.farmhouse;
+    if (fh) {   // on open land: the thing itself, or the way that leads to its area
+      const target = fh; { const id = areaOf(w) && !isHere(w, target) && LandAreas.way(w.areas.L, w.room.area, target.area || w.areas.L.home, undefined, sv); if (id) { const [x0, y0, x1, y1] = w.room.plan.def.ways[id].at; fh = { kind: target.kind, x: (x0 + x1 + 1) / 2 * T, y: (y0 + y1 + 1) / 2 * T }; } if (areaOf(w)) fh = Object.assign({ kind: fh.kind }, drawnAt(fh)); }
+        // home compass (or the freighter while the core quest is active): edge marker pointing back to the farmhouse once it is off screen
       const dx = (fh.x - cam.x) * cam.z, dy = (fh.y - 40 - cam.y) * cam.z;
       if (Math.abs(dx) > W / 2 - 40 || dy > H / 2 - 104 || -dy > H / 2 - 40) {
         const k = Math.min((W / 2 - 46) / Math.max(1, Math.abs(dx)), (dy > 0 ? H / 2 - 104 : H / 2 - 52) / Math.max(1, Math.abs(dy)));   // bigger margin at the bottom: the seed/can pills live there
@@ -3147,7 +3328,7 @@ const OVERWORLD = (() => {
       rows.forEach((r, i) => pill(g, 12, (aq ? 76 : 46) + i * 28, wide(r), 26, r.join('  '), null, 'left'));
     }
     const by = H - 70, sp = seedOf(w), bag = s.seedBag[sp] | 0, dry = sv.can <= 0;
-    if (!w.room) drawTools(g, s, by); else if (w.room.b.id === 'farmhouse') button(g, { x: W / 2 - 110, y: by, w: 220, h: 44, id: 'house' }, w.room.b.name + ' · level ' + sv.house, '#ffd98a');
+    if (!indoors(w)) { if (!w.top) drawTools(g, s, by); } else if (w.room.b.id === 'farmhouse') button(g, { x: W / 2 - 110, y: by, w: 220, h: 44, id: 'house' }, w.room.b.name + ' · level ' + sv.house, '#ffd98a');
     const low = w.dlg || w.interior ? null : tool === 'can' && sv.can <= 2 ? (dry ? '⚠ Can empty: refill at a well' + (w.def.liquid === 'water' ? ' or the water' : '') : '⚠ Can nearly empty: ' + sv.can + ' left') : tool === 'seeds' && !bag ? '⚠ No ' + SEEDS[sp].name.toLowerCase() + ' seeds: the ' + w.byId.guild.name + ' sells them' : null;
     if (low) { g.font = 'bold 13px sans-serif'; const tw = g.measureText(low).width + 24; pill(g, W / 2 - tw / 2, by - 34, tw, 26, low, '#ffb45e'); }
     // hint (the generic one fades out after the first minute on the surface)
@@ -3167,7 +3348,7 @@ const OVERWORLD = (() => {
       }
     }
     if (w.dlg) drawDialog(g, s);
-    if (!w.dlg && !w.journal && !w.bigMap && !w.fill && w.fade < 0.9) drawMiniMap(g, s);
+    if (!w.dlg && !w.journal && !w.bigMap && (!w.fill || areaOf(w)) && w.fade < 0.9) drawMiniMap(g, s);
     if (w.journal && !w.dlg) drawJournal(g, s);
     if (w.bigMap && !w.dlg && !w.journal) drawBigMap(g, s);
   }
@@ -3188,7 +3369,7 @@ const OVERWORLD = (() => {
       for (const l of boardText(w).split('\n')) line(l);
       const done = Object.keys(w.def.quests).filter(q => sv.quests[q] === 2).length;
       y += 6; line(done + ' / ' + Object.keys(w.def.quests).length + ' complete', '#9aa7b8');
-      if (sv.orders) { y += 6; line('Orders at the ' + (w.parent || w).byId.hall.name, '#ffd98a'); for (const o of sv.orders) line(GD(o.k).em + ' ' + many(o.n, o.k) + ' — ' + o.pay + '◈ · ' + daysLeft(sv, o), o.until === sv.day ? '#ffb45e' : null); }
+      if (sv.orders) { y += 6; line('Orders at the ' + w.byId.hall.name, '#ffd98a'); for (const o of sv.orders) line(GD(o.k).em + ' ' + many(o.n, o.k) + ' — ' + o.pay + '◈ · ' + daysLeft(sv, o), o.until === sv.day ? '#ffb45e' : null); }
     } else if (J.tab === 1) {
       line('Talk daily, bring what they like', '#ffd98a');
       w.def.folk.forEach((f, si) => { const l = friendLvl(sv, f.id), p = sv.friend[f.id] | 0; const lk = LIKES[si].indexOf('crop') === 0 ? w.def.crops[+LIKES[si][4]] : LIKES[si]; line(f.name + '  ' + ('♥'.repeat(l) || '·') + '  ' + p + ' pts   likes ' + GD(lk).em, l ? '#ffb3c6' : '#f0eadb'); });
@@ -3302,6 +3483,10 @@ const OVERWORLD = (() => {
         if (r.id === 'mmap') { w.bigMap = true; sfx('ow_ui'); return true; }
         if (r.id === 'bigpanel') return true;
         if (r.id === 'bigmap') { w.bigMap = false; const tx = Math.floor((sx - r.ox) / r.sc), ty = Math.floor((sy - r.oy) / r.sc); if (!w.interior && inMap(tx, ty)) orderAction(w, s, { type: 'walk', x: (tx + 0.5) * T, y: (ty + 0.5) * T, goal: { tx, ty }, dark: !known(w, tx, ty) }); return true; }
+        if (r.id === 'bigland') {
+          w.bigMap = false; const u = (sx - r.ox) / r.sc * S2, v = (sy - r.oy) / r.sc * S2, X = u + v, Y = v - u, top = topOf(w), id = Object.keys(top.areas.maps).find(k => { const d = defOf(top, k); return visited(top, k) && X >= d.at[0] && Y >= d.at[1] && X < d.at[0] + d.w && Y < d.at[1] + d.h; });
+          if (id) { const { at } = defOf(top, id); setOut(w, s, id, Math.floor(X - at[0]), Math.floor(Y - at[1])); } return true;
+        }
         if (r.id === 'bigclose') { w.bigMap = false; return true; }
         if (r.id === 'jtab') { w.journal.tab = r.i; sfx('ow_ui'); return true; }
         if (r.id === 'jclose') { w.journal = null; return true; }
@@ -3377,8 +3562,8 @@ const OVERWORLD = (() => {
     if (rigged() && CharRig.revived() !== revived) { revived = CharRig.revived(); repaint(); }
     // fades
     if (w.sculpt && rigged()) sculptCast(); else w.sculpt = false;
-    if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < (w.host ? 0.15 : HOLD_FADE)) { /* still black */ }
-    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * (w.host ? 6 : 1.6), 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) w.fadeDir = 0; }
+    if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < (w.host ? 0.15 : HOLD_FADE) && !(w.areas && w.room.pics.r)) { /* still black */ }
+    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * (w.swift ? SWIFT : w.host ? 6 : 1.6), 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) { w.fadeDir = 0; w.swift = false; } }
     // inputs
     if (ptr && !_testing && typeof GAME !== 'undefined' && GAME.uiPointerHeld && !GAME.uiPointerHeld()) ptr = null;   // the up never reached us (the self-test's finger is not a real one)
     if (ptr && ptr.list != null) {
@@ -3440,6 +3625,7 @@ const OVERWORLD = (() => {
         if (wk.t <= 0) { const e = wk.a.ent; if (isGone(w, e) || Math.hypot(e.x - p.x, e.y - p.y) > wk.a.range + 8) p.work = null; else { wk.t = WORK_GAP; faceToward(p, e.x, e.y); if (p.swing) p.swing.t = 0; doAction(w, s, wk.a); } }
       }
     }
+    if (areaOf(w)) { if (w.trip && (steered || !p.path && !w.fadeDir)) w.trip = null; tickWays(steered); }
     if (w.room && w.room.plan.door && !w.fadeDir && !w.dlg && p.y > w.room.y + w.room.plan.h * T + 10) leaveInterior(w);   // out through the door
     // settle into reach while the tool is already moving (a small step, legs only)
     const job = p.swing && (p.swing.due || p.swing.hit) ? p.swing : null;
@@ -3505,7 +3691,7 @@ const OVERWORLD = (() => {
     if (w.tip && (w.tip.t -= dt) <= 0) w.tip = null;
     // chimney smoke
     w.smokeT = (w.smokeT || 0) - dt;
-    if (w.smokeT <= 0 && !w.interior) { w.smokeT = 0.35; for (const b of [w.byId.farmhouse, w.byId.cantina, ...(w.marks || []).filter(e => e.pic && Math.hypot(e.x - p.x, e.y - p.y) < 14 * T)]) { if (b) for (const q of b.pic ? b.pic.smoke : [{ x: b.w * 0.28, y: -b.w * 0.95 }]) parts.push({ x: b.x + q.x, y: b.y + q.y, vx: 6 + Math.random() * 8, vy: -14, life: 2.4, col: 'rgba(235,235,240,0.45)', smoke: true }); } }
+    if (w.smokeT <= 0 && !w.interior && !w.room) { w.smokeT = 0.35; for (const b of [w.byId.farmhouse, w.byId.cantina, ...(w.marks || []).filter(e => e.pic && Math.hypot(e.x - p.x, e.y - p.y) < 14 * T)]) { if (b) for (const q of b.pic ? b.pic.smoke : [{ x: b.w * 0.28, y: -b.w * 0.95 }]) parts.push({ x: b.x + q.x, y: b.y + q.y, vx: 6 + Math.random() * 8, vy: -14, life: 2.4, col: 'rgba(235,235,240,0.45)', smoke: true }); } }
     for (const id of Object.keys(hitFx)) { hitFx[id] -= dt; if (hitFx[id] <= 0) delete hitFx[id]; }
     for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; if (!q.smoke) q.vy += 300 * dt; if (q.life <= 0) parts.splice(i, 1); }
     if (tapMark) { tapMark.t -= dt; if (tapMark.t <= 0) tapMark = null; }
@@ -3546,14 +3732,14 @@ const OVERWORLD = (() => {
     n.path = findPath(w, Math.floor(n.x / T), Math.floor(n.y / T), x + RX, y + RY, n.x, n.y);
   }
   function tickNPC(n, dt) {
-    const p = w.player, near = Math.hypot(p.x - n.x, p.y - n.y) < T * 2.2, home = w.room ? null : whereIs(n.def.slot, w.sv.time);
+    const p = w.player, near = Math.hypot(p.x - n.x, p.y - n.y) < T * 2.2, home = w.host || indoors(w) ? null : goesIn(w, n);
     if (n.in) { if (n.in !== home && (n.wait -= dt) <= 0) n.in = null; return; }   // steps out of the door he stands at
     n.mood = (n.mood || 0) - dt;
     if (n.mood < -8 - Math.random() * 10 && !near) n.mood = 2.2;   // a passing thought
     const toHero = () => { n.heading = Math.atan2(p.y - n.y, p.x - n.x); };
     if (n.talkT > 0 || talksTo(n)) { n.talkT -= dt; n.path = null; n.walking = false; toHero(); return; }
     if (near && !n.path) { toHero(); n.wait = Math.max(n.wait, 1.5); }
-    if (w.room && !(n.path && n.path.length)) { n.walking = false; if (!near) n.heading = n.face; if (n.rounds) nextRound(n, dt); return; }
+    if ((w.host || indoors(w)) && !(n.path && n.path.length)) { n.walking = false; if (!near) n.heading = n.face; if (n.rounds) nextRound(n, dt); return; }
     if (n.path && n.path.length) {
       const t = n.path[0], dx = t.x - n.x, dy = t.y - n.y, L = Math.hypot(dx, dy);
       if (L < 4) { n.path.shift(); n.wpT = 0; n.wpD = null; }
@@ -3563,8 +3749,8 @@ const OVERWORLD = (() => {
     }
     n.walking = false; n.wait -= dt;
     if (home) {   // to the door, and in; whoever cannot get there in three tries is let in all the same
-      const b = w.byId[home]; if (Math.hypot(n.x - (b.tx + 0.5) * T, n.y - (b.ty + 1.5) * T) < T || n.tries > 2) return goIn(w, n, home);
-      if (n.wait <= 0) { n.tries = (n.tries | 0) + 1; n.wait = 2; const path = findPath(w, Math.floor(n.x / T), Math.floor(n.y / T), b.tx, b.ty + 1, n.x, n.y); if (path && path.length) n.path = path; } return;
+      const [bx, by] = doorOf(w.byId[home]); if (Math.hypot(n.x - (bx + 0.5) * T, n.y - (by + 0.5) * T) < T || n.tries > 2) return goIn(w, n, home);
+      if (n.wait <= 0) { n.tries = (n.tries | 0) + 1; n.wait = 2; const path = findPath(w, Math.floor(n.x / T), Math.floor(n.y / T), bx, by, n.x, n.y); if (path && path.length) n.path = path; } return;
     }
     if (n.wait <= 0) {
       n.wait = 4 + Math.random() * 9;
@@ -3577,7 +3763,7 @@ const OVERWORLD = (() => {
 
   // Free the baked chunks / patterns / pack / rig buffers when leaving (≈26 MB of canvases).
   function unloadWorld() {
-    landWork(w); dropCast(); lamps = null; w.rig = null; for (const e of w.E) e.pic = null; if (typeof BldgRig !== 'undefined') BldgRig.forget();
+    LandRig.forget(); landWork(w); dropCast(); lamps = null; w.rig = null; for (const e of w.E) e.pic = null; if (typeof BldgRig !== 'undefined') BldgRig.forget();
     chunks = null; pats = {}; parts = []; floats = []; rain = null; hitFx = {};
     if (typeof ART !== 'undefined' && ART.dropSurfacePacks && !(typeof HEADLESS !== 'undefined' && HEADLESS)) { try { ART.dropSurfacePacks(); } catch (e) { /* soft */ } }
   }
@@ -3594,9 +3780,10 @@ const OVERWORLD = (() => {
     if (s.hp) { s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax; }
     if (s.fuelMax) s.fuel = s.fuelMax;
     dropCast(); w = buildWorld(key, sv); w.state = s; openMap(w);
-    if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); buildPics(w, surfaceJobs); }   // the last world's people go
+    if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); if (!LandAreas.WORLDS[key]) buildPics(w, surfaceJobs); }   // the last world's people go
     sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && clearEvent(w, ev)) : [];
     for (const ev of sv.events) spawnEvent(w, ev);
+    openAreas(w); if (areaOf(w)) paintLand(w); else if (rigged() && LandAreas.WORLDS[key]) buildPics(w, surfaceJobs);
     s.onPlanet = true; s.currentPlanetName = key;   // only once the world exists
     // Space flight (tap-fly / hold-to-aim) leaves its last thrust vector in the
     // shared input axes; on the surface that read as "manual steering" and
@@ -3605,7 +3792,7 @@ const OVERWORLD = (() => {
     s.tapFlyDest = null;
     chunks = null; pats = {}; parts = []; floats = []; rain = null; hitFx = {}; tapMark = null; tool = 'hand'; ptr = null; ui = null; cam.shake = 0; w.staticSorted = null;
     w.card = { text: D.name, sub: sv.weather !== 'clear' ? D.weather.sub : 'Day ' + sv.day, t: 3.2 };
-    cam.z = zoomTgt = 1; cam.x = w.player.x; cam.y = w.player.y - 20;
+    cam.z = zoomTgt = 1; cam.x = w.player.x; cam.y = w.player.y - 20; if (areaOf(w)) { cam.z = zoomTgt = gazeOf(w.room).zoom; cam.x = roomCamX(0); cam.y = roomCam(); }
     w.fade = 1; w.fadeDir = -1; w.fadeMsg = D.name + ' Surface';
     wireListeners();
   }
@@ -3654,6 +3841,43 @@ const OVERWORLD = (() => {
     } finally { Object.assign(CONFIG, { W, H, EDGE }); if (bare) delete globalThis.document; _shadow = _glow = _dark = lamps = mm = ui = null; }
   }
   // selfTest: the farming rule of one world, from an older save with crops in every field.
+  // selfTest: a full save of this world moved into a layout of bare areas, home and town, saved and loaded again. No bed, piece, plot,
+  // flag or cell may differ from the same save in the world of today; then the hero walks about in it.
+  function testAreas(wk, ck) {
+    const [W, H] = PLANS[wk].size, copy = o => JSON.parse(JSON.stringify(o)), q = { onPlanet: false, credits: 90000, seedBag: {}, planetCargo: {} }, rows = (w, h) => Array(h).fill('.'.repeat(w)), dice = Math.random; Math.random = () => 0.5;
+    land(q, wk); let sv = w.sv; const D = w.def, Q = q.overworld[wk], houses = w.E.filter(e => e.kind === 'bldg' && !e.pen && ['shop', 'board', 'cantina', 'cottage', 'forge', 'stall'].includes(e.use)), foot = e => { const x0 = e.tx - Math.floor((e.fw || 1) / 2); return [x0 - 1, e.ty - (e.fh || 1), x0 + (e.fw || 1), e.ty + 1]; }, street = w.byId.guild.ty + 1;
+    for (const pl of w.plots) Q.plots[pl.id] = pl.kind === 'homestead' ? 2 : 1; Q.house = 3; land(q, wk); sv = w.sv;
+    // everything a save can hold, some of it on every plot
+    const spots = []; for (let i = 0; i < w.farmable.length; i++) if (w.farmable[i] && !w.solid[i]) spots.push(i); sv.tilled = spots.filter((i, k) => k % 3); sv.tilled.forEach((i, k) => { if (k % 4) sv.crops[i] = { sp: D.crops[k % 2], prog: k % 5 / 2, wet: k & 1, ...(k % 7 ? null : { over: k % 4 }) }; });
+    const dug = sv.tilled.filter(i => !sv.crops[i]); [['sprinklers', 0], ['lanterns', 1], ['domes', 2]].forEach(([k, n]) => { for (let m = n; m < 40; m += 3) sv[k][dug[m]] = 1; });
+    w.E.filter(e => e.kind === 'node').forEach((e, n) => { if (n % 3 === 0) sv.gone[e.id] = 9 + n % 30; else if (n % 11 === 0) sv.hits[e.id] = 1; }); for (const e of w.E) if (['relic', 'landmark', 'site'].includes(e.kind)) sv.flags[e.kind === 'relic' ? 'relic_' + e.id : e.id] = 1;
+    Object.assign(sv, { day: 31, chest: { ...sv.chest, wood: 40 }, inv: { ...sv.inv, stone: 7 }, barn: [{ name: 'A', fed: 30, due: 1, ready: 1, love: 3 }], can: 5 }); for (const n of w.npcs) sv.friend[n.id] = 9; for (const id of Object.keys(D.quests)) sv.quests[id] = 2;
+    for (let y = 3; y < H; y += 17) for (let x = (y * 7) % 11; x < W; x += 13) see(w, x, y, 3); land(q, wk);
+    const full = copy(q), away = houses.map(e => e.id).filter(Boolean), L = { lay: 1, home: 'home', areas: {
+      home: { id: 'home', name: 'Home', world: wk, at: [0, 0], w: W, h: H, seed: 3, rim: 8, top: 1.7, sight: [-9, -9, W + 9, H + 9], start: { x: 5, y: 5 }, rows: rows(W, H), stairs: [], streams: [], paths: [], things: [], woods: [], ways: { east: { at: [W - 1, street - 1, W - 1, street + 1], to: 'town', into: 'west', out: [W - 4, street] } }, bare: [...houses.map(foot), [W - 9, street - 2, W - 1, street + 2]] },
+      town: { id: 'town', name: 'Town', world: wk, at: [W, street - 20], w: 60, h: 40, seed: 4, rim: 8, top: 1.7, sight: [-9, -9, 69, 49], start: { x: 5, y: 20 }, rows: rows(60, 40), stairs: [], streams: [], paths: [['dirt', 1, [0, 20.5], [59, 20.5]]], things: [], woods: [], ways: { west: { at: [0, 19, 0, 21], to: 'home', into: 'east', out: [3, 20] } }, kept: away.map((id, n) => [id, 8 + n % 6 * 8, n < 6 ? 12 : 30]), spots: { 1: [[20, 20]], 2: [[30, 20], [34, 22]] } },
+    } };
+    const today = () => { land(copy(full), wk); const s = copy(w.state), names = [...w.E.filter(e => e.id).map(e => e.id)].sort().join(); return { s, names, size: w.E.length }; }, moved = s => { const o = copy(s), v = o.overworld[wk]; delete v.lay; delete v.areas; return JSON.stringify(o); }, A = today(), before = JSON.stringify(A.s);
+    ck(!('lay' in A.s.overworld[wk]) && !('areas' in A.s.overworld[wk]) && !w.areas, wk + ': without a layout a save stays as it is');
+    const back = swapIn([[RoomRig, { available: () => true }], [LandRig, { prepareStep: () => 0, ready: () => null, forget() {} }]]); LandAreas.WORLDS[wk] = L;
+    try {
+      let s = copy(full); land(s, wk); const parts = ['tilled', 'crops', 'sprinklers', 'lanterns', 'domes', 'plots', 'flags', 'gone', 'hits', 'seen', 'quests', 'friend', 'barn', 'chest', 'inv', 'marks', 'town'], same = when => { const a = A.s.overworld[wk], b = s.overworld[wk]; for (const k of parts) ck(JSON.stringify(a[k]) === JSON.stringify(b[k]), wk + ': ' + k + ' kept ' + when); ck(moved(s) === before, wk + ': nothing else in the save differs ' + when); };
+      same('on moving'); ck(w.sv.lay === 1 && areaOf(w) === 'home', wk + ': the save knows its layout'); s = copy(s); land(s, wk); same('after saving and loading'); s = copy(s); land(s, wk); same('the second time');
+      const all = () => [...w.E, ...Object.values(w.areas.away).flat(), ...w.areas.aside, ...(w.areas.folk || [])]; ck(all().filter(e => e.id).map(e => e.id).sort().join() === A.names, wk + ': everything of today stands somewhere'); ck(away.length > 6 && away.every(id => w.byId[id].area === 'town'), wk + ': the houses stand in the town');
+      ck(w.sv.tilled.every(i => w.ground[i] === G.SOIL), wk + ': every bed lies where it was'); ck(w.plots.every(pl => farmsOwned(w) === w.plots.length), wk + ': all land is still owned');
+      { const P = w.room.plan.placed, want = Object.keys(w.sv.sprinklers).length + Object.keys(w.sv.lanterns).length + 4 * Object.keys(w.sv.domes).length, have = [...P.keys()].filter(k => /^(sprinklers|lanterns|domes)/.test(k)).length; ck(have === want, wk + ': every piece stands on the new land (' + have + ' of ' + want + ')'); ck(['farmhouse', 'barn', 'ship'].every(k => !w.byId[k] || P.has(k)), wk + ': house, barn and ship stand'); }
+      // out by the way, in at the same place of the other side, no bouncing back
+      const run = (until, most = 20) => { let t = 0; while (t < most && !until()) { tick(1 / 60, s); t += 1 / 60; } return t; }, put = (x, y) => Object.assign(w.player, { x: x * T, y: y * T, path: null }); w.fade = w.fadeDir = 0; put(W - 3.5, street - 0.4); input.ax = input.ay = 0; const V = w.room.plan.view, push = (x, y) => { const [a, b] = V.step(x, y); input.ax = a; input.ay = b; };
+      push(1, 0); const home = w; let last = 0; run(() => w !== home || !(last = w.player.y / T - street - 0.5) && false, 5); ck(areaOf(w) === 'town', wk + ': the way leads into the town'); const t1 = run(() => !w.fadeDir, 5), side = w.player.y / T - 20.5; ck(Math.abs(side - last) < 0.7 && w.player.x / T < 7, wk + ': one comes out at the matching place'); ck(t1 < 0.3, wk + ': the light is back within 0.3 s'); run(() => false, 0.5); ck(areaOf(w) === 'town', wk + ': and is not thrown back');
+      ck(w.sv === s.overworld[wk] && w.sv.areas.town.seen && Object.keys(w.sv.areas).join() === 'town', wk + ': the town has its own discovery'); push(-1, 0); run(() => areaOf(w) === 'home', 8); ck(areaOf(w) === 'home' && w === home, wk + ': and one walks back home'); input.ax = input.ay = 0; run(() => !w.fadeDir, 2);
+      // a walk to a far place, its people and doors, a night, a visit indoors, and home again
+      setOut(w, s, 'town', 30, 25); run(() => areaOf(w) === 'town' && !w.player.path && !w.fadeDir, 60); ck(areaOf(w) === 'town' && Math.hypot(w.player.x / T - 30.5, w.player.y / T - 25.5) < 1, wk + ': a tap on the map leads there'); ck(w.npcs.length === 2 && w.npcs.every(n => n.area === 'town'), wk + ': its people live there');
+      const beds = JSON.stringify([w.sv.tilled, w.sv.sprinklers, w.sv.plots]), day = w.sv.day; newDay(w, false); ck(w.sv.day === day + 1 && areaOf(w) === 'town' && JSON.stringify([w.sv.tilled, w.sv.sprinklers, w.sv.plots]) === beds && MW === 60, wk + ': a night in the town changes nothing at home but what grows');
+      { const g = w.byId.guild, d = doorOf(g); w.dlg = null; Object.assign(w.player, { x: (d[0] + 0.5) * T, y: (d[1] + 0.6) * T, path: null }); ck(walkable(w, ...d), wk + ': the guild door is free'); doAction(w, s, { type: 'use', ent: g }); ck(!!w.dlg || w.fadeDir > 0, wk + ': the guild is open'); if (w.fadeDir > 0) { run(() => indoors(w), 4); ck(indoors(w), wk + ': one goes in'); leaveInterior(w); run(() => areaOf(w) === 'town', 4); ck(areaOf(w) === 'town' && Math.hypot(w.player.x / T - d[0] - 0.5, w.player.y / T - d[1] - 0.6) < 1.5, wk + ': and out before the same door'); } w.dlg = null; w.fade = w.fadeDir = 0; }
+      const kept = copy(s); land(kept, wk); ck(areaOf(w) === 'home' && visited(w, 'town') && mapOf(w, 'town').seenN > 3, wk + ': what is discovered in the town is saved'); land(copy(s), wk); setOut(w, w.state, 'town', 20, 20); ck(!!w.trip, wk + ': and can be walked to at once');
+    } finally { delete LandAreas.WORLDS[wk]; back(); input.ax = input.ay = 0; Math.random = dice; }
+    land(copy(full), wk); ck(JSON.stringify(w.state) === before && !w.areas, wk + ': the world of today is as before');
+  }
   function testRule(wk, ck) {
     const M = PLANS[wk].size[0], D = WORLD_DEFS[wk], R = RULES[wk], sp = D.crops[0], days = SEEDS[sp].days, W0 = D.weather, rand = Math.random, state = () => ({ onPlanet: false, credits: 900, seedBag: { [sp]: 9 }, planetCargo: {} });
     const dry = () => { w.def.weather = Object.assign({}, W0, { p: 0 }); w.sv.weather = 'clear'; }, water = () => { for (const k in w.sv.crops) if (takes(w, +k, 'water')) { w.sv.can = 9; doAction(w, q, { type: 'water', i: +k }); } }, tend = () => { for (const k in w.sv.crops) if (R && R.job && takes(w, +k, R.job)) doAction(w, q, { type: R.job, i: +k }); water(); if (R && R.noon) { noonDry(w); water(); } };
@@ -3709,7 +3933,7 @@ const OVERWORLD = (() => {
     // tap = the press; the window listeners feed drag/release.
     tap(sx, sy, s) { press(sx, sy, s); return true; }, drag, release,
     launch(s) { if (w) liftOff(w); },
-    due, drawnAt, _world: () => w, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
+    due, drawnAt, _goArea: goArea, _trip: (s, area, tx, ty) => setOut(w, s, area, tx, ty), _world: () => w, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
 
     selfTest() {
       const fails = [];
@@ -4130,6 +4354,7 @@ const OVERWORLD = (() => {
             for (const i of around(mid, MW)) sv.crops[i] = { sp: Dk.crops[0], prog: 0, wet: 0 }; if (wk === 'dusk') sv.lanterns[mid - 2] = sv.lanterns[mid + 2] = 1; if (wk === 'selene') sv.domes[mid] = 1; sv.weather = 'clear'; const W0 = w.def.weather; w.def.weather = Object.assign({}, W0, { p: 0 }); newDay(w, true); const wet = around(mid, MW).filter(i => sv.crops[i].wet).length; newDay(w, true); ck(wet === 8 && around(mid, MW).every(i => sv.crops[i].prog === 1.5 && sv.crops[i].wet), wk + ': it waters eight beds every morning'); w.def.weather = W0;
             const kept = JSON.parse(JSON.stringify(q)); land(kept, wk); ck(w.sv.sprinklers[mid] && kept.tools.axe === 3, wk + ': tools and sprinklers are saved'); doAction(w, kept, actionFor(w, kept, a.x, a.y)); w.dlg.choices[0][1](); w.dlg = null; ck(!w.sv.sprinklers[mid] && w.sv.inv.sprinkler === 1, wk + ': and it can be taken up again'); tool = 'hand'; }
           testRule(wk, ck);
+          testAreas(wk, ck);
           land({ onPlanet: false, credits: 50, seedBag: {}, planetCargo: {} }, wk);
           { const n = w.npcs[0], p = w.player, a0 = [p.x, p.y, w.dlg]; p.x = n.x - 40; p.y = n.y - 30; n.path = [{ x: n.x + 200, y: n.y }]; n.talkT = 0;   // a long talk: stays put, faces the hero, then walks where it looks
             openDialog(w, { name: n.name, npc: n, text: 'x' }); for (let k = 0; k < 400; k++) tickNPC(n, 1 / 60); ck(talksTo(n) && !n.path && Math.abs(n.heading - Math.atan2(-30, -40)) < 1e-6, wk + ': stays and faces the hero for the whole talk');
