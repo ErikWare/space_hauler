@@ -369,6 +369,8 @@ const PLACES = (() => {
     top(o) { const k = find(o); return k ? -k.rig.point("top").y : 0; },
     // Screen place of the muzzle that a turret's shot leaves from; null when no model shows there.
     gun(sh) { for (const k of inView) if (k.o.x === sh.x0 && k.o.y === sh.y0 && find(k.o)) { const m = k.rig.muzzle(Math.atan2(sh.y1 - sh.y0, sh.x1 - sh.x0)); return m && { x: k.x + m.x, y: k.y + m.y }; } return null; },
+    // Screen place of the landing pad of the station or outpost that stands at x, y; null when no model shows there.
+    pad(x, y) { for (const k of inView) { const q = k.o.pos || k.o; if (q.x === x && q.y === y) { if (!find(k.o)) return null; const m = k.rig.point("dock"); m.x += k.x; m.y += k.y; return m; } } return null; },
     rest() { for (const k of shown) drop(k); if (typeof StationRig !== "undefined") StationRig.release(); },
   };
 })();
