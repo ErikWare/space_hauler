@@ -6448,31 +6448,35 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
    * dmgMul) — documented inline. */
   var FACTIONS = {
     vex: {
-      key: "vex", name: "Vex", weapon: "laser", color: "#4ad2ff", dmgMul: 0.7,
+      key: "vex", name: "Vex", weapon: "laser", dmgMul: 0.7,
       base: { shield: 50, armor: 15, hull: 25, scanRange: 700, speedMul: 1.4, armorRes: 0.0, shieldRegen: 3, armorRepair: 0 },
       ranks: { normal: "Vex Scout", rare: "Vex Hunter", unique: "Vex Adept", elite: "Vex Commander" },
       behavior: "kite", priority: "lowShield", preferredRange: 480, retreatHull: 0.18
     },
     krag: {
-      key: "krag", name: "Krag", weapon: "cannon", color: "#ffb040", dmgMul: 1.25, // "high damage" = the damage rig
+      key: "krag", name: "Krag", weapon: "cannon", dmgMul: 1.25, // "high damage" = the damage rig
       base: { shield: 40, armor: 140, hull: 80, scanRange: 500, speedMul: 0.65, armorRes: 0.1, shieldRegen: 0, armorRepair: 3 },
       ranks: { normal: "Krag Grunt", rare: "Krag Enforcer", unique: "Krag Breaker", elite: "Krag Warlord" },
       behavior: "advance", priority: "lowArmor", preferredRange: 280, retreatHull: 0.20
     },
     nox: {
-      key: "nox", name: "Nox", weapon: "missile", color: "#57d1c9", dmgMul: 1.0, missileAmmo: 40, // the ammo rig
+      key: "nox", name: "Nox", weapon: "missile", dmgMul: 1.0, missileAmmo: 40, // the ammo rig
       base: { shield: 80, armor: 80, hull: 100, scanRange: 450, speedMul: 0.9, armorRes: 0.1, shieldRegen: 4, armorRepair: 0 },
       ranks: { normal: "Nox Drone", rare: "Nox Striker", unique: "Nox Warden", elite: "Nox Overlord" },
       behavior: "hold", priority: null, preferredRange: 340, retreatHull: 0.30
     },
     // Non-political raiders — clay skipjack/cutter/marauder/wrecker art, not navy.
     pirate: {
-      key: "pirate", name: "Pirate", weapon: "cannon", color: "#ff5a3c", dmgMul: 1.15,
+      key: "pirate", name: "Pirate", weapon: "cannon", dmgMul: 1.15,
       base: { shield: 45, armor: 70, hull: 90, scanRange: 520, speedMul: 1.15, armorRes: 0.05, shieldRegen: 2, armorRepair: 1 },
       ranks: { normal: "Pirate Skipjack", rare: "Pirate Cutter", unique: "Pirate Marauder", elite: "Pirate Wrecker" },
       behavior: "advance", priority: "lowShield", preferredRange: 260, retreatHull: 0.16
     }
   };
+  // Colour comes from core's table, looked up on read: this module loads before core.
+  Object.keys(FACTIONS).forEach(function (k) {
+    Object.defineProperty(FACTIONS[k], "color", { enumerable: true, get: function () { return FACTION_COL[k]; } });
+  });
 
   // Specialist kits: signature module + orbit band + display tag.
   // Drops bias heavily toward signatureBase so killing a bomber teaches bombs.
@@ -8468,6 +8472,9 @@ const HEADLESS = !!globalThis.__HARNESS_HEADLESS__;
 let DEBUG = !HEADLESS && typeof location !== "undefined" && location.hash.includes("debug");
 const TAU = 6.283185307179586;
 
+// The one faction colour table (map, outposts, title, ships). Cyan is only the player's own.
+const FACTION_COL = { vex: "#ff5060", krag: "#ffb040", nox: "#b06cff", player: "#22cccc", pirate: "#6a7380" };
+
 const CONFIG = {
   // Dev: when true (or when DEBUG is toggled on with G / #debug), held quests
   // can be turned in without completing objectives so you can skip ahead to
@@ -8786,9 +8793,9 @@ const CONFIG = {
   // SHIPS-market carousel line order + labels (ships.js).
   shipLines: {
     hauler: { name: "Hauler Guild",  sub: "freighter-tug line · slots & wing scale with tier", col: "#57d1c9" },
-    krag:   { name: "Krag Foundry",  sub: "battlecruisers · armor tanks + mid wing",           col: "#ff9a5a" },
-    vex:    { name: "Vex Arsenal",   sub: "destroyers · firepower + mid wing",                 col: "#ff6b6b" },
-    nox:    { name: "Nox Grove",     sub: "carriers · max wing + fortress plate (crown deck)", col: "#c9b8ff" },
+    krag:   { name: "Krag Foundry",  sub: "battlecruisers · armor tanks + mid wing",           col: FACTION_COL.krag },
+    vex:    { name: "Vex Arsenal",   sub: "destroyers · firepower + mid wing",                 col: FACTION_COL.vex },
+    nox:    { name: "Nox Grove",     sub: "carriers · max wing + fortress plate (crown deck)", col: FACTION_COL.nox },
   },
   // ---- AGE-OF-SAIL combat retune (GAME.tuneCombatCatalog applies these to the
   // shared weapon catalog at load; player AND aliens draw from the same bases so
@@ -20787,8 +20794,7 @@ Object.assign(GAME, {
     return s._outpostById.get(id);
   },
   outpostFactionCol(o) {
-    if (o.owner === "player") return "#22cccc";   // player faction cyan
-    return { vex: "#4ad2ff", krag: "#ffb040", nox: "#b06cff" }[o.owner] || "#9aa7b8";
+    return FACTION_COL[o.owner] || "#9aa7b8";
   },
 
   // Its look: the pad of its owner's civ, the player's by s.playerFaction (game/title.js). Owners without a civ (pirates,
@@ -24802,7 +24808,7 @@ const POLITICS = {
   killMemory: 300,                     // faction kill ledger window (5 min)
   aggroKills: 3,                       // kills inside the window → hostile patrols
   contestPulseT: 30,                   // map wedge pulses this long after a flip
-  factionCol: { vex: "#ff5060", krag: "#ffb040", nox: "#b06cff", player: "#57d1c9", pirate: "#6a7380" },
+  factionCol: FACTION_COL,
   factionName: { vex: "Vex", krag: "Krag", nox: "Nox", player: "the Commander" },
   msgs: {
     // {o} outpost designation · {r} region name · {f} opposing faction name
@@ -41269,11 +41275,11 @@ Object.assign(GAME, {
 // refuses). All DOM access is HEADLESS-guarded; the state helpers
 // (_spawnAtStation, factionHomeStation) are pure and selfTest-covered.
 const TITLE_FACTIONS = [
-  { key: "krag", name: "KRAG COMBINE", icon: "sprites/icon_krag.png", color: "#ffb45e",
+  { key: "krag", name: "KRAG COMBINE", icon: "sprites/icon_krag.png", color: FACTION_COL.krag,
     blurb: "Industrial scavengers of the strip-mined moons — the Krag machine wastes nothing, and it is always hungry." },
-  { key: "vex", name: "VEX DOMINION", icon: "sprites/icon_vex.png", color: "#ff6a5e",
+  { key: "vex", name: "VEX DOMINION", icon: "sprites/icon_vex.png", color: FACTION_COL.vex,
     blurb: "Sunward militarists forged in live-fire trials; every scar on their bulkheads is logged, numbered, and owed." },
-  { key: "nox", name: "NOX COVENANT", icon: "sprites/icon_nox.png", color: "#b48aff",
+  { key: "nox", name: "NOX COVENANT", icon: "sprites/icon_nox.png", color: FACTION_COL.nox,
     blurb: "Cold, ancient, calculating — the Nox drift the outer dark in patterns older than any charted war." },
 ];
 
@@ -41418,12 +41424,11 @@ Object.assign(GAME, {
     const row = document.getElementById("titlePortraitRow"); if (!row) return;
     const list = (typeof PLAYER_PORTRAITS !== "undefined") ? PLAYER_PORTRAITS : [];
     const raceLabel = { krag: "KRAG", vex: "VEX", nox: "NOX" };
-    const raceColor = { krag: "#ffb45e", vex: "#ff6a5e", nox: "#b48aff" };
     row.innerHTML = list.map(p => {
       const src = "sprites/player_portraits/" + p.id + ".png";
       return '<div class="titleCard titlePortraitCard" data-pid="' + p.id + '">' +
         '<img class="tpFace" src="' + src + '" alt="" loading="lazy" decoding="async">' +
-        '<div class="tcName" style="color:' + (raceColor[p.race] || "#c7d2e0") + '">' + p.label + '</div>' +
+        '<div class="tcName" style="color:' + (FACTION_COL[p.race] || "#c7d2e0") + '">' + p.label + '</div>' +
         '<div class="tcBlurb">' + (raceLabel[p.race] || p.race) + ' · ' + (p.gender === "f" ? "♀" : "♂") + '</div>' +
         '<div class="tcHome">' + (p.blurb || "") + '</div></div>';
     }).join("");

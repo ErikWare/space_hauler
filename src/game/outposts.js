@@ -74,8 +74,7 @@ Object.assign(GAME, {
     return s._outpostById.get(id);
   },
   outpostFactionCol(o) {
-    if (o.owner === "player") return "#22cccc";   // player faction cyan
-    return { vex: "#4ad2ff", krag: "#ffb040", nox: "#b06cff" }[o.owner] || "#9aa7b8";
+    return FACTION_COL[o.owner] || "#9aa7b8";
   },
 
   // Its look: the pad of its owner's civ, the player's by s.playerFaction (game/title.js). Owners without a civ (pirates,
