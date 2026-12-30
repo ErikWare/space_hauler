@@ -28569,7 +28569,7 @@ Object.assign(GAME, {
       check(this.questProvider({ kind: "multi" }) === "open", "multi → open");
 
       // Portraits resolve
-      for (const key of ["krag_voss", "vex_dren", "nox_sive", "harlan", "fixer_brek", "zera"]) {
+      for (const key of ["krag_voss", "vex_dren", "nox_sive", "harlan", "fixer_brek", "zera", "station_clerk"]) {
         const src = this._jobPortraitSrc(key);
         check(!!src && src.indexOf("sprites/") === 0, "portrait path for " + key + ": " + src);
       }
@@ -40381,6 +40381,9 @@ const VN_ASSETS = {
   zera_neutral:   { src: "sprites/intro/zera.png",   edge: "#7ec8e3" },
   pell_neutral:   { src: "sprites/intro/pell.png",   edge: "#b48aff" },
   oryn_neutral:   { src: "sprites/intro/oryn.png",   edge: "#ff8c6e" },
+  // lounge OPEN contact (Bay Contractor / DISPATCH) — edge matches _openContactInfo
+  station_clerk_neutral: { src: "sprites/intro/station_clerk.png", edge: "#9aa7b8" },
+  station_clerk:         { src: "sprites/intro/station_clerk.png", edge: "#9aa7b8" },
 };
 
 // speaker name → dialogue-box name colour (null speaker = italic narration)
@@ -56373,6 +56376,7 @@ const OVERWORLD = (() => {
   const HOUR = 20;              // real seconds per game hour
   const DAY_START = 6, DAY_END = 24;
   const WALK = 150, NPC_WALK = 55;
+  const HOLD = 0.3, DRAG = 14;   // a press acts on release (tap) or after resting HOLD seconds; moving DRAG px first makes it a steer
   const WORK_GAP = 0.45;   // seconds between swings while the press is HELD on a node/site (a tap is one hit)
   // Explorer walk cycles — only frames whose alpha is clean (some generated
   // frames carry a ghosted double or are fully faded; see sprites/mira/*.bak).
@@ -56386,7 +56390,7 @@ const OVERWORLD = (() => {
     e: { idle: 'hero_e_0', walk: WALK8('e') },
     w: { idle: 'hero_e_0', walk: WALK8('e'), flip: true },
   };
-  const WALK_FPS = 14;   // 8 frames → same ~0.57 s stride as the old 4 @ 7
+  const STRIDE = 86;     // px of ground covered by one 8-frame cycle (two footfalls)
   const HERO_H = 68;
 
   // ── NPC + quest content ───────────────────────────────────────────────────
@@ -56563,7 +56567,7 @@ const OVERWORLD = (() => {
   let pats = {};         // texture patterns
   let ui = null;         // hit rects rebuilt each draw
   let listeners = false;
-  let ptr = null;        // {x,y,dx,dy,moved}
+  let ptr = null;        // the finger on the world: see press()
   let hitFx = {};        // entity id → wobble timer
   let parts = [];        // particles
   let floats = [];       // rising pickup text
@@ -56871,7 +56875,7 @@ const OVERWORLD = (() => {
     for (const n of npcs) E.push(n);
     const flies = [];
     for (let i = 0; i < 7; i++) flies.push({ x: (vx - 10 + rnd() * 30) * T, y: (vy + rnd() * 24) * T, t: rnd() * 10, ox: 0, oy: 0 });
-    const player = { kind: 'player', x: (px + 6.5) * T, y: (py + 2.4) * T, vx: 0, vy: 0, dir: 'n', frame: 0, anim: 0, path: null, act: null, swing: 0 };
+    const player = { kind: 'player', x: (px + 6.5) * T, y: (py + 2.4) * T, vx: 0, vy: 0, dir: 'n', heading: -Math.PI / 2, headTo: -Math.PI / 2, speed: 0, gait: 0, path: null, act: null, swing: 0 };
     E.push(player);
 
     const world = { key, def: D, plan: P, sv, ground, reserved, farmable, E, npcs, flies, player, trails, loot: lootPool(D, key), solid: null, byId: {}, dlg: null, fade: 1, fadeDir: -1, fadeMsg: D.name + ' Surface', launching: false, seedSel: 0, dayT: 0, farm: [fx, fy], grove: P.zones[0] ? [(P.zones[0].r[0] + P.zones[0].r[2]) >> 1, (P.zones[0].r[1] + P.zones[0].r[3]) >> 1] : [vx, vy] };
@@ -57180,7 +57184,7 @@ const OVERWORLD = (() => {
     const E = [], byId = {};
     const add = o => { E.push(o); if (o.id) byId[o.id] = o; return o; };
     const spot = (tx, ty, extra) => Object.assign({ x: (tx + 0.5) * T, y: (ty + 0.95) * T, tx, ty }, extra);
-    const player = { kind: 'player', x: (ex + 0.5) * T, y: (ey - 0.4) * T, vx: 0, vy: 0, dir: 'n', frame: 0, anim: 0, path: null, act: null, swing: 0 };
+    const player = { kind: 'player', x: (ex + 0.5) * T, y: (ey - 0.4) * T, vx: 0, vy: 0, dir: 'n', heading: -Math.PI / 2, headTo: -Math.PI / 2, speed: 0, gait: 0, path: null, act: null, swing: 0 };
     add(player);
     add(spot(ex, ey + 1, { id: 'exit', kind: 'door', exit: true, key: DNG(ent.art), h: 100, name: 'Way out' }));
     const taken = new Set([idx(ex, ey), idx(ex, ey - 1)]);
@@ -57206,7 +57210,7 @@ const OVERWORLD = (() => {
     rebuildSolid(world);
     return world;
   }
-  function switchWorld(next) { w = next; MW = next.plan.size[0]; MH = next.plan.size[1]; chunks = null; pats = {}; parts = []; floats = []; hitFx = {}; tapMark = null; ptr = null; pendingPress = null; next.staticSorted = null; next.dlg = null; cam.x = next.player.x; cam.y = next.player.y - 20; cam.shake = 0; }
+  function switchWorld(next) { w = next; MW = next.plan.size[0]; MH = next.plan.size[1]; chunks = null; pats = {}; parts = []; floats = []; hitFx = {}; tapMark = null; ptr = null; next.staticSorted = null; next.dlg = null; cam.x = next.player.x; cam.y = next.player.y - 20; cam.shake = 0; }
   function enterInterior(world, s, ent) {
     world.fade = 0; world.fadeDir = 1; world.fadeMsg = ent.name;
     world.afterFade = () => { const inner = buildInterior(world, ent); world.fadeDir = 0; world.fade = 0; switchWorld(inner); inner.fade = 1; inner.fadeDir = -1; say(ent.ikind === 'cave' ? 'Dark in here. Follow the lanterns; mine through the seams.' : ent.ikind === 'wreck' ? 'Emergency lights only. Clear the debris and search the holds.' : 'Dust and old records. Mind the rubble.', '#cfd8ff', 3.5); };
@@ -57873,7 +57877,7 @@ const OVERWORLD = (() => {
     }
   }
   function drawPlayer(g, p) {
-    const cyc = PFRAMES[p.dir]; const key = p.walking ? cyc.walk[Math.floor(p.anim * WALK_FPS) % cyc.walk.length] : cyc.idle;
+    const cyc = PFRAMES[p.dir]; const key = p.walking ? cyc.walk[Math.floor(p.gait / STRIDE * cyc.walk.length) % cyc.walk.length] : cyc.idle;
     const im = art(key), h = HERO_H, wpx = im ? h * im.naturalWidth / im.naturalHeight : 40;
     drawShadow(g, p.x, p.y - 3, 18, 6, 0.9);
     g.save(); g.translate(p.x, p.y);
@@ -57912,8 +57916,8 @@ const OVERWORLD = (() => {
   const MM = { x: () => CONFIG.W - 108, y: 46, s: 96, sc: 2 };
   let mm = null;
   function mmTerrain() {
-    if (typeof document === 'undefined') return null;
     if (mm && mm.world === w && w.dayT - mm.t < (w.interior ? 0.4 : 2)) return mm.cv;
+    if (typeof document === 'undefined') return null;
     const cv = mm && mm.world === w ? mm.cv : document.createElement('canvas'); cv.width = MW; cv.height = MH;
     const c = cv.getContext('2d'), img = c.createImageData(MW, MH), d = img.data;
     const liq = { water: [79, 143, 214], lava: [224, 96, 42], coolant: [95, 208, 200] }[w.def.liquid] || [79, 143, 214];
@@ -57950,14 +57954,23 @@ const OVERWORLD = (() => {
       else if (e.kind === 'sign' && e.plot) dot(e.tx, e.ty, '#ffd98a', r1 * 0.8);
     }
     for (const n of w.npcs || []) { if (n.tx == null && n.x == null) continue; const tx = n.x / T, ty = n.y / T; if (aq && aq.npc === n) { const [x, y] = P(tx - 0.5, ty - 0.5); g.fillStyle = '#ffd24a'; g.font = 'bold ' + Math.round(sc * 5) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', x, y); g.textBaseline = 'alphabetic'; } else dot(tx - 0.5, ty - 0.5, '#ffb3c6', r1 * 0.8); }
-    const p = w.player, [px, py] = P(p.x / T - 0.5, p.y / T - 0.5);
-    g.fillStyle = '#101418'; g.beginPath(); g.arc(px, py, r1 * 1.5 + 1, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(px, py, r1 * 1.5, 0, Math.PI * 2); g.fill();
     if (big) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; g.strokeRect(ox + (cam.x / T - CONFIG.W / 2 / T / cam.z - x0) * sc, oy + (cam.y / T - CONFIG.H / 2 / T / cam.z - y0) * sc, CONFIG.W / T / cam.z * sc, CONFIG.H / T / cam.z * sc); }
+    // the player: an orange heading arrow, larger than and unlike every other mark, drawn last
+    const p = w.player, [px, py] = P(p.x / T - 0.5, p.y / T - 0.5), r = big ? 10 : 8;
+    g.save(); g.translate(big ? px : clamp(px, ox + r, ox + MM.s - r), big ? py : clamp(py, oy + r, oy + MM.s - r)); g.rotate(p.heading);
+    g.beginPath(); g.moveTo(r, 0); g.lineTo(-r * 0.75, -r * 0.7); g.lineTo(-r * 0.35, 0); g.lineTo(-r * 0.75, r * 0.7); g.closePath();
+    g.lineJoin = 'round'; g.strokeStyle = '#101418'; g.lineWidth = 5; g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = 2.5; g.stroke(); g.fillStyle = '#ff6a1a'; g.fill();
+    g.restore();
   }
   function drawMiniMap(g, s) {
     const cv = mmTerrain(); if (!cv) return;
-    const x = MM.x(), y = MM.y, S = MM.s, sc = w.interior ? 3 : MM.sc, p = w.player, x0 = p.x / T - S / sc / 2, y0 = p.y / T - S / sc / 2;
+    const x = MM.x(), y = MM.y, S = MM.s, sc = w.interior ? 3 : MM.sc, p = w.player, n = S / sc, m = g.getTransform();
+    // Window origin in tiles: centred on the player, stopped at the world edges (a map
+    // smaller than the window is centred), then landed on a whole device pixel — a
+    // fractional origin resamples the tiles differently every frame and shimmers.
+    const from = (c, size) => size <= n ? (size - n) / 2 : clamp(c / T - n / 2, 0, size - n);
+    const snap = (at, v0, k, o) => (at - (Math.round((at - v0 * sc) * k + o) - o) / k) / sc;
+    const x0 = snap(x, from(p.x, MW), m.a, m.e), y0 = snap(y, from(p.y, MH), m.d, m.f);
     ui.rects.push({ x, y, w: S, h: S, id: 'mmap' });
     g.save(); g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(x, y, S, S, 10); g.fill(); g.clip();
     g.imageSmoothingEnabled = false; g.globalAlpha = 0.9; g.drawImage(cv, 0, 0, MW, MH, x - x0 * sc, y - y0 * sc, MW * sc, MH * sc); g.globalAlpha = 1; g.imageSmoothingEnabled = true;
@@ -58115,7 +58128,7 @@ const OVERWORLD = (() => {
         if (r.id === 'seed') { w.seedSel = (w.seedSel + 1) % w.def.crops.length; sfx('ow_ui'); return true; }
         if (r.id === 'journal') { w.journal = w.journal ? null : { tab: 0 }; w.bigMap = false; sfx('ow_ui'); return true; }
         if (r.id === 'mmap') { w.bigMap = true; sfx('ow_ui'); return true; }
-        if (r.id === 'bigmap') { w.bigMap = false; const tx = Math.floor((sx - r.ox) / r.sc), ty = Math.floor((sy - r.oy) / r.sc); if (!w.interior && inMap(tx, ty)) { const a = actionFor(w, s, (tx + 0.5) * T, (ty + 0.5) * T); if (a) orderAction(w, s, a); } return true; }
+        if (r.id === 'bigmap') { w.bigMap = false; const tx = Math.floor((sx - r.ox) / r.sc), ty = Math.floor((sy - r.oy) / r.sc); if (!w.interior && inMap(tx, ty)) orderAction(w, s, { type: 'walk', x: (tx + 0.5) * T, y: (ty + 0.5) * T, goal: { tx, ty } }); return true; }
         if (r.id === 'bigclose') { w.bigMap = false; return true; }
         if (r.id === 'jtab') { w.journal.tab = r.i; sfx('ow_ui'); return true; }
         if (r.id === 'jclose') { w.journal = null; return true; }
@@ -58129,28 +58142,41 @@ const OVERWORLD = (() => {
   }
 
   // ── pointer: press comes via PLANET.tap (logical coords); drag/up are ours ─
+  // HUD, dialogs and maps react on the press. A press on the world only records where
+  // it landed; it acts when lifted (tap) or once the finger has rested HOLD seconds
+  // (so a pointerup iOS never delivers still acts), and never once it became a drag.
+  function press(sx, sy, s) {
+    ptr = null;
+    if (hitUI(s, sx, sy)) return;
+    if (w.dlg) { advanceDialog(w, s); return; }   // dialog open but no HUD geometry yet (first frame / headless)
+    if (w.journal || w.fade > 0.5) return;
+    const at = screenToWorld(sx, sy);
+    ptr = { pid: null, x: sx, y: sy, wx: at.x, wy: at.y, s, dx: 0, dy: 0, restX: 0, restY: 0, still: 0, moved: false, fired: false };
+  }
+  function drag(dx, dy) {   // finger offset from the press, logical px
+    if (!ptr) return;
+    const L = Math.hypot(dx, dy) || 1, m = Math.min(1, L / 40);
+    if (Math.hypot(dx - ptr.restX, dy - ptr.restY) > 4) { ptr.restX = dx; ptr.restY = dy; ptr.still = 0; }   // still travelling: a slow drag is not a hold
+    if (!ptr.moved && L > DRAG) { ptr.moved = true; w.player.path = null; w.player.act = null; }
+    if (ptr.moved) { ptr.dx = dx / L * m; ptr.dy = dy / L * m; }
+  }
+  function release() { const q = ptr; ptr = null; if (q && !q.moved && !q.fired) firePress(q); }
+  function firePress(q) {
+    q.fired = true;
+    if (!w.dlg && !w.journal && !w.bigMap && w.fade <= 0.5) orderAction(w, q.s, actionFor(w, q.s, q.wx, q.wy));
+  }
+  function tapAt(sx, sy, s) { press(sx, sy, s); release(); }
   function wireListeners() {
     if (listeners || typeof window === 'undefined') return; listeners = true;
     const scale = () => { const c = document.getElementById('game'); const r = c ? c.getBoundingClientRect() : null; return r && r.width ? CONFIG.W / r.width : 1; };
-    window.addEventListener('pointermove', e => {
-      if (!ptr || !w || ptr.pid !== e.pointerId) return;
-      const k = scale(); const dx = (e.clientX - ptr.cx) * k, dy = (e.clientY - ptr.cy) * k;
-      if (!ptr.moved && Math.hypot(dx, dy) > 14) { ptr.moved = true; w.player.path = null; w.player.act = null; }
-      if (ptr.moved) { const L = Math.hypot(dx, dy) || 1, m = Math.min(1, L / 40); ptr.dx = dx / L * m; ptr.dy = dy / L * m; }
-    }, { passive: true });
-    const up = e => { if (!ptr || ptr.pid !== e.pointerId) return; ptr = null; };
-    window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
-    window.addEventListener('pointerdown', e => { if (ptr && e.pointerId !== ptr.pid) { ptr = null; pendingPress = null; return; }   // second finger = pinch, never steer
-      if (w && GAME.state && GAME.state.onPlanet && ptr == null && pendingPress) { ptr = { pid: e.pointerId, cx: e.clientX, cy: e.clientY, x: pendingPress.x, y: pendingPress.y, dx: 0, dy: 0, moved: false }; pendingPress = null; } });   // bubble phase: runs AFTER the canvas handler that records the press
-  }
-  let pendingPress = null;
-  function tapAt(sx, sy, s) {
-    if (hitUI(s, sx, sy)) { pendingPress = null; return; }
-    if (w.dlg) { advanceDialog(w, s); pendingPress = null; return; }   // dialog open but no HUD geometry yet (first frame / headless)
-    if (w.journal) { pendingPress = null; return; }
-    if (w.fade > 0.5) return;
-    const wp = screenToWorld(sx, sy);
-    orderAction(w, s, actionFor(w, s, wp.x, wp.y));
+    window.addEventListener('pointermove', e => { if (ptr && w && ptr.pid === e.pointerId) { const k = scale(); drag((e.clientX - ptr.cx) * k, (e.clientY - ptr.cy) * k); } }, { passive: true });
+    window.addEventListener('pointerup', e => { if (ptr && w && ptr.pid === e.pointerId) release(); });
+    window.addEventListener('pointercancel', e => { if (ptr && ptr.pid === e.pointerId) ptr = null; });
+    window.addEventListener('pointerdown', e => {   // bubble phase: runs AFTER the canvas handler that calls press()
+      if (!ptr) return;
+      if (ptr.pid == null) { ptr.pid = e.pointerId; ptr.cx = e.clientX; ptr.cy = e.clientY; }
+      else if (ptr.pid !== e.pointerId) ptr = null;   // second finger = pinch, never steer
+    });
   }
 
   // ── tick ─────────────────────────────────────────────────────────────────
@@ -58163,6 +58189,7 @@ const OVERWORLD = (() => {
     if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * 1.6, 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) w.fadeDir = 0; }
     // inputs
     if (ptr && typeof GAME !== 'undefined' && GAME.uiPointerHeld && !GAME.uiPointerHeld()) ptr = null;   // the up never reached us
+    if (ptr && !ptr.moved && !ptr.fired && (ptr.still += dt) >= HOLD) firePress(ptr);
     // typewriter runs on the clock, not on draw frames (120 Hz phones were 2× faster)
     if (w.dlg && w.dlg.text) w.dlg.shown = Math.min(w.dlg.text.length, (w.dlg.shown || 0) + dt * 48);
     w.near = w.dlg ? null : nearest(w, s);
@@ -58198,7 +58225,7 @@ const OVERWORLD = (() => {
       }
       // Holding the press on a node keeps swinging; lifting the finger (or dragging,
       // or any new order) stops it. A plain tap is exactly one hit.
-      if (p.work && (!ptr || ptr.moved || p.path || p.act)) p.work = null;
+      if (p.work && (!ptr || !ptr.fired || ptr.moved || p.path || p.act)) p.work = null;
       else if (p.work) {
         const wk = p.work; wk.t -= dt;
         if (wk.t <= 0) { const e = wk.a.ent; if (isGone(w, e) || Math.hypot(e.x - p.x, e.y - p.y) > wk.a.range + 8) p.work = null; else { wk.t = WORK_GAP; faceToward(p, e.x, e.y); doAction(w, s, wk.a); } }
@@ -58212,22 +58239,32 @@ const OVERWORLD = (() => {
     if (!ax && !ay && Math.hypot(p.vx, p.vy) < 0.05) { p.vx = 0; p.vy = 0; }
     const L = Math.hypot(p.vx, p.vy);
     const spd = WALK * (sv.flags.fed === sv.day ? 1.2 : 1);
-    p.walking = L > 0.05;
-    if (p.walking) {
-      moveBody(w, p, p.vx * spd * dt, p.vy * spd * dt); p.anim += dt * Math.min(1, L);
+    const ox = p.x, oy = p.y;
+    if (L > 0.05) {
+      moveBody(w, p, p.vx * spd * dt, p.vy * spd * dt); p.headTo = Math.atan2(p.vy, p.vx);
       // Facing only flips once the other axis clearly dominates (no e/s thrash on diagonals).
       const hx = Math.abs(p.vx), hy = Math.abs(p.vy), horiz = p.dir === 'e' || p.dir === 'w';
       if (horiz ? hy > hx * 1.4 : hx > hy * 1.4) p.dir = hx > hy ? (p.vx > 0 ? 'e' : 'w') : (p.vy > 0 ? 's' : 'n');
       else if (horiz && hx > 0.05 && (p.vx > 0) !== (p.dir === 'e')) p.dir = p.vx > 0 ? 'e' : 'w';
       else if (!horiz && hy > 0.05 && (p.vy > 0) !== (p.dir === 's')) p.dir = p.vy > 0 ? 's' : 'n';
-      p.stepT = (p.stepT || 0) + dt;
-      if (p.stepT > 0.26) {   // footstep: dust puff + sound keyed to the ground
-        p.stepT = 0; const gt = w.ground[idx(Math.floor(p.x / T), Math.floor(p.y / T))];
+    }
+    // The walk runs on ground really covered: a wall stops the legs, and every walk
+    // starts on frame 1. `heading` (radians, unwrapped, 0 = east, + = south) and
+    // `speed` (px/s, ~50 ms smoothing) are the rig's inputs; `dir` only picks a sprite.
+    const moved = Math.hypot(p.x - ox, p.y - oy);
+    if (dt > 0) p.speed += (moved / dt - p.speed) * Math.min(1, dt * 20);
+    p.heading += Math.atan2(Math.sin(p.headTo - p.heading), Math.cos(p.headTo - p.heading)) * Math.min(1, dt * 16);
+    p.walking = p.speed > 8;
+    if (!p.walking) { p.gait = 0; if (!moved) p.speed = 0; }
+    else {
+      const foot = Math.floor(p.gait / STRIDE * 2); p.gait += moved;
+      if (Math.floor(p.gait / STRIDE * 2) !== foot) {   // footfall: dust puff + sound keyed to the ground
+        const gt = w.ground[idx(Math.floor(p.x / T), Math.floor(p.y / T))];
         const dusty = GFAM[gt] === 1 || GFAM[gt] === 3;
         parts.push({ x: p.x + (Math.random() - 0.5) * 10, y: p.y - 2, vx: -p.vx * 12, vy: -8, life: 0.45, col: dusty ? 'rgba(190,160,120,0.55)' : 'rgba(120,180,90,0.45)', smoke: true, r0: 2 });
         sfx(dusty ? 'ow_step_dirt' : 'ow_step_grass');
       }
-    } else p.stepT = 0.2;
+    }
     if (p.swing > 0) p.swing -= dt;
     if (p.punch > 0) p.punch -= dt;
     // camera look-ahead + decaying hit shake
@@ -58266,7 +58303,7 @@ const OVERWORLD = (() => {
     if (night && wx === 'clear' && D.ambientNight && _amb.cricket <= 0) { _amb.cricket = 2.5 + Math.random() * 5; sfx(D.ambientNight); }
     if (_amb.wind <= 0) { _amb.wind = 5 + Math.random() * 7; sfx('ow_wind'); }
   }
-  function faceToward(p, x, y) { const dx = x - p.x, dy = y - p.y; p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : (dy > 0 ? 's' : 'n'); }
+  function faceToward(p, x, y) { const dx = x - p.x, dy = y - p.y; p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : (dy > 0 ? 's' : 'n'); p.headTo = Math.atan2(dy, dx); }
   function tickNPC(n, dt) {
     const p = w.player, near = Math.hypot(p.x - n.x, p.y - n.y) < T * 2.2;
     n.mood = (n.mood || 0) - dt;
@@ -58320,7 +58357,7 @@ const OVERWORLD = (() => {
     // cancelled every tap. Landing starts from a clean stick.
     if (typeof input !== 'undefined') { input.ax = input.ay = 0; input.dock = input.closeMenu = input.mapToggle = input.landEdge = false; }
     s.tapFlyDest = null;
-    chunks = null; pats = {}; parts = []; floats = []; specks = []; rain = null; hitFx = {}; tapMark = null; ptr = null; pendingPress = null; ui = null; cam.shake = 0; w.staticSorted = null;
+    chunks = null; pats = {}; parts = []; floats = []; specks = []; rain = null; hitFx = {}; tapMark = null; ptr = null; ui = null; cam.shake = 0; w.staticSorted = null;
     w.card = { text: D.name, sub: sv.weather !== 'clear' ? D.weather.sub : 'Day ' + sv.day, t: 3.2 };
     cam.z = zoomTgt = 1; cam.x = w.player.x; cam.y = w.player.y - 20;
     w.fade = 1; w.fadeDir = -1; w.fadeMsg = D.name + ' Surface';
@@ -58333,9 +58370,8 @@ const OVERWORLD = (() => {
     _buildInterior: (world, ent) => buildInterior(world, ent),   // harness only
     active: (s) => !!(w && s && s.onPlanet && OW_WORLDS[normKey(s.currentPlanetName)]),
     land, tick, draw,
-    // Press → act immediately (iOS-first: never depend on pointerup delivery).
-    // The window pointerdown listener then arms the drag-joystick for this pointer.
-    tap(sx, sy, s) { pendingPress = { x: sx, y: sy }; tapAt(sx, sy, s); return true; },
+    // tap = the press (PLANET.tap's name for it); the window listeners feed drag/release.
+    tap(sx, sy, s) { press(sx, sy, s); return true; }, drag, release,
     launch(s) { if (w) { w.launching = true; w.fadeDir = 1; w.fadeMsg = 'Launching…'; } },
     _world: () => w, _cam: () => cam, _tapAt: tapAt, _findPath: findPath, _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
 
@@ -58411,6 +58447,44 @@ const OVERWORLD = (() => {
         land(s2, 'mira'); ck(w.sv.day === sv.day && w.ground[idx(19 + OX, 33 + OY)] === G.SOIL && w.sv.quests.q_carrots === 2, 'save diff re-applied on land');
         // launch
         w.launching = true; w.fadeDir = 1; w.fade = 0.99; tick(0.1, s2); ck(!s2.onPlanet, 'launch leaves planet');
+        // movement, press gestures and maps, driven like a finger: tap / drag / release / tick
+        {
+          const s9 = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {} }; land(s9, 'mira'); w.fade = 0; w.fadeDir = 0; w.npcs = [];
+          const p = w.player, W = CONFIG.W, H = CONFIG.H, run = t => { for (let k = 0; k < t * 60; k++) tick(1 / 60, s9); };
+          const put = (x, y) => { Object.assign(p, { x, y, vx: 0, vy: 0, path: null, act: null, work: null }); cam.x = x; cam.y = y - 20; run(0.3); };
+          const pressAt = (x, y) => OVERWORLD.tap(W / 2 + (x - cam.x) * cam.z, H / 2 + (y - cam.y) * cam.z, s9);
+          const fx = w.farm[0] + 5, fy = w.farm[1] + 5, plot = [idx(fx, fy), idx(fx + 1, fy)], at = (tx, ty) => [(tx + 0.5) * T, (ty + 0.5) * T], soil = i => w.ground[i] === G.SOIL, beds = w.sv.tilled.length;
+          put(...at(fx, fy)); pressAt(...at(fx, fy)); run(0.15); ck(!soil(plot[0]) && !p.path && !p.act, 'a press alone orders nothing');
+          const x0 = p.x; OVERWORLD.drag(40, 0); run(0.4); OVERWORLD.release(); run(0.5); ck(w.sv.tilled.length === beds && p.x > x0 + 20, 'a drag off a farm tile steers and never tills');
+          put(...at(fx, fy)); pressAt(...at(fx, fy)); for (let k = 1; k <= 24; k++) { OVERWORLD.drag(k * 1.5, 0); run(0.05); } OVERWORLD.release(); run(0.5); ck(w.sv.tilled.length === beds, 'a slow drag is not a hold');
+          put(...at(fx, fy)); pressAt(...at(fx, fy)); OVERWORLD.release(); run(0.3); ck(soil(plot[0]), 'a tap still tills');
+          put(...at(fx + 1, fy)); pressAt(...at(fx + 1, fy)); run(0.6); ck(soil(plot[1]), 'a resting press acts without a pointerup'); OVERWORLD.release();
+          const free = (x, y) => walkable(w, x, y), tree = w.E.find(e => e.node === 'tree' && [1, 2].every(k => [-1, 0, 1].every(j => free(e.tx + j, e.ty + k))) && pickEntity(w, e.x, e.y - 25) === e), hits = () => isGone(w, tree) ? 0 : w.sv.hits && w.sv.hits[tree.id] != null ? w.sv.hits[tree.id] : 3;
+          const byTree = () => { put(tree.x, (tree.ty + 1.6) * T); pressAt(tree.x, tree.y - 25); };
+          byTree(); OVERWORLD.drag(0, 40); run(0.3); OVERWORLD.release(); run(0.5); ck(hits() === 3, 'a drag off a tree never chops');
+          byTree(); OVERWORLD.release(); run(1.5); ck(hits() === 2, 'a tap is one hit');
+          byTree(); run(1.5); ck(hits() === 0, 'holding on a node keeps swinging'); OVERWORLD.release();
+          // legs follow the ground: blocked = idle, a walk starts on frame 1, footfalls every half stride
+          const steer = (dx, dy) => { OVERWORLD.tap(W / 2, H / 2, s9); OVERWORLD.drag(dx, dy); }, fh = w.byId.farmhouse;
+          put(fh.x, (fh.ty + 1.6) * T); steer(0, -40); run(1); const wy = p.y; run(0.5); ck(p.y === wy && !p.walking && p.speed === 0 && p.gait === 0, 'pushing a wall stands idle'); ck(Math.abs(p.heading + Math.PI / 2) < 0.01, 'heading faces the push'); OVERWORLD.release();
+          let lane = null; for (let y = MH >> 1; y < MH - 12 && !lane; y++) for (let x = 14; x < MW - 30 && !lane; x++) { let k = 0; while (k < 12 && free(x + k, y) && free(x + k, y - 1)) k++; if (k === 12) lane = at(x, y); }
+          let falls = 0; const play = typeof AUDIO !== 'undefined' && AUDIO.play; if (play) AUDIO.play = n => { if (/^ow_step/.test(n)) falls++; };
+          put(...lane); steer(40, 0); let first = null; while (first == null) { tick(1 / 60, s9); if (p.walking) first = p.gait; } const g0 = p.gait, d0x = p.x; run(1.5);
+          if (play) AUDIO.play = play;
+          ck(first < STRIDE / 8, 'a walk starts on its first frame'); ck(Math.abs((p.gait - g0) - (p.x - d0x)) < 0.01 && p.x > d0x + 150, 'the cycle advances by distance moved'); ck(!play || falls === Math.floor(p.gait / STRIDE * 2), 'one footfall per half stride'); ck(Math.abs(p.speed - WALK) < 1 && Math.abs(Math.sin(p.heading)) < 0.01, 'speed and heading are live');
+          OVERWORLD.drag(30, 30); run(0.6); ck(Math.abs(Math.sin(p.heading) - Math.SQRT1_2) < 0.01, 'heading takes any angle'); OVERWORLD.release(); run(0.6); ck(!p.walking && p.gait === 0, 'letting go stands idle');
+          // maps, drawn into a recording context at a fractional phone scale
+          let calls = []; const K = 2.2051, rec = new Proxy({}, { get: (o, k) => k in o ? o[k] : k === 'getTransform' ? () => ({ a: K, d: K, e: 0, f: 0 }) : k === 'measureText' ? () => ({ width: 10 }) : (...a) => { calls.push([k, ...a]); } });
+          const hud = () => { calls = []; mm = { world: w, cv: 'terrain', t: w.dayT }; drawHUD(rec, s9); const c = calls.find(q => q[0] === 'drawImage' && q[1] === 'terrain'); return { x: c[6], y: c[7], w: c[8], h: c[9], turn: calls.filter(q => q[0] === 'rotate').pop()[1] }; };
+          const inside = m => m.x <= MM.x() + 0.5 && m.y <= MM.y + 0.5 && m.x + m.w >= MM.x() + MM.s - 0.5 && m.y + m.h >= MM.y + MM.s - 0.5;
+          for (const [x, y] of [[T, T], [MW * T - T, MH * T - T], [T, MH * T - T], [MW * T - T, T]]) { p.x = x; p.y = y; ck(inside(hud()), 'minimap window stops at the world edge'); }
+          for (let k = 0; k < 9; k++) { p.x = MW / 2 * T + k * 2.5; const m = hud(), px = m.x * K; ck(Math.abs(px - Math.round(px)) < 1e-6, 'minimap terrain sits on whole device pixels'); }
+          p.heading = 0.7; ck(hud().turn === 0.7, 'minimap arrow shows the heading');
+          const mapTap = (tx, ty) => { w.bigMap = true; ck(hud().turn === p.heading, 'big map arrow shows the heading'); const r = ui.rects.find(q => q.id === 'bigmap'); OVERWORLD.tap(r.ox + (tx + 0.5) * r.sc, r.oy + (ty + 0.5) * r.sc, s9); OVERWORLD.release(); ui = null; };
+          const n0 = w.sv.tilled.length; put(...at(fx, fy + 3)); mapTap(fx + 2, fy); ck(!w.bigMap && p.path && !p.act, 'big-map tap orders a walk'); run(2); ck(w.sv.tilled.length === n0 && Math.hypot(p.x - (fx + 2.5) * T, p.y - (fy + 0.5) * T) < 12, 'big-map tap arrives without tilling');
+          const t2 = w.E.find(e => e.node === 'tree' && !isGone(w, e) && free(e.tx, e.ty + 1)); put(t2.x, (t2.ty + 1.6) * T); mapTap(t2.tx, t2.ty); run(1); ck(!(w.sv.hits && w.sv.hits[t2.id]) && !isGone(w, t2), 'big-map tap on a tree does not chop');
+          ptr = null; mm = null; ui = null;
+        }
         // every registered world builds on the shared gameplay
         for (const wk of Object.keys(WORLD_DEFS)) {
           const s3 = { onPlanet: false, credits: 50, seedBag: { carrot: 1 }, planetCargo: {} };
