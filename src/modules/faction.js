@@ -942,21 +942,19 @@
 
   // Pick player or escort drone. Tank drones pull more heat; closer = higher score.
   function pickCombatTarget(alien, player) {
-    var best = { kind: "player", x: player.x || 0, y: player.y || 0, ref: player, drone: null };
-    var bestS = 1 / Math.max(80, dist(alien, best));
-    var fleet = player && player.fleet;
-    if (!fleet || !fleet.length) return best;
-    for (var i = 0; i < fleet.length; i++) {
+    var ax = alien.x || 0, ay = alien.y || 0, dx = ax - (player.x || 0), dy = ay - (player.y || 0);
+    var drone = null, bestS = 1 / Math.max(80, Math.sqrt(dx * dx + dy * dy));
+    var fleet = player.fleet;
+    for (var i = 0; fleet && i < fleet.length; i++) {
       var d = fleet[i];
       if (!d || (d.hp != null && d.hp <= 0)) continue;
       var threat = d.cls === "tank" ? 2.6 : 1.35;
-      var s = threat / Math.max(60, dist(alien, d));
-      if (s > bestS) {
-        bestS = s;
-        best = { kind: "drone", x: d.x, y: d.y, ref: d, drone: d };
-      }
+      dx = ax - (d.x || 0); dy = ay - (d.y || 0);
+      var s = threat / Math.max(60, Math.sqrt(dx * dx + dy * dy));
+      if (s > bestS) { bestS = s; drone = d; }
     }
-    return best;
+    return drone ? { kind: "drone", x: drone.x, y: drone.y, ref: drone, drone: drone }
+      : { kind: "player", x: player.x || 0, y: player.y || 0, ref: player, drone: null };
   }
 
   function hitDrone(drone, amount) {

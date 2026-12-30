@@ -132,8 +132,7 @@ Object.assign(GAME, {
     return !!(r && sc.has(r.id));
   },
 
-  // A small Uint8Array over just the cells on screen — built fresh each frame,
-  // so there is no cache to go stale and no full-disc walk.
+  // A small Uint8Array over just the cells on screen: no full-disc walk.
   _fogWin(minTx, maxTx, minTy, maxTy) {
     const s = this.state;
     if (!s.exploredTiles) return null;
@@ -156,11 +155,11 @@ Object.assign(GAME, {
   },
 
   // ---- frontier ink --------------------------------------------------------
-  // Walk one canonical edge, writing screen-space points into `out`. Detail
+  // Walk one canonical edge, writing world points into `out`. Detail
   // varies by STRIDE over a fixed 24 slots, so zooming refines the same curve
   // instead of morphing it. The sin(πt) envelope pins the wobble to zero at both
   // endpoints, so consecutive edges meet exactly at the shared jittered vertex.
-  _fogEdgePts(ex, ey, axis, cell, stride, project, out, n) {
+  _fogEdgePts(ex, ey, axis, cell, stride, out, n) {
     const F = FOG_INK, NS = F.NSEG;
     const v0x = ex, v0y = ey, v1x = ex + (axis ? 0 : 1), v1y = ey + (axis ? 1 : 0);
     const p0x = v0x * cell + F.vjx(v0x, v0y, cell), p0y = v0y * cell + F.vjy(v0x, v0y, cell);
@@ -170,37 +169,47 @@ Object.assign(GAME, {
     for (let i = 0; i <= NS; i += stride) {
       const t = i / NS;
       const w = (F.hash3(ex, ey, axis * 64 + i + 101) * 2 - 1) * F.PJIT * cell * Math.sin(Math.PI * t);
-      const p = project(p0x + dx * t + nx * w, p0y + dy * t + ny * w);
-      out[n++] = p.x; out[n++] = p.y;
+      out[n++] = p0x + dx * t + nx * w; out[n++] = p0y + dy * t + ny * w;
     }
     if ((NS % stride) !== 0) {   // always land on the shared endpoint
-      const p = project(p1x, p1y); out[n++] = p.x; out[n++] = p.y;
+      out[n++] = p1x; out[n++] = p1y;
     }
     out[n++] = NaN; out[n++] = NaN;   // pen-up marker between edges
     return n;
   },
-  // Trace one cell as a closed jittered quad, appended as a SUBPATH. Because
+  // One cell as a closed jittered quad, written into `out` like an edge. Because
   // the corner offsets come from the shared lattice vertices, neighbouring
   // cells' quads meet exactly — so filling every cell of a group in ONE path
   // unions them (nonzero winding cancels the interior edges, no seams) and
   // only the group's OUTER boundary comes out torn. This is what makes the
   // paper itself ragged; an ink line traced over square fills never would.
-  _fogTileSubpath(g, tx, ty, cell, stride, project, scratch) {
-    const seg = (ex, ey, axis, rev, first) => {
-      const n = this._fogEdgePts(ex, ey, axis, cell, stride, project, scratch, 0) - 2;   // drop the NaN marker
-      if (rev) { for (let i = n - 2; i >= 0; i -= 2) (first && i === n - 2 ? g.moveTo : g.lineTo).call(g, scratch[i], scratch[i + 1]); }
-      else { for (let i = 0; i < n; i += 2) (first && i === 0 ? g.moveTo : g.lineTo).call(g, scratch[i], scratch[i + 1]); }
-    };
-    seg(tx, ty, 0, false, true);        // top,    left → right
-    seg(tx + 1, ty, 1, false, false);   // right,  top → bottom
-    seg(tx, ty + 1, 0, true, false);    // bottom, right → left
-    seg(tx, ty, 1, true, false);        // left,   bottom → top
-    g.closePath();
+  _fogTilePts(tx, ty, cell, stride, out, n) {
+    n = this._fogEdgePts(tx, ty, 0, cell, stride, out, n) - 2;           // top,    left → right; without its pen-up
+    n = this._fogEdgePts(tx + 1, ty, 1, cell, stride, out, n) - 2;       // right,  top → bottom
+    let a = n; n = this._fogEdgePts(tx, ty + 1, 0, cell, stride, out, n) - 2; this._fogTurn(out, a, n);   // bottom, right → left
+    a = n; n = this._fogEdgePts(tx, ty, 1, cell, stride, out, n); this._fogTurn(out, a, n - 2);           // left,   bottom → top
+    return n;
+  },
+  _fogTurn(out, a, b) {   // the points from a to b, the other way round
+    for (b -= 2; a < b; a += 2, b -= 2) {
+      const x = out[a], y = out[a + 1]; out[a] = out[b]; out[a + 1] = out[b + 1]; out[b] = x; out[b + 1] = y;
+    }
+  },
+  // Points in `buf` one cell takes at most: four edges and a pen-up.
+  _fogTileRoom(stride) { return 8 * (Math.ceil(FOG_INK.NSEG / stride) + 2) + 2; },
+  // Add the quads of a buffer to the path. `at` takes world points to the canvas: x * kx + ax, y * ky + ay.
+  _fogTilePath(g, buf, np, at) {
+    let pen = false;
+    for (let i = 0; i < np; i += 2) {
+      if (buf[i] !== buf[i]) { g.closePath(); pen = false; continue; }
+      const x = buf[i] * at.kx + at.ax, y = buf[i + 1] * at.ky + at.ay;
+      if (pen) g.lineTo(x, y); else { g.moveTo(x, y); pen = true; }
+    }
   },
 
   // Replay a point buffer as ONE path — two stroke() calls total for the whole
   // frontier, however many edges it holds.
-  _fogEdgeStroke(g, buf, np, w, style) {
+  _fogEdgeStroke(g, buf, np, at, w, style) {
     if (np < 6) return;
     g.strokeStyle = style; g.lineWidth = w;
     g.lineJoin = "round"; g.lineCap = "round";
@@ -208,7 +217,8 @@ Object.assign(GAME, {
     let pen = false;
     for (let i = 0; i < np; i += 2) {
       if (buf[i] !== buf[i]) { pen = false; continue; }        // NaN → pen up
-      if (!pen) { g.moveTo(buf[i], buf[i + 1]); pen = true; } else g.lineTo(buf[i], buf[i + 1]);
+      const x = buf[i] * at.kx + at.ax, y = buf[i + 1] * at.ky + at.ay;
+      if (!pen) { g.moveTo(x, y); pen = true; } else g.lineTo(x, y);
     }
     g.stroke();
     g.lineWidth = 1;
@@ -217,11 +227,38 @@ Object.assign(GAME, {
     if (!this._fogPts || this._fogPts.length < need) this._fogPts = new Float64Array(Math.max(4096, need * 2));
     return this._fogPts;
   },
-  // separate from _fogBuf: _fogTileSubpath borrows one while the ink pass owns the other
-  _fogScratch() {
-    if (!this._fogScr) this._fogScr = new Float64Array(4 * (FOG_INK.NSEG + 8));
-    return this._fogScr;
+
+  // What the overlay draws, in world points: the paper of both tiers and the ink between known and unknown. Made anew
+  // only when the cells on screen, what is known of them or the detail change; a frame in between only moves it.
+  _fogShape(minTx, maxTx, minTy, maxTy, stride, torn) {
+    const s = this.state, sc = s.scannedRegions, sn = sc ? sc.size : 0, t = CONFIG.FOG_TILE, c = this._fogSeen || (this._fogSeen = { win: null, paper: [new Float64Array(0), new Float64Array(0)], np: [0, 0], ink: new Float64Array(0), ni: 0 });
+    if (c.win && c.x0 === minTx && c.x1 === maxTx && c.y0 === minTy && c.y1 === maxTy && c.stride === stride && c.torn === torn
+        && c.tiles === s.exploredTiles && c.n === s.exploredTiles.size && c.scan === sc && c.sn === sn) return c;
+    const win = c.win = this._fogWin(minTx, maxTx, minTy, maxTy); if (!win) return null;
+    c.x0 = minTx; c.x1 = maxTx; c.y0 = minTy; c.y1 = maxTy; c.stride = stride; c.torn = torn; c.tiles = s.exploredTiles; c.n = s.exploredTiles.size; c.scan = sc; c.sn = sn;
+    const room = this._fogTileRoom(stride) * win.w * win.h; if (c.ink.length < room) c.ink = new Float64Array(room * 2);
+    for (const tier of [this.FOG_UNKNOWN, this.FOG_SCANNED]) {
+      let n = 0;
+      for (let ty = minTy; ty <= maxTy; ty++) for (let tx = minTx; tx <= maxTx; tx++) {
+        if (this._fogStateAt(win, tx, ty) !== tier) continue;
+        if (!n && c.paper[tier].length < room) c.paper[tier] = new Float64Array(room * 2);
+        if (torn) n = this._fogTilePts(tx, ty, t, stride, c.paper[tier], n);
+        else { c.paper[tier][n++] = tx * t; c.paper[tier][n++] = ty * t; }   // a plain cell: its corner
+      }
+      c.np[tier] = n;
+    }
+    // Only unknown cells emit ink, and only on sides facing known space, so no edge is ever inked twice.
+    let n = 0; const unknown = (tx, ty) => this._fogStateAt(win, tx, ty) === this.FOG_UNKNOWN;
+    for (let ty = minTy; ty <= maxTy; ty++) for (let tx = minTx; tx <= maxTx; tx++) {
+      if (!unknown(tx, ty)) continue;
+      if (!unknown(tx, ty - 1)) n = this._fogEdgePts(tx, ty, 0, t, stride, c.ink, n);
+      if (!unknown(tx, ty + 1)) n = this._fogEdgePts(tx, ty + 1, 0, t, stride, c.ink, n);
+      if (!unknown(tx - 1, ty)) n = this._fogEdgePts(tx, ty, 1, t, stride, c.ink, n);
+      if (!unknown(tx + 1, ty)) n = this._fogEdgePts(tx + 1, ty, 1, t, stride, c.ink, n);
+    }
+    c.ni = n; return c;
   },
+  FOG_AT: { kx: 1, ax: 0, ky: 1, ay: 0 },   // where the overlay lies in this frame
 
   // ---- surface A: in-world overlay -----------------------------------------
   // Bounded by the viewport, so the cell count is a few hundred at zoomMin. The
@@ -237,10 +274,15 @@ Object.assign(GAME, {
     const halfW = CONFIG.W / 2 / z, halfH = CONFIG.H / 2 / z / P;
     const minTx = Math.floor((s.cam.x - halfW) / t) - 1, maxTx = Math.ceil((s.cam.x + halfW) / t) + 1;
     const minTy = Math.floor((s.cam.y - halfH) / t) - 1, maxTy = Math.ceil((s.cam.y + halfH) / t) + 1;
-    const gr = this._fogWin(minTx, maxTx, minTy, maxTy);
-    if (!gr) { this._fogFlatFallback(g, z); return; }
-    const cx = CONFIG.W / 2 - s.cam.x * z, cy = CONFIG.H / 2 - s.cam.y * z * P;   // inlined S()
-    const sx = wx => wx * z + cx, sy = wy => wy * z * P + cy;
+    const edgeLen = t * z;
+    const stride = edgeLen < 120 ? 8 : edgeLen < 340 ? 4 : edgeLen < 900 ? 2 : 1;
+    // below ~34px a cell's ±11% tear is under half a pixel — invisible, and
+    // hundreds of jittered quads a frame for nothing
+    const torn = edgeLen >= 34;
+    const shape = this._fogShape(minTx, maxTx, minTy, maxTy, stride, torn);
+    if (!shape) { this._fogFlatFallback(g, z); return; }
+    const at = this.FOG_AT, cx = CONFIG.W / 2 - s.cam.x * z, cy = CONFIG.H / 2 - s.cam.y * z * P;   // inlined S()
+    at.kx = z; at.ky = z * P;
 
     // Paper, as one torn-edged polygon per knowledge tier. The pattern is
     // world-locked in TRANSLATION but fixed in SCALE: no crawl when you pan, no
@@ -249,26 +291,15 @@ Object.assign(GAME, {
     // hatch to 39.4° and read as a rendering bug.
     const Q = F.PATCH;
     const ox = -((((s.cam.x * z) % Q) + Q) % Q), oy = -((((s.cam.y * z * P) % Q) + Q) % Q);
-    const proj = (wx, wy) => ({ x: sx(wx) - ox, y: sy(wy) - oy });
-    const edgeLen = t * z;
-    const stride = edgeLen < 120 ? 8 : edgeLen < 340 ? 4 : edgeLen < 900 ? 2 : 1;
-    // below ~34px a cell's ±11% tear is under half a pixel — invisible, and
-    // hundreds of jittered quads a frame for nothing
-    const torn = edgeLen >= 34;
-    const scratch = this._fogScratch();
+    at.ax = cx - ox; at.ay = cy - oy;
     g.save();
     g.translate(ox, oy);
-    for (const tier of [this.FOG_UNKNOWN, this.FOG_SCANNED]) {
-      let any = false;
+    for (let tier = this.FOG_UNKNOWN; tier <= this.FOG_SCANNED; tier++) {
+      const buf = shape.paper[tier], n = shape.np[tier];
+      if (!n) continue;
       g.beginPath();
-      for (let ty = minTy; ty <= maxTy; ty++) for (let tx = minTx; tx <= maxTx; tx++) {
-        if (this._fogStateAt(gr, tx, ty) !== tier) continue;
-        if (torn) this._fogTileSubpath(g, tx, ty, t, stride, proj, scratch);
-        else { const p0 = proj(tx * t, ty * t), p1 = proj((tx + 1) * t, (ty + 1) * t);
-               g.rect(p0.x, p0.y, p1.x - p0.x + 0.5, p1.y - p0.y + 0.5); }
-        any = true;
-      }
-      if (!any) continue;
+      if (torn) this._fogTilePath(g, buf, n, at);
+      else for (let i = 0; i < n; i += 2) g.rect(buf[i] * at.kx + at.ax, buf[i + 1] * at.ky + at.ay, t * at.kx + 0.5, t * at.ky + 0.5);
       const scanned = tier === this.FOG_SCANNED;
       g.globalAlpha = scanned ? 0.38 : F.paperA;
       g.fillStyle = scanned ? F.scanFill : F.paperSolid;
@@ -293,27 +324,17 @@ Object.assign(GAME, {
         for (let i = 0; i < 7; i++) {
           const wx = r.cx - cell / 2 + FOG_INK.hash3(r.col, r.row, 40 + 2 * i) * cell;
           const wy = r.cy - cell / 2 + FOG_INK.hash3(r.col, r.row, 41 + 2 * i) * cell;
-          if (this._fogStateAt(gr, Math.floor(wx / t), Math.floor(wy / t)) !== this.FOG_SCANNED) continue;
-          g.beginPath(); g.arc(sx(wx), sy(wy), tickR, 0, TAU); g.fill();
+          if (this._fogStateAt(shape.win, Math.floor(wx / t), Math.floor(wy / t)) !== this.FOG_SCANNED) continue;
+          g.beginPath(); g.arc(wx * at.kx + cx, wy * at.ky + cy, tickR, 0, TAU); g.fill();
         }
       }
     }
 
-    // Frontier ink along the torn edge. Only unknown cells emit, and only on
-    // sides facing known space, so no edge is ever inked twice.
-    const inkProj = (wx, wy) => ({ x: sx(wx), y: sy(wy) });
-    const buf = this._fogBuf((maxTx - minTx + 3) * (maxTy - minTy + 3) * 4 * (F.NSEG + 4) * 2);
-    let n = 0;
-    for (let ty = minTy; ty <= maxTy; ty++) for (let tx = minTx; tx <= maxTx; tx++) {
-      if (this._fogStateAt(gr, tx, ty) !== this.FOG_UNKNOWN) continue;
-      if (this._fogStateAt(gr, tx, ty - 1) !== this.FOG_UNKNOWN) n = this._fogEdgePts(tx, ty, 0, t, stride, inkProj, buf, n);
-      if (this._fogStateAt(gr, tx, ty + 1) !== this.FOG_UNKNOWN) n = this._fogEdgePts(tx, ty + 1, 0, t, stride, inkProj, buf, n);
-      if (this._fogStateAt(gr, tx - 1, ty) !== this.FOG_UNKNOWN) n = this._fogEdgePts(tx, ty, 1, t, stride, inkProj, buf, n);
-      if (this._fogStateAt(gr, tx + 1, ty) !== this.FOG_UNKNOWN) n = this._fogEdgePts(tx + 1, ty, 1, t, stride, inkProj, buf, n);
-    }
+    // Frontier ink along the torn edge.
+    at.ax = cx; at.ay = cy;
     const w = Math.max(1.1, Math.min(2.4, 1.6 * Math.pow(z, 0.35)));
-    this._fogEdgeStroke(g, buf, n, w * 2.1, F.edgeBleed);
-    this._fogEdgeStroke(g, buf, n, w, F.edgeInk);
+    this._fogEdgeStroke(g, shape.ink, shape.ni, at, w * 2.1, F.edgeBleed);
+    this._fogEdgeStroke(g, shape.ink, shape.ni, at, w, F.edgeInk);
   },
 
   // The pre-ink flat wash, kept verbatim as the fallback whenever the paper
@@ -403,8 +424,7 @@ Object.assign(GAME, {
     // few thousand you actually flew through. Punched as ONE path so nonzero
     // winding unions the tiles (no seams) and only the corridor's outer boundary
     // comes out torn.
-    const bProj = (wx, wy) => ({ x: bx(wx), y: by(wy) });
-    const bScratch = this._fogScratch();
+    const at = { kx: K, ax: R2 * K, ky: K, ay: R2 * K }, quad = this._fogBuf(this._fogTileRoom(4));
     const kv = this._fogKV || (this._fogKV = [0, 0]);
     // above this many tiles the per-tile tear is invisible on a 1024px bake
     // anyway, so plain rects buy back the time
@@ -414,7 +434,7 @@ Object.assign(GAME, {
     for (const key of tiles) {
       if (!this._fogKey(key, kv)) continue;
       const tx = kv[0], ty = kv[1];
-      if (tornPunch) this._fogTileSubpath(b, tx, ty, t, 4, bProj, bScratch);
+      if (tornPunch) this._fogTilePath(b, quad, this._fogTilePts(tx, ty, t, 4, quad, 0), at);
       else b.rect(bx(tx * t), by(ty * t), t * K + 0.5, t * K + 0.5);
       punched = true;
     }
@@ -503,12 +523,11 @@ Object.assign(GAME, {
     const eds = this._fogInkEdges();
     const c = this._fogInkC;
     if (c && c.eds === eds && c.stride === stride) return c;
-    const world = (wx, wy) => ({ x: wx, y: wy });          // identity: stay in world space
     const per = Math.ceil(FOG_INK.NSEG / stride) + 3;
     const buf = new Float64Array(Math.max(4096, (eds.ne / 3) * per * 2 + 16));
     let n = 0;
     for (let i = 0; i < eds.ne; i += 3)
-      n = this._fogEdgePts(eds.e[i], eds.e[i + 1], eds.e[i + 2], t, stride, world, buf, n);
+      n = this._fogEdgePts(eds.e[i], eds.e[i + 1], eds.e[i + 2], t, stride, buf, n);
     this._fogInkC = { pts: buf, np: n, eds, stride };
     return this._fogInkC;
   },
@@ -522,12 +541,12 @@ Object.assign(GAME, {
     // inline mapPoint — an allocated {x,y} per point would be the new bottleneck
     const geo = this._mapGeom();
     const kx = geo.scale / geo.worldR;
-    const ax = geo.cx - geo.focusX * kx, ay = geo.cy - geo.focusY * kx;
+    const ax = geo.cx - geo.focusX * kx, ay = geo.cy - geo.focusY * kx, at = { kx, ax, ky: kx, ay };
     const pad = t * 2;
     const vx0 = (0 - ax) / kx - pad, vx1 = (CONFIG.W - ax) / kx + pad;
     const vy0 = (0 - ay) / kx - pad, vy1 = (CONFIG.H - ay) / kx + pad;
     const src = cache.pts, out = this._fogBuf(cache.np);
-    // transform run by run, dropping whole runs that fall off screen — at high
+    // run by run, dropping whole runs that fall off screen — at high
     // zoom that is nearly all of them
     let n = 0, i = 0;
     while (i < cache.np) {
@@ -537,14 +556,14 @@ Object.assign(GAME, {
       for (let p = i; p < j; p += 2)
         if (src[p] >= vx0 && src[p] <= vx1 && src[p + 1] >= vy0 && src[p + 1] <= vy1) { vis = true; break; }
       if (vis) {
-        for (let p = i; p < j; p += 2) { out[n++] = src[p] * kx + ax; out[n++] = src[p + 1] * kx + ay; }
+        for (let p = i; p < j; p++) out[n++] = src[p];
         out[n++] = NaN; out[n++] = NaN;
       }
       i = j + 2;
     }
     const w = Math.max(0.9, Math.min(2.0, 0.9 + edgeLen * 0.012));
-    this._fogEdgeStroke(g, out, n, w * 2.4, FOG_INK.edgeBleed);
-    this._fogEdgeStroke(g, out, n, w, FOG_INK.edgeInk);
+    this._fogEdgeStroke(g, out, n, at, w * 2.4, FOG_INK.edgeBleed);
+    this._fogEdgeStroke(g, out, n, at, w, FOG_INK.edgeInk);
   },
 
   _mapFogFlatFallback(g) {
@@ -605,15 +624,20 @@ Object.assign(GAME, {
       check(this._fogKey("3,-4", [0, 0]) === true, "a real tile key must parse");
       // edge points: endpoints are pinned to the shared jittered vertex
       const out = new Float64Array(256);
-      const id = (x, y) => ({ x, y });
-      const nA = this._fogEdgePts(2, 3, 1, 2000, 1, id, out, 0);      // left side of (2,3)
+      const nA = this._fogEdgePts(2, 3, 1, 2000, 1, out, 0);      // left side of (2,3)
       const ax = out[0], ay = out[1], bx2 = out[nA - 4], by2 = out[nA - 3];
       const out2 = new Float64Array(256);
-      const nB = this._fogEdgePts(2, 4, 1, 2000, 1, id, out2, 0);      // the edge below it
+      const nB = this._fogEdgePts(2, 4, 1, 2000, 1, out2, 0);      // the edge below it
       check(Math.abs(out2[0] - bx2) < 1e-6 && Math.abs(out2[1] - by2) < 1e-6,
         "adjacent frontier edges must share an endpoint exactly (gap at the corner)");
       check(ax === 2 * 2000 + FOG_INK.vjx(2, 3, 2000), "edge start must sit on the jittered lattice vertex");
       check(nB > 0, "edge produced no points");
+      // what the overlay draws is kept while nothing changes, and made anew when the ship finds out more
+      const look = () => this._fogShape(stx - 4, stx + 4, sty - 4, sty + 4, 4, true), sum = c => c.np[0] + c.np[1] + c.ni, one = look(), ink = one.ink, was = [...ink.subarray(0, one.ni)].join(), size = sum(one);
+      check(one.np[0] > 0 && one.ni > 0, "the edge of the known must show paper and ink");
+      ink[0] += 1; check(look().ink[0] === ink[0], "an unchanged view must be drawn from what is kept"); ink[0] -= 1;
+      s.exploredTiles.add((stx + 4) + "," + (sty + 4)); check(sum(look()) !== size, "a new tile must change the overlay");
+      s.exploredTiles.delete((stx + 4) + "," + (sty + 4)); check(sum(look()) === size && [...one.ink.subarray(0, one.ni)].join() === was, "the same view must give the same points");
     } catch (e) { fails.push("FAIL: fogSelfTest threw: " + (e && e.message)); }
     return fails;
   },
