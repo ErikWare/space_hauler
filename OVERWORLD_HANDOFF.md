@@ -30,7 +30,7 @@ Land → walk (tap-to-path with BFS, drag-joystick, WASD) → contextual taps, w
 hand deciding what a bed gets: Hoe digs, Seeds plants the selected native seed, Can waters (refills at wells /
 water, not lava or coolant), Hand only harvests; chop/mine/pick nodes (multi-hit, regrow after N days); talk (friendship
 points, gifts, chained quests with locks); trade (Buy and Sell tabs, native seeds, 2× for foreign
-crops/meals straight from the ship's hold, trader ♥ discounts, bigger can); craft at the single bench by the farmhouse
+crops/meals straight from the ship's hold, trader ♥ discounts); orders at the Town Hall; tool levels and the sprinkler at the forge; craft at the single bench by the farmhouse
 (planks/bricks/jam/fertilizer + a stew and a preserve per world; meals = day speed buff;
 fertilizer auto-applies on the next planting); sleep in the farmhouse (new day, autosave);
 journal (tap the credits pill: quests / friends / stats); tap the ship to load its hold and launch (autosave,
@@ -61,7 +61,7 @@ surface memory freed).
 - `SEEDS` (18 crops, `home`), `GOODS` (wood/stone/berry + crafted goods), `RECIPES`,
   `LIKES` (gift taste per slot), `SLOTS`.
 - Save: `s.overworld[key]` = {v, day, time, tilled[], crops{idx:{sp,prog,wet}}, gone{},
-  hits{}, quests{}, inv{}, can, canMax, weather, friend{}, talked{}, gifted{}, stats{},
+  hits{}, quests{}, inv{}, can, weather, sprinklers{}, orders[], friend{}, talked{}, gifted{}, stats{},
   chat{}, flags{}, events[], plots{}, mw, mh, ox, oy}. `ensureSave` MIGRATES (fills/coerces), never wipes. Whitelisted in
   `save.js`. Node ids are `n_<tx>_<ty>` so layout edits don't orphan felled nodes.
 
@@ -69,8 +69,15 @@ surface memory freed).
   stays on its world. Only `sellable` goods count (`holdUsed`); keys left by the old engine are kept and ignored,
   and a hold that an old save overfilled just takes nothing more. `openShip` / `stow` move goods, `openShop`
   sells from hold and bag.
-- **List dialogs** (`dlg.shop`: Guild, ship, bench) are drawn by `drawList`: rows carry their buttons in `acts`
-  [mode, label, width, colour], `shopTap(world, s, row, mode)` does them. The list scrolls by finger, so inside it a
+- **Yields**: `SEEDS[k].n` a bed, +1 for full care (`crop.dry` is set when a growing bed goes a night unwatered), `LUCK` for one more.
+  selfTest "income" keeps every cared-for crop above raw stone, tap for tap, at equal tool levels: rerun it before touching a price, a yield or `hits`.
+- **Orders** (`fillOrders`, `sv.orders`, absent until the hall is first opened): one each of `crop`, `haul` (another world's crop) and `cook`;
+  `until` is the last day. Orders and the forge spend from the bag first, then the hold (`stock`, `spend`). `world.hush` blocks a double tap after a deal.
+- **Tool levels**: `s.tools` {hoe, can, axe, pick}, 1 to 3, shared by all worlds and saved; `ensureTools` turns an old `sv.canMax` 14 into can level 2.
+  `hitsOf` (axe, pick, Forge Ring) and `canMax(s)` (can, Valve Ring) are the only readers. `swingBeds` is what one swing of hoe or can works.
+- **Sprinkler**: `sv.sprinklers{tile:1}`, bagged as good `sprinkler`; waters `around` it in `newDay`. `drawSprinkler` and the forge rows are placeholders, see `TODO(WR-7)`.
+- **List dialogs** (`dlg.shop`: Guild, ship, bench, hall, forge) are drawn by `drawList`: rows carry their buttons in `acts`
+  [mode, label, width, colour], `shopTap(world, s, row, mode)` does them; `dlg.open(tab)` switches tabs. The list scrolls by finger, so inside it a
   press acts on release; resting on Load or Unload repeats. A sold-out row stays until the panel closes.
 
 ## Art pipeline (`sprites/pipeline.py`, xAI image API, token in ~/.grok/auth.json)
@@ -183,7 +190,7 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
   `tickVault` turns it and carries the hero, `vaultPieces` feeds the sorted draw list. The camera is nearly fixed, no minimap.
 - Pictures: `buildPics(world, jobs)` drops the last place's pictures and builds the next behind the fade, one a tick.
 - `RINGS`: flag `relic_ring_<world>` in that world's save; `hasRing(k, s)` reads it from any world. Effects sit where they
-  act: harvest, `hitsOf`, `canMax`, `drawDarkness`, `foundOut`, `openMap`. Never read `sv.canMax` as the can's size.
+  act: harvest, `hitsOf`, `canMax`, `drawDarkness`, `foundOut`, `openMap`. At axe or pick level 3 the Forge Ring has no hit left to save and gives one more instead (`bonusOf`).
 - All six and the hero in Selene's vault: the panel lights (`vault.end`), story `warden_01` to `_03` in `visual_novel.js`, then
   `overworld.selene.flags.ending` (`titled`). `openMap` needs `world.state`, so `land` calls it, not `buildWorld`.
 
@@ -250,10 +257,10 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
   the Hand back. `takes(world, i, job)` is the one rule for what a bed accepts, `bedJob` the order. A drag that
   starts on soil with a tool out (or on a ripe bed with the Hand) is a stroke: `crossBeds` queues beds into `p.queue`,
   `nextBed` walks and works them through the usual `startWork`, checking each again so nothing is wasted. Everywhere
-  else a drag steers. A second stroke joins the queue; a tap, steering, a dialog or a new day drops it. The camera
+  else a drag steers. At level 2 and 3 a stroke's `a.dir` makes hoe and can reach ahead, and at level 3 beds either side count (`wanted`). A second stroke joins the queue; a tap, steering, a dialog or a new day drops it. The camera
   holds still under the finger and slides only near the edge the finger moved towards. Ripe beds are also picked by
   a tap with any tool. Bed states: pale with an empty drop = dry, dark with a full drop = watered, gold tick = ripe.
-- Multi-hit nodes/sites: a TAP is one hit by design (tree/rock 3, berry 1) — the repeated tap is
+- Multi-hit nodes/sites: a TAP is one hit by design (tree/rock 3 at tool level 1, berry 1) — the repeated tap is
   part of the gathering feel. HOLDING the press on the node keeps swinging every `WORK_GAP`
   (0.45 s) via `p.work`, which `tick` clears the moment `ptr` is gone/moved/not yet acted or a new order lands.
 - Quest tracker pill under the clock (`activeQuest`: the one state-1 job, its giver and entity)
