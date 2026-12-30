@@ -160,6 +160,20 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
   as the fallback while textures decode. Chunks bake this world's ground under every tile, then
   one `outline()` stroke per family, so road edges are continuous.
 
+## Map discovery and landmarks
+
+- **Dark map**: `openMap` / `see` / `look` ("discovery"). Land is seen in 4x4-tile cells, `SIGHT` 9 tiles round the hero:
+  `world.seen` while landed, `sv.seen` (hex string) in the save. No `sv.seen` = a save from before: settlement, owned
+  land and the ground round everything in `gone`, `hits` and `flags` is opened, and its live crashes stay marked. `EXPLORE` pays at 50% and 100%, once (`flags.map_<pct>`).
+- `foundOut(world, e)` decides whether a map shows a place: seen, told of by a shrine (`sv.marks[id]`), or the freighter
+  while its job is on. A crash is a circle (`searchArea`) until the hero is near (`ev.found`). A map tap into the dark
+  (`dark: true`) walks to the edge of the known land (`findPath`'s `only`).
+- **Landmarks** (`world.marks`, kind `landmark`, ids `lm_<model>`): four a world from `landmark_rig.js`, one near each
+  trail's end with a path on to it, placed last with their own `mulberry` on ground nobody uses. `flags[id]`: 1 reached, 2 searched.
+  selfTest `PLACED` is a fingerprint of everything else on each map; if it changes, saved worlds have moved.
+- Loot: wrecks roll once more per 30 tiles from the farm (`lootFor`); a landmark pays once and best (`landmarkLoot`).
+- The freighter has its own tiles (`INTERIORS.wreck.tex`, `sprites/interior/`), flat floor lights and a lighter dark (`dark`).
+
 ## Town arc (farms → standing → mayor)
 
 - `definePlots` keeps ONE cheap starter plot beside the farm; growth after that is the
@@ -290,7 +304,7 @@ the vertex buffers on launch, landing and entering or leaving an interior; sculp
 
 ## Building models
 
-`e.model` names a `bldg_rig.js` building; so far only farmhouse, barn and well of the Mira farm (`buildWorld`). They stand
+`e.model` names a `bldg_rig.js` building; so far farmhouse, barn and well of the Mira farm (`buildWorld`); landmarks (`e.lm`) use the same path through `LandmarkRig.picture`. They stand
 on the sprite's own tiles, so solid tiles and beds are the same with or without them. `sculptCast` draws one picture per
 tick into `e.pic` behind the landing fade, before the people; without WebGL `e.pic` stays empty and the sprite draws.
 `spriteBox` takes its size from the picture. `veilModels` turns a building see-through while the hero is behind it. At
@@ -305,8 +319,6 @@ light. Chimney smoke comes from `pic.smoke`. `unloadWorld` frees the pictures. T
 - Real-device pass still owed (simulator boots fine): phantom pointers after system
   gestures, canvas eviction after backgrounding, first-view bake hitch, notched-screen drag.
 - Sorn wayside pieces carry small sand pads under them (cosmetic).
-- Wilderness is still fairly uniform between biome patches; no fog/discovery yet, and the
-  galaxy/planet map does not show explored area or site markers.
 - Browser-verified 2026-09-09: glyph stones + analysis dialog, homestead deed sign/dialog,
   hall board, Lore tab, home compass. Fixes from that pass: dialog box height now follows
   the wrapped text (`wrapText`), deed-sign tile kept clear of overgrowth, compass marker
