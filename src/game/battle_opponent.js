@@ -483,6 +483,12 @@ Object.assign(GAME, {
     const h = pilot.hp;
     h._sinceHit = (h._sinceHit || 0) + dt;
     pilot.invuln = Math.max(0, (pilot.invuln || 0) - dt);
+    pilot.fireAnimT = Math.max(0, (pilot.fireAnimT || 0) - dt);
+    pilot.shieldFlash = Math.max(0, (pilot.shieldFlash || 0) - dt);
+    if (pilot._lastDamage && pilot._lastDamage.shieldHit) {
+      pilot.shieldFlash = Math.max(pilot.shieldFlash || 0, 0.35);
+      pilot._lastDamage.shieldHit = false;
+    }
     if (h._sinceHit >= (h.shieldDelay || 3) && h.shield < h.shieldMax)
       h.shield = Math.min(h.shieldMax, h.shield + (h.shieldRegen || 0) * dt);
     if (h.armorRepair > 0 && h.armor < h.armorMax)
@@ -522,6 +528,11 @@ Object.assign(GAME, {
             : (w.weapon.fireRate_ms || 800);
           pilot.weaponCds[si] = baseCd * fireCdMul;
           pilot.weaponCd = Math.min(...pilot.weaponCds.filter(c => c > 0).concat([baseCd]));
+          const ftype = (w.weapon && w.weapon.type) || "laser";
+          if (ftype === "laser" || ftype === "cannon" || ftype === "missile") {
+            pilot.fireAnimType = ftype;
+            pilot.fireAnimT = ftype === "cannon" ? 0.4 : ftype === "missile" ? 0.34 : 0.3;
+          }
           if (res.hit && tgt.hp) tgt.hp._sinceHit = 0;
           if (res.dead || (tgt.hp && tgt.hp.hull <= 0)) {
             if (opts.onKill) opts.onKill(tgt);
@@ -771,10 +782,17 @@ Object.assign(GAME, {
     }[hullKey] || 5.4;
     const shipW = (CONFIG.shipR || 16) * hullW * z;
     const heading = p2.heading != null ? p2.heading : 0;
-    // Engine burn frame when moving
+    // Same frame priority as P1 (rendering.js): fire → shield hit → boost →
+    // thrust → damage-while-drifting. Missing ART falls back to idle.
     const sp = Math.hypot(p2.vx || 0, p2.vy || 0);
+    const thrusting = sp > 40;
+    const hullFrac = (p2.hp && p2.hp.hullMax > 0) ? p2.hp.hull / p2.hp.hullMax : 1;
     let frame = "";
-    if (sp > 40) frame = ((s.t * 9 | 0) % 2) ? "_thrust_b" : "_thrust";
+    if ((p2.fireAnimT || 0) > 0 && p2.fireAnimType) frame = "_fire_" + p2.fireAnimType;
+    else if ((p2.shieldFlash || 0) > 0.25) frame = "_shield_hit";
+    else if (p2.buffs && p2.buffs.burn && p2.buffs.burn.t > 0) frame = "_thrust_boost";
+    else if (thrusting) frame = ((s.t * 9 | 0) % 2) ? "_thrust_b" : "_thrust";
+    else if (hullFrac < 0.35) frame = "_damage";
     if (frame && typeof ART !== "undefined" && ART.get && !ART.get("ship_" + hullKey + frame)) frame = "";
 
     g.save();

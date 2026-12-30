@@ -2473,6 +2473,13 @@ Object.assign(GAME, {
     const stY = 96 * k;
     const cluster = (typeof ForgeHUD !== "undefined" && ForgeHUD.bottomCluster)
       ? ForgeHUD.bottomCluster() : null;
+    // Mute below SEC (y ~170*k). Hail stays under mute. Popup sits left of mute.
+    const mute = { x: W - 48 * k, y: 196 * k, w: 36 * k, h: 22 * k };
+    const hail = { x: mute.x, y: mute.y + 26 * k, w: mute.w, h: mute.h };
+    const menuW = 110 * k, rowH = 22 * k, pad = 4 * k, gap = 3 * k;
+    const muteMenu = { x: mute.x - menuW - 6 * k, y: mute.y, w: menuW, h: pad * 2 + rowH * 2 + gap };
+    const muteMusic = { x: muteMenu.x + pad, y: muteMenu.y + pad, w: menuW - pad * 2, h: rowH };
+    const muteSfx = { x: muteMusic.x, y: muteMusic.y + rowH + gap, w: muteMusic.w, h: rowH };
     // ── Bottom: tools left · quest left · radio right ──────────────────────
     return {
       dock:    { x: 12,  y: stY, w: 72, h: 26 },
@@ -2484,9 +2491,7 @@ Object.assign(GAME, {
       thrust50:  { x: thrX0 + (thrW + thrG),     y: shipY, w: thrW, h: thrH },
       thrust75:  { x: thrX0 + (thrW + thrG) * 2, y: shipY, w: thrW, h: thrH },
       thrust100: { x: thrX0 + (thrW + thrG) * 3, y: shipY, w: thrW, h: thrH },
-      // Mute below SEC badge (SEC draws at ~y 170*k)
-      mute:    { x: W - 48 * k, y: 196 * k, w: 36 * k, h: 22 * k },
-      hail:    { x: W - 48 * k, y: 196 * k + 26 * k, w: 36 * k, h: 22 * k },
+      mute, hail, muteMenu, muteMusic, muteSfx,
       // Bottom-left cluster from ForgeHUD: quest → 2×4 modules → SURVEY|SCAN
       survey:  cluster ? cluster.survey : { x: 12, y: H - 38, w: 84, h: 26 },
       scan:    cluster ? cluster.scan   : { x: 102, y: H - 38, w: 84, h: 26 },
@@ -2507,7 +2512,16 @@ Object.assign(GAME, {
   },
   flightTap(x, y) {
     const s = this.state, gb = this.gameButtons();
-    const hit = r => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h;
+    const hit = r => r && x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h;
+    if (s.audioMenuOpen) {
+      if (hit(gb.mute)) { this.toggleMute(); return true; }
+      if (hit(gb.muteMusic)) { this.toggleMusicMute(); return true; }
+      if (hit(gb.muteSfx)) { this.toggleSfxMute(); return true; }
+      if (hit(gb.muteMenu)) return true;
+      s.audioMenuOpen = false;
+      if (gb.hail && hit(gb.hail) && this.toggleHail) { this.toggleHail(); return true; }
+      return true;
+    }
     if (hit(gb.map)) { input.mapToggle = true; return true; }
     if (hit(gb.mute)) { this.toggleMute(); return true; }
     if (gb.hail && hit(gb.hail) && this.toggleHail) { this.toggleHail(); return true; }
@@ -2728,14 +2742,18 @@ Object.assign(GAME, {
       g.fillStyle = "rgba(255,138,60,0.18)";
       g.beginPath(); g.roundRect(gb.scan.x, gb.scan.y, gb.scan.w, gb.scan.h, 8); g.fill();
     }
-    // Global audio mute — sits under SEC badge (not overlapping SEC text)
+    // Speaker — sits under SEC badge (not overlapping SEC text). Popup is left of mute.
     const mu = gb.mute;
-    g.fillStyle = "rgba(20,29,43,0.9)"; g.strokeStyle = "#333f50"; g.lineWidth = 1;
+    const bothOff = !!(s.sfxMuted && s.musicMuted);
+    const mixed = !bothOff && !!(s.sfxMuted || s.musicMuted);
+    g.fillStyle = "rgba(20,29,43,0.9)";
+    g.strokeStyle = s.audioMenuOpen ? "#57e6ff" : "#333f50";
+    g.lineWidth = s.audioMenuOpen ? 1.6 : 1;
     g.beginPath(); g.roundRect(mu.x, mu.y, mu.w, mu.h, 6); g.fill(); g.stroke();
     g.font = `${Math.max(11, mu.h * 0.55) | 0}px monospace`; g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillStyle = s.audioMuted ? "#7f8ea6" : "#8fd0ff";
-    g.fillText(s.audioMuted ? "🔇" : "🔊", mu.x + mu.w / 2, mu.y + mu.h / 2 + 1);
+    g.fillStyle = bothOff ? "#7f8ea6" : mixed ? "#c8a96e" : "#8fd0ff";
+    g.fillText(bothOff ? "🔇" : "🔊", mu.x + mu.w / 2, mu.y + mu.h / 2 + 1);
     const hu = gb.hail;
     if (hu) {
       g.fillStyle = "rgba(20,29,43,0.9)";
@@ -2745,6 +2763,24 @@ Object.assign(GAME, {
       g.textBaseline = "middle";
       g.fillStyle = s.hailMode ? "#57e6ff" : "#ff9a3c";
       g.fillText(s.hailMode ? "HAIL" : "ATK", hu.x + hu.w / 2, hu.y + hu.h / 2 + 1);
+    }
+    if (s.audioMenuOpen && gb.muteMenu) {
+      const pan = gb.muteMenu;
+      g.fillStyle = "rgba(12,18,28,0.96)"; g.strokeStyle = "#57e6ff"; g.lineWidth = 1;
+      g.beginPath(); g.roundRect(pan.x, pan.y, pan.w, pan.h, 6); g.fill(); g.stroke();
+      const row = (r, label, muted) => {
+        g.fillStyle = muted ? "rgba(40,48,60,0.9)" : "rgba(20,29,43,0.9)";
+        g.strokeStyle = muted ? "#333f50" : "#8fd0ff"; g.lineWidth = 1;
+        g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, 5); g.fill(); g.stroke();
+        g.font = `bold ${Math.max(8, r.h * 0.42) | 0}px monospace`;
+        g.textBaseline = "middle";
+        g.textAlign = "left"; g.fillStyle = muted ? "#7f8ea6" : "#e8edf4";
+        g.fillText(label, r.x + 6, r.y + r.h / 2 + 0.5);
+        g.textAlign = "right"; g.fillStyle = muted ? "#7f8ea6" : "#8fd0ff";
+        g.fillText(muted ? "OFF" : "ON", r.x + r.w - 6, r.y + r.h / 2 + 0.5);
+      };
+      row(gb.muteMusic, "MUSIC", !!s.musicMuted);
+      row(gb.muteSfx, "SFX", !!s.sfxMuted);
     }
     g.textAlign = "left"; g.textBaseline = "alphabetic";
     // Station actions — DOCK / FUEL / WARP share stationUI (same range as warp).

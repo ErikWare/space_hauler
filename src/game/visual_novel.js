@@ -112,9 +112,9 @@ const VN_ASSETS = {
   act_krag_annex:           { src: "sprites/intro/act_krag_annex.png" },
   act_krag_tether:          { src: "sprites/intro/act_krag_tether.png" },
   // ---- acts 2-3 --------------------------------------------------------
-  explosion_debris_field:   { src: "storyline/assets/generated/explosion_debris_field_01.png" },
-  explosion_cockpit_impact: { src: "storyline/assets/generated/explosion_cockpit_impact_01.png" },
-  explosion_silent_wreck:   { src: "storyline/assets/generated/explosion_silent_wreck_01.png" },
+  explosion_debris_field:   { src: "sprites/intro/explosion_debris_field.png" },
+  explosion_cockpit_impact: { src: "sprites/intro/explosion_cockpit_impact.png" },
+  explosion_silent_wreck:   { src: "sprites/intro/explosion_silent_wreck.png" },
   bg_wreckers_anchorage:    { fallback: "bg_krag_dock" },
   space_splash:             { fallback: "bg_space_contested" },
   // act 2/3 interiors — Krag now has dedicated plates
@@ -151,23 +151,20 @@ const VN_ASSETS = {
   // ---- companions ------------------------------------------------------
   // One per faction, three expressions each. Generated natively at 3:4
   // chest-up, so unlike the legacy paintings above they need no pos/zoom
-  // crop. Srcs point at generated/ candidate _01 for the same reason the
-  // explosion plates do — the manual pick/copy-to-sprites pass is pending.
-  // grave falls back to neutral rather than shipping a wrong-mood card if a
-  // candidate gets rejected.
-  krag_reva_neutral: { src: "storyline/assets/generated/krag_reva_neutral_01.png", edge: "#e0a878" },
-  krag_reva_warm:    { src: "storyline/assets/generated/krag_reva_warm_01.png",    edge: "#e0a878" },
-  krag_reva_grave:   { src: "storyline/assets/generated/krag_reva_grave_02.png",   edge: "#e0a878" },
-  vex_cade_neutral:  { src: "storyline/assets/generated/vex_cade_neutral_01.png",  edge: "#ffa08f" },
-  vex_cade_warm:     { src: "storyline/assets/generated/vex_cade_warm_01.png",     edge: "#ffa08f" },
-  vex_cade_grave:    { src: "storyline/assets/generated/vex_cade_grave_01.png",    edge: "#ffa08f" },
-  nox_lira_neutral:  { src: "storyline/assets/generated/nox_lira_neutral_01.png",  edge: "#c9a8ff" },
-  nox_lira_warm:     { src: "storyline/assets/generated/nox_lira_warm_01.png",     edge: "#c9a8ff" },
-  nox_lira_grave:    { src: "storyline/assets/generated/nox_lira_grave_02.png",    edge: "#c9a8ff" },
+  // crop. Picked candidates live in sprites/intro/ (mobile packs sprites/ only).
+  krag_reva_neutral: { src: "sprites/intro/krag_reva_neutral.png", edge: "#e0a878" },
+  krag_reva_warm:    { src: "sprites/intro/krag_reva_warm.png",    edge: "#e0a878" },
+  krag_reva_grave:   { src: "sprites/intro/krag_reva_grave.png",   edge: "#e0a878" },
+  vex_cade_neutral:  { src: "sprites/intro/vex_cade_neutral.png",  edge: "#ffa08f" },
+  vex_cade_warm:     { src: "sprites/intro/vex_cade_warm.png",     edge: "#ffa08f" },
+  vex_cade_grave:    { src: "sprites/intro/vex_cade_grave.png",    edge: "#ffa08f" },
+  nox_lira_neutral:  { src: "sprites/intro/nox_lira_neutral.png",  edge: "#c9a8ff" },
+  nox_lira_warm:     { src: "sprites/intro/nox_lira_warm.png",     edge: "#c9a8ff" },
+  nox_lira_grave:    { src: "sprites/intro/nox_lira_grave.png",    edge: "#c9a8ff" },
   // acts 2-3 expressions. player_hauler_battered is the generated "pilot who
   // just took a hit" plate — the only explosion asset used as a portrait card,
   // so it carries the player edge colour.
-  player_hauler_battered:{ src: "storyline/assets/generated/explosion_debris_portrait_01.png", pos: "center 12%", zoom: "auto 150%", edge: "#57d1c9" },
+  player_hauler_battered:{ src: "sprites/intro/player_hauler_battered.png", pos: "center 12%", zoom: "auto 150%", edge: "#57d1c9" },
   krag_voss_grim:      { fallback: "krag_voss_neutral" },
   vex_kael_shaken:     { fallback: "vex_kael_neutral" },
   vex_dren_tired:      { fallback: "vex_dren_neutral" },
@@ -181,6 +178,9 @@ const VN_ASSETS = {
   zera_neutral:   { src: "sprites/intro/zera.png",   edge: "#7ec8e3" },
   pell_neutral:   { src: "sprites/intro/pell.png",   edge: "#b48aff" },
   oryn_neutral:   { src: "sprites/intro/oryn.png",   edge: "#ff8c6e" },
+  // lounge OPEN contact (Bay Contractor / DISPATCH) — edge matches _openContactInfo
+  station_clerk_neutral: { src: "sprites/intro/station_clerk.png", edge: "#9aa7b8" },
+  station_clerk:         { src: "sprites/intro/station_clerk.png", edge: "#9aa7b8" },
 };
 
 // speaker name → dialogue-box name colour (null speaker = italic narration)

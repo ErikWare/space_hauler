@@ -70,8 +70,15 @@ surface memory freed).
 - `python3 pipeline.py folk <set>` — 3×3 townsfolk sheet (FOLK_SHEETS has all six).
 - `python3 pipeline.py crops <set>` — 3 crops × 3 stages (CROP_SHEETS has all six).
 - `python3 pipeline.py tiles <set>` — 9 seamless ground textures (PLANET_TILES; selene added).
-- `python3 pipeline.py hero [s|n|e]` — player frames, one 1×9 sheet per facing (idle + 8-frame
-  walk; `cut_out_registered` keeps them pixel-registered). PFRAMES walks 8 frames at WALK_FPS=14.
+- `python3 pipeline.py hero [s|n|e] [saved_sheet]` — player frames, one sheet per facing (idle +
+  8-frame walk). The cut is LAYOUT-FREE (`sheet_figures`): it finds the figure blobs on the black
+  sheet, orders them row-major and cuts the first 9 with one shared window registered on head
+  centre + foot line — the model asked for 3×3 drew 5×2 and that still cuts. `HERO_GRID` only
+  shapes the prompt. Every facing is then scaled so the idle figure is `HERO_FIG_H` (300 px) so
+  turning never pops the hero's size (the old east sheet was 30% taller than south). Saved sheets
+  live in `sprites/mira/_debug/hero_mira_<d>_sheet.png`; pass one as the 2nd arg to re-cut
+  without spending an API call. PFRAMES walks 8 frames at WALK_FPS=14; west = east mirrored.
+  Regenerated 2026-09-10 (all three facings consistent, ≤2 px head/feet drift across frames).
 - `python3 pipeline.py kits <world|all> [fences|nodes|wayside|scatter|vehicles|props]` — the
   per-world prop kits (KITS table: one key vocabulary, per-world materials). Resumable:
   skips any sheet whose outputs exist, so re-run one category with a tweaked prompt via the
@@ -163,11 +170,17 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
 - `buildInterior`: all `G.WALL` (new ground type: GFAM 4, GSOLID, drawn as the paving
   texture under `world.wallCol`), 1 entrance room + up to 6 rooms joined by L corridors,
   ~65% of corridors plugged with a minable node (`INTERIORS[kind].plug`: ore/rubble),
-  lanterns (`light:true`) at room tops, `chests` (one-shot, `sv.flags[id]`, roll
+  lanterns (`light:true`) in a room corner, `chests` (one-shot, `sv.flags[id]`, roll
   `rollLoot` + 2 crystal in caves), a `shrine` (lore line from `LORE[kind]` + hint to the
   nearest unsalvaged wreck + 3 seeds first time), and in the freighter the `pickup`
   power core while `q_core_<world>` is state 1 and `sv.flags.core_<world>` unset.
-  Node ids `i_<door>_<x>_<y>` persist in `sv.gone/hits` (the surface build only purges
+  **Corridor mouths** (room tiles touching a corridor tile, from the `corr` set) go into
+  `taken` before anything solid is placed, and lantern/chest/shrine/core each try a short
+  candidate list via `place()`. The lantern used to sit on the top-centre tile — exactly the
+  mouth of every corridor arriving from above — and walled off rooms in 20 of 24 interiors
+  (fixed 2026-09-10; selfTest now BFSes every room of all four interiors with plugs mined,
+  because `findPath`'s nearest-tile fallback never fails and hid it). `OVERWORLD._buildInterior`
+  is exposed for the harness. Node ids `i_<door>_<x>_<y>` persist in `sv.gone/hits` (the surface build only purges
   `n_`/`s_` ids). New NODES ore/crystal/rubble, GOODS ore/crystal/power_core (sell 0 →
   hidden from the shop). `tickEvents` no-ops inside.
 - `drawDarkness`: offscreen cover with destination-out holes at the player and every
@@ -185,6 +198,22 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
 
 ## Movement
 
+- Multi-hit nodes/sites: a TAP is one hit by design (tree/rock 3, berry 1) — the repeated tap is
+  part of the gathering feel. HOLDING the press on the node keeps swinging every `WORK_GAP`
+  (0.45 s) via `p.work`, which `tick` clears the moment `ptr` is gone/moved or a new order lands.
+- Quest tracker pill under the clock (`activeQuest`: the one state-1 job, its giver and entity)
+  shows every need live; at ✓ the edge compass points at the giver with a `!` instead of home.
+  The pickup/items pill drops to y=76 while a tracker is up; the old bottom-bar need pill is gone.
+- **Minimap** (`drawMiniMap`, 96 px under the credits pill, 2 px/tile outdoors, 3 inside):
+  `mmTerrain` caches a 1 px/tile canvas of `w.ground` (rebuilt every 2 s so tilled soil shows,
+  0.4 s inside), `drawMapMarks` overlays buildings/farmhouse/doors/sites/folk/quest giver `!`/
+  wells/ship/relics/player. Tap it → `w.bigMap` full-world overlay (pauses the clock like the
+  journal, Escape/closeMenu closes); tapping a spot on it orders a walk there (outdoors only).
+  Interiors show only tiles within ~6 of where the player has stood (`w.mmSeen`, filled by
+  `mmSee` when the player's tile changes) so the dark stays unexplored. The home compass marker
+  is pushed left of the panel. Headless: `mmTerrain` returns null without `document`.
+- Tapping water anywhere (bank or deep) walks to the nearest reachable tile and refills.
+
 Tap paths are BFS on the tile grid, then string-pulled (`smoothPath` / `lineClear`, same 4
 body sample points as `moveBody`) into a few diagonal legs. Heading eases toward the
 command (`p.vx/vy`, k = dt·14), facing flips only when the other axis dominates by 1.4×,
@@ -193,14 +222,20 @@ a fixed per-leg timer, legs are long now. NPCs share `findPath(..., n.x, n.y)`.
 
 ## Known gaps / next ideas
 
+- Polish pass 2026-09-10 (scripted exploration on Mira: 12 far walks eff ≤1.35, no fails/stalls;
+  gather/farm/refill/talk/quest loops; drag-steer cancels tap path and stops on release).
 - Real-device pass still owed (simulator boots fine): phantom pointers after system
   gestures, canvas eviction after backgrounding, first-view bake hitch, notched-screen drag.
 - Sorn wayside pieces carry small sand pads under them (cosmetic).
 - Wilderness is still fairly uniform between biome patches; no fog/discovery yet, and the
   galaxy/planet map does not show explored area or site markers.
-- Not yet browser-verified after the last commit: homestead repair visuals, hall/mayor
-  dialog, glyph stones on the surface, Lore tab layout (all covered by selfTest only).
-  Interiors verified visually (cave: darkness, lanterns, crystals, exit).
+- Browser-verified 2026-09-09: glyph stones + analysis dialog, homestead deed sign/dialog,
+  hall board, Lore tab, home compass. Fixes from that pass: dialog box height now follows
+  the wrapped text (`wrapText`), deed-sign tile kept clear of overgrowth, compass marker
+  keeps clear of the bottom pill row, journal tabs share the row with Close, Lore entries
+  wrap by measured width. Repaired-homestead visuals (house/well/fence) and the mayor run
+  dialog were verified by forcing `sv.plots`/quests/friends in the save and re-landing.
+  Interiors verified visually earlier.
 - Ideas queued next: crash-event rewards scaling with standing; a mayor-only building or
   decree menu; the Sealed Cave (cave2) could hold a unique reward; more interior art
   variety (wall textures are the paving tile darkened); a 'six cores' meta-quest across

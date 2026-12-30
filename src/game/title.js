@@ -2,6 +2,7 @@
 // Title screen — the boot landing (no more autoload). DOM pages inside
 // #titlePanel over the opening_scene hero art: HOME (NEW GAME / LOAD GAME /
 // BATTLE), FACTIONS, PORTRAITS, SLOTS, and BATTLE PICK (sandbox vs career).
+// #titleLegal (build.py) opens hosted Privacy/Terms/EULA/Support in Safari.
 // The world sim idles while s.titleOpen is up (update() early-outs, saveGame
 // refuses). All DOM access is HEADLESS-guarded; the state helpers
 // (_spawnAtStation, factionHomeStation) are pure and selfTest-covered.
@@ -333,6 +334,19 @@ Object.assign(GAME, {
         this.renderTitleHome(); this._titlePage("battlePick");
       }
       else { this.renderTitleHome(); this._titlePage("home"); }
+    });
+    // Legal footer: hosted GitHub Pages URLs. On native iOS, open Safari
+    // (WKWebView is app-bound; do not iframe these pages in the canvas).
+    const legal = document.getElementById("titleLegal");
+    if (legal) legal.addEventListener("click", (ev) => {
+      const a = ev.target && ev.target.closest && ev.target.closest("a[href]");
+      if (!a || !/^https?:/i.test(a.href)) return;
+      const cap = window.Capacitor;
+      const native = !!(cap && ((typeof cap.isNativePlatform === "function" && cap.isNativePlatform())
+        || (typeof cap.getPlatform === "function" && cap.getPlatform() === "ios")));
+      if (!native) return;
+      ev.preventDefault();
+      try { window.open(a.href, "_blank", "noopener,noreferrer"); } catch (e) {}
     });
   },
 });

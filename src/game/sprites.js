@@ -468,21 +468,25 @@ for (const k of ['npc_miner', 'npc_hauler', 'npc_trader', 'npc_tug'])
   SPACE_CLAY_KEYS.add(k);
 // Player ship lines (pipeline.py `playerlines`): ALL 12 buyable hulls
 // (CONFIG.hulls keys — the hauler line included since its 2026-07-18 re-cut),
-// each with registered top-down flight frames — idle, 2-frame thrust burn, and
-// one muzzle-flash frame per weapon type (rendering.js swaps them live) — plus
-// showroom beauty/hero shots for the SHIPS market carousel (STORY-gated, so
-// they render even with gameplay art off).
+// each with registered top-down flight frames — idle, 2-frame thrust burn,
+// afterburner boost, shield-hit, hull-damage, and one muzzle-flash frame per
+// weapon type (rendering.js swaps them live) — plus showroom beauty/hero shots
+// for the SHIPS market carousel (STORY-gated, so they render even with
+// gameplay art off).
 const PLAYER_LINE_HULLS = ['vulture', 'atlas', 'aegis',
                            'krag_ironclad', 'krag_warbarge', 'krag_dreadnought',
                            'vex_lance', 'vex_saber', 'vex_executor',
                            'nox_veil', 'nox_umbra', 'nox_eclipse'];
 for (const h of PLAYER_LINE_HULLS) {
-  for (const suf of ['', '_thrust', '_thrust_b', '_fire_laser', '_fire_cannon', '_fire_missile']) {
+  for (const suf of ['', '_thrust', '_thrust_b', '_fire_laser', '_fire_cannon', '_fire_missile',
+                     '_thrust_boost', '_shield_hit', '_damage']) {
     ART_MANIFEST['ship_' + h + suf] = 'sprites/space/ship_' + h + suf + '.png';
     SPACE_CLAY_KEYS.add('ship_' + h + suf);
   }
-  for (const suf of ['_beauty', '_hero']) {
-    ART_MANIFEST['ship_' + h + suf] = 'sprites/space/ship_' + h + suf + '.png';
+  // Cache-bust showroom URLs so Cap/WKWebView doesn't keep a stale decoded
+  // beauty after we regenerate PNGs under the same path (ships menu bug).
+  for (const suf of ['_beauty', '_hero', '_beauty_front', '_beauty_rear']) {
+    ART_MANIFEST['ship_' + h + suf] = 'sprites/space/ship_' + h + suf + '.png?v=20260910b';
     STORY_KEYS.add('ship_' + h + suf);
   }
 }

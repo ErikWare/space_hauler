@@ -143,7 +143,10 @@ Object.assign(GAME, {
       tapFly: false,          // rocket-icon toggle: tap empty space to set a course (mobile)
       tapFlyDest: null,       // {x,y} world waypoint while tap-fly is en route
       tutorialDone: false, tutorialActive: false, tutorialStep: 0,   // first-run coach marks (done flag persisted; armed by initTutorial after loadGame)
-      audioMuted: false,   // HUD speaker toggle (persisted by the save system)
+      audioMuted: false,   // convenience: both beds + SFX off (sfxMuted && musicMuted)
+      musicMuted: false,   // BGM beds (AUDIO.setBgm)
+      sfxMuted: false,     // procedural one-shots + tractor + config.js sfx()
+      audioMenuOpen: false,   // HUD speaker popup (session-only)
       // multi-ship: owned hulls + per-ship persistent loadouts; the active
       // ship's slots mirror the live ForgeEquipment rack (_syncActiveShipSlots)
       ships: [{ id: 1, hullKey: "vulture", name: CONFIG.hulls.vulture.name,
@@ -307,8 +310,8 @@ Object.assign(GAME, {
 
   update(dt) {
     const s = this.state;
-    if (s.titleOpen) return;     // boot menu up — the sim (and its clocks) wait for NEW GAME / LOAD GAME
-    if (s.victoryOpen) return;   // EMPIRE ESTABLISHED — world frozen under the victory overlay
+    if (s.titleOpen) { AUDIO.setBgm(null); return; }     // boot menu up — the sim (and its clocks) wait for NEW GAME / LOAD GAME
+    if (s.victoryOpen) { AUDIO.setBgm(null); return; }   // EMPIRE ESTABLISHED — world frozen under the victory overlay
     // Menu-exit clicks are TOP priority — consumed before any warp/overlay
     // early-return below can starve them. (Launch ▸ / Escape only set this flag;
     // if an early return fires first the tap silently does nothing and the

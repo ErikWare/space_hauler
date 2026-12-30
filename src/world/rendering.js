@@ -687,12 +687,16 @@ Object.assign(GAME, {
                       vex_lance: 6.8, vex_saber: 7.8, vex_executor: 9.0,
                       nox_veil: 7.8, nox_umbra: 9.0, nox_eclipse: 10.4 }[hullKey] || 5.4;
       // Faction-line hulls carry real animation frames (pipeline.py playerlines,
-      // frame-registered so the hull never jumps): a muzzle-flash frame per
-      // weapon type while fireAnimT runs, else a 2-frame engine burn while
-      // thrusting. Frames that didn't ship fall back to the idle sprite.
+      // frame-registered so the hull never jumps). First match wins: muzzle
+      // flash, shield-hit shimmer, afterburner boost, thrust flicker, then
+      // damage while drifting. Frames that didn't ship fall back to idle.
       let frame = "";
+      const hullFrac = (s.hp && s.hp.hullMax > 0) ? s.hp.hull / s.hp.hullMax : 1;
       if ((s.fireAnimT || 0) > 0 && s.fireAnimType) frame = "_fire_" + s.fireAnimType;
+      else if ((s.shieldFlash || 0) > 0.25) frame = "_shield_hit";
+      else if (s.buffs && s.buffs.burn && s.buffs.burn.t > 0) frame = "_thrust_boost";
       else if (s.thrusting) frame = ((s.t * 9 | 0) % 2) ? "_thrust_b" : "_thrust";
+      else if (hullFrac < 0.35) frame = "_damage";
       if (frame && !ART.get("ship_" + hullKey + frame)) frame = "";
       if (!ART.draw(g, "ship_" + hullKey + frame, shipS.x, shipS.y, CONFIG.shipR * hullW * z, s.heading))
         SPRITES.draw(g, "ship", shipS.x, shipS.y, 0.68 * z, s.heading);   // procedural fallback (headless / pre-load)
@@ -859,12 +863,16 @@ Object.assign(GAME, {
       if (s.buffs.burn && s.buffs.burn.t > 0) {
         g.strokeStyle = hexA("#ff9a3c", pulse); g.lineWidth = Math.max(1.5, 2.2 * z);
         g.beginPath(); g.arc(sp.x, sp.y, 18 * z, 0, TAU); g.stroke();
-        // Afterburner exhaust cone
-        const hx = Math.cos((s.heading || 0) + Math.PI), hy = Math.sin((s.heading || 0) + Math.PI);
-        g.strokeStyle = hexA("#ffb060", pulse * 0.85); g.lineWidth = Math.max(1.5, 2.5 * z);
-        g.beginPath();
-        g.moveTo(sp.x + hx * 8 * z, sp.y + hy * 8 * z);
-        g.lineTo(sp.x + hx * 28 * z, sp.y + hy * 28 * z); g.stroke();
+        // Skip the procedural exhaust cone when the boost sprite is drawing —
+        // the afterburner plumes already live on the hull frame.
+        const burnHull = (this.activeShip() && this.activeShip().hullKey) || "vulture";
+        if (!(ART.get && ART.get("ship_" + burnHull + "_thrust_boost"))) {
+          const hx = Math.cos((s.heading || 0) + Math.PI), hy = Math.sin((s.heading || 0) + Math.PI);
+          g.strokeStyle = hexA("#ffb060", pulse * 0.85); g.lineWidth = Math.max(1.5, 2.5 * z);
+          g.beginPath();
+          g.moveTo(sp.x + hx * 8 * z, sp.y + hy * 8 * z);
+          g.lineTo(sp.x + hx * 28 * z, sp.y + hy * 28 * z); g.stroke();
+        }
       }
       if (s.buffs.evade && s.buffs.evade.t > 0) {
         g.strokeStyle = hexA("#7fdfff", pulse); g.lineWidth = Math.max(1.2, 1.8 * z);

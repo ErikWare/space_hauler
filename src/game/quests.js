@@ -2680,7 +2680,7 @@ Object.assign(GAME, {
       check(this.questProvider({ kind: "multi" }) === "open", "multi → open");
 
       // Portraits resolve
-      for (const key of ["krag_voss", "vex_dren", "nox_sive", "harlan", "fixer_brek", "zera"]) {
+      for (const key of ["krag_voss", "vex_dren", "nox_sive", "harlan", "fixer_brek", "zera", "station_clerk"]) {
         const src = this._jobPortraitSrc(key);
         check(!!src && src.indexOf("sprites/") === 0, "portrait path for " + key + ": " + src);
       }

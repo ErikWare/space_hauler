@@ -3406,21 +3406,32 @@ const PLANET = (() => {
     g.restore();
   }
 
-  // Active player hull on the apron. Prefer the top-down flight sprite so the
-  // ship on the pad is the same craft you fly; iso lander is the fallback.
+  // Active player hull on the apron. Use the top-down flight sprite laid
+  // HORIZONTAL (nose-right, no -90° rocket stand). Iso lander is the fallback.
   function drawPlayerShip(g, sx, sy, z, s, showName) {
     const hullKey = (s && s.ships && s.activeShipId != null)
       ? ((s.ships.find(sh => sh.id === s.activeShipId) || {}).hullKey || 'vulture')
       : 'vulture';
     const footY = spriteFootY(sy, z);
-    const im = (SURFACE_ART && typeof ART !== 'undefined' && ART.get)
-      ? (ART.get('ship_' + hullKey) || ART.get('ship_vulture'))
-      : null;
+    let im = null;
+    if (SURFACE_ART && typeof ART !== 'undefined' && ART.get) {
+      if (ART.ensure) ART.ensure('ship_' + hullKey);
+      im = ART.get('ship_' + hullKey) || ART.get('ship_vulture');
+    }
     if (im && im.naturalWidth) {
-      const h = 70 * z;
-      const w = h * (im.naturalWidth / Math.max(1, im.naturalHeight));
+      // Same relative hull scales as open-space flight (rendering.js hullW) so
+      // a carrier on the apron feels large-and-in-charge vs the starter tug.
+      const hullScale = ({
+        vulture: 1.00, atlas: 1.20, aegis: 1.36,
+        krag_ironclad: 1.32, krag_warbarge: 1.52, krag_dreadnought: 1.76,
+        vex_lance: 1.36, vex_saber: 1.56, vex_executor: 1.80,
+        nox_veil: 1.56, nox_umbra: 1.80, nox_eclipse: 2.08
+      })[hullKey] || 1.08;
+      // Size from WIDTH so the nose-right flight art stays horizontal on the pad.
+      const w = Math.min(200, 92 * hullScale) * z;
+      const h = w * (im.naturalHeight / Math.max(1, im.naturalWidth));
       g.save(); g.globalAlpha = 0.28; g.fillStyle = '#101018';
-      g.beginPath(); g.ellipse(sx, footY, w * 0.38, ISO_HH * z * 0.85, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(sx, footY, w * 0.40, ISO_HH * z * (0.75 + 0.25 * hullScale), 0, 0, Math.PI * 2); g.fill();
       g.restore();
       g.imageSmoothingEnabled = true;
       g.drawImage(im, sx - w / 2, footY - h, w, h);
@@ -3442,7 +3453,7 @@ const PLANET = (() => {
       g.save();
       g.globalAlpha = 0.22 + 0.12 * Math.sin(_frame * 1.6);
       g.fillStyle = '#FF9A3C';
-      g.beginPath(); g.ellipse(sx, footY + 2 * z, ISO_HW * z * 0.28, ISO_HH * z * 0.22, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(sx, footY + 2 * z, ISO_HW * z * (0.22 + 0.12 * hullScale), ISO_HH * z * (0.18 + 0.08 * hullScale), 0, 0, Math.PI * 2); g.fill();
       g.restore();
       return;
     }

@@ -732,7 +732,7 @@ let sfxPlays = 0, audioCtx = null;
 function sfx(name) {
   const p = SFX_DEFS[name]; if (!p) return; sfxPlays++;
   if (HEADLESS) return;
-  if (GAME.state && GAME.state.audioMuted) return;   // HUD mute silences these too (count stays for tests)
+  if (GAME.state && GAME.state.sfxMuted) return;   // HUD SFX mute (count stays for tests)
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     const t0 = audioCtx.currentTime, gn = audioCtx.createGain();

@@ -89,7 +89,9 @@ Object.assign(GAME, {
       consumedZone: [...(s.consumedZone || [])],
       homeStationId: s.homeStationId, refineBonus: s.refineBonus,
       tradeNetworkComplete: s.tradeNetworkComplete, won: s.won,
-      audioMuted: !!s.audioMuted,   // HUD speaker toggle (game/audio.js)
+      musicMuted: !!s.musicMuted,   // BGM beds (game/audio.js)
+      sfxMuted: !!s.sfxMuted,       // one-shots + tractor + config.js sfx()
+      audioMuted: !!(s.sfxMuted && s.musicMuted),   // older readers: both off
       radioOn: s.radioOn !== false,
       radioChannel: s.radioChannel | 0,
       tutorialDone: !!s.tutorialDone,   // first-run coach marks dismissed (game/tutorial.js)
@@ -329,7 +331,15 @@ Object.assign(GAME, {
     if (typeof data.refineBonus === "number") s.refineBonus = data.refineBonus;
     s.tradeNetworkComplete = !!data.tradeNetworkComplete;
     s.won = !!data.won;
-    s.audioMuted = !!data.audioMuted;   // pre-audio saves default to sound on
+    // Split mute flags. Legacy `audioMuted: true` with no new keys mutes both.
+    if (data.musicMuted != null || data.sfxMuted != null) {
+      s.musicMuted = !!data.musicMuted;
+      s.sfxMuted = !!data.sfxMuted;
+    } else {
+      s.musicMuted = s.sfxMuted = !!data.audioMuted;   // pre-split / pre-audio → sound on
+    }
+    s.audioMuted = !!(s.sfxMuted && s.musicMuted);
+    s.audioMenuOpen = false;
     s.radioOn = data.radioOn !== false;
     s.radioChannel = (typeof data.radioChannel === "number") ? data.radioChannel | 0 : 0;
     if (this.initRadio) this.initRadio(s);

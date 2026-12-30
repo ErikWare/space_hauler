@@ -815,6 +815,9 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   .titleHead{font-size:12px;font-weight:700;letter-spacing:3px;color:#57d1c9}
   #titleHome .ghBtn{min-width:220px;padding:13px 18px;font-size:13px;letter-spacing:2px}
   #titleLoad:disabled{opacity:.35;cursor:default}
+  #titleLegal{margin-top:4px;font-size:10px;letter-spacing:1px;color:#7f8ea6;text-align:center;line-height:1.8;max-width:90vw}
+  #titleLegal a{color:#9ab8e0;text-decoration:none;padding:6px 4px;display:inline-block}
+  #titleLegal a:hover{color:#8fd0ff;text-decoration:underline}
   /* ---- battle mode panels ---- */
   #battlePanel{position:fixed;inset:0;display:none;flex-direction:column;z-index:20;touch-action:none;
     background:linear-gradient(180deg,#0a101c 0%,#0d1524 100%);color:#e8edf4;font-family:ui-monospace,monospace}
@@ -1353,6 +1356,15 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       <div id="titleSlotRow"></div>
       <button class="ghBtn" id="titleSlotBack">&#9666; BACK</button>
     </div>
+    <nav id="titleLegal">
+      <a href="https://erikware.github.io/space_hauler/privacy.html" target="_blank" rel="noopener noreferrer">Privacy</a>
+      &middot;
+      <a href="https://erikware.github.io/space_hauler/terms.html" target="_blank" rel="noopener noreferrer">Terms</a>
+      &middot;
+      <a href="https://erikware.github.io/space_hauler/eula.html" target="_blank" rel="noopener noreferrer">EULA</a>
+      &middot;
+      <a href="https://erikware.github.io/space_hauler/support.html" target="_blank" rel="noopener noreferrer">Support</a>
+    </nav>
   </div>
 </div>
 

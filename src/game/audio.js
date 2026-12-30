@@ -1,14 +1,33 @@
 /*=== HARNESS:AUDIO ==========================================================*/
-// Procedural sound engine (Web Audio API — no asset files, everything is
-// synthesized). AUDIO.play(name) fires a one-shot; the tractor hum is a loop
-// (play() starts it, stop() ends it). The AudioContext unlocks lazily on the
-// first user gesture (browser autoplay policy — wired in main.js boot).
-// Every entry point fails silently: headless Node has no AudioContext, so the
-// whole engine no-ops under the selfTest gate.
+// Procedural SFX (Web Audio API — synthesized, no asset files) plus CC0
+// background-music beds in audio/music/ (see MUSIC_CREDITS.md). AUDIO.play(name)
+// fires a one-shot; the tractor hum is a synth loop (play() starts it, stop()
+// ends it). AUDIO.setBgm(name|null) crossfades file beds. The AudioContext
+// unlocks lazily on the first user gesture (browser autoplay policy — wired in
+// main.js boot). Every entry point fails silently: headless Node has no
+// AudioContext, so the whole engine no-ops under the selfTest gate.
 const AUDIO = {
   ctx: null, master: null,
   _loops: {},   // name → {osc, gain} for looping sounds (tractor hum)
   _last: {},    // name → last trigger time (guards same-frame stacking)
+  // File beds. HTMLAudioElement (not decodeAudioData) so a 4-min loop does not
+  // sit in ~80MB of PCM. MP3 for iOS WKWebView. Volume sits under SFX.
+  BGM_VOL: 0.22,
+  BGM_FADE: 1.2,
+  BGM_WORLD: {   // overworld key → bed file key (unlisted surfaces fall back to mira)
+    mira: "mira", vesper: "mira",
+    cinder: "cinder", sorn: "sorn",
+    dusk: "dusk", selene: "selene",
+  },
+  BGM_SPACE_POOL: ["space", "space_b", "space_c"],
+  BGM_SPACE_ROTATE: 270,  // seconds in space before the next pool track
+  _bgmWanted: null,
+  _bgmPlaying: null,
+  _bgmBeds: {},
+  _bgmFade: null,
+  _spacePoolIdx: -1,
+  _spaceInSpace: false,
+  _spaceOnT: 0,
 
   // selfTest guard: no AudioContext (headless Node) → every call must no-op
   _available() { return typeof AudioContext !== "undefined" || typeof webkitAudioContext !== "undefined"; },
@@ -24,10 +43,11 @@ const AUDIO = {
       }
       if (this.ctx.state === "suspended") this.ctx.resume();
     } catch (e) { this.ctx = null; }
+    this._syncBgm();   // first gesture also arms HTMLAudio loops (iOS autoplay)
   },
   _ready() {
     if (!this.ctx || this.ctx.state !== "running") return null;   // locked / suspended → silent
-    if (typeof GAME !== "undefined" && GAME.state && GAME.state.audioMuted) return null;
+    if (typeof GAME !== "undefined" && GAME.state && GAME.state.sfxMuted) return null;
     return this.ctx;
   },
 
@@ -48,7 +68,100 @@ const AUDIO = {
       l.osc.stop(this.ctx.currentTime + 0.3);
     } catch (e) {}
   },
-  stopAll() { for (const k in this._loops) this.stop(k); },
+  stopAll() { for (const k in this._loops) this.stop(k); this._haltBgm(); },
+  // ---- background music beds (audio/music/bgm_*.mp3) ----
+  _bgmUrl(bed) {
+    if (!bed) return null;
+    if ((this.BGM_SPACE_POOL || []).indexOf(bed) >= 0) return "audio/music/bgm_" + bed + ".mp3";
+    return "audio/music/bgm_world_" + bed + ".mp3";
+  },
+  // Next pool member: random on first space this session, then sequential.
+  // Caller must only invoke while flying; planet code clears _spaceInSpace.
+  _spaceBed(dt) {
+    const pool = this.BGM_SPACE_POOL;
+    if (!pool || !pool.length) return "space";
+    const n = pool.length;
+    const rotate = this.BGM_SPACE_ROTATE || 270;
+    if (!this._spaceInSpace) {
+      if (this._spacePoolIdx < 0) this._spacePoolIdx = (Math.random() * n) | 0;
+      else this._spacePoolIdx = (this._spacePoolIdx + 1) % n;
+      this._spaceOnT = 0;
+      this._spaceInSpace = true;
+    } else {
+      this._spaceOnT = (this._spaceOnT || 0) + (dt || 0);
+      if (this._spaceOnT >= rotate) {
+        this._spaceOnT = 0;
+        this._spacePoolIdx = (this._spacePoolIdx + 1) % n;
+      }
+    }
+    return pool[this._spacePoolIdx];
+  },
+  setBgm(name) {
+    this._bgmWanted = name || null;
+    this._syncBgm();
+  },
+  _bgmMuted() {
+    return typeof GAME !== "undefined" && GAME.state && GAME.state.musicMuted;
+  },
+  _haltBgm() {
+    if (this._bgmFade) { try { cancelAnimationFrame(this._bgmFade); } catch (e) {} this._bgmFade = null; }
+    for (const k in this._bgmBeds) {
+      const b = this._bgmBeds[k];
+      try { b.el.pause(); } catch (e) {}
+      try { b.el.volume = 0; } catch (e) {}
+    }
+    this._bgmPlaying = null;
+  },
+  _ensureBed(name) {
+    if (this._bgmBeds[name]) return this._bgmBeds[name];
+    if (typeof Audio === "undefined") return null;
+    const url = this._bgmUrl(name); if (!url) return null;
+    const el = new Audio(url);
+    el.loop = true; el.preload = "auto"; el.volume = 0;
+    try { el.setAttribute("playsinline", ""); el.playsInline = true; } catch (e) {}
+    return (this._bgmBeds[name] = { el, name });
+  },
+  _syncBgm() {
+    if (typeof Audio === "undefined") return;
+    if (this._bgmMuted()) { this._haltBgm(); return; }
+    const want = this._bgmWanted;
+    if (!want) { if (this._bgmPlaying) this._fadeBgm(null); return; }
+    if (this._bgmPlaying === want) {
+      const b = this._bgmBeds[want];
+      if (b && b.el.paused) b.el.play().catch(() => { this._bgmPlaying = null; });
+      return;
+    }
+    this._fadeBgm(want);
+  },
+  _fadeBgm(want) {
+    const from = this._bgmPlaying ? this._bgmBeds[this._bgmPlaying] : null;
+    let to = null;
+    if (want) {
+      to = this._ensureBed(want); if (!to) return;
+      to.el.play().catch(() => { this._bgmPlaying = null; });
+    }
+    this._bgmPlaying = want || null;
+    if (this._bgmFade) { try { cancelAnimationFrame(this._bgmFade); } catch (e) {} this._bgmFade = null; }
+    const dur = (this.BGM_FADE || 1.2) * 1000;
+    const t0 = (typeof performance !== "undefined" ? performance.now() : 0);
+    const vFrom = from ? from.el.volume : 0, vTo = this.BGM_VOL;
+    const apply = (k) => {
+      if (from && from !== to) { try { from.el.volume = vFrom * (1 - k); } catch (e) {} }
+      if (to) { try { to.el.volume = vTo * k; } catch (e) {} }
+    };
+    const finish = () => {
+      this._bgmFade = null; apply(1);
+      if (from && from !== to) { try { from.el.pause(); } catch (e) {} try { from.el.volume = 0; } catch (e) {} }
+    };
+    if (typeof requestAnimationFrame === "undefined") { finish(); return; }
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur);
+      apply(k);
+      if (k < 1) this._bgmFade = requestAnimationFrame(step);
+      else finish();
+    };
+    this._bgmFade = requestAnimationFrame(step);
+  },
   _startLoop(name) {
     if (this._loops[name]) return;
     const ctx = this._ready(); if (!ctx) return;
@@ -130,7 +243,8 @@ Object.assign(GAME, {
     s._auShield = h.shield; s._auArmor = h.armor;
     // tractor hum: on while the beam holds anything, off the moment it doesn't
     // (covers grab, release, drop-all, fuel-out auto-drop, and dock deposit)
-    if (s.tows.length > 0 && !s.docked && !s.dead) AUDIO.play("tractor");
+    if (s.sfxMuted) AUDIO.stop("tractor");
+    else if (s.tows.length > 0 && !s.docked && !s.dead) AUDIO.play("tractor");
     else AUDIO.stop("tractor");
     // low-shield alarm, at most once every 5s (timePlayed = monotonic clock)
     if (!s.dead && !s.docked && h.shield < h.shieldMax * 0.2) {
@@ -139,14 +253,42 @@ Object.assign(GAME, {
         AUDIO.play("warning");
       }
     }
+    // Space pool while flying (and docked); planet bed on the surface.
+    // Title / victory early-out in update() fades BGM via setBgm(null).
+    let bed = "space";
+    if (s.onPlanet) {
+      AUDIO._spaceInSpace = false;
+      const k = String(s.currentPlanetName || "").toLowerCase();
+      bed = (AUDIO.BGM_WORLD && AUDIO.BGM_WORLD[k]) || "mira";
+    } else {
+      bed = AUDIO._spaceBed(dt);
+    }
+    AUDIO.setBgm(bed);
   },
-  // HUD speaker toggle — s.audioMuted rides the save blob (save.js whitelist)
-  // and also silences the legacy sfx() one-shots in config.js.
+  // HUD speaker — opens the Music / SFX popup (s.audioMenuOpen, session-only).
   toggleMute() {
+    this.state.audioMenuOpen = !this.state.audioMenuOpen;
+  },
+  _syncAudioMuted() {
     const s = this.state;
-    s.audioMuted = !s.audioMuted;
-    if (s.audioMuted) AUDIO.stopAll();
-    toast(s.audioMuted ? "audio muted" : "audio on");
+    s.audioMuted = !!(s.sfxMuted && s.musicMuted);
+  },
+  toggleMusicMute() {
+    const s = this.state;
+    s.musicMuted = !s.musicMuted;
+    this._syncAudioMuted();
+    if (s.musicMuted) AUDIO._haltBgm();
+    else { AUDIO.unlock(); AUDIO._syncBgm(); }
+    toast(s.musicMuted ? "music muted" : "music on");
+    if (this.saveGame) this.saveGame();
+  },
+  toggleSfxMute() {
+    const s = this.state;
+    s.sfxMuted = !s.sfxMuted;
+    this._syncAudioMuted();
+    if (s.sfxMuted) AUDIO.stop("tractor");
+    else AUDIO.unlock();
+    toast(s.sfxMuted ? "sfx muted" : "sfx on");
     if (this.saveGame) this.saveGame();
   },
 });

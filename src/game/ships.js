@@ -122,9 +122,14 @@ Object.assign(GAME, {
     g.setLineDash([]);
     if (locked) g.globalAlpha = 0.45;
     // every line ships a side-angle showroom render (pipeline.py playerlines
-    // `beauty`); the top-down flight sprite is the fallback if one is missing
-    if (!ART.draw(g, "ship_" + key + "_beauty", cx, cy, W * 0.86, 0))
-      if (!ART.draw(g, "ship_" + key, cx, cy, W * 0.62, 0))
+    // `beauty`); the top-down flight sprite is the fallback if one is missing.
+    // Beauty/_hero are not boot-loaded — kick decode and redraw once onload
+    // so the canvas does not stick on the procedural fallback.
+    const beautyKey = "ship_" + key + "_beauty", flightKey = "ship_" + key;
+    this._spWaitArt(beautyKey);
+    this._spWaitArt(flightKey);
+    if (!ART.draw(g, beautyKey, cx, cy, W * 0.86, 0))
+      if (!ART.draw(g, flightKey, cx, cy, W * 0.62, 0))
         SPRITES.draw(g, "ship", cx, cy, 3.0, -Math.PI / 2);
     g.globalAlpha = 1;
     if (locked) {
@@ -132,6 +137,23 @@ Object.assign(GAME, {
       g.fillStyle = "rgba(255,138,138,0.85)";
       g.fillText("⚠ LOCKED", cx, H - 14);
     }
+  },
+  // One-shot: beauty (and flight fallback) decode after first ensure. Guard
+  // so paging / credit ticks cannot stack listeners on the same Image.
+  _spWaitArt(artKey) {
+    if (HEADLESS || typeof ART === "undefined" || !ART.ensure) return;
+    const im = ART.ensure(artKey);
+    if (!im || im.complete) return;
+    const waiting = this._spArtWait || (this._spArtWait = new Set());
+    if (waiting.has(artKey)) return;
+    waiting.add(artKey);
+    im.addEventListener("load", () => {
+      waiting.delete(artKey);
+      if (HEADLESS) return;
+      const sp = this._sp;
+      if (!sp || !sp.panel) return;
+      this.renderShipsPanel();
+    }, { once: true });
   },
   renderShipsPanel() {
     const sp = this._shipsDOM(); if (!sp) return;
