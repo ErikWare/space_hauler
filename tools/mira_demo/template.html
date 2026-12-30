@@ -29,7 +29,7 @@ const card = (name, text, choices = [['Close', null]]) => OVERWORLD.say(null, { 
 const OFFERS = { fixer_brek: 'In the game: ten jobs, one after the other.', krag_voss: 'In the game: your main jobs.', mira_hobb: 'In the game: rumours, some marked on your map.', mira_tolva: 'In the game: explains routes and opens the warp map.', mira_jory: 'In the game: drone tips, and opens drones and fleet.' };
 const open = (act, p = MIRA_STATION.places[act], keeper) => { card(p.name.toUpperCase(), (act === 'store' && keeper ? '“' + line(keeper) + '”\n' : '') + 'In the game this opens: ' + p.opens + '.'); };
 const WALK = STATION_WALK.create(MIRA_STATION, {
-  style: 'mira', hull: () => 'vulture', mark: () => '!', use: open,
+  hull: () => 'vulture', mark: () => '!', use: open,
   portrait(key) { if (!key || !FACES[key]) return null; if (!faces[key]) { faces[key] = new Image(); faces[key].src = FACES[key]; } return faces[key]; },
   talk(n, f) { OVERWORLD.say(n, { name: f.name + (f.sub ? ' · ' + f.sub : ''), text: line(f) + (OFFERS[f.id] ? '\n' + OFFERS[f.id] : ''), choices: [['Leave', null]] }); },
   button: ['☰ Quick menu', () => card('QUICK MENU', 'In the game this opens the station menus from anywhere. Here:', ['shipbay', 'store', 'jobs', 'warp'].map(a => [MIRA_STATION.places[a].name, () => open(a)]).concat([['Close', null]]))],
@@ -45,7 +45,7 @@ const at = e => { const dpr = Math.min(2, devicePixelRatio || 1); return [(e.cli
 canvas.addEventListener('pointerdown', e => { const [x, y] = at(e); OVERWORLD.tap(x, y, S); });
 const down = {}, KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
 const steer = () => { input.ax = input.ay = 0; for (const k in down) if (down[k] && KEYS[k]) { input.ax += KEYS[k][0]; input.ay += KEYS[k][1]; } };
-addEventListener('keydown', e => { if (KEYS[e.code]) { down[e.code] = 1; steer(); e.preventDefault(); } if (e.repeat) return; if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') input.dock = true; if (e.code === 'KeyM') WALK.menu(true); if (e.code === 'Escape') { WALK.menu(false); OVERWORLD.hush(); } });
+addEventListener('keydown', e => { if (KEYS[e.code]) { down[e.code] = 1; steer(); e.preventDefault(); } if (e.repeat) return; if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') input.dock = true; if (e.code === 'KeyM') WALK.menu(true); if (e.code === 'Escape') WALK.hush(); });
 addEventListener('keyup', e => { delete down[e.code]; steer(); }); addEventListener('blur', () => { for (const k in down) delete down[k]; steer(); });
 
 const DEMO = window.DEMO = { WALK, frames: [], held: false, last: 0,
