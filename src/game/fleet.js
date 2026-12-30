@@ -406,7 +406,7 @@ Object.assign(GAME, {
                   tgt.dead = true; tgt.state = "DEAD";
                   if (this.isBattleMatch && this.isBattleMatch()) this.endBattleMatch("p2_down");
                 }
-              } else if (tgt.hp && tgt.hp.hull <= 0) this.onAlienKilled(tgt);
+              } else if (tgt.kind !== "emplacement" && tgt.hp && tgt.hp.hull <= 0) this.onAlienKilled(tgt);
             }
             d.wcd = (1 / ((ws[0].fireRate || 1) * rateMul));
             DronePilot.shot(d, ws[0]);
