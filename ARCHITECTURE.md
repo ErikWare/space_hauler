@@ -1,0 +1,27 @@
+# Architecture
+
+How the source is built up and the rules for new code. Plain JavaScript in `src/`, joined in the explicit order of the file list in `build.py` into one `game.html`. No framework, no bundler; that stays.
+
+## Who owns what
+Layer | Owns | May call
+---|---|---
+`src/content/` | data only: items; stations and residents (from SH-45, SH-46) | nothing
+`src/core/` | config, input, camera, physics | content
+`src/modules/` | the rules engine | core, content; never GAME
+rigs, `src/game/*_rig.js` | data in, picture out | rigs earlier in the load order; never read GAME or write saves
+`src/world/` | space; `rendering.js` links game objects to models | rigs, modules, core, content
+`src/game/` | features on GAME | everything above, and each other by name
+`src/main.js` | init, update, draw, boot | everything
+
+- `overworld.js`: planets, walking, rooms on planets. `station_room.js`: the one room player for all stations. `save.js`: the only reader and writer of save slots.
+- Talks: story and job briefings run through `vnStart`; small talk is lines in the resident's data. No other format.
+
+## Rules
+1. A new station or resident is a row of data. No `if (station === ...)` in code.
+2. Never read meaning from an id string; put a field on the row.
+3. Never reassign another module's function. Call the hook by name inside the original function.
+4. Station ids 0 to 9, `st<id>_r<rank>` ids and existing save fields never change. A new save field has a default when absent and is covered by an old-save fixture.
+5. No new `rnd()` call during world setup: the world is regenerated from one seed, so an extra call moves old players' worlds. Decoration uses its own seeded generator.
+6. A new room adds data, not a function named after a station.
+7. No new `typeof X !== "undefined"` guard for a module that is always built in. Browser and WebGL checks are fine.
+8. A replacement deletes the old code and pictures in the same change, unless they are the fallback without WebGL.

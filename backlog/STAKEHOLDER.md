@@ -17,3 +17,4 @@
 - **U-16** ANSWERED 2026-12-30 by default: online battles are not in v1.1.0; the user saw "next version" and did not object. Ask again when the next version opens.
 - **U-17** ANSWERED 2026-12-30: both mockups and their defaults approved; ten unique stations with their own residents, dock foreman one per faction (SH-39 to SH-42).
 - **U-18** Approve the cast list for the ten station rooms (SH-42): `backlog/v1.1.0-cast-list.md`, written 2026-12-30, 42 residents. Five decisions at its top, recommended: Brek becomes Berth Boss; the foremen keep their story ranks; the townspeople Sol and Yara are renamed Rurik and Elder Amsel; map mark and Orla's letter are built after the rooms work; board contact by player faction, room foreman by station faction. Default: none; the rooms after Mira wait for it.
+- **U-19** Which colour is each faction's, everywhere (SH-50)? Today five tables disagree. Default: Vex red, Krag amber, Nox violet; cyan stays the player's own.

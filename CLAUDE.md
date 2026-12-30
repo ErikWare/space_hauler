@@ -3,6 +3,7 @@ Version: sources `ios/space_hauler/space_hauler.xcodeproj/project.pbxproj` (MARK
 
 - Trunk: `main`. Push only when the user asks.
 - Read `OVERWORLD_HANDOFF.md` before touching planet surfaces. `STATUS.md` (parent folder) and `ROADMAP.md` are July history, not current.
+- Read `ARCHITECTURE.md` before adding or moving code: its rules bind every worker.
 - Edit `src/`, never `game.html` or `mobile/www/`: both are generated.
 - CHECK: `python3 build.py --check` must be ALL GREEN; commit the rebuilt `game.html` with the source.
 - Never break old saves: `ensureSave` migrates, never wipes.
