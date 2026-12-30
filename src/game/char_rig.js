@@ -20,7 +20,13 @@
 //
 // c.onHit = name => {}   fires when a tool lands (particles, sound).
 // c.toolTip()            {x, y} px from the foot point to the working end of the tool.
-// CharRig.prepare(look)  sculpts a look ahead of time (the first render does it otherwise).
+// CharRig.look(set, slot)  the look of a townsperson: 'mira', 'a'..'i' (or 0..8). LOOKS holds all 55 by id.
+// CharRig.prepare(look)  sculpts a look at once (the first render does it otherwise).
+// CharRig.prepareStep([looks and tool names], ms)  does the same a few ms at a time: call it every
+//                        frame until it returns 0; ready(look) tells when one may be drawn.
+// CharRig.renderer()    the three.js renderer the characters use, or null; bldg_rig.js draws with it too, so
+//                        the page opens one WebGL context. Leave its size and render target as you found them.
+// CharRig.keep([looks])  frees every other look's mesh; call it when a world is left.
 // { detail: 1 } makes a finer mesh for close-ups; the default 0.7 is for the map.
 const CharRig = (() => {
   'use strict';
@@ -85,6 +91,7 @@ const CharRig = (() => {
   const cut = (a, c, k) => ({ b: a.b, f: (x, y, z) => smax(a.f(x, y, z), -c.f(x, y, z), k || 0.01) });
   const and = (a, c, k) => ({ b: a.b.map((v, i) => i < 3 ? max(v, c.b[i]) : min(v, c.b[i])), f: (x, y, z) => smax(a.f(x, y, z), c.f(x, y, z), k || 0.01) });
   const off = (a, d) => ({ b: a.b.map((v, i) => i < 3 ? v - d : v + d), f: (x, y, z) => a.f(x, y, z) - d });
+  const gem = (w, h) => ({ b: [-w, -h, -w, w, h, w], f: (x, y, z) => { let d = -9; for (let i = 0; i < 3; i++) d = max(d, abs(x * cos(i * PI / 3 + 0.3) + z * sin(i * PI / 3 + 0.3))); const k = h * 0.45, sl = w / (h - k); return max(d - w, (d + (abs(y) - k) * sl - w) / hypot(1, sl)); } });   // six-sided crystal
   const slab = (c, n, h) => ({ b: [-9, -9, -9, 9, 9, 9], f: (x, y, z) => abs((x - c[0]) * n[0] + (y - c[1]) * n[1] + (z - c[2]) * n[2]) - h });
   const half = (c, n) => ({ b: [-9, -9, -9, 9, 9, 9], f: (x, y, z) => (x - c[0]) * n[0] + (y - c[1]) * n[1] + (z - c[2]) * n[2] });   // keeps the side n points away from
   const sym = a => ({ b: [-max(-a.b[0], a.b[3]), a.b[1], a.b[2], max(-a.b[0], a.b[3]), a.b[4], a.b[5]], f: (x, y, z) => min(a.f(x, y, z), a.f(-x, y, z)) });
@@ -99,17 +106,17 @@ const CharRig = (() => {
   // ── meshing: surface nets, snapped to the surface ───────────────────────
   const hex = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
   const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-  function meshPart(P, cell, out) {
+  function* meshPart(P, cell, out) {
     const { f, b } = P.s, c = cell, x0 = b[0] - c * 1.1, y0 = b[1] - c * 1.1, z0 = b[2] - c * 1.1;
     const nx = ceil((b[3] - x0) / c) + 2, ny = ceil((b[4] - y0) / c) + 2, nz = ceil((b[5] - z0) / c) + 2, sx = 1, sy = nx, sz = nx * ny;
     const D = new Float32Array(nx * ny * nz), V = new Int32Array(nx * ny * nz).fill(-1);
     // sample in 4-cell blocks; a block whose centre is far from the surface needs no detail
-    for (let k = 0; k < nz; k += 4) for (let j = 0; j < ny; j += 4) for (let l = 0; l < nx; l += 4) {
+    for (let k = 0; k < nz; k += 4, yield) for (let j = 0; j < ny; j += 4) for (let l = 0; l < nx; l += 4) {
       const m = f(x0 + (l + 1.5) * c, y0 + (j + 1.5) * c, z0 + (k + 1.5) * c), far = abs(m) > c * 5.5, k1 = min(nz, k + 4), j1 = min(ny, j + 4), l1 = min(nx, l + 4);
       for (let a = k; a < k1; a++) for (let b1 = j; b1 < j1; b1++) for (let d = l, i = l + b1 * sy + a * sz; d < l1; d++, i++) D[i] = far ? m : f(x0 + d * c, y0 + b1 * c, z0 + a * c);
     }
     const base = out.pos.length / 3, e = c * 0.08;
-    for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let l = 0; l < nx - 1; l++) {
+    for (let k = 0; k < nz - 1; k++, k % 3 || (yield)) for (let j = 0; j < ny - 1; j++) for (let l = 0; l < nx - 1; l++) {
       const i = l + j * sy + k * sz; let m = 0, n = 0, px = 0, py = 0, pz = 0;
       for (let q = 0; q < 8; q++) if (D[i + (q & 1) * sx + (q >> 1 & 1) * sy + (q >> 2) * sz] < 0) m |= 1 << q;
       if (m === 0 || m === 255) continue;
@@ -135,14 +142,17 @@ const CharRig = (() => {
     }
     return base;
   }
-  // Sculpt a list of parts into typed vertex data. Runs without a DOM.
-  function sculpt(parts, detail) {
+  // Sculpt a list of parts into typed vertex data, pausing often so a caller can spread it
+  // over frames. Runs without a DOM.
+  function* sculptor(parts, detail) {
     const out = { pos: [], nrm: [], idx: [] }, col = [], mat = [], si = [], sw = [];
     const solid = parts.filter(p => !p.ghost).map(p => [p.s.b, p.s.f]);
-    const near = (x, y, z, m) => { for (let i = 0; i < solid.length; i++) { const b = solid[i][0]; if (x < b[0] - m || y < b[1] - m || z < b[2] - m || x > b[3] + m || y > b[4] + m || z > b[5] + m) continue; const e = solid[i][1](x, y, z); if (e < m) m = e; } return m; };
+    let S = solid; const near = (x, y, z, m) => { for (let i = 0; i < S.length; i++) { const b = S[i][0]; if (x < b[0] - m || y < b[1] - m || z < b[2] - m || x > b[3] + m || y > b[4] + m || z > b[5] + m) continue; const e = S[i][1](x, y, z); if (e < m) m = e; } return m; };
     for (const p of parts) {
-      const base = meshPart(p, (p.cell || 0.016) / detail, out), n = out.pos.length / 3, flat = typeof p.c === 'number' ? hex(p.c) : null;
+      const base = yield* meshPart(p, (p.cell || 0.016) / detail, out), n = out.pos.length / 3, flat = typeof p.c === 'number' ? hex(p.c) : null, pb = p.s.b;
+      S = solid.filter(e => e[0].every((v, i) => i < 3 ? v < pb[i + 3] + 0.13 : v > pb[i - 3] - 0.13)); yield;
       for (let i = base; i < n; i++) {
+        if ((i - base) % 200 === 199) yield;
         const x = out.pos[i * 3], y = out.pos[i * 3 + 1], z = out.pos[i * 3 + 2], a = out.nrm[i * 3], b = out.nrm[i * 3 + 1], c = out.nrm[i * 3 + 2];
         let o = 0; for (const [d, w] of [[0.012, 0.3], [0.03, 0.3], [0.065, 0.24], [0.12, 0.16]]) o += w * clamp(1 - near(x + a * d, y + b * d, z + c * d, d) / d, 0, 1);
         const C = flat || p.c(x, y, z); col.push(C[0] * 255, C[1] * 255, C[2] * 255, 255 * clamp(1 - o * 1.05, p.ao || 0.12, 1));
@@ -154,6 +164,7 @@ const CharRig = (() => {
     }
     return { pos: new Float32Array(out.pos), nrm: new Int8Array(out.nrm.map((v, i) => Math.round(v * 127))), col: new Uint8Array(col), mat: new Uint8Array(mat), si: new Uint8Array(si), sw: new Uint8Array(sw), idx: out.pos.length / 3 > 65535 ? new Uint32Array(out.idx) : new Uint16Array(out.idx) };
   }
+  const finish = g => { for (;;) { const r = g.next(); if (r.done) return r.value; } }, sculpt = (parts, detail) => finish(sculptor(parts, detail));
 
   // ── skeleton ────────────────────────────────────────────────────────────
   const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'eyes', 'brow', 'smile', 'mouth', 'hair', 'armR', 'foreR', 'handR', 'armL', 'foreL', 'handL', 'legR', 'shinR', 'footR', 'legL', 'shinL', 'footL', 'tail1', 'tail2', 'bib', 'bag', 'skF', 'skB', 'skR', 'skL', 'cape', 'prop'];
@@ -163,6 +174,18 @@ const CharRig = (() => {
     stout: { hipY: 0.268, hipX: 0.068, knY: 0.162, anY: 0.055, shY: 0.522, shX: 0.147, aU: 0.105, aL: 0.098, aA: 0.56, spY: 0.34, chY: 0.44, nkY: 0.58, hdY: 0.742, hs: 1.2, legR: 0.058, armR: 0.048, foot: 1.1, prof: [[0.205, 0.112, 0.1], [0.27, 0.14, 0.122], [0.34, 0.148, 0.128], [0.43, 0.14, 0.114], [0.505, 0.13, 0.097], [0.57, 0.06, 0.056]] },
     kid: { hipY: 0.26, hipX: 0.058, knY: 0.158, anY: 0.055, shY: 0.478, shX: 0.115, aU: 0.09, aL: 0.084, aA: 0.56, spY: 0.32, chY: 0.4, nkY: 0.53, hdY: 0.718, hs: 1.3, legR: 0.05, armR: 0.037, foot: 1.08, prof: [[0.21, 0.092, 0.084], [0.27, 0.112, 0.1], [0.34, 0.118, 0.104], [0.42, 0.108, 0.092], [0.47, 0.096, 0.08], [0.52, 0.05, 0.05]] },
   };
+  // What a person carries. at: grip = rigid in the right fist, R / L = hangs or stands
+  // upright from that fist, two = between both fists, side = under the left arm.
+  // arm: where the fist rests (chest frame), up: fist wraps an upright shaft, sway: swing with the step.
+  const PROPS = {
+    staff: { at: 'grip' }, crystal: { at: 'grip', two: 1 },
+    cane: { at: 'R', arm: [-0.165, -0.19, 0.1], step: 0.05, sway: 0.1 }, pole: { at: 'R', arm: [-0.185, -0.1, 0.1], up: 1, step: 0.05, sway: 0.1 }, wand: { at: 'R', arm: [-0.185, -0.1, 0.1], up: 1, step: 0.05, sway: 0.1 },
+    lantern: { at: 'R', arm: [-0.165, -0.1, 0.15], sway: 0.7 }, can: { at: 'L', arm: [0.175, -0.2, 0.05], step: 0.05, sway: 0.5 }, sled: { at: 'R', arm: [-0.18, -0.19, 0.06], step: 0.03, sway: 0.5 }, kite: { at: 'L', arm: [0.18, -0.06, 0.13], sway: 0.6 },
+    icepick: { at: 'R', arm: [-0.1, -0.15, 0.16], sway: 0 }, ship: { at: 'R', arm: [-0.105, -0.12, 0.17], sway: 0 },
+    lamp: { at: 'two', arm: [-0.04, -0.12, 0.175], sway: 0.6 }, cactus: { at: 'two', arm: [-0.052, -0.13, 0.175], up: 1, sway: 0 }, sprout: { at: 'two', arm: [-0.052, -0.13, 0.175], up: 1, sway: 0 }, slate: { at: 'two', arm: [-0.068, -0.125, 0.17], up: 1, sway: 0 },
+    helm: { at: 'side', arm: [0.19, -0.165, 0.1], pos: [0.085, -0.115, 0.055] }, basket: { at: 'side', arm: [0.115, -0.165, 0.15], pos: [0.055, -0.075, 0.12] },
+  };
+  const PIV = [1.6, 0.5, 0];                                       // new props are sculpted clear of the body, so neither shades the other
   function frameOf(look) {
     const F = Object.assign({}, FR[look.build || 'stout']), a = [sin(F.aA), -cos(F.aA), 0], J = {}, m = v => [-v[0], v[1], v[2]];
     F.torso = lathe(F.prof, 0.03); F.front = F.torso.rz(F.chY);
@@ -173,7 +196,9 @@ const CharRig = (() => {
     J.legL = [F.hipX, F.hipY - 0.01, 0]; J.shinL = [F.hipX, F.knY, 0]; J.footL = [F.hipX, F.anY, 0]; J.legR = m(J.legL); J.shinR = m(J.shinL); J.footR = m(J.footL);
     const nz = F.front * 0.72; J.tail1 = [0.03, F.nkY - 0.005, -nz - 0.02]; J.tail2 = add(J.tail1, [0.02, -0.075, -0.035]); J.bib = [0, F.nkY - 0.055, nz + 0.03];
     J.bag = [F.torso.rx(F.hipY + 0.06) + 0.012, F.hipY + 0.06, 0.01];
-    const rx = F.torso.rx(F.hipY) * 0.8, rz = F.torso.rz(F.hipY) * 0.8, sy = F.hipY + 0.035; J.skF = [0, sy, rz]; J.skB = [0, sy, -rz]; J.skL = [rx, sy, 0]; J.skR = [-rx, sy, 0]; J.cape = [0, F.nkY - 0.02, -nz * 0.6]; J.prop = J.handR;
+    const rx = F.torso.rx(F.hipY) * 0.8, rz = F.torso.rz(F.hipY) * 0.8, sy = F.hipY + 0.035; J.skF = [0, sy, rz]; J.skB = [0, sy, -rz]; J.skL = [rx, sy, 0]; J.skR = [-rx, sy, 0]; J.cape = [0, F.nkY - 0.02, -nz * 0.6]; J.prop = look.prop && PROPS[look.prop].at !== 'grip' ? PIV : J.handR;
+    const ht = look.hat; if (ht && (ht.s === 'straw' || ht.s === 'brim')) F.brim = { y: F.HC[1] - J.head[1] + 0.06 * F.hs, z: -0.002, r: (ht.w || (ht.s === 'straw' ? 0.245 : 0.225)) * F.hs };
+    if (ht && ['hood', 'helmet', 'dome'].includes(ht.s)) F.shell = { c: [0, F.HC[1] - J.head[1] + 0.005 * F.hs, -0.005], r: 0.225 * F.hs };
     F.J = J; F.arm = a; F.fist = 0.034; F.L1 = J.legL[1] - F.knY; F.L2 = F.knY - F.anY;
     F.ball = 0.045 * F.foot; F.heel = -0.032 * F.foot;
     return F;
@@ -184,6 +209,15 @@ const CharRig = (() => {
     const J = F.J, parts = [], put = (s, c, b, o) => { parts.push(Object.assign({ s, c, b }, o)); return s; };
     const HC = F.HC, hs = F.hs, H = (s, p, q) => at(p ? at(s, p, q) : s, HC, null, hs);
     const dark = (h, k) => mix(hex(h), [0.12, 0.05, 0.06], k === undefined ? 0.25 : k);
+    // surface patterns laid over a base colour: { s, c }
+    const blot = (x, y, z) => sin(x * 38 + 2 + sin(y * 27)) + sin(y * 33 + x * 21) + sin(z * 36 + y * 15);
+    const scale = (x, y, z) => { const v = (y + 2) * 21, row = floor(v), u = atan2(x, z) * 3.4 + (row & 1) * 0.5, fu = abs(u - floor(u) - 0.5) * 2, fv = v - row; return clamp(1.25 - hypot(fu, 1 - fv * 0.95), 0, 1); };
+    const PAT = {
+      smudge: (x, y, z) => ss(1.25, 1.6, blot(x, y, z)), scales: (x, y, z) => 1 - ss(0.1, 0.4, scale(x, y, z)),
+      frost: (x, y, z) => ss(F.shY - 0.045, F.shY + 0.05, y + 0.011 * blot(x * 2, y * 2, z * 2) + 0.012 * blot(z * 5, x * 5, y * 5)), spark: (x, y, z) => { const h = sin(floor(x * 74) * 12.99 + floor(y * 74) * 78.23 + floor(z * 74) * 37.72) * 43758.5; return h - floor(h) > 0.9 ? 1 : 0; },
+      fur: (x, y, z) => 0.5 + 0.5 * sin(x * 120 + sin(y * 90) * 2) * sin(y * 110 + z * 60), leaf: (x, y, z) => ss(0.1, 0.7, abs(sin((x + y) * 62) * sin((z - y) * 62))),
+    };
+    const pat = (p, c) => { if (!p) return c; const f = PAT[p.s], C = hex(p.c), b = typeof c === 'number' ? () => hex(c) : c; return (x, y, z) => mix(b(x, y, z), C, f(x, y, z) * (p.k || 1)); };
     // weights
     const wTorso = (x, y) => { const a = ss(F.hipY, F.spY + 0.02, y), b = ss(F.spY + 0.01, F.chY + 0.03, y); return [B.hips, 1 - a, B.spine, a * (1 - b), B.chest, a * b]; };
     const wArm = s => { const S = s > 0 ? 'L' : 'R', sh = J['arm' + S], d = [F.arm[0] * s, F.arm[1], 0]; return (x, y, z) => { const t = (x - sh[0]) * d[0] + (y - sh[1]) * d[1], e = ss(F.aU - 0.028, F.aU + 0.028, t), c = 1 - ss(-0.045, 0.012, t); return [B['fore' + S], e, B['arm' + S], (1 - e) * (1 - c), B.chest, (1 - e) * c]; }; };
@@ -202,25 +236,32 @@ const CharRig = (() => {
     const skull = uni(0.07, cran, at(ell(0.141, 0.094, 0.12), [0, -0.054, 0.007]));
     const faceZ = (x, y) => { let z = 0.25; for (let i = 0; i < 40; i++) z -= skull.f(x, y, z) * 0.8; return z; };
     const cheek = (x, y, z) => { x = (x - HC[0]) / hs; y = (y - HC[1]) / hs; z = (z - HC[2]) / hs; const d = hypot((abs(x) - 0.083) / 0.047, (y + 0.05) / 0.036), n = hypot(x, y + 0.03, z - 0.135) / 0.034; const k = z > 0 ? 0.74 * (1 - ss(0.2, 1.25, d)) : 0, e = abs(x) > 0.128 ? 0.4 * ss(0.05, 0.0, hypot(abs(x) - 0.162, y + 0.024, z - 0.025)) : 0; return mix(S0, hex(blush), max(k, e, 0.8 * (1 - ss(0.35, 0.95, n)))); };
-    put(H(uni(0.02, skull, at(ell(0.0195, 0.018, 0.018), [0, -0.03, faceZ(0, -0.03) + 0.007]), sym(at(cut(ell(0.034, 0.045, 0.022), at(ell(0.023, 0.029, 0.014), [0.005, 0, 0.022]), 0.012), [0.15, -0.024, -0.004], qe(0, -0.35, -0.12))))), cheek, B.head, { skin: 1, g: 0.3, cell: 0.0125, grain: 0.12 });
+    const hat0 = look.hat && look.hat.s;                          // a hood hides the ears
+    put(H(uni(0.02, skull, at(ell(0.0195, 0.018, 0.018), [0, -0.03, faceZ(0, -0.03) + 0.007]), ...(hat0 === 'hood' ? [] : [sym(at(cut(ell(0.034, 0.045, 0.022), at(ell(0.023, 0.029, 0.014), [0.005, 0, 0.022]), 0.012), [0.15, -0.024, -0.004], qe(0, -0.35, -0.12)))]))), cheek, B.head, { skin: 1, g: 0.3, cell: 0.0125, grain: 0.12 });
     put(at(tube([[0, F.nkY - 0.05, -0.004, 0.05], [0, F.nkY + 0.05, -0.004, 0.045]]), [0, 0, 0]), skin, (x, y) => { const w = ss(F.nkY - 0.02, F.nkY + 0.04, y); return [B.chest, 1 - w, B.head, w]; }, { skin: 1, cell: 0.02 });
-    if (!look.visor) {
+    if (look.visor) {
+      put(H(at(ell(0.15, 0.115, 0.153), [0, -0.018, 0.004])), look.visor[0], B.head, { cell: 0.0125, g: 1, grain: 0 });
+      put(H(sym(at(ell(0.018, 0.024, 0.008), [0.053, -0.008, 0.144], qe(0, 0.36, 0)))), look.visor[1], B.eyes, { cell: 0.0068, glow: 1, g: 0, grain: 0, ghost: 1 });
+    } else {
       const ex = 0.053, ey = 0.002, ez = faceZ(ex, ey), eo = qe(-0.02, 0.36, 0);
-      put(H(sym(at(ell(0.0135, 0.0215, 0.0085), [ex, ey, ez], eo))), 0x2a1712, B.eyes, { g: 1, cell: 0.0062, grain: 0, ghost: 1 });
-      put(H(uni(0, ...[ex, -ex].map(x => at(ell(0.0048, 0.0055, 0.004), [x - 0.0045, ey + 0.009, ez + 0.0068])))), 0xffffff, B.eyes, { g: 0, glow: 0.8, cell: 0.0036, grain: 0, ghost: 1 });
+      if (look.eyes === 'shut') put(H(sym(tube([-0.021, -0.011, 0, 0.011, 0.021].map(d => { const x = ex + d, y = ey + 0.004 - d * d * 26; return [x, y, faceZ(x, y) + 0.001, abs(d) > 0.02 ? 0.003 : 0.0042]; })))), 0x4a2418, B.eyes, { cell: 0.0056, ghost: 1, grain: 0 });
+      else put(H(sym(at(ell(0.0135, 0.0215, 0.0085), [ex, ey, ez], eo))), 0x2a1712, B.eyes, { g: 1, cell: 0.0062, grain: 0, ghost: 1 });
+      if (look.eyes !== 'shut') put(H(uni(0, ...[ex, -ex].map(x => at(ell(0.0048, 0.0055, 0.004), [x - 0.0045, ey + 0.009, ez + 0.0068])))), 0xffffff, B.eyes, { g: 0, glow: 0.8, cell: 0.0036, grain: 0, ghost: 1 });
+      if (look.freckles) put(H(sym(uni(0, ...[[0.064, -0.03], [0.08, -0.022], [0.094, -0.034], [0.076, -0.042]].map(p => at(ell(0.0042, 0.0042, 0.003), [p[0], p[1], faceZ(p[0], p[1])]))))), look.freckles, B.head, { cell: 0.0046, ghost: 1, grain: 0 });
       const br = look.brow || {}, bc = br.c || (look.hair && look.hair.c) || 0x3a2418, ba = (br.a || 0) - 0.45, bw = br.w || 1, by = 0.045 + (br.y || 0), bp = [[0.03, by - 0.003 - ba * 0.02], [0.052, by + 0.005], [0.075, by - 0.004 + ba * 0.012]];
       put(H(sym(tube(bp.map((p, i) => [p[0], p[1], faceZ(p[0], p[1]) + 0.002, [0.0062, 0.0085, 0.005][i] * bw])))), bc, B.brow, { cell: 0.0062, ghost: 1, g: 0.15 });
       const my = -0.068, mp = [-0.024, -0.012, 0, 0.012, 0.024].map(x => { const y = my + (look.frown ? -1 : 1) * (x * x * 24 - 0.006); return [x, y, faceZ(x, y) + 0.0005, abs(x) > 0.02 ? 0.0028 : 0.0038]; });
       put(H(tube(mp)), 0x7c2f22, B.smile, { cell: 0.0052, ghost: 1, g: 0.2, grain: 0 });
       put(H(at(ell(0.02, 0.017, 0.007), [0, my - 0.002, faceZ(0, my) - 0.001])), (x, y) => mix(hex(0x5a1a18), hex(0xd8685a), ss(0.002, -0.014, (y - HC[1]) / hs - my)), B.mouth, { cell: 0.006, ghost: 1, g: 0.3, grain: 0 });
     }
+    if (look.mask) put(H(and(uni(0.03, off(skull, 0.013), at(ell(0.036, 0.036, 0.036), [0, -0.035, 0.128])), uni(0, { b: [-9, -9, -9, 9, 9, 9], f: (x, y, z) => max(y + 0.012 + abs(x) * 0.05, -z - 0.02, -y - 0.16) }), 0.01)), (x, y, z) => mix(dark(look.mask, 0.3), hex(look.mask), clamp(0.6 + 0.4 * sin((y - HC[1]) * 130 + x * 12), 0, 1)), B.head, { cell: 0.0115, g: 0.08, grain: 0.7 });
 
     // ─ hair: locks laid over the skull from (azimuth, elevation) to (azimuth, elevation); 0 = front, + = character's left ─
     const onSkull = (az, el, o) => { az = rad(az); el = rad(el); const d = [sin(az) * cos(el), sin(el), cos(az) * cos(el)]; let t = 0.3; for (let i = 0; i < 30; i++) t -= skull.f(d[0] * t, d[1] * t, d[2] * t) * 0.8; return mul(d, t + o); };
     const lock = (a0, e0, a1, e1, r0, r1, lift, end) => tube([0, 0.25, 0.5, 0.75, 1].map(t => { const p = onSkull(lerp(a0, a1, t), lerp(e0, e1, t), (lift || 0.008) * (0.6 + 0.8 * sin(t * PI)) + (end || 0) * t * t * t); return [p[0], p[1], p[2], lerp(r0, r1, t * t)]; }));
     const hair = look.hair, hat = look.hat || {};
-    if (hair && hat.s !== 'hood' && hat.s !== 'helmet') {
-      const st = hair.s, L = [], under = hat.s && hat.s !== 'goggles' && hat.s !== 'flower', hc = hair.c, hcol = (x, y, z) => { const t = ((y - HC[1]) / hs) * 2.2 + 0.35; return mix(dark(hc, 0.3), hex(hc), clamp(0.45 + t, 0, 1)); };
+    if (hair && !['hood', 'helmet', 'dome', 'wrap'].includes(hat.s)) {
+      const st = hair.s, L = [], under = hat.s && !['goggles', 'flower', 'welder'].includes(hat.s), hc = hair.c, hcol = (x, y, z) => { const t = ((y - HC[1]) / hs) * 2.2 + 0.35; return mix(dark(hc, 0.3), hex(hc), clamp(0.45 + t, 0, 1)); };
       const cap = o => cut(off(uni(0.05, cran, at(ell(0.12, 0.1, 0.09), [0, -0.02, -0.035])), o || 0.012), uni(0.02, at(ell(0.116, 0.138, 0.13), [0, -0.046, 0.115]), half([0, -0.085, 0], [0, 1, 0])), 0.012);
       let k = 0.016;
       if (st === 'tousled') {
@@ -234,27 +275,40 @@ const CharRig = (() => {
         L.push([0, 90, 30, 66, 0.036, 0.011, 0.014, 0.085], [60, 86, 100, 58, 0.036, 0.011, 0.014, 0.08], [-60, 86, -110, 58, 0.036, 0.011, 0.014, 0.08], [180, 86, 176, 60, 0.036, 0.011, 0.014, 0.08]);
       } else if (st === 'sides') { k = 0.035;                      // balding: cotton tufts over the ears
         both(s => L.push([s * 84, 34, s * 88, -10, 0.024, 0.022, 0.01], [s * 104, 36, s * 108, -18, 0.028, 0.024, 0.012], [s * 128, 34, s * 130, -24, 0.03, 0.025, 0.012], [s * 156, 34, s * 156, -26, 0.03, 0.025, 0.012]));
+        if (hair.top) for (const x of [-42, -14, 14, 42]) L.push([x, 60, x * 0.3, 88, 0.024, 0.034, -0.002], [x, 88, x > 0 ? 160 : -160, 50, 0.034, 0.03, -0.002], [180, 70, 180, -28, 0.036, 0.03, 0.004]);
+      } else if (st === 'crop') {
+        L.push([-40, 58, 40, 50, 0.02, 0.016, 0.002]);
       } else {                                                   // side-swept: neat, short, bun, braid
         k = 0.014; L.push([-38, 58, 68, 14, 0.032, 0.013, 0.01], [-38, 60, 40, 24, 0.032, 0.011, 0.012], [-38, 58, 12, 32, 0.028, 0.01, 0.01], [-40, 58, -70, 14, 0.028, 0.013, 0.01], [-30, 66, 84, 8, 0.03, 0.013, 0.008]);
         both(s => L.push([s * 100, 60, s * 102, -20, 0.032, 0.016, 0.008], [s * 130, 60, s * 130, -34, 0.034, 0.018, 0.008], [s * 158, 60, s * 158, -38, 0.034, 0.018, 0.008]));
       }
+      if (['cap', 'hard', 'ushanka'].includes(hat.s) && st !== 'sides') L.splice(0, L.findIndex(l => abs(l[0]) >= 72));   // no fringe under a peak
       const hd = [...L.map(l => lock(...l))]; if (st !== 'sides') hd.unshift(cap(under ? 0.006 : 0.013));
       if (under) for (let i = 0; i < hd.length; i++) hd[i] = cut(hd[i], half([0, hat.y || 0.064, 0.0], [0, -1, hat.s === 'brim' || hat.s === 'straw' ? 0 : 0.1]), 0.01);
       if (st === 'bun') hd.push(at(ell(0.046, 0.042, 0.046), [0, 0.165, -0.035]), at(ell(0.026, 0.02, 0.026), [0.012, 0.2, -0.04]));
-      put(H(uni(k, ...hd)), hcol, wHead, { cell: 0.0115, g: 0.35, grain: 0.25 });
-      if (st === 'braid') { const bd = []; for (let i = 0; i < 7; i++) bd.push(at(ell(0.026 - i * 0.0012, 0.022, 0.024), [0.112 + 0.008 * sin(i * 2.6) - i * 0.003, -0.07 - i * 0.029, min(0.03 + i * 0.024, 0.115)])); put(H(uni(0.006, ...bd)), hc, (x, y) => { const e = ss(HC[1] - 0.07 * hs, HC[1] - 0.2 * hs, y); return [B.head, 1 - e, B.hair, e]; }, { cell: 0.011, g: 0.35 }); }
+      if (hair.tuft) hd.push(at(tube([[0.01, 0.13, 0.02, 0.022], [0.016, 0.168, 0.03, 0.016], [0.034, 0.182, 0.032, 0.006]]), [0, 0, 0]));
+      const mop = uni(k, ...hd); if (hair.top) mop.b = mop.b.map((v, i) => i < 3 ? v - 0.02 : v + 0.02);   // deep blends bulge past the plain box
+      put(H(mop), hcol, wHead, { cell: 0.0115, g: 0.35, grain: 0.25 });
+      const plait = sd => { const bd = []; for (let i = 0; i < 7; i++) bd.push(at(ell(0.026 - i * 0.0012, 0.022, 0.024), [sd * (0.112 + 0.008 * sin(i * 2.6) - i * 0.003), -0.07 - i * 0.029, min(0.03 + i * 0.024, 0.115)])); put(H(uni(0.006, ...bd)), hc, (x, y) => { const e = ss(HC[1] - 0.07 * hs, HC[1] - 0.2 * hs, y); return [B.head, 1 - e, B.hair, e]; }, { cell: 0.011, g: 0.35 }); if (hair.tie) put(H(at(ell(0.021, 0.012, 0.021), [sd * 0.094, -0.262, 0.115])), hair.tie, B.hair, { cell: 0.008 }); };
+      if (st === 'braid') plait(1); if (st === 'twin') both(s => plait(s));
     }
     const beard = look.beard;
     if (beard) {
       const bc = beard.c, fz = faceZ(0, -0.07), P = [];
       if (beard.s === 'long') { P.push(at(ell(0.105, 0.05, 0.05), [0, -0.092, 0.062]), tube([[0, -0.1, 0.085, 0.07], [0, -0.19, 0.105, 0.052], [0.006, -0.285, 0.1, 0.012]])); both(s => P.push(tube([[s * 0.118, -0.02, 0.03, 0.018], [s * 0.105, -0.075, 0.055, 0.03]]), tube([[s * 0.045, -0.12, 0.13, 0.026], [s * 0.03, -0.235, 0.12, 0.01]]))); }
       if (beard.s === 'short') { P.push(at(cut(ell(0.13, 0.075, 0.115), at(ell(0.075, 0.05, 0.06), [0, 0.055, 0.1]), 0.02), [0, -0.075, 0.016])); }
+      if (beard.s === 'full') { P.push(at(ell(0.118, 0.07, 0.06), [0, -0.105, 0.058]), at(ell(0.08, 0.055, 0.05), [0, -0.15, 0.07])); both(s => P.push(tube([[s * 0.13, 0.0, 0.02, 0.018], [s * 0.118, -0.075, 0.045, 0.034]]))); }
+      if (beard.s === 'goatee') { P.push(at(ell(0.04, 0.034, 0.024), [0, -0.112, faceZ(0, -0.11) - 0.002])); both(s => P.push(tube([[s * 0.058, -0.06, faceZ(0.058, -0.06), 0.011], [s * 0.046, -0.1, faceZ(0.046, -0.1), 0.014]]))); }
       if (P.length) put(H(uni(0.016, ...P)), (x, y) => mix(dark(bc, 0.22), hex(bc), ss(-0.3, -0.05, (y - HC[1]) / hs)), (x, y) => { const e = 0.6 * ss(HC[1] - 0.12 * hs, HC[1] - 0.28 * hs, y); return [B.head, 1 - e, B.bib, e]; }, { cell: 0.0125, g: 0.15 });
       put(H(uni(0.008, ...[1, -1].map(s => tube([[s * 0.006, -0.05, fz + 0.012, 0.014], [s * 0.035, -0.056, fz + 0.004, 0.0135], [s * 0.066, -0.07, faceZ(0.066, -0.07) + 0.002, 0.005]])))), beard.m || bc, B.head, { cell: 0.0085, g: 0.15 });
     }
 
     // ─ headgear ─
-    if (hat.s === 'goggles' || look.goggles) {
+    if (look.goggles && look.goggles.ski) {                        // one wide lens over the hairline
+      const p = onSkull(0, 47, 0.0), q = qx(-0.72), pane = (hx, hy, o) => and(off(uni(0.05, cran, at(ell(0.12, 0.1, 0.09), [0, -0.02, -0.035])), o), at(box(hx, hy, 0.09, 0.028), p, q), 0.008), gc = look.goggles;
+      put(H(and(off(uni(0.05, cran, at(ell(0.12, 0.1, 0.09), [0, -0.02, -0.035])), 0.036), slab([0, 0.066, 0], norm([0, 1, -0.32]), 0.0165), 0.01)), gc.strap || 0x8a7b6c, B.head, { cell: 0.0105, g: 0.2 });
+      put(H(pane(0.1, 0.046, 0.052)), gc.c, B.head, { cell: 0.0095, g: 0.4 }); put(H(cut(pane(0.083, 0.03, 0.0585), at(box(0.018, 0.016, 0.1, 0.012), add(p, qr(q, [0, -0.032, 0])), q), 0.008)), gc.lens || 0xc98a5a, B.head, { cell: 0.0085, g: 1, grain: 0 });
+    } else if (hat.s === 'goggles' || look.goggles) {
       const n = norm([0, 1, -0.32]), gc = look.goggles || hat;
       put(H(and(off(uni(0.05, cran, at(ell(0.12, 0.1, 0.09), [0, -0.02, -0.035])), 0.0385), slab([0, 0.066, 0], n, 0.0165), 0.01)), gc.strap || 0x5b3524, B.head, { cell: 0.0095, g: 0.35 });
       for (const s of [1, -1]) {
@@ -265,37 +319,68 @@ const CharRig = (() => {
       put(H(box(0.012, 0.007, 0.007, 0.005), onSkull(0, 45, 0.05), qx(-0.5)), gc.c || 0xa56f38, B.head, { cell: 0.007, g: 0.6 });
     }
     if (hat.s === 'straw' || hat.s === 'brim') {
-      const w = hat.s === 'straw' ? 0.245 : 0.225, q = qx(-0.1), hy = 0.082, crown = hat.s === 'straw' ? uni(0.03, at(ell(0.125, 0.085, 0.125), [0, 0.035, 0]), at(ell(0.12, 0.03, 0.12), [0, 0.01, 0])) : cut(lathe([[-0.01, 0.132, 0.132], [0.05, 0.12, 0.122], [0.105, 0.098, 0.106]], 0.03), tube([[0, 0.125, -0.06, 0.03], [0, 0.12, 0.07, 0.03]]), 0.03);
-      const weave = hat.s === 'straw' ? (x, y, z) => { const r = hypot(x, z - HC[2]) / hs, k = 0.5 + 0.5 * sin(r * 230); return mix(hex(hat.c), dark(hat.c, 0.3), 0.55 * k); } : hat.c;
-      const wave = { b: [-w - 0.03, -0.05, -w - 0.03, w + 0.03, 0.05, w + 0.03], f: (x, y, z) => { const r = hypot(x, z) + 1e-6, sag = -0.018 * ss(0.1, w, r) + 0.022 * (x * x / (r * r)) * ss(0.12, w, r) - 0.012 * ss(0.14, w, r) * max(0, z / r); return hypot(max(r - w, 0), y - sag) - 0.0085; } };
-      put(H(uni(0.02, at(crown, [0, hy, -0.006], q), at(wave, [0, hy, -0.006], q))), weave, B.head, { cell: 0.0125, g: 0.12, grain: 0.7 });
+      const w = hat.w || (hat.s === 'straw' ? 0.245 : 0.225), rag = hat.rag || 0, q = qx(-0.1), hy = 0.082, crown = hat.cone ? lathe([[-0.012, 0.142, 0.142], [0.06, 0.112, 0.112], [0.125, 0.05, 0.05]], 0.03) : hat.s === 'straw' ? uni(0.03, at(ell(0.125, 0.085, 0.125), [0, 0.035, 0]), at(ell(0.12, 0.03, 0.12), [0, 0.01, 0])) : cut(lathe([[-0.01, 0.132, 0.132], [0.05, 0.12, 0.122], [0.105, 0.098, 0.106]], 0.03), tube([[0, 0.125, -0.06, 0.03], [0, 0.12, 0.07, 0.03]]), 0.03);
+      const weave = hat.s === 'straw' ? (x, y, z) => { const r = hypot(x, z - HC[2]) / hs, k = 0.5 + 0.5 * sin(r * 230); return mix(hex(hat.c), dark(hat.c, 0.3), 0.55 * k); } : hat.c, felt = pat(hat.pat, weave);
+      const wave = { b: [-w - 0.03, -0.05, -w - 0.03, w + 0.03, 0.05, w + 0.03], f: (x, y, z) => { let r = hypot(x, z) + 1e-6; if (rag) { const a = atan2(x, z); r *= 1 + rag * (sin(a * 19) + 0.7 * sin(a * 31 + 1)); } const sag = -0.018 * ss(0.1, w, r) + 0.022 * (x * x / (r * r)) * ss(0.12, w, r) - 0.012 * ss(0.14, w, r) * max(0, z / r); return hypot(max(r - w, 0), y - sag) - 0.0085; } };
+      put(H(uni(0.02, at(crown, [0, hy, -0.006], q), at(wave, [0, hy, -0.006], q))), felt, B.head, { brim: 1, cell: 0.0125, g: 0.12, grain: 0.7 });
       put(H(at(ring(0.131, 0.131, 0.012), [0, hy + 0.016, -0.007], q)), hat.band || 0x7a4a2c, B.head, { cell: 0.0105 });
     }
     if (hat.s === 'beanie') {
       const kn = (x, y, z) => { const a = atan2(x, z - HC[2]); return mix(hex(hat.c), dark(hat.c, 0.35), 0.5 + 0.5 * cos(a * 26)); };
       put(H(and(off(cran, 0.03), half([0, 0.07, 0], [0, -1, 0]), 0.012)), kn, B.head, { cell: 0.0105, g: 0.05, grain: 0.8 });
-      put(H(at(ring(0.137, 0.135, 0.024), [0, 0.078, -0.003], qx(-0.08))), kn, B.head, { cell: 0.0105, g: 0.05, grain: 0.8 });
+      put(H(at(ring(0.137, 0.135, 0.024), [0, 0.078, -0.003], qx(-0.08))), hat.c2 || kn, B.head, { cell: 0.0105, g: 0.05, grain: 0.8 });
       put(H(ell(0.036, 0.034, 0.036), [0, 0.2, -0.01]), hat.pom || hat.c, B.hair, { cell: 0.0105, g: 0, grain: 1 });
       if (hat.ties) both(s => put(H(uni(0.006, at(ell(0.018, 0.045, 0.026), [s * 0.142, 0.005, 0.0]), tube([[s * 0.147, -0.03, 0.004, 0.008], [s * 0.152, -0.1, 0.012, 0.008]]), at(ell(0.015, 0.022, 0.015), [s * 0.152, -0.12, 0.012]))), hat.c, wHead, { cell: 0.0085, g: 0.05, grain: 0.8 }));
     }
+    if (hat.lamp) {                                                // headlamp on its strap
+      const p = onSkull(0, 34, 0.036), q = qx(-0.32), o = hat.s === 'hard' ? 0.036 : 0.028;
+      put(H(and(off(cran, o), slab([0, 0.098, 0], norm([0, 1, -0.06]), 0.014), 0.008)), hat.strap || 0x4a4040, B.head, { cell: 0.0095, g: 0.3 });
+      put(H(uni(0.004, at(box(0.036, 0.036, 0.016, 0.014), p, q), at(tor(0.031, 0.009), add(p, qr(q, [0, 0, 0.016])), q))), hat.strap || 0x4a4040, B.head, { cell: 0.0085, g: 0.5 });
+      put(H(at(ell(0.029, 0.029, 0.013), add(p, qr(q, [0, 0, 0.016])), q)), hat.lamp, B.head, { cell: 0.0075, glow: 0.6, g: 0.8, grain: 0 });
+    }
+    if (hat.band && hat.s === 'cap') put(H(and(off(cran, 0.034), slab([0, 0.1, 0], [0, 1, -0.05], 0.034), 0.014)), hat.band, B.head, { cell: 0.0115, g: 0.9, grain: 0.05 });
     if (hat.s === 'cap' || hat.s === 'hard') {
-      put(H(uni(0.012, and(off(cran, hat.s === 'hard' ? 0.03 : 0.022), half([0, 0.072, 0], [0, -1, 0.05]), 0.012), hat.s === 'hard' ? at(ring(0.15, 0.158, 0.009), [0, 0.074, 0.006]) : at(ell(0.09, 0.0085, 0.07), [0, 0.078, 0.135], qx(0.12)))), hat.c, B.head, { cell: 0.0115, g: hat.s === 'hard' ? 0.7 : 0.2 });
-      if (hat.s === 'hard') put(H(uni(0.004, ...[-0.055, 0, 0.055].map(x => and(at(tor(0.166 - abs(x) * 0.25, 0.0125), [x, 0.018, 0], qy(PI / 2)), half([0, 0.085, 0], [0, -1, 0]), 0.01)))), hat.c2 || hat.c, B.head, { cell: 0.0105, g: 0.7 });
+      put(H(uni(0.012, and(off(cran, hat.s === 'hard' ? 0.03 : 0.022), half([0, 0.072, 0], [0, -1, 0.05]), 0.012), hat.s === 'hard' ? at(ring(0.15, 0.158, 0.009), [0, 0.074, 0.006]) : at(ell(0.09, 0.0085, 0.07), [0, 0.078, 0.135], qx(0.12)))), hat.bill ? (x, y, z) => hex((z - HC[2]) / hs > 0.13 ? hat.bill : hat.c) : hat.c, B.head, { cell: 0.0115, g: hat.g || (hat.s === 'hard' ? 0.7 : 0.2) });
+      if (hat.s === 'hard') put(H(uni(0.004, and(off(cran, 0.043), and(slab([0, 0, 0], [1, 0, 0], 0.03), half([0, 0.09, 0], [0, -1, 0])), 0.012), ...[-1, 1].map(x => and(off(cran, 0.037), and(slab([x * 0.074, 0, 0], [1, 0, 0], 0.009), half([0, 0.1, 0], [0, -1, 0])), 0.008)))), hat.c2 || hat.c, B.head, { cell: 0.0105, g: 0.7 });
     }
     if (hat.s === 'hood') {
-      const sh = cut(uni(0.05, off(cran, 0.032), at(ell(0.15, 0.13, 0.13), [0, -0.035, -0.02]), at(ell(0.05, 0.05, 0.06), [0, 0.13, -0.07])), uni(0.03, at(ell(0.112, 0.128, 0.12), [0, -0.03, 0.125]), half([0, -0.15, 0], [0, 1, 0])), 0.016);
-      put(H(sh), (x, y) => mix(dark(hat.c, 0.3), hex(hat.c), ss(-0.15, 0.06, (y - HC[1]) / hs)), wHead, { cell: 0.0125, g: 0.08, grain: 0.6 });
-      const rim = tube(Array.from({ length: 17 }, (_, i) => { const a = -2.35 + i * 4.7 / 16; return [0.122 * sin(a), -0.02 + 0.138 * cos(a), 0.086 + 0.018 * cos(a), 0.0135]; }));
+      const sh = cut(uni(0.05, off(cran, 0.034), at(ell(0.178, 0.135, 0.15), [0, -0.035, -0.02]), at(ell(0.075, 0.06, 0.075), [0, 0.112, -0.07])), uni(0.03, at(ell(0.118, 0.128, 0.13), [0, -0.03, 0.128]), half([0, -0.15, 0], [0, 1, 0])), 0.016);
+      put(H(sh), (x, y) => mix(dark(hat.c, 0.3), hex(hat.c), ss(-0.15, 0.06, (y - HC[1]) / hs)), wHead, { brim: 1, cell: 0.0135, g: 0.08, grain: 0.6 });
+      const rim = tube(Array.from({ length: 17 }, (_, i) => { const a = -2.35 + i * 4.7 / 16; return [0.128 * sin(a), -0.022 + 0.14 * cos(a), 0.108 + 0.004 * cos(a), 0.0185]; }));
       put(H(rim), hat.c2 || dark2(hat.c), B.head, { cell: 0.0105, g: 0.1, grain: 0.6 });
       if (hair) put(H(uni(0.01, ...[[-30, 54, -44, 20], [-24, 56, -16, 24], [-22, 56, 14, 25], [-22, 56, 42, 20]].map(l => lock(...l, 0.024, 0.009, 0.006)))), hair.c, B.head, { cell: 0.0105 });
     }
+    if (hat.s === 'dome' || hat.s === 'wrap') {                    // close to the skull, open at the face: metal shell or headscarf
+      const m = hat.s === 'dome', sh = cut(off(uni(0.05, cran, at(ell(0.135, 0.11, 0.1), [0, -0.03, -0.03])), m ? 0.026 : 0.021), uni(0.02, at(ell(0.122, 0.135, 0.13), [0, -0.062, 0.115]), half([0, m ? -0.07 : -0.13, 0], [0, 1, 0])), 0.014), fold = (x, y, z) => mix(dark(hat.c, 0.3), hex(hat.c), clamp(0.7 + 0.4 * sin((y - HC[1]) * 60 + abs(x) * 34), 0, 1));
+      put(H(sh), m ? hat.c : fold, B.head, { brim: m, cell: 0.0125, g: m ? 0.85 : 0.08, grain: m ? 0.06 : 0.7 });
+      if (m) put(H(and(off(cran, 0.034), and(slab([0, 0, 0], [1, 0, 0], 0.03), half([0, 0.075, 0], [0, -1, 0.1])), 0.008)), hat.c3, B.head, { cell: 0.0115, g: 0.5, ghost: 1 });
+      else put(H(uni(0.006, at(ell(0.026, 0.022, 0.022), [-0.148, -0.01, -0.03]), tube([[-0.15, -0.02, -0.03, 0.012], [-0.185, -0.055, -0.03, 0.03], [-0.2, -0.085, -0.028, 0.012]], 0.5), tube([[-0.15, -0.02, -0.04, 0.012], [-0.17, -0.09, -0.045, 0.028], [-0.176, -0.13, -0.045, 0.012]], 0.5))), fold, B.hair, { cell: 0.0098, g: 0.08, grain: 0.7 });
+    }
+    if (hat.s === 'welder') {                                      // mask tipped up on top of the head
+      const p = [0, 0.158, 0.062], q = qx(-0.42), W = (s, v) => at(s, add(p, qr(q, v || [0, 0, 0])), q);
+      put(H(uni(0.01, W(cut(box(0.104, 0.078, 0.07, 0.02), at(box(0.09, 0.09, 0.066, 0.02), [0, -0.03, -0.02]), 0.008)), and(off(uni(0.05, cran, at(ell(0.12, 0.1, 0.09), [0, -0.02, -0.035])), 0.034), slab([0, 0.066, 0], norm([0, 1, -0.32]), 0.014), 0.01))), hat.c, B.head, { cell: 0.0112, g: 0.45 });
+      put(H(uni(0.003, ...[1, -1].map(k => W(box(0.066, 0.0065, 0.008, 0.003), [0, 0.02 + k * 0.026, 0.07])), ...[1, -1].map(k => W(box(0.0065, 0.03, 0.008, 0.003), [k * 0.062, 0.02, 0.07])))), dark2(hat.c), B.head, { cell: 0.0082, g: 0.5 });
+      put(H(W(box(0.058, 0.022, 0.006, 0.003), [0, 0.02, 0.068])), hat.lens || 0x20242a, B.head, { cell: 0.0082, g: 1, grain: 0 }); both(s => put(H(at(ell(0.012, 0.022, 0.022), [s * 0.16, 0.055, 0.02])), dark2(hat.c), B.head, { cell: 0.0085, g: 0.6 }));
+    }
+    if (hat.s === 'ushanka') {
+      const fz = pat({ s: 'fur', c: 0x8a6a54, k: 0.45 }, hat.c2);
+      put(H(and(off(cran, 0.032), half([0, 0.07, 0], [0, -1, 0]), 0.012)), hat.c, B.head, { cell: 0.0125, g: 0.1, grain: 0.6 });
+      put(H(uni(0.02, at(ring(0.136, 0.13, a => 0.034 + 0.008 * max(0, cos(a))), [0, 0.09, -0.002]), at(box(0.075, 0.04, 0.02, 0.018), [0, 0.112, 0.146], qx(-0.2)))), fz, B.head, { cell: 0.0125, g: 0, grain: 1 });
+      both(s => put(H(uni(0.02, at(ell(0.032, 0.05, 0.056), [s * 0.158, 0.03, -0.004]), at(ell(0.03, 0.06, 0.05), [s * 0.172, -0.062, 0.004], qz(s * 0.16)))), fz, wHead, { cell: 0.0125, g: 0, grain: 1 }));
+    }
+    if (look.headset) {
+      const [hc, pad] = look.headset;
+      put(H(uni(0.006, and(tor(0.17, 0.0125), half([0, 0.0, 0], [0, -1, 0]), 0.006), ...[1, -1].map(s => at(ell(0.02, 0.044, 0.042), [s * 0.178, -0.02, 0])))), hc, B.head, { cell: 0.0102, g: 0.55 });
+      put(H(sym(at(ell(0.02, 0.05, 0.05), [0.162, -0.02, 0]))), pad, B.head, { cell: 0.0105, g: 0.25 });
+      const mz = faceZ(0.05, -0.08) + 0.022; put(H(tube([[0.182, -0.045, 0.015, 0.0062], [0.16, -0.082, 0.075, 0.0062], [0.075, -0.088, mz, 0.0062]])), hc, B.head, { cell: 0.0068 }); put(H(at(ell(0.021, 0.014, 0.014), [0.058, -0.087, mz + 0.004])), pad === hc ? 0x33302f : pad, B.head, { cell: 0.0078 });
+    }
     if (hat.s === 'helmet') {
-      put(H(cut(uni(0.03, off(cran, 0.045), at(ell(0.165, 0.12, 0.16), [0, -0.045, 0])), uni(0.02, at(box(0.108, 0.082, 0.12, 0.06), [0, -0.018, 0.14]), at(ell(0.142, 0.14, 0.135), [0, -0.012, 0.004])), 0.012)), hat.c, B.head, { cell: 0.0125, g: 0.75, grain: 0.08 });
+      put(H(cut(uni(0.03, off(cran, 0.045), at(ell(0.165, 0.12, 0.16), [0, -0.045, 0])), uni(0.02, at(box(0.108, 0.082, 0.12, 0.06), [0, -0.018, 0.14]), at(ell(0.142, 0.14, 0.135), [0, -0.012, 0.004])), 0.012)), hat.c, B.head, { brim: 1, cell: 0.0125, g: 0.75, grain: 0.08 });
       const fr = tube(Array.from({ length: 25 }, (_, i) => { const a = i * TAU / 24, sx = Math.sign(sin(a)) * Math.pow(abs(sin(a)), 0.6), sy = Math.sign(cos(a)) * Math.pow(abs(cos(a)), 0.6), x = 0.116 * sx, y = -0.018 + 0.088 * sy; return [x, y, 0.15 - 0.42 * x * x * 6 - 0.25 * y * y * 5, 0.0125]; }));
       put(H(fr), hat.c2, B.head, { cell: 0.0095, g: 0.5 });
       put(H(and(off(cran, 0.054), and(slab([0, 0, 0], [1, 0, 0], 0.024), half([0, 0.108, 0], [0, -1, -0.25])), 0.008)), hat.c3 || hat.c2, B.head, { cell: 0.0115, g: 0.6, ghost: 1 });
       both(s => put(H(uni(0.01, at(ell(0.022, 0.044, 0.044), [s * 0.168, -0.02, 0]), at(ell(0.012, 0.024, 0.024), [s * 0.186, -0.02, 0]))), (x) => abs(x) > 0.187 * hs ? hex(hat.c2) : hex(hat.c), B.head, { cell: 0.0105, g: 0.6 }));
-      put(H(uni(0.008, ...[[-30, 50, -40, 24], [-24, 52, -12, 27], [-22, 52, 16, 28], [-22, 52, 42, 24]].map(l => lock(...l, 0.018, 0.007, 0.003)))), hair ? hair.c : 0x5a3a28, B.head, { cell: 0.0095 });
+      if (hair) put(H(uni(0.008, ...[[-30, 50, -40, 24], [-24, 52, -12, 27], [-22, 52, 16, 28], [-22, 52, 42, 24]].map(l => lock(...l, 0.018, 0.007, 0.003)))), hair.c, B.head, { cell: 0.0095 });
     }
     if (hat.s === 'flower' || look.flower) {
       const p = onSkull(62, 34, 0.03), q = qm(qy(1.0), qx(-0.5)), pet = []; for (let i = 0; i < 5; i++) { const a = i * TAU / 5; pet.push(at(ell(0.021, 0.026, 0.009), [0.03 * sin(a), 0.03 * cos(a), 0.003], qz(-a))); }
@@ -307,14 +392,20 @@ const CharRig = (() => {
     const lg = look.legs || {}, bt = look.boots || {}, legC = lg.c === undefined ? 0x6f7040 : lg.c, bc = bt.c || 0x6d4330, fs = F.foot, topY = lg.short ? F.knY - 0.012 : bt.tall ? F.anY + 0.085 : F.anY + 0.045;
     const leg = s => uni(0.02, tube([[s * F.hipX, F.hipY - 0.005, 0, F.legR * 1.12], [s * F.hipX, F.knY, 0, F.legR * 0.98], [s * F.hipX, topY + 0.02, 0, F.legR * (lg.short ? 1.16 : 1.02)]]), at(ell(F.legR * 1.1, 0.022, F.legR * 1.1), [s * F.hipX, topY + 0.018, 0]));
     const seat = and(lathe(F.prof.slice(0, 3).map(p => [p[0], p[1] * 0.98, p[2] * 0.98]), 0.03), half([0, F.hipY + 0.05, 0], [0, 1, 0]));
-    put(uni(0, ...[1, -1].map(s => uni(0.03, seat, cut(leg(s), half([0, topY - 0.004, 0], [0, 1, 0]), 0.01)))), (x, y) => mix(dark(legC, 0.18), hex(legC), ss(topY, F.hipY, y)), wLegs, { cell: 0.0145, grain: 0.5, g: 0.12 });
+    put(uni(0, ...[1, -1].map(s => uni(0.03, seat, cut(leg(s), half([0, topY - 0.004, 0], [0, 1, 0]), 0.01)))), pat(lg.pat, (x, y) => mix(dark(legC, 0.18), hex(legC), ss(topY, F.hipY, y))), wLegs, { cell: 0.0145, grain: 0.5, g: 0.12 });
     if (lg.pocket) both(s => put(at(box(0.012, 0.026, 0.024, 0.008), [s * (F.hipX + F.legR * 0.98), F.knY + 0.045, 0.006]), dark2(legC), B[s > 0 ? 'legL' : 'legR'], { cell: 0.0105 }));
     both(s => {
       const S = s > 0 ? 'L' : 'R', x = s * F.hipX, wB = (px, y) => { const e = ss(F.anY - 0.005, F.anY + 0.035, y); return [B['foot' + S], 1 - e, B['shin' + S], e]; };
       if (lg.short) { put(tube([[x, F.knY, 0, 0.03], [x, F.anY, 0, 0.028]]), skin, wLeg(s), { skin: 1, cell: 0.0145 }); put(tube([[x, F.anY + 0.05, 0, 0.034], [x, F.anY + 0.01, 0, 0.034]]), lg.sock || 0xf0e8d8, wB, { cell: 0.0125 }); }
+      const legRing = (y, r, c, o) => put(at(ring(F.legR * r, F.legR * r, o || 0.0115), [x, y, 0]), c, wLeg(s), { cell: 0.0098, grain: 0.5 });
+      if (lg.stripe) legRing(lerp(topY, F.hipY, 0.36), 0.98, lg.stripe, 0.0135);
+      if (lg.roll) legRing(topY + 0.014, 0.98, lg.roll, 0.015);
+      if (lg.side) put(at(tube([[0, topY + 0.02, 0, 0.012], [0, F.hipY - 0.03, 0, 0.012]], 1), [x + s * F.legR * 0.98, 0, 0]), lg.side, wLeg(s), { cell: 0.0105 });
       const foot = uni(0.03, at(ell(0.036, 0.036, 0.04), [0, 0.03, -0.004]), at(ell(0.043, 0.033, 0.044), [s * 0.003, 0.03, 0.042])), up = bt.tall ? tube([[0, 0.05, -0.003, 0.0385], [0, F.anY / fs + 0.075, -0.003, 0.0435]]) : tube([[0, 0.045, -0.003, 0.036], [0, F.anY / fs + 0.03, -0.003, 0.0375]]);
       const boot = at(cut(uni(0.02, foot, up), half([0, 0.004, 0], [0, 1, 0]), 0.008), [x, 0, 0], null, fs);
-      put(boot, (px, y, z) => mix(dark(bc, 0.25), hex(bc), ss(0.0, 0.07, y)), wB, { cell: 0.0112, g: 0.45 });
+      put(boot, bt.bare ? skin : pat(bt.pat, (px, y, z) => mix(dark(bc, 0.25), hex(bc), ss(0.0, 0.07, y))), wB, { cell: 0.0112, g: bt.bare ? 0.25 : 0.45, skin: bt.bare ? 1 : 0 });
+      if (bt.bare) put(at(uni(0.003, and(off(foot, 0.006), slab([0, 0, 0.034], [0, 0, 1], 0.011), 0.004), and(off(foot, 0.005), slab([0, 0.05, 0], [0, 1, 0.3], 0.008), 0.004)), [x, 0, 0], null, fs), bc, B['foot' + S], { cell: 0.0095 });
+      if (bt.cuff) put(at(at(ring(0.043, 0.043, 0.0145), [0, F.anY / fs + (bt.tall ? 0.072 : 0.03), -0.003]), [x, 0, 0], null, fs), bt.cuff, B['shin' + S], { cell: 0.0105, grain: bt.fur ? 1 : 0.4, g: 0.1 });
       put(at(and(off(foot, 0.005), slab([0, 0.0085, 0], [0, 1, 0], 0.0095), 0.004), [x, 0, 0], null, fs), bt.sole || 0x3b2620, B['foot' + S], { cell: 0.0105, g: 0.2 });
       if (bt.tall) put(at(at(ring(0.0405, 0.0405, 0.009), [0, F.anY / fs + 0.082, -0.003]), [x, 0, 0], null, fs), dark2(bc), B['shin' + S], { cell: 0.0095 });
       if (bt.lace) { const lc = []; for (let i = 0; i < (bt.tall ? 5 : 3); i++) { const y = 0.062 + i * 0.0155, z = 0.041 + (i === 0 ? 0.012 : 0); lc.push(tube([[-0.019, y + 0.004, z - 0.008, 0.0036], [0, y, z, 0.0036], [0.019, y + 0.004, z - 0.008, 0.0036]])); } put(at(uni(0, ...lc), [x, 0, 0], null, fs), bt.lace, wB, { cell: 0.0062, ghost: 1 }); }
@@ -323,43 +414,56 @@ const CharRig = (() => {
     // ─ torso, sleeves, hands ─
     const top = look.top || {}, tc = top.c || 0xe9dcbf, th = top.puff ? 0.016 : 0.005, long = top.long || 0;
     const shirt = off(T, 0.001), sleeveC = top.sleeve || tc, bodyC = c => (x, y) => mix(dark(c, 0.2), hex(c), ss(F.hipY - 0.06, F.chY, y));
-    put(cut(shirt, half([0, F.hipY - 0.004, 0], [0, 1, 0])), top.shirt || tc, wTorso, { cell: 0.0155, grain: 0.4, g: 0.1 });
+    put(cut(shirt, half([0, F.hipY - 0.004, 0], [0, 1, 0])), top.shirt || pat(top.pat, tc), wTorso, { cell: 0.0155, grain: 0.4, g: 0.1 });
     both(s => {
-      const S = s > 0 ? 'L' : 'R', a = J['arm' + S], e = J['fore' + S], h = J['hand' + S], d = [F.arm[0] * s, F.arm[1], 0], r = F.armR + (top.puff ? 0.01 : 0), w = wArm(s), P = (p, k, rr) => [p[0] + d[0] * k, p[1] + d[1] * k, p[2], rr];
+      const S = s > 0 ? 'L' : 'R', a = J['arm' + S], e = J['fore' + S], h = J['hand' + S], d = [F.arm[0] * s, F.arm[1], 0], r = F.armR + (top.puff ? 0.01 : 0), w = wArm(s), P = (p, k, rr) => [p[0] + d[0] * k, p[1] + d[1] * k, p[2], rr], metal = s < 0 && look.metal, flesh = metal || skin, fo = metal ? { g: 0.85, grain: 0.15 } : { skin: 1, grain: 0.1 };
       const cutAt = top.short ? 0.055 : F.aU + F.aL * (top.roll ? 0.72 : 0.96);
       let sl = tube([P(a, -0.03, r * 0.8), P(a, 0.012, r * 1.12), P(a, min(F.aU, cutAt - 0.01), r * (top.short ? 1.12 : 1)), ...(top.short ? [] : [P(a, cutAt - 0.012, r * (top.wide || 1.02))])]);
       if (top.puff) sl = uni(0.008, ...[0, 0.045, 0.09, 0.135, 0.175].filter(k => k < cutAt).map(k => at(ell(r * 1.12, 0.032, r * 1.12), P(a, k, 0), qz(s * F.aA))));
-      put(and(sl, half(P(a, cutAt, 0), d), 0.01), sleeveC, w, { ao: 0.5, cell: 0.0125, grain: 0.45, g: top.g || 0.15 });
-      if (top.cuff !== undefined) put(at(ring(r * 1.0 * (top.wide || 1), r * 1.0 * (top.wide || 1), top.fur ? 0.02 : 0.0135), P(a, cutAt - 0.008, 0), qz(s * F.aA)), top.cuff, w, { cell: 0.0095, grain: top.fur ? 1 : 0.4, g: 0.05 });
-      if (top.short || top.roll) put(tube([P(a, 0.03, 0.031), P(a, F.aU, 0.03), P(h, 0, 0.0265)]), skin, w, { skin: 1, cell: 0.0125, grain: 0.1 });
+      if (top.pat && top.pat.s === 'scales') { const l = sl; sl = { b: l.b.map((v, i) => i < 3 ? v - 0.008 : v + 0.008), f: (x, y, z) => l.f(x, y, z) - 0.009 * scale(x - a[0] + d[1] * 0.2 * s, y, z) + 0.002 }; }
+      if (!top.bare) put(and(sl, half(P(a, cutAt, 0), d), 0.01), top.sleeve ? sleeveC : pat(top.pat, sleeveC), w, { ao: 0.5, cell: top.pat && top.pat.s === 'scales' ? 0.0098 : 0.0125, grain: top.fur === 2 ? 1 : 0.45, g: top.g || 0.15 });
+      if (top.cuff !== undefined && !top.bare) put(at(ring(r * 1.0 * (top.wide || 1), r * 1.0 * (top.wide || 1), top.fur ? 0.02 : top.cuffW || 0.0135), P(a, cutAt - 0.008, 0), qz(s * F.aA)), top.cuff, w, { cell: 0.0095, grain: top.fur ? 1 : 0.4, g: 0.05 });
+      if (top.bare) put(tube([P(a, -0.03, r * 0.72), P(a, 0.012, r * 0.98), P(a, F.aU, 0.037), P(h, 0, 0.029)]), flesh, w, Object.assign({ cell: 0.0125 }, fo));
+      else if (top.short || top.roll) put(tube([P(a, 0.03, 0.031), P(a, F.aU, 0.03), P(h, 0, 0.0265)]), flesh, w, Object.assign({ cell: 0.0125 }, fo));
+      const ga = look.gaunt; if (ga && !(ga.right && s > 0)) { const k0 = F.aU + F.aL * (1 - (ga.k || 0.8)), k1 = F.aU + F.aL * (ga.end || 1); put(and(tube([P(a, k0, 0.045), P(a, k1, 0.036)]), and(half(P(a, k1, 0), d), half(P(a, k0, 0), mul(d, -1)), 0.004), 0.008), ga.c, w, { cell: 0.0105, g: ga.g || 0.35 }); put(at(ring(0.041, 0.041, 0.0098), P(a, k0 + 0.004, 0), qz(s * F.aA)), ga.rim || dark2(ga.c), w, { cell: 0.0088, g: ga.g || 0.35, glow: ga.glow || 0 }); }
       // fist, fingers curled round the grip axis (z), thumb forward
-      const gl = look.gloves, g = (x, y, z) => { const v = [x * s, y, z]; return v; }, fg = []; for (let i = 0; i < 4; i++) { const z = 0.021 - i * 0.0145; fg.push(tube([[...g(0.012, -0.012, z), 0.0092], [...g(0.013, -0.04, z), 0.0095], [...g(-0.006, -0.05, z), 0.0092], [...g(-0.014, -0.036, z), 0.0085]])); }
+      const gl = Array.isArray(look.gloves) ? look.gloves[s > 0 ? 0 : 1] : look.gloves, g = (x, y, z) => { const v = [x * s, y, z]; return v; }, fg = []; for (let i = 0; i < 4; i++) { const z = 0.021 - i * 0.0145; fg.push(tube([[...g(0.012, -0.012, z), 0.0092], [...g(0.013, -0.04, z), 0.0095], [...g(-0.006, -0.05, z), 0.0092], [...g(-0.014, -0.036, z), 0.0085]])); }
       const hand = uni(0.007, at(ell(0.021, 0.026, 0.028), g(0.004, -0.018, 0)), ...fg, tube([[...g(0.002, -0.008, 0.02), 0.0105], [...g(-0.008, -0.026, 0.034), 0.0105], [...g(-0.012, -0.038, 0.032), 0.009]]));
-      put(at(hand, h, qz(s * F.aA), F.hand || (look.build === 'slim' ? 1.08 : 1.2)), gl || skin, B['hand' + S], { skin: gl ? 0 : 1, cell: 0.0088, grain: gl ? 0.4 : 0.1 });
+      put(at(hand, h, qz(s * F.aA), F.hand || (look.build === 'slim' ? 1.08 : 1.2)), gl || flesh, B['hand' + S], Object.assign({ cell: 0.0088 }, gl ? { grain: 0.4 } : fo));
       if (gl) put(at(ring(0.031, 0.031, 0.011), P(h, -0.004, 0), qz(s * F.aA)), dark2(gl), w, { cell: 0.0095 });
       if (look.patch) put(at(box(0.008, 0.019, 0.016, 0.005), add(P(a, 0.052, 0).slice(0, 3), [s * cos(F.aA) * r * 1.02, sin(F.aA) * r * 1.02, 0.004]), qz(s * F.aA)), look.patch, B['arm' + S], { cell: 0.0072 });
-      if (top.stripe) for (const k of [0.045, F.aU + 0.03]) put(at(ring(r * 0.93, r * 0.93, 0.0105), P(a, k, 0), qz(s * F.aA)), top.stripe, w, { ao: 0.5, cell: 0.0092, g: 0.6 });
+      if (top.stripe) for (const k of [0.066, F.aU + 0.03]) put(at(ring(r * 0.93, r * 0.93, top.stripeW || 0.0105), P(a, k, 0), qz(s * F.aA)), top.stripe, w, { ao: 0.5, cell: 0.0092, g: 0.6 });
+      if (top.band) for (const k of [0.03, 0.075, F.aU + 0.03]) put(at(ring(r * 0.99, r * 0.99, 0.0125), P(a, k, 0), qz(s * F.aA)), top.band, w, { ao: 0.5, cell: 0.0098, g: 0.35 });
       if (look.epaul) put(uni(0.01, at(ell(0.066, 0.034, 0.06), [s * (F.shX + 0.004), F.shY + 0.034, 0], qz(-s * 0.45)), at(ring(0.06, 0.055, 0.009), [s * (F.shX + 0.012), F.shY + 0.02, 0], qz(-s * 0.45))), look.epaul, (x, y, z) => [B['arm' + S], 0.45, B.chest, 0.55], { cell: 0.0105, g: 0.85 });
     });
+    const front = (x, y) => F.fz ? F.fz(x, y) : (() => { let z = 0.3; for (let i = 0; i < 40; i++) z -= (T.f(x, y, z) - 0.008) * 0.7; return z; })();
     const hem = top.hem || (long ? 0 : F.hipY + 0.022), open = top.open || 0;
     if (top.s !== 'shirt') {
       // coat body: the torso profile carried down to the hem and flared
       const yb = long ? lerp(F.hipY, 0.03, long) : hem, pr = F.prof.filter(p => p[0] > yb + 0.03 && p[0] > F.hipY - 0.01).map(p => [p[0], p[1] + th + 0.008, p[2] + th + 0.008]), fl = top.flare || 0.03; pr.unshift([yb, T.rx(max(yb, F.hipY)) + th + 0.008 + (long ? fl : 0.004), T.rz(max(yb, F.hipY)) + th + 0.008 + (long ? fl : 0.004)]);
       let body = lathe(pr, 0.022);
       if (top.puff && !top.smooth) { const l = body, b0 = l.b; body = { b: b0.map((v, i) => i < 3 ? v - 0.008 : v + 0.008), f: (x, y, z) => l.f(x, y, z) - 0.007 * abs(sin((y - yb) * PI / 0.058)) + 0.002 }; }
+      if (top.pat && top.pat.s === 'scales') { const l = body; body = { b: l.b.map((v, i) => i < 3 ? v - 0.01 : v + 0.01), f: (x, y, z) => l.f(x, y, z) - 0.01 * scale(x, y, z) + 0.002 }; }
       const full = body, wS = long ? wSkirt(yb) : wTorso;
-      if (open) body = cut(body, { b: [0, 0, 0, 0, 0, 0], f: (x, y, z) => max(abs(x) - open * (long ? lerp(1.5, 0.75, ss(yb, F.chY, y)) : lerp(1.05, 1.2, ss(F.hipY, F.shY, y))), -z) }, 0.012);
-      put(body, (x, y) => mix(dark(tc, 0.22), hex(tc), ss(yb, F.chY, y)), wS, { cell: 0.0142, grain: top.fur === 2 ? 1 : 0.45, g: top.g || 0.18 });
+      const gap = y => open * (long ? lerp(1.5, 0.75, ss(yb, F.chY, y)) : lerp(1.05, 1.2, ss(F.hipY, F.shY, y))); if (open) body = cut(body, { b: [0, 0, 0, 0, 0, 0], f: (x, y, z) => max(abs(x) - gap(y), -z) }, 0.012);
+      const shade = (x, y, z) => mix(dark(tc, 0.22), hex(tc), ss(yb, F.chY, y));
+      put(body, pat(top.pat, top.side ? (x, y, z) => mix(shade(x, y, z), hex(top.side), ss(0.055, 0.068, abs(x) - 0.02 * sin((y - F.hipY) * 14)) * ss(-0.06, -0.04, z)) : shade), wS, { cell: top.pat && (top.pat.s === 'scales' || top.pat.s === 'spark') ? 0.0105 : 0.0142, grain: top.fur === 2 ? 1 : 0.45, g: top.g || 0.18 });
       if (top.trim !== undefined && long) put(at(ring(T.rx(max(yb, F.hipY)) + th + fl - 0.002, T.rz(max(yb, F.hipY)) + th + fl - 0.002, top.fur ? 0.022 : 0.012), [0, yb + 0.012, 0]), top.trim, wS, { cell: 0.0115, grain: top.fur ? 1 : 0.4, g: 0.05 });
       const Bd = off(full, 0), fz = (x, y) => { let z = 0.3; for (let i = 0; i < 40; i++) z -= Bd.f(x, y, z) * 0.7; return z; };
       F.fz = fz;
-      if (top.line !== undefined) put(tube([0, 0.2, 0.4, 0.6, 0.8, 1].map(t => { const y = lerp(yb + 0.02, F.shY + 0.005, t); return [0, y, fz(0, y) - 0.002, top.lineW || 0.006]; })), top.line, wS, { cell: 0.0082 });
+      if (top.edge !== undefined) { put(and(off(full, 0.004), { b: [-9, -9, 0, 9, 9, 9], f: (x, y, z) => max(abs(abs(x) - gap(y) - 0.013) - (top.edgeW || 0.0125), 0.02 - z, y - F.shY - 0.03) }, 0.006), top.edge, wS, { cell: 0.0105, g: 0.12 }); }
+      if (top.wrap !== undefined) put(tube([0, 0.25, 0.5, 0.75, 1].map(t => { const x = lerp(0.055, -0.07, t), y = lerp(F.shY + 0.018, F.hipY + 0.05, t); return [x, y, fz(x, y) - 0.003, 0.0135]; })), top.wrap, wS, { cell: 0.0102, g: 0.1 });
+      if (top.frog !== undefined) { const bs = []; for (let i = 0; i < 3; i++) { const y = lerp(F.hipY + 0.085, F.shY - 0.035, i / 2); for (const x of top.frogs ? [-1, 1] : [1]) bs.push(tube([[0, y, fz(0, y) + 0.004, 0.0085], [x * 0.042, y + 0.004, fz(0.042, y) + 0.001, 0.0075]])); } put(uni(0.002, ...bs), top.frog, wS, { cell: 0.0078, g: 0.4, ghost: 1 }); }
       if (top.btn !== undefined) { const bs = []; for (let i = 0; i < 4; i++) { const y = lerp(yb + 0.055, F.shY - 0.02, i / 3), x = top.line === undefined ? 0.0 : 0.02; bs.push(at(ell(0.0095, 0.0095, 0.006), [x, y, fz(x, y) + 0.002])); } put(uni(0, ...bs), top.btn, wS, { cell: 0.0056, g: 0.7, ghost: 1 }); }
       if (top.pocket) both(s => { const y = long ? F.hipY + 0.02 : F.hipY + 0.07, x = s * T.rx(y) * 0.6, z = fz(x, y); put(uni(0.002, at(box(0.03, 0.026, 0.01, 0.008), [x, y, z - 0.002], qe(-0.05, s * 0.6, 0)), at(box(0.032, 0.009, 0.013, 0.006), [x, y + 0.021, z - 0.002], qe(-0.05, s * 0.6, 0))), () => dark(tc, 0.13), wS, { cell: 0.0085 }); });
       if (top.lapel !== undefined) both(s => { const p = [0.026, 0.05].map(k => k * s); put(at(uni(0.004, tube([[p[0] * 1.2, F.shY - 0.055, 0, 0.012], [p[1] * 1.15, F.shY - 0.012, 0, 0.024], [p[1] * 0.95, F.shY + 0.025, -0.02, 0.018]], 0.42)), [0, 0, fz(0.045, F.shY - 0.03) - 0.002]), top.lapel, B.chest, { cell: 0.0085, g: 0.25 }); });
     }
-    if (top.collar !== undefined) put(at(ring((top.fur ? 0.086 : 0.066) * (F.hs * 0.95), (top.fur ? 0.08 : 0.062) * F.hs * 0.95, top.fur ? 0.046 : 0.021, a => 0.012 - (top.vee || 0.012) * max(0, cos(a))), [0, F.nkY - 0.012, 0]), top.collar, B.chest, { cell: 0.0112, grain: top.fur ? 1 : 0.4, g: 0.08 });
-    if (top.stripe) { put(and(off(T, th + 0.017), slab([0, F.hipY + 0.055, 0], [0, 1, 0], 0.0125), 0.004), top.stripe, wTorso, { cell: 0.0115, g: 0.6 }); both(s => put(and(off(T, th + 0.0175), uni(0, slab([s * 0.07, 0, 0], [1, 0, 0], 0.0115)), 0.004), top.stripe, wTorso, { cell: 0.0125, g: 0.6 })); }
+    if (top.line !== undefined) put(tube([0, 0.2, 0.4, 0.6, 0.8, 1].map(t => { const y = lerp((top.s === 'shirt' ? F.hipY : long ? lerp(F.hipY, 0.03, long) : hem) + 0.02, F.shY + 0.005, t); return [0, y, front(0, y) - 0.002, top.lineW || 0.006]; })), top.line, top.s !== 'shirt' && long ? wSkirt(lerp(F.hipY, 0.03, long)) : wTorso, { cell: 0.0082 });
+    if (top.col === 'stand') put(at(cut(rev([[0.072, -0.035], [0.105, 0.0], [0.156, top.colH || 0.05]], 0.0125), { b: [0, 0, 0, 0, 0, 0], f: (x, y, z) => max(abs(x) - 0.03 - max(0, y) * 0.75, -z) }, 0.012), [0, F.nkY - 0.01, 0], null, F.hs / 1.2), top.collar, B.chest, { cell: 0.0105, g: top.g || 0.12, grain: 0.4 });
+    else if (top.collar !== undefined) { const [cR, cr] = { ring: [0.13, 0.031], puff: [0.094, 0.047] }[top.col] || (top.fur ? [0.086, 0.046] : [0.066, 0.021]); put(at(ring(cR * (F.hs * 0.95), (cR - 0.005) * F.hs * 0.95, cr, a => 0.012 - (top.vee || 0.012) * max(0, cos(a))), [0, F.nkY - 0.012, 0]), top.collar, B.chest, { cell: 0.0112, grain: top.fur ? 1 : 0.4, g: 0.08 }); if (top.colLine) put(at(ring((cR + 0.022) * F.hs * 0.95, (cR + 0.017) * F.hs * 0.95, 0.009), [0, F.nkY - 0.016, 0]), top.colLine, B.chest, { cell: 0.0092 }); }
+    if (top.stripe) { put(and(off(T, th + 0.017), uni(0, ...(top.stripes || [0.055]).map(y => slab([0, F.hipY + y, 0], [0, 1, 0], top.stripeW || 0.0125))), 0.004), top.stripe, wTorso, { cell: 0.0115, g: 0.6 }); both(s => put(and(off(T, th + 0.0175), and(slab([s * 0.07, 0, 0], [1, 0, 0], top.stripeW || 0.0115), half([0, F.hipY + (top.stripes ? max(...top.stripes) : -1), 0], [0, -1, 0])), 0.004), top.stripe, wTorso, { cell: 0.0125, g: 0.6 })); }
+    const sk = look.skirt;
+    if (sk) { const yb = lerp(F.hipY, 0.03, sk.long || 0.8), l = lathe([[yb, T.rx(F.hipY) + (sk.flare || 0.02), T.rz(F.hipY) + (sk.flare || 0.02)], [F.hipY, T.rx(F.hipY) + 0.007, T.rz(F.hipY) + 0.007], [F.chY, T.rx(F.chY) + 0.007, T.rz(F.chY) + 0.007], [F.shY, T.rx(F.shY) + 0.005, T.rz(F.shY) + 0.005]], 0.015); put(l, pat(sk.pat, (x, y) => mix(dark(sk.c, 0.25), hex(sk.c), ss(yb, F.hipY + 0.05, y))), wSkirt(yb), { cell: sk.pat ? 0.0115 : 0.0145, g: 0.12, grain: 0.5 }); }
     const ov = look.overalls;
     if (ov !== undefined) {
       const y1 = F.shY - 0.05; put(uni(0.004, and(off(T, 0.0125), half([0, F.hipY + 0.045, 0], [0, 1, 0]), 0.008), and(off(T, 0.0125), { b: [-9, -9, -9, 9, 9, 9], f: (x, y, z) => max(abs(x) - 0.072, y - y1, -abs(z) + 0.02) }, 0.012)), bodyC(ov), wTorso, { cell: 0.0125, grain: 0.7 });
@@ -368,11 +472,11 @@ const CharRig = (() => {
     }
     const ap = look.apron;
     if (ap !== undefined) {
-      const yb = 0.12, sk = lathe([[yb, T.rx(F.hipY) + 0.034, T.rz(F.hipY) + 0.036], [F.hipY, T.rx(F.hipY) + 0.021, T.rz(F.hipY) + 0.021], [F.chY, T.rx(F.chY) + 0.017, T.rz(F.chY) + 0.017], [F.shY, T.rx(F.shY) + 0.016, T.rz(F.shY) + 0.016]], 0.012);
-      put(and(sk, { b: [-9, -9, -9, 9, 9, 9], f: (x, y, z) => max(-z + 0.03, abs(x) - (y > F.hipY + 0.05 ? 0.075 : 0.2), y - F.shY + 0.03) }, 0.016), bodyC(ap), wSkirt(yb), { cell: 0.0105, grain: 0.6, g: 0.05 });
+      const yb = look.apronY || 0.12, sk = lathe([[yb, T.rx(F.hipY) + 0.034, T.rz(F.hipY) + 0.036], [F.hipY, T.rx(F.hipY) + 0.021, T.rz(F.hipY) + 0.021], [F.chY, T.rx(F.chY) + 0.017, T.rz(F.chY) + 0.017], [F.shY, T.rx(F.shY) + 0.016, T.rz(F.shY) + 0.016]], 0.012);
+      put(and(sk, { b: [-9, -9, -9, 9, 9, 9], f: (x, y, z) => max(-z + 0.03, abs(x) - (y > F.hipY + 0.05 ? look.apronW || 0.075 : 0.2), y - F.shY + 0.03) }, 0.016), pat(look.apronPat, bodyC(ap)), wSkirt(yb), { cell: 0.0105, grain: 0.6, g: 0.05 });
       put(and(off(sk, 0.011), slab([0, F.hipY + 0.05, 0], [0, 1, 0], 0.013), 0.014), () => dark(ap, 0.1), wTorso, { cell: 0.0105 });
       put(at(uni(0.004, sym(at(ell(0.022, 0.013, 0.008), [0.022, 0.004, 0], qz(0.3))), ell(0.009, 0.01, 0.01), sym(tube([[0.004, 0, 0, 0.006], [0.02, -0.045, 0.004, 0.007]]))), add([0, F.hipY + 0.05, 0], [0, 0, T.rz(F.hipY + 0.05) + 0.034])), ap, B.spine, { cell: 0.0072 });
-      both(s => put(and(off(T, 0.018), { b: [-9, -9, -9, 9, 9, 9], f: (x, y) => max(abs(x * s - 0.06) - 0.0125, F.shY - 0.055 - y) }, 0.014), ap, wTorso, { cell: 0.009 }));
+      both(s => put(and(off(T, 0.018), { b: [-9, -9, -9, 9, 9, 9], f: (x, y) => max(abs(x * s - (look.apronW ? look.apronW - 0.03 : 0.06)) - 0.0125, F.shY - 0.055 - y) }, 0.014), ap, wTorso, { cell: 0.009 }));
     }
 
     // ─ neckwear ─
@@ -386,43 +490,75 @@ const CharRig = (() => {
         put(at(tube([[0, by + 0.012, 0, 0.052], [0, by - 0.018, 0.012, 0.03]], 0.55), [0, 0, bz]), wv, B.chest, { cell: 0.0105, g: 0.08, grain: 0.75 });
         put(at(uni(0.006, ell(0.018, 0.016, 0.015), tube([[-0.006, -0.006, 0, 0.012], [-0.028, -0.052, 0.006, 0.021], [-0.034, -0.078, 0.006, 0.006]], 0.45), tube([[0.006, -0.006, 0, 0.012], [0.026, -0.05, 0.004, 0.02], [0.036, -0.082, 0.004, 0.006]], 0.45)), [0, by - 0.022, bz + 0.032]), wv, (x, y) => { const e = ss(by - 0.02, by - 0.05, y); return [B.chest, 1 - e, B.bib, e]; }, { cell: 0.0088, g: 0.08, grain: 0.75 });
       }
+      if (nk.s === 'kerchief') { const by = F.nkY - 0.06; put(at(tube([[0, by + 0.028, -0.01, 0.088], [0, by - 0.03, 0.014, 0.056], [0, by - 0.105, 0.014, 0.008]], 0.42), [0, 0, nz + 0.03]), wv, B.chest, { cell: 0.0105, g: 0.08, grain: 0.75 }); }
+      if (nk.end) { const x = 0.05, by = F.nkY - 0.045, Z = y => front(x, y) + 0.016, e = by - (nk.endL || 0.15); put(at(uni(0.004, tube([[x, by + 0.02, Z(by) - 0.004, 0.026], [x + 0.004, (by + e) / 2, Z((by + e) / 2), 0.029], [x + 0.006, e, Z(e), 0.03]], 0.45), ...[-0.02, 0, 0.02].map(o => tube([[x + o, e - 0.02, Z(e), 0.0085], [x + o * 1.1, e - 0.042, Z(e), 0.006]]))), [0, 0, 0]), wv, (x, y) => { const k = ss(by, e, y); return [B.chest, 1 - k * 0.7, B.bib, k * 0.7]; }, { cell: 0.0102, g: 0.08, grain: 0.75 }); }
       if (nk.tail) { const a = J.tail1, b = J.tail2, e = add(b, [0.012, -0.085, -0.03]); put(uni(0.004, tube([[a[0] - 0.012, a[1] + 0.012, a[2] + 0.022, 0.02], [a[0], a[1] - 0.012, a[2] - 0.004, 0.027], [b[0], b[1], b[2], 0.031], [e[0], e[1], e[2], 0.034]], 0.42), ...[-0.022, -0.0075, 0.0075, 0.022].map(o => tube([[e[0] + o, e[1] - 0.026, e[2] - 0.002, 0.008], [e[0] + o * 1.1, e[1] - 0.05, e[2] - 0.006, 0.0055]], 0.8))), (x, y, z) => { const t = (b[1] - y) / 0.085; return (nk.band !== undefined && t > 0.62 && t < 0.84) ? hex(nk.band) : wv(x, y + 0.08, z); }, wTail, { cell: 0.0096, g: 0.08, grain: 0.75 }); }
     }
 
     // ─ capes and cloaks ─
     const cp = look.cape;
     if (cp) {
-      const yb = cp.y || 0.12, sx = F.shX, o = 0.03, l = lathe([[yb, sx + 0.115, F.front + 0.09], [F.hipY + 0.03, sx + 0.1, F.front + 0.07], [F.chY, sx + 0.075, F.front + 0.048], [F.shY + 0.02, sx + 0.045, F.front + 0.034], [F.nkY + 0.01, 0.09, 0.088]], 0.02);
+      const yb = cp.y || 0.12, sx = F.shX, o = 0.03, cw = cp.w || 0, pts = [[F.hipY + 0.03, sx + 0.1 + cw, F.front + 0.07 + cw * 0.5], [F.chY, sx + 0.075 + cw, F.front + 0.048 + cw * 0.5], [F.shY + 0.02, sx + 0.045 + cw, F.front + 0.034 + cw * 0.4], [F.nkY + 0.01, 0.09 + cw, 0.088 + cw * 0.5]], l = lathe([[yb, sx + 0.115 + cw * 1.1, F.front + 0.09 + cw * 0.5], ...pts.filter(p => p[0] > yb + 0.05)], 0.02);
       const front = cp.open === undefined ? 0.045 : cp.open, shell = cut(cut(l, off(l, -0.032), 0.006), { b: l.b, f: (x, y, z) => max(abs(x) - front - (F.shY - y) * (cp.spread || 0.5) - 0.0, -z - 0.02) }, 0.012);
       const wC = (x, y, z) => { const t = 1 - ss(yb, F.shY + 0.02, y), bk = ss(0.06, -0.06, z); return [B.cape, t * bk, B.chest, 1 - t * bk - t * (1 - bk) * 0.35, B.hips, t * (1 - bk) * 0.35]; };
-      put(shell, (x, y) => mix(dark(cp.c, 0.3), hex(cp.c), ss(yb, F.shY, y)), wC, { cell: 0.0128, g: 0.08, grain: 0.6 });
+      const cape = (x, y, z) => mix(dark(cp.c, 0.3), hex(cp.c), ss(yb, F.shY, y)), hemD = (x, y, z) => min(y - yb, z > -0.01 ? max(0, abs(x) - front - (F.shY - y) * (cp.spread || 0.5)) : 9);
+      put(shell, cp.trim === undefined ? cape : (x, y, z) => mix(hex(cp.trim), cape(x, y, z), ss(0.016, 0.026, hemD(x, y, z))), wC, { cell: cp.trim === undefined ? 0.0128 : 0.0112, g: 0.08, grain: 0.6 });
+      if (cp.fringe) { const fr = []; for (let i = 0; i < 26; i++) { const a = 0.35 + i * (TAU - 0.7) / 25, x = l.rx(yb + 0.01) * sin(a) * 0.95, z = l.rz(yb + 0.01) * cos(a) * 0.95; if (z > 0 && abs(x) < front + (F.shY - yb) * (cp.spread || 0.5) + 0.01) continue; fr.push(tube([[x, yb + 0.006, z, 0.0065], [x * 1.03, yb - 0.026, z * 1.03, 0.0048]])); } put(uni(0, ...fr), cp.fringe, wC, { cell: 0.0088, grain: 0.8, g: 0.05 }); }
+      if (cp.feather) { const fe = []; for (let i = 0; i < 9; i++) { const a = -1.35 + i * 2.7 / 8, x = 0.125 * sin(a), z = 0.06 + 0.075 * cos(a), y = F.shY + 0.012 - 0.02 * cos(a); fe.push(tube([[x, y, z, 0.012], [x * 1.16, y - 0.038, z + 0.026, 0.019], [x * 1.2, y - 0.078, z + 0.028, 0.004]], 0.6)); } put(uni(0.002, ...fe), (x, y) => mix(dark(cp.feather, 0.35), hex(cp.feather), 0.5 + 0.5 * sin(x * 150)), B.chest, { cell: 0.0088, g: 0.15 }); }
       put(at(ell(0.017, 0.017, 0.01), [0, F.nkY - 0.03, F.front * 0.72 + 0.048]), cp.clasp || 0xc9a24b, B.chest, { cell: 0.0072, g: 0.9 });
     }
 
     // ─ belts, bags and props ─
     const over = (y0, h, n, c, o, extra) => put(and(off(T, o), slab([0, y0, 0], n, h), 0.012), c, wTorso, Object.assign({ cell: 0.0095, g: 0.3 }, extra));
-    const bl = look.belt, bo = th + (top.s === 'shirt' ? 0.009 : 0.016);
+    const bl = look.belt, bo = th + (top.s === 'shirt' ? 0.009 : 0.016) + (look.skirt && top.s === 'shirt' ? 0.004 : 0);
     if (bl) { const y = bl.y || F.hipY + 0.008; over(y, bl.h || 0.0125, [0, 1, 0], bl.c, bo + (bl.o || 0)); if (bl.b) put(at(cut(box(0.021, 0.017, 0.008, 0.004), box(0.012, 0.0085, 0.02, 0.002), 0.003), tr(y, 0, bo + (bl.o || 0) + 0.004)), bl.b, B.hips, { cell: 0.0062, g: 0.9, ghost: 1 }); if (bl.sash) put(at(uni(0.006, ell(0.018, 0.016, 0.014), tube([[0, 0, 0, 0.014], [-0.012, -0.075, 0.012, 0.02], [-0.014, -0.13, 0.012, 0.018]], 0.5), tube([[0, 0, 0, 0.012], [0.022, -0.06, 0.012, 0.018], [0.026, -0.1, 0.012, 0.016]], 0.5)), tr(y, 0, bo + (bl.o || 0) + 0.012)), bl.c, wSkirt(0.08), { cell: 0.0095 }); }
     const sat = look.satchel;
     if (sat) {
-      const bx = J.bag, n = norm([-0.72, 1, 0]);
-      put(and(off(T, bo + 0.003), slab([-0.012, F.chY - 0.01, 0], n, 0.0098), 0.012), sat.strap || 0x8a5a35, wTorso, { cell: 0.0088, g: 0.35 });
-      const c = [bx[0] + 0.018, bx[1] - 0.085, 0.012], bg = o => Object.assign({ cell: 0.0098, g: 0.4 }, o);
-      put(uni(0.004, at(box(0.023, 0.039, 0.048, 0.013), c, qz(0.08))), () => dark(sat.c, 0.2), B.bag, bg());
-      put(at(and(box(0.028, 0.044, 0.053, 0.015), half([0, -0.004, 0], [0, -1, 0]), 0.008), c, qz(0.08)), sat.c, B.bag, bg());
-      put(at(box(0.006, 0.017, 0.009, 0.004), add(c, [0.028, -0.008, 0]), qz(0.08)), 0x6b3f26, B.bag, { cell: 0.0062 }); put(at(ell(0.005, 0.0075, 0.0075), add(c, [0.034, -0.016, 0])), 0xd8aa4c, B.bag, { cell: 0.0045, g: 0.9 });
-      put(uni(0, tube([[bx[0] - 0.012, bx[1] + 0.012, 0.03, 0.0075], [c[0], c[1] + 0.036, 0.035, 0.0075]]), tube([[bx[0] - 0.012, bx[1] + 0.012, -0.012, 0.0075], [c[0], c[1] + 0.036, -0.015, 0.0075]])), sat.strap || 0x8a5a35, B.bag, { cell: 0.0072 });
+      const m = sat.side || 1, sb = m > 0 ? B.bag : B.hips, bx = [J.bag[0] * m, J.bag[1], J.bag[2]], turn = q => sat.a ? at(q, [0, 0, 0], qy(rad(sat.a) * -m)) : q, n = norm([-0.72 * m, 1, 0]);
+      put(and(off(T, bo + 0.003), slab([-0.012 * m, F.chY - 0.01, 0], n, 0.0098 * (sat.w || 1)), 0.012), sat.strap || 0x8a5a35, wTorso, { cell: 0.0088, g: 0.35 });
+      const c = [bx[0] + 0.018 * m, bx[1] - 0.085, 0.012], bg = o => Object.assign({ cell: 0.0098, g: 0.4 }, o);
+      put(turn(uni(0.004, at(box(0.023, 0.039, 0.048, 0.013), c, qz(0.08 * m), sat.k))), () => dark(sat.c, 0.2), sb, bg());
+      put(turn(at(and(box(0.028, 0.044, 0.053, 0.015), half([0, -0.004, 0], [0, -1, 0]), 0.008), c, qz(0.08 * m), sat.k)), sat.c, sb, bg());
+      put(turn(at(box(0.006, 0.017, 0.009, 0.004), add(c, [0.028 * m * (sat.k || 1), -0.008, 0]), qz(0.08 * m), sat.k)), 0x6b3f26, sb, { cell: 0.0062 }); put(turn(at(ell(0.005, 0.0075, 0.0075), add(c, [0.034 * m * (sat.k || 1), -0.016, 0]))), 0xd8aa4c, sb, { cell: 0.0045, g: 0.9 });
+      put(turn(uni(0, tube([[bx[0] - 0.012 * m, bx[1] + 0.012, 0.03, 0.0075], [c[0], c[1] + 0.036, 0.035, 0.0075]]), tube([[bx[0] - 0.012 * m, bx[1] + 0.012, -0.012, 0.0075], [c[0], c[1] + 0.036, -0.015, 0.0075]]))), sat.strap || 0x8a5a35, sb, { cell: 0.0072 });
     }
     if (look.pouch) {
       const p = [-(T.rx(F.hipY) + bo + 0.014), F.hipY - 0.028, 0.026];
       put(at(box(0.018, 0.03, 0.027, 0.009), p), look.pouch, B.hips, { cell: 0.0092, g: 0.35 }); put(at(box(0.021, 0.008, 0.03, 0.005), add(p, [0, 0.02, 0])), () => dark(look.pouch, 0.2), B.hips, { cell: 0.0082 });
       put(at(uni(0.003, tube([[0, 0, 0, 0.0062], [0, 0.045, 0, 0.0062]]), at(cut(tor(0.0105, 0.0062), at(box(0.0065, 0.012, 0.02, 0.001), [0, 0.012, 0]), 0.002), [0, 0.056, 0])), add(p, [0, 0.022, 0.006]), qy(PI / 2)), 0xaeb4b8, B.hips, { cell: 0.0055, g: 0.9 });
     }
+    const kit = look.kit;
+    if (kit) for (const d of kit.a) {                              // pouches round the belt, tools standing in them
+      const a = rad(d), y = (bl && bl.y || F.hipY + 0.008) - 0.03, p = tr(y, a, bo + 0.02), q = out(a), k = kit.k || 1, G1 = v => add(p, qr(q, v));
+      put(uni(0.002, at(box(0.03 * k, 0.034 * k, 0.018, 0.009), p, q), at(box(0.033 * k, 0.01, 0.021, 0.006), G1([0, 0.022 * k, 0]), q)), kit.c2 && d < 0 ? kit.c2 : kit.c, wSkirt(0.1), { cell: 0.0092, g: 0.35 });
+      if (kit.tool) put(uni(0.003, ...[-0.013, 0.013].map((x, i) => at(uni(0.003, tube([[0, 0, 0, 0.0068], [0, 0.036 + i * 0.012, 0, 0.0068]]), at(cut(tor(0.012, 0.0068), at(box(0.0068, 0.014, 0.02, 0.001), [0, 0.013, 0]), 0.002), [0, 0.05 + i * 0.012, 0])), G1([x * k, 0.028 * k, -0.002]), q))), kit.tool, B.hips, { cell: 0.0068, g: 0.85 });
+    }
+    if (look.cross) for (const m of look.cross.two ? [1, -1] : [1]) put(and(off(T, bo + 0.003), slab([0, F.chY - 0.01, 0], norm([-0.85 * m, 1, 0]), 0.013), 0.012), look.cross.c, wTorso, { cell: 0.0095, g: 0.35 });
+    if (look.harness) both(s => put(and(off(T, bo + 0.004), { b: [-9, -9, -9, 9, 9, 9], f: (x, y) => max(abs(x * s - 0.088) - 0.0135, F.hipY + 0.05 - y) }, 0.012), look.harness, wTorso, { cell: 0.0098, g: 0.3 }));
+    // sewn-on things: [where, x, y, half width, half height (0 = round), colour, inner colour]; f = chest front, l r = leg fronts, L R = outer arms
+    for (const m of look.marks || []) {
+      const [w, x, y, hw, hh, c, c2] = m, S = w === 'l' || w === 'L' ? 'L' : 'R', sg = S === 'L' ? 1 : -1, one = k => hh ? box(hw * k, hh * k, 0.0075, 0.004) : ell(hw * k, hw * k, 0.0075); let p, q, b;
+      if (w === 'f') { const X = x, Y = F.chY + y; p = [X, Y, front(X, Y) + (look.overalls && Y < F.shY - 0.05 ? 0.004 : 0)]; q = qe(-0.05, X * 5.5, 0); b = long && Y < F.hipY + 0.03 ? wSkirt(lerp(F.hipY, 0.03, long)) : B.chest; if (Y < F.chY - 0.02 && b === B.chest) b = wTorso; }
+      else if (w === 'l' || w === 'r') { p = [sg * F.hipX + x, F.knY + y, sqrt(max(0, F.legR * F.legR - x * x))]; q = qe(0, x * 16, 0); b = wLeg(sg); }
+      else { const a = J['arm' + S], R = F.armR + (top.puff ? 0.012 : 0.001); p = [a[0] + sg * (sin(F.aA) * y + cos(F.aA) * R), a[1] - cos(F.aA) * y + sin(F.aA) * R, x]; q = qm(qz(sg * F.aA), qy(sg * PI / 2)); b = wArm(sg); }
+      put(at(one(1), p, q), c, b, { cell: 0.0085, grain: 0.5, g: 0.2 }); if (c2 !== undefined) put(at(one(0.55), add(p, qr(q, [0, 0, 0.004])), q), c2, b, { cell: 0.0062, grain: 0.2, g: 0.3, ghost: 1 });
+    }
+    if (look.tie) { const y = F.shY - 0.03; put(uni(0.003, tube([[0, y + 0.018, front(0, y) + 0.004, 0.013], [0, y - 0.05, front(0, y - 0.05) + 0.003, 0.014], [0, y - 0.07, front(0, y - 0.07), 0.004]], 0.8)), look.tie, B.chest, { cell: 0.0082 }); }
+    if (look.bibV) { const y = F.shY; put(tube([[0, y - 0.075, front(0, y - 0.075) - 0.002, 0.004], [0, y + 0.02, front(0, y + 0.01) - 0.012, 0.036]], 0.6), look.bibV, B.chest, { cell: 0.0092, g: 0.1 }); }
+    if (look.pendant) { const y = F.shY - 0.055, z = front(0, y) + 0.012; both(s => put(tube([[s * 0.06, F.shY + 0.03, front(0.05, F.shY) - 0.01, 0.0045], [0, y + 0.018, z, 0.0045]]), 0x3a2a22, B.chest, { cell: 0.006 })); put(at(gem(0.02, 0.043), [0, y - 0.022, z]), look.pendant, B.bib, { cell: 0.0066, glow: 0.55, g: 1, grain: 0 }); }
+    if (look.neckGoggles) { const [c, lens] = look.neckGoggles, y = F.nkY - 0.062; both(s => { const p = [s * 0.046, y, front(0.046, y) + 0.022], q = qe(-0.15, s * 0.3, 0); put(at(uni(0.004, tor(0.034, 0.0125), at(rev([[0.031, -0.022], [0.034, 0.0]], 0.008), [0, 0, 0], qx(PI / 2))), p, q), c, B.bib, { cell: 0.0085, g: 0.7, grain: 0.1 }); put(at(ell(0.031, 0.031, 0.01), p, q), lens, B.bib, { cell: 0.0085, g: 1, grain: 0 }); put(tube([[s * 0.075, y + 0.012, front(0.07, y) + 0.012, 0.008], [s * 0.1, F.nkY + 0.01, 0.01, 0.008]]), dark2(c), B.chest, { cell: 0.0078 }); }); }
+    if (look.rope) { const p = [-F.shX * 0.86, F.chY + 0.022, front(0.09, F.chY) + 0.004], q = qe(-0.12, -0.55, -0.12); put(at(uni(0.002, ...[0, 1, 2, 3].map(i => at(tor(0.066 - i * 0.004, 0.0098), [i * 0.003, -i * 0.006, (i - 1.5) * 0.013], null))), p, q, 1.3), (x, y, z) => mix(dark(look.rope, 0.35), hex(look.rope), 0.5 + 0.5 * sin((x + y * 1.5 + z) * 190)), B.chest, { cell: 0.009, grain: 0.9, g: 0.1 }); }
+    if (look.tank) {                                              // brass watering tank on the back, spout over the right shoulder
+      const z = -(F.front + th + 0.075), c = look.tank; put(uni(0.012, at(lathe([[-0.1, 0.07, 0.066], [-0.085, 0.078, 0.072], [0.07, 0.078, 0.072], [0.115, 0.05, 0.047], [0.13, 0.03, 0.03]], 0.02), [-0.1, F.chY + 0.05, z]), tube([[-0.1, F.chY + 0.17, z, 0.03], [-0.1, F.chY + 0.215, z, 0.028]]), at(ring(0.03, 0.03, 0.012), [-0.1, F.chY + 0.22, z]), ...[-0.05, 0.07].map(k => at(ring(0.074, 0.069, 0.009), [-0.1, F.chY + 0.05 + k, z]))), c, B.chest, { cell: 0.0125, g: 0.85, grain: 0.15 });
+      put(uni(0.008, tube([[-0.15, F.chY - 0.01, z, 0.017], [-0.25, F.chY + 0.09, z + 0.02, 0.0155], [-0.285, F.chY + 0.135, z + 0.03, 0.019]]), tube([[-0.285, F.chY + 0.135, z + 0.03, 0.02], [-0.31, F.chY + 0.162, z + 0.035, 0.04]])), c, B.chest, { cell: 0.0105, g: 0.85, grain: 0.15 });
+    }
+    if (look.bow) { const z = -(F.front + th + 0.055), y = F.chY + 0.03, arc = Array.from({ length: 13 }, (_, i) => { const t = i / 6 - 1; return [0.29 * t, y + 0.08 * t + 0.15 * (t * t), z, 0.0165 - 0.005 * abs(t)]; }); put(uni(0.002, tube(arc), ...[-1, 1].map(t => tube([[0.29 * t, y + 0.08 * t + 0.15, z, 0.0105], [0.318 * t, y + 0.08 * t + 0.135, z, 0.008]]))), look.bow, B.chest, { cell: 0.0082, g: 0.4 }); put(tube([[-0.29, y + 0.07, z, 0.0055], [0.29, y + 0.23, z, 0.0055]]), 0xe8dcc0, B.chest, { cell: 0.0062 }); }
+    if (look.mast) { const z = -(F.front + th + 0.06), y0 = F.chY + 0.1; put(uni(0.003, tube([[0.1, y0, z, 0.0075], [0.115, y0 + 0.36, z, 0.0065]]), tube([[-0.1, y0, z, 0.0065], [-0.125, y0 + 0.27, z, 0.0055]]), at(ell(0.0125, 0.0125, 0.0125), [-0.125, y0 + 0.28, z]), at(box(0.036, 0.021, 0.02, 0.008), [0.115, y0 + 0.37, z])), look.mast[0], B.chest, { cell: 0.0082, g: 0.6 }); put(at(box(0.028, 0.013, 0.006, 0.004), [0.115, y0 + 0.37, z + 0.018]), look.mast[1], B.chest, { cell: 0.0075, glow: 0.5, g: 1 }); }
     if (look.star) { const st = []; for (let i = 0; i < 5; i++) { const a = i * TAU / 5; st.push(tube([[0, 0, 0, 0.016], [0.038 * sin(a), 0.038 * cos(a), 0, 0.005]], 0.6)); } const y = F.shY - 0.06, x = 0.062; put(at(uni(0.004, ...st), [x, y, F.fz ? F.fz(x, y) + 0.003 : 0.1], qe(-0.1, 0.45, 0)), look.star, B.chest, { cell: 0.0056, g: 0.95, ghost: 1 }); }
     if (look.badge) { const y = F.shY - 0.055, x = -0.055, z = F.fz ? F.fz(x, y) : 0.1; put(at(box(0.026, 0.017, 0.007, 0.004), [x, y, z], qe(-0.1, -0.4, 0)), look.badge[0], B.chest, { cell: 0.0066 }); put(at(box(0.015, 0.0055, 0.009, 0.002), [x, y, z + 0.0015], qe(-0.1, -0.4, 0)), look.badge[1], B.chest, { cell: 0.005, glow: 0.25, ghost: 1 }); }
     if (look.pack) { const z = -(F.front + th + 0.045); put(uni(0.02, at(box(0.085, 0.09, 0.045, 0.03), [0, F.chY, z]), at(box(0.055, 0.03, 0.04, 0.02), [0, F.chY + 0.09, z])), look.pack, B.chest, { cell: 0.0135, g: 0.5 }); both(s => put(at(tube([[0, -0.05, 0, 0.024], [0, 0.05, 0, 0.024]]), [s * 0.055, F.chY - 0.01, z - 0.035]), 0xc7ccd0, B.chest, { cell: 0.0115, g: 0.8 })); }
     const pr = look.prop;
-    if (pr) {                                                    // held in the right hand; grip axis = local z, up the staff = +z
+    if (pr && PROPS[pr].at === 'grip') {                         // rigid in the right hand; grip axis = local z, up the staff = +z
       const h = J.handR, q = qz(-F.aA), base = add(h, qr(q, [-0.0, -0.034, 0])), K = (s, c, o) => put(at(s, base), c, B.prop, Object.assign({ cell: 0.0098 }, o));
       if (pr === 'staff') {
         K(tube([[0, 0, -0.27, 0.011], [0.004, 0, -0.1, 0.0125], [-0.004, 0, 0.1, 0.0125], [0.004, 0, 0.3, 0.014], [0, 0.0, 0.36, 0.015], [0, 0.035, 0.4, 0.015], [0, 0.075, 0.39, 0.0135], [0, 0.085, 0.355, 0.011]]), 0x7a4b2c, { g: 0.2, grain: 0.9 });
@@ -430,6 +566,43 @@ const CharRig = (() => {
         K(at(ell(0.017, 0.017, 0.023), [0, 0.085, 0.264]), 0xffc860, { cell: 0.0078, glow: 1, g: 0, grain: 0 });
       }
       if (pr === 'crystal') { K(uni(0, at(box(0.02, 0.02, 0.036, 0.002), [0, 0, 0.035], qz(PI / 4)), at(box(0.013, 0.013, 0.058, 0.002), [0.0, 0, 0.038], qz(0.2))), 0xffe3cf, { cell: 0.0068, glow: 0.6, g: 1, grain: 0 }); }
+    }
+    if (pr && PROPS[pr].at !== 'grip') {                         // upright about its own pivot: x left, y up, z forward
+      const pc = look.propC || [], big = { ship: 1.35, kite: 1.35, cactus: 1.3, sprout: 1.25, basket: 1.25, can: 1.2, lantern: 1.45, lamp: 1.4, sled: 1.15, icepick: 1.15 }[pr], K = (s, c, o) => put(at(s, PIV, null, big), c, B.prop, Object.assign({ cell: 0.0092 }, o)), [a, b2, c3] = pc, wood = a === undefined ? 0x7a4b2c : a;
+      const lamp = (k, frame, glow) => {                         // hangs from the fist by its ring
+        const L = s => at(s, [0, -0.02, 0], null, k);
+        K(L(uni(0.002, at(tor(0.024, 0.0052), [0, -0.012, 0]), at(lathe([[-0.012, 0.04, 0.04], [0.012, 0.022, 0.022], [0.026, 0.01, 0.01]], 0.006), [0, -0.054, 0]), at(lathe([[-0.012, 0.04, 0.04], [0.008, 0.034, 0.034]], 0.006), [0, -0.142, 0]), ...[0, 1, 2, 3].map(i => { const t = i * PI / 2 + PI / 4; return tube([[0.034 * sin(t), -0.064, 0.034 * cos(t), 0.0048], [0.034 * sin(t), -0.142, 0.034 * cos(t), 0.0048]]); }))), frame, { cell: 0.0072, g: 0.55 });
+        K(L(at(ell(0.0285, 0.041, 0.0285), [0, -0.102, 0])), glow, { cell: 0.0088, glow: 1, g: 0, grain: 0 });
+      };
+      if (pr === 'lantern' || pr === 'lamp') lamp(pr === 'lamp' ? 1.15 : 1.1, a, b2);
+      if (pr === 'cane') { const y = -(F.shY - 0.19 * (F.aU + F.aL) / 0.208) + 0.012; K(tube([[0, y, 0.02, 0.0115], [0.004, y * 0.5, 0.008, 0.0125], [0, -0.015, 0, 0.014], [0, 0.012, 0.004, 0.0165], [0, 0.016, 0.035, 0.0165], [0, 0.004, 0.056, 0.0125]]), wood, { grain: 0.8, g: 0.25 }); if (b2) K(at(ell(0.015, 0.014, 0.015), [0, y + 0.006, 0.02]), b2); }
+      if (pr === 'pole' || pr === 'wand') {
+        K(tube([[0, -0.38, 0, 0.0115], [0.006, -0.2, 0, 0.0135], [-0.005, 0, 0, 0.0145], [0.006, 0.18, 0, 0.0145], [0, 0.34, 0, 0.0155]]), wood, { grain: 0.9, g: 0.2 });
+        if (pr === 'wand') { K(uni(0.004, ...[0, 1, 2].map(i => { const t = i * TAU / 3; return tube([[0, 0.32, 0, 0.015], [0.034 * sin(t), 0.36, 0.034 * cos(t), 0.0125], [0.03 * sin(t), 0.4, 0.03 * cos(t), 0.007]]); }), tube(Array.from({ length: 11 }, (_, i) => [0.013 * sin(i * 1.3), -0.02 + i * 0.034, 0.013 * cos(i * 1.3), 0.0085]))), wood, { grain: 0.9, g: 0.2 }); K(at(gem(0.036, 0.078), [0, 0.415, 0]), b2, { cell: 0.0082, glow: 0.65, g: 1, grain: 0 }); }
+      }
+      if (pr === 'kite') {
+        const kx = 0.05, ky = 0.34, dia = (w, h, t) => ({ b: [-w, -h, -t, w, h, t], f: (x, y, z) => max((abs(x) / w + abs(y) / h - 1) * w * 0.78, abs(z) - t) }), P = s => at(s, [kx, ky, -0.02], qm(qz(-0.12), qx(-0.12)));
+        K(tube([[0, -0.03, 0, 0.0062], [0.012, 0.1, 0, 0.0055], [kx - 0.012, ky - 0.13, -0.012, 0.0052]]), 0xf3ead8, { cell: 0.0068 }); K(P(dia(0.105, 0.128, 0.0085)), a, { cell: 0.0095, g: 0.3 }); K(P(uni(0, tube([[-0.098, 0, 0.006, 0.0055], [0.098, 0, 0.006, 0.0055]]), tube([[0, -0.12, 0.006, 0.0055], [0, 0.12, 0.006, 0.0055]]))), 0xfff4e2, { cell: 0.0068 });
+        [[0.012, 0.08, 0xe8b43a], [0.02, 0.125, 0x4a9fb8], [0.028, 0.17, 0xd8433a]].forEach(v => K(at(uni(0, sym(at(ell(0.013, 0.0085, 0.006), [0.011, 0, 0], qz(0.35)))), [v[0], v[1], 0.002]), v[2], { cell: 0.0062 }));
+      }
+      if (pr === 'sled') {
+        const P = s => at(s, [-0.045, -0.125, 0.02], qy(0.5)); K(P(uni(0, ...[-0.034, 0, 0.034].map(z => at(box(0.092, 0.0075, 0.0145, 0.004), [0, 0.012, z])))), wood, { cell: 0.0088, grain: 0.9 });
+        K(P(uni(0.002, ...[-0.032, 0.032].map(z => uni(0.002, tube([[-0.09, -0.046, z, 0.0085], [0.07, -0.046, z, 0.0085], [0.1, -0.03, z, 0.0085], [0.108, 0.0, z, 0.008]]), ...[-0.05, 0.045].map(x => tube([[x, -0.046, z, 0.008], [x, 0.01, z, 0.008]])))))), b2 || 0x9a6236, { cell: 0.0085, grain: 0.8 }); K(tube([[0, 0.0, 0, 0.0062], [-0.03, -0.055, 0.03, 0.0062], [0.02, -0.112, 0.04, 0.0062]]), 0xe2cfa8, { cell: 0.0068 });
+      }
+      if (pr === 'can') TOOLS.water().forEach((p, i) => K(at(p.s, [0, 0.004, 0], qy(0.7), 0.92), pc[i], { cell: 0.0098, g: 0.75 }));
+      if (pr === 'icepick') { const q = qz(-0.62); K(at(tube([[0, -0.13, 0, 0.0135], [0, 0.12, 0, 0.0125]]), [0, 0, 0], q), wood, { grain: 0.8 }); K(at(tube([[-0.085, 0.085, 0, 0.005], [-0.045, 0.122, 0, 0.0125], [0, 0.132, 0, 0.018], [0.045, 0.12, 0, 0.0125], [0.095, 0.07, 0, 0.005]]), [0, 0, 0], q), b2 || 0xc4ccd2, { g: 0.9, cell: 0.0085 }); }
+      if (pr === 'ship') {
+        const P = (s, v) => at(s, add([0.02, 0.062, 0.01], v || [0, 0, 0]), qy(0.25)); K(P(cut(uni(0.012, at(ell(0.092, 0.05, 0.04), [0, 0.008, 0]), at(box(0.085, 0.016, 0.033, 0.01), [0, -0.002, 0])), uni(0, half([0, 0.014, 0], [0, -1, 0]), at(box(0.07, 0.014, 0.024, 0.006), [0, 0.012, 0])), 0.004)), wood, { cell: 0.0092, grain: 0.8 }); K(P(uni(0.003, tube([[0, -0.01, 0, 0.0068], [0, 0.125, 0, 0.0062]]), tube([[-0.092, 0.014, 0, 0.0072], [0.092, 0.014, 0, 0.0072]]), at(box(0.018, 0.012, 0.022, 0.004), [-0.07, 0.024, 0]))), 0x5e3420, { cell: 0.0078 });
+        K(P(uni(0.002, tube([[0.008, 0.028, 0.006, 0.006], [0.062, 0.028, 0.012, 0.006]]), { b: [0.004, 0.024, -0.006, 0.066, 0.116, 0.02], f: (x, y, z) => max(0.006 - x, 0.026 - y, x * 0.82 + (y - 0.02) * 0.56 - 0.056, abs(z - 0.006 - 0.012 * sin(x * 40)) - 0.0065) }, { b: [-0.05, 0.03, -0.006, -0.006, 0.096, 0.02], f: (x, y, z) => max(x + 0.008, 0.032 - y, -x * 0.82 + (y - 0.02) * 0.56 - 0.045, abs(z - 0.006) - 0.0065) })), b2 || 0xf3ead6, { cell: 0.0078, g: 0.1 });
+      }
+      if (pr === 'cactus' || pr === 'sprout') {
+        K(uni(0.003, at(lathe([[-0.052, 0.036, 0.036], [0.018, 0.05, 0.05]], 0.008), [0, 0, 0]), at(ring(0.05, 0.05, 0.0115), [0, 0.022, 0])), a, { cell: 0.0105, g: 0.2 }); K(at(ell(0.046, 0.009, 0.046), [0, 0.022, 0]), 0x4a2f22);
+        if (pr === 'cactus') { const rib = { b: [-0.05, 0.02, -0.05, 0.05, 0.14, 0.05], f: (x, y, z) => { const t = atan2(x, z), e = hypot(x / 0.047, (y - 0.068) / 0.068, z / 0.047); return (e - 1) * 0.042 - 0.0055 * cos(t * 8) * ss(0.15, 0.7, hypot(x, z) / 0.04); } }; K(rib, (x, y, z) => mix(dark(b2, 0.4), hex(b2), 0.5 + 0.5 * cos(atan2(x - PIV[0], z) * 8)), { cell: 0.0082, g: 0.35 }); const sp = []; for (let i = 0; i < 8; i++) for (let k = 0; k < 3; k++) { const t = i * TAU / 8, y = 0.045 + k * 0.03, R = 0.05 * sqrt(max(0, 1 - ((y - 0.068) / 0.068) ** 2)); sp.push(at(ell(0.005, 0.005, 0.005), [R * sin(t), y, R * cos(t)])); } K(uni(0, ...sp), 0xf4ecc4, { cell: 0.0056 }); }
+        else { K(tube([[0, 0.02, 0, 0.0085], [0.002, 0.075, 0, 0.0075]]), 0x6fae3e); for (const t of [-1, 1]) K(at(tube([[0, 0, 0, 0.008], [0.03, 0.022, 0, 0.026], [0.072, 0.03, 0.004, 0.004]], 0.42), [0, 0.072, 0.004], t > 0 ? null : qy(PI)), b2, { cell: 0.0092, g: 0.35 }); }
+      }
+      if (pr === 'slate') { const q = qx(-0.5); K(at(box(0.082, 0.058, 0.0095, 0.008), [0, 0.022, 0], q), a, { cell: 0.0095, g: 0.3 }); K(at(box(0.07, 0.045, 0.006, 0.003), [0, 0.022, 0], q), b2, { cell: 0.0095, g: 0.6 }); K(at(uni(0.002, box(0.084, 0.0085, 0.013, 0.004), at(box(0.024, 0.0125, 0.0155, 0.004), [-0.03, 0, 0])), [0, 0.074, -0.03], q), c3, { cell: 0.0082, g: 0.8 }); }
+      if (pr === 'helm') { K(cut(ell(0.096, 0.094, 0.096), at(box(0.07, 0.045, 0.08, 0.035), [0, 0.0, 0.09]), 0.01), a, { cell: 0.0115, g: 0.75, grain: 0.08 }); K(uni(0, ell(0.088, 0.085, 0.09)), c3, { cell: 0.0125, g: 1, grain: 0 }); K(tube(Array.from({ length: 21 }, (_, i) => { const t = i * TAU / 20, X = 0.074 * Math.sign(sin(t)) * Math.pow(abs(sin(t)), 0.6), Y = 0.05 * Math.sign(cos(t)) * Math.pow(abs(cos(t)), 0.6); return [X, Y, sqrt(max(0, 0.0098 - X * X - Y * Y)), 0.0095]; })), b2, { cell: 0.0085, g: 0.5 }); K(sym(at(ell(0.013, 0.027, 0.027), [0.094, 0, 0])), b2, { cell: 0.0095 }); }
+      if (pr === 'basket') { K(cut(at(lathe([[-0.05, 0.034, 0.034], [-0.02, 0.058, 0.058], [0.018, 0.068, 0.068]], 0.012), [0, 0, 0]), at(ell(0.056, 0.03, 0.056), [0, 0.022, 0]), 0.006), (x, y, z) => mix(dark(a, 0.35), hex(a), 0.5 + 0.5 * sin(y * 260) * cos(atan2(x - PIV[0], z) * 11)), { cell: 0.0088, grain: 0.9, g: 0.1 }); K(at(ring(0.067, 0.067, 0.0105), [0, 0.018, 0]), a, { cell: 0.0088, grain: 0.9 }); [[-0.03, 0.02, 0xd8263c], [0.026, 0.028, 0xd8263c], [0.0, -0.026, 0xffd658], [0.034, -0.016, 0x4f8a4a], [-0.03, -0.024, 0xd8263c], [0.0, 0.012, 0xffe07a]].forEach((v, i) => K(at(ell(0.021, 0.02, 0.021), [v[0], 0.03 + (i === 5 ? 0.016 : 0), v[1]]), v[2], { cell: 0.0085, g: 0.6, glow: v[2] > 0xffd000 ? 0.7 : 0 })); }
     }
     return parts;
   }
@@ -601,18 +774,23 @@ const CharRig = (() => {
         set(P, i, lerp(w[0], r[0], run), lerp(w[1], r[1], run), lerp(w[2], r[2], run)); set(P, k > 0 ? PL : PR, k * (slim ? 0.45 : 0.7), -0.15, -1); set(P, k > 0 ? GL : GR, 0, lerp(0.12 + 0.3 * f, 0.75, run * 0.8), 1);
       }
       set(P, TD, 0, 0, 1); set(P, TW, 1, 0, 0);
-      const pr = this.look.prop; if (pr === 'staff') { const k = 0.5 + 0.5 * c2; set(P, AR, -0.185, lerp(-0.12, -0.105 + 0.03 * k, m), lerp(0.13, 0.09 + 0.07 * k, m)); set(P, GR, -0.02, 1, lerp(0.02, 0.18 - 0.3 * k, m)); set(P, PR, -0.8, -0.6, -0.6); }
+      const pr = this.look.prop, PR0 = PROPS[pr]; if (pr === 'staff') { const k = 0.5 + 0.5 * c2; set(P, AR, -0.185, lerp(-0.12, -0.105 + 0.03 * k, m), lerp(0.13, 0.09 + 0.07 * k, m)); set(P, GR, -0.02, 1, lerp(0.02, 0.18 - 0.3 * k, m)); set(P, PR, -0.8, -0.6, -0.6); }
       if (pr === 'crystal') { set(P, AR, -0.022, -0.125, 0.165); set(P, AL, 0.032, -0.13, 0.163); set(P, GR, 0.35, 1, 0.1); set(P, GL, -0.35, 1, 0.1); set(P, PR, -1, -0.5, -0.5); set(P, PL, 1, -0.5, -0.5); }
+      if (PR0 && PR0.arm) {
+        const a = PR0.arm, two = PR0.at === 'two', st = (PR0.step || 0) * c2 * amp, y = a[1] + br * 0.002;
+        if (PR0.at === 'R' || two) { set(P, AR, a[0], y, a[2] + st); set(P, GR, PR0.up ? 0.1 : 0, PR0.up ? 1 : 0.12, PR0.up ? 0.1 : 1); set(P, PR, two ? -1 : -0.8, -0.5, -0.6); }
+        if (PR0.at !== 'R') { const m = two ? -1 : 1; set(P, AL, a[0] * m, y, a[2] + (two ? 0 : -st)); set(P, GL, PR0.up ? -0.1 : 0, PR0.up ? 1 : 0.12, PR0.up ? 0.1 : 1); set(P, PL, two || PR0.at === 'side' ? 1 : 0.8, -0.4, -0.6); }
+      }
     }
     solve(dt) {
       const F = this.F, J = F.J, P = this.P || (this.P = new Float64Array(N)), Q = this.Q || (this.Q = new Float64Array(N)), G = {}, R = {}, M = this.m;
       // idle life: blinks and glances
       this.nextBlink -= dt; if (this.nextBlink < 0) { this.blink = 0.14; this.nextBlink = 1.5 + this.rnd() * 3.5; } this.blink = max(0, this.blink - dt); this.nextLook -= dt; if (this.nextLook < 0) { const a = this.rnd() < 0.45; this.lookTo = a ? [0, 0] : [this.rnd() * 0.16 - 0.06, this.rnd() * 1.1 - 0.55]; this.nextLook = 1 + this.rnd() * 2.6; }
       if (this.lookTo) for (let i = 0; i < 2; i++) this.look2[i] += (this.lookTo[i] - this.look2[i]) * (1 - exp(-dt * 7));
-      this.basePose(P); const m = ss(0.1, 0.5, this.v); let tool = null, tw = 0;
+      this.basePose(P); const m = ss(0.1, 0.5, this.v), prop = PROPS[this.look.prop], two = prop && (prop.two || prop.at === 'two'), hold = !prop ? [] : two ? [AR, PR, GR, AL, PL, GL] : prop.at === 'L' || prop.at === 'side' ? [AL, PL, GL] : [AR, PR, GR]; let tool = null, tw = 0;
       for (const n in this.acts) {
-        const a = this.acts[n], C = CLIPS[n], w = ss(0, 1, a.w); if (w <= 0) continue; Q.set(P); Q[TS] = 0; Q[LON] = 0; Q[MOUTH] = 0; Q[BROW] = 0; if (this.look.prop === 'staff' || n !== 'talk') { set(Q, PR, -1, -0.45, -0.7); set(Q, PL, 1, -0.45, -0.7); }
-        C.pose(Q, a.t, cos(this.p * TAU) * m); if (n === 'talk' && this.look.prop) for (const i of this.look.prop === 'staff' ? [AR, PR, GR] : [AR, PR, GR, AL, PL, GL]) for (let k = 0; k < 3; k++) Q[i + k] = P[i + k];
+        const a = this.acts[n], C = CLIPS[n], w = ss(0, 1, a.w); if (w <= 0) continue; Q.set(P); Q[TS] = 0; Q[LON] = 0; Q[MOUTH] = 0; Q[BROW] = 0; if ((prop && !two) || n !== 'talk') { set(Q, PR, -1, -0.45, -0.7); set(Q, PL, 1, -0.45, -0.7); }
+        C.pose(Q, a.t, cos(this.p * TAU) * m); if (n === 'talk') for (const i of hold) for (let k = 0; k < 3; k++) Q[i + k] = P[i + k];
         for (let i = 0; i < N; i++) if (i !== TS) { const k = i < SP ? (C.upper ? 0 : w * (1 - m)) : i >= TP && i < MOUTH ? (w > tw ? 1 : 0) : w; P[i] = lerp(P[i], Q[i], k); }
         if (n !== 'talk' && w > tw) { tw = w; tool = n; P[TS] = Q[TS] * clamp(w * 1.6 - 0.3, 0, 1); }
       }
@@ -635,10 +813,11 @@ const CharRig = (() => {
       for (let i = 0; i < 2; i++) { const S = i ? 'R' : 'L', f = this.feet[i], hp = add(G.hips, qr(R.hips, sub(J['leg' + S], J.hips))), pole = qr(qm(hd, qy(wrap(f.yaw - this.psi) * 0.6 + f.s * 0.1)), [0, 0, 1]); this.limb('leg' + S, 'shin' + S, 'foot' + S, hp, want[i].a, F.L1, F.L2, [0, -1, 0], [0, 0, 1], pole, G, R); R['foot' + S] = want[i].q; }
       // arms and tool
       const ks = F.shX / 0.108, kr = (F.aU + F.aL) / 0.208, z0 = F.front - 0.082, sh = [0, F.shY - F.chY, 0], loc = i => [P[i] * ks, P[i + 1] * kr + sh[1], P[i + 2] * kr + z0 * clamp(P[i + 2] * 9, 0, 1)], inC = v => add(G.chest, qr(R.chest, v)), dirC = v => norm(qr(R.chest, v)), fist = F.fist * (this.look.build === 'slim' ? 1.08 : 1.2);
-      const isCarry = tool === 'carry', td = dirC(g3(TD)), tY = cross(dirC(g3(TW)), td), held = tool && !isCarry && tool !== 'pick';
+      const isCarry = tool === 'carry', held = tool && !isCarry && tool !== 'pick', raised = held && P[LON] > 0; let hR = inC(loc(AR)); if (raised && F.shell) { const c = add(G.head, qr(face, F.shell.c)), v = sub(hR, c); hR = add(c, mul(v, max(1, F.shell.r / len(v)))); }
+      const td = raised && (F.brim || F.shell) ? this[F.brim ? 'clearBrim' : 'clearShell'](dirC(g3(TD)), hR, G.head, face) : dirC(g3(TD)), tY = norm(cross(dirC(g3(TW)), td));
       const arm = (S, tgt, grip) => { const a = [F.arm[0] * (S === 'L' ? 1 : -1), F.arm[1], 0], sp = inC(sub(J['arm' + S], J.chest)); this.limb('arm' + S, 'fore' + S, 'hand' + S, sp, tgt, F.aU, F.aL + fist, a, [0, 0, -1], dirC(g3(S === 'L' ? PL : PR)), G, R); const fd = qr(R['fore' + S], a); G['hand' + S] = add(G['fore' + S], mul(fd, F.aL)); R['hand' + S] = qm(basis(ortho(fd, grip), grip), qc(basis(a, [0, 0, 1]))); return add(G['hand' + S], qr(R['hand' + S], mul(a, fist))); };
-      const gR = held ? norm(add(mul(td, tw), mul(dirC(g3(GR)), 1 - tw))) : dirC(g3(GR)), cR = arm('R', inC(loc(AR)), gR);
-      let tL = inC(loc(AL)), gL = dirC(g3(GL)); const on = P[LON]; if (on > 0) { const h = sub(cR, mul(gR, P[LOFF])); tL = add(mul(tL, 1 - on), mul(h, on)); gL = norm(add(mul(gL, 1 - on), mul(gR, on))); } arm('L', tL, gL);
+      const gR = held ? norm(add(mul(td, tw), mul(dirC(g3(GR)), 1 - tw))) : dirC(g3(GR)), cR = arm('R', hR, gR);
+      let tL = inC(loc(AL)), gL = dirC(g3(GL)); const on = P[LON]; if (on > 0) { const h = sub(cR, mul(gR, P[LOFF])); tL = add(mul(tL, 1 - on), mul(h, on)); gL = norm(add(mul(gL, 1 - on), mul(gR, on))); } const cL = arm('L', tL, gL);
       // everything that hangs
       const vf = this.v, bal = this.look.build === 'slim' ? 1 : 0.9;
       SPRINGS.forEach((k, i) => { const s = this.spr[i], n = Math.max(1, ceil(dt / 0.012)), h = dt / n, tx = k[3] * min(vf, 3) * bal + 0.05 * sin(this.time * 1.7 + i) * (k[3] > 0.2 ? 1 : 0), tz = -k[5] * this.turn * 0.5 + 0.03 * sin(this.time * 1.3 + i * 2); for (let j = 0; j < n; j++) { s[1] += (k[1] * (tx - s[0]) - k[2] * s[1] - k[4] * acc * 0.55) * h; s[0] = clamp(s[0] + s[1] * h, -0.5, 1.5); s[3] += (k[1] * (tz - s[2]) - k[2] * s[3]) * h; s[2] = clamp(s[2] + s[3] * h, -0.9, 0.9); } });
@@ -646,9 +825,25 @@ const CharRig = (() => {
       joint('bib', 'chest', qm(R.chest, qe(-this.spr[2][0], 0, this.spr[2][2]))); joint('bag', 'hips', qm(R.hips, qe(this.spr[3][0] - P[HR] * 0.8, 0, max(0, this.spr[3][2]) + 0.04 * this.spr[3][0]))); joint('hair', 'head', qm(R.head, qe(this.spr[4][0], 0, this.spr[4][2]))); joint('cape', 'chest', qm(R.chest, qe(this.spr[5][0] - (P[CH] + P[SP]) * 0.6, 0, this.spr[5][2] * 0.6)));
       const iq = qc(R.hips), an = ['L', 'R'].map(s => { const d = qr(iq, sub(G['shin' + s], G['leg' + s])); return atan2(d[2], -d[1]); }), hi = max(an[0], an[1], 0), lo = max(-an[0], -an[1], 0), sp = this.spr[3][0] * 0.25;
       joint('skF', 'hips', qm(R.hips, qx(-min(hi * 0.55, 0.5)))); joint('skB', 'hips', qm(R.hips, qx(min(lo * 0.6, 0.6) + max(0, sp)))); joint('skL', 'hips', qm(R.hips, qz(0.06 * m + 0.1 * max(0, this.spr[3][2])))); joint('skR', 'hips', qm(R.hips, qz(-0.06 * m)));
-      G.prop = G.handR; R.prop = R.handR; const ps = max(0.001, 1 - this.toolS);               // a prop makes way for a tool
+      if (prop && prop.at !== 'grip') {
+        const b = this.spr[3], w = prop.sway || 0, u = prop.pos; G.prop = u ? inC([u[0] * ks, u[1] * kr + sh[1], u[2] + z0 + 0.02]) : prop.at === 'R' ? cR : prop.at === 'L' ? cL : mul(add(cR, cL), 0.5); R.prop = u ? R.chest : qm(hd, qe(b[0] * w * 1.4 + (prop.step ? (prop.at === 'R' ? 1 : -1) * w * 0.35 * cos(this.p * TAU - 0.35) * m : 0), 0, b[2] * w));
+      } else { G.prop = G.handR; R.prop = R.handR; }
+      const ps = max(0.001, 1 - this.toolS);               // a prop makes way for a tool
       for (let i = 0; i < BONES.length; i++) { const p = i === B.prop; mat4(M, i * 16, G[BONES[i]], R[BONES[i]], p ? ps : 1, p ? ps : this.bs[i]); }
       if (tool) { let c = cR; if (isCarry) c = inC([0, P[TP + 1] * kr + sh[1], P[TP + 2] * kr + z0]); const q = qb(cross(tY, td), tY, td); if (tool === 'pick') { const u = qr(hd, [0, 0, 1]); mat4(this.toolM, 0, add(c, mul(u, 0.012)), qm(hd, qe(0.12, 0, -0.12)), this.toolS, this.toolS); this.tq = hd; } else { mat4(this.toolM, 0, c, q, this.toolS, this.toolS); this.tq = q; } this.tc = c; }
+    }
+    // A wide hat leaves no room for a tool raised past the ear: tip the handle out to the
+    // side until it passes outside the brim, and stay under it otherwise.
+    clearBrim(td, hand, head, face) {
+      const b = this.F.brim, iq = qc(face), p = qr(iq, sub(hand, head)), d = qr(iq, td), rc = b.r + (this.tool === 'mine' ? 0.14 : 0.045), h = hypot(d[0], d[2]) || 1e-6, e = atan2(d[1], h), room = b.y - p[1] - 0.035;   // a pick is wide: keep it further out
+      const lim = (x, z) => { const k = p[0] * x + (p[2] - b.z) * z, c = p[0] * p[0] + (p[2] - b.z) ** 2 - rc * rc; return atan2(max(0.02, room), max(0.02, sqrt(max(0, k * k - c)) - k)); };
+      const x = d[0] / h, z = d[2] / h, w = ss(-0.25, 0.2, e - lim(x, z)); if (w <= 0) return td;
+      const n = hypot(x * (1 - w) - 0.96 * w, z * (1 - w) + 0.28 * w), X = (x * (1 - w) - 0.96 * w) / n, Z = (z * (1 - w) + 0.28 * w) / n, E = min(e, lim(X, Z)); return norm(qr(face, [X * cos(E), sin(E), Z * cos(E)]));
+    }
+    // A hood or helmet is a ball: turn a handle that would pass through it until it only grazes the side.
+    clearShell(td, hand, head, face) {
+      const b = this.F.shell, iq = qc(face), p = sub(qr(iq, sub(hand, head)), b.c), d = qr(iq, td), D = len(p), u = mul(p, -1 / D), c = clamp(dot(d, u), -1, 1), s = Math.asin(min(1, (b.r + (this.tool === 'mine' ? 0.1 : 0)) / D)), a = Math.acos(c); if (a >= s) return td;
+      const t = ortho(add(sub(d, mul(u, c)), [-0.4 * (1 - a / s), 0, 0]), u); return norm(qr(face, add(mul(u, cos(s)), mul(t, sin(s)))));
     }
     // Two-bone IK. Segments and pole are given at rest; the middle joint bends toward pole.
     limb(a, b, c, s, t, l1, l2, rd, rp, pole, G, R) {
@@ -727,13 +922,27 @@ const CharRig = (() => {
     } catch (e) { dead = true; gpu = null; }
     return gpu;
   }
-  const available = () => { const g = initGL(); return !!(g && g.ok); };
+  const available = () => { const g = initGL(); return !!(g && g.ok); }, renderer = () => available() ? gpu.r : null;
   function geometry(d) {
     const g = new THREE.BufferGeometry(), A = (a, n, nrm) => new THREE.BufferAttribute(a, n, nrm);
     g.setAttribute('position', A(d.pos, 3)); g.setAttribute('normal', A(d.nrm, 3, true)); g.setAttribute('aCol', A(d.col, 4, true)); g.setAttribute('aMat', A(d.mat, 4, true)); g.setAttribute('skinIndex', A(d.si, 4)); g.setAttribute('skinWeight', A(d.sw, 4, true)); g.setIndex(A(d.idx, 1)); return g;
   }
   // Sculpt once per look and detail; every character with that look shares the mesh.
   function prepare(look, detail = 0.7) { const k = look.id + '@' + detail; return cache[k] || (cache[k] = geometry(sculpt(buildParts(look, frameOf(look)), detail))); }
+  const jobs = {};
+  // Sculpt looks (or tool names) for about ms milliseconds and stop; returns how many are still to do.
+  function* sculptLook(q, detail) { const parts = typeof q === 'string' ? toolParts(q) : buildParts(q, frameOf(q)); yield; return yield* sculptor(parts, detail); }
+  function prepareStep(list, ms = 4, detail = 0.7) {
+    const t0 = performance.now(); let left = 0;
+    for (const q of list) {
+      const tool = typeof q === 'string', k = (tool ? 'tool:' + q : q.id) + '@' + detail; if (cache[k]) continue; left++;
+      while (performance.now() - t0 < ms) { const j = jobs[k] || (jobs[k] = sculptLook(q, detail)), r = j.next(); if (r.done) { cache[k] = geometry(r.value); delete jobs[k]; left--; break; } }
+    }
+    return left;
+  }
+  const ready = (look, detail = 0.7) => !!cache[look.id + '@' + detail];
+  // Free the meshes of every look not in the list (tools stay). Call it when a world is left.
+  function keep(looks) { const ids = looks.map(l => l.id); for (const k in cache) if (!k.startsWith('tool:') && !ids.includes(k.split('@')[0])) { cache[k].dispose(); delete cache[k]; } for (const k in jobs) delete jobs[k]; }
   const toolGeo = (n, detail) => { const k = 'tool:' + n + '@' + detail; return cache[k] || (cache[k] = geometry(sculpt(toolParts(n), detail))); };
   function skinned(geo, bones, J) {
     const list = bones.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }), inv = bones.map((n, i) => new THREE.Matrix4().makeTranslation(-J[i][0], -J[i][1], -J[i][2]));
@@ -765,23 +974,91 @@ const CharRig = (() => {
 
   // ── looks ───────────────────────────────────────────────────────────────
   // Pure data. build: slim | stout | kid. See buildParts for what each field does.
-  const LOOKS = {
-    hero: { id: 'hero', name: 'You', build: 'slim', skin: 0xf6c19a, hair: { s: 'tousled', c: 0x9c4528 }, hat: { s: 'goggles', c: 0xa9743c, strap: 0x5c3725 },
-      top: { s: 'jacket', c: 0x7d4a30, shirt: 0xe9dcbc, roll: 1, cuff: 0xe6d3ae, open: 0.03, hem: 0.366, lapel: 0x6d3f29, pocket: 1, g: 0.35 }, patch: 0xe3cfa2,
-      legs: { c: 0x74753f, pocket: 1 }, boots: { c: 0x8f4a30, tall: 1, lace: 0x4a2a20, sole: 0x55301f }, neck: { s: 'scarf', c: 0xf28524, tail: 1, band: 0xc95f17 }, belt: { c: 0x553325, b: 0xc9b187, o: -0.008 }, satchel: { c: 0xb07a45 }, pouch: 0xb07a45 },
-    mira_farmer: { id: 'mira_farmer', name: 'Farmer', world: 'Mira', skin: 0xdd9468, hair: { s: 'short', c: 0x3b2519 }, hat: { s: 'straw', c: 0xe6c078, band: 0xa8763c }, top: { s: 'shirt', c: 0x8a9440, roll: 1, cuff: 0x9aa450, collar: 0x8a9440 }, overalls: 0x4d7fb8, legs: { c: 0x4d7fb8 }, boots: { c: 0x80513a, lace: 0xd9b45a } },
-    mira_cook: { id: 'mira_cook', name: 'Baker', world: 'Mira', skin: 0xe09a72, hair: { s: 'bun', c: 0x7a4a34 }, top: { s: 'shirt', c: 0xd0342f, roll: 1, cuff: 0xe0453d, collar: 0xd0342f }, apron: 0xf2e6c8, legs: { c: 0x2d7f86 }, boots: { c: 0x75493a } },
-    cinder_elder: { id: 'cinder_elder', name: 'Elder', world: 'Cinder', skin: 0xf0b48c, hair: { s: 'sides', c: 0xe6e2da }, brow: { c: 0xf0ede6, w: 1.5 }, beard: { s: 'long', c: 0xf3f0ea }, top: { s: 'robe', c: 0x71655a, long: 0.8, wide: 1.45, cuff: 0x5d5249, collar: 0x645a50, flare: 0.035 }, belt: { c: 0xc23a30, sash: 1, h: 0.017, y: 0.33 }, legs: { c: 0x4d443d }, boots: { c: 0x5d3b2c }, prop: 'staff' },
-    cinder_overseer: { id: 'cinder_overseer', name: 'Overseer', world: 'Cinder', skin: 0xe09468, hair: { s: 'swept', c: 0x8f8f92 }, brow: { a: 0.45, c: 0x77777c, w: 1.3 }, top: { s: 'coat', c: 0xc9302b, long: 0.42, collar: 0x3a3235, vee: 0.0, line: 0x3a3235, lineW: 0.008, btn: 0x3a3235, cuff: 0x3a3235, wide: 1.12, flare: 0.022 }, epaul: 0xd8a13e, gloves: 0x4a3a36, legs: { c: 0x3f3532 }, boots: { c: 0x4a312a } },
-    sorn_marshal: { id: 'sorn_marshal', name: 'Marshal', world: 'Sorn', skin: 0xb8693f, hair: { s: 'short', c: 0x33211a }, brow: { a: 0.35, w: 1.3 }, beard: { s: 'short', c: 0x3b261c }, hat: { s: 'brim', c: 0x6e4630, band: 0xb07a45 }, top: { s: 'coat', c: 0x8a5333, long: 0.62, open: 0.024, shirt: 0x4a3226, lapel: 0x7a472b, collar: 0x7a472b, cuff: 0xa56a40, wide: 1.15, flare: 0.03 }, star: 0xe0b48a, belt: { c: 0x3f2a20, b: 0xc7c2b8, y: 0.305 }, legs: { c: 0x574030 }, boots: { c: 0x5f3a29, tall: 1 } },
-    dusk_farmer: { id: 'dusk_farmer', name: 'Ingrid', world: 'Dusk', skin: 0xf0a87e, hair: { s: 'swept', c: 0x7a3a28 }, hat: { s: 'beanie', c: 0xc3353a, pom: 0xd8484a, ties: 1 }, top: { s: 'parka', c: 0x4a78ad, long: 0.26, fur: 1, trim: 0xd8bd9c, cuff: 0xd8bd9c, collar: 0xd8bd9c, wide: 1.2, btn: 0xc9ccd2, line: 0x3a628f, pocket: 1, flare: 0.02 }, gloves: 0xc33a3d, legs: { c: 0x3d6187 }, boots: { c: 0x75452f, tall: 1, lace: 0xe8dcc8, sole: 0xe8dcc8 } },
-    vesper_trader: { id: 'vesper_trader', name: 'Trader', world: 'Vesper', skin: 0xc9784c, hair: { s: 'braid', c: 0x3f271f }, flower: 0xd3282b, brow: { a: 0.2 }, top: { s: 'robe', c: 0x2f8793, long: 0.72, wide: 1.4, flare: 0.045, cuff: 0x256e79, collar: 0x36929e }, satchel: { c: 0xb5743f, strap: 0x9a5c36 }, legs: { c: 0x4e3a30 }, boots: { c: 0x6b4430 } },
-    vesper_kid: { id: 'vesper_kid', name: 'Fen', world: 'Vesper', build: 'kid', h: 0.84, skin: 0xd98556, hair: { s: 'spiky', c: 0x8a4a2b }, brow: { a: 0.1 }, top: { s: 'tunic', c: 0x6f9a35, long: 0.14, collar: 0x7fab40, cuff: 0x83ad48, roll: 1, flare: 0.018, wide: 1.2 }, belt: { c: 0x7a4c2c, y: 0.3, o: -0.003 }, legs: { c: 0xd03a30, short: 1, sock: 0xd98556 }, boots: { c: 0x6a4130 }, prop: 'crystal' },
-    selene_grower: { id: 'selene_grower', name: 'Dome crew', world: 'Selene', skin: 0xf0b48c, hair: { s: 'short', c: 0x6a432e }, hat: { s: 'helmet', c: 0xf1efe9, c2: 0x8c7d70, c3: 0x8fc29a }, top: { s: 'suit', c: 0xf0ede6, puff: 1, smooth: 1, collar: 0xe4e1d8, vee: 0, cuff: 0x8fc29a, line: 0x8fc29a, lineW: 0.012, g: 0.45 }, badge: [0xe4e1d8, 0x79b78a], belt: { c: 0x8fc29a, h: 0.009 }, gloves: 0x8fbf9b, legs: { c: 0xf0ede6 }, boots: { c: 0xeae6dc, sole: 0x8c7d70 }, pack: 0xe6e3db },
+  const HERO = { id: 'hero', name: 'You', build: 'slim', skin: 0xf6c19a, hair: { s: 'tousled', c: 0x9c4528 }, hat: { s: 'goggles', c: 0xa9743c, strap: 0x5c3725 },
+    top: { s: 'jacket', c: 0x7d4a30, shirt: 0xe9dcbc, roll: 1, cuff: 0xe6d3ae, open: 0.03, hem: 0.366, lapel: 0x6d3f29, pocket: 1, g: 0.35 }, patch: 0xe3cfa2,
+    legs: { c: 0x74753f, pocket: 1 }, boots: { c: 0x8f4a30, tall: 1, lace: 0x4a2a20, sole: 0x55301f }, neck: { s: 'scarf', c: 0xf28524, tail: 1, band: 0xc95f17 }, belt: { c: 0x553325, b: 0xc9b187, o: -0.008 }, satchel: { c: 0xb07a45 }, pouch: 0xb07a45 };
+  // The nine people of each world in slot order a..i, matching sprites/<set>/folk_<a..i>.png.
+  const FOLK = {
+    mira: [
+      { id: 'mira_docker', name: 'Dock worker', skin: 0xe09468, hair: { s: 'short', c: 0x3b2519 }, hat: { s: 'hard', c: 0xf6c21c }, top: { s: 'shirt', c: 0xec6a1e, collar: 0xec6a1e, stripe: 0xf2e36a, stripeW: 0.0165, stripes: [0.05, 0.125], cuff: 0xf6c21c, cuffW: 0.018 }, gloves: 0xf6c21c, legs: { c: 0xe8641c, stripe: 0xf2e36a }, boots: { c: 0x6b4032, lace: 0xe8b84a } },
+      { id: 'mira_farmer', name: 'Farmer', skin: 0xdd9468, hair: { s: 'short', c: 0x3b2519 }, hat: { s: 'straw', c: 0xe6c078, band: 0xa8763c }, top: { s: 'shirt', c: 0x8a9440, roll: 1, cuff: 0x9aa450, collar: 0x8a9440 }, overalls: 0x4d7fb8, legs: { c: 0x4d7fb8 }, boots: { c: 0x80513a, lace: 0xd9b45a } },
+      { id: 'mira_trader', name: 'Trader', skin: 0xc98058, hair: { s: 'swept', c: 0x5a3626 }, brow: { a: 0.1 }, top: { s: 'coat', c: 0x2fa3a0, long: 0.72, open: 0.03, shirt: 0xeadfc2, collar: 0x2fa3a0, col: 'stand', cuff: 0x3bb0ab, wide: 1.2, flare: 0.032, pocket: 1, edge: 0x258582 }, belt: { c: 0x6a4630, b: 0x9a7a4a }, satchel: { c: 0x66702f, strap: 0x7e4c30, k: 1.45, a: 38, w: 1.4 }, legs: { c: 0x34588a }, boots: { c: 0x4f3428, tall: 1 } },
+      { id: 'mira_mechanic', name: 'Mechanic', skin: 0xe09468, hair: { s: 'short', c: 0x3f2a20 }, hat: { s: 'cap', c: 0xa9a49a }, goggles: { c: 0x8c8a86, strap: 0x6b4634, lens: 0xe8453c }, top: { s: 'shirt', c: 0x9f9a8f, roll: 1, cuff: 0xaba69b, pat: { s: 'smudge', c: 0x5d4334 } }, neck: { s: 'kerchief', c: 0xe2452f, tail: 1 }, marks: [['f', -0.062, 0.018, 0.026, 0.024, 0x8f8a80], ['f', 0.062, 0.018, 0.026, 0.024, 0x8f8a80, 0xe08a2c], ['l', 0.0, 0.03, 0.022, 0.026, 0x7d4a32]], legs: { c: 0x9f9a8f, pat: { s: 'smudge', c: 0x5d4334 }, roll: 0x959085 }, boots: { c: 0x5f4438, lace: 0xe0b04a } },
+      { id: 'mira_cook', name: 'Baker', skin: 0xe09a72, hair: { s: 'bun', c: 0x7a4a34 }, top: { s: 'shirt', c: 0xd0342f, roll: 1, cuff: 0xe0453d, collar: 0xd0342f }, apron: 0xf2e6c8, legs: { c: 0x2d7f86 }, boots: { c: 0x75493a } },
+      { id: 'mira_spacer', name: 'Spacer', skin: 0xf0aa80, hair: { s: 'swept', c: 0xf0d893 }, brow: { c: 0xe8cf90, a: -0.2 }, top: { s: 'suit', c: 0xf0ebdf, side: 0x3f83c8, collar: 0xf3efe4, col: 'ring', cuff: 0x3f83c8, cuffW: 0.018, g: 0.3 }, patch: 0xe3d2ae, marks: [['f', 0, 0.045, 0.036, 0.027, 0xf6f2e8, 0x3f8fd0], ['l', 0, 0.0, 0.03, 0.026, 0x3f83c8], ['r', 0, 0.0, 0.03, 0.026, 0x3f83c8]], belt: { c: 0x3f83c8, h: 0.015 }, gloves: 0x3a6ab8, legs: { c: 0xf0ebdf }, boots: { c: 0x86594a, lace: 0xcaa088 } },
+      { id: 'mira_miner', name: 'Miner', skin: 0xb8693f, hair: { s: 'short', c: 0x2f1f18 }, hat: { s: 'hard', c: 0xa8492e, lamp: 0xffeeb0, strap: 0x4f4442, g: 0.45 }, top: { s: 'coat', c: 0x8a5232, hem: 0.255, open: 0.034, shirt: 0x8a8580, collar: 0xe0c088, col: 'stand', cuff: 0xe0bb72, cuffW: 0.02, pocket: 1 }, marks: [['f', -0.07, 0.03, 0.022, 0.022, 0x4c4a52], ['f', 0.07, 0.03, 0.022, 0.022, 0x40597c], ['r', -0.012, 0.02, 0.018, 0.026, 0x4c4a52], ['l', 0.012, 0.015, 0.018, 0.024, 0x4c4a52], ['L', 0, 0.05, 0.022, 0.024, 0xd98a3a], ['R', 0, 0.05, 0.022, 0.024, 0x4d6f98]], belt: { c: 0x4a3830, b: 0xb0aaa0 }, gloves: 0x4a3c38, legs: { c: 0x86502f }, boots: { c: 0x8a5230, tall: 1, lace: 0xe8b84a } },
+      { id: 'mira_elder', name: 'Elder', h: 0.97, skin: 0xf0b088, hair: { s: 'sides', c: 0xeeeae4, top: 1 }, brow: { c: 0xf0ede6, w: 1.5, a: -0.1 }, top: { s: 'robe', c: 0x7a4b68, long: 0.86, open: 0.032, wide: 1.4, flare: 0.045, cuff: 0x6a3f5a, edge: 0x5f3850, edgeW: 0.015, shirt: 0xe8ddd4 }, skirt: { c: 0x6e4460, long: 0.8 }, bibV: 0xefe8e0, belt: { c: 0x5d374e, h: 0.02, y: 0.33 }, legs: { c: 0x5a3a4c }, boots: { c: 0x4f3428 }, prop: 'cane', propC: [0x9a6236] },
+      { id: 'mira_kid', name: 'Child', build: 'kid', h: 0.84, skin: 0xf0a878, hair: { s: 'swept', c: 0x86523a, tuft: 1 }, brow: { a: -0.15 }, top: { s: 'coat', c: 0xf2bb1d, hem: 0.255, roll: 1, cuff: 0xf6c63a, collar: 0xf6c63a, btn: 0xd8961a }, legs: { c: 0x3f86cc, short: 1, sock: 0xf3efe6 }, boots: { c: 0x74463a }, prop: 'ship', propC: [0x9a5430, 0xf3ead6] },
+    ],
+    cinder: [
+      { id: 'cinder_farmer', name: 'Ash farmer', skin: 0xc97a50, hair: { s: 'short', c: 0x33241f }, brow: { a: 0.3, w: 1.2 }, hat: { s: 'brim', c: 0x6d4a3c, band: 0x9c3a30, w: 0.24 }, top: { s: 'tunic', c: 0x9c2f28, long: 0.24, flare: 0.022, cuff: 0xb04436, cuffW: 0.022, wide: 1.15 }, cape: { c: 0x968c7e, y: 0.355, open: 0.0, spread: 0.32, w: 0.055, trim: 0x857b6e, clasp: 0x4a3a34 }, neck: { s: 'wrap', c: 0x8d8375, r: 0.026 }, belt: { c: 0x5b3a2c, b: 0xd0a868, y: 0.3, o: 0.006 }, gloves: 0x6b3f34, legs: { c: 0x5f3a30 }, boots: { c: 0x7c4434 } },
+      { id: 'cinder_smith', name: 'Forge master', skin: 0xe09468, hair: { s: 'short', c: 0x33231d }, brow: { a: 0.4, w: 1.3 }, hat: { s: 'welder', c: 0x6b3a2c, lens: 0x2a2226 }, top: { s: 'shirt', c: 0xe09468, bare: 1 }, apron: 0x4a3a35, apronY: 0.14, apronW: 0.12, apronPat: { s: 'smudge', c: 0x7a4630, k: 0.35 }, belt: { c: 0x74452e, b: 0xd8a24a, h: 0.0165, y: 0.325, o: 0.014 }, gloves: 0x43332f, gaunt: { c: 0x43332f, k: 0.95, rim: 0xff8a1e, glow: 0.8 }, legs: { c: 0x5a3a2e }, boots: { c: 0x6a3f30 } },
+      { id: 'cinder_trader', name: 'Soot trader', skin: 0xd88a60, hat: { s: 'hood', c: 0x4b4445, c2: 0x3b3536 }, brow: { c: 0xd8d4d0, w: 1.4, a: 0.1 }, top: { s: 'coat', c: 0x45403f, long: 0.76, flare: 0.034, cuff: 0x5e4238, cuffW: 0.022, wide: 1.2 }, neckGoggles: [0xb0683c, 0x3a3c40], satchel: { c: 0x5a3a30, strap: 0x7a4a34, side: -1, k: 1.7, w: 1.6 }, belt: { c: 0x74452f, b: 0xd08a5a, y: 0.315, h: 0.017 }, kit: { c: 0x7c4a34, a: [48], k: 0.8 }, gloves: 0x6b4034, legs: { c: 0x3a3434 }, boots: { c: 0x4a3028 } },
+      { id: 'cinder_overseer', name: 'Overseer', skin: 0xe09468, hair: { s: 'swept', c: 0x8f8f92 }, brow: { a: 0.45, c: 0x77777c, w: 1.3 }, top: { s: 'coat', c: 0xc9302b, long: 0.42, collar: 0x3a3235, vee: 0.0, line: 0x3a3235, lineW: 0.008, btn: 0x3a3235, cuff: 0x3a3235, wide: 1.12, flare: 0.022 }, epaul: 0xd8a13e, gloves: 0x4a3a36, legs: { c: 0x3f3532 }, boots: { c: 0x4a312a } },
+      { id: 'cinder_kid', name: 'Ember kid', build: 'kid', h: 0.86, skin: 0xe89a68, hair: { s: 'tousled', c: 0x6a3a2a }, goggles: { c: 0xb8743c, strap: 0x5f3a2c, lens: 0xaab4ac }, brow: { a: 0.35, w: 1.2 }, top: { s: 'parka', c: 0xf0801e, long: 0.3, puff: 1, flare: 0.026, collar: 0xf0801e, col: 'puff', cuff: 0xf0dcb8, cuffW: 0.022, line: 0xf0dcc0 }, gloves: 0x5a3830, legs: { c: 0x5a3428 }, boots: { c: 0xc8482a, sole: 0xf2ebe0, lace: 0xf6efe4 }, prop: 'lamp', propC: [0x6a4a3c, 0xffb84a] },
+      { id: 'cinder_elder', name: 'Elder', skin: 0xf0b48c, hair: { s: 'sides', c: 0xe6e2da }, brow: { c: 0xf0ede6, w: 1.5 }, beard: { s: 'long', c: 0xf3f0ea }, top: { s: 'robe', c: 0x71655a, long: 0.8, wide: 1.45, cuff: 0x5d5249, collar: 0x645a50, flare: 0.035 }, belt: { c: 0xc23a30, sash: 1, h: 0.017, y: 0.33 }, legs: { c: 0x4d443d }, boots: { c: 0x5d3b2c }, prop: 'staff' },
+      { id: 'cinder_padtech', name: 'Pad tech', skin: 0xe09468, brow: { a: 0.3, c: 0x8a8480, w: 1.2 }, hat: { s: 'dome', c: 0x8b9299, c3: 0xf0801e }, top: { s: 'suit', c: 0x868d95, collar: 0x7c838b, col: 'stand', cuff: 0xf0801e, cuffW: 0.02, line: 0xf0801e, lineW: 0.013, g: 0.85 }, epaul: 0xf0801e, gloves: 0x4f4644, legs: { c: 0x80878f, side: 0xf0801e }, boots: { c: 0x7e4a38 }, prop: 'helm', propC: [0x9aa1a8, 0xf0801e, 0x6c7278] },
+      { id: 'cinder_keeper', name: 'Glasshouse keeper', skin: 0xc97a50, hair: { s: 'short', c: 0xa8a29c }, hat: { s: 'cap', c: 0x4c7630 }, top: { s: 'shirt', c: 0x4b7636, roll: 1, cuff: 0xe0d8ca, cuffW: 0.02 }, overalls: 0x3b622c, neck: { s: 'kerchief', c: 0xdc3f38, tail: 1 }, tank: 0xc7953e, harness: 0x6b4430, marks: [['l', 0, 0.02, 0.026, 0.026, 0x9a5aa0], ['r', 0, 0.02, 0.026, 0.026, 0xd8702c], ['f', 0.022, 0.0, 0.018, 0.02, 0xd8702c]], legs: { c: 0x3b622c }, boots: { c: 0x8a4e36 } },
+      { id: 'cinder_fisher', name: 'Lava fisher', skin: 0xb8653f, hair: { s: 'short', c: 0x2c1f1b }, brow: { a: 0.35, w: 1.3 }, beard: { s: 'goatee', c: 0x3a2923 }, hat: { s: 'brim', c: 0x5a3830, band: 0xe0903a, w: 0.255, pat: { s: 'smudge', c: 0xb03a28, k: 0.6 } }, top: { s: 'coat', c: 0x5a4c49, long: 0.58, open: 0.012, shirt: 0xc23a28, pat: { s: 'scales', c: 0x231c1d }, collar: 0x3d3332, col: 'stand', cuff: 0xc23a2c, cuffW: 0.022, flare: 0.03 }, rope: 0xd8a860, gloves: 0xb83228, legs: { c: 0x4a2f2a }, boots: { c: 0x4a2f28, tall: 1 } },
+    ],
+    sorn: [
+      { id: 'sorn_farmer', name: 'Dune farmer', skin: 0xd88a5c, hat: { s: 'wrap', c: 0xf0852c }, goggles: { c: 0xa87040, strap: 0x5e4030, lens: 0x9fb8b4 }, top: { s: 'coat', c: 0xc08d5a, long: 0.55, open: 0.03, shirt: 0x8a5a3c, cuff: 0xcf9f6c, cuffW: 0.02, pocket: 1, flare: 0.03, pat: { s: 'fur', c: 0x9a6a40, k: 0.35 } }, neck: { s: 'scarf', c: 0xf0852c, r: 0.052 }, belt: { c: 0x6a4630, b: 0xb8b8b4 }, legs: { c: 0x7a4e36 }, boots: { c: 0xc08a50, tall: 1, pat: { s: 'smudge', c: 0x7a5236 } } },
+      { id: 'sorn_smith', name: 'Scrap smith', skin: 0xc97a50, hair: { s: 'short', c: 0x3a2820 }, hat: { s: 'goggles', c: 0xa87040, strap: 0x5e4030, lens: 0x8fa9a6 }, brow: { a: 0.1, w: 1.2 }, top: { s: 'coat', c: 0x74503c, hem: 0.29, open: 0.036, shirt: 0xe8c070, collar: 0x74503c, bare: 1, pocket: 1 }, metal: 0x9a5a2e, gaunt: { c: 0xa8642f, k: 0.95, end: 0.8, rim: 0x8a5430, g: 0.85 }, belt: { c: 0x6a4030, b: 0xc4c4c0, h: 0.016, y: 0.292 }, kit: { c: 0x9c5a38, a: [-52, 52], tool: 0xaeb4b8, k: 1.5 }, legs: { c: 0x4d8a64, roll: 0x5a9a72 }, boots: { c: 0xb8824c, tall: 1, pat: { s: 'smudge', c: 0x7a5236 } } },
+      { id: 'sorn_trader', name: 'Caravan trader', skin: 0xc97a50, hair: { s: 'short', c: 0xb0aaa2 }, brow: { c: 0xd8d4cc, w: 1.4 }, hat: { s: 'straw', c: 0xe0b45c, w: 0.25 }, top: { s: 'robe', c: 0x3a8a9c, long: 0.78, open: 0.03, edge: 0xecdcb0, edgeW: 0.019, trim: 0xecdcb0, sleeve: 0xecdcb0, cuff: 0xdcc890, wide: 1.45, flare: 0.04 }, skirt: { c: 0xe8d6a8, long: 0.7 }, neck: { s: 'wrap', c: 0xf0e6c8, r: 0.046 }, belt: { c: 0x7a4c34, b: 0xb8b8b4, y: 0.315, h: 0.015 }, kit: { c: 0x9c5a38, a: [-46, 34, 66], tool: 0x5fa56a, k: 0.9 }, legs: { c: 0x8a6a48 }, boots: { c: 0x7a4c36 } },
+      { id: 'sorn_marshal', name: 'Marshal', skin: 0xb8693f, hair: { s: 'short', c: 0x33211a }, brow: { a: 0.35, w: 1.3 }, beard: { s: 'short', c: 0x3b261c }, hat: { s: 'brim', c: 0x6e4630, band: 0xb07a45 }, top: { s: 'coat', c: 0x8a5333, long: 0.62, open: 0.024, shirt: 0x4a3226, lapel: 0x7a472b, collar: 0x7a472b, cuff: 0xa56a40, wide: 1.15, flare: 0.03 }, star: 0xe0b48a, belt: { c: 0x3f2a20, b: 0xc7c2b8, y: 0.305 }, legs: { c: 0x574030 }, boots: { c: 0x5f3a29, tall: 1 } },
+      { id: 'sorn_kid', name: 'Kite kid', build: 'kid', h: 0.84, skin: 0xd98556, hair: { s: 'swept', c: 0x7a4c34 }, top: { s: 'tunic', c: 0xf2ae1e, long: 0.22, wide: 1.3, flare: 0.024, cuff: 0xe89a18, wrap: 0xdc8c18, pat: { s: 'smudge', c: 0xc98a28, k: 0.5 } }, neckGoggles: [0x7a5236, 0x7fb0a0], legs: { c: 0xf0a21c, short: 1, sock: 0xd98556 }, boots: { c: 0x7a4c3a }, prop: 'kite', propC: [0xf58a1e] },
+      { id: 'sorn_elder', name: 'Sun elder', h: 0.96, skin: 0xe8a070, hair: { s: 'sides', c: 0xf0ece4, top: 1 }, brow: { c: 0xf4f1ea, w: 1.6, a: -0.3 }, eyes: 'shut', top: { s: 'robe', c: 0xf0e4c8, long: 0.78, wide: 1.45, flare: 0.04, cuff: 0xe0cfa8, wrap: 0xcf9a5a }, bibV: 0xf8f3e8, marks: [['f', 0.066, -0.01, 0.022, 0.022, 0xd0914c], ['f', 0.075, -0.2, 0.028, 0.03, 0xd0914c], ['f', -0.085, -0.17, 0.022, 0.026, 0xd0914c], ['L', 0, 0.11, 0.022, 0.024, 0xd0914c]], legs: { c: 0xd8c8a4 }, boots: { c: 0x74483a }, prop: 'pole', propC: [0x9a6236] },
+      { id: 'sorn_mechanic', name: 'Rig mechanic', skin: 0xb8693f, hair: { s: 'short', c: 0xa8a098 }, brow: { c: 0x2c1f1a, a: 0.15, w: 1.3 }, hat: { s: 'cap', c: 0xcf4a38 }, top: { s: 'coat', c: 0xc89048, hem: 0.29, line: 0xa87434, shirt: 0xf0e8d8, sleeve: 0xf3ecdf, roll: 1, cuff: 0xf6f0e4, cuffW: 0.02, collar: 0xd09a54, pocket: 1 }, marks: [['f', -0.064, 0.03, 0.025, 0.021, 0xb88040], ['f', 0.064, 0.03, 0.025, 0.021, 0xb88040]], belt: { c: 0x7a4a34, b: 0xb8b8b4, h: 0.016, y: 0.29 }, kit: { c: 0x9c5438, a: [-62, 62], tool: 0xaeb4b8, k: 1.25 }, legs: { c: 0xc08840, roll: 0xd09a54 }, boots: { c: 0xc8904c, tall: 1, pat: { s: 'smudge', c: 0x7a5236 } } },
+      { id: 'sorn_keeper', name: 'Grove keeper', skin: 0xb8693f, hair: { s: 'short', c: 0x3a2820 }, hat: { s: 'straw', c: 0xd8a850, band: 0x8a5434, w: 0.265 }, top: { s: 'robe', c: 0xd8b070, long: 0.82, wide: 1.5, flare: 0.036, cuff: 0xc89c5c }, apron: 0x2f7436, apronW: 0.105, apronY: 0.1, apronPat: { s: 'smudge', c: 0xa88a48, k: 0.6 }, marks: [['L', 0, 0.05, 0.02, 0.022, 0x9a6236]], legs: { c: 0x8a6a48 }, boots: { c: 0x74483a }, prop: 'cactus', propC: [0xc8552f, 0x4f9a45] },
+      { id: 'sorn_nomad', name: 'Nomad', skin: 0xb8693f, hat: { s: 'hood', c: 0x434a78, c2: 0xc99a56 }, brow: { c: 0x2c1f1a, w: 1.3 }, mask: 0xd8b888, top: { s: 'robe', c: 0xc99a62, long: 0.82, flare: 0.022 }, cape: { c: 0x434a78, y: 0.1, open: 0.03, spread: 0.24, w: 0.05, trim: 0xc99a56, clasp: 0xc08a48 }, belt: { c: 0x8a5c3a, b: 0xb8b8b4, y: 0.32 }, legs: { c: 0x8a6a48 }, boots: { c: 0x6b4232 }, prop: 'pole', propC: [0x7a4b2c] },
+    ],
+    dusk: [
+      { id: 'dusk_farmer', name: 'Frost farmer', skin: 0xf0a87e, hair: { s: 'swept', c: 0x7a3a28 }, hat: { s: 'beanie', c: 0xc3353a, pom: 0xd8484a, ties: 1 }, top: { s: 'parka', c: 0x4a78ad, long: 0.26, fur: 1, trim: 0xd8bd9c, cuff: 0xd8bd9c, collar: 0xd8bd9c, wide: 1.2, btn: 0xc9ccd2, line: 0x3a628f, pocket: 1, flare: 0.02 }, gloves: 0xc33a3d, legs: { c: 0x3d6187 }, boots: { c: 0x75452f, tall: 1, lace: 0xe8dcc8, sole: 0xe8dcc8 } },
+      { id: 'dusk_miner', name: 'Ice miner', skin: 0xe8a078, hair: { s: 'short', c: 0xe4e2e0 }, brow: { c: 0x4a5a80, w: 1.2 }, hat: { s: 'cap', c: 0x4a6aa4, lamp: 0xfff0b8, strap: 0x44424a }, top: { s: 'parka', c: 0x77787f, long: 0.3, collar: 0x7f8088, col: 'puff', cuff: 0x9a9ba2, cuffW: 0.022, trim: 0x9a9ba2, wide: 1.15, btn: 0xc9ccd2, line: 0x5f6067, pocket: 1, flare: 0.022, pat: { s: 'frost', c: 0xe8f2fc } }, gloves: 0x4c484c, legs: { c: 0x55555c }, boots: { c: 0x70483a, tall: 1, lace: 0xe8dcc8 }, prop: 'icepick', propC: [0x9a6440, 0xc4ccd2] },
+      { id: 'dusk_trader', name: 'Fur trader', skin: 0xd88e64, hair: { s: 'braid', c: 0x3f2c2c, tie: 0x2f9a9a }, top: { s: 'coat', c: 0xded4d2, long: 0.56, fur: 2, cuff: 0xe8dfdc, wide: 1.2, flare: 0.034, line: 0xbdb0ae, pat: { s: 'fur', c: 0xb8aaa8, k: 0.45 } }, neck: { s: 'wrap', c: 0x2f9696, r: 0.05, tail: 1 }, satchel: { c: 0x8a4a34, strap: 0x7a4230, k: 1.35, w: 1.3, a: 35 }, gloves: 0x54403c, legs: { c: 0x6a4a3c }, boots: { c: 0x7a4632, tall: 1, lace: 0xd8c4b0 } },
+      { id: 'dusk_warden', name: 'Warden', h: 1.03, skin: 0xf0a880, hair: { s: 'swept', c: 0xf0eeec }, brow: { c: 0xf0eeec, a: 0.5, w: 1.5 }, frown: 1, top: { s: 'coat', c: 0x2f3a60, long: 0.62, lapel: 0x27304f, cuff: 0x39456e, cuffW: 0.02, wide: 1.15, btn: 0xd0d4da, line: 0x232b48, pocket: 1, flare: 0.032 }, neck: { s: 'wrap', c: 0xf2a02c, r: 0.04, end: 1 }, gloves: 0x6b625c, legs: { c: 0x2a3150 }, boots: { c: 0x70483a, tall: 1, lace: 0xd8c4b0 } },
+      { id: 'dusk_kid', name: 'Snow kid', build: 'kid', h: 0.84, skin: 0xf4b088, blush: 0xf06a5a, hair: { s: 'swept', c: 0xd0683a }, eyes: 'shut', hat: { s: 'beanie', c: 0x7d5a92, c2: 0x7d7488, pom: 0x8a66a0 }, top: { s: 'parka', c: 0x6a4c86, hem: 0.235, puff: 1, collar: 0x735490, col: 'puff', cuff: 0x5c4076, line: 0x54396e }, gloves: 0x5c4478, legs: { c: 0x5f447a }, boots: { c: 0x6a4a80, tall: 1, lace: 0xf0ecf4, sole: 0xece6ee }, prop: 'sled', propC: [0xc8925a, 0xa8703e] },
+      { id: 'dusk_elder', name: 'Shawl elder', h: 0.95, skin: 0xf0a880, hair: { s: 'bun', c: 0xc4c4cc }, brow: { c: 0xd8d8dc, w: 1.3, a: 0.2 }, frown: 1, top: { s: 'robe', c: 0x3f5a8c, long: 0.86, wide: 1.2, flare: 0.04, cuff: 0xa09aa4 }, cape: { c: 0x988c8c, y: 0.375, open: 0.0, spread: 0.22, w: 0.07, fringe: 0xb0a4a2, clasp: 0x887c7c }, neck: { s: 'wrap', c: 0xa09494, r: 0.062 }, legs: { c: 0x3a4c74 }, boots: { c: 0x5f4034 }, prop: 'cane', propC: [0xa8683c] },
+      { id: 'dusk_padcrew', name: 'Pad crew', skin: 0xf0a880, hair: { s: 'short', c: 0x5a4034 }, hat: { s: 'ushanka', c: 0xe08a3c, c2: 0xb08a6c, y: 0.05 }, brow: { a: 0.2 }, top: { s: 'parka', c: 0xf0801e, long: 0.2, collar: 0xe87818, cuff: 0xe87818, stripe: 0xf6efc4, stripeW: 0.0165, stripes: [0.075], wide: 1.12, flare: 0.022, line: 0xc8c4c0 }, gloves: [0xc23a40, 0x6d7a9c], legs: { c: 0xe86f18 }, boots: { c: 0x5f5250, tall: 1, lace: 0xf0ece8, sole: 0xe8e2dc } },
+      { id: 'dusk_keeper', name: 'Greenhouse keeper', skin: 0xd88e64, hair: { s: 'short', c: 0x8a7c74 }, brow: { c: 0xd0ccc4, w: 1.3 }, hat: { s: 'cap', c: 0x3f7046 }, top: { s: 'parka', c: 0x30603a, long: 0.2, puff: 1, cuff: 0x93c496, cuffW: 0.02, trim: 0x93c496, line: 0x9ccca0, pocket: 1, flare: 0.022 }, neck: { s: 'wrap', c: 0xa4dcc0, r: 0.042, end: 1 }, gloves: 0x5a4238, legs: { c: 0x2a4c30 }, boots: { c: 0xb0583a, tall: 1, lace: 0xf0e0d0 }, prop: 'can', propC: [0xa8adb2, 0xbcc0c4] },
+      { id: 'dusk_walker', name: 'Night walker', skin: 0xc97a58, hat: { s: 'hood', c: 0x35303f, c2: 0x282430 }, brow: { a: 0.2, c: 0x8a7a80 }, top: { s: 'robe', c: 0x6a3fa0, long: 0.84, wide: 1.2, cuff: 0xc4c8d8, sleeve: 0x4a4458, flare: 0.03, pat: { s: 'spark', c: 0xe6c8ff, k: 0.75 } }, cape: { c: 0x3a3546, y: 0.1, w: 0.005, open: 0.012, spread: 0.2, clasp: 0x1c1a24 }, legs: { c: 0x3a3546 }, boots: { c: 0x5a3a34 }, prop: 'lantern', propC: [0x4a4a5c, 0xb4ecff] },
+    ],
+    vesper: [
+      { id: 'vesper_farmer', name: 'Terrace farmer', skin: 0xc97a4c, hair: { s: 'short', c: 0x4a2c20 }, brow: { a: 0.4, w: 1.2 }, frown: 1, hat: { s: 'straw', cone: 1, c: 0x6f9632, band: 0x567a26, w: 0.24, rag: 0.035, pat: { s: 'leaf', c: 0x3c6020, k: 0.8 } }, top: { s: 'tunic', c: 0xeee0c0, long: 0.42, short: 1, flare: 0.026, cuff: 0xe0cfa8 }, belt: { c: 0x8aa04a, y: 0.315, h: 0.015, sash: 1 }, marks: [['f', 0.004, 0.06, 0.007, 0.034, 0x6a8f34], ['f', -0.016, 0.075, 0.013, 0.008, 0x7fa63c], ['f', 0.024, 0.058, 0.013, 0.008, 0x7fa63c], ['f', -0.014, 0.04, 0.013, 0.008, 0x7fa63c]], legs: { c: 0xd8c49a, short: 1, sock: 0xc97a4c }, boots: { c: 0x6a3f2c, bare: 1, sole: 0x6a3f2c } },
+      { id: 'vesper_cutter', name: 'Crystal cutter', skin: 0xc97a4c, hair: { s: 'short', c: 0x33261f }, brow: { a: 0.35, w: 1.2 }, frown: 1, hat: { s: 'cap', c: 0x352a2a, bill: 0x9c182a, band: 0xa01a2c, g: 0.85 }, top: { s: 'coat', c: 0x3c3534, hem: 0.27, open: 0.034, shirt: 0xe2b48a, short: 1, cuff: 0x2e2827, collar: 0x3c3534, g: 0.6, btn: 0x6a6260 }, pendant: 0xffdcd0, belt: { c: 0x2e2827, b: 0xc0c0c0, h: 0.016, y: 0.29 }, gloves: 0x352e2d, gaunt: { c: 0x352e2d, k: 0.7, g: 0.5 }, legs: { c: 0x4a4240 }, boots: { c: 0x4f342a, tall: 1 } },
+      { id: 'vesper_trader', name: 'Trader', skin: 0xc9784c, hair: { s: 'braid', c: 0x3f271f }, flower: 0xd3282b, brow: { a: 0.2 }, top: { s: 'robe', c: 0x2f8793, long: 0.72, wide: 1.4, flare: 0.045, cuff: 0x256e79, collar: 0x36929e }, satchel: { c: 0xb5743f, strap: 0x9a5c36 }, legs: { c: 0x4e3a30 }, boots: { c: 0x6b4430 } },
+      { id: 'vesper_captain', name: 'Captain', h: 1.03, skin: 0xd88a5c, hair: { s: 'crop', c: 0x8a4c2c }, brow: { a: 0.5, w: 1.4, c: 0x6a3a22 }, frown: 1, top: { s: 'coat', c: 0xae2330, long: 0.42, collar: 0xae2330, col: 'stand', wide: 1.1, flare: 0.028, frog: 0x2e2828, frogs: 1, g: 0.45 }, epaul: 0x3c3636, belt: { c: 0x3a3230, b: 0xb8b8b6, h: 0.018, y: 0.318 }, gloves: 0x35302f, gaunt: { c: 0x35302f, k: 1, g: 0.5 }, legs: { c: 0x3a302e }, boots: { c: 0x3a2c28, tall: 1, cuff: 0x7a2a28 } },
+      { id: 'vesper_kid', name: 'Vine kid', build: 'kid', h: 0.84, skin: 0xd98556, hair: { s: 'spiky', c: 0x8a4a2b }, brow: { a: 0.1 }, top: { s: 'tunic', c: 0x6f9a35, long: 0.14, collar: 0x7fab40, cuff: 0x83ad48, roll: 1, flare: 0.018, wide: 1.2 }, belt: { c: 0x7a4c2c, y: 0.3, o: -0.003 }, legs: { c: 0xd03a30, short: 1, sock: 0xd98556 }, boots: { c: 0x6a4130 }, prop: 'crystal' },
+      { id: 'vesper_elder', name: 'Shaman elder', h: 0.97, skin: 0xd08458, hair: { s: 'twin', c: 0xf2ece0, tie: 0xe8dcc8 }, brow: { c: 0xf4efe6, a: 0.35, w: 1.6 }, frown: 1, top: { s: 'robe', c: 0x62742f, long: 0.88, open: 0.02, wide: 1.5, flare: 0.045, cuff: 0x5f7230, edge: 0x5f7230, pat: { s: 'smudge', c: 0x7d9634, k: 0.7 } }, skirt: { c: 0x8a7a38, long: 0.84 }, cape: { c: 0x6a7e34, y: 0.45, w: 0.02, open: 0.0, spread: 0.3, clasp: 0xa87850, feather: 0xb88460 }, belt: { c: 0x8a4e34, y: 0.33, sash: 1 }, legs: { c: 0x5a5a30 }, boots: { c: 0x5a3a2c }, prop: 'wand', propC: [0x7a4630, 0xffd0a0] },
+      { id: 'vesper_docktech', name: 'Dock tech', skin: 0xd88a5c, hair: { s: 'swept', c: 0x84482c }, brow: { a: 0.3, w: 1.2 }, frown: 1, headset: [0xb8744a, 0x3c3432], top: { s: 'shirt', c: 0x6c7030, collar: 0xc93a30, line: 0xc93a30, lineW: 0.0115, roll: 1, cuff: 0xc93a30, cuffW: 0.02 }, marks: [['f', -0.062, 0.03, 0.025, 0.022, 0x5c6028], ['f', 0.062, 0.03, 0.025, 0.022, 0x5c6028], ['L', 0, 0.035, 0.02, 0.016, 0xc93a30], ['R', 0, 0.035, 0.02, 0.016, 0xc93a30]], belt: { c: 0x4a3c34, b: 0xc0c0bc, h: 0.016 }, kit: { c: 0x7a4634, a: [-55, 55], tool: 0xaeb4b8, k: 0.95 }, legs: { c: 0x6c7030, pocket: 1 }, boots: { c: 0x5f3a2c, tall: 1, cuff: 0xc93a30 } },
+      { id: 'vesper_keeper', name: 'Orchard keeper', skin: 0xc97a4c, hair: { s: 'short', c: 0x6a3a26 }, brow: { a: 0.35, w: 1.2 }, frown: 1, hat: { s: 'straw', c: 0xdca548, band: 0x7a4c30, w: 0.262 }, top: { s: 'shirt', c: 0xe8b83c, roll: 1, cuff: 0xf0c650, cuffW: 0.018, collar: 0xe8b83c }, apron: 0x6e4029, apronW: 0.105, legs: { c: 0x5f4030 }, boots: { c: 0x6a4030 }, prop: 'basket', propC: [0xc8954a] },
+      { id: 'vesper_ranger', name: 'Ranger', skin: 0xc97a4c, hair: { s: 'short', c: 0x4a2c20 }, hat: { s: 'hood', c: 0x506c2e, c2: 0x5f7c36 }, brow: { a: 0.35, w: 1.2 }, frown: 1, top: { s: 'coat', c: 0x5a3f30, hem: 0.25, roll: 1, cuff: 0x4a3226 }, cape: { c: 0x506c2e, y: 0.4, w: 0.02, open: 0.0, spread: 0.25, clasp: 0xb0a8a0 }, cross: { c: 0x8a5234, two: 1 }, gaunt: { c: 0x74452f, k: 0.75, end: 0.85, rim: 0x5a3424 }, belt: { c: 0x8a5234, b: 0xc8c4bc, h: 0.017, y: 0.29 }, kit: { c: 0xc88a3c, c2: 0x6f8a3c, a: [-55, 55], k: 1.05 }, bow: 0xa8603a, legs: { c: 0x4f3a2e }, boots: { c: 0x8a5438, tall: 1, cuff: 0x74452f } },
+    ],
+    selene: [
+      { id: 'selene_grower', name: 'Dome crew', skin: 0xf0b48c, hair: { s: 'short', c: 0x6a432e }, hat: { s: 'helmet', c: 0xf1efe9, c2: 0x8c7d70, c3: 0x8fc29a }, top: { s: 'suit', c: 0xf0ede6, puff: 1, smooth: 1, collar: 0xe4e1d8, vee: 0, cuff: 0x8fc29a, line: 0x8fc29a, lineW: 0.012, g: 0.45 }, badge: [0xe4e1d8, 0x79b78a], belt: { c: 0x8fc29a, h: 0.009 }, gloves: 0x8fbf9b, legs: { c: 0xf0ede6 }, boots: { c: 0xeae6dc, sole: 0x8c7d70 }, pack: 0xe6e3db },
+      { id: 'selene_driller', name: 'Drill operator', skin: 0xe8a478, hair: { s: 'sides', c: 0x8c8478, top: 1 }, brow: { c: 0x7c746a, w: 1.3 }, beard: { s: 'goatee', c: 0x9c948a }, top: { s: 'suit', c: 0xf0701e, puff: 1, smooth: 1, collar: 0xf0701e, col: 'ring', colLine: 0x5a4a42, cuff: 0x5a4a42, line: 0xf0ece2, lineW: 0.013, g: 0.3 }, badge: [0x6a5c50, 0xf0b83a], marks: [['l', 0.008, 0.01, 0.024, 0.03, 0x5a4a42], ['r', -0.008, 0.01, 0.024, 0.03, 0x5a4a42], ['L', 0, 0.02, 0.022, 0.02, 0x6a5a50]], gloves: 0x54443c, legs: { c: 0xf0701e }, boots: { c: 0x5f4838, tall: 1 }, prop: 'helm', propC: [0xf0701e, 0xe8651a, 0x3a2624] },
+      { id: 'selene_quarter', name: 'Quartermaster', skin: 0xf0b088, hair: { s: 'bun', c: 0x8f4f32 }, brow: { a: 0.15 }, top: { s: 'coat', c: 0x74695c, hem: 0.27, lapel: 0x857a6c, collar: 0xf0ece4, cuff: 0xd0ccc4, cuffW: 0.012 }, bibV: 0xf4f0ea, tie: 0x33302e, belt: { c: 0xc8c4bc, h: 0.0095, y: 0.29 }, marks: [['f', -0.062, 0.082, 0.011, 0, 0xf0c232], ['f', 0.062, 0.082, 0.011, 0, 0xf0c232], ['L', 0, 0.04, 0.012, 0.022, 0xd0344a]], gloves: 0x6a6056, legs: { c: 0x6a5f53, stripe: 0xd0ccc4 }, boots: { c: 0x84725f }, prop: 'slate', propC: [0xb8b4ac, 0x7a7264, 0xe4e2dc] },
+      { id: 'selene_commander', name: 'Commander', h: 1.03, skin: 0xf0b088, hair: { s: 'swept', c: 0xbab2a8 }, brow: { c: 0xc8c0b6, w: 1.3, a: -0.1 }, top: { s: 'coat', c: 0x2f3550, hem: 0.262, collar: 0x8ab4e4, col: 'stand', cuff: 0x9ac0ec, cuffW: 0.022, line: 0x222740 }, marks: [['f', 0.062, 0.05, 0.022, 0.0065, 0xf0d060], ['f', -0.06, 0.012, 0.025, 0.024, 0x272c44], ['f', 0.06, 0.012, 0.025, 0.024, 0x272c44], ['L', 0, 0.03, 0.013, 0.016, 0xf0c840], ['R', 0, 0.02, 0.026, 0.009, 0xd8d8dc], ['L', 0.0, 0.004, 0.026, 0.007, 0xd8d8dc]], belt: { c: 0x3a332f, b: 0xc8c4bc, h: 0.017, y: 0.29 }, gloves: 0x3c4056, legs: { c: 0x2c3148 }, boots: { c: 0x54443c } },
+      { id: 'selene_kid', name: 'Moon kid', build: 'kid', h: 0.86, skin: 0xf4b48c, hair: { s: 'swept', c: 0xa04e28, tuft: 1 }, brow: { a: -0.3 }, freckles: 0xb8623c, top: { s: 'suit', c: 0xf2efe8, puff: 1, smooth: 1, collar: 0xf4f1ea, col: 'ring', cuff: 0x3f78cc, band: 0x3f78cc, g: 0.4 }, badge: [0xf2c22e, 0x3f98d8], belt: { c: 0x3f78cc, b: 0xb8c0b8, h: 0.014 }, gloves: 0x6e655e, legs: { c: 0xf2efe8, side: 0x3f78cc }, boots: { c: 0x74685e }, prop: 'helm', propC: [0xf4f1ea, 0x3f78cc, 0x2c2624] },
+      { id: 'selene_elder', name: 'Old astronaut', h: 0.97, skin: 0xf0b088, hair: { s: 'sides', c: 0xf2efe8, top: 1 }, brow: { c: 0xf4f2ec, w: 1.6, a: -0.25 }, beard: { s: 'full', c: 0xf6f3ec }, top: { s: 'suit', c: 0xe4d6b8, puff: 1, smooth: 1, collar: 0x6a5c50, cuff: 0xd0bf9c, line: 0xf0e6d0, lineW: 0.012, g: 0.2, pat: { s: 'smudge', c: 0xb89c74, k: 0.5 } }, marks: [['f', -0.07, 0.025, 0.026, 0, 0x34466c, 0x7f9ac0], ['f', 0.066, 0.05, 0.026, 0.015, 0x3f7a8c, 0xe8b840], ['f', 0.064, 0.005, 0.02, 0, 0xd8483a, 0xf4efe4], ['f', -0.066, -0.048, 0.015, 0, 0x3a7ab8], ['f', 0.07, -0.048, 0.015, 0, 0x3a7ab8], ['R', 0, 0.035, 0.02, 0.018, 0xcf4438], ['L', 0, 0.035, 0.02, 0.018, 0xe0dcd8, 0xd87a88], ['r', 0, 0.015, 0.028, 0.03, 0x877660], ['l', 0, 0.015, 0.028, 0.03, 0x9a8a72]], gloves: 0x9c8c78, legs: { c: 0xe4d6b8, pat: { s: 'smudge', c: 0xb89c74, k: 0.5 } }, boots: { c: 0x8a745e }, prop: 'cane', propC: [0xe8702c, 0x6a5c50] },
+      { id: 'selene_padcrew', name: 'Pad crew', skin: 0xb8693f, hair: { s: 'swept', c: 0x43302a }, headset: [0xe8e4dc, 0x3c3634], top: { s: 'coat', c: 0xf4c414, hem: 0.245, line: 0x857668, shirt: 0x857668, collar: 0xf4c414, stripe: 0xf4f0e6, stripeW: 0.0165, stripes: [0.03, 0.09], cuff: 0xf4f0e6, cuffW: 0.02 }, gloves: 0x84735f, legs: { c: 0x85745f }, boots: { c: 0x85705c } },
+      { id: 'selene_botanist', name: 'Botanist', skin: 0xf0b088, hair: { s: 'short', c: 0xb0683a }, brow: { a: -0.2 }, goggles: { ski: 1, c: 0xd8d2c8, strap: 0x84725f, lens: 0xc08a5c }, top: { s: 'coat', c: 0xa6cc8c, long: 0.5, open: 0.034, shirt: 0xf2eee6, lapel: 0x98c07e, cuff: 0x98c07e, pocket: 1, flare: 0.028 }, gloves: 0xa8988a, legs: { c: 0xf0ece2 }, boots: { c: 0xf0ece4, sole: 0x9c8c7c }, prop: 'sprout', propC: [0xc8552f, 0x86cc3c] },
+      { id: 'selene_surveyor', name: 'Surveyor', skin: 0x26282c, blush: 0x26282c, visor: [0x1e2226, 0x5ff0ff], hat: { s: 'helmet', c: 0xb4aea6, c2: 0x7c766e, c3: 0x9ca6a8 }, top: { s: 'suit', c: 0xb0a99f, puff: 1, smooth: 1, collar: 0x8a847a, vee: 0, cuff: 0xc4beb4, cuffW: 0.018, line: 0x958e84, g: 0.7 }, harness: 0x8a5438, badge: [0xc4beb4, 0x4a4640], gloves: 0xa49d93, legs: { c: 0xb0a99f }, boots: { c: 0xa8a198, sole: 0x6a645c }, pack: 0xd8d4cc, mast: [0xc8c4bc, 0x6ce8f4] },
+    ],
   };
+  const LOOKS = { hero: HERO }, toolGap = {};
+  for (const set in FOLK) FOLK[set].forEach((l, i) => { l.set = set; l.slot = 'abcdefghi'[i]; l.world = set[0].toUpperCase() + set.slice(1); LOOKS[l.id] = l; });
+  // The look of a townsperson by art set and slot ('a'..'i' or 0..8); undefined when there is none.
+  const look = (set, slot) => (FOLK[set] || [])[typeof slot === 'number' ? slot : 'abcdefghi'.indexOf(slot)];
 
-  return { available, create: (look, o) => new Char(look, o), prepare, render, LOOKS, CLIPS: Object.keys(CLIPS), DEPTH,
+  return { available, renderer, create: (look, o) => new Char(look, o), prepare, prepareStep, ready, keep, look, render, LOOKS, SETS: Object.keys(FOLK), CLIPS: Object.keys(CLIPS), DEPTH,
     sculptStats: (look, detail = 0.7) => { const s = sculpt(buildParts(look, frameOf(look)), detail); return { verts: s.pos.length / 3, tris: s.idx.length / 3 }; },
+    // test hook: gap between the tool and a wide hat, hood or helmet, in figure heights (negative = it cuts the brim)
+    brimGap: c => {
+      if (!c.tool || c.toolS < 0.5) return 9; const hat = c.hatS || (c.hatS = buildParts(c.look, c.F).find(p => p.brim).s.f), v = (toolGap[c.tool] || (toolGap[c.tool] = sculpt(toolParts(c.tool), 0.7))).pos, T = c.toolM, M = c.m, o = B.head * 16, J = c.F.J.head; let d = 9;
+      for (let i = 0; i < v.length; i += 3) { const w = [0, 1, 2].map(k => T[k] * v[i] + T[4 + k] * v[i + 1] + T[8 + k] * v[i + 2] + T[12 + k] - M[o + 12 + k]); d = min(d, hat(...[0, 1, 2].map(k => J[k] + M[o + k * 4] * w[0] + M[o + k * 4 + 1] * w[1] + M[o + k * 4 + 2] * w[2]))); }
+      return d;
+    },
     // test hook: drop or restore the WebGL context
     loseContext: on => { if (gpu) { const e = gpu.lose || (gpu.lose = gpu.r.getContext().getExtension('WEBGL_lose_context')); on ? e.loseContext() : e.restoreContext(); } } };
 })();
