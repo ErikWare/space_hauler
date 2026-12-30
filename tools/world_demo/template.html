@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Mira world test</title>
-<meta name="claude:search" content="A playable test patch of the planet Mira in the game Space Hauler, drawn at the new Diablo 2 style diamond angle with its ground, trees and light built in code. Walk through the village, talk to people and work the farm field, and press Old look to see today's Mira for comparison.">
+<meta name="claude:search" content="A playable test patch of the planet Mira in the game Space Hauler, drawn at a diamond angle with its waterfall, mountains, forest and village built in code. Walk about, work the farm field, look for what is hidden in the woods and the cave behind the falls, and press Old look to see today's Mira for comparison.">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0705; }
@@ -16,7 +16,7 @@
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="A piece of the planet Mira. Tap to walk, tap people, doors and things. Pick a tool below and tap or drag over the field to work it. Arrow keys or W A S D walk, E uses what is near, V shows today's look."></canvas>
+<canvas id="game" aria-label="A piece of the planet Mira. A forest path leads to a cave by the waterfall. Tap to walk, tap people, doors and things. Pick a tool below and tap or drag over the field to work it. Arrow keys or W A S D walk, E uses what is near, V shows today's look."></canvas>
 <div id="safe"></div>
 <div id="today" hidden><img alt="Mira as she looks in the game today, seen straight from the front" src="/*TODAY*/"><button id="back">New look</button></div>
 <div id="plain">This page needs WebGL 2, which this browser has not switched on.</div>
@@ -34,13 +34,19 @@ const FACES = { /*FACES*/ }, said = {}, canvas = document.getElementById('game')
 const card = (name, text) => OVERWORLD.say(null, { name, text, choices: [['Close', null]] }), closed = (name, text) => ({ name, does: 'open', text });
 const line = f => { said[f.id] = (said[f.id] === undefined ? 0 : said[f.id] + 1) % f.lines.length; return f.lines[said[f.id]]; };
 const PLACES = {
-  hall: closed('The big house', 'In the game the Town Hall will stand here, at the head of the stairs.'), mill: closed('The old windmill', 'It ground the first grain on Mira. In the game you can search it.'), inn: closed('House on the square', 'In this test the doors stay shut.'), smith: closed('House by the bluff', 'In this test the doors stay shut.'),
+  hall: closed('The big house', 'In the game the Town Hall will stand here, at the head of the stairs.'), cave: { name: 'Old digging', does: 'go in' }, out: { name: 'Way out', does: 'leave' }, view: { name: 'Bench over the falls', does: 'look', text: 'The whole valley lies below: the brook, the mill lane, your field and the ship on her pad. Past the brook a thin path runs through the trees to a clearing, and somebody has cut a door into the rock beside the falls.' }, camp: { name: 'Old camp', does: 'read', text: '"Day thirty. The seam goes on behind the falls, under the hill. Two loads of ore block the last gallery, and there is a light behind them. I left what I could not carry here. If you find this, take it."' }, mill: closed('The old windmill', 'It ground the first grain on Mira. In the game you can search it.'), inn: closed('House on the square', 'In this test the doors stay shut.'), smith: closed('House by the bluff', 'In this test the doors stay shut.'),
   home: closed('Your house', 'In the game you sleep, cook and store things here.'), barn: closed('Your barn', 'In the game the animals are fed and milked here.'), well: { name: 'Well' }, ship: closed('Your ship', 'In the game you lift off from here.'), plot: { name: 'Land for sale', does: 'read', text: 'Eight by six tiles of good earth. In the game you buy it here.' },
 };
 const HOST = {
   land: MIRA_PATCH, title: 'Mira world test', folk: MIRA_FOLK, places: PLACES, beds: MIRA_BEDS, herd: { box: [32.8, 25.6, 36.4, 26.6], n: 2, gap: 62 }, mark: () => null, button: ['Old look', () => look(true)],
-  use: act => card(PLACES[act].name, PLACES[act].text), talk(n) { OVERWORLD.say(n, { name: n.name + ' · ' + n.sub, text: line(n.def), choices: [['Leave', null]] }); }, leave() {},
+  use: act => act === 'cave' ? go(CAVE) : card(PLACES[act].name, PLACES[act].text), talk(n) { OVERWORLD.say(n, { name: n.name + ' · ' + n.sub, text: line(n.def), choices: [['Leave', null]] }); }, leave() {},
 };
+// Under the hill, and out again to where one went in. The farm of the first visit goes along.
+const CAVE = { ...HOST, land: MIRA_CAVE, title: 'The old digging', folk: [], beds: [], herd: null, button: null, use: act => act === 'out' ? go(HOST, { x: 10, y: 11, turn: 1.6 }) : card(PLACES[act].name, PLACES[act].text) };
+function go(host, start) { OVERWORLD.fadeTo(() => { host.save = OVERWORLD._world().sv; host.start = start; OVERWORLD.visit(S, host); }); }
+// A way through is walked: no tap needed.
+const WAYS = { patch: [[10, 9, 'cave'], [11, 9, 'cave']], cave: [[7, 23, 'out'], [8, 23, 'out']] };
+function ways() { const w = OVERWORLD._world(), q = w.room, way = WAYS[q.plan.def.id].find(([x, y]) => Math.floor((w.player.x - q.x) / 48) === x && Math.floor((w.player.y - q.y) / 48) === y); if (way && !w.fadeDir && !w.dlg) w.host.use(way[2]); }
 const look = old => { today.hidden = !old; }; document.getElementById('back').addEventListener('click', () => look(false));
 
 let sx = 1, sy = 1, ox = 0, oy = 0;
@@ -57,7 +63,7 @@ addEventListener('keydown', e => { if (KEYS[e.code]) { down[e.code] = 1; steer()
 addEventListener('keyup', e => { delete down[e.code]; steer(); }); addEventListener('blur', () => { for (const k in down) delete down[k]; steer(); });
 
 const DEMO = window.DEMO = { HOST, look, frames: [], held: false, last: 0,
-  step(dt) { OVERWORLD.tick(dt, S); },
+  step(dt) { OVERWORLD.tick(dt, S); ways(); },
   paint() { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0b0c09'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.setTransform(sx, 0, 0, sy, ox, oy); OVERWORLD.draw(ctx, S); } };
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (t - DEMO.last) / 1000 || 0.016); DEMO.last = t; if (DEMO.held || !today.hidden) return;

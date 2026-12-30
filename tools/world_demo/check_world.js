@@ -1,6 +1,7 @@
 // A patch of Mira at the new angle, checked: node tools/world_demo/check_world.js   (0 = all green)
 // The way from the screen to the ground and back, every person and thing by a tap, who is drawn over whom round every large thing,
-// walking where the stick points, and the field worked by tap and by a row. Plays the page's own code, without drawing.
+// walking where the stick points, the field worked by tap and by a row, what there is to find, and the way from the pad to the chest in
+// the cave and back by taps alone. Plays the page's own code, without drawing.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const page = fs.readFileSync(path.join(__dirname, 'world_demo.html'), 'utf8'), fails = [], ck = (c, m) => { if (!c) fails.push(m); };
 ck(!/<script[^>]+src=|<link|https?:\/\/[^\s"'<>)]+\.(js|css|png|woff)/.test(page), 'the page asks for nothing from outside');
@@ -12,15 +13,15 @@ const box = { console, performance, URLSearchParams, setTimeout, Image: class {}
 box.window = box.globalThis = box; vm.createContext(box);
 const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).filter(s => !s.startsWith('/* vendor/')), last = scripts.length - 1;
 scripts[last] = 'RoomRig.available = () => true; LandRig.prepareStep = () => 0; LandRig.ready = () => null;' + scripts[last];   // the page, without a graphics card
-vm.runInContext(scripts.join('\n;\n') + '\n;globalThis.OUT = { OVERWORLD, HallRig, LandRig, HallView, BldgRig, CharRig, MIRA_PATCH, MIRA_FOLK, MIRA_BEDS, S, DEMO, input };', box, { timeout: 60000 });
-const { OVERWORLD, HallRig, LandRig, HallView, BldgRig, CharRig, MIRA_PATCH, MIRA_FOLK, MIRA_BEDS, S, DEMO, input } = box.OUT, T = 48, DT = 1 / 60;
-const world = () => OVERWORLD._world(), run = (until, most = 30) => { let t = 0; while (t < most && !until()) { DEMO.step(DT); t += DT; } return t; };
-function enter(at) { OVERWORLD.release(); input.ax = input.ay = 0; OVERWORLD.visit(S, DEMO.HOST); const w = world(); if (at) { w.player.x = w.room.x + (at[0] + 0.5) * T; w.player.y = w.room.y + (at[1] + 0.5) * T; } run(() => !world().fadeDir, 5); for (let i = 0; i < 90; i++) DEMO.step(DT); return world(); }
+vm.runInContext(scripts.join('\n;\n') + '\n;globalThis.OUT = { OVERWORLD, HallRig, LandRig, HallView, BldgRig, CharRig, MIRA_PATCH, MIRA_CAVE, MIRA_FOLK, MIRA_BEDS, S, DEMO, input };', box, { timeout: 60000 });
+const { OVERWORLD, HallRig, LandRig, HallView, BldgRig, CharRig, MIRA_PATCH, MIRA_CAVE, MIRA_FOLK, MIRA_BEDS, S, DEMO, input } = box.OUT, T = 48, DT = 1 / 60;
+const world = () => OVERWORLD._world(), home = DEMO.HOST, run = (until, most = 30) => { let t = 0; while (t < most && !until()) { DEMO.step(DT); t += DT; } return t; };
+function enter(at, host = home) { home.save = home.start = undefined; OVERWORLD.release(); input.ax = input.ay = 0; OVERWORLD.visit(S, host); const w = world(); if (at) { w.player.x = w.room.x + (at[0] + 0.5) * T; w.player.y = w.room.y + (at[1] + 0.5) * T; } run(() => !world().fadeDir, 5); for (let i = 0; i < 90; i++) DEMO.step(DT); return world(); }
 const pixel = p => { const c = OVERWORLD._cam(); return [(p.x - c.x) * c.z + 195, (p.y - c.y) * c.z + 422]; };   // of the picture, on a screen of 390 x 844
 const plan = LandRig.plan(MIRA_PATCH), V = plan.view, room = enter().room, over = (tx, ty, h = 0) => { const p = V.to(tx * T, ty * T, h); return pixel({ x: p.x + room.x, y: p.y + room.y }); };
 
 // ── one projection, there and back ──
-{ let worst = 0, off = 0, n = 0, tap = 0; for (let y = 1; y < plan.h * T; y += 11) for (let x = 1; x < plan.w * T; x += 11) { if (plan.ground(Math.floor(x / T), Math.floor(y / T)) === 'cliff') continue; const p = plan.see(x, y), q = plan.spot(p.x, p.y), r = plan.see(q.x, q.y); worst = Math.max(worst, Math.hypot(r.x - p.x, r.y - p.y)); if (plan.rise(q.x / T, q.y / T) <= plan.rise(x / T, y / T) + 0.01) off = Math.max(off, Math.hypot(q.x - x, q.y - y)); n++; }
+{ let worst = 0, off = 0, n = 0, tap = 0; for (let y = 1; y < plan.h * T; y += 11) for (let x = 1; x < plan.w * T; x += 11) { if (['cliff', 'rock'].includes(plan.ground(Math.floor(x / T), Math.floor(y / T)))) continue; const p = plan.see(x, y), q = plan.spot(p.x, p.y), r = plan.see(q.x, q.y); worst = Math.max(worst, Math.hypot(r.x - p.x, r.y - p.y)); if (plan.rise(q.x / T, q.y / T) <= plan.rise(x / T, y / T) + 0.01) off = Math.max(off, Math.hypot(q.x - x, q.y - y)); n++; }
   ck(worst < 0.5 && off < 0.5, 'screen to ground and back: ' + worst.toFixed(3) + ' px on the screen, ' + off.toFixed(3) + ' px on the ground');
   for (let x = 5; x < 390; x += 20) for (let y = 5; y < 844; y += 20) { const q = OVERWORLD._spot(x, y), u = (q.x - room.x) / T, v = (q.y - room.y) / T, [X, Y] = pixel(OVERWORLD.drawnAt(q)), rock = plan.upper(Math.floor(u), Math.floor(v)) && Math.abs(Y - y) > 40; if (rock || u < 0 || v < 0 || u >= plan.w || v >= plan.h) continue; tap = Math.max(tap, Math.hypot(X - x, Y - y)); } ck(tap < 0.5, 'a tap and back through the camera: ' + tap.toFixed(3) + ' px'); console.log('there and back: ' + n + ' spots, at most ' + Math.max(worst, tap).toFixed(4) + ' px'); }
 ck(CharRig.create(CharRig.LOOKS.hero, { view: V.body }).view.pitch === V.pitch, 'people are seen from the same height');
@@ -34,16 +35,32 @@ for (const [x, y] of MIRA_BEDS) ck(plan.ground(x, y) === 'field', 'a bed off the
 { const w = enter(), X = w.room.x / T, Y = w.room.y / T; let shut = 0, open = 0; for (let y = 0; y < plan.h; y++) for (let x = 0; x < plan.w; x++) if (['stone', 'dirt', 'field'].includes(plan.ground(x, y)) && !plan.solid(x, y)) { open++; if (!OVERWORLD._findPath(w, Math.floor(w.player.x / T), Math.floor(w.player.y / T), x + X, y + Y)) shut++; } ck(!shut, shut + ' of ' + open + ' tiles of ways and field cannot be reached'); }
 
 // ── everyone and everything, by one tap on its picture ──
-let taps = 0, longest = 0;
-for (const { id } of world().E.filter(e => e.kind === 'npc' || e.kind === 'thing' || e.kind === 'well')) {
-  const from = world().E.find(e => e.id === id), i = from.i, near = i == null ? null : plan.things[i].door, at0 = near || MIRA_FOLK.find(f => f.id === id).at; let ok = false, t = 0;
-  for (const [dx, dy] of [[0, 5], [-4, 1], [4, 1], [3, -3], [0, 2]]) {   // from a few steps away
-    const s = [at0[0] + dx, at0[1] + dy]; if (plan.solid(...s)) continue; const w = enter(s), e = w.byId[id], b = plan.boxes[i], at = OVERWORLD.drawnAt(e), p = i == null ? pixel({ x: at.x, y: at.y - 34 }) : over((b.x1 - 14) / T, (b.y1 - 14) / T, b.lift + Math.min(0.5, b.high * 0.6)); if (p[0] < 5 || p[0] > 385 || p[1] < 95 || p[1] > 765) continue;
-    if (e.kind === 'well') w.sv.can = 0; OVERWORLD._tapAt(...p, S); t = run(() => !!world().dlg || (e.kind === 'well' && w.sv.can > 0), 14); const d = world().dlg; ok = e.kind === 'well' ? w.sv.can > 0 : !!d && (d.npc ? d.npc.id === id : d.name === e.name); OVERWORLD.hush(); break;
-  } taps++; longest = Math.max(longest, t); ck(ok, 'a tap on ' + from.name + ' (' + id + ') gets there and opens it');
+let taps = 0, longest = 0; enter([10, 11]); home.use('cave'); run(() => world().host !== home); const under = world().host, deep = LandRig.plan(MIRA_CAVE);
+for (const [host, land] of [[home, plan], [under, deep]]) for (const from of enter(null, host).E.filter(e => ['npc', 'thing', 'well', 'node', 'chest', 'relic'].includes(e.kind))) {
+  const { id, i } = from, at0 = i == null ? MIRA_FOLK.find(f => f.id === id).at : land.things[i].door; let ok = false, t = 0, tried = 0;
+  for (const [dx, dy] of [[0, 5], [-4, 1], [4, 1], [3, -3], [0, 2], [1, 1], [-1, 2], [-1, 0], [1, 0], [-2, -1], [0, -2]]) {   // from a few steps away
+    const s = [at0[0] + dx, at0[1] + dy]; if (land.solid(...s)) continue; const w = enter(s, host), e = w.byId[id], b = land.boxes[i], at = OVERWORLD.drawnAt(e), v = land.view.to((b ? b.x1 - 14 : 0), (b ? b.y1 - 14 : 0), b ? b.lift + Math.min(0.5, b.high * 0.6) : 0), p = i == null ? pixel({ x: at.x, y: at.y - 34 }) : pixel({ x: v.x + w.room.x, y: v.y + w.room.y }); if (p[0] < 5 || p[0] > 385 || p[1] < 95 || p[1] > 765) continue;
+    if (!OVERWORLD._findPath(w, Math.floor(w.player.x / T), Math.floor(w.player.y / T), at0[0] + w.room.x / T, at0[1] + w.room.y / T)) continue; tried++;
+    if (e.kind === 'well') w.sv.can = 0; OVERWORLD._tapAt(...p, S); const done = () => e.kind === 'well' ? w.sv.can > 0 : e.kind === 'node' ? !!w.sv.gone[id] || w.sv.hits[id] > 0 : e.kind === 'chest' ? !!w.sv.flags[id] : world() !== w || !!w.fadeDir || !!w.dlg; t = run(done, 14); const d = w.dlg; ok = done() && (!d || (d.npc ? d.npc.id === id : e.kind === 'relic' ? /Glyph/.test(d.name) : d.name === e.name)); OVERWORLD.hush(); break;
+  } taps++; longest = Math.max(longest, t); ck(ok, 'a tap on ' + from.name + ' (' + id + ') gets there and does its work' + (tried ? '' : ': no place to try it from'));
 }
 for (const [x, y] of [[13, 24], [20, 22], [20, 7], [20, 5], [18, 25], [28, 29]]) { const w = enter([[2, 0], [-2, 0], [-2, 1], [0, 3], [1, 2]].map(([a, b]) => [x + a, y + b]).find(q => !plan.solid(...q))), p = over(x + 0.5, y + 0.5, plan.rise(x + 0.5, y + 0.5)); if (plan.ground(x, y) === 'field') continue; OVERWORLD._tapAt(...p, S); run(() => !w.player.path, 14); taps++; ck(Math.hypot((w.player.x - w.room.x) / T - x - 0.5, (w.player.y - w.room.y) / T - y - 0.5) < 0.4, 'a tap on the ground at ' + x + ',' + y + ' walks there'); }
 console.log('taps: ' + taps + ', the longest way ' + longest.toFixed(1) + ' s');
+
+// ── rock: no wall and no mountain stands before a floor one can walk on ──
+for (const [name, land] of [['patch', plan], ['cave', deep]]) { let hidden = 0, open = 0; const eye = land.view.eye, U = HallView.U; for (let y = 0.5; y < land.h; y++) for (let x = 0.5; x < land.w; x++) { if (land.solid(Math.floor(x), Math.floor(y))) continue; open++; const up = land.upper(Math.floor(x), Math.floor(y)); for (let k = 0.2; k < 9; k += 0.2) { const u = x + eye[0] * k / U, v = y + eye[2] * k / U; if (land.crag(u, v) > eye[1] * k + 0.25 && (up || !land.def.peaks)) { hidden++; break; } } } ck(!hidden, name + ': ' + hidden + ' of ' + open + ' tiles lie hidden behind rock'); console.log('rock: ' + open + ' tiles of the ' + name + ' in plain sight'); }
+
+// ── from the pad to the chest in the cave and back, by taps on what is on the screen ──
+{ let w = enter(), n = 0, t = 0; const here = () => [Math.floor(world().player.x / T) - world().room.x / T, Math.floor(world().player.y / T) - world().room.y / T], seen = ([x, y]) => x > 12 && x < 378 && y > 100 && y < 760, step = (until) => { t += run(until, 20); };
+  const far = (w, a, b, x, y) => { const X = w.room.x / T, Y = w.room.y / T, path = OVERWORLD._findPath(w, a + X, b + Y, x + X, y + Y); let d = path ? 0 : 1e9, o = { x: (a + X + 0.5) * T, y: (b + Y + 0.5) * T }; for (const q of path || []) { d += Math.hypot(q.x - o.x, q.y - o.y) / T; o = q; } return Math.hypot(o.x / T - x - X - 0.5, o.y / T - y - Y - 0.5) < 1.6 ? d : 1e9; };
+  const walk = (x, y, until) => { for (let k = 0; k < 14; k++) { const w = world(), [a, b] = here(); if (until ? until() : Math.hypot(a - x, b - y) < 1.5) return true; let p = null, best = far(w, a, b, x, y) - 0.5; if (best > 1e8) return false;
+      for (let v = b - 7; v <= b + 7; v++) for (let u = a - 7; u <= a + 7; u++) { if (w.room.plan.solid(u, v)) continue; const q = pixel(OVERWORLD.drawnAt({ x: (u + 0.5) * T + w.room.x, y: (v + 0.5) * T + w.room.y })); if (!seen(q)) continue; const m = OVERWORLD._spot(...q), act = OVERWORLD._actionFor(w, S, m.x, m.y); if (!act || act.type !== 'walk' && !(until && best < 3)) continue; const d = far(w, u, v, x, y); if (d < best) { best = d; p = q; } }   // the spot on the screen that leaves the shortest way
+      if (!p) return false; OVERWORLD._tapAt(...p, S); n++; step(() => world() !== w || !world().player.path || !!w.fadeDir); step(() => !world().fadeDir); } return false; };
+  const work = (id, done) => { for (let k = 0; k < 9 && !done(); k++) { const w = world(), left = w.sv.hits[id], e = w.byId[id]; if (!e) return false; const b = w.room.plan.boxes[e.i], v = w.room.plan.view.to(b.x1 - 14, b.y1 - 14, b.lift + 0.3), p = pixel({ x: v.x + w.room.x, y: v.y + w.room.y }); if (!seen(p)) return false; OVERWORLD._tapAt(...p, S); n++; step(() => done() || w.sv.hits[id] !== left); step(() => !w.player.swing); } return done(); };
+  ck(walk(8, 17), 'from the pad to the clearing'); ck(work('f_patch_6_17', () => !!world().sv.flags.f_patch_6_17), 'the chest in the clearing'); ck(walk(10, 9, () => world().host === under), 'on into the hill, by walking in');
+  ck(walk(17, 10), 'through the first two chambers'); ck(far(world(), ...here(), 18, 5) > 1e8, 'ore stops up the last gallery');
+  ck(work('f_cave_17_9', () => !!world().sv.gone.f_cave_17_9), 'the ore is mined'); ck((world().sv.inv.ore | 0) > 0, 'and lies in the bag'); ck(walk(18, 5), 'into the last chamber'); ck(work('f_cave_18_3', () => !!world().sv.flags.f_cave_18_3), 'the chest in the cave');
+  ck(walk(7, 23, () => world().host === home), 'out again, by walking out'); ck(world().sv.flags.f_cave_18_3 && world().sv.tilled.length === MIRA_BEDS.length, 'the farm and what was found are kept'); ck(walk(13, 30), 'and back to the pad'); console.log('the way to the cave chest and back: ' + n + ' taps, ' + t.toFixed(0) + ' s'); }
 
 // ── who is drawn over whom: the rule the picture uses against the real shapes, by rays to the viewer ──
 { let spots = 0, large = 0, wrong = 0, met = 0; const done = new Set();
