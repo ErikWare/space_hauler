@@ -136,7 +136,7 @@ Object.assign(GAME, {
     const s = this.state, W = CONFIG.W, H = CONFIG.H; let eye = null;
     for (const t of s.liveSites) {
       const d = this.dist(s.x, s.y, t.x, t.y), u = clamp((SITE_EYE.from - d) / (SITE_EYE.from - SITE_EYE.full), 0, 1), k = u * u * (3 - 2 * u); if (k <= 0 || eye && eye.k > k) continue;
-      const fit = Math.min(1, W / SITE_EYE.wide, H / CONFIG.pitch / SITE_EYE.tall), zoom = 1 + (fit - 1) * k, room = Math.max(0, W / 2 / (zoom * s.cam.tz) - 60);
+      const fit = Math.min(1, W / SITE_EYE.wide, H / CONFIG.pitch / SITE_EYE.tall), zoom = 1 + (fit - 1) * k, room = Math.max(0, (W / 2 - 100) / (zoom * s.cam.tz));   // px between the ship and the edge, so that there is somewhere to tap when it leaves
       eye = { k, zoom, x: s.x + clamp(t.x - s.x, -room, room) * k };
     }
     return eye;

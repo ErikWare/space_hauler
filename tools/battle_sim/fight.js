@@ -36,7 +36,7 @@ const FIGHT = (() => {
     if (GAME._hideTitle && !HEADLESS) GAME._hideTitle();
     ENCOUNTERS.maxActive = 0; PATROLS.maxActiveFaction = 0; ForgeCombat.initCombat({ rng });
     // the stage: nothing but what the scenario names
-    const at = sc.place ? sc.place(s) : spot(sc.danger); Object.assign(s, { aliens: [], miners: [], rocks: [], junk: [], rockFree: [], junkFree: [], fields: [], npcTraders: [], obstacles: [], encounters: [], loot: [], tows: [], hailShips: [], skillShots: [], empShots: [], empTorpedoes: [], outpostShots: [], scanList: [], scanActiveId: null });
+    const at = sc.place ? sc.place(s, seed) : spot(sc.danger); Object.assign(s, { aliens: [], miners: [], rocks: [], junk: [], rockFree: [], junkFree: [], fields: [], npcTraders: [], obstacles: [], encounters: [], loot: [], tows: [], hailShips: [], skillShots: [], empShots: [], empTorpedoes: [], outpostShots: [], scanList: [], scanActiveId: null });
     s.outposts = sc.outposts ? sc.outposts(s, at) : []; s.sites = sc.sites ? sc.sites(s, at) : []; s.enemyBases = sc.bases ? sc.bases(s, at) : [];
     const hull = CONFIG.hulls[sc.ship], n = GAME.hullEquipSlots(hull), guns = GAME.hullWeaponSlots(hull); s.ships = [{ id: 1, hullKey: sc.ship, name: hull.name, slots: [] }]; s.activeShipId = 1; ForgeEquipment.initEquipment(n);
     const make = (base, i) => ForgeItemSystem.generateItem(base, sc.tier, { ilvl: sc.ilvl || 1, rng: ForgeItemSystem.seedRng(seed * 31 + i) });
@@ -45,8 +45,8 @@ const FIGHT = (() => {
     s.credits = s._lastCredits = 1e5; s.x = at.x; s.y = at.y; s.vx = s.vy = 0; s.cam.x = s.x; s.cam.y = s.y; s.savePoint = null; s.hp = GAME.freshHp(); GAME.recomputeDerived(); for (const l of LAYERS) s.hp[l] = s.hp[l + 'Max'];
     s.fuel = s.fuelMax * (sc.fuel || 1); s.fuelOut = false; s._empT = s._webT = s.scrambledT = 0; s.buffs = {}; s.t = 0; s.weaponCds = []; if (s.respawn) delete s.respawn;
     const foes = (sc.enemies || []).flatMap(e => squad(e, at, rng)); if (sc.spawn) { sc.spawn(s, at); foes.push(...s.aliens); }
-    const run = { sc, seed, at, foes, seen: new Set(foes), pool: LAYERS.map(l => s.hp[l + 'Max']), foePool: foes.reduce((v, a) => v + pool(a), 0), tank: s.fuelMax, t: 0, taken: [0, 0, 0], healed: 0, fuel: 0, low: s.fuel, far: 0, used: {}, end: null, was: null, limit: sc.limit || 300, trips: 0, kills: 0, note: {}, home: { x: at.x - (sc.home || 4000), y: at.y } };
-    run.flee = pilot === 'flee' || pilot === 'stick'; run.pilot = PILOTS.make(pilot, run); return run;
+    const run = { sc, seed, at, foes, seen: new Set(foes), pool: LAYERS.map(l => s.hp[l + 'Max']), foePool: foes.reduce((v, a) => v + pool(a), SITES.parts().reduce((v, q) => v + q.armourMax + q.hullMax, 0)), tank: s.fuelMax, t: 0, taken: [0, 0, 0], healed: 0, fuel: 0, low: s.fuel, far: 0, used: {}, end: null, was: null, limit: sc.limit || 300, trips: 0, kills: 0, note: {}, home: { x: at.x - (sc.home || 4000), y: at.y } };
+    run.flee = pilot === 'flee' || pilot === 'stick'; if (run.flee && SITES.parts().length) SITES.wayOut(run); run.pilot = PILOTS.make(pilot, run); return run;
   }
 
   // Before the game's frame: the pilot. After it: the measuring.
@@ -61,7 +61,7 @@ const FIGHT = (() => {
     for (const a of s.aliens) if (a.home && a.state !== 'DEAD') run.stray = Math.max(run.stray || 0, Math.hypot(a.x - a.home.x, a.y - a.home.y) / CONFIG.home[a.home.kind].limit);
     // Behind: enemies awake and near enough to matter. Home, or none of them behind for 5 s, is an escape.
     run.behind = run.foes.filter(a => a.state !== 'DEAD' && a.state !== 'IDLE' && a.hp.hull > 0 && Math.hypot(a.x - s.x, a.y - s.y) < 2500).length; run.most = Math.max(run.most || 0, run.behind); run.free = run.behind ? 0 : (run.free || 0) + dt;
-    const fled = run.flee && (Math.hypot(run.home.x - s.x, run.home.y - s.y) < CONFIG.dockR || run.free > 5);
+    const fled = run.flee && (Math.hypot(run.home.x - s.x, run.home.y - s.y) < CONFIG.dockR || run.free > 5 && SITES.gone());
     const won = run.sc.won ? run.sc.won(s, run) : run.kills === run.foes.length; if (won) run.end = 'won'; else if (fled) run.end = 'away'; else if (run.t >= run.limit) run.end = 'time'; if (run.end) finish(run);
   }
   function finish(run) { Math.random = real.random; const s = GAME.state; run.left = Math.max(0, s.fuel); }
