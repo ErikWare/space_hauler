@@ -102,6 +102,7 @@ Object.assign(GAME, {
       seedBag: s.seedBag || {},                 // seeds travel with the ship
       questState: s.questState || null,         // City Hall jobs (active + offers)
       overworld: s.overworld || {},             // walkable surface diffs (game/overworld.js)
+      tools: s.tools || null,                   // farm tool levels, shared by all worlds (game/overworld.js)
       // ---- station region quests (game/quests.js) ----
       quests: (s.quests || []).map(q => this._serializeQuest(q)),   // held quests incl. tier/boost progress
       activeQuestId: s.activeQuestId != null ? s.activeQuestId : null,
@@ -353,6 +354,7 @@ Object.assign(GAME, {
     if (data.seedBag && typeof data.seedBag === "object") s.seedBag = data.seedBag;
     if (data.questState && typeof data.questState === "object") s.questState = data.questState;
     if (data.overworld && typeof data.overworld === "object") s.overworld = data.overworld;
+    s.tools = data.tools || null;   // absent in older saves: overworld.js works them out on landing
     // ---- station region quests (absent in older saves → empty log) ----
     if (Array.isArray(data.quests)) {
       s.quests = data.quests.map(q => this._serializeQuest(q));   // re-pick fields = sanitize the blob
