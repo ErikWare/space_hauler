@@ -18,6 +18,7 @@ rigs, `src/game/*_rig.js` | data in, picture out | rigs earlier in the load orde
 - `hall_view.js` alone knows how a turned floor lies on the screen: draw, tap, sort and steer through it. It serves the halls and the open land.
 - `land_rig.js`: open land under the same turned camera: ground, plants, rock, falls, caves.
 - `land_pieces.js`: everything that stands on open land, one row each.
+- `inside_rig.js` (after `land_rig.js`): rooms inside buildings, made from `BldgRig.DEFS` and a row of `content/interiors.js`; furniture in `inside_pieces.js`; drawn by `hall_rig.js`, walked by `station_walk.js`, where a part may be open land.
 - Talks: story and job briefings run through `vnStart`; small talk is lines in the resident's data. No other format.
 
 ## Rules
