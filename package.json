@@ -6,13 +6,15 @@
   "scripts": {
     "bundle": "python3 build.py && python3 scripts/build_mobile.py",
     "sync": "npm run bundle && npx cap sync ios",
-    "ios": "npm run sync && npx cap open ios"
+    "ios": "npm run sync && npx cap open ios",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "@capacitor/core": "^8.5.0",
     "@capacitor/ios": "^8.5.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.5.0"
+    "@capacitor/cli": "^8.5.0",
+    "patch-package": "^8.0.1"
   }
 }
