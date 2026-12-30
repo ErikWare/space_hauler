@@ -67,9 +67,6 @@ Object.assign(GAME, {
           chest: chest ? { x: chest.x, y: chest.y } : null,
           clearWave: t.clearWave | 0,
           respawnIn: t.respawnIn != null ? +t.respawnIn : null,
-          guardHpMult: t.guardHpMult != null ? +t.guardHpMult : null,
-          guardDmgMult: t.guardDmgMult != null ? +t.guardDmgMult : null,
-          baseGuardN: t.baseGuardN | 0,
           guardRecs: t.guardRecs.map(r => ({ frac: r.frac, alive: !!r.alive })),
           ...this._keptSiteFight(t) };
       }),

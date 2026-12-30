@@ -66,7 +66,6 @@ Object.assign(GAME, {
 
   // ---- targets ---------------------------------------------------------------
   siteTarget(t, q) { return q.target || (q.target = new SiteTarget(t, q)); },
-  siteTargets(t) { return t.fight.targets().map(q => this.siteTarget(t, q)); },
   siteTargetById(id) {
     for (const t of this.state.liveSites) for (const q of t.fight.phase === "fight" ? t.fight.targets() : []) { const g = this.siteTarget(t, q); if (g.id === id) return g; }
     return null;

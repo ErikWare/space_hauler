@@ -9204,7 +9204,6 @@ const CONFIG = {
   obstacleRamSpeedK: 0.05,     // extra ram damage per u/s of impact speed
   obstacleRamMax: 34,          // ram damage ceiling
   obstacleRamMinSpeed: 90,     // impacts slower than this do no damage (just a bump)
-  siteCollK: 0.4,              // site piece solid-core radius as a fraction of its draw width
   siteMass: 4000,             // pieces collide as effectively immovable walls (ship bounces off)
   // ---- garrison avoidance steering (faction.js reads alien._avoid, sites.js fills it) ----
   // Enemies pursuing the player blend a perpendicular repulsion away from nearby
@@ -23049,7 +23048,6 @@ Object.assign(GAME, {
 
   // ---- targets ---------------------------------------------------------------
   siteTarget(t, q) { return q.target || (q.target = new SiteTarget(t, q)); },
-  siteTargets(t) { return t.fight.targets().map(q => this.siteTarget(t, q)); },
   siteTargetById(id) {
     for (const t of this.state.liveSites) for (const q of t.fight.phase === "fight" ? t.fight.targets() : []) { const g = this.siteTarget(t, q); if (g.id === id) return g; }
     return null;
@@ -40207,9 +40205,6 @@ Object.assign(GAME, {
           chest: chest ? { x: chest.x, y: chest.y } : null,
           clearWave: t.clearWave | 0,
           respawnIn: t.respawnIn != null ? +t.respawnIn : null,
-          guardHpMult: t.guardHpMult != null ? +t.guardHpMult : null,
-          guardDmgMult: t.guardDmgMult != null ? +t.guardDmgMult : null,
-          baseGuardN: t.baseGuardN | 0,
           guardRecs: t.guardRecs.map(r => ({ frac: r.frac, alive: !!r.alive })),
           ...this._keptSiteFight(t) };
       }),
