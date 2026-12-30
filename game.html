@@ -64024,7 +64024,7 @@ const OVERWORLD = (() => {
       addFence(world, [x0, y0, x1, y1], '');   // leaves a gap in the middle of both long sides
       push(Object.assign({ id: 'pf_' + gx + '_' + (y0 - 1), key: W_('fence_h'), y: (y0 - 0.05) * T, h: 0, w: T * 2 + 6, ty: y0 - 1 }, side));
       push(Object.assign({ id: 'pen_gate', key: W_('gate'), y: (y1 + 1.95) * T, h: 54, ty: y1 + 1 }, side));
-      push({ id: 'pen', kind: 'prop', key: 'scat_' + world.def.set + (world.key === 'mira' ? '_critter' : '_trough'), x: (x0 + 1) * T, y: (y0 + 0.72) * T, h: 30, tx: x0, ty: y1, left: 0, fw: pw, fh: ph, solid: true });   // the trough (Mira's scatter pictures are filed under each other's names: its trough shows sunflowers, its critter a hay bale); its tiles are the whole inside, so nobody walks in
+      push({ id: 'pen', kind: 'prop', key: 'scat_' + world.def.set + '_trough', x: (x0 + 1) * T, y: (y0 + 0.72) * T, h: 30, tx: x0, ty: y1, left: 0, fw: pw, fh: ph, solid: true });   // the trough; its tiles are the whole inside, so nobody walks in
       for (const e of world.E.slice(n)) { e.pen = true; if (e.kind === 'fencev') e.x += e.tx < x0 ? T / 2 : -T / 2; }   // the sides meet the ends of the rails
       for (let i = world.E.length - 1; i >= 0; i--) if (world.E[i].kind === 'deco' && !world.E[i].solid && fence(Math.floor(world.E[i].x / T), Math.floor(world.E[i].y / T))) world.E.splice(i, 1);
       for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) world.reserved[idx(x, y)] = 1;
