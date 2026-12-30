@@ -40721,8 +40721,12 @@ Object.assign(GAME, {
     s.relicGate = !!data.relicGate;
     if (Array.isArray(data.hailShips) && data.hailShips.length) s.hailShips = data.hailShips;
     // ---- outposts (deterministic world gen → records match by id) ----
+    // The worlds of July 2026 had up to 258 outposts, today's has 247: one the player held beyond that
+    // moves to a free platform, with its modules and drones.
+    const held = new Set((data.outposts || []).filter(r => r.owner === "player").map(r => r.id)), movedTo = {};
     if (Array.isArray(data.outposts)) for (const rec of data.outposts) {
-      const o = this.outpostById(rec.id);
+      let o = this.outpostById(rec.id);
+      if (!o && rec.owner === "player" && (o = s.outposts.slice().reverse().find(f => !held.has(f.id)))) { held.add(o.id); movedTo[rec.id] = o.id; }
       if (!o) continue;
       o.owner = rec.owner || o.owner;
       o.faction = rec.faction || o.faction;
@@ -40736,7 +40740,7 @@ Object.assign(GAME, {
       // normalize restored freighters back to their berth — wall-clock trade legs
       // (route.departMs) are stale across sessions; loops re-depart on their own
       for (const d of o.stationedDrones) {
-        delete d.route; d.state = "stationed"; d.tradeDwellT = 0;
+        delete d.route; d.state = "stationed"; d.tradeDwellT = 0; d.outpostId = o.id;
         d.x = o.x; d.y = o.y; d.vx = d.vy = 0; d.targetAlienId = null;
       }
       // Network reinforce queue (parked at root) + mid-flight requeues to berth
@@ -40822,6 +40826,7 @@ Object.assign(GAME, {
     if (data.savePoint && typeof data.savePoint.x === "number" && typeof data.savePoint.y === "number")
       s.savePoint = { x: data.savePoint.x, y: data.savePoint.y,
         kind: data.savePoint.kind || "station", id: data.savePoint.id, name: data.savePoint.name || "berth" };
+    if (s.savePoint) Object.assign(s.savePoint, this._berthToday(s.savePoint, movedTo));
     this.spawnAtSavePoint();
     if (Array.isArray(data.exploredTiles)) { s.exploredTiles = new Set(data.exploredTiles); this._exploreTilesAround(s.x, s.y); }
     // surveyed sectors, and the visited flag they imply — region.visited has
@@ -40994,13 +40999,23 @@ Object.assign(GAME, {
     if (s.dockKind === "outpost") {
       const o = this.dockedOutpost();
       if (!o) return null;
-      return { x: o.x, y: o.y, kind: "outpost", id: o.id,
-        name: "Outpost " + this.regionLabel(this.regionGet(o.regionId)) };
+      return this.outpostBerth(o);
     }
     const st = ForgeWorld.getStations().find(x => x.id === s.dockStationId);
     return st ? this.stationBerth(st) : null;
   },
   stationBerth(st) { return { x: st.pos.x, y: st.pos.y + 40, kind: "station", id: st.id, name: st.name }; },
+  outpostBerth(o) { return { x: o.x, y: o.y, kind: "outpost", id: o.id, name: "Outpost " + this.regionLabel(this.regionGet(o.regionId)) }; },
+  // Saves from before 2026-09-01 hold the berth's place in another world layout: the same station or
+  // outpost, where it is now. A planet that is no longer near the saved spot: its station.
+  _berthToday(sp, movedTo) {
+    const stations = ForgeWorld.getStations();
+    if (sp.kind === "outpost") { const o = this.outpostById(movedTo[sp.id] || sp.id); return o && this.outpostBerth(o); }
+    const p = sp.kind === "planet" && this.state.planets.find(q => q.name.toLowerCase() === sp.id);
+    if (p && this.dist(sp.x, sp.y, p.x, p.y) < p.r * 3) return null;
+    const st = stations.find(q => q.id === (p ? p.stationIdx : sp.id));
+    return st ? this.stationBerth(st) : null;
+  },
   // Put the ship on its last save point. A planet save re-spawns in orbit above
   // the body rather than back on the surface — the surface engine owns its own
   // entry path, and dropping the player straight into it on boot would skip it.
