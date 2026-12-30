@@ -9362,6 +9362,7 @@ const CONFIG = {
   groupsPerNebula: 2,          // 2–3 alien groups seeded per nebula cloud
   nebulaOre: 4,                // rich gold/platinum rocks seeded per nebula
   lootPickR: 46,
+  lootDriftR: 280,             // inside this a dropped module drifts to the ship
   // ---- enemy bases (spread across solar system) ----
   enemyBaseMin: 2, enemyBaseMax: 3,
   enemyBaseRMin: 20000, enemyBaseRMax: 75000, enemyBaseGap: 8000,
@@ -16391,11 +16392,19 @@ Object.assign(GAME, {
     if (this.pruneScanList) this.pruneScanList();
     if (this.activeWeaponItem() && this.advanceScanTarget) this.advanceScanTarget();
   },
+  // A dropped module near the ship drifts to it as if it fell, faster the closer it is, and goes along with a ship that
+  // flies past. With a full hold it waits where it is, and does not run out while the ship is near.
   updateLoot(dt) {
-    const s = this.state;
+    const s = this.state, R = CONFIG.lootDriftR; let waits = false;
     for (let i = s.loot.length - 1; i >= 0; i--) {
       const L = s.loot[i]; L.x += L.vx * dt; L.y += L.vy * dt; L.vx *= 0.95; L.vy *= 0.95; L.t += dt;
-      if (this.dist(s.x, s.y, L.x, L.y) < CONFIG.lootPickR) {
+      const d = this.dist(s.x, s.y, L.x, L.y);
+      if (L.item && d < R) {
+        if (s.inventory.length >= s.inventoryMax) { waits = true; L.t -= dt; continue; }
+        const v = 0.7 * R * R / Math.max(d, CONFIG.lootPickR) / (d || 1), near = 1 - d / R, ease = 1 - Math.exp(-10 * dt);
+        L.vx = lerp(L.vx, (s.x - L.x) * v + s.vx * near, ease); L.vy = lerp(L.vy, (s.y - L.y) * v + s.vy * near, ease);
+      }
+      if (d < CONFIG.lootPickR) {
         // Phase 6 trader spills: credit orbs bank directly, ore orbs stack in the hold
         if (L.credits) { s.credits += L.credits; sfx("sell"); toast(`+${L.credits}cr salvaged`, "#ffd24a"); this.checkWin(); }
         else if (L.ore) {
@@ -16408,6 +16417,8 @@ Object.assign(GAME, {
         s.loot.splice(i, 1);
       } else if (L.t > 90) s.loot.splice(i, 1);
     }
+    if (waits && !s.holdTold) { sfx("warn"); toast("CARGO FULL", "#ff5060"); }
+    s.holdTold = waits;
   },
   onShipDestroyed() {
     const s = this.state;
@@ -66195,6 +66206,18 @@ Object.assign(GAME, {
     const trCr0 = s.credits; s.x = trOrb.x; s.y = trOrb.y;
     this.updateLoot(1 / 60);
     if (s.credits !== trCr0 + vicCr) throw new Error("credit orb not banked: " + (s.credits - trCr0));
+    // a dropped module drifts to a ship near it, waiting or passing; further off, and with a full hold, it stays put
+    { const hold = s.inventory, at = [s.x, s.y, s.vx, s.vy], R = CONFIG.lootDriftR, item = ForgeItemSystem.generateItem(Object.keys(ForgeItemSystem.DB.bases)[0], "normal", { rng: () => 0.5 });
+      const pass = (what, vx, off, n = 0) => { s.inventory = Array(n).fill(item); s.loot = [{ x: 0, y: off, vx: 0, vy: 0, t: 0, ...what }]; s.x = vx ? -400 : 0; s.y = 0; s.vx = vx; s.vy = 0; const L = s.loot[0], v = [];
+        for (let i = 0; i < 480 && s.loot.length; i++) { s.x += vx / 60; this.updateLoot(1 / 60); v.push(Math.hypot(L.vx, L.vy)); } return { got: !s.loot.length, moved: Math.hypot(L.x, L.y - off), v, t: L.t }; };
+      const still = pass({ item }, 0, R - 5); if (!still.got || s.inventory.length !== 1) throw new Error("a drop near the ship must come aboard");
+      if (still.v[still.v.length - 1] < still.v[20] * 1.5) throw new Error("a drop must come faster the closer it is: " + still.v.map(Math.round));
+      if (!pass({ item }, 60, 200).got || !pass({ item }, 400, 150).got) throw new Error("a drop must reach a slow and a passing ship");
+      if (pass({ item }, 0, R + 5).moved) throw new Error("a drop out of reach must stay put");
+      if (pass({ credits: 5 }, 0, R / 2).moved || pass({ ore: "gold" }, 0, R / 2).moved) throw new Error("only modules drift");
+      const kept = pass({ item }, 0, 30, s.inventoryMax); if (kept.got || kept.moved || kept.t > 1e-6 || s.inventory.length !== s.inventoryMax || !s.holdTold) throw new Error("a full hold must leave the drop where it is and say so");
+      if (pass({ item }, 200, 100, s.inventoryMax).moved || s.holdTold) throw new Error("a full hold must not drag a drop along");
+      s.inventory = hold; [s.x, s.y, s.vx, s.vy] = at; s.loot = []; }
     // galaxy map: open pauses pilot input while the loop keeps ticking; close restores
     this.openGalaxyMap();
     if (!s.galaxyMapOpen) throw new Error("galaxy map did not open");
