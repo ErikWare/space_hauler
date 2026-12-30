@@ -274,7 +274,7 @@ Object.assign(GAME, {
     // P2: career snap, explicit snap, or even-match clone of P1
     let p2Snap = opts.p2Snap
       ? JSON.parse(JSON.stringify(opts.p2Snap))
-      : JSON.parse(JSON.stringify(template));
+      : Object.assign(JSON.parse(JSON.stringify(template)), { label: "P2" });
     if (opts.noDrones) p2Snap.fleet = [];
     const even = !opts.p2Snap || !!(opts.even);
 

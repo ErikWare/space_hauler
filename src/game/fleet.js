@@ -499,15 +499,20 @@ Object.assign(GAME, {
     }
     FLIGHT.beams(g);
     // bars and names over everything: red for the other side's drones, as on enemies
-    const barW = 26 * z; g.font = `bold ${Math.max(6, Math.round(7 * z))}px monospace`; g.textAlign = "center";
+    const barW = 26 * z, px = Math.max(6, Math.round(7 * z)); g.font = `bold ${px}px monospace`; g.textAlign = "center";
     const bar = (x, y, h, part, col) => { g.fillStyle = "#1c2430"; g.fillRect(x, y, barW, h); g.fillStyle = col; g.fillRect(x, y, barW * clamp(part, 0, 1), h); };
+    let names = 0;
     for (const q of FLYING) {
       const d = q.o, x = q.x - barW / 2, y = q.y - sz - 8 * z, model = FLIGHT.drew(d) && d.maxShield > 0;
       bar(x, y, 3 * z, d.hp / d.maxHp, q.side === "foe" ? "#ff5060" : "#7bd88f");
       if (model) bar(x, y - 3 * z, 2 * z, d.shield / d.maxShield, "#4ad2ff");
       if (d.role === "snd" && d.maxFuel) bar(x, y + 4 * z, 2 * z, d.fuel / d.maxFuel, "#c7d2e0");
       const name = d.role === "trade" ? "TRADE" : d.role === "claim" ? "READY" : this.onWing(d) && q.side !== "foe" ? WING_TAGS[d.formationIdx] : null;
-      if (name) { g.fillStyle = "#e8edf4"; g.fillText(name, q.x, y - (model ? 4 * z : 0) - 3); }
+      if (!name) continue;
+      let ny = y - (model ? 4 * z : 0) - 3; const w = name.length * px * 0.6 + 2;
+      for (let i = 0; i < names; i++) { const n = NAMED[i]; if (Math.abs(n.x - q.x) < (n.w + w) / 2 && Math.abs(n.y - ny) < px) { ny = n.y - px - 1; i = -1; } }   // taken: a line higher
+      const n = NAMED[names] || (NAMED[names] = {}); names++; n.x = q.x; n.y = ny; n.w = w;
+      g.fillStyle = "#e8edf4"; g.fillText(name, q.x, ny);
     }
     g.textAlign = "left";
   },
@@ -1127,7 +1132,7 @@ Object.assign(GAME, {
 });
 
 // ---- who flies: every drone in view, with its class, tier and modules, in every duty and on both sides ----
-const FLYING = [], WING_TAGS = FLEET.slotNames.map((_, i) => "FLEET-" + (i + 1));
+const FLYING = [], NAMED = [], WING_TAGS = FLEET.slotNames.map((_, i) => "FLEET-" + (i + 1));
 function flyDrone(G, see, d, side) {
   const v = DronePilot.view(d), q = see(d, v), m = v.mend; if (!q) return;   // where it is seen: on a run its record stays behind
   DronePilot.screen(G, d, q);
