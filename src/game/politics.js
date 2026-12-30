@@ -20,7 +20,7 @@ const POLITICS = {
   killMemory: 300,                     // faction kill ledger window (5 min)
   aggroKills: 3,                       // kills inside the window → hostile patrols
   contestPulseT: 30,                   // map wedge pulses this long after a flip
-  factionCol: { vex: "#ff5060", krag: "#ffb040", nox: "#b06cff", player: "#57d1c9", pirate: "#6a7380" },
+  factionCol: FACTION_COL,
   factionName: { vex: "Vex", krag: "Krag", nox: "Nox", player: "the Commander" },
   msgs: {
     // {o} outpost designation · {r} region name · {f} opposing faction name

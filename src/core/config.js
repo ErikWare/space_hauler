@@ -9,6 +9,9 @@ const HEADLESS = !!globalThis.__HARNESS_HEADLESS__;
 let DEBUG = !HEADLESS && typeof location !== "undefined" && location.hash.includes("debug");
 const TAU = 6.283185307179586;
 
+// The one faction colour table (map, outposts, title, ships). Cyan is only the player's own.
+const FACTION_COL = { vex: "#ff5060", krag: "#ffb040", nox: "#b06cff", player: "#22cccc", pirate: "#6a7380" };
+
 const CONFIG = {
   // Dev: when true (or when DEBUG is toggled on with G / #debug), held quests
   // can be turned in without completing objectives so you can skip ahead to
@@ -327,9 +330,9 @@ const CONFIG = {
   // SHIPS-market carousel line order + labels (ships.js).
   shipLines: {
     hauler: { name: "Hauler Guild",  sub: "freighter-tug line · slots & wing scale with tier", col: "#57d1c9" },
-    krag:   { name: "Krag Foundry",  sub: "battlecruisers · armor tanks + mid wing",           col: "#ff9a5a" },
-    vex:    { name: "Vex Arsenal",   sub: "destroyers · firepower + mid wing",                 col: "#ff6b6b" },
-    nox:    { name: "Nox Grove",     sub: "carriers · max wing + fortress plate (crown deck)", col: "#c9b8ff" },
+    krag:   { name: "Krag Foundry",  sub: "battlecruisers · armor tanks + mid wing",           col: FACTION_COL.krag },
+    vex:    { name: "Vex Arsenal",   sub: "destroyers · firepower + mid wing",                 col: FACTION_COL.vex },
+    nox:    { name: "Nox Grove",     sub: "carriers · max wing + fortress plate (crown deck)", col: FACTION_COL.nox },
   },
   // ---- AGE-OF-SAIL combat retune (GAME.tuneCombatCatalog applies these to the
   // shared weapon catalog at load; player AND aliens draw from the same bases so
