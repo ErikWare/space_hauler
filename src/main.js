@@ -416,7 +416,7 @@ Object.assign(GAME, {
     if (s.docked || s.onPlanet || s.galaxyMapOpen || s.warpOverlay) {
       if (s.tapFlyDest) s.tapFlyDest = null;
     }
-    if (input.dock) { input.dock = false;
+    if (input.dock && !STATION_ROOM.here(s)) { input.dock = false;   // in a room it is the key that uses what is near
       if (!s.docked) {
         if (s.atStation) this.openDock(s.dockStationId);
         else if (s.atOutpost) this.openOutpostDock(s.atOutpost);   // owned platform → gear/store/fortify
@@ -437,6 +437,7 @@ Object.assign(GAME, {
       s.hp.hull = Math.min(s.hp.hullMax, s.hp.hull + CONFIG.dockHeal * 2 * dt);
       // Battle: keep match clock + menu-gank alive while the player is in loadout/hangar
       if (inBattle && this.updateBattleMatch) this.updateBattleMatch(dt);
+      if (STATION_ROOM.here(s)) STATION_ROOM.tick(dt, s);
       ForgeWorld.tickWarp(dt); stepToasts(dt); return;
     }
 
@@ -676,6 +677,7 @@ Object.assign(GAME, {
     s.atStation = !!(near.station && near.station.discovered && near.dist < CONFIG.dockR);
     s.stationUI = !!(near.station && near.station.discovered && near.dist < actionR)
       || !!s.atStation || !!s.docked;
+    STATION_ROOM.approach(s, near.station, near.dist);
     if (s.atStation) {
       s.dockStationId = near.station.id;
       if (s.tows.length) { const got = this.depositTows(); if (got.ore || got.mods) { toast(`stored +${got.ore} ore, +${got.mods} salvage`); sfx("sell"); } }
@@ -720,6 +722,7 @@ Object.assign(GAME, {
     }
     if (s.warpOverlay) { ForgeWorld.drawWarpUI(this._ctx, { width: CONFIG.W, height: CONFIG.H }); return; }
     if (s.onPlanet) { FLIGHT.rest(); PLANET.draw(g, s); return; }
+    if (STATION_ROOM.here(s)) { FLIGHT.rest(); STATION_ROOM.draw(g, s); return; }
     if (s.docked) {
       g.fillStyle = "#070a12"; g.fillRect(0, 0, CONFIG.W, CONFIG.H);
       return;
@@ -3372,7 +3375,7 @@ if (HEADLESS) {
     if (e.key === "y" || e.key === "Y") input.radioCycle = true;
     if (e.key === "k" || e.key === "K") input.deepScan = true;
     if (e.key === "l" || e.key === "L") { input.landEdge = true; input.closeMenu = true; }
-    if (e.key === "Escape") input.closeMenu = true;
+    if (e.key === "Escape" && !STATION_ROOM.back(GAME.state)) input.closeMenu = true;
     if (e.key >= "1" && e.key <= "6") input.skillTap = +e.key - 1;   // toggle skill/weapon in slot 0–5
     if (e.key === "g" || e.key === "G") {
       DEBUG = !DEBUG;
@@ -3430,7 +3433,7 @@ if (HEADLESS) {
         else mapPtr = { id: e.pointerId, x: p.x, y: p.y, moved: false };
         return;
       }
-      if (s.docked && GAME.hitDockTabs(p.x, p.y)) return;
+      if (s.docked && !STATION_ROOM.here(s) && GAME.hitDockTabs(p.x, p.y)) return;
       GAME.overlayClick(p.x, p.y); return;
     }
     if (ptrs.size === 1) {
