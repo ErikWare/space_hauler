@@ -56967,7 +56967,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LandPieces
 //                         every way; pieces of the bank (reeds) grow in the water along it
 //         outlook         [x, y, radius, zoom, up]: a spot from which the view widens, and lifts by `up` px
 //   plan  gaze(x, y)      { up, zoom } of the view there: near the mountains it lifts, so that they show
-//         view, see, spot, rise, sight, top      as a hall's; solid(x, y), ground(x, y), boxes: one for each thing
+//         view, see, spot, rise, sight, top      as a hall's; solid(x, y), ground(x, y)
+//         things, finds   what stands there for good, each with its box; and what has a `find`, which stands only once place() says so
+//         place([{ key, id, x, y, o }])    all that stands there now and may change; returns the same as things, by key
+//   planning(def, placed)   the same a little at a time: a generator that returns the plan. prepareStep, ready, forget, bytes: the pictures
 // What can stand on it: land_pieces.js. GROUNDS[world]: the colours of its earth.
 const LandRig = (() => {
   'use strict';
@@ -56979,15 +56982,31 @@ const LandRig = (() => {
   const turn = (v, q) => q ? [-v[2], v[1], v[0]] : v, VIEWS = [0, 1].map(q => ({ id: 'land' + q, right: turn(V.right, q), up: turn(V.up, q), eye: turn(V.eye, q), sun: turn(SUN, q), soft: 0.07 }));
 
   // ── the ground's colours ────────────────────────────────────────────────
-  // grass: the body of it, where the sun has bleached it, in the hollows · earth: light, dark · stone: three of the paving, its joints · rock: light, dark · soil · water: by the bank, deep · the haze it fades into
+  // grass: the body of it, where the sun has bleached it, in the hollows · earth: light, dark · stone: three of the paving, its joints · rock: light, dark · soil · water: by the bank, deep · the haze it fades into · foam: the light on its water, times this · snow: from how high the mountains carry it, units
   const GROUNDS = {
     mira: { grass: [0x769448, 0x8da854, 0x5f8044], earth: [0xb98d5e, 0x9f7449], stone: [0xb4a792, 0xa0927e, 0xc6b9a2, 0x7a6a4e], rock: [0xb7a68c, 0x94826a], soil: [0x7a4c30], water: [0x5fb0a8, 0x2f7f8c], haze: 0xb4c6c6 },
     mira_cave: { grass: [0x3f8a6c, 0x58ab84, 0x2f6f58], earth: [0x7d7062, 0x63574c], stone: [0x8d8274, 0x776c60, 0x9d9284, 0x40372f], rock: [0x8a7c6e, 0x5e5247], soil: [0x3a2c22], water: [0x3fa4a4, 0x1c5f72], haze: 0x050408 },
+    cinder: { grass: [0x6a5350, 0x836460, 0x503e40], earth: [0x9a6a50, 0x7c513f], stone: [0x8c7f7b, 0x776a68, 0xa09390, 0x4a3c3a], rock: [0x7c6864, 0x564645], soil: [0x3f2824], water: [0xff9a3c, 0xc03a16], haze: 0x9a7468, foam: [1.35, 0.95, 0.5], snow: 99 },
+    cinder_cave: { grass: [0x5c4440, 0x76544c, 0x45332f], earth: [0x74564a, 0x594038], stone: [0x80706c, 0x6a5c59, 0x948480, 0x382b29], rock: [0x7a6058, 0x4e3c38], soil: [0x33201c], water: [0xff8a30, 0xa82f12], haze: 0x080303, foam: [1.35, 0.95, 0.5] },
+    sorn: { grass: [0xcdaa70, 0xdfc08a, 0xb18f5c], earth: [0xd9b98a, 0xbf9a68], stone: [0xcdbda0, 0xb8a78a, 0xdccdb2, 0x8a785a], rock: [0xc99a6e, 0xa0744e], soil: [0x94623c], water: [0x5fb8b8, 0x2f8a9c], haze: 0xdcc6a2, snow: 99 },
+    sorn_cave: { grass: [0x9c7c54, 0xb09064, 0x7c6142], earth: [0x927454, 0x735a40], stone: [0x9c8a70, 0x867559, 0xaf9e82, 0x4c3f2e], rock: [0x9a7650, 0x6a4f36], soil: [0x4a3220], water: [0x3fa4a4, 0x1c5f72], haze: 0x080502 },
+    dusk: { grass: [0x5c5488, 0x7268a0, 0x453f70], earth: [0x8a7496, 0x6c5a7c], stone: [0x9890ae, 0x837b9c, 0xaca4c0, 0x524a6c], rock: [0x7d74a0, 0x585078], soil: [0x3a2a48], water: [0x5f8ad0, 0x35509c], haze: 0x8a84b4, foam: [1, 0.95, 1.2] },
+    dusk_cave: { grass: [0x4c4478, 0x62589a, 0x393360], earth: [0x665a7c, 0x4e4462], stone: [0x7c7494, 0x686080, 0x8e86a6, 0x342e48], rock: [0x6e6490, 0x484064], soil: [0x2a2036], water: [0x4a78c8, 0x26408a], haze: 0x040308, foam: [1, 0.95, 1.2] },
+    vesper: { grass: [0x3f8f7c, 0x5aac90, 0x2c6c64], earth: [0x9a8a6c, 0x7c6c54], stone: [0x9cb0aa, 0x869a96, 0xb0c2bc, 0x4c625e], rock: [0x80988f, 0x5a716c], soil: [0x4c3a2c], water: [0x52c0c4, 0x237c94], haze: 0x9ccac8 },
+    vesper_cave: { grass: [0x2f7f74, 0x46a08e, 0x235e58], earth: [0x66706a, 0x4e5854], stone: [0x788a86, 0x657672, 0x8a9c98, 0x2f3e3c], rock: [0x6e827c, 0x475854], soil: [0x2a2a22], water: [0x3fb0b4, 0x1a6478], haze: 0x030607 },
+    selene: { grass: [0xa8acb8, 0xbec2cc, 0x8c909e], earth: [0x9a9ca8, 0x80828e], stone: [0xc2c6d0, 0xaeb2be, 0xd4d8e0, 0x747884], rock: [0xb0b2be, 0x8a8c9a], soil: [0x5a5c68], water: [0x62d4e4, 0x2a90b4], haze: 0x2c3040, foam: [0.9, 1.05, 1.1], snow: 99 },
+    selene_cave: { grass: [0x7a7e8c, 0x9296a4, 0x606472], earth: [0x74767f, 0x5a5c66], stone: [0x9498a4, 0x80848f, 0xa6aab4, 0x3e424c], rock: [0x858894, 0x595c68], soil: [0x3a3c46], water: [0x50c4d8, 0x1c7494], haze: 0x040508, foam: [0.9, 1.05, 1.1] },
   };
 
   // ── plan: the land as numbers ───────────────────────────────────────────
   const K = 4;                                                        // dots of the ground's map per tile
   function nearest(pts, x, y) { let d = 1e9; for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); d = min(d, hypot(x - ax - dx * t, y - ay - dy * t)); } return d; }
+  const spot = (x, y) => (y + 99) * 999 + x + 99;                     // a tile as one number, past the edges too
+  // Whether a line of half width r + more runs through a spot: lines [r, [x, y], ...]. Each is looked at only near its own legs. hit(n): every one that does.
+  function reaches(lines, slack) {
+    const legs = lines.flatMap(([r, ...pts], n) => pts.slice(1).map((q, k) => { const p = pts[k], m = r + slack; return { n, r, pts: [p, q], x0: min(p[0], q[0]) - m, x1: max(p[0], q[0]) + m, y0: min(p[1], q[1]) - m, y1: max(p[1], q[1]) + m }; }));
+    return (x, y, more, hit) => { let any = false; for (const l of legs) if (x >= l.x0 && x <= l.x1 && y >= l.y0 && y <= l.y1 && nearest(l.pts, x, y) < l.r + more) { if (!hit) return true; any = true; hit(l.n); } return any; };
+  }
   // Lumps of 0..1, for what the plan and the picture must agree on.
   const lump = (x, y, k) => { const i = floor(x), j = floor(y), e = t => t * t * (3 - 2 * t), u = e(x - i), v = e(y - j), q = (a, b) => rand((b + 500) * 1009 + a + 500, k); return lerp(lerp(q(i, j), q(i + 1, j), u), lerp(q(i, j + 1), q(i + 1, j + 1), u), v); };
   // How high the rock stands above its level, units: the mountains past the upper level, in ledges; or the walls of a cave, which
@@ -56996,59 +57015,82 @@ const LandRig = (() => {
     const { peaks = [], falls = [], top = 0 } = def; return (x, y) => {
       if (rock(floor(x), floor(y))) { const open = (way, far) => { for (let k = 0.3; k < far; k += 0.45) for (const m of [-0.8, 0, 0.8]) if (!rock(floor(x + way * k + m), floor(y + way * k - m))) return true; return false; }; return open(-1, 7.5) || !open(1, 4) ? 0.07 + 0.08 * lump(x * 1.3, y * 1.3, 64) : 2.1 + 0.7 * lump(x * 0.6, y * 0.6, 65); }
       const out = max(-x, -y); if (!peaks.length || out < -0.4 || !upper(floor(x), floor(y))) return 0; let h = 0;
-      for (const [px, py, high, wide] of peaks) { const d = hypot(x - px, y - py) / wide * (0.76 + 0.5 * lump(x * 0.5, y * 0.5, 61)); if (d < 1) h = max(h, high * pow(1 - d, 0.72)); }
+      const rough = 0.76 + 0.5 * lump(x * 0.5, y * 0.5, 61); for (const [px, py, high, wide] of peaks) { if (abs(x - px) > wide * 1.4 || abs(y - py) > wide * 1.4) continue; const d = hypot(x - px, y - py) / wide * rough; if (d < 1) h = max(h, high * pow(1 - d, 0.72)); }
       h *= 0.80 + 0.40 * (1 - abs(2 * lump(x * 0.75 + 9, y * 0.75, 62) - 1)); const step = 0.8, k = floor(h / step), f = h / step - k; h = step * (k + (f < 0.6 ? f * 0.3 : 0.18 + (f - 0.6) * 2.05)) * clamp((out + 0.4) / 1.1, 0, 1);
       for (const [x0, x1, line, low, high] of falls) if (low >= top && x > x0 - 0.4 && x < x1 + 0.4) { if (y < line && y > line - 4) h = high - top; else if (y >= line && y < line + 2) h = 0; } return h;
     };
   }
-  function plan(def) {
+  // Lays the land out, a little at a time: yields between its steps and returns the plan. placed: what stands there today (place()).
+  function* planning(def, placed = []) {
     const { w, h, rows, top = 1.2, stairs = [], rim = 0 } = def, code = (x, y) => rows[clamp(y, 0, h - 1)][clamp(x, 0, w - 1)], stair = (x, y) => stairs.find(q => x >= q[0] && y >= q[1] && x <= q[2] && y <= q[3]);
-    const upper = (x, y) => code(x, y) === '^' && !stair(x, y), bridge = (x, y) => code(x, y) === '=', rock = (x, y) => code(x, y) === '#', crag = crags(def, upper, rock), wet = (x, y) => !bridge(x, y) && !rock(x, y) && def.streams.some(([r, ...pts]) => nearest(pts, x + 0.5, y + 0.5) < r + 0.1);
-    const kind = new Array(w * h), solid = new Uint8Array(w * h), i = (x, y) => y * w + x, spot = (x, y) => (y + 99) * 999 + x + 99, inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
+    const upper = (x, y) => code(x, y) === '^' && !stair(x, y), bridge = (x, y) => code(x, y) === '=', rock = (x, y) => code(x, y) === '#', crag = crags(def, upper, rock), streams = reaches(def.streams, 1), ways = reaches(def.paths.map(q => q.slice(1)), 2), wet = (x, y) => !bridge(x, y) && !rock(x, y) && streams(x + 0.5, y + 0.5, 0.1);
+    const kind = new Array(w * h), solid = new Uint8Array(w * h), i = (x, y) => y * w + x, inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
     const kindAt = (x, y) => {
-      if (rock(x, y) || crag(x + 0.5, y + 0.5) > 0.12) return 'rock'; const up = upper(x, y), edge = up && [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1]].some(([a, b]) => !upper(x + a, y + b) && !stair(x + a, y + b)), way = def.paths.filter(([, r, ...pts]) => nearest(pts, x + 0.5, y + 0.5) < r).map(q => q[0]);
-      return edge ? 'cliff' : wet(x, y) ? 'water' : bridge(x, y) || stair(x, y) || way.includes('stone') ? 'stone' : way.includes('dirt') ? 'dirt' : code(x, y) === 'f' ? 'field' : 'grass';
+      if (rock(x, y) || crag(x + 0.5, y + 0.5) > 0.12) return 'rock'; const up = upper(x, y), edge = up && [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1]].some(([a, b]) => !upper(x + a, y + b) && !stair(x + a, y + b)), way = [0, 0]; ways(x + 0.5, y + 0.5, 0, n => { way[+(def.paths[n][0] === 'stone')] = 1; });
+      return edge ? 'cliff' : wet(x, y) ? 'water' : bridge(x, y) || stair(x, y) || way[1] ? 'stone' : way[0] ? 'dirt' : code(x, y) === 'f' ? 'field' : 'grass';
     };
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = kind[i(x, y)] = kindAt(x, y); solid[i(x, y)] = +(k === 'cliff' || k === 'water' || k === 'rock'); }
-    const list = def.things.slice(), held = new Set(); for (const [id, x, y, o = {}] of list) { const P = PIECES[id], [a, b] = P.size, r = max(a, b); for (let v = y - r; v <= y + r; v++) for (let u = x - r; u <= x + r; u++) held.add(spot(u, v)); }
+    for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) { const k = kind[i(x, y)] = kindAt(x, y); solid[i(x, y)] = +(k === 'cliff' || k === 'water' || k === 'rock'); } yield; }
+    const known = (x, y) => inside(x, y) ? kind[i(x, y)] : kindAt(x, y), list = def.things.slice(), held = new Set(); for (const [id, x, y] of list) { const P = PIECES[id], [a, b] = P.size, r = max(a, b); for (let v = y - r; v <= y + r; v++) for (let u = x - r; u <= x + r; u++) held.add(spot(u, v)); }
     // a ledge a tree can stand on, and be seen on
-    const ledge = (x, y) => { const h = crag(x, y); if ([[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].some(([a, b]) => abs(crag(x + a, y + b) - h) > 0.34)) return false; if (def.streams.some(([r, ...pts]) => nearest(pts, x, y) < r + 0.8)) return false; for (let k = 0.4; k < 7; k += 0.4) if (crag(x + V.eye[0] * k / U, y + V.eye[2] * k / U) > h + V.eye[1] * k + 0.1) return false; return true; };
+    const ledge = (x, y) => { const h = crag(x, y); if ([[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].some(([a, b]) => abs(crag(x + a, y + b) - h) > 0.34)) return false; if (streams(x, y, 0.8)) return false; for (let k = 0.4; k < 7; k += 0.4) if (crag(x + V.eye[0] * k / U, y + V.eye[2] * k / U) > h + V.eye[1] * k + 0.1) return false; return true; };
     // between what grows and whatever stands beside it there is always a way through, or none that looks like one
     const WAY = 0.45, trunks = new Map(), around = (x, y, f) => { for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) if ((u || v) && f(x + u, y + v, hypot(u, v) / 2)) return true; return false; };
-    (def.woods || []).forEach(([x0, y0, x1, y1, thick, pieces, room = 0.8], n) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const k = spot(x, y), id = pieces[floor(rand(k, n + 40) * pieces.length)], bank = PIECES[id].bank; if (rand(k, n + 20) > thick || held.has(k) || (kindAt(x, y) === 'rock' ? !PIECES[id].crag || rock(x, y) || !ledge(x + 0.5, y + 0.5) : kindAt(x, y) !== (bank ? 'water' : 'grass')) || (bank && upper(x, y)) || def.paths.some(([, r, ...pts]) => nearest(pts, x + 0.5, y + 0.5) < r + room)) continue;
-      if (bank && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => kindAt(x + a, y + b) === 'grass')) continue; const g = PIECES[id].walk ? 0 : PIECES[id].girth; if (g && inside(x, y) && around(x, y, (u, v, d) => (inside(u, v) && solid[i(u, v)] ? d : 9) - g < WAY || hypot(u - x, v - y) - g - (trunks.get(spot(u, v)) ?? -9) < WAY)) continue;
+    for (const q of placed) { const t = thingOf(q.id, q.x, q.y, q.o, 0); for (let v = t.y0; v < t.y1; v++) for (let u = t.x0; u < t.x1; u++) { held.add(spot(u, v)); if (!t.P.walk) trunks.set(spot(u, v), t.P.girth || 0.5); } }
+    for (const [n, [x0, y0, x1, y1, thick, pieces, room = 0.8]] of (def.woods || []).entries()) for (let y = y0; y <= y1; y++) { for (let x = x0; x <= x1; x++) {
+      const k = spot(x, y); if (rand(k, n + 20) > thick || held.has(k)) continue; const id = pieces[floor(rand(k, n + 40) * pieces.length)], bank = PIECES[id].bank, on = known(x, y); if ((on === 'rock' ? !PIECES[id].crag || rock(x, y) || !ledge(x + 0.5, y + 0.5) : on !== (bank ? 'water' : 'grass')) || (bank && upper(x, y)) || ways(x + 0.5, y + 0.5, room)) continue;
+      if (bank && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => known(x + a, y + b) === 'grass')) continue; const g = PIECES[id].walk ? 0 : PIECES[id].girth; if (g && inside(x, y) && around(x, y, (u, v, d) => (inside(u, v) && solid[i(u, v)] ? d : 9) - g < WAY || hypot(u - x, v - y) - g - (trunks.get(spot(u, v)) ?? -9) < WAY)) continue;
       held.add(k); if (g) trunks.set(k, g); list.push([id, x, y]);
-    } });
-    const things = list.map(([id, x, y, o = {}], n) => {
-      const P = PIECES[id], [a, b] = P.size, left = P.left || 0, q = o.turn ? 1 : 0, x0 = q ? x - b + 1 : x - left, x1 = q ? x + 1 : x - left + a, y0 = q ? y - (a - left - 1) : y - b + 1, y1 = q ? y + left + 1 : y + 1, in_ = P.in || 0;
-      const lift = upper(x, y) ? top + crag(x + 0.5, y + 0.5) : P.bank ? -0.2 : 0, box = { x0: x0 * T + in_, x1: x1 * T - in_, y0: y0 * T + in_, y1: y1 * T - in_, high: P.high || 0.6, lift, turn: q };
-      if (!P.walk) for (let v = y0; v < y1; v++) for (let u = x0; u < x1; u++) if (inside(u, v)) solid[i(u, v)] = 1;
+    } yield; }
+    const joined = new Set(list.filter(q => PIECES[q[0]].joins).map(q => q[0] + spot(q[1], q[2]))), beside = (id, x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].reduce((m, [a, b], k) => m + (joined.has(id + spot(x + a, y + b)) << k), 0);
+    // One thing where it stands: its tiles, its box in px and its kind; what it is on lifts it.
+    function thingOf(id, x, y, o = {}, many) {
+      const P = PIECES[id], [a, b] = P.size, left = P.left || 0, q = o.turn ? 1 : 0, x0 = q ? x - b + 1 : x - left, x1 = q ? x + 1 : x - left + a, y0 = q ? y - (a - left - 1) : y - b + 1, y1 = q ? y + left + 1 : y + 1, in_ = P.in || 0, F = P.foot || [0, b];   // foot: the rows it really takes, from its back
+      const lift = upper(x, y) ? top + crag(x + 0.5, y + 0.5) : P.bank ? -0.2 : 0, box = { x0: x0 * T + in_, x1: x1 * T - in_, y0: (y0 + F[0]) * T + in_, y1: (y0 + F[1]) * T - in_, high: P.high || 0.6, lift, turn: q };
       const at = P.mid ? { x: (x0 + x1) / 2 * T, y: (y0 + y1) / 2 * T } : q ? { x: (x + 1) * T, y: (y + 0.5) * T } : { x: (x + 0.5) * T, y: (y + 1) * T };   // where the model's own middle lies
-      return { id, n, o, P, q, at, box, many: P.joins ? [[1, 0], [-1, 0], [0, 1], [0, -1]].reduce((m, [a, b], k) => m + (list.some(q => q[0] === id && q[1] === x + a && q[2] === y + b) << k), 0) : o.kind === undefined ? floor(rand(n + 7, def.seed || 1) * (P.many || 1)) : o.kind, x0, y0, x1, y1, door: P.walk ? [x, y] : q ? [x + 1, y] : [x, y + 1] };
-    });
-    const rise = (x, y) => { const s = stair(floor(x), floor(y)); return s ? top * clamp((s[3] + 1 - y) / (s[3] + 1 - s[1]), 0, 1) : upper(floor(x), floor(y)) ? top : 0; }, floor_ = HallView.floor(V, (x, y) => rise(x / T, y / T), top);
+      return { id, o, P, q, at, box, many: o.kind === undefined ? many : o.kind, x0, y0, x1, y1, door: P.walk ? [x, y] : q ? [x + 1, y] : [x, y + 1] };
+    }
+    const each = (t, f) => { for (let v = t.y0; v < t.y1; v++) for (let u = t.x0; u < t.x1; u++) if (inside(u, v)) f(i(u, v)); };
     // What the walker bumps into, in px: small round things by their girth, a fence by its rails, houses whole.
-    const stands = new Map(); for (const t of things) if (!t.P.walk) { const g = t.P.girth, b = t.box, m = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }, box = g && !t.P.joins ? [[m.x, m.y, m.x, m.y, g * T]] : t.P.joins ? [[m.x, m.y, m.x, m.y, g * T], ...[[1, 0], [-1, 0], [0, 1], [0, -1]].filter((_, k) => t.many >> k & 1).map(([a, c]) => [min(m.x, m.x + a * T / 2), min(m.y, m.y + c * T / 2), max(m.x, m.x + a * T / 2), max(m.y, m.y + c * T / 2), g * T])] : [[b.x0, b.y0, b.x1, b.y1, 0]]; for (let v = t.y0; v < t.y1; v++) for (let u = t.x0; u < t.x1; u++) if (inside(u, v)) stands.set(i(u, v), box); }
-    const fields = [], drift = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (kind[i(x, y)] === 'field') fields.push([x, y]); if (kind[i(x, y)] === 'water' && !upper(x, y)) for (const n of [1, 2]) { let best = null, bd = 9; for (const [, ...pts] of def.streams) for (let j = 0; j < pts.length - 1; j++) { const d = nearest([pts[j], pts[j + 1]], x + 0.5, y + 0.5); if (d < bd) { bd = d; best = norm([pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1]]); } } if (bd < 0.75) drift.push([x + rand(x * 40 + y, n), y + rand(y * 40 + x, n + 2), rand(x + y * 9, n + 4), ...best]); } }
+    const shapeOf = t => { const g = t.P.girth, b = t.box, m = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; return g && !t.P.joins ? [[m.x, m.y, m.x, m.y, g * T]] : t.P.joins ? [[m.x, m.y, m.x, m.y, g * T], ...[[1, 0], [-1, 0], [0, 1], [0, -1]].filter((_, k) => t.many >> k & 1).map(([a, c]) => [min(m.x, m.x + a * T / 2), min(m.y, m.y + c * T / 2), max(m.x, m.x + a * T / 2), max(m.y, m.y + c * T / 2), g * T])] : [[b.x0, b.y0, b.x1, b.y1, 0]]; };
+    const stands = new Map(), all = []; for (const [n, [id, x, y, o]] of list.entries()) { const P = PIECES[id], t = Object.assign(thingOf(id, x, y, o, P.joins ? beside(id, x, y) : floor(rand(n + 7, def.seed || 1) * (P.many || 1))), { n, X: x, Y: y }); all.push(t); if (!P.walk && !t.o.find) { const s = shapeOf(t); each(t, k => { solid[k] = 1; stands.set(k, s); }); } if (n % 64 === 63) yield; }
+    const things = all.filter(t => !t.o.find), finds = all.filter(t => t.o.find);
+    const rise = (x, y) => { const s = stair(floor(x), floor(y)); return s ? top * clamp((s[3] + 1 - y) / (s[3] + 1 - s[1]), 0, 1) : upper(floor(x), floor(y)) ? top : 0; }, floor_ = HallView.floor(V, (x, y) => rise(x / T, y / T), top);
+    const drift = []; for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) if (kind[i(x, y)] === 'water' && !upper(x, y)) for (const n of [1, 2]) { let best = null, bd = 9; for (const [, ...pts] of def.streams) for (let j = 0; j < pts.length - 1; j++) { const d = nearest([pts[j], pts[j + 1]], x + 0.5, y + 0.5); if (d < bd) { bd = d; best = norm([pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1]]); } } if (bd < 0.75) drift.push([x + rand(x * 40 + y, n), y + rand(y * 40 + x, n + 2), rand(x + y * 9, n + 4), ...best]); } yield; }
     const s = def.sight, C = [[s[0], s[1]], [s[2], s[1]], [s[2], s[3]], [s[0], s[3]]].map(([x, y]) => V.to(x * T, y * T)), xs = C.map(p => p.x), ys = C.map(p => p.y);
-    return { def, w, h, top, stairs, crag, rock, mist: (x, y) => def.cave ? 0 : clamp((max(-x, -y, x - w, y - h) - 4) / (rim - 4), 0, 1), gaze: (x, y) => { const o = def.outlook, k = o && hypot(x - o[0], y - o[1]) < o[2]; return { up: k ? o[4] : def.peaks ? 160 * clamp((17 - min(y, x + 8)) / 14, 0, 1) : 0, zoom: k ? o[3] : 1.25 }; }, falls: (def.falls || []).map(([x0, x1, y, low, high]) => ({ x0, x1, y, low, high })), view: V, turned: true, x: 0, y: 0, see: floor_.see, spot: floor_.spot, rise, upper, wet, bridge, things, boxes: things.map(t => t.box), solid: (x, y) => !inside(x, y) || !!solid[i(x, y)], shapes: (x, y) => inside(x, y) ? stands.get(i(x, y)) : null, pace: 1.2, ground: (x, y) => inside(x, y) ? kind[i(x, y)] : 'cliff', zoom: 1.25, start: def.start, fields, drift, sight: { x0: min(...xs), x1: max(...xs), y0: min(...ys), y1: max(...ys) }, bounds: { x0: V.to(-rim * T, (h + rim) * T).x, x1: V.to((w + rim) * T, -rim * T).x, y0: V.to(-rim * T, -rim * T, top).y, y1: V.to((w + rim) * T, (h + rim) * T).y } };
+    // what throws a shadow, by the tile of its middle
+    const tall = new Map(), post = t => { if (t.P.walk || !(t.P.crown || t.box.high >= 0.7)) return; const k = spot(floor((t.x0 + t.x1) / 2), floor((t.y0 + t.y1) / 2)); if (!tall.has(k)) tall.set(k, []); tall.get(k).push(t); }; things.forEach(post);
+    const now = new Uint8Array(w * h), held_ = new Map(), P = {
+      def, w, h, top, stairs, crag, rock, mist: (x, y) => def.cave ? 0 : clamp((max(-x, -y, x - w, y - h) - 4) / (rim - 4), 0, 1), gaze: (x, y) => { const o = def.outlook, k = o && hypot(x - o[0], y - o[1]) < o[2]; return { up: k ? o[4] : def.peaks ? 160 * clamp((17 - min(y, x + 8)) / 14, 0, 1) : 0, zoom: k ? o[3] : 1.25 }; }, falls: (def.falls || []).map(([x0, x1, y, low, high]) => ({ x0, x1, y, low, high })), view: V, turned: true, x: 0, y: 0, see: floor_.see, spot: floor_.spot, rise, upper, wet, bridge, things, finds,
+      solid: (x, y) => !inside(x, y) || !!solid[i(x, y)] || !!now[i(x, y)], shapes: (x, y) => inside(x, y) ? held_.get(i(x, y)) || stands.get(i(x, y)) : null, bare: (x, y) => inside(x, y) && !solid[i(x, y)], pace: 1.2, ground: (x, y) => inside(x, y) ? kind[i(x, y)] : 'cliff', zoom: 1.25, start: def.start, drift, sight: { x0: min(...xs), x1: max(...xs), y0: min(...ys), y1: max(...ys) }, bounds: { x0: V.to(-rim * T, (h + rim) * T).x, x1: V.to((w + rim) * T, -rim * T).x, y0: V.to(-rim * T, -rim * T, top).y, y1: V.to((w + rim) * T, (h + rim) * T).y },
+      // What comes and goes: place([{ key, id, x, y, o }]) says all that stands there now, on top of the land's own things, and returns
+      // each as a thing by its key. What did not change stays the very same object.
+      placed: new Map(), version: 0, place(list) {
+        const was = P.placed, next = new Map(), row = new Set(list.filter(q => PIECES[q.id].joins).map(q => q.id + spot(q.x, q.y))); let change = false;
+        for (const { key, id, x, y, o = {} } of list) { const J = PIECES[id].joins, many = J ? [[1, 0], [-1, 0], [0, 1], [0, -1]].reduce((m, [a, b], k) => m + (row.has(id + spot(x + a, y + b)) << k), 0) : o.kind !== undefined ? o.kind : floor(rand(spot(x, y), 7) * (PIECES[id].many || 1)), old = was.get(key); if (old && old.id === id && old.X === x && old.Y === y && old.many === many && old.q === (o.turn ? 1 : 0)) { next.set(key, old); continue; } next.set(key, Object.assign(thingOf(id, x, y, o, many), { X: x, Y: y, key })); change = true; }
+        if (!change && next.size === was.size) return was; P.placed = next; P.version++; now.fill(0); held_.clear(); tall.clear(); things.forEach(post); for (const t of next.values()) { post(t); if (!t.P.walk) { const s = shapeOf(t); each(t, k => { now[k] = 1; held_.set(k, s); }); } } return next;
+      },
+      // f for whatever may throw its shadow on this tile, until f says true
+      shades(x, y, f) { for (let v = y - 5; v <= y + 5; v++) for (let u = x - 5; u <= x + 5; u++) { const q = tall.get(spot(u, v)); if (q) for (const t of q) if (f(t)) return true; } return false; },
+    };
+    P.place(placed); return P;
   }
-  // The same land as the shader reads it: how much earth, paving, water and upper level lies at each dot, 1/2 on the line between.
-  function mapOf(P) {
+  const plan = (def, placed) => { const g = planning(def, placed); for (;;) { const n = g.next(); if (n.done) return n.value; } };
+  // The same land as the shader reads it: how much earth, paving, water and upper level lies at each dot, 1/2 on the line between. Yields as planning() does.
+  function* mapOf(P) {
     const { def } = P, rim = def.rim || 0, w = P.w + rim * 2, h = P.h + rim * 2, W = w * K, H = h * K, out = new Uint8Array(W * H * 4), ramp = d => clamp(0.5 + d / 2, 0, 1), at = (i) => (i + 0.5) / K - rim;
-    const soft = test => { let a = new Float32Array(W * H), b = new Float32Array(W * H); for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) if (test(u - rim, v - rim)) for (let k = 0; k < K; k++) a.fill(1, (v * K + k) * W + u * K, (v * K + k) * W + u * K + K);
-      for (let n = 0; n < 2; n++) for (const s of [1, W]) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, first = s === 1 ? !x : !y, last = s === 1 ? x === W - 1 : y === H - 1; b[i] = (a[first ? i : i - s] + a[i] + a[last ? i : i + s]) / 3; } [a, b] = [b, a]; } return a; };
+    function* soft(test) { let a = new Float32Array(W * H), b = new Float32Array(W * H), any = false; for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) if (test(u - rim, v - rim)) { any = true; for (let k = 0; k < K; k++) a.fill(1, (v * K + k) * W + u * K, (v * K + k) * W + u * K + K); } yield; if (!any) return a;
+      for (let n = 0; n < 2; n++) for (const s of [1, W]) { for (let y = 0; y < H; y++) { const up = s === 1 ? 0 : y ? -W : 0, dn = s === 1 ? 0 : y < H - 1 ? W : 0; for (let x = 0; x < W; x++) { const i = y * W + x; b[i] = s === 1 ? (a[x ? i - 1 : i] + a[i] + a[x < W - 1 ? i + 1 : i]) / 3 : (a[i + up] + a[i] + a[i + dn]) / 3; } if (y % 64 === 63) yield; } [a, b] = [b, a]; } return a; }
     // Ways and streams, each laid down only where it reaches.
     const lay = lines => { const out = new Float32Array(W * H), dot = (v, up) => max(0, up ? ceil((v + rim) * K) : floor((v + rim) * K)); for (const [r, ...pts] of lines) for (let n = 0; n < pts.length - 1; n++) { const seg = [pts[n], pts[n + 1]], [[ax, ay], [bx, by]] = seg, m = r + 1, x0 = dot(min(ax, bx) - m), x1 = min(W, dot(max(ax, bx) + m, 1)), y1 = min(H, dot(max(ay, by) + m, 1)); for (let y = dot(min(ay, by) - m); y < y1; y++) for (let x = x0; x < x1; x++) { const v = ramp(r - nearest(seg, at(x), at(y))); if (v > out[y * W + x]) out[y * W + x] = v; } } return out; };
-    const up = soft(P.upper), deck = soft((x, y) => P.bridge(x, y)), of = kind => lay(def.paths.filter(q => q[0] === kind).map(q => q.slice(1))), earth = of('dirt'), paved = of('stone'), brook = lay(def.streams);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, q = i * 4; out[q] = (def.cave && lump(at(x) * 0.45, at(y) * 0.45, 66) <= 0.73 ? 1 : earth[i]) * 255; out[q + 1] = max(paved[i], deck[i]) * 255; out[q + 2] = min(brook[i], 1 - deck[i]) * 255; out[q + 3] = up[i] * 255; }
-    for (const t of P.things) if (t.P.worn !== 0) for (let y = max(0, floor((t.y0 - 1 + rim) * K)); y < min(H, (t.y1 + 1 + rim) * K); y++) for (let x = max(0, floor((t.x0 - 1 + rim) * K)); x < min(W, (t.x1 + 1 + rim) * K); x++) {   // trodden bare where things stand
+    const up = yield* soft(P.upper), deck = yield* soft((x, y) => P.bridge(x, y)), of = kind => lay(def.paths.filter(q => q[0] === kind).map(q => q.slice(1))), earth = of('dirt'); yield; const paved = of('stone'); yield; const brook = lay(def.streams); yield;
+    for (let y = 0; y < H; y++) { for (let x = 0; x < W; x++) { const i = y * W + x, q = i * 4; out[q] = (def.cave && lump(at(x) * 0.45, at(y) * 0.45, 66) <= 0.73 ? 1 : earth[i]) * 255; out[q + 1] = max(paved[i], deck[i]) * 255; out[q + 2] = min(brook[i], 1 - deck[i]) * 255; out[q + 3] = up[i] * 255; } if (y % 32 === 31) yield; }
+    let n = 0; for (const t of [...P.things, ...P.placed.values(), ...P.finds]) if (t.P.worn !== 0) { for (let y = max(0, floor((t.y0 - 1 + rim) * K)); y < min(H, (t.y1 + 1 + rim) * K); y++) for (let x = max(0, floor((t.x0 - 1 + rim) * K)); x < min(W, (t.x1 + 1 + rim) * K); x++) {   // trodden bare where things stand
       const X = at(x), Y = at(y), i = (y * W + x) * 4; out[i] = max(out[i], ramp((t.P.worn || 0.22) - hypot(max(t.x0 - X, X - t.x1, 0), max(t.y0 - Y, Y - t.y1, 0))) * 250);
-    }
-    const half = v => { if (v <= 0) return 0; const e = floor(Math.log2(v)); return e < -14 ? 0 : (e + 15 << 10) + floor((v / pow(2, e) - 1) * 1024); }, high = new Uint16Array(W * H * 4); let peak = 0;   // r: how high the rock stands, g: how much light is left there
-    if (def.peaks || def.cave) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const X = at(x), Y = at(y), c = P.crag(X, Y); let light = 1; if (def.cave && c) { let d = 9; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (!P.rock(floor(X) + a, floor(Y) + b)) d = min(d, hypot(max(floor(X) + a - X, X - floor(X) - a - 1, 0), max(floor(Y) + b - Y, Y - floor(Y) - b - 1, 0))); light = clamp(1.05 - d / 2.4, 0, 1); } peak = max(peak, c); high.set([half(c), half(light), 0, 0], (y * W + x) * 4); }
-    return { data: out, high, peak: peak && peak + 0.4, w: W, h: H };
+    } if (++n % 64 === 0) yield; }
+    if (!def.peaks && !def.cave) return { data: out, high: new Uint16Array(2), peak: 0, w: W, h: H, highW: 1, highH: 1 };
+    const half = v => { if (v <= 0) return 0; const e = floor(Math.log2(v)); return e < -14 ? 0 : (e + 15 << 10) + floor((v / pow(2, e) - 1) * 1024); }, high = new Uint16Array(W * H * 2).fill(half(1)); let peak = 0;   // r: how high the rock stands, g: how much light is left there
+    for (let y = 0; y < H; y++) { for (let x = 0; x < W; x++) { const X = at(x), Y = at(y), q = (y * W + x) * 2; if (!def.cave && X > 0.4 && Y > 0.4) { high[q] = 0; continue; } const c = P.crag(X, Y); let light = 1; if (def.cave && c) { let d = 9; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (!P.rock(floor(X) + a, floor(Y) + b)) d = min(d, hypot(max(floor(X) + a - X, X - floor(X) - a - 1, 0), max(floor(Y) + b - Y, Y - floor(Y) - b - 1, 0))); light = clamp(1.05 - d / 2.4, 0, 1); } peak = max(peak, c); high[q] = half(c); high[q + 1] = half(light); } if (y % 4 === 3) yield; }
+    return { data: out, high, peak: peak && peak + 0.4, w: W, h: H, highW: W, highH: H };
   }
 
   // ── the ground's picture ────────────────────────────────────────────────
@@ -57058,7 +57100,7 @@ const LandRig = (() => {
   const VERT = 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const FRAG = `
     precision highp float; precision highp int;
-    uniform sampler2D uMap, uBeds, uHigh; uniform vec2 uSize; uniform vec4 uRect; uniform float uTop, uRim, uPeak, uCave; uniform vec3 uHaze; uniform vec4 uFall[4]; uniform vec4 uStair[4]; uniform vec3 uC[16];
+    uniform sampler2D uMap, uBeds, uHigh; uniform vec2 uSize; uniform vec4 uRect; uniform float uTop, uRim, uPeak, uCave, uSnow; uniform vec3 uHaze, uFoam; uniform vec4 uFall[4]; uniform vec4 uStair[4]; uniform vec3 uC[16];
     const vec3 SUN = vec3(${SUN.map(f).join(', ')}), EYE = vec3(${V.eye.map(f).join(', ')}); const float U = ${f(U)}, WET = -0.2;
     float h1(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); vec3 q = vec3(p.xyx) * vec3(1.0, 1.0, 0.973); q = fract(q); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     vec2 h2(vec2 p) { return vec2(h1(p), h1(p + 71.7)); }
@@ -57103,7 +57145,7 @@ const LandRig = (() => {
       vec3 c = alb * (k * vec3(1.42, 1.28, 1.08) * mix(ao, 1.0, 0.25) + amb * 1.05 + max(dot(n, normalize(vec3(0.75, 0.35, 0.45))), 0.0) * vec3(0.10, 0.11, 0.14) * ao); float nh = max(dot(n, normalize(SUN + EYE)), 0.0), fr = pow(1.0 - nv, 3.0);
       return c + (pow(nh, mix(10.0, 95.0, gloss)) * mix(0.03, 0.75, gloss * gloss) + pow(nh, 5.0) * 0.03) * ao * mix(0.2, 1.0, sun) * vec3(1.0, 0.96, 0.9) + fr * 0.12 * alb * 2.0 * ao;
     }
-    vec3 falling(float a, float h) { float s = vn(vec2(a * 7.0 + 0.5, h * 0.30)); return mix(mix(uC[14], uC[13], smoothstep(0.28, 0.42, s)), vec3(0.66, 0.84, 0.84), 0.75 * smoothstep(0.60, 0.72, s)); }
+    vec3 falling(float a, float h) { float s = vn(vec2(a * 7.0 + 0.5, h * 0.30)); return mix(mix(uC[14], uC[13], smoothstep(0.28, 0.42, s)), vec3(0.66, 0.84, 0.84) * uFoam, 0.75 * smoothstep(0.60, 0.72, s)); }
     void main() {
       vec2 P = uRect.xy + vec2(gl_FragCoord.x, uRect.w - gl_FragCoord.y) * uRect.z, p; vec3 q = vec3(0.0), c, n = vec3(0.0, 1.0, 0.0); int hit = 0;   // hit: 1 cliff, 2 stairs, 3 open ground, 4 water, 5 the bank under it, 6 rock
       float n0, prev = uTop;
@@ -57128,13 +57170,13 @@ const LandRig = (() => {
         const float e = 0.05; float k0 = crag(p), kx = crag(p + vec2(e, 0.0)), kz = crag(p + vec2(0.0, e)), far = (crag(p + vec2(0.25, 0.0)) + crag(p - vec2(0.25, 0.0)) + crag(p + vec2(0.0, 0.25)) + crag(p - vec2(0.0, 0.25))) * 0.25; n = normalize(vec3((k0 - kx) / e, 1.0, (k0 - kz) / e)); ao = clamp(1.0 - (far - k0) * 1.1, 0.42, 1.0);
         float broad = normalize(vec3(rock(p + vec2(0.16, 0.0)).r - rock(p - vec2(0.16, 0.0)).r, 0.32, rock(p + vec2(0.0, 0.16)).r - rock(p - vec2(0.0, 0.16)).r)).y, flatness = smoothstep(0.50, 0.70, n.y); vec2 a = vec2(p.x - p.y, q.y); float s0 = swell(a), sx = swell(a + vec2(0.03, 0.0)), sy = swell(a + vec2(0.0, 0.03)), steep = 1.0 - flatness; n = normalize(n + (vec3(1.0, 0.0, -1.0) * (s0 - sx) * 0.7 + vec3(0.0, s0 - sy, 0.0)) * 2.6 * steep); ao *= mix(1.0, 0.6 + 0.4 * s0, steep); vec4 v = lumps(vec2(a.x * 0.95 + vn(a * 1.3) * 0.5, a.y * 1.6 + vn(a * 0.9 + 4.0) * 0.5)); c = mix(uC[11], uC[10], 0.30 + 0.70 * mix(vn(p * 1.4), fract(v.y * 43.0), steep));
         if (uCave > 0.5) { c *= mix(1.0, 0.55, flatness); }
-        else { float green = smoothstep(0.40, 0.44, vn(p * 0.9 + 12.0) * 0.6 + vn(p * 2.1) * 0.2 + 0.30 * (1.0 - (q.y - uTop) / 3.4)); c = mix(c, mix(uC[0], uC[2], vn(p * 0.8)), smoothstep(0.50, 0.55, broad) * green); float snow = smoothstep(2.9, 3.0, q.y - uTop + (vn(p * 1.1) - 0.5) * 1.2 + (vn(p * 3.0) - 0.5) * 0.3) * smoothstep(0.24, 0.32, broad); c = mix(c, vec3(0.80, 0.86, 0.92), snow); gloss = 0.1 + 0.15 * snow; for (int i = 1; i <= 12; i++) { vec3 o = q + SUN * (0.06 + 0.20 * float(i)); if (o.y - uTop < rock(o.xz).r) { sun = 0.0; break; } }
+        else { float green = smoothstep(0.40, 0.44, vn(p * 0.9 + 12.0) * 0.6 + vn(p * 2.1) * 0.2 + 0.30 * (1.0 - (q.y - uTop) / 3.4)); c = mix(c, mix(uC[0], uC[2], vn(p * 0.8)), smoothstep(0.50, 0.55, broad) * green); float snow = smoothstep(uSnow, uSnow + 0.1, q.y - uTop + (vn(p * 1.1) - 0.5) * 1.2 + (vn(p * 3.0) - 0.5) * 0.3) * smoothstep(0.24, 0.32, broad); c = mix(c, vec3(0.80, 0.86, 0.92), snow); gloss = 0.1 + 0.15 * snow; for (int i = 1; i <= 12; i++) { vec3 o = q + SUN * (0.06 + 0.20 * float(i)); if (o.y - uTop < rock(o.xz).r) { sun = 0.0; break; } }
           float damp = smoothstep(0.10, 0.42, raw(p).b), pour = smoothstep(0.46, 0.50, raw(p).b); c = mix(c, c * 0.72, damp); if (pour > 0.0) { c = mix(c, mix(falling(a.x, q.y), mix(uC[14], uC[13], 0.25 + 0.5 * smoothstep(0.52, 0.60, vn(p * vec2(2.6, 0.9) + 5.0))), smoothstep(0.60, 0.80, broad)), pour); n = normalize(mix(n, vec3(0.1, 1.0, 0.4), pour)); sun = max(sun, 0.7 * pour); gloss = 0.4 * pour; } }
         c *= rock(p).g;
       } else {                                                                                                             // water: bands from the bank to the deep, each a soft step
         float d = clamp((m.b - 0.5) * 2.0, 0.0, 1.0) + (vn(p * 1.6) - 0.5) * 0.16; vec2 w = vec2(vn(p * vec2(1.7, 2.6) + 3.0), vn(p * vec2(2.6, 1.7) + 23.0)); c = mix(uC[13] * 1.18, uC[13], smoothstep(0.10, 0.16, d)); c = mix(c, mix(uC[13], uC[14], 0.55), smoothstep(0.34, 0.40, d)); c = mix(c, uC[14], smoothstep(0.62, 0.70, d)); n = normalize(vec3((w.x - 0.5) * 0.35, 1.0, (w.y - 0.5) * 0.35)); gloss = 0.62; ao = 0.95;
-        float rib = abs(fract(d * 2.6 + vn(p * 0.9) * 1.5) - 0.5); c = mix(c, vec3(0.62, 0.80, 0.80), 0.22 * smoothstep(0.05, 0.02, rib) * smoothstep(0.45, 0.6, vn(p * 1.3 + 40.0)));
-        if (q.y < 0.0) for (int i = 0; i < 4; i++) { vec4 l = uFall[i]; if (l.y > l.x && l.w < 0.01) { vec2 t = p / U; float r = length(vec2(max(max(l.x - t.x, t.x - l.y), 0.0), t.y - l.z)); vec4 v = lumps(p * 3.6); vec2 o = p * 3.6 - heart(v); float d = (1.0 - r * 0.62) * (0.42 + 0.35 * v.y) - length(o); if (d > 0.0) { float k = lip(d, 0.36); c = mix(uC[13] * 1.1, vec3(0.80, 0.90, 0.90), 0.35 + 0.65 * k); n = normalize(vec3(o.x, 0.35 + k, o.y)); ao = 0.86 + 0.14 * k; gloss = 0.3; } } }
+        float rib = abs(fract(d * 2.6 + vn(p * 0.9) * 1.5) - 0.5); c = mix(c, vec3(0.62, 0.80, 0.80) * uFoam, 0.22 * smoothstep(0.05, 0.02, rib) * smoothstep(0.45, 0.6, vn(p * 1.3 + 40.0)));
+        if (q.y < 0.0) for (int i = 0; i < 4; i++) { vec4 l = uFall[i]; if (l.y > l.x && l.w < 0.01) { vec2 t = p / U; float r = length(vec2(max(max(l.x - t.x, t.x - l.y), 0.0), t.y - l.z)); vec4 v = lumps(p * 3.6); vec2 o = p * 3.6 - heart(v); float d = (1.0 - r * 0.62) * (0.42 + 0.35 * v.y) - length(o); if (d > 0.0) { float k = lip(d, 0.36); c = mix(uC[13] * 1.1, vec3(0.80, 0.90, 0.90) * uFoam, 0.35 + 0.65 * k); n = normalize(vec3(o.x, 0.35 + k, o.y)); ao = 0.86 + 0.14 * k; gloss = 0.3; } } }
       }
       c = shine(c, n, sun, ao, gloss);
       c = c / (1.0 + max(c - 0.72, 0.0) * 0.55); c = pow(clamp(c, 0.0, 1.0), vec3(0.4545)); vec2 e = max(-p, p - U * uSize) / U; if (uCave < 0.5) { float d = clamp((max(e.x, e.y) - 4.0 + (vn(p * 0.4) - 0.5) * 2.0) / (uRim - 4.0), 0.0, 1.0); c = mix(c, uHaze, d * (1.6 - 0.6 * d)); } gl_FragColor = vec4(c, 1.0);
@@ -57143,7 +57185,7 @@ const LandRig = (() => {
   let gpu = null;
   function open() {
     const r = CharRig.renderer(); if (!r) return null; if (gpu) return gpu;
-    const u = { uMap: { value: null }, uBeds: { value: null }, uSize: { value: [1, 1] }, uRect: { value: [0, 0, 1, 1] }, uTop: { value: 1 }, uRim: { value: 0 }, uHigh: { value: null }, uPeak: { value: 0 }, uCave: { value: 0 }, uHaze: { value: [0, 0, 0] }, uFall: { value: new Float32Array(16) }, uStair: { value: new Float32Array(16) }, uC: { value: new Float32Array(48) } };
+    const u = { uMap: { value: null }, uBeds: { value: null }, uSize: { value: [1, 1] }, uRect: { value: [0, 0, 1, 1] }, uTop: { value: 1 }, uRim: { value: 0 }, uHigh: { value: null }, uPeak: { value: 0 }, uCave: { value: 0 }, uHaze: { value: [0, 0, 0] }, uFoam: { value: [1, 1, 1] }, uSnow: { value: 2.9 }, uFall: { value: new Float32Array(16) }, uStair: { value: new Float32Array(16) }, uC: { value: new Float32Array(48) } };
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, depthTest: false, depthWrite: false, blending: THREE.NoBlending })); mesh.frustumCulled = false; const scene = new THREE.Scene(); scene.add(mesh);
     return gpu = { r, u, scene, cam: new THREE.OrthographicCamera(), mesh };
   }
@@ -57161,25 +57203,31 @@ const LandRig = (() => {
     const put = q => { if (done.has(q)) return; done.add(q); wait.get(q).forEach(put); out.push(q); }; left.forEach(put); return out;
   }
   function* stage(P, S) {                                             // yields between its steps; returns what draws the land
-    const { def, view: V } = P, near = v => round(v * S) / S, M = mapOf(P), G = GROUNDS[def.earth || def.world], Texture = new THREE.WebGLRenderTarget(1, 1).texture.constructor, tex = (d, w, h, f, type = 1009) => { const t = new Texture(); Object.assign(t, { isDataTexture: true, image: { data: d, width: w, height: h }, type, generateMipmaps: false, flipY: false, unpackAlignment: 1, magFilter: f, minFilter: f, needsUpdate: true }); return t; }, dug = new Uint8Array(P.w * P.h * 4), map = tex(M.data, M.w, M.h, THREE.LinearFilter), high = tex(M.high, M.w, M.h, THREE.LinearFilter, 1016), haze = [16, 8, 0].map(k => (G.haze >> k & 255) / 255), fog = 'rgb(' + haze.map(v => round(v * 255)) + ')', beds = tex(dug, P.w, P.h, 1003), colours = [...G.grass, 0, ...G.earth, ...G.stone, ...G.rock, ...G.soil, ...G.water].flatMap(rgb);
+    const { def, view: V } = P, near = v => round(v * S) / S, M = yield* mapOf(P), G = GROUNDS[def.earth || def.world], Texture = new THREE.WebGLRenderTarget(1, 1).texture.constructor, tex = (d, w, h, f, type = 1009, format = 1023) => { const t = new Texture(); Object.assign(t, { isDataTexture: true, format, image: { data: d, width: w, height: h }, type, generateMipmaps: false, flipY: false, unpackAlignment: 1, magFilter: f, minFilter: f, needsUpdate: true }); return t; }, dug = new Uint8Array(P.w * P.h * 4), data = M.data.length + M.high.length * 2 + dug.length, foam = G.foam || [1, 1, 1], white = (r, g, b, a) => 'rgba(' + [r, g, b].map((v, i) => min(255, round(v * foam[i]))) + ',' + a + ')', map = tex(M.data, M.w, M.h, THREE.LinearFilter), high = tex(M.high, M.highW, M.highH, THREE.LinearFilter, 1016, 1030), haze = [16, 8, 0].map(k => (G.haze >> k & 255) / 255), fog = 'rgb(' + haze.map(v => round(v * 255)) + ')', beds = tex(dug, P.w, P.h, 1003), colours = [...G.grass, 0, ...G.earth, ...G.stone, ...G.rock, ...G.soil, ...G.water].flatMap(rgb);
     // whether rock may stand in this part of the picture: only there the shader looks for it
     const aloft = (x, y, w, h) => { for (let v = y; v <= y + h + 20; v += 20) for (let u = x; u <= x + w + 20; u += 20) for (let k = 0; k <= M.peak; k += 0.3) { const p = V.from(u, v, P.top + k); if (P.crag(p.x / T, p.y / T) > 0) return true; } return false; };
     function ground(cv, X, Y, [a, b, w, h]) {                         // the bare ground of the part a, b, w, h of a canvas whose corner is X, Y
-      const g = open(); if (!g) return false; const { r, u } = g, C = r.domElement; u.uMap.value = map; u.uBeds.value = beds; u.uHigh.value = high; u.uPeak.value = M.peak && aloft(X + a / S, Y + b / S, w / S, h / S) ? M.peak : 0; u.uCave.value = def.cave ? 1 : 0; u.uHaze.value = haze; u.uFall.value.fill(0); P.falls.forEach((q, i) => u.uFall.value.set([q.x0, q.x1, q.y, q.low], i * 4)); u.uSize.value = [P.w, P.h]; u.uRect.value = [X + a / S, Y + b / S, 1 / S, h]; u.uTop.value = P.top; u.uRim.value = def.rim || 0; u.uStair.value.fill(0); P.stairs.forEach((q, i) => u.uStair.value.set([q[0], q[1], q[2] + 1, q[3] + 1], i * 4)); u.uC.value.set(colours);
+      const g = open(); if (!g) return false; const { r, u } = g, C = r.domElement; u.uMap.value = map; u.uBeds.value = beds; u.uHigh.value = high; u.uPeak.value = M.peak && aloft(X + a / S, Y + b / S, w / S, h / S) ? M.peak : 0; u.uCave.value = def.cave ? 1 : 0; u.uHaze.value = haze; u.uFoam.value = foam; u.uSnow.value = G.snow === undefined ? 2.9 : G.snow; u.uFall.value.fill(0); P.falls.forEach((q, i) => u.uFall.value.set([q.x0, q.x1, q.y, q.low], i * 4)); u.uSize.value = [P.w, P.h]; u.uRect.value = [X + a / S, Y + b / S, 1 / S, h]; u.uTop.value = P.top; u.uRim.value = def.rim || 0; u.uStair.value.fill(0); P.stairs.forEach((q, i) => u.uStair.value.set([q[0], q[1], q[2] + 1, q[3] + 1], i * 4)); u.uC.value.set(colours);
       if (C.width < w || C.height < h) r.setSize(max(w, C.width), max(h, C.height), false); r.setRenderTarget(null); r.setScissorTest(false); r.setViewport(0, 0, w, h); r.clear(); r.render(g.scene, g.cam); cv.getContext('2d').drawImage(C, 0, C.height - h, w, h, a, b, w, h); return CharRig.available();
     }
     // a thing with its picture: foot, the floor it takes; at, dark: what its picture and its shadow cover
     const stand = (pic, x, y, lift, foot) => { const p = V.to(x, y, lift), X = near(p.x), Y = near(p.y), on = b => b && { x: X + b.x, y: Y + b.y, w: b.w, h: b.h }; return { pic, x: X, y: Y, foot, at: on(pic.box), dark: on(pic.shadeBox) }; };
-    const things = [], sails = [], smoke = [], glows = [];
-    for (const t of P.things) {
-      yield; const pic = t.id === 'ship' ? parked(t, S) : picture(t.id, t.many, t.q, def.world, S); if (!pic) return null; const q = stand(pic, t.at.x, t.at.y, t.box.lift, t.box); q.t = t; q.kind = t.many; q.mist = P.mist((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2); things.push(q); if (t.o.find) for (let i = 0; i < (t.P.many || 1); i++) { yield; if (!picture(t.id, i, t.q, def.world, S)) return null; } if (t.P.glow) glows.push({ x: q.x, y: q.y - t.P.glow[1] * UNIT * V.up[1], r: t.P.glow[2], col: t.P.glow[0], beam: t.P.beam, q }); for (const m of pic.smoke) smoke.push({ x: q.x + m.x, y: q.y + m.y });
-      const d = t.P.model && t.P.model.turn; if (d) { yield; const W = VIEWS[t.q], [a, b, c] = d.at, flat = BldgRig.picture(d, S, { id: 'flat' + t.q, right: [1, 0, 0], up: [0, 1, 0], eye: [0, 0, 1], sun: W.sun, soft: 0.07 }); if (!flat) return null; sails.push({ flat, rate: d.rate, x: q.x + (a * W.right[0] + c * W.right[2]) * UNIT, y: q.y - (a * W.up[0] + b * W.up[1] + c * W.up[2]) * UNIT, m: [W.right[0], -W.up[0], 0, W.up[1]] }); }
+    // What reaches into each square of the picture. up() takes a thing in, down() takes it out; false without a graphics card.
+    const things = new Map(), sails = new Set(), smoke = new Set(), glows = new Set(), lamps = new Set(), heap = new Map(), cell = (i, j) => i * 4096 + j, none = [], cells = (q, f) => { const b = q.at, d = q.dark || b, k = v => floor(v / CH); for (let j = k(min(b.y, d.y)); j <= k(max(b.y + b.h, d.y + d.h)); j++) for (let i = k(min(b.x, d.x)); i <= k(max(b.x + b.w, d.x + d.w)); i++) f(cell(i, j)); };
+    function up(t) {
+      const pic = t.id === 'ship' ? parked(t, S) : picture(t.id, t.many, t.q, def.world, S); if (!pic) return false; const q = stand(pic, t.at.x, t.at.y, t.box.lift, t.box); q.t = t; q.mist = P.mist((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2); q.own = []; const own = (set, v) => { set.add(v); q.own.push([set, v]); };
+      if (t.P.glow) own(glows, { x: q.x, y: q.y - t.P.glow[1] * UNIT * V.up[1], r: t.P.glow[2], col: t.P.glow[0], beam: t.P.beam }); for (const m of pic.smoke) own(smoke, { x: q.x + m.x, y: q.y + m.y }); for (const m of pic.lights || none) own(lamps, { x: q.x + m.x, y: q.y + m.y, r: m.r, c: m.c });
+      const d = t.P.model && t.P.model.turn; if (d) { const W = VIEWS[t.q], [a, b, c] = d.at, flat = BldgRig.picture(d, S, { id: 'flat' + t.q, right: [1, 0, 0], up: [0, 1, 0], eye: [0, 0, 1], sun: W.sun, soft: 0.07 }); if (!flat) return false; own(sails, { flat, rate: d.rate, x: q.x + (a * W.right[0] + c * W.right[2]) * UNIT, y: q.y - (a * W.up[0] + b * W.up[1] + c * W.up[2]) * UNIT, m: [W.right[0], -W.up[0], 0, W.up[1]] }); }
+      things.set(t, q); cells(q, K => { if (!heap.has(K)) heap.set(K, []); heap.get(K).push(q); }); return true;
     }
-    const drift = P.drift.filter(([u, v]) => { const p = V.to(u * T, v * T, -WET); return !things.some(q => !q.t.P.walk && meet(q.at, { x: p.x - 20, y: p.y - 4, w: 40, h: 8 })); });   // light on the water, where nothing stands before it
-    const heap = new Map(), cell = (i, j) => i * 4096 + j, none = []; for (const q of things) { const b = q.at, d = q.dark || b, k = v => floor(v / CH); for (let j = k(min(b.y, d.y)); j <= k(max(b.y + b.h, d.y + d.h)); j++) for (let i = k(min(b.x, d.x)); i <= k(max(b.x + b.w, d.x + d.w)); i++) { const K = cell(i, j); if (!heap.has(K)) heap.set(K, []); heap.get(K).push(q); } }   // what reaches into each square
+    function down(t) { const q = things.get(t); if (!q) return; things.delete(t); for (const [set, v] of q.own) set.delete(v); cells(q, K => { const l = heap.get(K), k = l.indexOf(q); if (k >= 0) l.splice(k, 1); }); touch(q.at); if (q.dark) touch(q.dark); }
+    for (const t of [...P.things, ...P.placed.values()]) { yield; if (!up(t)) return null; } let version = P.version, shown_ = P.placed;
+    // What came or went since the last picture.
+    function sync() { if (version === P.version) return; version = P.version; const now = new Set(P.placed.values()); for (const t of shown_.values()) if (!now.has(t)) down(t); for (const t of now) if (!things.has(t) && up(t)) { const q = things.get(t); touch(q.at); if (q.dark) touch(q.dark); } shown_ = P.placed; dots.fill(-1); }
+    const drift = P.drift.filter(([u, v]) => { const p = V.to(u * T, v * T, -WET), b = { x: p.x - 20, y: p.y - 4, w: 40, h: 8 }; return !(heap.get(cell(floor(p.x / CH), floor(p.y / CH))) || none).some(q => !q.t.P.walk && meet(q.at, b)); });   // light on the water, where nothing stands before it
     // the beds of the fields, as tend() last heard of them
-    const plants = new Map(), told = new Map(), grown = (name, many) => { const id = 'crop_' + name; PIECES[id] = PIECES[id] || { size: [1, 1], mid: 1, draw: crop(name.slice(0, -1), +name.slice(-1)) }; return picture(id, many, 0, def.world, S); };
-    for (const sp of def.crops || []) for (let i = 0; i < 3; i++) { yield; if (!grown(sp + i, 0)) return null; }
+    const plants = new Map(), told = new Map(), grown = name => { const id = 'crop_' + name; PIECES[id] = PIECES[id] || { size: [1, 1], mid: 1, draw: crop(name.slice(0, -1), +name.slice(-1)) }; return picture(id, 0, 0, def.world, S); };
+    for (const sp of def.crops || []) for (let i = 0; i < 3; i++) { yield; if (!grown(sp + i)) return null; }
     const { bounds: B } = P, I0 = floor((B.x0 - 40) / CH), J0 = floor((B.y0 - 40) / CH), I1 = floor((B.x1 + 40) / CH), J1 = floor((B.y1 + 40) / CH), SIDE = ceil(CH * S) + 2, squares = new Map(); let ring = null;
     // The shade of the trees lies as one, with spots of sun let through. veiled: a picture as it looks through the haze.
     const shades = soft(SIDE, ceil(SIDE / 4) + 1, () => {}), hatch = shades.getContext('2d'), spots = soft(256, 256, g => { for (let i = 0; i < 90; i++) { const x = rand(i, 1) * 256, y = rand(i, 2) * 256, n = 3 + 9 * rand(i, 3) ** 2; for (const a of [-256, 0, 256]) for (const b of [-256, 0, 256]) { if (x + a < -40 || x + a > 296 || y + b < -40 || y + b > 296) continue; g.save(); g.translate(x + a, y + b); g.scale(1, 0.5); const q = g.createRadialGradient(0, 0, 0, 0, 0, n * 1.6); q.addColorStop(0, 'rgba(0,0,0,' + (0.55 + 0.45 * rand(i, 4)) + ')'); q.addColorStop(0.55, 'rgba(0,0,0,.45)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(-n * 2, -n * 2, n * 4, n * 4); g.restore(); } } });
@@ -57187,26 +57235,28 @@ const LandRig = (() => {
     const square = (i, j) => squares.get(cell(i, j)), out = c => c.i < ring[0] || c.j < ring[1] || c.i > ring[2] || c.j > ring[3];   // ring: the squares worth keeping
     // Works at one square: the next part of what is left to paint of it, or all. False without a graphics card.
     function bake(i, j, all) {
-      let c = square(i, j); if (!c) { let old = null; if (ring) for (const q of squares.values()) if (out(q)) { old = q; squares.delete(cell(q.i, q.j)); break; } c = { i, j, x: i * CH - 1 / S, y: j * CH - 1 / S, cv: old ? old.cv : soft(SIDE, SIDE, () => {}), todo: range(4, k => { const a = round(SIDE * k / 4); return [0, a, SIDE, round(SIDE * (k + 1) / 4) - a]; }) }; squares.set(cell(i, j), c); }
+      let c = square(i, j); if (!c) { let cv = pool.pop(); if (!cv && ring) for (const q of squares.values()) if (out(q)) { cv = q.cv; squares.delete(cell(q.i, q.j)); break; } if (!cv || cv.width !== SIDE) cv = soft(SIDE, SIDE, () => {}); c = { i, j, x: i * CH - 1 / S, y: j * CH - 1 / S, cv, todo: range(4, k => { const a = round(SIDE * k / 4); return [0, a, SIDE, round(SIDE * (k + 1) / 4) - a]; }) }; squares.set(cell(i, j), c); }
       const g = c.cv.getContext('2d'); do {
-        const b = c.todo[0]; g.setTransform(1, 0, 0, 1, 0, 0); if (!ground(c.cv, c.x, c.y, b)) return false; g.save(); g.beginPath(); g.rect(...b); g.clip(); g.setTransform(S, 0, 0, S, -c.x * S, -c.y * S); const here = { x: c.x + b[0] / S, y: c.y + b[1] / S, w: b[2] / S, h: b[3] / S }, list = [...heap.get(cell(i, j)) || none, ...plants.values()];
-        const dark = list.filter(q => q.dark && !q.gone && q.mist !== 1 && meet(q.dark, here)), leafy = q => q.t && q.t.P.crown; for (const q of dark) if (!leafy(q)) { g.globalAlpha = clear(q) ** 2; q.pic.drawShade(g, q.x, q.y); } g.globalAlpha = 1;
+        const b = c.todo[0]; g.setTransform(1, 0, 0, 1, 0, 0); if (!ground(c.cv, c.x, c.y, b)) return false; g.save(); g.beginPath(); g.rect(...b); g.clip(); g.setTransform(S, 0, 0, S, -c.x * S, -c.y * S); const here = { x: c.x + b[0] / S, y: c.y + b[1] / S, w: b[2] / S, h: b[3] / S }, list = [...heap.get(cell(i, j)) || none]; for (const q of plants.values()) if (meet(q.at, here) || q.dark && meet(q.dark, here)) list.push(q);
+        const dark = list.filter(q => q.dark && q.mist !== 1 && meet(q.dark, here)), leafy = q => q.t && q.t.P.crown; for (const q of dark) if (!leafy(q)) { g.globalAlpha = clear(q) ** 2; q.pic.drawShade(g, q.x, q.y); } g.globalAlpha = 1;
         if (dark.some(leafy)) { const h = hatch; h.setTransform(1, 0, 0, 1, 0, 0); h.globalCompositeOperation = 'source-over'; h.clearRect(0, 0, shades.width, shades.height); h.setTransform(S, 0, 0, S, -c.x * S - b[0], -c.y * S - b[1]); for (const q of dark) if (leafy(q)) { h.globalAlpha = clear(q) ** 2; q.pic.drawShade(h, q.x, q.y); } h.globalAlpha = 1; h.globalCompositeOperation = 'destination-out'; h.fillStyle = h.createPattern(spots, 'repeat'); h.fillRect(here.x, here.y, here.w, here.h); g.globalAlpha = 0.86; g.drawImage(shades, 0, 0, b[2], b[3], here.x, here.y, here.w, here.h); g.globalAlpha = 1; }
-        for (const q of sorted(list.filter(q => !q.gone && q.mist !== 1 && meet(q.at, here)))) if (q.mist) veiled(g, q); else q.pic.draw(g, q.x, q.y); g.restore(); c.todo.shift();
+        for (const q of sorted(list.filter(q => q.mist !== 1 && meet(q.at, here)))) if (q.mist) veiled(g, q); else q.pic.draw(g, q.x, q.y); g.restore(); c.todo.shift();
       } while (all && c.todo.length); return true;
     }
+    // Leaving: only the squares round one spot of the floor stay, the rest of the canvases go to whoever paints next.
+    function shrink(x, y, W, H) { const p = P.see(x, y); for (const [k, c] of squares) if (abs(c.x + CH / 2 - p.x) > (W + CH) / 2 || abs(c.y + CH / 2 - p.y) > (H + CH) / 2) { squares.delete(k); pool.push(c.cv); } ring = null; }
     // Something changed within this box of the picture.
     function touch(b) { for (const c of squares.values()) { const x0 = max(0, floor((b.x - c.x) * S)), y0 = max(0, floor((b.y - c.y) * S)), x1 = min(SIDE, ceil((b.x + b.w - c.x) * S)), y1 = min(SIDE, ceil((b.y + b.h - c.y) * S)); if (x1 > x0 && y1 > y0) c.todo.push([x0, y0, x1 - x0, y1 - y0]); } }
     // ── people on it ──
-    const flat = V.px([-SUN[0] / SUN[1], 0, -SUN[2] / SUN[1]]), l = hypot(SUN[0], SUN[2]), side = V.px([-SUN[2] / l, 0, SUN[0] / l]), s = side.x < 0 ? -1 : 1, fall = [s * side.x / UNIT, s * side.y / UNIT, -flat.x / C, -flat.y / C], Q = 1.25, slip = soft(118 * Q, 118 * Q, () => {}), ink = slip.getContext('2d'), foot = soft(96, 64, (g, w, h) => radial(g, w, h, [[0, 'rgba(8,8,14,.8)'], [0.45, 'rgba(8,8,14,.5)'], [1, 'rgba(8,8,14,0)']])), froth = soft(64, 64, (g, w, h) => radial(g, w, h, [[0, 'rgba(236,246,248,.9)'], [0.5, 'rgba(226,240,242,.4)'], [1, 'rgba(220,236,240,0)']])), pour = soft(128, 256, g => { g.lineCap = 'round'; for (let i = 0; i < 26; i++) { const x = 8 + rand(i, 11) * 112, y = rand(i, 12) * 256, l = 40 + rand(i, 13) * 90, w = 3 + rand(i, 14) * 7; for (const d of [-256, 0]) { g.strokeStyle = 'rgba(240,250,250,' + (0.22 + 0.34 * rand(i, 15)) + ')'; g.lineWidth = w; g.beginPath(); g.moveTo(x, y + d); g.lineTo(x, y + d + l); g.stroke(); } } g.globalCompositeOperation = 'destination-in'; g.setTransform(1, 0, 0, 1, 0, 0); const e = g.createLinearGradient(0, 0, 128, 0); e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(0.14, '#000'); e.addColorStop(0.86, '#000'); e.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = e; g.fillRect(0, 0, 128, 256); }), sky = def.cave ? null : soft(256, 256, g => { for (let i = 0; i < 9; i++) for (const a of [-256, 0, 256]) for (const b of [-256, 0, 256]) { const x = rand(i, 21) * 256 + a, y = rand(i, 22) * 256 + b, n = 30 + 46 * rand(i, 23), q = g.createRadialGradient(x, y, 0, x, y, n); q.addColorStop(0, 'rgba(10,20,34,.12)'); q.addColorStop(1, 'rgba(10,20,34,0)'); g.fillStyle = q; g.fillRect(x - n, y - n, n * 2, n * 2); } }), cloud = soft(64, 64, (g, w, h) => radial(g, w, h, [[0, 'rgba(226,220,210,.5)'], [0.6, 'rgba(226,220,210,.2)'], [1, 'rgba(226,220,210,0)']])), glint = soft(64, 16, (g, w, h) => radial(g, w, h, [[0, 'rgba(236,246,240,.9)'], [0.4, 'rgba(214,234,230,.35)'], [1, 'rgba(210,230,230,0)']]));
+    const flat = V.px([-SUN[0] / SUN[1], 0, -SUN[2] / SUN[1]]), l = hypot(SUN[0], SUN[2]), side = V.px([-SUN[2] / l, 0, SUN[0] / l]), s = side.x < 0 ? -1 : 1, fall = [s * side.x / UNIT, s * side.y / UNIT, -flat.x / C, -flat.y / C], Q = 1.25, slip = soft(118 * Q, 118 * Q, () => {}), ink = slip.getContext('2d'), foot = soft(96, 64, (g, w, h) => radial(g, w, h, [[0, 'rgba(8,8,14,.8)'], [0.45, 'rgba(8,8,14,.5)'], [1, 'rgba(8,8,14,0)']])), froth = soft(64, 64, (g, w, h) => radial(g, w, h, [[0, white(236, 246, 248, 0.9)], [0.5, white(226, 240, 242, 0.4)], [1, white(220, 236, 240, 0)]])), pour = soft(128, 256, g => { g.lineCap = 'round'; for (let i = 0; i < 26; i++) { const x = 8 + rand(i, 11) * 112, y = rand(i, 12) * 256, l = 40 + rand(i, 13) * 90, w = 3 + rand(i, 14) * 7; for (const d of [-256, 0]) { g.strokeStyle = white(240, 250, 250, 0.22 + 0.34 * rand(i, 15)); g.lineWidth = w; g.beginPath(); g.moveTo(x, y + d); g.lineTo(x, y + d + l); g.stroke(); } } g.globalCompositeOperation = 'destination-in'; g.setTransform(1, 0, 0, 1, 0, 0); const e = g.createLinearGradient(0, 0, 128, 0); e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(0.14, '#000'); e.addColorStop(0.86, '#000'); e.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = e; g.fillRect(0, 0, 128, 256); }), sky = def.cave ? null : soft(256, 256, g => { for (let i = 0; i < 9; i++) for (const a of [-256, 0, 256]) for (const b of [-256, 0, 256]) { const x = rand(i, 21) * 256 + a, y = rand(i, 22) * 256 + b, n = 30 + 46 * rand(i, 23), q = g.createRadialGradient(x, y, 0, x, y, n); q.addColorStop(0, 'rgba(10,20,34,.12)'); q.addColorStop(1, 'rgba(10,20,34,0)'); g.fillStyle = q; g.fillRect(x - n, y - n, n * 2, n * 2); } }), cloud = soft(64, 64, (g, w, h) => radial(g, w, h, [[0, 'rgba(226,220,210,.5)'], [0.6, 'rgba(226,220,210,.2)'], [1, 'rgba(226,220,210,0)']])), glint = soft(64, 16, (g, w, h) => radial(g, w, h, [[0, 'rgba(236,246,240,.9)'], [0.4, 'rgba(214,234,230,.35)'], [1, 'rgba(210,230,230,0)']]));
     // How much of the sun reaches someone at a spot of the floor, 0..1: worked out once for each dot, three to a tile.
     const DOT = T / 3, DW = P.w * 3 + 1, dots = new Float32Array(DW * (P.h * 3 + 1)).fill(-1), dotAt = (i, j) => { const k = clamp(j, 0, P.h * 3) * DW + clamp(i, 0, DW - 1); if (dots[k] < 0) dots[k] = (sunOn(i * DOT, j * DOT, 0.35) + sunOn(i * DOT, j * DOT, 0.8)) / 2; return dots[k]; };
     const sunAt = (x, y) => { const u = x / DOT, v = y / DOT, i = floor(u), j = floor(v); return lerp(lerp(dotAt(i, j), dotAt(i + 1, j), u - i), lerp(dotAt(i, j + 1), dotAt(i + 1, j + 1), u - i), v - j); };
     function sunOn(x, y, h) {
-      const a = [x / UNIT, P.rise(x / T, y / T) + h, y / UNIT]; for (const { box: b, P: p, x0, x1, y0, y1 } of P.things) {
-        if (p.walk) continue; if (p.crown) { const c = [(x0 + x1) / 2 * U - a[0], b.lift + p.crown[0] - a[1], (y0 + y1) / 2 * U - a[2]], t = c[0] * SUN[0] + c[1] * SUN[1] + c[2] * SUN[2]; if (t > 0 && c[0] ** 2 + c[1] ** 2 + c[2] ** 2 - t * t < p.crown[1] ** 2) return 0; continue; }
-        if (b.high < 0.7) continue; let t0 = 0.02, t1 = 9; for (const [o, d, lo, hi] of [[a[0], SUN[0], b.x0 / UNIT, b.x1 / UNIT], [a[1], SUN[1], b.lift, b.lift + b.high * 0.85], [a[2], SUN[2], b.y0 / UNIT, b.y1 / UNIT]]) { const p = (lo - o) / d, q = (hi - o) / d; t0 = max(t0, min(p, q)); t1 = min(t1, max(p, q)); } if (t0 < t1) return 0;
-      }
+      const a = [x / UNIT, P.rise(x / T, y / T) + h, y / UNIT]; if (P.shades(floor(x / T), floor(y / T), ({ box: b, P: p, x0, x1, y0, y1 }) => {
+        if (p.crown) { const c = [(x0 + x1) / 2 * U - a[0], b.lift + p.crown[0] - a[1], (y0 + y1) / 2 * U - a[2]], t = c[0] * SUN[0] + c[1] * SUN[1] + c[2] * SUN[2]; return t > 0 && c[0] ** 2 + c[1] ** 2 + c[2] ** 2 - t * t < p.crown[1] ** 2; }
+        let t0 = 0.02, t1 = 9; for (const [o, d, lo, hi] of [[a[0], SUN[0], b.x0 / UNIT, b.x1 / UNIT], [a[1], SUN[1], b.lift, b.lift + b.high * 0.85], [a[2], SUN[2], b.y0 / UNIT, b.y1 / UNIT]]) { const p = (lo - o) / d, q = (hi - o) / d; t0 = max(t0, min(p, q)); t1 = min(t1, max(p, q)); } return t0 < t1;
+      })) return 0;
       for (let t = 0.2; t < 2; t += 0.2) { const u = floor((a[0] + SUN[0] * t) / U), v = floor((a[2] + SUN[2] * t) / U); if (u >= 0 && v < P.h && P.upper(u, v) && a[1] + SUN[1] * t < P.top) return 0; } return 1;
     }
     const css = c => [16, 8, 0].map(k => c >> k & 255).join(), once = make => { const kept = {}; return c => kept[c] = kept[c] || make(c); };
@@ -57223,16 +57273,16 @@ const LandRig = (() => {
       }
     }
     return {
-      plan: P, views: [], things: [], square, squares, bake, fog,
-      // tell(thing): of each find, null when it is gone, else the kind it is now
-      find(tell) { for (const q of things) if (q.t.o.find) { const k = tell(q.t), gone = k === null; if (gone === !!q.gone && (gone || k === q.kind)) continue; const old = q.at, dark = q.dark; q.gone = gone; if (!gone) { q.kind = k; Object.assign(q, stand(picture(q.t.id, k, q.t.q, def.world, S), q.t.at.x, q.t.at.y, q.t.box.lift, q.t.box)); } for (const b of [old, dark, q.at]) if (b) touch(b); } },
-      get bytes() { let n = 0; for (const c of squares.values()) n += c.cv.width * c.cv.height * 4; for (const p of new Set([...things, ...plants.values()].map(q => q.pic).concat(sails.map(q => q.flat)))) n += p.bytes; return n; },
-      // tell(x, y): null for a bed that is not dug, else { wet, crop: its name and how far it is 0..2, or null }
-      tend: P.fields.length ? tell => {
-        let change = false; for (const [x, y] of P.fields) { const b = tell(x, y), v = b ? (b.wet ? 'w' : 'd') + (b.crop || '') : '', key = y * P.w + x; if ((told.get(key) || '') === v) continue; told.set(key, v); change = true; dug.set([b ? 255 : 0, b && b.wet ? 255 : 0, 0, 255], key * 4); plants.delete(key);
-          if (b && b.crop) { const pic = grown(b.crop, 0); if (pic) plants.set(key, stand(pic, (x + 0.5) * T, (y + 0.5) * T, 0, { x0: x * T + 4, x1: (x + 1) * T - 4, y0: y * T + 4, y1: (y + 1) * T - 4, high: 0.3 })); } const p = V.to((x + 0.5) * T, (y + 0.5) * T); touch({ x: p.x - 46, y: p.y - 52, w: 108, h: 80 }); }
+      plan: P, views: [], things: [], square, squares, bake, fog, shrink, sync, free() { for (const t of [map, high, beds]) t.dispose(); },
+      get bytes() { let n = 0; for (const c of squares.values()) n += c.cv.width * c.cv.height * 4; return n + data; },   // its own squares and maps; the pictures of things are shared: LandRig.bytes()
+      get pics() { return [...[...things.values(), ...plants.values()].map(q => q.pic), ...[...sails].map(q => q.flat)]; },
+      // The beds as they are: [[x, y, { wet, crop: its name and how far it is 0..2, or null }], ...], all that are dug
+      tend(list) {
+        let change = false; const left = new Set(told.keys()), put = (x, y, b, v, key) => { change = true; if (b) told.set(key, v); else told.delete(key); dug.set([b ? 255 : 0, b && b.wet ? 255 : 0, 0, 255], key * 4); plants.delete(key);
+          if (b && b.crop) { const pic = grown(b.crop); if (pic) plants.set(key, stand(pic, (x + 0.5) * T, (y + 0.5) * T, 0, { x0: x * T + 4, x1: (x + 1) * T - 4, y0: y * T + 4, y1: (y + 1) * T - 4, high: 0.3 })); } const p = V.to((x + 0.5) * T, (y + 0.5) * T); touch({ x: p.x - 46, y: p.y - 52, w: 108, h: 80 }); };
+        for (const [x, y, b] of list) { const v = (b.wet ? 'w' : 'd') + (b.crop || ''), key = y * P.w + x; left.delete(key); if (told.get(key) !== v) put(x, y, b, v, key); } for (const key of left) put(key % P.w, floor(key / P.w), null, '', key);
         if (change) beds.needsUpdate = true;
-      } : null,
+      },
       draw(g, x, y, k0, t = 0, [hero] = []) {
         const m = g.getTransform(), x0 = -m.e / m.a - x, y0 = -m.f / m.d - y, i0 = max(I0, floor(x0 / CH)), i1 = min(I1, floor((x0 + g.canvas.width / m.a) / CH)), j0 = max(J0, floor(y0 / CH)), j1 = min(J1, floor((y0 + g.canvas.height / m.d) / CH)); const view = { x: x0, y: y0, w: g.canvas.width / m.a, h: g.canvas.height / m.d }, e = (v, o) => floor(v / CH + o * NEAR); let spare = 2;
         ring = [max(I0, e(x0, -1)), max(J0, e(y0, -1)), min(I1, e(x0 + view.w, 1)), min(J1, e(y0 + view.h, 1))];
@@ -57250,16 +57300,19 @@ const LandRig = (() => {
       },
       // Whoever stands behind something is drawn first, so what hides them is laid over them again: see-through for the hero.
       over(g, x, y, fx, fy, own) {
-        const p = P.see(fx, fy); stone.x = near(p.x - 34); stone.y = near(p.y - 88); covers.clear(); let any = false; const look = q => { if (!q.gone && meet(q.at, stone)) { covers.add(q); if (hides(q.foot, fx, fy)) any = true; } };
+        const p = P.see(fx, fy); stone.x = near(p.x - 34); stone.y = near(p.y - 88); covers.clear(); let any = false; const look = q => { if (meet(q.at, stone)) { covers.add(q); if (hides(q.foot, fx, fy)) any = true; } };
         for (let j = floor(stone.y / CH); j <= floor((stone.y + stone.h) / CH); j++) for (let i = floor(stone.x / CH); i <= floor((stone.x + stone.w) / CH); i++) (heap.get(cell(i, j)) || none).forEach(look); plants.forEach(look); if (!any) return;
         const laid = sorted([...covers]).filter((q, i, all) => q.over = hides(q.foot, fx, fy) || all.slice(0, i).some(b => b.over && meet(b.at, q.at) && order(b.foot, q.foot) > 0)), see = own && laid.some(q => q.at.h > 60); mask.setTransform(1, 0, 0, 1, 0, 0); mask.clearRect(0, 0, veil.width, veil.height); mask.setTransform(S, 0, 0, S, -stone.x * S, -stone.y * S);
         for (const q of laid) q.pic.draw(mask, q.x, q.y); if (see) g.globalAlpha = 0.42; g.drawImage(veil, x + stone.x, y + stone.y, stone.w, stone.h); g.globalAlpha = 1;
       },
-      shine(x, y) { if (def.cave) return { key: [2.0, 1.7, 1.32], dir: SKY, key2: [0.10, 0.20, 0.24], dir2: KEY, amb: [0.62, 0.60, 0.64], grit: 0.35, casts: [], sun: 0 }; const sun = sunAt(x, y), k = 0.10 + 0.90 * sun; return { key: [1.75 * k, 1.56 * k, 1.28 * k], dir: KEY, key2: [0.16, 0.20, 0.27], dir2: SKY, amb: [0.47, 0.48, 0.52], grit: 0.35, casts: [], sun }; },
+      shine(x, y, t, night = 0) { if (def.cave) return { key: [2.0, 1.7, 1.32], dir: SKY, key2: [0.10, 0.20, 0.24], dir2: KEY, amb: [0.62, 0.60, 0.64], grit: 0.35, casts: [], sun: 0 }; const sun = sunAt(x, y) * (1 - night), k = 0.10 + 0.90 * max(sun, night * 0.8); return { key: [1.75 * k, 1.56 * k, 1.28 * k], dir: KEY, key2: [0.16, 0.20, 0.27], dir2: SKY, amb: [0.47, 0.48, 0.52], grit: 0.35, casts: [], sun }; },
+      // After dark, over the tint: warm light round every lamp and lit window. pools(f): f for each in view, to thin the tint there.
+      pools(view, f) { for (const q of lamps) if (shown(q.x, q.y, 160, view)) f(q.x, q.y, q.r); },
+      drawLamps(g, x, y, night, t, view) { g.save(); g.globalCompositeOperation = 'lighter'; for (const q of lamps) { if (!shown(q.x, q.y, 160, view)) continue; const n = q.r * 0.9, c = q.c.map(v => round(255 * min(1, v / max(...q.c)))); g.globalAlpha = 0.5 * night * (0.92 + 0.08 * sin(t * 3 + q.x)); g.drawImage(halo(c[0] << 16 | c[1] << 8 | c[2]), x + q.x - n, y + q.y - n * 0.8, n * 2, n * 1.6); } g.restore(); },
       drawNight(g, x, y, k0, t = 0) {
         const m = g.getTransform(), view = { x: -m.e / m.a - x, y: -m.f / m.d - y, w: g.canvas.width / m.a, h: g.canvas.height / m.d };
         for (const f of P.falls) { const p = V.to((f.x0 + f.x1) / 2 * T, (f.y + 0.5) * T, f.low); if (shown(p.x, p.y, 130, view)) for (let i = 0; i < 9; i++) { const k = (t * 0.11 + i / 9) % 1, n = 20 + 46 * k; g.globalAlpha = 0.30 * sin(k * PI); g.drawImage(froth, x + p.x + (rand(i, 41) - 0.5) * 80 + sin(t * 0.4 + i) * 8 - n, y + p.y - 6 - k * 58 - n * 0.7, n * 2, n * 1.4); } }
-        g.save(); g.globalCompositeOperation = 'lighter'; for (const q of glows) { if (q.q.gone || !shown(q.x, q.y, 260, view)) continue; const k = 0.82 + 0.18 * sin(t * 1.4 + q.x), n = q.r * T; g.globalAlpha = 0.42 * k; g.drawImage(halo(q.col), x + q.x - n, y + q.y - n * 0.75, n * 2, n * 1.5); if (q.beam) { g.globalAlpha = 0.5 * k; g.drawImage(ray(q.col), x + q.x - 13, y + q.y - q.beam * UNIT, 26, q.beam * UNIT); } }
+        g.save(); g.globalCompositeOperation = 'lighter'; for (const q of glows) { if (!shown(q.x, q.y, 260, view)) continue; const k = 0.82 + 0.18 * sin(t * 1.4 + q.x), n = q.r * T; g.globalAlpha = 0.42 * k; g.drawImage(halo(q.col), x + q.x - n, y + q.y - n * 0.75, n * 2, n * 1.5); if (q.beam) { g.globalAlpha = 0.5 * k; g.drawImage(ray(q.col), x + q.x - 13, y + q.y - q.beam * UNIT, 26, q.beam * UNIT); } }
         if (!def.cave) for (let i = 0; i < 26; i++) { const k = (t * (0.03 + 0.03 * rand(i, 51)) + rand(i, 52)) % 1, X = floor(view.x / 420) + i % 2, Y = floor(view.y / 420) + (i >> 1) % 3, u = (X + rand(i + X * 7, 53)) * 420 + sin(t * 0.5 + i) * 16 + k * 40, v = (Y + rand(i + Y * 5, 54)) * 420 - k * 40; g.globalAlpha = 0.5 * sin(k * PI) * (0.6 + 0.4 * sin(t * 2 + i)); g.drawImage(mote, x + u - 3, y + v - 3, 6, 6); } g.restore();
         for (const q of smoke) for (let i = 0; i < 7; i++) { const f = (t * 0.09 + i / 7 + rand(i, q.x | 0)) % 1, r = 5 + f * 20; g.globalAlpha = 0.55 * min(1, f * 7) * (1 - f) ** 1.4; g.drawImage(cloud, x + q.x + f * 30 + sin(t * 0.7 + i * 2 + f * 4) * 4 - r, y + q.y - f * 78 - r, r * 2, r * 2); } g.globalAlpha = 1;
       },
@@ -57271,15 +57324,19 @@ const LandRig = (() => {
     const day = soft(round(side * S), round(side * S), g => { g.scale(S, S); r.draw(g, side / 2, side / 2); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(120,88,58,.16)'; g.fillRect(0, 0, side, side); }), shade = soft(day.width >> 1, day.width >> 1, (g, w) => { g.filter = 'blur(3px)'; g.drawImage(day, 0, 0, w, w); g.filter = 'none'; g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgba(11,12,28,.58)'; g.fillRect(0, 0, w, w); });
     const put = (c, b) => (g, x, y) => g.drawImage(c, x + b.x, y + b.y, b.w, b.h); return { day, box, shadeBox, smoke: [], bytes: day.width * day.height * 5, draw: put(day, box), drawShade: put(shade, shadeBox) };
   }
-  // Works for up to ms at the stage of a plan and then at the squares a W x H px screen shows round its start: 0 once all is there.
-  let work = null;
-  function prepareStep(P, S, ms, W, H) {
-    if (!work || work.P !== P || work.S !== S) work = { P, S, run: stage(P, S), r: null, all: false }; const t0 = performance.now(), late = () => performance.now() - t0 >= ms;
-    while (!work.r) { const n = work.run.next(); if (n.done) { if (!n.value) { work = null; return 1; } work.r = n.value; } if (late()) return 1; }
-    if (!work.all) { const p = P.see((P.start.x + 0.5) * T, (P.start.y + 0.75) * T), at = (v, o) => floor((v + o) / CH); for (let j = at(p.y, -H * 0.6); j <= at(p.y, H * 0.6); j++) for (let i = at(p.x, -W * 0.6); i <= at(p.x, W * 0.6); i++) if (!work.r.square(i, j)) { work.r.bake(i, j, true); if (late()) return 1; } work.all = true; } return 0;
+  // Works for up to ms at the stage of a plan and then at the squares a W x H px screen shows round a tile: 0 once all is there.
+  // Several lands can be worked at; whoever moves on calls forget(...plans to keep).
+  const works = new Map(), pool = [];
+  function prepareStep(P, S, ms, W, H, at = P.start) {
+    let work = works.get(P); if (!work || work.S !== S) works.set(P, work = { S, run: stage(P, S), r: null, all: '' }); const t0 = performance.now(), late = () => performance.now() - t0 >= ms, name = at.x + ',' + at.y;
+    while (!work.r) { const n = work.run.next(); if (n.done) { if (!n.value) { works.delete(P); return 1; } work.r = n.value; } if (late()) return 1; }
+    if (work.all !== name) { const p = P.see((at.x + 0.5) * T, (at.y + 0.75) * T), k = (v, o) => floor((v + o) / CH); for (let j = k(p.y, -H * 0.6); j <= k(p.y, H * 0.6); j++) for (let i = k(p.x, -W * 0.6); i <= k(p.x, W * 0.6); i++) if (!work.r.square(i, j)) { work.r.bake(i, j, true); if (late()) return 1; } work.all = name; } return 0;
   }
-  const ready = P => work && work.P === P ? work.r : null, forget = () => { work = null; gpu = null; };
-  return { plan, picture, sorted, turn, prepareStep, ready, forget, GROUNDS, VIEWS, SUN, CH };
+  const ready = P => { const w = works.get(P); return w ? w.r : null; };
+  function forget(...keep) { for (const [P, w] of works) if (!keep.includes(P)) { works.delete(P); if (w.r) { for (const c of w.r.squares.values()) pool.push(c.cv); w.r.squares.clear(); w.r.free(); } } if (!keep.length) { for (const c of pool) c.width = 0; pool.length = 0; gpu = null; } }
+  // All the pictures there are: of every land worked at, and those of the things on them, which they share.
+  function bytes() { let n = 0; const pics = new Set(); for (const { r } of works.values()) if (r) { n += r.bytes; for (const p of r.pics) pics.add(p); } for (const p of pics) n += p.bytes; for (const c of pool) n += c.width * c.height * 4; return n; }
+  return { plan, planning, bytes, picture, sorted, turn, prepareStep, ready, forget, GROUNDS, VIEWS, SUN, CH };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = LandRig;
 // station_rig.js — space stations, outposts and alien bases as real 3D models, in the family of the ships.
@@ -59634,7 +59691,7 @@ const OVERWORLD = (() => {
       footprint(e, i => { stands[i] = 1; if (e.solid) sol[i] = 1; });
     }
     if (!world.interior) for (const P of Object.values(PIECES)) if (P.solid) for (const i in world.sv[P.at]) sol[i] = 1;
-    world.solid = sol; world.stands = stands;
+    world.solid = sol; world.stands = stands; if (world.host && world.host.land) world.room.plan.place(world.E.filter(e => e.look && e.box && !isGone(world, e)).map(e => ({ key: e.id, id: e.look.id, x: e.look.X, y: e.look.Y, o: { ...e.look.o, kind: e.kind === 'chest' ? +e.opened : e.look.many } })));
   }
   const isGone = (world, e) => !!e.in || !!((e.kind === 'node' || e.kind === 'site') && world.sv.gone[e.id]);
   const walkable = (world, tx, ty) => inMap(tx, ty) && !world.solid[idx(tx, ty)];
@@ -59753,9 +59810,9 @@ const OVERWORLD = (() => {
   // ── movement / collision ─────────────────────────────────────────────────
   // What stands on a tile of a turned floor, as rounded boxes in world px: [x0, y0, x1, y1, r]. A floor that says nothing fills its tiles.
   function shapesAt(world, tx, ty) {
-    if (walkable(world, tx, ty)) return []; const { x, y, plan } = world.room, own = plan.shapes && plan.shapes(tx - RX, ty - RY);
+    if (walkable(world, tx, ty)) return []; const { x, y, plan } = world.room, own = plan.shapes && plan.shapes(tx - x / T, ty - y / T);
     if (own) return own.map(q => [x + q[0], y + q[1], x + q[2], y + q[3], q[4]]); const px = (tx + 0.5) * T, py = (ty + 0.7) * T;
-    return plan.solid(tx - RX, ty - RY) ? [[tx * T, ty * T, (tx + 1) * T, (ty + 1) * T, 0]] : [[px, py, px, py, 0.22 * T]];   // else someone stands there
+    return plan.solid(tx - x / T, ty - y / T) ? [[tx * T, ty * T, (tx + 1) * T, (ty + 1) * T, 0]] : [[px, py, px, py, 0.22 * T]];   // else someone stands there
   }
   // Where the round body at x, y goes deepest into something: which way out, how far, and whether that thing is small enough to step round.
   function touch(world, x, y) {
@@ -60317,8 +60374,8 @@ const OVERWORLD = (() => {
     const KIND = { grass: G.GRASS, field: G.GRASS, water: G.WATER }, ground = new Uint8Array(MW * MH).fill(G.WALL), farmable = new Uint8Array(MW * MH), player = heroAt(x + (plan.start.x + 0.5) * T, y + (plan.start.y + 0.75) * T);
     for (let ty = 0; ty < plan.h; ty++) for (let tx = 0; tx < plan.w; tx++) { const i = idx(tx + X, ty + Y), k = plan.ground(tx, ty); ground[i] = k !== 'water' && plan.solid(tx, ty) ? G.WALL : k in KIND ? KIND[k] : G.PATH; farmable[i] = +(k === 'field'); }
     if (!host.save) for (const [bx, by, sp, prog, wet] of host.beds) { const i = idx(bx + X, by + Y); ground[i] = G.SOIL; sv.tilled.push(i); if (sp) sv.crops[i] = { sp, prog, wet: +wet }; }
-    E.push(player); npcs.forEach(put); for (const t of plan.things) if (t.o.act) put({ id: 'thing_' + t.n, kind: t.o.act === 'well' ? 'well' : 'thing', i: t.n, act: t.o.act, ...host.places[t.o.act], ...(t.o.name ? { name: t.o.name } : null), x: x + (t.q ? t.box.x1 : t.at.x), y: y + (t.q ? t.at.y : t.box.y1), w: T, h: T, seats: [[t.door[0] + X, t.door[1] + Y]] });
-    for (const t of plan.things) { const F = t.o.find, tx = t.x0 + X, ty = t.y0 + Y, id = 'f_' + plan.def.id + '_' + t.x0 + '_' + t.y0; if (F) { ground[idx(tx, ty)] = G.PATH; put({ id, i: t.n, tx, ty, solid: true, opened: !!sv.flags[id], ...F, x: x + t.at.x, y: y + t.at.y }); } if (t.P.glow) E.push({ kind: 'deco', light: t.P.glow[2], of: F && id, x: x + t.at.x, y: y + t.at.y }); }
+    E.push(player); npcs.forEach(put); for (const t of plan.things) if (t.o.act) put({ id: 'thing_' + t.n, box: t.box, kind: t.o.act === 'well' ? 'well' : 'thing', i: t.n, act: t.o.act, ...host.places[t.o.act], ...(t.o.name ? { name: t.o.name } : null), x: x + (t.q ? t.box.x1 : t.at.x), y: y + (t.q ? t.at.y : t.box.y1), w: T, h: T, seats: [[t.door[0] + X, t.door[1] + Y]] });
+    for (const t of [...plan.finds, ...plan.things]) { const F = t.o.find, tx = t.x0 + X, ty = t.y0 + Y, id = 'f_' + plan.def.id + '_' + t.x0 + '_' + t.y0; if (F) { ground[idx(tx, ty)] = G.PATH; put({ id, i: t.n, box: t.box, look: t, tx, ty, solid: true, opened: !!sv.flags[id], ...F, x: x + t.at.x, y: y + t.at.y }); } if (t.P.glow) E.push({ kind: 'deco', light: t.P.glow[2], of: F && id, x: x + t.at.x, y: y + t.at.y }); }
     const H = host.herd || { box: [0, 0, 1, 1], n: 0 }, [l, t, r, d] = H.box, animals = Array.from({ length: H.n }, (_, n) => ({ id: 'animal_' + n, kind: 'animal', name: ANIMALS[parent.key].names[n], a: { fed: sv.day }, x: x + (l + (r - l) * (n + 0.5) / H.n) * T, y: y + (t + (d - t) * (0.3 + 0.4 * (n % 2))) * T, heading: n * 2, glad: 0, eat: true, wait: 2 + n * 2 })); E.push(...animals);
     return inside(parent, b, plan.def.cave ? INTERIORS.cave : INTERIORS.room, { ground, reserved: new Uint8Array(MW * MH), farmable, E, player, npcs, byId, animals, pen: { box: [x + l * T, y + t * T, x + r * T, y + d * T], gap: H.gap }, grove: [X, Y], rooms: [], icons: null, fill: '#0b0c09', room: { b, plan, x, y, pics: {} } });
   }
@@ -60385,7 +60442,7 @@ const OVERWORLD = (() => {
     const npcs = host.folk.map(f => { const look = CharRig.LOOKS[f.look], at = f.keeper ? plan.stand : { x: (f.at[0] + 0.5) * T, y: (f.at[1] + 0.8) * T }; return { ...f, kind: 'npc', def: f, look, key: '', h: HERO_H * (look.h || 1), x: x + at.x, y: y + at.y, face: f.turn, heading: f.turn, path: null, wait: 0, talkT: 0 }; });
     const next = host.land ? afield(top, b, plan, npcs, host) : furnish(top, b, plan, npcs, (act, who) => who ? { sub: who.sub } : host.places[act]); if (host.start) { const q = next.player, S = host.start; q.x = x + (S.x + 0.5) * T; q.y = y + (S.y + 0.75) * T; q.heading = q.headTo = S.turn; }
     for (const f of host.folk) if (f.at && !f.rounds) next.ground[idx(f.at[0] + RX, f.at[1] + RY)] = G.WALL;   // nobody walks through them
-    next.host = host; rebuildSolid(next); w = next; w.room.pics = host.land ? landPics(plan) : picsOf(host.room); w.models = [...(host.herd ? [() => AnimalRig.prepare(top.key)] : []), w.room.pics.job]; w.sculpt = true; w.calm = false;
+    next.host = host; rebuildSolid(next); w = next; if (host.land) LandRig.forget(plan); w.room.pics = host.land ? landPics(plan) : picsOf(host.room); w.models = [...(host.herd ? [() => AnimalRig.prepare(top.key)] : []), w.room.pics.job]; w.sculpt = true; w.calm = false;
     chunks = null; parts = []; floats = []; hitFx = {}; tapMark = ui = null; tool = 'hand'; cam.shake = 0; cam.z = zoomTgt = plan.zoom; cam.x = roomCamX(0); cam.y = roomCam(); const on = host.going && steering(); if (!on) ptr = null;
     if (typeof input !== 'undefined') { if (!host.going) input.ax = input.ay = 0; input.dock = false; } wireListeners(); return w;
   }
@@ -60748,7 +60805,7 @@ const OVERWORLD = (() => {
       const got = rollLoot(world, s, { rolls: [3, 4], credits: [40, 120], rich: 1 });
       if (world.ikind === 'cave') { inv(sv, 'crystal', 2); got.push('2 Crystal'); }
       p.carry = { t: CARRY }; sv.flags[e.id] = 1; e.opened = true; e.key = 'dng_' + world.def.set + '_chest_open'; sv.stats.chests = (sv.stats.chests | 0) + 1;
-      burst(e.x, e.y - 20, '#ffd24a', 12); sfx('ow_harvest'); say('Chest: ' + got.join(', '), '#ffd24a', 3.2); return;
+      burst(e.x, e.y - 20, '#ffd24a', 12); sfx('ow_harvest'); say('Chest: ' + got.join(', '), '#ffd24a', 3.2); rebuildSolid(world); return;
     }
     if (a.type === 'shrine') {
       const e = a.ent, seen = sv.flags[e.id] | 0, L = LORE[world.ikind] || LORE.cave, text = L[Math.min(seen, L.length - 1)];
@@ -61041,10 +61098,11 @@ const OVERWORLD = (() => {
   const drawnAt = (e, q = hallOf(w)) => { if (!q) return e; const p = q.plan.see(e.x - q.x, e.y - q.y); return { x: p.x + q.x, y: p.y + q.y }; };
   const spotOf = (x, y, q = hallOf(w)) => { if (!q) return { x, y }; const p = q.plan.spot(x - q.x, y - q.y); return { x: p.x + q.x, y: p.y + q.y }; };
   const screenToWorld = (sx, sy) => spotOf((sx - CONFIG.W / 2) / cam.z + cam.x, (sy - CONFIG.H / 2) / cam.z + cam.y);
+  const boxOf = (q, e) => e.way ? e.way.box : e.box || (q.plan.boxes && e.i != null ? q.plan.boxes[e.i] : null);   // what it takes of a turned floor, null for people
   // How far from the middle of someone or something a spot of a turned hall's picture is, 1 at the rim. People come before what they stand at.
   function pickTurned(q, e, wx, wy) {
-    const at = drawnAt({ x: wx, y: wy }, q); if (e.i == null && !e.way) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42); }
-    const b = e.way ? e.way.box : q.plan.boxes[e.i], h0 = e.way ? 0 : q.plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T);
+    const at = drawnAt({ x: wx, y: wy }, q); const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42); }
+    const h0 = e.way ? 0 : q.plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T);
     for (let i = 0; i <= 24; i++) { const p = q.plan.view.from(at.x - q.x, at.y - q.y, h0 + b.high * i / 24); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return 1; } return 9;
   }
   function spriteBox(e) { if (e.pic) { const q = e.pic, x0 = (e.tx - q.left) * T, y1 = (e.ty + 1) * T; return { x0, x1: x0 + q.fw * T, y0: y1 - q.top, y1, w: q.fw * T, h: q.top }; } const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
@@ -61485,8 +61543,7 @@ const OVERWORLD = (() => {
     }
     if (((chunks.frame = (chunks.frame | 0) + 1) & 63) === 0) trimChunks(w.dayT);
     const room = w.room, hall = hallOf(w), lit = room && room.pics.r, dusk = nightAlpha(sv.time) / 0.62; 
-    if (lit && lit.find) lit.find(t => { const e = w.byId['f_' + room.plan.def.id + '_' + t.x0 + '_' + t.y0]; return isGone(w, e) ? null : e.kind === 'chest' ? +e.opened : t.many; });
-    if (lit && lit.tend) lit.tend((x, y) => bedLook(sv, idx(x + RX, y + RY)));
+    if (lit && lit.tend) { lit.sync(); lit.tend(sv.tilled.map(i => [i % MW - room.x / T, ((i / MW) | 0) - room.y / T, bedLook(sv, i)]).filter(q => q[2])); }
     if (lit) lit.draw(g, room.x, room.y, dusk, w.dayT, [p, ...w.npcs]); else if (room) drawPlainRoom(g);
     // wet soil + water shimmer + farm plot outline
     const tx0 = Math.max(0, Math.floor(vx0 / T)), ty0 = Math.max(0, Math.floor(vy0 / T)), tx1 = Math.min(MW - 1, Math.ceil(vx1 / T)), ty1 = Math.min(MH - 1, Math.ceil(vy1 / T));
@@ -61638,8 +61695,8 @@ const OVERWORLD = (() => {
   }
   // What the hero could use: a ring round a person, the edge of the floor it takes round a thing.
   function markTurned(g, q, e, a) {
-    g.strokeStyle = 'rgba(255,240,205,' + a + ')'; g.lineWidth = 2; g.beginPath(); if (e.i == null) { const p = drawnAt(e, q); g.ellipse(p.x, p.y, 20, 10, 0, 0, Math.PI * 2); g.stroke(); return; }
-    const b = q.plan.boxes[e.i], m = 5, list = [[b.x0 - m, b.y1 + m], [b.x1 + m, b.y1 + m], [b.x1 + m, b.y0 - m]]; for (const [x, y] of list) { const p = drawnAt({ x: x + q.x, y: y + q.y }, q); g.lineTo(p.x, p.y); } g.lineJoin = 'round'; g.stroke();
+    g.strokeStyle = 'rgba(255,240,205,' + a + ')'; g.lineWidth = 2; g.beginPath(); const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); g.ellipse(p.x, p.y, 20, 10, 0, 0, Math.PI * 2); g.stroke(); return; }
+    const m = 5, list = [[b.x0 - m, b.y1 + m], [b.x1 + m, b.y1 + m], [b.x1 + m, b.y0 - m]]; for (const [x, y] of list) { const p = drawnAt({ x: x + q.x, y: y + q.y }, q); g.lineTo(p.x, p.y); } g.lineJoin = 'round'; g.stroke();
   }
   // A hall has its own painted signs, so only people carry their names, close by.
   function drawSigns(g) {
@@ -61884,7 +61941,7 @@ const OVERWORLD = (() => {
   function drawHostHUD(g, s) {
     const [title, menu] = [].concat(w.host.title), W = CONFIG.W, H = CONFIG.H, purse = '◈ ' + (s.credits | 0), bw = Math.min(W - 24, 220); ui = { rects: [] };
     g.font = 'bold 13px sans-serif'; const pw = Math.ceil(g.measureText(purse).width) + 24; const tw = Math.ceil(g.measureText(title).width) + 24; pill(g, 12, 12, tw, 28, title, null, 'left'); if (menu) ui.rects.push({ x: 0, y: 0, w: tw + 24, h: 48, run: menu }); pill(g, W - 12 - pw, 12, pw, 28, purse, '#ffd24a'); wristButton(g, W - 12 - pw);
-    if (w.host.land && w.room.plan.fields.length) drawTools(g, s, H - 70); if (w.host.button) { const r = w.host.land ? { x: 12, y: 44, w: 120, h: 44, id: 'host' } : { x: W / 2 - bw / 2, y: H - 66, w: bw, h: 44, id: 'host' }; g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(r.x, r.y + 4, r.w, r.h - 8, 10); g.fill(); button(g, r, w.host.button[0], '#ffd98a'); }
+    if (w.host.land && w.farmable.includes(1)) drawTools(g, s, H - 70); if (w.host.button) { const r = w.host.land ? { x: 12, y: 44, w: 120, h: 44, id: 'host' } : { x: W / 2 - bw / 2, y: H - 66, w: bw, h: 44, id: 'host' }; g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(r.x, r.y + 4, r.w, r.h - 8, 10); g.fill(); button(g, r, w.host.button[0], '#ffd98a'); }
     drawHint(g, (w.tip && w.tip.text) || w.hint || (w.host.land && { hoe: 'Tap grass inside the fence to dig · drag from a bed to dig a row', seeds: 'Tap an empty bed, or drag from one to plant a row', can: 'Tap a dry bed, or drag from one to water a row' }[tool]), 'Tap to walk · tap things to use them · drag to steer'); drawStick(g); if (w.dlg) drawDialog(g, s); else if (w.host.hud) { const mine = []; w.host.hud(g, (r, run) => mine.push({ ...r, run })); ui.rects.unshift(...mine); }
   }
   // Tool bar (44 px targets); the tool in hand is lit, tapping Seeds again changes the crop.

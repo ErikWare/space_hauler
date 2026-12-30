@@ -839,7 +839,7 @@ const OVERWORLD = (() => {
       footprint(e, i => { stands[i] = 1; if (e.solid) sol[i] = 1; });
     }
     if (!world.interior) for (const P of Object.values(PIECES)) if (P.solid) for (const i in world.sv[P.at]) sol[i] = 1;
-    world.solid = sol; world.stands = stands;
+    world.solid = sol; world.stands = stands; if (world.host && world.host.land) world.room.plan.place(world.E.filter(e => e.look && e.box && !isGone(world, e)).map(e => ({ key: e.id, id: e.look.id, x: e.look.X, y: e.look.Y, o: { ...e.look.o, kind: e.kind === 'chest' ? +e.opened : e.look.many } })));
   }
   const isGone = (world, e) => !!e.in || !!((e.kind === 'node' || e.kind === 'site') && world.sv.gone[e.id]);
   const walkable = (world, tx, ty) => inMap(tx, ty) && !world.solid[idx(tx, ty)];
@@ -958,9 +958,9 @@ const OVERWORLD = (() => {
   // ── movement / collision ─────────────────────────────────────────────────
   // What stands on a tile of a turned floor, as rounded boxes in world px: [x0, y0, x1, y1, r]. A floor that says nothing fills its tiles.
   function shapesAt(world, tx, ty) {
-    if (walkable(world, tx, ty)) return []; const { x, y, plan } = world.room, own = plan.shapes && plan.shapes(tx - RX, ty - RY);
+    if (walkable(world, tx, ty)) return []; const { x, y, plan } = world.room, own = plan.shapes && plan.shapes(tx - x / T, ty - y / T);
     if (own) return own.map(q => [x + q[0], y + q[1], x + q[2], y + q[3], q[4]]); const px = (tx + 0.5) * T, py = (ty + 0.7) * T;
-    return plan.solid(tx - RX, ty - RY) ? [[tx * T, ty * T, (tx + 1) * T, (ty + 1) * T, 0]] : [[px, py, px, py, 0.22 * T]];   // else someone stands there
+    return plan.solid(tx - x / T, ty - y / T) ? [[tx * T, ty * T, (tx + 1) * T, (ty + 1) * T, 0]] : [[px, py, px, py, 0.22 * T]];   // else someone stands there
   }
   // Where the round body at x, y goes deepest into something: which way out, how far, and whether that thing is small enough to step round.
   function touch(world, x, y) {
@@ -1522,8 +1522,8 @@ const OVERWORLD = (() => {
     const KIND = { grass: G.GRASS, field: G.GRASS, water: G.WATER }, ground = new Uint8Array(MW * MH).fill(G.WALL), farmable = new Uint8Array(MW * MH), player = heroAt(x + (plan.start.x + 0.5) * T, y + (plan.start.y + 0.75) * T);
     for (let ty = 0; ty < plan.h; ty++) for (let tx = 0; tx < plan.w; tx++) { const i = idx(tx + X, ty + Y), k = plan.ground(tx, ty); ground[i] = k !== 'water' && plan.solid(tx, ty) ? G.WALL : k in KIND ? KIND[k] : G.PATH; farmable[i] = +(k === 'field'); }
     if (!host.save) for (const [bx, by, sp, prog, wet] of host.beds) { const i = idx(bx + X, by + Y); ground[i] = G.SOIL; sv.tilled.push(i); if (sp) sv.crops[i] = { sp, prog, wet: +wet }; }
-    E.push(player); npcs.forEach(put); for (const t of plan.things) if (t.o.act) put({ id: 'thing_' + t.n, kind: t.o.act === 'well' ? 'well' : 'thing', i: t.n, act: t.o.act, ...host.places[t.o.act], ...(t.o.name ? { name: t.o.name } : null), x: x + (t.q ? t.box.x1 : t.at.x), y: y + (t.q ? t.at.y : t.box.y1), w: T, h: T, seats: [[t.door[0] + X, t.door[1] + Y]] });
-    for (const t of plan.things) { const F = t.o.find, tx = t.x0 + X, ty = t.y0 + Y, id = 'f_' + plan.def.id + '_' + t.x0 + '_' + t.y0; if (F) { ground[idx(tx, ty)] = G.PATH; put({ id, i: t.n, tx, ty, solid: true, opened: !!sv.flags[id], ...F, x: x + t.at.x, y: y + t.at.y }); } if (t.P.glow) E.push({ kind: 'deco', light: t.P.glow[2], of: F && id, x: x + t.at.x, y: y + t.at.y }); }
+    E.push(player); npcs.forEach(put); for (const t of plan.things) if (t.o.act) put({ id: 'thing_' + t.n, box: t.box, kind: t.o.act === 'well' ? 'well' : 'thing', i: t.n, act: t.o.act, ...host.places[t.o.act], ...(t.o.name ? { name: t.o.name } : null), x: x + (t.q ? t.box.x1 : t.at.x), y: y + (t.q ? t.at.y : t.box.y1), w: T, h: T, seats: [[t.door[0] + X, t.door[1] + Y]] });
+    for (const t of [...plan.finds, ...plan.things]) { const F = t.o.find, tx = t.x0 + X, ty = t.y0 + Y, id = 'f_' + plan.def.id + '_' + t.x0 + '_' + t.y0; if (F) { ground[idx(tx, ty)] = G.PATH; put({ id, i: t.n, box: t.box, look: t, tx, ty, solid: true, opened: !!sv.flags[id], ...F, x: x + t.at.x, y: y + t.at.y }); } if (t.P.glow) E.push({ kind: 'deco', light: t.P.glow[2], of: F && id, x: x + t.at.x, y: y + t.at.y }); }
     const H = host.herd || { box: [0, 0, 1, 1], n: 0 }, [l, t, r, d] = H.box, animals = Array.from({ length: H.n }, (_, n) => ({ id: 'animal_' + n, kind: 'animal', name: ANIMALS[parent.key].names[n], a: { fed: sv.day }, x: x + (l + (r - l) * (n + 0.5) / H.n) * T, y: y + (t + (d - t) * (0.3 + 0.4 * (n % 2))) * T, heading: n * 2, glad: 0, eat: true, wait: 2 + n * 2 })); E.push(...animals);
     return inside(parent, b, plan.def.cave ? INTERIORS.cave : INTERIORS.room, { ground, reserved: new Uint8Array(MW * MH), farmable, E, player, npcs, byId, animals, pen: { box: [x + l * T, y + t * T, x + r * T, y + d * T], gap: H.gap }, grove: [X, Y], rooms: [], icons: null, fill: '#0b0c09', room: { b, plan, x, y, pics: {} } });
   }
@@ -1590,7 +1590,7 @@ const OVERWORLD = (() => {
     const npcs = host.folk.map(f => { const look = CharRig.LOOKS[f.look], at = f.keeper ? plan.stand : { x: (f.at[0] + 0.5) * T, y: (f.at[1] + 0.8) * T }; return { ...f, kind: 'npc', def: f, look, key: '', h: HERO_H * (look.h || 1), x: x + at.x, y: y + at.y, face: f.turn, heading: f.turn, path: null, wait: 0, talkT: 0 }; });
     const next = host.land ? afield(top, b, plan, npcs, host) : furnish(top, b, plan, npcs, (act, who) => who ? { sub: who.sub } : host.places[act]); if (host.start) { const q = next.player, S = host.start; q.x = x + (S.x + 0.5) * T; q.y = y + (S.y + 0.75) * T; q.heading = q.headTo = S.turn; }
     for (const f of host.folk) if (f.at && !f.rounds) next.ground[idx(f.at[0] + RX, f.at[1] + RY)] = G.WALL;   // nobody walks through them
-    next.host = host; rebuildSolid(next); w = next; w.room.pics = host.land ? landPics(plan) : picsOf(host.room); w.models = [...(host.herd ? [() => AnimalRig.prepare(top.key)] : []), w.room.pics.job]; w.sculpt = true; w.calm = false;
+    next.host = host; rebuildSolid(next); w = next; if (host.land) LandRig.forget(plan); w.room.pics = host.land ? landPics(plan) : picsOf(host.room); w.models = [...(host.herd ? [() => AnimalRig.prepare(top.key)] : []), w.room.pics.job]; w.sculpt = true; w.calm = false;
     chunks = null; parts = []; floats = []; hitFx = {}; tapMark = ui = null; tool = 'hand'; cam.shake = 0; cam.z = zoomTgt = plan.zoom; cam.x = roomCamX(0); cam.y = roomCam(); const on = host.going && steering(); if (!on) ptr = null;
     if (typeof input !== 'undefined') { if (!host.going) input.ax = input.ay = 0; input.dock = false; } wireListeners(); return w;
   }
@@ -1953,7 +1953,7 @@ const OVERWORLD = (() => {
       const got = rollLoot(world, s, { rolls: [3, 4], credits: [40, 120], rich: 1 });
       if (world.ikind === 'cave') { inv(sv, 'crystal', 2); got.push('2 Crystal'); }
       p.carry = { t: CARRY }; sv.flags[e.id] = 1; e.opened = true; e.key = 'dng_' + world.def.set + '_chest_open'; sv.stats.chests = (sv.stats.chests | 0) + 1;
-      burst(e.x, e.y - 20, '#ffd24a', 12); sfx('ow_harvest'); say('Chest: ' + got.join(', '), '#ffd24a', 3.2); return;
+      burst(e.x, e.y - 20, '#ffd24a', 12); sfx('ow_harvest'); say('Chest: ' + got.join(', '), '#ffd24a', 3.2); rebuildSolid(world); return;
     }
     if (a.type === 'shrine') {
       const e = a.ent, seen = sv.flags[e.id] | 0, L = LORE[world.ikind] || LORE.cave, text = L[Math.min(seen, L.length - 1)];
@@ -2246,10 +2246,11 @@ const OVERWORLD = (() => {
   const drawnAt = (e, q = hallOf(w)) => { if (!q) return e; const p = q.plan.see(e.x - q.x, e.y - q.y); return { x: p.x + q.x, y: p.y + q.y }; };
   const spotOf = (x, y, q = hallOf(w)) => { if (!q) return { x, y }; const p = q.plan.spot(x - q.x, y - q.y); return { x: p.x + q.x, y: p.y + q.y }; };
   const screenToWorld = (sx, sy) => spotOf((sx - CONFIG.W / 2) / cam.z + cam.x, (sy - CONFIG.H / 2) / cam.z + cam.y);
+  const boxOf = (q, e) => e.way ? e.way.box : e.box || (q.plan.boxes && e.i != null ? q.plan.boxes[e.i] : null);   // what it takes of a turned floor, null for people
   // How far from the middle of someone or something a spot of a turned hall's picture is, 1 at the rim. People come before what they stand at.
   function pickTurned(q, e, wx, wy) {
-    const at = drawnAt({ x: wx, y: wy }, q); if (e.i == null && !e.way) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42); }
-    const b = e.way ? e.way.box : q.plan.boxes[e.i], h0 = e.way ? 0 : q.plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T);
+    const at = drawnAt({ x: wx, y: wy }, q); const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42); }
+    const h0 = e.way ? 0 : q.plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T);
     for (let i = 0; i <= 24; i++) { const p = q.plan.view.from(at.x - q.x, at.y - q.y, h0 + b.high * i / 24); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return 1; } return 9;
   }
   function spriteBox(e) { if (e.pic) { const q = e.pic, x0 = (e.tx - q.left) * T, y1 = (e.ty + 1) * T; return { x0, x1: x0 + q.fw * T, y0: y1 - q.top, y1, w: q.fw * T, h: q.top }; } const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
@@ -2690,8 +2691,7 @@ const OVERWORLD = (() => {
     }
     if (((chunks.frame = (chunks.frame | 0) + 1) & 63) === 0) trimChunks(w.dayT);
     const room = w.room, hall = hallOf(w), lit = room && room.pics.r, dusk = nightAlpha(sv.time) / 0.62; 
-    if (lit && lit.find) lit.find(t => { const e = w.byId['f_' + room.plan.def.id + '_' + t.x0 + '_' + t.y0]; return isGone(w, e) ? null : e.kind === 'chest' ? +e.opened : t.many; });
-    if (lit && lit.tend) lit.tend((x, y) => bedLook(sv, idx(x + RX, y + RY)));
+    if (lit && lit.tend) { lit.sync(); lit.tend(sv.tilled.map(i => [i % MW - room.x / T, ((i / MW) | 0) - room.y / T, bedLook(sv, i)]).filter(q => q[2])); }
     if (lit) lit.draw(g, room.x, room.y, dusk, w.dayT, [p, ...w.npcs]); else if (room) drawPlainRoom(g);
     // wet soil + water shimmer + farm plot outline
     const tx0 = Math.max(0, Math.floor(vx0 / T)), ty0 = Math.max(0, Math.floor(vy0 / T)), tx1 = Math.min(MW - 1, Math.ceil(vx1 / T)), ty1 = Math.min(MH - 1, Math.ceil(vy1 / T));
@@ -2843,8 +2843,8 @@ const OVERWORLD = (() => {
   }
   // What the hero could use: a ring round a person, the edge of the floor it takes round a thing.
   function markTurned(g, q, e, a) {
-    g.strokeStyle = 'rgba(255,240,205,' + a + ')'; g.lineWidth = 2; g.beginPath(); if (e.i == null) { const p = drawnAt(e, q); g.ellipse(p.x, p.y, 20, 10, 0, 0, Math.PI * 2); g.stroke(); return; }
-    const b = q.plan.boxes[e.i], m = 5, list = [[b.x0 - m, b.y1 + m], [b.x1 + m, b.y1 + m], [b.x1 + m, b.y0 - m]]; for (const [x, y] of list) { const p = drawnAt({ x: x + q.x, y: y + q.y }, q); g.lineTo(p.x, p.y); } g.lineJoin = 'round'; g.stroke();
+    g.strokeStyle = 'rgba(255,240,205,' + a + ')'; g.lineWidth = 2; g.beginPath(); const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); g.ellipse(p.x, p.y, 20, 10, 0, 0, Math.PI * 2); g.stroke(); return; }
+    const m = 5, list = [[b.x0 - m, b.y1 + m], [b.x1 + m, b.y1 + m], [b.x1 + m, b.y0 - m]]; for (const [x, y] of list) { const p = drawnAt({ x: x + q.x, y: y + q.y }, q); g.lineTo(p.x, p.y); } g.lineJoin = 'round'; g.stroke();
   }
   // A hall has its own painted signs, so only people carry their names, close by.
   function drawSigns(g) {
@@ -3089,7 +3089,7 @@ const OVERWORLD = (() => {
   function drawHostHUD(g, s) {
     const [title, menu] = [].concat(w.host.title), W = CONFIG.W, H = CONFIG.H, purse = '◈ ' + (s.credits | 0), bw = Math.min(W - 24, 220); ui = { rects: [] };
     g.font = 'bold 13px sans-serif'; const pw = Math.ceil(g.measureText(purse).width) + 24; const tw = Math.ceil(g.measureText(title).width) + 24; pill(g, 12, 12, tw, 28, title, null, 'left'); if (menu) ui.rects.push({ x: 0, y: 0, w: tw + 24, h: 48, run: menu }); pill(g, W - 12 - pw, 12, pw, 28, purse, '#ffd24a'); wristButton(g, W - 12 - pw);
-    if (w.host.land && w.room.plan.fields.length) drawTools(g, s, H - 70); if (w.host.button) { const r = w.host.land ? { x: 12, y: 44, w: 120, h: 44, id: 'host' } : { x: W / 2 - bw / 2, y: H - 66, w: bw, h: 44, id: 'host' }; g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(r.x, r.y + 4, r.w, r.h - 8, 10); g.fill(); button(g, r, w.host.button[0], '#ffd98a'); }
+    if (w.host.land && w.farmable.includes(1)) drawTools(g, s, H - 70); if (w.host.button) { const r = w.host.land ? { x: 12, y: 44, w: 120, h: 44, id: 'host' } : { x: W / 2 - bw / 2, y: H - 66, w: bw, h: 44, id: 'host' }; g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(r.x, r.y + 4, r.w, r.h - 8, 10); g.fill(); button(g, r, w.host.button[0], '#ffd98a'); }
     drawHint(g, (w.tip && w.tip.text) || w.hint || (w.host.land && { hoe: 'Tap grass inside the fence to dig · drag from a bed to dig a row', seeds: 'Tap an empty bed, or drag from one to plant a row', can: 'Tap a dry bed, or drag from one to water a row' }[tool]), 'Tap to walk · tap things to use them · drag to steer'); drawStick(g); if (w.dlg) drawDialog(g, s); else if (w.host.hud) { const mine = []; w.host.hud(g, (r, run) => mine.push({ ...r, run })); ui.rects.unshift(...mine); }
   }
   // Tool bar (44 px targets); the tool in hand is lit, tapping Seeds again changes the crop.
