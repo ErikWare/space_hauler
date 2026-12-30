@@ -313,10 +313,11 @@ Object.assign(GAME, {
     // region sites: typed glyphs — ⬡ asteroid cluster, ✕ shipwreck, ✦ alien derelict
     g.font = "bold 9px monospace"; g.textAlign = "center";
     for (const t of (s.sites || [])) {
-      if (!t.discovered) continue;
+      if (!t.discovered && !t.marked) continue;
       const p = this.mapPoint(t.x, t.y), def = SITE_DEFS[t.type];
-      g.fillStyle = def.mapCol;
-      g.fillText(def.glyph, p.x, p.y + 3);
+      g.fillStyle = t.discovered ? def.mapCol : "#d6ff7a";
+      g.fillText(t.discovered ? def.glyph : "?", p.x, p.y + 3);   // ?: another site has pointed to it
+      if (!t.discovered) { g.strokeStyle = "#d6ff7a"; g.lineWidth = 1; g.beginPath(); g.arc(p.x, p.y, 7, 0, TAU); g.stroke(); }
     }
 
     // survey contacts: whatever the sweeps picked up but you haven't flown to.

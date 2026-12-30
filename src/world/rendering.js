@@ -439,7 +439,7 @@ Object.assign(GAME, {
     const f = this.state.newFinds.find(q => q.from !== null); if (!f) return;
     const p = this.S(f.at.x, f.at.y), t = this.state.t - f.from, name = f.name.toUpperCase(), rows = [];
     g.save(); g.globalAlpha = clamp(Math.min(t, f.time - t) / 0.35, 0, 1); g.textAlign = "center";
-    g.font = "11px monospace"; for (const line of f.lines) { let row = ""; for (const w of line.split(" ")) if (row && g.measureText(row + " " + w).width > 262) { rows.push(row); row = w; } else row += (row && " ") + w; rows.push(row); }
+    g.font = "11px monospace"; for (const line of f.lines) { const full = g.measureText(line).width, fit = full > 262 ? Math.min(262, full / Math.ceil(full / 262) * 1.15) : 262; let row = ""; for (const w of line.split(" ")) if (row && g.measureText(row + " " + w).width > fit) { rows.push(row); row = w; } else row += (row && " ") + w; rows.push(row); }
     let half = Math.max(0, ...rows.map(r => g.measureText(r).width)) / 2 + 10, size = 18; g.font = "bold 18px monospace"; if (g.measureText(name).width > 256) g.font = `bold ${size = 14}px monospace`; half = Math.max(half, g.measureText(name).width / 2 + 10);
     const x = clamp(p.x, half + NEW_FIND.side, CONFIG.W - half - NEW_FIND.side), edge = NEW_FIND.top * Math.min(CONFIG.W / 390, CONFIG.H / 700), y = clamp(p.y - (f.npc == null ? CONFIG.H : this.stationTop(f.of)), edge, CONFIG.H - edge);   // clear of the HUD, which has this scale; a site fills the picture, its name stands at the top
     g.fillStyle = `rgba(5,7,13,${rows.length ? 0.78 : 0.62})`; g.fillRect(x - half, y - 35, half * 2, 44 + (rows.length && 8 + 15 * rows.length));

@@ -9984,6 +9984,19 @@ const SITE_QUIET = {
 // The share of the sites that has guns, by danger 0 to 9: about a third of all. The number that a site draws against it comes from its region.
 const SITE_ARMED = [0, 0, 0.06, 0.15, 0.24, 0.35, 0.55, 0.75, 0.9, 0.9];
 
+const SITE_PAY = { find: 80, thing: 150 };   // credits, times the loot factor of the danger
+
+// The one thing to do at a site without guns. reach: how near the ship must be; sign: over it; line: what to do; says: what comes of it. An array of two lists:
+// the first when it points to another site (%name), the second when there is none left to point to. rocks: how much ore a vein gives.
+const SITE_THINGS = {
+  hatch: { name: 'HATCH', reach: 420, sign: 'SCAN TO OPEN', line: 'There is a hatch in it: SCAN', says: ['The hatch opens. Somebody packed for a long trip.', 'The hatch opens. The air that comes out is still warm.', 'The hatch opens. All of it was left in good order.'] },
+  beacon: { name: 'BEACON', reach: 340, sign: 'TAP TO WAKE', line: 'The beacon is asleep: tap it',
+    says: [['The beacon wakes. Far off, %name answers.', 'The beacon turns once and points to %name.', 'The beacon calls one place, over and over: %name.'], ['The beacon wakes. Nothing answers.', 'The beacon wakes and calls. All it knew are found.']] },
+  recorder: { name: 'RECORDER', reach: 340, sign: 'TAP TO READ', line: 'A recorder still runs: tap it',
+    says: [['"We took what was left to %name. Do not follow us."', '"If you hear this, stay away from %name."', '"Course set for %name. Captain says one more stop."', '"It came from %name. We should have left it there."'], ['"...is anyone there? No. Well then. Good night."', '"Day ninety. The lamps went on by themselves again."']] },
+  vein: { name: 'VEIN', reach: 420, sign: 'TAP TO MINE', line: 'There is ore in the rock: tap the vein', rocks: 3, says: ['The vein breaks open. Tow the ore home.'] },
+};
+
 // Names: every pair of first and second is one, no site shares it (game/site_log.js). No list may have a multiple of 7 entries.
 const SITE_NAMES = {
   asteroid_cluster: { say: 'The %1 %2',
@@ -10011,7 +10024,7 @@ const SITE_LORE = {
     quiet: ['The lamps beside it are lit fresh every day.', 'It is warm to the touch.', 'Something in it breathes, very slowly.', 'Radios go quiet near it.', 'It has turned a little since last year.', 'There is one more lamp than there was.', 'Nothing grows on it and nothing rots in it.', 'Sit still long enough and it looks back.', 'The bones are polished. Somebody does that.', 'It only opens for those who ask.'],
     armed: ['It does not like to be looked at.', 'Its eye is open, and it is armed.', 'What guards it has never slept.', 'It lets dust in, and nothing else.', 'Come in peace or not, it is the same to the guns.', 'The last ones who knocked are still out there.', 'It was built to keep something. It still does.', 'It counts to three before it fires.'] },
 };
-if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_SPAN, SITE_SHIPS, SITE_GROUNDS, SITE_ARMS, SITE_QUIET, SITE_ARMED, SITE_NAMES, SITE_LORE };
+if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_SPAN, SITE_SHIPS, SITE_GROUNDS, SITE_ARMS, SITE_QUIET, SITE_ARMED, SITE_NAMES, SITE_LORE, SITE_PAY, SITE_THINGS };
 
 // site_fight.js — the fight at a heavy body site: linked buildings, turrets that turn, homing missiles, rock as cover.
 //
@@ -10364,6 +10377,8 @@ const SiteView = (() => {
       g.globalCompositeOperation = 'source-over'; g.lineCap = 'butt'; this.effects(g, false); this.signs(g, ship, lock, locked, block);
       if (this.end !== null && this.end < 0.6) { g.fillStyle = `rgba(240,255,210,${0.6 * (1 - this.end / 0.6) ** 2})`; g.fillRect(-20, -20, this.W + 40, this.H + 40); }
     }
+    // The one thing to do here is open to the ship: near enough, the guards gone, not done yet.
+    near(ship) { const { thing, guards } = this.fight; return !!(thing && !thing.done && !guards && ship && hypot(ship.x - thing.x, ship.y - thing.y) < SITE_THINGS[thing.kind].reach); }
     signs(g, ship, lock, locked, block) {
       const { fight, zoom, time, W } = this, on = fight.phase === 'fight', goal = on && ship ? fight.next(ship) : null;
       if (on) for (const p of fight.parts) {
@@ -10372,6 +10387,7 @@ const SiteView = (() => {
         label(g, KIND[p.kind].name, at.x, y, p === goal ? '#d6ff7a' : '#c9d3e0', 9.5); if (p.guarded) label(g, p.guarded === 'lids' ? 'SHUT' : '⛨ SHIELDED', at.x, y + 12, '#a6f02a', 9.5); else { bar(g, at.x, y + 8, w, p.armour / p.armourMax, '#ffb040'); bar(g, at.x, y + 14, w, p.hull / p.hullMax, '#ff5060'); }
         if ((p.kind === 'generator' || p.kind === 'twin') && p.jam > 0.02) { const hug = SITE_FIGHT.missile.hug * zoom; g.lineWidth = 2.5; g.strokeStyle = p.jam >= 1 ? `rgba(255,255,255,${0.6 + 0.3 * sin(time * 8)})` : 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(this.X(p.x), this.Y(p.y), hug, hug * P, 0, -PI / 2, -PI / 2 + TAU * p.jam); g.stroke(); if (p.jam >= 1) label(g, fight.missiles.length ? 'LET IT COME' : 'MISSILES BLIND HERE', at.x, at.y - 62 * zoom - 12, '#ffffff'); }
       }
+      if (this.near(ship)) { const { kind } = fight.thing, at = this.heart(fight.thing), r = 34 * zoom * (1 + 0.12 * sin(time * 6)) + 8; g.strokeStyle = '#d6ff7a'; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(at.x, at.y, r, i * PI / 2 + 0.4, i * PI / 2 + 1.17); g.stroke(); } label(g, SITE_THINGS[kind].sign, at.x, at.y - r - 9, '#d6ff7a', 11); }
       if (goal && !lock) { const at = this.heart(goal), r = goal.r * zoom * 1.5 * (1 + 0.12 * sin(time * 6)); g.strokeStyle = '#d6ff7a'; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(at.x, at.y, r, i * PI / 2 + 0.4, i * PI / 2 + 1.17); g.stroke(); } label(g, 'TAP TO LOCK', at.x, at.y - r - 9, '#d6ff7a', 11); }
       if (lock) { const at = this.heart(lock), r = max(14, lock.r * zoom * (locked ? 1.35 : 1.8 + 0.2 * sin(time * 20))), y = at.y; g.strokeStyle = block ? '#8fa3b8' : '#4ad2ff'; g.lineWidth = 2; g.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(at.x + a * r, y + b * r * 0.55); g.lineTo(at.x + a * r, y + b * r); g.lineTo(at.x + a * r * 0.55, y + b * r); } g.stroke(); if (block) label(g, block, at.x, y - r - 8, block === 'SHIELDED' || block === 'SHUT' ? '#a6f02a' : '#c9d3e0'); }
       for (const m of fight.missiles) if (lock !== m) { const x = this.X(m.x), y = this.Y(m.y), r = 13 + 2 * sin(time * 12); g.strokeStyle = 'rgba(255,96,60,.9)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.stroke(); }
@@ -10383,7 +10399,7 @@ const SiteView = (() => {
       for (const t of this.texts) label(g, t.s, this.X(t.x), this.Y(t.y) - 30 * t.t - 26 * zoom, t.col, 11.5, min(1, 3 - 2 * t.t));
     }
     line(ship) {
-      const { fight } = this; if (this.hint[0] && this.time < this.hint[1]) return this.hint[0]; const goal = fight.phase === 'fight' && ship ? fight.next(ship) : null; if (!goal) return '';
+      const { fight } = this; if (this.hint[0] && this.time < this.hint[1]) return this.hint[0]; if (this.near(ship)) return SITE_THINGS[fight.thing.kind].line; const goal = fight.phase === 'fight' && ship ? fight.next(ship) : null; if (!goal) return '';
       if (fight.links.some(l => l.from === goal && l.to.guarded === 'shield')) return goal.kind === 'twin' ? `⚠ Shield holds: break both generators within ${SITE_FIGHT.pair} s` : '⚠ Shield holds: break the generator first';
       const was = fight.links.some(l => l.to === goal && l.does === 'shield') ? 'Shield is down: t' : 'T';
       return { launcher: was + 'ake out the launcher' + (was === 'T' ? ', shoot its missiles down' : ''), ion: was + 'ake out the ion cannon', mast: 'Break the mast and the turrets see half as far', flak: was + 'ake out the flak turret: come from the side', core: 'The core is open: finish it' }[goal.kind] || 'Break the ' + KIND[goal.kind].name.toLowerCase();

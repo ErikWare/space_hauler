@@ -2,7 +2,8 @@
 //
 //   t.name                        // set by nameSites() when the world is made: the same in every run, no two alike
 //   GAME.siteLore(t)              // two lines of its history
-//   GAME.siteFate(t)              // what the log says of it: found, cleared, armed
+//   GAME.siteFate(t)              // what the log says of it: found, marked, cleared, secret, armed
+//   t.secret, t.marked            // the one thing to do there is done; another site has pointed to it. Both are saved
 //   s.mapSites                    // the log is open: { page, id of the site chosen }; null: closed
 const SITE_ROW = 30;   // px of a row in the log
 
@@ -32,11 +33,31 @@ Object.assign(GAME, {
   },
   _sitePay(t, base) { return Math.round(base * dangerLootMult(t.dangerLevel).credits); },
 
+  // ---- the one thing to do at a site without guns: its hatch, beacon, recorder or vein ----
+  _thingOpen(t) { const s = this.state, q = t.fight.thing; return !!q && !q.done && !s.dead && !s.docked && !s.atStation && this.siteGarrisonClear(t) && this.dist(s.x, s.y, q.x, q.y) < SITE_THINGS[q.kind].reach; },
+  _thingInReach(kind) { return this.state.liveSites.find(t => t.fight.thing && t.fight.thing.kind === kind && this._thingOpen(t)) || null; },
+  // The site whose beacon, recorder or vein is under the finger, or null.
+  pickSiteThingAt(sx, sy) {
+    const s = this.state; return s.liveSites.find(t => { const q = t.fight.thing; if (!q || q.done || q.kind === "hatch" || this.dist(s.x, s.y, q.x, q.y) > 900) return false; const p = t.view ? t.view.heart(q) : this.S(q.x, q.y); return Math.hypot(p.x - sx, p.y - sy) < Math.max(CONFIG.tapPickR, 46 * s.cam.zoom); }) || null;
+  },
+  tapSiteThing(t) { if (this._thingOpen(t)) this._doSiteThing(t); else toast(this.siteGarrisonClear(t) ? "Fly closer" : "Its guards first", "#c9d3e0", 1.2); },
+  _doSiteThing(t) {
+    const s = this.state, q = t.fight.thing, T = SITE_THINGS[q.kind], from = q.kind === "beacon" || q.kind === "recorder", to = from ? this._siteToPointAt(t) : null, says = from ? T.says[to ? 0 : 1] : T.says;
+    q.done = t.secret = true; burst(q.x, q.y, "#d6ff7a", 16); sfx("sell");
+    this.critNotify(says[this._siteHash(t.regionId) % says.length].replace("%name", to ? to.name : ""), "#d6ff7a", "local");
+    if (to) { to.marked = true; if (!s.navWaypoint) s.navWaypoint = { x: to.x, y: to.y }; toast("⌖ " + to.name + " is on your map", "#7fdfff", 2.6); return; }
+    if (q.kind === "vein") { for (let k = 0; k < T.rocks; k++) { const at = this.siteFreePoint(t, q.x + Math.cos(k * 2.1) * 60, q.y + 60 + Math.sin(k * 2.1) * 40), i = this._spawnRock({ ...this.makeFieldRock({ id: null, kind: "rich", x: at.x, y: at.y, r: 0 }) }); if (s.tows.length < s.towsCap) this.grabTow("rocks", i); } return; }
+    const at = this.siteFreePoint(t, q.x, q.y + 50), pay = this._sitePay(t, SITE_PAY.thing), pool = Object.keys(ForgeItemSystem.DB.bases); s.loot.push({ ...at, vx: 0, vy: 0, t: 0, credits: pay });
+    if (q.kind === "hatch") s.loot.push({ x: at.x + 26, y: at.y, vx: 0, vy: 0, t: 0, item: ForgeItemSystem.generateItem(pool[(rnd() * pool.length) | 0], rollDangerTier(t.dangerLevel, rnd), { rng: rnd }) });
+  },
+  // The nearest site nobody has found, at most one step more dangerous than this one; one that is not marked yet goes first.
+  _siteToPointAt(t) { const far = q => this.dist(t.x, t.y, q.x, q.y) + (q.marked ? 1e9 : 0); return this.state.sites.reduce((best, q) => q !== t && !q.discovered && q.dangerLevel <= t.dangerLevel + 1 && (!best || far(q) < far(best)) ? q : best, null); },
+
   // ---- the log on the galaxy map: a button in its legend and a panel like the one of the outposts ----
-  siteFate(t) { const words = []; if (t.clearWave > 0 || t.lootScanned || t.chestClaimed || t.fight.armed && !this.siteStands(t)) words.push("cleared"); if (this.siteStands(t)) words.push("armed"); return words.length ? words.join(" · ") : "found"; },
+  siteFate(t) { if (!t.discovered) return "marked, not found"; const words = []; if (t.clearWave > 0 || t.lootScanned || t.chestClaimed || t.fight.armed && !this.siteStands(t)) words.push("cleared"); if (t.secret) words.push("secret"); if (this.siteStands(t)) words.push("armed"); return words.length ? words.join(" · ") : "found"; },
   siteLogModel() {
-    const s = this.state, r = this._empirePanelRect(), known = s.sites.filter(t => t.discovered).sort((a, b) => this.dist(s.x, s.y, a.x, a.y) - this.dist(s.x, s.y, b.x, b.y)), n = Math.max(1, Math.floor((r.h - 158) / SITE_ROW)), pages = Math.max(1, Math.ceil(known.length / n)), page = clamp(s.mapSites ? s.mapSites.page : 0, 0, pages - 1);
-    return { r, found: known.length, all: s.sites.length, cleared: known.filter(t => /cleared/.test(this.siteFate(t))).length, pages, page, chosen: s.mapSites && known.find(t => t.id === s.mapSites.id) || null,
+    const s = this.state, r = this._empirePanelRect(), known = s.sites.filter(t => t.discovered || t.marked).sort((a, b) => this.dist(s.x, s.y, a.x, a.y) - this.dist(s.x, s.y, b.x, b.y)), n = Math.max(1, Math.floor((r.h - 158) / SITE_ROW)), pages = Math.max(1, Math.ceil(known.length / n)), page = clamp(s.mapSites ? s.mapSites.page : 0, 0, pages - 1);
+    return { r, found: known.filter(t => t.discovered).length, all: s.sites.length, cleared: known.filter(t => /cleared/.test(this.siteFate(t))).length, secret: known.filter(t => t.secret).length, pages, page, chosen: s.mapSites && known.find(t => t.id === s.mapSites.id) || null,
       rows: known.slice(page * n, page * n + n).map((t, i) => ({ t, x: r.x + 8, y: r.y + 42 + i * SITE_ROW, w: r.w - 16, h: SITE_ROW - 3 })), back: { x: r.x + 8, y: r.y + r.h - 112, w: 44, h: 26 }, on: { x: r.x + r.w - 52, y: r.y + r.h - 112, w: 44, h: 26 }, close: { x: r.x + r.w - 36, y: r.y, w: 36, h: 34 } };
   },
   galaxyMapSitesClick(x, y) {
@@ -53,8 +74,8 @@ Object.assign(GAME, {
     if (m.chosen) { const p = this.mapPoint(m.chosen.x, m.chosen.y); g.strokeStyle = SITE_DEFS[m.chosen.type].mapCol; g.lineWidth = 1.5; g.beginPath(); g.arc(p.x, p.y, 10 + 2 * Math.sin(s.t * 4), 0, TAU); g.stroke(); }
     g.fillStyle = "rgba(8,16,22,0.94)"; g.strokeStyle = "#2a6a72"; g.lineWidth = 1.2; g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, 10); g.fill(); g.stroke();
     g.textAlign = "left"; g.textBaseline = "alphabetic"; g.fillStyle = "#57e6ff"; g.font = "bold 10px monospace"; g.fillText("HEAVY BODY SITES", x, r.y + 18); g.fillStyle = "#9aa7b8"; g.font = "bold 12px monospace"; g.fillText("✕", r.x + r.w - 24, r.y + 18);
-    g.font = "8px monospace"; g.fillText(m.found + " of " + m.all + " found · " + m.cleared + " cleared", x, r.y + 32);
-    if (!m.found) { g.fillStyle = "#5a6a82"; g.fillText("None yet. Fly near one.", x, r.y + 56); }
+    g.font = "8px monospace"; g.fillText(m.found + " of " + m.all + " found · " + m.cleared + " cleared · " + m.secret + " secret" + (m.secret === 1 ? "" : "s"), x, r.y + 32);
+    if (!m.rows.length) { g.fillStyle = "#5a6a82"; g.fillText("None yet. Fly near one.", x, r.y + 56); }
     for (const q of m.rows) {
       const t = q.t, def = SITE_DEFS[t.type], on = t === m.chosen; g.fillStyle = on ? "rgba(34,80,88,0.9)" : "rgba(16,24,32,0.5)"; g.fillRect(q.x, q.y, q.w, q.h);
       g.fillStyle = def.mapCol; g.font = "bold 9px monospace"; g.fillText(def.glyph, x, q.y + 11); g.fillStyle = on ? "#57e6ff" : "#c7d2e0"; g.fillText(cut(t.name, q.w - 22), x + 14, q.y + 11);
@@ -62,7 +83,7 @@ Object.assign(GAME, {
     }
     if (m.pages > 1) for (const [b, sign, can] of [[m.back, "◂", m.page > 0], [m.on, "▸", m.page < m.pages - 1]]) { g.strokeStyle = "#2a6a72"; g.lineWidth = 1; g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 6); g.stroke(); g.fillStyle = can ? "#57e6ff" : "#33454f"; g.font = "bold 12px monospace"; g.textAlign = "center"; g.fillText(sign, b.x + b.w / 2, b.y + 17); }
     g.textAlign = "center"; g.fillStyle = "#8aa0b0"; g.font = "8px monospace"; if (m.pages > 1) g.fillText((m.page + 1) + " / " + m.pages, r.x + r.w / 2, m.back.y + 16); g.textAlign = "left";
-    let y = r.y + r.h - 72; g.fillStyle = "#c3ccd8"; for (const text of m.chosen ? this.siteLore(m.chosen) : ["Tap one to see where it lies."]) { let row = ""; for (const w of text.split(" ")) if (row && g.measureText(row + " " + w).width > r.w - 24) { g.fillText(row, x, y); y += 11; row = w; } else row += (row && " ") + w; g.fillText(row, x, y); y += 11; }
+    let y = r.y + r.h - 72; g.fillStyle = "#c3ccd8"; for (const text of m.chosen ? m.chosen.discovered ? this.siteLore(m.chosen) : ["Another site points here. Nobody has been there yet."] : ["Tap one to see where it lies."]) { let row = ""; for (const w of text.split(" ")) if (row && g.measureText(row + " " + w).width > r.w - 24) { g.fillText(row, x, y); y += 11; row = w; } else row += (row && " ") + w; g.fillText(row, x, y); y += 11; }
   },
 
   siteLogSelfTest() {
@@ -86,6 +107,19 @@ Object.assign(GAME, {
       const purse = s.credits; near(t); check(s.credits === purse, "a found site must not pay twice");
       const other = s.sites.find(q => !q.discovered && s.sites.every(p => p === q || this.dist(p.x, p.y, q.x, q.y) > 4000)); near(other); check(s.credits === purse + this._sitePay(other, SITE_PAY.find), "the first find must pay");
       near(t); const kept = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); this.applySaveData(kept); s = this.state; const again = this.siteById(other.id), had = s.credits; near(again); check(again.discovered && s.credits === had && s.newFinds.every(f => f.of !== again), "after a load a found site is in the log and pays nothing");
+
+      // the one thing to do, each kind once: needs the guards gone and the ship near, works once, is saved
+      for (const kind in SITE_THINGS) {
+        this.init(); s = this.state; s.newFinds = []; const u = s.sites.find(q => q.fight.thing && q.fight.thing.kind === kind && q.dangerLevel === 4), q = u.fight.thing, act = () => kind === "hatch" ? this.trySiteScan() : this.resolveTap(this.S(q.x, q.y).x, this.S(q.x, q.y).y);
+        s.docked = s.atStation = false; u.discovered = u.lootScanned = true; const go = off => { s.x = q.x; s.y = q.y + off; s.cam.x = s.x; s.cam.y = s.y; s.liveSites = [u]; };
+        go(150); check(!(act(), q.done), kind + ": the guards must go first"); u.guardRecs.forEach(r => { r.alive = false; }); u._ships = []; go(700); act(); check(!q.done, kind + ": out of reach"); go(150);
+        if (kind === "hatch") check(this._siteScanHud().label === "⊕ HATCH", "the scan button must name the hatch"); const loot = s.loot.length, rocks = s.rocks.filter(r => r.active).length, tows = s.tows.length; act(); check(q.done && u.secret && /secret/.test(this.siteFate(u)), kind + ": must be done and in the log");
+        const to = s.sites.find(q => q.marked); if (kind === "beacon" || kind === "recorder") check(to && !to.discovered && to.dangerLevel <= u.dangerLevel + 1 && s.navWaypoint.x === to.x, kind + " must point to a site of about this danger");
+        else check(!to && (kind === "vein" ? s.rocks.filter(r => r.active).length === rocks + SITE_THINGS.vein.rocks && s.tows.length > tows : s.loot.length === loot + 2), kind + " must give something");
+        const n = s.loot.length + s.rocks.length; act(); check(s.loot.length + s.rocks.length === n, kind + ": only once"); const data = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); this.applySaveData(data); const v = this.siteById(u.id); check(v.secret && v.fight.thing.done && (!to || this.siteById(to.id).marked), kind + ": must stay after a load");
+        if (to) { this.state.sites.forEach(q => { q.discovered = q.dangerLevel <= u.dangerLevel + 1; }); check(this._siteToPointAt(v) === null, "a site far above this danger is never pointed to"); }
+      }
+      this.init(); s = this.state;
 
       // the log on the map
       s.docked = false; s.sites.forEach((q, i) => { q.discovered = i < 40; }); this.openGalaxyMap(); const mid = b => this.galaxyMapClick(b.x + b.w / 2, b.y + b.h / 2);

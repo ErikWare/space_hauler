@@ -3438,7 +3438,7 @@ if (HEADLESS) {
     if (WRIST.tap(p.x, p.y)) { ptrs.delete(e.pointerId); return; }   // before the count: a finger that steers goes on steering
     if (ptrs.size === 1) {
       if (GAME.flightTap(p.x, p.y)) { ptrs.delete(e.pointerId); return; }
-      if (GAME.pickGrabbableAt(p.x, p.y) || GAME.pickAlienAt(p.x, p.y) || GAME.pickTraderAt(p.x, p.y)) pending = { id: e.pointerId, x: p.x, y: p.y, t: performance.now() };
+      if (GAME.pickGrabbableAt(p.x, p.y) || GAME.pickAlienAt(p.x, p.y) || GAME.pickTraderAt(p.x, p.y) || GAME.pickSiteThingAt(p.x, p.y)) pending = { id: e.pointerId, x: p.x, y: p.y, t: performance.now() };
       else if (s.tapFly) {
         // Tap-to-fly: empty-space press becomes a course on clean pointerup
         // (not hold-to-aim). Drag past MOVE_THRESH still cancels into a no-op.

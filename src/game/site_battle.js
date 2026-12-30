@@ -43,7 +43,7 @@ Object.assign(GAME, {
   // What stands at a site. saved: what fight.saved() gave; cleared: it is over.
   _makeFight(t, { saved = null, cleared = false } = {}) {
     const dl = clamp(Math.round(t.dangerLevel || 1), 1, 9), h = this._siteHash(t.regionId);
-    return SiteFight.create(SiteFight.plan(t.type, dl, h, this._siteGuns(t, dl, h)), { x: t.x, y: t.y, tough: 1 + (t.clearWave | 0) * SITE_RESPAWN.hpStep, cleared, ...saved });
+    return SiteFight.create(SiteFight.plan(t.type, dl, h, this._siteGuns(t, dl, h)), { x: t.x, y: t.y, tough: 1 + (t.clearWave | 0) * SITE_RESPAWN.hpStep, cleared, done: t.secret, ...saved });
   },
   // The strongest row of SITE_ARMS a site may take, 0: none. Bits 11-20 of the region hash decide, so it is the same in every init (the
   // type owns the low bits). The first 50 armed sites keep what they have; the others stop at two turrets, fortresses come with SH-59c.

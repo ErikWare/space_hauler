@@ -59,7 +59,7 @@ Object.assign(GAME, {
         this._syncSiteGuardRecs(t);
         const chest = (s.junk || []).find(j => j && j.active && j.siteChest && j.siteId === t.id);
         return { id: t.id, discovered: !!t.discovered,
-          lootScanned: !!t.lootScanned, chestClaimed: !!t.chestClaimed,
+          lootScanned: !!t.lootScanned, chestClaimed: !!t.chestClaimed, secret: !!t.secret, marked: !!t.marked,
           chest: chest ? { x: chest.x, y: chest.y } : null,
           clearWave: t.clearWave | 0,
           respawnIn: t.respawnIn != null ? +t.respawnIn : null,
@@ -265,6 +265,7 @@ Object.assign(GAME, {
       t.discovered = !!rec.discovered;
       t.lootScanned = !!rec.lootScanned;
       t.chestClaimed = !!rec.chestClaimed;
+      t.marked = !!rec.marked; if (rec.secret) { t.secret = true; if (t.fight.thing) t.fight.thing.done = true; }   // since 1.1; older saves have neither
       if (rec.clearWave != null) t.clearWave = rec.clearWave | 0;
       t.respawnIn = rec.respawnIn != null ? +rec.respawnIn : null;
       if (rec.guardHpMult != null) t.guardHpMult = +rec.guardHpMult;

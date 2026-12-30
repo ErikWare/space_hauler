@@ -188,6 +188,8 @@ const SiteView = (() => {
       g.globalCompositeOperation = 'source-over'; g.lineCap = 'butt'; this.effects(g, false); this.signs(g, ship, lock, locked, block);
       if (this.end !== null && this.end < 0.6) { g.fillStyle = `rgba(240,255,210,${0.6 * (1 - this.end / 0.6) ** 2})`; g.fillRect(-20, -20, this.W + 40, this.H + 40); }
     }
+    // The one thing to do here is open to the ship: near enough, the guards gone, not done yet.
+    near(ship) { const { thing, guards } = this.fight; return !!(thing && !thing.done && !guards && ship && hypot(ship.x - thing.x, ship.y - thing.y) < SITE_THINGS[thing.kind].reach); }
     signs(g, ship, lock, locked, block) {
       const { fight, zoom, time, W } = this, on = fight.phase === 'fight', goal = on && ship ? fight.next(ship) : null;
       if (on) for (const p of fight.parts) {
@@ -196,6 +198,7 @@ const SiteView = (() => {
         label(g, KIND[p.kind].name, at.x, y, p === goal ? '#d6ff7a' : '#c9d3e0', 9.5); if (p.guarded) label(g, p.guarded === 'lids' ? 'SHUT' : '⛨ SHIELDED', at.x, y + 12, '#a6f02a', 9.5); else { bar(g, at.x, y + 8, w, p.armour / p.armourMax, '#ffb040'); bar(g, at.x, y + 14, w, p.hull / p.hullMax, '#ff5060'); }
         if ((p.kind === 'generator' || p.kind === 'twin') && p.jam > 0.02) { const hug = SITE_FIGHT.missile.hug * zoom; g.lineWidth = 2.5; g.strokeStyle = p.jam >= 1 ? `rgba(255,255,255,${0.6 + 0.3 * sin(time * 8)})` : 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(this.X(p.x), this.Y(p.y), hug, hug * P, 0, -PI / 2, -PI / 2 + TAU * p.jam); g.stroke(); if (p.jam >= 1) label(g, fight.missiles.length ? 'LET IT COME' : 'MISSILES BLIND HERE', at.x, at.y - 62 * zoom - 12, '#ffffff'); }
       }
+      if (this.near(ship)) { const { kind } = fight.thing, at = this.heart(fight.thing), r = 34 * zoom * (1 + 0.12 * sin(time * 6)) + 8; g.strokeStyle = '#d6ff7a'; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(at.x, at.y, r, i * PI / 2 + 0.4, i * PI / 2 + 1.17); g.stroke(); } label(g, SITE_THINGS[kind].sign, at.x, at.y - r - 9, '#d6ff7a', 11); }
       if (goal && !lock) { const at = this.heart(goal), r = goal.r * zoom * 1.5 * (1 + 0.12 * sin(time * 6)); g.strokeStyle = '#d6ff7a'; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(at.x, at.y, r, i * PI / 2 + 0.4, i * PI / 2 + 1.17); g.stroke(); } label(g, 'TAP TO LOCK', at.x, at.y - r - 9, '#d6ff7a', 11); }
       if (lock) { const at = this.heart(lock), r = max(14, lock.r * zoom * (locked ? 1.35 : 1.8 + 0.2 * sin(time * 20))), y = at.y; g.strokeStyle = block ? '#8fa3b8' : '#4ad2ff'; g.lineWidth = 2; g.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(at.x + a * r, y + b * r * 0.55); g.lineTo(at.x + a * r, y + b * r); g.lineTo(at.x + a * r * 0.55, y + b * r); } g.stroke(); if (block) label(g, block, at.x, y - r - 8, block === 'SHIELDED' || block === 'SHUT' ? '#a6f02a' : '#c9d3e0'); }
       for (const m of fight.missiles) if (lock !== m) { const x = this.X(m.x), y = this.Y(m.y), r = 13 + 2 * sin(time * 12); g.strokeStyle = 'rgba(255,96,60,.9)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.stroke(); }
@@ -207,7 +210,7 @@ const SiteView = (() => {
       for (const t of this.texts) label(g, t.s, this.X(t.x), this.Y(t.y) - 30 * t.t - 26 * zoom, t.col, 11.5, min(1, 3 - 2 * t.t));
     }
     line(ship) {
-      const { fight } = this; if (this.hint[0] && this.time < this.hint[1]) return this.hint[0]; const goal = fight.phase === 'fight' && ship ? fight.next(ship) : null; if (!goal) return '';
+      const { fight } = this; if (this.hint[0] && this.time < this.hint[1]) return this.hint[0]; if (this.near(ship)) return SITE_THINGS[fight.thing.kind].line; const goal = fight.phase === 'fight' && ship ? fight.next(ship) : null; if (!goal) return '';
       if (fight.links.some(l => l.from === goal && l.to.guarded === 'shield')) return goal.kind === 'twin' ? `⚠ Shield holds: break both generators within ${SITE_FIGHT.pair} s` : '⚠ Shield holds: break the generator first';
       const was = fight.links.some(l => l.to === goal && l.does === 'shield') ? 'Shield is down: t' : 'T';
       return { launcher: was + 'ake out the launcher' + (was === 'T' ? ', shoot its missiles down' : ''), ion: was + 'ake out the ion cannon', mast: 'Break the mast and the turrets see half as far', flak: was + 'ake out the flak turret: come from the side', core: 'The core is open: finish it' }[goal.kind] || 'Break the ' + KIND[goal.kind].name.toLowerCase();

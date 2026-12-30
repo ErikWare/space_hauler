@@ -530,19 +530,21 @@ Object.assign(GAME, {
   _siteScanHud() {
     const s = this.state;
     if (!s || s.docked || s.dead) return null;
+    if (this._thingInReach("hatch")) return { mode: "ready", label: "⊕ HATCH" };
     const t = this._nearUnscannedSite();
     if (!t) return null;
     if (t.scanArmed) {
       const hold = t.scanHold || 3.2;
       return { mode: "scanning", frac: Math.min(1, (t.scanT || 0) / hold) };
     }
-    if (this.siteChestReady(t)) return { mode: "ready" };
+    if (this.siteChestReady(t)) return { mode: "ready", label: "⊕ CACHE" };
     return null;
   },
 
   trySiteScan() {
     const s = this.state;
     if (!s || s.docked || s.dead) return false;
+    const lid = this._thingInReach("hatch"); if (lid) { this.beginActiveScanPulse(true); this._doSiteThing(lid); return true; }   // game/site_log.js
     const best = this._nearUnscannedSite();
     if (!best) return false;
     if (best.scanArmed) {

@@ -129,7 +129,18 @@ const SITE_QUIET = {
 // The share of the sites that has guns, by danger 0 to 9: about a third of all. The number that a site draws against it comes from its region.
 const SITE_ARMED = [0, 0, 0.06, 0.15, 0.24, 0.35, 0.55, 0.75, 0.9, 0.9];
 
-const SITE_PAY = { find: 80 };   // credits, times the loot factor of the danger
+const SITE_PAY = { find: 80, thing: 150 };   // credits, times the loot factor of the danger
+
+// The one thing to do at a site without guns. reach: how near the ship must be; sign: over it; line: what to do; says: what comes of it. An array of two lists:
+// the first when it points to another site (%name), the second when there is none left to point to. rocks: how much ore a vein gives.
+const SITE_THINGS = {
+  hatch: { name: 'HATCH', reach: 420, sign: 'SCAN TO OPEN', line: 'There is a hatch in it: SCAN', says: ['The hatch opens. Somebody packed for a long trip.', 'The hatch opens. The air that comes out is still warm.', 'The hatch opens. All of it was left in good order.'] },
+  beacon: { name: 'BEACON', reach: 340, sign: 'TAP TO WAKE', line: 'The beacon is asleep: tap it',
+    says: [['The beacon wakes. Far off, %name answers.', 'The beacon turns once and points to %name.', 'The beacon calls one place, over and over: %name.'], ['The beacon wakes. Nothing answers.', 'The beacon wakes and calls. All it knew are found.']] },
+  recorder: { name: 'RECORDER', reach: 340, sign: 'TAP TO READ', line: 'A recorder still runs: tap it',
+    says: [['"We took what was left to %name. Do not follow us."', '"If you hear this, stay away from %name."', '"Course set for %name. Captain says one more stop."', '"It came from %name. We should have left it there."'], ['"...is anyone there? No. Well then. Good night."', '"Day ninety. The lamps went on by themselves again."']] },
+  vein: { name: 'VEIN', reach: 420, sign: 'TAP TO MINE', line: 'There is ore in the rock: tap the vein', rocks: 3, says: ['The vein breaks open. Tow the ore home.'] },
+};
 
 // Names: every pair of first and second is one, no site shares it (game/site_log.js). No list may have a multiple of 7 entries.
 const SITE_NAMES = {
@@ -158,4 +169,4 @@ const SITE_LORE = {
     quiet: ['The lamps beside it are lit fresh every day.', 'It is warm to the touch.', 'Something in it breathes, very slowly.', 'Radios go quiet near it.', 'It has turned a little since last year.', 'There is one more lamp than there was.', 'Nothing grows on it and nothing rots in it.', 'Sit still long enough and it looks back.', 'The bones are polished. Somebody does that.', 'It only opens for those who ask.'],
     armed: ['It does not like to be looked at.', 'Its eye is open, and it is armed.', 'What guards it has never slept.', 'It lets dust in, and nothing else.', 'Come in peace or not, it is the same to the guns.', 'The last ones who knocked are still out there.', 'It was built to keep something. It still does.', 'It counts to three before it fires.'] },
 };
-if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_SPAN, SITE_SHIPS, SITE_GROUNDS, SITE_ARMS, SITE_QUIET, SITE_ARMED, SITE_NAMES, SITE_LORE, SITE_PAY };
+if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_SPAN, SITE_SHIPS, SITE_GROUNDS, SITE_ARMS, SITE_QUIET, SITE_ARMED, SITE_NAMES, SITE_LORE, SITE_PAY, SITE_THINGS };
