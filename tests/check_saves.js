@@ -2,6 +2,7 @@
 // Every file in tests/saves/ was written by an older build (tests/saves/make.js plays them). Each is
 // put into the save slot, loaded by the shipped game.html, compared with what the OLD file says,
 // saved, loaded and compared again. Exit 1 names the save and the field.
+// First the world itself: saves keep fields, rocks and outposts by number, so a new game must lay out the same world as ever.
 "use strict";
 const fs = require("fs"), path = require("path");
 globalThis.__HARNESS_HEADLESS__ = true;
@@ -113,7 +114,53 @@ function checkSave(file) {
   return bad;
 }
 
+// The world of a new game: the stations in words, the rest as "how many, fingerprint". A line that differs means that players'
+// worlds move: an rnd() call more or less in world setup, or changed data. Paste the new line only if that is wanted.
+const WORLD = {
+  "station 0": "Homeport Mira | krag | krag_depths | -27477 | 49597 | store 17, b9033798b6 | bars ecb6f95f5c",
+  "station 1": "Vesper Station | vex | vex_crucible | 13177 | -6513 | store 19, dc922f180e | bars ee4022c2e0",
+  "station 2": "Cinder Station | vex | vex_ironwall | 16547 | 16498 | store 16, f14f3aaf68 | bars b9913a5aaa",
+  "station 3": "Arix Station | vex | vex_embergate | 58048 | -159 | store 16, 18d34909fd | bars b31fe13216",
+  "station 4": "Dusk Station | krag | krag_frontier | 2675 | 29919 | store 14, c42622029b | bars c73b15b8e0",
+  "station 5": "Sorn Station | krag | krag_wardens | -62117 | 26891 | store 22, 593df535f1 | bars 7fb3f928b8",
+  "station 6": "Halveth Station | nox | nox_voidrim | -28933 | -51101 | store 16, 6708d80fec | bars 5f0f362655",
+  "station 7": "Nox Prime Station | nox | nox_shadowbasin | -7640 | -72266 | store 17, 5ce05c108e | bars d72431eeb3",
+  "station 8": "Wrecker's Anchorage | krag | krag_ashfield | -21796 | 31128 | store 18, 89ba207139 | bars 081ebea3b2",
+  "station 9": "Shrine Terminus | nox | nox_palemarch | -54378 | -25357 | store 22, bf25858f75 | bars f734ede2c2",
+  "planets": "8, 8ffec6ddff",
+  "fields": "1819, 67a0f23677",
+  "rocks": "300, 9edcdad2d2",
+  "junk": "425, 889c90a977",
+  "regions": "1425, 28773c8f8f",
+  "outposts": "247, cc55e5522f",
+  "sites": "315, 0b47ea8eaf",
+  "obstacles": "170, adf346d897",
+  "enemy bases": "2, ae7a1b9d24",
+};
+function world() {
+  G.init();
+  const s = G.state, print = v => require("crypto").createHash("sha1").update(JSON.stringify(v, (k, x) => typeof x === "number" ? +x.toFixed(1) : x)).digest("hex").slice(0, 10);
+  const list = (rows, f) => rows.length + ", " + print(rows.map(f)), at = o => [o.id, o.x, o.y];
+  return {
+    ...Object.fromEntries(stations().map(st => ["station " + st.id, [st.name, st.faction, st._regionId, Math.round(st.pos.x), Math.round(st.pos.y),
+      "store " + list(st.stock, i => [i.base, i.tier, i.name, i.ilvl, i.value]), "bars " + print(st.barStock)].join(" | ")])),
+    planets: list(s.planets, p => [p.name, p.type, p.x, p.y, p.r, p.stationIdx, p.faction, p.moons.map(m => [m.name, m.x, m.y, m.landKey])]),
+    fields: list(s.fields, f => [...at(f), f.kind, f.oreType, f.cap, f.junkStock, f.regionId]),
+    rocks: list(s.rocks, r => [...at(r), r.type, r.zone]), junk: list(s.junk, j => [j.key, j.x, j.y, j.zone]),
+    regions: list(s.regions, r => [r.id, r.cx, r.cy, r.faction, r.politicalId, r.event && r.event.id]),
+    outposts: list(s.outposts, o => [...at(o), o.regionId, o.faction, o.owner, o.dangerLevel]),
+    sites: list(s.sites, t => [...at(t), t.type, t.regionId]), obstacles: list(s.obstacles, o => [...at(o), o.r]),
+    "enemy bases": list(s.enemyBases, b => [...at(b), b.faction]),
+  };
+}
+
 let failed = 0;
+{
+  const now = world(), bad = [...new Set([...Object.keys(WORLD), ...Object.keys(now)])].filter(k => WORLD[k] !== now[k]);
+  console.log((bad.length ? "FAIL   " : "GREEN  ") + "world of a new game");
+  for (const k of bad) console.log("       " + k + ": was " + WORLD[k] + ", is " + now[k]);
+  failed += bad.length;
+}
 for (const file of fs.readdirSync(path.join(__dirname, "saves")).filter(f => f.endsWith(".json")).sort()) {
   let bad;
   try { bad = checkSave(file); } catch (e) { bad = [file + ": " + e.stack.split("\n").slice(0, 3).join(" ")]; }

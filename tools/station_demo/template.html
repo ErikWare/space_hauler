@@ -38,6 +38,7 @@
   <div class="row four" id="kinds" role="group" aria-label="Station"></div>
 </div>
 <script>/*CONFIG*/</script>
+<script>/*TABLE*/</script>
 <script>/*THREE*/</script>
 <script>/*RIG*/</script>
 <script>/*SHIPS*/</script>
@@ -51,10 +52,10 @@ const ART = /*ART*/{};
   // picture widths of the ships in the game at zoom 1; ships the rig has but this list has not get a middling one
   const SHIP = { vulture: 80, krag_ironclad: 105.6, vex_saber: 124.8, nox_veil: 124.8, vex_fighter: 44.8, pirate_raider: 79.2 }, SHORT = { station_vex: 'Vex now', station_nox: 'Nox now', outpost_vex: 'Vex post', outpost_krag: 'Krag post', outpost_nox: 'Nox post', alien_station_a: 'Hive', alien_station_b: 'Watcher' };
   const ESCORT = { vex: ['vex_saber', 'vex_fighter', 'vulture'], krag: ['krag_ironclad', 'vulture', 'krag_ironclad'], nox: ['nox_veil', 'vulture', 'nox_veil'], alien: ['pirate_raider', 'vulture', 'vex_fighter'] };
-  // Name, faction and place of the ten stations: the game's own list. A model says which seat in it it fills (idx).
+  // Name, faction and place of the ten stations: the game's own table, by the model each row names.
   const WORLD = { cratered: 'cratered world', lava: 'lava world', tan_gas: 'tan gas giant', ice: 'ice world', life: 'living world', desert: 'desert world', purple_gas: 'purple gas giant', dark: 'dark world' }, SEATS = {};
-  for (const p of [...CONFIG.solarPlanets, ...CONFIG.deepSpaceStations]) SEATS[p.stationIdx] = { name: p.name, faction: p.faction, place: p.territory ? 'deep space, ' + p.territory : WORLD[p.type] + (p.rings ? ' with rings' : p.moons ? `, ${p.moons} moon${p.moons > 1 ? 's' : ''}` : '') };
-  const seat = k => SEATS[DEFS[k].idx], GROUPS = { krag: 'Krag', vex: 'Vex', nox: 'Nox', other: 'Others' }, groupOf = k => seat(k) ? seat(k).faction : 'other', TEN = Object.keys(GROUPS).flatMap(f => IDS.filter(k => seat(k) && groupOf(k) === f).sort((a, b) => DEFS[a].idx - DEFS[b].idx)), nameOf = k => seat(k) ? seat(k).name : DEFS[k].name;
+  for (const { id, name, faction, model, place } of STATION_TABLE) { const p = CONFIG.solarPlanets.find(p => p.name === place.planet); SEATS[model] = { id, faction, name: p ? p.name : name, place: !p ? 'deep space, ' + place.territory : WORLD[p.type] + (p.rings ? ' with rings' : p.moons ? `, ${p.moons} moon${p.moons > 1 ? 's' : ''}` : '') }; }
+  const seat = k => SEATS[k], GROUPS = { krag: 'Krag', vex: 'Vex', nox: 'Nox', other: 'Others' }, groupOf = k => seat(k) ? seat(k).faction : 'other', TEN = Object.keys(GROUPS).flatMap(f => IDS.filter(k => seat(k) && groupOf(k) === f).sort((a, b) => seat(a).id - seat(b).id)), nameOf = k => seat(k) ? seat(k).name : DEFS[k].name;
 
   let mode = 'old', id = null, angle = StationRig.VIEW, zoom = 0, time = 0, me = null, turnt = null, ten = [], group = 'krag', tap = null, fleet = [], stick = null, still = false, raid = false, cam = { x: 0, y: 0 }, drawMs = 0, gapMs = 16.7, seen = null;
   const spin = { a: 0.35, v: 0.25, pitch: 0 };

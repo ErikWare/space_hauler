@@ -51,8 +51,18 @@ Object.assign(GAME, {
     // ── solar system: generate planets and relocate ForgeWorld stations ──
     const savedSeed = _seed;
     const planets = this.makePlanets();
-    for (const p of planets) {
-      const st = stations[p.stationIdx];
+    // Every row of STATION_TABLE takes its place. The engine has made the first eight; the others join its live list in the
+    // same shape, BEFORE store/NPC/junk/region seeding, so every station consumer treats them alike.
+    for (const row of STATION_TABLE) {
+      const st = stations[row.id] || (stations[row.id] = { id: row.id, pos: { x: 0, y: 0 },
+        discovered: false, warpActive: false, reputation: 0, stock: [], npcMiners: [] });
+      st.name = row.name; st.faction = row.faction;
+      const p = planets.find(q => q.stationIdx === row.id);
+      if (!p) {
+        const a = row.place.angleDeg * Math.PI / 180;
+        st.pos.x = Math.cos(a) * row.place.dist; st.pos.y = Math.sin(a) * row.place.dist;
+        continue;
+      }
       // Outward-of-planet placement, EXCEPT when that would leave the region
       // grid (dist > WORLD_RADIUS − a sector margin — hit by Nox Prime once
       // planet radii grew): those flip to the sunward side so every station
@@ -63,19 +73,6 @@ Object.assign(GAME, {
         stAngle += Math.PI - 0.6;   // mirror to the inward side, same 0.3 skew
       st.pos.x = p.x + Math.cos(stAngle) * stDist;
       st.pos.y = p.y + Math.sin(stAngle) * stDist;
-      st.name = p.name + " Station";
-    }
-    stations[0].name = "Homeport Mira";
-    // Deep-space stations (CONFIG.deepSpaceStations): free-floating quest hubs
-    // for the two territories with no planet. Pushed into the live ForgeWorld
-    // array with the genStations object shape BEFORE store/NPC/junk/region
-    // seeding, so every station consumer treats them like the planet-bound 8.
-    for (const dsDef of CONFIG.deepSpaceStations) {
-      const dsA = dsDef.angleDeg * Math.PI / 180;
-      stations.push({ id: dsDef.stationIdx, name: dsDef.name,
-        pos: { x: Math.cos(dsA) * dsDef.dist, y: Math.sin(dsA) * dsDef.dist },
-        discovered: false, warpActive: false, reputation: 0, stock: [], npcMiners: [],
-        faction: dsDef.faction });
     }
     if (typeof stampStationTerritories === "function") stampStationTerritories();
     const homePos = { x: stations[0].pos.x, y: stations[0].pos.y };
@@ -2428,8 +2425,8 @@ Object.assign(GAME, {
       if (Math.min(g01, g12, g20) < 90 || Math.max(g01, g12, g20) > 150)
         throw new Error("capital angles should sit ~120° apart, got " + angs.map(a => a.toFixed(0)).join(","));
       for (const p of s.planets) {
-        const def = CONFIG.solarPlanets.find(d => d.name === p.name);
-        if (def && p.faction !== def.faction) throw new Error(p.name + " faction " + p.faction + " expected " + def.faction);
+        const row = STATION_TABLE[p.stationIdx];
+        if (row.place.planet !== p.name || p.faction !== row.faction) throw new Error(p.name + " does not match its station " + row.name);
       }
     }
 
@@ -2460,7 +2457,7 @@ Object.assign(GAME, {
     // control · border skirmishes · kill heat · patrols =====
     this.init(); s = this.state;
     if (!Array.isArray(s.politicsEvents)) throw new Error("politicsEvents not an array");
-    if (typeof REGIONS === "undefined" || REGIONS.length !== 10) throw new Error("REGIONS must have 10 entries");
+    if (typeof REGIONS === "undefined" || REGIONS.length !== STATION_TABLE.length) throw new Error("REGIONS must have one entry per station");
     const polCount = { vex: 0, krag: 0, nox: 0 };
     for (const pr of REGIONS) {
       if (!pr.id || !pr.name || !pr.lore) throw new Error("political region fields: " + pr.id);

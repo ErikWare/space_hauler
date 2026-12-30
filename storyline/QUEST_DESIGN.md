@@ -176,7 +176,7 @@ their hands and taking them back reads as cheating.
 
 **Beat 3 — the wake-up.** VN scene at an unfamiliar station — the neutral
 scrapyard, ideally one of the two deep-space stations
-(`CONFIG.deepSpaceStations`), so the location is visibly *not* faction space.
+(`STATION_TABLE`, no planet), so the location is visibly *not* faction space.
 
 **Beat 4 — the new contact: WREN.** A salvage broker. Charming, mercenary,
 completely unsentimental, and the first person in the game who wants nothing
@@ -434,7 +434,7 @@ that owns each.
 | Per-frame objective tick | `GAME.updateQuests(dt)`, called from `src/main.js:394` |
 | Quest save/restore whitelist | `GAME._serializeQuest(q)` — used in **both** directions by `save.js:62,201` |
 | Starter hull for the post-wipe restart | `CONFIG.hulls.vulture` (`baseTows: 3`) |
-| Neutral wake-up location | `CONFIG.deepSpaceStations` |
+| Neutral wake-up location | `STATION_TABLE`, no planet |
 
 ### Must be added
 

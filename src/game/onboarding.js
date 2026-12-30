@@ -1185,14 +1185,9 @@ Object.assign(GAME, {
   // tree and the discovered map with it, which the design calls out as reading
   // like cheating.
   // Where the player wakes up: a neutral scrapyard, deliberately not faction
-  // space (QUEST_DESIGN.md §4 beat 3). Falls back through the other deep-space
-  // station to the current home, so this can never strand the run nowhere.
+  // space (QUEST_DESIGN.md §4 beat 3): the first station without a planet.
   _mercenaryHomeStation() {
-    const stations = ForgeWorld.getStations();
-    const names = CONFIG.deepSpaceStations.map(d => d.name);
-    return stations.find(st => st.name === names[0])
-        || stations.find(st => names.includes(st.name))
-        || this.homeStationObj();
+    return ForgeWorld.getStations()[STATION_TABLE.find(row => !row.place.planet).id];
   },
 
   _mercenaryRestart() {

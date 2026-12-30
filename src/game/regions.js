@@ -11,48 +11,50 @@
 // LIVE danger (getDangerLevel) is distance-to-nearest-station.
 // REGIONS[].dangerLevel is a LORE / frontier index for home picks only.
 const REGIONS = [
-  { id: "vex_crucible", name: "The Crucible", faction: "vex", controller: "vex",
+  { id: "vex_crucible", name: "The Crucible",
     seedStationIdx: 1, dangerLevel: 8, neighbors: [],
     lore: "Where the Vex Dominion tempers its officers in live-fire trials under the star's naked glare. The wrecks of the unworthy still orbit the proving grounds as instruction.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "vex_ironwall", name: "Iron Wall", faction: "vex", controller: "vex",
+  { id: "vex_ironwall", name: "Iron Wall",
     seedStationIdx: 2, dangerLevel: 6, neighbors: [],
     lore: "A lattice of gun-fortresses older than the Dominion itself, welded hull to hull from the sun-lanes to the rim. Nothing has breached the Wall in living memory; the Vex intend to keep the count at zero.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "vex_embergate", name: "Ember Gate", faction: "vex", controller: "vex",
+  { id: "vex_embergate", name: "Ember Gate",
     seedStationIdx: 3, dangerLevel: 4, neighbors: [],
     lore: "The Dominion's eastern gate, scorched black by a century of border wars with the Krag. Every scar on its bulkheads is logged, numbered, and owed.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "krag_frontier", name: "The Frontier", faction: "krag", controller: "krag",
+  { id: "krag_frontier", name: "The Frontier",
     seedStationIdx: 4, dangerLevel: 3, neighbors: [],
     lore: "Boomtown rigs and claim-jumper fleets pressed hard against the Vex border. Everything here is bolted down twice — the Krag learned long ago that the Dominion takes what isn't.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "krag_depths", name: "Krag Depths", faction: "krag", controller: "krag",
+  { id: "krag_depths", name: "Krag Depths",
     seedStationIdx: 0, dangerLevel: 1,
     neighbors: [],
     lore: "Strip-mined moons and hollowed planetoids, worked by crews who haven't seen an open sky in generations. The Depths feed the Krag machine, and the machine is always hungry.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "krag_ashfield", name: "Ashfield", faction: "krag", controller: "krag",
+  { id: "krag_ashfield", name: "Ashfield",
     seedStationIdx: 8, dangerLevel: 2, neighbors: [],
     lore: "A graveyard of slag-tips and burnt-out refinery hulks from the first expansion, now picked over by third-generation wreckers. The Krag waste nothing — least of all their own ruins.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "krag_wardens", name: "Warden's Reach", faction: "krag", controller: "krag",
+  { id: "krag_wardens", name: "Warden's Reach",
     seedStationIdx: 5, dangerLevel: 4, neighbors: [],
     lore: "The watchtower line facing the Nox dark, crewed by Krag who volunteer once and never quite leave. They say the Wardens don't watch for the Nox — they watch for the moment the Nox stop pretending to be quiet.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "nox_voidrim", name: "The Void Rim", faction: "nox", controller: "nox",
+  { id: "nox_voidrim", name: "The Void Rim",
     seedStationIdx: 6, dangerLevel: 5, neighbors: [],
     lore: "Where the silence begins. Nox tithe-ships drift the Rim in patterns older than any charted war, and every Krag signal that crosses the line is answered — eventually, and on Nox terms.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "nox_shadowbasin", name: "Shadow Basin", faction: "nox", controller: "nox",
+  { id: "nox_shadowbasin", name: "Shadow Basin",
     seedStationIdx: 7, dangerLevel: 7, neighbors: [],
     lore: "A depression in the dark where even starlight arrives thin. The Nox keep their oldest vaults here, and no salvager who went in after them has ever filed a claim.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "nox_palemarch", name: "Pale March", faction: "nox", controller: "nox",
+  { id: "nox_palemarch", name: "Pale March",
     seedStationIdx: 9, dangerLevel: 9, neighbors: [],
     lore: "The long cold road to the Vex frontier, marked by shrine-beacons that transmit nothing and miss nothing. The Nox call it a pilgrimage route. The Vex across the seam call it a siege line that has never once moved.",
     lastContestT: -1e9, contestFrom: null },
 ];
+// A territory belongs to its station's faction until someone else controls it.
+for (const r of REGIONS) r.controller = r.faction = STATION_TABLE[r.seedStationIdx].faction;
 
 function polAngleDeg(x, y) {
   let a = Math.atan2(y, x) * 180 / Math.PI;
@@ -98,7 +100,6 @@ function stampStationTerritories() {
     r.sectorIds = [];
     const st = byId.get(r.seedStationIdx);
     if (!st) continue;
-    st.faction = r.faction;
     st._regionId = r.id;
     r.seedX = st.pos.x; r.seedY = st.pos.y;
   }

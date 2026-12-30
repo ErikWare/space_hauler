@@ -91,14 +91,15 @@ Object.assign(GAME, {
 
       // 1. 10 stations, and every territory resolves exactly one (10 distinct
       // stations over 10 territories ⇒ pigeonhole: one each).
-      check(stations.length === 10, "expected 10 stations (8 planet-bound + 2 deep-space), got " + stations.length);
+      check(stations.length === STATION_TABLE.length, "expected " + STATION_TABLE.length + " stations, got " + stations.length);
+      check(STATION_TABLE.every((row, i) => row.id === i && stations[i].id === i), "a station's id must be its place in the list");
       const claimed = new Set();
       for (const t of REGIONS) {
         const st = stationOfTerritory(t.name);
         check(!!st, "territory '" + t.name + "' has no station");
         if (st) { check(!claimed.has(st.id), "station id " + st.id + " claimed by two territories"); claimed.add(st.id); }
       }
-      check(claimed.size === 10, "each of the 10 territories must own a distinct station, got " + claimed.size);
+      check(claimed.size === STATION_TABLE.length, "each of the territories must own a distinct station, got " + claimed.size);
 
       // 2. regionsOfTerritory: non-empty, every id resolves to a cell whose
       // centre really sits in the wedge, no cell in two territories, and the
@@ -141,10 +142,10 @@ Object.assign(GAME, {
 
       // 4. the two deep-space stations are full dock hubs: fly-to docks them,
       // the dock menu opens, the store is stocked, the job board fills.
-      for (const dsDef of CONFIG.deepSpaceStations) {
-        const st = stationOfTerritory(dsDef.territory);
-        check(!!st && st.id === dsDef.stationIdx && st.name === dsDef.name,
-          dsDef.territory + " must resolve to " + dsDef.name + " (id " + dsDef.stationIdx + ")");
+      for (const row of STATION_TABLE.filter(r => !r.place.planet)) {
+        const st = stationOfTerritory(row.place.territory);
+        check(!!st && st.id === row.id && st.name === row.name,
+          row.place.territory + " must resolve to " + row.name + " (id " + row.id + ")");
         if (!st) continue;
         check(Array.isArray(st.stock) && Array.isArray(st.npcMiners) && typeof st.reputation === "number",
           st.name + " lacks the genStations station shape");
