@@ -9,4 +9,5 @@
 - **U-8** Ambient life (butterflies, embers, fireflies, footprints) was not in the approved plan. Judge the demo. Default: it goes in with WR-12b.
 - **U-9** Barn hearts grow with feeding but do nothing yet. Default: a full-heart animal sometimes gives a second product; goes in with the next barn change.
 - **U-10** In the iPhone simulator the 3D buildings draw nearly black (fault 6, worker-D1.md); a Mac draws them right. Open the building demo (U-3 link) on an iPhone: do they look normal? Default: assume a simulator fault.
-- **U-11** Judge the first six ship models in the SH-21 demo (https://claude.ai/artifact/CML92yW8JxgYpRhUcHwyj3), best on a real iPhone, which also answers U-10. Default: none; the other 30 ships (SH-22) wait for the answer, so a change of look is made once.
+- **U-11** Answered 2026-12-30: ship look and animations approved. Still open: a try on a real iPhone (https://claude.ai/artifact/CML92yW8JxgYpRhUcHwyj3), which also answers U-10. Default: assume it runs well.
+- **U-12** Judge the station and outpost models in the SH-27 demo (link follows when built). Default: same style as the approved ships, so they go into the game after SH-23.
