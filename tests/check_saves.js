@@ -55,7 +55,7 @@ function view(x, live, ids) {
     "running quests": (x.quests || []).map(job), "tracked quest": x.activeQuestId == null ? null : x.activeQuestId,
     "finished contracts": x.mercCompleted || [], "story seen": some((x.vn || {}).seen), "story flags": some((x.vn || {}).flags),
     "city hall jobs": x.questState || null, "July farms": x.planetProgress || {},
-    farms: each(x.overworld, farm), "ship's hold": some(x.planetCargo), "seed bag": some(x.seedBag),
+    farms: each(x.overworld, farm), "ship's hold": some(x.planetCargo), "land zoom": x.landZoom || (live ? "missing" : 1), "seed bag": some(x.seedBag),
     sites: Object.fromEntries((x.sites || []).filter(t => ids.sites.has(t.id)).map(t => [t.id, site(t, live, ids.sites.get(t.id))])),
     "field stock": live ? x.fields.map(f => Math.round(f.stock)) : x.fieldStock,
     "field salvage": live ? x.fields.map(f => Math.round(f.junkStock || 0)) : x.fieldJunk,
@@ -117,6 +117,7 @@ function checkSave(file) {
   for (const k of Object.keys(old)) if (!(k in kept)) fail("save again", k + ": no longer written to the save");
   load();
   compare("second load");
+  G.state.landZoom = 0.7; if (!G.applySaveData(JSON.parse(JSON.stringify(G.serializeGame()))) || G.state.landZoom !== 0.7) fail("a set land zoom", "is not kept");
   delete G._storeOverride;
   return bad;
 }
