@@ -1432,6 +1432,7 @@ const OVERWORLD = (() => {
   }
   function leaveInterior(world) {
     if (world.fadeDir > 0) return;
+    if (world.host) return world.host.leave();
     world.fade = 0; world.fadeDir = 1; world.fadeMsg = 'Back outside';
     world.afterFade = () => {
       const par = world.parent, p = par.player, b = world.room && world.room.b; switchWorld(par); settleFolk(par); par.fade = 1; par.fadeDir = -1;
@@ -1459,19 +1460,25 @@ const OVERWORLD = (() => {
   function settleFolk(world) { for (const n of world.npcs) { const at = whereIs(n.def.slot, world.sv.time); if (at) goIn(world, n, at); else n.in = null; } }
   const SEATS = { 5: [1, 5], 8: [8, 5] };   // floor tiles in the cantina
   const DOES = { rest: 'sleep', cook: 'cook', store: 'open', rings: 'look', read: 'read', plan: 'plans', smelt: 'tools', forge: 'tools' }, SELLS = { shop: 'trade', board: 'orders', forge: 'tools', cantina: 'eat' };
+  const RX = 1, RY = 3;   // the tile of a room's map where its floor begins
   function buildRoom(parent, b) {
-    const id = roomId(parent, b), plan = RoomRig.plan(id), X = 1, Y = 3, x = X * T, y = Y * T, E = [], byId = Object.create(parent.byId), key = parent.key; MW = plan.w + 2; MH = plan.h + Y + 2;
-    const ground = new Uint8Array(MW * MH).fill(G.WALL), put = e => { E.push(e); byId[e.id] = e; }; for (let ty = 0; ty <= plan.h; ty++) for (let tx = 0; tx < plan.w; tx++) if (!plan.solid(tx, ty)) ground[idx(tx + X, ty + Y)] = G.PATH;
-    const player = heroAt(x + (plan.start.x + 0.5) * T, y + (plan.start.y + 0.75) * T); E.push(player);
-    const npcs = parent.npcs.filter(n => n.in === b.id).map(n => Object.assign({}, n, { in: null, fig: null, talkT: 0 }));
+    const id = roomId(parent, b), plan = RoomRig.plan(id), x = RX * T, y = RY * T, key = parent.key, npcs = parent.npcs.filter(n => n.in === b.id).map(n => Object.assign({}, n, { in: null, fig: null, talkT: 0 }));
     if (b.id === 'cantina') { const look = CharRig.LOOKS[key === 'mira' ? 'dusk_keeper' : 'mira_cook']; npcs.push({ id: 'cook', kind: 'npc', def: { id: 'cook', name: 'The cook', slot: -1 }, look, key: '', name: 'The cook', h: HERO_H * (look.h || 1), keeper: true }); }
     for (const n of npcs) {
-      const at = SEATS[n.def.slot]; if (!at) n.keeper = true; Object.assign(n, { path: null, wait: 0, face: at ? Math.PI / 2 + (at[0] < 4 ? -0.7 : 0.7) : Math.PI / 2 }, at ? { x: x + (at[0] + 0.5) * T, y: y + (at[1] + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }); n.heading = n.face; put(n);
+      const at = SEATS[n.def.slot]; if (!at) n.keeper = true; Object.assign(n, { path: null, wait: 0, face: at ? Math.PI / 2 + (at[0] < 4 ? -0.7 : 0.7) : Math.PI / 2 }, at ? { x: x + (at[0] + 0.5) * T, y: y + (at[1] + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }); n.heading = n.face;
     }
-    RoomRig.ROOMS[id].things.forEach(([what, tx, ty], i) => {
+    return furnish(parent, b, plan, npcs, (act, who) => ({ does: who || (b.id === 'cantina' && act === 'cook') || (b.id === 'guild' && act === 'store') ? SELLS[b.use] : DOES[act] }));
+  }
+  // The world inside a room of RoomRig: the hero at its start, its people, what can be used and the way out.
+  // about(act, who) adds what the room itself has to say about a thing; who: whoever stands behind it.
+  function furnish(parent, b, plan, npcs, about) {
+    const X = RX, Y = RY, x = X * T, y = Y * T, E = [], byId = Object.create(parent.byId); MW = plan.w + 2; MH = plan.h + Y + 2;
+    const ground = new Uint8Array(MW * MH).fill(G.WALL), put = e => { E.push(e); byId[e.id] = e; }; for (let ty = 0; ty <= plan.h; ty++) for (let tx = 0; tx < plan.w; tx++) if (!plan.solid(tx, ty)) ground[idx(tx + X, ty + Y)] = G.PATH;
+    const player = heroAt(x + (plan.start.x + 0.5) * T, y + (plan.start.y + 0.75) * T); E.push(player); npcs.forEach(put);
+    RoomRig.ROOMS[plan.id].things.forEach(([what, tx, ty], i) => {
       const P = RoomRig.PIECES[what], [tw, th] = P.size, uses = plan.uses.filter(u => u.thing === i && u.act !== 'sit'); if (!uses.length) return;
-      const act = uses[0].act, who = act === 'talk' && npcs.find(n => n.keeper), sells = who || (b.id === 'cantina' && act === 'cook') || (b.id === 'guild' && act === 'store');
-      put({ id: 'thing_' + i, kind: 'thing', i, act, counter: !!who, name: who ? who.name : P.name, does: sells ? SELLS[b.use] : DOES[act], x: x + (tx + tw / 2) * T, y: y + (ty + th) * T, w: tw * T, h: th * T + (who ? 90 : 56), seats: uses.map(u => [u.x + X, u.y + Y]) });
+      const act = uses[0].act, who = act === 'talk' && npcs.find(n => n.keeper);
+      put({ id: 'thing_' + i, kind: 'thing', i, act, counter: !!who, name: who ? who.name : P.name, ...about(act, who), x: x + (tx + tw / 2) * T, y: y + (ty + th) * T, w: tw * T, h: th * T + (who ? 90 : 56), seats: uses.map(u => [u.x + X, u.y + Y]) });
     });
     put({ id: 'exit', kind: 'door', exit: true, name: 'Way out', x: x + (plan.door.x + 0.5) * T, y: y + (plan.h + 0.9) * T, tx: plan.door.x + X, ty: plan.h + Y, w: 70, h: 44 });
     return inside(parent, b, INTERIORS.room, { ground, reserved: new Uint8Array(MW * MH), farmable: new Uint8Array(MW * MH), E, player, npcs, byId, grove: [X, Y], rooms: [], icons: parent.icons, fill: '#17131a', room: { b, plan, x, y, pics: {} } });
@@ -1480,24 +1487,61 @@ const OVERWORLD = (() => {
   const frontOf = e => { const q = e.kind === 'thing' && w.room.pics.r && w.room.pics.r.things[e.i]; return q ? w.room.y + q.y : e.y; };
   // The room's pictures, a few ms at a time: from the moment the door is tapped, and on behind the dark screen.
   function roomPics(top, s, b) {
-    const id = roomId(top, b), pics = { r: null }; let left = 600; RoomRig.found = Object.keys(RINGS).filter(k => hasRing(k, s));
-    pics.job = q => { if (RoomRig.prepareStep(id, top.key, q, 8)) { if (left--) w.models.push(pics.job); } else pics.r = RoomRig.room(id, top.key, q); };
+    RoomRig.found = Object.keys(RINGS).filter(k => hasRing(k, s)); return picsOf(roomId(top, b), top.key);
+  }
+  function picsOf(id, key) {
+    const pics = { r: null }; let left = 600;
+    pics.job = q => { if (RoomRig.prepareStep(id, key, q, 8)) { if (left--) w.models.push(pics.job); } else pics.r = RoomRig.room(id, key, q); };
     return pics;
   }
   // The room stands in the middle of the screen, and moves up from under an open panel as far as the clock.
   function roomCam() {
+    if (w.host) return hostCam();
     const q = w.room, z = cam.z, high = (q.plan.h * T + 116) * z, free = (CONFIG.H - high) / 2 - 20, at = w.dlg && ui && ui.panel ? clamp(ui.panel.y - high - 8, Math.min(60, free), free) : free;
     return q.y - 104 + (CONFIG.H / 2 - at) / z;
   }
   function drawPlainRoom(g) {   // the pictures are late, or the context was lost
-    const { x, y, plan } = w.room; g.fillStyle = '#5d4636'; g.fillRect(x, y - 100, plan.w * T, 100); g.fillStyle = '#8a6a4c'; g.fillRect(x, y, plan.w * T, (plan.h) * T); g.fillStyle = '#6b4c33';
+    const { x, y, plan } = w.room, [wall, floor, thing] = w.host ? ['#5b4c49', '#655b61', '#4c4144'] : ['#5d4636', '#8a6a4c', '#6b4c33']; g.fillStyle = wall; g.fillRect(x, y - plan.wall, plan.w * T, plan.wall); g.fillStyle = floor; g.fillRect(x, y, plan.w * T, plan.h * T); g.fillStyle = thing;
     for (let ty = 0; ty < plan.h; ty++) for (let tx = 0; tx < plan.w; tx++) if (plan.solid(tx, ty)) g.fillRect(x + tx * T, y + ty * T, T, T);
+  }
+
+  // ── a room on no planet ──
+  // visit(s, host) puts the hero in a room of RoomRig with nothing around it: the same floor, people, walking, taps and
+  // dialogs, but no clock, nothing saved and no surface to go back to. What a thing or a person means is the host's own
+  // affair, and asked of it:
+  //   room, style, title    RoomRig's room and materials, and the name over it
+  //   folk                  [{ id, name, sub, look, portrait: an image, at: [x, y] in floor tiles, turn: radians, keeper }]
+  //   places[act]           { name, sub } for what the pieces call act, and for 'exit'
+  //   use(act), talk(npc), leave()    what the hero does; leave() must not call quit() at once
+  //   mark(npc)             '!', '✓' or null, over a head
+  //   view(g, w, h, t)      what is seen through a viewport of the room, px
+  //   button                [text, run], under the room
+  // ready(host, ms) works ahead for up to ms, until it returns true: then visit() opens at once. quit() ends the visit.
+  function visit(s, host) {
+    dropCast(); const plan = RoomRig.plan(host.room), b = { id: 'host', name: host.title }, x = RX * T, y = RY * T, sv = ensureSave({}, 'mira'); sv.time = 12;   // the farm of nobody, at noon
+    const top = { key: 'mira', def: WORLD_DEFS.mira, sv, state: s, E: [], byId: {} };
+    const npcs = host.folk.map(f => { const look = CharRig.LOOKS[f.look], at = f.keeper ? plan.stand : { x: (f.at[0] + 0.5) * T, y: (f.at[1] + 0.8) * T }; return { ...f, kind: 'npc', def: f, look, key: '', h: HERO_H * (look.h || 1), x: x + at.x, y: y + at.y, face: f.turn, heading: f.turn, path: null, wait: 0, talkT: 0 }; });
+    const next = furnish(top, b, plan, npcs, (act, who) => who ? { sub: who.sub } : host.places[act]); Object.assign(next.byId.exit, host.places.exit);
+    for (const f of host.folk) if (f.at) next.ground[idx(f.at[0] + RX, f.at[1] + RY)] = G.WALL;   // nobody walks through them
+    next.host = host; rebuildSolid(next); w = next; w.room.pics = picsOf(host.room, host.style); w.models = [w.room.pics.job]; w.sculpt = true;
+    chunks = null; parts = []; floats = []; hitFx = {}; tapMark = ptr = ui = null; tool = 'hand'; cam.shake = 0; fitRoom(); cam.z = zoomTgt; cam.x = x + plan.w * T / 2; cam.y = roomCam();
+    if (typeof input !== 'undefined') { input.ax = input.ay = 0; input.dock = false; } wireListeners(); return w;
+  }
+  const ready = (host, ms) => rigged() && !RoomRig.prepareStep(host.room, host.style, picScale(), ms) && !CharRig.prepareStep([CharRig.LOOKS.hero, ...host.folk.map(f => CharRig.LOOKS[f.look])], ms);
+  function quit() { if (!w || !w.host) return; dropCast(); w = chunks = ptr = ui = null; parts = []; floats = []; }
+  // The whole room on the screen if it can be read that way; else the view follows the hero (hostCam).
+  const HEAD = 48, FOOT = 64, SIGN = 34;   // what the names above and the button below take, px; the way out's sign below the floor, units
+  function fitRoom() { const p = w.room.plan; w.fit = CONFIG.W + 'x' + CONFIG.H; zoomTgt = clamp(Math.min(CONFIG.W / (p.w * T + 28), (CONFIG.H - HEAD - FOOT) / (p.h * T + p.wall + 10 + SIGN)), 0.7, 1.5); }
+  function hostCam() {
+    const { plan, y } = w.room, z = cam.z, H2 = CONFIG.H / 2, hi = y - plan.wall - 10 + (H2 - HEAD) / z, lo = y + plan.h * T + SIGN - (H2 - FOOT) / z, d = w.dlg, at = hi < lo ? clamp(w.player.y - 20, hi, lo) : (hi + lo) / 2;
+    return d && ui && ui.panel ? Math.max(at, (d.npc || w.player).y + 34 - (ui.panel.y - H2) / z) : at;   // an open panel never covers who is talking
   }
 
   // ── what is done in there ──
   // A person's business with the hero: '!' something to tell, '✓' a job to hand in.
   const inHand = (world, q) => Object.keys(q.need).every(k => (world.sv.inv[k] | 0) >= q.need[k]);
   function business(world, def) {
+    if (world.host) return world.host.mark(def);
     const sv = world.sv, q = def.quest && world.def.quests[def.quest], st = q ? sv.quests[def.quest] | 0 : -1;
     return untold(world, def) || (st === 0 && questOpen(world, def.quest)) ? '!' : st === 1 && inHand(world, q) ? '✓' : def.gift && !sv.flags['gift_' + def.id] ? '!' : null;
   }
@@ -1509,6 +1553,7 @@ const OVERWORLD = (() => {
   }
   const talkKey = (world, slot) => { const n = world.npcs.find(n => n.def.slot === slot); return n && (world.room || !RoomRig.available()) ? [['talk', 'Talk to ' + n.name.split(' ').pop(), '#cfd6e0']] : []; };
   function useThing(world, s, e) {
+    if (world.host) return e.counter ? openTalk(world, s, world.npcs.find(n => n.keeper)) : world.host.use(e.act);
     const b = world.room.b, act = e.act, home = { rest: openBed, cook: openCraft, store: openChest };
     if (b.id !== 'farmhouse') { if (act === 'plan') openHall(world, s, world.sv.flags.mayor ? 'projects' : 'standing'); else if (act === 'read') openHall(world, s, 'jobs'); else serve(world, s, b); }
     else if (home[act]) home[act](world, s); else { world.journal = { tab: 3 }; sfx('ow_ui'); }
@@ -1978,6 +2023,7 @@ const OVERWORLD = (() => {
   function openDialog(world, d) { if (d.npc) world.player.talk = 1.9; world.player.carry = null; d.shown = 0; world.dlg = d; world.player.path = null; world.player.act = null; world.player.work = null; world.player.queue = null; sfx('ow_talk'); }
   const untold = (world, def) => def.slot === 0 && !!ruleOf(world) && !world.sv.flags.rule_told;   // the farmer explains the world's rule, once
   function openTalk(world, s, npc) {
+    if (world.host) { npc.talkT = 3; return world.host.talk(npc); }
     const def = npc.def, sv = world.sv, q = def.quest && world.def.quests[def.quest], st = def.quest ? (sv.quests[def.quest] | 0) : 2;
     npc.talkT = 3; npc.path = null;
     const lines = (arr, then) => openDialog(world, { name: def.name, npc, lines: arr, li: 0, text: arr[0], then });
@@ -2424,8 +2470,8 @@ const OVERWORLD = (() => {
       return;
     }
     const p = w.player, far = (n) => Math.hypot(n.x - p.x, n.y - p.y), black = w.fadeDir < 0 && w.fade >= 1;
-    const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), 'hoe', 'chop', 'mine', 'water', 'pick', 'carry'];
-    if (!CharRig.prepareStep(list, black ? 8 : 3)) w.sculpt = false;
+    const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), ...(w.host ? [] : ['hoe', 'chop', 'mine', 'water', 'pick', 'carry'])];
+    if (!CharRig.prepareStep(list, black || w.host ? 8 : 3)) w.sculpt = false;
   }
   // Buildings with a `model` are pictures from bldg_rig.js, anchored on the front edge of the door tile; the
   // sprite is the fallback. Their lit windows go on a layer of their own, painted in the same order as the
@@ -2474,7 +2520,7 @@ const OVERWORLD = (() => {
   }
 
   function drawNPC(g, e) {
-    if (!drawFigure(g, e)) drawSprite(g, e, e.x, e.y, e.h + (e.walking ? Math.abs(Math.sin(e.anim * 9)) * 3 : Math.sin(w.dayT * 2 + e.x) * 0.8), Math.cos(e.heading) < -0.05);
+    if (!drawFigure(g, e) && e.key) drawSprite(g, e, e.x, e.y, e.h + (e.walking ? Math.abs(Math.sin(e.anim * 9)) * 3 : Math.sin(w.dayT * 2 + e.x) * 0.8), Math.cos(e.heading) < -0.05);
     // bubbles: quest available (!) / ready to turn in (✓) / passing thought
     const glyph = business(w, e.def) || (e.mood > 0 ? e.def.kid ? '♪' : '…' : null);
     if (glyph) bubble(g, e.x, e.y - e.h - 16, glyph, HUE[glyph] || '#e8e2c8');
@@ -2542,7 +2588,8 @@ const OVERWORLD = (() => {
       g.drawImage(c.cv, x - 1, y - 1);   // 1:1 blit; the baked bleed covers the seam
     }
     if (((chunks.frame = (chunks.frame | 0) + 1) & 63) === 0) trimChunks(w.dayT);
-    const room = w.room, lit = room && room.pics.r, dusk = nightAlpha(sv.time) / 0.62; if (lit) lit.draw(g, room.x, room.y, dusk); else if (room) drawPlainRoom(g);
+    const room = w.room, lit = room && room.pics.r, dusk = nightAlpha(sv.time) / 0.62; if (lit) for (const v of lit.views) { g.save(); g.beginPath(); g.rect(room.x + v.x, room.y + v.y, v.w, v.h); g.clip(); g.translate(room.x + v.x, room.y + v.y); w.host.view(g, v.w, v.h, w.dayT); g.restore(); }
+    if (lit) lit.draw(g, room.x, room.y, dusk); else if (room) drawPlainRoom(g);
     // wet soil + water shimmer + farm plot outline
     const tx0 = Math.max(0, Math.floor(vx0 / T)), ty0 = Math.max(0, Math.floor(vy0 / T)), tx1 = Math.min(MW - 1, Math.ceil(vx1 / T)), ty1 = Math.min(MH - 1, Math.ceil(vy1 / T));
     const now = w.dayT, R = w.interior ? null : ruleOf(w); w.messy = 0;
@@ -2616,8 +2663,8 @@ const OVERWORLD = (() => {
     g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.fillStyle = 'rgba(255,230,150,0.95)';
     for (const [label, X, mid, y] of prices) { const half = g.measureText(label).width / 2 + 6, x = y - 14 < (MM.y + MM.s - w.view[1]) / z ? Math.min(mid, Math.max(X + half, (MM.x() - w.view[0]) / z - half)) : mid; g.strokeText(label, x, y); g.fillText(label, x, y); }
     // nameplate for the nearest interactable
-    const ne = w.near;
-    if (ne) {
+    const ne = w.near; if (w.host) drawSigns(g);
+    else if (ne) {
       const b = spriteBox(ne); const label = plateText(w, ne);
       g.font = 'bold 11px sans-serif'; const tw = g.measureText(label).width + 16;
       const top = doorstep ? ne.y - 22 : b.y0 - 22; g.fillStyle = 'rgba(20,24,30,0.78)'; g.beginPath(); g.roundRect(ne.x - tw / 2, top, tw, 18, 9); g.fill();
@@ -2687,7 +2734,18 @@ const OVERWORLD = (() => {
     g.moveTo(x, y - 8); g.quadraticCurveTo(x + 6, y - 1, x + 5, y + 2.5); g.arc(x, y + 2.5, 5, 0, Math.PI); g.quadraticCurveTo(x - 6, y - 1, x, y - 8); g.closePath();
     g.fillStyle = state === 'wet' ? '#58b4ff' : 'rgba(30,18,8,0.55)'; g.fill(); g.strokeStyle = state === 'dry' ? '#ffe9c4' : '#dff1ff'; g.lineWidth = 1.5; g.stroke(); if (state === 'half') { g.fillStyle = '#58b4ff'; g.beginPath(); g.arc(x, y + 2.5, 4.4, 0, Math.PI); g.fill(); }
   }
+  // In a visited room everything carries its name: things on their front, people under their feet.
+  function drawSigns(g) {
+    g.textAlign = 'center'; g.lineJoin = 'round';
+    for (const e of w.E) if (e.kind === 'thing' || e.kind === 'door' || (e.kind === 'npc' && !e.keeper)) {
+      const on = e === w.near, y = e.kind === 'npc' ? e.y + 13 : e.exit ? e.y - 18 : frontOf(e) + 1; g.font = 'bold 12px sans-serif';
+      if (e.kind !== 'npc') { const wd = g.measureText(e.name).width + 16; g.fillStyle = on ? 'rgba(255,217,138,0.95)' : 'rgba(16,20,28,0.82)'; g.beginPath(); g.roundRect(e.x - wd / 2, y - 13, wd, 18, 6); g.fill(); g.fillStyle = on ? '#1a1f28' : '#ffd98a'; g.fillText(e.name, e.x, y); }
+      else { g.lineWidth = 3; g.strokeStyle = 'rgba(10,12,18,0.85)'; g.strokeText(e.name, e.x, y); g.fillStyle = on ? '#ffd98a' : '#fff'; g.fillText(e.name, e.x, y); }
+      if (e.sub) { g.font = '11px sans-serif'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,12,18,0.85)'; g.strokeText(e.sub, e.x, y + 16); g.fillStyle = '#e8e2d4'; g.fillText(e.sub, e.x, y + 16); }
+    }
+  }
   function plateText(world, e) {
+    if (world.host) return e.name + (e.kind === 'npc' || e.counter ? ' · talk' : e.exit ? ' · go aboard' : ' · open');
     if (e.kind === 'npc') { const l = friendLvl(world.sv, e.id); return e.name + (l ? ' ' + '♥'.repeat(l) : '') + ' · talk'; }
     if (e.kind === 'node') { const left = world.sv.hits && world.sv.hits[e.id]; return e.name + ' · ' + NODES[e.node].verb + (left ? ' (' + left + ')' : ''); }
     if (e.kind === 'site') { const left = world.sv.hits && world.sv.hits[e.id]; return e.name + ' · salvage' + (left ? ' (' + left + ')' : ''); }
@@ -2907,7 +2965,19 @@ const OVERWORLD = (() => {
     }
     ui.rects.push({ x: bx, y: by, w: bw, h: bh, id: 'bigpanel' }, { x: 0, y: 0, w: W, h: H, id: 'bigclose' });
   }
+  function drawHint(g, hint, idle) {
+    if (w.dlg || !(hint || w.dayT < 60)) return; const W = CONFIG.W, y = CONFIG.H - 10;
+    g.fillStyle = 'rgba(240,234,219,' + (hint ? 0.9 : Math.max(0, Math.min(0.85, (60 - w.dayT) / 8))) + ')'; g.font = '12px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,14,20,' + (hint ? 0.6 : 0) + ')'; const line = hint || idle; g.strokeText(line, W / 2, y); g.fillText(line, W / 2, y);
+  }
+  function drawStick(g) { if (steering()) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.beginPath(); g.arc(ptr.x, ptr.y, 34, 0, Math.PI * 2); g.stroke(); g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(ptr.x + ptr.dx * 30, ptr.y + ptr.dy * 30, 14, 0, Math.PI * 2); g.fill(); } }
+  function drawHostHUD(g, s) {
+    const W = CONFIG.W, H = CONFIG.H, purse = '◈ ' + (s.credits | 0), bw = Math.min(W - 24, 220); ui = { rects: [] };
+    g.font = 'bold 13px sans-serif'; const pw = Math.ceil(g.measureText(purse).width) + 24; pill(g, 12, 12, Math.ceil(g.measureText(w.host.title).width) + 24, 28, w.host.title, null, 'left'); pill(g, W - 12 - pw, 12, pw, 28, purse, '#ffd24a');
+    const r = { x: W / 2 - bw / 2, y: H - 66, w: bw, h: 44, id: 'host' }; g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(r.x, r.y + 4, r.w, r.h - 8, 10); g.fill(); button(g, r, w.host.button[0], '#ffd98a');
+    drawHint(g, w.hint, 'Tap to walk · tap things to use them · drag to steer'); drawStick(g); if (w.dlg) drawDialog(g, s);
+  }
   function drawHUD(g, s) {
+    if (w.host) return drawHostHUD(g, s);
     const W = CONFIG.W, H = CONFIG.H, sv = w.sv;
     ui = { rects: [] };
     const hr = Math.floor(sv.time), mn = Math.floor((sv.time - hr) * 60);
@@ -2965,11 +3035,10 @@ const OVERWORLD = (() => {
     if (low) { g.font = 'bold 13px sans-serif'; const tw = g.measureText(low).width + 24; pill(g, W / 2 - tw / 2, by - 34, tw, 26, low, '#ffb45e'); }
     // hint (the generic one fades out after the first minute on the surface)
     const how = w.vault ? vaultHint() : w.interior ? null : { hoe: 'Tap grass inside a fence to dig · drag from a bed to dig a row', seeds: 'Tap an empty bed, or drag from one to plant a row', can: 'Tap a dry bed, or drag from one to water a row', hand: w.messy ? ruleOf(w).clear : null }[tool];
-    const hint = (w.tip && w.tip.text) || w.hint || how; if (!w.dlg && (hint || w.dayT < 60)) { g.fillStyle = 'rgba(240,234,219,' + (hint ? 0.9 : Math.max(0, Math.min(0.85, (60 - w.dayT) / 8))) + ')'; g.font = '12px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,14,20,' + (hint ? 0.6 : 0) + ')'; const line = hint || 'Tap to walk · tap things to use them · drag to steer'; g.strokeText(line, W / 2, H - 10); g.fillText(line, W / 2, H - 10); }
+    drawHint(g, (w.tip && w.tip.text) || w.hint || how, 'Tap to walk · tap things to use them · drag to steer');
     // morning card
     if (w.card) { const a = Math.min(1, w.card.t * 1.5, (3.2 - w.card.t) * 2); g.globalAlpha = Math.max(0, a); g.font = '13px sans-serif'; const sub = wrapText(g, w.card.sub, W - 32); g.fillStyle = 'rgba(14,18,26,0.55)'; const cy = H * (w.card.at || 0.3); g.fillRect(0, cy, W, 60 + sub.length * 18); g.fillStyle = '#ffd98a'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText(w.card.text, W / 2, cy + 34); g.fillStyle = '#f0eadb'; g.font = '13px sans-serif'; sub.forEach((l, i) => g.fillText(l, W / 2, cy + 58 + i * 18)); g.globalAlpha = 1; }
-    // joystick nub
-    if (steering()) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.beginPath(); g.arc(ptr.x, ptr.y, 34, 0, Math.PI * 2); g.stroke(); g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(ptr.x + ptr.dx * 30, ptr.y + ptr.dy * 30, 14, 0, Math.PI * 2); g.fill(); }
+    drawStick(g);
     // toasts (planet draws its own; ForgeHUD is space-only)
     if (typeof toasts !== 'undefined') {
       let ty = MM.y + MM.s + 8;   // below the minimap, so a message can use the full width
@@ -3079,7 +3148,7 @@ const OVERWORLD = (() => {
   }
   function drawDialog(g, s) {
     const W = CONFIG.W, H = CONFIG.H, d = w.dlg;
-    const bx = 12, bw = W - 24, cx = d.npc ? bx + 70 : bx + 16, maxW = bw - (cx - bx) - 16;
+    const face = d.npc && (d.npc.portrait || art(d.npc.key)), im = face && face.naturalWidth ? face : null, bx = 12, bw = W - 24, cx = im ? bx + 70 : bx + 16, maxW = bw - (cx - bx) - 16;
     g.font = '13px sans-serif';
     if (d.shop) { drawList(g, d); return; }
     if (d.ring) { const F = full(); g.fillStyle = 'rgba(8,8,13,0.66)'; g.fillRect(F.x, F.y, F.w, F.h); }
@@ -3089,7 +3158,7 @@ const OVERWORLD = (() => {
     ui.rects.push({ x: 0, y: 0, w: W, h: H, id: 'dlg' }); ui.panel = { x: bx, y: byy, w: bw, h: bh };
     g.fillStyle = 'rgba(14,18,26,0.92)'; g.beginPath(); g.roundRect(bx, byy, bw, bh, 14); g.fill();
     g.strokeStyle = 'rgba(255,220,150,0.35)'; g.lineWidth = 1.5; g.stroke();
-    if (d.npc) { const im = art(d.npc.key); if (im) { g.save(); g.beginPath(); g.arc(bx + 36, byy + 34, 24, 0, Math.PI * 2); g.clip(); g.drawImage(im, bx + 36 - 24, byy + 8, 48, 48 * im.naturalHeight / im.naturalWidth); g.restore(); } }
+    if (im) { const k = 48 / Math.min(im.naturalWidth, im.naturalHeight), iw = im.naturalWidth * k; g.save(); g.beginPath(); g.arc(bx + 36, byy + 34, 24, 0, Math.PI * 2); g.clip(); g.drawImage(im, bx + 36 - iw / 2, byy + 8, iw, im.naturalHeight * k); g.restore(); }
     g.fillStyle = '#ffd98a'; g.font = 'bold 14px sans-serif'; g.textAlign = 'left'; g.fillText(d.name, cx, byy + 26);
     const text = (d.text || '').slice(0, Math.ceil(d.shown || 0));
     g.fillStyle = '#f0eadb'; g.font = '13px sans-serif';
@@ -3118,6 +3187,7 @@ const OVERWORLD = (() => {
         if (r.id === 'bigclose') { w.bigMap = false; return true; }
         if (r.id === 'jtab') { w.journal.tab = r.i; sfx('ow_ui'); return true; }
         if (r.id === 'jclose') { w.journal = null; return true; }
+        if (r.id === 'host') { sfx('ow_ui'); w.host.button[1](); return true; }
         if (r.id === 'house') { openHouse(w, s); return true; }
         if (r.id === 'shop') { shopTap(w, s, r.row, r.mode); return true; }
         if (r.id === 'tab') { if (w.dlg.tab !== r.tab) { w.dlg.open(r.tab); w.dlg.shown = 999; } return true; }
@@ -3188,8 +3258,8 @@ const OVERWORLD = (() => {
     if (rigged() && CharRig.revived() !== revived) { revived = CharRig.revived(); repaint(); }
     // fades
     if (w.sculpt && rigged()) sculptCast(); else w.sculpt = false;
-    if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < HOLD_FADE) { /* still black */ }
-    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * 1.6, 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) w.fadeDir = 0; }
+    if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < (w.host ? 0.15 : HOLD_FADE)) { /* still black */ }
+    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * (w.host ? 6 : 1.6), 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) w.fadeDir = 0; }
     // inputs
     if (ptr && !_testing && typeof GAME !== 'undefined' && GAME.uiPointerHeld && !GAME.uiPointerHeld()) ptr = null;   // the up never reached us (the self-test's finger is not a real one)
     if (ptr && ptr.list != null) {
@@ -3205,9 +3275,10 @@ const OVERWORLD = (() => {
       if (input.zoomEdge) { zoomTgt = clamp(zoomTgt * (input.zoomEdge > 0 ? 1.15 : 1 / 1.15), 0.75, 1.6); input.zoomEdge = 0; }
       input.mapToggle = false; input.landEdge = false;
     }
+    if (w.host && w.fit !== CONFIG.W + 'x' + CONFIG.H) fitRoom();
     cam.z += (zoomTgt - cam.z) * Math.min(1, dt * 8); if (Math.abs(zoomTgt - cam.z) < 0.002) cam.z = zoomTgt;
     // time
-    if (!w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { const t0 = sv.time, R = ruleOf(w); sv.time += dt / HOUR; if (R && t0 < R.noon && sv.time >= R.noon) noonDry(w); if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
+    if (!w.host && !w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { const t0 = sv.time, R = ruleOf(w); sv.time += dt / HOUR; if (R && t0 < R.noon && sv.time >= R.noon) noonDry(w); if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
     (w.interior ? mmSee : look)(w, Math.floor(p.x / T), Math.floor(p.y / T));
     // player movement
     let ax = 0, ay = 0;
@@ -3300,7 +3371,7 @@ const OVERWORLD = (() => {
     if (p.walking) { w.lookX = (w.lookX || 0) + ((p.vx * 26) - (w.lookX || 0)) * Math.min(1, dt * 2); w.lookY = (w.lookY || 0) + ((p.vy * 20) - (w.lookY || 0)) * Math.min(1, dt * 2); }
     else { w.lookX = (w.lookX || 0) * (1 - Math.min(1, dt * 2)); w.lookY = (w.lookY || 0) * (1 - Math.min(1, dt * 2)); }
     if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 14);
-    tickAmbient(dt);
+    if (!w.host) tickAmbient(dt);
     // NPCs
     for (const n of w.npcs) tickNPC(n, dt);
     if (!w.interior) for (const n of w.animals) tickAnimal(n, dt);
@@ -3440,7 +3511,7 @@ const OVERWORLD = (() => {
       Object.assign(CONFIG, { W: 773, H: 390 }); for (const tab of ['sell', 'buy']) { w.sv.inv = { wood: 3, stone: 3, ore: 3, crystal: 3, berry: 3 }; openShop(w, q, tab); ui = { rects: [{ x: 700, y: 60, w: 60, h: 60, id: 'mmap' }, { x: 12, y: 320, w: 60, h: 44, id: 'tool' }] }; drawDialog(recorder([...K]), q); ck(ui.list.h >= 3 * ROW && ui.panel.y >= 42 && ui.panel.y + ui.panel.h <= 390, tab + ': three rows with the phone held sideways (' + ui.list.h + ')'); ck(!ui.rects.some(r => r.id === 'mmap' || r.id === 'tool'), 'nothing under the list takes its taps'); } w.dlg = null; ui = null;
       Object.assign(CONFIG, { W: 390, H: 762 });
       // the graphics process ends and comes back
-      const was = revived; let back = was; const swapBack = swapIn([[CharRig, { available: () => true, keep() {}, revived: () => back, render: () => true, ready: () => false, prepareStep: () => 0 }], [BldgRig, { picture: id => ({ id: (id.id ? id : BldgRig.DEFS[id]).id, run: back, box: { x: 0, y: 0, w: 9, h: 9 }, day: {}, glow: {}, smoke: [], lights: [], draw() {}, drawGlow() {} }), release() {}, forget() {} }], [RoomRig, { available: () => true, prepareStep: () => 0, room: () => ({ run: back, things: [], draw() {}, drawNight() {} }) }]]);
+      const was = revived; let back = was; const swapBack = swapIn([[CharRig, { available: () => true, keep() {}, revived: () => back, render: () => true, ready: () => false, prepareStep: () => 0 }], [BldgRig, { picture: id => ({ id: (id.id ? id : BldgRig.DEFS[id]).id, run: back, box: { x: 0, y: 0, w: 9, h: 9 }, day: {}, glow: {}, smoke: [], lights: [], draw() {}, drawGlow() {} }), release() {}, forget() {} }], [RoomRig, { available: () => true, prepareStep: () => 0, room: () => ({ run: back, things: [], views: [], draw() {}, drawNight() {} }) }]]);
       try {
         const run = n => { for (let k = 0; k < n; k++) tick(0.05, q); }, houses = x => x.E.filter(e => e.model); land(q, 'mira'); newDay(w, true); run(200); const top = w, ok = n => houses(top).length > 5 && houses(top).every(e => e.pic && e.pic.run === n) && !!top.rig; ck(ok(was), 'the surface has its pictures, also when the first day ends before they are painted'); draw(recorder([...K]), q);
         const life = Ambient.start('vesper', { seed: 1, ground: () => 'soft', lamps: [] }), glows = () => { const g = recorder([...K]); life.step(0.1, 0, 0, 800, 800, [{ x: 0, y: 0, dir: 0 }], 1); life.glow(g); return g.calls.filter(c => c[0] === 'drawImage').map(c => c[5]); }, lit = glows();
@@ -3495,7 +3566,9 @@ const OVERWORLD = (() => {
     handles: (key) => !!OW_WORLDS[normKey(key)],
     _buildInterior: (world, ent) => buildInterior(world, ent),   // harness only
     active: (s) => !!(w && s && s.onPlanet && OW_WORLDS[normKey(s.currentPlanetName)]),
-    land, tick, draw,
+    land, tick, draw, visit, ready, quit, say: (npc, d) => openDialog(w, { npc, ...d }),
+    order: e => { orderAction(w, w.state, actionFor(w, w.state, e.x, e.y - 10)); return !!w.player.path; },   // harness only
+    hush: () => { const open = !!(w && w.dlg); if (open) w.dlg = null; return open; },
     // tap = the press (PLANET.tap's name for it); the window listeners feed drag/release.
     tap(sx, sy, s) { press(sx, sy, s); return true; }, drag, release,
     launch(s) { if (w) liftOff(w); },

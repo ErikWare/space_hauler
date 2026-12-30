@@ -60,6 +60,7 @@ GAME_FILES = [
     "vendor/three.bundle.js", "game/char_rig.js", "game/bldg_rig.js", "game/landmark_rig.js", "game/room_rig.js", "game/farm_rig.js", "game/animal_rig.js", "game/ship_rig.js", "game/station_rig.js", "game/showroom.js",   # models: global THREE, CharRig, BldgRig, LandmarkRig, RoomRig, FarmRig, AnimalRig, ShipRig, StationRig, SHOWROOM (models in the dock menus), in this order, all before overworld
     "game/ambient.js",            # Ambient: small life of the outdoor maps
     "game/overworld.js",          # walkable top-down surface (Mira) — splices in front of PLANET
+    "game/station_room.js",       # STATION_ROOM: the rooms behind the docks, one data entry per station
     "game/phase7.js",
     "main.js",
 ]
@@ -171,6 +172,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.5px}
   .ghTab:hover,.ghBtn:hover{background:#1e2b3e}
   .ghTab.on{background:#1c5a54;border-color:#2c8b82;color:#dffdf8}
+  .toRoom{display:none} .hasRoom .toRoom{display:inline-block;order:-1}   /* only docked where there is a room: station_room.js */
   .ghBtn.go{background:#1c5a54;border-color:#2c8b82;color:#dffdf8}
   #loBody{flex:1;display:flex;flex-direction:column;gap:12px;padding:12px 16px;overflow:auto;min-height:0;touch-action:pan-y}
   #loBody .ghCol{flex:none}
@@ -984,6 +986,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <span class="ghPill">◇ <b id="loCred">0</b> cr</span>
     <span class="ghPill">⛽ <b id="loFuel">0/0</b></span>
     <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
     <button class="ghTab on" data-tab="loadout">⚙ Loadout</button>
     <button class="ghTab" data-tab="store">☰ Store</button>
     <button class="ghTab" data-tab="fortify" style="display:none">⛨ Fortify</button>
@@ -1034,6 +1037,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <h1>Station Bay · Hangar</h1>
     <span class="ghPill">◇ <b id="drCred">0</b> cr</span>
     <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
     <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
     <button class="ghTab" data-tab="store">☰ Store</button>
     <button class="ghTab" data-tab="fortify" style="display:none">⛨ Fortify</button>
@@ -1076,6 +1080,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <h1>Station Bay · Fleet Command</h1>
     <span class="ghPill">◇ <b id="ftCred">0</b> cr</span>
     <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
     <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
     <button class="ghTab" data-tab="store">☰ Store</button>
     <button class="ghTab" data-tab="warp">⌘ Warp</button>
@@ -1137,6 +1142,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <h1>Station Bay · Work</h1>
     <span class="ghPill">◇ <b id="ctCred">0</b> cr</span>
     <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
     <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
     <button class="ghTab" data-tab="store">☰ Store</button>
     <button class="ghTab" data-tab="warp">⌘ Warp</button>
@@ -1172,6 +1178,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <h1>Station Bay · Store</h1>
     <span class="ghPill">◇ <b id="stCred">0</b> cr</span>
     <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
     <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
     <button class="ghTab on" data-tab="store">☰ Store</button>
     <button class="ghTab" data-tab="fortify" style="display:none">⛨ Fortify</button>
@@ -1203,6 +1210,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <h1>Station Bay · Warp Network</h1>
     <span class="ghPill">◇ <b id="wpCred">0</b> cr</span>
     <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
     <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
     <button class="ghTab" data-tab="store">☰ Store</button>
     <button class="ghTab on" data-tab="warp">⌘ Warp</button>
@@ -1228,6 +1236,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <h1>Station Bay · Ship Market</h1>
     <span class="ghPill">◇ <b id="spCred">0</b> cr</span>
     <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
     <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
     <button class="ghTab" data-tab="store">☰ Store</button>
     <button class="ghTab" data-tab="warp">⌘ Warp</button>
@@ -1267,6 +1276,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <span class="ghPill">XP <b id="skXp">0/0</b></span>
     <span class="ghPill" id="skPtsPill">◆ <b id="skPts">0</b> pts</span>
     <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
     <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
     <button class="ghTab" data-tab="store">☰ Store</button>
     <button class="ghTab" data-tab="warp">⌘ Warp</button>
@@ -1581,6 +1591,9 @@ def check():
     const owok = Array.isArray(owf) && owf.length === 0;
     console.log((owok ? 'GREEN  ' : 'FAIL   ') + 'OVERWORLD.selfTest' + (owok ? '' : ' ' + JSON.stringify(owf)));
     if (!owok) bad++;
+    const srf = globalThis.STATION_ROOM ? globalThis.STATION_ROOM.selfTest() : ['STATION_ROOM missing'];
+    console.log((srf.length ? 'FAIL   ' : 'GREEN  ') + 'STATION_ROOM.selfTest' + (srf.length ? ' ' + JSON.stringify(srf) : ''));
+    if (srf.length) bad++;
     console.log(bad ? ('SELFTEST FAILED (' + bad + ')') : 'ALL GREEN');
     process.exit(bad ? 1 : 0);
     """
