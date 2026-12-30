@@ -1476,12 +1476,12 @@ const OVERWORLD = (() => {
     const ground = new Uint8Array(MW * MH).fill(G.WALL), put = e => { E.push(e); byId[e.id] = e; }; for (let ty = 0; ty <= plan.h; ty++) for (let tx = 0; tx < plan.w; tx++) if (!plan.solid(tx, ty)) ground[idx(tx + X, ty + Y)] = G.PATH;
     const player = heroAt(x + (plan.start.x + 0.5) * T, y + (plan.start.y + 0.75) * T); E.push(player); npcs.forEach(put);
     RoomRig.ROOMS[plan.id].things.forEach(([what, tx, ty], i) => {
-      const P = RoomRig.PIECES[what], [tw, th] = P.size, uses = plan.uses.filter(u => u.thing === i && u.act !== 'sit'); if (!uses.length) return;
+      const P = plan.pieces[what], [tw, th] = P.size, uses = plan.uses.filter(u => u.thing === i && u.act !== 'sit'); if (!uses.length) return;
       const act = uses[0].act, who = act === 'talk' && npcs.find(n => n.keeper);
-      put({ id: 'thing_' + i, kind: 'thing', i, act, counter: !!who, name: who ? who.name : P.name, ...about(act, who), x: x + (tx + tw / 2) * T, y: y + (ty + th) * T, w: tw * T, h: th * T + (who ? 90 : 56), seats: uses.map(u => [u.x + X, u.y + Y]) });
+      put({ id: 'thing_' + i, kind: 'thing', i, act, counter: !!who, keeps: !!P.keeper, name: who ? who.name : P.name, ...about(act, who), x: x + (tx + tw / 2) * T, y: y + (ty + th) * T, w: tw * T, h: th * T + (who ? 90 : 56), seats: uses.map(u => [u.x + X, u.y + Y]) });
     });
-    put({ id: 'exit', kind: 'door', exit: true, name: 'Way out', x: x + (plan.door.x + 0.5) * T, y: y + (plan.h + 0.9) * T, tx: plan.door.x + X, ty: plan.h + Y, w: 70, h: 44 });
-    return inside(parent, b, INTERIORS.room, { ground, reserved: new Uint8Array(MW * MH), farmable: new Uint8Array(MW * MH), E, player, npcs, byId, grove: [X, Y], rooms: [], icons: parent.icons, fill: '#17131a', room: { b, plan, x, y, pics: {} } });
+    if (plan.door) put({ id: 'exit', kind: 'door', exit: true, name: 'Way out', x: x + (plan.door.x + 0.5) * T, y: y + (plan.h + 0.9) * T, tx: plan.door.x + X, ty: plan.h + Y, w: 70, h: 44 });
+    return inside(parent, b, INTERIORS.room, { ground, reserved: new Uint8Array(MW * MH), farmable: new Uint8Array(MW * MH), E, player, npcs, byId, grove: [X, Y], rooms: [], icons: parent.icons, fill: plan.fill || '#17131a', room: { b, plan, x, y, pics: {} } });
   }
   // What stands against the wall is drawn further back than the tiles it takes: the line its picture stands on.
   const frontOf = e => { const q = e.kind === 'thing' && w.room.pics.r && w.room.pics.r.things[e.i]; return q ? w.room.y + q.y : e.y; };
@@ -1516,22 +1516,31 @@ const OVERWORLD = (() => {
   //   mark(npc)             '!', '✓' or null, over a head
   //   view(g, w, h, t)      what is seen through a viewport of the room, px
   //   button                [text, run], under the room
+  // And, for a hall (RoomRig, a plan with a zoom), which the view follows the hero through:
+  //   start                 { x, y, turn }: where the hero stands, instead of the plan's start
+  //   folk also             act: a clip of CharRig they are at; rounds: [[x, y, act or null, turn], ...] they go to and fro between
+  //   title                 may be [text, run]
+  //   hud(g, hit)           draws over the screen; hit(rect, run) makes a part of it answer a tap, before anything below
   // ready(host, ms) works ahead for up to ms, until it returns true: then visit() opens at once. quit() ends the visit.
   function visit(s, host) {
-    dropCast(); const plan = RoomRig.plan(host.room), b = { id: 'host', name: host.title }, x = RX * T, y = RY * T, sv = ensureSave({}, 'mira'); sv.time = 12;   // the farm of nobody, at noon
+    dropCast(); const plan = RoomRig.plan(host.room), b = { id: 'host', name: [].concat(host.title)[0] }, x = RX * T, y = RY * T, sv = ensureSave({}, 'mira'); sv.time = 12;   // the farm of nobody, at noon
     const top = { key: 'mira', def: WORLD_DEFS.mira, sv, state: s, E: [], byId: {} };
     const npcs = host.folk.map(f => { const look = CharRig.LOOKS[f.look], at = f.keeper ? plan.stand : { x: (f.at[0] + 0.5) * T, y: (f.at[1] + 0.8) * T }; return { ...f, kind: 'npc', def: f, look, key: '', h: HERO_H * (look.h || 1), x: x + at.x, y: y + at.y, face: f.turn, heading: f.turn, path: null, wait: 0, talkT: 0 }; });
-    const next = furnish(top, b, plan, npcs, (act, who) => who ? { sub: who.sub } : host.places[act]); Object.assign(next.byId.exit, host.places.exit);
-    for (const f of host.folk) if (f.at) next.ground[idx(f.at[0] + RX, f.at[1] + RY)] = G.WALL;   // nobody walks through them
+    const next = furnish(top, b, plan, npcs, (act, who) => who ? { sub: who.sub } : host.places[act]); if (next.byId.exit) Object.assign(next.byId.exit, host.places.exit); if (host.start) { const q = next.player, S = host.start; q.x = x + (S.x + 0.5) * T; q.y = y + (S.y + 0.75) * T; q.heading = q.headTo = S.turn; }
+    for (const f of host.folk) if (f.at && !f.rounds) next.ground[idx(f.at[0] + RX, f.at[1] + RY)] = G.WALL;   // nobody walks through them
     next.host = host; rebuildSolid(next); w = next; w.room.pics = picsOf(host.room, host.style); w.models = [w.room.pics.job]; w.sculpt = true;
-    chunks = null; parts = []; floats = []; hitFx = {}; tapMark = ptr = ui = null; tool = 'hand'; cam.shake = 0; fitRoom(); cam.z = zoomTgt; cam.x = x + plan.w * T / 2; cam.y = roomCam();
+    chunks = null; parts = []; floats = []; hitFx = {}; tapMark = ptr = ui = null; tool = 'hand'; cam.shake = 0; fitRoom(); cam.z = zoomTgt; cam.x = roomCamX(0); cam.y = roomCam();
     if (typeof input !== 'undefined') { input.ax = input.ay = 0; input.dock = false; } wireListeners(); return w;
   }
-  const ready = (host, ms) => rigged() && !RoomRig.prepareStep(host.room, host.style, picScale(), ms) && !CharRig.prepareStep([CharRig.LOOKS.hero, ...host.folk.map(f => CharRig.LOOKS[f.look])], ms);
+  const ready = (host, ms) => rigged() && !RoomRig.prepareStep(host.room, host.style, picScale(), ms) && !CharRig.prepareStep([CharRig.LOOKS.hero, ...host.folk.map(f => CharRig.LOOKS[f.look]), ...toolsOf(host.folk)], ms);
+  const toolsOf = folk => [...new Set(folk.flatMap(f => [f.act, ...(f.rounds || []).map(r => r[2])]).filter(a => a && a !== 'talk'))];
+  // Behind the dark screen: run() opens what comes next.
+  function fadeTo(run) { if (!w || w.fadeDir > 0) return; w.fade = 0; w.fadeDir = 1; w.fadeMsg = ''; w.afterFade = run; w.player.path = w.player.act = null; }
   function quit() { if (!w || !w.host) return; dropCast(); w = chunks = ptr = ui = null; parts = []; floats = []; }
   // The whole room on the screen if it can be read that way; else the view follows the hero (hostCam).
   const HEAD = 48, FOOT = 64, SIGN = 34;   // what the names above and the button below take, px; the way out's sign below the floor, units
-  function fitRoom() { const p = w.room.plan; w.fit = CONFIG.W + 'x' + CONFIG.H; zoomTgt = clamp(Math.min(CONFIG.W / (p.w * T + 28), (CONFIG.H - HEAD - FOOT) / (p.h * T + p.wall + 10 + SIGN)), 0.7, 1.5); }
+  function fitRoom() { const p = w.room.plan; w.fit = CONFIG.W + 'x' + CONFIG.H; zoomTgt = p.zoom || clamp(Math.min(CONFIG.W / (p.w * T + 28), (CONFIG.H - HEAD - FOOT) / (p.h * T + p.wall + 10 + SIGN)), 0.7, 1.5); }
+  function roomCamX(ahead) { const { x, plan } = w.room, all = plan.w * T + 28, half = CONFIG.W / 2 / cam.z, at = w.player.x + ahead - x + 14; return x - 14 + (all < half * 2 ? all / 2 : clamp(at, half, all - half)); }
   function hostCam() {
     const { plan, y } = w.room, z = cam.z, H2 = CONFIG.H / 2, hi = y - plan.wall - 10 + (H2 - HEAD) / z, lo = y + plan.h * T + SIGN - (H2 - FOOT) / z, d = w.dlg, at = hi < lo ? clamp(w.player.y - 20, hi, lo) : (hi + lo) / 2;
     return d && ui && ui.panel ? Math.max(at, (d.npc || w.player).y + 34 - (ui.panel.y - H2) / z) : at;   // an open panel never covers who is talking
@@ -2183,8 +2192,8 @@ const OVERWORLD = (() => {
     }
     return best;
   }
-  function actionFor(world, s, wx, wy) {
-    let e = pickEntity(world, wx, wy); if (e && e.keeper) e = world.E.find(q => q.counter);   // over the counter
+  function actionFor(world, s, wx, wy, e = pickEntity(world, wx, wy)) {
+    if (e && e.keeper) e = world.E.find(q => q.counter || q.keeps);   // over the counter
     const under = e && e.open && walkable(world, Math.floor(wx / T), Math.floor(wy / T)) && wy > e.y - e.fh * T;   // the way through an arch
     if (e && !under) {
       const tx = e.tx != null ? e.tx : Math.floor(e.x / T), ty = e.ty != null ? e.ty : Math.floor(e.y / T);
@@ -2437,7 +2446,8 @@ const OVERWORLD = (() => {
   }
   // Talking is a gesture for as long as the conversation is open; a keeper's is the list on the counter.
   const talksTo = (n) => { const d = w.dlg; return !!d && (d.npc === n || (!!n.keeper && !!d.shop)); };
-  const poseNPC = (n) => poseFigure(n, n.look, HERO_H, n.heading, talksTo(n) ? 'talk' : null);
+  // In a hall they work, and take turns when they talk among themselves.
+  const poseNPC = (n) => poseFigure(n, n.look, HERO_H, n.heading, talksTo(n) ? 'talk' : n.walking || (n.act === 'talk' && Math.sin(w.dayT * 0.9 + n.x) < 0) ? null : n.act);
   // Sculpting a world's people takes about a second in all, so it runs a slice per frame: the landing fade waits
   // for it (HOLD_FADE seconds at most), then whoever is left keeps a sprite until their turn. Nearest people first.
   const HOLD_FADE = 2.5, picScale = () => document.getElementById('game').width / full().w;
@@ -2470,7 +2480,7 @@ const OVERWORLD = (() => {
       return;
     }
     const p = w.player, far = (n) => Math.hypot(n.x - p.x, n.y - p.y), black = w.fadeDir < 0 && w.fade >= 1;
-    const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), ...(w.host ? [] : ['hoe', 'chop', 'mine', 'water', 'pick', 'carry'])];
+    const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), ...(w.host ? toolsOf(w.host.folk) : ['hoe', 'chop', 'mine', 'water', 'pick', 'carry'])];
     if (!CharRig.prepareStep(list, black || w.host ? 8 : 3)) w.sculpt = false;
   }
   // Buildings with a `model` are pictures from bldg_rig.js, anchored on the front edge of the door tile; the
@@ -2510,7 +2520,7 @@ const OVERWORLD = (() => {
   function drawFigure(g, e) {
     if (!e.fig || !rigged()) return false;
     const k = e.fig.c.height / HERO_H, q = e.kind === 'animal' && e.fig.c.look.shadow, c = Math.abs(Math.cos(e.heading)) * HERO_H, n = Math.abs(Math.sin(e.heading)) * HERO_H;
-    if (q) drawShadow(g, e.x, e.y - 3, q[0] * n + q[1] * c, (q[0] * c + q[1] * n) * 0.5, 0.9); else drawShadow(g, e.x, e.y - 3, 18 * k, 6 * k, 0.9);
+    const lit = w.room && w.room.pics.r; if (e.fig.c.light) lit.cast(g, e.x, e.y, HERO_H * k, e.fig.c.light); else if (q) drawShadow(g, e.x, e.y - 3, q[0] * n + q[1] * c, (q[0] * c + q[1] * n) * 0.5, 0.9); else drawShadow(g, e.x, e.y - 3, 18 * k, 6 * k, 0.9);
     return e.fig.c.draw(g, e.x, e.y);
   }
   // Give the GPU its buffers back; the sculpted meshes stay in memory and upload again on the next draw.
@@ -2589,7 +2599,7 @@ const OVERWORLD = (() => {
     }
     if (((chunks.frame = (chunks.frame | 0) + 1) & 63) === 0) trimChunks(w.dayT);
     const room = w.room, lit = room && room.pics.r, dusk = nightAlpha(sv.time) / 0.62; if (lit) for (const v of lit.views) { g.save(); g.beginPath(); g.rect(room.x + v.x, room.y + v.y, v.w, v.h); g.clip(); g.translate(room.x + v.x, room.y + v.y); w.host.view(g, v.w, v.h, w.dayT); g.restore(); }
-    if (lit) lit.draw(g, room.x, room.y, dusk); else if (room) drawPlainRoom(g);
+    if (lit) lit.draw(g, room.x, room.y, dusk, w.dayT, [p, ...w.npcs]); else if (room) drawPlainRoom(g);
     // wet soil + water shimmer + farm plot outline
     const tx0 = Math.max(0, Math.floor(vx0 / T)), ty0 = Math.max(0, Math.floor(vy0 / T)), tx1 = Math.min(MW - 1, Math.ceil(vx1 / T)), ty1 = Math.min(MH - 1, Math.ceil(vy1 / T));
     const now = w.dayT, R = w.interior ? null : ruleOf(w); w.messy = 0;
@@ -2636,6 +2646,7 @@ const OVERWORLD = (() => {
     }
     if (w.vault) dyn.push(...vaultPieces()); if (lit) for (const q of lit.things) dyn.push({ kind: 'part', thing: q, y: room.y + q.y });
     dyn.sort((a, b) => a.y - b.y);
+    if (lit && lit.shine) for (const e of dyn) if (e.fig) e.fig.c.light = lit.shine(e.x - room.x, e.y - room.y, now);
     if (rigged()) CharRig.render(dyn.map(e => e.kind === 'player' ? CharRig.ready(CharRig.LOOKS.hero) && poseHero(p) : e.kind === 'npc' && CharRig.ready(e.look) && poseNPC(e) || e.kind === 'animal' && poseAnimal(e)), g.getTransform().a);
     const list = []; let di = 0;
     for (const e of w.staticSorted) {
@@ -2734,11 +2745,13 @@ const OVERWORLD = (() => {
     g.moveTo(x, y - 8); g.quadraticCurveTo(x + 6, y - 1, x + 5, y + 2.5); g.arc(x, y + 2.5, 5, 0, Math.PI); g.quadraticCurveTo(x - 6, y - 1, x, y - 8); g.closePath();
     g.fillStyle = state === 'wet' ? '#58b4ff' : 'rgba(30,18,8,0.55)'; g.fill(); g.strokeStyle = state === 'dry' ? '#ffe9c4' : '#dff1ff'; g.lineWidth = 1.5; g.stroke(); if (state === 'half') { g.fillStyle = '#58b4ff'; g.beginPath(); g.arc(x, y + 2.5, 4.4, 0, Math.PI); g.fill(); }
   }
-  // In a visited room everything carries its name: things on their front, people under their feet.
+  // In a visited room everything carries its name: things on their front, people under their feet. A hall has its own painted
+  // signs, so only people's names show, close by.
   function drawSigns(g) {
     g.textAlign = 'center'; g.lineJoin = 'round';
     for (const e of w.E) if (e.kind === 'thing' || e.kind === 'door' || (e.kind === 'npc' && !e.keeper)) {
-      const on = e === w.near, y = e.kind === 'npc' ? e.y + 13 : e.exit ? e.y - 18 : frontOf(e) + 1; g.font = 'bold 12px sans-serif';
+      if (w.room.plan.zoom && e.kind !== 'npc' && !e.counter) continue;
+      const on = e === w.near; if (w.room.plan.zoom && (w.dlg ? w.dlg.npc !== e : !on && Math.hypot(e.x - w.player.x, e.y - w.player.y) > T * 2.4)) continue; const y = e.kind === 'npc' ? e.y + 13 : e.exit ? e.y - 18 : frontOf(e) + 1; g.font = 'bold 12px sans-serif';
       if (e.kind !== 'npc') { const wd = g.measureText(e.name).width + 16; g.fillStyle = on ? 'rgba(255,217,138,0.95)' : 'rgba(16,20,28,0.82)'; g.beginPath(); g.roundRect(e.x - wd / 2, y - 13, wd, 18, 6); g.fill(); g.fillStyle = on ? '#1a1f28' : '#ffd98a'; g.fillText(e.name, e.x, y); }
       else { g.lineWidth = 3; g.strokeStyle = 'rgba(10,12,18,0.85)'; g.strokeText(e.name, e.x, y); g.fillStyle = on ? '#ffd98a' : '#fff'; g.fillText(e.name, e.x, y); }
       if (e.sub) { g.font = '11px sans-serif'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,12,18,0.85)'; g.strokeText(e.sub, e.x, y + 16); g.fillStyle = '#e8e2d4'; g.fillText(e.sub, e.x, y + 16); }
@@ -2976,10 +2989,10 @@ const OVERWORLD = (() => {
     pill(g, x, 12, 56, 28, 'CONSOLE', WRIST.isOpen() ? '#ffd98a' : null, 'center', 11);
   }
   function drawHostHUD(g, s) {
-    const W = CONFIG.W, H = CONFIG.H, purse = '◈ ' + (s.credits | 0), bw = Math.min(W - 24, 220); ui = { rects: [] };
-    g.font = 'bold 13px sans-serif'; const pw = Math.ceil(g.measureText(purse).width) + 24; pill(g, 12, 12, Math.ceil(g.measureText(w.host.title).width) + 24, 28, w.host.title, null, 'left'); pill(g, W - 12 - pw, 12, pw, 28, purse, '#ffd24a'); wristButton(g, W - 12 - pw);
+    const [title, menu] = [].concat(w.host.title), W = CONFIG.W, H = CONFIG.H, purse = '◈ ' + (s.credits | 0), bw = Math.min(W - 24, 220); ui = { rects: [] };
+    g.font = 'bold 13px sans-serif'; const pw = Math.ceil(g.measureText(purse).width) + 24; const tw = Math.ceil(g.measureText(title).width) + 24; pill(g, 12, 12, tw, 28, title, null, 'left'); if (menu) ui.rects.push({ x: 0, y: 0, w: tw + 24, h: 48, run: menu }); pill(g, W - 12 - pw, 12, pw, 28, purse, '#ffd24a'); wristButton(g, W - 12 - pw);
     const r = { x: W / 2 - bw / 2, y: H - 66, w: bw, h: 44, id: 'host' }; g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(r.x, r.y + 4, r.w, r.h - 8, 10); g.fill(); button(g, r, w.host.button[0], '#ffd98a');
-    drawHint(g, w.hint, 'Tap to walk · tap things to use them · drag to steer'); drawStick(g); if (w.dlg) drawDialog(g, s);
+    drawHint(g, w.hint, 'Tap to walk · tap things to use them · drag to steer'); drawStick(g); if (w.dlg) drawDialog(g, s); else if (w.host.hud) { const mine = []; w.host.hud(g, (r, run) => mine.push({ ...r, run })); ui.rects.unshift(...mine); }
   }
   function drawHUD(g, s) {
     if (w.host) return drawHostHUD(g, s);
@@ -3193,6 +3206,7 @@ const OVERWORLD = (() => {
         if (r.id === 'bigclose') { w.bigMap = false; return true; }
         if (r.id === 'jtab') { w.journal.tab = r.i; sfx('ow_ui'); return true; }
         if (r.id === 'jclose') { w.journal = null; return true; }
+        if (r.run) { sfx('ow_ui'); r.run(); return true; }
         if (r.id === 'host') { sfx('ow_ui'); w.host.button[1](); return true; }
         if (r.id === 'house') { openHouse(w, s); return true; }
         if (r.id === 'shop') { shopTap(w, s, r.row, r.mode); return true; }
@@ -3396,7 +3410,7 @@ const OVERWORLD = (() => {
     const W = CONFIG.W, H = CONFIG.H, z = cam.z, e = w.fill ? { l: 0, t: 0, r: 0, b: 0 } : CONFIG.EDGE;   // around a hall or a room there is only its plain fill, so it keeps to the safe area
     const x0 = (W / 2 + e.l) / z, x1 = MW * T - (W / 2 + e.r) / z, y0 = (H / 2 + e.t) / z, y1 = MH * T - (H / 2 + e.b) / z;   // the camera stops where the canvas meets the edge of the map
     const hold = (v, lo, hi, size) => hi < lo ? size / 2 : clamp(v, lo, hi), aim = w.vault ? { x: w.vault.end != null ? w.vault.x : p.x, y: w.vault.y - 50 + (p.y - w.vault.y) * 0.15 } : p;   // the hall fits the screen from wall to door
-    const cx = w.room ? w.room.x - 14 + hold(p.x + w.lookX - w.room.x + 14, x0, w.room.plan.w * T + 28 - x0, w.room.plan.w * T + 28) : hold(aim.x + (w.lookX || 0), x0, x1, MW * T), cy = w.room ? roomCam() : hold(aim.y - 20 + (w.lookY || 0), y0, y1, MH * T);
+    const cx = w.room ? roomCamX(w.lookX) : hold(aim.x + (w.lookX || 0), x0, x1, MW * T), cy = w.room ? roomCam() : hold(aim.y - 20 + (w.lookY || 0), y0, y1, MH * T);
     if (ptr && ptr.stroke) {   // hold the view still under the finger; slide it when the finger nears an edge it was drawn towards
       const fx = ptr.x + ptr.ox, fy = ptr.y + ptr.oy, slide = (f, o, lo, hi) => f < lo && o < -60 ? -1 : f > hi && o > 60 ? 1 : 0, mx = W / 2 / z, my = H / 2 / z;
       cam.x = clamp(clamp(cam.x + slide(fx, ptr.ox, 48, W - 48) * WALK * dt, p.x - mx + 40, p.x + mx - 40), x0, x1);
@@ -3421,6 +3435,11 @@ const OVERWORLD = (() => {
     if (_amb.wind <= 0) { _amb.wind = 5 + Math.random() * 7; sfx('ow_wind'); }
   }
   function faceToward(p, x, y) { const dx = x - p.x, dy = y - p.y; if (Math.hypot(dx, dy) < 6) return; p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : (dy > 0 ? 's' : 'n'); p.headTo = Math.atan2(dy, dx); }
+  // From one place of their round to the next: there they turn to their work for a while.
+  function nextRound(n, dt) {
+    if ((n.wait -= dt) > 0) return; n.leg = ((n.leg | 0) + 1) % n.rounds.length; const [x, y, act, turn] = n.rounds[n.leg]; n.wait = 4 + Math.random() * 6; n.act = act; n.face = turn;
+    n.path = findPath(w, Math.floor(n.x / T), Math.floor(n.y / T), x + RX, y + RY, n.x, n.y);
+  }
   function tickNPC(n, dt) {
     const p = w.player, near = Math.hypot(p.x - n.x, p.y - n.y) < T * 2.2, home = w.room ? null : whereIs(n.def.slot, w.sv.time);
     if (n.in) { if (n.in !== home && (n.wait -= dt) <= 0) n.in = null; return; }   // steps out of the door he stands at
@@ -3429,7 +3448,7 @@ const OVERWORLD = (() => {
     const toHero = () => { n.heading = Math.atan2(p.y - n.y, p.x - n.x); };
     if (n.talkT > 0 || talksTo(n)) { n.talkT -= dt; n.path = null; n.walking = false; toHero(); return; }
     if (near && !n.path) { toHero(); n.wait = Math.max(n.wait, 1.5); }
-    if (w.room) { if (!near) n.heading = n.face; return; }
+    if (w.room && !(n.path && n.path.length)) { n.walking = false; if (!near) n.heading = n.face; if (n.rounds) nextRound(n, dt); return; }
     if (n.path && n.path.length) {
       const t = n.path[0], dx = t.x - n.x, dy = t.y - n.y, L = Math.hypot(dx, dy);
       if (L < 4) { n.path.shift(); n.wpT = 0; n.wpD = null; }
@@ -3573,7 +3592,9 @@ const OVERWORLD = (() => {
     _buildInterior: (world, ent) => buildInterior(world, ent),   // harness only
     active: (s) => !!(w && s && s.onPlanet && OW_WORLDS[normKey(s.currentPlanetName)]),
     land, tick, draw, visit, ready, quit, say: (npc, d) => openDialog(w, { npc, ...d }),
-    order: e => { orderAction(w, w.state, actionFor(w, w.state, e.x, e.y - 10)); return !!w.player.path; },   // harness only
+    // Walks to a thing or a person and uses or addresses it. false: there is no way.
+    order: e => { orderAction(w, w.state, actionFor(w, w.state, e.x, e.y - 10, e)); return !!w.player.path; },
+    fadeTo,
     map: () => { w.bigMap = true; },
     hush: () => { const open = !!(w && w.dlg); if (open) w.dlg = null; return open; },
     // tap = the press (PLANET.tap's name for it); the window listeners feed drag/release.
