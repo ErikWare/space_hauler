@@ -276,6 +276,7 @@ const LANDMARK_VARIANTS = ['mesa', 'boulder', 'ridge', 'mountain', 'volcano', 'd
 const LANDMARK_KEYS = new Set();
 for (const set of LANDMARK_SETS)
   for (const v of LANDMARK_VARIANTS) {
+    if (v === 'dune' && set !== 'sorn') continue;   // only the desert has dunes (planet_surface.js) and dune art
     const k = `landmark_${set}_${v}`;
     ART_MANIFEST[k] = `sprites/${set}/landmark_${v}.png`;
     LANDMARK_KEYS.add(k);
