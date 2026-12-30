@@ -186,12 +186,15 @@ Object.assign(GAME, {
     site.scanHold = 3.2;
     site.clearWave = 0;
     site.fight = this._makeFight(site);
-    // where a run begins, guards and turrets of an armed site together are no more than a squad may be there (CONFIG.spawn); the first 50 keep theirs
-    if (site.fight.armed && site.dangerLevel <= 3 && !this._siteAmongFirst(site, site.dangerLevel, this._siteHash(site.regionId))) site.guardRecs.length = Math.min(n, CONFIG.spawn.ships[site.dangerLevel - 1] - site.fight.parts.filter(q => q.turret).length);
+    const early = this._siteEarly(site); if (early) site.guardRecs.length = Math.min(n, early.guards[site.dangerLevel - 1]);
     site.respawnIn = null;
-    site.guardHpMult = def.hpMult || 1;
+    this._siteWave(site);
     site.baseGuardN = site.guardRecs.length;
   },
+
+  _siteEarly(t) { const E = SITE_FIGHT.early; return t.fight.armed && t.dangerLevel <= E.upTo ? E : null; },
+  // How strong the guards of this wave are.
+  _siteWave(t) { const w = t.clearWave | 0, e = this._siteEarly(t); t.guardHpMult = (e ? e.hp : SITE_DEFS[t.type].hpMult) * (1 + w * SITE_RESPAWN.hpStep); t.guardDmgMult = 1 + w * SITE_RESPAWN.dmgStep; },
 
   // ---- defenders: the outpost garrison pattern (persistent recs + streaming)
   _siteGuardShip(t, i) {
@@ -209,8 +212,8 @@ Object.assign(GAME, {
     }
     applyDangerToShip(ship, dl);   // scale full pools first, then the saved frac
     // Theme HP bump — heavy bodies hit harder to clear (and harder still on respawn waves)
-    const hm = t.guardHpMult || def.hpMult || 1;
-    if (hm !== 1 && ship.hp) {
+    const hm = t.guardHpMult;
+    if (hm !== 1) {
       ship.hp.shieldMax = Math.round(ship.hp.shieldMax * hm);
       ship.hp.armorMax = Math.round(ship.hp.armorMax * hm);
       ship.hp.hullMax = Math.round(ship.hp.hullMax * hm);
@@ -221,7 +224,7 @@ Object.assign(GAME, {
     const a = i / t.guardRecs.length * TAU + 0.4;
     ship.x = t.x + Math.cos(a) * (t.r + 130); ship.y = t.y + Math.sin(a) * (t.r + 130);
     ship.hp.shield *= rec.frac; ship.hp.armor *= rec.frac; ship.hp.hull *= rec.frac;
-    const dm = t.guardDmgMult || 1;
+    const dm = t.guardDmgMult;
     if (dm !== 1 && ship.weaponDmg) ship.weaponDmg = Math.round(ship.weaponDmg * dm * 10) / 10;
     ship._siteId = t.id; ship._guardIdx = i; ship.home = { kind: "site", x: ship.x, y: ship.y };
     ship.retreatHull = Math.max(0.08, 0.14 - 0.015 * (t.clearWave || 0));
@@ -464,10 +467,8 @@ Object.assign(GAME, {
     const n = Math.min(SITE_RESPAWN.guardCap, baseN + wave * SITE_RESPAWN.extraGuards);
     t.guardRecs = [];
     for (let i = 0; i < n; i++) t.guardRecs.push({ frac: 1, alive: true });
-    t.guardHpMult = (def.hpMult || 1) * (1 + wave * SITE_RESPAWN.hpStep);
-    t.guardDmgMult = 1 + wave * SITE_RESPAWN.dmgStep;
     if (t.view) { t.view.rest(); t.view = null; }
-    t.fight = this._makeFight(t);
+    t.fight = this._makeFight(t); this._siteWave(t);
     if (t.streamed) {
       this._streamSiteGuardsOut(t);
       this._streamSiteGuardsIn(t);
@@ -720,7 +721,7 @@ Object.assign(GAME, {
       const looks = new Map();
       for (const t of s.sites) {
         check(t.fight.bodies.length >= 3, t.id + " has " + t.fight.bodies.length + " bodies");
-        check(t.guardRecs.length >= 3 && t.guardRecs.length <= 8, t.id + " has " + t.guardRecs.length + " defenders");
+        const early = this._siteEarly(t); check(early ? t.guardRecs.length === early.guards[t.dangerLevel - 1] : t.guardRecs.length >= 3 && t.guardRecs.length <= 8, t.id + " has " + t.guardRecs.length + " defenders");
         check(t.fight.armed === !t.fight.thing && t.fight.armed === this.siteStands(t), t.id + " needs guns or a thing to do");
         for (const q of looks.get(look(t)) || []) check(this.dist(t.x, t.y, q.x, q.y) > 3 * CONFIG.sectorSize, t.id + " looks like its neighbour " + q.id);
         looks.set(look(t), [...looks.get(look(t)) || [], t]);
@@ -849,6 +850,7 @@ Object.assign(GAME, {
       // the camera eases out at a fight, only there, and a tap still hits what is under it
       { const { s, t } = meet(); s.x = t.x + 4000; step(1); const far = this.siteEye(); s.x = s.cam.x = t.x; s.y = s.cam.y = t.y + 300; step(1); const near = this.siteEye(), fit = Math.min(1, CONFIG.W / SITE_EYE.wide, CONFIG.H / CONFIG.pitch / SITE_EYE.tall);
         check(!far && near && Math.abs(near.zoom - fit) < 1e-6, "the camera must ease out at a site and nowhere else");
+        s.x = t.x + 700; const side = this.siteEye(); check(side.x < s.x && CONFIG.W / 2 - (s.x - side.x) * side.zoom * s.cam.tz > 99, "a ship beside the site must keep room on the screen to tap away from it"); s.x = t.x;
         const z = s.cam.zoom; s.cam.zoom = fit; const q = t.fight.targets()[0], p = this.S(q.x, q.y), hit = this.resolveTap(p.x, p.y), aim = this.findCombatTarget(ForgeCombat.getLock().targetId); s.cam.zoom = z; check(hit === "lock" && aim && aim.site === t, "a tap on a part must lock it at that zoom, got " + hit); }
 
       // a CLEAR job waits for the turrets too; one taken before 1.1 does not

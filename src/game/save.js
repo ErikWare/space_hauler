@@ -284,9 +284,6 @@ Object.assign(GAME, {
       t.marked = !!rec.marked; if (rec.secret) { t.secret = true; if (t.fight.thing) t.fight.thing.done = true; }   // since 1.1; older saves have neither
       if (rec.clearWave != null) t.clearWave = rec.clearWave | 0;
       t.respawnIn = rec.respawnIn != null ? +rec.respawnIn : null;
-      if (rec.guardHpMult != null) t.guardHpMult = +rec.guardHpMult;
-      if (rec.guardDmgMult != null) t.guardDmgMult = +rec.guardDmgMult;
-      if (rec.baseGuardN) t.baseGuardN = rec.baseGuardN | 0;
       if (Array.isArray(rec.guardRecs)) rec.guardRecs.forEach((rr, i) => {   // a later wave has more guards than the site began with
         if (rr && (t.guardRecs[i] || t.clearWave > 0)) t.guardRecs[i] = { frac: clamp(+rr.frac || 0, 0, 1), alive: !!rr.alive };
       });
@@ -294,6 +291,7 @@ Object.assign(GAME, {
       // cleared when the turret was down (0 hull too) or its cache is found, and whole otherwise.
       if (!rec.emp && t.fight.armed && (t.lootScanned || t.chestClaimed || t.clearWave > 0 || !t.guardRecs.some(r => r.alive))) { t.spent = true; t.fight = this._makeFight(t); }   // it had no guns when it was taken
       if (rec.emp && t.fight.armed) t.fight = this._makeFight(t, { saved: rec.emp, cleared: !!rec.emp.destroyed || t.lootScanned || t.chestClaimed || !rec.emp.broken && !(+rec.emp.hull > 0) });
+      this._siteWave(t);   // from the wave alone: old records hold the numbers of their time
       if (t.lootScanned && !t.chestClaimed) this._spawnSiteChest(t, rec.chest);   // after the fight: the crate keeps clear of its rocks
     }
     // drone id counter must clear everything restored (fleet, outpost berths, guards, queues)

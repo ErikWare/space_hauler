@@ -32,9 +32,9 @@ const farm = f => ({ day: f.day, tilled: [...new Set(f.tilled)].sort(), crops: O
   store: some(f.inv), jobs: some(f.quests), friends: some(f.friend), plots: some(f.plots), felled: Object.keys(f.gone).sort() });
 const each = (o, f) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, f(v)]));
 // Heavy body sites. broken and hurt: parts by id, where the old build knew parts; what a site has lost since long ago (fallen) is not the player's doing.
-const guardsLeft = old => { const now = G.siteById(old.id); return now.fight.armed && !old.emp ? Math.min(now.guardRecs.length, old.guardRecs.length) : old.guardRecs.length; };   // a site that got guns in an early sector gave guards for them
+const guardsLeft = old => { const now = G.siteById(old.id); return now.fight.armed && (!old.emp || now.dangerLevel <= 3) ? Math.min(now.guardRecs.length, old.guardRecs.length) : old.guardRecs.length; };   // an armed site in an early sector has fewer since 1.1
 const site = (t, live, old) => ({ found: !!t.discovered, scanned: !!t.lootScanned, claimed: !!t.chestClaimed, wave: t.clearWave | 0, guards: t.guardRecs.slice(0, guardsLeft(old)).map(r => [!!r.alive, r.frac]),   // July had fewer of them
-  ...(!old.emp || !old.emp.broken ? {} : live ? { over: !G.siteStands(t), broken: t.fight.saved().broken.filter(id => !t.fight.plan.parts.find(p => p.id === id).fallen).sort(), hurt: t.fight.saved().hurt } : { over: t.emp.destroyed, broken: t.emp.broken.slice().sort(), hurt: t.emp.hurt }) });
+  ...(!old.emp || !old.emp.broken ? {} : live ? { over: !G.siteStands(t), broken: t.fight.saved().broken.filter(id => !t.fight.plan.parts.find(p => p.id === id).fallen).sort(), hurt: t.fight.saved().hurt } : { over: t.emp.destroyed, broken: t.emp.broken.filter(id => !/^ruin/.test(id)).sort(), hurt: t.emp.hurt }) });
 const NUMBERS = ["credits", "xp", "level", "skillPoints", "capturedOutpostCount", "maxDangerReached", "creditsEarned", "timePlayed", "tradeRouteEarnings", "refineBonus"];
 
 // The same list of fields, read from an old file (x = the file) or from the running game (x = GAME.state).
