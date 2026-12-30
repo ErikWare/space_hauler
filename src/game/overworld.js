@@ -224,7 +224,7 @@ const OVERWORLD = (() => {
   const HOUR = 20;              // real seconds per game hour
   const DAY_START = 6, DAY_END = 24;
   const WALK = 150, NPC_WALK = 55;
-  const RUN = 1.43, RUN_IN = 0.8, RUN_WAY = 6;   // over open land: how much faster than its walk; after so many seconds of a full push, or with so many tiles of a way ahead
+  const RUN = 250 / 180, RUN_IN = 0.8, RUN_WAY = 6;   // over open land: how much faster than its walk; after so many seconds of a full push, or with so many tiles of a way ahead
   const HOLD = 0.3, DRAG = 14;   // a press acts on release (tap) or after resting HOLD seconds; moving DRAG px first makes it a steer
   const WORK_GAP = 0.45;   // seconds between swings while the press is HELD on a node/site (a tap is one hit)
   // Explorer walk cycles — only frames whose alpha is clean (some generated
