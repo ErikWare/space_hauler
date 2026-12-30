@@ -27,7 +27,7 @@ def webp(world, name):
     return "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
 
 
-art = {}
+art = {"hero": webp("mira", "hero_s_0")}
 for w in NODES:
     art[w + "/ground"] = webp(w, w + "_flat_grass_base")
     art[w + "/path"] = webp(w, w + "_flat_path_stone")

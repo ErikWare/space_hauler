@@ -52,9 +52,8 @@ const ART = /*ART*/{};
   const hero = { c: CharRig.create(CharRig.LOOKS.hero, { height: 68, seed: 7 }), x: 0, y: 0 }; let world = null, plan = null, pics = [], folk = [], isNew = !q.has('old'), night = q.has('night'), dark = night ? 1 : 0, cam = null, stick = null, near = '', puffs = [], clock = 0, pat = {};
   const shadow = g.createRadialGradient(0, 0, 0.1, 0, 0, 1); shadow.addColorStop(0, 'rgba(14,16,20,.45)'); shadow.addColorStop(0.55, 'rgba(14,16,20,.27)'); shadow.addColorStop(1, 'rgba(14,16,20,0)');
   const lamp = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), r = x.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(255,190,90,.55)'); r.addColorStop(1, 'rgba(255,190,90,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); return c; })();
-  function pattern(key) {                                            // each tile mirrored, so its edges meet; 2 x 1 map tiles as in the game
-    if (pat[key]) return pat[key]; const im = img[key], S = 3, w = 2 * T * S, h = T * S * (im.naturalHeight > im.naturalWidth * 0.8 ? 2 : 1), c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const x = c.getContext('2d'); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { x.setTransform(i ? -1 : 1, 0, 0, j ? -1 : 1, i ? w * 2 : 0, j ? h * 2 : 0); x.drawImage(im, 0, 0, w, h); }
-    const p = g.createPattern(c, 'repeat'); p.setTransform(new DOMMatrix().scale(1 / S)); return pat[key] = p;
+  function pattern(key) {                                            // laid as in the game: one picture every 2 x 1 tiles
+    if (pat[key]) return pat[key]; const im = img[key], S = 3, c = document.createElement('canvas'); c.width = 2 * T * S; c.height = T * S; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); const p = g.createPattern(c, 'repeat'); p.setTransform(new DOMMatrix().scale(1 / S)); return pat[key] = p;
   }
 
   // ── moving ──
@@ -95,7 +94,7 @@ const ART = /*ART*/{};
     const lit = dark > 0.02 && isNew; if (lit) { lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, cw, ch); set(lg); }
     const blob = (x, y, rx, ry) => { g.save(); g.translate(x, y); g.scale(rx, ry); g.fillStyle = shadow; g.fillRect(-1, -1, 2, 2); g.restore(); };
     for (const e of list) {
-      if (e.c) { blob(e.x + 2, e.y - 1, 20, 9); e.c.draw(g, e.x, e.y); if (lit) { lg.globalCompositeOperation = 'destination-out'; e.c.draw(lg, e.x, e.y); } }
+      if (e.c) { blob(e.x + 2, e.y - 1, 20, 9); if (!(ok && e.c.draw(g, e.x, e.y))) g.drawImage(img.hero, e.x - 20, e.y - 68, 40, 68); if (lit) { lg.globalCompositeOperation = 'destination-out'; e.c.draw(lg, e.x, e.y); } }
       else if (e.im) { const w = e.h * e.im.naturalWidth / e.im.naturalHeight; blob(e.x, e.y - 4, w * 0.5, Math.min(16, w * 0.17)); g.drawImage(e.im, e.x - w / 2, e.y - e.h, w, e.h); if (lit) { lg.globalCompositeOperation = 'destination-out'; lg.drawImage(e.im, e.x - w / 2, e.y - e.h, w, e.h); } }
       else if (isNew && pics[e.i]) { pics[e.i].draw(g, e.x, e.y); if (lit) { lg.globalCompositeOperation = 'destination-out'; pics[e.i].draw(lg, e.x, e.y); lg.globalCompositeOperation = 'lighter'; pics[e.i].drawGlow(lg, e.x, e.y); } }
       else if (!isNew || !BldgRig.available()) { const D = BldgRig.DEFS[plan.b[e.i][0]], im = img[D.sprite], mid = e.x + (D.fw / 2 - D.left - 0.5) * T, w = D.h ? D.h * im.naturalWidth / im.naturalHeight : D.w * T, h = w * im.naturalHeight / im.naturalWidth; blob(mid, e.y - 3, w * 0.5, w * 0.15); g.drawImage(im, mid - w / 2, e.y - h + (D.h ? 0 : T * 0.22), w, h); }
