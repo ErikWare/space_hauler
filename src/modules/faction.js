@@ -954,7 +954,7 @@
     for (var i = 0; i < fleet.length; i++) {
       var d = fleet[i];
       if (!d || (d.hp != null && d.hp <= 0)) continue;
-      var threat = d.role === "tank" ? 2.6 : 1.35;
+      var threat = d.cls === "tank" ? 2.6 : 1.35;
       var s = threat / Math.max(60, dist(alien, d));
       if (s > bestS) {
         bestS = s;
@@ -1055,7 +1055,7 @@
 
   // Advance one alien: regen, state machine, movement, and (in COMBAT) firing.
   // delta is seconds. Mutates alien; returns { state, fired, shot, scattering? }.
-  // playerState may include .fleet: [{x,y,hp,shield,role,id}] escort/tank drones.
+  // playerState may include .fleet: [{x,y,hp,shield,cls,id}] wing drones.
   function updateAlienAI(alien, playerState, allAliens, delta) {
     if (!alien) return null;
     delta = delta || 0;

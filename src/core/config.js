@@ -674,6 +674,23 @@ const CONFIG = {
   outpostDefendR: 800,        // enemy inside this of a player outpost → stationed drones launch
   outpostModuleSlots: 4,      // FORTIFY hardpoints per outpost
   outpostStationedMax: 3,     // FORTIFY drone berths per outpost
+  // ---- mending by drones (game/drone_mend.js) ----
+  // In a fight, drones with x points of mending a second between them give one friend cap * x / (cap + x): never the
+  // cap itself, less for each further drone, and more from a better module at any danger. cap is about 45% of the
+  // damage a second the smallest usual enemy group deals there (median of 40 fights: 13, 16, 21, 41, 57, 75, 166, 248,
+  // 347 at danger 1 to 9). battleCap is for duels, where the gentlest hull still loses about 52 a second.
+  mend: {
+    cap: [6, 7, 9, 18, 25, 33, 75, 110, 150], battleCap: 20,
+    droneCap: 0.13,             // of cap, for a drone as the friend: enemies hit drones about 7 times softer than a ship
+                                // (2, 2, 3, 6, 8, 11, 20, 44, 51 a second on a whole wing), and shoot at them first
+    share: 0.85,                // of a shield module, on an Attack or Tank drone: it charges the ship's shield only
+    range: 420, near: 900,      // u: reach of a beam; friends this close to the ship are looked after
+    clear: 1100, quiet: 4,      // the fight is over with no enemy this close and no damage for this many seconds
+    start: 0.03, hold: 4,       // share missing before a drone comes in a fight; seconds it stays with a patient
+    low: 0.35,                  // the ship below this: every drone comes at once
+    think: 4,                   // times a second a drone looks for a patient
+    after: 0.03, lone: 0.01,    // after a fight, on top: share of the friend's pool a second; a drone mending itself
+  },
   // ---- extra game-side nebula clouds (on top of ForgeWorld's 6) ----
   // 2–3 per orbital zone; the asteroid-belt clouds are larger and denser.
   extraNebulaZones: [

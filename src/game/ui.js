@@ -283,7 +283,7 @@ Object.assign(GAME, {
     return this._lo;
   },
   // Active-hull drone wing indicator under the loadout portrait: one dot per
-  // escortSlots hardpoint. Filled = escort/tank on the wing; empty = grey;
+  // escortSlots hardpoint. Filled = on the wing, in the colour of its class; empty = grey;
   // .on = the drone page you're currently editing (when that drone is attached).
   _loRenderWingDots(page) {
     const lo = this._loadoutDOM(); if (!lo || !lo.wingDots) return;
@@ -296,7 +296,7 @@ Object.assign(GAME, {
     }
     let selectedIdx = -1;
     if (page && page.kind === "drone" && page.drone
-        && (page.drone.role === "escort" || page.drone.role === "tank")
+        && this.onWing(page.drone)
         && page.drone.formationIdx != null) {
       selectedIdx = page.drone.formationIdx;
     }
@@ -317,11 +317,11 @@ Object.assign(GAME, {
       dot.className = "loWingDot";
       const slotName = (typeof FLEET !== "undefined" && FLEET.slotNames && FLEET.slotNames[i]) || ("SLOT " + (i + 1));
       if (d) {
-        const isTank = d.role === "tank";
-        dot.classList.add(isTank ? "tank" : "filled");
+        const cls = this.droneClass(d);
+        dot.classList.add(cls === "attack" ? "filled" : cls);
         const tier = (typeof DRONES !== "undefined" && DRONES.tiers && DRONES.tiers[d.tier]) || null;
         dot.title = slotName + " · " + (tier ? tier.name : "drone")
-          + (isTank ? " (tank)" : " (escort)");
+          + " (" + cls + ")";
         // Jump to that wing drone's loadout page when tapped.
         dot.addEventListener("click", () => {
           const pages = this._loPages();
@@ -402,13 +402,12 @@ Object.assign(GAME, {
     if (active) pages.push({ kind: "ship", ship: active });
     // Fleet order for the carousel: wing drones first (formation slot 1..N),
     // then bay/trade/claim/etc. by quality (tier desc) so the best hangar
-    // drones sit right after the escort wing when paging ◀ ▶.
+    // drones sit right after the wing when paging ◀ ▶.
     const fleet = s.playerFleet || [];
     const entries = fleet.map((d, fi) => ({ d, fi }));
-    const onWing = d => d.role === "escort" || d.role === "tank";
-    const wing = entries.filter(e => onWing(e.d))
+    const wing = entries.filter(e => this.onWing(e.d))
       .sort((a, b) => (a.d.formationIdx ?? 99) - (b.d.formationIdx ?? 99));
-    const bay = entries.filter(e => !onWing(e.d))
+    const bay = entries.filter(e => !this.onWing(e.d))
       .sort((a, b) => (b.d.tier || 0) - (a.d.tier || 0) || a.fi - b.fi);
     for (const { d, fi } of wing.concat(bay))
       pages.push({ kind: "drone", drone: d, fleetIdx: fi, source: "fleet" });
@@ -1067,7 +1066,7 @@ Object.assign(GAME, {
     } else {
       const d = page.drone, spec = DRONES.tiers[d.tier];
       const roleLbl = {
-        escort: "ESCORT WING", tank: "TANK WING", hangar: "IN HANGAR",
+        escort: "WING · " + this.droneLabel(d), hangar: "IN HANGAR",
         trade: "ON TRADE RUN", claim: "CLAIM READY",
         reinforce: "REINFORCE QUEUE", stationed: "STATIONED", snd: "SEARCH & DESTROY",
       }[d.role] || d.role;
@@ -1536,7 +1535,7 @@ Object.assign(GAME, {
         };
       } else {
         // Fleet Command: drag a wing/hangar card between #ftWingSec / #ftHangarSec.
-        // Ignore presses that started on a button (JOIN ESCORT / DISMISS / …).
+        // Ignore presses that started on a button (JOIN WING / DISMISS / …).
         const btn = el.closest && el.closest("button,[data-act]");
         const card = el.closest && el.closest(".flCard[data-drag]");
         if (card && !btn && this.state && this.state.dockTab === "fleet") {
@@ -2345,7 +2344,7 @@ Object.assign(GAME, {
         const row = this._drEl("btn:flDestRow", null, picker);
         row.dataset.assignpick = String(fi);
         this._drEl("drTag t" + d.tier, DRONES.tiers[d.tier].name, row);
-        this._drEl("flDestName", (d.role || "").toUpperCase() + " · HP " + Math.round(d.hp) + "/" + d.maxHp, row);
+        this._drEl("flDestName", this.droneLabel(d) + " · HP " + Math.round(d.hp) + "/" + d.maxHp, row);
       }
       const cancel = this._drEl("btn:ghBtn flDestCancel", "cancel", picker);
       cancel.dataset.assigncancel = "1";
@@ -2359,7 +2358,7 @@ Object.assign(GAME, {
         const row = this._drEl("btn:flDestRow", null, picker);
         row.dataset.swappick = String(fi);
         this._drEl("drTag t" + d.tier, DRONES.tiers[d.tier].name, row);
-        this._drEl("flDestName", (d.role || "").toUpperCase() + " · HP " + Math.round(d.hp) + "/" + d.maxHp, row);
+        this._drEl("flDestName", this.droneLabel(d) + " · HP " + Math.round(d.hp) + "/" + d.maxHp, row);
       }
       const cancel = this._drEl("btn:ghBtn flDestCancel", "cancel", picker);
       cancel.dataset.swapcancel = "1";
