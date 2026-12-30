@@ -6464,7 +6464,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   function EQ() { return root.ForgeEquipment || (typeof require !== "undefined" ? require("./equipment_system.js") : null); }
   function CB() { return root.ForgeCombat || (typeof require !== "undefined" ? require("./combat.js") : null); }
 
-  var TIER_ORDER = ["normal", "rare", "unique", "elite"];
+  var TIER_ORDER = ["normal", "rare", "unique", "elite"], CLASS_ORDER = ["fighter", "raider", "gunship", "carrier"];
   var ILVL_BY_TIER = { normal: 3, rare: 8, unique: 11, elite: 15 };
   var WEAPON_DMG = { normal: 8, rare: 11, unique: 13, elite: 15 };
   var DROP_CHANCE = { normal: 0.30, rare: 0.40, unique: 0.45, elite: 0.50 };
@@ -6544,7 +6544,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     bomber:  { signatureBase: "cluster_bomb",    orbit: 580, tag: "BOMB",  close: false }
   };
   var NEUT_FUEL = 25;   // what a neuter takes from the tank each time; it never comes back in flight
-  var SPECIALIST_ROLES = ["webber", "neuter", "emp", "torpedo", "bomber"];
+  var SPECIALIST_ROLES = ["webber", "neuter", "emp", "torpedo", "bomber"], TRICKS = { webber: 1, neuter: 1, emp: 1, tackle: 1 };
 
   // Floor module tier by SEC so high-null fits are not "normal" tack-ons on elite hulls.
   function moduleTierFloor(danger) {
@@ -6652,6 +6652,12 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     if (d <= 6) return r < 0.25 ? "normal" : r < 0.65 ? "rare" : r < 0.90 ? "unique" : "elite";
     return r < 0.15 ? "rare" : r < 0.50 ? "unique" : "elite";
   }
+  // What the game may send at this danger: one column of CONFIG.spawn.
+  function spawnRow(danger) {
+    var S = CONFIG.spawn, i = clamp(Math.round(danger || 1), 1, 9) - 1;
+    return { ships: S.ships[i], lead: S.lead[i], crew: S.crew[i], hull: S.hull[i], tricks: S.tricks[i], siege: S.siege[i], kinds: S.kinds };
+  }
+  function lower(order, a, b) { return order.indexOf(a) < order.indexOf(b) ? a : b; }
   function pickLeaderTierByDanger(danger, rng) {
     rng = rng || Math.random;
     var d = danger || 1;
@@ -6703,21 +6709,10 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   }
 
   function pickSpecialistRole(rng, danger) {
-    rng = rng || Math.random;
-    var d = danger || 3;
-    var siegeMin = 3;
-    try {
-      if (typeof CONFIG !== "undefined" && CONFIG.dangerSiegeMin != null)
-        siegeMin = CONFIG.dangerSiegeMin;
-    } catch (e) {}
-    // Low danger: web/neut/EMP only — no torpedo/bomber (early hulls cannot tank siege).
-    // Mid: siege opens. High: siege-heavy mix.
-    var table = d < siegeMin
-      ? [["webber", 0.42], ["neuter", 0.28], ["emp", 0.30]]
-      : d <= 5
+    var table = (danger || 3) <= 5
       ? [["webber", 0.28], ["neuter", 0.22], ["emp", 0.22], ["bomber", 0.16], ["torpedo", 0.12]]
       : [["webber", 0.18], ["neuter", 0.18], ["emp", 0.22], ["bomber", 0.22], ["torpedo", 0.20]];
-    var r = rng(), acc = 0;
+    var r = (rng || Math.random)(), acc = 0;
     for (var i = 0; i < table.length; i++) {
       acc += table[i][1];
       if (r < acc) return table[i][0];
@@ -6733,30 +6728,19 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     return null;
   }
 
-  function hpScaleForRole(role) {
-    if (role === "logi") return 0.42;
+  function hpScaleForRole(role, row) {   // these fly a player's hull, the others npc_fighter
+    if (role === "logi") return 0.25;
     if (role === "carrier") return 0.38;
-    if (role === "officer") return 0.40;
+    if (role === "officer") return row.hull === "raider" ? 0.15 : 0.40;
+    if (role === "bomber" || role === "torpedo") return 0.15;
     return 1;
   }
 
-  // Pack kinds favor dense specialist swarms. True capitals are rare bosses.
+  // Which kind of pack; generateGroup turns one that CONFIG.spawn does not have yet at this danger into a swarm.
   function pickPackKind(danger, rng) {
-    rng = rng || Math.random;
-    var r = rng(), d = danger || 1;
-    var siegeMin = 3;
-    try {
-      if (typeof CONFIG !== "undefined" && CONFIG.dangerSiegeMin != null)
-        siegeMin = CONFIG.dangerSiegeMin;
-    } catch (e) {}
-    if (d <= 2) return r < 0.70 ? "swarm" : r < 0.90 ? "tackle" : "logi";
+    var r = (rng || Math.random)(), d = danger || 1;
     if (d <= 4) return r < 0.45 ? "swarm" : r < 0.75 ? "tackle" : r < 0.92 ? "logi" : "peer";
-    if (d <= 6) {
-      // Capitals only once siege roles are legal.
-      if (d < siegeMin + 2)
-        return r < 0.40 ? "swarm" : r < 0.70 ? "tackle" : r < 0.90 ? "peer" : "logi";
-      return r < 0.35 ? "swarm" : r < 0.60 ? "tackle" : r < 0.82 ? "peer" : r < 0.94 ? "logi" : "carrier";
-    }
+    if (d <= 6) return r < 0.35 ? "swarm" : r < 0.60 ? "tackle" : r < 0.82 ? "peer" : r < 0.94 ? "logi" : "carrier";
     // Null-sec: mostly big specialist clouds; capitals uncommon (~8%).
     return r < 0.30 ? "swarm" : r < 0.55 ? "tackle" : r < 0.78 ? "peer" : r < 0.92 ? "logi" : "carrier";
   }
@@ -6780,11 +6764,11 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     opts = opts || {};
     var F = normFaction(faction);
     if (!F) throw new Error("ForgeFaction: unknown faction '" + faction + "'");
-    tier = normTier(tier);
+    var danger = opts.danger != null ? opts.danger : 1, row = spawnRow(danger);
+    tier = lower(TIER_ORDER, normTier(tier), opts.isLeader ? row.lead : row.crew);
     var Items = IS(), Equip = EQ();
     if (!Items || !Equip) throw new Error("ForgeFaction: ForgeItemSystem + ForgeEquipment required");
     var rng = opts.rng || Math.random;
-    var danger = opts.danger != null ? opts.danger : 1;
     var ilvl = ilvlForDanger(tier, danger, opts.ilvl);
     var role = opts.role || "fighter";
     var hullKey = opts.hullKey || pickHullKey(F, role, tier);
@@ -6807,7 +6791,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     }
 
     // Same rules as the player: hull.baseShip + catalog modules.
-    var scale = opts.hpScale != null ? opts.hpScale : hpScaleForRole(role);
+    var scale = opts.hpScale != null ? opts.hpScale : hpScaleForRole(role, row);
     var base;
     if (spec) {
       base = {
@@ -6861,6 +6845,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     else if (packRole === "tackle" || packRole === "swarm"
         || packRole === "webber" || packRole === "neuter" || packRole === "emp")
       shipClass = (shipClass === "carrier" || shipClass === "gunship") ? "raider" : (shipClass === "raider" ? "fighter" : shipClass);
+    shipClass = lower(CLASS_ORDER, lower(CLASS_ORDER, shipClass, row.hull), opts.maxClass || "carrier");
     var hullR = HULLR_BY_CLASS[shipClass] || 14;
     var ehpMul = EHP_BY_CLASS[shipClass] || 1;
     var dmgMul = DMG_BY_CLASS[shipClass] || 1;
@@ -7047,7 +7032,9 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     var rng = opts.rng || Math.random;
     var dang = opts.danger != null ? opts.danger : 1;
     var leaderTier = opts.leaderTier != null ? opts.leaderTier : pickLeaderTierByDanger(dang, rng);
+    var row = spawnRow(dang), tricks = row.tricks, siege = row.siege;   // the last two: how many of them are still allowed
     var kind = opts.packRole || opts.kind || (opts.followerCount != null ? "escort" : "swarm");
+    if (dang < row.kinds[kind]) kind = "swarm";
     var count;
     if (opts.followerCount != null) count = opts.followerCount;
     else if (kind === "swarm") {
@@ -7060,40 +7047,25 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     else if (kind === "carrier") count = 5 + Math.floor(rng() * 3);    // capital + fat wing
     else if (kind === "peer") count = 6 + Math.floor(rng() * 3);       // gunship lead + mix
     else count = 4 + Math.floor(rng() * 3);
-    count = clamp(count, 0, 14);
+    count = clamp(count, 0, row.ships - 1);
     _gid += 1;
     var groupId = "grp_" + F.key + "_" + _gid;
 
     // Swarm/tackle leads stay small; peer = gunship (not capital); carrier rare boss.
     var leadRole = "officer";
-    if (kind === "swarm" || kind === "escort") leadRole = (rng() < 0.55) ? "emp" : "fighter";
+    if (kind === "swarm" || kind === "escort") leadRole = (tricks && rng() < 0.55) ? "emp" : "fighter";
     else if (kind === "logi") leadRole = "logi";
     else if (kind === "tackle") leadRole = "webber";
     else if (kind === "carrier") leadRole = "carrier";
     else if (kind === "peer") leadRole = "officer"; // gunship-class perimeter gun
 
+    if (TRICKS[leadRole]) tricks--;
+
     var leader = generateAlienShip(faction, leaderTier, {
       rng: rng, x: pos.x, y: pos.y, groupId: groupId, isLeader: true, ilvl: opts.ilvl,
       role: leadRole, packRole: leadRole === "officer" ? "officer" : leadRole,
-      danger: dang
+      danger: dang, maxClass: kind === "carrier" ? "carrier" : kind === "peer" ? "gunship" : "raider"
     });
-    // Swarm/tackle/logi leads stay frigate/raider — no accidental capital from elite bump.
-    if (kind === "swarm" || kind === "escort" || kind === "tackle" || kind === "logi") {
-      if (leader.shipClass === "carrier" || leader.shipClass === "gunship") {
-        leader.shipClass = "raider";
-        leader.r = HULLR_BY_CLASS.raider;
-        leader.mass = MASS_BY_CLASS.raider;
-        leader.subsystems = null;
-      }
-    }
-    // Cap peer leaders at gunship — no accidental capital from elite tier bump.
-    if (kind === "peer" && leader.shipClass === "carrier") {
-      leader.shipClass = "gunship";
-      leader.r = HULLR_BY_CLASS.gunship;
-      leader.mass = MASS_BY_CLASS.gunship;
-      // Re-attach if the elite bump briefly made a carrier before the cap.
-      if (!leader.subsystems || !leader.subsystems.length) attachSubsystems(leader, rng);
-    }
     leader.orbitRadius = leadRole === "carrier" ? 780
       : leadRole === "webber" || leadRole === "tackle" ? 220
       : leadRole === "emp" ? 300
@@ -7108,11 +7080,6 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       attachSubsystems(leader, rng);
 
     var followers = [];
-    var siegeMin = 3;
-    try {
-      if (typeof CONFIG !== "undefined" && CONFIG.dangerSiegeMin != null)
-        siegeMin = CONFIG.dangerSiegeMin;
-    } catch (e) {}
     for (var i = 0; i < count; i++) {
       var a = (i / Math.max(1, count)) * Math.PI * 2;
       var fRole = "fighter";
@@ -7122,7 +7089,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
         // Capital wing: tacklers + EMP + siege on the perimeter (siege only when legal).
         if (i === 0) fRole = "webber";
         else if (i === 1) fRole = "emp";
-        else if (i === 2) fRole = (dang >= siegeMin) ? "bomber" : "neuter";
+        else if (i === 2) fRole = "bomber";
         else fRole = pickSpecialistRole(rng, dang);
       } else if (kind === "swarm" || kind === "escort") {
         // Swarm cloud: mostly close specialists + a few gun drones.
@@ -7130,6 +7097,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
         // Keep siege roles rarer in pure swarms even when legal.
         if ((fRole === "torpedo" || fRole === "bomber") && rng() < 0.55) fRole = "webber";
       } else if (kind === "logi" && i === 0) fRole = "webber";
+      if (TRICKS[fRole] && --tricks < 0 || (fRole === "bomber" || fRole === "torpedo") && --siege < 0) fRole = "fighter";
       var fTier = pickFollowerTier(dang, rng);
       var f = generateAlienShip(faction, fTier, {
         rng: rng, x: pos.x + Math.cos(a) * 70, y: pos.y + Math.sin(a) * 70,
@@ -7150,13 +7118,41 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     var gid = (alienOrId && typeof alienOrId === "object") ? alienOrId.groupId : alienOrId;
     var n = 0;
     if (alienOrId && typeof alienOrId === "object" && !gid) { // solo alien, no squad
-      if (alienOrId.state !== "DEAD") { alienOrId.state = "ALERT"; alienOrId.aggro = true; n = 1; }
+      if (alienOrId.state !== "DEAD") { wake(alienOrId); n = 1; }
       return n;
     }
     (allAliens || []).forEach(function (a) {
-      if (a && a.groupId === gid && a.state !== "DEAD") { a.state = "ALERT"; a.aggro = true; n++; }
+      if (a && a.groupId === gid && a.state !== "DEAD") { wake(a); n++; }
     });
     return n;
+  }
+  function wake(a) { a.state = "ALERT"; a.aggro = true; a._woken = true; }
+
+  /* ── home: where a ship belongs, how far it follows (CONFIG.home) ─────────── */
+
+  // alien.home = { kind, x, y } comes from the place that sends it (outpost, base, patrol); a ship without one belongs where it wakes.
+  function homeRule(alien) {
+    if (!alien.home) alien.home = { kind: "squad", x: alien.x, y: alien.y };
+    return CONFIG.home[alien.home.kind];
+  }
+  // Break off: too far from home, or enough others are out there already. `player._out` counts them over one frame.
+  function atLimit(alien, rule) {   // before the limit: it flies on while it turns, big ships for long
+    var dx = alien.x - alien.home.x, dy = alien.y - alien.home.y, far = Math.hypot(dx, dy) || 1;
+    return far + 3 / flightStats(alien).turn * Math.max(0, ((alien.vx || 0) * dx + (alien.vy || 0) * dy) / far) > rule.limit;
+  }
+  function mustTurnBack(alien, rule, player) {
+    var far = dist(alien, alien.home);
+    if (atLimit(alien, rule) || dist(player, alien.home) > rule.limit + 1500) return true;   // out of its reach, or the player long gone
+    if (far < CONFIG.homePost + 150) return false;
+    player._out = (player._out || 0) + 1;
+    return player._out > spawnRow(alien._dangerLevel || alien._genDanger).ships;
+  }
+  function goHome(alien) { alien.state = "HOME"; alien.aggro = false; alien._homeT = 0; }
+  function mendAtHome(alien, delta) {
+    var hp = alien.hp; if (hp._sinceHit < 8) return;
+    var k = delta / CONFIG.homeMend;
+    hp.armor = Math.min(hp.armorMax, hp.armor + hp.armorMax * k);
+    hp.hull = Math.min(hp.hullMax, hp.hull + hp.hullMax * k);
   }
 
   /* ── AI ──────────────────────────────────────────────────────────────────── */
@@ -7416,14 +7412,6 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     return null;
   }
 
-  function nearestNebula(alien, player) {
-    var list = player && player.nebulae;
-    if (!list || !list.length) return null;
-    var best = null, bd = Infinity;
-    for (var i = 0; i < list.length; i++) { var d = dist(alien, list[i]); if (d < bd) { bd = d; best = list[i]; } }
-    return best;
-  }
-
   // Guns free-track — range check only, no facing requirement.
   function tickLogi(alien, allAliens, delta) {
     alien._logiBeam = null;
@@ -7521,7 +7509,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       if (alien._neutT <= 0) alien._neutDrain = 0;
     }
 
-    if (alien._scatterT > 0) {   // flee erratically away from the player, then resume
+    if (alien._scatterT > 0 && !(alien.home && atLimit(alien, homeRule(alien)))) {   // flee erratically away from the player, then resume
       var sa = Math.atan2(alien.y - player.y, alien.x - player.x) + (alien._jitter || 0);
       steerTo(alien, alien.x + Math.cos(sa) * 300, alien.y + Math.sin(sa) * 300, speed, delta);
       return { state: alien.state, scattering: true, fired: false, shot: null };
@@ -7534,10 +7522,23 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     var retreatAt = (alien.retreatHull != null && alien.retreatHull > 0) ? alien.retreatHull : SOFT_RETREAT;
     var fs = flightStats(alien);
     var cruise = fs.maxSpeed;
+    var rule = alien.state !== "IDLE" || alien.home ? homeRule(alien) : null, atHome = rule && dist(alien, alien.home) < CONFIG.homePost, near = rule && dist(player, alien.home) < rule.wake;
+    if (rule && (alien.state === "APPROACH" || alien.state === "COMBAT") && mustTurnBack(alien, rule, player)) goHome(alien);
 
     switch (alien.state) {
-      case "IDLE":
-        break;                                   // dormant until activateGroup wakes it
+      case "IDLE":                               // dormant until activateGroup wakes it, or the player comes back
+        if (!rule) break;
+        if (alien._woken && near) wake(alien);
+        else if (alien._woken && !atHome) goHome(alien);
+        else mendAtHome(alien, delta);
+        break;
+      case "HOME":                               // breaks off: does not fire, turns only on whoever hits it or comes to its home
+        alien._raidTraderId = null;              // no trader is worth another turn (npc_traders.js would send it off again)
+        alien._homeT = (alien._homeT || 0) + delta;
+        if (dist(alien, alien.home) < rule.limit * 0.7 && (near || alien._homeT > 4 && alien.hp._sinceHit < 0.5 && dist(player, alien.home) < rule.limit)) { wake(alien); break; }
+        if (dist(alien, alien.home) < 150) { alien.state = "IDLE"; alien.vx = alien.vy = 0; break; }
+        steerTo(alien, alien.home.x, alien.home.y, cruise, delta);
+        break;
       case "ALERT":
         alien.state = "APPROACH";
         steerTo(alien, tgt.x, tgt.y, cruise, delta);
@@ -7565,14 +7566,12 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
         fired = r.fired; shot = r.shot; killedDrone = !!r.killedDrone;
         break;
       case "RETREAT":
-        // Stay away until hull recovers above the threshold + buffer, or run long enough
-        if (alien.hp.hull / alien.hp.hullMax >= retreatAt + 0.12) { alien.state = "COMBAT"; break; }
-        var nb = nearestNebula(alien, player);
-        if (nb) steerTo(alien, nb.x, nb.y, cruise * 0.95, delta);
-        else {
-          var fa = Math.atan2(alien.y - player.y, alien.x - player.x);
-          steerTo(alien, alien.x + Math.cos(fa) * 450, alien.y + Math.sin(fa) * 450, cruise, delta);
-        }
+        // Home, and behind it from the player's side, until the hull is well above the threshold again
+        if (alien.hp.hull / alien.hp.hullMax >= retreatAt + 0.12) { alien.state = near ? "COMBAT" : "HOME"; break; }
+        mendAtHome(alien, delta);
+        var hd = dist(alien.home, player) || 1, hx = alien.home.x + (alien.home.x - player.x) / hd * CONFIG.homeHide, hy = alien.home.y + (alien.home.y - player.y) / hd * CONFIG.homeHide;
+        if (Math.hypot(hx - alien.x, hy - alien.y) > 80) steerTo(alien, hx, hy, cruise, delta);
+        else { alien.vx = 0; alien.vy = 0; }
         break;
       default: break;
     }
@@ -7775,7 +7774,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       check(vex.state === "IDLE" && vex.hp.shield === vex.hp.shieldMax, "new ship starts IDLE at full shield");
 
       // 2. Krag: heavily armored, cannon, resist above base, high damage (damage rig).
-      var krag = generateAlienShip("krag", "elite", { rng: rng, role: "officer" });
+      var krag = generateAlienShip("krag", "elite", { rng: rng, role: "officer", isLeader: true, danger: 5 });
       check(krag.weapon.weapon.type === "cannon", "krag should carry a cannon");
       check(krag.hp.armorMax > 400, "krag officer armor should be player-grade, got " + krag.hp.armorMax);
       check(krag.hp.res.armor > 0.1, "krag armor resist should exceed 0.1, got " + krag.hp.res.armor);
@@ -7797,7 +7796,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       check(nox.hp.hull === 55, "nox hull should regen 50→55 after 10s, got " + nox.hp.hull);
 
       // 5. Group: elite swarm lead (fighter/EMP closer) + specialist wing, shared id.
-      var grp = generateGroup("vex", { x: 0, y: 0 }, { rng: seedRng(7), leaderTier: "elite", followerCount: 3, packRole: "swarm" });
+      var grp = generateGroup("vex", { x: 0, y: 0 }, { rng: seedRng(7), leaderTier: "elite", followerCount: 3, packRole: "swarm", danger: 4 });
       check(grp.leader.isLeader && grp.leader.tier === "elite" && grp.leader.orbitRadius >= 200,
         "leader wrong orbit=" + grp.leader.orbitRadius);
       check(grp.followers.length === 3, "should spawn 3 followers, got " + grp.followers.length);
@@ -7806,37 +7805,21 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       // Specialist orbits span close web (~170) through siege (~720); stagger stays in band.
       check(grp.followers.every(function (f) { return f.groupId === grp.groupId && !f.isLeader && f.orbitRadius >= 150 && f.orbitRadius <= 800; }),
         "followers should share groupId and orbit 150–800: " + grp.followers.map(function (f) { return f.orbitRadius; }));
-      var logiG = generateGroup("vex", { x: 0, y: 0 }, { rng: seedRng(19), packRole: "logi", followerCount: 3, leaderTier: "rare" });
+      var logiG = generateGroup("vex", { x: 0, y: 0 }, { rng: seedRng(19), packRole: "logi", followerCount: 3, leaderTier: "rare", danger: 5 });
       check(logiG.leader.packRole === "logi" && logiG.leader.logiRate > 0, "logi pack leader should transmit shields");
       check(logiG.followers.some(function (f) { return f.packRole === "webber" || f.packRole === "fighter"; }),
         "logi screen should include support wing");
 
-      // 5b. Low-sec siege gate: no torpedo/bomber roles at danger < siegeMin.
-      var siegeHits = 0, siegeMinT = 3;
-      try {
-        if (typeof CONFIG !== "undefined" && CONFIG.dangerSiegeMin != null) siegeMinT = CONFIG.dangerSiegeMin;
-      } catch (e2) {}
-      for (var si = 0; si < 80; si++) {
-        var lowSw = generateGroup("vex", { x: 0, y: 0 }, {
-          rng: seedRng(1000 + si), followerCount: 6, packRole: "swarm", danger: 1 + (si % 2)
-        });
-        var wing = [lowSw.leader].concat(lowSw.followers);
-        for (var wi = 0; wi < wing.length; wi++) {
-          var pr = wing[wi].packRole;
-          if (pr === "torpedo" || pr === "bomber") siegeHits++;
+      // 5b. No squad is more than CONFIG.spawn allows at its danger, whatever is asked for.
+      ["swarm", "escort", "tackle", "logi", "peer", "carrier"].forEach(function (kind, k) {
+        for (var d = 1; d <= 9; d++) for (var n = 0; n < 12; n++) {
+          var g = generateGroup("vex", { x: 0, y: 0 }, { rng: seedRng(1000 + n + d * 20 + k * 200), leaderTier: "elite", followerCount: 14, packRole: kind, danger: d });
+          var all = [g.leader].concat(g.followers), row = spawnRow(d), of = function (roles) { return all.filter(function (a) { return roles.indexOf(a.packRole) !== -1; }).length; };
+          check(all.length === row.ships && of(["webber", "neuter", "emp", "tackle"]) <= row.tricks && of(["bomber", "torpedo"]) <= row.siege
+            && all.every(function (a) { return lower(CLASS_ORDER, a.shipClass, row.hull) === a.shipClass && lower(TIER_ORDER, a.tier, a.isLeader ? row.lead : row.crew) === a.tier; }),
+            kind + " at danger " + d + " breaks the table");
         }
-      }
-      check(siegeHits === 0, "low-sec swarms must not roll torpedo/bomber, got " + siegeHits);
-      var midSiege = 0;
-      for (var mi = 0; mi < 40; mi++) {
-        var midSw = generateGroup("krag", { x: 0, y: 0 }, {
-          rng: seedRng(2000 + mi), followerCount: 6, packRole: "swarm", danger: siegeMinT + 1
-        });
-        midSw.followers.forEach(function (f) {
-          if (f.packRole === "torpedo" || f.packRole === "bomber") midSiege++;
-        });
-      }
-      check(midSiege > 0, "mid-sec swarms should still be able to roll siege roles");
+      });
 
       // 5c. High-SEC fits + HP scale: null-sec officers out-tank / out-gun dock rats.
       var softOff = generateAlienShip("vex", "rare", { rng: seedRng(9), role: "officer", danger: 1 });
@@ -7881,16 +7864,20 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       check(everFired, "leader should fire in COMBAT (combat.js present)");
       check(player.hp.shield < 200, "player should have taken alien fire, shield=" + player.hp.shield);
 
-      // 8. Nox RETREAT when hull < 30%, fleeing toward the nearest nebula.
-      var noxR = generateAlienShip("nox", "normal", { rng: seedRng(3), x: 500, y: 0, role: "fighter" });
-      noxR.state = "COMBAT"; noxR._hullRegenAmt = 0; // isolate movement from regen
-      noxR.hp.hull = noxR.hp.hullMax * 0.2;
-      var pl2 = { x: 0, y: 0, nebulae: [{ x: 5000, y: 0 }] };
-      var evR = updateAlienAI(noxR, pl2, [noxR], 0.5);   // COMBAT → RETREAT (transition frame)
-      check(evR.state === "RETREAT", "low-hull nox should RETREAT, got " + evR.state);
-      var before = noxR.x;
-      updateAlienAI(noxR, pl2, [noxR], 0.5);             // now flee toward the nebula
-      check(noxR.x > before, "retreating nox should move toward the nebula (away from player at origin)");
+      // 8. Home: a hurt ship flees to it, a drawn out one breaks off at the limit, does not fire, and rests there; the table caps how many follow.
+      var foe = function (id, danger) { var a = generateAlienShip("nox", "normal", { rng: seedRng(id), x: id * 20, y: 0, role: "fighter", danger: danger }); activateGroup(a, [a]); return a; };
+      var hurt = foe(3, 1); hurt._hullRegenAmt = 0; hurt.state = "COMBAT"; hurt.x = 1500; hurt.home = { kind: "squad", x: 0, y: 0 }; hurt.hp.hull = hurt.hp.hullMax * 0.2;
+      var far = { x: 1700, y: 0 };
+      check(updateAlienAI(hurt, far, [hurt], 0.1).state === "RETREAT", "low-hull nox should RETREAT, got " + hurt.state);
+      for (t = 0; t < 300; t++) updateAlienAI(hurt, far, [hurt], 1 / 30);
+      check(hurt.x < 700, "a hurt ship should flee home, is at " + hurt.x);
+      var one = foe(1, 1), run = { x: 0, y: 0, hp: { shield: 1e9, shieldMax: 1e9, armor: 1, armorMax: 1, hull: 1, hullMax: 1, res: {} } }, out = 0, shots = 0;
+      for (t = 0; t < 1800; t++) { run.x = Math.min(9000, run.x + 10); run._out = 0; var ho = updateAlienAI(one, run, [one], 1 / 30); out = Math.max(out, dist(one, one.home)); if (ho.state === "HOME" && ho.fired) shots++; }
+      check(out > 1500 && out < CONFIG.home.squad.limit, "should follow to its limit, went " + Math.round(out));
+      check(one.state === "IDLE" && dist(one, one.home) < CONFIG.homePost && !shots, "should be home and quiet, is " + one.state + " at " + Math.round(dist(one, one.home)));
+      var ten = []; for (t = 0; t < 10; t++) ten.push(foe(t + 20, 2));
+      for (t = 0; t < 240; t++) { run.x = 2500; run._out = 0; ten.forEach(function (a) { updateAlienAI(a, run, ten, 1 / 30); }); }
+      check(ten.filter(function (a) { return dist(a, a.home) > CONFIG.homePost + 200; }).length <= spawnRow(2).ships, "no more than the table's number may follow");
 
       // 9. Leader death → followers scatter for ~3s, then resume.
       var grp2 = generateGroup("krag", { x: 0, y: 0 }, { rng: seedRng(11), leaderTier: "rare", followerCount: 2, packRole: "swarm" });
@@ -7931,7 +7918,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       check(pir.faction === "pirate" && /Pirate/.test(pir.name), "pirate hull should name a raider, got " + pir.name);
 
       // 14. Gunship/carrier hardpoints: lock hull only after all subs down.
-      var peer = generateGroup("vex", { x: 0, y: 0 }, { rng: seedRng(42), packRole: "peer", followerCount: 2 });
+      var peer = generateGroup("vex", { x: 0, y: 0 }, { rng: seedRng(42), packRole: "peer", followerCount: 2, danger: 5 });
       check(peer.leader.shipClass === "gunship" || peer.leader.shipClass === "carrier",
         "peer lead should be gunship/carrier, got " + peer.leader.shipClass);
       check(peer.leader.subsystems && peer.leader.subsystems.length === 3, "gunship should attach 3 hardpoints");
@@ -7945,7 +7932,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
         if (exposed) check(hullExposed(peer.leader) === true, "final hardpoint should expose hull");
       });
       check(hullExposed(peer.leader) === true, "all hardpoints down → hull exposed");
-      var cap = generateGroup("krag", { x: 10, y: 10 }, { rng: seedRng(7), packRole: "carrier", followerCount: 2 });
+      var cap = generateGroup("krag", { x: 10, y: 10 }, { rng: seedRng(7), packRole: "carrier", followerCount: 2, danger: 9 });
       check(cap.leader.subsystems && cap.leader.subsystems.length === 3, "carrier should attach 3 hardpoints");
       var swarm = generateGroup("nox", { x: 0, y: 0 }, { rng: seedRng(3), packRole: "swarm", followerCount: 3 });
       check(!swarm.leader.subsystems || swarm.leader.subsystems.length === 0
@@ -9305,8 +9292,28 @@ const CONFIG = {
     { maxDist: 65000, level: 8 },
     { maxDist: 1e12,  level: 9 },
   ],
-  // Siege specialists (torpedo / bomber) never roll at or below this danger.
-  dangerSiegeMin: 3,
+  // ---- what may spawn at danger 1..9, for every squad in the game (generateGroup, src/modules/faction.js) ----
+  spawn: {
+    ships:  [3, 4, 5, 6, 7, 8, 9, 10, 12],   // in a squad; also how many leave their post to follow the player at once, all squads together
+    lead:   ["rare", "rare", "unique", "elite", "elite", "elite", "elite", "elite", "elite"],       // best tier of a leader
+    crew:   ["normal", "rare", "rare", "unique", "unique", "elite", "elite", "elite", "elite"],     // of the others
+    hull:   ["raider", "raider", "raider", "gunship", "gunship", "gunship", "gunship", "carrier", "carrier"],   // biggest class
+    tricks: [0, 0, 1, 2, 3, 4, 4, 5, 6],     // ships with web, neuter or EMP in a squad
+    siege:  [0, 0, 0, 0, 1, 1, 2, 2, 3],     // bombers and torpedo boats in a squad
+    kinds:  { swarm: 1, escort: 1, logi: 4, tackle: 4, peer: 5, carrier: 8 },   // first danger of each kind of pack; below it a swarm comes
+  },
+  // ---- where enemies belong (updateAlienAI): units from home, seconds of play ----
+  // limit: that far they follow, then they break off and fly home. wake: a player this close to their home is attacked again.
+  // dead: a killed ship is missing that long, saved with the game.
+  home: {
+    squad:   { limit: 3500, wake: 900, dead: 1800 },   // a pack on the map, and whatever has no other place: where it was woken
+    patrol:  { limit: 3000, wake: 500, dead: 600 },    // its outpost; dead: until that outpost sends the next one
+    outpost: { limit: 2500, wake: 800, dead: 1800 },
+    base:    { limit: 4000, wake: 1000, dead: 1800 },
+    site:    { limit: 2600, wake: 1100 },              // its dead come back with the site's own waves (SITE_RESPAWN)
+  },
+  homePost: 450, homeHide: 900,   // u: this near counts as at home; a badly hurt ship keeps this far behind its home
+  homeMend: 300,                  // s at home without a hit, from wreck to whole
   outpostMinDist: 7200,       // organic spacing (≈1-in-5 of the 1425 regions)
   outpostDockR: 110,          // turn-in / capture radius
   outpostGuardStreamR: 5200,  // materialize guards inside this ship distance
@@ -10089,7 +10096,6 @@ const SITE_FIGHT = {
   pair: 20, pairNear: 900,   // the second twin must fall within pair seconds; the clock stands while the ship is further off than pairNear
   crew: 2, brood: 9,         // a hive sends a guard every brood seconds while fewer than crew live
   sight: 34, memory: 4, sweep: 0.55, dim: 0.5, chain: 0.3,   // sight: half angle of the sweep light; dim: what is left of range and turn without a mast
-  follow: 2600,              // guards hunt the ship until it is this far from the middle of the site; then they go home, and meet it again when it comes back
 };
 
 // bodies: [model, x, y, turn, size] in world units from the middle of the site; a body is solid, so it is cover too. Models and their sizes: site_rig.js.
@@ -15350,10 +15356,6 @@ Object.assign(GAME, {
   setTapFlyDest(sx, sy) {
     const s = this.state;
     if (!s || !s.tapFly || s.docked || s.onPlanet || s.dead) return false;
-    if ((s.scrambledT || 0) > 0) {
-      if (typeof toast === "function") toast("drive scrambled", "#ff6b6b", 1.4);
-      return false;
-    }
     if (s.fuelOut || s.fuel <= 0.01) {
       if (typeof toast === "function") toast("engines dead — no course", "#ff6b6b", 1.4);
       return false;
@@ -19581,15 +19583,50 @@ const PATROLS = {
   orbitOmega: 0.05,                    // rad/s (~50 u/s at 1000u)
   engageR: 500, aggroEngageR: 1500,    // picket trigger / aggressive-on-sight
   life: 180,                           // seconds before an unbothered patrol stands down
+  strayR: 9000,                        // a squad of no place, home again and this far from the player, is gone
   despawnR: 12000,                     // player past this → fold the patrol out
 };
 
 Object.assign(GAME, {
   initEncounters(s) { s = s || this.state; s.encounters = []; s.patrols = []; this._nextEncId = 1; },
 
+  // ---- the packs of the map: round every planet and in the big clouds, the same in every game ----
+  // squads: { k, x, y, faction, n, lost: { ship: clock() of its death } }. A dead ship is missing until its time is up,
+  // over saves too; then the pack is whole again, but never while the player is near.
+  seedSquads() {
+    const s = this.state, at = (x, y, faction) => s.squads.push({ k: s.squads.length, x, y, faction, lost: {}, ships: [] });
+    const rng = ForgeItemSystem.seedRng(4242); s.squads = [];
+    for (const p of s.planets) for (let n = 1 + ((rng() * 2) | 0); n > 0; n--) {
+      const a = rng() * TAU, d = p.r * 3 + rng() * p.r * 4;
+      at(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.faction);
+    }
+    for (const neb of ForgeWorld.getNebulas()) for (let g = 0; g < CONFIG.groupsPerNebula; g++)   // pirate voids: the nearest hub's navy
+      at(neb.pos.x + (rng() - 0.5) * neb.radius, neb.pos.y + (rng() - 0.5) * neb.radius, this.spawnFactionAt(neb.pos.x, neb.pos.y));
+    for (const q of s.squads) this._fillSquad(q);
+  },
+  _fillSquad(q) {   // the same ships every time: rolled from the pack's own number
+    const s = this.state, rng = ForgeItemSystem.seedRng(7000 + q.k), danger = getDangerLevel(q.x, q.y);
+    const grp = ForgeFaction.generateGroup(q.faction, q, { rng, packRole: ForgeFaction.pickPackKind(danger, rng), danger });
+    q.ships = [grp.leader, ...grp.followers];
+    q.ships.forEach((a, i) => { if (q.lost[i] == null) s.aliens.push(applyDangerToShip(a, danger)); });
+  },
+  updateSquads() {
+    const s = this.state, now = this.clock();
+    for (const q of s.squads) {
+      q.ships.forEach((a, i) => { if (a.hp.hull <= 0 && q.lost[i] == null) q.lost[i] = now; });
+      const due = Object.values(q.lost).some(t => now - t > CONFIG.home.squad.dead);
+      if (!due || this.dist(s.x, s.y, q.x, q.y) < PATROLS.strayR) continue;
+      s.aliens = s.aliens.filter(a => !q.ships.includes(a));
+      for (const i in q.lost) if (now - q.lost[i] > CONFIG.home.squad.dead) delete q.lost[i];
+      this._fillSquad(q);
+    }
+    if (s.aliens.some(a => a._stray)) s.aliens = s.aliens.filter(a => !(a._stray && a.state === "IDLE" && !a._raidTraderId && this.dist(s.x, s.y, a.x, a.y) > PATROLS.strayR));
+  },
+
   // per-frame: age + drift + cull, roll a spawn, trigger on player approach
   updateEncounters(dt, s) {
     s = s || this.state;
+    this.updateSquads();
     this.updateFactionPatrols(dt, s);
     const enc = s.encounters;
     for (let i = enc.length - 1; i >= 0; i--) {
@@ -19645,19 +19682,16 @@ Object.assign(GAME, {
   },
 
   // spawn a squad at (x,y) already ALERT — flying into an encounter drags you
-  // in. Squad SIZE and STATS follow local SEC (distance-to-station): danger 1-3
-  // fields 1-2 ships at half strength, danger 7-9 fields 3-6 ships at up to 3.5× hp.
-  // generateGroup clamps followers to 2-4, so over-provision and keep `size`.
+  // in. Size by local danger (dangerGroupSize), strength by CONFIG.spawn.
   _encGroup(s, faction, x, y, opts) {
     opts = opts || {};
     const dl = getDangerLevel(x, y);
     const size = dangerGroupSize(dl, rnd);
     const grp = ForgeFaction.generateGroup(faction, { x, y }, {
-      rng: rnd, followerCount: clamp(size - 1, 2, 4),
-      leaderTier: dl >= 3 ? undefined : "rare", danger: dl,
+      rng: rnd, followerCount: size - 1, danger: dl,
     });
-    const squad = [grp.leader, ...grp.followers].slice(0, Math.max(1, size));
-    for (const a of squad) { applyDangerToShip(a, dl); s.aliens.push(a); }
+    const squad = [grp.leader, ...grp.followers];
+    for (const a of squad) { applyDangerToShip(a, dl); a._stray = true; s.aliens.push(a); }
     if (opts.alert !== false) ForgeFaction.activateGroup(grp.leader, squad);
     return squad;
   },
@@ -19770,9 +19804,10 @@ Object.assign(GAME, {
     for (let i = s.patrols.length - 1; i >= 0; i--) {
       const p = s.patrols[i];
       p.ships = p.ships.filter(sh => sh.state !== "DEAD" && sh.hp.hull > 0 && s.aliens.includes(sh));
-      if (!p.ships.length) { s.patrols.splice(i, 1); continue; }
-      if (!p.engaged && p.ships.some(sh => sh.aggro || sh.hp.hull < sh.hp.hullMax)) p.engaged = true;
+      if (!p.ships.length) { p.host.patrolLost = this.clock(); s.patrols.splice(i, 1); continue; }
+      if (!p.engaged && p.ships.some(sh => sh.aggro || sh.hp._sinceHit < 1)) p.engaged = true;
       if (this.dist(s.x, s.y, p.cx, p.cy) > PATROLS.despawnR) { this._despawnPatrol(p, s, i); continue; }
+      if (p.engaged && p.ships.every(sh => sh.state === "IDLE")) { p.engaged = false; p.t = PATROLS.life; p.r = CONFIG.homePost; for (const sh of p.ships) sh._woken = false; }   // home again: back to their rounds
       if (p.engaged) continue;   // ForgeFaction AI owns them once the shooting starts
       p.t -= dt;
       if (p.t <= 0) { this._despawnPatrol(p, s, i); continue; }   // shift over, nothing happened
@@ -19803,7 +19838,7 @@ Object.assign(GAME, {
     for (const st of ForgeWorld.getStations())
       if (this.dist(s.x, s.y, st.pos.x, st.pos.y) < PATROLS.stationClearR) return;
     const cands = (s.outposts || []).filter(o => {
-      if (!CONFIG.factions.includes(o.owner)) return false;
+      if (!CONFIG.factions.includes(o.owner) || this.clock() - o.patrolLost < CONFIG.home.patrol.dead) return false;
       const d = this.dist(s.x, s.y, o.x, o.y);
       return d > PATROLS.spawnMin && d < PATROLS.spawnMax;
     });
@@ -19815,10 +19850,10 @@ Object.assign(GAME, {
     const angle = rnd() * TAU;
     const dl = o.dangerLevel || getDangerLevel(o.x, o.y);   // stats scale with local SEC
     const grp = ForgeFaction.generateGroup(o.owner, { x: o.x + Math.cos(angle) * r, y: o.y + Math.sin(angle) * r },
-      { rng: rnd, followerCount: 1 + (rnd() * 2 | 0), leaderTier: dl >= 3 ? undefined : "rare", danger: dl });   // 2–3 ships
+      { rng: rnd, followerCount: 1 + (rnd() * 2 | 0), danger: dl });   // 2–3 ships
     const ships = [grp.leader, ...grp.followers];
-    for (const sh of ships) { applyDangerToShip(sh, dl); sh._patrol = true; s.aliens.push(sh); }
-    const p = { outpostId: o.id, faction: o.owner, cx: o.x, cy: o.y,
+    for (const sh of ships) { applyDangerToShip(sh, dl); sh._patrol = true; sh.home = { kind: "patrol", x: o.x, y: o.y }; s.aliens.push(sh); }
+    const p = { host: o, faction: o.owner, cx: o.x, cy: o.y,
       r, angle, t: PATROLS.life, engaged: false, ships };
     s.patrols.push(p);
     return p;
@@ -19957,7 +19992,7 @@ Object.assign(GAME, {
               res: { shield: 0, armor: 0, hull: 0 }, _sinceHit: 99 },
         maxHp: hp,
         spawnCooldown: CONFIG.enemyBaseSpawnMin + rnd() * (CONFIG.enemyBaseSpawnMax - CONFIG.enemyBaseSpawnMin),
-        spawnTimer: 0, destroyed: false,
+        spawnTimer: 0, destroyed: false, _ships: [], lost: [],   // lost: when each of its ships fell, clock()
       });
       bases[bases.length - 1].spawnTimer = bases[bases.length - 1].spawnCooldown;
     }
@@ -20070,20 +20105,16 @@ Object.assign(GAME, {
         || this.siteTargetById(id)                                    // part or missile of an armed site (game/site_battle.js)
         || s.rocks.find(r => r.active && r.id === id) || null;
   },
-  baseAlienCount(baseId) {
-    let n = 0;
-    for (const a of this.state.aliens) if (a._baseId === baseId && a.state !== "DEAD") n++;
-    return n;
-  },
   spawnBasePatrol(b) {   // 1 elite leader + 2 normals, tagged to the base
     const s = this.state;
     const pos = { x: b.x + (rnd() - 0.5) * 300, y: b.y + (rnd() - 0.5) * 300 };
     const dl = getDangerLevel(b.x, b.y);   // patrol strength follows local SEC
     const grp = ForgeFaction.generateGroup(b.faction, pos,
       { rng: rnd, leaderTier: "elite", followerCount: 2, packRole: "escort", danger: dl });
-    grp.leader._baseId = b.id;
-    s.aliens.push(applyDangerToShip(grp.leader, dl));
-    for (const f of grp.followers.slice(0, 2)) { f._baseId = b.id; s.aliens.push(applyDangerToShip(f, dl)); }
+    for (const a of [grp.leader, ...grp.followers]) {
+      a._baseId = b.id; a.home = { kind: "base", x: a.x, y: a.y };
+      b._ships.push(a); s.aliens.push(applyDangerToShip(a, dl));
+    }
     return grp;
   },
   updateEnemyBases(dt) {
@@ -20091,10 +20122,13 @@ Object.assign(GAME, {
     for (const b of s.enemyBases) {
       if (b.destroyed) continue;
       if (b.hp.hull <= 0) { this.onEnemyBaseDestroyed(b); continue; }
+      const now = this.clock();
+      b._ships = b._ships.filter(a => { if (a.state !== "DEAD" && a.hp.hull > 0) return true; b.lost.push(now); return false; });
+      b.lost = b.lost.filter(t => now - t < CONFIG.home.base.dead);
       b.spawnTimer -= dt;
       if (b.spawnTimer <= 0) {
         b.spawnTimer = b.spawnCooldown;
-        if (this.baseAlienCount(b.id) < CONFIG.enemyBasePatrolCap) this.spawnBasePatrol(b);
+        if (b._ships.length + b.lost.length <= CONFIG.enemyBasePatrolCap - 3) this.spawnBasePatrol(b);   // a lost ship is not replaced at once
       }
     }
   },
@@ -20286,7 +20320,7 @@ Object.assign(GAME, {
         turretDmg: Math.round(9 * dangerEnemyMult(dl).dmg * 10) / 10,
         turretRange: 720 + (dl - 1) * 60,
         guardRecs: Array.from({ length: 3 + (dl >= 4 ? 1 : 0) + (dl >= 7 ? 1 : 0) },
-          () => ({ frac: 1, alive: true })),
+          () => ({ frac: 1, alive: true, at: 0 })),   // share of armour and hull, and life, at that time of clock()
         _ships: [], droneGuards: [], underAttack: null,
         modules: [], stationedDrones: [] };
       // fortify recompute rebuilds from this pristine block (modules stack on top)
@@ -20305,8 +20339,10 @@ Object.assign(GAME, {
     if (o.streamed) return;
     o.streamed = true; o._ships = [];
     if (o.owner === "player") return;                     // player outposts use drone guards
+    this.settleGuards(o.guardRecs, CONFIG.home.outpost.dead);
     const alive = o.guardRecs.filter(r => r.alive);
     if (!alive.length) { o.capturable = true; return; }
+    o.capturable = false;
     const s = this.state, dl = o.dangerLevel || getDangerLevel(o.x, o.y);
     const n = o.guardRecs.length;
     const lead = dl >= 6 ? "elite" : "unique";
@@ -20321,11 +20357,12 @@ Object.assign(GAME, {
       ship.x = o.x + Math.cos(a) * 170; ship.y = o.y + Math.sin(a) * 170;
       ship.hp.shield *= rec.frac; ship.hp.armor *= rec.frac; ship.hp.hull *= rec.frac;
       ship._outpostId = o.id; ship._guardIdx = i;
+      ship.home = { kind: "outpost", x: ship.x, y: ship.y };
       ship.retreatHull = 0.16;
       s.aliens.push(ship); o._ships.push(ship);
     }
     const near = this.dist(s.x, s.y, o.x, o.y) < (o.turretRange || 800);
-    if (o.provoked || near) {
+    if (near) {
       o.provoked = true;
       if (o._ships[0]) ForgeFaction.activateGroup(o._ships[0], s.aliens);
     }
@@ -20333,13 +20370,31 @@ Object.assign(GAME, {
   _streamGuardsOut(o) {
     if (!o.streamed) return;
     const s = this.state;
-    for (const ship of o._ships) {
-      const rec = o.guardRecs[ship._guardIdx];
-      rec.frac = Math.max(0, ship.hp.hull / ship.hp.hullMax);
-      rec.alive = ship.hp.hull > 0 && ship.state !== "DEAD";
-    }
+    this._noteGuards(o);
     s.aliens = s.aliens.filter(a => a._outpostId !== o.id);
     o._ships = []; o.streamed = false;
+  },
+
+  // Seconds of play since the game was started, over all sessions.
+  clock() { return (this.state.clock0 || 0) + this.state.t; },
+  // What became of guards while nobody watched: the dead are replaced after a time, the hurt mend.
+  settleGuards(recs, dead) {
+    const now = this.clock();
+    for (const r of recs) {
+      if (!r.alive && now - r.at > dead) { r.alive = true; r.frac = 1; }
+      else if (r.alive) r.frac = Math.min(1, r.frac + (now - r.at) / CONFIG.homeMend);
+      else continue;
+      r.at = now;
+    }
+  },
+  _noteGuards(o) {   // records of the ships that are out; a death counts from the moment it is first seen
+    if (o.owner === "player") return;
+    const now = this.clock();
+    for (const ship of o._ships) {
+      const rec = o.guardRecs[ship._guardIdx], alive = ship.hp.hull > 0 && ship.state !== "DEAD";
+      if (!alive && !rec.alive) continue;
+      rec.alive = alive; rec.frac = Math.max(0, (ship.hp.armor + ship.hp.hull) / (ship.hp.armorMax + ship.hp.hullMax)); rec.at = now;
+    }
   },
 
   // dock turn-in: tows are stowed into cargo (raw ore + salvage), same as a
@@ -20682,7 +20737,7 @@ Object.assign(GAME, {
     const region = this.regionGet(o.regionId);
     if (dmg > 0) {   // defenses fell — the faction takes it back
       o.owner = o.faction; o.droneGuards = [];
-      o.guardRecs.forEach(r => { r.alive = true; r.frac = 1; });
+      o.guardRecs.forEach(r => { r.alive = true; r.frac = 1; r.at = this.clock(); });
       // surviving stationed companions escape home; fitted modules are seized
       if (o.stationedDrones && o.stationedDrones.length) {
         for (const d of o.stationedDrones) {
@@ -20723,15 +20778,15 @@ Object.assign(GAME, {
       if (!o.streamed && d < streamR) this._streamGuardsIn(o);
       else if (o.streamed && d > streamR + 1500) this._streamGuardsOut(o);
       if (o.streamed && o.owner !== "player" && o._ships && o._ships.length) {
+        this._noteGuards(o);
         const engageR = Math.max(o.turretRange || 720, 800);
-        if (!o.provoked && d < engageR) {
+        if (d < engageR && o._ships.some(sh => sh.state === "IDLE" && !sh._woken)) {
           o.provoked = true;
-          if (typeof ForgeFaction !== "undefined" && ForgeFaction.activateGroup)
-            ForgeFaction.activateGroup(o._ships[0], s.aliens);
+          ForgeFaction.activateGroup(o._ships[0], s.aliens);
         }
         if (!o.provoked) {
           for (const ship of o._ships)
-            if (ship.hp.hull < ship.hp.hullMax || ship.aggro) { o.provoked = true; break; }
+            if (ship.state !== "DEAD" && (ship.aggro || ship.hp._sinceHit < 1)) { o.provoked = true; break; }
         }
       }
       if (o.streamed && !o.capturable && o.owner !== "player" &&
@@ -20819,7 +20874,7 @@ Object.assign(GAME, {
         }
       }
       // shield regen
-      if (o.shield < o.shieldMax) o.shield = Math.min(o.shieldMax, o.shield + o.shieldRegen * dt / 1000);
+      if (o.shield < o.shieldMax) o.shield = Math.min(o.shieldMax, o.shield + o.shieldRegen * dt);
       // Stationed drones and bought guards: campaign streams when near; battle CONTROL always
       // sim-live so sorties hunt the enemy pilot across the map.
       if (o.owner === "player") {
@@ -21678,8 +21733,7 @@ function applyDangerToShip(ship, level) {
   if (ship.subsystems) {
     for (const sub of ship.subsystems) {
       if (!sub || !sub.hp) continue;
-      sub.hp *= m.hp;
-      if (sub.hpMax != null) sub.hpMax *= m.hp;
+      for (const k of ["shield", "shieldMax", "armor", "armorMax", "hull", "hullMax"]) sub.hp[k] *= m.hp;
     }
   }
   ship._dangerLevel = level;
@@ -21939,7 +21993,7 @@ Object.assign(GAME, {
     ship.hp.shield *= rec.frac; ship.hp.armor *= rec.frac; ship.hp.hull *= rec.frac;
     const dm = t.guardDmgMult || 1;
     if (dm !== 1 && ship.weaponDmg) ship.weaponDmg = Math.round(ship.weaponDmg * dm * 10) / 10;
-    ship._siteId = t.id; ship._guardIdx = i;
+    ship._siteId = t.id; ship._guardIdx = i; ship.home = { kind: "site", x: ship.x, y: ship.y };
     ship.retreatHull = Math.max(0.08, 0.14 - 0.015 * (t.clearWave || 0));
     return ship;
   },
@@ -22018,15 +22072,15 @@ Object.assign(GAME, {
       if (!t.streamed && d < streamR) this._streamSiteGuardsIn(t);
       else if (t.streamed && d > streamR + 1500) this._streamSiteGuardsOut(t);
       if (t.streamed && t._ships && t._ships.length) {
-        this._siteLeash(t, dt, d);
         const engageR = (t.r || 200) + 850;
+        if (t.provoked && d > engageR && t._ships.every(a => a.state === "IDLE" || a.state === "DEAD")) t.provoked = false;   // home again (CONFIG.home.site)
         if (!t.provoked && d < engageR) {
           t.provoked = true;
           ForgeFaction.activateGroup(t._ships[0], s.aliens);
         }
         if (!t.provoked) {
           for (const ship of t._ships)
-            if (ship.hp.hull < (ship.calm != null ? ship.calm : ship.hp.hullMax) || ship.aggro) {   // calm: what it had when it flew home
+            if (ship.state !== "DEAD" && (ship.aggro || ship.hp._sinceHit < 1)) {
               t.provoked = true;
               ForgeFaction.activateGroup(ship, s.aliens);
               break;
@@ -22045,7 +22099,7 @@ Object.assign(GAME, {
   // through the existing paths. t.provoked is deliberately left set so a merely
   // wounded guard doesn't re-aggro itself on the very next frame.
   _guardSightCheck(t, al, dt) {
-    if (al._siteId !== t.id || al.state === "IDLE" || al.state === "DEAD" || this.siteStands(t)) return;   // while its turrets stand: _siteLeash
+    if (al._siteId !== t.id || al.state === "IDLE" || al.state === "DEAD" || this.siteStands(t)) return;   // while its turrets stand they do not lose it
     const s = this.state, C = CONFIG;
     const far = this.dist(al.x, al.y, s.x, s.y) > C.guardLoseSightDist;
     if (far && this._losBlocked(al.x, al.y, s.x, s.y, t)) {
@@ -22587,9 +22641,9 @@ Object.assign(GAME, {
         const [p, q] = f.parts.filter(q => !q.guarded); f.hurt(p.id, 1e6); if (q) f.hurt(q.id, 100);
         check(t.provoked && t._ships.length > 0 && t._ships.every(a => a.state !== "IDLE"), "the garrison must wake up");
         const lost = t._ships[1]; lost.hp.hull = 0; s.aliens.splice(s.aliens.indexOf(lost), 1); lost.state = "DEAD"; const live = t._ships.filter(a => a !== lost);
-        s.x = t.x + SITE_FIGHT.follow - 100; s.y = t.y; step(2); const worn = JSON.stringify(f.saved().hurt); check(t.provoked && live.every(a => a.state !== "IDLE"), "guards must follow well past the ring");
-        live.forEach(a => { a.x = t.x + 2000; a.hp.hull *= 0.6; }); s.x = t.x + SITE_FIGHT.follow + 100; step(60 * 8);
-        check(!t.provoked && live.every(a => a.state === "IDLE" && this.dist(a.x, a.y, t.x, t.y) < t.r + 260), "further off they must go home and stay calm");
+        s.x = t.x + CONFIG.home.site.limit - 100; s.y = t.y; step(2); const worn = JSON.stringify(f.saved().hurt); check(t.provoked && live.every(a => a.state !== "IDLE"), "guards must follow well past the ring");
+        live.forEach(a => { a.x = t.x + 2000; a.hp.hull *= 0.6; }); s.x = t.x + CONFIG.home.site.limit + 1500; s.buffs = {}; for (let i = 0; i < 60 * 60; i++) { this.updateAliens(1 / 60); step(1); }
+        check(!t.provoked && live.every(a => a.state === "IDLE" && this.dist(a.x, a.y, a.home.x, a.home.y) < CONFIG.homePost), "further off they must go home and stay calm");
         check(p.dead && JSON.stringify(f.saved().hurt) === worn, "the fight must not start over"); s.x = t.x; s.y = t.y + t.r + 300; step(2); check(t.provoked && live.every(a => a.state !== "IDLE"), "coming back must go on with the same fight");
         s.x = t.x + 9000; step(1); const blob = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); this.applySaveData(blob); check(this.siteById(t.id).guardRecs.filter(r => r.alive).length === live.length, "a guard that was drawn out and killed must stay dead"); }
 
@@ -22912,13 +22966,6 @@ Object.assign(GAME, {
     t.guardRecs[i] = { frac: 1, alive: true }; t._ships = t._ships.filter(a => a._guardIdx !== i);
     const ship = this._siteGuardShip(t, i); ship.x = x; ship.y = y; this.state.aliens.push(ship); t._ships.push(ship); ForgeFaction.activateGroup(ship, this.state.aliens);
   },
-  // Sends the guards of a site home: they go with the player well past the ring, up to SITE_FIGHT.follow from the site, then they fly
-  // back and wait. Nothing starts over: damage and the dead stay as they are.
-  _siteLeash(t, dt, d) {
-    if (t.provoked && d > SITE_FIGHT.follow) { t.provoked = false; for (const a of t._ships) { a.state = "IDLE"; a.aggro = false; a.calm = a.hp.hull; } }
-    if (!t.provoked) for (const a of t._ships) { const dx = t.x - a.x, dy = t.y - a.y, r = Math.hypot(dx, dy), over = r - (t.r + 200); if (over > 0 && a.state === "IDLE") { const k = Math.min(over, 260 * dt) / r; a.x += dx * k; a.y += dy * k; a.angle = Math.atan2(dy, dx); } }
-  },
-
   // ---- camera: eases out near a fight until the site fits, answers { zoom: times the player's zoom, x: where to look } ----
   siteEye() {
     const s = this.state, W = CONFIG.W, H = CONFIG.H; let eye = null;
@@ -26103,21 +26150,15 @@ Object.assign(GAME, {
       });
       applyDangerToShip(lead, dlSolo);
       s.aliens.push(lead);
-    } else {                                 // elite + 2 guards / flagship + 5 guards
+    } else {                                 // leader + 2 guards / flagship + 5 guards
       const dl = getDangerLevel(pos.x, pos.y);
       const grp = ForgeFaction.generateGroup(c.targetFaction, pos,
-        { rng: rnd, leaderTier: "elite", followerCount: c.difficulty >= 3 ? 4 : 2,
+        { rng: rnd, leaderTier: "elite", followerCount: c.difficulty >= 3 ? 5 : 2,   // CONFIG.spawn may allow fewer here
           packRole: c.difficulty >= 3 ? "peer" : "escort", danger: dl });
       lead = grp.leader;
       applyDangerToShip(lead, dl);
       s.aliens.push(lead);
       for (const f of grp.followers) { applyDangerToShip(f, dl); s.aliens.push(f); }
-      if (c.difficulty >= 3) {               // 5th guard (generateGroup caps followers at 4)
-        const g5 = ForgeFaction.generateAlienShip(c.targetFaction, "normal",
-          { rng: rnd, x: pos.x + 80, y: pos.y - 60, groupId: grp.groupId, danger: dl });
-        applyDangerToShip(g5, dl);
-        g5.orbitRadius = 320; s.aliens.push(g5);
-      }
     }
     lead.name = c.targetName;                // forge draws leader names above the hull bar
     for (const L of ["shield", "armor", "hull"]) { lead.hp[L] *= 3; lead.hp[L + "Max"] *= 3; }
@@ -39733,7 +39774,11 @@ Object.assign(GAME, {
       fleet: s.playerFleet,
       factionKills: s.factionKills,
       // ---- world ----
-      outposts: s.outposts.map(o => ({ id: o.id, owner: o.owner, faction: o.faction,
+      clock: this.clock(),   // seconds of play; the times below are read against it (game/outposts.js)
+      squads: s.squads.filter(q => Object.keys(q.lost).length).map(q => ({ k: q.k, lost: q.lost })),   // killed ships of the map's packs (game/encounters.js)
+      enemyBases: s.enemyBases.map(b => ({ id: b.id, hull: b.hp.hull, destroyed: b.destroyed, lost: b.lost })),
+      outposts: s.outposts.map(o => (this._noteGuards(o), { id: o.id, owner: o.owner, faction: o.faction,
+        guards: o.guardRecs, patrolLost: o.patrolLost,
         discovered: !!o.discovered, shield: o.shield, armor: o.armor, hull: o.hull,
         modules: o.modules || [], stationedDrones: o.stationedDrones || [], droneGuards: o.droneGuards || [],
         // Per-network reinforce backlog lives on the network root outpost
@@ -39892,6 +39937,16 @@ Object.assign(GAME, {
     s.relics = Array.isArray(data.relics) ? data.relics.slice() : [];
     s.relicGate = !!data.relicGate;
     if (Array.isArray(data.hailShips) && data.hailShips.length) s.hailShips = data.hailShips;
+    // ---- enemies the player has killed (saved since v1.1.0; in an older save all are alive) ----
+    s.clock0 = (+data.clock || 0) - s.t;
+    for (const rec of data.squads || []) {
+      const q = s.squads[rec.k]; if (!q) continue;
+      q.lost = rec.lost; s.aliens = s.aliens.filter(a => !(q.ships.indexOf(a) in q.lost));
+    }
+    for (const rec of data.enemyBases || []) {
+      const b = s.enemyBases.find(b => b.id === rec.id); if (!b) continue;
+      b.hp.hull = clamp(+rec.hull || 0, 0, b.hp.hullMax); b.destroyed = !!rec.destroyed; b.lost = rec.lost || [];
+    }
     // ---- outposts (deterministic world gen → records match by id) ----
     // The worlds of July 2026 had up to 258 outposts, today's has 247: one the player held beyond that
     // moves to a free platform, with its modules and drones.
@@ -39903,6 +39958,8 @@ Object.assign(GAME, {
       o.owner = rec.owner || o.owner;
       o.faction = rec.faction || o.faction;
       o.discovered = !!rec.discovered || o.owner === "player";
+      o.patrolLost = rec.patrolLost;
+      if (rec.guards) o.guardRecs = o.guardRecs.map((r, i) => rec.guards[i] || r);
       if (typeof getDangerLevel === "function") o.dangerLevel = getDangerLevel(o.x, o.y);
       o.modules = Array.isArray(rec.modules) ? rec.modules : [];
       o.stationedDrones = Array.isArray(rec.stationedDrones) ? rec.stationedDrones : [];
@@ -63631,27 +63688,9 @@ Object.assign(GAME, {
     // rich ore inside the six ForgeWorld nebulas (zone-tagged; consumed for good)
     for (let ni = 0; ni < nebs.length; ni++)
       for (let k = 0; k < CONFIG.nebulaOre; k++) s.rocks.push(this.makeZoneRock("nebula_" + ni));
-    // alien groups around each planet (faction-appropriate, wedge-scaled)
-    for (const p of s.planets) {
-      const nGroups = 1 + ((rnd() * 2) | 0);
-      for (let g = 0; g < nGroups; g++) {
-        const a = rnd() * TAU, d = p.r * 3 + rnd() * p.r * 4;
-        const pos = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d };
-        const dl = getDangerLevel(pos.x, pos.y);
-        const kind = ForgeFaction.pickPackKind ? ForgeFaction.pickPackKind(dl, rnd) : "swarm";
-        const grp = ForgeFaction.generateGroup(p.faction, pos, { rng: rnd, leaderTier: dl >= 3 ? undefined : "rare", packRole: kind, danger: dl });
-        for (const al of [grp.leader, ...grp.followers]) s.aliens.push(applyDangerToShip(al, dl));
-      }
-    }
-    // nebula alien groups (inner system encounters, wedge-scaled)
-    for (const neb of nebs) for (let g = 0; g < CONFIG.groupsPerNebula; g++) {
-      const fac = this.spawnFactionAt(neb.pos.x, neb.pos.y);   // pirate voids spawn as nearest hub's navy
-      const pos = { x: neb.pos.x + (rnd() - 0.5) * neb.radius, y: neb.pos.y + (rnd() - 0.5) * neb.radius };
-      const dl = getDangerLevel(pos.x, pos.y);
-      const kind = ForgeFaction.pickPackKind ? ForgeFaction.pickPackKind(dl, rnd) : "swarm";
-      const grp = ForgeFaction.generateGroup(fac, pos, { rng: rnd, leaderTier: dl >= 3 ? undefined : "rare", packRole: kind, danger: dl });
-      for (const al of [grp.leader, ...grp.followers]) s.aliens.push(applyDangerToShip(al, dl));
-    }
+    this.seedSquads();          // the packs of the map (game/encounters.js), by a random row of their own
+    // From here on the world is drawn as it always was behind the packs of 1.0: saves know outposts, sites and fields by number.
+    setSeed(89082880);
     for (const st of ForgeWorld.getStations()) { const ms = ForgeNPC.spawnMiners({ id: st.id, x: st.pos.x, y: st.pos.y }); for (const m of ms) s.miners.push(m); }
     this.seedStationDebris();
     s.enemyBases = this.makeEnemyBases();
@@ -65190,16 +65229,16 @@ Object.assign(GAME, {
     if (esc2.status !== "failed") throw new Error("dead escort should fail: " + esc2.status);
     if (s.contracts.length || s.escorts.length) throw new Error("failed escort should clear slot + npc");
     if (!toasts.some(t => t.text.indexOf("CONTRACT FAILED") === 0)) throw new Error("fail toast missing");
-    // bounty (difficulty 3): flagship + 5 guards, 3× hp named lead; killing the lead completes
+    // bounty (difficulty 3): flagship + up to 5 guards, 3× hp named lead; killing the lead completes
     const alienN0 = s.aliens.length;
     const bty = mkC({ type: "bounty", title: "BOUNTY: Krag Warchief Dorn", difficulty: 3,
       targetFaction: "krag", targetName: "Krag Warchief Dorn", targetKilled: false });
     s.stationContracts[0] = [bty];
     if (!this.acceptContract(bty)) throw new Error("bounty accept failed");
-    if (s.aliens.length !== alienN0 + 6) throw new Error("flagship group should be lead + 5 guards: +" + (s.aliens.length - alienN0));
+    if (s.aliens.length !== alienN0 + Math.min(6, CONFIG.spawn.ships[s.aliens[alienN0]._dangerLevel - 1])) throw new Error("flagship group should be lead + 5 guards, or what its danger allows: +" + (s.aliens.length - alienN0));
     const lead = s.aliens.find(a => a.id === bty.targetId);
     if (!lead || !lead._flagship || lead.name !== "Krag Warchief Dorn") throw new Error("bounty lead wrong");
-    if (!(lead.hp.hullMax >= 240 && lead.hp.hull === lead.hp.hullMax)) throw new Error("bounty lead should carry 3× hp: " + lead.hp.hullMax);
+    if (!(lead.hp.hullMax >= 2 * s.aliens[alienN0 + 1].hp.hullMax && lead.hp.hull === lead.hp.hullMax)) throw new Error("bounty lead should carry 3× hp: " + lead.hp.hullMax);
     this.onContractKill(s.aliens.find(a => a !== lead && a.faction === "krag"));   // guards don't count
     if (bty.targetKilled) throw new Error("guard kill must not complete a bounty");
     this.onContractKill(lead);

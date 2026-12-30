@@ -155,7 +155,7 @@ Object.assign(GAME, {
       ship.x = o.x + Math.cos(a) * 170; ship.y = o.y + Math.sin(a) * 170;
       ship.hp.shield *= rec.frac; ship.hp.armor *= rec.frac; ship.hp.hull *= rec.frac;
       ship._outpostId = o.id; ship._guardIdx = i;
-      ship.home = { kind: "outpost", x: o.x, y: o.y };
+      ship.home = { kind: "outpost", x: ship.x, y: ship.y };
       ship.retreatHull = 0.16;
       s.aliens.push(ship); o._ships.push(ship);
     }
@@ -578,14 +578,13 @@ Object.assign(GAME, {
       if (o.streamed && o.owner !== "player" && o._ships && o._ships.length) {
         this._noteGuards(o);
         const engageR = Math.max(o.turretRange || 720, 800);
-        if (!o.provoked && d < engageR) {
+        if (d < engageR && o._ships.some(sh => sh.state === "IDLE" && !sh._woken)) {
           o.provoked = true;
-          if (typeof ForgeFaction !== "undefined" && ForgeFaction.activateGroup)
-            ForgeFaction.activateGroup(o._ships[0], s.aliens);
+          ForgeFaction.activateGroup(o._ships[0], s.aliens);
         }
         if (!o.provoked) {
           for (const ship of o._ships)
-            if (ship.hp.hull < ship.hp.hullMax || ship.aggro) { o.provoked = true; break; }
+            if (ship.state !== "DEAD" && (ship.aggro || ship.hp._sinceHit < 1)) { o.provoked = true; break; }
         }
       }
       if (o.streamed && !o.capturable && o.owner !== "player" &&

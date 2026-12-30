@@ -20,7 +20,6 @@ const SITE_FIGHT = {
   pair: 20, pairNear: 900,   // the second twin must fall within pair seconds; the clock stands while the ship is further off than pairNear
   crew: 2, brood: 9,         // a hive sends a guard every brood seconds while fewer than crew live
   sight: 34, memory: 4, sweep: 0.55, dim: 0.5, chain: 0.3,   // sight: half angle of the sweep light; dim: what is left of range and turn without a mast
-  follow: 2600,              // guards hunt the ship until it is this far from the middle of the site; then they go home, and meet it again when it comes back
 };
 
 // bodies: [model, x, y, turn, size] in world units from the middle of the site; a body is solid, so it is cover too. Models and their sizes: site_rig.js.

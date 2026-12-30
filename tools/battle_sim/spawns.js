@@ -51,6 +51,22 @@ const SPAWNS = (() => {
     say(there[0] === n - 2 && there[1] === full - 2 && lost === 2, 'killed ships are missing when the player comes back (outpost ' + there[0] + ' of ' + n + ', pack ' + there[1] + ' of ' + full + ', base ' + lost + ' lost)');
     say(again[0] === n - 2 && again[1] === full - 2 && b2.lost.length === 2, 'and after a reload (' + again.join(', ') + ')');
     step(...far); s.t += CONFIG.home.outpost.dead + 5; step(...far); step(o.x + 3000, o.y); say(o2._ships.length === n && alive(o2, q2, b2)[1] === full && !b2.lost.length, 'after ' + CONFIG.home.outpost.dead / 60 + ' minutes of play they are replaced');
+
+    // Every kind of home: woken, led away faster than they fly, out of sight. They follow to the limit, stop shooting, and are back at their posts.
+    for (const kind of Object.keys(CONFIG.home)) {
+      GAME.init(); setSeed(11); s = GAME.state; Object.assign(s, { titleOpen: false, tutorialDone: true, docked: false, obstacles: [], npcTraders: [], rocks: [], fields: [], junk: [] });
+      const o = s.outposts.find(o => o.dangerLevel === 4 && o.owner === o.faction), t = s.sites.find(t => t.fight && t.fight.parts.length > 2), q = s.squads.find(q => getDangerLevel(q.x, q.y) === 3), b = s.enemyBases[0], at = { squad: q, patrol: o, outpost: o, base: b, site: t }[kind];
+      if (kind === 'patrol') { GAME.spawnFactionPatrol(o, s); o.guardRecs.forEach(r => { r.alive = false; r.at = 0; }); } if (kind === 'base') GAME.spawnBasePatrol(b);
+      if (kind !== 'site') s.sites = []; if (kind === 'site' || kind === 'base' || kind === 'squad') s.outposts = [];   // no guns but theirs
+      const mine = () => s.aliens.filter(a => kind === 'squad' ? q.ships.includes(a) : a.home && a.home.kind === kind && (kind !== 'site' || a._siteId === t.id)); let far = 0, late = 0, calm = 0;
+      step(at.x + (at.r || 200) + 500, at.y, 2); const pack = mine(); ForgeFaction.activateGroup(pack[0], s.aliens);
+      for (let i = 0; i < 30 * 120; i++) {
+        const was = s.hp.shield + s.hp.armor + s.hp.hull; step(Math.min(at.x + 6000, at.x + (at.r || 200) + 500 + i * 6), at.y, 1); s.fuel = s.fuelMax; for (const p of s.patrols) p.t = 99;
+        for (const a of pack) if (a.home) far = Math.max(far, Math.hypot(a.x - a.home.x, a.y - a.home.y) / CONFIG.home[kind].limit); calm = pack.every(a => a.state === 'HOME' || a.state === 'IDLE') ? calm + 1 : 0; if (calm > 60 && s.hp.shield + s.hp.armor + s.hp.hull < was - 1) late++; s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax;
+      }
+      const home = pack.filter(a => a.state === 'IDLE' && Math.hypot(a.x - a.home.x, a.y - a.home.y) < CONFIG.homePost + 60).length;
+      say(pack.length > 0 && far > 0.6 && far <= 1 && !late && home === pack.length, kind + ': drawn out to ' + far.toFixed(2) + ' of its limit, ' + home + ' of ' + pack.length + ' home again' + (late ? ', ' + late + ' hits after they broke off' : ''));
+    }
   }
   return { ways, scenes, check };
 })();

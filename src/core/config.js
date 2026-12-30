@@ -675,6 +675,7 @@ const CONFIG = {
     patrol:  { limit: 3000, wake: 500, dead: 600 },    // its outpost; dead: until that outpost sends the next one
     outpost: { limit: 2500, wake: 800, dead: 1800 },
     base:    { limit: 4000, wake: 1000, dead: 1800 },
+    site:    { limit: 2600, wake: 1100 },              // its dead come back with the site's own waves (SITE_RESPAWN)
   },
   homePost: 450, homeHide: 900,   // u: this near counts as at home; a badly hurt ship keeps this far behind its home
   homeMend: 300,                  // s at home without a hit, from wreck to whole

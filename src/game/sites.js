@@ -247,7 +247,7 @@ Object.assign(GAME, {
     ship.hp.shield *= rec.frac; ship.hp.armor *= rec.frac; ship.hp.hull *= rec.frac;
     const dm = t.guardDmgMult || 1;
     if (dm !== 1 && ship.weaponDmg) ship.weaponDmg = Math.round(ship.weaponDmg * dm * 10) / 10;
-    ship._siteId = t.id; ship._guardIdx = i;
+    ship._siteId = t.id; ship._guardIdx = i; ship.home = { kind: "site", x: ship.x, y: ship.y };
     ship.retreatHull = Math.max(0.08, 0.14 - 0.015 * (t.clearWave || 0));
     return ship;
   },
@@ -326,15 +326,15 @@ Object.assign(GAME, {
       if (!t.streamed && d < streamR) this._streamSiteGuardsIn(t);
       else if (t.streamed && d > streamR + 1500) this._streamSiteGuardsOut(t);
       if (t.streamed && t._ships && t._ships.length) {
-        this._siteLeash(t, dt, d);
         const engageR = (t.r || 200) + 850;
+        if (t.provoked && d > engageR && t._ships.every(a => a.state === "IDLE" || a.state === "DEAD")) t.provoked = false;   // home again (CONFIG.home.site)
         if (!t.provoked && d < engageR) {
           t.provoked = true;
           ForgeFaction.activateGroup(t._ships[0], s.aliens);
         }
         if (!t.provoked) {
           for (const ship of t._ships)
-            if (ship.hp.hull < (ship.calm != null ? ship.calm : ship.hp.hullMax) || ship.aggro) {   // calm: what it had when it flew home
+            if (ship.state !== "DEAD" && (ship.aggro || ship.hp._sinceHit < 1)) {
               t.provoked = true;
               ForgeFaction.activateGroup(ship, s.aliens);
               break;
@@ -353,7 +353,7 @@ Object.assign(GAME, {
   // through the existing paths. t.provoked is deliberately left set so a merely
   // wounded guard doesn't re-aggro itself on the very next frame.
   _guardSightCheck(t, al, dt) {
-    if (al._siteId !== t.id || al.state === "IDLE" || al.state === "DEAD" || this.siteStands(t)) return;   // while its turrets stand: _siteLeash
+    if (al._siteId !== t.id || al.state === "IDLE" || al.state === "DEAD" || this.siteStands(t)) return;   // while its turrets stand they do not lose it
     const s = this.state, C = CONFIG;
     const far = this.dist(al.x, al.y, s.x, s.y) > C.guardLoseSightDist;
     if (far && this._losBlocked(al.x, al.y, s.x, s.y, t)) {
@@ -895,9 +895,9 @@ Object.assign(GAME, {
         const [p, q] = f.parts.filter(q => !q.guarded); f.hurt(p.id, 1e6); if (q) f.hurt(q.id, 100);
         check(t.provoked && t._ships.length > 0 && t._ships.every(a => a.state !== "IDLE"), "the garrison must wake up");
         const lost = t._ships[1]; lost.hp.hull = 0; s.aliens.splice(s.aliens.indexOf(lost), 1); lost.state = "DEAD"; const live = t._ships.filter(a => a !== lost);
-        s.x = t.x + SITE_FIGHT.follow - 100; s.y = t.y; step(2); const worn = JSON.stringify(f.saved().hurt); check(t.provoked && live.every(a => a.state !== "IDLE"), "guards must follow well past the ring");
-        live.forEach(a => { a.x = t.x + 2000; a.hp.hull *= 0.6; }); s.x = t.x + SITE_FIGHT.follow + 100; step(60 * 8);
-        check(!t.provoked && live.every(a => a.state === "IDLE" && this.dist(a.x, a.y, t.x, t.y) < t.r + 260), "further off they must go home and stay calm");
+        s.x = t.x + CONFIG.home.site.limit - 100; s.y = t.y; step(2); const worn = JSON.stringify(f.saved().hurt); check(t.provoked && live.every(a => a.state !== "IDLE"), "guards must follow well past the ring");
+        live.forEach(a => { a.x = t.x + 2000; a.hp.hull *= 0.6; }); s.x = t.x + CONFIG.home.site.limit + 1500; s.buffs = {}; for (let i = 0; i < 60 * 60; i++) { this.updateAliens(1 / 60); step(1); }
+        check(!t.provoked && live.every(a => a.state === "IDLE" && this.dist(a.x, a.y, a.home.x, a.home.y) < CONFIG.homePost), "further off they must go home and stay calm");
         check(p.dead && JSON.stringify(f.saved().hurt) === worn, "the fight must not start over"); s.x = t.x; s.y = t.y + t.r + 300; step(2); check(t.provoked && live.every(a => a.state !== "IDLE"), "coming back must go on with the same fight");
         s.x = t.x + 9000; step(1); const blob = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); this.applySaveData(blob); check(this.siteById(t.id).guardRecs.filter(r => r.alive).length === live.length, "a guard that was drawn out and killed must stay dead"); }
 

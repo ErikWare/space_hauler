@@ -703,18 +703,18 @@
     return CONFIG.home[alien.home.kind];
   }
   // Break off: too far from home, or enough others are out there already. `player._out` counts them over one frame.
-  function atLimit(alien, rule) {   // it has to turn first: three seconds of flight before the limit
+  function atLimit(alien, rule) {   // before the limit: it flies on while it turns, big ships for long
     var dx = alien.x - alien.home.x, dy = alien.y - alien.home.y, far = Math.hypot(dx, dy) || 1;
-    return far + 3 * Math.max(0, ((alien.vx || 0) * dx + (alien.vy || 0) * dy) / far) > rule.limit;
+    return far + 3 / flightStats(alien).turn * Math.max(0, ((alien.vx || 0) * dx + (alien.vy || 0) * dy) / far) > rule.limit;
   }
   function mustTurnBack(alien, rule, player) {
     var far = dist(alien, alien.home);
-    if (atLimit(alien, rule)) return true;
+    if (atLimit(alien, rule) || dist(player, alien.home) > rule.limit + 1500) return true;   // out of its reach, or the player long gone
     if (far < CONFIG.homePost + 150) return false;
     player._out = (player._out || 0) + 1;
     return player._out > spawnRow(alien._dangerLevel || alien._genDanger).ships;
   }
-  function goHome(alien) { alien.state = "HOME"; alien.aggro = false; }
+  function goHome(alien) { alien.state = "HOME"; alien.aggro = false; alien._homeT = 0; }
   function mendAtHome(alien, delta) {
     var hp = alien.hp; if (hp._sinceHit < 8) return;
     var k = delta / CONFIG.homeMend;
@@ -1100,8 +1100,10 @@
         else mendAtHome(alien, delta);
         break;
       case "HOME":                               // breaks off: does not fire, turns only on whoever hits it or comes to its home
-        if (near || alien.hp._sinceHit < 0.5 && dist(player, alien.home) < rule.limit) { wake(alien); break; }
-        if (atHome) { alien.state = "IDLE"; alien.vx = alien.vy = 0; break; }
+        alien._raidTraderId = null;              // no trader is worth another turn (npc_traders.js would send it off again)
+        alien._homeT = (alien._homeT || 0) + delta;
+        if (dist(alien, alien.home) < rule.limit * 0.7 && (near || alien._homeT > 4 && alien.hp._sinceHit < 0.5 && dist(player, alien.home) < rule.limit)) { wake(alien); break; }
+        if (dist(alien, alien.home) < 150) { alien.state = "IDLE"; alien.vx = alien.vy = 0; break; }
         steerTo(alien, alien.home.x, alien.home.y, cruise, delta);
         break;
       case "ALERT":
