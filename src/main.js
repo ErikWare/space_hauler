@@ -109,7 +109,7 @@ Object.assign(GAME, {
       enemyBases: [], junkClusters: [], _stationDebris: 0, _moonList: [],
       obstacles: [], nextObstacleId: 1,   // large non-minable terrain bodies (world/obstacles.js)
       sites: [], nextSiteId: 1,           // region landmark sites (game/sites.js)
-      empShots: [], empTorpedoes: [], nextTorpedoId: 1,   // site base-emplacement projectiles (game/sites.js)
+      liveSites: [], siteBlock: ["", 0],  // armed sites near the ship; why the last shot at one was held back, until when (game/site_battle.js)
       nextRockId: 1, weaponCd: 0, weaponCds: [],
       atStation: false, docked: false, dockStationId: stations[0].id, dockTab: "loadout", warpOverlay: false,
       newFinds: [],         // stations discovered in flight whose moment is still to come (session-only; stepNewFinds, world/rendering.js)
@@ -727,8 +727,6 @@ Object.assign(GAME, {
     this.drawWorld(g);
     if (this.drawBattleBounds) this.drawBattleBounds(g);
     if (this.drawBattleP2) this.drawBattleP2(g);
-    if (!inBattle) this.drawEmpProjectiles(g);
-    else if (s.sites && s.sites.length) this.drawEmpProjectiles(g);
     if (!inBattle) this.drawDronesWorld(g);      // trade drones — campaign only
     if (!inBattle) this.drawTradeRoutesWorld(g);
     if (!inBattle && this.drawConvoyLanesWorld) this.drawConvoyLanesWorld(g);
@@ -748,6 +746,7 @@ Object.assign(GAME, {
     this.drawScanWorld(g);
     if (!inBattle && this.drawSurveyPOIs) this.drawSurveyPOIs(g);
     ForgeHUD.drawHUD(this.buildHudState());
+    this.drawSiteLine(g);
     if (!inBattle) this.drawXpBar(g);
     if (!inBattle) {
       this.drawEncounterIcons(g);
@@ -794,7 +793,6 @@ Object.assign(GAME, {
     // contact list bottom-anchors above this card, so suppressing it here left
     // a dead gap in the battle HUD and made the two modes look different.
     if (this.drawRadioHUD) this.drawRadioHUD(g);
-    if (!inBattle) this.drawEmpAlert(g);
     if (s.flash > 0) {
       g.fillStyle = `rgba(255,60,60,${(s.flash / CONFIG.flashT) * 0.32})`;
       g.fillRect(0, 0, CONFIG.W, CONFIG.H);

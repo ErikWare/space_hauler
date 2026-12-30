@@ -163,10 +163,10 @@ const SiteRig = (() => {
   // ── one thing of a site ─────────────────────────────────────────────────
   const FALL = 0.5;                                                   // seconds into the blast when the ruin takes the building's place
   class Piece {
-    constructor(id, o = {}) { this.def = MODELS[id]; if (!this.def) throw Error('no site model ' + id); this.id = id; this.zoom = 1; this.scale = 1; this.whole = StationRig.create(id); this.ruin = null; this.gone = 0; this.stripped = 0; this.open = 1; this.damage = 0; this.hold = 0; this.alarm = 0; this.power = 1; this.aim = null; this.size = 1; Object.assign(this, o); if (o.heading) this.whole.heading = o.heading; }
+    constructor(id, o = {}) { this.def = MODELS[id]; if (!this.def) throw Error('no site model ' + id); this.id = id; this.zoom = 1; this.scale = 1; this.whole = StationRig.create(id, { close: false }); this.ruin = null; this.gone = 0; this.stripped = 0; this.open = 1; this.damage = 0; this.hold = 0; this.alarm = 0; this.power = 1; this.aim = null; this.size = 1; Object.assign(this, o); if (o.heading) this.whole.heading = o.heading; }
     get width() { return this.def.width * this.size * this.zoom; }
     fire(angle) { this.whole.fire(angle); } hit(angle) { this.whole.hit(angle); }
-    destroy(quiet) { if (this.gone) return; this.gone = quiet ? 9 : 1e-6; this.whole.destroy(); if (quiet) this.whole.blast = 9; if (MODELS[this.id].ruin) { this.ruin = StationRig.create(this.id + '_ruin', { heading: this.whole.heading }); this.ruin.damage = 0.6; } }
+    destroy(quiet) { if (this.gone) return; this.gone = quiet ? 9 : 1e-6; this.whole.destroy(); if (quiet) this.whole.blast = 9; if (MODELS[this.id].ruin) { this.ruin = StationRig.create(this.id + '_ruin', { close: false, heading: this.whole.heading }); this.ruin.damage = 0.6; } }
     advance(dt) {
       if (this.gone) this.gone += dt; const w = this.whole; w.damage = this.damage; w.hold += (this.hold - w.hold) * min(1, dt * 7); if (this.hold === 0 && w.hold < 0.02) w.hold = 0; w.alarm = this.alarm; w.power = this.power; if (this.aim !== null) w.aim = this.aim;
       const bare = this.stripped && this.open ? 3 : this.stripped ? 1 : this.open ? 2 : 0; if (this.bareness !== bare) { this.bareness = bare; w.bare = BARE[bare]; w.age = 9; } w.advance(dt); if (this.ruin) this.ruin.advance(dt);

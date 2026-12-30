@@ -168,8 +168,7 @@ Object.assign(GAME, {
     if (civ) return this.wrapTrader(civ);
     return s.enemyBases.find(b => b.id === id && !b.destroyed)
         || (s.outposts || []).find(o => o.id === id && o.owner !== "player")
-        || this.emplacementById(id)                                   // site base emplacement (game/sites.js)
-        || (s.empTorpedoes || []).find(tp => tp.id === id)            // shootable inbound torpedo
+        || this.siteTargetById(id)                                    // part or missile of an armed site (game/site_battle.js)
         || s.rocks.find(r => r.active && r.id === id) || null;
   },
   baseAlienCount(baseId) {

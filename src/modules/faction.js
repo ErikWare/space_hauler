@@ -1014,7 +1014,7 @@
     var Combat = CB();
     if (!Combat || alien._fireCd > 0) return { fired: false, shot: null, killedDrone: false };
     if (alien._weaponsCrippled) return { fired: false, shot: null, killedDrone: false };
-    if ((alien._empT || 0) > 0) return { fired: false, shot: null, killedDrone: false };
+    if ((alien._empT || 0) > 0 || alien._blind) return { fired: false, shot: null, killedDrone: false };   // _blind: rock between (the host says so)
     // Energy neut stretches fire cooldown (slower volleys / weaker logi tempo).
     if ((alien._neutT || 0) > 0 && alien._fireCd > 0) {
       /* already waiting */

@@ -373,6 +373,8 @@ Object.assign(GAME, {
       const lk = ForgeCombat.getLock();
       if (lk && lk.targetId != null && this.findCombatTarget)
         lockTarget = this.findCombatTarget(lk.targetId);
+      // a skill waits, armed, until it can reach the part of a site
+      if (lockTarget && lockTarget.takeDamage) lockTarget = this.dist(s.x, s.y, lockTarget.x, lockTarget.y) <= SITE_FIGHT.reach.max && !lockTarget.stop(s.x, s.y) ? lockTarget.flat : null;
     }
     if (!s.skillShots) s.skillShots = [];
     const ship = {
@@ -430,6 +432,7 @@ Object.assign(GAME, {
     const s = this.state, near = [];
     for (const p of s.skillShots) if (p.hostile) near.push({ x: p.x, y: p.y, drop: () => s.skillShots.splice(s.skillShots.indexOf(p), 1) });
     for (const p of ForgeCombat.inbound(s.hp)) near.push({ x: p.x, y: p.y, drop: () => ForgeCombat.shootDown(p) });
+    for (const t of s.liveSites) for (const m of t.fight.missiles) near.push({ x: m.x, y: m.y, drop: () => t.fight.hurt(m.id, 1e9) });
     const d = p => Math.hypot(p.x - s.x, p.y - s.y), best = near.filter(p => d(p) < r).sort((a, b) => d(a) - d(b))[0];
     return best && { x: best.x, y: best.y, drop: () => {
       best.drop(); burst(best.x, best.y, "#ffd24a", 8);
@@ -444,7 +447,7 @@ Object.assign(GAME, {
       let tgt = p.target;
       if (p.targetId != null && this.findCombatTarget) {
         const live = this.findCombatTarget(p.targetId);
-        if (live) { tgt = live; p.target = live; }
+        if (live) { tgt = live.flat || live; p.target = tgt; }
       }
       const tx = tgt ? tgt.x : p.tx, ty = tgt ? tgt.y : p.ty;
       if (tx == null || ty == null) { s.skillShots.splice(i, 1); continue; }
@@ -470,18 +473,18 @@ Object.assign(GAME, {
       if (!t || !t.hp) return;
       if (typeof ForgeCombat !== "undefined" && ForgeCombat.applyDamage) {
         ForgeCombat.applyDamage(t, dS || 0, dA || 0, dH || 0);
-        if (t.hp.hull <= 0) {
+        if (t.hp.hull <= 0 && !t.takeDamage) {   // a site sees its own parts fall
           if (t.kind === "subsystem") this._onSubsystemDestroyed(t);
-          else if (t.kind !== "enemyBase" && t.kind !== "outpost" && t.kind !== "emplacement") {   // their own update sees them fall
+          else if (t.kind !== "enemyBase" && t.kind !== "outpost") {   // their own update sees them fall
             if (this.onAlienKilled) this.onAlienKilled(t);
           }
         }
       }
     };
     const splash = (cx, cy, r, fn) => {
-      if (!(r > 0) || !s.aliens) return;
+      if (!(r > 0)) return;
       const r2 = r * r;
-      for (const a of s.aliens) {
+      for (const a of this.blastTargets()) {
         if (!a || a.state === "DEAD" || !a.hp) continue;
         const dx = a.x - cx, dy = a.y - cy;
         if (dx * dx + dy * dy <= r2) fn(a);
@@ -627,15 +630,13 @@ Object.assign(GAME, {
       if (!this._weaponCdReady(slot)) continue;
       if (typeof target.hp === "number") { this.fireAtRock(target, w, slot); continue; }
       if (target.kind === "outpost") { this.fireAtOutpost(target, w, slot); continue; }
-      if (target.kind === "emplacement") { this.fireAtEmplacement(target, w, slot); continue; }
-      if (target.kind === "torpedo") { this.fireAtTorpedo(target, w, slot); continue; }
       if (target.kind === "p2drone") { this.fireAtP2Drone(target, w, slot); continue; }
       if (target.kind === "trader") { this.fireAtTrader(target, w, slot); continue; }
       // Range gate per weapon (missile can still fire when laser is out of range)
-      const weapRange = (w.weapon.range || 800) * (1 + (s.derived.weaponRange || 0) / 100) * this.wpnRangeMult(w.weapon.type);
       const tgtDist = Math.hypot(target.x - s.x, target.y - s.y);
-      if (tgtDist > weapRange) { s._outOfRange = 60; continue; }
+      if (tgtDist > this.gunReach(w, target)) { s._outOfRange = 60; continue; }
       s._outOfRange = 0;
+      if (!this.siteShotClear(target)) break;
       const over = (s.buffs && s.buffs.overload && s.buffs.overload.t > 0) ? (1 + (s.buffs.overload.damage_pct || 0) / 100) : 1;
       const paint = (s.buffs && s.buffs.painter && s.buffs.painter.t > 0) ? (s.buffs.painter.hitBonus || 0) : 0;
       const brownHit = this.isBrownout() ? -(CONFIG.fuelBrownoutHitPenalty != null ? CONFIG.fuelBrownoutHitPenalty : 0.18) : 0;
@@ -648,15 +649,15 @@ Object.assign(GAME, {
       this.applyWpnMods(shipState, w.weapon.type);
       shipState.hitBonus = (shipState.hitBonus || 0) + paint + brownHit;
       const preShield = target.hp.shield;
-      const res = ForgeCombat.fireWeapon(w, target, s.aliens, shipState);
+      const res = ForgeCombat.fireWeapon(w, target.flat || target, this.blastTargets(), shipState);
       if (res.ok) {
         AUDIO.play("shoot");
         s.fuel = shipState.fuel;
         this._setWeaponCd(slot, ForgeCombat.weaponCooldownMs(w, shipState));
         this._onWeaponFired(w.weapon.type);
         if (res.hit) { AUDIO.play(preShield > 0 ? "hit_shield" : "hit_armor");
-          const tag = res.crit ? "CRIT " + res.damage : res.glancing ? "graze " + res.damage : "-" + res.damage;
-          toast(tag, res.crit ? "#ffd27a" : res.glancing ? "#9aa7b8" : "#ff8f6b"); }
+          const dealt = Math.round(res.damage), tag = res.crit ? "CRIT " + dealt : res.glancing ? "graze " + dealt : "-" + dealt;
+          if (!res.deferred) toast(tag, res.crit ? "#ffd27a" : res.glancing ? "#9aa7b8" : "#ff8f6b"); }   // deferred: a missile hits later
         if (res.dead) {
           if (target.kind === "subsystem") this._onSubsystemDestroyed(target);
           else if (target.kind === "enemyBase") this.onEnemyBaseDestroyed(target);
@@ -799,10 +800,8 @@ Object.assign(GAME, {
       } else if (al.kind === "outpost") {
         this._provokeOutpost(al);
         sfx("grab"); toast("acquiring lock…");
-      } else if (al.kind === "emplacement") {
-        this._provokeSite(this.siteById(al.siteId));   // waking the platform wakes the garrison
-        sfx("grab"); toast("acquiring lock…");
-      } else if (al.kind === "torpedo") {
+      } else if (al.kind === "sitePart") {
+        this._provokeSite(al.site);   // waking a turret wakes the garrison
         sfx("grab"); toast("acquiring lock…");
       } else {
         // World-tap lock still wakes the target — deliberate engage, not quiet scan
@@ -908,47 +907,6 @@ Object.assign(GAME, {
         toast(tag, res.crit ? "#ffd27a" : res.glancing ? "#9aa7b8" : "#ff8f6b");
       }
       if (o.hull <= 0) this._captureOutpostByForce(o);
-    } else if (res.reason === "insufficient fuel") { toast("no fuel to fire"); }
-  },
-  // Player weapons vs a site base emplacement. The platform carries a real 3-layer
-  // hp block (armor+hull), so it wraps like an alien; at hull 0 updateSites destroys it
-  // (loot payout), as after any other last hit. Firing wakes the site garrison.
-  fireAtEmplacement(emp, w, slot) {
-    const s = this.state;
-    if (emp.destroyed) { ForgeCombat.clearLock(); return; }
-    const wrapper = { id: emp.id, x: emp.x, y: emp.y, hp: emp.hp };   // applyDamage mutates emp.hp in place
-    const shipState = { x: s.x, y: s.y, weaponDmg: s.derived.weaponDmg * this.territoryDamageMult(s.x, s.y),
-                        fireRate: s.derived.fireRate, fuel: s.fuel, fuelCostK: s.derived.fuelCostK };
-    this.applyWpnMods(shipState, w.weapon.type);
-    const res = ForgeCombat.fireWeapon(w, wrapper, [], shipState);
-    if (res.ok) {
-      AUDIO.play("shoot"); s.fuel = shipState.fuel;
-      if (slot != null) this._setWeaponCd(slot, ForgeCombat.weaponCooldownMs(w, shipState));
-      else s.weaponCd = ForgeCombat.weaponCooldownMs(w, shipState);
-      this._onWeaponFired(w.weapon.type);
-      this._provokeSite(this.siteById(emp.siteId));
-      if (res.hit) {
-        AUDIO.play(emp.hp.armor > 0 ? "hit_shield" : "hit_armor");
-        const tag = res.crit ? "CRIT " + res.damage : res.glancing ? "graze " + res.damage : "-" + res.damage;
-        toast(tag, res.crit ? "#ffd27a" : res.glancing ? "#9aa7b8" : "#ff8f6b");
-      }
-    } else if (res.reason === "insufficient fuel") { toast("no fuel to fire"); }
-  },
-  // Shoot down an inbound torpedo drone (its own small hull pool). Death is settled
-  // by _updateEmpProjectiles the next frame (burst + delist + clear lock).
-  fireAtTorpedo(tp, w, slot) {
-    const s = this.state;
-    const wrapper = { id: tp.id, x: tp.x, y: tp.y, hp: tp.hp };
-    const shipState = { x: s.x, y: s.y, weaponDmg: s.derived.weaponDmg * this.territoryDamageMult(s.x, s.y),
-                        fireRate: s.derived.fireRate, fuel: s.fuel, fuelCostK: s.derived.fuelCostK };
-    this.applyWpnMods(shipState, w.weapon.type);
-    const res = ForgeCombat.fireWeapon(w, wrapper, [], shipState);
-    if (res.ok) {
-      AUDIO.play("shoot"); s.fuel = shipState.fuel;
-      if (slot != null) this._setWeaponCd(slot, ForgeCombat.weaponCooldownMs(w, shipState));
-      else s.weaponCd = ForgeCombat.weaponCooldownMs(w, shipState);
-      this._onWeaponFired(w.weapon.type);
-      if (res.hit) { AUDIO.play("hit_armor"); burst(tp.x, tp.y, "#ff9a3c", 4); }
     } else if (res.reason === "insufficient fuel") { toast("no fuel to fire"); }
   },
   lockRock(rockIdx) {
