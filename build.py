@@ -35,7 +35,7 @@ MODULES = [
 # (init/update/draw/selfTest/boot) last.
 GAME_FILES = [
     "content/stations.js", "content/residents.js",   # the tables of stations and of their people; read while the files below load
-    "core/config.js", "content/catalog.js", "content/planet_data.js", "game/sprites.js", "core/camera.js", "core/input.js", "core/physics.js",
+    "core/config.js", "content/catalog.js", "game/sprites.js", "core/camera.js", "core/input.js", "core/physics.js",
     "world/stars.js", "world/planets.js", "world/ores.js", "world/fields.js", "world/regions.js", "world/junk.js", "world/obstacles.js", "world/rendering.js", "world/fog.js",
     "game/drone_pilot.js", "game/drone_mend.js", "game/audio.js", "game/player.js", "game/economy.js", "game/item_icons.js", "game/ui.js", "game/encounters.js", "game/enemy_bases.js", "game/outposts.js", "game/reinforce_net.js",
     "game/regions.js", "game/sites.js", "game/scan.js", "game/lineage.js", "game/politics.js", "game/victory.js", "game/tutorial.js",
@@ -56,8 +56,6 @@ GAME_FILES = [
     "game/station_merc.js",
     "game/skills.js",
     "game/authored_map.js",        # hand-placed regions stamped over the generator
-    "game/clay_world_engine.js",   # locked procedural clay diorama engine (before planet_surface)
-    "game/planet_surface.js",
     "vendor/three.bundle.js", "game/char_rig.js", "game/bldg_rig.js", "game/landmark_rig.js", "game/room_rig.js", "game/farm_rig.js", "game/animal_rig.js", "game/ship_rig.js", "game/station_rig.js", "game/showroom.js",   # models: global THREE, CharRig, BldgRig, LandmarkRig, RoomRig, FarmRig, AnimalRig, ShipRig, StationRig, SHOWROOM (models in the dock menus), in this order, all before overworld
     "game/ambient.js",            # Ambient: small life of the outdoor maps
     "game/overworld.js",          # walkable top-down surface (Mira) — splices in front of PLANET
@@ -135,7 +133,7 @@ def check():
       'GAME.stationMercSelfTest', 'GAME.storyCampaignSelfTest', 'GAME.objectivesSelfTest',
       'GAME.phase7SelfTest', 'GAME.vnSelfTest', 'GAME.onboardingSelfTest', 'GAME.radioSelfTest',
       'GAME.factionCampaignSelfTest',
-      'PLANET.selfTest', 'OVERWORLD.selfTest', 'STATION_ROOM.selfTest',
+      'OVERWORLD.selfTest', 'STATION_ROOM.selfTest',
       'WRIST.selfTest',
     ];
     let bad = 0;

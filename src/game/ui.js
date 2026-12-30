@@ -2599,7 +2599,7 @@ Object.assign(GAME, {
   // route a click while a dock/warp overlay is up (gear/store/warp tabs are DOM — handle themselves)
   overlayClick(x, y) {
     const s = this.state;
-    if (s.onPlanet) { PLANET.tap(x, y, s); return true; }   // planet surface: tap-to-move
+    if (s.onPlanet) { OVERWORLD.tap(x, y, s); return true; }   // planet surface: tap-to-move
     if (s.galaxyMapOpen) { this.galaxyMapClick(x, y); return true; }   // Phase 6
     if (s.warpOverlay) {
       const r = ForgeWorld.handleWarpClick(x, y);
