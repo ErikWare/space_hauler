@@ -20,7 +20,7 @@ const OVERWORLD = (() => {
     mira:   { crops: ['carrot', 'grain', 'tomato'], name: 'Mira', set: 'mira', bldgPrefix: 'bldg_', trees: ['tree_oak_a', 'tree_oak_b', 'tree_birch'], hill: 'tree_pine', rocks: ['rock_a', 'rock_b', 'rock_mossy'], berries: ['berry_bush', 'berry_bramble'],
               liquid: 'water', weather: { kind: 'rain', p: 0.28, sub: 'Rain — the beds water themselves' }, ambientDay: 'ow_bird', ambientNight: 'ow_cricket', seed: 1337 },
     cinder: { crops: ['pepper', 'gourd', 'root'], name: 'Cinder', set: 'cinder', trees: ['tree_ember_a', 'tree_ember_b', 'tree_thorn'], hill: 'tree_charspire', rocks: ['rock_basalt_a', 'rock_basalt_b', 'rock_obsidian'], berries: ['berry_cactus', 'berry_firepod'],
-              liquid: 'lava', weather: { kind: 'ash', p: 0.35, sub: 'Ashfall — keep the beds watered' }, ambientDay: 'ow_rumble', ambientNight: 'ow_rumble', seed: 2201,
+              liquid: 'lava', weather: { kind: 'ash', p: 0.35, sub: 'Ashfall: brush the beds with the Hand' }, ambientDay: 'ow_rumble', ambientNight: 'ow_rumble', seed: 2201,
               tint: [[5, [40, 16, 10, 0.55]], [6.5, [255, 120, 60, 0.22]], [8, [255, 200, 150, 0.06]], [12, [255, 240, 220, 0.03]], [17, [255, 150, 60, 0.12]], [18.5, [255, 90, 30, 0.25]], [20, [80, 20, 30, 0.4]], [21, [40, 16, 10, 0.55]]] },
     sorn:   { crops: ['melon', 'bean', 'pear'], name: 'Sorn', set: 'sorn', trees: ['tree_cactus_a', 'tree_cactus_b', 'tree_acacia'], hill: 'tree_joshua', rocks: ['rock_sand_a', 'rock_sand_b', 'rock_scrap'], berries: ['berry_cactus', 'berry_desertfig'],
               liquid: 'water', weather: { kind: 'sand', p: 0.3, sub: 'Sandstorm — the wind is up' }, ambientDay: 'ow_wind', ambientNight: 'ow_cricket', seed: 3303,
@@ -88,13 +88,13 @@ const OVERWORLD = (() => {
 
   // Every world grows three native crops; seeds are sold only at home, and a
   // crop sold on a foreign world fetches EXPORT_MULT — the reason to haul.
-  // n: crops a bed gives, before +1 for full care and a 30% chance of +1. Cheap crops come in bunches, so that
+  // n: crops a bed gives, before the bonus for full care (+1, RULES.care) and a 30% chance of +1. Cheap crops come in bunches, so that
   // tap for tap every cared-for crop beats raw stone at equal tool levels (selfTest "income").
   const S = (home, name, cost, sell, days, em, n) => ({ home, name, cost, sell, days, em, n, key: 'crop_' + home + '_' });
   const SEEDS = {
     carrot: S('mira', 'Carrot', 8, 14, 3, '🥕', 3), grain: S('mira', 'Grain', 6, 10, 4, '🌾', 5), tomato: S('mira', 'Tomato', 10, 18, 5, '🍅', 3),
-    pepper: S('cinder', 'Ember Pepper', 9, 16, 3, '🌶', 3), gourd: S('cinder', 'Ash Gourd', 7, 12, 4, '🎃', 4), root: S('cinder', 'Cinder Root', 11, 20, 5, '🫚', 2),
-    melon: S('sorn', 'Sun Melon', 10, 18, 4, '🍈', 2), bean: S('sorn', 'Dune Bean', 6, 10, 3, '🫘', 4), pear: S('sorn', 'Cactus Pear', 9, 16, 5, '🍐', 3),
+    pepper: S('cinder', 'Ember Pepper', 9, 16, 3, '🌶', 3), gourd: S('cinder', 'Ash Gourd', 7, 12, 4, '🎃', 4), root: S('cinder', 'Cinder Root', 11, 20, 5, '🫚', 3),
+    melon: S('sorn', 'Sun Melon', 10, 18, 4, '🍈', 3), bean: S('sorn', 'Dune Bean', 6, 10, 3, '🫘', 4), pear: S('sorn', 'Cactus Pear', 9, 16, 5, '🍐', 4),
     leek: S('dusk', 'Ice Leek', 8, 14, 4, '🧅', 3), turnip: S('dusk', 'Snow Turnip', 7, 12, 3, '🥬', 4), frostberry: S('dusk', 'Frost Berry', 11, 20, 5, '🫐', 2),
     glowfruit: S('vesper', 'Glow Fruit', 10, 18, 4, '🍋', 2), grape: S('vesper', 'Vine Grape', 9, 16, 5, '🍇', 3), corn: S('vesper', 'Crystal Corn', 7, 12, 3, '🌽', 4),
     sprout: S('selene', 'Lunar Sprout', 6, 10, 3, '🌱', 4), tuber: S('selene', 'Star Tuber', 9, 16, 4, '🥔', 3), domeberry: S('selene', 'Dome Berry', 11, 20, 5, '🍒', 2),
@@ -107,7 +107,7 @@ const OVERWORLD = (() => {
     berry: { name: 'Berries', sell: 4, em: '🫐' },
     ore: { name: 'Ore', sell: 16, em: '⛏️' }, crystal: { name: 'Crystal', sell: 30, em: '💎' },
     power_core: { name: 'Power Core', sell: 0, em: '🔋' },   // quest item, not for sale
-    sprinkler: { name: 'Sprinkler', sell: 0, em: '💦' },     // set on a bed, not for sale
+    sprinkler: { name: 'Sprinkler', sell: 0, em: '💦' }, lantern: { name: 'Bed Lantern', sell: 0, em: '🏮' }, dome: { name: 'Dome', sell: 0, em: '🫧' },   // PIECES: set among the beds, not for sale
   };
   // Barn animals, one species a world, drawn by animal_rig.js. top: px from feet to the bubble; lamp: px its own light reaches at night. One native crop a day gives one product the next morning.
   // The product sells for a little more than the dearest native crop, so feeding always beats selling the feed (selfTest "barn").
@@ -124,8 +124,29 @@ const OVERWORLD = (() => {
   // what each roster slot likes as a gift (crop indexes refer to the world's native crops)
   const LIKES = ['crop0', 'stone', 'crop1', 'wood', 'berry', 'crop2', 'wood', 'berry', 'stone'];
   const LUCK = 0.3;   // chance of one crop more
-  // Tools travel with the hero: s.tools {hoe, can, axe, pick: level 1 to 3}. The price of a level, and what the forge asks for a sprinkler.
-  const LEVELS = { 2: { ore: 6, crystal: 2, credits: 150 }, 3: { ore: 8, crystal: 4, credits: 400 } }, SPRINKLER = { ore: 6, crystal: 3, credits: 300 };
+  // Tools travel with the hero: s.tools {hoe, can, axe, pick: level 1 to 3}. The price of a level.
+  const LEVELS = { 2: { ore: 6, crystal: 2, credits: 150 }, 3: { ore: 8, crystal: 4, credits: 400 } };
+  // What is bought at the forge and set among the beds with the Hand: sv[at] = {tile: 1}, the tile being the middle one. reach: beds each way; solid: takes up its bed and blocks the way.
+  const PIECES = {
+    sprinkler: { at: 'sprinklers', reach: 1, solid: true, cost: { ore: 6, crystal: 3, credits: 300 } },
+    lantern:   { at: 'lanterns',   reach: 2, solid: true, cost: { wood: 4, credits: 80 },   gives: 'lights 24 beds',  about: 'It lights the beds up to two away, and lit crops grow at full speed.' },
+    dome:      { at: 'domes',      reach: 1,              cost: { stone: 6, credits: 120 }, gives: 'covers 3×3 beds',        about: 'It covers 3×3 beds, and crops grow under it.' },
+  };
+  // One farming rule per world (Mira has none). A rule can make a crop wait, never harm it. It starts with sv.flags.rules: at once in a new save, the next morning in an older one.
+  //   grime: what comes over the beds each night, crop.over 0..3 deep (0: cleared, absent: never had any); from `stops` on the crop waits; `job` clears it with the Hand
+  //   noon: the hour the beds dry (crop.sip: it had its first drink) · moist: beds never dry · care: extra crops for full care, 1 if not given · piece: what the crops need nearby
+  const RULES = {
+    cinder: { grime: 'ash', job: 'brush', stops: 2, spray: 'waters and rinses 8 beds', wait: 'Buried in ash. Brush it off with the Hand', clear: 'Tap an ashy bed to brush it, or drag along the row',
+      card: 'Ash settles on the beds from now on. Ask Sable about it', tell: ['Ash comes down every night here. A dusting does no harm, but let it pile up and the crop under it stops growing.', 'Brush it off with the Hand: tap a bed, or drag along the row. Then water. Nothing dies under ash, it only waits. A better hoe brushes more beds at once.'] },
+    sorn: { noon: 12, care: 2, spray: 'waters 8 beds, noon too', guild: 'Watered again after noon, a bed gives 2 more.',
+      card: 'From now on the beds dry at noon. Ask Nadia about it', tell: ['The noon sun dries every bed. Water once a day and your crops still grow as they should.', 'Water again after noon, every day, and a bed gives you two more. Half a drop on a bed means it has had its first drink.'] },
+    dusk: { piece: 'lantern',
+      card: 'Crops grow best by lantern light from now on. Ask Ingrid about it', tell: ['Crops want light out here. Near a lantern they grow as they should. In the dark they take twice as long.', 'I put a lantern in your bag. With the Hand, tap an empty bed to set it. It lights two beds each way, and the forge makes more.'] },
+    vesper: { grime: 'vine', job: 'cut', stops: 1, moist: true, spray: 'keeps vines off 8 beds', wait: 'Under vines. Cut them with the Hand', clear: 'Tap the vines to cut them, or drag along the row', guild: 'Kept clear of vines, a bed gives 1 more.',
+      card: 'The beds never dry now, but vines creep in. Ask Tamsin about it', tell: ['Leave the can at home. Beds here never dry.', 'It is the vines you watch. They creep in every night, and a crop under them waits. Cut them with the Hand: tap, or drag along the row. A bed you keep clear gives one more, and a better axe cuts more at once.'] },
+    selene: { piece: 'dome', wait: 'No dome over this bed, so the crop waits. The forge sells domes',
+      card: 'Crops grow under domes from now on. Yours are up already. Ask Okoro about it', tell: ['Nothing grows in the open here. A crop needs a dome, and one dome covers three beds by three.', 'What you had planted is covered, free of charge. For more, buy a dome at the forge and tap an open bed with the Hand.'] },
+  };
   const CAN_HOLDS = [8, 14, 20], TOOL_IDS = ['hoe', 'can', 'axe', 'pick'];
   const level = (id, s) => ((s || (w && w.state) || {}).tools || {})[id] || 1;
   const friendLvl = (sv, id) => { const p = sv.friend[id] | 0; return p >= 30 ? 3 : p >= 15 ? 2 : p >= 5 ? 1 : 0; };
@@ -434,17 +455,17 @@ const OVERWORLD = (() => {
         const dx = ox - oox, dy = oy - ooy;
         const mapI = i => { const x = i % omw + dx, y = Math.floor(i / omw) + dy; return inMap(x, y) ? idx(x, y) : -1; };
         if (Array.isArray(sv.tilled)) sv.tilled = sv.tilled.filter(Number.isInteger).map(mapI).filter(i => i >= 0);
-        for (const f of ['crops', 'sprinklers']) if (isObj(sv[f])) { const nc = {}; for (const k of Object.keys(sv[f])) { const ni = mapI(+k); if (ni >= 0) nc[ni] = sv[f][k]; } sv[f] = nc; }
+        for (const f of ['crops', 'sprinklers', 'lanterns', 'domes']) if (isObj(sv[f])) { const nc = {}; for (const k of Object.keys(sv[f])) { const ni = mapI(+k); if (ni >= 0) nc[ni] = sv[f][k]; } sv[f] = nc; }
         const mapId = id => { const m = /^n_(\d+)_(\d+)$/.exec(id); return m ? 'n_' + (+m[1] + dx) + '_' + (+m[2] + dy) : id; };
         for (const f of ['gone', 'hits']) if (isObj(sv[f])) { const o = {}; for (const k of Object.keys(sv[f])) o[mapId(k)] = sv[f][k]; sv[f] = o; }
       }
       sv.mw = MW; sv.mh = MH; sv.ox = ox; sv.oy = oy; }
     const def = { day: 1, time: DAY_START + 2, can: CAN_HOLDS[0], weather: 'clear' };
     for (const k of Object.keys(def)) if (typeof sv[k] !== typeof def[k] || (typeof sv[k] === 'number' && !isFinite(sv[k]))) sv[k] = def[k];
-    for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats', 'plots', 'marks', 'sprinklers']) if (!isObj(sv[k])) sv[k] = {};
+    for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats', 'plots', 'marks', 'sprinklers', 'lanterns', 'domes']) if (!isObj(sv[k])) sv[k] = {};
     sv.tilled = Array.isArray(sv.tilled) ? sv.tilled.filter(i => Number.isInteger(i) && i >= 0 && i < MW * MH) : [];
     sv.tilled = Array.from(new Set(sv.tilled));
-    for (const k of Object.keys(sv.crops)) { const c = sv.crops[k]; if (!isObj(c) || !SEEDS[c.sp] || !(+k >= 0 && +k < MW * MH)) delete sv.crops[k]; else { c.prog = +c.prog || 0; c.wet = c.wet ? 1 : 0; } }
+    for (const k of Object.keys(sv.crops)) { const c = sv.crops[k]; if (!isObj(c) || !SEEDS[c.sp] || !(+k >= 0 && +k < MW * MH)) delete sv.crops[k]; else { c.prog = +c.prog || 0; c.wet = c.wet ? 1 : 0; if (c.over != null) c.over = clamp(c.over | 0, 0, 3); } }
     sv.day = Math.max(1, sv.day | 0); if (sv.time >= DAY_END - 0.05) { sv.day++; sv.time = DAY_START; } else if (sv.time < DAY_START) sv.time = DAY_START; sv.can = clamp(sv.can | 0, 0, canMax(s));
     if (!['clear', 'rain', 'ash', 'sand', 'motes'].includes(sv.weather)) sv.weather = 'clear';
     if (sv.orders) sv.orders = Array.isArray(sv.orders) ? sv.orders.filter(o => isObj(o) && ORDERS.includes(o.kind) && sellable(o.k) && o.n > 0 && o.pay > 0 && Number.isInteger(o.until)) : [];
@@ -792,6 +813,7 @@ const OVERWORLD = (() => {
       sv.crops[idx(fx + 1, fy + 1)] = { sp: D.crops[0], prog: 0, wet: 1 };
       sv.crops[idx(fx + 2, fy + 1)] = { sp: D.crops[1], prog: 2, wet: 0 };
       sv.crops[idx(fx + 3, fy + 1)] = { sp: D.crops[2], prog: 9, wet: 0 };
+      startRules(world);
     }
     rebuildSolid(world); addPen(world);
     // every waypoint and spawn must be walkable: nudge to the nearest open tile
@@ -813,6 +835,7 @@ const OVERWORLD = (() => {
       if (!e.solid || isGone(world, e)) continue;
       footprint(e, i => { sol[i] = 1; });
     }
+    if (!world.interior) for (const P of Object.values(PIECES)) if (P.solid) for (const i in world.sv[P.at]) sol[i] = 1;
     world.solid = sol;
   }
   const isGone = (world, e) => !!((e.kind === 'node' || e.kind === 'site') && world.sv.gone[e.id]);
@@ -929,12 +952,13 @@ const OVERWORLD = (() => {
 
   // ── movement / collision ─────────────────────────────────────────────────
   function moveBody(world, b, dx, dy) {
-    const inside = !walkable(world, Math.floor(b.x / T), Math.floor(b.y / T));   // wedged in a solid tile → any move is an escape
+    const hits = (x, y) => [[x - PR, y - PR * 0.6], [x + PR, y - PR * 0.6], [x - PR, y], [x + PR, y]].some(([px, py]) => !walkable(world, Math.floor(px / T), Math.floor(py / T)));
+    if (b.freeing && !hits(b.x, b.y)) b.freeing = false;   // out from under what was set on him
+    const inside = b.freeing || !walkable(world, Math.floor(b.x / T), Math.floor(b.y / T));   // wedged in a solid tile → any move is an escape
     const tryAxis = (ax, ay) => {
       const nx = b.x + ax, ny = b.y + ay; if (world.vault && vaultHit(world, nx, ny)) return false;
       if (inside) { b.x = nx; b.y = ny; return true; }
-      const pts = [[nx - PR, ny - PR * 0.6], [nx + PR, ny - PR * 0.6], [nx - PR, ny], [nx + PR, ny]];
-      for (const [px, py] of pts) if (!walkable(world, Math.floor(px / T), Math.floor(py / T))) return false;
+      if (hits(nx, ny)) return false;
       b.x = nx; b.y = ny; return true;
     };
     if (dx) tryAxis(dx, 0);
@@ -945,11 +969,41 @@ const OVERWORLD = (() => {
   // ── time / days ──────────────────────────────────────────────────────────
   let _testing = false;
   function autosave() { if (_testing) return; try { if (typeof GAME !== 'undefined' && GAME.saveGame) GAME.saveGame(); } catch (e) { /* soft */ } }
+  const ruleOf = (world) => world.sv.flags.rules ? RULES[world.key] : null;
+  // Is bed i within n beds of such a piece? On the surface's own grid, so it also works from inside a cave.
+  function near(sv, kind, i, n = PIECES[kind].reach) {
+    const M = sv.mw, x = i % M, y = (i / M) | 0; for (const k in sv[PIECES[kind].at]) if (Math.abs(k % M - x) <= n && Math.abs(((k / M) | 0) - y) <= n) return true;
+    return false;
+  }
+  // waits: the crop stands still until ash or vines are off or a dome is up. dim: out of the lantern light, half speed.
+  const waits = (world, i) => { const R = ruleOf(world), c = world.sv.crops[i]; return !!R && !!c && !ripe(c) && (R.grime ? (c.over | 0) >= R.stops : R.piece === 'dome' && !near(world.sv, 'dome', i)); };
+  const dim = (world, i) => { const R = ruleOf(world), c = world.sv.crops[i]; return !!R && !!c && !ripe(c) && R.piece === 'lantern' && !near(world.sv, 'lantern', i); };
+  const sprayed = (sv) => new Set(Object.keys(sv.sprinklers).flatMap(i => around(+i, sv.mw)));
+  function startRules(world) {
+    const sv = world.sv, M = sv.mw, R = RULES[world.key], top = world.parent || world; sv.flags.rules = 1; if (!R) return;
+    if (R.piece === 'lantern') inv(sv, 'lantern', 1);
+    if (R.moist) for (const k in sv.crops) sv.crops[k].wet = 1;
+    if (R.piece === 'dome') for (const k in sv.crops) {   // free domes over all that grows, side by side in threes from the corner of its field
+      if (near(sv, 'dome', +k)) continue;
+      const x = k % M, y = (k / M) | 0, pl = top.plots.find(p => inRect(p.r, x, y)), [x0, y0] = pl ? [pl.r[0], pl.r[1] + (pl.kind === 'homestead' ? 2 : 0)] : top.farm;   // a homestead's first rows are the house
+      sv.domes[(y0 + Math.floor((y - y0) / 3) * 3 + 1) * M + x0 + Math.floor((x - x0) / 3) * 3 + 1] = 1;
+    }
+  }
+  function noonDry(world) {
+    const sv = world.sv, wet = sprayed(sv); let n = 0;
+    for (const k in sv.crops) { const c = sv.crops[k]; if (ripe(c)) continue; if (wet.has(+k)) { c.sip = c.wet = 1; continue; } if (c.wet) c.sip = 1; c.wet = 0; n++; }
+    if (n) say('Noon: the beds have dried. Water again for a bigger harvest.', '#ffd98a', 3.5);
+  }
   function newDay(world, viaSleep) {
     const sv = world.sv;
     sv.day++; sv.time = DAY_START; tool = 'hand'; world.player.queue = null;
-    const WD = world.def.weather, wasWet = sv.weather === 'rain';
-    for (const k of Object.keys(sv.crops)) { const c = sv.crops[k], wet = c.wet || wasWet; if (!wet && !ripe(c)) c.dry = 1; c.prog += wet ? 1 : 0.5; c.wet = 0; }   // dry: a day of care missed
+    const WD = world.def.weather, wasWet = sv.weather === 'rain', old = ruleOf(world);
+    for (const k of Object.keys(sv.crops)) {
+      const c = sv.crops[k], wet = c.wet || c.sip || wasWet, still = waits(world, +k), slow = dim(world, +k);
+      if (!ripe(c) && (old && old.moist ? still : !still && !(old && old.noon ? c.wet && c.sip : wet))) c.dry = 1;   // a day of care missed; a day the crop only waited is none
+      if (!still) c.prog += wet && !slow ? 1 : 0.5; c.wet = 0; delete c.sip;
+    }
+    if (!sv.flags.rules) startRules(world); const R = ruleOf(world);
     for (const id of Object.keys(sv.gone)) {
       if (sv.gone[id] > sv.day) continue;
       const e = world.byId[id];
@@ -958,12 +1012,16 @@ const OVERWORLD = (() => {
     }
     sv.weather = (sv.weather === 'clear' && Math.random() < WD.p) ? WD.kind : 'clear';
     if (sv.weather === 'rain') for (const k of Object.keys(sv.crops)) sv.crops[k].wet = 1;
-    for (const i of Object.keys(sv.sprinklers)) for (const j of around(+i, sv.mw)) if (sv.crops[j]) sv.crops[j].wet = 1;
+    const spray = sprayed(sv);
+    for (const k of Object.keys(sv.crops)) {
+      const c = sv.crops[k], by = spray.has(+k); if (by || (R && R.moist)) c.wet = 1;
+      if (ripe(c)) delete c.over; else if (R && R.grime) c.over = by ? 0 : Math.min(3, (c.over | 0) + (sv.weather === 'ash' ? 2 : 1));
+    }
     milk(sv); if (sv.orders) fillOrders(world);
     const news = tickEvents(world), due = (sv.orders || []).filter(o => o.until === sv.day).map(o => many(o.n, o.k)).join(', ');
     if (sv.flags.mayor) { const levy = 15 * farmsOwned(world) + 20; s_credits(world, levy); sv.stats.levy = (sv.stats.levy | 0) + levy; }
     rebuildSolid(world);
-    world.card = { text: 'Day ' + sv.day, sub: (news || (sv.weather !== 'clear' ? WD.sub : viaSleep ? 'You slept well' : 'A new morning')) + (due ? '. Last day for an order: ' + due : ''), t: 3.2 };
+    world.card = { text: 'Day ' + sv.day, sub: (R && !old ? R.card + (news ? '. ' + news : '') : news || (sv.weather !== 'clear' ? WD.sub : viaSleep ? 'You slept well' : 'A new morning')) + (due ? '. Last day for an order: ' + due : ''), t: 3.2 };
     sfx('ow_morning');
   }
 
@@ -1463,21 +1521,23 @@ const OVERWORLD = (() => {
     pull:  { clip: 'pick',  from: 0,    top: 0.2,  hit: 0.36, end: 0.9,  tail: 0.95, reach: [19, 12], row: 0.3 },
   };
   const BESIDE = { reach: [36, 30] };
-  const JOB = { till: 'hoe', plant: 'reach', water: 'water', refill: 'water', harvest: 'pull', salvage: 'mine', chest: 'reach', pickup: 'reach' };
+  const JOB = { till: 'hoe', plant: 'reach', water: 'water', refill: 'water', harvest: 'pull', brush: 'reach', cut: 'reach', salvage: 'mine', chest: 'reach', pickup: 'reach' };
   const moveOf = a => MOVES[a.type === 'node' ? (MINEY[a.ent.node] ? 'mine' : a.ent.node === 'berry' ? 'reach' : 'chop') : JOB[a.type]] || null;
   // What each tool does to a bed, and whether tile i can take it now.
   const TOOLS = { hand: 'harvest', hoe: 'till', seeds: 'plant', can: 'water' };
   const ripe = c => c.prog >= SEEDS[c.sp].days;
   function takes(world, i, job) {
-    const c = world.sv.crops[i], g = world.ground[i]; if (world.sv.sprinklers[i]) return false;
-    return job === 'till' ? !c && !!world.farmable[i] && GFAM[g] === 0 && !world.solid[i] : job === 'plant' ? !c && g === G.SOIL : job === 'water' ? !!c && !ripe(c) && !c.wet : !!c && ripe(c);
+    const c = world.sv.crops[i], g = world.ground[i], R = ruleOf(world); if (world.sv.sprinklers[i] || world.sv.lanterns[i]) return false;
+    if (job === 'brush' || job === 'cut') return !!R && R.job === job && !!c && !ripe(c) && c.over > 0;
+    return job === 'till' ? !c && !!world.farmable[i] && GFAM[g] === 0 && !world.solid[i] : job === 'plant' ? !c && g === G.SOIL : job === 'water' ? !!c && !ripe(c) && !c.wet && !waits(world, i) : !!c && ripe(c);
   }
+  const handJob = (world, i) => { const R = ruleOf(world); return R && R.job && takes(world, i, R.job) ? R.job : 'harvest'; };
   const seedOf = (world) => world.def.crops[world.seedSel % world.def.crops.length];
   const bedJob = (world, i, job, dir) => ({ type: job, i, dir, sp: seedOf(world), x: (i % MW + 0.5) * T, y: (((i / MW) | 0) + 0.5) * T, goal: { tx: i % MW, ty: (i / MW) | 0 }, range: T * 1.3 });
   const around = (i, mw) => [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx => i + dy * mw + dx)).filter(j => j !== i);   // beds never touch the map's edge
-  // The beds one swing of the hoe or can works, the ordered one first: 1, then 3 in a line, then 3x3.
+  // The beds one swing works (the hoe's level also counts for brushing ash, the axe's for cutting vines), the ordered one first: 1, then 3 in a line, then 3x3.
   // A tap centres on its bed. In a stroke a.dir is the way the finger went, and the tool reaches ahead that way.
-  const reachOf = (s, a) => a.type === 'till' ? level('hoe', s) : a.type === 'water' ? level('can', s) : 1;
+  const reachOf = (s, a) => a.type === 'till' ? level('hoe', s) : a.type === 'water' ? level('can', s) : a.type === 'brush' ? level('hoe', s) : a.type === 'cut' ? level('axe', s) : 1;
   function swingBeds(s, a) {
     const lvl = reachOf(s, a), [dx, dy] = a.dir || [0, 0], c = a.i + dx + dy * MW;
     return [...new Set(lvl === 1 ? [a.i] : [a.i, ...(lvl === 2 ? (dy ? [c - MW, c, c + MW] : [c - 1, c, c + 1]) : [c, ...around(c, MW)])])].filter(i => takes(w, i, a.type));
@@ -1510,7 +1570,7 @@ const OVERWORLD = (() => {
       if (i !== q.tile) { const ox = q.tile == null ? q.ox : tx - q.tile % MW, oy = q.tile == null ? q.oy : ty - ((q.tile / MW) | 0); q.dir = Math.abs(ox) >= Math.abs(oy) ? [Math.sign(ox), 0] : [0, Math.sign(oy)]; if (i >= 0) q.tile = i; }
       const doing = p.act || (p.swing && p.swing.due ? p.swing.a : null);
       if (i < 0 || (doing && doing.i === i) || p.queue.some(a => a.i === i)) continue;
-      const a = bedJob(world, i, q.stroke, q.dir); if (wanted(world, q.s, a)) p.queue.push(a);
+      const a = bedJob(world, i, q.stroke === 'harvest' ? handJob(world, i) : q.stroke, q.dir); if (wanted(world, q.s, a)) p.queue.push(a);
     }
     q.wx = x; q.wy = y;
   }
@@ -1554,20 +1614,24 @@ const OVERWORLD = (() => {
       const sp = a.sp || seedOf(world);
       if ((s.seedBag[sp] | 0) <= 0) { say('No ' + SEEDS[sp].name.toLowerCase() + ' seeds. ' + world.def.folk[2].name + ' at the ' + world.byId.guild.name + ' sells them.', '#ff9a3c'); return; }
       s.seedBag[sp]--; const fert = (sv.inv.fertilizer | 0) > 0; if (fert) inv(sv, 'fertilizer', -1);
-      sv.crops[a.i] = { sp, prog: fert ? 1 : 0, wet: sv.weather === 'rain' ? 1 : 0 }; burst(a.x, a.y, '#9fd36a', 6); sfx('ow_plant'); floatText(a.x, a.y, SEEDS[sp].name + (fert ? ' +fertilizer' : ''), '#cfe8b0'); return;
+      const R = ruleOf(world), c = sv.crops[a.i] = { sp, prog: fert ? 1 : 0, wet: sv.weather === 'rain' || (R && R.moist) ? 1 : 0 }; if (R && R.noon && sv.time >= R.noon) c.sip = 1;   // planted in the afternoon: the noon drink is not held against it
+      if (waits(world, a.i)) world.tip = { text: R.wait, t: 4 }; burst(a.x, a.y, '#9fd36a', 6); sfx('ow_plant'); floatText(a.x, a.y, SEEDS[sp].name + (fert ? ' +fertilizer' : ''), '#cfe8b0'); return;
     }
     if (a.type === 'water') {
       const beds = swingBeds(s, a); if (!beds.length) return;
       if (sv.can <= 0) { say('Watering can is empty. Refill at a well or the stream.', '#6fb7ff'); return; }
       for (const i of beds) { if (sv.can <= 0) break; sv.can--; sv.crops[i].wet = 1; burst((i % MW + 0.5) * T, (((i / MW) | 0) + 0.5) * T, '#6fb7ff', 8); } sfx('ow_water'); return;
     }
+    if (a.type === 'brush' || a.type === 'cut') {
+      const beds = swingBeds(s, a); for (const i of beds) { sv.crops[i].over = 0; for (const col of a.type === 'cut' ? ['#3f9a70', '#ff8fc0'] : ['#a9a2a2', '#8a8484']) burst((i % MW + 0.5) * T, (((i / MW) | 0) + 0.7) * T, col, 5); } if (beds.length) sfx('ow_pick'); return;
+    }
     if (a.type === 'harvest') {
       const c = sv.crops[a.i]; if (!c) return; delete sv.crops[a.i];
-      const n = SEEDS[c.sp].n + (c.dry ? 0 : 1) + (Math.random() < LUCK ? 1 : 0);   // full care: watered every day it grew
+      const n = SEEDS[c.sp].n + (c.dry ? 0 : (ruleOf(world) || {}).care || 1) + (Math.random() < LUCK ? 1 : 0);   // full care: watered every day it grew, or what the world's rule asks instead
       inv(sv, c.sp, n); sv.stats.harvest = (sv.stats.harvest | 0) + n; const seed = hasRing('mira', s) && Math.random() < 0.25; if (seed) s.seedBag[c.sp] = (s.seedBag[c.sp] | 0) + 1;
       floatText(a.x, a.y, '+' + n + ' ' + SEEDS[c.sp].name + (c.dry ? '' : ' · full care') + (seed ? ' +1 seed' : ''), '#ffd24a'); burst(a.x, a.y, '#ffd24a', 10); sfx('ow_harvest'); return;
     }
-    if (a.type === 'sprinkler') { openSprinkler(world, a.i); return; }
+    if (a.type === 'piece') { openPiece(world, a.i); return; }
     if (a.type === 'refill') { sv.can = canMax(s); floatText(p.x, p.y, 'Can filled', '#9fd0ff'); burst(a.x, a.y, '#6fb7ff', 6); sfx('ow_water'); return; }
     if (a.type === 'node') {
       const e = a.ent, nd = NODES[e.node];
@@ -1704,31 +1768,47 @@ const OVERWORLD = (() => {
     }
     openDialog(world, d);
   }
-  // ── the forge: tool levels and the sprinkler ─────────────────────────────
-  // TODO(WR-7): tool icons per level and the sprinkler model come from farm_rig.js (WR-10a) when it lands.
-  const lacks = (world, s, c) => (s.credits | 0) < c.credits || ['ore', 'crystal'].some(k => stock(world, s, k) < c[k]);
+  // ── the forge: tool levels, and the pieces that stand among the beds ─────
+  const goodsOf = c => Object.keys(c).filter(k => k !== 'credits');
+  const lacks = (world, s, c) => (s.credits | 0) < c.credits || goodsOf(c).some(k => stock(world, s, k) < c[k]);
+  const sprayText = (world) => (ruleOf(world) || {}).spray || 'waters 8 beds a day';
   function openForge(world, s) {
-    const cost = c => { const no = lacks(world, s, c), of = (have, need, txt) => (no && have < need ? have + '/' : '') + need + txt; return (no ? '✕ have ' : '') + of(stock(world, s, 'ore'), c.ore, ' Ore') + ' · ' + of(stock(world, s, 'crystal'), c.crystal, ' Crystal') + ' · ' + of(s.credits | 0, c.credits, '◈'); };
+    const cost = c => { const no = lacks(world, s, c), of = (have, need, txt) => (no && have < need ? have + '/' : '') + need + txt; return (no ? '✕ have ' : '') + goodsOf(c).map(k => of(stock(world, s, k), c[k], ' ' + GOODS[k].name) + ' · ').join('') + of(s.credits | 0, c.credits, '◈'); };
     const hits = (node, l) => { const n = hitsOf(node, s, l), b = bonusOf(node, s, l); return n + (n > 1 ? ' hits' : ' hit') + ' a ' + node + (b ? ', +1 ' + NODES[node].yield : ''); };
     const does = { hoe: l => ['1 bed', '3 beds', '3×3 beds'][l - 1] + ' a swing', can: l => ['', 'waters 3, ', 'waters 3×3, '][l - 1] + 'holds ' + (CAN_HOLDS[l - 1] + (hasRing('sorn', s) ? 6 : 0)), axe: l => hits('tree', l), pick: l => hits('rock', l) };
-    const rows = TOOL_IDS.map(id => { const l = level(id, s), c = LEVELS[l + 1], name = id[0].toUpperCase() + id.slice(1) + ' level ' + l;
-      return c ? { id, mode: 'upgrade', cost: c, label: name + ' → ' + (l + 1) + ' · ' + does[id](l + 1), sub: cost(c), acts: [['upgrade', 'Upgrade', 76, lacks(world, s, c) ? DIM : GREEN]] } : { id, label: name + ' · ' + does[id](l), sub: 'the best there is', acts: [] }; });
-    const late = level('can', s) < 3; rows.push({ id: 'sprinkler', mode: 'sprinkler', cost: SPRINKLER, late, label: '💦 Sprinkler · waters 8 beds a day', sub: late ? '✕ needs the level 3 can first' : cost(SPRINKLER), acts: [['sprinkler', 'Buy', 76, late || lacks(world, s, SPRINKLER) ? DIM : GREEN]] });
+    const rows = TOOL_IDS.map(id => { const l = level(id, s), c = LEVELS[l + 1], name = id[0].toUpperCase() + id.slice(1);   // the dots under the icon are the level
+      return c ? { id, mode: 'upgrade', cost: c, icon: [id, l + 1], label: name + ' ' + l + ' → ' + (l + 1) + ' · ' + does[id](l + 1), sub: cost(c), acts: [['upgrade', 'Upgrade', 76, lacks(world, s, c) ? DIM : GREEN]] } : { id, icon: [id, l], label: name + ' · ' + does[id](l), sub: 'the best there is', acts: [] }; });
+    const R = ruleOf(world), piece = (id, gives, late) => rows.push({ id, mode: 'piece', cost: PIECES[id].cost, late, em: GOODS[id].em, label: GOODS[id].name + ' · ' + gives, sub: late ? '✕ needs the level 3 can first' : cost(PIECES[id].cost), acts: [['piece', 'Buy', 76, late || lacks(world, s, PIECES[id].cost) ? DIM : GREEN]] });
+    if (R && R.piece) piece(R.piece, PIECES[R.piece].gives); piece('sprinkler', sprayText(world), level('can', s) < 3);
     openDialog(world, { name: world.def.folk[1].name + '\'s ' + world.byId.h6.name, shop: true, rows, text: 'Tools travel with you. Paid from your bag and the hold.' });
   }
-  function openSprinkler(world, i) {
-    const sv = world.sv, on = sv.sprinklers[i]; if (!on && (!takes(world, i, 'plant') || !sv.inv.sprinkler)) return;
-    openDialog(world, { name: 'Sprinkler', text: on ? 'It waters the 8 beds around it every morning. Take it up?' : 'Set the sprinkler on this bed? It waters the 8 beds around it every morning.',
-      choices: [[on ? 'Take it up' : 'Set it here', () => { if (on) delete sv.sprinklers[i]; else sv.sprinklers[i] = 1; inv(sv, 'sprinkler', on ? 1 : -1); sfx(on ? 'ow_pick' : 'ow_plant'); }], ['Leave it', null]] });
+  // Where a dome over bed i can stand: on it, or beside it if another dome is in the way. -1: no room.
+  const domeSpot = (world, i) => [i, i - 1, i + 1, i - MW, i + MW, ...around(i, MW)].find(j => !near(world.sv, 'dome', j, 2)) ?? -1;
+  // What the Hand can set on bed i from the bag, and what it can take up there.
+  const settable = (world, i) => Object.keys(PIECES).filter(k => world.sv.inv[k] > 0 && (k === 'dome' ? world.ground[i] === G.SOIL && !near(world.sv, 'dome', i) && domeSpot(world, i) >= 0 : takes(world, i, 'plant')));
+  const pieceAt = (world, i) => Object.keys(PIECES).filter(k => world.sv[PIECES[k].at][i]);
+  // A post set where the hero stands: he steps to the nearest free tile beside it.
+  function stepOff(world, i) {
+    const p = world.player, tx = i % MW, ty = (i / MW) | 0; if (!world.solid[i] || Math.abs(p.x - (tx + 0.5) * T) > T / 2 + PR || p.y < ty * T || p.y > (ty + 1) * T + PR) return;
+    const to = [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([x, y]) => [tx + x, ty + y]).filter(q => walkable(world, ...q)).map(([x, y]) => ({ x: (x + 0.5) * T, y: (y + 0.5) * T })).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    if (to) { p.freeing = true; p.path = [to]; p.wpT = 0; p.wpD = null; }
+  }
+  function openPiece(world, i) {
+    const sv = world.sv, up = pieceAt(world, i), set = settable(world, i); if (!up.length && !set.length) return;
+    const nm = k => GOODS[k].name.toLowerCase(), put = (k, j, on) => () => { if (on) sv[PIECES[k].at][j] = 1; else delete sv[PIECES[k].at][j]; inv(sv, k, on ? -1 : 1); rebuildSolid(world); if (on) stepOff(world, j); sfx(on ? 'ow_plant' : 'ow_pick'); };
+    openDialog(world, { name: GOODS[[...up, ...set][0]].name, text: [...up, ...set].map(k => PIECES[k].about || 'The sprinkler ' + sprayText(world) + '.').join(' '),
+      choices: [...up.map(k => ['Take up the ' + nm(k), put(k, i, false)]), ...set.map(k => ['Set the ' + nm(k) + ' here', put(k, k === 'dome' ? domeSpot(world, i) : i, true)]), ['Leave it', null]] });
   }
 
   // ── dialog ───────────────────────────────────────────────────────────────
   function openDialog(world, d) { if (d.npc) world.player.talk = 1.9; world.player.carry = null; d.shown = 0; world.dlg = d; world.player.path = null; world.player.act = null; world.player.work = null; world.player.queue = null; sfx('ow_talk'); }
+  const untold = (world, npc) => npc.def.slot === 0 && !!ruleOf(world) && !world.sv.flags.rule_told;   // the farmer explains the world's rule, once
   function openTalk(world, s, npc) {
     const def = npc.def, sv = world.sv, q = def.quest && world.def.quests[def.quest], st = def.quest ? (sv.quests[def.quest] | 0) : 2;
     npc.talkT = 3; npc.path = null;
     const lines = (arr, then) => openDialog(world, { name: def.name, npc, lines: arr, li: 0, text: arr[0], then });
     if (def.role === 'shop') { openShop(world, s); return; }
+    if (untold(world, npc)) { sv.flags.rule_told = 1; lines(ruleOf(world).tell, null); return; }
     // friendship: first chat of the day is worth a point; growers hand a friend a seed
     if (sv.talked[def.id] !== sv.day) { sv.talked[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 1; if (def.gift && friendLvl(sv, def.id) >= 1) { s.seedBag[def.gift] = (s.seedBag[def.gift] | 0) + 1; say(def.name + ' slips you a ' + SEEDS[def.gift].name.toLowerCase() + ' seed.', '#9fd36a'); } }
     if (def.gift && !sv.flags['gift_' + def.id]) { sv.flags['gift_' + def.id] = 1; s.seedBag[def.gift] = (s.seedBag[def.gift] | 0) + 3; lines(['New neighbour! Here, take some ' + SEEDS[def.gift].name.toLowerCase() + ' seeds. They like this soil.'], null); say('+3 ' + SEEDS[def.gift].name + ' seeds', '#9fd36a'); return; }
@@ -1772,7 +1852,7 @@ const OVERWORLD = (() => {
       rows.sort((a, b) => b.abroad - a.abroad || b.price - a.price);
     }
     openDialog(world, { name: trader.name + ' · ' + world.byId.guild.name + ' (' + world.def.name + ')', shop: true, tabs: [['buy', 'Buy'], ['sell', 'Sell']], tab, open: t => openShop(world, s, t), rows, empty: 'Nothing to sell. Harvest, gather or haul something in.',
-      text: (tab === 'sell' ? 'Foreign goods sell for double here.' : 'Seeds grow on their own world only. Watered every day, a bed gives 1 more.') + (lvl ? ' ' + '♥'.repeat(lvl) + ' friend prices.' : '') + (rk ? ' ' + rankName(world) + ' rates.' : '') });
+      text: (tab === 'sell' ? 'Foreign goods sell for double here.' : 'Seeds grow on their own world only. ' + ((ruleOf(world) || {}).guild || 'Watered every day, a bed gives 1 more.')) + (lvl ? ' ' + '♥'.repeat(lvl) + ' friend prices.' : '') + (rk ? ' ' + rankName(world) + ' rates.' : '') });
   }
   function sell(world, s, row, n) {
     if (row.src === 'hold') s.planetCargo[row.k] = held(s, row.k) - n; else inv(world.sv, row.k, -n);
@@ -1812,10 +1892,10 @@ const OVERWORLD = (() => {
       spend(world, s, o.k, o.n); s.credits = (s.credits | 0) + o.pay; sv.stats.earned = (sv.stats.earned | 0) + o.pay; sv.stats.orders = (sv.stats.orders | 0) + 1; say('Delivered ' + many(o.n, o.k) + ': +' + o.pay + '◈', '#ffd24a', 3);
       fillOrders(world, o); done(() => openHall(world, s, 'orders')); return;
     }
-    if (mode === 'upgrade' || mode === 'sprinkler') {
-      const c = row.cost; if (row.late) return no('The smith wants to see a level 3 can first.'); if (lacks(world, s, c)) return no('You are short of ore, crystal or credits.');
-      for (const k of ['ore', 'crystal']) spend(world, s, k, c[k]); s.credits -= c.credits;
-      if (mode === 'sprinkler') { inv(sv, 'sprinkler', 1); say('Sprinkler bought. With the Hand, tap an empty bed to set it down.', '#9fd0ff', 4); }
+    if (mode === 'upgrade' || mode === 'piece') {
+      const c = row.cost; if (row.late) return no('The smith wants to see a level 3 can first.'); if (lacks(world, s, c)) return no('You are short of ' + [...goodsOf(c).filter(k => stock(world, s, k) < c[k]).map(k => GOODS[k].name.toLowerCase()), ...((s.credits | 0) < c.credits ? ['credits'] : [])].join(' and ') + '.');
+      for (const k of goodsOf(c)) spend(world, s, k, c[k]); s.credits -= c.credits;
+      if (mode === 'piece') { inv(sv, row.id, 1); say(GOODS[row.id].name + ' bought. With the Hand, tap ' + (row.id === 'dome' ? 'a bed in the open' : 'an empty bed') + ' to set it up.', '#9fd0ff', 4); }
       else { s.tools[row.id]++; if (row.id === 'can') sv.can = canMax(s); say('Your ' + row.id + ' is now level ' + s.tools[row.id] + '.', '#ffd24a', 3); }
       done(() => openForge(world, s)); return;
     }
@@ -1890,11 +1970,12 @@ const OVERWORLD = (() => {
     if (!inMap(tx, ty)) return null;
     const i = idx(tx, ty), g = world.ground[i], cx = (tx + 0.5) * T, cy = (ty + 0.5) * T;
     if (g === G.WATER) return world.def.liquid === 'water' ? { type: 'refill', x: cx, y: cy, goal: { tx, ty }, range: T * 1.6 } : { type: 'walk', x: wx, y: wy, goal: { tx, ty } };
-    if (world.sv.sprinklers[i] && !world.interior || (tool === 'hand' && world.sv.inv.sprinkler && takes(world, i, 'plant'))) return bedJob(world, i, 'sprinkler');
-    for (const job of [TOOLS[tool], 'harvest']) if (takes(world, i, job)) return bedJob(world, i, job);   // a ripe bed is picked whatever is in hand
+    const up = world.interior ? [] : pieceAt(world, i); if (up.some(k => PIECES[k].solid)) return bedJob(world, i, 'piece');
+    for (const job of [tool === 'hand' ? handJob(world, i) : TOOLS[tool], 'harvest']) if (takes(world, i, job)) return bedJob(world, i, job);   // a ripe bed is picked whatever is in hand
+    if (tool === 'hand' && !world.interior && (up.length || settable(world, i).length)) return bedJob(world, i, 'piece');
     return { type: 'walk', x: wx, y: wy, goal: { tx, ty } };
   }
-  const MARK = { walk: '#ffffff', till: '#e0a45e', plant: '#9fd36a', water: '#6fb7ff', refill: '#6fb7ff', harvest: '#ffd24a' };
+  const MARK = { walk: '#ffffff', till: '#e0a45e', plant: '#9fd36a', water: '#6fb7ff', refill: '#6fb7ff', harvest: '#ffd24a', brush: '#d8d2d2', cut: '#8fe0b0' };
   function orderAction(world, s, a) {
     const p = world.player;
     if (!a) return;
@@ -1903,8 +1984,8 @@ const OVERWORLD = (() => {
     if (!path) { say(a.dark ? 'Unexplored land starts here. Walk on to map it.' : 'Can\'t get there.', '#ff9a3c', a.dark ? 2.4 : 1.4); return; }
     if (a.dark) say('Unexplored land: walking as far as your map goes.', '#cfd8ff'); else if (a.type === 'walk' && walkable(world, a.goal.tx, a.goal.ty)) path.push({ x: a.x, y: a.y });
     p.path = path; p.act = a.type === 'walk' ? null : a; p.queue = null; p.wpT = 0; p.wpD = null;
-    if (a.type === 'walk' && tool === 'hand' && !world.interior) {   // say which tool this bed wants
-      const i = idx(a.goal.tx, a.goal.ty), want = takes(world, i, 'water') ? 'Pick the Can to water' : takes(world, i, 'plant') ? 'Pick Seeds to plant here' : takes(world, i, 'till') ? 'Pick the Hoe to dig here' : null;
+    if (a.type === 'walk' && !world.interior) {   // say what this bed wants
+      const i = idx(a.goal.tx, a.goal.ty), R = ruleOf(world), hand = tool === 'hand', want = waits(world, i) ? R.wait : tool === 'can' && R && R.moist && world.sv.crops[i] ? 'Beds here never dry. No need for the can' : !hand ? null : takes(world, i, 'water') ? 'Pick the Can to water' : takes(world, i, 'plant') ? 'Pick Seeds to plant here' : takes(world, i, 'till') ? 'Pick the Hoe to dig here' : dim(world, i) ? 'Too far from a lantern: this grows at half speed' : null;
       if (want) world.tip = { text: want, t: 3 };
     }
     if (typeof input !== 'undefined') { p.axIgn = input.ax; p.ayIgn = input.ay; }   // whatever the stick reads now is not a new command
@@ -2121,17 +2202,18 @@ const OVERWORLD = (() => {
   // The pictures of what we leave go before the next ones are built, one job a tick, last job first.
   function buildPics(world, jobs) {
     if (!rigged()) return;
-    BldgRig.forget(); for (const e of (world.parent || world).E) e.pic = null;
+    BldgRig.forget(); const top = world.parent || world; top.rig = null; top.icons = 0; for (const e of top.E) e.pic = null;
     world.models = jobs(world); world.sculpt = true; world.held = 0;
   }
   function surfaceJobs(world) {
     const put = (e, pic) => { e.veil = 1; e.pic = pic; }, door = world.byId.door_cave2;
     const seal = door ? [q => { const d = LandmarkRig.door(world.key, q); put(door, d && Object.assign(d, { fw: 3, fh: 1, left: 1, smoke: [] })); }, ...LandmarkRig.doorParts(world.key).map(id => q => LandmarkRig.picture(id, q))] : [];
-    return [() => AnimalRig.prepare(world.key), ...world.E.filter(e => e.model).map(e => q => put(e, (e.lm ? LandmarkRig : BldgRig).picture(e.model, q))), ...seal];
+    const props = [q => { world.rig = FarmRig.kit(world.key, q); world.icons = q; }, ...[...FarmRig.icons, ...FarmRig.parts(world.key)].map(id => q => FarmRig.picture(id, q))];   // the kit is put together last
+    return [...props, () => AnimalRig.prepare(world.key), ...world.E.filter(e => e.model).map(e => q => put(e, (e.lm ? LandmarkRig : BldgRig).picture(e.model, q))), ...seal];
   }
   function sculptCast() {
-    if (w.models.length) {   // one building picture per tick: 20 to 110 ms each, so they come first, in the dark
-      w.models.pop()(picScale());
+    if (w.models.length) {   // buildings take 20 to 110 ms each, so they come first, in the dark; the farm's small ones go several to a tick
+      const t0 = performance.now(); do w.models.pop()(picScale()); while (w.models.length && performance.now() - t0 < 12);
       if (!w.models.length) BldgRig.release();
       return;
     }
@@ -2150,15 +2232,16 @@ const OVERWORLD = (() => {
   }
   let lamps = null;
   function drawLamps(g, list, now, night) {
-    const lit = list.filter(e => e.pic); if (!lit.length) return;
+    const lit = list.filter(e => e.pic || e.glow); if (!lit.length) return;
     const cv = g.canvas, L = lamps = lamps || document.createElement('canvas').getContext('2d'), k = cv.width / CONFIG.W;
     if (L.canvas.width !== cv.width || L.canvas.height !== cv.height) { L.canvas.width = cv.width; L.canvas.height = cv.height; }
     L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, cv.width, cv.height); L.setTransform(k * cam.z, 0, 0, k * cam.z, w.view[0] * k, w.view[1] * k);
-    const over = (e) => w.vault || lit.some(b => { const q = b.pic.box, x = (b.tx + 0.5) * T + q.x, y = (b.ty + 1) * T + q.y; return e.x > x - 60 && e.x < x + q.w + 60 && e.y > y && e.y - 170 < y + q.h; });
+    const over = (e) => w.vault || lit.some(b => { const q = b.pic ? b.pic.box : b.glow, x = (b.pic ? (b.tx + 0.5) * T : b.x) + q.x, y = (b.pic ? (b.ty + 1) * T : b.edge) + q.y; return e.x > x - 60 && e.x < x + q.w + 60 && e.y > y && e.y - 170 < y + q.h; });
     for (const e of list.slice(list.indexOf(lit[0]))) {
       if (!over(e)) continue;
       L.globalCompositeOperation = 'destination-out'; paintEntity(L, e, now);
       if (e.pic) { L.globalCompositeOperation = 'lighter'; drawModel(L, e, 'drawGlow'); }
+      if (e.glow) { L.globalCompositeOperation = 'lighter'; w.rig[e.piece + 'Glow'](L, e.x, e.edge); }
     }
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, night / 0.62); g.drawImage(L.canvas, 0, 0); g.restore();
   }
@@ -2179,7 +2262,7 @@ const OVERWORLD = (() => {
     // bubbles: quest available (!) / ready to turn in (✓) / passing thought
     const def = e.def, sv = w.sv, QS = w.def.quests, st = def.quest ? (sv.quests[def.quest] | 0) : -1;
     let glyph = null, col = '#ffd24a';
-    if (st === 0 && questOpen(w, def.quest)) glyph = '!';
+    if (untold(w, e) || (st === 0 && questOpen(w, def.quest))) glyph = '!';
     else if (st === 1 && Object.keys(QS[def.quest].need).every(k => (sv.inv[k] | 0) >= QS[def.quest].need[k])) { glyph = '✓'; col = '#9fd36a'; }
     else if (def.gift && !sv.flags['gift_' + def.id]) glyph = '!';
     else if (e.mood > 0) { glyph = def.kid ? '♪' : '…'; col = '#e8e2c8'; }
@@ -2203,10 +2286,10 @@ const OVERWORLD = (() => {
       if (im) g.drawImage(im, e.x - h * im.naturalWidth / im.naturalHeight / 2, e.y - h, h * im.naturalWidth / im.naturalHeight, h);
       else { g.fillStyle = st === 3 ? '#ffb347' : '#5fb04a'; g.beginPath(); g.arc(e.x, e.y - h / 2, h / 2, 0, Math.PI * 2); g.fill(); }
       g.restore();
-      bedBadge(g, e.x + 15, e.y - T * 0.92 + 10, st === 3 ? 'ripe' : e.c.wet ? 'wet' : 'dry');
+      bedMarks(g, e.i); const lies = coverOf(w, e.i); if (lies && w.rig) w.rig.front(g, lies, e.x, (((e.i / MW) | 0) + 1) * T, e.i);
       return;
     }
-    if (e.kind === 'sprinkler') { drawSprinkler(g, e.x, e.y, now); return; }
+    if (e.kind === 'piece') { drawPiece(g, e, now); return; }
     if (e.kind === 'fly') { const im = art('scat_' + w.def.set + '_critter'); const sc = 0.9 + 0.1 * Math.sin(e.f.t * 18); if (im) g.drawImage(im, e.x - 9 * sc, e.y - 40, 18 * sc, 18 * sc * im.naturalHeight / im.naturalWidth); return; }
     if (e.kind === 'player') { drawPlayer(g, w.player); return; }
     let wob = 0; if (hitFx[e.id] > 0) wob = Math.sin(hitFx[e.id] * 40) * 3;
@@ -2249,7 +2332,8 @@ const OVERWORLD = (() => {
     if (((chunks.frame = (chunks.frame | 0) + 1) & 63) === 0) trimChunks(w.dayT);
     // wet soil + water shimmer + farm plot outline
     const tx0 = Math.max(0, Math.floor(vx0 / T)), ty0 = Math.max(0, Math.floor(vy0 / T)), tx1 = Math.min(MW - 1, Math.ceil(vx1 / T)), ty1 = Math.min(MH - 1, Math.ceil(vy1 / T));
-    const now = w.dayT;
+    const now = w.dayT, R = w.interior ? null : ruleOf(w); w.messy = 0;
+    if (!w.interior) for (const k in sv.lanterns) { const x = (k % MW + 0.5) * T, y = (((k / MW) | 0) + 1) * T; if (w.rig) w.rig.pool(g, x, y, 0); else { g.fillStyle = 'rgba(255,196,110,0.22)'; g.beginPath(); g.arc(x, y - T / 2, 2.5 * T, 0, 7); g.fill(); } }
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const i = idx(tx, ty), gt = w.ground[i];
       if (gt === G.WATER) {
@@ -2257,9 +2341,11 @@ const OVERWORLD = (() => {
         g.fillStyle = 'rgba(255,255,255,' + (0.10 + 0.10 * Math.sin(ph * Math.PI * 2)) + ')';
         g.fillRect(tx * T + 6 + ph * 20, ty * T + 12 + ((tx * 7) % 20), 14, 2);
       } else if (gt === G.SOIL && sv.crops[i]) {   // ripe glows gold, watered is dark, dry is pale
-        const ripe = takes(w, i, 'harvest');
+        const ripe = takes(w, i, 'harvest'), lies = coverOf(w, i), lay = () => { if (w.rig) w.rig.bed(g, lies, (tx + 0.5) * T, (ty + 1) * T, i); else plainCover(g, R.grime || 'crack', sv.crops[i].over, tx * T, ty * T); }; if (sv.crops[i].over > 0) w.messy++;
+        if (lies && R.grime !== 'vine') lay();   // ash and cracks lie under the tint, vines over it
         g.fillStyle = ripe ? 'rgba(255,200,60,0.3)' : sv.crops[i].wet ? 'rgba(22,16,30,0.5)' : 'rgba(255,228,178,0.24)'; g.beginPath(); g.roundRect(tx * T + 3, ty * T + 3, T - 6, T - 6, 8); g.fill();
         if (ripe) { g.strokeStyle = 'rgba(255,214,90,0.85)'; g.lineWidth = 2; g.stroke(); }
+        if (lies && R.grime === 'vine') lay();
       }
     }
     for (const pl of (w.plots || [])) {
@@ -2270,7 +2356,7 @@ const OVERWORLD = (() => {
       g.save(); g.setLineDash([10, 8]); g.strokeStyle = 'rgba(255,230,150,0.55)'; g.lineWidth = 2; g.strokeRect(X + 2, Y + 2, Wd - 4, Hd - 4); g.setLineDash([]);
       g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.strokeText(label, X + Wd / 2, Y + Hd - 8); g.fillStyle = 'rgba(255,230,150,0.95)'; g.fillText(label, X + Wd / 2, Y + Hd - 8); g.restore();
     }
-    if (p.queue) for (const i of new Set(p.queue.flatMap(a => swingBeds(s, a)))) { g.strokeStyle = MARK[p.queue[0].type]; g.lineWidth = 3; g.beginPath(); g.roundRect(i % MW * T + 4, ((i / MW) | 0) * T + 4, T - 8, T - 8, 8); g.stroke(); }
+    if (p.queue) for (const [i, type] of new Map(p.queue.flatMap(a => swingBeds(s, a).map(i => [i, a.type])))) { g.strokeStyle = MARK[type]; g.lineWidth = 3; g.beginPath(); g.roundRect(i % MW * T + 4, ((i / MW) | 0) * T + 4, T - 8, T - 8, 8); g.stroke(); }
     if (tapMark && tapMark.t > 0) { g.strokeStyle = tapMark.col; g.globalAlpha = Math.min(1, tapMark.t * 2); g.lineWidth = 2; g.beginPath(); g.arc(tapMark.x, tapMark.y, 10 + (0.8 - tapMark.t) * 14, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
     const near0 = w.near;
     if (near0) { const b = spriteBox(near0); g.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.2 * Math.sin(now * 5)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(near0.x, near0.y - 2, Math.max(16, b.w * 0.42), Math.max(6, b.w * 0.14), 0, 0, Math.PI * 2); g.stroke(); }
@@ -2279,8 +2365,14 @@ const OVERWORLD = (() => {
     if (!w.staticSorted) { w.staticSorted = w.E.filter(e => !MOVERS[e.kind]).sort((a, b) => a.y - b.y); }
     const dyn = [];
     for (const e of w.E) if (MOVERS[e.kind]) { if (e.y < vy0 - 160 || e.y > vy1 + 40 || e.x < vx0 - 120 || e.x > vx1 + 120) continue; dyn.push(e); }
-    for (const k in sv.crops) { const i = +k, tx = i % MW, ty = (i / MW) | 0; const cy = (ty + 0.92) * T; if (cy < vy0 || cy > vy1 + 40) continue; dyn.push({ kind: 'crop', x: (tx + 0.5) * T, y: cy, c: sv.crops[k] }); }
-    if (!w.interior) for (const k in sv.sprinklers) dyn.push({ kind: 'sprinkler', x: (k % MW + 0.5) * T, y: (((k / MW) | 0) + 0.8) * T });
+    if (!w.interior) {
+      for (const k in sv.crops) { const i = +k, tx = i % MW, ty = (i / MW) | 0; const cy = (ty + 0.92) * T; if (cy < vy0 || cy > vy1 + 40) continue; dyn.push({ kind: 'crop', i, x: (tx + 0.5) * T, y: cy, c: sv.crops[k] }); }
+      for (const piece in PIECES) for (const k in sv[PIECES[piece].at]) {   // edge: the front edge it is drawn from. A dome is three pictures with the beds between them
+        const x = (k % MW + 0.5) * T, edge = (((k / MW) | 0) + 1 + (piece === 'dome' ? 1 : 0)) * T, e = { kind: 'piece', piece, i: +k, x, edge }, glow = w.rig && { x: -80, y: -170, w: 160, h: 175 };
+        if (x < vx0 - 120 || x > vx1 + 120 || edge < vy0 - 40 || edge > vy1 + 180) continue;
+        if (piece === 'dome') { for (const layer of ['back', 'mid', 'front']) dyn.push(Object.assign({ layer, y: edge + { back: -3, mid: -1.5, front: 0 }[layer] * T }, e, layer === 'front' ? { glow } : null)); } else dyn.push(Object.assign({ y: edge - 0.2 * T }, e, piece === 'lantern' ? { glow } : null));
+      }
+    }
     for (const f of w.flies) dyn.push({ kind: 'fly', x: f.x + f.ox, y: f.y + f.oy, f });
     if (w.vault) dyn.push(...vaultPieces());
     dyn.sort((a, b) => a.y - b.y);
@@ -2326,6 +2418,7 @@ const OVERWORLD = (() => {
     g.fillStyle = w._vig.vg; g.fillRect(0, 0, W, H);
     const na = w.vault ? 0.62 : w.interior ? 0 : nightAlpha(sv.time);
     if (na > 0.01) drawLamps(g, list, now, na);
+    if (na > 0.01 && w.rig && w.rig.pool) { g.save(); g.translate(...w.view); g.scale(z, z); for (const e of list) if (e.piece === 'lantern') w.rig.pool(g, e.x, e.edge, na / 0.62); g.restore(); }
     if (na > 0.2) {
       g.save(); g.globalCompositeOperation = 'lighter'; g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-cam.x, -cam.y);
       if (!_glow) { _glow = document.createElement('canvas'); _glow.width = _glow.height = 64; const c = _glow.getContext('2d'), gr = c.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,190,90,0.55)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); }
@@ -2340,19 +2433,41 @@ const OVERWORLD = (() => {
     drawHUD(g, s);
     if (w.fade > 0.001) { g.fillStyle = 'rgba(0,0,0,' + w.fade + ')'; g.fillRect(0, 0, W, H); if (w.fade > 0.4) { g.fillStyle = '#e8e2c8'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText(w.fadeMsg, W / 2, H / 2); } }
   }
-  // Placeholder until farm_rig.js: a brass head on a post, throwing water over the 3x3 for the first hour of the day.
-  function drawSprinkler(g, x, y, now) {
-    drawShadow(g, x, y, 12, 5, 0.3);
-    g.lineCap = 'round'; for (const [col, wd] of [['#2b1c0e', 7], ['#a9763a', 4]]) { g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 20); g.moveTo(x - 9, y); g.lineTo(x + 9, y); g.stroke(); }
-    const a = Math.cos(now * 3) * 11; g.strokeStyle = '#2b1c0e'; g.lineWidth = 7; g.beginPath(); g.moveTo(x - a, y - 21); g.lineTo(x + a, y - 21); g.stroke(); g.strokeStyle = '#ffd98a'; g.lineWidth = 4; g.stroke(); g.lineCap = 'butt';
-    if (w.sv.time < DAY_START + 1) for (let k = 0; k < 40; k++) { const u = (now * 0.9 + k * 0.137) % 1, r = u * T * 1.45, t = k * 2.4 + now; g.globalAlpha = 0.9 * (1 - u * 0.6); g.fillStyle = '#bfe4ff'; g.beginPath(); g.arc(x + Math.cos(t) * r, y - 21 * (1 - u) + Math.sin(t) * r * 0.95 - Math.sin(u * Math.PI) * 20, 2, 0, Math.PI * 2); g.fill(); } g.globalAlpha = 1;
+  // What lies on bed i under its world's rule: a name from FarmRig.BEDS, or null.
+  function coverOf(world, i) {
+    const R = ruleOf(world), sv = world.sv, c = sv.crops[i]; if (!R || !c || ripe(c)) return null;
+    return R.grime === 'ash' ? (c.over ? 'ash' + c.over : c.over === 0 ? 'brushed' : null) : R.grime === 'vine' ? (c.over ? 'vine' + c.over + (i % 2 ? 'w' : 'e') : null) : R.noon && sv.time >= R.noon && !c.wet ? 'crack' : null;
   }
-  // Told apart by shape as well as colour: gold tick, full drop, empty drop.
+  function bedMarks(g, i) {
+    const c = w.sv.crops[i], x = (i % MW + 0.5) * T, y = ((i / MW) | 0) * T + 10;
+    bedBadge(g, x + 15, y, ripe(c) ? 'ripe' : waits(w, i) ? 'waits' : c.wet ? 'wet' : c.sip ? 'half' : 'dry'); if (dim(w, i)) bedBadge(g, x - 14, y, 'dim');
+  }
+  function drawPiece(g, e, now) {
+    const t = w.sv.time, R = ruleOf(w), x = e.x, y = e.edge;
+    if (e.piece === 'sprinkler') { const on = t < DAY_START + 1 || !!(R && R.noon && t >= R.noon && t < R.noon + 1); if (w.rig) w.rig.sprinkler(g, x, y, now, on); }
+    else if (w.rig) w.rig[e.piece](g, ...(e.layer ? [e.layer] : []), x, y);
+    if (!w.rig) {   // no WebGL: plain shapes
+      g.lineWidth = 4; g.strokeStyle = e.piece === 'dome' ? 'rgba(225,245,250,0.8)' : '#8a5a34'; g.beginPath();
+      if (e.piece !== 'dome') { g.moveTo(x, y - 8); g.lineTo(x, y - 40); g.stroke(); g.fillStyle = e.piece === 'lantern' ? '#ffd27a' : '#6fb7ff'; g.beginPath(); g.arc(x, y - 42, 8, 0, 7); g.fill(); }
+      else if (e.layer === 'front') { g.roundRect(x - 1.5 * T + 2, y - 3 * T + 2, 3 * T - 4, 3 * T - 4, 40); g.fillStyle = 'rgba(190,232,240,0.15)'; g.fill(); g.stroke(); }
+    }
+    if (e.layer === 'front') for (const j of [e.i, ...around(e.i, MW)]) if (w.sv.crops[j]) bedMarks(g, j);   // the frame must not hide a mark
+  }
+  function plainCover(g, what, deep, x, y) {   // no WebGL
+    g.lineWidth = 3; g.strokeStyle = what === 'vine' ? '#2f8a5c' : 'rgba(90,50,24,0.7)';
+    if (what === 'ash') { g.fillStyle = 'rgba(165,158,158,' + 0.28 * deep + ')'; g.beginPath(); g.roundRect(x + 3, y + 3, T - 6, T - 6, 8); g.fill(); return; }
+    g.beginPath(); for (let k = 0; k < (deep || 3); k++) { g.moveTo(x + 2, y + 12 + k * 12); g.lineTo(x + 18, y + 6 + k * 13); g.lineTo(x + 30, y + 14 + k * 11); g.lineTo(x + T - 4, y + 9 + k * 13); } g.stroke();
+  }
+  // Told apart by shape as well as colour: gold tick, full drop, half drop (its first drink of two), empty drop, two bars (the crop waits), moon (half speed).
   function bedBadge(g, x, y, state) {
     g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath();
     if (state === 'ripe') { g.arc(x, y, 8, 0, Math.PI * 2); g.fillStyle = '#ffd24a'; g.fill(); g.strokeStyle = '#3a2408'; g.beginPath(); g.moveTo(x - 4, y); g.lineTo(x - 1, y + 3.5); g.lineTo(x + 4, y - 3.5); g.stroke(); return; }
+    if (state === 'waits' || state === 'dim') {
+      g.arc(x, y, 8, 0, Math.PI * 2); g.fillStyle = 'rgba(24,20,34,0.82)'; g.fill(); g.strokeStyle = state === 'dim' ? '#b9b4e6' : '#ffb45e'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = g.strokeStyle;
+      if (state === 'waits') { g.fillRect(x - 3.6, y - 3.8, 2.6, 7.6); g.fillRect(x + 1, y - 3.8, 2.6, 7.6); } else { g.beginPath(); g.arc(x - 0.5, y, 4.6, 0.9, 5.4); g.quadraticCurveTo(x - 1.5, y, x + 2.4, y + 3.6); g.fill(); } return;
+    }
     g.moveTo(x, y - 8); g.quadraticCurveTo(x + 6, y - 1, x + 5, y + 2.5); g.arc(x, y + 2.5, 5, 0, Math.PI); g.quadraticCurveTo(x - 6, y - 1, x, y - 8); g.closePath();
-    g.fillStyle = state === 'wet' ? '#58b4ff' : 'rgba(30,18,8,0.55)'; g.fill(); g.strokeStyle = state === 'wet' ? '#dff1ff' : '#ffe9c4'; g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = state === 'wet' ? '#58b4ff' : 'rgba(30,18,8,0.55)'; g.fill(); g.strokeStyle = state === 'dry' ? '#ffe9c4' : '#dff1ff'; g.lineWidth = 1.5; g.stroke(); if (state === 'half') { g.fillStyle = '#58b4ff'; g.beginPath(); g.arc(x, y + 2.5, 4.4, 0, Math.PI); g.fill(); }
   }
   function plateText(world, e) {
     if (e.kind === 'npc') { const l = friendLvl(world.sv, e.id); return e.name + (l ? ' ' + '♥'.repeat(l) : '') + ' · talk'; }
@@ -2630,7 +2745,7 @@ const OVERWORLD = (() => {
     const low = w.dlg || w.interior ? null : tool === 'can' && sv.can <= 2 ? (dry ? '⚠ Can empty: refill at a well' + (w.def.liquid === 'water' ? ' or the water' : '') : '⚠ Can nearly empty: ' + sv.can + ' left') : tool === 'seeds' && !bag ? '⚠ No ' + SEEDS[sp].name.toLowerCase() + ' seeds: the ' + w.byId.guild.name + ' sells them' : null;
     if (low) { g.font = 'bold 13px sans-serif'; const tw = g.measureText(low).width + 24; pill(g, W / 2 - tw / 2, by - 34, tw, 26, low, '#ffb45e'); }
     // hint (the generic one fades out after the first minute on the surface)
-    const how = w.interior ? null : { hoe: 'Tap grass inside a fence to dig · drag from a bed to dig a row', seeds: 'Tap an empty bed, or drag from one to plant a row', can: 'Tap a dry bed, or drag from one to water a row' }[tool];
+    const how = w.interior ? null : { hoe: 'Tap grass inside a fence to dig · drag from a bed to dig a row', seeds: 'Tap an empty bed, or drag from one to plant a row', can: 'Tap a dry bed, or drag from one to water a row', hand: w.messy ? ruleOf(w).clear : null }[tool];
     const hint = (w.tip && w.tip.text) || w.hint || how; if (!w.dlg && (hint || w.dayT < 60)) { g.fillStyle = 'rgba(240,234,219,' + (hint ? 0.9 : Math.max(0, Math.min(0.85, (60 - w.dayT) / 8))) + ')'; g.font = '12px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,14,20,' + (hint ? 0.6 : 0) + ')'; const line = hint || 'Tap to walk · tap things to use them · drag to steer'; g.strokeText(line, W / 2, H - 10); g.fillText(line, W / 2, H - 10); }
     // morning card
     if (w.card) { const a = Math.min(1, w.card.t * 1.5, (3.2 - w.card.t) * 2); g.globalAlpha = Math.max(0, a); g.font = '13px sans-serif'; const sub = wrapText(g, w.card.sub, W - 32); g.fillStyle = 'rgba(14,18,26,0.55)'; const cy = H * (w.card.at || 0.3); g.fillRect(0, cy, W, 60 + sub.length * 18); g.fillStyle = '#ffd98a'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText(w.card.text, W / 2, cy + 34); g.fillStyle = '#f0eadb'; g.font = '13px sans-serif'; sub.forEach((l, i) => g.fillText(l, W / 2, cy + 58 + i * 18)); g.globalAlpha = 1; }
@@ -2725,11 +2840,12 @@ const OVERWORLD = (() => {
     d.rows.forEach((r, i) => {
       const ry = y + i * ROW - d.scroll; if (ry + ROW <= y || ry >= y + lh) return;
       if (i) { g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(x0, ry, bw - 32, 1); }
-      let bxr = x1 - r.acts.reduce((n, a) => n + a[2] + 6, -6);
+      let bxr = x1 - r.acts.reduce((n, a) => n + a[2] + 6, -6), xt = x0;
+      if (r.icon || r.em) { xt += 44; if (r.icon && w.icons) FarmRig.icon(...r.icon, w.icons).draw(g, x0 + 18, ry + 24, 40); else put(r.em || '🛠', x0 + 18, ry + 32, '#f0eadb', '22px sans-serif', 'center'); }
       const dim = r.have === 0, tw = (r.cols ? colX(0) - 24 : bxr - 8) - x0; g.font = font;
       const lab = r.cols ? wrapText(g, r.label, tw) : [r.label];
       if (r.sub) lab.push(r.sub);
-      lab.slice(0, 2).forEach((l, k) => put(l, x0, ry + (lab.length > 1 ? 21 + k * 16 : 29), r.sub && k ? r.hot ? '#ffb45e' : '#9aa7b8' : dim ? '#8b93a0' : '#f0eadb', r.sub && k ? '12px sans-serif' : font));
+      lab.slice(0, 2).forEach((l, k) => put(l, xt, ry + (lab.length > 1 ? 21 + k * 16 : 29), r.sub && k ? r.hot ? '#ffb45e' : '#9aa7b8' : dim ? '#8b93a0' : '#f0eadb', r.sub && k ? '12px sans-serif' : font));
       if (r.cols) r.cols.forEach((n, k) => put(n, colX(k), ry + 29, n ? '#f0eadb' : '#6b7280', 'bold 14px sans-serif', 'center'));
       for (const [mode, txt, bwid, col] of r.acts) {   // the touch target ends where the list does
         const t0 = Math.max(y, ry + 2), t1 = Math.min(y + lh, ry + 46); if (t1 > t0) ui.rects.push({ x: bxr, y: t0, w: bwid, h: t1 - t0, id: 'shop', row: r, mode });
@@ -2800,7 +2916,7 @@ const OVERWORLD = (() => {
   // and resting on Load or Unload repeats it.
   function press(sx, sy, s) {
     const at = screenToWorld(sx, sy), tx = Math.floor(at.x / T), ty = Math.floor(at.y / T);
-    const bed = !!w.farmable && inMap(tx, ty) && w.ground[idx(tx, ty)] === G.SOIL && (tool !== 'hand' || takes(w, idx(tx, ty), 'harvest'));   // a drag from here works beds; from anywhere else it steers
+    const bed = !!w.farmable && inMap(tx, ty) && w.ground[idx(tx, ty)] === G.SOIL && (tool !== 'hand' || takes(w, idx(tx, ty), handJob(w, idx(tx, ty))));   // a drag from here works beds; from anywhere else it steers
     ptr = null; landWork(w); if (w.scene) { endScene(); return; } if (w.vault && w.vault.end != null) return;
     if (w.dlg && w.dlg.shop && ui && ui.list && within(ui.list, sx, sy)) { ptr = { pid: null, list: w.dlg.scroll || 0, x: sx, y: sy, s, still: 0, moved: false, fired: false }; return; }
     if (hitUI(s, sx, sy)) return;
@@ -2869,7 +2985,7 @@ const OVERWORLD = (() => {
     }
     cam.z += (zoomTgt - cam.z) * Math.min(1, dt * 8); if (Math.abs(zoomTgt - cam.z) < 0.002) cam.z = zoomTgt;
     // time
-    if (!w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { sv.time += dt / HOUR; if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
+    if (!w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { const t0 = sv.time, R = ruleOf(w); sv.time += dt / HOUR; if (R && t0 < R.noon && sv.time >= R.noon) noonDry(w); if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
     (w.interior ? mmSee : look)(w, Math.floor(p.x / T), Math.floor(p.y / T));
     // player movement
     let ax = 0, ay = 0;
@@ -3033,7 +3149,7 @@ const OVERWORLD = (() => {
 
   // Free the baked chunks / patterns / pack / rig buffers when leaving (≈26 MB of canvases).
   function unloadWorld() {
-    landWork(w); dropCast(); lamps = null; for (const e of w.E) e.pic = null; if (typeof BldgRig !== 'undefined') BldgRig.forget();
+    landWork(w); dropCast(); lamps = null; w.rig = null; for (const e of w.E) e.pic = null; if (typeof BldgRig !== 'undefined') BldgRig.forget();
     chunks = null; pats = {}; parts = []; floats = []; specks = []; rain = null; hitFx = {};
     if (typeof ART !== 'undefined' && ART.dropSurfacePacks && !(typeof HEADLESS !== 'undefined' && HEADLESS)) { try { ART.dropSurfacePacks(); } catch (e) { /* soft */ } }
   }
@@ -3064,6 +3180,44 @@ const OVERWORLD = (() => {
     cam.z = zoomTgt = 1; cam.x = w.player.x; cam.y = w.player.y - 20;
     w.fade = 1; w.fadeDir = -1; w.fadeMsg = D.name + ' Surface';
     wireListeners();
+  }
+
+  // selfTest: the farming rule of one world, from an older save with crops in every field.
+  function testRule(wk, ck) {
+    const M = PLANS[wk].size[0], D = WORLD_DEFS[wk], R = RULES[wk], sp = D.crops[0], days = SEEDS[sp].days, W0 = D.weather, rand = Math.random, state = () => ({ onPlanet: false, credits: 900, seedBag: { [sp]: 9 }, planetCargo: {} });
+    const dry = () => { w.def.weather = Object.assign({}, W0, { p: 0 }); w.sv.weather = 'clear'; }, water = () => { for (const k in w.sv.crops) if (takes(w, +k, 'water')) { w.sv.can = 9; doAction(w, q, { type: 'water', i: +k }); } }, tend = () => { for (const k in w.sv.crops) if (R && R.job && takes(w, +k, R.job)) doAction(w, q, { type: R.job, i: +k }); water(); if (R && R.noon) { noonDry(w); water(); } };
+    let q = state(); land(q, wk); ck(!!ruleOf(w) === !!R, wk + ': a new save has the rule at once'); const [fx, fy] = w.farm, homes = w.plots.filter(p => p.kind === 'homestead'), I = (x, y) => y * M + x;
+    const beds = []; for (let y = 0; y < 6; y++) for (let x = 0; x < 8; x++) beds.push(I(fx + x, fy + y)); for (const h of homes) for (let y = h.r[1] + 2; y <= h.r[3]; y++) for (let x = h.r[0]; x <= h.r[2]; x++) beds.push(I(x, y));
+    const old = { v: 1, day: 9, time: 9, mw: M, mh: MH, ox: PLANS[wk].origin[0], oy: PLANS[wk].origin[1], tilled: beds, crops: {}, plots: Object.fromEntries(homes.map(h => [h.id, 2])), flags: { seeded: true, welcomed: 1 } }; for (const i of beds) old.crops[i] = { sp, prog: 1, wet: i % 2 };
+    const load = () => { q = state(); q.overworld = { [wk]: JSON.parse(JSON.stringify(old)) }; land(q, wk); dry(); return w.sv; };
+    let sv = load(); ck(!ruleOf(w) && beds.every(i => !waits(w, i) && takes(w, i, 'water') === !(i % 2)), wk + ': an old save plays its day as before');
+    newDay(w, true); ck(beds.every(i => sv.crops[i].prog === (i % 2 ? 2 : 1.5) && !waits(w, i) === !(R && R.stops === 1)), wk + ': its first night grows as before, and no crop is stopped by surprise');
+    if (R) ck(ruleOf(w) === R && w.card.sub.indexOf(R.card) === 0, wk + ': the rule starts in the morning and says so');
+    if (R && R.piece === 'dome') { const at = Object.keys(sv.domes).map(Number); ck(beds.every(i => near(sv, 'dome', i)) && at.every(i => !around(i, M).concat(i).some(j => at.some(k => k !== i && around(k, M).concat(k).includes(j)))), wk + ': free domes cover every crop on ' + (1 + homes.length) + ' farms (' + at.length + ') and do not overlap'); }
+    // forty days without a hand: nothing dies, nothing shrinks
+    { let last = {}, ok = true; for (let n = 0; n < 40; n++) { newDay(w, true); for (const i of beds) { const c = sv.crops[i]; ok = ok && !!c && c.prog >= (last[i] || 0); last[i] = c && c.prog; } } ck(ok && beds.every(i => R && R.grime ? waits(w, i) && takes(w, i, R.job) : takes(w, i, 'harvest')), wk + ': forty days of neglect kill nothing' + (R && R.grime ? ', the crops wait' : ', the crops ripen')); }
+    w.def.weather = W0; if (!R) return;
+    // the farmer explains it once
+    { const f = w.npcs[0], n0 = q.credits; w.dlg = null; ck(untold(w, f), wk + ': the farmer has something to say'); openTalk(w, q, f); ck(w.dlg.lines === R.tell, wk + ': explained'); w.dlg = null; openTalk(w, q, f); ck(w.dlg.lines !== R.tell && !untold(w, f) && q.credits === n0, wk + ': once'); w.dlg = null; }
+    // cared for, a crop ripens in its days and gives the whole bonus; left alone for a day it only takes longer, or gives the plain harvest
+    const bed = I(fx + 6, fy + 5), grow = skip => { sv = load(); if (R.piece) sv[PIECES[R.piece].at][I(fx + 5, fy + 4)] = 1; sv.crops = {}; sv.flags.rules = 1; sv.time = 8; doAction(w, q, { type: 'plant', i: bed, sp }); let n = 0; for (; !ripe(sv.crops[bed]) && n < 30; n++) { if (n !== skip) tend(); newDay(w, true); } Math.random = () => 0.9; sv.inv = {}; doAction(w, q, { type: 'harvest', i: bed, x: 0, y: 0 }); Math.random = rand; return [n, sv.inv[sp]]; };
+    { const a = grow(-1), b = grow(1); w.def.weather = W0; ck(a[0] === days && a[1] === SEEDS[sp].n + (R.care || 1) && b[0] >= days && b[1] >= SEEDS[sp].n, wk + ': cared for ' + a + ' (days, crops), one day missed ' + b); }
+    if (R.grime) {
+      sv = load(); newDay(w, true); while (!waits(w, bed)) newDay(w, true); const p0 = sv.crops[bed].prog; newDay(w, true); ck(sv.crops[bed].prog === p0 && coverOf(w, bed) === (R.grime === 'ash' ? 'ash3' : 'vine2' + (bed % 2 ? 'w' : 'e')), wk + ': under ' + R.grime + ' a crop stands still'); w.def.weather = W0;
+      tool = 'can'; let a = actionFor(w, q, (bed % M + 0.5) * T, ((bed / M | 0) + 0.5) * T); ck(a.type === 'walk', wk + ': no water on a buried bed'); orderAction(w, q, a); ck(w.tip && w.tip.text === R.wait, wk + ': and the game says why'); tool = 'hand'; a = actionFor(w, q, a.x, a.y); ck(a.type === R.job, wk + ': the Hand clears it');
+      const id = R.job === 'brush' ? 'hoe' : 'axe', left = () => beds.filter(i => sv.crops[i].over > 0).length, n0 = left(), mid = I(fx + 3, fy + 3); q.tools[id] = 2; doAction(w, q, bedJob(w, mid, R.job)); ck(left() === n0 - 3, wk + ': level 2 clears three beds'); q.tools[id] = 3; doAction(w, q, bedJob(w, mid, R.job)); ck(left() === n0 - 9, wk + ': level 3 clears 3x3');
+      sv.crops[I(fx + 1, fy)].prog = 9; ck(handJob(w, I(fx, fy)) === R.job && handJob(w, I(fx + 1, fy)) === 'harvest', wk + ': a Hand stroke clears beds and picks ripe ones');
+      sv.sprinklers[mid] = 1; const c = sv.crops[mid + 1]; c.prog = 0; c.over = 2; newDay(w, true); newDay(w, true); ck(!waits(w, mid + 1) && c.wet && !c.over && c.prog >= 1, wk + ': the sprinkler ' + R.spray); w.def.weather = W0; }
+    if (R.noon) { sv = load(); newDay(w, true); sv.sprinklers[I(fx + 3, fy + 3)] = 1; water(); w.fade = w.fadeDir = 0; w.dlg = null; const c = sv.crops[bed], s1 = sv.crops[I(fx + 2, fy + 3)]; s1.wet = 1; for (const k of [bed, I(fx + 2, fy + 3)]) Object.assign(sv.crops[k], { prog: 0, dry: 0 }); sv.time = R.noon - 0.001; for (let n = 0; n < 9; n++) tick(1 / 30, q); ck(!c.wet && c.sip && coverOf(w, bed) === 'crack' && takes(w, bed, 'water') && s1.wet, wk + ': beds dry at noon, those by a sprinkler are watered again');
+      const kept = JSON.parse(JSON.stringify(q)); land(kept, wk); const k = w.sv.crops[bed]; w.sv.can = 9; doAction(w, kept, { type: 'water', i: bed }); w.fade = w.fadeDir = 0; for (let n = 0; n < 60; n++) tick(1 / 30, kept); ck(k.wet && k.sip, wk + ': the second drink stays, also after loading'); newDay(w, true); ck(k.prog === 1 && !k.dry && !k.sip, wk + ': two drinks are full care'); w.def.weather = W0; }
+    if (R.piece) {   // bought, set, felt, saved, taken up
+      sv = load(); newDay(w, true); w.def.weather = W0; const P = PIECES[R.piece], n0 = sv.inv[R.piece] | 0; sv[P.at] = {}; ck(beds.every(i => R.piece === 'dome' ? waits(w, i) : dim(w, i)), wk + ': without a ' + R.piece + ' every bed shows it'); { const p0 = sv.crops[bed].prog; sv.crops[bed].wet = 1; newDay(w, true); ck(sv.crops[bed].prog === p0 + (R.piece === 'dome' ? 0 : 0.5), wk + ': and grows ' + (R.piece === 'dome' ? 'not at all' : 'at half speed')); }
+      for (const k of goodsOf(P.cost)) sv.inv[k] = P.cost[k]; w.hush = 0; doAction(w, q, { type: 'use', ent: w.byId.h6 }); shopTap(w, q, w.dlg.rows.find(x => x.id === R.piece)); w.dlg = null; ck(sv.inv[R.piece] === n0 + 1 && q.credits === 900 - P.cost.credits && goodsOf(P.cost).every(k => !sv.inv[k]), wk + ': the forge sells a ' + R.piece);
+      const at = I(fx + 4, fy + 3); if (P.solid) delete sv.crops[at]; tool = 'hand'; const tapAt_ = i => actionFor(w, q, (i % M + 0.5) * T, ((i / M | 0) + 0.5) * T); let a = tapAt_(at); ck(a.type === 'piece', wk + ': the Hand sets it'); doAction(w, q, a); w.dlg.choices[0][1](); w.dlg = null; ck(sv[P.at][at] && sv.inv[R.piece] === n0 && !!w.solid[at] === !!P.solid, wk + ': and it stands' + (P.solid ? ' in the way' : ', open to walk in'));
+      if (P.solid) { const p = w.player; w.fade = w.fadeDir = 0; sv[P.at] = {}; rebuildSolid(w); p.path = null; p.x = (at % M + 0.5) * T; p.y = ((at / M | 0) + 0.8) * T; sv.inv[R.piece] = 1; doAction(w, q, tapAt_(at)); w.dlg.choices[0][1](); w.dlg = null; for (let n = 0; n < 90; n++) tick(1 / 60, q); const y0 = p.y; p.path = findPath(w, Math.floor(p.x / T), Math.floor(p.y / T), at % M, (at / M | 0) + 2); for (let n = 0; n < 120; n++) tick(1 / 60, q); ck(!p.freeing && p.y > y0 + 20, wk + ': set where he stands, the hero steps out and walks on'); sv.inv[R.piece] = n0; }
+      const good = beds.filter(i => i !== at || !P.solid).filter(i => !waits(w, i) && !dim(w, i)).length; ck(good === (P.solid ? 24 : 9), wk + ': it reaches ' + good + ' beds');
+      if (R.piece === 'dome') { sv.inv.dome = 1; ck(!settable(w, at + 1).length && settable(w, at + 2).length && domeSpot(w, at + 2) === at + 3, wk + ': the next dome stands beside it, not over it'); }
+      const kept = JSON.parse(JSON.stringify(q)); land(kept, wk); ck(w.sv[P.at][at], wk + ': it is saved'); const c = w.sv.crops[at]; if (c && !ripe(c)) c.wet = 1; a = tapAt_(at); ck(a.type === 'piece', wk + ': a tap takes it up'); doAction(w, kept, a); w.dlg.choices[0][1](); w.dlg = null; ck(!w.sv[P.at][at] && w.sv.inv[R.piece] >= 1 && !w.solid[at], wk + ': and it is back in the bag'); }
   }
 
   return {
@@ -3181,9 +3335,13 @@ const OVERWORLD = (() => {
           show(); press(ui.panel.x + 3, ui.panel.y + 60, h); release(); ck(w.dlg, 'a near miss inside the list keeps it open'); w.dlg = null; ui = null;
         }
         // income: work a bed from digging to harvest, count every tap (one per swing, seed, crop and refill), and compare with mining at the same tool level
+        // On each world with its own rule: waterings, clearings and the bonus for care. No world may lie more than a third off Mira
         { const rock = l => { const nd = NODES.rock; return (nd.n[0] + nd.n[1]) / 2 * GOODS.stone.sell / hitsOf('rock', {}, l); }, beds = [1, 3, 9];
-          const crop = (k, l) => { const c = SEEDS[k], jobs = (1 + c.days) / beds[l - 1] + 1 + 1 + c.days / CAN_HOLDS[l - 1]; return ((c.n + 1 + LUCK) * c.sell - c.cost) / jobs; };
-          for (const k of Object.keys(SEEDS)) for (const l of [1, 2, 3]) ck(crop(k, l) > rock(l), 'level ' + l + ': a tap on cared-for ' + k + ' earns ' + crop(k, l).toFixed(1) + ', on rock ' + rock(l).toFixed(1));
+          const crop = (k, l) => { const c = SEEDS[k], R = RULES[c.home] || {}, d = c.days, p = WORLD_DEFS[c.home].weather.p, drinks = R.moist ? 0 : R.noon ? 2 * d : d, clear = !R.grime ? 0 : R.stops === 1 ? d - 1 : (d - 1) / 2 * (1 + p / (1 + p));   // an ashfall (a share p / (1 + p) of days) buries at once
+            const net = (c.n + (R.care || 1) + LUCK) * c.sell - c.cost; return { tap: net / ((1 + drinks + clear) / beds[l - 1] + 1 + 1 + drinks / CAN_HOLDS[l - 1]), day: net / d }; };
+          for (const k of Object.keys(SEEDS)) for (const l of [1, 2, 3]) ck(crop(k, l).tap > rock(l), 'level ' + l + ': a tap on cared-for ' + k + ' earns ' + crop(k, l).tap.toFixed(1) + ', on rock ' + rock(l).toFixed(1));
+          const mean = (wk, f) => WORLD_DEFS[wk].crops.reduce((n, k) => n + f(k) / 3, 0);
+          for (const wk of Object.keys(RULES)) for (const [what, f] of [['bed and day', k => crop(k, 1).day], ...[1, 2, 3].map(l => ['tap at level ' + l, k => crop(k, l).tap])]) { const x = mean(wk, f) / mean('mira', f); ck(Math.abs(x - 1) < 1 / 3, wk + ' earns ' + x.toFixed(2) + ' of Mira, per ' + what); }
           // the same by doing it: one carrot bed, no luck
           const q = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {} }; land(q, 'mira'); const sv = w.sv, rand = Math.random, i = idx(w.farm[0] + 5, w.farm[1] + 4), go = type => doAction(w, q, { type, i, sp: 'carrot', x: 0, y: 0 }), W0 = w.def.weather; w.def.weather = Object.assign({}, W0, { p: 0 }); Math.random = () => 0.9;
           const grow = (skip) => { let taps = 2; go('till'); go('plant'); q.seedBag.carrot = 3; for (let d = 0; !takes(w, i, 'harvest'); d++) { if (d !== skip) { go('water'); taps++; sv.can = 8; } newDay(w, true); } newDay(w, true); sv.inv.carrot = 0; go('harvest'); return [taps + 1, sv.inv.carrot]; };
@@ -3456,9 +3614,10 @@ const OVERWORLD = (() => {
             { const e = w.E.find(e => e.node === 'rock'), rand = Math.random; Math.random = () => 0; sv.inv.stone = 0; sv.hits[e.id] = 3; doAction(w, q, { type: 'node', ent: e }); ck(isGone(w, e) && sv.inv.stone === 2, wk + ': level 3 splits a rock at one blow, even one begun before'); delete sv.gone[e.id]; q.overworld.cinder = Object.assign(q.overworld.cinder || {}, { flags: Object.assign((q.overworld.cinder || {}).flags || {}, { relic_ring_cinder: 1 }) }); ck(hitsOf('rock', q, 2) === 1 && hitsOf('ore', q, 1) === 4, wk + ': the Forge Ring saves a hit on top of the level'); doAction(w, q, { type: 'node', ent: e }); ck(sv.inv.stone === 5, wk + ': or gives one more stone'); Math.random = rand; }
             // sprinkler: a dry field of nine, one night
             const [fx, fy] = w.farm, mid = idx(fx + 4, fy + 4); tool = 'hoe'; w.player.x = (fx + 4.5) * T; w.player.y = (fy + 5.6) * T; let a = actionFor(w, q, (fx + 4.5) * T, (fy + 4.5) * T); doAction(w, q, a); const nine = [mid, ...around(mid, MW)]; ck(a.type === 'till' && nine.every(i => w.ground[i] === G.SOIL && sv.tilled.filter(j => j === i).length === 1), wk + ': the level 3 hoe digs 3x3');
-            tool = 'hand'; a = actionFor(w, q, a.x, a.y); ck(a.type === 'sprinkler', wk + ': with a sprinkler in the bag, the Hand sets it on an empty bed'); doAction(w, q, a); w.dlg.choices[0][1](); w.dlg = null; ck(sv.sprinklers[mid] && !sv.inv.sprinkler && !takes(w, mid, 'plant'), wk + ': and it takes up that bed');
-            for (const i of around(mid, MW)) sv.crops[i] = { sp: Dk.crops[0], prog: 0, wet: 0 }; sv.weather = 'clear'; const W0 = w.def.weather; w.def.weather = Object.assign({}, W0, { p: 0 }); newDay(w, true); const wet = around(mid, MW).filter(i => sv.crops[i].wet).length; newDay(w, true); ck(wet === 8 && around(mid, MW).every(i => sv.crops[i].prog === 1.5 && sv.crops[i].wet), wk + ': it waters eight beds every morning'); w.def.weather = W0;
+            tool = 'hand'; a = actionFor(w, q, a.x, a.y); ck(a.type === 'piece', wk + ': with a sprinkler in the bag, the Hand sets it on an empty bed'); doAction(w, q, a); w.dlg.choices[0][1](); w.dlg = null; ck(sv.sprinklers[mid] && !sv.inv.sprinkler && !takes(w, mid, 'plant'), wk + ': and it takes up that bed');
+            for (const i of around(mid, MW)) sv.crops[i] = { sp: Dk.crops[0], prog: 0, wet: 0 }; if (wk === 'dusk') sv.lanterns[mid - 2] = sv.lanterns[mid + 2] = 1; if (wk === 'selene') sv.domes[mid] = 1; sv.weather = 'clear'; const W0 = w.def.weather; w.def.weather = Object.assign({}, W0, { p: 0 }); newDay(w, true); const wet = around(mid, MW).filter(i => sv.crops[i].wet).length; newDay(w, true); ck(wet === 8 && around(mid, MW).every(i => sv.crops[i].prog === 1.5 && sv.crops[i].wet), wk + ': it waters eight beds every morning'); w.def.weather = W0;
             const kept = JSON.parse(JSON.stringify(q)); land(kept, wk); ck(w.sv.sprinklers[mid] && kept.tools.axe === 3, wk + ': tools and sprinklers are saved'); doAction(w, kept, actionFor(w, kept, a.x, a.y)); w.dlg.choices[0][1](); w.dlg = null; ck(!w.sv.sprinklers[mid] && w.sv.inv.sprinkler === 1, wk + ': and it can be taken up again'); tool = 'hand'; }
+          testRule(wk, ck);
           land({ onPlanet: false, credits: 50, seedBag: {}, planetCargo: {} }, wk);
           { const n = w.npcs[0], p = w.player, a0 = [p.x, p.y, w.dlg]; p.x = n.x - 40; p.y = n.y - 30; n.path = [{ x: n.x + 200, y: n.y }]; n.talkT = 0;   // a long talk: stays put, faces the hero, then walks where it looks
             openDialog(w, { name: n.name, npc: n, text: 'x' }); for (let k = 0; k < 400; k++) tickNPC(n, 1 / 60); ck(talksTo(n) && !n.path && Math.abs(n.heading - Math.atan2(-30, -40)) < 1e-6, wk + ': stays and faces the hero for the whole talk');
