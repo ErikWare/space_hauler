@@ -66294,6 +66294,8 @@ if (HEADLESS) {
       setTimeout(go, 250);
     } catch (_) { /* ignore */ }
   })();
+  // The worst-case battle with its numbers on screen: game.html?qa_stress=1.
+  if (new URLSearchParams(location.search).has("qa_stress")) document.head.appendChild(Object.assign(document.createElement("script"), { src: "tools/stress/scene.js" }));
   // Web Audio unlocks only inside a user gesture; left attached so a
   // browser-suspended context (tab switch) resumes on the next input too
   addEventListener("pointerdown", () => AUDIO.unlock());
@@ -66474,10 +66476,10 @@ if (HEADLESS) {
     ctx.fillText("Loading assets…", CONFIG.W / 2, CONFIG.H / 2 + 14);
     ctx.textAlign = "left";
   };
-  let last = performance.now(), threw = 0;
+  let last = performance.now(), threw = 0; const took = GAME.took = { logic: 0, draw: 0, gap: 0 };   // ms: the last frame's work, and the time since the one before
   (function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min((now - last) / 1000, 1 / 20); last = now;
+    const dt = Math.min((now - last) / 1000, 1 / 20), before = last; last = now;
     // Base transform: map logical CONFIG.W/H units onto the physical (device-px)
     // buffer. Re-applied every frame (canvas.width= in fit() resets the context,
     // and it defends against any sub-draw that might touch the transform). All
@@ -66499,7 +66501,11 @@ if (HEADLESS) {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(renderScaleX, 0, 0, renderScaleY, renderOffX, renderOffY);
     if (!ART.ready) { drawLoadingScreen(ctx); return; }   // hold the first frames until PNG art settles
-    try { if (!overlayActive()) applyAim(); GAME.update(dt); GAME.draw(ctx); }
+    try {
+      if (!overlayActive()) applyAim();
+      const t0 = performance.now(); GAME.update(dt); const t1 = performance.now(); GAME.draw(ctx);
+      took.logic = t1 - t0; took.draw = performance.now() - t1; took.gap = now - before;
+    }
     catch (e) { if (threw++ < 3) setTimeout(() => { throw e; }, 0); }
   })(last);
 }
