@@ -419,6 +419,9 @@ for (const set of KIT_SETS) {
   }
 }
 
+// The downed freighter's tiles, one set for all worlds; fetched on first use inside it.
+for (const v of ['deck', 'wall', 'wall_top', 'light']) { ART_MANIFEST['freighter_' + v] = `sprites/interior/freighter_${v}.png`; LIFE_KEYS.add('freighter_' + v); }
+
 // Building sprites, ungated like the terrain tiles — every draw site keeps its
 // procedural isoBox fallback for headless mode and missing art.
 const MIRA_BLDG_KEYS = new Set([

@@ -26,6 +26,7 @@
 // re-frame the legacy 16:9 art inside the 3:4 portrait card (crops baked-in
 // title text off krag_leader.png); edge tints the card border faction-side.
 const VN_ASSETS = {
+  warden_rings:        { fallback: "intro_starfield" },   // overworld.js paints the six rings here before the ending
   // backgrounds — existing hero art now, generated interiors later
   bg_space_contested:  { src: "sprites/opening_scene.png" },
   bg_vex_convoy:       { src: "sprites/victory_scene.png" },
@@ -212,6 +213,7 @@ const VN_CAST = {
   // Salvager green — deliberately outside every faction's palette, because WREN
   // is the first voice in the game that wants nothing from your faction.
   "WREN":      "#9fd36a",
+  "THE PANEL": "#8fd8ff",
   // job-board fixers — four recurring NPC quest-givers in the mercenary phase.
   // Colours sit outside every faction's palette so they read as independent.
   "HARLAN":    "#c8a96e",    // old salvage broker, weathered belt-gold
@@ -2190,6 +2192,25 @@ const VN_SCENES = {};
     dialogue: [
       { speaker: null, text: "LIRA's final report was never filed. Sive keeps it in a drawer." },
     ], choices: null, next: null, autoAdvance: 6000 });
+
+  /* ===== THE SIX RINGS: ending of the planet surfaces, played in Selene's vault (overworld.js) ===== */
+  add({ id: "warden_01", background: "warden_rings", character: null,
+    dialogue: [
+      { speaker: null, text: "The sixth ring finds its socket. For a breath, nothing. Then the panel goes warm under your hands, one light after another, all the way round to the gap." },
+      { speaker: null, text: "Everyone read the gap as damage. It was never damage. It is a door, left open for whoever came after." },
+    ], choices: null, next: "warden_02", autoAdvance: null });
+  add({ id: "warden_02", background: "intro_solar_system", character: null,
+    dialogue: [
+      { speaker: null, text: "Seed, forge, valve, lamp, ear and eye. One world for each piece of the plan, and tonight all six answer at once." },
+      { speaker: null, text: "Far out, the dark that has grown year by year stops. It does not turn back. But it stops, and nothing on the star wall says it ever did that before." },
+      { speaker: null, text: "The Hollow eats warmth and leaves the shape. What it cannot eat is a thing somebody still looks after: a bed, a kiln, a well, a lamp on the ice." },
+    ], choices: null, next: "warden_03", autoAdvance: null });
+  add({ id: "warden_03", background: "warden_rings", character: null,
+    dialogue: [
+      { speaker: null, text: "One last line lights on the panel, in the old cut. This time you can read it." },
+      { speaker: "THE PANEL", text: "SIX RINGS, ONE KEEPER. THE SKY IS CLEAR ENOUGH. PLANT." },
+      { speaker: null, text: "There were no Wardens left for longer than there have been towns. Now there is one, with soil under their nails." },
+    ], choices: null, next: null, autoAdvance: null });
 
 })();
 
