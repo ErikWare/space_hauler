@@ -33,7 +33,7 @@ const SiteView = (() => {
 
   class View {
     constructor(fight) {
-      this.fight = fight; this.time = 0; this.fx = []; this.texts = []; this.wait = []; this.rounds = []; this.hint = ['', 0]; this.told = {}; this.end = null; this.kick = 0; this.cam = { x: 0, y: 0, zoom: 1 }; this.W = this.H = 100; this.zoom = 1; this.seen = [];
+      this.fight = fight; this.time = 0; this.fx = []; this.texts = []; this.wait = []; this.rounds = []; this.hint = ['', 0]; this.told = {}; this.end = null; this.kick = 0; this.cam = { x: 0, y: 0, zoom: 1 }; this.W = this.H = 100; this.zoom = 1; this.seen = []; this.glow = 1;   // glow: how bright its lamps burn, more in the moment it is found
       this.bodies = fight.bodies.map(b => ({ b, pic: SiteRig.create(b.model, { heading: b.turn, size: b.size }) })).sort((p, q) => p.b.y - q.b.y);
       this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.thing = fight.thing && SiteRig.create(fight.thing.kind); this.ids = [...new Set([...fight.bodies.map(b => b.model), ...[...fight.parts, fight.thing].filter(Boolean).map(p => p.kind), ...fight.armed ? ['missile'] : []])]; this.built = false;
     }
@@ -105,11 +105,11 @@ const SiteView = (() => {
       for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; if (f.t >= f.life) { fx[i] = fx[fx.length - 1]; fx.pop(); continue; } const d = exp(-dt * (f.kind === 'bit' ? 0.8 : 3.4)); f.vx *= d; f.vy *= d; f.x += f.vx * dt; f.y += f.vy * dt; }
       this.texts = this.texts.filter(t => (t.t += dt) < 1.5); this.rounds = this.rounds.filter(q => (q.t += dt) < 0.14);
       for (const [p, pic] of this.pics) {
-        pic.damage = p.dead ? 0.6 : p.armour > 0 ? 0.3 * (1 - p.armour / p.armourMax) : 0.42 + 0.5 * (1 - p.hull / p.hullMax); pic.stripped = p.armour <= 0 ? 1 : 0; pic.open = p.guarded === 'lids' ? 0 : 1; pic.alarm = p.sees || p.mode === 'warn' ? 1 : 0; pic.power = fight.armed ? p.pace : 0.4; if (p.turret) pic.aim = onScreen(p.a);
+        pic.damage = p.dead ? 0.6 : p.armour > 0 ? 0.3 * (1 - p.armour / p.armourMax) : 0.42 + 0.5 * (1 - p.hull / p.hullMax); pic.stripped = p.armour <= 0 ? 1 : 0; pic.open = p.guarded === 'lids' ? 0 : 1; pic.alarm = p.sees || p.mode === 'warn' ? 1 : 0; pic.power = fight.armed ? p.pace : 0.4 * this.glow; if (p.turret) pic.aim = onScreen(p.a);
         pic.hold = p.guarded === 'shield' && !p.dead ? 1 : pic.hold > 0 && fight.links.some(l => l.to === p && this.since(l.from) < FELL) ? 1 : 0;   // the shield stands until the dark has reached it
         pic.advance(dt);
       }
-      for (const { pic } of this.bodies) pic.advance(dt);
+      for (const { pic } of this.bodies) { pic.power = this.glow; pic.advance(dt); }
       if (this.thing) { const { kind, done } = fight.thing, pic = this.thing; pic.stripped = kind === 'vein' ? +done : kind === 'hatch' ? +!done : 0; pic.open = kind === 'hatch' ? +done : 1; pic.power = done || kind === 'recorder' ? 1 : 0.4; pic.advance(dt); }
     }
     since(p) { const f = this.pics.get(p).fell; return f ? this.time - f : 9; }

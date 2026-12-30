@@ -28,7 +28,7 @@ const SITE_FIGHT = {
 // mounts: [index of the body, dx, dy from its middle], where parts stand, in the order of SITE_ARMS. A site stays within SITE_SPAN of its
 // middle, so that a phone shows it, and leaves the ship a way of 44 between two bodies that do not touch.
 const SITE_SPAN = { x: 345, y: 580, way: 44 };
-const SITE_SHIPS = ['krag', 'vex', 'nox', 'hauler', 'pirate'];
+const SITE_SHIPS = [{ id: 'krag', name: 'Krag carrier' }, { id: 'vex', name: 'Vex carrier' }, { id: 'nox', name: 'Nox carrier' }, { id: 'hauler', name: 'bulk hauler' }, { id: 'pirate', name: 'pirate carrier' }];
 const SITE_GROUNDS = {
   small: {   // 0 turret, 1 its source
     asteroid_cluster: [
@@ -128,4 +128,32 @@ const SITE_QUIET = {
 };
 // The share of the sites that has guns, by danger 0 to 9: about a third of all. The number that a site draws against it comes from its region.
 const SITE_ARMED = [0, 0, 0.06, 0.15, 0.24, 0.35, 0.55, 0.75, 0.9, 0.9];
-if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_SPAN, SITE_SHIPS, SITE_GROUNDS, SITE_ARMS, SITE_QUIET, SITE_ARMED };
+
+// Names: every pair of first and second is one, no site shares it (game/site_log.js). No list may have a multiple of 7 entries.
+const SITE_NAMES = {
+  asteroid_cluster: { say: 'The %1 %2',
+    first: ['Dull', 'Broken', 'Quiet', 'Ashen', 'Blind', 'Crooked', 'Sunken', 'Hungry', 'Grey', 'Bitter', 'Restless', 'Burnt', 'Leaning', 'Lame', 'Deaf', 'Dusty', 'Last', 'Idle', 'Narrow', 'Stale', 'Sour', 'Nameless', 'Split', 'Rough'],
+    second: ['Forge', 'Anvil', 'Knuckles', 'Teeth', 'Quarry', 'Kiln', 'Stair', 'Table', 'Shepherd', 'Orchard', 'Hearth', 'Mill', 'Cairn', 'Fists', 'Furrow', 'Herd', 'Pit', 'Ferry', 'Bench', 'Ladder', 'Cellar', 'Cradle', 'Sieve', 'Yard'] },
+  shipwreck: { say: 'The %1 %2',
+    first: ['Patient', 'Loyal', 'Second', 'Brave', 'Late', 'Merry', 'Proud', 'Honest', 'Weary', 'Lucky', 'Sworn', 'Gentle', 'Stubborn', 'Good', 'Quick', 'Modest', 'Thrifty', 'Faithful', 'Plain', 'Cheerful', 'Careful', 'Long', 'Bold', 'Homesick'],
+    second: ['Juggler', 'Regent', 'Drummer', 'Pilgrim', 'Heron', 'Baker', 'Daughter', 'Wager', 'Promise', 'Tailor', 'Ox', 'Sparrow', 'Bargain', 'Errand', 'Harvest', 'Miller', 'Uncle', 'Lantern', 'Cousin', 'Goose', 'Ledger', 'Piper', 'Candle', 'Magpie'] },
+  alien_derelict: { say: '%1 of the %2',
+    first: ['Temple', 'House', 'Well', 'Court', 'Hall', 'Garden', 'Stair', 'Vault', 'Altar', 'Nest', 'Seat', 'Gate'],
+    second: ['First Bell', 'Slow Breath', 'Nine Doors', 'Open Hand', 'Pale Host', 'Long Sleep', 'Bone Lamps', 'Last Guest', 'Green Hour', 'Folded Wings', 'Still Water', 'Quiet Teeth', 'Low Sun', 'Kept Names', 'Old Rain', 'Warm Stone', 'Thin Light', 'Buried Song', 'Second Shadow', 'Empty Chair', 'Closed Mouth', 'Small Hours', 'White Roots', 'Patient Eye'] },
+};
+// History, two lines: what happened, and how it stands now. %ship: the class of the wreck; %crew: a number.
+const SITE_LORE = {
+  asteroid_cluster: {
+    past: ['Miners cut halls into these rocks and left them in one night.', 'Something smelted ore here before there were ships.', 'The rocks were towed here and set in a ring. Nobody knows by whom.', 'Two claims met here. Neither was ever paid out.', 'The drills stopped when they reached a wall that was not rock.', 'A whole town hung on these rocks for thirty years.', 'These rocks drift together again each time they are pulled apart.', 'The first survey marked it empty. The second marked it closed.', 'A tug captain hid a cargo here and died with the numbers.', 'Every rock here was hollowed out from the inside.', 'The owners sold it three times and never came to see it.', 'It is on no chart older than the last war.'],
+    quiet: ['The buildings are dark now, and the rock has grown over them.', 'Once a day the pumps still turn over.', 'What they came for is still in the ground.', 'The lamps came on last winter. Nobody had wired them.', 'Dust lies on everything but the doors.', 'Whatever was built here, it was never meant for people.', 'Traders pass it by and do not say why.', 'The roots of the buildings go deeper than any shaft.', 'Half of it has fallen. The other half hums.', 'Somebody has swept the landing.'],
+    armed: ['The fires are out. The guns are not.', 'Whoever left set the guns to watch.', 'Its guns have let nobody pass since.', 'The guns turn, even when there is nothing to see.', 'Ships that come close are not warned twice.', 'Something in there still counts every ship that comes.', 'Three ships went to look. The guns are still warm.', 'It sleeps until you shine a light on it.'] },
+  shipwreck: {
+    past: ['A %ship. It called in every hour, and then it did not.', 'A %ship, two days from port when something cut it in three.', 'This %ship went out with %crew crew. None were found.', 'The crew of this %ship locked the doors from the inside.', 'A %ship that answered a distress call and sent the next one.', 'This %ship was sold for scrap. It never reached the yard.', 'A %ship, lost with a full hold and a clean record.', 'They say this %ship turned back to look for one of its crew.', 'A %ship whose log ends in the middle of a word.', 'This %ship flew on for a year after the crew was gone.', 'A %ship, torn apart by something it had on board.', 'The owners wrote this %ship off before it was missing.'],
+    quiet: ['Now stone grows through the decks.', 'Its call sign still answers, in no language of theirs.', 'Salvagers come as far as the hull and turn around.', 'The ribs around it are bone, and they are not old.', 'One cabin light goes on every evening.', 'What tore it open has moved in.', 'The hold is empty. The locks are whole.', 'The clocks on board all run, and no two agree.', 'Somebody has been mending it, badly.', 'It is colder inside than it should be.'],
+    armed: ['What moved in has brought guns.', 'The hull is dead. The guns on it are not.', 'Something has bolted its own guns to the deck.', 'It fires on every flag, its own too.', 'Those guns were never on its papers.', 'It is bait, and it works.', 'Salvagers went in. Then the guns came on.', 'It lets you read the name. Then it shoots.'] },
+  alien_derelict: {
+    past: ['The door has been closed since before the first chart.', 'Nobody built this. It was here when the stars were mapped.', 'The stone is older than the sun it stands by.', 'Pilgrims came here for a while. They did not say what for.', 'It was found with all its lamps lit and nobody in it.', 'The ribs are real. Nobody has found what they belonged to.', 'Three expeditions measured it. It has three different sizes.', 'It faces away from every inhabited world.', 'No tool marks, no seams, no floor plan that stays the same.', 'It was a grave, or a ship, or both.', 'Its steps are worn, but not by feet.', 'The first pilot to find it came home and took up farming.'],
+    quiet: ['The lamps beside it are lit fresh every day.', 'It is warm to the touch.', 'Something in it breathes, very slowly.', 'Radios go quiet near it.', 'It has turned a little since last year.', 'There is one more lamp than there was.', 'Nothing grows on it and nothing rots in it.', 'Sit still long enough and it looks back.', 'The bones are polished. Somebody does that.', 'It only opens for those who ask.'],
+    armed: ['It does not like to be looked at.', 'Its eye is open, and it is armed.', 'What guards it has never slept.', 'It lets dust in, and nothing else.', 'Come in peace or not, it is the same to the guns.', 'The last ones who knocked are still out there.', 'It was built to keep something. It still does.', 'It counts to three before it fires.'] },
+};
+if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_SPAN, SITE_SHIPS, SITE_GROUNDS, SITE_ARMS, SITE_QUIET, SITE_ARMED, SITE_NAMES, SITE_LORE };

@@ -161,7 +161,7 @@ Object.assign(GAME, {
     for (const t of s.sites) if (t.view && !s.liveSites.includes(t)) { t.view.rest(); t.view = null; }
     for (const t of s.liveSites) {
       const near = this.dist(s.x, s.y, t.x, t.y) < 3200; if (near && !t.view) t.view = SiteView.create(t.fight); if (!t.view) continue;
-      const v = t.view; v.look(c, CONFIG.W, CONFIG.H); if (v.kick > 0) s.camKick = Math.max(s.camKick || 0, v.kick * 0.6);
+      const v = t.view; v.glow = this.isNewFind(t) ? NEW_FIND.lamps : 1; v.look(c, CONFIG.W, CONFIG.H); if (v.kick > 0) s.camKick = Math.max(s.camKick || 0, v.kick * 0.6);
       if (!v.built || !near) continue; if (!v.drawn) { v.drawn = true; if (!PLACES.busy()) StationRig.release(); } v.render(dpr);
     }
     const marks = this._surveyMarks().filter(o => o.pic || StationRig.ready(o.model)); if (!marks.length) return;

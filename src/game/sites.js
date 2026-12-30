@@ -127,6 +127,7 @@ Object.assign(GAME, {
         if (counts[t.type] > 1) { this._rethemeSite(t, ty); break; }
       }
     }
+    this.nameSites();   // game/site_log.js
   },
 
   _makeSite(region, forceType) {
@@ -263,17 +264,7 @@ Object.assign(GAME, {
     if (s.dead) return;
     for (const t of s.sites) {
       const d = this.dist(s.x, s.y, t.x, t.y);
-      if (!t.discovered && d < C.fieldDiscoverR) {   // proximity only — a survey gives a contact, not an ID
-        t.discovered = true;
-        const def = SITE_DEFS[t.type];
-        // a fortified site is the exception — say so, the player is about to be shot at
-        const fort = this.siteStands(t);
-        const msg = def.glyph + " " + def.label + " sighted — " +
-          this.regionLabel(this.regionGet(t.regionId)) + (fort ? " · FORTIFIED" : "") +
-          (t.lootScanned ? "" : " · clear garrison, SCAN when sector empty");
-        if (this.critNotify) this.critNotify(msg, fort ? "#ff9a3c" : (def.mapCol || "#c8a96e"), "local");
-        else toast(msg, fort ? "#ff9a3c" : def.mapCol);
-      }
+      if (!t.discovered && d < C.fieldDiscoverR) this._findSite(t);   // by nearness only: a survey gives a contact, not a name
       // Site survey channel — hold SCAN on the heavy body to unlock the loot cache
       this._tickSiteScan(t, dt, d);
       if (d < SITE_SPAN.x + SITE_SPAN.y + C.shipR) this._collideSite(t);   // its bodies block the ship

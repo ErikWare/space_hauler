@@ -135,13 +135,13 @@ const SiteFight = (() => {
   // A site for this type and danger. seed: a whole number of its own; it picks the ground and the arms, which side is which, and how the loose rocks lie.
   function plan(type, danger, seed, most = danger) {
     let x = (seed ^ 0x5bd1e995) >>> 0; const roll = () => { x = (x + 0x6d2b79f5) >>> 0; let t = Math.imul(x ^ x >>> 15, 1 | x); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; }, pick = a => a[floor(roll() * a.length)];
-    const S = SITE_SHIPS.length, ship = (seed >>> 21) % S, call = m => m.replace('wreck_', SITE_SHIPS[ship] + '_').replace('other_', SITE_SHIPS[(ship + 1 + (seed >>> 25) % (S - 1)) % S] + '_');
-    if (!most) return quiet(type, danger, roll, pick, call);
+    const S = SITE_SHIPS.length, n = (seed >>> 21) % S, ship = SITE_SHIPS[n].id, call = m => m.replace('wreck_', ship + '_').replace('other_', SITE_SHIPS[(n + 1 + (seed >>> 25) % (S - 1)) % S].id + '_');
+    if (!most) return { ...quiet(type, danger, roll, pick, call), ship };
     const row = SITE_ARMS.find(r => min(danger, most) <= r.upTo) || SITE_ARMS[SITE_ARMS.length - 1], arms = pick(row.arms), ground = pick(SITE_GROUNDS[row.ground][type]), side = roll() < 0.5 ? -1 : 1, up = roll() < 0.5 && !ground.bodies.some(b => (SiteRig.MODELS[b[0]] || {}).stuff === 'stone') ? -1 : 1, used = new Set(ground.mounts.filter((m, i) => arms.parts[i]).map(m => m[0]));
     const bodies = ground.bodies.map(([model, bx, by, turn, size], i) => { const loose = used.has(i) ? 0 : 1; return [call(model), side * bx + loose * (roll() - 0.5) * 20, up * by + loose * (roll() - 0.5) * 20, side * up * turn, size]; });   // temples stand upright, the rest may lie either way up
     const id = i => arms.parts[i] + i, parts = []; ground.mounts.forEach(([on, dx = 0, dy = 0], i) => { if (arms.parts[i]) parts.push({ id: id(i), kind: arms.parts[i], on, dx: side * dx, dy }); });
     bodies.forEach(([model, , , , size], i) => { if (!used.has(i) && SiteRig.MODELS[model].holds && radius(model) * size > 75 && roll() < 0.6) { const kind = pick(SITE_QUIET[type].buildings); parts.push({ id: 'ruin' + i, kind, on: i, dx: 0, dy: 4, fallen: true }); } });   // what fell long ago
-    return { name: type, type, danger, bodies, parts, links: arms.links.map(([a, b]) => [id(a), id(b)]) };
+    return { name: type, type, danger, ship, bodies, parts, links: arms.links.map(([a, b]) => [id(a), id(b)]) };
   }
   // A site without guns: a ground with buildings that are dark or down, small bodies wherever there is room, and one thing to do.
   function quiet(type, danger, roll, pick, call) {
