@@ -63,7 +63,7 @@ function tick(G, n, dt = 1 / 30) {
 function testApiSurface(G) {
   section("1. API surface");
   const need = [
-    "startBattleSandbox", "startBattleFromSlot", "startBattleCareerVsCareer",
+    "startBattleSandbox", "startBattleFromSlot",
     "startBattleMatch", "spawnBattleDuel", "updateBattleDuel", "simEvenDuel",
     "captureBattleCombatant", "combatantFromSaveData", "applyBattleAiDifficulty",
     "battleAiProfile", "battleAiKeys", "battleHullKeys", "setBattleAiDifficulty",
@@ -294,15 +294,9 @@ function testCareerPaths(G) {
   assert(G._activeSlot === 0, "no active campaign slot");
   assert(G.state.ships[0].hullKey === "vulture", "hub loaded P1 hull");
 
-  // ghost duel
-  const ghost = G.startBattleCareerVsCareer(2, 2, { aiDifficulty: "easy", noiseGroups: 0 });
-  assert(ghost.ok, "ghost duel start");
-  assert(G.state.battle.p2.hullKey === "aegis", "ghost P2=aegis");
-  assert(G.state.battle.opponent.even === true, "ghost marked even");
-  assert(G.state.battle.aiDifficulty === "easy", "ghost AI easy");
-
-  // uneven career
-  const cv = G.startBattleCareerVsCareer(1, 2, { aiDifficulty: "hard", noiseGroups: 0 });
+  // uneven career: the hub's P2 slot pick (battle_ui.js)
+  G.state.battle.p2SourceSlot = 2;
+  const cv = G.startBattleMatch("dm_1x1", { aiDifficulty: "hard", noiseGroups: 0 });
   assert(cv.ok, "career vs career start");
   const s = G.state;
   assert(s.ships[0].hullKey === "vulture", "P1 vulture");
@@ -482,15 +476,13 @@ function testCodeIntegrity(G) {
   assert(html.includes('id="titleBattle"'), "title BATTLE button in HTML");
   assert(html.includes('id="titleBattleSandbox"'), "sandbox button");
   assert(html.includes('id="titleBattleCareer"'), "career hub button");
-  // Career-vs-career now flows through the slot picker (battleP1 → battleP2)
-  assert(html.includes('"battleP1"') && html.includes('"battleP2"'), "career vs career slot-pick flow");
   assert(html.includes('id="battlePanel"'), "battlePanel overlay");
   assert(html.includes("battle_mode.js") || html.includes("HARNESS:BATTLE_MODE") || html.includes("startBattleSandbox"),
     "battle code inlined in build");
 
   // build.py registers files
   const build = fs.readFileSync(path.join(ROOT, "build.py"), "utf8");
-  for (const f of ["battle_mode", "battle_arena", "battle_match", "battle_sandbox", "battle_opponent", "battle_control", "battle_net", "battle_ui"]) {
+  for (const f of ["battle_mode", "battle_arena", "battle_match", "battle_sandbox", "battle_opponent", "battle_control", "battle_ui"]) {
     assert(build.includes(f), "build.py includes " + f);
   }
 

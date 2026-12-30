@@ -6,8 +6,8 @@
 // and becomes the NPC's opening line — the "why is this place notable" before
 // the actual job ask (spec.briefLine2).
 //
-// Variants reference UNIVERSE_HISTORY events, NAMED_SHIPS, and faction politics
-// where possible. The NPC is an expert; the lore line should feel like lived
+// Variants reference the events and ships in storyline/ (history, registry) and
+// faction politics where possible. The NPC is an expert; the lore line should feel like lived
 // knowledge, not a historical briefing.
 
 const MERC_SITE_LORE = {

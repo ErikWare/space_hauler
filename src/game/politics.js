@@ -293,11 +293,6 @@ Object.assign(GAME, {
         POLITICS.factionCol[pr.controller]);
   },
 
-  // Politics headlines go to radio (pushEvent). No top-strip ticker over vitals.
-  drawPoliticsTicker(g) {
-    // intentionally empty — news is on the local net / radio log
-  },
-
   // ---- simulation: instant N-round war for testing faction balance -----------
   simulateFactionWar(s, rounds) {
     s = s || this.state;

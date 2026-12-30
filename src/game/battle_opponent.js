@@ -401,15 +401,6 @@ Object.assign(GAME, {
     return { groups: g };
   },
 
-  // Legacy name — used by older start paths; now spawns noise only if duel already set.
-  spawnBattleOpponents(b) {
-    b = b || (this.state && this.state.battle);
-    if (!b) return { groups: 0 };
-    if (b.duel) return this.spawnBattleNoise(b.enemyGroups || 1, b.danger || 2);
-    // Non-duel fallback: light noise packs
-    return this.spawnBattleNoise(b.enemyGroups != null ? b.enemyGroups : 2, b.danger || 3);
-  },
-
   // ---- Dogfight AI (shared) -------------------------------------------------
   // pilot: combatant with x/y/vx/vy/heading/aim/hp/weapon
   // target: {x,y,hp?} 
