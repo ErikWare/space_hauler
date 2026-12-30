@@ -377,7 +377,10 @@ Object.assign(GAME, {
             }
         }
       }
-      if (t.emplacement && !t.emplacement.destroyed) this._updateEmplacements(t, dt, d);
+      if (t.emplacement && !t.emplacement.destroyed) {
+        if (t.emplacement.hp.hull <= 0) this._destroyEmplacement(t.emplacement);   // whatever took the last of it, late hits too
+        else this._updateEmplacements(t, dt, d);
+      }
       this._tickSiteRespawn(t, dt);
     }
   },
@@ -408,6 +411,17 @@ Object.assign(GAME, {
     const k = CONFIG.siteCollK, arr = [];
     for (const pc of t.pieces) arr.push({ x: t.x + pc.dx, y: t.y + pc.dy, r: pc.w * k });
     return (t._avoidCircles = arr);
+  },
+
+  // The place nearest to (x, y), a world point at the site, where the ship fits between the pieces: quest points stand here.
+  siteFreePoint(t, x, y) {
+    const rocks = this._siteAvoidCircles(t), gap = CONFIG.shipR + 14;
+    const free = (px, py) => rocks.every(q => Math.hypot(px - q.x, py - q.y) >= q.r + gap);
+    if (free(x, y)) return { x, y };
+    for (let d = 12; ; d += 12) for (let i = 0; i < 32; i++) {
+      const px = x + Math.cos(i * TAU / 32) * d, py = y + Math.sin(i * TAU / 32) * d;
+      if (free(px, py)) return { x: px, y: py };
+    }
   },
 
   // Solid pieces — a site is a landmark you fly AROUND, not through. Each piece
@@ -1328,6 +1342,55 @@ Object.assign(GAME, {
       check(de.destroyed === true, "emplacement must flip to destroyed at 0 hull");
       check(sd.loot.length > 0, "destroying an emplacement must drop loot/credits");
       check(this.emplacementById(de.id) === null, "a destroyed emplacement is no longer a combat target");
+
+      // the last hit may come from anything: the turret dies the same way, once, with its reward
+      const warhead = kind => (s, e) => { s.skillShots = [{ kind, x: e.x, y: e.y, target: e, targetId: e.id, dmgShield: 1e6, dmgArmor: 1e6, dmgHull: 1e6, aoe: 280 }]; };
+      const last = {
+        gun: (s, e) => { ForgeCombat.initCombat({ rng: () => 0.1 }); this.fireAtEmplacement(e, { weapon: { type: "laser", dmgShield: 1e6, dmgArmor: 1e6, dmgHull: 1e6 } }); },
+        "late missile": (s, e) => { ForgeCombat.applyDamage({ hp: e.hp }, 1e6, 1e6, 1e6); },
+        torpedo: warhead("heavy_torpedo"), "cluster bomb": warhead("cluster_bomb"),
+        drone: (s, e) => {
+const q = DRONES.tiers[0];
+          s.playerFleet.push({ id: 1, tier: 0, role: "escort", state: "follow", x: e.x + 60, y: e.y, vx: 0, vy: 0, wcd: 0, hp: q.maxHp, maxHp: q.maxHp, shield: q.maxShield, maxShield: q.maxShield,
+            fuel: q.maxFuel, maxFuel: q.maxFuel, loadout: [{ type: "weapon", dmg: 1e7, fireRate: 1 }] });
+          s.scanActiveId = e.id;
+        },
+      };
+      for (const by in last) {
+        this.init();
+        const s = this.state, t = s.sites.find(t => t.emplacement), e = t.emplacement;
+        s.x = e.x + 200; s.y = e.y; s.loot = []; s.playerFleet = []; s.obstacles = []; t.guardRecs.forEach(r => { r.alive = false; }); s.aliens = [];
+        last[by](s, e); this.updateFleet(1 / 60); this.updateSkillShots(1 / 60); this.updateSites(1 / 60);
+        check(e.destroyed && e.hp.hull === 0, by + ": the turret must be destroyed");
+        check(s.loot.filter(L => L.credits === Math.round(600 * dangerLootMult(t.dangerLevel).credits)).length === 1 && s.loot.filter(L => L.item).length >= 2, by + ": its reward, once");
+        check(this.siteGarrisonClear(t), by + ": the cache must open");
+      }
+      ForgeCombat.initCombat();
+
+      // every quest point of every site can be reached: flood the free space from outside the site
+      this.init();
+      let shut = [];
+      for (const t of this.state.sites) {
+        const rocks = this._siteAvoidCircles(t), step = 24, n = Math.ceil((t.r + 120) / step), W = 2 * n + 1, at = new Uint8Array(W * W), todo = [0];
+        const cell = (x, y) => (Math.round((y - t.y) / step) + n) * W + Math.round((x - t.x) / step) + n;
+        for (let i = 0; i < W * W; i++) { const x = t.x + (i % W - n) * step, y = t.y + ((i / W | 0) - n) * step; if (rocks.some(q => Math.hypot(x - q.x, y - q.y) < q.r + CONFIG.shipR)) at[i] = 2; }
+        at[0] = 1;
+        while (todo.length) { const i = todo.pop(), x = i % W; for (const j of [x ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < W * W && !at[j]) { at[j] = 1; todo.push(j); } }
+        const points = [{ dx: 0, dy: 0 }].map(nd => this._questNodePos({ siteId: t.id }, nd));
+        for (let id = 1; id <= 8; id++) points.push(this._questSiteCachePos({ id, siteId: t.id }));
+        for (const p of points) {
+          const solid = rocks.some(q => Math.hypot(p.x - q.x, p.y - q.y) < q.r + CONFIG.shipR), c = cell(p.x, p.y);
+          if (solid || ![c, c - 1, c + 1, c - W, c + W].some(i => at[i] === 1)) shut.push(t.id);
+        }
+      }
+      check(this.state.sites.length > 300 && !shut.length, "quest points out of reach: " + shut.join());
+
+      // a save of a build that left a turret at 0 hull standing loads it as destroyed
+      this.init();
+      const stuck = this.state.sites.find(t => t.emplacement), old = JSON.parse(JSON.stringify(this.serializeGame()));
+      Object.assign(old.sites.find(r => r.id === stuck.id).emp, { destroyed: false, armor: 0, hull: 0 });
+      this.init(); this.applySaveData(old);
+      check(this.siteById(stuck.id).emplacement.destroyed, "a turret saved at 0 hull must load as destroyed");
 
       // save round-trip: emplacement wear + fate persist
       this.init();

@@ -455,7 +455,7 @@ Object.assign(GAME, {
         ForgeCombat.applyDamage(t, dS || 0, dA || 0, dH || 0);
         if (t.hp.hull <= 0) {
           if (t.kind === "subsystem") this._onSubsystemDestroyed(t);
-          else if (t.kind !== "enemyBase" && t.kind !== "outpost") {
+          else if (t.kind !== "enemyBase" && t.kind !== "outpost" && t.kind !== "emplacement") {   // their own update sees them fall
             if (this.onAlienKilled) this.onAlienKilled(t);
           }
         }
@@ -893,8 +893,8 @@ Object.assign(GAME, {
     } else if (res.reason === "insufficient fuel") { toast("no fuel to fire"); }
   },
   // Player weapons vs a site base emplacement. The platform carries a real 3-layer
-  // hp block (armor+hull), so it wraps like an alien but resolves to _destroyEmplacement
-  // (loot payout) at hull 0 — never onAlienKilled. Firing wakes the site garrison.
+  // hp block (armor+hull), so it wraps like an alien; at hull 0 updateSites destroys it
+  // (loot payout), as after any other last hit. Firing wakes the site garrison.
   fireAtEmplacement(emp, w, slot) {
     const s = this.state;
     if (emp.destroyed) { ForgeCombat.clearLock(); return; }
@@ -914,7 +914,6 @@ Object.assign(GAME, {
         const tag = res.crit ? "CRIT " + res.damage : res.glancing ? "graze " + res.damage : "-" + res.damage;
         toast(tag, res.crit ? "#ffd27a" : res.glancing ? "#9aa7b8" : "#ff8f6b");
       }
-      if (emp.hp.hull <= 0) this._destroyEmplacement(emp);
     } else if (res.reason === "insufficient fuel") { toast("no fuel to fire"); }
   },
   // Shoot down an inbound torpedo drone (its own small hull pool). Death is settled
