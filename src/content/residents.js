@@ -1,6 +1,6 @@
 /*=== HARNESS:CONTENT:RESIDENTS ==============================================*/
 // The people of the stations, one row each: the ten fixers, the three faction contacts, the four roaming fixers. Data only.
-//   key       how scenes (character.portrait), jobs (mercNpc) and stations (fixer) name them
+//   key       how scenes (character.portrait), and jobs (mercNpc) name them
 //   name      as it stands over what they say; the speaker of a scene line
 //   role      fixer: gives the ten jobs of the station (game/station_merc.js); contact: gives the main jobs to the pilots
 //             of the faction; roaming: brings one side job to any board (game/merc_quests.js); local: talks, in lines
@@ -16,7 +16,7 @@
 const RESIDENT_TABLE = [
   { key: "fixer_brek", name: "BREK", role: "fixer", station: 0, title: "Berth Boss",    color: "#c8a96e", portrait: { src: "sprites/intro/fixer_brek.png" }, look: "crew_brek",
     lines: ["Bay four. Tow it, park it, get paid. Wipe your boots.", "You break the winch, you are the winch."],
-    blurb: "Mira's berth boss — wastes nothing, least of all words." },
+    blurb: "Runs Mira's berths — wastes nothing, least of all words." },
   { key: "fixer_june", name: "JUNE", role: "fixer", station: 1, title: "Ash Broker",    color: "#e07a4a", portrait: { src: "sprites/intro/fixer_june.png" },
     blurb: "Vesper/Cinder ash-trade fixer. Counts slag like coin." },
   { key: "fixer_sol",  name: "SOL",  role: "fixer", station: 2, title: "Cinder Runner", color: "#ff8c4a", portrait: { src: "sprites/intro/fixer_sol.png" },

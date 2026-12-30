@@ -14,6 +14,7 @@ rigs, `src/game/*_rig.js` | data in, picture out | rigs earlier in the load orde
 `src/main.js` | init, update, draw, boot | everything
 
 - `overworld.js`: planets, walking, rooms on planets. `station_room.js`: the one room player for all stations. `wrist.js`: the wrist console; it only reads state, never changes it. `save.js`: the only reader and writer of save slots.
+- `station_walk.js`: a station of several halls, from the data in `mira_station.js`; `hall_rig.js` draws a hall, with `hall_pieces.js` for what stands in it and `hall_light.js` for materials and lamps.
 - Talks: story and job briefings run through `vnStart`; small talk is lines in the resident's data. No other format.
 
 ## Rules

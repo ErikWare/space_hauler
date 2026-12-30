@@ -54,7 +54,7 @@ GAME_FILES = [
     "game/skills.js",
     "vendor/three.bundle.js", "game/char_rig.js", "game/bldg_rig.js", "game/landmark_rig.js", "game/ship_rig.js", "game/hall_light.js", "game/hall_rig.js", "game/hall_pieces.js", "game/room_rig.js", "game/farm_rig.js", "game/animal_rig.js", "game/station_rig.js", "game/showroom.js",   # models: global THREE, CharRig, BldgRig, LandmarkRig, ShipRig, HallLight, HallRig, RoomRig, FarmRig, AnimalRig, StationRig, SHOWROOM (models in the dock menus), in this order, all before overworld
     "game/ambient.js",            # Ambient: small life of the outdoor maps
-    "game/overworld.js",          # walkable top-down surface (Mira) — splices in front of PLANET
+    "game/overworld.js",          # walkable top-down surfaces of the worlds, and the rooms
     "game/station_walk.js",       # STATION_WALK: a station of several halls with doors between them (content/mira_station.js)
     "game/station_room.js",       # STATION_ROOM: the rooms behind the docks, one data entry per station
     "game/wrist.js",              # WRIST: ship, quests, hold, fleet and map from anywhere; it only looks

@@ -185,7 +185,7 @@ const VN_CAST = {
   "LIRA":   "#c9a8ff",
   // act 1 minor voices — radio traffic and dock hands; no portrait card of
   // their own, so they only ever speak over a splash or another character's shot
-  "FOREMAN": "#c98f4e",
+  "LOADER": "#c98f4e",
   "PATROL":  "#ff6a5e",
   "WING TWO": "#8fd0ff",
   "COURIER": "#9a86c4",
@@ -523,7 +523,7 @@ const VN_SCENES = {};
     character: { portrait: "player_hauler", expression: "weary", position: "left" },
     dialogue: [
       { speaker: null, text: "The loaders bring it up on a grav-sled and the sled sits low — lower than the manifest wants you to believe." },
-      { speaker: "FOREMAN", text: "Says four tons. Rides like nine. Sled don't read paperwork." },
+      { speaker: "LOADER", text: "Says four tons. Rides like nine. Sled don't read paperwork." },
       { speaker: null, text: "The seal is Combine-stamped, wax over a magnetic lock. Breaking it would be obvious. Breaking it would also be answering the question Voss priced." },
       { speaker: null, text: "You can feel the Combine watching both choices. That is what a ledger is — a way of watching without being present." },
     ],
