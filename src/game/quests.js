@@ -950,7 +950,7 @@ Object.assign(GAME, {
       toast("AMBUSH — too many contacts. Break for home!", "#ff6b6b", 3.5);
     if (this.radioSay) {
       this.radioSay("dispatch", wing + " — Scopes full. We are not winning this. HOME. NOW.", "#ff6b6b");
-      const who = ({ krag: "VOSS", vex: "DREN", nox: "SIVE" })[s.playerFaction] || "CONTACT";
+      const who = this._mainContactInfo(s).name;
       this.radioSay("dispatch", who + " — Abort the survey. Bring the hull home.", "#ffd27a");
     }
     s._questWpKey = null;
@@ -1064,8 +1064,7 @@ Object.assign(GAME, {
       q.have = Math.min(q.need, prev + n);
       toast(`⊚ ${q.have}/${q.need} ${spec.unit}`, "#57e6ff");
       // Milestone radio from the faction contact (haul stretch engagement)
-      const fac = s.playerFaction || "krag";
-      const who = ({ krag: "VOSS", vex: "DREN", nox: "SIVE" })[fac] || "CONTACT";
+      const who = this._mainContactInfo(s).name;
       if (prev === 0 && q.have > 0) {
         toast(who + " — First units counted. Keep the beam steady.", "#ffd27a", 2.2);
         if (this.radioSay) this.radioSay("dispatch", who + " — First units counted.", "#ffd27a");
@@ -1323,7 +1322,7 @@ Object.assign(GAME, {
   // ---- job providers (lounge: talk to people, one job per provider) --------
   // main    = tutor / story (faction contact)
   // station = berth merc ladder (STATION_FIXERS)
-  // side    = free-roam merc pool (HARLAN/ZERA/PELL/ORYN)
+  // side    = free-roam merc pool (the roaming fixers)
   // open    = territory godo/chain/multi OR Phase 4 combat contract
   questProvider(q) {
     if (!q) return null;
@@ -1691,16 +1690,11 @@ Object.assign(GAME, {
       q._beats.approached = true;
       let line = "On station — objective in range";
       if (q.kind === "merc" && q.mercStationId != null) {
-        const f = (typeof STATION_FIXERS !== "undefined" && STATION_FIXERS[q.mercStationId]) || null;
-        const nm = f ? f.name : "FIXER";
-        line = nm + " — You're on the mark. Work the site.";
+        line = this._stationFixerInfo(q.mercStationId).name + " — You're on the mark. Work the site.";
       } else if (q.kind === "merc" && q.mercNpc) {
-        const npc = (typeof MERC_NPCS !== "undefined" && MERC_NPCS[q.mercNpc]) || null;
-        line = (npc ? npc.name : "FIXER") + " — Site is live. Make it clean.";
+        line = this._sideContactInfo(q).name + " — Site is live. Make it clean.";
       } else if (q.kind === "story") {
-        const fac = s.playerFaction || "krag";
-        const who = ({ krag: "VOSS", vex: "DREN", nox: "SIVE" })[fac] || "CONTACT";
-        line = who + " — Hold the line. Do not leave the mark unfinished.";
+        line = this._mainContactInfo(s).name + " — Hold the line. Do not leave the mark unfinished.";
       } else {
         line = "DISPATCH — Marker locked. Complete the work.";
       }
@@ -1974,69 +1968,34 @@ Object.assign(GAME, {
     return ({ main: "MAIN", station: "STATION", side: "SIDE", open: "OPEN" })[p] || p;
   },
   _jobPortraitSrc(key) {
-    if (!key) return "";
-    // Resolve through VN_ASSETS when present (faction contacts, mercs, fixers).
-    if (typeof VN_ASSETS !== "undefined") {
-      const a = VN_ASSETS[key + "_neutral"] || VN_ASSETS[key];
-      if (a && a.src) return a.src;
-      if (a && a.fallback) {
-        const b = VN_ASSETS[a.fallback];
-        if (b && b.src) return b.src;
-      }
-    }
-    // Common on-disk locations for lounge faces
-    if (key.indexOf("fixer_") === 0 || key === "harlan" || key === "zera"
-        || key === "pell" || key === "oryn")
-      return "sprites/intro/" + key + ".png";
-    if (key === "krag_voss") return "sprites/krag_leader.png";
-    if (key === "vex_dren") return "sprites/station_commander.png";
-    if (key === "nox_sive") return "sprites/nox_leader.png";
-    return "sprites/intro/" + key + ".png";
+    const e = this._vnAssetEntry(key + "_neutral");
+    return e ? e.src : "";
   },
   _mainContactInfo(s) {
-    s = s || this.state;
-    const fac = s.playerFaction || "krag";
-    const pack = (typeof ONBOARD_VN !== "undefined" && ONBOARD_VN[fac]) ? ONBOARD_VN[fac] : null;
-    const name = pack ? pack.speaker : ({ krag: "VOSS", vex: "DREN", nox: "SIVE" }[fac] || "CONTACT");
-    const portrait = pack ? (pack.portrait || "").replace(/_neutral$/, "") : fac + "_leader";
-    // pack.portrait is often "krag_voss" style root
-    const key = pack && pack.portrait ? pack.portrait : ({
-      krag: "krag_voss", vex: "vex_dren", nox: "nox_sive",
-    }[fac] || "krag_voss");
+    const fac = (s || this.state).playerFaction || "krag";
+    const r = RESIDENT_TABLE.find(q => q.role === "contact" && q.faction === fac);
     return {
-      provider: "main", name, title: "Dock Contact",
-      color: pack && pack.speaker ? "#ff9a5a" : "#8fd0ff",
-      portraitKey: key,
+      provider: "main", name: r.name, title: "Dock Contact",
+      color: "#ff9a5a",   // the main slot's own colour on the board; in talks it is r.color
+      portraitKey: r.key,
       blurb: "Your main thread — promotions, the ladder, the next real job.",
     };
   },
   _stationFixerInfo(sid) {
-    const f = (typeof STATION_FIXERS !== "undefined" && STATION_FIXERS[sid]) ? STATION_FIXERS[sid] : null;
-    if (!f) return {
+    const r = STATION_FIXERS[sid];
+    if (!r) return {
       provider: "station", name: "FIXER", title: "Station Fixer",
       color: "#c8a96e", portraitKey: "fixer_brek",
       blurb: "This berth's rank ladder. Ten rungs; finish them in order.",
     };
-    return {
-      provider: "station", name: f.name, title: f.title || "Station Fixer",
-      color: f.color || "#c8a96e", portraitKey: f.key,
-      blurb: f.blurb || "This berth's campaign.",
-    };
+    return { provider: "station", name: r.name, title: r.title, color: r.color, portraitKey: r.key, blurb: r.blurb };
   },
   _sideContactInfo(offerOrHeld) {
-    const npcKey = offerOrHeld && offerOrHeld.mercNpc;
-    const npc = (typeof MERC_NPCS !== "undefined" && npcKey && MERC_NPCS[npcKey]) ? MERC_NPCS[npcKey] : null;
-    if (npc) {
-      return {
-        provider: "side", name: npc.name, title: "Roaming Fixer",
-        color: npc.color || "#7ec8e3", portraitKey: npc.key,
-        blurb: "Free-lane contracts. One at a time.",
-      };
-    }
+    const r = RESIDENTS[offerOrHeld && offerOrHeld.mercNpc];
     return {
-      provider: "side", name: "FIXER", title: "Roaming Fixer",
-      color: "#7ec8e3", portraitKey: "harlan",
-      blurb: "Free-lane contracts. Redock after the tutorial.",
+      provider: "side", name: r ? r.name : "FIXER", title: "Roaming Fixer",
+      color: r ? r.color : "#7ec8e3", portraitKey: r ? r.key : "harlan",
+      blurb: r ? "Free-lane contracts. One at a time." : "Free-lane contracts. Redock after the tutorial.",
     };
   },
   _openContactInfo() {
@@ -2684,7 +2643,7 @@ Object.assign(GAME, {
       check(this.questProvider({ kind: "multi" }) === "open", "multi → open");
 
       // Portraits resolve
-      for (const key of ["krag_voss", "vex_dren", "nox_sive", "harlan", "fixer_brek", "zera", "station_clerk"]) {
+      for (const key of [...Object.keys(RESIDENTS), "station_clerk"]) {
         const src = this._jobPortraitSrc(key);
         check(!!src && src.indexOf("sprites/") === 0, "portrait path for " + key + ": " + src);
       }

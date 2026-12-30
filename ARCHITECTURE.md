@@ -5,7 +5,7 @@ How the source is built up and the rules for new code. Plain JavaScript in `src/
 ## Who owns what
 Layer | Owns | May call
 ---|---|---
-`src/content/` | data only: items, stations; residents from SH-46 | nothing
+`src/content/` | data only: items, stations, residents | nothing
 `src/core/` | config, input, camera, physics | content
 `src/modules/` | the rules engine | core, content; never GAME
 rigs, `src/game/*_rig.js` | data in, picture out | rigs earlier in the load order; never read GAME or write saves
