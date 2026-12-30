@@ -111,11 +111,13 @@ const HallLight = (() => {
     // A cloth or a bent plate: f(u, v) gives the point, u and v from 0 to 1.
     function sheet(nu, nv, f, mt, o = {}) { use(mt); const P = range((nu + 1) * (nv + 1), i => f((i % (nu + 1)) / nu, floor(i / (nu + 1)) / nv)), e = 1e-3; const ids = P.map((p, i) => { const u = (i % (nu + 1)) / nu, w = floor(i / (nu + 1)) / nv, a = sub(f(min(1, u + e), w), f(max(0, u - e), w)), b = sub(f(u, min(1, w + e)), f(u, max(0, w - e))); let nn = norm(cross(a, b)); if (dot(nn, o.up || [0, 0.5, 1]) < 0) nn = mul(nn, -1); return v(p, nn); }); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const q = j * (nu + 1) + i; quad(ids[q], ids[q + 1], ids[q + nu + 2], ids[q + nu + 1]); } }
     const flat = (p4, nn, mt) => { use(mt); face(p4, nn); };
+    // What a kit of bldg_rig.js holds, set down here. A room of such parts is drawn in clay, see `sun` below.
+    function clay(q) { const b = pos.length / 3; for (let i = 0; i < q.pos.length; i += 3) { const P = wp([q.pos[i], q.pos[i + 1], q.pos[i + 2]]), N = wn([q.nrm[i], q.nrm[i + 1], q.nrm[i + 2]]); pos.push(...P); nrm.push(round(N[0] * 127), round(N[1] * 127), round(N[2] * 127)); loc.push(q.loc[i], q.loc[i + 1], q.loc[i + 2], P[1] - foot); } for (const v of q.col) col.push(v); for (const v of q.mat) mat.push(v); for (const i of q.idx) idx.push(b + i); }
     // What moves or shines is only noted here, in the room's space.
     const spot = p => wp(p);
     function put(p, q, f) { const o0 = O, q0 = Q; O = wp(p); Q = q === ID ? Q : Q === ID ? q : qm(Q, q); f(); O = o0; Q = q0; }
     const api = {
-      put, box, lathe, can, ball, pipe, rod, ring, rivet, rivets, chain, gear, sheet, flat, turn, out, spot,
+      put, box, lathe, can, ball, pipe, rod, ring, rivet, rivets, chain, gear, sheet, flat, clay, turn, out, spot,
       foot: y => { foot = y; }, at: () => idx.length, use, v, face, tri,
       lamp: (p, o) => out.lamps.push({ p: spot(p), r: 4, c: [1, 0.62, 0.3], k: 3, halo: 1, ...o }),
       steam: (p, o) => out.steams.push({ p: spot(p), rate: 0.35, n: 5, size: 0.5, rise: 1.3, drift: 0.1, a: 0.3, ...o }),
@@ -157,9 +159,9 @@ const HallLight = (() => {
   // throws what stands there on the floor, not the walls. uTop: how high things stand, seen from above, for the dirt and the
   // dark that gather round them; uWay: the trodden ways, from (x, z) to (x, z), and uWide, how wide.
   const SUN = norm([-0.62, 1, 0.2]), SUNC = [1.0, 0.86, 0.66], BOX = 11, TOP = 1.1, WAYS = 12;
-  const S1 = norm(cross([0, 1, 0], SUN)), S2 = cross(SUN, S1);
-  const GROUND = `
-    const vec3 SUN = ${vec(SUN)}, SUNC = ${vec(SUNC)}, S1 = ${vec(S1)}, S2 = ${vec(S2)}, HAZE = vec3(0.045, 0.034, 0.030);
+  const across = sun => { const a = norm(cross([0, 1, 0], sun)); return [sun, a, cross(sun, a)]; }, FIXED = 'const vec3 ' + across(SUN).map((v, i) => ['SUN', 'S1', 'S2'][i] + ' = ' + vec(v)).join(', ') + ';', OWN = 'uniform vec3 SUN; uniform vec3 S1; uniform vec3 S2;';
+  const GROUND = sun => `
+    ${sun} const vec3 SUNC = ${vec(SUNC)}, HAZE = vec3(0.045, 0.034, 0.030);
     uniform float uSun; uniform sampler2DShadow uDay; uniform sampler2D uTop; uniform vec3 uMid; uniform vec4 uPlot; uniform int uWays; uniform vec4 uWay[${WAYS}]; uniform float uWide[${WAYS}];
     float daylight(vec3 p, float rot) { vec3 q = p - uMid; vec3 s = vec3(dot(q, S1), dot(q, S2), -dot(q, SUN)) / ${BOX.toFixed(1)} * 0.5 + 0.5; if (any(lessThan(s, vec3(0.0))) || any(greaterThan(s, vec3(1.0)))) return 1.0;
       float l = 0.0; for (int k = 0; k < 9; k++) { float t = rot + float(k) * 2.4, r = 0.0006 + float(k) * 0.00026; l += texture(uDay, vec3(s.xy + vec2(cos(t), sin(t)) * r, s.z - 0.0008)); } return l / 9.0; }
@@ -171,14 +173,14 @@ const HallLight = (() => {
       float dust = clamp(max(w * 0.80, old * 0.42) * (0.55 + 0.75 * f1), 0.0, 1.0); a = mix(a, soil * (0.55 + 1.1 * f2) * (0.85 + 0.35 * f3), dust); h = mix(h, f2 * 1.1 + f3 * 0.7, dust * 0.8); gl = mix(gl, 0.05, dust); metal *= 1.0 - dust;
       a = mix(a, vec3(0.022, 0.015, 0.010), clamp(smoothstep(0.02, 0.55, wide) * (0.45 + 0.6 * f1), 0.0, 0.85)); a *= 1.0 - 0.72 * smoothstep(0.0, 0.7, tight);
     }`;
-  const DAY = `uniform vec3 uMid; void main() { vec3 q = position - uMid; gl_Position = vec4(dot(q, ${vec(S1)}) / ${BOX.toFixed(1)}, dot(q, ${vec(S2)}) / ${BOX.toFixed(1)}, -dot(q, ${vec(SUN)}) / ${BOX.toFixed(1)}, 1.0); }`;
+  const DAY = sun => `${sun} uniform vec3 uMid; void main() { vec3 q = position - uMid; gl_Position = vec4(dot(q, S1) / ${BOX.toFixed(1)}, dot(q, S2) / ${BOX.toFixed(1)}, -dot(q, SUN) / ${BOX.toFixed(1)}, 1.0); }`;
   const ABOVE = `uniform vec4 uPlot; varying float vY; void main() { vY = position.y; gl_Position = vec4((position.x - uPlot.x) / uPlot.z * 2.0 - 1.0, (position.z - uPlot.y) / uPlot.w * 2.0 - 1.0, -position.y / ${TOP.toFixed(2)}, 1.0); }`;
-  const FRAG = `${CAMERA}
+  const LIGHTS = sun => `${CAMERA}
     precision highp sampler2DShadow;
     varying vec3 vN; varying vec3 vP; varying vec4 vL; varying vec4 vC; flat varying vec4 vM;
     uniform sampler2DShadow uShadow; uniform sampler2D uDepth; uniform vec4 uView;
     uniform int uN; uniform vec4 uLP[${MAXL}]; uniform vec4 uLC[${MAXL}]; uniform int uStN; uniform vec4 uSt[${STAINS}]; uniform vec3 uAmb; uniform float uAO, uLift, uCut;
-    ${NOISE}${GROUND}
+    ${NOISE}${GROUND(sun)}
     float shade(int i, vec3 p, float rot) {
       vec3 d = p - uLP[i].xyz, a = abs(d); float m; float f; vec2 q;
       if (a.x >= a.y && a.x >= a.z) { m = a.x; f = d.x > 0.0 ? 0.0 : 1.0; q = d.zy; } else if (a.y >= a.z) { m = a.y; f = d.y > 0.0 ? 2.0 : 3.0; q = d.xz; } else { m = a.z; f = d.z > 0.0 ? 4.0 : 5.0; q = d.xy; }
@@ -190,10 +192,12 @@ const HallLight = (() => {
       float occ = 0.0; for (int i = 0; i < 14; i++) { float a = float(i) * 2.39996 + r0 * 6.283, z = 1.0 - (float(i) + 0.5) / 7.0; vec3 d = vec3(sqrt(1.0 - z * z) * vec2(cos(a), sin(a)), z); if (dot(d, n) < 0.0) d = -d;
         vec3 q = p + n * 0.02 + d * (0.05 + 0.5 * fract(float(i) * 0.618 + r0)); vec2 u = (vec2(dot(q, RIGHT), dot(q, UP)) - uView.xy) / uView.zw; float e = 0.5 - dot(q, EYE) * ${RECT.toFixed(4)} - texture2D(uDepth, u).r; occ += step(0.0002, e) * smoothstep(0.012, 0.004, e); }
       return 1.0 - occ / 14.0;
-    }
+    }`;
+  const CUT = 'if (uCut > 0.5) { vec2 s = (vec2(dot(vP, RIGHT), dot(vP, UP)) - uView.xy) / uView.zw; if (texture2D(uDepth, s).r < gl_FragCoord.z - 0.0009) discard; }';
+  const FRAG = `${LIGHTS(FIXED)}
     vec2 wallUV(vec3 n, vec3 q) { vec3 a = abs(n); return a.y > a.x && a.y > a.z ? q.xz : a.x > a.z ? q.zy : q.xy; }
     void main() {
-      if (uCut > 0.5) { vec2 s = (vec2(dot(vP, RIGHT), dot(vP, UP)) - uView.xy) / uView.zw; if (texture2D(uDepth, s).r < gl_FragCoord.z - 0.0009) discard; }
+      ${CUT}
       vec3 n = normalize(vN), q = vL.xyz, c = pow(vC.rgb, vec3(2.2)); int kind = int(vM.x * 255.0 / 16.0 + 0.5); float E = vC.a, gl = vM.y, w = vM.z * 2.0, foot = vL.w;
       float f1 = fb(q * 2.3), f2 = fb(q * 7.0 + 11.0), f3 = vn(q * 38.0), drip = vn(vec3(vP.x * 13.0, vP.y * 1.2, vP.z * 13.0)), h = 0.0, metal = 0.0; vec3 a = c, em = vec3(0.0);
       vec3 rustA = vec3(0.105, 0.032, 0.011), rustB = vec3(0.23, 0.088, 0.024), dirt = vec3(0.020, 0.014, 0.010); bool ground = n.y > 0.7 && foot < 0.06;
@@ -248,23 +252,46 @@ const HallLight = (() => {
       gl_FragColor = vec4(o, 1.0);
     }`;
 
+  // A room in clay (inside_rig.js): the surfaces of the buildings themselves, cut out of their shader, under the lamps and the
+  // daylight of the halls. A mesh of BldgRig brings its own materials: gloss, kind, wear, glow.
+  const SKIN = (f => { const a = f.indexOf('float big = vn('), b = f.indexOf('vec3 p = vP - uBall.xyz'); if (a < 0 || b < a) throw Error('hall_light: bldg_rig.js draws its surfaces in another way now'); return f.slice(a, b); })(BldgRig.parts.frag);
+  const CLAY = `${LIGHTS(OWN)}
+    void main() {
+      ${CUT}
+      vec3 V = EYE, n0 = normalize(vN), dx = dFdx(vP), dy = dFdy(vP); if (dot(n0, cross(dx, dy)) < 0.0) n0 = -n0;
+      float kind = floor(vM.y * 255.0 / 16.0 + 0.5), gl = vM.x, wear = vM.z, glow = vM.w, edge = vC.a, b = 0.0, amp = 0.0035; vec3 L = vL.xyz, col = vC.rgb;
+      ${SKIN}
+      float rot = h2(gl_FragCoord.xy * 0.37) * 6.283, ao = uAO > 0.5 ? hollow(vP, n0, h2(gl_FragCoord.yx * 0.71)) : 1.0, nv = max(dot(n, V), 0.0), fr = pow(1.0 - nv, 3.0), pw = mix(10.0, 95.0, gl);
+      if (uAO > 0.5 && n0.y > 0.7 && vL.w < 0.09) ao *= 1.0 - 0.34 * smoothstep(0.0, 0.6, crowd(vP, 0.13, rot)) - 0.26 * smoothstep(0.05, 0.8, crowd(vP, 0.5, rot + 1.0));
+      vec3 lit = uAmb * mix(vec3(0.80, 0.68, 0.56), vec3(1.0, 1.02, 1.08), 0.5 + 0.5 * n.y) * ao, shine = vec3(0.0);
+      for (int i = 0; i < uN; i++) {
+        vec3 d = uLP[i].xyz - vP; float R = uLP[i].w, r2 = dot(d, d), x = max(0.0, 1.0 - r2 / (R * R)); if (x <= 0.0) continue; vec3 l = normalize(d); float k = smoothstep(-0.30, 0.95, dot(n, l)); if (k <= 0.0) continue;
+        float s = shade(i, vP + n0 * 0.04 + l * 0.02, rot); if (s <= 0.0) continue; vec3 I = uLC[i].rgb * (x * x / (0.28 + r2) * s); lit += I * k * mix(1.0, ao, 0.5); shine += I * (pow(max(dot(n, normalize(l + V)), 0.0), pw) * mix(0.03, 0.75, gl * gl));
+      }
+      float nl = dot(n0, SUN); if (uSun > 0.0 && nl > 0.0) lit += SUNC * uSun * daylight(vP + n0 * 0.03, rot) * max(dot(n, SUN), 0.0);
+      vec3 c = alb * lit + shine * ao; if (kind == 4.0) c += alb * lit * pow(vn(vec3(reflect(-V, n) * 2.2)), 2.0) * 1.1 * gl; c += fr * (0.05 + 0.10 * smoothstep(-0.1, 0.8, n.y)) * mix(vec3(1.0, 0.95, 0.85), alb * 2.2, 0.55) * ao * uLift;
+      c = mix(c, pow(vC.rgb, vec3(2.2)) * 1.6 * uLift, glow); c = c / (1.0 + max(c - 0.72, 0.0) * 0.55);
+      gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(0.4545)), 1.0);
+    }`;
+
   // The shaders of all halls, made once for each graphics context: making them again for every hall took longer than drawing it.
   const flat = 'void main() { gl_FragColor = vec4(1.0); }', LOW = `varying float vY; void main() { if (vY > ${(TOP - 0.01).toFixed(2)}) discard; gl_FragColor = vec4(1.0); }`; let inks = null;
   function shaders() {
-    if (inks && inks.life === CharRig.revived()) return inks; const u = {}; for (const k of ['Shadow', 'Depth', 'View', 'Rect', 'N', 'LP', 'LC', 'StN', 'St', 'Amb', 'AO', 'Lift', 'Cut', 'From', 'Face', 'Sun', 'Day', 'Top', 'Mid', 'Plot', 'Ways', 'Way', 'Wide']) u['u' + k] = { value: null };
-    const mk = (vertexShader, fragmentShader) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, side: THREE.DoubleSide, blending: THREE.NoBlending }); return inks = { life: CharRig.revived(), u, lit: mk(VERT, FRAG), far: mk(VERT, flat), cube: mk(DEEP, flat), day: mk(DAY, flat), above: mk(ABOVE, LOW) };
+    if (inks && inks.life === CharRig.revived()) return inks; const u = {}; for (const k of ['Shadow', 'Depth', 'View', 'Rect', 'N', 'LP', 'LC', 'StN', 'St', 'Amb', 'AO', 'Lift', 'Cut', 'From', 'Face', 'Sun', 'Day', 'Top', 'Mid', 'Plot', 'Ways', 'Way', 'Wide']) u['u' + k] = { value: null }; for (const k of ['SUN', 'S1', 'S2']) u[k] = { value: null };
+    const mk = (vertexShader, fragmentShader) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, side: THREE.DoubleSide, blending: THREE.NoBlending }); return inks = { life: CharRig.revived(), u, lit: mk(VERT, FRAG), far: mk(VERT, flat), cube: mk(DEEP, flat), day: mk(DAY(FIXED), flat), clay: { lit: mk(VERT, CLAY), day: mk(DAY(OWN), flat) }, above: mk(ABOVE, LOW) };
   }
   // Lights and pictures of one hall. mesh: a kit's done(); solid: how many of its indices throw shadows and are in the way
   // of the light; view: the rectangle of the whole hall on the picture, in units.
   // ground: { plot: [x, z, wide, deep] of the floor, ways: [[x, z, x, z, wide], ...], casters: ranges of the index that stand in the daylight }.
+  // sun: where the daylight comes from; with it the room is drawn in clay.
   function studio(mesh, solid, lights, stains, view, ground) {
     const r = CharRig.renderer(); if (!r) return null;
     const geo = new THREE.BufferGeometry(), A = (a, n, q) => new THREE.BufferAttribute(a, n, q); geo.setAttribute('position', A(mesh.pos, 3)); geo.setAttribute('normal', A(mesh.nrm, 3, true)); geo.setAttribute('aCol', A(mesh.col, 4, true)); geo.setAttribute('aMat', A(mesh.mat, 4, true)); geo.setAttribute('aLoc', A(mesh.loc, 4)); geo.setIndex(A(mesh.idx, 1)); geo.boundingSphere = { center: new THREE.Vector3() };   // or three.js works it out from every point
     const sheets = [], sheet = (w, h, soft) => { const d = new THREE.DepthTexture(w, h, soft ? THREE.UnsignedShortType : 1014); if (soft) { d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; } const t = new THREE.WebGLRenderTarget(w, h, { depthTexture: d, format: THREE.RedFormat }); sheets.push(t); return t; };   // 1014: unsigned int, which the bundle does not name
-    const VW = 2048, atlas = sheet(COLS * CELL, ROWS * CELL, 1), room = sheet(VW, min(2048, round(VW * view[3] / view[2]))), day = sheet(2048, 2048, 1), above = sheet(1024, 1024), M = shaders(), { u, lit, far, cube } = M;
+    const VW = 2048, atlas = sheet(COLS * CELL, ROWS * CELL, 1), room = sheet(VW, min(2048, round(VW * view[3] / view[2]))), day = sheet(2048, 2048, 1), above = sheet(1024, 1024), M = shaders(), { u, far, cube } = M, { lit, day: dayInk } = ground.sun ? M.clay : M;
     const [px, pz, pw, pd] = ground.plot, E = 1.2, ways = ground.ways.slice(0, WAYS), wide = new Float32Array(WAYS), way = new Float32Array(WAYS * 4), marks = new Float32Array(STAINS * 4); ways.forEach((q, i) => { way.set(q.slice(0, 4), i * 4); wide[i] = q[4]; }); stains.slice(0, STAINS).forEach((s, i) => marks.set(s, i * 4));
     // What is this hall's own. The shaders are shared, so each draw begins by handing it over: another hall may have been at work in between.
-    const own = { uShadow: atlas.depthTexture, uDepth: room.depthTexture, uView: view, uRect: view, uN: 0, uLP: new Float32Array(MAXL * 4), uLC: new Float32Array(MAXL * 4), uStN: min(STAINS, stains.length), uSt: marks, uAmb: [0, 0, 0], uAO: 1, uLift: 1, uCut: 0, uFrom: [0, 0, 0], uFace: 0, uSun: 0, uDay: day.depthTexture, uTop: above.depthTexture, uMid: [px + pw / 2, 0, pz + pd / 2], uPlot: [px - E, pz - E, pw + 2 * E, pd + 2 * E], uWays: ways.length, uWay: way, uWide: wide };
+    const own = { uShadow: atlas.depthTexture, uDepth: room.depthTexture, uView: view, uRect: view, uN: 0, uLP: new Float32Array(MAXL * 4), uLC: new Float32Array(MAXL * 4), uStN: min(STAINS, stains.length), uSt: marks, uAmb: [0, 0, 0], uAO: 1, uLift: 1, uCut: 0, uFrom: [0, 0, 0], uFace: 0, uSun: 0, uDay: day.depthTexture, uTop: above.depthTexture, uMid: [px + pw / 2, 0, pz + pd / 2], uPlot: [px - E, pz - E, pw + 2 * E, pd + 2 * E], uWays: ways.length, uWay: way, uWide: wide }; if (ground.sun) [own.SUN, own.S1, own.S2] = across(ground.sun);
     const scene = new THREE.Scene(), body = new THREE.Mesh(geo, lit), cam = new THREE.OrthographicCamera(); body.frustumCulled = false; scene.add(body);
     const draw = (material, ranges) => { body.material = material; for (const k in own) u[k].value = own[k]; material.uniformsNeedUpdate = true; for (const [a, b] of ranges) { geo.setDrawRange(a, b - a); r.render(scene, cam); } };
     // on: the lights that shine now; the last number keeps each with its own shadows
@@ -274,7 +301,7 @@ const HallLight = (() => {
       *prepare() {
         for (let i = 0; i < lights.length; i++) { own.uFrom = lights[i].p; r.setRenderTarget(atlas); for (let f = 0; f < 6; f++) { const c = i * 6 + f, x = (c % COLS) * CELL, y = floor(c / COLS) * CELL; atlas.viewport.set(x, y, CELL, CELL); atlas.scissor.set(x, y, CELL, CELL); atlas.scissorTest = true; r.setRenderTarget(atlas); r.clear(); own.uFace = f; draw(cube, [[0, solid]]); } r.setRenderTarget(null); yield; }
         own.uRect = view; r.setRenderTarget(room); r.clear(); draw(far, [[0, solid]]); r.setRenderTarget(null); yield;
-        for (const [t, m, ranges] of [[day, M.day, ground.casters], [above, M.above, [[0, solid]]]]) { r.setRenderTarget(t); r.clear(); draw(m, ranges); } r.setRenderTarget(null); yield;
+        for (const [t, m, ranges] of [[day, dayInk, ground.casters], [above, M.above, [[0, solid]]]]) { r.setRenderTarget(t); r.clear(); draw(m, ranges); } r.setRenderTarget(null); yield;
       },
       // ranges of the index, lit by the lights `on`, into a canvas of its own at `scale` px per unit; in pieces, a pause after each.
       // ao: dark hollows; lift: 0 leaves only what the lamps add; cut: without what other parts of the room cover; sun: how bright the daylight is; keep: how much of the lamps that are never still.
