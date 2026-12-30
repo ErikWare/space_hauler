@@ -4,6 +4,7 @@
   "webDir": "mobile/www",
   "backgroundColor": "#05070d",
   "ios": {
+    "scheme": "space_hauler",
     "backgroundColor": "#05070d",
     "contentInset": "never",
     "scrollEnabled": false,

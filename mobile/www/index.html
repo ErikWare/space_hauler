@@ -753,6 +753,9 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   .titleHead{font-size:12px;font-weight:700;letter-spacing:3px;color:#57d1c9}
   #titleHome .ghBtn{min-width:220px;padding:13px 18px;font-size:13px;letter-spacing:2px}
   #titleLoad:disabled{opacity:.35;cursor:default}
+  #titleLegal{margin-top:4px;font-size:10px;letter-spacing:1px;color:#7f8ea6;text-align:center;line-height:1.8;max-width:90vw}
+  #titleLegal a{color:#9ab8e0;text-decoration:none;padding:6px 4px;display:inline-block}
+  #titleLegal a:hover{color:#8fd0ff;text-decoration:underline}
   /* ---- battle mode panels ---- */
   #battlePanel{position:fixed;inset:0;display:none;flex-direction:column;z-index:20;touch-action:none;
     background:linear-gradient(180deg,#0a101c 0%,#0d1524 100%);color:#e8edf4;font-family:ui-monospace,monospace}
@@ -1291,6 +1294,15 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       <div id="titleSlotRow"></div>
       <button class="ghBtn" id="titleSlotBack">&#9666; BACK</button>
     </div>
+    <nav id="titleLegal">
+      <a href="https://erikware.github.io/space_hauler/privacy.html" target="_blank" rel="noopener noreferrer">Privacy</a>
+      &middot;
+      <a href="https://erikware.github.io/space_hauler/terms.html" target="_blank" rel="noopener noreferrer">Terms</a>
+      &middot;
+      <a href="https://erikware.github.io/space_hauler/eula.html" target="_blank" rel="noopener noreferrer">EULA</a>
+      &middot;
+      <a href="https://erikware.github.io/space_hauler/support.html" target="_blank" rel="noopener noreferrer">Support</a>
+    </nav>
   </div>
 </div>
 
@@ -9058,7 +9070,7 @@ let sfxPlays = 0, audioCtx = null;
 function sfx(name) {
   const p = SFX_DEFS[name]; if (!p) return; sfxPlays++;
   if (HEADLESS) return;
-  if (GAME.state && GAME.state.audioMuted) return;   // HUD mute silences these too (count stays for tests)
+  if (GAME.state && GAME.state.sfxMuted) return;   // HUD SFX mute (count stays for tests)
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     const t0 = audioCtx.currentTime, gn = audioCtx.createGain();
@@ -10462,21 +10474,25 @@ for (const k of ['npc_miner', 'npc_hauler', 'npc_trader', 'npc_tug'])
   SPACE_CLAY_KEYS.add(k);
 // Player ship lines (pipeline.py `playerlines`): ALL 12 buyable hulls
 // (CONFIG.hulls keys — the hauler line included since its 2026-07-18 re-cut),
-// each with registered top-down flight frames — idle, 2-frame thrust burn, and
-// one muzzle-flash frame per weapon type (rendering.js swaps them live) — plus
-// showroom beauty/hero shots for the SHIPS market carousel (STORY-gated, so
-// they render even with gameplay art off).
+// each with registered top-down flight frames — idle, 2-frame thrust burn,
+// afterburner boost, shield-hit, hull-damage, and one muzzle-flash frame per
+// weapon type (rendering.js swaps them live) — plus showroom beauty/hero shots
+// for the SHIPS market carousel (STORY-gated, so they render even with
+// gameplay art off).
 const PLAYER_LINE_HULLS = ['vulture', 'atlas', 'aegis',
                            'krag_ironclad', 'krag_warbarge', 'krag_dreadnought',
                            'vex_lance', 'vex_saber', 'vex_executor',
                            'nox_veil', 'nox_umbra', 'nox_eclipse'];
 for (const h of PLAYER_LINE_HULLS) {
-  for (const suf of ['', '_thrust', '_thrust_b', '_fire_laser', '_fire_cannon', '_fire_missile']) {
+  for (const suf of ['', '_thrust', '_thrust_b', '_fire_laser', '_fire_cannon', '_fire_missile',
+                     '_thrust_boost', '_shield_hit', '_damage']) {
     ART_MANIFEST['ship_' + h + suf] = 'sprites/space/ship_' + h + suf + '.png';
     SPACE_CLAY_KEYS.add('ship_' + h + suf);
   }
-  for (const suf of ['_beauty', '_hero']) {
-    ART_MANIFEST['ship_' + h + suf] = 'sprites/space/ship_' + h + suf + '.png';
+  // Cache-bust showroom URLs so Cap/WKWebView doesn't keep a stale decoded
+  // beauty after we regenerate PNGs under the same path (ships menu bug).
+  for (const suf of ['_beauty', '_hero', '_beauty_front', '_beauty_rear']) {
+    ART_MANIFEST['ship_' + h + suf] = 'sprites/space/ship_' + h + suf + '.png?v=20260910b';
     STORY_KEYS.add('ship_' + h + suf);
   }
 }
@@ -13204,12 +13220,16 @@ Object.assign(GAME, {
                       vex_lance: 6.8, vex_saber: 7.8, vex_executor: 9.0,
                       nox_veil: 7.8, nox_umbra: 9.0, nox_eclipse: 10.4 }[hullKey] || 5.4;
       // Faction-line hulls carry real animation frames (pipeline.py playerlines,
-      // frame-registered so the hull never jumps): a muzzle-flash frame per
-      // weapon type while fireAnimT runs, else a 2-frame engine burn while
-      // thrusting. Frames that didn't ship fall back to the idle sprite.
+      // frame-registered so the hull never jumps). First match wins: muzzle
+      // flash, shield-hit shimmer, afterburner boost, thrust flicker, then
+      // damage while drifting. Frames that didn't ship fall back to idle.
       let frame = "";
+      const hullFrac = (s.hp && s.hp.hullMax > 0) ? s.hp.hull / s.hp.hullMax : 1;
       if ((s.fireAnimT || 0) > 0 && s.fireAnimType) frame = "_fire_" + s.fireAnimType;
+      else if ((s.shieldFlash || 0) > 0.25) frame = "_shield_hit";
+      else if (s.buffs && s.buffs.burn && s.buffs.burn.t > 0) frame = "_thrust_boost";
       else if (s.thrusting) frame = ((s.t * 9 | 0) % 2) ? "_thrust_b" : "_thrust";
+      else if (hullFrac < 0.35) frame = "_damage";
       if (frame && !ART.get("ship_" + hullKey + frame)) frame = "";
       if (!ART.draw(g, "ship_" + hullKey + frame, shipS.x, shipS.y, CONFIG.shipR * hullW * z, s.heading))
         SPRITES.draw(g, "ship", shipS.x, shipS.y, 0.68 * z, s.heading);   // procedural fallback (headless / pre-load)
@@ -13376,12 +13396,16 @@ Object.assign(GAME, {
       if (s.buffs.burn && s.buffs.burn.t > 0) {
         g.strokeStyle = hexA("#ff9a3c", pulse); g.lineWidth = Math.max(1.5, 2.2 * z);
         g.beginPath(); g.arc(sp.x, sp.y, 18 * z, 0, TAU); g.stroke();
-        // Afterburner exhaust cone
-        const hx = Math.cos((s.heading || 0) + Math.PI), hy = Math.sin((s.heading || 0) + Math.PI);
-        g.strokeStyle = hexA("#ffb060", pulse * 0.85); g.lineWidth = Math.max(1.5, 2.5 * z);
-        g.beginPath();
-        g.moveTo(sp.x + hx * 8 * z, sp.y + hy * 8 * z);
-        g.lineTo(sp.x + hx * 28 * z, sp.y + hy * 28 * z); g.stroke();
+        // Skip the procedural exhaust cone when the boost sprite is drawing —
+        // the afterburner plumes already live on the hull frame.
+        const burnHull = (this.activeShip() && this.activeShip().hullKey) || "vulture";
+        if (!(ART.get && ART.get("ship_" + burnHull + "_thrust_boost"))) {
+          const hx = Math.cos((s.heading || 0) + Math.PI), hy = Math.sin((s.heading || 0) + Math.PI);
+          g.strokeStyle = hexA("#ffb060", pulse * 0.85); g.lineWidth = Math.max(1.5, 2.5 * z);
+          g.beginPath();
+          g.moveTo(sp.x + hx * 8 * z, sp.y + hy * 8 * z);
+          g.lineTo(sp.x + hx * 28 * z, sp.y + hy * 28 * z); g.stroke();
+        }
       }
       if (s.buffs.evade && s.buffs.evade.t > 0) {
         g.strokeStyle = hexA("#7fdfff", pulse); g.lineWidth = Math.max(1.2, 1.8 * z);
@@ -14108,16 +14132,35 @@ Object.assign(GAME, {
   },
 });
 /*=== HARNESS:AUDIO ==========================================================*/
-// Procedural sound engine (Web Audio API — no asset files, everything is
-// synthesized). AUDIO.play(name) fires a one-shot; the tractor hum is a loop
-// (play() starts it, stop() ends it). The AudioContext unlocks lazily on the
-// first user gesture (browser autoplay policy — wired in main.js boot).
-// Every entry point fails silently: headless Node has no AudioContext, so the
-// whole engine no-ops under the selfTest gate.
+// Procedural SFX (Web Audio API — synthesized, no asset files) plus CC0
+// background-music beds in audio/music/ (see MUSIC_CREDITS.md). AUDIO.play(name)
+// fires a one-shot; the tractor hum is a synth loop (play() starts it, stop()
+// ends it). AUDIO.setBgm(name|null) crossfades file beds. The AudioContext
+// unlocks lazily on the first user gesture (browser autoplay policy — wired in
+// main.js boot). Every entry point fails silently: headless Node has no
+// AudioContext, so the whole engine no-ops under the selfTest gate.
 const AUDIO = {
   ctx: null, master: null,
   _loops: {},   // name → {osc, gain} for looping sounds (tractor hum)
   _last: {},    // name → last trigger time (guards same-frame stacking)
+  // File beds. HTMLAudioElement (not decodeAudioData) so a 4-min loop does not
+  // sit in ~80MB of PCM. MP3 for iOS WKWebView. Volume sits under SFX.
+  BGM_VOL: 0.22,
+  BGM_FADE: 1.2,
+  BGM_WORLD: {   // overworld key → bed file key (unlisted surfaces fall back to mira)
+    mira: "mira", vesper: "mira",
+    cinder: "cinder", sorn: "sorn",
+    dusk: "dusk", selene: "selene",
+  },
+  BGM_SPACE_POOL: ["space", "space_b", "space_c"],
+  BGM_SPACE_ROTATE: 270,  // seconds in space before the next pool track
+  _bgmWanted: null,
+  _bgmPlaying: null,
+  _bgmBeds: {},
+  _bgmFade: null,
+  _spacePoolIdx: -1,
+  _spaceInSpace: false,
+  _spaceOnT: 0,
 
   // selfTest guard: no AudioContext (headless Node) → every call must no-op
   _available() { return typeof AudioContext !== "undefined" || typeof webkitAudioContext !== "undefined"; },
@@ -14133,10 +14176,11 @@ const AUDIO = {
       }
       if (this.ctx.state === "suspended") this.ctx.resume();
     } catch (e) { this.ctx = null; }
+    this._syncBgm();   // first gesture also arms HTMLAudio loops (iOS autoplay)
   },
   _ready() {
     if (!this.ctx || this.ctx.state !== "running") return null;   // locked / suspended → silent
-    if (typeof GAME !== "undefined" && GAME.state && GAME.state.audioMuted) return null;
+    if (typeof GAME !== "undefined" && GAME.state && GAME.state.sfxMuted) return null;
     return this.ctx;
   },
 
@@ -14157,7 +14201,100 @@ const AUDIO = {
       l.osc.stop(this.ctx.currentTime + 0.3);
     } catch (e) {}
   },
-  stopAll() { for (const k in this._loops) this.stop(k); },
+  stopAll() { for (const k in this._loops) this.stop(k); this._haltBgm(); },
+  // ---- background music beds (audio/music/bgm_*.mp3) ----
+  _bgmUrl(bed) {
+    if (!bed) return null;
+    if ((this.BGM_SPACE_POOL || []).indexOf(bed) >= 0) return "audio/music/bgm_" + bed + ".mp3";
+    return "audio/music/bgm_world_" + bed + ".mp3";
+  },
+  // Next pool member: random on first space this session, then sequential.
+  // Caller must only invoke while flying; planet code clears _spaceInSpace.
+  _spaceBed(dt) {
+    const pool = this.BGM_SPACE_POOL;
+    if (!pool || !pool.length) return "space";
+    const n = pool.length;
+    const rotate = this.BGM_SPACE_ROTATE || 270;
+    if (!this._spaceInSpace) {
+      if (this._spacePoolIdx < 0) this._spacePoolIdx = (Math.random() * n) | 0;
+      else this._spacePoolIdx = (this._spacePoolIdx + 1) % n;
+      this._spaceOnT = 0;
+      this._spaceInSpace = true;
+    } else {
+      this._spaceOnT = (this._spaceOnT || 0) + (dt || 0);
+      if (this._spaceOnT >= rotate) {
+        this._spaceOnT = 0;
+        this._spacePoolIdx = (this._spacePoolIdx + 1) % n;
+      }
+    }
+    return pool[this._spacePoolIdx];
+  },
+  setBgm(name) {
+    this._bgmWanted = name || null;
+    this._syncBgm();
+  },
+  _bgmMuted() {
+    return typeof GAME !== "undefined" && GAME.state && GAME.state.musicMuted;
+  },
+  _haltBgm() {
+    if (this._bgmFade) { try { cancelAnimationFrame(this._bgmFade); } catch (e) {} this._bgmFade = null; }
+    for (const k in this._bgmBeds) {
+      const b = this._bgmBeds[k];
+      try { b.el.pause(); } catch (e) {}
+      try { b.el.volume = 0; } catch (e) {}
+    }
+    this._bgmPlaying = null;
+  },
+  _ensureBed(name) {
+    if (this._bgmBeds[name]) return this._bgmBeds[name];
+    if (typeof Audio === "undefined") return null;
+    const url = this._bgmUrl(name); if (!url) return null;
+    const el = new Audio(url);
+    el.loop = true; el.preload = "auto"; el.volume = 0;
+    try { el.setAttribute("playsinline", ""); el.playsInline = true; } catch (e) {}
+    return (this._bgmBeds[name] = { el, name });
+  },
+  _syncBgm() {
+    if (typeof Audio === "undefined") return;
+    if (this._bgmMuted()) { this._haltBgm(); return; }
+    const want = this._bgmWanted;
+    if (!want) { if (this._bgmPlaying) this._fadeBgm(null); return; }
+    if (this._bgmPlaying === want) {
+      const b = this._bgmBeds[want];
+      if (b && b.el.paused) b.el.play().catch(() => { this._bgmPlaying = null; });
+      return;
+    }
+    this._fadeBgm(want);
+  },
+  _fadeBgm(want) {
+    const from = this._bgmPlaying ? this._bgmBeds[this._bgmPlaying] : null;
+    let to = null;
+    if (want) {
+      to = this._ensureBed(want); if (!to) return;
+      to.el.play().catch(() => { this._bgmPlaying = null; });
+    }
+    this._bgmPlaying = want || null;
+    if (this._bgmFade) { try { cancelAnimationFrame(this._bgmFade); } catch (e) {} this._bgmFade = null; }
+    const dur = (this.BGM_FADE || 1.2) * 1000;
+    const t0 = (typeof performance !== "undefined" ? performance.now() : 0);
+    const vFrom = from ? from.el.volume : 0, vTo = this.BGM_VOL;
+    const apply = (k) => {
+      if (from && from !== to) { try { from.el.volume = vFrom * (1 - k); } catch (e) {} }
+      if (to) { try { to.el.volume = vTo * k; } catch (e) {} }
+    };
+    const finish = () => {
+      this._bgmFade = null; apply(1);
+      if (from && from !== to) { try { from.el.pause(); } catch (e) {} try { from.el.volume = 0; } catch (e) {} }
+    };
+    if (typeof requestAnimationFrame === "undefined") { finish(); return; }
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur);
+      apply(k);
+      if (k < 1) this._bgmFade = requestAnimationFrame(step);
+      else finish();
+    };
+    this._bgmFade = requestAnimationFrame(step);
+  },
   _startLoop(name) {
     if (this._loops[name]) return;
     const ctx = this._ready(); if (!ctx) return;
@@ -14239,7 +14376,8 @@ Object.assign(GAME, {
     s._auShield = h.shield; s._auArmor = h.armor;
     // tractor hum: on while the beam holds anything, off the moment it doesn't
     // (covers grab, release, drop-all, fuel-out auto-drop, and dock deposit)
-    if (s.tows.length > 0 && !s.docked && !s.dead) AUDIO.play("tractor");
+    if (s.sfxMuted) AUDIO.stop("tractor");
+    else if (s.tows.length > 0 && !s.docked && !s.dead) AUDIO.play("tractor");
     else AUDIO.stop("tractor");
     // low-shield alarm, at most once every 5s (timePlayed = monotonic clock)
     if (!s.dead && !s.docked && h.shield < h.shieldMax * 0.2) {
@@ -14248,14 +14386,42 @@ Object.assign(GAME, {
         AUDIO.play("warning");
       }
     }
+    // Space pool while flying (and docked); planet bed on the surface.
+    // Title / victory early-out in update() fades BGM via setBgm(null).
+    let bed = "space";
+    if (s.onPlanet) {
+      AUDIO._spaceInSpace = false;
+      const k = String(s.currentPlanetName || "").toLowerCase();
+      bed = (AUDIO.BGM_WORLD && AUDIO.BGM_WORLD[k]) || "mira";
+    } else {
+      bed = AUDIO._spaceBed(dt);
+    }
+    AUDIO.setBgm(bed);
   },
-  // HUD speaker toggle — s.audioMuted rides the save blob (save.js whitelist)
-  // and also silences the legacy sfx() one-shots in config.js.
+  // HUD speaker — opens the Music / SFX popup (s.audioMenuOpen, session-only).
   toggleMute() {
+    this.state.audioMenuOpen = !this.state.audioMenuOpen;
+  },
+  _syncAudioMuted() {
     const s = this.state;
-    s.audioMuted = !s.audioMuted;
-    if (s.audioMuted) AUDIO.stopAll();
-    toast(s.audioMuted ? "audio muted" : "audio on");
+    s.audioMuted = !!(s.sfxMuted && s.musicMuted);
+  },
+  toggleMusicMute() {
+    const s = this.state;
+    s.musicMuted = !s.musicMuted;
+    this._syncAudioMuted();
+    if (s.musicMuted) AUDIO._haltBgm();
+    else { AUDIO.unlock(); AUDIO._syncBgm(); }
+    toast(s.musicMuted ? "music muted" : "music on");
+    if (this.saveGame) this.saveGame();
+  },
+  toggleSfxMute() {
+    const s = this.state;
+    s.sfxMuted = !s.sfxMuted;
+    this._syncAudioMuted();
+    if (s.sfxMuted) AUDIO.stop("tractor");
+    else AUDIO.unlock();
+    toast(s.sfxMuted ? "sfx muted" : "sfx on");
     if (this.saveGame) this.saveGame();
   },
 });
@@ -18183,6 +18349,13 @@ Object.assign(GAME, {
     const stY = 96 * k;
     const cluster = (typeof ForgeHUD !== "undefined" && ForgeHUD.bottomCluster)
       ? ForgeHUD.bottomCluster() : null;
+    // Mute below SEC (y ~170*k). Hail stays under mute. Popup sits left of mute.
+    const mute = { x: W - 48 * k, y: 196 * k, w: 36 * k, h: 22 * k };
+    const hail = { x: mute.x, y: mute.y + 26 * k, w: mute.w, h: mute.h };
+    const menuW = 110 * k, rowH = 22 * k, pad = 4 * k, gap = 3 * k;
+    const muteMenu = { x: mute.x - menuW - 6 * k, y: mute.y, w: menuW, h: pad * 2 + rowH * 2 + gap };
+    const muteMusic = { x: muteMenu.x + pad, y: muteMenu.y + pad, w: menuW - pad * 2, h: rowH };
+    const muteSfx = { x: muteMusic.x, y: muteMusic.y + rowH + gap, w: muteMusic.w, h: rowH };
     // ── Bottom: tools left · quest left · radio right ──────────────────────
     return {
       dock:    { x: 12,  y: stY, w: 72, h: 26 },
@@ -18194,9 +18367,7 @@ Object.assign(GAME, {
       thrust50:  { x: thrX0 + (thrW + thrG),     y: shipY, w: thrW, h: thrH },
       thrust75:  { x: thrX0 + (thrW + thrG) * 2, y: shipY, w: thrW, h: thrH },
       thrust100: { x: thrX0 + (thrW + thrG) * 3, y: shipY, w: thrW, h: thrH },
-      // Mute below SEC badge (SEC draws at ~y 170*k)
-      mute:    { x: W - 48 * k, y: 196 * k, w: 36 * k, h: 22 * k },
-      hail:    { x: W - 48 * k, y: 196 * k + 26 * k, w: 36 * k, h: 22 * k },
+      mute, hail, muteMenu, muteMusic, muteSfx,
       // Bottom-left cluster from ForgeHUD: quest → 2×4 modules → SURVEY|SCAN
       survey:  cluster ? cluster.survey : { x: 12, y: H - 38, w: 84, h: 26 },
       scan:    cluster ? cluster.scan   : { x: 102, y: H - 38, w: 84, h: 26 },
@@ -18217,7 +18388,16 @@ Object.assign(GAME, {
   },
   flightTap(x, y) {
     const s = this.state, gb = this.gameButtons();
-    const hit = r => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h;
+    const hit = r => r && x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h;
+    if (s.audioMenuOpen) {
+      if (hit(gb.mute)) { this.toggleMute(); return true; }
+      if (hit(gb.muteMusic)) { this.toggleMusicMute(); return true; }
+      if (hit(gb.muteSfx)) { this.toggleSfxMute(); return true; }
+      if (hit(gb.muteMenu)) return true;
+      s.audioMenuOpen = false;
+      if (gb.hail && hit(gb.hail) && this.toggleHail) { this.toggleHail(); return true; }
+      return true;
+    }
     if (hit(gb.map)) { input.mapToggle = true; return true; }
     if (hit(gb.mute)) { this.toggleMute(); return true; }
     if (gb.hail && hit(gb.hail) && this.toggleHail) { this.toggleHail(); return true; }
@@ -18438,14 +18618,18 @@ Object.assign(GAME, {
       g.fillStyle = "rgba(255,138,60,0.18)";
       g.beginPath(); g.roundRect(gb.scan.x, gb.scan.y, gb.scan.w, gb.scan.h, 8); g.fill();
     }
-    // Global audio mute — sits under SEC badge (not overlapping SEC text)
+    // Speaker — sits under SEC badge (not overlapping SEC text). Popup is left of mute.
     const mu = gb.mute;
-    g.fillStyle = "rgba(20,29,43,0.9)"; g.strokeStyle = "#333f50"; g.lineWidth = 1;
+    const bothOff = !!(s.sfxMuted && s.musicMuted);
+    const mixed = !bothOff && !!(s.sfxMuted || s.musicMuted);
+    g.fillStyle = "rgba(20,29,43,0.9)";
+    g.strokeStyle = s.audioMenuOpen ? "#57e6ff" : "#333f50";
+    g.lineWidth = s.audioMenuOpen ? 1.6 : 1;
     g.beginPath(); g.roundRect(mu.x, mu.y, mu.w, mu.h, 6); g.fill(); g.stroke();
     g.font = `${Math.max(11, mu.h * 0.55) | 0}px monospace`; g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillStyle = s.audioMuted ? "#7f8ea6" : "#8fd0ff";
-    g.fillText(s.audioMuted ? "🔇" : "🔊", mu.x + mu.w / 2, mu.y + mu.h / 2 + 1);
+    g.fillStyle = bothOff ? "#7f8ea6" : mixed ? "#c8a96e" : "#8fd0ff";
+    g.fillText(bothOff ? "🔇" : "🔊", mu.x + mu.w / 2, mu.y + mu.h / 2 + 1);
     const hu = gb.hail;
     if (hu) {
       g.fillStyle = "rgba(20,29,43,0.9)";
@@ -18455,6 +18639,24 @@ Object.assign(GAME, {
       g.textBaseline = "middle";
       g.fillStyle = s.hailMode ? "#57e6ff" : "#ff9a3c";
       g.fillText(s.hailMode ? "HAIL" : "ATK", hu.x + hu.w / 2, hu.y + hu.h / 2 + 1);
+    }
+    if (s.audioMenuOpen && gb.muteMenu) {
+      const pan = gb.muteMenu;
+      g.fillStyle = "rgba(12,18,28,0.96)"; g.strokeStyle = "#57e6ff"; g.lineWidth = 1;
+      g.beginPath(); g.roundRect(pan.x, pan.y, pan.w, pan.h, 6); g.fill(); g.stroke();
+      const row = (r, label, muted) => {
+        g.fillStyle = muted ? "rgba(40,48,60,0.9)" : "rgba(20,29,43,0.9)";
+        g.strokeStyle = muted ? "#333f50" : "#8fd0ff"; g.lineWidth = 1;
+        g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, 5); g.fill(); g.stroke();
+        g.font = `bold ${Math.max(8, r.h * 0.42) | 0}px monospace`;
+        g.textBaseline = "middle";
+        g.textAlign = "left"; g.fillStyle = muted ? "#7f8ea6" : "#e8edf4";
+        g.fillText(label, r.x + 6, r.y + r.h / 2 + 0.5);
+        g.textAlign = "right"; g.fillStyle = muted ? "#7f8ea6" : "#8fd0ff";
+        g.fillText(muted ? "OFF" : "ON", r.x + r.w - 6, r.y + r.h / 2 + 0.5);
+      };
+      row(gb.muteMusic, "MUSIC", !!s.musicMuted);
+      row(gb.muteSfx, "SFX", !!s.sfxMuted);
     }
     g.textAlign = "left"; g.textBaseline = "alphabetic";
     // Station actions — DOCK / FUEL / WARP share stationUI (same range as warp).
@@ -25021,9 +25223,14 @@ Object.assign(GAME, {
     g.setLineDash([]);
     if (locked) g.globalAlpha = 0.45;
     // every line ships a side-angle showroom render (pipeline.py playerlines
-    // `beauty`); the top-down flight sprite is the fallback if one is missing
-    if (!ART.draw(g, "ship_" + key + "_beauty", cx, cy, W * 0.86, 0))
-      if (!ART.draw(g, "ship_" + key, cx, cy, W * 0.62, 0))
+    // `beauty`); the top-down flight sprite is the fallback if one is missing.
+    // Beauty/_hero are not boot-loaded — kick decode and redraw once onload
+    // so the canvas does not stick on the procedural fallback.
+    const beautyKey = "ship_" + key + "_beauty", flightKey = "ship_" + key;
+    this._spWaitArt(beautyKey);
+    this._spWaitArt(flightKey);
+    if (!ART.draw(g, beautyKey, cx, cy, W * 0.86, 0))
+      if (!ART.draw(g, flightKey, cx, cy, W * 0.62, 0))
         SPRITES.draw(g, "ship", cx, cy, 3.0, -Math.PI / 2);
     g.globalAlpha = 1;
     if (locked) {
@@ -25031,6 +25238,23 @@ Object.assign(GAME, {
       g.fillStyle = "rgba(255,138,138,0.85)";
       g.fillText("⚠ LOCKED", cx, H - 14);
     }
+  },
+  // One-shot: beauty (and flight fallback) decode after first ensure. Guard
+  // so paging / credit ticks cannot stack listeners on the same Image.
+  _spWaitArt(artKey) {
+    if (HEADLESS || typeof ART === "undefined" || !ART.ensure) return;
+    const im = ART.ensure(artKey);
+    if (!im || im.complete) return;
+    const waiting = this._spArtWait || (this._spArtWait = new Set());
+    if (waiting.has(artKey)) return;
+    waiting.add(artKey);
+    im.addEventListener("load", () => {
+      waiting.delete(artKey);
+      if (HEADLESS) return;
+      const sp = this._sp;
+      if (!sp || !sp.panel) return;
+      this.renderShipsPanel();
+    }, { once: true });
   },
   renderShipsPanel() {
     const sp = this._shipsDOM(); if (!sp) return;
@@ -37178,6 +37402,12 @@ Object.assign(GAME, {
     const h = pilot.hp;
     h._sinceHit = (h._sinceHit || 0) + dt;
     pilot.invuln = Math.max(0, (pilot.invuln || 0) - dt);
+    pilot.fireAnimT = Math.max(0, (pilot.fireAnimT || 0) - dt);
+    pilot.shieldFlash = Math.max(0, (pilot.shieldFlash || 0) - dt);
+    if (pilot._lastDamage && pilot._lastDamage.shieldHit) {
+      pilot.shieldFlash = Math.max(pilot.shieldFlash || 0, 0.35);
+      pilot._lastDamage.shieldHit = false;
+    }
     if (h._sinceHit >= (h.shieldDelay || 3) && h.shield < h.shieldMax)
       h.shield = Math.min(h.shieldMax, h.shield + (h.shieldRegen || 0) * dt);
     if (h.armorRepair > 0 && h.armor < h.armorMax)
@@ -37217,6 +37447,11 @@ Object.assign(GAME, {
             : (w.weapon.fireRate_ms || 800);
           pilot.weaponCds[si] = baseCd * fireCdMul;
           pilot.weaponCd = Math.min(...pilot.weaponCds.filter(c => c > 0).concat([baseCd]));
+          const ftype = (w.weapon && w.weapon.type) || "laser";
+          if (ftype === "laser" || ftype === "cannon" || ftype === "missile") {
+            pilot.fireAnimType = ftype;
+            pilot.fireAnimT = ftype === "cannon" ? 0.4 : ftype === "missile" ? 0.34 : 0.3;
+          }
           if (res.hit && tgt.hp) tgt.hp._sinceHit = 0;
           if (res.dead || (tgt.hp && tgt.hp.hull <= 0)) {
             if (opts.onKill) opts.onKill(tgt);
@@ -37466,10 +37701,17 @@ Object.assign(GAME, {
     }[hullKey] || 5.4;
     const shipW = (CONFIG.shipR || 16) * hullW * z;
     const heading = p2.heading != null ? p2.heading : 0;
-    // Engine burn frame when moving
+    // Same frame priority as P1 (rendering.js): fire → shield hit → boost →
+    // thrust → damage-while-drifting. Missing ART falls back to idle.
     const sp = Math.hypot(p2.vx || 0, p2.vy || 0);
+    const thrusting = sp > 40;
+    const hullFrac = (p2.hp && p2.hp.hullMax > 0) ? p2.hp.hull / p2.hp.hullMax : 1;
     let frame = "";
-    if (sp > 40) frame = ((s.t * 9 | 0) % 2) ? "_thrust_b" : "_thrust";
+    if ((p2.fireAnimT || 0) > 0 && p2.fireAnimType) frame = "_fire_" + p2.fireAnimType;
+    else if ((p2.shieldFlash || 0) > 0.25) frame = "_shield_hit";
+    else if (p2.buffs && p2.buffs.burn && p2.buffs.burn.t > 0) frame = "_thrust_boost";
+    else if (thrusting) frame = ((s.t * 9 | 0) % 2) ? "_thrust_b" : "_thrust";
+    else if (hullFrac < 0.35) frame = "_damage";
     if (frame && typeof ART !== "undefined" && ART.get && !ART.get("ship_" + hullKey + frame)) frame = "";
 
     g.save();
@@ -39135,7 +39377,9 @@ Object.assign(GAME, {
       consumedZone: [...(s.consumedZone || [])],
       homeStationId: s.homeStationId, refineBonus: s.refineBonus,
       tradeNetworkComplete: s.tradeNetworkComplete, won: s.won,
-      audioMuted: !!s.audioMuted,   // HUD speaker toggle (game/audio.js)
+      musicMuted: !!s.musicMuted,   // BGM beds (game/audio.js)
+      sfxMuted: !!s.sfxMuted,       // one-shots + tractor + config.js sfx()
+      audioMuted: !!(s.sfxMuted && s.musicMuted),   // older readers: both off
       radioOn: s.radioOn !== false,
       radioChannel: s.radioChannel | 0,
       tutorialDone: !!s.tutorialDone,   // first-run coach marks dismissed (game/tutorial.js)
@@ -39375,7 +39619,15 @@ Object.assign(GAME, {
     if (typeof data.refineBonus === "number") s.refineBonus = data.refineBonus;
     s.tradeNetworkComplete = !!data.tradeNetworkComplete;
     s.won = !!data.won;
-    s.audioMuted = !!data.audioMuted;   // pre-audio saves default to sound on
+    // Split mute flags. Legacy `audioMuted: true` with no new keys mutes both.
+    if (data.musicMuted != null || data.sfxMuted != null) {
+      s.musicMuted = !!data.musicMuted;
+      s.sfxMuted = !!data.sfxMuted;
+    } else {
+      s.musicMuted = s.sfxMuted = !!data.audioMuted;   // pre-split / pre-audio → sound on
+    }
+    s.audioMuted = !!(s.sfxMuted && s.musicMuted);
+    s.audioMenuOpen = false;
     s.radioOn = data.radioOn !== false;
     s.radioChannel = (typeof data.radioChannel === "number") ? data.radioChannel | 0 : 0;
     if (this.initRadio) this.initRadio(s);
@@ -39601,6 +39853,7 @@ Object.assign(GAME, {
 // Title screen — the boot landing (no more autoload). DOM pages inside
 // #titlePanel over the opening_scene hero art: HOME (NEW GAME / LOAD GAME /
 // BATTLE), FACTIONS, PORTRAITS, SLOTS, and BATTLE PICK (sandbox vs career).
+// #titleLegal (build.py) opens hosted Privacy/Terms/EULA/Support in Safari.
 // The world sim idles while s.titleOpen is up (update() early-outs, saveGame
 // refuses). All DOM access is HEADLESS-guarded; the state helpers
 // (_spawnAtStation, factionHomeStation) are pure and selfTest-covered.
@@ -39933,6 +40186,19 @@ Object.assign(GAME, {
       }
       else { this.renderTitleHome(); this._titlePage("home"); }
     });
+    // Legal footer: hosted GitHub Pages URLs. On native iOS, open Safari
+    // (WKWebView is app-bound; do not iframe these pages in the canvas).
+    const legal = document.getElementById("titleLegal");
+    if (legal) legal.addEventListener("click", (ev) => {
+      const a = ev.target && ev.target.closest && ev.target.closest("a[href]");
+      if (!a || !/^https?:/i.test(a.href)) return;
+      const cap = window.Capacitor;
+      const native = !!(cap && ((typeof cap.isNativePlatform === "function" && cap.isNativePlatform())
+        || (typeof cap.getPlatform === "function" && cap.getPlatform() === "ios")));
+      if (!native) return;
+      ev.preventDefault();
+      try { window.open(a.href, "_blank", "noopener,noreferrer"); } catch (e) {}
+    });
   },
 });
 /*=== HARNESS:VISUAL_NOVEL ===================================================*/
@@ -40049,9 +40315,9 @@ const VN_ASSETS = {
   act_krag_annex:           { src: "sprites/intro/act_krag_annex.png" },
   act_krag_tether:          { src: "sprites/intro/act_krag_tether.png" },
   // ---- acts 2-3 --------------------------------------------------------
-  explosion_debris_field:   { src: "storyline/assets/generated/explosion_debris_field_01.png" },
-  explosion_cockpit_impact: { src: "storyline/assets/generated/explosion_cockpit_impact_01.png" },
-  explosion_silent_wreck:   { src: "storyline/assets/generated/explosion_silent_wreck_01.png" },
+  explosion_debris_field:   { src: "sprites/intro/explosion_debris_field.png" },
+  explosion_cockpit_impact: { src: "sprites/intro/explosion_cockpit_impact.png" },
+  explosion_silent_wreck:   { src: "sprites/intro/explosion_silent_wreck.png" },
   bg_wreckers_anchorage:    { fallback: "bg_krag_dock" },
   space_splash:             { fallback: "bg_space_contested" },
   // act 2/3 interiors — Krag now has dedicated plates
@@ -40088,23 +40354,20 @@ const VN_ASSETS = {
   // ---- companions ------------------------------------------------------
   // One per faction, three expressions each. Generated natively at 3:4
   // chest-up, so unlike the legacy paintings above they need no pos/zoom
-  // crop. Srcs point at generated/ candidate _01 for the same reason the
-  // explosion plates do — the manual pick/copy-to-sprites pass is pending.
-  // grave falls back to neutral rather than shipping a wrong-mood card if a
-  // candidate gets rejected.
-  krag_reva_neutral: { src: "storyline/assets/generated/krag_reva_neutral_01.png", edge: "#e0a878" },
-  krag_reva_warm:    { src: "storyline/assets/generated/krag_reva_warm_01.png",    edge: "#e0a878" },
-  krag_reva_grave:   { src: "storyline/assets/generated/krag_reva_grave_02.png",   edge: "#e0a878" },
-  vex_cade_neutral:  { src: "storyline/assets/generated/vex_cade_neutral_01.png",  edge: "#ffa08f" },
-  vex_cade_warm:     { src: "storyline/assets/generated/vex_cade_warm_01.png",     edge: "#ffa08f" },
-  vex_cade_grave:    { src: "storyline/assets/generated/vex_cade_grave_01.png",    edge: "#ffa08f" },
-  nox_lira_neutral:  { src: "storyline/assets/generated/nox_lira_neutral_01.png",  edge: "#c9a8ff" },
-  nox_lira_warm:     { src: "storyline/assets/generated/nox_lira_warm_01.png",     edge: "#c9a8ff" },
-  nox_lira_grave:    { src: "storyline/assets/generated/nox_lira_grave_02.png",    edge: "#c9a8ff" },
+  // crop. Picked candidates live in sprites/intro/ (mobile packs sprites/ only).
+  krag_reva_neutral: { src: "sprites/intro/krag_reva_neutral.png", edge: "#e0a878" },
+  krag_reva_warm:    { src: "sprites/intro/krag_reva_warm.png",    edge: "#e0a878" },
+  krag_reva_grave:   { src: "sprites/intro/krag_reva_grave.png",   edge: "#e0a878" },
+  vex_cade_neutral:  { src: "sprites/intro/vex_cade_neutral.png",  edge: "#ffa08f" },
+  vex_cade_warm:     { src: "sprites/intro/vex_cade_warm.png",     edge: "#ffa08f" },
+  vex_cade_grave:    { src: "sprites/intro/vex_cade_grave.png",    edge: "#ffa08f" },
+  nox_lira_neutral:  { src: "sprites/intro/nox_lira_neutral.png",  edge: "#c9a8ff" },
+  nox_lira_warm:     { src: "sprites/intro/nox_lira_warm.png",     edge: "#c9a8ff" },
+  nox_lira_grave:    { src: "sprites/intro/nox_lira_grave.png",    edge: "#c9a8ff" },
   // acts 2-3 expressions. player_hauler_battered is the generated "pilot who
   // just took a hit" plate — the only explosion asset used as a portrait card,
   // so it carries the player edge colour.
-  player_hauler_battered:{ src: "storyline/assets/generated/explosion_debris_portrait_01.png", pos: "center 12%", zoom: "auto 150%", edge: "#57d1c9" },
+  player_hauler_battered:{ src: "sprites/intro/player_hauler_battered.png", pos: "center 12%", zoom: "auto 150%", edge: "#57d1c9" },
   krag_voss_grim:      { fallback: "krag_voss_neutral" },
   vex_kael_shaken:     { fallback: "vex_kael_neutral" },
   vex_dren_tired:      { fallback: "vex_dren_neutral" },
@@ -52577,21 +52840,32 @@ const PLANET = (() => {
     g.restore();
   }
 
-  // Active player hull on the apron. Prefer the top-down flight sprite so the
-  // ship on the pad is the same craft you fly; iso lander is the fallback.
+  // Active player hull on the apron. Use the top-down flight sprite laid
+  // HORIZONTAL (nose-right, no -90° rocket stand). Iso lander is the fallback.
   function drawPlayerShip(g, sx, sy, z, s, showName) {
     const hullKey = (s && s.ships && s.activeShipId != null)
       ? ((s.ships.find(sh => sh.id === s.activeShipId) || {}).hullKey || 'vulture')
       : 'vulture';
     const footY = spriteFootY(sy, z);
-    const im = (SURFACE_ART && typeof ART !== 'undefined' && ART.get)
-      ? (ART.get('ship_' + hullKey) || ART.get('ship_vulture'))
-      : null;
+    let im = null;
+    if (SURFACE_ART && typeof ART !== 'undefined' && ART.get) {
+      if (ART.ensure) ART.ensure('ship_' + hullKey);
+      im = ART.get('ship_' + hullKey) || ART.get('ship_vulture');
+    }
     if (im && im.naturalWidth) {
-      const h = 70 * z;
-      const w = h * (im.naturalWidth / Math.max(1, im.naturalHeight));
+      // Same relative hull scales as open-space flight (rendering.js hullW) so
+      // a carrier on the apron feels large-and-in-charge vs the starter tug.
+      const hullScale = ({
+        vulture: 1.00, atlas: 1.20, aegis: 1.36,
+        krag_ironclad: 1.32, krag_warbarge: 1.52, krag_dreadnought: 1.76,
+        vex_lance: 1.36, vex_saber: 1.56, vex_executor: 1.80,
+        nox_veil: 1.56, nox_umbra: 1.80, nox_eclipse: 2.08
+      })[hullKey] || 1.08;
+      // Size from WIDTH so the nose-right flight art stays horizontal on the pad.
+      const w = Math.min(200, 92 * hullScale) * z;
+      const h = w * (im.naturalHeight / Math.max(1, im.naturalWidth));
       g.save(); g.globalAlpha = 0.28; g.fillStyle = '#101018';
-      g.beginPath(); g.ellipse(sx, footY, w * 0.38, ISO_HH * z * 0.85, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(sx, footY, w * 0.40, ISO_HH * z * (0.75 + 0.25 * hullScale), 0, 0, Math.PI * 2); g.fill();
       g.restore();
       g.imageSmoothingEnabled = true;
       g.drawImage(im, sx - w / 2, footY - h, w, h);
@@ -52613,7 +52887,7 @@ const PLANET = (() => {
       g.save();
       g.globalAlpha = 0.22 + 0.12 * Math.sin(_frame * 1.6);
       g.fillStyle = '#FF9A3C';
-      g.beginPath(); g.ellipse(sx, footY + 2 * z, ISO_HW * z * 0.28, ISO_HH * z * 0.22, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(sx, footY + 2 * z, ISO_HW * z * (0.22 + 0.12 * hullScale), ISO_HH * z * (0.18 + 0.08 * hullScale), 0, 0, Math.PI * 2); g.fill();
       g.restore();
       return;
     }
@@ -56099,6 +56373,7 @@ const OVERWORLD = (() => {
   const HOUR = 20;              // real seconds per game hour
   const DAY_START = 6, DAY_END = 24;
   const WALK = 150, NPC_WALK = 55;
+  const WORK_GAP = 0.45;   // seconds between swings while the press is HELD on a node/site (a tap is one hit)
   // Explorer walk cycles — only frames whose alpha is clean (some generated
   // frames carry a ghosted double or are fully faded; see sprites/mira/*.bak).
   // Hero frames (pipeline.py `hero`): hero_<s|n|e>_<0 idle, 1-8 walk cycle>.
@@ -56530,7 +56805,8 @@ const OVERWORLD = (() => {
       homesteads.push(Object.assign({ id: 'homestead' + (n + 1), kind: 'homestead', cx, cy, r, open: '', gate: n }, HOMES[n]));
       for (let y = r[1]; y <= r[3]; y++) for (let x = r[0]; x <= r[2]; x++) {
         if (y <= r[1] + 1 && Math.abs(x - cx) <= 1) continue;   // farmhouse footprint stays clear
-        if (rnd() < 0.32) { const rr = rnd(); if (rr < 0.5) tree(x, y, NODE(pick(D.trees))); else if (rr < 0.8) prop(NODE(pick(D.rocks)), x, y, 46, 'Rock', 'node', { node: 'rock', solid: true }); else prop(BERRY(x, y), x, y, 44, 'Berry Bush', 'node', { node: 'berry', solid: true }); }
+        if (rnd() < 0.32) { const rr = rnd(); if (y === r[3] && x <= r[0] + 2) continue;   // deed sign tile + neighbours stay clear so the sign can be tapped
+          if (rr < 0.5) tree(x, y, NODE(pick(D.trees))); else if (rr < 0.8) prop(NODE(pick(D.rocks)), x, y, 46, 'Rock', 'node', { node: 'rock', solid: true }); else prop(BERRY(x, y), x, y, 44, 'Berry Bush', 'node', { node: 'berry', solid: true }); }
       }
       n++;
     }
@@ -56892,11 +57168,11 @@ const OVERWORLD = (() => {
       if (rooms.some(o => !(r.x1 + 1 < o.x0 || r.x0 - 1 > o.x1 || r.y1 + 1 < o.y0 || r.y0 - 1 > o.y1))) continue;
       carve(x0, y0, r.x1, r.y1); rooms.push(r); i++;
     }
-    const plugs = [];
+    const plugs = [], corr = new Set();
     for (let i = 1; i < rooms.length; i++) {
       let best = 0, bd = 1e9; for (let j = 0; j < i; j++) { const d = Math.abs(rooms[j].cx - rooms[i].cx) + Math.abs(rooms[j].cy - rooms[i].cy); if (d < bd) { bd = d; best = j; } }
       const a = rooms[i], b = rooms[best], tiles = []; let x = a.cx, y = a.cy; const hf = rnd() < 0.5;
-      const step = () => { if (ground[idx(x, y)] === G.WALL) { ground[idx(x, y)] = G.PATH; tiles.push([x, y]); } };
+      const step = () => { if (ground[idx(x, y)] === G.WALL) { ground[idx(x, y)] = G.PATH; tiles.push([x, y]); corr.add(idx(x, y)); } };
       if (hf) { while (x !== b.cx) { x += Math.sign(b.cx - x); step(); } while (y !== b.cy) { y += Math.sign(b.cy - y); step(); } }
       else { while (y !== b.cy) { y += Math.sign(b.cy - y); step(); } while (x !== b.cx) { x += Math.sign(b.cx - x); step(); } }
       if (tiles.length > 4 && rnd() < 0.65) plugs.push(tiles[tiles.length >> 1]);
@@ -56908,12 +57184,18 @@ const OVERWORLD = (() => {
     add(player);
     add(spot(ex, ey + 1, { id: 'exit', kind: 'door', exit: true, key: DNG(ent.art), h: 100, name: 'Way out' }));
     const taken = new Set([idx(ex, ey), idx(ex, ey - 1)]);
+    // Corridor mouths: room tiles touching a corridor tile. Nothing solid that can't be
+    // mined may sit on one — a lantern on the top-centre tile used to wall off every
+    // room whose corridor came in from above (the entrance room included).
+    for (const r of rooms) for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => corr.has(idx(x + dx, y + dy)))) taken.add(idx(x, y));
+    const free = (cands) => cands.find(([x, y]) => !taken.has(idx(x, y))) || null;
+    const place = (cands, mk) => { const c = free(cands); if (c) { add(spot(c[0], c[1], mk(c))); taken.add(idx(c[0], c[1])); } };
     const dist = r => Math.abs(r.cx - ex) + Math.abs(r.cy - ey);
     const far = rooms.slice(1).sort((a, b) => dist(b) - dist(a));
-    for (const r of rooms) add(spot(r.cx, r.y0, { id: 'lt_' + r.cx + '_' + r.cy, kind: 'deco', key: DNG('lantern'), h: 46, light: true, solid: true })), taken.add(idx(r.cx, r.y0));
-    far.slice(0, def.chests).forEach((r, n) => { const id = 'x_' + key + '_' + ent.id + '_' + n, opened = !!sv.flags[id]; add(spot(r.x1, r.y1, { id, kind: 'chest', key: DNG(opened ? 'chest_open' : 'chest'), h: 44, name: 'Chest', opened, solid: true })); taken.add(idx(r.x1, r.y1)); });
-    if (def.shrine && far.length > 1) { const r = far[Math.min(1, far.length - 1)]; add(spot(r.x0, r.y0 + 1, { id: 'sh_' + ent.id, kind: 'shrine', key: DNG('shrine'), h: 62, name: 'Records', solid: true, light: true })); taken.add(idx(r.x0, r.y0 + 1)); }
-    if (ent.ikind === 'wreck' && (sv.quests['q_core_' + key] | 0) === 1 && !sv.flags['core_' + key] && far.length) { const r = far[0]; add(spot(r.cx, r.cy, { id: 'core_' + key, kind: 'pickup', key: DNG('core'), h: 44, name: 'Power Core', good: 'power_core', solid: true, light: true })); taken.add(idx(r.cx, r.cy)); }
+    for (const r of rooms) place([[r.x0, r.y0], [r.x1, r.y0], [r.cx, r.y0], [r.x0, r.y1]], () => ({ id: 'lt_' + r.cx + '_' + r.cy, kind: 'deco', key: DNG('lantern'), h: 46, light: true, solid: true }));
+    far.slice(0, def.chests).forEach((r, n) => { const id = 'x_' + key + '_' + ent.id + '_' + n, opened = !!sv.flags[id]; place([[r.x1, r.y1], [r.x0, r.y1], [r.x1, r.y0]], () => ({ id, kind: 'chest', key: DNG(opened ? 'chest_open' : 'chest'), h: 44, name: 'Chest', opened, solid: true })); });
+    if (def.shrine && far.length > 1) { const r = far[Math.min(1, far.length - 1)]; place([[r.x0, r.y0 + 1], [r.x1, r.y0 + 1], [r.x0, r.y0]], () => ({ id: 'sh_' + ent.id, kind: 'shrine', key: DNG('shrine'), h: 62, name: 'Records', solid: true, light: true })); }
+    if (ent.ikind === 'wreck' && (sv.quests['q_core_' + key] | 0) === 1 && !sv.flags['core_' + key] && far.length) { const r = far[0]; place([[r.cx, r.cy], [r.cx + 1, r.cy], [r.cx, r.cy + 1]], () => ({ id: 'core_' + key, kind: 'pickup', key: DNG('core'), h: 44, name: 'Power Core', good: 'power_core', solid: true, light: true })); }
     for (const [x, y] of plugs) if (!taken.has(idx(x, y))) { add(spot(x, y, { id: 'i_' + ent.id + '_' + x + '_' + y, kind: 'node', node: def.plug, key: def.plug === 'crystal' ? DNG('crystal') : NODE(pick(D.rocks)), h: 44, name: def.plug === 'rubble' ? 'Rubble' : 'Ore', solid: true })); taken.add(idx(x, y)); }
     for (const r of rooms.slice(1)) for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
       if (taken.has(idx(x, y)) || (Math.abs(x - r.cx) <= 1 && Math.abs(y - r.cy) <= 1)) continue;
@@ -56944,6 +57226,11 @@ const OVERWORLD = (() => {
   const MAYOR_FEE = 600, MAYOR_FRIENDS = 5;
   function mayorEligible(world) { const sv = world.sv; const friends = world.def.folk.filter(f => friendLvl(sv, f.id) >= 1).length; const chain = questChain(world.def); return { rank: standing(world) >= RANKS.length - 1, quests: chain.every(q => (sv.quests[q] | 0) === 2), friends, ok: false }; }
   // quest ids in chain order (root first)
+  // the one job in progress (state 1) with its giver and the giver's entity
+  function activeQuest(world) {
+    const sv = world.sv, f = world.def.folk.find(f => f.quest && (sv.quests[f.quest] | 0) === 1);
+    return f ? { f, q: world.def.quests[f.quest], npc: (world.npcs || []).find(n => n.id === f.id) || null } : null;
+  }
   function questChain(D) { const ids = Object.keys(D.quests), out = []; let cur = ids.find(id => !D.quests[id].after); while (cur && out.length < ids.length) { out.push(cur); cur = ids.find(id => D.quests[id].after === out[out.length - 1]); } return out; }
   function openHomesteadDialog(world, s, h) {
     const sv = world.sv, state = sv.plots[h.id] | 0, name = h.name + (state >= 2 ? '' : ' (derelict)');
@@ -57035,8 +57322,8 @@ const OVERWORLD = (() => {
       hitFx[e.id] = 0.3; cam.shake = e.node === 'berry' ? 1 : 3;
       sfx(MINEY[e.node] ? 'ow_mine' : e.node === 'berry' ? 'ow_pick' : 'ow_chop');
       burst(e.x, e.y - 10, e.node === 'crystal' ? '#9fe8ff' : MINEY[e.node] ? '#c8c8d0' : e.node === 'berry' ? '#7a4cff' : '#a86a3a', 6);
-      if (left > 0) { sv.hits[e.id] = left; return; }
-      delete sv.hits[e.id];
+      if (left > 0) { sv.hits[e.id] = left; p.work = { a, t: WORK_GAP }; return; }
+      delete sv.hits[e.id]; p.work = null;
       const n = nd.n[0] + Math.floor(Math.random() * (nd.n[1] - nd.n[0] + 1));
       inv(sv, nd.yield, n); sv.stats[e.node] = (sv.stats[e.node] | 0) + 1; floatText(e.x, e.y - 20, '+' + n + ' ' + GOODS[nd.yield].name, '#ffd24a');
       burst(e.x, e.y - 30, '#ffffff', 10); sfx('ow_fall');
@@ -57047,8 +57334,8 @@ const OVERWORLD = (() => {
       sv.hits = sv.hits || {};
       const left = (sv.hits[e.id] == null ? def.hits : sv.hits[e.id]) - 1;
       hitFx[e.id] = 0.3; cam.shake = 3; sfx('ow_mine'); burst(e.x, e.y - 20, '#c8b48a', 7);
-      if (left > 0) { sv.hits[e.id] = left; return; }
-      delete sv.hits[e.id];
+      if (left > 0) { sv.hits[e.id] = left; p.work = { a, t: WORK_GAP }; return; }
+      delete sv.hits[e.id]; p.work = null;
       const got = rollLoot(world, s, def);
       sv.stats.salvage = (sv.stats.salvage | 0) + 1;
       floatText(e.x, e.y - 30, 'Salvaged!', '#ffd24a'); burst(e.x, e.y - 30, '#ffffff', 12); sfx('ow_harvest');
@@ -57120,7 +57407,7 @@ const OVERWORLD = (() => {
   }
 
   // ── dialog ───────────────────────────────────────────────────────────────
-  function openDialog(world, d) { d.shown = 0; world.dlg = d; world.player.path = null; world.player.act = null; sfx('ow_talk'); }
+  function openDialog(world, d) { d.shown = 0; world.dlg = d; world.player.path = null; world.player.act = null; world.player.work = null; sfx('ow_talk'); }
   function openTalk(world, s, npc) {
     const def = npc.def, sv = world.sv, q = def.quest && world.def.quests[def.quest], st = def.quest ? (sv.quests[def.quest] | 0) : 2;
     npc.talkT = 3; npc.path = null;
@@ -57559,12 +57846,31 @@ const OVERWORLD = (() => {
     g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(e.x, e.y - 8, e.w * 0.45, e.w * 0.16, 0, 0, Math.PI * 2); g.fill();
     g.strokeStyle = 'rgba(255,220,120,0.5)'; g.lineWidth = 3; g.beginPath(); g.ellipse(e.x, e.y - 8, e.w * 0.55, e.w * 0.2, 0, 0, Math.PI * 2); g.stroke();
     const hk = (typeof GAME !== 'undefined' && GAME.activeShip && GAME.activeShip() && GAME.activeShip().hullKey) || 'vulture';
+    // Flight sprites are nose-right top-down. Kick decode (non-starter hulls are
+    // not in the boot set) and draw them HORIZONTAL on the apron — the old
+    // -90° rotate stood the ship on its tail like a rocket.
+    if (typeof ART !== 'undefined' && ART.ensure) ART.ensure('ship_' + hk);
     const key = art('ship_' + hk) ? 'ship_' + hk : 'ship_vulture';
     const im = art(key);
-    if (im) { const wpx = e.w, hpx = wpx * im.naturalHeight / im.naturalWidth; g.save(); g.translate(e.x, e.y - 24); g.rotate(-Math.PI / 2); g.drawImage(im, -wpx / 2, -hpx / 2, wpx, hpx); g.restore(); }
-    else { g.fillStyle = '#c8ccd6'; g.beginPath(); g.roundRect(e.x - 40, e.y - 90, 80, 80, 20); g.fill(); }
-    // blinking beacon
-    if (Math.sin(w.dayT * 6) > 0.6) { g.fillStyle = '#ff5050'; g.beginPath(); g.arc(e.x, e.y - 84, 3, 0, Math.PI * 2); g.fill(); }
+    if (im) {
+      const hullScale = ({
+        vulture: 1.00, atlas: 1.20, aegis: 1.36,
+        krag_ironclad: 1.32, krag_warbarge: 1.52, krag_dreadnought: 1.76,
+        vex_lance: 1.36, vex_saber: 1.56, vex_executor: 1.80,
+        nox_veil: 1.56, nox_umbra: 1.80, nox_eclipse: 2.08
+      })[hk] || 1.08;
+      const wpx = Math.min(e.w * 2.35, e.w * hullScale * 1.55);
+      const hpx = wpx * im.naturalHeight / Math.max(1, im.naturalWidth);
+      const footY = e.y - 10;
+      g.drawImage(im, e.x - wpx / 2, footY - hpx, wpx, hpx);
+    } else {
+      g.fillStyle = '#c8ccd6'; g.beginPath(); g.roundRect(e.x - 40, e.y - 50, 80, 40, 12); g.fill();
+    }
+    // blinking beacon above the parked craft
+    if (Math.sin(w.dayT * 6) > 0.6) {
+      g.fillStyle = '#ff5050';
+      g.beginPath(); g.arc(e.x, e.y - (im ? 10 + (e.w * 0.55) : 84), 3, 0, Math.PI * 2); g.fill();
+    }
   }
   function drawPlayer(g, p) {
     const cyc = PFRAMES[p.dir]; const key = p.walking ? cyc.walk[Math.floor(p.anim * WALK_FPS) % cyc.walk.length] : cyc.idle;
@@ -57598,20 +57904,107 @@ const OVERWORLD = (() => {
     for (const e of w.E) if (e.light && !isGone(w, e)) hole(sx(e.x), sy(e.y - 20), (e.kind === 'pickup' ? 150 : 110) * z);
     g.drawImage(_dark, 0, 0);
   }
+  // ── minimap ───────────────────────────────────────────────────────────────
+  // 1 px per tile terrain cache (rebuilt every couple of seconds so tilled soil shows),
+  // a 48-tile window at 2 px/tile under the credits pill, and a tap-to-expand full map
+  // that pauses the clock and walks you to wherever you tap. Interiors only show tiles
+  // the player has been near (w.mmSeen), so the dark stays dark until you explore it.
+  const MM = { x: () => CONFIG.W - 108, y: 46, s: 96, sc: 2 };
+  let mm = null;
+  function mmTerrain() {
+    if (typeof document === 'undefined') return null;
+    if (mm && mm.world === w && w.dayT - mm.t < (w.interior ? 0.4 : 2)) return mm.cv;
+    const cv = mm && mm.world === w ? mm.cv : document.createElement('canvas'); cv.width = MW; cv.height = MH;
+    const c = cv.getContext('2d'), img = c.createImageData(MW, MH), d = img.data;
+    const liq = { water: [79, 143, 214], lava: [224, 96, 42], coolant: [95, 208, 200] }[w.def.liquid] || [79, 143, 214];
+    const cols = GCOL.map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+    for (let i = 0; i < MW * MH; i++) {
+      const gt = w.ground[i], col = gt === G.WATER ? liq : gt === G.WALL ? [40, 36, 48] : gt === G.PATH && w.interior ? [150, 140, 120] : cols[gt];
+      d[i * 4] = col[0]; d[i * 4 + 1] = col[1]; d[i * 4 + 2] = col[2]; d[i * 4 + 3] = !w.interior || (w.mmSeen && w.mmSeen[i]) ? 255 : 0;
+    }
+    c.putImageData(img, 0, 0); mm = { world: w, cv, t: w.dayT };
+    return cv;
+  }
+  function mmSee(world, ptx, pty) {   // interiors: reveal a disc of tiles around the player
+    if (!world.mmSeen) world.mmSeen = new Uint8Array(MW * MH);
+    if (world.mmTile === ptx + pty * MW) return; world.mmTile = ptx + pty * MW;
+    for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) if (x * x + y * y <= 40 && inMap(ptx + x, pty + y)) world.mmSeen[idx(ptx + x, pty + y)] = 1;
+  }
+  // markers shared by both maps: tile (tx,ty) → screen (ox + (tx - x0) * sc, oy + (ty - y0) * sc)
+  function drawMapMarks(g, ox, oy, sc, x0, y0, big) {
+    const P = (tx, ty) => [ox + (tx - x0 + 0.5) * sc, oy + (ty - y0 + 0.5) * sc];
+    const seen = e => !w.interior || (w.mmSeen && w.mmSeen[idx(e.tx, e.ty)]);
+    const dot = (tx, ty, col, r) => { const [x, y] = P(tx, ty); g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
+    const aq = w.interior ? null : activeQuest(w), r1 = Math.min(4, Math.max(1.5, sc * 0.7));   // capped: interior maps scale up ~10×
+    for (const e of w.E) {
+      if (e.tx == null || isGone(w, e) || !seen(e)) continue;
+      if (e.kind === 'bldg') { const fw = e.fw || 2, fh = e.fh || 2; g.fillStyle = e.id === 'farmhouse' ? '#ffd24a' : '#e6d3aa'; g.fillRect(ox + (e.x / T - fw / 2 - x0) * sc, oy + (e.ty - fh + 1 - y0) * sc, fw * sc, fh * sc); }
+      else if (e.kind === 'door') { const [x, y] = P(e.tx, e.ty); g.fillStyle = e.exit ? '#ffffff' : '#cfd8ff'; g.beginPath(); g.moveTo(x, y - r1 * 1.6); g.lineTo(x + r1 * 1.6, y); g.lineTo(x, y + r1 * 1.6); g.lineTo(x - r1 * 1.6, y); g.closePath(); g.fill(); }
+      else if (e.kind === 'site') dot(e.tx, e.ty, e.event ? (Math.sin(w.dayT * 6) > 0 ? '#ff6a5a' : '#ffb0a0') : '#e8c070', r1);
+      else if (e.kind === 'ship') { const [x, y] = P(e.tx, e.ty); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(x, y - r1 * 2); g.lineTo(x + r1 * 1.5, y + r1 * 1.5); g.lineTo(x - r1 * 1.5, y + r1 * 1.5); g.closePath(); g.fill(); }
+      else if (e.kind === 'well') dot(e.tx, e.ty, '#6fb7ff', r1);
+      else if (e.kind === 'chest') dot(e.tx, e.ty, e.opened ? '#8a7a55' : '#ffd24a', r1);
+      else if (e.kind === 'shrine' || e.kind === 'pickup') dot(e.tx, e.ty, '#9fe8ff', r1);
+      else if (e.kind === 'relic' && !w.sv.flags['relic_' + e.id]) dot(e.tx, e.ty, '#9fe8ff', r1 * 0.8);
+      else if (e.light && e.kind === 'deco') dot(e.tx, e.ty, '#ffd98a', r1 * 0.7);
+      else if (e.kind === 'sign' && e.plot) dot(e.tx, e.ty, '#ffd98a', r1 * 0.8);
+    }
+    for (const n of w.npcs || []) { if (n.tx == null && n.x == null) continue; const tx = n.x / T, ty = n.y / T; if (aq && aq.npc === n) { const [x, y] = P(tx - 0.5, ty - 0.5); g.fillStyle = '#ffd24a'; g.font = 'bold ' + Math.round(sc * 5) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', x, y); g.textBaseline = 'alphabetic'; } else dot(tx - 0.5, ty - 0.5, '#ffb3c6', r1 * 0.8); }
+    const p = w.player, [px, py] = P(p.x / T - 0.5, p.y / T - 0.5);
+    g.fillStyle = '#101418'; g.beginPath(); g.arc(px, py, r1 * 1.5 + 1, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(px, py, r1 * 1.5, 0, Math.PI * 2); g.fill();
+    if (big) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1; g.strokeRect(ox + (cam.x / T - CONFIG.W / 2 / T / cam.z - x0) * sc, oy + (cam.y / T - CONFIG.H / 2 / T / cam.z - y0) * sc, CONFIG.W / T / cam.z * sc, CONFIG.H / T / cam.z * sc); }
+  }
+  function drawMiniMap(g, s) {
+    const cv = mmTerrain(); if (!cv) return;
+    const x = MM.x(), y = MM.y, S = MM.s, sc = w.interior ? 3 : MM.sc, p = w.player, x0 = p.x / T - S / sc / 2, y0 = p.y / T - S / sc / 2;
+    ui.rects.push({ x, y, w: S, h: S, id: 'mmap' });
+    g.save(); g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(x, y, S, S, 10); g.fill(); g.clip();
+    g.imageSmoothingEnabled = false; g.globalAlpha = 0.9; g.drawImage(cv, 0, 0, MW, MH, x - x0 * sc, y - y0 * sc, MW * sc, MH * sc); g.globalAlpha = 1; g.imageSmoothingEnabled = true;
+    drawMapMarks(g, x, y, sc, x0, y0, false);
+    g.restore();
+    g.strokeStyle = 'rgba(255,220,150,0.35)'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x, y, S, S, 10); g.stroke();
+  }
+  function drawBigMap(g, s) {
+    const cv = mmTerrain(); if (!cv) return;
+    const W = CONFIG.W, H = CONFIG.H, bx = 12, by = 52, bw = W - 24, bh = H - 130;
+    g.fillStyle = 'rgba(14,18,26,0.94)'; g.beginPath(); g.roundRect(bx, by, bw, bh, 14); g.fill();
+    g.strokeStyle = 'rgba(255,220,150,0.35)'; g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = '#ffd98a'; g.font = 'bold 14px sans-serif'; g.textAlign = 'left'; g.fillText(w.interior ? w.interior.name : w.def.name, bx + 16, by + 26);
+    g.fillStyle = '#9aa7b8'; g.font = '12px sans-serif'; g.textAlign = 'right'; g.fillText(w.interior ? 'explored so far' : 'tap a spot to walk there', bx + bw - 16, by + 26);
+    const mx = bx + 12, my = by + 40, mw = bw - 24, mh = bh - 80, sc = Math.min(mw / MW, mh / MH), ox = mx + (mw - MW * sc) / 2, oy = my + (mh - MH * sc) / 2;
+    ui.rects.push({ x: ox, y: oy, w: MW * sc, h: MH * sc, id: 'bigmap', ox, oy, sc });
+    g.imageSmoothingEnabled = false; g.drawImage(cv, 0, 0, MW, MH, ox, oy, MW * sc, MH * sc); g.imageSmoothingEnabled = true;
+    drawMapMarks(g, ox, oy, sc, 0, 0, true);
+    g.fillStyle = '#9aa7b8'; g.font = '11px sans-serif'; g.textAlign = 'center';
+    g.fillText(w.interior ? '◆ way out · ● chest · ● records · ● lantern' : '⌂ home · ! job · ◆ door · ● salvage · ● folk · ● well · ▲ ship', bx + bw / 2, by + bh - 14);
+    ui.rects.push({ x: 0, y: 0, w: W, h: H, id: 'bigclose' });
+  }
   function drawHUD(g, s) {
     const W = CONFIG.W, H = CONFIG.H, sv = w.sv;
     ui = { rects: [] };
     const hr = Math.floor(sv.time), mn = Math.floor((sv.time - hr) * 60);
     const clock = 'Day ' + sv.day + ' · ' + ((hr + 11) % 12 + 1) + ':' + (mn < 10 ? '0' : '') + mn + (hr < 12 ? ' am' : ' pm') + (nightAlpha(sv.time) > 0.3 ? ' 🌙' : ' ☀');
     pill(g, 12, 12, 168, 28, clock, null, 'left');
-    const coreQ = w.sv.quests['q_core_' + w.key] | 0, fh = w.interior ? null : (coreQ === 1 && !w.sv.flags['core_' + w.key] && w.byId.door_wreck1) || w.byId.farmhouse;
+    // quest tracker: the active job's needs, live, under the clock — and once they are
+    // all in hand the edge compass points at the giver instead of home
+    const aq = activeQuest(w); let qReady = false;
+    if (aq) {
+      const parts = Object.keys(aq.q.need).map(k => GD(k).em + ' ' + Math.min(sv.inv[k] | 0, aq.q.need[k]) + '/' + aq.q.need[k]);
+      qReady = Object.keys(aq.q.need).every(k => (sv.inv[k] | 0) >= aq.q.need[k]);
+      const label = (qReady ? '✓ ' : '') + aq.f.name + ' · ' + parts.join(' ');
+      g.font = 'bold 13px sans-serif'; const pw = Math.min(W - 132, Math.ceil(g.measureText(label).width) + 26);   // stops short of the minimap
+      pill(g, 12, 46, pw, 24, label, qReady ? '#9fd36a' : '#ffd98a', 'left');
+    }
+    const coreQ = w.sv.quests['q_core_' + w.key] | 0, fh = w.interior ? null : (qReady && aq.npc) || (coreQ === 1 && !w.sv.flags['core_' + w.key] && w.byId.door_wreck1) || w.byId.farmhouse;
     if (fh) {   // home compass (or the freighter while the core quest is active): edge marker pointing back to the farmhouse once it is off screen
       const dx = (fh.x - cam.x) * cam.z, dy = (fh.y - 40 - cam.y) * cam.z;
-      if (Math.abs(dx) > W / 2 - 40 || Math.abs(dy) > H / 2 - 40) {
-        const k = Math.min((W / 2 - 46) / Math.max(1, Math.abs(dx)), (H / 2 - 52) / Math.max(1, Math.abs(dy)));
-        const x = W / 2 + dx * k, y = H / 2 + dy * k, a = Math.atan2(dy, dx), tiles = Math.round(Math.hypot(fh.x - cam.x, fh.y - cam.y) / T);
+      if (Math.abs(dx) > W / 2 - 40 || dy > H / 2 - 104 || -dy > H / 2 - 40) {
+        const k = Math.min((W / 2 - 46) / Math.max(1, Math.abs(dx)), (dy > 0 ? H / 2 - 104 : H / 2 - 52) / Math.max(1, Math.abs(dy)));   // bigger margin at the bottom: the seed/can pills live there
+        let x = W / 2 + dx * k, y = H / 2 + dy * k; const a = Math.atan2(dy, dx), tiles = Math.round(Math.hypot(fh.x - cam.x, fh.y - cam.y) / T);
+        if (!w.interior && x > MM.x() - 22 && y < MM.y + MM.s + 34) x = MM.x() - 22;   // keep clear of the minimap
         g.save(); g.globalAlpha = 0.85; g.fillStyle = 'rgba(20,24,30,0.8)'; g.beginPath(); g.arc(x, y, 15, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#ffd98a'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(fh.kind === 'door' ? '🔋' : '⌂', x, y + 1);
+        g.fillStyle = '#ffd98a'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(fh.kind === 'door' ? '🔋' : fh.kind === 'npc' ? '!' : '⌂', x, y + 1);
         g.translate(x + Math.cos(a) * 20, y + Math.sin(a) * 20); g.rotate(a); g.beginPath(); g.moveTo(6, 0); g.lineTo(-4, -5); g.lineTo(-4, 5); g.closePath(); g.fill();
         g.restore(); g.fillStyle = '#ffd98a'; g.font = '11px sans-serif'; g.textAlign = 'center'; g.fillText(tiles + ' tiles', x, y + 28); g.textBaseline = 'alphabetic';
       }
@@ -57620,15 +58013,13 @@ const OVERWORLD = (() => {
     pill(g, jr.x, jr.y, jr.w, jr.h, '◈ ' + (s.credits | 0) + '  📖', '#ffd24a');
     // inventory strip
     const items = Object.keys(sv.inv).filter(k => (sv.inv[k] | 0) > 0 && GD(k)).map(k => GD(k).em + (sv.inv[k] | 0));
-    if (items.length) pill(g, 12, 46, Math.min(W - 24, 14 + items.length * 44), 26, items.join('  '), null, 'left');
+    if (items.length) pill(g, 12, aq ? 76 : 46, Math.min(W - 24, 14 + items.length * 44), 26, items.join('  '), null, 'left');   // below the quest tracker when one is up
     // bottom bar: seed selector + can + quest chip
     const by = H - 62;
     const sp = w.def.crops[w.seedSel % w.def.crops.length];
     const seedR = { x: 12, y: by, w: 150, h: 40, id: 'seed' }; ui.rects.push(seedR);
     pill(g, seedR.x, seedR.y, seedR.w, seedR.h, SEEDS[sp].em + ' ' + SEEDS[sp].name + ' ×' + (s.seedBag[sp] | 0) + '  ▸', '#cfe8b0');
     pill(g, 172, by, 92, 40, '💧 ' + sv.can + '/' + canMax(sv), '#9fd0ff');
-    const act = Object.keys(sv.quests).filter(q => sv.quests[q] === 1 && w.def.quests[q]);
-    if (act.length) { const Qd = w.def.quests[act[0]]; const k = Object.keys(Qd.need)[0]; pill(g, 274, by, W - 286, 40, GD(k).em + ' ' + Math.min(sv.inv[k] | 0, Qd.need[k]) + '/' + Qd.need[k], '#ffd98a'); }
     // hint (the generic one fades out after the first minute on the surface)
     if (!w.dlg && (w.hint || w.dayT < 60)) { g.fillStyle = 'rgba(240,234,219,' + (w.hint ? 0.9 : Math.max(0, Math.min(0.85, (60 - w.dayT) / 8))) + ')'; g.font = '12px sans-serif'; g.textAlign = 'center'; g.fillText(w.hint || 'Tap to walk · tap things to use them · drag to steer', W / 2, H - 12); }
     // morning card
@@ -57641,7 +58032,9 @@ const OVERWORLD = (() => {
       for (const t of toasts.slice(-2)) { const a = clamp(Math.min(t.age * 4, (t.life - t.age) * 2), 0, 1); if (a <= 0) continue; g.globalAlpha = a; g.font = 'bold 12px sans-serif'; const tw = g.measureText(t.text).width + 24; pill(g, W / 2 - tw / 2, ty, tw, 24, t.text, t.col); g.globalAlpha = 1; ty += 28; }
     }
     if (w.dlg) drawDialog(g, s);
+    if (!w.dlg && !w.journal && !w.bigMap && w.fade < 0.9) drawMiniMap(g, s);
     if (w.journal && !w.dlg) drawJournal(g, s);
+    if (w.bigMap && !w.dlg && !w.journal) drawBigMap(g, s);
   }
   // Journal: quests on this world, friendships, lifetime stats — the sense of progress
   function drawJournal(g, s) {
@@ -57650,7 +58043,8 @@ const OVERWORLD = (() => {
     g.fillStyle = 'rgba(14,18,26,0.94)'; g.beginPath(); g.roundRect(bx, by, bw, bh, 14); g.fill();
     g.strokeStyle = 'rgba(255,220,150,0.35)'; g.lineWidth = 1.5; g.stroke();
     const tabs = ['Quests', 'Friends', 'Stats', 'Lore'];
-    tabs.forEach((tn, i) => { const r = { x: bx + 12 + i * 84, y: by + 12, w: 78, h: 28, id: 'jtab', i }; ui.rects.push(r); pill(g, r.x, r.y, r.w, r.h, tn, J.tab === i ? '#ffd98a' : '#9aa7b8'); });
+    const tp = Math.floor((bw - 24 - 78) / tabs.length);   // tabs share the row left of Close
+    tabs.forEach((tn, i) => { const r = { x: bx + 12 + i * tp, y: by + 12, w: tp - 6, h: 28, id: 'jtab', i }; ui.rects.push(r); pill(g, r.x, r.y, r.w, r.h, tn, J.tab === i ? '#ffd98a' : '#9aa7b8'); });
     const cl = { x: bx + bw - 70, y: by + 12, w: 58, h: 28, id: 'jclose' }; ui.rects.push(cl); pill(g, cl.x, cl.y, cl.w, cl.h, 'Close');
     g.font = '13px sans-serif'; g.textAlign = 'left'; let y = by + 66;
     const line = (txt, col) => { g.fillStyle = col || '#f0eadb'; g.fillText(txt, bx + 18, y); y += 20; };
@@ -57667,7 +58061,7 @@ const OVERWORLD = (() => {
       const pack = LORE_PACK[w.key] || LORE_PACK.mira, got = sv.lore || [];
       line('Glyph stones of ' + w.def.name + ' — ' + got.length + ' / ' + pack.length + ' analyzed', '#ffd98a');
       g.font = '12px sans-serif';
-      for (let i = 0; i < pack.length; i++) { const txt = i < got.length ? pack[i] : '· · ·  (find another stone)'; for (const chunk of txt.match(/.{1,110}(\s|$)/g) || [txt]) line((i < got.length ? (i + 1) + '. ' : '   ') + chunk.trim(), i < got.length ? '#f0eadb' : '#5f6a7a'); }
+      for (let i = 0; i < pack.length; i++) { const had = i < got.length, txt = had ? pack[i] : '· · ·  (find another stone)'; wrapText(g, txt, bw - 56).forEach((chunk, ci) => line((ci ? '     ' : had ? (i + 1) + '. ' : '   ') + chunk, had ? '#f0eadb' : '#5f6a7a')); }
       g.font = '13px sans-serif';
     } else {
       const st = sv.stats; line('Day ' + sv.day + ' on ' + w.def.name, '#ffd98a');
@@ -57677,20 +58071,27 @@ const OVERWORLD = (() => {
       line('Foreign crops sell here at ' + EXPORT_MULT + '× — haul them in.', '#9aa7b8');
     }
   }
+  function wrapText(g, text, maxW) {
+    const out = [];
+    for (const para of text.split('\n')) { let line = ''; for (const word of para.split(' ')) { const t = line ? line + ' ' + word : word; if (g.measureText(t).width > maxW) { out.push(line); line = word; } else line = t; } out.push(line); }
+    return out;
+  }
   function drawDialog(g, s) {
     const W = CONFIG.W, H = CONFIG.H, d = w.dlg;
-    const bx = 12, bw = W - 24, bh = d.shop ? Math.min(H - 140, 120 + Math.min(d.rows.length, 11) * 38) : (d.lines || d.choices ? 132 : 118) + (d.choices ? d.choices.length * 40 : 0);
+    const bx = 12, bw = W - 24, cx = d.npc ? bx + 70 : bx + 16, maxW = bw - (cx - bx) - 16;
+    g.font = '13px sans-serif';
+    const nLines = d.shop ? 0 : wrapText(g, d.text || '', maxW).length;
+    const bh = d.shop ? Math.min(H - 140, 120 + Math.min(d.rows.length, 11) * 38) : Math.min(H - 100, Math.max(d.lines || d.choices ? 132 : 118, 62 + nLines * 17) + (d.choices ? d.choices.length * 40 : 0));
     const byy = H - 80 - bh;
     ui.rects.push({ x: 0, y: 0, w: W, h: H, id: 'dlg' });
     g.fillStyle = 'rgba(14,18,26,0.92)'; g.beginPath(); g.roundRect(bx, byy, bw, bh, 14); g.fill();
     g.strokeStyle = 'rgba(255,220,150,0.35)'; g.lineWidth = 1.5; g.stroke();
-    let cx = bx + 16;
-    if (d.npc) { const im = art(d.npc.key); if (im) { g.save(); g.beginPath(); g.arc(bx + 36, byy + 34, 24, 0, Math.PI * 2); g.clip(); g.drawImage(im, bx + 36 - 24, byy + 8, 48, 48 * im.naturalHeight / im.naturalWidth); g.restore(); } cx = bx + 70; }
+    if (d.npc) { const im = art(d.npc.key); if (im) { g.save(); g.beginPath(); g.arc(bx + 36, byy + 34, 24, 0, Math.PI * 2); g.clip(); g.drawImage(im, bx + 36 - 24, byy + 8, 48, 48 * im.naturalHeight / im.naturalWidth); g.restore(); } }
     g.fillStyle = '#ffd98a'; g.font = 'bold 14px sans-serif'; g.textAlign = 'left'; g.fillText(d.name, cx, byy + 26);
     const text = (d.text || '').slice(0, Math.ceil(d.shown || 0));
     g.fillStyle = '#f0eadb'; g.font = '13px sans-serif';
-    let ly = byy + 48; const tx0 = cx, maxW = bw - (cx - bx) - 16;
-    for (const para of text.split('\n')) { let line = ''; for (const word of para.split(' ')) { const t = line ? line + ' ' + word : word; if (g.measureText(t).width > maxW) { g.fillText(line, tx0, ly); ly += 17; line = word; } else line = t; } g.fillText(line, tx0, ly); ly += 17; }
+    let ly = byy + 48;
+    for (const line of wrapText(g, text, maxW)) { g.fillText(line, cx, ly); ly += 17; }
     if (d.shop) {
       let ry = byy + 74;
       for (const r of d.rows.slice(0, 11)) {
@@ -57712,7 +58113,10 @@ const OVERWORLD = (() => {
       if (r.id === 'dlg') continue;
       if (sx >= r.x && sx <= r.x + r.w && sy >= r.y && sy <= r.y + r.h) {
         if (r.id === 'seed') { w.seedSel = (w.seedSel + 1) % w.def.crops.length; sfx('ow_ui'); return true; }
-        if (r.id === 'journal') { w.journal = w.journal ? null : { tab: 0 }; sfx('ow_ui'); return true; }
+        if (r.id === 'journal') { w.journal = w.journal ? null : { tab: 0 }; w.bigMap = false; sfx('ow_ui'); return true; }
+        if (r.id === 'mmap') { w.bigMap = true; sfx('ow_ui'); return true; }
+        if (r.id === 'bigmap') { w.bigMap = false; const tx = Math.floor((sx - r.ox) / r.sc), ty = Math.floor((sy - r.oy) / r.sc); if (!w.interior && inMap(tx, ty)) { const a = actionFor(w, s, (tx + 0.5) * T, (ty + 0.5) * T); if (a) orderAction(w, s, a); } return true; }
+        if (r.id === 'bigclose') { w.bigMap = false; return true; }
         if (r.id === 'jtab') { w.journal.tab = r.i; sfx('ow_ui'); return true; }
         if (r.id === 'jclose') { w.journal = null; return true; }
         if (r.id === 'shop') { shopTap(w, s, r.row); return true; }
@@ -57763,14 +58167,15 @@ const OVERWORLD = (() => {
     if (w.dlg && w.dlg.text) w.dlg.shown = Math.min(w.dlg.text.length, (w.dlg.shown || 0) + dt * 48);
     w.near = w.dlg ? null : nearest(w, s);
     if (typeof input !== 'undefined') {
-      if (input.closeMenu) { input.closeMenu = false; if (w.dlg) w.dlg = null; else if (w.journal) w.journal = null; }
+      if (input.closeMenu) { input.closeMenu = false; if (w.dlg) w.dlg = null; else if (w.journal) w.journal = null; else if (w.bigMap) w.bigMap = false; }
       if (input.dock) { input.dock = false; if (w.dlg) { if (w.dlg.choices) { const d = w.dlg; if (d.shown >= (d.text || '').length) { w.dlg = null; const fn = d.choices[0][1]; if (fn) fn(); } } else advanceDialog(w, s); } else { const ne = w.near; if (ne) orderAction(w, s, actionFor(w, s, ne.x, ne.y - 10)); } }
       if (input.zoomEdge) { zoomTgt = clamp(zoomTgt * (input.zoomEdge > 0 ? 1.15 : 1 / 1.15), 0.75, 1.6); input.zoomEdge = 0; }
       input.mapToggle = false; input.landEdge = false;
     }
     cam.z += (zoomTgt - cam.z) * Math.min(1, dt * 8); if (Math.abs(zoomTgt - cam.z) < 0.002) cam.z = zoomTgt;
     // time
-    if (!w.dlg && !w.journal && !w.fadeDir) { sv.time += dt / HOUR; if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
+    if (!w.dlg && !w.journal && !w.bigMap && !w.fadeDir) { sv.time += dt / HOUR; if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
+    if (w.interior) mmSee(w, Math.floor(p.x / T), Math.floor(p.y / T));
     // player movement
     let ax = 0, ay = 0;
     if (!w.dlg && !w.journal && w.fade < 0.6) {
@@ -57790,6 +58195,13 @@ const OVERWORLD = (() => {
         if (Math.hypot(a.x - p.x, a.y - p.y) <= a.range) { p.act = null; faceToward(p, a.x, a.y); doAction(w, s, a); }
         else if (!a.retried) { a.retried = true; p.path = [{ x: a.x, y: a.y }]; p.wpT = 0; p.wpD = null; }   // close the last gap head-on
         else p.act = null;
+      }
+      // Holding the press on a node keeps swinging; lifting the finger (or dragging,
+      // or any new order) stops it. A plain tap is exactly one hit.
+      if (p.work && (!ptr || ptr.moved || p.path || p.act)) p.work = null;
+      else if (p.work) {
+        const wk = p.work; wk.t -= dt;
+        if (wk.t <= 0) { const e = wk.a.ent; if (isGone(w, e) || Math.hypot(e.x - p.x, e.y - p.y) > wk.a.range + 8) p.work = null; else { wk.t = WORK_GAP; faceToward(p, e.x, e.y); doAction(w, s, wk.a); } }
       }
     }
     if (typeof input !== 'undefined' && !input.ax && !input.ay) p.axIgn = null;   // stick released → next press steers again
@@ -57918,6 +58330,7 @@ const OVERWORLD = (() => {
   return {
     T, G, SEEDS, GOODS, RECIPES, WORLD_DEFS, PLANS, CONTENT, EXPORT_MULT, size: () => [MW, MH],
     handles: (key) => !!OW_WORLDS[normKey(key)],
+    _buildInterior: (world, ent) => buildInterior(world, ent),   // harness only
     active: (s) => !!(w && s && s.onPlanet && OW_WORLDS[normKey(s.currentPlanetName)]),
     land, tick, draw,
     // Press → act immediately (iOS-first: never depend on pointerup delivery).
@@ -58051,6 +58464,16 @@ const OVERWORLD = (() => {
               w.sv.quests['q_core_' + w.key] = 1; const inner = buildInterior(outer, wd);
               ck(inner.rooms.length >= 3 && inner.byId.exit && inner.E.filter(e => e.kind === 'chest').length >= 1 && walkable(inner, Math.floor(inner.player.x / T), Math.floor(inner.player.y / T)), 'freighter interior: rooms, exit, chests, walkable spawn');
               const core = inner.byId['core_' + w.key]; ck(!!core && core.kind === 'pickup', 'power core spawns while the quest is active');
+              // every room of every interior must be reachable once the minable plugs are gone
+              // (findPath's nearest-tile fallback hides a walled-off room, so BFS the tiles)
+              { let bad = [];
+                for (const d of doors) { const inn = buildInterior(outer, d); for (const e of inn.E) if (e.kind === 'node') w.sv.gone[e.id] = w.sv.day + 1; rebuildSolid(inn);
+                  const seen = new Uint8Array(inn.plan.size[0] * inn.plan.size[1]), q = [[Math.floor(inn.player.x / T), Math.floor(inn.player.y / T)]]; seen[q[0][1] * inn.plan.size[0] + q[0][0]] = 1;
+                  for (let qi = 0; qi < q.length; qi++) { const [x, y] = q[qi]; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, i = ny * inn.plan.size[0] + nx; if (!walkable(inn, nx, ny) || seen[i]) continue; seen[i] = 1; q.push([nx, ny]); } }
+                  for (const r of inn.rooms) { let ok = false; for (let y = r.y0; y <= r.y1 && !ok; y++) for (let x = r.x0; x <= r.x1; x++) if (seen[y * inn.plan.size[0] + x]) { ok = true; break; } if (!ok) bad.push(d.id + ':' + r.cx + ',' + r.cy); }
+                  for (const e of inn.E) if (e.kind === 'node') delete w.sv.gone[e.id]; }
+                MW = inner.plan.size[0]; MH = inner.plan.size[1];   // buildInterior moved the globals; the freighter checks below need theirs back
+                ck(bad.length === 0, 'every interior room reachable (lanterns/chests/shrine off the corridor mouths)' + (bad.length ? ' — blocked: ' + bad.join(' ') : '')); }
               for (const e of inner.E) if (e.kind === 'node') w.sv.gone[e.id] = w.sv.day + 1;   // pretend the plugs are mined
               rebuildSolid(inner); ck(!!findPath(inner, Math.floor(inner.player.x / T), Math.floor(inner.player.y / T), core.tx, core.ty), 'core reachable once plugs are cleared');
               for (const e of inner.E) if (e.kind === 'node') delete w.sv.gone[e.id];
@@ -58425,7 +58848,10 @@ Object.assign(GAME, {
       tapFly: false,          // rocket-icon toggle: tap empty space to set a course (mobile)
       tapFlyDest: null,       // {x,y} world waypoint while tap-fly is en route
       tutorialDone: false, tutorialActive: false, tutorialStep: 0,   // first-run coach marks (done flag persisted; armed by initTutorial after loadGame)
-      audioMuted: false,   // HUD speaker toggle (persisted by the save system)
+      audioMuted: false,   // convenience: both beds + SFX off (sfxMuted && musicMuted)
+      musicMuted: false,   // BGM beds (AUDIO.setBgm)
+      sfxMuted: false,     // procedural one-shots + tractor + config.js sfx()
+      audioMenuOpen: false,   // HUD speaker popup (session-only)
       // multi-ship: owned hulls + per-ship persistent loadouts; the active
       // ship's slots mirror the live ForgeEquipment rack (_syncActiveShipSlots)
       ships: [{ id: 1, hullKey: "vulture", name: CONFIG.hulls.vulture.name,
@@ -58589,8 +59015,8 @@ Object.assign(GAME, {
 
   update(dt) {
     const s = this.state;
-    if (s.titleOpen) return;     // boot menu up — the sim (and its clocks) wait for NEW GAME / LOAD GAME
-    if (s.victoryOpen) return;   // EMPIRE ESTABLISHED — world frozen under the victory overlay
+    if (s.titleOpen) { AUDIO.setBgm(null); return; }     // boot menu up — the sim (and its clocks) wait for NEW GAME / LOAD GAME
+    if (s.victoryOpen) { AUDIO.setBgm(null); return; }   // EMPIRE ESTABLISHED — world frozen under the victory overlay
     // Menu-exit clicks are TOP priority — consumed before any warp/overlay
     // early-return below can starve them. (Launch ▸ / Escape only set this flag;
     // if an early return fires first the tap silently does nothing and the

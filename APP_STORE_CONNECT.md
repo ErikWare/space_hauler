@@ -1,10 +1,10 @@
-# App Store Connect — Space Hauler (beta / 1.0)
+# App Store Connect — Space Hauler (1.0)
 
 Operator paste pack for App Store Connect. **Not legal advice.** Fill these fields in Connect by hand (no API key is configured in this environment). Legal URLs and EULA steps also live in `LEGAL.md`.
 
 **Binary to upload:** `ios/space_hauler/build/ipa-release/space_hauler.ipa`  
 **Bundle ID:** `com.spacehauler.game`  
-**Version:** 1.0 · **Build:** **8** (current export)
+**Version:** 1.0 · **Build:** **8** (Xcode `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`; do not bump unless a new binary is uploaded)
 
 ### Publish legal URLs (required — Pages was 404)
 
@@ -47,11 +47,11 @@ After Pages is live, switch Connect to the `erikware.github.io` URLs (and update
 
 ## 2. Pricing & Availability
 
-| Field | Suggestion for beta |
+| Field | Suggestion |
 | --- | --- |
 | **Price** | Free (or your paid tier) |
 | **Availability** | All territories you sell in |
-| **Pre-order** | Off for first beta |
+| **Pre-order** | Off |
 
 ---
 
@@ -60,7 +60,7 @@ After Pages is live, switch Connect to the `erikware.github.io` URLs (and update
 ### Promotional text (170 chars, optional, editable anytime)
 
 ```
-Beta: haul cargo, fight for lanes, and farm planet outposts. New ship showroom art, Music/SFX mute, and rotating space music beds.
+Haul cargo, fight for lanes, and farm living planets. Ship showroom, Music/SFX mute, and rotating space music beds.
 ```
 
 ### Description
@@ -77,7 +77,7 @@ FEATURES
 • Walkable planet surfaces — farm, gather, and return to orbit
 • On-device saves (progress stays on your device)
 • Separate Music and SFX mute controls
-• No ads and no account required in this build
+• No ads and no account required
 
 Support: https://erikware.github.io/space_hauler/support.html
 Privacy: https://erikware.github.io/space_hauler/privacy.html
@@ -104,10 +104,10 @@ https://erikware.github.io/space_hauler/support.html
 
 Leave blank, or use your site / GitHub Pages root if you prefer.
 
-### What’s New (1.0 / first beta)
+### What’s New (1.0)
 
 ```
-Initial App Store beta.
+Space Hauler is live on the App Store.
 
 • Full haul / fight / planet loop
 • Ship showroom portraits and combat flight FX
@@ -118,7 +118,7 @@ Initial App Store beta.
 ### Review notes (for App Review)
 
 ```
-No login. No IAP in this build. No ads.
+No login. No IAP. No ads.
 
 Smoke path for reviewers:
 1. Start / continue → undock into space.
@@ -187,7 +187,7 @@ TestFlight: enable the build for internal/external testers once processed. Exter
 
 ## 8. Pre-submit checklist
 
-- [ ] IPA build **8+** (not build 7) selected in Connect  
+- [ ] IPA build **8** (1.0) selected in Connect  
 - [ ] Privacy URL live (no 404)  
 - [ ] Support URL live (no 404)  
 - [ ] Custom EULA pasted from `eula.txt`  

@@ -1,7 +1,7 @@
-App/build
-App/Pods
-App/output
-App/App/public
+space_hauler/build
+space_hauler/Pods
+space_hauler/output
+space_hauler/space_hauler/public
 DerivedData
 xcuserdata
 
@@ -9,5 +9,5 @@ xcuserdata
 capacitor-cordova-ios-plugins
 
 # Generated Config files
-App/App/capacitor.config.json
-App/App/config.xml
+space_hauler/space_hauler/capacitor.config.json
+space_hauler/space_hauler/config.xml

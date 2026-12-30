@@ -27,12 +27,14 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAME = os.path.join(ROOT, "game.html")
 SPRITES = os.path.join(ROOT, "sprites")
+AUDIO = os.path.join(ROOT, "audio")
 WWW = os.path.join(ROOT, "mobile", "www")
 
 # Directory names excluded anywhere in the tree. _debug holds QA contact sheets
 # (58MB of them under sprites/mira) that the game never loads.
 EXCLUDE_DIRS = {"_debug"}
 ASSET_EXT = (".png", ".jpg", ".jpeg", ".webp")
+AUDIO_EXT = (".mp3", ".ogg", ".m4a", ".wav", ".opus")
 
 
 def main():
@@ -63,9 +65,24 @@ def main():
             total += os.path.getsize(src)
             copied += 1
 
+    audio_n = audio_b = 0
+    if os.path.isdir(AUDIO):
+        for dirpath, dirnames, filenames in os.walk(AUDIO):
+            dirnames[:] = [d for d in dirnames if d not in EXCLUDE_DIRS]
+            for fn in filenames:
+                if not fn.lower().endswith(AUDIO_EXT):
+                    continue
+                src = os.path.join(dirpath, fn)
+                dst = os.path.join(WWW, os.path.relpath(src, ROOT))
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy2(src, dst)
+                audio_n += 1
+                audio_b += os.path.getsize(src)
+
     idx = os.path.getsize(os.path.join(WWW, "index.html"))
-    print("mobile/www: index.html (%.1f MB) + %d assets (%.0f MB) — %.0f MB total"
-          % (idx / 1048576, copied, total / 1048576, (idx + total) / 1048576))
+    print("mobile/www: index.html (%.1f MB) + %d assets (%.0f MB) + %d audio (%.1f MB) — %.0f MB total"
+          % (idx / 1048576, copied, total / 1048576, audio_n, audio_b / 1048576,
+             (idx + total + audio_b) / 1048576))
     if skipped:
         print("  skipped %d non-image files" % skipped)
 
