@@ -1229,6 +1229,6 @@ Object.assign(GAME, {
       check(a.n > 1000 && a.off < a.n * 0.08 && a.still < a.n * 0.02, "seen near their record, but for a turn when it dashes off, and never frozen: " + a.off + " and " + a.still + " of " + a.n);
     } catch (e) { fails.push("FAIL: sndPilotSelfTest threw: " + (e && e.stack || e).slice(0, 400)); }
     finally { Math.random = rnd; DronePilot.sortie = sortie; this.state = real; }
-    return fails;
+    return fails.concat(this.combatantSelfTest());
   },
 });

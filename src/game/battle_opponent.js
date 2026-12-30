@@ -104,7 +104,7 @@ Object.assign(GAME, {
       .filter(this.onWing)
       .slice(0, wingCap)
       .map(dr => ({
-        id: "p2d_" + dr.id, tier: dr.tier, role: dr.role, cls: this.droneClass(dr),
+        tier: dr.tier, role: dr.role, cls: this.droneClass(dr),
         hp: dr.maxHp, maxHp: dr.maxHp, shield: dr.maxShield, maxShield: dr.maxShield,
         loadout: (dr.loadout || []).map(m => ({ ...m })),
         x: 0, y: 0, vx: 0, vy: 0, wcd: 0, state: "follow", targetId: null,
@@ -174,11 +174,10 @@ Object.assign(GAME, {
     const fleet = (Array.isArray(data.fleet) ? data.fleet : [])
       .filter(Boolean).map(dr => this.migrateDrone({ ...dr })).filter(this.onWing)
       .slice(0, wingCap)
-      .map((dr, i) => {
+      .map(dr => {
         const tier = dr.tier || 0;
         const spec = (typeof DRONES !== "undefined" && DRONES.tiers[tier]) || { maxHp: 160, maxShield: 100 };
         return {
-          id: "cv_" + (dr.id || i),
           tier, role: dr.role, cls: dr.cls,
           hp: dr.maxHp || spec.maxHp, maxHp: dr.maxHp || spec.maxHp,
           shield: dr.maxShield || spec.maxShield, maxShield: dr.maxShield || spec.maxShield,
@@ -245,6 +244,8 @@ Object.assign(GAME, {
     // Place wing
     if (c.fleet) {
       c.fleet.forEach((d, i) => {
+        this.migrateDrone(d);   // a snapshot of an older build has no classes
+        d.id = -1 - i;          // by place in the wing, the same on both ends of a link; below 0 none of the player's
         const a = (i / Math.max(1, c.fleet.length)) * Math.PI * 2;
         d.x = x + Math.cos(a) * 70; d.y = y + Math.sin(a) * 70;
         d.hp = d.maxHp; d.shield = d.maxShield; d.wcd = 0;
@@ -274,7 +275,7 @@ Object.assign(GAME, {
     // P2: career snap, explicit snap, or even-match clone of P1
     let p2Snap = opts.p2Snap
       ? JSON.parse(JSON.stringify(opts.p2Snap))
-      : JSON.parse(JSON.stringify(template));
+      : Object.assign(JSON.parse(JSON.stringify(template)), { label: "P2" });
     if (opts.noDrones) p2Snap.fleet = [];
     const even = !opts.p2Snap || !!(opts.even);
 
@@ -831,12 +832,41 @@ Object.assign(GAME, {
     g.fillText(p2.label || "P2", pt.x, barY - 4);
     g.textAlign = "left";
   },
+
+  // A pilot sent as JSON looks the same on the other side: hull, drone classes, tiers, modules, and the colours of a foe.
+  combatantSelfTest() {
+    const fails = [], check = (c, m) => { if (!c) fails.push("FAIL: " + m); };
+    const real = this.state;
+    const looks = side => {   // the models the renderer is asked for
+      const got = [], see = o => { const q = { o, x: 0, y: 0 }; got.push(q); return q; };
+      flyDrones(this, see); flyRival(this, see);
+      return got.filter(q => q.side === side).map(q => { const r = ShipRig.create(q.id); r.fit(q.loadout || []); return [r.def.id, ...r.fits.map(f => f.id)].join(" "); });
+    };
+    try {
+      this.init(); this.startBattleSandbox({ seed: 5, hullKey: "nox_eclipse", noiseGroups: 0 });
+      const s = this.state, gun = type => ({ type: "weapon", name: type, dmg: 2, fireRate: 1, srcItem: { weapon: { type } } });
+      s.playerFleet = [["tank", 2, [gun("cannon"), { type: "remote", name: "Shield Booster" }]], ["attack", 1, [gun("laser"), gun("missile")]], ["repair", 0, [{ type: "repair", name: "Armor Repair" }]]]
+        .map(([cls, tier, loadout], i) => ({ id: 97e4 + i, role: "escort", state: "follow", cls, tier, loadout, x: s.x, y: s.y, hp: 90, maxHp: 90, shield: 40, maxShield: 40 }));
+      const arrive = snap => { this.spawnBattleDuel({ p2Snap: JSON.parse(JSON.stringify(snap)) }); for (let i = 0; i < 30; i++) this.updateBattleDuel(1 / 60); return looks("foe"); };
+      const sent = this.captureBattleCombatant("P2"), mine = looks("friend"), foe = arrive(sent);
+      check(mine.join() === "drone_tank_t2 cannon remote,drone_attack_t1 laser missile,drone_repair_t0 repair", "the wing that was sent: " + mine);
+      check(foe.join() === [...mine, "nox_eclipse"].join(), "the same hull, classes, tiers and modules arrive, as a foe: " + foe);
+      for (const d of sent.fleet) { if (d.cls === "tank") d.role = "tank"; delete d.cls; delete d.loadout; }
+      const old = arrive(sent); check(old.join() === "drone_tank_t2,drone_attack_t1,drone_attack_t0,nox_eclipse", "without classes: attack and tank: " + old);
+      const p2 = s.battle.p2, two = p2.fleet.slice(0, 2); two.forEach(d => { d.x = s.x + 90; d.y = s.y; DronePilot.place(d, d.x, d.y, 0); });
+      for (let i = 0; i < 30; i++) { s.t += 1 / 60; two.forEach(d => { d.x = s.x + 90; d.y = s.y; d.vx = d.vy = 0; DronePilot.shadow(this, d, 1 / 60, s); }); }
+      const at = two.map(d => DronePilot.view(d)); check(Math.hypot(at[0].x - at[1].x, at[0].y - at[1].y) > 5, "two sent to one spot are seen side by side: " + at.map(v => [v.x, v.y]));
+    } catch (e) { fails.push("FAIL: combatantSelfTest threw: " + (e && e.stack || e).slice(0, 400)); }
+    finally { this.state = real; }
+    return fails;
+  },
 });
 
 // The opponent's ship; its drones are listed with all others (game/fleet.js).
-FLIGHT.from((G, see) => {
+FLIGHT.from(flyRival);
+function flyRival(G, see) {
   const s = G.state, p2 = s.playMode === "battle" && s.battle && s.battle.p2, q = p2 && !p2.dead && p2.hp && see(p2); if (!q) return;
   q.id = p2.hullKey || (s.battle.p2Snap && s.battle.p2Snap.hullKey) || "atlas"; q.width = CONFIG.shipR * G.hullWidth(q.id) * s.cam.zoom; q.heading = p2.heading || 0; q.side = "foe";
   q.thrust = Math.hypot(p2.vx || 0, p2.vy || 0) > 40 ? 1 : 0; q.boost = p2.buffs && p2.buffs.burn && p2.buffs.burn.t > 0 ? 1 : 0;
   q.shield = p2.hp.shield; q.hull = p2.hp.hull / (p2.hp.hullMax || 1); q.fired = p2.fireAnimT || 0; q.shot = p2.fireAnimType;
-});
+}
