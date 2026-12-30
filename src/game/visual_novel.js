@@ -133,19 +133,16 @@ const VN_ASSETS = {
   vex_splash_banners:       { src: "sprites/intro/act_vex_banners.png" },
   nox_splash_census:        { src: "sprites/intro/act_nox_census.png" },
   nox_splash_wrong_question:{ src: "sprites/intro/act_nox_wrong_q.png" },
-  // portraits — the five shipped character paintings (sprites.js:113-117)
+  // portraits of who is not in content/residents.js, and everyone's expressions
   // zoom is height-based ("auto N%") so the vertical crop is exact — it's what
   // crops the baked-in title lettering off krag_leader.png. Calibrated by eye
   // in the live card; re-tune if the source art changes.
-  krag_voss_neutral:   { src: "sprites/krag_leader.png",       pos: "center 12%", zoom: "auto 230%", edge: "#ffb45e" },
   krag_voss_proud:     { fallback: "krag_voss_neutral" },
   krag_voss_angry:     { fallback: "krag_voss_neutral" },
   vex_kael_neutral:    { src: "sprites/vex_leader.png",        pos: "center 10%", zoom: "auto 110%", edge: "#ff6a5e" },
   vex_kael_tense:      { fallback: "vex_kael_neutral" },
   vex_kael_angry:      { fallback: "vex_kael_neutral" },
-  vex_dren_neutral:    { src: "sprites/station_commander.png", pos: "40% 12%",    zoom: "auto 160%", edge: "#8fd0ff" },
   vex_dren_grim:       { fallback: "vex_dren_neutral" },
-  nox_sive_neutral:    { src: "sprites/nox_leader.png",        pos: "32% 8%",     zoom: "auto 140%", edge: "#b48aff" },
   nox_sive_pleased:    { fallback: "nox_sive_neutral" },
   player_hauler_neutral: { src: "sprites/commander_portrait.png", pos: "center 8%", zoom: "auto 180%", edge: "#57d1c9" },
   player_hauler_weary:   { fallback: "player_hauler_neutral" },
@@ -174,23 +171,14 @@ const VN_ASSETS = {
   krag_archivist_neutral: { src: "sprites/intro/krag_archivist_neutral.png", edge: "#c98f4e" },
   krag_harrow_neutral:    { src: "sprites/intro/krag_harrow_neutral.png", edge: "#ffd08a" },
   krag_harrow_weary:      { src: "sprites/intro/krag_harrow_neutral.png", edge: "#ffd08a" },
-  // job-board fixers — dedicated portraits (sprites/intro/)
-  harlan_neutral: { src: "sprites/intro/harlan.png", edge: "#c8a96e" },
-  zera_neutral:   { src: "sprites/intro/zera.png",   edge: "#7ec8e3" },
-  pell_neutral:   { src: "sprites/intro/pell.png",   edge: "#b48aff" },
-  oryn_neutral:   { src: "sprites/intro/oryn.png",   edge: "#ff8c6e" },
   // lounge OPEN contact (Bay Contractor / DISPATCH) — edge matches _openContactInfo
   station_clerk_neutral: { src: "sprites/intro/station_clerk.png", edge: "#9aa7b8" },
-  station_clerk:         { src: "sprites/intro/station_clerk.png", edge: "#9aa7b8" },
 };
 
 // speaker name → dialogue-box name colour (null speaker = italic narration)
 const VN_CAST = {
   "YOU":    "#57d1c9",
-  "VOSS":   "#ffb45e",
   "KAEL":   "#ff6a5e",
-  "DREN":   "#8fd0ff",
-  "SIVE":   "#b48aff",
   // companions — name colours match their portrait edge in VN_ASSETS
   "REVA":   "#e0a878",
   "CADE":   "#ffa08f",
@@ -214,13 +202,13 @@ const VN_CAST = {
   // is the first voice in the game that wants nothing from your faction.
   "WREN":      "#9fd36a",
   "THE PANEL": "#8fd8ff",
-  // job-board fixers — four recurring NPC quest-givers in the mercenary phase.
-  // Colours sit outside every faction's palette so they read as independent.
-  "HARLAN":    "#c8a96e",    // old salvage broker, weathered belt-gold
-  "ZERA":      "#7ec8e3",    // Vex data broker, cool instrument-blue
-  "PELL":      "#b48aff",    // Nox fringe fixer, soft violet
-  "ORYN":      "#ff8c6e",    // ex-Krag security contractor, warning-orange
 };
+
+// The people of content/residents.js bring their own portrait card and name colour.
+for (const r of RESIDENT_TABLE) {
+  VN_ASSETS[r.key + "_neutral"] = { ...r.portrait, edge: r.color };
+  VN_CAST[r.name] = r.color;
+}
 
 const VN_TYPE_MS = 14;          // typewriter cadence (2 chars per tick)
 

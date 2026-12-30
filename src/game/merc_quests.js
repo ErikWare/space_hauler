@@ -28,30 +28,6 @@
 // Self-test: gated by onb_done so the existing questsSelfTest board-size
 // checks (3-5 offers) are unaffected.
 
-/* ---- NPC quest-givers -------------------------------------------------------
-   Four recurring "fixers" who appear on station job boards. Each has a
-   distinct voice and gravitates toward certain mission flavours.
-   key   — used as portrait root in VN_ASSETS (harlan_neutral, etc.)
-   name  — ALLCAPS speaker label in VN dialogue boxes
-   color — name colour in the dialogue box (mirrored in VN_CAST)              */
-const MERC_NPCS = {
-  harlan: { key: "harlan", name: "HARLAN", color: "#c8a96e" },
-  // Old salvage broker, 40 years in the belt. Gruff, precise, short sentences.
-  // Knows where every wreck is and why. Favours: salvage, collect, escort.
-
-  zera: { key: "zera", name: "ZERA", color: "#7ec8e3" },
-  // Vex data broker, tracks anomalies for insurance clients. Curious, slightly
-  // clinical. Frames everything as "data suggests…". Favours: blackbox, scan, sensor.
-
-  pell: { key: "pell", name: "PELL", color: "#b48aff" },
-  // Independent fixer working the Nox fringe. Knows too much about things she
-  // shouldn't. Oblique, implies more than she says. Favours: bounty, sabotage, mystery.
-
-  oryn: { key: "oryn", name: "ORYN", color: "#ff8c6e" },
-  // Station security contractor, ex-Krag militia. Straight-ahead, tactical.
-  // Mission-brief style: "objective is…", "threat level is…". Favours: clear, assault, rescue.
-};
-
 /* ---- Site type lore pools ---------------------------------------------------
    Defined in src/lore/site_lore.js (loaded before this file in build.py).
    10 variants per type. One is picked at random when a quest is offered and
@@ -65,7 +41,7 @@ const MERC_NPCS = {
    fallback   — used if the primary can't find a target in this territory.
    reward     — preset credits; overrides the territory difficulty band.
    title      — ALL-CAPS HUD label.
-   npc        — one of harlan|zera|pell|oryn; drives the briefing voice/portrait.
+   npc        — key of a roaming fixer (content/residents.js); drives the briefing voice/portrait.
    siteType   — one of shipwreck|outpost|heavy_body|debris_field; selects lore pool.
    briefLine2 — the actual job ask (1 line, in the NPC's voice). Shown on the
                  board as a teaser; the lore opener is picked from siteType pool.
@@ -366,7 +342,7 @@ if (MERC_QUEST_POOL.length !== 50) {
   };
 
   for (const sp of MERC_QUEST_POOL) {
-    const npc = MERC_NPCS[sp.npc];
+    const npc = RESIDENTS[sp.npc];
     const lorePool = MERC_SITE_LORE[sp.siteType] || MERC_SITE_LORE.shipwreck;
     VN_SCENES["merc_brief_" + sp.id] = {
       id:         "merc_brief_" + sp.id,
@@ -441,7 +417,7 @@ Object.assign(GAME, {
 
       const lorePool = MERC_SITE_LORE[spec.siteType] || MERC_SITE_LORE.shipwreck;
       const loreVariant = lorePool[(rnd() * lorePool.length) | 0];
-      this._mercBuildBriefScene(spec, MERC_NPCS[spec.npc], loreVariant);
+      this._mercBuildBriefScene(spec, RESIDENTS[spec.npc], loreVariant);
 
       q.kind = "merc";
       q.status = "offer";
@@ -501,12 +477,10 @@ Object.assign(GAME, {
     }
     // Short completion VO if possible
     if (!HEADLESS && typeof VN_SCENES !== "undefined" && VN_SCENES.merc_complete && !this._vn) {
-      const npcName = (q.mercNpc && STATION_FIXERS && Object.values(STATION_FIXERS).find(f => f.key === q.mercNpc))
-        || (typeof MERC_NPCS !== "undefined" && MERC_NPCS[q.mercNpc]);
-      if (npcName && VN_SCENES.merc_complete) {
-        const who = npcName.name || "FIXER";
+      const npc = RESIDENTS[q.mercNpc];
+      if (npc) {
         VN_SCENES.merc_complete.dialogue = [
-          { speaker: who, text: "Job's closed. Credits are yours. Come back when you want harder work." },
+          { speaker: npc.name, text: "Job's closed. Credits are yours. Come back when you want harder work." },
         ];
       }
       // non-blocking: skip auto VN to avoid stacking on turn-in UI; toast is enough
@@ -533,7 +507,7 @@ Object.assign(GAME, {
           "spec " + sp.id + " missing title");
         check(typeof sp.reward === "number" && sp.reward > 0,
           "spec " + sp.id + " invalid reward");
-        check(typeof sp.npc === "string" && !!MERC_NPCS[sp.npc],
+        check(!!RESIDENTS[sp.npc] && RESIDENTS[sp.npc].role === "roaming",
           "spec " + sp.id + " invalid npc: " + sp.npc);
         check(typeof sp.siteType === "string" && !!(MERC_SITE_LORE[sp.siteType]),
           "spec " + sp.id + " invalid siteType: " + sp.siteType);
@@ -565,12 +539,7 @@ Object.assign(GAME, {
         check(typeof q.title === "string" && q.title.length > 0, "merc offer missing title");
         check(typeof q.description === "string" && q.description.length > 0, "merc offer missing description");
         check(q.reward > 0, "merc offer reward must be positive");
-        const npcOk = typeof q.mercNpc === "string" && (
-          !!MERC_NPCS[q.mercNpc]
-          || (typeof STATION_FIXERS !== "undefined"
-              && Object.values(STATION_FIXERS).some(f => f.key === q.mercNpc))
-        );
-        check(npcOk, "merc offer must carry valid mercNpc");
+        check(!!RESIDENTS[q.mercNpc], "merc offer must carry valid mercNpc");
         check(typeof q.mercBriefSceneId === "string" && !!VN_SCENES[q.mercBriefSceneId],
           "merc offer must carry a valid mercBriefSceneId");
       }

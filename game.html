@@ -8376,6 +8376,61 @@ const STATION_TABLE = [
   { id: 8, name: "Wrecker's Anchorage", faction: "krag", place: { territory: "Ashfield",   angleDeg: 125, dist: 38000 }, model: "station_krag_wreck", fixer: "fixer_gash" },
   { id: 9, name: "Shrine Terminus",     faction: "nox",  place: { territory: "Pale March", angleDeg: 205, dist: 60000 }, model: "station_nox_shrine", fixer: "fixer_sil" },
 ];
+/*=== HARNESS:CONTENT:RESIDENTS ==============================================*/
+// The people of the stations, one row each: the ten fixers, the three faction contacts, the four roaming fixers. Data only.
+//   key       how scenes (character.portrait), jobs (mercNpc) and stations (fixer) name them
+//   name      as it stands over what they say; the speaker of a scene line
+//   role      fixer: gives the ten jobs of the station (game/station_merc.js); contact: gives the main jobs to the pilots
+//             of the faction; roaming: brings one side job to any board (game/merc_quests.js)
+//   station   where they live, an id of STATION_TABLE; faction: whose contact they are. A roaming fixer has neither
+//   title     a fixer's job, shown on the jobs board and in the station room; a contact's rank in the story, which the
+//             board calls Dock Contact
+//   color     name and portrait card in talks, and a fixer's name on the jobs board
+//   portrait  src, and pos and zoom where the picture needs framing on the 3:4 card (game/visual_novel.js);
+//             the fixers' were made with storyline/prompts/gen_station_fixers.py
+//   look      their model in game/char_rig.js; without one they are only seen as a portrait
+//   blurb     a fixer in one sentence: on the board, and how they open a talk
+const RESIDENT_TABLE = [
+  { key: "fixer_brek", name: "BREK", role: "fixer", station: 0, title: "Berth Boss",    color: "#c8a96e", portrait: { src: "sprites/intro/fixer_brek.png" }, look: "crew_brek",
+    blurb: "Mira's berth boss — wastes nothing, least of all words." },
+  { key: "fixer_june", name: "JUNE", role: "fixer", station: 1, title: "Ash Broker",    color: "#e07a4a", portrait: { src: "sprites/intro/fixer_june.png" },
+    blurb: "Vesper/Cinder ash-trade fixer. Counts slag like coin." },
+  { key: "fixer_sol",  name: "SOL",  role: "fixer", station: 2, title: "Cinder Runner", color: "#ff8c4a", portrait: { src: "sprites/intro/fixer_sol.png" },
+    blurb: "Runs heat and ore through Cinder's furnaces." },
+  { key: "fixer_kith", name: "KITH", role: "fixer", station: 3, title: "Gate Clerk",    color: "#ff6a5e", portrait: { src: "sprites/intro/fixer_kith.png" },
+    blurb: "Arix approach clerk who 'loses' paperwork for a fee." },
+  { key: "fixer_yara", name: "YARA", role: "fixer", station: 4, title: "Ice Warden",    color: "#8fd0ff", portrait: { src: "sprites/intro/fixer_yara.png" },
+    blurb: "Dusk ice-lane warden. Soft voice, hard contracts." },
+  { key: "fixer_toll", name: "TOLL", role: "fixer", station: 5, title: "Claim Agent",   color: "#d8884a", portrait: { src: "sprites/intro/fixer_toll.png" },
+    blurb: "Sorn claim-jumper turned legitimate. Mostly." },
+  { key: "fixer_niv",  name: "NIV",  role: "fixer", station: 6, title: "Tithe Broker",  color: "#b48aff", portrait: { src: "sprites/intro/fixer_niv.png" },
+    blurb: "Halveth tithe-ship broker. Never says the whole price." },
+  { key: "fixer_qen",  name: "QEN",  role: "fixer", station: 7, title: "Vault Liaison", color: "#9a86c4", portrait: { src: "sprites/intro/fixer_qen.png" },
+    blurb: "Nox Prime vault liaison. Patience as a weapon." },
+  { key: "fixer_gash", name: "GASH", role: "fixer", station: 8, title: "Scrap Broker",  color: "#9fd36a", portrait: { src: "sprites/intro/fixer_gash.png" },
+    blurb: "Wrecker's Anchorage scrap king. Free agent, free fire." },
+  { key: "fixer_sil",  name: "SIL",  role: "fixer", station: 9, title: "Shrine Keeper", color: "#c9a8ff", portrait: { src: "sprites/intro/fixer_sil.png" },
+    blurb: "Pale March shrine-keeper. Contracts that feel like rites." },
+
+  { key: "krag_voss", name: "VOSS", role: "contact", faction: "krag", title: "Dockmaster", color: "#ffb45e", portrait: { src: "sprites/krag_leader.png",       pos: "center 12%", zoom: "auto 230%" }, look: "crew_voss" },
+  { key: "vex_dren",  name: "DREN", role: "contact", faction: "vex",  title: "Commodore",  color: "#8fd0ff", portrait: { src: "sprites/station_commander.png", pos: "40% 12%",    zoom: "auto 160%" } },
+  { key: "nox_sive",  name: "SIVE", role: "contact", faction: "nox",  title: "Handler",    color: "#b48aff", portrait: { src: "sprites/nox_leader.png",        pos: "32% 8%",     zoom: "auto 140%" } },
+
+  // The roaming fixers' colours sit outside every faction's palette, so they read as independent.
+  // Old salvage broker, 40 years in the belt. Gruff, precise, short sentences.
+  // Knows where every wreck is and why. Favours: salvage, collect, escort.
+  { key: "harlan", name: "HARLAN", role: "roaming", color: "#c8a96e", portrait: { src: "sprites/intro/harlan.png" } },
+  // Vex data broker, tracks anomalies for insurance clients. Curious, slightly
+  // clinical. Frames everything as "data suggests…". Favours: blackbox, scan, sensor.
+  { key: "zera",   name: "ZERA",   role: "roaming", color: "#7ec8e3", portrait: { src: "sprites/intro/zera.png" } },
+  // Independent fixer working the Nox fringe. Knows too much about things they
+  // shouldn't. Oblique, implies more than they say. Favours: bounty, sabotage, mystery.
+  { key: "pell",   name: "PELL",   role: "roaming", color: "#b48aff", portrait: { src: "sprites/intro/pell.png" } },
+  // Station security contractor, ex-Krag militia. Straight-ahead, tactical.
+  // Mission-brief style: "objective is…", "threat level is…". Favours: clear, assault, rescue.
+  { key: "oryn",   name: "ORYN",   role: "roaming", color: "#ff8c6e", portrait: { src: "sprites/intro/oryn.png" } },
+];
+const RESIDENTS = Object.fromEntries(RESIDENT_TABLE.map(r => [r.key, r]));   // by key
 /*=== HARNESS:CONFIG =========================================================*/
 // Space Hauler v4 — CONFIG, constants, world sizing, engine helpers, sprite
 // framework. Everything below this point is game-side glue; the nine Forge
@@ -28040,7 +28095,7 @@ Object.assign(GAME, {
       toast("AMBUSH — too many contacts. Break for home!", "#ff6b6b", 3.5);
     if (this.radioSay) {
       this.radioSay("dispatch", wing + " — Scopes full. We are not winning this. HOME. NOW.", "#ff6b6b");
-      const who = ({ krag: "VOSS", vex: "DREN", nox: "SIVE" })[s.playerFaction] || "CONTACT";
+      const who = this._mainContactInfo(s).name;
       this.radioSay("dispatch", who + " — Abort the survey. Bring the hull home.", "#ffd27a");
     }
     s._questWpKey = null;
@@ -28154,8 +28209,7 @@ Object.assign(GAME, {
       q.have = Math.min(q.need, prev + n);
       toast(`⊚ ${q.have}/${q.need} ${spec.unit}`, "#57e6ff");
       // Milestone radio from the faction contact (haul stretch engagement)
-      const fac = s.playerFaction || "krag";
-      const who = ({ krag: "VOSS", vex: "DREN", nox: "SIVE" })[fac] || "CONTACT";
+      const who = this._mainContactInfo(s).name;
       if (prev === 0 && q.have > 0) {
         toast(who + " — First units counted. Keep the beam steady.", "#ffd27a", 2.2);
         if (this.radioSay) this.radioSay("dispatch", who + " — First units counted.", "#ffd27a");
@@ -28413,7 +28467,7 @@ Object.assign(GAME, {
   // ---- job providers (lounge: talk to people, one job per provider) --------
   // main    = tutor / story (faction contact)
   // station = berth merc ladder (STATION_FIXERS)
-  // side    = free-roam merc pool (HARLAN/ZERA/PELL/ORYN)
+  // side    = free-roam merc pool (the roaming fixers)
   // open    = territory godo/chain/multi OR Phase 4 combat contract
   questProvider(q) {
     if (!q) return null;
@@ -28781,16 +28835,11 @@ Object.assign(GAME, {
       q._beats.approached = true;
       let line = "On station — objective in range";
       if (q.kind === "merc" && q.mercStationId != null) {
-        const f = (typeof STATION_FIXERS !== "undefined" && STATION_FIXERS[q.mercStationId]) || null;
-        const nm = f ? f.name : "FIXER";
-        line = nm + " — You're on the mark. Work the site.";
+        line = this._stationFixerInfo(q.mercStationId).name + " — You're on the mark. Work the site.";
       } else if (q.kind === "merc" && q.mercNpc) {
-        const npc = (typeof MERC_NPCS !== "undefined" && MERC_NPCS[q.mercNpc]) || null;
-        line = (npc ? npc.name : "FIXER") + " — Site is live. Make it clean.";
+        line = this._sideContactInfo(q).name + " — Site is live. Make it clean.";
       } else if (q.kind === "story") {
-        const fac = s.playerFaction || "krag";
-        const who = ({ krag: "VOSS", vex: "DREN", nox: "SIVE" })[fac] || "CONTACT";
-        line = who + " — Hold the line. Do not leave the mark unfinished.";
+        line = this._mainContactInfo(s).name + " — Hold the line. Do not leave the mark unfinished.";
       } else {
         line = "DISPATCH — Marker locked. Complete the work.";
       }
@@ -29064,69 +29113,34 @@ Object.assign(GAME, {
     return ({ main: "MAIN", station: "STATION", side: "SIDE", open: "OPEN" })[p] || p;
   },
   _jobPortraitSrc(key) {
-    if (!key) return "";
-    // Resolve through VN_ASSETS when present (faction contacts, mercs, fixers).
-    if (typeof VN_ASSETS !== "undefined") {
-      const a = VN_ASSETS[key + "_neutral"] || VN_ASSETS[key];
-      if (a && a.src) return a.src;
-      if (a && a.fallback) {
-        const b = VN_ASSETS[a.fallback];
-        if (b && b.src) return b.src;
-      }
-    }
-    // Common on-disk locations for lounge faces
-    if (key.indexOf("fixer_") === 0 || key === "harlan" || key === "zera"
-        || key === "pell" || key === "oryn")
-      return "sprites/intro/" + key + ".png";
-    if (key === "krag_voss") return "sprites/krag_leader.png";
-    if (key === "vex_dren") return "sprites/station_commander.png";
-    if (key === "nox_sive") return "sprites/nox_leader.png";
-    return "sprites/intro/" + key + ".png";
+    const e = this._vnAssetEntry(key + "_neutral");
+    return e ? e.src : "";
   },
   _mainContactInfo(s) {
-    s = s || this.state;
-    const fac = s.playerFaction || "krag";
-    const pack = (typeof ONBOARD_VN !== "undefined" && ONBOARD_VN[fac]) ? ONBOARD_VN[fac] : null;
-    const name = pack ? pack.speaker : ({ krag: "VOSS", vex: "DREN", nox: "SIVE" }[fac] || "CONTACT");
-    const portrait = pack ? (pack.portrait || "").replace(/_neutral$/, "") : fac + "_leader";
-    // pack.portrait is often "krag_voss" style root
-    const key = pack && pack.portrait ? pack.portrait : ({
-      krag: "krag_voss", vex: "vex_dren", nox: "nox_sive",
-    }[fac] || "krag_voss");
+    const fac = (s || this.state).playerFaction || "krag";
+    const r = RESIDENT_TABLE.find(q => q.role === "contact" && q.faction === fac);
     return {
-      provider: "main", name, title: "Dock Contact",
-      color: pack && pack.speaker ? "#ff9a5a" : "#8fd0ff",
-      portraitKey: key,
+      provider: "main", name: r.name, title: "Dock Contact",
+      color: "#ff9a5a",   // the main slot's own colour on the board; in talks it is r.color
+      portraitKey: r.key,
       blurb: "Your main thread — promotions, the ladder, the next real job.",
     };
   },
   _stationFixerInfo(sid) {
-    const f = (typeof STATION_FIXERS !== "undefined" && STATION_FIXERS[sid]) ? STATION_FIXERS[sid] : null;
-    if (!f) return {
+    const r = STATION_FIXERS[sid];
+    if (!r) return {
       provider: "station", name: "FIXER", title: "Station Fixer",
       color: "#c8a96e", portraitKey: "fixer_brek",
       blurb: "This berth's rank ladder. Ten rungs; finish them in order.",
     };
-    return {
-      provider: "station", name: f.name, title: f.title || "Station Fixer",
-      color: f.color || "#c8a96e", portraitKey: f.key,
-      blurb: f.blurb || "This berth's campaign.",
-    };
+    return { provider: "station", name: r.name, title: r.title, color: r.color, portraitKey: r.key, blurb: r.blurb };
   },
   _sideContactInfo(offerOrHeld) {
-    const npcKey = offerOrHeld && offerOrHeld.mercNpc;
-    const npc = (typeof MERC_NPCS !== "undefined" && npcKey && MERC_NPCS[npcKey]) ? MERC_NPCS[npcKey] : null;
-    if (npc) {
-      return {
-        provider: "side", name: npc.name, title: "Roaming Fixer",
-        color: npc.color || "#7ec8e3", portraitKey: npc.key,
-        blurb: "Free-lane contracts. One at a time.",
-      };
-    }
+    const r = RESIDENTS[offerOrHeld && offerOrHeld.mercNpc];
     return {
-      provider: "side", name: "FIXER", title: "Roaming Fixer",
-      color: "#7ec8e3", portraitKey: "harlan",
-      blurb: "Free-lane contracts. Redock after the tutorial.",
+      provider: "side", name: r ? r.name : "FIXER", title: "Roaming Fixer",
+      color: r ? r.color : "#7ec8e3", portraitKey: r ? r.key : "harlan",
+      blurb: r ? "Free-lane contracts. One at a time." : "Free-lane contracts. Redock after the tutorial.",
     };
   },
   _openContactInfo() {
@@ -29774,7 +29788,7 @@ Object.assign(GAME, {
       check(this.questProvider({ kind: "multi" }) === "open", "multi → open");
 
       // Portraits resolve
-      for (const key of ["krag_voss", "vex_dren", "nox_sive", "harlan", "fixer_brek", "zera", "station_clerk"]) {
+      for (const key of [...Object.keys(RESIDENTS), "station_clerk"]) {
         const src = this._jobPortraitSrc(key);
         check(!!src && src.indexOf("sprites/") === 0, "portrait path for " + key + ": " + src);
       }
@@ -41687,19 +41701,16 @@ const VN_ASSETS = {
   vex_splash_banners:       { src: "sprites/intro/act_vex_banners.png" },
   nox_splash_census:        { src: "sprites/intro/act_nox_census.png" },
   nox_splash_wrong_question:{ src: "sprites/intro/act_nox_wrong_q.png" },
-  // portraits — the five shipped character paintings (sprites.js:113-117)
+  // portraits of who is not in content/residents.js, and everyone's expressions
   // zoom is height-based ("auto N%") so the vertical crop is exact — it's what
   // crops the baked-in title lettering off krag_leader.png. Calibrated by eye
   // in the live card; re-tune if the source art changes.
-  krag_voss_neutral:   { src: "sprites/krag_leader.png",       pos: "center 12%", zoom: "auto 230%", edge: "#ffb45e" },
   krag_voss_proud:     { fallback: "krag_voss_neutral" },
   krag_voss_angry:     { fallback: "krag_voss_neutral" },
   vex_kael_neutral:    { src: "sprites/vex_leader.png",        pos: "center 10%", zoom: "auto 110%", edge: "#ff6a5e" },
   vex_kael_tense:      { fallback: "vex_kael_neutral" },
   vex_kael_angry:      { fallback: "vex_kael_neutral" },
-  vex_dren_neutral:    { src: "sprites/station_commander.png", pos: "40% 12%",    zoom: "auto 160%", edge: "#8fd0ff" },
   vex_dren_grim:       { fallback: "vex_dren_neutral" },
-  nox_sive_neutral:    { src: "sprites/nox_leader.png",        pos: "32% 8%",     zoom: "auto 140%", edge: "#b48aff" },
   nox_sive_pleased:    { fallback: "nox_sive_neutral" },
   player_hauler_neutral: { src: "sprites/commander_portrait.png", pos: "center 8%", zoom: "auto 180%", edge: "#57d1c9" },
   player_hauler_weary:   { fallback: "player_hauler_neutral" },
@@ -41728,23 +41739,14 @@ const VN_ASSETS = {
   krag_archivist_neutral: { src: "sprites/intro/krag_archivist_neutral.png", edge: "#c98f4e" },
   krag_harrow_neutral:    { src: "sprites/intro/krag_harrow_neutral.png", edge: "#ffd08a" },
   krag_harrow_weary:      { src: "sprites/intro/krag_harrow_neutral.png", edge: "#ffd08a" },
-  // job-board fixers — dedicated portraits (sprites/intro/)
-  harlan_neutral: { src: "sprites/intro/harlan.png", edge: "#c8a96e" },
-  zera_neutral:   { src: "sprites/intro/zera.png",   edge: "#7ec8e3" },
-  pell_neutral:   { src: "sprites/intro/pell.png",   edge: "#b48aff" },
-  oryn_neutral:   { src: "sprites/intro/oryn.png",   edge: "#ff8c6e" },
   // lounge OPEN contact (Bay Contractor / DISPATCH) — edge matches _openContactInfo
   station_clerk_neutral: { src: "sprites/intro/station_clerk.png", edge: "#9aa7b8" },
-  station_clerk:         { src: "sprites/intro/station_clerk.png", edge: "#9aa7b8" },
 };
 
 // speaker name → dialogue-box name colour (null speaker = italic narration)
 const VN_CAST = {
   "YOU":    "#57d1c9",
-  "VOSS":   "#ffb45e",
   "KAEL":   "#ff6a5e",
-  "DREN":   "#8fd0ff",
-  "SIVE":   "#b48aff",
   // companions — name colours match their portrait edge in VN_ASSETS
   "REVA":   "#e0a878",
   "CADE":   "#ffa08f",
@@ -41768,13 +41770,13 @@ const VN_CAST = {
   // is the first voice in the game that wants nothing from your faction.
   "WREN":      "#9fd36a",
   "THE PANEL": "#8fd8ff",
-  // job-board fixers — four recurring NPC quest-givers in the mercenary phase.
-  // Colours sit outside every faction's palette so they read as independent.
-  "HARLAN":    "#c8a96e",    // old salvage broker, weathered belt-gold
-  "ZERA":      "#7ec8e3",    // Vex data broker, cool instrument-blue
-  "PELL":      "#b48aff",    // Nox fringe fixer, soft violet
-  "ORYN":      "#ff8c6e",    // ex-Krag security contractor, warning-orange
 };
+
+// The people of content/residents.js bring their own portrait card and name colour.
+for (const r of RESIDENT_TABLE) {
+  VN_ASSETS[r.key + "_neutral"] = { ...r.portrait, edge: r.color };
+  VN_CAST[r.name] = r.color;
+}
 
 const VN_TYPE_MS = 14;          // typewriter cadence (2 chars per tick)
 
@@ -44494,7 +44496,7 @@ const ONBOARD_MISSION_BG = {
 };
 
 const ONBOARD_VN = {
-  krag: { bg: "bg_krag_dock", portrait: "krag_voss", pos: "right", speaker: "VOSS",
+  krag: { bg: "bg_krag_dock", contact: "krag_voss", pos: "right",
     // hire: after cold open, before any quest — introduce pilot + contact
     hire: {
       splash: "onboard_dock_crowd",
@@ -44675,7 +44677,7 @@ const ONBOARD_VN = {
       "Close shave. Whoever painted that arc knew the marks before you did. I am going to find out whose ledger that was.",
       "You are not going back out empty-handed. Refinery. A drone. Then we talk about what you almost died for.",
     ] },
-  vex: { bg: "bg_vex_hangar", portrait: "vex_dren", pos: "right", speaker: "DREN",
+  vex: { bg: "bg_vex_hangar", contact: "vex_dren", pos: "right",
     hire: {
       splash: "act_vex_hangar_crowd",
       arrive: [
@@ -44851,7 +44853,7 @@ const ONBOARD_VN = {
       "Someone used my survey as bait. I dislike being used. I dislike my pilots being used more.",
       "Refine. Fit a drone. Then we discuss who thought Dominion signatures were expendable.",
     ] },
-  nox: { bg: "bg_nox_cryo", portrait: "nox_sive", pos: "center", speaker: "SIVE",
+  nox: { bg: "bg_nox_cryo", contact: "nox_sive", pos: "center",
     hire: {
       splash: "act_nox_dock_haze",
       arrive: [
@@ -45036,10 +45038,10 @@ const ONBOARD_VN = {
 // trap / outro unchanged (single dock scene).
 (function () {
   for (const fac in ONBOARD_VN) {
-    const v = ONBOARD_VN[fac];
+    const v = ONBOARD_VN[fac], speaker = RESIDENTS[v.contact].name;
     const add = (sc) => { VN_SCENES[sc.id] = sc; };
     const contact = (expr) =>
-      ({ portrait: v.portrait, expression: expr || "neutral", position: v.pos });
+      ({ portrait: v.contact, expression: expr || "neutral", position: v.pos });
     const you = (expr) =>
       ({ portrait: "player_hauler", expression: expr || "weary", position: "left" });
 
@@ -45057,7 +45059,7 @@ const ONBOARD_VN = {
       add({ id: fac + "_hire_03", background: v.bg,
         character: contact("neutral"),
         dialogue: (v.hire.offer || []).map(text =>
-          typeof text === "string" ? { speaker: v.speaker, text } : text),
+          typeof text === "string" ? { speaker, text } : text),
         choices: null, next: null, autoAdvance: null });
     }
 
@@ -45074,18 +45076,18 @@ const ONBOARD_VN = {
         choices: null, next: briefId, autoAdvance: null });
       add({ id: briefId, background: v.bg,
         character: contact("neutral"),
-        dialogue: (v.lines[key] || []).map(text => ({ speaker: v.speaker, text })),
+        dialogue: (v.lines[key] || []).map(text => ({ speaker, text })),
         choices: null, next: null, autoAdvance: null });
     });
 
     // trap + outro (dock, contact voice only)
     add({ id: fac + "_onb_trap", background: v.bg,
       character: contact("neutral"),
-      dialogue: (v.trap || []).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (v.trap || []).map(text => ({ speaker, text })),
       choices: null, next: "merc_ambush_01", autoAdvance: null });
     add({ id: fac + "_onb_outro", background: v.bg,
       character: contact("neutral"),
-      dialogue: (v.outro || []).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (v.outro || []).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
 
     // After special_scout: wing debrief (trap/bond) → contact close-shave → refine splash.
@@ -45106,38 +45108,38 @@ const ONBOARD_VN = {
     add({ id: fac + "_scout_close", background: v.bg,
       character: contact("neutral"),
       dialogue: (v.scoutClose || ["Close shave. Come in."]).map(text =>
-        ({ speaker: v.speaker, text })),
+        ({ speaker, text })),
       choices: null, next: refineSplash, autoAdvance: null });
 
     // Home-war mid-beats (not ladder rungs) — fired from tickFactionCampaign.
     const beats = v.campBeats || {};
     add({ id: fac + "_camp_held5", background: "onboard_home_held",
       character: contact("neutral"),
-      dialogue: (beats.held5 || ["Five platforms. Keep going."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.held5 || ["Five platforms. Keep going."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_lane", background: "onboard_home_lanes",
       character: contact("neutral"),
-      dialogue: (beats.lane || ["A lane is live. That is logistics."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.lane || ["A lane is live. That is logistics."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_maxed", background: "onboard_home_yards",
       character: contact("neutral"),
-      dialogue: (beats.maxed || ["The home wedge is yours. Come in."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.maxed || ["The home wedge is yours. Come in."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_inv_first", background: "onboard_invade_front",
       character: contact("neutral"),
-      dialogue: (beats.inv_first || ["First platform in their wedge. Hold it."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.inv_first || ["First platform in their wedge. Hold it."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_inv_push", background: "onboard_invade_front",
       character: contact("neutral"),
-      dialogue: (beats.inv_push || ["Keep expanding from what you hold."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.inv_push || ["Keep expanding from what you hold."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_inv_lane", background: "onboard_invade_lanes",
       character: contact("neutral"),
-      dialogue: (beats.inv_lane || ["A lane into their wedge."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.inv_lane || ["A lane into their wedge."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_inv_taken", background: "onboard_invade_lanes",
       character: contact("neutral"),
-      dialogue: (beats.inv_taken || ["The border files under you. Come in."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.inv_taken || ["The border files under you. Come in."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
   }
 
@@ -48136,30 +48138,6 @@ const MERC_SITE_LORE = {
 // Self-test: gated by onb_done so the existing questsSelfTest board-size
 // checks (3-5 offers) are unaffected.
 
-/* ---- NPC quest-givers -------------------------------------------------------
-   Four recurring "fixers" who appear on station job boards. Each has a
-   distinct voice and gravitates toward certain mission flavours.
-   key   — used as portrait root in VN_ASSETS (harlan_neutral, etc.)
-   name  — ALLCAPS speaker label in VN dialogue boxes
-   color — name colour in the dialogue box (mirrored in VN_CAST)              */
-const MERC_NPCS = {
-  harlan: { key: "harlan", name: "HARLAN", color: "#c8a96e" },
-  // Old salvage broker, 40 years in the belt. Gruff, precise, short sentences.
-  // Knows where every wreck is and why. Favours: salvage, collect, escort.
-
-  zera: { key: "zera", name: "ZERA", color: "#7ec8e3" },
-  // Vex data broker, tracks anomalies for insurance clients. Curious, slightly
-  // clinical. Frames everything as "data suggests…". Favours: blackbox, scan, sensor.
-
-  pell: { key: "pell", name: "PELL", color: "#b48aff" },
-  // Independent fixer working the Nox fringe. Knows too much about things she
-  // shouldn't. Oblique, implies more than she says. Favours: bounty, sabotage, mystery.
-
-  oryn: { key: "oryn", name: "ORYN", color: "#ff8c6e" },
-  // Station security contractor, ex-Krag militia. Straight-ahead, tactical.
-  // Mission-brief style: "objective is…", "threat level is…". Favours: clear, assault, rescue.
-};
-
 /* ---- Site type lore pools ---------------------------------------------------
    Defined in src/lore/site_lore.js (loaded before this file in build.py).
    10 variants per type. One is picked at random when a quest is offered and
@@ -48173,7 +48151,7 @@ const MERC_NPCS = {
    fallback   — used if the primary can't find a target in this territory.
    reward     — preset credits; overrides the territory difficulty band.
    title      — ALL-CAPS HUD label.
-   npc        — one of harlan|zera|pell|oryn; drives the briefing voice/portrait.
+   npc        — key of a roaming fixer (content/residents.js); drives the briefing voice/portrait.
    siteType   — one of shipwreck|outpost|heavy_body|debris_field; selects lore pool.
    briefLine2 — the actual job ask (1 line, in the NPC's voice). Shown on the
                  board as a teaser; the lore opener is picked from siteType pool.
@@ -48474,7 +48452,7 @@ if (MERC_QUEST_POOL.length !== 50) {
   };
 
   for (const sp of MERC_QUEST_POOL) {
-    const npc = MERC_NPCS[sp.npc];
+    const npc = RESIDENTS[sp.npc];
     const lorePool = MERC_SITE_LORE[sp.siteType] || MERC_SITE_LORE.shipwreck;
     VN_SCENES["merc_brief_" + sp.id] = {
       id:         "merc_brief_" + sp.id,
@@ -48549,7 +48527,7 @@ Object.assign(GAME, {
 
       const lorePool = MERC_SITE_LORE[spec.siteType] || MERC_SITE_LORE.shipwreck;
       const loreVariant = lorePool[(rnd() * lorePool.length) | 0];
-      this._mercBuildBriefScene(spec, MERC_NPCS[spec.npc], loreVariant);
+      this._mercBuildBriefScene(spec, RESIDENTS[spec.npc], loreVariant);
 
       q.kind = "merc";
       q.status = "offer";
@@ -48609,12 +48587,10 @@ Object.assign(GAME, {
     }
     // Short completion VO if possible
     if (!HEADLESS && typeof VN_SCENES !== "undefined" && VN_SCENES.merc_complete && !this._vn) {
-      const npcName = (q.mercNpc && STATION_FIXERS && Object.values(STATION_FIXERS).find(f => f.key === q.mercNpc))
-        || (typeof MERC_NPCS !== "undefined" && MERC_NPCS[q.mercNpc]);
-      if (npcName && VN_SCENES.merc_complete) {
-        const who = npcName.name || "FIXER";
+      const npc = RESIDENTS[q.mercNpc];
+      if (npc) {
         VN_SCENES.merc_complete.dialogue = [
-          { speaker: who, text: "Job's closed. Credits are yours. Come back when you want harder work." },
+          { speaker: npc.name, text: "Job's closed. Credits are yours. Come back when you want harder work." },
         ];
       }
       // non-blocking: skip auto VN to avoid stacking on turn-in UI; toast is enough
@@ -48641,7 +48617,7 @@ Object.assign(GAME, {
           "spec " + sp.id + " missing title");
         check(typeof sp.reward === "number" && sp.reward > 0,
           "spec " + sp.id + " invalid reward");
-        check(typeof sp.npc === "string" && !!MERC_NPCS[sp.npc],
+        check(!!RESIDENTS[sp.npc] && RESIDENTS[sp.npc].role === "roaming",
           "spec " + sp.id + " invalid npc: " + sp.npc);
         check(typeof sp.siteType === "string" && !!(MERC_SITE_LORE[sp.siteType]),
           "spec " + sp.id + " invalid siteType: " + sp.siteType);
@@ -48673,12 +48649,7 @@ Object.assign(GAME, {
         check(typeof q.title === "string" && q.title.length > 0, "merc offer missing title");
         check(typeof q.description === "string" && q.description.length > 0, "merc offer missing description");
         check(q.reward > 0, "merc offer reward must be positive");
-        const npcOk = typeof q.mercNpc === "string" && (
-          !!MERC_NPCS[q.mercNpc]
-          || (typeof STATION_FIXERS !== "undefined"
-              && Object.values(STATION_FIXERS).some(f => f.key === q.mercNpc))
-        );
-        check(npcOk, "merc offer must carry valid mercNpc");
+        check(!!RESIDENTS[q.mercNpc], "merc offer must carry valid mercNpc");
         check(typeof q.mercBriefSceneId === "string" && !!VN_SCENES[q.mercBriefSceneId],
           "merc offer must carry a valid mercBriefSceneId");
       }
@@ -48767,30 +48738,8 @@ Object.assign(GAME, {
 //
 // Spec id form: st{stationId}_r{rank}  e.g. st0_r7
 
-const FIXERS = [
-  { key: "fixer_brek", name: "BREK",  color: "#c8a96e", title: "Dock Foreman",
-    voice: "gruff", blurb: "Mira's berth boss — wastes nothing, least of all words." },
-  { key: "fixer_june", name: "JUNE",  color: "#e07a4a", title: "Ash Broker",
-    voice: "dry", blurb: "Vesper/Cinder ash-trade fixer. Counts slag like coin." },
-  { key: "fixer_sol", name: "SOL",   color: "#ff8c4a", title: "Cinder Runner",
-    voice: "hot", blurb: "Runs heat and ore through Cinder's furnaces." },
-  { key: "fixer_kith", name: "KITH",  color: "#ff6a5e", title: "Gate Clerk",
-    voice: "formal", blurb: "Arix approach clerk who 'loses' paperwork for a fee." },
-  { key: "fixer_yara", name: "YARA",  color: "#8fd0ff", title: "Ice Warden",
-    voice: "cool", blurb: "Dusk ice-lane warden. Soft voice, hard contracts." },
-  { key: "fixer_toll", name: "TOLL",  color: "#d8884a", title: "Claim Agent",
-    voice: "sharp", blurb: "Sorn claim-jumper turned legitimate. Mostly." },
-  { key: "fixer_niv", name: "NIV",   color: "#b48aff", title: "Tithe Broker",
-    voice: "soft", blurb: "Halveth tithe-ship broker. Never says the whole price." },
-  { key: "fixer_qen", name: "QEN",   color: "#9a86c4", title: "Vault Liaison",
-    voice: "cold", blurb: "Nox Prime vault liaison. Patience as a weapon." },
-  { key: "fixer_gash", name: "GASH",  color: "#9fd36a", title: "Scrap Broker",
-    voice: "merc", blurb: "Wrecker's Anchorage scrap king. Free agent, free fire." },
-  { key: "fixer_sil", name: "SIL",   color: "#c9a8ff", title: "Shrine Keeper",
-    voice: "quiet", blurb: "Pale March shrine-keeper. Contracts that feel like rites." },
-];
 // by station id
-const STATION_FIXERS = STATION_TABLE.map(row => FIXERS.find(f => f.key === row.fixer));
+const STATION_FIXERS = STATION_TABLE.map(row => RESIDENT_TABLE.find(r => r.role === "fixer" && r.station === row.id));
 
 // Rank ladder: action escalates; late ranks require carrier decks + pay loot.
 // minEscortCap gates accept (escortCap from hull.escortSlots).
@@ -48842,7 +48791,6 @@ const STATION_MERC_POOL = [];
         minEscortCap: step.minEscort,
         boostMin: step.boost[0], boostMax: step.boost[1],
         rewardK: step.rewardK, lootTier: step.loot,
-        npc: fixer.key, npcName: fixer.name, npcColor: fixer.color,
         tag: step.tag, ask: step.ask,
         siteType: step.rank <= 3 ? "debris_field"
           : step.rank <= 5 ? "shipwreck"
@@ -48855,29 +48803,8 @@ const STATION_MERC_POOL = [];
   }
 })();
 
-// Register VN brief scenes for station mercs + cast colours.
+// Register VN brief scenes for station mercs.
 (function registerStationMercVN() {
-  if (typeof VN_SCENES === "undefined") return;
-  // Cast colours
-  if (typeof VN_CAST !== "undefined") {
-    for (const f of FIXERS) VN_CAST[f.name] = f.color;
-  }
-  // Portraits: prefer generated sprites/intro/<key>.png; else fall back to
-  // commander with the fixer's edge colour (no wrong faction-leader face).
-  if (typeof VN_ASSETS !== "undefined") {
-    for (const f of FIXERS) {
-      const key = f.key + "_neutral";
-      if (!VN_ASSETS[key]) {
-        VN_ASSETS[key] = {
-          src: "sprites/intro/" + f.key + ".png",
-          edge: f.color,
-        };
-        // If the PNG is missing at runtime the browser shows empty; generate
-        // via storyline/prompts/gen_station_fixers.py. Soft alias:
-        VN_ASSETS[f.key] = VN_ASSETS[key];
-      }
-    }
-  }
   if (!VN_SCENES.merc_accept) {
     VN_SCENES.merc_accept = {
       id: "merc_accept", background: "bg_wreckers_anchorage", character: null,
@@ -49057,7 +48984,9 @@ Object.assign(GAME, {
       for (const { id: sid } of STATION_TABLE)
         for (let r = 1; r <= 10; r++)
           check(ids.has("st" + sid + "_r" + r), "missing st" + sid + "_r" + r);
-      check(STATION_FIXERS.every(Boolean) && new Set(STATION_FIXERS).size === FIXERS.length, "every station has its own fixer");
+      check(STATION_TABLE.every(row => STATION_FIXERS[row.id] === RESIDENTS[row.fixer]), "every station has its own fixer, the same in both tables");
+      check(RESIDENT_TABLE.filter(r => r.role === "fixer").length === STATION_TABLE.length, "one fixer per station");
+      for (const r of RESIDENT_TABLE) if (r.look) check(!!CharRig.LOOKS[r.look], r.key + ": no look " + r.look);
 
       this.init();
       const s = this.state;
@@ -67364,7 +67293,7 @@ const OVERWORLD = (() => {
       folk: [
         { id: 'ingrid', name: 'Ingrid', quest: 'd_grain', chat: ['Snow on the beds is fine. Ice is not.', 'Long nights here. Sleep when you can.'] },
         { id: 'bjorn', name: 'Bjorn', quest: 'd_ice', chat: ['Ice miner, thirty years. Fingers still work.', 'The crystals sing when it is cold enough.'] },
-        { id: 'sol', name: 'Sol', chat: ['Furs, seeds, tools. All cost more in the dark.', 'Grain sells well when the storms come.'] },
+        { id: 'sol', name: 'Rurik', chat: ['Furs, seeds, tools. All cost more in the dark.', 'Grain sells well when the storms come.'] },
         { id: 'vale', name: 'Warden Vale', quest: 'd_lanterns', chat: ['The dark comes early. We keep the lanterns lit.', 'Nothing walks the road at night. Nothing we have seen.'] },
         { id: 'nils', name: 'Nils', chat: ['My sled goes faster than your ship!', 'I saw motes over the lake. Purple ones!'] },
         { id: 'greta', name: 'Old Greta', chat: ['We came for the crystals and stayed for the quiet.', 'Amber light keeps the cold out. Sit by it.'] },
@@ -67385,7 +67314,7 @@ const OVERWORLD = (() => {
         { id: 'mirela', name: 'Mirela', chat: ['Fortress prices, but fair.', 'Glow berries fetch a fortune off-world.'] },
         { id: 'orin', name: 'Captain Orin', quest: 'v_palisade', chat: ['The garrison keeps the jungle out. Mostly.', 'Stay inside the palisade after dark.'] },
         { id: 'fen', name: 'Fen', chat: ['My crystal glows when I sing to it!', 'The vines grow a hand a day. I measured.'] },
-        { id: 'yara', name: 'Elder Yara', chat: ['The crystals were here before us. They will be here after.', 'Listen to the grove. It hums.'] },
+        { id: 'yara', name: 'Elder Amsel', chat: ['The crystals were here before us. They will be here after.', 'Listen to the grove. It hums.'] },
         { id: 'cal', name: 'Cal', chat: ['Pad is cleared of vines. For now.', 'Fuelled and patched. Watch the canopy on lift.'] },
         { id: 'sable', name: 'Sable', gift: 'grape', chat: ['Orchard is mine, but the berries share themselves.', 'Vine grapes go wild here. Take seeds.'] },
         { id: 'rhys', name: 'Rhys', chat: ['I range the far bank. Nothing out there but trees. Probably.', 'The bridge is older than the fort.'] },
