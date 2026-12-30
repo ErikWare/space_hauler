@@ -30,4 +30,4 @@
 - **U-29** ANSWERED 2026-12-30: no, go on with the redesign, bigger, less detail, clay feel (decision 17); U-28 with it. Before the worlds are rebuilt: a rough playable first fifteen minutes of Mira at full size, plain ground, judged for fun (SH-100)? Default: yes, SH-64 waits for it.
 - **U-30** ANSWERED 2026-12-30: "yes this is all great in the direction, lets do this" (SH-103). A loot design in the manner of Diablo 2 (short runs, random drops, rare finds worth a lot of gold), on today's item system, for space fights and caves? Default: yes, a design first, after the battle simulator reports.
 - **U-31** Judge Mira Station's four halls in the game (SH-52): dock at Mira, walk through the doorways. Default: they stay as built and SH-42 builds the other nine stations the same way.
-- **U-32** Painted portraits of Hobb, Tolva and Jory need `grok login` on this Mac. Default: close pictures of their models stay.
+- **U-32** ANSWERED 2026-12-30: no Grok any more, go with what we have (decision 19). Painted portraits of Hobb, Tolva and Jory need `grok login` on this Mac. Default: close pictures of their models stay.
