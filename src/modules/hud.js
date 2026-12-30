@@ -152,6 +152,13 @@
                + hx(ch(a, 2) + (ch(b, 2) - ch(a, 2)) * t);
   }
 
+  // A bar's own colours, lighter and darker: worked out once for each colour, not in every frame.
+  var LIGHT = new Map(), DARK = new Map(), GLINT = new Map();
+  function tint(kept, color, to, t) {
+    var v = kept.get(color); if (!v) kept.set(color, v = hexLerp(color, to, t));
+    return v;
+  }
+
   // Charge-arc color ramp (spec §3.3): charge0 → charge1 → charge2 as t goes 0→1.
   function chargeColor(t) {
     t = t < 0 ? 0 : (t > 1 ? 1 : t);
@@ -286,9 +293,9 @@
       rrect(ctx, x, y, w, h, r); ctx.clip();
       var fw = Math.max(h, w * ratio);
       var g = ctx.createLinearGradient(x, y, x, y + h);
-      g.addColorStop(0, hexLerp(color, "#ffffff", 0.30));
+      g.addColorStop(0, tint(LIGHT, color, "#ffffff", 0.30));
       g.addColorStop(0.55, color);
-      g.addColorStop(1, hexLerp(color, "#000000", 0.30));
+      g.addColorStop(1, tint(DARK, color, "#000000", 0.30));
       ctx.fillStyle = g;
       rrect(ctx, x, y, fw, h, r); ctx.fill();
       // gloss band along the top third
@@ -297,7 +304,7 @@
       ctx.globalAlpha = 1;
       // bright leading cap
       if (ratio < 0.99) {
-        ctx.fillStyle = hexLerp(color, "#ffffff", 0.55);
+        ctx.fillStyle = tint(GLINT, color, "#ffffff", 0.55);
         ctx.fillRect(x + fw - 2 * k, y, 2 * k, h);
       }
       ctx.restore();
@@ -330,9 +337,9 @@
       var fh = Math.max(w, h * ratio);
       var fy = y + h - fh;                       // grows up from the bottom
       var g = ctx.createLinearGradient(x, fy, x + w, fy);
-      g.addColorStop(0, hexLerp(color, "#ffffff", 0.30));
+      g.addColorStop(0, tint(LIGHT, color, "#ffffff", 0.30));
       g.addColorStop(0.55, color);
-      g.addColorStop(1, hexLerp(color, "#000000", 0.30));
+      g.addColorStop(1, tint(DARK, color, "#000000", 0.30));
       ctx.fillStyle = g;
       rrect(ctx, x, fy, w, fh, r); ctx.fill();
       // gloss band down the left third
@@ -341,7 +348,7 @@
       ctx.globalAlpha = 1;
       // bright cap at the top of the fill
       if (ratio < 0.99) {
-        ctx.fillStyle = hexLerp(color, "#ffffff", 0.55);
+        ctx.fillStyle = tint(GLINT, color, "#ffffff", 0.55);
         ctx.fillRect(x, fy, w, 2 * k);
       }
       ctx.restore();

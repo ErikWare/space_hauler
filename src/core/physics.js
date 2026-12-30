@@ -62,24 +62,26 @@ Object.assign(GAME, {
   //   are the mirror-halves of the eight surrounding cells, so every pair is
   //   visited exactly once.
   ROCK_NB: [[1, 0], [-1, 1], [0, 1], [1, 1]],
+  ROCK_GRID: { at: new Map(), cells: [] },   // used again every frame
   rockPairPass(near) {
-    const s = this.state, CELL = CONFIG.collCell, grid = new Map(), cells = [];
+    // all of them lie near the ship, so a cell's key is a small whole number counted from the ship's own cell
+    const s = this.state, CELL = CONFIG.collCell, { at: grid, cells } = this.ROCK_GRID, x0 = Math.floor(s.x / CELL) - 512, y0 = Math.floor(s.y / CELL) - 512; let used = 0; grid.clear();
     for (let a = 0; a < near.length; a++) {
       const i = near[a];
       if (this.isTowed("rocks", i)) continue;
-      const r = s.rocks[i], cx = Math.floor(r.x / CELL), cy = Math.floor(r.y / CELL), k = cx + ":" + cy;
+      const r = s.rocks[i], cx = Math.floor(r.x / CELL), cy = Math.floor(r.y / CELL), k = (cx - x0) * 1024 + cy - y0;
       let c = grid.get(k);
-      if (!c) { c = { cx, cy, list: [] }; grid.set(k, c); cells.push(c); }
+      if (!c) { c = cells[used] || (cells[used] = { key: 0, list: [] }); used++; c.key = k; c.list.length = 0; grid.set(k, c); }
       c.list.push(i);
     }
-    for (const c of cells) {
-      const L = c.list;
+    for (let n = 0; n < used; n++) {
+      const c = cells[n], L = c.list;
       for (let a = 0; a < L.length; a++) {
         const A = s.rocks[L[a]], ar = A.size * 20;
         for (let b = a + 1; b < L.length; b++) { const B = s.rocks[L[b]];
           this.circleHit(A, ar, A.mass, B, B.size * 20, B.mass); }
         for (const [ox, oy] of this.ROCK_NB) {
-          const oc = grid.get((c.cx + ox) + ":" + (c.cy + oy));
+          const oc = grid.get(c.key + ox * 1024 + oy);
           if (!oc) continue;
           for (const bi of oc.list) { const B = s.rocks[bi];
             this.circleHit(A, ar, A.mass, B, B.size * 20, B.mass); }

@@ -127,7 +127,7 @@ function nearestInfluenceHit(x, y) {
   for (let i = 0; i < ops.length; i++) {
     const o = ops[i];
     if (!o || o.owner === "pirate" || !o.owner) continue;
-    const d = Math.hypot(x - o.x, y - o.y);
+    const dx = x - o.x, dy = y - o.y, d = Math.sqrt(dx * dx + dy * dy);   // asked every frame for every outpost: Math.hypot makes garbage
     if (d <= opR && d < bestD) {
       best = { kind: "outpost", faction: o.owner, outpost: o };
       bestD = d; bestR = opR;
