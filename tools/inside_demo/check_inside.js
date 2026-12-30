@@ -29,7 +29,7 @@ for (const kind of InsideRig.KINDS) {
     for (const [name] of row.stands) ck(R.things.some(t => t[0] === name), at + 'no ' + name); least = Math.min(least, stands); most = Math.max(most, stands); if (!turn) looks.add(JSON.stringify(R.things.map(t => t.slice(0, 3))));
     for (const q of R.openings) if (q.seen && q.side !== 'front' && !q.row) {   // the flank that stands behind, whole
       const wall = turn ? 'n' : 'w'; if (q.side !== (turn ? 'right' : 'left')) continue; const L = turn ? w : h, m = turn ? L / 2 + q.x / HallRig.U : L / 2 - q.x / HallRig.U; R.things.forEach(([name, x0, y0, o]) => { const D = InsidePieces.PIECES[name]; if (D.flat) return; const [a, b] = o.turn ? [D.size[1], D.size[0]] : D.size, near = wall === 'n' ? y0 === 0 && x0 < m + q.w / 2 && x0 + a > m - q.w / 2 : x0 === 0 && y0 < m + q.w / 2 && y0 + b > m - q.w / 2; ck(!near || (D.high || 1) <= q.y - q.h / 2 + 0.01, at + name + ' stands before the window'); });
-      for (const [name, along, side] of R.hung) ck(side !== wall || Math.abs(along - m) > 0.7, at + name + ' hangs over the window');
+      for (const [name, along, side] of R.hung) ck(side !== wall || Math.abs(along - m) > 1.1, at + name + ' hangs over the window');
     }
   }
   ck(looks.size > 120, kind + ': only ' + looks.size + ' rooms from 200 seeds'); ck(least >= 6 && most <= 13, kind + ': ' + least + ' to ' + most + ' pieces'); console.log(kind + ': ' + looks.size + ' different rooms of 200, ' + least + ' to ' + most + ' pieces');

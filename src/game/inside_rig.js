@@ -113,7 +113,7 @@ const InsideRig = (() => {
     const holes = F ? [] : sides.flatMap(s => of(s).map(q => ({ s, q }))), mid = [w * U / 2, 0, h * U / 2], key = [0, 1, 2].map(i => mid[i] + SUN[i] * 5), px = p => [p[0] / U, p[2] / U, p[1]];
     const lights = [[...px(key), { r: 11, c: [1, 0.95, 0.87], k: 17 * air[1], halo: 0 }], ...holes.filter(({ s, q }) => q.seen && (s.id === 'n' || s.id === 'w')).map(({ s, q }) => [...px(world(s, [q.x, q.y, 0.5])), { r: 3, c: [0.82, 0.92, 1], k: 0.55, halo: 0 }]), ...(F ? [[w / 2, h / 2, 1.9, { r: 4, c: W.lamp, k: 1.6, halo: 0 }]] : [])];
     const R = {
-      name: row.name, kind, seed: seed % 9973 * 1.37, high: peak, zoom: clamp(390 / ((w + h) * TILE * V.right[0] + 34), 0.86, 1.06), rim: [8, 64, 70], fill: '#120d0b', still: 1, map: range2(h, y => range2(w, x => gone(x, y) ? ' ' : '.').join('')), start: turn ? { x: w - 1, y: at } : { x: at, y: h - 1 }, doors: [{ to, side, at, wide: D.tiles }],
+      name: row.name, kind, seed: seed % 9973 * 1.37, high: peak, zoom: F ? 1.15 : clamp(390 / ((w + h) * TILE * V.right[0] + 34), 0.86, 1.06), rim: [8, 64, 70], fill: '#120d0b', still: 1, map: range2(h, y => range2(w, x => gone(x, y) ? ' ' : '.').join('')), start: turn ? { x: w - 1, y: at } : { x: at, y: h - 1 }, doors: [{ to, side, at, wide: D.tiles }],
       things: plan.things, hung: plan.hung, lights, stains: [], sun: 2.1, sunFrom: SUN, ambient: air[0], motes: 12, haze: 0, openings: B.openings, building: def.id, tones: [W.wood, W.dark, W.dark].map((s, i) => '#' + tint(s.c, -0.12 * i).toString(16).padStart(6, '0')), pieces: book(W, B, row),
       sunAt: p => holes.some(({ s, q }) => { const f = s.rot[1] ? 0 : 2, t = (s.p[f] - p[f]) / SUN[f]; if (t <= 0) return false; const x = p[2 - f] + SUN[2 - f] * t, l = s.rot[1] ? s.p[2] - x : x - s.p[0]; return abs(l - q.x) < q.w / 2 && abs(p[1] + SUN[1] * t - q.y) < q.h / 2; }) ? 0.6 : 0,
       folk: (row.folk || []).map(f => ({ ...f })),
@@ -189,7 +189,7 @@ const InsideRig = (() => {
   }
   // On the walls: a lamp, and what else the row hangs there, clear of windows, corners and whatever tall stands below.
   function hang(row, B, { w, h, S, panes, things, cells }, rnd, mix) {
-    if (B.dome) return []; const out = [], tallAt = (id, v) => things.some(t => t.P.high > 0.95 && cells(t.P, t.at).some(([x, y]) => id === 'n' ? !y && v > x - 0.35 && v < x + 1.35 : !x && v > y - 0.35 && v < y + 1.35)), room = (id, v) => v > 0.6 && v < (id === 'n' ? w : h) - 0.6 && !panes.some(q => q.id === id && v > q.a - 0.5 && v < q.b + 0.5) && !tallAt(id, v) && !out.some(q => q[2] === id && abs(q[1] - v) < 1.15);
+    if (B.dome) return []; const out = [], tallAt = (id, v) => things.some(t => t.P.high > 0.95 && cells(t.P, t.at).some(([x, y]) => id === 'n' ? !y && v > x - 0.35 && v < x + 1.35 : !x && v > y - 0.35 && v < y + 1.35)), room = (id, v) => v > 0.6 && v < (id === 'n' ? w : h) - 0.6 && !panes.some(q => q.id === id && v > q.a - 0.75 && v < q.b + 0.75) && !tallAt(id, v) && !out.some(q => q[2] === id && abs(q[1] - v) < 1.15);
     const spots = mix(['n', 'w'].flatMap(id => range2((id === 'n' ? w : h) * 2 - 1, i => [id, (i + 1) / 2]))), [least, most, ...pool] = row.hung, want = least + floor(rnd() * (most - least + 1)); for (const name of ['lampwall', ...mix(pool)]) { if (out.length > want) break; const s = spots.find(([id, v]) => room(id, v)); if (s) out.push([name, s[1], s[0]]); } return out;
   }
   return { room, outside, KINDS: Object.keys(INTERIORS) };
