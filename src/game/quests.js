@@ -1099,11 +1099,11 @@ Object.assign(GAME, {
     if (!t) return null;
     const rng = this._siteRng(this._siteHash(q.id * 97 + (t.regionId || 0) * 13 + 5));
     const a = rng() * TAU, R = t.r || 120, d = R * 0.35 + rng() * R * 0.3;
-    return { x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d };
+    return this.siteFreePoint(t, t.x + Math.cos(a) * d, t.y + Math.sin(a) * d);
   },
   _questNodePos(q, nd) {   // a multi-tier node, positioned off the site anchor
     const t = this.siteById(q.siteId);
-    return t ? { x: t.x + nd.dx, y: t.y + nd.dy } : null;
+    return t ? this.siteFreePoint(t, t.x + nd.dx, t.y + nd.dy) : null;
   },
   // Where a spec-driven godo objective sits: a site (hold at the anchor, collect
   // at its cache point) or the target outpost. scan/defeat (non-spec) aim at the site.
@@ -1620,8 +1620,8 @@ Object.assign(GAME, {
           if (nd.action === "defeat") {
             if (this._questDefendersLeft(q) === 0) { nd.done = true; this._questNodeToast(q, nd); }
           } else if (site) {
-            const px = site.x + nd.dx, py = site.y + nd.dy;
-            if (this.dist(s.x, s.y, px, py) < (nd.r || QUESTS.collectR)) {
+            const p = this._questNodePos(q, nd);
+            if (this.dist(s.x, s.y, p.x, p.y) < (nd.r || QUESTS.collectR)) {
               if (nd.action === "collect") { nd.done = true; this._questNodeToast(q, nd); }
               else { nd.t = Math.min(nd.dur, (nd.t || 0) + dt);   // hold: breach the seal
                 if (nd.t >= nd.dur) { nd.done = true; this._questNodeToast(q, nd); } }

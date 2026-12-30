@@ -279,7 +279,7 @@ Object.assign(GAME, {
       // base emplacement: world re-seeds it fresh; only its wear + fate persist
       if (rec.emp && t.emplacement) {
         const e = t.emplacement;
-        e.destroyed = !!rec.emp.destroyed;
+        e.destroyed = !!rec.emp.destroyed || !(+rec.emp.hull > 0);   // older builds could leave it standing at 0 hull
         e.hp.armor = clamp(+rec.emp.armor || 0, 0, e.hp.armorMax);
         e.hp.hull = e.destroyed ? 0 : clamp(+rec.emp.hull || 0, 0, e.hp.hullMax);
       }
