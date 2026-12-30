@@ -23052,7 +23052,7 @@ Object.assign(GAME, {
     if (m.chosen) { const p = this.mapPoint(m.chosen.x, m.chosen.y); g.strokeStyle = SITE_DEFS[m.chosen.type].mapCol; g.lineWidth = 1.5; g.beginPath(); g.arc(p.x, p.y, 10 + 2 * Math.sin(s.t * 4), 0, TAU); g.stroke(); }
     g.fillStyle = "rgba(8,16,22,0.94)"; g.strokeStyle = "#2a6a72"; g.lineWidth = 1.2; g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, 10); g.fill(); g.stroke();
     g.textAlign = "left"; g.textBaseline = "alphabetic"; g.fillStyle = "#57e6ff"; g.font = "bold 10px monospace"; g.fillText("HEAVY BODY SITES", x, r.y + 18); g.fillStyle = "#9aa7b8"; g.font = "bold 12px monospace"; g.fillText("✕", r.x + r.w - 24, r.y + 18);
-    g.font = "8px monospace"; g.fillText(m.found + " of " + m.all + " found · " + m.cleared + " cleared · " + m.secret + " secret" + (m.secret === 1 ? "" : "s"), x, r.y + 32);
+    g.font = "8px monospace"; g.fillText(m.found + "/" + m.all + " · " + m.cleared + " cleared · " + m.secret + " secret", x, r.y + 32);
     if (!m.rows.length) { g.fillStyle = "#5a6a82"; g.fillText("None yet. Fly near one.", x, r.y + 56); }
     for (const q of m.rows) {
       const t = q.t, def = SITE_DEFS[t.type], on = t === m.chosen; g.fillStyle = on ? "rgba(34,80,88,0.9)" : "rgba(16,24,32,0.5)"; g.fillRect(q.x, q.y, q.w, q.h);
