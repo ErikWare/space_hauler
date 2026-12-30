@@ -317,7 +317,7 @@ const LandRig = (() => {
     const dot = d => [V.right, V.up, V.eye].map(q => d[0] * q[0] + d[1] * q[1] + d[2] * q[2]), KEY = dot(SUN), SKY = dot(norm([0.5, 1, -0.3])), covers = new Set();
     const hides = HallRig.hides, stone = { x: 0, y: 0, w: 104, h: 128 }, veil = soft(stone.w * S, stone.h * S, () => {}), mask = veil.getContext('2d');
     // The falls as they are now: two sheets of streaks that run down at their own speeds, and foam where they land.
-    const shown = (x, y, n, b) => x > b.x - n && x < b.x + b.w + n && y > b.y - n && y < b.y + b.h + n;
+    let clouds = null; const shown = (x, y, n, b) => x > b.x - n && x < b.x + b.w + n && y > b.y - n && y < b.y + b.h + n;
     function falling(g, x, y, t, view) {
       for (const f of P.falls) { const a = V.to(f.x0 * T, (f.y + 0.1) * T, f.high), b = V.to(f.x1 * T, (f.y + 0.1) * T, f.high), low = f.low || -WET, long = (f.high - low) * UNIT * V.up[1]; if (!shown((a.x + b.x) / 2, a.y + long / 2, long / 2 + 70, view)) continue;
         g.save(); g.translate(x + a.x, y + a.y); g.transform((b.x - a.x) / 128, (b.y - a.y) / 128, 0, 1, 0, 0); g.beginPath(); g.rect(0, 0, 128, long); g.clip(); for (const [v, k] of [[128, 0.95], [205, 0.7]]) { const o = t * v % 256; g.globalAlpha = k; for (let d = o - 256; d < long; d += 256) g.drawImage(pour, 0, d); } g.restore();
@@ -345,7 +345,7 @@ const LandRig = (() => {
         falling(g, x, y, t, view);
         for (const q of sails) { g.save(); g.translate(x + q.x, y + q.y); g.transform(...q.m, 0, 0); g.rotate(t * q.rate); q.flat.draw(g, 0, 0); g.restore(); }
         g.save(); g.globalCompositeOperation = 'lighter'; for (const [u, v, w, dx, dy] of drift) { const f = (t * 0.16 * (0.7 + w * 0.6) + w) % 1, p = V.to((u + dx * (f - 0.5) * 1.6) * T, (v + dy * (f - 0.5) * 1.6) * T, -WET); if (p.x < x0 - 30 || p.x > x0 + g.canvas.width / m.a + 30 || p.y < y0 - 30 || p.y > y0 + g.canvas.height / m.d + 30) continue; g.globalAlpha = 0.34 * sin(f * PI) ** 2; const a = Math.atan2((dx + dy) * B1, (dx - dy) * A1), n = 13 + 12 * w; g.save(); g.translate(x + p.x, y + p.y); g.rotate(a); g.drawImage(glint, -n, -1.6, n * 2, 3.2); g.restore(); } g.restore();
-        if (sky && k0 < 1) { const p = g.createPattern(sky, 'repeat'), k = 3.4, u = t * 9, v = t * 4.5; g.save(); g.globalAlpha = 1 - k0; g.translate(x + u, y + v); g.scale(k, k * 0.6); g.fillStyle = p; g.fillRect((x0 - u) / k, (y0 - v) / k / 0.6, view.w / k, view.h / k / 0.6); g.restore(); }   // the shadows of clouds
+        clouds = null; if (sky && k0 < 1) { const p = g.createPattern(sky, 'repeat'), k = 3.4, u = t * 9, v = t * 4.5; clouds = (g, x, y, b) => { g.save(); g.globalAlpha = 1 - k0; g.translate(x + u, y + v); g.scale(k, k * 0.6); g.fillStyle = p; g.fillRect((b.x - u) / k, (b.y - v) / k / 0.6, b.w / k, b.h / k / 0.6); g.restore(); }; clouds(g, x, y, view); }   // the shadows of clouds
       },
       cast(g, X, Y, h, L, c) {                                        // their own outline laid on the ground away from the sun, and the dark right under the feet
         const sun = L.sun; if (sun > 0.05) { ink.setTransform(Q, 0, 0, Q, 0, 0); ink.globalCompositeOperation = 'source-over'; ink.clearRect(0, 0, 118, 118); if (c.draw(ink, 59, 96)) { ink.globalCompositeOperation = 'source-in'; ink.fillStyle = '#0b0d1c'; ink.fillRect(0, 0, 118, 118); g.save(); g.globalAlpha = 0.52 * sun; g.translate(X, Y); g.transform(...fall, 0, 0); g.drawImage(slip, -59, -96, 118, 118); g.restore(); } }
@@ -356,7 +356,7 @@ const LandRig = (() => {
         const p = P.see(fx, fy); stone.x = near(p.x - 34); stone.y = near(p.y - 88); covers.clear(); let any = false; const look = q => { if (meet(q.at, stone)) { covers.add(q); if (hides(q.foot, fx, fy)) any = true; } };
         for (let j = floor(stone.y / CH); j <= floor((stone.y + stone.h) / CH); j++) for (let i = floor(stone.x / CH); i <= floor((stone.x + stone.w) / CH); i++) (heap.get(cell(i, j)) || none).forEach(look); plants.forEach(look); if (!any) return;
         const laid = sorted([...covers]).filter((q, i, all) => q.over = hides(q.foot, fx, fy) || all.slice(0, i).some(b => b.over && meet(b.at, q.at) && order(b.foot, q.foot) > 0)), see = own && laid.some(q => q.at.h > 60); mask.setTransform(1, 0, 0, 1, 0, 0); mask.clearRect(0, 0, veil.width, veil.height); mask.setTransform(S, 0, 0, S, -stone.x * S, -stone.y * S);
-        for (const q of laid) q.pic.draw(mask, q.x, q.y); if (see) g.globalAlpha = 0.42; g.drawImage(veil, x + stone.x, y + stone.y, stone.w, stone.h); g.globalAlpha = 1;
+        for (const q of laid) q.pic.draw(mask, q.x, q.y); if (clouds) { mask.globalCompositeOperation = 'source-atop'; clouds(mask, 0, 0, stone); mask.globalCompositeOperation = 'source-over'; } if (see) g.globalAlpha = 0.42; g.drawImage(veil, x + stone.x, y + stone.y, stone.w, stone.h); g.globalAlpha = 1;
       },
       shine(x, y, t, night = 0) { if (def.cave) return { key: [2.0, 1.7, 1.32], dir: SKY, key2: [0.10, 0.20, 0.24], dir2: KEY, amb: [0.62, 0.60, 0.64], grit: 0.35, casts: [], sun: 0 }; const sun = sunAt(x, y) * (1 - night), k = 0.10 + 0.90 * max(sun, night * 0.8); return { key: [1.75 * k, 1.56 * k, 1.28 * k], dir: KEY, key2: [0.16, 0.20, 0.27], dir2: SKY, amb: [0.47, 0.48, 0.52], grit: 0.35, casts: [], sun }; },
       // After dark, over the tint: warm light round every lamp and lit window. pools(f): f for each in view, to thin the tint there.
@@ -389,6 +389,6 @@ const LandRig = (() => {
   function forget(...keep) { for (const [P, w] of works) if (!keep.includes(P)) { works.delete(P); if (w.r) { for (const c of w.r.squares.values()) reuse(c.cv); w.r.squares.clear(); w.r.free(); } } if (!keep.length) { for (const c of pool) c.width = 0; pool.length = 0; gpu = null; } }
   // All the pictures there are: of every land worked at, and those of the things on them, which they share.
   function bytes() { let n = 0; const pics = new Set(); for (const { r } of works.values()) if (r) { n += r.bytes; for (const p of r.pics) pics.add(p); } for (const p of pics) n += p.bytes; for (const c of pool) n += c.width * c.height * 4; return n; }
-  return { plan, planning, bytes, picture, sorted, turn, prepareStep, ready, forget, GROUNDS, VIEWS, SUN, CH };
+  return { plan: (def, placed) => !placed && [...works.keys()].find(P => P.def === def) || plan(def, placed), planning, bytes, picture, sorted, turn, prepareStep, ready, forget, GROUNDS, VIEWS, SUN, CH };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = LandRig;

@@ -17,11 +17,11 @@ def read(*p):
         return f.read()
 
 
-def build(where=HERE, name="mira_demo.html", pictures=FACES, template="template.html"):
-    """The page `name` from the template in `where`; tools/world_demo builds its own with it."""
+def build(where=HERE, name="mira_demo.html", pictures=FACES, sources=SOURCES, template="template.html"):
+    """The page `name` from the template in `where`; tools/world_demo and tools/inside_demo build their own with it."""
     page = read(where, template)
     parts = []
-    for src in SOURCES:
+    for src in sources:
         body = read(ROOT, "src", src)
         assert "</script" not in body, src
         parts.append("<script>/* " + src + " */\n" + body + "\n</script>")
