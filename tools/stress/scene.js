@@ -30,7 +30,7 @@ const STRESS = (() => {
     s.rocks.filter(r => r && r.active !== false).slice(0, 3).forEach((r, i) => { r.x = at.x - 60 - i * 40; r.y = at.y + 20; r.size = 1; loads.push({ arr: "rocks", i: s.rocks.indexOf(r), dangerLevel: 1 }); });
     s.tows = loads.slice(); places(); for (const a of foes) { const h = home.get(a); a.x = at.x + h.x; a.y = at.y + h.y; }
     if (OLD) { const r = CharRig.renderer(); if (r) r.getContext().getExtension("WEBGL_lose_context").loseContext(); }
-    ready = true;
+    if (FORCE !== null) ShipRig.level(+FORCE); ready = true;
   }
   // Places on the screen, in world units from its middle: enemies on a grid round the edge, the garrison along the top.
   function places() {
@@ -74,7 +74,7 @@ const STRESS = (() => {
 
   function stats() {
     const m = CharRig.available() && CharRig.renderer().info, on = [GAME.state, ...GAME.state.playerFleet, ...garrison, ...foes].filter(o => { const v = o.loadout ? DronePilot.view(o) : o, p = GAME.SF(v.x, v.y); return p.x > 0 && p.y > 0 && p.x < CONFIG.W && p.y < CONFIG.H; }).length, r = (k, m2 = n) => ({ median: pick(log[k], m2, 0.5), p95: pick(log[k], m2, 0.95), worst: pick(log[k], m2, 1) });
-    return { craft: on, frames: n, art: CharRig.available() ? "models" : "sprites", level: FLIGHT.level ? FLIGHT.level() : 0, busy: [busy.fired.size, busy.hit.size, busy.beams.size], logic: r("logic"), draw: r("draw"), cpu: r("cpu"), gap: r("gap"), gpu: g ? r("gpu", g) : null, calls: r("calls"), kb: allocN ? +(alloc / allocN / 1024).toFixed(1) : null, heapMB: performance.memory ? +(performance.memory.usedJSHeapSize / 1048576).toFixed(1) : null, rig: ShipRig.memory(), geometries: m ? m.memory.geometries : 0, textures: m ? m.memory.textures : 0 };
+    return { craft: on, frames: n, art: CharRig.available() ? "models" : "sprites", level: ShipRig.level(), busy: [busy.fired.size, busy.hit.size, busy.beams.size], logic: r("logic"), draw: r("draw"), cpu: r("cpu"), gap: r("gap"), gpu: g ? r("gpu", g) : null, calls: r("calls"), kb: allocN ? +(alloc / allocN / 1024).toFixed(1) : null, heapMB: performance.memory ? +(performance.memory.usedJSHeapSize / 1048576).toFixed(1) : null, rig: ShipRig.memory(), geometries: m ? m.memory.geometries : 0, textures: m ? m.memory.textures : 0 };
   }
 
   let panel = null; const fmt = v => v === null ? "–" : v.toFixed(1);
@@ -90,7 +90,7 @@ const STRESS = (() => {
     // the game's own frame has just run, or runs next: its numbers are in GAME.took
     const k = GAME.took, i = n % N; log.logic[i] = k.logic; log.draw[i] = k.draw; log.cpu[i] = k.logic + k.draw; log.gap[i] = k.gap; log.calls[i] = calls; calls = 0; n++;
     if (performance.memory) { const h = performance.memory.usedJSHeapSize; if (h > heap && heap) { alloc += h - heap; allocN++; } else if (heap && h === heap) allocN++; heap = h; }
-    gpuTimer(); if (ext) poll(); if (FORCE !== null && FLIGHT.hold) FLIGHT.hold(+FORCE);
+    gpuTimer(); if (ext) poll(); 
     keep(Math.min(0.05, (now - last) / 1000)); last = now; if (SHOW && now - paint > 500) { paint = now; show(); }
   }
   requestAnimationFrame(frame);

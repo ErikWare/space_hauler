@@ -3548,7 +3548,7 @@ if (HEADLESS) {
     try {
       if (!overlayActive()) applyAim();
       const t0 = performance.now(); GAME.update(dt); const t1 = performance.now(); GAME.draw(ctx);
-      took.logic = t1 - t0; took.draw = performance.now() - t1; took.gap = now - before;
+      took.logic = t1 - t0; took.draw = performance.now() - t1; took.gap = now - before; FLIGHT.pace(took.logic + took.draw, took.gap);
     }
     catch (e) { if (threw++ < 3) setTimeout(() => { throw e; }, 0); }
   })(last);

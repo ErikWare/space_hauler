@@ -186,7 +186,7 @@ const FLIGHT = (() => {
     if (!fresh && k.fired > k.wasFired) r.fire(k.shot || "laser");
     if (!fresh && k.shield < k.wasShield - 0.5) r.hit(struckFrom(k));
     r.thrust = k.thrust !== undefined ? k.thrust : clamp(Math.hypot(o.vx || 0, o.vy || 0) / k.cruise, 0, 1);
-    r.boost = k.boost; r.damage = clamp(1 - k.hull, 0, 1);
+    r.first = o === G.state; r.boost = k.boost; r.damage = clamp(1 - k.hull, 0, 1);
     if (k.loadout) { let same = k.fit && k.fit.length === k.loadout.length; for (let i = 0; same && i < k.fit.length; i++) same = k.fit[i] === k.loadout[i]; if (!same) { k.fit = k.loadout.slice(); r.fit(k.fit); } }
     if (k.tows) r.towing(k.tows); r.beam = aim; r.side = k.side; r.advance(dt); show.push(k);
   }
@@ -246,6 +246,7 @@ const FLIGHT = (() => {
       drawn = rigs.length && ShipRig.render(rigs, scale * Math.min(1, Math.sqrt(D.pixels / area))) ? tick : -9;
     },
     draw(g, o, x, y) { const k = kept.get(o); return !!k && drawn === tick && k.live === tick && (k.drew = k.rig.draw(g, x, y)); },   // never a picture from an older frame
+    pace(cpu, gap) { if (!HEADLESS) ShipRig.pace(cpu, gap, drawn === tick && !G.state.docked); },
     drew(o) { const k = kept.get(o); return !!k && k.at === tick && k.drew; },
     // Every beam from a drone to its friend, over the ships, once a frame; what a friend wears is drawn once, whoever helps
     // it. Needs no WebGL.
@@ -326,8 +327,8 @@ const PLACES = (() => {
   const LOOK = { station: st => STATION_TABLE[st.id].model, outpost: o => G.outpostSkin(o), base: b => alien(b) };
 
   // far: how many units o is outside of the screen.
-  function visit(kind, o, x, y, size) {
-    const c = G.state.cam, z = c.zoom, far = Math.max(Math.abs(x - c.x) - CONFIG.W / 2 / z, Math.abs(y - c.y) - CONFIG.H / 2 / z / CONFIG.pitch); if (far > AHEAD) return; const id = LOOK[kind](o);
+  function visit(kind, o, at, size) {   // at: what holds its x and y
+    const x = at.x, y = at.y, c = G.state.cam, z = c.zoom, far = Math.max(Math.abs(x - c.x) - CONFIG.W / 2 / z, Math.abs(y - c.y) - CONFIG.H / 2 / z / CONFIG.pitch); if (far > AHEAD) return; const id = LOOK[kind](o);
     const width = Math.max(24, size * z), wide = width * scale >= StationRig.CLOSE, near = far < size / 2 + 60, close = StationRig.ready(id, true); put(soon, id, near); if (wide || far < 900) put(fine, id, near); if (!near) return;
     let k = kept.get(o); if (!k) kept.set(o, k = { o, id, rig: null, old: null, fade: 0, fresh: true, at: -9, live: -9, x: 0.5, y: 0.5, shield: 0.5, pool: 0.5, cool: 0.5, hurtAt: -99, aimAt: -99 });
     const p = G.S(x, y), seen = k.at === tick - 1, ready = close || StationRig.ready(id); k.id = id; k.x = p.x; k.y = p.y; k.at = tick;
@@ -351,9 +352,9 @@ const PLACES = (() => {
     frame(game, g) {
       if (HEADLESS || typeof StationRig === "undefined") return;
       G = game; const s = G.state; dt = clamp(s.t - last, 0, 0.05); last = s.t; tick++; scale = g.getTransform().a; inView.length = rigs.length = soon.length = fine.length = 0;
-      for (const st of ForgeWorld.getStations()) if (st.discovered) visit("station", st, st.pos.x, st.pos.y, 560);
-      if (s.outposts) for (const o of s.outposts) if (o.discovered) visit("outpost", o, o.x, o.y, 170);
-      for (const b of s.enemyBases) visit("base", b, b.x, b.y, b.r * 2.4);
+      for (const st of ForgeWorld.getStations()) if (st.discovered) visit("station", st, st.pos, 560);
+      if (s.outposts) for (const o of s.outposts) if (o.discovered) visit("outpost", o, o, 170);
+      for (const b of s.enemyBases) visit("base", b, b, b.r * 2.4);
       for (const id of soon) wanted.set(id, tick); for (const id of fine) wanted.set(id + "+", tick);
       if (tick % 60 === 0) { for (const k of shown) if (tick - k.at > IDLE) drop(k); StationRig.drop(stale); }
       if (rigs.length) { idle = 0; StationRig.render(rigs, scale); } else if (++idle === IDLE) StationRig.release();
@@ -782,11 +783,8 @@ Object.assign(GAME, {
     this.stepNewFinds(); PLACES.frame(this, g); FLIGHT.frame(this, g);
     const s = this.state, c = s.cam, z = c.zoom, P = CONFIG.pitch, cam = this.drawCamera();
     const inBattle = s.playMode === "battle";
-    const isWorldVisible = (wx, wy, radius = 50) => {
-      const dx = wx - s.cam.x, dy = wy - s.cam.y;
-      const viewRadius = (Math.max(CONFIG.W, CONFIG.H) * 0.6 / s.cam.zoom) + radius + 220;
-      return (dx * dx + dy * dy) <= viewRadius * viewRadius;
-    };
+    const reach = Math.max(CONFIG.W, CONFIG.H) * 0.6 / z + 220, inReach = (o, radius) => { const dx = o.x - c.x, dy = o.y - c.y, R = reach + radius; return dx * dx + dy * dy <= R * R; };   // takes o whole: hundreds of rocks are asked every frame, and numbers handed over one by one are garbage
+    const isWorldVisible = (wx, wy, radius = 50) => { const dx = wx - c.x, dy = wy - c.y, R = reach + radius; return dx * dx + dy * dy <= R * R; };
     if (inBattle) {
       this.drawBattleSky(g);
     } else {
@@ -884,7 +882,7 @@ Object.assign(GAME, {
     const battleRocks = s.playMode === "battle";
     for (let i = 0; i < s.rocks.length; i++) {
       const r = s.rocks[i];
-      if (!r || r.active === false || !isWorldVisible(r.x, r.y, r.size * 20)) continue;
+      if (!r || r.active === false || !inReach(r, r.size * 20)) continue;
       const pt = this.S(r.x, r.y);
       // Battle scenery: skip tint/gradient path (fill-rate + CPU on iOS)
       if (battleRocks && r.battle) {
@@ -922,7 +920,7 @@ Object.assign(GAME, {
       } });
     }
     for (const j of s.junk) {
-      if (!j.active || !isWorldVisible(j.x, j.y, j.r)) continue;
+      if (!j.active || !inReach(j, j.r)) continue;
       const pt = this.S(j.x, j.y);
       // Real PNG hero shot per junk type (junk_can/panel/crate/debris). ×3.6
       // (was ×5, 2026-07-17 look/feel pass): salvage should read as pickups a
@@ -1185,10 +1183,10 @@ Object.assign(GAME, {
 
     // tractor HUD
     const beamRange = s.derived.tractorRange, pulse = 0.45 + Math.sin(s.t * 6) * 0.25;
-    for (let i = 0; i < s.rocks.length; i++) { const r = s.rocks[i]; if (!r.active || this.isTowed("rocks", i)) continue;
-      if (this.shipTo(r) > beamRange) continue; this.drawSelectRing(g, this.S(r.x, r.y), (r.size * 20 + 7) * z, `rgba(87,209,201,${pulse})`, z); }
-    for (let i = 0; i < s.junk.length; i++) { const j = s.junk[i]; if (!j.active || this.isTowed("junk", i)) continue;
-      if (this.shipTo(j) > beamRange) continue; this.drawSelectRing(g, this.S(j.x, j.y), (j.r + 6) * z, `rgba(255,180,80,${pulse * 0.8})`, z); }
+    const inBeam = o => { const dx = o.x - s.x, dy = o.y - s.y; return dx * dx + dy * dy <= beamRange * beamRange; };
+    for (let i = 0; i < s.rocks.length; i++) { const r = s.rocks[i]; if (!r.active || !inBeam(r) || this.isTowed("rocks", i)) continue; this.drawSelectRing(g, this.S(r.x, r.y), (r.size * 20 + 7) * z, `rgba(87,209,201,${pulse})`, z); }
+    for (let i = 0; i < s.junk.length; i++) { const j = s.junk[i]; if (!j.active || !inBeam(j) || this.isTowed("junk", i)) continue;
+      this.drawSelectRing(g, this.S(j.x, j.y), (j.r + 6) * z, `rgba(255,180,80,${pulse * 0.8})`, z); }
     FLIGHT.lines(g, s, shipS.x, shipS.y);
     // charge arc; with CONSTANT engines it only says "on", which the model's flames say already
     if (s.charge > 0 && !(s.mode === "constant" && FLIGHT.drew(s))) { const ar = Math.max(15, 26 * z);
