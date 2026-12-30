@@ -35,6 +35,7 @@
 <script>/*THREE*/</script>
 <script>/*RIG*/</script>
 <script>/*BLDG*/</script>
+<script>/*LAND*/</script>
 <script>/*ROOM*/</script>
 <script>
 (() => {
@@ -46,7 +47,6 @@
   const hero = { c: CharRig.create(CharRig.LOOKS.hero, { height: 68, seed: 7 }), x: 0, y: 0 };
   let id = 'house1', world = 'mira', room = null, plan = null, keeper = null, night = q.has('night'), dark = night ? 1 : 0, fade = 1, stick = null, cam = null, clock = 0, tour = q.has('tour'), route = null, busy = 0, still = false, scale = 0; const built = {};
   const shadow = g.createRadialGradient(0, 0, 0.1, 0, 0, 1); shadow.addColorStop(0, 'rgba(14,16,20,.45)'); shadow.addColorStop(0.55, 'rgba(14,16,20,.27)'); shadow.addColorStop(1, 'rgba(14,16,20,0)');
-  const fire = g.createRadialGradient(0, 0, 0, 0, 0, 1); fire.addColorStop(0, 'rgba(255,150,50,.5)'); fire.addColorStop(1, 'rgba(255,110,30,0)');
 
   // ── moving: feet against solid tiles ──
   const solid = (x, y) => plan.solid(Math.floor(x / T), Math.floor(y / T)), blocked = (x, y) => solid(x - 10, y - 2) || solid(x + 10, y - 2) || solid(x - 10, y - 12) || solid(x + 10, y - 12);
@@ -68,7 +68,7 @@
   // ── choosing ──
   const rb = {}, wb = {}; ORDER.forEach((r, i) => { const b = rb[r] = document.createElement('button'); b.textContent = TABS[i]; b.onclick = () => go(r, world); $('rooms').append(b); }); for (const w in NAMES) { const b = wb[w] = document.createElement('button'); b.textContent = NAMES[w]; b.onclick = () => go(id, w); $('worlds').append(b); }
   function go(r, w) {
-    id = r; world = w; for (const k in rb) rb[k].classList.toggle('on', k === r); for (const k in wb) wb[k].classList.toggle('on', k === w); RoomRig.forget(); room = null; plan = RoomRig.plan(r); busy = 0; fade = 1; cam = null; route = null; hero.x = (plan.start.x + 0.5) * T; hero.y = (plan.start.y + 0.6) * T; hero.c.setHeading(-Math.PI / 2, true); hero.c.advance(0.02, 0, 0);
+    id = r; world = w; for (const k in rb) rb[k].classList.toggle('on', k === r); for (const k in wb) wb[k].classList.toggle('on', k === w); RoomRig.forget(); room = null; plan = RoomRig.plan(r); RoomRig.found = RoomRig.WORLDS.slice(0, [0, 1, 3, 6][plan.level || 0]); busy = 0; fade = 1; cam = null; route = null; hero.x = (plan.start.x + 0.5) * T; hero.y = (plan.start.y + 0.6) * T; hero.c.setHeading(-Math.PI / 2, true); hero.c.advance(0.02, 0, 0);
     if (keeper) keeper.c.dispose(); keeper = plan.keeper ? { c: CharRig.create(CharRig.LOOKS[w + '_' + STAFF[r][Object.keys(NAMES).indexOf(w)]], { height: 68, seed: 21 }), x: plan.stand.x, y: plan.stand.y } : null; if (keeper) keeper.c.setHeading(Math.PI / 2, true);
   }
   const time = v => { night = v; $('bNight').classList.toggle('on', v); $('bDay').classList.toggle('on', !v); }, setTour = v => { if (tour !== v) route = null; tour = v; $('bTour').classList.toggle('on', v); };
@@ -87,8 +87,8 @@
     const { dpr, vh, cw, ch, z } = view(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = '#17131a'; g.fillRect(0, 0, cw, ch); if (!room) return;
     const b = room.box, top = 64 * dpr, low = (vh - document.querySelector('.dock').offsetHeight) * dpr, fit = (a, len, lo, hi) => { const half = (hi - lo) / 2 / z; return b[len] <= half * 2 ? b[a] + b[len] / 2 : Math.max(b[a] + half, Math.min(b[a] + b[len] - half, cam[a])); }; if (!cam) cam = { x: hero.x, y: hero.y - 30 }; cam.x += (hero.x - cam.x) * 0.14; cam.y += (hero.y - 30 - cam.y) * 0.14;
     const ox = Math.round(cw / 2 - fit('x', 'w', 0, cw) * z), oy = Math.round((top + low) / 2 - fit('y', 'h', top, low) * z); g.setTransform(z, 0, 0, z, ox, oy); g.imageSmoothingQuality = 'high'; room.draw(g, 0, 0, dark);
-    const cast = [hero, keeper].filter(Boolean), ok = CharRig.render(cast.map(e => e.c), z), list = [...cast, ...room.things].sort((a, e) => a.y - e.y); for (const e of list) { if (!e.c) { e.draw(g, 0, 0); continue; } g.save(); g.translate(e.x + 2, e.y - 1); g.scale(20, 9); g.fillStyle = shadow; g.fillRect(-1, -1, 2, 2); g.restore(); if (ok) e.c.draw(g, e.x, e.y); }
-    room.drawNight(g, 0, 0, dark); for (const l of room.lights) if (l.r >= 2) { const f = 1 + 0.1 * Math.sin(clock * 9) + 0.07 * Math.sin(clock * 23 + 1); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 + 0.3 * dark; g.translate(l.x, l.y); g.scale(58 * f, 46 * f); g.fillStyle = fire; g.fillRect(-1, -1, 2, 2); g.restore(); }
+    const cast = [hero, keeper].filter(Boolean), ok = CharRig.render(cast.map(e => e.c), z), list = [...cast, ...room.things].sort((a, e) => a.y - e.y); for (const e of list) { if (!e.c) { e.draw(g, 0, 0, clock); continue; } g.save(); g.translate(e.x + 2, e.y - 1); g.scale(20, 9); g.fillStyle = shadow; g.fillRect(-1, -1, 2, 2); g.restore(); if (ok) e.c.draw(g, e.x, e.y); }
+    room.drawNight(g, 0, 0, dark, clock);
     g.setTransform(1, 0, 0, 1, 0, 0); if (fade > 0) { g.fillStyle = 'rgba(23,19,26,' + fade + ')'; g.fillRect(0, 0, cw, ch); }
     if (stick) { g.setTransform(dpr, 0, 0, dpr, 0, 0); if (Math.hypot(stick.x - stick.x0, stick.y - stick.y0) > 4) { g.strokeStyle = 'rgba(240,234,219,.6)'; g.lineWidth = 2; g.beginPath(); g.arc(stick.x0, stick.y0, 38, 0, 7); g.stroke(); g.fillStyle = 'rgba(240,234,219,.75)'; g.beginPath(); g.arc(stick.x, stick.y, 15, 0, 7); g.fill(); } }
   }
