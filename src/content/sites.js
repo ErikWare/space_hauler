@@ -73,29 +73,33 @@ const SITE_GROUNDS = {
   large: {   // 0 the core, 1 turret and 2 its store side by side, 3 and 4 twins, 5 mast, 6 hive, 7 second turret
     asteroid_cluster: [
       { bodies: [['rock_table', 0, -40, 0.6, 1.35], ['rock_long', 0, -470, 0.1, 0.95], ['rock_table', 226, 256, 0.2, 0.84], ['rock_table', -224, 250, 2.2, 0.84], ['rock_tall', -226, -290, 0.4, 0.95], ['rock_table', 222, -270, 1.3, 0.92], ['rock_ball', 0, 330, 1.7, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 0, 6], [6]] },
+      { bodies: [['rock_table', -110, 110, 2, 1.35], ['rock_long', 100, -280, 2.9, 0.95], ['rock_table', 236, 60, 0.9, 0.84], ['rock_table', -190, 430, 2.7, 0.84], ['rock_tall', -240, -190, 0.9, 0.95], ['rock_table', 160, 330, 0.4, 0.92], ['rock_ball', -60, -470, 0.3, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 0, 6], [6]] },
+      { bodies: [['rock_table', 70, 190, 0.2, 1.35], ['rock_long', -100, -120, 0.3, 0.95], ['rock_table', 238, -90, 2.2, 0.84], ['rock_table', -224, 330, 1.2, 0.84], ['rock_tall', 190, -330, 2.1, 0.95], ['rock_table', -110, -420, 0.5, 0.92], ['rock_ball', 60, 470, 2.6, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 0, 6], [6]] },
     ],
     shipwreck: [
       { bodies: [['rock_table', 0, -30, 0.6, 1.35], ['wreck_mid', 0, -440, 0.1, 1.05], ['rock_table', 226, 250, 0.2, 0.84], ['rock_table', -224, 256, 2.2, 0.84], ['wreck_bow', -232, -250, -0.8, 1], ['wreck_stern', 232, -240, 0.5, 1.02], ['rock_ball', 0, 340, 1.7, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 10, 4], [6]] },
       { bodies: [['rock_table', 30, 60, 1.9, 1.35], ['wreck_mid', -170, -220, 0.25, 1.05], ['rock_table', 236, -170, 0.9, 0.84], ['rock_table', -216, 310, 2.9, 0.84], ['wreck_bow', 70, -410, 0.5, 0.95], ['wreck_stern', 220, 350, -0.4, 1], ['rock_ball', 0, 400, 0.6, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 10, 4], [6]] },
+      { bodies: [['rock_table', 0, 190, 1.1, 1.35], ['wreck_mid', 60, -170, -0.2, 1.05], ['rock_table', -238, -40, 0.3, 0.84], ['rock_table', 238, 20, 2.4, 0.84], ['wreck_bow', -170, -390, 0.6, 1], ['wreck_stern', -190, 430, 0.4, 1.02], ['rock_ball', 200, 400, 1.2, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 10, 4], [6]] },
     ],
     alien_derelict: [
       { bodies: [['rock_table', 0, -10, 1.2, 1.3], ['temple', 0, -440, 0, 0.95], ['rock_table', 230, 260, 0.2, 0.84], ['rock_table', -228, 250, 2.2, 0.84], ['rock_tall', -236, -230, 0.4, 0.95], ['rock_table', 236, -230, 1.3, 0.9], ['rock_ball', 0, 340, 1.7, 0.8]], mounts: [[0], [1, -64, 92], [1, 64, 92], [2], [3], [4], [5, 0, 6], [6]] },
       { bodies: [['rock_table', -20, 90, 2.1, 1.3], ['temple', -140, -330, 0, 0.95], ['rock_table', 240, -70, 0.7, 0.84], ['rock_table', -230, 340, 2.6, 0.84], ['rock_tall', 180, -360, 1.1, 0.95], ['rock_table', 226, 330, 0.3, 0.9], ['rock_ball', 0, 390, 1.4, 0.8], ['gate', -262, -60, 0, 0.9]], mounts: [[0], [1, -64, 92], [1, 64, 92], [2], [3], [4], [5, 0, 6], [6]] },
+      { bodies: [['rock_table', 0, 160, 0.4, 1.3], ['temple', 40, -250, 0, 0.95], ['rock_table', 238, -40, 2.8, 0.84], ['rock_table', -238, 0, 1.5, 0.84], ['rock_tall', -230, -330, 1.7, 0.95], ['rock_table', 210, 420, 0.9, 0.9], ['rock_ball', -190, 390, 0.5, 0.8]], mounts: [[0], [1, -64, 92], [1, 64, 92], [2], [3], [4], [5, 0, 6], [6]] },
     ],
   },
 };
 
 // Strength by danger. parts: a kind for each mount of the ground, null leaves its rock bare. links: [from, to], numbers of parts; what a
-// link does is set by the kind it starts from (site_fight.js, FEEDS).
+// link does is set by the kind it starts from (site_fight.js, FEEDS). tough: times the points of its parts; fierce: times their damage; gun: that of the light gun once more.
 const SITE_ARMS = [
-  { upTo: 2, ground: 'small', arms: [{ parts: ['launcher'], links: [] }, { parts: ['ion'], links: [] }, { parts: ['flak'], links: [] }] },
-  { upTo: 4, ground: 'small', arms: [{ parts: ['launcher', 'generator'], links: [[1, 0]] }, { parts: ['ion', 'generator'], links: [[1, 0]] }] },
-  { upTo: 6, ground: 'mid', arms: [
+  { upTo: 2, ground: 'small', tough: 1, fierce: 1, gun: 1, arms: [{ parts: ['launcher'], links: [] }, { parts: ['ion'], links: [] }, { parts: ['flak'], links: [] }] },
+  { upTo: 4, ground: 'small', tough: 1, fierce: 1, gun: 1, arms: [{ parts: ['launcher', 'generator'], links: [[1, 0]] }, { parts: ['ion', 'generator'], links: [[1, 0]] }] },
+  { upTo: 6, ground: 'mid', tough: 1, fierce: 1, gun: 1, arms: [
     { parts: ['launcher', 'mast', 'flak', null], links: [[1, 0], [1, 2]] },
     { parts: ['ion', 'twin', 'flak', 'twin'], links: [[1, 0], [3, 0]] },
     { parts: ['launcher', 'generator', 'flak', 'mast'], links: [[1, 0], [3, 2]] },
     { parts: ['ion', 'generator', 'launcher', 'silo'], links: [[1, 0], [3, 2]] }] },
-  { upTo: 9, ground: 'large', arms: [
+  { upTo: 9, ground: 'large', tough: 8, fierce: 7, gun: 5, arms: [
     { parts: ['core', 'launcher', 'silo', 'twin', 'twin', 'mast', 'hive', 'ion'], links: [[3, 1], [4, 1], [5, 1], [5, 7], [2, 1], [0, 3], [0, 4], [0, 5], [0, 6], [0, 2]] },
     { parts: ['core', 'launcher', 'silo', 'twin', 'twin', 'mast', 'hive', 'flak'], links: [[3, 1], [4, 1], [5, 1], [5, 7], [2, 1], [0, 3], [0, 4], [0, 5], [0, 6], [0, 2]] }] },
 ];

@@ -46,13 +46,23 @@ Object.assign(GAME, {
     return SiteFight.create(SiteFight.plan(t.type, dl, h, this._siteGuns(t, dl, h)), { x: t.x, y: t.y, tough: 1 + (t.clearWave | 0) * SITE_RESPAWN.hpStep, cleared, done: t.secret, ...saved });
   },
   // The strongest row of SITE_ARMS a site may take, 0: none. Bits 11-20 of the region hash decide, so it is the same in every init (the
-  // type owns the low bits). The first 50 armed sites keep what they have; the others stop at two turrets, fortresses come with SH-59c.
-  // t.spent: an old save had cleared or looted it before it got guns, so it never gets them.
-  _siteGuns(t, dl, h) {
-    return t.spent ? 0 : this._siteAmongFirst(t, dl, h) ? dl : ((h >>> 11) & 1023) / 1023 < SITE_ARMED[dl] ? Math.min(dl, 6) : 0;
-  },
+  // type owns the low bits). t.guns: a site a player has fought at keeps what it had there, see _loadSiteFight.
+  _siteGuns(t, dl, h) { return t.guns != null ? t.guns : this._siteAmongFirst(t, dl, h) || ((h >>> 11) & 1023) / 1023 < SITE_ARMED[dl] ? dl : 0; },
   _siteAmongFirst(t, dl, h) { return !!CONFIG.empThemeWeapon[t.type] && ((h >>> 11) & 1023) / 1023 < CONFIG.empChanceByDanger[dl]; },
   siteStands(t) { return t.fight.phase !== "cleared"; },
+  siteIsFortress(t) { return t.fight.parts.some(q => q.kind === "core"); },
+  _keptSiteFight(t) { return { guns: t.guns != null ? t.guns : t.fight.armed ? t.dangerLevel : null, emp: t.fight.armed ? { destroyed: !this.siteStands(t), ...t.fight.saved() } : null }; },
+  // What a save says of the turrets, after the rest of the site is read. Before 1.1 a site had one turret with armor and hull: it is cleared
+  // when that was down (0 hull too) or its cache is found. guns is new: a record without it is of a build with fewer guns.
+  _loadSiteFight(t, { guns, emp }) {
+    if (!t.fight.armed) return; const looted = t.lootScanned || t.chestClaimed, make = () => { t.fight = this._makeFight(t, emp ? { saved: emp, cleared: !!emp.destroyed || looted || !emp.broken && !(+emp.hull > 0) } : {}); };
+    if (guns != null) t.guns = guns;
+    else if (!emp) { if (looted || t.clearWave > 0 || !t.guardRecs.some(r => r.alive)) t.guns = 0; }   // it had no guns when it was taken, so it never gets them
+    else if (t.dangerLevel > 6 && !this._siteAmongFirst(t, t.dangerLevel, this._siteHash(t.regionId))) {   // two turrets then: they stay where a player has hurt them, all others are fortresses now
+      t.guns = 6; make(); if (t.clearWave > 0 || t.fight.parts.some((p, i) => !t.fight.plan.parts[i].fallen && (p.dead || p.armour + p.hull < p.armourMax + p.hullMax))) return; t.guns = null;
+    }
+    make();
+  },
 
   // ---- targets ---------------------------------------------------------------
   siteTarget(t, q) { return q.target || (q.target = new SiteTarget(t, q)); },

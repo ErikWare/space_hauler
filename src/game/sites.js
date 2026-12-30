@@ -268,7 +268,7 @@ Object.assign(GAME, {
       if (a.state === "IDLE") { const at = f.berths[a._guardIdx]; a.x += (at.x - a.x) * k; a.y += (at.y - a.y) * k; a.angle = at.a; }
       if (!a.mends) continue;
       a._logiBeam = null; const q = f.phase === "fight" && a.state !== "DEAD" ? f.patient() : null; a.ward = q;
-      if (q && (a.state === "COMBAT" || a.state === "APPROACH") && !(a._empT > 0) && this.dist(a.x, a.y, q.x, q.y) < SITE_FIGHT.roles.repair.reach) { f.mend(q, a.mends * f.k * dt); const at = this.siteTarget(t, q).flat; a._logiBeam = { x: at.x, y: at.y, col: a.look.col }; }
+      if (q && (a.state === "COMBAT" || a.state === "APPROACH") && !(a._empT > 0) && this.dist(a.x, a.y, q.x, q.y) < SITE_FIGHT.roles.repair.reach) { f.mend(q, a.mends * f.k * f.plan.tough * dt); const at = this.siteTarget(t, q).flat; a._logiBeam = { x: at.x, y: at.y, col: a.look.col }; }
     }
   },
   _streamSiteGuardsOut(t) {
@@ -310,7 +310,7 @@ Object.assign(GAME, {
           if (al.x == null || al.state === "DEAD") continue;
           const adx = al.x - t.x, ady = al.y - t.y;
           if (adx * adx + ady * ady < reach * reach) {
-            this._pushOutOfSite(t, al, al.r || 15);
+            this._pushOutOfSite(t, al, Math.min(al.r, C.shipR));   // a wide guard gets through wherever the ship does
             if (t.fight.block(al.x, al.y, s.x, s.y) < 1) al._blind = true;   // rock stops their guns too
             al._avoid = al._avoid ? al._avoid.concat(circles) : circles;   // read-only share
             this._guardSightCheck(t, al, dt);   // cover can shake a pursuing garrison
@@ -782,14 +782,18 @@ Object.assign(GAME, {
       this._pushOutOfSite(site, foe, foe.r);
       check(this.dist(foe.x, foe.y, pcx, pcy) >= pr + foe.r - 0.5, "enemy must be pushed clear of a site piece");
 
-      // 8. armed sites: a third of all, of every type, few and weak where a run begins, no fortress but the first ones
+      // 8. armed sites: a third of all, of every type, few and weak where a run begins, fortresses from danger 7
       this.init();
       const se = this.state, armed = se.sites.filter(t => t.fight.armed);
       for (const ty of SITE_TYPE_ORDER) check(armed.filter(t => t.type === ty).length > 20, "some " + ty + " must be armed");
       const first = se.sites.filter(t => CONFIG.empThemeWeapon[t.type] && ((this._siteHash(t.regionId) >>> 11) & 1023) / 1023 < CONFIG.empChanceByDanger[t.dangerLevel]);
       check(first.length === 50 && first.every(t => t.fight.armed), "the 50 sites that were armed first must be so still, got " + first.length);
       check(Math.abs(armed.length / se.sites.length - 1 / 3) < 0.04, "a third of the sites must be armed, got " + armed.length);
-      check(armed.every(t => first.includes(t) || t.fight.links.length <= 2 && t.fight.parts.filter(q => q.turret).length <= 2 && !t.fight.parts.some(q => q.kind === "core")), "no new fortress");
+const strong = armed.filter(t => t.dangerLevel >= 7); check(strong.length > 15 && armed.every(t => this.siteIsFortress(t) === t.dangerLevel >= 7), "danger 7 and up: fortresses, all of them, and none below, got " + strong.length);
+      { const t = strong.find(t => !first.includes(t)), load = rec => { const q = { ...t, clearWave: 0, guns: null, guardRecs: [{ frac: 1, alive: true }] }; q.fight = this._makeFight(q); this._loadSiteFight(q, rec); return q; }, whole = { destroyed: false, broken: [], hurt: {} };
+        const small = this._makeFight({ ...t, guns: 6 }), gun = small.parts.find(q => q.turret), torn = load({ emp: { ...whole, broken: [gun.id] } }), again = load(JSON.parse(JSON.stringify(this._keptSiteFight(torn))));
+        check(this.siteIsFortress(load({ emp: whole })), "a site that nobody has touched becomes a fortress in an old save"); check([torn, again].every(q => !this.siteIsFortress(q) && q.fight.parts.find(p => p.id === gun.id).dead && this.siteStands(q)), "one that was hurt keeps its two turrets, for good");
+        check(load({ emp: { ...whole, destroyed: true } }).fight.phase === "cleared", "a won one stays won"); const kept = this._keptSiteFight(load({ emp: whole })); kept.emp.broken = ["mast5"]; const f = load(kept); check(this.siteIsFortress(f) && f.fight.parts[5].dead, "a fortress is saved as one"); }
       check(armed.filter(t => t.dangerLevel <= 2).length <= 4 && armed.every(t => t.dangerLevel > 2 || t.fight.parts.filter(q => !q.dead).length === 1), "where a run begins: few, and one turret each");
       const mean = list => list.reduce((a, t) => a + (t.dangerLevel || 1), 0) / Math.max(1, list.length);
       check(mean(armed) > mean(se.sites.filter(t => !t.fight.armed)) + 0.5 && !armed.some(t => (t.dangerLevel || 1) <= 1), "arms must skew to dangerous wedges, danger 1 has none");

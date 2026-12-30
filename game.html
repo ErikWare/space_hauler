@@ -10151,29 +10151,33 @@ const SITE_GROUNDS = {
   large: {   // 0 the core, 1 turret and 2 its store side by side, 3 and 4 twins, 5 mast, 6 hive, 7 second turret
     asteroid_cluster: [
       { bodies: [['rock_table', 0, -40, 0.6, 1.35], ['rock_long', 0, -470, 0.1, 0.95], ['rock_table', 226, 256, 0.2, 0.84], ['rock_table', -224, 250, 2.2, 0.84], ['rock_tall', -226, -290, 0.4, 0.95], ['rock_table', 222, -270, 1.3, 0.92], ['rock_ball', 0, 330, 1.7, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 0, 6], [6]] },
+      { bodies: [['rock_table', -110, 110, 2, 1.35], ['rock_long', 100, -280, 2.9, 0.95], ['rock_table', 236, 60, 0.9, 0.84], ['rock_table', -190, 430, 2.7, 0.84], ['rock_tall', -240, -190, 0.9, 0.95], ['rock_table', 160, 330, 0.4, 0.92], ['rock_ball', -60, -470, 0.3, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 0, 6], [6]] },
+      { bodies: [['rock_table', 70, 190, 0.2, 1.35], ['rock_long', -100, -120, 0.3, 0.95], ['rock_table', 238, -90, 2.2, 0.84], ['rock_table', -224, 330, 1.2, 0.84], ['rock_tall', 190, -330, 2.1, 0.95], ['rock_table', -110, -420, 0.5, 0.92], ['rock_ball', 60, 470, 2.6, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 0, 6], [6]] },
     ],
     shipwreck: [
       { bodies: [['rock_table', 0, -30, 0.6, 1.35], ['wreck_mid', 0, -440, 0.1, 1.05], ['rock_table', 226, 250, 0.2, 0.84], ['rock_table', -224, 256, 2.2, 0.84], ['wreck_bow', -232, -250, -0.8, 1], ['wreck_stern', 232, -240, 0.5, 1.02], ['rock_ball', 0, 340, 1.7, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 10, 4], [6]] },
       { bodies: [['rock_table', 30, 60, 1.9, 1.35], ['wreck_mid', -170, -220, 0.25, 1.05], ['rock_table', 236, -170, 0.9, 0.84], ['rock_table', -216, 310, 2.9, 0.84], ['wreck_bow', 70, -410, 0.5, 0.95], ['wreck_stern', 220, 350, -0.4, 1], ['rock_ball', 0, 400, 0.6, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 10, 4], [6]] },
+      { bodies: [['rock_table', 0, 190, 1.1, 1.35], ['wreck_mid', 60, -170, -0.2, 1.05], ['rock_table', -238, -40, 0.3, 0.84], ['rock_table', 238, 20, 2.4, 0.84], ['wreck_bow', -170, -390, 0.6, 1], ['wreck_stern', -190, 430, 0.4, 1.02], ['rock_ball', 200, 400, 1.2, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 10, 4], [6]] },
     ],
     alien_derelict: [
       { bodies: [['rock_table', 0, -10, 1.2, 1.3], ['temple', 0, -440, 0, 0.95], ['rock_table', 230, 260, 0.2, 0.84], ['rock_table', -228, 250, 2.2, 0.84], ['rock_tall', -236, -230, 0.4, 0.95], ['rock_table', 236, -230, 1.3, 0.9], ['rock_ball', 0, 340, 1.7, 0.8]], mounts: [[0], [1, -64, 92], [1, 64, 92], [2], [3], [4], [5, 0, 6], [6]] },
       { bodies: [['rock_table', -20, 90, 2.1, 1.3], ['temple', -140, -330, 0, 0.95], ['rock_table', 240, -70, 0.7, 0.84], ['rock_table', -230, 340, 2.6, 0.84], ['rock_tall', 180, -360, 1.1, 0.95], ['rock_table', 226, 330, 0.3, 0.9], ['rock_ball', 0, 390, 1.4, 0.8], ['gate', -262, -60, 0, 0.9]], mounts: [[0], [1, -64, 92], [1, 64, 92], [2], [3], [4], [5, 0, 6], [6]] },
+      { bodies: [['rock_table', 0, 160, 0.4, 1.3], ['temple', 40, -250, 0, 0.95], ['rock_table', 238, -40, 2.8, 0.84], ['rock_table', -238, 0, 1.5, 0.84], ['rock_tall', -230, -330, 1.7, 0.95], ['rock_table', 210, 420, 0.9, 0.9], ['rock_ball', -190, 390, 0.5, 0.8]], mounts: [[0], [1, -64, 92], [1, 64, 92], [2], [3], [4], [5, 0, 6], [6]] },
     ],
   },
 };
 
 // Strength by danger. parts: a kind for each mount of the ground, null leaves its rock bare. links: [from, to], numbers of parts; what a
-// link does is set by the kind it starts from (site_fight.js, FEEDS).
+// link does is set by the kind it starts from (site_fight.js, FEEDS). tough: times the points of its parts; fierce: times their damage; gun: that of the light gun once more.
 const SITE_ARMS = [
-  { upTo: 2, ground: 'small', arms: [{ parts: ['launcher'], links: [] }, { parts: ['ion'], links: [] }, { parts: ['flak'], links: [] }] },
-  { upTo: 4, ground: 'small', arms: [{ parts: ['launcher', 'generator'], links: [[1, 0]] }, { parts: ['ion', 'generator'], links: [[1, 0]] }] },
-  { upTo: 6, ground: 'mid', arms: [
+  { upTo: 2, ground: 'small', tough: 1, fierce: 1, gun: 1, arms: [{ parts: ['launcher'], links: [] }, { parts: ['ion'], links: [] }, { parts: ['flak'], links: [] }] },
+  { upTo: 4, ground: 'small', tough: 1, fierce: 1, gun: 1, arms: [{ parts: ['launcher', 'generator'], links: [[1, 0]] }, { parts: ['ion', 'generator'], links: [[1, 0]] }] },
+  { upTo: 6, ground: 'mid', tough: 1, fierce: 1, gun: 1, arms: [
     { parts: ['launcher', 'mast', 'flak', null], links: [[1, 0], [1, 2]] },
     { parts: ['ion', 'twin', 'flak', 'twin'], links: [[1, 0], [3, 0]] },
     { parts: ['launcher', 'generator', 'flak', 'mast'], links: [[1, 0], [3, 2]] },
     { parts: ['ion', 'generator', 'launcher', 'silo'], links: [[1, 0], [3, 2]] }] },
-  { upTo: 9, ground: 'large', arms: [
+  { upTo: 9, ground: 'large', tough: 8, fierce: 7, gun: 5, arms: [
     { parts: ['core', 'launcher', 'silo', 'twin', 'twin', 'mast', 'hive', 'ion'], links: [[3, 1], [4, 1], [5, 1], [5, 7], [2, 1], [0, 3], [0, 4], [0, 5], [0, 6], [0, 2]] },
     { parts: ['core', 'launcher', 'silo', 'twin', 'twin', 'mast', 'hive', 'flak'], links: [[3, 1], [4, 1], [5, 1], [5, 7], [2, 1], [0, 3], [0, 4], [0, 5], [0, 6], [0, 2]] }] },
 ];
@@ -22155,7 +22159,7 @@ Object.assign(GAME, {
       if (a.state === "IDLE") { const at = f.berths[a._guardIdx]; a.x += (at.x - a.x) * k; a.y += (at.y - a.y) * k; a.angle = at.a; }
       if (!a.mends) continue;
       a._logiBeam = null; const q = f.phase === "fight" && a.state !== "DEAD" ? f.patient() : null; a.ward = q;
-      if (q && (a.state === "COMBAT" || a.state === "APPROACH") && !(a._empT > 0) && this.dist(a.x, a.y, q.x, q.y) < SITE_FIGHT.roles.repair.reach) { f.mend(q, a.mends * f.k * dt); const at = this.siteTarget(t, q).flat; a._logiBeam = { x: at.x, y: at.y, col: a.look.col }; }
+      if (q && (a.state === "COMBAT" || a.state === "APPROACH") && !(a._empT > 0) && this.dist(a.x, a.y, q.x, q.y) < SITE_FIGHT.roles.repair.reach) { f.mend(q, a.mends * f.k * f.plan.tough * dt); const at = this.siteTarget(t, q).flat; a._logiBeam = { x: at.x, y: at.y, col: a.look.col }; }
     }
   },
   _streamSiteGuardsOut(t) {
@@ -22197,7 +22201,7 @@ Object.assign(GAME, {
           if (al.x == null || al.state === "DEAD") continue;
           const adx = al.x - t.x, ady = al.y - t.y;
           if (adx * adx + ady * ady < reach * reach) {
-            this._pushOutOfSite(t, al, al.r || 15);
+            this._pushOutOfSite(t, al, Math.min(al.r, C.shipR));   // a wide guard gets through wherever the ship does
             if (t.fight.block(al.x, al.y, s.x, s.y) < 1) al._blind = true;   // rock stops their guns too
             al._avoid = al._avoid ? al._avoid.concat(circles) : circles;   // read-only share
             this._guardSightCheck(t, al, dt);   // cover can shake a pursuing garrison
@@ -22669,14 +22673,18 @@ Object.assign(GAME, {
       this._pushOutOfSite(site, foe, foe.r);
       check(this.dist(foe.x, foe.y, pcx, pcy) >= pr + foe.r - 0.5, "enemy must be pushed clear of a site piece");
 
-      // 8. armed sites: a third of all, of every type, few and weak where a run begins, no fortress but the first ones
+      // 8. armed sites: a third of all, of every type, few and weak where a run begins, fortresses from danger 7
       this.init();
       const se = this.state, armed = se.sites.filter(t => t.fight.armed);
       for (const ty of SITE_TYPE_ORDER) check(armed.filter(t => t.type === ty).length > 20, "some " + ty + " must be armed");
       const first = se.sites.filter(t => CONFIG.empThemeWeapon[t.type] && ((this._siteHash(t.regionId) >>> 11) & 1023) / 1023 < CONFIG.empChanceByDanger[t.dangerLevel]);
       check(first.length === 50 && first.every(t => t.fight.armed), "the 50 sites that were armed first must be so still, got " + first.length);
       check(Math.abs(armed.length / se.sites.length - 1 / 3) < 0.04, "a third of the sites must be armed, got " + armed.length);
-      check(armed.every(t => first.includes(t) || t.fight.links.length <= 2 && t.fight.parts.filter(q => q.turret).length <= 2 && !t.fight.parts.some(q => q.kind === "core")), "no new fortress");
+const strong = armed.filter(t => t.dangerLevel >= 7); check(strong.length > 15 && armed.every(t => this.siteIsFortress(t) === t.dangerLevel >= 7), "danger 7 and up: fortresses, all of them, and none below, got " + strong.length);
+      { const t = strong.find(t => !first.includes(t)), load = rec => { const q = { ...t, clearWave: 0, guns: null, guardRecs: [{ frac: 1, alive: true }] }; q.fight = this._makeFight(q); this._loadSiteFight(q, rec); return q; }, whole = { destroyed: false, broken: [], hurt: {} };
+        const small = this._makeFight({ ...t, guns: 6 }), gun = small.parts.find(q => q.turret), torn = load({ emp: { ...whole, broken: [gun.id] } }), again = load(JSON.parse(JSON.stringify(this._keptSiteFight(torn))));
+        check(this.siteIsFortress(load({ emp: whole })), "a site that nobody has touched becomes a fortress in an old save"); check([torn, again].every(q => !this.siteIsFortress(q) && q.fight.parts.find(p => p.id === gun.id).dead && this.siteStands(q)), "one that was hurt keeps its two turrets, for good");
+        check(load({ emp: { ...whole, destroyed: true } }).fight.phase === "cleared", "a won one stays won"); const kept = this._keptSiteFight(load({ emp: whole })); kept.emp.broken = ["mast5"]; const f = load(kept); check(this.siteIsFortress(f) && f.fight.parts[5].dead, "a fortress is saved as one"); }
       check(armed.filter(t => t.dangerLevel <= 2).length <= 4 && armed.every(t => t.dangerLevel > 2 || t.fight.parts.filter(q => !q.dead).length === 1), "where a run begins: few, and one turret each");
       const mean = list => list.reduce((a, t) => a + (t.dangerLevel || 1), 0) / Math.max(1, list.length);
       check(mean(armed) > mean(se.sites.filter(t => !t.fight.armed)) + 0.5 && !armed.some(t => (t.dangerLevel || 1) <= 1), "arms must skew to dangerous wedges, danger 1 has none");
@@ -23010,13 +23018,23 @@ Object.assign(GAME, {
     return SiteFight.create(SiteFight.plan(t.type, dl, h, this._siteGuns(t, dl, h)), { x: t.x, y: t.y, tough: 1 + (t.clearWave | 0) * SITE_RESPAWN.hpStep, cleared, done: t.secret, ...saved });
   },
   // The strongest row of SITE_ARMS a site may take, 0: none. Bits 11-20 of the region hash decide, so it is the same in every init (the
-  // type owns the low bits). The first 50 armed sites keep what they have; the others stop at two turrets, fortresses come with SH-59c.
-  // t.spent: an old save had cleared or looted it before it got guns, so it never gets them.
-  _siteGuns(t, dl, h) {
-    return t.spent ? 0 : this._siteAmongFirst(t, dl, h) ? dl : ((h >>> 11) & 1023) / 1023 < SITE_ARMED[dl] ? Math.min(dl, 6) : 0;
-  },
+  // type owns the low bits). t.guns: a site a player has fought at keeps what it had there, see _loadSiteFight.
+  _siteGuns(t, dl, h) { return t.guns != null ? t.guns : this._siteAmongFirst(t, dl, h) || ((h >>> 11) & 1023) / 1023 < SITE_ARMED[dl] ? dl : 0; },
   _siteAmongFirst(t, dl, h) { return !!CONFIG.empThemeWeapon[t.type] && ((h >>> 11) & 1023) / 1023 < CONFIG.empChanceByDanger[dl]; },
   siteStands(t) { return t.fight.phase !== "cleared"; },
+  siteIsFortress(t) { return t.fight.parts.some(q => q.kind === "core"); },
+  _keptSiteFight(t) { return { guns: t.guns != null ? t.guns : t.fight.armed ? t.dangerLevel : null, emp: t.fight.armed ? { destroyed: !this.siteStands(t), ...t.fight.saved() } : null }; },
+  // What a save says of the turrets, after the rest of the site is read. Before 1.1 a site had one turret with armor and hull: it is cleared
+  // when that was down (0 hull too) or its cache is found. guns is new: a record without it is of a build with fewer guns.
+  _loadSiteFight(t, { guns, emp }) {
+    if (!t.fight.armed) return; const looted = t.lootScanned || t.chestClaimed, make = () => { t.fight = this._makeFight(t, emp ? { saved: emp, cleared: !!emp.destroyed || looted || !emp.broken && !(+emp.hull > 0) } : {}); };
+    if (guns != null) t.guns = guns;
+    else if (!emp) { if (looted || t.clearWave > 0 || !t.guardRecs.some(r => r.alive)) t.guns = 0; }   // it had no guns when it was taken, so it never gets them
+    else if (t.dangerLevel > 6 && !this._siteAmongFirst(t, t.dangerLevel, this._siteHash(t.regionId))) {   // two turrets then: they stay where a player has hurt them, all others are fortresses now
+      t.guns = 6; make(); if (t.clearWave > 0 || t.fight.parts.some((p, i) => !t.fight.plan.parts[i].fallen && (p.dead || p.armour + p.hull < p.armourMax + p.hullMax))) return; t.guns = null;
+    }
+    make();
+  },
 
   // ---- targets ---------------------------------------------------------------
   siteTarget(t, q) { return q.target || (q.target = new SiteTarget(t, q)); },
@@ -23165,15 +23183,15 @@ Object.assign(GAME, {
   },
   siteLore(t) {
     const h = this._siteHash(t.regionId), ship = SITE_SHIPS.find(q => q.id === t.fight.plan.ship);
-    if (t.spent) t._lore[1] = SITE_LORE[t.type].quiet[h % SITE_LORE[t.type].quiet.length];   // it never got its guns
+    if (t.guns === 0) t._lore[1] = SITE_LORE[t.type].quiet[h % SITE_LORE[t.type].quiet.length];   // it never got its guns
     return t._lore.map(s => s.replace("%ship", ship.name).replace("%crew", 40 + h % 600));
   },
   // The ship comes near a site for the first time. The line says what it is and whether it shoots; its name and history stand over it
   // when the player has eyes for them, see stepNewFinds (world/rendering.js).
   _findSite(t) {
-    const s = this.state, def = SITE_DEFS[t.type], armed = this.siteStands(t), pay = this._sitePay(t, SITE_PAY.find); t.discovered = true; s.credits += pay;
-    this.critNotify(def.glyph + " " + t.name + " — " + def.label + ", " + this.regionLabel(this.regionGet(t.regionId)) + (armed ? " · ARMED" : ""), armed ? "#ff9a3c" : def.mapCol, "local");
-    s.newFinds.push({ of: t, at: t, name: t.name, sub: def.label + " · danger " + t.dangerLevel + " · +" + pay + "cr", colour: armed ? "#ff9a3c" : def.mapCol, lines: this.siteLore(t), time: 7, from: null });
+    const s = this.state, def = SITE_DEFS[t.type], armed = this.siteStands(t), fort = armed && this.siteIsFortress(t), pay = this._sitePay(t, SITE_PAY.find); t.discovered = true; s.credits += pay;
+    this.critNotify(def.glyph + " " + t.name + " — " + def.label + ", " + this.regionLabel(this.regionGet(t.regionId)) + (fort ? " · FORTRESS" : armed ? " · ARMED" : ""), armed ? "#ff9a3c" : def.mapCol, "local");
+    s.newFinds.push({ of: t, at: t, name: t.name, sub: (fort ? "fortress" : def.label) + " · danger " + t.dangerLevel + " · +" + pay + "cr", colour: armed ? "#ff9a3c" : def.mapCol, lines: this.siteLore(t), time: 7, from: null });
   },
   _sitePay(t, base) { return Math.round(base * dangerLootMult(t.dangerLevel).credits); },
 
@@ -23198,7 +23216,7 @@ Object.assign(GAME, {
   _siteToPointAt(t) { const far = q => this.dist(t.x, t.y, q.x, q.y) + (q.marked ? 1e9 : 0); return this.state.sites.reduce((best, q) => q !== t && !q.discovered && q.dangerLevel <= t.dangerLevel + 1 && (!best || far(q) < far(best)) ? q : best, null); },
 
   // ---- the log on the galaxy map: a button in its legend and a panel like the one of the outposts ----
-  siteFate(t) { if (!t.discovered) return "marked, not found"; const words = []; if (t.clearWave > 0 || t.lootScanned || t.chestClaimed || t.fight.armed && !this.siteStands(t)) words.push("cleared"); if (t.secret) words.push("secret"); if (this.siteStands(t)) words.push("armed"); return words.length ? words.join(" · ") : "found"; },
+  siteFate(t) { if (!t.discovered) return "marked, not found"; const words = []; if (t.clearWave > 0 || t.lootScanned || t.chestClaimed || t.fight.armed && !this.siteStands(t)) words.push("cleared"); if (t.secret) words.push("secret"); if (this.siteStands(t)) words.push(this.siteIsFortress(t) ? "fortress" : "armed"); return words.length ? words.join(" · ") : "found"; },
   siteLogModel() {
     const s = this.state, r = this._empirePanelRect(), known = s.sites.filter(t => t.discovered || t.marked).sort((a, b) => this.dist(s.x, s.y, a.x, a.y) - this.dist(s.x, s.y, b.x, b.y)), n = Math.max(1, Math.floor((r.h - 158) / SITE_ROW)), pages = Math.max(1, Math.ceil(known.length / n)), page = clamp(s.mapSites ? s.mapSites.page : 0, 0, pages - 1);
     return { r, found: known.filter(t => t.discovered).length, all: s.sites.length, cleared: known.filter(t => /cleared/.test(this.siteFate(t))).length, secret: known.filter(t => t.secret).length, pages, page, chosen: s.mapSites && known.find(t => t.id === s.mapSites.id) || null,
@@ -34796,11 +34814,16 @@ Object.assign(GAME, {
 
     // region sites: typed glyphs — ⬡ asteroid cluster, ✕ shipwreck, ✦ alien derelict
     g.font = "bold 9px monospace"; g.textAlign = "center";
+    const named = [];
     for (const t of (s.sites || [])) {
       if (!t.discovered && !t.marked) continue;
       const p = this.mapPoint(t.x, t.y), def = SITE_DEFS[t.type];
       g.fillStyle = t.discovered ? def.mapCol : "#d6ff7a";
       g.fillText(t.discovered ? def.glyph : "?", p.x, p.y + 3);   // ?: another site has pointed to it
+      if (t.discovered && this.siteIsFortress(t)) {   // its name, where there is room for it: zoomed in there is more
+        g.font = "bold 8px monospace"; const w = g.measureText(t.name).width / 2 + 3, y = [p.y + 13, p.y - 8].find(y => named.every(q => Math.abs(q.x - p.x) > q.w + w || Math.abs(q.y - y) > 9));
+        if (y != null) { named.push({ x: p.x, y, w }); g.fillStyle = this.siteStands(t) ? "#ff9a3c" : "#8aa0b0"; g.fillText(t.name, p.x, y); } g.font = "bold 9px monospace";
+      }
       if (!t.discovered) { g.strokeStyle = "#d6ff7a"; g.lineWidth = 1; g.beginPath(); g.arc(p.x, p.y, 7, 0, TAU); g.stroke(); }
     }
 
@@ -40059,7 +40082,7 @@ Object.assign(GAME, {
           guardDmgMult: t.guardDmgMult != null ? +t.guardDmgMult : null,
           baseGuardN: t.baseGuardN | 0,
           guardRecs: t.guardRecs.map(r => ({ frac: r.frac, alive: !!r.alive })),
-          emp: t.fight.armed ? { destroyed: !this.siteStands(t), ...t.fight.saved() } : null };
+          ...this._keptSiteFight(t) };
       }),
       regionControllers: controllers,
       politicsEvents: (s.politicsEvents || []).slice(0, POLITICS.maxEvents),
@@ -40275,10 +40298,7 @@ Object.assign(GAME, {
       if (Array.isArray(rec.guardRecs)) rec.guardRecs.forEach((rr, i) => {   // a later wave has more guards than the site began with
         if (rr && (t.guardRecs[i] || t.clearWave > 0)) t.guardRecs[i] = { frac: clamp(+rr.frac || 0, 0, 1), alive: !!rr.alive };
       });
-      // The turrets: broken parts and damage by part. Before 1.1 a site had one turret with armor and hull: that site is
-      // cleared when the turret was down (0 hull too) or its cache is found, and whole otherwise.
-      if (!rec.emp && t.fight.armed && (t.lootScanned || t.chestClaimed || t.clearWave > 0 || !t.guardRecs.some(r => r.alive))) { t.spent = true; t.fight = this._makeFight(t); }   // it had no guns when it was taken
-      if (rec.emp && t.fight.armed) t.fight = this._makeFight(t, { saved: rec.emp, cleared: !!rec.emp.destroyed || t.lootScanned || t.chestClaimed || !rec.emp.broken && !(+rec.emp.hull > 0) });
+      this._loadSiteFight(t, rec);
       this._siteWave(t);   // from the wave alone: old records hold the numbers of their time
       if (t.lootScanned && !t.chestClaimed) this._spawnSiteChest(t, rec.chest);   // after the fight: the crate keeps clear of its rocks
     }
@@ -58881,7 +58901,7 @@ const SiteFight = (() => {
 
   class Fight {
     constructor(plan, o = {}) {
-      this.plan = plan; this.armed = plan.parts.some(p => KIND[p.kind].turret); this.x = o.x || 0; this.y = o.y || 0; this.danger = o.danger || plan.danger; const k = this.k = strength(this.danger), hp = k * (o.tough || 1); this.t = 0; this.phase = 'fight'; this.events = []; this.missiles = []; this.pellets = []; this.beams = []; this.guards = 0; this.made = 0; this.queue = [];
+      this.plan = plan; this.armed = plan.parts.some(p => KIND[p.kind].turret); this.x = o.x || 0; this.y = o.y || 0; this.danger = o.danger || plan.danger; const k = strength(this.danger), hp = k * plan.tough * (o.tough || 1); this.k = k * plan.fierce; this.t = 0; this.phase = 'fight'; this.events = []; this.missiles = []; this.pellets = []; this.beams = []; this.guards = 0; this.made = 0; this.queue = [];
       this.bodies = plan.bodies.map(([model, x, y, turn, size]) => ({ model, x: this.x + x, y: this.y + y, turn, size, r: o.radius(model) * size }));
       this.parts = plan.parts.map((p, i) => { const K = KIND[p.kind], b = this.bodies[p.on]; return { id: p.id, kind: p.kind, i, on: p.on, x: b.x + (p.dx || 0), y: b.y + (p.dy || 0), r: K.r, turret: !!K.turret, armour: K.hp[0] * hp, armourMax: K.hp[0] * hp, hull: K.hp[1] * hp, hullMax: K.hp[1] * hp, dead: false, downT: 0, brood: 3, gunT: i * 0.3, pace: 1,
         a: atan2(p.dy || 0.4, p.dx || 0) + i * 1.3, home: PI / 2 + (i % 2 ? 0.5 : -0.5), mode: 'sweep', modeT: 0, aware: 0, jam: 0, sees: false, dim: false }; });
@@ -58954,7 +58974,7 @@ const SiteFight = (() => {
       p.mode = 'track'; turn(to, rate); if (off < 9 * RAD && sees(p.x, p.y) && (p.kind !== 'launcher' || this.past(p, ship))) { mode('warn'); this.say('warn', { part: p, time: K.warn }); }
     }
     // One round of the light gun: it does not miss, but a ship that circles fast takes less.
-    round(p, ship, dx, dy, d) { p.gunT = 0; const spin = abs(dx * ship.vy - dy * ship.vx) / (d * d || 1); this.say('shot', { part: p, x: p.x, y: p.y }); this.say('hit', { dmg: GUN.dmg * this.k * (1 - GUN.spare * min(1, spin / GUN.at)), by: p, what: 'gun', x: ship.x, y: ship.y }); }
+    round(p, ship, dx, dy, d) { p.gunT = 0; const spin = abs(dx * ship.vy - dy * ship.vx) / (d * d || 1); this.say('shot', { part: p, x: p.x, y: p.y }); this.say('hit', { dmg: GUN.dmg * this.k * this.plan.gun * (1 - GUN.spare * min(1, spin / GUN.at)), by: p, what: 'gun', x: ship.x, y: ship.y }); }
     // A launcher holds its fire while a building of its own site stands in the line.
     past(p, ship) { const dx = ship.x - p.x, dy = ship.y - p.y, l2 = dx * dx + dy * dy || 1; return !this.parts.some(q => { if (q === p || q.dead) return false; const t = ((q.x - p.x) * dx + (q.y - p.y) * dy) / l2; return t > 0 && t < 1 && hypot(p.x + dx * t - q.x, p.y + dy * t - q.y) < q.r + 12; }); }
     shoot(p, K) {
@@ -58992,7 +59012,7 @@ const SiteFight = (() => {
     const bodies = ground.bodies.map(([model, bx, by, turn, size], i) => { const loose = used.has(i) ? 0 : 1; return [call(model), side * bx + loose * (roll() - 0.5) * 20, up * by + loose * (roll() - 0.5) * 20, side * up * turn, size]; });   // temples stand upright, the rest may lie either way up
     const id = i => arms.parts[i] + i, parts = []; ground.mounts.forEach(([on, dx = 0, dy = 0], i) => { if (arms.parts[i]) parts.push({ id: id(i), kind: arms.parts[i], on, dx: side * dx, dy }); });
     bodies.forEach(([model, , , , size], i) => { if (!used.has(i) && SiteRig.MODELS[model].holds && radius(model) * size > 75 && roll() < 0.6) { const kind = pick(SITE_QUIET[type].buildings); parts.push({ id: 'ruin' + i, kind, on: i, dx: 0, dy: 4, fallen: true }); } });   // what fell long ago
-    return { name: type, type, danger, ship, bodies, parts, links: arms.links.map(([a, b]) => [id(a), id(b)]) };
+    return { name: type, type, danger, ship, bodies, parts, links: arms.links.map(([a, b]) => [id(a), id(b)]), tough: row.tough, fierce: row.fierce, gun: row.gun };
   }
   // A site without guns: a ground with buildings that are dark or down, small bodies wherever there is room, and one thing to do.
   function quiet(type, danger, roll, pick, call) {
@@ -59002,7 +59022,7 @@ const SiteFight = (() => {
       if (bodies.every(b => hypot(b[1] - x, b[2] - y) > radius(b[0]) * b[4] + r + SITE_SPAN.way)) { bodies.push([model, x, y, SiteRig.MODELS[model].stuff === 'stone' ? 0 : turn, size]); n--; }
     }
     const [on, dx, dy] = ground.thing, parts = ground.stands.filter(s => s[0] !== on || hypot(s[1] - dx, s[2] - dy) > 60).slice(0, many(Q.n)).map(([on, dx = 0, dy = 0], i) => { const kind = pick(Q.buildings); return { id: kind + i, kind, on, dx: side * dx, dy, fallen: roll() < Q.fallen }; });
-    return { name: type, type, danger, bodies, parts, links: [], thing: { kind: pick(Q.things), on, dx: side * dx, dy } };
+    return { name: type, type, danger, bodies, parts, links: [], tough: 1, fierce: 1, gun: 1, thing: { kind: pick(Q.things), on, dx: side * dx, dy } };
   }
   // o.radius(model): how far a body is solid at size 1; from the models when they are there.
   const radius = m => { const d = SiteRig.MODELS[m]; return d.width / 2 * d.solid; };

@@ -21,15 +21,15 @@ Object.assign(GAME, {
   },
   siteLore(t) {
     const h = this._siteHash(t.regionId), ship = SITE_SHIPS.find(q => q.id === t.fight.plan.ship);
-    if (t.spent) t._lore[1] = SITE_LORE[t.type].quiet[h % SITE_LORE[t.type].quiet.length];   // it never got its guns
+    if (t.guns === 0) t._lore[1] = SITE_LORE[t.type].quiet[h % SITE_LORE[t.type].quiet.length];   // it never got its guns
     return t._lore.map(s => s.replace("%ship", ship.name).replace("%crew", 40 + h % 600));
   },
   // The ship comes near a site for the first time. The line says what it is and whether it shoots; its name and history stand over it
   // when the player has eyes for them, see stepNewFinds (world/rendering.js).
   _findSite(t) {
-    const s = this.state, def = SITE_DEFS[t.type], armed = this.siteStands(t), pay = this._sitePay(t, SITE_PAY.find); t.discovered = true; s.credits += pay;
-    this.critNotify(def.glyph + " " + t.name + " — " + def.label + ", " + this.regionLabel(this.regionGet(t.regionId)) + (armed ? " · ARMED" : ""), armed ? "#ff9a3c" : def.mapCol, "local");
-    s.newFinds.push({ of: t, at: t, name: t.name, sub: def.label + " · danger " + t.dangerLevel + " · +" + pay + "cr", colour: armed ? "#ff9a3c" : def.mapCol, lines: this.siteLore(t), time: 7, from: null });
+    const s = this.state, def = SITE_DEFS[t.type], armed = this.siteStands(t), fort = armed && this.siteIsFortress(t), pay = this._sitePay(t, SITE_PAY.find); t.discovered = true; s.credits += pay;
+    this.critNotify(def.glyph + " " + t.name + " — " + def.label + ", " + this.regionLabel(this.regionGet(t.regionId)) + (fort ? " · FORTRESS" : armed ? " · ARMED" : ""), armed ? "#ff9a3c" : def.mapCol, "local");
+    s.newFinds.push({ of: t, at: t, name: t.name, sub: (fort ? "fortress" : def.label) + " · danger " + t.dangerLevel + " · +" + pay + "cr", colour: armed ? "#ff9a3c" : def.mapCol, lines: this.siteLore(t), time: 7, from: null });
   },
   _sitePay(t, base) { return Math.round(base * dangerLootMult(t.dangerLevel).credits); },
 
@@ -54,7 +54,7 @@ Object.assign(GAME, {
   _siteToPointAt(t) { const far = q => this.dist(t.x, t.y, q.x, q.y) + (q.marked ? 1e9 : 0); return this.state.sites.reduce((best, q) => q !== t && !q.discovered && q.dangerLevel <= t.dangerLevel + 1 && (!best || far(q) < far(best)) ? q : best, null); },
 
   // ---- the log on the galaxy map: a button in its legend and a panel like the one of the outposts ----
-  siteFate(t) { if (!t.discovered) return "marked, not found"; const words = []; if (t.clearWave > 0 || t.lootScanned || t.chestClaimed || t.fight.armed && !this.siteStands(t)) words.push("cleared"); if (t.secret) words.push("secret"); if (this.siteStands(t)) words.push("armed"); return words.length ? words.join(" · ") : "found"; },
+  siteFate(t) { if (!t.discovered) return "marked, not found"; const words = []; if (t.clearWave > 0 || t.lootScanned || t.chestClaimed || t.fight.armed && !this.siteStands(t)) words.push("cleared"); if (t.secret) words.push("secret"); if (this.siteStands(t)) words.push(this.siteIsFortress(t) ? "fortress" : "armed"); return words.length ? words.join(" · ") : "found"; },
   siteLogModel() {
     const s = this.state, r = this._empirePanelRect(), known = s.sites.filter(t => t.discovered || t.marked).sort((a, b) => this.dist(s.x, s.y, a.x, a.y) - this.dist(s.x, s.y, b.x, b.y)), n = Math.max(1, Math.floor((r.h - 158) / SITE_ROW)), pages = Math.max(1, Math.ceil(known.length / n)), page = clamp(s.mapSites ? s.mapSites.page : 0, 0, pages - 1);
     return { r, found: known.filter(t => t.discovered).length, all: s.sites.length, cleared: known.filter(t => /cleared/.test(this.siteFate(t))).length, secret: known.filter(t => t.secret).length, pages, page, chosen: s.mapSites && known.find(t => t.id === s.mapSites.id) || null,

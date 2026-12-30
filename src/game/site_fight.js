@@ -34,7 +34,7 @@ const SiteFight = (() => {
 
   class Fight {
     constructor(plan, o = {}) {
-      this.plan = plan; this.armed = plan.parts.some(p => KIND[p.kind].turret); this.x = o.x || 0; this.y = o.y || 0; this.danger = o.danger || plan.danger; const k = this.k = strength(this.danger), hp = k * (o.tough || 1); this.t = 0; this.phase = 'fight'; this.events = []; this.missiles = []; this.pellets = []; this.beams = []; this.guards = 0; this.made = 0; this.queue = [];
+      this.plan = plan; this.armed = plan.parts.some(p => KIND[p.kind].turret); this.x = o.x || 0; this.y = o.y || 0; this.danger = o.danger || plan.danger; const k = strength(this.danger), hp = k * plan.tough * (o.tough || 1); this.k = k * plan.fierce; this.t = 0; this.phase = 'fight'; this.events = []; this.missiles = []; this.pellets = []; this.beams = []; this.guards = 0; this.made = 0; this.queue = [];
       this.bodies = plan.bodies.map(([model, x, y, turn, size]) => ({ model, x: this.x + x, y: this.y + y, turn, size, r: o.radius(model) * size }));
       this.parts = plan.parts.map((p, i) => { const K = KIND[p.kind], b = this.bodies[p.on]; return { id: p.id, kind: p.kind, i, on: p.on, x: b.x + (p.dx || 0), y: b.y + (p.dy || 0), r: K.r, turret: !!K.turret, armour: K.hp[0] * hp, armourMax: K.hp[0] * hp, hull: K.hp[1] * hp, hullMax: K.hp[1] * hp, dead: false, downT: 0, brood: 3, gunT: i * 0.3, pace: 1,
         a: atan2(p.dy || 0.4, p.dx || 0) + i * 1.3, home: PI / 2 + (i % 2 ? 0.5 : -0.5), mode: 'sweep', modeT: 0, aware: 0, jam: 0, sees: false, dim: false }; });
@@ -107,7 +107,7 @@ const SiteFight = (() => {
       p.mode = 'track'; turn(to, rate); if (off < 9 * RAD && sees(p.x, p.y) && (p.kind !== 'launcher' || this.past(p, ship))) { mode('warn'); this.say('warn', { part: p, time: K.warn }); }
     }
     // One round of the light gun: it does not miss, but a ship that circles fast takes less.
-    round(p, ship, dx, dy, d) { p.gunT = 0; const spin = abs(dx * ship.vy - dy * ship.vx) / (d * d || 1); this.say('shot', { part: p, x: p.x, y: p.y }); this.say('hit', { dmg: GUN.dmg * this.k * (1 - GUN.spare * min(1, spin / GUN.at)), by: p, what: 'gun', x: ship.x, y: ship.y }); }
+    round(p, ship, dx, dy, d) { p.gunT = 0; const spin = abs(dx * ship.vy - dy * ship.vx) / (d * d || 1); this.say('shot', { part: p, x: p.x, y: p.y }); this.say('hit', { dmg: GUN.dmg * this.k * this.plan.gun * (1 - GUN.spare * min(1, spin / GUN.at)), by: p, what: 'gun', x: ship.x, y: ship.y }); }
     // A launcher holds its fire while a building of its own site stands in the line.
     past(p, ship) { const dx = ship.x - p.x, dy = ship.y - p.y, l2 = dx * dx + dy * dy || 1; return !this.parts.some(q => { if (q === p || q.dead) return false; const t = ((q.x - p.x) * dx + (q.y - p.y) * dy) / l2; return t > 0 && t < 1 && hypot(p.x + dx * t - q.x, p.y + dy * t - q.y) < q.r + 12; }); }
     shoot(p, K) {
@@ -145,7 +145,7 @@ const SiteFight = (() => {
     const bodies = ground.bodies.map(([model, bx, by, turn, size], i) => { const loose = used.has(i) ? 0 : 1; return [call(model), side * bx + loose * (roll() - 0.5) * 20, up * by + loose * (roll() - 0.5) * 20, side * up * turn, size]; });   // temples stand upright, the rest may lie either way up
     const id = i => arms.parts[i] + i, parts = []; ground.mounts.forEach(([on, dx = 0, dy = 0], i) => { if (arms.parts[i]) parts.push({ id: id(i), kind: arms.parts[i], on, dx: side * dx, dy }); });
     bodies.forEach(([model, , , , size], i) => { if (!used.has(i) && SiteRig.MODELS[model].holds && radius(model) * size > 75 && roll() < 0.6) { const kind = pick(SITE_QUIET[type].buildings); parts.push({ id: 'ruin' + i, kind, on: i, dx: 0, dy: 4, fallen: true }); } });   // what fell long ago
-    return { name: type, type, danger, ship, bodies, parts, links: arms.links.map(([a, b]) => [id(a), id(b)]) };
+    return { name: type, type, danger, ship, bodies, parts, links: arms.links.map(([a, b]) => [id(a), id(b)]), tough: row.tough, fierce: row.fierce, gun: row.gun };
   }
   // A site without guns: a ground with buildings that are dark or down, small bodies wherever there is room, and one thing to do.
   function quiet(type, danger, roll, pick, call) {
@@ -155,7 +155,7 @@ const SiteFight = (() => {
       if (bodies.every(b => hypot(b[1] - x, b[2] - y) > radius(b[0]) * b[4] + r + SITE_SPAN.way)) { bodies.push([model, x, y, SiteRig.MODELS[model].stuff === 'stone' ? 0 : turn, size]); n--; }
     }
     const [on, dx, dy] = ground.thing, parts = ground.stands.filter(s => s[0] !== on || hypot(s[1] - dx, s[2] - dy) > 60).slice(0, many(Q.n)).map(([on, dx = 0, dy = 0], i) => { const kind = pick(Q.buildings); return { id: kind + i, kind, on, dx: side * dx, dy, fallen: roll() < Q.fallen }; });
-    return { name: type, type, danger, bodies, parts, links: [], thing: { kind: pick(Q.things), on, dx: side * dx, dy } };
+    return { name: type, type, danger, bodies, parts, links: [], tough: 1, fierce: 1, gun: 1, thing: { kind: pick(Q.things), on, dx: side * dx, dy } };
   }
   // o.radius(model): how far a body is solid at size 1; from the models when they are there.
   const radius = m => { const d = SiteRig.MODELS[m]; return d.width / 2 * d.solid; };
