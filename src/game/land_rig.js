@@ -88,14 +88,12 @@ const LandRig = (() => {
   // The same land as the shader reads it: how much earth, paving, water and upper level lies at each dot, 1/2 on the line between.
   function mapOf(P) {
     const { def } = P, rim = def.rim || 0, w = P.w + rim * 2, h = P.h + rim * 2, W = w * K, H = h * K, out = new Uint8Array(W * H * 4), ramp = d => clamp(0.5 + d / 2, 0, 1), at = (i) => (i + 0.5) / K - rim;
-    const soft = test => { let a = new Float32Array(W * H), b = new Float32Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) a[y * W + x] = test(floor(x / K) - rim, floor(y / K) - rim) ? 1 : 0; for (let n = 0; n < 2; n++) for (const [dx, dy] of [[1, 0], [0, 1]]) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0; for (let k = -1; k <= 1; k++) s += a[clamp(y + dy * k, 0, H - 1) * W + clamp(x + dx * k, 0, W - 1)]; b[y * W + x] = s / 3; } [a, b] = [b, a]; } return a; };
-    const up = soft(P.upper), deck = soft((x, y) => P.bridge(x, y));
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const X = at(x), Y = at(y), i = y * W + x; let dirt = 0, stone = 0, wet = 0;
-      for (const [k, r, ...pts] of def.paths) { const v = ramp(r - nearest(pts, X, Y)); if (k === 'dirt') dirt = max(dirt, v); else stone = max(stone, v); }
-      for (const [r, ...pts] of def.streams) wet = max(wet, ramp(r - nearest(pts, X, Y)));
-      if (def.cave) dirt = lump(X * 0.45, Y * 0.45, 66) > 0.73 ? dirt : 1; wet = min(wet, 1 - deck[i]); stone = max(stone, deck[i]); out.set([dirt * 255, stone * 255, wet * 255, up[i] * 255], i * 4);
-    }
+    const soft = test => { let a = new Float32Array(W * H), b = new Float32Array(W * H); for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) if (test(u - rim, v - rim)) for (let k = 0; k < K; k++) a.fill(1, (v * K + k) * W + u * K, (v * K + k) * W + u * K + K);
+      for (let n = 0; n < 2; n++) for (const s of [1, W]) { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, first = s === 1 ? !x : !y, last = s === 1 ? x === W - 1 : y === H - 1; b[i] = (a[first ? i : i - s] + a[i] + a[last ? i : i + s]) / 3; } [a, b] = [b, a]; } return a; };
+    // Ways and streams, each laid down only where it reaches.
+    const lay = lines => { const out = new Float32Array(W * H), dot = (v, up) => max(0, up ? ceil((v + rim) * K) : floor((v + rim) * K)); for (const [r, ...pts] of lines) for (let n = 0; n < pts.length - 1; n++) { const seg = [pts[n], pts[n + 1]], [[ax, ay], [bx, by]] = seg, m = r + 1, x0 = dot(min(ax, bx) - m), x1 = min(W, dot(max(ax, bx) + m, 1)), y1 = min(H, dot(max(ay, by) + m, 1)); for (let y = dot(min(ay, by) - m); y < y1; y++) for (let x = x0; x < x1; x++) { const v = ramp(r - nearest(seg, at(x), at(y))); if (v > out[y * W + x]) out[y * W + x] = v; } } return out; };
+    const up = soft(P.upper), deck = soft((x, y) => P.bridge(x, y)), of = kind => lay(def.paths.filter(q => q[0] === kind).map(q => q.slice(1))), earth = of('dirt'), paved = of('stone'), brook = lay(def.streams);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, q = i * 4; out[q] = (def.cave && lump(at(x) * 0.45, at(y) * 0.45, 66) <= 0.73 ? 1 : earth[i]) * 255; out[q + 1] = max(paved[i], deck[i]) * 255; out[q + 2] = min(brook[i], 1 - deck[i]) * 255; out[q + 3] = up[i] * 255; }
     for (const t of P.things) if (t.P.worn !== 0) for (let y = max(0, floor((t.y0 - 1 + rim) * K)); y < min(H, (t.y1 + 1 + rim) * K); y++) for (let x = max(0, floor((t.x0 - 1 + rim) * K)); x < min(W, (t.x1 + 1 + rim) * K); x++) {   // trodden bare where things stand
       const X = at(x), Y = at(y), i = (y * W + x) * 4; out[i] = max(out[i], ramp((t.P.worn || 0.22) - hypot(max(t.x0 - X, X - t.x1, 0), max(t.y0 - Y, Y - t.y1, 0))) * 250);
     }
@@ -205,7 +203,7 @@ const LandRig = (() => {
   const { PIECES, crop, modelOf } = LandPieces, picture = (id, many, q, world, S) => BldgRig.picture(modelOf(id, many, world), S, VIEWS[q]);
 
   // ── on the screen ───────────────────────────────────────────────────────
-  const CH = 160, WET = 0.2, HERO = 68, E = 1e-3;          // side of a square of the picture, px; how far the water lies below the banks
+  const CH = 160, NEAR = 0.6, WET = 0.2, HERO = 68, E = 1e-3;          // side of a square of the picture, px, and how much of one beyond the screen is kept ready; how far the water lies below the banks
   const soft = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; }, radial = (g, w, h, stops) => { g.setTransform(w / 2, 0, 0, h / 2, w / 2, h / 2); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (const [t, c] of stops) q.addColorStop(t, c); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); };
   // Whoever takes less floor than a wall or a thing lies wholly behind it, or beside it: 1 a first, -1 b first, 0 either.
   const order = (a, b) => { const ab = a.x1 <= b.x0 + E || a.y1 <= b.y0 + E, ba = b.x1 <= a.x0 + E || b.y1 <= a.y0 + E; return ab === ba ? 0 : ab ? 1 : -1; }, meet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -287,10 +285,10 @@ const LandRig = (() => {
         if (change) beds.needsUpdate = true;
       } : null,
       draw(g, x, y, k0, t = 0, [hero] = []) {
-        const m = g.getTransform(), x0 = -m.e / m.a - x, y0 = -m.f / m.d - y, i0 = max(I0, floor(x0 / CH)), i1 = min(I1, floor((x0 + g.canvas.width / m.a) / CH)), j0 = max(J0, floor(y0 / CH)), j1 = min(J1, floor((y0 + g.canvas.height / m.d) / CH)); const view = { x: x0, y: y0, w: g.canvas.width / m.a, h: g.canvas.height / m.d }, r1 = [max(I0, i0 - 1), max(J0, j0 - 1), min(I1, i1 + 1), min(J1, j1 + 1)]; let spare = true;
-        ring = r1;
-        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { let c = square(i, j); if (!c || c.todo.length) { spare = false; if (!bake(i, j, true)) continue; c = square(i, j); } g.drawImage(c.cv, x + c.x, y + c.y, SIDE / S, SIDE / S); }
-        for (let j = ring[1]; spare && j <= ring[3]; j++) for (let i = ring[0]; spare && i <= ring[2]; i++) { const c = square(i, j); if (!c || c.todo.length) { bake(i, j); spare = false; } }   // a quarter of one more each frame, for the next steps
+        const m = g.getTransform(), x0 = -m.e / m.a - x, y0 = -m.f / m.d - y, i0 = max(I0, floor(x0 / CH)), i1 = min(I1, floor((x0 + g.canvas.width / m.a) / CH)), j0 = max(J0, floor(y0 / CH)), j1 = min(J1, floor((y0 + g.canvas.height / m.d) / CH)); const view = { x: x0, y: y0, w: g.canvas.width / m.a, h: g.canvas.height / m.d }, e = (v, o) => floor(v / CH + o * NEAR); let spare = 2;
+        ring = [max(I0, e(x0, -1)), max(J0, e(y0, -1)), min(I1, e(x0 + view.w, 1)), min(J1, e(y0 + view.h, 1))];
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { let c = square(i, j); if (!c || c.todo.length) { spare = 0; if (!bake(i, j, true)) continue; c = square(i, j); } g.drawImage(c.cv, x + c.x, y + c.y, SIDE / S, SIDE / S); }
+        for (let j = ring[1]; spare && j <= ring[3]; j++) for (let i = ring[0]; spare && i <= ring[2]; i++) for (let c = square(i, j); spare && (!c || c.todo.length); c = square(i, j)) { spare--; if (!bake(i, j)) spare = 0; }   // two quarters of one more with each picture, for the next steps
         if (def.cave && hero) { const p = P.see(hero.x - x, hero.y - y); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.30 + 0.02 * sin(t * 9) * sin(t * 5.3); g.drawImage(halo(0xd8924c), x + p.x - 190, y + p.y - 120, 380, 240); g.restore(); }   // the lamp the hero carries
         falling(g, x, y, t, view);
         for (const q of sails) { g.save(); g.translate(x + q.x, y + q.y); g.transform(...q.m, 0, 0); g.rotate(t * q.rate); q.flat.draw(g, 0, 0); g.restore(); }

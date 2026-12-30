@@ -959,7 +959,8 @@ const OVERWORLD = (() => {
   // What stands on a tile of a turned floor, as rounded boxes in world px: [x0, y0, x1, y1, r]. A floor that says nothing fills its tiles.
   function shapesAt(world, tx, ty) {
     if (walkable(world, tx, ty)) return []; const { x, y, plan } = world.room, own = plan.shapes && plan.shapes(tx - RX, ty - RY);
-    return own ? own.map(q => [x + q[0], y + q[1], x + q[2], y + q[3], q[4]]) : [[tx * T, ty * T, (tx + 1) * T, (ty + 1) * T, 0]];
+    if (own) return own.map(q => [x + q[0], y + q[1], x + q[2], y + q[3], q[4]]); const px = (tx + 0.5) * T, py = (ty + 0.7) * T;
+    return plan.solid(tx - RX, ty - RY) ? [[tx * T, ty * T, (tx + 1) * T, (ty + 1) * T, 0]] : [[px, py, px, py, 0.22 * T]];   // else someone stands there
   }
   // Where the round body at x, y goes deepest into something: which way out, how far, and whether that thing is small enough to step round.
   function touch(world, x, y) {
@@ -1549,6 +1550,18 @@ const OVERWORLD = (() => {
     for (let ty = 0; ty < plan.h; ty++) for (let tx = 0; tx < plan.w; tx++) if (plan.solid(tx, ty)) g.fillRect(x + tx * T, y + ty * T, T, T);
   }
 
+  // ── how often open land is drawn ──
+  // tick() runs with every frame of the screen, a picture is drawn when it is due: 30 a second while anybody walks or anything
+  // happens, 12 while only water, smoke and breath move. Whoever owns the canvas asks before wiping it. Elsewhere always.
+  const LIVELY = 1000 / 30, QUIET = 1000 / 12, EARLY = 5; let drawnLast = -1e9;   // ms; EARLY: a frame of the screen this much too soon will do
+  function due(t) {
+    if (!w || !hallOf(w) || !w.room.plan.gaze) return true;
+    const calm = w.calm && !ptr && !w.fadeDir && !w.sculpt && !(typeof input !== 'undefined' && (input.ax || input.ay || input.dock));
+    if (t >= drawnLast && t - drawnLast < (calm ? QUIET : LIVELY) - EARLY) return false; drawnLast = t; return true;
+  }
+  const inView = e => { const p = drawnAt(e), z = cam.z; return Math.abs(p.x - cam.x) < CONFIG.W / 2 / z + 60 && Math.abs(p.y - cam.y) < CONFIG.H / 2 / z + 90; };
+  const isCalm = (p, dx, dy) => !p.walking && !p.path && !p.swing && !p.carry && !w.dlg && !w.card && !floats.length && !parts.length && !tapMark && Math.abs(dx) + Math.abs(dy) < 0.5 && Math.abs(zoomTgt - cam.z) < 0.002 && ![...w.npcs, ...(w.animals || [])].some(n => (n.walking || n.to) && inView(n));
+
   // ── a hall on no planet ──
   // visit(s, host) puts the hero in a hall of HallRig with nothing around it: the same floor, people, walking, taps and
   // dialogs as in a room, but no clock, nothing saved and no surface to go back to. The view follows the hero. What a thing or a
@@ -1577,7 +1590,7 @@ const OVERWORLD = (() => {
     const npcs = host.folk.map(f => { const look = CharRig.LOOKS[f.look], at = f.keeper ? plan.stand : { x: (f.at[0] + 0.5) * T, y: (f.at[1] + 0.8) * T }; return { ...f, kind: 'npc', def: f, look, key: '', h: HERO_H * (look.h || 1), x: x + at.x, y: y + at.y, face: f.turn, heading: f.turn, path: null, wait: 0, talkT: 0 }; });
     const next = host.land ? afield(top, b, plan, npcs, host) : furnish(top, b, plan, npcs, (act, who) => who ? { sub: who.sub } : host.places[act]); if (host.start) { const q = next.player, S = host.start; q.x = x + (S.x + 0.5) * T; q.y = y + (S.y + 0.75) * T; q.heading = q.headTo = S.turn; }
     for (const f of host.folk) if (f.at && !f.rounds) next.ground[idx(f.at[0] + RX, f.at[1] + RY)] = G.WALL;   // nobody walks through them
-    next.host = host; rebuildSolid(next); w = next; w.room.pics = host.land ? landPics(plan) : picsOf(host.room); w.models = [w.room.pics.job]; w.sculpt = true;
+    next.host = host; rebuildSolid(next); w = next; w.room.pics = host.land ? landPics(plan) : picsOf(host.room); w.models = [...(host.herd ? [() => AnimalRig.prepare(top.key)] : []), w.room.pics.job]; w.sculpt = true; w.calm = false;
     chunks = null; parts = []; floats = []; hitFx = {}; tapMark = ui = null; tool = 'hand'; cam.shake = 0; cam.z = zoomTgt = plan.zoom; cam.x = roomCamX(0); cam.y = roomCam(); const on = host.going && steering(); if (!on) ptr = null;
     if (typeof input !== 'undefined') { if (!host.going) input.ax = input.ay = 0; input.dock = false; } wireListeners(); return w;
   }
@@ -2579,15 +2592,30 @@ const OVERWORLD = (() => {
     const L = lampLayer(g, col); L.globalCompositeOperation = 'destination-out'; for (const e of lanterns) w.rig.light(L, e.x, e.edge, night);
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(L.canvas, 0, 0); g.restore();
   }
+  // Whoever stays where they are is drawn anew ten times a second and kept in between, shadow and all.
+  const REST = 0.095, KEPT = { x: 62, y: 100, w: 150, h: 124 };   // s; px round the feet
+  function rest(e, now) {
+    const still = !!e.fig && !(e.walking || e.to) && e.kept !== undefined && e.keptX === e.x && e.keptY === e.y; e.asleep = still && !!e.kept && now - e.keptAt < REST && now >= e.keptAt; e.still = still; e.keptX = e.x; e.keptY = e.y; if (e.kept === undefined) e.kept = null;
+  }
   function drawFigure(g, e) {
     if (!e.fig || !rigged()) return false;
+    if (e.still) {
+      const at = drawnAt(e), k = g.getTransform().a, W = Math.ceil(KEPT.w * k), H = Math.ceil(KEPT.h * k); if (!e.asleep) {
+        if (!e.kept || e.kept.width !== W) { e.kept = document.createElement('canvas'); e.kept.width = W; e.kept.height = H; }
+        const c = e.kept.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.setTransform(k, 0, 0, k, (KEPT.x - at.x) * k, (KEPT.y - at.y) * k); if (!paintFigure(c, e)) return false; e.keptAt = w.dayT;
+      }
+      g.drawImage(e.kept, at.x - KEPT.x, at.y - KEPT.y, W / k, H / k); return true;
+    }
+    return paintFigure(g, e);
+  }
+  function paintFigure(g, e) {
     const k = e.fig.c.height / HERO_H, q = e.kind === 'animal' && e.fig.c.look.shadow, c = Math.abs(Math.cos(e.heading)) * HERO_H, n = Math.abs(Math.sin(e.heading)) * HERO_H;
     const lit = w.room && w.room.pics.r, at = drawnAt(e); if (e.fig.c.light && lit) lit.cast(g, at.x, at.y, HERO_H * k, e.fig.c.light, e.fig.c); else if (q) drawShadow(g, e.x, e.y - 3, q[0] * n + q[1] * c, (q[0] * c + q[1] * n) * 0.5, 0.9); else drawShadow(g, e.x, e.y - 3, 18 * k, 6 * k, 0.9);
     return e.fig.c.draw(g, at.x, at.y);
   }
   // Give the GPU its buffers back; the sculpted meshes stay in memory and upload again on the next draw.
   function dropCast() {
-    for (const e of cast) { const o = e.fig.c.gl; if (o) for (const m of [o.mesh, ...Object.values(o.tools)]) { m.geometry.dispose(); m.skeleton.dispose(); } e.fig = null; }
+    for (const e of cast) { const o = e.fig.c.gl; if (o) for (const m of [o.mesh, ...Object.values(o.tools)]) { m.geometry.dispose(); m.skeleton.dispose(); } e.fig = null; e.kept = undefined; }
     cast = [];
   }
 
@@ -2712,7 +2740,8 @@ const OVERWORLD = (() => {
     if (w.vault) dyn.push(...vaultPieces()); if (lit) for (const q of lit.things) dyn.push({ kind: 'part', thing: q, y: room.y + q.y });
     dyn.sort(hall ? (a, b) => hall.plan.view.depth(a.x, a.y) - hall.plan.view.depth(b.x, b.y) : (a, b) => a.y - b.y);
     if (lit && lit.shine) for (const e of dyn) if (e.fig) e.fig.c.light = lit.shine(e.x - room.x, e.y - room.y, now);
-    if (rigged()) CharRig.render(dyn.map(e => e.kind === 'player' ? CharRig.ready(CharRig.LOOKS.hero) && poseHero(p) : e.kind === 'npc' && CharRig.ready(e.look) && poseNPC(e) || e.kind === 'animal' && poseAnimal(e)), g.getTransform().a);
+    if (lit && room.plan.gaze) for (const e of dyn) if (e.kind === 'npc' || e.kind === 'animal') rest(e, now);
+    if (rigged()) CharRig.render(dyn.map(e => e.asleep ? null : e.kind === 'player' ? CharRig.ready(CharRig.LOOKS.hero) && poseHero(p) : e.kind === 'npc' && CharRig.ready(e.look) && poseNPC(e) || e.kind === 'animal' && poseAnimal(e)), g.getTransform().a);
     const list = []; let di = 0;
     if (!hall) for (const e of w.staticSorted) {   // a turned hall has its things in the picture
       const over = e.kind === 'landmark' ? 200 : 0;   // these reach far past their tiles
@@ -3492,6 +3521,7 @@ const OVERWORLD = (() => {
       cam.y = clamp(clamp(cam.y + slide(fy, ptr.oy, 150, H - 130) * WALK * dt, q.y - my + 100, q.y + my - 100), lim[2], lim[3]);
       if (p.queue) { const at = screenToWorld(fx, fy); crossBeds(w, at.x, at.y); }
     } else { const k = Math.min(1, dt * 6); cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k; }
+    w.calm = !!hall && isCalm(p, cx - cam.x, cy - cam.y);
     if (w.life) {
       for (const f of w.folk) { f.x = f.who.in ? -1e4 : f.who.x; f.y = f.who.y; f.dir = f.who.heading; }
       w.life.weather = w.sv.weather; w.life.step(dt, ...inSight(), w.folk, nightAlpha(w.sv.time) / 0.62);
@@ -3679,7 +3709,7 @@ const OVERWORLD = (() => {
     // tap = the press; the window listeners feed drag/release.
     tap(sx, sy, s) { press(sx, sy, s); return true; }, drag, release,
     launch(s) { if (w) liftOff(w); },
-    drawnAt, _world: () => w, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
+    due, drawnAt, _world: () => w, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
 
     selfTest() {
       const fails = [];
