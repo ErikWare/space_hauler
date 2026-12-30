@@ -330,8 +330,7 @@ function applyDangerToShip(ship, level) {
   if (ship.subsystems) {
     for (const sub of ship.subsystems) {
       if (!sub || !sub.hp) continue;
-      sub.hp *= m.hp;
-      if (sub.hpMax != null) sub.hpMax *= m.hp;
+      for (const k of ["shield", "shieldMax", "armor", "armorMax", "hull", "hullMax"]) sub.hp[k] *= m.hp;
     }
   }
   ship._dangerLevel = level;
