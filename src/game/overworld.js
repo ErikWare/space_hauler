@@ -1088,7 +1088,7 @@ const OVERWORLD = (() => {
   // ── the barn and its animals ─────────────────────────────────────────────
   // sv.barn: up to STALLS of { name, fed: last day fed, due: that feed has not paid yet, ready: products waiting, love: days fed }.
   // An unfed day gives no product and nothing worse. milk() turns the feed of a day gone by into a product.
-  function milk(sv) { for (const a of sv.barn) if (a.due && a.fed < sv.day) { a.due = 0; a.ready++; } }
+  function milk(sv) { for (const a of sv.barn) if (a.due && a.fed < sv.day) { a.due = 0; a.ready += a.love >= 15 && Math.random() < 0.25 ? 2 : 1; } }   // a full heart gives a second one now and then
   // The pen goes on to a finished map: the open grass nearest the barn that holds nothing, where neither a building nor the
   // barn itself hides it, and only if every place that could be walked to still can be. Nothing makes way for it but loose tufts.
   const PENS = [[6, 3], [4, 3]];   // tiles inside the fence; the small one where the big one would end up far away
@@ -2321,21 +2321,23 @@ const OVERWORLD = (() => {
     return [0, 0, 0, 0];
   }
   // Screen-space weather: rain streaks, drifting ash, horizontal sand, rising motes
+  const CALM = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)');
   function drawWeather(g, W, H, kind) {
+    const v = CALM && CALM.matches ? 0.12 : 1;   // asked for less motion: it only drifts
     if (!rain || rain.kind !== kind) { rain = []; rain.kind = kind; for (let i = 0; i < (kind === 'rain' ? 110 : 70); i++) rain.push({ x: Math.random(), y: Math.random(), s: 0.7 + Math.random() * 0.6, ph: Math.random() * 7 }); }
     if (kind === 'rain') {
       g.strokeStyle = 'rgba(210,225,245,0.35)'; g.lineWidth = 1.2; g.beginPath();
-      for (const d of rain) { d.y += 0.012 * d.s; d.x -= 0.0025 * d.s; if (d.y > 1) { d.y = -0.05; d.x = Math.random(); } if (d.x < 0) d.x += 1; g.moveTo(d.x * W, d.y * H); g.lineTo(d.x * W - 3, d.y * H + 11 * d.s); }
+      for (const d of rain) { d.y += 0.012 * d.s * v; d.x -= 0.0025 * d.s * v; if (d.y > 1) { d.y = -0.05; d.x = Math.random(); } if (d.x < 0) d.x += 1; g.moveTo(d.x * W, d.y * H); g.lineTo(d.x * W - 3, d.y * H + 11 * d.s); }
       g.stroke(); return;
     }
     if (kind === 'sand') {
       g.strokeStyle = 'rgba(240,210,150,0.45)'; g.lineWidth = 1.5; g.beginPath();
-      for (const d of rain) { d.x += 0.02 * d.s; d.y += Math.sin(d.ph += 0.05) * 0.001; if (d.x > 1) { d.x = -0.05; d.y = Math.random(); } g.moveTo(d.x * W, d.y * H); g.lineTo(d.x * W - 16 * d.s, d.y * H + 1); }
+      for (const d of rain) { d.x += 0.02 * d.s * v; d.y += Math.sin(d.ph += 0.05 * v) * 0.001 * v; if (d.x > 1) { d.x = -0.05; d.y = Math.random(); } g.moveTo(d.x * W, d.y * H); g.lineTo(d.x * W - 16 * d.s, d.y * H + 1); }
       g.stroke(); return;
     }
     const up = kind === 'motes';
     for (const d of rain) {
-      d.y += (up ? -0.0018 : 0.0025) * d.s; d.x += Math.sin(d.ph += 0.02) * 0.0015;
+      d.y += (up ? -0.0018 : 0.0025) * d.s * v; d.x += Math.sin(d.ph += 0.02 * v) * 0.0015 * v;
       if (d.y < -0.02) { d.y = 1.02; d.x = Math.random(); } if (d.y > 1.02) { d.y = -0.02; d.x = Math.random(); }
       g.fillStyle = up ? 'rgba(200,150,255,' + (0.35 + 0.3 * Math.sin(d.ph * 3)) + ')' : 'rgba(210,200,190,0.55)';
       g.beginPath(); g.arc(d.x * W, d.y * H, up ? 1.8 : 2.4 * d.s, 0, Math.PI * 2); g.fill();
@@ -2519,7 +2521,7 @@ const OVERWORLD = (() => {
         g.fillStyle = 'rgba(255,255,255,' + (0.10 + 0.10 * Math.sin(ph * Math.PI * 2)) + ')';
         g.fillRect(tx * T + 6 + ph * 20, ty * T + 12 + ((tx * 7) % 20), 14, 2);
       } else if (gt === G.SOIL && sv.crops[i]) {   // ripe glows gold, watered is dark, dry is pale
-        const ripe = takes(w, i, 'harvest'), lies = coverOf(w, i), lay = () => { if (w.rig) w.rig.bed(g, lies, (tx + 0.5) * T, (ty + 1) * T, i); else plainCover(g, R.grime || 'crack', sv.crops[i].over, tx * T, ty * T); }; if (sv.crops[i].over > 0) w.messy++;
+        const ripe = takes(w, i, 'harvest'), lies = coverOf(w, i), lay = () => { if (w.rig) w.rig.bed(g, lies, (tx + 0.5) * T, (ty + 1) * T, i); else plainCover(g, R.grime || 'crack', sv.crops[i].over, tx * T, ty * T); }; if (sv.crops[i].over > 0 && !ripe) w.messy++;
         if (lies && R.grime !== 'vine') lay();   // ash and cracks lie under the tint, vines over it
         g.fillStyle = ripe ? 'rgba(255,200,60,0.3)' : sv.crops[i].wet ? 'rgba(22,16,30,0.5)' : 'rgba(255,228,178,0.24)'; g.beginPath(); g.roundRect(tx * T + 3, ty * T + 3, T - 6, T - 6, 8); g.fill();
         if (ripe) { g.strokeStyle = 'rgba(255,214,90,0.85)'; g.lineWidth = 2; g.stroke(); }
@@ -3549,7 +3551,8 @@ const OVERWORLD = (() => {
           newDay(w, true); newDay(w, true); ck(sv.barn.length === 2 && sv.barn[0].ready === 0 && sv.barn[1].ready === 1 && sv.barn[0].love === 1, 'unfed days give nothing and take nothing'); openBarn(w, b); ck(/no Milk today/.test(row(0).sub) && row(0).hot, 'the list says so');
           sv.inv.grain = 1; openCraft(w, b); const dish = w.dlg.rows.find(r => r.k === 'dish_mira'); shopTap(w, b, dish); ck(sv.inv.dish_mira === 1 && !sv.inv.milk, 'the product cooks'); w.dlg = null;
           let asked = 0; for (let k = 0; k < 80; k++) { sv.orders = null; fillOrders(w); if (sv.orders.some(o => o.k === 'milk')) asked++; } const herd = sv.barn; sv.barn = []; for (let k = 0; k < 80; k++) { sv.orders = null; fillOrders(w); if (sv.orders.some(o => o.k === 'milk' || o.k === 'dish_mira')) asked = -999; } sv.barn = herd; ck(asked > 0, 'the hall asks for products only of those who keep animals');
-          sv.barn[0].fed = sv.day; sv.barn[0].due = 1; sv.time = DAY_END; const back = JSON.parse(JSON.stringify(b)); land(back, 'mira'); ck(w.sv.barn.length === 2 && w.sv.barn[0].ready === 1 && w.animals.length === 2, 'the barn survives saving, and midnight'); w.dlg = null; }
+          sv.barn[0].fed = sv.day; sv.barn[0].due = 1; sv.time = DAY_END; const back = JSON.parse(JSON.stringify(b)); land(back, 'mira'); ck(w.sv.barn.length === 2 && w.sv.barn[0].ready === 1 && w.animals.length === 2, 'the barn survives saving, and midnight'); w.dlg = null;
+          { const A = w.sv.barn[0], dice = Math.random, got = (love, roll) => { Object.assign(A, { love, due: 1, ready: 0, fed: w.sv.day - 1 }); Math.random = () => roll; milk(w.sv); Math.random = dice; return A.ready; }; ck(got(15, 0.1) === 2 && got(15, 0.9) === 1 && got(14, 0.1) === 1, 'a full heart gives a second product now and then'); } }
         // movement, press gestures and maps, driven like a finger: tap / drag / release / tick
         {
           const s9 = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {} }; land(s9, 'mira'); w.fade = 0; w.fadeDir = 0; w.npcs = []; tool = 'hoe';
