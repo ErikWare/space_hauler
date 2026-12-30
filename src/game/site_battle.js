@@ -15,7 +15,7 @@ class SiteTarget {
   constructor(t, q) {
     this.id = t.id + ":" + q.id; this.kind = "sitePart"; this.siteId = t.id; this.site = t; this.part = q; this.r = q.r; this.vx = this.vy = 0;
     this.name = (q.kind === "missile" ? SITE_FIGHT.missile : SITE_FIGHT.kinds[q.kind]).name; this.jam = { emp: 0, web: 0, slow: 0, neut: 0, drain: 0 };
-    this.hp = { shield: 0, shieldMax: 0, res: { shield: 0, armor: 0, hull: 0 }, _sinceHit: 99, get armor() { return q.armour || 0; }, get armorMax() { return q.armourMax || 0; }, get hull() { return q.hull != null ? q.hull : Math.max(0, q.hp); }, get hullMax() { return q.hullMax || SITE_FIGHT.missile.hp; } };
+    this.hp = { shield: 0, shieldMax: 0, res: { shield: 0, armor: 0, hull: 0 }, _sinceHit: 99, get armor() { return q.armour || 0; }, set armor(v) { t.fight.hurt(q.id, this.armor - v); }, get armorMax() { return q.armourMax || 0; }, get hull() { return q.hull != null ? q.hull : Math.max(0, q.hp); }, get hullMax() { return q.hullMax || SITE_FIGHT.missile.hp; } };
     // The same target where it is seen: shots, blasts and their numbers are drawn on the flat plane (GAME.SF), a part stands on its rock on the tilted one.
     this.flat = Object.create(this, { y: { get: () => { const c = GAME.state.cam; return c.y + (q.y - c.y) * CONFIG.pitch - (t.view && q.kind !== "missile" ? t.view.lift(q) / c.zoom + 14 : 0); } } });
   }

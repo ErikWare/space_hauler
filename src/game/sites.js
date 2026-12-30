@@ -862,7 +862,9 @@ Object.assign(GAME, {
         check(aim(to).stop(s.x, s.y) === "ROCK IN THE WAY" && !this.siteShotClear(aim(to)), "rock between must stop the guns"); }
       // a missile of the site is a target like any other
       { const { s, t, f, aim } = meet(), q = f.parts.find(q => q.turret); s.x = t.x; s.y = t.y + 900; step(1); f.missiles.push({ id: "missileT", kind: "missile", by: q, x: t.x, y: t.y + 700, a: 0, v: 1, t: 0, r: 13, hp: SITE_FIGHT.missile.hp, off: true, dmg: 1 });
-        const m = aim(f.missiles[0]); check(this.findCombatTarget(m.id) === m, "a missile must be lockable"); ForgeCombat.applyDamage(m, 99, 99, 99); check(!f.missiles.length && !this.findCombatTarget(m.id), "a missile must be shot down"); }
+        const m = aim(f.missiles[0]); check(this.findCombatTarget(m.id) === m, "a missile must be lockable"); ForgeCombat.applyDamage(m, 99, 99, 99); check(!f.missiles.length && !this.findCombatTarget(m.id), "a missile must be shot down");
+        f.missiles.push({ id: "missileU", kind: "missile", by: q, x: s.x, y: s.y - 60, a: 0, v: 1, t: 0, r: 13, hp: SITE_FIGHT.missile.hp, off: true, dmg: 1 }); s.skillShots = []; this.inboundWarhead(300).drop(); check(!f.missiles.length, "point defence must take a missile of the site");
+        const e = aim(q), was = q.armour; if (!q.guarded) { e.hp.armor -= 50; check(q.armour === was - 50, "an armour vampire must drink from the part"); } }
 
       // the last hit may come from anything: the part dies the same way, and the site falls once, with its reward
       const warhead = kind => (s, e) => { s.skillShots = [{ kind, x: e.flat.x, y: e.flat.y, target: e.flat, targetId: e.id, dmgShield: 1e6, dmgArmor: 1e6, dmgHull: 1e6, aoe: 280 }]; };

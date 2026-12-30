@@ -432,6 +432,7 @@ Object.assign(GAME, {
     const s = this.state, near = [];
     for (const p of s.skillShots) if (p.hostile) near.push({ x: p.x, y: p.y, drop: () => s.skillShots.splice(s.skillShots.indexOf(p), 1) });
     for (const p of ForgeCombat.inbound(s.hp)) near.push({ x: p.x, y: p.y, drop: () => ForgeCombat.shootDown(p) });
+    for (const t of s.liveSites) for (const m of t.fight.missiles) near.push({ x: m.x, y: m.y, drop: () => t.fight.hurt(m.id, 1e9) });
     const d = p => Math.hypot(p.x - s.x, p.y - s.y), best = near.filter(p => d(p) < r).sort((a, b) => d(a) - d(b))[0];
     return best && { x: best.x, y: best.y, drop: () => {
       best.drop(); burst(best.x, best.y, "#ffd24a", 8);

@@ -15654,6 +15654,7 @@ Object.assign(GAME, {
     const s = this.state, near = [];
     for (const p of s.skillShots) if (p.hostile) near.push({ x: p.x, y: p.y, drop: () => s.skillShots.splice(s.skillShots.indexOf(p), 1) });
     for (const p of ForgeCombat.inbound(s.hp)) near.push({ x: p.x, y: p.y, drop: () => ForgeCombat.shootDown(p) });
+    for (const t of s.liveSites) for (const m of t.fight.missiles) near.push({ x: m.x, y: m.y, drop: () => t.fight.hurt(m.id, 1e9) });
     const d = p => Math.hypot(p.x - s.x, p.y - s.y), best = near.filter(p => d(p) < r).sort((a, b) => d(a) - d(b))[0];
     return best && { x: best.x, y: best.y, drop: () => {
       best.drop(); burst(best.x, best.y, "#ffd24a", 8);
@@ -22615,7 +22616,9 @@ Object.assign(GAME, {
         check(aim(to).stop(s.x, s.y) === "ROCK IN THE WAY" && !this.siteShotClear(aim(to)), "rock between must stop the guns"); }
       // a missile of the site is a target like any other
       { const { s, t, f, aim } = meet(), q = f.parts.find(q => q.turret); s.x = t.x; s.y = t.y + 900; step(1); f.missiles.push({ id: "missileT", kind: "missile", by: q, x: t.x, y: t.y + 700, a: 0, v: 1, t: 0, r: 13, hp: SITE_FIGHT.missile.hp, off: true, dmg: 1 });
-        const m = aim(f.missiles[0]); check(this.findCombatTarget(m.id) === m, "a missile must be lockable"); ForgeCombat.applyDamage(m, 99, 99, 99); check(!f.missiles.length && !this.findCombatTarget(m.id), "a missile must be shot down"); }
+        const m = aim(f.missiles[0]); check(this.findCombatTarget(m.id) === m, "a missile must be lockable"); ForgeCombat.applyDamage(m, 99, 99, 99); check(!f.missiles.length && !this.findCombatTarget(m.id), "a missile must be shot down");
+        f.missiles.push({ id: "missileU", kind: "missile", by: q, x: s.x, y: s.y - 60, a: 0, v: 1, t: 0, r: 13, hp: SITE_FIGHT.missile.hp, off: true, dmg: 1 }); s.skillShots = []; this.inboundWarhead(300).drop(); check(!f.missiles.length, "point defence must take a missile of the site");
+        const e = aim(q), was = q.armour; if (!q.guarded) { e.hp.armor -= 50; check(q.armour === was - 50, "an armour vampire must drink from the part"); } }
 
       // the last hit may come from anything: the part dies the same way, and the site falls once, with its reward
       const warhead = kind => (s, e) => { s.skillShots = [{ kind, x: e.flat.x, y: e.flat.y, target: e.flat, targetId: e.id, dmgShield: 1e6, dmgArmor: 1e6, dmgHull: 1e6, aoe: 280 }]; };
@@ -22857,7 +22860,7 @@ class SiteTarget {
   constructor(t, q) {
     this.id = t.id + ":" + q.id; this.kind = "sitePart"; this.siteId = t.id; this.site = t; this.part = q; this.r = q.r; this.vx = this.vy = 0;
     this.name = (q.kind === "missile" ? SITE_FIGHT.missile : SITE_FIGHT.kinds[q.kind]).name; this.jam = { emp: 0, web: 0, slow: 0, neut: 0, drain: 0 };
-    this.hp = { shield: 0, shieldMax: 0, res: { shield: 0, armor: 0, hull: 0 }, _sinceHit: 99, get armor() { return q.armour || 0; }, get armorMax() { return q.armourMax || 0; }, get hull() { return q.hull != null ? q.hull : Math.max(0, q.hp); }, get hullMax() { return q.hullMax || SITE_FIGHT.missile.hp; } };
+    this.hp = { shield: 0, shieldMax: 0, res: { shield: 0, armor: 0, hull: 0 }, _sinceHit: 99, get armor() { return q.armour || 0; }, set armor(v) { t.fight.hurt(q.id, this.armor - v); }, get armorMax() { return q.armourMax || 0; }, get hull() { return q.hull != null ? q.hull : Math.max(0, q.hp); }, get hullMax() { return q.hullMax || SITE_FIGHT.missile.hp; } };
     // The same target where it is seen: shots, blasts and their numbers are drawn on the flat plane (GAME.SF), a part stands on its rock on the tilted one.
     this.flat = Object.create(this, { y: { get: () => { const c = GAME.state.cam; return c.y + (q.y - c.y) * CONFIG.pitch - (t.view && q.kind !== "missile" ? t.view.lift(q) / c.zoom + 14 : 0); } } });
   }
