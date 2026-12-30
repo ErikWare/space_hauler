@@ -27,3 +27,6 @@ visual_contact_sheet.png
 # Local convenience symlink — GitHub Pages serves symlinks as plain text;
 # index.html is the hosted entry point instead
 space_hauler.html
+
+# Desk working state
+.desk/
