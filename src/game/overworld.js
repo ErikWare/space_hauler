@@ -1440,7 +1440,8 @@ const OVERWORLD = (() => {
     };
   }
   // A house that grew or a stall that opened gets its picture.
-  function freshModels(world) { if (rigged()) for (const e of world.E) if (e.model && e.shown !== e.model) { e.shown = e.model; addJob(world, q => { e.veil = 1; e.pic = BldgRig.picture(e.model, q); }); } }
+  function freshModels(world) { if (rigged()) for (const e of world.E) if (e.model && e.shown !== e.model) { e.shown = e.model; addJob(world, q => { e.veil = 1; e.pic = modelPic(e, q); }); } }
+  const modelPic = (e, q) => (e.lm ? LandmarkRig : BldgRig).picture(e.model, q);
   const addJob = (world, job) => { world.models = [...(world.models || []), job]; world.sculpt = true; world.held = 0; };
 
   // ── rooms: five buildings you can walk into, drawn by room_rig.js ────────
@@ -2395,7 +2396,7 @@ const OVERWORLD = (() => {
   // the surface around a cave or a room follows on the way out.
   let revived = 0;
   function repaint() {
-    chunks = null; pats = {}; _shadow = _glow = _dark = lamps = mm = null; RoomRig.forget();
+    chunks = null; pats = {}; _shadow = _glow = _dark = lamps = mm = null; RoomRig.forget(); Ambient.forget();
     if (w.vault) buildPics(w, vaultJobs); else if (!w.interior) buildPics(w, surfaceJobs);
     else { dropPics(w); w.models = []; if (w.room) { w.room.pics.r = null; addJob(w, w.room.pics.job); } }
   }
@@ -2409,7 +2410,7 @@ const OVERWORLD = (() => {
     const put = (e, pic) => { e.veil = 1; e.pic = pic; e.shown = e.model; }, door = world.byId.door_cave2;
     const seal = door ? [q => { const d = LandmarkRig.door(world.key, q); put(door, d && Object.assign(d, { fw: 3, fh: 1, left: 1, smoke: [] })); }, ...LandmarkRig.doorParts(world.key).map(id => q => LandmarkRig.picture(id, q))] : [];
     const props = [q => { world.rig = FarmRig.kit(world.key, q); world.icons = q; }, ...[...FarmRig.icons, ...FarmRig.parts(world.key)].map(id => q => FarmRig.picture(id, q))];   // the kit is put together last
-    return [...props, () => AnimalRig.prepare(world.key), ...world.E.filter(e => e.model).map(e => q => put(e, (e.lm ? LandmarkRig : BldgRig).picture(e.model, q))), ...seal];
+    return [...props, () => AnimalRig.prepare(world.key), ...world.E.filter(e => e.model).map(e => q => put(e, modelPic(e, q))), ...seal];
   }
   function sculptCast() {
     if (w.models.length) {   // buildings take 20 to 110 ms each, so they come first, in the dark; the farm's small ones go several to a tick
@@ -3391,6 +3392,8 @@ const OVERWORLD = (() => {
     wireListeners();
   }
 
+  // selfTest: other modules' functions replaced for a while. Returns the way back.
+  function swapIn(list) { const old = list.map(([o, f]) => [o, Object.fromEntries(Object.keys(f).map(k => [k, o[k]]))]); for (const [o, f] of list) Object.assign(o, f); return () => { for (const [o, f] of old) Object.assign(o, f); }; }
   // selfTest: a phone with a notch, and pictures lost with the graphics process. Draws into a recorder that keeps the transform.
   function testScreen(ck) {
     const { W, H, EDGE } = CONFIG, bare = typeof document === 'undefined', q = { onPlanet: false, credits: 9999, seedBag: {}, planetCargo: {} }, near_ = (a, b) => Math.abs(a - b) < 0.01;
@@ -3411,15 +3414,16 @@ const OVERWORLD = (() => {
       Object.assign(CONFIG, { W: 773, H: 390 }); for (const tab of ['sell', 'buy']) { w.sv.inv = { wood: 3, stone: 3, ore: 3, crystal: 3, berry: 3 }; openShop(w, q, tab); ui = { rects: [{ x: 700, y: 60, w: 60, h: 60, id: 'mmap' }, { x: 12, y: 320, w: 60, h: 44, id: 'tool' }] }; drawDialog(recorder([...K]), q); ck(ui.list.h >= 3 * ROW && ui.panel.y >= 42 && ui.panel.y + ui.panel.h <= 390, tab + ': three rows with the phone held sideways (' + ui.list.h + ')'); ck(!ui.rects.some(r => r.id === 'mmap' || r.id === 'tool'), 'nothing under the list takes its taps'); } w.dlg = null; ui = null;
       Object.assign(CONFIG, { W: 390, H: 762 });
       // the graphics process ends and comes back
-      const swap = [[CharRig, { available: () => true, revived: () => back, render: () => true, ready: () => false, prepareStep: () => 0 }], [BldgRig, { picture: id => ({ id: id.id || id, run: back, box: { x: 0, y: 0, w: 9, h: 9 }, day: {}, glow: {}, smoke: [], lights: [], draw() {}, drawGlow() {} }), release() {}, forget() {} }], [RoomRig, { available: () => true, prepareStep: () => 0, room: () => ({ run: back, things: [], draw() {}, drawNight() {} }) }]].map(([o, f]) => [o, f, Object.fromEntries(Object.keys(f).map(k => [k, o[k]]))]), was = revived; let back = was;
-      for (const [o, f] of swap) Object.assign(o, f); try {
-        const run = n => { for (let k = 0; k < n; k++) tick(0.05, q); }, houses = x => x.E.filter(e => e.model); land(q, 'mira'); run(200); const top = w, ok = n => houses(top).length > 5 && houses(top).every(e => e.pic && e.pic.run === n) && !!top.rig; ck(ok(was), 'the surface has its pictures'); draw(recorder([...K]), q);
-        const c0 = chunks; back++; run(200); ck(ok(back) && chunks !== c0, 'they are painted again after a loss, the ground too');
+      const was = revived; let back = was; const swapBack = swapIn([[CharRig, { available: () => true, keep() {}, revived: () => back, render: () => true, ready: () => false, prepareStep: () => 0 }], [BldgRig, { picture: id => ({ id: (id.id ? id : BldgRig.DEFS[id]).id, run: back, box: { x: 0, y: 0, w: 9, h: 9 }, day: {}, glow: {}, smoke: [], lights: [], draw() {}, drawGlow() {} }), release() {}, forget() {} }], [RoomRig, { available: () => true, prepareStep: () => 0, room: () => ({ run: back, things: [], draw() {}, drawNight() {} }) }]]);
+      try {
+        const run = n => { for (let k = 0; k < n; k++) tick(0.05, q); }, houses = x => x.E.filter(e => e.model); land(q, 'mira'); newDay(w, true); run(200); const top = w, ok = n => houses(top).length > 5 && houses(top).every(e => e.pic && e.pic.run === n) && !!top.rig; ck(ok(was), 'the surface has its pictures, also when the first day ends before they are painted'); draw(recorder([...K]), q);
+        const life = Ambient.start('vesper', { seed: 1, ground: () => 'soft', lamps: [] }), glows = () => { const g = recorder([...K]); life.step(0.1, 0, 0, 800, 800, [{ x: 0, y: 0, dir: 0 }], 1); life.glow(g); return g.calls.filter(c => c[0] === 'drawImage').map(c => c[5]); }, lit = glows();
+        const c0 = chunks; back++; run(200); ck(ok(back) && chunks !== c0, 'they are painted again after a loss, the ground too'); { const now = glows(); ck(lit.length > 5 && now.length > 5 && !now.some(c => lit.includes(c)), 'and so are the small glows of the night'); }
         const enter = id => { enterInterior(w, q, w.byId[id]); run(200); }, leave = () => { leaveInterior(w); run(200); };
         enter('farmhouse'); ck(w.room.pics.r.run === back, 'a room has its picture'); back++; run(200); ck(w.room.pics.r.run === back, 'and gets it back'); leave(); ck(w === top && ok(back), 'the surface follows on the way out of a room');
         enter('cave1' in w.byId ? 'cave1' : 'door_cave1'); back++; run(5); leave(); ck(w === top && ok(back), 'and out of a cave');
         enter('door_cave2'); const v = w.vault; ck(v.pics.floor.run === back, 'the vault has its pictures'); back++; run(200); ck(v.pics.floor.run === back && v.pics.small.every(x => x), 'and gets them back'); leave(); ck(ok(back), 'and out of the vault');
-      } finally { for (const [o, , old] of swap) Object.assign(o, old); revived = CharRig.revived(); }
+      } finally { swapBack(); revived = CharRig.revived(); }
     } finally { Object.assign(CONFIG, { W, H, EDGE }); if (bare) delete globalThis.document; _shadow = _glow = _dark = lamps = mm = ui = null; }
   }
   // selfTest: the farming rule of one world, from an older save with crops in every field.
@@ -3474,7 +3478,10 @@ const OVERWORLD = (() => {
     selfTest() {
       const fails = [];
       const ck = (c, m) => { if (!c) fails.push('FAIL: ' + m); };
-      const saveW = w, saveChunks = chunks, saveCam = Object.assign({}, cam), saveSize = [MW, MH]; _testing = true;
+      // On a live page the player's game goes on afterwards as if nothing had happened: no pictures, art, sound or radio are touched, and the rest is put back.
+      // The body runs without WebGL, as in Node (doors open menus); testScreen brings its own stand-ins for the pictures.
+      const live = { w, chunks, cast, zoomTgt, tool, parts, floats, hitFx, rain }, saveCam = Object.assign({}, cam), saveSize = [MW, MH], saveInput = Object.assign({}, input), saveToasts = toasts.slice(), dice = Math.random; _testing = true; cast = [];
+      const swapBack = swapIn([[CharRig, { available: () => false }], [BldgRig, { forget() {} }], [ART, { loadPack() {}, dropSurfacePacks() {}, ensure: () => null }], [AUDIO, { play() {} }], [GAME, { radioFeed() {} }]]);
       try {
         const s = { onPlanet: false, credits: 100, seedBag: {}, planetCargo: {}, hp: { shield: 1, shieldMax: 5, armor: 1, armorMax: 5, hull: 1, hullMax: 5 }, fuel: 1, fuelMax: 9 };
         land(s, 'mira');
@@ -3899,8 +3906,8 @@ const OVERWORLD = (() => {
           if (WORLD_DEFS[wk].liquid === 'lava') { const wt = []; for (let i = 0; i < w.ground.length; i++) if (w.ground[i] === G.WATER) { wt.push(i); break; } if (wt.length) { const a3 = actionFor(w, s3, (wt[0] % MW + 0.5) * T, ((wt[0] / MW | 0) + 0.5) * T); ck(a3.type !== 'refill', wk + ': lava does not refill'); } }
         }
       } catch (e) { fails.push('FAIL: exception ' + (e && e.stack || e)); }
-      w = saveW; chunks = saveChunks; [MW, MH] = saveSize; Object.assign(cam, saveCam); pats = {}; tool = 'hand'; ptr = null; _testing = false;
-      if (w && typeof ART !== 'undefined' && ART.loadPack) ART.loadPack(w.def.set);   // run on a live page: the player's world goes on
+      swapBack(); Math.random = dice; Object.assign(input, saveInput); toasts.splice(0, toasts.length, ...saveToasts);
+      ({ w, chunks, cast, zoomTgt, tool, parts, floats, hitFx, rain } = live); [MW, MH] = saveSize; Object.assign(cam, saveCam); pats = {}; tapMark = ptr = ui = null; _testing = false;
       return fails;
     },
   };

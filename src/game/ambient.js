@@ -16,6 +16,7 @@
 //   life.below(ctx);                 // after the ground, before anything that stands (ctx in world px)
 //   life.above(ctx);                 // after everything that stands, before the night tint
 //   life.glow(ctx);                  // after the night tint
+//   Ambient.forget();                // the graphics process was lost: every running layer paints its glows again
 const Ambient = (() => {
   'use strict';
   const { sin, cos, abs, min, max, floor, hypot, atan2, imul, PI } = Math, TAU = PI * 2, TILE = 48, EDGE = 50;   // EDGE: things come and go this far outside the view
@@ -67,7 +68,7 @@ const Ambient = (() => {
   };
 
   // ── glows: one soft picture for each colour ─────────────────────────────
-  const halos = {};
+  let halos = {}; const forget = () => { halos = {}; };   // looked up at every use: after a lost graphics process they are blank, and forget() has them painted anew
   function halo(col) {
     if (halos[col] || typeof document === 'undefined') return halos[col] || null; const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'), n = parseInt(col.slice(1), 16), g = x.createRadialGradient(24, 24, 0, 24, 24, 24);
     for (const [t, a] of [[0, 0.75], [0.3, 0.3], [0.65, 0.07], [1, 0]]) g.addColorStop(t, 'rgba(' + (n >> 16) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'); x.fillStyle = g; x.fillRect(0, 0, 48, 48); return halos[col] = c;
@@ -110,7 +111,7 @@ const Ambient = (() => {
     const birds = pool(S ? S.n : 0, () => ({ s: 0, x: 0, y: 0, z: 0, fx: 0, fy: 0, u: 0, d: 1, wait: 0, act: 0, at: 0, hop: 0, jolt: 0 }));   // s: 0 away, 1 coming, 2 on the ground, 3 leaving
     const lizards = pool(Z ? Z.n : 0, () => ({ x: 0, y: 0, a: 0, v: 0, wait: 0, wag: 0, k: 0 })), ball = { on: false, x: 0, y: 0, k: 0, roll: 0, wait: 3 };
     const prints = Array.from({ length: 28 }, () => ({ x: 0, y: 0, a: 0, F: null, t0: 0 })), puffs = Array.from({ length: 24 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, r: 1, grow: 0, col: '', a: 0, t0: 0, life: 0, low: false }));
-    const drift = still ? [] : (D.drift || []).map((d, i) => Object.assign({ i: i + 1, halo: d.glow ? halo(d.col) : null }, d)), bugHalo = D.bugs ? halo(D.bug) : null, capHalo = D.plants && D.plants.cap ? halo(D.plants.cap) : null, white = D.comet ? halo('#dff4ff') : null;
+    const drift = still ? [] : (D.drift || []).map((d, i) => Object.assign({ i: i + 1 }, d)), cap = D.plants && D.plants.cap;
     const puff = (x, y, vx, vy, r, grow, col, a, life, low) => { const p = puffs[nPuff++ % puffs.length]; p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.r = r; p.grow = grow; p.col = col; p.a = a; p.t0 = t; p.life = life; p.low = low; };
 
     // ── stepping ──
@@ -156,8 +157,8 @@ const Ambient = (() => {
     // ── drawing ──
     const lean = (x, y, id) => { let l = (0.55 * sin(blow * 1.1 + x * 0.012 + y * 0.017) + 0.3 * sin(blow * 2.3 + id * TAU)) * 0.2 * wind; for (let i = 0; i < folk.length; i++) { const dx = x - folk[i].x, dy = y - folk[i].y; if (dx > -24 && dx < 24 && dy > -14 && dy < 14) l += (dx < 0 ? -1 : 1) * (1 - abs(dx) / 24) * 0.8; } return clamp(l, -1, 1); };   // the trees' own wind, plus feet pushing through
     function plant(g, tx, ty, id, lit) {
-      const P = D.plants, bloom = P.bloom && hash(tx, ty, seed + 4) < P.bloom; if (lit && !(bloom && capHalo)) return; const x = (tx + 0.18 + hash(tx, ty, seed + 1) * 0.64) * TILE, y = (ty + 0.3 + hash(tx, ty, seed + 2) * 0.6) * TILE, h = P.h * (0.8 + hash(tx, ty, seed + 3) * 0.45), l = lean(x, y, id), hx = x + 1 + l * h * 0.95, hy = y - h * 1.12;
-      if (lit) { g.globalAlpha = 0.25 + 0.55 * night; g.drawImage(capHalo, x - 14 + l * 4, y - h * 0.7 - 14, 28, 28); return; }
+      const P = D.plants, bloom = P.bloom && hash(tx, ty, seed + 4) < P.bloom; if (lit && !(bloom && cap)) return; const x = (tx + 0.18 + hash(tx, ty, seed + 1) * 0.64) * TILE, y = (ty + 0.3 + hash(tx, ty, seed + 2) * 0.6) * TILE, h = P.h * (0.8 + hash(tx, ty, seed + 3) * 0.45), l = lean(x, y, id), hx = x + 1 + l * h * 0.95, hy = y - h * 1.12;
+      if (lit) { g.globalAlpha = 0.25 + 0.55 * night; g.drawImage(halo(cap), x - 14 + l * 4, y - h * 0.7 - 14, 28, 28); return; }
       shade(g, x + 1, y, h * 0.55, h * 0.17, 0.16); g.globalAlpha = 1; for (let k = 0; k < 2; k++) { g.fillStyle = P.blades[k]; g.beginPath(); if (k) { blade(g, x - 2.6, y + 0.6, -h * 0.2, h * 0.78, l, 1.5); blade(g, x + 2.4, y + 0.6, h * 0.24, h * 0.68, l, 1.5); } else { blade(g, x, y, h * 0.04, h, l, 1.9); blade(g, x - 4.6, y, -h * 0.44, h * 0.62, l, 1.5); blade(g, x + 4.8, y, h * 0.46, h * 0.58, l, 1.5); } g.fill(); }
       if (P.tip) { g.fillStyle = P.tip; dot(g, x + h * 0.04 + l * h, y - h * (1 - abs(l) * 0.25) + 1.6, 1.4); } if (!bloom) return;
       if (P.cap) { const cx = x + l * 4, cy = y - h * 0.62; g.strokeStyle = '#efe6d2'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(x, y); g.lineTo(cx, cy); g.stroke(); g.fillStyle = P.cap; g.beginPath(); g.arc(cx, cy, 4.6, PI, TAU); g.quadraticCurveTo(cx, cy + 2.2, cx - 4.6, cy); g.fill(); g.globalAlpha = 0.6; g.fillStyle = '#ffffff'; dot(g, cx - 1.6, cy - 2.4, 0.9); return; }
@@ -174,9 +175,9 @@ const Ambient = (() => {
     }
     function specks(g, lit) {                                         // one life after another, each from a new place: nothing to keep
       const w = x1 - x0 + 2 * EDGE, h = y1 - y0 + 2 * EDGE, many = clamp(w * h / 460000, 0.7, 2.6);
-      for (let j = 0; j < drift.length; j++) { const d = drift[j], n = d.n * many | 0, k = when(d.when) * live * d.a; if (k < 0.02 || lit && !d.halo) continue; for (let i = 0; i < n; i++) {
+      for (let j = 0; j < drift.length; j++) { const d = drift[j], n = d.n * many | 0, k = when(d.when) * live * d.a, glow = lit && d.glow && halo(d.col); if (k < 0.02 || lit && !glow) continue; for (let i = 0; i < n; i++) {
         const q = t / d.life + hash(i, d.i, seed + 7), c = floor(q), u = q - c, r = d.r * (0.75 + hash(i, d.i, seed + 8) * 0.6), x = wrap(hash(i * 64 + d.i, c, seed + 9) * 4096 + d.dx * u * wind + sin(t * 0.9 + i * 2.4) * d.sway, x0 - EDGE, w), y = wrap(hash(i * 64 + d.i, c, seed + 10) * 4096 + d.dy * u + cos(t * 0.7 + i * 1.7) * d.sway * 0.35, y0 - EDGE, h), a = k * min(1, sin(u * PI) * 1.8);
-        if (lit) { const s = d.glow * (0.9 + 0.25 * sin(t * 2.1 + i * 1.9)); g.globalAlpha = a * (0.25 + 0.75 * night); g.drawImage(d.halo, x - s, y - s, s * 2, s * 2); continue; }
+        if (lit) { const s = d.glow * (0.9 + 0.25 * sin(t * 2.1 + i * 1.9)); g.globalAlpha = a * (0.25 + 0.75 * night); g.drawImage(glow, x - s, y - s, s * 2, s * 2); continue; }
         g.globalAlpha = a; g.fillStyle = d.col; if (d.shape === 'leaf') { const s = sin(t * 1.7 + i * 2), b = t * 0.6 + i; g.beginPath(); const ex = cos(b) * r, ey = sin(b) * r * 0.8, nx = -sin(b) * r * 0.62 * s, ny = cos(b) * r * 0.62 * s; g.moveTo(x - ex, y - ey); g.quadraticCurveTo(x + nx, y + ny, x + ex, y + ey); g.quadraticCurveTo(x - nx, y - ny, x - ex, y - ey); g.fill(); }
         else if (d.shape === 'flake') { g.beginPath(); oval(g, x, y, r, r * (0.35 + 0.5 * abs(sin(t * 1.4 + i))), i); g.fill(); } else { dot(g, x, y, r); if (d.shape === 'fluff') { g.globalAlpha = a * 0.4; dot(g, x, y, r * 2.1); } }
       } }
@@ -200,8 +201,8 @@ const Ambient = (() => {
       specks(g, false); clouds(g, false); g.restore();
     }
     function glow(g) {
-      g.save(); g.globalCompositeOperation = 'lighter'; specks(g, true); if (night > 0.02 && (D.glints || capHalo)) tiles(g, true); for (let i = 0; i < flyers.length; i++) if (flyers[i].F.lamp) flyer(g, flyers[i], 0.45 * night);   // moths catch the lamplight
-      if (bugHalo && night > 0.05) for (let i = 0; i < lamps.length; i++) { const l = lamps[i]; if (!inView(l.x, l.y, 40)) continue; for (let k = 0; k < D.bugs; k++) { const a = i * 2.3 + k * 1.9, q = still ? a * 7 : blow, x = l.x + cos(q * (0.43 + k * 0.06) + a) * (20 + 7 * k), y = l.y - (l.h || 40) + 8 + sin(q * (0.61 + k * 0.05) + a * 2) * (13 + 4 * k), b = night * live * (0.35 + 0.65 * max(0, sin(q * 1.5 + a * 3))); g.globalAlpha = b * 0.8; g.drawImage(bugHalo, x - 8, y - 8, 16, 16); g.globalAlpha = b; g.fillStyle = '#fff6cf'; dot(g, x, y, 1.3); } }
+      g.save(); g.globalCompositeOperation = 'lighter'; specks(g, true); if (night > 0.02 && (D.glints || cap)) tiles(g, true); for (let i = 0; i < flyers.length; i++) if (flyers[i].F.lamp) flyer(g, flyers[i], 0.45 * night);   // moths catch the lamplight
+      const bug = D.bugs && halo(D.bug), white = D.comet && halo('#dff4ff'); if (bug && night > 0.05) for (let i = 0; i < lamps.length; i++) { const l = lamps[i]; if (!inView(l.x, l.y, 40)) continue; for (let k = 0; k < D.bugs; k++) { const a = i * 2.3 + k * 1.9, q = still ? a * 7 : blow, x = l.x + cos(q * (0.43 + k * 0.06) + a) * (20 + 7 * k), y = l.y - (l.h || 40) + 8 + sin(q * (0.61 + k * 0.05) + a * 2) * (13 + 4 * k), b = night * live * (0.35 + 0.65 * max(0, sin(q * 1.5 + a * 3))); g.globalAlpha = b * 0.8; g.drawImage(bug, x - 8, y - 8, 16, 16); g.globalAlpha = b; g.fillStyle = '#fff6cf'; dot(g, x, y, 1.3); } }
       if (white && !still) { const q = t / D.comet + hash(1, 2, seed), c = floor(q), s = (q - c) * D.comet, w = x1 - x0, h = y1 - y0, a = 0.5 + hash(c, 5, seed) * 0.3, dx = cos(a), dy = sin(a), sx = x0 - 60 + hash(c, 6, seed) * w * 0.4, sy = y0 + hash(c, 7, seed) * h * 0.45, L = hypot(w, h) * 0.75;
         if (s < 1.5) { const u = s / 1.5, x = sx + dx * L * u, y = sy + dy * L * u; g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = (0.3 + 0.35 * night) * sin(u * PI); g.drawImage(white, -120, -17, 150, 34); g.drawImage(white, -26, -13, 40, 26); g.restore(); } g.fillStyle = '#e9f8ff'; for (let i = 1; i < 7; i++) { const u = s - i / 7 * 1.5; if (u < 0 || u > 0.9) continue; g.globalAlpha = (0.45 + 0.4 * night) * (1 - u / 0.9); star(g, sx + dx * L * i / 7 + (i % 2 ? 7 : -7), sy + dy * L * i / 7 + (i % 3 - 1) * 9, 4.5 * (1 - u * 0.6)); } }
       g.restore();
@@ -209,6 +210,6 @@ const Ambient = (() => {
     const api = { world, weather: 'clear', still, step, foot, below, above, glow, state: () => JSON.stringify([t, flyers.map(f => [f.x, f.y, f.a, f.k]), birds.map(b => [b.s, b.x, b.y, b.u, b.d]), lizards.map(z => [z.x, z.y, z.a]), ball, nPuff, nPrint]), flyers, birds, lizards };   // state and the lists: for the checks
     return api;
   }
-  return { WORLDS, start, TILE };
+  return { WORLDS, start, forget, TILE };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Ambient;
