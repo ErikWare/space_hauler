@@ -45,7 +45,7 @@ const ART = /*ART*/{};
   const $ = id => document.getElementById(id), cv = $('view'), g = cv.getContext('2d'), lampCv = document.createElement('canvas'), lg = lampCv.getContext('2d'), img = {}, T = BldgRig.TILE, q = new URLSearchParams(location.search);
   for (const k in ART) { img[k] = new Image(); img[k].src = ART[k]; }
   const NAMES = { mira: 'Mira', cinder: 'Cinder', sorn: 'Sorn', dusk: 'Dusk', vesper: 'Vesper', selene: 'Selene' };
-  const TINT = { mira: '20,26,80,.6', cinder: '40,16,10,.55', sorn: '30,20,60,.55', dusk: '10,10,40,.6', vesper: '20,26,80,.6', selene: '10,12,30,.6' }, EDGE = { mira: '#6aa84c', cinder: '#33333d', sorn: '#efcd8a', dusk: '#dadcea', vesper: '#7d7d7d', selene: '#c3ccc7' };   // night colours as in the game
+  const TINT = { mira: '20,26,80,.6', cinder: '40,16,10,.55', sorn: '30,20,60,.55', dusk: '10,10,40,.6', vesper: '20,26,80,.6', selene: '10,12,30,.6' }, EDGE = { mira: '#6aa84c', cinder: '#33333d', sorn: '#efcd8a', dusk: '#dadcea', vesper: '#5b8148', selene: '#c3ccc7' };   // night colours as in the game
 
   // One field for every world: four landmarks round a crossroads. Spots are [anchor tile x, row of the front edge].
   const W = 34, H = 28, SPOT = [[8, 10], [25, 10], [8, 24], [25, 24]], PATH = [[16, 6, 2, 21], [7.6, 11, 18.8, 2], [7.6, 25, 18.8, 1.8], [7.6, 10, 1.8, 2.4], [24.6, 10, 1.8, 2.4], [7.6, 24, 1.8, 2.4], [24.6, 24, 1.8, 2.4]];
