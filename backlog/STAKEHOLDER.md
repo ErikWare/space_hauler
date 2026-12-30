@@ -16,4 +16,4 @@
 - **U-15** Should the guns fitted to the player's own ship show on its hull, as modules do on the drones (SH-35)? Default: yes, after the stations are in.
 - **U-16** ANSWERED 2026-12-30 by default: online battles are not in v1.1.0; the user saw "next version" and did not object. Ask again when the next version opens.
 - **U-17** ANSWERED 2026-12-30: both mockups and their defaults approved; ten unique stations with their own residents, dock foreman one per faction (SH-39 to SH-42).
-- **U-18** Approve the cast list for the ten station rooms (SH-42), when written. Default: none; the rooms after Mira wait for it.
+- **U-18** Approve the cast list for the ten station rooms (SH-42), when written. Taken as the three dock foremen: Voss (Krag), Dren (Vex), Sive (Nox); Mira's own fixer Brek is titled "Dock Foreman" today and would get another title, such as Berth Boss. Default: none; the rooms after Mira wait for it.
