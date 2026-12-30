@@ -8,3 +8,4 @@
 - **U-7** Farming now earns 3.6 to 8 times more per bed and day than before: beds give 2 to 5 crops, because the approved +1 for care alone left farming below selling stone. Too generous? Default: keep it. Table: `.desk/reports/v1.1.0/worker-B7.md`.
 - **U-8** Ambient life (butterflies, embers, fireflies, footprints) was not in the approved plan. Judge the demo. Default: it goes in with WR-12b.
 - **U-9** Barn hearts grow with feeding but do nothing yet. Default: a full-heart animal sometimes gives a second product; goes in with the next barn change.
+- **U-10** In the iPhone simulator the 3D buildings draw nearly black (fault 6, worker-D1.md); a Mac draws them right. Open the building demo (U-3 link) on an iPhone: do they look normal? Default: assume a simulator fault.
