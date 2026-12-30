@@ -11,3 +11,4 @@
 - **U-10** In the iPhone simulator the 3D buildings draw nearly black (fault 6, worker-D1.md); a Mac draws them right. Open the building demo (U-3 link) on an iPhone: do they look normal? Default: assume a simulator fault.
 - **U-11** Answered 2026-12-30: ship look and animations approved. Still open: a try on a real iPhone (https://claude.ai/artifact/CML92yW8JxgYpRhUcHwyj3), which also answers U-10. Default: assume it runs well.
 - **U-12** Judge the station and outpost models in the SH-27 demo (link follows when built). Default: same style as the approved ships, so they go into the game after SH-23.
+- **U-13** Approve the drone switch mockup (Attack, Tank, Repair) shown 2026-12-30 and how repair drones work. Default: the nine models are built now, the switch waits for the OK.
