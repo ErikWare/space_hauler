@@ -13521,8 +13521,10 @@ Object.assign(GAME, {
     for (const it of items) it.f();
 
     // dynamic Forge entities (flat plane)
-    for (const st of this._npcStations || []) {
-      if (ForgeNPC.getStatus(st.id).status === "outlaw") ForgeNPC.drawTurretRange(g, st, cam);
+    for (const st of s._npcStations || []) {
+      if (ForgeNPC.getStatus(st.id).status !== "outlaw") continue;
+      g.save(); g.translate(0, CONFIG.H / 2 * (1 - P)); g.scale(1, P);   // round the station, which stands on the pitched plane
+      ForgeNPC.drawTurretRange(g, st, cam); g.restore();
     }
     for (const m of s.miners) {
       if (m.state === "DEAD" || !isWorldVisible(m.x, m.y, 30)) continue;
