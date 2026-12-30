@@ -230,7 +230,7 @@ Object.assign(GAME, {
     }
     s.mapTerritoryPanel = s.mapTerritoryPanel === t.id ? null : t.id;
     if (s.mapTerritoryPanel != null) {
-      s.mapEmpireOpen = false; s.mapEmpireNetId = null; s.mapEmpireOutpostId = null;
+      s.mapEmpireOpen = false; s.mapEmpireNetId = null; s.mapEmpireOutpostId = null; s.mapSites = null;
     }
     sfx("grab");
     return true;
