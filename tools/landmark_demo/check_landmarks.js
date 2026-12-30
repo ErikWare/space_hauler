@@ -13,4 +13,9 @@ for (const w of L.SETS) {
   const ids = L.vaultParts(w), ok = ids.map(id => B.sculpt(L.VAULT[id])).every(s => s.idx.length && s.pos.every(Number.isFinite)); ck(ok && !!L.RELIC[w].name, w + ': vault of ' + ids.length + ' clean pieces, relic ' + L.RELIC[w].name);
 }
 ck(!L.ringHit(0, 0, 78) && L.ringHit(0, 172, 0) && !L.ringHit(Math.PI / 2, 172, 0) && L.ringHit(Math.PI, 0, 78) && !L.ringHit(0, 0, 0), 'the ring blocks where its stones are and lets through at its gap');
+for (const w of L.SETS) {
+  const s = L.doorParts(w).map(id => B.sculpt(L.VAULT[id])), face = s[0], half = L.DOOR.fw * 24 / B.UNIT; let lo = 9, hi = -9; for (let i = 0; i < face.pos.length - 12; i += 3) { lo = Math.min(lo, face.pos[i]); hi = Math.max(hi, face.pos[i]); }   // the last four corners are the ground
+  ck(s.every(q => q.idx.length && q.pos.every(Number.isFinite)) && lo > -half - 0.17 && hi < half + 0.17, w + ': door of ' + s.length + ' clean pieces, ' + ((hi - lo) * B.UNIT / 48).toFixed(2) + ' tiles wide on ' + L.DOOR.fw);
+}
+ck(L.door('mira', 2) === null, 'no DOM: no door, no throw');
 process.exit(bad ? 1 : 0);

@@ -22,6 +22,11 @@
 //                                sockets (from the wall's and the panel's anchor), in the order of SETS
 //   ringBlocks(w, scale, turn)   the ring's stones, to sort by y with the people; ringHit(turn, dx, dy): blocked?
 //   relic(w, scale, px)          the relic at px world px tall, on the map or in close-up
+//
+// The door outside, in place of the Sealed Cave's mouth (DOOR: footprint, approach tile, seconds the opening takes):
+//   doorParts(w)                 ids to build with picture(), one a frame; then
+//   door(w, scale)               {draw, drawGlow}(ctx, x, y, t), t = seconds since it began to open: 0 sealed, Infinity open.
+//                                Nothing is kept between calls, so skipping the scene is passing Infinity
 const LandmarkRig = (() => {
   'use strict';
   const B = typeof BldgRig === 'undefined' ? require('./bldg_rig.js') : BldgRig;
@@ -369,13 +374,73 @@ const LandmarkRig = (() => {
   // A relic at any size: px = height of the ring on the map, in world px.
   function relic(w, scale, size = 44) { const q = size / (2.3 * B.UNIT), p = B.picture(VAULT[w + '_vault_relic'], scale * q), fit = f => p && ((ctx, x, y) => { ctx.save(); ctx.translate(x, y); ctx.scale(q, q); f(ctx, 0, 0); ctx.restore(); }); return p && { draw: fit(p.draw), drawGlow: fit(p.drawGlow), name: RELIC[w].name, about: RELIC[w].about }; }
 
+  // ── the way in: a round Warden door in a rock face ──────────────────────
+  // Five pictures (rock with an open hole, passage, two leaves, lock) laid over each other by door().draw at any moment t.
+  const DOOR = { fw: 3, fh: 1, left: 1, approach: { x: 1, y: 1 }, seconds: 4 }, DY = 0.75, DR = 0.55, DZ = -0.07, LOCK_R = 0.24;
+  const CLIFF = { mira: 0x8f7b62, cinder: 0x3b3840, sorn: 0xbf8757, dusk: 0x4d5478, vesper: 0x66655a, selene: 0xa3aaab };
+  const arcTo = (r, a, b, n) => range2(n, i => { const t = lerp(a, b, i / (n - 1)); return [cos(t) * r, sin(t) * r]; });
+  // Channels of the right half (the left mirrors it): points from the door's middle, and when the light runs along them, 0..1.
+  const CHANNEL = [[arcTo(LOCK_R, PI / 2 - 0.35, -PI / 2 + 0.06, 14), 0, 0.34]].concat([1.1, 0.55, 0, -0.55, -1.1].map((a, i) => [arcTo(1, a, a, 2).map(([x, y], j) => [x * (j ? 0.45 : 0.32), y * (j ? 0.45 : 0.32)]), 0.24 + i * 0.05, 0.42 + i * 0.05]), [[arcTo(0.45, 0, PI / 2 - 0.1, 9), 0.55, 1], [arcTo(0.45, 0, -PI / 2 + 0.1, 9), 0.55, 1]]);
+  const DOOR_ART = {
+    face(k, W, w) {
+      const st = wstone(w), c = CLIFF[w], rk = [0, -0.1, 0.08].map(q => M(tint(c, q), 'stone', { j: 0.05 })); let n = 0; const B = (x, y, z, a, b, d, r = 0) => boulder(k, rk[n++ % 3], [x, y, z], [a, b, d], { rot: [0, 0, r], n: 0.16, q: 0.62, u: 16 });
+      for (const q of [-1, 1]) { B(q * 0.86, 0.3, -0.3, 0.27, 0.42, 0.36, q * 0.08); B(q * 0.84, 0.92, -0.4, 0.25, 0.38, 0.34, -q * 0.2); B(q * 0.58, 1.42, -0.44, 0.36, 0.28, 0.34, -q * 0.6); } B(0.04, 1.6, -0.5, 0.4, 0.24, 0.36, 0.04); B(-0.4, 1.62, -0.95, 0.42, 0.24, 0.3); B(0.42, 1.56, -0.95, 0.4, 0.24, 0.3); B(-0.99, 0.13, 0.03, 0.17, 0.15, 0.15); B(0.96, 0.1, 0.06, 0.13, 0.12, 0.12); B(0.76, 0.06, 0.12, 0.08, 0.07, 0.07);
+      ring(k, st.map(q => M(tint(q.c, 0.1), 'stone', { j: 0.05 })), [0, DY, 0], DR + 0.095, 0.19, 0.34, { n: 15, open: 0, rough: 0.012 }); k.tube(M(tint(st[1].c, -0.6), 'stone', { j: 0 }), arcTo(DR + 0.095, 0, TAU, 41).map(([x, y]) => [x, y + DY, -0.09]), 0.07, { n: 1, seg: 8, cap: 0 }); ring(k, [W.brass], [0, DY, 0.03], DR + 0.02, 0.035, 0.2, { n: 20, open: 0, rough: 0 });
+      k.box(st[0], [0, 0.05, 0.1], [0.98, 0.12, 0.34], 0.035, null, 2); k.box(st[1], [0, 0.02, 0.27], [1.2, 0.07, 0.26], 0.025, null, 2); for (const q of [-1, 1]) k.blob(glow(ACCENT[w]), [q * (DR + 0.1) * cos(0.62), DY + (DR + 0.1) * sin(0.62), 0.17], [0.035, 0.035, 0.025], { u: 6, v: 9 }); k.light([0, DY + 0.35, 0.75], rgb(ACCENT[w], 0.55), 0.95 * lum(w)); DRESS[w](k, W);
+    },
+    hall(k, W, w) {                                                  // seen only through the hole
+      const st = wstone(w), a = ACCENT[w], dk = M(tint(st[1].c, -0.45), 'stone', { j: 0 }), X = [PI / 2, 0, 0]; k.lathe(dk, [0, DY, 0], [[0, -2.0], [DR, -2.0], [DR, 0]], { rot: X, seg: 40 }); range(5, i => k.box(M(tint(st[i % 3].c, 0.1), 'stone'), [0, DY - DR + 0.1 - i * 0.035, -0.12 - i * 0.24], [0.9, 0.06, 0.225], 0.02, null, 2));
+      for (const z of [-0.45, -0.95, -1.45]) k.lathe(st[0], [0, DY, z], [[DR, -0.06], [DR - 0.07, -0.05], [DR - 0.07, 0.05], [DR, 0.06]], { rot: X, seg: 40 }); for (const z of [-0.7, -1.2]) k.lathe(glow(a), [0, DY, z], [[DR - 0.005, -0.02], [DR - 0.03, 0], [DR - 0.005, 0.02]], { rot: X, seg: 40 }); k.blob(glow(tint(a, 0.4)), [0, DY - 0.05, -1.9], [0.3, 0.3, 0.05]);
+      k.light([0, DY, -0.7], rgb(a), 1.3 * lum(w)); k.light([0, DY, -1.5], rgb(a), 1.4 * lum(w)); k.light([0, DY - 0.2, -0.1], rgb(a, 0.6), 0.8 * lum(w));
+    },
+    leaf(k, W, w, s) {                                               // half of the door, s = -1 left, 1 right
+      const st = wstone(w), body = M(tint(st[1].c, -0.12), 'stone', { j: 0 }), cut = M(tint(st[1].c, -0.62), 'stone', { j: 0 }), half = [[0.004, -DR]].concat(arcTo(DR, -PI / 2 + 0.05, PI / 2 - 0.05, 17), [[0.004, DR]]), side = q => s > 0 ? q : q.map(([x, y]) => [-x, y]).reverse(); k.at([0, DY, 0], () => { k.plate(body, side(half), DZ, 0.16, 0.022);
+        for (const [q] of CHANNEL.slice(1)) k.tube(cut, q.map(([x, y]) => [x * s, y, DZ]), 0.022, { n: 1, seg: 6 }); for (const a of [0.82, 0.28, -0.28, -0.82]) k.blob(W.brass, [cos(a) * 0.385 * s, sin(a) * 0.385, DZ], [0.028, 0.028, 0.02], { u: 5, v: 9 }); }); k.light([0, DY, 0.6], rgb(ACCENT[w], 0.45), 0.8 * lum(w));
+    },
+    lock(k, W, w) {                                                  // drawn round its own middle, so that it can turn
+      const st = wstone(w), pale = st.map(q => M(tint(q.c, 0.22), 'stone', { j: 0.04 })); k.lathe(M(tint(st[1].c, -0.5), 'stone', { j: 0 }), [0, 0, 0], [[0.33, -0.03], [0.32, 0], [0, 0.002]], { rot: [PI / 2, 0, 0], seg: 34 }); ring(k, pale, [0, 0, 0.055], LOCK_R, 0.12, 0.09, { n: 14, open: 2, gap: PI / 2 }); k.tube(M(tint(st[1].c, -0.62), 'stone', { j: 0 }), arcTo(LOCK_R, PI / 2 + 0.35, PI * 2.5 - 0.35, 33).map(([x, y]) => [x, y, 0.1]), 0.016, { n: 1, seg: 6 });
+      k.lathe(W.brass, [0, 0, 0.02], [[0.1, 0], [0.09, 0.04], [0.05, 0.05], [0, 0.05]], { rot: [PI / 2, 0, 0], seg: 22 }); k.blob(glow(ACCENT[w], 0.85), [0, 0, 0.07], [0.042, 0.042, 0.025], { u: 7, v: 12 }); k.light([0, 0, 0.3], rgb(ACCENT[w], 0.8), 0.55 * lum(w));
+    },
+  };
+  const DRESS = {
+    mira: (k, W) => { for (const [x, y, z, a] of [[-0.45, 1.88, -0.6, 0.42], [0.5, 1.8, -0.62, 0.36], [-0.88, 1.27, -0.3, 0.2]]) lump(k, M(0x7fae45, 'leaf'), [x, y - 0.05, z], [a, 0.14, 0.32], { n: 0.35 }); tuft(k, W.leaf, [-0.72, 0, 0.16], 0.24, 6); tuft(k, W.leaf, [1.02, 0, 0.18], 0.2, 5); flowers(k, W, 0.6, 0.95, 0.14, 0.2, 3, 0.9); },
+    cinder: k => { for (const p of [[[-0.98, 0.98, -0.06], [-0.86, 0.82, -0.05], [-0.92, 0.62, -0.02], [-0.83, 0.46, 0.05]], [[0.3, 1.72, -0.14], [0.45, 1.56, -0.12], [0.62, 1.52, -0.12], [0.7, 1.34, -0.12]], [[0.92, 0.55, 0.06], [0.84, 0.4, 0.08], [0.9, 0.22, 0.08]]]) k.tube(glow(0xff5a18), p, t => 0.032 * sin(PI * (0.1 + 0.8 * t)), { n: 4, seg: 7 }); k.light([-0.88, 0.7, 0.2], [1, 0.4, 0.13], 0.5); k.light([0.5, 1.5, 0.1], [1, 0.4, 0.13], 0.5); },
+    sorn: (k, W) => { for (const [x, z, a, b] of [[-0.84, 0.18, 0.27, 0.2], [0.86, 0.2, 0.25, 0.18]]) lump(k, W.ground, [x, 0, z], [a, 0.12, b], { n: 0.2 }); lump(k, W.ground, [0.2, 1.76, -0.64], [0.6, 0.13, 0.3], { n: 0.25 }); },
+    dusk: k => { for (const [x, y, z, a, b] of [[-0.42, 1.88, -0.6, 0.46, 0.12], [0.46, 1.84, -0.6, 0.42, 0.12], [-0.87, 1.28, -0.34, 0.22, 0.08], [0.87, 1.28, -0.34, 0.21, 0.08], [-0.99, 0.27, 0.04, 0.15, 0.06], [0.88, 0.03, 0.18, 0.23, 0.07]]) lump(k, SNOW, [x, y - b * 0.4, z], [a, b * 1.6, 0.3], { n: 0.22 }); for (const [x, y, l] of [[-0.62, 1.24, 0.2], [-0.5, 1.33, 0.14], [0.56, 1.3, 0.2], [0.68, 1.2, 0.13]]) k.tube(ICE, [[x, y, -0.06], [x, y - l, -0.04]], t => 0.028 * (1 - t * 0.9), { seg: 6 }); },
+    vesper: (k, W) => { for (const [x, y, z, a] of [[-0.45, 1.88, -0.6, 0.44], [0.5, 1.8, -0.6, 0.36], [0.88, 1.27, -0.3, 0.2]]) lump(k, W.moss, [x, y - 0.05, z], [a, 0.15, 0.32], { n: 0.4 }); prop(k, W, 'vine', -0.62, 1.42, -0.06, 0.62); prop(k, W, 'vine', 0.74, 1.36, -0.08, 0.5); prop(k, W, 'frond', -0.92, 0, 0.12, 0.26, 5, 1.5); crystal(k, 0xe05ad6, [0.9, 0.04, 0.16], 0.07, 0.36, [0.1, 0.3, -0.25], 0.25); crystal(k, 0x46d8e0, [1.02, 0.03, 0.14], 0.05, 0.22, [0.1, 0.3, -0.4], 0.25); },
+    selene: k => { lump(k, M(0xc3cac6, 'stone'), [-0.8, 0, 0.16], [0.36, 0.07, 0.18], { n: 0.25 }); },
+  };
+  KEYS.forEach((w, n) => { const add = (part, art, o, ...a) => VAULT[w + '_door_' + part] = Object.assign({ id: w + '_door_' + part, world: w, seed: 400 + n * 10, fw: DOOR.fw, fh: DOOR.fh, left: DOOR.left, air: true, draw: (k, W) => DOOR_ART[art](k, W, w, ...a) }, o); add('face', 'face', { air: false }); add('hall', 'hall'); add('leaf_l', 'leaf', {}, -1); add('leaf_r', 'leaf', {}, 1); add('lock', 'lock'); });
+  const doorParts = w => ['face', 'hall', 'leaf_l', 'leaf_r', 'lock'].map(q => w + '_door_' + q);
+  const ease = (t, a, b) => { const q = min(1, max(0, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
+  // What moves at t seconds: the lock turns in five clicks, light runs out along the channels, the stones part.
+  const doorAt = t => ({ turn: range2(5, i => ease(t, i * 0.3, i * 0.3 + 0.2)).reduce((a, b) => a + b) / 5, run: min(1, max(0, (t - 1.45) / 1.05)), part: ease(t, 2.6, 3.9), shake: t > 2.45 && t < 3.9 ? sin(t * 90) * 0.012 * min(1, (3.9 - t) * 3) : 0 });
+  // The door with its anchor as for landmarks; t: seconds since it began to open, 0 = sealed, Infinity = open. Null while there is no WebGL.
+  function door_(w, scale) {
+    const [face, hall, L, R, lock] = doorParts(w).map(id => picture(id, scale)); if (!face || !hall || !L || !R || !lock) return null; const U = B.UNIT, c = px(0, DY, DZ), rx = DR * U + 1, css = c => '#' + c.toString(16).padStart(6, '0'), col = css(ACCENT[w]), hot = css(tint(ACCENT[w], 0.65)), edge = css(tint(wstone(w)[1].c, -0.45)), dust = css(tint(CLIFF[w], 0.45));
+    const paint = night => (g, x, y, t = 0) => {
+      const m = doorAt(t), f = night ? 'drawGlow' : 'draw', gap = m.part * (DR + 0.03) * U, base = g.globalAlpha; g.save(); g.beginPath(); g.ellipse(x, y + px(0, DY).y, rx, rx * CP, 0, 0, TAU); g.clip(); if (!night) { g.fillStyle = '#0b0b10'; g.fillRect(x - 60, y - 200, 120, 260); }
+      if (gap > 0) { g.save(); g.beginPath(); g.rect(x - gap, y - 200, gap * 2, 260); g.clip(); hall[f](g, x, y); if (!night) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = base * 0.8; hall.drawGlow(g, x, y); g.globalCompositeOperation = 'source-over'; g.globalAlpha = base * 0.8 * (1 - m.part); g.fillStyle = '#07070c'; g.fillRect(x - gap, y - 200, gap * 2, 260); g.globalAlpha = base; } g.restore(); }
+      if (m.part < 1) for (const s of [-1, 1]) {
+        g.save(); g.translate(x + s * gap + m.shake * U, y); if (!night && gap > 0) { g.fillStyle = edge; g.fillRect(s < 0 ? -1 : -5, -200, 6, 260); } g.beginPath(); g.rect(s < 0 ? -200 : 0, -200, 200, 260); g.clip(); (s < 0 ? L : R)[f](g, 0, 0);
+        g.save(); g.translate(c.x, c.y); g.scale(1, CP); g.rotate((1 - m.turn) * TAU * 1.4); g.scale(1, 1 / CP); lock[f](g, 0, 0); g.restore();
+        if (m.run > 0) { g.translate(c.x, c.y); g.scale(U * s, -U * CP); g.lineCap = g.lineJoin = 'round'; for (const [wide, a, q] of night ? [[0.16, 0.16, col], [0.09, 0.3, col], [0.035, 1, hot]] : [[0.11, 0.22, col], [0.055, 0.9, col], [0.024, 1, hot]]) { g.globalAlpha = base * a; g.strokeStyle = q; g.lineWidth = wide; g.beginPath(); for (const [p, t0, t1] of CHANNEL) { const e = min(1, (m.run - t0) / (t1 - t0)) * (p.length - 1); if (e <= 0) continue; g.moveTo(...p[0]); for (let i = 1; i < e; i++) g.lineTo(...p[i]); const i = min(p.length - 1, Math.ceil(e)), u = e - i + 1; g.lineTo(lerp(p[i - 1][0], p[i][0], u), lerp(p[i - 1][1], p[i][1], u)); } g.stroke(); } g.globalAlpha = base; }
+        g.restore();
+      }
+      g.restore(); face[f](g, x, y);
+      const spill = max(m.part, m.run * 0.25); if (spill > 0) { g.save(); g.translate(x, y + 16); g.scale(1, 0.38); const q = g.createRadialGradient(0, 0, 4, 0, 0, 74); q.addColorStop(0, col); q.addColorStop(1, col + '00'); g.fillStyle = q; g.globalAlpha = base * spill * (night ? 0.5 : 0.28); g.globalCompositeOperation = 'lighter'; g.beginPath(); g.arc(0, 0, 74, 0, TAU); g.fill(); g.restore(); }
+      if (!night) range(12, i => { const a = (t - 2.55 - (i % 4) * 0.22) / 1.1; if (a <= 0 || a >= 1) return; const s = i % 2 ? 1 : -1, r = 8 + a * (14 + i % 3 * 4), X = x + s * (8 + i * 3.4 + a * 16), Y = y - 6 - (i % 3) * 5 - a * 12, q = g.createRadialGradient(X, Y, 0, X, Y, r); q.addColorStop(0, dust); q.addColorStop(1, dust + '00'); g.globalAlpha = base * 0.7 * sin(PI * pow(a, 0.6)); g.fillStyle = q; g.beginPath(); g.arc(X, Y, r, 0, TAU); g.fill(); }); g.globalAlpha = base;
+    };
+    return { box: face.box, top: face.top, draw: paint(false), drawGlow: paint(true) };
+  }
+
   // A part that turns in a plane facing the viewer: undo the camera's squash, turn, squash again.
   function picture(id, scale) {
     const d = DEFS[id] || VAULT[id], p = B.picture(d, scale); if (!p || !d.turn) return p; const q = B.picture(d.turn, scale); if (!q) return null;
     const [ax, ay, az] = d.turn.at, X = ax * B.UNIT, Y = -(ay * CP - az * sqrt(1 - CP * CP)) * B.UNIT, both = (a, b) => (ctx, x, y, t = 0) => { a(ctx, x, y); ctx.save(); ctx.translate(x + X, y + Y); ctx.scale(1, CP); ctx.rotate(t * d.turn.rate); ctx.scale(1, 1 / CP); b(ctx, 0, 0); ctx.restore(); };
     return Object.assign({}, p, { draw: both(p.draw, q.draw), drawGlow: both(p.drawGlow, q.drawGlow) });
   }
-  return { DEFS, of, picture, vaultParts, ringBlocks, ringHit, relic, RELIC, VAULT, SETS: KEYS,
+  return { DEFS, of, picture, vaultParts, ringBlocks, ringHit, relic, RELIC, VAULT, SETS: KEYS, DOOR, doorParts, door: door_,
     ROOM: { fw: 11, fh: 8, wall: { x: 0, y: -4 * B.TILE }, plinth: { x: 0, y: 0 }, relic: px(0, 1.12), panel: { x: 0, y: -4 * B.TILE + 34 }, niches: range2(6, i => px(...NICHE(i))), sockets: range2(6, i => px(...SOCKET(i))) } };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = LandmarkRig;
