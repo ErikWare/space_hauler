@@ -19,6 +19,12 @@
 //   ways           [x, y, x, y, width] in tiles: where everybody walks, and what they leave there
 //   lights, stains [x, y, height, options] as HallLight.kit().lamp; [x, y, size, kind] oil, scorch, ash
 //   sun            how bright the light is that comes in from above, from one side for everything
+//   A room inside a building (inside_rig.js) is such a hall too, in clay, and brings what is its own:
+//   pieces         its own table in place of PIECES; seed: other chance in them; fill: the colour round the room; rim: [side, top,
+//                  foot] px of it around the picture; still: 1: drawn as rarely as open land while nothing happens
+//   shell(k, plan, things)   a generator that builds floor and walls; shade(k): what keeps the daylight out, never seen;
+//                  sunFrom: where that light comes from; sunAt(p): how much of it reaches a spot; sketch(poly, block), tones: for plain()
+//   doors[].wide   in tiles, where it is not two
 //   ship           { at: [x, y], up, width: px, turn }: the pilot's own ship, hanging there over the piece it stands above
 //
 // room(): what overworld.js draws. draw() everything still and what turns; over() what stands before someone; drawNight() steam
@@ -34,21 +40,22 @@ const HallRig = (() => {
   const plans = {}, STAIR = { '=': 1, '|': 1 }, BUILT = { '.': 1, 1: 1, ...STAIR }, OUT = { n: [0, -1], w: [-1, 0], e: [1, 0], s: [0, 1] }, WIDE = 2, SINK = 0.5;   // OUT: the way out through a side; WIDE: a doorway, in tiles; SINK: how far the stairs of a near one go down over its tile
   function plan(id) {
     if (plans[id]) return plans[id];
-    const R = ROOMS[id], h = R.map.length, w = max(...R.map.map(r => r.length)), at = (x, y) => (R.map[y] || '')[x] || ' ', grid = new Uint8Array(w * h), uses = [], boxes = []; let keeper = null, stand = null;
+    const R = ROOMS[id], book = R.pieces || PIECES, h = R.map.length, w = max(...R.map.map(r => r.length)), at = (x, y) => (R.map[y] || '')[x] || ' ', grid = new Uint8Array(w * h), uses = [], boxes = []; let keeper = null, stand = null;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!BUILT[at(x, y)]) grid[x + y * w] = 1;
-    const doors = (R.doors || []).map(d => { const [ox, oy] = OUT[d.side], x = d.side === 'w' ? -1 : d.side === 'e' ? w : d.at, y = d.side === 'n' ? -1 : d.side === 's' ? h : d.at, tiles = range(WIDE, i => ox ? [x, y + i] : [x + i, y]); const X = x * TILE, Y = y * TILE, L = WIDE * TILE, box = ox + oy > 0 ? { x0: X, y0: Y, x1: X + (ox ? 1.75 * TILE : L), y1: Y + (oy ? 1.75 * TILE : L), high: 1.9 } : { x0: ox ? -0.4 * TILE : X, y0: oy ? -0.4 * TILE : Y, x1: ox ? 0.35 * TILE : X + L, y1: oy ? 0.35 * TILE : Y + L, high: 2.3 };   // box: where a tap means the doorway
-      return { ...d, out: [ox, oy], near: ox + oy > 0, tiles, box, mid: { x: x + (ox ? 0.5 : WIDE / 2), y: y + (ox ? WIDE / 2 : 0.5) } }; });
+    const doors = (R.doors || []).map(d => { const [ox, oy] = OUT[d.side], x = d.side === 'w' ? -1 : d.side === 'e' ? w : d.at, y = d.side === 'n' ? -1 : d.side === 's' ? h : d.at, wide = d.wide || WIDE, tiles = range(wide, i => ox ? [x, y + i] : [x + i, y]); const X = x * TILE, Y = y * TILE, L = wide * TILE, box = ox + oy > 0 ? { x0: X, y0: Y, x1: X + (ox ? 1.75 * TILE : L), y1: Y + (oy ? 1.75 * TILE : L), high: 1.9 } : { x0: ox ? -0.4 * TILE : X, y0: oy ? -0.4 * TILE : Y, x1: ox ? 0.35 * TILE : X + L, y1: oy ? 0.35 * TILE : Y + L, high: 2.3 };   // box: where a tap means the doorway
+      return { ...d, wide, out: [ox, oy], near: ox + oy > 0, tiles, box, mid: { x: x + (ox ? 0.5 : wide / 2), y: y + (ox ? wide / 2 : 0.5) } }; });
     const way = (x, y) => doors.find(d => d.tiles.some(t => t[0] === x && t[1] === y));
-    const seat = i => { const [name, x0, y0, o = {}] = R.things[i], P = PIECES[name], [a, b] = P.size, q = o.turn ? (x, y) => [x0 + y, y0 + a - 1 - x] : (x, y) => [x0 + x, y0 + y]; return { P, o, x0, y0, a: o.turn ? b : a, b: o.turn ? a : b, q }; };
+    const seat = i => { const [name, x0, y0, o = {}] = R.things[i], P = book[name], [a, b] = P.size, q = o.turn ? (x, y) => [x0 + y, y0 + a - 1 - x] : (x, y) => [x0 + x, y0 + y]; return { P, o, x0, y0, a: o.turn ? b : a, b: o.turn ? a : b, q }; };
     R.things.forEach((t, i) => { const { P, o, x0, y0, a, b, q } = seat(i); boxes.push({ x0: x0 * TILE, y0: y0 * TILE, x1: (x0 + a) * TILE, y1: (y0 + b) * TILE, high: P.high || 1, turn: !!o.turn, open: P.open }); if (!P.open) for (let y = y0; y < y0 + b; y++) for (let x = floor(x0); x < ceil(x0 + a); x++) grid[x + y * w] = 1; if (P.keeper) { const [kx, ky] = q(...P.keeper); keeper = { x: kx, y: ky }; stand = { x: (kx + 0.5) * TILE, y: (ky + 0.8) * TILE }; grid[kx + ky * w] = 1; } });
     const solid = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? !way(x, y) : !!grid[x + y * w];
     R.things.forEach(([name], i) => { const { P, o, q } = seat(i); if (o.act) for (const u of P.use || []) { const [x, y] = q(...u); if (!solid(x, y)) uses.push({ x, y, act: o.act, name: P.name || name, thing: i, turn: !!o.turn }); } });
     // height of the floor at a spot, in units
     const rise = (tx, ty) => {
       const x = floor(tx), y = floor(ty), c = at(x, y); if (c === '1' || c === 'F') return STEP; if (c === '=') return STEP * clamp(y + 1 - ty, 0, 1); if (c === '|') return STEP * clamp(x + 1 - tx, 0, 1); if (c !== ' ') return 0;
-      const d = way(x, y); return !d ? 0 : d.near ? -SINK * clamp(max(tx - w, ty - h), 0, 1) : rise(max(tx, 0), max(ty, 0));
+      const d = way(x, y); return !d ? 0 : d.near ? -(R.shell ? 0 : SINK) * clamp(max(tx - w, ty - h), 0, 1) : rise(max(tx, 0), max(ty, 0));
     };
-    return plans[id] = { id, name: R.name, w, h, zoom: R.zoom || 1.25, solid, uses, doors, way, start: R.start, keeper, stand, at, rise, pieces: PIECES, fill: '#0a0705', view: V, turned: true, boxes, sight: sightOf(w, h, R.high), ...HallView.floor(V, (x, y) => rise(x / TILE, y / TILE), R.map.some(r => r.includes('1')) ? STEP : 0) };
+    const gaze = () => ({ up: 0, zoom: R.zoom });
+    return plans[id] = { id, name: R.name, w, h, get gaze() { return R.still && pictured(id) ? gaze : null; }, zoom: R.zoom || 1.25, solid, uses, doors, way, start: R.start, keeper, stand, at, rise, pieces: book, fill: R.fill || '#0a0705', view: V, turned: true, boxes, sight: sightOf(w, h, R.high, R.rim), ...HallView.floor(V, (x, y) => rise(x / TILE, y / TILE), R.map.some(r => r.includes('1')) ? STEP : 0) };
   }
 
   // ── the floor ───────────────────────────────────────────────────────────
@@ -213,19 +220,19 @@ const HallRig = (() => {
   function faceOf(s) { const a = V.px(s.r), b = V.px(s.u), m = [a.x / UNIT, a.y / UNIT, -b.x / UNIT, -b.y / UNIT], d = m[0] * m[3] - m[1] * m[2]; return [m, [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d]]; }
 
   // ── from data to parts ──────────────────────────────────────────────────
-  function sightOf(w, h, high) { const r = V.to(w * TILE, 0).x, l = V.to(0, h * TILE).x, b = V.to(w * TILE, h * TILE).y; return { x0: l - 130, x1: r + 130, y0: -high * V.up[1] * UNIT - 120, y1: b + 300 }; }
+  function sightOf(w, h, high, [side, top, foot] = [130, 120, 300]) { const r = V.to(w * TILE, 0).x, l = V.to(0, h * TILE).x, b = V.to(w * TILE, h * TILE).y; return { x0: l - side, x1: r + side, y0: -high * V.up[1] * UNIT - top, y1: b + foot }; }
   function* assembling(id) {
-    const R = ROOMS[id], P = plan(id), k = kit(), { w, h } = P, things = []; deckOf(k, id); yield; wallsOf(k, id, things); litter(k, id); yield;
-    for (const [name, along, wall, o = {}] of R.hung || []) { const n = wall === 'n', up = n ? P.rise(along, 0.5) : P.rise(0.5, along); k.foot(up); k.put(n ? [along * U, up, 0] : [0, up, along * U], n ? ID : TURN, () => PIECES[name].make(k, o, rand(along, n ? 1 : 2))); }
+    const R = ROOMS[id], P = plan(id), k = kit(), { w, h, pieces } = P, things = [], S = R.seed || 0; if (R.shell) yield* R.shell(k, P, things); else { deckOf(k, id); yield; wallsOf(k, id, things); litter(k, id); } yield;
+    for (const [name, along, wall, o = {}] of R.hung || []) { const n = wall === 'n', up = n ? P.rise(along, 0.5) : P.rise(0.5, along); k.foot(up); k.put(n ? [along * U, up, 0] : [0, up, along * U], n ? ID : TURN, () => pieces[name].make(k, o, rand(along + S, n ? 1 : 2))); }
     const still = k.at(); for (let i = 0; i < R.things.length; i++) {
-      const [name, x, y, o = {}] = R.things[i], D = PIECES[name], b = P.boxes[i], up = P.rise((b.x0 + b.x1) / 2 / TILE, (b.y0 + b.y1) / 2 / TILE), from = k.at(); let box = null; k.foot(up);
-      parts(k, name, () => k.put(o.turn ? [b.x1 / UNIT - 0.1, up, (b.y0 + b.y1) / 2 / UNIT] : [(b.x0 + b.x1) / 2 / UNIT, up, b.y1 / UNIT - 0.1], o.turn ? TURN : ID, () => D.make(k, o, rand(x, y))), q => { if (!D.flat) things.push({ ...q, up, over: D.over === q.part, box: box || D.clear ? null : box = k.bounds(from, k.at()) }); }); if (i % 6 === 5) yield;
+      const [name, x, y, o = {}] = R.things[i], D = pieces[name], b = P.boxes[i], up = P.rise((b.x0 + b.x1) / 2 / TILE, (b.y0 + b.y1) / 2 / TILE), from = k.at(); let box = null; k.foot(up);
+      parts(k, name, () => k.put(o.turn ? [b.x1 / UNIT - 0.1, up, (b.y0 + b.y1) / 2 / UNIT] : [(b.x0 + b.x1) / 2 / UNIT, up, b.y1 / UNIT - 0.1], o.turn ? TURN : ID, () => D.make(k, o, rand(x + S, y))), q => { if (!D.flat) things.push({ ...q, up, over: D.over === q.part, box: box || D.clear ? null : box = k.bounds(from, k.at()) }); }); if (i % 6 === 5) yield;
     }
-    k.foot(0); curbs(k, id, things); const solid = k.at(); yield; const glows = yield* beyond(k, id); yield; k.foot(0); for (const [x, y, up, o = {}] of R.lights || []) k.lamp(V.place(x * TILE, y * TILE, up + P.rise(x, y)), o); if (k.out.lamps.length > HallLight.MAXL) throw Error(id + ': more than ' + HallLight.MAXL + ' lamps');
+    k.foot(0); if (!R.shell) curbs(k, id, things); const solid = k.at(); let glows = []; yield; if (R.shell) R.shade(k); else glows = yield* beyond(k, id); yield; k.foot(0); for (const [x, y, up, o = {}] of R.lights || []) k.lamp(V.place(x * TILE, y * TILE, up + P.rise(x, y)), o); if (k.out.lamps.length > HallLight.MAXL) throw Error(id + ': more than ' + HallLight.MAXL + ' lamps');
     for (const q of things) if (!q.foot) { const f = k.footing(q.ranges, (q.up || 0) + 1); q.foot = { x0: f[0] * UNIT, y0: f[1] * UNIT, x1: f[2] * UNIT, y1: f[3] * UNIT }; }
     const a = V.to(w * TILE, 0).x / UNIT, b = V.to(0, h * TILE).x / UNIT, down = V.to(w * TILE, h * TILE).y / UNIT; return {
       id, k, R, P, things, still, solid, glows, lights: k.out.lamps, stains: (R.stains || []).map(([x, y, r, kind]) => [x * U, y * U, r, { oil: 0, scorch: 1, ash: 2 }[kind]]), view: [b - 0.8, -down - 1.5, a - b + 1.6, down + 1.5 + R.high * V.up[1] + 0.5],
-      ground: { plot: [0, 0, w * U, h * U], casters: [[still, solid]], ways: (R.ways || []).map(q => q.map(v => v * U)) },
+      ground: { sun: R.sunFrom, plot: [0, 0, w * U, h * U], casters: [[still, R.shell ? k.at() : solid]], ways: (R.ways || []).map(q => q.map(v => v * U)) },
     };
   }
   const assemble = id => { const j = assembling(id); for (;;) { const r = j.next(); if (r.done) return r.value; } };
@@ -241,10 +248,10 @@ const HallRig = (() => {
     const draw = (c, b, s = S) => { const g = c.getContext('2d'); g.setTransform(s, 0, 0, s, -b.x * s, -b.y * s); return g; }, frame = q => { const f = q.map(([a, b]) => k.frame(a, b)), x = min(...f.map(r => r[0])), y = min(...f.map(r => r[1])); return [x, y, max(...f.map(r => r[0] + r[2])) - x, max(...f.map(r => r[1] + r[3])) - y]; };
     const wheels = k.out.spins, gaps = []; let a = 0; for (const s of wheels) { gaps.push([a, s.from]); a = s.to; } gaps.push([a, solid]);
     // the station outside, small and soft: it lies far below and gets darker with every yard
-    const fs = S * FAR, fb = grid(sight.x0, sight.y0, sight.x1, sight.y1, fs), rough = yield* L.shoot([[solid, k.at()]], rect(fb), fs * UNIT, { on: [], amb: [0.34, 0.27, 0.24], ao: 0, sun: 0.5 }); if (!rough) return L.close(), null; const far = sheet(rough.width, rough.height), f = draw(far, fb, fs); f.fillStyle = '#0d0907'; f.fillRect(fb.x, fb.y, fb.w, fb.h); f.drawImage(rough, fb.x, fb.y, fb.w, fb.h); f.globalCompositeOperation = 'lighter'; f.globalAlpha = 0.4; for (const q of A.glows) { const p = V.px(q); f.drawImage(halo(), p.x - 45, p.y - 45, 90, 90); } f.globalCompositeOperation = 'source-over'; f.globalAlpha = 1;
-    { const m = V.to(w * TILE / 2, h * TILE / 2), q = f.createRadialGradient(0, 0, 0.42, 0, 0, 1); q.addColorStop(0, 'rgba(10,7,5,0)'); q.addColorStop(1, 'rgba(10,7,5,.9)'); f.save(); f.transform(fb.w * 0.72, 0, 0, fb.h * 0.62, m.x, m.y); f.fillStyle = q; f.fillRect(-2, -2, 4, 4); f.restore(); } yield;
+    let far = null; if (!R.shell) { const fs = S * FAR, fb = grid(sight.x0, sight.y0, sight.x1, sight.y1, fs), rough = yield* L.shoot([[solid, k.at()]], rect(fb), fs * UNIT, { on: [], amb: [0.34, 0.27, 0.24], ao: 0, sun: 0.5 }); if (!rough) return L.close(), null; const c = sheet(rough.width, rough.height), f = draw(c, fb, fs); f.fillStyle = '#0d0907'; f.fillRect(fb.x, fb.y, fb.w, fb.h); f.drawImage(rough, fb.x, fb.y, fb.w, fb.h); f.globalCompositeOperation = 'lighter'; f.globalAlpha = 0.4; for (const q of A.glows) { const p = V.px(q); f.drawImage(halo(), p.x - 45, p.y - 45, 90, 90); } f.globalCompositeOperation = 'source-over'; f.globalAlpha = 1;
+    { const m = V.to(w * TILE / 2, h * TILE / 2), q = f.createRadialGradient(0, 0, 0.42, 0, 0, 1); q.addColorStop(0, 'rgba(10,7,5,0)'); q.addColorStop(1, 'rgba(10,7,5,.9)'); f.save(); f.transform(fb.w * 0.72, 0, 0, fb.h * 0.62, m.x, m.y); f.fillStyle = q; f.fillRect(-2, -2, 4, 4); f.restore(); } far = { canvas: c, box: fb }; yield; }
     // the hall, in upright strips that end where it ends
-    const base = [], X0 = view[0] * UNIT, X1 = (view[0] + view[2]) * UNIT, wells = P.doors.filter(d => d.near).map(d => { const D = 1.95 * TILE, e = TILE * (WIDE / 2 + 0.3), [ox, oy] = d.out, x = d.side === 'e' ? w * TILE : d.mid.x * TILE, y = d.side === 'e' ? d.mid.y * TILE : h * TILE, c = [-e, e].flatMap(t => [0, D].map(o => V.to(x + ox * o + oy * t, y + oy * o + ox * t, -1.5))); return { x0: min(...c.map(p => p.x)), x1: max(...c.map(p => p.x)), y1: max(...c.map(p => p.y)) }; });
+    const base = [], X0 = view[0] * UNIT, X1 = (view[0] + view[2]) * UNIT, wells = P.doors.filter(d => d.near).map(d => { const D = (R.shell ? 1.1 : 1.95) * TILE, e = TILE * (d.wide / 2 + 0.3), [ox, oy] = d.out, x = d.side === 'e' ? w * TILE : d.mid.x * TILE, y = d.side === 'e' ? d.mid.y * TILE : h * TILE, c = [-e, e].flatMap(t => [0, D].map(o => V.to(x + ox * o + oy * t, y + oy * o + ox * t, -1.5))); return { x0: min(...c.map(p => p.x)), x1: max(...c.map(p => p.x)), y1: max(...c.map(p => p.y)) }; });
     for (let x = X0; x < X1; x += STRIP) {
       const e = min(X1, x + STRIP), k0 = V.right[0], low = V.to(w * TILE, h * TILE), ends = [x, e].map(X => { const d = X / k0, t = max(d, -d, 0), b = min(2 * w * TILE - d, 2 * h * TILE + d, (w + h) * TILE); return [t, b].map(v => v * -V.up[0]); }), y0 = x < 0 && e > 0 ? 0 : min(ends[0][0], ends[1][0]), y1 = max(ends[0][1], ends[1][1], x < low.x && e > low.x ? low.y : -1e9);
       const b = grid(x, y0 - (R.high + 0.35) * V.up[1] * UNIT - 14, e, max(max(y1, y0) + 100, ...wells.filter(q => q.x0 < e && q.x1 > x).map(q => q.y1 + 8))), c = yield* L.shoot(gaps, rect(b), SU, lit); if (!c) return L.close(), null; base.push({ canvas: c, box: b });
@@ -263,18 +270,18 @@ const HallRig = (() => {
     }
     const live = []; for (const i of all.filter(i => lights[i].live)) { const l = lights[i], p = V.px(l.p), r = min(l.r, 4) * UNIT * 0.92, b = grid(max(X0, p.x - r), p.y - r, min(X1, p.x + r), p.y + r, S / 3), c = yield* L.shoot(gaps, rect(b), SU / 3, { on: [i], lift: 0, ao: 0 }); if (!c) return L.close(), null; if (ship) { const g = draw(c, b, S / 3); g.globalCompositeOperation = 'destination-out'; g.drawImage(ship.canvas, ship.x, ship.y, ship.side, ship.side); } live.push({ canvas: c, box: b, i, level: overKeep(l.live) }); }
     const spins = []; for (const s of wheels) { const at = V.px(s.p), b = around(k.frame(s.from, s.to)), c = yield* L.shoot([[s.from, s.to]], rect(b), SU, { ...lit, ao: 0 }); if (!c) return L.close(), null; spins.push({ ...at, box: { ...b, x: b.x - at.x, y: b.y - at.y }, face: faceOf(s), canvas: c, speed: s.speed, teeth: s.teeth }); }
-    L.close(); const pictures = [far, ...things.map(q => q.mask), ...[base, live, spins].flatMap(l => l.map(q => q.canvas))];
-    return { id, plan: P, things: [], bytes: pictures.reduce((n, c) => n + c.width * c.height * 4, 0), verts: k.size(), shine: shiner({ P, lights, R, things: A.things }), ...player({ P, R, lights, moves: k.out, base, far: { canvas: far, box: fb }, things, live, spins, S }) };
+    L.close(); const pictures = [...(far ? [far.canvas] : []), ...things.map(q => q.mask), ...[base, live, spins].flatMap(l => l.map(q => q.canvas))];
+    return { id, plan: P, things: [], bytes: pictures.reduce((n, c) => n + c.width * c.height * 4, 0), verts: k.size(), shine: shiner({ P, lights, R, things: A.things }), ...player({ P, R, lights, moves: k.out, base, far, things, live, spins, S }) };
   }
 
   // The lamplight at a spot of the floor: the two strongest lamps and what is left of the rest.
   function shiner({ P, lights, things, R }) {
-    const dayl = { v: R.sun, d: HallLight.SUN, c: HallLight.SUNC }, boxes = things.filter(q => q.box).map(q => q.box), amb = R.ambient || AMBIENT;
+    const dayl = { d: R.sunFrom || HallLight.SUN, c: HallLight.SUNC }, sunAt = R.sunAt || (() => 1), boxes = things.filter(q => q.box).map(q => q.box), amb = R.ambient || AMBIENT;
     const clear = (a, b) => { for (const q of boxes) { if (a[0] > q[0] && a[0] < q[3] && a[2] > q[2] - 0.05 && a[2] < q[5] + 0.05 && a[1] < q[4] + 0.5) continue; let t0 = 0.02, t1 = 0.94; for (let i = 0; i < 3 && t0 < t1; i++) { const d = b[i] - a[i], lo = (q[i] + 0.05 - a[i]) / (d || 1e-6), hi = (q[i + 3] - 0.05 - a[i]) / (d || 1e-6); t0 = max(t0, min(lo, hi)); t1 = min(t1, max(lo, hi)); } if (t0 < t1) return 0.25; } return 1; };
     return (x, y, t = 0) => {
       const up = P.rise(x / TILE, y / TILE), p = V.place(x, y, up), hit = [], sum = [0, 0, 0], out = max(-x, -y, x - P.w * TILE, y - P.h * TILE, 0) / TILE, dim = 1 - 0.85 * ss(0, 0.8, out); p[1] += 0.6;   // dim: in a doorway the dark swallows whoever goes in
       for (const l of lights) { const d = [l.p[0] - p[0], l.p[1] - p[1], l.p[2] - p[2]], r2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, f = max(0, 1 - r2 / l.r ** 2); if (!f) continue; const v = f * f / (0.28 + r2) * l.k * clear(l.p, p) * (l.live ? lampLevel[l.live](t) : 1); if (v > 0.01) hit.push({ v, d: norm(d), c: l.c }); }
-      hit.push(dayl); hit.sort((a, b) => b.v - a.v); for (const q of hit.slice(2)) for (let i = 0; i < 3; i++) sum[i] += q.c[i] * q.v * 0.5; const [key, two = { v: 0, d: [0, 1, 0], c: [0, 0, 0] }] = hit, dot = CharRig.clay.dot, view = d => [dot(d, V.right), dot(d, V.up), dot(d, V.eye)]; return { key: key.c.map(c => c * key.v * dim), dir: view(key.d), key2: two.c.map(c => c * two.v * dim), dir2: view(two.d), amb: amb.map((c, i) => (c * 1.1 + sum[i] * 0.6) * dim), grit: 1 };
+      hit.push({ ...dayl, v: R.sun * sunAt(p) }); hit.sort((a, b) => b.v - a.v); for (const q of hit.slice(2)) for (let i = 0; i < 3; i++) sum[i] += q.c[i] * q.v * 0.5; const [key, two = { v: 0, d: [0, 1, 0], c: [0, 0, 0] }] = hit, dot = CharRig.clay.dot, view = d => [dot(d, V.right), dot(d, V.up), dot(d, V.eye)]; return { key: key.c.map(c => c * key.v * dim), dir: view(key.d), key2: two.c.map(c => c * two.v * dim), dir2: view(two.d), amb: amb.map((c, i) => (c * 1.1 + sum[i] * 0.6) * dim), grit: 1 };
     };
   }
 
@@ -289,7 +296,7 @@ const HallRig = (() => {
     const stone = { x: 0, y: 0, w: 106, h: 128 }, veil = sheet(ceil(stone.w * S), ceil(stone.h * S)), cover = veil.getContext('2d');
     return {
       draw(g, x, y, k0, t = 0) {
-        const m = g.getTransform(), x0 = -m.e / m.a - x, x1 = x0 + g.canvas.width / m.a; paste(g, far, x, y); for (const q of base) if (q.box.x < x1 && q.box.x + q.box.w > x0) paste(g, q, x, y);
+        const m = g.getTransform(), x0 = -m.e / m.a - x, x1 = x0 + g.canvas.width / m.a; if (far) paste(g, far, x, y); for (const q of base) if (q.box.x < x1 && q.box.x + q.box.w > x0) paste(g, q, x, y);
         for (const q of belts) { const a = px(q.a), b = px(q.b), d = hypot(b.x - a.x, b.y - a.y), nx = -(b.y - a.y) / d, ny = (b.x - a.x) / d; for (const u of [-1, 1]) { const p = [x + a.x + nx * u * q.ra * UNIT, y + a.y + ny * u * q.ra * UNIT, x + b.x + nx * u * q.rb * UNIT, y + b.y + ny * u * q.rb * UNIT]; g.lineWidth = 5; g.strokeStyle = '#1b120d'; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); g.stroke(); g.lineWidth = 3.4; g.strokeStyle = '#3f2a1c'; g.setLineDash([9, 3]); g.lineDashOffset = -u * t * q.speed * q.ra * UNIT; g.stroke(); g.setLineDash([]); } }
         for (const q of spins) { const a = q.teeth ? round(t * q.speed * q.teeth * 3) / q.teeth / 3 * 0.35 + t * q.speed * 0.65 : t * q.speed; g.save(); g.translate(x + q.x, y + q.y); g.transform(...q.face[0], 0, 0); g.rotate(a); g.transform(...q.face[1], 0, 0); paste(g, q, 0, 0); g.restore(); }
         g.save(); g.globalCompositeOperation = 'lighter'; for (const q of live) { g.globalAlpha = clamp(q.level(t), 0, 1); paste(g, q, x, y); } g.restore();
@@ -322,16 +329,17 @@ const HallRig = (() => {
   // dark and as named as they will be. Takes a few ms.
   const PLAIN = { b: '#5b432e', v: '#553e2a', p: '#4b443e', e: '#463526', s: '#575048', g: '#3a3531' };
   function plain(id) {
-    if (sketch && sketch.id === id) return sketch; const R = ROOMS[id], P = plan(id), { w, h, at, rise, sight, doors } = P, S = 1, c = sheet(ceil((sight.x1 - sight.x0) * S), ceil((sight.y1 - sight.y0) * S)), g = c.getContext('2d'), H = R.high; g.setTransform(S, 0, 0, S, -sight.x0 * S, -sight.y0 * S); g.fillStyle = '#0d0907'; g.fillRect(sight.x0, sight.y0, sight.x1, sight.y1 - sight.y0);
+    if (sketch && sketch.id === id) return sketch; const R = ROOMS[id], P = plan(id), { w, h, at, rise, sight, doors } = P, S = 1, c = sheet(ceil((sight.x1 - sight.x0) * S), ceil((sight.y1 - sight.y0) * S)), g = c.getContext('2d'), H = R.high; g.setTransform(S, 0, 0, S, -sight.x0 * S, -sight.y0 * S); g.fillStyle = R.shell ? P.fill : '#0d0907'; g.fillRect(sight.x0, sight.y0, sight.x1, sight.y1 - sight.y0);
     const poly = (list, fill) => { g.beginPath(); for (const [x, y, z] of list) { const p = V.to(x * TILE, y * TILE, z); g.lineTo(p.x, p.y); } g.closePath(); g.fillStyle = fill; g.fill(); }, block = (x0, y0, x1, y1, a, b, f) => { poly([[x0, y1, a], [x1, y1, a], [x1, y1, b], [x0, y1, b]], f[1]); poly([[x1, y0, a], [x1, y1, a], [x1, y1, b], [x1, y0, b]], f[2]); poly([[x0, y0, b], [x1, y0, b], [x1, y1, b], [x0, y1, b]], f[0]); };
     const name = (d, x, y, z) => { const p = V.to(x * TILE, y * TILE, z), m = d.out[0] ? -0.5 : 0.5; g.save(); g.translate(p.x, p.y); g.transform(0.8, m * 0.8, 0, 1, 0, 0); g.font = 'bold 15px Georgia, serif'; g.textAlign = 'center'; const l = g.measureText(d.sign).width + 14; g.fillStyle = '#6a4c32'; g.fillRect(-l / 2, -13, l, 19); g.fillStyle = '#f3dfae'; g.fillText(d.sign, 0, 2); g.restore(); };
+    if (R.shell) R.sketch(poly, block); else {
     const wall = WALLS[R.wall], low = wall.low === 'brick' ? '#50352b' : '#3f3029', high = wall.high === 'brick' ? '#452e26' : wall.high === 'plates' ? '#352b26' : '#2f2219';
     for (const [n, q] of [[w, (i, z) => [i, 0, z]], [h, (i, z) => [0, i, z]]]) { poly([q(0, 0), q(n, 0), q(n, H), q(0, H)], high); poly([q(0, 0), q(n, 0), q(n, 0.92), q(0, 0.92)], low); for (let i = 0; i <= n; i += 3) poly([q(i, 0), q(min(n, i + 0.35), 0), q(min(n, i + 0.35), H), q(i, H)], '#241a13'); }
     for (const d of doors) if (!d.near) { const q = (i, z) => d.side === 'n' ? [d.at + i, 0, z] : [0, d.at + i, z]; poly([q(0.1, 0), q(1.9, 0), q(1.9, OPEN), q(0.1, OPEN)], '#a5813f'); poly([q(0.2, 0), q(1.8, 0), q(1.8, OPEN - 0.06), q(0.2, OPEN - 0.06)], '#050302'); name(d, ...q(1, OPEN + 0.35)); }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = at(x, y); if (c === ' ' || c === '#') continue; const z = c === '1' || c === 'F' ? STEP : 0, f = PLAIN[R.ground[y][x]]; if (z) block(x, y, x + 1, y + 1, 0, z, [f, '#3a2820', '#33231c']); else poly([[x, y, 0], [x + 1, y, 0], [x + 1, y + 1, 0], [x, y + 1, 0]], f); if (rand(x, y) > 0.5) poly([[x, y, z], [x + 1, y, z], [x + 1, y + 1, z], [x, y + 1, z]], 'rgba(10,6,4,' + 0.16 * rand(y, x) + ')'); }
-    poly([[0, h, 0], [w, h, 0], [w, h, -0.5], [0, h, -0.5]], '#3d2a1f'); poly([[w, 0, 0], [w, h, 0], [w, h, -0.5], [w, 0, -0.5]], '#33231a');
-    for (const b of P.boxes.map((b, i) => ({ ...b, i })).sort((a, b) => a.x1 + a.y1 - b.x1 - b.y1)) if (!b.open) { const [x0, y0, x1, y1] = [b.x0, b.y0, b.x1, b.y1].map(v => v / TILE), z = rise((x0 + x1) / 2, (y0 + y1) / 2), t = PIECES[R.things[b.i][0]].tall || 0.6; block(x0 + 0.12, y0 + 0.12, x1 - 0.12, y1 - 0.12, z, z + t, ['#5e4732', '#3b2b1f', '#2f2219']); }
-    for (const d of doors) if (d.near) { const q = (i, o, z) => d.side === 'e' ? [w + o, d.at + i, z] : [d.at + i, h + o, z]; poly([q(-0.15, 0, 0), q(2.15, 0, 0), q(2.15, 1.9, 0), q(-0.15, 1.9, 0)], '#8a6a34'); poly([q(0, 0, 0), q(2, 0, 0), q(2, 1.75, 0), q(0, 1.75, 0)], '#050302'); for (const i of [-0.1, 1.95]) poly([q(i, 0.1, 0), q(i + 0.15, 0.1, 0), q(i + 0.15, 0.1, 1.8), q(i, 0.1, 1.8)], '#a5813f'); name(d, ...q(1, 0.1, 1.5)); }
+    poly([[0, h, 0], [w, h, 0], [w, h, -0.5], [0, h, -0.5]], '#3d2a1f'); poly([[w, 0, 0], [w, h, 0], [w, h, -0.5], [w, 0, -0.5]], '#33231a'); }
+    for (const b of P.boxes.map((b, i) => ({ ...b, i })).sort((a, b) => a.x1 + a.y1 - b.x1 - b.y1)) if (!b.open) { const [x0, y0, x1, y1] = [b.x0, b.y0, b.x1, b.y1].map(v => v / TILE), z = rise((x0 + x1) / 2, (y0 + y1) / 2), t = P.pieces[R.things[b.i][0]].tall || 0.6; block(x0 + 0.12, y0 + 0.12, x1 - 0.12, y1 - 0.12, z, z + t, R.tones || ['#5e4732', '#3b2b1f', '#2f2219']); }
+    if (!R.shell) for (const d of doors) if (d.near) { const q = (i, o, z) => d.side === 'e' ? [w + o, d.at + i, z] : [d.at + i, h + o, z]; poly([q(-0.15, 0, 0), q(2.15, 0, 0), q(2.15, 1.9, 0), q(-0.15, 1.9, 0)], '#8a6a34'); poly([q(0, 0, 0), q(2, 0, 0), q(2, 1.75, 0), q(0, 1.75, 0)], '#050302'); for (const i of [-0.1, 1.95]) poly([q(i, 0.1, 0), q(i + 0.15, 0.1, 0), q(i + 0.15, 0.1, 1.8), q(i, 0.1, 1.8)], '#a5813f'); name(d, ...q(1, 0.1, 1.5)); }
     const box = { x: sight.x0, y: sight.y0, w: c.width / S, h: c.height / S }; return sketch = { id, draw: (g, x, y) => g.drawImage(c, x + box.x, y + box.y, box.w, box.h) };
   }
 
@@ -341,9 +349,11 @@ const HallRig = (() => {
   function prepareStep(id, scale, ms) {
     const key = keyOf(id, scale); if (cache[key]) return 0; const t0 = performance.now(), j = running[key] || (running[key] = compose(id, scale, hull)); do { const r = j.next(); if (r.done) { delete running[key]; if (!r.value) return 1; for (const k in cache) if (cache[k].id === id) delete cache[k]; cache[key] = r.value; if (sketch && sketch.id === id) sketch = null; return 0; } } while (performance.now() - t0 < ms); return 1;
   }
-  const room = (id, scale) => cache[keyOf(id, scale)] || null;
+  const room = (id, scale) => cache[keyOf(id, scale)] || null, pictured = id => Object.values(cache).some(r => r.id === id);
+  // A room given anew under its old name is another room: what was made of the old one goes.
+  function add(id, r) { ROOMS[id] = r; if (!plans[id]) return; delete plans[id]; if (sketch && sketch.id === id) sketch = null; keep([...Object.values(cache).map(q => q.id), ...Object.keys(running).map(k => k.split('@')[0])].filter(q => q !== id)); }
   function keep(ids) { for (const k in cache) if (!ids.includes(cache[k].id)) delete cache[k]; for (const k in running) if (!ids.includes(k.split('@')[0])) delete running[k]; }
   function forget() { for (const o of [cache, running, shared]) for (const k in o) delete o[k]; sketch = null; }
-  return { PIECES, ROOMS, hides, add: (id, r) => { ROOMS[id] = r; }, piece: list => Object.assign(PIECES, list), plan, plain, prepareStep, room, keep, forget, assemble, flies: id => { hull = id; }, bytes: () => Object.values(cache).reduce((n, r) => n + r.bytes, 0), UNIT, U };
+  return { PIECES, ROOMS, hides, add, piece: list => Object.assign(PIECES, list), plan, plain, prepareStep, room, keep, forget, assemble, flies: id => { hull = id; }, bytes: () => Object.values(cache).reduce((n, r) => n + r.bytes, 0), UNIT, U };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HallRig;
