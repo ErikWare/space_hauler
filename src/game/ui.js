@@ -384,7 +384,8 @@ Object.assign(GAME, {
     const lo = this._loadoutDOM(); if (!lo) return;
     const s = this.state, show = !!(s.docked && s.dockTab === "loadout");
     lo.panel.classList.toggle("show", show);
-    if (show) this._syncDockTabs(lo.panel);
+    if (show) { this._syncDockTabs(lo.panel); this._loTurn(lo); }
+    else if (lo._page) { SHOWROOM.leave(lo.canvas); lo._page = null; }
     // #ghModal is shared by every dock tab (loadout/store/…). Only tear it down
     // when the dock is fully closed — NOT merely because we're off the loadout
     // tab, or the store's Buy modal gets nuked the same frame it opens.
@@ -972,11 +973,19 @@ Object.assign(GAME, {
     return rows;
   },
 
-  // ---- portrait: baked sprite into the panel canvas + backdrop rings ----
+  // ---- portrait: the ship or drone as a model, turning, over the backdrop rings ----
+  _loModel(page) {
+    return page.kind === "ship" ? (page.ship && page.ship.hullKey) || "vulture"
+      : "drone_" + this.droneClass(page.drone) + "_t" + (page.drone.tier || 0);
+  },
+  _loTurn(lo) {
+    const page = lo._page; if (!page) return;
+    if (SHOWROOM.tick(lo.canvas, page.drone || page.ship, this._loModel(page), page.drone ? page.drone.loadout : null, lo._near))
+      this._loDrawPortrait(page);
+  },
   _loDrawPortrait(page) {
     const lo = this._loadoutDOM(); if (!lo || !lo.canvas || !lo.canvas.getContext) return;
-    const g = lo.canvas.getContext("2d"), W = lo.canvas.width, H = lo.canvas.height;
-    g.clearRect(0, 0, W, H);
+    const { g, W, H } = SHOWROOM.page(lo.canvas);
     const cx = W / 2, cy = H / 2;
     // hangar-bay backdrop: soft glow + dashed cradle rings
     const glow = g.createRadialGradient(cx, cy, 8, cx, cy, W * 0.48);
@@ -987,22 +996,17 @@ Object.assign(GAME, {
     g.setLineDash([2, 10]);
     g.beginPath(); g.arc(cx, cy, W * 0.30, 0, TAU); g.stroke();
     g.setLineDash([]);
-    if (page.kind === "ship") {
-      // Use the same clay top-down hull art the ship actually flies with
-      // (ship_<hull>), not the superseded side-view "_menu" hero shots — the
-      // loadout was showing the old art for an upgraded hull. Nose-right at
-      // rot=0 like the flight draw; 0.80 spans the cradle ring (the clay PNGs
-      // are tightly cropped, where the old 1280×720 heroes had padding).
-      const hull = (page.ship && page.ship.hullKey) || "vulture";
-      if (!ART.draw(g, "ship_" + hull, cx, cy, W * 0.80, 0))
-        SPRITES.draw(g, "ship", cx, cy, 2.6, -Math.PI / 2);
-    } else {
-      SPRITES.draw(g, "drone", cx, cy, 2.6, -Math.PI / 2);
+    if (page.kind === "drone") {
       const ringCol = (DRONES.tierCol && DRONES.tierCol[page.drone.tier]) || "#8a8f98";
       g.strokeStyle = ringCol; g.globalAlpha = 0.85; g.lineWidth = 3;
       g.beginPath(); g.arc(cx, cy, W * 0.36, 0, TAU); g.stroke();
       g.globalAlpha = 1;
     }
+    if (SHOWROOM.draw(g, cx, cy, W * 0.94, H * 0.94)) return;
+    // Until the model is built, and without WebGL: the old pictures.
+    if (page.kind === "drone") SPRITES.draw(g, "drone", cx, cy, 2.6, -Math.PI / 2);
+    else if (!ART.draw(g, "ship_" + this._loModel(page), cx, cy, W * 0.80, 0))
+      SPRITES.draw(g, "ship", cx, cy, 2.6, -Math.PI / 2);
   },
 
   _loSlotEl(parent, item, data, emptyLabel) {
@@ -1036,7 +1040,9 @@ Object.assign(GAME, {
     lo.pageLbl.textContent = (ui.idx + 1) + " / " + pages.length;
 
     // ---- portrait + identity ----
-    this._loDrawPortrait(page);
+    const n = pages.length;
+    lo._page = page; lo._near = n > 1 ? [pages[(ui.idx + 1) % n], pages[(ui.idx + n - 1) % n]].map(p => this._loModel(p)) : [];
+    SHOWROOM.repaint();   // syncLoadoutDOM paints it
     this._loRenderWingDots(page);
     lo.slotsGrid.innerHTML = "";
     if (page.kind === "ship") {

@@ -1,7 +1,7 @@
 /*=== HARNESS:SHIPS ==========================================================*/
 // SHIPS tab — the station ship market, a loadout-style showroom carousel:
 // ◀ ▶ arrows page through every CONFIG.hulls entry (hauler → krag → vex → nox
-// lines), beauty art on canvas, stat bars + spec chips, credits + exotic-ore
+// lines), the hull's model on canvas, stat bars + spec chips, credits + exotic-ore
 // price and a progression-gated BUY. Buying is an UPGRADE: the fitted modules
 // ride along to the new hull
 // (modules that fit the new rack; overflow goes to inventory), health restores
@@ -54,7 +54,7 @@ Object.assign(GAME, {
   // ================= DOM SHIP MARKET PANEL (#shipsPanel — build.py <body>) ======
   // Loadout-style showroom carousel: ◀ ▶ arrows page through every hull in
   // CONFIG.hulls (line order: hauler → krag → vex → nox), a widescreen canvas
-  // shows the hull's side-angle beauty art (ship_<key>_beauty), stats + spec
+  // shows the hull's model turning (game/showroom.js), stats + spec
   // chips below, then the price row —
   // credits, exotic-ore chips (green have / red short), unlock gate, BUY.
   _shipsDOM() {
@@ -74,7 +74,7 @@ Object.assign(GAME, {
     const sp = this._shipsDOM(); if (!sp) return;
     const s = this.state, show = !!(s.docked && s.dockTab === "ships");
     sp.panel.classList.toggle("show", show);
-    if (!show) { sp._shown = false; return; }
+    if (!show) { if (sp._shown) SHOWROOM.leave(sp.canvas); sp._shown = false; return; }
     this._syncDockTabs(sp.panel);
     if (!sp._shown) {
       sp._shown = true; sp._tick = 0;
@@ -88,6 +88,8 @@ Object.assign(GAME, {
     // but never rebuild under a held finger (kills the in-flight tap's click)
     if (sp._tick % 20 === 1 && sp._lastCred !== Math.round(s.credits)
         && !(this.uiPointerHeld && this.uiPointerHeld())) this.renderShipsPanel();
+    const keys = this._spHullKeys(), key = this._spPageKey(), i = this._spUI.idx, n = keys.length;
+    if (SHOWROOM.tick(sp.canvas, key, key, null, [keys[(i + 1) % n], keys[(i + n - 1) % n]])) this._spDrawPortrait(key, sp._locked);
   },
   _spHullKeys() { return Object.keys(CONFIG.hulls).filter(k => !CONFIG.hulls[k].npc); },
   _spPageKey() {
@@ -104,13 +106,12 @@ Object.assign(GAME, {
     out.forEach(o => o.ok = o.have >= o.need);
     return out;
   },
-  // showroom canvas: hangar-glow backdrop + the hull's beauty art (locked hulls
+  // showroom canvas: hangar-glow backdrop + the hull's model, turning (locked hulls
   // render dimmed — window shopping is the point of a showroom)
   _spDrawPortrait(key, locked) {
     const sp = this._sp; if (!sp || !sp.canvas || !sp.canvas.getContext) return;
     const hull = CONFIG.hulls[key], line = (CONFIG.shipLines || {})[hull.line] || {};
-    const g = sp.canvas.getContext("2d"), W = sp.canvas.width, H = sp.canvas.height;
-    g.clearRect(0, 0, W, H);
+    const { g, W, H } = SHOWROOM.page(sp.canvas);
     const cx = W / 2, cy = H / 2, col = line.col || "#57d1c9";
     const glow = g.createRadialGradient(cx, cy, 10, cx, cy, W * 0.45);
     glow.addColorStop(0, col + "26"); glow.addColorStop(1, "rgba(0,0,0,0)");
@@ -121,16 +122,16 @@ Object.assign(GAME, {
     g.beginPath(); g.ellipse(cx, cy + H * 0.30, W * 0.28, H * 0.11, 0, 0, TAU); g.stroke();
     g.setLineDash([]);
     if (locked) g.globalAlpha = 0.45;
-    // every line ships a side-angle showroom render (pipeline.py playerlines
-    // `beauty`); the top-down flight sprite is the fallback if one is missing.
-    // Beauty/_hero are not boot-loaded — kick decode and redraw once onload
-    // so the canvas does not stick on the procedural fallback.
-    const beautyKey = "ship_" + key + "_beauty", flightKey = "ship_" + key;
-    this._spWaitArt(beautyKey);
-    this._spWaitArt(flightKey);
-    if (!ART.draw(g, beautyKey, cx, cy, W * 0.86, 0))
-      if (!ART.draw(g, flightKey, cx, cy, W * 0.62, 0))
-        SPRITES.draw(g, "ship", cx, cy, 3.0, -Math.PI / 2);
+    // Until the model is built, and without WebGL: the old side-angle picture, or
+    // the flight sprite. They are not boot-loaded, so ask for them only here.
+    if (!SHOWROOM.draw(g, cx, cy, W * 0.92, H * 0.88)) {
+      const beautyKey = "ship_" + key + "_beauty", flightKey = "ship_" + key;
+      this._spWaitArt(beautyKey);
+      this._spWaitArt(flightKey);
+      if (!ART.draw(g, beautyKey, cx, cy, W * 0.86, 0))
+        if (!ART.draw(g, flightKey, cx, cy, W * 0.62, 0))
+          SPRITES.draw(g, "ship", cx, cy, 3.0, -Math.PI / 2);
+    }
     g.globalAlpha = 1;
     if (locked) {
       g.font = "bold 15px ui-monospace,Menlo,monospace"; g.textAlign = "center";
@@ -150,9 +151,7 @@ Object.assign(GAME, {
     im.addEventListener("load", () => {
       waiting.delete(artKey);
       if (HEADLESS) return;
-      const sp = this._sp;
-      if (!sp || !sp.panel) return;
-      this.renderShipsPanel();
+      SHOWROOM.repaint();
     }, { once: true });
   },
   renderShipsPanel() {
@@ -173,7 +172,7 @@ Object.assign(GAME, {
     sp.pageLbl.textContent = (this._spUI.idx + 1) + " / " + keys.length;
     sp.lineTag.textContent = line.name + " · " + line.sub;
     sp.lineTag.style.color = line.col;
-    this._spDrawPortrait(key, locked);
+    sp._locked = locked; SHOWROOM.repaint();   // syncShipsDOM paints it
 
     // name row: name + tier chip (+ CURRENT)
     sp.shipName.innerHTML = "";

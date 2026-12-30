@@ -17263,7 +17263,8 @@ Object.assign(GAME, {
     const lo = this._loadoutDOM(); if (!lo) return;
     const s = this.state, show = !!(s.docked && s.dockTab === "loadout");
     lo.panel.classList.toggle("show", show);
-    if (show) this._syncDockTabs(lo.panel);
+    if (show) { this._syncDockTabs(lo.panel); this._loTurn(lo); }
+    else if (lo._page) { SHOWROOM.leave(lo.canvas); lo._page = null; }
     // #ghModal is shared by every dock tab (loadout/store/…). Only tear it down
     // when the dock is fully closed — NOT merely because we're off the loadout
     // tab, or the store's Buy modal gets nuked the same frame it opens.
@@ -17851,11 +17852,19 @@ Object.assign(GAME, {
     return rows;
   },
 
-  // ---- portrait: baked sprite into the panel canvas + backdrop rings ----
+  // ---- portrait: the ship or drone as a model, turning, over the backdrop rings ----
+  _loModel(page) {
+    return page.kind === "ship" ? (page.ship && page.ship.hullKey) || "vulture"
+      : "drone_" + this.droneClass(page.drone) + "_t" + (page.drone.tier || 0);
+  },
+  _loTurn(lo) {
+    const page = lo._page; if (!page) return;
+    if (SHOWROOM.tick(lo.canvas, page.drone || page.ship, this._loModel(page), page.drone ? page.drone.loadout : null, lo._near))
+      this._loDrawPortrait(page);
+  },
   _loDrawPortrait(page) {
     const lo = this._loadoutDOM(); if (!lo || !lo.canvas || !lo.canvas.getContext) return;
-    const g = lo.canvas.getContext("2d"), W = lo.canvas.width, H = lo.canvas.height;
-    g.clearRect(0, 0, W, H);
+    const { g, W, H } = SHOWROOM.page(lo.canvas);
     const cx = W / 2, cy = H / 2;
     // hangar-bay backdrop: soft glow + dashed cradle rings
     const glow = g.createRadialGradient(cx, cy, 8, cx, cy, W * 0.48);
@@ -17866,22 +17875,17 @@ Object.assign(GAME, {
     g.setLineDash([2, 10]);
     g.beginPath(); g.arc(cx, cy, W * 0.30, 0, TAU); g.stroke();
     g.setLineDash([]);
-    if (page.kind === "ship") {
-      // Use the same clay top-down hull art the ship actually flies with
-      // (ship_<hull>), not the superseded side-view "_menu" hero shots — the
-      // loadout was showing the old art for an upgraded hull. Nose-right at
-      // rot=0 like the flight draw; 0.80 spans the cradle ring (the clay PNGs
-      // are tightly cropped, where the old 1280×720 heroes had padding).
-      const hull = (page.ship && page.ship.hullKey) || "vulture";
-      if (!ART.draw(g, "ship_" + hull, cx, cy, W * 0.80, 0))
-        SPRITES.draw(g, "ship", cx, cy, 2.6, -Math.PI / 2);
-    } else {
-      SPRITES.draw(g, "drone", cx, cy, 2.6, -Math.PI / 2);
+    if (page.kind === "drone") {
       const ringCol = (DRONES.tierCol && DRONES.tierCol[page.drone.tier]) || "#8a8f98";
       g.strokeStyle = ringCol; g.globalAlpha = 0.85; g.lineWidth = 3;
       g.beginPath(); g.arc(cx, cy, W * 0.36, 0, TAU); g.stroke();
       g.globalAlpha = 1;
     }
+    if (SHOWROOM.draw(g, cx, cy, W * 0.94, H * 0.94)) return;
+    // Until the model is built, and without WebGL: the old pictures.
+    if (page.kind === "drone") SPRITES.draw(g, "drone", cx, cy, 2.6, -Math.PI / 2);
+    else if (!ART.draw(g, "ship_" + this._loModel(page), cx, cy, W * 0.80, 0))
+      SPRITES.draw(g, "ship", cx, cy, 2.6, -Math.PI / 2);
   },
 
   _loSlotEl(parent, item, data, emptyLabel) {
@@ -17915,7 +17919,9 @@ Object.assign(GAME, {
     lo.pageLbl.textContent = (ui.idx + 1) + " / " + pages.length;
 
     // ---- portrait + identity ----
-    this._loDrawPortrait(page);
+    const n = pages.length;
+    lo._page = page; lo._near = n > 1 ? [pages[(ui.idx + 1) % n], pages[(ui.idx + n - 1) % n]].map(p => this._loModel(p)) : [];
+    SHOWROOM.repaint();   // syncLoadoutDOM paints it
     this._loRenderWingDots(page);
     lo.slotsGrid.innerHTML = "";
     if (page.kind === "ship") {
@@ -26171,7 +26177,7 @@ Object.assign(GAME, {
 /*=== HARNESS:SHIPS ==========================================================*/
 // SHIPS tab — the station ship market, a loadout-style showroom carousel:
 // ◀ ▶ arrows page through every CONFIG.hulls entry (hauler → krag → vex → nox
-// lines), beauty art on canvas, stat bars + spec chips, credits + exotic-ore
+// lines), the hull's model on canvas, stat bars + spec chips, credits + exotic-ore
 // price and a progression-gated BUY. Buying is an UPGRADE: the fitted modules
 // ride along to the new hull
 // (modules that fit the new rack; overflow goes to inventory), health restores
@@ -26224,7 +26230,7 @@ Object.assign(GAME, {
   // ================= DOM SHIP MARKET PANEL (#shipsPanel — build.py <body>) ======
   // Loadout-style showroom carousel: ◀ ▶ arrows page through every hull in
   // CONFIG.hulls (line order: hauler → krag → vex → nox), a widescreen canvas
-  // shows the hull's side-angle beauty art (ship_<key>_beauty), stats + spec
+  // shows the hull's model turning (game/showroom.js), stats + spec
   // chips below, then the price row —
   // credits, exotic-ore chips (green have / red short), unlock gate, BUY.
   _shipsDOM() {
@@ -26244,7 +26250,7 @@ Object.assign(GAME, {
     const sp = this._shipsDOM(); if (!sp) return;
     const s = this.state, show = !!(s.docked && s.dockTab === "ships");
     sp.panel.classList.toggle("show", show);
-    if (!show) { sp._shown = false; return; }
+    if (!show) { if (sp._shown) SHOWROOM.leave(sp.canvas); sp._shown = false; return; }
     this._syncDockTabs(sp.panel);
     if (!sp._shown) {
       sp._shown = true; sp._tick = 0;
@@ -26258,6 +26264,8 @@ Object.assign(GAME, {
     // but never rebuild under a held finger (kills the in-flight tap's click)
     if (sp._tick % 20 === 1 && sp._lastCred !== Math.round(s.credits)
         && !(this.uiPointerHeld && this.uiPointerHeld())) this.renderShipsPanel();
+    const keys = this._spHullKeys(), key = this._spPageKey(), i = this._spUI.idx, n = keys.length;
+    if (SHOWROOM.tick(sp.canvas, key, key, null, [keys[(i + 1) % n], keys[(i + n - 1) % n]])) this._spDrawPortrait(key, sp._locked);
   },
   _spHullKeys() { return Object.keys(CONFIG.hulls).filter(k => !CONFIG.hulls[k].npc); },
   _spPageKey() {
@@ -26274,13 +26282,12 @@ Object.assign(GAME, {
     out.forEach(o => o.ok = o.have >= o.need);
     return out;
   },
-  // showroom canvas: hangar-glow backdrop + the hull's beauty art (locked hulls
+  // showroom canvas: hangar-glow backdrop + the hull's model, turning (locked hulls
   // render dimmed — window shopping is the point of a showroom)
   _spDrawPortrait(key, locked) {
     const sp = this._sp; if (!sp || !sp.canvas || !sp.canvas.getContext) return;
     const hull = CONFIG.hulls[key], line = (CONFIG.shipLines || {})[hull.line] || {};
-    const g = sp.canvas.getContext("2d"), W = sp.canvas.width, H = sp.canvas.height;
-    g.clearRect(0, 0, W, H);
+    const { g, W, H } = SHOWROOM.page(sp.canvas);
     const cx = W / 2, cy = H / 2, col = line.col || "#57d1c9";
     const glow = g.createRadialGradient(cx, cy, 10, cx, cy, W * 0.45);
     glow.addColorStop(0, col + "26"); glow.addColorStop(1, "rgba(0,0,0,0)");
@@ -26291,16 +26298,16 @@ Object.assign(GAME, {
     g.beginPath(); g.ellipse(cx, cy + H * 0.30, W * 0.28, H * 0.11, 0, 0, TAU); g.stroke();
     g.setLineDash([]);
     if (locked) g.globalAlpha = 0.45;
-    // every line ships a side-angle showroom render (pipeline.py playerlines
-    // `beauty`); the top-down flight sprite is the fallback if one is missing.
-    // Beauty/_hero are not boot-loaded — kick decode and redraw once onload
-    // so the canvas does not stick on the procedural fallback.
-    const beautyKey = "ship_" + key + "_beauty", flightKey = "ship_" + key;
-    this._spWaitArt(beautyKey);
-    this._spWaitArt(flightKey);
-    if (!ART.draw(g, beautyKey, cx, cy, W * 0.86, 0))
-      if (!ART.draw(g, flightKey, cx, cy, W * 0.62, 0))
-        SPRITES.draw(g, "ship", cx, cy, 3.0, -Math.PI / 2);
+    // Until the model is built, and without WebGL: the old side-angle picture, or
+    // the flight sprite. They are not boot-loaded, so ask for them only here.
+    if (!SHOWROOM.draw(g, cx, cy, W * 0.92, H * 0.88)) {
+      const beautyKey = "ship_" + key + "_beauty", flightKey = "ship_" + key;
+      this._spWaitArt(beautyKey);
+      this._spWaitArt(flightKey);
+      if (!ART.draw(g, beautyKey, cx, cy, W * 0.86, 0))
+        if (!ART.draw(g, flightKey, cx, cy, W * 0.62, 0))
+          SPRITES.draw(g, "ship", cx, cy, 3.0, -Math.PI / 2);
+    }
     g.globalAlpha = 1;
     if (locked) {
       g.font = "bold 15px ui-monospace,Menlo,monospace"; g.textAlign = "center";
@@ -26320,9 +26327,7 @@ Object.assign(GAME, {
     im.addEventListener("load", () => {
       waiting.delete(artKey);
       if (HEADLESS) return;
-      const sp = this._sp;
-      if (!sp || !sp.panel) return;
-      this.renderShipsPanel();
+      SHOWROOM.repaint();
     }, { once: true });
   },
   renderShipsPanel() {
@@ -26343,7 +26348,7 @@ Object.assign(GAME, {
     sp.pageLbl.textContent = (this._spUI.idx + 1) + " / " + keys.length;
     sp.lineTag.textContent = line.name + " · " + line.sub;
     sp.lineTag.style.color = line.col;
-    this._spDrawPortrait(key, locked);
+    sp._locked = locked; SHOWROOM.repaint();   // syncShipsDOM paints it
 
     // name row: name + tier chip (+ CURRENT)
     sp.shipName.innerHTML = "";
@@ -65656,6 +65661,9 @@ const ShipRig = (() => {
   function release() { if (!gpu) return; const g = gpu; gpu = null; g.rt.depthTexture.dispose(); g.rt.dispose(); g.fxMesh.geometry.dispose(); for (const m of [g.lit, g.far, g.deep, g.veil, g.fx]) m.dispose(); g.copy.width = g.copy.height = 0; g.r.setSize(...g.was, false); }
   function keep(ids) { for (const k in cache) if (!ids.includes(k.replace('+', '')) && !FITTINGS[k.replace('+', '')]) { cache[k].geo.dispose(); cache[k].bubble.dispose(); delete cache[k]; } for (const k in jobs) delete jobs[k]; }
 
+  // Free the close-up meshes, all but those of ids. Flight detail stays.
+  function trim(ids) { for (const k in cache) if (k.endsWith('+') && !ids.includes(k.slice(0, -1))) { cache[k].geo.dispose(); cache[k].bubble.dispose(); delete cache[k]; } for (const k in jobs) if (k.endsWith('+') && !ids.includes(k.slice(0, -1))) delete jobs[k]; }
+
   function geometry(d) {
     const A = (a, n, q) => new THREE.BufferAttribute(a, n, q), geo = new THREE.BufferGeometry(), bubble = new THREE.BufferGeometry();
     geo.setAttribute('position', A(d.pos, 3)); geo.setAttribute('normal', A(d.nrm, 3, true)); geo.setAttribute('aCol', A(d.col, 4, true)); geo.setAttribute('aMat', A(d.mat, 4, true)); geo.setAttribute('aCell', A(d.cell, 4)); geo.setAttribute('aLit', A(d.lit, 4, true)); geo.setIndex(A(d.idx, 1));
@@ -65851,9 +65859,95 @@ const ShipRig = (() => {
   }
   const memory = () => { const g = gpu; let mesh = 0; for (const k in cache) mesh += cache[k].bytes; return { mesh, shadow: g ? SHADOW * SHADOW * 3 : 0, canvas: g ? g.canvas.width * g.canvas.height * 4 * 9 : 0, copy: g ? g.copy.width * g.copy.height * 4 : 0, atlas: g ? g.size : null }; };   // canvas: 4x colour and depth, plus the resolved picture
   const sculpt = (id, close = false) => { const j = make(model(id), close); for (;;) { const r = j.next(); if (r.done) return r.value; } };   // typed arrays; runs without a DOM
-  return { available, create: (id, o) => new Ship(id, o), prepare, prepareStep, ready, keep, render, release, sculpt, memory, fitting, DETAIL, SHIPS, FAMILIES, FITTINGS };
+  return { available, create: (id, o) => new Ship(id, o), prepare, prepareStep, ready, keep, trim, render, release, sculpt, memory, fitting, DETAIL, SHIPS, FAMILIES, FITTINGS };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ShipRig;
+// showroom.js — the ship and drone models in the dock menus: one model on a turntable, in place of the old pictures.
+//
+// The market (ships.js) and the loadout (ui.js) keep their own canvas, backdrop and words. Every frame their panel is open:
+//   if (SHOWROOM.tick(canvas, who, id, loadout, near)) paint();
+//       who: what is on show (a hull key, a drone object); id: its ShipRig id; loadout: a drone's modules, else null;
+//       near: ids the player may page to next, built ahead.   SHOWROOM.repaint() asks for paint() when something else changed.
+// and in paint():
+//   const { g, W, H } = SHOWROOM.page(canvas);          // cleared, in the units of the canvas as written in build.py
+//   if (!SHOWROOM.draw(g, x, y, w, h)) ...old picture...  // false until the model is built, and without WebGL
+// and when the panel closes: SHOWROOM.leave(canvas).
+//
+// A drag that starts sideways turns the model, and tilts it from then on; one that starts up or down scrolls the page
+// (touch-action pan-y on the panel bodies decides). A mouse does both at once.
+const SHOWROOM = (() => {
+  const SPIN = 0.35, PITCH = 0.42, OVER = 0.62, BUILD = 5, AHEAD = 2;                     // turn a second; camera height, and for drones, whose modules sit on top; ms a frame for the model on show, and for the next ones
+  const PARTS = ["laser", "cannon", "missile", "repair", "remote", "utility"];
+  const calm = typeof matchMedia !== "undefined" ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
+  const pages = new WeakMap(), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  let on = null, who = null, id = null, fits = [], rig = null, last = 0, dirty = true, seen = "", drag = null, face = null, hold = 0;
+  let heading = 2.5, speed = SPIN, pitch = PITCH;
+
+  const sharp = c => Math.min(2, Math.max(1, Math.ceil(c.clientWidth * (window.devicePixelRatio || 1) / pages.get(c).W * 2) / 2));
+  // First sight of a canvas: remember its size as written, turn by drag, and know when it is scrolled away.
+  function wire(c) {
+    const p = { W: c.width, H: c.height, k: 0, inView: true }; pages.set(c, p);
+    c.style.cursor = "grab";
+    new IntersectionObserver(l => { p.inView = l[l.length - 1].isIntersecting; dirty = true; }).observe(c);
+    c.addEventListener("pointerdown", e => { if (drag || e.button || c !== on) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, free: e.pointerType === "mouse" }; face = null; try { c.setPointerCapture(e.pointerId); } catch (_) {} });
+    c.addEventListener("pointermove", e => {
+      if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.free && !(drag.free = Math.abs(dx) > 4)) return;             // a finger that will scroll must not nudge the model first
+      drag.x = e.clientX; drag.y = e.clientY; heading -= dx * 0.011; speed = clamp(-dx * 0.4, -2.5, 2.5); pitch = clamp(pitch + dy * 0.006, 0.1, 1.5); dirty = true;
+    });
+    for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) c.addEventListener(n, e => { if (drag && e.pointerId === drag.id) drag = null; });
+  }
+  if (typeof addEventListener !== "undefined") addEventListener("resize", () => { const p = on && pages.get(on); if (p) { p.k = 0; dirty = true; } });
+
+  // Heading that brings a module's mount round to the viewer; null for one on the middle line, which shows from all sides.
+  const facing = m => Math.abs(m[2]) < 0.1 ? null : Math.atan2(m[0], m[2]) + 0.4;
+  // Widest reach of a mesh from the axis it turns on.
+  function reach(m) {
+    if (m.reach) return m.reach; const p = m.geo.attributes.position.array, mid = (m.lo[0] + m.hi[0]) / 2; let r = 0;
+    for (let i = 0; i < p.length; i += 3) r = Math.max(r, Math.hypot(p[i] - mid, p[i + 2])); return m.reach = r;
+  }
+  function set(w, i, loadout) {
+    const other = i !== id; if (other) { const was = rig && rig.def.mounts; rig = ShipRig.create(i, { auto: false, persp: 0.17 }); id = i; if (!was !== !rig.def.mounts || !who) pitch = rig.def.mounts ? OVER : PITCH; }
+    const next = (rig.def.mounts || []).map((_, k) => ShipRig.fitting(loadout && loadout[k]));
+    if (!other && w === who && next.every((f, k) => f === fits[k])) return;
+    if (w === who) { const k = next.findIndex((f, k) => f && f !== fits[k]); face = k < 0 ? null : facing(rig.def.mounts[k]); hold = 1.6; }
+    who = w; fits = next; dirty = true;
+  }
+
+  return {
+    tick(c, w, i, loadout, near = []) {
+      if (HEADLESS || typeof ShipRig === "undefined" || !ShipRig.SHIPS[i]) return false;
+      if (!pages.has(c)) wire(c); if (on !== c) { on = c; id = who = drag = null; pages.get(c).k = 0; }
+      const t = performance.now(), dt = Math.min(0.05, (t - last) / 1000), was = id; last = t; set(w, i, loadout);
+      const p = pages.get(c); if (!p.inView || GAME.state.titleOpen) return false;
+      const live = ShipRig.available();
+      // One piece of a mesh can take a whole frame, so a frame never does two things: page, build, finish, build ahead.
+      if (live && was !== id) ShipRig.trim([id, ...near, ...PARTS]);
+      else if (live) { const need = [id, ...fits.filter(Boolean)].filter(k => !ShipRig.ready(k, true)); if (need.length) ShipRig.prepareStep(need, BUILD, true); else ShipRig.prepareStep(rig.def.mounts ? [...PARTS, ...near] : near, AHEAD, true); }
+      const state = [live, CharRig.revived(), id, ...[id, ...fits].map(f => live && f && ShipRig.ready(f, true))].join(); if (state !== seen) { seen = state; dirty = true; }
+      const still = calm.matches; if (still && face !== null) { heading = face; face = null; }
+      if (still || drag || !live) { const d = dirty; dirty = false; return d; }
+      if (face !== null) { heading += wrap(face - heading) * (1 - Math.exp(-dt * 6)); speed = 0; if ((hold -= dt) < 0) face = null; }
+      else { speed += (SPIN - speed) * Math.min(1, dt * 1.5); heading += speed * dt; }
+      rig.advance(dt); dirty = false; return true;
+    },
+    repaint() { dirty = true; },
+    page(c) {
+      const p = pages.get(c), g = c.getContext("2d"); if (!p) { g.clearRect(0, 0, c.width, c.height); return { g, W: c.width, H: c.height }; }
+      if (!p.k && c.clientWidth) { p.k = sharp(c); c.width = p.W * p.k; c.height = p.H * p.k; }
+      const k = p.k || 1; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, p.W, p.H); return { g, W: p.W, H: p.H };
+    },
+    // The model with its middle at x, y, as large as fits w by h at every heading.
+    draw(g, x, y, w, h) {
+      if (!rig || !ShipRig.available()) return false;
+      const close = ShipRig.ready(id, true); if (!close && !ShipRig.ready(id)) return false;   // in flight detail for the moment, if that is there
+      const m = ShipRig.prepare(id, close), across = 2 * reach(m), tall = m.hi[1] - m.lo[1];
+      rig.close = close; rig.fit(fits.map(f => f && ShipRig.ready(f, close) ? f : null)); rig.heading = heading; rig.pitch = pitch; rig.width = 2 * Math.min(w / across, h / (across * Math.sin(pitch) + tall * Math.cos(pitch)));
+      return ShipRig.render([rig], g.getTransform().a) && rig.draw(g, x, y);
+    },
+    leave(c) { if (on !== c) return; on = id = who = rig = drag = face = null; fits = []; ShipRig.trim([]); },
+  };
+})();
 // ambient.js — small life for the walkable worlds: critters, drifting specks, grass that sways, footprints.
 //
 // A world is plain data (Ambient.WORLDS). start() makes one running layer with its own seeded dice; the
