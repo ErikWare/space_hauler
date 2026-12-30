@@ -620,7 +620,7 @@ Object.assign(GAME, {
       const discEvents = ForgeWorld.updateDiscovery({ x: s.x, y: s.y });
       for (const ev of discEvents) if (ev.type === "discover" && ev.station) {
         ev.station.warpActive = true;
-        if (ev.station.id !== s.homeStationId) s.newFinds.push({ st: ev.station, from: null });   // world/rendering.js shows it; a home port is no find
+        if (ev.station.id !== s.homeStationId) s.newFinds.push({ st: ev.station, from: null, faction: TITLE_FACTIONS.find(f => f.key === ev.station.faction) });   // world/rendering.js shows it; a home port is no find
         const mi = s.markedStations ? s.markedStations.indexOf(ev.station.id) : -1;
         if (mi >= 0) s.markedStations.splice(mi, 1);
         if (this.radioSay)

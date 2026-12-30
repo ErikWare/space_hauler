@@ -419,7 +419,7 @@ Object.assign(GAME, {
 
   stationTop(st) { return (PLACES.top(st) || 142 * this.state.cam.zoom - 2) + 6; },   // px from its middle up to its label
   // The moment a station is found: its name and faction stand over it and its lamps burn brighter, once. main.js puts it
-  // into s.newFinds, { st, from }, not saved; there it waits until it is in view and no fight is on, one after the other.
+  // into s.newFinds, { st, from, faction }, not saved; there it waits until it is in view and no fight is on, one after the other.
   // from: when its moment began; null: still waiting.
   isNewFind(st) { return this.state.newFinds.some(f => f.st === st && f.from !== null); },
   stepNewFinds() {
@@ -439,7 +439,7 @@ Object.assign(GAME, {
     const x = clamp(p.x, half + NEW_FIND.side, CONFIG.W - half - NEW_FIND.side), edge = NEW_FIND.top * Math.min(CONFIG.W / 390, CONFIG.H / 700), y = clamp(p.y - this.stationTop(st), edge, CONFIG.H - edge);   // clear of the HUD, which has this scale
     g.fillStyle = "rgba(5,7,13,.62)"; g.fillRect(x - half, y - 35, half * 2, 44);
     g.fillStyle = "#e8edf4"; g.fillText(name, x, y - 16);
-    g.font = "bold 11px monospace"; g.fillStyle = POLITICS.factionCol[st.faction]; g.fillText(TITLE_FACTIONS.find(q => q.key === st.faction).name, x, y);
+    g.font = "bold 11px monospace"; g.fillStyle = f.faction.color; g.fillText(f.faction.name, x, y);
     g.restore();
   },
 
