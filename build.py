@@ -307,6 +307,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   .drTag.t2{background:#2f1d52;color:#ecdcff;border-color:#b06cff}   /* Armored — purple */
   .drRoute{flex:1;min-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .drBarOut{flex:none;width:110px;height:7px;border-radius:4px;background:#1c2430;overflow:hidden}
+  .drDrone .drBarOut{flex-shrink:1;min-width:40px}   /* the bar gives way, so a row fits a phone */
   .drBarFill{height:100%;background:#57e6ff;border-radius:4px}
   .drBarFill.dead{background:#ff5060}
   .drDots{flex:none;display:flex;gap:2px;align-items:center}
@@ -639,7 +640,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   #spHead h1{font-size:14px;letter-spacing:2px;margin:0;color:#8fd0ff;text-transform:uppercase}
   #spBody{flex:1;display:flex;flex-direction:column;gap:12px;padding:12px 16px;overflow:auto;min-height:0;touch-action:pan-y}
   /* showroom carousel — the loadout arrow pattern with a widescreen beauty render */
-  #spShowroom{max-width:780px;width:100%;margin:0 auto}
+  #spShowroom{box-sizing:border-box;max-width:806px;width:100%;margin:0 auto}
   #spShipRow{display:flex;align-items:center;justify-content:center;gap:10px}
   #spPortrait{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
   #spShipCanvas{width:100%;max-width:540px;height:auto;border:1px solid #223047;border-radius:14px;

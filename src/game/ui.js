@@ -515,6 +515,23 @@ Object.assign(GAME, {
     const utilAmt = Math.round(loadout.filter(m => m.type === "utility" || m.type === "remote").reduce((a, m) => a + m.amount, 0) * 10) / 10;
     return { dps, repairAmt, utilAmt };
   },
+  // What a drone's modules really mend a second in a fight, at the danger level here: one step of the game's own
+  // healing (DroneMend.tick) on stand-ins. Shield modules, and a Repair drone's repair modules, on the player's ship;
+  // another class's repair modules mend only the drone itself. max: the bar's full width.
+  _droneMendRates(d) {
+    const s = this.state, C = CONFIG.mend, dt = 1 / 60;
+    const cap = s.playMode === "battle" ? C.battleCap : C.cap[getDangerLevel(s.x, s.y) - 1];
+    const ship = { x: 0, y: 0, hp: { hull: 1, hullMax: 1e9, armor: 0, armorMax: 0, shield: 0, shieldMax: 1e9 } };
+    const q = DroneMend.side(ship); q.fleet = [{ ...d, role: "escort", x: 0, y: 0, hp: 1 }]; q.foe = true; q.cap = cap;
+    DroneMend.tick(this, q, dt);
+    let repair = (ship.hp.hull - 1) / dt;
+    if (this.droneClass(d) !== "repair") {
+      const own = DroneMend.power(d).canHull, top = cap * C.droneCap;
+      repair = top * own / (top + own);
+    }
+    const r1 = v => Math.round(v * 10) / 10;
+    return { repair: r1(repair), shield: r1(ship.hp.shield / dt), max: Math.max(20, cap) };
+  },
   _ghWeaponType(items) {
     const eq = items || ForgeEquipment.getEquipped().slots;
     const types = [];
@@ -1144,11 +1161,12 @@ Object.assign(GAME, {
     } else {
       const d = page.drone, spec = DRONES.tiers[d.tier];
       const { dps, repairAmt, utilAmt } = this._droneStatSummary(d);
+      const mend = this._droneMendRates(d);
       bar("DPS", dps, 40, "#ff5060");
       bar("HP", Math.round(d.hp), d.maxHp, "#7bd88f");
-      if (repairAmt) bar("Repair", repairAmt, 20, "#7bd88f");   // only shown once a repair module is fitted
+      if (repairAmt) bar("Repair", mend.repair, mend.max, "#7bd88f");   // only shown once a repair module is fitted
       bar("Shield", Math.round(d.shield), Math.max(1, d.maxShield), "#57d1c9");
-      if (utilAmt) bar("Remote/Shield", utilAmt, 20, "#57d1c9");
+      if (utilAmt) bar("Remote/Shield", mend.shield, mend.max, "#57d1c9");
       bar("Fuel", Math.round(d.fuel), d.maxFuel, "#c7d2e0");
       const wt = document.createElement("div"); wt.className = "ghWeaponType";
       wt.textContent = "Trade payout " + spec.payout + "cr · survival " + Math.round(spec.successRate * 100) + "%";
