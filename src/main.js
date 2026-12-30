@@ -1467,6 +1467,19 @@ Object.assign(GAME, {
     if (s.hp.hull !== s.hp.hullMax) throw new Error("hull not restored on respawn");
     if (s.credits !== 150) throw new Error("defeat penalty wrong: " + s.credits);
 
+    // ===== 17b) A lost ship keeps its hold, drops its course, and the report says who, where and what =====
+    this.init(); s = this.state; s.savePoint = null; s.credits = 60; s.planetCargo = { carrot: 10, stone: 3 };
+    s.x = 5000; s.y = 5000; s.tapFlyDest = { x: 9000, y: 5000 };
+    s.aliens = [ForgeFaction.generateAlienShip("nox", "normal", { rng: rnd, x: 5300, y: 5000 })]; s.aliens[0].state = "COMBAT";
+    let lossLines = null; const showLoss = this.showLoss; this.showLoss = (l) => { lossLines = l; };
+    s.hp.shield = 0; s.hp.armor = 0; s.hp.hull = 1; s.invuln = 0;
+    try { this.damageShip(500); } finally { this.showLoss = showLoss; }
+    if (JSON.stringify(s.planetCargo) !== '{"carrot":10,"stone":3}') throw new Error("a lost ship must keep its hold: " + JSON.stringify(s.planetCargo));
+    if (s.tapFlyDest) throw new Error("a lost ship must drop its course");
+    const lossText = (lossLines || []).join(" ");
+    for (const bit of ["Nox raiders shot you down in ", "back at " + home2.name, "fee: 60cr", "13 goods still aboard"])
+      if (lossText.indexOf(bit) < 0) throw new Error("loss report lacks '" + bit + "': " + lossText);
+
     // ===== 17a) SAVE POINTS: berth-gated saving; save point drives respawn =====
     // Saving is only legal at a station/outpost berth or on a planet — that is
     // what forces the player to fly a haul home instead of banking it anywhere.
