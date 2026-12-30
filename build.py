@@ -35,7 +35,7 @@ MODULES = [
 GAME_FILES = [
     "core/config.js", "content/catalog.js", "content/planet_data.js", "game/sprites.js", "core/camera.js", "core/input.js", "core/physics.js",
     "world/stars.js", "world/planets.js", "world/ores.js", "world/fields.js", "world/regions.js", "world/junk.js", "world/obstacles.js", "world/rendering.js", "world/fog.js",
-    "game/audio.js", "game/player.js", "game/economy.js", "game/item_icons.js", "game/ui.js", "game/encounters.js", "game/enemy_bases.js", "game/outposts.js", "game/reinforce_net.js",
+    "game/drone_pilot.js", "game/audio.js", "game/player.js", "game/economy.js", "game/item_icons.js", "game/ui.js", "game/encounters.js", "game/enemy_bases.js", "game/outposts.js", "game/reinforce_net.js",
     "game/regions.js", "game/sites.js", "game/scan.js", "game/lineage.js", "game/politics.js", "game/victory.js", "game/tutorial.js",
     "game/faction_campaign.js",
     "game/drones.js", "game/ships.js", "game/contracts.js", "game/quests.js", "game/radio.js", "game/fleet.js", "game/npc_traders.js", "game/trade_routes.js", "game/trade_lanes.js", "game/hail.js", "game/galaxy_map.js", "game/objectives.js",
@@ -1480,6 +1480,10 @@ def check():
     const trok = Array.isArray(trf) && trf.length === 0;
     console.log((trok ? 'GREEN  ' : 'FAIL   ') + 'GAME.tradeRoutesSelfTest' + (trok ? '' : ' ' + JSON.stringify(trf)));
     if (!trok) bad++;
+    const dpf = globalThis.GAME.dronePilotSelfTest ? globalThis.GAME.dronePilotSelfTest() : ['dronePilotSelfTest missing'];
+    const dpok = Array.isArray(dpf) && dpf.length === 0;
+    console.log((dpok ? 'GREEN  ' : 'FAIL   ') + 'GAME.dronePilotSelfTest' + (dpok ? '' : ' ' + JSON.stringify(dpf)));
+    if (!dpok) bad++;
     const tlf = globalThis.GAME.tradeLanesSelfTest ? globalThis.GAME.tradeLanesSelfTest() : ['tradeLanesSelfTest missing'];
     const tlok = Array.isArray(tlf) && tlf.length === 0;
     console.log((tlok ? 'GREEN  ' : 'FAIL   ') + 'GAME.tradeLanesSelfTest' + (tlok ? '' : ' ' + JSON.stringify(tlf)));

@@ -11,12 +11,8 @@
 // LOADOUT screen's drone pages.
 const FLEET = {
   max: 1,                   // BASE escort when hull omits escortSlots (starter tug = 1). Hull.escortSlots raises to 6.
-  offsets: [[-80, 0], [80, 0], [0, 80], [-140, 60], [140, 60], [0, 150]],
   slotNames: ["LEFT WING", "RIGHT WING", "REAR", "PORT FLANK", "STARBOARD FLANK", "TAIL"],
-  // Tank parks ahead of the bow and soaks fire (aliens prefer tank targets).
-  tankOffset: [0, -110],
-  maxSpeed: 200,            // u/s velocity clamp
-  damping: 0.85,            // velocity retention per frame @60fps (lerp toward goal)
+  maxSpeed: 200,            // u/s velocity clamp (more only to keep up with a faster ship)
   scanRange: 520, fireRange: 240, standoff: 180,
   radioRange: 1900,         // command leash (≈ missile range); drones cannot hunt past this from the player
   // DPS nerf — drones were glass-cannon wiping packs alone (0.38× prior formula).
@@ -24,7 +20,6 @@ const FLEET = {
   fireRateScale: 0.72,      // longer gap between volleys
   repairBelow: 0.30, repairResume: 0.80,   // hp fractions: enter / leave repair
   retreatHull: 0.50,        // retreat when shield 0 AND hp under this fraction
-  retreatOffset: 40,        // retreat point sits this far behind the player
   snapDist: 3000,           // warp/respawn catch-up: teleport to slot beyond this
   trail: "#00e5cc",         // teal — distinct from trade-drone cyan (#00bcd4/#57e6ff)
   tankTrail: "#ffb45e",     // warm — tank intercept drone
@@ -35,14 +30,16 @@ Object.assign(GAME, {
   initFleet(s) { (s || this.state).playerFleet = []; },
 
   // ---- roles ----------------------------------------------------------------
-  escorts(s) { return ((s || this.state).playerFleet || []).filter(d => d.role === "escort" || d.role === "tank"); },
+  // Flies with the ship, in whatever stance: the one place that lists the wing's roles.
+  onWing(d) { return d.role === "escort" || d.role === "tank"; },
+  escorts(s) { return ((s || this.state).playerFleet || []).filter(this.onWing); },
   tanks(s) { return ((s || this.state).playerFleet || []).filter(d => d.role === "tank"); },
   // escort wing cap from active hull (1–6). Starter = 1; Eclipse crown = 6.
   // Tank and escort share the same deck slots.
   escortCap() {
     const h = this.activeHull ? this.activeHull() : null;
     const n = (h && h.escortSlots != null) ? h.escortSlots : FLEET.max;
-    return Math.max(0, Math.min(FLEET.offsets.length, n | 0));
+    return Math.max(0, Math.min(FLEET.slotNames.length, n | 0));
   },
   // How far from the PLAYER a companion may acquire or chase a hostile.
   radioControlRange() {
@@ -82,21 +79,17 @@ Object.assign(GAME, {
     if (esc.length > cap) toast(`escort wing trimmed to ${cap} — hull deck space`, "#ffd27a");
     this.reindexFormation(s);
   },
-  // re-pack formation slots 0..n over ESCORTS ONLY (hangar/trade drones keep
-  // formationIdx:null — indexing the whole owned list would hand them offsets)
+  // re-pack formation slots 0..n over the wing, tanks last, so that escorts fill the
+  // wing places without a gap (hangar/trade drones keep formationIdx:null)
   reindexFormation(s) {
     s = s || this.state;
-    let k = 0;
-    for (const d of s.playerFleet) {
-      if (d.role !== "escort" && d.role !== "tank") { d.formationIdx = null; continue; }
+    const tanks = this.tanks(s), crew = this.escorts(s).filter(d => d.role !== "tank"), cap = this.escortCap();
+    for (const d of s.playerFleet) d.formationIdx = null;
+    crew.concat(tanks).forEach((d, k) => {
       d.formationIdx = k;
-      if (d.role === "tank") {
-        d.offsetX = FLEET.tankOffset[0]; d.offsetY = FLEET.tankOffset[1];
-      } else {
-        d.offsetX = FLEET.offsets[k][0]; d.offsetY = FLEET.offsets[k][1];
-      }
-      k++;
-    }
+      const off = d.role === "tank" ? DronePilot.pointSlot(tanks.length, k - crew.length, cap) : DronePilot.slot(crew.length, k, cap);
+      d.offsetX = off[0]; d.offsetY = off[1];
+    });
   },
   // hangar ↔ escort/tank transitions (docked only; trade role is entered via
   // sendOnTradeRun and left via claimTradePayout after arrival)
@@ -108,18 +101,15 @@ Object.assign(GAME, {
     if (d.role === "claim") { toast("claim the trade payout first"); sfx("warn"); return { ok: false, reason: "awaiting claim" }; }
     if (d.role === role) return { ok: false, reason: "already " + role };
     if (role === "escort" || role === "tank") {
-      if (this.escorts(s).length >= this.escortCap() && d.role !== "escort" && d.role !== "tank") {
-        toast(`escort wing full (${this.escortCap()})`); sfx("warn"); return { ok: false, reason: "escort full" };
-      }
       // Switching escort↔tank while already deployed just flips the stance.
-      const wasWing = d.role === "escort" || d.role === "tank";
+      const wasWing = this.onWing(d);
       if (!wasWing && this.escorts(s).length >= this.escortCap()) {
         toast(`escort wing full (${this.escortCap()})`); sfx("warn"); return { ok: false, reason: "escort full" };
       }
       d.role = role; d.state = "follow"; d.targetAlienId = null; d.wcd = 0; d.vx = 0; d.vy = 0;
       this.reindexFormation(s);
       const slot = this.fleetSlotPos(d, s);
-      d.x = slot.x; d.y = slot.y;
+      DronePilot.place(d, slot.x, slot.y, s.heading);
       if (role === "tank")
         toast("tank drone on point — will draw fire", FLEET.tankTrail);
       else
@@ -136,12 +126,9 @@ Object.assign(GAME, {
   // world position of a drone's formation slot (player frame, heading-rotated)
   fleetSlotPos(d, s) {
     s = s || this.state;
-    const off = d.role === "tank"
-      ? FLEET.tankOffset
-      : (FLEET.offsets[d.formationIdx] || FLEET.offsets[0]);
-    const a = s.heading + Math.PI / 2;
-    return { x: s.x + off[0] * Math.cos(a) - off[1] * Math.sin(a),
-             y: s.y + off[0] * Math.sin(a) + off[1] * Math.cos(a) };
+    const a = s.heading + Math.PI / 2, ox = d.offsetX || 0, oy = d.offsetY || 0;
+    return { x: s.x + ox * Math.cos(a) - oy * Math.sin(a),
+             y: s.y + ox * Math.sin(a) + oy * Math.cos(a) };
   },
 
   // Flat shield→hull soak for alien fire / lasers.
@@ -176,7 +163,7 @@ Object.assign(GAME, {
         else { d.hp = d.maxHp; d.shield = d.maxShield || 0; }
         if (d.maxFuel > 0) d.fuel = d.maxFuel;
         d.targetAlienId = null;
-        if (d.role === "escort" || d.role === "tank" || d.role === "hangar") {
+        if (this.onWing(d) || d.role === "hangar") {
           d.state = "follow";
           d.vx = 0; d.vy = 0;
         }
@@ -191,7 +178,8 @@ Object.assign(GAME, {
     if (!s || !d) return;
     const i = (s.playerFleet || []).indexOf(d);
     if (i < 0) return;
-    if (typeof burst === "function") burst(d.x, d.y, "#ff8a3c", 14);
+    const seen = DronePilot.view(d);
+    if (typeof burst === "function") burst(seen.x, seen.y, "#ff8a3c", 14);
     if (typeof toast === "function") toast("✖ drone destroyed", "#ff6b6b", 2);
     if (typeof sfx === "function") sfx("warn");
     const fromId = d.fromId, toId = d.toId;
@@ -244,9 +232,12 @@ Object.assign(GAME, {
   updateFleet(dt, sArg) {
     const s = sArg || this.state;
     if (!s || !s.playerFleet || !s.playerFleet.length) return;
+    DronePilot.wing(s, dt, this.escorts(s).length);
+    const lockId = ForgeCombat.getLock().targetId, aimedAt = lockId != null && this.findCombatTarget ? this.findCombatTarget(lockId) : null;
     for (let fi = s.playerFleet.length - 1; fi >= 0; fi--) {
       const d = s.playerFleet[fi];
-      if (d.role === "hangar" || d.role === "claim") continue;   // bay / awaiting claim: no AI
+      if (d.role === "hangar") continue;   // in the bay: no AI
+      if (d.role === "claim") { this._moorClaim(d, dt); continue; }
       if ((d.hp || 0) <= 0) { this.destroyFleetDrone(d); continue; }
 
       // one-way trade run: wall-clock progress along fromX→toX (with a small
@@ -262,13 +253,16 @@ Object.assign(GAME, {
           pos.x += Math.cos(a) * d.laneOffset; pos.y += Math.sin(a) * d.laneOffset;
         }
         d.x = pos.x; d.y = pos.y;
+        const from = { x: d.fromX, y: d.fromY }, to = { x: d.toX, y: d.toY }, off = d.laneOffset || 0;
+        DronePilot.lane(this, d, dt, { key: d.departMs, p: d.progress, dur: span / 1000, O: from, T: to, off,
+          start: DronePilot.stationPad(from, to, off), end: DronePilot.stationPad(to, from, -off), busy: d.combat });
         if (this._tickTradeLaneProgress) this._tickTradeLaneProgress(d, dt);
         if (d.progress >= 1) {
           if (this._finishTradeArrival) this._finishTradeArrival(d, fi);
           else {
             const survived = rnd() < (d.surviveP != null ? d.surviveP : 1);
             if (!survived) {
-              burst(d.x, d.y, "#ff5060", 16); sfx("warn");
+              burst(DronePilot.view(d).x, DronePilot.view(d).y, "#ff5060", 16); sfx("warn");
               toast(`✖ ${DRONES.tiers[d.tier].name} lost to pirates en route to ${this._stName(d.toId)}`, "#ff5060");
               s.playerFleet.splice(fi, 1);
               this.reindexFormation(s);
@@ -384,6 +378,7 @@ Object.assign(GAME, {
               } else if (tgt.hp && tgt.hp.hull <= 0) this.onAlienKilled(tgt);
             }
             d.wcd = (1 / ((ws[0].fireRate || 1) * rateMul));
+            DronePilot.shot(d, ws[0]);
             burst(tgt.x, tgt.y, d.role === "tank" ? FLEET.tankTrail : FLEET.trail, 2);
           }
         }
@@ -396,7 +391,7 @@ Object.assign(GAME, {
         }
       }
       // Remote shield: tank/escort drones charge the player's shield in range.
-      if ((d.role === "escort" || d.role === "tank") && (d.hp || 0) > 0) {
+      if (this.onWing(d) && (d.hp || 0) > 0) {
         for (const m of (d.loadout || [])) {
           if (m.type !== "remote") continue;
           const range = m.range || 420;
@@ -409,77 +404,47 @@ Object.assign(GAME, {
 
       if (this.dist(d.x, d.y, s.x, s.y) > FLEET.snapDist) {
         const slot = this.fleetSlotPos(d, s);
-        d.x = slot.x; d.y = slot.y; d.vx = d.vy = 0;
+        DronePilot.place(d, slot.x, slot.y, s.heading);
         continue;
       }
-      let goal;
-      const radioRMove = this.radioControlRange();
-      const leashed = this.dist(d.x, d.y, s.x, s.y) > radioRMove;
+      const leashed = this.dist(d.x, d.y, s.x, s.y) > radioR;
       if (leashed && d.state === "attack") { d.state = "follow"; d.targetAlienId = null; }
-      if (d.role === "tank") {
-        // Sit between the player and the nearest hostile so fire hits the tank first.
-        let foe = d.targetAlienId != null ? s.aliens.find(a => a.id === d.targetAlienId && a.state !== "DEAD") : null;
-        if (foe && this.dist(s.x, s.y, foe.x, foe.y) > radioRMove) foe = null;
-        if (!foe) {
-          const allow = this._fleetCommandIds();
-          let bd = radioRMove;
-          for (const a of s.aliens) {
-            if (a.state === "DEAD") continue;
-            if (!allow.has(a.id)) continue;
-            const dd = this.dist(s.x, s.y, a.x, a.y);
-            if (dd < bd) { bd = dd; foe = a; }
-          }
-        }
-        if (foe) {
-          const dx = foe.x - s.x, dy = foe.y - s.y, dist = Math.hypot(dx, dy) || 1;
-          const hold = Math.min(140, dist * 0.35);
-          goal = { x: s.x + (dx / dist) * hold, y: s.y + (dy / dist) * hold };
-        } else goal = this.fleetSlotPos(d, s);
-      } else if (d.state === "attack" && !leashed) {
-        let tgt = null;
-        if (d.targetAlienId === "battle_p2" && s.battle && s.battle.p2 && !s.battle.p2.dead)
-          tgt = s.battle.p2;
-        else if (d.targetAlienId != null)
-          tgt = (this.findCombatTarget && this.findCombatTarget(d.targetAlienId))
-            || s.aliens.find(a => a.id === d.targetAlienId);
-        if (tgt && this.dist(s.x, s.y, tgt.x, tgt.y) > radioRMove) tgt = null;
-        goal = tgt && this.dist(d.x, d.y, tgt.x, tgt.y) > FLEET.standoff
-          ? { x: tgt.x, y: tgt.y } : { x: d.x, y: d.y };
-      } else if (d.state === "retreat") {
-        goal = { x: s.x - Math.cos(s.heading) * FLEET.retreatOffset,
-                 y: s.y - Math.sin(s.heading) * FLEET.retreatOffset };
-      } else goal = this.fleetSlotPos(d, s);
-      if (goal) {
-        const gDist = this.dist(s.x, s.y, goal.x, goal.y);
-        if (gDist > radioRMove) {
-          const gx = goal.x - s.x, gy = goal.y - s.y, gL = Math.hypot(gx, gy) || 1;
-          const capR = radioRMove * 0.92;
-          goal = { x: s.x + gx / gL * capR, y: s.y + gy / gL * capR };
-        }
+      if (d.role === "tank") DronePilot.tank(this, d, dt, this._tankThreat(d, radioR));
+      else {
+        const tgt = d.state === "attack" ? this._wingTarget(d.targetAlienId) : null;
+        if (tgt && inRadio(tgt.x, tgt.y)) DronePilot.attack(this, d, dt, tgt);
+        else if (d.state === "retreat") DronePilot.retreat(this, d, dt, aimedAt);
+        else DronePilot.escort(this, d, dt, aimedAt);
       }
-
-      // Formation follow is a velocity controller: FEED-FORWARD the ship's own
-      // velocity (the slot is rigidly attached to the ship, so it moves at the
-      // ship's speed) plus a proportional pull toward the slot to close residual
-      // gap. Without the feed-forward the old `targetV = gap` law needed a gap
-      // equal to the ship's speed to keep pace — so escorts trailed ~700u behind
-      // a fast tug, then snapped back ("sit there → respawn"). Attack/retreat
-      // chase an independent point, so they skip the feed-forward.
-      const follow = !(d.state === "attack" || d.state === "retreat" || d.role === "tank");
-      const shipSpd = Math.hypot(s.vx, s.vy);
-      const cap = Math.max(FLEET.maxSpeed, shipSpd * 1.25 + 200);   // headroom above ship speed to close
-      const kP = 3.5;
-      let dvx = (follow ? s.vx : 0) + (goal.x - d.x) * kP;
-      let dvy = (follow ? s.vy : 0) + (goal.y - d.y) * kP;
-      const dm = Math.hypot(dvx, dvy);
-      if (dm > cap) { dvx = dvx / dm * cap; dvy = dvy / dm * cap; }
-      const keep = Math.pow(FLEET.damping, dt * 60);
-      d.vx = d.vx * keep + dvx * (1 - keep);
-      d.vy = d.vy * keep + dvy * (1 - keep);
-      const sp = Math.hypot(d.vx, d.vy);
-      if (sp > cap) { d.vx = d.vx / sp * cap; d.vy = d.vy / sp * cap; }
-      d.x += d.vx * dt; d.y += d.vy * dt;
     }
+  },
+  _wingTarget(id) {
+    const s = this.state, p2 = s.battle && s.battle.p2;
+    if (id == null) return null;
+    if (id === "battle_p2") return p2 && !p2.dead ? p2 : null;
+    return (this.findCombatTarget && this.findCombatTarget(id)) || s.aliens.find(a => a.id === id && a.state !== "DEAD") || null;
+  },
+  // Whom a tank shields the ship from: its own target, else the nearest hostile the player has painted.
+  _tankThreat(d, radioR) {
+    const s = this.state, own = this._wingTarget(d.targetAlienId);
+    if (own && this.dist(s.x, s.y, own.x, own.y) <= radioR) return own;
+    const allow = this._fleetCommandIds();
+    let foe = null, bd = radioR;
+    for (const a of s.aliens) {
+      if (a.state === "DEAD" || !allow.has(a.id)) continue;
+      const dd = this.dist(s.x, s.y, a.x, a.y);
+      if (dd < bd) { bd = dd; foe = a; }
+    }
+    return foe;
+  },
+  // Arrived, payout not claimed yet: the drone waits on its pad at the station it flew to.
+  _moorClaim(d, dt) {
+    const st = ForgeWorld.getStations(), at = st.find(x => x.id === (d.stationId != null ? d.stationId : d.toId)), from = st.find(x => x.id === d.fromId) || st.find(x => x !== at);
+    if (!at || !from) return;
+    const mates = this.state.playerFleet.filter(q => q.role === "claim" && q.stationId === d.stationId && q.fromId === d.fromId);
+    const pad = DronePilot.stationPad(at.pos, from.pos, -(mates.indexOf(d) - (mates.length - 1) / 2) * DRONES.laneSpacing);
+    d.x = pad.x; d.y = pad.y;
+    DronePilot.follow(this, d, dt, () => ({ x: pad.x, y: pad.y, vx: 0, vy: 0, face: pad.face }), true);
   },
 
   // ---- world drawing (flat plane via SF, like aliens/miners) ----
@@ -489,14 +454,15 @@ Object.assign(GAME, {
     const z = s.cam.zoom, viewR = Math.max(CONFIG.W, CONFIG.H) * 0.6 / z + 250;
     for (const d of s.playerFleet) {
       if (d.role === "hangar") continue;   // bay drones have no world presence
-      if (this.dist(d.x, d.y, s.cam.x, s.cam.y) > viewR) continue;
-      const p = this.SF(d.x, d.y), sz = 9 * z;
+      const v = DronePilot.view(d);
+      if (!(this.dist(v.x, v.y, s.cam.x, s.cam.y) <= viewR)) continue;
+      const p = DronePilot.screen(this, d), sz = 9 * z, away = Math.hypot(v.goalX - v.x, v.goalY - v.y);
       const col = d.role === "tank"
         ? FLEET.tankTrail
         : ((DRONES.tierCol && DRONES.tierCol[d.tier]) || FLEET.trail);
-      // thin leash to the formation slot (escorts only — traders fly routes)
-      if (d.role !== "trade") {
-        const slot = this.fleetSlotPos(d, s), sl = this.SF(slot.x, slot.y);
+      // thin leash to the place it is on its way to (the wing only — traders fly routes)
+      if (this.onWing(d) && d.state !== "attack" && away > 24) {
+        const sl = { x: p.x + (v.goalX - v.x) * z, y: p.y + (v.goalY - v.y) * z };
         g.strokeStyle = hexA(col, 0.20); g.lineWidth = Math.max(0.8, 1 * z);
         g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(sl.x, sl.y); g.stroke();
       }
@@ -511,8 +477,7 @@ Object.assign(GAME, {
           g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(tp.x, tp.y); g.stroke(); }
       }
       // teal drive trail opposite the motion vector
-      const sp = Math.hypot(d.vx, d.vy);
-      const ang = sp > 8 ? Math.atan2(d.vy, d.vx) : s.heading;
+      const sp = Math.hypot(v.vx, v.vy), ang = v.heading;
       const tl = (10 + sp * 0.12) * z;
       const bx = p.x - Math.cos(ang) * sz, by = p.y - Math.sin(ang) * sz;
       const grd = g.createLinearGradient(bx, by, bx - Math.cos(ang) * tl, by - Math.sin(ang) * tl);
@@ -535,7 +500,7 @@ Object.assign(GAME, {
       g.fillStyle = "#1c2430"; g.fillRect(p.x - barW / 2, barY, barW, 3 * z);
       g.fillStyle = "#7bd88f"; g.fillRect(p.x - barW / 2, barY, barW * clamp(d.hp / d.maxHp, 0, 1), 3 * z);
       g.fillStyle = "#e8edf4"; g.font = `bold ${Math.max(6, Math.round(7 * z))}px monospace`; g.textAlign = "center";
-      g.fillText(d.role === "trade" ? "TRADE" : "FLEET-" + (d.formationIdx + 1), p.x, barY - 3);
+      g.fillText(d.role === "trade" ? "TRADE" : d.role === "claim" ? "READY" : "FLEET-" + (d.formationIdx + 1), p.x, barY - 3);
       g.textAlign = "left";
     }
   },
@@ -551,7 +516,7 @@ Object.assign(GAME, {
     g.save(); g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.clip();
     for (const d of s.playerFleet) {
       if (d.role === "hangar") continue;
-      const dx = (d.x - s.x) * kMap, dy = (d.y - s.y) * kMap;
+      const v = DronePilot.view(d), dx = (v.x - s.x) * kMap, dy = (v.y - s.y) * kMap;
       if (dx * dx + dy * dy > R * R) continue;
       const px = cx + dx, py = cy + dy, t = 3 * k;
       g.fillStyle = d.role === "trade" ? "#ffd27a" : ((DRONES.tierCol && DRONES.tierCol[d.tier]) || FLEET.trail);   // trade runs gold-flagged, else quality-tier colour

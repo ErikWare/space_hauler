@@ -282,7 +282,8 @@ Object.assign(GAME, {
     s.playerFleet.splice(fleetIdx, 1);
     d.role = "stationed"; d.state = "stationed"; d.outpostId = o.id;
     d.formationIdx = null; d.targetAlienId = null; d.wcd = 0;
-    d.x = o.x; d.y = o.y; d.vx = 0; d.vy = 0;
+    const pad = DronePilot.pad(o, o.stationedDrones.length);
+    DronePilot.place(d, pad.x, pad.y, pad.face);
     o.stationedDrones.push(d);
     this.reindexFormation(s);
     toast(`drone stationed (${o.stationedDrones.length}/${CONFIG.outpostStationedMax})`, "#22cccc"); sfx("buy");
@@ -316,7 +317,8 @@ Object.assign(GAME, {
     o.stationedDrones.splice(berthIdx, 1);
     swap.role = "stationed"; swap.state = "stationed"; swap.outpostId = o.id;
     swap.formationIdx = null; swap.targetAlienId = null; swap.wcd = 0;
-    swap.x = o.x; swap.y = o.y; swap.vx = 0; swap.vy = 0;
+    const pad = DronePilot.pad(o, berthIdx);
+    DronePilot.place(swap, pad.x, pad.y, pad.face);
     o.stationedDrones.splice(berthIdx, 0, swap);
     berthed.role = "hangar"; berthed.state = "follow"; delete berthed.outpostId;
     berthed.targetAlienId = null; berthed.x = s.x; berthed.y = s.y; berthed.vx = 0; berthed.vy = 0;
@@ -331,22 +333,26 @@ Object.assign(GAME, {
   // battle_control.js (global 30s timer from full outposts) — berthed drones
   // stay as fortification backlog, not free-roaming hunters.
   updateOutpostDefense(o, dt) {
-    const s = this.state, drones = o.stationedDrones;
-    if (!drones || !drones.length) return;
+    const s = this.state, drones = o.stationedDrones || [], hired = o.droneGuards || [];
+    if (!drones.length && !hired.length) return;
     const R = CONFIG.outpostDefendR;
     const control = s.playMode === "battle" && typeof this.isBattleControl === "function" && this.isBattleControl();
     const p2 = s.battle && s.battle.p2;
 
     // Threat: aliens near, or P2 inside the perimeter on control maps
-    let threat = false;
+    let threat = null;
     if (control && p2 && !p2.dead && p2.hp && p2.hp.hull > 0
-        && this.dist(o.x, o.y, p2.x, p2.y) < R) threat = true;
+        && this.dist(o.x, o.y, p2.x, p2.y) < R) threat = p2;
     if (!threat) {
       for (const al of s.aliens) {
         if (al.state === "DEAD" || al.hp.hull <= 0) continue;
-        if (this.dist(o.x, o.y, al.x, al.y) < R) { threat = true; break; }
+        if (this.dist(o.x, o.y, al.x, al.y) < R) { threat = al; break; }
       }
     }
+    // Bought guards fight only on paper (_tickReclaim); in a live raid they screen the platform.
+    const onPad = d => d.state !== "defend" && d.state !== "return" && d.tradeDwellT > 0 && !o.underAttack && this.tradeNeighborsOwned(o).length > 0;
+    const crew = drones.filter(d => d.state !== "trade" && !(threat ? true : onPad(d))).concat(threat ? [] : hired);
+    hired.forEach((g, i) => threat ? DronePilot.screenLine(this, o, g, i, hired.length, threat, dt) : DronePilot.guard(this, o, g, crew, dt));
 
     for (let di = 0; di < drones.length; di++) {
       const d = drones[di];
@@ -389,6 +395,7 @@ Object.assign(GAME, {
             const dmg = ws.reduce((a, w) => a + w.dmg, 0);
             ForgeCombat.applyDamage(tgt, dmg, dmg, dmg);
             d.wcd = 1 / (ws[0].fireRate || 1);
+            DronePilot.shot(d, ws[0]);
             burst(tgt.x, tgt.y, "#22cccc", 3);
             if (tgt.kind === "battlePilot") {
               if (tgt.hp && tgt.hp.hull <= 0) {
@@ -397,33 +404,20 @@ Object.assign(GAME, {
               }
             } else if (tgt.hp.hull <= 0) this.onAlienKilled(tgt);
           }
-          this._outpostDroneMove(d, tgt.x, tgt.y, FLEET.standoff, dt);
-        } else this._outpostDroneMove(d, o.x, o.y, 40, dt);
+          DronePilot.defend(this, o, d, tgt, dt);
+        } else DronePilot.screenLine(this, o, d, di, drones.length, threat, dt);
       } else if (d.state === "return") {
-        this._outpostDroneMove(d, o.x, o.y, 0, dt);
-        if (this.dist(d.x, d.y, o.x, o.y) < 40) { d.state = "stationed"; d.vx = d.vy = 0; d.targetAlienId = null; }
+        if (DronePilot.guard(this, o, d, crew, dt) < 40) { d.state = "stationed"; d.targetAlienId = null; }
       } else {
         d.state = "stationed";
-        const a = s.t * 0.5 + di / CONFIG.outpostStationedMax * TAU;
-        d.x = o.x + Math.cos(a) * 60; d.y = o.y + Math.sin(a) * 60; d.vx = d.vy = 0;
+        if (onPad(d)) DronePilot.park(this, o, d, di, dt);
+        else DronePilot.guard(this, o, d, crew, dt);
         for (const m of d.loadout || []) {
           if (m.type === "repair") d.hp = Math.min(d.maxHp, d.hp + m.amount * dt);
           else if (m.type === "utility") d.shield = Math.min(d.maxShield, d.shield + m.amount * dt);
         }
       }
     }
-  },
-  _outpostDroneMove(d, gx, gy, standoff, dt) {
-    let dvx = gx - d.x, dvy = gy - d.y;
-    const dm = Math.hypot(dvx, dvy);
-    if (standoff && dm <= standoff) { dvx = 0; dvy = 0; }
-    else if (dm > FLEET.maxSpeed) { dvx = dvx / dm * FLEET.maxSpeed; dvy = dvy / dm * FLEET.maxSpeed; }
-    const keep = Math.pow(FLEET.damping, dt * 60);
-    d.vx = (d.vx || 0) * keep + dvx * (1 - keep);
-    d.vy = (d.vy || 0) * keep + dvy * (1 - keep);
-    const sp = Math.hypot(d.vx, d.vy);
-    if (sp > FLEET.maxSpeed) { d.vx = d.vx / sp * FLEET.maxSpeed; d.vy = d.vy / sp * FLEET.maxSpeed; }
-    d.x += d.vx * dt; d.y += d.vy * dt;
   },
   buyOutpostDrone(o) {
     const s = this.state, n = o.droneGuards.length;
@@ -432,7 +426,7 @@ Object.assign(GAME, {
     const cost = CONFIG.outpostDroneCosts[n];
     if (s.credits < cost) { toast(`need ${cost}cr for a guard drone`, "#ff6b6b"); return false; }
     s.credits -= cost;
-    o.droneGuards.push({ hp: CONFIG.outpostDroneHp, hpMax: CONFIG.outpostDroneHp, tier: n + 1 });
+    o.droneGuards.push({ hp: CONFIG.outpostDroneHp, hpMax: CONFIG.outpostDroneHp, tier: n });
     toast(`guard drone stationed (${o.droneGuards.length}/${CONFIG.outpostDroneMax})`, "#57d1c9"); sfx("buy");
     return true;
   },
@@ -581,7 +575,7 @@ Object.assign(GAME, {
             let beamTgt = { x: s.x, y: s.y, kind: "player" };
             let bestDrone = null, bd = o.turretRange;
             for (const dr of (s.playerFleet || [])) {
-              if ((dr.role !== "escort" && dr.role !== "tank") || (dr.hp || 0) <= 0) continue;
+              if (!this.onWing(dr) || (dr.hp || 0) <= 0) continue;
               const dd = this.dist(o.x, o.y, dr.x, dr.y);
               if (dd < bd) {
                 // tanks are preferred even a bit farther
@@ -650,9 +644,9 @@ Object.assign(GAME, {
       }
       // shield regen
       if (o.shield < o.shieldMax) o.shield = Math.min(o.shieldMax, o.shield + o.shieldRegen * dt / 1000);
-      // FORTIFY-stationed drones: campaign streams when near; battle CONTROL always
+      // Stationed drones and bought guards: campaign streams when near; battle CONTROL always
       // sim-live so sorties hunt the enemy pilot across the map.
-      if (o.owner === "player" && o.stationedDrones && o.stationedDrones.length) {
+      if (o.owner === "player") {
         const always = s.playMode === "battle" && typeof this.isBattleControl === "function" && this.isBattleControl();
         if (always || d < streamR + 1500) this.updateOutpostDefense(o, dt);
       }
@@ -716,10 +710,9 @@ Object.assign(GAME, {
           g.strokeStyle = `rgba(255,80,96,${0.4 + pulse * 0.5})`; g.lineWidth = Math.max(1.5, 3 * z);
           g.beginPath(); g.ellipse(pt.x, pt.y, oW * 0.72, oW * 0.72 * P, 0, 0, TAU); g.stroke(); }
         // stationed guard drones orbit the platform as little cyan craft
-        for (let i = 0; i < o.droneGuards.length; i++) {
-          const a = s.t * 0.7 + i / CONFIG.outpostDroneMax * TAU;
-          const dx = pt.x + Math.cos(a) * oW * 0.41, dy = pt.y + Math.sin(a) * oW * 0.41 * P;
-          this.drawDroneShape(g, dx, dy, a + Math.PI / 2, 5.5 * z, "#57d1c9", { thrust: false });
+        for (const d of o.droneGuards) {
+          const p = DronePilot.screen(this, d);
+          if (Number.isFinite(p.x)) this.drawDroneShape(g, p.x, p.y, DronePilot.view(d).heading, 5.5 * z, "#57d1c9", { thrust: false });
         }
         if (z > 0.10) { g.font = `bold ${Math.max(8, 10 * z) | 0}px monospace`; g.textAlign = "center";
           g.fillStyle = col;
@@ -739,16 +732,15 @@ Object.assign(GAME, {
       for (const d of o.stationedDrones) {
         // per-DRONE visibility: a mid-route freighter can be far from its home
         // outpost, so cull on the drone's own position, not the platform's
-        if (this.dist(d.x, d.y, s.cam.x, s.cam.y) > viewR) continue;
-        const p = this.SF(d.x, d.y), sz = 9 * z;
+        const v = DronePilot.view(d);
+        if (!(this.dist(v.x, v.y, s.cam.x, s.cam.y) <= viewR)) continue;
+        const p = DronePilot.screen(this, d), sz = 9 * z, ang = v.heading;
         if (d.state === "defend" && d.targetAlienId != null) {
           const t = s.aliens.find(a => a.id === d.targetAlienId);
           if (t) { const tp = this.SF(t.x, t.y);
             g.strokeStyle = "rgba(255,80,96,0.30)"; g.lineWidth = Math.max(0.8, 1 * z);
             g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(tp.x, tp.y); g.stroke(); }
         }
-        const sp = Math.hypot(d.vx || 0, d.vy || 0);
-        const ang = sp > 8 ? Math.atan2(d.vy, d.vx) : s.t * 0.5;
         const dcol = (DRONES.tierCol && DRONES.tierCol[d.tier]) || "#22cccc";   // colour by quality tier
         if (!ART.draw(g, "drone_t" + (d.tier || 0), p.x, p.y, sz * (2.8 + (d.tier || 0) * 0.4), ang))
           this.drawDroneShape(g, p.x, p.y, ang, sz, dcol);
