@@ -6520,6 +6520,7 @@ void main() {
 //
 //   if (CharRig.available()) {                    // false: no DOM, no WebGL2, context lost
 //     const c = CharRig.create(CharRig.LOOKS.hero, { height: 68 });   // world px tall
+//     // { view: radians } in the options: a true camera that high above the ground, for the turned halls (hall_view.js)
 //     c.setHeading(Math.atan2(dy, dx));           // screen angle, y down
 //     c.setSpeed(150);                            // world px/s, or pass real displacement below
 //     c.setAction('hoe');                         // hoe chop mine water pick carry talk, or null
@@ -6550,7 +6551,7 @@ const CharRig = (() => {
   // The map is a flat top-down plane but its art is painted from about 26 degrees up.
   // The body is seen from BODY_PITCH; the ground the feet work on from GROUND_PITCH.
   const BODY_PITCH = rad(27), GROUND_PITCH = rad(48), TILT = GROUND_PITCH - BODY_PITCH;
-  const DEPTH = sin(GROUND_PITCH), CT = cos(TILT), ST = sin(TILT), VIS = 0.97;   // VIS: drawn height of a 1-unit figure
+  const DEPTH = sin(GROUND_PITCH), VIS = 0.97, seen = (pitch, depth, tilt) => ({ pitch, depth, tilt, ct: cos(tilt), st: sin(tilt) }), OWN = seen(BODY_PITCH, DEPTH, TILT);   // VIS: drawn height of a 1-unit figure
 
   // ── small vector / quaternion kit (plain arrays) ────────────────────────
   const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -7212,7 +7213,7 @@ const CharRig = (() => {
 
   class Char {
     constructor(look, o) {
-      this.look = look; this.detail = o && o.detail || 0.7; this.F = frameOf(look); this.height = (o && o.height || 68) * (look.h || 1); this.unit = this.height / VIS;
+      this.look = look; this.detail = o && o.detail || 0.7; this.F = frameOf(look); this.height = (o && o.height || 68) * (look.h || 1); this.unit = this.height / VIS; this.view = o && o.view ? seen(o.view, 1, 0) : OWN;
       this.time = 0; this.heading = PI / 2; this.psi = 0; this.speed = 0; this.v = 0; this.action = null; this.acts = {}; this.onHit = null;
       this.p = 0; this.gx = this.gz = 0; this.moving = false; this.seed = (o && o.seed) || 1; this.nextBlink = 1.2; this.blink = 0; this.look2 = [0, 0, 0]; this.nextLook = 2; this.fwdY = 0;
       this.feet = [1, -1].map(s => ({ s, x: s * (this.F.hipX + 0.006), z: 0, yaw: 0, planted: true, u: 0, s0: 0, fx: 0, fz: 0, lift: 0, pitch: 0, rx: 0, rz: 0, h: 0 }));
@@ -7221,7 +7222,7 @@ const CharRig = (() => {
       this.setHeading(PI / 2, true); this.advance(0);
     }
     // Screen angle (y down). The body turns there smoothly unless now is set.
-    setHeading(a, now) { this.heading = a; const x = cos(a), z = sin(a) / DEPTH; this.goal = atan2(x, z); if (now) { this.psi = this.lastPsi = this.goal; for (const f of this.feet) { this.neutral(f); f.x = this.gx + f.nx; f.z = this.gz + f.nz; f.yaw = this.psi; } } }
+    setHeading(a, now) { this.heading = a; const x = cos(a), z = sin(a) / this.view.depth; this.goal = atan2(x, z); if (now) { this.psi = this.lastPsi = this.goal; for (const f of this.feet) { this.neutral(f); f.x = this.gx + f.nx; f.z = this.gz + f.nz; f.yaw = this.psi; } } }
     setSpeed(v) { this.speed = v; }
     setAction(n) { if (n === 'idle' || n === 'walk' || n === 'run') n = null; if (n === this.action) return; this.action = n && CLIPS[n] ? n : null; if (this.action) { const a = this.acts[n]; if (!a || a.w < 0.05) this.acts[n] = { w: a ? a.w : 0, t: 0 }; } }
     // Where a foot rests when the body stands still.
@@ -7229,7 +7230,7 @@ const CharRig = (() => {
     advance(dt, dx, dy) {
       dt = min(dt, 0.1); this.time += dt; const F = this.F, U = this.unit;
       if (dx === undefined) { dx = cos(this.heading) * this.speed * dt; dy = sin(this.heading) * this.speed * dt; }
-      const mx = dx / U, mz = dy / U / DEPTH, dist = hypot(mx, mz); this.gx += mx; this.gz += mz;
+      const mx = dx / U, mz = dy / U / this.view.depth, dist = hypot(mx, mz); this.gx += mx; this.gz += mz;
       if (dt > 0) this.v += (dist / dt - this.v) * (1 - exp(-dt * 16));
       const dpsi = wrap(this.goal - this.psi); this.psi = wrap(this.psi + dpsi * (1 - exp(-dt * 13))); const turn = dt > 0 ? wrap(this.psi - this.lastPsi) / dt : 0; this.lastPsi = this.psi; this.turn = lerp(this.turn || 0, clamp(turn, -9, 9), 1 - exp(-dt * 14));
       // actions
@@ -7311,10 +7312,10 @@ const CharRig = (() => {
       this.tool = tool; this.toolS = tool ? P[TS] : 0;
       const g3 = i => [P[i], P[i + 1], P[i + 2]], hd = qy(this.psi);
       // ground plane point -> body frame (the ground tilts toward the viewer)
-      const gnd = (x, z, h) => [x, h * CT - z * ST, h * ST + z * CT];
+      const { ct, st, tilt } = this.view, gnd = (x, z, h) => [x, h * ct - z * st, h * st + z * ct];
       const joint = (n, par, q) => { G[n] = add(G[par], qr(R[par], sub(J[n], J[par]))); R[n] = q; };
       // hips, dropped just enough for both feet to reach
-      const want = this.feet.map(f => { const q = qm([sin(TILT * 0.35), 0, 0, cos(TILT * 0.35)], qm(qy(f.yaw), qx(f.pitch))), pv = f.pitch >= 0 ? F.ball : F.heel, g = gnd(f.rx, f.rz, f.h), flat = qr(qy(f.yaw), [0, 0, pv - F.ball]), c = add(g, gnd(flat[0], flat[2], 0)); return { q, a: add(c, qr(q, [0, F.anY, -pv])) }; });
+      const want = this.feet.map(f => { const q = qm([sin(tilt * 0.35), 0, 0, cos(tilt * 0.35)], qm(qy(f.yaw), qx(f.pitch))), pv = f.pitch >= 0 ? F.ball : F.heel, g = gnd(f.rx, f.rz, f.h), flat = qr(qy(f.yaw), [0, 0, pv - F.ball]), c = add(g, gnd(flat[0], flat[2], 0)); return { q, a: add(c, qr(q, [0, F.anY, -pv])) }; });
       R.hips = qm(hd, qe(P[HR], P[HR + 1], P[HR + 2])); G.hips = add([0, F.hipY - 0.004, 0], qr(hd, g3(HIP))); const reach = (F.L1 + F.L2) * 0.992;
       let drop = 0; for (let i = 0; i < 2; i++) { const hp = add(G.hips, qr(R.hips, sub(J[i ? 'legR' : 'legL'], J.hips))), d = sub(want[i].a, hp), h = hypot(d[0], d[2]); if (h < reach) drop = max(drop, -(d[1] + sqrt(reach * reach - h * h))); else drop = max(drop, 0.05); }
       this.drop = drop > (this.drop || 0) ? drop : lerp(this.drop || 0, drop, 1 - exp(-dt * 18)); G.hips[1] -= min(this.drop, 0.08);
@@ -7365,7 +7366,7 @@ const CharRig = (() => {
       const r = qc(basis(rd, rp)); G[a] = s; G[b] = k; G[c] = e; R[a] = qm(basis(norm(sub(k, s)), p), r); R[b] = qm(basis(norm(sub(e, k)), p), r);
     }
     // Screen offset (px, y down) of a body-frame point from the foot point.
-    screen(v) { return { x: v[0] * this.unit, y: -(v[1] * cos(BODY_PITCH) - v[2] * sin(BODY_PITCH)) * this.unit }; }
+    screen(v) { return { x: v[0] * this.unit, y: -(v[1] * cos(this.view.pitch) - v[2] * sin(this.view.pitch)) * this.unit }; }
     toolTip() { return this.tool && this.toolS > 0.5 ? this.screen(add(this.tc, qr(this.tq, TIP[this.tool]))) : null; }
     // Screen offset of the ball (or heel) of a foot, for drift checks: 0 = left, 1 = right.
     footPoint(i, heel) { const m = this.m, o = B[i ? 'footR' : 'footL'] * 16, l = [0, -this.F.anY, heel ? this.F.heel : this.F.ball]; return this.screen([m[o] * l[0] + m[o + 4] * l[1] + m[o + 8] * l[2] + m[o + 12], m[o + 1] * l[0] + m[o + 5] * l[1] + m[o + 9] * l[2] + m[o + 13], m[o + 2] * l[0] + m[o + 6] * l[1] + m[o + 10] * l[2] + m[o + 14]]); }
@@ -7426,6 +7427,7 @@ const CharRig = (() => {
       gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(0.4545)), 1.0);
     }`;
 
+  const aim = (cam, pitch) => { cam.position.set(0, 6 * sin(pitch), 6 * cos(pitch)); cam.lookAt(0, 0, 0); cam.userData.pitch = pitch; };
   let gpu = null, dead = false;                                   // gpu: renderer state; dead: this device cannot
   const cache = {};
   function initGL() {
@@ -7435,7 +7437,7 @@ const CharRig = (() => {
       const canvas = document.createElement('canvas'), context = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, depth: true, stencil: false, powerPreference: 'high-performance' });
       if (!context) { dead = true; return null; }
       const r = new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true }); r.setPixelRatio(1); r.autoClear = false; r.setClearColor(0, 0);
-      const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 12); cam.position.set(0, 6 * sin(BODY_PITCH), 6 * cos(BODY_PITCH)); cam.lookAt(0, 0, 0);
+      const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 12); aim(cam, BODY_PITCH);
       const copy = document.createElement('canvas');
       gpu = { r, cam, canvas, copy, ctx: copy.getContext('2d'), ok: true, revived: 0, frame: 0, scale: 1, mat: new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uLamp: { value: new Float32Array(15) }, uGrit: { value: 0 } } }), id: new THREE.Matrix4() };
       canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); gpu.ok = false; });
@@ -7487,7 +7489,7 @@ const CharRig = (() => {
       const bones = o.mesh.skeleton.bones, U = g.mat.uniforms, L = c.light; U.uGrit.value = L ? L.grit : 0; if (L) [L.key, L.dir, L.key2, L.dir2, L.amb].forEach((v, i) => U.uLamp.value.set(v, i * 3)); g.mat.uniformsNeedUpdate = true; for (let i = 0; i < bones.length; i++) bones[i].matrixWorld.fromArray(c.m, i * 16);
       if (c.tool && !o.tools[c.tool]) { const t = o.tools[c.tool] = skinned(toolGeo(c.tool, detail), ['t'], [[0, 0, 0]]); o.scene.add(t); }
       for (const n in o.tools) { const t = o.tools[n]; t.visible = n === c.tool && c.toolS > 0.01; if (t.visible) t.skeleton.bones[0].matrixWorld.fromArray(c.toolM); }
-      const w = q.s / q.u, dn = (q.s - q.oy) / q.u; g.cam.left = -w / 2; g.cam.right = w / 2; g.cam.bottom = -dn; g.cam.top = w - dn; g.cam.updateProjectionMatrix();
+      const { pitch } = c.view || OWN; if (g.cam.userData.pitch !== pitch) aim(g.cam, pitch); const w = q.s / q.u, dn = (q.s - q.oy) / q.u; g.cam.left = -w / 2; g.cam.right = w / 2; g.cam.bottom = -dn; g.cam.top = w - dn; g.cam.updateProjectionMatrix();
       g.r.setViewport(q.x, ch - q.y - q.s, q.s, q.s); g.r.setScissor(q.x, ch - q.y - q.s, q.s, q.s); g.r.render(o.scene, g.cam); c.cell = q; c.frame = g.frame;
     }
     if (!g.ok) return false;
