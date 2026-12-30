@@ -144,11 +144,19 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
   `open` side facing the home farm left unfenced). Owned plots re-apply at build.
 - Home compass: HUD edge marker to the farmhouse once it is off screen.
 
+- **Late additions** (`buildWorld`, after the scatter): anything added to an existing map goes
+  here, draws from its own `mulberry` and never from `rnd()`, so saved trees, beds and farms keep
+  their tiles. The forge lives here; its old footprint stays reserved during the scatter.
+- **Ground colours**: `GCOL[set]` = [ground, paving, road, liquid, soil], used by both maps and
+  as the fallback while textures decode. Chunks bake this world's ground under every tile, then
+  one `outline()` stroke per family, so road edges are continuous.
+
 ## Town arc (farms → standing → mayor)
 
 - `definePlots` keeps ONE cheap starter plot beside the farm; growth after that is the
   three **homesteads** (`HOMES`: Harrow Farm 700◈, Ridge Steading 1300◈, Far Acre 2200◈),
-  placed one per third of the compass 24–41 tiles out, seeded with overgrowth, broken
+  placed one per third of the compass 24–41 tiles out (Vesper's map only fits one that way;
+  its other two come from the "late additions" pass, 55 tiles out), seeded with overgrowth, broken
   fence (`addFence(..., skip)`), a derelict `site_*_ruin_hut` and a dry well.
   States in `sv.plots[id]`: 0 deed for sale (gated: `gate` = index into `questChain`,
   i.e. after quest 1/2/3), 1 owned (clear blockers, then repair with `h.repair`
