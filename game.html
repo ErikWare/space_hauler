@@ -8388,27 +8388,27 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
 /*=== HARNESS:MODULES:END ===*/
 /*=== HARNESS:CONTENT:STATIONS ===============================================*/
 // The stations of the game, one row each, in id order. A row's id is its position and is written into saves: never renumber.
-// A new row goes at the end and needs a territory (game/regions.js), a model and a fixer. It also moves the ore fields and
+// A new row goes at the end and needs a territory (game/regions.js), a model and a fixer
+// (a row of content/residents.js with its id as station). It also moves the ore fields and
 // outposts of every running game, since the world is laid out around the stations (tests/check_saves.js shows it). Data only.
 //   faction   whose station it is: founder, lamps, store, territory (game/regions.js); not who holds the territory now
 //   place     { planet }: beside that planet of CONFIG.solarPlanets; { territory, angleDeg, dist }: alone in deep space, seen from the sun
 //   model     its own model in game/station_rig.js, for good: a new owner changes its lamps only
-//   fixer     key of the person who gives its ten jobs (game/station_merc.js)
 const STATION_TABLE = [
-  { id: 0, name: "Homeport Mira",       faction: "krag", place: { planet: "Mira" },      model: "station_krag",        fixer: "fixer_brek" },
-  { id: 1, name: "Vesper Station",      faction: "vex",  place: { planet: "Vesper" },    model: "station_vex_vesper",  fixer: "fixer_june" },
-  { id: 2, name: "Cinder Station",      faction: "vex",  place: { planet: "Cinder" },    model: "station_vex_cinder",  fixer: "fixer_sol" },
-  { id: 3, name: "Arix Station",        faction: "vex",  place: { planet: "Arix" },      model: "station_vex_arix",    fixer: "fixer_kith" },
-  { id: 4, name: "Dusk Station",        faction: "krag", place: { planet: "Dusk" },      model: "station_krag_dusk",   fixer: "fixer_yara" },
-  { id: 5, name: "Sorn Station",        faction: "krag", place: { planet: "Sorn" },      model: "station_krag_sorn",   fixer: "fixer_toll" },
-  { id: 6, name: "Halveth Station",     faction: "nox",  place: { planet: "Halveth" },   model: "station_nox_halveth", fixer: "fixer_niv" },
-  { id: 7, name: "Nox Prime Station",   faction: "nox",  place: { planet: "Nox Prime" }, model: "station_nox_prime",   fixer: "fixer_qen" },
-  { id: 8, name: "Wrecker's Anchorage", faction: "krag", place: { territory: "Ashfield",   angleDeg: 125, dist: 38000 }, model: "station_krag_wreck", fixer: "fixer_gash" },
-  { id: 9, name: "Shrine Terminus",     faction: "nox",  place: { territory: "Pale March", angleDeg: 205, dist: 60000 }, model: "station_nox_shrine", fixer: "fixer_sil" },
+  { id: 0, name: "Homeport Mira",       faction: "krag", place: { planet: "Mira" },      model: "station_krag" },
+  { id: 1, name: "Vesper Station",      faction: "vex",  place: { planet: "Vesper" },    model: "station_vex_vesper" },
+  { id: 2, name: "Cinder Station",      faction: "vex",  place: { planet: "Cinder" },    model: "station_vex_cinder" },
+  { id: 3, name: "Arix Station",        faction: "vex",  place: { planet: "Arix" },      model: "station_vex_arix" },
+  { id: 4, name: "Dusk Station",        faction: "krag", place: { planet: "Dusk" },      model: "station_krag_dusk" },
+  { id: 5, name: "Sorn Station",        faction: "krag", place: { planet: "Sorn" },      model: "station_krag_sorn" },
+  { id: 6, name: "Halveth Station",     faction: "nox",  place: { planet: "Halveth" },   model: "station_nox_halveth" },
+  { id: 7, name: "Nox Prime Station",   faction: "nox",  place: { planet: "Nox Prime" }, model: "station_nox_prime" },
+  { id: 8, name: "Wrecker's Anchorage", faction: "krag", place: { territory: "Ashfield",   angleDeg: 125, dist: 38000 }, model: "station_krag_wreck" },
+  { id: 9, name: "Shrine Terminus",     faction: "nox",  place: { territory: "Pale March", angleDeg: 205, dist: 60000 }, model: "station_nox_shrine" },
 ];
 /*=== HARNESS:CONTENT:RESIDENTS ==============================================*/
 // The people of the stations, one row each: the ten fixers, the three faction contacts, the four roaming fixers. Data only.
-//   key       how scenes (character.portrait), jobs (mercNpc) and stations (fixer) name them
+//   key       how scenes (character.portrait), and jobs (mercNpc) name them
 //   name      as it stands over what they say; the speaker of a scene line
 //   role      fixer: gives the ten jobs of the station (game/station_merc.js); contact: gives the main jobs to the pilots
 //             of the faction; roaming: brings one side job to any board (game/merc_quests.js); local: talks, in lines
@@ -8424,7 +8424,7 @@ const STATION_TABLE = [
 const RESIDENT_TABLE = [
   { key: "fixer_brek", name: "BREK", role: "fixer", station: 0, title: "Berth Boss",    color: "#c8a96e", portrait: { src: "sprites/intro/fixer_brek.png" }, look: "crew_brek",
     lines: ["Bay four. Tow it, park it, get paid. Wipe your boots.", "You break the winch, you are the winch."],
-    blurb: "Mira's berth boss — wastes nothing, least of all words." },
+    blurb: "Runs Mira's berths — wastes nothing, least of all words." },
   { key: "fixer_june", name: "JUNE", role: "fixer", station: 1, title: "Ash Broker",    color: "#e07a4a", portrait: { src: "sprites/intro/fixer_june.png" },
     blurb: "Vesper/Cinder ash-trade fixer. Counts slag like coin." },
   { key: "fixer_sol",  name: "SOL",  role: "fixer", station: 2, title: "Cinder Runner", color: "#ff8c4a", portrait: { src: "sprites/intro/fixer_sol.png" },
@@ -28259,7 +28259,7 @@ Object.assign(GAME, {
       let line = "On station — objective in range";
       if (q.kind === "merc" && q.mercStationId != null) {
         line = this._stationFixerInfo(q.mercStationId).name + " — You're on the mark. Work the site.";
-      } else if (q.kind === "merc" && q.mercNpc) {
+      } else if (q.kind === "merc") {
         line = this._sideContactInfo(q).name + " — Site is live. Make it clean.";
       } else if (q.kind === "story") {
         line = this._mainContactInfo(s).name + " — Hold the line. Do not leave the mark unfinished.";
@@ -28559,7 +28559,7 @@ Object.assign(GAME, {
     return { provider: "station", name: r.name, title: r.title, color: r.color, portraitKey: r.key, blurb: r.blurb };
   },
   _sideContactInfo(offerOrHeld) {
-    const r = RESIDENTS[offerOrHeld && offerOrHeld.mercNpc];
+    const r = RESIDENTS[this._mercNpcKey(offerOrHeld)];
     return {
       provider: "side", name: r ? r.name : "FIXER", title: "Roaming Fixer",
       color: r ? r.color : "#7ec8e3", portraitKey: r ? r.key : "harlan",
@@ -41175,7 +41175,7 @@ const VN_CAST = {
   "LIRA":   "#c9a8ff",
   // act 1 minor voices — radio traffic and dock hands; no portrait card of
   // their own, so they only ever speak over a splash or another character's shot
-  "FOREMAN": "#c98f4e",
+  "LOADER": "#c98f4e",
   "PATROL":  "#ff6a5e",
   "WING TWO": "#8fd0ff",
   "COURIER": "#9a86c4",
@@ -41513,7 +41513,7 @@ const VN_SCENES = {};
     character: { portrait: "player_hauler", expression: "weary", position: "left" },
     dialogue: [
       { speaker: null, text: "The loaders bring it up on a grav-sled and the sled sits low — lower than the manifest wants you to believe." },
-      { speaker: "FOREMAN", text: "Says four tons. Rides like nine. Sled don't read paperwork." },
+      { speaker: "LOADER", text: "Says four tons. Rides like nine. Sled don't read paperwork." },
       { speaker: null, text: "The seal is Combine-stamped, wax over a magnetic lock. Breaking it would be obvious. Breaking it would also be answering the question Voss priced." },
       { speaker: null, text: "You can feel the Combine watching both choices. That is what a ledger is — a way of watching without being present." },
     ],
@@ -47985,6 +47985,11 @@ Object.assign(GAME, {
     ];
   },
 
+  // Who gave a side job. A save keeps only the spec, so a reloaded job asks the pool.
+  _mercNpcKey(q) {
+    return q && (q.mercNpc || (MERC_QUEST_POOL.find(sp => sp.id === q.mercSpecId) || {}).npc);
+  },
+
   // Soft hook from turnInQuest when kind === "merc".
   mercQuestTurnedIn(q) {
     const s = this.state;
@@ -48406,7 +48411,7 @@ Object.assign(GAME, {
       for (const { id: sid } of STATION_TABLE)
         for (let r = 1; r <= 10; r++)
           check(ids.has("st" + sid + "_r" + r), "missing st" + sid + "_r" + r);
-      check(STATION_TABLE.every(row => STATION_FIXERS[row.id] === RESIDENTS[row.fixer]), "every station has its own fixer, the same in both tables");
+      check(STATION_TABLE.every(row => !!STATION_FIXERS[row.id]), "every station has its own fixer");
       check(RESIDENT_TABLE.filter(r => r.role === "fixer").length === STATION_TABLE.length, "one fixer per station");
       for (const r of RESIDENT_TABLE) if (r.look) check(!!CharRig.LOOKS[r.look], r.key + ": no look " + r.look);
 
@@ -59185,14 +59190,12 @@ const Ambient = (() => {
   return { WORLDS, start, forget, TILE };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Ambient;
-/*=== OVERWORLD: walkable 3/4 top-down planet surface (Mira pilot) ===========*/
-// Ground-up replacement for the iso diorama on worlds that opt in. Square tile
-// grid, seamless <set>_flat_* ground textures baked per chunk, Y-sorted clay
-// sprites (trees / rocks / buildings / folk / crops / player) on top. The
-// player walks (WASD, drag-joystick, or tap-to-walk with BFS pathing) and
-// interacts contextually: hoe the farm plot, plant, water, harvest, chop,
-// mine, talk, trade, sleep, launch. One world module owns tick/draw/tap and
-// is spliced in front of PLANET for the planets listed in OW_WORLDS.
+/*=== OVERWORLD: walkable 3/4 top-down planet surfaces ===========*/
+// Square tile grid, seamless <set>_flat_* ground textures baked per chunk, Y-sorted clay
+// sprites (trees / rocks / buildings / folk / crops / player) on top. The player walks
+// (WASD, drag-joystick, or tap-to-walk with BFS pathing) and interacts contextually: hoe
+// the farm plot, plant, water, harvest, chop, mine, talk, trade, sleep, launch. One world
+// module owns tick/draw/tap, for the worlds listed in OW_WORLDS and for station rooms.
 const OVERWORLD = (() => {
   const T = 48;                 // world px per tile at zoom 1
   const PR = 11;                // body half-width for collision + path clearance
@@ -61717,6 +61720,7 @@ const OVERWORLD = (() => {
   }
 
   function drawNPC(g, e) {
+    if (!e.fig && !e.key) return;   // a room's people have no sprite: nothing of them shows until the figure is built
     if (!drawFigure(g, e) && e.key) drawSprite(g, e, e.x, e.y, e.h + (e.walking ? Math.abs(Math.sin(e.anim * 9)) * 3 : Math.sin(w.dayT * 2 + e.x) * 0.8), Math.cos(e.heading) < -0.05);
     // bubbles: quest available (!) / ready to turn in (✓) / passing thought
     const glyph = business(w, e.def) || (e.mood > 0 ? e.def.kid ? '♪' : '…' : null);
@@ -61938,6 +61942,7 @@ const OVERWORLD = (() => {
     g.textAlign = 'center'; g.lineJoin = 'round';
     for (const e of w.E) if (e.kind === 'thing' || e.kind === 'door' || (e.kind === 'npc' && !e.keeper)) {
       if (w.room.plan.zoom && e.kind !== 'npc' && !e.counter) continue;
+      const who = e.counter ? w.npcs.find(n => n.keeper) : e.kind === 'npc' && e; if (who && !who.fig) continue;   // no name before the figure it names
       const on = e === w.near; if (w.room.plan.zoom && (w.dlg ? w.dlg.npc !== e : !on && Math.hypot(e.x - w.player.x, e.y - w.player.y) > T * 2.4)) continue; const y = e.kind === 'npc' ? e.y + 13 : e.exit ? e.y - 18 : frontOf(e) + 1; g.font = 'bold 12px sans-serif';
       if (e.kind !== 'npc') { const wd = g.measureText(e.name).width + 16; g.fillStyle = on ? 'rgba(255,217,138,0.95)' : 'rgba(16,20,28,0.82)'; g.beginPath(); g.roundRect(e.x - wd / 2, y - 13, wd, 18, 6); g.fill(); g.fillStyle = on ? '#1a1f28' : '#ffd98a'; g.fillText(e.name, e.x, y); }
       else { g.lineWidth = 3; g.strokeStyle = 'rgba(10,12,18,0.85)'; g.strokeText(e.name, e.x, y); g.fillStyle = on ? '#ffd98a' : '#fff'; g.fillText(e.name, e.x, y); }
@@ -62406,7 +62411,7 @@ const OVERWORLD = (() => {
     return false;
   }
 
-  // ── pointer: press comes via PLANET.tap (logical coords); drag/up are ours ─
+  // ── pointer: press comes via tap() (logical coords); drag/up are ours ─
   // HUD, dialogs and maps react on the press. A press on the world only records where
   // it landed; it acts when lifted (tap) or once the finger has rested HOLD seconds
   // (so a pointerup iOS never delivers still acts), and never once it became a drag.
@@ -62784,7 +62789,7 @@ const OVERWORLD = (() => {
     fadeTo,
     map: () => { w.bigMap = true; },
     hush: () => { const open = !!(w && w.dlg); if (open) w.dlg = null; return open; },
-    // tap = the press (PLANET.tap's name for it); the window listeners feed drag/release.
+    // tap = the press; the window listeners feed drag/release.
     tap(sx, sy, s) { press(sx, sy, s); return true; }, drag, release,
     launch(s) { if (w) liftOff(w); },
     _world: () => w, _cam: () => cam, _tapAt: tapAt, _findPath: findPath, _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
@@ -63252,21 +63257,6 @@ if (typeof AUDIO !== 'undefined' && AUDIO.SOUNDS) Object.assign(AUDIO.SOUNDS, {
   ow_rumble(a, t0)     { a._noise(t0, { dur: 2.2, vol: 0.03, fr0: 90, fr1: 60 }); a._tone(t0, { type: 'sine', f0: 48, f1: 40, dur: 2.0, vol: 0.03 }); },
   ow_hum(a, t0)        { a._tone(t0, { type: 'sine', f0: 210, f1: 230, dur: 1.6, vol: 0.02 }); a._tone(t0 + 0.4, { type: 'sine', f0: 315, f1: 300, dur: 1.4, vol: 0.012 }); },
 });
-
-// Splice in front of PLANET for the worlds this engine owns. The iso engine
-// keeps every other planet; its own headless selfTest (which lands on mira)
-// is left untouched by routing only when not HEADLESS.
-if (typeof PLANET !== 'undefined') {
-  (function spliceOverworld() {
-    const o = { land: PLANET.land, tick: PLANET.tick, draw: PLANET.draw, tap: PLANET.tap, launch: PLANET.launch };
-    const on = (s) => OVERWORLD.active(s) && !(typeof HEADLESS !== 'undefined' && HEADLESS);
-    PLANET.land = function (s, name) { if (OVERWORLD.handles(name) && !(typeof HEADLESS !== 'undefined' && HEADLESS)) return OVERWORLD.land(s, name); return o.land.call(this, s, name); };
-    PLANET.tick = function (dt, s) { if (on(s)) return OVERWORLD.tick(dt, s); return o.tick.call(this, dt, s); };
-    PLANET.draw = function (g, s) { if (on(s)) return OVERWORLD.draw(g, s); return o.draw.call(this, g, s); };
-    PLANET.tap = function (sx, sy, s) { if (on(s)) return OVERWORLD.tap(sx, sy, s); return o.tap.call(this, sx, sy, s); };
-    PLANET.launch = function (s) { if (on(s)) return OVERWORLD.launch(s); return o.launch.call(this, s); };
-  })();
-}
 
 if (typeof globalThis !== "undefined") globalThis.OVERWORLD = OVERWORLD;   // headless runner (build.py --check) reads it off globalThis
 // station_walk.js — a station you walk through: several halls with doors between them, played as visits of OVERWORLD.

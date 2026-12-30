@@ -1,11 +1,9 @@
-/*=== OVERWORLD: walkable 3/4 top-down planet surface (Mira pilot) ===========*/
-// Ground-up replacement for the iso diorama on worlds that opt in. Square tile
-// grid, seamless <set>_flat_* ground textures baked per chunk, Y-sorted clay
-// sprites (trees / rocks / buildings / folk / crops / player) on top. The
-// player walks (WASD, drag-joystick, or tap-to-walk with BFS pathing) and
-// interacts contextually: hoe the farm plot, plant, water, harvest, chop,
-// mine, talk, trade, sleep, launch. One world module owns tick/draw/tap and
-// is spliced in front of PLANET for the planets listed in OW_WORLDS.
+/*=== OVERWORLD: walkable 3/4 top-down planet surfaces ===========*/
+// Square tile grid, seamless <set>_flat_* ground textures baked per chunk, Y-sorted clay
+// sprites (trees / rocks / buildings / folk / crops / player) on top. The player walks
+// (WASD, drag-joystick, or tap-to-walk with BFS pathing) and interacts contextually: hoe
+// the farm plot, plant, water, harvest, chop, mine, talk, trade, sleep, launch. One world
+// module owns tick/draw/tap, for the worlds listed in OW_WORLDS and for station rooms.
 const OVERWORLD = (() => {
   const T = 48;                 // world px per tile at zoom 1
   const PR = 11;                // body half-width for collision + path clearance
@@ -2530,6 +2528,7 @@ const OVERWORLD = (() => {
   }
 
   function drawNPC(g, e) {
+    if (!e.fig && !e.key) return;   // a room's people have no sprite: nothing of them shows until the figure is built
     if (!drawFigure(g, e) && e.key) drawSprite(g, e, e.x, e.y, e.h + (e.walking ? Math.abs(Math.sin(e.anim * 9)) * 3 : Math.sin(w.dayT * 2 + e.x) * 0.8), Math.cos(e.heading) < -0.05);
     // bubbles: quest available (!) / ready to turn in (✓) / passing thought
     const glyph = business(w, e.def) || (e.mood > 0 ? e.def.kid ? '♪' : '…' : null);
@@ -2751,6 +2750,7 @@ const OVERWORLD = (() => {
     g.textAlign = 'center'; g.lineJoin = 'round';
     for (const e of w.E) if (e.kind === 'thing' || e.kind === 'door' || (e.kind === 'npc' && !e.keeper)) {
       if (w.room.plan.zoom && e.kind !== 'npc' && !e.counter) continue;
+      const who = e.counter ? w.npcs.find(n => n.keeper) : e.kind === 'npc' && e; if (who && !who.fig) continue;   // no name before the figure it names
       const on = e === w.near; if (w.room.plan.zoom && (w.dlg ? w.dlg.npc !== e : !on && Math.hypot(e.x - w.player.x, e.y - w.player.y) > T * 2.4)) continue; const y = e.kind === 'npc' ? e.y + 13 : e.exit ? e.y - 18 : frontOf(e) + 1; g.font = 'bold 12px sans-serif';
       if (e.kind !== 'npc') { const wd = g.measureText(e.name).width + 16; g.fillStyle = on ? 'rgba(255,217,138,0.95)' : 'rgba(16,20,28,0.82)'; g.beginPath(); g.roundRect(e.x - wd / 2, y - 13, wd, 18, 6); g.fill(); g.fillStyle = on ? '#1a1f28' : '#ffd98a'; g.fillText(e.name, e.x, y); }
       else { g.lineWidth = 3; g.strokeStyle = 'rgba(10,12,18,0.85)'; g.strokeText(e.name, e.x, y); g.fillStyle = on ? '#ffd98a' : '#fff'; g.fillText(e.name, e.x, y); }
@@ -3219,7 +3219,7 @@ const OVERWORLD = (() => {
     return false;
   }
 
-  // ── pointer: press comes via PLANET.tap (logical coords); drag/up are ours ─
+  // ── pointer: press comes via tap() (logical coords); drag/up are ours ─
   // HUD, dialogs and maps react on the press. A press on the world only records where
   // it landed; it acts when lifted (tap) or once the finger has rested HOLD seconds
   // (so a pointerup iOS never delivers still acts), and never once it became a drag.
@@ -3597,7 +3597,7 @@ const OVERWORLD = (() => {
     fadeTo,
     map: () => { w.bigMap = true; },
     hush: () => { const open = !!(w && w.dlg); if (open) w.dlg = null; return open; },
-    // tap = the press (PLANET.tap's name for it); the window listeners feed drag/release.
+    // tap = the press; the window listeners feed drag/release.
     tap(sx, sy, s) { press(sx, sy, s); return true; }, drag, release,
     launch(s) { if (w) liftOff(w); },
     _world: () => w, _cam: () => cam, _tapAt: tapAt, _findPath: findPath, _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
@@ -4065,20 +4065,5 @@ if (typeof AUDIO !== 'undefined' && AUDIO.SOUNDS) Object.assign(AUDIO.SOUNDS, {
   ow_rumble(a, t0)     { a._noise(t0, { dur: 2.2, vol: 0.03, fr0: 90, fr1: 60 }); a._tone(t0, { type: 'sine', f0: 48, f1: 40, dur: 2.0, vol: 0.03 }); },
   ow_hum(a, t0)        { a._tone(t0, { type: 'sine', f0: 210, f1: 230, dur: 1.6, vol: 0.02 }); a._tone(t0 + 0.4, { type: 'sine', f0: 315, f1: 300, dur: 1.4, vol: 0.012 }); },
 });
-
-// Splice in front of PLANET for the worlds this engine owns. The iso engine
-// keeps every other planet; its own headless selfTest (which lands on mira)
-// is left untouched by routing only when not HEADLESS.
-if (typeof PLANET !== 'undefined') {
-  (function spliceOverworld() {
-    const o = { land: PLANET.land, tick: PLANET.tick, draw: PLANET.draw, tap: PLANET.tap, launch: PLANET.launch };
-    const on = (s) => OVERWORLD.active(s) && !(typeof HEADLESS !== 'undefined' && HEADLESS);
-    PLANET.land = function (s, name) { if (OVERWORLD.handles(name) && !(typeof HEADLESS !== 'undefined' && HEADLESS)) return OVERWORLD.land(s, name); return o.land.call(this, s, name); };
-    PLANET.tick = function (dt, s) { if (on(s)) return OVERWORLD.tick(dt, s); return o.tick.call(this, dt, s); };
-    PLANET.draw = function (g, s) { if (on(s)) return OVERWORLD.draw(g, s); return o.draw.call(this, g, s); };
-    PLANET.tap = function (sx, sy, s) { if (on(s)) return OVERWORLD.tap(sx, sy, s); return o.tap.call(this, sx, sy, s); };
-    PLANET.launch = function (s) { if (on(s)) return OVERWORLD.launch(s); return o.launch.call(this, s); };
-  })();
-}
 
 if (typeof globalThis !== "undefined") globalThis.OVERWORLD = OVERWORLD;   // headless runner (build.py --check) reads it off globalThis

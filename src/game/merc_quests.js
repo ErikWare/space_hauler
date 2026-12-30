@@ -453,6 +453,11 @@ Object.assign(GAME, {
     ];
   },
 
+  // Who gave a side job. A save keeps only the spec, so a reloaded job asks the pool.
+  _mercNpcKey(q) {
+    return q && (q.mercNpc || (MERC_QUEST_POOL.find(sp => sp.id === q.mercSpecId) || {}).npc);
+  },
+
   // Soft hook from turnInQuest when kind === "merc".
   mercQuestTurnedIn(q) {
     const s = this.state;
