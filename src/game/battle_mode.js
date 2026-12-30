@@ -321,7 +321,6 @@ Object.assign(GAME, {
     s.outposts = [];
     s.sites = [];
     s.obstacles = [];
-    s.empShots = []; s.empTorpedoes = [];
     s.loot = [];
     s.tows = [];
     s.rocks = []; s.rockFree = [];

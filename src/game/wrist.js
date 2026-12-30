@@ -125,7 +125,7 @@ const WRIST = (() => {
     const s = GAME.state;
     if (t !== 'map') { tab = t; paint(); if (!HEADLESS) dom().body.scrollTop = 0; return; }
     close();
-    if (s.onPlanet) OVERWORLD.map(); else if (s.docked) GAME.setDockTab(STATION_ROOM.PLACES.starmap.tab); else GAME.openGalaxyMap();
+    if (s.onPlanet) OVERWORLD.map(); else if (s.docked) GAME.setDockTab('warp'); else GAME.openGalaxyMap();
   }
 
   return {

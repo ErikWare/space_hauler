@@ -60,6 +60,7 @@ Object.assign(GAME, {
         })),
       })),
       sites: (s.sites || []).map(t => {
+        this._syncSiteGuardRecs(t);
         const chest = (s.junk || []).find(j => j && j.active && j.siteChest && j.siteId === t.id);
         return { id: t.id, discovered: !!t.discovered,
           lootScanned: !!t.lootScanned, chestClaimed: !!t.chestClaimed,
@@ -70,8 +71,7 @@ Object.assign(GAME, {
           guardDmgMult: t.guardDmgMult != null ? +t.guardDmgMult : null,
           baseGuardN: t.baseGuardN | 0,
           guardRecs: t.guardRecs.map(r => ({ frac: r.frac, alive: !!r.alive })),
-          emp: t.emplacement ? { destroyed: !!t.emplacement.destroyed,
-            armor: t.emplacement.hp.armor, hull: t.emplacement.hp.hull } : null };
+          emp: t.fight ? { destroyed: !this.siteStands(t), ...t.fight.saved() } : null };
       }),
       regionControllers: controllers,
       politicsEvents: (s.politicsEvents || []).slice(0, POLITICS.maxEvents),
@@ -288,17 +288,12 @@ Object.assign(GAME, {
       if (rec.baseGuardN) t.baseGuardN = rec.baseGuardN | 0;
       if (t.lootScanned && !t.chestClaimed && this._spawnSiteChest)
         this._spawnSiteChest(t, rec.chest);
-      if (Array.isArray(rec.guardRecs)) t.guardRecs.forEach((r, i) => {
-        const rr = rec.guardRecs[i];
-        if (rr) { r.frac = clamp(+rr.frac || 0, 0, 1); r.alive = !!rr.alive; }
+      if (Array.isArray(rec.guardRecs)) rec.guardRecs.forEach((rr, i) => {   // a later wave has more guards than the site began with
+        if (rr && (t.guardRecs[i] || t.clearWave > 0)) t.guardRecs[i] = { frac: clamp(+rr.frac || 0, 0, 1), alive: !!rr.alive };
       });
-      // base emplacement: world re-seeds it fresh; only its wear + fate persist
-      if (rec.emp && t.emplacement) {
-        const e = t.emplacement;
-        e.destroyed = !!rec.emp.destroyed || !(+rec.emp.hull > 0);   // older builds could leave it standing at 0 hull
-        e.hp.armor = clamp(+rec.emp.armor || 0, 0, e.hp.armorMax);
-        e.hp.hull = e.destroyed ? 0 : clamp(+rec.emp.hull || 0, 0, e.hp.hullMax);
-      }
+      // The turrets: broken parts and damage by part. Before 1.1 a site had one turret with armor and hull: that site is
+      // cleared when the turret was down (0 hull too) or its cache is found, and whole otherwise.
+      if (rec.emp && t.fight) t.fight = this._makeFight(t, { saved: rec.emp, cleared: !!rec.emp.destroyed || t.lootScanned || t.chestClaimed || !rec.emp.broken && !(+rec.emp.hull > 0) });
     }
     // drone id counter must clear everything restored (fleet, outpost berths, guards, queues)
     let maxDrone = 0;

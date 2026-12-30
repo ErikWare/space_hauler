@@ -211,6 +211,10 @@ Object.assign(GAME, {
         threat: 80,
       };
     }
+    if (ent.kind === "sitePart") {
+      const q = ent.part;
+      return { id: ent.id, kind: "part", name: ent.name, cls: q.turret ? "TURRET" : q.kind === "missile" ? "MISSILE" : "BUILDING", faction: null, regionId: regionId != null ? regionId : null, threat: q.turret ? 70 : 50 };
+    }
     // Gunship/carrier hardpoint (Shield Gen / Engines / Weapons).
     if (ent.kind === "subsystem") {
       return {
@@ -271,6 +275,9 @@ Object.assign(GAME, {
       if (b.destroyed) continue;
       if (this._regionInCell(region, b.x, b.y)) out.push(b);
     }
+    // what can be hurt now at an armed site; more joins the list when a shield falls
+    for (const t of s.liveSites) if (t.regionId === region.id && t.discovered && t.fight.phase === "fight")
+      for (const q of t.fight.parts) if (!q.dead && !q.guarded) out.push(this.siteTarget(t, q));
     return out;
   },
 
@@ -344,6 +351,7 @@ Object.assign(GAME, {
     const s = this.state;
     if (!ent) return false;
     if (ent.kind === "battlePilot" || ent.kind === "p2drone") return true; // already hostile
+    if (ent.kind === "sitePart") { this._provokeSite(ent.site); return true; }
     if (ent.kind === "enemyBase") {
       for (const a of s.aliens) if (a._baseId === ent.id && a.state === "IDLE")
         ForgeFaction.activateGroup(a, s.aliens);
@@ -488,7 +496,7 @@ Object.assign(GAME, {
     const rid = region.id;
     for (const t of (s.sites || []))
       if (t.regionId === rid && !t.discovered)
-        out.push({ x: t.x, y: t.y, cls: (t.emplacement && !t.emplacement.destroyed) ? "hostile" : "mass" });
+        out.push({ x: t.x, y: t.y, cls: this.siteStands(t) ? "hostile" : "mass" });
     for (const o of (s.outposts || []))
       if (o.regionId === rid && !o.discovered) out.push({ x: o.x, y: o.y, cls: "signal" });
     for (const f of (s.fields || []))
@@ -642,7 +650,7 @@ Object.assign(GAME, {
     const pulse = 0.55 + 0.45 * Math.sin((s.t || 0) * 3.2);
     for (const c of s.scanList) {
       const t = this.findCombatTarget(c.id);
-      if (!t) continue;
+      if (!t || t.takeDamage) continue;   // the parts of a site have signs of their own
       const p = this.SF(t.x, t.y);
       const isActive = c.id === s.scanActiveId;
       const baseR = (t.r || (c.kind === "base" ? 50 : c.kind === "pilot" ? 18 : 12));

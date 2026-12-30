@@ -2903,7 +2903,7 @@ Object.assign(GAME, {
     const sk = ForgeEquipment.getSkillState();
     const eq = ForgeEquipment.getEquipped();
     const slotIdx = eq.slots.indexOf(w); if (slotIdx < 0 || !sk[slotIdx] || !sk[slotIdx].active) return;
-    const range = (w.weapon.range || 800) * (1 + (s.derived.weaponRange || 0) / 100) * this.wpnRangeMult(w.weapon.type);
+    const range = this.gunReach(w, this.findCombatTarget(ForgeCombat.getLock().targetId));
     const cam = s.cam, W = CONFIG.W, H = CONFIG.H;
     const cx = W / 2 + (s.x - cam.x), cy = H / 2 + (s.y - cam.y);
     const screenR = range * cam.zoom;

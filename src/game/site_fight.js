@@ -2,8 +2,9 @@
 //
 // Rules only: no page, no pictures, no GAME, no random numbers. The host owns the ship and tells the player what happens.
 //
-//   const f = SiteFight.create(SITE_PLANS.cold_forge, { x, y, broken: ['forge'] });   // broken: ids that were destroyed before
-//   f.step(dt, ship, view);        // ship { x, y, r }, null when there is none. view { x0, y0, x1, y1 }, what the player can see, in world units: a turret
+//   const plan = SiteFight.plan(type, danger, seed);   // a site from the grounds and arms of content/sites.js: the same three, the same site
+//   const f = SiteFight.create(plan, { x, y, tough: 1, ...saved });   // tough: times hp. saved: what saved() gave before, { broken, hurt }. cleared: it is over
+//   f.step(dt, ship, view);        // ship { x, y, vx, vy, r }, null when there is none. view { x0, y0, x1, y1 }, what the player can see, in world units: a turret
 //                                  // out of it holds its fire. Left out: everything is in view
 //   for (const e of f.events) ...  // what happened in this step, see below; step empties the list first, hurt adds to it: so step, then your guns, then read it
 //   f.hurt(id, amount, from);      // the player's guns, drones, skills, all of them. from { x, y }: where the shot came from, for the rock
@@ -13,43 +14,40 @@
 //   f.targets(); f.find(id);       // what can be locked: standing parts and missiles, { id, kind, x, y, r }
 //   f.next(ship); f.pointers(view, pad);   // the part to go for now; a mark at the edge of view for every target outside it
 //   f.guards = n;                  // the host counts the guard ships that live; a hive sends more while there are fewer than CREW
-//   f.broken();                    // ids to save. f.phase: 'fight', 'falling', 'cleared'
+//   part.pace = 0.5;               // a turret works at this speed: jammed, webbed or drained by the ship's modules; 0 it stands still
+//   f.saved();                     // to save: { broken: ids, hurt: { id: [armour, hull, seconds until a twin starts again] } }. f.phase: 'fight', 'falling', 'cleared'
 //
-// events: { type, ... }: warn (part, time), fire (part, x, y, angle), beam (part, x, y, x1, y1), hit (dmg, by, x, y) the ship is hit,
+// events: { type, ... }: warn (part, time), fire (part, x, y, angle), shot (part, x, y) a round of the light gun, beam (part, x, y, x1, y1), hit (dmg, by, x, y) the ship is hit,
 //   blast (x, y, size, by), strip (part) armour gone, broke (part), blocked (part, stop), key (part) broken by a missile of its own site,
 //   shieldDown (part), restart (part), open (part) lids open, dim (part) turrets lose their eyes, spawn (part, x, y), fall, cleared (x, y).
 const SiteFight = (() => {
   'use strict';
-  const { sin, cos, atan2, hypot, min, max, abs, PI, sqrt } = Math, TAU = PI * 2, RAD = PI / 180;
+  const { sin, cos, atan2, hypot, min, max, abs, floor, PI, sqrt } = Math, TAU = PI * 2, RAD = PI / 180;
   const wrap = a => { a = (a + PI) % TAU; return (a < 0 ? a + TAU : a) - PI; }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
-  // All numbers of the fight. hp: [armour, hull] at danger 4.
-  const KIND = {
-    generator: { r: 44, hp: [420, 260] }, twin: { r: 40, hp: [230, 170] }, mast: { r: 36, hp: [200, 160] }, silo: { r: 42, hp: [220, 160] }, hive: { r: 58, hp: [420, 300] }, core: { r: 78, hp: [560, 700] },
-    // range, turn (degrees a second), warn (seconds between the warning and the shot), reload, dmg
-    launcher: { r: 44, hp: [340, 380], turret: 1, range: 600, turn: 62, warn: 1, reload: 3.2, dmg: 260 },
-    ion: { r: 46, hp: [300, 340], turret: 1, range: 600, turn: 40, slow: 11, warn: 1.7, reload: 4.2, dmg: 430, width: 13, burn: 0.45 },
-    flak: { r: 40, hp: [240, 260], turret: 1, range: 270, turn: 95, slow: 30, warn: 0.6, reload: 1.7, dmg: 95, shots: 9, cone: 21, speed: 560 },
-  };
+  const { kinds: KIND, missile: MISSILE, gun: GUN, pair: PAIR, pairNear: NEAR, crew: CREW, brood: BROOD, sight: SIGHT, memory: MEMORY, sweep: SWEEP, dim: DIM, chain: CHAIN } = SITE_FIGHT;   // content/sites.js
   const FEEDS = { generator: 'shield', twin: 'shield', mast: 'aim', silo: 'salvo', core: 'power' };   // power: nothing but the cable; the core is shut while anything else of the site stands
-  const MISSILE = { speed: 310, launch: 170, turn: 2.1, life: 6.5, r: 13, hp: 20, hug: 200, jam: 2, blast: 165 };   // a missile spares the buildings of its site, until the ship has stayed within hug of one for jam seconds: then it is blind to it; blast: how far it reaches there, past the edge of the rock it stands on
-  const PAIR = 20, CREW = 2, BROOD = 9, SIGHT = 34, MEMORY = 4, SWEEP = 0.55, DIM = 0.5, CHAIN = 0.3;   // the second twin must fall in PAIR seconds. SIGHT: half angle of the sweep light. DIM: what is left of range and turn without a mast
-  const strength = danger => 1 + (danger - 4) * 0.12;
+  const strength = danger => 1 + (danger - 4) * SITE_FIGHT.strength;
 
   class Fight {
     constructor(plan, o = {}) {
-      this.plan = plan; this.x = o.x || 0; this.y = o.y || 0; this.danger = o.danger || plan.danger; const k = this.k = strength(this.danger); this.t = 0; this.phase = 'fight'; this.events = []; this.missiles = []; this.pellets = []; this.beams = []; this.guards = 0; this.made = 0; this.queue = [];
+      this.plan = plan; this.x = o.x || 0; this.y = o.y || 0; this.danger = o.danger || plan.danger; const k = this.k = strength(this.danger), hp = k * (o.tough || 1); this.t = 0; this.phase = 'fight'; this.events = []; this.missiles = []; this.pellets = []; this.beams = []; this.guards = 0; this.made = 0; this.queue = [];
       this.bodies = plan.bodies.map(([model, x, y, turn, size]) => ({ model, x: this.x + x, y: this.y + y, turn, size, r: o.radius(model) * size }));
-      this.parts = plan.parts.map((p, i) => { const K = KIND[p.kind], b = this.bodies[p.on]; return { id: p.id, kind: p.kind, i, on: p.on, x: b.x + (p.dx || 0), y: b.y + (p.dy || 0), r: K.r, turret: !!K.turret, armour: K.hp[0] * k, armourMax: K.hp[0] * k, hull: K.hp[1] * k, hullMax: K.hp[1] * k, dead: false, downT: 0, brood: 3,
+      this.parts = plan.parts.map((p, i) => { const K = KIND[p.kind], b = this.bodies[p.on]; return { id: p.id, kind: p.kind, i, on: p.on, x: b.x + (p.dx || 0), y: b.y + (p.dy || 0), r: K.r, turret: !!K.turret, armour: K.hp[0] * hp, armourMax: K.hp[0] * hp, hull: K.hp[1] * hp, hullMax: K.hp[1] * hp, dead: false, downT: 0, brood: 3, gunT: i * 0.3, pace: 1,
         a: atan2(p.dy || 0.4, p.dx || 0) + i * 1.3, home: PI / 2 + (i % 2 ? 0.5 : -0.5), mode: 'sweep', modeT: 0, aware: 0, jam: 0, sees: false, dim: false }; });
       const by = id => { const p = this.parts.find(p => p.id === id); if (!p) throw Error(plan.name + ': no part ' + id); return p; };
       this.links = plan.links.map(([a, b]) => ({ from: by(a), to: by(b), does: FEEDS[by(a).kind], live: true }));
-      for (const id of o.broken || []) { const p = by(id); p.dead = true; p.armour = p.hull = 0; } this.settle(true); if (this.won()) this.phase = 'cleared';
+      for (const p of this.parts) {   // a save may name parts this plan has not
+        const h = o.hurt && o.hurt[p.id]; if (h) { p.armour = clamp(+h[0] || 0, 0, p.armourMax); p.hull = clamp(+h[1] || 0, 0, p.hullMax); if (h[2] > 0) p.downT = min(PAIR, h[2]); }
+        if (p.hull <= 0 || o.broken && o.broken.includes(p.id)) { p.dead = true; p.armour = p.hull = 0; p.mode = 'dead'; }
+      }
+      if (o.cleared) for (const p of this.parts) { p.dead = true; p.downT = p.armour = p.hull = 0; p.mode = 'dead'; }
+      this.settle(true); if (this.won()) this.phase = 'cleared';
     }
     say(type, o) { this.events.push({ type, ...o }); }
     find(id) { return this.parts.find(p => p.id === id && !p.dead) || this.missiles.find(m => m.id === id) || null; }
     targets() { return [...this.parts.filter(p => !p.dead), ...this.missiles]; }
-    broken() { return this.parts.filter(p => p.dead).map(p => p.id); }
+    saved() { const hurt = {}; for (const p of this.parts) if (p.downT > 0) hurt[p.id] = [0, 0, p.downT]; else if (!p.dead && p.armour + p.hull < p.armourMax + p.hullMax) hurt[p.id] = [p.armour, p.hull]; return { broken: this.parts.filter(p => p.dead && !(p.downT > 0)).map(p => p.id), hurt }; }
     won() { const core = this.parts.find(p => p.kind === 'core'); return core ? core.dead : this.parts.every(p => !p.turret || p.dead); }
 
     // ── links ──
@@ -84,7 +82,7 @@ const SiteFight = (() => {
     // ── time ──
     step(dt, ship, view) {
       this.events.length = 0; this.t += dt; const sees = (x, y) => !view || x > view.x0 && x < view.x1 && y > view.y0 && y < view.y1;
-      if (this.phase === 'falling') this.collapse(dt); if (this.phase === 'fight') for (const p of this.parts) { if (p.downT > 0 && (p.downT -= dt) <= 0) this.rise(p); if (p.dead) continue; p.jam = clamp(p.jam + (ship && hypot(ship.x - p.x, ship.y - p.y) < MISSILE.hug ? dt : -0.5 * dt) / MISSILE.jam, 0, 1); if (p.turret) this.turret(p, dt, ship, sees); else if (p.kind === 'hive' && ship && hypot(ship.x - p.x, ship.y - p.y) < 900 && this.guards < CREW && (p.brood -= dt) <= 0) { p.brood = BROOD; this.say('spawn', { part: p, x: p.x, y: p.y + p.r }); } }
+      if (this.phase === 'falling') this.collapse(dt); if (this.phase === 'fight') for (const p of this.parts) { if (p.downT > 0 && ship && hypot(ship.x - p.x, ship.y - p.y) < NEAR && (p.downT -= dt) <= 0) this.rise(p); if (p.dead) continue; p.jam = clamp(p.jam + (ship && hypot(ship.x - p.x, ship.y - p.y) < MISSILE.hug ? dt : -0.5 * dt) / MISSILE.jam, 0, 1); if (p.turret) this.turret(p, dt * p.pace, ship, sees); else if (p.kind === 'hive' && ship && hypot(ship.x - p.x, ship.y - p.y) < 900 && this.guards < CREW && (p.brood -= dt) <= 0) { p.brood = BROOD; this.say('spawn', { part: p, x: p.x, y: p.y + p.r }); } }
       for (const m of this.missiles.slice()) this.fly(m, dt, ship); this.scatter(dt, ship); this.burn(dt, ship);
     }
     rise(p) { p.dead = false; p.downT = 0; p.armour = 0; p.hull = p.hullMax * 0.7; this.settle(true); this.say('restart', { part: p }); }
@@ -92,13 +90,17 @@ const SiteFight = (() => {
 
     range(p) { return KIND[p.kind].range * (p.dim ? DIM : 1); }
     turret(p, dt, ship, sees) {
+      if (!dt) { if (p.mode === 'warn') p.mode = 'track'; p.sees = false; return; }   // jammed
       const K = KIND[p.kind], reach = this.range(p), rate = K.turn * RAD * (p.dim ? DIM : 1), dx = ship ? ship.x - p.x : 0, dy = ship ? ship.y - p.y : 0, d = ship ? hypot(dx, dy) : 1e9, to = atan2(dy, dx), off = abs(wrap(to - p.a)), free = d < reach && this.block(p.x, p.y, ship.x, ship.y, [p.on]) === 1;
       p.aware = max(0, p.aware - dt); p.sees = free && (p.aware > 0 || off < SIGHT * RAD); if (p.sees) p.aware = MEMORY; p.modeT += dt; const turn = (want, r) => { p.a = wrap(p.a + clamp(wrap(want - p.a), -r * dt, r * dt)); }, mode = m => { p.mode = m; p.modeT = 0; };
+      if (p.aware > 0 && d < K.range && sees(p.x, p.y) && (p.gunT += dt) >= GUN.every && this.block(p.x, p.y, ship.x, ship.y, [p.on]) === 1) this.round(p, ship, dx, dy, d);   // needs no mast
       if (p.mode === 'reload') { if (p.sees) turn(to, rate); if (p.modeT > K.reload) mode('track'); return; }
       if (p.mode === 'warn') { if (!p.sees || !sees(p.x, p.y)) return mode('track'); turn(to, K.slow ? K.slow * RAD * (p.dim ? DIM : 1) : rate); if (p.modeT >= K.warn) { this.shoot(p, K); mode('reload'); } return; }
       if (!p.sees) { if (p.aware <= 0) { p.mode = 'sweep'; turn(p.home + 1.25 * sin(this.t * SWEEP + p.i * 2), rate * 0.5); } return; }
       p.mode = 'track'; turn(to, rate); if (off < 9 * RAD && sees(p.x, p.y) && (p.kind !== 'launcher' || this.past(p, ship))) { mode('warn'); this.say('warn', { part: p, time: K.warn }); }
     }
+    // One round of the light gun: it does not miss, but a ship that circles fast takes less.
+    round(p, ship, dx, dy, d) { p.gunT = 0; const spin = abs(dx * ship.vy - dy * ship.vx) / (d * d || 1); this.say('shot', { part: p, x: p.x, y: p.y }); this.say('hit', { dmg: GUN.dmg * this.k * (1 - GUN.spare * min(1, spin / GUN.at)), by: p, what: 'gun', x: ship.x, y: ship.y }); }
     // A launcher holds its fire while a building of its own site stands in the line.
     past(p, ship) { const dx = ship.x - p.x, dy = ship.y - p.y, l2 = dx * dx + dy * dy || 1; return !this.parts.some(q => { if (q === p || q.dead) return false; const t = ((q.x - p.x) * dx + (q.y - p.y) * dy) / l2; return t > 0 && t < 1 && hypot(p.x + dx * t - q.x, p.y + dy * t - q.y) < q.r + 12; }); }
     shoot(p, K) {
@@ -127,8 +129,16 @@ const SiteFight = (() => {
     // { target, x, y (on the edge of view, pad inside it), angle } for every target outside view.
     pointers(view, pad = 0) { const cx = (view.x0 + view.x1) / 2, cy = (view.y0 + view.y1) / 2, w = (view.x1 - view.x0) / 2 - pad, h = (view.y1 - view.y0) / 2 - pad, out = []; for (const p of this.phase === 'fight' ? this.targets() : []) { const dx = p.x - cx, dy = p.y - cy, k = max(abs(dx) / w, abs(dy) / h); if (k > 1) out.push({ target: p, x: cx + dx / k, y: cy + dy / k, angle: atan2(dy, dx) }); } return out; }
   }
+  // A site for this type and danger. seed: a whole number of its own; it picks the ground and the arms, which side is which, and how the loose rocks lie.
+  function plan(type, danger, seed) {
+    let x = (seed ^ 0x5bd1e995) >>> 0; const roll = () => { x = (x + 0x6d2b79f5) >>> 0; let t = Math.imul(x ^ x >>> 15, 1 | x); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; }, pick = a => a[floor(roll() * a.length)];
+    const row = SITE_ARMS.find(r => danger <= r.upTo) || SITE_ARMS[SITE_ARMS.length - 1], arms = pick(row.arms), ground = pick(SITE_GROUNDS[row.ground][type]), side = roll() < 0.5 ? -1 : 1, used = new Set(ground.mounts.filter((m, i) => arms.parts[i]).map(m => m[0]));
+    const bodies = ground.bodies.map(([model, bx, by, turn, size], i) => { const loose = used.has(i) ? 0 : 1; return [model, side * bx + loose * (roll() - 0.5) * 20, by + loose * (roll() - 0.5) * 20, side * turn, size]; });
+    const id = i => arms.parts[i] + i, parts = []; ground.mounts.forEach(([on, dx = 0, dy = 0], i) => { if (arms.parts[i]) parts.push({ id: id(i), kind: arms.parts[i], on, dx: side * dx, dy }); });
+    return { name: type, type, danger, bodies, parts, links: arms.links.map(([a, b]) => [id(a), id(b)]) };
+  }
   // o.radius(model): how far a body is solid at size 1; from the models when they are there.
   const radius = m => { const d = SiteRig.MODELS[m]; return d.width / 2 * d.solid; };
-  return { create: (plan, o = {}) => new Fight(plan, { radius, ...o }), KIND, MISSILE, PAIR, CREW, SIGHT, DIM };
+  return { plan, create: (plan, o = {}) => new Fight(plan, { radius, ...o }) };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = SiteFight;
