@@ -1225,8 +1225,8 @@ Object.assign(GAME, {
     s.tows = []; sfx("drop"); toast("all loads released");
   },
   toggleGrabAt(arr, i) { if (this.isTowed(arr, i)) this.releaseTowAt(arr, i); else this.grabTow(arr, i); },
-  // Longest reach of link k, middle to middle. Only the first grows with the hull, to clear its stern.
-  towLeash(k) { return CONFIG.leashBase + (k ? k * CONFIG.leashStep : this.leashExtra()) + this.towRadius(this.state.tows[k]); },
+  // Longest reach of link k, middle to middle. Only the first grows with the hull, to keep the load clear of it.
+  towLeash(k) { const t = this.state.tows[k]; return k ? CONFIG.leashBase + k * CONFIG.leashStep + this.towRadius(t) : this.firstLink(t); },
   tickTows(dt) {
     const s = this.state;
     const dragK = 1 - (1 - CONFIG.towBodyDrag) * (s.derived.towDrag || 1);

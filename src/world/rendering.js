@@ -511,9 +511,9 @@ Object.assign(GAME, {
              nox_veil: 7.8, nox_umbra: 9.0, nox_eclipse: 10.4 }[key] || 5.4;
   },
   hullKeyNow() { const a = this.activeShip(); return (a && a.hullKey) || "vulture"; },
-  // How much further than the Vulture's the first load must trail to clear this
-  // hull's stern at any heading: the flight plane is drawn foreshortened.
-  leashExtra() { return (this.hullWidth(this.hullKeyNow()) - this.hullWidth("vulture")) / 2 * CONFIG.shipR / CONFIG.pitch; },
+  // Length of the first tow link, middle to middle: hull and load, as large as they are drawn at any heading, lie side by
+  // side on the screen, where the flight plane is foreshortened. No floater's picture reaches further than 38 from its middle.
+  firstLink(t) { return (this.hullWidth(this.hullKeyNow()) / 2 * CONFIG.shipR + (t.arr === "rocks" ? this.towRadius(t) * 1.22 : 38)) / CONFIG.pitch; },
   // Home miners steer onto their station centre (npc.js): parked there they
   // would draw over the station. The ones out at the ore rings still show.
   minerDocked(m) {
