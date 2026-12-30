@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Mira world test</title>
+<meta name="claude:search" content="A playable test patch of the planet Mira in the game Space Hauler, drawn at a diamond angle with its waterfall, mountains, forest and village built in code. Walk about, work the farm field, look for what is hidden in the woods and the cave behind the falls, and press Old look to see today's Mira for comparison.">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0705; }
+  canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  #safe { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #today { position: fixed; inset: 0; background: #0b0c09; } #today[hidden] { display: none; } #today img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #back { position: fixed; left: calc(12px + env(safe-area-inset-left)); top: calc(48px + env(safe-area-inset-top)); width: 120px; height: 44px; border: 0; border-radius: 12px; background: #ffd98a; color: #1a1f28; font: 700 14px -apple-system, sans-serif; }
+  #plain { position: fixed; inset: 0; display: none; place-items: center; padding: 24px; text-align: center; color: #f0dfbb; font: 500 16px/1.4 -apple-system, sans-serif; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="A piece of the planet Mira. A forest path leads to a cave by the waterfall. Tap to walk, tap people, doors and things. Pick a tool below and tap or drag over the field to work it. Arrow keys or W A S D walk, E uses what is near, V shows today's look."></canvas>
+<div id="safe"></div>
+<div id="today" hidden><img alt="Mira as she looks in the game today, seen straight from the front" src="/*TODAY*/"><button id="back">New look</button></div>
+<div id="plain">This page needs WebGL 2, which this browser has not switched on.</div>
+<script>
+// What the walking code asks of the game around it, in its smallest form.
+const HEADLESS = false, CONFIG = { W: 390, H: 700, EDGE: { l: 0, r: 0, t: 0, b: 0 } }, input = { ax: 0, ay: 0, dock: false };
+const GAME = { state: { credits: 1000, seedBag: { carrot: 12, grain: 12, tomato: 12 }, planetCargo: {} } }, WRIST = { isOpen: () => false, close() {}, toggle() { card('CONSOLE', 'In the game: the wrist console, with ship, quests, hold, fleet and map.'); } };
+</script>
+<!--SOURCES-->
+<script>
+/*PATCH*/
+</script>
+<script>
+const FACES = { /*FACES*/ }, said = {}, canvas = document.getElementById('game'), ctx = canvas.getContext('2d', { alpha: false }), S = GAME.state, today = document.getElementById('today');
+const card = (name, text) => OVERWORLD.say(null, { name, text, choices: [['Close', null]] }), closed = (name, text) => ({ name, does: 'open', text });
+const line = f => { said[f.id] = (said[f.id] === undefined ? 0 : said[f.id] + 1) % f.lines.length; return f.lines[said[f.id]]; };
+const PLACES = {
+  hall: closed('The big house', 'In the game the Town Hall will stand here, at the head of the stairs.'), cave: { name: 'Old digging', does: 'go in' }, out: { name: 'Way out', does: 'leave' }, view: { name: 'Bench over the falls', does: 'look', text: 'The whole valley lies below: the brook, the mill lane, your field and the ship on her pad. Past the brook a thin path runs through the trees to a clearing, and somebody has cut a door into the rock beside the falls.' }, camp: { name: 'Old camp', does: 'read', text: '"Day thirty. The seam goes on behind the falls, under the hill. Two loads of ore block the last gallery, and there is a light behind them. I left what I could not carry here. If you find this, take it."' }, mill: closed('The old windmill', 'It ground the first grain on Mira. In the game you can search it.'), inn: closed('House on the square', 'In this test the doors stay shut.'), smith: closed('House by the bluff', 'In this test the doors stay shut.'),
+  home: closed('Your house', 'In the game you sleep, cook and store things here.'), barn: closed('Your barn', 'In the game the animals are fed and milked here.'), well: { name: 'Well' }, ship: closed('Your ship', 'In the game you lift off from here.'), plot: { name: 'Land for sale', does: 'read', text: 'Eight by six tiles of good earth. In the game you buy it here.' },
+};
+const HOST = {
+  land: MIRA_PATCH, title: 'Mira world test', folk: MIRA_FOLK, places: PLACES, beds: MIRA_BEDS, herd: { box: [32.8, 25.6, 36.4, 26.6], n: 2, gap: 62 }, mark: () => null, button: ['Old look', () => look(true)],
+  use: act => act === 'cave' ? go(CAVE) : card(PLACES[act].name, PLACES[act].text), talk(n) { OVERWORLD.say(n, { name: n.name + ' · ' + n.sub, text: line(n.def), choices: [['Leave', null]] }); }, leave() {},
+};
+// Under the hill, and out again to where one went in. The farm of the first visit goes along.
+const CAVE = { ...HOST, land: MIRA_CAVE, title: 'The old digging', folk: [], beds: [], herd: null, button: null, use: act => act === 'out' ? go(HOST, { x: 10, y: 11, turn: 1.6 }) : card(PLACES[act].name, PLACES[act].text) };
+function go(host, start) { OVERWORLD.fadeTo(() => { host.save = OVERWORLD._world().sv; host.start = start; OVERWORLD.visit(S, host); }); }
+// A way through is walked: no tap needed.
+const WAYS = { patch: [[10, 9, 'cave'], [11, 9, 'cave']], cave: [[7, 23, 'out'], [8, 23, 'out']] };
+function ways() { const w = OVERWORLD._world(), q = w.room, way = WAYS[q.plan.def.id].find(([x, y]) => Math.floor((w.player.x - q.x) / 48) === x && Math.floor((w.player.y - q.y) / 48) === y); if (way && !w.fadeDir && !w.dlg) w.host.use(way[2]); }
+const look = old => { today.hidden = !old; }; document.getElementById('back').addEventListener('click', () => look(false));
+
+let sx = 1, sy = 1, ox = 0, oy = 0;
+function fit() {                                                     // as the game does it (main.js fit): 390 px or more on the short side, at most 2 device px each
+  const dpr = Math.min(2, devicePixelRatio || 1), vw = innerWidth, vh = innerHeight, q = getComputedStyle(document.getElementById('safe')), [t, r, b, l] = ['Top', 'Right', 'Bottom', 'Left'].map(k => parseFloat(q['padding' + k]) || 0), w = vw - l - r, h = vh - t - b, short = Math.min(w, h), k = short / Math.max(390, Math.min(760, Math.round(short * 0.78)));
+  CONFIG.W = Math.max(320, Math.round(w / k)); CONFIG.H = Math.max(320, Math.round(h / k)); canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
+  sx = w * dpr / CONFIG.W; sy = h * dpr / CONFIG.H; ox = l * dpr; oy = t * dpr; CONFIG.EDGE = { l: ox / sx, r: r * dpr / sx, t: oy / sy, b: b * dpr / sy };
+}
+const at = e => { const dpr = Math.min(2, devicePixelRatio || 1); return [(e.clientX * dpr - ox) / sx, (e.clientY * dpr - oy) / sy]; };
+canvas.addEventListener('pointerdown', e => { const [x, y] = at(e); OVERWORLD.tap(x, y, S); });
+const down = {}, KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
+const steer = () => { input.ax = input.ay = 0; for (const k in down) if (down[k] && KEYS[k]) { input.ax += KEYS[k][0]; input.ay += KEYS[k][1]; } };
+addEventListener('keydown', e => { if (KEYS[e.code]) { down[e.code] = 1; steer(); e.preventDefault(); } if (e.repeat) return; if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') input.dock = true; if (e.code === 'KeyV') look(today.hidden); if (e.code === 'Escape') { look(false); OVERWORLD.hush(); } });
+addEventListener('keyup', e => { delete down[e.code]; steer(); }); addEventListener('blur', () => { for (const k in down) delete down[k]; steer(); });
+
+const DEMO = window.DEMO = { HOST, look, frames: [], held: false, last: 0,
+  step(dt) { OVERWORLD.tick(dt, S); ways(); },
+  paint() { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0b0c09'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.setTransform(sx, 0, 0, sy, ox, oy); OVERWORLD.draw(ctx, S); } };
+function frame(t) {
+  requestAnimationFrame(frame); const dt = Math.min(0.05, (t - DEMO.last) / 1000 || 0.016); DEMO.last = t; if (DEMO.held || !today.hidden) return;
+  const t0 = performance.now(); DEMO.step(dt); DEMO.paint(); DEMO.frames.push(performance.now() - t0); if (DEMO.frames.length > 600) DEMO.frames.shift();
+}
+if (!RoomRig.available()) document.getElementById('plain').style.display = 'grid';
+else { addEventListener('resize', fit); fit(); OVERWORLD.visit(S, HOST); requestAnimationFrame(frame); }
+</script>
+</body>
+</html>

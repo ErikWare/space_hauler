@@ -8,7 +8,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 # In the game's load order (build.py).
 SOURCES = ["content/residents.js", "content/mira_station.js", "content/catalog.js", "vendor/three.bundle.js",
            "game/char_rig.js", "game/bldg_rig.js", "game/landmark_rig.js", "game/ship_rig.js", "game/hall_view.js", "game/hall_light.js", "game/hall_rig.js", "game/hall_pieces.js",
-           "game/room_rig.js", "game/farm_rig.js", "game/animal_rig.js", "game/ambient.js", "game/overworld.js", "game/station_walk.js"]
+           "game/room_rig.js", "game/farm_rig.js", "game/animal_rig.js", "game/land_rig.js", "game/ambient.js", "game/overworld.js", "game/station_walk.js"]
 FACES = {"fixer_brek": "face_brek.jpg", "krag_voss": "face_voss.jpg"}   # small copies of their portraits in sprites/
 
 
