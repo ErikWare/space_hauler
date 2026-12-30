@@ -936,9 +936,9 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     background:#0e1626;color:#57d1c9;font-family:inherit;font-size:11px;font-weight:700;
     cursor:pointer;letter-spacing:.5px}
   .stSellAllBtn:hover{background:#13343a}
-  #sellAllModal{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
+  #sellAllModal,#lostModal{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
     background:rgba(2,5,12,.66);font-family:inherit}
-  #sellAllModal .saCard{width:340px;max-width:88vw;background:rgba(6,10,22,.98);border:1px solid #1c5a54;
+  #sellAllModal .saCard,#lostModal .saCard{width:340px;max-width:88vw;background:rgba(6,10,22,.98);border:1px solid #1c5a54;
     border-radius:12px;padding:18px 20px;box-shadow:0 0 26px rgba(87,209,201,.28);color:#e8edf4}
   #sellAllModal h3{margin:0 0 12px;color:#57d1c9;font-size:15px;letter-spacing:.5px;font-weight:700}
   #sellAllModal .saLbl{font-size:12px;color:#9aa7b8;margin-bottom:8px}
@@ -958,6 +958,13 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   #sellAllModal .saConfirm{border-color:#1c5a54;color:#57d1c9}
   #sellAllModal .saConfirm:hover{background:#13343a}
   #sellAllModal .saConfirm:disabled{opacity:.45;cursor:default}
+  /* Ship lost: who, where, what it cost, what was kept (player.js showLoss) */
+  #lostModal{font-family:ui-monospace,Menlo,monospace} #lostModal .saCard{box-sizing:border-box}
+  #lostModal h3{margin:0 0 12px;color:#ff6b6b;font-size:17px;letter-spacing:.5px}
+  #lostModal p{margin:0 0 10px;font-size:14px;line-height:1.4}
+  #lostModal button{width:100%;min-height:46px;margin-top:8px;border-radius:8px;border:1px solid #1c5a54;
+    background:#13343a;color:#57d1c9;font-family:inherit;font-size:14px;font-weight:700}
+  #lostModal button:disabled{opacity:.45}
 </style>
 </head>
 <body>
