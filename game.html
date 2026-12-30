@@ -10232,7 +10232,7 @@ const SITE_THINGS = {
 const SITE_QUESTS = {
   share: 0.45, suits: { base: 1.7, points: 1250 },
   raze: { near: 3, pay: 2400, title: 'FORTRESS: %name', text: 'Something has made a fortress of %name (danger %danger). It opens its core only when everything else there is down. Bring it down, then come back for your pay.' },
-  core: { near: 3, pay: 3200, chase: 3, title: 'STEAL THE CORE: %name', text: 'We want the core of %name (danger %danger). Bring the fortress down, take what is left of the core in tow and bring it to any station. What is left of the hive will come after you: it turns back at its limit.' },
+  core: { near: 3, pay: 3200, chase: { n: 3, speed: 1.25 }, title: 'STEAL THE CORE: %name', text: 'We want the core of %name (danger %danger). Bring the fortress down, take what is left of the core in tow and bring it to any station. What is left of the hive will come after you: it turns back at its limit.' },
   beacons: { n: 3, spare: 1, pay: 500, title: 'THREE BEACONS', text: 'Three old beacons sleep out here (danger %danger at most). Wake all three and their bearings cross at a place that is on no chart. Go and see what it is.' },
 };
 
@@ -22098,16 +22098,17 @@ Object.assign(GAME, {
   _siteWave(t) { const w = t.clearWave | 0, e = this._siteEarly(t); t.guardHpMult = (e ? e.hp : SITE_DEFS[t.type].hpMult) * (1 + w * SITE_RESPAWN.hpStep); t.guardDmgMult = 1 + w * SITE_RESPAWN.dmgStep; },
 
   // ---- defenders: the outpost garrison pattern (persistent recs + streaming)
-  _siteGuardShip(t, i) {
+  _siteGuardShip(t, i, chase = null) {   // chase: one of those that come after a stolen core (SITE_QUESTS.core.chase): small and fast
     const def = SITE_DEFS[t.type], dl = t.dangerLevel || getDangerLevel(t.x, t.y), rec = t.guardRecs[i];
     // Pack mix: leader is top tier; wingmen step down one tier for variety
     let tier = def.guardTier || "normal";
     if (i > 0 && tier === "elite") tier = "unique";
     else if (i > 2 && tier === "unique") tier = "rare";
     else if (i > 0 && tier === "rare" && i % 2 === 1) tier = "normal";
-    const duty = Object.values(SITE_FIGHT.roles).find(q => q.at === i && dl >= q.from), pack = duty && duty.pack;
+    const duty = !chase && Object.values(SITE_FIGHT.roles).find(q => q.at === i && dl >= q.from), pack = duty && duty.pack;
     const ship = ForgeFaction.generateAlienShip(def.guardFaction, tier,
-      { rng: rnd, x: t.x, y: t.y, groupId: t.id, isLeader: i === 0, packRole: pack, danger: dl });
+      { rng: rnd, x: t.x, y: t.y, groupId: t.id, isLeader: i === 0, packRole: pack, danger: dl, maxClass: chase ? 'fighter' : null });
+    if (chase) { ship.speed = chase.speed; ship.hunts = true; }
     if (duty) { ship.look = duty.look; ship.mends = duty.rate || 0; }
     if (def.guardName) {
       ship.name = def.guardName + (t.guardRecs.length > 1 ? " " + (i + 1) : "");
@@ -22211,6 +22212,7 @@ Object.assign(GAME, {
           if (al.x == null || al.state === "DEAD") continue;
           const adx = al.x - t.x, ady = al.y - t.y;
           if (adx * adx + ady * ady < reach * reach) {
+            if (al._siteId === t.id && this._flyOver(al, circles, dt)) continue;
             this._pushOutOfSite(t, al, Math.min(al.r, C.shipR));   // a wide guard gets through wherever the ship does
             if (t.fight.block(al.x, al.y, s.x, s.y) < 1) al._blind = true;   // rock stops their guns too
             al._avoid = al._avoid ? al._avoid.concat(circles) : circles;   // read-only share
@@ -22248,7 +22250,7 @@ Object.assign(GAME, {
   // through the existing paths. t.provoked is deliberately left set so a merely
   // wounded guard doesn't re-aggro itself on the very next frame.
   _guardSightCheck(t, al, dt) {
-    if (al._siteId !== t.id || al.state === "IDLE" || al.state === "DEAD" || this.siteStands(t)) return;   // while its turrets stand they do not lose it
+    if (al._siteId !== t.id || al.state === "IDLE" || al.state === "DEAD" || al.hunts || this.siteStands(t)) return;   // while its turrets stand they do not lose it
     const s = this.state, C = CONFIG;
     const far = this.dist(al.x, al.y, s.x, s.y) > C.guardLoseSightDist;
     if (far && this._losBlocked(al.x, al.y, s.x, s.y, t)) {
@@ -22257,6 +22259,14 @@ Object.assign(GAME, {
         al.state = "IDLE"; al.aggro = false; al._losLostT = 0;
       }
     } else al._losLostT = 0;
+  },
+
+  // A guard on its way that a pocket between two rocks has held for a second flies over them, until it is clear of all of them.
+  _flyOver(al, rocks, dt) {
+    if (al.over) { if (rocks.every(q => this.dist(al.x, al.y, q.x, q.y) > q.r + al.r)) al.over = false; return al.over; }
+    const s = this.state, goes = al.state === "HOME" || (al.state === "APPROACH" || al.state === "COMBAT") && this.dist(al.x, al.y, s.x, s.y) > 700, m = al.held;
+    if (!goes || !m || this.dist(al.x, al.y, m.x, m.y) > 60) { al.held = { x: al.x, y: al.y, t: 0 }; return false; }
+    m.t += dt; if (m.t > 1) { al.over = true; al.held = null; } return !!al.over;
   },
 
   // What is solid at a site: its bodies. soft: a ram into it does not hurt. One list for each fight, they are static.
@@ -23118,10 +23128,10 @@ Object.assign(GAME, {
     this._provokeSite(t);
   },
   // A hive sends a guard: the first of the garrison that has died flies again.
-  _hatchSiteGuard(t, x, y) {
+  _hatchSiteGuard(t, x, y, chase) {
     const i = t.streamed ? t.guardRecs.findIndex((r, k) => !r.alive && !t._ships.some(a => a._guardIdx === k && a.hp.hull > 0)) : -1; if (i < 0) return;
     t.guardRecs[i] = { frac: 1, alive: true }; t._ships = t._ships.filter(a => a._guardIdx !== i);
-    const ship = this._siteGuardShip(t, i); ship.x = x; ship.y = y; this.state.aliens.push(ship); t._ships.push(ship); ForgeFaction.activateGroup(ship, this.state.aliens);
+    const ship = this._siteGuardShip(t, i, chase); ship.x = x; ship.y = y; this.state.aliens.push(ship); t._ships.push(ship); ForgeFaction.activateGroup(ship, this.state.aliens);
   },
   // ---- camera: eases out near a site until it fits, answers { zoom: times the player's zoom, x: where to look } ----
   siteEye() {
@@ -26836,8 +26846,8 @@ Object.assign(GAME, {
     const kinds = Object.keys(SITE_JOBS); for (let i = (rnd() * kinds.length) | 0, n = 0; n < kinds.length; i++, n++) { q.action = kinds[i % kinds.length]; if (SITE_JOBS[q.action].make(this, q, station)) return true; } return false;
   },
   coreHome(id) { const q = this.state.quests.find(q => q.id === id); if (q) q.collected = true; },
-  // What is left of a broken hive comes after the ship: guards of the site that had died, on the leash that all of them have.
-  siteLastShips(t, n) { const at = this._siteBerths(t); for (let i = 0; i < n; i++) this._hatchSiteGuard(t, at[i].x, at[i].y); toast('⚠ The last ships of the hive are after you', '#ff9a3c', 3); sfx('warn'); },
+  // What is left of a broken hive comes after the ship: guards of the site that had died, on the leash that all of them have. Rocks do not shake these off (hunts).
+  siteLastShips(t, chase) { const at = this._siteBerths(t); for (let i = 0; i < chase.n; i++) this._hatchSiteGuard(t, at[i].x, at[i].y, chase); toast('⚠ The last ships of the hive are after you', '#ff9a3c', 3); sfx('warn'); },
   // The core in space: its light, and what it is until it is in tow.
   drawCores(g) {
     const s = this.state, z = s.cam.zoom;
@@ -26865,7 +26875,9 @@ Object.assign(GAME, {
       // its core: loose when the fortress falls, towed, lost, reloaded, home
       const lies = q => this.state.junk.findIndex(j => j.active && j.coreOf === q.id), alive = t => t._ships.filter(a => a.hp.hull > 0).length;
       q = begin('core'); t = this.siteById(q.siteId); go(t, 900); tick(2); check(lies(q) < 0, 'no core while the fortress stands'); t._ships.forEach(a => { a.hp.hull = 0; a.state = 'DEAD'; }); fell(t); tick(2); check(lies(q) >= 0 && q.phase === 'adrift', 'the core must lie there'); q = reload(q); t = this.siteById(q.siteId); go(t, 900); tick(2); check(lies(q) >= 0 && !alive(t), 'after a load too');
-      this.state.outposts = []; check(this.grabTow('junk', lies(q)), 'the core can be towed'); tick(1); const n = alive(t); check(n === SITE_QUESTS.core.chase && t._ships.every(a => a.home.kind === 'site' || a.hp.hull <= 0), 'the last ships must come, on the leash of the site, got ' + n); check(this._questObjectivePoint(q).x === st().pos.x, 'now home'); tick(5); check(alive(t) === n, 'and only once');
+      this.state.outposts = []; check(this.grabTow('junk', lies(q)), 'the core can be towed'); tick(1); const n = alive(t); check(n === SITE_QUESTS.core.chase.n && t._ships.every(a => a.home.kind === 'site' || a.hp.hull <= 0), 'the last ships must come, on the leash of the site, got ' + n); check(this._questObjectivePoint(q).x === st().pos.x, 'now home'); tick(5); check(alive(t) === n, 'and only once');
+      this.recomputeDerived(); this.state.buffs = {}; let far = 0; for (let k = 0; k < 40 * 30; k++) { const s = this.state; s.x = s.cam.x = t.x; s.y = s.cam.y = t.y + 900 + Math.min(4000, k * 7); s.invuln = 1e9; this.updateSites(1 / 30); this.updateAliens(1 / 30); for (const a of t._ships) far = Math.max(far, this.dist(a.x, a.y, a.home.x, a.home.y)); }
+      check(far > 1500 && far <= CONFIG.home.site.limit + 50 && t._ships.every(a => a.state === 'IDLE' || a.state === 'HOME'), 'they follow the core a long way, to their limit and home, went ' + Math.round(far) + ' ' + t._ships.map(a => a.state));
       s = this.state; const j = s.junk[lies(q)]; j.x = t.x + 3000; tick(1); s.tows = []; q = reload(q); tick(1); check(lies(q) >= 0 && Math.abs(this.state.junk[lies(q)].x - t.x - 3000) < 1 && this._questObjectivePoint(q).x === q.cacheX, 'lost on the way and reloaded: it lies where it was lost');
       this.consumeJunk(lies(q)); tick(1); check(lies(q) >= 0, 'shot to pieces it comes back'); Object.assign(this.state.junk[lies(q)], { x: st().pos.x + 5, y: st().pos.y }); tick(1); check(this.dist(this.state.junk[lies(q)].x, this.state.junk[lies(q)].y, st().pos.x, st().pos.y) > CONFIG.dockR, 'it never lies where no tractor works');
       this.state.tows = [{ arr: 'junk', i: lies(q), dangerLevel: 7 }]; tick(1); this.depositTows(); tick(1); check(lies(q) < 0 && q.collected, 'handed in'); paid(q, 'core');

@@ -155,7 +155,7 @@ const SITE_THINGS = {
 const SITE_QUESTS = {
   share: 0.45, suits: { base: 1.7, points: 1250 },
   raze: { near: 3, pay: 2400, title: 'FORTRESS: %name', text: 'Something has made a fortress of %name (danger %danger). It opens its core only when everything else there is down. Bring it down, then come back for your pay.' },
-  core: { near: 3, pay: 3200, chase: 3, title: 'STEAL THE CORE: %name', text: 'We want the core of %name (danger %danger). Bring the fortress down, take what is left of the core in tow and bring it to any station. What is left of the hive will come after you: it turns back at its limit.' },
+  core: { near: 3, pay: 3200, chase: { n: 3, speed: 1.25 }, title: 'STEAL THE CORE: %name', text: 'We want the core of %name (danger %danger). Bring the fortress down, take what is left of the core in tow and bring it to any station. What is left of the hive will come after you: it turns back at its limit.' },
   beacons: { n: 3, spare: 1, pay: 500, title: 'THREE BEACONS', text: 'Three old beacons sleep out here (danger %danger at most). Wake all three and their bearings cross at a place that is on no chart. Go and see what it is.' },
 };
 

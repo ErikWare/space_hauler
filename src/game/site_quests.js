@@ -69,8 +69,8 @@ Object.assign(GAME, {
     const kinds = Object.keys(SITE_JOBS); for (let i = (rnd() * kinds.length) | 0, n = 0; n < kinds.length; i++, n++) { q.action = kinds[i % kinds.length]; if (SITE_JOBS[q.action].make(this, q, station)) return true; } return false;
   },
   coreHome(id) { const q = this.state.quests.find(q => q.id === id); if (q) q.collected = true; },
-  // What is left of a broken hive comes after the ship: guards of the site that had died, on the leash that all of them have.
-  siteLastShips(t, n) { const at = this._siteBerths(t); for (let i = 0; i < n; i++) this._hatchSiteGuard(t, at[i].x, at[i].y); toast('⚠ The last ships of the hive are after you', '#ff9a3c', 3); sfx('warn'); },
+  // What is left of a broken hive comes after the ship: guards of the site that had died, on the leash that all of them have. Rocks do not shake these off (hunts).
+  siteLastShips(t, chase) { const at = this._siteBerths(t); for (let i = 0; i < chase.n; i++) this._hatchSiteGuard(t, at[i].x, at[i].y, chase); toast('⚠ The last ships of the hive are after you', '#ff9a3c', 3); sfx('warn'); },
   // The core in space: its light, and what it is until it is in tow.
   drawCores(g) {
     const s = this.state, z = s.cam.zoom;
@@ -98,7 +98,9 @@ Object.assign(GAME, {
       // its core: loose when the fortress falls, towed, lost, reloaded, home
       const lies = q => this.state.junk.findIndex(j => j.active && j.coreOf === q.id), alive = t => t._ships.filter(a => a.hp.hull > 0).length;
       q = begin('core'); t = this.siteById(q.siteId); go(t, 900); tick(2); check(lies(q) < 0, 'no core while the fortress stands'); t._ships.forEach(a => { a.hp.hull = 0; a.state = 'DEAD'; }); fell(t); tick(2); check(lies(q) >= 0 && q.phase === 'adrift', 'the core must lie there'); q = reload(q); t = this.siteById(q.siteId); go(t, 900); tick(2); check(lies(q) >= 0 && !alive(t), 'after a load too');
-      this.state.outposts = []; check(this.grabTow('junk', lies(q)), 'the core can be towed'); tick(1); const n = alive(t); check(n === SITE_QUESTS.core.chase && t._ships.every(a => a.home.kind === 'site' || a.hp.hull <= 0), 'the last ships must come, on the leash of the site, got ' + n); check(this._questObjectivePoint(q).x === st().pos.x, 'now home'); tick(5); check(alive(t) === n, 'and only once');
+      this.state.outposts = []; check(this.grabTow('junk', lies(q)), 'the core can be towed'); tick(1); const n = alive(t); check(n === SITE_QUESTS.core.chase.n && t._ships.every(a => a.home.kind === 'site' || a.hp.hull <= 0), 'the last ships must come, on the leash of the site, got ' + n); check(this._questObjectivePoint(q).x === st().pos.x, 'now home'); tick(5); check(alive(t) === n, 'and only once');
+      this.recomputeDerived(); this.state.buffs = {}; let far = 0; for (let k = 0; k < 40 * 30; k++) { const s = this.state; s.x = s.cam.x = t.x; s.y = s.cam.y = t.y + 900 + Math.min(4000, k * 7); s.invuln = 1e9; this.updateSites(1 / 30); this.updateAliens(1 / 30); for (const a of t._ships) far = Math.max(far, this.dist(a.x, a.y, a.home.x, a.home.y)); }
+      check(far > 1500 && far <= CONFIG.home.site.limit + 50 && t._ships.every(a => a.state === 'IDLE' || a.state === 'HOME'), 'they follow the core a long way, to their limit and home, went ' + Math.round(far) + ' ' + t._ships.map(a => a.state));
       s = this.state; const j = s.junk[lies(q)]; j.x = t.x + 3000; tick(1); s.tows = []; q = reload(q); tick(1); check(lies(q) >= 0 && Math.abs(this.state.junk[lies(q)].x - t.x - 3000) < 1 && this._questObjectivePoint(q).x === q.cacheX, 'lost on the way and reloaded: it lies where it was lost');
       this.consumeJunk(lies(q)); tick(1); check(lies(q) >= 0, 'shot to pieces it comes back'); Object.assign(this.state.junk[lies(q)], { x: st().pos.x + 5, y: st().pos.y }); tick(1); check(this.dist(this.state.junk[lies(q)].x, this.state.junk[lies(q)].y, st().pos.x, st().pos.y) > CONFIG.dockR, 'it never lies where no tractor works');
       this.state.tows = [{ arr: 'junk', i: lies(q), dangerLevel: 7 }]; tick(1); this.depositTows(); tick(1); check(lies(q) < 0 && q.collected, 'handed in'); paid(q, 'core');

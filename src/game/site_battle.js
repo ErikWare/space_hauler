@@ -136,10 +136,10 @@ Object.assign(GAME, {
     this._provokeSite(t);
   },
   // A hive sends a guard: the first of the garrison that has died flies again.
-  _hatchSiteGuard(t, x, y) {
+  _hatchSiteGuard(t, x, y, chase) {
     const i = t.streamed ? t.guardRecs.findIndex((r, k) => !r.alive && !t._ships.some(a => a._guardIdx === k && a.hp.hull > 0)) : -1; if (i < 0) return;
     t.guardRecs[i] = { frac: 1, alive: true }; t._ships = t._ships.filter(a => a._guardIdx !== i);
-    const ship = this._siteGuardShip(t, i); ship.x = x; ship.y = y; this.state.aliens.push(ship); t._ships.push(ship); ForgeFaction.activateGroup(ship, this.state.aliens);
+    const ship = this._siteGuardShip(t, i, chase); ship.x = x; ship.y = y; this.state.aliens.push(ship); t._ships.push(ship); ForgeFaction.activateGroup(ship, this.state.aliens);
   },
   // ---- camera: eases out near a site until it fits, answers { zoom: times the player's zoom, x: where to look } ----
   siteEye() {

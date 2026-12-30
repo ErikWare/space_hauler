@@ -197,16 +197,17 @@ Object.assign(GAME, {
   _siteWave(t) { const w = t.clearWave | 0, e = this._siteEarly(t); t.guardHpMult = (e ? e.hp : SITE_DEFS[t.type].hpMult) * (1 + w * SITE_RESPAWN.hpStep); t.guardDmgMult = 1 + w * SITE_RESPAWN.dmgStep; },
 
   // ---- defenders: the outpost garrison pattern (persistent recs + streaming)
-  _siteGuardShip(t, i) {
+  _siteGuardShip(t, i, chase = null) {   // chase: one of those that come after a stolen core (SITE_QUESTS.core.chase): small and fast
     const def = SITE_DEFS[t.type], dl = t.dangerLevel || getDangerLevel(t.x, t.y), rec = t.guardRecs[i];
     // Pack mix: leader is top tier; wingmen step down one tier for variety
     let tier = def.guardTier || "normal";
     if (i > 0 && tier === "elite") tier = "unique";
     else if (i > 2 && tier === "unique") tier = "rare";
     else if (i > 0 && tier === "rare" && i % 2 === 1) tier = "normal";
-    const duty = Object.values(SITE_FIGHT.roles).find(q => q.at === i && dl >= q.from), pack = duty && duty.pack;
+    const duty = !chase && Object.values(SITE_FIGHT.roles).find(q => q.at === i && dl >= q.from), pack = duty && duty.pack;
     const ship = ForgeFaction.generateAlienShip(def.guardFaction, tier,
-      { rng: rnd, x: t.x, y: t.y, groupId: t.id, isLeader: i === 0, packRole: pack, danger: dl });
+      { rng: rnd, x: t.x, y: t.y, groupId: t.id, isLeader: i === 0, packRole: pack, danger: dl, maxClass: chase ? 'fighter' : null });
+    if (chase) { ship.speed = chase.speed; ship.hunts = true; }
     if (duty) { ship.look = duty.look; ship.mends = duty.rate || 0; }
     if (def.guardName) {
       ship.name = def.guardName + (t.guardRecs.length > 1 ? " " + (i + 1) : "");
@@ -310,6 +311,7 @@ Object.assign(GAME, {
           if (al.x == null || al.state === "DEAD") continue;
           const adx = al.x - t.x, ady = al.y - t.y;
           if (adx * adx + ady * ady < reach * reach) {
+            if (al._siteId === t.id && this._flyOver(al, circles, dt)) continue;
             this._pushOutOfSite(t, al, Math.min(al.r, C.shipR));   // a wide guard gets through wherever the ship does
             if (t.fight.block(al.x, al.y, s.x, s.y) < 1) al._blind = true;   // rock stops their guns too
             al._avoid = al._avoid ? al._avoid.concat(circles) : circles;   // read-only share
@@ -347,7 +349,7 @@ Object.assign(GAME, {
   // through the existing paths. t.provoked is deliberately left set so a merely
   // wounded guard doesn't re-aggro itself on the very next frame.
   _guardSightCheck(t, al, dt) {
-    if (al._siteId !== t.id || al.state === "IDLE" || al.state === "DEAD" || this.siteStands(t)) return;   // while its turrets stand they do not lose it
+    if (al._siteId !== t.id || al.state === "IDLE" || al.state === "DEAD" || al.hunts || this.siteStands(t)) return;   // while its turrets stand they do not lose it
     const s = this.state, C = CONFIG;
     const far = this.dist(al.x, al.y, s.x, s.y) > C.guardLoseSightDist;
     if (far && this._losBlocked(al.x, al.y, s.x, s.y, t)) {
@@ -356,6 +358,14 @@ Object.assign(GAME, {
         al.state = "IDLE"; al.aggro = false; al._losLostT = 0;
       }
     } else al._losLostT = 0;
+  },
+
+  // A guard on its way that a pocket between two rocks has held for a second flies over them, until it is clear of all of them.
+  _flyOver(al, rocks, dt) {
+    if (al.over) { if (rocks.every(q => this.dist(al.x, al.y, q.x, q.y) > q.r + al.r)) al.over = false; return al.over; }
+    const s = this.state, goes = al.state === "HOME" || (al.state === "APPROACH" || al.state === "COMBAT") && this.dist(al.x, al.y, s.x, s.y) > 700, m = al.held;
+    if (!goes || !m || this.dist(al.x, al.y, m.x, m.y) > 60) { al.held = { x: al.x, y: al.y, t: 0 }; return false; }
+    m.t += dt; if (m.t > 1) { al.over = true; al.held = null; } return !!al.over;
   },
 
   // What is solid at a site: its bodies. soft: a ram into it does not hurt. One list for each fight, they are static.
