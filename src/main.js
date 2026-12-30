@@ -763,6 +763,7 @@ Object.assign(GAME, {
       this.drawWaypointHUD(g);
     }
     this.drawControls(g);
+    WRIST.draw(g);
     this.drawScanHUD(g);
     if (!inBattle) this.drawSecBadge(g);
     this.drawShipBadge(g);
@@ -3372,7 +3373,7 @@ if (HEADLESS) {
     if (e.key === "y" || e.key === "Y") input.radioCycle = true;
     if (e.key === "k" || e.key === "K") input.deepScan = true;
     if (e.key === "l" || e.key === "L") { input.landEdge = true; input.closeMenu = true; }
-    if (e.key === "Escape" && !STATION_ROOM.back(GAME.state)) input.closeMenu = true;
+    if (e.key === "Escape" && !WRIST.close() && !STATION_ROOM.back(GAME.state)) input.closeMenu = true;
     if (e.key >= "1" && e.key <= "6") input.skillTap = +e.key - 1;   // toggle skill/weapon in slot 0–5
     if (e.key === "g" || e.key === "G") {
       DEBUG = !DEBUG;
@@ -3433,6 +3434,7 @@ if (HEADLESS) {
       if (s.docked && !STATION_ROOM.here(s) && GAME.hitDockTabs(p.x, p.y)) return;
       GAME.overlayClick(p.x, p.y); return;
     }
+    if (WRIST.tap(p.x, p.y)) { ptrs.delete(e.pointerId); return; }   // before the count: a finger that steers goes on steering
     if (ptrs.size === 1) {
       if (GAME.flightTap(p.x, p.y)) { ptrs.delete(e.pointerId); return; }
       if (GAME.pickGrabbableAt(p.x, p.y) || GAME.pickAlienAt(p.x, p.y) || GAME.pickTraderAt(p.x, p.y)) pending = { id: e.pointerId, x: p.x, y: p.y, t: performance.now() };
