@@ -167,7 +167,7 @@
     for (var i = 0; i < rocks.length; i++) {
       var r = rocks[i];
       if (!r || r.active === false || r.mined || (r.towedBy && r.towedBy !== m.id)) continue;
-      var d = dist(m, r);
+      var dx = m.x - r.x, dy = m.y - r.y, d = dx * dx + dy * dy;   // squared: every miner looks at every rock in every frame
       if (d < bd) { bd = d; best = r; }
     }
     return best;

@@ -3073,6 +3073,13 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
                + hx(ch(a, 2) + (ch(b, 2) - ch(a, 2)) * t);
   }
 
+  // A bar's own colours, lighter and darker: worked out once for each colour, not in every frame.
+  var LIGHT = new Map(), DARK = new Map(), GLINT = new Map();
+  function tint(kept, color, to, t) {
+    var v = kept.get(color); if (!v) kept.set(color, v = hexLerp(color, to, t));
+    return v;
+  }
+
   // Charge-arc color ramp (spec §3.3): charge0 → charge1 → charge2 as t goes 0→1.
   function chargeColor(t) {
     t = t < 0 ? 0 : (t > 1 ? 1 : t);
@@ -3207,9 +3214,9 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       rrect(ctx, x, y, w, h, r); ctx.clip();
       var fw = Math.max(h, w * ratio);
       var g = ctx.createLinearGradient(x, y, x, y + h);
-      g.addColorStop(0, hexLerp(color, "#ffffff", 0.30));
+      g.addColorStop(0, tint(LIGHT, color, "#ffffff", 0.30));
       g.addColorStop(0.55, color);
-      g.addColorStop(1, hexLerp(color, "#000000", 0.30));
+      g.addColorStop(1, tint(DARK, color, "#000000", 0.30));
       ctx.fillStyle = g;
       rrect(ctx, x, y, fw, h, r); ctx.fill();
       // gloss band along the top third
@@ -3218,7 +3225,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       ctx.globalAlpha = 1;
       // bright leading cap
       if (ratio < 0.99) {
-        ctx.fillStyle = hexLerp(color, "#ffffff", 0.55);
+        ctx.fillStyle = tint(GLINT, color, "#ffffff", 0.55);
         ctx.fillRect(x + fw - 2 * k, y, 2 * k, h);
       }
       ctx.restore();
@@ -3251,9 +3258,9 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       var fh = Math.max(w, h * ratio);
       var fy = y + h - fh;                       // grows up from the bottom
       var g = ctx.createLinearGradient(x, fy, x + w, fy);
-      g.addColorStop(0, hexLerp(color, "#ffffff", 0.30));
+      g.addColorStop(0, tint(LIGHT, color, "#ffffff", 0.30));
       g.addColorStop(0.55, color);
-      g.addColorStop(1, hexLerp(color, "#000000", 0.30));
+      g.addColorStop(1, tint(DARK, color, "#000000", 0.30));
       ctx.fillStyle = g;
       rrect(ctx, x, fy, w, fh, r); ctx.fill();
       // gloss band down the left third
@@ -3262,7 +3269,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       ctx.globalAlpha = 1;
       // bright cap at the top of the fill
       if (ratio < 0.99) {
-        ctx.fillStyle = hexLerp(color, "#ffffff", 0.55);
+        ctx.fillStyle = tint(GLINT, color, "#ffffff", 0.55);
         ctx.fillRect(x, fy, w, 2 * k);
       }
       ctx.restore();
@@ -7375,21 +7382,19 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
 
   // Pick player or escort drone. Tank drones pull more heat; closer = higher score.
   function pickCombatTarget(alien, player) {
-    var best = { kind: "player", x: player.x || 0, y: player.y || 0, ref: player, drone: null };
-    var bestS = 1 / Math.max(80, dist(alien, best));
-    var fleet = player && player.fleet;
-    if (!fleet || !fleet.length) return best;
-    for (var i = 0; i < fleet.length; i++) {
+    var ax = alien.x || 0, ay = alien.y || 0, dx = ax - (player.x || 0), dy = ay - (player.y || 0);
+    var drone = null, bestS = 1 / Math.max(80, Math.sqrt(dx * dx + dy * dy));
+    var fleet = player.fleet;
+    for (var i = 0; fleet && i < fleet.length; i++) {
       var d = fleet[i];
       if (!d || (d.hp != null && d.hp <= 0)) continue;
       var threat = d.cls === "tank" ? 2.6 : 1.35;
-      var s = threat / Math.max(60, dist(alien, d));
-      if (s > bestS) {
-        bestS = s;
-        best = { kind: "drone", x: d.x, y: d.y, ref: d, drone: d };
-      }
+      dx = ax - (d.x || 0); dy = ay - (d.y || 0);
+      var s = threat / Math.max(60, Math.sqrt(dx * dx + dy * dy));
+      if (s > bestS) { bestS = s; drone = d; }
     }
-    return best;
+    return drone ? { kind: "drone", x: drone.x, y: drone.y, ref: drone, drone: drone }
+      : { kind: "player", x: player.x || 0, y: player.y || 0, ref: player, drone: null };
   }
 
   function hitDrone(drone, amount) {
@@ -8139,7 +8144,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     for (var i = 0; i < rocks.length; i++) {
       var r = rocks[i];
       if (!r || r.active === false || r.mined || (r.towedBy && r.towedBy !== m.id)) continue;
-      var d = dist(m, r);
+      var dx = m.x - r.x, dy = m.y - r.y, d = dx * dx + dy * dy;   // squared: every miner looks at every rock in every frame
       if (d < bd) { bd = d; best = r; }
     }
     return best;
@@ -10979,24 +10984,26 @@ Object.assign(GAME, {
   //   are the mirror-halves of the eight surrounding cells, so every pair is
   //   visited exactly once.
   ROCK_NB: [[1, 0], [-1, 1], [0, 1], [1, 1]],
+  ROCK_GRID: { at: new Map(), cells: [] },   // used again every frame
   rockPairPass(near) {
-    const s = this.state, CELL = CONFIG.collCell, grid = new Map(), cells = [];
+    // all of them lie near the ship, so a cell's key is a small whole number counted from the ship's own cell
+    const s = this.state, CELL = CONFIG.collCell, { at: grid, cells } = this.ROCK_GRID, x0 = Math.floor(s.x / CELL) - 512, y0 = Math.floor(s.y / CELL) - 512; let used = 0; grid.clear();
     for (let a = 0; a < near.length; a++) {
       const i = near[a];
       if (this.isTowed("rocks", i)) continue;
-      const r = s.rocks[i], cx = Math.floor(r.x / CELL), cy = Math.floor(r.y / CELL), k = cx + ":" + cy;
+      const r = s.rocks[i], cx = Math.floor(r.x / CELL), cy = Math.floor(r.y / CELL), k = (cx - x0) * 1024 + cy - y0;
       let c = grid.get(k);
-      if (!c) { c = { cx, cy, list: [] }; grid.set(k, c); cells.push(c); }
+      if (!c) { c = cells[used] || (cells[used] = { key: 0, list: [] }); used++; c.key = k; c.list.length = 0; grid.set(k, c); }
       c.list.push(i);
     }
-    for (const c of cells) {
-      const L = c.list;
+    for (let n = 0; n < used; n++) {
+      const c = cells[n], L = c.list;
       for (let a = 0; a < L.length; a++) {
         const A = s.rocks[L[a]], ar = A.size * 20;
         for (let b = a + 1; b < L.length; b++) { const B = s.rocks[L[b]];
           this.circleHit(A, ar, A.mass, B, B.size * 20, B.mass); }
         for (const [ox, oy] of this.ROCK_NB) {
-          const oc = grid.get((c.cx + ox) + ":" + (c.cy + oy));
+          const oc = grid.get(c.key + ox * 1024 + oy);
           if (!oc) continue;
           for (const bi of oc.list) { const B = s.rocks[bi];
             this.circleHit(A, ar, A.mass, B, B.size * 20, B.mass); }
@@ -11583,29 +11590,33 @@ Object.assign(GAME, {
     for (const f of s.fields) {
       if (f.active || !f.discovered) continue;
       if (overview && !f.notable) continue;   // deep zoom-out: only landmark targets
-      const sp = this.S(f.x, f.y), haze = Math.max(16, f.r * z);
-      if (sp.x < -haze - 60 || sp.x > CONFIG.W + haze + 60 || sp.y < -haze - 60 || sp.y > CONFIG.H + haze + 60) continue;
-      // ghosted: a worked-out field stays on the chart but owes you nothing
-      const fade = this.fieldSpent(f) ? 0.3 : 1;
-      g.globalAlpha = fade;
-      if (overview) { this._drawFieldIcon(g, f, sp); g.globalAlpha = 1; continue; }   // clean single target icon
-      // near view: soft haze + a scatter of dots that reads as a real ore field
-      const grd = g.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, haze);
-      grd.addColorStop(0, hexA(f.col, 0.34)); grd.addColorStop(0.6, hexA(f.col, 0.12)); grd.addColorStop(1, "rgba(0,0,0,0)");
-      g.fillStyle = grd; g.beginPath(); g.ellipse(sp.x, sp.y, haze, haze * P, 0, 0, TAU); g.fill();
-      let seed = 0; for (let i = 0; i < f.id.length; i++) seed = (seed * 31 + f.id.charCodeAt(i)) | 0;
-      const rr = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
-      const dots = Math.min(12, 4 + (f.cap / 22 | 0)), ds = Math.max(1.4, 2.4 * z), spread = Math.max(haze * 0.82, f.r * 0.82 * z);
-      g.fillStyle = f.col; g.globalAlpha = 0.85 * fade;
-      for (let i = 0; i < dots; i++) { const a = rr() * TAU, d = Math.sqrt(rr()) * spread;
-        const dx = sp.x + Math.cos(a) * d, dy = sp.y + Math.sin(a) * d * P;
-        g.fillRect(dx - ds / 2, dy - ds / 2, ds, ds); }
-      g.globalAlpha = 1;
-      g.strokeStyle = hexA(f.col, 0.5); g.lineWidth = 1.2;
-      g.beginPath(); g.ellipse(sp.x, sp.y, haze, haze * P, 0, 0, TAU); g.stroke();
-      if (z <= 0.5) { g.font = "bold 9px monospace"; g.textAlign = "center";
-        g.fillStyle = hexA(f.col, 0.95); g.fillText(this._fieldLabel(f), sp.x, sp.y - haze * P - 5); g.textAlign = "left"; }
+      const haze = Math.max(16, f.r * z);
+      if (Math.abs((f.x - s.cam.x) * z) > CONFIG.W / 2 + haze + 60 || Math.abs((f.y - s.cam.y) * z * P) > CONFIG.H / 2 + haze + 60) continue;
+      this._drawField(g, f, z, haze, overview);
     }
+  },
+  _drawField(g, f, z, haze, overview) {
+    const P = CONFIG.pitch, sp = this.S(f.x, f.y);
+    // ghosted: a worked-out field stays on the chart but owes you nothing
+    const fade = this.fieldSpent(f) ? 0.3 : 1;
+    g.globalAlpha = fade;
+    if (overview) { this._drawFieldIcon(g, f, sp); g.globalAlpha = 1; return; }   // clean single target icon
+    // near view: soft haze + a scatter of dots that reads as a real ore field
+    const grd = g.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, haze);
+    grd.addColorStop(0, hexA(f.col, 0.34)); grd.addColorStop(0.6, hexA(f.col, 0.12)); grd.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grd; g.beginPath(); g.ellipse(sp.x, sp.y, haze, haze * P, 0, 0, TAU); g.fill();
+    let seed = 0; for (let i = 0; i < f.id.length; i++) seed = (seed * 31 + f.id.charCodeAt(i)) | 0;
+    const rr = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const dots = Math.min(12, 4 + (f.cap / 22 | 0)), ds = Math.max(1.4, 2.4 * z), spread = Math.max(haze * 0.82, f.r * 0.82 * z);
+    g.fillStyle = f.col; g.globalAlpha = 0.85 * fade;
+    for (let i = 0; i < dots; i++) { const a = rr() * TAU, d = Math.sqrt(rr()) * spread;
+      const dx = sp.x + Math.cos(a) * d, dy = sp.y + Math.sin(a) * d * P;
+      g.fillRect(dx - ds / 2, dy - ds / 2, ds, ds); }
+    g.globalAlpha = 1;
+    g.strokeStyle = hexA(f.col, 0.5); g.lineWidth = 1.2;
+    g.beginPath(); g.ellipse(sp.x, sp.y, haze, haze * P, 0, 0, TAU); g.stroke();
+    if (z <= 0.5) { g.font = "bold 9px monospace"; g.textAlign = "center";
+      g.fillStyle = hexA(f.col, 0.95); g.fillText(this._fieldLabel(f), sp.x, sp.y - haze * P - 5); g.textAlign = "left"; }
   },
   // nothing left to take — worth saying plainly, since the icon would otherwise
   // keep advertising a field the player has already stripped
@@ -12204,13 +12215,13 @@ Object.assign(GAME, {
   drawObstacles(g, items, isWorldVisible, z) {
     const s = this.state; if (!s.obstacles) return;
     const battle = s.playMode === "battle";
-    for (const o of s.obstacles) {
-      if (!isWorldVisible(o.x, o.y, o.r)) continue;
+    const body = o => {
       const pt = this.S(o.x, o.y), R = o.r * z;
       // iOS: skip multi-gradient paint for tiny on-screen bodies
-      if (battle && R < 6) continue;
+      if (battle && R < 6) return;
       items.push({ y: o.y, f: () => this._paintObstacle(g, o, pt.x, pt.y, R, battle) });
-    }
+    };
+    for (const o of s.obstacles) if (isWorldVisible(o.x, o.y, o.r)) body(o);
   },
   _paintObstacle(g, o, x, y, R, simple) {
     // Battle terrain carries a real PNG body (planetoid / asteroid)
@@ -13166,9 +13177,8 @@ Object.assign(GAME, {
       } });
     }
     const battleRocks = s.playMode === "battle";
-    for (let i = 0; i < s.rocks.length; i++) {
-      const r = s.rocks[i];
-      if (!r || r.active === false || !inReach(r, r.size * 20)) continue;
+    // Only what is in reach gets as far as a function of its own: a loop whose body holds one makes garbage for every rock.
+    const rock = r => {
       const pt = this.S(r.x, r.y);
       // Battle scenery: skip tint/gradient path (fill-rate + CPU on iOS)
       if (battleRocks && r.battle) {
@@ -13181,7 +13191,7 @@ Object.assign(GAME, {
             g.beginPath(); g.arc(pt.x, pt.y, Math.max(3, r.size * 14 * z), 0, TAU); g.fill();
           }
         } });
-        continue;
+        return;
       }
       items.push({ y: r.y, f: () => {
         if (r.outer) {
@@ -13204,16 +13214,17 @@ Object.assign(GAME, {
           g.fillStyle = "#1c2430"; g.fillRect(pt.x - bw / 2, by, bw, 3);
           g.fillStyle = "#ff8f6b"; g.fillRect(pt.x - bw / 2, by, bw * Math.max(0, r.hp / r.maxHp), 3); }
       } });
-    }
-    for (const j of s.junk) {
-      if (!j.active || !inReach(j, j.r)) continue;
+    };
+    for (const r of s.rocks) if (r && r.active !== false && inReach(r, r.size * 20)) rock(r);
+    const floater = j => {
       const pt = this.S(j.x, j.y);
       // Real PNG hero shot per junk type (junk_can/panel/crate/debris). ×3.6
       // (was ×5, 2026-07-17 look/feel pass): salvage should read as pickups a
       // notch under the ore rocks, not compete with them for the screen.
       items.push({ y: j.y, f: () => {
         if (!ART.draw(g, j.key, pt.x, pt.y, j.r * 3.6 * z, j.rot))
-          SPRITES.draw(g, j.key, pt.x, pt.y, j.r * 2.6 / SPRITES.defs[j.key].w * z, j.rot); } }); }
+          SPRITES.draw(g, j.key, pt.x, pt.y, j.r * 2.6 / SPRITES.defs[j.key].w * z, j.rot); } }); };
+    for (const j of s.junk) if (j.active && inReach(j, j.r)) floater(j);
     for (const b of s.enemyBases) {
       if (!isWorldVisible(b.x, b.y, b.r * 2)) continue;
       const pt = this.S(b.x, b.y);
@@ -13665,8 +13676,7 @@ Object.assign(GAME, {
     return !!(r && sc.has(r.id));
   },
 
-  // A small Uint8Array over just the cells on screen — built fresh each frame,
-  // so there is no cache to go stale and no full-disc walk.
+  // A small Uint8Array over just the cells on screen: no full-disc walk.
   _fogWin(minTx, maxTx, minTy, maxTy) {
     const s = this.state;
     if (!s.exploredTiles) return null;
@@ -13689,11 +13699,11 @@ Object.assign(GAME, {
   },
 
   // ---- frontier ink --------------------------------------------------------
-  // Walk one canonical edge, writing screen-space points into `out`. Detail
+  // Walk one canonical edge, writing world points into `out`. Detail
   // varies by STRIDE over a fixed 24 slots, so zooming refines the same curve
   // instead of morphing it. The sin(πt) envelope pins the wobble to zero at both
   // endpoints, so consecutive edges meet exactly at the shared jittered vertex.
-  _fogEdgePts(ex, ey, axis, cell, stride, project, out, n) {
+  _fogEdgePts(ex, ey, axis, cell, stride, out, n) {
     const F = FOG_INK, NS = F.NSEG;
     const v0x = ex, v0y = ey, v1x = ex + (axis ? 0 : 1), v1y = ey + (axis ? 1 : 0);
     const p0x = v0x * cell + F.vjx(v0x, v0y, cell), p0y = v0y * cell + F.vjy(v0x, v0y, cell);
@@ -13703,37 +13713,47 @@ Object.assign(GAME, {
     for (let i = 0; i <= NS; i += stride) {
       const t = i / NS;
       const w = (F.hash3(ex, ey, axis * 64 + i + 101) * 2 - 1) * F.PJIT * cell * Math.sin(Math.PI * t);
-      const p = project(p0x + dx * t + nx * w, p0y + dy * t + ny * w);
-      out[n++] = p.x; out[n++] = p.y;
+      out[n++] = p0x + dx * t + nx * w; out[n++] = p0y + dy * t + ny * w;
     }
     if ((NS % stride) !== 0) {   // always land on the shared endpoint
-      const p = project(p1x, p1y); out[n++] = p.x; out[n++] = p.y;
+      out[n++] = p1x; out[n++] = p1y;
     }
     out[n++] = NaN; out[n++] = NaN;   // pen-up marker between edges
     return n;
   },
-  // Trace one cell as a closed jittered quad, appended as a SUBPATH. Because
+  // One cell as a closed jittered quad, written into `out` like an edge. Because
   // the corner offsets come from the shared lattice vertices, neighbouring
   // cells' quads meet exactly — so filling every cell of a group in ONE path
   // unions them (nonzero winding cancels the interior edges, no seams) and
   // only the group's OUTER boundary comes out torn. This is what makes the
   // paper itself ragged; an ink line traced over square fills never would.
-  _fogTileSubpath(g, tx, ty, cell, stride, project, scratch) {
-    const seg = (ex, ey, axis, rev, first) => {
-      const n = this._fogEdgePts(ex, ey, axis, cell, stride, project, scratch, 0) - 2;   // drop the NaN marker
-      if (rev) { for (let i = n - 2; i >= 0; i -= 2) (first && i === n - 2 ? g.moveTo : g.lineTo).call(g, scratch[i], scratch[i + 1]); }
-      else { for (let i = 0; i < n; i += 2) (first && i === 0 ? g.moveTo : g.lineTo).call(g, scratch[i], scratch[i + 1]); }
-    };
-    seg(tx, ty, 0, false, true);        // top,    left → right
-    seg(tx + 1, ty, 1, false, false);   // right,  top → bottom
-    seg(tx, ty + 1, 0, true, false);    // bottom, right → left
-    seg(tx, ty, 1, true, false);        // left,   bottom → top
-    g.closePath();
+  _fogTilePts(tx, ty, cell, stride, out, n) {
+    n = this._fogEdgePts(tx, ty, 0, cell, stride, out, n) - 2;           // top,    left → right; without its pen-up
+    n = this._fogEdgePts(tx + 1, ty, 1, cell, stride, out, n) - 2;       // right,  top → bottom
+    let a = n; n = this._fogEdgePts(tx, ty + 1, 0, cell, stride, out, n) - 2; this._fogTurn(out, a, n);   // bottom, right → left
+    a = n; n = this._fogEdgePts(tx, ty, 1, cell, stride, out, n); this._fogTurn(out, a, n - 2);           // left,   bottom → top
+    return n;
+  },
+  _fogTurn(out, a, b) {   // the points from a to b, the other way round
+    for (b -= 2; a < b; a += 2, b -= 2) {
+      const x = out[a], y = out[a + 1]; out[a] = out[b]; out[a + 1] = out[b + 1]; out[b] = x; out[b + 1] = y;
+    }
+  },
+  // Points in `buf` one cell takes at most: four edges and a pen-up.
+  _fogTileRoom(stride) { return 8 * (Math.ceil(FOG_INK.NSEG / stride) + 2) + 2; },
+  // Add the quads of a buffer to the path. `at` takes world points to the canvas: x * kx + ax, y * ky + ay.
+  _fogTilePath(g, buf, np, at) {
+    let pen = false;
+    for (let i = 0; i < np; i += 2) {
+      if (buf[i] !== buf[i]) { g.closePath(); pen = false; continue; }
+      const x = buf[i] * at.kx + at.ax, y = buf[i + 1] * at.ky + at.ay;
+      if (pen) g.lineTo(x, y); else { g.moveTo(x, y); pen = true; }
+    }
   },
 
   // Replay a point buffer as ONE path — two stroke() calls total for the whole
   // frontier, however many edges it holds.
-  _fogEdgeStroke(g, buf, np, w, style) {
+  _fogEdgeStroke(g, buf, np, at, w, style) {
     if (np < 6) return;
     g.strokeStyle = style; g.lineWidth = w;
     g.lineJoin = "round"; g.lineCap = "round";
@@ -13741,7 +13761,8 @@ Object.assign(GAME, {
     let pen = false;
     for (let i = 0; i < np; i += 2) {
       if (buf[i] !== buf[i]) { pen = false; continue; }        // NaN → pen up
-      if (!pen) { g.moveTo(buf[i], buf[i + 1]); pen = true; } else g.lineTo(buf[i], buf[i + 1]);
+      const x = buf[i] * at.kx + at.ax, y = buf[i + 1] * at.ky + at.ay;
+      if (!pen) { g.moveTo(x, y); pen = true; } else g.lineTo(x, y);
     }
     g.stroke();
     g.lineWidth = 1;
@@ -13750,11 +13771,38 @@ Object.assign(GAME, {
     if (!this._fogPts || this._fogPts.length < need) this._fogPts = new Float64Array(Math.max(4096, need * 2));
     return this._fogPts;
   },
-  // separate from _fogBuf: _fogTileSubpath borrows one while the ink pass owns the other
-  _fogScratch() {
-    if (!this._fogScr) this._fogScr = new Float64Array(4 * (FOG_INK.NSEG + 8));
-    return this._fogScr;
+
+  // What the overlay draws, in world points: the paper of both tiers and the ink between known and unknown. Made anew
+  // only when the cells on screen, what is known of them or the detail change; a frame in between only moves it.
+  _fogShape(minTx, maxTx, minTy, maxTy, stride, torn) {
+    const s = this.state, sc = s.scannedRegions, sn = sc ? sc.size : 0, t = CONFIG.FOG_TILE, c = this._fogSeen || (this._fogSeen = { win: null, paper: [new Float64Array(0), new Float64Array(0)], np: [0, 0], ink: new Float64Array(0), ni: 0 });
+    if (c.win && c.x0 === minTx && c.x1 === maxTx && c.y0 === minTy && c.y1 === maxTy && c.stride === stride && c.torn === torn
+        && c.tiles === s.exploredTiles && c.n === s.exploredTiles.size && c.scan === sc && c.sn === sn) return c;
+    const win = c.win = this._fogWin(minTx, maxTx, minTy, maxTy); if (!win) return null;
+    c.x0 = minTx; c.x1 = maxTx; c.y0 = minTy; c.y1 = maxTy; c.stride = stride; c.torn = torn; c.tiles = s.exploredTiles; c.n = s.exploredTiles.size; c.scan = sc; c.sn = sn;
+    const room = this._fogTileRoom(stride) * win.w * win.h; if (c.ink.length < room) c.ink = new Float64Array(room * 2);
+    for (const tier of [this.FOG_UNKNOWN, this.FOG_SCANNED]) {
+      let n = 0;
+      for (let ty = minTy; ty <= maxTy; ty++) for (let tx = minTx; tx <= maxTx; tx++) {
+        if (this._fogStateAt(win, tx, ty) !== tier) continue;
+        if (!n && c.paper[tier].length < room) c.paper[tier] = new Float64Array(room * 2);
+        if (torn) n = this._fogTilePts(tx, ty, t, stride, c.paper[tier], n);
+        else { c.paper[tier][n++] = tx * t; c.paper[tier][n++] = ty * t; }   // a plain cell: its corner
+      }
+      c.np[tier] = n;
+    }
+    // Only unknown cells emit ink, and only on sides facing known space, so no edge is ever inked twice.
+    let n = 0; const unknown = (tx, ty) => this._fogStateAt(win, tx, ty) === this.FOG_UNKNOWN;
+    for (let ty = minTy; ty <= maxTy; ty++) for (let tx = minTx; tx <= maxTx; tx++) {
+      if (!unknown(tx, ty)) continue;
+      if (!unknown(tx, ty - 1)) n = this._fogEdgePts(tx, ty, 0, t, stride, c.ink, n);
+      if (!unknown(tx, ty + 1)) n = this._fogEdgePts(tx, ty + 1, 0, t, stride, c.ink, n);
+      if (!unknown(tx - 1, ty)) n = this._fogEdgePts(tx, ty, 1, t, stride, c.ink, n);
+      if (!unknown(tx + 1, ty)) n = this._fogEdgePts(tx + 1, ty, 1, t, stride, c.ink, n);
+    }
+    c.ni = n; return c;
   },
+  FOG_AT: { kx: 1, ax: 0, ky: 1, ay: 0 },   // where the overlay lies in this frame
 
   // ---- surface A: in-world overlay -----------------------------------------
   // Bounded by the viewport, so the cell count is a few hundred at zoomMin. The
@@ -13770,10 +13818,15 @@ Object.assign(GAME, {
     const halfW = CONFIG.W / 2 / z, halfH = CONFIG.H / 2 / z / P;
     const minTx = Math.floor((s.cam.x - halfW) / t) - 1, maxTx = Math.ceil((s.cam.x + halfW) / t) + 1;
     const minTy = Math.floor((s.cam.y - halfH) / t) - 1, maxTy = Math.ceil((s.cam.y + halfH) / t) + 1;
-    const gr = this._fogWin(minTx, maxTx, minTy, maxTy);
-    if (!gr) { this._fogFlatFallback(g, z); return; }
-    const cx = CONFIG.W / 2 - s.cam.x * z, cy = CONFIG.H / 2 - s.cam.y * z * P;   // inlined S()
-    const sx = wx => wx * z + cx, sy = wy => wy * z * P + cy;
+    const edgeLen = t * z;
+    const stride = edgeLen < 120 ? 8 : edgeLen < 340 ? 4 : edgeLen < 900 ? 2 : 1;
+    // below ~34px a cell's ±11% tear is under half a pixel — invisible, and
+    // hundreds of jittered quads a frame for nothing
+    const torn = edgeLen >= 34;
+    const shape = this._fogShape(minTx, maxTx, minTy, maxTy, stride, torn);
+    if (!shape) { this._fogFlatFallback(g, z); return; }
+    const at = this.FOG_AT, cx = CONFIG.W / 2 - s.cam.x * z, cy = CONFIG.H / 2 - s.cam.y * z * P;   // inlined S()
+    at.kx = z; at.ky = z * P;
 
     // Paper, as one torn-edged polygon per knowledge tier. The pattern is
     // world-locked in TRANSLATION but fixed in SCALE: no crawl when you pan, no
@@ -13782,26 +13835,15 @@ Object.assign(GAME, {
     // hatch to 39.4° and read as a rendering bug.
     const Q = F.PATCH;
     const ox = -((((s.cam.x * z) % Q) + Q) % Q), oy = -((((s.cam.y * z * P) % Q) + Q) % Q);
-    const proj = (wx, wy) => ({ x: sx(wx) - ox, y: sy(wy) - oy });
-    const edgeLen = t * z;
-    const stride = edgeLen < 120 ? 8 : edgeLen < 340 ? 4 : edgeLen < 900 ? 2 : 1;
-    // below ~34px a cell's ±11% tear is under half a pixel — invisible, and
-    // hundreds of jittered quads a frame for nothing
-    const torn = edgeLen >= 34;
-    const scratch = this._fogScratch();
+    at.ax = cx - ox; at.ay = cy - oy;
     g.save();
     g.translate(ox, oy);
-    for (const tier of [this.FOG_UNKNOWN, this.FOG_SCANNED]) {
-      let any = false;
+    for (let tier = this.FOG_UNKNOWN; tier <= this.FOG_SCANNED; tier++) {
+      const buf = shape.paper[tier], n = shape.np[tier];
+      if (!n) continue;
       g.beginPath();
-      for (let ty = minTy; ty <= maxTy; ty++) for (let tx = minTx; tx <= maxTx; tx++) {
-        if (this._fogStateAt(gr, tx, ty) !== tier) continue;
-        if (torn) this._fogTileSubpath(g, tx, ty, t, stride, proj, scratch);
-        else { const p0 = proj(tx * t, ty * t), p1 = proj((tx + 1) * t, (ty + 1) * t);
-               g.rect(p0.x, p0.y, p1.x - p0.x + 0.5, p1.y - p0.y + 0.5); }
-        any = true;
-      }
-      if (!any) continue;
+      if (torn) this._fogTilePath(g, buf, n, at);
+      else for (let i = 0; i < n; i += 2) g.rect(buf[i] * at.kx + at.ax, buf[i + 1] * at.ky + at.ay, t * at.kx + 0.5, t * at.ky + 0.5);
       const scanned = tier === this.FOG_SCANNED;
       g.globalAlpha = scanned ? 0.38 : F.paperA;
       g.fillStyle = scanned ? F.scanFill : F.paperSolid;
@@ -13826,27 +13868,17 @@ Object.assign(GAME, {
         for (let i = 0; i < 7; i++) {
           const wx = r.cx - cell / 2 + FOG_INK.hash3(r.col, r.row, 40 + 2 * i) * cell;
           const wy = r.cy - cell / 2 + FOG_INK.hash3(r.col, r.row, 41 + 2 * i) * cell;
-          if (this._fogStateAt(gr, Math.floor(wx / t), Math.floor(wy / t)) !== this.FOG_SCANNED) continue;
-          g.beginPath(); g.arc(sx(wx), sy(wy), tickR, 0, TAU); g.fill();
+          if (this._fogStateAt(shape.win, Math.floor(wx / t), Math.floor(wy / t)) !== this.FOG_SCANNED) continue;
+          g.beginPath(); g.arc(wx * at.kx + cx, wy * at.ky + cy, tickR, 0, TAU); g.fill();
         }
       }
     }
 
-    // Frontier ink along the torn edge. Only unknown cells emit, and only on
-    // sides facing known space, so no edge is ever inked twice.
-    const inkProj = (wx, wy) => ({ x: sx(wx), y: sy(wy) });
-    const buf = this._fogBuf((maxTx - minTx + 3) * (maxTy - minTy + 3) * 4 * (F.NSEG + 4) * 2);
-    let n = 0;
-    for (let ty = minTy; ty <= maxTy; ty++) for (let tx = minTx; tx <= maxTx; tx++) {
-      if (this._fogStateAt(gr, tx, ty) !== this.FOG_UNKNOWN) continue;
-      if (this._fogStateAt(gr, tx, ty - 1) !== this.FOG_UNKNOWN) n = this._fogEdgePts(tx, ty, 0, t, stride, inkProj, buf, n);
-      if (this._fogStateAt(gr, tx, ty + 1) !== this.FOG_UNKNOWN) n = this._fogEdgePts(tx, ty + 1, 0, t, stride, inkProj, buf, n);
-      if (this._fogStateAt(gr, tx - 1, ty) !== this.FOG_UNKNOWN) n = this._fogEdgePts(tx, ty, 1, t, stride, inkProj, buf, n);
-      if (this._fogStateAt(gr, tx + 1, ty) !== this.FOG_UNKNOWN) n = this._fogEdgePts(tx + 1, ty, 1, t, stride, inkProj, buf, n);
-    }
+    // Frontier ink along the torn edge.
+    at.ax = cx; at.ay = cy;
     const w = Math.max(1.1, Math.min(2.4, 1.6 * Math.pow(z, 0.35)));
-    this._fogEdgeStroke(g, buf, n, w * 2.1, F.edgeBleed);
-    this._fogEdgeStroke(g, buf, n, w, F.edgeInk);
+    this._fogEdgeStroke(g, shape.ink, shape.ni, at, w * 2.1, F.edgeBleed);
+    this._fogEdgeStroke(g, shape.ink, shape.ni, at, w, F.edgeInk);
   },
 
   // The pre-ink flat wash, kept verbatim as the fallback whenever the paper
@@ -13936,8 +13968,7 @@ Object.assign(GAME, {
     // few thousand you actually flew through. Punched as ONE path so nonzero
     // winding unions the tiles (no seams) and only the corridor's outer boundary
     // comes out torn.
-    const bProj = (wx, wy) => ({ x: bx(wx), y: by(wy) });
-    const bScratch = this._fogScratch();
+    const at = { kx: K, ax: R2 * K, ky: K, ay: R2 * K }, quad = this._fogBuf(this._fogTileRoom(4));
     const kv = this._fogKV || (this._fogKV = [0, 0]);
     // above this many tiles the per-tile tear is invisible on a 1024px bake
     // anyway, so plain rects buy back the time
@@ -13947,7 +13978,7 @@ Object.assign(GAME, {
     for (const key of tiles) {
       if (!this._fogKey(key, kv)) continue;
       const tx = kv[0], ty = kv[1];
-      if (tornPunch) this._fogTileSubpath(b, tx, ty, t, 4, bProj, bScratch);
+      if (tornPunch) this._fogTilePath(b, quad, this._fogTilePts(tx, ty, t, 4, quad, 0), at);
       else b.rect(bx(tx * t), by(ty * t), t * K + 0.5, t * K + 0.5);
       punched = true;
     }
@@ -14036,12 +14067,11 @@ Object.assign(GAME, {
     const eds = this._fogInkEdges();
     const c = this._fogInkC;
     if (c && c.eds === eds && c.stride === stride) return c;
-    const world = (wx, wy) => ({ x: wx, y: wy });          // identity: stay in world space
     const per = Math.ceil(FOG_INK.NSEG / stride) + 3;
     const buf = new Float64Array(Math.max(4096, (eds.ne / 3) * per * 2 + 16));
     let n = 0;
     for (let i = 0; i < eds.ne; i += 3)
-      n = this._fogEdgePts(eds.e[i], eds.e[i + 1], eds.e[i + 2], t, stride, world, buf, n);
+      n = this._fogEdgePts(eds.e[i], eds.e[i + 1], eds.e[i + 2], t, stride, buf, n);
     this._fogInkC = { pts: buf, np: n, eds, stride };
     return this._fogInkC;
   },
@@ -14055,12 +14085,12 @@ Object.assign(GAME, {
     // inline mapPoint — an allocated {x,y} per point would be the new bottleneck
     const geo = this._mapGeom();
     const kx = geo.scale / geo.worldR;
-    const ax = geo.cx - geo.focusX * kx, ay = geo.cy - geo.focusY * kx;
+    const ax = geo.cx - geo.focusX * kx, ay = geo.cy - geo.focusY * kx, at = { kx, ax, ky: kx, ay };
     const pad = t * 2;
     const vx0 = (0 - ax) / kx - pad, vx1 = (CONFIG.W - ax) / kx + pad;
     const vy0 = (0 - ay) / kx - pad, vy1 = (CONFIG.H - ay) / kx + pad;
     const src = cache.pts, out = this._fogBuf(cache.np);
-    // transform run by run, dropping whole runs that fall off screen — at high
+    // run by run, dropping whole runs that fall off screen — at high
     // zoom that is nearly all of them
     let n = 0, i = 0;
     while (i < cache.np) {
@@ -14070,14 +14100,14 @@ Object.assign(GAME, {
       for (let p = i; p < j; p += 2)
         if (src[p] >= vx0 && src[p] <= vx1 && src[p + 1] >= vy0 && src[p + 1] <= vy1) { vis = true; break; }
       if (vis) {
-        for (let p = i; p < j; p += 2) { out[n++] = src[p] * kx + ax; out[n++] = src[p + 1] * kx + ay; }
+        for (let p = i; p < j; p++) out[n++] = src[p];
         out[n++] = NaN; out[n++] = NaN;
       }
       i = j + 2;
     }
     const w = Math.max(0.9, Math.min(2.0, 0.9 + edgeLen * 0.012));
-    this._fogEdgeStroke(g, out, n, w * 2.4, FOG_INK.edgeBleed);
-    this._fogEdgeStroke(g, out, n, w, FOG_INK.edgeInk);
+    this._fogEdgeStroke(g, out, n, at, w * 2.4, FOG_INK.edgeBleed);
+    this._fogEdgeStroke(g, out, n, at, w, FOG_INK.edgeInk);
   },
 
   _mapFogFlatFallback(g) {
@@ -14138,15 +14168,20 @@ Object.assign(GAME, {
       check(this._fogKey("3,-4", [0, 0]) === true, "a real tile key must parse");
       // edge points: endpoints are pinned to the shared jittered vertex
       const out = new Float64Array(256);
-      const id = (x, y) => ({ x, y });
-      const nA = this._fogEdgePts(2, 3, 1, 2000, 1, id, out, 0);      // left side of (2,3)
+      const nA = this._fogEdgePts(2, 3, 1, 2000, 1, out, 0);      // left side of (2,3)
       const ax = out[0], ay = out[1], bx2 = out[nA - 4], by2 = out[nA - 3];
       const out2 = new Float64Array(256);
-      const nB = this._fogEdgePts(2, 4, 1, 2000, 1, id, out2, 0);      // the edge below it
+      const nB = this._fogEdgePts(2, 4, 1, 2000, 1, out2, 0);      // the edge below it
       check(Math.abs(out2[0] - bx2) < 1e-6 && Math.abs(out2[1] - by2) < 1e-6,
         "adjacent frontier edges must share an endpoint exactly (gap at the corner)");
       check(ax === 2 * 2000 + FOG_INK.vjx(2, 3, 2000), "edge start must sit on the jittered lattice vertex");
       check(nB > 0, "edge produced no points");
+      // what the overlay draws is kept while nothing changes, and made anew when the ship finds out more
+      const look = () => this._fogShape(stx - 4, stx + 4, sty - 4, sty + 4, 4, true), sum = c => c.np[0] + c.np[1] + c.ni, one = look(), ink = one.ink, was = [...ink.subarray(0, one.ni)].join(), size = sum(one);
+      check(one.np[0] > 0 && one.ni > 0, "the edge of the known must show paper and ink");
+      ink[0] += 1; check(look().ink[0] === ink[0], "an unchanged view must be drawn from what is kept"); ink[0] -= 1;
+      s.exploredTiles.add((stx + 4) + "," + (sty + 4)); check(sum(look()) !== size, "a new tile must change the overlay");
+      s.exploredTiles.delete((stx + 4) + "," + (sty + 4)); check(sum(look()) === size && [...one.ink.subarray(0, one.ni)].join() === was, "the same view must give the same points");
     } catch (e) { fails.push("FAIL: fogSelfTest threw: " + (e && e.message)); }
     return fails;
   },
@@ -14203,9 +14238,13 @@ const DronePilot = (() => {
   // ---- flight state ---------------------------------------------------------
   function body(d) {
     let b = bodies.get(d);
+    // Every field a drone can come to have is named here, so that all of them have one form: the browser reads numbers
+    // from objects of many forms by making a new one each time, and every drone looks at every other.
     if (!b) bodies.set(d, b = { d, x: d.x, y: d.y, vx: d.vx || 0, vy: d.vy || 0, h: 0, spin: 0, bank: 0, roll: 0,
       thrust: 0, boost: 0, gx: d.x, gy: d.y, fresh: true, record: false, rx: d.x, ry: d.y, seen: -1, clock: 0,
-      plane: 0, ride: 0, weave: 0, pool: (d.hp || 0) + (d.shield || 0), shots: 0, shotKind: "laser", hits: 0, hitAngle: 0 });
+      plane: 0, ride: 0, weave: 0, pool: (d.hp || 0) + (d.shield || 0), shots: 0, shotKind: "laser", hits: 0, hitAngle: 0,
+      still: false, moved: false, side: 0, sideAt: null, sideT: 0, hook: 0, leg: null, shipKeep: null, foeKeep: null, foeId: null, eight: 0, eightAt: -9, quarter: 0, base: 0,
+      mate: null, mateAt: 0, mateRun: 0, mateSide: 0, fireSide: 0, towSide1: 0, towSide2: 0, towSide3: 0, towSide4: 0, towSide5: 0, towSide6: 0, towSide7: 0, towSide8: 0, lookT: null, view: null });
     return b;
   }
   function put(b, x, y, h, vx, vy) {
@@ -14254,27 +14293,27 @@ const DronePilot = (() => {
     let px = 0, py = 0;
     for (const q of live) {
       if (q === b || q.still || abs(q.seen - now) >= 0.3) continue;
-      let rx = b.x - q.x, ry = b.y - q.y; let d = hypot(rx, ry);
-      if (d > 260) continue;
+      let rx = b.x - q.x, ry = b.y - q.y, d = rx * rx + ry * ry;   // every drone looks at every other
+      if (d > 67600) continue; d = sqrt(d);
       if (d < 0.5) { const a = (b.d.id || 0) * 2.4; rx = cos(a); ry = sin(a); d = 1; }
       if (d < 54) { const k = (54 - d) * 5 / d; px += rx * k; py += ry * k; }
       const wx = b.vx - q.vx, wy = b.vy - q.vy, w2 = wx * wx + wy * wy;
       const t = w2 > 100 ? -(rx * wx + ry * wy) / w2 : 0;
       if (t > 0 && t < 0.9) {
-        let mx = rx + wx * t, my = ry + wy * t, m = hypot(mx, my);
+        let mx = rx + wx * t, my = ry + wy * t, m = sqrt(mx * mx + my * my);
         if (m < 46) {
           if (m < 3) { const w = sqrt(w2), f = 1; mx = -wy / w * f; my = wx / w * f; m = 1; }   // head on: both keep right
           const k = (46 - min(46, m)) * 3.4 * (1 - t / 0.9) / m; px += mx * k; py += my * k;
         }
       }
     }
-    const p = hypot(px, py), top = 130, k = p > top ? top / p : 1; PUSH[0] = px * k; PUSH[1] = py * k; return PUSH;
+    const p = sqrt(px * px + py * py), top = 130, k = p > top ? top / p : 1; PUSH[0] = px * k; PUSH[1] = py * k; return PUSH;
   }
 
   function steer(b, g, h) {
     b.gx = g.x; b.gy = g.y;
     let tx = g.x - b.x, ty = g.y - b.y, far = hypot(tx, ty);
-    if ((b.sideT = (b.sideT || 0) - h) <= 0) b.side = 0;
+    if ((b.sideT -= h) <= 0) b.side = 0;
     if (g.keep) for (const o of g.keep) { const w = around(b, g, tx, ty, o); if (w) { tx = w.x; ty = w.y; far = w.far; break; } }
     const acc = LIMIT.acc + g.push, brake = LIMIT.brake + g.push, grip = LIMIT.grip + g.push;
     // speed wanted: that of the place, plus closing speed that can still be braked off in time
@@ -16481,7 +16520,7 @@ Object.assign(GAME, {
   // ---- tractor tow chain ----
   towBody(t) { return t.arr === "rocks" ? this.state.rocks[t.i] : this.state.junk[t.i]; },
   towRadius(t) { const b = this.towBody(t); return t.arr === "rocks" ? b.size * 20 : b.r; },
-  isTowed(arr, i) { return this.state.tows.some(t => t.arr === arr && t.i === i); },
+  isTowed(arr, i) { for (const t of this.state.tows) if (t.i === i && t.arr === arr) return true; return false; },   // asked for every rock near the ship, every frame
   nearestGrabbable(range) {
     const s = this.state; let best = null, bd = range;
     for (let i = 0; i < s.rocks.length; i++) { if (!s.rocks[i].active || this.isTowed("rocks", i)) continue;
@@ -20831,7 +20870,6 @@ Object.assign(GAME, {
   },
   _tickReclaim(o, dt) {
     const s = this.state, atk = o.underAttack;
-    if (!atk) return;
     if (atk.aliens) {   // live battle — repelled when the whole squad is down
       if (atk.aliens.every(a => a.state === "DEAD" || a.hp.hull <= 0)) {
         o.underAttack = null;
@@ -20904,7 +20942,7 @@ Object.assign(GAME, {
     this._scheduleReclaim(dt);
     s.atOutpost = null;   // refreshed below: owned outpost in dock range → DOCK button
     for (const o of s.outposts) {
-      const d = this.dist(s.x, s.y, o.x, o.y);
+      const dx = o.x - s.x, dy = o.y - s.y, d = Math.sqrt(dx * dx + dy * dy);   // Math.hypot makes garbage
       // safety net: any damage path that zeroes the hull flips the platform
       if (o.hull <= 0 && o.owner !== "player") this._captureOutpostByForce(o);
       if (!o.discovered && d < C.fieldDiscoverR) {   // proximity only — a survey gives a contact, not an ID
@@ -21025,42 +21063,41 @@ Object.assign(GAME, {
         if (o.owner === "player") s.atOutpost = o.id;   // DOCK opens the outpost menu
       }
       // Faction reclaim waves are campaign-only (battle uses P2 + S&D pressure)
-      if (s.playMode !== "battle") this._tickReclaim(o, dt);
+      if (o.underAttack && s.playMode !== "battle") this._tickReclaim(o, dt);
     }
   },
 
   // ---- rendering: world sprite + drone ring + HUD banner ----
   drawOutposts(g, items, isWorldVisible, z) {
-    const s = this.state, P = CONFIG.pitch;
-    for (const o of s.outposts) {
-      if (!o.discovered || !isWorldVisible(o.x, o.y, 120)) continue;
-      const pt = this.S(o.x, o.y), col = this.outpostFactionCol(o);
-      items.push({ y: PLACES.under(o, o.y), f: () => {
-        // 130→170px @ z=1 (Phase 2 size bump) with a 24px screen-size floor so a held pad never vanishes at max
-        // zoom-out; ring/drones/label key off oW and follow the floor.
-        const oW = Math.max(24, 170 * z), model = PLACES.draw(g, o, pt.x, pt.y), small = !model || oW < PLACES.LAMPS;
-        const art = o.owner === "player" && !s.playerFaction ? "outpost_player" : this.outpostSkin(o);
-        if (!model && !ART.draw(g, art, pt.x, pt.y, oW, 0) &&
-            !(o.owner !== "player" && ART.draw(g, "outpost_enemy", pt.x, pt.y, oW, 0)))
-          SPRITES.draw(g, "outpost", pt.x, pt.y, oW * 1.5 / 128, 0);   // procedural fallback (native 128, deck ≈ ownership ring)
-        // ownership ring — hugs the platform edge (line width keeps a floor so
-        // the stroke never vanishes, matching the ship's shield ring). The model's own lamps say both, once they can be seen.
-        const oR = oW * 0.53;
-        if (small) {
-          g.strokeStyle = col; g.lineWidth = Math.max(1.2, 2 * z); g.globalAlpha = 0.85;
-          g.beginPath(); g.ellipse(pt.x, pt.y, oR, oR * P, 0, 0, TAU); g.stroke();
-          g.globalAlpha = 1;
-        }
-        if (small && o.underAttack) { const pulse = 0.5 + 0.5 * Math.sin(s.t * 6);
-          g.strokeStyle = `rgba(255,80,96,${0.4 + pulse * 0.5})`; g.lineWidth = Math.max(1.5, 3 * z);
-          g.beginPath(); g.ellipse(pt.x, pt.y, oW * 0.72, oW * 0.72 * P, 0, 0, TAU); g.stroke(); }
-        if (z > 0.10) { g.font = `bold ${Math.max(8, 10 * z) | 0}px monospace`; g.textAlign = "center";
-          g.fillStyle = col;
-          const tag = o.owner === "player" ? "★ " : "◆ ";
-          g.fillText(tag + "OUTPOST " + this.regionLabel(this.regionGet(o.regionId)), pt.x, pt.y - (model ? PLACES.top(o) : oR) - 6);
-          g.textAlign = "left"; }
-      } });
-    }
+    for (const o of this.state.outposts) if (o.discovered && isWorldVisible(o.x, o.y, 120)) this._drawOutpost(g, items, o, z);
+  },
+  _drawOutpost(g, items, o, z) {
+    const s = this.state, P = CONFIG.pitch, pt = this.S(o.x, o.y), col = this.outpostFactionCol(o);
+    items.push({ y: PLACES.under(o, o.y), f: () => {
+      // 130→170px @ z=1 (Phase 2 size bump) with a 24px screen-size floor so a held pad never vanishes at max
+      // zoom-out; ring/drones/label key off oW and follow the floor.
+      const oW = Math.max(24, 170 * z), model = PLACES.draw(g, o, pt.x, pt.y), small = !model || oW < PLACES.LAMPS;
+      const art = o.owner === "player" && !s.playerFaction ? "outpost_player" : this.outpostSkin(o);
+      if (!model && !ART.draw(g, art, pt.x, pt.y, oW, 0) &&
+          !(o.owner !== "player" && ART.draw(g, "outpost_enemy", pt.x, pt.y, oW, 0)))
+        SPRITES.draw(g, "outpost", pt.x, pt.y, oW * 1.5 / 128, 0);   // procedural fallback (native 128, deck ≈ ownership ring)
+      // ownership ring — hugs the platform edge (line width keeps a floor so
+      // the stroke never vanishes, matching the ship's shield ring). The model's own lamps say both, once they can be seen.
+      const oR = oW * 0.53;
+      if (small) {
+        g.strokeStyle = col; g.lineWidth = Math.max(1.2, 2 * z); g.globalAlpha = 0.85;
+        g.beginPath(); g.ellipse(pt.x, pt.y, oR, oR * P, 0, 0, TAU); g.stroke();
+        g.globalAlpha = 1;
+      }
+      if (small && o.underAttack) { const pulse = 0.5 + 0.5 * Math.sin(s.t * 6);
+        g.strokeStyle = `rgba(255,80,96,${0.4 + pulse * 0.5})`; g.lineWidth = Math.max(1.5, 3 * z);
+        g.beginPath(); g.ellipse(pt.x, pt.y, oW * 0.72, oW * 0.72 * P, 0, 0, TAU); g.stroke(); }
+      if (z > 0.10) { g.font = `bold ${Math.max(8, 10 * z) | 0}px monospace`; g.textAlign = "center";
+        g.fillStyle = col;
+        const tag = o.owner === "player" ? "★ " : "◆ ";
+        g.fillText(tag + "OUTPOST " + this.regionLabel(this.regionGet(o.regionId)), pt.x, pt.y - (model ? PLACES.top(o) : oR) - 6);
+        g.textAlign = "left"; }
+    } });
   },
   drawOutpostHUD(g) {   // screen-space banners (called after the world pass)
     const s = this.state;
@@ -21079,7 +21116,7 @@ Object.assign(GAME, {
     // proximity banner for the nearest outpost
     let best = null, bd = 1600;
     for (const o of s.outposts) { if (!o.discovered) continue;
-      const d = this.dist(s.x, s.y, o.x, o.y); if (d < bd) { bd = d; best = o; } }
+      const dx = o.x - s.x, dy = o.y - s.y, d = Math.sqrt(dx * dx + dy * dy); if (d < bd) { bd = d; best = o; } }
     if (!best) return;
     const col = this.outpostFactionCol(best), docked = bd < CONFIG.outpostDockR;
     const label = "OUTPOST " + this.regionLabel(this.regionGet(best.regionId)) +
@@ -21666,7 +21703,7 @@ function nearestInfluenceHit(x, y) {
   for (let i = 0; i < ops.length; i++) {
     const o = ops[i];
     if (!o || o.owner === "pirate" || !o.owner) continue;
-    const d = Math.hypot(x - o.x, y - o.y);
+    const dx = x - o.x, dy = y - o.y, d = Math.sqrt(dx * dx + dy * dy);   // asked every frame for every outpost: Math.hypot makes garbage
     if (d <= opR && d < bestD) {
       best = { kind: "outpost", faction: o.owner, outpost: o };
       bestD = d; bestR = opR;
@@ -55154,7 +55191,7 @@ const ShipRig = (() => {
   class Ship {
     constructor(id, o = {}) {
       this.def = model(id); if (!this.def) throw Error('no ship ' + id); this.fam = { ...FAMILIES[this.def.family], ...(this.def.jet && { jet: this.def.jet }), ...(this.def.beam && { beam: this.def.beam }) }; this.width = 80; this.heading = 0; this.pitch = PI / 2; this.persp = 0; this.bank = 0; this.nose = 0; this.auto = true; this.first = true; this.worn = null; this.cold = false;   // cold: parked, engines off; first: never drawn with less detail, see pace()
-      this.fits = []; this.lines = []; this.weight = 0; this.lean = 0; this.beam = null; this.beamOn = 0; this.aim = null; this.aimKey = null; this.mouth = [0, 0]; this.side = 'none'; this.far = 0; this.thrust = 0; this.boost = 0; this.damage = 0; this.shield = 0; this.hitAt = [0.6, 0, 0, 0]; this.shot = null; this.shotAge = 0; this.power = 0; this.push = 0; this.t = born++ * 1.7; this.last = null; this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.centre = [0, 0, 0]; this.flash = [0, 0, 0, 0]; this.jetCore = [0, 0, 0]; this.jetRim = [0, 0, 0]; this.jetColour = [0, 0, 0]; this.glare = rgb(this.fam.beam); this.vb = 0; this.vn = 0; Object.assign(this, o); if (o.loadout) this.fit(o.loadout);
+      this.fits = []; this.lines = []; this.weight = 0; this.lean = 0; this.beam = null; this.beamOn = 0; this.aim = null; this.aimKey = null; this.mouth = [0, 0]; this.side = 'none'; this.far = 0; this.thrust = 0; this.boost = 0; this.damage = 0; this.shield = 0; this.hitAt = [0.6, 0, 0, 0]; this.shot = null; this.shotAge = 0; this.power = 0; this.push = 0; this.t = born++ * 1.7; this.last = null; this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.centre = [0, 0, 0]; this.flash = [0, 0, 0, 0]; this.jetCore = [0, 0, 0]; this.jetRim = [0, 0, 0]; this.jetColour = [0, 0, 0]; this.glare = rgb(this.fam.beam); this.vb = 0; this.vn = 0; this.kick = 0; this.live = 0; this.cell = null; this.frame = -1; this.close = undefined; this.muz = null; this.muzOf = null; this.muzIn = null; this.muzG = null; Object.assign(this, o);   // every field is named here: ships of one form cost less to read if (o.loadout) this.fit(o.loadout);
     }
     // Modules on the mounts, in slot order: the drone's loadout, or names of FITTINGS. Costs no build once the parts are made.
     fit(loadout) { this.fits = (this.def.mounts || []).flatMap((p, i) => { const id = fitting(loadout[i]); return id ? [{ id, at: p }] : []; }); }
@@ -55229,9 +55266,10 @@ const ShipRig = (() => {
   const whiter = (c, f) => c.map(v => lerp(v, 1, f));
   const trace = (ctx, w, style, pts) => { ctx.lineWidth = w; ctx.strokeStyle = style; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); };
   const glow = (ctx, x, y, r, c, a) => stamp(ctx, x, y, r, c, a, 0);
+  const ROPE = Array.from({ length: 19 }, () => [0.5, 0.5]);   // the points of the line being drawn
   function cable(ctx, c, o) {
-    const col = rgb(c.fam.beam), k = clamp(c.width / 100, 0.75, 1.4), dx = o.bx - o.ax, dy = o.by - o.ay, l = hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, held = !o.gone && o.age >= GRAB, taut = held ? o.taut : 0, spare = held && o.leash ? max(0, o.leash - o.dist) : 0, sag = min(l * 0.42, sqrt(0.375 * l * spare)) * o.side + o.bow * l * (1 - 0.6 * taut), wave = o.whip * min(9 * k, l * 0.14), n = 18, pts = [];
-    for (let i = 0; i <= n; i++) { const u = i / n, e = sin(u * PI), q = e * (sag + wave * sin((u * 1.6 - c.t * 4.5) * TAU)); pts.push([o.ax + dx * u + nx * q, o.ay + dy * u + ny * q]); }
+    const col = rgb(c.fam.beam), k = clamp(c.width / 100, 0.75, 1.4), dx = o.bx - o.ax, dy = o.by - o.ay, l = hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, held = !o.gone && o.age >= GRAB, taut = held ? o.taut : 0, spare = held && o.leash ? max(0, o.leash - o.dist) : 0, sag = min(l * 0.42, sqrt(0.375 * l * spare)) * o.side + o.bow * l * (1 - 0.6 * taut), wave = o.whip * min(9 * k, l * 0.14), n = 18, pts = ROPE;
+    for (let i = 0; i <= n; i++) { const u = i / n, e = sin(u * PI), q = e * (sag + wave * sin((u * 1.6 - c.t * 4.5) * TAU)); pts[i][0] = o.ax + dx * u + nx * q; pts[i][1] = o.ay + dy * u + ny * q; }
     trace(ctx, 4.4 * k, 'rgba(7,9,15,.8)', pts); trace(ctx, 2.5 * k, css([0.36, 0.38, 0.45], 1), pts); trace(ctx, 1.4 * k, css(whiter([0.62, 0.66, 0.74], 0.3 * taut), 1), pts);
     ctx.globalCompositeOperation = 'lighter'; ctx.setLineDash([3.5 * k, 8 * k]); ctx.lineDashOffset = c.t * 46 * k; trace(ctx, 1.7 * k, css(col, held ? 0.35 + 0.6 * taut : 0.3), pts); ctx.setLineDash([]); if (taut + o.snap > 0.05) trace(ctx, (5.5 + 5 * o.snap) * k, css(col, 0.16 * taut + 0.4 * o.snap), pts); glow(ctx, o.ax, o.ay, (6 + 8 * o.snap) * k, col, 0.4 + 0.4 * o.snap); ctx.globalCompositeOperation = 'source-over';
     // brackets close round the load, or fly off it
@@ -55298,6 +55336,8 @@ const ShipRig = (() => {
   const mixTo = (o, a, b, f) => { o[0] = lerp((a >> 16 & 255) / 255, (b >> 16 & 255) / 255, f); o[1] = lerp((a >> 8 & 255) / 255, (b >> 8 & 255) / 255, f); o[2] = lerp((a & 255) / 255, (b & 255) / 255, f); return o; };
   // a model point on the picture: x, y, depth, and the size of 1 there. Good until 16 more are asked for
   function to(c, x, y, z) { const m = c.m, o = PT[ptN = ptN + 1 & 15]; x -= c.centre[0]; y -= c.centre[1]; z -= c.centre[2]; const v = m[2] * x + m[5] * y + m[8] * z; o[2] = v; o[3] = eyeS / (1 - v * c.persp); o[0] = (m[0] * x + m[3] * y + m[6] * z) * o[3]; o[1] = (m[1] * x + m[4] * y + m[7] * z + eyeK * v) * o[3]; return o; }
+  // the same for a point p of the model, moved along by dx: its numbers need not be handed over one by one
+  function off(c, p, dx) { const m = c.m, e = c.centre, o = PT[ptN = ptN + 1 & 15], x = p[0] + dx - e[0], y = p[1] - e[1], z = p[2] - e[2], v = m[2] * x + m[5] * y + m[8] * z; o[2] = v; o[3] = eyeS / (1 - v * c.persp); o[0] = (m[0] * x + m[3] * y + m[6] * z) * o[3]; o[1] = (m[1] * x + m[4] * y + m[7] * z + eyeK * v) * o[3]; return o; }
   // The next free record. spot and beam fill it in themselves: numbers handed on from call to call are garbage.
   function puff(A) { return FX[fxN++] || (FX[fxN - 1] = { x: 0.5, y: 0.5, z: 0.5, ax: 0.5, ay: 0.5, w: 0.5, mid: 0, type: 0, seed: 0.5, a: 0.5, b: 0.5, px: 0.5, py: 0.5, A, B: A }); }
   function spot(p, r, type, A, a, B, b, seed, lift) { const q = puff(A), w = r * p[3]; q.x = p[0]; q.y = p[1]; q.z = p[2] + lift; q.ax = w; q.ay = 0; q.w = w; q.mid = 1; q.type = type; q.seed = seed; q.A = A; q.a = a; q.B = B || A; q.b = b; }
@@ -55313,11 +55353,20 @@ const ShipRig = (() => {
     if (d > 0.12 && rich) for (let i = 0; i < g.hurt.length; i++) { const h = g.hurt[i], on = ss(i * 0.19 + 0.05, i * 0.19 + 0.2, d); if (on <= 0 || h[0] > 5) continue; for (let j = 0; j < 6; j++) { const f = (t * 0.42 + j / 6 + i * 0.37) % 1, w = sin(j * 2.4 + i + t * 0.8) * 0.05 * f; spot(to(c, h[0] - f * (0.34 + 0.2 * c.power), h[1] + 0.02 + f * 0.24, h[2] + w), 0.028 + 0.1 * f, 4, SMOKE, on * 0.7 * min(1, f * 7) * pow(1 - f, 1.1), EMBER, (1 - ss(0, 0.2, f)) * 0.8, j * 5 + i * 9 + floor(t * 0.42 + j / 6 + i * 0.37) * 3 + f * 1.5, 0.1); } if ((t * 1.7 + i * 0.31) % 1 < 0.10 * d) spot(to(c, h[0], h[1], h[2]), 0.08, 2, SPARK, 0.9, null, 0, t * 9, 0.12); }
     const cough = d > 0.55 ? (sin(t * 23) * sin(t * 7.3) > 0.25 ? 0.35 : 1) : 1; const toil = c.weight * c.power, heave = 1 - 0.3 * toil * (0.5 + 0.5 * sin(t * 27) * sin(t * 11)); c.live = (0.42 + 0.58 * c.power + 0.5 * c.push + 0.35 * toil) * cough;   // toil: a loaded ship burns longer and unevenly
     if (toil > 0.08 && rich) for (const j of g.jets) if (!j.small) for (let i = 0; i < 4; i++) { const g = t * 1.5 + i / 4 + 9 + j.p[2] * 1.7, f = g % 1, n = floor(g) * 7.3 + i * 2.1; spot(to(c, j.p[0] - 0.22 - f * (0.42 + 0.12 * sin(n)), j.p[1] + 0.02, j.p[2] + sin(n * 1.7) * j.r * (0.4 + 1.3 * f)), j.r * (0.7 + 1.7 * f), 4, SOOT, toil * 0.75 * sin(sqrt(f) * PI), TOIL, 0.5 * (1 - f), n + f * 1.5, -0.12); }
-    for (const j of g.jets) { const [x, y, z] = j.p; if (j.small && c.power < 0.3) { spot(to(c, x, y, z), j.r * 1.6, 1, rim, 0.5, null, 0, 0, 0.02); continue; } const pw = c.power + c.push * 0.55 + toil * 0.55, l = (0.13 + 0.23 * pw) * (0.8 + 2.6 * j.r) * cough * heave * (1 + 0.07 * sin(t * 31 + z * 40)); if (rich) spot(to(c, x - l * 0.2, y, z), j.r * (2.6 + 2.4 * pw), 1, rim, (0.34 + 0.24 * pw) * cough, null, 0, 0, -0.1); beam(to(c, x + 0.012, y, z), to(c, x - l, y, z), j.r * (1.75 + 0.6 * pw + 0.2 * c.push), 0, core, 1, rim, c.push, z * 13 + t, 0); if (rich) spot(to(c, x - 0.01, y, z), j.r * 1.25, 1, core, 0.55 * cough, null, 0, 0, 0.01); }
-    if (!c.shot) return; const muz = c.muzzles(g), first = fxN, f = c.shotAge, n = 1 - f, glare = c.glare, F = c.flash, many = muz.length;
-    if (c.shot === 'laser') { F[0] = glare[0]; F[1] = glare[1]; F[2] = glare[2]; F[3] = n; c.kick = 0.012 * n; for (const [x, y, z] of muz) { beam(to(c, x, y, z), to(c, x + 0.16 + 0.36 * f, y, z), 0.024, 5, glare, sqrt(n), null, 0, 0, 0.05); spot(to(c, x, y, z), 0.105 + 0.03 * n, 2, glare, sqrt(n), null, 0, 0, 0.06); spot(to(c, x, y, z), 0.13, 1, glare, 0.55 * n, null, 0, 0, 0.05); } }
-    else if (c.shot === 'cannon') { F[0] = 1; F[1] = 0.62; F[2] = 0.22; F[3] = pow(n, 1.6); c.kick = 0.045 * pow(n, 2) * min(1, f * 12); const big = many === 1 ? 1.5 : 1; for (let i = 0; i < many; i++) { const [x, y, z] = muz[i]; spot(to(c, x + 0.05 + 0.12 * f, y, z), (0.07 + 0.07 * f) * big, 4, POWDER, 0.75 * n, null, 0, i * 3 + f * 2, 0.04); beam(to(c, x, y, z), to(c, x + (0.1 + 0.12 * sqrt(f)) * big, y, z), 0.05 * big * n, 5, AMBER, pow(n, 1.5), null, 0, 0, 0.05); spot(to(c, x + 0.03 + 0.03 * f, y, z), 0.105 * big, 3, WHITEHOT, 1, FIRE, f, i * 7 + f * 2, 0.06); spot(to(c, x + 0.02, y, z), 0.17 * big, 1, GLOWING, 0.6 * n, null, 0, 0, 0.05); } }
-    else { F[0] = 1; F[1] = 0.7; F[2] = 0.35; F[3] = n * 0.8; c.kick = 0.02 * pow(n, 3); for (let i = 0; i < many; i++) { if (many > 2 && i % 2) continue; const [u, y, z] = muz[i], x = u + 0.02 + 0.55 * f * f + 0.05 * f; for (let j = 0; j < 5; j++) { const h = max(0, f - j * 0.09), e = 0.02 + 0.55 * h * h + 0.05 * h; if (h > 0) spot(to(c, u + e - 0.07, y, z), 0.03 + 0.045 * (f - h) * 3, 4, TRAIL, 0.55 * n, TRAILB, max(0, 0.6 - j * 0.3), j * 4 + i + f, 0.02); } beam(to(c, x, y, z), to(c, x - 0.12, y, z), 0.032, 0, WHITEHOT, min(1, n * 2), PLUME, 0.5, c.t + i, 0.05); spot(to(c, u, y, z), 0.12, 1, LAUNCH, 0.7 * n * n, null, 0, 0, 0.04); beam(to(c, x - 0.12, y, z), to(c, x + 0.055, y, z), 0.013, 4, SHELL, min(1, n * 3), null, 0, 1.7, 0.06); } }
+    FIRE_NOW[0] = cough; FIRE_NOW[1] = toil; FIRE_NOW[2] = heave; for (const j of g.jets) flame(c, j, core, rim, rich);
+    if (c.shot) shot(c, g);
+  }
+  // One engine's flame, and the shot just fired: functions of their own, small enough for the browser to take in the helpers
+  // they call, so that the numbers handed over are no garbage.
+  const FIRE_NOW = new Float64Array(3);   // for the ship being drawn: cough, toil, heave
+  function flame(c, j, core, rim, rich) {
+    const cough = FIRE_NOW[0], toil = FIRE_NOW[1], heave = FIRE_NOW[2], t = c.t, z = j.p[2]; if (j.small && c.power < 0.3) { spot(off(c, j.p, 0), j.r * 1.6, 1, rim, 0.5, null, 0, 0, 0.02); return; } const pw = c.power + c.push * 0.55 + toil * 0.55, l = (0.13 + 0.23 * pw) * (0.8 + 2.6 * j.r) * cough * heave * (1 + 0.07 * sin(t * 31 + z * 40)); if (rich) spot(off(c, j.p, -l * 0.2), j.r * (2.6 + 2.4 * pw), 1, rim, (0.34 + 0.24 * pw) * cough, null, 0, 0, -0.1); beam(off(c, j.p, 0.012), off(c, j.p, -l), j.r * (1.75 + 0.6 * pw + 0.2 * c.push), 0, core, 1, rim, c.push, z * 13 + t, 0); if (rich) spot(off(c, j.p, -0.01), j.r * 1.25, 1, core, 0.55 * cough, null, 0, 0, 0.01);
+  }
+  function shot(c, g) {
+    const muz = c.muzzles(g), first = fxN, f = c.shotAge, n = 1 - f, glare = c.glare, F = c.flash, many = muz.length;
+    if (c.shot === 'laser') { F[0] = glare[0]; F[1] = glare[1]; F[2] = glare[2]; F[3] = n; c.kick = 0.012 * n; for (const p of muz) { beam(off(c, p, 0), off(c, p, 0.16 + 0.36 * f), 0.024, 5, glare, sqrt(n), null, 0, 0, 0.05); spot(off(c, p, 0), 0.105 + 0.03 * n, 2, glare, sqrt(n), null, 0, 0, 0.06); spot(off(c, p, 0), 0.13, 1, glare, 0.55 * n, null, 0, 0, 0.05); } }
+    else if (c.shot === 'cannon') { F[0] = 1; F[1] = 0.62; F[2] = 0.22; F[3] = pow(n, 1.6); c.kick = 0.045 * pow(n, 2) * min(1, f * 12); const big = many === 1 ? 1.5 : 1; for (let i = 0; i < many; i++) { const p = muz[i]; spot(off(c, p, 0.05 + 0.12 * f), (0.07 + 0.07 * f) * big, 4, POWDER, 0.75 * n, null, 0, i * 3 + f * 2, 0.04); beam(off(c, p, 0), off(c, p, (0.1 + 0.12 * sqrt(f)) * big), 0.05 * big * n, 5, AMBER, pow(n, 1.5), null, 0, 0, 0.05); spot(off(c, p, 0.03 + 0.03 * f), 0.105 * big, 3, WHITEHOT, 1, FIRE, f, i * 7 + f * 2, 0.06); spot(off(c, p, 0.02), 0.17 * big, 1, GLOWING, 0.6 * n, null, 0, 0, 0.05); } }
+    else { F[0] = 1; F[1] = 0.7; F[2] = 0.35; F[3] = n * 0.8; c.kick = 0.02 * pow(n, 3); for (let i = 0; i < many; i++) { if (many > 2 && i % 2) continue; const p = muz[i], x = 0.02 + 0.55 * f * f + 0.05 * f; for (let j = 0; j < 5; j++) { const h = max(0, f - j * 0.09), e = 0.02 + 0.55 * h * h + 0.05 * h; if (h > 0) spot(off(c, p, e - 0.07), 0.03 + 0.045 * (f - h) * 3, 4, TRAIL, 0.55 * n, TRAILB, max(0, 0.6 - j * 0.3), j * 4 + i + f, 0.02); } beam(off(c, p, x), off(c, p, x - 0.12), 0.032, 0, WHITEHOT, min(1, n * 2), PLUME, 0.5, c.t + i, 0.05); spot(off(c, p, 0), 0.12, 1, LAUNCH, 0.7 * n * n, null, 0, 0, 0.04); beam(off(c, p, x - 0.12), off(c, p, x + 0.055), 0.013, 4, SHELL, min(1, n * 3), null, 0, 1.7, 0.06); } }
     const big = clamp(44 / c.width, 1, 1.8); if (big > 1) for (let i = first; i < fxN; i++) { const q = FX[i]; q.w *= big; q.ax *= big; q.ay *= big; }   // a drone's shot must still be seen
   }
 
@@ -55378,15 +55427,15 @@ const ShipRig = (() => {
     if (over && flying) { if (step < COARSE.length - 1) { if (risen < 8) rest = min(PACE.most, rest * 2); risen = 1e9; fell = 0; step++; } else if (only) usual = mean; }   // nothing left to give and little work: the screen itself is this slow
     else if (step && calm >= rest) { step--; calm = 0; risen = 0; }
   }
-  const FLATEYE = norm([0, -SHEAR, 1]), cellPool = [], cells = [], crew = [], taller = (a, b) => b.h - a.h; let cx0 = 0, cx1 = 0, cy0 = 0, cy1 = 0;
-  const grow = (x, y, r) => { if (x - r < cx0) cx0 = x - r; if (x + r > cx1) cx1 = x + r; if (y - r < cy0) cy0 = y - r; if (y + r > cy1) cy1 = y + r; };
+  const FLATEYE = norm([0, -SHEAR, 1]), cellPool = [], cells = [], crew = [], taller = (a, b) => b.h - a.h; const BOX = new Float64Array(4);   // of the ship being measured: left, right, top, bottom
+  const grow = (x, y, r) => { if (x - r < BOX[0]) BOX[0] = x - r; if (x + r > BOX[1]) BOX[1] = x + r; if (y - r < BOX[2]) BOX[2] = y - r; if (y + r > BOX[3]) BOX[3] = y + r; };
   // How big one ship's part of the picture is, with its flames and shield.
   function measure(q, c, scale) {
     const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= DETAIL.close, m = outfit(c, close), k = c.flat ? SHEAR : 0; c.turnMatrix(); if (c.flat) c.centre.fill(0); else { c.centre[0] = (m.lo[0] + m.hi[0]) / 2; c.centre[1] = (m.lo[1] + m.hi[1]) / 2; c.centre[2] = 0; } q.from = fxN; effects(c, m, S); q.upto = fxN;
-    const lo = m.lo, hi = m.hi, pad = c.shield > 0.01 ? 0.09 : 0; cx0 = cx1 = cy0 = cy1 = 0;
+    const lo = m.lo, hi = m.hi, pad = c.shield > 0.01 ? 0.09 : 0; BOX[0] = BOX[1] = BOX[2] = BOX[3] = 0;
     if (c.persp) for (let i = 0; i < 8; i++) { eyeK = k; eyeS = S; const p = to(c, i & 1 ? hi[0] + pad : lo[0] - pad, i & 2 ? hi[1] + pad : lo[1] - pad, i & 4 ? hi[2] + pad : lo[2] - pad); grow(p[0], p[1], 2); }
-    else { let x = 0, y = 0, X = 2, Y = 2; const t = c.m, o = c.centre; for (let i = 0; i < 3; i++) { const a = t[i * 3] * S, b = (t[i * 3 + 1] + k * t[i * 3 + 2]) * S, h = (hi[i] - lo[i]) / 2 + pad, d = (hi[i] + lo[i]) / 2 - o[i]; x += a * d; y += b * d; X += abs(a) * h; Y += abs(b) * h; } cx0 = min(0, x - X); cx1 = max(0, x + X); cy0 = min(0, y - Y); cy1 = max(0, y + Y); }
-    for (let i = q.from; i < q.upto; i++) { const e = FX[i]; grow(e.x, e.y, e.w); if (!e.mid) grow(e.x + e.ax, e.y + e.ay, e.w); } const x0 = floor(cx0) - 1, y1 = ceil(cy1) + 1; q.c = c; q.g = m; q.close = close; q.S = S; q.ox = -x0; q.oy = y1; q.w = ceil(cx1) - x0 + 2; q.h = y1 - floor(cy0) + 2; q.x = q.y = 0; q.scale = scale; return q;
+    else { let x = 0, y = 0, X = 2, Y = 2; const t = c.m, o = c.centre; for (let i = 0; i < 3; i++) { const a = t[i * 3] * S, b = (t[i * 3 + 1] + k * t[i * 3 + 2]) * S, h = (hi[i] - lo[i]) / 2 + pad, d = (hi[i] + lo[i]) / 2 - o[i]; x += a * d; y += b * d; X += abs(a) * h; Y += abs(b) * h; } BOX[0] = min(0, x - X); BOX[1] = max(0, x + X); BOX[2] = min(0, y - Y); BOX[3] = max(0, y + Y); }
+    for (let i = q.from; i < q.upto; i++) { const e = FX[i]; grow(e.x, e.y, e.w); if (!e.mid) grow(e.x + e.ax, e.y + e.ay, e.w); } const x0 = floor(BOX[0]) - 1, y1 = ceil(BOX[3]) + 1; q.c = c; q.g = m; q.close = close; q.S = S; q.ox = -x0; q.oy = y1; q.w = ceil(BOX[1]) - x0 + 2; q.h = y1 - floor(BOX[2]) + 2; q.x = q.y = 0; q.scale = scale; return q;
   }
   function render(list, scale = 1) {
     const g = open(); if (!g) return false; crew.length = 0; for (const c of list) if (c) { crew.push(c); if (c.lines.length) { c.route(); for (const o of c.lines) crew.push(o.claw); } } let W, H;
@@ -64822,11 +64871,15 @@ Object.assign(GAME, {
     const s = this.state, t = CONFIG.FOG_TILE, R = CONFIG.fogRevealR, R2 = R * R;
     const span = Math.ceil(R / t);
     const tx = Math.floor(wx / t), ty = Math.floor(wy / t);
-    for (let dx = -span; dx <= span; dx++) for (let dy = -span; dy <= span; dy++) {
+    // which cells round this tile are known to be lit already: their keys need not be written again in every frame
+    const lit = this._lit || (this._lit = { set: null, tx: 0, ty: 0, cells: new Uint8Array((2 * span + 1) ** 2) });
+    if (lit.set !== s.exploredTiles || lit.tx !== tx || lit.ty !== ty) { lit.set = s.exploredTiles; lit.tx = tx; lit.ty = ty; lit.cells.fill(0); }
+    for (let dx = -span, i = 0; dx <= span; dx++) for (let dy = -span; dy <= span; dy++, i++) {
+      if (lit.cells[i]) continue;
       const cxw = (tx + dx) * t + t / 2 - wx, cyw = (ty + dy) * t + t / 2 - wy;
-      if (cxw * cxw + cyw * cyw <= R2) s.exploredTiles.add((tx + dx) + "," + (ty + dy));
+      if (cxw * cxw + cyw * cyw > R2 && (dx || dy)) continue;   // never leave the ship standing on fog
+      lit.cells[i] = 1; s.exploredTiles.add((tx + dx) + "," + (ty + dy));
     }
-    s.exploredTiles.add(tx + "," + ty);   // never leave the ship standing on fog
   },
   isTileExplored(wx, wy) {
     return this.state.exploredTiles.has(this._tileKey(wx, wy));
@@ -65211,12 +65264,14 @@ Object.assign(GAME, {
 
     // collisions — neighborhood of the ship only. Battle rocks are static scenery:
     // skip rock–rock pair pass (big win on iOS with belt clusters).
-    const nearRocks = [], nearR2 = (inBattle ? 900 * 900 : CONFIG.collNear * CONFIG.collNear);
+    const nearRocks = this._nearRocks || (this._nearRocks = []), nearR2 = (inBattle ? 900 * 900 : CONFIG.collNear * CONFIG.collNear);
+    let nearN = 0;
     for (let i = 0; i < s.rocks.length; i++) {
       const r = s.rocks[i]; if (!r || r.active === false) continue;
       const ndx = r.x - s.x, ndy = r.y - s.y;
-      if (ndx * ndx + ndy * ndy < nearR2) nearRocks.push(i);
+      if (ndx * ndx + ndy * ndy < nearR2) nearRocks[nearN++] = i;
     }
+    nearRocks.length = nearN;
     const sMass = this.shipMass(), ramK = this.shipRamMult(2);
     for (let k = 0; k < nearRocks.length; k++) {
       const i = nearRocks[k];

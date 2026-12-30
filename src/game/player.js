@@ -1189,7 +1189,7 @@ Object.assign(GAME, {
   // ---- tractor tow chain ----
   towBody(t) { return t.arr === "rocks" ? this.state.rocks[t.i] : this.state.junk[t.i]; },
   towRadius(t) { const b = this.towBody(t); return t.arr === "rocks" ? b.size * 20 : b.r; },
-  isTowed(arr, i) { return this.state.tows.some(t => t.arr === arr && t.i === i); },
+  isTowed(arr, i) { for (const t of this.state.tows) if (t.i === i && t.arr === arr) return true; return false; },   // asked for every rock near the ship, every frame
   nearestGrabbable(range) {
     const s = this.state; let best = null, bd = range;
     for (let i = 0; i < s.rocks.length; i++) { if (!s.rocks[i].active || this.isTowed("rocks", i)) continue;

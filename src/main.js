@@ -224,11 +224,15 @@ Object.assign(GAME, {
     const s = this.state, t = CONFIG.FOG_TILE, R = CONFIG.fogRevealR, R2 = R * R;
     const span = Math.ceil(R / t);
     const tx = Math.floor(wx / t), ty = Math.floor(wy / t);
-    for (let dx = -span; dx <= span; dx++) for (let dy = -span; dy <= span; dy++) {
+    // which cells round this tile are known to be lit already: their keys need not be written again in every frame
+    const lit = this._lit || (this._lit = { set: null, tx: 0, ty: 0, cells: new Uint8Array((2 * span + 1) ** 2) });
+    if (lit.set !== s.exploredTiles || lit.tx !== tx || lit.ty !== ty) { lit.set = s.exploredTiles; lit.tx = tx; lit.ty = ty; lit.cells.fill(0); }
+    for (let dx = -span, i = 0; dx <= span; dx++) for (let dy = -span; dy <= span; dy++, i++) {
+      if (lit.cells[i]) continue;
       const cxw = (tx + dx) * t + t / 2 - wx, cyw = (ty + dy) * t + t / 2 - wy;
-      if (cxw * cxw + cyw * cyw <= R2) s.exploredTiles.add((tx + dx) + "," + (ty + dy));
+      if (cxw * cxw + cyw * cyw > R2 && (dx || dy)) continue;   // never leave the ship standing on fog
+      lit.cells[i] = 1; s.exploredTiles.add((tx + dx) + "," + (ty + dy));
     }
-    s.exploredTiles.add(tx + "," + ty);   // never leave the ship standing on fog
   },
   isTileExplored(wx, wy) {
     return this.state.exploredTiles.has(this._tileKey(wx, wy));
@@ -613,12 +617,14 @@ Object.assign(GAME, {
 
     // collisions — neighborhood of the ship only. Battle rocks are static scenery:
     // skip rock–rock pair pass (big win on iOS with belt clusters).
-    const nearRocks = [], nearR2 = (inBattle ? 900 * 900 : CONFIG.collNear * CONFIG.collNear);
+    const nearRocks = this._nearRocks || (this._nearRocks = []), nearR2 = (inBattle ? 900 * 900 : CONFIG.collNear * CONFIG.collNear);
+    let nearN = 0;
     for (let i = 0; i < s.rocks.length; i++) {
       const r = s.rocks[i]; if (!r || r.active === false) continue;
       const ndx = r.x - s.x, ndy = r.y - s.y;
-      if (ndx * ndx + ndy * ndy < nearR2) nearRocks.push(i);
+      if (ndx * ndx + ndy * ndy < nearR2) nearRocks[nearN++] = i;
     }
+    nearRocks.length = nearN;
     const sMass = this.shipMass(), ramK = this.shipRamMult(2);
     for (let k = 0; k < nearRocks.length; k++) {
       const i = nearRocks[k];

@@ -50,9 +50,13 @@ const DronePilot = (() => {
   // ---- flight state ---------------------------------------------------------
   function body(d) {
     let b = bodies.get(d);
+    // Every field a drone can come to have is named here, so that all of them have one form: the browser reads numbers
+    // from objects of many forms by making a new one each time, and every drone looks at every other.
     if (!b) bodies.set(d, b = { d, x: d.x, y: d.y, vx: d.vx || 0, vy: d.vy || 0, h: 0, spin: 0, bank: 0, roll: 0,
       thrust: 0, boost: 0, gx: d.x, gy: d.y, fresh: true, record: false, rx: d.x, ry: d.y, seen: -1, clock: 0,
-      plane: 0, ride: 0, weave: 0, pool: (d.hp || 0) + (d.shield || 0), shots: 0, shotKind: "laser", hits: 0, hitAngle: 0 });
+      plane: 0, ride: 0, weave: 0, pool: (d.hp || 0) + (d.shield || 0), shots: 0, shotKind: "laser", hits: 0, hitAngle: 0,
+      still: false, moved: false, side: 0, sideAt: null, sideT: 0, hook: 0, leg: null, shipKeep: null, foeKeep: null, foeId: null, eight: 0, eightAt: -9, quarter: 0, base: 0,
+      mate: null, mateAt: 0, mateRun: 0, mateSide: 0, fireSide: 0, towSide1: 0, towSide2: 0, towSide3: 0, towSide4: 0, towSide5: 0, towSide6: 0, towSide7: 0, towSide8: 0, lookT: null, view: null });
     return b;
   }
   function put(b, x, y, h, vx, vy) {
@@ -101,27 +105,27 @@ const DronePilot = (() => {
     let px = 0, py = 0;
     for (const q of live) {
       if (q === b || q.still || abs(q.seen - now) >= 0.3) continue;
-      let rx = b.x - q.x, ry = b.y - q.y; let d = hypot(rx, ry);
-      if (d > 260) continue;
+      let rx = b.x - q.x, ry = b.y - q.y, d = rx * rx + ry * ry;   // every drone looks at every other
+      if (d > 67600) continue; d = sqrt(d);
       if (d < 0.5) { const a = (b.d.id || 0) * 2.4; rx = cos(a); ry = sin(a); d = 1; }
       if (d < 54) { const k = (54 - d) * 5 / d; px += rx * k; py += ry * k; }
       const wx = b.vx - q.vx, wy = b.vy - q.vy, w2 = wx * wx + wy * wy;
       const t = w2 > 100 ? -(rx * wx + ry * wy) / w2 : 0;
       if (t > 0 && t < 0.9) {
-        let mx = rx + wx * t, my = ry + wy * t, m = hypot(mx, my);
+        let mx = rx + wx * t, my = ry + wy * t, m = sqrt(mx * mx + my * my);
         if (m < 46) {
           if (m < 3) { const w = sqrt(w2), f = 1; mx = -wy / w * f; my = wx / w * f; m = 1; }   // head on: both keep right
           const k = (46 - min(46, m)) * 3.4 * (1 - t / 0.9) / m; px += mx * k; py += my * k;
         }
       }
     }
-    const p = hypot(px, py), top = 130, k = p > top ? top / p : 1; PUSH[0] = px * k; PUSH[1] = py * k; return PUSH;
+    const p = sqrt(px * px + py * py), top = 130, k = p > top ? top / p : 1; PUSH[0] = px * k; PUSH[1] = py * k; return PUSH;
   }
 
   function steer(b, g, h) {
     b.gx = g.x; b.gy = g.y;
     let tx = g.x - b.x, ty = g.y - b.y, far = hypot(tx, ty);
-    if ((b.sideT = (b.sideT || 0) - h) <= 0) b.side = 0;
+    if ((b.sideT -= h) <= 0) b.side = 0;
     if (g.keep) for (const o of g.keep) { const w = around(b, g, tx, ty, o); if (w) { tx = w.x; ty = w.y; far = w.far; break; } }
     const acc = LIMIT.acc + g.push, brake = LIMIT.brake + g.push, grip = LIMIT.grip + g.push;
     // speed wanted: that of the place, plus closing speed that can still be braked off in time

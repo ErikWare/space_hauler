@@ -493,7 +493,6 @@ Object.assign(GAME, {
   },
   _tickReclaim(o, dt) {
     const s = this.state, atk = o.underAttack;
-    if (!atk) return;
     if (atk.aliens) {   // live battle — repelled when the whole squad is down
       if (atk.aliens.every(a => a.state === "DEAD" || a.hp.hull <= 0)) {
         o.underAttack = null;
@@ -566,7 +565,7 @@ Object.assign(GAME, {
     this._scheduleReclaim(dt);
     s.atOutpost = null;   // refreshed below: owned outpost in dock range → DOCK button
     for (const o of s.outposts) {
-      const d = this.dist(s.x, s.y, o.x, o.y);
+      const dx = o.x - s.x, dy = o.y - s.y, d = Math.sqrt(dx * dx + dy * dy);   // Math.hypot makes garbage
       // safety net: any damage path that zeroes the hull flips the platform
       if (o.hull <= 0 && o.owner !== "player") this._captureOutpostByForce(o);
       if (!o.discovered && d < C.fieldDiscoverR) {   // proximity only — a survey gives a contact, not an ID
@@ -687,42 +686,41 @@ Object.assign(GAME, {
         if (o.owner === "player") s.atOutpost = o.id;   // DOCK opens the outpost menu
       }
       // Faction reclaim waves are campaign-only (battle uses P2 + S&D pressure)
-      if (s.playMode !== "battle") this._tickReclaim(o, dt);
+      if (o.underAttack && s.playMode !== "battle") this._tickReclaim(o, dt);
     }
   },
 
   // ---- rendering: world sprite + drone ring + HUD banner ----
   drawOutposts(g, items, isWorldVisible, z) {
-    const s = this.state, P = CONFIG.pitch;
-    for (const o of s.outposts) {
-      if (!o.discovered || !isWorldVisible(o.x, o.y, 120)) continue;
-      const pt = this.S(o.x, o.y), col = this.outpostFactionCol(o);
-      items.push({ y: PLACES.under(o, o.y), f: () => {
-        // 130→170px @ z=1 (Phase 2 size bump) with a 24px screen-size floor so a held pad never vanishes at max
-        // zoom-out; ring/drones/label key off oW and follow the floor.
-        const oW = Math.max(24, 170 * z), model = PLACES.draw(g, o, pt.x, pt.y), small = !model || oW < PLACES.LAMPS;
-        const art = o.owner === "player" && !s.playerFaction ? "outpost_player" : this.outpostSkin(o);
-        if (!model && !ART.draw(g, art, pt.x, pt.y, oW, 0) &&
-            !(o.owner !== "player" && ART.draw(g, "outpost_enemy", pt.x, pt.y, oW, 0)))
-          SPRITES.draw(g, "outpost", pt.x, pt.y, oW * 1.5 / 128, 0);   // procedural fallback (native 128, deck ≈ ownership ring)
-        // ownership ring — hugs the platform edge (line width keeps a floor so
-        // the stroke never vanishes, matching the ship's shield ring). The model's own lamps say both, once they can be seen.
-        const oR = oW * 0.53;
-        if (small) {
-          g.strokeStyle = col; g.lineWidth = Math.max(1.2, 2 * z); g.globalAlpha = 0.85;
-          g.beginPath(); g.ellipse(pt.x, pt.y, oR, oR * P, 0, 0, TAU); g.stroke();
-          g.globalAlpha = 1;
-        }
-        if (small && o.underAttack) { const pulse = 0.5 + 0.5 * Math.sin(s.t * 6);
-          g.strokeStyle = `rgba(255,80,96,${0.4 + pulse * 0.5})`; g.lineWidth = Math.max(1.5, 3 * z);
-          g.beginPath(); g.ellipse(pt.x, pt.y, oW * 0.72, oW * 0.72 * P, 0, 0, TAU); g.stroke(); }
-        if (z > 0.10) { g.font = `bold ${Math.max(8, 10 * z) | 0}px monospace`; g.textAlign = "center";
-          g.fillStyle = col;
-          const tag = o.owner === "player" ? "★ " : "◆ ";
-          g.fillText(tag + "OUTPOST " + this.regionLabel(this.regionGet(o.regionId)), pt.x, pt.y - (model ? PLACES.top(o) : oR) - 6);
-          g.textAlign = "left"; }
-      } });
-    }
+    for (const o of this.state.outposts) if (o.discovered && isWorldVisible(o.x, o.y, 120)) this._drawOutpost(g, items, o, z);
+  },
+  _drawOutpost(g, items, o, z) {
+    const s = this.state, P = CONFIG.pitch, pt = this.S(o.x, o.y), col = this.outpostFactionCol(o);
+    items.push({ y: PLACES.under(o, o.y), f: () => {
+      // 130→170px @ z=1 (Phase 2 size bump) with a 24px screen-size floor so a held pad never vanishes at max
+      // zoom-out; ring/drones/label key off oW and follow the floor.
+      const oW = Math.max(24, 170 * z), model = PLACES.draw(g, o, pt.x, pt.y), small = !model || oW < PLACES.LAMPS;
+      const art = o.owner === "player" && !s.playerFaction ? "outpost_player" : this.outpostSkin(o);
+      if (!model && !ART.draw(g, art, pt.x, pt.y, oW, 0) &&
+          !(o.owner !== "player" && ART.draw(g, "outpost_enemy", pt.x, pt.y, oW, 0)))
+        SPRITES.draw(g, "outpost", pt.x, pt.y, oW * 1.5 / 128, 0);   // procedural fallback (native 128, deck ≈ ownership ring)
+      // ownership ring — hugs the platform edge (line width keeps a floor so
+      // the stroke never vanishes, matching the ship's shield ring). The model's own lamps say both, once they can be seen.
+      const oR = oW * 0.53;
+      if (small) {
+        g.strokeStyle = col; g.lineWidth = Math.max(1.2, 2 * z); g.globalAlpha = 0.85;
+        g.beginPath(); g.ellipse(pt.x, pt.y, oR, oR * P, 0, 0, TAU); g.stroke();
+        g.globalAlpha = 1;
+      }
+      if (small && o.underAttack) { const pulse = 0.5 + 0.5 * Math.sin(s.t * 6);
+        g.strokeStyle = `rgba(255,80,96,${0.4 + pulse * 0.5})`; g.lineWidth = Math.max(1.5, 3 * z);
+        g.beginPath(); g.ellipse(pt.x, pt.y, oW * 0.72, oW * 0.72 * P, 0, 0, TAU); g.stroke(); }
+      if (z > 0.10) { g.font = `bold ${Math.max(8, 10 * z) | 0}px monospace`; g.textAlign = "center";
+        g.fillStyle = col;
+        const tag = o.owner === "player" ? "★ " : "◆ ";
+        g.fillText(tag + "OUTPOST " + this.regionLabel(this.regionGet(o.regionId)), pt.x, pt.y - (model ? PLACES.top(o) : oR) - 6);
+        g.textAlign = "left"; }
+    } });
   },
   drawOutpostHUD(g) {   // screen-space banners (called after the world pass)
     const s = this.state;
@@ -741,7 +739,7 @@ Object.assign(GAME, {
     // proximity banner for the nearest outpost
     let best = null, bd = 1600;
     for (const o of s.outposts) { if (!o.discovered) continue;
-      const d = this.dist(s.x, s.y, o.x, o.y); if (d < bd) { bd = d; best = o; } }
+      const dx = o.x - s.x, dy = o.y - s.y, d = Math.sqrt(dx * dx + dy * dy); if (d < bd) { bd = d; best = o; } }
     if (!best) return;
     const col = this.outpostFactionCol(best), docked = bd < CONFIG.outpostDockR;
     const label = "OUTPOST " + this.regionLabel(this.regionGet(best.regionId)) +
