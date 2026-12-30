@@ -1111,74 +1111,6 @@ def run_world(only=None, from_sheet=None, dark_max=34):
     print("  3. python3 build.py --check")
 
 
-# ───────────────────────────── site landmarks ────────────────────────────────
-# Phase-4 region sites: asteroid clusters, human shipwrecks, and a derelict
-# alien station (two sheets: body + detail). Static space furniture placed at
-# region centers by src/game/sites.js. Raw sheets are ALSO kept in
-# sprites/space/ under fixed names (game-side placeholder logic keys on the
-# cut pieces, but the sheets are part of the deliverable). Same clay language
-# and black-bg parse as the other space sets. NOTE for the parser: subjects
-# must stay mid-tone — a charcoal rock that drops below the flood threshold
-# gets eaten as background, so prompts ask for mid-grey bodies + dark accents.
-
-SITE_SHEETS = {
-    "asteroid_cluster": dict(cols=3, rows=2, max_dim=300, sheet="asteroid_cluster_sheet.png",
-        keys=["asteroid_chunk_1", "asteroid_chunk_2", "asteroid_chunk_3",
-              "asteroid_chunk_4", "asteroid_chunk_5", "asteroid_chunk_6"],
-        prompt=_WORLD_BASE.format(count="Six", grid="3x2") +
-"""Varied space rocks in matte clay-render style — mid-grey to warm charcoal stone (never near-black, the silhouette must stay clearly brighter than the pure black background), each rock veined with thin glowing mineral seams in warm orange and cool teal, soft crater dents and chunky facets:
-Row 1: [1] LARGE JAGGED BOULDER — one big angular boulder, sharp chunky facets, prominent orange mineral veins in the cracks. [2] MEDIUM CRATERED ROCK — one rounded mid-size rock, softly cratered, faint teal vein glints. [3] SMALL TUMBLING FRAGMENT — one small chipped fragment, irregular, a single orange vein.
-Row 2: [4] ELONGATED SHARD — one long splinter-shaped rock, tapered ends, teal veins along its length. [5] FLAT DISC ROCK — one flat rounded disc-shaped rock seen at a slight angle, layered strata edges, orange seam glow between layers. [6] SMALL ROUNDED PEBBLE — one small smooth rounded rock, minimal detail, one tiny teal glint."""),
-    "shipwreck": dict(cols=2, rows=2, max_dim=340, sheet="shipwreck_sheet.png",
-        keys=["wreck_bow", "wreck_hull", "wreck_stern", "wreck_debris"],
-        prompt=_WORLD_BASE.format(count="Four", grid="2x2") +
-"""Derelict human cargo freighter wreckage drifting in space — rust-brown and burnt scorched metal with cold blue-grey shadowed plating, torn edges, dead dark windows, NO lights, NO glow, clearly long-abandoned:
-Row 1: [1] CRUMPLED BOW SECTION — the crushed front nose of a freighter, shattered dark viewport, buckled rusty plating folded like paper. [2] MID-HULL SECTION — a broken mid-body hull segment, torn plating peeled open showing bent ribs and dangling cables, faded hazard stripe remnant.
-Row 2: [3] ENGINE STERN — the rear engine block, two dead cold thruster cones, scorched burnt-metal shrouds, ruptured fuel lines. [4] DEBRIS TANGLE — one connected clump of drifting wreck scatter: bent hull plates, pipe segments and a torn girder fused into a single tangle."""),
-    "alien_station_a": dict(cols=2, rows=1, max_dim=460, sheet="alien_station_a.png",
-        keys=["alien_body", "alien_wing"],
-        prompt=_WORLD_BASE.format(count="Two", grid="2x1 (two cells side by side in one row)") +
-"""Ancient derelict ALIEN space station of an unknown vanished race — organic-geometric hybrid architecture, clearly NON-HUMAN: asymmetric curved spires and tendril-like arms grown rather than built, dark corroded grey-violet shell material pitted with age (mid-tone, never near-black), thin bioluminescent veins of cyan and purple still faintly glowing along the surface seams:
-Left cell: [1] MAIN BODY — the large central mass of the derelict station: a lopsided organic hulk with two bent spires and several short broken tendril stumps, faint cyan-purple vein glow tracing its ridges. [2] DETACHED WING — a torn-off arm section drifting separately: one long curved tendril-wing with a frayed broken root end, the same corroded shell and faint purple vein glow."""),
-    "alien_station_b": dict(cols=2, rows=1, max_dim=300, sheet="alien_station_b.png",
-        keys=["alien_glyph", "alien_conduit"],
-        prompt=_WORLD_BASE.format(count="Two", grid="2x1 (two cells side by side in one row)") +
-"""Close-detail fragments of an ancient derelict ALIEN space station — the same vanished-race design language: organic-geometric corroded grey-violet shell material (mid-tone, never near-black) with bioluminescent cyan and purple accents:
-Left cell: [1] GLYPH PANEL — one intact curved alien wall panel etched with rows of strange glowing cyan glyph symbols, the only part still fully lit, softly radiant. [2] CRACKED CONDUIT NODE — one bulbous organic energy-conduit pod, split by a deep crack leaking faint purple light, corroded shell flaking around the fracture."""),
-}
-
-
-def run_sites(only=None, from_sheet=None, dark_max=34):
-    out_dir = HERE / "space"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    DEBUG.mkdir(parents=True, exist_ok=True)
-    for job, spec in SITE_SHEETS.items():
-        if only and job != only:
-            continue
-        if from_sheet:
-            sheet = Image.open(from_sheet).convert("RGB")
-            print(f"reprocessing site sheet '{job}' from {from_sheet}…")
-        else:
-            print(f"generating site sheet '{job}'…")
-            sheet = generate(spec["prompt"])
-        sheet.save(out_dir / spec["sheet"])
-        print(f"  {spec['sheet']}  {sheet.size[0]}x{sheet.size[1]}")
-        for key, cell in zip(spec["keys"], grid_cells(sheet, spec["cols"], spec["rows"], inset=4)):
-            spr = cut_out(cell, max_dim=spec["max_dim"], dark_max=dark_max)
-            if spr is None:
-                print(f"  !! {key}: nothing found in cell — regenerate this sheet")
-                continue
-            if spec.get("pivot"):     # turrets are drawn rotated → centre the base plate
-                spr = recenter_pivot(spr)
-            spr.save(out_dir / f"{key}.png")
-            print(f"  {key}.png  {spr.size[0]}x{spr.size[1]}  "
-                  f"({(out_dir/f'{key}.png').stat().st_size:,} B)")
-    print("\nINTEGRATION — site landmarks:")
-    print("  1. src/game/sprites.js: SPACE_CLAY_KEYS registers asteroid_chunk_/wreck_/alien_ keys")
-    print("  2. src/game/sites.js places pieces; rendering.js draws sprite-first")
-    print("  3. python3 build.py --check")
-
-
 # Per-faction accents for future per-planet building packs (lore doc:
 # MARA_PLANET_LORE_SPEC.md). Generate with `buildings <sheet> <planet>` →
 # sprites/<planet>/bldg_<planet>_<key>.png; drawMiraBldg tries the planet set
@@ -1988,13 +1920,6 @@ if __name__ == "__main__":
         if arg and arg not in WORLD_SHEETS:
             sys.exit(f"unknown world sheet '{arg}' — one of: {', '.join(WORLD_SHEETS)}")
         run_world(only=(arg if arg in WORLD_SHEETS else None),
-                  from_sheet=sys.argv[3] if len(sys.argv) > 3 else None,
-                  dark_max=int(sys.argv[4]) if len(sys.argv) > 4 else 34)
-    if cmd == "sites":
-        # pipeline.py sites [asteroid_cluster|shipwreck|alien_station_a|alien_station_b] [saved_sheet] [dark_max]
-        if arg and arg not in SITE_SHEETS:
-            sys.exit(f"unknown site sheet '{arg}' — one of: {', '.join(SITE_SHEETS)}")
-        run_sites(only=arg,
                   from_sheet=sys.argv[3] if len(sys.argv) > 3 else None,
                   dark_max=int(sys.argv[4]) if len(sys.argv) > 4 else 34)
     if cmd in ("buildings", "all"):

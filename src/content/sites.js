@@ -24,8 +24,11 @@ const SITE_FIGHT = {
 };
 
 // bodies: [model, x, y, turn, size] in world units from the middle of the site; a body is solid, so it is cover too. Models and their sizes: site_rig.js.
-// mounts: [index of the body, dx, dy from its middle], where parts stand, in the order of SITE_ARMS. A site stays within about 330 x 500 units of its
+// wreck_bow, wreck_mid, wreck_stern: the pieces of the ship that broke here, other_...: of a second one; plan() picks their classes from SITE_SHIPS.
+// mounts: [index of the body, dx, dy from its middle], where parts stand, in the order of SITE_ARMS. A site stays within SITE_SPAN of its
 // middle, so that a phone shows it, and leaves the ship a way of 44 between two bodies that do not touch.
+const SITE_SPAN = { x: 345, y: 580, way: 44 };
+const SITE_SHIPS = ['krag', 'vex', 'nox', 'hauler', 'pirate'];
 const SITE_GROUNDS = {
   small: {   // 0 turret, 1 its source
     asteroid_cluster: [
@@ -84,4 +87,34 @@ const SITE_ARMS = [
     { parts: ['core', 'launcher', 'silo', 'twin', 'twin', 'mast', 'hive', 'ion'], links: [[3, 1], [4, 1], [5, 1], [5, 7], [2, 1], [0, 3], [0, 4], [0, 5], [0, 6], [0, 2]] },
     { parts: ['core', 'launcher', 'silo', 'twin', 'twin', 'mast', 'hive', 'flak'], links: [[3, 1], [4, 1], [5, 1], [5, 7], [2, 1], [0, 3], [0, 4], [0, 5], [0, 6], [0, 2]] }] },
 ];
-if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_GROUNDS, SITE_ARMS };
+
+// Sites without guns. grounds: the large bodies; stands: [index of the body, dx, dy] where old buildings can stand; thing: the same, for the one
+// thing to do there. n: how many buildings; fallen: how many of them are ruins. loose: small bodies between the large ones, rolled.
+const SITE_QUIET = {
+  asteroid_cluster: { things: ['vein', 'beacon'], n: [1, 3], fallen: 0.55, buildings: ['generator', 'twin', 'mast', 'silo', 'hive'], loose: { models: ['rock_ball', 'rock_shard', 'rock_ball', 'rock_tall', 'rock_twin'], n: [2, 5], size: [0.6, 0.95] }, grounds: [
+    { bodies: [['rock_table', -175, -90, 0.4, 1], ['rock_arch', 165, -270, 0.3, 1.1], ['rock_slab', 170, 110, 2, 1.05], ['rock_long', -110, 320, 0.2, 0.9]], stands: [[0], [2], [3]], thing: [2, 10, 6] },
+    { bodies: [['rock_long', 0, -330, 0.1, 1], ['rock_twin', -210, 20, 1.2, 0.95], ['rock_spire', 190, -70, 0.3, 1.1], ['rock_table', 60, 260, 2.4, 1.05]], stands: [[3], [0], [1]], thing: [0, 0, 4] },
+    { bodies: [['rock_table', 0, -40, 1.1, 1.35], ['rock_spire', -262, 250, 0.7, 0.9], ['rock_spire', 250, 262, 2.1, 1], ['rock_long', 10, -390, 0.2, 1]], stands: [[0, -72, -8], [0, 74, 16], [3]], thing: [3, -30, 2] },
+    { bodies: [['rock_arch', 0, 30, 0.1, 1.25], ['rock_slab', -215, -230, 0.8, 0.95], ['rock_table', 215, -260, 2.9, 0.9], ['rock_twin', -190, 300, 0.4, 1], ['rock_tall', 205, 290, 1.4, 1]], stands: [[1], [2], [3]], thing: [1, 6, 4] },
+    { bodies: [['rock_tall', 10, -400, 0.2, 1.05], ['rock_twin', 235, -170, 1.9, 0.9], ['rock_slab', 215, 170, 0.6, 0.95], ['rock_long', -40, 370, 3, 0.95], ['rock_table', -225, 120, 1.6, 0.9], ['rock_spire', -230, -210, 2.6, 1]], stands: [[4], [2], [3]], thing: [2, -4, 6] },
+    { bodies: [['rock_long', -190, -300, 0.7, 1], ['rock_long', 40, -110, 0.7, 1.05], ['rock_long', 230, 90, 0.7, 0.9], ['rock_slab', -160, 210, 2.2, 1.1]], stands: [[3], [1], [0]], thing: [1, 8, 4] },
+  ] },
+  shipwreck: { things: ['recorder', 'hatch'], n: [0, 2], fallen: 0.7, buildings: ['mast', 'silo', 'generator', 'hive'], loose: { models: ['rock_ball', 'rock_shard', 'rock_ball', 'rock_spire'], n: [1, 4], size: [0.55, 0.9] }, grounds: [
+    { bodies: [['wreck_bow', -120, -360, -0.9, 1], ['wreck_mid', 150, -130, -0.35, 1], ['wreck_stern', -160, 110, 0.3, 1.05], ['rock_slab', 170, 330, 1.1, 0.95]], stands: [[3], [1, 40, 0]], thing: [1, -20, 6] },
+    { bodies: [['wreck_stern', 70, -370, 1.35, 1], ['wreck_mid', -30, -90, 1.5, 1.05], ['wreck_bow', 50, 200, 1.75, 1.05]], stands: [[1, 0, -20], [2]], thing: [1, 0, 30] },
+    { bodies: [['wreck_mid', -205, -230, 0.1, 1.05], ['wreck_bow', 205, -110, 2.4, 1], ['wreck_stern', 150, 270, -0.6, 1], ['rock_table', -200, 170, 0.5, 0.95]], stands: [[3], [0, 30, 0]], thing: [0, -30, 6] },
+    { bodies: [['wreck_stern', -205, -330, 0.5, 1], ['wreck_bow', 180, -290, -0.4, 1], ['wreck_mid', 0, -10, 0.15, 1.05], ['other_stern', -200, 290, -0.7, 0.95], ['other_bow', 200, 300, 0.8, 1]], stands: [[2, 40, 0]], thing: [2, -26, 6] },
+    { bodies: [['rock_spire', -240, -260, 0.4, 1], ['wreck_mid', 20, -60, 0.2, 1.1], ['rock_table', 220, -350, 1.9, 0.85], ['wreck_bow', -210, 260, 0.9, 1.05], ['rock_arch', 200, 260, 0.2, 0.95]], stands: [[2], [1, 40, 0]], thing: [1, -30, 6] },
+    { bodies: [['wreck_bow', 190, 330, 1.2, 1], ['wreck_stern', 170, -40, 0.2, 1.05], ['other_mid', -190, -270, -0.9, 1], ['rock_slab', -190, 150, 2.7, 0.95]], stands: [[3], [1, -34, 4]], thing: [2, 0, 8] },
+  ] },
+  alien_derelict: { things: ['hatch', 'beacon'], n: [0, 2], fallen: 0.5, buildings: ['mast', 'twin', 'silo', 'generator'], loose: { models: ['rock_ball', 'pylon', 'rock_shard', 'rock_ball'], n: [1, 3], size: [0.65, 0.95] }, grounds: [
+    { bodies: [['temple', 0, -350, 0, 0.95], ['pylon', -215, -70, 0, 1], ['pylon', 215, -70, 0, 1], ['altar', 0, 30, 0, 1.05], ['gate', 0, 330, 0, 1]], stands: [[0, 0, 104]], thing: [3, 0, 4] },
+    { bodies: [['spine', 0, -140, 0.2, 1], ['shrine', -200, 190, 0, 1.05], ['altar', 190, 230, 0.2, 1], ['pylon', 20, -400, 0, 1.1]], stands: [[2, 0, 4]], thing: [1, 0, 78] },
+    { bodies: [['altar', 0, -50, 0, 1.1], ['pylon', -250, -190, 0, 1], ['pylon', 250, -190, 0, 1], ['pylon', -245, 150, 0, 1.1], ['pylon', 245, 150, 0, 1.1], ['shrine', 0, -400, 0, 1.05], ['gate', 0, 340, 0, 1.1]], stands: [], thing: [0, 0, 4] },
+    { bodies: [['shrine', -205, -270, 0, 1], ['shrine', 205, -210, 0, 1.1], ['temple', 0, 100, 0, 1], ['gate', 0, -440, 0, 0.95], ['pylon', -240, 360, 0, 1], ['pylon', 240, 360, 0, 1]], stands: [[2, 0, 108]], thing: [2, 0, 108] },
+    { bodies: [['spine', -160, -300, 0.9, 0.95], ['spine', 170, 170, -0.5, 1], ['altar', -215, 120, 0.4, 1], ['shrine', 200, -190, 0, 0.95]], stands: [[2, 0, 4]], thing: [3, 0, 72] },
+    { bodies: [['gate', 0, 400, 0, 1.05], ['gate', 0, 170, 0, 1.05], ['temple', 0, -330, 0, 1], ['altar', -205, -70, 0, 0.95], ['altar', 205, -70, 0, 0.95]], stands: [[3, 0, 4], [2, 0, 108]], thing: [4, 0, 4] },
+    { bodies: [['rock_slab', 0, 40, 0.5, 1.2], ['shrine', -200, -280, 0, 1], ['pylon', 240, -160, 0, 1.2], ['spine', 60, 370, 0.1, 1]], stands: [[0, -46, 0]], thing: [0, 48, 8] },
+  ] },
+};
+if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_SPAN, SITE_SHIPS, SITE_GROUNDS, SITE_ARMS, SITE_QUIET };

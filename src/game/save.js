@@ -67,7 +67,7 @@ Object.assign(GAME, {
           guardDmgMult: t.guardDmgMult != null ? +t.guardDmgMult : null,
           baseGuardN: t.baseGuardN | 0,
           guardRecs: t.guardRecs.map(r => ({ frac: r.frac, alive: !!r.alive })),
-          emp: t.fight ? { destroyed: !this.siteStands(t), ...t.fight.saved() } : null };
+          emp: t.fight.armed ? { destroyed: !this.siteStands(t), ...t.fight.saved() } : null };
       }),
       regionControllers: controllers,
       politicsEvents: (s.politicsEvents || []).slice(0, POLITICS.maxEvents),
@@ -270,14 +270,13 @@ Object.assign(GAME, {
       if (rec.guardHpMult != null) t.guardHpMult = +rec.guardHpMult;
       if (rec.guardDmgMult != null) t.guardDmgMult = +rec.guardDmgMult;
       if (rec.baseGuardN) t.baseGuardN = rec.baseGuardN | 0;
-      if (t.lootScanned && !t.chestClaimed && this._spawnSiteChest)
-        this._spawnSiteChest(t, rec.chest);
       if (Array.isArray(rec.guardRecs)) rec.guardRecs.forEach((rr, i) => {   // a later wave has more guards than the site began with
         if (rr && (t.guardRecs[i] || t.clearWave > 0)) t.guardRecs[i] = { frac: clamp(+rr.frac || 0, 0, 1), alive: !!rr.alive };
       });
       // The turrets: broken parts and damage by part. Before 1.1 a site had one turret with armor and hull: that site is
       // cleared when the turret was down (0 hull too) or its cache is found, and whole otherwise.
-      if (rec.emp && t.fight) t.fight = this._makeFight(t, { saved: rec.emp, cleared: !!rec.emp.destroyed || t.lootScanned || t.chestClaimed || !rec.emp.broken && !(+rec.emp.hull > 0) });
+      if (rec.emp && t.fight.armed) t.fight = this._makeFight(t, { saved: rec.emp, cleared: !!rec.emp.destroyed || t.lootScanned || t.chestClaimed || !rec.emp.broken && !(+rec.emp.hull > 0) });
+      if (t.lootScanned && !t.chestClaimed) this._spawnSiteChest(t, rec.chest);   // after the fight: the crate keeps clear of its rocks
     }
     // drone id counter must clear everything restored (fleet, outpost berths, guards, queues)
     let maxDrone = 0;

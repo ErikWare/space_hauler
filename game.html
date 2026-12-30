@@ -10093,8 +10093,11 @@ const SITE_FIGHT = {
 };
 
 // bodies: [model, x, y, turn, size] in world units from the middle of the site; a body is solid, so it is cover too. Models and their sizes: site_rig.js.
-// mounts: [index of the body, dx, dy from its middle], where parts stand, in the order of SITE_ARMS. A site stays within about 330 x 500 units of its
+// wreck_bow, wreck_mid, wreck_stern: the pieces of the ship that broke here, other_...: of a second one; plan() picks their classes from SITE_SHIPS.
+// mounts: [index of the body, dx, dy from its middle], where parts stand, in the order of SITE_ARMS. A site stays within SITE_SPAN of its
 // middle, so that a phone shows it, and leaves the ship a way of 44 between two bodies that do not touch.
+const SITE_SPAN = { x: 345, y: 580, way: 44 };
+const SITE_SHIPS = ['krag', 'vex', 'nox', 'hauler', 'pirate'];
 const SITE_GROUNDS = {
   small: {   // 0 turret, 1 its source
     asteroid_cluster: [
@@ -10153,7 +10156,37 @@ const SITE_ARMS = [
     { parts: ['core', 'launcher', 'silo', 'twin', 'twin', 'mast', 'hive', 'ion'], links: [[3, 1], [4, 1], [5, 1], [5, 7], [2, 1], [0, 3], [0, 4], [0, 5], [0, 6], [0, 2]] },
     { parts: ['core', 'launcher', 'silo', 'twin', 'twin', 'mast', 'hive', 'flak'], links: [[3, 1], [4, 1], [5, 1], [5, 7], [2, 1], [0, 3], [0, 4], [0, 5], [0, 6], [0, 2]] }] },
 ];
-if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_GROUNDS, SITE_ARMS };
+
+// Sites without guns. grounds: the large bodies; stands: [index of the body, dx, dy] where old buildings can stand; thing: the same, for the one
+// thing to do there. n: how many buildings; fallen: how many of them are ruins. loose: small bodies between the large ones, rolled.
+const SITE_QUIET = {
+  asteroid_cluster: { things: ['vein', 'beacon'], n: [1, 3], fallen: 0.55, buildings: ['generator', 'twin', 'mast', 'silo', 'hive'], loose: { models: ['rock_ball', 'rock_shard', 'rock_ball', 'rock_tall', 'rock_twin'], n: [2, 5], size: [0.6, 0.95] }, grounds: [
+    { bodies: [['rock_table', -175, -90, 0.4, 1], ['rock_arch', 165, -270, 0.3, 1.1], ['rock_slab', 170, 110, 2, 1.05], ['rock_long', -110, 320, 0.2, 0.9]], stands: [[0], [2], [3]], thing: [2, 10, 6] },
+    { bodies: [['rock_long', 0, -330, 0.1, 1], ['rock_twin', -210, 20, 1.2, 0.95], ['rock_spire', 190, -70, 0.3, 1.1], ['rock_table', 60, 260, 2.4, 1.05]], stands: [[3], [0], [1]], thing: [0, 0, 4] },
+    { bodies: [['rock_table', 0, -40, 1.1, 1.35], ['rock_spire', -262, 250, 0.7, 0.9], ['rock_spire', 250, 262, 2.1, 1], ['rock_long', 10, -390, 0.2, 1]], stands: [[0, -72, -8], [0, 74, 16], [3]], thing: [3, -30, 2] },
+    { bodies: [['rock_arch', 0, 30, 0.1, 1.25], ['rock_slab', -215, -230, 0.8, 0.95], ['rock_table', 215, -260, 2.9, 0.9], ['rock_twin', -190, 300, 0.4, 1], ['rock_tall', 205, 290, 1.4, 1]], stands: [[1], [2], [3]], thing: [1, 6, 4] },
+    { bodies: [['rock_tall', 10, -400, 0.2, 1.05], ['rock_twin', 235, -170, 1.9, 0.9], ['rock_slab', 215, 170, 0.6, 0.95], ['rock_long', -40, 370, 3, 0.95], ['rock_table', -225, 120, 1.6, 0.9], ['rock_spire', -230, -210, 2.6, 1]], stands: [[4], [2], [3]], thing: [2, -4, 6] },
+    { bodies: [['rock_long', -190, -300, 0.7, 1], ['rock_long', 40, -110, 0.7, 1.05], ['rock_long', 230, 90, 0.7, 0.9], ['rock_slab', -160, 210, 2.2, 1.1]], stands: [[3], [1], [0]], thing: [1, 8, 4] },
+  ] },
+  shipwreck: { things: ['recorder', 'hatch'], n: [0, 2], fallen: 0.7, buildings: ['mast', 'silo', 'generator', 'hive'], loose: { models: ['rock_ball', 'rock_shard', 'rock_ball', 'rock_spire'], n: [1, 4], size: [0.55, 0.9] }, grounds: [
+    { bodies: [['wreck_bow', -120, -360, -0.9, 1], ['wreck_mid', 150, -130, -0.35, 1], ['wreck_stern', -160, 110, 0.3, 1.05], ['rock_slab', 170, 330, 1.1, 0.95]], stands: [[3], [1, 40, 0]], thing: [1, -20, 6] },
+    { bodies: [['wreck_stern', 70, -370, 1.35, 1], ['wreck_mid', -30, -90, 1.5, 1.05], ['wreck_bow', 50, 200, 1.75, 1.05]], stands: [[1, 0, -20], [2]], thing: [1, 0, 30] },
+    { bodies: [['wreck_mid', -205, -230, 0.1, 1.05], ['wreck_bow', 205, -110, 2.4, 1], ['wreck_stern', 150, 270, -0.6, 1], ['rock_table', -200, 170, 0.5, 0.95]], stands: [[3], [0, 30, 0]], thing: [0, -30, 6] },
+    { bodies: [['wreck_stern', -205, -330, 0.5, 1], ['wreck_bow', 180, -290, -0.4, 1], ['wreck_mid', 0, -10, 0.15, 1.05], ['other_stern', -200, 290, -0.7, 0.95], ['other_bow', 200, 300, 0.8, 1]], stands: [[2, 40, 0]], thing: [2, -26, 6] },
+    { bodies: [['rock_spire', -240, -260, 0.4, 1], ['wreck_mid', 20, -60, 0.2, 1.1], ['rock_table', 220, -350, 1.9, 0.85], ['wreck_bow', -210, 260, 0.9, 1.05], ['rock_arch', 200, 260, 0.2, 0.95]], stands: [[2], [1, 40, 0]], thing: [1, -30, 6] },
+    { bodies: [['wreck_bow', 190, 330, 1.2, 1], ['wreck_stern', 170, -40, 0.2, 1.05], ['other_mid', -190, -270, -0.9, 1], ['rock_slab', -190, 150, 2.7, 0.95]], stands: [[3], [1, -34, 4]], thing: [2, 0, 8] },
+  ] },
+  alien_derelict: { things: ['hatch', 'beacon'], n: [0, 2], fallen: 0.5, buildings: ['mast', 'twin', 'silo', 'generator'], loose: { models: ['rock_ball', 'pylon', 'rock_shard', 'rock_ball'], n: [1, 3], size: [0.65, 0.95] }, grounds: [
+    { bodies: [['temple', 0, -350, 0, 0.95], ['pylon', -215, -70, 0, 1], ['pylon', 215, -70, 0, 1], ['altar', 0, 30, 0, 1.05], ['gate', 0, 330, 0, 1]], stands: [[0, 0, 104]], thing: [3, 0, 4] },
+    { bodies: [['spine', 0, -140, 0.2, 1], ['shrine', -200, 190, 0, 1.05], ['altar', 190, 230, 0.2, 1], ['pylon', 20, -400, 0, 1.1]], stands: [[2, 0, 4]], thing: [1, 0, 78] },
+    { bodies: [['altar', 0, -50, 0, 1.1], ['pylon', -250, -190, 0, 1], ['pylon', 250, -190, 0, 1], ['pylon', -245, 150, 0, 1.1], ['pylon', 245, 150, 0, 1.1], ['shrine', 0, -400, 0, 1.05], ['gate', 0, 340, 0, 1.1]], stands: [], thing: [0, 0, 4] },
+    { bodies: [['shrine', -205, -270, 0, 1], ['shrine', 205, -210, 0, 1.1], ['temple', 0, 100, 0, 1], ['gate', 0, -440, 0, 0.95], ['pylon', -240, 360, 0, 1], ['pylon', 240, 360, 0, 1]], stands: [[2, 0, 108]], thing: [2, 0, 108] },
+    { bodies: [['spine', -160, -300, 0.9, 0.95], ['spine', 170, 170, -0.5, 1], ['altar', -215, 120, 0.4, 1], ['shrine', 200, -190, 0, 0.95]], stands: [[2, 0, 4]], thing: [3, 0, 72] },
+    { bodies: [['gate', 0, 400, 0, 1.05], ['gate', 0, 170, 0, 1.05], ['temple', 0, -330, 0, 1], ['altar', -205, -70, 0, 0.95], ['altar', 205, -70, 0, 0.95]], stands: [[3, 0, 4], [2, 0, 108]], thing: [4, 0, 4] },
+    { bodies: [['rock_slab', 0, 40, 0.5, 1.2], ['shrine', -200, -280, 0, 1], ['pylon', 240, -160, 0, 1.2], ['spine', 60, 370, 0.1, 1]], stands: [[0, -46, 0]], thing: [0, 48, 8] },
+  ] },
+};
+if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_SPAN, SITE_SHIPS, SITE_GROUNDS, SITE_ARMS, SITE_QUIET };
 /*=== HARNESS:ART ============================================================*/
 // External AI-generated PNG art layer (sprites/*.png, served over HTTP right
 // next to game.html — no base64). This is a SEPARATE system from the procedural
@@ -10250,23 +10283,6 @@ const ART_MANIFEST = {
   junk_panel:     "sprites/space/junk_panel.png",
   junk_crate:     "sprites/space/junk_crate.png",
   junk_debris:    "sprites/space/junk_debris.png",
-  // Region-site landmarks (pipeline.py `sites`, Phase 4): asteroid-cluster
-  // rocks, human shipwreck parts, derelict alien station. Placed by
-  // game/sites.js at region centres.
-  asteroid_chunk_1: "sprites/space/asteroid_chunk_1.png",
-  asteroid_chunk_2: "sprites/space/asteroid_chunk_2.png",
-  asteroid_chunk_3: "sprites/space/asteroid_chunk_3.png",
-  asteroid_chunk_4: "sprites/space/asteroid_chunk_4.png",
-  asteroid_chunk_5: "sprites/space/asteroid_chunk_5.png",
-  asteroid_chunk_6: "sprites/space/asteroid_chunk_6.png",
-  wreck_bow:        "sprites/space/wreck_bow.png",
-  wreck_hull:       "sprites/space/wreck_hull.png",
-  wreck_stern:      "sprites/space/wreck_stern.png",
-  wreck_debris:     "sprites/space/wreck_debris.png",
-  alien_body:       "sprites/space/alien_body.png",
-  alien_wing:       "sprites/space/alien_wing.png",
-  alien_glyph:      "sprites/space/alien_glyph.png",
-  alien_conduit:    "sprites/space/alien_conduit.png",
   warp_gate:      "sprites/warp_gate.png",
   nebula_blue:    "sprites/nebula_blue.png",
   nebula_red:     "sprites/nebula_red.png",
@@ -10413,13 +10429,6 @@ for (const k of ['junk_can', 'junk_panel', 'junk_crate', 'junk_debris',
                  'planet_life', 'planet_desert', 'planet_purple_gas', 'planet_dark',
                  'planet_gas_giant', 'moon_a', 'moon_b', 'moon_c',
                  'planetoid_a', 'planetoid_b', 'planetoid_c'])
-  SPACE_CLAY_KEYS.add(k);
-// region-site landmarks (pipeline.py `sites`): asteroid clusters, shipwreck,
-// derelict alien station — placed by game/sites.js
-for (const k of ['asteroid_chunk_1', 'asteroid_chunk_2', 'asteroid_chunk_3',
-                 'asteroid_chunk_4', 'asteroid_chunk_5', 'asteroid_chunk_6',
-                 'wreck_bow', 'wreck_hull', 'wreck_stern', 'wreck_debris',
-                 'alien_body', 'alien_wing', 'alien_glyph', 'alien_conduit'])
   SPACE_CLAY_KEYS.add(k);
 // Battle / sky nebula plates (parallax backgrounds — not gameplay hero shots)
 for (const k of ['nebula_blue', 'nebula_red', 'nebula_green'])
@@ -12084,8 +12093,8 @@ Object.assign(GAME, {
     }
   },
   _paintObstacle(g, o, x, y, R, simple) {
-    // Battle terrain carries a real PNG body (planetoid / asteroid chunk / hull
-    // wreck) assigned at arena seed — procedural polygons read as flat grey
+    // Battle terrain carries a real PNG body (planetoid / asteroid)
+    // assigned at arena seed — procedural polygons read as flat grey
     // blobs next to the sprite-art rocks around them. Falls through to the
     // procedural paint whenever the art isn't loaded (headless, first frames).
     if (o.art && typeof ART !== "undefined" && ART.draw
@@ -21702,9 +21711,8 @@ function dangerIlvlBonus(level) {
 // site derives from a hash of its region id (theme, layout, garrison size), so
 // sites are stable across inits regardless of the global rnd() stream.
 //
-// Pieces are static clay PNGs (pipeline.py `sites`) drawn in the depth-sorted
-// static pass; a missing PNG falls back to a flat colored rectangle so the
-// game runs art-less (and headless). Defenders reuse the outpost garrison
+// What stands at a site is t.fight (game/site_battle.js), a plan from type,
+// danger and id, armed or not; site_view.js draws it. Defenders reuse the outpost garrison
 // pattern exactly: persistent guardRecs (dead stays dead), real ForgeFaction
 // ships streamed into s.aliens inside CONFIG.outpostGuardStreamR, written back
 // out on leave. Alien-derelict sentinels are the heaviest hull (nox elite →
@@ -21720,13 +21728,11 @@ const SITE_RESPAWN = {
   dmgStep: 0.28,
 };
 
+// span: widths of the parts its size is rolled from; loose: they may lie at any angle, see _rollSite.
 const SITE_DEFS = {
   asteroid_cluster: {
     label: "asteroid cluster", glyph: "⬡", col: "#8f8778", mapCol: "#b9ae95",
-    pieceKeys: ["asteroid_chunk_1", "asteroid_chunk_2", "asteroid_chunk_3",
-                "asteroid_chunk_4", "asteroid_chunk_5", "asteroid_chunk_6"],
-    pieceW: [300, 240, 170, 260, 250, 140],
-    tumble: true,             // loose rocks spin; wreck/derelict pieces hang dead
+    span: [300, 240, 170, 260, 250, 140], loose: true,
     // Heavy body packs — no more lone pickets. Clear the garrison, confirm the
     // sector is empty, then SCAN to pop a towable cache chest.
     guards: [4, 6], guardFaction: "nox", guardTier: "rare",
@@ -21734,29 +21740,20 @@ const SITE_DEFS = {
   },
   shipwreck: {
     label: "shipwreck", glyph: "✕", col: "#8a5f4a", mapCol: "#d08a5e",
-    pieceKeys: ["wreck_bow", "wreck_hull", "wreck_stern", "wreck_debris"],
-    pieceW: [330, 330, 320, 290],
-    tumble: false,
+    span: [330, 330, 320, 290],
     guards: [5, 7], guardFaction: "nox", guardTier: "unique",
     hpMult: 1.8, lootN: [3, 5],
   },
   alien_derelict: {
     label: "alien derelict", glyph: "✦", col: "#7a6a9e", mapCol: "#c084ff",
-    pieceKeys: ["alien_body", "alien_wing", "alien_glyph", "alien_conduit"],
-    pieceW: [520, 380, 170, 200],
-    tumble: false,
+    span: [520, 380, 170, 200],
     guards: [4, 6], guardFaction: "nox", guardTier: "elite",
     guardName: "Ancient Sentinel", guardColor: "#c084ff",
     hpMult: 2.15, lootN: [4, 6],
   },
 };
 
-// small-rock/junk crowding scatter shared by all themes (existing clay keys)
-const SITE_SCATTER = [
-  { key: "asteroid_a", w: 110 }, { key: "asteroid_b", w: 120 }, { key: "asteroid_c", w: 100 },
-  { key: "junk_can", w: 70 }, { key: "junk_panel", w: 90 }, { key: "junk_crate", w: 75 },
-  { key: "junk_debris", w: 95 },
-];
+const SITE_SCATTER = [110, 120, 100, 70, 90, 75, 95];   // the same, of the small parts of every type
 
 Object.assign(GAME, {
   // ---- deterministic per-region randomness --------------------------------
@@ -21841,10 +21838,10 @@ Object.assign(GAME, {
       id: "site" + (s.nextSiteId++), kind: "site", type, regionId: region.id,
       x: region.cx + (rng() - 0.5) * 900, y: region.cy + (rng() - 0.5) * 900,
       r: 120, dangerLevel: 1, discovered: false, streamed: false, provoked: false,
-      guardRecs: [], _ships: [], pieces: [],
+      guardRecs: [], _ships: [],
     };
     site.dangerLevel = getDangerLevel(site.x, site.y);
-    this._buildSitePieces(site, rng);
+    this._rollSite(site, rng);
     region.site = site;           // region ownership: outpost OR site, never both
     s.sites.push(site);
     return site;
@@ -21853,49 +21850,34 @@ Object.assign(GAME, {
   // Regenerate a site in place under a new theme (coverage pass only).
   _rethemeSite(site, type) {
     site.type = type;
-    site.pieces = []; site.guardRecs = []; site.r = 120;
-    this._buildSitePieces(site, this._siteRng(this._siteHash(site.regionId) ^ 0x9e3779b9));
+    site.guardRecs = []; site.r = 120;
+    this._rollSite(site, this._siteRng(this._siteHash(site.regionId) ^ 0x9e3779b9));
   },
 
-  // 3-5 theme pieces + 2-4 crowding scatter pieces, mild non-overlapping
-  // spread off the anchor. First theme piece is the centrepiece at the anchor.
-  _buildSitePieces(site, rng) {
-    const def = SITE_DEFS[site.type];
-    site._avoidCircles = null;   // pieces are being rebuilt → drop the cached collision circles
+  // How far a site reaches (t.r: garrison, quest points and the terrain around keep to it) and how many guards it has: the rolls of the
+  // first sites, which laid out 3 to 5 large and 2 to 4 small parts. The world and old saves rest on them, so their order stays.
+  _rollSite(site, rng) {
+    const def = SITE_DEFS[site.type], span = def.span, laid = [];
     const nTheme = 3 + ((rng() * 3) | 0), nScatter = 2 + ((rng() * 3) | 0);
-    const order = def.pieceKeys.map((_, i) => i);
+    const order = span.map((_, i) => i);
     for (let i = order.length - 1; i > 0; i--) {
       const j = (rng() * (i + 1)) | 0; [order[i], order[j]] = [order[j], order[i]];
     }
-    const place = (key, w, tumble, scatter) => {
+    const place = (w, loose) => {
       let dx = 0, dy = 0;
-      if (site.pieces.length) {
-        for (let t = 0; t < 26; t++) {   // widen the ring until the piece fits
-          const a = rng() * TAU, d = 100 + rng() * 380 + t * 26;
-          dx = Math.cos(a) * d; dy = Math.sin(a) * d * 0.8;
-          let ok = true;
-          for (const q of site.pieces)
-            if (Math.hypot(dx - q.dx, dy - q.dy) < (w + q.w) * 0.55) { ok = false; break; }
-          if (ok) break;
-        }
+      if (laid.length) for (let t = 0; t < 26; t++) {   // widen the ring until the part fits
+        const a = rng() * TAU, d = 100 + rng() * 380 + t * 26;
+        dx = Math.cos(a) * d; dy = Math.sin(a) * d * 0.8;
+        if (laid.every(q => Math.hypot(dx - q.dx, dy - q.dy) >= (w + q.w) * 0.55)) break;
       }
-      site.pieces.push({ key, dx, dy, w,
-        rot: tumble ? rng() * TAU : (rng() - 0.5) * 1.2,
-        spinV: tumble ? (rng() * 2 - 1) * 0.1 : 0, scatter });
+      laid.push({ dx, dy, w }); rng(); if (loose) rng();
+      site.r = Math.max(site.r, Math.hypot(dx, dy) + w / 2);
     };
-    for (let i = 0; i < nTheme; i++) {
-      const idx = order[i % order.length];   // wraps when nTheme > distinct keys
-      place(def.pieceKeys[idx], def.pieceW[idx] * (0.85 + rng() * 0.3), def.tumble, false);
-    }
-    for (let i = 0; i < nScatter; i++) {
-      const sc = SITE_SCATTER[(rng() * SITE_SCATTER.length) | 0];
-      place(sc.key, sc.w * (0.8 + rng() * 0.5), true, true);
-    }
-    for (const p of site.pieces) site.r = Math.max(site.r, Math.hypot(p.dx, p.dy) + p.w / 2);
+    for (let i = 0; i < nTheme; i++) place(span[order[i % order.length]] * (0.85 + rng() * 0.3), def.loose);
+    for (let i = 0; i < nScatter; i++) place(SITE_SCATTER[(rng() * SITE_SCATTER.length) | 0] * (0.8 + rng() * 0.5), true);
     // garrison packs — 3–6 hulls depending on theme (was 1–3)
     const n = def.guards[0] + ((rng() * (def.guards[1] - def.guards[0] + 1)) | 0);
     for (let i = 0; i < n; i++) site.guardRecs.push({ frac: 1, alive: true });
-    // An armed site is a fight between its own rocks (game/site_battle.js); it has no pieces to look at, they only give it its size.
     // SCAN the cleared body to pop a towable cache chest (not free on discover)
     site.lootScanned = false;
     site.chestClaimed = false;
@@ -21977,7 +21959,7 @@ Object.assign(GAME, {
     if (!s.sites) return;
     const C = CONFIG, streamR = C.outpostGuardStreamR;
     for (const al of s.aliens) { if (al._avoid) al._avoid = null; al._blind = false; }   // reset per-frame flank targets
-    s.liveSites = s.sites.filter(t => t.fight && this.dist(s.x, s.y, t.x, t.y) < streamR);
+    s.liveSites = s.sites.filter(t => this.dist(s.x, s.y, t.x, t.y) < streamR);
     for (const t of s.liveSites) this._updateSiteFight(t, dt);   // shots in the air fly on when the ship is gone
     if (s.dead) return;
     for (const t of s.sites) {
@@ -21995,21 +21977,21 @@ Object.assign(GAME, {
       }
       // Site survey channel — hold SCAN on the heavy body to unlock the loot cache
       this._tickSiteScan(t, dt, d);
-      if (d < t.r + C.shipR + 4) this._collideSite(t);   // solid pieces block the ship
+      if (d < SITE_SPAN.x + SITE_SPAN.y + C.shipR) this._collideSite(t);   // its bodies block the ship
       // enemies: after their AI has moved them this frame (updateAliens runs
       // first), push any that ended up inside a piece back out, and mark the site's
       // chunks as flank-avoidance targets so their pursuit curves around instead of
       // grinding in. Gated to sites that can hold combatants — aliens only exist
       // near the ship, so a streamed or ship-near site is the only place one can be.
       if (t.streamed || d < streamR) {
-        const reach = t.r + C.avoidPad + 80;   // wide enough that they start flanking early
+        const reach = Math.max(t.r, SITE_SPAN.y) + C.avoidPad + 80;   // wide enough that they start flanking early
         const circles = this._siteAvoidCircles(t);
         for (const al of s.aliens) {
           if (al.x == null || al.state === "DEAD") continue;
           const adx = al.x - t.x, ady = al.y - t.y;
           if (adx * adx + ady * ady < reach * reach) {
             this._pushOutOfSite(t, al, al.r || 15);
-            if (t.fight && t.fight.block(al.x, al.y, s.x, s.y) < 1) al._blind = true;   // rock stops their guns too
+            if (t.fight.block(al.x, al.y, s.x, s.y) < 1) al._blind = true;   // rock stops their guns too
             al._avoid = al._avoid ? al._avoid.concat(circles) : circles;   // read-only share
             this._guardSightCheck(t, al, dt);   // cover can shake a pursuing garrison
           }
@@ -22056,14 +22038,8 @@ Object.assign(GAME, {
     } else al._losLostT = 0;
   },
 
-  // What is solid at a site: its chunks, or the bodies of its fight. soft: a ram into it does not hurt. Cached (they are static).
-  // Rebuilt lazily; invalidated in _buildSitePieces when a site is (re)themed.
-  _siteAvoidCircles(t) {
-    if (t._avoidCircles) return t._avoidCircles;
-    const k = CONFIG.siteCollK;
-    return (t._avoidCircles = t.fight ? t.fight.bodies.map((b, i) => ({ x: b.x, y: b.y, r: b.r, soft: !t.fight.parts.some(q => q.on === i) }))
-      : t.pieces.map(pc => ({ x: t.x + pc.dx, y: t.y + pc.dy, r: pc.w * k, soft: pc.scatter })));
-  },
+  // What is solid at a site: its bodies. soft: a ram into it does not hurt. One list for each fight, they are static.
+  _siteAvoidCircles(t) { const f = t.fight; return f.solid || (f.solid = f.bodies.map(b => ({ x: b.x, y: b.y, r: b.r, soft: b.r < 60 }))); },
 
   // The place nearest to (x, y), a world point at the site, where the ship fits between the pieces: quest points stand here.
   siteFreePoint(t, x, y) {
@@ -22076,13 +22052,13 @@ Object.assign(GAME, {
     }
   },
 
-  // Solid pieces — a site is a landmark you fly AROUND, not through. Each piece
+  // Solid bodies — a site is a landmark you fly AROUND, not through. Each body
   // is a static, effectively immovable circle (siteMass ≫ shipMass), so the ship
-  // bounces off it via the shared elastic circleHit. We collide PER PIECE, never
+  // bounces off it via the shared elastic circleHit. We collide PER BODY, never
   // against the bounding radius t.r: a site is a cluster with gaps, and walling
-  // off the whole disc would block the empty lanes between chunks. A fast ram
-  // into a substantial theme piece stings on the shared obstacleRam* budget;
-  // scatter debris just blocks (a soft bump). Like the s.obstacles terrain
+  // off the whole disc would block the empty lanes between them. A fast ram
+  // into a large one stings on the shared obstacleRam* budget; a small one
+  // just blocks (a soft bump). Like the s.obstacles terrain
   // bodies, only the player ship is blocked — garrison ships are AI-driven
   // (position-set, not velocity) and orbit outside the pieces anyway.
   _collideSite(t) {
@@ -22149,29 +22125,11 @@ Object.assign(GAME, {
     return false;
   },
 
-  // ---- rendering: pieces join the depth-sorted static pass ----------------
+  // ---- rendering ----------------------------------------------------------
   drawSites(g, items, isWorldVisible, z) {
     const s = this.state;
-    if (!s.sites) return;
-    for (const t of s.sites) {
-      if (!isWorldVisible(t.x, t.y, t.r + 300)) continue;
-      if (t.fight) { items.push({ y: -1e9, f: () => this.drawSiteUnder(g, t) }); continue; }   // under everything that flies
-      const def = SITE_DEFS[t.type];
-      for (const pc of t.pieces) {
-        const p = this.S(t.x + pc.dx, t.y + pc.dy), W = Math.max(12, pc.w * z);
-        items.push({ y: p.y, f: () => {
-          const rot = pc.spinV ? pc.rot + s.t * pc.spinV : pc.rot;
-          if (!ART.draw(g, pc.key, p.x, p.y, W, rot)) {
-            // PNG missing/still loading → flat colored stand-in keeps the site
-            ART.warnMissing(pc.key, "placeholder rect");
-            g.save(); g.translate(p.x, p.y); g.rotate(rot);
-            g.globalAlpha = 0.85; g.fillStyle = def.col;
-            g.fillRect(-W / 2, -W * 0.35, W, W * 0.7);
-            g.globalAlpha = 1; g.restore();
-          }
-        } });
-      }
-    }
+    for (const t of s.liveSites)
+      if (isWorldVisible(t.x, t.y, SITE_SPAN.y + 200)) items.push({ y: -1e9, f: () => this.drawSiteUnder(g, t) });   // under everything that flies
   },
 
   // After a clear (and after a claimed cache), the body re-arms. Each wave is
@@ -22217,7 +22175,7 @@ Object.assign(GAME, {
     t.guardHpMult = (def.hpMult || 1) * (1 + wave * SITE_RESPAWN.hpStep);
     t.guardDmgMult = 1 + wave * SITE_RESPAWN.dmgStep;
     if (t.view) { t.view.rest(); t.view = null; }
-    t.fight = this._makeFight(t); t.wonAt = null;
+    t.fight = this._makeFight(t);
     if (t.streamed) {
       this._streamSiteGuardsOut(t);
       this._streamSiteGuardsIn(t);
@@ -22356,12 +22314,9 @@ Object.assign(GAME, {
     if (!t || !s) return null;
     const existing = (s.junk || []).find(j => j && j.active && j.siteChest && j.siteId === t.id);
     if (existing) return existing;
-    const a = 0.9;
-    const off = (t.r || 120) * 0.55;
+    const at = this.siteFreePoint(t, pos ? pos.x : t.x + Math.cos(0.9) * t.r * 0.55, pos ? pos.y : t.y + Math.sin(0.9) * t.r * 0.55);   // also a saved one: a rock may stand there now
     const j = {
-      key: "junk_crate", r: 18,
-      x: pos && typeof pos.x === "number" ? pos.x : t.x + Math.cos(a) * off,
-      y: pos && typeof pos.y === "number" ? pos.y : t.y + Math.sin(a) * off,
+      key: "junk_crate", r: 18, x: at.x, y: at.y,
       vx: 0, vy: 0, rot: 0.2, spinV: 0.18,
       zone: null, fieldId: null, active: true,
       siteChest: true, siteId: t.id,
@@ -22466,15 +22421,17 @@ Object.assign(GAME, {
       for (const ty of SITE_TYPE_ORDER)
         check(s.sites.some(t => t.type === ty), "no '" + ty + "' site spawned");
 
-      // 4. composition: 3-5 theme pieces + 2-4 scatter, 1-3 defenders, known keys
+      // 4. every site has bodies and a garrison; one without guns has a thing to do; neighbours do not look alike
+      const look = t => { const p = t.fight.plan; return JSON.stringify([p.bodies.map(b => [b[0], Math.round(b[1] / 40), Math.round(b[2] / 40)]), p.parts.map(q => [q.kind, q.fallen])]); };
+      const looks = new Map();
       for (const t of s.sites) {
-        const def = SITE_DEFS[t.type];
-        const themed = t.pieces.filter(p => !p.scatter), scatter = t.pieces.filter(p => p.scatter);
-        check(themed.length >= 3 && themed.length <= 5, t.id + " has " + themed.length + " theme pieces");
-        check(scatter.length >= 2 && scatter.length <= 4, t.id + " has " + scatter.length + " scatter pieces");
+        check(t.fight.bodies.length >= 3, t.id + " has " + t.fight.bodies.length + " bodies");
         check(t.guardRecs.length >= 3 && t.guardRecs.length <= 8, t.id + " has " + t.guardRecs.length + " defenders");
-        for (const p of themed) check(def.pieceKeys.includes(p.key), t.id + " off-theme piece '" + p.key + "'");
+        check(t.fight.armed === !t.fight.thing && t.fight.armed === this.siteStands(t), t.id + " needs guns or a thing to do");
+        if (!t.fight.armed) for (const q of looks.get(look(t)) || []) check(this.dist(t.x, t.y, q.x, q.y) > 20000, t.id + " looks like its neighbour " + q.id);
+        looks.set(look(t), [...looks.get(look(t)) || [], t]);
       }
+      check(looks.size > 0.9 * s.sites.length, "sites must look different: " + looks.size + " looks for " + s.sites.length);
 
       // 5. garrison streaming: approach → real ships in s.aliens; leave → recs
       const t0 = s.sites[0];
@@ -22491,8 +22448,7 @@ Object.assign(GAME, {
       // 6. solid pieces: a ship overlapping a chunk is pushed clear (rigid body),
       //    and a fast ram into a substantial theme piece deals damage
       this.init();
-      const sc = this.state, site = sc.sites[0], p0 = site.pieces.find(p => !p.scatter);
-      const pcx = site.x + p0.dx, pcy = site.y + p0.dy, pr = p0.w * CONFIG.siteCollK;
+      const sc = this.state, site = sc.sites[0], { x: pcx, y: pcy, r: pr } = this._siteAvoidCircles(site).find(q => !q.soft);
       sc.aliens = []; sc.atStation = false;
       sc.x = pcx - 2; sc.y = pcy; sc.vx = 220; sc.vy = 0; sc.invuln = 0;   // overlapping, closing fast
       const preSh = sc.hp.shield;
@@ -22508,19 +22464,19 @@ Object.assign(GAME, {
 
       // 8. armed sites: RARE, and only on the two guarded themes. Most guarded sites are just a garrison fleet
       this.init();
-      const se = this.state, eligible = se.sites.filter(t => CONFIG.empThemeWeapon[t.type]), armed = se.sites.filter(t => t.fight);
+      const se = this.state, eligible = se.sites.filter(t => CONFIG.empThemeWeapon[t.type]), armed = se.sites.filter(t => t.fight.armed);
       for (const ty of Object.keys(CONFIG.empThemeWeapon)) check(armed.some(t => t.type === ty), "some " + ty + " must be armed");
       check(armed.length === 50 && armed.every(t => CONFIG.empThemeWeapon[t.type]), "the same 50 sites as ever must be armed, got " + armed.length);
       const mean = list => list.reduce((a, t) => a + (t.dangerLevel || 1), 0) / Math.max(1, list.length);
       check(armed.length / eligible.length < 0.45, "armed sites must stay a minority");
-      check(mean(armed) > mean(eligible.filter(t => !t.fight)) + 0.5 && !armed.some(t => (t.dangerLevel || 1) <= 1), "arms must skew to dangerous wedges, danger 1 has none");
-      const looks = () => JSON.stringify(this.state.sites.filter(t => t.fight).map(t => [t.id, t.fight.plan]));
-      const lookBefore = looks(); this.init();
-      check(looks() === lookBefore, "an armed site must be the same after every start");
+      check(mean(armed) > mean(eligible.filter(t => !t.fight.armed)) + 0.5 && !armed.some(t => (t.dangerLevel || 1) <= 1), "arms must skew to dangerous wedges, danger 1 has none");
+      const plans = () => JSON.stringify(this.state.sites.map(t => [t.id, t.fight.plan]));
+      const before = plans(); this.init();
+      check(plans() === before, "a site must be the same after every start");
       check(new Set(armed.map(t => JSON.stringify([t.fight.plan.bodies, t.fight.plan.parts]))).size > 40, "armed sites must differ from each other");
 
       // line of sight: a chunk on the line blocks; a clear lane doesn't
-      const stub = { x: 0, y: 0, pieces: [{ dx: 300, dy: 0, w: 200, scatter: false }] };
+      const stub = { x: 0, y: 0, fight: { solid: [{ x: 300, y: 0, r: 80 }] } };
       this.state.obstacles = [];
       check(this._losBlocked(-100, 0, 500, 0, stub) === true, "a chunk on the sightline blocks LoS");
       check(this._losBlocked(-100, 0, -100, 900, stub) === false, "a clear lane is not blocked");
@@ -22528,7 +22484,7 @@ Object.assign(GAME, {
       // A site with its garrison gone, and a way to put the ship in front of one of its parts with no rock between.
       const step = n => { for (let i = 0; i < n; i++) this.updateSites(1 / 60); };
       const meet = (want = () => true) => {
-        this.init(); const s = this.state, t = s.sites.find(t => t.fight && want(t.fight)); t.discovered = true; t.guardRecs.forEach(r => { r.alive = false; });
+        this.init(); const s = this.state, t = s.sites.find(t => t.fight.armed && want(t.fight)); t.discovered = true; t.guardRecs.forEach(r => { r.alive = false; });
         s.aliens = []; s.obstacles = []; s.loot = []; s.playerFleet = []; s.dead = s.atStation = s.docked = false; s.invuln = 0; s.fuel = s.fuelMax; s.cam.zoom = 0.6; ForgeCombat.clearLock();   // zoom: a turret out of the picture holds its fire
         const front = q => { for (const r of [240, 300, 200, 180, 350]) for (let i = 0; i < 48; i++) { const a = i * TAU / 48, x = q.x + Math.cos(a) * r, y = q.y + Math.sin(a) * r; if (t.fight.block(x, y, q.x, q.y, [q.on]) === 1) { s.x = s.cam.x = x; s.y = s.cam.y = y; s.vx = s.vy = 0; return; } } throw new Error("no place in front of " + q.id); };
         return { s, t, f: t.fight, front, aim: q => this.siteTarget(t, q) };
@@ -22583,7 +22539,7 @@ Object.assign(GAME, {
       ForgeCombat.initCombat();
 
       // out of the ring and back: broken parts, damage and dead guards stay; the guards follow for a while, fly home and fight on
-      { this.init(); const s = this.state, t = s.sites.find(t => t.fight && t.fight.parts.filter(q => q.turret).length > 1), f = t.fight; s.obstacles = []; s.atStation = s.docked = false; s.invuln = 1e9; s.x = t.x; s.y = t.y + t.r + 300; step(2);
+      { this.init(); const s = this.state, t = s.sites.find(t => t.fight.parts.filter(q => q.turret).length > 1), f = t.fight; s.obstacles = []; s.atStation = s.docked = false; s.invuln = 1e9; s.x = t.x; s.y = t.y + t.r + 300; step(2);
         const [p, q] = f.parts.filter(q => !q.guarded); f.hurt(p.id, 1e6); if (q) f.hurt(q.id, 100);
         check(t.provoked && t._ships.length > 0 && t._ships.every(a => a.state !== "IDLE"), "the garrison must wake up");
         const lost = t._ships[1]; lost.hp.hull = 0; s.aliens.splice(s.aliens.indexOf(lost), 1); lost.state = "DEAD"; const live = t._ships.filter(a => a !== lost);
@@ -22595,24 +22551,25 @@ Object.assign(GAME, {
 
       // the camera eases out at a fight, only there, and a tap still hits what is under it
       { const { s, t } = meet(); s.x = t.x + 4000; step(1); const far = this.siteEye(); s.x = s.cam.x = t.x; s.y = s.cam.y = t.y + 300; step(1); const near = this.siteEye(), fit = Math.min(1, CONFIG.W / SITE_EYE.wide, CONFIG.H / CONFIG.pitch / SITE_EYE.tall);
-        check(!far && near && Math.abs(near.zoom - fit) < 1e-6, "the camera must ease out at an armed site and nowhere else");
+        check(!far && near && Math.abs(near.zoom - fit) < 1e-6, "the camera must ease out at a site and nowhere else");
         const z = s.cam.zoom; s.cam.zoom = fit; const q = t.fight.targets()[0], p = this.S(q.x, q.y), hit = this.resolveTap(p.x, p.y), aim = this.findCombatTarget(ForgeCombat.getLock().targetId); s.cam.zoom = z; check(hit === "lock" && aim && aim.site === t, "a tap on a part must lock it at that zoom, got " + hit); }
 
       // a CLEAR job waits for the turrets too; one taken before 1.1 does not
       { const { s, t } = meet(); s.x = t.x + 3000; s.y = t.y; step(1); const job = { siteId: t.id, regionId: t.regionId, turrets: true }; check(this._questDefendersLeft(job) > 0 && this._questDefendersLeft({ ...job, turrets: false }) === 0, "clear must count the turrets, for new jobs");
         for (let k = 0; k < 3; k++) for (const q of t.fight.parts) t.fight.hurt(q.id, 1e6); step(60 * 12); check(this._questDefendersLeft(job) === 0, "the job must end with the last turret"); }
 
-      // every quest point of every site can be reached: flood the free space from outside the site
+      // every quest point, the crate and the thing of every site can be reached: flood the free space from outside the site
       this.init();
       let shut = [];
       for (const t of this.state.sites) {
-        const rocks = this._siteAvoidCircles(t), step = 24, n = Math.ceil((t.r + 120) / step), W = 2 * n + 1, at = new Uint8Array(W * W), todo = [0];
+        const rocks = this._siteAvoidCircles(t), step = 24, n = Math.ceil((Math.max(t.r, SITE_SPAN.y) + 120) / step), W = 2 * n + 1, at = new Uint8Array(W * W), todo = [0];
         const cell = (x, y) => (Math.round((y - t.y) / step) + n) * W + Math.round((x - t.x) / step) + n;
         for (let i = 0; i < W * W; i++) { const x = t.x + (i % W - n) * step, y = t.y + ((i / W | 0) - n) * step; if (rocks.some(q => Math.hypot(x - q.x, y - q.y) < q.r + CONFIG.shipR)) at[i] = 2; }
         at[0] = 1;
         while (todo.length) { const i = todo.pop(), x = i % W; for (const j of [x ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < W * W && !at[j]) { at[j] = 1; todo.push(j); } }
         const points = [{ dx: 0, dy: 0 }].map(nd => this._questNodePos({ siteId: t.id }, nd));
         for (let id = 1; id <= 8; id++) points.push(this._questSiteCachePos({ id, siteId: t.id }));
+        points.push(this._spawnSiteChest(t)); if (t.fight.thing) points.push(this.siteFreePoint(t, t.fight.thing.x, t.fight.thing.y));
         for (const p of points) {
           const solid = rocks.some(q => Math.hypot(p.x - q.x, p.y - q.y) < q.r + CONFIG.shipR), c = cell(p.x, p.y);
           if (solid || ![c, c - 1, c + 1, c - W, c + W].some(i => at[i] === 1)) shut.push(t.id);
@@ -22623,13 +22580,13 @@ Object.assign(GAME, {
       // saves of builds with one flat turret: down (0 hull too), or its cache found, is a cleared site; a damaged one stands whole
       for (const [emp, more, over] of [[{ destroyed: false, armor: 0, hull: 0 }, {}, true], [{ destroyed: true, armor: 0, hull: 0 }, {}, true], [{ destroyed: false, armor: 0, hull: 90 }, {}, false], [{ destroyed: false, armor: 40, hull: 90 }, { lootScanned: true, chestClaimed: true }, true]]) {
         this.init();
-        const t = this.state.sites.find(t => t.fight), old = JSON.parse(JSON.stringify(this.serializeGame()));
+        const t = this.state.sites.find(t => t.fight.armed), old = JSON.parse(JSON.stringify(this.serializeGame()));
         Object.assign(old.sites.find(r => r.id === t.id), { emp }, more);
         this.init(); this.applySaveData(old); const now = this.siteById(t.id);
         check(this.siteStands(now) === !over && (over || !Object.keys(now.fight.saved().hurt).length), "an old turret record must load right: " + JSON.stringify([emp, more]));
       }
       // round trip: broken parts and damage by part, dead guards and the guards of a later wave
-      { this.init(); let t = this.state.sites.find(t => t.fight && t.fight.parts.filter(q => !q.guarded).length > 1); this._respawnSiteDefense(t);
+      { this.init(); let t = this.state.sites.find(t => t.fight.armed && t.fight.parts.filter(q => !q.guarded).length > 1); this._respawnSiteDefense(t);
         const f = t.fight, [a, b] = f.parts.filter(q => !q.guarded); f.hurt(a.id, 1e6); f.hurt(b.id, b.armourMax + 7); t.guardRecs[0].alive = false; const was = JSON.stringify([f.saved(), t.guardRecs]);
         const blob = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); this.applySaveData(blob); t = this.siteById(t.id);
         const now = JSON.stringify([t.fight.saved(), t.guardRecs]); check(now === was, "the state of a fight must survive a save: " + was + " / " + now); }
@@ -22660,7 +22617,7 @@ Object.assign(GAME, {
       // 10. cover shakes pursuit: sight blocked AT RANGE for guardLoseSightT drops a
       //     guard back to dormant; clear sight, or a close hug, keeps it hunting
       const sg = this.state;
-      const stubSite = { id: "stubSite", x: 0, y: 0, pieces: [{ dx: 0, dy: 0, w: 500, scatter: false }] };
+      const stubSite = { id: "stubSite", x: 0, y: 0, fight: { phase: "cleared", solid: [{ x: 0, y: 0, r: 200 }] } };
       sg.obstacles = [];
       const mkGuard = (x, y) => ({ _siteId: "stubSite", state: "COMBAT", aggro: true, x, y, r: 15 });
       const gFar = mkGuard(-900, 0);
@@ -22697,7 +22654,7 @@ Object.assign(GAME, {
       chs.aliens = [];
       if (chs.scanList) chs.scanList = chs.scanList.filter(c => c.id !== gShip.id);
       ast.guardRecs.forEach(r => { r.alive = false; r.frac = 0; });
-      ast.fight = null;
+      ast.fight = this._makeFight(ast, { cleared: true });
       const dummy = { id: "dummy_host", state: "COMBAT", hp: { hull: 10 }, x: ast.x, y: ast.y };
       chs.aliens = [dummy];
       this.trySiteScan();
@@ -22733,14 +22690,14 @@ Object.assign(GAME, {
       const csv = this.state, cst = csv.sites[0];
       cst.discovered = true; cst.lootScanned = true; cst.chestClaimed = false;
       cst.guardRecs.forEach(r => { r.alive = false; r.frac = 0; });
-      this._spawnSiteChest(cst, { x: cst.x + 80, y: cst.y - 40 });
+      const put = this._spawnSiteChest(cst, { x: cst.x + 80, y: cst.y - 40 });
       const blobC = JSON.parse(JSON.stringify(this.serializeGame()));
       this.init(); this.applySaveData(blobC);
       const rst = this.siteById(cst.id);
       check(!!rst && rst.lootScanned && !rst.chestClaimed, "unclaimed cache flag must survive a save");
       const rj = this.state.junk.find(j => j && j.active && j.siteChest && j.siteId === rst.id);
       check(!!rj, "unclaimed chest must respawn on load");
-      check(Math.abs(rj.x - (cst.x + 80)) < 1 && Math.abs(rj.y - (cst.y - 40)) < 1,
+      check(Math.abs(rj.x - put.x) < 1 && Math.abs(rj.y - put.y) < 1,
         "restored chest keeps its world position");
 
       // 12. site re-arms after a claimed cache, harder each wave, then stops
@@ -22750,7 +22707,7 @@ Object.assign(GAME, {
       const n0g = rsite.guardRecs.length;
       rsite.discovered = true;
       rsite.guardRecs.forEach(r => { r.alive = false; r.frac = 0; });
-      rsite.fight = null;
+      rsite.fight = this._makeFight(rsite, { cleared: true });
       rsite.lootScanned = true; rsite.chestClaimed = true;
       rsite.respawnIn = 0.01;
       this._tickSiteRespawn(rsite, 0.02);
@@ -22784,15 +22741,15 @@ Object.assign(GAME, {
 // site_battle.js — the fights of site_fight.js in the game: which site has one, what the ship's weapons do to it and it to the
 // ship, its guards, its reward, the camera and the pictures of site_view.js.
 //
-//   t.fight                       // the fight of an armed site, null at the others (game/sites.js seeds, saves and re-arms it)
-//   s.liveSites                   // the armed sites near the ship; only these are stepped, drawn and shot at
+//   t.fight                       // what stands at site t, game/sites.js seeds, saves and re-arms it; t.fight.armed: with turrets, so there is a fight
+//   s.liveSites                   // the sites near the ship; only these are stepped, drawn and shot at
 //   GAME.siteStands(t)            // the turrets of site t still hold it
 //   GAME.siteTarget(t, q)         // part or missile q of t.fight as a combat target, see SiteTarget; siteTargetById(id) finds one
 //   GAME.gunReach(w, target)      // how far weapon w reaches at this target
 //
 // A target of a site takes damage only through its takeDamage, which ForgeCombat.applyDamage calls: guns, missiles, torpedoes, bombs
 // and drones. Shield, lids and rock are asked before a shot is spent (stop), so nobody burns fuel on what cannot be hurt.
-const SITE_EYE = { from: 1500, full: 950, wide: 630, tall: 1120, linger: 4 };   // the camera eases out between these distances until a site of wide x tall fits; linger: seconds after the win
+const SITE_EYE = { from: 1500, full: 950, wide: 630, tall: 1120 };   // the camera eases out between these distances until a site of wide x tall fits
 
 class SiteTarget {
   constructor(t, q) {
@@ -22822,17 +22779,16 @@ class SiteTarget {
 }
 
 Object.assign(GAME, {
-  // ---- which site has a fight -----------------------------------------------
-  // The fight of a site, or null when it is unarmed. saved: what fight.saved() gave; cleared: it is over.
+  // ---- which site has guns ----------------------------------------------------
+  // What stands at a site. saved: what fight.saved() gave; cleared: it is over.
   _makeFight(t, { saved = null, cleared = false } = {}) {
-    if (!CONFIG.empThemeWeapon[t.type]) return null;
     // Most guarded sites are just a garrison fleet: the odds climb with the danger of the wedge. Bits 11-20 of the region hash, so it
     // is the same in every init (the theme picker owns the low bits).
     const dl = clamp(Math.round(t.dangerLevel || 1), 1, 9), h = this._siteHash(t.regionId);
-    if (((h >>> 11) & 1023) / 1023 >= (CONFIG.empChanceByDanger[dl] || 0)) return null;
-    return SiteFight.create(SiteFight.plan(t.type, dl, h), { x: t.x, y: t.y, tough: 1 + (t.clearWave | 0) * SITE_RESPAWN.hpStep, cleared, ...saved });
+    const armed = CONFIG.empThemeWeapon[t.type] && ((h >>> 11) & 1023) / 1023 < CONFIG.empChanceByDanger[dl];
+    return SiteFight.create(SiteFight.plan(t.type, dl, h, armed ? dl : 0), { x: t.x, y: t.y, tough: 1 + (t.clearWave | 0) * SITE_RESPAWN.hpStep, cleared, ...saved });
   },
-  siteStands(t) { return !!t.fight && t.fight.phase !== "cleared"; },
+  siteStands(t) { return t.fight.phase !== "cleared"; },
 
   // ---- targets ---------------------------------------------------------------
   siteTarget(t, q) { return q.target || (q.target = new SiteTarget(t, q)); },
@@ -22856,7 +22812,7 @@ Object.assign(GAME, {
     const far = (w.weapon.range || 800) * (1 + (this.state.derived.weaponRange || 0) / 100) * this.wpnRangeMult(w.weapon.type), R = SITE_FIGHT.reach;
     return target && target.takeDamage && target.part.kind !== "missile" ? clamp(far * R.share, R.min, R.max) : far;
   },
-  // Rock of an armed site between two points? Guards and the ship's guns ask it for shots at each other.
+  // Rock of a site between two points? Guards and the ship's guns ask it for shots at each other.
   siteRockBetween(x0, y0, x1, y1) { return this.state.liveSites.some(t => t.fight.block(x0, y0, x1, y1) < 1); },
   // May the ship's guns and skills go for this target now? If not, the sign on it says why.
   siteShotClear(target) {
@@ -22875,7 +22831,6 @@ Object.assign(GAME, {
     f.step(dt, ship, { x0: c.x + (8 - CONFIG.W / 2) / z, x1: c.x + (CONFIG.W / 2 - 8) / z, y0: c.y + (70 - CONFIG.H / 2) / H, y1: c.y + (CONFIG.H / 2 - 40) / H });
     this._hearSite(t, f.events.splice(0), ship);
     if (t.view) t.view.step(dt, ship);
-    if (f.phase === "cleared") t.wonAt = t.wonAt == null ? s.t : t.wonAt;
     // The lock goes on: from a missile back to the part before it, from a broken part to the next one.
     const lock = ForgeCombat.getLock().targetId, was = t.lockWas; t.lockWas = null;
     if (was && lock !== was && f.phase === "fight" && ship && !this.siteTargetById(was)) { const back = f.find(t.focus), q = back && !back.guarded ? back : f.next(ship); if (q) this.selectScanTarget(this.siteTarget(t, q).id, { quiet: true }); }
@@ -22919,11 +22874,10 @@ Object.assign(GAME, {
     if (!t.provoked) for (const a of t._ships) { const dx = t.x - a.x, dy = t.y - a.y, r = Math.hypot(dx, dy), over = r - (t.r + 200); if (over > 0 && a.state === "IDLE") { const k = Math.min(over, 260 * dt) / r; a.x += dx * k; a.y += dy * k; a.angle = Math.atan2(dy, dx); } }
   },
 
-  // ---- camera: eases out near a fight until the site fits, answers { zoom: times the player's zoom, x: where to look } ----
+  // ---- camera: eases out near a site until it fits, answers { zoom: times the player's zoom, x: where to look } ----
   siteEye() {
     const s = this.state, W = CONFIG.W, H = CONFIG.H; let eye = null;
     for (const t of s.liveSites) {
-      if (!this.siteStands(t) && !(t.wonAt != null && s.t - t.wonAt < SITE_EYE.linger)) continue;
       const d = this.dist(s.x, s.y, t.x, t.y), u = clamp((SITE_EYE.from - d) / (SITE_EYE.from - SITE_EYE.full), 0, 1), k = u * u * (3 - 2 * u); if (k <= 0 || eye && eye.k > k) continue;
       const fit = Math.min(1, W / SITE_EYE.wide, H / CONFIG.pitch / SITE_EYE.tall), zoom = 1 + (fit - 1) * k, room = Math.max(0, W / 2 / (zoom * s.cam.tz) - 60);
       eye = { k, zoom, x: s.x + clamp(t.x - s.x, -room, room) * k };
@@ -22933,8 +22887,10 @@ Object.assign(GAME, {
 
   // ---- pictures ------------------------------------------------------------------
   // Models that will be needed soon, for the builder in world/rendering.js.
-  siteModels() { const ids = new Set(); for (const t of this.state.liveSites) if (t.view) for (const id of t.view.built ? SiteRig.names(t.view.ids) : t.view.ids) ids.add(id); return ids; },
+  siteModels() { const ids = new Set(); for (const t of this.state.liveSites) if (t.view) for (const id of t.view.built ? SiteRig.names(t.view.ids) : t.view.ids) ids.add(id); for (const o of this._surveyMarks()) ids.add(o.model); return ids; },
   buildSites(ms) { return this.state.liveSites.some(t => t.view && !t.view.built && !t.view.build(ms)); },
+  // The bodies of a survey job that are near: single models of the sites (quests.js).
+  _surveyMarks() { const s = this.state; return (s.tutorObjectives || []).filter(o => !o.done && this.dist(s.x, s.y, o.x, o.y) < 3200); },
   // Once per frame, before anything is drawn.
   siteFrame(dpr) {
     const s = this.state, c = s.cam;
@@ -22944,19 +22900,17 @@ Object.assign(GAME, {
       const v = t.view; v.look(c, CONFIG.W, CONFIG.H); if (v.kick > 0) s.camKick = Math.max(s.camKick || 0, v.kick * 0.6);
       if (!v.built || !near) continue; if (!v.drawn) { v.drawn = true; if (!PLACES.busy()) StationRig.release(); } v.render(dpr);
     }
+    const marks = this._surveyMarks().filter(o => o.pic || StationRig.ready(o.model)); if (!marks.length) return;
+    for (const o of marks) if (!o.pic) o.pic = SiteRig.create(o.model, { heading: o.rot, size: o.r * 1.5 / SiteRig.MODELS[o.model].width });
+    SiteRig.render(marks.map(o => o.pic), c.zoom, dpr);
   },
   _sitePilot() { const s = this.state; return s.dead ? null : s; },
   drawSiteUnder(g, t) {
-    const v = t.view, def = SITE_DEFS[t.type]; if (!v) return;
-    if (v.built) { v.under(g, this._sitePilot()); return; }
-    v.threats(g); g.fillStyle = def.col;   // models still in the making, or no WebGL: the old pictures of this kind of site, and plain discs
-    t.fight.bodies.forEach((b, i) => { const p = this.S(b.x, b.y), w = b.r * 2.3 * v.zoom; if (!ART.draw(g, def.pieceKeys[i % def.pieceKeys.length], p.x, p.y, w, b.turn)) { g.globalAlpha = 0.85; g.beginPath(); g.arc(p.x, p.y, w / 2, 0, TAU); g.fill(); g.globalAlpha = 1; } });
-    for (const q of t.fight.parts) if (!q.dead) { const p = v.top(q); g.fillStyle = q.turret ? "#a6f02a" : "#ffb040"; g.beginPath(); g.arc(p.x, p.y, q.r * v.zoom * 0.7, 0, TAU); g.fill(); }
-    v.warnings(g, this._sitePilot());
+    if (t.view) t.view.built ? t.view.under(g, this._sitePilot()) : t.view.plain(g, this._sitePilot());
   },
   drawSiteOver(g) {
     const s = this.state, lock = ForgeCombat.getLock(), aim = this.siteTargetById(lock.targetId);
-    for (const t of s.liveSites) if (t.view) {
+    for (const t of s.liveSites) if (t.view && this.dist(s.x, s.y, t.x, t.y) < SITE_EYE.from * 1.2) {   // further off its marks would point at nothing in sight
       const mine = aim && aim.site === t ? aim : null, guns = mine ? this.activeWeaponSlots() : [], far = guns.length > 0 && guns.every(q => this.gunReach(q.item, aim) < this.dist(s.x, s.y, aim.x, aim.y)), block = s.siteBlock[1] > s.t ? s.siteBlock[0] : far ? "OUT OF RANGE" : "";
       t.view.over(g, this._sitePilot(), { lock: mine && mine.part, locked: lock.status === "locked", block });
     }
@@ -26888,11 +26842,11 @@ Object.assign(GAME, {
   // Survey body archetypes at each mark (sprite + Reva-style chatter keys).
   _tutorMarkKinds() {
     return [
-      { kind: "rock", art: "asteroid_b", kindLabel: "ORE MASS", r: 95,
+      { kind: "rock", kindLabel: "ORE MASS", r: 95,
         label: "ORE MASS" },
-      { kind: "wreck", art: "wreck_hull", kindLabel: "DERELICT HULL", r: 110,
+      { kind: "wreck", kindLabel: "DERELICT HULL", r: 110,
         label: "DERELICT" },
-      { kind: "artifact", art: "alien_body", kindLabel: "ALIEN RELIC", r: 85,
+      { kind: "artifact", kindLabel: "ALIEN RELIC", r: 85,
         label: "ALIEN RELIC" },
     ];
   },
@@ -26937,7 +26891,6 @@ Object.assign(GAME, {
         label: mk.label,
         kind: mk.kind,
         kindLabel: mk.kindLabel,
-        art: mk.art,
         r: mk.r,
         rot: rnd() * Math.PI * 2,
       });
@@ -26984,7 +26937,7 @@ Object.assign(GAME, {
       x: wp.x, y: wp.y,
       r: wp.r || 90,
       kind: wp.kind,
-      art: wp.art || "asteroid_b",
+      model: { rock: "rock_tall", wreck: "hauler_mid", artifact: "shrine" }[wp.kind],
       rot: wp.rot || 0,
       done: !!wp.done,
       label: wp.label || ("MARK " + (i + 1)),
@@ -27091,10 +27044,7 @@ Object.assign(GAME, {
       if (q && q.phase === "rendezvous") continue;
       const p = this.SF(o.x, o.y);
       const W = Math.max(28, (o.r || 90) * 1.15 * z);
-      let drew = false;
-      if (typeof ART !== "undefined" && ART.draw)
-        drew = ART.draw(g, o.art, p.x, p.y, W, o.rot || 0);
-      if (!drew) {
+      if (!o.pic || !o.pic.draw(g, p.x, p.y)) {   // siteFrame paints it
         g.fillStyle = o.kind === "artifact" ? "#b78aff" : (o.kind === "wreck" ? "#8a8f98" : "#c9784a");
         g.beginPath(); g.ellipse(p.x, p.y, W * 0.45, W * 0.32, o.rot || 0, 0, TAU); g.fill();
       }
@@ -28370,7 +28320,7 @@ Object.assign(GAME, {
         ? q.waypoints.map(w => ({
           x: +w.x, y: +w.y, done: !!w.done, label: w.label || null,
           kind: w.kind || null, kindLabel: w.kindLabel || null,
-          art: w.art || null, r: w.r != null ? +w.r : null, rot: w.rot != null ? +w.rot : null,
+          r: w.r != null ? +w.r : null, rot: w.rot != null ? +w.rot : null,
           skirmishSpawned: !!w.skirmishSpawned,
         }))
         : null,
@@ -36278,9 +36228,7 @@ const BATTLE_ORES = [
 // Real PNG bodies for arena terrain (procedural polygons read as flat grey).
 const BATTLE_OBSTACLE_ART = [
   "planetoid_a", "planetoid_b", "planetoid_c",
-  "asteroid_chunk_1", "asteroid_chunk_2", "asteroid_chunk_3",
-  "asteroid_chunk_4", "asteroid_chunk_5", "asteroid_chunk_6",
-  "wreck_bow", "wreck_hull", "wreck_stern", "wreck_debris",
+  "asteroid_a", "asteroid_b", "asteroid_c",
 ];
 
 Object.assign(GAME, {
@@ -39754,7 +39702,7 @@ Object.assign(GAME, {
           guardDmgMult: t.guardDmgMult != null ? +t.guardDmgMult : null,
           baseGuardN: t.baseGuardN | 0,
           guardRecs: t.guardRecs.map(r => ({ frac: r.frac, alive: !!r.alive })),
-          emp: t.fight ? { destroyed: !this.siteStands(t), ...t.fight.saved() } : null };
+          emp: t.fight.armed ? { destroyed: !this.siteStands(t), ...t.fight.saved() } : null };
       }),
       regionControllers: controllers,
       politicsEvents: (s.politicsEvents || []).slice(0, POLITICS.maxEvents),
@@ -39957,14 +39905,13 @@ Object.assign(GAME, {
       if (rec.guardHpMult != null) t.guardHpMult = +rec.guardHpMult;
       if (rec.guardDmgMult != null) t.guardDmgMult = +rec.guardDmgMult;
       if (rec.baseGuardN) t.baseGuardN = rec.baseGuardN | 0;
-      if (t.lootScanned && !t.chestClaimed && this._spawnSiteChest)
-        this._spawnSiteChest(t, rec.chest);
       if (Array.isArray(rec.guardRecs)) rec.guardRecs.forEach((rr, i) => {   // a later wave has more guards than the site began with
         if (rr && (t.guardRecs[i] || t.clearWave > 0)) t.guardRecs[i] = { frac: clamp(+rr.frac || 0, 0, 1), alive: !!rr.alive };
       });
       // The turrets: broken parts and damage by part. Before 1.1 a site had one turret with armor and hull: that site is
       // cleared when the turret was down (0 hull too) or its cache is found, and whole otherwise.
-      if (rec.emp && t.fight) t.fight = this._makeFight(t, { saved: rec.emp, cleared: !!rec.emp.destroyed || t.lootScanned || t.chestClaimed || !rec.emp.broken && !(+rec.emp.hull > 0) });
+      if (rec.emp && t.fight.armed) t.fight = this._makeFight(t, { saved: rec.emp, cleared: !!rec.emp.destroyed || t.lootScanned || t.chestClaimed || !rec.emp.broken && !(+rec.emp.hull > 0) });
+      if (t.lootScanned && !t.chestClaimed) this._spawnSiteChest(t, rec.chest);   // after the fight: the crate keeps clear of its rocks
     }
     // drone id counter must clear everything restored (fleet, outpost berths, guards, queues)
     let maxDrone = 0;
@@ -57884,7 +57831,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = StationRig
 //   SiteRig.reel(id, px).draw(ctx, x, y, angle)      // small things that fly: every direction painted once, shared by all
 //   SiteRig.cable(ctx, from, to, o)                  // the cable from a source to what it feeds, points in px
 //
-// kind: body (stands still, blocks shots, others stand on it: lift is how high, in half widths), building, turret, flyer.
+// kind: body (stands still, blocks shots, others stand on it: lift is how high, in half widths), building, turret, thing (the one thing to do at a site without guns), flyer.
 const SiteRig = (() => {
   'use strict';
   const { sin, cos, PI, max, min, hypot, floor, abs, atan2, sqrt, round, ceil } = Math, TAU = PI * 2, { clamp, lerp, ss, add, mul } = CharRig.clay;
@@ -57894,7 +57841,7 @@ const SiteRig = (() => {
   // The builders nobody has met: dark basalt, pale bone, brass, acid green light. Never cyan (the player) or violet (Nox).
   const ACID = 0xa6f02a, MATS = {
     stone: [0x86796c, 'paint', 0.2, 0.9, 0.05], stone2: [0x6b625e, 'paint', 0.2, 0.9, 0.05], basalt: [0x46434c, 'paint', 0.42, 0.7, 0.16], basalt2: [0x5b5860, 'paint', 0.4, 0.8, 0.14],
-    bone: [0xdccfb0, 'paint', 0.42, 0.55, 0.05], bone2: [0xb7a685, 'paint', 0.36, 0.8, 0.07], brass: [0xd0a04a, 'metal', 0.66, 0.35, 0.05], trim: [0xd0a04a, 'metal', 0.66, 0.35, 0.05], steel: [0x8d8272, 'metal', 0.56, 0.5, 0.05], dark: [0x35323a, 'metal', 0.45, 0.5, 0.06], hole: [0x0b0c08, 'hole', 0.1, 0], gem: [0x86d21c, 'gem', 0.9, 0, 0.12],
+    bone: [0xdccfb0, 'paint', 0.42, 0.55, 0.05], bone2: [0xb7a685, 'paint', 0.36, 0.8, 0.07], brass: [0xd0a04a, 'metal', 0.66, 0.35, 0.05], trim: [0xd0a04a, 'metal', 0.66, 0.35, 0.05], steel: [0x8d8272, 'metal', 0.56, 0.5, 0.05], dark: [0x35323a, 'metal', 0.45, 0.5, 0.06], hole: [0x0b0c08, 'hole', 0.1, 0], gem: [0x86d21c, 'gem', 0.9, 0, 0.12], ore: [0xf0a42c, 'gem', 0.95, 0, 0.1], case: [0xcc5a22, 'paint', 0.5, 0.5, 0.08],
     acid: glow(ACID, 'steady'), vein: glow(ACID, 'vein', 0.2), veil: glow(0x7ac41e, 'vein', 0.7), eye: glow(0xc4ff4a, 'eye'), alarm: glow(0xff2a20, 'alarm'), win0: glow(ACID, 'window', 0), win1: glow(0xd6ff7a, 'window', 0.3), win2: glow(ACID, 'window', 0.6), win3: glow(0xe6ffa0, 'window', 0.85), bea0: glow(ACID, 'beacon', 0), bea1: glow(ACID, 'beacon', 0.5),
   };
 
@@ -57925,21 +57872,31 @@ const SiteRig = (() => {
   const crust = (parts, seed, o) => ({ kind: 'body', still: 1, grain: 0.62, relief: relief(seed, o.amp || 0.13, o.size, o.pits, o.flat), parts, groups: [], lift: o.lift || 0.3, width: o.width || 270, solid: o.solid || 0.78 });
   const outcrop = (a, r, y, seed, n = 5) => shift(stand(0.13 + n * 0.012, 0.055, 0.16, seed, { rough: 0.14 }), at(r, a, y));
 
-  // ── the wrecks: a Krag carrier, broken in three and taken over ───────────
+  // ── the wrecks: ships of five known classes, each broken in three and taken over ───────────
   // The parts of a real ship, those between x0 and x1, turned to rust; ribs and torn plates show where it broke.
-  const soot = h => { const c = [h >> 16 & 255, h >> 8 & 255, h & 255], g = (c[0] + c[1] + c[2]) / 3; return c.reduce((s, v, i) => s * 256 + round(lerp(v, g * [1.12, 0.98, 0.9][i], 0.55) * 0.84), 0); }, dead = { ...MATS }; { const F = ShipRig.FAMILIES.krag.mats, own = ShipRig.SHIPS.krag_carrier.mats; for (const [k, v] of Object.entries({ ...F, ...own })) if (!dead[k] || k === 'trim' || k === 'steel' || k === 'dark') dead[k] = [soot(v[0]), 'rust', 0.3, 1, 0.16]; dead.lamp = [0x2a2420, 'glass', 0.5, 0]; dead.jet = dead.jetwall = [0x14100e, 'hole', 0.1, 0]; dead.brass = MATS.brass; dead.line = [0x9c8f78, 'rust', 0.3, 1, 0.1]; }
-  const chunk = (x0, x1, k) => ShipRig.SHIPS.krag_carrier.parts.flatMap(([t, o]) => {
-    const keep = x => x > x0 + 0.03 && x < x1 - 0.03, mid = (x0 + x1) / 2, slide = p => [(p[0] - mid) * k, p[1] * k, p[2] * k], spots = o.each ? o.each.map(e => e.slice(0, 3)) : [o.at || [0, 0, 0]];
+  const soot = h => { const c = [h >> 16 & 255, h >> 8 & 255, h & 255], g = (c[0] + c[1] + c[2]) / 3, k = c[2] > c[0] ? 0.74 : 0.55; return c.reduce((s, v, i) => s * 256 + round(lerp(v, g * [1.12, 0.98, 0.9][i], k) * 0.84), 0); };   // cold colours fade more: cyan is the player's, violet Nox's
+  const rusty = ship => { const m = { ...MATS }; for (const [k, v] of Object.entries({ ...ShipRig.FAMILIES[ship.family].mats, ...ship.mats })) if (!m[k] || k === 'trim' || k === 'steel' || k === 'dark') m[k] = [soot(v[0]), 'rust', 0.3, 1, 0.16]; m.lamp = [0x2a2420, 'glass', 0.5, 0]; m.jet = m.jetwall = [0x14100e, 'hole', 0.1, 0]; m.brass = MATS.brass; m.line = [0x9c8f78, 'rust', 0.3, 1, 0.1]; m.tear = [soot(0xb27c52), 'rust', 0.3, 1, 0.16]; return m; };
+  const chunk = (ship, x0, x1, k, lost) => ship.parts.flatMap(([t, o], n) => {
+    if (lost.includes(n)) return []; const keep = x => x > x0 + 0.03 && x < x1 - 0.03, far = t === 'lathe' && !o.axis ? (min(...o.prof.map(p => p[0])) + max(...o.prof.map(p => p[0]))) / 2 : 0, mid = (x0 + x1) / 2, slide = p => [(p[0] - mid) * k, p[1] * k, p[2] * k], spots = o.each ? o.each.map(e => e.slice(0, 3)) : [o.at || [0, 0, 0]];
     if (t === 'hull') { const S = o.secs, cut = x => { let i = 0; while (i < S.length - 2 && x > S[i + 1][0]) i++; const f = (x - S[i][0]) / (S[i + 1][0] - S[i][0]); return S[i].map((v, c) => c ? lerp(v, S[i + 1][c], f) : x); }, a = max(x0, S[0][0]), b = min(x1, S[S.length - 1][0]), secs = [cut(a), ...S.filter(s => s[0] > a + 0.01 && s[0] < b - 0.01), cut(b)].map(s => [(s[0] - mid) * k, s[1] * k, s[2] * k, s[3] * k]);
       return [[t, { ...o, bands: [], port: undefined, secs, cols: [a, ...o.cols.filter(x => x > a + 0.04 && x < b - 0.04), b].map(x => (x - mid) * k), cap: 'hole' }]]; }
-    if (t === 'studs' || t === 'tube') return []; if (t === 'plate' && !o.each && !o.at && Array.isArray(o.shape)) { const c = o.shape.reduce((s, p) => s + p[0], 0) / o.shape.length; if (!keep(c)) return []; return [[t, { ...o, y: o.y.map(v => v * k), shape: o.shape.map(([x, z]) => [(x - mid) * k, z * k]) }]]; }
-    const left = spots.filter(p => keep(p[0])); return left.map(p => { const q = { ...o, each: undefined, repeat: undefined, at: slide(p) }; if (q.y) q.y = q.y.map(v => v * k); if (Array.isArray(q.shape)) q.shape = q.shape.map(([x, z]) => [x * k, z * k]); if (q.prof) q.prof = q.prof.map(([a, r, m]) => [a * k, r * k, m]); if (q.r && typeof q.r === 'number') q.r *= k; if (q.len) q.len *= k; if (q.rivets) q.rivets = undefined; return [t, q]; });
+    if (t === 'studs' || t === 'tube' || t === 'dome' || o.on) return []; if (t === 'plate' && !o.each && !o.at && Array.isArray(o.shape)) { const c = o.shape.reduce((s, p) => s + p[0], 0) / o.shape.length; if (!keep(c)) return []; return [[t, { ...o, y: o.y.map(v => v * k), shape: o.shape.map(([x, z]) => [(clamp(x, x0, x1) - mid) * k, z * k]).filter((p, i, a) => !i || p[0] !== a[i - 1][0] || p[1] !== a[i - 1][1]) }]]; }
+    const left = spots.filter(p => keep(p[0] + far)); return left.map(p => { const q = { ...o, each: undefined, repeat: undefined, at: slide(p) }; if (q.y) q.y = q.y.map(v => v * k); if (Array.isArray(q.shape)) q.shape = q.shape.map(([x, z]) => [x * k, z * k]); if (q.prof) q.prof = q.prof.map(([a, r, m]) => [a * k, r * k, m]); if (q.r && typeof q.r === 'number') q.r *= k; if (q.len) q.len *= k; if (q.rivets) q.rivets = undefined; return [t, q]; });
   });
-  const torn = (x, s, k, seed) => [...[0, 1, 2].map(i => ['tube', { m: i ? 'dark' : 'bronze', closed: 1, r: 0.022, pts: Array.from({ length: 12 }, (_, j) => { const a = j * TAU / 12; return [x + s * (0.03 + i * 0.085), 0.1 * k * sin(a) * (1 - i * 0.12), 0.235 * k * cos(a) * (1 - i * 0.1)]; }) }]),
-    ...around(11, 0, (a, i) => { const L = 0.07 + 0.2 * wild(i + seed), y = 0.12 * k * sin(a * RAD), z = 0.24 * k * cos(a * RAD); return tip([['plate', { m: i % 2 ? 'hull' : 'patch', y: [-0.009, 0.009], b: 0.003, shape: [[-0.03, -0.075], [L * 0.7, -0.05], [L, 0.01], [L * 0.5, 0.03], [L * 0.62, 0.075], [-0.03, 0.075]].map(([u, v]) => [u * s, v]) }]], [90 - a, 0, (wild(i * 3 + seed) - 0.3) * 40 * s * (y > 0 ? 1 : -1)], [x, y, z]); })];
+  const torn = (x, s, hw, up, seed) => [...[0, 1, 2].map(i => ['tube', { m: i ? 'dark' : 'tear', closed: 1, r: 0.022, pts: Array.from({ length: 12 }, (_, j) => { const a = j * TAU / 12; return [x + s * (0.03 + i * 0.085), up * sin(a) * (1 - i * 0.12), hw * 0.96 * cos(a) * (1 - i * 0.1)]; }) }]),
+    ...around(11, 0, (a, i) => { const L = 0.07 + 0.2 * wild(i + seed), y = up * 1.2 * sin(a * RAD), z = hw * cos(a * RAD); return tip([['plate', { m: i % 2 ? 'tear' : 'steel', y: [-0.009, 0.009], b: 0.003, shape: [[-0.03, -0.075], [L * 0.7, -0.05], [L, 0.01], [L * 0.5, 0.03], [L * 0.62, 0.075], [-0.03, 0.075]].map(([u, v]) => [u * s, v]) }]], [90 - a, 0, (wild(i * 3 + seed) - 0.3) * 40 * s * (y > 0 ? 1 : -1)], [x, y, z]); })];
   // Alien growth over a dead hull: a stand of basalt pushed through the deck, clamps of bone, a vein of light.
   const taken = (x, z, y, seed, R = 0.2) => [...shift(stand(R, 0.075, 0.13, seed), [x, y + 0.06, z])], gash = (x, y, z, w, turn) => [['plate', { m: 'hole', at: [x, y, z], rot: [0, turn, 0], y: [-0.02, 0.012], b: 0.003, shape: [[-w, -0.03], [-w * 0.4, -0.1], [w * 0.3, -0.06], [w, 0], [w * 0.4, 0.09], [-w * 0.3, 0.05]] }], ...[-0.45, 0, 0.45].map(f => ['tube', { m: 'steel', r: 0.012, pts: [add([x, y + 0.012, z], at(1, -turn).map((v, i) => v * w * f + (i === 2 ? -0.08 : 0))), add([x, y + 0.012, z], at(1, -turn).map((v, i) => v * w * f + (i === 2 ? 0.08 : 0)))] }])], clamp3 = (x, w, h) => ['tube', { m: 'bone', r: [0.045, 0.02], pts: [[x, -0.12, w * 1.02], [x + 0.02, h * 0.7, w * 1.12], [x, h * 1.25, w * 0.62], [x - 0.02, h * 1.35, w * 0.18]] }];
-  const wreck = (x0, x1, k, ends, extra, o) => ({ kind: 'body', still: 1, family: 'krag', mats: dead, parts: [...chunk(x0, x1, k), ...ends.flatMap(([x, s, seed]) => torn((x - (x0 + x1) / 2) * k, s, k, seed)), ...extra], groups: [], ...o });
+  // One of the three pieces of a ship: from x0 to x1 of its hull, torn where another piece belongs. All classes have the same width and height, so every ground takes every class.
+  // [class, where the stern begins, where it breaks twice, where the bow ends, numbers of the parts that are gone]
+  const WRECKS = { krag: ['krag_carrier', -0.98, -0.36, 0.3, 1, []], vex: ['vex_carrier', -0.98, -0.34, 0.3, 1, [17, 19, 20, 21, 22]], nox: ['nox_carrier', -0.98, -0.32, 0.26, 1, [14]], hauler: ['npc_hauler', -0.62, -0.12, 0.34, 1, []], pirate: ['pirate_carrier', -0.62, -0.14, 0.36, 0.95, [17, 18, 19, 21, 22, 28, 30, 31]] };
+  const PIECE = { bow: { i: 3, width: 260, lift: 0.25, solid: 0.62 }, mid: { i: 2, width: 290, lift: 0.25, solid: 0.7 }, stern: { i: 1, width: 260, lift: 0.27, solid: 0.72 } };
+  const wreck = (key, what) => {
+    const [id, ...cuts] = WRECKS[key], lost = cuts.pop(), ship = ShipRig.SHIPS[id], { i, ...o } = PIECE[what], x0 = cuts[i - 1], x1 = cuts[i], mid = (x0 + x1) / 2, S = ship.parts.find(p => p[0] === 'hull')[1].secs, seed = i * 3 + id.length;
+    const cut = x => { let n = 0; while (n < S.length - 2 && x > S[n + 1][0]) n++; const f = clamp((x - S[n][0]) / (S[n + 1][0] - S[n][0]), 0, 1); return [lerp(S[n][1], S[n + 1][1], f), lerp(S[n][2], S[n + 1][2], f)]; }, wide = max(...S.filter(q => q[0] > x0 && q[0] < x1).map(q => q[1]), cut(mid)[0]), k = min(1.74 / (x1 - x0), 0.66 / wide), here = x => cut(mid + x / k).map(v => v * k);
+    const cuff = x => clamp3(x, here(x)[0] * 0.98, here(x)[1]), deck = here(0)[1], on = { bow: -0.1, mid: 0.05, stern: 0.4 }[what], half = (x1 - x0) / 2 * k;
+    return { kind: 'body', still: 1, family: ship.family, mats: rusty(ship), parts: [...chunk(ship, x0, x1, k, lost), ...[[-half, -1], [half, 1]].filter((e, n) => i !== (n ? 3 : 1)).flatMap(([x, s]) => torn(x, s, ...here(x), seed + s)), ...taken(on, 0, deck - 0.06, seed, 0.3), ...gash(on + (i === 3 ? 0.42 : -0.5), deck + 0.03, 0.18, 0.17, 24 * i - 40), cuff(on + 0.38 * (half / 0.87)), cuff(on - 0.42 * (half / 0.87))], groups: [], ...o };
+  };
 
   // ── turrets ─────────────────────────────────────────────────────────────
   const socketRing = (R, y) => [['lathe', { m: 'dark', axis: 'y', seg: 32, prof: [[y - 0.16, R * 1.12, 'basalt'], [y - 0.05, R * 1.16, 'brass'], [y - 0.02, R * 1.2, 'brass'], [y + 0.02, R * 1.16, 'dark'], [y + 0.03, R * 0.9, 'dark'], [y + 0.03, 0]] }], ...around(10, 0, (a, i) => [orb('win' + i % 4, 0.024, at(R * 1.17, a, y - 0.09))])];
@@ -57953,9 +57910,12 @@ const SiteRig = (() => {
     rock_ball: crust([lobe('stone', 0.8, 0.66, 0.74)], 2.9, { size: [0.8, 0.66, 0.74], pits: [[0.4, 0.6, 0.7, 0.42], [-0.7, 0.5, 0.5, 0.26], [-0.1, 0.1, 1, 0.24], [0.9, 0.1, 0.3, 0.3], [-0.2, 0.95, 0.1, 0.2]], amp: 0.2, width: 130, solid: 0.76 }),
     rock_shard: crust([...tip([lobe('stone2', 0.8, 0.36, 0.4)], [0, -25, 18]), ...shift([lobe('stone', 0.36, 0.3, 0.32)], [-0.36, -0.12, 0.2]), gem('gem', 20, 26, 0.24, 0.12, 0.62, 0.12), gem('gem', 80, 38, 0.2, 0.12, 0.44, 0.09), gem('gem', -40, 20, 0.34, 0.16, 0.4, 0.08), gem('gem', 170, 22, 0.12, 0.08, 0.5, 0.09)], 9.2, { size: [0.78, 0.42, 0.44], pits: [[-0.5, 0.6, 0.6, 0.3], [0.5, -0.1, 0.9, 0.2]], amp: 0.2, width: 170, solid: 0.6 }),
 
-    wreck_bow: wreck(0.28, 1, 2.3, [[0.28, -1, 2]], [...taken(-0.1, 0, 0.18, 4, 0.3), ...gash(0.32, 0.262, 0.14, 0.17, 24), clamp3(0.3, 0.42, 0.24), clamp3(-0.42, 0.52, 0.26)], { width: 260, lift: 0.25, solid: 0.62 }),
-    wreck_mid: wreck(-0.36, 0.34, 2.5, [[-0.36, -1, 5], [0.34, 1, 9]], [...taken(0.05, 0.02, 0.18, 7, 0.34), ...gash(-0.55, 0.3, 0.24, 0.2, -18), ...gash(0.62, 0.3, -0.24, 0.17, 30), clamp3(-0.4, 0.58, 0.28), clamp3(0.46, 0.58, 0.28)], { width: 290, lift: 0.25, solid: 0.7 }),
-    wreck_stern: wreck(-0.98, -0.36, 2.6, [[-0.36, 1, 3]], [...taken(0.42, 0.1, 0.2, 2, 0.26), ...gash(-0.3, 0.3, 0.36, 0.14, 10), clamp3(0.1, 0.62, 0.3)], { width: 260, lift: 0.27, solid: 0.72 }),
+    rock_slab: crust([lobe('stone2', 0.9, 0.2, 0.6), ...shift([lobe('stone', 0.72, 0.17, 0.5)], [0.1, 0.2, -0.06]), ...shift([lobe('stone2', 0.4, 0.14, 0.3)], [-0.5, -0.16, 0.2]), ...outcrop(196, 0.6, 0.24, 11, 6)], 5.6, { size: [0.9, 0.34, 0.62], pits: [[0.7, 0.5, 0.6, 0.22], [-0.5, 0.6, 0.6, 0.2]], flat: 0.3, lift: 0.27, width: 280, solid: 0.72 }),
+    rock_arch: crust([...two(s => shift([lobe(s > 0 ? 'stone' : 'stone2', 0.34, 0.52, 0.36)], [s * 0.5, 0.02 * s, 0])), ...tip([lobe('stone', 0.66, 0.2, 0.27)], [0, 0, 5], [0, 0.56, -0.02]), ...shift([lobe('stone2', 0.3, 0.24, 0.3)], [0.62, -0.28, 0.22]), ...outcrop(180, 0.52, 0.42, 6, 5)], 6.3, { size: [0.84, 0.76, 0.4], pits: [[0.7, 0.3, 0.6, 0.24], [-0.7, 0.1, 0.7, 0.26]], amp: 0.17, width: 250, solid: 0.72, lift: 0.46 }),
+    rock_twin: crust([...shift([lobe('stone', 0.5, 0.44, 0.46)], [-0.42, 0, 0.05]), ...shift([lobe('stone2', 0.42, 0.4, 0.4)], [0.46, 0.06, -0.08]), ...tip([lobe('stone2', 0.44, 0.2, 0.24)], [0, 0, 4]), gem('ore', 95, 40, 0.1, 0.16, 0.34, 0.07), gem('ore', 70, 60, 0.04, 0.18, 0.28, 0.05)], 8.4, { size: [0.88, 0.46, 0.48], pits: [[-0.7, 0.5, 0.6, 0.3], [0.8, 0.5, 0.5, 0.26], [-0.3, 0.2, 0.9, 0.18]], amp: 0.16, width: 250, solid: 0.7 }),
+    rock_spire: crust([...tip([lobe('stone2', 0.36, 0.92, 0.36)], [0, 0, -7], [0, 0.18, -0.02]), ...shift([lobe('stone', 0.5, 0.36, 0.42)], [0.22, -0.4, 0.14]), ...shift([lobe('stone', 0.36, 0.42, 0.32)], [-0.34, -0.3, 0.06]), ...outcrop(20, 0.34, -0.04, 13, 6)], 3.3, { size: [0.6, 1, 0.5], pits: [[0.3, 0.1, 0.9, 0.2], [-0.6, 0.3, 0.7, 0.2]], amp: 0.2, width: 210, solid: 0.68, lift: 0.1 }),
+
+    ...Object.fromEntries(Object.keys(WRECKS).flatMap(c => Object.keys(PIECE).map(p => [c + '_' + p, wreck(c, p)]))),
 
     // the living temple: a hall between ribs, basalt steps, an eye over the door that is shut
     temple: { kind: 'body', pace: 6, width: 330, lift: 0.1, solid: 0.72, mid: 0.2, parts: [
@@ -57970,6 +57930,43 @@ const SiteRig = (() => {
       ...two(s => [...shift(stand(0.26, 0.08, 0.2, 5 + s), [s * 0.62, -0.05, 0]), ['tube', { m: 'bone', r: [0.13, 0.05], pts: [[s * 0.62, 0.02, 0], [s * 0.86, 0.5, 0], [s * 0.66, 1, 0], [s * 0.16, 1.24, 0]] }], ['tube', { m: 'vein', r: [0.016, 0.01], pts: [[s * 0.6, 0.16, 0.12], [s * 0.84, 0.52, 0.11], [s * 0.64, 0.96, 0.09]] }], ...[[0.78, 0.3, 22], [0.78, 0.72, -24]].map(([x, y, t]) => ['lathe', { m: 'brass', axis: 'y', at: [s * x, y, 0], rot: [0, 0, -s * t], seg: 18, prof: [[-0.04, 0.1], [-0.04, 0.14], [0.04, 0.13], [0.04, 0.09], [0.04, 0]] }])]),
       ['lathe', { m: 'brass', axis: 'z', at: [0, 1.22, -0.05], seg: 24, prof: [[0, 0], [0, 0.17], [0.1, 0.17], [0.12, 0.12, 'hole'], [0.08, 0]] }], orb('eye', 0.09, [0, 1.22, 0.05], { seg: 14, halo: 0.3 }),
     ], groups: [] },
+
+    // a small hall under a shell of bone, a lamp behind its door
+    shrine: { kind: 'body', pace: 6, width: 220, lift: 0.1, solid: 0.72, mid: 0.2, parts: [
+      ...[[-0.24, -0.08, 0.92, 'basalt2'], [-0.1, 0.06, 0.74, 'basalt']].map(([y0, y1, R, m]) => ['plate', { m, y: [y0, y1], b: 0.018, slope: 0.014, shape: oval(R, R * 0.86, 8), frame: [0.035, 'brass', m] }]), ['lathe', { m: 'basalt', axis: 'y', flat: 1, seg: 8, prof: [[-0.66, 0], [-0.46, 0.3], [-0.22, 0.84]] }],
+      ...shift([lobe('basalt2', 0.5, 0.52, 0.46)], [0, 0.12, -0.06]), ...[-62, -24, 14, 52, 128, 166, 204, 242].map((a, i) => scale(0.54, a, 34, -12, 82, [0, 0.14, -0.06])), ['lathe', { m: 'brass', axis: 'y', at: [0, 0.68, -0.06], seg: 18, prof: [[-0.05, 0.16], [0, 0.18], [0.04, 0.12], [0.16, 0.03, 'acid'], [0.2, 0]] }], orb('bea1', 0.045, [0, 0.9, -0.06], { halo: 0.26 }),
+      ['lathe', { m: 'brass', axis: 'z', at: [0, 0.22, 0.36], seg: 22, sq: [0.8, 1.15], prof: [[0, 0.2, 'dark'], [0, 0.22], [0.07, 0.21], [0.08, 0.15, 'hole'], [0.01, 0.14, 'hole'], [0.01, 0]] }], orb('veil', 0.1, [0, 0.2, 0.37], { halo: 0.34 }), ...around(6, 0, (a, i) => [orb('win' + i % 4, 0.03, at(0.8, a, 0.0))]),
+    ], groups: [] },
+    // a leaning stone needle between two horns, an eye in its head
+    pylon: { kind: 'body', pace: 6, width: 130, lift: 0.1, solid: 0.62, mid: 0.6, parts: [
+      ...stand(0.66, 0.17, 0.1, 24), ['plate', { m: 'basalt2', y: [0, 1.5], b: 0.03, slope: 0.2, shape: oval(0.36, 0.3, 4), frame: [0.05, 'brass', 'basalt'] }], ...two(s => [['tube', { m: 'bone', r: [0.12, 0.03], pts: [[s * 0.44, 0.02, 0.05], [s * 0.6, 0.6, 0.05], [s * 0.46, 1.2, 0.04], [s * 0.24, 1.6, 0]] }]]),
+      ['tube', { m: 'vein', r: [0.03, 0.016], pts: [[0, 0.16, 0.31], [0.03, 0.6, 0.26], [-0.02, 1.02, 0.2]] }], ['lathe', { m: 'brass', axis: 'y', at: [0, 1.48, 0], seg: 14, prof: [[-0.05, 0.12], [0, 0.17], [0.06, 0.14], [0.08, 0]] }], orb('eye', 0.11, [0, 1.62, 0.02], { seg: 14, halo: 0.36 }),
+    ], groups: [] },
+    // the ribs of something very large, a way of stone laid through them
+    spine: { kind: 'body', pace: 6, width: 340, lift: 0.08, solid: 0.6, mid: 0.2, parts: [
+      ['plate', { m: 'basalt', y: [-0.12, 0], b: 0.016, slope: 0.012, shape: soft(-0.94, 0.94, -0.22, 0.22, 0.12), frame: [0.03, 'brass', 'basalt2'] }], ['lathe', { m: 'basalt2', axis: 'x', flat: 1, seg: 7, at: [0, -0.16, 0], prof: [[-0.86, 0], [-0.6, 0.16], [0, 0.26], [0.6, 0.18], [0.88, 0]] }],
+      ...[-0.8, -0.54, -0.27, 0, 0.27, 0.54, 0.8].flatMap((x, i) => { const h = 0.72 - 0.42 * x * x; return two(z => [['tube', { m: i % 2 ? 'bone2' : 'bone', r: [0.05, 0.018], pts: [[x, -0.06, z * 0.2], [x * 1.03, h * 0.42, z * 0.42], [x * 1.02, h * 0.84, z * 0.32], [x, h, z * (i === 3 ? 0.12 : 0.05)]] }]]); }),
+      ...[-0.66, -0.4, -0.13, 0.14, 0.41, 0.67].map(x => ['lathe', { m: 'bone', axis: 'x', at: [x, 0.02, 0], seg: 10, prof: [[-0.07, 0.03], [-0.05, 0.08], [0.05, 0.08], [0.07, 0.03]] }]), ['tube', { m: 'vein', r: 0.016, pts: [[-0.8, 0.1, 0], [-0.3, 0.12, 0.02], [0.3, 0.12, -0.02], [0.8, 0.1, 0]] }], orb('eye', 0.075, [0.98, 0.06, 0], { halo: 0.24 }), orb('win0', 0.045, [-0.98, 0.04, 0], { halo: 0.16 }),
+    ], groups: [] },
+    // steps round an empty middle: something is kept here
+    altar: { kind: 'body', pace: 6, width: 230, lift: 0.18, solid: 0.76, mid: 0.1, parts: [
+      ...[[-0.2, -0.04, 0.95, 'basalt'], [-0.06, 0.07, 0.76, 'basalt2'], [0.05, 0.17, 0.55, 'basalt']].map(([y0, y1, R, m]) => ['plate', { m, y: [y0, y1], b: 0.016, slope: 0.012, shape: oval(R, R, 12), frame: [0.03, 'brass', m] }]), ['lathe', { m: 'basalt2', axis: 'y', flat: 1, twist: 1, seg: 9, prof: [[-0.6, 0], [-0.42, 0.34], [-0.18, 0.88]] }],
+      ...around(5, 126, (a, i) => rib(a, 0.72, 0.86, 0.56, -0.02, 0.62 + 0.1 * (i % 2), 0.06, i % 2 ? 'bone2' : 'bone'), 288), ...around(10, 18, (a, i) => [orb('win' + i % 4, 0.026, at(0.66, a, 0.09))]),
+    ], groups: [] },
+
+    // ── what there is to do at a site without guns ──
+    // a round lid in a brass ring: opens its scales over a lit shaft
+    hatch: { kind: 'thing', pace: 2, width: 96, mid: 0.1, parts: [...stand(0.92, 0.17, 0.08, 51), ['lathe', { m: 'brass', axis: 'y', seg: 30, prof: [[0.06, 0.7], [0.16, 0.74], [0.24, 0.7], [0.26, 0.6, 'dark'], [0.2, 0.52, 'hole'], [0.05, 0.5, 'veil'], [0.05, 0]] }], orb('acid', 0.16, [0, 0.06, 0], { halo: 0.7 }), ...around(8, 0, (a, i) => [orb('bea' + i % 2, 0.05, at(0.68, a, 0.25), { halo: 0.16 })])],
+      groups: [{ tag: 'lids', parts: [...around(7, 0, a => [['tube', { m: 'bone', r: [0.17, 0.05], flat: 0.4, pts: [at(0.5, a, 0.24), at(0.3, a, 0.36), at(0.05, a, 0.42)] }]]), orb('brass', 0.1, [0, 0.42, 0])] }, { tag: 'armour', parts: around(7, 0, a => [['tube', { m: 'bone', r: [0.15, 0.04], flat: 0.4, pts: [at(0.62, a, 0.22), at(0.84, a, 0.44), at(0.86, a, 0.74)] }]]) }] },
+    // three horns that hold a dark lamp
+    beacon: { kind: 'thing', pace: 1, width: 104, mid: 0.6, parts: [...stand(0.62, 0.16, 0.14, 53), collar(0.34, 0.2, 0.06), ...around(3, 90, a => [['tube', { m: 'bone', r: [0.1, 0.03], pts: [at(0.4, a, 0.1), at(0.52, a, 0.66), at(0.36, a, 1.2), at(0.16, a, 1.5)] }]]), ['lathe', { m: 'basalt2', axis: 'y', flat: 1, seg: 6, prof: [[0.16, 0.24], [0.6, 0.12], [0.7, 0.17, 'brass'], [0.76, 0.17, 'brass'], [0.78, 0]] }], orb('eye', 0.22, [0, 1.0, 0], { seg: 18, halo: 1.1 }), orb('bea0', 0.07, [0, 1.56, 0], { halo: 0.7 })],
+      groups: [{ spin: 1.2, at: [0, 1.0, 0], parts: [hoop('brass', 0.32, 0, 0.026)] }] },
+    // the recorder of a dead ship: an orange case on a torn strut, its lamp still blinks
+    recorder: { kind: 'thing', pace: 1, width: 84, mid: 0.4, parts: [['plate', { m: 'steel', y: [-0.06, 0.08], b: 0.02, shape: [[-0.8, -0.5], [0.3, -0.66], [0.82, -0.2], [0.62, 0.5], [-0.3, 0.62], [-0.84, 0.2]] }], ...[[-0.36, 0.2], [0.36, 0.16], [0, -0.3]].map(([x, z]) => ['tube', { m: 'dark', r: 0.05, pts: [[x * 1.5, 0.06, z * 1.5], [x, 0.4, z]] }]), ['plate', { m: 'case', y: [0.36, 0.82], b: 0.05, shape: soft(-0.52, 0.52, -0.34, 0.34, 0.12, 3), frame: [0.05, 'steel', 'case'] }],
+      ...[-0.3, 0.3].map(x => ['plate', { m: 'bone', y: [0.35, 0.84], b: 0.01, shape: box(x - 0.05, x + 0.05, -0.36, 0.36) }]), ['tube', { m: 'dark', r: 0.025, pts: [[0.4, 0.8, -0.2], [0.46, 1.2, -0.22], [0.44, 1.5, -0.3]] }], orb('eye', 0.1, [0, 0.92, 0], { halo: 0.6 }), orb('bea0', 0.055, [0.44, 1.52, -0.3], { halo: 0.5 })], groups: [] },
+    // a rich seam: crystals of ore out of a split rock; mined out, the split is left
+    vein: { kind: 'thing', still: 1, width: 110, mid: 0.2, parts: [...shift([lobe('stone2', 0.72, 0.28, 0.5)], [0, 0, 0]), ...around(5, 20, (a, i) => tip([['plate', { m: 'stone', y: [-0.06, 0.1], b: 0.03, shape: [[-0.2, -0.12], [0.16, -0.16], [0.22, 0.08], [-0.12, 0.14]] }]], [wild(i) * 50 - 25, a, 30], at(0.5, a, 0.2))), ...around(4, 40, (a, i) => [gem('ore', a, 40, 0.3, 0.2, 0.2, 0.05)])],
+      groups: [{ tag: 'armour', parts: [gem('ore', 0, 88, 0.0, 0.2, 0.95, 0.17), gem('ore', 40, 58, 0.14, 0.2, 0.75, 0.13), gem('ore', 160, 62, 0.12, 0.2, 0.7, 0.12), gem('ore', 270, 50, 0.16, 0.2, 0.6, 0.11), gem('ore', 100, 45, 0.2, 0.18, 0.6, 0.1), gem('ore', 215, 40, 0.2, 0.18, 0.5, 0.09)] }] },
 
     // ── buildings ──
     // a heart of acid light held in a hand of ribs; bone scales close it until the armour is gone
@@ -58088,6 +58085,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SiteRig;
 // Rules only: no page, no pictures, no GAME, no random numbers. The host owns the ship and tells the player what happens.
 //
 //   const plan = SiteFight.plan(type, danger, seed);   // a site from the grounds and arms of content/sites.js: the same three, the same site
+//                                  // a fourth argument, the strongest row of SITE_ARMS it may take; 0: no guns, only old buildings and f.thing, the one thing to do there
+//   f.armed;                       // has turrets. Without them there is nothing to win: f.phase is 'cleared' from the start
 //   const f = SiteFight.create(plan, { x, y, tough: 1, ...saved });   // tough: times hp. saved: what saved() gave before, { broken, hurt }. cleared: it is over
 //   f.step(dt, ship, view);        // ship { x, y, vx, vy, r }, null when there is none. view { x0, y0, x1, y1 }, what the player can see, in world units: a turret
 //                                  // out of it holds its fire. Left out: everything is in view
@@ -58116,15 +58115,16 @@ const SiteFight = (() => {
 
   class Fight {
     constructor(plan, o = {}) {
-      this.plan = plan; this.x = o.x || 0; this.y = o.y || 0; this.danger = o.danger || plan.danger; const k = this.k = strength(this.danger), hp = k * (o.tough || 1); this.t = 0; this.phase = 'fight'; this.events = []; this.missiles = []; this.pellets = []; this.beams = []; this.guards = 0; this.made = 0; this.queue = [];
+      this.plan = plan; this.armed = plan.parts.some(p => KIND[p.kind].turret); this.x = o.x || 0; this.y = o.y || 0; this.danger = o.danger || plan.danger; const k = this.k = strength(this.danger), hp = k * (o.tough || 1); this.t = 0; this.phase = 'fight'; this.events = []; this.missiles = []; this.pellets = []; this.beams = []; this.guards = 0; this.made = 0; this.queue = [];
       this.bodies = plan.bodies.map(([model, x, y, turn, size]) => ({ model, x: this.x + x, y: this.y + y, turn, size, r: o.radius(model) * size }));
       this.parts = plan.parts.map((p, i) => { const K = KIND[p.kind], b = this.bodies[p.on]; return { id: p.id, kind: p.kind, i, on: p.on, x: b.x + (p.dx || 0), y: b.y + (p.dy || 0), r: K.r, turret: !!K.turret, armour: K.hp[0] * hp, armourMax: K.hp[0] * hp, hull: K.hp[1] * hp, hullMax: K.hp[1] * hp, dead: false, downT: 0, brood: 3, gunT: i * 0.3, pace: 1,
         a: atan2(p.dy || 0.4, p.dx || 0) + i * 1.3, home: PI / 2 + (i % 2 ? 0.5 : -0.5), mode: 'sweep', modeT: 0, aware: 0, jam: 0, sees: false, dim: false }; });
+      const q = plan.thing; this.thing = q ? { kind: q.kind, on: q.on, x: this.bodies[q.on].x + q.dx, y: this.bodies[q.on].y + q.dy, done: !!o.done } : null;
       const by = id => { const p = this.parts.find(p => p.id === id); if (!p) throw Error(plan.name + ': no part ' + id); return p; };
       this.links = plan.links.map(([a, b]) => ({ from: by(a), to: by(b), does: FEEDS[by(a).kind], live: true }));
       for (const p of this.parts) {   // a save may name parts this plan has not
         const h = o.hurt && o.hurt[p.id]; if (h) { p.armour = clamp(+h[0] || 0, 0, p.armourMax); p.hull = clamp(+h[1] || 0, 0, p.hullMax); if (h[2] > 0) p.downT = min(PAIR, h[2]); }
-        if (p.hull <= 0 || o.broken && o.broken.includes(p.id)) { p.dead = true; p.armour = p.hull = 0; p.mode = 'dead'; }
+        if (p.hull <= 0 || plan.parts[p.i].fallen || o.broken && o.broken.includes(p.id)) { p.dead = true; p.armour = p.hull = 0; p.mode = 'dead'; }
       }
       if (o.cleared) for (const p of this.parts) { p.dead = true; p.downT = p.armour = p.hull = 0; p.mode = 'dead'; }
       this.settle(true); if (this.won()) this.phase = 'cleared';
@@ -58215,12 +58215,24 @@ const SiteFight = (() => {
     pointers(view, pad = 0) { const cx = (view.x0 + view.x1) / 2, cy = (view.y0 + view.y1) / 2, w = (view.x1 - view.x0) / 2 - pad, h = (view.y1 - view.y0) / 2 - pad, out = []; for (const p of this.phase === 'fight' ? this.targets() : []) { const dx = p.x - cx, dy = p.y - cy, k = max(abs(dx) / w, abs(dy) / h); if (k > 1) out.push({ target: p, x: cx + dx / k, y: cy + dy / k, angle: atan2(dy, dx) }); } return out; }
   }
   // A site for this type and danger. seed: a whole number of its own; it picks the ground and the arms, which side is which, and how the loose rocks lie.
-  function plan(type, danger, seed) {
+  function plan(type, danger, seed, most = danger) {
     let x = (seed ^ 0x5bd1e995) >>> 0; const roll = () => { x = (x + 0x6d2b79f5) >>> 0; let t = Math.imul(x ^ x >>> 15, 1 | x); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; }, pick = a => a[floor(roll() * a.length)];
-    const row = SITE_ARMS.find(r => danger <= r.upTo) || SITE_ARMS[SITE_ARMS.length - 1], arms = pick(row.arms), ground = pick(SITE_GROUNDS[row.ground][type]), side = roll() < 0.5 ? -1 : 1, used = new Set(ground.mounts.filter((m, i) => arms.parts[i]).map(m => m[0]));
-    const bodies = ground.bodies.map(([model, bx, by, turn, size], i) => { const loose = used.has(i) ? 0 : 1; return [model, side * bx + loose * (roll() - 0.5) * 20, by + loose * (roll() - 0.5) * 20, side * turn, size]; });
+    const S = SITE_SHIPS.length, ship = (seed >>> 21) % S, call = m => m.replace('wreck_', SITE_SHIPS[ship] + '_').replace('other_', SITE_SHIPS[(ship + 1 + (seed >>> 25) % (S - 1)) % S] + '_');
+    if (!most) return quiet(type, danger, roll, pick, call);
+    const row = SITE_ARMS.find(r => min(danger, most) <= r.upTo) || SITE_ARMS[SITE_ARMS.length - 1], arms = pick(row.arms), ground = pick(SITE_GROUNDS[row.ground][type]), side = roll() < 0.5 ? -1 : 1, used = new Set(ground.mounts.filter((m, i) => arms.parts[i]).map(m => m[0]));
+    const bodies = ground.bodies.map(([model, bx, by, turn, size], i) => { const loose = used.has(i) ? 0 : 1; return [call(model), side * bx + loose * (roll() - 0.5) * 20, by + loose * (roll() - 0.5) * 20, side * turn, size]; });
     const id = i => arms.parts[i] + i, parts = []; ground.mounts.forEach(([on, dx = 0, dy = 0], i) => { if (arms.parts[i]) parts.push({ id: id(i), kind: arms.parts[i], on, dx: side * dx, dy }); });
     return { name: type, type, danger, bodies, parts, links: arms.links.map(([a, b]) => [id(a), id(b)]) };
+  }
+  // A site without guns: a ground with buildings that are dark or down, small bodies wherever there is room, and one thing to do.
+  function quiet(type, danger, roll, pick, call) {
+    const Q = SITE_QUIET[type], ground = pick(Q.grounds), side = roll() < 0.5 ? -1 : 1, many = ([a, b]) => a + floor(roll() * (b - a + 1)), bodies = ground.bodies.map(([model, x, y, turn, size]) => [call(model), side * x + (roll() - 0.5) * 12, y + (roll() - 0.5) * 12, side * turn, size]);
+    for (let n = many(Q.loose.n), tries = 0; n > 0 && tries < 60; tries++) {
+      const model = pick(Q.loose.models), size = Q.loose.size[0] + roll() * (Q.loose.size[1] - Q.loose.size[0]), r = radius(model) * size, x = (roll() * 2 - 1) * (SITE_SPAN.x - r), y = (roll() * 2 - 1) * (SITE_SPAN.y - r), turn = roll() * TAU;
+      if (bodies.every(b => hypot(b[1] - x, b[2] - y) > radius(b[0]) * b[4] + r + SITE_SPAN.way)) { bodies.push([model, x, y, model === 'pylon' ? 0 : turn, size]); n--; }
+    }
+    const [on, dx, dy] = ground.thing, parts = ground.stands.filter(s => s[0] !== on || hypot(s[1] - dx, s[2] - dy) > 60).slice(0, many(Q.n)).map(([on, dx = 0, dy = 0], i) => { const kind = pick(Q.buildings); return { id: kind + i, kind, on, dx: side * dx, dy, fallen: roll() < Q.fallen }; });
+    return { name: type, type, danger, bodies, parts, links: [], thing: { kind: pick(Q.things), on, dx: side * dx, dy } };
   }
   // o.radius(model): how far a body is solid at size 1; from the models when they are there.
   const radius = m => { const d = SiteRig.MODELS[m]; return d.width / 2 * d.solid; };
@@ -58236,7 +58248,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SiteFight;
 //   v.look(cam, W, H);                 // the camera { x, y, zoom } of this frame, the picture in px: before everything below
 //   v.hear(e, ship);                   // an event of the fight
 //   v.step(dt, ship);                  // ship: null when there is none
-//   v.render(dpr); v.under(g, ship);   // what lies under everything that flies
+//   v.render(dpr); v.under(g, ship);   // what lies under everything that flies; v.plain(g, ship) instead while v.built is false
 //   v.over(g, ship, { lock, locked, block });   // what flies, and the signs. lock: a part or missile; locked: false while the lock still closes; block: why the last shot did nothing
 //   v.line(ship);                      // what to do now, in words
 //   v.top(part); v.lift(part);         // where a part stands on the screen, px; how far above the ground that is
@@ -58264,11 +58276,11 @@ const SiteView = (() => {
     constructor(fight) {
       this.fight = fight; this.time = 0; this.fx = []; this.texts = []; this.wait = []; this.rounds = []; this.hint = ['', 0]; this.told = {}; this.end = null; this.kick = 0; this.cam = { x: 0, y: 0, zoom: 1 }; this.W = this.H = 100; this.zoom = 1; this.seen = [];
       this.bodies = fight.bodies.map(b => ({ b, pic: SiteRig.create(b.model, { heading: b.turn, size: b.size }) })).sort((p, q) => p.b.y - q.b.y);
-      this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.ids = [...new Set([...fight.bodies.map(b => b.model), ...fight.parts.map(p => p.kind), 'missile'])]; this.built = false;
+      this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.thing = fight.thing && SiteRig.create(fight.thing.kind); this.ids = [...new Set([...fight.bodies.map(b => b.model), ...[...fight.parts, fight.thing].filter(Boolean).map(p => p.kind), ...fight.armed ? ['missile'] : []])]; this.built = false;
     }
     stand(p) { const pic = SiteRig.create(p.kind, { aim: p.turret ? 1 : null }); pic.fell = 0; if (p.dead) pic.destroy(true); return pic; }
-    build(ms, dpr = 2) { if (this.built) return true; if (StationRig.prepareStep(this.ids, ms)) return false; this.reel = SiteRig.reel('missile', dpr); return this.built = this.reel.step(); }
-    rest() { for (const { pic } of this.bodies) pic.rest(); for (const pic of this.pics.values()) pic.rest(); }
+    build(ms, dpr = 2) { if (this.built) return true; if (StationRig.prepareStep(this.ids, ms)) return false; if (!this.fight.armed) return this.built = true; this.reel = SiteRig.reel('missile', dpr); return this.built = this.reel.step(); }
+    rest() { for (const { pic } of this.bodies) pic.rest(); for (const pic of this.pics.values()) pic.rest(); if (this.thing) this.thing.rest(); }
 
     // ── where things are on the screen ──
     look(cam, W, H) { this.cam = cam; this.zoom = cam.zoom; this.W = W; this.H = H; }
@@ -58334,18 +58346,19 @@ const SiteView = (() => {
       for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; if (f.t >= f.life) { fx[i] = fx[fx.length - 1]; fx.pop(); continue; } const d = exp(-dt * (f.kind === 'bit' ? 0.8 : 3.4)); f.vx *= d; f.vy *= d; f.x += f.vx * dt; f.y += f.vy * dt; }
       this.texts = this.texts.filter(t => (t.t += dt) < 1.5); this.rounds = this.rounds.filter(q => (q.t += dt) < 0.14);
       for (const [p, pic] of this.pics) {
-        pic.damage = p.dead ? 0.6 : p.armour > 0 ? 0.3 * (1 - p.armour / p.armourMax) : 0.42 + 0.5 * (1 - p.hull / p.hullMax); pic.stripped = p.armour <= 0 ? 1 : 0; pic.open = p.guarded === 'lids' ? 0 : 1; pic.alarm = p.sees || p.mode === 'warn' ? 1 : 0; pic.power = p.pace; if (p.turret) pic.aim = onScreen(p.a);
+        pic.damage = p.dead ? 0.6 : p.armour > 0 ? 0.3 * (1 - p.armour / p.armourMax) : 0.42 + 0.5 * (1 - p.hull / p.hullMax); pic.stripped = p.armour <= 0 ? 1 : 0; pic.open = p.guarded === 'lids' ? 0 : 1; pic.alarm = p.sees || p.mode === 'warn' ? 1 : 0; pic.power = fight.armed ? p.pace : 0.4; if (p.turret) pic.aim = onScreen(p.a);
         pic.hold = p.guarded === 'shield' && !p.dead ? 1 : pic.hold > 0 && fight.links.some(l => l.to === p && this.since(l.from) < FELL) ? 1 : 0;   // the shield stands until the dark has reached it
         pic.advance(dt);
       }
       for (const { pic } of this.bodies) pic.advance(dt);
+      if (this.thing) { const { kind, done } = fight.thing, pic = this.thing; pic.stripped = kind === 'vein' ? +done : kind === 'hatch' ? +!done : 0; pic.open = kind === 'hatch' ? +done : 1; pic.power = done || kind === 'recorder' ? 1 : 0.4; pic.advance(dt); }
     }
     since(p) { const f = this.pics.get(p).fell; return f ? this.time - f : 9; }
 
     // ── drawing ──
     render(dpr) {
-      const { zoom, W, H, seen } = this, near = (o, r) => { const x = this.X(o.x), y = this.Y(o.y); return x > -r * zoom && x < W + r * zoom && y > -r * 1.4 * zoom && y < H + r * zoom; }; seen.length = 0;
-      for (const { b, pic } of this.bodies) if (near(b, 220)) seen.push(pic); for (const [p, pic] of this.pics) if (near(p, 160)) seen.push(pic); if (seen.length) SiteRig.render(seen, zoom, dpr);
+      const { fight, zoom, W, H, seen } = this, near = (o, r) => { const x = this.X(o.x), y = this.Y(o.y); return x > -r * zoom && x < W + r * zoom && y > -r * 1.4 * zoom && y < H + r * zoom; }; seen.length = 0;
+      for (const { b, pic } of this.bodies) if (near(b, 220)) seen.push(pic); for (const [p, pic] of this.pics) if (near(p, 160)) seen.push(pic); if (this.thing && near(fight.thing, 120)) seen.push(this.thing); if (seen.length) SiteRig.render(seen, zoom, dpr);
     }
     zone(g, p, r, a0 = 0, a1 = TAU) { const part = a1 - a0 < TAU - 0.01; g.beginPath(); if (part) g.moveTo(this.X(p.x), this.Y(p.y)); g.ellipse(this.X(p.x), this.Y(p.y), r * this.zoom, r * this.zoom * P, 0, a0, a1); if (part) g.closePath(); }
     under(g, ship) {
@@ -58354,8 +58367,23 @@ const SiteView = (() => {
         const a = this.pics.get(l.from), b = this.pics.get(l.to); if (!seen.includes(a) && !seen.includes(b)) continue; const A = this.top(l.from), B = this.top(l.to), sa = a.place(a.def.socket), sb = b.place(b.def.socket), s = sign(B.x - A.x), f = this.since(l.from) / FELL;
         SiteRig.cable(g, { x: A.x + sa.x + s * 24 * zoom, y: A.y + sa.y }, { x: B.x + sb.x - s * 26 * zoom, y: B.y + sb.y }, { on: l.to.dead && f >= 1 ? 0 : l.does === 'power' ? 0.6 : 1, cut: l.from.dead ? clamp(f, 0, 1) : 0, t: time, k: zoom * 1.05 });
       }
-      for (const [p, pic] of this.pics) if (seen.includes(pic)) { const at = this.top(p), r = pic.width * 0.42; g.fillStyle = 'rgba(4,4,8,.34)'; g.beginPath(); g.ellipse(at.x + r * 0.13, at.y + r * 0.2, r, r * 0.6, 0, 0, TAU); g.fill(); pic.draw(g, at.x, at.y); }
+      for (const [p, pic] of this.thing ? [...this.pics, [fight.thing, this.thing]] : this.pics) if (seen.includes(pic)) { const at = this.top(p), r = pic.width * 0.42; g.fillStyle = 'rgba(4,4,8,.34)'; g.beginPath(); g.ellipse(at.x + r * 0.13, at.y + r * 0.2, r, r * 0.6, 0, 0, TAU); g.fill(); pic.draw(g, at.x, at.y); }
       this.warnings(g, ship); this.effects(g, true);
+    }
+    // The same site without its models, while they are made or where there is no WebGL: plain shapes.
+    plain(g, ship) {
+      const { fight, zoom } = this, shape = (x, y, r, n, a, f) => { g.beginPath(); for (let i = 0; i < n; i++) { const q = a + i * TAU / n, k = r * f(i); g.lineTo(x + k * cos(q), y + k * sin(q) * P); } g.closePath(); }; this.threats(g);
+      for (const { b } of this.bodies) {
+        const kind = b.model.split('_')[0], x = this.X(b.x), y = this.Y(b.y), r = b.r * 1.15 * zoom, stone = kind === 'rock', bone = !stone && !/_(bow|mid|stern)$/.test(b.model);
+        for (const [k, dy, col] of [[1, 0.14, stone ? '#4b443c' : bone ? '#2c2a33' : '#3d2a22'], [0.94, -0.06, stone ? '#83796a' : bone ? '#55515e' : '#7a5340']]) {
+          if (stone) shape(x, y + dy * r, r * k, 11, b.turn, i => 0.86 + 0.2 * abs(sin(i * 5.3 + b.x))); else if (bone) shape(x, y + dy * r, r * k, 8, PI / 8, () => 1); else shape(x, y + dy * r, r * k * 1.15, 6, b.turn, i => i % 3 ? 0.72 : 1.1);
+          g.fillStyle = col; g.fill();
+        }
+        if (bone) { g.strokeStyle = '#c9a24a'; g.lineWidth = max(1, 3 * zoom); g.stroke(); }
+      }
+      for (const p of fight.parts) { const at = this.top(p), r = p.r * zoom * 0.7; shape(at.x, at.y, r, p.turret ? 3 : 6, p.turret ? onScreen(p.a) : 0, () => 1); g.fillStyle = p.dead ? '#3a3636' : p.turret ? '#a6f02a' : fight.armed ? '#ffb040' : '#8f8470'; g.fill(); }
+      if (fight.thing) { const at = this.top(fight.thing); shape(at.x, at.y, 26 * zoom, 4, 0, () => 1); g.fillStyle = fight.thing.done ? '#5b5860' : '#d6ff7a'; g.fill(); }
+      this.warnings(g, ship);
     }
     // How far each turret reaches, and where it looks.
     threats(g) {

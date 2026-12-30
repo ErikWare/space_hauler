@@ -1,15 +1,15 @@
 // site_battle.js — the fights of site_fight.js in the game: which site has one, what the ship's weapons do to it and it to the
 // ship, its guards, its reward, the camera and the pictures of site_view.js.
 //
-//   t.fight                       // the fight of an armed site, null at the others (game/sites.js seeds, saves and re-arms it)
-//   s.liveSites                   // the armed sites near the ship; only these are stepped, drawn and shot at
+//   t.fight                       // what stands at site t, game/sites.js seeds, saves and re-arms it; t.fight.armed: with turrets, so there is a fight
+//   s.liveSites                   // the sites near the ship; only these are stepped, drawn and shot at
 //   GAME.siteStands(t)            // the turrets of site t still hold it
 //   GAME.siteTarget(t, q)         // part or missile q of t.fight as a combat target, see SiteTarget; siteTargetById(id) finds one
 //   GAME.gunReach(w, target)      // how far weapon w reaches at this target
 //
 // A target of a site takes damage only through its takeDamage, which ForgeCombat.applyDamage calls: guns, missiles, torpedoes, bombs
 // and drones. Shield, lids and rock are asked before a shot is spent (stop), so nobody burns fuel on what cannot be hurt.
-const SITE_EYE = { from: 1500, full: 950, wide: 630, tall: 1120, linger: 4 };   // the camera eases out between these distances until a site of wide x tall fits; linger: seconds after the win
+const SITE_EYE = { from: 1500, full: 950, wide: 630, tall: 1120 };   // the camera eases out between these distances until a site of wide x tall fits
 
 class SiteTarget {
   constructor(t, q) {
@@ -39,17 +39,16 @@ class SiteTarget {
 }
 
 Object.assign(GAME, {
-  // ---- which site has a fight -----------------------------------------------
-  // The fight of a site, or null when it is unarmed. saved: what fight.saved() gave; cleared: it is over.
+  // ---- which site has guns ----------------------------------------------------
+  // What stands at a site. saved: what fight.saved() gave; cleared: it is over.
   _makeFight(t, { saved = null, cleared = false } = {}) {
-    if (!CONFIG.empThemeWeapon[t.type]) return null;
     // Most guarded sites are just a garrison fleet: the odds climb with the danger of the wedge. Bits 11-20 of the region hash, so it
     // is the same in every init (the theme picker owns the low bits).
     const dl = clamp(Math.round(t.dangerLevel || 1), 1, 9), h = this._siteHash(t.regionId);
-    if (((h >>> 11) & 1023) / 1023 >= (CONFIG.empChanceByDanger[dl] || 0)) return null;
-    return SiteFight.create(SiteFight.plan(t.type, dl, h), { x: t.x, y: t.y, tough: 1 + (t.clearWave | 0) * SITE_RESPAWN.hpStep, cleared, ...saved });
+    const armed = CONFIG.empThemeWeapon[t.type] && ((h >>> 11) & 1023) / 1023 < CONFIG.empChanceByDanger[dl];
+    return SiteFight.create(SiteFight.plan(t.type, dl, h, armed ? dl : 0), { x: t.x, y: t.y, tough: 1 + (t.clearWave | 0) * SITE_RESPAWN.hpStep, cleared, ...saved });
   },
-  siteStands(t) { return !!t.fight && t.fight.phase !== "cleared"; },
+  siteStands(t) { return t.fight.phase !== "cleared"; },
 
   // ---- targets ---------------------------------------------------------------
   siteTarget(t, q) { return q.target || (q.target = new SiteTarget(t, q)); },
@@ -73,7 +72,7 @@ Object.assign(GAME, {
     const far = (w.weapon.range || 800) * (1 + (this.state.derived.weaponRange || 0) / 100) * this.wpnRangeMult(w.weapon.type), R = SITE_FIGHT.reach;
     return target && target.takeDamage && target.part.kind !== "missile" ? clamp(far * R.share, R.min, R.max) : far;
   },
-  // Rock of an armed site between two points? Guards and the ship's guns ask it for shots at each other.
+  // Rock of a site between two points? Guards and the ship's guns ask it for shots at each other.
   siteRockBetween(x0, y0, x1, y1) { return this.state.liveSites.some(t => t.fight.block(x0, y0, x1, y1) < 1); },
   // May the ship's guns and skills go for this target now? If not, the sign on it says why.
   siteShotClear(target) {
@@ -92,7 +91,6 @@ Object.assign(GAME, {
     f.step(dt, ship, { x0: c.x + (8 - CONFIG.W / 2) / z, x1: c.x + (CONFIG.W / 2 - 8) / z, y0: c.y + (70 - CONFIG.H / 2) / H, y1: c.y + (CONFIG.H / 2 - 40) / H });
     this._hearSite(t, f.events.splice(0), ship);
     if (t.view) t.view.step(dt, ship);
-    if (f.phase === "cleared") t.wonAt = t.wonAt == null ? s.t : t.wonAt;
     // The lock goes on: from a missile back to the part before it, from a broken part to the next one.
     const lock = ForgeCombat.getLock().targetId, was = t.lockWas; t.lockWas = null;
     if (was && lock !== was && f.phase === "fight" && ship && !this.siteTargetById(was)) { const back = f.find(t.focus), q = back && !back.guarded ? back : f.next(ship); if (q) this.selectScanTarget(this.siteTarget(t, q).id, { quiet: true }); }
@@ -136,11 +134,10 @@ Object.assign(GAME, {
     if (!t.provoked) for (const a of t._ships) { const dx = t.x - a.x, dy = t.y - a.y, r = Math.hypot(dx, dy), over = r - (t.r + 200); if (over > 0 && a.state === "IDLE") { const k = Math.min(over, 260 * dt) / r; a.x += dx * k; a.y += dy * k; a.angle = Math.atan2(dy, dx); } }
   },
 
-  // ---- camera: eases out near a fight until the site fits, answers { zoom: times the player's zoom, x: where to look } ----
+  // ---- camera: eases out near a site until it fits, answers { zoom: times the player's zoom, x: where to look } ----
   siteEye() {
     const s = this.state, W = CONFIG.W, H = CONFIG.H; let eye = null;
     for (const t of s.liveSites) {
-      if (!this.siteStands(t) && !(t.wonAt != null && s.t - t.wonAt < SITE_EYE.linger)) continue;
       const d = this.dist(s.x, s.y, t.x, t.y), u = clamp((SITE_EYE.from - d) / (SITE_EYE.from - SITE_EYE.full), 0, 1), k = u * u * (3 - 2 * u); if (k <= 0 || eye && eye.k > k) continue;
       const fit = Math.min(1, W / SITE_EYE.wide, H / CONFIG.pitch / SITE_EYE.tall), zoom = 1 + (fit - 1) * k, room = Math.max(0, W / 2 / (zoom * s.cam.tz) - 60);
       eye = { k, zoom, x: s.x + clamp(t.x - s.x, -room, room) * k };
@@ -150,8 +147,10 @@ Object.assign(GAME, {
 
   // ---- pictures ------------------------------------------------------------------
   // Models that will be needed soon, for the builder in world/rendering.js.
-  siteModels() { const ids = new Set(); for (const t of this.state.liveSites) if (t.view) for (const id of t.view.built ? SiteRig.names(t.view.ids) : t.view.ids) ids.add(id); return ids; },
+  siteModels() { const ids = new Set(); for (const t of this.state.liveSites) if (t.view) for (const id of t.view.built ? SiteRig.names(t.view.ids) : t.view.ids) ids.add(id); for (const o of this._surveyMarks()) ids.add(o.model); return ids; },
   buildSites(ms) { return this.state.liveSites.some(t => t.view && !t.view.built && !t.view.build(ms)); },
+  // The bodies of a survey job that are near: single models of the sites (quests.js).
+  _surveyMarks() { const s = this.state; return (s.tutorObjectives || []).filter(o => !o.done && this.dist(s.x, s.y, o.x, o.y) < 3200); },
   // Once per frame, before anything is drawn.
   siteFrame(dpr) {
     const s = this.state, c = s.cam;
@@ -161,19 +160,17 @@ Object.assign(GAME, {
       const v = t.view; v.look(c, CONFIG.W, CONFIG.H); if (v.kick > 0) s.camKick = Math.max(s.camKick || 0, v.kick * 0.6);
       if (!v.built || !near) continue; if (!v.drawn) { v.drawn = true; if (!PLACES.busy()) StationRig.release(); } v.render(dpr);
     }
+    const marks = this._surveyMarks().filter(o => o.pic || StationRig.ready(o.model)); if (!marks.length) return;
+    for (const o of marks) if (!o.pic) o.pic = SiteRig.create(o.model, { heading: o.rot, size: o.r * 1.5 / SiteRig.MODELS[o.model].width });
+    SiteRig.render(marks.map(o => o.pic), c.zoom, dpr);
   },
   _sitePilot() { const s = this.state; return s.dead ? null : s; },
   drawSiteUnder(g, t) {
-    const v = t.view, def = SITE_DEFS[t.type]; if (!v) return;
-    if (v.built) { v.under(g, this._sitePilot()); return; }
-    v.threats(g); g.fillStyle = def.col;   // models still in the making, or no WebGL: the old pictures of this kind of site, and plain discs
-    t.fight.bodies.forEach((b, i) => { const p = this.S(b.x, b.y), w = b.r * 2.3 * v.zoom; if (!ART.draw(g, def.pieceKeys[i % def.pieceKeys.length], p.x, p.y, w, b.turn)) { g.globalAlpha = 0.85; g.beginPath(); g.arc(p.x, p.y, w / 2, 0, TAU); g.fill(); g.globalAlpha = 1; } });
-    for (const q of t.fight.parts) if (!q.dead) { const p = v.top(q); g.fillStyle = q.turret ? "#a6f02a" : "#ffb040"; g.beginPath(); g.arc(p.x, p.y, q.r * v.zoom * 0.7, 0, TAU); g.fill(); }
-    v.warnings(g, this._sitePilot());
+    if (t.view) t.view.built ? t.view.under(g, this._sitePilot()) : t.view.plain(g, this._sitePilot());
   },
   drawSiteOver(g) {
     const s = this.state, lock = ForgeCombat.getLock(), aim = this.siteTargetById(lock.targetId);
-    for (const t of s.liveSites) if (t.view) {
+    for (const t of s.liveSites) if (t.view && this.dist(s.x, s.y, t.x, t.y) < SITE_EYE.from * 1.2) {   // further off its marks would point at nothing in sight
       const mine = aim && aim.site === t ? aim : null, guns = mine ? this.activeWeaponSlots() : [], far = guns.length > 0 && guns.every(q => this.gunReach(q.item, aim) < this.dist(s.x, s.y, aim.x, aim.y)), block = s.siteBlock[1] > s.t ? s.siteBlock[0] : far ? "OUT OF RANGE" : "";
       t.view.over(g, this._sitePilot(), { lock: mine && mine.part, locked: lock.status === "locked", block });
     }

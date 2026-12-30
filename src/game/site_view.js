@@ -7,7 +7,7 @@
 //   v.look(cam, W, H);                 // the camera { x, y, zoom } of this frame, the picture in px: before everything below
 //   v.hear(e, ship);                   // an event of the fight
 //   v.step(dt, ship);                  // ship: null when there is none
-//   v.render(dpr); v.under(g, ship);   // what lies under everything that flies
+//   v.render(dpr); v.under(g, ship);   // what lies under everything that flies; v.plain(g, ship) instead while v.built is false
 //   v.over(g, ship, { lock, locked, block });   // what flies, and the signs. lock: a part or missile; locked: false while the lock still closes; block: why the last shot did nothing
 //   v.line(ship);                      // what to do now, in words
 //   v.top(part); v.lift(part);         // where a part stands on the screen, px; how far above the ground that is
@@ -35,11 +35,11 @@ const SiteView = (() => {
     constructor(fight) {
       this.fight = fight; this.time = 0; this.fx = []; this.texts = []; this.wait = []; this.rounds = []; this.hint = ['', 0]; this.told = {}; this.end = null; this.kick = 0; this.cam = { x: 0, y: 0, zoom: 1 }; this.W = this.H = 100; this.zoom = 1; this.seen = [];
       this.bodies = fight.bodies.map(b => ({ b, pic: SiteRig.create(b.model, { heading: b.turn, size: b.size }) })).sort((p, q) => p.b.y - q.b.y);
-      this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.ids = [...new Set([...fight.bodies.map(b => b.model), ...fight.parts.map(p => p.kind), 'missile'])]; this.built = false;
+      this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.thing = fight.thing && SiteRig.create(fight.thing.kind); this.ids = [...new Set([...fight.bodies.map(b => b.model), ...[...fight.parts, fight.thing].filter(Boolean).map(p => p.kind), ...fight.armed ? ['missile'] : []])]; this.built = false;
     }
     stand(p) { const pic = SiteRig.create(p.kind, { aim: p.turret ? 1 : null }); pic.fell = 0; if (p.dead) pic.destroy(true); return pic; }
-    build(ms, dpr = 2) { if (this.built) return true; if (StationRig.prepareStep(this.ids, ms)) return false; this.reel = SiteRig.reel('missile', dpr); return this.built = this.reel.step(); }
-    rest() { for (const { pic } of this.bodies) pic.rest(); for (const pic of this.pics.values()) pic.rest(); }
+    build(ms, dpr = 2) { if (this.built) return true; if (StationRig.prepareStep(this.ids, ms)) return false; if (!this.fight.armed) return this.built = true; this.reel = SiteRig.reel('missile', dpr); return this.built = this.reel.step(); }
+    rest() { for (const { pic } of this.bodies) pic.rest(); for (const pic of this.pics.values()) pic.rest(); if (this.thing) this.thing.rest(); }
 
     // ── where things are on the screen ──
     look(cam, W, H) { this.cam = cam; this.zoom = cam.zoom; this.W = W; this.H = H; }
@@ -105,18 +105,19 @@ const SiteView = (() => {
       for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; if (f.t >= f.life) { fx[i] = fx[fx.length - 1]; fx.pop(); continue; } const d = exp(-dt * (f.kind === 'bit' ? 0.8 : 3.4)); f.vx *= d; f.vy *= d; f.x += f.vx * dt; f.y += f.vy * dt; }
       this.texts = this.texts.filter(t => (t.t += dt) < 1.5); this.rounds = this.rounds.filter(q => (q.t += dt) < 0.14);
       for (const [p, pic] of this.pics) {
-        pic.damage = p.dead ? 0.6 : p.armour > 0 ? 0.3 * (1 - p.armour / p.armourMax) : 0.42 + 0.5 * (1 - p.hull / p.hullMax); pic.stripped = p.armour <= 0 ? 1 : 0; pic.open = p.guarded === 'lids' ? 0 : 1; pic.alarm = p.sees || p.mode === 'warn' ? 1 : 0; pic.power = p.pace; if (p.turret) pic.aim = onScreen(p.a);
+        pic.damage = p.dead ? 0.6 : p.armour > 0 ? 0.3 * (1 - p.armour / p.armourMax) : 0.42 + 0.5 * (1 - p.hull / p.hullMax); pic.stripped = p.armour <= 0 ? 1 : 0; pic.open = p.guarded === 'lids' ? 0 : 1; pic.alarm = p.sees || p.mode === 'warn' ? 1 : 0; pic.power = fight.armed ? p.pace : 0.4; if (p.turret) pic.aim = onScreen(p.a);
         pic.hold = p.guarded === 'shield' && !p.dead ? 1 : pic.hold > 0 && fight.links.some(l => l.to === p && this.since(l.from) < FELL) ? 1 : 0;   // the shield stands until the dark has reached it
         pic.advance(dt);
       }
       for (const { pic } of this.bodies) pic.advance(dt);
+      if (this.thing) { const { kind, done } = fight.thing, pic = this.thing; pic.stripped = kind === 'vein' ? +done : kind === 'hatch' ? +!done : 0; pic.open = kind === 'hatch' ? +done : 1; pic.power = done || kind === 'recorder' ? 1 : 0.4; pic.advance(dt); }
     }
     since(p) { const f = this.pics.get(p).fell; return f ? this.time - f : 9; }
 
     // ── drawing ──
     render(dpr) {
-      const { zoom, W, H, seen } = this, near = (o, r) => { const x = this.X(o.x), y = this.Y(o.y); return x > -r * zoom && x < W + r * zoom && y > -r * 1.4 * zoom && y < H + r * zoom; }; seen.length = 0;
-      for (const { b, pic } of this.bodies) if (near(b, 220)) seen.push(pic); for (const [p, pic] of this.pics) if (near(p, 160)) seen.push(pic); if (seen.length) SiteRig.render(seen, zoom, dpr);
+      const { fight, zoom, W, H, seen } = this, near = (o, r) => { const x = this.X(o.x), y = this.Y(o.y); return x > -r * zoom && x < W + r * zoom && y > -r * 1.4 * zoom && y < H + r * zoom; }; seen.length = 0;
+      for (const { b, pic } of this.bodies) if (near(b, 220)) seen.push(pic); for (const [p, pic] of this.pics) if (near(p, 160)) seen.push(pic); if (this.thing && near(fight.thing, 120)) seen.push(this.thing); if (seen.length) SiteRig.render(seen, zoom, dpr);
     }
     zone(g, p, r, a0 = 0, a1 = TAU) { const part = a1 - a0 < TAU - 0.01; g.beginPath(); if (part) g.moveTo(this.X(p.x), this.Y(p.y)); g.ellipse(this.X(p.x), this.Y(p.y), r * this.zoom, r * this.zoom * P, 0, a0, a1); if (part) g.closePath(); }
     under(g, ship) {
@@ -125,8 +126,23 @@ const SiteView = (() => {
         const a = this.pics.get(l.from), b = this.pics.get(l.to); if (!seen.includes(a) && !seen.includes(b)) continue; const A = this.top(l.from), B = this.top(l.to), sa = a.place(a.def.socket), sb = b.place(b.def.socket), s = sign(B.x - A.x), f = this.since(l.from) / FELL;
         SiteRig.cable(g, { x: A.x + sa.x + s * 24 * zoom, y: A.y + sa.y }, { x: B.x + sb.x - s * 26 * zoom, y: B.y + sb.y }, { on: l.to.dead && f >= 1 ? 0 : l.does === 'power' ? 0.6 : 1, cut: l.from.dead ? clamp(f, 0, 1) : 0, t: time, k: zoom * 1.05 });
       }
-      for (const [p, pic] of this.pics) if (seen.includes(pic)) { const at = this.top(p), r = pic.width * 0.42; g.fillStyle = 'rgba(4,4,8,.34)'; g.beginPath(); g.ellipse(at.x + r * 0.13, at.y + r * 0.2, r, r * 0.6, 0, 0, TAU); g.fill(); pic.draw(g, at.x, at.y); }
+      for (const [p, pic] of this.thing ? [...this.pics, [fight.thing, this.thing]] : this.pics) if (seen.includes(pic)) { const at = this.top(p), r = pic.width * 0.42; g.fillStyle = 'rgba(4,4,8,.34)'; g.beginPath(); g.ellipse(at.x + r * 0.13, at.y + r * 0.2, r, r * 0.6, 0, 0, TAU); g.fill(); pic.draw(g, at.x, at.y); }
       this.warnings(g, ship); this.effects(g, true);
+    }
+    // The same site without its models, while they are made or where there is no WebGL: plain shapes.
+    plain(g, ship) {
+      const { fight, zoom } = this, shape = (x, y, r, n, a, f) => { g.beginPath(); for (let i = 0; i < n; i++) { const q = a + i * TAU / n, k = r * f(i); g.lineTo(x + k * cos(q), y + k * sin(q) * P); } g.closePath(); }; this.threats(g);
+      for (const { b } of this.bodies) {
+        const kind = b.model.split('_')[0], x = this.X(b.x), y = this.Y(b.y), r = b.r * 1.15 * zoom, stone = kind === 'rock', bone = !stone && !/_(bow|mid|stern)$/.test(b.model);
+        for (const [k, dy, col] of [[1, 0.14, stone ? '#4b443c' : bone ? '#2c2a33' : '#3d2a22'], [0.94, -0.06, stone ? '#83796a' : bone ? '#55515e' : '#7a5340']]) {
+          if (stone) shape(x, y + dy * r, r * k, 11, b.turn, i => 0.86 + 0.2 * abs(sin(i * 5.3 + b.x))); else if (bone) shape(x, y + dy * r, r * k, 8, PI / 8, () => 1); else shape(x, y + dy * r, r * k * 1.15, 6, b.turn, i => i % 3 ? 0.72 : 1.1);
+          g.fillStyle = col; g.fill();
+        }
+        if (bone) { g.strokeStyle = '#c9a24a'; g.lineWidth = max(1, 3 * zoom); g.stroke(); }
+      }
+      for (const p of fight.parts) { const at = this.top(p), r = p.r * zoom * 0.7; shape(at.x, at.y, r, p.turret ? 3 : 6, p.turret ? onScreen(p.a) : 0, () => 1); g.fillStyle = p.dead ? '#3a3636' : p.turret ? '#a6f02a' : fight.armed ? '#ffb040' : '#8f8470'; g.fill(); }
+      if (fight.thing) { const at = this.top(fight.thing); shape(at.x, at.y, 26 * zoom, 4, 0, () => 1); g.fillStyle = fight.thing.done ? '#5b5860' : '#d6ff7a'; g.fill(); }
+      this.warnings(g, ship);
     }
     // How far each turret reaches, and where it looks.
     threats(g) {

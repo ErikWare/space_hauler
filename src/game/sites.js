@@ -10,9 +10,8 @@
 // site derives from a hash of its region id (theme, layout, garrison size), so
 // sites are stable across inits regardless of the global rnd() stream.
 //
-// Pieces are static clay PNGs (pipeline.py `sites`) drawn in the depth-sorted
-// static pass; a missing PNG falls back to a flat colored rectangle so the
-// game runs art-less (and headless). Defenders reuse the outpost garrison
+// What stands at a site is t.fight (game/site_battle.js), a plan from type,
+// danger and id, armed or not; site_view.js draws it. Defenders reuse the outpost garrison
 // pattern exactly: persistent guardRecs (dead stays dead), real ForgeFaction
 // ships streamed into s.aliens inside CONFIG.outpostGuardStreamR, written back
 // out on leave. Alien-derelict sentinels are the heaviest hull (nox elite →
@@ -28,13 +27,11 @@ const SITE_RESPAWN = {
   dmgStep: 0.28,
 };
 
+// span: widths of the parts its size is rolled from; loose: they may lie at any angle, see _rollSite.
 const SITE_DEFS = {
   asteroid_cluster: {
     label: "asteroid cluster", glyph: "⬡", col: "#8f8778", mapCol: "#b9ae95",
-    pieceKeys: ["asteroid_chunk_1", "asteroid_chunk_2", "asteroid_chunk_3",
-                "asteroid_chunk_4", "asteroid_chunk_5", "asteroid_chunk_6"],
-    pieceW: [300, 240, 170, 260, 250, 140],
-    tumble: true,             // loose rocks spin; wreck/derelict pieces hang dead
+    span: [300, 240, 170, 260, 250, 140], loose: true,
     // Heavy body packs — no more lone pickets. Clear the garrison, confirm the
     // sector is empty, then SCAN to pop a towable cache chest.
     guards: [4, 6], guardFaction: "nox", guardTier: "rare",
@@ -42,29 +39,20 @@ const SITE_DEFS = {
   },
   shipwreck: {
     label: "shipwreck", glyph: "✕", col: "#8a5f4a", mapCol: "#d08a5e",
-    pieceKeys: ["wreck_bow", "wreck_hull", "wreck_stern", "wreck_debris"],
-    pieceW: [330, 330, 320, 290],
-    tumble: false,
+    span: [330, 330, 320, 290],
     guards: [5, 7], guardFaction: "nox", guardTier: "unique",
     hpMult: 1.8, lootN: [3, 5],
   },
   alien_derelict: {
     label: "alien derelict", glyph: "✦", col: "#7a6a9e", mapCol: "#c084ff",
-    pieceKeys: ["alien_body", "alien_wing", "alien_glyph", "alien_conduit"],
-    pieceW: [520, 380, 170, 200],
-    tumble: false,
+    span: [520, 380, 170, 200],
     guards: [4, 6], guardFaction: "nox", guardTier: "elite",
     guardName: "Ancient Sentinel", guardColor: "#c084ff",
     hpMult: 2.15, lootN: [4, 6],
   },
 };
 
-// small-rock/junk crowding scatter shared by all themes (existing clay keys)
-const SITE_SCATTER = [
-  { key: "asteroid_a", w: 110 }, { key: "asteroid_b", w: 120 }, { key: "asteroid_c", w: 100 },
-  { key: "junk_can", w: 70 }, { key: "junk_panel", w: 90 }, { key: "junk_crate", w: 75 },
-  { key: "junk_debris", w: 95 },
-];
+const SITE_SCATTER = [110, 120, 100, 70, 90, 75, 95];   // the same, of the small parts of every type
 
 Object.assign(GAME, {
   // ---- deterministic per-region randomness --------------------------------
@@ -149,10 +137,10 @@ Object.assign(GAME, {
       id: "site" + (s.nextSiteId++), kind: "site", type, regionId: region.id,
       x: region.cx + (rng() - 0.5) * 900, y: region.cy + (rng() - 0.5) * 900,
       r: 120, dangerLevel: 1, discovered: false, streamed: false, provoked: false,
-      guardRecs: [], _ships: [], pieces: [],
+      guardRecs: [], _ships: [],
     };
     site.dangerLevel = getDangerLevel(site.x, site.y);
-    this._buildSitePieces(site, rng);
+    this._rollSite(site, rng);
     region.site = site;           // region ownership: outpost OR site, never both
     s.sites.push(site);
     return site;
@@ -161,49 +149,34 @@ Object.assign(GAME, {
   // Regenerate a site in place under a new theme (coverage pass only).
   _rethemeSite(site, type) {
     site.type = type;
-    site.pieces = []; site.guardRecs = []; site.r = 120;
-    this._buildSitePieces(site, this._siteRng(this._siteHash(site.regionId) ^ 0x9e3779b9));
+    site.guardRecs = []; site.r = 120;
+    this._rollSite(site, this._siteRng(this._siteHash(site.regionId) ^ 0x9e3779b9));
   },
 
-  // 3-5 theme pieces + 2-4 crowding scatter pieces, mild non-overlapping
-  // spread off the anchor. First theme piece is the centrepiece at the anchor.
-  _buildSitePieces(site, rng) {
-    const def = SITE_DEFS[site.type];
-    site._avoidCircles = null;   // pieces are being rebuilt → drop the cached collision circles
+  // How far a site reaches (t.r: garrison, quest points and the terrain around keep to it) and how many guards it has: the rolls of the
+  // first sites, which laid out 3 to 5 large and 2 to 4 small parts. The world and old saves rest on them, so their order stays.
+  _rollSite(site, rng) {
+    const def = SITE_DEFS[site.type], span = def.span, laid = [];
     const nTheme = 3 + ((rng() * 3) | 0), nScatter = 2 + ((rng() * 3) | 0);
-    const order = def.pieceKeys.map((_, i) => i);
+    const order = span.map((_, i) => i);
     for (let i = order.length - 1; i > 0; i--) {
       const j = (rng() * (i + 1)) | 0; [order[i], order[j]] = [order[j], order[i]];
     }
-    const place = (key, w, tumble, scatter) => {
+    const place = (w, loose) => {
       let dx = 0, dy = 0;
-      if (site.pieces.length) {
-        for (let t = 0; t < 26; t++) {   // widen the ring until the piece fits
-          const a = rng() * TAU, d = 100 + rng() * 380 + t * 26;
-          dx = Math.cos(a) * d; dy = Math.sin(a) * d * 0.8;
-          let ok = true;
-          for (const q of site.pieces)
-            if (Math.hypot(dx - q.dx, dy - q.dy) < (w + q.w) * 0.55) { ok = false; break; }
-          if (ok) break;
-        }
+      if (laid.length) for (let t = 0; t < 26; t++) {   // widen the ring until the part fits
+        const a = rng() * TAU, d = 100 + rng() * 380 + t * 26;
+        dx = Math.cos(a) * d; dy = Math.sin(a) * d * 0.8;
+        if (laid.every(q => Math.hypot(dx - q.dx, dy - q.dy) >= (w + q.w) * 0.55)) break;
       }
-      site.pieces.push({ key, dx, dy, w,
-        rot: tumble ? rng() * TAU : (rng() - 0.5) * 1.2,
-        spinV: tumble ? (rng() * 2 - 1) * 0.1 : 0, scatter });
+      laid.push({ dx, dy, w }); rng(); if (loose) rng();
+      site.r = Math.max(site.r, Math.hypot(dx, dy) + w / 2);
     };
-    for (let i = 0; i < nTheme; i++) {
-      const idx = order[i % order.length];   // wraps when nTheme > distinct keys
-      place(def.pieceKeys[idx], def.pieceW[idx] * (0.85 + rng() * 0.3), def.tumble, false);
-    }
-    for (let i = 0; i < nScatter; i++) {
-      const sc = SITE_SCATTER[(rng() * SITE_SCATTER.length) | 0];
-      place(sc.key, sc.w * (0.8 + rng() * 0.5), true, true);
-    }
-    for (const p of site.pieces) site.r = Math.max(site.r, Math.hypot(p.dx, p.dy) + p.w / 2);
+    for (let i = 0; i < nTheme; i++) place(span[order[i % order.length]] * (0.85 + rng() * 0.3), def.loose);
+    for (let i = 0; i < nScatter; i++) place(SITE_SCATTER[(rng() * SITE_SCATTER.length) | 0] * (0.8 + rng() * 0.5), true);
     // garrison packs — 3–6 hulls depending on theme (was 1–3)
     const n = def.guards[0] + ((rng() * (def.guards[1] - def.guards[0] + 1)) | 0);
     for (let i = 0; i < n; i++) site.guardRecs.push({ frac: 1, alive: true });
-    // An armed site is a fight between its own rocks (game/site_battle.js); it has no pieces to look at, they only give it its size.
     // SCAN the cleared body to pop a towable cache chest (not free on discover)
     site.lootScanned = false;
     site.chestClaimed = false;
@@ -285,7 +258,7 @@ Object.assign(GAME, {
     if (!s.sites) return;
     const C = CONFIG, streamR = C.outpostGuardStreamR;
     for (const al of s.aliens) { if (al._avoid) al._avoid = null; al._blind = false; }   // reset per-frame flank targets
-    s.liveSites = s.sites.filter(t => t.fight && this.dist(s.x, s.y, t.x, t.y) < streamR);
+    s.liveSites = s.sites.filter(t => this.dist(s.x, s.y, t.x, t.y) < streamR);
     for (const t of s.liveSites) this._updateSiteFight(t, dt);   // shots in the air fly on when the ship is gone
     if (s.dead) return;
     for (const t of s.sites) {
@@ -303,21 +276,21 @@ Object.assign(GAME, {
       }
       // Site survey channel — hold SCAN on the heavy body to unlock the loot cache
       this._tickSiteScan(t, dt, d);
-      if (d < t.r + C.shipR + 4) this._collideSite(t);   // solid pieces block the ship
+      if (d < SITE_SPAN.x + SITE_SPAN.y + C.shipR) this._collideSite(t);   // its bodies block the ship
       // enemies: after their AI has moved them this frame (updateAliens runs
       // first), push any that ended up inside a piece back out, and mark the site's
       // chunks as flank-avoidance targets so their pursuit curves around instead of
       // grinding in. Gated to sites that can hold combatants — aliens only exist
       // near the ship, so a streamed or ship-near site is the only place one can be.
       if (t.streamed || d < streamR) {
-        const reach = t.r + C.avoidPad + 80;   // wide enough that they start flanking early
+        const reach = Math.max(t.r, SITE_SPAN.y) + C.avoidPad + 80;   // wide enough that they start flanking early
         const circles = this._siteAvoidCircles(t);
         for (const al of s.aliens) {
           if (al.x == null || al.state === "DEAD") continue;
           const adx = al.x - t.x, ady = al.y - t.y;
           if (adx * adx + ady * ady < reach * reach) {
             this._pushOutOfSite(t, al, al.r || 15);
-            if (t.fight && t.fight.block(al.x, al.y, s.x, s.y) < 1) al._blind = true;   // rock stops their guns too
+            if (t.fight.block(al.x, al.y, s.x, s.y) < 1) al._blind = true;   // rock stops their guns too
             al._avoid = al._avoid ? al._avoid.concat(circles) : circles;   // read-only share
             this._guardSightCheck(t, al, dt);   // cover can shake a pursuing garrison
           }
@@ -364,14 +337,8 @@ Object.assign(GAME, {
     } else al._losLostT = 0;
   },
 
-  // What is solid at a site: its chunks, or the bodies of its fight. soft: a ram into it does not hurt. Cached (they are static).
-  // Rebuilt lazily; invalidated in _buildSitePieces when a site is (re)themed.
-  _siteAvoidCircles(t) {
-    if (t._avoidCircles) return t._avoidCircles;
-    const k = CONFIG.siteCollK;
-    return (t._avoidCircles = t.fight ? t.fight.bodies.map((b, i) => ({ x: b.x, y: b.y, r: b.r, soft: !t.fight.parts.some(q => q.on === i) }))
-      : t.pieces.map(pc => ({ x: t.x + pc.dx, y: t.y + pc.dy, r: pc.w * k, soft: pc.scatter })));
-  },
+  // What is solid at a site: its bodies. soft: a ram into it does not hurt. One list for each fight, they are static.
+  _siteAvoidCircles(t) { const f = t.fight; return f.solid || (f.solid = f.bodies.map(b => ({ x: b.x, y: b.y, r: b.r, soft: b.r < 60 }))); },
 
   // The place nearest to (x, y), a world point at the site, where the ship fits between the pieces: quest points stand here.
   siteFreePoint(t, x, y) {
@@ -384,13 +351,13 @@ Object.assign(GAME, {
     }
   },
 
-  // Solid pieces — a site is a landmark you fly AROUND, not through. Each piece
+  // Solid bodies — a site is a landmark you fly AROUND, not through. Each body
   // is a static, effectively immovable circle (siteMass ≫ shipMass), so the ship
-  // bounces off it via the shared elastic circleHit. We collide PER PIECE, never
+  // bounces off it via the shared elastic circleHit. We collide PER BODY, never
   // against the bounding radius t.r: a site is a cluster with gaps, and walling
-  // off the whole disc would block the empty lanes between chunks. A fast ram
-  // into a substantial theme piece stings on the shared obstacleRam* budget;
-  // scatter debris just blocks (a soft bump). Like the s.obstacles terrain
+  // off the whole disc would block the empty lanes between them. A fast ram
+  // into a large one stings on the shared obstacleRam* budget; a small one
+  // just blocks (a soft bump). Like the s.obstacles terrain
   // bodies, only the player ship is blocked — garrison ships are AI-driven
   // (position-set, not velocity) and orbit outside the pieces anyway.
   _collideSite(t) {
@@ -457,29 +424,11 @@ Object.assign(GAME, {
     return false;
   },
 
-  // ---- rendering: pieces join the depth-sorted static pass ----------------
+  // ---- rendering ----------------------------------------------------------
   drawSites(g, items, isWorldVisible, z) {
     const s = this.state;
-    if (!s.sites) return;
-    for (const t of s.sites) {
-      if (!isWorldVisible(t.x, t.y, t.r + 300)) continue;
-      if (t.fight) { items.push({ y: -1e9, f: () => this.drawSiteUnder(g, t) }); continue; }   // under everything that flies
-      const def = SITE_DEFS[t.type];
-      for (const pc of t.pieces) {
-        const p = this.S(t.x + pc.dx, t.y + pc.dy), W = Math.max(12, pc.w * z);
-        items.push({ y: p.y, f: () => {
-          const rot = pc.spinV ? pc.rot + s.t * pc.spinV : pc.rot;
-          if (!ART.draw(g, pc.key, p.x, p.y, W, rot)) {
-            // PNG missing/still loading → flat colored stand-in keeps the site
-            ART.warnMissing(pc.key, "placeholder rect");
-            g.save(); g.translate(p.x, p.y); g.rotate(rot);
-            g.globalAlpha = 0.85; g.fillStyle = def.col;
-            g.fillRect(-W / 2, -W * 0.35, W, W * 0.7);
-            g.globalAlpha = 1; g.restore();
-          }
-        } });
-      }
-    }
+    for (const t of s.liveSites)
+      if (isWorldVisible(t.x, t.y, SITE_SPAN.y + 200)) items.push({ y: -1e9, f: () => this.drawSiteUnder(g, t) });   // under everything that flies
   },
 
   // After a clear (and after a claimed cache), the body re-arms. Each wave is
@@ -525,7 +474,7 @@ Object.assign(GAME, {
     t.guardHpMult = (def.hpMult || 1) * (1 + wave * SITE_RESPAWN.hpStep);
     t.guardDmgMult = 1 + wave * SITE_RESPAWN.dmgStep;
     if (t.view) { t.view.rest(); t.view = null; }
-    t.fight = this._makeFight(t); t.wonAt = null;
+    t.fight = this._makeFight(t);
     if (t.streamed) {
       this._streamSiteGuardsOut(t);
       this._streamSiteGuardsIn(t);
@@ -664,12 +613,9 @@ Object.assign(GAME, {
     if (!t || !s) return null;
     const existing = (s.junk || []).find(j => j && j.active && j.siteChest && j.siteId === t.id);
     if (existing) return existing;
-    const a = 0.9;
-    const off = (t.r || 120) * 0.55;
+    const at = this.siteFreePoint(t, pos ? pos.x : t.x + Math.cos(0.9) * t.r * 0.55, pos ? pos.y : t.y + Math.sin(0.9) * t.r * 0.55);   // also a saved one: a rock may stand there now
     const j = {
-      key: "junk_crate", r: 18,
-      x: pos && typeof pos.x === "number" ? pos.x : t.x + Math.cos(a) * off,
-      y: pos && typeof pos.y === "number" ? pos.y : t.y + Math.sin(a) * off,
+      key: "junk_crate", r: 18, x: at.x, y: at.y,
       vx: 0, vy: 0, rot: 0.2, spinV: 0.18,
       zone: null, fieldId: null, active: true,
       siteChest: true, siteId: t.id,
@@ -774,15 +720,17 @@ Object.assign(GAME, {
       for (const ty of SITE_TYPE_ORDER)
         check(s.sites.some(t => t.type === ty), "no '" + ty + "' site spawned");
 
-      // 4. composition: 3-5 theme pieces + 2-4 scatter, 1-3 defenders, known keys
+      // 4. every site has bodies and a garrison; one without guns has a thing to do; neighbours do not look alike
+      const look = t => { const p = t.fight.plan; return JSON.stringify([p.bodies.map(b => [b[0], Math.round(b[1] / 40), Math.round(b[2] / 40)]), p.parts.map(q => [q.kind, q.fallen])]); };
+      const looks = new Map();
       for (const t of s.sites) {
-        const def = SITE_DEFS[t.type];
-        const themed = t.pieces.filter(p => !p.scatter), scatter = t.pieces.filter(p => p.scatter);
-        check(themed.length >= 3 && themed.length <= 5, t.id + " has " + themed.length + " theme pieces");
-        check(scatter.length >= 2 && scatter.length <= 4, t.id + " has " + scatter.length + " scatter pieces");
+        check(t.fight.bodies.length >= 3, t.id + " has " + t.fight.bodies.length + " bodies");
         check(t.guardRecs.length >= 3 && t.guardRecs.length <= 8, t.id + " has " + t.guardRecs.length + " defenders");
-        for (const p of themed) check(def.pieceKeys.includes(p.key), t.id + " off-theme piece '" + p.key + "'");
+        check(t.fight.armed === !t.fight.thing && t.fight.armed === this.siteStands(t), t.id + " needs guns or a thing to do");
+        if (!t.fight.armed) for (const q of looks.get(look(t)) || []) check(this.dist(t.x, t.y, q.x, q.y) > 20000, t.id + " looks like its neighbour " + q.id);
+        looks.set(look(t), [...looks.get(look(t)) || [], t]);
       }
+      check(looks.size > 0.9 * s.sites.length, "sites must look different: " + looks.size + " looks for " + s.sites.length);
 
       // 5. garrison streaming: approach → real ships in s.aliens; leave → recs
       const t0 = s.sites[0];
@@ -799,8 +747,7 @@ Object.assign(GAME, {
       // 6. solid pieces: a ship overlapping a chunk is pushed clear (rigid body),
       //    and a fast ram into a substantial theme piece deals damage
       this.init();
-      const sc = this.state, site = sc.sites[0], p0 = site.pieces.find(p => !p.scatter);
-      const pcx = site.x + p0.dx, pcy = site.y + p0.dy, pr = p0.w * CONFIG.siteCollK;
+      const sc = this.state, site = sc.sites[0], { x: pcx, y: pcy, r: pr } = this._siteAvoidCircles(site).find(q => !q.soft);
       sc.aliens = []; sc.atStation = false;
       sc.x = pcx - 2; sc.y = pcy; sc.vx = 220; sc.vy = 0; sc.invuln = 0;   // overlapping, closing fast
       const preSh = sc.hp.shield;
@@ -816,19 +763,19 @@ Object.assign(GAME, {
 
       // 8. armed sites: RARE, and only on the two guarded themes. Most guarded sites are just a garrison fleet
       this.init();
-      const se = this.state, eligible = se.sites.filter(t => CONFIG.empThemeWeapon[t.type]), armed = se.sites.filter(t => t.fight);
+      const se = this.state, eligible = se.sites.filter(t => CONFIG.empThemeWeapon[t.type]), armed = se.sites.filter(t => t.fight.armed);
       for (const ty of Object.keys(CONFIG.empThemeWeapon)) check(armed.some(t => t.type === ty), "some " + ty + " must be armed");
       check(armed.length === 50 && armed.every(t => CONFIG.empThemeWeapon[t.type]), "the same 50 sites as ever must be armed, got " + armed.length);
       const mean = list => list.reduce((a, t) => a + (t.dangerLevel || 1), 0) / Math.max(1, list.length);
       check(armed.length / eligible.length < 0.45, "armed sites must stay a minority");
-      check(mean(armed) > mean(eligible.filter(t => !t.fight)) + 0.5 && !armed.some(t => (t.dangerLevel || 1) <= 1), "arms must skew to dangerous wedges, danger 1 has none");
-      const looks = () => JSON.stringify(this.state.sites.filter(t => t.fight).map(t => [t.id, t.fight.plan]));
-      const lookBefore = looks(); this.init();
-      check(looks() === lookBefore, "an armed site must be the same after every start");
+      check(mean(armed) > mean(eligible.filter(t => !t.fight.armed)) + 0.5 && !armed.some(t => (t.dangerLevel || 1) <= 1), "arms must skew to dangerous wedges, danger 1 has none");
+      const plans = () => JSON.stringify(this.state.sites.map(t => [t.id, t.fight.plan]));
+      const before = plans(); this.init();
+      check(plans() === before, "a site must be the same after every start");
       check(new Set(armed.map(t => JSON.stringify([t.fight.plan.bodies, t.fight.plan.parts]))).size > 40, "armed sites must differ from each other");
 
       // line of sight: a chunk on the line blocks; a clear lane doesn't
-      const stub = { x: 0, y: 0, pieces: [{ dx: 300, dy: 0, w: 200, scatter: false }] };
+      const stub = { x: 0, y: 0, fight: { solid: [{ x: 300, y: 0, r: 80 }] } };
       this.state.obstacles = [];
       check(this._losBlocked(-100, 0, 500, 0, stub) === true, "a chunk on the sightline blocks LoS");
       check(this._losBlocked(-100, 0, -100, 900, stub) === false, "a clear lane is not blocked");
@@ -836,7 +783,7 @@ Object.assign(GAME, {
       // A site with its garrison gone, and a way to put the ship in front of one of its parts with no rock between.
       const step = n => { for (let i = 0; i < n; i++) this.updateSites(1 / 60); };
       const meet = (want = () => true) => {
-        this.init(); const s = this.state, t = s.sites.find(t => t.fight && want(t.fight)); t.discovered = true; t.guardRecs.forEach(r => { r.alive = false; });
+        this.init(); const s = this.state, t = s.sites.find(t => t.fight.armed && want(t.fight)); t.discovered = true; t.guardRecs.forEach(r => { r.alive = false; });
         s.aliens = []; s.obstacles = []; s.loot = []; s.playerFleet = []; s.dead = s.atStation = s.docked = false; s.invuln = 0; s.fuel = s.fuelMax; s.cam.zoom = 0.6; ForgeCombat.clearLock();   // zoom: a turret out of the picture holds its fire
         const front = q => { for (const r of [240, 300, 200, 180, 350]) for (let i = 0; i < 48; i++) { const a = i * TAU / 48, x = q.x + Math.cos(a) * r, y = q.y + Math.sin(a) * r; if (t.fight.block(x, y, q.x, q.y, [q.on]) === 1) { s.x = s.cam.x = x; s.y = s.cam.y = y; s.vx = s.vy = 0; return; } } throw new Error("no place in front of " + q.id); };
         return { s, t, f: t.fight, front, aim: q => this.siteTarget(t, q) };
@@ -891,7 +838,7 @@ Object.assign(GAME, {
       ForgeCombat.initCombat();
 
       // out of the ring and back: broken parts, damage and dead guards stay; the guards follow for a while, fly home and fight on
-      { this.init(); const s = this.state, t = s.sites.find(t => t.fight && t.fight.parts.filter(q => q.turret).length > 1), f = t.fight; s.obstacles = []; s.atStation = s.docked = false; s.invuln = 1e9; s.x = t.x; s.y = t.y + t.r + 300; step(2);
+      { this.init(); const s = this.state, t = s.sites.find(t => t.fight.parts.filter(q => q.turret).length > 1), f = t.fight; s.obstacles = []; s.atStation = s.docked = false; s.invuln = 1e9; s.x = t.x; s.y = t.y + t.r + 300; step(2);
         const [p, q] = f.parts.filter(q => !q.guarded); f.hurt(p.id, 1e6); if (q) f.hurt(q.id, 100);
         check(t.provoked && t._ships.length > 0 && t._ships.every(a => a.state !== "IDLE"), "the garrison must wake up");
         const lost = t._ships[1]; lost.hp.hull = 0; s.aliens.splice(s.aliens.indexOf(lost), 1); lost.state = "DEAD"; const live = t._ships.filter(a => a !== lost);
@@ -903,24 +850,25 @@ Object.assign(GAME, {
 
       // the camera eases out at a fight, only there, and a tap still hits what is under it
       { const { s, t } = meet(); s.x = t.x + 4000; step(1); const far = this.siteEye(); s.x = s.cam.x = t.x; s.y = s.cam.y = t.y + 300; step(1); const near = this.siteEye(), fit = Math.min(1, CONFIG.W / SITE_EYE.wide, CONFIG.H / CONFIG.pitch / SITE_EYE.tall);
-        check(!far && near && Math.abs(near.zoom - fit) < 1e-6, "the camera must ease out at an armed site and nowhere else");
+        check(!far && near && Math.abs(near.zoom - fit) < 1e-6, "the camera must ease out at a site and nowhere else");
         const z = s.cam.zoom; s.cam.zoom = fit; const q = t.fight.targets()[0], p = this.S(q.x, q.y), hit = this.resolveTap(p.x, p.y), aim = this.findCombatTarget(ForgeCombat.getLock().targetId); s.cam.zoom = z; check(hit === "lock" && aim && aim.site === t, "a tap on a part must lock it at that zoom, got " + hit); }
 
       // a CLEAR job waits for the turrets too; one taken before 1.1 does not
       { const { s, t } = meet(); s.x = t.x + 3000; s.y = t.y; step(1); const job = { siteId: t.id, regionId: t.regionId, turrets: true }; check(this._questDefendersLeft(job) > 0 && this._questDefendersLeft({ ...job, turrets: false }) === 0, "clear must count the turrets, for new jobs");
         for (let k = 0; k < 3; k++) for (const q of t.fight.parts) t.fight.hurt(q.id, 1e6); step(60 * 12); check(this._questDefendersLeft(job) === 0, "the job must end with the last turret"); }
 
-      // every quest point of every site can be reached: flood the free space from outside the site
+      // every quest point, the crate and the thing of every site can be reached: flood the free space from outside the site
       this.init();
       let shut = [];
       for (const t of this.state.sites) {
-        const rocks = this._siteAvoidCircles(t), step = 24, n = Math.ceil((t.r + 120) / step), W = 2 * n + 1, at = new Uint8Array(W * W), todo = [0];
+        const rocks = this._siteAvoidCircles(t), step = 24, n = Math.ceil((Math.max(t.r, SITE_SPAN.y) + 120) / step), W = 2 * n + 1, at = new Uint8Array(W * W), todo = [0];
         const cell = (x, y) => (Math.round((y - t.y) / step) + n) * W + Math.round((x - t.x) / step) + n;
         for (let i = 0; i < W * W; i++) { const x = t.x + (i % W - n) * step, y = t.y + ((i / W | 0) - n) * step; if (rocks.some(q => Math.hypot(x - q.x, y - q.y) < q.r + CONFIG.shipR)) at[i] = 2; }
         at[0] = 1;
         while (todo.length) { const i = todo.pop(), x = i % W; for (const j of [x ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < W * W && !at[j]) { at[j] = 1; todo.push(j); } }
         const points = [{ dx: 0, dy: 0 }].map(nd => this._questNodePos({ siteId: t.id }, nd));
         for (let id = 1; id <= 8; id++) points.push(this._questSiteCachePos({ id, siteId: t.id }));
+        points.push(this._spawnSiteChest(t)); if (t.fight.thing) points.push(this.siteFreePoint(t, t.fight.thing.x, t.fight.thing.y));
         for (const p of points) {
           const solid = rocks.some(q => Math.hypot(p.x - q.x, p.y - q.y) < q.r + CONFIG.shipR), c = cell(p.x, p.y);
           if (solid || ![c, c - 1, c + 1, c - W, c + W].some(i => at[i] === 1)) shut.push(t.id);
@@ -931,13 +879,13 @@ Object.assign(GAME, {
       // saves of builds with one flat turret: down (0 hull too), or its cache found, is a cleared site; a damaged one stands whole
       for (const [emp, more, over] of [[{ destroyed: false, armor: 0, hull: 0 }, {}, true], [{ destroyed: true, armor: 0, hull: 0 }, {}, true], [{ destroyed: false, armor: 0, hull: 90 }, {}, false], [{ destroyed: false, armor: 40, hull: 90 }, { lootScanned: true, chestClaimed: true }, true]]) {
         this.init();
-        const t = this.state.sites.find(t => t.fight), old = JSON.parse(JSON.stringify(this.serializeGame()));
+        const t = this.state.sites.find(t => t.fight.armed), old = JSON.parse(JSON.stringify(this.serializeGame()));
         Object.assign(old.sites.find(r => r.id === t.id), { emp }, more);
         this.init(); this.applySaveData(old); const now = this.siteById(t.id);
         check(this.siteStands(now) === !over && (over || !Object.keys(now.fight.saved().hurt).length), "an old turret record must load right: " + JSON.stringify([emp, more]));
       }
       // round trip: broken parts and damage by part, dead guards and the guards of a later wave
-      { this.init(); let t = this.state.sites.find(t => t.fight && t.fight.parts.filter(q => !q.guarded).length > 1); this._respawnSiteDefense(t);
+      { this.init(); let t = this.state.sites.find(t => t.fight.armed && t.fight.parts.filter(q => !q.guarded).length > 1); this._respawnSiteDefense(t);
         const f = t.fight, [a, b] = f.parts.filter(q => !q.guarded); f.hurt(a.id, 1e6); f.hurt(b.id, b.armourMax + 7); t.guardRecs[0].alive = false; const was = JSON.stringify([f.saved(), t.guardRecs]);
         const blob = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); this.applySaveData(blob); t = this.siteById(t.id);
         const now = JSON.stringify([t.fight.saved(), t.guardRecs]); check(now === was, "the state of a fight must survive a save: " + was + " / " + now); }
@@ -968,7 +916,7 @@ Object.assign(GAME, {
       // 10. cover shakes pursuit: sight blocked AT RANGE for guardLoseSightT drops a
       //     guard back to dormant; clear sight, or a close hug, keeps it hunting
       const sg = this.state;
-      const stubSite = { id: "stubSite", x: 0, y: 0, pieces: [{ dx: 0, dy: 0, w: 500, scatter: false }] };
+      const stubSite = { id: "stubSite", x: 0, y: 0, fight: { phase: "cleared", solid: [{ x: 0, y: 0, r: 200 }] } };
       sg.obstacles = [];
       const mkGuard = (x, y) => ({ _siteId: "stubSite", state: "COMBAT", aggro: true, x, y, r: 15 });
       const gFar = mkGuard(-900, 0);
@@ -1005,7 +953,7 @@ Object.assign(GAME, {
       chs.aliens = [];
       if (chs.scanList) chs.scanList = chs.scanList.filter(c => c.id !== gShip.id);
       ast.guardRecs.forEach(r => { r.alive = false; r.frac = 0; });
-      ast.fight = null;
+      ast.fight = this._makeFight(ast, { cleared: true });
       const dummy = { id: "dummy_host", state: "COMBAT", hp: { hull: 10 }, x: ast.x, y: ast.y };
       chs.aliens = [dummy];
       this.trySiteScan();
@@ -1041,14 +989,14 @@ Object.assign(GAME, {
       const csv = this.state, cst = csv.sites[0];
       cst.discovered = true; cst.lootScanned = true; cst.chestClaimed = false;
       cst.guardRecs.forEach(r => { r.alive = false; r.frac = 0; });
-      this._spawnSiteChest(cst, { x: cst.x + 80, y: cst.y - 40 });
+      const put = this._spawnSiteChest(cst, { x: cst.x + 80, y: cst.y - 40 });
       const blobC = JSON.parse(JSON.stringify(this.serializeGame()));
       this.init(); this.applySaveData(blobC);
       const rst = this.siteById(cst.id);
       check(!!rst && rst.lootScanned && !rst.chestClaimed, "unclaimed cache flag must survive a save");
       const rj = this.state.junk.find(j => j && j.active && j.siteChest && j.siteId === rst.id);
       check(!!rj, "unclaimed chest must respawn on load");
-      check(Math.abs(rj.x - (cst.x + 80)) < 1 && Math.abs(rj.y - (cst.y - 40)) < 1,
+      check(Math.abs(rj.x - put.x) < 1 && Math.abs(rj.y - put.y) < 1,
         "restored chest keeps its world position");
 
       // 12. site re-arms after a claimed cache, harder each wave, then stops
@@ -1058,7 +1006,7 @@ Object.assign(GAME, {
       const n0g = rsite.guardRecs.length;
       rsite.discovered = true;
       rsite.guardRecs.forEach(r => { r.alive = false; r.frac = 0; });
-      rsite.fight = null;
+      rsite.fight = this._makeFight(rsite, { cleared: true });
       rsite.lootScanned = true; rsite.chestClaimed = true;
       rsite.respawnIn = 0.01;
       this._tickSiteRespawn(rsite, 0.02);
