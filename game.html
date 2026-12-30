@@ -56968,6 +56968,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = AnimalRig;
 //     s.rest();                                        // out of sight: frees its picture
 //   }
 //   StationRig.prepareStep(ids, ms, close);            // meshes a few ms at a time; render() builds what is missing at once
+//   StationRig.add(models); StationRig.kit                  // more models of the same make from another file (site_rig.js): see MODELS
 //   StationRig.drop((id, close) => ...); StationRig.release();   // frees meshes; frees the shared canvas when flight ends
 //
 // Units as for the ships: x = 0, z = 0 is the pivot, 1 = half the width, y up to the viewer, z down the screen.
@@ -57077,6 +57078,8 @@ const StationRig = (() => {
   const onto = (R, lat, lon, parts) => { const n = [cos(lat * RAD) / R[0], sin(lat * RAD) / R[1]], up = atan2(n[1], n[0]) / RAD, c = sin(up * RAD), s = -cos(up * RAD); return move(parts.map(([t, o]) => { const p = o.at || [0, 0, 0]; return [t, { ...o, at: [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]], rot: [0, 0, up - 90 + (o.lean || 0)] }]; }), lon, R[0] * cos(lat * RAD) * hypot(cos(lon * RAD), sin(lon * RAD) * R[2] / R[0]), R[1] * sin(lat * RAD)); };
   const pit = R => [['lathe', { m: 'pale', axis: 'y', seg: 12, prof: [[-0.02, R], [0.004, R * 0.92], [0.007, R * 0.7, 'hole'], [-0.004, R * 0.55, 'hole'], [-0.006, 0]] }]], thorn = (h, lean) => [['lathe', { m: 'claw', axis: 'y', seg: 8, lean, prof: [[-0.02, h * 0.36], [h * 0.3, h * 0.22], [h, 0.002], [h, 0]] }]];
   const socket = (lon, lat, R) => onto([0.52, 0.5, 0.52], lat, lon, [['lathe', { m: 'pale', axis: 'y', seg: 22, prof: [[-0.1, R * 1.05, 'hull2'], [0, R * 1.08], [0.03, R], [0.045, R * 0.8], [0.035, R * 0.5, 'hole'], [0.015, R * 0.46, 'hole'], [0.01, 0]] }], orb('eye', R * 0.36, [0, 0.022, 0], { seg: 14, halo: R * 1.3 }), orb('hole', R * 0.13, [0, 0.022 + R * 0.29, 0], { sq: [1.5, 0.45] }), ['tube', { m: 'veil', closed: 1, r: 0.009, pts: oval(R * 1.12, R * 1.12, 12).map(([x, z]) => [x, -0.012, z]) }]]);
+
+  const kit = { RAD, at, box, oval, soft, arc, at12, move, shift, around, two, orb, pane, port, drum, pole, mast, glow, lamps, tip, fin, gem, truss, seam, lobe, thorn, onto };
 
   const STATIONS = {
     station_krag: { kind: 'station', mid: 0.14, tall: 1.35, family: 'krag', width: 560, mats: KRAG, dock: [0.415, 0.26, 0.361], spill: 0xff8a24,
@@ -57350,7 +57353,10 @@ const StationRig = (() => {
       groups: [{ spin: 0.16, parts: around(3, 0, (a, i) => move(slab(i), a, 0.86, 0.12)) }, { spin: -0.09, parts: around(5, 20, a => [['plate', { m: 'pale', at: at(0.66, a, 0.34), rot: [0, -a + 20, 12], y: [-0.03, 0.03], b: 0.014, shape: [[-0.05, -0.03], [0, -0.065], [0.055, -0.01], [0.03, 0.055], [-0.035, 0.045]] }]]) }] },
   };
 
-  for (const id in STATIONS) { const d = STATIONS[id]; d.id = id; d.groups.forEach((g, i) => { g.key = id + '.' + i; }); }
+  // Models of other files, made by add(): not stations, so they are not in STATIONS. Besides what a station has, they may bring
+  // beam and veil (colours of shot and shield), still (never changes: painted once), pace (how many times slower than a station it is looked at while nothing happens), grain (finer mesh), relief(x, y, z) (how far a
+  // point of rough stone, a paint of gloss 0.25 or less, is pushed out from the middle), and a tag on a group, which is left out while it is in s.bare.
+  const MODELS = { ...STATIONS };
 
   // ── view ────────────────────────────────────────────────────────────────
   // Stations are seen from this many degrees above their deck: the angle of the old pictures, whose rings and pods lie
@@ -57373,10 +57379,19 @@ const StationRig = (() => {
       if (here) for (const l of here) { const dx = l.p[0] - x, dz = l.p[2] - z, dy = l.p[1] + 0.03 - y, d = hypot(dx, dy, dz) || 1, c = (dx * N[i * 3] + dy * N[i * 3 + 1] + dz * N[i * 3 + 2]) / (127 * d), v = max(0, c * 0.7 + 0.3) * max(0, 1 - d / F) / (1 + d * d / (R * R)); if (l.code === LAMP.dock) b += v; else a += v; }
       L[i * 4] = min(255, a * 200); L[i * 4 + 1] = min(255, b * 230); L[i * 4 + 2] = group && group.sway ? 255 * pow(clamp((hypot(x, z) - group.sway) / max(0.05, 1 - group.sway), 0, 1), 1.4) : 0;
     }
-    d.lamps = lit; d.reach = reach;
+    if (def.relief) yield* roughen(d, def.relief, v => { reach = max(reach, v); }); d.lamps = lit; d.reach = reach;
+  }
+  // Pushes the points of stone in or out, turns their normals along, and darkens the hollows. Neighbours at one place move together, so nothing tears.
+  function* roughen(d, relief, far) {
+    const { pos: P, nrm: N, col: C, mat: M, lo, hi } = d, E = 0.012;
+    for (let i = 0, n = P.length / 3; i < n; i++) {
+      if (i % 1500 === 1499) yield; if (M[i * 4 + 1] || M[i * 4] > 64) continue; const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], l = hypot(x, y, z) || 1, h = relief(x, y, z), g = [(relief(x + E, y, z) - h) / E, (relief(x, y + E, z) - h) / E, (relief(x, y, z + E) - h) / E], m = [N[i * 3] / 127, N[i * 3 + 1] / 127, N[i * 3 + 2] / 127], k = g[0] * m[0] + g[1] * m[1] + g[2] * m[2], q = norm([0, 1, 2].map(a => m[a] - g[a] + m[a] * k));
+      for (let a = 0; a < 3; a++) { const v = P[i * 3 + a] += [x, y, z][a] / l * h; N[i * 3 + a] = round(q[a] * 127); lo[a] = min(lo[a], v); hi[a] = max(hi[a], v); } C[i * 4 + 3] = clamp(max(C[i * 4 + 3], 120) * clamp(1 + h * 4, 0.4, 1.15), 0, 255); far(hypot(P[i * 3], P[i * 3 + 2]));
+    }
   }
   const MESHES = {}, keys = {};                                      // a station is several meshes: its body first, then its groups
-  for (const id in STATIONS) { const def = STATIONS[id], add = (key, parts, group) => { MESHES[key] = { def, parts, group, id: key, name: def.name, family: def.family, mats: def.mats }; return key; }; keys[id] = [add(id, def.parts, null), ...def.groups.map(g => add(g.key, g.parts, g))]; }
+  function register(models) { for (const id in models) { const def = MODELS[id] = models[id], mesh = (key, parts, group) => { MESHES[key] = { def, parts, group, id: key, name: def.name, family: def.family, mats: def.mats, grain: def.grain }; return key; }; def.id = id; def.groups.forEach((g, i) => { g.key = id + '.' + i; }); keys[id] = [mesh(id, def.parts, null), ...def.groups.map(g => mesh(g.key, g.parts, g))]; } }
+  register(STATIONS);
   const store = SHARED.store(key => MESHES[key], finish);
   const ready = (id, close = false) => keys[id].every(k => store.ready(k, close)), prepare = (id, close = false) => keys[id].map(k => store.prepare(k, close));
   // A few ms of building at a time; 0: all there.
@@ -57390,6 +57405,7 @@ const StationRig = (() => {
 
   // ── drawing ─────────────────────────────────────────────────────────────
   // What a station adds to the ship's shader: lamp codes, owner colour, the capture wave, a burnt-out hull, feelers.
+  // The shield takes its colours from uVeil, and stays up at the strength of uHold between hits.
   const swap = (s, pairs) => pairs.reduce((t, [a, b]) => { if (!t.includes(a)) throw Error('station_rig: ship shader changed: ' + a); return t.replace(a, () => b); }, s);
   const BEND = ['p.x -= aLit.z * uRecoil;', 'p += aLit.z * uRecoil * vec3(sin(uT * 0.9 + p.z * 5.0 + p.x * 3.0), 0.5 * sin(uT * 0.7 + p.x * 4.0), cos(uT * 0.75 + p.x * 5.0 - p.z * 2.0));'];
   const HULL_V = swap(VERT, [BEND, ['attribute vec4 aCol;', 'uniform float uT; attribute vec4 aCol;']]), DEEP_V = swap(VERT_D, [BEND, ['attribute vec4 aLit;', 'uniform float uT; attribute vec4 aLit;']]);
@@ -57413,16 +57429,17 @@ const StationRig = (() => {
     ['c += vec3(1.0, 0.34, 0.06) * ember', 'float away = smoothstep(0.25, -0.9, (0.5 - gl_FragCoord.z) / 0.15); c = mix(c, c * vec3(0.42, 0.44, 0.58), away * (kind == 3.0 ? 0.35 : 0.85));   // the far side lies in the dusk\n      if (uWave.z > 0.0) { float cap = (length(vL.xz) + uWave.y - uWave.x) / 0.07; c += pow(uOwner.rgb, vec3(1.6)) * exp(-cap * cap) * uWave.z * (0.35 + 0.65 * up); }\n      c += vec3(1.0, 0.34, 0.06) * ember'],
   ]);
 
-  const SHADOW = 1024, CLOSE = 300; let gpu = null;                   // CLOSE: device px of width from which the finer mesh is used
+  const VEIL_F = swap(FRAG_S, [['uniform float uShield;', 'uniform float uShield; uniform float uHold; uniform vec3 uVeil[2];'], ['a = clamp(a, 0.0, 0.95);', 'a = clamp(a + uHold * (fr * 0.85 + 0.05 + 0.13 * hexes(vL.xz) * (0.6 + 0.4 * sin(uT * 1.7 + vL.x * 5.0))), 0.0, 0.95);'], ['vec3(0.16, 0.55, 1.0)', 'uVeil[0]'], ['vec3(0.85, 0.98, 1.0)', 'uVeil[1]']]);
+  const BLUE = [0.16, 0.55, 1, 0.85, 0.98, 1], SHADOW = 1024, CLOSE = 300; let gpu = null;                   // CLOSE: device px of width from which the finer mesh is used
   const available = () => typeof CharRig !== 'undefined' && CharRig.available();
   const four = () => ({ value: [0, 0, 0, 0] }), sized = (v, step) => v + step - 1 & ~(step - 1);
   function open() {
     const r = available() ? CharRig.renderer() : null; if (!r) return null; const life = CharRig.revived(); if (gpu && gpu.life === life) return gpu;   // after a lost context the old GPU objects are gone: start afresh
     const depth = new THREE.DepthTexture(SHADOW, SHADOW, THREE.UnsignedShortType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
     const rt = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: depth, format: THREE.RedFormat }), U = v => ({ value: v });
-    const u = { uDepth: U(depth), uR: U(null), uC: U(null), uCell: four(), uAtlas: U([1, 1]), uShear: U(0), uRecoil: U(0), uAt: U([0, 0, 0, 1]), uBall: U(null), uSh: U([0, 0, 0.985, 0]), uV: U([0, 0, 1]), uPx: U(0.01), uT: U(0), uJet: U([0, 0, 0]), uPower: U(0), uFlash: four(), uShield: U(0), uDamage: U(0), uHurt: U(null), uHit: U(null), uFar: four(), uState: four(), uOwner: four(), uOld: four(), uWave: U(null) };
+    const u = { uDepth: U(depth), uR: U(null), uC: U(null), uCell: four(), uAtlas: U([1, 1]), uShear: U(0), uRecoil: U(0), uAt: U([0, 0, 0, 1]), uBall: U(null), uSh: U([0, 0, 0.985, 0]), uV: U([0, 0, 1]), uPx: U(0.01), uT: U(0), uJet: U([0, 0, 0]), uPower: U(0), uFlash: four(), uShield: U(0), uDamage: U(0), uHurt: U(null), uHit: U(null), uHold: U(0), uVeil: U(BLUE), uFar: four(), uState: four(), uOwner: four(), uOld: four(), uWave: U(null) };
     const mat = (vertexShader, fragmentShader, o) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, ...o }), veil = { transparent: true, depthWrite: false, blending: 5, blendSrc: 201, blendDst: 205, blendEquation: 100 };   // CustomBlending: One, OneMinusSrcAlpha
-    const g = gpu = { r, life, canvas: r.domElement, rt, u, cam: new THREE.OrthographicCamera(), scene: new THREE.Scene(), lit: mat(HULL_V, '#define TAPS 6\n#define BUMP true\n#define FINE vn(vL * 60.0)\n#define BIG vn(vL * 5.0)\n' + HULL_F), far: mat(HULL_V, '#define TAPS 3\n#define BUMP false\n#define FINE 0.5\n#define BIG 0.5\n' + HULL_F), deep: mat(DEEP_V, 'void main() { gl_FragColor = vec4(1.0); }'), veil: mat(VERT_S, FRAG_S, veil), fx: mat(VERT_F, FRAG_F, { ...veil, side: THREE.DoubleSide }), pool: [], painted: 0, linked: false, tried: [0, 0], fxN: 0, domes: {} };
+    const g = gpu = { r, life, canvas: r.domElement, rt, u, cam: new THREE.OrthographicCamera(), scene: new THREE.Scene(), lit: mat(HULL_V, '#define TAPS 6\n#define BUMP true\n#define FINE vn(vL * 60.0)\n#define BIG vn(vL * 5.0)\n' + HULL_F), far: mat(HULL_V, '#define TAPS 3\n#define BUMP false\n#define FINE 0.5\n#define BIG 0.5\n' + HULL_F), deep: mat(DEEP_V, 'void main() { gl_FragColor = vec4(1.0); }'), veil: mat(VERT_S, VEIL_F, veil), fx: mat(VERT_F, FRAG_F, { ...veil, side: THREE.DoubleSide }), pool: [], painted: 0, linked: false, tried: [0, 0], fxN: 0, domes: {} };
     g.scene.matrixWorldAutoUpdate = false; g.fxMesh = new THREE.Mesh(new THREE.BufferGeometry(), g.fx); g.fxMesh.frustumCulled = false; g.fxMesh.renderOrder = 3; g.scene.add(g.fxMesh); g.bubble = actor(g, g.veil, 2);
     // the shaders compile beside the game: nothing is drawn with them until they are linked
     const stage = (...ms) => { const s = new THREE.Scene(); for (const m of ms) s.add(new THREE.Mesh(new THREE.BufferGeometry(), m)); return s; }; r.setRenderTarget(rt); const deep = r.compileAsync(stage(g.deep), g.cam); r.setRenderTarget(null);
@@ -57430,8 +57447,8 @@ const StationRig = (() => {
   }
   // One mesh on the stage. o: its place in the station (see lay), whose uniforms are set just before it is drawn.
   function actor(g, material, order) { const q = new THREE.Mesh(new THREE.BufferGeometry(), material); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = order; q.onBeforeRender = (r, s, c, geo, m) => { const o = q.o, u = g.u; u.uR.value = o.R; u.uC.value = o.C; u.uBall.value = o.ball; u.uHurt.value = o.sore; u.uWave.value = o.wave; m.uniformsNeedUpdate = true; }; g.scene.add(q); return q; }
-  // The shield: one round dome over everything, in the station's own units.
-  function dome(g, id, R, H) { if (g.domes[id]) return g.domes[id]; const geo = new THREE.BufferGeometry(), p = [], n = [], ix = [], A = 48, B = 14; for (let j = 0; j <= B; j++) for (let i = 0; i < A; i++) { const u = j * PI / B, v = i * TAU / A, s = sin(u); p.push(R * s * cos(v), 0.1 + H * cos(u), R * s * sin(v)); n.push(...norm([s * cos(v) / R, cos(u) / H, s * sin(v) / R])); if (j < B) { const a = j * A + i, b = j * A + (i + 1) % A; ix.push(a, b, a + A, b, b + A, a + A); } } geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3)); geo.setIndex(ix); return g.domes[id] = geo; }
+  // The shield: one round dome over everything, in the station's own units. low: how far it goes round below, 1 a whole ball.
+  function dome(g, id, R, H, low = 1) { if (g.domes[id]) return g.domes[id]; const geo = new THREE.BufferGeometry(), p = [], n = [], ix = [], A = 48, B = 14; for (let j = 0; j <= B; j++) for (let i = 0; i < A; i++) { const u = j * PI * low / B, v = i * TAU / A, s = sin(u); p.push(R * s * cos(v), 0.1 + H * cos(u), R * s * sin(v)); n.push(...norm([s * cos(v) / R, cos(u) / H, s * sin(v) / R])); if (j < B) { const a = j * A + i, b = j * A + (i + 1) % A; ix.push(a, b, a + A, b, b + A, a + A); } } geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3)); geo.setIndex(ix); return g.domes[id] = geo; }
   // Frees the shadow map and the shared canvas; whoever draws next makes them again, as large as it needs. Meshes, shaders and pictures stay.
   function release() { if (!gpu || gpu.life !== CharRig.revived()) return; gpu.rt.depthTexture.dispose(); gpu.rt.dispose(); gpu.r.setSize(64, 64, false); }
 
@@ -57442,8 +57459,8 @@ const StationRig = (() => {
   function crest(q, c) { const d = q.data, key = c.pitch * 99 + c.heading; if (d.crestAt !== key) { d.crestAt = key; let y = 0; const m = c.m, P = d.pos; for (let i = 0; i < P.length; i += 9) { const h = P[i + 1] - c.centre[1]; y = max(y, (m[1] * P[i] + m[4] * h + m[7] * P[i + 2]) / (1 - (m[2] * P[i] + m[5] * h + m[8] * P[i + 2]) * c.persp)); } d.crest = -y / 2; } return d.crest; }
   class Station {
     constructor(id, o = {}) {
-      if (!STATIONS[id]) throw Error('no station ' + id); this.def = STATIONS[id]; this.fam = ShipRig.FAMILIES[this.def.family]; this.width = this.def.width; this.heading = 0; this.pitch = VIEW * PI / 180; this.persp = NEAR; this.see = null;
-      this.owner = null; this.dock = 0; this.alarm = 0; this.damage = 0; this.power = 1; this.aim = null; this.wreck = 0; this.shield = 0; this.hitAt = [0.6, 0, 0, 0];
+      if (!MODELS[id]) throw Error('no station ' + id); this.def = MODELS[id]; this.fam = ShipRig.FAMILIES[this.def.family]; this.width = this.def.width; this.heading = 0; this.pitch = VIEW * PI / 180; this.persp = NEAR; this.see = null;
+      this.owner = null; this.dock = 0; this.alarm = 0; this.damage = 0; this.power = 1; this.aim = null; this.wreck = 0; this.shield = 0; this.hold = 0; this.bare = null; this.hitAt = [0.6, 0, 0, 0];
       this.t = born++ * 3.1; this.old = null; this.wave = 9; this.blast = 9; this.shot = 9; this.lamp = null; this.turrets = []; this.turn = this.def.groups.map(() => 0); this.pic = null; this.age = 9;
       this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.centre = [0, this.def.mid, 0]; this.lo = [0, 0, 0]; this.hi = [0, 0, 0]; this.parts = []; this.stand = { R: this.m, C: this.centre, ball: [0, 0, 0, 1], sore: new Float32Array(15), wave: [0, 0, 0] }; Object.assign(this, o);
       // every mesh in its place: at, turned by a; q the mesh, the rest its uniforms
@@ -57466,11 +57483,13 @@ const StationRig = (() => {
       for (const o of this.parts) if (o.group && o.group.aim) { const k = o.k, rest = 2.6 + k * 3.4 + (L.power > 0.5 ? 0.5 * sin(this.t * 0.33 + k * 2) : 0), T = this.turrets[k] || (this.turrets[k] = { a: rest }), want = this.aim === null || L.power < 0.5 ? rest : this.deck(this.aim); T.a += clamp(wrap(want - T.a) * (1 - exp(-dt * 7)), -3.4 * dt, 3.4 * dt); }
     }
     turnMatrix() { const ch = cos(this.heading), sh = sin(this.heading), cp = cos(this.pitch), sp = sin(this.pitch), m = this.m; m[0] = ch; m[1] = -sh * sp; m[2] = sh * cp; m[3] = 0; m[4] = cp; m[5] = sp; m[6] = -sh; m[7] = -ch * sp; m[8] = ch * cp; }
+    // Is this mesh there? Groups with a tag can be left out: armour shot away, lids open.
+    has(o) { return !this.bare || !o.group || !o.group.tag || !this.bare.includes(o.group.tag); }
     // The meshes in their places, and the box round all of them.
     lay(close) {
       const { lo, hi } = this; lo.fill(9); hi.fill(-9); let span = 0;
       for (const o of this.parts) {
-        const g = o.group, q = o.q = store.prepare(o.key, close), r = g ? q.data.reach : 0; o.a = !g ? 0 : g.aim ? (this.turrets[o.k] ? this.turrets[o.k].a : 0) : this.turn[o.i]; o.sore = q.sore; span = max(span, q.data.reach + hypot(o.at[0], o.at[2]));
+        const g = o.group, q = o.q = store.prepare(o.key, close), r = g ? q.data.reach : 0; if (!this.has(o)) continue; o.a = !g ? 0 : g.aim ? (this.turrets[o.k] ? this.turrets[o.k].a : 0) : this.turn[o.i]; o.sore = q.sore; span = max(span, q.data.reach + hypot(o.at[0], o.at[2]));
         for (let i = 0; i < 3; i++) { lo[i] = min(lo[i], g && i !== 1 ? o.at[i] - r : o.at[i] + q.lo[i]); hi[i] = max(hi[i], g && i !== 1 ? o.at[i] + r : o.at[i] + q.hi[i]); }
       }
       this.span = span; return this;
@@ -57498,14 +57517,14 @@ const StationRig = (() => {
   function effects(c, S) {
     SHARED.begin(0, S); const t = c.t, L = c.lamp, burnt = c.burnt, big = c.def.width > 300 ? 1 : 1.7, d = max(c.damage, burnt), tint = c.owner === null ? null : ink(c.owner);
     for (const o of c.parts) {
-      const { hurt, muz, data } = o.q;
+      if (!c.has(o)) continue; const { hurt, muz, data } = o.q;
       for (const l of data.lamps) { if (!l.halo) continue; const v = shine(l, t, L, burnt); if (v <= 0.03) continue; const eye = l.code === LAMP.eye || l.code === LAMP.vein, A = (eye || l.code === LAMP.beacon) && L.alarm > 0.5 ? RED : eye && tint || l.colour, p = put(c, o, l.p[0], l.p[1], l.p[2]); spot(p, l.halo * 1.5, 1, A, min(1, v * 0.62), null, 0, 0, 0.05); if (l.code === LAMP.beacon && v > 0.6) spot(p, l.halo * 1.3, 2, A, (v - 0.6) * 1.2, null, 0, 0, 0.06); }
       if (d > 0.12) for (let i = 0; i < hurt.length; i++) {
         const h = hurt[i], on = ss(i * 0.19 + 0.05, i * 0.19 + 0.2, d) * (c.blast > 8 ? 0.6 : 1); if (on <= 0 || h[0] > 5) continue; const s = sin(o.a), k = cos(o.a), hx = o.at[0] + h[0] * k - h[2] * s, hy = o.at[1] + h[1], hz = o.at[2] + h[0] * s + h[2] * k;
         for (let j = 0; j < 7; j++) { const q = t * 0.3 + j / 7 + i * 0.37, f = q % 1; spot(to(c, hx + f * 0.16 + sin(j * 2.4 + i + t * 0.6) * 0.03 * f, hy + 0.02 + f * 0.42 * big, hz - f * 0.10), (0.02 + 0.085 * f) * big, 4, SMOKE, on * 0.7 * min(1, f * 7) * pow(1 - f, 1.1), EMBER, (1 - ss(0, 0.2, f)) * 0.9, j * 5 + i * 9 + floor(q) * 3 + f * 1.5, 0.1); }
         const p = to(c, hx, hy, hz); spot(p, 0.075 * big, 1, EMBER, on * (0.4 + 0.15 * sin(t * 13 + i * 2)), null, 0, 0, 0.1); if ((t * 1.3 + i * 0.31) % 1 < 0.10 * d) spot(p, 0.07 * big, 2, SPARK, 0.9, null, 0, t * 9, 0.12);
       }
-      if (o.group && o.group.aim && c.shot < 1 && L.power > 0.4) { const n = 1 - c.shot, A = ink(c.fam.beam); for (const m of muz) { const p = put(c, o, m[0], m[1], m[2]); beam(p, put(c, o, m[0] + 0.2 + 0.3 * c.shot, m[1], m[2]), 0.04, 5, A, sqrt(n), null, 0, 0, 0.05); spot(p, 0.15, 2, A, sqrt(n), null, 0, 0, 0.06); spot(p, 0.2, 1, A, 0.6 * n, null, 0, 0, 0.05); } }
+      if (o.group && o.group.aim && c.shot < 1 && L.power > 0.4) { const n = 1 - c.shot, A = ink(c.def.beam || c.fam.beam); for (const m of muz) { const p = put(c, o, m[0], m[1], m[2]); beam(p, put(c, o, m[0] + 0.2 + 0.3 * c.shot, m[1], m[2]), 0.04, 5, A, sqrt(n), null, 0, 0, 0.05); spot(p, 0.15, 2, A, sqrt(n), null, 0, 0, 0.06); spot(p, 0.2, 1, A, 0.6 * n, null, 0, 0, 0.05); } }
     }
     // the blast: five small ones on the hull, then the middle goes; smoke rolls out behind it
     if (c.blast < BLAST) for (let i = 0; i < 16; i++) {
@@ -57528,7 +57547,7 @@ const StationRig = (() => {
   // much larger than the screen only the part in view is drawn, with a margin, so that it lasts while the ship moves.
   function paint(g, c, scale) {
     const D = ShipRig.DETAIL.places, want = scale, v = c.see, wide = v ? (v[2] - v[0]) * 0.12 : 0, tall = v ? (v[3] - v[1]) * 0.12 : 0, w0 = c.width * 1.2, cw = v ? min(w0, v[2] - v[0] + 2 * wide) : w0, ch = v ? min(w0, v[3] - v[1] + 2 * tall) : w0, crop = v && cw * ch < 0.7 * w0 * w0; scale *= min(1, sqrt(D.pixels / ((crop ? cw * ch : w0 * w0) * scale * scale)));
-    const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= CLOSE, veil = c.shield > 0.01; if (!c.lamp) c.advance(0);
+    const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= CLOSE, veil = c.shield > 0.01 || c.hold > 0.01; if (!c.lamp) c.advance(0);
     const { lo, hi, m, centre, stand, lamp: L } = c.lay(close); c.turnMatrix(); const count = effects(c, S), pad = veil ? max(0.2, c.span + 0.1 - min(hi[0], -lo[0], hi[2], -lo[2])) : 0;
     BOX.fill(0); for (let i = 0; i < 8; i++) { const p = to(c, i & 1 ? hi[0] + pad : lo[0] - pad, i & 2 ? hi[1] + pad : lo[1] - pad, i & 4 ? hi[2] + pad : lo[2] - pad); grow(p[0], p[1], 2); } for (let i = 0; i < count; i++) { const q = FX[i]; grow(q.x, q.y, q.w); if (!q.mid) grow(q.x + q.ax, q.y + q.ay, q.w); }
     if (crop) { BOX[0] = max(BOX[0], (v[0] - wide) * scale); BOX[2] = min(BOX[2], (v[2] + wide) * scale); BOX[1] = max(BOX[1], -(v[3] + tall) * scale); BOX[3] = min(BOX[3], -(v[1] - tall) * scale); if (BOX[2] - BOX[0] < 1 || BOX[3] - BOX[1] < 1) return; }
@@ -57537,15 +57556,15 @@ const StationRig = (() => {
     const mx = (lo[0] + hi[0]) / 2, my = (lo[1] + hi[1]) / 2, mz = (lo[2] + hi[2]) / 2, ball = hypot(hi[0] - mx, hi[1] - my, hi[2] - mz) * 0.86, swell = c.wave < 1 ? sqrt(1 - c.wave) : 0, tinted = c.owner !== null, glare = ink(tinted && c.def.mats.eye ? c.owner : c.def.spill), docks = ink(c.def.mats.dock0 ? c.def.mats.dock0[0] : 0xffffff), A = ink(c.colour), B = ink(c.old === null ? c.colour : c.old), burnt = c.burnt;
     for (let i = 0; i < 3; i++) spill[i] = pow(glare[i], 2.2) * (c.def.width > 300 ? 0.8 : 0.45); set(stand.ball, mx, my, mz, ball);
     set(u.uCell.value, -x0, H - y1, S, c.persp); u.uAtlas.value[0] = W; u.uAtlas.value[1] = H; u.uRecoil.value = 0.05 * (1 + L.alarm) * (1 - burnt); u.uPx.value = 1 / S; u.uT.value = c.t; u.uJet.value = spill; u.uPower.value = L.power * (0.9 + 0.1 * sin(c.t * 1.1)); set(u.uFlash.value, docks[0], docks[1], docks[2], max(L.power, 0.8) * (1 - burnt) * (0.05 + 0.2 * L.dock * (0.75 + 0.25 * sin(c.t * 6))));
-    u.uShield.value = c.shield * c.shield; u.uDamage.value = max(c.damage, burnt); u.uHit.value = c.hitAt; set(u.uState.value, L.power, L.dock, L.alarm, burnt); set(u.uOwner.value, A[0], A[1], A[2], tinted ? 0.8 : 0); set(u.uOld.value, B[0], B[1], B[2], 1);
+    u.uShield.value = c.shield * c.shield; u.uHold.value = c.hold; u.uVeil.value = c.def.veil || BLUE; u.uDamage.value = max(c.damage, burnt); u.uHit.value = c.hitAt; set(u.uState.value, L.power, L.dock, L.alarm, burnt); set(u.uOwner.value, A[0], A[1], A[2], tinted ? 0.8 : 0); set(u.uOld.value, B[0], B[1], B[2], 1);
     for (let i = 0; i < c.parts.length; i++) {
-      const o = c.parts[i], q = g.pool[i] || (g.pool[i] = actor(g, g.lit, 1)), cc = cos(o.a), sn = sin(o.a), R = o.R; q.o = o; q.geometry = o.q.geo; q.material = close ? g.lit : g.far; q.visible = true;
+      const o = c.parts[i], q = g.pool[i] || (g.pool[i] = actor(g, g.lit, 1)), cc = cos(o.a), sn = sin(o.a), R = o.R; q.o = o; q.geometry = o.q.geo; q.material = close ? g.lit : g.far; q.visible = c.has(o);
       for (let j = 0; j < 3; j++) { R[j] = m[j] * cc + m[6 + j] * sn; R[3 + j] = m[3 + j]; R[6 + j] = m[6 + j] * cc - m[j] * sn; }
       let x = centre[0] - o.at[0], z = centre[2] - o.at[2]; set(o.C, x * cc + z * sn, centre[1] - o.at[1], z * cc - x * sn); x = mx - o.at[0]; z = mz - o.at[2]; set(o.ball, x * cc + z * sn, my - o.at[1], z * cc - x * sn, ball); set(o.wave, c.wave * 1.6, hypot(o.at[0], o.at[2]), swell);
     }
     for (let i = c.parts.length; i < g.pool.length; i++) g.pool[i].visible = false; for (let i = 0; i < count; i++) { const e = FX[i]; e.px = e.x - x0; e.py = e.y + H - y1; } SHARED.flushEffects(g); const glows = g.fxMesh.visible;
     g.bubble.visible = false; g.fxMesh.visible = false; g.scene.overrideMaterial = g.deep; g.rt.scissorTest = false; r.setRenderTarget(g.rt); r.clear(); r.render(g.scene, g.cam); g.scene.overrideMaterial = null; r.setRenderTarget(null);
-    if (veil) { g.bubble.geometry = dome(g, c.def.id, c.span + 0.05, hi[1] + 0.02); g.bubble.visible = true; g.bubble.o = stand; }
+    if (veil) { g.bubble.geometry = dome(g, c.def.id, c.span + 0.05, hi[1] + 0.02, c.def.low); g.bubble.visible = true; g.bubble.o = stand; }
     g.fxMesh.visible = glows; r.setScissorTest(false); r.setViewport(0, 0, cv.width, cv.height); r.clear(); r.setViewport(0, cv.height - H, W, H); r.render(g.scene, g.cam); if (!available()) return;
     let p = c.pic; if (!p) { p = c.pic = { c: document.createElement('canvas'), x: null, w: 0, h: 0, ox: 0.5, oy: 0.5, scale: 0.5, asked: 0.5, w0: 0.5, life: 0, close: false, crop: false, turned: 0.5 }; p.x = p.c.getContext('2d'); }
     if (p.c.width < W || p.c.height < H || p.c.width > W * 1.5 + 64 || p.c.height > H * 1.5 + 64) { p.c.width = sized(W, 32); p.c.height = sized(H, 32); } else p.x.clearRect(0, 0, W + 2, H + 2);
@@ -57555,7 +57574,7 @@ const StationRig = (() => {
   function due(c, scale) {
     const p = c.pic, D = ShipRig.DETAIL.places; if (!p || p.life !== gpu.life || p.turned !== c.heading + c.pitch * 9) return 9; const f = c.width * scale / (p.w0 * p.asked), px = c.width * scale; if (f > 1.5 || f < 0.6) return 9;
     if (p.crop) { const v = c.see, s = p.scale * p.w0 / c.width; if (!v || v[0] * s < -p.ox || v[1] * s < -p.oy || v[2] * s > p.w - p.ox || v[3] * s > p.h - p.oy) return 9; }
-    const every = c.shield > 0 || c.shot < 1 || c.wave < 1 || c.blast < BLAST ? D.busy : D.every * (px < 90 ? 3 : px < 240 ? 2 : 1); return f > 1.15 || f < 0.8 ? 5 + c.age : c.age >= every - 0.004 ? min(8, c.age / every) : 0;
+    const every = c.def.still && !(c.damage > 0) ? Infinity : c.shield > 0 || c.shot < 1 || c.wave < 1 || c.blast < BLAST ? D.busy : D.every * (c.def.pace || 1) * (px < 90 ? 3 : px < 240 ? 2 : 1); return f > 1.15 || f < 0.8 ? 5 + c.age : c.age >= every - 0.004 ? min(8, c.age / every) : 0;
   }
   // Pictures that are due: one a frame, the most urgent first, and all that cannot wait. scale: device px per px of width.
   // A station whose picture is still to come returns false from draw(): in the first moments all do, while the shaders link.
@@ -57564,7 +57583,7 @@ const StationRig = (() => {
   }
   const memory = () => ({ mesh: store.bytes(), shadow: gpu ? SHADOW * SHADOW * 3 : 0, canvas: gpu ? gpu.canvas.width * gpu.canvas.height * 36 : 0, painted: gpu ? gpu.painted : 0 });   // canvas: 4x colour and depth, plus the resolved picture
   const sculpt = (id, close = false) => keys[id].map(k => store.sculpt(k, close));   // body first; typed arrays; runs without a DOM
-  return { available, create: (id, o) => new Station(id, o), prepare, prepareStep, ready, drop, render, release, sculpt, memory, STATIONS, LAMP, CLOSE, VIEW };
+  return { available, add: register, kit, create: (id, o) => new Station(id, o), prepare, prepareStep, ready, drop, render, release, sculpt, memory, STATIONS, LAMP, CLOSE, VIEW };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = StationRig;
 // showroom.js — the ship and drone models in the dock menus: one model on a turntable, in place of the old pictures.
