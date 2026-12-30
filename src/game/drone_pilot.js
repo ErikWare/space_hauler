@@ -26,7 +26,7 @@
 //   The view and the beam are the same objects every frame: read them, do not keep them.
 // Flight state lives beside the drones, never on them, so nothing of it is saved.
 const DronePilot = (() => {
-  const { sin, cos, abs, min, max, hypot, atan2, sqrt, exp, ceil, sign, PI } = Math;
+  const { sin, cos, abs, min, max, atan2, sqrt, exp, ceil, sign, PI } = Math, hypot = (x, y) => sqrt(x * x + y * y);   // Math.hypot is slow and makes garbage
   const STEP = 1 / 60;            // longest physics step; a longer frame is flown in several
   const LIMIT = {
     turn: 4.2,                    // rad/s, nose
@@ -96,10 +96,11 @@ const DronePilot = (() => {
   }
 
   // Speed to add so that drones on crossing paths miss each other. World velocities, both sides give way.
+  const PUSH = [0.5, 0.5];
   function apart(b) {
     let px = 0, py = 0;
-    for (const q of others(b)) {
-      if (q.still) continue;
+    for (const q of live) {
+      if (q === b || q.still || abs(q.seen - now) >= 0.3) continue;
       let rx = b.x - q.x, ry = b.y - q.y; let d = hypot(rx, ry);
       if (d > 260) continue;
       if (d < 0.5) { const a = (b.d.id || 0) * 2.4; rx = cos(a); ry = sin(a); d = 1; }
@@ -114,7 +115,7 @@ const DronePilot = (() => {
         }
       }
     }
-    const p = hypot(px, py), top = 130; return p > top ? [px / p * top, py / p * top] : [px, py];
+    const p = hypot(px, py), top = 130, k = p > top ? top / p : 1; PUSH[0] = px * k; PUSH[1] = py * k; return PUSH;
   }
 
   function steer(b, g, h) {

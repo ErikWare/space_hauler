@@ -56,4 +56,11 @@ for (const id of PLAYER) {
     c.beam = { type, x: -60, y: 0, r: 30, key: 'b' }; run(1); ck(c.beamOn < 0.2, type + ' beam: a new friend starts a new beam'); run(30); c.beam = null; run(30); ck(!draw(), type + ' beam: ends with the target');
   }
   global.document = page; }
+// what a frame may cost: detail goes down under load, comes back, and does not swing
+{ const log = [], run = (secs, cpu, gap, flying = true) => { let most = 0, turns = 0, was = Rig.level(); for (let t = 0; t < secs * 1000; t += gap) { const c = typeof cpu === 'function' ? cpu() : cpu; Rig.pace(c, gap, flying); const l = Rig.level(); if (l !== was) { turns++; was = l; } most = Math.max(most, l); } log.push(most); return { most, turns, end: was }; };
+  let q = run(20, 7, 16.7); ck(!q.turns, 'pace: 7 ms a frame keeps full detail'); let n = 0; q = run(20, () => ++n % 10 ? 5 : 30, 16.7); ck(!q.turns, 'pace: one long frame in ten changes nothing');
+  q = run(4, 14, 16.7); ck(q.end === 5 && q.turns === 5, 'pace: heavy load goes down five steps, one at a time'); q = run(3, 3, 16.7); ck(q.end === 5, 'pace: three quiet seconds change nothing yet'); q = run(40, 3, 16.7); ck(q.end === 0 && q.turns === 5, 'pace: quiet again, all detail back');
+  q = run(120, () => Rig.level() ? 5 : 9, 16.7); ck(q.turns <= 14 && q.most === 1, 'pace: a load that fits one step down is tried again ever more rarely, ' + q.turns + ' changes in two minutes'); run(200, 3, 16.7);
+  q = run(5, 3, 30); ck(q.end === 5, 'pace: late frames with little work, the GPU is full: down'); q = run(60, 3, 30); ck(q.end === 0, 'pace: no step helped, so the screen itself is slow: back to full detail');
+  q = run(20, 20, 400); ck(!q.turns, 'pace: a page that slept is no load'); q = run(5, 20, 16.7, false); ck(!q.turns, 'pace: no ships drawn, no change'); Rig.level(3); q = run(20, 1, 16.7); ck(q.end === 3 && Rig.level(null) === 0, 'pace: a held step stays'); }
 process.exit(bad ? 1 : 0);
