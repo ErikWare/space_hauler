@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Space Hauler: new ships</title>
-<meta name="claude:search" content="Playable demo of new 3D spaceship models for a top-down space trading game. Fly a salvage tug, an iron warship, a black and gold interceptor, a crystal manta ship, a dart fighter and a rusty pirate beside their old flat pictures. Buttons for boost, laser, cannon, missile, shield and damage, a fleet view and a close-up turntable.">
+<meta name="claude:search" content="Playable demo of the 3D spaceship models of a top-down space trading game: twelve player hulls, nine drones with fitted modules, traders and tugs, and the raiders of Krag, Vex, Nox and the pirates, beside their old flat pictures. Fly them, tow rocks and salvage on a grapple, fire, take damage, line up a family at true size, or turn one round close up.">
 <style>
   :root { --ink: #101418; --cream: #f0eadb; --amber: #f2a24a; --panel: rgba(22, 27, 40, .82); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -21,9 +21,15 @@
   .on { background: var(--amber); color: var(--ink); font-weight: 650; }
   .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 10px calc(env(safe-area-inset-bottom) + 10px); display: grid; gap: 7px; justify-items: center; pointer-events: none; }
   .row { pointer-events: auto; background: var(--panel); border-radius: 13px; padding: 3px; display: grid; gap: 2px; width: min(100%, 460px); }
-  .acts { grid-template-columns: repeat(7, auto); } .three { grid-template-columns: repeat(3, 1fr); } .pair { display: grid; grid-template-columns: 3fr 2fr; gap: 7px; width: min(100%, 460px); } .pair .row { width: auto; } .two { grid-template-columns: 1fr 1fr; }
+  .five { grid-template-columns: repeat(5, auto); } .acts { grid-template-columns: repeat(7, auto); } .tools { grid-template-columns: 1fr auto auto auto auto; } .tools button { min-width: 48px; } .three { grid-template-columns: repeat(3, 1fr); } .two { grid-template-columns: 1fr 1fr; }
   .acts button { font-size: 13px; padding: 0 2px; } button:disabled { opacity: .35; }
-  .hide { visibility: hidden; }
+  [hidden] { display: none !important; }
+  #pick { text-align: left; padding: 0 12px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #pick::after { content: ""; display: inline-block; margin-left: 8px; border: 5px solid transparent; border-top-color: currentColor; transform: translateY(3px); }
+  select { font: inherit; font-size: 14px; color: inherit; background: rgba(240, 234, 219, .1); border: 0; border-radius: 10px; min-height: 44px; min-width: 0; padding: 0 8px; } select option { color: #101418; }
+  #sheet { position: fixed; inset: 0; background: rgba(5, 7, 13, .94); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 24px); }
+  #sheet header { position: sticky; top: calc(-1 * env(safe-area-inset-top) - 8px); z-index: 1; display: flex; justify-content: space-between; align-items: center; max-width: 900px; margin: 0 auto; background: #070a12; } #sheet header b { font-size: 17px; } #sheet header button { padding: 0 14px; background: var(--panel); }
+  #sheet h2 { font-size: 13.5px; font-weight: 600; opacity: .75; margin: 16px 0 6px; } #sheet section { max-width: 900px; margin: 0 auto; } .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 6px; }
+  .grid button { background: var(--panel); padding: 4px 4px 7px; font-size: 13px; line-height: 1.2; } .grid button.on { background: var(--amber); } .grid canvas { display: block; width: 100%; height: 66px; margin-bottom: 2px; }
   @media (max-height: 560px) { .dock { grid-template-columns: 1fr 1fr; } }
 </style>
 </head>
@@ -31,10 +37,15 @@
 <canvas id="view" aria-label="Star field with the old ship picture and the new ship model. Drag to steer."></canvas>
 <div class="top"><div class="tag"><b id="name">Loading</b><span id="hint"></span></div><div class="tag" id="cost"><b id="ms"></b><span id="fps"></span></div></div>
 <div class="dock">
-  <div class="pair"><div class="row three" role="group" aria-label="View"><button id="vFly">Fly</button><button id="vFleet">Fleet</button><button id="vShow">Close-up</button></div><div class="row two" id="sizes" role="group" aria-label="Size"><button id="z1" aria-label="Game size">1x</button><button id="z2">2x</button></div></div>
+  <div class="row five" role="group" aria-label="View"><button id="vFly">Fly</button><button id="vFleet">Fleet</button><button id="vLine">Line-up</button><button id="vDrones">Drones</button><button id="vShow">Close-up</button></div>
+  <div class="row three" id="cls" role="group" aria-label="Drone class"></div>
+  <div class="row three" id="tier" role="group" aria-label="Drone tier"></div>
+  <div class="row three" id="mods" role="group" aria-label="Modules"></div>
+  <div class="row two" id="beams" role="group" aria-label="Help a friend"><button id="bRepair">Repair friend</button><button id="bShield">Shield friend</button></div>
   <div class="row acts" id="acts" role="group" aria-label="Ship state"></div>
-  <div class="row three" id="ships" role="group" aria-label="Ship"></div>
+  <div class="row tools" id="tools"><button id="pick" aria-haspopup="dialog">Ship</button><button id="grab">Grab</button><button id="drop">Drop</button><button id="z1" aria-label="Game size">1x</button><button id="z2">2x</button></div>
 </div>
+<div id="sheet" role="dialog" aria-label="Choose a ship" hidden><header><b>Ships</b><button id="shut">Close</button></header></div>
 <script>/*THREE*/</script>
 <script>/*RIG*/</script>
 <script>/*SHIPS*/</script>
@@ -44,8 +55,14 @@ const ART = /*ART*/{};
   'use strict';
   const $ = id => document.getElementById(id), cv = $('view'), g = cv.getContext('2d'), img = {}, q = new URLSearchParams(location.search), TAU = Math.PI * 2, IDS = Object.keys(ShipRig.SHIPS), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   for (const k in ART) { img[k] = new Image(); img[k].src = ART[k]; }
-  const WIDTH = { vulture: 80, krag_ironclad: 105.6, vex_saber: 124.8, nox_veil: 124.8, vex_fighter: 44.8, pirate_raider: 79.2 };   // picture width in the game at zoom 1
+  // picture width in the game at zoom 1
+  const WIDTH = { vulture: 80, atlas: 96, aegis: 108.8, krag_ironclad: 105.6, krag_warbarge: 121.6, krag_dreadnought: 140.8, vex_lance: 108.8, vex_saber: 124.8, vex_executor: 144, nox_veil: 124.8, nox_umbra: 144, nox_eclipse: 166.4, npc_miner: 63, npc_hauler: 75.6, npc_trader: 54.6, npc_tug: 96.6, reva: 80 };
+  const FACTION = { krag: 'Krag raiders', vex: 'Vex raiders', nox: 'Nox raiders', pirate: 'Pirates' }, CLASS = { attack: 'Attack', tank: 'Tank', repair: 'Repair' }, TIERS = ['Basic', 'Reinforced', 'Armored'], row4 = f => ['fighter', 'raider', 'gunship', 'carrier'].map(k => f + '_' + k);
+  for (const f in FACTION) row4(f).forEach((k, i) => WIDTH[k] = [44.8, 79.2, 172.8, 313.6][i]); for (const c in CLASS) for (let t = 0; t < 3; t++) WIDTH['drone_' + c + '_t' + t] = [25.2, 28.8, 32.4][t];
+  const GROUPS = [['Player hulls', [['vulture', 'atlas', 'aegis'], ['krag_ironclad', 'krag_warbarge', 'krag_dreadnought'], ['vex_lance', 'vex_saber', 'vex_executor'], ['nox_veil', 'nox_umbra', 'nox_eclipse']]], ['Drones', TIERS.map((_, t) => Object.keys(CLASS).map(c => 'drone_' + c + '_t' + t))], ['Traffic', [['npc_trader', 'npc_miner', 'npc_hauler', 'npc_tug', 'reva']]], ...Object.keys(FACTION).map(f => [FACTION[f], [row4(f)]])];
+  const old = k => k.startsWith('drone_') ? 'drone_' + k.slice(-2) : k, short = k => ShipRig.SHIPS[k].name;   // the three old drone pictures stand for all classes
 
+  let load = ['laser', 'repair', 'remote'], friend = null, helper = null, helping = null, pieces = [], towed = [];
   let mode = 'fly', id = null, zoom = 1, fleetN = 12, time = 0, me = null, turnt = null, fleet = [], stick = null, shots = [], still = false, auto = false, cruise = false, drawMs = 0, gapMs = 16.7;
   const spin = { a: 2.5, v: 0.35, pitch: 0.42, drag: false };
 
@@ -61,48 +78,83 @@ const ART = /*ART*/{};
   // ── flying ──
   const KEY = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] }, keys = {};
   addEventListener('keydown', e => { if (KEY[e.code]) { keys[e.code] = 1; e.preventDefault(); } else if (e.code === 'Space') { act('laser'); e.preventDefault(); } }); addEventListener('keyup', e => delete keys[e.code]); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
+  cv.addEventListener('click', e => { if (mode === 'drones') { const n = nine.find(n => Math.hypot(n.sx - e.clientX, n.sy - e.clientY) < n.sr); if (n) pickDrone(...n.id.slice(6).split('_t').map((v, i) => i ? +v : v)); } });
   cv.addEventListener('pointerdown', e => { if (stick) return; stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
   cv.addEventListener('pointermove', e => { if (!stick || e.pointerId !== stick.id) return; if (mode === 'show') { spin.a -= (e.clientX - stick.x) * 0.011; spin.v = -(e.clientX - stick.x) * 0.4; spin.pitch = clamp(spin.pitch + (e.clientY - stick.y) * 0.006, -0.35, 1.5); } stick.x = e.clientX; stick.y = e.clientY; const dx = stick.x - stick.x0, dy = stick.y - stick.y0, d = Math.hypot(dx, dy); if (d > 70) { stick.x0 = stick.x - dx / d * 70; stick.y0 = stick.y - dy / d * 70; } });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(n, e => { if (stick && e.pointerId === stick.id) stick = null; });
   function steer() { if (stick) { const dx = stick.x - stick.x0, dy = stick.y - stick.y0; return Math.hypot(dx, dy) < 9 ? null : Math.atan2(dy, dx); } let x = 0, y = 0; for (const k in keys) { x += KEY[k][0]; y += KEY[k][1]; } if (x || y) return Math.atan2(y, x); return auto ? time * 0.7 + 1.1 * Math.sin(time * 0.6) : cruise ? me.rig.heading : null; }
   const wrap = a => { a = (a + Math.PI) % TAU; return (a < 0 ? a + TAU : a) - Math.PI; };
-  const hull = (key, x, y, a) => ({ id: key, x, y, vx: 0, vy: 0, turn: 0, boostT: 0, fireT: 0, rig: ShipRig.create(key, { width: WIDTH[key], heading: a }) });
+  const hull = (key, x, y, a) => ({ id: key, x, y, vx: 0, vy: 0, turn: 0, boostT: 0, fireT: 0, rig: ShipRig.create(key, { width: WIDTH[key], heading: a, loadout: load }) });
   function pilot(e, want, dt) {
-    const s = e.rig, d = want === null ? 0 : wrap(want - s.heading); e.turn += (clamp(d * 5.5, -3.2, 3.2) - e.turn) * (1 - Math.exp(-dt * 9)); s.heading += e.turn * dt; e.boostT = Math.max(0, e.boostT - dt); s.boost = e.boostT > 0 ? 1 : 0; s.thrust = want === null && !s.boost ? 0 : 1;
+    const s = e.rig, d = want === null ? 0 : wrap(want - s.heading); if (e === me) haul(dt); e.turn += (clamp(d * 5.5, -3.2, 3.2) - e.turn) * (1 - Math.exp(-dt * 9)); s.heading += e.turn * dt; e.boostT = Math.max(0, e.boostT - dt); s.boost = e.boostT > 0 ? 1 : 0; s.thrust = want === null && !s.boost ? 0 : 1;
     const v = (s.boost ? 420 : 230) * s.thrust, k = 1 - Math.exp(-dt * (s.thrust ? 2.4 : 1.1)); e.vx += (Math.cos(s.heading) * v - e.vx) * k; e.vy += (Math.sin(s.heading) * v - e.vy) * k; e.x += e.vx * dt; e.y += e.vy * dt; e.fireT = Math.max(0, e.fireT - dt); s.advance(dt);
   }
   function shoot(e, type) { e.rig.fire(type); e.fireT = 0.3; e.fireK = type; const s = e.rig, pts = s.points('gun'), v = type === 'laser' ? 900 : type === 'cannon' ? 640 : 420; pts.forEach((p, i) => { if (type === 'missile' && pts.length > 2 && i % 2) return; shots.push({ x: e.x + p.x, y: e.y + p.y, vx: Math.cos(s.heading) * v + e.vx, vy: Math.sin(s.heading) * v + e.vy, a: s.heading, type, t: type === 'missile' ? -0.12 : 0, c: s.fam.beam, k: s.width / 100 }); }); }
 
   // ── buttons ──
-  const DAMAGE = [0, 0.45, 0.95], ACTS = { thrust: 'Thrust', boost: 'Boost', laser: 'Laser', cannon: 'Cannon', missile: 'Missile', shield: 'Shield', damage: 'Damage' }, actB = {}, shipB = {};
+  const DAMAGE = [0, 0.45, 0.95], ACTS = { thrust: 'Thrust', boost: 'Boost', laser: 'Laser', cannon: 'Cannon', missile: 'Missile', shield: 'Shield', damage: 'Damage' }, actB = {}, cards = {}, on = (b, v) => { b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); };
   const target = () => mode === 'show' ? stand : me, stand = { showroom: 1, boostT: 0 };
   function act(k) {
-    const e = target(), all = mode === 'fleet' ? fleet : [e];
-    if (k === 'damage') { const d = DAMAGE[(DAMAGE.indexOf(me.rig.damage) + 1) % 3]; for (const s of [me.rig, turnt, ...fleet.map(f => f.rig)]) s.damage = d; actB.damage.classList.toggle('on', d > 0); }
-    else if (k === 'thrust') { cruise = !cruise; actB.thrust.classList.toggle('on', cruise); }
+    const e = target(), all = mode === 'fleet' ? fleet : mode === 'drones' ? [helper, ...nine] : [e];
+    if (k === 'damage') { const d = DAMAGE[(DAMAGE.indexOf(me.rig.damage) + 1) % 3]; for (const s of [me.rig, turnt, ...[helper, ...nine, ...fleet].filter(Boolean).map(f => f.rig)]) s.damage = d; on(actB.damage, d > 0); }
+    else if (k === 'thrust') { cruise = !cruise; on(actB.thrust, cruise); }
     else if (k === 'boost') for (const f of all) f.boostT = 1.6;
     else if (k === 'shield') for (const f of all) f.rig.hit(f.rig.heading + (Math.random() - 0.5) * 4);
-    else for (const f of all) f.showroom ? f.rig.fire(k) : shoot(f, k);
+    else for (const f of all) f.showroom || mode === 'drones' ? f.rig.fire(k) : shoot(f, k);
   }
   for (const k in ACTS) { const b = actB[k] = document.createElement('button'); b.textContent = ACTS[k]; b.onclick = () => act(k); $('acts').append(b); }
-  for (const k of IDS) { const b = shipB[k] = document.createElement('button'); b.textContent = ShipRig.SHIPS[k].name; b.onclick = () => choose(k); $('ships').append(b); }
-  function choose(k) { id = k; const d = me ? me.rig.damage : 0, a = me ? me.rig.heading : -0.6, x = me ? me.x : 0, y = me ? me.y : 0; me = hull(k, x, y, a); me.rig.damage = d; turnt = stand.rig = ShipRig.create(k, { auto: false, close: true, persp: 0.17, damage: d }); for (const i in shipB) shipB[i].classList.toggle('on', i === k); label(); }
-  function view(m) { mode = m; for (const [b, n] of [['vFly', 'fly'], ['vFleet', 'fleet'], ['vShow', 'show']]) $(b).classList.toggle('on', n === m); $('sizes').classList.toggle('hide', m === 'show'); actB.thrust.disabled = m === 'fleet'; if (m === 'fleet') setFleet(fleetN); shots = []; label(); }
-  function size(z) { zoom = z; $('z1').classList.toggle('on', z === 1); $('z2').classList.toggle('on', z !== 1); }
-  function label() { $('name').textContent = mode === 'fleet' ? fleetN + ' ships' : ShipRig.SHIPS[id].name; $('hint').textContent = mode === 'show' ? 'Drag to turn' : mode === 'fleet' ? 'Tap Fleet for ' + (fleetN === 12 ? 30 : 12) : 'Drag to fly, or use WASD'; }
-  function setFleet(n) { fleetN = n; const d = me.rig.damage; fleet = Array.from({ length: n }, (_, i) => { const e = hull(IDS[(i * 5 + IDS.indexOf(id)) % 6], 0, 0, rnd() * TAU); e.p = [rnd() * 9, rnd() * 9, 0.32 + rnd() * 0.3, 0.27 + rnd() * 0.3, 0.55 + rnd() * 0.45]; e.next = 0.5 + rnd() * 4; e.rig.damage = d; e.boostT = 0; e.fresh = 1; return e; }); label(); }
-  $('vFly').onclick = () => view('fly'); $('vFleet').onclick = () => { if (mode === 'fleet') { fleetN = fleetN === 12 ? 30 : 12; } view('fleet'); }; $('vShow').onclick = () => view('show'); $('z1').onclick = () => size(1); $('z2').onclick = () => size(2);
+  for (const [name, rows] of GROUPS) { const sec = document.createElement('section'), h = document.createElement('h2'), grid = document.createElement('div'); h.textContent = name; grid.className = 'grid'; for (const k of rows.flat()) { const b = cards[k] = document.createElement('button'), c = b.pic = document.createElement('canvas'); b.append(c, short(k)); b.onclick = () => { sheet(false); choose(k); if (mode === 'drones' || mode === 'fleet') view('fly'); }; grid.append(b); } sec.append(h, grid); $('sheet').append(sec); }
+  // pictures on the cards: a few per frame, once their models are there
+  function sheet(open) { $('sheet').hidden = !open; if (open) cards[id].scrollIntoView({ block: 'center' }); else $('pick').focus({ preventScroll: true }); }
+  function paintCards() { const d = Math.min(2, devicePixelRatio || 1), w = 100, h = 66, todo = Object.keys(cards).filter(k => !cards[k].done && (ShipRig.ready(k) || !ShipRig.available())).slice(0, 6); if (!todo.length) return; const rigs = todo.map(k => { const s = ShipRig.create(k, { width: Math.min(92, 60 / ShipRig.SHIPS[k].aspect), auto: false, loadout: load }); s.advance(0.01); return s; }), ok = ShipRig.available() && ShipRig.render(rigs, d); todo.forEach((k, i) => { const c = cards[k].pic, x = c.getContext('2d'); c.width = w * d; c.height = h * d; c.style.objectFit = 'contain'; x.setTransform(d, 0, 0, d, 0, 0); if (!(ok && rigs[i].draw(x, w / 2 + 3, h / 2 + 2))) { const im = img[old(k)], q = Math.min(90 / im.naturalWidth, 62 / im.naturalHeight); x.drawImage(im, w / 2 - im.naturalWidth * q / 2, h / 2 - im.naturalHeight * q / 2, im.naturalWidth * q, im.naturalHeight * q); } cards[k].done = 1; }); }
+  function choose(k) { id = k; const d = me ? me.rig.damage : 0, a = me ? me.rig.heading : -0.6, x = me ? me.x : 0, y = me ? me.y : 0; me = hull(k, x, y, a); me.rig.damage = d; towed = []; turnt = stand.rig = ShipRig.create(k, { auto: false, close: true, persp: 0.17, damage: d, loadout: load }); for (const i in cards) on(cards[i], i === k); $('pick').textContent = short(k); if (k.startsWith('drone_')) { const [, c, t] = k.split('_'); pickDrone(c, +t[1]); } label(); }
+  function view(m) { mode = m; for (const [b, n] of [['vFly', 'fly'], ['vFleet', 'fleet'], ['vLine', 'line'], ['vDrones', 'drones'], ['vShow', 'show']]) on($(b), n === m); for (const b of ['cls', 'tier', 'mods', 'beams']) $(b).hidden = m !== 'drones'; $('acts').hidden = m === 'line'; $('tools').hidden = m === 'drones'; for (const b of ['grab', 'drop']) $(b).hidden = m !== 'fly'; for (const b of ['z1', 'z2']) $(b).hidden = m !== 'fly' && m !== 'fleet'; actB.thrust.disabled = m === 'fleet'; if (m === 'fleet') setFleet(fleetN); if (m === 'line') setLine(); if (m === 'drones') pickDrone(drone.c, drone.t); shots = []; label(); }
+
+  // ── drones: nine in a grid, the chosen one at work beside a friend ──
+  const drone = { c: 'attack', t: 0 }, clsB = {}, tierB = [], nine = [], MODS = { '': 'Empty', laser: 'Laser', cannon: 'Cannon', missile: 'Missile', repair: 'Repair arm', remote: 'Shield dish', utility: 'Utility' };
+  for (const c in CLASS) { const b = clsB[c] = document.createElement('button'); b.textContent = CLASS[c]; b.onclick = () => pickDrone(c, drone.t); $('cls').append(b); } TIERS.forEach((n, t) => { const b = tierB[t] = document.createElement('button'); b.textContent = n; b.onclick = () => pickDrone(drone.c, t); $('tier').append(b); });
+  for (let i = 0; i < 3; i++) { const e = document.createElement('select'); e.setAttribute('aria-label', 'Module ' + (i + 1)); for (const m in MODS) e.add(new Option(MODS[m], m)); e.value = load[i]; e.onchange = () => fit(load.map((v, k) => k === i ? e.value : v)); $('mods').append(e); }
+  function fit(l) { load = l; [...$('mods').children].forEach((e, i) => { e.value = l[i] || ''; }); for (const e of [helper, me, stand, ...nine, ...fleet]) if (e && e.rig.def.mounts) e.rig.fit(l); for (const k in cards) if (k.startsWith('drone_')) cards[k].done = 0; }
+  function pickDrone(c, t) { Object.assign(drone, { c, t }); for (const k in clsB) on(clsB[k], k === c); tierB.forEach((b, i) => on(b, i === t)); if (!nine.length) for (const k of GROUPS[1][1].flat()) nine.push(hull(k, 0, 0, -0.35)); const h = helper ? helper.rig.heading : 0; helper = hull('drone_' + c + '_t' + t, 0, 0, h); helper.rig.damage = me ? me.rig.damage : 0; friend = friend || hull('vulture', 0, 0, -0.5); help(helping); label(); }
+  function help(type) { helping = type; on($('bRepair'), type === 'repair'); on($('bShield'), type === 'shield'); }
+  $('bRepair').onclick = () => help(helping === 'repair' ? null : 'repair'); $('bShield').onclick = () => help(helping === 'shield' ? null : 'shield');
+
+  // ── line-up: the family of the chosen ship, noses up, all at one scale ──
+  let line = [];
+  function setLine() { const rows = GROUPS.find(q => q[1].flat().includes(id))[1]; line = rows.map(r => r.map(k => hull(k, 0, 0, -Math.PI / 2))); label(); }
+
+  // ── towing: the game's own rules and numbers (tickTows in player.js, CONFIG) ──
+  const LEASH = 48, STEP = 40, PULL = 0.3, DRAG = 0.86, CAP = 4, KINDS = [['asteroid_a', 20], ['junk_crate', 10], ['asteroid_b', 26], ['junk_panel', 10], ['asteroid_c', 16], ['junk_can', 9]];
+  const drift = i => { const [pic, r] = KINDS[i % KINDS.length]; return { pic, r, w: r * (pic[0] === 'a' ? 2 : 3.6), x: 0, y: 0, vx: 0, vy: 0, a: rnd() * TAU, far: 1 }; };
+  function scatter() { while (pieces.length < 8) pieces.push(drift(pieces.length)); for (const p of pieces) { if (!towed.includes(p) && (p.far || Math.hypot(p.x - me.x, p.y - me.y) > 420)) { const a = p.far ? rnd() * TAU : me.rig.heading + (rnd() - 0.5) * 2.4, d = p.far ? 80 + rnd() * 190 : 300; p.x = me.x + Math.cos(a) * d; p.y = me.y + Math.sin(a) * d; p.vx = p.vy = 0; p.far = 0; } } }
+  function grab() { if (towed.length >= CAP) return; const p = pieces.filter(p => !towed.includes(p)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]; if (p) towed.push(p); label(); }
+  function drop() { for (const p of towed) { p.vx = me.vx * 0.6; p.vy = me.vy * 0.6; } towed = []; label(); }
+  function haul(dt) {
+    const bd = Math.pow(DRAG, dt * 60), pull = 1 - Math.pow(1 - PULL, dt * 60);
+    towed.forEach((b, k) => { const a = k ? towed[k - 1] : me, leash = LEASH + k * STEP + b.r, dx = b.x - a.x, dy = b.y - a.y, dd = Math.hypot(dx, dy) || 0.001; if (dd > leash) { const over = (dd - leash) / dd; b.x -= dx * over; b.y -= dy * over; b.vx += (a.vx - b.vx) * pull; b.vy += (a.vy - b.vy) * pull; } b.vx *= bd; b.vy *= bd; });
+    for (const b of pieces) { b.x += b.vx * dt; b.y += b.vy * dt; b.a += dt * 0.05; }
+    me.rig.towing(towed.map((b, k) => ({ key: b, x: b.x - me.x, y: b.y - me.y, r: b.r, leash: LEASH + k * STEP + b.r })));
+  }
+  $('grab').onclick = grab; $('drop').onclick = drop; $('pick').onclick = () => sheet(true); $('shut').onclick = () => sheet(false); addEventListener('keydown', e => { if (e.code === 'Escape' && !$('sheet').hidden) sheet(false); else if (e.code === 'KeyG') grab(); else if (e.code === 'KeyX') drop(); });
+
+  function size(z) { zoom = z; on($('z1'), z === 1); on($('z2'), z !== 1); }
+  function label() { $('name').textContent = mode === 'fleet' ? fleetN + ' ships' : mode === 'line' ? GROUPS.find(q => q[1].flat().includes(id))[0] : mode === 'drones' && helper ? short(helper.id) : short(id); $('hint').textContent = mode === 'show' ? 'Drag to turn' : mode === 'fleet' ? 'Tap Fleet for ' + (fleetN === 12 ? 30 : 12) : mode === 'line' ? 'All at one scale' : mode === 'drones' ? 'Tap a drone to choose it' : towed.length ? towed.length + ' of ' + CAP + ' in tow' : 'Drag to fly, Grab to tow'; }
+  function setFleet(n) { fleetN = n; const d = me.rig.damage; fleet = Array.from({ length: n }, (_, i) => { const e = hull(IDS[(i * 11 + IDS.indexOf(id)) % IDS.length], 0, 0, rnd() * TAU); e.p = [rnd() * 9, rnd() * 9, 0.32 + rnd() * 0.3, 0.27 + rnd() * 0.3, 0.55 + rnd() * 0.45]; e.next = 0.5 + rnd() * 4; e.rig.damage = d; e.boostT = 0; e.fresh = 1; return e; }); label(); }
+  $('vFly').onclick = () => view('fly'); $('vFleet').onclick = () => { if (mode === 'fleet') { fleetN = fleetN === 12 ? 30 : 12; } view('fleet'); }; $('vShow').onclick = () => view('show'); $('vLine').onclick = () => view('line'); $('vDrones').onclick = () => view('drones'); $('z1').onclick = () => size(1); $('z2').onclick = () => size(2);
 
   function step(dt) {
     time += dt;
     if (mode === 'show') { if (!stick) { spin.v += (0.35 - spin.v) * Math.min(1, dt * 1.5); spin.a += spin.v * dt; } stand.boostT = Math.max(0, stand.boostT - dt); turnt.boost = stand.boostT > 0 ? 1 : 0; turnt.thrust = cruise || turnt.boost ? 1 : 0; turnt.advance(dt); return; }
-    if (mode === 'fly') pilot(me, steer(), dt);
-    else { const hw = innerWidth / 2 / zoom, hh = innerHeight / 2 / zoom; for (const e of fleet) { const [a, b, u, v, r] = e.p, tx = Math.sin(time * u + a) * hw * 0.86 * r, ty = Math.sin(time * v + b) * hh * 0.72 * r - 40; if (e.fresh) { e.x = tx; e.y = ty; e.fresh = 0; } pilot(e, Math.atan2(ty - e.y, tx - e.x), dt); const p = Math.exp(-dt * 0.8); e.x = tx + (e.x - tx) * p; e.y = ty + (e.y - ty) * p; if ((e.next -= dt) < 0) { e.next = 1 + Math.random() * 4; const k = Math.random(); if (k < 0.45) shoot(e, 'laser'); else if (k < 0.65) shoot(e, 'cannon'); else if (k < 0.75) shoot(e, 'missile'); else if (k < 0.88) e.rig.hit(Math.random() * TAU); else e.boostT = 1.2; } } }
+    if (mode === 'line') { for (const e of line.flat()) { e.rig.thrust = cruise ? 1 : 0; e.rig.advance(dt); } return; }
+    if (mode === 'drones') { for (const e of nine) { e.rig.heading = -0.35 + 0.12 * Math.sin(time * 0.8 + e.rig.t * 0.1); e.rig.thrust = 0.35; } const h = helper.rig, a = time * 0.45, R = 78; helper.x = Math.cos(a) * R; helper.y = Math.sin(a) * R * 0.62; h.heading += wrap(Math.atan2(-helper.y, -helper.x) - h.heading) * Math.min(1, dt * 6); h.thrust = 0.5; friend.rig.heading = -0.5 + 0.1 * Math.sin(time * 0.5); h.beam = helping && { type: helping, x: -helper.x, y: -helper.y, r: 30 }; for (const e of [helper, ...nine]) { e.boostT = Math.max(0, e.boostT - dt); e.rig.boost = e.boostT > 0 ? 1 : 0; if (cruise) e.rig.thrust = 1; } for (const e of [helper, friend, ...nine]) e.rig.advance(dt); return; }
+    if (mode === 'fly') { scatter(); pilot(me, steer(), dt); }
+    else { const fz = fleetZoom(), hw = innerWidth / 2 / fz, hh = innerHeight / 2 / fz; for (const e of fleet) { const [a, b, u, v, r] = e.p, tx = Math.sin(time * u + a) * hw * 0.86 * r, ty = Math.sin(time * v + b) * hh * 0.72 * r - 40; if (e.fresh) { e.x = tx; e.y = ty; e.fresh = 0; } pilot(e, Math.atan2(ty - e.y, tx - e.x), dt); const p = Math.exp(-dt * 0.8); e.x = tx + (e.x - tx) * p; e.y = ty + (e.y - ty) * p; if ((e.next -= dt) < 0) { e.next = 1 + Math.random() * 4; const k = Math.random(); if (k < 0.45) shoot(e, 'laser'); else if (k < 0.65) shoot(e, 'cannon'); else if (k < 0.75) shoot(e, 'missile'); else if (k < 0.88) e.rig.hit(Math.random() * TAU); else e.boostT = 1.2; } } }
     for (const s of shots) { s.t += dt; if (s.type === 'missile') { s.vx *= 1 + dt * 0.8; s.vy *= 1 + dt * 0.8; } s.x += s.vx * dt; s.y += s.vy * dt; } shots = shots.filter(s => s.t < 0.9);
   }
 
+  const fleetZoom = () => zoom * clamp(innerWidth / 1100, 0.45, 1);
   function oldFrame(e) {                                              // the choice the game makes today (rendering.js)
-    const s = e.rig, has = f => img[e.id + f], f = e.fireT > 0 ? '_fire_' + e.fireK : s.shield > 0.25 ? '_shield_hit' : s.boost ? '_thrust_boost' : s.thrust ? (time * 9 | 0) % 2 ? '_thrust_b' : '_thrust' : s.damage > 0.65 ? '_damage' : ''; return has(f) ? img[e.id + f] : img[e.id];
+    const s = e.rig, key = old(e.id), has = f => img[key + f], f = e.fireT > 0 ? '_fire_' + e.fireK : s.shield > 0.25 ? '_shield_hit' : s.boost ? '_thrust_boost' : s.thrust ? (time * 9 | 0) % 2 ? '_thrust_b' : '_thrust' : s.damage > 0.65 ? '_damage' : ''; return has(f) || img[key];
   }
   function oldShip(e, x, y) { const im = oldFrame(e), w = e.rig.width, h = w * im.naturalHeight / im.naturalWidth; g.save(); g.translate(x, y); g.rotate(e.rig.heading); g.drawImage(im, -w / 2, -h / 2, w, h); g.restore(); }
   function bolts(ox, oy) { for (const s of shots) { if (s.t < 0) continue; const f = 1 - s.t / 0.9, L = s.type === 'laser' ? 20 : s.type === 'cannon' ? 5 : 9, c = Math.cos(s.a), n = Math.sin(s.a); g.lineCap = 'round'; for (const [w, col, o] of s.type === 'laser' ? [[5, '#' + s.c.toString(16).padStart(6, '0'), 0.35], [1.8, '#eafcff', 1]] : s.type === 'cannon' ? [[9, '#ff8a2a', 0.35], [4, '#ffe0a0', 1]] : [[6, '#ff9a3a', 0.35], [2.4, '#f4f2f6', 1]]) { g.globalAlpha = o * Math.min(1, f * 3); g.strokeStyle = col; g.lineWidth = w * (0.6 + 0.4 * s.k); g.beginPath(); g.moveTo(s.x + ox - c * L, s.y + oy - n * L); g.lineTo(s.x + ox, s.y + oy); g.stroke(); } if (s.type === 'missile') { g.globalAlpha = 0.5 * f; g.strokeStyle = '#ffb060'; g.lineWidth = 3; g.beginPath(); g.moveTo(s.x + ox - c * 24, s.y + oy - n * 24); g.lineTo(s.x + ox - c * 9, s.y + oy - n * 9); g.stroke(); } } g.globalAlpha = 1; }
@@ -112,17 +164,29 @@ const ART = /*ART*/{};
     const d = Math.min(2, devicePixelRatio || 1), vw = innerWidth, vh = innerHeight, cw = Math.round(vw * d), ch = Math.round(vh * d); if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; } g.imageSmoothingQuality = 'high';
     const top = 74, dock = document.querySelector('.dock').offsetHeight, my = (top + vh - dock) / 2;
     if (mode === 'show') {
-      space(cw, ch, d, time * 6, 0); g.setTransform(d, 0, 0, d, 0, 0); const room = vh - dock - top, m = ShipRig.available() ? ShipRig.prepare(id, true) : null, W = Math.min(vw * 0.82, room * 1.1, 800) * 2 / (m ? m.hi[0] - m.lo[0] : 2); turnt.width = W; turnt.heading = spin.a; turnt.pitch = spin.pitch; const y = top + room * (img[id + '_beauty'] ? 0.44 : 0.5);
+      space(cw, ch, d, time * 6, 0); g.setTransform(d, 0, 0, d, 0, 0); const room = vh - dock - top, m = ShipRig.available() ? ShipRig.prepare(id, true) : null, W = Math.min(vw * 0.82, room * 1.1, 800) * 2 / (m ? m.hi[0] - m.lo[0] : 2); turnt.width = W; turnt.heading = spin.a; turnt.pitch = spin.pitch; const y = top + room * (img[id + '_beauty'] ? 0.44 : 0.42);
       const lamp = g.createRadialGradient(vw / 2, y, 0, vw / 2, y, W * 0.62); lamp.addColorStop(0, 'rgba(92,108,160,.34)'); lamp.addColorStop(1, 'rgba(92,108,160,0)'); g.fillStyle = lamp; g.fillRect(0, 0, vw, vh);
       if (ShipRig.render([turnt], d)) turnt.draw(g, vw / 2, y); else caption('Graphics paused', vw / 2, y);
-      const b = img[id + '_beauty'] || img[id], w = Math.min(150, vw * 0.36), h = w * b.naturalHeight / b.naturalWidth, bx = vw / 2, by = vh - dock - 26; g.drawImage(b, bx - w / 2, by - h, w, h); caption(img[id + '_beauty'] ? 'Old market picture' : 'Old picture', bx, by + 15); return;
+      const b = img[id + '_beauty'] || img[old(id)], w = Math.min(150, vw * 0.36), h = w * b.naturalHeight / b.naturalWidth, bx = vw / 2, by = vh - dock - 26; g.drawImage(b, bx - w / 2, by - h, w, h); caption(img[id + '_beauty'] ? 'Old market picture' : 'Old picture', bx, by + 15); return;
     }
-    const z = zoom, set = (x, y) => g.setTransform(d * z, 0, 0, d * z, d * (vw / 2 - x * z), d * (my - y * z));
-    if (mode === 'fly') {                                             // side by side; one above the other when they are too wide for that
-      const W = WIDTH[id] * z, tall = W > vw * 0.46, ox = tall ? 0 : Math.min(vw / 4, 190) / z, oy = tall ? Math.min((vh - dock - top) / 4 + 6, W * 0.6) / z : 0, x = me.x, y = me.y;
-      space(cw, ch, d, x * z, y * z); set(x, y); bolts(-ox, -oy); bolts(ox, oy); oldShip(me, x - ox, y - oy); if (!(ShipRig.render([me.rig], z * d) && me.rig.draw(g, x + ox, y + oy))) oldShip(me, x + ox, y + oy);
-      g.setTransform(d, 0, 0, d, 0, 0); const up = tall ? 0 : W * 0.5 + 34; caption('Old', tall ? 34 : vw / 2 - ox * z, my - oy * z - up); caption('New', tall ? 34 : vw / 2 + ox * z, my + oy * z - up, '#f2a24a');
-    } else { space(cw, ch, d, time * 24, time * 9); set(0, 0); bolts(0, 0); const ok = ShipRig.render(fleet.map(e => e.rig), z * d); fleet.sort((a, b) => a.y - b.y); for (const e of fleet) if (!(ok && e.rig.draw(g, e.x, e.y))) oldShip(e, e.x, e.y); }
+    const flat = () => g.setTransform(d, 0, 0, d, 0, 0), ship = (e, ok, x, y) => { if (!(ok && e.rig.draw(g, x, y))) oldShip(e, x, y); };
+    if (mode === 'line') {                                            // rows as high as their tallest ship
+      space(cw, ch, d, time * 8, time * 3); const w = vw - 16, h = vh - dock - top - 8, gap = 14, cap = 38, beam = e => e.rig.width * e.rig.def.aspect, fitz = Math.min(3, ...line.map(r => (w - gap * (r.length + 1)) / r.reduce((s, e) => s + beam(e), 0)), (h - cap * line.length) / line.reduce((s, r) => s + Math.max(...r.map(e => e.rig.width)), 0)), ok = ShipRig.render(line.flat().map(e => e.rig), fitz * d); let y = top + (h - cap * line.length - fitz * line.reduce((s, r) => s + Math.max(...r.map(e => e.rig.width)), 0)) / 2;
+      for (const r of line) { const tall = Math.max(...r.map(e => e.rig.width)) * fitz, free = (w - fitz * r.reduce((s, e) => s + beam(e), 0)) / (r.length + 1), each = w / r.length; let x = 8 + free; r.forEach((e, i) => { const b = beam(e) * fitz, cx = each >= 110 && r.length < 4 ? 8 + each * (i + 0.5) : x + b / 2; g.setTransform(d * fitz, 0, 0, d * fitz, 0, 0); ship(e, ok, cx / fitz, (y + tall / 2) / fitz); flat(); caption(short(e.id).replace(/^(Krag|Vex|Nox|Pirate) |( drone)$/g, ''), cx, y + tall + 28, e.id === id ? '#f2a24a' : 0); x += b + free; }); y += tall + cap; }
+      return;
+    }
+    if (mode === 'drones') {
+      space(cw, ch, d, time * 10, time * 4); const h = vh - dock - top, wide = vw > h * 1.2, gw = wide ? vw / 2 : vw, gh = wide ? h : h * 0.56, cx = wide ? vw * 0.75 : vw / 2, cy = wide ? top + h / 2 : top + gh + (h - gh) / 2, zz = Math.min(3.2, gh / 3 / 34, gw / 3 / 40), z2 = Math.min(2.6, (wide ? gw : vw) / 210, (h - (wide ? 0 : gh)) / 145);
+      const ok1 = ShipRig.render(nine.map(e => e.rig), zz * d); nine.forEach((e, i) => { e.sx = gw * (i % 3 + 0.5) / 3; e.sy = top + gh * (Math.floor(i / 3) + 0.5) / 3; e.sr = Math.min(gw, gh) / 6; if (e.id === helper.id) { flat(); g.strokeStyle = '#f2a24a'; g.lineWidth = 2; g.beginPath(); g.roundRect(e.sx - gw / 6 + 5, e.sy - gh / 6 + 4, gw / 3 - 10, gh / 3 - 8, 12); g.stroke(); } g.setTransform(d * zz, 0, 0, d * zz, 0, 0); ship(e, ok1, e.sx / zz, e.sy / zz); }); flat();
+      const ok2 = ShipRig.render([friend.rig, helper.rig], z2 * d); g.setTransform(d * z2, 0, 0, d * z2, d * cx, d * cy); ship(friend, ok2, 0, 0); ship(helper, ok2, helper.x, helper.y); helper.rig.drawLines(g, helper.x, helper.y); return;
+    }
+    const z = mode === 'fleet' ? fleetZoom() : zoom, set = (x, y) => g.setTransform(d * z, 0, 0, d * z, d * (vw / 2 - x * z), d * (my - y * z));
+    if (mode === 'fly') {                                             // two windows on the same flight: old picture, new model
+      const W = WIDTH[id] * z, tall = vw < 760, ox = tall ? 0 : Math.min(vw / 4, 260) / z, oy = tall ? (vh - dock - top) / 4 / z : 0, x = me.x, y = me.y, ok = ShipRig.render([me.rig], z * d);
+      space(cw, ch, d, x * z, y * z);
+      for (const s of [-1, 1]) { g.save(); flat(); g.beginPath(); if (tall) g.rect(0, s < 0 ? 0 : my, vw, s < 0 ? my : vh); else g.rect(s < 0 ? 0 : vw / 2, 0, vw / 2, vh); g.clip(); set(x, y); const X = x + s * ox, Y = y + s * oy; for (const p of pieces) { const im = img[p.pic], w = p.w, h = w * im.naturalHeight / im.naturalWidth; g.save(); g.translate(p.x + s * ox, p.y + s * oy); g.rotate(p.a); g.drawImage(im, -w / 2, -h / 2, w, h); g.restore(); } bolts(s * ox, s * oy); if (s < 0) { oldShip(me, X, Y); let a = me; for (const b of towed) { g.strokeStyle = 'rgba(87,209,201,.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(a.x - ox, a.y - oy); g.lineTo(b.x - ox, b.y - oy); g.stroke(); g.beginPath(); g.arc(b.x - ox, b.y - oy, b.r + 6, 0, 7); g.stroke(); a = b; } } else { ship(me, ok, X, Y); me.rig.drawLines(g, X, Y); } g.restore(); }
+      flat(); g.strokeStyle = 'rgba(240,234,219,.16)'; g.lineWidth = 1; g.beginPath(); if (tall) { g.moveTo(0, my); g.lineTo(vw, my); } else { g.moveTo(vw / 2, top); g.lineTo(vw / 2, vh - dock); } g.stroke(); caption('Old', tall ? 30 : vw / 2 - 30, tall ? my - 12 : top + 14); caption('New', tall ? 30 : vw / 2 + 30, tall ? my + 22 : top + 14, '#f2a24a');
+    } else { space(cw, ch, d, time * 24, time * 9); set(0, 0); bolts(0, 0); const ok = ShipRig.render(fleet.map(e => e.rig), z * d); fleet.sort((a, b) => a.y - b.y); for (const e of fleet) ship(e, ok, e.x, e.y); }
     if (stick) { g.setTransform(d, 0, 0, d, 0, 0); const dx = stick.x - stick.x0, dy = stick.y - stick.y0; if (Math.hypot(dx, dy) > 4 && mode === 'fly') { g.strokeStyle = 'rgba(240,234,219,.5)'; g.lineWidth = 2; g.beginPath(); g.arc(stick.x0, stick.y0, 38, 0, 7); g.stroke(); g.fillStyle = 'rgba(240,234,219,.7)'; g.beginPath(); g.arc(stick.x, stick.y, 15, 0, 7); g.fill(); } }
   }
 
@@ -131,9 +195,9 @@ const ART = /*ART*/{};
   function frame(t) {
     const gap = t - last, dt = Math.min(0.05, gap / 1000 || 0.016); last = t;
     if (!still) { const a = performance.now(); step(dt); draw(); drawMs += (performance.now() - a - drawMs) * 0.06; gapMs += (Math.min(gap, 200) - gapMs) * 0.06; if (t - shown > 400) { shown = t; $('ms').textContent = 'CPU ' + drawMs.toFixed(1) + ' ms'; $('fps').textContent = Math.round(1000 / gapMs) + ' fps'; } }
-    if (ShipRig.available() && !ShipRig.prepareStep(IDS, 5)) ShipRig.prepareStep(IDS, 5, true); requestAnimationFrame(frame);
+    if (!$('sheet').hidden) paintCards(); if (ShipRig.available() && !ShipRig.prepareStep([id, ...IDS, 'claw', 'claw_open'], 5)) ShipRig.prepareStep([id], 5, true); requestAnimationFrame(frame);
   }
-  window.DEMO = { choose, view, size, act, step, draw, spin, setFleet, shoot, freeze(v) { still = v; }, auto(v) { auto = v; }, get me() { return me; }, get turnt() { return turnt; }, get fleet() { return fleet; }, get cost() { return [drawMs, gapMs]; } };
+  window.DEMO = { sheet, grab, drop, fit, help, pickDrone, get towed() { return towed; }, get pieces() { return pieces; }, choose, view, size, act, step, draw, spin, setFleet, shoot, freeze(v) { still = v; }, auto(v) { auto = v; }, get me() { return me; }, get turnt() { return turnt; }, get fleet() { return fleet; }, get cost() { return [drawMs, gapMs]; } };
   Promise.all(Object.values(img).map(i => i.decode().catch(() => 0))).then(() => { choose(IDS.includes(q.get('ship')) ? q.get('ship') : 'vulture'); size(+q.get('zoom') || 1); auto = q.has('auto'); view(q.get('view') || 'fly'); requestAnimationFrame(frame); });
 })();
 </script>

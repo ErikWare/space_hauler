@@ -204,6 +204,8 @@ Object.assign(GAME, {
     d.role = "trade"; d.state = "trade"; d.targetAlienId = null; d.formationIdx = null;
     d.fromId = from.id; d.toId = to.id;
     d.fromX = from.pos.x; d.fromY = from.pos.y; d.toX = to.pos.x; d.toY = to.pos.y;
+    const pad = DronePilot.stationPad(from.pos, to.pos, opts.laneOffset || 0);
+    DronePilot.moor(d, pad.x, pad.y, pad.face);
     d.x = from.pos.x; d.y = from.pos.y;
     d.progress = 0; d.travelTime = travelTime;
     d.departMs = now; d.arriveMs = now + travelTime * 1000;
