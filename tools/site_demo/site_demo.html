@@ -10041,7 +10041,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SiteFight;
 // A fight (site_fight.js) in, a picture out; it never reads GAME. The game and the demo page draw their sites with it.
 //
 //   const v = SiteView.create(fight);
-//   v.build(ms);                       // makes meshes for ms; true when all are there
+//   v.build(ms);                       // makes meshes for ms; true when all are there; the ruins' meshes, needed later, are the caller's: SiteRig.names
 //   v.look(cam, W, H);                 // the camera { x, y, zoom } of this frame, the picture in px: before everything below
 //   v.hear(e, ship);                   // an event of the fight
 //   v.step(dt, ship);                  // ship: null when there is none
@@ -10076,7 +10076,7 @@ const SiteView = (() => {
       this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.ids = [...new Set([...fight.bodies.map(b => b.model), ...fight.parts.map(p => p.kind), 'missile'])]; this.built = false;
     }
     stand(p) { const pic = SiteRig.create(p.kind, { aim: p.turret ? 1 : null }); pic.fell = 0; if (p.dead) pic.destroy(true); return pic; }
-    build(ms, dpr = 2) { if (this.built) return true; if (SiteRig.prepareStep(this.ids, ms)) return false; this.reel = SiteRig.reel('missile', dpr); return this.built = this.reel.step(); }
+    build(ms, dpr = 2) { if (this.built) return true; if (StationRig.prepareStep(this.ids, ms)) return false; this.reel = SiteRig.reel('missile', dpr); return this.built = this.reel.step(); }
     rest() { for (const { pic } of this.bodies) pic.rest(); for (const pic of this.pics.values()) pic.rest(); }
 
     // ── where things are on the screen ──
@@ -10407,7 +10407,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SITE_PLANS
   start(SITE_PLANS[FORCE.get('site')] ? FORCE.get('site') : SITE_PLANS.built ? 'built' : 'cold_forge'); const PAUSE = () => $('menu').classList.contains('show');
   let warm = 0; function load() {                                                   // meshes a few ms a frame, then the small things that fly
     if (!SiteRig.available()) { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#05070d'; g.fillRect(0, 0, W, H); label('This page needs WebGL 2', W / 2, H / 2, '#e8edf4', 14); return; }
-    v.look(cam, W, H); const left = [!v.build(14, dpr), SiteRig.prepareStep(['guard'], 14), ShipRig.prepareStep(['vulture'], 6)].some(Boolean); reel = reel || SiteRig.reel('guard', dpr);
+    v.look(cam, W, H); const left = [!v.build(14, dpr), SiteRig.prepareStep(['guard', ...v.ids], 14), ShipRig.prepareStep(['vulture'], 6)].some(Boolean); reel = reel || SiteRig.reel('guard', dpr);
     if (!left && reel.step()) { if (warm++ < fight.parts.length + fight.bodies.length + 4) draw(); else { ready = true; story.t = 0; clock = 0; return; } }   // the pictures are painted one a frame: all of them before the start g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#05070d'; g.fillRect(0, 0, W, H); stars(); label('HEAVY BODY SITES', W / 2, H / 2 - 12, '#d6ff7a', 16); label('building the models…', W / 2, H / 2 + 12, '#9fb0c4', 11);
   }
   let last = performance.now(); const frame = now => { requestAnimationFrame(frame); const dt = min((now - last) / 1000, 1 / 20); last = now; if (DEMO.held) return; if (!ready) return load(); if (mode === 'view') return viewer(dt); if (!PAUSE()) step(dt); draw(); };

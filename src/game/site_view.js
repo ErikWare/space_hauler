@@ -3,7 +3,7 @@
 // A fight (site_fight.js) in, a picture out; it never reads GAME. The game and the demo page draw their sites with it.
 //
 //   const v = SiteView.create(fight);
-//   v.build(ms);                       // makes meshes for ms; true when all are there
+//   v.build(ms);                       // makes meshes for ms; true when all are there; the ruins' meshes, needed later, are the caller's: SiteRig.names
 //   v.look(cam, W, H);                 // the camera { x, y, zoom } of this frame, the picture in px: before everything below
 //   v.hear(e, ship);                   // an event of the fight
 //   v.step(dt, ship);                  // ship: null when there is none
@@ -38,7 +38,7 @@ const SiteView = (() => {
       this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.ids = [...new Set([...fight.bodies.map(b => b.model), ...fight.parts.map(p => p.kind), 'missile'])]; this.built = false;
     }
     stand(p) { const pic = SiteRig.create(p.kind, { aim: p.turret ? 1 : null }); pic.fell = 0; if (p.dead) pic.destroy(true); return pic; }
-    build(ms, dpr = 2) { if (this.built) return true; if (SiteRig.prepareStep(this.ids, ms)) return false; this.reel = SiteRig.reel('missile', dpr); return this.built = this.reel.step(); }
+    build(ms, dpr = 2) { if (this.built) return true; if (StationRig.prepareStep(this.ids, ms)) return false; this.reel = SiteRig.reel('missile', dpr); return this.built = this.reel.step(); }
     rest() { for (const { pic } of this.bodies) pic.rest(); for (const pic of this.pics.values()) pic.rest(); }
 
     // ── where things are on the screen ──

@@ -150,14 +150,14 @@ Object.assign(GAME, {
 
   // ---- pictures ------------------------------------------------------------------
   // Models that will be needed soon, for the builder in world/rendering.js.
-  siteModels() { const ids = new Set(); for (const t of this.state.liveSites) if (t.view) for (const id of SiteRig.names(t.view.ids)) ids.add(id); return ids; },
+  siteModels() { const ids = new Set(); for (const t of this.state.liveSites) if (t.view) for (const id of t.view.built ? SiteRig.names(t.view.ids) : t.view.ids) ids.add(id); return ids; },
   buildSites(ms) { return this.state.liveSites.some(t => t.view && !t.view.built && !t.view.build(ms)); },
   // Once per frame, before anything is drawn.
   siteFrame(dpr) {
     const s = this.state, c = s.cam;
     for (const t of s.sites) if (t.view && !s.liveSites.includes(t)) { t.view.rest(); t.view = null; }
     for (const t of s.liveSites) {
-      const near = this.dist(s.x, s.y, t.x, t.y) < 2600; if (near && !t.view) t.view = SiteView.create(t.fight); if (!t.view) continue;
+      const near = this.dist(s.x, s.y, t.x, t.y) < 3200; if (near && !t.view) t.view = SiteView.create(t.fight); if (!t.view) continue;
       const v = t.view; v.look(c, CONFIG.W, CONFIG.H); if (v.kick > 0) s.camKick = Math.max(s.camKick || 0, v.kick * 0.6);
       if (!v.built || !near) continue; if (!v.drawn) { v.drawn = true; if (!PLACES.busy()) StationRig.release(); } v.render(dpr);
     }
@@ -180,6 +180,6 @@ Object.assign(GAME, {
   },
   // What to do now, in one line over the buttons.
   drawSiteLine(g) {
-    const s = this.state; for (const t of s.liveSites) if (t.view && this.dist(s.x, s.y, t.x, t.y) < SITE_EYE.full * 1.2) { const line = t.view.line(this._sitePilot()); if (line) { SiteView.lines(g, line, CONFIG.W / 2, ForgeHUD.bottomCluster().gridY - 14, Math.min(330, CONFIG.W - 40)); return; } }
+    const s = this.state; for (const t of s.liveSites) if (t.view && this.dist(s.x, s.y, t.x, t.y) < SITE_EYE.full * 1.2) { const line = t.view.line(this._sitePilot()); if (line) { SiteView.lines(g, line, CONFIG.W / 2, (this.activeQuest() ? ForgeHUD.bottomCluster().quest.y : ForgeHUD.bottomCluster().gridY) - 14, Math.min(330, CONFIG.W - 40)); return; } }
   },
 });
