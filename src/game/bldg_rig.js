@@ -520,7 +520,7 @@ const BldgRig = (() => {
   }
   const forget = () => { for (const k in cache) { cache[k].day.width = cache[k].glow.width = 0; delete cache[k]; } };
   for (const id in DEFS) DEFS[id].id = id;
-  const parts = { M, SNOW, ICE, tint, noise, range, range2, arch, rocks, planks, foliage, flowers, leaf, sprig, tuft, lantern, crate, windowAt, door, roof, prop: (k, W, n, ...a) => PROPS[n](k, W, a) };
+  const parts = { kit, M, SNOW, ICE, tint, noise, range, range2, arch, rocks, planks, foliage, flowers, leaf, sprig, tuft, lantern, barrel, crate, windowAt, door, roof, prop: (k, W, n, ...a) => PROPS[n](k, W, a) };
   return { available, picture, release, forget, sculpt, parts, DEFS, WORLDS, TILE, UNIT, CP, stats };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = BldgRig;
