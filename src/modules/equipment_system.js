@@ -47,7 +47,7 @@
     rof_pct:           { affects: "fireRate",     unit: "pct",    dir: 1 },
     scan_range_pct:    { affects: "scanRange",    unit: "pct",    dir: 1 },
     radio_range_pct:   { affects: "radioRange",   unit: "pct",    dir: 1 },
-    weapon_range_pct:  { affects: "weaponRange",  unit: "pct",    dir: 1 },
+    weapon_range_pct:  { affects: "weaponRange",  unit: "flat",   dir: 1 },   // percent points on top of every gun's own range
     tractor_range_pct: { affects: "tractorRange", unit: "pct",    dir: 1 },
     tractor_str_pct:   { affects: "tractorStr",   unit: "pct",    dir: 1 },
     tractor_slots_flat:{ affects: "tractorSlots", unit: "flat",   dir: 1 },
@@ -99,6 +99,25 @@
     var base = sk.regen_amount != null ? sk.regen_amount : (sk.fuel_amount != null ? sk.fuel_amount : 0);
     return base * (1 + specialSum(item, "skill_amount_pct") / 100);
   }
+  // Points of shield, armor, hull or damage: the catalog's number is for the smallest hull, a bigger one drives it harder (ship.size).
+  function points(ship, n) { return n * (ship.size || 1); }
+  function blastRadius(item, r) { return r * (1 + specialSum(item, "aoe_radius_pct") / 100); }
+
+  // Take up to n points of a layer from the target, give them to the ship.
+  function drainLayer(layer) {
+    return function (item, ship) {
+      var hp = ship.lockTarget.hp, got = Math.min(hp[layer], points(ship, skillAmount(item)));
+      hp[layer] -= got; hp._sinceHit = 0;
+      ship[layer] = Math.min(ship[layer + "Max"], ship[layer] + got);
+    };
+  }
+  function hasLayer(layer) { return function (item, ship) { var t = ship.lockTarget; return !!(t && t.hp && t.hp[layer] > 0); }; }
+  // Skills that wait, armed and free of cost, until there is something to work on.
+  var READY = {
+    shield_vamp: hasLayer("shield"),
+    armor_vamp: hasLayer("armor"),
+    point_defense: function (item, ship) { return !!(ship.inbound && ship.inbound(blastRadius(item, item.skill.range))); }
+  };
 
   // Cooldown in ms after skill_cooldown_pct reduction (dir −1); floored at 1ms.
   // Weapons (no item.skill) have no skill cooldown here (0) — combat.js clocks them.
@@ -119,12 +138,12 @@
     // Restore shield toward shieldMax.
     shield_regen: function (item, ship) {
       var cap = ship.shieldMax != null ? ship.shieldMax : Infinity;
-      ship.shield = Math.min(cap, (ship.shield || 0) + skillAmount(item));
+      ship.shield = Math.min(cap, (ship.shield || 0) + points(ship, skillAmount(item)));
     },
     // Restore armor toward armorMax.
     armor_repair: function (item, ship) {
       var cap = ship.armorMax != null ? ship.armorMax : Infinity;
-      ship.armor = Math.min(cap, (ship.armor || 0) + skillAmount(item));
+      ship.armor = Math.min(cap, (ship.armor || 0) + points(ship, skillAmount(item)));
     },
     // Restore fuel toward fuelMax.
     fuel_cell: function (item, ship) {
@@ -134,7 +153,7 @@
     // Restore hull toward hullMax (hull otherwise never passively regens).
     hull_repair: function (item, ship) {
       var cap = ship.hullMax != null ? ship.hullMax : Infinity;
-      ship.hull = Math.min(cap, (ship.hull || 0) + skillAmount(item));
+      ship.hull = Math.min(cap, (ship.hull || 0) + points(ship, skillAmount(item)));
     },
     // Brief resist window (all layers). duration_ms + resist_pct on skill desc.
     reactive_hardener: function (item, ship) {
@@ -176,7 +195,7 @@
         speed: sk.proj_speed != null ? sk.proj_speed : 520,
         color: "#b06cff",
         empMs: (sk.emp_ms != null ? sk.emp_ms : 3500) * amt,
-        aoe: sk.aoe != null ? sk.aoe : 90
+        aoe: blastRadius(item, sk.aoe != null ? sk.aoe : 90)
       });
     },
     // Heavy single-target torpedo.
@@ -185,7 +204,7 @@
       if (!tgt || !ship.spawnSkillShot) return;
       var sk = item.skill || {};
       var amt = 1 + specialSum(item, "skill_amount_pct") / 100;
-      var dmg = (sk.damage != null ? sk.damage : 220) * amt;
+      var dmg = points(ship, (sk.damage != null ? sk.damage : 220) * amt);
       ship.spawnSkillShot({
         kind: "heavy_torpedo",
         x: ship.x || 0, y: ship.y || 0,
@@ -202,7 +221,7 @@
       if (!tgt || !ship.spawnSkillShot) return;
       var sk = item.skill || {};
       var amt = 1 + specialSum(item, "skill_amount_pct") / 100;
-      var dmg = (sk.damage != null ? sk.damage : 95) * amt;
+      var dmg = points(ship, (sk.damage != null ? sk.damage : 95) * amt);
       ship.spawnSkillShot({
         kind: "cluster_bomb",
         x: ship.x || 0, y: ship.y || 0,
@@ -210,7 +229,7 @@
         speed: sk.proj_speed != null ? sk.proj_speed : 450,
         color: "#57d1c9",
         dmgShield: dmg, dmgArmor: dmg, dmgHull: dmg,
-        aoe: sk.aoe != null ? sk.aoe : 280
+        aoe: blastRadius(item, sk.aoe != null ? sk.aoe : 280)
       });
     },
     // Painter: brief hit-chance buff vs small/fast (ship-wide).
@@ -228,6 +247,15 @@
       var dur = ((sk.duration_ms != null ? sk.duration_ms : 3500) * (1 + specialSum(item, "skill_amount_pct") / 200)) / 1000;
       var dmg = (sk.damage_pct != null ? sk.damage_pct : 35) * (1 + specialSum(item, "skill_amount_pct") / 100);
       buffs.overload = { t: dur, damage_pct: dmg };
+    },
+    shield_vamp: drainLayer("shield"),
+    armor_vamp: drainLayer("armor"),
+    // Shoots down the nearest warhead on its way to the ship.
+    point_defense: function (item, ship) { ship.inbound(blastRadius(item, item.skill.range)).drop(); },
+    // Seals the breach: the hull takes less and is mended while it lasts.
+    damage_control: function (item, ship) {
+      var sk = item.skill, dur = sk.duration_ms / 1000;
+      ensureBuffs(ship).sealed = { t: dur, resist: sk.hull_resist_pct / 100, perSec: points(ship, skillAmount(item)) / dur };
     },
     // Neut: drain target fire cadence / logi.
     energy_neut: function (item, ship) {
@@ -281,12 +309,31 @@
 
   function inRange(i) { return typeof i === "number" && i >= 0 && i < state.slots.length; }
 
+  // What a saved item says it does is the catalog's word: only its rolls (quality, affixes) are its own. So a mended or
+  // rebalanced module is mended in every old save too, on its way into the rack.
+  function upToDate(item) {
+    var base = SPACE_HAULER_CATALOG.bases[item.base];
+    if (!base || !item.quality) return item;
+    item.quality.forEach(function (q) { if (base.stats[q.key] != null) { q.from = base.stats[q.key]; q.to = Math.round(q.from * (100 + q.pct)) / 100; } });
+    Object.keys(base.stats || {}).forEach(function (k) {
+      var q = item.quality.filter(function (l) { return l.key === k; })[0]; item.base_stats[k] = q ? q.to : base.stats[k];
+    });
+    if (base.skill) { item.skill = clone(base.skill); ForgeItemSystem.applyQualityToPayload(item); }
+    if (base.weapon && item.weapon) item.weapon.fuelPerShot = base.weapon.fuelPerShot + variantOf(base, item, "fuelPerShot");
+    return item;
+  }
+  function variantOf(base, item, key) {
+    var v = (base.variants || []).filter(function (x) { return item.name.indexOf(x.name) >= 0; })[0];
+    return (v && v.mods[key]) || 0;
+  }
+
   // Put an item in slots[slotIndex] (0..n-1). Any item fits any slot — no validation.
   function equip(slotIndex, item) {
     ensureInit();
     if (!item) return { ok: false, reason: "no item" };
     if (!inRange(slotIndex)) return { ok: false, reason: "slot index " + slotIndex + " out of range (0.." + (state.slots.length - 1) + ")" };
     var prev = state.slots[slotIndex];
+    upToDate(item);
     state.slots[slotIndex] = item;
     state.skills[slotIndex] = skillFor(item);   // (re)seed the runtime skill slot
     return { ok: true, index: slotIndex, swapped: prev || null };
@@ -474,6 +521,7 @@
           if (sk.item.charges == null) sk.item.charges = maxCh;
           if (sk.item.charges <= 0) continue;
         }
+        if (READY[desc.skill_fn] && !READY[desc.skill_fn](sk.item, shipState || {})) continue;
         // Fuel-gated skills (repairs) cost fuel to fire and draw the shared pool.
         // If the ship can't afford it, skip WITHOUT re-arming — retry next tick.
         var fcost = desc.fuel_cost || 0;
