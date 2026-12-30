@@ -22,6 +22,7 @@
   .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 10px calc(env(safe-area-inset-bottom) + 10px); display: grid; gap: 7px; justify-items: center; pointer-events: none; }
   .row { pointer-events: auto; background: var(--panel); border-radius: 13px; padding: 3px; display: grid; gap: 0 2px; width: min(100%, 460px); }
   .four { grid-template-columns: repeat(4, 1fr); } .three { grid-template-columns: repeat(3, 1fr); } .pair { display: grid; grid-template-columns: 3fr 2fr; gap: 7px; width: min(100%, 460px); } .pair .row { width: auto; }
+  .angle { grid-template-columns: auto 1fr 3.2em; align-items: center; gap: 10px; padding: 0 12px; min-height: 36px; font-size: 13.5px; } .angle input { width: 100%; accent-color: var(--amber); } .angle output { text-align: right; font-variant-numeric: tabular-nums; }
   .hide { visibility: hidden; }
   @media (max-height: 560px) { .dock { grid-template-columns: 1fr 1fr 1fr; align-items: end; } .row { width: 100%; } }
 </style>
@@ -31,6 +32,7 @@
 <div class="top"><div class="tag"><b id="name">Loading</b><span id="hint"></span></div><div class="tag" id="cost"><b id="ms"></b><span id="fps"></span></div></div>
 <div class="dock">
   <div class="pair"><div class="row three" role="group" aria-label="View"><button id="vOld">Old / new</button><button id="vFly">In flight</button><button id="vShow">Close-up</button></div><div class="row three" id="sizes" role="group" aria-label="Size"><button id="zf">Fit</button><button id="z1" aria-label="Game size">1x</button><button id="z2">2x</button></div></div>
+  <label class="row angle"><span>View angle</span><input id="angle" type="range" min="15" max="90" step="1"><output id="deg"></output></label>
   <div class="row four" id="acts" role="group" aria-label="Station state"></div>
   <div class="row four" id="kinds" role="group" aria-label="Station"></div>
 </div>
@@ -48,8 +50,8 @@ const ART = /*ART*/{};
   const SHIP = { vulture: 80, krag_ironclad: 105.6, vex_saber: 124.8, nox_veil: 124.8, vex_fighter: 44.8, pirate_raider: 79.2 }, SHORT = { station_vex: 'Vex', station_krag: 'Krag', station_nox: 'Nox', outpost_vex: 'Vex post', outpost_krag: 'Krag post', outpost_nox: 'Nox post', alien_station_a: 'Hive', alien_station_b: 'Watcher' };
   const ESCORT = { vex: ['vex_saber', 'vex_fighter', 'vulture'], krag: ['krag_ironclad', 'vulture', 'krag_ironclad'], nox: ['nox_veil', 'vulture', 'nox_veil'], alien: ['pirate_raider', 'vulture', 'vex_fighter'] };
 
-  let mode = 'old', id = null, zoom = 0, time = 0, me = null, turnt = null, fleet = [], stick = null, still = false, raid = false, cam = { x: 0, y: 0 }, drawMs = 0, gapMs = 16.7, seen = null;
-  const spin = { a: 0.35, v: 0.25, pitch: 0.75 };
+  let mode = 'old', id = null, angle = StationRig.VIEW, zoom = 0, time = 0, me = null, turnt = null, fleet = [], stick = null, still = false, raid = false, cam = { x: 0, y: 0 }, drawMs = 0, gapMs = 16.7, seen = null;
+  const spin = { a: 0.35, v: 0.25, pitch: 0 };
 
   // ── star field: three drifting layers of one small tile each, and two dim clouds ──
   const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(77), TILE = 512, layers = [0.25, 0.5, 0.85].map((depth, i) => { const c = document.createElement('canvas'); c.width = c.height = TILE; const x = c.getContext('2d'); for (let n = 0; n < [150, 70, 26][i]; n++) { const r = [0.6, 0.9, 1.3][i] * (0.7 + rnd() * 0.7), warm = rnd(); x.globalAlpha = 0.25 + rnd() * 0.7; x.fillStyle = warm < 0.12 ? '#ffd9b0' : warm < 0.3 ? '#b9d2ff' : '#eef3ff'; x.beginPath(); x.arc(4 + rnd() * (TILE - 8), 4 + rnd() * (TILE - 8), r, 0, 7); x.fill(); } return { c, depth }; });
@@ -62,7 +64,7 @@ const ART = /*ART*/{};
 
   // ── drag: looks around, or turns the close-up ──
   cv.addEventListener('pointerdown', e => { if (stick) return; stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
-  cv.addEventListener('pointermove', e => { if (!stick || e.pointerId !== stick.id) return; const dx = e.clientX - stick.x, dy = e.clientY - stick.y; stick.x = e.clientX; stick.y = e.clientY; if (mode === 'show') { spin.a -= dx * 0.009; spin.v = -dx * 0.35; spin.pitch = clamp(spin.pitch + dy * 0.006, 0.12, 1.55); } else { const w = me.width; cam.x = clamp(cam.x - dx / scaleNow(), -w, w); cam.y = clamp(cam.y - dy / scaleNow(), -w, w); } });
+  cv.addEventListener('pointermove', e => { if (!stick || e.pointerId !== stick.id) return; const dx = e.clientX - stick.x, dy = e.clientY - stick.y; stick.x = e.clientX; stick.y = e.clientY; if (mode === 'show') { spin.a -= dx * 0.009; spin.v = -dx * 0.35; spin.pitch = clamp(spin.pitch + dy * 0.006, 0.12, 1.55); $('angle').value = spin.pitch * 180 / Math.PI; $('deg').textContent = $('angle').value + '°'; } else { const w = me.width; cam.x = clamp(cam.x - dx / scaleNow(), -w, w); cam.y = clamp(cam.y - dy / scaleNow(), -w, w); } });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(n, e => { if (stick && e.pointerId === stick.id) stick = null; });
 
   // ── buttons ──
@@ -81,7 +83,10 @@ const ART = /*ART*/{};
   }
   for (const k in ACTS) { const b = actB[k] = document.createElement('button'); b.textContent = ACTS[k]; b.onclick = () => act(k); $('acts').append(b); }
   for (const k of IDS) { const b = kindB[k] = document.createElement('button'); b.textContent = SHORT[k]; b.onclick = () => choose(k); $('kinds').append(b); }
-  function choose(k) { id = k; cam = { x: 0, y: 0 }; const o = { ...state, alarm: raid ? 1 : 0 }; me = StationRig.create(k, o); turnt = StationRig.create(k, { ...o, close: true, persp: 0.12 }); for (const i in kindB) kindB[i].classList.toggle('on', i === k); setFleet(fleet.length || 12); label(); }
+  function choose(k) { id = k; cam = { x: 0, y: 0 }; const o = { ...state, alarm: raid ? 1 : 0 }; me = StationRig.create(k, o); turnt = StationRig.create(k, { ...o, close: true }); for (const i in kindB) kindB[i].classList.toggle('on', i === k); setFleet(fleet.length || 12); tilt(angle); label(); }
+  // How far above its deck a station is seen from. The game's value is VIEW in station_rig.js.
+  function tilt(v) { angle = v; me.pitch = spin.pitch = v * Math.PI / 180; $('angle').value = v; $('deg').textContent = v + '°'; }
+  $('angle').oninput = e => tilt(+e.target.value);
   function view(m) { mode = m; for (const [b, n] of [['vOld', 'old'], ['vFly', 'fly'], ['vShow', 'show']]) $(b).classList.toggle('on', n === m); $('sizes').classList.toggle('hide', m === 'show'); label(); }
   function size(z) { zoom = z; cam = { x: 0, y: 0 }; for (const [b, n] of [['zf', 0], ['z1', 1], ['z2', 2]]) $(b).classList.toggle('on', n === z); }
   function label() { $('name').textContent = StationRig.STATIONS[id].name; $('hint').textContent = mode === 'show' ? 'Drag to turn' : 'Drag to look around'; }
@@ -111,8 +116,8 @@ const ART = /*ART*/{};
   const area = () => { const top = 70, dock = document.querySelector('.dock'), low = innerHeight < 561 ? 60 : dock.offsetHeight; return { top, h: innerHeight - top - dock.offsetHeight, dock: dock.offsetHeight, low }; };
   const room = () => id.startsWith('station') ? 130 : 175;                    // width the ships beside the station need
   function scaleNow() { if (zoom) return zoom; const a = area(), wide = innerWidth > a.h * 1.2; return mode === 'fly' ? Math.min(innerWidth, a.h) / (me.width * 1.35 + 120) : wide ? Math.min(innerWidth / 2 / (Math.max(me.width, oldWidth()) + room() * 2), a.h / me.width / 1.1) : Math.min((innerWidth - 20) / (me.width + room()), (innerWidth - 20) / oldWidth(), a.h / 2 / me.width / 0.98); }
-  function station(s, x, y, z, d) {                                   // clipped to the screen when the whole would be too large a picture
-    const big = s.width * z * d > 1600; s.clip = big ? [-x, -y, innerWidth / z - x, innerHeight / z - y] : null; StationRig.render([s], z * d); if (!s.draw(g, x, y)) oldPic(x, y, oldWidth());
+  function station(s, x, y, z, d) {
+    s.see = [-x, -y, innerWidth / z - x, innerHeight / z - y]; StationRig.render([s], z * d); if (!s.draw(g, x, y)) oldPic(x, y, oldWidth());
   }
   function draw() {
     const d = Math.min(2, devicePixelRatio || 1), vw = innerWidth, vh = innerHeight, cw = Math.round(vw * d), ch = Math.round(vh * d); if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; } g.imageSmoothingQuality = 'high';
@@ -143,7 +148,7 @@ const ART = /*ART*/{};
       if (StationRig.available() && !StationRig.prepareStep(IDS, 5, true)) StationRig.prepareStep(IDS, 5); }
     requestAnimationFrame(frame);
   }
-  window.DEMO = { choose, view, size, act, step, draw, spin, setFleet, freeze(v) { still = v; }, get cam() { return cam; }, get me() { return me; }, get turnt() { return turnt; }, get fleet() { return fleet; }, get cost() { return [drawMs, gapMs]; } };
+  window.DEMO = { choose, view, size, act, tilt, step, draw, spin, setFleet, freeze(v) { still = v; }, get cam() { return cam; }, get me() { return me; }, get turnt() { return turnt; }, get fleet() { return fleet; }, get cost() { return [drawMs, gapMs]; } };
   Promise.all(Object.values(img).map(i => i.decode().catch(() => 0))).then(() => { choose(IDS.includes(q.get('station')) ? q.get('station') : 'station_krag'); size(+q.get('zoom') || 0); view(q.get('view') || 'old'); light(); requestAnimationFrame(frame); });
 })();
 </script>

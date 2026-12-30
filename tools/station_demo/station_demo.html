@@ -22,6 +22,7 @@
   .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 10px calc(env(safe-area-inset-bottom) + 10px); display: grid; gap: 7px; justify-items: center; pointer-events: none; }
   .row { pointer-events: auto; background: var(--panel); border-radius: 13px; padding: 3px; display: grid; gap: 0 2px; width: min(100%, 460px); }
   .four { grid-template-columns: repeat(4, 1fr); } .three { grid-template-columns: repeat(3, 1fr); } .pair { display: grid; grid-template-columns: 3fr 2fr; gap: 7px; width: min(100%, 460px); } .pair .row { width: auto; }
+  .angle { grid-template-columns: auto 1fr 3.2em; align-items: center; gap: 10px; padding: 0 12px; min-height: 36px; font-size: 13.5px; } .angle input { width: 100%; accent-color: var(--amber); } .angle output { text-align: right; font-variant-numeric: tabular-nums; }
   .hide { visibility: hidden; }
   @media (max-height: 560px) { .dock { grid-template-columns: 1fr 1fr 1fr; align-items: end; } .row { width: 100%; } }
 </style>
@@ -31,6 +32,7 @@
 <div class="top"><div class="tag"><b id="name">Loading</b><span id="hint"></span></div><div class="tag" id="cost"><b id="ms"></b><span id="fps"></span></div></div>
 <div class="dock">
   <div class="pair"><div class="row three" role="group" aria-label="View"><button id="vOld">Old / new</button><button id="vFly">In flight</button><button id="vShow">Close-up</button></div><div class="row three" id="sizes" role="group" aria-label="Size"><button id="zf">Fit</button><button id="z1" aria-label="Game size">1x</button><button id="z2">2x</button></div></div>
+  <label class="row angle"><span>View angle</span><input id="angle" type="range" min="15" max="90" step="1"><output id="deg"></output></label>
   <div class="row four" id="acts" role="group" aria-label="Station state"></div>
   <div class="row four" id="kinds" role="group" aria-label="Station"></div>
 </div>
@@ -5373,7 +5375,8 @@ const CharRig = (() => {
     cells.sort((a, b) => b.s - a.s); let area = 0; for (const c of cells) area += c.s * c.s; const maxW = max(cells.length ? cells[0].s : 1, ceil(sqrt(area) * 1.08)); let x = 0, y = 0, row = 0; W = 1; for (const c of cells) { if (x + c.s > maxW && x > 0) { x = 0; y += row; row = 0; } c.x = x; c.y = y; x += c.s; row = max(row, c.s); W = max(W, x); } Hh = max(1, y + row); if (max(W, Hh) <= 4096) break; scale *= 0.8;
     }
     g.scale = scale;
-    if (g.canvas.width < W || g.canvas.height < Hh) { const w = max(g.canvas.width, (W + 63) & ~63), h = max(g.canvas.height, (Hh + 63) & ~63); g.r.setSize(w, h, false); g.copy.width = w; g.copy.height = h; }
+    // the canvas is shared (ship_rig.js draws on it too): the copy keeps a size of its own
+    const fit = (c, set) => { if (c.width < W || c.height < Hh) set(max(c.width, (W + 63) & ~63), max(c.height, (Hh + 63) & ~63)); }; fit(g.canvas, (w, h) => g.r.setSize(w, h, false)); fit(g.copy, (w, h) => { g.copy.width = w; g.copy.height = h; });
     const ch = g.canvas.height; g.r.setScissorTest(false); g.r.setViewport(0, 0, g.canvas.width, ch); g.r.clear(); g.r.setScissorTest(true); g.frame++;
     for (const q of cells) {
       const c = q.c; let o = c.gl;
@@ -5503,10 +5506,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = CharRig;
 //     ShipRig.render([s, ...], zoom * dpr);          // once per frame: every visible ship
 //     s.draw(ctx, x, y);                             // then in y-sort order; false = draw the sprite
 //   }
+//   Beams: s.beam = { type: 'repair' | 'shield' | 'both', x, y, r, key }, the friend measured from the ship; a new key starts a new
+//   beam. s.side = 'friend' | 'foe': tells sides apart by the light round a small ship and the colour of the beams.
 //   Drones: ids 'drone_<attack|tank|repair>_t<0|1|2>'; s.fit(d.loadout) puts its modules on the mounts.
 //   Towing: s.towing([{ key, x, y, r, leash }, ...]) every frame before advance(): the loads as the game has them, nearest
 //   first, measured from the ship. Grab, release, weight and the bow of the line follow from that; nothing is moved.
-//   Helping: s.beam = { type: 'repair' | 'shield', x, y, r } to a friend, measured from the ship; null ends it.
 //   s.drawLines(ctx, x, y) draws both, after the ships and the loads.
 //   ShipRig.release();                               // when flight ends: gives the shared canvas back as it was
 //
@@ -5515,6 +5519,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = CharRig;
 // Camera: straight down, with height sheared up the screen by SHEAR (see there). create(id, {pitch}) with a pitch below
 // 90 degrees gives the turning showroom view; persp adds a little perspective.
 // s.bank and s.nose may be set by hand when auto is false. s.points('gun') gives muzzle offsets in px, for shots.
+// ShipRig.DETAIL is the one place to turn the picture down when a frame costs too much.
 // ShipRig.prepare(id) builds at once; prepareStep([ids], ms) a few ms at a time, until it returns 0.
 const ShipRig = (() => {
   'use strict';
@@ -6233,7 +6238,7 @@ const ShipRig = (() => {
     out.push(ix.slice()); return out;
   }
 
-  function kit(def, close) {
+  function* kit(def, close) {
     const F = FAMILIES[def.family], mats = Object.assign({ jet: [0xffffff, 'jet', 1, 0], jetwall: [0xffffff, 'jet', 0.35, 0] }, F.mats, def.mats), rand = rnd(def.id.length * 7919 + 77);
     const pos = [], nrm = [], col = [], mat = [], cell = [], lit = [], idx = [], jets = [], muz = []; let T = ID, back = 0, hull = null, bolts = 0;
     const style = m => { const s = mats[m]; if (!s) throw Error(def.id + ': no material ' + m); return s; };
@@ -6348,7 +6353,7 @@ const ShipRig = (() => {
         T = side > 0 ? ID : { ...ID, Z: [0, 0, -1] }; const d = mul(rep.slice(1), i);
         const e = o.each && o.each[i], put = e && e.slice(0, 3), spin = e ? e.length > 3 && e.slice(3) : o.rot;
         if (o.on) { const [x, q, h] = put || add(o.on, d), n = hull.nor(x, q, 1), X = norm(sub(hull.P(x + 0.01, q, 1), hull.P(x - 0.01, q, 1))); T = join(T, { X, Y: n, Z: cross(X, n), O: add(hull.P(x, q, 1), mul(n, h || 0)) }); }
-        else if (put || o.at || o.repeat) T = join(T, { ...ID, O: put || add(o.at || ID.O, d) }); if (spin) T = join(T, turn(spin)); PART[type](o);
+        else if (put || o.at || o.repeat) T = join(T, { ...ID, O: put || add(o.at || ID.O, d) }); if (spin) T = join(T, turn(spin)); PART[type](o); yield;
       }
     }
     for (const p of def.mounts || []) { T = { ...ID, O: p }; PART.lathe({ m: 'dark', axis: 'y', seg: close ? 16 : 10, prof: [[-0.05, 0.1], [0.02, 0.1, 'trim'], [0.034, 0.094, 'trim'], [0.034, 0.07, 'dark'], [0.01, 0.062, 'hole'], [0.01, 0]] }); }   // empty sockets
@@ -6356,11 +6361,11 @@ const ShipRig = (() => {
   }
 
   // Split long edges so that baked occlusion has somewhere to live. An edge is split by its length alone, so both sides agree.
-  function refine(m, L) {
+  function* refine(m, L) {
     const A = [['pos', 3], ['nrm', 3], ['col', 4], ['mat', 4], ['cell', 4], ['lit', 4]];
     for (let pass = 0; pass < 4; pass++) {
       const mids = new Map(), out = [], P = m.pos, mid = (a, b) => { const k = a < b ? a * 1e6 + b : b * 1e6 + a, got = mids.get(k); if (got !== undefined) return got; const i = P.length / 3; for (const [n, w] of A) for (let c = 0; c < w; c++) m[n].push((m[n][a * w + c] + m[n][b * w + c]) / 2); mids.set(k, i); return i; }, long = (a, b) => hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]) > L;
-      for (let i = 0; i < m.idx.length; i += 3) { let a = m.idx[i], b = m.idx[i + 1], c = m.idx[i + 2], x = long(a, b), y = long(b, c), z = long(c, a); const n = x + y + z; if (!n) { out.push(a, b, c); continue; } if (n === 3) { const p = mid(a, b), q = mid(b, c), r = mid(c, a); out.push(a, p, r, p, b, q, r, q, c, p, q, r); continue; }
+      for (let i = 0; i < m.idx.length; i += 3) { if (i % 3072 === 3069) yield; let a = m.idx[i], b = m.idx[i + 1], c = m.idx[i + 2], x = long(a, b), y = long(b, c), z = long(c, a); const n = x + y + z; if (!n) { out.push(a, b, c); continue; } if (n === 3) { const p = mid(a, b), q = mid(b, c), r = mid(c, a); out.push(a, p, r, p, b, q, r, q, c, p, q, r); continue; }
         while (!(x && !z)) { [a, b, c] = [b, c, a]; [x, y, z] = [y, z, x]; } const p = mid(a, b); if (n === 1) out.push(a, p, c, p, b, c); else { const q = mid(b, c); out.push(p, b, q, a, p, q, a, q, c); } }
       if (!mids.size) break; m.idx = out;
     }
@@ -6368,7 +6373,7 @@ const ShipRig = (() => {
 
   // One ship's mesh, a step at a time: shape, then occlusion from 48 directions by small depth pictures made on the CPU.
   function* make(def, close) {
-    const m = kit(def, close); yield; refine(m, (close ? 0.075 : 0.13) * (def.grain || 1)); yield;
+    const m = yield* kit(def, close); yield; yield* refine(m, (close ? 0.075 : 0.13) * (def.grain || 1)); yield;
     const P = m.pos, N = m.nrm, I = m.idx, n = P.length / 3, lo = [9, 9, 9], hi = [-9, -9, -9];
     for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], v = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], q = cross(u, v); if (q[0] * (N[a] + N[b] + N[c]) + q[1] * (N[a + 1] + N[b + 1] + N[c + 1]) + q[2] * (N[a + 2] + N[b + 2] + N[c + 2]) < 0) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } }
     for (let i = 0; i < n; i++) { const l = hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; for (let a = 0; a < 3; a++) { N[i * 3 + a] /= l; lo[a] = min(lo[a], P[i * 3 + a]); hi[a] = max(hi[a], P[i * 3 + a]); } }
@@ -6380,17 +6385,19 @@ const ShipRig = (() => {
       for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2], x0 = sx[a], y0 = sy[a], x1 = sx[b] - x0, y1 = sy[b] - y0, x2 = sx[c] - x0, y2 = sy[c] - y0, det = x1 * y2 - x2 * y1; if (det < 1e-4 && det > -1e-4) continue; const xa = ceil(min(0, x1, x2) + x0 - 0.5), xb = floor(max(0, x1, x2) + x0 - 0.5), ya = ceil(min(0, y1, y2) + y0 - 0.5), yb = floor(max(0, y1, y2) + y0 - 0.5), z0 = sz[a], z1 = sz[b] - z0, z2 = sz[c] - z0;
         for (let q = ya; q <= yb; q++) for (let p = xa; p <= xb; p++) { const X = p + 0.5 - x0, Y = q + 0.5 - y0, s = (X * y2 - x2 * Y) / det, t = (x1 * Y - X * y1) / det; if (s < 0 || t < 0 || s + t > 1) continue; const z = z0 + s * z1 + t * z2, k = q * S + p; if (z > Z[k]) Z[k] = z; } }
       for (let i = 0; i < n; i++) { const c = N[i * 3] * dir[0] + N[i * 3 + 1] * dir[1] + N[i * 3 + 2] * dir[2]; if (c < 0.02) continue; const k = floor(sy[i] + (N[i * 3] * v[0] + N[i * 3 + 1] * v[1] + N[i * 3 + 2] * v[2]) * 1.2) * S + floor(sx[i] + (N[i * 3] * u[0] + N[i * 3 + 1] * u[1] + N[i * 3 + 2] * u[2]) * 1.2); wt[i] += c; if (sz[i] + bias > Z[k]) sum[i] += c; }
-      if (d % 4 === 3) yield;
+      yield;
     }
-    // light that flames and muzzles throw on the hull, and the places where damage shows
+    yield;   // light that flames and muzzles throw on the hull, and the places where damage shows
     const rand = rnd(def.id.length * 131 + def.parts.length), glow = (list, i, r, dx) => { let s = 0; for (const q of list) { const p = q.p || q, d = [p[0] + dx - P[i * 3], p[1] + 0.02 - P[i * 3 + 1], p[2] - P[i * 3 + 2]], l = hypot(...d) || 1, c = (d[0] * N[i * 3] + d[1] * N[i * 3 + 1] + d[2] * N[i * 3 + 2]) / l; s += max(0, c * 0.8 + 0.2) / (1 + l * l / (r * r)); } return min(1, s); }, hurt = [];
     for (let i = 0; i < n; i++) { m.col[i * 4 + 3] = pow(wt[i] ? sum[i] / wt[i] : 1, 1.5); m.lit[i * 4] = glow(m.jets, i, 0.09, -0.07); m.lit[i * 4 + 1] = glow(m.muz, i, 0.08, 0.03); }
     for (let k = 0; k < 4000 && hurt.length < 5; k++) { const i = floor(rand() * n), kind = round(m.mat[i * 4 + 1] * 15); if (N[i * 3 + 1] < 0.6 || m.col[i * 4 + 3] < 0.7 || ![0, 6, 9].includes(kind) || hurt.some(h => hypot(h[0] - P[i * 3], h[2] - P[i * 3 + 2]) < 0.24)) continue; hurt.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]); } while (hurt.length < 5) hurt.push([9, 9, 9]);
     // shield: the hull's outline seen from above, grown and domed
-    const M = 64, far = steps(0, M - 1, M - 1).map(k => { const c = cos(k * TAU / M), s = sin(k * TAU / M); let r = 0; for (let i = 0; i < n; i++) r = max(r, (P[i * 3] - mid[0]) * c + (P[i * 3 + 2] - mid[2]) * s); return r; }); let rr = far.map((_, k) => { let r = 9; for (let j = -15; j <= 15; j++) r = min(r, far[(k + j + M) % M] / cos(j * TAU / M)); return r + 0.06; }); for (let t = 0; t < 2; t++) rr = rr.map((v, k) => (rr[(k + M - 1) % M] + 2 * v + rr[(k + 1) % M]) / 4);
+    const M = 64, far = []; for (let k = 0; k < M; k++) { if (k % 8 === 0) yield; const c = cos(k * TAU / M), s = sin(k * TAU / M); let r = 0; for (let i = 0; i < n; i++) r = max(r, (P[i * 3] - mid[0]) * c + (P[i * 3 + 2] - mid[2]) * s); far.push(r); } let rr = far.map((_, k) => { let r = 9; for (let j = -15; j <= 15; j++) r = min(r, far[(k + j + M) % M] / cos(j * TAU / M)); return r + 0.06; }); for (let t = 0; t < 2; t++) rr = rr.map((v, k) => (rr[(k + M - 1) % M] + 2 * v + rr[(k + 1) % M]) / 4);
     const sp = [], sn = [], si = [], hy = (hi[1] - lo[1]) / 2 + 0.07, rows = 14, at = (j, k) => { const a = j * PI / rows, s = pow(sin(a), 0.72), f = rr[(k + M) % M], t = k * TAU / M; return [mid[0] + f * s * cos(t), mid[1] + hy * cos(a), mid[2] + f * s * sin(t)]; };
     for (let j = 0; j <= rows; j++) for (let k = 0; k < M; k++) { const e = min(j + 0.3, rows - 0.01), f = max(j - 0.3, 0.01), q = at(clamp(j, 0.01, rows - 0.01), k), nn = norm(cross(sub(at(clamp(j, 0.4, rows - 0.4), k + 1), at(clamp(j, 0.4, rows - 0.4), k - 1)), sub(at(e, k), at(f, k)))), o = dot(nn, sub(q, mid)) < 0 ? -1 : 1; sp.push(...q); sn.push(...mul(nn, o)); if (j < rows) { const a = j * M + k, b = j * M + (k + 1) % M; si.push(a, b, a + M, b, b + M, a + M); } }
-    return { pos: new Float32Array(P), nrm: new Int8Array(N.map(v => round(v * 127))), col: new Uint8Array(m.col.map(v => round(v * 255))), mat: new Uint8Array(m.mat.map(v => round(v * 255))), cell: new Float32Array(m.cell), lit: new Uint8Array(m.lit.map(v => round(v * 255))), idx: n > 65535 ? new Uint32Array(I) : new Uint16Array(I), ball: [...mid, R * 1.04], lo, hi, jets: m.jets, muz: m.muz, hurt, shield: { pos: new Float32Array(sp), nrm: new Float32Array(sn), idx: new Uint16Array(si) } };
+    const bytes = (a, k, T) => { const q = new T(a.length); for (let i = 0; i < a.length; i++) q[i] = round(a[i] * k); return q; };
+    yield; const pos = new Float32Array(P), nrm = bytes(N, 127, Int8Array); yield; const col = bytes(m.col, 255, Uint8Array), mat = bytes(m.mat, 255, Uint8Array); yield; const cell = new Float32Array(m.cell), lit = bytes(m.lit, 255, Uint8Array); yield;
+    return { pos, nrm, col, mat, cell, lit, idx: n > 65535 ? new Uint32Array(I) : new Uint16Array(I), ball: [...mid, R * 1.04], lo, hi, jets: m.jets, muz: m.muz, hurt, shield: { pos: new Float32Array(sp), nrm: new Float32Array(sn), idx: new Uint16Array(si) } };
   }
 
   // ── drawing ─────────────────────────────────────────────────────────────
@@ -6407,7 +6414,7 @@ const ShipRig = (() => {
     float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
   const FRAG = `precision highp sampler2DShadow;
-    uniform sampler2DShadow uDepth; uniform vec3 uV; uniform float uPx; uniform float uT; uniform vec3 uJet; uniform float uPower; uniform vec4 uFlash; uniform float uShield; uniform float uDamage; uniform vec3 uHurt[5]; uniform vec4 uSh; uniform vec4 uBall;
+    uniform sampler2DShadow uDepth; uniform vec3 uV; uniform float uPx; uniform float uT; uniform vec3 uJet; uniform float uPower; uniform vec4 uFlash; uniform float uShield; uniform float uDamage; uniform vec3 uHurt[5]; uniform vec4 uSh; uniform vec4 uBall; uniform vec4 uFar;
     varying vec3 vN; varying vec3 vL; varying vec4 vC; varying vec4 vM; varying vec4 vP; varying vec4 vG; varying vec3 vS;
     ${NOISE}
     const vec3 L = ${v3(KEY)};
@@ -6450,6 +6457,7 @@ const ShipRig = (() => {
       if (kind == 4.0) c = mix(uJet * (0.35 + 0.9 * uPower), vec3(1.0), 0.45 * gl * min(1.0, uPower)) * mix(0.35, 1.4, gl) + 0.02;
       c += vec3(1.0, 0.34, 0.06) * ember * (0.8 + 0.7 * sin(uT * 7.0 + vL.x * 30.0)) * 0.9;
       if (uShield > 0.0) { float z = abs(vn(vL * 7.0 + vec3(0.0, uT * 3.0, uT * 1.7)) - 0.5); c = mix(c, c * 0.55 + vec3(0.10, 0.38, 0.80) * (0.35 + 0.65 * k) , uShield * 0.42) + vec3(0.35, 0.8, 1.0) * uShield * (fr * 1.1 + smoothstep(0.035, 0.0, z) * 0.7); }
+      if (uFar.w > 0.0) { c *= 1.0 + uFar.w * 1.5 * smoothstep(0.30, 0.04, max(c.r, max(c.g, c.b))); c += uFar.w * uFar.rgb * smoothstep(0.85, 0.25, nv); }   // small on screen: dark paint is lifted and the outline takes the light of its side
       c = c / (1.0 + max(c - 0.72, 0.0) * 0.55); gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(0.4545)), 1.0);
     }`.replace('n0 - ROT * g', 'n0 - uR * g').replace('uniform vec3 uV;', 'uniform vec3 uV; uniform mat3 uR;');
   // Shield bubble: bright at the rim, cells that light up where the hit landed, a ring running out from it.
@@ -6475,54 +6483,78 @@ const ShipRig = (() => {
       else { float w = (1.0 - smoothstep(0.0, 1.0, abs(y))) * smoothstep(0.0, 0.06, x) * pow(max(0.0, 1.0 - x), 0.7); a = clamp(w * 1.4, 0.0, 1.0) * vA.a; c = mix(vA.rgb, vec3(1.0), smoothstep(0.45, 1.0, w)); }
       gl_FragColor = vec4(c * a, a * max(max(c.r, c.g), max(c.b, 0.001))); }`;
 
-  const WHOLE = [0, 0, 0, 1]; let gpu = null; const cache = {}, jobs = {}, key = (id, close) => id + (close ? '+' : '');
+  const WHOLE = [0, 0, 0, 1]; let gpu = null;
   const available = () => typeof CharRig !== 'undefined' && CharRig.available();
   function open() {
-    const r = available() ? CharRig.renderer() : null; if (!r) return null; if (gpu) return gpu;
+    const r = available() ? CharRig.renderer() : null; if (!r) return null; const life = CharRig.revived(); if (gpu && gpu.life === life) return gpu;   // after a lost context the old GPU objects are gone: start afresh
     const depth = new THREE.DepthTexture(SHADOW, SHADOW, THREE.UnsignedShortType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
     const rt = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: depth, format: THREE.RedFormat }), U = v => ({ value: v });
-    const u = { uDepth: U(depth), uR: U([1, 0, 0, 0, 1, 0, 0, 0, 1]), uC: U([0, 0, 0]), uCell: U([0, 0, 1, 0]), uAtlas: U([1, 1]), uShear: U(0), uRecoil: U(0), uBall: U([0, 0, 0, 1]), uSh: U([0, 0, 1, 0]), uAt: U(WHOLE), uV: U([0, 0, 1]), uPx: U(0.01), uT: U(0), uJet: U([0, 0, 0]), uPower: U(0), uFlash: U([0, 0, 0, 0]), uShield: U(0), uDamage: U(0), uHurt: U(new Float32Array(15)), uHit: U([0, 0, 0, 0]) };
+    const u = { uDepth: U(depth), uR: U([1, 0, 0, 0, 1, 0, 0, 0, 1]), uC: U([0, 0, 0]), uCell: U([0, 0, 1, 0]), uAtlas: U([1, 1]), uShear: U(0), uRecoil: U(0), uBall: U([0, 0, 0, 1]), uSh: U([0, 0, 1, 0]), uAt: U(WHOLE), uV: U([0, 0, 1]), uPx: U(0.01), uT: U(0), uJet: U([0, 0, 0]), uPower: U(0), uFlash: U([0, 0, 0, 0]), uShield: U(0), uDamage: U(0), uHurt: U(new Float32Array(15)), uHit: U([0, 0, 0, 0]), uFar: U([0, 0, 0, 0]) };
     const mat = (vertexShader, fragmentShader, o) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, ...o }), veil = { transparent: true, depthWrite: false, blending: 5, blendSrc: 201, blendDst: 205, blendEquation: 100 };   // CustomBlending: One, OneMinusSrcAlpha
-    const g = gpu = { r, canvas: r.domElement, was: [r.domElement.width, r.domElement.height], rt, u, cam: new THREE.OrthographicCamera(), scene: new THREE.Scene(), lit: mat(VERT, '#define TAPS 6\n#define BUMP true\n#define FINE vn(vL * 60.0)\n#define BIG vn(vL * 5.0)\n' + FRAG), far: mat(VERT, '#define TAPS 3\n#define BUMP false\n#define FINE 0.5\n#define BIG 0.5\n' + FRAG), deep: mat(VERT_D, 'void main() { gl_FragColor = vec4(1.0); }'), veil: mat(VERT_S, FRAG_S, veil), fx: mat(VERT_F, FRAG_F, { ...veil, side: THREE.DoubleSide }), copy: document.createElement('canvas'), pool: [], frame: 0, fxN: 0 };
+    const g = gpu = { r, life, canvas: r.domElement, rt, u, cam: new THREE.OrthographicCamera(), scene: new THREE.Scene(), lit: mat(VERT, '#define TAPS 6\n#define BUMP true\n#define FINE vn(vL * 60.0)\n#define BIG vn(vL * 5.0)\n' + FRAG), far: mat(VERT, '#define TAPS 3\n#define BUMP false\n#define FINE 0.5\n#define BIG 0.5\n' + FRAG), deep: mat(VERT_D, 'void main() { gl_FragColor = vec4(1.0); }'), veil: mat(VERT_S, FRAG_S, veil), fx: mat(VERT_F, FRAG_F, { ...veil, side: THREE.DoubleSide }), copy: document.createElement('canvas'), pool: [], frame: 0, fxN: 0, size: [1, 1] };
     g.ctx = g.copy.getContext('2d'); g.scene.matrixWorldAutoUpdate = false; g.fxMesh = new THREE.Mesh(new THREE.BufferGeometry(), g.fx); g.fxMesh.frustumCulled = false; g.fxMesh.renderOrder = 3; g.scene.add(g.fxMesh); return g;
   }
-  // Give the shared canvas back at the size it was found and free the shadow map. Meshes stay; keep() drops those.
-  function release() { if (!gpu) return; const g = gpu; gpu = null; g.rt.depthTexture.dispose(); g.rt.dispose(); g.fxMesh.geometry.dispose(); for (const m of [g.lit, g.far, g.deep, g.veil, g.fx]) m.dispose(); g.copy.width = g.copy.height = 0; g.r.setSize(...g.was, false); }
-  function keep(ids) { for (const k in cache) if (!ids.includes(k.replace('+', '')) && !FITTINGS[k.replace('+', '')]) { cache[k].geo.dispose(); cache[k].bubble.dispose(); delete cache[k]; } for (const k in jobs) delete jobs[k]; }
+  // Frees the shadow map and the shared canvas; whoever draws next makes it as large as it needs. Meshes stay; keep() drops those.
+  function release() { if (!gpu) return; const g = gpu; gpu = null; if (g.life === CharRig.revived()) { g.rt.depthTexture.dispose(); g.rt.dispose(); g.fxMesh.geometry.dispose(); for (const m of [g.lit, g.far, g.deep, g.veil, g.fx]) m.dispose(); } g.copy.width = g.copy.height = 0; g.r.setSize(64, 64, false); }
+  function keep(ids) { hulls.drop(id => !ids.includes(id) && !FITTINGS[id]); }
+  // Free the close-up meshes, all but those of ids. Flight detail stays.
+  function trim(ids) { hulls.drop((id, close) => close && !ids.includes(id)); }
 
   function geometry(d) {
     const A = (a, n, q) => new THREE.BufferAttribute(a, n, q), geo = new THREE.BufferGeometry(), bubble = new THREE.BufferGeometry();
     geo.setAttribute('position', A(d.pos, 3)); geo.setAttribute('normal', A(d.nrm, 3, true)); geo.setAttribute('aCol', A(d.col, 4, true)); geo.setAttribute('aMat', A(d.mat, 4, true)); geo.setAttribute('aCell', A(d.cell, 4)); geo.setAttribute('aLit', A(d.lit, 4, true)); geo.setIndex(A(d.idx, 1));
     bubble.setAttribute('position', A(d.shield.pos, 3)); bubble.setAttribute('normal', A(d.shield.nrm, 3)); bubble.setIndex(A(d.shield.idx, 1));
-    const bytes = [d.pos, d.nrm, d.col, d.mat, d.cell, d.lit, d.idx, d.shield.pos, d.shield.nrm, d.shield.idx].reduce((s, a) => s + a.byteLength, 0); return { geo, bubble, bytes, tris: d.idx.length / 3, verts: d.pos.length / 3, ball: d.ball, lo: d.lo, hi: d.hi, jets: d.jets, muz: d.muz, hurt: d.hurt };
+    const bytes = [d.pos, d.nrm, d.col, d.mat, d.cell, d.lit, d.idx, d.shield.pos, d.shield.nrm, d.shield.idx].reduce((s, a) => s + a.byteLength, 0); return { geo, bubble, bytes, life: CharRig.revived(), data: d, tris: d.idx.length / 3, verts: d.pos.length / 3, ball: d.ball, lo: d.lo, hi: d.hi, jets: d.jets, muz: d.muz, hurt: d.hurt, sore: Float32Array.from({ length: 15 }, (_, i) => (d.hurt[i / 3 | 0] || [9, 9, 9])[i % 3]) };
   }
-  function step(id, close, until) { const k = key(id, close); while (!cache[k]) { const j = jobs[k] || (jobs[k] = make(model(id), close)), r = j.next(); if (r.done) { cache[k] = geometry(r.value); delete jobs[k]; } else if (performance.now() > until) return false; } return true; }
-  const prepare = (id, close = false) => { step(id, close, Infinity); return cache[key(id, close)]; }, ready = (id, close = false) => !!cache[key(id, close)];
-  function prepareStep(ids, ms = 4, close = false) { const end = performance.now() + ms; let left = 0; for (const id of ids) if (performance.now() > end ? !ready(id, close) : !step(id, close, end)) left++; return left; }
+  // A set of meshes, built a few ms at a time and kept until dropped. find(id) gives the definition; finish(id, d), if there
+  // is one, is a generator that adds to the arrays of a new mesh. Ships and stations have a store each.
+  function store(find, finish) {
+    const cache = new Map(), jobs = new Map(), key = (id, close) => close ? id + '+' : id;
+    function* job(id, close) { const d = yield* make(find(id), close); if (finish) yield* finish(id, d); return d; }
+    function get(id, close) { const k = key(id, close); let q = cache.get(k); if (q && q.life !== CharRig.revived()) cache.set(k, q = geometry(q.data)); return q; }   // the arrays outlive a lost context, their GPU copies do not
+    function step(id, close, until) { const k = key(id, close); while (!cache.has(k)) { let j = jobs.get(k); if (!j) jobs.set(k, j = job(id, close)); const r = j.next(); if (r.done) { cache.set(k, geometry(r.value)); jobs.delete(k); } else if (performance.now() > until) return false; } return true; }
+    return {
+      ready: (id, close = false) => cache.has(key(id, close)),
+      prepare(id, close = false) { step(id, close, Infinity); return get(id, close); },
+      // Until it returns 0: how many of ids are still to be built.
+      prepareStep(ids, ms = 4, close = false) { const end = performance.now() + ms; let left = 0; for (const id of ids) if (performance.now() > end ? !cache.has(key(id, close)) : !step(id, close, end)) left++; return left; },
+      drop(which) { for (const m of [cache, jobs]) for (const [k, q] of m) if (which(k.replace('+', ''), k.endsWith('+'))) { m.delete(k); if (m === cache && q.life === CharRig.revived()) { q.geo.dispose(); q.bubble.dispose(); } } },
+      bytes() { let n = 0; for (const q of cache.values()) n += q.bytes; return n; },
+      sculpt(id, close = false) { const j = job(id, close); for (;;) { const r = j.next(); if (r.done) return r.value; } },   // typed arrays; runs without a DOM
+    };
+  }
+  const hulls = store(model), { prepare, prepareStep, ready, sculpt } = hulls;
 
   // ── a ship in flight ────────────────────────────────────────────────────
   const FLASH = { laser: 0.16, cannon: 0.34, missile: 0.55 }, GRAB = 0.24, REEL = 0.38; let born = 0;   // GRAB, REEL: seconds the grapple flies out and back
   class Ship {
     constructor(id, o = {}) {
-      this.def = model(id); if (!this.def) throw Error('no ship ' + id); this.fam = { ...FAMILIES[this.def.family], ...(this.def.jet && { jet: this.def.jet }), ...(this.def.beam && { beam: this.def.beam }) }; this.width = 80; this.heading = 0; this.pitch = PI / 2; this.persp = 0; this.bank = 0; this.nose = 0; this.auto = true;
-      this.fits = []; this.lines = []; this.weight = 0; this.lean = 0; this.beam = null; this.beamOn = 0; this.thrust = 0; this.boost = 0; this.damage = 0; this.shield = 0; this.hitAt = [0.6, 0, 0, 0]; this.shot = null; this.shotAge = 0; this.power = 0; this.push = 0; this.t = born++ * 1.7; this.last = null; this.vb = 0; this.vn = 0; Object.assign(this, o); if (o.loadout) this.fit(o.loadout);
+      this.def = model(id); if (!this.def) throw Error('no ship ' + id); this.fam = { ...FAMILIES[this.def.family], ...(this.def.jet && { jet: this.def.jet }), ...(this.def.beam && { beam: this.def.beam }) }; this.width = 80; this.heading = 0; this.pitch = PI / 2; this.persp = 0; this.bank = 0; this.nose = 0; this.auto = true; this.cold = false;   // cold: parked, engines off
+      this.fits = []; this.lines = []; this.weight = 0; this.lean = 0; this.beam = null; this.beamOn = 0; this.aim = null; this.aimKey = null; this.mouth = [0, 0]; this.side = 'none'; this.far = 0; this.thrust = 0; this.boost = 0; this.damage = 0; this.shield = 0; this.hitAt = [0.6, 0, 0, 0]; this.shot = null; this.shotAge = 0; this.power = 0; this.push = 0; this.t = born++ * 1.7; this.last = null; this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.centre = [0, 0, 0]; this.flash = [0, 0, 0, 0]; this.jetCore = [0, 0, 0]; this.jetRim = [0, 0, 0]; this.jetColour = [0, 0, 0]; this.glare = rgb(this.fam.beam); this.vb = 0; this.vn = 0; Object.assign(this, o); if (o.loadout) this.fit(o.loadout);
     }
     // Modules on the mounts, in slot order: the drone's loadout, or names of FITTINGS. Costs no build once the parts are made.
     fit(loadout) { this.fits = (this.def.mounts || []).flatMap((p, i) => { const id = fitting(loadout[i]); return id ? [{ id, at: [...p, 1] }] : []; }); }
-    muzzles(g) { const own = this.fits.flatMap(f => (FITTINGS[f.id].muz || []).map(q => ({ id: f.id, p: add(q, f.at) }))), same = own.filter(q => q.id === this.shot); return own.length ? (same.length ? same : own).map(q => q.p) : g.muz; }
-    tip() { const want = (this.aim || {}).type === 'shield' ? 'remote' : 'repair', f = this.fits.find(f => f.id === want) || this.fits.find(f => FITTINGS[f.id].tip); return f ? add(FITTINGS[f.id].tip, f.at) : [0.7, 0.1, 0]; }
+    muzzles(g) { if (this.muz && this.muzOf === this.shot && this.muzIn === this.fits && this.muzG === g) return this.muz; this.muzOf = this.shot; this.muzIn = this.fits; this.muzG = g; const own = this.fits.flatMap(f => (FITTINGS[f.id].muz || []).map(q => ({ id: f.id, p: add(q, f.at) }))), same = own.filter(q => q.id === this.shot); return this.muz = own.length ? (same.length ? same : own).map(q => q.p) : g.muz; }
+    // Where a beam leaves the ship, in px from where it is drawn: this.mouth. Uses the fitting's tip as the ship lies now.
+    beamFrom(shield) {
+      const id = shield ? 'remote' : 'repair'; let f = null; for (const q of this.fits) if (FITTINGS[q.id].tip && (!f || q.id === id)) f = q;
+      const p = f ? FITTINGS[f.id].tip : NOSE, k = f ? f.at : WHOLE, c = this.centre, m = this.m; if (this.flat) c.fill(0); this.turnMatrix();
+      const x = p[0] + k[0] - c[0], y = p[1] + k[1] - c[1], z = p[2] + k[2] - c[2], h = this.width / 2, up = m[1] * x + m[4] * y + m[7] * z, v = m[2] * x + m[5] * y + m[8] * z;
+      this.mouth[0] = (m[0] * x + m[3] * y + m[6] * z) * h; this.mouth[1] = -(up + (this.flat ? SHEAR : 0) * v) * h; return this.mouth;
+    }
     fire(type) { this.shot = type; this.shotAge = 0; }
     hit(angle) { this.shield = 1; const a = (angle === undefined ? this.heading : angle) - this.heading; this.hitAt = [cos(a) * 0.7, sin(a) * 0.45, 0, 0]; }
     advance(dt) {
       this.t += dt; if (this.shot && (this.shotAge += dt / FLASH[this.shot]) >= 1) this.shot = null; this.shield = max(0, this.shield - dt * 1.9);
       const ease = r => 1 - exp(-dt * r); this.power += (this.thrust - this.power) * ease(9); this.push += (this.boost - this.push) * ease(7);
-      const rate = this.last === null || dt <= 0 ? 0 : wrap(this.heading - this.last) / dt; this.last = this.heading; if (this.lines.length || this.weight > 0.001) this.haul(dt); this.beamOn = clamp(this.beamOn + (this.beam ? dt : -dt) * 5, 0, 1); if (this.beam) this.aim = this.beam; if (!this.auto) return;
+      const rate = this.last === null || dt <= 0 ? 0 : wrap(this.heading - this.last) / dt; this.last = this.heading; if (this.lines.length || this.weight > 0.001) this.haul(dt); if (this.beam) { this.aim = this.beam; if (this.beam.key !== this.aimKey) { this.aimKey = this.beam.key; this.beamOn = 0; } } this.beamOn = clamp(this.beamOn + (this.beam ? dt : -dt) * 5, 0, 1); if (!this.auto) return;
       // banks into the turn, lifts the nose under power: two springs. A load makes them slow and soft and pulls the stern down and over
       const w = this.weight, want = clamp(rate * 0.24, -0.62, 0.62) + 0.025 * sin(this.t * 1.3) + 0.42 * w * this.lean, lift = 0.05 * this.power + 0.07 * this.push + 0.012 * sin(this.t * 0.9 + 1) + w * (0.06 + this.power * (0.2 + 0.03 * sin(this.t * 9))); for (let i = 0; i < 2; i++) { const h = min(dt, 0.05) / 2; this.vb += ((want - this.bank) * (90 - 58 * w) - this.vb * (15 - 8 * w)) * h; this.bank += this.vb * h; this.vn += ((lift - this.nose) * (60 - 30 * w) - this.vn * (13 - 6 * w)) * h; this.nose += this.vn * h; }
     }
     // Loads on the line, nearest first, every frame before advance(): { key, x, y, r, leash } from the ship, in the unit of
     // width; nothing here moves them. A key not seen before is grabbed, one that is missing is let go.
     towing(loads) {
+      if (!loads.length && !this.lines.length) return;
       const held = loads.map((q, i) => { const key = q.key === undefined ? i : q.key, o = this.lines.find(o => !o.gone && o.key === key) || { key, age: 0, gone: 0, taut: 0, snap: 0, whip: 1, bow: 0, vb: 0, side: i % 2 ? -1 : 1, dist: 0, ang: null, claw: new Ship('claw', { auto: false }) }; o.x = q.x; o.y = q.y; o.r = q.r; o.leash = q.leash; return o; });
       for (const o of this.lines) if (!held.includes(o)) { if (!o.gone) { o.gone = 1e-6; o.whip = 1; } held.push(o); } this.lines = held;
     }
@@ -6546,26 +6578,33 @@ const ShipRig = (() => {
         const c = o.claw; c.def = FITTINGS[o.gone || o.age < GRAB ? 'claw_open' : 'claw']; c.width = size; c.heading = atan2(dy, dx); c.t = this.t; if (!o.gone) prev = o;
       }
     }
-    // Rows of model to view: x right, y up the screen, z to the viewer.
+    // Rows of model to view: x right, y up the screen, z to the viewer. Written into this.m.
     turnMatrix() {
       const cb = cos(this.bank), sb = sin(this.bank), cn = cos(this.nose), sn = sin(this.nose), ch = cos(this.heading), sh = sin(this.heading), cp = cos(this.pitch), sp = sin(this.pitch);
-      const col = ([x, y, z]) => { const y1 = y * cb - z * sb, z1 = y * sb + z * cb, x2 = x * cn - y1 * sn, y2 = x * sn + y1 * cn, a = x2 * ch - z1 * sh, d = x2 * sh + z1 * ch; return [a, y2 * cp - d * sp, d * cp + y2 * sp]; }; return [...col([1, 0, 0]), ...col([0, 1, 0]), ...col([0, 0, 1])];
+      const m = this.m; for (let i = 0; i < 3; i++) { const y1 = i === 1 ? cb : i === 2 ? -sb : 0, z1 = i === 1 ? sb : i === 2 ? cb : 0, x = i ? 0 : 1, x2 = x * cn - y1 * sn, y2 = x * sn + y1 * cn, d = x2 * sh + z1 * ch; m[i * 3] = x2 * ch - z1 * sh; m[i * 3 + 1] = y2 * cp - d * sp; m[i * 3 + 2] = d * cp + y2 * sp; }
     }
     view(p) { const m = this.m, c = this.centre, a = p[0] - c[0], b = p[1] - c[1], d = p[2] - c[2]; return [m[0] * a + m[3] * b + m[6] * d, m[1] * a + m[4] * b + m[7] * d, m[2] * a + m[5] * b + m[8] * d]; }
     get flat() { return abs(this.pitch - PI / 2) < 0.01; }
-    // Positions in px from the point the ship is drawn at: 'gun', 'engine', 'tow' or 'beam'.
-    points(what) { const g = (what === 'tow' && this.def.tow) || what === 'beam' ? null : prepare(this.def.id); this.centre = this.flat ? [0, 0, 0] : this.centre || [0, 0, 0]; this.m = this.turnMatrix(); const k = this.flat ? SHEAR : 0; return (what === 'engine' ? g.jets.map(j => j.p) : what === 'tow' ? [this.def.tow || [g.lo[0] * 0.55, g.hi[1] * 0.9, 0]] : what === 'beam' ? [this.tip()] : this.muzzles(g)).map(p => { const v = this.view(p); return { x: v[0] * this.width / 2, y: -(v[1] + k * v[2]) * this.width / 2 }; }); }
+    // Positions in px from the point the ship is drawn at: 'gun', 'engine' or 'tow'.
+    points(what) { const g = what === 'tow' && this.def.tow ? null : prepare(this.def.id); if (this.flat) this.centre.fill(0); this.turnMatrix(); const k = this.flat ? SHEAR : 0; return (what === 'engine' ? g.jets.map(j => j.p) : what === 'tow' ? [this.def.tow || [g.lo[0] * 0.55, g.hi[1] * 0.9, 0]] : this.muzzles(g)).map(p => { const v = this.view(p); return { x: v[0] * this.width / 2, y: -(v[1] + k * v[2]) * this.width / 2 }; }); }
     draw(ctx, x, y) { const q = this.cell; if (!gpu || !q || this.frame !== gpu.frame) return false; const s = q.scale; ctx.drawImage(gpu.copy, q.x, q.y, q.w, q.h, x - q.ox / s, y - q.oy / s, q.w / s, q.h / s); return true; }
+    // The beam alone. What it does to the friend is ShipRig.aura(): once per friend, however many ships help it.
+    drawBeam(ctx, x, y) { const s = this.aim && SHEET(this.side); if (!s || this.beamOn <= 0) return; if (this.aim.type !== 'shield') ray(ctx, s, this, false, x, y); if (this.aim.type !== 'repair') ray(ctx, s, this, true, x, y); }
     // Tow lines and the beam to a friend. Call it when the ships and the loads are drawn; it works without WebGL too.
     drawLines(ctx, x, y) {
-      if (!this.lines.length && this.beamOn <= 0) return; ctx.save(); ctx.translate(x, y); ctx.lineCap = ctx.lineJoin = 'round'; if (this.lines.length) { this.route(); for (const o of this.lines) cable(ctx, this, o); } if (this.beamOn > 0) help(ctx, this); ctx.restore();
+      if (this.lines.length) { ctx.save(); ctx.translate(x, y); ctx.lineCap = ctx.lineJoin = 'round'; this.route(); for (const o of this.lines) cable(ctx, this, o); ctx.restore(); }
+      if (this.beamOn > 0) { this.drawBeam(ctx, x, y); const q = this.aim, on = this.beamOn; if (q.type !== 'shield') aura(ctx, this.side, false, x + q.x, y + q.y, q.r, on, this.t); if (q.type !== 'repair') aura(ctx, this.side, true, x + q.x, y + q.y, q.r, on, this.t); }
     }
   }
 
   // ── lines and beams, in 2D over the ships ───────────────────────────────
-  const css = ([r, g, b], a) => `rgba(${round(r * 255)},${round(g * 255)},${round(b * 255)},${clamp(a, 0, 1).toFixed(3)})`, whiter = (c, f) => c.map(v => lerp(v, 1, f));
+  // Many beams may burn at once: colours are written out once per 1/64 of strength, soft glows are pictures made once.
+  const inks = new Map(), css = ([r, g, b], a) => { const n = round(clamp(a, 0, 1) * 64), k = ((round(r * 255) * 256 + round(g * 255)) * 256 + round(b * 255)) * 65 + n; let v = inks.get(k); if (!v) inks.set(k, v = `rgba(${round(r * 255)},${round(g * 255)},${round(b * 255)},${(n / 64).toFixed(3)})`); return v; };
+  const blobs = new Map(); function blob(c, inner) { const k = css(c, 1) + inner; let v = blobs.get(k); if (!v && typeof document !== 'undefined') { v = document.createElement('canvas'); v.width = v.height = 128; const x = v.getContext('2d'), d = x.createRadialGradient(64, 64, 64 * inner, 64, 64, 64); d.addColorStop(0, css(c, inner ? 0 : 1)); d.addColorStop(1, css(c, inner ? 1 : 0)); x.fillStyle = d; x.beginPath(); x.arc(64, 64, 64, 0, TAU); x.fill(); blobs.set(k, v); } return v; }
+  const stamp = (ctx, x, y, r, c, a, inner) => { const v = blob(c, inner); if (!v) return; const was = ctx.globalAlpha; ctx.globalAlpha = was * clamp(a, 0, 1); ctx.drawImage(v, x - r, y - r, r * 2, r * 2); ctx.globalAlpha = was; };
+  const whiter = (c, f) => c.map(v => lerp(v, 1, f));
   const trace = (ctx, w, style, pts) => { ctx.lineWidth = w; ctx.strokeStyle = style; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); };
-  const glow = (ctx, x, y, r, c, a) => { const d = ctx.createRadialGradient(x, y, 0, x, y, r); d.addColorStop(0, css(c, a)); d.addColorStop(1, css(c, 0)); ctx.fillStyle = d; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
+  const glow = (ctx, x, y, r, c, a) => stamp(ctx, x, y, r, c, a, 0);
   function cable(ctx, c, o) {
     const col = rgb(c.fam.beam), k = clamp(c.width / 100, 0.75, 1.4), dx = o.bx - o.ax, dy = o.by - o.ay, l = hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, held = !o.gone && o.age >= GRAB, taut = held ? o.taut : 0, spare = held && o.leash ? max(0, o.leash - o.dist) : 0, sag = min(l * 0.42, sqrt(0.375 * l * spare)) * o.side + o.bow * l * (1 - 0.6 * taut), wave = o.whip * min(9 * k, l * 0.14), n = 18, pts = [];
     for (let i = 0; i <= n; i++) { const u = i / n, e = sin(u * PI), q = e * (sag + wave * sin((u * 1.6 - c.t * 4.5) * TAU)); pts.push([o.ax + dx * u + nx * q, o.ay + dy * u + ny * q]); }
@@ -6577,86 +6616,145 @@ const ShipRig = (() => {
     if (held && o.age < GRAB + 0.3) { const f = (o.age - GRAB) / 0.3; ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = 3 * (1 - f); ctx.strokeStyle = css(whiter(col, 0.5), 1 - f); ctx.beginPath(); ctx.arc(o.x, o.y, o.r * (0.9 + 0.9 * f), 0, TAU); ctx.stroke(); glow(ctx, o.cx, o.cy, o.r * 1.3, whiter(col, 0.4), 0.8 * (1 - f)); for (let i = 0; i < 7; i++) { const a = o.claw.heading + PI + (i - 3) * 0.42, q = o.r * (0.2 + (0.7 + 0.3 * sin(i * 5)) * f); trace(ctx, 1.5, css([1, 0.85, 0.5], 1 - f), [[o.cx + cos(a) * q, o.cy + sin(a) * q], [o.cx + cos(a) * (q + 5), o.cy + sin(a) * (q + 5)]]); } ctx.globalCompositeOperation = 'source-over'; }
     if (!o.claw.draw(ctx, o.cx, o.cy)) { const a = o.claw.heading, w = o.claw.width / 2, open = held ? 0.55 : 0.95; for (const s of [-1, 1]) trace(ctx, 3 * k, '#d98a3c', [[0, 0], [0.35, open * s], [0.95, open * 0.6 * s]].map(([u, v]) => [o.cx + (u * cos(a) - v * sin(a)) * w, o.cy + (u * sin(a) + v * cos(a)) * w])); }
   }
-  // Repair: two green strands with crosses running along them, welding sparks on the friend. Shield: a cyan fan and a dome of cells.
-  function help(ctx, c) {
-    const q = c.aim, p = c.points('beam')[0], on = c.beamOn, t = c.t, shield = q.type === 'shield', col = shield ? [0.3, 0.85, 1] : [0.35, 1, 0.55], lite = whiter(col, 0.6), dx = q.x - p.x, dy = q.y - p.y, l = hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, r = q.r, end = max(0, l - r * (shield ? 0.95 : 0.55)) * on, at = (d, s) => [p.x + ux * d - uy * s, p.y + uy * d + ux * s], A = on * (0.9 + 0.1 * sin(t * 23));
-    ctx.globalCompositeOperation = 'lighter'; glow(ctx, p.x, p.y, 9, lite, 0.9 * A);
+  // The light of each side: rim and halo of a ship that is small on screen, colours of its repair and shield beams.
+  const SIDE = { none: { rim: [0.30, 0.38, 0.52] }, friend: { rim: [0.16, 0.50, 0.50], halo: [0.16, 0.86, 0.78] }, foe: { rim: [1.1, 0.16, 0.10], halo: [1, 0.24, 0.2] } };
+  // Beams to friends. Many burn at once, so they are cut from one sheet of pictures, drawn once: a frame strokes no paths
+  // and makes no objects, and the browser can send all of them to the GPU together. The sheet holds, at twice their size:
+  // the green strands with crosses (they scroll), a fan and its arcs, soft lights, a burst of sparks, a cross, and what
+  // the friend wears: a ring of arcs, or a dome with its cells in three sets that light up in turn. The other side has a
+  // sheet of its own, amber and red for green and blue.
+  const NOSE = [0.7, 0.1, 0], WAVE = 70, STRIP = 11 * WAVE, SX = 1600, SY = 580;
+  const CUT = { strip: [0, 0, STRIP * 2, 56], fan: [0, 60, 256, 192], arc: [260, 60, 96, 192], glowG: [360, 60, 128, 128], glowC: [492, 60, 128, 128], burst: [624, 60, 128, 128], cross: [756, 60, 48, 48], ring: [0, 256, 320, 320], dome: [320, 256, 320, 320], cells0: [640, 256, 320, 320], cells1: [960, 256, 320, 320], cells2: [1280, 256, 320, 320] };
+  const sheets = {};
+  function SHEET(side) {
+    const foe = side === 'foe', done = sheets[foe]; if (done || typeof document === 'undefined') return done; const GREEN = foe ? [1, 0.6, 0.12] : [0.35, 1, 0.55], CYAN = foe ? [1, 0.26, 0.3] : [0.3, 0.85, 1], v = document.createElement('canvas'); v.width = SX; v.height = SY; const g = v.getContext('2d'), lg = whiter(GREEN, 0.6), lc = whiter(CYAN, 0.6);
+    const on = (name, f) => { const [x, y, w, h] = CUT[name]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y + h / 2); g.scale(2, 2); g.lineCap = g.lineJoin = 'round'; g.globalCompositeOperation = 'lighter'; f(w / 2, h / 2); g.restore(); };
+    const cross = (x, y, z, a) => { trace(g, z * 0.62, css(lg, a), [[x - z, y], [x + z, y]]); trace(g, z * 0.62, css(lg, a), [[x, y - z], [x, y + z]]); };
+    on('strip', w => { trace(g, 9, css(GREEN, 0.14), [[-9, 0], [w + 9, 0]]); trace(g, 3.4, css(GREEN, 0.28), [[-9, 0], [w + 9, 0]]); for (const s of [-1, 1]) trace(g, 1.5, css(lg, 0.9), steps(-1, w + 1, 400).map(x => [x, s * 4.5 * sin(x / WAVE * TAU)])); for (let x = 0; x <= w; x += WAVE / 2) cross(x, 0, 2.6, 0.8); });
+    on('fan', (w, h) => { const f = g.createLinearGradient(0, 0, w, 0); f.addColorStop(0, css(CYAN, 0.5)); f.addColorStop(1, css(CYAN, 0.1)); g.fillStyle = f; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h / 2); g.lineTo(w, -h / 2); g.fill(); for (const s of [-1, 1]) trace(g, 1.1, css(lc, 0.55), [[0, 0], [w, s * (h / 2 - 1)]]); });
+    on('arc', (w, h) => { g.lineWidth = 1.8; g.strokeStyle = css(lc, 0.85); g.beginPath(); g.moveTo(8, h / 2 - 2); g.quadraticCurveTo(8 + h / 4, 0, 8, 2 - h / 2); g.stroke(); });
+    for (const [name, c] of [['glowG', GREEN], ['glowC', CYAN]]) on(name, w => { glow(g, 32, 0, 32, c, 0.75); glow(g, 32, 0, 12, whiter(c, 0.6), 1); });
+    on('burst', () => { for (let i = 0; i < 7; i++) { const a = i * 2.4, d = 18 + 5 * sin(i * 5); trace(g, 2, css(lg, 1), [[32 + cos(a) * d, sin(a) * d], [32 + cos(a) * (d + 7), sin(a) * (d + 7)]]); } });
+    on('cross', () => cross(12, 0, 7, 1));
+    on('ring', () => { g.lineWidth = 2; g.strokeStyle = css(GREEN, 0.6); for (let i = 0; i < 4; i++) { const a = i * TAU / 4; g.beginPath(); g.arc(80, 0, 76, a, a + 0.9); g.stroke(); } });
+    const R = 76, cell = R / 3.1, hex = (x, y) => steps(0, 6, 6).map(i => [x + cos((i + 0.5) * TAU / 6) * 0.52 * cell, y + sin((i + 0.5) * TAU / 6) * 0.52 * cell]);
+    on('dome', () => { stamp(g, 80, 0, R, CYAN, 0.24, 0.5); g.lineWidth = 2; g.strokeStyle = css(lc, 0.6); g.beginPath(); g.arc(80, 0, R, 0, TAU); g.stroke(); });
+    for (let k = 0; k < 3; k++) on('cells' + k, () => { for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const x = (i + j / 2) * cell, y = j * cell * 0.866, d = hypot(x, y); if (d > R - cell * 0.45) continue; const near = 0.5 + 0.5 * cos(5 * d / R - i - k * TAU / 3); trace(g, 1.4, css(lc, (0.05 + 0.5 * pow(d / R, 3)) * near), hex(80 + x, y)); } });
+    return sheets[foe] = v;
+  }
+  // One picture from the sheet, its middle at x, y.
+  function paste(ctx, s, cut, x, y, w, h, a) { if (a <= 0.004) return; ctx.globalAlpha = min(1, a); ctx.drawImage(s, cut[0], cut[1], cut[2], cut[3], x - w / 2, y - h / 2, w, h); }
+  // Repair: strands from the arm to a spot on the friend, welding sparks there. Shield: a fan with arcs running out.
+  function ray(ctx, s, c, shield, x, y) {
+    const q = c.aim, on = c.beamOn, t = c.t, m = c.beamFrom(shield), dx = q.x - m[0], dy = q.y - m[1], r = q.r, l = max(1, hypot(dx, dy) - r * (shield ? 0.95 : 0.3)) * on, k = clamp(c.width / 29, 0.4, 1), A = on * (0.9 + 0.1 * sin(t * 23)), wave = sin(t * 2.3);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(x + m[0], y + m[1]); ctx.rotate(atan2(dy, dx) + (shield ? 0 : atan2(r * 0.35 * wave, l)));
     if (shield) {
-      const w = r * 0.8, fan = ctx.createLinearGradient(p.x, p.y, ...at(end, 0)); fan.addColorStop(0, css(col, 0.5 * A)); fan.addColorStop(1, css(col, 0.10 * A)); ctx.fillStyle = fan; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(...at(end, w)); ctx.lineTo(...at(end, -w)); ctx.fill(); for (const s of [-1, 1]) trace(ctx, 1.1, css(lite, 0.55 * A), [[p.x, p.y], at(end, w * s)]);
-      for (let i = 0; i < 4; i++) { const f = (t * 1.1 + i / 4) % 1, d = end * f, h = w * f; ctx.lineWidth = 1.8; ctx.strokeStyle = css(lite, A * sin(f * PI) * 0.8); ctx.beginPath(); ctx.moveTo(...at(d, h)); ctx.quadraticCurveTo(...at(d + h * 0.5, 0), ...at(d, -h)); ctx.stroke(); }
-      const R = r * 1.12, dome = ctx.createRadialGradient(q.x, q.y, R * 0.45, q.x, q.y, R); dome.addColorStop(0, css(col, 0)); dome.addColorStop(1, css(col, 0.34 * A)); ctx.fillStyle = dome; ctx.beginPath(); ctx.arc(q.x, q.y, R, 0, TAU); ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = css(lite, 0.75 * A); ctx.stroke();
-      const cell = R / 3.1; ctx.lineWidth = 1; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const hx = (i + j / 2) * cell * 1.0, hy = j * cell * 0.866, d = hypot(hx, hy); if (d > R - cell * 0.45) continue; const a = (0.12 + 0.55 * pow(d / R, 2)) * (0.45 + 0.55 * sin(t * 3 - d / R * 5 + i)); if (a < 0.03) continue; ctx.strokeStyle = css(lite, a * A); ctx.beginPath(); for (let v = 0; v <= 6; v++) { const b = (v + 0.5) * TAU / 6; ctx.lineTo(q.x + hx + cos(b) * cell * 0.52, q.y + hy + sin(b) * cell * 0.52); } ctx.stroke(); }
+      const W = min(r * 1.6, 8 + l * 1.2), soft = A * clamp(40 / r, 0.6, 1); paste(ctx, s, CUT.fan, l / 2, 0, l, W, soft);   // a big friend is not drowned in light
+      for (let i = 0; i < 4; i++) { const f = (t * 1.1 + i / 4) % 1, h = W * f; paste(ctx, s, CUT.arc, l * f + h * 0.17, 0, h * 0.5, h, soft * sin(f * PI)); }
+      paste(ctx, s, CUT.glowC, 0, 0, 18 * k, 18 * k, A);
     } else {
-      const off = r * 0.35 * sin(t * 2.3) * on, strand = s => steps(0, 1, 22).map(u => at(end * u, off * u + s * sin(u * PI) * 4.5 * sin(u * l * 0.09 - t * 11))); trace(ctx, 9, css(col, 0.14 * A), [at(0, 0), at(end, off)]); trace(ctx, 3.4, css(col, 0.28 * A), [at(0, 0), at(end, off)]); for (const s of [-1, 1]) trace(ctx, 1.5, css(lite, 0.9 * A), strand(s));
-      const cross = (x, y, z, a) => { trace(ctx, z * 0.62, css(lite, a), [[x - z, y], [x + z, y]]); trace(ctx, z * 0.62, css(lite, a), [[x, y - z], [x, y + z]]); }; for (let i = 0; i < 3; i++) { const f = (t * 0.9 + i / 3) % 1; cross(...at(end * f, off * f), 2.6, A * sin(f * PI)); }
-      if (on > 0.95) { const [hx, hy] = at(end, off); glow(ctx, hx, hy, r * 0.55, col, 0.6 * A); glow(ctx, hx, hy, 5, [1, 1, 1], A); for (let i = 0; i < 7; i++) { const f = (t * 2.6 + i * 0.37) % 1, a = i * 2.4 + floor(t * 2.6 + i * 0.37) * 1.9, d = r * 0.6 * f; trace(ctx, 1.4, css([0.85, 1, 0.7], (1 - f) * A), [[hx + cos(a) * d, hy + sin(a) * d], [hx + cos(a) * (d + 4), hy + sin(a) * (d + 4)]]); }
-        for (let i = 0; i < 4; i++) { const f = (t * 0.55 + i / 4) % 1, a = i * 2.1 + 0.6; cross(q.x + cos(a) * r * 0.6, q.y + sin(a) * r * 0.45 - f * r * 0.7, 3, A * sin(f * PI)); } ctx.lineWidth = 1.6; ctx.strokeStyle = css(col, 0.5 * A); for (let i = 0; i < 4; i++) { const a = -t * 0.8 + i * TAU / 4; ctx.beginPath(); ctx.arc(q.x, q.y, r * 1.1, a, a + 0.9); ctx.stroke(); } }
+      const S = CUT.strip, len = min(l / k, STRIP - WAVE), shift = (WAVE - t * 122 % WAVE) * 2; ctx.globalAlpha = A; ctx.drawImage(s, shift, S[1], len * 2, S[3], 0, -14 * k, l, 28 * k);
+      paste(ctx, s, CUT.glowG, 0, 0, 18 * k, 18 * k, A);
+      if (on > 0.9) { const w = clamp(r * 0.9, 12, 34); paste(ctx, s, CUT.glowG, l, 0, w, w, A); for (let i = 0; i < 2; i++) { const f = (t * 2.6 + i / 2) % 1, z = w * (0.35 + 0.9 * f); paste(ctx, s, CUT.burst, l, 0, z, i ? z : -z, A * (1 - f)); } }
     }
-    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+  }
+  // What a friend wears while it is mended (shield: while its shield is charged). r: half its size.
+  function aura(ctx, side, shield, x, y, r, on, t) {
+    const s = SHEET(side); if (!s || on <= 0) return; const A = on * (0.9 + 0.1 * sin(t * 23)) * clamp(34 / r, 0.45, 1); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(x, y);
+    if (shield) { const d = r * 1.12 * 2 * 80 / 76; paste(ctx, s, CUT.dome, 0, 0, d, d, A); for (let i = 0; i < 3; i++) paste(ctx, s, i ? i > 1 ? CUT.cells2 : CUT.cells1 : CUT.cells0, 0, 0, d, d, A * (0.62 + 0.38 * cos(t * 3 - i * TAU / 3))); }
+    else { for (let i = 0; i < 4; i++) { const f = (t * 0.55 + i / 4) % 1, a = i * 2.1 + 0.6, z = clamp(r * 0.3, 5, 10); paste(ctx, s, CUT.cross, cos(a) * r * 0.6, sin(a) * r * 0.45 - f * r * 0.7, z, z, A * sin(f * PI)); } const d = r * 1.1 * 2 * 80 / 76; ctx.rotate(-t * 0.8); paste(ctx, s, CUT.ring, 0, 0, d, d, A * 0.85); }
+    ctx.restore();
   }
 
-  // Everything that glows or smokes, as flat pictures around the ship. put(view point, axis on screen, half width, ...)
-  function effects(c, g, S, out) {
-    const k = c.flat ? SHEAR : 0, to = p => { const v = c.view(p), s = S / (1 - v[2] * c.persp); return [v[0] * s, (v[1] + k * v[2]) * s, v[2], s]; }, d = c.damage, t = c.t, J = c.fam.jet, hot = clamp(c.power * 1.25, 0, 1), mixc = (a, b, f) => { const p = rgb(a), q = rgb(b); return p.map((v, i) => lerp(v, q[i], f)); };
-    const spot = (p, r, type, A, a, B, b, seed, lift) => out.push({ x: p[0], y: p[1], z: p[2] + (lift || 0), ax: r * p[3], ay: 0, w: r * p[3], mid: 1, type, seed, A, a, B: B || A, b: b || 0 });
-    const beam = (p, q, w, type, A, a, B, b, seed, lift) => { let ax = q[0] - p[0], ay = q[1] - p[1]; const l = hypot(ax, ay), m = w * p[3] * 1.1; if (l < m) { if (l < 1e-3) { ax = m; ay = 0; } else { ax *= m / l; ay *= m / l; } } out.push({ x: p[0], y: p[1], z: (p[2] + q[2]) / 2 + (lift || 0), ax, ay, w: w * p[3], mid: 0, type, seed, A, a, B: B || A, b: b || 0 }); };
-    const core = mixc(J.idle[0], J.hot[0], hot), rim = mixc(J.idle[1], J.hot[1], hot); c.jetColour = rim.map(v => pow(v, 2.2));
+  // Everything that glows or smokes, as flat pictures around the ship. All ships write into one list of records (FX), which
+  // is kept from frame to frame, as are the points in PT: a crowd costs no garbage. A and B are colours, held by reference.
+  const FX = [], PT = Array.from({ length: 16 }, () => [0, 0, 0, 0]); let fxN = 0, ptN = 0, eyeK = 0, eyeS = 1;
+  const SMOKE = [0.46, 0.42, 0.42], EMBER = [1, 0.42, 0.1], SPARK = [1, 0.8, 0.45], SOOT = [0.46, 0.43, 0.46], TOIL = [1, 0.5, 0.2], POWDER = [0.42, 0.39, 0.38], AMBER = [1, 0.72, 0.3], WHITEHOT = [1, 0.95, 0.7], FIRE = [1, 0.45, 0.08], GLOWING = [1, 0.6, 0.2], TRAIL = [0.62, 0.6, 0.6], TRAILB = [1, 0.5, 0.15], PLUME = [1, 0.5, 0.1], LAUNCH = [1, 0.65, 0.3], SHELL = [0.95, 0.93, 0.96];
+  const mixTo = (o, a, b, f) => { o[0] = lerp((a >> 16 & 255) / 255, (b >> 16 & 255) / 255, f); o[1] = lerp((a >> 8 & 255) / 255, (b >> 8 & 255) / 255, f); o[2] = lerp((a & 255) / 255, (b & 255) / 255, f); return o; };
+  // a model point on the picture: x, y, depth, and the size of 1 there. Good until 16 more are asked for
+  function to(c, x, y, z) { const m = c.m, o = PT[ptN = ptN + 1 & 15]; x -= c.centre[0]; y -= c.centre[1]; z -= c.centre[2]; const v = m[2] * x + m[5] * y + m[8] * z; o[2] = v; o[3] = eyeS / (1 - v * c.persp); o[0] = (m[0] * x + m[3] * y + m[6] * z) * o[3]; o[1] = (m[1] * x + m[4] * y + m[7] * z + eyeK * v) * o[3]; return o; }
+  function puff(p, z, ax, ay, w, mid, type, A, a, B, b, seed) { const q = FX[fxN] || (FX[fxN] = { x: 0.5, y: 0.5, z: 0.5, ax: 0.5, ay: 0.5, w: 0.5, mid: 0, type: 0, seed: 0.5, a: 0.5, b: 0.5, px: 0.5, py: 0.5, A, B: A }); fxN++; q.x = p[0]; q.y = p[1]; q.z = z; q.ax = ax; q.ay = ay; q.w = w; q.mid = mid; q.type = type; q.seed = seed; q.A = A; q.a = a; q.B = B || A; q.b = b; }
+  const spot = (p, r, type, A, a, B, b, seed, lift) => puff(p, p[2] + lift, r * p[3], 0, r * p[3], 1, type, A, a, B, b, seed);
+  function beam(p, q, w, type, A, a, B, b, seed, lift) { let ax = q[0] - p[0], ay = q[1] - p[1]; const l = hypot(ax, ay), m = w * p[3] * 1.1; if (l < m) { if (l < 1e-3) { ax = m; ay = 0; } else { ax *= m / l; ay *= m / l; } } puff(p, (p[2] + q[2]) / 2 + lift, ax, ay, w * p[3], 0, type, A, a, B, b, seed); }
+  function effects(c, g, S) {
+    eyeK = c.flat ? SHEAR : 0; eyeS = S; const d = c.damage, t = c.t, J = c.fam.jet, hot = clamp(c.power * 1.25, 0, 1), rich = DETAIL.effects, core = mixTo(c.jetCore, J.idle[0], J.hot[0], hot), rim = mixTo(c.jetRim, J.idle[1], J.hot[1], hot); for (let i = 0; i < 3; i++) c.jetColour[i] = pow(rim[i], 2.2);
+    c.far = 1 - ss(DETAIL.far[0], DETAIL.far[1], c.width); if (c.side !== 'none' && c.far > 0) spot(to(c, 0, 0, 0), 1.35, 1, SIDE[c.side].halo, 0.8 * c.far, null, 0, 0, -0.6);   // whose side it is on, seen from afar
+    c.flash.fill(0); c.kick = 0; if (c.cold) { c.live = 0; return; }
     // smoke first: flames and flashes go over it
-    if (d > 0.12) g.hurt.forEach((h, i) => { const on = ss(i * 0.19 + 0.05, i * 0.19 + 0.2, d); if (on <= 0 || h[0] > 5) return; for (let j = 0; j < 6; j++) { const f = (t * 0.42 + j / 6 + i * 0.37) % 1, w = sin(j * 2.4 + i + t * 0.8) * 0.05 * f; spot(to([h[0] - f * (0.34 + 0.2 * c.power), h[1] + 0.02 + f * 0.24, h[2] + w]), 0.028 + 0.1 * f, 4, [0.46, 0.42, 0.42], on * 0.7 * min(1, f * 7) * pow(1 - f, 1.1), [1, 0.42, 0.1], (1 - ss(0, 0.2, f)) * 0.8, j * 5 + i * 9 + floor(t * 0.42 + j / 6 + i * 0.37) * 3 + f * 1.5, 0.1); } if ((t * 1.7 + i * 0.31) % 1 < 0.10 * d) spot(to(h), 0.08, 2, [1, 0.8, 0.45], 0.9, null, 0, t * 9, 0.12); });
+    if (d > 0.12 && rich) for (let i = 0; i < g.hurt.length; i++) { const h = g.hurt[i], on = ss(i * 0.19 + 0.05, i * 0.19 + 0.2, d); if (on <= 0 || h[0] > 5) continue; for (let j = 0; j < 6; j++) { const f = (t * 0.42 + j / 6 + i * 0.37) % 1, w = sin(j * 2.4 + i + t * 0.8) * 0.05 * f; spot(to(c, h[0] - f * (0.34 + 0.2 * c.power), h[1] + 0.02 + f * 0.24, h[2] + w), 0.028 + 0.1 * f, 4, SMOKE, on * 0.7 * min(1, f * 7) * pow(1 - f, 1.1), EMBER, (1 - ss(0, 0.2, f)) * 0.8, j * 5 + i * 9 + floor(t * 0.42 + j / 6 + i * 0.37) * 3 + f * 1.5, 0.1); } if ((t * 1.7 + i * 0.31) % 1 < 0.10 * d) spot(to(c, h[0], h[1], h[2]), 0.08, 2, SPARK, 0.9, null, 0, t * 9, 0.12); }
     const cough = d > 0.55 ? (sin(t * 23) * sin(t * 7.3) > 0.25 ? 0.35 : 1) : 1; const toil = c.weight * c.power, heave = 1 - 0.3 * toil * (0.5 + 0.5 * sin(t * 27) * sin(t * 11)); c.live = (0.42 + 0.58 * c.power + 0.5 * c.push + 0.35 * toil) * cough;   // toil: a loaded ship burns longer and unevenly
-    if (toil > 0.08) for (const j of g.jets) if (!j.small) for (let i = 0; i < 4; i++) { const g = t * 1.5 + i / 4 + 9 + j.p[2] * 1.7, f = g % 1, n = floor(g) * 7.3 + i * 2.1; spot(to([j.p[0] - 0.22 - f * (0.42 + 0.12 * sin(n)), j.p[1] + 0.02, j.p[2] + sin(n * 1.7) * j.r * (0.4 + 1.3 * f)]), j.r * (0.7 + 1.7 * f), 4, [0.46, 0.43, 0.46], toil * 0.75 * sin(sqrt(f) * PI), [1, 0.5, 0.2], 0.5 * (1 - f), n + f * 1.5, -0.12); }
-    for (const j of g.jets) { if (j.small && c.power < 0.3) { spot(to(j.p), j.r * 1.6, 1, rim, 0.5, null, 0, 0, 0.02); continue; } const pw = c.power + c.push * 0.55 + toil * 0.55, l = (0.13 + 0.23 * pw) * (0.8 + 2.6 * j.r) * cough * heave * (1 + 0.07 * sin(t * 31 + j.p[2] * 40)), p = to([j.p[0] + 0.012, j.p[1], j.p[2]]), q = to([j.p[0] - l, j.p[1], j.p[2]]); spot(to([j.p[0] - l * 0.2, j.p[1], j.p[2]]), j.r * (2.6 + 2.4 * pw), 1, rim, (0.34 + 0.24 * pw) * cough, null, 0, 0, -0.1); beam(p, q, j.r * (1.75 + 0.6 * pw + 0.2 * c.push), 0, core, 1, rim, c.push, j.p[2] * 13 + t); spot(to([j.p[0] - 0.01, j.p[1], j.p[2]]), j.r * 1.25, 1, core, 0.55 * cough, null, 0, 0, 0.01); }
-    c.flash = [0, 0, 0, 0]; c.kick = 0; if (!c.shot) return; const muz = c.muzzles(g), first = out.length;
-    const f = c.shotAge, n = 1 - f, beamc = rgb(c.fam.beam), dir = (p, l) => to([p[0] + l, p[1], p[2]]);
-    if (c.shot === 'laser') { c.flash = [...beamc, n]; c.kick = 0.012 * n; for (const p of muz) { beam(to(p), dir(p, 0.16 + 0.36 * f), 0.024, 5, beamc, sqrt(n), null, 0, 0, 0.05); spot(to(p), 0.105 + 0.03 * n, 2, beamc, sqrt(n), null, 0, 0, 0.06); spot(to(p), 0.13, 1, beamc, 0.55 * n, null, 0, 0, 0.05); } }
-    else if (c.shot === 'cannon') { c.flash = [1, 0.62, 0.22, pow(n, 1.6)]; c.kick = 0.045 * pow(n, 2) * min(1, f * 12); const big = muz.length === 1 ? 1.5 : 1; muz.forEach((p, i) => { spot(dir(p, 0.05 + 0.12 * f), (0.07 + 0.07 * f) * big, 4, [0.42, 0.39, 0.38], 0.75 * n, null, 0, i * 3 + f * 2, 0.04); beam(to(p), dir(p, (0.1 + 0.12 * sqrt(f)) * big), 0.05 * big * n, 5, [1, 0.72, 0.3], pow(n, 1.5), null, 0, 0, 0.05); spot(dir(p, 0.03 + 0.03 * f), 0.105 * big, 3, [1, 0.95, 0.7], 1, [1, 0.45, 0.08], f, i * 7 + f * 2, 0.06); spot(dir(p, 0.02), 0.17 * big, 1, [1, 0.6, 0.2], 0.6 * n, null, 0, 0, 0.05); }); }
-    else { c.flash = [1, 0.7, 0.35, n * 0.8]; c.kick = 0.02 * pow(n, 3); muz.forEach((p, i) => { if (muz.length > 2 && i % 2) return; const x = 0.02 + 0.55 * f * f + 0.05 * f, a = to([p[0] + x, p[1], p[2]]), tail = to([p[0] + x - 0.12, p[1], p[2]]); for (let j = 0; j < 5; j++) { const h = max(0, f - j * 0.09), e = 0.02 + 0.55 * h * h + 0.05 * h; if (h > 0) spot(to([p[0] + e - 0.07, p[1], p[2]]), 0.03 + 0.045 * (f - h) * 3, 4, [0.62, 0.6, 0.6], 0.55 * n, [1, 0.5, 0.15], max(0, 0.6 - j * 0.3), j * 4 + i + f, 0.02); } beam(a, tail, 0.032, 0, [1, 0.95, 0.7], min(1, n * 2), [1, 0.5, 0.1], 0.5, c.t + i, 0.05); spot(to(p), 0.12, 1, [1, 0.65, 0.3], 0.7 * n * n, null, 0, 0, 0.04); beam(tail, to([p[0] + x + 0.055, p[1], p[2]]), 0.013, 4, [0.95, 0.93, 0.96], min(1, n * 3), null, 0, 1.7, 0.06); }); }
-    const big = clamp(44 / c.width, 1, 1.8); for (let i = first; i < out.length; i++) { const q = out[i]; q.w *= big; q.ax *= big; q.ay *= big; }   // a drone's shot must still be seen
+    if (toil > 0.08 && rich) for (const j of g.jets) if (!j.small) for (let i = 0; i < 4; i++) { const g = t * 1.5 + i / 4 + 9 + j.p[2] * 1.7, f = g % 1, n = floor(g) * 7.3 + i * 2.1; spot(to(c, j.p[0] - 0.22 - f * (0.42 + 0.12 * sin(n)), j.p[1] + 0.02, j.p[2] + sin(n * 1.7) * j.r * (0.4 + 1.3 * f)), j.r * (0.7 + 1.7 * f), 4, SOOT, toil * 0.75 * sin(sqrt(f) * PI), TOIL, 0.5 * (1 - f), n + f * 1.5, -0.12); }
+    for (const j of g.jets) { const [x, y, z] = j.p; if (j.small && c.power < 0.3) { spot(to(c, x, y, z), j.r * 1.6, 1, rim, 0.5, null, 0, 0, 0.02); continue; } const pw = c.power + c.push * 0.55 + toil * 0.55, l = (0.13 + 0.23 * pw) * (0.8 + 2.6 * j.r) * cough * heave * (1 + 0.07 * sin(t * 31 + z * 40)); if (rich) spot(to(c, x - l * 0.2, y, z), j.r * (2.6 + 2.4 * pw), 1, rim, (0.34 + 0.24 * pw) * cough, null, 0, 0, -0.1); beam(to(c, x + 0.012, y, z), to(c, x - l, y, z), j.r * (1.75 + 0.6 * pw + 0.2 * c.push), 0, core, 1, rim, c.push, z * 13 + t, 0); if (rich) spot(to(c, x - 0.01, y, z), j.r * 1.25, 1, core, 0.55 * cough, null, 0, 0, 0.01); }
+    if (!c.shot) return; const muz = c.muzzles(g), first = fxN, f = c.shotAge, n = 1 - f, glare = c.glare, F = c.flash, many = muz.length;
+    if (c.shot === 'laser') { F[0] = glare[0]; F[1] = glare[1]; F[2] = glare[2]; F[3] = n; c.kick = 0.012 * n; for (const [x, y, z] of muz) { beam(to(c, x, y, z), to(c, x + 0.16 + 0.36 * f, y, z), 0.024, 5, glare, sqrt(n), null, 0, 0, 0.05); spot(to(c, x, y, z), 0.105 + 0.03 * n, 2, glare, sqrt(n), null, 0, 0, 0.06); spot(to(c, x, y, z), 0.13, 1, glare, 0.55 * n, null, 0, 0, 0.05); } }
+    else if (c.shot === 'cannon') { F[0] = 1; F[1] = 0.62; F[2] = 0.22; F[3] = pow(n, 1.6); c.kick = 0.045 * pow(n, 2) * min(1, f * 12); const big = many === 1 ? 1.5 : 1; for (let i = 0; i < many; i++) { const [x, y, z] = muz[i]; spot(to(c, x + 0.05 + 0.12 * f, y, z), (0.07 + 0.07 * f) * big, 4, POWDER, 0.75 * n, null, 0, i * 3 + f * 2, 0.04); beam(to(c, x, y, z), to(c, x + (0.1 + 0.12 * sqrt(f)) * big, y, z), 0.05 * big * n, 5, AMBER, pow(n, 1.5), null, 0, 0, 0.05); spot(to(c, x + 0.03 + 0.03 * f, y, z), 0.105 * big, 3, WHITEHOT, 1, FIRE, f, i * 7 + f * 2, 0.06); spot(to(c, x + 0.02, y, z), 0.17 * big, 1, GLOWING, 0.6 * n, null, 0, 0, 0.05); } }
+    else { F[0] = 1; F[1] = 0.7; F[2] = 0.35; F[3] = n * 0.8; c.kick = 0.02 * pow(n, 3); for (let i = 0; i < many; i++) { if (many > 2 && i % 2) continue; const [u, y, z] = muz[i], x = u + 0.02 + 0.55 * f * f + 0.05 * f; for (let j = 0; j < 5; j++) { const h = max(0, f - j * 0.09), e = 0.02 + 0.55 * h * h + 0.05 * h; if (h > 0) spot(to(c, u + e - 0.07, y, z), 0.03 + 0.045 * (f - h) * 3, 4, TRAIL, 0.55 * n, TRAILB, max(0, 0.6 - j * 0.3), j * 4 + i + f, 0.02); } beam(to(c, x, y, z), to(c, x - 0.12, y, z), 0.032, 0, WHITEHOT, min(1, n * 2), PLUME, 0.5, c.t + i, 0.05); spot(to(c, u, y, z), 0.12, 1, LAUNCH, 0.7 * n * n, null, 0, 0, 0.04); beam(to(c, x - 0.12, y, z), to(c, x + 0.055, y, z), 0.013, 4, SHELL, min(1, n * 3), null, 0, 1.7, 0.06); } }
+    const big = clamp(44 / c.width, 1, 1.8); if (big > 1) for (let i = first; i < fxN; i++) { const q = FX[i]; q.w *= big; q.ax *= big; q.ay *= big; }   // a drone's shot must still be seen
   }
 
   const FXA = [['position', 3], ['aQ', 4], ['aA', 4], ['aB', 4]];
-  function flushEffects(g, list) {
-    if (list.length > g.fxN) { const n = g.fxN = max(128, ceil(list.length * 1.5)), old = g.fxMesh.geometry, geo = new THREE.BufferGeometry(), ix = new Uint32Array(n * 6); for (let i = 0; i < n; i++) ix.set([0, 1, 2, 0, 2, 3].map(v => v + i * 4), i * 6); for (const [k, w] of FXA) { const a = new THREE.BufferAttribute(new Float32Array(n * 4 * w), w); a.usage = 35048; geo.setAttribute(k, a); } geo.setIndex(new THREE.BufferAttribute(ix, 1)); g.fxMesh.geometry = geo; old.dispose(); }   // 35048 = DYNAMIC_DRAW
-    const [P, Q, A, B] = FXA.map(a => g.fxMesh.geometry.attributes[a[0]].array); let v = 0;
-    for (const q of list) { const l = hypot(q.ax, q.ay) || 1, nx = -q.ay / l * q.w, ny = q.ax / l * q.w; for (const [u, w] of [[0, -1], [1, -1], [1, 1], [0, 1]]) { const f = q.mid ? u * 2 - 1 : u; P[v * 3] = q.px + q.ax * f + nx * w; P[v * 3 + 1] = q.py + q.ay * f + ny * w; P[v * 3 + 2] = q.z; Q[v * 4] = f; Q[v * 4 + 1] = w; Q[v * 4 + 2] = q.type; Q[v * 4 + 3] = q.seed % 97; for (let i = 0; i < 3; i++) { A[v * 4 + i] = q.A[i]; B[v * 4 + i] = q.B[i]; } A[v * 4 + 3] = q.a; B[v * 4 + 3] = q.b; v++; } }
-    for (const [k, w] of FXA) { const a = g.fxMesh.geometry.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, v * w); a.needsUpdate = true; } g.fxMesh.geometry.setDrawRange(0, list.length * 6); g.fxMesh.visible = list.length > 0;
+  const QUAD = [0, -1, 1, -1, 1, 1, 0, 1];
+  function flushEffects(g) {
+    if (fxN > g.fxN) { const n = g.fxN = max(128, ceil(fxN * 1.5)), old = g.fxMesh.geometry, geo = new THREE.BufferGeometry(), ix = new Uint32Array(n * 6); for (let i = 0; i < n; i++) ix.set([0, 1, 2, 0, 2, 3].map(v => v + i * 4), i * 6); for (const [k, w] of FXA) { const a = new THREE.BufferAttribute(new Float32Array(n * 4 * w), w); a.usage = 35048; geo.setAttribute(k, a); } geo.setIndex(new THREE.BufferAttribute(ix, 1)); g.fxMesh.geometry = geo; old.dispose(); }   // 35048 = DYNAMIC_DRAW
+    const at = g.fxMesh.geometry.attributes, P = at.position && at.position.array, Q = P && at.aQ.array, A = P && at.aA.array, B = P && at.aB.array; let v = 0;
+    for (let n = 0; n < fxN; n++) { const q = FX[n], l = hypot(q.ax, q.ay) || 1, nx = -q.ay / l * q.w, ny = q.ax / l * q.w; for (let e = 0; e < 8; e += 2) { const u = QUAD[e], w = QUAD[e + 1], f = q.mid ? u * 2 - 1 : u; P[v * 3] = q.px + q.ax * f + nx * w; P[v * 3 + 1] = q.py + q.ay * f + ny * w; P[v * 3 + 2] = q.z; Q[v * 4] = f; Q[v * 4 + 1] = w; Q[v * 4 + 2] = q.type; Q[v * 4 + 3] = q.seed % 97; for (let i = 0; i < 3; i++) { A[v * 4 + i] = q.A[i]; B[v * 4 + i] = q.B[i]; } A[v * 4 + 3] = q.a; B[v * 4 + 3] = q.b; v++; } }
+    if (P) { for (const [k, w] of FXA) { const a = at[k]; a.clearUpdateRanges(); a.addUpdateRange(0, v * w); a.needsUpdate = true; } g.fxMesh.geometry.setDrawRange(0, fxN * 6); } g.fxMesh.visible = fxN > 0;
   }
 
   // The uniforms of one ship, set just before each of its meshes is drawn.
   function dress(o, at) {
-    const { u } = gpu, c = o.c, g = o.g; u.uR.value = c.m; u.uC.value = c.centre; u.uCell.value = o.cell; u.uShear.value = c.flat ? SHEAR : 0; u.uRecoil.value = c.kick; u.uBall.value = o.ball; u.uSh.value = o.sh; u.uV.value = o.eye; u.uPx.value = o.px; u.uT.value = c.t; u.uJet.value = c.jetColour; u.uPower.value = c.live; u.uFlash.value = c.flash; u.uShield.value = c.shield * c.shield; u.uDamage.value = c.damage; g.hurt.forEach((h, i) => u.uHurt.value.set(h, i * 3)); u.uHit.value = c.hitAt; u.uAt.value = at;
+    const { u } = gpu, c = o.c, g = o.g; u.uR.value = c.m; u.uC.value = c.centre; u.uCell.value = o.cell; u.uShear.value = c.flat ? SHEAR : 0; u.uRecoil.value = c.kick; u.uBall.value = o.ball; u.uSh.value = o.sh; u.uV.value = o.eye; u.uPx.value = o.px; u.uT.value = c.t; u.uJet.value = c.jetColour; u.uPower.value = c.live; u.uFlash.value = c.flash; u.uShield.value = c.shield * c.shield; u.uDamage.value = c.damage; u.uHurt.value = g.sore; u.uHit.value = c.hitAt; const w = SIDE[c.side].rim, r = u.uFar.value; r[0] = w[0]; r[1] = w[1]; r[2] = w[2]; r[3] = c.far; u.uAt.value = at;
   }
   function slot(g, i) {
-    if (g.pool[i]) return g.pool[i]; const o = g.pool[i] = { fits: [] }, mesh = o.mesh = (m, order, k = -1) => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = order; q.onBeforeRender = (r, s, c, geo, mat) => { dress(o, k < 0 ? WHOLE : o.c.fits[k].at); mat.uniformsNeedUpdate = true; }; g.scene.add(q); return q; };
+    if (g.pool[i]) return g.pool[i]; const o = g.pool[i] = { fits: [], cell: [0, 0, 1, 0], sh: [0, 0, 1, 0], ball: null, eye: FLATEYE }, mesh = o.mesh = (m, order, k = -1) => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = order; q.onBeforeRender = (r, s, c, geo, mat) => { dress(o, k < 0 ? WHOLE : o.c.fits[k].at); mat.uniformsNeedUpdate = true; }; g.scene.add(q); return q; };
     o.hull = mesh(g.lit, 1); o.bubble = mesh(g.veil, 2); return o;
   }
 
-  const CLOSE = 440;                                                 // px of frame width from which the finer mesh is used
-  function render(list, scale = 1) {
-    const g = open(); if (!g) return false; list = list.filter(Boolean).flatMap(c => { if (!c.lines.length) return [c]; c.route(); return [c, ...c.lines.map(o => o.claw)]; }); let W, H, cells;
-    for (;;) {                                                       // smaller until it fits a phone's texture limit
-      cells = list.map(c => {
-        const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= CLOSE, m = prepare(c.def.id, close), k = c.flat ? SHEAR : 0, fx = []; c.m = c.turnMatrix(); c.centre = c.flat ? [0, 0, 0] : [(m.lo[0] + m.hi[0]) / 2, (m.lo[1] + m.hi[1]) / 2, 0]; effects(c, m, S, fx);
-        let { lo, hi, ball } = m; const fits = c.fits.map(f => prepare(f.id, close)); if (fits.length) { lo = [...lo]; hi = [...hi]; fits.forEach((f, j) => { for (let i = 0; i < 3; i++) { lo[i] = min(lo[i], f.lo[i] + c.fits[j].at[i]); hi[i] = max(hi[i], f.hi[i] + c.fits[j].at[i]); } }); ball = [...mul(add(lo, hi), 0.5), len(sub(hi, lo)) / 2]; }
-        let x0 = 0, x1 = 0, y0 = 0, y1 = 0; const grow = (x, y, r) => { x0 = min(x0, x - r); x1 = max(x1, x + r); y0 = min(y0, y - r); y1 = max(y1, y + r); }, pad = c.shield > 0.01 ? 0.09 : 0; for (let i = 0; i < 8; i++) { const v = c.view([i & 1 ? hi[0] + pad : lo[0] - pad, i & 2 ? hi[1] + pad : lo[1] - pad, i & 4 ? hi[2] + pad : lo[2] - pad]), s = S / (1 - v[2] * c.persp); grow(v[0] * s, (v[1] + k * v[2]) * s, 2); }
-        for (const q of fx) { grow(q.x, q.y, q.w); if (!q.mid) grow(q.x + q.ax, q.y + q.ay, q.w); } x0 = floor(x0) - 1; y1 = ceil(y1) + 1; return { c, g: m, fits, ball, close, S, fx, ox: -x0, oy: y1, w: ceil(x1) - x0 + 2, h: y1 - floor(y0) + 2, x: 0, y: 0, scale };
-      }).sort((a, b) => b.h - a.h);
-      const area = cells.reduce((s, q) => s + q.w * q.h, 0), wide = max(ceil(sqrt(area) * 1.12), ...cells.map(q => q.w), 1); let x = 0, y = 0, row = 0; W = H = 1; for (const q of cells) { if (x + q.w > wide && x > 0) { x = 0; y += row; row = 0; } q.x = x; q.y = y; x += q.w; row = max(row, q.h); W = max(W, x); H = max(H, y + row); } if (max(W, H) <= 4096) break; scale *= 0.8;
-    }
-    const cv = g.canvas; if (cv.width < W || cv.height < H) g.r.setSize(max(cv.width, W + 63 & ~63), max(cv.height, H + 63 & ~63), false); if (g.copy.width < W || g.copy.height < H) { g.copy.width = cv.width; g.copy.height = cv.height; }
-    // sz: side of one shadow square as a part of the map, no finer than the ships are drawn
-    const n = max(1, ceil(sqrt(cells.length))), sz = min(1 / n, 0.5, max(96, ...cells.map(q => 2.8 * q.S)) / SHADOW), all = []; g.u.uAtlas.value = [W, H];
-    cells.forEach((q, i) => {
-      const o = slot(g, i), c = q.c, k = c.flat ? SHEAR : 0; o.c = c; o.g = q.g; o.ball = q.ball; o.cell = [q.x + q.ox, H - q.y - q.oy, q.S, c.persp]; o.sh = [(i % n * 2 + 1) * sz - 1, (floor(i / n) * 2 + 1) * sz - 1, sz * 0.985, 0]; o.eye = norm([0, -k, 1]); o.px = 1 / q.S;
-      o.hull.geometry = q.g.geo; o.hull.material = q.close ? g.lit : g.far; o.bubble.geometry = q.g.bubble; q.fits.forEach((f, k) => { const e = o.fits[k] || (o.fits[k] = o.mesh(g.lit, 1, k)); e.geometry = f.geo; e.material = o.hull.material; }); o.fits.forEach((e, k) => { e.visible = k < q.fits.length; }); o.hull.visible = true; o.bubble.visible = c.shield > 0.01; for (const e of q.fx) { e.px = e.x + o.cell[0]; e.py = e.y + o.cell[1]; all.push(e); } c.cell = q; });
-    for (let i = cells.length; i < g.pool.length; i++) for (const e of [g.pool[i].hull, g.pool[i].bubble, ...g.pool[i].fits]) e.visible = false; flushEffects(g, all);
-    const { r } = g, veils = g.pool.filter(o => o.bubble.visible), fx = g.fxMesh.visible; for (const o of veils) o.bubble.visible = false; g.fxMesh.visible = false; g.scene.overrideMaterial = g.deep; g.rt.scissor.set(0, 0, ceil(n * sz * SHADOW), ceil(n * sz * SHADOW)); g.rt.scissorTest = true; r.setRenderTarget(g.rt); r.clear(); r.render(g.scene, g.cam);
-    for (const o of veils) o.bubble.visible = true; g.fxMesh.visible = fx; g.scene.overrideMaterial = null; r.setRenderTarget(null); r.setScissorTest(false); r.setViewport(0, 0, cv.width, cv.height); r.clear(); r.setViewport(0, cv.height - H, W, H); r.render(g.scene, g.cam);
-    if (!CharRig.available()) return false; g.ctx.clearRect(0, 0, W + 2, H + 2); g.ctx.drawImage(cv, 0, 0, W, H, 0, 0, W, H); g.frame++; for (const q of cells) q.c.frame = g.frame; g.size = [W, H]; return true;
+  // ── what a frame may cost ───────────────────────────────────────────────
+  // Everything that can be turned down, in one place; render() and the game's flight view read it every frame.
+  const DETAIL = {
+    small: 8,          // px of frame width below which the game draws the old picture instead
+    close: 440,        // device px of frame width from which the finer mesh is used
+    shadows: true,     // the shadow of each ship on itself: one more pass over all of them
+    effects: true,     // smoke and glow; flames, muzzle flashes and shields always draw
+    far: [20, 46],     // px of frame width: below the second a ship starts to be lit up against the dark, at the first it is so in full
+    pixels: 2.4e6,     // most device pixels one frame of ships may take, at 36 bytes each on the GPU: more, and all draw coarser
+    places: { pixels: 1.8e6, every: 1 / 20, busy: 1 / 30 },   // stations and outposts: most device px of one picture; seconds between two of them, at rest and while something flashes
+  };
+  const FLATEYE = norm([0, -SHEAR, 1]), cellPool = [], cells = [], crew = [], taller = (a, b) => b.h - a.h; let cx0 = 0, cx1 = 0, cy0 = 0, cy1 = 0;
+  const grow = (x, y, r) => { if (x - r < cx0) cx0 = x - r; if (x + r > cx1) cx1 = x + r; if (y - r < cy0) cy0 = y - r; if (y + r > cy1) cy1 = y + r; };
+  // How big one ship's part of the picture is, with its flames and shield.
+  function measure(q, c, scale) {
+    const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= DETAIL.close, m = prepare(c.def.id, close), k = c.flat ? SHEAR : 0; c.turnMatrix(); if (c.flat) c.centre.fill(0); else { c.centre[0] = (m.lo[0] + m.hi[0]) / 2; c.centre[1] = (m.lo[1] + m.hi[1]) / 2; c.centre[2] = 0; } q.from = fxN; effects(c, m, S); q.upto = fxN;
+    const lo = q.lo, hi = q.hi; for (let i = 0; i < 3; i++) { lo[i] = m.lo[i]; hi[i] = m.hi[i]; } q.fits.length = 0; for (const f of c.fits) { const e = prepare(f.id, close); q.fits.push(e); for (let i = 0; i < 3; i++) { lo[i] = min(lo[i], e.lo[i] + f.at[i]); hi[i] = max(hi[i], e.hi[i] + f.at[i]); } }
+    const b = q.ball; if (q.fits.length) { for (let i = 0; i < 3; i++) b[i] = (lo[i] + hi[i]) * 0.5; b[3] = hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2; } else for (let i = 0; i < 4; i++) b[i] = m.ball[i];
+    cx0 = cx1 = cy0 = cy1 = 0; const pad = c.shield > 0.01 ? 0.09 : 0; for (let i = 0; i < 8; i++) { eyeK = k; eyeS = S; const p = to(c, i & 1 ? hi[0] + pad : lo[0] - pad, i & 2 ? hi[1] + pad : lo[1] - pad, i & 4 ? hi[2] + pad : lo[2] - pad); grow(p[0], p[1], 2); }
+    for (let i = q.from; i < q.upto; i++) { const e = FX[i]; grow(e.x, e.y, e.w); if (!e.mid) grow(e.x + e.ax, e.y + e.ay, e.w); } const x0 = floor(cx0) - 1, y1 = ceil(cy1) + 1; q.c = c; q.g = m; q.close = close; q.S = S; q.ox = -x0; q.oy = y1; q.w = ceil(cx1) - x0 + 2; q.h = y1 - floor(cy0) + 2; q.x = q.y = 0; q.scale = scale; return q;
   }
-  const memory = () => { const g = gpu; let mesh = 0; for (const k in cache) mesh += cache[k].bytes; return { mesh, shadow: g ? SHADOW * SHADOW * 3 : 0, canvas: g ? g.canvas.width * g.canvas.height * 4 * 9 : 0, copy: g ? g.copy.width * g.copy.height * 4 : 0, atlas: g ? g.size : null }; };   // canvas: 4x colour and depth, plus the resolved picture
-  const sculpt = (id, close = false) => { const j = make(model(id), close); for (;;) { const r = j.next(); if (r.done) return r.value; } };   // typed arrays; runs without a DOM
-  return { available, create: (id, o) => new Ship(id, o), prepare, prepareStep, ready, keep, render, release, sculpt, memory, fitting, SHIPS, FAMILIES, FITTINGS };
+  function render(list, scale = 1) {
+    const g = open(); if (!g) return false; crew.length = 0; for (const c of list) if (c) { crew.push(c); if (c.lines.length) { c.route(); for (const o of c.lines) crew.push(o.claw); } } let W, H;
+    for (;;) {                                                       // smaller until it fits a phone's texture limit
+      cells.length = fxN = 0; let area = 0, wide = 1; for (let i = 0; i < crew.length; i++) { const q = measure(cellPool[i] || (cellPool[i] = { fits: [], lo: [0, 0, 0], hi: [0, 0, 0], ball: [0, 0, 0, 1] }), crew[i], scale); cells.push(q); area += q.w * q.h; wide = max(wide, q.w); } cells.sort(taller);
+      wide = max(ceil(sqrt(area) * 1.12), wide); let x = 0, y = 0, row = 0; W = H = 1; for (const q of cells) { if (x + q.w > wide && x > 0) { x = 0; y += row; row = 0; } q.x = x; q.y = y; x += q.w; row = max(row, q.h); W = max(W, x); H = max(H, y + row); } if (max(W, H) <= 4096) break; scale *= 0.8;
+    }
+    const cv = g.canvas; if (cv.width < W || cv.height < H) g.r.setSize(max(cv.width, W + 63 & ~63), max(cv.height, H + 63 & ~63), false); if (g.copy.width < W || g.copy.height < H) { g.copy.width = max(g.copy.width, W + 63 & ~63); g.copy.height = max(g.copy.height, H + 63 & ~63); }
+    // sz: side of one shadow square as a part of the map, no finer than the ships are drawn
+    const n = max(1, ceil(sqrt(cells.length))); let most = 96; for (const q of cells) most = max(most, 2.8 * q.S); const sz = min(1 / n, 0.5, most / SHADOW); g.u.uAtlas.value[0] = W; g.u.uAtlas.value[1] = H;
+    for (let i = 0; i < cells.length; i++) {
+      const q = cells[i], o = slot(g, i), c = q.c, a = o.cell, h = o.sh; o.c = c; o.g = q.g; o.ball = q.ball; a[0] = q.x + q.ox; a[1] = H - q.y - q.oy; a[2] = q.S; a[3] = c.persp; h[0] = (i % n * 2 + 1) * sz - 1; h[1] = (floor(i / n) * 2 + 1) * sz - 1; h[2] = sz * 0.985; o.eye = c.flat ? FLATEYE : ID.Z; o.px = 1 / q.S;
+      o.hull.geometry = q.g.geo; o.hull.material = q.close ? g.lit : g.far; o.hull.visible = true; for (let k = 0; k < q.fits.length; k++) { const e = o.fits[k] || (o.fits[k] = o.mesh(g.lit, 1, k)); e.geometry = q.fits[k].geo; e.material = o.hull.material; } for (let k = 0; k < o.fits.length; k++) o.fits[k].visible = k < q.fits.length;
+      o.bubble.geometry = q.g.bubble; o.bubble.visible = false; for (let k = q.from; k < q.upto; k++) { const e = FX[k]; e.px = e.x + a[0]; e.py = e.y + a[1]; } c.cell = q;
+    }
+    for (let i = cells.length; i < g.pool.length; i++) { const o = g.pool[i]; o.hull.visible = o.bubble.visible = false; for (const e of o.fits) e.visible = false; } flushEffects(g);
+    const { r } = g, fx = g.fxMesh.visible; g.fxMesh.visible = false; g.scene.overrideMaterial = g.deep; const side = ceil(n * sz * SHADOW); g.rt.scissor.set(0, 0, side, side); g.rt.scissorTest = true; r.setRenderTarget(g.rt); r.clear(); if (DETAIL.shadows) r.render(g.scene, g.cam);
+    for (let i = 0; i < cells.length; i++) g.pool[i].bubble.visible = cells[i].c.shield > 0.01; g.fxMesh.visible = fx; g.scene.overrideMaterial = null; r.setRenderTarget(null); r.setScissorTest(false); r.setViewport(0, 0, cv.width, cv.height); r.clear(); r.setViewport(0, cv.height - H, W, H); r.render(g.scene, g.cam);
+    if (!CharRig.available()) return false; g.ctx.clearRect(0, 0, W + 2, H + 2); g.ctx.drawImage(cv, 0, 0, W, H, 0, 0, W, H); g.frame++; for (const q of cells) q.c.frame = g.frame; g.size[0] = W; g.size[1] = H; return true;
+  }
+  const memory = () => { const g = gpu; return { mesh: hulls.bytes(), shadow: g ? SHADOW * SHADOW * 3 : 0, canvas: g ? g.canvas.width * g.canvas.height * 4 * 9 : 0, copy: g ? g.copy.width * g.copy.height * 4 : 0, atlas: g ? g.size : null }; };   // canvas: 4x colour and depth, plus the resolved picture
+  // What station_rig.js shares with the ships: view and light, shaders, mesh store, and the flat pictures of light and smoke.
+  const shared = { SHEAR, KEY, LU, LV, VERT, VERT_D, FRAG, VERT_S, FRAG_S, VERT_F, FRAG_F, store, flushEffects, to, spot, beam, FX, begin(k, S) { fxN = 0; eyeK = k; eyeS = S; }, count: () => fxN };
+  return { available, create: (id, o) => new Ship(id, o), prepare, prepareStep, ready, keep, trim, render, release, aura, sculpt, memory, fitting, shared, DETAIL, SHIPS, FAMILIES, FITTINGS };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ShipRig;
 </script>
@@ -6677,19 +6775,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ShipRig;
 //     s.capture(0x22cccc);                             // new owner: a wave of light, lamps change colour, power returns
 //     s.destroy();                                     // blows up and stays a wreck; or create with wreck: 1
 //     s.advance(dt);
-//     s.clip = [left, top, right, bottom];             // optional: the part of the screen in use, from the pivot
+//     s.see = [left, top, right, bottom];              // optional: the screen, from the pivot; a larger station is drawn in part
 //     StationRig.render([s, ...], zoom * dpr);         // once per frame, before or after ShipRig.render
 //     s.draw(ctx, x, y);                               // false = draw the old picture
-//     s.point('dock'), s.point('top');                 // px from the pivot: landing place, highest point (for the label)
+//     s.point('dock'), s.point('top'), s.muzzle(angle);   // px from the pivot: landing place, highest point (for the label), gun
+//     s.rest();                                        // out of sight: frees its picture
 //   }
-//   StationRig.release();                              // when flight ends
+//   StationRig.prepareStep(ids, ms, close);            // meshes a few ms at a time; render() builds what is missing at once
+//   StationRig.drop((id, close) => ...); StationRig.release();   // frees meshes; frees the shared canvas when flight ends
 //
 // Units as for the ships: x = 0, z = 0 is the pivot, 1 = half the width, y up to the viewer, z down the screen.
 // Angles are degrees on screen from +x, clockwise. A lamp is any part whose material is a 'glow' with a lamp code (LAMP).
 const StationRig = (() => {
   'use strict';
-  const { sin, cos, abs, min, max, sqrt, hypot, PI, exp, floor, ceil, round, pow } = Math, TAU = PI * 2, RAD = PI / 180;
-  const { clamp, lerp, ss, add, sub, mul, cross, norm } = CharRig.clay, HAUL = ShipRig.FAMILIES.hauler.mats;
+  const { sin, cos, atan2, abs, min, max, sqrt, hypot, PI, exp, floor, ceil, round, pow } = Math, TAU = PI * 2, RAD = PI / 180;
+  const { clamp, lerp, ss, add, sub, mul, cross, norm } = CharRig.clay, HAUL = ShipRig.FAMILIES.hauler.mats, SHARED = ShipRig.shared, { VERT, VERT_D, FRAG, VERT_S, FRAG_S, VERT_F, FRAG_F, FX, to, spot, beam } = SHARED;
   const rgb = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255], wrap = a => { a = (a + PI) % TAU; return (a < 0 ? a + TAU : a) - PI; };
 
   // ── lamps ───────────────────────────────────────────────────────────────
@@ -6793,22 +6893,22 @@ const StationRig = (() => {
     ...around(15, 0, (_, k) => { const x = (floor(k / 5) - 1) * 0.042, z = (k % 5 - 2) * 0.055, h = (k * 7 + i * 5) % 6, bar = (a, b, c, d) => ['plate', { m: 'eye', y: [0.03, 0.041], b: 0.0015, shape: box(x + a, x + b, z + c, z + d) }]; return [bar(-0.015, 0.015, -0.0035, 0.0035), ...(h > 0 ? [bar(-0.015, -0.008, -0.014, 0.014)] : []), ...(h % 2 ? [bar(0.008, 0.015, 0, 0.016)] : []), ...(h > 3 ? [bar(-0.003, 0.004, -0.016, 0)] : [])]; }),
   ];
   // Parts set on an ellipsoid at a latitude and longitude, their up pointing straight out.
-  const onto = (R, lat, lon, parts) => { const n = [cos(lat * RAD) / R[0], sin(lat * RAD) / R[1]], up = Math.atan2(n[1], n[0]) / RAD, c = sin(up * RAD), s = -cos(up * RAD); return move(parts.map(([t, o]) => { const p = o.at || [0, 0, 0]; return [t, { ...o, at: [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]], rot: [0, 0, up - 90 + (o.lean || 0)] }]; }), lon, R[0] * cos(lat * RAD) * hypot(cos(lon * RAD), sin(lon * RAD) * R[2] / R[0]), R[1] * sin(lat * RAD)); };
+  const onto = (R, lat, lon, parts) => { const n = [cos(lat * RAD) / R[0], sin(lat * RAD) / R[1]], up = atan2(n[1], n[0]) / RAD, c = sin(up * RAD), s = -cos(up * RAD); return move(parts.map(([t, o]) => { const p = o.at || [0, 0, 0]; return [t, { ...o, at: [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]], rot: [0, 0, up - 90 + (o.lean || 0)] }]; }), lon, R[0] * cos(lat * RAD) * hypot(cos(lon * RAD), sin(lon * RAD) * R[2] / R[0]), R[1] * sin(lat * RAD)); };
   const pit = R => [['lathe', { m: 'pale', axis: 'y', seg: 12, prof: [[-0.02, R], [0.004, R * 0.92], [0.007, R * 0.7, 'hole'], [-0.004, R * 0.55, 'hole'], [-0.006, 0]] }]], thorn = (h, lean) => [['lathe', { m: 'claw', axis: 'y', seg: 8, lean, prof: [[-0.02, h * 0.36], [h * 0.3, h * 0.22], [h, 0.002], [h, 0]] }]];
   const socket = (lon, lat, R) => onto([0.52, 0.5, 0.52], lat, lon, [['lathe', { m: 'pale', axis: 'y', seg: 22, prof: [[-0.1, R * 1.05, 'hull2'], [0, R * 1.08], [0.03, R], [0.045, R * 0.8], [0.035, R * 0.5, 'hole'], [0.015, R * 0.46, 'hole'], [0.01, 0]] }], orb('eye', R * 0.36, [0, 0.022, 0], { seg: 14, halo: R * 1.3 }), orb('hole', R * 0.13, [0, 0.022 + R * 0.29, 0], { sq: [1.5, 0.45] }), ['tube', { m: 'veil', closed: 1, r: 0.009, pts: oval(R * 1.12, R * 1.12, 12).map(([x, z]) => [x, -0.012, z]) }]]);
 
   const STATIONS = {
-    station_vex: { name: 'Vex station', family: 'vex', width: 560, mats: VEX, dock: [0, -0.08, 0], spill: 0xff5a52,
+    station_vex: { name: 'Vex station', mid: 0.06, tall: 1.2, family: 'vex', width: 560, mats: VEX, dock: [0, 0.16, 0], spill: 0xff5a52,
       parts: [
-        ['lathe', { m: 'black', axis: 'y', seg: 60, prof: [[-0.18, 0], [-0.18, 0.5, 'dark'], [-0.03, 0.525, 'silver'], [-0.01, 0.525], [0.12, 0.505], [0.16, 0.47], [0.165, 0.34, 'silver'], [0.15, 0.33, 'dark'], [-0.08, 0.32, 'dark'], [-0.1, 0.3], [-0.1, 0]] }],
+        ['lathe', { m: 'black', axis: 'y', seg: 60, prof: [[-0.18, 0], [-0.18, 0.5, 'dark'], [-0.03, 0.525, 'silver'], [-0.01, 0.525], [0.12, 0.505], [0.16, 0.47], [0.165, 0.34, 'silver'], [0.15, 0.33, 'dark'], [0.13, 0.32, 'dark'], [0.11, 0.3], [0.11, 0]] }],
         ...[37, 143, 217, 323].flatMap((a, i) => move(vexPod(i, i > 1), a, 0.03)),
         ...[180, 256, 284].flatMap(vexBoom),
         // bays between the pods: red arcs on the shoulder, windows below
         ...[0, 90, 180, 270].flatMap(a => [[-13, -2], [2, 13]].map(([p, q]) => ['plate', { m: 'line', y: [0.12, 0.151], b: 0.003, shape: arc(0.486, 0.499, a + p, a + q, 4) }])),
         ...[70, 80, 90, 100, 110].map((a, i) => pane('win' + i % 4, 0.524, a, -0.095, 0.05, 0.03)), ...[72, 108].map((a, i) => pane('win' + i, 0.512, a, 0.045, 0.05, 0.024, 12)),
         // the well: landing pad with the V
-        ...pad('dark', 'silver', 0.27, -0.075, 24, [['plate', { m: 'white', y: [-0.09, -0.066], b: 0.003, shape: [[-0.115, -0.1], [-0.062, -0.1], [0, 0.045], [0.062, -0.1], [0.115, -0.1], [0.024, 0.115], [-0.024, 0.115]] }]]),
-        ...around(8, 22.5, (a, i) => [pane('line', 0.322, a + 180, 0.04, 0.07, 0.014, 0, { rot: [0, -a, 90], at: at(0.322, a, 0.04) })]),
+        ...pad('dark', 'silver', 0.27, 0.16, 24, [['plate', { m: 'white', y: [0.145, 0.169], b: 0.003, shape: [[-0.115, -0.1], [-0.062, -0.1], [0, 0.045], [0.062, -0.1], [0.115, -0.1], [0.024, 0.115], [-0.024, 0.115]] }]]),
+        ...around(8, 22.5, (a, i) => [pane('line', 0.322, a + 180, 0.2, 0.05, 0.014, 0, { rot: [0, -a, 90], at: at(0.322, a, 0.2) })]),
         ...[37, 143, 217, 323].flatMap(a => move(siren(0.955, [0], 0.165, 0.022), a)),
         // front bay: gangway with the lead-in lamps; right bay: berth with a shuttle
         ...move([['plate', { m: 'black', y: [-0.03, 0.02], b: 0.01, shape: [[0.49, -0.1], [0.74, -0.075], [0.78, -0.04], [0.78, 0.04], [0.74, 0.075], [0.49, 0.1]], frame: [0.013, 'silver', 'dark'] }]], 90), ...lane('silver', 0.545, 0.74, 90, 0.014, 4, 0.085),
@@ -6823,7 +6923,7 @@ const StationRig = (() => {
         ['tube', { m: 'silver', r: 0.006, pts: [[0, 0, 0], [0.06, 0.078, 0]] }], orb('bea1', 0.014, [0.064, 0.084, 0], { halo: 0.05 }),
       ] }] },
 
-    station_krag: { name: 'Krag station', family: 'krag', width: 560, mats: KRAG, dock: [0.415, 0.26, 0.361], spill: 0xff8a24,
+    station_krag: { name: 'Krag station', mid: 0.14, tall: 1.35, family: 'krag', width: 560, mats: KRAG, dock: [0.415, 0.26, 0.361], spill: 0xff8a24,
       parts: [
         ['lathe', { m: 'rust', axis: 'y', seg: 44, prof: [[-0.3, 0], [-0.3, 0.36, 'iron'], [-0.27, 0.41, 'iron'], [-0.23, 0.41], [-0.23, 0.36], [-0.2, 0]] }],
         drum('teal', [[-0.25, 0.375], [0.13, 0.36]], { yaw: 20, lin: 1, rivet: 1, cols: [-0.25, -0.06, 0.13], rows: [0, 0.25, 0.5, 0.75, 1], key: KEYK, paint: 'rt tt rt pt', port: 'pt rt tt rt' }),
@@ -6845,7 +6945,7 @@ const StationRig = (() => {
       ],
       groups: [{ spin: 0.04, parts: kragRing }] },
 
-    station_nox: { name: 'Nox station', family: 'nox', width: 560, mats: NOX, dock: [0.424, 0.23, 0.343], spill: 0x46d8c0,
+    station_nox: { name: 'Nox station', mid: 0.1, tall: 1.2, family: 'nox', width: 560, mats: NOX, dock: [0.424, 0.23, 0.343], spill: 0x46d8c0,
       parts: [
         drum('shell', [[-0.24, 0.26], [-0.12, 0.36], [0.02, 0.405], [0.06, 0.408]], { cols: [-0.24, -0.08, 0.06], rows: [0, 0.2, 0.45, 0.7, 1], key: KEYN, paint: 'kt ks kt ki', port: 'ks kt ki kt' }),
         ['lathe', { m: 'shell', axis: 'y', seg: 48, prof: [[0.03, 0.4], [0.05, 0.428], [0.075, 0.428], [0.125, 0.385], [0.135, 0.36], [0.135, 0]] }],
@@ -6866,7 +6966,7 @@ const StationRig = (() => {
         ['tube', { m: 'owner', closed: 1, r: 0.0115, pts: at12(0.612, 0.035) }],
       ] }, { spin: -0.035, sway: 0.72, parts: around(6, 30, (a, i) => [...feeler(a - 9, 0.74, 0.985, 0.09), ...feeler(a + 9, 0.74, 0.95 + 0.03 * (i % 2), -0.1), ...feeler(a, 0.76, 0.99, i % 2 ? 0.05 : -0.05, -0.09, 0.03)]) }] },
 
-    outpost_vex: { name: 'Vex outpost', family: 'vex', width: 170, mats: { ...VEX, solar: [0x2a3a5c, 'glass', 0.9, 0] }, dock: [0.66, 0.04, 0.0], spill: 0xff5a52,
+    outpost_vex: { name: 'Vex outpost', mid: 0, tall: 1.1, family: 'vex', width: 170, mats: { ...VEX, solar: [0x2a3a5c, 'glass', 0.9, 0] }, dock: [0.66, 0.04, 0.0], spill: 0xff5a52,
       parts: [
         ...move([
           ['hull', { m: 'black', round: 2.5, secs: [[-0.56, 0.14, 0.13, 0.12], [-0.48, 0.25, 0.24, 0.18], [-0.25, 0.32, 0.31, 0.22], [0.25, 0.32, 0.31, 0.22], [0.5, 0.25, 0.23, 0.18], [0.6, 0.14, 0.13, 0.12]], cols: [-0.56, -0.27, 0, 0.27, 0.6], rows: [0, 0.4, 0.7, 1], key: { k: 'black', d: 'dark' }, paint: 'kkkk kkkk dddd',
@@ -6890,7 +6990,7 @@ const StationRig = (() => {
         ['plate', { m: 'black', y: [0, 0.15], b: 0.016, slope: 0.02, shape: [[-0.17, -0.09], [-0.12, -0.115], [0.08, -0.115], [0.13, -0.08], [0.13, 0.08], [0.08, 0.115], [-0.12, 0.115], [-0.17, 0.09]] }], ['plate', { m: 'silver', y: [0.1, 0.158], b: 0.006, slope: 0.004, shape: box(-0.055, -0.01, -0.092, 0.092) }], ['plate', { m: 'line', y: [0.14, 0.158], b: 0.003, shape: box(-0.13, -0.085, -0.05, 0.05) }],
         ['lathe', { m: 'silver', at: [0.12, 0.08, 0], prof: [[0, 0.065, 'line'], [0.02, 0.05, 'line'], [0.025, 0.035], [0.05, 0.03], [0.05, 0]] }], ['gun', { kind: 'turret', at: [0.13, 0.08, 0], len: 0.2 }] ] }] },
 
-    outpost_krag: { name: 'Krag outpost', family: 'krag', width: 170, mats: KRAG, dock: [0.2, 0.06, 0.68], spill: 0xff8a24,
+    outpost_krag: { name: 'Krag outpost', mid: 0, tall: 1.2, family: 'krag', width: 170, mats: KRAG, dock: [0.2, 0.06, 0.68], spill: 0xff8a24,
       parts: [
         ['plate', { m: 'plum', y: [-0.2, -0.02], b: 0.02, slope: 0.02, shape: arc(0, 0.62, 0, 340, 18).slice(0, 19), rivets: [0.11, 0.013, 'trim'] }], ['tube', { m: 'owner', closed: 1, r: 0.019, pts: at12(0.6, -0.03) }],
         drum('teal', [[-0.05, 0.36], [0.2, 0.355]], { yaw: 15, lin: 1, rivet: 1, cols: [-0.05, 0.2], rows: [0, 0.25, 0.5, 0.75, 1], key: KEYK, paint: 'o t o p', port: 't o p t' }),
@@ -6911,7 +7011,7 @@ const StationRig = (() => {
         ['plate', { m: 'orange', y: [0, 0.17], b: 0.026, slope: 0.024, shape: soft(-0.17, 0.12, -0.13, 0.13, 0.045, 2), rivets: [0.08, 0.011, 'trim'] }], ['plate', { m: 'teal', y: [0.12, 0.178], b: 0.01, shape: box(-0.1, -0.02, -0.07, 0.07) }], ['lathe', { m: 'iron', axis: 'y', at: [0.03, 0.165, 0], prof: [[0, 0.055], [0.025, 0.05], [0.025, 0.03, 'core'], [0.035, 0]] }],
         ['lathe', { m: 'iron', at: [0.11, 0.08, 0], prof: [[0, 0.085], [0.04, 0.08], [0.06, 0.05], [0.06, 0]] }], ['gun', { kind: 'twin', at: [0.12, 0.08, 0], r: 0.055, len: 0.09, bar: 0.13, gap: 0.034 }] ] }] },
 
-    outpost_nox: { name: 'Nox outpost', family: 'nox', width: 170, mats: NOX, dock: [0.26, 0.02, 0.66], spill: 0x46d8c0,
+    outpost_nox: { name: 'Nox outpost', mid: 0.04, tall: 1.15, family: 'nox', width: 170, mats: NOX, dock: [0.26, 0.02, 0.66], spill: 0x46d8c0,
       parts: [
         drum('shell', [[-0.2, 0.22], [-0.1, 0.36], [0.02, 0.43], [0.08, 0.42]], { cols: [-0.2, 0.08], rows: [0, 0.3, 0.6, 1] }), ['tube', { m: 'owner', closed: 1, r: 0.018, pts: at12(0.437, 0.05) }],
         ['lathe', { m: 'shell', axis: 'y', seg: 36, prof: [[0.06, 0.42], [0.1, 0.43], [0.17, 0.375], [0.18, 0.34], [0.18, 0]] }], ...around(14, 0, (a, i) => i % 5 === 4 ? [] : [pane('win' + i % 4, 0.408, a, 0.137, 0.08, 0.03, 45, { shape: soft(-0.016, 0.016, -0.05, 0.05, 0.014, 2) })]),
@@ -6931,7 +7031,7 @@ const StationRig = (() => {
         ['lathe', { m: 'shell', at: [0.14, 0.05, 0], prof: [[0, 0.075], [0.06, 0.06], [0.07, 0.045], [0.07, 0]] }], ['gun', { kind: 'lance', at: [0.18, 0.05, 0] }] ] },
       { sway: 0.38, parts: [75, 120, 178, 232, 262, 290, 345].flatMap((a, i) => feeler(a, 0.3, 0.86 + 0.08 * (i % 2), i % 2 ? 0.16 : -0.14, -0.12, 0.065)) }] },
 
-    alien_station_a: { name: 'Alien hive', family: 'nox', width: 144, mats: STONE, dock: [0, 0.3, 0], spill: 0x7a40ff,
+    alien_station_a: { name: 'Alien hive', mid: 0.1, family: 'nox', width: 144, mats: STONE, dock: [0, 0.3, 0], spill: 0x7a40ff,
       parts: [
         ...[[-58, 0.38, 0.27, 0.25], [8, 0.4, 0.23, 0.23], [80, 0.39, 0.26, 0.26], [150, 0.42, 0.24, 0.24], [222, 0.38, 0.28, 0.25]].flatMap(([a, rx, ry, rz], i) => { const R = [rx, ry, rz], over = R.map(v => v * 1.075); return move([lobe(i % 2 ? 'hull2' : 'hull', ...R), shell(i % 2 ? 'hull' : 'hull2', ...R),
           seam(i % 2 ? 'veil' : 'vein', [0, 0, 0], over, [[38, 180], [64, 165], [82, 100]], 0.0135), seam(i % 2 ? 'veil' : 'vein', [0, 0, 0], R, [[72, 20], [54, 10], [40, 16], [24, 6], [6, 4]], 0.0135), seam('vein', [0, 0, 0], R, [[54, 10], [44, 42], [26, 50], [4, 58]], 0.011), seam('veil', [0, 0, 0], over, [[64, 165], [44, 235], [14, 248]], 0.01),
@@ -6944,7 +7044,7 @@ const StationRig = (() => {
       ],
       groups: [{ sway: 0.5, parts: [...claw(-24, 0.45, 0.98, 0.14), ...claw(44, 0.45, 0.96, -0.14), ...claw(116, 0.45, 0.94, 0.13), ...claw(186, 0.45, 0.99, -0.12), ...claw(262, 0.45, 0.9, 0.13)] }] },
 
-    alien_station_b: { name: 'Alien watcher', family: 'nox', width: 144, mats: STONE, dock: [0, 0.5, 0], spill: 0x7a40ff,
+    alien_station_b: { name: 'Alien watcher', mid: 0, family: 'nox', width: 144, mats: STONE, dock: [0, 0.5, 0], spill: 0x7a40ff,
       parts: [
         drum('hull', [-0.95, -0.75, -0.45, -0.1, 0.25, 0.55, 0.8, 0.96].map(t => [t * 0.5, 0.52 * sqrt(1 - t * t)]), { yaw: 10, cols: [-0.475, -0.05, 0.25, 0.48], rows: [0, 0.22, 0.5, 0.74, 1], key: { a: 'hull', b: 'hull2', c: 'pale' }, paint: 'bac abb bab aca', port: 'aba bac abb bab' }),
         ...[[10, 80], [95, -60], [170, 40], [250, 90], [320, -40]].flatMap(([a, w], i) => [seam(i % 2 ? 'veil' : 'vein', [0, 0, 0], [0.522, 0.502, 0.522], [[66, a], [52, a + w * 0.12], [38, a - w * 0.05], [22, a + w * 0.14], [4, a]], 0.017), seam('veil', [0, 0, 0], [0.522, 0.502, 0.522], [[38, a - w * 0.05], [34, a + w * 0.3], [24, a + w * 0.45]], 0.012)]),
@@ -6958,119 +7058,43 @@ const StationRig = (() => {
 
   for (const id in STATIONS) { const d = STATIONS[id]; d.id = id; d.groups.forEach((g, i) => { g.key = id + '.' + i; }); }
 
+  // ── view ────────────────────────────────────────────────────────────────
+  // Stations are seen from this many degrees above their deck: the angle of the old pictures, whose rings and pods lie
+  // between 27 and 33. (Ships are seen from straight above.) NEAR: how much larger the near edge looks than the far one.
+  const VIEW = 32, NEAR = 0.1;
+
   // ── meshes ──────────────────────────────────────────────────────────────
-  // ShipRig builds what its table lists. Station meshes go in as entries a loop over the ships does not see.
-  // TODO(SH-28): ShipRig.prepare / prepareStep / sculpt taking a definition instead of an id would replace this.
-  const meshes = id => { const d = STATIONS[id]; return [[id, d.parts], ...d.groups.map(g => [g.key, g.parts])]; };
-  for (const id in STATIONS) for (const [key, parts] of meshes(id)) Object.defineProperty(ShipRig.SHIPS, key, { configurable: true, value: { id: key, name: STATIONS[id].name, family: STATIONS[id].family, mats: STATIONS[id].mats, parts } });
   // Lamps of a mesh, read off its parts: where, what it does, colour, halo.
   function lampsOf(def, parts) {
     const out = [], mats = { ...ShipRig.FAMILIES[def.family].mats, ...def.mats };
-    for (const [, o] of parts) { const m = mats[o.lamp || o.m]; if (m && m[1] === 'glow' && o.at) out.push({ p: o.at, code: round(m[2] * 10), phase: m[3], colour: rgb(m[0]), halo: o.halo || 0 }); } return out;
+    for (const [, o] of parts) { const m = mats[o.lamp || o.m]; if (m && m[1] === 'glow' && o.at) out.push({ p: [o.at[0], o.at[1] * (def.tall || 1), o.at[2]], code: round(m[2] * 10), phase: m[3], colour: rgb(m[0]), halo: o.halo || 0 }); } return out;
   }
-  // Once per mesh: light that windows (x) and landing lamps (y) throw on the hull, and how far a feeler bends (z).
-  function finish(def, key, parts, group, q) {
-    const P = q.geo.attributes.position.array, N = q.geo.attributes.normal.array, L = q.geo.attributes.aLit.array, lit = lampsOf(def, parts), R = def.width > 300 ? 0.055 : 0.1, F = R * 3.2, cell = (x, z) => floor(x / F + 50) * 100 + floor(z / F + 50), near = {};
+  // Once per mesh: light that windows (x) and landing lamps (y) throw on the hull, how far a feeler bends (z), and the reach of the mesh.
+  function* finish(key, d) {
+    const { def, parts, group } = MESHES[key], P = d.pos, N = d.nrm, L = d.lit, lit = lampsOf(def, parts), R = def.width > 300 ? 0.055 : 0.1, F = R * 3.2, cell = (x, z) => floor(x / F + 50) * 100 + floor(z / F + 50), near = {};
     for (const l of lit) if (l.code !== LAMP.alarm && l.code !== LAMP.owner) for (const i of [-F, 0, F]) for (const j of [-F, 0, F]) { const k = cell(l.p[0] + i, l.p[2] + j); (near[k] = near[k] || []).push(l); }
+    let reach = 0; if (def.tall) { const h = def.tall; for (let i = 1; i < P.length; i += 3) { P[i] *= h; const a = N[i - 1], b = N[i] / h, c = N[i + 1], l = 127 / (hypot(a, b, c) || 1); N[i - 1] = a * l; N[i] = b * l; N[i + 1] = c * l; } for (const v of [d.lo, d.hi, ...d.muz, ...d.hurt]) v[1] *= h; yield; }
     for (let i = 0, n = P.length / 3; i < n; i++) {
-      const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; let a = 0, b = 0;
-      for (const l of near[cell(x, z)] || []) { const dx = l.p[0] - x, dz = l.p[2] - z, dy = l.p[1] + 0.03 - y, d = hypot(dx, dy, dz) || 1, c = (dx * N[i * 3] + dy * N[i * 3 + 1] + dz * N[i * 3 + 2]) / (127 * d), v = max(0, c * 0.7 + 0.3) * max(0, 1 - d / F) / (1 + d * d / (R * R)); if (l.code === LAMP.dock) b += v; else a += v; }
+      if (i % 6000 === 5999) yield; const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], here = near[cell(x, z)]; let a = 0, b = 0; reach = max(reach, hypot(x, z)); 
+      if (here) for (const l of here) { const dx = l.p[0] - x, dz = l.p[2] - z, dy = l.p[1] + 0.03 - y, d = hypot(dx, dy, dz) || 1, c = (dx * N[i * 3] + dy * N[i * 3 + 1] + dz * N[i * 3 + 2]) / (127 * d), v = max(0, c * 0.7 + 0.3) * max(0, 1 - d / F) / (1 + d * d / (R * R)); if (l.code === LAMP.dock) b += v; else a += v; }
       L[i * 4] = min(255, a * 200); L[i * 4 + 1] = min(255, b * 230); L[i * 4 + 2] = group && group.sway ? 255 * pow(clamp((hypot(x, z) - group.sway) / max(0.05, 1 - group.sway), 0, 1), 1.4) : 0;
     }
-    q.geo.attributes.aLit.needsUpdate = true; q.lamps = lit; q.reach = 0; for (let i = 0; i < P.length; i += 3) q.reach = max(q.reach, hypot(P[i], P[i + 2]));
+    d.lamps = lit; d.reach = reach;
   }
-  function mesh(id, i, close) { const d = STATIONS[id], g = i ? d.groups[i - 1] : null, key = i ? g.key : id, q = ShipRig.prepare(key, close); if (!q.lamps) finish(d, key, g ? g.parts : d.parts, g, q); return q; }
-  const prepare = (id, close = false) => meshes(id).map((_, i) => mesh(id, i, close)), ready = (id, close = false) => meshes(id).every(([k]) => ShipRig.ready(k, close));
-  // A few ms of building at a time, until it returns 0.
+  const MESHES = {}, keys = {};                                      // a station is several meshes: its body first, then its groups
+  for (const id in STATIONS) { const def = STATIONS[id], add = (key, parts, group) => { MESHES[key] = { def, parts, group, id: key, name: def.name, family: def.family, mats: def.mats }; return key; }; keys[id] = [add(id, def.parts, null), ...def.groups.map(g => add(g.key, g.parts, g))]; }
+  const store = SHARED.store(key => MESHES[key], finish);
+  const ready = (id, close = false) => keys[id].every(k => store.ready(k, close)), prepare = (id, close = false) => keys[id].map(k => store.prepare(k, close));
+  // A few ms of building at a time; 0: all there.
   function prepareStep(ids, ms = 4, close = false) {
-    const end = performance.now() + ms; let left = 0;
-    for (const id of ids) meshes(id).forEach(([k], i) => { if (performance.now() > end) { if (!ready(id, close) || !ShipRig.prepare(k, close).lamps) left++; } else if (ShipRig.prepareStep([k], end - performance.now(), close)) left++; else mesh(id, i, close); });
+    const g = ids.length && typeof document !== 'undefined' ? open() : null, end = performance.now() + ms; let left = 0; for (const id of ids) if (!ready(id, close) && (performance.now() > end || store.prepareStep(keys[id], end - performance.now(), close))) left++;
+    if (!left && g && g.linked && g.tried[+close] < 3) { const n = g.tried[+close]++, s = new Station(ids[0], { width: 30, close, shield: n === 1 ? 1 : 0, power: n === 2 ? 1 : 0, damage: n === 2 ? 0.5 : 0 }); paint(g, s, 1); s.rest(); return 1; }   // the driver finishes a shader when it first draws: hull, shield and lights one by one, here and not on arrival
     return left;
   }
+  // Free the meshes of all stations that which(id, close) names.
+  const drop = which => store.drop((key, close) => which(MESHES[key].def.id, close));
 
   // ── drawing ─────────────────────────────────────────────────────────────
-  // TODO(SH-28): this block is ship_rig.js word for word (tools/station_demo/check_station.js compares them). Replace it
-  // with the export ShipRig.glsl = { SHEAR, KEY, LU, LV, VERT, VERT_D, FRAG, VERT_S, FRAG_S, VERT_F, FRAG_F }.
-  const SHEAR = 0.32, KEY = norm([-0.5, 0.66, 0.62]), v3 = a => `vec3(${a.map(v => v.toFixed(5)).join(',')})`, LU = norm(cross([0, 1, 0], KEY)), LV = cross(KEY, LU);
-  const HEAD = `uniform mat3 uR; uniform vec3 uC; uniform vec4 uCell; uniform vec2 uAtlas; uniform float uShear; uniform float uRecoil; uniform vec4 uBall; uniform vec4 uSh; uniform vec4 uAt;
-    vec4 place(vec3 v) { float s = uCell.z / (1.0 - v.z * uCell.w); return vec4((vec2(v.x, v.y + uShear * v.z) * s + uCell.xy) / uAtlas * 2.0 - 1.0, -v.z * 0.3, 1.0); }`;
-  const VERT = `${HEAD} attribute vec4 aCol; attribute vec4 aMat; attribute vec4 aCell; attribute vec4 aLit; varying vec3 vN; varying vec3 vL; varying vec4 vC; varying vec4 vM; varying vec4 vP; varying vec4 vG; varying vec3 vS;
-    void main() { vec3 p = position * uAt.w + uAt.xyz; vL = p; p.x -= aLit.z * uRecoil; vN = uR * normal; vC = aCol; vM = aMat; vP = aCell; vG = aLit; gl_Position = place(uR * (p - uC));
-      vec3 q = uR * (p - uBall.xyz) / uBall.w + vN * 0.012; vS = vec3((uSh.xy + vec2(dot(q, ${v3(LU)}), dot(q, ${v3(LV)})) * uSh.z) * 0.5 + 0.5, 0.5 - 0.5 * dot(q, ${v3(KEY)}) - 0.004); }`;
-  const VERT_D = `${HEAD} attribute vec4 aLit; void main() { vec3 p = position * uAt.w + uAt.xyz; p.x -= aLit.z * uRecoil; vec3 q = uR * (p - uBall.xyz) / uBall.w; gl_Position = vec4(uSh.xy + vec2(dot(q, ${v3(LU)}), dot(q, ${v3(LV)})) * uSh.z, -dot(q, ${v3(KEY)}), 1.0); }`;
-  const NOISE = `float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-    float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-      return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
-  const FRAG = `precision highp sampler2DShadow;
-    uniform sampler2DShadow uDepth; uniform vec3 uV; uniform float uPx; uniform float uT; uniform vec3 uJet; uniform float uPower; uniform vec4 uFlash; uniform float uShield; uniform float uDamage; uniform vec3 uHurt[5]; uniform vec4 uSh; uniform vec4 uBall;
-    varying vec3 vN; varying vec3 vL; varying vec4 vC; varying vec4 vM; varying vec4 vP; varying vec4 vG; varying vec3 vS;
-    ${NOISE}
-    const vec3 L = ${v3(KEY)};
-    float shade() { float r = (0.014 + 0.6 * uPx) / uBall.w * uSh.z * 0.5, a = 0.0; for (int i = 0; i < TAPS; i++) { float t = float(i) * 2.4 + 0.7; a += texture(uDepth, vec3(vS.xy + vec2(cos(t), sin(t)) * r * sqrt((float(i) + 0.5) / float(TAPS)), vS.z)); } return a / float(TAPS); }
-    vec3 room(vec3 r) {                                              // what shiny metal sees: dark below, a big warm lamp, a violet nebula
-      vec3 c = mix(vec3(0.05, 0.05, 0.09), vec3(0.33, 0.35, 0.42), smoothstep(-0.5, 0.95, dot(r, vec3(-0.2, 0.62, 0.62)))); c += vec3(1.7, 1.5, 1.2) * smoothstep(0.80, 0.97, dot(r, L));
-      return c + vec3(0.20, 0.18, 0.40) * smoothstep(0.45, 0.95, dot(r, ${v3(norm([0.8, -0.5, 0.25]))})); }
-    void main() {
-      float kind = floor(vM.y * 15.0 + 0.5), gl = vM.x, wear = vM.z, b = 0.0, line = 0.0, lip = 0.0; vec3 n0 = normalize(vN), n = n0, col = vC.rgb;
-      float mid = vn(vL * 17.0), fine = FINE, big = BIG;                // the far version leaves out what is smaller than a pixel
-      if (vP.z > 0.0) {                                              // panel: groove, rolled edge, bolts. Line width follows the size on screen
-        vec2 e = min(vP.xy, vP.zw - vP.xy); float d = min(e.x, e.y), g = max(0.0042, uPx * 0.42), soft = max(uPx * 0.8, 0.002);
-        if (kind == 5.0) { line = (1.0 - smoothstep(g, g + soft, d)) * 0.6; vec2 q = vP.xy; float along = e.x < e.y ? q.y : q.x; float st = smoothstep(0.35, 0.22, abs(fract(along / 0.022) - 0.5)) * smoothstep(0.017, 0.014, d); if (uPx < 0.006) line = max(line, st * 0.85); }
-        else { line = 1.0 - smoothstep(g * 0.6, g * 0.6 + soft, d); lip = smoothstep(g * 0.6, g + soft, d) * (1.0 - smoothstep(g * 2.2 + soft, g * 4.0 + soft, d)); b += smoothstep(0.0, 0.016, d) * 0.55 * smoothstep(0.02, 0.006, uPx); }
-        if (vG.w > 0.5 && uPx < 0.011) { vec2 cnt = max(vec2(1.0), floor(vP.zw / 0.052)), sp = vP.zw / cnt, near = (floor(vP.xy / sp) + 0.5) * sp, at = vec2(e.x < e.y ? (vP.x < vP.z * 0.5 ? 0.0155 : vP.z - 0.0155) : near.x, e.x < e.y ? near.y : (vP.y < vP.w * 0.5 ? 0.0155 : vP.w - 0.0155)); float r = length(vP.xy - at) / 0.0058; b += sqrt(max(0.0, 1.0 - r * r)) * 0.55; line = max(line, smoothstep(0.7, 1.0, r) * (1.0 - smoothstep(1.0, 1.0 + 0.5 + uPx * 80.0, r)) * 0.5); col = mix(col, col * 1.15 + 0.03, 1.0 - smoothstep(0.8, 1.0, r)); }
-      }
-      if (kind == 0.0) { col *= 0.93 + 0.09 * big + 0.06 * mid; b += fine * 0.05 + mid * 0.10; float chip = smoothstep(0.66, 0.74, mid * 0.62 + fine * 0.22 + lip * 0.24) * wear; col = mix(col, vec3(0.62, 0.58, 0.55), chip * 0.30); col = mix(col, col * vec3(0.62, 0.55, 0.52), smoothstep(0.52, 0.86, vn(vL * vec3(7.0, 11.0, 13.0) + 4.0)) * wear * 0.42); }
-      else if (kind == 1.0) { col *= 0.88 + 0.2 * mid; b += fine * 0.05; }
-      else if (kind == 5.0) { b += vn(vL * vec3(150.0, 60.0, 150.0)) * 0.10; col *= 0.9 + 0.16 * mid; }
-      else if (kind == 6.0) { float dent = vn(vL * 11.0 + 2.0) * 0.7 + mid * 0.45; float near = smoothstep(0.011, 0.003, uPx); b += dent * 1.9 * near; col *= mix(0.80, 0.46 + 0.86 * dent * dent + 0.16 * fine, 0.35 + 0.65 * near); float r = smoothstep(0.55, 0.72, vn(vL * 9.0 + 7.0) * 0.75 + fine * 0.3) * wear; col = mix(col, vec3(0.70, 0.34, 0.16), r * 0.42); col = mix(col, col * 0.45, smoothstep(0.62, 0.8, vn(vL * 6.0 + 13.0) * 0.8 + fine * 0.2) * wear * 0.6); }
-      else if (kind == 9.0) { float opal = step(0.97, gl), two = smoothstep(0.42, 0.72, vn(vL * vec3(4.5, 5.0, 6.0) * (1.0 + 1.6 * opal) + 9.0) * 0.8 + mid * 0.2); col = mix(col, vec3(0.50, 0.33, 0.72) + opal * vec3(0.04, 0.05, 0.22), two * wear) * (0.92 + 0.12 * mid); col += opal * vec3(0.30, 0.34, 0.30) * smoothstep(0.55, 0.8, vn(vL * vec3(9.0, 5.0, 13.0) + 3.0)); b += fine * 0.03; }
-      else if (kind == 7.0) b += mid * 0.05;
-      float burn = 0.0, ember = 0.0;
-      if (uDamage > 0.0) for (int i = 0; i < 5; i++) { float on = smoothstep(float(i) * 0.19, float(i) * 0.19 + 0.16, uDamage); if (on <= 0.0) continue; float r = length((vL - uHurt[i]) * vec3(1.0, 0.7, 1.0)) / (0.085 + 0.075 * on) + (vn(vL * 26.0 + float(i) * 9.0) - 0.5) * 0.75; burn = max(burn, (1.0 - smoothstep(0.55, 1.15, r)) * on); ember = max(ember, smoothstep(0.22, 0.31, r) * (1.0 - smoothstep(0.31, 0.42, r)) * on * (0.35 + 0.65 * vn(vL * 40.0 + uT * 0.6))); b -= (1.0 - smoothstep(0.2, 0.36, r)) * on * 0.8; line = max(line, (1.0 - smoothstep(0.22, 0.34, r)) * on); }
-      if (BUMP && kind != 3.0 && kind != 4.0) {                      // bump: height b in hundredths of a unit
-        vec3 dx = dFdx(vL), dy = dFdy(vL), m = normalize(cross(dx, dy)); vec3 r1 = cross(dy, m), r2 = cross(m, dx); float det = dot(dx, r1); vec3 g = (dFdx(b) * r1 + dFdy(b) * r2) * 0.01 / (abs(det) < 1e-9 ? 1e-9 : det); g *= min(1.0, 0.8 / max(length(g), 1e-4)); n = normalize(n0 - ROT * g); }
-      vec3 alb = pow(clamp(col, 0.0, 1.0), vec3(2.2)); alb *= 1.0 - 0.72 * line; alb = mix(alb, alb * 1.3 + 0.03, lip * 0.5); alb = mix(alb, vec3(0.016, 0.013, 0.014), burn * 0.93);
-      float ao = vC.a * (1.0 - 0.35 * line), nl = dot(n, L), sh = shade(), k = smoothstep(-0.20, 0.95, nl) * mix(0.06, 1.0, sh), nv = max(dot(n, uV), 0.0), fr = pow(1.0 - nv, 3.0), up = 0.5 + 0.5 * dot(n, vec3(0.0, 0.55, 0.835)), sp = mix(0.2, 1.0, sh) * ao;
-      vec3 amb = mix(vec3(0.08, 0.06, 0.10), vec3(0.21, 0.22, 0.28), up) * mix(vec3(ao), vec3(sqrt(ao), ao, ao * 0.96), 0.45);
-      vec3 rim = vec3(0.30, 0.34, 0.62) * smoothstep(0.1, 0.9, dot(n, ${v3(norm([0.72, -0.62, 0.2]))})) * (0.35 + 0.65 * ao);
-      vec3 c, R = reflect(-uV, n); float nh = max(dot(n, normalize(L + uV)), 0.0);
-      if (kind == 1.0 || kind == 6.0) { float m = (kind == 1.0 ? 1.0 : 0.42) * (1.0 - burn); vec3 cm = alb * (room(R) * mix(0.7, 1.3, gl) * mix(0.45, 1.0, sh) * ao + amb * 0.6 + k * vec3(0.70, 0.62, 0.50)); vec3 cp = alb * (k * vec3(1.32, 1.18, 0.97) + amb); c = mix(cp, cm, m) + pow(nh, mix(14.0, 90.0, gl)) * mix(0.08, 0.5, gl) * sp * vec3(1.0, 0.95, 0.86); }
-      else if (kind == 2.0) { float core = pow(nv, 1.5), glow = smoothstep(0.30, 0.95, core * (0.55 + 0.75 * vn(vL * 15.0 + vec3(0.0, uT * 0.25, 2.0)))); c = mix(alb * vec3(0.30, 0.17, 0.16), alb * 1.25 + pow(alb, vec3(0.5)) * 0.16, glow); c = mix(c * (1.0 - 0.5 * uDamage), room(R) * 0.8, 0.14 + 0.6 * fr); c += pow(nh, 220.0) * 1.6 * sh + smoothstep(0.86, 0.9, dot(R, normalize(vec3(-0.75, 0.5, 0.45)))) * 0.16; }
-      else if (kind == 7.0) { c = alb * (k * vec3(1.3, 1.25, 1.25) + amb * 0.9) + alb * pow(alb, vec3(0.35)) * (0.5 + 0.4 * vn(vL * 9.0 + uT * 0.12)) + room(R) * (0.10 + 0.4 * fr) * ao + pow(nh, 60.0) * 0.6 * sp; }
-      else if (kind == 8.0) c = alb * 0.25 * ao;
-      else c = alb * (k * vec3(1.32, 1.18, 0.97) * mix(ao, 1.0, 0.25) + amb) + (pow(nh, mix(10.0, 95.0, gl)) * mix(0.035, 0.75, gl * gl) + pow(nh, 5.0) * 0.045) * sp * vec3(1.0, 0.96, 0.9) * (1.0 - burn);
-      c += fr * (0.05 + 0.2 * smoothstep(-0.1, 0.8, n.y)) * mix(vec3(0.85, 0.92, 1.0), alb * 2.2, 0.5) * ao + rim * (alb * 1.1 + 0.05);
-      c += alb * uJet * vG.x * uPower * 2.6 + (alb + 0.02) * uFlash.rgb * vG.y * uFlash.a * 3.4;
-      if (kind == 3.0) { float alive = uDamage > 0.3 ? step(uDamage * 0.75 - 0.15, vn(vec3(floor(uT * 9.0), floor(vL.xz * 7.0)))) : 1.0; c = mix(alb * 0.25, pow(vC.rgb, vec3(2.2)) * (0.75 + 0.4 * nv) + 0.02, 0.15 + 0.85 * alive); }
-      if (kind == 4.0) c = mix(uJet * (0.35 + 0.9 * uPower), vec3(1.0), 0.45 * gl * min(1.0, uPower)) * mix(0.35, 1.4, gl) + 0.02;
-      c += vec3(1.0, 0.34, 0.06) * ember * (0.8 + 0.7 * sin(uT * 7.0 + vL.x * 30.0)) * 0.9;
-      if (uShield > 0.0) { float z = abs(vn(vL * 7.0 + vec3(0.0, uT * 3.0, uT * 1.7)) - 0.5); c = mix(c, c * 0.55 + vec3(0.10, 0.38, 0.80) * (0.35 + 0.65 * k) , uShield * 0.42) + vec3(0.35, 0.8, 1.0) * uShield * (fr * 1.1 + smoothstep(0.035, 0.0, z) * 0.7); }
-      c = c / (1.0 + max(c - 0.72, 0.0) * 0.55); gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(0.4545)), 1.0);
-    }`.replace('n0 - ROT * g', 'n0 - uR * g').replace('uniform vec3 uV;', 'uniform vec3 uV; uniform mat3 uR;');
-  // Shield bubble: bright at the rim, cells that light up where the hit landed, a ring running out from it.
-  const FRAG_S = `uniform float uShield; uniform float uT; uniform vec3 uV; uniform vec4 uHit; varying vec3 vN; varying vec3 vL; ${NOISE}
-    float hexes(vec2 p) { p *= 13.0; vec2 s = vec2(1.0, 1.732), a = mod(p, s) - s * 0.5, b = mod(p + s * 0.5, s) - s * 0.5, g = abs(dot(a, a) < dot(b, b) ? a : b); return smoothstep(0.40, 0.49, max(g.x, dot(g, normalize(s)))); }
-    void main() { float nv = abs(dot(normalize(vN), uV)), fr = pow(1.0 - nv, 2.2), d = distance(vL.xz, uHit.xy), age = 1.0 - uShield, near = exp(-d * d * 7.0), ring = smoothstep(0.12, 0.0, abs(d - age * 1.7)) * (1.0 - age);
-      float a = uShield * (fr * 0.95 + 0.03 + hexes(vL.xz) * (0.07 + 0.7 * near + 0.45 * ring) + near * 0.30 + ring * 0.25) * (0.85 + 0.3 * vn(vL * 6.0 + uT * 2.0)); a = clamp(a, 0.0, 0.95); vec3 c = mix(vec3(0.16, 0.55, 1.0), vec3(0.85, 0.98, 1.0), clamp(fr * fr * 0.8 + near * 0.6 + ring * 0.4, 0.0, 1.0)); gl_FragColor = vec4(c * a, a * max(max(c.r, c.g), c.b)); }`;
-  const VERT_S = `${HEAD} varying vec3 vN; varying vec3 vL; void main() { vN = uR * normal; vL = position; gl_Position = place(uR * (position - uC)); }`;
-  // Flames, flashes and smoke: flat pictures that always face the viewer, all ships in one mesh.
-  // aQ = u, v, type, seed + time; aA colour and strength; aB second colour and a free number.
-  const VERT_F = 'attribute vec4 aQ; attribute vec4 aA; attribute vec4 aB; uniform vec2 uAtlas; varying vec4 vQ; varying vec4 vA; varying vec4 vB; void main() { vQ = aQ; vA = aA; vB = aB; gl_Position = vec4(position.xy / uAtlas * 2.0 - 1.0, -position.z * 0.3, 1.0); }';
-  const FRAG_F = `varying vec4 vQ; varying vec4 vA; varying vec4 vB; ${NOISE}
-    void main() { float x = vQ.x, y = vQ.y, ty = vQ.z, t = vQ.w, a = 0.0; vec3 c = vA.rgb;
-      if (ty < 0.5) {                                                // flame: x 0 nozzle to 1 tip, y -1..1
-        float push = vB.w, n = vn(vec3(x * 3.2 - t * 9.0, y * 1.6 + t, t * 0.7)) - 0.5, m = vn(vec3(x * 7.0 - t * 15.0, y * 3.0, t)) - 0.5; y += (n * 0.62 + m * 0.28) * x * 0.8;
-        float w = 0.66 * pow(max(0.0, 1.0 - x), 0.55) * (0.78 + 0.5 * sin(min(1.0, x * 1.9) * 3.14159)), d = abs(y) / max(w, 0.001), body = (1.0 - smoothstep(0.62, 1.0, d)) * (1.0 - smoothstep(0.80, 1.0, x + n * 0.25)), mid = 1.0 - smoothstep(0.35, 0.72, d + x * 0.62), core = 1.0 - smoothstep(0.15, 0.55, d + x * 1.25);
-        core += push * 0.5 * smoothstep(0.55, 1.0, sin(x * 26.0 - 1.0)) * (1.0 - smoothstep(0.1, 0.55, d)) * (1.0 - x);
-        c = mix(vB.rgb, mix(vB.rgb, vA.rgb, 0.62) + 0.04, mid); c = mix(c, vA.rgb * 0.75 + 0.27, clamp(core, 0.0, 1.0)); a = clamp(body * (0.55 + 0.45 * mid + core), 0.0, 1.0) * vA.a; }
-      else if (ty < 1.5) { float d = length(vQ.xy); a = pow(max(0.0, 1.0 - d), 2.4) * vA.a; }
-      else if (ty < 2.5) { float d = length(vQ.xy), s = exp(-abs(y) * 16.0) * exp(-abs(x) * 3.6) + exp(-abs(x) * 16.0) * exp(-abs(y) * 5.5) * 0.6; a = clamp(s + exp(-d * 7.5) * 1.3, 0.0, 1.0) * (1.0 - smoothstep(0.7, 1.0, d)) * vA.a; c = mix(vA.rgb, vec3(1.0), smoothstep(0.4, 1.0, a)); }
-      else if (ty < 3.5) { float age = vB.w, d = length(vQ.xy) / (0.45 + 0.45 * sqrt(age)), n = vn(vec3(vQ.xy * 2.6, t)) * 0.7 + vn(vec3(vQ.xy * 6.0, t + 3.0)) * 0.3; d += (n - 0.5) * 0.95; float heat = 1.0 - smoothstep(0.1, 0.9, d + age * 0.7); c = mix(vB.rgb * 0.5, vB.rgb, heat); c = mix(c, vA.rgb, smoothstep(0.45, 0.85, heat)); a = (1.0 - smoothstep(0.7, 1.0, d)) * (1.0 - smoothstep(0.35, 1.0, age)) * vA.a; }
-      else if (ty < 4.5) { float n = vn(vec3(vQ.xy * 1.9, t)) * 0.65 + vn(vec3(vQ.xy * 4.7, t * 1.3)) * 0.35, d = length(vQ.xy) + (n - 0.5) * 0.7, l = clamp(dot(normalize(vec3(vQ.xy, 0.75)), vec3(-0.55, 0.6, 0.55)) * 0.6 + 0.45 + (n - 0.5) * 0.5, 0.0, 1.0); c = vA.rgb * (0.4 + 0.85 * l) + vB.rgb * vB.w * smoothstep(0.55, 0.1, d); a = (1.0 - smoothstep(0.62, 0.95, d)) * vA.a; gl_FragColor = vec4(c * a, a); return; }
-      else { float w = (1.0 - smoothstep(0.0, 1.0, abs(y))) * smoothstep(0.0, 0.06, x) * pow(max(0.0, 1.0 - x), 0.7); a = clamp(w * 1.4, 0.0, 1.0) * vA.a; c = mix(vA.rgb, vec3(1.0), smoothstep(0.45, 1.0, w)); }
-      gl_FragColor = vec4(c * a, a * max(max(c.r, c.g), max(c.b, 0.001))); }`;
-  // end of the copy
-
   // What a station adds to the ship's shader: lamp codes, owner colour, the capture wave, a burnt-out hull, feelers.
   const swap = (s, pairs) => pairs.reduce((t, [a, b]) => { if (!t.includes(a)) throw Error('station_rig: ship shader changed: ' + a); return t.replace(a, () => b); }, s);
   const BEND = ['p.x -= aLit.z * uRecoil;', 'p += aLit.z * uRecoil * vec3(sin(uT * 0.9 + p.z * 5.0 + p.x * 3.0), 0.5 * sin(uT * 0.7 + p.x * 4.0), cos(uT * 0.75 + p.x * 5.0 - p.z * 2.0));'];
@@ -7081,127 +7105,172 @@ const StationRig = (() => {
       float on = uState.x, dock = uState.y, war = uState.z;
       if (q == 1.0) return on * mix(1.0, 0.16, smoothstep(0.86, 0.90, sin(uT * 0.06 + ph * 6.283))) * (1.0 - 0.35 * war);
       if (q == 2.0) return on * (0.28 + 1.0 * pow(0.5 + 0.5 * sin(uT * mix(2.1, 7.0, war) + ph * 6.283), mix(9.0, 3.0, war)));
-      if (q == 3.0) { float run = fract(uT * mix(0.22, 0.95, dock) - ph); return on * mix(0.55, 0.45, dock) + on * mix(0.6, 1.2, dock) * exp(-run * 5.0); }
+      if (q == 3.0) { on = max(on, 0.8) * (1.0 - uState.w); float run = fract(uT * mix(0.22, 0.95, dock) - ph); return on * mix(0.55, 0.45, dock) + on * mix(0.6, 1.2, dock) * exp(-run * 5.0); }   // the landing place stays lit when the rest is out: that is where to go
       if (q == 5.0) return on * (0.86 + 0.14 * sin(uT * 1.6));
       if (q == 6.0) return on * (0.55 + 0.55 * pow(0.5 + 0.5 * sin(uT * mix(1.3, 4.2, war) - length(vL) * 9.0 + ph * 3.0), 2.0));
       if (q == 7.0) return on * war * step(0.5, fract(uT * 1.4 + ph));
       if (q == 8.0) return on * (0.75 + 0.25 * sin(uT * mix(0.9, 6.0, war) + ph * 6.0));
       return on; }
     void main() {`],
-    ['if (kind == 3.0) { float alive', `if (kind == 3.0) { float q = floor(gl * 10.0 + 0.5), v = lampAt(q, wear); vec3 paint = vC.rgb; float cap = length(vL.xz) + uWave.y; if (q == 5.0) paint = cap < uWave.x ? uOwner.rgb : uOld.rgb; if (q == 8.0 || q == 6.0) paint = mix(paint, vec3(1.0, 0.16, 0.22), uState.z * 0.9); if (q == 2.0) paint = mix(paint, vec3(1.0, 0.12, 0.10), uState.z);
+    ['if (kind == 3.0) { float alive', `if (kind == 3.0) { float q = floor(gl * 10.0 + 0.5), v = lampAt(q, wear); vec3 paint = vC.rgb; float cap = length(vL.xz) + uWave.y; if (q == 5.0) paint = cap < uWave.x ? uOwner.rgb : uOld.rgb; if (q == 8.0 || q == 6.0) { paint = mix(paint, uOwner.rgb, uOwner.a); paint = mix(paint, vec3(1.0, 0.16, 0.22), uState.z * 0.9); } if (q == 2.0) paint = mix(paint, vec3(1.0, 0.12, 0.10), uState.z);
         float cut = uDamage > 0.3 ? step(uDamage * 0.75 - 0.15, vn(vec3(floor(uT * 9.0), floor(vL.xz * 7.0)))) : 1.0; vec3 lp = pow(paint, vec3(2.2)); c = lp * 0.10 + 0.004 + (lp * (0.75 + 0.45 * nv) + 0.02) * v * cut; }
       if (false) { float alive`],
     ['alb = mix(alb, vec3(0.016, 0.013, 0.014), burn * 0.93);', 'alb = mix(alb, vec3(0.016, 0.013, 0.014), burn * 0.93); alb *= mix(1.0, 0.10 + 0.30 * smoothstep(0.35, 0.75, vn(vL * 5.0 + 3.0)), uState.w);'],
-    ['c += vec3(1.0, 0.34, 0.06) * ember', 'if (uWave.z > 0.0) { float cap = (length(vL.xz) + uWave.y - uWave.x) / 0.07; c += pow(uOwner.rgb, vec3(1.6)) * exp(-cap * cap) * uWave.z * (0.35 + 0.65 * up); }\n      c += vec3(1.0, 0.34, 0.06) * ember'],
+    ['c += vec3(1.0, 0.34, 0.06) * ember', 'float away = smoothstep(0.25, -0.9, (0.5 - gl_FragCoord.z) / 0.15); c = mix(c, c * vec3(0.42, 0.44, 0.58), away * (kind == 3.0 ? 0.35 : 0.85));   // the far side lies in the dusk\n      if (uWave.z > 0.0) { float cap = (length(vL.xz) + uWave.y - uWave.x) / 0.07; c += pow(uOwner.rgb, vec3(1.6)) * exp(-cap * cap) * uWave.z * (0.35 + 0.65 * up); }\n      c += vec3(1.0, 0.34, 0.06) * ember'],
   ]);
 
-  const SHADOW = 1024, CLOSE = 300, MOST = 2048; let gpu = null;         // MOST: longest side of a kept picture, in device px
+  const SHADOW = 1024, CLOSE = 300; let gpu = null;                   // CLOSE: device px of width from which the finer mesh is used
   const available = () => typeof CharRig !== 'undefined' && CharRig.available();
+  const four = () => ({ value: [0, 0, 0, 0] }), sized = (v, step) => v + step - 1 & ~(step - 1);
   function open() {
-    const r = available() ? CharRig.renderer() : null; if (!r) return null; const life = CharRig.revived(), was = gpu ? gpu.was : [r.domElement.width, r.domElement.height]; if (gpu && gpu.life === life) return gpu;   // after a lost context the old GPU objects are gone: start afresh
+    const r = available() ? CharRig.renderer() : null; if (!r) return null; const life = CharRig.revived(); if (gpu && gpu.life === life) return gpu;   // after a lost context the old GPU objects are gone: start afresh
     const depth = new THREE.DepthTexture(SHADOW, SHADOW, THREE.UnsignedShortType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
-    const rt = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: depth, format: THREE.RedFormat }), U = v => ({ value: v }), Z = () => U([0, 0, 0, 0]);
-    const u = { uDepth: U(depth), uR: U([1, 0, 0, 0, 1, 0, 0, 0, 1]), uC: U([0, 0, 0]), uCell: U([0, 0, 1, 0]), uAtlas: U([1, 1]), uShear: U(0), uRecoil: U(0), uAt: U([0, 0, 0, 1]), uBall: U([0, 0, 0, 1]), uSh: U([0, 0, 0.985, 0]), uV: U([0, 0, 1]), uPx: U(0.01), uT: U(0), uJet: U([0, 0, 0]), uPower: U(0), uFlash: Z(), uShield: U(0), uDamage: U(0), uHurt: U(new Float32Array(15)), uHit: Z(), uState: Z(), uOwner: Z(), uOld: Z(), uWave: U([0, 0, 0]) };
+    const rt = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: depth, format: THREE.RedFormat }), U = v => ({ value: v });
+    const u = { uDepth: U(depth), uR: U(null), uC: U(null), uCell: four(), uAtlas: U([1, 1]), uShear: U(0), uRecoil: U(0), uAt: U([0, 0, 0, 1]), uBall: U(null), uSh: U([0, 0, 0.985, 0]), uV: U([0, 0, 1]), uPx: U(0.01), uT: U(0), uJet: U([0, 0, 0]), uPower: U(0), uFlash: four(), uShield: U(0), uDamage: U(0), uHurt: U(null), uHit: U(null), uFar: four(), uState: four(), uOwner: four(), uOld: four(), uWave: U(null) };
     const mat = (vertexShader, fragmentShader, o) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, ...o }), veil = { transparent: true, depthWrite: false, blending: 5, blendSrc: 201, blendDst: 205, blendEquation: 100 };   // CustomBlending: One, OneMinusSrcAlpha
-    const g = gpu = { r, life, canvas: r.domElement, was, rt, u, cam: new THREE.OrthographicCamera(), scene: new THREE.Scene(), lit: mat(HULL_V, '#define TAPS 6\n#define BUMP true\n#define FINE vn(vL * 60.0)\n#define BIG vn(vL * 5.0)\n' + HULL_F), far: mat(HULL_V, '#define TAPS 3\n#define BUMP false\n#define FINE 0.5\n#define BIG 0.5\n' + HULL_F), deep: mat(DEEP_V, 'void main() { gl_FragColor = vec4(1.0); }'), veil: mat(VERT_S, FRAG_S, veil), fx: mat(VERT_F, FRAG_F, { ...veil, side: THREE.DoubleSide }), pool: [], painted: 0 };
-    const n = 512, geo = new THREE.BufferGeometry(), ix = new Uint16Array(n * 6); for (let i = 0; i < n; i++) ix.set([0, 1, 2, 0, 2, 3].map(v => v + i * 4), i * 6); for (const [k, w] of FXA) { const a = new THREE.BufferAttribute(new Float32Array(n * 4 * w), w); a.usage = 35048; geo.setAttribute(k, a); } geo.setIndex(new THREE.BufferAttribute(ix, 1));   // 35048 = DYNAMIC_DRAW
-    g.scene.matrixWorldAutoUpdate = false; g.fxMesh = new THREE.Mesh(geo, g.fx); g.fxMesh.frustumCulled = false; g.fxMesh.renderOrder = 3; g.scene.add(g.fxMesh); g.bubble = actor(g, g.veil, 2); g.domes = {}; return g;
+    const g = gpu = { r, life, canvas: r.domElement, rt, u, cam: new THREE.OrthographicCamera(), scene: new THREE.Scene(), lit: mat(HULL_V, '#define TAPS 6\n#define BUMP true\n#define FINE vn(vL * 60.0)\n#define BIG vn(vL * 5.0)\n' + HULL_F), far: mat(HULL_V, '#define TAPS 3\n#define BUMP false\n#define FINE 0.5\n#define BIG 0.5\n' + HULL_F), deep: mat(DEEP_V, 'void main() { gl_FragColor = vec4(1.0); }'), veil: mat(VERT_S, FRAG_S, veil), fx: mat(VERT_F, FRAG_F, { ...veil, side: THREE.DoubleSide }), pool: [], painted: 0, linked: false, tried: [0, 0], fxN: 0, domes: {} };
+    g.scene.matrixWorldAutoUpdate = false; g.fxMesh = new THREE.Mesh(new THREE.BufferGeometry(), g.fx); g.fxMesh.frustumCulled = false; g.fxMesh.renderOrder = 3; g.scene.add(g.fxMesh); g.bubble = actor(g, g.veil, 2);
+    // the shaders compile beside the game: nothing is drawn with them until they are linked
+    const stage = (...ms) => { const s = new THREE.Scene(); for (const m of ms) s.add(new THREE.Mesh(new THREE.BufferGeometry(), m)); return s; }; r.setRenderTarget(rt); const deep = r.compileAsync(stage(g.deep), g.cam); r.setRenderTarget(null);
+    Promise.all([deep, r.compileAsync(stage(g.lit, g.far, g.veil, g.fx), g.cam)]).then(() => { g.linked = true; }); return g;
   }
-  function actor(g, material, order) { const q = new THREE.Mesh(new THREE.BufferGeometry(), material); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = order; q.onBeforeRender = (r, s, c, geo, m) => { for (const k in q.dress) g.u[k].value = q.dress[k]; m.uniformsNeedUpdate = true; }; g.scene.add(q); return q; }
+  // One mesh on the stage. o: its place in the station (see lay), whose uniforms are set just before it is drawn.
+  function actor(g, material, order) { const q = new THREE.Mesh(new THREE.BufferGeometry(), material); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = order; q.onBeforeRender = (r, s, c, geo, m) => { const o = q.o, u = g.u; u.uR.value = o.R; u.uC.value = o.C; u.uBall.value = o.ball; u.uHurt.value = o.sore; u.uWave.value = o.wave; m.uniformsNeedUpdate = true; }; g.scene.add(q); return q; }
   // The shield: one round dome over everything, in the station's own units.
-  function dome(g, id, R) { if (g.domes[id]) return g.domes[id]; const geo = new THREE.BufferGeometry(), p = [], n = [], ix = [], A = 48, B = 14, H = 0.42; for (let j = 0; j <= B; j++) for (let i = 0; i < A; i++) { const u = j * PI / B, v = i * TAU / A, s = sin(u); p.push(R * s * cos(v), 0.1 + H * cos(u), R * s * sin(v)); n.push(...norm([s * cos(v) / R, cos(u) / H, s * sin(v) / R])); if (j < B) { const a = j * A + i, b = j * A + (i + 1) % A; ix.push(a, b, a + A, b, b + A, a + A); } } geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3)); geo.setIndex(ix); return g.domes[id] = geo; }
-  // Frees the shadow map and gives the shared canvas back at the smaller of its first and its present size. Meshes stay.
-  function release() { if (!gpu) return; const g = gpu; gpu = null; g.rt.depthTexture.dispose(); g.rt.dispose(); g.fxMesh.geometry.dispose(); for (const k in g.domes) g.domes[k].dispose(); for (const m of [g.lit, g.far, g.deep, g.veil, g.fx]) m.dispose(); g.r.setSize(min(g.was[0], g.canvas.width), min(g.was[1], g.canvas.height), false); }
-
-  const FXA = [['position', 3], ['aQ', 4], ['aA', 4], ['aB', 4]];
-  function flushEffects(g, list) {
-    const [P, Q, A, B] = FXA.map(a => g.fxMesh.geometry.attributes[a[0]].array); let v = 0; if (list.length > 512) list.length = 512;
-    for (const q of list) { const l = hypot(q.ax, q.ay) || 1, nx = -q.ay / l * q.w, ny = q.ax / l * q.w; for (const [u, w] of [[0, -1], [1, -1], [1, 1], [0, 1]]) { const f = q.mid ? u * 2 - 1 : u; P[v * 3] = q.x + g.at[0] + q.ax * f + nx * w; P[v * 3 + 1] = q.y + g.at[1] + q.ay * f + ny * w; P[v * 3 + 2] = q.z; Q[v * 4] = f; Q[v * 4 + 1] = w; Q[v * 4 + 2] = q.type; Q[v * 4 + 3] = q.seed % 97; for (let i = 0; i < 3; i++) { A[v * 4 + i] = q.A[i]; B[v * 4 + i] = q.B[i]; } A[v * 4 + 3] = q.a; B[v * 4 + 3] = q.b; v++; } }
-    for (const [k, w] of FXA) { const a = g.fxMesh.geometry.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, v * w); a.needsUpdate = true; } g.fxMesh.geometry.setDrawRange(0, list.length * 6); g.fxMesh.visible = list.length > 0;
-  }
+  function dome(g, id, R, H) { if (g.domes[id]) return g.domes[id]; const geo = new THREE.BufferGeometry(), p = [], n = [], ix = [], A = 48, B = 14; for (let j = 0; j <= B; j++) for (let i = 0; i < A; i++) { const u = j * PI / B, v = i * TAU / A, s = sin(u); p.push(R * s * cos(v), 0.1 + H * cos(u), R * s * sin(v)); n.push(...norm([s * cos(v) / R, cos(u) / H, s * sin(v) / R])); if (j < B) { const a = j * A + i, b = j * A + (i + 1) % A; ix.push(a, b, a + A, b, b + A, a + A); } } geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3)); geo.setIndex(ix); return g.domes[id] = geo; }
+  // Frees the shadow map and the shared canvas; whoever draws next makes them again, as large as it needs. Meshes, shaders and pictures stay.
+  function release() { if (!gpu || gpu.life !== CharRig.revived()) return; gpu.rt.depthTexture.dispose(); gpu.rt.dispose(); gpu.r.setSize(64, 64, false); }
 
   // ── a station ───────────────────────────────────────────────────────────
-  const EVERY = 1 / 20, SHOT = 0.22, BLAST = 2.6, SWEEP = 1.7; let born = 0;
+  const SHOT = 0.22, BLAST = 2.6, SWEEP = 1.7, HOME = { vex: 0xff3548, krag: 0xffb040, nox: 0xb06cff, station: 0xa34cff }; let born = 0;
+  const inks = {}, ink = h => inks[h] || (inks[h] = rgb(h));          // colours as the shader wants them, each made once
+  // Highest point of a body on the screen, for a width of 1; found once per view.
+  function crest(q, c) { const d = q.data, key = c.pitch * 99 + c.heading; if (d.crestAt !== key) { d.crestAt = key; let y = 0; const m = c.m, P = d.pos; for (let i = 0; i < P.length; i += 9) { const h = P[i + 1] - c.centre[1]; y = max(y, (m[1] * P[i] + m[4] * h + m[7] * P[i + 2]) / (1 - (m[2] * P[i] + m[5] * h + m[8] * P[i + 2]) * c.persp)); } d.crest = -y / 2; } return d.crest; }
   class Station {
     constructor(id, o = {}) {
-      if (!STATIONS[id]) throw Error('no station ' + id); this.def = STATIONS[id]; this.fam = ShipRig.FAMILIES[this.def.family]; this.width = this.def.width; this.heading = 0; this.pitch = PI / 2; this.persp = 0; this.clip = null;
+      if (!STATIONS[id]) throw Error('no station ' + id); this.def = STATIONS[id]; this.fam = ShipRig.FAMILIES[this.def.family]; this.width = this.def.width; this.heading = 0; this.pitch = VIEW * PI / 180; this.persp = NEAR; this.see = null;
       this.owner = null; this.dock = 0; this.alarm = 0; this.damage = 0; this.power = 1; this.aim = null; this.wreck = 0; this.shield = 0; this.hitAt = [0.6, 0, 0, 0];
-      this.t = born++ * 3.1; this.old = null; this.wave = 9; this.blast = 9; this.shot = 9; this.shotBy = 0; this.lamp = null; this.turrets = []; this.turn = this.def.groups.map(() => 0); this.pic = null; this.age = 9; Object.assign(this, o);
+      this.t = born++ * 3.1; this.old = null; this.wave = 9; this.blast = 9; this.shot = 9; this.lamp = null; this.turrets = []; this.turn = this.def.groups.map(() => 0); this.pic = null; this.age = 9;
+      this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.centre = [0, this.def.mid, 0]; this.lo = [0, 0, 0]; this.hi = [0, 0, 0]; this.parts = []; this.stand = { R: this.m, C: this.centre, ball: [0, 0, 0, 1], sore: new Float32Array(15), wave: [0, 0, 0] }; Object.assign(this, o);
+      // every mesh in its place: at, turned by a; q the mesh, the rest its uniforms
+      const lay = (key, group, at, k) => this.parts.push({ key, group, at, k, i: this.parts.length ? this.def.groups.indexOf(group) : -1, a: 0, q: null, R: [1, 0, 0, 0, 1, 0, 0, 0, 1], C: [0, 0, 0], ball: [0, 0, 0, 1], sore: null, wave: [0, 0, 0] });
+      lay(id, null, [0, 0, 0], 0); for (const g of this.def.groups) [g.at || [0, 0, 0], ...g.copies || []].forEach((p, k) => lay(g.key, g, [p[0], p[1] * (this.def.tall || 1), p[2]], k)); this.turnMatrix();
     }
     // Colour of the rim lamps when nobody is named: the faction's.
-    get colour() { return this.owner === null ? { vex: 0xff3548, krag: 0xffb040, nox: 0xb06cff }[this.def.id.split('_')[1]] || 0xa34cff : this.owner; }
-    hit(angle) { this.shield = 1; const a = (angle === undefined ? 0 : angle) - this.heading; this.hitAt = [cos(a) * 0.8, sin(a) * 0.8, 0, 0]; }
-    fire(angle) { if (angle !== undefined) this.aim = angle; this.shot = 0; this.shotBy++; }
+    get colour() { return this.owner === null ? HOME[this.def.id.split('_')[1]] : this.owner; }
+    // The direction on its deck that looks like this angle on the screen.
+    deck(angle) { return atan2(sin(angle) / max(0.2, sin(this.pitch)), cos(angle)) - this.heading; }
+    hit(angle) { this.shield = 1; const a = this.deck(angle || 0); this.hitAt[0] = cos(a) * 0.8; this.hitAt[1] = sin(a) * 0.8; }
+    fire(angle) { if (angle !== undefined) this.aim = angle; this.shot = 0; }
     capture(colour) { this.old = this.colour; this.owner = colour; this.wave = 0; this.power = 1; this.alarm = 0; }
     destroy() { if (!this.wreck) { this.blast = 0; this.wreck = 1; } }
     get burnt() { return this.wreck ? ss(0.12, 0.6, this.blast / BLAST) : 0; }
     advance(dt) {
       this.t += dt; this.age += dt; this.shield = max(0, this.shield - dt * 1.5); this.shot += dt / SHOT; this.wave = min(9, this.wave + dt / SWEEP); this.blast = min(9, this.blast + dt);
-      const e = 1 - exp(-dt * 4), L = this.lamp || (this.lamp = { power: this.wreck ? 0 : this.power, dock: this.dock, alarm: this.alarm }); L.power += ((this.burnt > 0.3 ? 0 : this.power) - L.power) * e; L.dock += (this.dock - L.dock) * e; L.alarm += (this.alarm - L.alarm) * e;
-      this.def.groups.forEach((g, i) => {
-        if (g.spin) this.turn[i] += g.spin * dt * (1 - this.burnt) * (0.25 + 0.75 * L.power);
-        if (g.aim) [g.at, ...g.copies || []].forEach((_, k) => { const rest = 2.6 + k * 3.4 + (L.power > 0.5 ? 0.5 * sin(this.t * 0.33 + k * 2) : 0), T = this.turrets[k] || (this.turrets[k] = { a: rest }), want = this.aim === null || L.power < 0.5 ? rest : this.aim; T.a += clamp(wrap(want - T.a) * (1 - exp(-dt * 7)), -3.4 * dt, 3.4 * dt); });
-      });
+      const e = 1 - exp(-dt * 4), burnt = this.burnt, L = this.lamp || (this.lamp = { power: this.wreck ? 0 : this.power, dock: this.dock, alarm: this.alarm }); L.power += ((burnt > 0.3 ? 0 : this.power) - L.power) * e; L.dock += (this.dock - L.dock) * e; L.alarm += (this.alarm - L.alarm) * e;
+      const G = this.def.groups; for (let i = 0; i < G.length; i++) if (G[i].spin) this.turn[i] += G[i].spin * dt * (1 - burnt) * (0.25 + 0.75 * L.power);
+      for (const o of this.parts) if (o.group && o.group.aim) { const k = o.k, rest = 2.6 + k * 3.4 + (L.power > 0.5 ? 0.5 * sin(this.t * 0.33 + k * 2) : 0), T = this.turrets[k] || (this.turrets[k] = { a: rest }), want = this.aim === null || L.power < 0.5 ? rest : this.deck(this.aim); T.a += clamp(wrap(want - T.a) * (1 - exp(-dt * 7)), -3.4 * dt, 3.4 * dt); }
     }
-    get flat() { return abs(this.pitch - PI / 2) < 0.01; }
-    turnMatrix() { const ch = cos(this.heading), sh = sin(this.heading), cp = cos(this.pitch), sp = sin(this.pitch), col = ([x, y, z]) => { const a = x * ch - z * sh, d = x * sh + z * ch; return [a, y * cp - d * sp, d * cp + y * sp]; }; return [...col([1, 0, 0]), ...col([0, 1, 0]), ...col([0, 0, 1])]; }
-    view(p) { const m = this.m, c = this.centre, a = p[0] - c[0], b = p[1] - c[1], d = p[2] - c[2]; return [m[0] * a + m[3] * b + m[6] * d, m[1] * a + m[4] * b + m[7] * d, m[2] * a + m[5] * b + m[8] * d]; }
-    // Every mesh in its place: { q mesh, at, a turn }.
-    placed(close) { const id = this.def.id, out = [{ q: mesh(id, 0, close), at: [0, 0, 0], a: 0 }]; this.def.groups.forEach((g, i) => [g.at || [0, 0, 0], ...g.copies || []].forEach((p, k) => out.push({ q: mesh(id, i + 1, close), at: p, a: g.aim ? (this.turrets[k] || { a: 0 }).a : this.turn[i], group: g, k }))); return out; }
-    // px from the pivot: 'dock' the landing place, 'top' the highest point of the picture (for a label)
-    point(what) { const p = what === 'dock' ? this.def.dock : null, k = this.width / 2; if (p) return { x: p[0] * k, y: (p[2] - SHEAR * p[1]) * k }; const q = mesh(this.def.id, 0, this.close !== undefined ? this.close : this.width >= CLOSE); return { x: 0, y: min(q.lo[2] - SHEAR * 0.2, ...this.def.groups.map((g, i) => g.at ? 0 : -mesh(this.def.id, i + 1, true).reach)) * k }; }
-    draw(ctx, x, y) { const p = this.pic; if (!p || !available()) return false; const s = p.w0 / this.width; ctx.drawImage(p.c, 0, 0, p.w, p.h, x - p.ox / p.scale / s, y - p.oy / p.scale / s, p.w / p.scale / s, p.h / p.scale / s); return true; }
+    turnMatrix() { const ch = cos(this.heading), sh = sin(this.heading), cp = cos(this.pitch), sp = sin(this.pitch), m = this.m; m[0] = ch; m[1] = -sh * sp; m[2] = sh * cp; m[3] = 0; m[4] = cp; m[5] = sp; m[6] = -sh; m[7] = -ch * sp; m[8] = ch * cp; }
+    // The meshes in their places, and the box round all of them.
+    lay(close) {
+      const { lo, hi } = this; lo.fill(9); hi.fill(-9); let span = 0;
+      for (const o of this.parts) {
+        const g = o.group, q = o.q = store.prepare(o.key, close), r = g ? q.data.reach : 0; o.a = !g ? 0 : g.aim ? (this.turrets[o.k] ? this.turrets[o.k].a : 0) : this.turn[o.i]; o.sore = q.sore; span = max(span, q.data.reach + hypot(o.at[0], o.at[2]));
+        for (let i = 0; i < 3; i++) { lo[i] = min(lo[i], g && i !== 1 ? o.at[i] - r : o.at[i] + q.lo[i]); hi[i] = max(hi[i], g && i !== 1 ? o.at[i] + r : o.at[i] + q.hi[i]); }
+      }
+      this.span = span; return this;
+    }
+    // px from the pivot, of a point of the model
+    place(x, y, z) { const m = this.m; y -= this.centre[1]; const k = this.width / 2 / (1 - (m[2] * x + m[5] * y + m[8] * z) * this.persp); return { x: (m[0] * x + m[3] * y + m[6] * z) * k, y: -(m[1] * x + m[4] * y + m[7] * z) * k }; }
+    // px from the pivot: 'dock' the landing place; 'top' the highest point of the hull, 0 until its mesh is there
+    point(what) {
+      if (what === 'dock') { const p = this.def.dock; return this.place(p[0], p[1] * (this.def.tall || 1), p[2]); }
+      let y = 0; for (const o of this.parts) if (o.q) y = min(y, o.group ? this.place(0, o.at[1] + o.q.hi[1], o.at[2] - (o.group.aim ? 0 : o.q.data.reach)).y : crest(o.q, this) * this.width); return { x: 0, y };
+    }
+    // px from the pivot: the muzzle a shot in this direction leaves from, of the turret nearest to that side; null: no turrets
+    muzzle(angle) {
+      let best = null, far = -9; const a = this.deck(angle), c = cos(a), s = sin(a); for (const o of this.parts) if (o.group && o.group.aim && o.q && o.q.muz.length) { const d = o.at[0] * c + o.at[2] * s; if (d > far) { far = d; best = o; } }
+      if (!best) return null; const m = best.q.muz[0]; return this.place(best.at[0] + m[0] * c, best.at[1] + m[1], best.at[2] + m[0] * s);
+    }
+    draw(ctx, x, y) { const p = this.pic; if (!p || !available() || p.life !== CharRig.revived()) return false; const s = p.scale * p.w0 / this.width; ctx.drawImage(p.c, 0, 0, p.w, p.h, x - p.ox / s, y - p.oy / s, p.w / s, p.h / s); return true; }
+    // Out of sight: give the picture's memory back.
+    rest() { if (this.pic) { this.pic.c.width = this.pic.c.height = 0; this.pic = null; } }
   }
 
-  const twist = (a, p) => [p[0] * cos(a) - p[2] * sin(a), p[1], p[0] * sin(a) + p[2] * cos(a)], back = (a, p) => twist(-a, p);
   // Halos, shots, smoke and the blast, as flat pictures: the same kinds as on the ships.
-  function effects(c, all, S, out) {
-    const k = c.flat ? SHEAR : 0, to = p => { const v = c.view(p), s = S / (1 - v[2] * c.persp); return [v[0] * s, (v[1] + k * v[2]) * s, v[2], s]; }, t = c.t, L = c.lamp, big = c.def.width > 300 ? 1 : 1.7;
-    const spot = (p, r, type, A, a, B, b, seed, lift) => out.push({ x: p[0], y: p[1], z: p[2] + (lift || 0), ax: r * p[3], ay: 0, w: r * p[3], mid: 1, type, seed: seed || 0, A, a, B: B || A, b: b || 0 });
-    const beam = (p, q, w, type, A, a, lift) => { let ax = q[0] - p[0], ay = q[1] - p[1]; const l = hypot(ax, ay) || 1, m = w * p[3]; if (l < m) { ax *= m / l; ay *= m / l; } out.push({ x: p[0], y: p[1], z: (p[2] + q[2]) / 2 + lift, ax, ay, w: m, mid: 0, type, seed: 0, A, a, B: A, b: 0 }); };
-    for (const o of all) {
-      const put = p => add(o.at, twist(o.a, p)), d = max(c.damage, c.burnt);
-      for (const l of o.q.lamps) { if (!l.halo) continue; const v = shine(l, t, L), red = l.code === LAMP.beacon || l.code === LAMP.eye ? L.alarm : 0, A = red > 0.5 ? [1, 0.2, 0.18] : l.colour; if (v > 0.03) { const p = to(put(l.p)); spot(p, l.halo * 1.5, 1, A, min(1, v * 0.62), null, 0, 0, 0.05); if (l.code === LAMP.beacon && v > 0.6) spot(p, l.halo * 1.3, 2, A, (v - 0.6) * 1.2, null, 0, 0, 0.06); } }
-      if (d > 0.12) o.q.hurt.forEach((h, i) => { const on = ss(i * 0.19 + 0.05, i * 0.19 + 0.2, d) * (c.blast > 8 ? 0.6 : 1); if (on <= 0 || h[0] > 5) return; const H = put(h); for (let j = 0; j < 7; j++) { const q = t * 0.3 + j / 7 + i * 0.37, f = q % 1; spot(to([H[0] + f * 0.16 + sin(j * 2.4 + i + t * 0.6) * 0.03 * f, H[1] + 0.02 + f * 0.42 * big, H[2] - f * 0.10]), (0.02 + 0.085 * f) * big, 4, [0.4, 0.37, 0.38], on * 0.7 * min(1, f * 7) * pow(1 - f, 1.1), [1, 0.42, 0.1], (1 - ss(0, 0.2, f)) * 0.9, j * 5 + i * 9 + floor(q) * 3 + f * 1.5, 0.1); } spot(to(H), 0.075 * big, 1, [1, 0.42, 0.1], on * (0.4 + 0.15 * sin(t * 13 + i * 2)), null, 0, 0, 0.1); if ((t * 1.3 + i * 0.31) % 1 < 0.10 * d) spot(to(H), 0.07 * big, 2, [1, 0.8, 0.45], 0.9, null, 0, t * 9, 0.12); });
-      if (o.group && o.group.aim && c.shot < 1 && L.power > 0.4) { const n = 1 - c.shot, A = rgb(c.fam.beam); for (const m of o.q.muz) { const p = to(put(m)), q = to(put(add(m, [0.2 + 0.3 * c.shot, 0, 0]))); beam(p, q, 0.04, 5, A, sqrt(n), 0.05); spot(p, 0.15, 2, A, sqrt(n), null, 0, 0, 0.06); spot(p, 0.2, 1, A, 0.6 * n, null, 0, 0, 0.05); } }
+  const RED = [1, 0.2, 0.18], SMOKE = [0.4, 0.37, 0.38], EMBER = [1, 0.42, 0.1], SPARK = [1, 0.8, 0.45], ASH = [0.34, 0.3, 0.31], COALS = [1, 0.4, 0.1], WHITEHOT = [1, 0.96, 0.78], FIRE = [0.95, 0.3, 0.05], GLOW = [1, 0.6, 0.25], BURST = [1, 0.9, 0.7];
+  const put = (c, o, x, y, z) => { const s = sin(o.a), k = cos(o.a); return to(c, o.at[0] + x * k - z * s, o.at[1] + y, o.at[2] + x * s + z * k); };
+  function effects(c, S) {
+    SHARED.begin(0, S); const t = c.t, L = c.lamp, burnt = c.burnt, big = c.def.width > 300 ? 1 : 1.7, d = max(c.damage, burnt), tint = c.owner === null ? null : ink(c.owner);
+    for (const o of c.parts) {
+      const { hurt, muz, data } = o.q;
+      for (const l of data.lamps) { if (!l.halo) continue; const v = shine(l, t, L, burnt); if (v <= 0.03) continue; const eye = l.code === LAMP.eye || l.code === LAMP.vein, A = (eye || l.code === LAMP.beacon) && L.alarm > 0.5 ? RED : eye && tint || l.colour, p = put(c, o, l.p[0], l.p[1], l.p[2]); spot(p, l.halo * 1.5, 1, A, min(1, v * 0.62), null, 0, 0, 0.05); if (l.code === LAMP.beacon && v > 0.6) spot(p, l.halo * 1.3, 2, A, (v - 0.6) * 1.2, null, 0, 0, 0.06); }
+      if (d > 0.12) for (let i = 0; i < hurt.length; i++) {
+        const h = hurt[i], on = ss(i * 0.19 + 0.05, i * 0.19 + 0.2, d) * (c.blast > 8 ? 0.6 : 1); if (on <= 0 || h[0] > 5) continue; const s = sin(o.a), k = cos(o.a), hx = o.at[0] + h[0] * k - h[2] * s, hy = o.at[1] + h[1], hz = o.at[2] + h[0] * s + h[2] * k;
+        for (let j = 0; j < 7; j++) { const q = t * 0.3 + j / 7 + i * 0.37, f = q % 1; spot(to(c, hx + f * 0.16 + sin(j * 2.4 + i + t * 0.6) * 0.03 * f, hy + 0.02 + f * 0.42 * big, hz - f * 0.10), (0.02 + 0.085 * f) * big, 4, SMOKE, on * 0.7 * min(1, f * 7) * pow(1 - f, 1.1), EMBER, (1 - ss(0, 0.2, f)) * 0.9, j * 5 + i * 9 + floor(q) * 3 + f * 1.5, 0.1); }
+        const p = to(c, hx, hy, hz); spot(p, 0.075 * big, 1, EMBER, on * (0.4 + 0.15 * sin(t * 13 + i * 2)), null, 0, 0, 0.1); if ((t * 1.3 + i * 0.31) % 1 < 0.10 * d) spot(p, 0.07 * big, 2, SPARK, 0.9, null, 0, t * 9, 0.12);
+      }
+      if (o.group && o.group.aim && c.shot < 1 && L.power > 0.4) { const n = 1 - c.shot, A = ink(c.fam.beam); for (const m of muz) { const p = put(c, o, m[0], m[1], m[2]); beam(p, put(c, o, m[0] + 0.2 + 0.3 * c.shot, m[1], m[2]), 0.04, 5, A, sqrt(n), null, 0, 0, 0.05); spot(p, 0.15, 2, A, sqrt(n), null, 0, 0, 0.06); spot(p, 0.2, 1, A, 0.6 * n, null, 0, 0, 0.05); } }
     }
     // the blast: five small ones on the hull, then the middle goes; smoke rolls out behind it
     if (c.blast < BLAST) for (let i = 0; i < 16; i++) {
-      const own = i < 5, a = i * 2.4, w = own ? 0 : 0.1 + 0.045 * (i - 5), h = own ? all[0].q.hurt[i] : [w * cos(a), 0.2, w * sin(a)], f = (c.blast - (own ? i * 0.09 : 0.42 + (i - 5) * 0.045)) / (own ? 0.55 : 1.1 + 0.07 * (i % 4)); if (f <= 0 || f >= 1 || h[0] > 5) continue;
-      const out1 = own ? 0 : 0.5 * sqrt(f), p = to([h[0] + cos(a) * out1, h[1] + 0.25 * f, h[2] + sin(a) * out1]), r = own ? 0.15 : 0.17 + 0.05 * (i % 3);
-      if (!own) spot(p, r * (0.9 + 0.9 * f), 4, [0.34, 0.3, 0.31], 0.85 * (1 - f), [1, 0.4, 0.1], 0.8 * (1 - f), i * 3 + f * 1.4, 0.45); spot(p, r * (1.1 + 0.5 * f), 3, [1, 0.96, 0.78], 1, [0.95, 0.3, 0.05], min(1, f * 1.25), i * 7 + f * 2, 0.5); spot(p, r * 2, 1, [1, 0.6, 0.25], 0.3 * pow(1 - f, 2), null, 0, 0, 0.55);
-      if (i === 5) { spot(to([0, 0.3, 0]), 1.1, 2, [1, 0.9, 0.7], pow(1 - f, 5), null, 0, 0, 0.6); }
+      const own = i < 5, a = i * 2.4, w = own ? 0 : 0.1 + 0.045 * (i - 5), h = own ? c.parts[0].q.hurt[i] : null, x = own ? h[0] : w * cos(a), y = own ? h[1] : 0.2, z = own ? h[2] : w * sin(a), f = (c.blast - (own ? i * 0.09 : 0.42 + (i - 5) * 0.045)) / (own ? 0.55 : 1.1 + 0.07 * (i % 4)); if (f <= 0 || f >= 1 || x > 5) continue;
+      const out = own ? 0 : 0.5 * sqrt(f), p = to(c, x + cos(a) * out, y + 0.25 * f, z + sin(a) * out), r = own ? 0.15 : 0.17 + 0.05 * (i % 3);
+      if (!own) spot(p, r * (0.9 + 0.9 * f), 4, ASH, 0.85 * (1 - f), COALS, 0.8 * (1 - f), i * 3 + f * 1.4, 0.45); spot(p, r * (1.1 + 0.5 * f), 3, WHITEHOT, 1, FIRE, min(1, f * 1.25), i * 7 + f * 2, 0.5); spot(p, r * 2, 1, GLOW, 0.3 * pow(1 - f, 2), null, 0, 0, 0.55);
+      if (i === 5) spot(to(c, 0, 0.3, 0), 1.1, 2, BURST, pow(1 - f, 5), null, 0, 0, 0.6);
     }
+    return SHARED.count();
   }
-  function shine(l, t, L) { const p = l.phase, war = L.alarm; if (l.code === LAMP.beacon) return L.power * (0.28 + 1.0 * pow(0.5 + 0.5 * sin(t * lerp(2.1, 7, war) + p * TAU), lerp(9, 3, war))); if (l.code === LAMP.alarm) return L.power * war * ((t * 1.4) % 1 >= 0.5 ? 1.2 : 0); if (l.code === LAMP.dock) { const run = (((t * lerp(0.22, 0.95, L.dock) - p) % 1) + 1) % 1; return L.power * (0.3 + lerp(0.45, 1.3, L.dock) * exp(-run * 5)); } return L.power * (0.75 + 0.25 * sin(t * lerp(0.9, 6, war) + p * 6)); }   // lampAt() of the shader, for the halos
+  // lampAt() of the shader, for the halos
+  function shine(l, t, L, burnt) {
+    const p = l.phase, war = L.alarm; if (l.code === LAMP.beacon) return L.power * (0.28 + pow(0.5 + 0.5 * sin(t * lerp(2.1, 7, war) + p * TAU), lerp(9, 3, war))); if (l.code === LAMP.alarm) return L.power * war * ((t * 1.4) % 1 >= 0.5 ? 1.2 : 0);
+    if (l.code === LAMP.dock) { const run = (((t * lerp(0.22, 0.95, L.dock) - p) % 1) + 1) % 1; return max(L.power, 0.8) * (1 - burnt) * (0.3 + lerp(0.45, 1.3, L.dock) * exp(-run * 5)); } return L.power * (0.75 + 0.25 * sin(t * lerp(0.9, 6, war) + p * 6));
+  }
 
-  // Draws one station into its own picture. The picture is kept: draw() copies it until the next one is due.
+  const set = (o, a, b, c, d) => { o[0] = a; o[1] = b; o[2] = c; if (d !== undefined) o[3] = d; }, spill = [0, 0, 0], BOX = [0, 0, 0, 0];
+  const grow = (x, y, r) => { if (x - r < BOX[0]) BOX[0] = x - r; if (x + r > BOX[2]) BOX[2] = x + r; if (y - r < BOX[1]) BOX[1] = y - r; if (y + r > BOX[3]) BOX[3] = y + r; };
+  // Draws one station into its own picture. The picture is kept: draw() copies it until the next one is due. Of a station
+  // much larger than the screen only the part in view is drawn, with a margin, so that it lasts while the ship moves.
   function paint(g, c, scale) {
-    const S0 = c.width * scale, over = c.clip ? 1 : min(1, MOST / (S0 * 1.25)); scale *= over; const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= CLOSE, k = c.flat ? SHEAR : 0; if (!c.lamp) c.advance(0);
-    const all = c.placed(close), box = all.reduce((b, o) => { const r = o.group ? o.q.reach : 0; for (let i = 0; i < 3; i++) { b.lo[i] = min(b.lo[i], o.group && i !== 1 ? o.at[i] - r : o.at[i] + o.q.lo[i]); b.hi[i] = max(b.hi[i], o.group && i !== 1 ? o.at[i] + r : o.at[i] + o.q.hi[i]); } return b; }, { lo: [9, 9, 9], hi: [-9, -9, -9] }), { lo, hi } = box;
-    c.m = c.turnMatrix(); c.centre = c.flat ? [0, 0, 0] : [0, (lo[1] + hi[1]) / 2 * 0.6, 0]; const fx = []; effects(c, all, S, fx);
-    let x0 = 0, x1 = 0, y0 = 0, y1 = 0; const grow = (x, y, r) => { x0 = min(x0, x - r); x1 = max(x1, x + r); y0 = min(y0, y - r); y1 = max(y1, y + r); }, veil = c.shield > 0.01, span = max(...all.map(o => o.q.reach + hypot(o.at[0], o.at[2]))), pad = veil ? max(0.1, span + 0.1 - min(hi[0], -lo[0], hi[2], -lo[2])) : 0; for (let i = 0; i < 8; i++) { const v = c.view([i & 1 ? hi[0] + pad : lo[0] - pad, i & 2 ? hi[1] + pad : lo[1] - pad, i & 4 ? hi[2] + pad : lo[2] - pad]), s = S / (1 - v[2] * c.persp); grow(v[0] * s, (v[1] + k * v[2]) * s, 2); }
-    for (const q of fx) { grow(q.x, q.y, q.w); if (!q.mid) grow(q.x + q.ax, q.y + q.ay, q.w); }
-    if (c.clip) { const [l, t, r, b] = c.clip.map(v => v * scale); x0 = max(x0, l); x1 = min(x1, r); y0 = max(y0, -b); y1 = min(y1, -t); if (x1 - x0 < 1 || y1 - y0 < 1) return; }
-    x0 = floor(x0) - 1; y1 = ceil(y1) + 1; const W = min(4096, ceil(x1) - x0 + 2), H = min(4096, y1 - floor(y0) + 2), { r, canvas: cv, u } = g;
-    if (cv.width < W || cv.height < H) r.setSize(max(cv.width, W + 63 & ~63), max(cv.height, H + 63 & ~63), false);
+    const D = ShipRig.DETAIL.places, want = scale, v = c.see, wide = v ? (v[2] - v[0]) * 0.12 : 0, tall = v ? (v[3] - v[1]) * 0.12 : 0, w0 = c.width * 1.2, cw = v ? min(w0, v[2] - v[0] + 2 * wide) : w0, ch = v ? min(w0, v[3] - v[1] + 2 * tall) : w0, crop = v && cw * ch < 0.7 * w0 * w0; scale *= min(1, sqrt(D.pixels / ((crop ? cw * ch : w0 * w0) * scale * scale)));
+    const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= CLOSE, veil = c.shield > 0.01; if (!c.lamp) c.advance(0);
+    const { lo, hi, m, centre, stand, lamp: L } = c.lay(close); c.turnMatrix(); const count = effects(c, S), pad = veil ? max(0.2, c.span + 0.1 - min(hi[0], -lo[0], hi[2], -lo[2])) : 0;
+    BOX.fill(0); for (let i = 0; i < 8; i++) { const p = to(c, i & 1 ? hi[0] + pad : lo[0] - pad, i & 2 ? hi[1] + pad : lo[1] - pad, i & 4 ? hi[2] + pad : lo[2] - pad); grow(p[0], p[1], 2); } for (let i = 0; i < count; i++) { const q = FX[i]; grow(q.x, q.y, q.w); if (!q.mid) grow(q.x + q.ax, q.y + q.ay, q.w); }
+    if (crop) { BOX[0] = max(BOX[0], (v[0] - wide) * scale); BOX[2] = min(BOX[2], (v[2] + wide) * scale); BOX[1] = max(BOX[1], -(v[3] + tall) * scale); BOX[3] = min(BOX[3], -(v[1] - tall) * scale); if (BOX[2] - BOX[0] < 1 || BOX[3] - BOX[1] < 1) return; }
+    const x0 = floor(BOX[0]) - 1, y1 = ceil(BOX[3]) + 1, W = min(4096, ceil(BOX[2]) - x0 + 2), H = min(4096, y1 - floor(BOX[1]) + 2), { r, canvas: cv, u } = g; if (cv.width < W || cv.height < H) r.setSize(max(cv.width, sized(W, 64)), max(cv.height, sized(H, 64)), false);
     // one ball round everything for the shadow map; a turned mesh gets the view, the ball and the pivot in its own frame
-    const mid = mul(add(lo, hi), 0.5), ball = hypot(hi[0] - mid[0], hi[1] - mid[1], hi[2] - mid[2]) * 0.86, L = c.lamp, n = max(0, 1 - c.shot), beamc = rgb(c.fam.beam), spill = rgb(c.def.spill).map(v => pow(v, 2.2) * (c.def.width > 300 ? 0.8 : 0.45)), docks = rgb(c.def.mats.dock0 ? c.def.mats.dock0[0] : 0xffffff), sweep = c.wave < 1 ? 1 : 0;
-    const shared = { uCell: [-x0, H - y1, S, c.persp], uAtlas: [W, H], uShear: k, uRecoil: 0.05 * (1 + L.alarm) * (1 - c.burnt), uV: norm([0, -k, 1]), uPx: 1 / S, uT: c.t, uJet: spill, uPower: L.power * (0.9 + 0.1 * sin(c.t * 1.1)), uFlash: [...docks, L.power * (0.05 + 0.2 * L.dock * (0.75 + 0.25 * sin(c.t * 6)))], uShield: c.shield * c.shield, uDamage: max(c.damage, c.burnt), uHit: c.hitAt, uState: [L.power, L.dock, L.alarm, c.burnt], uOwner: [...rgb(c.colour), 1], uOld: [...rgb(c.old === null ? c.colour : c.old), 1] };
-    all.forEach((o, i) => { const q = g.pool[i] || (g.pool[i] = actor(g, g.lit, 1)), m = c.m, cc = cos(o.a), ss1 = sin(o.a), X = [0, 1, 2].map(j => m[j] * cc + m[6 + j] * ss1), Z = [0, 1, 2].map(j => m[6 + j] * cc - m[j] * ss1); q.geometry = o.q.geo; q.material = close ? g.lit : g.far; q.visible = true; const hurt = new Float32Array(15); o.q.hurt.forEach((h, j) => hurt.set(h, j * 3)); q.dress = { ...shared, uR: [...X, m[3], m[4], m[5], ...Z], uC: back(o.a, sub(c.centre, o.at)), uBall: [...back(o.a, sub(mid, o.at)), ball], uHurt: hurt, uWave: [c.wave * 1.6, hypot(o.at[0], o.at[2]), sweep * sqrt(1 - min(1, c.wave))] }; });
-    for (let i = all.length; i < g.pool.length; i++) g.pool[i].visible = false; g.at = [-x0, H - y1]; flushEffects(g, fx); u.uAtlas.value = [W, H]; const glows = g.fxMesh.visible;
+    const mx = (lo[0] + hi[0]) / 2, my = (lo[1] + hi[1]) / 2, mz = (lo[2] + hi[2]) / 2, ball = hypot(hi[0] - mx, hi[1] - my, hi[2] - mz) * 0.86, swell = c.wave < 1 ? sqrt(1 - c.wave) : 0, tinted = c.owner !== null, glare = ink(tinted && c.def.mats.eye ? c.owner : c.def.spill), docks = ink(c.def.mats.dock0 ? c.def.mats.dock0[0] : 0xffffff), A = ink(c.colour), B = ink(c.old === null ? c.colour : c.old), burnt = c.burnt;
+    for (let i = 0; i < 3; i++) spill[i] = pow(glare[i], 2.2) * (c.def.width > 300 ? 0.8 : 0.45); set(stand.ball, mx, my, mz, ball);
+    set(u.uCell.value, -x0, H - y1, S, c.persp); u.uAtlas.value[0] = W; u.uAtlas.value[1] = H; u.uRecoil.value = 0.05 * (1 + L.alarm) * (1 - burnt); u.uPx.value = 1 / S; u.uT.value = c.t; u.uJet.value = spill; u.uPower.value = L.power * (0.9 + 0.1 * sin(c.t * 1.1)); set(u.uFlash.value, docks[0], docks[1], docks[2], max(L.power, 0.8) * (1 - burnt) * (0.05 + 0.2 * L.dock * (0.75 + 0.25 * sin(c.t * 6))));
+    u.uShield.value = c.shield * c.shield; u.uDamage.value = max(c.damage, burnt); u.uHit.value = c.hitAt; set(u.uState.value, L.power, L.dock, L.alarm, burnt); set(u.uOwner.value, A[0], A[1], A[2], tinted ? 0.8 : 0); set(u.uOld.value, B[0], B[1], B[2], 1);
+    for (let i = 0; i < c.parts.length; i++) {
+      const o = c.parts[i], q = g.pool[i] || (g.pool[i] = actor(g, g.lit, 1)), cc = cos(o.a), sn = sin(o.a), R = o.R; q.o = o; q.geometry = o.q.geo; q.material = close ? g.lit : g.far; q.visible = true;
+      for (let j = 0; j < 3; j++) { R[j] = m[j] * cc + m[6 + j] * sn; R[3 + j] = m[3 + j]; R[6 + j] = m[6 + j] * cc - m[j] * sn; }
+      let x = centre[0] - o.at[0], z = centre[2] - o.at[2]; set(o.C, x * cc + z * sn, centre[1] - o.at[1], z * cc - x * sn); x = mx - o.at[0]; z = mz - o.at[2]; set(o.ball, x * cc + z * sn, my - o.at[1], z * cc - x * sn, ball); set(o.wave, c.wave * 1.6, hypot(o.at[0], o.at[2]), swell);
+    }
+    for (let i = c.parts.length; i < g.pool.length; i++) g.pool[i].visible = false; for (let i = 0; i < count; i++) { const e = FX[i]; e.px = e.x - x0; e.py = e.y + H - y1; } SHARED.flushEffects(g); const glows = g.fxMesh.visible;
     g.bubble.visible = false; g.fxMesh.visible = false; g.scene.overrideMaterial = g.deep; g.rt.scissorTest = false; r.setRenderTarget(g.rt); r.clear(); r.render(g.scene, g.cam); g.scene.overrideMaterial = null; r.setRenderTarget(null);
-    if (veil) { g.bubble.geometry = dome(g, c.def.id, span + 0.05); g.bubble.visible = true; g.bubble.dress = { ...shared, uR: c.m, uC: c.centre }; }
+    if (veil) { g.bubble.geometry = dome(g, c.def.id, c.span + 0.05, hi[1] + 0.02); g.bubble.visible = true; g.bubble.o = stand; }
     g.fxMesh.visible = glows; r.setScissorTest(false); r.setViewport(0, 0, cv.width, cv.height); r.clear(); r.setViewport(0, cv.height - H, W, H); r.render(g.scene, g.cam); if (!available()) return;
-    const p = c.pic || (c.pic = { c: document.createElement('canvas') }); if (p.c.width < W || p.c.height < H || p.c.width > W * 1.5 + 64 || p.c.height > H * 1.5 + 64) { p.c.width = W + 31 & ~31; p.c.height = H + 31 & ~31; p.x = p.c.getContext('2d'); } else p.x.clearRect(0, 0, p.c.width, p.c.height);
-    p.x.drawImage(cv, 0, 0, W, H, 0, 0, W, H); Object.assign(p, { life: g.life, w: W, h: H, ox: -x0, oy: y1, scale, asked: scale / over, w0: c.width, close, clip: c.clip && c.clip.slice(), turned: c.heading + c.pitch * 9 }); c.age = 0; g.painted++;
+    let p = c.pic; if (!p) { p = c.pic = { c: document.createElement('canvas'), x: null, w: 0, h: 0, ox: 0.5, oy: 0.5, scale: 0.5, asked: 0.5, w0: 0.5, life: 0, close: false, crop: false, turned: 0.5 }; p.x = p.c.getContext('2d'); }
+    if (p.c.width < W || p.c.height < H || p.c.width > W * 1.5 + 64 || p.c.height > H * 1.5 + 64) { p.c.width = sized(W, 32); p.c.height = sized(H, 32); } else p.x.clearRect(0, 0, W + 2, H + 2);
+    p.x.drawImage(cv, 0, 0, W, H, 0, 0, W, H); p.life = g.life; p.w = W; p.h = H; p.ox = -x0; p.oy = y1; p.scale = scale; p.asked = want; p.w0 = c.width; p.close = close; p.crop = crop; p.turned = c.heading + c.pitch * 9; c.age = 0; g.painted++;
   }
-  // A picture is due 20 times a second; at once when it does not fit the size, the view or the clip any more, and while something flashes.
-  function due(c, scale) { const p = c.pic; if (!p || p.life !== gpu.life || c.age >= EVERY || c.shield > 0 || c.shot < 1 || c.wave < 1 || c.blast < BLAST) return true; const f = c.width * scale / (p.w0 * p.asked); return f > 1.15 || f < 0.8 || p.turned !== c.heading + c.pitch * 9 || !!p.clip !== !!c.clip || (c.clip && (abs(f - 1) > 0.002 || c.clip.some((v, i) => abs(v - p.clip[i]) > 0.01))); }
-  function render(list, scale = 1) { const g = open(); if (!g) return false; for (const c of list) if (c && due(c, scale)) paint(g, c, scale); return available(); }
-  const memory = () => { let mesh = 0, pics = 0; for (const id in STATIONS) for (const close of [false, true]) for (const [k] of meshes(id)) if (ShipRig.ready(k, close)) mesh += ShipRig.prepare(k, close).bytes; return { mesh, shadow: gpu ? SHADOW * SHADOW * 3 : 0, canvas: gpu ? gpu.canvas.width * gpu.canvas.height * 36 : 0, painted: gpu ? gpu.painted : 0 }; };   // canvas: 4x colour and depth, plus the resolved picture
-  const sculpt = (id, close = false) => meshes(id).map(([k]) => ShipRig.sculpt(k, close));   // body first; typed arrays; runs without a DOM
-  return { available, create: (id, o) => new Station(id, o), prepare, prepareStep, ready, render, release, sculpt, memory, STATIONS, LAMP };
+  // How badly a new picture is needed: 0 not, below 9 as soon as there is room (the older the more), 9 at once.
+  function due(c, scale) {
+    const p = c.pic, D = ShipRig.DETAIL.places; if (!p || p.life !== gpu.life || p.turned !== c.heading + c.pitch * 9) return 9; const f = c.width * scale / (p.w0 * p.asked), px = c.width * scale; if (f > 1.5 || f < 0.6) return 9;
+    if (p.crop) { const v = c.see, s = p.scale * p.w0 / c.width; if (!v || v[0] * s < -p.ox || v[1] * s < -p.oy || v[2] * s > p.w - p.ox || v[3] * s > p.h - p.oy) return 9; }
+    const every = c.shield > 0 || c.shot < 1 || c.wave < 1 || c.blast < BLAST ? D.busy : D.every * (px < 90 ? 3 : px < 240 ? 2 : 1); return f > 1.15 || f < 0.8 ? 5 + c.age : c.age >= every - 0.004 ? min(8, c.age / every) : 0;
+  }
+  // Pictures that are due: one a frame, the most urgent first, and all that cannot wait. scale: device px per px of width.
+  // A station whose picture is still to come returns false from draw(): in the first moments all do, while the shaders link.
+  function render(list, scale = 1) {
+    const g = open(); if (!g || !g.linked) return false; let first = null, most = 0; for (const c of list) { const n = due(c, scale); if (n >= 9 && c.pic) paint(g, c, scale); else if (n > most) { most = n; first = c; } } if (first) paint(g, first, scale); return available();
+  }
+  const memory = () => ({ mesh: store.bytes(), shadow: gpu ? SHADOW * SHADOW * 3 : 0, canvas: gpu ? gpu.canvas.width * gpu.canvas.height * 36 : 0, painted: gpu ? gpu.painted : 0 });   // canvas: 4x colour and depth, plus the resolved picture
+  const sculpt = (id, close = false) => keys[id].map(k => store.sculpt(k, close));   // body first; typed arrays; runs without a DOM
+  return { available, create: (id, o) => new Station(id, o), prepare, prepareStep, ready, drop, render, release, sculpt, memory, STATIONS, LAMP, CLOSE, VIEW };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = StationRig;
 </script>
@@ -7215,8 +7284,8 @@ const ART = {"station_vex": "data:image/webp;base64,UklGRrJ7AABXRUJQVlA4WAoAAAAQ
   const SHIP = { vulture: 80, krag_ironclad: 105.6, vex_saber: 124.8, nox_veil: 124.8, vex_fighter: 44.8, pirate_raider: 79.2 }, SHORT = { station_vex: 'Vex', station_krag: 'Krag', station_nox: 'Nox', outpost_vex: 'Vex post', outpost_krag: 'Krag post', outpost_nox: 'Nox post', alien_station_a: 'Hive', alien_station_b: 'Watcher' };
   const ESCORT = { vex: ['vex_saber', 'vex_fighter', 'vulture'], krag: ['krag_ironclad', 'vulture', 'krag_ironclad'], nox: ['nox_veil', 'vulture', 'nox_veil'], alien: ['pirate_raider', 'vulture', 'vex_fighter'] };
 
-  let mode = 'old', id = null, zoom = 0, time = 0, me = null, turnt = null, fleet = [], stick = null, still = false, raid = false, cam = { x: 0, y: 0 }, drawMs = 0, gapMs = 16.7, seen = null;
-  const spin = { a: 0.35, v: 0.25, pitch: 0.75 };
+  let mode = 'old', id = null, angle = StationRig.VIEW, zoom = 0, time = 0, me = null, turnt = null, fleet = [], stick = null, still = false, raid = false, cam = { x: 0, y: 0 }, drawMs = 0, gapMs = 16.7, seen = null;
+  const spin = { a: 0.35, v: 0.25, pitch: 0 };
 
   // ── star field: three drifting layers of one small tile each, and two dim clouds ──
   const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(77), TILE = 512, layers = [0.25, 0.5, 0.85].map((depth, i) => { const c = document.createElement('canvas'); c.width = c.height = TILE; const x = c.getContext('2d'); for (let n = 0; n < [150, 70, 26][i]; n++) { const r = [0.6, 0.9, 1.3][i] * (0.7 + rnd() * 0.7), warm = rnd(); x.globalAlpha = 0.25 + rnd() * 0.7; x.fillStyle = warm < 0.12 ? '#ffd9b0' : warm < 0.3 ? '#b9d2ff' : '#eef3ff'; x.beginPath(); x.arc(4 + rnd() * (TILE - 8), 4 + rnd() * (TILE - 8), r, 0, 7); x.fill(); } return { c, depth }; });
@@ -7229,7 +7298,7 @@ const ART = {"station_vex": "data:image/webp;base64,UklGRrJ7AABXRUJQVlA4WAoAAAAQ
 
   // ── drag: looks around, or turns the close-up ──
   cv.addEventListener('pointerdown', e => { if (stick) return; stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
-  cv.addEventListener('pointermove', e => { if (!stick || e.pointerId !== stick.id) return; const dx = e.clientX - stick.x, dy = e.clientY - stick.y; stick.x = e.clientX; stick.y = e.clientY; if (mode === 'show') { spin.a -= dx * 0.009; spin.v = -dx * 0.35; spin.pitch = clamp(spin.pitch + dy * 0.006, 0.12, 1.55); } else { const w = me.width; cam.x = clamp(cam.x - dx / scaleNow(), -w, w); cam.y = clamp(cam.y - dy / scaleNow(), -w, w); } });
+  cv.addEventListener('pointermove', e => { if (!stick || e.pointerId !== stick.id) return; const dx = e.clientX - stick.x, dy = e.clientY - stick.y; stick.x = e.clientX; stick.y = e.clientY; if (mode === 'show') { spin.a -= dx * 0.009; spin.v = -dx * 0.35; spin.pitch = clamp(spin.pitch + dy * 0.006, 0.12, 1.55); $('angle').value = spin.pitch * 180 / Math.PI; $('deg').textContent = $('angle').value + '°'; } else { const w = me.width; cam.x = clamp(cam.x - dx / scaleNow(), -w, w); cam.y = clamp(cam.y - dy / scaleNow(), -w, w); } });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(n, e => { if (stick && e.pointerId === stick.id) stick = null; });
 
   // ── buttons ──
@@ -7248,7 +7317,10 @@ const ART = {"station_vex": "data:image/webp;base64,UklGRrJ7AABXRUJQVlA4WAoAAAAQ
   }
   for (const k in ACTS) { const b = actB[k] = document.createElement('button'); b.textContent = ACTS[k]; b.onclick = () => act(k); $('acts').append(b); }
   for (const k of IDS) { const b = kindB[k] = document.createElement('button'); b.textContent = SHORT[k]; b.onclick = () => choose(k); $('kinds').append(b); }
-  function choose(k) { id = k; cam = { x: 0, y: 0 }; const o = { ...state, alarm: raid ? 1 : 0 }; me = StationRig.create(k, o); turnt = StationRig.create(k, { ...o, close: true, persp: 0.12 }); for (const i in kindB) kindB[i].classList.toggle('on', i === k); setFleet(fleet.length || 12); label(); }
+  function choose(k) { id = k; cam = { x: 0, y: 0 }; const o = { ...state, alarm: raid ? 1 : 0 }; me = StationRig.create(k, o); turnt = StationRig.create(k, { ...o, close: true }); for (const i in kindB) kindB[i].classList.toggle('on', i === k); setFleet(fleet.length || 12); tilt(angle); label(); }
+  // How far above its deck a station is seen from. The game's value is VIEW in station_rig.js.
+  function tilt(v) { angle = v; me.pitch = spin.pitch = v * Math.PI / 180; $('angle').value = v; $('deg').textContent = v + '°'; }
+  $('angle').oninput = e => tilt(+e.target.value);
   function view(m) { mode = m; for (const [b, n] of [['vOld', 'old'], ['vFly', 'fly'], ['vShow', 'show']]) $(b).classList.toggle('on', n === m); $('sizes').classList.toggle('hide', m === 'show'); label(); }
   function size(z) { zoom = z; cam = { x: 0, y: 0 }; for (const [b, n] of [['zf', 0], ['z1', 1], ['z2', 2]]) $(b).classList.toggle('on', n === z); }
   function label() { $('name').textContent = StationRig.STATIONS[id].name; $('hint').textContent = mode === 'show' ? 'Drag to turn' : 'Drag to look around'; }
@@ -7278,8 +7350,8 @@ const ART = {"station_vex": "data:image/webp;base64,UklGRrJ7AABXRUJQVlA4WAoAAAAQ
   const area = () => { const top = 70, dock = document.querySelector('.dock'), low = innerHeight < 561 ? 60 : dock.offsetHeight; return { top, h: innerHeight - top - dock.offsetHeight, dock: dock.offsetHeight, low }; };
   const room = () => id.startsWith('station') ? 130 : 175;                    // width the ships beside the station need
   function scaleNow() { if (zoom) return zoom; const a = area(), wide = innerWidth > a.h * 1.2; return mode === 'fly' ? Math.min(innerWidth, a.h) / (me.width * 1.35 + 120) : wide ? Math.min(innerWidth / 2 / (Math.max(me.width, oldWidth()) + room() * 2), a.h / me.width / 1.1) : Math.min((innerWidth - 20) / (me.width + room()), (innerWidth - 20) / oldWidth(), a.h / 2 / me.width / 0.98); }
-  function station(s, x, y, z, d) {                                   // clipped to the screen when the whole would be too large a picture
-    const big = s.width * z * d > 1600; s.clip = big ? [-x, -y, innerWidth / z - x, innerHeight / z - y] : null; StationRig.render([s], z * d); if (!s.draw(g, x, y)) oldPic(x, y, oldWidth());
+  function station(s, x, y, z, d) {
+    s.see = [-x, -y, innerWidth / z - x, innerHeight / z - y]; StationRig.render([s], z * d); if (!s.draw(g, x, y)) oldPic(x, y, oldWidth());
   }
   function draw() {
     const d = Math.min(2, devicePixelRatio || 1), vw = innerWidth, vh = innerHeight, cw = Math.round(vw * d), ch = Math.round(vh * d); if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; } g.imageSmoothingQuality = 'high';
@@ -7310,7 +7382,7 @@ const ART = {"station_vex": "data:image/webp;base64,UklGRrJ7AABXRUJQVlA4WAoAAAAQ
       if (StationRig.available() && !StationRig.prepareStep(IDS, 5, true)) StationRig.prepareStep(IDS, 5); }
     requestAnimationFrame(frame);
   }
-  window.DEMO = { choose, view, size, act, step, draw, spin, setFleet, freeze(v) { still = v; }, get cam() { return cam; }, get me() { return me; }, get turnt() { return turnt; }, get fleet() { return fleet; }, get cost() { return [drawMs, gapMs]; } };
+  window.DEMO = { choose, view, size, act, tilt, step, draw, spin, setFleet, freeze(v) { still = v; }, get cam() { return cam; }, get me() { return me; }, get turnt() { return turnt; }, get fleet() { return fleet; }, get cost() { return [drawMs, gapMs]; } };
   Promise.all(Object.values(img).map(i => i.decode().catch(() => 0))).then(() => { choose(IDS.includes(q.get('station')) ? q.get('station') : 'station_krag'); size(+q.get('zoom') || 0); view(q.get('view') || 'old'); light(); requestAnimationFrame(frame); });
 })();
 </script>

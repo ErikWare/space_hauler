@@ -15,19 +15,21 @@
 //     s.capture(0x22cccc);                             // new owner: a wave of light, lamps change colour, power returns
 //     s.destroy();                                     // blows up and stays a wreck; or create with wreck: 1
 //     s.advance(dt);
-//     s.clip = [left, top, right, bottom];             // optional: the part of the screen in use, from the pivot
+//     s.see = [left, top, right, bottom];              // optional: the screen, from the pivot; a larger station is drawn in part
 //     StationRig.render([s, ...], zoom * dpr);         // once per frame, before or after ShipRig.render
 //     s.draw(ctx, x, y);                               // false = draw the old picture
-//     s.point('dock'), s.point('top');                 // px from the pivot: landing place, highest point (for the label)
+//     s.point('dock'), s.point('top'), s.muzzle(angle);   // px from the pivot: landing place, highest point (for the label), gun
+//     s.rest();                                        // out of sight: frees its picture
 //   }
-//   StationRig.release();                              // when flight ends
+//   StationRig.prepareStep(ids, ms, close);            // meshes a few ms at a time; render() builds what is missing at once
+//   StationRig.drop((id, close) => ...); StationRig.release();   // frees meshes; frees the shared canvas when flight ends
 //
 // Units as for the ships: x = 0, z = 0 is the pivot, 1 = half the width, y up to the viewer, z down the screen.
 // Angles are degrees on screen from +x, clockwise. A lamp is any part whose material is a 'glow' with a lamp code (LAMP).
 const StationRig = (() => {
   'use strict';
-  const { sin, cos, abs, min, max, sqrt, hypot, PI, exp, floor, ceil, round, pow } = Math, TAU = PI * 2, RAD = PI / 180;
-  const { clamp, lerp, ss, add, sub, mul, cross, norm } = CharRig.clay, HAUL = ShipRig.FAMILIES.hauler.mats;
+  const { sin, cos, atan2, abs, min, max, sqrt, hypot, PI, exp, floor, ceil, round, pow } = Math, TAU = PI * 2, RAD = PI / 180;
+  const { clamp, lerp, ss, add, sub, mul, cross, norm } = CharRig.clay, HAUL = ShipRig.FAMILIES.hauler.mats, SHARED = ShipRig.shared, { VERT, VERT_D, FRAG, VERT_S, FRAG_S, VERT_F, FRAG_F, FX, to, spot, beam } = SHARED;
   const rgb = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255], wrap = a => { a = (a + PI) % TAU; return (a < 0 ? a + TAU : a) - PI; };
 
   // ── lamps ───────────────────────────────────────────────────────────────
@@ -131,22 +133,22 @@ const StationRig = (() => {
     ...around(15, 0, (_, k) => { const x = (floor(k / 5) - 1) * 0.042, z = (k % 5 - 2) * 0.055, h = (k * 7 + i * 5) % 6, bar = (a, b, c, d) => ['plate', { m: 'eye', y: [0.03, 0.041], b: 0.0015, shape: box(x + a, x + b, z + c, z + d) }]; return [bar(-0.015, 0.015, -0.0035, 0.0035), ...(h > 0 ? [bar(-0.015, -0.008, -0.014, 0.014)] : []), ...(h % 2 ? [bar(0.008, 0.015, 0, 0.016)] : []), ...(h > 3 ? [bar(-0.003, 0.004, -0.016, 0)] : [])]; }),
   ];
   // Parts set on an ellipsoid at a latitude and longitude, their up pointing straight out.
-  const onto = (R, lat, lon, parts) => { const n = [cos(lat * RAD) / R[0], sin(lat * RAD) / R[1]], up = Math.atan2(n[1], n[0]) / RAD, c = sin(up * RAD), s = -cos(up * RAD); return move(parts.map(([t, o]) => { const p = o.at || [0, 0, 0]; return [t, { ...o, at: [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]], rot: [0, 0, up - 90 + (o.lean || 0)] }]; }), lon, R[0] * cos(lat * RAD) * hypot(cos(lon * RAD), sin(lon * RAD) * R[2] / R[0]), R[1] * sin(lat * RAD)); };
+  const onto = (R, lat, lon, parts) => { const n = [cos(lat * RAD) / R[0], sin(lat * RAD) / R[1]], up = atan2(n[1], n[0]) / RAD, c = sin(up * RAD), s = -cos(up * RAD); return move(parts.map(([t, o]) => { const p = o.at || [0, 0, 0]; return [t, { ...o, at: [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]], rot: [0, 0, up - 90 + (o.lean || 0)] }]; }), lon, R[0] * cos(lat * RAD) * hypot(cos(lon * RAD), sin(lon * RAD) * R[2] / R[0]), R[1] * sin(lat * RAD)); };
   const pit = R => [['lathe', { m: 'pale', axis: 'y', seg: 12, prof: [[-0.02, R], [0.004, R * 0.92], [0.007, R * 0.7, 'hole'], [-0.004, R * 0.55, 'hole'], [-0.006, 0]] }]], thorn = (h, lean) => [['lathe', { m: 'claw', axis: 'y', seg: 8, lean, prof: [[-0.02, h * 0.36], [h * 0.3, h * 0.22], [h, 0.002], [h, 0]] }]];
   const socket = (lon, lat, R) => onto([0.52, 0.5, 0.52], lat, lon, [['lathe', { m: 'pale', axis: 'y', seg: 22, prof: [[-0.1, R * 1.05, 'hull2'], [0, R * 1.08], [0.03, R], [0.045, R * 0.8], [0.035, R * 0.5, 'hole'], [0.015, R * 0.46, 'hole'], [0.01, 0]] }], orb('eye', R * 0.36, [0, 0.022, 0], { seg: 14, halo: R * 1.3 }), orb('hole', R * 0.13, [0, 0.022 + R * 0.29, 0], { sq: [1.5, 0.45] }), ['tube', { m: 'veil', closed: 1, r: 0.009, pts: oval(R * 1.12, R * 1.12, 12).map(([x, z]) => [x, -0.012, z]) }]]);
 
   const STATIONS = {
-    station_vex: { name: 'Vex station', family: 'vex', width: 560, mats: VEX, dock: [0, -0.08, 0], spill: 0xff5a52,
+    station_vex: { name: 'Vex station', mid: 0.06, tall: 1.2, family: 'vex', width: 560, mats: VEX, dock: [0, 0.16, 0], spill: 0xff5a52,
       parts: [
-        ['lathe', { m: 'black', axis: 'y', seg: 60, prof: [[-0.18, 0], [-0.18, 0.5, 'dark'], [-0.03, 0.525, 'silver'], [-0.01, 0.525], [0.12, 0.505], [0.16, 0.47], [0.165, 0.34, 'silver'], [0.15, 0.33, 'dark'], [-0.08, 0.32, 'dark'], [-0.1, 0.3], [-0.1, 0]] }],
+        ['lathe', { m: 'black', axis: 'y', seg: 60, prof: [[-0.18, 0], [-0.18, 0.5, 'dark'], [-0.03, 0.525, 'silver'], [-0.01, 0.525], [0.12, 0.505], [0.16, 0.47], [0.165, 0.34, 'silver'], [0.15, 0.33, 'dark'], [0.13, 0.32, 'dark'], [0.11, 0.3], [0.11, 0]] }],
         ...[37, 143, 217, 323].flatMap((a, i) => move(vexPod(i, i > 1), a, 0.03)),
         ...[180, 256, 284].flatMap(vexBoom),
         // bays between the pods: red arcs on the shoulder, windows below
         ...[0, 90, 180, 270].flatMap(a => [[-13, -2], [2, 13]].map(([p, q]) => ['plate', { m: 'line', y: [0.12, 0.151], b: 0.003, shape: arc(0.486, 0.499, a + p, a + q, 4) }])),
         ...[70, 80, 90, 100, 110].map((a, i) => pane('win' + i % 4, 0.524, a, -0.095, 0.05, 0.03)), ...[72, 108].map((a, i) => pane('win' + i, 0.512, a, 0.045, 0.05, 0.024, 12)),
         // the well: landing pad with the V
-        ...pad('dark', 'silver', 0.27, -0.075, 24, [['plate', { m: 'white', y: [-0.09, -0.066], b: 0.003, shape: [[-0.115, -0.1], [-0.062, -0.1], [0, 0.045], [0.062, -0.1], [0.115, -0.1], [0.024, 0.115], [-0.024, 0.115]] }]]),
-        ...around(8, 22.5, (a, i) => [pane('line', 0.322, a + 180, 0.04, 0.07, 0.014, 0, { rot: [0, -a, 90], at: at(0.322, a, 0.04) })]),
+        ...pad('dark', 'silver', 0.27, 0.16, 24, [['plate', { m: 'white', y: [0.145, 0.169], b: 0.003, shape: [[-0.115, -0.1], [-0.062, -0.1], [0, 0.045], [0.062, -0.1], [0.115, -0.1], [0.024, 0.115], [-0.024, 0.115]] }]]),
+        ...around(8, 22.5, (a, i) => [pane('line', 0.322, a + 180, 0.2, 0.05, 0.014, 0, { rot: [0, -a, 90], at: at(0.322, a, 0.2) })]),
         ...[37, 143, 217, 323].flatMap(a => move(siren(0.955, [0], 0.165, 0.022), a)),
         // front bay: gangway with the lead-in lamps; right bay: berth with a shuttle
         ...move([['plate', { m: 'black', y: [-0.03, 0.02], b: 0.01, shape: [[0.49, -0.1], [0.74, -0.075], [0.78, -0.04], [0.78, 0.04], [0.74, 0.075], [0.49, 0.1]], frame: [0.013, 'silver', 'dark'] }]], 90), ...lane('silver', 0.545, 0.74, 90, 0.014, 4, 0.085),
@@ -161,7 +163,7 @@ const StationRig = (() => {
         ['tube', { m: 'silver', r: 0.006, pts: [[0, 0, 0], [0.06, 0.078, 0]] }], orb('bea1', 0.014, [0.064, 0.084, 0], { halo: 0.05 }),
       ] }] },
 
-    station_krag: { name: 'Krag station', family: 'krag', width: 560, mats: KRAG, dock: [0.415, 0.26, 0.361], spill: 0xff8a24,
+    station_krag: { name: 'Krag station', mid: 0.14, tall: 1.35, family: 'krag', width: 560, mats: KRAG, dock: [0.415, 0.26, 0.361], spill: 0xff8a24,
       parts: [
         ['lathe', { m: 'rust', axis: 'y', seg: 44, prof: [[-0.3, 0], [-0.3, 0.36, 'iron'], [-0.27, 0.41, 'iron'], [-0.23, 0.41], [-0.23, 0.36], [-0.2, 0]] }],
         drum('teal', [[-0.25, 0.375], [0.13, 0.36]], { yaw: 20, lin: 1, rivet: 1, cols: [-0.25, -0.06, 0.13], rows: [0, 0.25, 0.5, 0.75, 1], key: KEYK, paint: 'rt tt rt pt', port: 'pt rt tt rt' }),
@@ -183,7 +185,7 @@ const StationRig = (() => {
       ],
       groups: [{ spin: 0.04, parts: kragRing }] },
 
-    station_nox: { name: 'Nox station', family: 'nox', width: 560, mats: NOX, dock: [0.424, 0.23, 0.343], spill: 0x46d8c0,
+    station_nox: { name: 'Nox station', mid: 0.1, tall: 1.2, family: 'nox', width: 560, mats: NOX, dock: [0.424, 0.23, 0.343], spill: 0x46d8c0,
       parts: [
         drum('shell', [[-0.24, 0.26], [-0.12, 0.36], [0.02, 0.405], [0.06, 0.408]], { cols: [-0.24, -0.08, 0.06], rows: [0, 0.2, 0.45, 0.7, 1], key: KEYN, paint: 'kt ks kt ki', port: 'ks kt ki kt' }),
         ['lathe', { m: 'shell', axis: 'y', seg: 48, prof: [[0.03, 0.4], [0.05, 0.428], [0.075, 0.428], [0.125, 0.385], [0.135, 0.36], [0.135, 0]] }],
@@ -204,7 +206,7 @@ const StationRig = (() => {
         ['tube', { m: 'owner', closed: 1, r: 0.0115, pts: at12(0.612, 0.035) }],
       ] }, { spin: -0.035, sway: 0.72, parts: around(6, 30, (a, i) => [...feeler(a - 9, 0.74, 0.985, 0.09), ...feeler(a + 9, 0.74, 0.95 + 0.03 * (i % 2), -0.1), ...feeler(a, 0.76, 0.99, i % 2 ? 0.05 : -0.05, -0.09, 0.03)]) }] },
 
-    outpost_vex: { name: 'Vex outpost', family: 'vex', width: 170, mats: { ...VEX, solar: [0x2a3a5c, 'glass', 0.9, 0] }, dock: [0.66, 0.04, 0.0], spill: 0xff5a52,
+    outpost_vex: { name: 'Vex outpost', mid: 0, tall: 1.1, family: 'vex', width: 170, mats: { ...VEX, solar: [0x2a3a5c, 'glass', 0.9, 0] }, dock: [0.66, 0.04, 0.0], spill: 0xff5a52,
       parts: [
         ...move([
           ['hull', { m: 'black', round: 2.5, secs: [[-0.56, 0.14, 0.13, 0.12], [-0.48, 0.25, 0.24, 0.18], [-0.25, 0.32, 0.31, 0.22], [0.25, 0.32, 0.31, 0.22], [0.5, 0.25, 0.23, 0.18], [0.6, 0.14, 0.13, 0.12]], cols: [-0.56, -0.27, 0, 0.27, 0.6], rows: [0, 0.4, 0.7, 1], key: { k: 'black', d: 'dark' }, paint: 'kkkk kkkk dddd',
@@ -228,7 +230,7 @@ const StationRig = (() => {
         ['plate', { m: 'black', y: [0, 0.15], b: 0.016, slope: 0.02, shape: [[-0.17, -0.09], [-0.12, -0.115], [0.08, -0.115], [0.13, -0.08], [0.13, 0.08], [0.08, 0.115], [-0.12, 0.115], [-0.17, 0.09]] }], ['plate', { m: 'silver', y: [0.1, 0.158], b: 0.006, slope: 0.004, shape: box(-0.055, -0.01, -0.092, 0.092) }], ['plate', { m: 'line', y: [0.14, 0.158], b: 0.003, shape: box(-0.13, -0.085, -0.05, 0.05) }],
         ['lathe', { m: 'silver', at: [0.12, 0.08, 0], prof: [[0, 0.065, 'line'], [0.02, 0.05, 'line'], [0.025, 0.035], [0.05, 0.03], [0.05, 0]] }], ['gun', { kind: 'turret', at: [0.13, 0.08, 0], len: 0.2 }] ] }] },
 
-    outpost_krag: { name: 'Krag outpost', family: 'krag', width: 170, mats: KRAG, dock: [0.2, 0.06, 0.68], spill: 0xff8a24,
+    outpost_krag: { name: 'Krag outpost', mid: 0, tall: 1.2, family: 'krag', width: 170, mats: KRAG, dock: [0.2, 0.06, 0.68], spill: 0xff8a24,
       parts: [
         ['plate', { m: 'plum', y: [-0.2, -0.02], b: 0.02, slope: 0.02, shape: arc(0, 0.62, 0, 340, 18).slice(0, 19), rivets: [0.11, 0.013, 'trim'] }], ['tube', { m: 'owner', closed: 1, r: 0.019, pts: at12(0.6, -0.03) }],
         drum('teal', [[-0.05, 0.36], [0.2, 0.355]], { yaw: 15, lin: 1, rivet: 1, cols: [-0.05, 0.2], rows: [0, 0.25, 0.5, 0.75, 1], key: KEYK, paint: 'o t o p', port: 't o p t' }),
@@ -249,7 +251,7 @@ const StationRig = (() => {
         ['plate', { m: 'orange', y: [0, 0.17], b: 0.026, slope: 0.024, shape: soft(-0.17, 0.12, -0.13, 0.13, 0.045, 2), rivets: [0.08, 0.011, 'trim'] }], ['plate', { m: 'teal', y: [0.12, 0.178], b: 0.01, shape: box(-0.1, -0.02, -0.07, 0.07) }], ['lathe', { m: 'iron', axis: 'y', at: [0.03, 0.165, 0], prof: [[0, 0.055], [0.025, 0.05], [0.025, 0.03, 'core'], [0.035, 0]] }],
         ['lathe', { m: 'iron', at: [0.11, 0.08, 0], prof: [[0, 0.085], [0.04, 0.08], [0.06, 0.05], [0.06, 0]] }], ['gun', { kind: 'twin', at: [0.12, 0.08, 0], r: 0.055, len: 0.09, bar: 0.13, gap: 0.034 }] ] }] },
 
-    outpost_nox: { name: 'Nox outpost', family: 'nox', width: 170, mats: NOX, dock: [0.26, 0.02, 0.66], spill: 0x46d8c0,
+    outpost_nox: { name: 'Nox outpost', mid: 0.04, tall: 1.15, family: 'nox', width: 170, mats: NOX, dock: [0.26, 0.02, 0.66], spill: 0x46d8c0,
       parts: [
         drum('shell', [[-0.2, 0.22], [-0.1, 0.36], [0.02, 0.43], [0.08, 0.42]], { cols: [-0.2, 0.08], rows: [0, 0.3, 0.6, 1] }), ['tube', { m: 'owner', closed: 1, r: 0.018, pts: at12(0.437, 0.05) }],
         ['lathe', { m: 'shell', axis: 'y', seg: 36, prof: [[0.06, 0.42], [0.1, 0.43], [0.17, 0.375], [0.18, 0.34], [0.18, 0]] }], ...around(14, 0, (a, i) => i % 5 === 4 ? [] : [pane('win' + i % 4, 0.408, a, 0.137, 0.08, 0.03, 45, { shape: soft(-0.016, 0.016, -0.05, 0.05, 0.014, 2) })]),
@@ -269,7 +271,7 @@ const StationRig = (() => {
         ['lathe', { m: 'shell', at: [0.14, 0.05, 0], prof: [[0, 0.075], [0.06, 0.06], [0.07, 0.045], [0.07, 0]] }], ['gun', { kind: 'lance', at: [0.18, 0.05, 0] }] ] },
       { sway: 0.38, parts: [75, 120, 178, 232, 262, 290, 345].flatMap((a, i) => feeler(a, 0.3, 0.86 + 0.08 * (i % 2), i % 2 ? 0.16 : -0.14, -0.12, 0.065)) }] },
 
-    alien_station_a: { name: 'Alien hive', family: 'nox', width: 144, mats: STONE, dock: [0, 0.3, 0], spill: 0x7a40ff,
+    alien_station_a: { name: 'Alien hive', mid: 0.1, family: 'nox', width: 144, mats: STONE, dock: [0, 0.3, 0], spill: 0x7a40ff,
       parts: [
         ...[[-58, 0.38, 0.27, 0.25], [8, 0.4, 0.23, 0.23], [80, 0.39, 0.26, 0.26], [150, 0.42, 0.24, 0.24], [222, 0.38, 0.28, 0.25]].flatMap(([a, rx, ry, rz], i) => { const R = [rx, ry, rz], over = R.map(v => v * 1.075); return move([lobe(i % 2 ? 'hull2' : 'hull', ...R), shell(i % 2 ? 'hull' : 'hull2', ...R),
           seam(i % 2 ? 'veil' : 'vein', [0, 0, 0], over, [[38, 180], [64, 165], [82, 100]], 0.0135), seam(i % 2 ? 'veil' : 'vein', [0, 0, 0], R, [[72, 20], [54, 10], [40, 16], [24, 6], [6, 4]], 0.0135), seam('vein', [0, 0, 0], R, [[54, 10], [44, 42], [26, 50], [4, 58]], 0.011), seam('veil', [0, 0, 0], over, [[64, 165], [44, 235], [14, 248]], 0.01),
@@ -282,7 +284,7 @@ const StationRig = (() => {
       ],
       groups: [{ sway: 0.5, parts: [...claw(-24, 0.45, 0.98, 0.14), ...claw(44, 0.45, 0.96, -0.14), ...claw(116, 0.45, 0.94, 0.13), ...claw(186, 0.45, 0.99, -0.12), ...claw(262, 0.45, 0.9, 0.13)] }] },
 
-    alien_station_b: { name: 'Alien watcher', family: 'nox', width: 144, mats: STONE, dock: [0, 0.5, 0], spill: 0x7a40ff,
+    alien_station_b: { name: 'Alien watcher', mid: 0, family: 'nox', width: 144, mats: STONE, dock: [0, 0.5, 0], spill: 0x7a40ff,
       parts: [
         drum('hull', [-0.95, -0.75, -0.45, -0.1, 0.25, 0.55, 0.8, 0.96].map(t => [t * 0.5, 0.52 * sqrt(1 - t * t)]), { yaw: 10, cols: [-0.475, -0.05, 0.25, 0.48], rows: [0, 0.22, 0.5, 0.74, 1], key: { a: 'hull', b: 'hull2', c: 'pale' }, paint: 'bac abb bab aca', port: 'aba bac abb bab' }),
         ...[[10, 80], [95, -60], [170, 40], [250, 90], [320, -40]].flatMap(([a, w], i) => [seam(i % 2 ? 'veil' : 'vein', [0, 0, 0], [0.522, 0.502, 0.522], [[66, a], [52, a + w * 0.12], [38, a - w * 0.05], [22, a + w * 0.14], [4, a]], 0.017), seam('veil', [0, 0, 0], [0.522, 0.502, 0.522], [[38, a - w * 0.05], [34, a + w * 0.3], [24, a + w * 0.45]], 0.012)]),
@@ -296,120 +298,43 @@ const StationRig = (() => {
 
   for (const id in STATIONS) { const d = STATIONS[id]; d.id = id; d.groups.forEach((g, i) => { g.key = id + '.' + i; }); }
 
+  // ── view ────────────────────────────────────────────────────────────────
+  // Stations are seen from this many degrees above their deck: the angle of the old pictures, whose rings and pods lie
+  // between 27 and 33. (Ships are seen from straight above.) NEAR: how much larger the near edge looks than the far one.
+  const VIEW = 32, NEAR = 0.1;
+
   // ── meshes ──────────────────────────────────────────────────────────────
-  // ShipRig builds what its table lists. Station meshes go in as entries a loop over the ships does not see.
-  // TODO(SH-28): ShipRig.prepare / prepareStep / sculpt taking a definition instead of an id would replace this.
-  const meshes = id => { const d = STATIONS[id]; return [[id, d.parts], ...d.groups.map(g => [g.key, g.parts])]; };
-  for (const id in STATIONS) for (const [key, parts] of meshes(id)) Object.defineProperty(ShipRig.SHIPS, key, { configurable: true, value: { id: key, name: STATIONS[id].name, family: STATIONS[id].family, mats: STATIONS[id].mats, parts } });
   // Lamps of a mesh, read off its parts: where, what it does, colour, halo.
   function lampsOf(def, parts) {
     const out = [], mats = { ...ShipRig.FAMILIES[def.family].mats, ...def.mats };
-    for (const [, o] of parts) { const m = mats[o.lamp || o.m]; if (m && m[1] === 'glow' && o.at) out.push({ p: o.at, code: round(m[2] * 10), phase: m[3], colour: rgb(m[0]), halo: o.halo || 0 }); } return out;
+    for (const [, o] of parts) { const m = mats[o.lamp || o.m]; if (m && m[1] === 'glow' && o.at) out.push({ p: [o.at[0], o.at[1] * (def.tall || 1), o.at[2]], code: round(m[2] * 10), phase: m[3], colour: rgb(m[0]), halo: o.halo || 0 }); } return out;
   }
-  // Once per mesh: light that windows (x) and landing lamps (y) throw on the hull, and how far a feeler bends (z).
-  function finish(def, key, parts, group, q) {
-    const P = q.geo.attributes.position.array, N = q.geo.attributes.normal.array, L = q.geo.attributes.aLit.array, lit = lampsOf(def, parts), R = def.width > 300 ? 0.055 : 0.1, F = R * 3.2, cell = (x, z) => floor(x / F + 50) * 100 + floor(z / F + 50), near = {};
+  // Once per mesh: light that windows (x) and landing lamps (y) throw on the hull, how far a feeler bends (z), and the reach of the mesh.
+  function* finish(key, d) {
+    const { def, parts, group } = MESHES[key], P = d.pos, N = d.nrm, L = d.lit, lit = lampsOf(def, parts), R = def.width > 300 ? 0.055 : 0.1, F = R * 3.2, cell = (x, z) => floor(x / F + 50) * 100 + floor(z / F + 50), near = {};
     for (const l of lit) if (l.code !== LAMP.alarm && l.code !== LAMP.owner) for (const i of [-F, 0, F]) for (const j of [-F, 0, F]) { const k = cell(l.p[0] + i, l.p[2] + j); (near[k] = near[k] || []).push(l); }
+    let reach = 0; if (def.tall) { const h = def.tall; for (let i = 1; i < P.length; i += 3) { P[i] *= h; const a = N[i - 1], b = N[i] / h, c = N[i + 1], l = 127 / (hypot(a, b, c) || 1); N[i - 1] = a * l; N[i] = b * l; N[i + 1] = c * l; } for (const v of [d.lo, d.hi, ...d.muz, ...d.hurt]) v[1] *= h; yield; }
     for (let i = 0, n = P.length / 3; i < n; i++) {
-      const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; let a = 0, b = 0;
-      for (const l of near[cell(x, z)] || []) { const dx = l.p[0] - x, dz = l.p[2] - z, dy = l.p[1] + 0.03 - y, d = hypot(dx, dy, dz) || 1, c = (dx * N[i * 3] + dy * N[i * 3 + 1] + dz * N[i * 3 + 2]) / (127 * d), v = max(0, c * 0.7 + 0.3) * max(0, 1 - d / F) / (1 + d * d / (R * R)); if (l.code === LAMP.dock) b += v; else a += v; }
+      if (i % 6000 === 5999) yield; const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], here = near[cell(x, z)]; let a = 0, b = 0; reach = max(reach, hypot(x, z)); 
+      if (here) for (const l of here) { const dx = l.p[0] - x, dz = l.p[2] - z, dy = l.p[1] + 0.03 - y, d = hypot(dx, dy, dz) || 1, c = (dx * N[i * 3] + dy * N[i * 3 + 1] + dz * N[i * 3 + 2]) / (127 * d), v = max(0, c * 0.7 + 0.3) * max(0, 1 - d / F) / (1 + d * d / (R * R)); if (l.code === LAMP.dock) b += v; else a += v; }
       L[i * 4] = min(255, a * 200); L[i * 4 + 1] = min(255, b * 230); L[i * 4 + 2] = group && group.sway ? 255 * pow(clamp((hypot(x, z) - group.sway) / max(0.05, 1 - group.sway), 0, 1), 1.4) : 0;
     }
-    q.geo.attributes.aLit.needsUpdate = true; q.lamps = lit; q.reach = 0; for (let i = 0; i < P.length; i += 3) q.reach = max(q.reach, hypot(P[i], P[i + 2]));
+    d.lamps = lit; d.reach = reach;
   }
-  function mesh(id, i, close) { const d = STATIONS[id], g = i ? d.groups[i - 1] : null, key = i ? g.key : id, q = ShipRig.prepare(key, close); if (!q.lamps) finish(d, key, g ? g.parts : d.parts, g, q); return q; }
-  const prepare = (id, close = false) => meshes(id).map((_, i) => mesh(id, i, close)), ready = (id, close = false) => meshes(id).every(([k]) => ShipRig.ready(k, close));
-  // A few ms of building at a time, until it returns 0.
+  const MESHES = {}, keys = {};                                      // a station is several meshes: its body first, then its groups
+  for (const id in STATIONS) { const def = STATIONS[id], add = (key, parts, group) => { MESHES[key] = { def, parts, group, id: key, name: def.name, family: def.family, mats: def.mats }; return key; }; keys[id] = [add(id, def.parts, null), ...def.groups.map(g => add(g.key, g.parts, g))]; }
+  const store = SHARED.store(key => MESHES[key], finish);
+  const ready = (id, close = false) => keys[id].every(k => store.ready(k, close)), prepare = (id, close = false) => keys[id].map(k => store.prepare(k, close));
+  // A few ms of building at a time; 0: all there.
   function prepareStep(ids, ms = 4, close = false) {
-    const end = performance.now() + ms; let left = 0;
-    for (const id of ids) meshes(id).forEach(([k], i) => { if (performance.now() > end) { if (!ready(id, close) || !ShipRig.prepare(k, close).lamps) left++; } else if (ShipRig.prepareStep([k], end - performance.now(), close)) left++; else mesh(id, i, close); });
+    const g = ids.length && typeof document !== 'undefined' ? open() : null, end = performance.now() + ms; let left = 0; for (const id of ids) if (!ready(id, close) && (performance.now() > end || store.prepareStep(keys[id], end - performance.now(), close))) left++;
+    if (!left && g && g.linked && g.tried[+close] < 3) { const n = g.tried[+close]++, s = new Station(ids[0], { width: 30, close, shield: n === 1 ? 1 : 0, power: n === 2 ? 1 : 0, damage: n === 2 ? 0.5 : 0 }); paint(g, s, 1); s.rest(); return 1; }   // the driver finishes a shader when it first draws: hull, shield and lights one by one, here and not on arrival
     return left;
   }
+  // Free the meshes of all stations that which(id, close) names.
+  const drop = which => store.drop((key, close) => which(MESHES[key].def.id, close));
 
   // ── drawing ─────────────────────────────────────────────────────────────
-  // TODO(SH-28): this block is ship_rig.js word for word (tools/station_demo/check_station.js compares them). Replace it
-  // with the export ShipRig.glsl = { SHEAR, KEY, LU, LV, VERT, VERT_D, FRAG, VERT_S, FRAG_S, VERT_F, FRAG_F }.
-  const SHEAR = 0.32, KEY = norm([-0.5, 0.66, 0.62]), v3 = a => `vec3(${a.map(v => v.toFixed(5)).join(',')})`, LU = norm(cross([0, 1, 0], KEY)), LV = cross(KEY, LU);
-  const HEAD = `uniform mat3 uR; uniform vec3 uC; uniform vec4 uCell; uniform vec2 uAtlas; uniform float uShear; uniform float uRecoil; uniform vec4 uBall; uniform vec4 uSh; uniform vec4 uAt;
-    vec4 place(vec3 v) { float s = uCell.z / (1.0 - v.z * uCell.w); return vec4((vec2(v.x, v.y + uShear * v.z) * s + uCell.xy) / uAtlas * 2.0 - 1.0, -v.z * 0.3, 1.0); }`;
-  const VERT = `${HEAD} attribute vec4 aCol; attribute vec4 aMat; attribute vec4 aCell; attribute vec4 aLit; varying vec3 vN; varying vec3 vL; varying vec4 vC; varying vec4 vM; varying vec4 vP; varying vec4 vG; varying vec3 vS;
-    void main() { vec3 p = position * uAt.w + uAt.xyz; vL = p; p.x -= aLit.z * uRecoil; vN = uR * normal; vC = aCol; vM = aMat; vP = aCell; vG = aLit; gl_Position = place(uR * (p - uC));
-      vec3 q = uR * (p - uBall.xyz) / uBall.w + vN * 0.012; vS = vec3((uSh.xy + vec2(dot(q, ${v3(LU)}), dot(q, ${v3(LV)})) * uSh.z) * 0.5 + 0.5, 0.5 - 0.5 * dot(q, ${v3(KEY)}) - 0.004); }`;
-  const VERT_D = `${HEAD} attribute vec4 aLit; void main() { vec3 p = position * uAt.w + uAt.xyz; p.x -= aLit.z * uRecoil; vec3 q = uR * (p - uBall.xyz) / uBall.w; gl_Position = vec4(uSh.xy + vec2(dot(q, ${v3(LU)}), dot(q, ${v3(LV)})) * uSh.z, -dot(q, ${v3(KEY)}), 1.0); }`;
-  const NOISE = `float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-    float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-      return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
-  const FRAG = `precision highp sampler2DShadow;
-    uniform sampler2DShadow uDepth; uniform vec3 uV; uniform float uPx; uniform float uT; uniform vec3 uJet; uniform float uPower; uniform vec4 uFlash; uniform float uShield; uniform float uDamage; uniform vec3 uHurt[5]; uniform vec4 uSh; uniform vec4 uBall; uniform vec4 uFar;
-    varying vec3 vN; varying vec3 vL; varying vec4 vC; varying vec4 vM; varying vec4 vP; varying vec4 vG; varying vec3 vS;
-    ${NOISE}
-    const vec3 L = ${v3(KEY)};
-    float shade() { float r = (0.014 + 0.6 * uPx) / uBall.w * uSh.z * 0.5, a = 0.0; for (int i = 0; i < TAPS; i++) { float t = float(i) * 2.4 + 0.7; a += texture(uDepth, vec3(vS.xy + vec2(cos(t), sin(t)) * r * sqrt((float(i) + 0.5) / float(TAPS)), vS.z)); } return a / float(TAPS); }
-    vec3 room(vec3 r) {                                              // what shiny metal sees: dark below, a big warm lamp, a violet nebula
-      vec3 c = mix(vec3(0.05, 0.05, 0.09), vec3(0.33, 0.35, 0.42), smoothstep(-0.5, 0.95, dot(r, vec3(-0.2, 0.62, 0.62)))); c += vec3(1.7, 1.5, 1.2) * smoothstep(0.80, 0.97, dot(r, L));
-      return c + vec3(0.20, 0.18, 0.40) * smoothstep(0.45, 0.95, dot(r, ${v3(norm([0.8, -0.5, 0.25]))})); }
-    void main() {
-      float kind = floor(vM.y * 15.0 + 0.5), gl = vM.x, wear = vM.z, b = 0.0, line = 0.0, lip = 0.0; vec3 n0 = normalize(vN), n = n0, col = vC.rgb;
-      float mid = vn(vL * 17.0), fine = FINE, big = BIG;                // the far version leaves out what is smaller than a pixel
-      if (vP.z > 0.0) {                                              // panel: groove, rolled edge, bolts. Line width follows the size on screen
-        vec2 e = min(vP.xy, vP.zw - vP.xy); float d = min(e.x, e.y), g = max(0.0042, uPx * 0.42), soft = max(uPx * 0.8, 0.002);
-        if (kind == 5.0) { line = (1.0 - smoothstep(g, g + soft, d)) * 0.6; vec2 q = vP.xy; float along = e.x < e.y ? q.y : q.x; float st = smoothstep(0.35, 0.22, abs(fract(along / 0.022) - 0.5)) * smoothstep(0.017, 0.014, d); if (uPx < 0.006) line = max(line, st * 0.85); }
-        else { line = 1.0 - smoothstep(g * 0.6, g * 0.6 + soft, d); lip = smoothstep(g * 0.6, g + soft, d) * (1.0 - smoothstep(g * 2.2 + soft, g * 4.0 + soft, d)); b += smoothstep(0.0, 0.016, d) * 0.55 * smoothstep(0.02, 0.006, uPx); }
-        if (vG.w > 0.5 && uPx < 0.011) { vec2 cnt = max(vec2(1.0), floor(vP.zw / 0.052)), sp = vP.zw / cnt, near = (floor(vP.xy / sp) + 0.5) * sp, at = vec2(e.x < e.y ? (vP.x < vP.z * 0.5 ? 0.0155 : vP.z - 0.0155) : near.x, e.x < e.y ? near.y : (vP.y < vP.w * 0.5 ? 0.0155 : vP.w - 0.0155)); float r = length(vP.xy - at) / 0.0058; b += sqrt(max(0.0, 1.0 - r * r)) * 0.55; line = max(line, smoothstep(0.7, 1.0, r) * (1.0 - smoothstep(1.0, 1.0 + 0.5 + uPx * 80.0, r)) * 0.5); col = mix(col, col * 1.15 + 0.03, 1.0 - smoothstep(0.8, 1.0, r)); }
-      }
-      if (kind == 0.0) { col *= 0.93 + 0.09 * big + 0.06 * mid; b += fine * 0.05 + mid * 0.10; float chip = smoothstep(0.66, 0.74, mid * 0.62 + fine * 0.22 + lip * 0.24) * wear; col = mix(col, vec3(0.62, 0.58, 0.55), chip * 0.30); col = mix(col, col * vec3(0.62, 0.55, 0.52), smoothstep(0.52, 0.86, vn(vL * vec3(7.0, 11.0, 13.0) + 4.0)) * wear * 0.42); }
-      else if (kind == 1.0) { col *= 0.88 + 0.2 * mid; b += fine * 0.05; }
-      else if (kind == 5.0) { b += vn(vL * vec3(150.0, 60.0, 150.0)) * 0.10; col *= 0.9 + 0.16 * mid; }
-      else if (kind == 6.0) { float dent = vn(vL * 11.0 + 2.0) * 0.7 + mid * 0.45; float near = smoothstep(0.011, 0.003, uPx); b += dent * 1.9 * near; col *= mix(0.80, 0.46 + 0.86 * dent * dent + 0.16 * fine, 0.35 + 0.65 * near); float r = smoothstep(0.55, 0.72, vn(vL * 9.0 + 7.0) * 0.75 + fine * 0.3) * wear; col = mix(col, vec3(0.70, 0.34, 0.16), r * 0.42); col = mix(col, col * 0.45, smoothstep(0.62, 0.8, vn(vL * 6.0 + 13.0) * 0.8 + fine * 0.2) * wear * 0.6); }
-      else if (kind == 9.0) { float opal = step(0.97, gl), two = smoothstep(0.42, 0.72, vn(vL * vec3(4.5, 5.0, 6.0) * (1.0 + 1.6 * opal) + 9.0) * 0.8 + mid * 0.2); col = mix(col, vec3(0.50, 0.33, 0.72) + opal * vec3(0.04, 0.05, 0.22), two * wear) * (0.92 + 0.12 * mid); col += opal * vec3(0.30, 0.34, 0.30) * smoothstep(0.55, 0.8, vn(vL * vec3(9.0, 5.0, 13.0) + 3.0)); b += fine * 0.03; }
-      else if (kind == 7.0) b += mid * 0.05;
-      float burn = 0.0, ember = 0.0;
-      if (uDamage > 0.0) for (int i = 0; i < 5; i++) { float on = smoothstep(float(i) * 0.19, float(i) * 0.19 + 0.16, uDamage); if (on <= 0.0) continue; float r = length((vL - uHurt[i]) * vec3(1.0, 0.7, 1.0)) / (0.085 + 0.075 * on) + (vn(vL * 26.0 + float(i) * 9.0) - 0.5) * 0.75; burn = max(burn, (1.0 - smoothstep(0.55, 1.15, r)) * on); ember = max(ember, smoothstep(0.22, 0.31, r) * (1.0 - smoothstep(0.31, 0.42, r)) * on * (0.35 + 0.65 * vn(vL * 40.0 + uT * 0.6))); b -= (1.0 - smoothstep(0.2, 0.36, r)) * on * 0.8; line = max(line, (1.0 - smoothstep(0.22, 0.34, r)) * on); }
-      if (BUMP && kind != 3.0 && kind != 4.0) {                      // bump: height b in hundredths of a unit
-        vec3 dx = dFdx(vL), dy = dFdy(vL), m = normalize(cross(dx, dy)); vec3 r1 = cross(dy, m), r2 = cross(m, dx); float det = dot(dx, r1); vec3 g = (dFdx(b) * r1 + dFdy(b) * r2) * 0.01 / (abs(det) < 1e-9 ? 1e-9 : det); g *= min(1.0, 0.8 / max(length(g), 1e-4)); n = normalize(n0 - ROT * g); }
-      vec3 alb = pow(clamp(col, 0.0, 1.0), vec3(2.2)); alb *= 1.0 - 0.72 * line; alb = mix(alb, alb * 1.3 + 0.03, lip * 0.5); alb = mix(alb, vec3(0.016, 0.013, 0.014), burn * 0.93);
-      float ao = vC.a * (1.0 - 0.35 * line), nl = dot(n, L), sh = shade(), k = smoothstep(-0.20, 0.95, nl) * mix(0.06, 1.0, sh), nv = max(dot(n, uV), 0.0), fr = pow(1.0 - nv, 3.0), up = 0.5 + 0.5 * dot(n, vec3(0.0, 0.55, 0.835)), sp = mix(0.2, 1.0, sh) * ao;
-      vec3 amb = mix(vec3(0.08, 0.06, 0.10), vec3(0.21, 0.22, 0.28), up) * mix(vec3(ao), vec3(sqrt(ao), ao, ao * 0.96), 0.45);
-      vec3 rim = vec3(0.30, 0.34, 0.62) * smoothstep(0.1, 0.9, dot(n, ${v3(norm([0.72, -0.62, 0.2]))})) * (0.35 + 0.65 * ao);
-      vec3 c, R = reflect(-uV, n); float nh = max(dot(n, normalize(L + uV)), 0.0);
-      if (kind == 1.0 || kind == 6.0) { float m = (kind == 1.0 ? 1.0 : 0.42) * (1.0 - burn); vec3 cm = alb * (room(R) * mix(0.7, 1.3, gl) * mix(0.45, 1.0, sh) * ao + amb * 0.6 + k * vec3(0.70, 0.62, 0.50)); vec3 cp = alb * (k * vec3(1.32, 1.18, 0.97) + amb); c = mix(cp, cm, m) + pow(nh, mix(14.0, 90.0, gl)) * mix(0.08, 0.5, gl) * sp * vec3(1.0, 0.95, 0.86); }
-      else if (kind == 2.0) { float core = pow(nv, 1.5), glow = smoothstep(0.30, 0.95, core * (0.55 + 0.75 * vn(vL * 15.0 + vec3(0.0, uT * 0.25, 2.0)))); c = mix(alb * vec3(0.30, 0.17, 0.16), alb * 1.25 + pow(alb, vec3(0.5)) * 0.16, glow); c = mix(c * (1.0 - 0.5 * uDamage), room(R) * 0.8, 0.14 + 0.6 * fr); c += pow(nh, 220.0) * 1.6 * sh + smoothstep(0.86, 0.9, dot(R, normalize(vec3(-0.75, 0.5, 0.45)))) * 0.16; }
-      else if (kind == 7.0) { c = alb * (k * vec3(1.3, 1.25, 1.25) + amb * 0.9) + alb * pow(alb, vec3(0.35)) * (0.5 + 0.4 * vn(vL * 9.0 + uT * 0.12)) + room(R) * (0.10 + 0.4 * fr) * ao + pow(nh, 60.0) * 0.6 * sp; }
-      else if (kind == 8.0) c = alb * 0.25 * ao;
-      else c = alb * (k * vec3(1.32, 1.18, 0.97) * mix(ao, 1.0, 0.25) + amb) + (pow(nh, mix(10.0, 95.0, gl)) * mix(0.035, 0.75, gl * gl) + pow(nh, 5.0) * 0.045) * sp * vec3(1.0, 0.96, 0.9) * (1.0 - burn);
-      c += fr * (0.05 + 0.2 * smoothstep(-0.1, 0.8, n.y)) * mix(vec3(0.85, 0.92, 1.0), alb * 2.2, 0.5) * ao + rim * (alb * 1.1 + 0.05);
-      c += alb * uJet * vG.x * uPower * 2.6 + (alb + 0.02) * uFlash.rgb * vG.y * uFlash.a * 3.4;
-      if (kind == 3.0) { float alive = uDamage > 0.3 ? step(uDamage * 0.75 - 0.15, vn(vec3(floor(uT * 9.0), floor(vL.xz * 7.0)))) : 1.0; c = mix(alb * 0.25, pow(vC.rgb, vec3(2.2)) * (0.75 + 0.4 * nv) + 0.02, 0.15 + 0.85 * alive); }
-      if (kind == 4.0) c = mix(uJet * (0.35 + 0.9 * uPower), vec3(1.0), 0.45 * gl * min(1.0, uPower)) * mix(0.35, 1.4, gl) + 0.02;
-      c += vec3(1.0, 0.34, 0.06) * ember * (0.8 + 0.7 * sin(uT * 7.0 + vL.x * 30.0)) * 0.9;
-      if (uShield > 0.0) { float z = abs(vn(vL * 7.0 + vec3(0.0, uT * 3.0, uT * 1.7)) - 0.5); c = mix(c, c * 0.55 + vec3(0.10, 0.38, 0.80) * (0.35 + 0.65 * k) , uShield * 0.42) + vec3(0.35, 0.8, 1.0) * uShield * (fr * 1.1 + smoothstep(0.035, 0.0, z) * 0.7); }
-      if (uFar.w > 0.0) { c *= 1.0 + uFar.w * 1.5 * smoothstep(0.30, 0.04, max(c.r, max(c.g, c.b))); c += uFar.w * uFar.rgb * smoothstep(0.85, 0.25, nv); }   // small on screen: dark paint is lifted and the outline takes the light of its side
-      c = c / (1.0 + max(c - 0.72, 0.0) * 0.55); gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(0.4545)), 1.0);
-    }`.replace('n0 - ROT * g', 'n0 - uR * g').replace('uniform vec3 uV;', 'uniform vec3 uV; uniform mat3 uR;');
-  // Shield bubble: bright at the rim, cells that light up where the hit landed, a ring running out from it.
-  const FRAG_S = `uniform float uShield; uniform float uT; uniform vec3 uV; uniform vec4 uHit; varying vec3 vN; varying vec3 vL; ${NOISE}
-    float hexes(vec2 p) { p *= 13.0; vec2 s = vec2(1.0, 1.732), a = mod(p, s) - s * 0.5, b = mod(p + s * 0.5, s) - s * 0.5, g = abs(dot(a, a) < dot(b, b) ? a : b); return smoothstep(0.40, 0.49, max(g.x, dot(g, normalize(s)))); }
-    void main() { float nv = abs(dot(normalize(vN), uV)), fr = pow(1.0 - nv, 2.2), d = distance(vL.xz, uHit.xy), age = 1.0 - uShield, near = exp(-d * d * 7.0), ring = smoothstep(0.12, 0.0, abs(d - age * 1.7)) * (1.0 - age);
-      float a = uShield * (fr * 0.95 + 0.03 + hexes(vL.xz) * (0.07 + 0.7 * near + 0.45 * ring) + near * 0.30 + ring * 0.25) * (0.85 + 0.3 * vn(vL * 6.0 + uT * 2.0)); a = clamp(a, 0.0, 0.95); vec3 c = mix(vec3(0.16, 0.55, 1.0), vec3(0.85, 0.98, 1.0), clamp(fr * fr * 0.8 + near * 0.6 + ring * 0.4, 0.0, 1.0)); gl_FragColor = vec4(c * a, a * max(max(c.r, c.g), c.b)); }`;
-  const VERT_S = `${HEAD} varying vec3 vN; varying vec3 vL; void main() { vN = uR * normal; vL = position; gl_Position = place(uR * (position - uC)); }`;
-  // Flames, flashes and smoke: flat pictures that always face the viewer, all ships in one mesh.
-  // aQ = u, v, type, seed + time; aA colour and strength; aB second colour and a free number.
-  const VERT_F = 'attribute vec4 aQ; attribute vec4 aA; attribute vec4 aB; uniform vec2 uAtlas; varying vec4 vQ; varying vec4 vA; varying vec4 vB; void main() { vQ = aQ; vA = aA; vB = aB; gl_Position = vec4(position.xy / uAtlas * 2.0 - 1.0, -position.z * 0.3, 1.0); }';
-  const FRAG_F = `varying vec4 vQ; varying vec4 vA; varying vec4 vB; ${NOISE}
-    void main() { float x = vQ.x, y = vQ.y, ty = vQ.z, t = vQ.w, a = 0.0; vec3 c = vA.rgb;
-      if (ty < 0.5) {                                                // flame: x 0 nozzle to 1 tip, y -1..1
-        float push = vB.w, n = vn(vec3(x * 3.2 - t * 9.0, y * 1.6 + t, t * 0.7)) - 0.5, m = vn(vec3(x * 7.0 - t * 15.0, y * 3.0, t)) - 0.5; y += (n * 0.62 + m * 0.28) * x * 0.8;
-        float w = 0.66 * pow(max(0.0, 1.0 - x), 0.55) * (0.78 + 0.5 * sin(min(1.0, x * 1.9) * 3.14159)), d = abs(y) / max(w, 0.001), body = (1.0 - smoothstep(0.62, 1.0, d)) * (1.0 - smoothstep(0.80, 1.0, x + n * 0.25)), mid = 1.0 - smoothstep(0.35, 0.72, d + x * 0.62), core = 1.0 - smoothstep(0.15, 0.55, d + x * 1.25);
-        core += push * 0.5 * smoothstep(0.55, 1.0, sin(x * 26.0 - 1.0)) * (1.0 - smoothstep(0.1, 0.55, d)) * (1.0 - x);
-        c = mix(vB.rgb, mix(vB.rgb, vA.rgb, 0.62) + 0.04, mid); c = mix(c, vA.rgb * 0.75 + 0.27, clamp(core, 0.0, 1.0)); a = clamp(body * (0.55 + 0.45 * mid + core), 0.0, 1.0) * vA.a; }
-      else if (ty < 1.5) { float d = length(vQ.xy); a = pow(max(0.0, 1.0 - d), 2.4) * vA.a; }
-      else if (ty < 2.5) { float d = length(vQ.xy), s = exp(-abs(y) * 16.0) * exp(-abs(x) * 3.6) + exp(-abs(x) * 16.0) * exp(-abs(y) * 5.5) * 0.6; a = clamp(s + exp(-d * 7.5) * 1.3, 0.0, 1.0) * (1.0 - smoothstep(0.7, 1.0, d)) * vA.a; c = mix(vA.rgb, vec3(1.0), smoothstep(0.4, 1.0, a)); }
-      else if (ty < 3.5) { float age = vB.w, d = length(vQ.xy) / (0.45 + 0.45 * sqrt(age)), n = vn(vec3(vQ.xy * 2.6, t)) * 0.7 + vn(vec3(vQ.xy * 6.0, t + 3.0)) * 0.3; d += (n - 0.5) * 0.95; float heat = 1.0 - smoothstep(0.1, 0.9, d + age * 0.7); c = mix(vB.rgb * 0.5, vB.rgb, heat); c = mix(c, vA.rgb, smoothstep(0.45, 0.85, heat)); a = (1.0 - smoothstep(0.7, 1.0, d)) * (1.0 - smoothstep(0.35, 1.0, age)) * vA.a; }
-      else if (ty < 4.5) { float n = vn(vec3(vQ.xy * 1.9, t)) * 0.65 + vn(vec3(vQ.xy * 4.7, t * 1.3)) * 0.35, d = length(vQ.xy) + (n - 0.5) * 0.7, l = clamp(dot(normalize(vec3(vQ.xy, 0.75)), vec3(-0.55, 0.6, 0.55)) * 0.6 + 0.45 + (n - 0.5) * 0.5, 0.0, 1.0); c = vA.rgb * (0.4 + 0.85 * l) + vB.rgb * vB.w * smoothstep(0.55, 0.1, d); a = (1.0 - smoothstep(0.62, 0.95, d)) * vA.a; gl_FragColor = vec4(c * a, a); return; }
-      else { float w = (1.0 - smoothstep(0.0, 1.0, abs(y))) * smoothstep(0.0, 0.06, x) * pow(max(0.0, 1.0 - x), 0.7); a = clamp(w * 1.4, 0.0, 1.0) * vA.a; c = mix(vA.rgb, vec3(1.0), smoothstep(0.45, 1.0, w)); }
-      gl_FragColor = vec4(c * a, a * max(max(c.r, c.g), max(c.b, 0.001))); }`;
-  // end of the copy
-
   // What a station adds to the ship's shader: lamp codes, owner colour, the capture wave, a burnt-out hull, feelers.
   const swap = (s, pairs) => pairs.reduce((t, [a, b]) => { if (!t.includes(a)) throw Error('station_rig: ship shader changed: ' + a); return t.replace(a, () => b); }, s);
   const BEND = ['p.x -= aLit.z * uRecoil;', 'p += aLit.z * uRecoil * vec3(sin(uT * 0.9 + p.z * 5.0 + p.x * 3.0), 0.5 * sin(uT * 0.7 + p.x * 4.0), cos(uT * 0.75 + p.x * 5.0 - p.z * 2.0));'];
@@ -420,126 +345,171 @@ const StationRig = (() => {
       float on = uState.x, dock = uState.y, war = uState.z;
       if (q == 1.0) return on * mix(1.0, 0.16, smoothstep(0.86, 0.90, sin(uT * 0.06 + ph * 6.283))) * (1.0 - 0.35 * war);
       if (q == 2.0) return on * (0.28 + 1.0 * pow(0.5 + 0.5 * sin(uT * mix(2.1, 7.0, war) + ph * 6.283), mix(9.0, 3.0, war)));
-      if (q == 3.0) { float run = fract(uT * mix(0.22, 0.95, dock) - ph); return on * mix(0.55, 0.45, dock) + on * mix(0.6, 1.2, dock) * exp(-run * 5.0); }
+      if (q == 3.0) { on = max(on, 0.8) * (1.0 - uState.w); float run = fract(uT * mix(0.22, 0.95, dock) - ph); return on * mix(0.55, 0.45, dock) + on * mix(0.6, 1.2, dock) * exp(-run * 5.0); }   // the landing place stays lit when the rest is out: that is where to go
       if (q == 5.0) return on * (0.86 + 0.14 * sin(uT * 1.6));
       if (q == 6.0) return on * (0.55 + 0.55 * pow(0.5 + 0.5 * sin(uT * mix(1.3, 4.2, war) - length(vL) * 9.0 + ph * 3.0), 2.0));
       if (q == 7.0) return on * war * step(0.5, fract(uT * 1.4 + ph));
       if (q == 8.0) return on * (0.75 + 0.25 * sin(uT * mix(0.9, 6.0, war) + ph * 6.0));
       return on; }
     void main() {`],
-    ['if (kind == 3.0) { float alive', `if (kind == 3.0) { float q = floor(gl * 10.0 + 0.5), v = lampAt(q, wear); vec3 paint = vC.rgb; float cap = length(vL.xz) + uWave.y; if (q == 5.0) paint = cap < uWave.x ? uOwner.rgb : uOld.rgb; if (q == 8.0 || q == 6.0) paint = mix(paint, vec3(1.0, 0.16, 0.22), uState.z * 0.9); if (q == 2.0) paint = mix(paint, vec3(1.0, 0.12, 0.10), uState.z);
+    ['if (kind == 3.0) { float alive', `if (kind == 3.0) { float q = floor(gl * 10.0 + 0.5), v = lampAt(q, wear); vec3 paint = vC.rgb; float cap = length(vL.xz) + uWave.y; if (q == 5.0) paint = cap < uWave.x ? uOwner.rgb : uOld.rgb; if (q == 8.0 || q == 6.0) { paint = mix(paint, uOwner.rgb, uOwner.a); paint = mix(paint, vec3(1.0, 0.16, 0.22), uState.z * 0.9); } if (q == 2.0) paint = mix(paint, vec3(1.0, 0.12, 0.10), uState.z);
         float cut = uDamage > 0.3 ? step(uDamage * 0.75 - 0.15, vn(vec3(floor(uT * 9.0), floor(vL.xz * 7.0)))) : 1.0; vec3 lp = pow(paint, vec3(2.2)); c = lp * 0.10 + 0.004 + (lp * (0.75 + 0.45 * nv) + 0.02) * v * cut; }
       if (false) { float alive`],
     ['alb = mix(alb, vec3(0.016, 0.013, 0.014), burn * 0.93);', 'alb = mix(alb, vec3(0.016, 0.013, 0.014), burn * 0.93); alb *= mix(1.0, 0.10 + 0.30 * smoothstep(0.35, 0.75, vn(vL * 5.0 + 3.0)), uState.w);'],
-    ['c += vec3(1.0, 0.34, 0.06) * ember', 'if (uWave.z > 0.0) { float cap = (length(vL.xz) + uWave.y - uWave.x) / 0.07; c += pow(uOwner.rgb, vec3(1.6)) * exp(-cap * cap) * uWave.z * (0.35 + 0.65 * up); }\n      c += vec3(1.0, 0.34, 0.06) * ember'],
+    ['c += vec3(1.0, 0.34, 0.06) * ember', 'float away = smoothstep(0.25, -0.9, (0.5 - gl_FragCoord.z) / 0.15); c = mix(c, c * vec3(0.42, 0.44, 0.58), away * (kind == 3.0 ? 0.35 : 0.85));   // the far side lies in the dusk\n      if (uWave.z > 0.0) { float cap = (length(vL.xz) + uWave.y - uWave.x) / 0.07; c += pow(uOwner.rgb, vec3(1.6)) * exp(-cap * cap) * uWave.z * (0.35 + 0.65 * up); }\n      c += vec3(1.0, 0.34, 0.06) * ember'],
   ]);
 
-  const SHADOW = 1024, CLOSE = 300, MOST = 2048; let gpu = null;         // MOST: longest side of a kept picture, in device px
+  const SHADOW = 1024, CLOSE = 300; let gpu = null;                   // CLOSE: device px of width from which the finer mesh is used
   const available = () => typeof CharRig !== 'undefined' && CharRig.available();
+  const four = () => ({ value: [0, 0, 0, 0] }), sized = (v, step) => v + step - 1 & ~(step - 1);
   function open() {
-    const r = available() ? CharRig.renderer() : null; if (!r) return null; const life = CharRig.revived(), was = gpu ? gpu.was : [r.domElement.width, r.domElement.height]; if (gpu && gpu.life === life) return gpu;   // after a lost context the old GPU objects are gone: start afresh
+    const r = available() ? CharRig.renderer() : null; if (!r) return null; const life = CharRig.revived(); if (gpu && gpu.life === life) return gpu;   // after a lost context the old GPU objects are gone: start afresh
     const depth = new THREE.DepthTexture(SHADOW, SHADOW, THREE.UnsignedShortType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
-    const rt = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: depth, format: THREE.RedFormat }), U = v => ({ value: v }), Z = () => U([0, 0, 0, 0]);
-    const u = { uDepth: U(depth), uR: U([1, 0, 0, 0, 1, 0, 0, 0, 1]), uC: U([0, 0, 0]), uCell: U([0, 0, 1, 0]), uAtlas: U([1, 1]), uShear: U(0), uRecoil: U(0), uAt: U([0, 0, 0, 1]), uBall: U([0, 0, 0, 1]), uSh: U([0, 0, 0.985, 0]), uV: U([0, 0, 1]), uPx: U(0.01), uT: U(0), uJet: U([0, 0, 0]), uPower: U(0), uFlash: Z(), uShield: U(0), uDamage: U(0), uHurt: U(new Float32Array(15)), uHit: Z(), uFar: Z(), uState: Z(), uOwner: Z(), uOld: Z(), uWave: U([0, 0, 0]) };
+    const rt = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: depth, format: THREE.RedFormat }), U = v => ({ value: v });
+    const u = { uDepth: U(depth), uR: U(null), uC: U(null), uCell: four(), uAtlas: U([1, 1]), uShear: U(0), uRecoil: U(0), uAt: U([0, 0, 0, 1]), uBall: U(null), uSh: U([0, 0, 0.985, 0]), uV: U([0, 0, 1]), uPx: U(0.01), uT: U(0), uJet: U([0, 0, 0]), uPower: U(0), uFlash: four(), uShield: U(0), uDamage: U(0), uHurt: U(null), uHit: U(null), uFar: four(), uState: four(), uOwner: four(), uOld: four(), uWave: U(null) };
     const mat = (vertexShader, fragmentShader, o) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, ...o }), veil = { transparent: true, depthWrite: false, blending: 5, blendSrc: 201, blendDst: 205, blendEquation: 100 };   // CustomBlending: One, OneMinusSrcAlpha
-    const g = gpu = { r, life, canvas: r.domElement, was, rt, u, cam: new THREE.OrthographicCamera(), scene: new THREE.Scene(), lit: mat(HULL_V, '#define TAPS 6\n#define BUMP true\n#define FINE vn(vL * 60.0)\n#define BIG vn(vL * 5.0)\n' + HULL_F), far: mat(HULL_V, '#define TAPS 3\n#define BUMP false\n#define FINE 0.5\n#define BIG 0.5\n' + HULL_F), deep: mat(DEEP_V, 'void main() { gl_FragColor = vec4(1.0); }'), veil: mat(VERT_S, FRAG_S, veil), fx: mat(VERT_F, FRAG_F, { ...veil, side: THREE.DoubleSide }), pool: [], painted: 0 };
-    const n = 512, geo = new THREE.BufferGeometry(), ix = new Uint16Array(n * 6); for (let i = 0; i < n; i++) ix.set([0, 1, 2, 0, 2, 3].map(v => v + i * 4), i * 6); for (const [k, w] of FXA) { const a = new THREE.BufferAttribute(new Float32Array(n * 4 * w), w); a.usage = 35048; geo.setAttribute(k, a); } geo.setIndex(new THREE.BufferAttribute(ix, 1));   // 35048 = DYNAMIC_DRAW
-    g.scene.matrixWorldAutoUpdate = false; g.fxMesh = new THREE.Mesh(geo, g.fx); g.fxMesh.frustumCulled = false; g.fxMesh.renderOrder = 3; g.scene.add(g.fxMesh); g.bubble = actor(g, g.veil, 2); g.domes = {}; return g;
+    const g = gpu = { r, life, canvas: r.domElement, rt, u, cam: new THREE.OrthographicCamera(), scene: new THREE.Scene(), lit: mat(HULL_V, '#define TAPS 6\n#define BUMP true\n#define FINE vn(vL * 60.0)\n#define BIG vn(vL * 5.0)\n' + HULL_F), far: mat(HULL_V, '#define TAPS 3\n#define BUMP false\n#define FINE 0.5\n#define BIG 0.5\n' + HULL_F), deep: mat(DEEP_V, 'void main() { gl_FragColor = vec4(1.0); }'), veil: mat(VERT_S, FRAG_S, veil), fx: mat(VERT_F, FRAG_F, { ...veil, side: THREE.DoubleSide }), pool: [], painted: 0, linked: false, tried: [0, 0], fxN: 0, domes: {} };
+    g.scene.matrixWorldAutoUpdate = false; g.fxMesh = new THREE.Mesh(new THREE.BufferGeometry(), g.fx); g.fxMesh.frustumCulled = false; g.fxMesh.renderOrder = 3; g.scene.add(g.fxMesh); g.bubble = actor(g, g.veil, 2);
+    // the shaders compile beside the game: nothing is drawn with them until they are linked
+    const stage = (...ms) => { const s = new THREE.Scene(); for (const m of ms) s.add(new THREE.Mesh(new THREE.BufferGeometry(), m)); return s; }; r.setRenderTarget(rt); const deep = r.compileAsync(stage(g.deep), g.cam); r.setRenderTarget(null);
+    Promise.all([deep, r.compileAsync(stage(g.lit, g.far, g.veil, g.fx), g.cam)]).then(() => { g.linked = true; }); return g;
   }
-  function actor(g, material, order) { const q = new THREE.Mesh(new THREE.BufferGeometry(), material); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = order; q.onBeforeRender = (r, s, c, geo, m) => { for (const k in q.dress) g.u[k].value = q.dress[k]; m.uniformsNeedUpdate = true; }; g.scene.add(q); return q; }
+  // One mesh on the stage. o: its place in the station (see lay), whose uniforms are set just before it is drawn.
+  function actor(g, material, order) { const q = new THREE.Mesh(new THREE.BufferGeometry(), material); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = order; q.onBeforeRender = (r, s, c, geo, m) => { const o = q.o, u = g.u; u.uR.value = o.R; u.uC.value = o.C; u.uBall.value = o.ball; u.uHurt.value = o.sore; u.uWave.value = o.wave; m.uniformsNeedUpdate = true; }; g.scene.add(q); return q; }
   // The shield: one round dome over everything, in the station's own units.
-  function dome(g, id, R) { if (g.domes[id]) return g.domes[id]; const geo = new THREE.BufferGeometry(), p = [], n = [], ix = [], A = 48, B = 14, H = 0.42; for (let j = 0; j <= B; j++) for (let i = 0; i < A; i++) { const u = j * PI / B, v = i * TAU / A, s = sin(u); p.push(R * s * cos(v), 0.1 + H * cos(u), R * s * sin(v)); n.push(...norm([s * cos(v) / R, cos(u) / H, s * sin(v) / R])); if (j < B) { const a = j * A + i, b = j * A + (i + 1) % A; ix.push(a, b, a + A, b, b + A, a + A); } } geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3)); geo.setIndex(ix); return g.domes[id] = geo; }
-  // Frees the shadow map and gives the shared canvas back at the smaller of its first and its present size. Meshes stay.
-  function release() { if (!gpu) return; const g = gpu; gpu = null; g.rt.depthTexture.dispose(); g.rt.dispose(); g.fxMesh.geometry.dispose(); for (const k in g.domes) g.domes[k].dispose(); for (const m of [g.lit, g.far, g.deep, g.veil, g.fx]) m.dispose(); g.r.setSize(min(g.was[0], g.canvas.width), min(g.was[1], g.canvas.height), false); }
-
-  const FXA = [['position', 3], ['aQ', 4], ['aA', 4], ['aB', 4]];
-  function flushEffects(g, list) {
-    const [P, Q, A, B] = FXA.map(a => g.fxMesh.geometry.attributes[a[0]].array); let v = 0; if (list.length > 512) list.length = 512;
-    for (const q of list) { const l = hypot(q.ax, q.ay) || 1, nx = -q.ay / l * q.w, ny = q.ax / l * q.w; for (const [u, w] of [[0, -1], [1, -1], [1, 1], [0, 1]]) { const f = q.mid ? u * 2 - 1 : u; P[v * 3] = q.x + g.at[0] + q.ax * f + nx * w; P[v * 3 + 1] = q.y + g.at[1] + q.ay * f + ny * w; P[v * 3 + 2] = q.z; Q[v * 4] = f; Q[v * 4 + 1] = w; Q[v * 4 + 2] = q.type; Q[v * 4 + 3] = q.seed % 97; for (let i = 0; i < 3; i++) { A[v * 4 + i] = q.A[i]; B[v * 4 + i] = q.B[i]; } A[v * 4 + 3] = q.a; B[v * 4 + 3] = q.b; v++; } }
-    for (const [k, w] of FXA) { const a = g.fxMesh.geometry.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, v * w); a.needsUpdate = true; } g.fxMesh.geometry.setDrawRange(0, list.length * 6); g.fxMesh.visible = list.length > 0;
-  }
+  function dome(g, id, R, H) { if (g.domes[id]) return g.domes[id]; const geo = new THREE.BufferGeometry(), p = [], n = [], ix = [], A = 48, B = 14; for (let j = 0; j <= B; j++) for (let i = 0; i < A; i++) { const u = j * PI / B, v = i * TAU / A, s = sin(u); p.push(R * s * cos(v), 0.1 + H * cos(u), R * s * sin(v)); n.push(...norm([s * cos(v) / R, cos(u) / H, s * sin(v) / R])); if (j < B) { const a = j * A + i, b = j * A + (i + 1) % A; ix.push(a, b, a + A, b, b + A, a + A); } } geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3)); geo.setIndex(ix); return g.domes[id] = geo; }
+  // Frees the shadow map and the shared canvas; whoever draws next makes them again, as large as it needs. Meshes, shaders and pictures stay.
+  function release() { if (!gpu || gpu.life !== CharRig.revived()) return; gpu.rt.depthTexture.dispose(); gpu.rt.dispose(); gpu.r.setSize(64, 64, false); }
 
   // ── a station ───────────────────────────────────────────────────────────
-  const EVERY = 1 / 20, SHOT = 0.22, BLAST = 2.6, SWEEP = 1.7; let born = 0;
+  const SHOT = 0.22, BLAST = 2.6, SWEEP = 1.7, HOME = { vex: 0xff3548, krag: 0xffb040, nox: 0xb06cff, station: 0xa34cff }; let born = 0;
+  const inks = {}, ink = h => inks[h] || (inks[h] = rgb(h));          // colours as the shader wants them, each made once
+  // Highest point of a body on the screen, for a width of 1; found once per view.
+  function crest(q, c) { const d = q.data, key = c.pitch * 99 + c.heading; if (d.crestAt !== key) { d.crestAt = key; let y = 0; const m = c.m, P = d.pos; for (let i = 0; i < P.length; i += 9) { const h = P[i + 1] - c.centre[1]; y = max(y, (m[1] * P[i] + m[4] * h + m[7] * P[i + 2]) / (1 - (m[2] * P[i] + m[5] * h + m[8] * P[i + 2]) * c.persp)); } d.crest = -y / 2; } return d.crest; }
   class Station {
     constructor(id, o = {}) {
-      if (!STATIONS[id]) throw Error('no station ' + id); this.def = STATIONS[id]; this.fam = ShipRig.FAMILIES[this.def.family]; this.width = this.def.width; this.heading = 0; this.pitch = PI / 2; this.persp = 0; this.clip = null;
+      if (!STATIONS[id]) throw Error('no station ' + id); this.def = STATIONS[id]; this.fam = ShipRig.FAMILIES[this.def.family]; this.width = this.def.width; this.heading = 0; this.pitch = VIEW * PI / 180; this.persp = NEAR; this.see = null;
       this.owner = null; this.dock = 0; this.alarm = 0; this.damage = 0; this.power = 1; this.aim = null; this.wreck = 0; this.shield = 0; this.hitAt = [0.6, 0, 0, 0];
-      this.t = born++ * 3.1; this.old = null; this.wave = 9; this.blast = 9; this.shot = 9; this.shotBy = 0; this.lamp = null; this.turrets = []; this.turn = this.def.groups.map(() => 0); this.pic = null; this.age = 9; Object.assign(this, o);
+      this.t = born++ * 3.1; this.old = null; this.wave = 9; this.blast = 9; this.shot = 9; this.lamp = null; this.turrets = []; this.turn = this.def.groups.map(() => 0); this.pic = null; this.age = 9;
+      this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.centre = [0, this.def.mid, 0]; this.lo = [0, 0, 0]; this.hi = [0, 0, 0]; this.parts = []; this.stand = { R: this.m, C: this.centre, ball: [0, 0, 0, 1], sore: new Float32Array(15), wave: [0, 0, 0] }; Object.assign(this, o);
+      // every mesh in its place: at, turned by a; q the mesh, the rest its uniforms
+      const lay = (key, group, at, k) => this.parts.push({ key, group, at, k, i: this.parts.length ? this.def.groups.indexOf(group) : -1, a: 0, q: null, R: [1, 0, 0, 0, 1, 0, 0, 0, 1], C: [0, 0, 0], ball: [0, 0, 0, 1], sore: null, wave: [0, 0, 0] });
+      lay(id, null, [0, 0, 0], 0); for (const g of this.def.groups) [g.at || [0, 0, 0], ...g.copies || []].forEach((p, k) => lay(g.key, g, [p[0], p[1] * (this.def.tall || 1), p[2]], k)); this.turnMatrix();
     }
     // Colour of the rim lamps when nobody is named: the faction's.
-    get colour() { return this.owner === null ? { vex: 0xff3548, krag: 0xffb040, nox: 0xb06cff }[this.def.id.split('_')[1]] || 0xa34cff : this.owner; }
-    hit(angle) { this.shield = 1; const a = (angle === undefined ? 0 : angle) - this.heading; this.hitAt = [cos(a) * 0.8, sin(a) * 0.8, 0, 0]; }
-    fire(angle) { if (angle !== undefined) this.aim = angle; this.shot = 0; this.shotBy++; }
+    get colour() { return this.owner === null ? HOME[this.def.id.split('_')[1]] : this.owner; }
+    // The direction on its deck that looks like this angle on the screen.
+    deck(angle) { return atan2(sin(angle) / max(0.2, sin(this.pitch)), cos(angle)) - this.heading; }
+    hit(angle) { this.shield = 1; const a = this.deck(angle || 0); this.hitAt[0] = cos(a) * 0.8; this.hitAt[1] = sin(a) * 0.8; }
+    fire(angle) { if (angle !== undefined) this.aim = angle; this.shot = 0; }
     capture(colour) { this.old = this.colour; this.owner = colour; this.wave = 0; this.power = 1; this.alarm = 0; }
     destroy() { if (!this.wreck) { this.blast = 0; this.wreck = 1; } }
     get burnt() { return this.wreck ? ss(0.12, 0.6, this.blast / BLAST) : 0; }
     advance(dt) {
       this.t += dt; this.age += dt; this.shield = max(0, this.shield - dt * 1.5); this.shot += dt / SHOT; this.wave = min(9, this.wave + dt / SWEEP); this.blast = min(9, this.blast + dt);
-      const e = 1 - exp(-dt * 4), L = this.lamp || (this.lamp = { power: this.wreck ? 0 : this.power, dock: this.dock, alarm: this.alarm }); L.power += ((this.burnt > 0.3 ? 0 : this.power) - L.power) * e; L.dock += (this.dock - L.dock) * e; L.alarm += (this.alarm - L.alarm) * e;
-      this.def.groups.forEach((g, i) => {
-        if (g.spin) this.turn[i] += g.spin * dt * (1 - this.burnt) * (0.25 + 0.75 * L.power);
-        if (g.aim) [g.at, ...g.copies || []].forEach((_, k) => { const rest = 2.6 + k * 3.4 + (L.power > 0.5 ? 0.5 * sin(this.t * 0.33 + k * 2) : 0), T = this.turrets[k] || (this.turrets[k] = { a: rest }), want = this.aim === null || L.power < 0.5 ? rest : this.aim; T.a += clamp(wrap(want - T.a) * (1 - exp(-dt * 7)), -3.4 * dt, 3.4 * dt); });
-      });
+      const e = 1 - exp(-dt * 4), burnt = this.burnt, L = this.lamp || (this.lamp = { power: this.wreck ? 0 : this.power, dock: this.dock, alarm: this.alarm }); L.power += ((burnt > 0.3 ? 0 : this.power) - L.power) * e; L.dock += (this.dock - L.dock) * e; L.alarm += (this.alarm - L.alarm) * e;
+      const G = this.def.groups; for (let i = 0; i < G.length; i++) if (G[i].spin) this.turn[i] += G[i].spin * dt * (1 - burnt) * (0.25 + 0.75 * L.power);
+      for (const o of this.parts) if (o.group && o.group.aim) { const k = o.k, rest = 2.6 + k * 3.4 + (L.power > 0.5 ? 0.5 * sin(this.t * 0.33 + k * 2) : 0), T = this.turrets[k] || (this.turrets[k] = { a: rest }), want = this.aim === null || L.power < 0.5 ? rest : this.deck(this.aim); T.a += clamp(wrap(want - T.a) * (1 - exp(-dt * 7)), -3.4 * dt, 3.4 * dt); }
     }
-    get flat() { return abs(this.pitch - PI / 2) < 0.01; }
-    turnMatrix() { const ch = cos(this.heading), sh = sin(this.heading), cp = cos(this.pitch), sp = sin(this.pitch), col = ([x, y, z]) => { const a = x * ch - z * sh, d = x * sh + z * ch; return [a, y * cp - d * sp, d * cp + y * sp]; }; return [...col([1, 0, 0]), ...col([0, 1, 0]), ...col([0, 0, 1])]; }
-    view(p) { const m = this.m, c = this.centre, a = p[0] - c[0], b = p[1] - c[1], d = p[2] - c[2]; return [m[0] * a + m[3] * b + m[6] * d, m[1] * a + m[4] * b + m[7] * d, m[2] * a + m[5] * b + m[8] * d]; }
-    // Every mesh in its place: { q mesh, at, a turn }.
-    placed(close) { const id = this.def.id, out = [{ q: mesh(id, 0, close), at: [0, 0, 0], a: 0 }]; this.def.groups.forEach((g, i) => [g.at || [0, 0, 0], ...g.copies || []].forEach((p, k) => out.push({ q: mesh(id, i + 1, close), at: p, a: g.aim ? (this.turrets[k] || { a: 0 }).a : this.turn[i], group: g, k }))); return out; }
-    // px from the pivot: 'dock' the landing place, 'top' the highest point of the picture (for a label)
-    point(what) { const p = what === 'dock' ? this.def.dock : null, k = this.width / 2; if (p) return { x: p[0] * k, y: (p[2] - SHEAR * p[1]) * k }; const q = mesh(this.def.id, 0, this.close !== undefined ? this.close : this.width >= CLOSE); return { x: 0, y: min(q.lo[2] - SHEAR * 0.2, ...this.def.groups.map((g, i) => g.at ? 0 : -mesh(this.def.id, i + 1, true).reach)) * k }; }
-    draw(ctx, x, y) { const p = this.pic; if (!p || !available()) return false; const s = p.w0 / this.width; ctx.drawImage(p.c, 0, 0, p.w, p.h, x - p.ox / p.scale / s, y - p.oy / p.scale / s, p.w / p.scale / s, p.h / p.scale / s); return true; }
+    turnMatrix() { const ch = cos(this.heading), sh = sin(this.heading), cp = cos(this.pitch), sp = sin(this.pitch), m = this.m; m[0] = ch; m[1] = -sh * sp; m[2] = sh * cp; m[3] = 0; m[4] = cp; m[5] = sp; m[6] = -sh; m[7] = -ch * sp; m[8] = ch * cp; }
+    // The meshes in their places, and the box round all of them.
+    lay(close) {
+      const { lo, hi } = this; lo.fill(9); hi.fill(-9); let span = 0;
+      for (const o of this.parts) {
+        const g = o.group, q = o.q = store.prepare(o.key, close), r = g ? q.data.reach : 0; o.a = !g ? 0 : g.aim ? (this.turrets[o.k] ? this.turrets[o.k].a : 0) : this.turn[o.i]; o.sore = q.sore; span = max(span, q.data.reach + hypot(o.at[0], o.at[2]));
+        for (let i = 0; i < 3; i++) { lo[i] = min(lo[i], g && i !== 1 ? o.at[i] - r : o.at[i] + q.lo[i]); hi[i] = max(hi[i], g && i !== 1 ? o.at[i] + r : o.at[i] + q.hi[i]); }
+      }
+      this.span = span; return this;
+    }
+    // px from the pivot, of a point of the model
+    place(x, y, z) { const m = this.m; y -= this.centre[1]; const k = this.width / 2 / (1 - (m[2] * x + m[5] * y + m[8] * z) * this.persp); return { x: (m[0] * x + m[3] * y + m[6] * z) * k, y: -(m[1] * x + m[4] * y + m[7] * z) * k }; }
+    // px from the pivot: 'dock' the landing place; 'top' the highest point of the hull, 0 until its mesh is there
+    point(what) {
+      if (what === 'dock') { const p = this.def.dock; return this.place(p[0], p[1] * (this.def.tall || 1), p[2]); }
+      let y = 0; for (const o of this.parts) if (o.q) y = min(y, o.group ? this.place(0, o.at[1] + o.q.hi[1], o.at[2] - (o.group.aim ? 0 : o.q.data.reach)).y : crest(o.q, this) * this.width); return { x: 0, y };
+    }
+    // px from the pivot: the muzzle a shot in this direction leaves from, of the turret nearest to that side; null: no turrets
+    muzzle(angle) {
+      let best = null, far = -9; const a = this.deck(angle), c = cos(a), s = sin(a); for (const o of this.parts) if (o.group && o.group.aim && o.q && o.q.muz.length) { const d = o.at[0] * c + o.at[2] * s; if (d > far) { far = d; best = o; } }
+      if (!best) return null; const m = best.q.muz[0]; return this.place(best.at[0] + m[0] * c, best.at[1] + m[1], best.at[2] + m[0] * s);
+    }
+    draw(ctx, x, y) { const p = this.pic; if (!p || !available() || p.life !== CharRig.revived()) return false; const s = p.scale * p.w0 / this.width; ctx.drawImage(p.c, 0, 0, p.w, p.h, x - p.ox / s, y - p.oy / s, p.w / s, p.h / s); return true; }
+    // Out of sight: give the picture's memory back.
+    rest() { if (this.pic) { this.pic.c.width = this.pic.c.height = 0; this.pic = null; } }
   }
 
-  const twist = (a, p) => [p[0] * cos(a) - p[2] * sin(a), p[1], p[0] * sin(a) + p[2] * cos(a)], back = (a, p) => twist(-a, p);
   // Halos, shots, smoke and the blast, as flat pictures: the same kinds as on the ships.
-  function effects(c, all, S, out) {
-    const k = c.flat ? SHEAR : 0, to = p => { const v = c.view(p), s = S / (1 - v[2] * c.persp); return [v[0] * s, (v[1] + k * v[2]) * s, v[2], s]; }, t = c.t, L = c.lamp, big = c.def.width > 300 ? 1 : 1.7;
-    const spot = (p, r, type, A, a, B, b, seed, lift) => out.push({ x: p[0], y: p[1], z: p[2] + (lift || 0), ax: r * p[3], ay: 0, w: r * p[3], mid: 1, type, seed: seed || 0, A, a, B: B || A, b: b || 0 });
-    const beam = (p, q, w, type, A, a, lift) => { let ax = q[0] - p[0], ay = q[1] - p[1]; const l = hypot(ax, ay) || 1, m = w * p[3]; if (l < m) { ax *= m / l; ay *= m / l; } out.push({ x: p[0], y: p[1], z: (p[2] + q[2]) / 2 + lift, ax, ay, w: m, mid: 0, type, seed: 0, A, a, B: A, b: 0 }); };
-    for (const o of all) {
-      const put = p => add(o.at, twist(o.a, p)), d = max(c.damage, c.burnt);
-      for (const l of o.q.lamps) { if (!l.halo) continue; const v = shine(l, t, L), red = l.code === LAMP.beacon || l.code === LAMP.eye ? L.alarm : 0, A = red > 0.5 ? [1, 0.2, 0.18] : l.colour; if (v > 0.03) { const p = to(put(l.p)); spot(p, l.halo * 1.5, 1, A, min(1, v * 0.62), null, 0, 0, 0.05); if (l.code === LAMP.beacon && v > 0.6) spot(p, l.halo * 1.3, 2, A, (v - 0.6) * 1.2, null, 0, 0, 0.06); } }
-      if (d > 0.12) o.q.hurt.forEach((h, i) => { const on = ss(i * 0.19 + 0.05, i * 0.19 + 0.2, d) * (c.blast > 8 ? 0.6 : 1); if (on <= 0 || h[0] > 5) return; const H = put(h); for (let j = 0; j < 7; j++) { const q = t * 0.3 + j / 7 + i * 0.37, f = q % 1; spot(to([H[0] + f * 0.16 + sin(j * 2.4 + i + t * 0.6) * 0.03 * f, H[1] + 0.02 + f * 0.42 * big, H[2] - f * 0.10]), (0.02 + 0.085 * f) * big, 4, [0.4, 0.37, 0.38], on * 0.7 * min(1, f * 7) * pow(1 - f, 1.1), [1, 0.42, 0.1], (1 - ss(0, 0.2, f)) * 0.9, j * 5 + i * 9 + floor(q) * 3 + f * 1.5, 0.1); } spot(to(H), 0.075 * big, 1, [1, 0.42, 0.1], on * (0.4 + 0.15 * sin(t * 13 + i * 2)), null, 0, 0, 0.1); if ((t * 1.3 + i * 0.31) % 1 < 0.10 * d) spot(to(H), 0.07 * big, 2, [1, 0.8, 0.45], 0.9, null, 0, t * 9, 0.12); });
-      if (o.group && o.group.aim && c.shot < 1 && L.power > 0.4) { const n = 1 - c.shot, A = rgb(c.fam.beam); for (const m of o.q.muz) { const p = to(put(m)), q = to(put(add(m, [0.2 + 0.3 * c.shot, 0, 0]))); beam(p, q, 0.04, 5, A, sqrt(n), 0.05); spot(p, 0.15, 2, A, sqrt(n), null, 0, 0, 0.06); spot(p, 0.2, 1, A, 0.6 * n, null, 0, 0, 0.05); } }
+  const RED = [1, 0.2, 0.18], SMOKE = [0.4, 0.37, 0.38], EMBER = [1, 0.42, 0.1], SPARK = [1, 0.8, 0.45], ASH = [0.34, 0.3, 0.31], COALS = [1, 0.4, 0.1], WHITEHOT = [1, 0.96, 0.78], FIRE = [0.95, 0.3, 0.05], GLOW = [1, 0.6, 0.25], BURST = [1, 0.9, 0.7];
+  const put = (c, o, x, y, z) => { const s = sin(o.a), k = cos(o.a); return to(c, o.at[0] + x * k - z * s, o.at[1] + y, o.at[2] + x * s + z * k); };
+  function effects(c, S) {
+    SHARED.begin(0, S); const t = c.t, L = c.lamp, burnt = c.burnt, big = c.def.width > 300 ? 1 : 1.7, d = max(c.damage, burnt), tint = c.owner === null ? null : ink(c.owner);
+    for (const o of c.parts) {
+      const { hurt, muz, data } = o.q;
+      for (const l of data.lamps) { if (!l.halo) continue; const v = shine(l, t, L, burnt); if (v <= 0.03) continue; const eye = l.code === LAMP.eye || l.code === LAMP.vein, A = (eye || l.code === LAMP.beacon) && L.alarm > 0.5 ? RED : eye && tint || l.colour, p = put(c, o, l.p[0], l.p[1], l.p[2]); spot(p, l.halo * 1.5, 1, A, min(1, v * 0.62), null, 0, 0, 0.05); if (l.code === LAMP.beacon && v > 0.6) spot(p, l.halo * 1.3, 2, A, (v - 0.6) * 1.2, null, 0, 0, 0.06); }
+      if (d > 0.12) for (let i = 0; i < hurt.length; i++) {
+        const h = hurt[i], on = ss(i * 0.19 + 0.05, i * 0.19 + 0.2, d) * (c.blast > 8 ? 0.6 : 1); if (on <= 0 || h[0] > 5) continue; const s = sin(o.a), k = cos(o.a), hx = o.at[0] + h[0] * k - h[2] * s, hy = o.at[1] + h[1], hz = o.at[2] + h[0] * s + h[2] * k;
+        for (let j = 0; j < 7; j++) { const q = t * 0.3 + j / 7 + i * 0.37, f = q % 1; spot(to(c, hx + f * 0.16 + sin(j * 2.4 + i + t * 0.6) * 0.03 * f, hy + 0.02 + f * 0.42 * big, hz - f * 0.10), (0.02 + 0.085 * f) * big, 4, SMOKE, on * 0.7 * min(1, f * 7) * pow(1 - f, 1.1), EMBER, (1 - ss(0, 0.2, f)) * 0.9, j * 5 + i * 9 + floor(q) * 3 + f * 1.5, 0.1); }
+        const p = to(c, hx, hy, hz); spot(p, 0.075 * big, 1, EMBER, on * (0.4 + 0.15 * sin(t * 13 + i * 2)), null, 0, 0, 0.1); if ((t * 1.3 + i * 0.31) % 1 < 0.10 * d) spot(p, 0.07 * big, 2, SPARK, 0.9, null, 0, t * 9, 0.12);
+      }
+      if (o.group && o.group.aim && c.shot < 1 && L.power > 0.4) { const n = 1 - c.shot, A = ink(c.fam.beam); for (const m of muz) { const p = put(c, o, m[0], m[1], m[2]); beam(p, put(c, o, m[0] + 0.2 + 0.3 * c.shot, m[1], m[2]), 0.04, 5, A, sqrt(n), null, 0, 0, 0.05); spot(p, 0.15, 2, A, sqrt(n), null, 0, 0, 0.06); spot(p, 0.2, 1, A, 0.6 * n, null, 0, 0, 0.05); } }
     }
     // the blast: five small ones on the hull, then the middle goes; smoke rolls out behind it
     if (c.blast < BLAST) for (let i = 0; i < 16; i++) {
-      const own = i < 5, a = i * 2.4, w = own ? 0 : 0.1 + 0.045 * (i - 5), h = own ? all[0].q.hurt[i] : [w * cos(a), 0.2, w * sin(a)], f = (c.blast - (own ? i * 0.09 : 0.42 + (i - 5) * 0.045)) / (own ? 0.55 : 1.1 + 0.07 * (i % 4)); if (f <= 0 || f >= 1 || h[0] > 5) continue;
-      const out1 = own ? 0 : 0.5 * sqrt(f), p = to([h[0] + cos(a) * out1, h[1] + 0.25 * f, h[2] + sin(a) * out1]), r = own ? 0.15 : 0.17 + 0.05 * (i % 3);
-      if (!own) spot(p, r * (0.9 + 0.9 * f), 4, [0.34, 0.3, 0.31], 0.85 * (1 - f), [1, 0.4, 0.1], 0.8 * (1 - f), i * 3 + f * 1.4, 0.45); spot(p, r * (1.1 + 0.5 * f), 3, [1, 0.96, 0.78], 1, [0.95, 0.3, 0.05], min(1, f * 1.25), i * 7 + f * 2, 0.5); spot(p, r * 2, 1, [1, 0.6, 0.25], 0.3 * pow(1 - f, 2), null, 0, 0, 0.55);
-      if (i === 5) { spot(to([0, 0.3, 0]), 1.1, 2, [1, 0.9, 0.7], pow(1 - f, 5), null, 0, 0, 0.6); }
+      const own = i < 5, a = i * 2.4, w = own ? 0 : 0.1 + 0.045 * (i - 5), h = own ? c.parts[0].q.hurt[i] : null, x = own ? h[0] : w * cos(a), y = own ? h[1] : 0.2, z = own ? h[2] : w * sin(a), f = (c.blast - (own ? i * 0.09 : 0.42 + (i - 5) * 0.045)) / (own ? 0.55 : 1.1 + 0.07 * (i % 4)); if (f <= 0 || f >= 1 || x > 5) continue;
+      const out = own ? 0 : 0.5 * sqrt(f), p = to(c, x + cos(a) * out, y + 0.25 * f, z + sin(a) * out), r = own ? 0.15 : 0.17 + 0.05 * (i % 3);
+      if (!own) spot(p, r * (0.9 + 0.9 * f), 4, ASH, 0.85 * (1 - f), COALS, 0.8 * (1 - f), i * 3 + f * 1.4, 0.45); spot(p, r * (1.1 + 0.5 * f), 3, WHITEHOT, 1, FIRE, min(1, f * 1.25), i * 7 + f * 2, 0.5); spot(p, r * 2, 1, GLOW, 0.3 * pow(1 - f, 2), null, 0, 0, 0.55);
+      if (i === 5) spot(to(c, 0, 0.3, 0), 1.1, 2, BURST, pow(1 - f, 5), null, 0, 0, 0.6);
     }
+    return SHARED.count();
   }
-  function shine(l, t, L) { const p = l.phase, war = L.alarm; if (l.code === LAMP.beacon) return L.power * (0.28 + 1.0 * pow(0.5 + 0.5 * sin(t * lerp(2.1, 7, war) + p * TAU), lerp(9, 3, war))); if (l.code === LAMP.alarm) return L.power * war * ((t * 1.4) % 1 >= 0.5 ? 1.2 : 0); if (l.code === LAMP.dock) { const run = (((t * lerp(0.22, 0.95, L.dock) - p) % 1) + 1) % 1; return L.power * (0.3 + lerp(0.45, 1.3, L.dock) * exp(-run * 5)); } return L.power * (0.75 + 0.25 * sin(t * lerp(0.9, 6, war) + p * 6)); }   // lampAt() of the shader, for the halos
+  // lampAt() of the shader, for the halos
+  function shine(l, t, L, burnt) {
+    const p = l.phase, war = L.alarm; if (l.code === LAMP.beacon) return L.power * (0.28 + pow(0.5 + 0.5 * sin(t * lerp(2.1, 7, war) + p * TAU), lerp(9, 3, war))); if (l.code === LAMP.alarm) return L.power * war * ((t * 1.4) % 1 >= 0.5 ? 1.2 : 0);
+    if (l.code === LAMP.dock) { const run = (((t * lerp(0.22, 0.95, L.dock) - p) % 1) + 1) % 1; return max(L.power, 0.8) * (1 - burnt) * (0.3 + lerp(0.45, 1.3, L.dock) * exp(-run * 5)); } return L.power * (0.75 + 0.25 * sin(t * lerp(0.9, 6, war) + p * 6));
+  }
 
-  // Draws one station into its own picture. The picture is kept: draw() copies it until the next one is due.
+  const set = (o, a, b, c, d) => { o[0] = a; o[1] = b; o[2] = c; if (d !== undefined) o[3] = d; }, spill = [0, 0, 0], BOX = [0, 0, 0, 0];
+  const grow = (x, y, r) => { if (x - r < BOX[0]) BOX[0] = x - r; if (x + r > BOX[2]) BOX[2] = x + r; if (y - r < BOX[1]) BOX[1] = y - r; if (y + r > BOX[3]) BOX[3] = y + r; };
+  // Draws one station into its own picture. The picture is kept: draw() copies it until the next one is due. Of a station
+  // much larger than the screen only the part in view is drawn, with a margin, so that it lasts while the ship moves.
   function paint(g, c, scale) {
-    const S0 = c.width * scale, over = c.clip ? 1 : min(1, MOST / (S0 * 1.25)); scale *= over; const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= CLOSE, k = c.flat ? SHEAR : 0; if (!c.lamp) c.advance(0);
-    const all = c.placed(close), box = all.reduce((b, o) => { const r = o.group ? o.q.reach : 0; for (let i = 0; i < 3; i++) { b.lo[i] = min(b.lo[i], o.group && i !== 1 ? o.at[i] - r : o.at[i] + o.q.lo[i]); b.hi[i] = max(b.hi[i], o.group && i !== 1 ? o.at[i] + r : o.at[i] + o.q.hi[i]); } return b; }, { lo: [9, 9, 9], hi: [-9, -9, -9] }), { lo, hi } = box;
-    c.m = c.turnMatrix(); c.centre = c.flat ? [0, 0, 0] : [0, (lo[1] + hi[1]) / 2 * 0.6, 0]; const fx = []; effects(c, all, S, fx);
-    let x0 = 0, x1 = 0, y0 = 0, y1 = 0; const grow = (x, y, r) => { x0 = min(x0, x - r); x1 = max(x1, x + r); y0 = min(y0, y - r); y1 = max(y1, y + r); }, veil = c.shield > 0.01, span = max(...all.map(o => o.q.reach + hypot(o.at[0], o.at[2]))), pad = veil ? max(0.1, span + 0.1 - min(hi[0], -lo[0], hi[2], -lo[2])) : 0; for (let i = 0; i < 8; i++) { const v = c.view([i & 1 ? hi[0] + pad : lo[0] - pad, i & 2 ? hi[1] + pad : lo[1] - pad, i & 4 ? hi[2] + pad : lo[2] - pad]), s = S / (1 - v[2] * c.persp); grow(v[0] * s, (v[1] + k * v[2]) * s, 2); }
-    for (const q of fx) { grow(q.x, q.y, q.w); if (!q.mid) grow(q.x + q.ax, q.y + q.ay, q.w); }
-    if (c.clip) { const [l, t, r, b] = c.clip.map(v => v * scale); x0 = max(x0, l); x1 = min(x1, r); y0 = max(y0, -b); y1 = min(y1, -t); if (x1 - x0 < 1 || y1 - y0 < 1) return; }
-    x0 = floor(x0) - 1; y1 = ceil(y1) + 1; const W = min(4096, ceil(x1) - x0 + 2), H = min(4096, y1 - floor(y0) + 2), { r, canvas: cv, u } = g;
-    if (cv.width < W || cv.height < H) r.setSize(max(cv.width, W + 63 & ~63), max(cv.height, H + 63 & ~63), false);
+    const D = ShipRig.DETAIL.places, want = scale, v = c.see, wide = v ? (v[2] - v[0]) * 0.12 : 0, tall = v ? (v[3] - v[1]) * 0.12 : 0, w0 = c.width * 1.2, cw = v ? min(w0, v[2] - v[0] + 2 * wide) : w0, ch = v ? min(w0, v[3] - v[1] + 2 * tall) : w0, crop = v && cw * ch < 0.7 * w0 * w0; scale *= min(1, sqrt(D.pixels / ((crop ? cw * ch : w0 * w0) * scale * scale)));
+    const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= CLOSE, veil = c.shield > 0.01; if (!c.lamp) c.advance(0);
+    const { lo, hi, m, centre, stand, lamp: L } = c.lay(close); c.turnMatrix(); const count = effects(c, S), pad = veil ? max(0.2, c.span + 0.1 - min(hi[0], -lo[0], hi[2], -lo[2])) : 0;
+    BOX.fill(0); for (let i = 0; i < 8; i++) { const p = to(c, i & 1 ? hi[0] + pad : lo[0] - pad, i & 2 ? hi[1] + pad : lo[1] - pad, i & 4 ? hi[2] + pad : lo[2] - pad); grow(p[0], p[1], 2); } for (let i = 0; i < count; i++) { const q = FX[i]; grow(q.x, q.y, q.w); if (!q.mid) grow(q.x + q.ax, q.y + q.ay, q.w); }
+    if (crop) { BOX[0] = max(BOX[0], (v[0] - wide) * scale); BOX[2] = min(BOX[2], (v[2] + wide) * scale); BOX[1] = max(BOX[1], -(v[3] + tall) * scale); BOX[3] = min(BOX[3], -(v[1] - tall) * scale); if (BOX[2] - BOX[0] < 1 || BOX[3] - BOX[1] < 1) return; }
+    const x0 = floor(BOX[0]) - 1, y1 = ceil(BOX[3]) + 1, W = min(4096, ceil(BOX[2]) - x0 + 2), H = min(4096, y1 - floor(BOX[1]) + 2), { r, canvas: cv, u } = g; if (cv.width < W || cv.height < H) r.setSize(max(cv.width, sized(W, 64)), max(cv.height, sized(H, 64)), false);
     // one ball round everything for the shadow map; a turned mesh gets the view, the ball and the pivot in its own frame
-    const mid = mul(add(lo, hi), 0.5), ball = hypot(hi[0] - mid[0], hi[1] - mid[1], hi[2] - mid[2]) * 0.86, L = c.lamp, n = max(0, 1 - c.shot), beamc = rgb(c.fam.beam), spill = rgb(c.def.spill).map(v => pow(v, 2.2) * (c.def.width > 300 ? 0.8 : 0.45)), docks = rgb(c.def.mats.dock0 ? c.def.mats.dock0[0] : 0xffffff), sweep = c.wave < 1 ? 1 : 0;
-    const shared = { uCell: [-x0, H - y1, S, c.persp], uAtlas: [W, H], uShear: k, uRecoil: 0.05 * (1 + L.alarm) * (1 - c.burnt), uV: norm([0, -k, 1]), uPx: 1 / S, uT: c.t, uJet: spill, uPower: L.power * (0.9 + 0.1 * sin(c.t * 1.1)), uFlash: [...docks, L.power * (0.05 + 0.2 * L.dock * (0.75 + 0.25 * sin(c.t * 6)))], uShield: c.shield * c.shield, uDamage: max(c.damage, c.burnt), uHit: c.hitAt, uState: [L.power, L.dock, L.alarm, c.burnt], uOwner: [...rgb(c.colour), 1], uOld: [...rgb(c.old === null ? c.colour : c.old), 1] };
-    all.forEach((o, i) => { const q = g.pool[i] || (g.pool[i] = actor(g, g.lit, 1)), m = c.m, cc = cos(o.a), ss1 = sin(o.a), X = [0, 1, 2].map(j => m[j] * cc + m[6 + j] * ss1), Z = [0, 1, 2].map(j => m[6 + j] * cc - m[j] * ss1); q.geometry = o.q.geo; q.material = close ? g.lit : g.far; q.visible = true; const hurt = new Float32Array(15); o.q.hurt.forEach((h, j) => hurt.set(h, j * 3)); q.dress = { ...shared, uR: [...X, m[3], m[4], m[5], ...Z], uC: back(o.a, sub(c.centre, o.at)), uBall: [...back(o.a, sub(mid, o.at)), ball], uHurt: hurt, uWave: [c.wave * 1.6, hypot(o.at[0], o.at[2]), sweep * sqrt(1 - min(1, c.wave))] }; });
-    for (let i = all.length; i < g.pool.length; i++) g.pool[i].visible = false; g.at = [-x0, H - y1]; flushEffects(g, fx); u.uAtlas.value = [W, H]; const glows = g.fxMesh.visible;
+    const mx = (lo[0] + hi[0]) / 2, my = (lo[1] + hi[1]) / 2, mz = (lo[2] + hi[2]) / 2, ball = hypot(hi[0] - mx, hi[1] - my, hi[2] - mz) * 0.86, swell = c.wave < 1 ? sqrt(1 - c.wave) : 0, tinted = c.owner !== null, glare = ink(tinted && c.def.mats.eye ? c.owner : c.def.spill), docks = ink(c.def.mats.dock0 ? c.def.mats.dock0[0] : 0xffffff), A = ink(c.colour), B = ink(c.old === null ? c.colour : c.old), burnt = c.burnt;
+    for (let i = 0; i < 3; i++) spill[i] = pow(glare[i], 2.2) * (c.def.width > 300 ? 0.8 : 0.45); set(stand.ball, mx, my, mz, ball);
+    set(u.uCell.value, -x0, H - y1, S, c.persp); u.uAtlas.value[0] = W; u.uAtlas.value[1] = H; u.uRecoil.value = 0.05 * (1 + L.alarm) * (1 - burnt); u.uPx.value = 1 / S; u.uT.value = c.t; u.uJet.value = spill; u.uPower.value = L.power * (0.9 + 0.1 * sin(c.t * 1.1)); set(u.uFlash.value, docks[0], docks[1], docks[2], max(L.power, 0.8) * (1 - burnt) * (0.05 + 0.2 * L.dock * (0.75 + 0.25 * sin(c.t * 6))));
+    u.uShield.value = c.shield * c.shield; u.uDamage.value = max(c.damage, burnt); u.uHit.value = c.hitAt; set(u.uState.value, L.power, L.dock, L.alarm, burnt); set(u.uOwner.value, A[0], A[1], A[2], tinted ? 0.8 : 0); set(u.uOld.value, B[0], B[1], B[2], 1);
+    for (let i = 0; i < c.parts.length; i++) {
+      const o = c.parts[i], q = g.pool[i] || (g.pool[i] = actor(g, g.lit, 1)), cc = cos(o.a), sn = sin(o.a), R = o.R; q.o = o; q.geometry = o.q.geo; q.material = close ? g.lit : g.far; q.visible = true;
+      for (let j = 0; j < 3; j++) { R[j] = m[j] * cc + m[6 + j] * sn; R[3 + j] = m[3 + j]; R[6 + j] = m[6 + j] * cc - m[j] * sn; }
+      let x = centre[0] - o.at[0], z = centre[2] - o.at[2]; set(o.C, x * cc + z * sn, centre[1] - o.at[1], z * cc - x * sn); x = mx - o.at[0]; z = mz - o.at[2]; set(o.ball, x * cc + z * sn, my - o.at[1], z * cc - x * sn, ball); set(o.wave, c.wave * 1.6, hypot(o.at[0], o.at[2]), swell);
+    }
+    for (let i = c.parts.length; i < g.pool.length; i++) g.pool[i].visible = false; for (let i = 0; i < count; i++) { const e = FX[i]; e.px = e.x - x0; e.py = e.y + H - y1; } SHARED.flushEffects(g); const glows = g.fxMesh.visible;
     g.bubble.visible = false; g.fxMesh.visible = false; g.scene.overrideMaterial = g.deep; g.rt.scissorTest = false; r.setRenderTarget(g.rt); r.clear(); r.render(g.scene, g.cam); g.scene.overrideMaterial = null; r.setRenderTarget(null);
-    if (veil) { g.bubble.geometry = dome(g, c.def.id, span + 0.05); g.bubble.visible = true; g.bubble.dress = { ...shared, uR: c.m, uC: c.centre }; }
+    if (veil) { g.bubble.geometry = dome(g, c.def.id, c.span + 0.05, hi[1] + 0.02); g.bubble.visible = true; g.bubble.o = stand; }
     g.fxMesh.visible = glows; r.setScissorTest(false); r.setViewport(0, 0, cv.width, cv.height); r.clear(); r.setViewport(0, cv.height - H, W, H); r.render(g.scene, g.cam); if (!available()) return;
-    const p = c.pic || (c.pic = { c: document.createElement('canvas') }); if (p.c.width < W || p.c.height < H || p.c.width > W * 1.5 + 64 || p.c.height > H * 1.5 + 64) { p.c.width = W + 31 & ~31; p.c.height = H + 31 & ~31; p.x = p.c.getContext('2d'); } else p.x.clearRect(0, 0, p.c.width, p.c.height);
-    p.x.drawImage(cv, 0, 0, W, H, 0, 0, W, H); Object.assign(p, { life: g.life, w: W, h: H, ox: -x0, oy: y1, scale, asked: scale / over, w0: c.width, close, clip: c.clip && c.clip.slice(), turned: c.heading + c.pitch * 9 }); c.age = 0; g.painted++;
+    let p = c.pic; if (!p) { p = c.pic = { c: document.createElement('canvas'), x: null, w: 0, h: 0, ox: 0.5, oy: 0.5, scale: 0.5, asked: 0.5, w0: 0.5, life: 0, close: false, crop: false, turned: 0.5 }; p.x = p.c.getContext('2d'); }
+    if (p.c.width < W || p.c.height < H || p.c.width > W * 1.5 + 64 || p.c.height > H * 1.5 + 64) { p.c.width = sized(W, 32); p.c.height = sized(H, 32); } else p.x.clearRect(0, 0, W + 2, H + 2);
+    p.x.drawImage(cv, 0, 0, W, H, 0, 0, W, H); p.life = g.life; p.w = W; p.h = H; p.ox = -x0; p.oy = y1; p.scale = scale; p.asked = want; p.w0 = c.width; p.close = close; p.crop = crop; p.turned = c.heading + c.pitch * 9; c.age = 0; g.painted++;
   }
-  // A picture is due 20 times a second; at once when it does not fit the size, the view or the clip any more, and while something flashes.
-  function due(c, scale) { const p = c.pic; if (!p || p.life !== gpu.life || c.age >= EVERY || c.shield > 0 || c.shot < 1 || c.wave < 1 || c.blast < BLAST) return true; const f = c.width * scale / (p.w0 * p.asked); return f > 1.15 || f < 0.8 || p.turned !== c.heading + c.pitch * 9 || !!p.clip !== !!c.clip || (c.clip && (abs(f - 1) > 0.002 || c.clip.some((v, i) => abs(v - p.clip[i]) > 0.01))); }
-  function render(list, scale = 1) { const g = open(); if (!g) return false; for (const c of list) if (c && due(c, scale)) paint(g, c, scale); return available(); }
-  const memory = () => { let mesh = 0, pics = 0; for (const id in STATIONS) for (const close of [false, true]) for (const [k] of meshes(id)) if (ShipRig.ready(k, close)) mesh += ShipRig.prepare(k, close).bytes; return { mesh, shadow: gpu ? SHADOW * SHADOW * 3 : 0, canvas: gpu ? gpu.canvas.width * gpu.canvas.height * 36 : 0, painted: gpu ? gpu.painted : 0 }; };   // canvas: 4x colour and depth, plus the resolved picture
-  const sculpt = (id, close = false) => meshes(id).map(([k]) => ShipRig.sculpt(k, close));   // body first; typed arrays; runs without a DOM
-  return { available, create: (id, o) => new Station(id, o), prepare, prepareStep, ready, render, release, sculpt, memory, STATIONS, LAMP };
+  // How badly a new picture is needed: 0 not, below 9 as soon as there is room (the older the more), 9 at once.
+  function due(c, scale) {
+    const p = c.pic, D = ShipRig.DETAIL.places; if (!p || p.life !== gpu.life || p.turned !== c.heading + c.pitch * 9) return 9; const f = c.width * scale / (p.w0 * p.asked), px = c.width * scale; if (f > 1.5 || f < 0.6) return 9;
+    if (p.crop) { const v = c.see, s = p.scale * p.w0 / c.width; if (!v || v[0] * s < -p.ox || v[1] * s < -p.oy || v[2] * s > p.w - p.ox || v[3] * s > p.h - p.oy) return 9; }
+    const every = c.shield > 0 || c.shot < 1 || c.wave < 1 || c.blast < BLAST ? D.busy : D.every * (px < 90 ? 3 : px < 240 ? 2 : 1); return f > 1.15 || f < 0.8 ? 5 + c.age : c.age >= every - 0.004 ? min(8, c.age / every) : 0;
+  }
+  // Pictures that are due: one a frame, the most urgent first, and all that cannot wait. scale: device px per px of width.
+  // A station whose picture is still to come returns false from draw(): in the first moments all do, while the shaders link.
+  function render(list, scale = 1) {
+    const g = open(); if (!g || !g.linked) return false; let first = null, most = 0; for (const c of list) { const n = due(c, scale); if (n >= 9 && c.pic) paint(g, c, scale); else if (n > most) { most = n; first = c; } } if (first) paint(g, first, scale); return available();
+  }
+  const memory = () => ({ mesh: store.bytes(), shadow: gpu ? SHADOW * SHADOW * 3 : 0, canvas: gpu ? gpu.canvas.width * gpu.canvas.height * 36 : 0, painted: gpu ? gpu.painted : 0 });   // canvas: 4x colour and depth, plus the resolved picture
+  const sculpt = (id, close = false) => keys[id].map(k => store.sculpt(k, close));   // body first; typed arrays; runs without a DOM
+  return { available, create: (id, o) => new Station(id, o), prepare, prepareStep, ready, drop, render, release, sculpt, memory, STATIONS, LAMP, CLOSE, VIEW };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = StationRig;

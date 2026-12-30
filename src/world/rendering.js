@@ -152,6 +152,11 @@ SPRITES.define("station", { w: 240, h: 300, brief: "twin-torus station: stacked 
 // The draw code then says: if (!FLIGHT.draw(g, t, x, y)) ART.draw(...the old sprite...), and FLIGHT.lines(g, t, x, y) if t
 // tows. FLIGHT.beams(g) draws all beams, once a frame. Banking, flames, flashes, shield hits, smoke, loading, culling and the one render call follow from that.
 // What a frame may cost is set in ShipRig.DETAIL.
+// Where the last hit on o came from, as an angle: the newest shot that landed there; undefined when there is none.
+function hitFrom(o, r) {
+  const list = ForgeCombat.getProjectiles();
+  for (let i = list.length - 1; i >= 0; i--) { const p = list[i]; if (p.hit && Math.hypot(p.tx - o.x, p.ty - o.y) < r + 40) return Math.atan2(p.from.y - o.y, p.from.x - o.x); }
+}
 const FLIGHT = (() => {
   const BUILD = 2;               // ms a frame for building meshes that are about to be needed
   const GRIP = ["claw", "claw_open"], kept = new WeakMap(), sources = [], seen = [], show = [], rigs = [], soon = [], fine = [], parkedShip = {};
@@ -193,9 +198,7 @@ const FLIGHT = (() => {
   }
   // Where the last hit on o came from: the newest shot that landed there, else the player's side, else ahead.
   function struckFrom(k) {
-    const s = G.state, o = k.o;
-    for (let i = shots.length - 1; i >= 0; i--) { const p = shots[i];
-      if (p.hit && Math.hypot(p.tx - o.x, p.ty - o.y) < (o.r || CONFIG.shipR) + 40) return Math.atan2(p.from.y - o.y, p.from.x - o.x); }
+    const s = G.state, o = k.o, a = hitFrom(o, o.r || CONFIG.shipR); if (a !== undefined) return a;
     return k.hitFrom !== undefined || o === s ? k.hitFrom : Math.atan2(s.y - o.y, s.x - o.x);
   }
   // New tracers start at the middle of the ship that fired: move their tail to its guns. A picture only: these shots have
@@ -236,9 +239,9 @@ const FLIGHT = (() => {
       // A mesh takes 30 to 100 ms: a little per frame, before the ship is in view. Until it is there the sprite draws.
       // In quiet moments drones' and enemies' hulls are built ahead, so a launch or a raid that warps in finds its models ready.
       want(soon, GRIP[0]); want(soon, GRIP[1]);
-      if (!ShipRig.prepareStep(soon, BUILD) && !(fine.length && ShipRig.prepareStep(fine, BUILD, true)) && !ahead) {
+      if (!ShipRig.prepareStep(soon, BUILD) && !(fine.length && ShipRig.prepareStep(fine, BUILD, true)) && !PLACES.build(BUILD) && !ahead) {
         const next = Object.keys(ShipRig.SHIPS).find(id => /^(drone|(vex|krag|nox|pirate)_(fighter|raider|gunship|carrier)$)/.test(id) && !ShipRig.ready(id));
-        if (next) { one[0] = next; ShipRig.prepareStep(one, 0); } else ahead = true;
+        if (next) { one[0] = next; ShipRig.prepareStep(one, 1); } else ahead = true;
       }
       drawn = rigs.length && ShipRig.render(rigs, scale * Math.min(1, Math.sqrt(D.pixels / area))) ? tick : -9;
     },
@@ -254,7 +257,7 @@ const FLIGHT = (() => {
     // Tow lines, over the ships and the loads; they need no WebGL.
     lines(g, o, x, y) { const k = kept.get(o); if (k && k.at === tick) k.rig.drawLines(g, x, y); },
     // Flight has ended: free the ships' part of the shared canvas. Meshes stay for the next take-off.
-    rest() { if (open) { open = false; ShipRig.release(); } },
+    rest() { if (open) { open = false; ShipRig.release(); } PLACES.rest(); },
     // A parked ship, nose right, engines cold: drawn once, then only copied. draw(g, x, y) puts its middle there.
     parked(id, width, scale) {
       if (HEADLESS || typeof ShipRig === "undefined" || !ShipRig.SHIPS[id] || !ShipRig.available()) return null;
@@ -267,6 +270,106 @@ const FLIGHT = (() => {
       }
       return parkedShip;
     },
+  };
+})();
+
+// ---- stations, outposts and enemy bases as models (game/station_rig.js) ----
+// The one place where their game state becomes model state: STATE below, one function per kind. frame() runs once a frame;
+// after it draw(g, o, x, y) puts o's model at a screen place, or returns false: then draw the old picture. A model turns up
+// when its meshes are built, a few ms a frame from AHEAD units before it comes into view. Out of sight its picture is freed
+// after 2 s, its meshes after 20 s. What a picture may cost is set in ShipRig.DETAIL.places.
+const PLACES = (() => {
+  const AHEAD = 3200, FADE = 0.5, IDLE = 120, GONE = 1200, kept = new WeakMap(), inView = [], shown = new Set(), rigs = [], soon = [], fine = [], wanted = new Map(), one = [];
+  const CYAN = 0x22cccc, GREY = 0x9aa7b8, RIVAL = 0xff6a5e, hues = {}, hue = c => hues[c] || (hues[c] = parseInt(c.slice(1), 16));
+  let tick = 0, last = 0, dt = 0, G = null, scale = 1, idle = 0;
+  const put = (list, id, first) => { if (!list.includes(id)) first ? list.unshift(id) : list.push(id); };
+
+  // k.id is the model, k.rig its state. seen: k was drawn in the last frame too, so a change is news and may be shown as an event.
+  const STATE = {
+    // Charted stations cannot be fought over. Their lamps run when DOCK works, and turn red for an outlaw, whom their guns fire at.
+    station(k, st) {
+      const s = G.state, r = k.rig;
+      owned(k, k.id.endsWith(G.stationFaction(st.id)) ? null : CYAN);                // a territory of the player's
+      r.dock = s.atStation && s.dockStationId === st.id ? 1 : 0;
+      const npc = G._npcStations && G._npcStations.find(h => h.id === st.id); r.alarm = npc && ForgeNPC.getStatus(npc.id).status === "outlaw" ? 1 : 0;
+    },
+    outpost(k, o, seen) {
+      const s = G.state, r = k.rig, mine = o.owner === "player", foe = !mine && o.provoked && !o.capturable, d = Math.hypot(s.x - o.x, s.y - o.y);
+      owned(k, mine ? CYAN : o.owner === "rival" ? RIVAL : o.owner === "vex" || o.owner === "krag" || o.owner === "nox" ? null : GREY);
+      if (seen && o.shield < k.shield - 0.5) { const a = hitFrom(o, 60); r.hit(a === undefined ? Math.atan2(s.y - o.y, s.x - o.x) : a); }
+      if (seen && o.shield + o.armor + o.hull < k.pool - 0.5) k.hurtAt = last;
+      k.shield = o.shield; k.pool = o.shield + o.armor + o.hull;
+      r.damage = clamp(1 - (o.armor + o.hull) / (o.armorMax + o.hullMax), 0, 1);
+      r.power = !mine && o.capturable ? 0 : 1;                                       // defences down: only the pad stays lit
+      r.alarm = o.underAttack || foe && d < o.turretRange * 2 || last - k.hurtAt < 4 ? 1 : 0;
+      r.dock = d < CONFIG.outpostDockR && !foe ? 1 : 0;
+      // the turrets follow the player who comes into range of a hostile platform, else the last target for a while
+      const cool = o.turretCooldown || 0; if (seen && cool > k.cool + 100 && s.outpostShots) for (let i = s.outpostShots.length - 1; i >= 0; i--) { const q = s.outpostShots[i]; if (q.x0 === o.x && q.y0 === o.y) { r.fire(Math.atan2(q.y1 - o.y, q.x1 - o.x)); k.aimAt = last; break; } }
+      k.cool = cool; if (last - k.aimAt > 2.5) r.aim = foe && d < o.turretRange * 1.1 ? Math.atan2(s.y - o.y, s.x - o.x) : null;
+    },
+    // No shield, no guns: damage, alarm while its ships fight or it is hit, and the blast that leaves a wreck.
+    base(k, b, seen) {
+      const r = k.rig, s = G.state; r.owner = hue((ForgeFaction.FACTIONS[b.faction] || {}).color || "#ff5060");
+      if (seen && b.hp.hull < k.pool - 0.5) k.hurtAt = last; k.pool = b.hp.hull;
+      r.damage = b.destroyed ? 1 : clamp(1 - b.hp.hull / b.hp.hullMax, 0, 1); r.alarm = last - k.hurtAt < 5 || ForgeCombat.getLock().targetId === b.id ? 1 : 0;
+      if (b.destroyed && !r.wreck) { if (seen) r.destroy(); else { r.wreck = 1; r.lamp = null; } }
+    },
+  };
+  // A new owner: a wave of light when it happens in view, else just the colour.
+  function owned(k, colour) { const r = k.rig; if (r.owner === colour) return; if (k.fresh) r.owner = colour; else r.capture(colour); }
+
+  // The enemy bases are old alien stations that a faction has moved into: which of the two is a matter of the base's
+  // number, so a base keeps its look; veins and eye burn in the faction's colour.
+  const alien = b => (parseInt(b.id.slice(5), 10) || 0) % 2 ? "alien_station_b" : "alien_station_a";
+
+  const LOOK = { station: st => G.stationSkin(st), outpost: o => G.outpostSkin(o), base: b => alien(b) };
+
+  // far: how many units o is outside of the screen.
+  function visit(kind, o, x, y, size) {
+    const c = G.state.cam, z = c.zoom, far = Math.max(Math.abs(x - c.x) - CONFIG.W / 2 / z, Math.abs(y - c.y) - CONFIG.H / 2 / z / CONFIG.pitch); if (far > AHEAD) return; const id = LOOK[kind](o);
+    const width = Math.max(24, size * z), wide = width * scale >= StationRig.CLOSE, near = far < size / 2 + 60, close = StationRig.ready(id, true); put(soon, id, near); if (wide || far < 900) put(fine, id, near); if (!near) return;
+    let k = kept.get(o); if (!k) kept.set(o, k = { o, id, rig: null, old: null, fade: 0, fresh: true, at: -9, live: -9, x: 0.5, y: 0.5, shield: 0.5, pool: 0.5, cool: 0.5, hurtAt: -99, aimAt: -99 });
+    const p = G.S(x, y), seen = k.at === tick - 1, ready = close || StationRig.ready(id); k.id = id; k.x = p.x; k.y = p.y; k.at = tick;
+    if (ready && (!k.rig || k.rig.def.id !== id)) {                                  // first seen, or taken over by another civ: the new model fades in over the old one
+      const was = k.rig; k.rig = StationRig.create(id); k.fresh = !was;
+      if (was) { const r = k.rig; r.t = was.t; r.owner = was.owner; r.old = was.old; r.wave = was.wave; r.damage = was.damage; r.lamp = was.lamp; if (was.pic) { k.old = was; k.fade = 1; } }
+    }
+    const r = k.rig; if (!r || !StationRig.ready(r.def.id, true) && !StationRig.ready(r.def.id)) return;
+    STATE[kind](k, o, seen && !k.fresh); k.fresh = false; r.advance(dt); r.width = width; r.close = StationRig.ready(r.def.id, true) && (wide || !StationRig.ready(r.def.id));
+    const E = CONFIG.EDGE, v = r.see || (r.see = [0, 0, 0, 0]); v[0] = -p.x - E.l; v[1] = -p.y - E.t; v[2] = CONFIG.W + E.r - p.x; v[3] = CONFIG.H + E.b - p.y;
+    if (k.old && (k.fade -= dt / FADE) <= 0) { k.old.rest(); k.old = null; }
+    k.live = tick; inView.push(k); rigs.push(r); shown.add(k);
+  }
+  function drop(k) { if (k.rig) k.rig.rest(); if (k.old) k.old.rest(); k.old = null; shown.delete(k); }
+  const stale = (id, close) => tick - (wanted.get(close ? id + "+" : id) || 0) > GONE;
+  const find = o => { const k = kept.get(o); return k && k.live === tick && k.rig.pic && StationRig.available() ? k : null; };
+
+  return {
+    LAMPS: 64,       // px of width below which the lamps are too small to tell the owner: a ring says it there
+    // Once per frame, before FLIGHT and before anything is drawn.
+    frame(game, g) {
+      if (HEADLESS || typeof StationRig === "undefined") return;
+      G = game; const s = G.state; dt = clamp(s.t - last, 0, 0.05); last = s.t; tick++; scale = g.getTransform().a; inView.length = rigs.length = soon.length = fine.length = 0;
+      for (const st of ForgeWorld.getStations()) if (st.discovered) visit("station", st, st.pos.x, st.pos.y, 560);
+      if (s.outposts) for (const o of s.outposts) if (o.discovered) visit("outpost", o, o.x, o.y, 170);
+      for (const b of s.enemyBases) visit("base", b, b.x, b.y, b.r * 2.4);
+      for (const id of soon) wanted.set(id, tick); for (const id of fine) wanted.set(id + "+", tick);
+      if (tick % 60 === 0) { for (const k of shown) if (tick - k.at > IDLE) drop(k); StationRig.drop(stale); }
+      if (rigs.length) { idle = 0; StationRig.render(rigs, scale); } else if (++idle === IDLE) StationRig.release();
+    },
+    // Builds meshes for ms; true while there are any to build. Called by FLIGHT, after those of the ships in view.
+    build(ms) { return StationRig.available() && (StationRig.prepareStep(soon, ms) > 0 || StationRig.prepareStep(fine, ms, true) > 0); },
+    draw(g, o, x, y) {
+      const k = find(o); if (!k || !k.rig.draw(g, x, y)) return false;
+      if (k.old) { const a = g.globalAlpha; g.globalAlpha = a * k.fade; k.old.width = k.rig.width; k.old.draw(g, x, y); g.globalAlpha = a; } return true;
+    },
+    // Where o belongs in the drawing order: a model lies under everything that flies, an old picture stands among it.
+    under(o, y) { return find(o) ? y - 1e9 : y; },
+    // px from its middle up to its highest part, for a label
+    top(o) { const k = find(o); return k ? -k.rig.point("top").y : 0; },
+    // Screen place of the muzzle that a turret's shot leaves from; null when no model shows there.
+    gun(sh) { for (const k of inView) if (k.o.x === sh.x0 && k.o.y === sh.y0 && find(k.o)) { const m = k.rig.muzzle(Math.atan2(sh.y1 - sh.y0, sh.x1 - sh.x0)); return m && { x: k.x + m.x, y: k.y + m.y }; } return null; },
+    rest() { for (const k of shown) drop(k); if (typeof StationRig !== "undefined") StationRig.release(); },
   };
 })();
 
@@ -316,6 +419,13 @@ Object.assign(GAME, {
     const pdef = CONFIG.solarPlanets.find(p => p.stationIdx === id) ||
                  CONFIG.deepSpaceStations.find(d => d.stationIdx === id);
     return (pdef && pdef.faction) || "vex";
+  },
+  // Its look. Territory capture reskins the landmark (EMPIRE flow): a station whose political wedge the player holds
+  // (controller === "player", set by the outpost-majority recalc, game/regions.js) flies the player's civ hull
+  // (s.playerFaction) instead of the founder's. Pre-faction saves (null) keep the founder skin.
+  stationSkin(st) {
+    const own = this.state.playerFaction, wedge = own && politicalRegionAt(st.pos.x, st.pos.y);
+    return "station_" + (wedge && wedge.controller === "player" ? own : this.stationFaction(st.id));
   },
 
   // Sprite width multiplier per class (times hull r). Keep in lockstep with
@@ -654,7 +764,7 @@ Object.assign(GAME, {
 
   drawWorld(g) {
     if (HEADLESS) return;
-    FLIGHT.frame(this, g);
+    PLACES.frame(this, g); FLIGHT.frame(this, g);
     const s = this.state, c = s.cam, z = c.zoom, P = CONFIG.pitch, cam = this.drawCamera();
     const inBattle = s.playMode === "battle";
     const isWorldVisible = (wx, wy, radius = 50) => {
@@ -736,19 +846,7 @@ Object.assign(GAME, {
       if (!st.discovered) continue;
       if (!isWorldVisible(st.pos.x, st.pos.y, 300)) continue;   // tall twin-torus station → wider cull margin
       const pt = this.S(st.pos.x, st.pos.y);
-      // Territory capture reskins the landmark (EMPIRE flow): a station whose
-      // political wedge the player holds (controller === "player", set by the
-      // outpost-majority recalc — game/regions.js) flies the player's civ hull
-      // (s.playerFaction) instead of the founder's. Pre-faction saves (null)
-      // and a missing civ PNG (warn-once) keep the founder skin.
-      let fac = this.stationFaction(st.id);
-      const preg = politicalRegionAt(st.pos.x, st.pos.y);
-      if (preg && preg.controller === "player" && s.playerFaction) {
-        const fk = "station_" + s.playerFaction;
-        if (!ART.ready || ART.has(fk)) fac = s.playerFaction;
-        else ART.warnMissing(fk, "station_" + fac);
-      }
-      items.push({ y: st.pos.y, f: () => {
+      items.push({ y: PLACES.under(st, st.pos.y), f: () => {
         // warp-active (charted) station → portal behind the hull (larger, so its ring
         // frames it); fall back to the pulsing purple ellipse when the PNG is absent
         if (st.warpActive && !ART.draw(g, "warp_gate", pt.x, pt.y, 370 * z, 0)) {
@@ -760,12 +858,12 @@ Object.assign(GAME, {
         // 24px screen-size floor so the landmark stays findable at max
         // zoom-out (z=0.08 → 45px today; the floor only binds if the zoom
         // range ever widens).
-        const stW = Math.max(24, 560 * z);
-        if (!ART.draw(g, "station_" + fac, pt.x, pt.y, stW, 0))
+        const stW = Math.max(24, 560 * z), model = PLACES.draw(g, st, pt.x, pt.y);
+        if (!model && !ART.draw(g, this.stationSkin(st), pt.x, pt.y, stW, 0))
           SPRITES.draw(g, "station", pt.x, pt.y, stW / 240, 0);   // procedural fallback at the same width (native 240px)
         if (z > 0.22) { g.font = `bold ${Math.max(9, 11 * z) | 0}px monospace`; g.textAlign = "center";
           g.fillStyle = st.id === s.homeStationId ? "#7fd0ff" : "#cdd8e6";
-          g.fillText((st.id === s.homeStationId ? "⌂ " : "") + st.name, pt.x, pt.y - 142 * z - 4); g.textAlign = "left"; }   // clear the taller sprite
+          g.fillText((st.id === s.homeStationId ? "⌂ " : "") + st.name, pt.x, pt.y - (model ? PLACES.top(st) + 6 : 142 * z + 4)); g.textAlign = "left"; }   // clear of its highest part
       } });
     }
     const battleRocks = s.playMode === "battle";
@@ -820,7 +918,7 @@ Object.assign(GAME, {
     for (const b of s.enemyBases) {
       if (!isWorldVisible(b.x, b.y, b.r * 2)) continue;
       const pt = this.S(b.x, b.y);
-      items.push({ y: b.y, f: () => this.drawEnemyBase(g, b, pt, z) });
+      items.push({ y: PLACES.under(b, b.y), f: () => this.drawEnemyBase(g, b, pt, z) });
     }
     this.drawOutposts(g, items, isWorldVisible, z);
     this.drawObstacles(g, items, isWorldVisible, z);   // large non-minable terrain bodies
@@ -1050,7 +1148,7 @@ Object.assign(GAME, {
     // outpost turret shots
     if (s.outpostShots) for (const sh of s.outpostShots) {
       if (sh.type === "laser") {
-        const a = this.SF(sh.x0, sh.y0), b = this.SF(sh.x1, sh.y1);
+        const a = PLACES.gun(sh) || this.SF(sh.x0, sh.y0), b = this.SF(sh.x1, sh.y1);
         const fade = Math.max(0.15, Math.min(1, (sh.life || 0) / 140));
         g.globalAlpha = 0.35 + 0.55 * fade;
         g.strokeStyle = sh.friendly ? "#ffd24a" : "#ff5060";
