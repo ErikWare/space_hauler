@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Space Hauler: new ships</title>
+<meta name="claude:search" content="Playable demo of new 3D spaceship models for a top-down space trading game. Fly a salvage tug, an iron warship, a black and gold interceptor, a crystal manta ship, a dart fighter and a rusty pirate beside their old flat pictures. Buttons for boost, laser, cannon, missile, shield and damage, a fleet view and a close-up turntable.">
+<style>
+  :root { --ink: #101418; --cream: #f0eadb; --amber: #f2a24a; --panel: rgba(22, 27, 40, .82); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070d; color: var(--cream); font: 500 15px/1.3 -apple-system, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas#view:active { cursor: grabbing; }
+  .top { position: fixed; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top) + 10px) 12px 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; }
+  .tag { background: var(--panel); border-radius: 12px; padding: 7px 12px; min-width: 0; }
+  .tag b { display: block; font-weight: 650; }
+  .tag span { font-size: 12.5px; opacity: .8; }
+  #cost { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  button { font: inherit; font-size: 14px; color: inherit; background: none; border: 0; padding: 0 4px; cursor: pointer; min-height: 44px; border-radius: 10px; }
+  button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .on { background: var(--amber); color: var(--ink); font-weight: 650; }
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 10px calc(env(safe-area-inset-bottom) + 10px); display: grid; gap: 7px; justify-items: center; pointer-events: none; }
+  .row { pointer-events: auto; background: var(--panel); border-radius: 13px; padding: 3px; display: grid; gap: 2px; width: min(100%, 460px); }
+  .acts { grid-template-columns: repeat(7, auto); } .three { grid-template-columns: repeat(3, 1fr); } .pair { display: grid; grid-template-columns: 3fr 2fr; gap: 7px; width: min(100%, 460px); } .pair .row { width: auto; } .two { grid-template-columns: 1fr 1fr; }
+  .acts button { font-size: 13px; padding: 0 2px; } button:disabled { opacity: .35; }
+  .hide { visibility: hidden; }
+  @media (max-height: 560px) { .dock { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Star field with the old ship picture and the new ship model. Drag to steer."></canvas>
+<div class="top"><div class="tag"><b id="name">Loading</b><span id="hint"></span></div><div class="tag" id="cost"><b id="ms"></b><span id="fps"></span></div></div>
+<div class="dock">
+  <div class="pair"><div class="row three" role="group" aria-label="View"><button id="vFly">Fly</button><button id="vFleet">Fleet</button><button id="vShow">Close-up</button></div><div class="row two" id="sizes" role="group" aria-label="Size"><button id="z1" aria-label="Game size">1x</button><button id="z2">2x</button></div></div>
+  <div class="row acts" id="acts" role="group" aria-label="Ship state"></div>
+  <div class="row three" id="ships" role="group" aria-label="Ship"></div>
+</div>
+<script>/*THREE*/</script>
+<script>/*RIG*/</script>
+<script>/*SHIPS*/</script>
+<script>
+const ART = /*ART*/{};
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id), cv = $('view'), g = cv.getContext('2d'), img = {}, q = new URLSearchParams(location.search), TAU = Math.PI * 2, IDS = Object.keys(ShipRig.SHIPS), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  for (const k in ART) { img[k] = new Image(); img[k].src = ART[k]; }
+  const WIDTH = { vulture: 80, krag_ironclad: 105.6, vex_saber: 124.8, nox_veil: 124.8, vex_fighter: 44.8, pirate_raider: 79.2 };   // picture width in the game at zoom 1
+
+  let mode = 'fly', id = null, zoom = 1, fleetN = 12, time = 0, me = null, turnt = null, fleet = [], stick = null, shots = [], still = false, auto = false, cruise = false, drawMs = 0, gapMs = 16.7;
+  const spin = { a: 2.5, v: 0.35, pitch: 0.42, drag: false };
+
+  // ── star field: three drifting layers of one small tile each, and two dim clouds ──
+  const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(77), TILE = 512, layers = [0.25, 0.5, 0.85].map((depth, i) => { const c = document.createElement('canvas'); c.width = c.height = TILE; const x = c.getContext('2d'); for (let n = 0; n < [150, 70, 26][i]; n++) { const r = [0.6, 0.9, 1.3][i] * (0.7 + rnd() * 0.7), warm = rnd(); x.globalAlpha = 0.25 + rnd() * 0.7; x.fillStyle = warm < 0.12 ? '#ffd9b0' : warm < 0.3 ? '#b9d2ff' : '#eef3ff'; x.beginPath(); x.arc(4 + rnd() * (TILE - 8), 4 + rnd() * (TILE - 8), r, 0, 7); x.fill(); } return { c, depth }; });
+  const cloud = (hue, S = 384) => { const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'); for (let i = 0; i < 26; i++) { const px = S * (0.25 + rnd() * 0.5), py = S * (0.25 + rnd() * 0.5), r = S * (0.1 + rnd() * 0.15), d = x.createRadialGradient(px, py, 0, px, py, r); d.addColorStop(0, `rgba(${hue},.5)`); d.addColorStop(1, `rgba(${hue},0)`); x.fillStyle = d; x.fillRect(0, 0, S, S); } return c; }, clouds = [cloud('86,74,190'), cloud('36,110,150')];
+  function space(cw, ch, d, x, y) {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = '#05070d'; g.fillRect(0, 0, cw, ch); const R = Math.max(cw, ch);
+    g.globalAlpha = 0.17; clouds.forEach((c, i) => { const s = R * 1.25, w = cw + s, h = ch + s, px = (((i * 0.62 + 0.2) * w - x * d * 0.1) % w + w) % w - s, py = (((i * 0.47 + 0.72) * h - y * d * 0.1) % h + h) % h - s; g.drawImage(c, px + s * 0.2, py + s * 0.2, s, s); }); g.globalAlpha = 1;
+    for (const l of layers) { const T = TILE * d, ox = -(((x * l.depth * d) % T + T) % T), oy = -(((y * l.depth * d) % T + T) % T); for (let a = ox; a < cw; a += T) for (let b = oy; b < ch; b += T) g.drawImage(l.c, a, b, T, T); }
+  }
+
+  // ── flying ──
+  const KEY = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] }, keys = {};
+  addEventListener('keydown', e => { if (KEY[e.code]) { keys[e.code] = 1; e.preventDefault(); } else if (e.code === 'Space') { act('laser'); e.preventDefault(); } }); addEventListener('keyup', e => delete keys[e.code]); addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
+  cv.addEventListener('pointerdown', e => { if (stick) return; stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
+  cv.addEventListener('pointermove', e => { if (!stick || e.pointerId !== stick.id) return; if (mode === 'show') { spin.a -= (e.clientX - stick.x) * 0.011; spin.v = -(e.clientX - stick.x) * 0.4; spin.pitch = clamp(spin.pitch + (e.clientY - stick.y) * 0.006, -0.35, 1.5); } stick.x = e.clientX; stick.y = e.clientY; const dx = stick.x - stick.x0, dy = stick.y - stick.y0, d = Math.hypot(dx, dy); if (d > 70) { stick.x0 = stick.x - dx / d * 70; stick.y0 = stick.y - dy / d * 70; } });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(n, e => { if (stick && e.pointerId === stick.id) stick = null; });
+  function steer() { if (stick) { const dx = stick.x - stick.x0, dy = stick.y - stick.y0; return Math.hypot(dx, dy) < 9 ? null : Math.atan2(dy, dx); } let x = 0, y = 0; for (const k in keys) { x += KEY[k][0]; y += KEY[k][1]; } if (x || y) return Math.atan2(y, x); return auto ? time * 0.7 + 1.1 * Math.sin(time * 0.6) : cruise ? me.rig.heading : null; }
+  const wrap = a => { a = (a + Math.PI) % TAU; return (a < 0 ? a + TAU : a) - Math.PI; };
+  const hull = (key, x, y, a) => ({ id: key, x, y, vx: 0, vy: 0, turn: 0, boostT: 0, fireT: 0, rig: ShipRig.create(key, { width: WIDTH[key], heading: a }) });
+  function pilot(e, want, dt) {
+    const s = e.rig, d = want === null ? 0 : wrap(want - s.heading); e.turn += (clamp(d * 5.5, -3.2, 3.2) - e.turn) * (1 - Math.exp(-dt * 9)); s.heading += e.turn * dt; e.boostT = Math.max(0, e.boostT - dt); s.boost = e.boostT > 0 ? 1 : 0; s.thrust = want === null && !s.boost ? 0 : 1;
+    const v = (s.boost ? 420 : 230) * s.thrust, k = 1 - Math.exp(-dt * (s.thrust ? 2.4 : 1.1)); e.vx += (Math.cos(s.heading) * v - e.vx) * k; e.vy += (Math.sin(s.heading) * v - e.vy) * k; e.x += e.vx * dt; e.y += e.vy * dt; e.fireT = Math.max(0, e.fireT - dt); s.advance(dt);
+  }
+  function shoot(e, type) { e.rig.fire(type); e.fireT = 0.3; e.fireK = type; const s = e.rig, pts = s.points('gun'), v = type === 'laser' ? 900 : type === 'cannon' ? 640 : 420; pts.forEach((p, i) => { if (type === 'missile' && pts.length > 2 && i % 2) return; shots.push({ x: e.x + p.x, y: e.y + p.y, vx: Math.cos(s.heading) * v + e.vx, vy: Math.sin(s.heading) * v + e.vy, a: s.heading, type, t: type === 'missile' ? -0.12 : 0, c: s.fam.beam, k: s.width / 100 }); }); }
+
+  // ── buttons ──
+  const DAMAGE = [0, 0.45, 0.95], ACTS = { thrust: 'Thrust', boost: 'Boost', laser: 'Laser', cannon: 'Cannon', missile: 'Missile', shield: 'Shield', damage: 'Damage' }, actB = {}, shipB = {};
+  const target = () => mode === 'show' ? stand : me, stand = { showroom: 1, boostT: 0 };
+  function act(k) {
+    const e = target(), all = mode === 'fleet' ? fleet : [e];
+    if (k === 'damage') { const d = DAMAGE[(DAMAGE.indexOf(me.rig.damage) + 1) % 3]; for (const s of [me.rig, turnt, ...fleet.map(f => f.rig)]) s.damage = d; actB.damage.classList.toggle('on', d > 0); }
+    else if (k === 'thrust') { cruise = !cruise; actB.thrust.classList.toggle('on', cruise); }
+    else if (k === 'boost') for (const f of all) f.boostT = 1.6;
+    else if (k === 'shield') for (const f of all) f.rig.hit(f.rig.heading + (Math.random() - 0.5) * 4);
+    else for (const f of all) f.showroom ? f.rig.fire(k) : shoot(f, k);
+  }
+  for (const k in ACTS) { const b = actB[k] = document.createElement('button'); b.textContent = ACTS[k]; b.onclick = () => act(k); $('acts').append(b); }
+  for (const k of IDS) { const b = shipB[k] = document.createElement('button'); b.textContent = ShipRig.SHIPS[k].name; b.onclick = () => choose(k); $('ships').append(b); }
+  function choose(k) { id = k; const d = me ? me.rig.damage : 0, a = me ? me.rig.heading : -0.6, x = me ? me.x : 0, y = me ? me.y : 0; me = hull(k, x, y, a); me.rig.damage = d; turnt = stand.rig = ShipRig.create(k, { auto: false, close: true, persp: 0.17, damage: d }); for (const i in shipB) shipB[i].classList.toggle('on', i === k); label(); }
+  function view(m) { mode = m; for (const [b, n] of [['vFly', 'fly'], ['vFleet', 'fleet'], ['vShow', 'show']]) $(b).classList.toggle('on', n === m); $('sizes').classList.toggle('hide', m === 'show'); actB.thrust.disabled = m === 'fleet'; if (m === 'fleet') setFleet(fleetN); shots = []; label(); }
+  function size(z) { zoom = z; $('z1').classList.toggle('on', z === 1); $('z2').classList.toggle('on', z !== 1); }
+  function label() { $('name').textContent = mode === 'fleet' ? fleetN + ' ships' : ShipRig.SHIPS[id].name; $('hint').textContent = mode === 'show' ? 'Drag to turn' : mode === 'fleet' ? 'Tap Fleet for ' + (fleetN === 12 ? 30 : 12) : 'Drag to fly, or use WASD'; }
+  function setFleet(n) { fleetN = n; const d = me.rig.damage; fleet = Array.from({ length: n }, (_, i) => { const e = hull(IDS[(i * 5 + IDS.indexOf(id)) % 6], 0, 0, rnd() * TAU); e.p = [rnd() * 9, rnd() * 9, 0.32 + rnd() * 0.3, 0.27 + rnd() * 0.3, 0.55 + rnd() * 0.45]; e.next = 0.5 + rnd() * 4; e.rig.damage = d; e.boostT = 0; e.fresh = 1; return e; }); label(); }
+  $('vFly').onclick = () => view('fly'); $('vFleet').onclick = () => { if (mode === 'fleet') { fleetN = fleetN === 12 ? 30 : 12; } view('fleet'); }; $('vShow').onclick = () => view('show'); $('z1').onclick = () => size(1); $('z2').onclick = () => size(2);
+
+  function step(dt) {
+    time += dt;
+    if (mode === 'show') { if (!stick) { spin.v += (0.35 - spin.v) * Math.min(1, dt * 1.5); spin.a += spin.v * dt; } stand.boostT = Math.max(0, stand.boostT - dt); turnt.boost = stand.boostT > 0 ? 1 : 0; turnt.thrust = cruise || turnt.boost ? 1 : 0; turnt.advance(dt); return; }
+    if (mode === 'fly') pilot(me, steer(), dt);
+    else { const hw = innerWidth / 2 / zoom, hh = innerHeight / 2 / zoom; for (const e of fleet) { const [a, b, u, v, r] = e.p, tx = Math.sin(time * u + a) * hw * 0.86 * r, ty = Math.sin(time * v + b) * hh * 0.72 * r - 40; if (e.fresh) { e.x = tx; e.y = ty; e.fresh = 0; } pilot(e, Math.atan2(ty - e.y, tx - e.x), dt); const p = Math.exp(-dt * 0.8); e.x = tx + (e.x - tx) * p; e.y = ty + (e.y - ty) * p; if ((e.next -= dt) < 0) { e.next = 1 + Math.random() * 4; const k = Math.random(); if (k < 0.45) shoot(e, 'laser'); else if (k < 0.65) shoot(e, 'cannon'); else if (k < 0.75) shoot(e, 'missile'); else if (k < 0.88) e.rig.hit(Math.random() * TAU); else e.boostT = 1.2; } } }
+    for (const s of shots) { s.t += dt; if (s.type === 'missile') { s.vx *= 1 + dt * 0.8; s.vy *= 1 + dt * 0.8; } s.x += s.vx * dt; s.y += s.vy * dt; } shots = shots.filter(s => s.t < 0.9);
+  }
+
+  function oldFrame(e) {                                              // the choice the game makes today (rendering.js)
+    const s = e.rig, has = f => img[e.id + f], f = e.fireT > 0 ? '_fire_' + e.fireK : s.shield > 0.25 ? '_shield_hit' : s.boost ? '_thrust_boost' : s.thrust ? (time * 9 | 0) % 2 ? '_thrust_b' : '_thrust' : s.damage > 0.65 ? '_damage' : ''; return has(f) ? img[e.id + f] : img[e.id];
+  }
+  function oldShip(e, x, y) { const im = oldFrame(e), w = e.rig.width, h = w * im.naturalHeight / im.naturalWidth; g.save(); g.translate(x, y); g.rotate(e.rig.heading); g.drawImage(im, -w / 2, -h / 2, w, h); g.restore(); }
+  function bolts(ox, oy) { for (const s of shots) { if (s.t < 0) continue; const f = 1 - s.t / 0.9, L = s.type === 'laser' ? 20 : s.type === 'cannon' ? 5 : 9, c = Math.cos(s.a), n = Math.sin(s.a); g.lineCap = 'round'; for (const [w, col, o] of s.type === 'laser' ? [[5, '#' + s.c.toString(16).padStart(6, '0'), 0.35], [1.8, '#eafcff', 1]] : s.type === 'cannon' ? [[9, '#ff8a2a', 0.35], [4, '#ffe0a0', 1]] : [[6, '#ff9a3a', 0.35], [2.4, '#f4f2f6', 1]]) { g.globalAlpha = o * Math.min(1, f * 3); g.strokeStyle = col; g.lineWidth = w * (0.6 + 0.4 * s.k); g.beginPath(); g.moveTo(s.x + ox - c * L, s.y + oy - n * L); g.lineTo(s.x + ox, s.y + oy); g.stroke(); } if (s.type === 'missile') { g.globalAlpha = 0.5 * f; g.strokeStyle = '#ffb060'; g.lineWidth = 3; g.beginPath(); g.moveTo(s.x + ox - c * 24, s.y + oy - n * 24); g.lineTo(s.x + ox - c * 9, s.y + oy - n * 9); g.stroke(); } } g.globalAlpha = 1; }
+  const caption = (t, x, y, c) => { g.font = '600 13px -apple-system, "SF Pro Rounded", "Segoe UI", sans-serif'; g.textAlign = 'center'; g.fillStyle = c || 'rgba(240,234,219,.72)'; g.fillText(t, x, y); };
+
+  function draw() {
+    const d = Math.min(2, devicePixelRatio || 1), vw = innerWidth, vh = innerHeight, cw = Math.round(vw * d), ch = Math.round(vh * d); if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; } g.imageSmoothingQuality = 'high';
+    const top = 74, dock = document.querySelector('.dock').offsetHeight, my = (top + vh - dock) / 2;
+    if (mode === 'show') {
+      space(cw, ch, d, time * 6, 0); g.setTransform(d, 0, 0, d, 0, 0); const room = vh - dock - top, m = ShipRig.available() ? ShipRig.prepare(id, true) : null, W = Math.min(vw * 0.82, room * 1.1, 800) * 2 / (m ? m.hi[0] - m.lo[0] : 2); turnt.width = W; turnt.heading = spin.a; turnt.pitch = spin.pitch; const y = top + room * (img[id + '_beauty'] ? 0.44 : 0.5);
+      const lamp = g.createRadialGradient(vw / 2, y, 0, vw / 2, y, W * 0.62); lamp.addColorStop(0, 'rgba(92,108,160,.34)'); lamp.addColorStop(1, 'rgba(92,108,160,0)'); g.fillStyle = lamp; g.fillRect(0, 0, vw, vh);
+      if (ShipRig.render([turnt], d)) turnt.draw(g, vw / 2, y); else caption('Graphics paused', vw / 2, y);
+      const b = img[id + '_beauty'] || img[id], w = Math.min(150, vw * 0.36), h = w * b.naturalHeight / b.naturalWidth, bx = vw / 2, by = vh - dock - 26; g.drawImage(b, bx - w / 2, by - h, w, h); caption(img[id + '_beauty'] ? 'Old market picture' : 'Old picture', bx, by + 15); return;
+    }
+    const z = zoom, set = (x, y) => g.setTransform(d * z, 0, 0, d * z, d * (vw / 2 - x * z), d * (my - y * z));
+    if (mode === 'fly') {                                             // side by side; one above the other when they are too wide for that
+      const W = WIDTH[id] * z, tall = W > vw * 0.46, ox = tall ? 0 : Math.min(vw / 4, 190) / z, oy = tall ? Math.min((vh - dock - top) / 4 + 6, W * 0.6) / z : 0, x = me.x, y = me.y;
+      space(cw, ch, d, x * z, y * z); set(x, y); bolts(-ox, -oy); bolts(ox, oy); oldShip(me, x - ox, y - oy); if (!(ShipRig.render([me.rig], z * d) && me.rig.draw(g, x + ox, y + oy))) oldShip(me, x + ox, y + oy);
+      g.setTransform(d, 0, 0, d, 0, 0); const up = tall ? 0 : W * 0.5 + 34; caption('Old', tall ? 34 : vw / 2 - ox * z, my - oy * z - up); caption('New', tall ? 34 : vw / 2 + ox * z, my + oy * z - up, '#f2a24a');
+    } else { space(cw, ch, d, time * 24, time * 9); set(0, 0); bolts(0, 0); const ok = ShipRig.render(fleet.map(e => e.rig), z * d); fleet.sort((a, b) => a.y - b.y); for (const e of fleet) if (!(ok && e.rig.draw(g, e.x, e.y))) oldShip(e, e.x, e.y); }
+    if (stick) { g.setTransform(d, 0, 0, d, 0, 0); const dx = stick.x - stick.x0, dy = stick.y - stick.y0; if (Math.hypot(dx, dy) > 4 && mode === 'fly') { g.strokeStyle = 'rgba(240,234,219,.5)'; g.lineWidth = 2; g.beginPath(); g.arc(stick.x0, stick.y0, 38, 0, 7); g.stroke(); g.fillStyle = 'rgba(240,234,219,.7)'; g.beginPath(); g.arc(stick.x, stick.y, 15, 0, 7); g.fill(); } }
+  }
+
+  // ── run: models are built a few ms per frame, the chosen ship first ──
+  let last = 0, shown = 0;
+  function frame(t) {
+    const gap = t - last, dt = Math.min(0.05, gap / 1000 || 0.016); last = t;
+    if (!still) { const a = performance.now(); step(dt); draw(); drawMs += (performance.now() - a - drawMs) * 0.06; gapMs += (Math.min(gap, 200) - gapMs) * 0.06; if (t - shown > 400) { shown = t; $('ms').textContent = 'CPU ' + drawMs.toFixed(1) + ' ms'; $('fps').textContent = Math.round(1000 / gapMs) + ' fps'; } }
+    if (ShipRig.available() && !ShipRig.prepareStep(IDS, 5)) ShipRig.prepareStep(IDS, 5, true); requestAnimationFrame(frame);
+  }
+  window.DEMO = { choose, view, size, act, step, draw, spin, setFleet, shoot, freeze(v) { still = v; }, auto(v) { auto = v; }, get me() { return me; }, get turnt() { return turnt; }, get fleet() { return fleet; }, get cost() { return [drawMs, gapMs]; } };
+  Promise.all(Object.values(img).map(i => i.decode().catch(() => 0))).then(() => { choose(IDS.includes(q.get('ship')) ? q.get('ship') : 'vulture'); size(+q.get('zoom') || 1); auto = q.has('auto'); view(q.get('view') || 'fly'); requestAnimationFrame(frame); });
+})();
+</script>
+</body>
+</html>
