@@ -172,15 +172,15 @@ Object.assign(GAME, {
   // The place at the end of t's leg that it is near enough to for its pad: x, y, the units t still has to it, the radius R
   // in which ships leave their line, and way, 1 when t comes from there and -1 when it goes there. Null when neither is near.
   _padLeg(t) {
-    const out = t.progress < 0.5, dx = t.toX - t.fromX, dy = t.toY - t.fromY, d = Math.hypot(dx, dy) || 1;
+    const out = t.progress < 0.5, dx = t.toX - t.fromX, dy = t.toY - t.fromY, d = Math.sqrt(dx * dx + dy * dy) || 1;
     LEG.R = (out ? t.fromId : t.toId).startsWith("st") ? PAD_R.station : PAD_R.outpost; LEG.left = (out ? t.progress : 1 - t.progress) * d; if (LEG.left >= LEG.R) return null;
     LEG.x = out ? t.fromX : t.toX; LEG.y = out ? t.fromY : t.toY; LEG.way = out ? 1 : -1; LEG.dx = dx / d; LEG.dy = dy / d; return LEG;
   },
   // t.swing, 0..1: how far t follows the pad line. Not in a fight, not when picked out, and not without a model to land on.
   _tickSwing(t, lead, dt) {
-    const s = this.state, leg = this._padLeg(lead), talk = s._hailThink || s._hailTalk;
-    const busy = t.hostile || lead.hostile || t.underAttackT > 0 || lead.underAttackT > 0 || s.pirateTargetId === t.id || ForgeCombat.getLock().targetId === t.id || s.hailMode ||
-      leg && (talk && talk.key === this._hailKey(t) || !PLACES.pad(leg.x, leg.y));
+    const s = this.state, leg = this._padLeg(lead); if (!leg) { t.swing = 1; return; }   // where the pad line begins it is t's own line
+    const talk = s._hailThink || s._hailTalk, busy = t.hostile || lead.hostile || t.underAttackT > 0 || lead.underAttackT > 0 || s.hailMode ||
+      s.pirateTargetId === t.id || ForgeCombat.getLock().targetId === t.id || talk && talk.key === this._hailKey(t) || !PLACES.pad(leg.x, leg.y);
     t.swing = clamp((t.swing || 0) + (busy ? -2 : 2) * dt, 0, 1);
   },
   // Where t is on screen, and its angle, for drawing it and for tapping on it: on its line, but near a place that shows a

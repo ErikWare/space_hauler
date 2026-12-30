@@ -291,7 +291,7 @@ const PLACES = (() => {
       const s = G.state, r = k.rig;
       owned(k, k.id.endsWith(G.stationFaction(st.id)) ? null : CYAN);                // a territory of the player's
       r.dock = s.atStation && s.dockStationId === st.id ? 1 : 0;
-      const npc = G._npcStations && G._npcStations.find(h => h.id === st.id); r.alarm = npc && ForgeNPC.getStatus(npc.id).status === "outlaw" ? 1 : 0;
+      r.alarm = ForgeNPC.getStatus(st.id).status === "outlaw" ? 1 : 0;
     },
     outpost(k, o, seen) {
       const s = G.state, r = k.rig, mine = o.owner === "player", foe = !mine && o.provoked && !o.capturable, d = Math.hypot(s.x - o.x, s.y - o.y);
