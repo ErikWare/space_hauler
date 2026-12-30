@@ -6,7 +6,7 @@ const ships = Object.keys(ShipRig.SHIPS).join(), Rig = require(path.join(root, '
 let bad = 0; const ck = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) bad++; };
 const BUDGET = { false: 48000, true: 100000 }, WIDTH = { station: 560, outpost: 170, base: 144 }, DOCK = { station: 160, outpost: 110, base: 999 };   // triangles far and close; rendering.js, outposts.js, enemy_bases.js; CONFIG.dockR, outpostDockR
 ck(Object.keys(ShipRig.SHIPS).join() === ships, 'the ship table lists ships only');
-const s0 = Rig.create('station_vex'); s0.fire(1); s0.hit(1); s0.capture(0x22cccc); s0.advance(0.016); s0.destroy(); for (let i = 0; i < 300; i++) s0.advance(0.016);
+const s0 = Rig.create('station_krag'); s0.fire(1); s0.hit(1); s0.capture(0x22cccc); s0.advance(0.016); s0.destroy(); for (let i = 0; i < 300; i++) s0.advance(0.016);
 ck(Rig.available() === false && Rig.render([s0], 2) === false && s0.draw(null, 0, 0) === false, 'no DOM: not available, draws nothing, no throw');
 ck(s0.burnt === 1 && s0.lamp.power < 0.01 && s0.owner === 0x22cccc, 'destroyed: burnt out, lamps dead'); const turned = s0.turn[0]; s0.advance(1); ck(s0.turn[0] === turned, 'destroyed: the ring has stopped');
 const s1 = Rig.create('outpost_krag'); s1.aim = 2; for (let i = 0; i < 90; i++) s1.advance(0.016); ck(s1.turrets.length === 2 && s1.turrets.every(t => Math.abs(Math.sin(t.a - s1.deck(2))) < 0.02), 'turrets come round to the target'); s1.power = 0; for (let i = 0; i < 90; i++) s1.advance(0.016); ck(s1.turrets.every(t => Math.abs(Math.sin(t.a - s1.deck(2))) > 0.1), 'defences down: turrets drop the target');
