@@ -244,12 +244,24 @@ is actual px/s; `p.dir` only picks a sprite.
 The hero is a live 3D model (`char_rig.js` over `src/vendor/three.bundle.js`, both inlined by `build.py`
 just before `overworld.js`). Three calls, meant for townsfolk too:
 
-- `poseFigure(e, look, h, heading, action)` once per drawn frame for everyone in view. It keeps the model
-  on `e.fig`, and takes speed from the ground `e` covered since its last pose. The hero passes `p.headTo`:
+- `poseFigure(e, look, h, heading, action, phase, weight)` once per drawn frame for everyone in view. It keeps the model
+  on `e.fig`, and takes speed from the ground `e` covered since its last pose. `action` is a rig clip name or null; it runs at its own pace unless `phase`
+  (0..1) drives it by hand. `poseHero` is the hero's use of it. The hero passes `p.headTo`:
   the model does its own turn smoothing, so `p.heading` would smooth twice and lag.
 - `CharRig.render([...], scale)` once per frame with everyone posed.
 - `drawFigure(g, e)` at the entity's place in the y-sorted list. It returns false when there is no WebGL
   or its context is lost: draw the sprite then (`drawPlayer` shows how). It recovers by itself.
+
+**Work** (`MOVES`, `startWork`, `landWork`, `tickWork`, `swingPhase`): `doAction` is still the whole game
+effect; `p.swing` is the move that leads to it. The wind-up runs over the last 0.2 s of the walk and the
+effect lands on arrival, on the clip's contact frame. Ordered while already in place it lands `LEAD`
+(0.08 s) after the tap. From arrival the job is `due`: a new touch, steering, a dialog or leaving calls
+`landWork`, so it happens once and at once. Before arrival, turning away cancels it. Held swings loop on
+`WORK_GAP`, unchanged. Ground jobs stop beside the tile (`reach`), talking stops at arm's length. Never
+stretch `LEAD` to fit a clip; change the clip phases in `MOVES`. After salvage, a chest or a power core
+`p.carry` shows a carry pose for 1.6 s; it never blocks walking or work. Harvest and power core show the
+real art in the hand (`p.held`), because the rig's `pick` clip only knows a carrot. Tools are sculpted one per
+frame behind the first landing fade (`warmTool`).
 
 Footfall dust and sound follow the model's own feet while it draws, `STRIDE` otherwise. `dropCast()` frees
 the vertex buffers on launch, landing and entering or leaving an interior; sculpted meshes stay in memory
