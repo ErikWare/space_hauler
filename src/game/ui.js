@@ -2730,7 +2730,7 @@ Object.assign(GAME, {
       scanOn = true; scanCol = "#0d1017";
       scanLabel = "SCAN " + Math.round((siteScan.frac || 0) * 100) + "%";
     } else if (siteReady) {
-      scanOn = true; scanCol = "#0d1017"; scanLabel = "⊕ CACHE";
+      scanOn = true; scanCol = "#0d1017"; scanLabel = siteScan.label;
     } else if (s.scanPulse) {
       scanOn = true; scanCol = "#0d1017";
       scanLabel = "SCAN " + Math.round((s.scanPulse.t / s.scanPulse.dur) * 100) + "%";

@@ -8,7 +8,7 @@ const SITE_PLANS = {
 
   long_tooth: { name: 'The Long Tooth', type: 'shipwreck', danger: 5,
     lore: ['The Krag carrier Hammerfall went out with nine hundred crew.', 'Its transponder still answers, in no language of theirs.'],
-    bodies: [['wreck_stern', -178, 150, 0.35, 1.05], ['wreck_mid', 128, -40, -0.3, 1], ['wreck_bow', -150, -270, -0.75, 1], ['rock_ball', 40, 260, 1.2, 0.6], ['rock_ball', -210, -60, 3.1, 0.55]],
+    bodies: [['krag_stern', -178, 150, 0.35, 1.05], ['krag_mid', 128, -40, -0.3, 1], ['krag_bow', -150, -270, -0.75, 1], ['rock_ball', 40, 260, 1.2, 0.6], ['rock_ball', -210, -60, 3.1, 0.55]],
     parts: [{ id: 'watcher', kind: 'mast', on: 0, dx: 34, dy: 4 }, { id: 'spitter', kind: 'launcher', on: 1, dx: 20, dy: 0 }, { id: 'tooth', kind: 'flak', on: 2, dx: 0, dy: 0 }],
     links: [['watcher', 'spitter'], ['watcher', 'tooth']] },
 

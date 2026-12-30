@@ -16,9 +16,7 @@ const BATTLE_ORES = [
 // Real PNG bodies for arena terrain (procedural polygons read as flat grey).
 const BATTLE_OBSTACLE_ART = [
   "planetoid_a", "planetoid_b", "planetoid_c",
-  "asteroid_chunk_1", "asteroid_chunk_2", "asteroid_chunk_3",
-  "asteroid_chunk_4", "asteroid_chunk_5", "asteroid_chunk_6",
-  "wreck_bow", "wreck_hull", "wreck_stern", "wreck_debris",
+  "asteroid_a", "asteroid_b", "asteroid_c",
 ];
 
 Object.assign(GAME, {

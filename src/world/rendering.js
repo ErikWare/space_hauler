@@ -379,7 +379,7 @@ const PLACES = (() => {
   };
 })();
 
-const NEW_FIND = { time: 3.4, speed: 250, lamps: 1.8, top: 215, side: 52 };   // the moment a station is found, see stepNewFinds: seconds; a faster ship would be past it too soon; how much brighter; px at the screen's edges that belong to the HUD
+const NEW_FIND = { speed: 250, lamps: 1.8, top: 215, side: 52 };   // the moment a station or a site is found, see stepNewFinds: a faster ship would be past it too soon; how much brighter; px at the screen's edges that belong to the HUD
 
 Object.assign(GAME, {
   nebulaHex(color) { return { cyan: "#4fd6c8", purple: "#b06cff", orange: "#ff9a3c" }[color] || "#8a6cff"; },
@@ -421,28 +421,31 @@ Object.assign(GAME, {
   },
 
   stationTop(st) { return (PLACES.top(st) || 142 * this.state.cam.zoom - 2) + 6; },   // px from its middle up to its label
-  // The moment a station is found: its name and faction stand over it and its lamps burn brighter, once. main.js puts it
-  // into s.newFinds, { st, from, faction }, not saved; there it waits until it is in view, the ship slows down and no fight is on, one after the other.
-  // from: when its moment began; null: still waiting.
-  isNewFind(st) { return this.state.newFinds.some(f => f.st === st && f.from !== null); },
+  // The moment a station or a heavy body site is found: its name and a line below stand over it and its lamps burn brighter, once.
+  // main.js and game/site_log.js put it into s.newFinds, { of, at, npc, name, sub, colour, lines, time, from }, not saved; there it waits until it is in
+  // view, the ship slows down and no fight is on, one after the other. of: the station or site; at: its place; npc: a station's number;
+  // lines: more to read; time: seconds; from: when its moment began, null: still waiting.
+  isNewFind(of) { return this.state.newFinds.some(f => f.of === of && f.from !== null); },
   stepNewFinds() {
     const s = this.state, list = s.newFinds; if (!list.length) return;
     const now = list.findIndex(f => f.from !== null), fight = s.dead || s._battle || s.outpostShots.length || ForgeCombat.getLock().status !== "none";   // _battle: a hostile is after the player (game/objectives.js)
-    if (now >= 0) { if (fight || s.t - list[now].from > NEW_FIND.time) list.splice(now, 1); return; }
+    if (now >= 0) { if (fight || s.t - list[now].from > list[now].time) list.splice(now, 1); return; }
     if (fight || s.galaxyMapOpen || Math.hypot(s.vx, s.vy) > NEW_FIND.speed) return;
-    const next = list.find(f => { const p = this.S(f.st.pos.x, f.st.pos.y); return ForgeNPC.getStatus(f.st.id).status !== "outlaw" && p.x > 0 && p.x < CONFIG.W && p.y > 0 && p.y < CONFIG.H; });
+    const next = list.find(f => { const p = this.S(f.at.x, f.at.y); return (f.npc == null || ForgeNPC.getStatus(f.npc).status !== "outlaw") && p.x > 0 && p.x < CONFIG.W && p.y > 0 && p.y < CONFIG.H; });
     if (next) next.from = s.t;
   },
   // Over the ships and the fog.
   drawNewFind(g) {
     const f = this.state.newFinds.find(q => q.from !== null); if (!f) return;
-    const st = f.st, p = this.S(st.pos.x, st.pos.y), t = this.state.t - f.from, name = st.name.toUpperCase();
-    g.save(); g.globalAlpha = clamp(Math.min(t, NEW_FIND.time - t) / 0.35, 0, 1); g.textAlign = "center";
-    g.font = "bold 18px monospace"; const half = g.measureText(name).width / 2 + 10;
-    const x = clamp(p.x, half + NEW_FIND.side, CONFIG.W - half - NEW_FIND.side), edge = NEW_FIND.top * Math.min(CONFIG.W / 390, CONFIG.H / 700), y = clamp(p.y - this.stationTop(st), edge, CONFIG.H - edge);   // clear of the HUD, which has this scale
-    g.fillStyle = "rgba(5,7,13,.62)"; g.fillRect(x - half, y - 35, half * 2, 44);
+    const p = this.S(f.at.x, f.at.y), t = this.state.t - f.from, name = f.name.toUpperCase(), rows = [];
+    g.save(); g.globalAlpha = clamp(Math.min(t, f.time - t) / 0.35, 0, 1); g.textAlign = "center";
+    g.font = "11px monospace"; for (const line of f.lines) { const full = g.measureText(line).width, fit = full > 262 ? Math.min(262, full / Math.ceil(full / 262) * 1.15) : 262; let row = ""; for (const w of line.split(" ")) if (row && g.measureText(row + " " + w).width > fit) { rows.push(row); row = w; } else row += (row && " ") + w; rows.push(row); }
+    let half = Math.max(0, ...rows.map(r => g.measureText(r).width)) / 2 + 10, size = 18; g.font = "bold 18px monospace"; if (g.measureText(name).width > 256) g.font = `bold ${size = 14}px monospace`; half = Math.max(half, g.measureText(name).width / 2 + 10);
+    const x = clamp(p.x, half + NEW_FIND.side, CONFIG.W - half - NEW_FIND.side), edge = NEW_FIND.top * Math.min(CONFIG.W / 390, CONFIG.H / 700), y = clamp(p.y - (f.npc == null ? CONFIG.H : this.stationTop(f.of)), edge, CONFIG.H - edge);   // clear of the HUD, which has this scale; a site fills the picture, its name stands at the top
+    g.fillStyle = `rgba(5,7,13,${rows.length ? 0.78 : 0.62})`; g.fillRect(x - half, y - 35, half * 2, 44 + (rows.length && 8 + 15 * rows.length));
     g.fillStyle = "#e8edf4"; g.fillText(name, x, y - 16);
-    g.font = "bold 11px monospace"; g.fillStyle = f.faction.color; g.fillText(f.faction.name, x, y);
+    g.font = "bold 11px monospace"; g.fillStyle = f.colour; g.fillText(f.sub, x, y);
+    g.font = "11px monospace"; g.fillStyle = "#c3ccd8"; rows.forEach((r, i) => g.fillText(r, x, y + 21 + i * 15));
     g.restore();
   },
 
