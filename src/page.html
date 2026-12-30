@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- viewport-fit=cover is REQUIRED for env(safe-area-inset-*) to report real
+     values on notched iPhones. Without it the webview still draws edge-to-edge
+     (Capacitor contentInset:never) but every env() reads 0 — the worst pairing:
+     content under the Dynamic Island with nothing able to measure the inset. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Space Hauler v4</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#128640;</text></svg>">
+<!--
+=== HARNESS:HEADER ==========================================================
+GAME:      space_hauler — SPACE HAULER v4 (2.5D burst-impulse mining / combat)
+BUILT BY:  build.py  (src/modules/*.js + src/**/*.js → single game.html)
+INTEGRATES the eight Forge modules (inlined below under HARNESS:MODULES):
+  ForgeItemSystem  procedural item rolls / junk-drop mapping
+  ForgeEquipment   flat 6-slot fit rack (any item any slot), derived stats, skill ticks
+  ForgeHUD         shield/armor/hull bars, fuel, cargo, minimap, left-column skills, warp
+  ForgeWorld       12k field: seeded stations, discovery, nebulae, warp gates
+  ForgeStore       per-station storefront: buy/sell, set-home, warp-gate buy
+  ForgeCombat      lock-on, weapon auto-fire, 3-layer typed damage, projectiles
+  ForgeFaction     Vex/Krag/Nox alien groups + approach/kite/retreat AI
+  ForgeNPC         station miners, reputation, docking fees, outlaw turrets
+CONTROLS:  drag/hold empty space — aim + thrust (CONSTANT accel · BURST charge/release)
+           tap a rock/scrap in beam range — tractor-tow it · tap an alien in scan
+           range — lock on · tap a left-column skill button to toggle it · SPACE tractor ·
+           E dock · F fuel · Q engine mode · B base · L launch · 1-6 skills · R restart
+HEALTH:    3 layers — SHIELD (regen 5/s) → ARMOR (repair only) → HULL (0 = respawn home).
+PHASE 3:   drone trade — refine ore→bars at dock, launch tiered trade convoys
+           (Drone Bay tab); drones travel station-to-station as cyan minimap dots.
+PHASE 4:   mercenary contracts — station boards (Contracts tab) offer strike/
+           pirate-clear/salvage/escort/bounty/defense jobs; one active at a time,
+           tracked in a HUD box top-right, turned in at the issuing station.
+PHASE 5:   player fleet — own up to 5 drones with roles: 3 ESCORTS fly
+           formation / spread targets / repair-retreat, the rest idle in the
+           hangar or fly trade runs (FLEET tab assigns roles; teal trails).
+PHASE 6:   galaxy map (M / MAP button — stations, warp routes, drones, traders,
+           encounters, contract marker) + NPC traders looping station routes;
+           pirates raid them ("save the convoy" bonus) and so can you (rep hit).
+PHASE 7:   multi-ship — CONFIG.hulls registry (Vulture starter / Atlas / Aegis,
+           bought for credits at the SHIPS market tab, progression-gated by
+           outpost captures OR max danger reached; buying transfers the fitted
+           modules and flies the new hull out at full health); per-ship loadouts
+           persist on s.ships[i].slots, the ForgeEquipment singleton is always
+           the ACTIVE ship's rack (switchActiveShip snapshots + reloads it).
+FLIGHT is on the canvas; docked UI is seven DOM overlay tabs — LOADOUT (#loadoutPanel:
+ship-portrait carousel over ships + drones, 6 flat slots, tap-for-delta previews via
+the stateless applyItemsToStats), STORE, WARP, SHIPS (hull market), HANGAR (refine
+ore + build drones), FLEET (drone role command), JOBS. All game logic is
+renderer-free and runs headless — selfTest plays the whole loop in Node.
+=============================================================================
+-->
+<style>
+/*@@CSS@@*/
+</style>
+</head>
+<body>
+<div id="safeT"></div><div id="safeB"></div><div id="safeL"></div><div id="safeR"></div>
+<div id="stage"><canvas id="game"></canvas></div>
+
+<!-- ===== STATION BAY · LOADOUT tab (DOM overlay; populated by GAME.renderLoadoutPanel) ===== -->
+<div id="loadoutPanel">
+  <div id="loHead">
+    <h1>Station Bay · Loadout</h1>
+    <span class="ghPill">◇ <b id="loCred">0</b> cr</span>
+    <span class="ghPill">⛽ <b id="loFuel">0/0</b></span>
+    <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
+    <button class="ghTab on" data-tab="loadout">⚙ Loadout</button>
+    <button class="ghTab" data-tab="store">☰ Store</button>
+    <button class="ghTab" data-tab="fortify" style="display:none">⛨ Fortify</button>
+    <button class="ghTab" data-tab="warp">⌘ Warp</button>
+    <button class="ghTab" data-tab="ships">⛭ Ships</button>
+    <button class="ghTab" data-tab="drones">◈ Hangar</button>
+    <button class="ghTab" data-tab="fleet">▲ Fleet</button>
+    <button class="ghTab" data-tab="battle" style="display:none">⚔ Matches</button>
+    <button class="ghTab" data-tab="contracts">✦ Jobs</button>
+    <button class="ghTab" data-tab="skills">◆ Skills</button>
+    <button class="ghBtn" id="loSaveBtn">SAVE</button>
+    <button class="ghBtn" id="loNewGame">MENU</button>
+    <button class="ghBtn go" id="loLaunch">Launch ▸</button>
+  </div>
+  <div id="loBody">
+    <div class="ghCol" id="loShipCol">
+      <h2>Hangar Bay · <span id="loPageLbl">1 / 1</span> — your ship &amp; drones · swap hulls on the SHIPS tab</h2>
+      <div id="loShipRow">
+        <button class="ghBtn loArrow" id="loPrev">◀</button>
+        <div id="loPortrait">
+          <canvas id="loShipCanvas" width="264" height="264"></canvas>
+          <div id="loShipName">—</div>
+          <div id="loShipSub"></div>
+          <div id="loWingDots" aria-label="Drone wing slots"></div>
+          <button class="ghBtn" id="loActiveBtn">SET ACTIVE</button>
+        </div>
+        <button class="ghBtn loArrow" id="loNext">▶</button>
+      </div>
+      <!-- Equipment / skill slots — full-width 3-col grid below the portrait -->
+      <div id="loSlotsGrid"></div>
+    </div>
+    <div class="ghCol" id="loStatsWrap">
+      <h2>Ship Systems — tap a slot to see what it's doing</h2>
+      <div id="loStats"></div>
+    </div>
+    <div class="ghCol" id="loInvWrap">
+      <h2>Cargo — tap an item to fit or sell</h2>
+      <div id="loInv"></div>
+    </div>
+  </div>
+</div>
+<div id="ghModal"></div>
+<div id="ddGhost"></div>
+
+<!-- ===== STATION BAY · HANGAR tab (refine ore + build drones; GAME.renderDronePanel) ===== -->
+<div id="dronePanel">
+  <div id="drHead">
+    <h1>Station Bay · Hangar</h1>
+    <span class="ghPill">◇ <b id="drCred">0</b> cr</span>
+    <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
+    <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
+    <button class="ghTab" data-tab="store">☰ Store</button>
+    <button class="ghTab" data-tab="fortify" style="display:none">⛨ Fortify</button>
+    <button class="ghTab" data-tab="warp">⌘ Warp</button>
+    <button class="ghTab" data-tab="ships">⛭ Ships</button>
+    <button class="ghTab on" data-tab="drones">◈ Hangar</button>
+    <button class="ghTab" data-tab="fleet">▲ Fleet</button>
+    <button class="ghTab" data-tab="battle" style="display:none">⚔ Matches</button>
+    <button class="ghTab" data-tab="contracts">✦ Jobs</button>
+    <button class="ghTab" data-tab="skills">◆ Skills</button>
+    <button class="ghBtn go" id="drUndock">Launch ▸</button>
+  </div>
+  <div id="drBody">
+    <div class="ghCol">
+      <h2>Refine Ore — 2 ore → 1 bar · odd ore stays raw</h2>
+      <div class="drRow" id="drOres"></div>
+      <div class="drRow" style="margin-top:8px">
+        <button class="ghBtn go" id="drRefine">⚒ Refine All</button>
+        <span class="drRow" id="drBars"></span>
+      </div>
+    </div>
+    <div class="ghCol">
+      <h2>Drone Works — build companions · <span id="drCap">owned 0/6</span></h2>
+      <div id="drTiers"></div>
+      <div class="drRow" style="margin-top:10px">
+        <span class="ghSp"></span>
+        <button class="ghBtn go" id="drBuild">⚒ BUILD</button>
+      </div>
+    </div>
+    <div class="ghCol">
+      <h2>Your Drones — modules edited in LOADOUT · salvage returns 50% parts + fitted modules</h2>
+      <div id="drList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== STATION BAY · FLEET tab (drone role assignment; GAME.renderFleetPanel) ===== -->
+<div id="fleetPanel">
+  <div id="ftHead">
+    <h1>Station Bay · Fleet Command</h1>
+    <span class="ghPill">◇ <b id="ftCred">0</b> cr</span>
+    <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
+    <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
+    <button class="ghTab" data-tab="store">☰ Store</button>
+    <button class="ghTab" data-tab="warp">⌘ Warp</button>
+    <button class="ghTab" data-tab="ships">⛭ Ships</button>
+    <button class="ghTab" data-tab="drones">◈ Hangar</button>
+    <button class="ghTab on" data-tab="fleet">▲ Fleet</button>
+    <button class="ghTab" data-tab="battle" style="display:none">⚔ Matches</button>
+    <button class="ghTab" data-tab="contracts">✦ Jobs</button>
+    <button class="ghTab" data-tab="skills">◆ Skills</button>
+    <button class="ghBtn go" id="ftLaunch">Launch ▸</button>
+  </div>
+  <div id="ftBody">
+    <div class="ghCol">
+      <h2>Wing Status</h2>
+      <div id="ftSummary">—</div>
+    </div>
+    <div class="ghCol" id="ftListWrap">
+      <h2>Drones — drag between wing and hangar · buttons still work</h2>
+      <div id="ftSections">
+        <div class="ftSection" id="ftWingSec" data-drop="escort">
+          <div class="ftSecHead">Wing · <span id="ftWingCount">0/1</span></div>
+          <div class="ftSecHint">On your ship — drag here from the hangar (or use JOIN WING)</div>
+          <div id="ftWingList" class="ftDropList"></div>
+        </div>
+        <div class="ftSection" id="ftHangarSec" data-drop="hangar">
+          <div class="ftSecHead">Hangar Bay · <span id="ftHangarCount">0</span></div>
+          <div class="ftSecHint">Idle bay drones — drag to the wing · trade / claim stay here (not draggable)</div>
+          <div id="ftHangarList" class="ftDropList"></div>
+        </div>
+      </div>
+    </div>
+    <div class="ghCol" id="ftConvoyWrap">
+      <h2>Trade Convoy — send hangar drones for payout</h2>
+      <div id="ftConvoy"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== BATTLE MODE hub / match browser (game/battle_ui.js) ===== -->
+<div id="battlePanel">
+  <div id="loHead">
+    <h1 id="btTitle">Battle Hub</h1>
+    <span class="ghSp"></span>
+    <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
+    <button class="ghTab" data-tab="store">☰ Store</button>
+    <button class="ghTab" data-tab="ships">⛭ Ships</button>
+    <button class="ghTab" data-tab="drones">◈ Hangar</button>
+    <button class="ghTab" data-tab="fleet">▲ Fleet</button>
+    <button class="ghTab on" data-tab="battle">⚔ Matches</button>
+    <button class="ghBtn" id="btExit">TITLE</button>
+    <button class="ghBtn go" id="btUndock">Close ▸</button>
+  </div>
+  <div id="btBody"></div>
+</div>
+
+<!-- ===== STATION BAY · CONTRACTS tab (DOM overlay; populated by GAME.renderContractsPanel) ===== -->
+<div id="contractsPanel">
+  <div id="ctHead">
+    <h1>Station Bay · Work</h1>
+    <span class="ghPill">◇ <b id="ctCred">0</b> cr</span>
+    <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
+    <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
+    <button class="ghTab" data-tab="store">☰ Store</button>
+    <button class="ghTab" data-tab="warp">⌘ Warp</button>
+    <button class="ghTab" data-tab="ships">⛭ Ships</button>
+    <button class="ghTab" data-tab="drones">◈ Hangar</button>
+    <button class="ghTab" data-tab="fleet">▲ Fleet</button>
+    <button class="ghTab on" data-tab="contracts">✦ Jobs</button>
+    <button class="ghTab" data-tab="skills">◆ Skills</button>
+    <button class="ghBtn go" id="ctLaunch">Launch ▸</button>
+  </div>
+  <div id="ctBody">
+    <div class="ghCol">
+      <h2>Bay lounge — talk to people for work</h2>
+      <div id="ctLounge"></div>
+    </div>
+    <div class="ghCol" id="ctDetailWrap">
+      <div id="ctDetail"></div>
+    </div>
+    <div class="ghCol" id="ctWorkWrap">
+      <div id="ctWork"></div>
+    </div>
+    <!-- legacy nodes kept for DOM cache fallbacks (hidden in lounge mode) -->
+    <div class="ghCol" id="qsHeldWrap" style="display:none"><div id="qsHeld"></div></div>
+    <div class="ghCol" id="qsListWrap" style="display:none"><div id="qsList"></div></div>
+    <div class="ghCol" id="ctActiveWrap" style="display:none"><div id="ctActive"></div></div>
+    <div class="ghCol" id="ctListWrap" style="display:none"><div id="ctList"></div></div>
+  </div>
+</div>
+
+<!-- ===== STATION BAY · STORE tab (DOM overlay; populated by GAME.renderStorePanel) ===== -->
+<div id="storePanel">
+  <div id="stHead">
+    <h1>Station Bay · Store</h1>
+    <span class="ghPill">◇ <b id="stCred">0</b> cr</span>
+    <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
+    <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
+    <button class="ghTab on" data-tab="store">☰ Store</button>
+    <button class="ghTab" data-tab="fortify" style="display:none">⛨ Fortify</button>
+    <button class="ghTab" data-tab="warp">⌘ Warp</button>
+    <button class="ghTab" data-tab="ships">⛭ Ships</button>
+    <button class="ghTab" data-tab="drones">◈ Hangar</button>
+    <button class="ghTab" data-tab="fleet">▲ Fleet</button>
+    <button class="ghTab" data-tab="battle" style="display:none">⚔ Matches</button>
+    <button class="ghTab" data-tab="contracts">✦ Jobs</button>
+    <button class="ghTab" data-tab="skills">◆ Skills</button>
+    <button class="ghBtn go" id="stLaunch">Launch ▸</button>
+  </div>
+  <div id="stBody">
+    <div class="ghCol" id="stStockWrap">
+      <h2 id="stStockHead">Station Stock</h2>
+      <div id="stStock"></div>
+    </div>
+    <div class="ghCol" id="stCargoWrap">
+      <h2>Your Cargo — drag an item up to the FOR SALE card to sell</h2>
+      <div id="stCargo"></div>
+      <button id="stSellAllBtn" class="stSellAllBtn">Sell All…</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== STATION BAY · WARP tab (DOM overlay; populated by GAME.renderWarpPanel) ===== -->
+<div id="warpPanel">
+  <div id="wpHead">
+    <h1>Station Bay · Warp Network</h1>
+    <span class="ghPill">◇ <b id="wpCred">0</b> cr</span>
+    <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
+    <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
+    <button class="ghTab" data-tab="store">☰ Store</button>
+    <button class="ghTab on" data-tab="warp">⌘ Warp</button>
+    <button class="ghTab" data-tab="ships">⛭ Ships</button>
+    <button class="ghTab" data-tab="drones">◈ Hangar</button>
+    <button class="ghTab" data-tab="fleet">▲ Fleet</button>
+    <button class="ghTab" data-tab="contracts">✦ Jobs</button>
+    <button class="ghTab" data-tab="skills">◆ Skills</button>
+    <button class="ghBtn go" id="wpLaunch">Launch ▸</button>
+  </div>
+  <div id="wpBody">
+    <div class="ghCol" id="wpListWrap">
+      <h2 id="wpListHead">Warp Destinations</h2>
+      <div id="wpList"></div>
+      <div class="wpProgress" id="wpProgress"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== STATION BAY · SHIPS tab (ship market; GAME.renderShipsPanel) ===== -->
+<div id="shipsPanel">
+  <div id="spHead">
+    <h1>Station Bay · Ship Market</h1>
+    <span class="ghPill">◇ <b id="spCred">0</b> cr</span>
+    <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
+    <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
+    <button class="ghTab" data-tab="store">☰ Store</button>
+    <button class="ghTab" data-tab="warp">⌘ Warp</button>
+    <button class="ghTab on" data-tab="ships">⛭ Ships</button>
+    <button class="ghTab" data-tab="drones">◈ Hangar</button>
+    <button class="ghTab" data-tab="fleet">▲ Fleet</button>
+    <button class="ghTab" data-tab="battle" style="display:none">⚔ Matches</button>
+    <button class="ghTab" data-tab="contracts">✦ Jobs</button>
+    <button class="ghTab" data-tab="skills">◆ Skills</button>
+    <button class="ghBtn go" id="spLaunch">Launch ▸</button>
+  </div>
+  <div id="spBody">
+    <div class="ghCol" id="spShowroom">
+      <h2>Shipyard · <span id="spPageLbl">1 / 1</span> · <span id="spLineTag"></span> — your modules transfer on upgrade</h2>
+      <div id="spShipRow">
+        <button class="ghBtn loArrow" id="spPrev">◀</button>
+        <div id="spPortrait">
+          <canvas id="spShipCanvas" width="540" height="310"></canvas>
+          <div id="spShipName">—</div>
+          <div id="spShipSub"></div>
+        </div>
+        <button class="ghBtn loArrow" id="spNext">▶</button>
+      </div>
+      <div id="spSpecs"></div>
+      <div id="spStats"></div>
+      <div id="spBuyRow"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== STATION BAY · SKILLS tab (skill tree; populated by GAME.renderSkillsPanel) ===== -->
+<div id="skillsPanel">
+  <div id="skHead">
+    <h1>Station Bay · Skills</h1>
+    <span class="ghPill">✦ Lv <b id="skLevel">1</b></span>
+    <div id="skXpWrap"><div id="skXpFill"></div></div>
+    <span class="ghPill">XP <b id="skXp">0/0</b></span>
+    <span class="ghPill" id="skPtsPill">◆ <b id="skPts">0</b> pts</span>
+    <span class="ghSp"></span>
+    <button class="ghTab toRoom" data-tab="room">◂ Room</button>
+    <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
+    <button class="ghTab" data-tab="store">☰ Store</button>
+    <button class="ghTab" data-tab="warp">⌘ Warp</button>
+    <button class="ghTab" data-tab="ships">⛭ Ships</button>
+    <button class="ghTab" data-tab="drones">◈ Hangar</button>
+    <button class="ghTab" data-tab="fleet">▲ Fleet</button>
+    <button class="ghTab" data-tab="contracts">✦ Jobs</button>
+    <button class="ghTab on" data-tab="skills">◆ Skills</button>
+    <button class="ghBtn" id="skRespec" style="border-color:#5a4a2a;color:#ffd27a">Respec ✦ 10000cr</button>
+    <button class="ghBtn go" id="skLaunch">Launch ▸</button>
+  </div>
+  <div id="skBody"></div>
+</div>
+
+<!-- ===== OUTPOST · FORTIFY tab (DOM overlay; populated by GAME.renderFortifyPanel) ===== -->
+<div id="fortifyPanel">
+  <div id="foHead">
+    <h1>Outpost · Fortify</h1>
+    <span class="ghPill" id="foName" style="color:#22cccc"></span>
+    <span class="ghPill">◇ <b id="foCred">0</b> cr</span>
+    <span class="ghSp"></span>
+    <button class="ghTab" data-tab="loadout">⚙ Loadout</button>
+    <button class="ghTab" data-tab="store">☰ Store</button>
+    <button class="ghTab on" data-tab="fortify">⛨ Fortify</button>
+    <button class="ghTab" data-tab="drones">◈ Hangar</button>
+    <button class="ghBtn go" id="foLaunch">Launch ▸</button>
+  </div>
+  <div id="foBody">
+    <div class="ghCol">
+      <h2>Module Slots — 4 hardpoints reinforce shields, armor, hull &amp; turret</h2>
+      <div id="foSlots"></div>
+      <div id="foStats"></div>
+    </div>
+    <div class="ghCol">
+      <h2>Stationed Drones — 3 berths · launch when enemies close within 800u</h2>
+      <div id="foDrones"></div>
+    </div>
+    <div class="ghCol" id="foInvWrap">
+      <h2>Cargo — tap an item to fit or sell</h2>
+      <div id="foInv"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== TUTORIAL coach mark (first-run contextual tips; GAME.renderTutorialDOM) ===== -->
+<div id="tutPanel">
+  <div id="tutArrow"></div>
+  <div id="tutTag"></div>
+  <div id="tutText"></div>
+  <div id="tutBtns">
+    <button class="ghBtn" id="tutSkip">SKIP</button>
+    <button class="ghBtn go" id="tutNext">NEXT ▸</button>
+  </div>
+</div>
+
+<!-- ===== OPENING scene (intro cutscene; GAME.showOpeningScene on a brand-new game) ===== -->
+<div id="openingScene"><img id="openingSceneImg" alt=""></div>
+
+<!-- ===== VISUAL NOVEL overlay (faction story prologues; GAME.vnStart in game/visual_novel.js) ===== -->
+<div id="vnPanel">
+  <div id="vnBg"></div><div id="vnBgFade"></div>
+  <div id="vnChar"></div>
+  <div id="vnBox">
+    <div id="vnSpeaker"></div>
+    <div id="vnText"></div>
+    <div id="vnChoices"></div>
+    <div id="vnHint">&#9660;</div>
+  </div>
+  <button id="vnSkip">SKIP &#9656;&#9656;</button>
+</div>
+
+<!-- ===== TITLE screen (boot landing; game/title.js drives the pages + cards) ===== -->
+<div id="titlePanel">
+  <div id="titleBox">
+    <div id="titleLogo">SPACE HAULER</div>
+    <div id="titleSub">HAUL &middot; FIGHT &middot; CONQUER THE PIE</div>
+    <div class="titlePage" id="titleHome">
+      <button class="ghBtn go" id="titleNew">NEW GAME</button>
+      <button class="ghBtn" id="titleLoad">LOAD GAME</button>
+      <button class="ghBtn" id="titleBattle">BATTLE</button>
+    </div>
+    <div class="titlePage" id="titleBattlePick" style="display:none">
+      <div class="titleHead">BATTLE MODE</div>
+      <div class="titleHint" style="margin-bottom:10px;font-size:10px;color:#7f8ea6;letter-spacing:1px">SANDBOX = FREE-BUILD &middot; CAREER = LADDER SNAPSHOT</div>
+      <button class="ghBtn go" id="titleBattleSandbox">SANDBOX</button>
+      <button class="ghBtn" id="titleBattleCareer">CAREER (LADDER)</button>
+      <button class="ghBtn" id="titleBattleBack">&#9666; BACK</button>
+    </div>
+    <div class="titlePage" id="titleFactions" style="display:none">
+      <div class="titleHead">CHOOSE YOUR FACTION</div>
+      <div id="titleFactionRow"></div>
+      <button class="ghBtn" id="titleFacBack">&#9666; BACK</button>
+    </div>
+    <div class="titlePage" id="titlePortraits" style="display:none">
+      <div class="titleHead">CHOOSE YOUR PILOT</div>
+      <div class="titleHint" style="margin-bottom:4px;font-size:10px;color:#7f8ea6;letter-spacing:1px">FACE PICKS GENDER &amp; SPECIES &middot; 12 OPTIONS</div>
+      <div id="titlePortraitRow"></div>
+      <button class="ghBtn" id="titlePortBack">&#9666; BACK</button>
+    </div>
+    <div class="titlePage" id="titleSlots" style="display:none">
+      <div class="titleHead" id="titleSlotsHead">LOAD GAME</div>
+      <div id="titleSlotRow"></div>
+      <button class="ghBtn" id="titleSlotBack">&#9666; BACK</button>
+    </div>
+    <nav id="titleLegal">
+      <a href="https://erikware.github.io/space_hauler/privacy.html" target="_blank" rel="noopener noreferrer">Privacy</a>
+      &middot;
+      <a href="https://erikware.github.io/space_hauler/terms.html" target="_blank" rel="noopener noreferrer">Terms</a>
+      &middot;
+      <a href="https://erikware.github.io/space_hauler/eula.html" target="_blank" rel="noopener noreferrer">EULA</a>
+      &middot;
+      <a href="https://erikware.github.io/space_hauler/support.html" target="_blank" rel="noopener noreferrer">Support</a>
+    </nav>
+  </div>
+</div>
+
+<!-- ===== RADIO LOG expand (scrollable history; GAME.openRadioLog) ===== -->
+<div id="radioLogPanel">
+  <div id="radioLogBox">
+    <div id="radioLogHead">
+      <h2>◎ COCKPIT RADIO</h2>
+      <span id="radioLogCh">ALL</span>
+      <button type="button" class="ghBtn" id="radioLogClose">CLOSE</button>
+    </div>
+    <div id="radioLogBody"></div>
+  </div>
+</div>
+
+<!-- ===== VICTORY overlay (all 10 political regions player-controlled; GAME.renderVictoryPanel) ===== -->
+<div id="victoryPanel">
+  <div id="vicBox">
+    <div id="vicTitle">⬡ EMPIRE ESTABLISHED ⬡</div>
+    <div id="vicSub">You have united the solar system under your banner.<br>All factions have fallen. The void is yours.</div>
+    <div id="vicStats"></div>
+    <div id="vicBtns">
+      <button class="ghBtn go" id="vicContinue">CONTINUE EXPLORING</button>
+      <button class="ghBtn" id="vicNewGame">NEW GAME</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/*=== HARNESS:CODE:BEGIN ===*/
+/*@@CODE@@*/
+</script>
+</body>
+</html>
