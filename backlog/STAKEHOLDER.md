@@ -21,3 +21,4 @@
 - **U-20** Farms planted in the July version stay in the save, but today's walkable planets never read them, so that player starts with an empty farm. Default: leave it.
 - **U-21** ANSWERED 2026-12-30 by default: leave it. Unexplored fog covers the tops and name labels of tall stations when you fly in from below (old behaviour, more visible with the ten new models). Default: leave it.
 - **U-22** ANSWERED 2026-12-30 by default: leave it. A captured Halveth Station barely turns cyan, because only a small collar carries the owner lamps (approved model). Default: leave it.
+- **U-23** Walk through the Mira Station demo (SH-52, artifact 24c9ce1c-858a-4805-b389-6f4054734b25) and approve it for the game. Also: are the people rough enough, or should they get new head and body shapes? Default for the people: keep them. The demo itself waits for the user.

@@ -10,10 +10,9 @@
 //   floor      a room in the form of RoomRig.ROOMS: size, door, start, high, things, hung, rugs. The pieces shipbay,
 //              dronerack, storefront, jobsboard and starmap are the PLACES; all five are needed.
 //   planet     colours of the world outside the window: [day side, night side], null: only stars
-//   folk       the residents. look: a CharRig look; at: floor tile, or keeper: 1 for whoever stands behind the counter;
-//              turn: where they look, radians, 0 = east, PI / 2 = south.
-//              job: a provider of the Jobs tab ('station', 'main'). 'station' takes name, title and portrait from the
-//              station's fixer. of: the faction whose players he deals with. lines: what is said when there is no job.
+//   folk       the residents. id: their key in content/residents.js, which has name, title, look, portrait, faction and
+//              lines; at: floor tile, or keeper: 1 for whoever stands behind the counter; turn: where they look, radians,
+//              0 = east, PI / 2 = south. job: a provider of the Jobs tab ('station', 'main'); without one they say their lines.
 //
 // The rest of the game knows five calls: enter() at the end of docking, leave() on launch, approach() in flight,
 // back() for Escape, and tick / draw / tap while here() is true. Walking, people, taps and dialogs are OVERWORLD.visit().
@@ -28,11 +27,11 @@ const STATION_ROOM = (() => {
         hung: [['viewport', 4, { w: 4.9, y: 0.68, h: 1.4 }]], rugs: [[2.85, 4.5, 1.3, 5.7]],
       },
       folk: [
-        { id: 'brek', job: 'station', look: 'crew_brek', at: [1, 2], turn: S - 0.3 },
-        { id: 'voss', job: 'main', of: 'krag', look: 'crew_voss', portrait: 'krag_voss', name: 'VOSS', sub: 'Krag contact', at: [1, 8], turn: 0.4 },
-        { id: 'barkeep', look: 'crew_barkeep', name: 'Barkeep', sub: 'rumors', keeper: 1, turn: S, lines: HAIL_RUMORS },
-        { id: 'pilot_a', look: 'crew_pilot_a', name: 'Pilot', at: [4, 5], turn: 0.5, lines: HAIL_LINES.hauler },
-        { id: 'pilot_b', look: 'crew_pilot_b', name: 'Pilot', at: [6, 5], turn: Math.PI - 0.5, lines: HAIL_LINES.trader },
+        { id: 'fixer_brek', job: 'station', at: [1, 2], turn: S - 0.3 },
+        { id: 'krag_voss', job: 'main', at: [1, 8], turn: 0.4 },
+        { id: 'mira_hobb', keeper: 1, turn: S },
+        { id: 'mira_tolva', at: [4, 5], turn: 0.5 },
+        { id: 'mira_jory', at: [6, 5], turn: Math.PI - 0.5 },
       ],
     },
   };
@@ -59,7 +58,7 @@ const STATION_ROOM = (() => {
     if (!faces[key]) { faces[key] = new Image(); faces[key].src = GAME._jobPortraitSrc(key); }
     return faces[key];
   }
-  const deals = f => f.job && (!f.of || f.of === (GAME.state.playerFaction || 'krag'));
+  const deals = f => f.job && (!f.faction || f.faction === (GAME.state.playerFaction || 'krag'));
   const status = f => GAME._providerStatus(f.job, GAME.state.dockStationId);
   const jobOf = st => st.held || st.offer;
   const payable = (st, sid) => st.state === 'turnin' && st.held && st.held.stationId === sid;
@@ -106,7 +105,7 @@ const STATION_ROOM = (() => {
   // What OVERWORLD.visit() asks of a room, made of one entry above.
   function host(id) {
     const R = STATIONS[id], st = ForgeWorld.getStations().find(q => q.id === id);
-    const folk = R.folk.map(f => { const who = f.job === 'station' ? GAME._stationFixerInfo(id) : null; return { ...f, ...(who && { name: who.name, sub: who.title }), portrait: portrait(who ? who.portraitKey : f.portrait) }; });
+    const folk = R.folk.map(f => { const who = PEOPLE[f.id]; return { ...f, name: who.name, sub: who.title, look: who.look, faction: who.faction, lines: who.lines, portrait: portrait(who.portrait && who.key) }; });
     return { room: 'station_' + id, style: R.style, title: st.name.toUpperCase(), folk, places: PLACES, mark, talk, use: act => tab(PLACES[act].tab), leave: () => { input.closeMenu = true; }, view: (...a) => view(R.planet, ...a), button: ['☰ Quick menu', () => tab('loadout')] };
   }
   const has = (s, id) => !!STATIONS[id] && s.playMode !== 'battle' && RoomRig.available();
@@ -146,13 +145,13 @@ const STATION_ROOM = (() => {
         for (const key in STATIONS) {
           const id = +key, name = 'room ' + id + ': ', R = STATIONS[id], acts = Object.keys(PLACES).filter(a => a !== 'exit'); GAME.openDock(id); ck(here(s), name + 'docking starts in it');
           const w = OVERWORLD.visit(s, host(id)), floor = { x: w.player.x, y: w.player.y + 100, name: 'the free floor' }, order = e => ck(OVERWORLD.order(e), name + 'there is a way to ' + e.name);
-          ck(acts.every(a => w.E.some(e => e.act === a)), name + 'has every place'); ck(R.folk.every(f => CharRig.LOOKS[f.look]) && new Set(R.folk.map(f => f.look)).size === R.folk.length, name + 'every resident has a look of their own');
+          ck(acts.every(a => w.E.some(e => e.act === a)), name + 'has every place'); ck(w.npcs.every(n => n.look) && new Set(w.npcs.map(n => n.look)).size === R.folk.length, name + 'every resident has a look of their own');
           order(floor); ck(run(400, () => !w.player.path) && here(s), name + 'walks about');
           for (const a of acts) { const e = w.E.find(q => q.act === a); order(e); ck(run(400, () => s.dockTab === PLACES[a].tab), name + a + ' opens ' + PLACES[a].tab); ck(this.back(s) && here(s), name + 'and Escape leads back'); }
           for (const f of R.folk) { order(f.keeper ? w.E.find(e => e.counter) : w.byId[f.id]); ck(run(400, () => !!w.dlg) && w.dlg.npc.def.id === f.id, name + f.id + ' talks'); ck(this.back(s) && !w.dlg && here(s), name + 'Escape ends the talk'); }
           run(400, () => !!w.near); input.dock = true; ck(run(60, () => !!w.dlg), name + 'E talks to who is near'); this.back(s);
           // the jobs of the room are the jobs of the tab
-          const f = R.folk.find(q => q.job === 'station'); GAME._vnSave().seen.onb_done = true; GAME.generateStationQuests(ForgeWorld.getStations().find(q => q.id === id), s); const q = GAME._providerStatus('station', id).offer;
+          const f = w.npcs.find(n => n.def.job === 'station').def; GAME._vnSave().seen.onb_done = true; GAME.generateStationQuests(ForgeWorld.getStations().find(q => q.id === id), s); const q = GAME._providerStatus('station', id).offer;
           ck(!!q && mark(f) === '!', name + 'a job on offer shows'); order(w.byId[f.id]); run(400, () => !!w.dlg); const take = w.dlg.choices.find(c => c[0] === 'Take the job'); ck(!!take, name + 'and can be taken'); w.dlg = null; if (take) take[1]();
           ck(s.quests.includes(q) && GAME._providerStatus('station', id).held === q && mark(f) === null, name + 'the job taken in the room is the one in the Jobs tab');
           order(w.byId.exit); ck(run(400, () => !s.docked), name + 'the way out launches');
