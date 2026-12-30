@@ -289,7 +289,7 @@ const PLACES = (() => {
     // Charted stations cannot be fought over. Their lamps run when DOCK works, and turn red for an outlaw, whom their guns fire at.
     station(k, st) {
       const s = G.state, r = k.rig;
-      owned(k, k.id.endsWith(G.stationFaction(st.id)) ? null : CYAN);                // a territory of the player's
+      owned(k, G.stationFlag(st) === st.faction ? null : CYAN);                       // a territory of the player's
       r.dock = s.atStation && s.dockStationId === st.id ? 1 : 0;
       r.alarm = ForgeNPC.getStatus(st.id).status === "outlaw" ? 1 : 0;
     },
@@ -414,21 +414,15 @@ Object.assign(GAME, {
     g.restore();
   },
 
-  // faction key for a station id (→ station_vex/krag/nox PNG). Each solar planet
-  // carries the faction of the station that orbits it; deep-space stations
-  // carry their own faction tag (CONFIG.deepSpaceStations).
-  stationFaction(id) {
-    const pdef = CONFIG.solarPlanets.find(p => p.stationIdx === id) ||
-                 CONFIG.deepSpaceStations.find(d => d.stationIdx === id);
-    return (pdef && pdef.faction) || "vex";
-  },
-  // Its look. Territory capture reskins the landmark (EMPIRE flow): a station whose political wedge the player holds
-  // (controller === "player", set by the outpost-majority recalc, game/regions.js) flies the player's civ hull
-  // (s.playerFaction) instead of the founder's. Pre-faction saves (null) keep the founder skin.
-  stationSkin(st) {
+  // The faction whose colours a station flies: its founder's (st.faction, from STATION_TABLE), or the player's once the player
+  // holds its political wedge (controller === "player", set by the outpost-majority recalc, game/regions.js). Pre-faction
+  // saves (playerFaction null) keep the founder's.
+  stationFlag(st) {
     const own = this.state.playerFaction, wedge = own && politicalRegionAt(st.pos.x, st.pos.y);
-    return "station_" + (wedge && wedge.controller === "player" ? own : this.stationFaction(st.id));
+    return wedge && wedge.controller === "player" ? own : st.faction;
   },
+  // The three models of today, one per faction, stand in for STATION_TABLE's `model`. SH-41 stage 2 deletes this function.
+  stationSkin(st) { return "station_" + this.stationFlag(st); },
 
   // Sprite width multiplier per class (times hull r). Keep in lockstep with
   // drawEnemyShip / pickAlienAt. Capitals must dwarf fighters on-screen.

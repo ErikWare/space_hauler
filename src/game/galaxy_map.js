@@ -993,7 +993,7 @@ Object.assign(GAME, {
     try {
       this.init();
       const s = this.state, stations = ForgeWorld.getStations();
-      check(stations.length === 10, "expected 10 stations");
+      check(stations.length === STATION_TABLE.length, "expected " + STATION_TABLE.length + " stations");
       const byFac = { vex: [], krag: [], nox: [] };
       for (const st of stations) {
         check(!!st.faction && !!byFac[st.faction], "station " + st.name + " missing cluster faction");

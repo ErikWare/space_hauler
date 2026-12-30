@@ -8356,6 +8356,26 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   if (typeof module !== "undefined" && module.exports) module.exports = Api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
 /*=== HARNESS:MODULES:END ===*/
+/*=== HARNESS:CONTENT:STATIONS ===============================================*/
+// The stations of the game, one row each, in id order. A row's id is its position and is written into saves: never renumber.
+// A new row goes at the end and needs a territory (game/regions.js), a model and a fixer. It also moves the ore fields and
+// outposts of every running game, since the world is laid out around the stations (tests/check_saves.js shows it). Data only.
+//   faction   whose station it is: founder, lamps, store, territory (game/regions.js); not who holds the territory now
+//   place     { planet }: beside that planet of CONFIG.solarPlanets; { territory, angleDeg, dist }: alone in deep space, seen from the sun
+//   model     its own model in game/station_rig.js; drawn from SH-41 stage 2 on, until then see GAME.stationSkin
+//   fixer     key of the person who gives its ten jobs (game/station_merc.js)
+const STATION_TABLE = [
+  { id: 0, name: "Homeport Mira",       faction: "krag", place: { planet: "Mira" },      model: "station_krag",        fixer: "fixer_brek" },
+  { id: 1, name: "Vesper Station",      faction: "vex",  place: { planet: "Vesper" },    model: "station_vex_vesper",  fixer: "fixer_june" },
+  { id: 2, name: "Cinder Station",      faction: "vex",  place: { planet: "Cinder" },    model: "station_vex_cinder",  fixer: "fixer_sol" },
+  { id: 3, name: "Arix Station",        faction: "vex",  place: { planet: "Arix" },      model: "station_vex_arix",    fixer: "fixer_kith" },
+  { id: 4, name: "Dusk Station",        faction: "krag", place: { planet: "Dusk" },      model: "station_krag_dusk",   fixer: "fixer_yara" },
+  { id: 5, name: "Sorn Station",        faction: "krag", place: { planet: "Sorn" },      model: "station_krag_sorn",   fixer: "fixer_toll" },
+  { id: 6, name: "Halveth Station",     faction: "nox",  place: { planet: "Halveth" },   model: "station_nox_halveth", fixer: "fixer_niv" },
+  { id: 7, name: "Nox Prime Station",   faction: "nox",  place: { planet: "Nox Prime" }, model: "station_nox_prime",   fixer: "fixer_qen" },
+  { id: 8, name: "Wrecker's Anchorage", faction: "krag", place: { territory: "Ashfield",   angleDeg: 125, dist: 38000 }, model: "station_krag_wreck", fixer: "fixer_gash" },
+  { id: 9, name: "Shrine Terminus",     faction: "nox",  place: { territory: "Pale March", angleDeg: 205, dist: 60000 }, model: "station_nox_shrine", fixer: "fixer_sil" },
+];
 /*=== HARNESS:CONFIG =========================================================*/
 // Space Hauler v4 — CONFIG, constants, world sizing, engine helpers, sprite
 // framework. Everything below this point is game-side glue; the nine Forge
@@ -8765,24 +8785,21 @@ const CONFIG = {
   fogRevealR: 650,
   // Three capitals share the HOME_RING, 120° apart. Inner/outer worlds sit in
   // that same sky-third at other radii — factions are not inner/mid/outer shells.
+  // Which station is at which planet, and its faction: STATION_TABLE (content/stations.js).
   solarPlanets: [
-    { name: "Vesper",    orbit: 12000, r: 1000, type: "cratered",   moons: 0, rings: false, stationIdx: 1, faction: "vex",  angleDeg: 330 },
-    { name: "Cinder",    orbit: 20000, r: 1250, type: "lava",       moons: 1, rings: false, stationIdx: 2, faction: "vex",  angleDeg: 40 },
-    { name: "Arix",      orbit: 52000, r: 2250, type: "tan_gas",    moons: 2, rings: true,  stationIdx: 3, faction: "vex",  angleDeg: 0 },
-    { name: "Dusk",      orbit: 26000, r: 1500, type: "ice",        moons: 1, rings: false, stationIdx: 4, faction: "krag", angleDeg: 85 },
-    { name: "Mira",      orbit: 52000, r: 1750, type: "life",       moons: 2, rings: false, stationIdx: 0, faction: "krag", angleDeg: 120,
+    { name: "Vesper",    orbit: 12000, r: 1000, type: "cratered",   moons: 0, rings: false, angleDeg: 330 },
+    { name: "Cinder",    orbit: 20000, r: 1250, type: "lava",       moons: 1, rings: false, angleDeg: 40 },
+    { name: "Arix",      orbit: 52000, r: 2250, type: "tan_gas",    moons: 2, rings: true,  angleDeg: 0 },
+    { name: "Dusk",      orbit: 26000, r: 1500, type: "ice",        moons: 1, rings: false, angleDeg: 85 },
+    { name: "Mira",      orbit: 52000, r: 1750, type: "life",       moons: 2, rings: false, angleDeg: 120,
       moonNames: [
         { name: "Selene", landKey: "selene" },
         { name: "Mira Minor", landKey: null },
       ],
     },
-    { name: "Sorn",      orbit: 64000, r: 1375, type: "desert",     moons: 1, rings: false, stationIdx: 5, faction: "krag", angleDeg: 155 },
-    { name: "Halveth",   orbit: 52000, r: 2500, type: "purple_gas", moons: 3, rings: true,  stationIdx: 6, faction: "nox",  angleDeg: 240 },
-    { name: "Nox Prime", orbit: 78000, r: 2000, type: "dark",       moons: 1, rings: false, stationIdx: 7, faction: "nox",  angleDeg: 265 },
-  ],
-  deepSpaceStations: [
-    { name: "Wrecker's Anchorage", territory: "Ashfield",   stationIdx: 8, angleDeg: 125, dist: 38000, faction: "krag" },
-    { name: "Shrine Terminus",     territory: "Pale March", stationIdx: 9, angleDeg: 205, dist: 60000, faction: "nox" },
+    { name: "Sorn",      orbit: 64000, r: 1375, type: "desert",     moons: 1, rings: false, angleDeg: 155 },
+    { name: "Halveth",   orbit: 52000, r: 2500, type: "purple_gas", moons: 3, rings: true,  angleDeg: 240 },
+    { name: "Nox Prime", orbit: 78000, r: 2000, type: "dark",       moons: 1, rings: false, angleDeg: 265 },
   ],
   // Station claim = hub gravity well. Outpost claim = constellation fringe.
   // Overlapping same-faction wells merge into one nebula; gaps stay pirate void.
@@ -11484,7 +11501,7 @@ Object.assign(GAME, {
   makePlanets() {
     const defs = CONFIG.solarPlanets, planets = [];
     for (let i = 0; i < defs.length; i++) {
-      const def = defs[i];
+      const def = defs[i], station = STATION_TABLE.find(row => row.place.planet === def.name);
       // Authored angleDeg clusters factions; tiny jitter so the ring never looks ruled.
       const angle = def.angleDeg != null
         ? def.angleDeg * Math.PI / 180 + (rnd() * 0.10 - 0.05)
@@ -11514,7 +11531,7 @@ Object.assign(GAME, {
         });
       }
       planets.push({ name: def.name, type: def.type, x, y, r: def.r, dots, moons,
-        orbit: def.orbit, stationIdx: def.stationIdx, faction: def.faction });
+        orbit: def.orbit, stationIdx: station.id, faction: station.faction });
     }
     return planets;
   },
@@ -12866,7 +12883,7 @@ const PLACES = (() => {
     // Charted stations cannot be fought over. Their lamps run when DOCK works, and turn red for an outlaw, whom their guns fire at.
     station(k, st) {
       const s = G.state, r = k.rig;
-      owned(k, k.id.endsWith(G.stationFaction(st.id)) ? null : CYAN);                // a territory of the player's
+      owned(k, G.stationFlag(st) === st.faction ? null : CYAN);                       // a territory of the player's
       r.dock = s.atStation && s.dockStationId === st.id ? 1 : 0;
       r.alarm = ForgeNPC.getStatus(st.id).status === "outlaw" ? 1 : 0;
     },
@@ -12991,21 +13008,15 @@ Object.assign(GAME, {
     g.restore();
   },
 
-  // faction key for a station id (→ station_vex/krag/nox PNG). Each solar planet
-  // carries the faction of the station that orbits it; deep-space stations
-  // carry their own faction tag (CONFIG.deepSpaceStations).
-  stationFaction(id) {
-    const pdef = CONFIG.solarPlanets.find(p => p.stationIdx === id) ||
-                 CONFIG.deepSpaceStations.find(d => d.stationIdx === id);
-    return (pdef && pdef.faction) || "vex";
-  },
-  // Its look. Territory capture reskins the landmark (EMPIRE flow): a station whose political wedge the player holds
-  // (controller === "player", set by the outpost-majority recalc, game/regions.js) flies the player's civ hull
-  // (s.playerFaction) instead of the founder's. Pre-faction saves (null) keep the founder skin.
-  stationSkin(st) {
+  // The faction whose colours a station flies: its founder's (st.faction, from STATION_TABLE), or the player's once the player
+  // holds its political wedge (controller === "player", set by the outpost-majority recalc, game/regions.js). Pre-faction
+  // saves (playerFaction null) keep the founder's.
+  stationFlag(st) {
     const own = this.state.playerFaction, wedge = own && politicalRegionAt(st.pos.x, st.pos.y);
-    return "station_" + (wedge && wedge.controller === "player" ? own : this.stationFaction(st.id));
+    return wedge && wedge.controller === "player" ? own : st.faction;
   },
+  // The three models of today, one per faction, stand in for STATION_TABLE's `model`. SH-41 stage 2 deletes this function.
+  stationSkin(st) { return "station_" + this.stationFlag(st); },
 
   // Sprite width multiplier per class (times hull r). Keep in lockstep with
   // drawEnemyShip / pickAlienAt. Capitals must dwarf fighters on-screen.
@@ -21789,48 +21800,50 @@ Object.assign(GAME, {
 // LIVE danger (getDangerLevel) is distance-to-nearest-station.
 // REGIONS[].dangerLevel is a LORE / frontier index for home picks only.
 const REGIONS = [
-  { id: "vex_crucible", name: "The Crucible", faction: "vex", controller: "vex",
+  { id: "vex_crucible", name: "The Crucible",
     seedStationIdx: 1, dangerLevel: 8, neighbors: [],
     lore: "Where the Vex Dominion tempers its officers in live-fire trials under the star's naked glare. The wrecks of the unworthy still orbit the proving grounds as instruction.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "vex_ironwall", name: "Iron Wall", faction: "vex", controller: "vex",
+  { id: "vex_ironwall", name: "Iron Wall",
     seedStationIdx: 2, dangerLevel: 6, neighbors: [],
     lore: "A lattice of gun-fortresses older than the Dominion itself, welded hull to hull from the sun-lanes to the rim. Nothing has breached the Wall in living memory; the Vex intend to keep the count at zero.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "vex_embergate", name: "Ember Gate", faction: "vex", controller: "vex",
+  { id: "vex_embergate", name: "Ember Gate",
     seedStationIdx: 3, dangerLevel: 4, neighbors: [],
     lore: "The Dominion's eastern gate, scorched black by a century of border wars with the Krag. Every scar on its bulkheads is logged, numbered, and owed.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "krag_frontier", name: "The Frontier", faction: "krag", controller: "krag",
+  { id: "krag_frontier", name: "The Frontier",
     seedStationIdx: 4, dangerLevel: 3, neighbors: [],
     lore: "Boomtown rigs and claim-jumper fleets pressed hard against the Vex border. Everything here is bolted down twice — the Krag learned long ago that the Dominion takes what isn't.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "krag_depths", name: "Krag Depths", faction: "krag", controller: "krag",
+  { id: "krag_depths", name: "Krag Depths",
     seedStationIdx: 0, dangerLevel: 1,
     neighbors: [],
     lore: "Strip-mined moons and hollowed planetoids, worked by crews who haven't seen an open sky in generations. The Depths feed the Krag machine, and the machine is always hungry.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "krag_ashfield", name: "Ashfield", faction: "krag", controller: "krag",
+  { id: "krag_ashfield", name: "Ashfield",
     seedStationIdx: 8, dangerLevel: 2, neighbors: [],
     lore: "A graveyard of slag-tips and burnt-out refinery hulks from the first expansion, now picked over by third-generation wreckers. The Krag waste nothing — least of all their own ruins.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "krag_wardens", name: "Warden's Reach", faction: "krag", controller: "krag",
+  { id: "krag_wardens", name: "Warden's Reach",
     seedStationIdx: 5, dangerLevel: 4, neighbors: [],
     lore: "The watchtower line facing the Nox dark, crewed by Krag who volunteer once and never quite leave. They say the Wardens don't watch for the Nox — they watch for the moment the Nox stop pretending to be quiet.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "nox_voidrim", name: "The Void Rim", faction: "nox", controller: "nox",
+  { id: "nox_voidrim", name: "The Void Rim",
     seedStationIdx: 6, dangerLevel: 5, neighbors: [],
     lore: "Where the silence begins. Nox tithe-ships drift the Rim in patterns older than any charted war, and every Krag signal that crosses the line is answered — eventually, and on Nox terms.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "nox_shadowbasin", name: "Shadow Basin", faction: "nox", controller: "nox",
+  { id: "nox_shadowbasin", name: "Shadow Basin",
     seedStationIdx: 7, dangerLevel: 7, neighbors: [],
     lore: "A depression in the dark where even starlight arrives thin. The Nox keep their oldest vaults here, and no salvager who went in after them has ever filed a claim.",
     lastContestT: -1e9, contestFrom: null },
-  { id: "nox_palemarch", name: "Pale March", faction: "nox", controller: "nox",
+  { id: "nox_palemarch", name: "Pale March",
     seedStationIdx: 9, dangerLevel: 9, neighbors: [],
     lore: "The long cold road to the Vex frontier, marked by shrine-beacons that transmit nothing and miss nothing. The Nox call it a pilgrimage route. The Vex across the seam call it a siege line that has never once moved.",
     lastContestT: -1e9, contestFrom: null },
 ];
+// A territory belongs to its station's faction until someone else controls it.
+for (const r of REGIONS) r.controller = r.faction = STATION_TABLE[r.seedStationIdx].faction;
 
 function polAngleDeg(x, y) {
   let a = Math.atan2(y, x) * 180 / Math.PI;
@@ -21876,7 +21889,6 @@ function stampStationTerritories() {
     r.sectorIds = [];
     const st = byId.get(r.seedStationIdx);
     if (!st) continue;
-    st.faction = r.faction;
     st._regionId = r.id;
     r.seedX = st.pos.x; r.seedY = st.pos.y;
   }
@@ -24584,14 +24596,15 @@ Object.assign(GAME, {
 
       // 1. 10 stations, and every territory resolves exactly one (10 distinct
       // stations over 10 territories ⇒ pigeonhole: one each).
-      check(stations.length === 10, "expected 10 stations (8 planet-bound + 2 deep-space), got " + stations.length);
+      check(stations.length === STATION_TABLE.length, "expected " + STATION_TABLE.length + " stations, got " + stations.length);
+      check(STATION_TABLE.every((row, i) => row.id === i && stations[i].id === i), "a station's id must be its place in the list");
       const claimed = new Set();
       for (const t of REGIONS) {
         const st = stationOfTerritory(t.name);
         check(!!st, "territory '" + t.name + "' has no station");
         if (st) { check(!claimed.has(st.id), "station id " + st.id + " claimed by two territories"); claimed.add(st.id); }
       }
-      check(claimed.size === 10, "each of the 10 territories must own a distinct station, got " + claimed.size);
+      check(claimed.size === STATION_TABLE.length, "each of the territories must own a distinct station, got " + claimed.size);
 
       // 2. regionsOfTerritory: non-empty, every id resolves to a cell whose
       // centre really sits in the wedge, no cell in two territories, and the
@@ -24634,10 +24647,10 @@ Object.assign(GAME, {
 
       // 4. the two deep-space stations are full dock hubs: fly-to docks them,
       // the dock menu opens, the store is stocked, the job board fills.
-      for (const dsDef of CONFIG.deepSpaceStations) {
-        const st = stationOfTerritory(dsDef.territory);
-        check(!!st && st.id === dsDef.stationIdx && st.name === dsDef.name,
-          dsDef.territory + " must resolve to " + dsDef.name + " (id " + dsDef.stationIdx + ")");
+      for (const row of STATION_TABLE.filter(r => !r.place.planet)) {
+        const st = stationOfTerritory(row.place.territory);
+        check(!!st && st.id === row.id && st.name === row.name,
+          row.place.territory + " must resolve to " + row.name + " (id " + row.id + ")");
         if (!st) continue;
         check(Array.isArray(st.stock) && Array.isArray(st.npcMiners) && typeof st.reputation === "number",
           st.name + " lacks the genStations station shape");
@@ -35840,7 +35853,7 @@ Object.assign(GAME, {
     try {
       this.init();
       const s = this.state, stations = ForgeWorld.getStations();
-      check(stations.length === 10, "expected 10 stations");
+      check(stations.length === STATION_TABLE.length, "expected " + STATION_TABLE.length + " stations");
       const byFac = { vex: [], krag: [], nox: [] };
       for (const st of stations) {
         check(!!st.faction && !!byFac[st.faction], "station " + st.name + " missing cluster faction");
@@ -45548,14 +45561,9 @@ Object.assign(GAME, {
   // tree and the discovered map with it, which the design calls out as reading
   // like cheating.
   // Where the player wakes up: a neutral scrapyard, deliberately not faction
-  // space (QUEST_DESIGN.md §4 beat 3). Falls back through the other deep-space
-  // station to the current home, so this can never strand the run nowhere.
+  // space (QUEST_DESIGN.md §4 beat 3): the first station without a planet.
   _mercenaryHomeStation() {
-    const stations = ForgeWorld.getStations();
-    const names = CONFIG.deepSpaceStations.map(d => d.name);
-    return stations.find(st => st.name === names[0])
-        || stations.find(st => names.includes(st.name))
-        || this.homeStationObj();
+    return ForgeWorld.getStations()[STATION_TABLE.find(row => !row.place.planet).id];
   },
 
   _mercenaryRestart() {
@@ -48782,28 +48790,30 @@ Object.assign(GAME, {
 //
 // Spec id form: st{stationId}_r{rank}  e.g. st0_r7
 
-const STATION_FIXERS = {
-  0: { key: "fixer_brek", name: "BREK",  color: "#c8a96e", title: "Dock Foreman",
+const FIXERS = [
+  { key: "fixer_brek", name: "BREK",  color: "#c8a96e", title: "Dock Foreman",
     voice: "gruff", blurb: "Mira's berth boss — wastes nothing, least of all words." },
-  1: { key: "fixer_june", name: "JUNE",  color: "#e07a4a", title: "Ash Broker",
+  { key: "fixer_june", name: "JUNE",  color: "#e07a4a", title: "Ash Broker",
     voice: "dry", blurb: "Vesper/Cinder ash-trade fixer. Counts slag like coin." },
-  2: { key: "fixer_sol",  name: "SOL",   color: "#ff8c4a", title: "Cinder Runner",
+  { key: "fixer_sol", name: "SOL",   color: "#ff8c4a", title: "Cinder Runner",
     voice: "hot", blurb: "Runs heat and ore through Cinder's furnaces." },
-  3: { key: "fixer_kith", name: "KITH",  color: "#ff6a5e", title: "Gate Clerk",
+  { key: "fixer_kith", name: "KITH",  color: "#ff6a5e", title: "Gate Clerk",
     voice: "formal", blurb: "Arix approach clerk who 'loses' paperwork for a fee." },
-  4: { key: "fixer_yara", name: "YARA",  color: "#8fd0ff", title: "Ice Warden",
+  { key: "fixer_yara", name: "YARA",  color: "#8fd0ff", title: "Ice Warden",
     voice: "cool", blurb: "Dusk ice-lane warden. Soft voice, hard contracts." },
-  5: { key: "fixer_toll", name: "TOLL",  color: "#d8884a", title: "Claim Agent",
+  { key: "fixer_toll", name: "TOLL",  color: "#d8884a", title: "Claim Agent",
     voice: "sharp", blurb: "Sorn claim-jumper turned legitimate. Mostly." },
-  6: { key: "fixer_niv",  name: "NIV",   color: "#b48aff", title: "Tithe Broker",
+  { key: "fixer_niv", name: "NIV",   color: "#b48aff", title: "Tithe Broker",
     voice: "soft", blurb: "Halveth tithe-ship broker. Never says the whole price." },
-  7: { key: "fixer_qen",  name: "QEN",   color: "#9a86c4", title: "Vault Liaison",
+  { key: "fixer_qen", name: "QEN",   color: "#9a86c4", title: "Vault Liaison",
     voice: "cold", blurb: "Nox Prime vault liaison. Patience as a weapon." },
-  8: { key: "fixer_gash", name: "GASH",  color: "#9fd36a", title: "Scrap Broker",
+  { key: "fixer_gash", name: "GASH",  color: "#9fd36a", title: "Scrap Broker",
     voice: "merc", blurb: "Wrecker's Anchorage scrap king. Free agent, free fire." },
-  9: { key: "fixer_sil",  name: "SIL",   color: "#c9a8ff", title: "Shrine Keeper",
+  { key: "fixer_sil", name: "SIL",   color: "#c9a8ff", title: "Shrine Keeper",
     voice: "quiet", blurb: "Pale March shrine-keeper. Contracts that feel like rites." },
-};
+];
+// by station id
+const STATION_FIXERS = STATION_TABLE.map(row => FIXERS.find(f => f.key === row.fixer));
 
 // Rank ladder: action escalates; late ranks require carrier decks + pay loot.
 // minEscortCap gates accept (escortCap from hull.escortSlots).
@@ -48844,7 +48854,7 @@ const STATION_MERC_BASE_REWARD = {
 // Build the 100-spec pool once at load.
 const STATION_MERC_POOL = [];
 (function buildStationMercPool() {
-  for (let sid = 0; sid < 10; sid++) {
+  for (const { id: sid } of STATION_TABLE) {
     const fixer = STATION_FIXERS[sid];
     if (!fixer) continue;
     for (const step of STATION_RANK_LADDER) {
@@ -48873,16 +48883,12 @@ const STATION_MERC_POOL = [];
   if (typeof VN_SCENES === "undefined") return;
   // Cast colours
   if (typeof VN_CAST !== "undefined") {
-    for (const sid of Object.keys(STATION_FIXERS)) {
-      const f = STATION_FIXERS[sid];
-      VN_CAST[f.name] = f.color;
-    }
+    for (const f of FIXERS) VN_CAST[f.name] = f.color;
   }
   // Portraits: prefer generated sprites/intro/<key>.png; else fall back to
   // commander with the fixer's edge colour (no wrong faction-leader face).
   if (typeof VN_ASSETS !== "undefined") {
-    for (const sid of Object.keys(STATION_FIXERS)) {
-      const f = STATION_FIXERS[sid];
+    for (const f of FIXERS) {
       const key = f.key + "_neutral";
       if (!VN_ASSETS[key]) {
         VN_ASSETS[key] = {
@@ -49059,12 +49065,8 @@ Object.assign(GAME, {
 
   // Progress: stations fully cleared (all 10 ranks).
   stationMercCrowns() {
-    const s = this.state, done = s.mercCompleted || [];
-    let n = 0;
-    for (let sid = 0; sid < 10; sid++) {
-      if (done.includes("st" + sid + "_r10")) n++;
-    }
-    return n;
+    const done = this.state.mercCompleted || [];
+    return STATION_TABLE.filter(row => done.includes("st" + row.id + "_r10")).length;
   },
 
 
@@ -49072,13 +49074,13 @@ Object.assign(GAME, {
     const fails = [];
     const check = (c, m) => { if (!c) fails.push("FAIL: " + m); };
     try {
-      check(STATION_MERC_POOL.length === 100, "pool size " + STATION_MERC_POOL.length);
+      check(STATION_MERC_POOL.length === STATION_TABLE.length * 10, "pool size " + STATION_MERC_POOL.length);
       const ids = new Set(STATION_MERC_POOL.map(sp => sp.id));
-      check(ids.size === 100, "unique pool ids");
-      for (let sid = 0; sid < 10; sid++)
+      check(ids.size === STATION_MERC_POOL.length, "unique pool ids");
+      for (const { id: sid } of STATION_TABLE)
         for (let r = 1; r <= 10; r++)
           check(ids.has("st" + sid + "_r" + r), "missing st" + sid + "_r" + r);
-      check(Object.keys(STATION_FIXERS).length === 10, "10 fixers");
+      check(STATION_FIXERS.every(Boolean) && new Set(STATION_FIXERS).size === FIXERS.length, "every station has its own fixer");
 
       this.init();
       const s = this.state;
@@ -49131,8 +49133,8 @@ Object.assign(GAME, {
       }
 
       s.mercCompleted = [];
-      for (let sid = 0; sid < 10; sid++) s.mercCompleted.push("st" + sid + "_r10");
-      check(this.stationMercCrowns() === 10, "10 crowns");
+      for (const { id: sid } of STATION_TABLE) s.mercCompleted.push("st" + sid + "_r10");
+      check(this.stationMercCrowns() === STATION_TABLE.length, "a crown for every station");
       this.init();
     } catch (e) {
       fails.push("FAIL: stationMercSelfTest threw: " + (e && e.message));
@@ -66071,9 +66073,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ShipRig;
 // station_rig.js — space stations, outposts and alien bases as real 3D models, in the family of the ships.
 //
 // One table holds them all, StationRig.STATIONS, one entry each: kind (station, outpost or base), family (whose style and
-// lamps), width, mid and tall (sizes), dock, and the shape. Nothing is read from an id. idx is the seat a station fills in
-// CONFIG's list (stationIdx), which has its name and place; station_vex and station_nox have none: the game draws them until SH-41 is done.
-// A new station: a seat in CONFIG, an entry here; check_station.js wants every seat filled and no two outlines alike.
+// lamps), width, mid and tall (sizes), dock, and the shape. Nothing is read from an id. Which station of the game has which model is
+// in STATION_TABLE (content/stations.js, `model`); no row names station_vex and station_nox: the game draws them until SH-41 is done.
+// A new station: a row there, an entry here; check_station.js wants a model for every row and no two outlines alike.
 // An entry is data: the ship rig's parts and materials, plus moving groups (turning ring, turrets,
 // feelers) and lamps. ShipRig builds every mesh; this file adds the lamps, the states and a picture that is kept
 // between redraws, since a station's picture does not change when the camera moves.
@@ -66254,7 +66256,7 @@ const StationRig = (() => {
         ['tube', { m: 'silver', r: 0.006, pts: [[0, 0, 0], [0.06, 0.078, 0]] }], orb('bea1', 0.014, [0.064, 0.084, 0], { halo: 0.05 }),
       ] }] },
 
-    station_krag: { kind: 'station', idx: 0, mid: 0.14, tall: 1.35, family: 'krag', width: 560, mats: KRAG, dock: [0.415, 0.26, 0.361], spill: 0xff8a24,
+    station_krag: { kind: 'station', mid: 0.14, tall: 1.35, family: 'krag', width: 560, mats: KRAG, dock: [0.415, 0.26, 0.361], spill: 0xff8a24,
       parts: [
         ['lathe', { m: 'rust', axis: 'y', seg: 44, prof: [[-0.3, 0], [-0.3, 0.36, 'iron'], [-0.27, 0.41, 'iron'], [-0.23, 0.41], [-0.23, 0.36], [-0.2, 0]] }],
         drum('teal', [[-0.25, 0.375], [0.13, 0.36]], { yaw: 20, lin: 1, rivet: 1, cols: [-0.25, -0.06, 0.13], rows: [0, 0.25, 0.5, 0.75, 1], key: KEYK, paint: 'rt tt rt pt', port: 'pt rt tt rt' }),
@@ -66298,7 +66300,7 @@ const StationRig = (() => {
       ] }, { spin: -0.035, sway: 0.72, parts: around(6, 30, (a, i) => [...feeler(a - 9, 0.74, 0.985, 0.09), ...feeler(a + 9, 0.74, 0.95 + 0.03 * (i % 2), -0.1), ...feeler(a, 0.76, 0.99, i % 2 ? 0.05 : -0.05, -0.09, 0.03)]) }] },
 
     // Dusk, ice world: a boiler house. Three tall stacks of falling height keep it warm; ice hangs from its raft.
-    station_krag_dusk: { kind: 'station', idx: 4, mid: 0.05, family: 'krag', width: 560, mats: COLD, dock: [0.1, -0.12, 0.53], spill: 0xff8a24,
+    station_krag_dusk: { kind: 'station', mid: 0.05, family: 'krag', width: 560, mats: COLD, dock: [0.1, -0.12, 0.53], spill: 0xff8a24,
       parts: [
         ['plate', { m: 'rust', y: [-0.3, -0.13], b: 0.02, slope: 0.015, shape: soft(-0.91, 0.91, -0.5, 0.3, 0.16), frame: [0.04, 'iron', 'plum'], rivets: [0.08, 0.009, 'trim'] }], ['tube', { m: 'owner', closed: 1, r: 0.0125, pts: soft(-0.915, 0.915, -0.505, 0.305, 0.165, 3).map(([x, z]) => [x, -0.18, z]) }],
         // the boiler: a riveted drum on its side, fire doors at both ends, portholes to the front
@@ -66324,7 +66326,7 @@ const StationRig = (() => {
         { spin: 0.16, at: [0.02, 0.62, -0.31], copies: [[-0.52, 0.72, -0.31]], parts: [['lathe', { m: 'iron', axis: 'y', seg: 26, prof: [[-0.02, 0.13], [-0.02, 0.215], [0.012, 0.22], [0.02, 0.21, 'rust'], [0.02, 0.13]] }], ...around(6, 0, (a, i) => [orb('win' + i % 4, 0.014, at(0.2, a, 0.03))]), ...around(6, 30, a => [['tube', { m: 'iron', r: 0.006, pts: [at(0.2, a, 0.015), at(0.2, a, 0.06)] }]]), ['tube', { m: 'iron', closed: 1, r: 0.006, pts: at12(0.2, 0.062) }]] }] },
 
     // Sorn, desert world: a long beam with eight sun sails, a water and sand plant in the middle.
-    station_krag_sorn: { kind: 'station', idx: 5, mid: 0, family: 'krag', width: 560, mats: SAND, dock: [0, -0.02, 0.46], spill: 0xff8a24,
+    station_krag_sorn: { kind: 'station', mid: 0, family: 'krag', width: 560, mats: SAND, dock: [0, -0.02, 0.46], spill: 0xff8a24,
       parts: [
         ...truss([-0.98, 0.06, 0], [0.98, 0.06, 0], 0.036, 22),
         ...two(s => [0.52, 0.84].flatMap((r, i) => [
@@ -66345,7 +66347,7 @@ const StationRig = (() => {
       groups: [{ spin: 0.35, at: [-0.16, 0.42, 0.02], parts: [['lathe', { m: 'iron', axis: 'y', prof: [[-0.26, 0.03], [-0.02, 0.024], [0.09, 0.018], [0.1, 0]] }], ['lathe', { m: 'trim', axis: 'y', seg: 24, at: [0, 0.12, 0], rot: [0, 0, -50], prof: [[0, 0.02, 'iron'], [0.004, 0.05, 'iron'], [0.035, 0.12], [0.042, 0.12], [0.014, 0.05], [0.01, 0]] }], orb('bea2', 0.015, [0.075, 0.185, 0], { halo: 0.06 })] }] },
 
     // Wrecker's Anchorage: a ship picked down to its ribs, the breaker's tower and crane beside it, an anchor on its chain.
-    station_krag_wreck: { kind: 'station', idx: 8, mid: 0.12, family: 'krag', width: 560, mats: WRECK, dock: [0.12, -0.06, 0.52], spill: 0xff8a24,
+    station_krag_wreck: { kind: 'station', mid: 0.12, family: 'krag', width: 560, mats: WRECK, dock: [0.12, -0.06, 0.52], spill: 0xff8a24,
       parts: [
         // keel, stem and ribs
         ['tube', { m: 'bone', r: [0.06, 0.035], pts: [[0.3, -0.2, -0.05], [-0.3, -0.22, -0.05], [-0.72, -0.2, -0.05], [-0.92, -0.02, -0.05], [-0.98, 0.3, -0.05]] }],
@@ -66371,7 +66373,7 @@ const StationRig = (() => {
       groups: [{ spin: 0.22, at: [-0.56, 0.64, -0.06], parts: [['tube', { m: 'iron', r: 0.006, pts: [[0, 0.12, 0], [-0.09, 0.03, 0]] }], ['tube', { m: 'iron', r: 0.006, pts: [[0, 0.12, 0], [0.09, 0.03, 0]] }], ['plate', { m: 'teal', y: [-0.07, 0.03], b: 0.012, shape: [[-0.13, -0.05], [0.06, -0.08], [0.13, 0.02], [0.04, 0.08], [-0.11, 0.06]], frame: [0.016, 'iron', 'teal'] }], orb('bea1', 0.016, [0.05, 0.04, 0], { halo: 0.07 })] }] },
 
     // Vesper, nearest the sun: a parasol with everything in its shade.
-    station_vex_vesper: { kind: 'station', idx: 1, mid: 0.1, family: 'vex', width: 560, mats: { ...VEX, foil: FOIL }, dock: [0, -0.06, 0.52], spill: 0xff5a52,
+    station_vex_vesper: { kind: 'station', mid: 0.1, family: 'vex', width: 560, mats: { ...VEX, foil: FOIL }, dock: [0, -0.06, 0.52], spill: 0xff5a52,
       parts: [
         ['lathe', { m: 'black', axis: 'y', seg: 28, prof: [[0.02, 0.2], [0.06, 0.12, 'silver'], [0.09, 0.12, 'silver'], [0.1, 0.085], [0.38, 0.07, 'line'], [0.4, 0.07, 'line'], [0.41, 0.07], [0.74, 0.075, 'silver'], [0.78, 0.13, 'silver'], [0.82, 0.13, 'dark'], [0.88, 0.3, 'dark']] }],
         ...around(6, 0, a => [['tube', { m: 'silver', r: 0.012, pts: [at(0.09, a, 0.5), at(0.42, a, 0.82), at(0.78, a, 0.88)] }]]),
@@ -66388,7 +66390,7 @@ const StationRig = (() => {
       ] }] },
 
     // Arix, ringed gas giant: a gas works. Four tall tanks out on arms round the open well, their intakes hanging in the gas.
-    station_vex_arix: { kind: 'station', idx: 3, mid: 0.08, family: 'vex', width: 560, mats: { ...VEX, foil: FOIL }, dock: [0, 0.1, 0], spill: 0xff5a52,
+    station_vex_arix: { kind: 'station', mid: 0.08, family: 'vex', width: 560, mats: { ...VEX, foil: FOIL }, dock: [0, 0.1, 0], spill: 0xff5a52,
       parts: [
         ['lathe', { m: 'black', axis: 'y', seg: 56, prof: [[-0.24, 0], [-0.24, 0.24, 'dark'], [-0.12, 0.36, 'silver'], [-0.09, 0.375, 'silver'], [-0.06, 0.375], [0.07, 0.355], [0.12, 0.325, 'silver'], [0.135, 0.3, 'silver'], [0.13, 0.27, 'dark'], [0.05, 0.25], [0.05, 0]] }], ['tube', { m: 'owner', closed: 1, r: 0.0125, pts: at12(0.378, -0.02) }],
         ...vexPad(0.23, 0.1), ...around(16, 6, (a, i) => i % 4 === 3 ? [] : [pane('win' + i % 4, 0.368, a, 0.03, 0.06, 0.032, 6)]), ...around(4, 0, a => [['plate', { m: 'line', y: [0.09, 0.13], b: 0.003, shape: arc(0.312, 0.324, a + 25, a + 65, 4) }]]), ...around(8, 0, (a, i) => [pane('win' + (i * 3) % 4, 0.3, a, -0.18, 0.05, 0.03, -45)]),
@@ -66400,7 +66402,7 @@ const StationRig = (() => {
       groups: [{ spin: 0.1, at: [0, -0.24, 0], parts: [['lathe', { m: 'silver', axis: 'y', seg: 26, prof: [[-0.34, 0], [-0.33, 0.02, 'line'], [-0.3, 0.03], [-0.12, 0.05, 'black'], [-0.1, 0.16, 'silver'], [-0.07, 0.17, 'silver'], [-0.05, 0.16, 'dark'], [0, 0.12, 'dark']] }], ...around(3, 0, a => [['tube', { m: 'silver', r: 0.01, pts: [at(0.16, a, -0.08), at(0.24, a, -0.14), at(0.25, a, -0.2)] }], orb('bea1', 0.016, at(0.25, a, -0.21), { halo: 0.07 })])] }] },
 
     // Cinder, lava world: a needle that hangs over the heat, black wings full of glowing cooling lines.
-    station_vex_cinder: { kind: 'station', idx: 2, mid: 0.1, family: 'vex', width: 560, mats: { ...VEX, ember: glow(0xff6a20, 'steady') }, dock: [0, 0.0, 0.52], spill: 0xff6a30,
+    station_vex_cinder: { kind: 'station', mid: 0.1, family: 'vex', width: 560, mats: { ...VEX, ember: glow(0xff6a20, 'steady') }, dock: [0, 0.0, 0.52], spill: 0xff6a30,
       parts: [
         ['lathe', { m: 'black', axis: 'y', seg: 36, prof: [[-0.86, 0], [-0.8, 0.014, 'silver'], [-0.55, 0.05, 'ember'], [-0.53, 0.054, 'ember'], [-0.52, 0.06], [-0.24, 0.17, 'silver'], [-0.2, 0.2, 'silver'], [-0.17, 0.2], [0, 0.215, 'silver'], [0.02, 0.235, 'silver'], [0.05, 0.235], [0.24, 0.185, 'line'], [0.255, 0.18, 'line'], [0.265, 0.178], [0.5, 0.115, 'silver'], [0.52, 0.14, 'silver'], [0.56, 0.14, 'silver'], [0.58, 0.105], [0.82, 0.062, 'line'], [0.835, 0.06, 'line'], [0.845, 0.058], [1.04, 0.03, 'silver'], [1.3, 0.01, 'silver'], [1.32, 0]] }], orb('bea0', 0.024, [0, 1.33, 0], { halo: 0.16 }),
         ['lathe', { m: 'black', axis: 'y', seg: 40, prof: [[0.53, 0.1], [0.55, 0.2, 'silver'], [0.565, 0.235, 'silver'], [0.585, 0.235], [0.61, 0.2, 'line'], [0.615, 0.19, 'line'], [0.62, 0.18], [0.64, 0.1]] }], ...around(8, 22, (a, i) => [pane('win' + i % 4, 0.237, a, 0.577, 0.05, 0.014)]),
@@ -66413,7 +66415,7 @@ const StationRig = (() => {
       groups: [{ spin: 0.12, parts: [['lathe', { m: 'black', axis: 'y', seg: 48, prof: [[0.02, 0.27], [0.0, 0.33, 'silver'], [0.03, 0.345, 'silver'], [0.07, 0.335], [0.09, 0.3, 'silver'], [0.09, 0.27, 'dark'], [0.02, 0.27]] }], ['tube', { m: 'owner', closed: 1, r: 0.0115, pts: at12(0.322, 0.085) }], ...around(12, 0, (a, i) => i % 3 === 2 ? [] : [pane('win' + i % 4, 0.341, a, 0.048, 0.06, 0.026, 8)]), ...around(3, 60, a => [['plate', { m: 'silver', y: [0.03, 0.06], b: 0.006, at: at(0.25, a), rot: [0, -a, 0], shape: box(-0.06, 0.04, -0.02, 0.02) }]])] }] },
 
     // Halveth, ringed gas giant: a bell over long arms, girdled by a leaning ring of crystal like its planet's.
-    station_nox_halveth: { kind: 'station', idx: 6, mid: 0.02, family: 'nox', width: 560, mats: NOX, dock: [0.04, -0.16, 0.45], spill: 0x46d8c0,
+    station_nox_halveth: { kind: 'station', mid: 0.02, family: 'nox', width: 560, mats: NOX, dock: [0.04, -0.16, 0.45], spill: 0x46d8c0,
       parts: [
         drum('shell', [[-0.22, 0.16], [-0.12, 0.3], [0.06, 0.4], [0.1, 0.405]], { cols: [-0.22, -0.06, 0.1], rows: [0, 0.2, 0.45, 0.7, 1], key: KEYN, paint: 'kt ks kt ki', port: 'ks kt ki kt' }), ['lathe', { m: 'shell', axis: 'y', seg: 44, prof: [[0.08, 0.4], [0.1, 0.43], [0.13, 0.43], [0.17, 0.4], [0.18, 0.37], [0.18, 0]] }],
         ...around(24, 4, (a, i) => i % 6 === 5 ? [] : [pane('win' + i % 4, 0.416, a, 0.152, 0.055, 0.02, 45, { shape: soft(-0.011, 0.011, -0.03, 0.03, 0.01, 2) })]),
@@ -66429,7 +66431,7 @@ const StationRig = (() => {
         { spin: 0.07, parts: [[60, 0.56, 0.045], [190, 0.6, 0.034], [300, 0.54, 0.026]].flatMap(([a, r, s]) => [orb('coral', s, at(r, a, -0.08), { seg: 14 }), orb('bea1', s * 0.4, at(r, a, -0.08 + s), { halo: 0.06 })]) }] },
 
     // Nox Prime, dark world: the vault, a crown of black crystal round a sealed door.
-    station_nox_prime: { kind: 'station', idx: 7, mid: 0.06, family: 'nox', width: 560, mats: { ...NOX, night: [0x2b2358, 'gem', 0.95, 0, 0.35], dusk: [0x4a2f86, 'gem', 0.9, 0, 0.3], stone: [0x453a78, 'paint', 0.75, 0.15, 0.2] }, dock: [0, -0.1, 0.5], spill: 0x7a4ce0,
+    station_nox_prime: { kind: 'station', mid: 0.06, family: 'nox', width: 560, mats: { ...NOX, night: [0x2b2358, 'gem', 0.95, 0, 0.35], dusk: [0x4a2f86, 'gem', 0.9, 0, 0.3], stone: [0x453a78, 'paint', 0.75, 0.15, 0.2] }, dock: [0, -0.1, 0.5], spill: 0x7a4ce0,
       parts: [
         ['lathe', { m: 'night', axis: 'y', flat: 1, twist: 1, seg: 12, prof: [[-0.62, 0], [-0.42, 0.13], [-0.24, 0.36, 'dusk'], [-0.08, 0.46], [0.08, 0.42, 'dusk'], [0.2, 0.26], [0.24, 0]] }],
         ...[[0, 3, 1.26, 0.17], [205, 17, 1.02, 0.125], [325, 21, 1.1, 0.13], [265, 14, 0.94, 0.13], [172, 36, 0.98, 0.12], [8, 42, 0.92, 0.12], [150, 30, 0.6, 0.1], [35, 26, 0.68, 0.1], [186, 62, 0.8, 0.105], [352, 68, 0.76, 0.1], [225, 48, 0.78, 0.1], [310, 50, 0.72, 0.1], [140, 66, 0.5, 0.075], [42, 64, 0.52, 0.08], [100, 28, 0.44, 0.08]].map(([a, l, h, r], i) => gem(l > 34 && i % 5 ? 'stone' : ['night', 'dusk', 'night', 'iris'][i % 4], a, l, i ? 0.17 : 0, 0, h, r)),
@@ -66443,7 +66445,7 @@ const StationRig = (() => {
       groups: [{ spin: 0.05, parts: around(7, 0, (a, i) => { const r = 0.72 + 0.05 * (i % 3), y = [-0.1, 0.06, -0.24][i % 3]; return [['lathe', { m: i % 2 ? 'dusk' : 'iris', axis: 'y', flat: 1, seg: 5, at: at(r, a, y), rot: [i * 40, 0, 20 + i * 13], prof: [[-0.09, 0], [-0.02, 0.035], [0.03, 0.03], [0.08, 0]] }]]; }) }] },
 
     // Shrine Terminus, deep space: a great standing ring on a stepped island, a stone hanging in its middle.
-    station_nox_shrine: { kind: 'station', idx: 9, mid: 0.08, family: 'nox', width: 560, mats: { ...NOX, pale: [0xa9a3cc, 'paint', 0.45, 0.5, 0.06], pale2: [0x7f79aa, 'paint', 0.45, 0.6, 0.08] }, dock: [0, -0.06, 0.5], spill: 0x46d8c0,
+    station_nox_shrine: { kind: 'station', mid: 0.08, family: 'nox', width: 560, mats: { ...NOX, pale: [0xa9a3cc, 'paint', 0.45, 0.5, 0.06], pale2: [0x7f79aa, 'paint', 0.45, 0.6, 0.08] }, dock: [0, -0.06, 0.5], spill: 0x46d8c0,
       parts: [
         ...[[-0.2, -0.12, 0.56, 'pale2'], [-0.13, -0.05, 0.42, 'pale'], [-0.06, 0.02, 0.3, 'pale2']].map(([y0, y1, R, m]) => ['plate', { m, y: [y0, y1], b: 0.014, shape: oval(R * 1.05, R * 0.74, 14), frame: [0.03, 'trim', m] }]), ['lathe', { m: 'pale2', axis: 'y', flat: 1, twist: 1, seg: 9, sq: [1.05, 0.74], prof: [[-0.74, 0], [-0.5, 0.14, 'shell'], [-0.3, 0.36], [-0.2, 0.52]] }], ['tube', { m: 'owner', closed: 1, r: 0.0125, pts: oval(0.6, 0.426, 12).map(([x, z]) => [x, -0.15, z]) }],
         // the ring: stone, bronze joints, runes of light, rays
@@ -71502,8 +71504,18 @@ Object.assign(GAME, {
     // ── solar system: generate planets and relocate ForgeWorld stations ──
     const savedSeed = _seed;
     const planets = this.makePlanets();
-    for (const p of planets) {
-      const st = stations[p.stationIdx];
+    // Every row of STATION_TABLE takes its place. The engine has made the first eight; the others join its live list in the
+    // same shape, BEFORE store/NPC/junk/region seeding, so every station consumer treats them alike.
+    for (const row of STATION_TABLE) {
+      const st = stations[row.id] || (stations[row.id] = { id: row.id, pos: { x: 0, y: 0 },
+        discovered: false, warpActive: false, reputation: 0, stock: [], npcMiners: [] });
+      st.name = row.name; st.faction = row.faction;
+      const p = planets.find(q => q.stationIdx === row.id);
+      if (!p) {
+        const a = row.place.angleDeg * Math.PI / 180;
+        st.pos.x = Math.cos(a) * row.place.dist; st.pos.y = Math.sin(a) * row.place.dist;
+        continue;
+      }
       // Outward-of-planet placement, EXCEPT when that would leave the region
       // grid (dist > WORLD_RADIUS − a sector margin — hit by Nox Prime once
       // planet radii grew): those flip to the sunward side so every station
@@ -71514,19 +71526,6 @@ Object.assign(GAME, {
         stAngle += Math.PI - 0.6;   // mirror to the inward side, same 0.3 skew
       st.pos.x = p.x + Math.cos(stAngle) * stDist;
       st.pos.y = p.y + Math.sin(stAngle) * stDist;
-      st.name = p.name + " Station";
-    }
-    stations[0].name = "Homeport Mira";
-    // Deep-space stations (CONFIG.deepSpaceStations): free-floating quest hubs
-    // for the two territories with no planet. Pushed into the live ForgeWorld
-    // array with the genStations object shape BEFORE store/NPC/junk/region
-    // seeding, so every station consumer treats them like the planet-bound 8.
-    for (const dsDef of CONFIG.deepSpaceStations) {
-      const dsA = dsDef.angleDeg * Math.PI / 180;
-      stations.push({ id: dsDef.stationIdx, name: dsDef.name,
-        pos: { x: Math.cos(dsA) * dsDef.dist, y: Math.sin(dsA) * dsDef.dist },
-        discovered: false, warpActive: false, reputation: 0, stock: [], npcMiners: [],
-        faction: dsDef.faction });
     }
     if (typeof stampStationTerritories === "function") stampStationTerritories();
     const homePos = { x: stations[0].pos.x, y: stations[0].pos.y };
@@ -73879,8 +73878,8 @@ Object.assign(GAME, {
       if (Math.min(g01, g12, g20) < 90 || Math.max(g01, g12, g20) > 150)
         throw new Error("capital angles should sit ~120° apart, got " + angs.map(a => a.toFixed(0)).join(","));
       for (const p of s.planets) {
-        const def = CONFIG.solarPlanets.find(d => d.name === p.name);
-        if (def && p.faction !== def.faction) throw new Error(p.name + " faction " + p.faction + " expected " + def.faction);
+        const row = STATION_TABLE[p.stationIdx];
+        if (row.place.planet !== p.name || p.faction !== row.faction) throw new Error(p.name + " does not match its station " + row.name);
       }
     }
 
@@ -73911,7 +73910,7 @@ Object.assign(GAME, {
     // control · border skirmishes · kill heat · patrols =====
     this.init(); s = this.state;
     if (!Array.isArray(s.politicsEvents)) throw new Error("politicsEvents not an array");
-    if (typeof REGIONS === "undefined" || REGIONS.length !== 10) throw new Error("REGIONS must have 10 entries");
+    if (typeof REGIONS === "undefined" || REGIONS.length !== STATION_TABLE.length) throw new Error("REGIONS must have one entry per station");
     const polCount = { vex: 0, krag: 0, nox: 0 };
     for (const pr of REGIONS) {
       if (!pr.id || !pr.name || !pr.lore) throw new Error("political region fields: " + pr.id);

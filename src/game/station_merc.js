@@ -10,28 +10,30 @@
 //
 // Spec id form: st{stationId}_r{rank}  e.g. st0_r7
 
-const STATION_FIXERS = {
-  0: { key: "fixer_brek", name: "BREK",  color: "#c8a96e", title: "Dock Foreman",
+const FIXERS = [
+  { key: "fixer_brek", name: "BREK",  color: "#c8a96e", title: "Dock Foreman",
     voice: "gruff", blurb: "Mira's berth boss — wastes nothing, least of all words." },
-  1: { key: "fixer_june", name: "JUNE",  color: "#e07a4a", title: "Ash Broker",
+  { key: "fixer_june", name: "JUNE",  color: "#e07a4a", title: "Ash Broker",
     voice: "dry", blurb: "Vesper/Cinder ash-trade fixer. Counts slag like coin." },
-  2: { key: "fixer_sol",  name: "SOL",   color: "#ff8c4a", title: "Cinder Runner",
+  { key: "fixer_sol", name: "SOL",   color: "#ff8c4a", title: "Cinder Runner",
     voice: "hot", blurb: "Runs heat and ore through Cinder's furnaces." },
-  3: { key: "fixer_kith", name: "KITH",  color: "#ff6a5e", title: "Gate Clerk",
+  { key: "fixer_kith", name: "KITH",  color: "#ff6a5e", title: "Gate Clerk",
     voice: "formal", blurb: "Arix approach clerk who 'loses' paperwork for a fee." },
-  4: { key: "fixer_yara", name: "YARA",  color: "#8fd0ff", title: "Ice Warden",
+  { key: "fixer_yara", name: "YARA",  color: "#8fd0ff", title: "Ice Warden",
     voice: "cool", blurb: "Dusk ice-lane warden. Soft voice, hard contracts." },
-  5: { key: "fixer_toll", name: "TOLL",  color: "#d8884a", title: "Claim Agent",
+  { key: "fixer_toll", name: "TOLL",  color: "#d8884a", title: "Claim Agent",
     voice: "sharp", blurb: "Sorn claim-jumper turned legitimate. Mostly." },
-  6: { key: "fixer_niv",  name: "NIV",   color: "#b48aff", title: "Tithe Broker",
+  { key: "fixer_niv", name: "NIV",   color: "#b48aff", title: "Tithe Broker",
     voice: "soft", blurb: "Halveth tithe-ship broker. Never says the whole price." },
-  7: { key: "fixer_qen",  name: "QEN",   color: "#9a86c4", title: "Vault Liaison",
+  { key: "fixer_qen", name: "QEN",   color: "#9a86c4", title: "Vault Liaison",
     voice: "cold", blurb: "Nox Prime vault liaison. Patience as a weapon." },
-  8: { key: "fixer_gash", name: "GASH",  color: "#9fd36a", title: "Scrap Broker",
+  { key: "fixer_gash", name: "GASH",  color: "#9fd36a", title: "Scrap Broker",
     voice: "merc", blurb: "Wrecker's Anchorage scrap king. Free agent, free fire." },
-  9: { key: "fixer_sil",  name: "SIL",   color: "#c9a8ff", title: "Shrine Keeper",
+  { key: "fixer_sil", name: "SIL",   color: "#c9a8ff", title: "Shrine Keeper",
     voice: "quiet", blurb: "Pale March shrine-keeper. Contracts that feel like rites." },
-};
+];
+// by station id
+const STATION_FIXERS = STATION_TABLE.map(row => FIXERS.find(f => f.key === row.fixer));
 
 // Rank ladder: action escalates; late ranks require carrier decks + pay loot.
 // minEscortCap gates accept (escortCap from hull.escortSlots).
@@ -72,7 +74,7 @@ const STATION_MERC_BASE_REWARD = {
 // Build the 100-spec pool once at load.
 const STATION_MERC_POOL = [];
 (function buildStationMercPool() {
-  for (let sid = 0; sid < 10; sid++) {
+  for (const { id: sid } of STATION_TABLE) {
     const fixer = STATION_FIXERS[sid];
     if (!fixer) continue;
     for (const step of STATION_RANK_LADDER) {
@@ -101,16 +103,12 @@ const STATION_MERC_POOL = [];
   if (typeof VN_SCENES === "undefined") return;
   // Cast colours
   if (typeof VN_CAST !== "undefined") {
-    for (const sid of Object.keys(STATION_FIXERS)) {
-      const f = STATION_FIXERS[sid];
-      VN_CAST[f.name] = f.color;
-    }
+    for (const f of FIXERS) VN_CAST[f.name] = f.color;
   }
   // Portraits: prefer generated sprites/intro/<key>.png; else fall back to
   // commander with the fixer's edge colour (no wrong faction-leader face).
   if (typeof VN_ASSETS !== "undefined") {
-    for (const sid of Object.keys(STATION_FIXERS)) {
-      const f = STATION_FIXERS[sid];
+    for (const f of FIXERS) {
       const key = f.key + "_neutral";
       if (!VN_ASSETS[key]) {
         VN_ASSETS[key] = {
@@ -287,12 +285,8 @@ Object.assign(GAME, {
 
   // Progress: stations fully cleared (all 10 ranks).
   stationMercCrowns() {
-    const s = this.state, done = s.mercCompleted || [];
-    let n = 0;
-    for (let sid = 0; sid < 10; sid++) {
-      if (done.includes("st" + sid + "_r10")) n++;
-    }
-    return n;
+    const done = this.state.mercCompleted || [];
+    return STATION_TABLE.filter(row => done.includes("st" + row.id + "_r10")).length;
   },
 
 
@@ -300,13 +294,13 @@ Object.assign(GAME, {
     const fails = [];
     const check = (c, m) => { if (!c) fails.push("FAIL: " + m); };
     try {
-      check(STATION_MERC_POOL.length === 100, "pool size " + STATION_MERC_POOL.length);
+      check(STATION_MERC_POOL.length === STATION_TABLE.length * 10, "pool size " + STATION_MERC_POOL.length);
       const ids = new Set(STATION_MERC_POOL.map(sp => sp.id));
-      check(ids.size === 100, "unique pool ids");
-      for (let sid = 0; sid < 10; sid++)
+      check(ids.size === STATION_MERC_POOL.length, "unique pool ids");
+      for (const { id: sid } of STATION_TABLE)
         for (let r = 1; r <= 10; r++)
           check(ids.has("st" + sid + "_r" + r), "missing st" + sid + "_r" + r);
-      check(Object.keys(STATION_FIXERS).length === 10, "10 fixers");
+      check(STATION_FIXERS.every(Boolean) && new Set(STATION_FIXERS).size === FIXERS.length, "every station has its own fixer");
 
       this.init();
       const s = this.state;
@@ -359,8 +353,8 @@ Object.assign(GAME, {
       }
 
       s.mercCompleted = [];
-      for (let sid = 0; sid < 10; sid++) s.mercCompleted.push("st" + sid + "_r10");
-      check(this.stationMercCrowns() === 10, "10 crowns");
+      for (const { id: sid } of STATION_TABLE) s.mercCompleted.push("st" + sid + "_r10");
+      check(this.stationMercCrowns() === STATION_TABLE.length, "a crown for every station");
       this.init();
     } catch (e) {
       fails.push("FAIL: stationMercSelfTest threw: " + (e && e.message));
