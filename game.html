@@ -63138,8 +63138,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomRig;
 //   f.dome(ctx, layer, x, y)        layer 'back', 'mid', 'front': three entries in the y-sorted list, see PIECES.dome.sort;
 //                                   draw the marks of the beds inside again after 'front'
 //   f.lantern(ctx, x, y)            f.lanternGlow, f.domeGlow: as drawGlow of a building
-//   f.pool(ctx, x, y, night)        the lantern's light. night 0: on the ground, under everything. Above 0 (to 1):
-//                                   after the night tint, on top of everything: it brightens what is there
+//   f.pool(ctx, x, y)               the lantern's light on the ground, under everything
+//   f.light(ctx, x, y, night)       cuts the same circle out of the night tint (ctx: a layer with the tint, set to
+//                                   'destination-out'); night: 0 to 1
 //   FarmRig.icon(tool, level, scale)   {draw(ctx, cx, cy, size)}; tool: hoe, can, axe, pick; level 1 to 3
 //
 // name: BEDS[world], with i (the bed's index) picking one of two versions.
@@ -63294,7 +63295,8 @@ const FarmRig = (() => {
     }
     if (w === 'dusk') {
       f.lantern = put('farm_lantern', 'draw'); f.lanternGlow = put('farm_lantern', 'drawGlow'); const R = (PIECES.lantern.reach + 0.5) * T;
-      f.pool = (g, x, y, night) => { g.save(); g.translate(x, y - T / 2); const r = g.createRadialGradient(0, 0, 4, 0, 0, R), k = night ? 0.5 * night : 0.3; if (night) g.globalCompositeOperation = 'color-dodge'; for (const [q, a] of [[0, 1], [0.45, 0.62], [0.8, 0.3], [0.93, 0.2], [1, 0]]) r.addColorStop(q, `rgba(255,${night ? 222 : 196},${night ? 176 : 110},${a * k})`); g.fillStyle = r; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.restore(); };
+      const circle = (g, x, y, rgb, k) => { g.save(); g.translate(x, y - T / 2); const r = g.createRadialGradient(0, 0, 4, 0, 0, R); for (const [q, a] of [[0, 1], [0.45, 0.62], [0.8, 0.3], [0.93, 0.2], [1, 0]]) r.addColorStop(q, `rgba(${rgb},${a * k})`); g.fillStyle = r; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.restore(); };
+      f.pool = (g, x, y) => circle(g, x, y, '255,196,110', 0.3); f.light = (g, x, y, night) => circle(g, x, y, '0,0,0', 0.9 * night);
     }
     return f;
   }
@@ -64171,7 +64173,7 @@ const OVERWORLD = (() => {
   // native crops (their `home` makes them exports elsewhere). Fertilizer is
   // consumed on planting (+1 growth), meals are eaten for the day's speed buff.
   const RECIPES = [
-    { id: 'plank', name: 'Plank', em: '🪵', need: { wood: 2 }, sell: 14 },
+    { id: 'plank', name: 'Plank', em: '🟫', need: { wood: 2 }, sell: 14 },
     { id: 'brick', name: 'Brick', em: '🧱', need: { stone: 2 }, sell: 18 },
     { id: 'jam', name: 'Berry Jam', em: '🫙', need: { berry: 3 }, sell: 20 },
     { id: 'fertilizer', name: 'Fertilizer', em: '🧪', need: { berry: 1, wood: 1 }, sell: 8, use: 'fert' },
@@ -65131,6 +65133,7 @@ const OVERWORLD = (() => {
     return Math.abs(dx) > 242 || dy < (world.key === 'selene' ? -144 : -176) || dy > 172 || LandmarkRig.ringHit(world.vault.turn, dx, dy) || Math.hypot(dx, dy / SY) < 40 || [-127, 170].some(b => Math.hypot(Math.abs(dx) - 235, (dy - b) * 1.5) < 24);
   }
   const atPlinth = (world, x, y) => Math.hypot(x - world.vault.x, (y - world.vault.y) / SY) < 141;   // inside the ring of stones
+  const vaultHint = () => hasRing(w.key) || atPlinth(w, w.player.x, w.player.y) ? null : 'The stones turn: go in when the gap comes round to you';
   const ENDING = 4.2;   // s of light before the story takes over
   function tickVault(dt) {
     const v = w.vault, p = w.player, d = dt * RING_TURN; v.turn += d;
@@ -65257,11 +65260,13 @@ const OVERWORLD = (() => {
     RoomRig.ROOMS[id].things.forEach(([what, tx, ty], i) => {
       const P = RoomRig.PIECES[what], [tw, th] = P.size, uses = plan.uses.filter(u => u.thing === i && u.act !== 'sit'); if (!uses.length) return;
       const act = uses[0].act, who = act === 'talk' && npcs.find(n => n.keeper), sells = who || (b.id === 'cantina' && act === 'cook') || (b.id === 'guild' && act === 'store');
-      put({ id: 'thing_' + i, kind: 'thing', act, counter: !!who, name: who ? who.name : P.name, does: sells ? SELLS[b.use] : DOES[act], x: x + (tx + tw / 2) * T, y: y + (ty + th) * T, w: tw * T, h: th * T + (who ? 90 : 56), seats: uses.map(u => [u.x + X, u.y + Y]) });
+      put({ id: 'thing_' + i, kind: 'thing', i, act, counter: !!who, name: who ? who.name : P.name, does: sells ? SELLS[b.use] : DOES[act], x: x + (tx + tw / 2) * T, y: y + (ty + th) * T, w: tw * T, h: th * T + (who ? 90 : 56), seats: uses.map(u => [u.x + X, u.y + Y]) });
     });
     put({ id: 'exit', kind: 'door', exit: true, name: 'Way out', x: x + (plan.door.x + 0.5) * T, y: y + (plan.h + 0.9) * T, tx: plan.door.x + X, ty: plan.h + Y, w: 70, h: 44 });
     return inside(parent, b, INTERIORS.room, { ground, reserved: new Uint8Array(MW * MH), farmable: new Uint8Array(MW * MH), E, player, npcs, byId, grove: [X, Y], rooms: [], icons: parent.icons, fill: '#17131a', room: { b, plan, x, y, pics: {} } });
   }
+  // What stands against the wall is drawn further back than the tiles it takes: the line its picture stands on.
+  const frontOf = e => { const q = e.kind === 'thing' && w.room.pics.r && w.room.pics.r.things[e.i]; return q ? w.room.y + q.y : e.y; };
   // The room's pictures, a few ms at a time: from the moment the door is tapped, and on behind the dark screen.
   function roomPics(top, s, b) {
     const id = roomId(top, b), pics = { r: null }; let left = 600; RoomRig.found = Object.keys(RINGS).filter(k => hasRing(k, s));
@@ -66158,9 +66163,11 @@ const OVERWORLD = (() => {
     c.advance(dt, dx, dy);
     return c;
   }
+  const CAN_SIDE = 1.4, CAN_BIG = 1.5;   // watering away from us he turns his side to it, or his body hides the can; at its true size the hands cover it
   function poseHero(p) {
     const q = p.swing, clip = q ? q.m.clip : p.talk > 0 ? 'talk' : p.carry ? 'carry' : null, t0 = p.fig ? p.fig.t : w.dayT;
-    const c = poseFigure(p, CharRig.LOOKS.hero, HERO_H, p.headTo, clip, q ? swingPhase(p) : null, q ? Math.min(1, q.u * 1.8) : 0), tip = c.toolTip();
+    const c = poseFigure(p, CharRig.LOOKS.hero, HERO_H, clip === 'water' && Math.sin(p.headTo) < -0.5 ? -Math.PI / 2 + (Math.cos(p.headTo) < -0.3 ? -CAN_SIDE : CAN_SIDE) : p.headTo, clip, q ? swingPhase(p) : null, q ? Math.min(1, q.u * 1.8) : 0), tip = c.toolTip();
+    if (c.tool === 'water') { for (let i = 0; i < 12; i++) c.toolM[i] *= CAN_BIG; if (tip) { const hand = c.screen(c.tc); tip.x += (tip.x - hand.x) * (CAN_BIG - 1); tip.y += (tip.y - hand.y) * (CAN_BIG - 1); } }
     // the real crop or relic instead of the rig's stand-in
     if (q) p.item = q.item; else if (p.carry) p.item = p.carry.item; else if (c.tool !== 'pick' && c.tool !== 'carry') p.item = null;   // kept while the hands let go
     p.held = null;
@@ -66219,11 +66226,16 @@ const OVERWORLD = (() => {
     for (const e of w.E) if (e.pic) { const b = spriteBox(e), hid = p.y < b.y1 - e.pic.fh * T + 4 && p.y > b.y0 + 20 && p.x > b.x0 - 14 && p.x < b.x1 + 14; e.veil = e.veil + ((hid ? 0.4 : 1) - e.veil) * Math.min(1, dt * 8); }
   }
   let lamps = null;
-  function drawLamps(g, list, now, night) {
-    const lit = list.filter(e => e.pic || e.glow); if (!lit.length) return;
+  // A layer the size of the canvas, empty or in one colour, with the world's own transform.
+  function lampLayer(g, col) {
     const cv = g.canvas, L = lamps = lamps || document.createElement('canvas').getContext('2d'), m = g.getTransform();
     if (L.canvas.width !== cv.width || L.canvas.height !== cv.height) { L.canvas.width = cv.width; L.canvas.height = cv.height; }
-    L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, cv.width, cv.height); L.setTransform(m.a * cam.z, 0, 0, m.d * cam.z, m.e + w.view[0] * m.a, m.f + w.view[1] * m.d);
+    L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, cv.width, cv.height); if (col) { L.globalCompositeOperation = 'source-over'; L.fillStyle = col; L.fillRect(0, 0, cv.width, cv.height); }
+    L.setTransform(m.a * cam.z, 0, 0, m.d * cam.z, m.e + w.view[0] * m.a, m.f + w.view[1] * m.d); return L;
+  }
+  function drawLamps(g, list, now, night) {
+    const lit = list.filter(e => e.pic || e.glow); if (!lit.length) return;
+    const L = lampLayer(g);
     const over = (e) => w.vault || lit.some(b => { const q = b.pic ? b.pic.box : b.glow, x = (b.pic ? (b.tx + 0.5) * T : b.x) + q.x, y = (b.pic ? (b.ty + 1) * T : b.edge) + q.y; return e.x > x - 60 && e.x < x + q.w + 60 && e.y > y && e.y - 170 < y + q.h; });
     for (const e of list.slice(list.indexOf(lit[0]))) {
       if (!over(e)) continue;
@@ -66232,6 +66244,11 @@ const OVERWORLD = (() => {
       if (e.glow) { L.globalCompositeOperation = 'lighter'; w.rig[e.piece + 'Glow'](L, e.x, e.edge); }
     }
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, night / 0.62); g.drawImage(L.canvas, 0, 0); g.restore();
+  }
+  // The night tint, thinner round every bed lantern: what stands there keeps its own colours.
+  function drawTint(g, col, lanterns, night) {
+    const L = lampLayer(g, col); L.globalCompositeOperation = 'destination-out'; for (const e of lanterns) w.rig.light(L, e.x, e.edge, night);
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(L.canvas, 0, 0); g.restore();
   }
   function drawFigure(g, e) {
     if (!e.fig || !rigged()) return false;
@@ -66270,7 +66287,7 @@ const OVERWORLD = (() => {
       if (im) g.drawImage(im, e.x - h * im.naturalWidth / im.naturalHeight / 2, e.y - h, h * im.naturalWidth / im.naturalHeight, h);
       else { g.fillStyle = st === 3 ? '#ffb347' : '#5fb04a'; g.beginPath(); g.arc(e.x, e.y - h / 2, h / 2, 0, Math.PI * 2); g.fill(); }
       g.restore();
-      bedMarks(g, e.i); const lies = coverOf(w, e.i); if (lies && w.rig) w.rig.front(g, lies, e.x, (((e.i / MW) | 0) + 1) * T, e.i);
+      if (!w.behind.has(e.i)) bedMarks(g, e.i); const lies = coverOf(w, e.i); if (lies && w.rig) w.rig.front(g, lies, e.x, (((e.i / MW) | 0) + 1) * T, e.i);
       return;
     }
     if (e.kind === 'piece') { drawPiece(g, e, now); return; }
@@ -66318,7 +66335,7 @@ const OVERWORLD = (() => {
     // wet soil + water shimmer + farm plot outline
     const tx0 = Math.max(0, Math.floor(vx0 / T)), ty0 = Math.max(0, Math.floor(vy0 / T)), tx1 = Math.min(MW - 1, Math.ceil(vx1 / T)), ty1 = Math.min(MH - 1, Math.ceil(vy1 / T));
     const now = w.dayT, R = w.interior ? null : ruleOf(w); w.messy = 0;
-    if (!w.interior) for (const k in sv.lanterns) { const x = (k % MW + 0.5) * T, y = (((k / MW) | 0) + 1) * T; if (w.rig) w.rig.pool(g, x, y, 0); else { g.fillStyle = 'rgba(255,196,110,0.22)'; g.beginPath(); g.arc(x, y - T / 2, 2.5 * T, 0, 7); g.fill(); } }
+    if (!w.interior) for (const k in sv.lanterns) { const x = (k % MW + 0.5) * T, y = (((k / MW) | 0) + 1) * T; if (w.rig) w.rig.pool(g, x, y); else { g.fillStyle = 'rgba(255,196,110,0.22)'; g.beginPath(); g.arc(x, y - T / 2, 2.5 * T, 0, 7); g.fill(); } }
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const i = idx(tx, ty), gt = w.ground[i];
       if (gt === G.WATER) {
@@ -66334,18 +66351,18 @@ const OVERWORLD = (() => {
       }
     }
     if (w.life) w.life.below(g);   // under every label, ring and mark
-    if (!w.interior) for (const pl of w.plots) {
+    const prices = []; if (!w.interior) for (const pl of w.plots) {
       const st = sv.plots[pl.id] | 0; if (pl.kind === 'homestead' ? st >= 2 : st) continue;
       const label = pl.kind !== 'homestead' ? 'For sale · ' + pl.price + '◈' : st === 0 ? pl.name + ' · deed ' + pl.price + '◈' : pl.name + ' · repair ' + needText(pl.repair);
       const [x0, y0, x1, y1] = pl.r, X = x0 * T, Y = y0 * T, Wd = (x1 - x0 + 1) * T, Hd = (y1 - y0 + 1) * T;
       if (X > vx1 || Y > vy1 || X + Wd < vx0 || Y + Hd < vy0) continue;
       g.save(); g.setLineDash([10, 8]); g.strokeStyle = 'rgba(255,230,150,0.55)'; g.lineWidth = 2; g.strokeRect(X + 2, Y + 2, Wd - 4, Hd - 4); g.setLineDash([]);
-      g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.strokeText(label, X + Wd / 2, Y + Hd - 8); g.fillStyle = 'rgba(255,230,150,0.95)'; g.fillText(label, X + Wd / 2, Y + Hd - 8); g.restore();
+      g.restore(); prices.push([label, X, X + Wd / 2, Y + Hd - 8]);
     }
     if (p.queue) for (const [i, type] of new Map(p.queue.flatMap(a => swingBeds(s, a).map(i => [i, a.type])))) { g.strokeStyle = MARK[type]; g.lineWidth = 3; g.beginPath(); g.roundRect(i % MW * T + 4, ((i / MW) | 0) * T + 4, T - 8, T - 8, 8); g.stroke(); }
     if (tapMark && tapMark.t > 0) { g.strokeStyle = tapMark.col; g.globalAlpha = Math.min(1, tapMark.t * 2); g.lineWidth = 2; g.beginPath(); g.arc(tapMark.x, tapMark.y, 10 + (0.8 - tapMark.t) * 14, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
     const near0 = w.near, doorstep = !!near0 && near0.exit && !!room;
-    if (near0 && !doorstep) { const b = spriteBox(near0); g.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.2 * Math.sin(now * 5)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(near0.x, near0.y - 2, Math.max(16, b.w * 0.42), Math.max(6, b.w * 0.14), 0, 0, Math.PI * 2); g.stroke(); }
+    if (near0 && !doorstep) { const b = spriteBox(near0); g.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.2 * Math.sin(now * 5)) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(near0.x, frontOf(near0) - 2, Math.max(16, b.w * 0.42), Math.max(6, b.w * 0.14), 0, 0, Math.PI * 2); g.stroke(); }
     // pass 2: Y-sorted entities + crops
     // statics were sorted once at build; only the movers + crops are sorted per frame, then merged
     if (!w.staticSorted) { w.staticSorted = w.E.filter(e => !MOVERS[e.kind]).sort((a, b) => a.y - b.y); }
@@ -66370,7 +66387,11 @@ const OVERWORLD = (() => {
       list.push(e);
     }
     while (di < dyn.length) list.push(dyn[di++]);
-    for (const e of list) paintEntity(g, e, now);
+    w.behind = new Set();   // beds whose mark is already drawn, behind the hero
+    for (const e of list) {
+      if (e.kind === 'player') for (const c of list) if (c.kind === 'crop' && c.y > e.y && Math.abs(c.x - e.x) < 44 && Math.abs(c.y - 0.92 * T + 10 - e.y + HERO_H / 2) < HERO_H / 2 + 8) { bedMarks(g, c.i); w.behind.add(c.i); }
+      paintEntity(g, e, now);
+    }
     if (lit) lit.drawNight(g, room.x, room.y, dusk, now);
     for (const n of w.npcs) { const b = n.in && w.byId[n.in], q = b && business(w, n.def); if (q) bubble(g, b.x, b.y - 92, q, HUE[q]); }   // whoever is in has something for you
     if (w.life) w.life.above(g);
@@ -66380,6 +66401,9 @@ const OVERWORLD = (() => {
     // particles
     for (const q of parts) { if (q.smoke) { g.globalAlpha = Math.min(0.5, q.life * 0.25); g.fillStyle = q.col; g.beginPath(); g.arc(q.x, q.y, 4 + (2.4 - q.life) * 4, 0, Math.PI * 2); g.fill(); continue; } g.globalAlpha = Math.max(0, q.life * 2); g.fillStyle = q.col; g.fillRect(q.x - 2, q.y - 2, 4, 4); }
     g.globalAlpha = 1;
+    // plot prices: over whatever grows there, and beside the minimap, not under it
+    g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.fillStyle = 'rgba(255,230,150,0.95)';
+    for (const [label, X, mid, y] of prices) { const half = g.measureText(label).width / 2 + 6, x = y - 14 < (MM.y + MM.s - w.view[1]) / z ? Math.min(mid, Math.max(X + half, (MM.x() - w.view[0]) / z - half)) : mid; g.strokeText(label, x, y); g.fillText(label, x, y); }
     // nameplate for the nearest interactable
     const ne = w.near;
     if (ne) {
@@ -66393,15 +66417,14 @@ const OVERWORLD = (() => {
     const tint = dayTint(sv.time, w.def.tint);
     const WX = w.interior ? null : { rain: 'rgba(70,90,120,0.16)', ash: 'rgba(90,60,40,0.2)', sand: 'rgba(220,180,110,0.22)', motes: 'rgba(60,20,90,0.18)' }[sv.weather];
     if (WX) flood(WX);
-    if (tint[3] > 0.005) flood('rgba(' + tint[0] + ',' + tint[1] + ',' + tint[2] + ',' + tint[3] + ')');
+    const na = w.vault ? 0.62 : w.interior ? 0 : nightAlpha(sv.time), lanterns = na > 0.01 && w.rig && w.rig.light ? list.filter(e => e.piece === 'lantern') : [];
+    if (tint[3] > 0.005) { const col = 'rgba(' + tint[0] + ',' + tint[1] + ',' + tint[2] + ',' + tint[3] + ')'; if (lanterns.length) drawTint(g, col, lanterns, na / 0.62); else flood(col); }
     if (sv.weather !== 'clear' && !w.interior) drawWeather(g, F, sv.weather);
     if (w.interior && !w.fill) drawDarkness(g, F, z);
     // vignette
     if (!w._vig || w._vig.w !== F.w || w._vig.h !== F.h || w._vig.x !== F.x) { const cx = F.x + F.w / 2, cy = F.y + F.h / 2, vg = g.createRadialGradient(cx, cy, Math.min(F.w, F.h) * 0.45, cx, cy, Math.max(F.w, F.h) * 0.78); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)'); w._vig = { ...F, vg }; }
     flood(w._vig.vg);
-    const na = w.vault ? 0.62 : w.interior ? 0 : nightAlpha(sv.time);
     if (na > 0.01) drawLamps(g, list, now, na);
-    if (na > 0.01 && w.rig && w.rig.pool) { g.save(); g.translate(...w.view); g.scale(z, z); for (const e of list) if (e.piece === 'lantern') w.rig.pool(g, e.x, e.edge, na / 0.62); g.restore(); }
     if (w.life) { g.save(); g.translate(...w.view); g.scale(z, z); w.life.glow(g); g.restore(); }
     if (na > 0.2) {
       g.save(); g.globalCompositeOperation = 'lighter'; g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-cam.x, -cam.y);
@@ -66435,7 +66458,7 @@ const OVERWORLD = (() => {
       if (e.piece !== 'dome') { g.moveTo(x, y - 8); g.lineTo(x, y - 40); g.stroke(); g.fillStyle = e.piece === 'lantern' ? '#ffd27a' : '#6fb7ff'; g.beginPath(); g.arc(x, y - 42, 8, 0, 7); g.fill(); }
       else if (e.layer === 'front') { g.roundRect(x - 1.5 * T + 2, y - 3 * T + 2, 3 * T - 4, 3 * T - 4, 40); g.fillStyle = 'rgba(190,232,240,0.15)'; g.fill(); g.stroke(); }
     }
-    if (e.layer === 'front') for (const j of [e.i, ...around(e.i, MW)]) if (w.sv.crops[j]) bedMarks(g, j);   // the frame must not hide a mark
+    if (e.layer === 'front') for (const j of [e.i, ...around(e.i, MW)]) if (w.sv.crops[j] && !w.behind.has(j)) bedMarks(g, j);   // the frame must not hide a mark
   }
   function plainCover(g, what, deep, x, y) {   // no WebGL
     g.lineWidth = 3; g.strokeStyle = what === 'vine' ? '#2f8a5c' : 'rgba(90,50,24,0.7)';
@@ -66706,7 +66729,7 @@ const OVERWORLD = (() => {
         g.restore(); g.fillStyle = '#ffd98a'; g.font = '11px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,14,20,0.75)'; g.strokeText(tiles + ' tiles', x, y + 28); g.fillText(tiles + ' tiles', x, y + 28); g.textBaseline = 'alphabetic';
       }
     }
-    const jr = { x: W - 110, y: 12, w: 98, h: 28, id: 'journal' }; ui.rects.push(jr);
+    const jr = { x: W - 110, y: 12, w: 98, h: 28, id: 'journal' }; ui.rects.push({ ...jr, y: 2, h: 44 });   // down to the edge of the minimap
     pill(g, jr.x, jr.y, jr.w, jr.h, '◈ ' + (s.credits | 0) + '  📖', '#ffd24a');
     // inventory strip
     const items = Object.keys(sv.inv).filter(k => (sv.inv[k] | 0) > 0 && GD(k)).map(k => GD(k).em + (sv.inv[k] | 0));
@@ -66734,7 +66757,7 @@ const OVERWORLD = (() => {
     const low = w.dlg || w.interior ? null : tool === 'can' && sv.can <= 2 ? (dry ? '⚠ Can empty: refill at a well' + (w.def.liquid === 'water' ? ' or the water' : '') : '⚠ Can nearly empty: ' + sv.can + ' left') : tool === 'seeds' && !bag ? '⚠ No ' + SEEDS[sp].name.toLowerCase() + ' seeds: the ' + w.byId.guild.name + ' sells them' : null;
     if (low) { g.font = 'bold 13px sans-serif'; const tw = g.measureText(low).width + 24; pill(g, W / 2 - tw / 2, by - 34, tw, 26, low, '#ffb45e'); }
     // hint (the generic one fades out after the first minute on the surface)
-    const how = w.interior ? null : { hoe: 'Tap grass inside a fence to dig · drag from a bed to dig a row', seeds: 'Tap an empty bed, or drag from one to plant a row', can: 'Tap a dry bed, or drag from one to water a row', hand: w.messy ? ruleOf(w).clear : null }[tool];
+    const how = w.vault ? vaultHint() : w.interior ? null : { hoe: 'Tap grass inside a fence to dig · drag from a bed to dig a row', seeds: 'Tap an empty bed, or drag from one to plant a row', can: 'Tap a dry bed, or drag from one to water a row', hand: w.messy ? ruleOf(w).clear : null }[tool];
     const hint = (w.tip && w.tip.text) || w.hint || how; if (!w.dlg && (hint || w.dayT < 60)) { g.fillStyle = 'rgba(240,234,219,' + (hint ? 0.9 : Math.max(0, Math.min(0.85, (60 - w.dayT) / 8))) + ')'; g.font = '12px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,14,20,' + (hint ? 0.6 : 0) + ')'; const line = hint || 'Tap to walk · tap things to use them · drag to steer'; g.strokeText(line, W / 2, H - 10); g.fillText(line, W / 2, H - 10); }
     // morning card
     if (w.card) { const a = Math.min(1, w.card.t * 1.5, (3.2 - w.card.t) * 2); g.globalAlpha = Math.max(0, a); g.font = '13px sans-serif'; const sub = wrapText(g, w.card.sub, W - 32); g.fillStyle = 'rgba(14,18,26,0.55)'; const cy = H * (w.card.at || 0.3); g.fillRect(0, cy, W, 60 + sub.length * 18); g.fillStyle = '#ffd98a'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText(w.card.text, W / 2, cy + 34); g.fillStyle = '#f0eadb'; g.font = '13px sans-serif'; sub.forEach((l, i) => g.fillText(l, W / 2, cy + 58 + i * 18)); g.globalAlpha = 1; }
@@ -66816,8 +66839,8 @@ const OVERWORLD = (() => {
     let y = by + 52;
     if (d.tabs) { const tw = (bw - 32) / d.tabs.length; d.tabs.forEach((q, i) => button(g, { x: x0 + i * tw, y, w: tw - 6, h: 44, id: 'tab', tab: q[0] }, q[1], d.tab === q[0] ? '#ffd98a' : '#9aa7b8')); y += 48; }
     if (d.cap) {
-      put((d.ship ? 'Hold ' : 'Chest ') + d.used + '/' + d.cap, x0, y + 14, '#f0eadb', 'bold 13px sans-serif');
-      const gx = x0 + 84, gw = x1 - gx - 4; g.fillStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.roundRect(gx, y + 4, gw, 12, 6); g.fill();
+      const count = (d.ship ? 'Hold ' : 'Chest ') + d.used + '/' + d.cap; put(count, x0, y + 14, '#f0eadb', 'bold 13px sans-serif');
+      const gx = x0 + Math.max(84, Math.ceil(g.measureText(count).width) + 10), gw = x1 - gx - 4; g.fillStyle = 'rgba(255,255,255,0.14)'; g.beginPath(); g.roundRect(gx, y + 4, gw, 12, 6); g.fill();
       if (d.used) { g.fillStyle = d.used >= d.cap ? '#ff9a3c' : '#ffd24a'; g.beginPath(); g.roundRect(gx, y + 4, Math.max(12, gw * Math.min(1, d.used / d.cap)), 12, 6); g.fill(); }
       y += 28;
     }
@@ -67196,6 +67219,15 @@ const OVERWORLD = (() => {
       let bald = 0; for (const x of [0.03, 0.2, 0.43, 0.6, 0.97]) for (let y = 0.03; y < 1; y += 0.047) { p.x = x * MW * T; p.y = y * MH * T; cam.x = p.x; cam.y = p.y; for (let n = 0; n < 80; n++) tick(0.05, q); if (!covered(frame())) bald++; } ck(!bald, 'there is ground under the notch and the home bar everywhere (' + bald + ' bald views)');
       { const e = w.byId.farmhouse, was = e.pic, seen = {}, spot = g => { const m = g.getTransform(); return [m.a, m.d, m.e, m.f]; }; e.veil = 1; e.pic = { box: { x: -90, y: -170, w: 180, h: 175 }, fh: 2, smoke: [], draw: g => { seen.day = seen.day || spot(g); }, drawGlow: g => { seen.glow = spot(g); } };
         cam.x = e.x; cam.y = e.y; w.sv.time = 23; frame(); ck(seen.glow && seen.day.every((v, i) => near_(v, seen.glow[i])), 'lit windows sit on their house (' + seen.day + ' / ' + seen.glow + ')'); e.pic = was; }
+      // the plot price over what grows there and clear of the minimap; a bed's mark behind the hero; the clue in the vault; the journal's target
+      w.sv.time = 12; w.sv.weather = 'clear'; { const pl = w.plots.find(q => q.kind !== 'homestead'), [x0, y0, x1, y1] = pl.r, z = cam.z, price = () => { const c = frame(), i = c.findIndex(q => q[0] === 'fillText' && /^For sale/.test(q[5])); return [c, i, at(c[i], c[i][6], c[i][7], 0, 0)]; };
+        cam.x = (x0 + x1 + 1) / 2 * T; cam.y = y1 * T; { p.x = cam.x; p.y = cam.y; const [c, i] = price(); ck(i > c.findLastIndex(q => q[0] === 'roundRect' && q[5] === -14), 'the plot price is drawn over what stands on the plot'); }
+        cam.x -= 130 / z; cam.y += 300 / z; { const [, , r] = price(), half = pl.price.toString().length * 3.5 + 45; ck(r[0] / K[0] - 7 + half * z <= MM.x() + 1, 'and beside the minimap (' + Math.round(r[0] / K[0]) + ')'); } }
+      { const i = +Object.keys(w.sv.crops).find(k => ripe(w.sv.crops[k])), order = () => { const c = frame(); return [c.findIndex(q => q[0] === 'arc' && q[7] === 8 && q[5] === (i % MW + 0.5) * T + 15), c.findIndex(q => q[0] === 'roundRect' && q[5] === -14)]; };
+        p.x = (i % MW + 0.5) * T; p.y = (((i / MW) | 0) + 0.8) * T; cam.x = p.x; cam.y = p.y; p.path = null; const [mark, hero] = order(); ck(mark >= 0 && hero > mark, 'a bed\'s mark is behind the hero (' + mark + ', ' + hero + ')'); }
+      frame(); { const j = ui.rects.find(r => r.id === 'journal'); ck(j.h >= 44 && j.y >= 0 && j.y + j.h <= MM.y, 'a full touch target for the journal, off the minimap'); }
+      { w.dlg = null; openChest(w, q); w.dlg.used = w.dlg.cap = 120; const c = frame(), t = c.find(r => r[0] === 'fillText' && r[5] === 'Chest 120/120'), bar = c.find((r, i) => i > c.indexOf(t) && r[0] === 'roundRect'); ck(bar[5] >= t[6] + 13 * 7, 'the chest count is clear of its bar'); w.dlg = null; }
+      ck(GOODS.wood.em !== GOODS.plank.em, 'wood and planks look different');
       { const F = full(); ck(F.w === 408 && F.h === 847 && near_(inSight()[1], cam.y - (762 / 2 + 55) / cam.z), 'one full screen for all'); }
       // held sideways, the Guild shows three rows
       Object.assign(CONFIG, { W: 773, H: 390 }); for (const tab of ['sell', 'buy']) { w.sv.inv = { wood: 3, stone: 3, ore: 3, crystal: 3, berry: 3 }; openShop(w, q, tab); ui = { rects: [{ x: 700, y: 60, w: 60, h: 60, id: 'mmap' }, { x: 12, y: 320, w: 60, h: 44, id: 'tool' }] }; drawDialog(recorder([...K]), q); ck(ui.list.h >= 3 * ROW && ui.panel.y >= 42 && ui.panel.y + ui.panel.h <= 390, tab + ': three rows with the phone held sideways (' + ui.list.h + ')'); ck(!ui.rects.some(r => r.id === 'mmap' || r.id === 'tool'), 'nothing under the list takes its taps'); } w.dlg = null; ui = null;
@@ -67643,9 +67675,9 @@ const OVERWORLD = (() => {
             seal.pic = { left: 1, fw: 3, fh: 1, top: 152, smoke: [] }; use(); const t0 = sv.time; run(2); ck(w.scene && !w.dlg && sv.flags.vault_open === 1 && sv.time === t0, wk + ': the door opens in a scene'); press(200, 300, s7); ck(!w.scene && w.fadeDir > 0 && !w.dlg, wk + ': a tap skips it, and in he goes');
             w.fade = w.fadeDir = 0; w.afterFade = null; use(); ck(!w.scene && w.fadeDir > 0, wk + ': it stays open'); const outer = w; run(3, () => w !== outer && !w.fadeDir); const v = w.vault, p = w.player; ck(!!v && p.y > v.y, wk + ': the way in leads to the vault');
             const tapRing = () => orderAction(w, s7, actionFor(w, s7, v.x, v.y - 40)), stuck = () => vaultHit(w, p.x, p.y);
-            v.turn = Math.PI; tapRing(); run(3); ck(!w.dlg && !atPlinth(w, p.x, p.y) && !hasRing(wk, s7), wk + ': the stones bar the way while the gap is elsewhere');
+            ck(/gap/.test(vaultHint()), wk + ': a clue at the ring'); v.turn = Math.PI; tapRing(); run(3); ck(!w.dlg && !atPlinth(w, p.x, p.y) && !hasRing(wk, s7), wk + ': the stones bar the way while the gap is elsewhere');
             p.x = v.x; p.y = v.y + 78; v.turn = 0.3; { const a0 = Math.atan2(p.x - v.x, p.y - v.y); run(6); ck(Math.atan2(p.x - v.x, (p.y - v.y) / SY) > a0 + 0.8 && !stuck(), wk + ': stones that meet the hero carry him along, and he is not caught in them'); }
-            p.x = v.x; p.y = v.y + 140; v.turn = -0.25; tapRing(); run(4, () => w.dlg); ck(w.dlg && w.dlg.ring === wk && w.dlg.choices[0][0] === 'Take it' && atPlinth(w, p.x, p.y), wk + ': through the gap to the relic');
+            p.x = v.x; p.y = v.y + 140; v.turn = -0.25; tapRing(); run(4, () => w.dlg); ck(w.dlg && w.dlg.ring === wk && w.dlg.choices[0][0] === 'Take it' && atPlinth(w, p.x, p.y), wk + ': through the gap to the relic'); ck(!vaultHint(), wk + ': no clue once inside');
             const b4 = JSON.stringify(sv.inv); w.dlg.choices[0][1](); w.dlg = null; ck(sv.flags['relic_ring_' + wk] === 1 && hasRing(wk, s7) && ringsFound(s7) === 1 && JSON.stringify(sv.inv) === b4 && sv.flags['x_' + wk + '_cave2_2'] === 1, wk + ': whoever emptied the old cave keeps the loot and still earns the ring');
             openRing(w, s7); ck(w.dlg.choices[0][0] === 'Close', wk + ': once'); w.dlg = null; v.turn = 0; p.x = v.x; p.y = v.y + 30; orderAction(w, s7, actionFor(w, s7, w.byId.exit.x, w.byId.exit.y - 10)); run(8, () => w === outer); ck(w === outer && MW === PLANS[wk].size[0], wk + ': and out again'); }
           // the rings' powers hold on this world whichever world they came from
