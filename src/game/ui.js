@@ -104,7 +104,7 @@ Object.assign(GAME, {
     // REVA wing survey (special_scout): flee/ambush completes on berth — must
     // run here because update() returns before updateQuests while docked.
     if (this.checkTutorSpecialDock) this.checkTutorSpecialDock();
-    this._openTab("loadout");
+    if (!STATION_ROOM.enter(s)) this._openTab("loadout");
     AUDIO.play("dock");
   },
   // Docking at a player-owned outpost: same DOM overlay flow as a station, but
@@ -149,7 +149,7 @@ Object.assign(GAME, {
       return;
     }
     this._closeAllOverlays();
-    s.docked = false; s.dockKind = "station"; s.outpostDockId = null;
+    s.docked = false; s.dockKind = "station"; s.outpostDockId = null; STATION_ROOM.leave();
     // Sync EVERY dock panel, not just loadout: draw() stops walking the dock
     // syncs once undocked (battle perf change), so a panel left .show here —
     // exiting from STORE / FLEET / any non-loadout tab — stayed fullscreen
@@ -2603,6 +2603,7 @@ Object.assign(GAME, {
       else if (r.action === "jump" && r.result && r.result.ok) this._afterWarp();
       return true;
     }
+    if (STATION_ROOM.here(s)) return STATION_ROOM.tap(x, y, s);
     // store + warp dock tabs are DOM panels now — canvas click is a no-op
     if (s.docked && (s.dockTab === "store" || s.dockTab === "warp")) return true;
     return false;
