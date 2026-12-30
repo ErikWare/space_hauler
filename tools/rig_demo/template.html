@@ -21,7 +21,9 @@
   .zoom button { min-height: 38px; padding: 0 13px; border-radius: 9px; }
   .on { background: var(--amber); color: var(--ink); font-weight: 650; }
   .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 10px calc(env(safe-area-inset-bottom) + 10px); background: linear-gradient(transparent, rgba(16, 20, 28, .55) 30%); display: grid; gap: 8px; justify-items: center; pointer-events: none; }
-  .who, .clips { pointer-events: auto; max-width: 100%; }
+  .who, .clips, .worlds { pointer-events: auto; max-width: 100%; }
+  .worlds { display: flex; background: var(--panel); border-radius: 12px; padding: 3px; }
+  .worlds button { min-height: 34px; padding: 0 11px; border-radius: 9px; }
   .who { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; background: var(--panel); border-radius: 16px; padding: 6px; }
   .who::-webkit-scrollbar { display: none; }
   .who button { flex: 0 0 auto; width: 58px; border-radius: 12px; padding: 0 0 4px; font-size: 11px; line-height: 1.15; }
@@ -30,14 +32,14 @@
   .clips button { min-height: 42px; border-radius: 11px; background: var(--panel); }
   .clips button.on { background: var(--amber); }
   @media (min-width: 900px) { .clips { grid-template-columns: repeat(10, 1fr); width: 820px; } }
-  @media (max-height: 520px) { .clips { grid-template-columns: repeat(10, 1fr); width: min(100%, 720px); } .who canvas { height: 38px; } .clips button { min-height: 36px; } }
+  @media (max-height: 520px) { .clips { grid-template-columns: repeat(10, 1fr); width: min(100%, 720px); } .who canvas { height: 38px; } .worlds button { min-height: 28px; } .clips button { min-height: 36px; } }
 </style>
 </head>
 <body>
 <canvas id="view" aria-label="A patch of Mira with rigged characters. Drag to steer."></canvas>
 <div class="top"><div class="tag"><b id="name">Loading</b><span id="stat">Drag to steer, or WASD</span></div>
   <div class="zoom" role="group" aria-label="View size"><button id="zGame" class="on">Game size</button><button id="zClose">Close-up</button></div></div>
-<div class="dock"><div class="who" id="who"></div><div class="clips" id="clips"></div></div>
+<div class="dock"><div class="worlds" id="worlds" role="group" aria-label="World"></div><div class="who" id="who"></div><div class="clips" id="clips"></div></div>
 <script>/*THREE*/</script>
 <script>/*RIG*/</script>
 <script>
@@ -46,7 +48,7 @@ const ART = /*ART*/{};
   'use strict';
   const $ = id => document.getElementById(id), cv = $('view'), g = cv.getContext('2d'), img = {};
   for (const k in ART) { img[k] = new Image(); img[k].src = ART[k]; }
-  const L = CharRig.LOOKS, ids = Object.keys(L), T = 48, W = 22 * T, H = 20 * T, WALK = 62, RUN = 150;
+  const T = 48, W = 22 * T, H = 20 * T, WALK = 62, RUN = 150;
   const q = new URLSearchParams(location.search);
 
   // ── the patch of ground ──
@@ -71,8 +73,8 @@ const ART = /*ART*/{};
 
   // ── everyone ──
   const start = [[560, 600], [330, 540], [600, 420], [640, 470], [720, 500], [790, 590], [440, 700], [690, 640], [460, 440], [590, 720]];
-  const all = ids.map((id, i) => { const c = CharRig.create(L[id], { height: 68, seed: 7 + i * 31 }); return { id, look: L[id], c, x: start[i % 10][0], y: start[i % 10][1], hx: start[i % 10][0], hy: start[i % 10][1], wait: 1 + i * 0.7, to: null, ready: false, sp: L[id].build === 'kid' ? 95 : 34 + (i * 7) % 14 }; });
-  let stick = null, me = all[0], clip = 'idle', auto = 0, zoom = 1, close = q.has('close'), cam = { x: me.x, y: me.y }, bits = [], fps = 60, drawn = 0, spill = 0;
+  const person = (look, i) => { const c = CharRig.create(look, { height: 68, seed: 7 + i * 31 }), [x, y] = start[i]; return { id: look.id, look, c, x, y, hx: x, hy: y, wait: 1 + i * 0.7, to: null, ready: false, sp: look.build === 'kid' ? 95 : 34 + (i * 7) % 14 }; };
+  let all = [person(CharRig.LOOKS.hero, 0)], world = '', stick = null, me = all[0], clip = 'idle', auto = 0, zoom = 1, close = q.has('close'), cam = { x: me.x, y: me.y }, bits = [], fps = 60, drawn = 0, spill = 0;
   const free = (e, x, y) => { x = Math.max(30, Math.min(W - 30, x)); y = Math.max(70, Math.min(H - 20, y)); for (const p of props) if (p.r) { const ry = p.ry || p.r * 0.6, cy = p.y - ry * 0.6, dx = (x - p.x) / (p.r + 12), dy = (y - cy) / (ry + 8), d = Math.hypot(dx, dy); if (d < 1 && d > 0) { x = p.x + dx / d * (p.r + 12); y = cy + dy / d * (ry + 8); } } return [x, y]; };
   function move(e, a, v, dt) { const [x, y] = free(e, e.x + Math.cos(a) * v * dt, e.y + Math.sin(a) * v * dt), dx = x - e.x, dy = y - e.y; e.x = x; e.y = y; e.c.advance(dt, dx, dy); }
 
@@ -81,7 +83,13 @@ const ART = /*ART*/{};
   for (const n of CL) { const b = btn[n] = document.createElement('button'); b.textContent = n[0].toUpperCase() + n.slice(1); b.onclick = () => play(n); $('clips').append(b); }
   function play(n) { clip = n; if (!stick && me.c.v < 0.1 && Math.sin(me.c.heading) < 0.3) me.c.setHeading(Math.cos(me.c.heading) < 0 ? 2.2 : 0.95);   // turn to the viewer
     auto = n === 'walk' ? WALK : n === 'run' ? RUN : 0; me.c.setAction(n); for (const k of CL) btn[k].classList.toggle('on', k === n); }
-  const pick = {}; for (const e of all) { const b = pick[e.id] = document.createElement('button'), c = document.createElement('canvas'); c.width = 174; c.height = 150; b.append(c, e.look.name); b.setAttribute('aria-label', e.look.name + (e.look.world ? ', ' + e.look.world : '')); b.onclick = () => take(e); $('who').append(b); e.face = c; }
+  let pick = {}; const chip = e => { const b = pick[e.id] = document.createElement('button'), c = document.createElement('canvas'); c.width = 174; c.height = 150; b.append(c, e.look.name); b.setAttribute('aria-label', e.look.name + (e.look.world ? ', ' + e.look.world : '')); b.onclick = () => take(e); $('who').append(b); e.face = c; };
+  // one world's nine people plus the hero, as in the game
+  function go(set) {
+    world = set; for (const e of all.slice(1)) e.c.dispose(); all = [all[0], ...[...'abcdefghi'].map((s, i) => person(CharRig.look(set, s), i + 1))]; CharRig.keep(all.map(e => e.look)); for (const e of all) hits(e);
+    $('who').textContent = ''; pick = {}; for (const e of all) { chip(e); if (e.ready) portrait(e); } for (const b of $('worlds').children) b.classList.toggle('on', b.dataset.set === set); if (!all.includes(me)) me = all[0]; take(me);
+  }
+  for (const set of CharRig.SETS) { const b = document.createElement('button'); b.textContent = set[0].toUpperCase() + set.slice(1); b.dataset.set = set; b.onclick = () => go(set); $('worlds').append(b); }
   function take(e) { if (me !== e) { me.c.setAction(null); me.hx = me.x; me.hy = me.y; me.to = null; me.wait = 1; me.c.detail = 0.7; } me = e; $('name').textContent = e.look.name + (e.look.world ? ', ' + e.look.world : ''); for (const k in pick) pick[k].classList.toggle('on', k === e.id); play(clip); }
   function view(on) { close = on; $('zClose').classList.toggle('on', on); $('zGame').classList.toggle('on', !on); }
   $('zGame').onclick = () => view(false); $('zClose').onclick = () => view(true);
@@ -97,7 +105,7 @@ const ART = /*ART*/{};
 
   // ── chips, soil and water ──
   const FX = { hoe: ['#6d4530', '#8a5a3c', '#57341f'], chop: ['#d9a866', '#b9834a', '#8a5a30'], mine: ['#c9c6bf', '#8f8d88', '#ffe6a0'] };
-  for (const e of all) e.c.onHit = n => { const t = e.c.toolTip(); if (!t || !FX[n]) return; for (let i = 0; i < 9; i++) { const a = -Math.PI * Math.random(), v = 25 + Math.random() * 55; bits.push({ x: e.x + t.x, y: e.y + 1, z: -t.y, vx: Math.cos(a) * v, vz: 30 + Math.random() * 70, c: FX[n][i % 3], r: 1 + Math.random() * 1.5, t: 0.7 }); } };
+  function hits(e) { e.c.onHit = n => { const t = e.c.toolTip(); if (!t || !FX[n]) return; for (let i = 0; i < 9; i++) { const a = -Math.PI * Math.random(), v = 25 + Math.random() * 55; bits.push({ x: e.x + t.x, y: e.y + 1, z: -t.y, vx: Math.cos(a) * v, vz: 30 + Math.random() * 70, c: FX[n][i % 3], r: 1 + Math.random() * 1.5, t: 0.7 }); } }; }
 
   function step(dt) {
     const s = steer(); let a = null, v = 0;
@@ -135,16 +143,16 @@ const ART = /*ART*/{};
   }
   function portrait(e) { const c = CharRig.create(e.look, { height: 68 }); c.setHeading(1.2, true); if (!CharRig.render([c], 4.1)) return; const x = e.face.getContext('2d'); x.setTransform(4.1, 0, 0, 4.1, 87, 262 * (e.look.h || 1) + (e.look.build === 'slim' ? 22 : 14)); c.draw(x, 0, 0); c.dispose(); }
 
-  // ── run: sculpt one look per frame so the page is never blocked for long ──
+  // ── run: sculpt a few ms per frame so the page never stalls ──
   let last = 0, still = false, n = 0;
   function frame(t) {
     const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t; fps += (1 / Math.max(dt, 0.004) - fps) * 0.05;
-    const e = all.find(e => !e.ready); if (e && CharRig.available()) { CharRig.prepare(e.look); e.ready = true; portrait(e); last = performance.now(); }
+    const e = all.find(e => !e.ready); if (e && CharRig.available() && !CharRig.prepareStep([e.look], 7)) { e.ready = true; portrait(e); } else if (!e) CharRig.prepareStep(['hoe', 'water', 'chop', 'mine', 'pick', 'carry'], 4);
     if (!still) { step(dt); draw(); if (++n % 20 === 0) $('stat').textContent = CharRig.available() ? Math.round(fps) + ' fps, ' + drawn + ' in view' : 'WebGL is off: old sprites'; }
     requestAnimationFrame(frame);
   }
-  window.DEMO = { all, get me() { return me; }, play, take: id => take(all.find(e => e.id === id)), view, step, draw, freeze(v) { still = v; }, move, props };
-  Promise.all(Object.values(img).map(i => i.decode().catch(() => 0))).then(() => { paintGround(); take(all[0]); view(close); requestAnimationFrame(frame); });
+  window.DEMO = { get all() { return all; }, get world() { return world; }, go, get me() { return me; }, play, take: id => take(all.find(e => e.id === id)), view, step, draw, freeze(v) { still = v; }, move, props };
+  Promise.all(Object.values(img).map(i => i.decode().catch(() => 0))).then(() => { paintGround(); go(CharRig.SETS.includes(q.get('world')) ? q.get('world') : 'mira'); view(close); requestAnimationFrame(frame); });
 })();
 </script>
 </body>
