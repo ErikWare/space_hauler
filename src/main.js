@@ -350,9 +350,9 @@ Object.assign(GAME, {
     // return early.  Space systems (drones, traders, politics) already ticked above
     // at full speed — the "time dilation" effect is that the rest of the space game
     // (flight, aliens, enemy bases, rocks) is frozen while the player is on-surface.
-    if (s.onPlanet) { PLANET.tick(dt, s); stepToasts(dt); return; }
+    if (s.onPlanet) { OVERWORLD.tick(dt, s); stepToasts(dt); return; }
     // ── planet / moon proximity detection (space side) ─────────────────────────
-    // Landable bodies: full planets with PLANET_DEFS, OR named moons with landKey
+    // Landable bodies: the worlds OVERWORLD has a map for, OR named moons with landKey
     // (e.g. Mira's moon "Selene" → moon base surface).
     // Proximity is announced on the radio (not a bottom HUD bar) so it never
     // covers the quest tracker.
@@ -363,11 +363,9 @@ Object.assign(GAME, {
     s._nearLandDist = 1e9;
     // Closest landable wins — Mira's r*2.5 bubble used to swallow Selene so
     // flying the moon still offered LAND MIRA. Moons are tiny; pick by range.
-    const canLand = (key) => typeof PLANET !== "undefined" && PLANET.getRecipe
-      && PLANET.getRecipe(String(key || "").toLowerCase().replace(/\s+/g, "_"));
     let bestD = 1e9;
     for (const p of s.planets) {
-      if (canLand(p.name)) {
+      if (OVERWORLD.handles(p.name)) {
         const d = Math.hypot(s.x - p.x, s.y - p.y);
         if (d < p.r * 2.5 && d < bestD) {
           bestD = d;
@@ -395,11 +393,11 @@ Object.assign(GAME, {
         "#57d1c9", 12);
     }
     // Landing while BERTHED is forbidden: it left s.docked true on the surface,
-    // where PLANET.tick swallows every menu input — the dock overlay stayed up
+    // where OVERWORLD.tick swallows every menu input — the dock overlay stayed up
     // over the planet and Launch/Escape were dead (hard player lockout).
     if (s.nearLandKey && input.landEdge && !s.docked) {
       input.landEdge = false;
-      PLANET.land(s, s.nearLandKey);
+      OVERWORLD.land(s, s.nearLandKey);
       return;
     }
     input.landEdge = false;
@@ -720,7 +718,7 @@ Object.assign(GAME, {
       this.syncTutorialDOM();
     }
     if (s.warpOverlay) { ForgeWorld.drawWarpUI(this._ctx, { width: CONFIG.W, height: CONFIG.H }); return; }
-    if (s.onPlanet) { FLIGHT.rest(); PLANET.draw(g, s); return; }
+    if (s.onPlanet) { FLIGHT.rest(); OVERWORLD.draw(g, s); return; }
     if (STATION_ROOM.here(s)) { FLIGHT.rest(); STATION_ROOM.draw(g, s); return; }
     if (s.docked) {
       g.fillStyle = "#070a12"; g.fillRect(0, 0, CONFIG.W, CONFIG.H);
@@ -3242,7 +3240,7 @@ if (HEADLESS) {
     // logical draw rect shrinks to the safe box while the backing buffer stays
     // full-bleed, so EVERY canvas-drawn element lands clear of the hardware from
     // this one place — the alternative was offsetting ~20 duplicated top-anchored
-    // y-anchors across hud.js / ui.js / galaxy_map.js / planet_surface.js and
+    // y-anchors across hud.js / ui.js / galaxy_map.js / overworld.js and
     // keeping them in sync forever. Before this, the VN SKIP button sat under the
     // status bar and was literally untappable. Zeros on non-notched devices.
     const ins = safeIns = readSafeInsets();
@@ -3286,7 +3284,7 @@ if (HEADLESS) {
   setTimeout(() => { ART.ready = true; }, 6000);
 
   // Landing UX QA: open game.html?qa_land=mira (or vesper/cinder/dusk/sorn/selene).
-  // Skips title, forces a fresh surface layout, lands, and marks window.__LANDING_QA_READY
+  // Skips title, lands, and marks window.__LANDING_QA_READY
   // once a few frames have painted (for headless screenshot harnesses).
   (function wireLandingQA() {
     try {
@@ -3306,19 +3304,13 @@ if (HEADLESS) {
           if (typeof GAME._hideTitle === "function") GAME._hideTitle();
           const tp = document.getElementById("titlePanel");
           if (tp) { tp.classList.remove("show"); tp.style.display = "none"; }
-          s.planetProgress = s.planetProgress || {};
-          const prog = s.planetProgress[planet] || (s.planetProgress[planet] = {});
-          prog.layoutV = 0;
-          if (typeof PLANET === "undefined" || !PLANET.land) {
-            window.__LANDING_QA_ERROR = "PLANET.land missing"; return;
-          }
-          PLANET.land(s, planet);
+          OVERWORLD.land(s, planet);
           if (!s.ships || !s.ships.length) {
             s.ships = [{ id: 1, hullKey: "vulture", name: "Vulture" }];
             s.activeShipId = 1;
           }
           for (let i = 0; i < 10; i++) {
-            try { PLANET.tick(0.05, s); } catch (e) {}
+            try { OVERWORLD.tick(0.05, s); } catch (e) {}
           }
           let n = 0;
           const wait = () => {
@@ -3430,7 +3422,7 @@ if (HEADLESS) {
     const s = GAME.state;
     if (overlayActive()) {
       // On the planet surface a single-finger tap sets a walk destination; a
-      // second finger is a pinch-zoom, handled by PLANET's own touch listeners, so
+      // second finger is a pinch-zoom, handled by OVERWORLD's own touch listeners, so
       // don't let it register as a tap.
       if (s.onPlanet) { if (e.isPrimary) GAME.overlayClick(p.x, p.y); return; }   // primary finger, not ptrs.size: a lost pointerup must not deaden taps
       // Galaxy map: one finger drags to pan, two pinch to zoom; a clean tap (no

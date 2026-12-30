@@ -61,7 +61,7 @@ Object.assign(GAME, {
   // The nearest world to the home dock that can be landed on (Mira for Krag).
   planetHintText() {
     const s = this.state, home = this.homeStationObj(), far = p => Math.hypot(p.x - home.pos.x, p.y - home.pos.y);
-    const p = s.planets.filter(q => PLANET.getRecipe(q.name.toLowerCase())).sort((a, b) => far(a) - far(b))[0];
+    const p = s.planets.filter(q => OVERWORLD.handles(q.name)).sort((a, b) => far(a) - far(b))[0];
     const dirs = ["right", "down and right", "down", "down and left", "left", "up and left", "up", "up and right"];
     const dir = dirs[(Math.round(Math.atan2(p.y - home.pos.y, p.x - home.pos.x) / (TAU / 8)) + 8) % 8];
     const next = far(p) < p.r * 4;
