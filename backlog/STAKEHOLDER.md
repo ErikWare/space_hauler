@@ -18,3 +18,4 @@
 - **U-17** ANSWERED 2026-12-30: both mockups and their defaults approved; ten unique stations with their own residents, dock foreman one per faction (SH-39 to SH-42).
 - **U-18** ANSWERED 2026-12-30: cast list `backlog/v1.1.0-cast-list.md` approved with all five recommendations (SH-42).
 - **U-19** Faction colours everywhere (SH-50): Vex red, Krag amber, Nox violet; cyan stays the player's own. Default taken 2026-12-30 (user: take the defaults); shown to the user in screenshots before it merges.
+- **U-20** Farms planted in the July version stay in the save, but today's walkable planets never read them, so that player starts with an empty farm. Default: leave it.
