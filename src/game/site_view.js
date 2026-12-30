@@ -133,7 +133,7 @@ const SiteView = (() => {
     plain(g, ship) {
       const { fight, zoom } = this, shape = (x, y, r, n, a, f) => { g.beginPath(); for (let i = 0; i < n; i++) { const q = a + i * TAU / n, k = r * f(i); g.lineTo(x + k * cos(q), y + k * sin(q) * P); } g.closePath(); }; this.threats(g);
       for (const { b } of this.bodies) {
-        const kind = b.model.split('_')[0], x = this.X(b.x), y = this.Y(b.y), r = b.r * 1.15 * zoom, stone = kind === 'rock', bone = !stone && !/_(bow|mid|stern)$/.test(b.model);
+        const { stuff } = SiteRig.MODELS[b.model], x = this.X(b.x), y = this.Y(b.y), r = b.r * 1.15 * zoom, stone = stuff === 'rock', bone = stuff === 'stone';
         for (const [k, dy, col] of [[1, 0.14, stone ? '#4b443c' : bone ? '#2c2a33' : '#3d2a22'], [0.94, -0.06, stone ? '#83796a' : bone ? '#55515e' : '#7a5340']]) {
           if (stone) shape(x, y + dy * r, r * k, 11, b.turn, i => 0.86 + 0.2 * abs(sin(i * 5.3 + b.x))); else if (bone) shape(x, y + dy * r, r * k, 8, PI / 8, () => 1); else shape(x, y + dy * r, r * k * 1.15, 6, b.turn, i => i % 3 ? 0.72 : 1.1);
           g.fillStyle = col; g.fill();

@@ -137,9 +137,10 @@ const SiteFight = (() => {
     let x = (seed ^ 0x5bd1e995) >>> 0; const roll = () => { x = (x + 0x6d2b79f5) >>> 0; let t = Math.imul(x ^ x >>> 15, 1 | x); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; }, pick = a => a[floor(roll() * a.length)];
     const S = SITE_SHIPS.length, ship = (seed >>> 21) % S, call = m => m.replace('wreck_', SITE_SHIPS[ship] + '_').replace('other_', SITE_SHIPS[(ship + 1 + (seed >>> 25) % (S - 1)) % S] + '_');
     if (!most) return quiet(type, danger, roll, pick, call);
-    const row = SITE_ARMS.find(r => min(danger, most) <= r.upTo) || SITE_ARMS[SITE_ARMS.length - 1], arms = pick(row.arms), ground = pick(SITE_GROUNDS[row.ground][type]), side = roll() < 0.5 ? -1 : 1, used = new Set(ground.mounts.filter((m, i) => arms.parts[i]).map(m => m[0]));
-    const bodies = ground.bodies.map(([model, bx, by, turn, size], i) => { const loose = used.has(i) ? 0 : 1; return [call(model), side * bx + loose * (roll() - 0.5) * 20, by + loose * (roll() - 0.5) * 20, side * turn, size]; });
+    const row = SITE_ARMS.find(r => min(danger, most) <= r.upTo) || SITE_ARMS[SITE_ARMS.length - 1], arms = pick(row.arms), ground = pick(SITE_GROUNDS[row.ground][type]), side = roll() < 0.5 ? -1 : 1, up = roll() < 0.5 && !ground.bodies.some(b => (SiteRig.MODELS[b[0]] || {}).stuff === 'stone') ? -1 : 1, used = new Set(ground.mounts.filter((m, i) => arms.parts[i]).map(m => m[0]));
+    const bodies = ground.bodies.map(([model, bx, by, turn, size], i) => { const loose = used.has(i) ? 0 : 1; return [call(model), side * bx + loose * (roll() - 0.5) * 20, up * by + loose * (roll() - 0.5) * 20, side * up * turn, size]; });   // temples stand upright, the rest may lie either way up
     const id = i => arms.parts[i] + i, parts = []; ground.mounts.forEach(([on, dx = 0, dy = 0], i) => { if (arms.parts[i]) parts.push({ id: id(i), kind: arms.parts[i], on, dx: side * dx, dy }); });
+    bodies.forEach(([model, , , , size], i) => { if (!used.has(i) && SiteRig.MODELS[model].holds && radius(model) * size > 75 && roll() < 0.6) { const kind = pick(SITE_QUIET[type].buildings); parts.push({ id: 'ruin' + i, kind, on: i, dx: 0, dy: 4, fallen: true }); } });   // what fell long ago
     return { name: type, type, danger, bodies, parts, links: arms.links.map(([a, b]) => [id(a), id(b)]) };
   }
   // A site without guns: a ground with buildings that are dark or down, small bodies wherever there is room, and one thing to do.
@@ -147,7 +148,7 @@ const SiteFight = (() => {
     const Q = SITE_QUIET[type], ground = pick(Q.grounds), side = roll() < 0.5 ? -1 : 1, many = ([a, b]) => a + floor(roll() * (b - a + 1)), bodies = ground.bodies.map(([model, x, y, turn, size]) => [call(model), side * x + (roll() - 0.5) * 12, y + (roll() - 0.5) * 12, side * turn, size]);
     for (let n = many(Q.loose.n), tries = 0; n > 0 && tries < 60; tries++) {
       const model = pick(Q.loose.models), size = Q.loose.size[0] + roll() * (Q.loose.size[1] - Q.loose.size[0]), r = radius(model) * size, x = (roll() * 2 - 1) * (SITE_SPAN.x - r), y = (roll() * 2 - 1) * (SITE_SPAN.y - r), turn = roll() * TAU;
-      if (bodies.every(b => hypot(b[1] - x, b[2] - y) > radius(b[0]) * b[4] + r + SITE_SPAN.way)) { bodies.push([model, x, y, model === 'pylon' ? 0 : turn, size]); n--; }
+      if (bodies.every(b => hypot(b[1] - x, b[2] - y) > radius(b[0]) * b[4] + r + SITE_SPAN.way)) { bodies.push([model, x, y, SiteRig.MODELS[model].stuff === 'stone' ? 0 : turn, size]); n--; }
     }
     const [on, dx, dy] = ground.thing, parts = ground.stands.filter(s => s[0] !== on || hypot(s[1] - dx, s[2] - dy) > 60).slice(0, many(Q.n)).map(([on, dx = 0, dy = 0], i) => { const kind = pick(Q.buildings); return { id: kind + i, kind, on, dx: side * dx, dy, fallen: roll() < Q.fallen }; });
     return { name: type, type, danger, bodies, parts, links: [], thing: { kind: pick(Q.things), on, dx: side * dx, dy } };

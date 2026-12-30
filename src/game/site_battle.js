@@ -42,11 +42,15 @@ Object.assign(GAME, {
   // ---- which site has guns ----------------------------------------------------
   // What stands at a site. saved: what fight.saved() gave; cleared: it is over.
   _makeFight(t, { saved = null, cleared = false } = {}) {
-    // Most guarded sites are just a garrison fleet: the odds climb with the danger of the wedge. Bits 11-20 of the region hash, so it
-    // is the same in every init (the theme picker owns the low bits).
     const dl = clamp(Math.round(t.dangerLevel || 1), 1, 9), h = this._siteHash(t.regionId);
-    const armed = CONFIG.empThemeWeapon[t.type] && ((h >>> 11) & 1023) / 1023 < CONFIG.empChanceByDanger[dl];
-    return SiteFight.create(SiteFight.plan(t.type, dl, h, armed ? dl : 0), { x: t.x, y: t.y, tough: 1 + (t.clearWave | 0) * SITE_RESPAWN.hpStep, cleared, ...saved });
+    return SiteFight.create(SiteFight.plan(t.type, dl, h, this._siteGuns(t, dl, h)), { x: t.x, y: t.y, tough: 1 + (t.clearWave | 0) * SITE_RESPAWN.hpStep, cleared, ...saved });
+  },
+  // The strongest row of SITE_ARMS a site may take, 0: none. Bits 11-20 of the region hash decide, so it is the same in every init (the
+  // type owns the low bits). The first 50 armed sites keep what they have; the others stop at two turrets, fortresses come with SH-59c.
+  // t.spent: an old save had cleared or looted it before it got guns, so it never gets them.
+  _siteGuns(t, dl, h) {
+    if (t.spent) return 0; const draw = ((h >>> 11) & 1023) / 1023;
+    return CONFIG.empThemeWeapon[t.type] && draw < CONFIG.empChanceByDanger[dl] ? dl : draw < SITE_ARMED[dl] ? Math.min(dl, 6) : 0;
   },
   siteStands(t) { return t.fight.phase !== "cleared"; },
 

@@ -275,6 +275,7 @@ Object.assign(GAME, {
       });
       // The turrets: broken parts and damage by part. Before 1.1 a site had one turret with armor and hull: that site is
       // cleared when the turret was down (0 hull too) or its cache is found, and whole otherwise.
+      if (!rec.emp && t.fight.armed && (t.lootScanned || t.chestClaimed || t.clearWave > 0 || !t.guardRecs.some(r => r.alive))) { t.spent = true; t.fight = this._makeFight(t); }   // it had no guns when it was taken
       if (rec.emp && t.fight.armed) t.fight = this._makeFight(t, { saved: rec.emp, cleared: !!rec.emp.destroyed || t.lootScanned || t.chestClaimed || !rec.emp.broken && !(+rec.emp.hull > 0) });
       if (t.lootScanned && !t.chestClaimed) this._spawnSiteChest(t, rec.chest);   // after the fight: the crate keeps clear of its rocks
     }

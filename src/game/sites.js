@@ -727,10 +727,10 @@ Object.assign(GAME, {
         check(t.fight.bodies.length >= 3, t.id + " has " + t.fight.bodies.length + " bodies");
         check(t.guardRecs.length >= 3 && t.guardRecs.length <= 8, t.id + " has " + t.guardRecs.length + " defenders");
         check(t.fight.armed === !t.fight.thing && t.fight.armed === this.siteStands(t), t.id + " needs guns or a thing to do");
-        if (!t.fight.armed) for (const q of looks.get(look(t)) || []) check(this.dist(t.x, t.y, q.x, q.y) > 20000, t.id + " looks like its neighbour " + q.id);
+        for (const q of looks.get(look(t)) || []) check(this.dist(t.x, t.y, q.x, q.y) > 3 * CONFIG.sectorSize, t.id + " looks like its neighbour " + q.id);
         looks.set(look(t), [...looks.get(look(t)) || [], t]);
       }
-      check(looks.size > 0.9 * s.sites.length, "sites must look different: " + looks.size + " looks for " + s.sites.length);
+      check(looks.size > 0.95 * s.sites.length, "sites must look different: " + looks.size + " looks for " + s.sites.length);
 
       // 5. garrison streaming: approach → real ships in s.aliens; leave → recs
       const t0 = s.sites[0];
@@ -761,14 +761,17 @@ Object.assign(GAME, {
       this._pushOutOfSite(site, foe, foe.r);
       check(this.dist(foe.x, foe.y, pcx, pcy) >= pr + foe.r - 0.5, "enemy must be pushed clear of a site piece");
 
-      // 8. armed sites: RARE, and only on the two guarded themes. Most guarded sites are just a garrison fleet
+      // 8. armed sites: a third of all, of every type, few and weak where a run begins, no fortress but the first ones
       this.init();
-      const se = this.state, eligible = se.sites.filter(t => CONFIG.empThemeWeapon[t.type]), armed = se.sites.filter(t => t.fight.armed);
-      for (const ty of Object.keys(CONFIG.empThemeWeapon)) check(armed.some(t => t.type === ty), "some " + ty + " must be armed");
-      check(armed.length === 50 && armed.every(t => CONFIG.empThemeWeapon[t.type]), "the same 50 sites as ever must be armed, got " + armed.length);
+      const se = this.state, armed = se.sites.filter(t => t.fight.armed);
+      for (const ty of SITE_TYPE_ORDER) check(armed.filter(t => t.type === ty).length > 20, "some " + ty + " must be armed");
+      const first = se.sites.filter(t => CONFIG.empThemeWeapon[t.type] && ((this._siteHash(t.regionId) >>> 11) & 1023) / 1023 < CONFIG.empChanceByDanger[t.dangerLevel]);
+      check(first.length === 50 && first.every(t => t.fight.armed), "the 50 sites that were armed first must be so still, got " + first.length);
+      check(Math.abs(armed.length / se.sites.length - 1 / 3) < 0.04, "a third of the sites must be armed, got " + armed.length);
+      check(armed.every(t => first.includes(t) || t.fight.links.length <= 2 && t.fight.parts.filter(q => q.turret).length <= 2 && !t.fight.parts.some(q => q.kind === "core")), "no new fortress");
+      check(armed.filter(t => t.dangerLevel <= 2).length <= 4 && armed.every(t => t.dangerLevel > 2 || t.fight.parts.filter(q => !q.dead).length === 1), "where a run begins: few, and one turret each");
       const mean = list => list.reduce((a, t) => a + (t.dangerLevel || 1), 0) / Math.max(1, list.length);
-      check(armed.length / eligible.length < 0.45, "armed sites must stay a minority");
-      check(mean(armed) > mean(eligible.filter(t => !t.fight.armed)) + 0.5 && !armed.some(t => (t.dangerLevel || 1) <= 1), "arms must skew to dangerous wedges, danger 1 has none");
+      check(mean(armed) > mean(se.sites.filter(t => !t.fight.armed)) + 0.5 && !armed.some(t => (t.dangerLevel || 1) <= 1), "arms must skew to dangerous wedges, danger 1 has none");
       const plans = () => JSON.stringify(this.state.sites.map(t => [t.id, t.fight.plan]));
       const before = plans(); this.init();
       check(plans() === before, "a site must be the same after every start");
