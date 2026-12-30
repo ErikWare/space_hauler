@@ -300,7 +300,7 @@ const LandRig = (() => {
     const dot = d => [V.right, V.up, V.eye].map(q => d[0] * q[0] + d[1] * q[1] + d[2] * q[2]), KEY = dot(SUN), SKY = dot(norm([0.5, 1, -0.3])), covers = new Set();
     const hides = HallRig.hides, stone = { x: 0, y: 0, w: 104, h: 128 }, veil = soft(stone.w * S, stone.h * S, () => {}), mask = veil.getContext('2d');
     return {
-      plan: P, views: [], things: [], near: null, square, squares, bake,
+      plan: P, views: [], things: [], square, squares, bake,
       get bytes() { let n = 0; for (const c of squares.values()) n += c.cv.width * c.cv.height * 4; for (const p of new Set([...things, ...plants.values()].map(q => q.pic).concat(sails.map(q => q.flat)))) n += p.bytes; return n; },
       // tell(x, y): null for a bed that is not dug, else { wet, crop: its name and how far it is 0..2, or null }
       tend(tell) {
