@@ -2,8 +2,8 @@
 // Headless checks for the rooms: node tools/room_demo/check_rooms.js
 // Tiles (nothing overlaps, everything usable is reachable) and clean meshes in all six worlds.
 const path = require('path'), fs = require('fs'), vm = require('vm'), root = path.join(__dirname, '../..');
-for (const f of ['vendor/three.bundle.js', 'game/char_rig.js', 'game/bldg_rig.js', 'game/room_rig.js']) vm.runInThisContext(fs.readFileSync(path.join(root, 'src', f), 'utf8'));
-const R = vm.runInThisContext('RoomRig'), C = vm.runInThisContext('CharRig');
+for (const f of ['vendor/three.bundle.js', 'game/char_rig.js', 'game/bldg_rig.js', 'game/landmark_rig.js', 'game/room_rig.js']) vm.runInThisContext(fs.readFileSync(path.join(root, 'src', f), 'utf8'));
+const R = vm.runInThisContext('RoomRig');
 let bad = 0; const ck = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) bad++; };
 ck(R.available() === false && R.room('house1', 'mira', 2) === null, 'no DOM: not available, no throw');
 for (const id in R.ROOMS) {
@@ -15,5 +15,5 @@ for (const id in R.ROOMS) {
   ck(!clash && !out && !p.solid(p.start.x, p.start.y) && seen.has(p.door.x + ',' + p.door.y) && !lost.length, id + ': ' + p.w + ' x ' + p.h + ' tiles, no overlap, every free tile and the door reachable'); ck(!far.length && !things.length && p.uses.length > 0, id + ': all ' + p.uses.length + ' use tiles reachable, none missing');
   if (D.things.some(t => t[0] === 'counter')) ck(p.keeper && p.solid(p.keeper.x, p.keeper.y) && p.uses.some(u => u.act === 'talk' && u.x === p.keeper.x && u.y === p.keeper.y + 2), id + ': keeper behind the counter, a tile to talk from in front');
 }
-for (const w of R.WORLDS) { let pieces = 0, verts = 0, wrong = 0; const done = new Set(); for (const id in R.ROOMS) for (const [key, make] of R.jobs(id, w)) { if (done.has(key)) continue; done.add(key); const d = C.clay.sculpt(make().parts, 1); pieces++; verts += d.pos.length / 3; if (!d.idx.length || !d.pos.every(Number.isFinite)) { wrong++; console.log('     ' + key); } } ck(!wrong, w + ': ' + pieces + ' clean meshes, ' + verts + ' points'); }
+for (const w of R.WORLDS) { let pieces = 0, verts = 0, wrong = 0; const done = new Set(); for (const id in R.ROOMS) for (const [key, make] of R.jobs(id, w)) { if (done.has(key)) continue; done.add(key); const d = R.sculpt(make()); pieces++; verts += d.pos.length / 3; if (!d.idx.length || !d.pos.every(Number.isFinite)) { wrong++; console.log('     ' + key); } } ck(!wrong, w + ': ' + pieces + ' clean meshes, ' + verts + ' points'); }
 process.exit(bad ? 1 : 0);
