@@ -3,3 +3,4 @@
 - **U-2** Real-device playthrough. Default: simulator and browser checks only.
 - **U-3** Judge the new buildings against the old in the demo (https://claude.ai/artifact/2cv7n4kibbySSfYYZLMQ3x). Default: the new look goes on the Mira farm (WR-4b); all other towns (WR-8) wait for the answer.
 - **U-4** Grok is signed out on this Mac (seen 2026-12-29). To use it for art again, run `grok login`. Default: art is made from code.
+- **U-5** Tapping to fly straight from Mira to Cinder gets the ship shot down by the Nox garrison (16 of 16 scripted runs); holding thrust gets through (6 of 6). Goods are kept, a fee is paid. Should tap-to-fly be that dangerous on the first trade route? Default: leave the danger as it is; the new card explains it.
