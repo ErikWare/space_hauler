@@ -62522,7 +62522,7 @@ const OVERWORLD = (() => {
       g.save(); g.setLineDash([4, 3]); g.strokeStyle = '#ff8a7a'; g.lineWidth = 1.5; g.stroke(); g.restore(); mapText(g, '?', x, y + 5, '#ffb0a0', 14);
     }
     for (const e of w.E) {
-      if (e.tx == null || isGone(w, e) || !seen(e)) continue;
+      if (e.kind === 'node' || e.kind === 'prop' || e.tx == null || isGone(w, e) || !seen(e)) continue;   // trees, rocks and fences have no mark
       if (e.kind === 'bldg' && turned) { const n = Math.max(3, sc * (e.fw || 2) * 0.7), [x, y] = P(e.tx, e.ty - 0.5); g.beginPath(); for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) g.lineTo(x + a * n, y + b * n); g.closePath(); g.strokeStyle = rim; g.lineWidth = 1.6; g.stroke(); g.fillStyle = e.id === 'farmhouse' ? '#ffd24a' : '#e6d3aa'; g.fill(); }
       else if (e.kind === 'bldg') { const fw = e.fw || 2, fh = e.fh || 2, bx = ox + (e.tx - (e.left != null ? e.left : Math.floor(fw / 2)) - x0) * sc, by = oy + (e.ty - fh + 1 - y0) * sc; g.fillStyle = rim; g.fillRect(bx - 0.8, by - 0.8, fw * sc + 1.6, fh * sc + 1.6); g.fillStyle = e.id === 'farmhouse' ? '#ffd24a' : '#e6d3aa'; g.fillRect(bx, by, fw * sc, fh * sc); }
       else if (e.sealed) { const [x, y] = P(e.tx, e.ty); gapRing(g, x, y, big ? 6 : 5, sealReady(w) ? '#ffd24a' : '#8b93a0'); }
@@ -62588,8 +62588,8 @@ const OVERWORLD = (() => {
   function drawMiniMap(g, s) {
     if (areaOf(w)) {
       const x = MM.x(), y = MM.y, S = MM.s, sc = MM.sc, p = w.player, [ax, ay] = defOf(topOf(w), areaOf(w)).at, u = ax + p.x / T, v = ay + p.y / T; ui.rects.push({ x, y, w: S, h: S, id: 'mmap' }); g.save(); g.fillStyle = 'rgb(' + DARK[0] + ')'; g.beginPath(); g.roundRect(x, y, S, S, 10); g.fill(); g.clip();
-      const at = [(u - v) * S2 * sc, (u + v) * S2 * sc], D = g.getTransform().a, R = MM.pad, side = Math.ceil((S + 2 * R) * D);   // drawn a little larger than it shows, twice a second, and moved along
-      let k = topOf(w).areas.mini; if (!k || k.w !== w || k.cv.width !== side || Math.abs(w.dayT - k.t) > 0.5 || Math.hypot(at[0] - k.at[0], at[1] - k.at[1]) > R - 1) {
+      const at = [(u - v) * S2 * sc, (u + v) * S2 * sc], D = g.getTransform().a, R = MM.pad, side = Math.ceil((S + 2 * R) * D);   // drawn a little larger than it shows, once a second, and moved along
+      let k = topOf(w).areas.mini; if (!k || k.w !== w || k.cv.width !== side || Math.abs(w.dayT - k.t) > 1 || Math.hypot(at[0] - k.at[0], at[1] - k.at[1]) > R - 1) {
         const cv = k ? k.cv : document.createElement('canvas'); if (cv.width !== side) cv.width = cv.height = side; const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, side, side); c.setTransform(D, 0, 0, D, 0, 0); drawLand(c, S / 2 + R - at[0], S / 2 + R - at[1], sc, false); k = topOf(w).areas.mini = { w, cv, at, t: w.dayT };
       }
       g.drawImage(k.cv, x - R + k.at[0] - at[0], y - R + k.at[1] - at[1], side / D, side / D); mapArrow(g, x + S / 2, y + S / 2, p.heading + Math.PI / 4, 8); g.restore(); g.strokeStyle = 'rgba(255,220,150,0.35)'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x, y, S, S, 10); g.stroke(); return;
