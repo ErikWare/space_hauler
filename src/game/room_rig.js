@@ -26,6 +26,8 @@
 // RoomRig.add(id, room) takes a room from another file, in the form of ROOMS below, with style: whose materials it wears
 // and high: its back wall, in units. The wall is open behind its viewports: r.views = [{ x, y, w, h }], px from the
 // floor's top left. Paint there before r.draw().
+//
+// A room with a `map` is a hall: hall_rig.js builds it, through the same calls. Its plan may have no door, and has a zoom.
 const RoomRig = (() => {
   'use strict';
   const { sin, cos, abs, min, max, sqrt, hypot, PI, floor, ceil, round } = Math, TAU = PI * 2;
@@ -240,20 +242,20 @@ const RoomRig = (() => {
     forge: { name: 'Forge', size: [9, 6], door: 4, things: [['coal', 0, 0], ['forge', 1, 0], ['bars', 3, 0], ['barrel', 8, 0], ['counter', 4, 2, { s: 'smith' }], ['anvil', 1, 3], ['quench', 0, 2], ['crates', 7, 4], ['lampstand', 0, 5]], hung: [['tools', 5.4], ['window', 7.3, { drape: 0 }]], rugs: [] },
   };
 
-  const addRoom = (id, room) => { ROOMS[id] = room; }, highOf = id => ROOMS[id].high || HIGH;
+  const addRoom = (id, room) => { ROOMS[id] = room; if (room.map) HallRig.add(id, room); }, highOf = id => ROOMS[id].high || HIGH;
   // The openings in the back wall, in units: x from the middle to the left edge, y up.
   const viewports = id => ROOMS[id].hung.filter(q => q[0] === 'viewport').map(([, x, o]) => ({ x: (x - ROOMS[id].size[0] / 2) * TILE / UNIT - o.w / 2, y: o.y, w: o.w, h: o.h }));
 
   // Tiles of a room: what blocks, what can be used from where. Runs without a DOM.
   const plans = {};
   function plan(id) {
-    if (plans[id]) return plans[id]; const R = ROOMS[id], [w, h] = R.size, grid = new Uint8Array(w * h), uses = []; let keeper = null, stand = null;
+    if (ROOMS[id].map) return HallRig.plan(id); if (plans[id]) return plans[id]; const R = ROOMS[id], [w, h] = R.size, grid = new Uint8Array(w * h), uses = []; let keeper = null, stand = null;
     const each = (t, fn) => { const P = PIECES[t[0]], x0 = floor(t[1]), x1 = ceil(t[1] + P.size[0]); for (let y = t[2]; y < t[2] + P.size[1]; y++) for (let x = x0; x < x1; x++) fn(x, y); };
     R.things.forEach(t => each(t, (x, y) => { grid[x + y * w] = 1; }));
     R.things.forEach(t => { const P = PIECES[t[0]]; if (P.keeper) { keeper = { x: t[1] + P.keeper[0], y: t[2] + P.keeper[1] }; stand = { x: (keeper.x + 0.5) * TILE, y: t[2] * TILE - 1 }; for (let x = t[1]; x < t[1] + P.size[0]; x++) for (let y = keeper.y; y >= (t[3] && t[3].isle ? keeper.y : 0); y--) grid[x + y * w] = 1; } });   // staff only behind the counter
     const solid = (x, y) => x === R.door && y === h ? false : x < 0 || y < 0 || x >= w || y >= h || !!grid[x + y * w];
     R.things.forEach((t, i) => { for (const [dx, dy, act] of PIECES[t[0]].use || []) for (const x of new Set([floor(t[1] + dx), ceil(t[1] + dx)])) if (!solid(x, t[2] + dy) && !uses.some(u => u.x === x && u.y === t[2] + dy && u.thing === i)) uses.push({ x, y: t[2] + dy, act, name: PIECES[t[0]].name, thing: i }); });
-    return plans[id] = { id, name: R.name, level: R.level, w, h, wall: highOf(id) * CP * UNIT, solid, uses, door: { x: R.door, y: h }, start: R.start || { x: R.door, y: h - 1 }, keeper, stand };
+    return plans[id] = { id, name: R.name, level: R.level, w, h, wall: highOf(id) * CP * UNIT, solid, uses, door: { x: R.door, y: h }, start: R.start || { x: R.door, y: h - 1 }, keeper, stand, pieces: PIECES };
   }
 
   // ── the shell: floor and walls ──────────────────────────────────────────
@@ -337,12 +339,13 @@ const RoomRig = (() => {
   const running = {};
   // Sculpt and draw for about ms milliseconds and stop; returns how many steps are still to do.
   function prepareStep(id, world, scale, ms = 6) {
+    if (ROOMS[id].map) return HallRig.prepareStep(id, scale, ms);
     const full = id + '@' + world + '@' + scale; if (cache[full]) return 0; const t0 = performance.now(), jobs = jobsOf(id, world); let left = 1;
     for (const [key, make] of jobs) { if (meshes[key]) continue; left++; while (performance.now() - t0 < ms) { const j = running[key] || (running[key] = sculptJob(make)), r = j.next(); if (r.done) { const { d, k } = r.value; if (key.includes(':floor@')) for (let i = 2; i < d.pos.length; i += 3) d.pos[i] /= SP; meshes[key] = { geo: geometry(d), rect: boundsOf(d.pos), lamps: k.lamps, view: k.view, slots: k.slots, flames: k.flames, verts: d.pos.length / 3 }; delete running[key]; left--; break; } } }
     while (left === 1 && performance.now() - t0 < ms) { const j = running[full] || (running[full] = compose(id, world, scale)), r = j.next(); if (!r.done) continue; delete running[full]; if (!r.value) return 1; cache[full] = r.value; scrap(); return 0; }
     return left;
   }
-  function room(id, world, scale) { if (!available()) return null; const full = id + '@' + world + '@' + scale; if (!cache[full]) prepareStep(id, world, scale, 1e9); return cache[full] || null; }
+  function room(id, world, scale) { if (!available()) return null; if (ROOMS[id].map) return HallRig.room(id, scale); const full = id + '@' + world + '@' + scale; if (!cache[full]) prepareStep(id, world, scale, 1e9); return cache[full] || null; }
 
   function* compose(id, world, scale) {                              // pauses after every picture
     yield;
@@ -384,7 +387,7 @@ const RoomRig = (() => {
   }
   // Meshes are only needed until a room is drawn; its pictures go when you leave.
   function scrap() { for (const k in meshes) { meshes[k].geo.dispose(); delete meshes[k]; } for (const k in running) delete running[k]; if (flat) { flat.dispose(); flat = null; } }
-  function forget() { for (const k in cache) delete cache[k]; scrap(); }
+  function forget() { for (const k in cache) delete cache[k]; scrap(); HallRig.forget(); }
 
   const api = { available, add: addRoom, plan, room, prepareStep, forget, found: [], ROOMS, PIECES, WORLDS, TILE, jobs: jobsOf, sculpt: k => weld(CharRig.clay.sculpt(k.parts, 1), k.shared) };
   return api;
