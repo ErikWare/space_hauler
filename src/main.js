@@ -312,6 +312,7 @@ Object.assign(GAME, {
     const s = this.state;
     if (s.titleOpen) { AUDIO.setBgm(null); return; }     // boot menu up — the sim (and its clocks) wait for NEW GAME / LOAD GAME
     if (s.victoryOpen) { AUDIO.setBgm(null); return; }   // EMPIRE ESTABLISHED — world frozen under the victory overlay
+    if (s.newRun) this.stampNewRun();
     // Menu-exit clicks are TOP priority — consumed before any warp/overlay
     // early-return below can starve them. (Launch ▸ / Escape only set this flag;
     // if an early return fires first the tap silently does nothing and the
@@ -2884,6 +2885,27 @@ Object.assign(GAME, {
     if (!migMeta[1] || migMeta[1].faction !== "nox" || migMeta[1].credits !== 777 || migMeta[1].territoriesHeld !== 0)
       throw new Error("migration must stamp the slot-1 meta card: " + JSON.stringify(migMeta[1]));
     if (this.migrateLegacySave()) throw new Error("migration must be one-shot");
+    // save on hide: goes through saveGame (and its berth rules), but not mid-scene
+    // and not once the run has been given up (title button, cleared slot)
+    {
+      let n = 0; const realSave = this.saveGame; this.saveGame = () => { n++; return true; };
+      this._activeSlot = 1; this.saveOnHide(); this.saveOnHide();
+      if (n !== 2) throw new Error("saveOnHide must save the run");
+      this._vn = {}; this.saveOnHide(); this._vn = null;
+      this.clearSave(); this.saveOnHide(); this._leaving = false;
+      this.saveGame = realSave;
+      if (n !== 2) throw new Error("saveOnHide must not save mid-scene or into a cleared slot");
+    }
+    // a new run's first save: after the opening story, once, at the home berth
+    {
+      const at = [], realSave = this.saveGame, st = this.state; this.saveGame = b => { at.push(b); return true; };
+      st.newRun = true; this._vn = {}; this.stampNewRun(); this._vn = null;
+      if (at.length) throw new Error("a new run must not be saved before the story closes");
+      this.stampNewRun(); this.stampNewRun();
+      this.saveGame = realSave;
+      if (at.length !== 1 || !at[0] || at[0].kind !== "station" || at[0].id !== st.homeStationId)
+        throw new Error("a new run must be saved once, at the home berth: " + JSON.stringify(at));
+    }
     // 3 slots save + load independently, each with its own meta card
     for (let n = 1; n <= SAVE_SLOTS; n++) {
       const d = JSON.parse(JSON.stringify(facSnap));
@@ -3260,7 +3282,9 @@ if (HEADLESS) {
   });
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   addEventListener("keydown", () => AUDIO.unlock());
-  document.addEventListener("visibilitychange", () => { if (document.hidden) AUDIO.stopAll(); });   // RAF pauses hidden — don't leave the hum running
+  // RAF pauses hidden — don't leave the hum running; and save, as iOS may close a hidden app
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { AUDIO.stopAll(); GAME.saveOnHide(); } });
+  addEventListener("pagehide", () => GAME.saveOnHide());
 
   // ---- keyboard ----
   const held = {};

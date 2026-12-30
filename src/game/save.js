@@ -478,9 +478,9 @@ Object.assign(GAME, {
         name: "Outpost " + this.regionLabel(this.regionGet(o.regionId)) };
     }
     const st = ForgeWorld.getStations().find(x => x.id === s.dockStationId);
-    if (!st) return null;
-    return { x: st.pos.x, y: st.pos.y + 40, kind: "station", id: st.id, name: st.name };
+    return st ? this.stationBerth(st) : null;
   },
+  stationBerth(st) { return { x: st.pos.x, y: st.pos.y + 40, kind: "station", id: st.id, name: st.name }; },
   // Put the ship on its last save point. A planet save re-spawns in orbit above
   // the body rather than back on the surface — the surface engine owns its own
   // entry path, and dropping the player straight into it on boot would skip it.
@@ -499,18 +499,36 @@ Object.assign(GAME, {
     this.updateRegions();
     this.tickFields(0);   // stream the fields around the berth immediately
   },
-  saveGame() {
+  // `at`: a save point to use in place of the berth the ship is at (stampNewRun).
+  saveGame(at) {
     if (HEADLESS || this._selfTesting) return false;   // the test harness must never clobber a real save
     if (this.state && this.state.titleOpen) return false;   // no run to save while the title screen is up
     if (this.state && this.state.playMode === "battle") return false;   // battle sessions never write campaign slots
     // Manual save points: banking a run requires a berth. Every ambient
     // autosave in the codebase funnels through here, so this one gate is what
     // makes exploration risky — fly out far and you fly back to bank it.
-    const berth = this.saveBerth();
+    const berth = at || this.saveBerth();
     if (!berth) return false;
     if (!this._saveStore()) { console.warn("save skipped: no localStorage"); return false; }
     this.state.savePoint = berth;
     return this.writeSlot(this._activeSlot || 1, this.serializeGame());
+  },
+  // A new game starts beside the home station, not docked, so no berth rule would
+  // fire before the first dock. Its first save is written here, once, when the
+  // opening story has closed (any earlier and it would lack the first quest),
+  // with the home berth, where the ship is, as its save point.
+  stampNewRun() {
+    if (!this.state.newRun || this._vn) return false;
+    this.state.newRun = false;
+    const home = this.homeStationObj();
+    return !!home && this.saveGame(this.stationBerth(home));
+  },
+  // The app is being hidden or closed, and iOS may not bring it back: bank the
+  // run under saveGame's own rules. Not while a story scene is open (what it
+  // hands out lands only when it closes), and not once the run has been given up.
+  saveOnHide() {
+    if (this._leaving || this._vn) return false;
+    return this.saveGame();
   },
   // The SAVE button action (dock header + planet HUD chip): bank the run at the
   // current berth and tell the player where their respawn now is.
@@ -532,6 +550,7 @@ Object.assign(GAME, {
     return true;
   },
   clearSave() {   // clears the ACTIVE slot only (its meta card too)
+    this._leaving = true;   // the caller reloads: saveOnHide must not write the run back
     return this.clearSaveSlot(this._activeSlot || 1);
   },
   // Wipe a specific save slot + its title meta card. Returns true if something was removed.
@@ -559,6 +578,7 @@ Object.assign(GAME, {
     });
     if (fresh) fresh.addEventListener("click", () => {
       if (!confirm("Return to the title screen? Unsaved progress will be lost.")) return;
+      this._leaving = true;   // the reload hides the page: saveOnHide must not bank what was just given up
       location.reload();   // boot lands on the title — saves stay in their slots
     });
   },

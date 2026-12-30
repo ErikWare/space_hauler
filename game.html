@@ -39804,9 +39804,9 @@ Object.assign(GAME, {
         name: "Outpost " + this.regionLabel(this.regionGet(o.regionId)) };
     }
     const st = ForgeWorld.getStations().find(x => x.id === s.dockStationId);
-    if (!st) return null;
-    return { x: st.pos.x, y: st.pos.y + 40, kind: "station", id: st.id, name: st.name };
+    return st ? this.stationBerth(st) : null;
   },
+  stationBerth(st) { return { x: st.pos.x, y: st.pos.y + 40, kind: "station", id: st.id, name: st.name }; },
   // Put the ship on its last save point. A planet save re-spawns in orbit above
   // the body rather than back on the surface — the surface engine owns its own
   // entry path, and dropping the player straight into it on boot would skip it.
@@ -39825,18 +39825,36 @@ Object.assign(GAME, {
     this.updateRegions();
     this.tickFields(0);   // stream the fields around the berth immediately
   },
-  saveGame() {
+  // `at`: a save point to use in place of the berth the ship is at (stampNewRun).
+  saveGame(at) {
     if (HEADLESS || this._selfTesting) return false;   // the test harness must never clobber a real save
     if (this.state && this.state.titleOpen) return false;   // no run to save while the title screen is up
     if (this.state && this.state.playMode === "battle") return false;   // battle sessions never write campaign slots
     // Manual save points: banking a run requires a berth. Every ambient
     // autosave in the codebase funnels through here, so this one gate is what
     // makes exploration risky — fly out far and you fly back to bank it.
-    const berth = this.saveBerth();
+    const berth = at || this.saveBerth();
     if (!berth) return false;
     if (!this._saveStore()) { console.warn("save skipped: no localStorage"); return false; }
     this.state.savePoint = berth;
     return this.writeSlot(this._activeSlot || 1, this.serializeGame());
+  },
+  // A new game starts beside the home station, not docked, so no berth rule would
+  // fire before the first dock. Its first save is written here, once, when the
+  // opening story has closed (any earlier and it would lack the first quest),
+  // with the home berth, where the ship is, as its save point.
+  stampNewRun() {
+    if (!this.state.newRun || this._vn) return false;
+    this.state.newRun = false;
+    const home = this.homeStationObj();
+    return !!home && this.saveGame(this.stationBerth(home));
+  },
+  // The app is being hidden or closed, and iOS may not bring it back: bank the
+  // run under saveGame's own rules. Not while a story scene is open (what it
+  // hands out lands only when it closes), and not once the run has been given up.
+  saveOnHide() {
+    if (this._leaving || this._vn) return false;
+    return this.saveGame();
   },
   // The SAVE button action (dock header + planet HUD chip): bank the run at the
   // current berth and tell the player where their respawn now is.
@@ -39858,6 +39876,7 @@ Object.assign(GAME, {
     return true;
   },
   clearSave() {   // clears the ACTIVE slot only (its meta card too)
+    this._leaving = true;   // the caller reloads: saveOnHide must not write the run back
     return this.clearSaveSlot(this._activeSlot || 1);
   },
   // Wipe a specific save slot + its title meta card. Returns true if something was removed.
@@ -39885,6 +39904,7 @@ Object.assign(GAME, {
     });
     if (fresh) fresh.addEventListener("click", () => {
       if (!confirm("Return to the title screen? Unsaved progress will be lost.")) return;
+      this._leaving = true;   // the reload hides the page: saveOnHide must not bank what was just given up
       location.reload();   // boot lands on the title — saves stay in their slots
     });
   },
@@ -39977,7 +39997,7 @@ Object.assign(GAME, {
     s.titleOpen = false;
     this._hideTitle();
     this.initTutorial(s);
-    this.saveGame();   // stamp the slot now — its meta card, autosave, and R-restart all key off it
+    s.newRun = true;   // the first update with no story open writes the slot (save.js stampNewRun)
     // Cold-open intro (arrival run) then Q1. Falls through to onboarding if
     // the intro cannot play (headless / missing scenes).
     if (typeof this.startColdOpen === "function" && this.startColdOpen()) return;
@@ -68095,6 +68115,7 @@ Object.assign(GAME, {
     const s = this.state;
     if (s.titleOpen) { AUDIO.setBgm(null); return; }     // boot menu up — the sim (and its clocks) wait for NEW GAME / LOAD GAME
     if (s.victoryOpen) { AUDIO.setBgm(null); return; }   // EMPIRE ESTABLISHED — world frozen under the victory overlay
+    if (s.newRun) this.stampNewRun();
     // Menu-exit clicks are TOP priority — consumed before any warp/overlay
     // early-return below can starve them. (Launch ▸ / Escape only set this flag;
     // if an early return fires first the tap silently does nothing and the
@@ -70667,6 +70688,27 @@ Object.assign(GAME, {
     if (!migMeta[1] || migMeta[1].faction !== "nox" || migMeta[1].credits !== 777 || migMeta[1].territoriesHeld !== 0)
       throw new Error("migration must stamp the slot-1 meta card: " + JSON.stringify(migMeta[1]));
     if (this.migrateLegacySave()) throw new Error("migration must be one-shot");
+    // save on hide: goes through saveGame (and its berth rules), but not mid-scene
+    // and not once the run has been given up (title button, cleared slot)
+    {
+      let n = 0; const realSave = this.saveGame; this.saveGame = () => { n++; return true; };
+      this._activeSlot = 1; this.saveOnHide(); this.saveOnHide();
+      if (n !== 2) throw new Error("saveOnHide must save the run");
+      this._vn = {}; this.saveOnHide(); this._vn = null;
+      this.clearSave(); this.saveOnHide(); this._leaving = false;
+      this.saveGame = realSave;
+      if (n !== 2) throw new Error("saveOnHide must not save mid-scene or into a cleared slot");
+    }
+    // a new run's first save: after the opening story, once, at the home berth
+    {
+      const at = [], realSave = this.saveGame, st = this.state; this.saveGame = b => { at.push(b); return true; };
+      st.newRun = true; this._vn = {}; this.stampNewRun(); this._vn = null;
+      if (at.length) throw new Error("a new run must not be saved before the story closes");
+      this.stampNewRun(); this.stampNewRun();
+      this.saveGame = realSave;
+      if (at.length !== 1 || !at[0] || at[0].kind !== "station" || at[0].id !== st.homeStationId)
+        throw new Error("a new run must be saved once, at the home berth: " + JSON.stringify(at));
+    }
     // 3 slots save + load independently, each with its own meta card
     for (let n = 1; n <= SAVE_SLOTS; n++) {
       const d = JSON.parse(JSON.stringify(facSnap));
@@ -71043,7 +71085,9 @@ if (HEADLESS) {
   });
   document.addEventListener("gesturestart", (e) => e.preventDefault());
   addEventListener("keydown", () => AUDIO.unlock());
-  document.addEventListener("visibilitychange", () => { if (document.hidden) AUDIO.stopAll(); });   // RAF pauses hidden — don't leave the hum running
+  // RAF pauses hidden — don't leave the hum running; and save, as iOS may close a hidden app
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { AUDIO.stopAll(); GAME.saveOnHide(); } });
+  addEventListener("pagehide", () => GAME.saveOnHide());
 
   // ---- keyboard ----
   const held = {};
