@@ -44,7 +44,7 @@ const HallView = (() => {
       see: (x, y) => V.to(x, y, at(x, y)),
       spot(X, Y) {                                                   // the highest floor that is drawn there
         if (off(X, Y, top) > -1e-6) return V.from(X, Y, top); let hi = top;
-        for (let i = N - 1; i > 0; i--) { let lo = top * i / N; if (off(X, Y, lo) < 0) { hi = lo; continue; } for (let j = 0; j < 24; j++) { const m = (lo + hi) / 2; if (off(X, Y, m) < 0) hi = m; else lo = m; } if (Math.abs(off(X, Y, lo)) < 0.01) return V.from(X, Y, lo); hi = top * i / N; }
+        for (let i = N - 1; i >= 0; i--) { let lo = top * i / N; if (off(X, Y, lo) < 0) { hi = lo; continue; } for (let j = 0; j < 24; j++) { const m = (lo + hi) / 2; if (off(X, Y, m) < 0) hi = m; else lo = m; } if (Math.abs(off(X, Y, lo)) < 0.01) return V.from(X, Y, lo); hi = top * i / N; }
         return V.from(X, Y, 0);
       },
     };

@@ -26,7 +26,7 @@ const AnimalRig = (() => {
   const { clamp, lerp, ss, add, sub, mul, dot, len, norm, ortho, qm, qr, qc, qx, qy, qe, basis, smax, ell, tube, ring, uni, cut, slab, gem, at, hex, mix, sculpt, geometry, skinned, mat4, BODY_PITCH, DEPTH, TILT, VIS } = CharRig.clay;
   // LEAN: how much of the ground's tilt the body follows; the legs take up the rest, so the
   // animal is seen a little from above but still in profile.
-  const CT = cos(TILT), ST = sin(TILT), LEAN = 0.6, mirror = v => [-v[0], v[1], v[2]];
+  const LEAN = 0.6, mirror = v => [-v[0], v[1], v[2]];
 
   // ── the shared skeleton ─────────────────────────────────────────────────
   // Legs in order: left front, right front, left hind, right hind. +x is the animal's left, +z its front.
@@ -167,23 +167,24 @@ const AnimalRig = (() => {
 
   // ── motion ──────────────────────────────────────────────────────────────
   const CLIPS = { graze: 4.6, happy: 0.66 };                       // seconds per loop; idle and walk come from speed
-  const gnd = (x, z, h) => [x, h * CT - z * ST, h * ST + z * CT], UP = gnd(0, 0, 1), LT = qx(LEAN * TILT), LU = qr(LT, [0, 1, 0]);
+  // How the ground lies for the camera that looks at it: OWN, tilted as for everyone on the worlds, or flat under a camera at `pitch` (hall_view.js).
+  const seen = (pitch, depth, tilt) => { const ct = cos(tilt), st = sin(tilt), gnd = (x, z, h) => [x, h * ct - z * st, h * st + z * ct], LT = qx(LEAN * tilt); return { pitch, depth, gnd, UP: gnd(0, 0, 1), LT, LU: qr(LT, [0, 1, 0]), lean: LEAN * tilt }; }, OWN = seen(BODY_PITCH, DEPTH, TILT);
   class Animal {
     constructor(look, o = {}) {
-      this.look = look; this.F = frameOf(look); this.detail = o.detail || 0.7; this.height = o.height || 68; this.unit = this.height / VIS;
+      this.look = look; this.view = o.view ? seen(o.view, 1, 0) : OWN; this.F = frameOf(look); this.detail = o.detail || 0.7; this.height = o.height || 68; this.unit = this.height / VIS;
       this.seed = o.seed || 1; this.rnd = () => (this.seed = (this.seed * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 3; i++) this.rnd();
       this.time = this.rnd() * 9; this.speed = this.v = this.p = this.gx = this.gz = this.turn = this.lastPsi = this.drop = this.air = this.go = this.trot = this.blink = this.flick = 0; this.nextBlink = 1 + this.rnd() * 3; this.nextLook = 1 + this.rnd() * 3; this.look2 = [0, 0]; this.lookTo = [0, 0]; this.lag = [0, 0]; this.bob = null; this.vb = 0;
       this.w = { graze: 0, happy: 0 }; this.t = { graze: 0, happy: 0 }; this.action = null; this.moving = false;
       this.feet = this.F.feet.map(f => ({ s: f.s, hop: -1, planted: true, x: 0, z: 0, rx: 0, rz: 0, h: 0, pitch: 0, yaw: 0 }));
       this.m = new Float32Array(BONES.length * 16); this.toolS = 0; this.tool = null; this.frame = -1; this.setHeading(PI / 2, true); this.advance(0);
     }
-    setHeading(a, now) { this.heading = a; this.goal = atan2(cos(a), sin(a) / DEPTH); if (now) { this.psi = this.lastPsi = this.goal; this.feet.forEach((f, i) => { this.home(f, i); f.x = this.gx + f.nx; f.z = this.gz + f.nz; f.yaw = this.psi; f.hop = -1; f.planted = true; }); } }
+    setHeading(a, now) { this.heading = a; this.goal = atan2(cos(a), sin(a) / this.view.depth); if (now) { this.psi = this.lastPsi = this.goal; this.feet.forEach((f, i) => { this.home(f, i); f.x = this.gx + f.nx; f.z = this.gz + f.nz; f.yaw = this.psi; f.hop = -1; f.planted = true; }); } }
     setSpeed(v) { this.speed = v; }
     setAction(n) { n = CLIPS[n] ? n : null; if (n && n !== this.action && this.w[n] < 0.05) this.t[n] = 0; this.action = n; }
     home(f, i) { const r = this.F.feet[i], a = this.psi; f.nx = r.x * cos(a) + r.z * sin(a); f.nz = -r.x * sin(a) + r.z * cos(a); }   // where a foot rests under the body
     advance(dt, dx, dy) {
       dt = min(dt, 0.1); this.time += dt; if (dx === undefined) { dx = cos(this.heading) * this.speed * dt; dy = sin(this.heading) * this.speed * dt; }
-      const mx = dx / this.unit, mz = dy / this.unit / DEPTH, dist = hypot(mx, mz); this.gx += mx; this.gz += mz; if (dt > 0) this.v += (dist / dt - this.v) * (1 - exp(-dt * 14));
+      const mx = dx / this.unit, mz = dy / this.unit / this.view.depth, dist = hypot(mx, mz); this.gx += mx; this.gz += mz; if (dt > 0) this.v += (dist / dt - this.v) * (1 - exp(-dt * 14));
       this.psi = wrap(this.psi + clamp(wrap(this.goal - this.psi) * (1 - exp(-dt * 9)), -6 * dt, 6 * dt)); const turn = dt > 0 ? wrap(this.psi - this.lastPsi) / dt : 0; this.lastPsi = this.psi; this.turn = lerp(this.turn, turn, 1 - exp(-dt * 10));
       for (const n in CLIPS) { this.w[n] = clamp(this.w[n] + (n === this.action ? dt : -dt) / 0.4, 0, 1); if (this.w[n] > 0) this.t[n] = (this.t[n] + dt / CLIPS[n]) % 1; }
       this.step(dt, dist); this.solve(dt);
@@ -209,7 +210,7 @@ const AnimalRig = (() => {
       });
     }
     solve(dt) {
-      const k = this.look, F = this.F, J = F.J, l = F.ll, G = {}, R = {}, t = this.time, m = this.go = clamp(this.go + clamp(ss(0.05, 0.35, this.v) - this.go, -dt / 0.3, dt / 0.3), 0, 1), trot = this.trot, wg = ss(0, 1, this.w.graze) * (1 - m), wh = ss(0, 1, this.w.happy) * (1 - m), hd = qy(this.psi);
+      const { gnd, UP, LT, LU, lean } = this.view, k = this.look, F = this.F, J = F.J, l = F.ll, G = {}, R = {}, t = this.time, m = this.go = clamp(this.go + clamp(ss(0.05, 0.35, this.v) - this.go, -dt / 0.3, dt / 0.3), 0, 1), trot = this.trot, wg = ss(0, 1, this.w.graze) * (1 - m), wh = ss(0, 1, this.w.happy) * (1 - m), hd = qy(this.psi);
       this.nextBlink -= dt; if (this.nextBlink < 0) { this.blink = 0.15; this.nextBlink = 1.5 + this.rnd() * 3.5; } this.blink = max(0, this.blink - dt);
       this.nextLook -= dt; if (this.nextLook < 0) { this.lookTo = this.rnd() < 0.4 ? [0, 0] : [this.rnd() * 0.2 - 0.08, this.rnd() * 1.2 - 0.6]; this.nextLook = 1.2 + this.rnd() * 3; this.flick = this.rnd() < 0.6 ? 0.36 : 0; this.fs = this.rnd() < 0.5 ? 1 : -1; } this.flick = max(0, this.flick - dt);
       for (let i = 0; i < 2; i++) this.look2[i] += (this.lookTo[i] - this.look2[i]) * (1 - exp(-dt * 5));
@@ -225,7 +226,7 @@ const AnimalRig = (() => {
       F.feet.forEach((f, i) => { const par = i < 2 ? 'chest' : 'hip', h = add(G[par], qr(R[par], sub(J['up' + f.n], J[par]))); limb(f, h, want[i].a, qr(R0, f.pole), G, R); R['ft' + f.n] = want[i].q; });
       // neck and head; when grazing the neck angle that puts the muzzle on the ground is solved exactly
       const gl = (1 - wg) * (1 - m), look = this.look2, hy = look[1] * gl + clamp(wrap(this.goal - this.psi) * 0.4, -0.5, 0.5); joint('neck', 'chest', R.chest);
-      const pitch = lerp(look[0] * gl + 0.05 * cos(2 * ph) * m - 0.02 - 0.22 * wh, k.dip + 0.05 * chew, g), headR = qm(qx(LEAN * TILT * g), qm(hd, qe(pitch, hy + 0.12 * wh * sin(t * 6), 0.14 * wh * sin(t * 9) + 0.05 * sin(ph) * m)));
+      const pitch = lerp(look[0] * gl + 0.05 * cos(2 * ph) * m - 0.02 - 0.22 * wh, k.dip + 0.05 * chew, g), headR = qm(qx(lean * g), qm(hd, qe(pitch, hy + 0.12 * wh * sin(t * 6), 0.14 * wh * sin(t * 9) + 0.05 * sin(ph) * m)));
       const a = sub(J.head, J.neck), n = qr(qc(R.chest), UP), cc = n[1] * a[1] + n[2] * a[2], cs = n[2] * a[1] - n[1] * a[2], hh = hypot(cc, cs), tgt = 0.012 - dot(UP, G.neck) - dot(UP, qr(headR, F.mz)), solved = atan2(cs, cc) + acos(clamp(tgt / hh, -1, 1));
       const np = lerp(0.035 * br * (1 - m) - 0.06 * cos(2 * ph - 0.6) * m - 0.08 * wh + look[0] * 0.3 * gl, wrap(solved), g); joint('neck', 'chest', qm(R.chest, qe(np, hy * 0.35, 0))); joint('head', 'neck', headR); for (const b of ['eyes', 'glad', 'smile', 'mouth']) joint(b, 'head', headR);
       // ears and tail follow late
@@ -236,7 +237,7 @@ const AnimalRig = (() => {
       const glad = wh > 0.5, open = max(wg * (0.35 + 0.35 * chew), wh * 0.9); for (let i = 0; i < BONES.length; i++) { const b = BONES[i]; let s = 1, sy = 1; if (b === 'eyes') { sy = this.blink > 0 ? 0.14 : 1; if (glad) s = sy = 0.001; } else if (b === 'glad') s = sy = glad ? 1 : 0.001; else if (b === 'smile') s = sy = open > 0.25 ? 0.001 : 1; else if (b === 'mouth') { s = open > 0.25 ? 1 : 0.001; sy = open > 0.25 ? open : 0.001; } mat4(this.m, i * 16, G[b], R[b], s, sy); }
       this.muzzle = dot(UP, add(G.head, qr(headR, F.mz)));        // height of the mouth above the ground
     }
-    screen(v) { return { x: v[0] * this.unit, y: -(v[1] * cos(BODY_PITCH) - v[2] * sin(BODY_PITCH)) * this.unit }; }
+    screen(v) { return { x: v[0] * this.unit, y: -(v[1] * cos(this.view.pitch) - v[2] * sin(this.view.pitch)) * this.unit }; }
     // Screen offset of the middle of a sole from the foot point, for drift checks.
     footPoint(i) { const m = this.m, o = B['ft' + LEGS[i]] * 16, a = -this.F.an; return this.screen([m[o + 4] * a + m[o + 12], m[o + 5] * a + m[o + 13], m[o + 6] * a + m[o + 14]]); }
     // What CharRig.render reads: a scene with one skinned mesh. Built on first use.
