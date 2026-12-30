@@ -1142,7 +1142,8 @@ function flyDrone(G, see, d, side) {
   q.friend = m ? m.to : null; q.mends = !!(m && m.hull); q.charges = !!(m && m.shield);
   if (q.x > -80 && q.y > -80 && q.x < CONFIG.W + 80 && q.y < CONFIG.H + 80) FLYING.push(q);
 }
-FLIGHT.from((G, see) => {
+FLIGHT.from(flyDrones);
+function flyDrones(G, see) {
   const s = G.state, mine = "friend", foe = "foe"; FLYING.length = 0;
   for (const d of s.playerFleet) if (d.role !== "hangar") flyDrone(G, see, d, mine);   // the bay has no place in the world
   for (const o of s.outposts) {
@@ -1155,4 +1156,4 @@ FLIGHT.from((G, see) => {
   const rf = b.reinforce, p2 = b.p2;
   if (rf) { for (const d of rf.snD) flyDrone(G, see, d, mine); for (const d of rf.rival.snD) flyDrone(G, see, d, foe); }
   if (p2 && !p2.dead && p2.fleet) for (const d of p2.fleet) if (d.hp > 0) flyDrone(G, see, d, foe);
-});
+}

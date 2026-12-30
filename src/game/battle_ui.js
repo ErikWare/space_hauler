@@ -19,9 +19,16 @@ Object.assign(GAME, {
     return this._bt;
   },
 
+  // A match begins beside its ships and outposts, with no flight to build their models in: the hub does it, a few ms a frame.
+  _buildBattleModels() {
+    if (!ShipRig.available()) return;
+    const own = this.hullKeyNow(), ids = Object.values(ShipRig.SHIPS).filter(m => m.id === own || m.family === "drone").map(m => m.id).concat(Object.keys(ShipRig.FITTINGS));
+    if (!ShipRig.prepareStep(ids, 8)) StationRig.prepareStep(OUTPOST_CIV_PADS, 8);
+  },
   syncBattleDOM() {
     const dm = this._battleDOM(); if (!dm) return;
     const s = this.state;
+    if (this.isBattleHub()) this._buildBattleModels();
     const show = !!(this.isBattle() && s.docked && s.dockTab === "battle");
     dm.panel.classList.toggle("show", show);
     if (!show) { dm._shown = false; return; }
