@@ -512,6 +512,13 @@ Object.assign(GAME, {
     this.state.savePoint = berth;
     return this.writeSlot(this._activeSlot || 1, this.serializeGame());
   },
+  // The app is being hidden or closed, and iOS may not bring it back: bank the
+  // run under saveGame's own rules. Not while a story scene is open (what it
+  // hands out lands only when it closes), and not once the run has been given up.
+  saveOnHide() {
+    if (this._leaving || this._vn) return false;
+    return this.saveGame();
+  },
   // The SAVE button action (dock header + planet HUD chip): bank the run at the
   // current berth and tell the player where their respawn now is.
   saveAtBerth() {
@@ -532,6 +539,7 @@ Object.assign(GAME, {
     return true;
   },
   clearSave() {   // clears the ACTIVE slot only (its meta card too)
+    this._leaving = true;   // the caller reloads: saveOnHide must not write the run back
     return this.clearSaveSlot(this._activeSlot || 1);
   },
   // Wipe a specific save slot + its title meta card. Returns true if something was removed.
@@ -559,6 +567,7 @@ Object.assign(GAME, {
     });
     if (fresh) fresh.addEventListener("click", () => {
       if (!confirm("Return to the title screen? Unsaved progress will be lost.")) return;
+      this._leaving = true;   // the reload hides the page: saveOnHide must not bank what was just given up
       location.reload();   // boot lands on the title — saves stay in their slots
     });
   },
