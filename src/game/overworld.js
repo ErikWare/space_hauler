@@ -191,6 +191,8 @@ const OVERWORLD = (() => {
     { spots: [[27, 21], [26, 19], [29, 20]] }, { spots: [[25, 18], [23, 19], [28, 18], [26, 21], [16, 22]], kid: true }, { spots: [[37, 21], [36, 19]] },
     { spots: [[13, 37], [14, 35], [15, 38]] }, { spots: [[10, 26], [12, 28], [9, 29]] }, { spots: [[38, 26], [39, 30], [37, 24], [38, 15]] },
   ];
+  // Which of a world's nine figures (a..i: sprite and 3D look alike) plays each slot. Mira's were painted in another order.
+  const FOLK_ART = { mira: 'bdcfihaeg' }, folkArt = (set, slot) => (FOLK_ART[set] || 'abcdefghi')[slot];
   const Q = (giver, need, reward, after, intro, remind, done) => ({ giver, need, reward, after, intro, remind, done });
   const CONTENT = {
     mira: {
@@ -691,7 +693,7 @@ const OVERWORLD = (() => {
       [[vx + 5, vy + 5], [vx + 4, vy + 3], [vx + 7, vy + 4]], [[vx + 3, vy + 2], [vx + 1, vy + 3], [vx + 6, vy + 2], [vx + 4, vy + 5], [vx - 6, vy + 6]], [[vx + 15, vy + 5], [vx + 14, vy + 3]],
       [[px + 7, py + 2], [px + 8, py], [px + 9, py + 3]], [[fx - 4, fy - 4], [fx - 2, fy - 2], [fx - 5, fy - 1]], [[bx - 2, by + 4], [bx - 1, by + 8], [bx - 3, by + 2], [bx - 2, by - 6]],
     ];
-    const npcs = D.folk.map((f, si) => { const n = Object.assign({ slot: si, spots: SPOTS[si], role: SLOTS[si].role, kid: SLOTS[si].kid, key: 'folk_' + D.set + '_' + 'abcdefghi'[si] }, f); return { id: n.id, kind: 'npc', def: n, key: n.key, name: n.name, h: 60, x: (n.spots[0][0] + 0.5) * T, y: (n.spots[0][1] + 0.9) * T, path: null, wait: 2 + Math.random() * 5, flip: false, spot: 0 }; });
+    const npcs = D.folk.map((f, si) => { const n = Object.assign({ slot: si, spots: SPOTS[si], role: SLOTS[si].role, kid: SLOTS[si].kid, key: 'folk_' + D.set + '_' + folkArt(D.set, si) }, f), look = typeof CharRig !== 'undefined' ? CharRig.look(D.set, folkArt(D.set, si)) : null; return { id: n.id, kind: 'npc', def: n, key: n.key, look, name: n.name, h: HERO_H * (look && look.h || 1), x: (n.spots[0][0] + 0.5) * T, y: (n.spots[0][1] + 0.9) * T, path: null, wait: 2 + Math.random() * 5, heading: Math.PI / 2, spot: 0 }; });
     for (const n of npcs) E.push(n);
     const flies = [];
     for (let i = 0; i < 7; i++) flies.push({ x: (vx - 10 + rnd() * 30) * T, y: (vy + rnd() * 24) * T, t: rnd() * 10, ox: 0, oy: 0 });
@@ -1328,7 +1330,6 @@ const OVERWORLD = (() => {
   function openTalk(world, s, npc) {
     const def = npc.def, sv = world.sv, q = def.quest && world.def.quests[def.quest], st = def.quest ? (sv.quests[def.quest] | 0) : 2;
     npc.talkT = 3; npc.path = null;
-    npc.flip = world.player.x < npc.x;
     const lines = (arr, then) => openDialog(world, { name: def.name, npc, lines: arr, li: 0, text: arr[0], then });
     if (def.role === 'shop') { openShop(world, s); return; }
     // friendship: first chat of the day is worth a point; growers hand a friend a seed
@@ -1677,17 +1678,20 @@ const OVERWORLD = (() => {
     }
     return c;
   }
-  // Tools are sculpted on first use; do them one per frame behind the first landing fade instead.
-  let toolsWarm = false;
-  function warmTool() {
-    const n = w.warm.pop(), c = CharRig.create(CharRig.LOOKS.hero, { height: HERO_H });
-    if (!w.warm.length) { w.warm = null; toolsWarm = true; }
-    c.setAction(n); c.acts[n].t = 0.5; c.acts[n].w = 1; c.advance(0.02, 0, 0); cast.push({ fig: { c } });
-    return c;
+  // Talking is a gesture for as long as the conversation is open; the trader's is the Guild list.
+  const talksTo = (n) => { const d = w.dlg; return !!d && (d.npc === n || (d.tab && n.def.role === 'shop' && Math.hypot(w.player.x - n.x, w.player.y - n.y) < T * 2.2)); };
+  const poseNPC = (n) => poseFigure(n, n.look, HERO_H, n.heading, talksTo(n) ? 'talk' : null);
+  // Sculpting a world's people takes about a second in all, so it runs a slice per frame: the landing fade waits
+  // for it (HOLD_FADE seconds at most), then whoever is left keeps a sprite until their turn. Nearest people first.
+  const HOLD_FADE = 2.5;
+  function sculptCast() {
+    const p = w.player, far = (n) => Math.hypot(n.x - p.x, n.y - p.y), black = w.fadeDir < 0 && w.fade >= 1;
+    const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), 'hoe', 'chop', 'mine', 'water', 'pick', 'carry'];
+    if (!CharRig.prepareStep(list, black ? 8 : 3)) w.sculpt = false;
   }
   function drawFigure(g, e) {
     if (!e.fig || !rigged()) return false;
-    drawShadow(g, e.x, e.y - 3, 18, 6, 0.9);
+    const k = e.fig.c.height / HERO_H; drawShadow(g, e.x, e.y - 3, 18 * k, 6 * k, 0.9);
     return e.fig.c.draw(g, e.x, e.y);
   }
   // Give the GPU its buffers back; the sculpted meshes stay in memory and upload again on the next draw.
@@ -1697,8 +1701,7 @@ const OVERWORLD = (() => {
   }
 
   function drawNPC(g, e) {
-    const idleBob = e.walking ? Math.abs(Math.sin(e.anim * 9)) * 3 : Math.sin(w.dayT * 2 + e.x) * 0.8;
-    drawSprite(g, e, e.x, e.y, e.h + idleBob, e.flip);
+    if (!drawFigure(g, e)) drawSprite(g, e, e.x, e.y, e.h + (e.walking ? Math.abs(Math.sin(e.anim * 9)) * 3 : Math.sin(w.dayT * 2 + e.x) * 0.8), Math.cos(e.heading) < -0.05);
     // bubbles: quest available (!) / ready to turn in (✓) / passing thought
     const def = e.def, sv = w.sv, QS = w.def.quests, st = def.quest ? (sv.quests[def.quest] | 0) : -1;
     let glyph = null, col = '#ffd24a';
@@ -1767,7 +1770,7 @@ const OVERWORLD = (() => {
     for (const k in sv.crops) { const i = +k, tx = i % MW, ty = (i / MW) | 0; const cy = (ty + 0.92) * T; if (cy < vy0 || cy > vy1 + 40) continue; dyn.push({ kind: 'crop', x: (tx + 0.5) * T, y: cy, c: sv.crops[k] }); }
     for (const f of w.flies) dyn.push({ kind: 'fly', x: f.x + f.ox, y: f.y + f.oy, f });
     dyn.sort((a, b) => a.y - b.y);
-    if (rigged()) CharRig.render([poseHero(p), w.warm && warmTool()], g.getTransform().a);
+    if (rigged()) CharRig.render(dyn.map(e => e.kind === 'player' ? CharRig.ready(CharRig.LOOKS.hero) && poseHero(p) : e.kind === 'npc' && CharRig.ready(e.look) && poseNPC(e)), g.getTransform().a);
     const list = []; let di = 0;
     for (const e of w.staticSorted) {
       if (isGone(w, e) || e.y < vy0 - 160 || e.y > vy1 + 40 || e.x < vx0 - 120 || e.x > vx1 + 120) continue;
@@ -2297,7 +2300,9 @@ const OVERWORLD = (() => {
     const sv = w.sv, p = w.player;
     w.dayT += dt; tickWork(w, dt);
     // fades
-    if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * 1.6, 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) w.fadeDir = 0; }
+    if (w.sculpt && rigged()) sculptCast(); else w.sculpt = false;
+    if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < HOLD_FADE) { /* still black */ }
+    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * 1.6, 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) w.fadeDir = 0; }
     // inputs
     if (ptr && !_testing && typeof GAME !== 'undefined' && GAME.uiPointerHeld && !GAME.uiPointerHeld()) ptr = null;   // the up never reached us (the self-test's finger is not a real one)
     if (ptr && ptr.list != null) {
@@ -2448,12 +2453,13 @@ const OVERWORLD = (() => {
     const p = w.player, near = Math.hypot(p.x - n.x, p.y - n.y) < T * 2.2;
     n.mood = (n.mood || 0) - dt;
     if (n.mood < -8 - Math.random() * 10 && !near) n.mood = 2.2;   // a passing thought
-    if (n.talkT > 0) { n.talkT -= dt; n.walking = false; n.flip = p.x < n.x; return; }
-    if (near && !n.path) { n.flip = p.x < n.x; n.wait = Math.max(n.wait, 1.5); }
+    const toHero = () => { n.heading = Math.atan2(p.y - n.y, p.x - n.x); };
+    if (n.talkT > 0 || talksTo(n)) { n.talkT -= dt; n.path = null; n.walking = false; toHero(); return; }
+    if (near && !n.path) { toHero(); n.wait = Math.max(n.wait, 1.5); }
     if (n.path && n.path.length) {
       const t = n.path[0], dx = t.x - n.x, dy = t.y - n.y, L = Math.hypot(dx, dy);
       if (L < 4) { n.path.shift(); n.wpT = 0; n.wpD = null; }
-      else { n.x += dx / L * NPC_WALK * dt; n.y += dy / L * NPC_WALK * dt; if (Math.abs(dx) > 2) n.flip = dx < 0; if (n.wpD == null || L < n.wpD - 0.5) { n.wpD = L; n.wpT = 0; } else n.wpT = (n.wpT || 0) + dt; }
+      else { n.x += dx / L * NPC_WALK * dt; n.y += dy / L * NPC_WALK * dt; n.heading = Math.atan2(dy, dx); if (n.wpD == null || L < n.wpD - 0.5) { n.wpD = L; n.wpT = 0; } else n.wpT = (n.wpT || 0) + dt; }
       if (n.wpT > 1) { n.path = null; n.wpT = 0; n.wpD = null; }
       n.walking = true; n.anim = (n.anim || 0) + dt; return;
     }
@@ -2489,8 +2495,8 @@ const OVERWORLD = (() => {
     if (!sv.flags.welcomed) { sv.flags.welcomed = 1; for (const k of D.crops.slice(0, 2)) s.seedBag[k] = Math.max(s.seedBag[k] | 0, 3); say('Touchdown on ' + D.name + '. Your farmhouse is up the lane.', '#9fd36a', 3.5); }
     if (s.hp) { s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax; }
     if (s.fuelMax) s.fuel = s.fuelMax;
-    if (rigged()) CharRig.prepare(CharRig.LOOKS.hero);   // about 0.1 s of sculpting, once, behind the landing fade
-    dropCast(); w = buildWorld(key, sv); if (rigged() && !toolsWarm) w.warm = ['hoe', 'chop', 'mine', 'water', 'pick', 'carry'];
+    dropCast(); w = buildWorld(key, sv);
+    if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); w.sculpt = true; }   // the last world's people go
     sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && !eventBlocked(w, ev)) : [];
     for (const ev of sv.events) spawnEvent(w, ev);
     s.onPlanet = true; s.currentPlanetName = key;   // only once the world exists
@@ -2786,10 +2792,14 @@ const OVERWORLD = (() => {
           ck(Dk.crops.length === 3 && Dk.crops.every(c => SEEDS[c] && SEEDS[c].home === wk), wk + ': three native crops');
           if (typeof ART_MANIFEST !== 'undefined') ck(Dk.crops.every(c => [1, 2, 3].every(st => ART_MANIFEST[SEEDS[c].key + st])), wk + ': crop art registered');
           ck(Dk.folk.every(f => !f.gift || SEEDS[f.gift].home === wk), wk + ': gifts are native seeds');
+          { const n = w.npcs[0], p = w.player, a0 = [p.x, p.y, w.dlg]; p.x = n.x - 40; p.y = n.y - 30; n.path = [{ x: n.x + 200, y: n.y }]; n.talkT = 0;   // a long talk: stays put, faces the hero, then walks where it looks
+            openDialog(w, { name: n.name, npc: n, text: 'x' }); for (let k = 0; k < 400; k++) tickNPC(n, 1 / 60); ck(talksTo(n) && !n.path && Math.abs(n.heading - Math.atan2(-30, -40)) < 1e-6, wk + ': stays and faces the hero for the whole talk');
+            w.dlg = null; n.talkT = 0; n.path = [{ x: n.x, y: n.y + 60 }]; tickNPC(n, 1 / 60); ck(!talksTo(n) && Math.abs(n.heading - Math.PI / 2) < 1e-6, wk + ': looks where it walks'); n.path = null; [p.x, p.y, w.dlg] = a0; }
+          ck(new Set(w.npcs.map(n => n.look)).size === 9 && w.npcs.find(n => n.def.kid).look.build === 'kid' && w.npcs[5].look.id.indexOf('elder') > 0, wk + ': nine looks, the child is a child and the elder an elder');
           ck(Dk.folk.length === 9 && new Set(Dk.folk.map(f => f.id)).size === 9, wk + ': nine unique folk');
           ck(qids.length === 4 && qids.every(q => { const Qd = Dk.quests[q]; return Dk.folk.some(f => f.id === Qd.giver && f.quest === q) && Object.keys(Qd.need).every(k => GD(k) && (!SEEDS[k] || SEEDS[k].home === wk)) && (!Qd.after || Dk.quests[Qd.after]) && Qd.intro.length && Qd.remind.length && Qd.done.length; }), wk + ': quest line valid');
           ck(qids.filter(q => !Dk.quests[q].after).length === 1, wk + ': one chain root');
-          ck(w.npcs.every(n => n.key === 'folk_' + Dk.set + '_' + 'abcdefghi'[n.def.slot]), wk + ': folk keyed to its set');
+          ck(w.npcs.every(n => n.key === 'folk_' + Dk.set + '_' + folkArt(Dk.set, n.def.slot) && n.look && n.look.set === Dk.set && n.key.endsWith(n.look.slot)), wk + ': folk keyed to its set, sprite and look alike');
           if (WORLD_DEFS[wk].liquid === 'lava') { const wt = []; for (let i = 0; i < w.ground.length; i++) if (w.ground[i] === G.WATER) { wt.push(i); break; } if (wt.length) { const a3 = actionFor(w, s3, (wt[0] % MW + 0.5) * T, ((wt[0] / MW | 0) + 0.5) * T); ck(a3.type !== 'refill', wk + ': lava does not refill'); } }
         }
       } catch (e) { fails.push('FAIL: exception ' + (e && e.stack || e)); }
