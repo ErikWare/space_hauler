@@ -16,7 +16,7 @@ server.listen(0, '127.0.0.1', async () => {
   const over = new Promise(r => setTimeout(r, 150000)); let frames = 0, slow = 0;
   await Promise.race([over, Promise.all(Array.from({ length: pages }, async (_, k) => {
     const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 })).newPage(); p.on('pageerror', e => errors.push(e.message)); await p.goto('http://127.0.0.1:' + server.address().port + '/game.html'); await p.waitForFunction('typeof ART !== "undefined" && ART.ready', null, { timeout: 60000 });
-    for (const f of ['sectors', 'spawns', 'scenarios', 'pilots', 'fight']) await p.addScriptTag({ path: path.join(__dirname, f + '.js') });
+    for (const f of ['sectors', 'sites', 'spawns', 'scenarios', 'pilots', 'fight']) await p.addScriptTag({ path: path.join(__dirname, f + '.js') });
     await p.evaluate(() => { let run = null; const real = GAME.update; GAME.update = function (dt) { if (run) { run.frames = (run.frames || 0) + 1; if (dt >= 0.0499) run.slow = (run.slow || 0) + 1; } if (!run) return real.call(this, dt); FIGHT.before(run, dt); real.call(this, dt); FIGHT.after(run, dt); if (run.end) { const f = run.tell; const r = FIGHT.result(run); r.frames = run.frames; r.slow = run.slow || 0; run = null; f(r); } }; globalThis.PLAY = (sc, pilot, seed) => new Promise(ok => { const r = FIGHT.start(SCENARIOS[sc], pilot, seed); r.tell = ok; run = r; }); });
     for (let j; (j = todo.shift());) { const r = await p.evaluate(([sc, pl, seed]) => PLAY(sc, pl, seed), [j.sc, pilot, j.seed]).catch(() => null); if (!r) return; got[j.sc].push(r); frames += r.frames; slow += r.slow; }
   }))]);

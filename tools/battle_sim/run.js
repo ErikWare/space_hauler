@@ -4,7 +4,7 @@
 //                            node tools/battle_sim/run.js --check    both in short: the fixed set, with bounds; exit 1 if one is broken
 // The same seed gives the same battle. What is what: scenarios.js (the battles), sectors.js (whole sectors), spawns.js (every way enemies come), pilots.js (who flies), fight.js (stage and measures).
 const fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm'), { fork } = require('child_process');
-const PARTS = ['sectors', 'spawns', 'scenarios', 'pilots', 'fight', 'modules'];
+const PARTS = ['sectors', 'sites', 'spawns', 'scenarios', 'pilots', 'fight', 'modules'];
 function load() { require('./load.js')(); for (const f of PARTS) vm.runInThisContext(fs.readFileSync(path.join(__dirname, f + '.js'), 'utf8'), { filename: f + '.js' }); }
 
 if (process.send) {   // a helper: plays what it is sent
