@@ -11,8 +11,9 @@
 //   f.dome(ctx, layer, x, y)        layer 'back', 'mid', 'front': three entries in the y-sorted list, see PIECES.dome.sort;
 //                                   draw the marks of the beds inside again after 'front'
 //   f.lantern(ctx, x, y)            f.lanternGlow, f.domeGlow: as drawGlow of a building
-//   f.pool(ctx, x, y, night)        the lantern's light. night 0: on the ground, under everything. Above 0 (to 1):
-//                                   after the night tint, on top of everything: it brightens what is there
+//   f.pool(ctx, x, y)               the lantern's light on the ground, under everything
+//   f.light(ctx, x, y, night)       cuts the same circle out of the night tint (ctx: a layer with the tint, set to
+//                                   'destination-out'); night: 0 to 1
 //   FarmRig.icon(tool, level, scale)   {draw(ctx, cx, cy, size)}; tool: hoe, can, axe, pick; level 1 to 3
 //
 // name: BEDS[world], with i (the bed's index) picking one of two versions.
@@ -167,7 +168,8 @@ const FarmRig = (() => {
     }
     if (w === 'dusk') {
       f.lantern = put('farm_lantern', 'draw'); f.lanternGlow = put('farm_lantern', 'drawGlow'); const R = (PIECES.lantern.reach + 0.5) * T;
-      f.pool = (g, x, y, night) => { g.save(); g.translate(x, y - T / 2); const r = g.createRadialGradient(0, 0, 4, 0, 0, R), k = night ? 0.5 * night : 0.3; if (night) g.globalCompositeOperation = 'color-dodge'; for (const [q, a] of [[0, 1], [0.45, 0.62], [0.8, 0.3], [0.93, 0.2], [1, 0]]) r.addColorStop(q, `rgba(255,${night ? 222 : 196},${night ? 176 : 110},${a * k})`); g.fillStyle = r; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.restore(); };
+      const circle = (g, x, y, rgb, k) => { g.save(); g.translate(x, y - T / 2); const r = g.createRadialGradient(0, 0, 4, 0, 0, R); for (const [q, a] of [[0, 1], [0.45, 0.62], [0.8, 0.3], [0.93, 0.2], [1, 0]]) r.addColorStop(q, `rgba(${rgb},${a * k})`); g.fillStyle = r; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.restore(); };
+      f.pool = (g, x, y) => circle(g, x, y, '255,196,110', 0.3); f.light = (g, x, y, night) => circle(g, x, y, '0,0,0', 0.9 * night);
     }
     return f;
   }
