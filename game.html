@@ -12859,7 +12859,7 @@ const PLACES = (() => {
       const s = G.state, r = k.rig;
       owned(k, k.id.endsWith(G.stationFaction(st.id)) ? null : CYAN);                // a territory of the player's
       r.dock = s.atStation && s.dockStationId === st.id ? 1 : 0;
-      const npc = G._npcStations && G._npcStations.find(h => h.id === st.id); r.alarm = npc && ForgeNPC.getStatus(npc.id).status === "outlaw" ? 1 : 0;
+      r.alarm = ForgeNPC.getStatus(st.id).status === "outlaw" ? 1 : 0;
     },
     outpost(k, o, seen) {
       const s = G.state, r = k.rig, mine = o.owner === "player", foe = !mine && o.provoked && !o.capturable, d = Math.hypot(s.x - o.x, s.y - o.y);
@@ -12937,6 +12937,8 @@ const PLACES = (() => {
     top(o) { const k = find(o); return k ? -k.rig.point("top").y : 0; },
     // Screen place of the muzzle that a turret's shot leaves from; null when no model shows there.
     gun(sh) { for (const k of inView) if (k.o.x === sh.x0 && k.o.y === sh.y0 && find(k.o)) { const m = k.rig.muzzle(Math.atan2(sh.y1 - sh.y0, sh.x1 - sh.x0)); return m && { x: k.x + m.x, y: k.y + m.y }; } return null; },
+    // Screen place of the landing pad of the station or outpost that stands at x, y; null when no model shows there.
+    pad(x, y) { for (const k of inView) { const q = k.o.pos || k.o; if (q.x === x && q.y === y) { if (!find(k.o)) return null; const m = k.rig.point("dock"); m.x += k.x; m.y += k.y; return m; } } return null; },
     rest() { for (const k of shown) drop(k); if (typeof StationRig !== "undefined") StationRig.release(); },
   };
 })();
@@ -31702,6 +31704,10 @@ const NPC_KINDS = {
   miner:  { art: "npc_miner",  hp: 100, shield: 35,  speed: 54, credits: [30, 110], cargoN: [2, 4], size: 30, heat: 0.6, w: 0.24 },
   tug:    { art: "npc_tug",    hp: 280, shield: 170, speed: 40, credits: [220, 520], cargoN: [2, 3], size: 46, heat: 1.7, w: 0.12, escorts: 2, eliteEscorts: 6, eliteChance: 0.22 },
 };
+// How far from a station or an outpost, in units, a ship leaves its line for the landing pad. Half the model's width and the
+// 60 units PLACES looks beyond the screen: whoever is that near and on screen has the model there too, so nothing jumps.
+const PAD_R = { station: 340, outpost: 145 };
+const AT = { x: 0.5, y: 0.5, a: 0.5 }, LEG = { x: 0.5, y: 0.5, R: 0.5, left: 0.5, way: 1, dx: 0.5, dy: 0.5 };   // what traderAt and _padLeg give, one object each
 const ESCORT_KIT = ["laser", "laser"];   // what the tugs' escort drones carry on their mounts
 const PIRACY = {
   maxStars: 5,
@@ -31832,6 +31838,34 @@ Object.assign(GAME, {
     t.vx = dx / d * t.speed;
     t.vy = dy / d * t.speed;
   },
+  // The place at the end of t's leg that it is near enough to for its pad: x, y, the units t still has to it, the radius R
+  // in which ships leave their line, and way, 1 when t comes from there and -1 when it goes there. Null when neither is near.
+  _padLeg(t) {
+    const out = t.progress < 0.5, dx = t.toX - t.fromX, dy = t.toY - t.fromY, d = Math.sqrt(dx * dx + dy * dy) || 1;
+    LEG.R = (out ? t.fromId : t.toId).startsWith("st") ? PAD_R.station : PAD_R.outpost; LEG.left = (out ? t.progress : 1 - t.progress) * d; if (LEG.left >= LEG.R) return null;
+    LEG.x = out ? t.fromX : t.toX; LEG.y = out ? t.fromY : t.toY; LEG.way = out ? 1 : -1; LEG.dx = dx / d; LEG.dy = dy / d; return LEG;
+  },
+  // t.swing, 0..1: how far t follows the pad line. Not in a fight, not when picked out, and not without a model to land on.
+  _tickSwing(t, lead, dt) {
+    const s = this.state, leg = this._padLeg(lead); if (!leg) { t.swing = 1; return; }   // where the pad line begins it is t's own line
+    const talk = s._hailThink || s._hailTalk, busy = t.hostile || lead.hostile || t.underAttackT > 0 || lead.underAttackT > 0 || s.hailMode ||
+      s.pirateTargetId === t.id || ForgeCombat.getLock().targetId === t.id || talk && talk.key === this._hailKey(t) || !PLACES.pad(leg.x, leg.y);
+    t.swing = clamp((t.swing || 0) + (busy ? -2 : 2) * dt, 0, 1);
+  },
+  // Where t is on screen, and its angle, for drawing it and for tapping on it: on its line, but near a place that shows a
+  // landing pad it flies straight between pad and line, slower the nearer it is to the pad. Escorts keep their places beside
+  // their ship. Where t is in the game does not change. One object for all: use it before the next call.
+  traderAt(t) {
+    const c = this.state.cam, z = c.zoom, W = CONFIG.W / 2, H = CONFIG.H / 2;
+    AT.x = (t.x - c.x) * z + W; AT.y = (t.y - c.y) * z + H; AT.a = Math.atan2(t.vy, t.vx); if (!t.swing) return AT;
+    const lead = t.parentId && this._npcById.get(t.parentId) || t, leg = this._padLeg(lead), pad = leg && PLACES.pad(leg.x, leg.y); if (!pad) return AT;
+    // gate: where the ship leaves its line, or joins it, on its own lane
+    const u = 1 - leg.left / leg.R, f = u + u * u - u * u * u, lane = lead.lane || 0, out = leg.way * leg.R;
+    const gx = (leg.x + leg.dx * out - leg.dy * lane - c.x) * z + W, gy = (leg.y + leg.dy * out + leg.dx * lane - c.y) * z + H;
+    AT.x += (gx + (pad.x - gx) * f - (lead.x - c.x) * z - W) * t.swing; AT.y += (gy + (pad.y - gy) * f - (lead.y - c.y) * z - H) * t.swing;
+    if (t.swing > 0.5) AT.a = Math.atan2((gy - pad.y) * leg.way, (gx - pad.x) * leg.way);
+    return AT;
+  },
   _civCount(list) {
     let n = 0;
     for (let i = 0; i < list.length; i++) {
@@ -31930,8 +31964,9 @@ Object.assign(GAME, {
 
       const dist = this.dist(t.fromX, t.fromY, t.toX, t.toY) || 1;
       t.progress += dt * t.speed / dist;
+      const p = t.parentId ? byId.get(t.parentId) : null;
+      this._tickSwing(t, p || t, dt);
       if (t.kind === "escort" && t.parentId) {
-        const p = byId.get(t.parentId);
         if (t.hostile || (p && p.hostile)) {
           this._tickHostileEscort(t, dt, s);
           continue;
@@ -32323,7 +32358,7 @@ Object.assign(GAME, {
     for (const t of s.npcTraders || []) {
       if (t.dead) continue;
       if (this.dist(s.x, s.y, t.x, t.y) > scan) continue;
-      const p = this.SF(t.x, t.y), dd = Math.hypot(p.x - sx, p.y - sy);
+      const p = this.traderAt(t), dd = Math.hypot(p.x - sx, p.y - sy);
       const hitR = Math.max(CONFIG.tapPickR, 12 * z);
       if (dd < hitR && dd < bd + 12 * z) { bd = dd; best = t; }
     }
@@ -32355,14 +32390,14 @@ Object.assign(GAME, {
     for (const t of s.npcTraders) {
       const dx = t.x - cx, dy = t.y - cy;
       if (dx * dx + dy * dy > viewR2) continue;
-      const pt = this.SF(t.x, t.y);
+      const pt = this.traderAt(t);
       if (pt.x < -30 || pt.x > CONFIG.W + 30 || pt.y < -30 || pt.y > CONFIG.H + 30) continue;
       if (t.dead) {                          // brief white pop, then culled
         g.fillStyle = `rgba(255,255,255,${Math.max(0, t.flashT / NPC_TRADERS.flashT)})`;
         g.beginPath(); g.arc(pt.x, pt.y, (3 + (NPC_TRADERS.flashT - t.flashT) * 14) * Math.max(0.4, z), 0, TAU); g.fill();
         continue;
       }
-      const a = Math.atan2(t.vy, t.vx), L = 11 * z, Wd = 8 * z;
+      const a = pt.a, L = 11 * z, Wd = 8 * z;
       const wPx = (t.size || 28) * 2.1 * z;
       if (wPx < 5) {
         g.fillStyle = t.hostile ? "#ff8a3c" : "#c8d0da";
@@ -32427,7 +32462,8 @@ Object.assign(GAME, {
 FLIGHT.from((G, see) => {
   for (const t of G.state.npcTraders || []) {
     const q = !t.dead && see(t); if (!q) continue;
-    q.id = t.model || t.art || "npc_trader"; q.loadout = t.loadout || null; q.width = (t.size || 28) * 2.1 * G.state.cam.zoom; q.heading = Math.atan2(t.vy, t.vx);
+    const at = G.traderAt(t); q.x = at.x; q.y = at.y; q.heading = at.a;
+    q.id = t.model || t.art || "npc_trader"; q.loadout = t.loadout || null; q.width = (t.size || 28) * 2.1 * G.state.cam.zoom;
     q.cruise = (t.speed || 60) * 1.4; q.shield = t.shield || 0; q.hull = t.hp / t.maxHp;
   }
 });
