@@ -5584,7 +5584,7 @@ const CharRig = (() => {
     } else {
       const ex = 0.053, ey = 0.002, ez = faceZ(ex, ey), eo = qe(-0.02, 0.36, 0);
       if (look.eyes === 'shut') put(H(sym(tube([-0.021, -0.011, 0, 0.011, 0.021].map(d => { const x = ex + d, y = ey + 0.004 - d * d * 26; return [x, y, faceZ(x, y) + 0.001, abs(d) > 0.02 ? 0.003 : 0.0042]; })))), 0x4a2418, B.eyes, { cell: 0.0056, ghost: 1, grain: 0 });
-      else put(H(sym(at(ell(0.0135, 0.0215, 0.0085), [ex, ey, ez], eo))), 0x2a1712, B.eyes, { g: 1, cell: 0.0062, grain: 0, ghost: 1 });
+      else put(H(sym(at(ell(0.0135, 0.0215, 0.0085), [ex, ey, ez], eo))), look.eyes || 0x2a1712, B.eyes, { g: 1, cell: 0.0062, grain: 0, ghost: 1, glow: look.eyes ? 1 : 0 });   // a colour: they burn
       if (look.eyes !== 'shut') put(H(uni(0, ...[ex, -ex].map(x => at(ell(0.0048, 0.0055, 0.004), [x - 0.0045, ey + 0.009, ez + 0.0068])))), 0xffffff, B.eyes, { g: 0, glow: 0.8, cell: 0.0036, grain: 0, ghost: 1 });
       if (look.freckles) put(H(sym(uni(0, ...[[0.064, -0.03], [0.08, -0.022], [0.094, -0.034], [0.076, -0.042]].map(p => at(ell(0.0042, 0.0042, 0.003), [p[0], p[1], faceZ(p[0], p[1])]))))), look.freckles, B.head, { cell: 0.0046, ghost: 1, grain: 0 });
       const br = look.brow || {}, bc = br.c || (look.hair && look.hair.c) || 0x3a2418, ba = (br.a || 0) - 0.45, bw = br.w || 1, by = 0.045 + (br.y || 0), bp = [[0.03, by - 0.003 - ba * 0.02], [0.052, by + 0.005], [0.075, by - 0.004 + ba * 0.012]];
@@ -6386,7 +6386,16 @@ const CharRig = (() => {
       { id: 'selene_surveyor', name: 'Surveyor', skin: 0x26282c, blush: 0x26282c, visor: [0x1e2226, 0x5ff0ff], hat: { s: 'helmet', c: 0xb4aea6, c2: 0x7c766e, c3: 0x9ca6a8 }, top: { s: 'suit', c: 0xb0a99f, puff: 1, smooth: 1, collar: 0x8a847a, vee: 0, cuff: 0xc4beb4, cuffW: 0.018, line: 0x958e84, g: 0.7 }, harness: 0x8a5438, badge: [0xc4beb4, 0x4a4640], gloves: 0xa49d93, legs: { c: 0xb0a99f }, boots: { c: 0xa8a198, sole: 0x6a645c }, pack: 0xd8d4cc, mast: [0xc8c4bc, 0x6ce8f4] },
     ],
   };
+  // Who lives aboard the stations. Every resident has a look of their own.
+  const CREW = [
+    { id: 'crew_brek', name: 'Brek', build: 'stout', skin: 0xb5764c, hair: { s: 'crop', c: 0x8b8b8e }, brow: { a: 0.45, w: 1.35, c: 0x5a5552 }, frown: 1, top: { s: 'jacket', c: 0x4a4c50, shirt: 0xd0672a, collar: 0x54565a, lapel: 0x54565a, open: 0.04, cuff: 0x3e4044, pocket: 1, pat: { s: 'smudge', c: 0x9a5230, k: 0.4 } }, belt: { c: 0x4a3a30, b: 0xb59a60 }, legs: { c: 0x45423f, pocket: 1 }, boots: { c: 0x4f3a2e, tall: 1 } },
+    { id: 'crew_voss', name: 'Voss', build: 'stout', h: 1.2, skin: 0x6b6468, blush: 0x5a4a50, eyes: 0xff9a2c, brow: { a: 0.6, w: 1.8, c: 0x4c464a }, frown: 1, top: { s: 'coat', c: 0x6d2c26, long: 0.5, flare: 0.03, collar: 0xe6dcc0, col: 'stand', cuff: 0x54221e, edge: 0xb0a488 }, cross: { c: 0x5a3a2a, two: 1 }, epaul: 0xe9dfc4, gaunt: { c: 0xe0d5b6, k: 0.85, rim: 0xf0e8d0 }, belt: { c: 0x4a3022, b: 0xe6dcc0, h: 0.02 }, gloves: 0x57504f, legs: { c: 0x3b3231 }, boots: { c: 0xd8cdaf, tall: 1, sole: 0x3a2c28 } },
+    { id: 'crew_barkeep', name: 'Barkeep', skin: 0xe2a078, hair: { s: 'bun', c: 0x4a2a3a }, brow: { a: -0.1 }, top: { s: 'shirt', c: 0x2f6f78, roll: 1, cuff: 0x3c838c, collar: 0x2f6f78 }, apron: 0xd9c49a, legs: { c: 0x3a3a44 }, boots: { c: 0x5a4034 } },
+    { id: 'crew_pilot_a', name: 'Pilot', skin: 0x8a5236, hair: { s: 'short', c: 0x241a18 }, headset: [0xd8d4cc, 0x35312f], top: { s: 'suit', c: 0xe08a2c, side: 0x3b4048, collar: 0x3b4048, col: 'ring', cuff: 0x3b4048, cuffW: 0.018, g: 0.2 }, badge: [0xe6e0d0, 0x4a8fc0], belt: { c: 0x3b4048, h: 0.015 }, gloves: 0x3b4048, legs: { c: 0xe08a2c }, boots: { c: 0x3a332f } },
+    { id: 'crew_pilot_b', name: 'Pilot', skin: 0xf0b48e, hair: { s: 'swept', c: 0xb5472a }, brow: { a: -0.2 }, top: { s: 'jacket', c: 0x34507a, shirt: 0xe8e2d2, collar: 0xd9cba8, lapel: 0xd9cba8, open: 0.035, cuff: 0x2a4266 }, neck: { s: 'scarf', c: 0xe8dcc0 }, patch: 0xe0a33c, belt: { c: 0x4a3428, b: 0xc0a878 }, legs: { c: 0x55504a, pocket: 1 }, boots: { c: 0x54382a, tall: 1 } },
+  ];
   const LOOKS = { hero: HERO }, toolGap = {};
+  for (const l of CREW) LOOKS[l.id] = l;
   for (const set in FOLK) FOLK[set].forEach((l, i) => { l.set = set; l.slot = 'abcdefghi'[i]; l.world = set[0].toUpperCase() + set.slice(1); LOOKS[l.id] = l; });
   // The look of a townsperson by art set and slot ('a'..'i' or 0..8); undefined when there is none.
   const look = (set, slot) => (FOLK[set] || [])[typeof slot === 'number' ? slot : 'abcdefghi'.indexOf(slot)];
