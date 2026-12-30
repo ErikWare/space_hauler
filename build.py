@@ -121,129 +121,33 @@ def check():
     if (!m) { console.error('no <script> found'); process.exit(1); }
     // eval the shipped script exactly as the browser would run it (headless)
     (0, eval)(m[1]);
-    const forge = ['ForgeItemSystem','ForgeEquipment','ForgeHUD',
-                   'ForgeWorld','ForgeStore','ForgeCombat','ForgeFaction','ForgeNPC'];
+    // Every self test, as global.method, in the order it runs (the tests share the game's state).
+    const tests = [
+      'ForgeItemSystem.selfTest', 'ForgeEquipment.selfTest', 'ForgeHUD.selfTest', 'ForgeWorld.selfTest',
+      'ForgeStore.selfTest', 'ForgeCombat.selfTest', 'ForgeFaction.selfTest', 'ForgeNPC.selfTest',
+      'GAME.selfTest',
+      'GAME.skillsSelfTest', 'GAME.tradeRoutesSelfTest', 'GAME.dronePilotSelfTest', 'GAME.droneMendSelfTest',
+      'GAME.sndPilotSelfTest', 'GAME.garrisonSelfTest', 'GAME.tradeLanesSelfTest', 'GAME.hailSelfTest',
+      'GAME.lineageSelfTest', 'GAME.galaxyMapSelfTest', 'GAME.sitesSelfTest', 'GAME.fogSelfTest',
+      'GAME.scanSelfTest', 'GAME.questsSelfTest', 'GAME.loungeSelfTest', 'GAME.mercQuestsSelfTest',
+      'GAME.stationMercSelfTest', 'GAME.storyCampaignSelfTest', 'GAME.objectivesSelfTest',
+      'GAME.phase7SelfTest', 'GAME.vnSelfTest', 'GAME.onboardingSelfTest', 'GAME.radioSelfTest',
+      'GAME.factionCampaignSelfTest',
+      'PLANET.selfTest', 'OVERWORLD.selfTest', 'STATION_ROOM.selfTest',
+    ];
     let bad = 0;
-    for (const g of forge) {
-      if (!globalThis[g]) { console.log('MISSING  ' + g); bad++; continue; }
-      // faction/npc fire through ForgeCombat (85% hit) — seed a hitting rng for a stable status readout
+    for (const name of tests) {
+      const [g, method] = name.split('.');
+      // faction/npc fire through ForgeCombat (85% hit): seed a hitting rng for a stable status readout
       if (g === 'ForgeFaction' || g === 'ForgeNPC') globalThis.ForgeCombat.initCombat({ rng: () => 0.1 });
-      const f = globalThis[g].selfTest();
-      const ok = Array.isArray(f) && f.length === 0;
-      console.log((ok ? 'GREEN ' : 'FAIL  ') + g + (ok ? '' : ' ' + JSON.stringify(f)));
+      if (name === 'GAME.selfTest') globalThis.ForgeCombat.initCombat();   // the real rng again
+      const obj = globalThis[g];
+      const f = obj && typeof obj[method] === 'function' ? obj[method]() : [name + ' missing'];
+      // GAME.selfTest answers true; every other test answers with its list of failures
+      const ok = name === 'GAME.selfTest' ? f === true : Array.isArray(f) && f.length === 0;
+      console.log((ok ? 'GREEN  ' : 'FAIL   ') + name + (ok ? '' : ' ' + JSON.stringify(f)));
       if (!ok) bad++;
     }
-    globalThis.ForgeCombat.initCombat();
-    const ok = globalThis.GAME.selfTest();
-    console.log(ok === true ? 'GREEN  GAME.selfTest' : 'FAIL   GAME.selfTest');
-    if (ok !== true) bad++;
-    const skf = globalThis.GAME.skillsSelfTest ? globalThis.GAME.skillsSelfTest() : ['skillsSelfTest missing'];
-    const skok = Array.isArray(skf) && skf.length === 0;
-    console.log((skok ? 'GREEN  ' : 'FAIL   ') + 'GAME.skillsSelfTest' + (skok ? '' : ' ' + JSON.stringify(skf)));
-    if (!skok) bad++;
-    const trf = globalThis.GAME.tradeRoutesSelfTest ? globalThis.GAME.tradeRoutesSelfTest() : ['tradeRoutesSelfTest missing'];
-    const trok = Array.isArray(trf) && trf.length === 0;
-    console.log((trok ? 'GREEN  ' : 'FAIL   ') + 'GAME.tradeRoutesSelfTest' + (trok ? '' : ' ' + JSON.stringify(trf)));
-    if (!trok) bad++;
-    const dpf = globalThis.GAME.dronePilotSelfTest ? globalThis.GAME.dronePilotSelfTest() : ['dronePilotSelfTest missing'];
-    const dpok = Array.isArray(dpf) && dpf.length === 0;
-    console.log((dpok ? 'GREEN  ' : 'FAIL   ') + 'GAME.dronePilotSelfTest' + (dpok ? '' : ' ' + JSON.stringify(dpf)));
-    if (!dpok) bad++;
-    const dmf = globalThis.GAME.droneMendSelfTest ? globalThis.GAME.droneMendSelfTest() : ['droneMendSelfTest missing'];
-    const dmok = Array.isArray(dmf) && dmf.length === 0;
-    console.log((dmok ? 'GREEN  ' : 'FAIL   ') + 'GAME.droneMendSelfTest' + (dmok ? '' : ' ' + JSON.stringify(dmf)));
-    if (!dmok) bad++;
-    const sdf = globalThis.GAME.sndPilotSelfTest ? globalThis.GAME.sndPilotSelfTest() : ['sndPilotSelfTest missing'];
-    const sdok = Array.isArray(sdf) && sdf.length === 0;
-    console.log((sdok ? 'GREEN  ' : 'FAIL   ') + 'GAME.sndPilotSelfTest' + (sdok ? '' : ' ' + JSON.stringify(sdf)));
-    if (!sdok) bad++;
-    const gaf = globalThis.GAME.garrisonSelfTest ? globalThis.GAME.garrisonSelfTest() : ['garrisonSelfTest missing'];
-    const gaok = Array.isArray(gaf) && gaf.length === 0;
-    console.log((gaok ? 'GREEN  ' : 'FAIL   ') + 'GAME.garrisonSelfTest' + (gaok ? '' : ' ' + JSON.stringify(gaf)));
-    if (!gaok) bad++;
-    const tlf = globalThis.GAME.tradeLanesSelfTest ? globalThis.GAME.tradeLanesSelfTest() : ['tradeLanesSelfTest missing'];
-    const tlok = Array.isArray(tlf) && tlf.length === 0;
-    console.log((tlok ? 'GREEN  ' : 'FAIL   ') + 'GAME.tradeLanesSelfTest' + (tlok ? '' : ' ' + JSON.stringify(tlf)));
-    if (!tlok) bad++;
-    const hf = globalThis.GAME.hailSelfTest ? globalThis.GAME.hailSelfTest() : ['hailSelfTest missing'];
-    const hok = Array.isArray(hf) && hf.length === 0;
-    console.log((hok ? 'GREEN  ' : 'FAIL   ') + 'GAME.hailSelfTest' + (hok ? '' : ' ' + JSON.stringify(hf)));
-    if (!hok) bad++;
-    const lnf = globalThis.GAME.lineageSelfTest ? globalThis.GAME.lineageSelfTest() : ['lineageSelfTest missing'];
-    const lnok = Array.isArray(lnf) && lnf.length === 0;
-    console.log((lnok ? 'GREEN  ' : 'FAIL   ') + 'GAME.lineageSelfTest' + (lnok ? '' : ' ' + JSON.stringify(lnf)));
-    if (!lnok) bad++;
-    const gmf = globalThis.GAME.galaxyMapSelfTest ? globalThis.GAME.galaxyMapSelfTest() : ['galaxyMapSelfTest missing'];
-    const gmok = Array.isArray(gmf) && gmf.length === 0;
-    console.log((gmok ? 'GREEN  ' : 'FAIL   ') + 'GAME.galaxyMapSelfTest' + (gmok ? '' : ' ' + JSON.stringify(gmf)));
-    if (!gmok) bad++;
-    const stf = globalThis.GAME.sitesSelfTest ? globalThis.GAME.sitesSelfTest() : ['sitesSelfTest missing'];
-    const stok = Array.isArray(stf) && stf.length === 0;
-    console.log((stok ? 'GREEN  ' : 'FAIL   ') + 'GAME.sitesSelfTest' + (stok ? '' : ' ' + JSON.stringify(stf)));
-    if (!stok) bad++;
-    const fgf = globalThis.GAME.fogSelfTest ? globalThis.GAME.fogSelfTest() : ['fogSelfTest missing'];
-    const fgok = Array.isArray(fgf) && fgf.length === 0;
-    console.log((fgok ? 'GREEN  ' : 'FAIL   ') + 'GAME.fogSelfTest' + (fgok ? '' : ' ' + JSON.stringify(fgf)));
-    if (!fgok) bad++;
-    const rsf = globalThis.GAME.scanSelfTest ? globalThis.GAME.scanSelfTest() : ['scanSelfTest missing'];
-    const rsok = Array.isArray(rsf) && rsf.length === 0;
-    console.log((rsok ? 'GREEN  ' : 'FAIL   ') + 'GAME.scanSelfTest' + (rsok ? '' : ' ' + JSON.stringify(rsf)));
-    if (!rsok) bad++;
-    const qsf = globalThis.GAME.questsSelfTest ? globalThis.GAME.questsSelfTest() : ['questsSelfTest missing'];
-    const qsok = Array.isArray(qsf) && qsf.length === 0;
-    console.log((qsok ? 'GREEN  ' : 'FAIL   ') + 'GAME.questsSelfTest' + (qsok ? '' : ' ' + JSON.stringify(qsf)));
-    if (!qsok) bad++;
-    const lof = globalThis.GAME.loungeSelfTest ? globalThis.GAME.loungeSelfTest() : ['loungeSelfTest missing'];
-    const look = Array.isArray(lof) && lof.length === 0;
-    console.log((look ? 'GREEN  ' : 'FAIL   ') + 'GAME.loungeSelfTest' + (look ? '' : ' ' + JSON.stringify(lof)));
-    if (!look) bad++;
-    const mq = globalThis.GAME.mercQuestsSelfTest ? globalThis.GAME.mercQuestsSelfTest() : ['mercQuestsSelfTest missing'];
-    const mqok = Array.isArray(mq) && mq.length === 0;
-    console.log((mqok ? 'GREEN  ' : 'FAIL   ') + 'GAME.mercQuestsSelfTest' + (mqok ? '' : ' ' + JSON.stringify(mq)));
-    if (!mqok) bad++;
-    const sm = globalThis.GAME.stationMercSelfTest ? globalThis.GAME.stationMercSelfTest() : ['stationMercSelfTest missing'];
-    const smok = Array.isArray(sm) && sm.length === 0;
-    console.log((smok ? 'GREEN  ' : 'FAIL   ') + 'GAME.stationMercSelfTest' + (smok ? '' : ' ' + JSON.stringify(sm)));
-    if (!smok) bad++;
-    const sc = globalThis.GAME.storyCampaignSelfTest ? globalThis.GAME.storyCampaignSelfTest() : ['storyCampaignSelfTest missing'];
-    const scok = Array.isArray(sc) && sc.length === 0;
-    console.log((scok ? 'GREEN  ' : 'FAIL   ') + 'GAME.storyCampaignSelfTest' + (scok ? '' : ' ' + JSON.stringify(sc)));
-    if (!scok) bad++;
-    const obf = globalThis.GAME.objectivesSelfTest ? globalThis.GAME.objectivesSelfTest() : ['objectivesSelfTest missing'];
-    const obok = Array.isArray(obf) && obf.length === 0;
-    console.log((obok ? 'GREEN  ' : 'FAIL   ') + 'GAME.objectivesSelfTest' + (obok ? '' : ' ' + JSON.stringify(obf)));
-    if (!obok) bad++;
-    const p7f = globalThis.GAME.phase7SelfTest ? globalThis.GAME.phase7SelfTest() : ['phase7SelfTest missing'];
-    const p7ok = Array.isArray(p7f) && p7f.length === 0;
-    console.log((p7ok ? 'GREEN  ' : 'FAIL   ') + 'GAME.phase7SelfTest' + (p7ok ? '' : ' ' + JSON.stringify(p7f)));
-    if (!p7ok) bad++;
-    const vnf = globalThis.GAME.vnSelfTest ? globalThis.GAME.vnSelfTest() : ['vnSelfTest missing'];
-    const vnok = Array.isArray(vnf) && vnf.length === 0;
-    console.log((vnok ? 'GREEN  ' : 'FAIL   ') + 'GAME.vnSelfTest' + (vnok ? '' : ' ' + JSON.stringify(vnf)));
-    if (!vnok) bad++;
-    const onbf = globalThis.GAME.onboardingSelfTest ? globalThis.GAME.onboardingSelfTest() : ['onboardingSelfTest missing'];
-    const onbok = Array.isArray(onbf) && onbf.length === 0;
-    console.log((onbok ? 'GREEN  ' : 'FAIL   ') + 'GAME.onboardingSelfTest' + (onbok ? '' : ' ' + JSON.stringify(onbf)));
-    if (!onbok) bad++;
-    const rdf = globalThis.GAME.radioSelfTest ? globalThis.GAME.radioSelfTest() : ['radioSelfTest missing'];
-    const rdok = Array.isArray(rdf) && rdf.length === 0;
-    console.log((rdok ? 'GREEN  ' : 'FAIL   ') + 'GAME.radioSelfTest' + (rdok ? '' : ' ' + JSON.stringify(rdf)));
-    if (!rdok) bad++;
-    const fcf = globalThis.GAME.factionCampaignSelfTest ? globalThis.GAME.factionCampaignSelfTest() : ['factionCampaignSelfTest missing'];
-    const fcok = Array.isArray(fcf) && fcf.length === 0;
-    console.log((fcok ? 'GREEN  ' : 'FAIL   ') + 'GAME.factionCampaignSelfTest' + (fcok ? '' : ' ' + JSON.stringify(fcf)));
-    if (!fcok) bad++;
-    const plf = (globalThis.PLANET && globalThis.PLANET.selfTest) ? globalThis.PLANET.selfTest() : ['PLANET.selfTest missing'];
-    const plok = Array.isArray(plf) && plf.length === 0;
-    console.log((plok ? 'GREEN  ' : 'FAIL   ') + 'PLANET.selfTest' + (plok ? '' : ' ' + JSON.stringify(plf)));
-    if (!plok) bad++;
-    const owf = (globalThis.OVERWORLD && globalThis.OVERWORLD.selfTest) ? globalThis.OVERWORLD.selfTest() : ['OVERWORLD.selfTest missing'];
-    const owok = Array.isArray(owf) && owf.length === 0;
-    console.log((owok ? 'GREEN  ' : 'FAIL   ') + 'OVERWORLD.selfTest' + (owok ? '' : ' ' + JSON.stringify(owf)));
-    if (!owok) bad++;
-    const srf = globalThis.STATION_ROOM ? globalThis.STATION_ROOM.selfTest() : ['STATION_ROOM missing'];
-    console.log((srf.length ? 'FAIL   ' : 'GREEN  ') + 'STATION_ROOM.selfTest' + (srf.length ? ' ' + JSON.stringify(srf) : ''));
-    if (srf.length) bad++;
     console.log(bad ? ('SELFTEST FAILED (' + bad + ')') : 'ALL GREEN');
     process.exit(bad ? 1 : 0);
     """
