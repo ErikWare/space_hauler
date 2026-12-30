@@ -39,11 +39,11 @@ const ShipRig = (() => {
   const KEY = norm([-0.5, 0.66, 0.62]);                              // view space (x right, y up, z to the viewer): upper left, as for the characters
 
   // ── materials ───────────────────────────────────────────────────────────
-  const KIND = { paint: 0, metal: 1, glass: 2, glow: 3, jet: 4, cloth: 5, rust: 6, gem: 7, hole: 8 };
+  const KIND = { paint: 0, metal: 1, glass: 2, glow: 3, jet: 4, cloth: 5, rust: 6, gem: 7, hole: 8, pearl: 9 };
   // A material is [colour, kind, gloss, wear, tone jitter between panels].
-  // jet: flame colours [core, outer] when idling and under thrust.
+  // jet: flame colours [core, outer] when idling and under thrust. A ship may bring its own mats, jet and beam.
   const FAMILIES = {
-    hauler: { name: 'Independent', mats: { hull: [0x52aaa0, 'paint', 0.34, 0.7, 0.09], cream: [0xe6d8b4, 'paint', 0.3, 0.7, 0.05], orange: [0xcf6535, 'paint', 0.34, 0.7, 0.09], belly: [0x86523c, 'paint', 0.3, 0.8, 0.1], pink: [0xb0746c, 'paint', 0.4, 0.4, 0.05], trim: [0xcd9448, 'metal', 0.55, 0.4, 0.04], steel: [0xa8a6ab, 'metal', 0.6, 0.4, 0.05], dark: [0x5a4448, 'metal', 0.4, 0.5, 0.05], port: [0x3a4650, 'glass', 0.8, 0], glass: [0xff8a22, 'glass', 0.9, 0], hole: [0x2a1416, 'hole', 0.1, 0], pOrange: [0xe0703c, 'cloth', 0.1, 0.5], pBlue: [0x3f5f94, 'cloth', 0.1, 0.5], pLilac: [0x8f8bb0, 'cloth', 0.1, 0.5], pPink: [0xa8616c, 'cloth', 0.1, 0.5], lamp: [0xffb648, 'glow', 0.4, 0] },
+    hauler: { name: 'Independent', mats: { hull: [0x52aaa0, 'paint', 0.34, 0.7, 0.09], cream: [0xe6d8b4, 'paint', 0.3, 0.7, 0.05], orange: [0xcf6535, 'paint', 0.34, 0.7, 0.09], belly: [0x86523c, 'paint', 0.3, 0.8, 0.1], hull2: [0x3a8580, 'paint', 0.34, 0.7, 0.09], pink: [0xb0746c, 'paint', 0.4, 0.4, 0.05], trim: [0xcd9448, 'metal', 0.55, 0.4, 0.04], steel: [0xa8a6ab, 'metal', 0.6, 0.4, 0.05], dark: [0x5a4448, 'metal', 0.4, 0.5, 0.05], port: [0x3a4650, 'glass', 0.8, 0], glass: [0xff8a22, 'glass', 0.9, 0], hole: [0x2a1416, 'hole', 0.1, 0], pOrange: [0xe0703c, 'cloth', 0.1, 0.5], pBlue: [0x3f5f94, 'cloth', 0.1, 0.5], pLilac: [0x8f8bb0, 'cloth', 0.1, 0.5], pPink: [0xa8616c, 'cloth', 0.1, 0.5], lamp: [0xffb648, 'glow', 0.4, 0] },
       jet: { idle: [0xe4fbff, 0x2a8cff], hot: [0xfff2b4, 0xff7a18] }, bell: 'dark', beam: 0x58d8ff },
     krag: { name: 'Krag', mats: { hull: [0xb95240, 'paint', 0.34, 0.85, 0.12], hull2: [0x95382d, 'paint', 0.36, 0.9, 0.12], belly: [0x6b3a35, 'paint', 0.3, 0.9, 0.16], bronze: [0xb27c52, 'metal', 0.45, 0.7, 0.06], trim: [0xe0a548, 'metal', 0.62, 0.3, 0.04], steel: [0x9b98a0, 'metal', 0.56, 0.5, 0.05], dark: [0x4c3a3e, 'metal', 0.45, 0.6, 0.05], hole: [0x150e12, 'hole', 0.1, 0], lamp: [0xffb440, 'glow', 0.4, 0], tooth: [0xe6dfd2, 'paint', 0.6, 0.2, 0.04], cage: [0xe04a18, 'glow', 0.3, 0] },
       jet: { idle: [0xbfe6ff, 0x2458d8], hot: [0xfff0a8, 0xff7612] }, bell: 'steel', beam: 0x55d4ff },
@@ -53,11 +53,14 @@ const ShipRig = (() => {
       jet: { idle: [0xffd8ff, 0xa040ff], hot: [0xffe4ff, 0xb43cff] }, bell: 'dark', beam: 0x58e0ff },
     pirate: { name: 'Pirate', mats: { hull: [0x8a5038, 'rust', 0.4, 1, 0.12], belly: [0x6a3c2c, 'rust', 0.3, 1, 0.1], crimson: [0x8f1f38, 'rust', 0.34, 0.6, 0.06], plate: [0x968a90, 'rust', 0.45, 0.5, 0.06], steel: [0x686c6e, 'rust', 0.72, 0.8, 0.06], dark: [0x3a3c42, 'metal', 0.5, 0.6, 0.05], trim: [0xa05a38, 'metal', 0.5, 0.7, 0.05], glass: [0xb8c02a, 'glass', 0.7, 0], hole: [0x17100f, 'hole', 0.1, 0] },
       jet: { idle: [0xffe25a, 0xd85a1c], hot: [0xfff08a, 0xff6a14] }, bell: 'steel', beam: 0xff7a4a },
+    drone: { name: 'Drone', mats: { trim: [0xcd9448, 'metal', 0.55, 0.4, 0.04], steel: [0xa9adba, 'metal', 0.6, 0.4, 0.05], dark: [0x3d4352, 'metal', 0.45, 0.4, 0.05], hole: [0x10131c, 'hole', 0.1, 0], lamp: [0xfff0cc, 'glow', 0.4, 0], green: [0x62ff9c, 'glow', 0.4, 0], cyan: [0x4fdcff, 'glow', 0.4, 0], red: [0xff5a3c, 'glow', 0.4, 0], white: [0xf3efe2, 'paint', 0.4, 0.2, 0.02], orange: [0xe0703c, 'paint', 0.34, 0.5, 0.05] },
+      jet: { idle: [0xe4fbff, 0x2a8cff], hot: [0xf0fbff, 0x3a9aff] }, bell: 'steel', beam: 0x58d8ff },
   };
 
   // ── ships ───────────────────────────────────────────────────────────────
   // Parts are [type, options]. Shared options: at [x, y, z]; rot [roll, yaw, pitch] in degrees; sym: also on the other
-  // side; on: [x, q, lift] sits on the hull (q: 0 top middle, 1 keel); fine: only in the close-up mesh.
+  // side; on: [x, q, lift] sits on the hull (q: 0 top middle, 1 keel); fine: only in the close-up mesh; each: a list of
+  // [x, y, z, roll, yaw, pitch] in place of at (or of on, with on: 1), one copy of the part per entry.
   //   hull    secs [[x, half width, top, bottom, middle y], ...] from tail to nose; round: squareness (2 ellipse, 4 box) or
   //           prof [[z, y], ...] half outline from top to keel; rows: panel edges in q; cols: panel edges in x;
   //           paint: one word per row, one letter per column (port: the other side); key: letter to material;
@@ -229,8 +232,145 @@ const ShipRig = (() => {
       ['lathe', { m: 'steel', sym: 1, at: [0, 0.02, 0.235], flute: [7, 0.05], prof: [[-0.45, 0.07, 'dark'], [-0.455, 0.092], [-0.42, 0.084], [-0.28, 0.07], [-0.19, 0.052], [-0.13, 0.02], [-0.125, 0]] }],
       ['engine', { at: [-0.62, 0.02, 0.235], sym: 1, r: 0.086, len: 0.165, flute: 7, waist: 0.6 }], ['engine', { at: [-0.52, 0.02, -0.01], r: 0.07, len: 0.09, flute: 6, waist: 0.7, small: 1 }],
     ] },
+
+    // ── independent traffic ──
+    npc_miner: { name: 'Miner', family: 'hauler', aspect: 231 / 384, unarmed: 1, mats: { hull: [0xb0502f, 'paint', 0.3, 0.9, 0.1], hull2: [0x8c3d28, 'paint', 0.3, 0.9, 0.1], ochre: [0xbf7f3e, 'paint', 0.34, 0.8, 0.07], belly: [0x5e3226, 'paint', 0.3, 0.9, 0.1], rock: [0x7a6078, 'paint', 0.3, 0.3, 0.16], steel: [0x9c938c, 'metal', 0.56, 0.5, 0.05], cyan: [0x3cecff, 'glow', 0.4, 0], yellow: [0xf0c22c, 'paint', 0.4, 0.5, 0.03], black: [0x2c2624, 'paint', 0.4, 0.4, 0.03] }, jet: { idle: [0xe4fbff, 0x2ab4ff], hot: [0xf0fdff, 0x38c4ff] }, tow: [-0.5, 0.17, 0], parts: [
+      ['hull', { m: 'hull', round: 3.6, rivet: 1, secs: [[-0.66, 0.17, 0.12, 0.14], [-0.58, 0.215, 0.15, 0.16], [-0.12, 0.225, 0.165, 0.18], [0.02, 0.355, 0.17, 0.19], [0.3, 0.335, 0.165, 0.18], [0.52, 0.28, 0.15, 0.16], [0.58, 0.24, 0.12, 0.13]], cols: [-0.66, -0.4, -0.02, 0.3, 0.46, 0.58], rows: [0, 0.24, 0.42, 0.62, 1], key: { r: 'hull', d: 'hull2', o: 'ochre', b: 'belly' }, paint: 'orrro orrrd dddod bbbbb', bands: [{ m: 'hull2', x: [-0.42, -0.38], q: [0, 0.6], h: 0.014 }] }],
+      // the drill
+      ['lathe', { m: 'steel', at: [0, 0, 0], prof: [[0.55, 0.2, 'dark'], [0.59, 0.19, 'dark'], [0.6, 0.15], [0.625, 0.165], [0.645, 0.125], [0.67, 0.142], [0.69, 0.102], [0.715, 0.118], [0.735, 0.082], [0.76, 0.096], [0.78, 0.062], [0.805, 0.076], [0.825, 0.046], [0.85, 0.058], [0.87, 0.032], [0.89, 0.04], [0.91, 0.02], [0.985, 0]] }],
+      ['lathe', { m: 'trim', at: [0.585, 0, 0], prof: [[-0.02, 0.21], [0.015, 0.205], [0.02, 0.17], [0.02, 0]] }],
+      // fore hatch with a grille, and the ore baskets
+      ['plate', { m: 'ochre', at: [0.215, 0, 0], y: [0.12, 0.215], b: 0.018, slope: 0.012, shape: box(-0.19, 0.18, -0.18, 0.18), frame: [0.055, 'ochre', 'hole'], rivets: [0.12, 0.011, 'trim'] }],
+      ['tube', { m: 'steel', repeat: [5, 0.05, 0, 0], r: 0.008, pts: [[0.115, 0.208, -0.12], [0.115, 0.208, 0.12]] }], ['tube', { m: 'steel', repeat: [5, 0, 0, 0.05], r: 0.008, pts: [[0.09, 0.212, -0.1], [0.34, 0.212, -0.1]] }],
+      ['plate', { m: 'hull', y: [0.2, 0.232], b: 0.008, shape: box(0.275, 0.315, -0.185, 0.185) }],
+      ['plate', { m: 'ochre', sym: 1, at: [-0.22, 0, 0.385], y: [-0.14, 0.15], b: 0.03, shape: box(-0.215, 0.215, -0.18, 0.18), frame: [0.05, 'ochre', 'hole'] }],
+      ['lathe', { m: 'rock', axis: 'y', flat: 1, seg: 6, twist: 1, sq: [1.1, 0.95], each: [[-0.33, 0.1, -0.47], [-0.23, 0.13, -0.48, 20, 30, 0], [-0.13, 0.1, -0.47, 0, 70, 10], [-0.33, 0.12, -0.375, 10, 50, 0], [-0.235, 0.16, -0.375, 0, 15, 20], [-0.14, 0.12, -0.38, 0, 40, 0], [-0.33, 0.1, -0.285, 0, 80, 0], [-0.23, 0.13, -0.285, 25, 10, 0], [-0.14, 0.1, -0.29, 0, 35, 0]], prof: [[-0.05, 0], [-0.03, 0.052], [0.02, 0.06], [0.05, 0.035], [0.06, 0]] }],
+      ['tube', { m: 'steel', repeat: [4, 0.062, 0, 0], r: 0.008, pts: [[-0.35, 0.135, 0.26], [-0.35, 0.135, 0.51]] }], ['tube', { m: 'steel', repeat: [5, 0, 0, 0.055], r: 0.008, pts: [[-0.385, 0.138, 0.275], [-0.11, 0.138, 0.275]] }], ['plate', { m: 'hull', at: [-0.17, 0, 0.385], y: [0.13, 0.172], b: 0.01, shape: box(-0.07, 0.07, -0.19, 0.19), rivets: [0.12, 0.01, 'trim'] }],
+      ['plate', { m: 'yellow', sym: 1, at: [-0.035, 0.148, 0.385], y: [0, 0.012], b: 0.003, shape: box(-0.02, 0.022, -0.16, 0.16) }], ['plate', { m: 'black', sym: 1, at: [-0.034, 0.156, 0.255], repeat: [4, 0, 0, 0.085], y: [0, 0.008], b: 0.002, shape: [[-0.022, -0.02], [0.022, 0.0], [0.022, 0.03], [-0.022, 0.01]] }],
+      ['lathe', { m: 'ochre', axis: 'y', at: [-0.5, 0.14, 0], prof: [[-0.02, 0.07], [0.025, 0.065, 'hull'], [0.05, 0.035, 'hull'], [0.055, 0]] }],
+      ['plate', { m: 'cyan', sym: 1, on: 1, each: [[-0.57, 0.2, 0], [-0.35, 0.3, 0], [-0.17, 0.3, 0], [0.16, 0.36, 0], [0.44, 0.22, 0]], y: [-0.01, 0.018], b: 0.006, shape: box(-0.022, 0.022, -0.016, 0.016) }], ['plate', { m: 'steel', sym: 1, on: 1, each: [[0.22, 0.42, 0], [0.32, 0.42, 0]], y: [-0.01, 0.016], b: 0.006, shape: { gear: [6, 0.03, 0.026] } }],
+      ['lathe', { m: 'ochre', sym: 1, at: [0, 0, 0.385], prof: [[-0.53, 0.08, 'dark'], [-0.51, 0.115], [-0.46, 0.125], [-0.42, 0.11], [-0.4, 0]] }], ['engine', { at: [-0.7, 0, 0.385], sym: 1, r: 0.115, len: 0.16, shell: 'hull', waist: 0.75, flute: 9 }],
+    ] },
+    npc_hauler: { name: 'Hauler', family: 'hauler', aspect: 208 / 384, unarmed: 1, mats: { hull: [0x5d9690, 'paint', 0.34, 0.7, 0.08], hull2: [0x41706e, 'paint', 0.34, 0.7, 0.08], belly: [0x355250, 'paint', 0.3, 0.8, 0.1], pod: [0x85787c, 'paint', 0.34, 0.8, 0.08], lime: [0x9fb83c, 'paint', 0.3, 0.7, 0.05], brick: [0xc85a38, 'paint', 0.3, 0.7, 0.05], ochre: [0xd29a3c, 'paint', 0.3, 0.7, 0.05], cyan: [0x3cecff, 'glow', 0.4, 0], amber: [0xffd34a, 'glow', 0.4, 0] }, jet: { idle: [0xe4fbff, 0x2ab4ff], hot: [0xf0fdff, 0x38c4ff] }, tow: [-0.5, 0.18, 0], parts: [
+      ['hull', { m: 'hull', round: 3, secs: [[-0.54, 0.15, 0.13, 0.13], [-0.42, 0.2, 0.15, 0.16], [-0.16, 0.24, 0.13, 0.18], [-0.08, 0.325, 0.13, 0.18], [0.24, 0.33, 0.13, 0.18], [0.32, 0.305, 0.155, 0.17], [0.6, 0.27, 0.15, 0.15], [0.82, 0.18, 0.115, 0.115], [0.94, 0.09, 0.07, 0.07], [0.985, 0.02, 0.02, 0.02]], cols: [-0.54, -0.36, -0.08, 0.27, 0.6, 0.8, 0.985], rows: [0, 0.22, 0.4, 0.6, 1], key: { h: 'hull', d: 'hull2', b: 'belly' }, paint: 'hdhhhh hdhhdh hdhdhh bbbbbb', bands: [{ m: 'cyan', x: [-0.52, -0.49], q: [0, 0.5], h: 0.01 }, { m: 'hull2', x: [0.24, 0.3], q: [0, 0.5], h: 0.02 }, { m: 'hull2', x: [0.6, 0.63], q: [0, 0.5], h: 0.012 }, { m: 'hull2', x: [0.68, 0.9], q: [0.0, 0.12], h: 0.012 }] }],
+      // three crates, strapped down in a well
+      ['plate', { m: 'dark', y: [0.05, 0.14], b: 0.012, shape: box(-0.36, 0.26, -0.24, 0.24) }],
+      ['plate', { m: 'ochre', at: [-0.05, 0, 0.12], y: [0.1, 0.25], b: 0.012, shape: box(-0.29, 0.29, -0.115, 0.115), frame: [0.022, 'ochre', 'belly'], rivets: [0.1, 0.009, 'trim'] }],
+      ['plate', { m: 'brick', at: [0.12, 0, -0.035], y: [0.1, 0.3], b: 0.014, shape: box(-0.15, 0.15, -0.18, 0.12), frame: [0.028, 'brick', 'orange'] }],
+      ['plate', { m: 'lime', at: [-0.08, 0, -0.14], rot: [0, 2, 0], y: [0.1, 0.36], b: 0.014, shape: box(-0.19, 0.19, -0.15, 0.15), frame: [0.03, 'lime', 'lime'], rivets: [0.4, 0.014, 'trim'] }], ['tube', { m: 'lime', at: [-0.08, 0.357, -0.14], r: 0.013, pts: [[-0.17, 0, -0.13], [0.17, 0, 0.13]] }], ['tube', { m: 'lime', at: [-0.08, 0.357, -0.14], r: 0.013, pts: [[-0.17, 0, 0.13], [0.17, 0, -0.13]] }],
+      ['tube', { m: 'trim', r: 0.011, pts: [[0.09, 0.12, 0.245], [0.09, 0.262, 0.235], [0.09, 0.262, 0.08]] }], ['tube', { m: 'trim', r: 0.011, pts: [[-0.2, 0.12, 0.245], [-0.2, 0.262, 0.235], [-0.2, 0.262, 0.02]] }],
+      // bridge, vents, lamps
+      ['plate', { m: 'hull', at: [0.44, 0, 0], y: [0.12, 0.235], b: 0.024, slope: 0.03, shape: [[-0.14, -0.12], [0.08, -0.12], [0.15, -0.07], [0.15, 0.07], [0.08, 0.12], [-0.14, 0.12]] }], ['tube', { m: 'amber', r: 0.012, pts: [[0.47, 0.228, 0.087], [0.535, 0.22, 0.075], [0.563, 0.212, 0.03], [0.563, 0.212, -0.03], [0.535, 0.22, -0.075]] }], ['plate', { m: 'hull2', at: [0.385, 0, -0.04], y: [0.22, 0.262], b: 0.012, slope: 0.01, shape: box(-0.055, 0.055, -0.04, 0.04) }],
+      ['plate', { m: 'dark', sym: 1, on: [0.44, 0.27, 0], y: [-0.01, 0.016], b: 0.006, shape: box(-0.07, 0.07, -0.028, 0.028), frame: [0.012, 'hull2', 'hole'] }], ['plate', { m: 'cyan', sym: 1, on: 1, each: [[-0.02, 0.45, 0], [0.06, 0.45, 0], [0.14, 0.45, 0], [0.4, 0.45, 0], [0.5, 0.45, 0]], y: [-0.005, 0.014], b: 0.004, shape: box(-0.022, 0.022, -0.01, 0.01) }],
+      ['lathe', { m: 'pod', at: [0, 0, 0], prof: [[-0.6, 0.08, 'dark'], [-0.59, 0.125], [-0.54, 0.14], [-0.53, 0]] }], ['engine', { at: [-0.72, 0, 0], r: 0.1, len: 0.14, shell: 'pod', small: 1 }],
+      // engine pods
+      ['lathe', { m: 'pod', sym: 1, at: [0, 0.02, 0.345], prof: [[-0.56, 0.07, 'dark'], [-0.55, 0.1, 'dark'], [-0.52, 0.105], [-0.5, 0.125], [-0.34, 0.135, 'cyan'], [-0.32, 0.135], [-0.22, 0.12, 'dark'], [-0.18, 0.09, 'dark'], [-0.17, 0]] }],
+      ['plate', { m: 'pod', sym: 1, at: [-0.42, 0.145, 0.35], y: [-0.02, 0.022], b: 0.01, shape: box(-0.08, 0.08, -0.028, 0.028) }], ['plate', { m: 'pod', sym: 1, y: [0, 0.03], b: 0.01, shape: [[-0.5, 0.44], [-0.36, 0.44], [-0.38, 0.51], [-0.5, 0.52]] }], ['tube', { m: 'dark', sym: 1, r: 0.017, pts: [[-0.2, 0.06, 0.36], [-0.13, 0.07, 0.36], [-0.09, 0.06, 0.3]] }],
+      ['engine', { at: [-0.71, 0.02, 0.345], sym: 1, r: 0.11, len: 0.16, shell: 'pod', flute: 11 }],
+    ] },
+    npc_trader: { name: 'Trader', family: 'hauler', aspect: 184 / 384, unarmed: 1, mats: { hull: [0xefe6d2, 'paint', 0.36, 0.35, 0.02], hull2: [0xdccfb4, 'paint', 0.36, 0.4, 0.03], belly: [0xa89a86, 'paint', 0.3, 0.5, 0.05], trim: [0xdba63c, 'metal', 0.6, 0.35, 0.04], dark: [0x4c4a48, 'metal', 0.4, 0.5, 0.05], leather: [0xc87a34, 'paint', 0.3, 0.6, 0.05], rope: [0xa85c28, 'cloth', 0.2, 0.3], glass: [0x18b4d0, 'glass', 0.9, 0], white: [0xffffff, 'glow', 0.4, 0] }, jet: { idle: [0xd8fbff, 0x1aa4ff], hot: [0xeafdff, 0x28b4ff] }, tow: [-0.24, 0.17, 0], parts: [
+      ['hull', { m: 'hull', round: 2.2, secs: [[-0.31, 0.12, 0.11, 0.11], [-0.2, 0.19, 0.15, 0.15], [0.2, 0.28, 0.17, 0.18], [0.42, 0.295, 0.165, 0.18], [0.66, 0.25, 0.14, 0.15], [0.84, 0.16, 0.1, 0.11], [0.95, 0.06, 0.05, 0.05], [0.985, 0.01, 0.01, 0.01]], cols: [-0.31, -0.02, 0.36, 0.74, 0.985], rows: [0, 0.5, 1], key: { h: 'hull', b: 'belly' }, paint: 'hhhh bbbb', bands: [{ m: 'trim', x: [0.44, 0.92], q: [0.36, 0.44], h: 0.012 }, { m: 'trim', x: [-0.18, -0.1], q: [0, 0.5], h: 0.012 }] }],
+      ['lathe', { m: 'hull', sym: 1, at: [0, -0.01, 0.315], rot: [0, 6, 0], sq: [1, 1], seg: 20, prof: [[-0.225, 0.11, 'dark'], [-0.22, 0.132], [-0.15, 0.14, 'trim'], [-0.08, 0.142], [0.08, 0.135], [0.25, 0.09], [0.38, 0.03], [0.4, 0]] }],
+      ['tube', { m: 'trim', sym: 1, r: 0.013, pts: [[-0.1, 0.125, 0.225], [0.1, 0.15, 0.19], [0.36, 0.13, 0.185]] }],
+      // blue canopy, and the parcel tied on with rope
+      ['lathe', { m: 'hull2', axis: 'y', at: [0.535, 0.09, 0], prof: [[0, 0.215], [0.03, 0.212], [0.045, 0.19], [0.05, 0]] }], ['dome', { m: 'glass', at: [0.535, 0.12, 0], r: [0.185, 0.15, 0.185], ribs: 0, rim: 'hull2' }],
+      ['plate', { m: 'leather', at: [0.09, 0, 0], rot: [0, -2, 0], y: [0.12, 0.275], b: 0.028, slope: 0.01, shape: box(-0.19, 0.19, -0.155, 0.155) }], ['tube', { m: 'rope', r: 0.014, repeat: [2, 0.16, 0, 0], pts: [[0.015, 0.14, -0.175], [0.015, 0.268, -0.15], [0.015, 0.288, 0], [0.015, 0.268, 0.15], [0.015, 0.14, 0.175]] }], ['tube', { m: 'rope', r: 0.014, pts: [[-0.12, 0.14, 0.02], [-0.1, 0.268, 0.02], [0.09, 0.29, 0], [0.27, 0.268, -0.02], [0.3, 0.14, -0.02]] }], ['lathe', { m: 'rope', axis: 'y', at: [0.1, 0.27, 0], prof: [[0, 0.036], [0.035, 0.034], [0.045, 0]] }],
+      ['lathe', { m: 'dark', prof: [[-0.41, 0.1], [-0.4, 0.112], [-0.3, 0.115], [-0.29, 0]] }], ['engine', { at: [-0.43, 0, 0], r: 0.085, len: 0.05, small: 1 }],
+      ['engine', { at: [-0.5, -0.01, 0.34], sym: 1, r: 0.14, len: 0.27, shell: 'dark', lip: 'trim', waist: 0.52 }], ['lathe', { m: 'trim', sym: 1, at: [0, -0.01, 0.338], prof: [[-0.275, 0.075], [-0.27, 0.095], [-0.235, 0.095], [-0.23, 0.07]] }],
+    ] },
+    npc_tug: { name: 'Treasure tug', family: 'hauler', aspect: 252 / 384, mats: { hull: [0xe6e0d4, 'paint', 0.4, 0.6, 0.04], hull2: [0x1f6e72, 'paint', 0.44, 0.5, 0.07], belly: [0x54606a, 'paint', 0.3, 0.7, 0.08], trim: [0xcf9a44, 'metal', 0.62, 0.4, 0.05], dark: [0x3c4046, 'metal', 0.5, 0.5, 0.05], steel: [0x8c939c, 'metal', 0.6, 0.4, 0.05], cyan: [0x58f0ff, 'glow', 0.4, 0], amber: [0xffc23c, 'glow', 0.4, 0] }, jet: { idle: [0xdcfaff, 0x1e7cff], hot: [0xeefcff, 0x2c94ff] }, tow: [-0.52, 0.23, 0], parts: [
+      ['hull', { m: 'hull', round: 2.7, secs: [[-0.62, 0.15, 0.14, 0.15], [-0.52, 0.19, 0.17, 0.18], [-0.24, 0.235, 0.19, 0.21], [0.02, 0.3, 0.2, 0.22], [0.24, 0.305, 0.195, 0.21], [0.5, 0.235, 0.17, 0.18], [0.76, 0.15, 0.12, 0.13], [0.93, 0.085, 0.075, 0.08], [0.98, 0.05, 0.04, 0.05]], cols: [-0.62, -0.48, -0.24, 0.1, 0.4, 0.52, 0.72, 0.98], rows: [0, 0.26, 0.5, 1], key: { w: 'hull', t: 'hull2', g: 'trim', b: 'belly' }, paint: 'twwwwww twwwwtw bbbbbbb', bands: [{ m: 'trim', x: [-0.5, -0.45], q: [0, 0.5], h: 0.014 }, { m: 'trim', x: [0.17, 0.215], q: [0, 0.5], h: 0.01 }, { m: 'trim', x: [0.505, 0.55], q: [0.12, 0.5], h: 0.012 }, { m: 'trim', x: [0.72, 0.765], q: [0.12, 0.5], h: 0.012 }] }],
+      ['plate', { m: 'hull2', y: [0.14, 0.225], at: [-0.37, 0, 0], b: 0.016, slope: 0.012, shape: box(-0.17, 0.12, -0.05, 0.05) }], ['plate', { m: 'cyan', at: [-0.28, 0.22, 0], y: [0, 0.012], b: 0.004, shape: box(-0.017, 0.017, -0.035, 0.035) }],
+      // the treasure chest
+      ['plate', { m: 'dark', at: [0.1, 0, 0], y: [0.14, 0.23], b: 0.014, shape: [[-0.28, -0.13], [-0.2, -0.21], [0.2, -0.21], [0.28, -0.13], [0.28, 0.13], [0.2, 0.21], [-0.2, 0.21], [-0.28, 0.13]] }], ['plate', { m: 'hull2', at: [0.1, 0, 0], y: [0.18, 0.33], b: 0.03, slope: 0.024, shape: [[-0.255, -0.12], [-0.185, -0.185], [0.185, -0.185], [0.255, -0.12], [0.255, 0.12], [0.185, 0.185], [-0.185, 0.185], [-0.255, 0.12]], rivets: [0.085, 0.013, 'trim'] }],
+      ['plate', { m: 'dark', each: [[-0.025, 0, 0], [0.225, 0, 0]], y: [0.2, 0.345], b: 0.014, slope: 0.012, shape: box(-0.026, 0.026, -0.19, 0.19), rivets: [0.12, 0.009, 'trim'] }], ['plate', { m: 'trim', each: [[-0.025, 0.34, 0], [0.225, 0.34, 0]], y: [0, 0.022], b: 0.006, shape: box(-0.036, 0.036, -0.036, 0.036), frame: [0.016, 'trim', 'hole'] }],
+      ['plate', { m: 'cyan', sym: 1, at: [-0.06, 0.225, 0.2], repeat: [6, 0.065, 0, 0], y: [0, 0.014], b: 0.004, shape: box(-0.018, 0.018, -0.009, 0.009) }], ['plate', { m: 'cyan', sym: 1, on: 1, each: [[0.03, 0.34, 0], [0.13, 0.35, 0], [0.28, 0.32, 0], [0.46, 0.33, 0], [0.63, 0.33, 0]], y: [-0.01, 0.018], b: 0.007, shape: box(-0.026, 0.026, -0.016, 0.016) }],
+      // bridge
+      ['plate', { m: 'hull', at: [0.62, 0, 0], y: [0.1, 0.225], b: 0.02, slope: 0.03, shape: [[-0.16, -0.095], [0.09, -0.095], [0.165, -0.045], [0.165, 0.045], [0.09, 0.095], [-0.16, 0.095]] }], ['tube', { m: 'trim', r: 0.011, pts: [[0.67, 0.2, 0.083], [0.735, 0.19, 0.066], [0.765, 0.185, 0.022], [0.765, 0.185, -0.022], [0.735, 0.19, -0.066], [0.67, 0.2, -0.083]] }], ['plate', { m: 'cyan', sym: 1, each: [[0.7, 0.215, 0.045, 0, -35, 0], [0.63, 0.218, 0.055, 0, 0, 0]], y: [0, 0.012], b: 0.004, shape: box(-0.02, 0.02, -0.01, 0.01) }], ['plate', { m: 'amber', sym: 1, at: [0.53, 0.218, 0.05], y: [0, 0.012], b: 0.004, shape: box(-0.016, 0.016, -0.012, 0.012) }],
+      // engine pods, banded in gold
+      ['lathe', { m: 'hull2', sym: 1, at: [0, 0.02, 0.435], prof: [[-0.56, 0.12, 'dark'], [-0.55, 0.155, 'dark'], [-0.53, 0.175, 'trim'], [-0.45, 0.19], [-0.32, 0.198], [-0.14, 0.186, 'trim'], [-0.065, 0.17, 'hull'], [-0.01, 0.15], [0.08, 0.105, 'trim'], [0.13, 0.075, 'dark'], [0.15, 0.04, 'dark'], [0.16, 0]] }], ['plate', { m: 'dark', sym: 1, at: [-0.31, 0.212, 0.44], y: [-0.02, 0.012], b: 0.006, shape: box(-0.19, 0.19, -0.028, 0.028) }], ['plate', { m: 'trim', sym: 1, at: [-0.33, 0.212, 0.44], y: [-0.02, 0.026], b: 0.01, shape: box(-0.09, 0.09, -0.06, 0.06), frame: [0.018, 'trim', 'cyan'] }],
+      ['plate', { m: 'trim', sym: 1, at: [-0.29, 0.03, 0.245], y: [-0.05, 0.1], b: 0.012, shape: box(-0.06, 0.06, -0.05, 0.05) }], ['tube', { m: 'trim', sym: 1, r: 0.026, pts: [[0.24, 0.04, 0.3], [0.25, 0.03, 0.42]] }], ['gun', { kind: 'twin', sym: 1, at: [0.18, 0.03, 0.425], r: 0.042, len: 0.12, bar: 0.13, gap: 0.018 }],
+      ['engine', { at: [-0.69, 0.02, 0.435], sym: 1, r: 0.14, len: 0.14, shell: 'dark', lip: 'steel', flute: 14 }], ['engine', { at: [-0.67, 0, 0], r: 0.11, len: 0.07, shell: 'dark', small: 1 }],
+    ] },
+    reva: { name: 'Reva', family: 'hauler', aspect: 1, mats: { hull: [0xb4502f, 'paint', 0.36, 0.7, 0.07], hull2: [0x8f3c26, 'paint', 0.34, 0.8, 0.08], belly: [0x5c2c20, 'paint', 0.3, 0.8, 0.1], yellow: [0xf0ae24, 'paint', 0.4, 0.5, 0.03], steel: [0x86888e, 'metal', 0.6, 0.5, 0.05], glass: [0x3c3e44, 'glass', 0.9, 0], rivet: [0x7c3a28, 'metal', 0.5, 0.5, 0.05] }, jet: { idle: [0xe4feff, 0x2cc4ff], hot: [0xfff2b4, 0xff7a18] }, tow: [-0.45, 0.17, 0], parts: [
+      ['hull', { m: 'hull', prof: [[0, 1], [0.5, 0.94], [0.9, 0.5], [1, 0], [0.86, -0.6], [0, -1]], lin: 1, secs: [[-0.33, 0.2, 0.13, 0.13], [0.0, 0.21, 0.145, 0.14], [0.24, 0.195, 0.135, 0.13], [0.52, 0.145, 0.105, 0.1], [0.94, 0.02, 0.02, 0.02], [0.97, 0.005, 0.005, 0.005]], cols: [-0.33, 0.52, 0.97], rows: [0, 0.6, 1], key: { h: 'hull', b: 'belly' }, paint: 'hh bb', rake: 0.12 }],
+      ['studs', { m: 'rivet', sym: 1, r: 0.0125, pts: [[-0.27, 0.34], [-0.16, 0.34], [-0.05, 0.34], [0.06, 0.34], [0.17, 0.34], [0.28, 0.34], [0.38, 0.34], [0.62, 0.3], [0.72, 0.28], [0.82, 0.24], [0.62, 0.08]] }],
+      ['hull', { m: 'hull2', prof: [[0, 1], [0.8, 0.95], [1, 0.6], [1, -0.4], [0.7, -1], [0, -1]], lin: 1, secs: [[-0.55, 0.185, 0.12, 0.12], [-0.52, 0.2, 0.14, 0.135], [-0.335, 0.205, 0.14, 0.135]], cols: [-0.55, -0.335], rows: [0, 0.6, 1], key: { h: 'hull', b: 'belly' }, paint: 'h b', rivet: 1 }],
+      ['plate', { m: 'hull', at: [-0.44, 0, 0], y: [0.11, 0.17], b: 0.012, shape: box(-0.08, 0.09, -0.12, 0.1), rivets: [0.2, 0.011, 'rivet'] }], ['plate', { m: 'hole', at: [-0.38, 0.165, -0.075], repeat: [4, 0, 0, 0.045], y: [0, 0.012], b: 0.004, shape: box(-0.045, 0.045, -0.013, 0.013) }],
+      ['plate', { m: 'yellow', sym: 1, y: [-0.02, 0.03], b: 0.01, taper: [0.2, 0.55, 0.6], shape: [[-0.42, 0.18], [0.05, 0.18], [-0.38, 0.545], [-0.63, 0.545]] }], ['plate', { m: 'hull', sym: 1, y: [-0.024, 0.036], b: 0.008, taper: [0.2, 0.55, 0.65], shape: [[-0.425, 0.17], [-0.1, 0.17], [-0.415, 0.485], [-0.595, 0.485]] }],
+      // canopy with its long fairing
+      ['plate', { m: 'hull', at: [0.08, 0, 0], y: [0.1, 0.17], b: 0.018, slope: 0.02, shape: [[-0.13, -0.06], [-0.09, -0.1], [0.08, -0.1], [0.14, -0.05], [0.34, -0.022], [0.34, 0.022], [0.14, 0.05], [0.08, 0.1], [-0.09, 0.1], [-0.13, 0.06]] }], ['plate', { m: 'glass', at: [0.08, 0, 0], y: [0.14, 0.196], b: 0.02, slope: 0.012, shape: [[-0.1, -0.045], [-0.07, -0.076], [0.07, -0.076], [0.1, -0.045], [0.1, 0.045], [0.07, 0.076], [-0.07, 0.076], [-0.1, 0.045]] }],
+      ['plate', { m: 'hull', at: [-0.125, 0, -0.24], y: [-0.03, 0.07], b: 0.014, shape: box(-0.06, 0.05, -0.05, 0.05) }], ['lathe', { m: 'lamp', axis: 'y', at: [-0.12, 0.07, -0.245], prof: [[-0.01, 0.034, 'trim'], [0.008, 0.026], [0.02, 0]] }],
+      ['tube', { m: 'hull', sym: 1, r: 0.017, pts: [[0.08, 0.02, 0.2], [0.11, 0.02, 0.255], [0.26, 0.02, 0.24], [0.37, 0.02, 0.2], [0.38, 0.02, 0.17]] }], ['lathe', { m: 'lamp', at: [0.35, 0.05, -0.215], axis: 'y', prof: [[0, 0.02], [0.012, 0]] }],
+      ['gun', { kind: 'twin', at: [0.08, 0.0, 0.285], r: 0.036, len: 0.12, bar: 0.29, gap: 0.016, tip: 'hull' }],
+      ['lathe', { m: 'steel', prof: [[-0.65, 0.09, 'dark'], [-0.64, 0.115], [-0.56, 0.12, 'dark'], [-0.54, 0]] }], ['engine', { at: [-0.75, 0, 0], r: 0.09, len: 0.12, flute: 10 }],
+    ] },
   };
+
+  // ── the player's drones: three classes in three tiers ───────────────────
+  // The class is the outline: attack a slim dart with wings swept forward, tank a broad block behind a bow shield,
+  // repair an open frame with tool arms. The tier is the livery, as in DRONES.tierCol, and the amount of it.
+  // mounts: the sockets for up to three modules (FITTINGS), drawn empty unless something is fitted.
+  const TIER = [
+    { name: 'Basic', aspect: 142 / 178, jet: { idle: [0xe4fbff, 0x2a8cff], hot: [0xf0fbff, 0x3a9aff] }, mats: { hull: [0x5b93cc, 'paint', 0.34, 0.8, 0.05], hull2: [0x3f6a9a, 'paint', 0.34, 0.8, 0.08], plate: [0x86aed2, 'paint', 0.36, 0.8, 0.05], trim: [0x8d98ac, 'metal', 0.5, 0.6, 0.05], glow: [0xbfe4ff, 'glow', 0.4, 0] } },
+    { name: 'Reinforced', aspect: 173 / 200, jet: { idle: [0xe2fff8, 0x00c8b4], hot: [0xeafff8, 0x14e8c8] }, mats: { hull: [0x2fb8a6, 'paint', 0.4, 0.5, 0.06], hull2: [0x1d7f7c, 'paint', 0.4, 0.5, 0.08], plate: [0xf0e3bc, 'paint', 0.36, 0.4, 0.04], glow: [0x3cffe2, 'glow', 0.4, 0] } },
+    { name: 'Armored', aspect: 190 / 200, jet: { idle: [0xf4e4ff, 0x9a48ff], hot: [0xfaeeff, 0xb464ff] }, mats: { hull: [0x5d4894, 'paint', 0.6, 0.25, 0.07], hull2: [0x382f58, 'paint', 0.6, 0.25, 0.08], plate: [0x8a72c4, 'paint', 0.62, 0.2, 0.05], trim: [0xf0b850, 'metal', 0.7, 0.2, 0.04], glow: [0xc98aff, 'glow', 0.4, 0] } },
+  ];
+  const DRONE = {
+    attack: { name: 'Attack', mounts: [[0.14, 0.205, 0], [0.06, 0.05, 0.42], [0.06, 0.05, -0.42]], parts: t => [
+      ['hull', { m: 'hull', round: 2.5, secs: [[-0.64, 0.11, 0.1, 0.1], [-0.5, 0.18, 0.16, 0.16], [-0.12, 0.215, 0.19, 0.2], [0.36, 0.2, 0.17, 0.18], [0.7, 0.14, 0.115, 0.12], [0.92, 0.05, 0.045, 0.05]], cols: [-0.64, -0.36, -0.02, 0.38, 0.66, 0.92], rows: [0, 0.27, 0.6, 1], key: { h: 'hull', d: 'hull2', p: 'plate' }, paint: ['hhhhh hhhhd ddddd', 'hphph hhhhh ddddd', 'hphpp hhhhp ddddd'][t],
+        bands: t ? [{ m: 'trim', x: [0.63, 0.68], q: [0, 1], h: 0.014 }, ...(t > 1 ? [{ m: 'glow', x: [0.3, 0.62], q: [0.27, 0.36], h: 0.012 }, { m: 'trim', x: [-0.4, -0.35], q: [0, 1], h: 0.014 }] : [])] : [] }],
+      ['lathe', { m: 'trim', at: [0.9, 0, 0], prof: [[-0.03, 0.075], [0.03, 0.07], [0.03, 0.05, 'lamp'], [0.07, 0.03, 'lamp'], [0.08, 0, 'lamp']] }],
+      ['plate', { m: 'lamp', sym: 1, on: [0.62, 0.3, 0], y: [-0.01, 0.022], b: 0.006, shape: box(-0.055, 0.055, -0.024, 0.024) }],
+      ['plate', { m: t ? 'plate' : 'hull2', y: [0.12, 0.235], b: 0.02, slope: 0.02, shape: box(-0.44, -0.12, -0.105, 0.105), ...(t && { rivets: [0.1, 0.014, 'trim'] }) }],
+      ['plate', { m: t ? 'hull' : 'plate', sym: 1, y: [-0.04, 0.05], b: 0.016, taper: [0.2, 0.75, 0.6], ...(t && { frame: [0.04, 'trim', 'hull'] }), shape: [[-0.5, 0.12], [-0.06, 0.12], [0.2, 0.42], [0.52, 0.7], [0.5, 0.78], [0.3, 0.78], [-0.12, 0.5]] }],   // wings, swept forward
+      ...(t > 1 ? [['plate', { m: 'glow', sym: 1, y: [0.0, 0.056], b: 0.006, taper: [0.2, 0.75, 0.65], shape: [[-0.12, 0.44], [0.31, 0.73], [0.36, 0.71], [-0.08, 0.39]] }], ['plate', { m: 'plate', sym: 1, y: [-0.03, 0.045], b: 0.012, taper: [0.2, 0.6, 0.6], frame: [0.03, 'trim', 'hull2'], shape: [[-0.62, 0.1], [-0.4, 0.12], [-0.58, 0.5], [-0.76, 0.56], [-0.78, 0.48]] }]] : []),
+      ['engine', { at: [-0.8, 0, 0], r: [0.12, 0.13, 0.15][t], len: 0.16, lip: 'glow' }],
+      ...(t ? [['lathe', { m: t > 1 ? 'hull2' : 'plate', sym: 1, at: [0, 0, 0.23], prof: [[-0.5, 0.075, 'dark'], [-0.48, 0.095], [-0.2, 0.095, 'trim'], [-0.14, 0.09, 'trim'], [0, 0.03], [0.01, 0]] }], ['engine', { at: [-0.62, 0, 0.23], sym: 1, r: 0.085, len: 0.12, lip: 'glow' }]] : []),
+    ] },
+    tank: { name: 'Tank', mounts: [[-0.02, 0.315, 0], [0.14, 0.17, 0.5], [0.14, 0.17, -0.5]], parts: t => [
+      ['hull', { m: 'hull', round: 3.6, secs: [[-0.64, 0.3, 0.15, 0.17], [-0.52, 0.42, 0.22, 0.22], [0, 0.46, 0.25, 0.24], [0.36, 0.42, 0.21, 0.22], [0.5, 0.34, 0.16, 0.18]], cols: [-0.64, -0.36, 0.0, 0.3, 0.5], rows: [0, 0.22, 0.42, 0.62, 1], key: { h: 'hull', d: 'hull2', p: 'plate' }, paint: ['hhhh hhhh dddd dddd', 'phhp hhhh dddd dddd', 'phph hhhh dddd dddd'][t], rivet: 1 }],
+      ['plate', { m: t ? 'plate' : 'hull2', y: [0.2, 0.3], b: 0.022, slope: 0.03, shape: { gear: [6, 0.23, 0.2] }, at: [-0.02, 0, 0] }],
+      ['plate', { m: t ? 'hull' : 'plate', y: [-0.2, 0.2], b: 0.02, slope: 0.012, ...(t && { frame: [0.03, 'trim', 'hull'] }), shape: [[0.16, 0.74], [0.42, 0.79], [0.6, 0.6], [0.78, 0.3], [0.82, 0], [0.78, -0.3], [0.6, -0.6], [0.42, -0.79], [0.16, -0.74], [0.4, -0.5], [0.53, -0.22], [0.55, 0], [0.53, 0.22], [0.4, 0.5]] }],   // bow shield
+      ...(t > 1 ? [['plate', { m: 'glow', y: [0.1, 0.216], b: 0.008, shape: [[0.51, 0.58], [0.69, 0.27], [0.72, 0], [0.69, -0.27], [0.51, -0.58], [0.46, -0.56], [0.63, -0.25], [0.66, 0], [0.63, 0.25], [0.46, 0.56]] }]] : []),
+      ['plate', { m: 'lamp', sym: 1, at: [0.79, 0.05, 0.19], rot: [0, -8, 0], y: [-0.03, 0.03], b: 0.008, shape: box(-0.02, 0.025, -0.06, 0.06) }],
+      ['plate', { m: 'hull2', sym: 1, y: [-0.17, 0.15], b: 0.03, slope: 0.02, ...(t === 1 && { rivets: [0.14, 0.018, 'trim'] }), shape: [[-0.6, 0.38], [0.3, 0.38], [0.3, 0.6], [0.2, 0.68], [-0.5, 0.68], [-0.6, 0.6]] }],   // side armour
+      ...(t > 1 ? [['plate', { m: 'plate', sym: 1, y: [0.02, 0.22], b: 0.022, slope: 0.02, frame: [0.035, 'trim', 'plate'], shape: [[-0.66, 0.46], [-0.16, 0.46], [-0.16, 0.86], [-0.3, 0.92], [-0.6, 0.86]] }], ['tube', { m: 'glow', sym: 1, r: 0.022, pts: [[-0.5, 0.215, 0.2], [-0.34, 0.24, 0.2]] }]] : t ? [['plate', { m: 'plate', sym: 1, y: [0.0, 0.19], b: 0.02, slope: 0.02, shape: [[-0.56, 0.5], [-0.14, 0.5], [-0.14, 0.76], [-0.24, 0.8], [-0.5, 0.78]], rivets: [0.14, 0.016, 'trim'] }]] : []),
+      ['engine', { at: [-0.78, 0, 0.17], sym: 1, r: [0.115, 0.135, 0.14][t], len: 0.16, lip: 'glow' }],
+      ...(t > 1 ? [['engine', { at: [-0.72, 0, 0.5], sym: 1, r: 0.11, len: 0.13, lip: 'glow' }]] : []),
+    ] },
+    repair: { name: 'Repair', mounts: [[0.24, 0.185, 0], [-0.04, 0.076, 0.52], [-0.04, 0.076, -0.52]], parts: t => [
+      ['hull', { m: 'hull', round: 2.3, secs: [[-0.42, 0.1, 0.12, 0.12], [-0.3, 0.2, 0.19, 0.18], [0.05, 0.225, 0.2, 0.2], [0.34, 0.18, 0.15, 0.16], [0.46, 0.09, 0.08, 0.09]], cols: [-0.42, -0.2, 0.12, 0.46], rows: [0, 0.3, 0.6, 1], key: { h: 'hull', d: 'hull2', p: 'plate' }, paint: ['hhh hhh ddd', 'hhp phh ddd', 'hhp phh ddd'][t] }],
+      ['plate', { m: 'white', y: [0.15, 0.225], at: [-0.1, 0, 0], b: 0.012, shape: [[-0.17, -0.06], [-0.06, -0.06], [-0.06, -0.17], [0.06, -0.17], [0.06, -0.06], [0.17, -0.06], [0.17, 0.06], [0.06, 0.06], [0.06, 0.17], [-0.06, 0.17], [-0.06, 0.06], [-0.17, 0.06]] }],   // the white cross
+      ['lathe', { m: 'lamp', at: [0.45, 0.0, 0], prof: [[0, 0.08, 'trim'], [0.02, 0.075, 'trim'], [0.02, 0.055], [0.05, 0.03], [0.055, 0]] }],
+      // the open frame: two rails and three struts
+      ['tube', { m: t ? 'trim' : 'hull2', sym: 1, r: [0.042, 0.048, 0.052][t], pts: [[-0.6, 0, 0.52], [0.34, 0, 0.52]] }], ['tube', { m: t ? 'trim' : 'hull2', sym: 1, r: 0.036, pts: [[-0.22, 0, 0.12], [-0.3, 0, 0.5]] }], ['tube', { m: t ? 'trim' : 'hull2', sym: 1, r: 0.036, pts: [[0.16, 0, 0.12], [0.2, 0, 0.5]] }],
+      ...(t ? [['plate', { m: 'plate', sym: 1, y: [-0.07, 0.075], b: 0.016, shape: box(-0.2, 0.14, 0.45, 0.61), rivets: [0.12, 0.014, 'trim'] }]] : []),
+      ...(t > 1 ? [['tube', { m: 'glow', closed: 1, r: 0.024, circle: [[-0.04, 0.1, 0], 0.34] }], ['plate', { m: 'plate', sym: 1, y: [-0.03, 0.05], b: 0.012, frame: [0.03, 'trim', 'hull2'], shape: [[-0.56, 0.56], [-0.3, 0.56], [-0.42, 0.82], [-0.66, 0.88]] }]] : []),
+      // tool arms with open claws
+      ['lathe', { m: 'steel', sym: 1, axis: 'y', at: [0.36, 0, 0.52], prof: [[-0.075, 0], [-0.075, 0.07], [0.075, 0.07], [0.08, 0]] }], ['tube', { m: 'plate', sym: 1, r: [0.046, 0.036], pts: [[0.36, 0.02, 0.52], [0.58, 0.05, 0.68], [0.74, 0.03, 0.54]] }],
+      ['plate', { m: 'trim', sym: 1, y: [-0.03, 0.05], b: 0.01, shape: [[0.7, 0.5], [0.78, 0.6], [0.94, 0.58], [0.96, 0.52], [0.85, 0.53], [0.8, 0.49], [0.83, 0.42], [0.93, 0.36], [0.9, 0.3], [0.76, 0.37]] }], ['lathe', { m: 'green', sym: 1, axis: 'y', at: [0.755, 0.05, 0.5], prof: [[-0.02, 0.045], [0.02, 0.04], [0.03, 0]] }],
+      ['lathe', { m: 'hull', sym: 1, at: [0, 0, 0.52], prof: [[-0.62, 0.08, 'dark'], [-0.6, 0.11], [-0.4, 0.115, 'trim'], [-0.36, 0.1], [-0.28, 0.05], [-0.27, 0]] }], ['engine', { at: [-0.74, 0, 0.52], sym: 1, r: [0.095, 0.1, 0.115][t], len: 0.13, lip: 'glow' }],
+      ...(t > 1 ? [['engine', { at: [-0.56, 0, 0], r: 0.11, len: 0.14, lip: 'glow' }]] : []),
+    ] },
+  };
+  for (const c in DRONE) TIER.forEach((q, t) => { SHIPS['drone_' + c + '_t' + t] = { name: q.name + ' ' + DRONE[c].name.toLowerCase() + ' drone', family: 'drone', aspect: q.aspect, jet: q.jet, mats: q.mats, cls: c, tier: t, mounts: DRONE[c].mounts, parts: DRONE[c].parts(t) }; });
+
+  // ── what can be fitted: a small mesh of its own, placed on a mount ──────
+  // muz: where shots leave; tip: where a beam leaves. Written round the mount, x forward.
+  const FITTINGS = {
+    laser: { muz: [[0.5, 0.1, 0]], parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.085], [0.04, 0.08], [0.05, 0.05], [0.06, 0]] }], ['plate', { m: 'steel', y: [0.04, 0.15], b: 0.016, slope: 0.014, shape: box(-0.13, 0.12, -0.065, 0.065) }], ['lathe', { m: 'steel', at: [0, 0.1, 0], prof: [[0.1, 0.045, 'trim'], [0.16, 0.042, 'trim'], [0.17, 0.027], [0.38, 0.024, 'cyan'], [0.47, 0.024, 'cyan'], [0.49, 0.012, 'cyan'], [0.5, 0]] }]] },
+    cannon: { muz: [[0.42, 0.11, 0]], parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.105], [0.05, 0.1], [0.06, 0]] }], ['lathe', { m: 'dark', at: [0, 0.11, 0], prof: [[-0.15, 0], [-0.15, 0.06], [-0.12, 0.09], [0.06, 0.09, 'trim'], [0.1, 0.08, 'trim'], [0.11, 0.06], [0.28, 0.06, 'steel'], [0.29, 0.085, 'steel'], [0.4, 0.085, 'steel'], [0.41, 0.055, 'hole'], [0.36, 0.05, 'hole'], [0.36, 0]] }]] },
+    missile: { muz: [[0.24, 0.14, 0.055], [0.24, 0.14, -0.055]], parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.085], [0.04, 0.08], [0.05, 0]] }], ['plate', { m: 'white', y: [0.03, 0.22], b: 0.018, shape: box(-0.17, 0.2, -0.125, 0.125), rivets: [0.12, 0.013, 'steel'] }], ['lathe', { m: 'dark', sym: 1, at: [0.19, 0.125, 0.057], prof: [[0, 0.052], [0.015, 0.05], [0.015, 0.036, 'red'], [0.06, 0.025, 'red'], [0.08, 0, 'red']] }]] },
+    repair: { tip: [0.48, 0.12, 0], parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.09], [0.06, 0.08], [0.09, 0.05], [0.1, 0]] }], ['tube', { m: 'orange', r: [0.042, 0.034], pts: [[0, 0.08, 0], [0.13, 0.24, 0]] }], ['lathe', { m: 'steel', axis: 'z', at: [0.13, 0.24, 0], prof: [[-0.055, 0], [-0.055, 0.05], [0.055, 0.05], [0.055, 0]] }], ['tube', { m: 'orange', r: [0.034, 0.028], pts: [[0.13, 0.24, 0], [0.34, 0.15, 0]] }], ['plate', { m: 'steel', sym: 1, at: [0.33, 0.14, 0], y: [-0.025, 0.025], b: 0.008, shape: [[0, 0], [0.03, 0.08], [0.13, 0.09], [0.16, 0.045], [0.09, 0.05], [0.06, 0]] }], ['lathe', { m: 'green', at: [0.36, 0.14, 0], prof: [[0, 0.036], [0.05, 0.026], [0.06, 0]] }]] },
+    remote: { tip: [0.17, 0.27, 0], parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.085], [0.04, 0.08], [0.05, 0.034], [0.15, 0.03], [0.16, 0]] }], ['lathe', { m: 'white', at: [0.02, 0.18, 0], rot: [0, 0, 35], prof: [[-0.05, 0], [-0.045, 0.05], [0.0, 0.13], [0.05, 0.175, 'trim'], [0.065, 0.17, 'trim'], [0.05, 0.155, 'steel'], [0.01, 0.1, 'steel'], [-0.015, 0.04, 'steel'], [-0.02, 0]] }], ['lathe', { m: 'steel', at: [0.02, 0.18, 0], rot: [0, 0, 35], prof: [[-0.02, 0.014], [0.09, 0.012, 'cyan'], [0.1, 0.034, 'cyan'], [0.15, 0.034, 'cyan'], [0.165, 0]] }]] },
+    utility: { parts: [['plate', { m: 'white', y: [-0.01, 0.12], b: 0.016, slope: 0.012, shape: box(-0.1, 0.1, -0.085, 0.085), frame: [0.022, 'trim', 'dark'] }], ['tube', { m: 'steel', r: 0.013, pts: [[-0.05, 0.1, 0.04], [-0.08, 0.32, 0.04]] }], ['lathe', { m: 'lamp', axis: 'y', at: [0.03, 0.11, -0.01], prof: [[0, 0.035], [0.02, 0.03], [0.03, 0]] }]] },
+  };
+  for (const id in FITTINGS) Object.assign(FITTINGS[id], { id, family: 'drone', aspect: 1 });
+  // Which part shows a module of the game's loadout: weapons by their item, or by name for the ones built in.
+  function fitting(m) { if (!m) return null; if (typeof m === 'string') return m; if (m.type !== 'weapon') return FITTINGS[m.type] ? m.type : 'utility'; const w = m.srcItem && m.srcItem.weapon, k = w ? w.type : /missile|torpedo|rocket/i.test(m.name) ? 'missile' : /cannon|gun|flak/i.test(m.name) ? 'cannon' : 'laser'; return FITTINGS[k] ? k : 'laser'; }
   for (const id in SHIPS) SHIPS[id].id = id;
+  const model = id => SHIPS[id] || FITTINGS[id];
 
   // ── building ────────────────────────────────────────────────────────────
   const rnd = seed => () => { seed = seed * 1103515245 + 12345 & 0x7fffffff; return seed / 0x7fffffff; };
@@ -363,13 +503,15 @@ const ShipRig = (() => {
     function rivet(p, n, r, s) { const x = norm(cross(n, abs(n[0]) > 0.8 ? [0, 0, 1] : [1, 0, 0])), y = cross(n, x), seg = close ? 8 : 5, ring = (k, h, l) => steps(0, seg - 1, seg - 1).map(j => { const a = j * TAU / seg, e = add(mul(x, cos(a)), mul(y, sin(a))); return V(add(p, add(mul(e, r * k), mul(n, h * r))), add(mul(e, 1 - l), mul(n, l)), s, 1); }), A = ring(1, -0.1, 0.25), t = V(add(p, mul(n, r * 0.62)), n, s, 1), B = close ? ring(0.72, 0.42, 0.6) : A; for (let j = 0; j < seg; j++) { const k = (j + 1) % seg; if (close) quad(A[j], A[k], B[k], B[j]); tri(B[j], B[k], t); } }
 
     for (const [type, o] of def.parts) {
-      if (o.fine && !close) continue; if (!PART[type]) throw Error(def.id + ': no part ' + type); const rep = o.repeat || [1, 0, 0, 0];
+      if (o.fine && !close) continue; if (!PART[type]) throw Error(def.id + ': no part ' + type); const rep = o.each ? [o.each.length, 0, 0, 0] : o.repeat || [1, 0, 0, 0];
       for (const side of o.sym ? [1, -1] : [1]) for (let i = 0; i < rep[0]; i++) {
         T = side > 0 ? ID : { ...ID, Z: [0, 0, -1] }; const d = mul(rep.slice(1), i);
-        if (o.on) { const [x, q, h] = add(o.on, d), n = hull.nor(x, q, 1), X = norm(sub(hull.P(x + 0.01, q, 1), hull.P(x - 0.01, q, 1))); T = join(T, { X, Y: n, Z: cross(X, n), O: add(hull.P(x, q, 1), mul(n, h || 0)) }); }
-        if (o.at) T = join(T, { ...ID, O: add(o.at, d) }); if (o.rot) T = join(T, turn(o.rot)); PART[type](o);
+        const e = o.each && o.each[i], put = e && e.slice(0, 3), spin = e ? e.length > 3 && e.slice(3) : o.rot;
+        if (o.on) { const [x, q, h] = put || add(o.on, d), n = hull.nor(x, q, 1), X = norm(sub(hull.P(x + 0.01, q, 1), hull.P(x - 0.01, q, 1))); T = join(T, { X, Y: n, Z: cross(X, n), O: add(hull.P(x, q, 1), mul(n, h || 0)) }); }
+        else if (put || o.at || o.repeat) T = join(T, { ...ID, O: put || add(o.at || ID.O, d) }); if (spin) T = join(T, turn(spin)); PART[type](o);
       }
     }
+    for (const p of def.mounts || []) { T = { ...ID, O: p }; PART.lathe({ m: 'dark', axis: 'y', seg: close ? 16 : 10, prof: [[-0.05, 0.1], [0.02, 0.1, 'trim'], [0.034, 0.094, 'trim'], [0.034, 0.07, 'dark'], [0.01, 0.062, 'hole'], [0.01, 0]] }); }   // empty sockets
     return { pos, nrm, col, mat, cell, lit, idx, jets, muz };
   }
 
@@ -403,7 +545,7 @@ const ShipRig = (() => {
     // light that flames and muzzles throw on the hull, and the places where damage shows
     const rand = rnd(def.id.length * 131 + def.parts.length), glow = (list, i, r, dx) => { let s = 0; for (const q of list) { const p = q.p || q, d = [p[0] + dx - P[i * 3], p[1] + 0.02 - P[i * 3 + 1], p[2] - P[i * 3 + 2]], l = hypot(...d) || 1, c = (d[0] * N[i * 3] + d[1] * N[i * 3 + 1] + d[2] * N[i * 3 + 2]) / l; s += max(0, c * 0.8 + 0.2) / (1 + l * l / (r * r)); } return min(1, s); }, hurt = [];
     for (let i = 0; i < n; i++) { m.col[i * 4 + 3] = pow(wt[i] ? sum[i] / wt[i] : 1, 1.5); m.lit[i * 4] = glow(m.jets, i, 0.09, -0.07); m.lit[i * 4 + 1] = glow(m.muz, i, 0.08, 0.03); }
-    for (let k = 0; k < 4000 && hurt.length < 5; k++) { const i = floor(rand() * n), kind = round(m.mat[i * 4 + 1] * 15); if (N[i * 3 + 1] < 0.6 || m.col[i * 4 + 3] < 0.7 || (kind !== 0 && kind !== 6) || hurt.some(h => hypot(h[0] - P[i * 3], h[2] - P[i * 3 + 2]) < 0.24)) continue; hurt.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]); } while (hurt.length < 5) hurt.push([9, 9, 9]);
+    for (let k = 0; k < 4000 && hurt.length < 5; k++) { const i = floor(rand() * n), kind = round(m.mat[i * 4 + 1] * 15); if (N[i * 3 + 1] < 0.6 || m.col[i * 4 + 3] < 0.7 || ![0, 6, 9].includes(kind) || hurt.some(h => hypot(h[0] - P[i * 3], h[2] - P[i * 3 + 2]) < 0.24)) continue; hurt.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]); } while (hurt.length < 5) hurt.push([9, 9, 9]);
     // shield: the hull's outline seen from above, grown and domed
     const M = 64, far = steps(0, M - 1, M - 1).map(k => { const c = cos(k * TAU / M), s = sin(k * TAU / M); let r = 0; for (let i = 0; i < n; i++) r = max(r, (P[i * 3] - mid[0]) * c + (P[i * 3 + 2] - mid[2]) * s); return r; }); let rr = far.map((_, k) => { let r = 9; for (let j = -15; j <= 15; j++) r = min(r, far[(k + j + M) % M] / cos(j * TAU / M)); return r + 0.06; }); for (let t = 0; t < 2; t++) rr = rr.map((v, k) => (rr[(k + M - 1) % M] + 2 * v + rr[(k + 1) % M]) / 4);
     const sp = [], sn = [], si = [], hy = (hi[1] - lo[1]) / 2 + 0.07, rows = 14, at = (j, k) => { const a = j * PI / rows, s = pow(sin(a), 0.72), f = rr[(k + M) % M], t = k * TAU / M; return [mid[0] + f * s * cos(t), mid[1] + hy * cos(a), mid[2] + f * s * sin(t)]; };
@@ -415,12 +557,12 @@ const ShipRig = (() => {
   // Per frame: one pass of depth from the key light (a small square per ship), then one pass that draws every ship
   // into its own rectangle of the shared canvas, flames and flashes last. The result is copied once into a 2D canvas.
   const v3 = a => `vec3(${a.map(v => v.toFixed(5)).join(',')})`, LU = norm(cross([0, 1, 0], KEY)), LV = cross(KEY, LU), SHADOW = 2048;
-  const HEAD = `uniform mat3 uR; uniform vec3 uC; uniform vec4 uCell; uniform vec2 uAtlas; uniform float uShear; uniform float uRecoil; uniform vec4 uBall; uniform vec4 uSh;
+  const HEAD = `uniform mat3 uR; uniform vec3 uC; uniform vec4 uCell; uniform vec2 uAtlas; uniform float uShear; uniform float uRecoil; uniform vec4 uBall; uniform vec4 uSh; uniform vec4 uAt;
     vec4 place(vec3 v) { float s = uCell.z / (1.0 - v.z * uCell.w); return vec4((vec2(v.x, v.y + uShear * v.z) * s + uCell.xy) / uAtlas * 2.0 - 1.0, -v.z * 0.3, 1.0); }`;
   const VERT = `${HEAD} attribute vec4 aCol; attribute vec4 aMat; attribute vec4 aCell; attribute vec4 aLit; varying vec3 vN; varying vec3 vL; varying vec4 vC; varying vec4 vM; varying vec4 vP; varying vec4 vG; varying vec3 vS;
-    void main() { vec3 p = position; p.x -= aLit.z * uRecoil; vN = uR * normal; vL = position; vC = aCol; vM = aMat; vP = aCell; vG = aLit; gl_Position = place(uR * (p - uC));
+    void main() { vec3 p = position * uAt.w + uAt.xyz; vL = p; p.x -= aLit.z * uRecoil; vN = uR * normal; vC = aCol; vM = aMat; vP = aCell; vG = aLit; gl_Position = place(uR * (p - uC));
       vec3 q = uR * (p - uBall.xyz) / uBall.w + vN * 0.012; vS = vec3((uSh.xy + vec2(dot(q, ${v3(LU)}), dot(q, ${v3(LV)})) * uSh.z) * 0.5 + 0.5, 0.5 - 0.5 * dot(q, ${v3(KEY)}) - 0.004); }`;
-  const VERT_D = `${HEAD} attribute vec4 aLit; void main() { vec3 p = position; p.x -= aLit.z * uRecoil; vec3 q = uR * (p - uBall.xyz) / uBall.w; gl_Position = vec4(uSh.xy + vec2(dot(q, ${v3(LU)}), dot(q, ${v3(LV)})) * uSh.z, -dot(q, ${v3(KEY)}), 1.0); }`;
+  const VERT_D = `${HEAD} attribute vec4 aLit; void main() { vec3 p = position * uAt.w + uAt.xyz; p.x -= aLit.z * uRecoil; vec3 q = uR * (p - uBall.xyz) / uBall.w; gl_Position = vec4(uSh.xy + vec2(dot(q, ${v3(LU)}), dot(q, ${v3(LV)})) * uSh.z, -dot(q, ${v3(KEY)}), 1.0); }`;
   const NOISE = `float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
@@ -446,9 +588,10 @@ const ShipRig = (() => {
       else if (kind == 1.0) { col *= 0.88 + 0.2 * mid; b += fine * 0.05; }
       else if (kind == 5.0) { b += vn(vL * vec3(150.0, 60.0, 150.0)) * 0.10; col *= 0.9 + 0.16 * mid; }
       else if (kind == 6.0) { float dent = vn(vL * 11.0 + 2.0) * 0.7 + mid * 0.45; float near = smoothstep(0.011, 0.003, uPx); b += dent * 1.9 * near; col *= mix(0.80, 0.46 + 0.86 * dent * dent + 0.16 * fine, 0.35 + 0.65 * near); float r = smoothstep(0.55, 0.72, vn(vL * 9.0 + 7.0) * 0.75 + fine * 0.3) * wear; col = mix(col, vec3(0.70, 0.34, 0.16), r * 0.42); col = mix(col, col * 0.45, smoothstep(0.62, 0.8, vn(vL * 6.0 + 13.0) * 0.8 + fine * 0.2) * wear * 0.6); }
+      else if (kind == 9.0) { float two = smoothstep(0.42, 0.72, vn(vL * vec3(4.5, 5.0, 6.0) + 9.0) * 0.8 + mid * 0.2); col = mix(col, vec3(0.50, 0.33, 0.72), two * wear) * (0.92 + 0.12 * mid); b += fine * 0.03; }
       else if (kind == 7.0) b += mid * 0.05;
       float burn = 0.0, ember = 0.0;
-      if (uDamage > 0.0 && kind < 9.0) for (int i = 0; i < 5; i++) { float on = smoothstep(float(i) * 0.19, float(i) * 0.19 + 0.16, uDamage); if (on <= 0.0) continue; float r = length((vL - uHurt[i]) * vec3(1.0, 0.7, 1.0)) / (0.085 + 0.075 * on) + (vn(vL * 26.0 + float(i) * 9.0) - 0.5) * 0.75; burn = max(burn, (1.0 - smoothstep(0.55, 1.15, r)) * on); ember = max(ember, smoothstep(0.22, 0.31, r) * (1.0 - smoothstep(0.31, 0.42, r)) * on * (0.35 + 0.65 * vn(vL * 40.0 + uT * 0.6))); b -= (1.0 - smoothstep(0.2, 0.36, r)) * on * 0.8; line = max(line, (1.0 - smoothstep(0.22, 0.34, r)) * on); }
+      if (uDamage > 0.0) for (int i = 0; i < 5; i++) { float on = smoothstep(float(i) * 0.19, float(i) * 0.19 + 0.16, uDamage); if (on <= 0.0) continue; float r = length((vL - uHurt[i]) * vec3(1.0, 0.7, 1.0)) / (0.085 + 0.075 * on) + (vn(vL * 26.0 + float(i) * 9.0) - 0.5) * 0.75; burn = max(burn, (1.0 - smoothstep(0.55, 1.15, r)) * on); ember = max(ember, smoothstep(0.22, 0.31, r) * (1.0 - smoothstep(0.31, 0.42, r)) * on * (0.35 + 0.65 * vn(vL * 40.0 + uT * 0.6))); b -= (1.0 - smoothstep(0.2, 0.36, r)) * on * 0.8; line = max(line, (1.0 - smoothstep(0.22, 0.34, r)) * on); }
       if (BUMP && kind != 3.0 && kind != 4.0) {                      // bump: height b in hundredths of a unit
         vec3 dx = dFdx(vL), dy = dFdy(vL), m = normalize(cross(dx, dy)); vec3 r1 = cross(dy, m), r2 = cross(m, dx); float det = dot(dx, r1); vec3 g = (dFdx(b) * r1 + dFdy(b) * r2) * 0.01 / (abs(det) < 1e-9 ? 1e-9 : det); g *= min(1.0, 0.8 / max(length(g), 1e-4)); n = normalize(n0 - ROT * g); }
       vec3 alb = pow(clamp(col, 0.0, 1.0), vec3(2.2)); alb *= 1.0 - 0.72 * line; alb = mix(alb, alb * 1.3 + 0.03, lip * 0.5); alb = mix(alb, vec3(0.016, 0.013, 0.014), burn * 0.93);
@@ -492,13 +635,13 @@ const ShipRig = (() => {
       else { float w = (1.0 - smoothstep(0.0, 1.0, abs(y))) * smoothstep(0.0, 0.06, x) * pow(max(0.0, 1.0 - x), 0.7); a = clamp(w * 1.4, 0.0, 1.0) * vA.a; c = mix(vA.rgb, vec3(1.0), smoothstep(0.45, 1.0, w)); }
       gl_FragColor = vec4(c * a, a * max(max(c.r, c.g), max(c.b, 0.001))); }`;
 
-  let gpu = null; const cache = {}, jobs = {}, key = (id, close) => id + (close ? '+' : '');
+  const WHOLE = [0, 0, 0, 1]; let gpu = null; const cache = {}, jobs = {}, key = (id, close) => id + (close ? '+' : '');
   const available = () => typeof CharRig !== 'undefined' && CharRig.available();
   function open() {
     const r = available() ? CharRig.renderer() : null; if (!r) return null; if (gpu) return gpu;
     const depth = new THREE.DepthTexture(SHADOW, SHADOW, THREE.UnsignedShortType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
     const rt = new THREE.WebGLRenderTarget(SHADOW, SHADOW, { depthTexture: depth, format: THREE.RedFormat }), U = v => ({ value: v });
-    const u = { uDepth: U(depth), uR: U([1, 0, 0, 0, 1, 0, 0, 0, 1]), uC: U([0, 0, 0]), uCell: U([0, 0, 1, 0]), uAtlas: U([1, 1]), uShear: U(0), uRecoil: U(0), uBall: U([0, 0, 0, 1]), uSh: U([0, 0, 1, 0]), uV: U([0, 0, 1]), uPx: U(0.01), uT: U(0), uJet: U([0, 0, 0]), uPower: U(0), uFlash: U([0, 0, 0, 0]), uShield: U(0), uDamage: U(0), uHurt: U(new Float32Array(15)), uHit: U([0, 0, 0, 0]) };
+    const u = { uDepth: U(depth), uR: U([1, 0, 0, 0, 1, 0, 0, 0, 1]), uC: U([0, 0, 0]), uCell: U([0, 0, 1, 0]), uAtlas: U([1, 1]), uShear: U(0), uRecoil: U(0), uBall: U([0, 0, 0, 1]), uSh: U([0, 0, 1, 0]), uAt: U(WHOLE), uV: U([0, 0, 1]), uPx: U(0.01), uT: U(0), uJet: U([0, 0, 0]), uPower: U(0), uFlash: U([0, 0, 0, 0]), uShield: U(0), uDamage: U(0), uHurt: U(new Float32Array(15)), uHit: U([0, 0, 0, 0]) };
     const mat = (vertexShader, fragmentShader, o) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, ...o }), veil = { transparent: true, depthWrite: false, blending: 5, blendSrc: 201, blendDst: 205, blendEquation: 100 };   // CustomBlending: One, OneMinusSrcAlpha
     const g = gpu = { r, canvas: r.domElement, was: [r.domElement.width, r.domElement.height], rt, u, cam: new THREE.OrthographicCamera(), scene: new THREE.Scene(), lit: mat(VERT, '#define TAPS 6\n#define BUMP true\n#define FINE vn(vL * 60.0)\n#define BIG vn(vL * 5.0)\n' + FRAG), far: mat(VERT, '#define TAPS 3\n#define BUMP false\n#define FINE 0.5\n#define BIG 0.5\n' + FRAG), deep: mat(VERT_D, 'void main() { gl_FragColor = vec4(1.0); }'), veil: mat(VERT_S, FRAG_S, veil), fx: mat(VERT_F, FRAG_F, { ...veil, side: THREE.DoubleSide }), copy: document.createElement('canvas'), pool: [], frame: 0, fxN: 0 };
     g.ctx = g.copy.getContext('2d'); g.scene.matrixWorldAutoUpdate = false; g.fxMesh = new THREE.Mesh(new THREE.BufferGeometry(), g.fx); g.fxMesh.frustumCulled = false; g.fxMesh.renderOrder = 3; g.scene.add(g.fxMesh); return g;
@@ -513,7 +656,7 @@ const ShipRig = (() => {
     bubble.setAttribute('position', A(d.shield.pos, 3)); bubble.setAttribute('normal', A(d.shield.nrm, 3)); bubble.setIndex(A(d.shield.idx, 1));
     const bytes = [d.pos, d.nrm, d.col, d.mat, d.cell, d.lit, d.idx, d.shield.pos, d.shield.nrm, d.shield.idx].reduce((s, a) => s + a.byteLength, 0); return { geo, bubble, bytes, tris: d.idx.length / 3, verts: d.pos.length / 3, ball: d.ball, lo: d.lo, hi: d.hi, jets: d.jets, muz: d.muz, hurt: d.hurt };
   }
-  function step(id, close, until) { const k = key(id, close); while (!cache[k]) { const j = jobs[k] || (jobs[k] = make(SHIPS[id], close)), r = j.next(); if (r.done) { cache[k] = geometry(r.value); delete jobs[k]; } else if (performance.now() > until) return false; } return true; }
+  function step(id, close, until) { const k = key(id, close); while (!cache[k]) { const j = jobs[k] || (jobs[k] = make(model(id), close)), r = j.next(); if (r.done) { cache[k] = geometry(r.value); delete jobs[k]; } else if (performance.now() > until) return false; } return true; }
   const prepare = (id, close = false) => { step(id, close, Infinity); return cache[key(id, close)]; }, ready = (id, close = false) => !!cache[key(id, close)];
   function prepareStep(ids, ms = 4, close = false) { const end = performance.now() + ms; let left = 0; for (const id of ids) if (performance.now() > end ? !ready(id, close) : !step(id, close, end)) left++; return left; }
 
@@ -521,9 +664,12 @@ const ShipRig = (() => {
   const FLASH = { laser: 0.16, cannon: 0.34, missile: 0.55 }; let born = 0;
   class Ship {
     constructor(id, o = {}) {
-      if (!SHIPS[id]) throw Error('no ship ' + id); this.def = SHIPS[id]; this.fam = FAMILIES[this.def.family]; this.width = 80; this.heading = 0; this.pitch = PI / 2; this.persp = 0; this.bank = 0; this.nose = 0; this.auto = true;
-      this.thrust = 0; this.boost = 0; this.damage = 0; this.shield = 0; this.hitAt = [0.6, 0, 0]; this.shot = null; this.shotAge = 0; this.power = 0; this.push = 0; this.t = born++ * 1.7; this.last = null; this.vb = 0; this.vn = 0; Object.assign(this, o);
+      if (!SHIPS[id]) throw Error('no ship ' + id); this.def = SHIPS[id]; this.fam = { ...FAMILIES[this.def.family], ...(this.def.jet && { jet: this.def.jet }), ...(this.def.beam && { beam: this.def.beam }) }; this.width = 80; this.heading = 0; this.pitch = PI / 2; this.persp = 0; this.bank = 0; this.nose = 0; this.auto = true;
+      this.fits = []; this.thrust = 0; this.boost = 0; this.damage = 0; this.shield = 0; this.hitAt = [0.6, 0, 0]; this.shot = null; this.shotAge = 0; this.power = 0; this.push = 0; this.t = born++ * 1.7; this.last = null; this.vb = 0; this.vn = 0; Object.assign(this, o); if (o.loadout) this.fit(o.loadout);
     }
+    // Modules on the mounts, in slot order: the drone's loadout, or names of FITTINGS. Costs no build once the parts are made.
+    fit(loadout) { this.fits = (this.def.mounts || []).flatMap((p, i) => { const id = fitting(loadout[i]); return id ? [{ id, at: [...p, 1] }] : []; }); }
+    muzzles(g) { const own = this.fits.flatMap(f => (FITTINGS[f.id].muz || []).map(q => ({ id: f.id, p: add(q, f.at) }))), same = own.filter(q => q.id === this.shot); return own.length ? (same.length ? same : own).map(q => q.p) : g.muz; }
     fire(type) { this.shot = type; this.shotAge = 0; }
     hit(angle) { this.shield = 1; const a = (angle === undefined ? this.heading : angle) - this.heading; this.hitAt = [cos(a) * 0.7, sin(a) * 0.45, 0]; }
     advance(dt) {
@@ -541,7 +687,7 @@ const ShipRig = (() => {
     view(p) { const m = this.m, c = this.centre, a = p[0] - c[0], b = p[1] - c[1], d = p[2] - c[2]; return [m[0] * a + m[3] * b + m[6] * d, m[1] * a + m[4] * b + m[7] * d, m[2] * a + m[5] * b + m[8] * d]; }
     get flat() { return abs(this.pitch - PI / 2) < 0.01; }
     // Muzzle or engine positions in px from the point the ship is drawn at.
-    points(what) { const g = prepare(this.def.id); this.centre = this.flat ? [0, 0, 0] : this.centre || [0, 0, 0]; this.m = this.turnMatrix(); const k = this.flat ? SHEAR : 0; return (what === 'engine' ? g.jets.map(j => j.p) : g.muz).map(p => { const v = this.view(p); return { x: v[0] * this.width / 2, y: -(v[1] + k * v[2]) * this.width / 2 }; }); }
+    points(what) { const g = prepare(this.def.id); this.centre = this.flat ? [0, 0, 0] : this.centre || [0, 0, 0]; this.m = this.turnMatrix(); const k = this.flat ? SHEAR : 0; return (what === 'engine' ? g.jets.map(j => j.p) : this.muzzles(g)).map(p => { const v = this.view(p); return { x: v[0] * this.width / 2, y: -(v[1] + k * v[2]) * this.width / 2 }; }); }
     draw(ctx, x, y) { const q = this.cell; if (!gpu || !q || this.frame !== gpu.frame) return false; const s = q.scale; ctx.drawImage(gpu.copy, q.x, q.y, q.w, q.h, x - q.ox / s, y - q.oy / s, q.w / s, q.h / s); return true; }
   }
 
@@ -555,11 +701,11 @@ const ShipRig = (() => {
     if (d > 0.12) g.hurt.forEach((h, i) => { const on = ss(i * 0.19 + 0.05, i * 0.19 + 0.2, d); if (on <= 0 || h[0] > 5) return; for (let j = 0; j < 6; j++) { const f = (t * 0.42 + j / 6 + i * 0.37) % 1, w = sin(j * 2.4 + i + t * 0.8) * 0.05 * f; spot(to([h[0] - f * (0.34 + 0.2 * c.power), h[1] + 0.02 + f * 0.24, h[2] + w]), 0.028 + 0.1 * f, 4, [0.46, 0.42, 0.42], on * 0.7 * min(1, f * 7) * pow(1 - f, 1.1), [1, 0.42, 0.1], (1 - ss(0, 0.2, f)) * 0.8, j * 5 + i * 9 + floor(t * 0.42 + j / 6 + i * 0.37) * 3 + f * 1.5, 0.1); } if ((t * 1.7 + i * 0.31) % 1 < 0.10 * d) spot(to(h), 0.08, 2, [1, 0.8, 0.45], 0.9, null, 0, t * 9, 0.12); });
     const cough = d > 0.55 ? (sin(t * 23) * sin(t * 7.3) > 0.25 ? 0.35 : 1) : 1; c.live = (0.42 + 0.58 * c.power + 0.5 * c.push) * cough;
     for (const j of g.jets) { if (j.small && c.power < 0.3) { spot(to(j.p), j.r * 1.6, 1, rim, 0.5, null, 0, 0, 0.02); continue; } const pw = c.power + c.push * 0.55, l = (0.13 + 0.23 * pw) * (0.8 + 2.6 * j.r) * cough * (1 + 0.07 * sin(t * 31 + j.p[2] * 40)), p = to([j.p[0] + 0.012, j.p[1], j.p[2]]), q = to([j.p[0] - l, j.p[1], j.p[2]]); spot(to([j.p[0] - l * 0.2, j.p[1], j.p[2]]), j.r * (2.6 + 2.4 * pw), 1, rim, (0.34 + 0.24 * pw) * cough, null, 0, 0, -0.1); beam(p, q, j.r * (1.75 + 0.6 * pw + 0.2 * c.push), 0, core, 1, rim, c.push, j.p[2] * 13 + t); spot(to([j.p[0] - 0.01, j.p[1], j.p[2]]), j.r * 1.25, 1, core, 0.55 * cough, null, 0, 0, 0.01); }
-    c.flash = [0, 0, 0, 0]; c.kick = 0; if (!c.shot) return;
+    c.flash = [0, 0, 0, 0]; c.kick = 0; if (!c.shot) return; const muz = c.muzzles(g);
     const f = c.shotAge, n = 1 - f, beamc = rgb(c.fam.beam), dir = (p, l) => to([p[0] + l, p[1], p[2]]);
-    if (c.shot === 'laser') { c.flash = [...beamc, n]; c.kick = 0.012 * n; for (const p of g.muz) { beam(to(p), dir(p, 0.16 + 0.36 * f), 0.024, 5, beamc, sqrt(n), null, 0, 0, 0.05); spot(to(p), 0.105 + 0.03 * n, 2, beamc, sqrt(n), null, 0, 0, 0.06); spot(to(p), 0.13, 1, beamc, 0.55 * n, null, 0, 0, 0.05); } }
-    else if (c.shot === 'cannon') { c.flash = [1, 0.62, 0.22, pow(n, 1.6)]; c.kick = 0.045 * pow(n, 2) * min(1, f * 12); const big = g.muz.length === 1 ? 1.5 : 1; g.muz.forEach((p, i) => { spot(dir(p, 0.05 + 0.12 * f), (0.07 + 0.07 * f) * big, 4, [0.42, 0.39, 0.38], 0.75 * n, null, 0, i * 3 + f * 2, 0.04); beam(to(p), dir(p, (0.1 + 0.12 * sqrt(f)) * big), 0.05 * big * n, 5, [1, 0.72, 0.3], pow(n, 1.5), null, 0, 0, 0.05); spot(dir(p, 0.03 + 0.03 * f), 0.105 * big, 3, [1, 0.95, 0.7], 1, [1, 0.45, 0.08], f, i * 7 + f * 2, 0.06); spot(dir(p, 0.02), 0.17 * big, 1, [1, 0.6, 0.2], 0.6 * n, null, 0, 0, 0.05); }); }
-    else { c.flash = [1, 0.7, 0.35, n * 0.8]; c.kick = 0.02 * pow(n, 3); g.muz.forEach((p, i) => { if (g.muz.length > 2 && i % 2) return; const x = 0.02 + 0.55 * f * f + 0.05 * f, a = to([p[0] + x, p[1], p[2]]), tail = to([p[0] + x - 0.12, p[1], p[2]]); for (let j = 0; j < 5; j++) { const h = max(0, f - j * 0.09), e = 0.02 + 0.55 * h * h + 0.05 * h; if (h > 0) spot(to([p[0] + e - 0.07, p[1], p[2]]), 0.03 + 0.045 * (f - h) * 3, 4, [0.62, 0.6, 0.6], 0.55 * n, [1, 0.5, 0.15], max(0, 0.6 - j * 0.3), j * 4 + i + f, 0.02); } beam(a, tail, 0.032, 0, [1, 0.95, 0.7], min(1, n * 2), [1, 0.5, 0.1], 0.5, c.t + i, 0.05); spot(to(p), 0.12, 1, [1, 0.65, 0.3], 0.7 * n * n, null, 0, 0, 0.04); beam(tail, to([p[0] + x + 0.055, p[1], p[2]]), 0.013, 4, [0.95, 0.93, 0.96], min(1, n * 3), null, 0, 1.7, 0.06); }); }
+    if (c.shot === 'laser') { c.flash = [...beamc, n]; c.kick = 0.012 * n; for (const p of muz) { beam(to(p), dir(p, 0.16 + 0.36 * f), 0.024, 5, beamc, sqrt(n), null, 0, 0, 0.05); spot(to(p), 0.105 + 0.03 * n, 2, beamc, sqrt(n), null, 0, 0, 0.06); spot(to(p), 0.13, 1, beamc, 0.55 * n, null, 0, 0, 0.05); } }
+    else if (c.shot === 'cannon') { c.flash = [1, 0.62, 0.22, pow(n, 1.6)]; c.kick = 0.045 * pow(n, 2) * min(1, f * 12); const big = muz.length === 1 ? 1.5 : 1; muz.forEach((p, i) => { spot(dir(p, 0.05 + 0.12 * f), (0.07 + 0.07 * f) * big, 4, [0.42, 0.39, 0.38], 0.75 * n, null, 0, i * 3 + f * 2, 0.04); beam(to(p), dir(p, (0.1 + 0.12 * sqrt(f)) * big), 0.05 * big * n, 5, [1, 0.72, 0.3], pow(n, 1.5), null, 0, 0, 0.05); spot(dir(p, 0.03 + 0.03 * f), 0.105 * big, 3, [1, 0.95, 0.7], 1, [1, 0.45, 0.08], f, i * 7 + f * 2, 0.06); spot(dir(p, 0.02), 0.17 * big, 1, [1, 0.6, 0.2], 0.6 * n, null, 0, 0, 0.05); }); }
+    else { c.flash = [1, 0.7, 0.35, n * 0.8]; c.kick = 0.02 * pow(n, 3); muz.forEach((p, i) => { if (muz.length > 2 && i % 2) return; const x = 0.02 + 0.55 * f * f + 0.05 * f, a = to([p[0] + x, p[1], p[2]]), tail = to([p[0] + x - 0.12, p[1], p[2]]); for (let j = 0; j < 5; j++) { const h = max(0, f - j * 0.09), e = 0.02 + 0.55 * h * h + 0.05 * h; if (h > 0) spot(to([p[0] + e - 0.07, p[1], p[2]]), 0.03 + 0.045 * (f - h) * 3, 4, [0.62, 0.6, 0.6], 0.55 * n, [1, 0.5, 0.15], max(0, 0.6 - j * 0.3), j * 4 + i + f, 0.02); } beam(a, tail, 0.032, 0, [1, 0.95, 0.7], min(1, n * 2), [1, 0.5, 0.1], 0.5, c.t + i, 0.05); spot(to(p), 0.12, 1, [1, 0.65, 0.3], 0.7 * n * n, null, 0, 0, 0.04); beam(tail, to([p[0] + x + 0.055, p[1], p[2]]), 0.013, 4, [0.95, 0.93, 0.96], min(1, n * 3), null, 0, 1.7, 0.06); }); }
   }
 
   const FXA = [['position', 3], ['aQ', 4], ['aA', 4], ['aB', 4]];
@@ -571,11 +717,11 @@ const ShipRig = (() => {
   }
 
   // The uniforms of one ship, set just before each of its meshes is drawn.
-  function dress(o) {
-    const { u } = gpu, c = o.c, g = o.g; u.uR.value = c.m; u.uC.value = c.centre; u.uCell.value = o.cell; u.uShear.value = c.flat ? SHEAR : 0; u.uRecoil.value = c.kick; u.uBall.value = g.ball; u.uSh.value = o.sh; u.uV.value = o.eye; u.uPx.value = o.px; u.uT.value = c.t; u.uJet.value = c.jetColour; u.uPower.value = c.live; u.uFlash.value = c.flash; u.uShield.value = c.shield * c.shield; u.uDamage.value = c.damage; g.hurt.forEach((h, i) => u.uHurt.value.set(h, i * 3)); u.uHit.value = c.hitAt;
+  function dress(o, at) {
+    const { u } = gpu, c = o.c, g = o.g; u.uR.value = c.m; u.uC.value = c.centre; u.uCell.value = o.cell; u.uShear.value = c.flat ? SHEAR : 0; u.uRecoil.value = c.kick; u.uBall.value = o.ball; u.uSh.value = o.sh; u.uV.value = o.eye; u.uPx.value = o.px; u.uT.value = c.t; u.uJet.value = c.jetColour; u.uPower.value = c.live; u.uFlash.value = c.flash; u.uShield.value = c.shield * c.shield; u.uDamage.value = c.damage; g.hurt.forEach((h, i) => u.uHurt.value.set(h, i * 3)); u.uHit.value = c.hitAt; u.uAt.value = at;
   }
   function slot(g, i) {
-    if (g.pool[i]) return g.pool[i]; const o = g.pool[i] = {}, mesh = (m, order) => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = order; q.onBeforeRender = (r, s, c, geo, mat) => { dress(o); mat.uniformsNeedUpdate = true; }; g.scene.add(q); return q; };
+    if (g.pool[i]) return g.pool[i]; const o = g.pool[i] = { fits: [] }, mesh = o.mesh = (m, order, k = -1) => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = order; q.onBeforeRender = (r, s, c, geo, mat) => { dress(o, k < 0 ? WHOLE : o.c.fits[k].at); mat.uniformsNeedUpdate = true; }; g.scene.add(q); return q; };
     o.hull = mesh(g.lit, 1); o.bubble = mesh(g.veil, 2); return o;
   }
 
@@ -585,8 +731,9 @@ const ShipRig = (() => {
     for (;;) {                                                       // smaller until it fits a phone's texture limit
       cells = list.map(c => {
         const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= CLOSE, m = prepare(c.def.id, close), k = c.flat ? SHEAR : 0, fx = []; c.m = c.turnMatrix(); c.centre = c.flat ? [0, 0, 0] : [(m.lo[0] + m.hi[0]) / 2, (m.lo[1] + m.hi[1]) / 2, 0]; effects(c, m, S, fx);
-        let x0 = 0, x1 = 0, y0 = 0, y1 = 0; const grow = (x, y, r) => { x0 = min(x0, x - r); x1 = max(x1, x + r); y0 = min(y0, y - r); y1 = max(y1, y + r); }, pad = c.shield > 0.01 ? 0.09 : 0; for (let i = 0; i < 8; i++) { const v = c.view([i & 1 ? m.hi[0] + pad : m.lo[0] - pad, i & 2 ? m.hi[1] + pad : m.lo[1] - pad, i & 4 ? m.hi[2] + pad : m.lo[2] - pad]), s = S / (1 - v[2] * c.persp); grow(v[0] * s, (v[1] + k * v[2]) * s, 2); }
-        for (const q of fx) { grow(q.x, q.y, q.w); if (!q.mid) grow(q.x + q.ax, q.y + q.ay, q.w); } x0 = floor(x0) - 1; y1 = ceil(y1) + 1; return { c, g: m, close, S, fx, ox: -x0, oy: y1, w: ceil(x1) - x0 + 2, h: y1 - floor(y0) + 2, x: 0, y: 0, scale };
+        let { lo, hi, ball } = m; const fits = c.fits.map(f => prepare(f.id, close)); if (fits.length) { lo = [...lo]; hi = [...hi]; fits.forEach((f, j) => { for (let i = 0; i < 3; i++) { lo[i] = min(lo[i], f.lo[i] + c.fits[j].at[i]); hi[i] = max(hi[i], f.hi[i] + c.fits[j].at[i]); } }); ball = [...mul(add(lo, hi), 0.5), len(sub(hi, lo)) / 2]; }
+        let x0 = 0, x1 = 0, y0 = 0, y1 = 0; const grow = (x, y, r) => { x0 = min(x0, x - r); x1 = max(x1, x + r); y0 = min(y0, y - r); y1 = max(y1, y + r); }, pad = c.shield > 0.01 ? 0.09 : 0; for (let i = 0; i < 8; i++) { const v = c.view([i & 1 ? hi[0] + pad : lo[0] - pad, i & 2 ? hi[1] + pad : lo[1] - pad, i & 4 ? hi[2] + pad : lo[2] - pad]), s = S / (1 - v[2] * c.persp); grow(v[0] * s, (v[1] + k * v[2]) * s, 2); }
+        for (const q of fx) { grow(q.x, q.y, q.w); if (!q.mid) grow(q.x + q.ax, q.y + q.ay, q.w); } x0 = floor(x0) - 1; y1 = ceil(y1) + 1; return { c, g: m, fits, ball, close, S, fx, ox: -x0, oy: y1, w: ceil(x1) - x0 + 2, h: y1 - floor(y0) + 2, x: 0, y: 0, scale };
       }).sort((a, b) => b.h - a.h);
       const area = cells.reduce((s, q) => s + q.w * q.h, 0), wide = max(ceil(sqrt(area) * 1.12), ...cells.map(q => q.w), 1); let x = 0, y = 0, row = 0; W = H = 1; for (const q of cells) { if (x + q.w > wide && x > 0) { x = 0; y += row; row = 0; } q.x = x; q.y = y; x += q.w; row = max(row, q.h); W = max(W, x); H = max(H, y + row); } if (max(W, H) <= 4096) break; scale *= 0.8;
     }
@@ -594,15 +741,15 @@ const ShipRig = (() => {
     // sz: side of one shadow square as a part of the map, no finer than the ships are drawn
     const n = max(1, ceil(sqrt(cells.length))), sz = min(1 / n, 0.5, max(96, ...cells.map(q => 2.8 * q.S)) / SHADOW), all = []; g.u.uAtlas.value = [W, H];
     cells.forEach((q, i) => {
-      const o = slot(g, i), c = q.c, k = c.flat ? SHEAR : 0; o.c = c; o.g = q.g; o.cell = [q.x + q.ox, H - q.y - q.oy, q.S, c.persp]; o.sh = [(i % n * 2 + 1) * sz - 1, (floor(i / n) * 2 + 1) * sz - 1, sz * 0.985, 0]; o.eye = norm([0, -k, 1]); o.px = 1 / q.S;
-      o.hull.geometry = q.g.geo; o.hull.material = q.close ? g.lit : g.far; o.bubble.geometry = q.g.bubble; o.hull.visible = true; o.bubble.visible = c.shield > 0.01; for (const e of q.fx) { e.px = e.x + o.cell[0]; e.py = e.y + o.cell[1]; all.push(e); } c.cell = q; });
-    for (let i = cells.length; i < g.pool.length; i++) g.pool[i].hull.visible = g.pool[i].bubble.visible = false; flushEffects(g, all);
+      const o = slot(g, i), c = q.c, k = c.flat ? SHEAR : 0; o.c = c; o.g = q.g; o.ball = q.ball; o.cell = [q.x + q.ox, H - q.y - q.oy, q.S, c.persp]; o.sh = [(i % n * 2 + 1) * sz - 1, (floor(i / n) * 2 + 1) * sz - 1, sz * 0.985, 0]; o.eye = norm([0, -k, 1]); o.px = 1 / q.S;
+      o.hull.geometry = q.g.geo; o.hull.material = q.close ? g.lit : g.far; o.bubble.geometry = q.g.bubble; q.fits.forEach((f, k) => { const e = o.fits[k] || (o.fits[k] = o.mesh(g.lit, 1, k)); e.geometry = f.geo; e.material = o.hull.material; }); o.fits.forEach((e, k) => { e.visible = k < q.fits.length; }); o.hull.visible = true; o.bubble.visible = c.shield > 0.01; for (const e of q.fx) { e.px = e.x + o.cell[0]; e.py = e.y + o.cell[1]; all.push(e); } c.cell = q; });
+    for (let i = cells.length; i < g.pool.length; i++) for (const e of [g.pool[i].hull, g.pool[i].bubble, ...g.pool[i].fits]) e.visible = false; flushEffects(g, all);
     const { r } = g, veils = g.pool.filter(o => o.bubble.visible), fx = g.fxMesh.visible; for (const o of veils) o.bubble.visible = false; g.fxMesh.visible = false; g.scene.overrideMaterial = g.deep; g.rt.scissor.set(0, 0, ceil(n * sz * SHADOW), ceil(n * sz * SHADOW)); g.rt.scissorTest = true; r.setRenderTarget(g.rt); r.clear(); r.render(g.scene, g.cam);
     for (const o of veils) o.bubble.visible = true; g.fxMesh.visible = fx; g.scene.overrideMaterial = null; r.setRenderTarget(null); r.setScissorTest(false); r.setViewport(0, 0, cv.width, cv.height); r.clear(); r.setViewport(0, cv.height - H, W, H); r.render(g.scene, g.cam);
     if (!CharRig.available()) return false; g.ctx.clearRect(0, 0, W + 2, H + 2); g.ctx.drawImage(cv, 0, 0, W, H, 0, 0, W, H); g.frame++; for (const q of cells) q.c.frame = g.frame; g.size = [W, H]; return true;
   }
   const memory = () => { const g = gpu; let mesh = 0; for (const k in cache) mesh += cache[k].bytes; return { mesh, shadow: g ? SHADOW * SHADOW * 3 : 0, canvas: g ? g.canvas.width * g.canvas.height * 4 * 9 : 0, copy: g ? g.copy.width * g.copy.height * 4 : 0, atlas: g ? g.size : null }; };   // canvas: 4x colour and depth, plus the resolved picture
-  const sculpt = (id, close = false) => { const j = make(SHIPS[id], close); for (;;) { const r = j.next(); if (r.done) return r.value; } };   // typed arrays; runs without a DOM
-  return { available, create: (id, o) => new Ship(id, o), prepare, prepareStep, ready, keep, render, release, sculpt, memory, SHIPS, FAMILIES };
+  const sculpt = (id, close = false) => { const j = make(model(id), close); for (;;) { const r = j.next(); if (r.done) return r.value; } };   // typed arrays; runs without a DOM
+  return { available, create: (id, o) => new Ship(id, o), prepare, prepareStep, ready, keep, render, release, sculpt, memory, fitting, SHIPS, FAMILIES, FITTINGS };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ShipRig;
