@@ -13051,7 +13051,7 @@ const PLACES = (() => {
   };
 })();
 
-const NEW_FIND = { time: 3.4, lamps: 1.8, top: 215, side: 52 };   // the moment a station is found, see stepNewFinds: seconds; how much brighter; px at the screen's edges that belong to the HUD
+const NEW_FIND = { time: 3.4, speed: 250, lamps: 1.8, top: 215, side: 52 };   // the moment a station is found, see stepNewFinds: seconds; a faster ship would be past it too soon; how much brighter; px at the screen's edges that belong to the HUD
 
 Object.assign(GAME, {
   nebulaHex(color) { return { cyan: "#4fd6c8", purple: "#b06cff", orange: "#ff9a3c" }[color] || "#8a6cff"; },
@@ -13094,14 +13094,14 @@ Object.assign(GAME, {
 
   stationTop(st) { return (PLACES.top(st) || 142 * this.state.cam.zoom - 2) + 6; },   // px from its middle up to its label
   // The moment a station is found: its name and faction stand over it and its lamps burn brighter, once. main.js puts it
-  // into s.newFinds, { st, from, faction }, not saved; there it waits until it is in view and no fight is on, one after the other.
+  // into s.newFinds, { st, from, faction }, not saved; there it waits until it is in view, the ship slows down and no fight is on, one after the other.
   // from: when its moment began; null: still waiting.
   isNewFind(st) { return this.state.newFinds.some(f => f.st === st && f.from !== null); },
   stepNewFinds() {
     const s = this.state, list = s.newFinds; if (!list.length) return;
     const now = list.findIndex(f => f.from !== null), fight = s.dead || s._battle || s.outpostShots.length || ForgeCombat.getLock().status !== "none";   // _battle: a hostile is after the player (game/objectives.js)
     if (now >= 0) { if (fight || s.t - list[now].from > NEW_FIND.time) list.splice(now, 1); return; }
-    if (fight || s.galaxyMapOpen) return;
+    if (fight || s.galaxyMapOpen || Math.hypot(s.vx, s.vy) > NEW_FIND.speed) return;
     const next = list.find(f => { const p = this.S(f.st.pos.x, f.st.pos.y); return ForgeNPC.getStatus(f.st.id).status !== "outlaw" && p.x > 0 && p.x < CONFIG.W && p.y > 0 && p.y < CONFIG.H; });
     if (next) next.from = s.t;
   },
