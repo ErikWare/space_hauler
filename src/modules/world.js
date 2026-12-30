@@ -198,7 +198,7 @@
   }
 
   /* updateDiscovery(shipPos) — reveals any station within 800 units and tracks
-   * nebula entry/exit. Returns an events[] and fires the toast sink for each. */
+   * nebula entry/exit. Returns an events[] and fires the toast sink for the nebulae. */
   function updateDiscovery(shipPos) {
     var events = [];
     if (!shipPos) return events;
@@ -208,9 +208,7 @@
       if (!st.discovered && dist(shipPos, st.pos) <= DISCOVER_RADIUS) {
         st.discovered = true;
         st.reputation = 0;                        // discovery starts neutral
-        var toast = "NEW STATION DISCOVERED: " + st.name;
-        events.push({ type: "discover", station: st, toast: toast });
-        emitToast(toast);
+        events.push({ type: "discover", station: st });   // the game shows it, no toast
       }
     }
     var neb = nebulaAt(shipPos);
@@ -481,10 +479,8 @@
       check(rich.success === true && rich.newCredits === 0 && getWarpState().owned === 1, "buyWarpGate should deduct + increment owned");
       check(getWarpState().nextCost === 2000, "next gate should cost 2000 after buying one");
 
-      // 6. Discovery radius: reveals at ≤800, not at >800. Toasts fire.
+      // 6. Discovery radius: reveals at ≤800, not at >800.
       initWorld(42);
-      var toasts = [];
-      setToastFn(function (t) { toasts.push(t); });
       var target = getStations()[1];
       var far = { x: target.pos.x + 900, y: target.pos.y };
       check(updateDiscovery(far).length === 0 && target.discovered === false, "station must stay hidden at 900 units");
@@ -492,7 +488,6 @@
       var ev = updateDiscovery(near);
       check(target.discovered === true, "station must reveal within 800 units");
       check(ev.some(function (e) { return e.type === "discover" && e.station === target; }), "discovery event missing");
-      check(toasts.some(function (t) { return t === "NEW STATION DISCOVERED: " + target.name; }), "discovery toast not fired");
 
       // 7. Nebula modifiers + enter/exit toasts.
       initWorld(42);

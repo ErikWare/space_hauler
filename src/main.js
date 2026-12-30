@@ -112,6 +112,7 @@ Object.assign(GAME, {
       empShots: [], empTorpedoes: [], nextTorpedoId: 1,   // site base-emplacement projectiles (game/sites.js)
       nextRockId: 1, weaponCd: 0, weaponCds: [],
       atStation: false, docked: false, dockStationId: stations[0].id, dockTab: "loadout", warpOverlay: false,
+      newFinds: [],         // stations discovered in flight whose moment is still to come (session-only; stepNewFinds, world/rendering.js)
       markedStations: [],   // station ids flagged from the warp screen → waypoints on the galaxy map (persisted)
       won: false, tradeNetworkComplete: false,
       capturedOutpostCount: 0, maxDangerReached: 1,   // lifetime unlock stats (persisted by the save system)
@@ -619,6 +620,7 @@ Object.assign(GAME, {
       const discEvents = ForgeWorld.updateDiscovery({ x: s.x, y: s.y });
       for (const ev of discEvents) if (ev.type === "discover" && ev.station) {
         ev.station.warpActive = true;
+        if (ev.station.id !== s.homeStationId) s.newFinds.push({ st: ev.station, from: null, faction: TITLE_FACTIONS.find(f => f.key === ev.station.faction) });   // world/rendering.js shows it; a home port is no find
         const mi = s.markedStations ? s.markedStations.indexOf(ev.station.id) : -1;
         if (mi >= 0) s.markedStations.splice(mi, 1);
         if (this.radioSay)
@@ -1313,6 +1315,13 @@ Object.assign(GAME, {
     ForgeWorld.updateDiscovery({ x: s.x, y: s.y });
     if (ForgeWorld.getState().discovered !== d0 + 1) throw new Error("did not discover within 800");
     if (!st1.discovered) throw new Error("station not flagged discovered");
+    // its moment (world/rendering.js): waits until the station is in view and no fight is on, shows once, is not saved
+    const st2 = ForgeWorld.getStations().find(x => !x.discovered);
+    s.x = st2.pos.x + 700; s.y = st2.pos.y; step();
+    const looking = (x, battle) => { s.cam.x = x; s.cam.y = st2.pos.y; s._battle = battle; this.stepNewFinds(); return this.isNewFind(st2); };
+    if (s.newFinds.length !== 1 || looking(st2.pos.x + 5000, null) || looking(st2.pos.x, { t: 0, quiet: 0, kills: {} })) throw new Error("a found station must wait for its moment");
+    if (!looking(st2.pos.x, null)) throw new Error("a found station in view must show its name");
+    s.t += NEW_FIND.time + 0.1; if (looking(st2.pos.x, null) || s.newFinds.length) throw new Error("a found station shows its name once");
 
     // ===== 11) FORGE STORE: buy needs credits, deducts price, moves item to cargo; sell refunds =====
     this.init(); s = this.state;

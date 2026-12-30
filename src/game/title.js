@@ -7,11 +7,11 @@
 // refuses). All DOM access is HEADLESS-guarded; the state helpers
 // (_spawnAtStation, factionHomeStation) are pure and selfTest-covered.
 const TITLE_FACTIONS = [
-  { key: "krag", name: "KRAG COMBINE", icon: "sprites/icon_krag.png", color: "#ffb45e",
+  { key: "krag", name: "KRAG COMBINE", icon: "sprites/icon_krag.png", color: FACTION_COL.krag,
     blurb: "Industrial scavengers of the strip-mined moons — the Krag machine wastes nothing, and it is always hungry." },
-  { key: "vex", name: "VEX DOMINION", icon: "sprites/icon_vex.png", color: "#ff6a5e",
+  { key: "vex", name: "VEX DOMINION", icon: "sprites/icon_vex.png", color: FACTION_COL.vex,
     blurb: "Sunward militarists forged in live-fire trials; every scar on their bulkheads is logged, numbered, and owed." },
-  { key: "nox", name: "NOX COVENANT", icon: "sprites/icon_nox.png", color: "#b48aff",
+  { key: "nox", name: "NOX COVENANT", icon: "sprites/icon_nox.png", color: FACTION_COL.nox,
     blurb: "Cold, ancient, calculating — the Nox drift the outer dark in patterns older than any charted war." },
 ];
 
@@ -156,12 +156,11 @@ Object.assign(GAME, {
     const row = document.getElementById("titlePortraitRow"); if (!row) return;
     const list = (typeof PLAYER_PORTRAITS !== "undefined") ? PLAYER_PORTRAITS : [];
     const raceLabel = { krag: "KRAG", vex: "VEX", nox: "NOX" };
-    const raceColor = { krag: "#ffb45e", vex: "#ff6a5e", nox: "#b48aff" };
     row.innerHTML = list.map(p => {
       const src = "sprites/player_portraits/" + p.id + ".png";
       return '<div class="titleCard titlePortraitCard" data-pid="' + p.id + '">' +
         '<img class="tpFace" src="' + src + '" alt="" loading="lazy" decoding="async">' +
-        '<div class="tcName" style="color:' + (raceColor[p.race] || "#c7d2e0") + '">' + p.label + '</div>' +
+        '<div class="tcName" style="color:' + (FACTION_COL[p.race] || "#c7d2e0") + '">' + p.label + '</div>' +
         '<div class="tcBlurb">' + (raceLabel[p.race] || p.race) + ' · ' + (p.gender === "f" ? "♀" : "♂") + '</div>' +
         '<div class="tcHome">' + (p.blurb || "") + '</div></div>';
     }).join("");

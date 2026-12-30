@@ -71,31 +71,35 @@
    * dmgMul) — documented inline. */
   var FACTIONS = {
     vex: {
-      key: "vex", name: "Vex", weapon: "laser", color: "#4ad2ff", dmgMul: 0.7,
+      key: "vex", name: "Vex", weapon: "laser", dmgMul: 0.7,
       base: { shield: 50, armor: 15, hull: 25, scanRange: 700, speedMul: 1.4, armorRes: 0.0, shieldRegen: 3, armorRepair: 0 },
       ranks: { normal: "Vex Scout", rare: "Vex Hunter", unique: "Vex Adept", elite: "Vex Commander" },
       behavior: "kite", priority: "lowShield", preferredRange: 480, retreatHull: 0.18
     },
     krag: {
-      key: "krag", name: "Krag", weapon: "cannon", color: "#ffb040", dmgMul: 1.25, // "high damage" = the damage rig
+      key: "krag", name: "Krag", weapon: "cannon", dmgMul: 1.25, // "high damage" = the damage rig
       base: { shield: 40, armor: 140, hull: 80, scanRange: 500, speedMul: 0.65, armorRes: 0.1, shieldRegen: 0, armorRepair: 3 },
       ranks: { normal: "Krag Grunt", rare: "Krag Enforcer", unique: "Krag Breaker", elite: "Krag Warlord" },
       behavior: "advance", priority: "lowArmor", preferredRange: 280, retreatHull: 0.20
     },
     nox: {
-      key: "nox", name: "Nox", weapon: "missile", color: "#57d1c9", dmgMul: 1.0, missileAmmo: 40, // the ammo rig
+      key: "nox", name: "Nox", weapon: "missile", dmgMul: 1.0, missileAmmo: 40, // the ammo rig
       base: { shield: 80, armor: 80, hull: 100, scanRange: 450, speedMul: 0.9, armorRes: 0.1, shieldRegen: 4, armorRepair: 0 },
       ranks: { normal: "Nox Drone", rare: "Nox Striker", unique: "Nox Warden", elite: "Nox Overlord" },
       behavior: "hold", priority: null, preferredRange: 340, retreatHull: 0.30
     },
     // Non-political raiders — clay skipjack/cutter/marauder/wrecker art, not navy.
     pirate: {
-      key: "pirate", name: "Pirate", weapon: "cannon", color: "#ff5a3c", dmgMul: 1.15,
+      key: "pirate", name: "Pirate", weapon: "cannon", dmgMul: 1.15,
       base: { shield: 45, armor: 70, hull: 90, scanRange: 520, speedMul: 1.15, armorRes: 0.05, shieldRegen: 2, armorRepair: 1 },
       ranks: { normal: "Pirate Skipjack", rare: "Pirate Cutter", unique: "Pirate Marauder", elite: "Pirate Wrecker" },
       behavior: "advance", priority: "lowShield", preferredRange: 260, retreatHull: 0.16
     }
   };
+  // Colour comes from core's table, looked up on read: this module loads before core.
+  Object.keys(FACTIONS).forEach(function (k) {
+    Object.defineProperty(FACTIONS[k], "color", { enumerable: true, get: function () { return FACTION_COL[k]; } });
+  });
 
   // Specialist kits: signature module + orbit band + display tag.
   // Drops bias heavily toward signatureBase so killing a bomber teaches bombs.
