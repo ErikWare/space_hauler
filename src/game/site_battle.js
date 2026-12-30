@@ -150,7 +150,7 @@ Object.assign(GAME, {
 
   // ---- pictures ------------------------------------------------------------------
   // Models that will be needed soon, for the builder in world/rendering.js.
-  siteModels() { const ids = new Set(); for (const t of this.state.liveSites) if (t.view) for (const id of t.view.ids) ids.add(id); return ids; },
+  siteModels() { const ids = new Set(); for (const t of this.state.liveSites) if (t.view) for (const id of SiteRig.names(t.view.ids)) ids.add(id); return ids; },
   buildSites(ms) { return this.state.liveSites.some(t => t.view && !t.view.built && !t.view.build(ms)); },
   // Once per frame, before anything is drawn.
   siteFrame(dpr) {
@@ -174,7 +174,7 @@ Object.assign(GAME, {
   drawSiteOver(g) {
     const s = this.state, lock = ForgeCombat.getLock(), aim = this.siteTargetById(lock.targetId);
     for (const t of s.liveSites) if (t.view) {
-      const mine = aim && aim.site === t ? aim : null, far = mine && s._outOfRange > 0, block = s.siteBlock[1] > s.t ? s.siteBlock[0] : far ? "OUT OF RANGE" : "";
+      const mine = aim && aim.site === t ? aim : null, guns = mine ? this.activeWeaponSlots() : [], far = guns.length > 0 && guns.every(q => this.gunReach(q.item, aim) < this.dist(s.x, s.y, aim.x, aim.y)), block = s.siteBlock[1] > s.t ? s.siteBlock[0] : far ? "OUT OF RANGE" : "";
       t.view.over(g, this._sitePilot(), { lock: mine && mine.part, locked: lock.status === "locked", block });
     }
   },

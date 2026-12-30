@@ -637,8 +637,8 @@ Object.assign(GAME, {
         this._setWeaponCd(slot, ForgeCombat.weaponCooldownMs(w, shipState));
         this._onWeaponFired(w.weapon.type);
         if (res.hit) { AUDIO.play(preShield > 0 ? "hit_shield" : "hit_armor");
-          const tag = res.crit ? "CRIT " + res.damage : res.glancing ? "graze " + res.damage : "-" + res.damage;
-          toast(tag, res.crit ? "#ffd27a" : res.glancing ? "#9aa7b8" : "#ff8f6b"); }
+          const dealt = Math.round(res.damage), tag = res.crit ? "CRIT " + dealt : res.glancing ? "graze " + dealt : "-" + dealt;
+          if (!res.deferred) toast(tag, res.crit ? "#ffd27a" : res.glancing ? "#9aa7b8" : "#ff8f6b"); }   // deferred: a missile hits later
         if (res.dead) {
           if (target.kind === "subsystem") this._onSubsystemDestroyed(target);
           else if (target.kind === "enemyBase") this.onEnemyBaseDestroyed(target);

@@ -15809,8 +15809,8 @@ Object.assign(GAME, {
         this._setWeaponCd(slot, ForgeCombat.weaponCooldownMs(w, shipState));
         this._onWeaponFired(w.weapon.type);
         if (res.hit) { AUDIO.play(preShield > 0 ? "hit_shield" : "hit_armor");
-          const tag = res.crit ? "CRIT " + res.damage : res.glancing ? "graze " + res.damage : "-" + res.damage;
-          toast(tag, res.crit ? "#ffd27a" : res.glancing ? "#9aa7b8" : "#ff8f6b"); }
+          const dealt = Math.round(res.damage), tag = res.crit ? "CRIT " + dealt : res.glancing ? "graze " + dealt : "-" + dealt;
+          if (!res.deferred) toast(tag, res.crit ? "#ffd27a" : res.glancing ? "#9aa7b8" : "#ff8f6b"); }   // deferred: a missile hits later
         if (res.dead) {
           if (target.kind === "subsystem") this._onSubsystemDestroyed(target);
           else if (target.kind === "enemyBase") this.onEnemyBaseDestroyed(target);
@@ -22922,7 +22922,7 @@ Object.assign(GAME, {
 
   // ---- pictures ------------------------------------------------------------------
   // Models that will be needed soon, for the builder in world/rendering.js.
-  siteModels() { const ids = new Set(); for (const t of this.state.liveSites) if (t.view) for (const id of t.view.ids) ids.add(id); return ids; },
+  siteModels() { const ids = new Set(); for (const t of this.state.liveSites) if (t.view) for (const id of SiteRig.names(t.view.ids)) ids.add(id); return ids; },
   buildSites(ms) { return this.state.liveSites.some(t => t.view && !t.view.built && !t.view.build(ms)); },
   // Once per frame, before anything is drawn.
   siteFrame(dpr) {
@@ -22946,7 +22946,7 @@ Object.assign(GAME, {
   drawSiteOver(g) {
     const s = this.state, lock = ForgeCombat.getLock(), aim = this.siteTargetById(lock.targetId);
     for (const t of s.liveSites) if (t.view) {
-      const mine = aim && aim.site === t ? aim : null, far = mine && s._outOfRange > 0, block = s.siteBlock[1] > s.t ? s.siteBlock[0] : far ? "OUT OF RANGE" : "";
+      const mine = aim && aim.site === t ? aim : null, guns = mine ? this.activeWeaponSlots() : [], far = guns.length > 0 && guns.every(q => this.gunReach(q.item, aim) < this.dist(s.x, s.y, aim.x, aim.y)), block = s.siteBlock[1] > s.t ? s.siteBlock[0] : far ? "OUT OF RANGE" : "";
       t.view.over(g, this._sitePilot(), { lock: mine && mine.part, locked: lock.status === "locked", block });
     }
   },
@@ -57569,10 +57569,10 @@ const SiteRig = (() => {
   // ── one thing of a site ─────────────────────────────────────────────────
   const FALL = 0.5;                                                   // seconds into the blast when the ruin takes the building's place
   class Piece {
-    constructor(id, o = {}) { this.def = MODELS[id]; if (!this.def) throw Error('no site model ' + id); this.id = id; this.zoom = 1; this.scale = 1; this.whole = StationRig.create(id); this.ruin = null; this.gone = 0; this.stripped = 0; this.open = 1; this.damage = 0; this.hold = 0; this.alarm = 0; this.power = 1; this.aim = null; this.size = 1; Object.assign(this, o); if (o.heading) this.whole.heading = o.heading; }
+    constructor(id, o = {}) { this.def = MODELS[id]; if (!this.def) throw Error('no site model ' + id); this.id = id; this.zoom = 1; this.scale = 1; this.whole = StationRig.create(id, { close: false }); this.ruin = null; this.gone = 0; this.stripped = 0; this.open = 1; this.damage = 0; this.hold = 0; this.alarm = 0; this.power = 1; this.aim = null; this.size = 1; Object.assign(this, o); if (o.heading) this.whole.heading = o.heading; }
     get width() { return this.def.width * this.size * this.zoom; }
     fire(angle) { this.whole.fire(angle); } hit(angle) { this.whole.hit(angle); }
-    destroy(quiet) { if (this.gone) return; this.gone = quiet ? 9 : 1e-6; this.whole.destroy(); if (quiet) this.whole.blast = 9; if (MODELS[this.id].ruin) { this.ruin = StationRig.create(this.id + '_ruin', { heading: this.whole.heading }); this.ruin.damage = 0.6; } }
+    destroy(quiet) { if (this.gone) return; this.gone = quiet ? 9 : 1e-6; this.whole.destroy(); if (quiet) this.whole.blast = 9; if (MODELS[this.id].ruin) { this.ruin = StationRig.create(this.id + '_ruin', { close: false, heading: this.whole.heading }); this.ruin.damage = 0.6; } }
     advance(dt) {
       if (this.gone) this.gone += dt; const w = this.whole; w.damage = this.damage; w.hold += (this.hold - w.hold) * min(1, dt * 7); if (this.hold === 0 && w.hold < 0.02) w.hold = 0; w.alarm = this.alarm; w.power = this.power; if (this.aim !== null) w.aim = this.aim;
       const bare = this.stripped && this.open ? 3 : this.stripped ? 1 : this.open ? 2 : 0; if (this.bareness !== bare) { this.bareness = bare; w.bare = BARE[bare]; w.age = 9; } w.advance(dt); if (this.ruin) this.ruin.advance(dt);
