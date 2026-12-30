@@ -13,7 +13,7 @@ rigs, `src/game/*_rig.js` | data in, picture out | rigs earlier in the load orde
 `src/game/` | features on GAME | everything above, and each other by name
 `src/main.js` | init, update, draw, boot | everything
 
-- `overworld.js`: planets, walking, rooms on planets. `station_room.js`: the one room player for all stations. `save.js`: the only reader and writer of save slots.
+- `overworld.js`: planets, walking, rooms on planets. `station_room.js`: the one room player for all stations. `wrist.js`: the wrist console; it only reads state, never changes it. `save.js`: the only reader and writer of save slots.
 - Talks: story and job briefings run through `vnStart`; small talk is lines in the resident's data. No other format.
 
 ## Rules
