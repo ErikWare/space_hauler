@@ -17,6 +17,7 @@ rigs, `src/game/*_rig.js` | data in, picture out | rigs earlier in the load orde
 - `station_walk.js`: a station of several halls, from data in the form of `mira_station.js`: the way between them, the list, building the next hall ahead. `hall_rig.js`: a hall from its data: floor, walls, doorways (`doors`: side, tile, where to), what is drawn over whom, the picture; `hall_pieces.js`: what stands in it; `hall_light.js`: materials, lamps, shadows.
 - `hall_view.js` alone knows how a turned floor lies on the screen: draw, tap, sort and steer through it. It serves the halls and the open land.
 - `land_rig.js`: open land under the same turned camera: ground, plants, rock, falls, caves.
+- `land_pieces.js`: everything that stands on open land, one row each.
 - Talks: story and job briefings run through `vnStart`; small talk is lines in the resident's data. No other format.
 
 ## Rules
