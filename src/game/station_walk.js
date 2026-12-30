@@ -1,67 +1,82 @@
-// station_walk.js — a station you walk through: several halls with doors between them, played as visits of OVERWORLD.
+// station_walk.js — a station you walk through: several halls with doorways between them, played as visits of OVERWORLD.
 // The station is data (content/mira_station.js); the halls are drawn by hall_rig.js. Nothing here knows the game: what a
 // place or a person means is asked of the host, so the demo page and the game open the same station in their own ways.
 //
 //   const W = STATION_WALK.create(station, host);
-//   host: { style, button, hull, portrait(key), mark(person), use(act, place, whoever stands behind a counter there), talk(npc, person), moved(part) }
-//   a place with `way` leads out of the halls: marked like a door, and opened by walking against it
-//   W.enter(s, part, beside)   beside: a door's or place's act, a person's id, a spot { x, y, turn } in tiles, or nothing for the part's start
+//   host: { button, hull(), portrait(key), mark(person), use(act, place, whoever stands behind a counter there), talk(npc, person) }
+//   W.enter(s, part, beside)   beside: a place's act, a person's id, or nothing for the part's start
 //   W.ready(part, ms)          works ahead on a part for up to ms; true: it opens at once
-//   W.goTo(target)             walks to { part, act } or { part, id }, through as many doors as it takes
+//   W.goTo(target)             walks to { part, act } or { part, id }, through as many doorways as it takes
 //   W.jump(target)             stands beside it at once
-//   W.tick(dt, s)              after OVERWORLD.tick: doors one walks into, the way on, the next halls built ahead
+//   W.tick(dt, s)              after OVERWORLD.tick: the doorways one walks into, the way on, the next halls built ahead
+//   W.hush()                   closes the list or a talk; false when nothing was open
 //   W.targets()                every part, place and person: [{ part, act or id, name, kind }]
+//
+// A doorway needs no tap and no button: whoever is a step inside it is through, and comes walking out of the doorway back on the
+// other side. It takes nobody in again before they have left it, or have stood in it for a while and mean it.
 const STATION_WALK = (() => {
   'use strict';
-  const T = 48, AHEAD = 3, PUSH = 0.12, INK = '#f0dfbb', BRASS = '#d9a452';   // AHEAD: ms of a frame for the halls next door; PUSH: how long one walks against a door before it opens
+  const T = 48, AHEAD = 4, IN = 0.35, FROM = 0.5, ON = 1.2, MEANT = 0.9, INK = '#f0dfbb', BRASS = '#d9a452';   // AHEAD: ms of a frame for the halls next door; IN: how deep in a doorway one is through; FROM, ON: where one comes out, and how far one walks on, tiles; MEANT: s
   function create(station, host) {
-    const { parts, places } = station, isDoor = act => !!parts[act], leads = act => isDoor(act) || !!(places[act] && places[act].way), roomOf = part => 'walk_' + part; let S = null, part = null, way = null, push = 0, list = false, busy = false;
-    for (const id in parts) RoomRig.add(roomOf(id), parts[id]);
-    const folkOf = id => parts[id].folk.map((f, i) => { const who = PEOPLE[f.id]; return { ...f, id: f.id || f.look + i, ...(who && { name: who.name, sub: who.title, look: who.look, lines: who.lines, portrait: host.portrait(who.portrait && who.key) }), known: !!who }; });
-    const actsOf = id => parts[id].things.map(t => t[3] && t[3].act).filter(a => a && a !== 'talk');
-    const targets = () => Object.keys(parts).flatMap(id => [{ part: id, name: parts[id].name, kind: 'part' }, ...actsOf(id).filter(a => !isDoor(a)).map(act => ({ part: id, act, name: places[act].name, kind: 'place' })), ...folkOf(id).filter(f => f.known).map(f => ({ part: id, id: f.id, name: f.name, kind: 'person' }))]);
+    const { parts, places } = station, isPart = act => !!parts[act], roomOf = part => 'walk_' + part; let S = null, part = null, way = null, stood = 0, list = false, busy = false, hull = null;
+    for (const id in parts) RoomRig.add(roomOf(id), { ...parts[id], doors: parts[id].doors.map(d => ({ ...d, sign: parts[d.to].name.toUpperCase() })) });
+    const planOf = id => RoomRig.plan(roomOf(id)), doorOf = (id, to) => planOf(id).doors.find(d => d.to === to);
+    const folkOf = id => parts[id].folk.map((f, i) => { const who = RESIDENTS[f.id]; return { ...f, id: f.id || f.look + i, ...(who && { name: who.name, sub: who.title, look: who.look, faction: who.faction, lines: who.lines, portrait: host.portrait(who.portrait && who.key) }), known: !!who }; });
+    const actsOf = id => parts[id].things.map(t => t[3] && t[3].act).filter(a => a && a !== 'talk'), nextTo = id => parts[id].doors.map(d => d.to);
+    const targets = () => Object.keys(parts).flatMap(id => [{ part: id, name: parts[id].name, kind: 'part' }, ...actsOf(id).map(act => ({ part: id, act, name: places[act].name, kind: 'place' })), ...folkOf(id).filter(f => f.known).map(f => ({ part: id, id: f.id, name: f.name, kind: 'person' }))]);
 
-    // The free tile beside a door, a place or a person, and where one looks from there.
+    // The free tile beside a place or a person, and where one looks from there.
     function beside(id, what) {
-      const plan = RoomRig.plan(roomOf(id)), R = parts[id]; if (!what) return { ...R.start, turn: -Math.PI / 2 }; if (what.x !== undefined) return what;
-      const u = plan.uses.filter(u => u.act === what); if (u.length) { const q = u[u.length >> 1]; return { x: q.x, y: q.y, turn: (q.turn ? 0 : Math.PI / 2) + (leads(what) ? 0 : Math.PI) }; }
-      const f = folkOf(id).find(f => f.id === what), at = f.keeper ? [plan.keeper.x, plan.keeper.y] : f.at, all = []; if (f.keeper) { const q = plan.uses.filter(u => R.things[u.thing] && plan.pieces[R.things[u.thing][0]].keeper); all.push(...q.map(u => [u.x, u.y])); } else for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [-1, 1], [1, 1], [0, -1]]) all.push([at[0] + dx, at[1] + dy]);
+      const plan = planOf(id), R = parts[id]; if (!what) return { ...R.start, turn: -Math.PI / 2 };
+      const u = plan.uses.filter(u => u.act === what); if (u.length) { const q = u[u.length >> 1]; return { x: q.x, y: q.y, turn: (q.turn ? 0 : Math.PI / 2) + Math.PI }; }
+      const f = folkOf(id).find(f => f.id === what), at = f.keeper ? [plan.keeper.x, plan.keeper.y] : f.at, all = []; if (f.keeper) { const q = plan.uses.filter(u => plan.pieces[R.things[u.thing][0]].keeper); all.push(...q.map(u => [u.x, u.y])); } else for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [-1, 1], [1, 1], [0, -1]]) all.push([at[0] + dx, at[1] + dy]);
       const taken = (x, y) => folkOf(id).some(q => q.at && q.at[0] === x && q.at[1] === y), near = q => Math.hypot(q[0] - at[0], q[1] - at[1]), [x, y] = all.filter(q => !plan.solid(...q) && !taken(...q)).sort((a, b) => near(a) - near(b))[0]; return { x, y, turn: Math.atan2(at[1] - y, at[0] - x) };
     }
-    const visit = (id, start) => ({
-      room: roomOf(id), style: host.style, title: [station.name.toUpperCase() + ' · ' + parts[id].name.toUpperCase() + ' ▾', () => { list = !list; }], folk: folkOf(id), start,
-      places: Object.fromEntries(actsOf(id).map(a => [a, isDoor(a) ? { name: 'To the ' + parts[a].name.toLowerCase(), door: a } : { name: places[a].name }])),
-      mark: f => f.job ? host.mark(f) : null, talk: n => host.talk(n, n.def), use: a => isDoor(a) ? through(a) : host.use(a, places[a], folkOf(id).find(f => f.keeper)), leave() {}, button: host.button, hud,
+    // A spot of a doorway, n tiles into the hall from the line where its floor ends, in tiles.
+    const spot = (d, n) => ({ x: d.mid.x - d.out[0] * (0.5 + n), y: d.mid.y - d.out[1] * (0.5 + n) });
+    const visit = (id, start, going) => ({
+      room: roomOf(id), title: [station.name.toUpperCase() + ' · ' + parts[id].name.toUpperCase() + ' ▾', () => { list = !list; }], folk: folkOf(id), start, going, places,
+      mark: f => f.job ? host.mark(f) : null, talk: n => host.talk(n, n.def), use: a => isPart(a) ? through(a) : host.use(a, places[a], folkOf(id).find(f => f.keeper)), button: host.button, hud,
     });
-    function enter(s, id, what) { S = s; part = id; list = busy = false; push = 0; HallRig.flies(host.hull()); OVERWORLD.visit(s, visit(id, beside(id, what))); host.moved && host.moved(id); }
-    const ready = (id, ms) => OVERWORLD.ready(visit(id), ms);
-    const move = (id, what) => { if (busy) return; busy = true; OVERWORLD.fadeTo(() => { enter(S, id, what); if (way && way.part === id && !follow()) way = null; }); };
-    const through = to => move(to, part);
+    function open(id, start, going) { part = id; list = busy = false; stood = 0; HallRig.flies(hull = host.hull()); OVERWORLD.visit(S, visit(id, start, going)); }
+    function enter(s, id, what) { S = s; way = null; open(id, beside(id, what)); }
+    const ready = (id, ms) => { HallRig.flies(host.hull()); return OVERWORLD.ready(visit(id), ms); };
+    const move = run => { if (busy) return; busy = true; OVERWORLD.fadeTo(run); };
+    // Through a doorway: out of the one that leads back, walking on into the hall.
+    const through = to => move(() => {
+      const d = doorOf(to, part), a = spot(d, -FROM), b = spot(d, ON), steered = OVERWORLD.steered(); open(to, { x: a.x - 0.5, y: a.y - 0.75, turn: Math.atan2(-d.out[1], -d.out[0]) }, 1); if (way && way.part === to && follow()) return; if (way) way = way.part === to ? null : way;
+      const w = OVERWORLD._world(); if (!steered) OVERWORLD.walk({ x: w.room.x + b.x * T, y: w.room.y + b.y * T });
+    });
 
-    // The next door on the shortest way from one part to another.
-    function doorTo(from, to) { const seen = { [from]: null }, open = [from]; for (const p of open) for (const a of actsOf(p)) if (isDoor(a) && !(a in seen)) { seen[a] = p; open.push(a); } let p = to; while (seen[p] !== from) p = seen[p]; return p; }
+    // Closes the list or a talk. False when neither was open.
+    function hush() { const open = list; list = false; return open || OVERWORLD.hush(); }
+
+    // The next hall on the shortest way from one part to another.
+    function doorTo(from, to) { const seen = { [from]: null }, open = [from]; for (const p of open) for (const a of nextTo(p)) if (!(a in seen)) { seen[a] = p; open.push(a); } let p = to; while (seen[p] !== from) p = seen[p]; return p; }
     const entity = what => { const w = OVERWORLD._world(); return w.E.find(e => e.act === what) || w.npcs.filter(n => n.id === what).map(n => n.keeper ? w.E.find(e => e.keeps) : n)[0]; };
-    // One leg of the way: to the door, or to the target itself.
-    function follow() { const t = way; if (t.part !== part) return OVERWORLD.order(entity(doorTo(part, t.part))); way = null; const what = t.act || t.id; return what ? OVERWORLD.order(entity(what)) : true; }
-    function goTo(t) { list = false; way = t; return follow(); }
-    function jump(t) { way = null; list = false; move(t.part, t.act || t.id); }
+    // One leg of the way: to the doorway, or to the target itself. False when there is nothing more to walk to.
+    function follow() { const t = way; if (t.part !== part) return OVERWORLD.order(entity(doorTo(part, t.part))); way = null; const what = t.act || t.id; return !!what && OVERWORLD.order(entity(what)); }
+    function goTo(t) { list = false; way = t; return follow() || t.part === part; }
+    function jump(t) { way = null; list = false; move(() => open(t.part, beside(t.part, t.act || t.id))); }
 
-    function tick(dt, s) {
-      const w = OVERWORLD._world(); if (!w || busy) return; const p = w.player, near = w.near;
-      if (way && !p.path && !p.act && !w.fadeDir && !w.dlg) follow();
-      const box = near && near.kind === 'thing' && w.room.plan.boxes[near.i], against = box && (box.turn ? p.vx : p.vy) < -0.3;   // walking on against the wall a door is in
-      if (against && !p.path && !w.dlg && leads(near.act) && p.speed < 60) { if ((push += dt) > PUSH) { push = -1; isDoor(near.act) ? through(near.act) : host.use(near.act, places[near.act]); } } else push = 0;
-      if (!w.fadeDir && !w.sculpt) for (const a of actsOf(part)) if (isDoor(a) && !ready(a, AHEAD)) break;
+    function tick(dt) {
+      const w = OVERWORLD._world(); if (!w || busy) return; const p = w.player, at = { x: (p.x - w.room.x) / T, y: (p.y - w.room.y) / T };
+      if (parts[part].ship && hull !== host.hull()) return open(part, { x: at.x - 0.5, y: at.y - 0.75, turn: p.heading });   // another ship hangs there now
+      if (way && OVERWORLD.steered()) way = null; if (way && !p.path && !p.act && !w.fadeDir && !w.dlg && !follow()) way = null;
+      const { x, y } = at, { plan } = w.room, d = plan.way(Math.floor(x), Math.floor(y)), deep = d ? Math.max(-x, -y, x - plan.w, y - plan.h) : 0;
+      if (!d) stood = MEANT; else if (deep > IN && (stood += OVERWORLD.steered() ? dt : 0) >= MEANT) return through(d.to);
+      if (!w.fadeDir && !w.sculpt) for (const a of nextTo(part).sort((a, b) => far(a, p, w) - far(b, p, w))) if (!ready(a, AHEAD)) break;
     }
+    const far = (to, p, w) => { const m = doorOf(part, to).mid; return Math.hypot(m.x * T + w.room.x - p.x, m.y * T + w.room.y - p.y); };
 
     // ── on the screen: the doors that are out of sight, and the list behind the station's name ──
     function plate(g, x, y, w, h, on) { g.fillStyle = on ? 'rgba(74,46,24,.95)' : 'rgba(24,17,12,.9)'; g.beginPath(); g.roundRect(x, y, w, h, 5); g.fill(); g.strokeStyle = on ? BRASS : 'rgba(180,132,70,.55)'; g.lineWidth = 1.2; g.stroke(); }
     function hud(g, hit) {
       const W = CONFIG.W, H = CONFIG.H, w = OVERWORLD._world(), c = OVERWORLD._cam(); g.textBaseline = 'middle'; g.textAlign = 'center';
       if (list) return menu(g, hit, W, H);
-      const px = (e, up = 0) => { const p = OVERWORLD.drawnAt(e); return [(p.x - c.x) * c.z + W / 2, (p.y - up - c.y) * c.z + H / 2]; }, used = [w.player, ...w.npcs].map(e => { const [x, y] = px(e); return e.sub ? [x, y - 6, 110, 140] : [x, y - 26, 84, 100]; }); g.font = 'bold 12px sans-serif'; for (const e of w.E) if (leads(e.act) || e.act === 'launch' || (e.def && e.def.job)) {
-        const [x, y] = px(e, 40); if (x > 24 && x < W - 24 && y > 70 && y < H - 80) continue;
-        const name = isDoor(e.act) ? parts[e.act].name : e.name, wd = g.measureText(name).width + 34, a = Math.atan2(y - H / 2, x - W / 2), X = Math.max(8 + wd / 2, Math.min(W - 8 - wd / 2, x)); const want = Math.max(78, Math.min(H - 104, y)), free = Y => Y > 70 && Y < H - 90 && !used.some(q => Math.abs(q[0] - X) < (q[2] + wd) / 2 + 2 && Math.abs(q[1] - Y) < (q[3] + 30) / 2 + 2); let Y = want; for (let i = 0; i < 40 && !free(Y); i++) Y = want + (i % 2 ? -1 : 1) * 12 * (i >> 1); used.push([X, Y, wd, 34]);
+      const px = (e, up = 0) => { const p = OVERWORLD.drawnAt(e); return [(p.x - c.x) * c.z + W / 2, (p.y - up - c.y) * c.z + H / 2]; }, used = [w.player, ...w.npcs].map(e => { const [x, y] = px(e); return e.sub ? [x, y - 6, 110, 140] : [x, y - 26, 84, 100]; }); g.font = 'bold 12px sans-serif'; for (const e of w.E) if (e.way || e.act === 'launch' || (e.def && e.def.job)) {
+        const d = e.way, [x, y] = d ? px({ x: e.x - d.out[0] * T / 2, y: e.y - d.out[1] * T / 2 }, 50) : px(e, 40); if (x > 16 && x < W - 16 && y > 60 && y < H - 80) continue;
+        const name = e.way ? parts[e.act].name : e.name, wd = g.measureText(name).width + 34, a = Math.atan2(y - H / 2, x - W / 2), X = Math.max(8 + wd / 2, Math.min(W - 8 - wd / 2, x)); const want = Math.max(78, Math.min(H - 104, y)), free = Y => Y > 70 && Y < H - 90 && !used.some(q => Math.abs(q[0] - X) < (q[2] + wd) / 2 + 2 && Math.abs(q[1] - Y) < (q[3] + 30) / 2 + 2); let Y = want; for (let i = 0; i < 40 && !free(Y); i++) Y = want + (i % 2 ? -1 : 1) * 12 * (i >> 1); used.push([X, Y, wd, 34]);
         plate(g, X - wd / 2, Y - 15, wd, 30); g.fillStyle = INK; g.fillText(name, X + 9, Y + 1); g.save(); g.translate(X - wd / 2 + 14, Y); g.rotate(a); g.fillStyle = BRASS; g.beginPath(); g.moveTo(8, 0); g.lineTo(-6, -5); g.lineTo(-3, 0); g.lineTo(-6, 5); g.fill(); g.restore(); hit({ x: X - wd / 2 - 4, y: Y - 20, w: wd + 8, h: 40 }, () => { way = null; OVERWORLD.order(e); });
       }
       g.textBaseline = 'alphabetic';
@@ -73,7 +88,7 @@ const STATION_WALK = (() => {
       rows.forEach(([head, q], i) => { box(head, x0 + 8, y, wd - 16, head.part === part); y += 44; const w3 = (wd - 16 - 12) / 3; q.forEach((t, j) => box(t, x0 + 8 + (j % 3) * (w3 + 6), y + Math.floor(j / 3) * 44, w3)); y += lines[i] * 44; });
       hit({ x: x0, y: 50, w: wd, h: high }, () => {}); hit({ x: 0, y: 0, w: W, h: H }, () => { list = false; }); g.textBaseline = 'alphabetic';
     }
-    return { enter, ready, goTo, jump, tick, targets, beside, doorTo, part: () => part, parts, roomOf, menu: on => { list = on; }, busy: () => busy || !!way };
+    return { enter, ready, goTo, jump, tick, targets, part: () => part, roomOf, menu: on => { list = on; }, hush, busy: () => busy || !!way };
   }
   return { create };
 })();

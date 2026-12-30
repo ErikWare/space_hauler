@@ -9,7 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 SOURCES = ["content/residents.js", "content/mira_station.js", "content/catalog.js", "vendor/three.bundle.js",
            "game/char_rig.js", "game/bldg_rig.js", "game/landmark_rig.js", "game/ship_rig.js", "game/hall_view.js", "game/hall_light.js", "game/hall_rig.js", "game/hall_pieces.js",
            "game/room_rig.js", "game/farm_rig.js", "game/animal_rig.js", "game/land_rig.js", "game/ambient.js", "game/overworld.js", "game/station_walk.js"]
-FACES = {"fixer_brek": "face_brek.jpg", "krag_voss": "face_voss.jpg"}   # small copies of their portraits in sprites/
+FACES = {"fixer_brek": "face_brek.jpg", "krag_voss": "face_voss.jpg", "mira_hobb": "face_hobb.jpg", "mira_tolva": "face_tolva.jpg", "mira_jory": "face_jory.jpg"}   # small copies of their portraits in sprites/
 
 
 def read(*p):
@@ -18,7 +18,7 @@ def read(*p):
 
 
 def build(where=HERE, name="mira_demo.html", pictures=FACES):
-    """The page `name` from the template in `where`; tools/iso_demo builds its own with it."""
+    """The page `name` from the template in `where`; tools/world_demo builds its own with it."""
     page = read(where, "template.html")
     parts = []
     for src in SOURCES:

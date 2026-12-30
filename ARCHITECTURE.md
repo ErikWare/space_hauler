@@ -13,8 +13,10 @@ rigs, `src/game/*_rig.js` | data in, picture out | rigs earlier in the load orde
 `src/game/` | features on GAME | everything above, and each other by name
 `src/main.js` | init, update, draw, boot | everything
 
-- `overworld.js`: planets, walking, rooms on planets. `station_room.js`: the one room player for all stations. `wrist.js`: the wrist console; it only reads state, never changes it. `save.js`: the only reader and writer of save slots.
-- `station_walk.js`: a station of several halls, from the data in `mira_station.js`; `hall_rig.js` draws a hall, with `hall_pieces.js` for what stands in it and `hall_light.js` for materials and lamps. `hall_view.js` alone knows how the floor lies on the screen (straight or turned 45 degrees): draw, tap, sort and steer through it.
+- `overworld.js`: planets, walking, rooms on planets. `station_room.js`: which stations have halls, and what a place or person in them opens. `wrist.js`: the wrist console; it only reads state, never changes it. `save.js`: the only reader and writer of save slots.
+- `station_walk.js`: a station of several halls, from data in the form of `mira_station.js`: the way between them, the list, building the next hall ahead. `hall_rig.js`: a hall from its data: floor, walls, doorways (`doors`: side, tile, where to), what is drawn over whom, the picture; `hall_pieces.js`: what stands in it; `hall_light.js`: materials, lamps, shadows.
+- `hall_view.js` alone knows how a turned floor lies on the screen: draw, tap, sort and steer through it. It serves the halls and the open land.
+- `land_rig.js`: open land under the same turned camera: ground, plants, rock, falls, caves.
 - Talks: story and job briefings run through `vnStart`; small talk is lines in the resident's data. No other format.
 
 ## Rules
