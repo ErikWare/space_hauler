@@ -958,7 +958,8 @@ const CharRig = (() => {
     cells.sort((a, b) => b.s - a.s); let area = 0; for (const c of cells) area += c.s * c.s; const maxW = max(cells.length ? cells[0].s : 1, ceil(sqrt(area) * 1.08)); let x = 0, y = 0, row = 0; W = 1; for (const c of cells) { if (x + c.s > maxW && x > 0) { x = 0; y += row; row = 0; } c.x = x; c.y = y; x += c.s; row = max(row, c.s); W = max(W, x); } Hh = max(1, y + row); if (max(W, Hh) <= 4096) break; scale *= 0.8;
     }
     g.scale = scale;
-    if (g.canvas.width < W || g.canvas.height < Hh) { const w = max(g.canvas.width, (W + 63) & ~63), h = max(g.canvas.height, (Hh + 63) & ~63); g.r.setSize(w, h, false); g.copy.width = w; g.copy.height = h; }
+    // the canvas is shared (ship_rig.js draws on it too): the copy keeps a size of its own
+    const fit = (c, set) => { if (c.width < W || c.height < Hh) set(max(c.width, (W + 63) & ~63), max(c.height, (Hh + 63) & ~63)); }; fit(g.canvas, (w, h) => g.r.setSize(w, h, false)); fit(g.copy, (w, h) => { g.copy.width = w; g.copy.height = h; });
     const ch = g.canvas.height; g.r.setScissorTest(false); g.r.setViewport(0, 0, g.canvas.width, ch); g.r.clear(); g.r.setScissorTest(true); g.frame++;
     for (const q of cells) {
       const c = q.c; let o = c.gl;

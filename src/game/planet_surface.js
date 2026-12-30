@@ -3415,18 +3415,13 @@ const PLANET = (() => {
     const footY = spriteFootY(sy, z);
     let im = null;
     if (SURFACE_ART && typeof ART !== 'undefined' && ART.get) {
-      if (ART.ensure) ART.ensure('ship_' + hullKey);
+      if (ART.ensure) ART.ensure('ship_' + hullKey);   // the model needs its shape for the pad, and it is the fallback
       im = ART.get('ship_' + hullKey) || ART.get('ship_vulture');
     }
     if (im && im.naturalWidth) {
-      // Same relative hull scales as open-space flight (rendering.js hullW) so
+      // Same relative hull scales as open-space flight (GAME.hullWidth) so
       // a carrier on the apron feels large-and-in-charge vs the starter tug.
-      const hullScale = ({
-        vulture: 1.00, atlas: 1.20, aegis: 1.36,
-        krag_ironclad: 1.32, krag_warbarge: 1.52, krag_dreadnought: 1.76,
-        vex_lance: 1.36, vex_saber: 1.56, vex_executor: 1.80,
-        nox_veil: 1.56, nox_umbra: 1.80, nox_eclipse: 2.08
-      })[hullKey] || 1.08;
+      const hullScale = GAME.hullWidth(hullKey) / GAME.hullWidth('vulture');
       // Size from WIDTH so the nose-right flight art stays horizontal on the pad.
       const w = Math.min(200, 92 * hullScale) * z;
       const h = w * (im.naturalHeight / Math.max(1, im.naturalWidth));
@@ -3434,7 +3429,8 @@ const PLANET = (() => {
       g.beginPath(); g.ellipse(sx, footY, w * 0.40, ISO_HH * z * (0.75 + 0.25 * hullScale), 0, 0, Math.PI * 2); g.fill();
       g.restore();
       g.imageSmoothingEnabled = true;
-      g.drawImage(im, sx - w / 2, footY - h, w, h);
+      const model = FLIGHT.parked(hullKey, w, g.getTransform().a);
+      if (model) model.draw(g, sx, footY - h / 2); else g.drawImage(im, sx - w / 2, footY - h, w, h);
       const label = (typeof CONFIG !== 'undefined' && CONFIG.hulls && CONFIG.hulls[hullKey])
         ? CONFIG.hulls[hullKey].name : hullKey;
       // Suppressed while the proximity card is up — "Your Ship" and the hull

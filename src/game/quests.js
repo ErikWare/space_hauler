@@ -892,10 +892,8 @@ Object.assign(GAME, {
     const ang = w.angle != null ? w.angle : 0;
     const size = CONFIG.shipR * 4.6 * z;   // slightly smaller than player vulture
     const key = w.spriteKey || this._tutorWingSpriteKey();
-    let drew = false;
-    if (typeof ART !== "undefined" && ART.draw)
-      drew = ART.draw(g, key, p.x, p.y, size, ang);
-    if (!drew) {
+    const model = FLIGHT.draw(g, w, p.x, p.y);
+    if (!model && !ART.draw(g, key, p.x, p.y, size, ang)) {
       // Procedural fallback (headless / pre-load)
       g.save();
       g.translate(p.x, p.y);
@@ -915,7 +913,7 @@ Object.assign(GAME, {
     g.fillStyle = "#ffd27a";
     g.fillText("◆ " + (w.name || "WING"), p.x, p.y - Math.max(16, 18 * z));
     g.textAlign = "left";
-    if ((w._muzzleT || 0) > 0) {
+    if ((w._muzzleT || 0) > 0 && !model) {
       const hx = Math.cos(ang) * 14 * z, hy = Math.sin(ang) * 14 * z;
       g.fillStyle = `rgba(255,210,122,${Math.min(1, w._muzzleT * 6)})`;
       g.beginPath(); g.arc(p.x + hx, p.y + hy, 4 * z, 0, TAU); g.fill();
@@ -2841,4 +2839,10 @@ Object.assign(GAME, {
     }
     return fails;
   },
+});
+
+FLIGHT.from((G, see) => {
+  const s = G.state, w = s.tutorWing, q = w && w.alive && s.playMode !== "battle" && see(w); if (!q) return;
+  q.id = (w.spriteKey || G._tutorWingSpriteKey()).replace("ship_", ""); q.width = CONFIG.shipR * 4.6 * s.cam.zoom; q.heading = w.angle || 0;
+  q.cruise = w.speed; q.fired = w._muzzleT || 0;
 });

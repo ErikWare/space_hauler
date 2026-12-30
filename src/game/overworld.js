@@ -2733,16 +2733,12 @@ const OVERWORLD = (() => {
     const key = art('ship_' + hk) ? 'ship_' + hk : 'ship_vulture';
     const im = art(key);
     if (im) {
-      const hullScale = ({
-        vulture: 1.00, atlas: 1.20, aegis: 1.36,
-        krag_ironclad: 1.32, krag_warbarge: 1.52, krag_dreadnought: 1.76,
-        vex_lance: 1.36, vex_saber: 1.56, vex_executor: 1.80,
-        nox_veil: 1.56, nox_umbra: 1.80, nox_eclipse: 2.08
-      })[hk] || 1.08;
+      const hullScale = GAME.hullWidth(hk) / GAME.hullWidth('vulture');
       const wpx = Math.min(e.w * 2.35, e.w * hullScale * 1.55);
       const hpx = wpx * im.naturalHeight / Math.max(1, im.naturalWidth);
       const footY = e.y - 10;
-      g.drawImage(im, e.x - wpx / 2, footY - hpx, wpx, hpx);
+      const model = key === 'ship_' + hk && FLIGHT.parked(hk, wpx, g.getTransform().a);
+      if (model) model.draw(g, e.x, footY - hpx / 2); else g.drawImage(im, e.x - wpx / 2, footY - hpx, wpx, hpx);
     } else {
       g.fillStyle = '#c8ccd6'; g.beginPath(); g.roundRect(e.x - 40, e.y - 50, 80, 40, 12); g.fill();
     }
