@@ -86,7 +86,7 @@ Object.assign(GAME, {
     s.titleOpen = false;
     this._hideTitle();
     this.initTutorial(s);
-    this.saveGame();   // stamp the slot now — its meta card, autosave, and R-restart all key off it
+    s.newRun = true;   // the first update with no story open writes the slot (save.js stampNewRun)
     // Cold-open intro (arrival run) then Q1. Falls through to onboarding if
     // the intro cannot play (headless / missing scenes).
     if (typeof this.startColdOpen === "function" && this.startColdOpen()) return;

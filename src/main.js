@@ -312,6 +312,7 @@ Object.assign(GAME, {
     const s = this.state;
     if (s.titleOpen) { AUDIO.setBgm(null); return; }     // boot menu up — the sim (and its clocks) wait for NEW GAME / LOAD GAME
     if (s.victoryOpen) { AUDIO.setBgm(null); return; }   // EMPIRE ESTABLISHED — world frozen under the victory overlay
+    if (s.newRun) this.stampNewRun();
     // Menu-exit clicks are TOP priority — consumed before any warp/overlay
     // early-return below can starve them. (Launch ▸ / Escape only set this flag;
     // if an early return fires first the tap silently does nothing and the
@@ -2894,6 +2895,16 @@ Object.assign(GAME, {
       this.clearSave(); this.saveOnHide(); this._leaving = false;
       this.saveGame = realSave;
       if (n !== 2) throw new Error("saveOnHide must not save mid-scene or into a cleared slot");
+    }
+    // a new run's first save: after the opening story, once, at the home berth
+    {
+      const at = [], realSave = this.saveGame, st = this.state; this.saveGame = b => { at.push(b); return true; };
+      st.newRun = true; this._vn = {}; this.stampNewRun(); this._vn = null;
+      if (at.length) throw new Error("a new run must not be saved before the story closes");
+      this.stampNewRun(); this.stampNewRun();
+      this.saveGame = realSave;
+      if (at.length !== 1 || !at[0] || at[0].kind !== "station" || at[0].id !== st.homeStationId)
+        throw new Error("a new run must be saved once, at the home berth: " + JSON.stringify(at));
     }
     // 3 slots save + load independently, each with its own meta card
     for (let n = 1; n <= SAVE_SLOTS; n++) {
