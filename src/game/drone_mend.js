@@ -4,7 +4,7 @@
 //
 //   A repair module mends hull and armour (of the ship) or hull (of a drone), a shield module shields.
 //   Order: the ship, tank drones, attack drones, other repair drones, outpost guards. Among equals the most hurt.
-//   In a fight the rate on any one friend is capped, whoever mends it. After it, a round without the cap until all
+//   In a fight the rate on any one friend is capped, whoever mends it, on a drone lower than on the ship. After it, a round without the cap until all
 //   are whole. A drone mends itself only after a fight and only when it is the last one hurt.
 //   Shield modules on Attack and Tank drones charge the ship's shield, under the same cap.
 //
@@ -118,7 +118,7 @@ const DroneMend = (() => {
     for (const f of q.list) {
       const x = f.askHull + f.askShield;
       if (x > 0) {
-        const k = q.fight ? q.cap / (q.cap + x) : 1;
+        const cap = q.cap * (f.rank ? C.droneCap : 1), k = q.fight ? cap / (cap + x) : 1;
         const hull = f.askHull * k + (f.round && f.askHull ? f.hullMax * C.after : 0), shield = f.askShield * k + (f.round && f.askShield ? f.shieldMax * C.after : 0);
         f.k = (hull + shield) / x; give(G, f, hull * dt, shield * dt);
       }
@@ -178,6 +178,9 @@ Object.assign(GAME, {
       const elite = item("remote", 635, 2400); check(rate([["attack", [elite]], ["tank", [elite]], ["attack", [elite]]], 25) < 25, "shield modules on attack and tank drones are under the same cap");
       check(rate([["attack", [elite]]], 25) < rate([["repair", [elite]]], 25), "and give less than on a repair drone");
       const deals = [9, 11, 14, 31, 40, 49, 123, 190, 202];   // the gentlest tenth of the smallest groups, damage a second
+      const soft = [2, 2, 3, 6, 8, 11, 20, 44, 51]; check(C.cap.every((cap, i) => cap * C.droneCap < soft[i] * 0.5), "a drone is mended at less than half of what enemies deal to a wing");
+      [r, tk] = fresh(["repair", BIG], ["tank", [GUN], 2]); foe(); tk.hp = 100; tk.shield = 0; fly(1); let was = tk.hp + tk.shield; fly(4);
+      check(tk.hp + tk.shield > was && tk.hp + tk.shield - was < 4 * C.cap[getDangerLevel(s.x, s.y) - 1] * C.droneCap, "a hurt tank drone gains, under the cap for drones");
       check(C.cap.every((cap, i) => cap < deals[i] * 0.8), "the cap is clearly below what the gentlest fights deal");
 
       // holding a patient: two that are hurt in turn do not make it flit; the ship in danger does

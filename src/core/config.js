@@ -681,6 +681,8 @@ const CONFIG = {
   // 347 at danger 1 to 9). battleCap is for duels, where the gentlest hull still loses about 52 a second.
   mend: {
     cap: [6, 7, 9, 18, 25, 33, 75, 110, 150], battleCap: 20,
+    droneCap: 0.13,             // of cap, for a drone as the friend: enemies hit drones about 7 times softer than a ship
+                                // (2, 2, 3, 6, 8, 11, 20, 44, 51 a second on a whole wing), and shoot at them first
     share: 0.85,                // of a shield module, on an Attack or Tank drone: it charges the ship's shield only
     range: 420, near: 900,      // u: reach of a beam; friends this close to the ship are looked after
     clear: 1100, quiet: 4,      // the fight is over with no enemy this close and no damage for this many seconds
