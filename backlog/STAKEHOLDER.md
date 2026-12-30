@@ -19,3 +19,5 @@
 - **U-18** ANSWERED 2026-12-30: cast list `backlog/v1.1.0-cast-list.md` approved with all five recommendations (SH-42).
 - **U-19** Faction colours everywhere (SH-50): Vex red, Krag amber, Nox violet; cyan stays the player's own. Default taken 2026-12-30 (user: take the defaults); shown to the user in screenshots before it merges.
 - **U-20** Farms planted in the July version stay in the save, but today's walkable planets never read them, so that player starts with an empty farm. Default: leave it.
+- **U-21** Unexplored fog covers the tops and name labels of tall stations when you fly in from below (old behaviour, more visible with the ten new models). Default: leave it.
+- **U-22** A captured Halveth Station barely turns cyan, because only a small collar carries the owner lamps (approved model). Default: leave it.
