@@ -7,7 +7,19 @@
 //                 turn: where they look, radians, 0 = east, PI / 2 = south; act: what they do, a clip of CharRig;
 //                 rounds: [[x, y, act or null, turn], ...] they go to and fro between; job: has work for the pilot
 // places: what each act is, name and what it opens.
-const MIRA_STATION = {
+const MIRA_STATION = (() => {
+  // The cantina's people, for both ways its hall is drawn: who they are here, where they stand with the hall.
+  const REGULARS = [
+    { id: 'mira_hobb', keeper: 1 },
+    { id: 'mira_tolva' },
+    { id: 'mira_jory' },
+    { look: 'hand_gambler', name: 'Card player', act: 'talk', lines: ["I never bluff. That was one.", "Sit down. Bring money."] },
+    { look: 'hand_smuggler', name: 'Card player', act: 'talk', lines: ["Crates? What crates.", "You saw nothing. You see it often."] },
+    { look: 'hand_miner', name: 'Miner', act: 'talk', lines: ["Rock's honest. People aren't.", "Been under so long the lamp hurts."] },
+    { look: 'hand_organist', name: 'Organist', act: 'talk', lines: ["Three pipes leak. Those are the good notes.", "It runs off the still. So do I."] },
+    { look: 'hand_loader', name: 'Off shift', lines: ["One more. Then the crates.", "Hobb waters it. Thank the stars."] },
+  ], seated = spots => REGULARS.map((f, i) => ({ ...f, ...spots[i] }));
+  return {
   name: 'Mira Station', start: 'hangar',
   places: {
     shipbay: { name: 'Ship bay', opens: 'loadout and ships' },
@@ -52,16 +64,7 @@ const MIRA_STATION = {
     },
     cantina: {
       name: 'Cantina', high: 3.4, zoom: 1.25, wall: 'timber', floor: ['stone', 'plank'], start: { x: 2, y: 9 },
-      folk: [
-        { id: 'mira_hobb', keeper: 1, turn: 1.57 },
-        { id: 'mira_tolva', at: [3, 1], turn: 1.2 },
-        { id: 'mira_jory', at: [5, 9], turn: -0.7 },
-        { look: 'hand_gambler', name: 'Card player', at: [0, 11], turn: 0.1, act: 'talk', lines: ["I never bluff. That was one.", "Sit down. Bring money."] },
-        { look: 'hand_smuggler', name: 'Card player', at: [3, 11], turn: 3.0, act: 'talk', lines: ["Crates? What crates.", "You saw nothing. You see it often."] },
-        { look: 'hand_miner', name: 'Miner', at: [7, 12], turn: -2.2, act: 'talk', lines: ["Rock's honest. People aren't.", "Been under so long the lamp hurts."] },
-        { look: 'hand_organist', name: 'Organist', at: [11, 4], turn: -1.57, act: 'talk', lines: ["Three pipes leak. Those are the good notes.", "It runs off the still. So do I."] },
-        { look: 'hand_loader', name: 'Off shift', at: [10, 9], turn: -2.4, rounds: [[9, 8, null, -1.57], [12, 7, null, 1.6], [8, 9, null, 1.57]], lines: ["One more. Then the crates.", "Hobb waters it. Thank the stars."] },
-      ],
+      folk: seated([{ turn: 1.57 }, { at: [3, 1], turn: 1.2 }, { at: [5, 9], turn: -0.7 }, { at: [0, 11], turn: 0.1 }, { at: [3, 11], turn: 3.0 }, { at: [7, 12], turn: -2.2 }, { at: [11, 4], turn: -1.57 }, { at: [10, 9], turn: -2.4, rounds: [[9, 8, null, -1.57], [12, 7, null, 1.6], [8, 9, null, 1.57]] }]),
       map: [
         '111111111#####',
         '111111111#####',
@@ -138,5 +141,44 @@ const MIRA_STATION = {
       front: [['beam', 7, 15, { y: 0.4, w: 11, near: -0.1, m: 'iron' }]], lights: [], stains: [[5, 6.5, 1.2, 'ash'], [2.5, 11.5, 1.6, 'scorch'], [11, 8.5, 1.2, 'oil'], [7, 10, 1, 'oil']],
     },
   },
+  // The cantina as a turned hall (hall_rig.js, 'turned halls'), beside the one above until one of them is chosen. Only the
+  // page tools/iso_demo/ opens it: a door there says where it leads.
+  turned: {
+    cantina: {
+      name: 'Cantina', view: 'turned', high: 3.4, zoom: 1.25, wall: 'timber', start: { x: 2, y: 10 }, sun: 0.55, ambient: [0.34, 0.285, 0.27],
+      folk: seated([{ turn: 1.57 }, { at: [5, 1], turn: 1.2 }, { at: [10, 12], turn: -1.9 }, { at: [1, 13], turn: 0.1 }, { at: [4, 14], turn: 3.3 }, { at: [9, 15], turn: -1.8 }, { at: [12, 2], turn: -1.57 }, { at: [16, 11], turn: -2.4, rounds: [[16, 11, null, 3.14], [15, 5, null, 2.4], [12, 12, null, -1.57]] }]),
+      map: [
+        '1111111111F.......',
+        '1111111111F.......',
+        '1111111111F.......',
+        'FFFF==FFFFF.......',
+        ...Array(13).fill('..................'),
+      ],
+      ground: [
+        'bbbbbbbbbbbeeepppp',
+        'bbbbbbbbbbbbeepppp',
+        'bbbbbbbbbbbbbepppp',
+        'bbbbbbbbbbbbbbeppp',
+        'vvvbbbbbbbbbbbeepp',
+        'vvvvbbbbbbbbbbbepp',
+        'pvvvbbbbbbbbbbbbee',
+        'ppppebbbbbbbbbbbbe',
+        'pppppebbbbbbbbbbbb',
+        'ppppppebbbbbbbbbbb',
+        'pppppeebbbbbbbbbbb',
+        'ppppeeebbbbbbbbbvv',
+        'epppebbbbbbbbbbvvv',
+        'eebbbbbbbbbbvvvvvv',
+        'ebbbbbbbbbbbvvvvvv',
+        'bbbbbbbbbppvvvvvvv',
+        'bbbbbbbbbpppvvvvvv',
+      ],
+      ways: [[0.3, 9, 3, 10, 1.2], [3, 10, 8, 11.7, 1.1], [8, 11.7, 13.5, 11.7, 1.2], [13.5, 11.7, 15.6, 6, 1], [15.6, 6, 16, 0.3, 1.2], [3, 10, 5, 4.2, 0.8], [5, 2.6, 2, 2.6, 0.5], [5, 2.6, 9, 2.6, 0.5], [8.5, 11.7, 6, 14.5, 0.8], [13.5, 11.7, 12, 15, 0.8]],
+      things: [['bar', 6, 6, { act: 'talk' }], ['booth', 1, 0], ['booth', 7, 0], ['railing', 1, 3, { w: 3.8 }], ['railing', 8, 3, { w: 4.6 }], ['railing', 10, 1, { w: 3.8, turn: 1 }], ['organ', 11, 0], ['pillar', 4, 11], ['pillar', 14, 13], ['cardtable', 2, 13], ['stool', 13, 7], ['stool', 13, 9], ['table', 8, 14], ['table', 12, 15], ['stool', 7, 14], ['stool', 11, 15], ['stool', 14, 15], ['sacks', 0, 5], ['barrels', 16, 6], ['barrel', 17, 9], ['barrel', 17, 13], ['barrel', 6, 16], ['crates', 0, 11, { turn: 1 }], ['crates', 15, 16], ['sacks', 17, 15], ['barrel', 0, 16], ['door', 0, 8, { sign: 'HANGAR', act: 'hangar', turn: 1 }], ['door', 15, 0, { sign: 'MARKET', act: 'market' }]],
+      hung: [['port', 5.5, 'n', { world: 1, r: 0.46, y: 1.75 }], ['roof', 3.72, 'n', { y: 1.75, z: 0.9, h: 2.62, s: 1, l: { r: 4, k: 2.6 } }], ['roof', 7.28, 'n', { y: 1.75, z: 0.9, h: 2.62, s: 1, l: { r: 4, k: 2.6 } }], ['pipes', 12.9, 'n', { y: 2.9, w: 2.6, steam: 1 }], ['gears', 5.6, 'w', { s: 0.6, y: 2.35 }], ['board', 9.1, 'n', { text: 'NO CREDIT', y: 1.35, w: 0.9, size: 0.13, tilt: -0.06 }], ['downpipe', 6.6, 'w', { h: 3 }], ['lamp', 12, 'w'], ['roof', 13.75, 'w', { y: 1.9, z: 0.95, h: 3.04, s: 1.1, l: { r: 4.4, k: 3 } }], ['chains', 15.2, 'w', { y: 2.8 }], ['pipes', 11.9, 'w', { y: 2.9, w: 2, n: 2 }], ['lamp', 14.5, 'n']],
+      stains: [[7.5, 12, 0.7, 'oil'], [3, 8, 0.6, 'oil'], [2.5, 15, 0.5, 'ash'], [13.5, 5, 0.7, 'scorch'], [11, 13.5, 0.5, 'oil']], motes: 34, haze: 0.16,
+    },
+  },
 };
+})();
 if (typeof module !== 'undefined' && module.exports) module.exports = MIRA_STATION;
