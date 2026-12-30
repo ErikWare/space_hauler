@@ -1002,7 +1002,7 @@ Object.assign(GAME, {
       g.beginPath(); g.arc(cx, cy, W * 0.36, 0, TAU); g.stroke();
       g.globalAlpha = 1;
     }
-    if (SHOWROOM.draw(g, cx, cy, W * 0.94, H * 0.94)) return;
+    if (SHOWROOM.draw(g, cx, cy, W * 0.84, H * 0.84)) return;
     // Until the model is built, and without WebGL: the old pictures.
     if (page.kind === "drone") SPRITES.draw(g, "drone", cx, cy, 2.6, -Math.PI / 2);
     else if (!ART.draw(g, "ship_" + this._loModel(page), cx, cy, W * 0.80, 0))
