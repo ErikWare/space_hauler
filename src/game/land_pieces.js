@@ -86,13 +86,28 @@ const LandPieces = (() => {
   // The way out: daylight on the last stones.
   function sill(k) { each(7, i => pebble(k, STONE[i % 3], [-0.6 + i * 0.2, 0.0, k.jit(0.14)], [0.13, 0.05, 0.11])); each(3, i => sprout(k, GRASS, [-0.5 + i * 0.5, 0, 0.2], 4, 0.14, 0.034)); }
 
+  // What is left of a felled tree: low enough to step over.
+  function felled(k) { k.lathe(BARK, [0, 0, 0], [[0.27, -0.03], [0.2, 0.03], [0.17, 0.09], [0.14, 0.105]], { seg: 16 }); foot(k, BARK, 0.12); k.lathe(clay(0xd0a86e), [0, 0.095, 0], [[0.15, 0], [0.13, 0.014], [0.07, 0.01], [0, 0.016]], { seg: 16 }); sprout(k, GRASS, [-0.16, 0, 0.17], 4, 0.12, 0.03); }
+  // ── what the farm adds: pieces among the beds, and what lies on a bed under its world's rule ──
+  function sprinkler(k) { const c = M(0x9aa4a8, 'metal', { g: 0.6 }); k.box(STONE[1], [0, 0.04, 0], [0.26, 0.1, 0.26], 0.03, null, 2); k.tube(c, [[0, 0.05, 0], [0, 0.5, 0]], 0.035); k.blob(M(0x4f9fd8, 'metal', { g: 0.8 }), [0, 0.53, 0], [0.09, 0.07, 0.09]); each(3, i => { const a = i / 3 * TAU + 0.4; k.tube(c, [[0, 0.52, 0], [cos(a) * 0.16, 0.56, sin(a) * 0.16], [cos(a) * 0.24, 0.52, sin(a) * 0.24]], 0.022); }); }
+  function beacon(k, W) { k.box(STONE[0], [0, 0.07, 0], [0.3, 0.16, 0.3], 0.04, null, 2); k.tube(RAIL[1], [[0, 0.1, 0], [0, 0.72, 0]], 0.05, { sq: 1 }); lantern(k, W, [0, 0.98, 0], { s: 1.7 }); }
+  // A quarter of a dome over three by three beds, from its corner to the top: n counts the corners, 1 for +x and 2 for +z.
+  function dome(k, W, n) { const c = M(0xdfeef4, 'metal', { g: 0.7 }), x = n & 1 ? -U : U, z = n & 2 ? -U : U; k.tube(c, range(9, i => { const a = i / 8 * PI / 2; return [x * (1 - cos(a)), sin(a) * 1.35, z * (1 - cos(a))]; }), 0.035, { seg: 24 }); k.tube(c, [[0, 0.03, 0], [x, 0.03, 0]], 0.035); k.tube(c, [[0, 0.03, 0], [0, 0.03, z]], 0.035); k.blob(c, [0, 0.05, 0], [0.08, 0.08, 0.08]); }
+  const heaps = (k, c, l) => l.forEach(([x, z, a, b, h]) => k.blob(clay(c), [x, 0.01, z], [a, h, b], { n: 0.2, f: 2, u: 8, v: 14 })), GREY = 0xa39c9c;
+  const COVERS = {
+    ash1: k => heaps(k, GREY, [[-0.2, -0.2, 0.16, 0.12, 0.05], [0.18, -0.05, 0.16, 0.12, 0.05], [-0.14, 0.2, 0.17, 0.12, 0.05]]), ash2: k => heaps(k, GREY, [[0, 0, 0.34, 0.32, 0.06], [-0.18, -0.14, 0.18, 0.15, 0.1], [0.17, 0.12, 0.18, 0.15, 0.1]]), ash3: k => heaps(k, GREY, [[0, 0, 0.38, 0.37, 0.1], [-0.16, -0.16, 0.2, 0.17, 0.18], [0.16, 0.02, 0.2, 0.18, 0.16], [-0.04, 0.22, 0.28, 0.14, 0.13]]), brushed: k => heaps(k, GREY, [[-0.33, -0.1, 0.06, 0.18, 0.05], [0.34, 0.08, 0.06, 0.2, 0.05], [0.05, 0.35, 0.24, 0.05, 0.05]]),
+    crack: k => { const c = clay(0x5d3a20); for (const l of [[[-0.36, -0.2], [-0.1, -0.12], [0.08, -0.3], [0.36, -0.22]], [[-0.1, -0.12], [-0.02, 0.12], [-0.3, 0.3]], [[-0.02, 0.12], [0.2, 0.08], [0.36, 0.26]], [[0.2, 0.08], [0.12, 0.36]]]) k.tube(c, l.map(([x, z]) => [x, 0.012, z]), 0.018, { seg: 10 }); },
+  }, VINES = {
+    ...Object.fromEntries([1, 2, 3].map(n => ['vine' + n, k => each(n + 1, i => { const z = -0.3 + i * 0.6 / n, y = 0.06 + n * 0.05, c = [0x2f8a5c, 0x3fa06c, 0x257048]; k.tube(clay(c[2]), range(6, j => [-0.38 + j * 0.152, y + 0.05 * sin(j * 1.8 + i), z + 0.07 * sin(j * 1.3 + i * 2)]), 0.022, { seg: 16 }); each(3 + n, j => mass(k, c[j % 3], [-0.32 + j * 0.64 / (2 + n), y + 0.05, z + 0.07 * sin(j * 2 + i)], [0.075, 0.04, 0.065], { u: 6, v: 9 })); })])),
+  };
   // What grows on a bed, on its three furrows: [draw(k, x, z, how far)] for a young, a half grown and a ripe plant.
   const GROWS = {
     carrot(k, x, z, t) { sprout(k, [0x5f9436, 0x78ac42, 0x4d7e30], [x, 0.03, z], 3 + t, 0.12 + t * 0.055, 0.024 + t * 0.005, 0.9); if (t === 2) k.blob(clay(0xe07a2e, 0.35), [x, 0.045, z], [0.052, 0.05, 0.052], { u: 7, v: 10 }); },
     grain(k, x, z, t) { const c = t === 2 ? [0xe0b84e, 0xcfa440, 0xecc968] : [0x93aa46, 0xa8b850, 0x7f9a3e]; each(2 + t, i => { const h = 0.13 + t * 0.16 + k.jit(0.025), a = i * 2.2 + x * 7, l = 0.05 + 0.03 * t, X = x + cos(a) * 0.035, Z = z + sin(a) * 0.035; k.tube(clay(c[1]), [[X, 0.01, Z], [X + cos(a) * l * 0.4, h * 0.6, Z + sin(a) * l * 0.4], [X + cos(a) * l, h, Z + sin(a) * l]], 0.013, { n: 2, seg: 6 }); if (t) k.blob(clay(c[i % 3]), [X + cos(a) * l, h + 0.035, Z + sin(a) * l], [0.03, 0.07, 0.03], { u: 6, v: 8 }); }); },
     tomato(k, x, z, t) { const c = [0x4f8a3a, 0x62a046, 0x427634], r = 0.05 + t * 0.014; each(2 + t, i => { const a = i * 2.2 + x * 9, y = 0.06 + i * (0.035 + t * 0.022); mass(k, c[i % 3], [x + cos(a) * r * 0.8, y, z + sin(a) * r * 0.8], [r, r * 0.95, r], { u: 6, v: 9 }); }); if (t === 2) each(5, i => { const a = i * 1.35 + 0.4; k.blob(clay(0xdd3f2a, 0.5), [x + cos(a) * 0.105, 0.07 + i * 0.045, z + sin(a) * 0.105], [0.043, 0.041, 0.043], { u: 6, v: 9 }); }); },
   };
-  const crop = (sp, t) => k => each(9, i => GROWS[sp](k, (i % 3 - 1) * U * 0.31 + k.jit(0.02), (floor(i / 3) - 1) * U / 3, t));
+  // A crop that has no model of its own yet grows as one that has.
+  const crop = (sp, t) => k => each(9, i => (GROWS[sp] || GROWS.grain)(k, (i % 3 - 1) * U * 0.31 + k.jit(0.02), (floor(i / 3) - 1) * U / 3, t));
   const PIECES = {
     house_1: { size: [3, 2], left: 1, high: 2.2, model: 'mira_house_1' }, house_2: { size: [3, 2], left: 1, high: 2.2, model: 'mira_house_2' }, house_3: { size: [3, 2], left: 1, high: 2.4, model: 'mira_house_3' }, barn: { size: [3, 2], left: 1, high: 2.2, model: 'mira_barn' }, well: { size: [1, 1], girth: 0.5, high: 1.2, model: 'mira_well' },
     windmill: { size: [3, 3], left: 1, high: 3.4, model: LandmarkRig.DEFS.mira_windmill },
@@ -104,6 +119,8 @@ const LandPieces = (() => {
     chest: { size: [1, 1], mid: 1, many: 2, high: 0.5, worn: 0.1, draw: chest }, glyph: { size: [1, 1], girth: 0.32, mid: 1, high: 1.0, glow: [0x7fd4f0, 0.7, 2], beam: 4.5, draw: glyph }, ore: { size: [1, 1], girth: 0.38, mid: 1, many: 2, high: 0.45, draw: ore }, crystals: { size: [1, 1], girth: 0.34, mid: 1, many: 2, high: 0.7, glow: [0x3fa8d0, 0.3, 2.4], draw: crystals }, glowcap: { size: [1, 1], mid: 1, many: 2, high: 0.2, worn: 0, walk: 1, glow: [0x3fc89a, 0.2, 1.9], draw: glowcap }, fang: { size: [1, 1], girth: 0.3, mid: 1, many: 2, high: 0.7, worn: 0, draw: fang },
     mouth: { size: [2, 1], mid: 1, high: 1.2, worn: 0.8, walk: 1, draw: mouth }, sill: { size: [2, 1], mid: 1, high: 0.1, worn: 0, walk: 1, glow: [0xe8fff4, 0.3, 4], beam: 3, draw: sill },
     hay: { size: [1, 1], girth: 0.44, mid: 1, high: 0.8, draw: hay }, trough: { size: [2, 1], mid: 1, high: 0.3, draw: trough }, ship: { size: [3, 3], mid: 1, high: 0.9, worn: 0.8 },
+    felled: { size: [1, 1], mid: 1, high: 0.12, worn: 0.1, walk: 1, draw: felled }, sprinkler: { size: [1, 1], girth: 0.2, mid: 1, high: 0.5, worn: 0, draw: sprinkler }, lantern: { size: [1, 1], girth: 0.2, mid: 1, high: 0.9, worn: 0, draw: beacon }, dome: { size: [1, 1], mid: 1, many: 4, high: 0.4, worn: 0, walk: 1, draw: dome },
+    ...Object.fromEntries(Object.keys(COVERS).map(id => [id, { size: [1, 1], mid: 1, high: 0.05, walk: 1, draw: COVERS[id] }])), ...Object.fromEntries(Object.keys(VINES).map(id => [id, { size: [1, 1], mid: 1, high: 0.05, walk: 1, over: 1, draw: VINES[id] }])),   // over: over the crop, not under it
   };
   const defs = {};
   function modelOf(id, many, world) { const P = PIECES[id], key = id + many + world; return P.model || (defs[key] = defs[key] || { id: 'land_' + key, world, seed: 11 + many * 7, fw: P.size[0], fh: P.size[1], left: 0, draw: (k, W) => P.draw(k, W, many) }); }
