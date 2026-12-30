@@ -288,6 +288,16 @@ Footfall dust and sound follow the model's own feet while it draws, `STRIDE` oth
 the vertex buffers on launch, landing and entering or leaving an interior; sculpted meshes stay in memory
 (about 0.1 s each to rebuild), and so does the small WebGL canvas, which `char_rig.js` cannot release.
 
+## Building models
+
+`e.model` names a `bldg_rig.js` building; so far only farmhouse, barn and well of the Mira farm (`buildWorld`). They stand
+on the sprite's own tiles, so solid tiles and beds are the same with or without them. `sculptCast` draws one picture per
+tick into `e.pic` behind the landing fade, before the people; without WebGL `e.pic` stays empty and the sprite draws.
+`spriteBox` takes its size from the picture. `veilModels` turns a building see-through while the hero is behind it. At
+night `drawLamps` paints the lit windows on a second canvas in scene order (`paintEntity`), so people in front hide the
+light. Chimney smoke comes from `pic.smoke`. `unloadWorld` frees the pictures. To add one: give the entity a `model` whose
+`fw`, `fh` and `left` match its tiles; selfTest checks this and that no other world has any yet.
+
 ## Known gaps / next ideas
 
 - Polish pass 2026-09-10 (scripted exploration on Mira: 12 far walks eff ≤1.35, no fails/stalls;
