@@ -52,7 +52,7 @@ GAME_FILES = [
     "game/merc_quests.js",
     "game/station_merc.js",
     "game/skills.js",
-    "vendor/three.bundle.js", "game/char_rig.js", "game/bldg_rig.js", "game/landmark_rig.js", "game/ship_rig.js", "game/hall_view.js", "game/hall_light.js", "game/hall_rig.js", "game/hall_pieces.js", "game/room_rig.js", "game/farm_rig.js", "game/animal_rig.js", "game/station_rig.js", "game/site_rig.js", "game/site_fight.js", "game/site_view.js", "game/showroom.js",   # models: global THREE, CharRig, BldgRig, LandmarkRig, ShipRig, HallLight, HallRig, RoomRig, FarmRig, AnimalRig, StationRig, SiteRig, SiteFight, SiteView, SHOWROOM (models in the dock menus), in this order, all before overworld
+    "vendor/three.bundle.js", "game/char_rig.js", "game/bldg_rig.js", "game/landmark_rig.js", "game/ship_rig.js", "game/hall_view.js", "game/hall_light.js", "game/hall_rig.js", "game/hall_pieces.js", "game/room_rig.js", "game/farm_rig.js", "game/animal_rig.js", "game/land_rig.js", "game/station_rig.js", "game/site_rig.js", "game/site_fight.js", "game/site_view.js", "game/showroom.js",   # models: global THREE, CharRig, BldgRig, LandmarkRig, ShipRig, HallLight, HallRig, RoomRig, FarmRig, AnimalRig, StationRig, SiteRig, SiteFight, SiteView, SHOWROOM (models in the dock menus), in this order, all before overworld
     "game/ambient.js",            # Ambient: small life of the outdoor maps
     "game/overworld.js",          # walkable top-down surfaces of the worlds, and the rooms
     "game/station_walk.js",       # STATION_WALK: a station of several halls with doors between them (content/mira_station.js)

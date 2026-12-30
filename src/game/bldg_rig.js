@@ -23,6 +23,8 @@
 // picture() also takes a definition object {id, world, seed, fw, fh, left, draw(kit, world)} made with
 // BldgRig.parts (landmark_rig.js does); air: true leaves out the ground and its shadow.
 // p.day, p.glow       canvases. The day picture holds its own ground shadow.
+// picture(id, scale, view)   from another camera under another sun (land_rig.js): { id, right, up, eye, sun, soft } in the model's own
+//               axes. The shadow is then a picture of its own, p.shade, p.drawShade(ctx, x, y), to be laid on the ground; no p.glow.
 const BldgRig = (() => {
   'use strict';
   const { sin, cos, tan, abs, min, max, sqrt, hypot, PI, floor, ceil, round, pow, sign } = Math;
@@ -407,15 +409,24 @@ const BldgRig = (() => {
   });
   const norm1 = b => Object.assign({ x: 0, y: 0, z: -0.06 }, b);
 
-  function build(def) {
+  const OUT = { log: 0.075, adobe: 0.09, block: 0.05, panel: 0.05, board: 0.03 };   // how far a wall's skin stands out
+  const holeOf = q => { const w = q.w / 2 + 0.05, h = (q.h || q.w) / 2 + 0.05; return [q.x - w, q.x + w, q.y - h, q.y + h]; };
+  // Seen from a corner a building shows one side as well: its wall again, turned, up into the gable, with windows of its own. side: 1 right, -1 left.
+  function flank(k, W, b, side) {
+    const wide = b.d > 1.1, gable = b.roof && b.roof.axis !== 'z' && b.roof.s !== 'flat', e = b.d / 2, wins = !wide ? [] : [{ x: 0, y: b.y + min(1, b.h * 0.62), w: 0.28, h: 0.36 }, ...(gable && b.roof.rise > 0.7 ? [{ x: 0, y: b.y + b.h + b.roof.rise * 0.34, w: 0.2, h: 0.24, b: 0.04 }] : [])];
+    const q = { ...b, x: 0, z: 0, w: b.d, d: 0.05, roof: gable ? { axis: 'z', rise: b.roof.rise } : null, posts: [], rails: wide ? [b.h * 0.36] : [], braces: wide ? [-1, 1].map(s => [s * (e - 0.09), b.h * 0.4, s * (e - 0.45), b.h * 0.72]) : [], holes: [] };
+    k.at([b.x + side * b.w / 2, 0, b.z - e], () => { walls(k, W, q, wins.map(holeOf)); for (const o of wins) windowAt(k, W, o, OUT[b.wall] || 0); }, [0, side * PI / 2, 0]);
+  }
+  function build(def, side = 0) {
     const W = WORLDS[def.world], k = kit(def.seed * 7919 + 13), D = def.door && Object.assign({ x: 0, y: 0, z: -0.06 }, def.door), blocks = (def.blocks || []).map(norm1);
     blocks.forEach(b => {
-      const wins = b.windows || [], holes = (b.holes || []).concat(wins.map(q => { const w = q.w / 2 + 0.05, h = (q.h || q.w) / 2 + 0.05; return [q.x - w, q.x + w, q.y - h, q.y + h]; })); if (D && b === blocks[0]) holes.push([D.x - (D.w || 0.64) / 2 - 0.06, D.x + (D.w || 0.64) / 2 + 0.06, -1, D.y + (D.h || 1.22) + 0.06]);
-      walls(k, W, b, holes); for (const q of wins) windowAt(k, W, q, b.z + (b.wall === 'log' ? 0.075 : b.wall === 'adobe' ? 0.09 : b.wall === 'block' || b.wall === 'panel' ? 0.05 : b.wall === 'board' ? 0.03 : 0));
+      const wins = b.windows || [], holes = (b.holes || []).concat(wins.map(holeOf)); if (D && b === blocks[0]) holes.push([D.x - (D.w || 0.64) / 2 - 0.06, D.x + (D.w || 0.64) / 2 + 0.06, -1, D.y + (D.h || 1.22) + 0.06]);
+      walls(k, W, b, holes); for (const q of wins) windowAt(k, W, q, b.z + (OUT[b.wall] || 0));
       if (b.roof) { const S = roof(k, W, b); for (const d of b.dormers || []) dormer(k, W, b, S[0], d); } if (b.chimney) chimney(k, W, b.chimney);
     });
     if (D) door(k, W, Object.assign({}, D, { z: D.z + (blocks[0].wall === 'log' ? 0.05 : blocks[0].wall === 'adobe' ? 0.12 : blocks[0].wall === 'block' ? 0.03 : 0.02) }));
     for (const [n, ...a] of def.props || []) PROPS[n](k, W, a); if (def.draw) def.draw(k, W);
+    if (side) for (const b of blocks) if (b.wall !== 'dome') flank(k, W, b, side);
     // one slow bend through the whole thing, so nothing is quite straight
     const P = k.pos; for (let i = 0; i < P.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2], g = min(1, y * 1.5) * 0.022; P[i] += noise(x * 1.1 + 5, y * 1.3, z) * g; P[i + 1] += noise(x * 1.4, y * 1.1 + 9, z) * g; }
     return k;
@@ -424,17 +435,18 @@ const BldgRig = (() => {
   // ── drawing ─────────────────────────────────────────────────────────────
   // Light directions: 16 across a soft key, 48 over the sky. Their depth maps share one atlas:
   // the key at 512 px (4 x 4), the sky at 256 px (8 x 6) below it.
-  const AW = 2048, AH = 3584, NK = 16, NS = 48, toWorld = v => [v[0], v[1] * CP + v[2] * SP, -v[1] * SP + v[2] * CP], KEY = norm(toWorld([-0.5, 0.56, 0.78])), GOLD = PI * (3 - sqrt(5));
-  const DIRS = (() => { const X = norm(cross([0, 1, 0], KEY)), Y = cross(KEY, X), a = range2(NK, i => { const r = 0.13 * sqrt((i + 0.5) / NK), t = i * GOLD; return norm(add(KEY, add(mul(X, r * cos(t)), mul(Y, r * sin(t))))); }); return a.concat(range2(NS, i => { const y = 0.06 + 0.93 * (i + 0.5) / NS, r = sqrt(1 - y * y), t = i * GOLD; return [r * cos(t), y, r * sin(t)]; })); })();
+  const AW = 2048, AH = 3584, NK = 16, NS = 48, toWorld = v => [v[0], v[1] * CP + v[2] * SP, -v[1] * SP + v[2] * CP], GOLD = PI * (3 - sqrt(5));
+  const FRONT = { id: '', right: [1, 0, 0], up: [0, CP, -SP], eye: [0, SP, CP], sun: norm(toWorld([-0.5, 0.56, 0.78])), soft: 0.13 };
+  const dirsOf = ({ sun: KEY, soft }) => { const X = norm(cross([0, 1, 0], KEY)), Y = cross(KEY, X), a = range2(NK, i => { const r = soft * sqrt((i + 0.5) / NK), t = i * GOLD; return norm(add(KEY, add(mul(X, r * cos(t)), mul(Y, r * sin(t))))); }); return a.concat(range2(NS, i => { const y = 0.06 + 0.93 * (i + 0.5) / NS, r = sqrt(1 - y * y), t = i * GOLD; return [r * cos(t), y, r * sin(t)]; })); };
   const cell = i => i < NK ? [i % 4 * 512, (i >> 2) * 512, 512] : [(i - NK) % 8 * 256, 2048 + ((i - NK) >> 3) * 256, 256];
   const BASIS = 'void basis(vec3 d, out vec3 u, out vec3 v) { u = normalize(cross(abs(d.y) > 0.95 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0), d)); v = cross(d, u); }';
   const VERT_D = `uniform vec3 uDir; uniform vec4 uBall; ${BASIS} void main() { vec3 u, v, p = position - uBall.xyz; basis(uDir, u, v); gl_Position = vec4(dot(p, u) / uBall.w, dot(p, v) / uBall.w, -dot(p, uDir) / uBall.w, 1.0); }`;
-  const VERT = `invariant gl_Position; attribute vec4 aCol; attribute vec4 aMat; attribute vec3 aLoc; uniform vec4 uRect; varying vec3 vN; varying vec3 vP; varying vec4 vC; varying vec4 vM; varying vec3 vL;
-    void main() { vN = normal; vP = position; vC = aCol; vM = aMat; vL = aLoc; float sy = position.y * ${CP.toFixed(6)} - position.z * ${SP.toFixed(6)}, z = position.y * ${SP.toFixed(6)} + position.z * ${CP.toFixed(6)};
-      gl_Position = vec4((position.x - uRect.x) / uRect.z * 2.0 - 1.0, (sy - uRect.y) / uRect.w * 2.0 - 1.0, -z / 8.0, 1.0); }`;
+  const VERT = `invariant gl_Position; attribute vec4 aCol; attribute vec4 aMat; attribute vec3 aLoc; uniform vec4 uRect; uniform vec3 uRight; uniform vec3 uUp; uniform vec3 uEye; varying vec3 vN; varying vec3 vP; varying vec4 vC; varying vec4 vM; varying vec3 vL;
+    void main() { vN = normal; vP = position; vC = aCol; vM = aMat; vL = aLoc; float sx = dot(position, uRight), sy = dot(position, uUp), z = dot(position, uEye);
+      gl_Position = vec4((sx - uRect.x) / uRect.z * 2.0 - 1.0, (sy - uRect.y) / uRect.w * 2.0 - 1.0, -z / 8.0, 1.0); }`;
   const FRAG = `
     precision highp sampler2DShadow;
-    uniform sampler2DShadow uDepth; uniform vec3 uDirs[${NK + NS}]; uniform vec4 uBall; uniform float uNight; uniform vec4 uLP[16]; uniform vec3 uLC[16]; uniform int uLN; uniform vec4 uGround;
+    uniform sampler2DShadow uDepth; uniform vec3 uDirs[${NK + NS}]; uniform vec4 uBall; uniform float uNight; uniform vec4 uLP[16]; uniform vec3 uLC[16]; uniform int uLN; uniform vec4 uGround; uniform vec3 uEye; uniform vec3 uSun; uniform float uApart;
     varying vec3 vN; varying vec3 vP; varying vec4 vC; varying vec4 vM; varying vec3 vL;
     ${BASIS}
     float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -442,7 +454,7 @@ const BldgRig = (() => {
       return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
     float tap(vec3 p, vec3 d, vec2 o, float s) { vec3 u, v; basis(d, u, v); vec3 q = vec3(dot(p, u), dot(p, v), -dot(p, d)) / uBall.w * 0.5 + 0.5; return texture(uDepth, vec3((o + clamp(q.xy, 0.004, 0.996) * s) / vec2(${AW}.0, ${AH}.0), q.z)); }
     void main() {
-      vec3 V = vec3(0.0, ${SP.toFixed(6)}, ${CP.toFixed(6)}), n0 = normalize(vN); vec3 dx = dFdx(vP), dy = dFdy(vP); if (dot(n0, cross(dx, dy)) < 0.0) n0 = -n0; float fv = dot(n0, V); if (fv < 0.02) n0 = normalize(n0 + V * (0.02 - fv));
+      vec3 V = uEye, n0 = normalize(vN); vec3 dx = dFdx(vP), dy = dFdy(vP); if (dot(n0, cross(dx, dy)) < 0.0) n0 = -n0; float fv = dot(n0, V); if (fv < 0.02) n0 = normalize(n0 + V * (0.02 - fv));
       float kind = floor(vM.y * 255.0 / 16.0 + 0.5), gl = vM.x, wear = vM.z, glow = vM.w, edge = vC.a, b = 0.0, amp = 0.0035; vec3 L = vL, col = vC.rgb;
       float big = vn(vP * 2.3 + L.z), mid = vn(L * 14.0), fine = vn(L * 60.0);
       if (kind == 1.0) { b = vn(vP * vec3(7.0, 11.0, 7.0)) * 0.7 + vn(vP * 26.0) * 0.3; amp = 0.012; col *= 0.93 + 0.1 * big + 0.05 * vn(vP * 9.0); col = mix(col, col * vec3(0.72, 0.62, 0.5), smoothstep(0.55, 0.0, vP.y + 0.2 * big) * 0.55); }
@@ -458,11 +470,12 @@ const BldgRig = (() => {
       vec3 p = vP - uBall.xyz; float key = 0.0, a = 0.0, w = 0.0;
       if (uNight < 0.5) for (int i = 0; i < ${NK}; i++) key += tap(p + n0 * 0.016, uDirs[i], vec2(float(i % 4), float(i / 4)) * 512.0, 512.0);
       for (int i = 0; i < ${NS}; i++) { vec3 d = uDirs[i + ${NK}]; float c = max(dot(n0, d), 0.0) + 0.03; a += c * tap(p + n0 * 0.03, d, vec2(float(i % 8) * 256.0, 2048.0 + float(i / 8) * 256.0), 256.0); w += c; }
-      key /= ${NK}.0; float ao = a / w; vec3 Kd = vec3(${KEY.map(v => v.toFixed(5)).join(',')});
+      key /= ${NK}.0; float ao = a / w; vec3 Kd = uSun;
       vec3 lamp = vec3(0.0); if (uNight > 0.5) for (int i = 0; i < uLN; i++) { vec3 d = uLP[i].xyz - vP; float r = uLP[i].w, q = dot(d, d) / (r * r), f = 1.0 / (1.0 + 9.0 * q) * smoothstep(1.5, 0.2, sqrt(q)); lamp += uLC[i] * f * (0.35 + 0.65 * clamp(dot(n, normalize(d)) * 0.7 + 0.3, 0.0, 1.0)); }
       if (kind == 15.0) {                                            // the ground only catches shadow and lamplight
         vec2 e = (vP.xz - uGround.xy) / uGround.zw; float fade = 1.0 - smoothstep(0.62, 1.0, max(abs(e.x), abs(e.y)));
         if (uNight > 0.5) { vec3 c = pow(lamp * vec3(0.55, 0.48, 0.40) * fade * (0.4 + 0.6 * ao), vec3(0.4545)); c = max(c - 0.05, 0.0); gl_FragColor = vec4(c, max(c.r, max(c.g, c.b))); return; }
+        if (uApart > 0.5) { vec2 m = uGround.zw - abs(vP.xz - uGround.xy); float a = (1.0 - (1.0 - 0.56 * (1.0 - key)) * (1.0 - 0.62 * pow(1.0 - ao, 1.4))) * smoothstep(0.0, 0.25, min(m.x, m.y)); gl_FragColor = vec4(vec3(0.045, 0.05, 0.11) * a, a); return; }
         float shade = 1.0 - (0.55 * key + 0.45 * ao); gl_FragColor = vec4(vec3(0.05, 0.05, 0.10) * shade * 0.72 * fade, shade * 0.72 * fade); return;
       }
       vec3 pane = vec3(0.0); if (kind == 6.0) { vec2 q = vL.xy; float d = clamp(1.0 - 0.55 * dot(q * vec2(0.8, 0.9), q * vec2(0.8, 0.9)), 0.0, 1.0), cl = vn(vec3(q * 2.2, vL.z)); pane = mix(alb * vec3(0.75, 0.38, 0.2), alb * vec3(1.35, 1.5, 1.9) + 0.06, d * (0.6 + 0.5 * cl)); }
@@ -476,6 +489,7 @@ const BldgRig = (() => {
       c += fr * (0.06 + 0.16 * smoothstep(-0.1, 0.8, n.y)) * mix(vec3(1.0, 0.95, 0.85), alb * 2.2, 0.55) * ao;
       if (kind == 5.0) c = mix(c, vec3(0.62, 0.74, 0.95) * (0.35 + 0.6 * ao), 0.32 * (1.0 - k)) * 0.92;
       if (kind == 6.0) { float s = smoothstep(0.08, 0.0, abs(vL.x * 0.8 + vL.y * 0.6 - 0.35)) + smoothstep(0.05, 0.0, abs(vL.x * 0.8 + vL.y * 0.6 - 0.62)); c = pane * (0.72 + 0.28 * ao) + s * 0.10; }
+      if (uApart > 0.5) c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.76) * vec3(0.93, 0.90, 0.87);   // out on open land its colours are a little weathered
       c = mix(c, pow(vC.rgb, vec3(2.2)) * 1.6, glow); c = c / (1.0 + max(c - 0.72, 0.0) * 0.55);
       gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(0.4545)), 1.0);
     }`;
@@ -485,40 +499,41 @@ const BldgRig = (() => {
     const r = typeof CharRig === 'undefined' ? null : CharRig.renderer(); if (!r) return null;
     if (gpu) return gpu;
     const depth = new THREE.DepthTexture(AW, AH, THREE.UnsignedShortType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
-    const rt = new THREE.WebGLRenderTarget(AW, AH, { depthTexture: depth, format: THREE.RedFormat }), u = { uDepth: { value: depth }, uDirs: { value: DIRS.map(d => new THREE.Vector3(...d)) }, uDir: { value: new THREE.Vector3() }, uBall: { value: [0, 0, 0, 1] }, uRect: { value: [0, 0, 1, 1] }, uNight: { value: 0 }, uLP: { value: new Float32Array(64) }, uLC: { value: new Float32Array(48) }, uLN: { value: 0 }, uGround: { value: [0, 0, 1, 1] } };
+    const rt = new THREE.WebGLRenderTarget(AW, AH, { depthTexture: depth, format: THREE.RedFormat }), u = { uDepth: { value: depth }, uDirs: { value: [] }, uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uEye: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3() }, uApart: { value: 0 }, uDir: { value: new THREE.Vector3() }, uBall: { value: [0, 0, 0, 1] }, uRect: { value: [0, 0, 1, 1] }, uNight: { value: 0 }, uLP: { value: new Float32Array(64) }, uLC: { value: new Float32Array(48) }, uLN: { value: 0 }, uGround: { value: [0, 0, 1, 1] } };
     const mat = (vertexShader, fragmentShader, o) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, side: THREE.DoubleSide, blending: THREE.NoBlending, ...o }), flat = 'void main() { gl_FragColor = vec4(1.0); }';
     return gpu = { r, canvas: r.domElement, rt, u, cam: new THREE.OrthographicCamera(), lit: mat(VERT, FRAG), first: mat(VERT, flat, { colorWrite: false }), deep: mat(VERT_D, flat) };
   }
   const available = () => !!open();
   function release() { if (!gpu) return; gpu.rt.dispose(); gpu.rt.depthTexture.dispose(); gpu.lit.dispose(); gpu.first.dispose(); gpu.deep.dispose(); gpu = null; }
 
-  function sculpt(def) {                                             // typed arrays, bounds and screen rectangle; runs without a DOM
-    const k = build(def), P = k.pos, lo = [99, 99, 99], hi = [-99, -99, -99]; let y0 = 99, y1 = -99;
-    for (let i = 0; i < P.length; i += 3) { for (let a = 0; a < 3; a++) { lo[a] = min(lo[a], P[i + a]); hi[a] = max(hi[a], P[i + a]); } const s = P[i + 1] * CP - P[i + 2] * SP; y0 = min(y0, s); y1 = max(y1, s); }
+  function sculpt(def, view = FRONT) {                                             // typed arrays, bounds and screen rectangle; runs without a DOM
+    const k = build(def, view === FRONT ? 0 : view.eye[0] > 0 ? 1 : -1), P = k.pos, lo = [99, 99, 99], hi = [-99, -99, -99]; let y0 = 99, y1 = -99, x0 = 99, x1 = -99; const apart = view !== FRONT, { right: Q, up: S, sun } = view, far = [99, -99, 99, -99];
+    for (let i = 0; i < P.length; i += 3) { for (let a = 0; a < 3; a++) { lo[a] = min(lo[a], P[i + a]); hi[a] = max(hi[a], P[i + a]); } const s = P[i] * S[0] + P[i + 1] * S[1] + P[i + 2] * S[2], q = P[i] * Q[0] + P[i + 2] * Q[2]; y0 = min(y0, s); y1 = max(y1, s); x0 = min(x0, q); x1 = max(x1, q); if (apart) { const t = max(P[i + 1], 0) / sun[1], a = P[i] - sun[0] * t, b = P[i + 2] - sun[2] * t; far[0] = min(far[0], a); far[1] = max(far[1], a); far[2] = min(far[2], b); far[3] = max(far[3], b); } }
     const c = mul(add(lo, hi), 0.5); let R = 0; for (let i = 0; i < P.length; i += 3) R = max(R, hypot(P[i] - c[0], P[i + 1] - c[1], P[i + 2] - c[2]));
-    const solid = k.idx.length; let g = [(lo[0] + hi[0]) / 2 + 0.12, (min(lo[2], -0.3) + 0.35 + max(hi[2], 0)) / 2, (hi[0] - lo[0]) / 2 + 0.42, (max(hi[2], 0) - min(lo[2], -0.3)) / 2 + 0.35]; const b = P.length / 3; if (def.air) g = [c[0], c[2], 0, 0];
+    const solid = k.idx.length; let g = [(lo[0] + hi[0]) / 2 + 0.12, (min(lo[2], -0.3) + 0.35 + max(hi[2], 0)) / 2, (hi[0] - lo[0]) / 2 + 0.42, (max(hi[2], 0) - min(lo[2], -0.3)) / 2 + 0.35]; const b = P.length / 3; if (def.air) g = [c[0], c[2], 0, 0]; else if (apart) { const m = 0.4, a = min(lo[0], far[0]) - m, b = max(hi[0], far[1]) + m, d = min(lo[2], far[2]) - m, e = max(hi[2], far[3]) + m; g = [(a + b) / 2, (d + e) / 2, (b - a) / 2, (e - d) / 2]; }
     if (!def.air) for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(g[0] + x * g[2], 0, g[1] + z * g[3]); k.nrm.push(0, 1, 0); k.col.push(0, 0, 0, 0); k.mat.push(0, 240, 0, 0); k.loc.push(0, 0, 0); } if (!def.air) k.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
-    const x0 = min(lo[0] - 0.03, g[0] - g[2]), x1 = max(hi[0] + 0.03, g[0] + g[2]), s0 = def.air ? y0 - 0.03 : min(y0 - 0.03, -(g[1] + g[3]) * SP), s1 = y1 + 0.03;
-    return { pos: new Float32Array(P), nrm: new Int8Array(k.nrm.map(v => round(v * 127))), col: new Uint8Array(k.col), mat: new Uint8Array(k.mat), loc: new Float32Array(k.loc), idx: new Uint32Array(k.idx), solid, ball: [c[0], c[1], c[2], R * 1.03], ground: g, rect: [x0, s0, x1 - x0, s1 - s0], top: y1, lights: k.lights, smoke: k.smoke };
+    let shade = null; if (apart && !def.air) { const X = abs(Q[0]) * g[2] + abs(Q[2]) * g[3], Y = abs(S[0]) * g[2] + abs(S[2]) * g[3], cx = g[0] * Q[0] + g[1] * Q[2], cy = g[0] * S[0] + g[1] * S[2]; shade = [cx - X, cy - Y, X * 2, Y * 2]; }
+    if (apart) { x0 -= 0.03; x1 += 0.03; } else { x0 = min(lo[0] - 0.03, g[0] - g[2]); x1 = max(hi[0] + 0.03, g[0] + g[2]); } const s0 = def.air || apart ? y0 - 0.03 : min(y0 - 0.03, -(g[1] + g[3]) * SP), s1 = y1 + 0.03;
+    return { pos: new Float32Array(P), nrm: new Int8Array(k.nrm.map(v => round(v * 127))), col: new Uint8Array(k.col), mat: new Uint8Array(k.mat), loc: new Float32Array(k.loc), idx: new Uint32Array(k.idx), solid, ball: [c[0], c[1], c[2], R * 1.03], ground: g, shade, rect: [x0, s0, x1 - x0, s1 - s0], top: y1, lights: k.lights, smoke: k.smoke };
   }
 
-  function picture(id, scale = 2) {
-    const def = typeof id === 'string' ? DEFS[id] : id, key = def.id + '@' + scale; if (cache[key]) return cache[key]; const g = open(); if (!g) return null;
-    const t0 = performance.now(), d = sculpt(def), t1 = performance.now(), { r, u } = g, geo = new THREE.BufferGeometry(), A = (a, n, q) => new THREE.BufferAttribute(a, n, q);
+  function picture(id, scale = 2, view = FRONT) {
+    const def = typeof id === 'string' ? DEFS[id] : id, apart = view !== FRONT, key = def.id + '@' + scale + view.id; if (cache[key]) return cache[key]; const g = open(); if (!g) return null;
+    const t0 = performance.now(), d = sculpt(def, view), t1 = performance.now(), { r, u } = g, geo = new THREE.BufferGeometry(), A = (a, n, q) => new THREE.BufferAttribute(a, n, q);
     geo.setAttribute('position', A(d.pos, 3)); geo.setAttribute('normal', A(d.nrm, 3, true)); geo.setAttribute('aCol', A(d.col, 4, true)); geo.setAttribute('aMat', A(d.mat, 4, true)); geo.setAttribute('aLoc', A(d.loc, 3)); geo.setIndex(A(d.idx, 1));
-    const scene = new THREE.Scene(), mesh = new THREE.Mesh(geo, g.deep); mesh.frustumCulled = false; scene.add(mesh); u.uBall.value = d.ball; u.uRect.value = d.rect; u.uGround.value = d.ground;
-    geo.setDrawRange(0, d.solid); DIRS.forEach((v, i) => { const [x, y, s] = cell(i); u.uDir.value.set(...v); g.rt.viewport.set(x, y, s, s); g.rt.scissor.set(x, y, s, s); g.rt.scissorTest = true; r.setRenderTarget(g.rt); r.clear(); r.render(scene, g.cam); });
-    const W = ceil(d.rect[2] * UNIT * scale), H = ceil(d.rect[3] * UNIT * scale), ss = min(2, 2048 / max(W, H)), w = round(W * ss), h = round(H * ss), L = d.lights.slice().sort((a, b) => b.r - a.r).slice(0, 16);
+    const scene = new THREE.Scene(), mesh = new THREE.Mesh(geo, g.deep); mesh.frustumCulled = false; scene.add(mesh); u.uBall.value = d.ball; u.uRect.value = d.rect; u.uGround.value = d.ground; const dirs = dirsOf(view), six = v => v.map(q => +q.toFixed(6)); u.uDirs.value = dirs.map(v => new THREE.Vector3(...v)); u.uRight.value.set(...six(view.right)); u.uUp.value.set(...six(view.up)); u.uEye.value.set(...six(view.eye)); u.uSun.value.set(...view.sun.map(q => +q.toFixed(5))); u.uApart.value = +apart;
+    geo.setDrawRange(0, d.solid); dirs.forEach((v, i) => { const [x, y, s] = cell(i); u.uDir.value.set(...v); g.rt.viewport.set(x, y, s, s); g.rt.scissor.set(x, y, s, s); g.rt.scissorTest = true; r.setRenderTarget(g.rt); r.clear(); r.render(scene, g.cam); });
+    const L = d.lights.slice().sort((a, b) => b.r - a.r).slice(0, 16);
     u.uLN.value = L.length; L.forEach((q, i) => { u.uLP.value.set([...q.p, q.r], i * 4); u.uLC.value.set(q.c, i * 3); });
-    const cw = g.canvas.width, ch = g.canvas.height; r.setRenderTarget(null); r.setSize(max(w, cw), max(h, ch), false); r.setScissorTest(false); r.setViewport(0, 0, w, h); geo.setDrawRange(0, Infinity);
-    const shot = night => { u.uNight.value = night; r.clear(); for (const m of [g.first, g.lit]) { mesh.material = m; r.render(scene, g.cam); }   // depth first, so hidden faces are never lit
+    const cw = g.canvas.width, ch = g.canvas.height, rest = d.idx.length - d.solid; r.setRenderTarget(null); r.setScissorTest(false);
+    const shot = (night, rect, scale, from, n) => { const W = ceil(rect[2] * UNIT * scale), H = ceil(rect[3] * UNIT * scale), ss = min(2, 2048 / max(W, H)), w = round(W * ss), h = round(H * ss); u.uRect.value = rect; geo.setDrawRange(from, n); r.setSize(max(w, cw), max(h, ch), false); r.setViewport(0, 0, w, h); u.uNight.value = night; r.clear(); for (const m of [g.first, g.lit]) { mesh.material = m; r.render(scene, g.cam); }   // depth first, so hidden faces are never lit
       const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(g.canvas, 0, g.canvas.height - h, w, h, 0, 0, W, H); return c; };
-    const day = shot(0), glow = shot(1); geo.dispose(); r.setSize(cw, ch, false); if (!CharRig.available()) return null; const px = p => ({ x: p[0] * UNIT, y: -(p[1] * CP - p[2] * SP) * UNIT }), box = { x: d.rect[0] * UNIT, y: -(d.rect[1] + d.rect[3]) * UNIT, w: W / scale, h: H / scale };
-    stats[key] = { sculpt: t1 - t0, draw: performance.now() - t1, verts: d.pos.length / 3, tris: d.idx.length / 3, bytes: W * H * 8 };
-    const put = c => (ctx, x, y) => ctx.drawImage(c, x + box.x, y + box.y, box.w, box.h);
-    return cache[key] = { id: def.id, def, day, glow, scale, box, top: d.top * UNIT, fw: def.fw, fh: def.fh, left: def.left, door: { x: def.left, y: def.fh }, lights: d.lights.map(q => Object.assign(px(q.p), { r: q.r * UNIT, c: q.c })), smoke: d.smoke.map(px), draw: put(day), drawGlow: put(glow) };
+    const all = apart ? d.solid : Infinity, day = shot(0, d.rect, scale, 0, all), glow = apart ? null : shot(1, d.rect, scale, 0, all), dark = d.shade && shot(0, d.shade, scale / 2, d.solid, rest); geo.dispose(); r.setSize(cw, ch, false); if (!CharRig.available()) return null; const { right: Q, up: S } = view, px = p => ({ x: (p[0] * Q[0] + p[2] * Q[2]) * UNIT, y: -(p[0] * S[0] + p[1] * S[1] + p[2] * S[2]) * UNIT }), boxOf = (q, c, k) => ({ x: q[0] * UNIT, y: -(q[1] + q[3]) * UNIT, w: c.width / k, h: c.height / k }), box = boxOf(d.rect, day, scale);
+    stats[key] = { sculpt: t1 - t0, draw: performance.now() - t1, verts: d.pos.length / 3, tris: d.idx.length / 3, bytes: day.width * day.height * (apart ? 4 : 8) + (dark ? dark.width * dark.height * 4 : 0) };
+    const put = (c, b = box) => (ctx, x, y) => ctx.drawImage(c, x + b.x, y + b.y, b.w, b.h);
+    return cache[key] = { id: def.id, def, bytes: stats[key].bytes, day, glow, scale, box, top: d.top * UNIT, fw: def.fw, fh: def.fh, left: def.left, door: { x: def.left, y: def.fh }, lights: d.lights.map(q => Object.assign(px(q.p), { r: q.r * UNIT, c: q.c })), smoke: d.smoke.map(px), draw: put(day), ...(dark ? { shade: dark, shadeBox: boxOf(d.shade, dark, scale / 2), drawShade: put(dark, boxOf(d.shade, dark, scale / 2)) } : apart ? {} : { drawGlow: put(glow) }) };
   }
-  const forget = () => { for (const k in cache) { cache[k].day.width = cache[k].glow.width = 0; delete cache[k]; } };
+  const forget = () => { for (const k in cache) { for (const c of [cache[k].day, cache[k].glow, cache[k].shade]) if (c) c.width = 0; delete cache[k]; } };
   for (const id in DEFS) DEFS[id].id = id;
   const parts = { kit, M, SNOW, ICE, tint, noise, range, range2, arch, rocks, planks, foliage, flowers, leaf, sprig, tuft, lantern, barrel, crate, windowAt, door, roof, prop: (k, W, n, ...a) => PROPS[n](k, W, a) };
   return { available, picture, release, forget, sculpt, parts, DEFS, WORLDS, TILE, UNIT, CP, stats };
