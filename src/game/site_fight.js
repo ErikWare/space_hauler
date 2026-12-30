@@ -93,7 +93,7 @@ const SiteFight = (() => {
       if (!dt) { if (p.mode === 'warn') p.mode = 'track'; p.sees = false; return; }   // jammed
       const K = KIND[p.kind], reach = this.range(p), rate = K.turn * RAD * (p.dim ? DIM : 1), dx = ship ? ship.x - p.x : 0, dy = ship ? ship.y - p.y : 0, d = ship ? hypot(dx, dy) : 1e9, to = atan2(dy, dx), off = abs(wrap(to - p.a)), free = d < reach && this.block(p.x, p.y, ship.x, ship.y, [p.on]) === 1;
       p.aware = max(0, p.aware - dt); p.sees = free && (p.aware > 0 || off < SIGHT * RAD); if (p.sees) p.aware = MEMORY; p.modeT += dt; const turn = (want, r) => { p.a = wrap(p.a + clamp(wrap(want - p.a), -r * dt, r * dt)); }, mode = m => { p.mode = m; p.modeT = 0; };
-      if (p.sees && sees(p.x, p.y) && (p.gunT += dt) >= GUN.every) this.round(p, ship, dx, dy, d);
+      if (p.aware > 0 && d < K.range && sees(p.x, p.y) && (p.gunT += dt) >= GUN.every && this.block(p.x, p.y, ship.x, ship.y, [p.on]) === 1) this.round(p, ship, dx, dy, d);   // needs no mast
       if (p.mode === 'reload') { if (p.sees) turn(to, rate); if (p.modeT > K.reload) mode('track'); return; }
       if (p.mode === 'warn') { if (!p.sees || !sees(p.x, p.y)) return mode('track'); turn(to, K.slow ? K.slow * RAD * (p.dim ? DIM : 1) : rate); if (p.modeT >= K.warn) { this.shoot(p, K); mode('reload'); } return; }
       if (!p.sees) { if (p.aware <= 0) { p.mode = 'sweep'; turn(p.home + 1.25 * sin(this.t * SWEEP + p.i * 2), rate * 0.5); } return; }

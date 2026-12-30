@@ -13,7 +13,7 @@ const SITE_FIGHT = {
   },
   // Beside its big shot every turret that sees the ship fires a light gun that does not miss: some damage always comes through.
   // every: seconds between two rounds; spare: the part of dmg a ship escapes that circles at `at` radians a second or more.
-  gun: { every: 0.9, dmg: 30, spare: 0.6, at: 1 },
+  gun: { every: 0.9, dmg: 60, spare: 0.6, at: 1 },
   // A missile spares the buildings of its site, until the ship has stayed within hug of one for jam seconds: then it is blind to it; blast: how far it reaches there, past the edge of the rock it stands on
   missile: { name: 'MISSILE', speed: 310, launch: 170, turn: 2.1, life: 6.5, r: 13, hp: 20, hug: 200, jam: 2, blast: 165 },
   reach: { share: 0.45, min: 380, max: 560 },   // how far the ship's weapons reach at a part: this share of their range, between min and max: less than the turrets, so nobody shells a site from outside
