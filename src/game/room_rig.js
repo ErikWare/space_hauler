@@ -349,7 +349,7 @@ const RoomRig = (() => {
   function scrap() { for (const k in meshes) { meshes[k].geo.dispose(); delete meshes[k]; } for (const k in running) delete running[k]; if (flat) { flat.dispose(); flat = null; } }
   function forget() { for (const k in cache) delete cache[k]; scrap(); HallRig.forget(); }
 
-  const api = { available, add: addRoom, plan, room, prepareStep, forget, found: [], ROOMS, PIECES, WORLDS, TILE, jobs: jobsOf, sculpt: k => weld(CharRig.clay.sculpt(k.parts, 1), k.shared) };
+  const api = { available, look, add: addRoom, plan, room, prepareStep, forget, found: [], ROOMS, PIECES, WORLDS, TILE, jobs: jobsOf, sculpt: k => weld(CharRig.clay.sculpt(k.parts, 1), k.shared) };
   return api;
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = RoomRig;
