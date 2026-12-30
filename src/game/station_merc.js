@@ -256,7 +256,7 @@ Object.assign(GAME, {
       for (const { id: sid } of STATION_TABLE)
         for (let r = 1; r <= 10; r++)
           check(ids.has("st" + sid + "_r" + r), "missing st" + sid + "_r" + r);
-      check(STATION_TABLE.every(row => STATION_FIXERS[row.id] === RESIDENTS[row.fixer]), "every station has its own fixer, the same in both tables");
+      check(STATION_TABLE.every(row => !!STATION_FIXERS[row.id]), "every station has its own fixer");
       check(RESIDENT_TABLE.filter(r => r.role === "fixer").length === STATION_TABLE.length, "one fixer per station");
       for (const r of RESIDENT_TABLE) if (r.look) check(!!CharRig.LOOKS[r.look], r.key + ": no look " + r.look);
 

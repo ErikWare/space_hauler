@@ -60,13 +60,6 @@ Object.assign(GAME, {
     const def = BATTLE.kinds[b.kind];
     return !!(def && def.control);
   },
-  isBattleDeathmatch() {
-    const b = this.state && this.state.battle;
-    if (!b) return false;
-    const def = BATTLE.kinds[b.kind];
-    return !!(def && def.deathmatch);
-  },
-
   // ---- session reinforce state (not saved — battle only) --------------------
   _ensureBattleReinforce() {
     const b = this.state && this.state.battle;
@@ -556,74 +549,9 @@ Object.assign(GAME, {
     this._battleToast("⚠ enemy pilot redeployed", "#ff9a3c", 2.2);
   },
 
-  _tickReinforceTransit(dt) {
-    const s = this.state, rf = this._ensureBattleReinforce();
-    const p2 = s.battle && s.battle.p2;
-    const fireR = REINFORCE.snDFireR || (typeof FLEET !== "undefined" && FLEET.fireRange) || 220;
-
-    for (let i = rf.transit.length - 1; i >= 0; i--) {
-      const t = rf.transit[i];
-      const d = t.drone;
-      const dest = this.outpostById(t.destId);
-      if (!dest || dest.owner !== "player") {
-        this._requeueReinforceDrone(d, t.originId || rf.rallyId);
-        rf.transit.splice(i, 1);
-        continue;
-      }
-      const hopId = t.path[Math.min(t.hop, t.path.length - 1)];
-      const wp = this.outpostById(hopId);
-      if (!wp || wp.owner !== "player") {
-        // Mid-path node lost — repath after graph refresh
-        this.refreshBattleLogisticsGraph();
-        continue;
-      }
-
-      const dx = wp.x - d.x, dy = wp.y - d.y;
-      const dist = Math.hypot(dx, dy) || 1;
-      const step = REINFORCE.speed * dt;
-      if (dist <= step + 20) {
-        d.x = wp.x; d.y = wp.y;
-        if (t.hop < t.path.length - 1) {
-          t.hop++;
-        } else {
-          if (!dest.stationedDrones) dest.stationedDrones = [];
-          if (dest.stationedDrones.length < (CONFIG.outpostStationedMax || 3)) {
-            d.role = "stationed"; d.state = "stationed"; d.outpostId = dest.id;
-            d.formationIdx = null; d.targetAlienId = null; d.vx = d.vy = 0;
-            d.fuel = d.maxFuel;
-            dest.stationedDrones.push(d);
-            this._battleToast("⛨ reinforced " + this.regionLabel(this.regionGet(dest.regionId)), "#22cccc", 1.6);
-          } else {
-            this._requeueReinforceDrone(d, t.originId || rf.rallyId);
-          }
-          rf.transit.splice(i, 1);
-          continue;
-        }
-      } else {
-        d.x += (dx / dist) * step;
-        d.y += (dy / dist) * step;
-        d.vx = (dx / dist) * REINFORCE.speed;
-        d.vy = (dy / dist) * REINFORCE.speed;
-      }
-
-      // On-lane: unlimited fuel; combat exposure
-      d.fuel = d.maxFuel;
-      this._battleDroneCombatTick(d, dt, fireR, p2, true, { canKillPilot: false, unlimitedFuel: true });
-      if (d.hp <= 0) {
-        burst(d.x, d.y, "#ff6b6b", 8);
-        this._battleToast("reinforcement shot down", "#ff6b6b", 1.5);
-        if (typeof sfx === "function") sfx("boom");
-        rf.transit.splice(i, 1);
-      }
-    }
-  },
-
-  // opts: canKillPilot, unlimitedFuel, fuelBurn
-  _battleDroneCombatTick(d, dt, fireR, p2, returnFire, opts) {
-    opts = opts || {};
+  // Proximity damage to a drone from the enemy pilot and hostiles.
+  _battleDroneCombatTick(d, dt, fireR, p2) {
     const s = this.state;
-    const unlimited = !!opts.unlimitedFuel;
-    const canKill = opts.canKillPilot != null ? opts.canKillPilot : !REINFORCE.gruntNoKillPilot;
     d.wcd = Math.max(0, (d.wcd || 0) - dt);
 
     if (p2 && !p2.dead && p2.hp && p2.hp.hull > 0) {
@@ -633,31 +561,6 @@ Object.assign(GAME, {
         d.shield = (d.shield || 0) - chip;
         if (d.shield < 0) { d.hp += d.shield; d.shield = 0; }
       }
-      if (returnFire && d.wcd <= 0 && pd <= fireR) {
-        const ws = (d.loadout || []).filter(m => m.type === "weapon");
-        if (ws.length) {
-          if (!unlimited && (d.fuel || 0) < REINFORCE.snDWeaponFuel) {
-            // can't fire dry
-          } else {
-            if (!unlimited) d.fuel = Math.max(0, (d.fuel || 0) - REINFORCE.snDWeaponFuel);
-            const dmg = ws.reduce((a, w) => a + w.dmg, 0) * REINFORCE.snDVsPilotDmg;
-            if (dmg > 0 && typeof ForgeCombat !== "undefined") {
-              const hullBefore = p2.hp.hull;
-              ForgeCombat.applyDamage(p2, dmg, dmg, dmg);
-              if (!canKill && p2.hp.hull < 1) {
-                p2.hp.hull = Math.max(1, hullBefore > 1 ? 1 : hullBefore);
-                p2.dead = false; p2.state = "ALIVE";
-              }
-              d.wcd = 1 / (ws[0].fireRate || 1);
-              burst(p2.x, p2.y, "#22cccc", 2);
-              if (canKill && p2.hp.hull <= 0) {
-                p2.dead = true; p2.state = "DEAD";
-                if (this.isBattleMatch && this.isBattleMatch()) this.endBattleMatch("p2_down");
-              }
-            }
-          }
-        }
-      }
     }
     for (const al of s.aliens || []) {
       if (!al || al.state === "DEAD" || !al.hp || al.hp.hull <= 0) continue;
@@ -665,17 +568,6 @@ Object.assign(GAME, {
       if (ad < fireR * 0.9) {
         d.shield = (d.shield || 0) - 8 * dt;
         if (d.shield < 0) { d.hp += d.shield; d.shield = 0; }
-      }
-      if (returnFire && d.wcd <= 0 && ad <= fireR) {
-        const ws = (d.loadout || []).filter(m => m.type === "weapon");
-        if (ws.length && typeof ForgeCombat !== "undefined") {
-          if (!unlimited && (d.fuel || 0) < REINFORCE.snDWeaponFuel) continue;
-          if (!unlimited) d.fuel = Math.max(0, (d.fuel || 0) - REINFORCE.snDWeaponFuel);
-          const dmg = ws.reduce((a, w) => a + w.dmg, 0);
-          ForgeCombat.applyDamage(al, dmg, dmg, dmg);
-          d.wcd = 1 / (ws[0].fireRate || 1);
-          if (al.hp.hull <= 0 && typeof this.onAlienKilled === "function") this.onAlienKilled(al);
-        }
       }
     }
   },
@@ -909,7 +801,7 @@ Object.assign(GAME, {
       DronePilot.sortie(this, d, dt, tgt, moving);   // the look of it; the record above stays the truth
       // Incoming
       if (owner === "player")
-        this._battleDroneCombatTick(d, dt, fireR, p2, false, { canKillPilot: false, unlimitedFuel: unlimited });
+        this._battleDroneCombatTick(d, dt, fireR, p2);
       // Cull dead grunts
       if (d.hp <= 0) {
         burst(d.x, d.y, "#ff6b6b", 8);

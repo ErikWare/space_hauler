@@ -1691,7 +1691,7 @@ Object.assign(GAME, {
       let line = "On station — objective in range";
       if (q.kind === "merc" && q.mercStationId != null) {
         line = this._stationFixerInfo(q.mercStationId).name + " — You're on the mark. Work the site.";
-      } else if (q.kind === "merc" && q.mercNpc) {
+      } else if (q.kind === "merc") {
         line = this._sideContactInfo(q).name + " — Site is live. Make it clean.";
       } else if (q.kind === "story") {
         line = this._mainContactInfo(s).name + " — Hold the line. Do not leave the mark unfinished.";
@@ -1991,7 +1991,7 @@ Object.assign(GAME, {
     return { provider: "station", name: r.name, title: r.title, color: r.color, portraitKey: r.key, blurb: r.blurb };
   },
   _sideContactInfo(offerOrHeld) {
-    const r = RESIDENTS[offerOrHeld && offerOrHeld.mercNpc];
+    const r = RESIDENTS[this._mercNpcKey(offerOrHeld)];
     return {
       provider: "side", name: r ? r.name : "FIXER", title: "Roaming Fixer",
       color: r ? r.color : "#7ec8e3", portraitKey: r ? r.key : "harlan",

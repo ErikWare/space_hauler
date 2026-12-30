@@ -175,8 +175,6 @@ Object.assign(GAME, {
       head.textContent = mode === "overwrite" ? "ALL SLOTS FULL — OVERWRITE ONE"
         : mode === "battle" ? "LADDER — PICK CAREER SAVE"
         : mode === "sandbox" ? "SANDBOX — PICK PROFILE SLOT"
-        : mode === "battleP1" ? "CAREER DUEL — PICK P1 SAVE"
-        : mode === "battleP2" ? "CAREER DUEL — PICK P2 SAVE (SAME = GHOST)"
         : "LOAD GAME";
     }
     const row = document.getElementById("titleSlotRow"); if (!row) return;
@@ -285,21 +283,6 @@ Object.assign(GAME, {
         if (used) card.addEventListener("click", () => {
           if (typeof this.startBattleFromSlot === "function") this.startBattleFromSlot(n);
         });
-      } else if (mode === "battleP1") {
-        if (used) card.addEventListener("click", () => {
-          this._battleCareerP1 = n;
-          this.renderTitleSlots("battleP2");
-          this._titlePage("slots");
-        });
-      } else if (mode === "battleP2") {
-        if (used) card.addEventListener("click", () => {
-          const p1 = this._battleCareerP1;
-          if (p1 == null) { this.renderTitleHome(); this._titlePage("battlePick"); return; }
-          if (typeof this.startBattleCareerVsCareer === "function")
-            this.startBattleCareerVsCareer(p1, n, {
-              aiDifficulty: this._pendingBattleDiff || "normal",
-            });
-        });
       } else {
         card.addEventListener("click", () => {
           if (used && !confirm("Overwrite slot " + n + "? Its save will be lost.")) return;
@@ -328,8 +311,7 @@ Object.assign(GAME, {
     on("titlePortBack", () => { this.renderTitleFactions(); this._titlePage("factions"); });
     on("titleSlotBack", () => {
       if (this._titleSlotMode === "overwrite") { this.renderTitlePortraits(); this._titlePage("portraits"); }
-      else if (this._titleSlotMode === "battleP2") { this.renderTitleSlots("battleP1"); this._titlePage("slots"); }
-      else if (this._titleSlotMode === "battle" || this._titleSlotMode === "battleP1" || this._titleSlotMode === "sandbox") {
+      else if (this._titleSlotMode === "battle" || this._titleSlotMode === "sandbox") {
         this.renderTitleHome(); this._titlePage("battlePick");
       }
       else { this.renderTitleHome(); this._titlePage("home"); }
