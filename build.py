@@ -34,7 +34,7 @@ MODULES = [
 # world builders (sprites defined before use), then the game systems, then main
 # (init/update/draw/selfTest/boot) last.
 GAME_FILES = [
-    "content/stations.js",        # the table of stations; read while the files below load
+    "content/stations.js", "content/residents.js",   # the tables of stations and of their people; read while the files below load
     "core/config.js", "content/catalog.js", "content/planet_data.js", "game/sprites.js", "core/camera.js", "core/input.js", "core/physics.js",
     "world/stars.js", "world/planets.js", "world/ores.js", "world/fields.js", "world/regions.js", "world/junk.js", "world/obstacles.js", "world/rendering.js", "world/fog.js",
     "game/drone_pilot.js", "game/drone_mend.js", "game/audio.js", "game/player.js", "game/economy.js", "game/item_icons.js", "game/ui.js", "game/encounters.js", "game/enemy_bases.js", "game/outposts.js", "game/reinforce_net.js",
@@ -62,6 +62,7 @@ GAME_FILES = [
     "game/ambient.js",            # Ambient: small life of the outdoor maps
     "game/overworld.js",          # walkable top-down surface (Mira) — splices in front of PLANET
     "game/station_room.js",       # STATION_ROOM: the rooms behind the docks, one data entry per station
+    "game/wrist.js",              # WRIST: ship, quests, hold, fleet and map from anywhere; it only looks
     "game/phase7.js",
     "main.js",
 ]
@@ -135,6 +136,7 @@ def check():
       'GAME.phase7SelfTest', 'GAME.vnSelfTest', 'GAME.onboardingSelfTest', 'GAME.radioSelfTest',
       'GAME.factionCampaignSelfTest',
       'PLANET.selfTest', 'OVERWORLD.selfTest', 'STATION_ROOM.selfTest',
+      'WRIST.selfTest',
     ];
     let bad = 0;
     for (const name of tests) {

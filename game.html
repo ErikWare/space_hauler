@@ -824,6 +824,30 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   .tsDate{font-size:9px;color:#5a6b80}
   @media(max-width:480px){ #titleBox{padding:20px 14px} #titleLogo{font-size:22px;letter-spacing:5px} .titleCard{width:44vw} }
 
+  /* ---- WRIST console (game/wrist.js sets its place and height; touch targets 44 px, text 12 px and up) ---- */
+  #wristPanel{position:fixed;display:none;flex-direction:column;z-index:16;box-sizing:border-box;overflow:hidden;
+    background:rgba(10,16,26,.92);border:1px solid #57d1c9;border-radius:10px;color:#e8edf4;
+    font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;user-select:none;-webkit-user-select:none;touch-action:none}
+  #wristPanel.show{display:flex}
+  #wristPanel.folded #wrTabs,#wristPanel.folded #wrBody{display:none}
+  #wristPanel button{height:44px;min-width:44px;padding:0;border:0;background:none;color:#7f8ea6;font:inherit;font-weight:700;cursor:pointer}
+  #wrHead,#wrTabs{flex:none;display:flex}
+  #wristPanel #wrTitle{flex:1;padding-left:12px;text-align:left;letter-spacing:2px;color:#57d1c9}
+  #wristPanel #wrClose{color:#e8edf4;font-size:15px}
+  #wrTabs{border:solid #223047;border-width:1px 0}
+  #wrTabs button{flex:1 1 auto}
+  #wristPanel #wrTabs .on{color:#dffdf8;background:#1c5a54}
+  #wrBody{min-height:0;overflow-y:auto;padding:6px 10px 8px;touch-action:pan-y;overscroll-behavior:contain;overflow-wrap:anywhere}
+  #wrBody p{margin:4px 0;color:#c7d2e0}
+  #wrBody h3{margin:6px 0 2px;border-bottom:1px solid #223047;font:inherit;color:#7f8ea6}
+  #wrBody ul{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0;padding:0;list-style:none}
+  #wrBody li{padding:1px 6px;border:1px solid #223047;border-radius:6px;background:#0e1626}
+  .wrRow{display:flex;gap:8px} .wrRow i{flex:none;width:52px;font-style:normal;color:#7f8ea6} .wrRow div{flex:1}
+  .wrShip,.wrLife{display:flex;align-items:center;column-gap:6px;white-space:nowrap} .wrShip{flex-wrap:wrap} .wrShip b{flex:1 1 auto;color:#8fd0ff;white-space:normal}
+  .wrBar{width:52px;height:7px;border-radius:4px;background:#1c2430;overflow:hidden} .wrBar span{display:block;height:100%} .wrLife .wrBar{flex:1 1 20px}
+  .wrCard{margin:4px 0;padding:4px 8px;border:1px solid #223047;border-radius:8px;background:#0e1626;color:#c7d2e0}
+  .wrCard b{color:#8fd0ff} .wrCard.on{border-color:#57e6ff}
+
   /* ---- TUTORIAL coach marks (first-run contextual tips; GAME.renderTutorialDOM
      positions the panel near the UI element each tip explains) ---- */
   #tutPanel{position:fixed;display:none;z-index:15;max-width:min(300px,calc(100vw - 24px));
@@ -1252,6 +1276,13 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       <div id="foInv"></div>
     </div>
   </div>
+</div>
+
+<!-- ===== WRIST console (over flight, planets and station rooms; game/wrist.js) ===== -->
+<div id="wristPanel">
+  <div id="wrHead"><button id="wrTitle">WRIST</button><button id="wrClose" aria-label="Close">✕</button></div>
+  <div id="wrTabs"><button data-tab="ship">SHIP</button><button data-tab="quests">QUESTS</button><button data-tab="hold">HOLD</button><button data-tab="fleet">FLEET</button><button data-tab="map">MAP</button></div>
+  <div id="wrBody"></div>
 </div>
 
 <!-- ===== TUTORIAL coach mark (first-run contextual tips; GAME.renderTutorialDOM) ===== -->
@@ -8371,6 +8402,61 @@ const STATION_TABLE = [
   { id: 8, name: "Wrecker's Anchorage", faction: "krag", place: { territory: "Ashfield",   angleDeg: 125, dist: 38000 }, model: "station_krag_wreck", fixer: "fixer_gash" },
   { id: 9, name: "Shrine Terminus",     faction: "nox",  place: { territory: "Pale March", angleDeg: 205, dist: 60000 }, model: "station_nox_shrine", fixer: "fixer_sil" },
 ];
+/*=== HARNESS:CONTENT:RESIDENTS ==============================================*/
+// The people of the stations, one row each: the ten fixers, the three faction contacts, the four roaming fixers. Data only.
+//   key       how scenes (character.portrait), jobs (mercNpc) and stations (fixer) name them
+//   name      as it stands over what they say; the speaker of a scene line
+//   role      fixer: gives the ten jobs of the station (game/station_merc.js); contact: gives the main jobs to the pilots
+//             of the faction; roaming: brings one side job to any board (game/merc_quests.js)
+//   station   where they live, an id of STATION_TABLE; faction: whose contact they are. A roaming fixer has neither
+//   title     a fixer's job, shown on the jobs board and in the station room; a contact's rank in the story, which the
+//             board calls Dock Contact
+//   color     name and portrait card in talks, and a fixer's name on the jobs board
+//   portrait  src, and pos and zoom where the picture needs framing on the 3:4 card (game/visual_novel.js);
+//             the fixers' were made with storyline/prompts/gen_station_fixers.py
+//   look      their model in game/char_rig.js; without one they are only seen as a portrait
+//   blurb     a fixer in one sentence: on the board, and how they open a talk
+const RESIDENT_TABLE = [
+  { key: "fixer_brek", name: "BREK", role: "fixer", station: 0, title: "Berth Boss",    color: "#c8a96e", portrait: { src: "sprites/intro/fixer_brek.png" }, look: "crew_brek",
+    blurb: "Mira's berth boss — wastes nothing, least of all words." },
+  { key: "fixer_june", name: "JUNE", role: "fixer", station: 1, title: "Ash Broker",    color: "#e07a4a", portrait: { src: "sprites/intro/fixer_june.png" },
+    blurb: "Vesper/Cinder ash-trade fixer. Counts slag like coin." },
+  { key: "fixer_sol",  name: "SOL",  role: "fixer", station: 2, title: "Cinder Runner", color: "#ff8c4a", portrait: { src: "sprites/intro/fixer_sol.png" },
+    blurb: "Runs heat and ore through Cinder's furnaces." },
+  { key: "fixer_kith", name: "KITH", role: "fixer", station: 3, title: "Gate Clerk",    color: "#ff6a5e", portrait: { src: "sprites/intro/fixer_kith.png" },
+    blurb: "Arix approach clerk who 'loses' paperwork for a fee." },
+  { key: "fixer_yara", name: "YARA", role: "fixer", station: 4, title: "Ice Warden",    color: "#8fd0ff", portrait: { src: "sprites/intro/fixer_yara.png" },
+    blurb: "Dusk ice-lane warden. Soft voice, hard contracts." },
+  { key: "fixer_toll", name: "TOLL", role: "fixer", station: 5, title: "Claim Agent",   color: "#d8884a", portrait: { src: "sprites/intro/fixer_toll.png" },
+    blurb: "Sorn claim-jumper turned legitimate. Mostly." },
+  { key: "fixer_niv",  name: "NIV",  role: "fixer", station: 6, title: "Tithe Broker",  color: "#b48aff", portrait: { src: "sprites/intro/fixer_niv.png" },
+    blurb: "Halveth tithe-ship broker. Never says the whole price." },
+  { key: "fixer_qen",  name: "QEN",  role: "fixer", station: 7, title: "Vault Liaison", color: "#9a86c4", portrait: { src: "sprites/intro/fixer_qen.png" },
+    blurb: "Nox Prime vault liaison. Patience as a weapon." },
+  { key: "fixer_gash", name: "GASH", role: "fixer", station: 8, title: "Scrap Broker",  color: "#9fd36a", portrait: { src: "sprites/intro/fixer_gash.png" },
+    blurb: "Wrecker's Anchorage scrap king. Free agent, free fire." },
+  { key: "fixer_sil",  name: "SIL",  role: "fixer", station: 9, title: "Shrine Keeper", color: "#c9a8ff", portrait: { src: "sprites/intro/fixer_sil.png" },
+    blurb: "Pale March shrine-keeper. Contracts that feel like rites." },
+
+  { key: "krag_voss", name: "VOSS", role: "contact", faction: "krag", title: "Dockmaster", color: "#ffb45e", portrait: { src: "sprites/krag_leader.png",       pos: "center 12%", zoom: "auto 230%" }, look: "crew_voss" },
+  { key: "vex_dren",  name: "DREN", role: "contact", faction: "vex",  title: "Commodore",  color: "#8fd0ff", portrait: { src: "sprites/station_commander.png", pos: "40% 12%",    zoom: "auto 160%" } },
+  { key: "nox_sive",  name: "SIVE", role: "contact", faction: "nox",  title: "Handler",    color: "#b48aff", portrait: { src: "sprites/nox_leader.png",        pos: "32% 8%",     zoom: "auto 140%" } },
+
+  // The roaming fixers' colours sit outside every faction's palette, so they read as independent.
+  // Old salvage broker, 40 years in the belt. Gruff, precise, short sentences.
+  // Knows where every wreck is and why. Favours: salvage, collect, escort.
+  { key: "harlan", name: "HARLAN", role: "roaming", color: "#c8a96e", portrait: { src: "sprites/intro/harlan.png" } },
+  // Vex data broker, tracks anomalies for insurance clients. Curious, slightly
+  // clinical. Frames everything as "data suggests…". Favours: blackbox, scan, sensor.
+  { key: "zera",   name: "ZERA",   role: "roaming", color: "#7ec8e3", portrait: { src: "sprites/intro/zera.png" } },
+  // Independent fixer working the Nox fringe. Knows too much about things they
+  // shouldn't. Oblique, implies more than they say. Favours: bounty, sabotage, mystery.
+  { key: "pell",   name: "PELL",   role: "roaming", color: "#b48aff", portrait: { src: "sprites/intro/pell.png" } },
+  // Station security contractor, ex-Krag militia. Straight-ahead, tactical.
+  // Mission-brief style: "objective is…", "threat level is…". Favours: clear, assault, rescue.
+  { key: "oryn",   name: "ORYN",   role: "roaming", color: "#ff8c6e", portrait: { src: "sprites/intro/oryn.png" } },
+];
+const RESIDENTS = Object.fromEntries(RESIDENT_TABLE.map(r => [r.key, r]));   // by key
 /*=== HARNESS:CONFIG =========================================================*/
 // Space Hauler v4 — CONFIG, constants, world sizing, engine helpers, sprite
 // framework. Everything below this point is game-side glue; the nine Forge
@@ -17178,6 +17264,10 @@ Object.assign(GAME, {
     if (this.checkTutorSpecialDock) this.checkTutorSpecialDock();
     if (!STATION_ROOM.enter(s)) this._openTab("loadout");
     AUDIO.play("dock");
+    if (stationId === s.homeStationId) {
+      this._vnMaybeAct2();         // the homecoming of a mercenary
+      this._storyMaybePending();   // safety net: a story quest still owed after a reload
+    }
   },
   // Docking at a player-owned outpost: same DOM overlay flow as a station, but
   // the tab set trims to GEAR / STORE / FORTIFY (no warp/hangar/fleet/jobs) and
@@ -19385,7 +19475,7 @@ Object.assign(GAME, {
         }
         const dutyEl = this._drEl("drRoute", duty, top);
         if (d.state === "trade") dutyEl.style.color = recalling ? "#ff9a3c" : "#22cccc";
-        const out = this._drEl("drBarOut", null, top);
+        const out = this._drEl("drBarOut", null, top); out.style.flexShrink = 1; out.style.minWidth = "40px";   // the bar gives way, so RECALL fits a phone
         const fill = this._drEl("drBarFill flHp", null, out);
         fill.style.width = Math.round(clamp(d.hp / d.maxHp, 0, 1) * 100) + "%";
         const rc = this._drEl("btn:ghBtn flRemove", "RECALL", top);
@@ -25131,12 +25221,13 @@ const TUTORIAL_TIPS = [
 ];
 
 Object.assign(GAME, {
-  // Intro cutscene: fade the scene_opening hero shot over the whole screen for
-  // ~3s at the start of a brand-new game (before the coach marks). Pure DOM +
-  // timers — decoupled from the sim, so the world keeps running underneath and
-  // the headless selfTest never touches it. Called from boot once ART is ready.
+  // The opening of a story: the faction's Act 0 chain (game/visual_novel.js). Without
+  // one, or on a save that already saw it, the scene_opening hero shot fades over the
+  // whole screen for ~3s. Pure DOM + timers — decoupled from the sim, so the world
+  // keeps running underneath and the headless selfTest never touches it.
   showOpeningScene() {
     if (HEADLESS || typeof document === "undefined") return;
+    if (this._vnStartPrologue()) return;
     const el = document.getElementById("openingScene"); if (!el) return;
     const img = document.getElementById("openingSceneImg");
     if (img && !img.getAttribute("src")) img.src = ART_MANIFEST.scene_opening;
@@ -25683,7 +25774,10 @@ Object.assign(GAME, {
       if (o.count <= 0) delete s.ore[type];
       made += n;
     }
-    if (made > 0) { sfx("sell"); toast(`⚒ refined ${made} bar${made > 1 ? "s" : ""}`); }
+    if (made > 0) {
+      sfx("sell"); toast(`⚒ refined ${made} bar${made > 1 ? "s" : ""}`);
+      this._vnSave().seen.onb_refined = true;   // the latch of the ladder's Q7 (_tutorRefined, game/quests.js)
+    }
     else toast("need 2+ ore of a type to refine");
     return made;
   },
@@ -27188,8 +27282,8 @@ const QUEST_TUTOR = {
   // leave the rung reading IN PROGRESS on the very screen the player finished it
   // on. questObjectiveDone/questProgressText call the poll instead, which is
   // exactly what the dock's turn-in button (renderQuestsPanel) already reads.
-  // The refine half is a LATCH (vn.seen.onb_refined, set by the refineAllOre
-  // wrapper in game/onboarding.js), not a "do you hold bars" level — because
+  // The refine half is a LATCH (vn.seen.onb_refined, set by refineAllOre in
+  // game/drones.js), not a "do you hold bars" level — because
   // building the drone this same rung asks for SPENDS those bars
   // (drones.js:103). A holdings test would un-complete itself the moment the
   // player did the other half of their own quest. Bars-on-hand still satisfies
@@ -27374,6 +27468,7 @@ Object.assign(GAME, {
     s = s || this.state;
     s.quests = []; s.stationQuests = {}; s.activeQuestId = null; s.nextQuestId = 1;
     s._questWp = null; s._questWpKey = null;   // last quest-set waypoint (session-only)
+    s.mercCompleted = [];   // merc spec ids the player has completed (never reoffered)
   },
 
   // ---- generation (fresh board every dock, targets via lineage only) ------
@@ -27421,6 +27516,7 @@ Object.assign(GAME, {
       list.push(q);
     }
     s.stationQuests[station.id] = list;
+    this._mercMaybeOffer(station, s);   // adds the fixers' jobs to the same list (game/merc_quests.js)
     return list;
   },
 
@@ -28045,7 +28141,7 @@ Object.assign(GAME, {
       toast("AMBUSH — too many contacts. Break for home!", "#ff6b6b", 3.5);
     if (this.radioSay) {
       this.radioSay("dispatch", wing + " — Scopes full. We are not winning this. HOME. NOW.", "#ff6b6b");
-      const who = ({ krag: "VOSS", vex: "DREN", nox: "SIVE" })[s.playerFaction] || "CONTACT";
+      const who = this._mainContactInfo(s).name;
       this.radioSay("dispatch", who + " — Abort the survey. Bring the hull home.", "#ffd27a");
     }
     s._questWpKey = null;
@@ -28128,8 +28224,8 @@ Object.assign(GAME, {
     for (const k in bars) n += bars[k] | 0;
     return n;
   },
-  // "Has this save ever used the refinery?" — the latch set by onboarding.js's
-  // refineAllOre wrapper, or bars simply on hand right now.
+  // "Has this save ever used the refinery?" — the latch set by
+  // refineAllOre, or bars simply on hand right now.
   _tutorRefined(s) {
     return !!(this._vnSave().seen.onb_refined) || this._tutorBarsHeld(s) > 0;
   },
@@ -28159,8 +28255,7 @@ Object.assign(GAME, {
       q.have = Math.min(q.need, prev + n);
       toast(`⊚ ${q.have}/${q.need} ${spec.unit}`, "#57e6ff");
       // Milestone radio from the faction contact (haul stretch engagement)
-      const fac = s.playerFaction || "krag";
-      const who = ({ krag: "VOSS", vex: "DREN", nox: "SIVE" })[fac] || "CONTACT";
+      const who = this._mainContactInfo(s).name;
       if (prev === 0 && q.have > 0) {
         toast(who + " — First units counted. Keep the beam steady.", "#ffd27a", 2.2);
         if (this.radioSay) this.radioSay("dispatch", who + " — First units counted.", "#ffd27a");
@@ -28418,7 +28513,7 @@ Object.assign(GAME, {
   // ---- job providers (lounge: talk to people, one job per provider) --------
   // main    = tutor / story (faction contact)
   // station = berth merc ladder (STATION_FIXERS)
-  // side    = free-roam merc pool (HARLAN/ZERA/PELL/ORYN)
+  // side    = free-roam merc pool (the roaming fixers)
   // open    = territory godo/chain/multi OR Phase 4 combat contract
   questProvider(q) {
     if (!q) return null;
@@ -28460,8 +28555,11 @@ Object.assign(GAME, {
   },
 
   // ---- accept / abandon / turn in (provider slots; track one) ------------------
-  acceptQuest(q) {
+  // act1: false for the job a prologue hands over: Act 1 is the cutscene for the first
+  // quest the PLAYER chooses and must not stack on the prologue that just closed.
+  acceptQuest(q, { act1 = true } = {}) {
     const s = this.state;
+    if (!this._mercEscortOk(q)) return false;
     if (!q || q.status !== "offer") return false;
     const gate = this.canAcceptQuestProvider(q, s);
     if (!gate.ok) {
@@ -28476,6 +28574,7 @@ Object.assign(GAME, {
     // MAIN always tracks; others auto-track only if nothing is tracked
     if (gate.provider === "main" || s.activeQuestId == null) this.setActiveQuest(q.id);
     toast("QUEST ACCEPTED: " + q.title, "#57d1c9"); sfx("buy");
+    if (act1) this._vnMaybeAct1();
     return true;
   },
   abandonQuest(q) {
@@ -28782,16 +28881,11 @@ Object.assign(GAME, {
       q._beats.approached = true;
       let line = "On station — objective in range";
       if (q.kind === "merc" && q.mercStationId != null) {
-        const f = (typeof STATION_FIXERS !== "undefined" && STATION_FIXERS[q.mercStationId]) || null;
-        const nm = f ? f.name : "FIXER";
-        line = nm + " — You're on the mark. Work the site.";
+        line = this._stationFixerInfo(q.mercStationId).name + " — You're on the mark. Work the site.";
       } else if (q.kind === "merc" && q.mercNpc) {
-        const npc = (typeof MERC_NPCS !== "undefined" && MERC_NPCS[q.mercNpc]) || null;
-        line = (npc ? npc.name : "FIXER") + " — Site is live. Make it clean.";
+        line = this._sideContactInfo(q).name + " — Site is live. Make it clean.";
       } else if (q.kind === "story") {
-        const fac = s.playerFaction || "krag";
-        const who = ({ krag: "VOSS", vex: "DREN", nox: "SIVE" })[fac] || "CONTACT";
-        line = who + " — Hold the line. Do not leave the mark unfinished.";
+        line = this._mainContactInfo(s).name + " — Hold the line. Do not leave the mark unfinished.";
       } else {
         line = "DISPATCH — Marker locked. Complete the work.";
       }
@@ -29065,69 +29159,34 @@ Object.assign(GAME, {
     return ({ main: "MAIN", station: "STATION", side: "SIDE", open: "OPEN" })[p] || p;
   },
   _jobPortraitSrc(key) {
-    if (!key) return "";
-    // Resolve through VN_ASSETS when present (faction contacts, mercs, fixers).
-    if (typeof VN_ASSETS !== "undefined") {
-      const a = VN_ASSETS[key + "_neutral"] || VN_ASSETS[key];
-      if (a && a.src) return a.src;
-      if (a && a.fallback) {
-        const b = VN_ASSETS[a.fallback];
-        if (b && b.src) return b.src;
-      }
-    }
-    // Common on-disk locations for lounge faces
-    if (key.indexOf("fixer_") === 0 || key === "harlan" || key === "zera"
-        || key === "pell" || key === "oryn")
-      return "sprites/intro/" + key + ".png";
-    if (key === "krag_voss") return "sprites/krag_leader.png";
-    if (key === "vex_dren") return "sprites/station_commander.png";
-    if (key === "nox_sive") return "sprites/nox_leader.png";
-    return "sprites/intro/" + key + ".png";
+    const e = this._vnAssetEntry(key + "_neutral");
+    return e ? e.src : "";
   },
   _mainContactInfo(s) {
-    s = s || this.state;
-    const fac = s.playerFaction || "krag";
-    const pack = (typeof ONBOARD_VN !== "undefined" && ONBOARD_VN[fac]) ? ONBOARD_VN[fac] : null;
-    const name = pack ? pack.speaker : ({ krag: "VOSS", vex: "DREN", nox: "SIVE" }[fac] || "CONTACT");
-    const portrait = pack ? (pack.portrait || "").replace(/_neutral$/, "") : fac + "_leader";
-    // pack.portrait is often "krag_voss" style root
-    const key = pack && pack.portrait ? pack.portrait : ({
-      krag: "krag_voss", vex: "vex_dren", nox: "nox_sive",
-    }[fac] || "krag_voss");
+    const fac = (s || this.state).playerFaction || "krag";
+    const r = RESIDENT_TABLE.find(q => q.role === "contact" && q.faction === fac);
     return {
-      provider: "main", name, title: "Dock Contact",
-      color: pack && pack.speaker ? "#ff9a5a" : "#8fd0ff",
-      portraitKey: key,
+      provider: "main", name: r.name, title: "Dock Contact",
+      color: "#ff9a5a",   // the main slot's own colour on the board; in talks it is r.color
+      portraitKey: r.key,
       blurb: "Your main thread — promotions, the ladder, the next real job.",
     };
   },
   _stationFixerInfo(sid) {
-    const f = (typeof STATION_FIXERS !== "undefined" && STATION_FIXERS[sid]) ? STATION_FIXERS[sid] : null;
-    if (!f) return {
+    const r = STATION_FIXERS[sid];
+    if (!r) return {
       provider: "station", name: "FIXER", title: "Station Fixer",
       color: "#c8a96e", portraitKey: "fixer_brek",
       blurb: "This berth's rank ladder. Ten rungs; finish them in order.",
     };
-    return {
-      provider: "station", name: f.name, title: f.title || "Station Fixer",
-      color: f.color || "#c8a96e", portraitKey: f.key,
-      blurb: f.blurb || "This berth's campaign.",
-    };
+    return { provider: "station", name: r.name, title: r.title, color: r.color, portraitKey: r.key, blurb: r.blurb };
   },
   _sideContactInfo(offerOrHeld) {
-    const npcKey = offerOrHeld && offerOrHeld.mercNpc;
-    const npc = (typeof MERC_NPCS !== "undefined" && npcKey && MERC_NPCS[npcKey]) ? MERC_NPCS[npcKey] : null;
-    if (npc) {
-      return {
-        provider: "side", name: npc.name, title: "Roaming Fixer",
-        color: npc.color || "#7ec8e3", portraitKey: npc.key,
-        blurb: "Free-lane contracts. One at a time.",
-      };
-    }
+    const r = RESIDENTS[offerOrHeld && offerOrHeld.mercNpc];
     return {
-      provider: "side", name: "FIXER", title: "Roaming Fixer",
-      color: "#7ec8e3", portraitKey: "harlan",
-      blurb: "Free-lane contracts. Redock after the tutorial.",
+      provider: "side", name: r ? r.name : "FIXER", title: "Roaming Fixer",
+      color: r ? r.color : "#7ec8e3", portraitKey: r ? r.key : "harlan",
+      blurb: r ? "Free-lane contracts. One at a time." : "Free-lane contracts. Redock after the tutorial.",
     };
   },
   _openContactInfo() {
@@ -29775,7 +29834,7 @@ Object.assign(GAME, {
       check(this.questProvider({ kind: "multi" }) === "open", "multi → open");
 
       // Portraits resolve
-      for (const key of ["krag_voss", "vex_dren", "nox_sive", "harlan", "fixer_brek", "zera", "station_clerk"]) {
+      for (const key of [...Object.keys(RESIDENTS), "station_clerk"]) {
         const src = this._jobPortraitSrc(key);
         check(!!src && src.indexOf("sprites/") === 0, "portrait path for " + key + ": " + src);
       }
@@ -31055,15 +31114,20 @@ Object.assign(GAME, {
     }
     FLIGHT.beams(g);
     // bars and names over everything: red for the other side's drones, as on enemies
-    const barW = 26 * z; g.font = `bold ${Math.max(6, Math.round(7 * z))}px monospace`; g.textAlign = "center";
+    const barW = 26 * z, px = Math.max(6, Math.round(7 * z)); g.font = `bold ${px}px monospace`; g.textAlign = "center";
     const bar = (x, y, h, part, col) => { g.fillStyle = "#1c2430"; g.fillRect(x, y, barW, h); g.fillStyle = col; g.fillRect(x, y, barW * clamp(part, 0, 1), h); };
+    let names = 0;
     for (const q of FLYING) {
       const d = q.o, x = q.x - barW / 2, y = q.y - sz - 8 * z, model = FLIGHT.drew(d) && d.maxShield > 0;
       bar(x, y, 3 * z, d.hp / d.maxHp, q.side === "foe" ? "#ff5060" : "#7bd88f");
       if (model) bar(x, y - 3 * z, 2 * z, d.shield / d.maxShield, "#4ad2ff");
       if (d.role === "snd" && d.maxFuel) bar(x, y + 4 * z, 2 * z, d.fuel / d.maxFuel, "#c7d2e0");
       const name = d.role === "trade" ? "TRADE" : d.role === "claim" ? "READY" : this.onWing(d) && q.side !== "foe" ? WING_TAGS[d.formationIdx] : null;
-      if (name) { g.fillStyle = "#e8edf4"; g.fillText(name, q.x, y - (model ? 4 * z : 0) - 3); }
+      if (!name) continue;
+      let ny = y - (model ? 4 * z : 0) - 3; const w = name.length * px * 0.6 + 2;
+      for (let i = 0; i < names; i++) { const n = NAMED[i]; if (Math.abs(n.x - q.x) < (n.w + w) / 2 && Math.abs(n.y - ny) < px) { ny = n.y - px - 1; i = -1; } }   // taken: a line higher
+      const n = NAMED[names] || (NAMED[names] = {}); names++; n.x = q.x; n.y = ny; n.w = w;
+      g.fillStyle = "#e8edf4"; g.fillText(name, q.x, ny);
     }
     g.textAlign = "left";
   },
@@ -31683,7 +31747,7 @@ Object.assign(GAME, {
 });
 
 // ---- who flies: every drone in view, with its class, tier and modules, in every duty and on both sides ----
-const FLYING = [], WING_TAGS = FLEET.slotNames.map((_, i) => "FLEET-" + (i + 1));
+const FLYING = [], NAMED = [], WING_TAGS = FLEET.slotNames.map((_, i) => "FLEET-" + (i + 1));
 function flyDrone(G, see, d, side) {
   const v = DronePilot.view(d), q = see(d, v), m = v.mend; if (!q) return;   // where it is seen: on a run its record stays behind
   DronePilot.screen(G, d, q);
@@ -31693,7 +31757,8 @@ function flyDrone(G, see, d, side) {
   q.friend = m ? m.to : null; q.mends = !!(m && m.hull); q.charges = !!(m && m.shield);
   if (q.x > -80 && q.y > -80 && q.x < CONFIG.W + 80 && q.y < CONFIG.H + 80) FLYING.push(q);
 }
-FLIGHT.from((G, see) => {
+FLIGHT.from(flyDrones);
+function flyDrones(G, see) {
   const s = G.state, mine = "friend", foe = "foe"; FLYING.length = 0;
   for (const d of s.playerFleet) if (d.role !== "hangar") flyDrone(G, see, d, mine);   // the bay has no place in the world
   for (const o of s.outposts) {
@@ -31706,7 +31771,7 @@ FLIGHT.from((G, see) => {
   const rf = b.reinforce, p2 = b.p2;
   if (rf) { for (const d of rf.snD) flyDrone(G, see, d, mine); for (const d of rf.rival.snD) flyDrone(G, see, d, foe); }
   if (p2 && !p2.dead && p2.fleet) for (const d of p2.fleet) if (d.hp > 0) flyDrone(G, see, d, foe);
-});
+}
 /*=== HARNESS:NPC_TRADERS ====================================================*/
 // Civilian traffic: traders / haulers / miners / tugs on one-way legs between
 // stations and outposts. Arriving at the destination docks them out of the
@@ -38309,7 +38374,7 @@ Object.assign(GAME, {
       .filter(this.onWing)
       .slice(0, wingCap)
       .map(dr => ({
-        id: "p2d_" + dr.id, tier: dr.tier, role: dr.role, cls: this.droneClass(dr),
+        tier: dr.tier, role: dr.role, cls: this.droneClass(dr),
         hp: dr.maxHp, maxHp: dr.maxHp, shield: dr.maxShield, maxShield: dr.maxShield,
         loadout: (dr.loadout || []).map(m => ({ ...m })),
         x: 0, y: 0, vx: 0, vy: 0, wcd: 0, state: "follow", targetId: null,
@@ -38379,11 +38444,10 @@ Object.assign(GAME, {
     const fleet = (Array.isArray(data.fleet) ? data.fleet : [])
       .filter(Boolean).map(dr => this.migrateDrone({ ...dr })).filter(this.onWing)
       .slice(0, wingCap)
-      .map((dr, i) => {
+      .map(dr => {
         const tier = dr.tier || 0;
         const spec = (typeof DRONES !== "undefined" && DRONES.tiers[tier]) || { maxHp: 160, maxShield: 100 };
         return {
-          id: "cv_" + (dr.id || i),
           tier, role: dr.role, cls: dr.cls,
           hp: dr.maxHp || spec.maxHp, maxHp: dr.maxHp || spec.maxHp,
           shield: dr.maxShield || spec.maxShield, maxShield: dr.maxShield || spec.maxShield,
@@ -38450,6 +38514,8 @@ Object.assign(GAME, {
     // Place wing
     if (c.fleet) {
       c.fleet.forEach((d, i) => {
+        this.migrateDrone(d);   // a snapshot of an older build has no classes
+        d.id = -1 - i;          // by place in the wing, the same on both ends of a link; below 0 none of the player's
         const a = (i / Math.max(1, c.fleet.length)) * Math.PI * 2;
         d.x = x + Math.cos(a) * 70; d.y = y + Math.sin(a) * 70;
         d.hp = d.maxHp; d.shield = d.maxShield; d.wcd = 0;
@@ -38479,7 +38545,7 @@ Object.assign(GAME, {
     // P2: career snap, explicit snap, or even-match clone of P1
     let p2Snap = opts.p2Snap
       ? JSON.parse(JSON.stringify(opts.p2Snap))
-      : JSON.parse(JSON.stringify(template));
+      : Object.assign(JSON.parse(JSON.stringify(template)), { label: "P2" });
     if (opts.noDrones) p2Snap.fleet = [];
     const even = !opts.p2Snap || !!(opts.even);
 
@@ -39036,15 +39102,44 @@ Object.assign(GAME, {
     g.fillText(p2.label || "P2", pt.x, barY - 4);
     g.textAlign = "left";
   },
+
+  // A pilot sent as JSON looks the same on the other side: hull, drone classes, tiers, modules, and the colours of a foe.
+  combatantSelfTest() {
+    const fails = [], check = (c, m) => { if (!c) fails.push("FAIL: " + m); };
+    const real = this.state;
+    const looks = side => {   // the models the renderer is asked for
+      const got = [], see = o => { const q = { o, x: 0, y: 0 }; got.push(q); return q; };
+      flyDrones(this, see); flyRival(this, see);
+      return got.filter(q => q.side === side).map(q => { const r = ShipRig.create(q.id); r.fit(q.loadout || []); return [r.def.id, ...r.fits.map(f => f.id)].join(" "); });
+    };
+    try {
+      this.init(); this.startBattleSandbox({ seed: 5, hullKey: "nox_eclipse", noiseGroups: 0 });
+      const s = this.state, gun = type => ({ type: "weapon", name: type, dmg: 2, fireRate: 1, srcItem: { weapon: { type } } });
+      s.playerFleet = [["tank", 2, [gun("cannon"), { type: "remote", name: "Shield Booster" }]], ["attack", 1, [gun("laser"), gun("missile")]], ["repair", 0, [{ type: "repair", name: "Armor Repair" }]]]
+        .map(([cls, tier, loadout], i) => ({ id: 97e4 + i, role: "escort", state: "follow", cls, tier, loadout, x: s.x, y: s.y, hp: 90, maxHp: 90, shield: 40, maxShield: 40 }));
+      const arrive = snap => { this.spawnBattleDuel({ p2Snap: JSON.parse(JSON.stringify(snap)) }); for (let i = 0; i < 30; i++) this.updateBattleDuel(1 / 60); return looks("foe"); };
+      const sent = this.captureBattleCombatant("P2"), mine = looks("friend"), foe = arrive(sent);
+      check(mine.join() === "drone_tank_t2 cannon remote,drone_attack_t1 laser missile,drone_repair_t0 repair", "the wing that was sent: " + mine);
+      check(foe.join() === [...mine, "nox_eclipse"].join(), "the same hull, classes, tiers and modules arrive, as a foe: " + foe);
+      for (const d of sent.fleet) { if (d.cls === "tank") d.role = "tank"; delete d.cls; delete d.loadout; }
+      const old = arrive(sent); check(old.join() === "drone_tank_t2,drone_attack_t1,drone_attack_t0,nox_eclipse", "without classes: attack and tank: " + old);
+      const p2 = s.battle.p2, two = p2.fleet.slice(0, 2); two.forEach(d => { d.x = s.x + 90; d.y = s.y; DronePilot.place(d, d.x, d.y, 0); });
+      for (let i = 0; i < 30; i++) { s.t += 1 / 60; two.forEach(d => { d.x = s.x + 90; d.y = s.y; d.vx = d.vy = 0; DronePilot.shadow(this, d, 1 / 60, s); }); }
+      const at = two.map(d => DronePilot.view(d)); check(Math.hypot(at[0].x - at[1].x, at[0].y - at[1].y) > 5, "two sent to one spot are seen side by side: " + at.map(v => [v.x, v.y]));
+    } catch (e) { fails.push("FAIL: combatantSelfTest threw: " + (e && e.stack || e).slice(0, 400)); }
+    finally { this.state = real; }
+    return fails;
+  },
 });
 
 // The opponent's ship; its drones are listed with all others (game/fleet.js).
-FLIGHT.from((G, see) => {
+FLIGHT.from(flyRival);
+function flyRival(G, see) {
   const s = G.state, p2 = s.playMode === "battle" && s.battle && s.battle.p2, q = p2 && !p2.dead && p2.hp && see(p2); if (!q) return;
   q.id = p2.hullKey || (s.battle.p2Snap && s.battle.p2Snap.hullKey) || "atlas"; q.width = CONFIG.shipR * G.hullWidth(q.id) * s.cam.zoom; q.heading = p2.heading || 0; q.side = "foe";
   q.thrust = Math.hypot(p2.vx || 0, p2.vy || 0) > 40 ? 1 : 0; q.boost = p2.buffs && p2.buffs.burn && p2.buffs.burn.t > 0 ? 1 : 0;
   q.shield = p2.hp.shield; q.hull = p2.hp.hull / (p2.hp.hullMax || 1); q.fired = p2.fireAnimT || 0; q.shot = p2.fireAnimType;
-});
+}
 /*=== HARNESS:BATTLE_CONTROL =================================================*/
 // DOTA-style control fantasy for 2×2 / 3×3 battle maps:
 //   • capture outposts → fortify → station drones
@@ -40276,7 +40371,7 @@ Object.assign(GAME, {
       check(a.n > 1000 && a.off < a.n * 0.08 && a.still < a.n * 0.02, "seen near their record, but for a turn when it dashes off, and never frozen: " + a.off + " and " + a.still + " of " + a.n);
     } catch (e) { fails.push("FAIL: sndPilotSelfTest threw: " + (e && e.stack || e).slice(0, 400)); }
     finally { Math.random = rnd; DronePilot.sortie = sortie; this.state = real; }
-    return fails;
+    return fails.concat(this.combatantSelfTest());
   },
 });
 /*=== HARNESS:BATTLE_NET =====================================================*/
@@ -40320,9 +40415,16 @@ Object.assign(GAME, {
     return this._bt;
   },
 
+  // A match begins beside its ships and outposts, with no flight to build their models in: the hub does it, a few ms a frame.
+  _buildBattleModels() {
+    if (!ShipRig.available()) return;
+    const own = this.hullKeyNow(), ids = Object.values(ShipRig.SHIPS).filter(m => m.id === own || m.family === "drone").map(m => m.id).concat(Object.keys(ShipRig.FITTINGS));
+    if (!ShipRig.prepareStep(ids, 8)) StationRig.prepareStep(OUTPOST_CIV_PADS, 8);
+  },
   syncBattleDOM() {
     const dm = this._battleDOM(); if (!dm) return;
     const s = this.state;
+    if (this.isBattleHub()) this._buildBattleModels();
     const show = !!(this.isBattle() && s.docked && s.dockTab === "battle");
     dm.panel.classList.toggle("show", show);
     if (!show) { dm._shown = false; return; }
@@ -41515,10 +41617,10 @@ Object.assign(GAME, {
 // chains). Renders a background + a composited character portrait card +
 // a typewriter dialogue box with choice buttons, all DOM (#vnPanel, z=62,
 // over title/opening). The world sim keeps running underneath, same as the
-// old static opening scene. Entirely opt-in: the only gameplay hook is the
-// showOpeningScene() override at the bottom, which plays the picked faction's
-// Act 0 chain on a brand-new game (falling back to the legacy static art if
-// a chain is missing or already seen).
+// old static opening scene. The game calls the story by name: showOpeningScene
+// (game/tutorial.js) plays the picked faction's Act 0 chain and falls back to
+// the static art, acceptQuest (game/quests.js) and openDock (game/ui.js) try
+// Act 1 and Act 2.
 //
 // Scene node format (canonical copy + authoring notes: storyline/scene-schema.js):
 //   { id, background, character: {portrait, expression, position} | null,
@@ -41645,19 +41747,16 @@ const VN_ASSETS = {
   vex_splash_banners:       { src: "sprites/intro/act_vex_banners.png" },
   nox_splash_census:        { src: "sprites/intro/act_nox_census.png" },
   nox_splash_wrong_question:{ src: "sprites/intro/act_nox_wrong_q.png" },
-  // portraits — the five shipped character paintings (sprites.js:113-117)
+  // portraits of who is not in content/residents.js, and everyone's expressions
   // zoom is height-based ("auto N%") so the vertical crop is exact — it's what
   // crops the baked-in title lettering off krag_leader.png. Calibrated by eye
   // in the live card; re-tune if the source art changes.
-  krag_voss_neutral:   { src: "sprites/krag_leader.png",       pos: "center 12%", zoom: "auto 230%", edge: "#ffb45e" },
   krag_voss_proud:     { fallback: "krag_voss_neutral" },
   krag_voss_angry:     { fallback: "krag_voss_neutral" },
   vex_kael_neutral:    { src: "sprites/vex_leader.png",        pos: "center 10%", zoom: "auto 110%", edge: "#ff6a5e" },
   vex_kael_tense:      { fallback: "vex_kael_neutral" },
   vex_kael_angry:      { fallback: "vex_kael_neutral" },
-  vex_dren_neutral:    { src: "sprites/station_commander.png", pos: "40% 12%",    zoom: "auto 160%", edge: "#8fd0ff" },
   vex_dren_grim:       { fallback: "vex_dren_neutral" },
-  nox_sive_neutral:    { src: "sprites/nox_leader.png",        pos: "32% 8%",     zoom: "auto 140%", edge: "#b48aff" },
   nox_sive_pleased:    { fallback: "nox_sive_neutral" },
   player_hauler_neutral: { src: "sprites/commander_portrait.png", pos: "center 8%", zoom: "auto 180%", edge: "#57d1c9" },
   player_hauler_weary:   { fallback: "player_hauler_neutral" },
@@ -41686,23 +41785,14 @@ const VN_ASSETS = {
   krag_archivist_neutral: { src: "sprites/intro/krag_archivist_neutral.png", edge: "#c98f4e" },
   krag_harrow_neutral:    { src: "sprites/intro/krag_harrow_neutral.png", edge: "#ffd08a" },
   krag_harrow_weary:      { src: "sprites/intro/krag_harrow_neutral.png", edge: "#ffd08a" },
-  // job-board fixers — dedicated portraits (sprites/intro/)
-  harlan_neutral: { src: "sprites/intro/harlan.png", edge: "#c8a96e" },
-  zera_neutral:   { src: "sprites/intro/zera.png",   edge: "#7ec8e3" },
-  pell_neutral:   { src: "sprites/intro/pell.png",   edge: "#b48aff" },
-  oryn_neutral:   { src: "sprites/intro/oryn.png",   edge: "#ff8c6e" },
   // lounge OPEN contact (Bay Contractor / DISPATCH) — edge matches _openContactInfo
   station_clerk_neutral: { src: "sprites/intro/station_clerk.png", edge: "#9aa7b8" },
-  station_clerk:         { src: "sprites/intro/station_clerk.png", edge: "#9aa7b8" },
 };
 
 // speaker name → dialogue-box name colour (null speaker = italic narration)
 const VN_CAST = {
   "YOU":    "#57d1c9",
-  "VOSS":   "#ffb45e",
   "KAEL":   "#ff6a5e",
-  "DREN":   "#8fd0ff",
-  "SIVE":   "#b48aff",
   // companions — name colours match their portrait edge in VN_ASSETS
   "REVA":   "#e0a878",
   "CADE":   "#ffa08f",
@@ -41726,13 +41816,13 @@ const VN_CAST = {
   // is the first voice in the game that wants nothing from your faction.
   "WREN":      "#9fd36a",
   "THE PANEL": "#8fd8ff",
-  // job-board fixers — four recurring NPC quest-givers in the mercenary phase.
-  // Colours sit outside every faction's palette so they read as independent.
-  "HARLAN":    "#c8a96e",    // old salvage broker, weathered belt-gold
-  "ZERA":      "#7ec8e3",    // Vex data broker, cool instrument-blue
-  "PELL":      "#b48aff",    // Nox fringe fixer, soft violet
-  "ORYN":      "#ff8c6e",    // ex-Krag security contractor, warning-orange
 };
+
+// The people of content/residents.js bring their own portrait card and name colour.
+for (const r of RESIDENT_TABLE) {
+  VN_ASSETS[r.key + "_neutral"] = { ...r.portrait, edge: r.color };
+  VN_CAST[r.name] = r.color;
+}
 
 const VN_TYPE_MS = 14;          // typewriter cadence (2 chars per tick)
 
@@ -41740,15 +41830,15 @@ const VN_TYPE_MS = 14;          // typewriter cadence (2 chars per tick)
 // Root per faction; every chain terminates in a next:null scene.
 const VN_PROLOGUES = { krag: "krag_a0_01", vex: "vex_a0_01", nox: "nox_a0_01" };
 // Act 1 — the proving job. Fires once, on the first quest the player accepts
-// after their prologue (see the acceptQuest override at the bottom). Same
+// after their prologue (_vnMaybeAct1, called by acceptQuest). Same
 // per-faction isolation rule as Act 0: a chain only ever references its own
 // faction's scenes, so a player sees exactly one of these three, ever.
 const VN_ACT1 = { krag: "krag_a1_01", vex: "vex_a1_01", nox: "nox_a1_01" };
 // Act 2 — the reveal begins. Act 3 — confrontation and resolution. Same
 // per-faction isolation rule; same "chain only references its own act" rule
 // that vnSelfTest enforces. Act 2 fires the first time the player docks at
-// their original faction's home station after becoming a mercenary (see the
-// openDock wrapper at the bottom). Act 3 has no gameplay trigger yet.
+// their original faction's home station after becoming a mercenary
+// (_vnMaybeAct2, called by openDock). Act 3 has no gameplay trigger yet.
 const VN_ACT2 = { krag: "krag_a2_01", vex: "vex_a2_01", nox: "nox_a2_01" };
 const VN_ACT3 = { krag: "krag_a3_01", vex: "vex_a3_01", nox: "nox_a3_01" };
 
@@ -44009,7 +44099,7 @@ Object.assign(GAME, {
     // quest in the log, auto-tracked, and a second grant is a no-op. (The "act 1
     // must not stack on top of it" half is not assertable here — _vnMaybeAct1
     // bails on the HEADLESS guard either way; it is enforced by _vnGrantFirstQuest
-    // calling the BASE acceptQuest rather than the wrapper.)
+    // accepting with act1: false.)
     for (const fac of CONFIG.factions) {
       this.init();
       const s = this.state;
@@ -44027,45 +44117,33 @@ Object.assign(GAME, {
   },
 });
 
-// ---- opening-scene override (the single gameplay hook) ---------------------
-// _beginRun (game/title.js) calls showOpeningScene() on a brand-new game after
-// the faction pick. Play that faction's Act 0 chain; fall back to the legacy
-// 3-second static art if the chain is missing or this save already saw it.
-const _vnLegacyOpeningScene = GAME.showOpeningScene;
+// ---- opening scene --------------------------------------------------------
 Object.assign(GAME, {
-  showOpeningScene() {
-    if (HEADLESS || typeof document === "undefined") return;
+  // The picked faction's Act 0 chain, first thing in showOpeningScene (game/tutorial.js).
+  // false: the chain is missing or this save already saw it.
+  _vnStartPrologue() {
     const s = this.state;
     const fac = s.playerFaction;
     const root = VN_PROLOGUES[fac];
     const seenKey = fac + "_act0";
-    if (!root || !VN_SCENES[root] || (s.vn && s.vn.seen && s.vn.seen[seenKey])) {
-      _vnLegacyOpeningScene.call(this);
-      return;
-    }
-    this.vnStart(root, () => {
+    if (!root || !VN_SCENES[root] || (s.vn && s.vn.seen && s.vn.seen[seenKey])) return false;
+    return this.vnStart(root, () => {
       this._vnAct0Complete(seenKey);
       this.saveGame();   // the prologue (and its choice flags) is a one-time event
     });
   },
 });
 
-// ---- act 1 trigger (the second and last gameplay hook) --------------------
+// ---- act 1 trigger ---------------------------------------------------------
 // Act 1 is the "proving job": it plays once, the first time the player accepts
-// ANY quest after having seen their prologue. Deliberately wired here as an
-// acceptQuest wrapper rather than as a new quest `kind` — the kind switch
+// ANY quest after having seen their prologue. acceptQuest (game/quests.js) calls
+// it by name; it is no quest `kind` of its own — the kind switch
 // (questObjectiveDone / questProgressText / _questObjectivePoint in
 // game/quests.js) is the extension point for story quests that own an
 // OBJECTIVE, which these scenes don't; they're a cutscene on an existing
 // quest, so they stay entirely inside this module. seen["<fac>_act1"] rides
 // the same s.vn blob save.js already whitelists, so it survives reload.
-const _vnBaseAcceptQuest = GAME.acceptQuest;
 Object.assign(GAME, {
-  acceptQuest(q) {
-    const ok = _vnBaseAcceptQuest.call(this, q);
-    if (ok) this._vnMaybeAct1();
-    return ok;
-  },
   // Guard order matters: bail in headless/self-test, don't stack over a
   // playing chain, and require the prologue to have actually been seen so a
   // pre-story save (or a legacy-opening fallback) never opens mid-act.
@@ -44208,11 +44286,10 @@ Object.assign(GAME, {
   _vnAct0Complete(seenKey) {
     this._vnSave().seen[seenKey] = true;
     this._vnGrantFirstQuest();   // the lead just offered work — hand it over
+    this._onboardAfterAct0();
   },
   // Idempotent via seen["<fac>_job1"] (rides the same s.vn blob save.js already
-  // whitelists). Deliberately calls the BASE acceptQuest: Act 1 is the cutscene
-  // for the first quest the PLAYER chooses, and going through the wrapper would
-  // stack a second chain on top of the prologue the instant the overlay closed.
+  // whitelists).
   _vnGrantFirstQuest() {
     const s = this.state, fac = s.playerFaction;
     const spec = VN_FIRST_JOB[fac]; if (!spec) return false;
@@ -44240,7 +44317,7 @@ Object.assign(GAME, {
     }
     if (!pick) return false;
     pick.description = spec.brief + " " + pick.description;   // the lead's framing, on the generated job
-    if (!_vnBaseAcceptQuest.call(this, pick)) return false;   // auto-tracks: a new game holds no other quest
+    if (!this.acceptQuest(pick, { act1: false })) return false;   // auto-tracks: a new game holds no other quest
     vn.seen[fac + "_job1"] = true;
     return true;
   },
@@ -44248,20 +44325,9 @@ Object.assign(GAME, {
 
 // ---- act 2 trigger ----------------------------------------------------------
 // Fires the first time the player docks at their original faction's home
-// station after becoming a mercenary. Wired as an openDock wrapper so the
-// station check is exact — the player has to choose to go back.
-const _vnBaseOpenDock = GAME.openDock;
+// station after becoming a mercenary: openDock (game/ui.js) calls it there, so
+// the player has to choose to go back.
 Object.assign(GAME, {
-  openDock(stationId) {
-    const s = this.state;
-    const wasDocked = s.docked;
-    _vnBaseOpenDock.call(this, stationId);
-    if (!wasDocked && stationId === s.homeStationId) {
-      this._vnMaybeAct2();
-      // Safety net: re-grant any pending story quest on reload.
-      if (this._storyMaybePending) this._storyMaybePending();
-    }
-  },
   _vnMaybeAct2() {
     if (HEADLESS || typeof document === "undefined") return false;
     if (this._vn) return false;
@@ -44476,7 +44542,7 @@ const ONBOARD_MISSION_BG = {
 };
 
 const ONBOARD_VN = {
-  krag: { bg: "bg_krag_dock", portrait: "krag_voss", pos: "right", speaker: "VOSS",
+  krag: { bg: "bg_krag_dock", contact: "krag_voss", pos: "right",
     // hire: after cold open, before any quest — introduce pilot + contact
     hire: {
       splash: "onboard_dock_crowd",
@@ -44657,7 +44723,7 @@ const ONBOARD_VN = {
       "Close shave. Whoever painted that arc knew the marks before you did. I am going to find out whose ledger that was.",
       "You are not going back out empty-handed. Refinery. A drone. Then we talk about what you almost died for.",
     ] },
-  vex: { bg: "bg_vex_hangar", portrait: "vex_dren", pos: "right", speaker: "DREN",
+  vex: { bg: "bg_vex_hangar", contact: "vex_dren", pos: "right",
     hire: {
       splash: "act_vex_hangar_crowd",
       arrive: [
@@ -44833,7 +44899,7 @@ const ONBOARD_VN = {
       "Someone used my survey as bait. I dislike being used. I dislike my pilots being used more.",
       "Refine. Fit a drone. Then we discuss who thought Dominion signatures were expendable.",
     ] },
-  nox: { bg: "bg_nox_cryo", portrait: "nox_sive", pos: "center", speaker: "SIVE",
+  nox: { bg: "bg_nox_cryo", contact: "nox_sive", pos: "center",
     hire: {
       splash: "act_nox_dock_haze",
       arrive: [
@@ -45018,10 +45084,10 @@ const ONBOARD_VN = {
 // trap / outro unchanged (single dock scene).
 (function () {
   for (const fac in ONBOARD_VN) {
-    const v = ONBOARD_VN[fac];
+    const v = ONBOARD_VN[fac], speaker = RESIDENTS[v.contact].name;
     const add = (sc) => { VN_SCENES[sc.id] = sc; };
     const contact = (expr) =>
-      ({ portrait: v.portrait, expression: expr || "neutral", position: v.pos });
+      ({ portrait: v.contact, expression: expr || "neutral", position: v.pos });
     const you = (expr) =>
       ({ portrait: "player_hauler", expression: expr || "weary", position: "left" });
 
@@ -45039,7 +45105,7 @@ const ONBOARD_VN = {
       add({ id: fac + "_hire_03", background: v.bg,
         character: contact("neutral"),
         dialogue: (v.hire.offer || []).map(text =>
-          typeof text === "string" ? { speaker: v.speaker, text } : text),
+          typeof text === "string" ? { speaker, text } : text),
         choices: null, next: null, autoAdvance: null });
     }
 
@@ -45056,18 +45122,18 @@ const ONBOARD_VN = {
         choices: null, next: briefId, autoAdvance: null });
       add({ id: briefId, background: v.bg,
         character: contact("neutral"),
-        dialogue: (v.lines[key] || []).map(text => ({ speaker: v.speaker, text })),
+        dialogue: (v.lines[key] || []).map(text => ({ speaker, text })),
         choices: null, next: null, autoAdvance: null });
     });
 
     // trap + outro (dock, contact voice only)
     add({ id: fac + "_onb_trap", background: v.bg,
       character: contact("neutral"),
-      dialogue: (v.trap || []).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (v.trap || []).map(text => ({ speaker, text })),
       choices: null, next: "merc_ambush_01", autoAdvance: null });
     add({ id: fac + "_onb_outro", background: v.bg,
       character: contact("neutral"),
-      dialogue: (v.outro || []).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (v.outro || []).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
 
     // After special_scout: wing debrief (trap/bond) → contact close-shave → refine splash.
@@ -45088,38 +45154,38 @@ const ONBOARD_VN = {
     add({ id: fac + "_scout_close", background: v.bg,
       character: contact("neutral"),
       dialogue: (v.scoutClose || ["Close shave. Come in."]).map(text =>
-        ({ speaker: v.speaker, text })),
+        ({ speaker, text })),
       choices: null, next: refineSplash, autoAdvance: null });
 
     // Home-war mid-beats (not ladder rungs) — fired from tickFactionCampaign.
     const beats = v.campBeats || {};
     add({ id: fac + "_camp_held5", background: "onboard_home_held",
       character: contact("neutral"),
-      dialogue: (beats.held5 || ["Five platforms. Keep going."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.held5 || ["Five platforms. Keep going."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_lane", background: "onboard_home_lanes",
       character: contact("neutral"),
-      dialogue: (beats.lane || ["A lane is live. That is logistics."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.lane || ["A lane is live. That is logistics."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_maxed", background: "onboard_home_yards",
       character: contact("neutral"),
-      dialogue: (beats.maxed || ["The home wedge is yours. Come in."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.maxed || ["The home wedge is yours. Come in."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_inv_first", background: "onboard_invade_front",
       character: contact("neutral"),
-      dialogue: (beats.inv_first || ["First platform in their wedge. Hold it."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.inv_first || ["First platform in their wedge. Hold it."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_inv_push", background: "onboard_invade_front",
       character: contact("neutral"),
-      dialogue: (beats.inv_push || ["Keep expanding from what you hold."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.inv_push || ["Keep expanding from what you hold."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_inv_lane", background: "onboard_invade_lanes",
       character: contact("neutral"),
-      dialogue: (beats.inv_lane || ["A lane into their wedge."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.inv_lane || ["A lane into their wedge."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_inv_taken", background: "onboard_invade_lanes",
       character: contact("neutral"),
-      dialogue: (beats.inv_taken || ["The border files under you. Come in."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.inv_taken || ["The border files under you. Come in."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
   }
 
@@ -45414,6 +45480,11 @@ Object.assign(GAME, {
     if (this._vn) return false;                  // never stack over a playing chain
     const id = this.onboardSceneId(i);
     return id && VN_SCENES[id] ? this.vnStart(id) : false;
+  },
+  // Act 0 has closed (_vnAct0Complete): hand over special_scout if the haul seam already fired.
+  _onboardAfterAct0() {
+    if (!this._vnSave().seen.onb_act0_seam) return;
+    if (!this._onboardGrant(ONBOARD_SCOUT_AT)) this._onboardBrief(ONBOARD_SCOUT_AT);
   },
   _onboardScoutDebrief() {
     if (HEADLESS || typeof document === "undefined") return false;
@@ -46065,32 +46136,6 @@ Object.assign(GAME, {
       f.push("FAIL: onboardingSelfTest threw: " + (e && e.message));
     }
     return f;
-  },
-});
-
-// ---- Act 0 close → ensure special_scout if the haul seam already fired ----
-const _onbBaseAct0Complete = GAME._vnAct0Complete;
-Object.assign(GAME, {
-  _vnAct0Complete(seenKey) {
-    _onbBaseAct0Complete.call(this, seenKey);
-    if (!this._vnSave().seen.onb_act0_seam) return;
-    if (!this._onboardGrant(ONBOARD_SCOUT_AT)) this._onboardBrief(ONBOARD_SCOUT_AT);
-  },
-});
-
-// ---- refinery latch (Q7) ---------------------------------------------------
-// Q7 asks for two things that fight each other: refine ore into bars, and build
-// a drone — which spends bars. So "did you refine" is recorded as an EVENT here
-// rather than inferred from holdings, and it rides s.vn.seen, which save.js
-// already whitelists (same trick the ladder's own progress uses). Loads after
-// game/drones.js (build.py), so the base method exists to wrap.
-const _onbBaseRefineAllOre = GAME.refineAllOre;
-Object.assign(GAME, {
-  refineAllOre() {
-    const before = this._tutorBarsHeld(this.state);
-    const out = _onbBaseRefineAllOre.apply(this, arguments);
-    if (this._tutorBarsHeld(this.state) > before) this._vnSave().seen.onb_refined = true;
-    return out;
   },
 });
 /*=== HARNESS:STORY_QUESTS ===================================================*/
@@ -48123,7 +48168,7 @@ const MERC_SITE_LORE = {
 //
 // Flow:
 //   openDock (ui.js) → generateStationQuests (quests.js) →
-//     [this override] → _mercMaybeOffer(station) appends 3 offers to the board
+//     _mercMaybeOffer(station) appends up to 2 offers to the board
 //   player taps offer → VN briefing plays (merc_brief_<id>) →
 //     "I'll take the job" → acceptQuest [provider slot] → kind:"merc" quest
 //     "Not my problem"   → declined, no penalty
@@ -48139,30 +48184,6 @@ const MERC_SITE_LORE = {
 // Self-test: gated by onb_done so the existing questsSelfTest board-size
 // checks (3-5 offers) are unaffected.
 
-/* ---- NPC quest-givers -------------------------------------------------------
-   Four recurring "fixers" who appear on station job boards. Each has a
-   distinct voice and gravitates toward certain mission flavours.
-   key   — used as portrait root in VN_ASSETS (harlan_neutral, etc.)
-   name  — ALLCAPS speaker label in VN dialogue boxes
-   color — name colour in the dialogue box (mirrored in VN_CAST)              */
-const MERC_NPCS = {
-  harlan: { key: "harlan", name: "HARLAN", color: "#c8a96e" },
-  // Old salvage broker, 40 years in the belt. Gruff, precise, short sentences.
-  // Knows where every wreck is and why. Favours: salvage, collect, escort.
-
-  zera: { key: "zera", name: "ZERA", color: "#7ec8e3" },
-  // Vex data broker, tracks anomalies for insurance clients. Curious, slightly
-  // clinical. Frames everything as "data suggests…". Favours: blackbox, scan, sensor.
-
-  pell: { key: "pell", name: "PELL", color: "#b48aff" },
-  // Independent fixer working the Nox fringe. Knows too much about things she
-  // shouldn't. Oblique, implies more than she says. Favours: bounty, sabotage, mystery.
-
-  oryn: { key: "oryn", name: "ORYN", color: "#ff8c6e" },
-  // Station security contractor, ex-Krag militia. Straight-ahead, tactical.
-  // Mission-brief style: "objective is…", "threat level is…". Favours: clear, assault, rescue.
-};
-
 /* ---- Site type lore pools ---------------------------------------------------
    Defined in src/lore/site_lore.js (loaded before this file in build.py).
    10 variants per type. One is picked at random when a quest is offered and
@@ -48176,7 +48197,7 @@ const MERC_NPCS = {
    fallback   — used if the primary can't find a target in this territory.
    reward     — preset credits; overrides the territory difficulty band.
    title      — ALL-CAPS HUD label.
-   npc        — one of harlan|zera|pell|oryn; drives the briefing voice/portrait.
+   npc        — key of a roaming fixer (content/residents.js); drives the briefing voice/portrait.
    siteType   — one of shipwreck|outpost|heavy_body|debris_field; selects lore pool.
    briefLine2 — the actual job ask (1 line, in the NPC's voice). Shown on the
                  board as a teaser; the lore opener is picked from siteType pool.
@@ -48477,7 +48498,7 @@ if (MERC_QUEST_POOL.length !== 50) {
   };
 
   for (const sp of MERC_QUEST_POOL) {
-    const npc = MERC_NPCS[sp.npc];
+    const npc = RESIDENTS[sp.npc];
     const lorePool = MERC_SITE_LORE[sp.siteType] || MERC_SITE_LORE.shipwreck;
     VN_SCENES["merc_brief_" + sp.id] = {
       id:         "merc_brief_" + sp.id,
@@ -48498,51 +48519,16 @@ if (MERC_QUEST_POOL.length !== 50) {
   }
 })();
 
-/* ---- Patch initQuests to also clear merc state ---------------------------
-   Called from main.js init() on new game and from selfTest resets.           */
-(function () {
-  const _orig = GAME.initQuests;
-  GAME.initQuests = function (s) {
-    _orig.call(this, s);
-    const st = s || this.state;
-    st.mercCompleted = [];   // spec IDs the player has completed (never reoffered)
-  };
-})();
-
-/* ---- Patch generateStationQuests to append merc offers -------------------
-   Called on every dock (ui.js openDock).
-   Returns the same array as before (for the existing board-size self-test);
-   merc offers are pushed onto the same stationQuests array but only when
-   onb_done is true, which it never is during questsSelfTest.                 */
-(function () {
-  const _orig = GAME.generateStationQuests;
-  GAME.generateStationQuests = function (station, state) {
-    const list = _orig.call(this, station, state);
-    this._mercMaybeOffer(station, state);
-    return list;
-  };
-})();
-
-/* ---- Patch acceptQuest: escort-cap gates for hard ranks (provider caps in quests.js) ---- */
-(function () {
-  const _orig = GAME.acceptQuest;
-  GAME.acceptQuest = function (q) {
-    if (q && q.kind === "merc") {
-      const need = q.minEscortCap | 0;
-      if (need > 0 && typeof this.escortCap === "function" && this.escortCap() < need) {
-        if (typeof toast === "function") {
-          toast("escort deck too small — need wing capacity ≥ " + need, "#ff5060", 3);
-        }
-        if (typeof sfx === "function") sfx("warn");
-        return false;
-      }
-    }
-    return _orig.call(this, q);
-  };
-})();
-
 /* ---- Core methods -------------------------------------------------------- */
 Object.assign(GAME, {
+
+  // The escort-cap gate of the hard ranks, first thing in acceptQuest (provider caps are in quests.js).
+  _mercEscortOk(q) {
+    const need = q && q.kind === "merc" ? q.minEscortCap | 0 : 0;
+    if (!need || this.escortCap() >= need) return true;
+    toast("escort deck too small — need wing capacity ≥ " + need, "#ff5060", 3); sfx("warn");
+    return false;
+  },
 
   // Populate the station board with:
   //   • 1 station-campaign rank job (next incomplete rank for THIS berth)
@@ -48587,7 +48573,7 @@ Object.assign(GAME, {
 
       const lorePool = MERC_SITE_LORE[spec.siteType] || MERC_SITE_LORE.shipwreck;
       const loreVariant = lorePool[(rnd() * lorePool.length) | 0];
-      this._mercBuildBriefScene(spec, MERC_NPCS[spec.npc], loreVariant);
+      this._mercBuildBriefScene(spec, RESIDENTS[spec.npc], loreVariant);
 
       q.kind = "merc";
       q.status = "offer";
@@ -48647,12 +48633,10 @@ Object.assign(GAME, {
     }
     // Short completion VO if possible
     if (!HEADLESS && typeof VN_SCENES !== "undefined" && VN_SCENES.merc_complete && !this._vn) {
-      const npcName = (q.mercNpc && STATION_FIXERS && Object.values(STATION_FIXERS).find(f => f.key === q.mercNpc))
-        || (typeof MERC_NPCS !== "undefined" && MERC_NPCS[q.mercNpc]);
-      if (npcName && VN_SCENES.merc_complete) {
-        const who = npcName.name || "FIXER";
+      const npc = RESIDENTS[q.mercNpc];
+      if (npc) {
         VN_SCENES.merc_complete.dialogue = [
-          { speaker: who, text: "Job's closed. Credits are yours. Come back when you want harder work." },
+          { speaker: npc.name, text: "Job's closed. Credits are yours. Come back when you want harder work." },
         ];
       }
       // non-blocking: skip auto VN to avoid stacking on turn-in UI; toast is enough
@@ -48679,7 +48663,7 @@ Object.assign(GAME, {
           "spec " + sp.id + " missing title");
         check(typeof sp.reward === "number" && sp.reward > 0,
           "spec " + sp.id + " invalid reward");
-        check(typeof sp.npc === "string" && !!MERC_NPCS[sp.npc],
+        check(!!RESIDENTS[sp.npc] && RESIDENTS[sp.npc].role === "roaming",
           "spec " + sp.id + " invalid npc: " + sp.npc);
         check(typeof sp.siteType === "string" && !!(MERC_SITE_LORE[sp.siteType]),
           "spec " + sp.id + " invalid siteType: " + sp.siteType);
@@ -48711,12 +48695,7 @@ Object.assign(GAME, {
         check(typeof q.title === "string" && q.title.length > 0, "merc offer missing title");
         check(typeof q.description === "string" && q.description.length > 0, "merc offer missing description");
         check(q.reward > 0, "merc offer reward must be positive");
-        const npcOk = typeof q.mercNpc === "string" && (
-          !!MERC_NPCS[q.mercNpc]
-          || (typeof STATION_FIXERS !== "undefined"
-              && Object.values(STATION_FIXERS).some(f => f.key === q.mercNpc))
-        );
-        check(npcOk, "merc offer must carry valid mercNpc");
+        check(!!RESIDENTS[q.mercNpc], "merc offer must carry valid mercNpc");
         check(typeof q.mercBriefSceneId === "string" && !!VN_SCENES[q.mercBriefSceneId],
           "merc offer must carry a valid mercBriefSceneId");
       }
@@ -48805,30 +48784,8 @@ Object.assign(GAME, {
 //
 // Spec id form: st{stationId}_r{rank}  e.g. st0_r7
 
-const FIXERS = [
-  { key: "fixer_brek", name: "BREK",  color: "#c8a96e", title: "Dock Foreman",
-    voice: "gruff", blurb: "Mira's berth boss — wastes nothing, least of all words." },
-  { key: "fixer_june", name: "JUNE",  color: "#e07a4a", title: "Ash Broker",
-    voice: "dry", blurb: "Vesper/Cinder ash-trade fixer. Counts slag like coin." },
-  { key: "fixer_sol", name: "SOL",   color: "#ff8c4a", title: "Cinder Runner",
-    voice: "hot", blurb: "Runs heat and ore through Cinder's furnaces." },
-  { key: "fixer_kith", name: "KITH",  color: "#ff6a5e", title: "Gate Clerk",
-    voice: "formal", blurb: "Arix approach clerk who 'loses' paperwork for a fee." },
-  { key: "fixer_yara", name: "YARA",  color: "#8fd0ff", title: "Ice Warden",
-    voice: "cool", blurb: "Dusk ice-lane warden. Soft voice, hard contracts." },
-  { key: "fixer_toll", name: "TOLL",  color: "#d8884a", title: "Claim Agent",
-    voice: "sharp", blurb: "Sorn claim-jumper turned legitimate. Mostly." },
-  { key: "fixer_niv", name: "NIV",   color: "#b48aff", title: "Tithe Broker",
-    voice: "soft", blurb: "Halveth tithe-ship broker. Never says the whole price." },
-  { key: "fixer_qen", name: "QEN",   color: "#9a86c4", title: "Vault Liaison",
-    voice: "cold", blurb: "Nox Prime vault liaison. Patience as a weapon." },
-  { key: "fixer_gash", name: "GASH",  color: "#9fd36a", title: "Scrap Broker",
-    voice: "merc", blurb: "Wrecker's Anchorage scrap king. Free agent, free fire." },
-  { key: "fixer_sil", name: "SIL",   color: "#c9a8ff", title: "Shrine Keeper",
-    voice: "quiet", blurb: "Pale March shrine-keeper. Contracts that feel like rites." },
-];
 // by station id
-const STATION_FIXERS = STATION_TABLE.map(row => FIXERS.find(f => f.key === row.fixer));
+const STATION_FIXERS = STATION_TABLE.map(row => RESIDENT_TABLE.find(r => r.role === "fixer" && r.station === row.id));
 
 // Rank ladder: action escalates; late ranks require carrier decks + pay loot.
 // minEscortCap gates accept (escortCap from hull.escortSlots).
@@ -48880,7 +48837,6 @@ const STATION_MERC_POOL = [];
         minEscortCap: step.minEscort,
         boostMin: step.boost[0], boostMax: step.boost[1],
         rewardK: step.rewardK, lootTier: step.loot,
-        npc: fixer.key, npcName: fixer.name, npcColor: fixer.color,
         tag: step.tag, ask: step.ask,
         siteType: step.rank <= 3 ? "debris_field"
           : step.rank <= 5 ? "shipwreck"
@@ -48893,29 +48849,8 @@ const STATION_MERC_POOL = [];
   }
 })();
 
-// Register VN brief scenes for station mercs + cast colours.
+// Register VN brief scenes for station mercs.
 (function registerStationMercVN() {
-  if (typeof VN_SCENES === "undefined") return;
-  // Cast colours
-  if (typeof VN_CAST !== "undefined") {
-    for (const f of FIXERS) VN_CAST[f.name] = f.color;
-  }
-  // Portraits: prefer generated sprites/intro/<key>.png; else fall back to
-  // commander with the fixer's edge colour (no wrong faction-leader face).
-  if (typeof VN_ASSETS !== "undefined") {
-    for (const f of FIXERS) {
-      const key = f.key + "_neutral";
-      if (!VN_ASSETS[key]) {
-        VN_ASSETS[key] = {
-          src: "sprites/intro/" + f.key + ".png",
-          edge: f.color,
-        };
-        // If the PNG is missing at runtime the browser shows empty; generate
-        // via storyline/prompts/gen_station_fixers.py. Soft alias:
-        VN_ASSETS[f.key] = VN_ASSETS[key];
-      }
-    }
-  }
   if (!VN_SCENES.merc_accept) {
     VN_SCENES.merc_accept = {
       id: "merc_accept", background: "bg_wreckers_anchorage", character: null,
@@ -49095,7 +49030,9 @@ Object.assign(GAME, {
       for (const { id: sid } of STATION_TABLE)
         for (let r = 1; r <= 10; r++)
           check(ids.has("st" + sid + "_r" + r), "missing st" + sid + "_r" + r);
-      check(STATION_FIXERS.every(Boolean) && new Set(STATION_FIXERS).size === FIXERS.length, "every station has its own fixer");
+      check(STATION_TABLE.every(row => STATION_FIXERS[row.id] === RESIDENTS[row.fixer]), "every station has its own fixer, the same in both tables");
+      check(RESIDENT_TABLE.filter(r => r.role === "fixer").length === STATION_TABLE.length, "one fixer per station");
+      for (const r of RESIDENT_TABLE) if (r.look) check(!!CharRig.LOOKS[r.look], r.key + ": no look " + r.look);
 
       this.init();
       const s = this.state;
@@ -67334,7 +67271,7 @@ const OVERWORLD = (() => {
       folk: [
         { id: 'ingrid', name: 'Ingrid', quest: 'd_grain', chat: ['Snow on the beds is fine. Ice is not.', 'Long nights here. Sleep when you can.'] },
         { id: 'bjorn', name: 'Bjorn', quest: 'd_ice', chat: ['Ice miner, thirty years. Fingers still work.', 'The crystals sing when it is cold enough.'] },
-        { id: 'sol', name: 'Sol', chat: ['Furs, seeds, tools. All cost more in the dark.', 'Grain sells well when the storms come.'] },
+        { id: 'sol', name: 'Rurik', chat: ['Furs, seeds, tools. All cost more in the dark.', 'Grain sells well when the storms come.'] },
         { id: 'vale', name: 'Warden Vale', quest: 'd_lanterns', chat: ['The dark comes early. We keep the lanterns lit.', 'Nothing walks the road at night. Nothing we have seen.'] },
         { id: 'nils', name: 'Nils', chat: ['My sled goes faster than your ship!', 'I saw motes over the lake. Purple ones!'] },
         { id: 'greta', name: 'Old Greta', chat: ['We came for the crystals and stayed for the quiet.', 'Amber light keeps the cold out. Sit by it.'] },
@@ -67355,7 +67292,7 @@ const OVERWORLD = (() => {
         { id: 'mirela', name: 'Mirela', chat: ['Fortress prices, but fair.', 'Glow berries fetch a fortune off-world.'] },
         { id: 'orin', name: 'Captain Orin', quest: 'v_palisade', chat: ['The garrison keeps the jungle out. Mostly.', 'Stay inside the palisade after dark.'] },
         { id: 'fen', name: 'Fen', chat: ['My crystal glows when I sing to it!', 'The vines grow a hand a day. I measured.'] },
-        { id: 'yara', name: 'Elder Yara', chat: ['The crystals were here before us. They will be here after.', 'Listen to the grove. It hums.'] },
+        { id: 'yara', name: 'Elder Amsel', chat: ['The crystals were here before us. They will be here after.', 'Listen to the grove. It hums.'] },
         { id: 'cal', name: 'Cal', chat: ['Pad is cleared of vines. For now.', 'Fuelled and patched. Watch the canopy on lift.'] },
         { id: 'sable', name: 'Sable', gift: 'grape', chat: ['Orchard is mine, but the berries share themselves.', 'Vine grapes go wild here. Take seeds.'] },
         { id: 'rhys', name: 'Rhys', chat: ['I range the far bank. Nothing out there but trees. Probably.', 'The bridge is older than the fort.'] },
@@ -69985,9 +69922,14 @@ const OVERWORLD = (() => {
     g.fillStyle = 'rgba(240,234,219,' + (hint ? 0.9 : Math.max(0, Math.min(0.85, (60 - w.dayT) / 8))) + ')'; g.font = '12px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(10,14,20,' + (hint ? 0.6 : 0) + ')'; const line = hint || idle; g.strokeText(line, W / 2, y); g.fillText(line, W / 2, y);
   }
   function drawStick(g) { if (steering()) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.beginPath(); g.arc(ptr.x, ptr.y, 34, 0, Math.PI * 2); g.stroke(); g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(ptr.x + ptr.dx * 30, ptr.y + ptr.dy * 30, 14, 0, Math.PI * 2); g.fill(); } }
+  // The wrist console's button, left of the purse. A dialog, the journal or the big map puts the console away.
+  function wristButton(g, end) {
+    const x = end - 62, free = !w.dlg && !w.journal && !w.bigMap; if (free) ui.rects.push({ x, y: 2, w: 56, h: 44, id: 'wrist' }); else WRIST.close();
+    pill(g, x, 12, 56, 28, 'WRIST', WRIST.isOpen() ? '#ffd98a' : null);
+  }
   function drawHostHUD(g, s) {
     const W = CONFIG.W, H = CONFIG.H, purse = '◈ ' + (s.credits | 0), bw = Math.min(W - 24, 220); ui = { rects: [] };
-    g.font = 'bold 13px sans-serif'; const pw = Math.ceil(g.measureText(purse).width) + 24; pill(g, 12, 12, Math.ceil(g.measureText(w.host.title).width) + 24, 28, w.host.title, null, 'left'); pill(g, W - 12 - pw, 12, pw, 28, purse, '#ffd24a');
+    g.font = 'bold 13px sans-serif'; const pw = Math.ceil(g.measureText(purse).width) + 24; pill(g, 12, 12, Math.ceil(g.measureText(w.host.title).width) + 24, 28, w.host.title, null, 'left'); pill(g, W - 12 - pw, 12, pw, 28, purse, '#ffd24a'); wristButton(g, W - 12 - pw);
     const r = { x: W / 2 - bw / 2, y: H - 66, w: bw, h: 44, id: 'host' }; g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(r.x, r.y + 4, r.w, r.h - 8, 10); g.fill(); button(g, r, w.host.button[0], '#ffd98a');
     drawHint(g, w.hint, 'Tap to walk · tap things to use them · drag to steer'); drawStick(g); if (w.dlg) drawDialog(g, s);
   }
@@ -69997,7 +69939,7 @@ const OVERWORLD = (() => {
     ui = { rects: [] };
     const hr = Math.floor(sv.time), mn = Math.floor((sv.time - hr) * 60);
     const clock = 'Day ' + sv.day + ' · ' + ((hr + 11) % 12 + 1) + ':' + (mn < 10 ? '0' : '') + mn + (hr < 12 ? ' am' : ' pm') + (nightAlpha(sv.time) > 0.3 ? ' 🌙' : ' ☀');
-    pill(g, 12, 12, 168, 28, clock, null, 'left');
+    pill(g, 12, 12, 168, 28, clock, null, 'left'); wristButton(g, W - 110);
     // quest tracker: the active job's needs, live, under the clock — and once they are
     // all in hand the edge compass points at the giver instead of home
     const aq = activeQuest(w); let qReady = false;
@@ -70196,6 +70138,7 @@ const OVERWORLD = (() => {
       if (within(r, sx, sy)) {
         if (r.id === 'tool') { if (tool === 'seeds' && r.tool === 'seeds') w.seedSel = (w.seedSel + 1) % w.def.crops.length; tool = r.tool; w.tip = null; sfx('ow_ui'); return true; }
         if (r.id === 'journal') { w.journal = w.journal ? null : { tab: 0 }; w.bigMap = false; sfx('ow_ui'); return true; }
+        if (r.id === 'wrist') { WRIST.toggle(); return true; }
         if (r.id === 'mmap') { w.bigMap = true; sfx('ow_ui'); return true; }
         if (r.id === 'bigpanel') return true;
         if (r.id === 'bigmap') { w.bigMap = false; const tx = Math.floor((sx - r.ox) / r.sc), ty = Math.floor((sy - r.oy) / r.sc); if (!w.interior && inMap(tx, ty)) orderAction(w, s, { type: 'walk', x: (tx + 0.5) * T, y: (ty + 0.5) * T, goal: { tx, ty }, dark: !known(w, tx, ty) }); return true; }
@@ -70583,6 +70526,7 @@ const OVERWORLD = (() => {
     active: (s) => !!(w && s && s.onPlanet && OW_WORLDS[normKey(s.currentPlanetName)]),
     land, tick, draw, visit, ready, quit, say: (npc, d) => openDialog(w, { npc, ...d }),
     order: e => { orderAction(w, w.state, actionFor(w, w.state, e.x, e.y - 10)); return !!w.player.path; },   // harness only
+    map: () => { w.bigMap = true; },
     hush: () => { const open = !!(w && w.dlg); if (open) w.dlg = null; return open; },
     // tap = the press (PLANET.tap's name for it); the window listeners feed drag/release.
     tap(sx, sy, s) { press(sx, sy, s); return true; }, drag, release,
@@ -71234,6 +71178,178 @@ const STATION_ROOM = (() => {
   };
 })();
 if (typeof globalThis !== 'undefined') globalThis.STATION_ROOM = STATION_ROOM;   // headless runner (build.py --check)
+// wrist.js: the console on the hero's wrist. Ship, quests, hold, fleet and map, from flight, a planet or a station room.
+//
+// It only looks. Every value comes from the state and functions the station screens read, and nothing here writes to the
+// game. Nothing is paused: the console is a panel over part of the screen, and a touch beside it flies, walks and fires.
+// When the ship is hit it folds to its title by itself, so the fight is in view; a tap on the title opens it at once, and it
+// opens again after the quiet time that ends a fight for the repair drones. A hail talk folds it too: its answers lie below.
+//
+// main.js draws the button in flight and passes taps on; overworld.js has it in its top bar, on planets and in rooms. While
+// the console is open a timer looks 4 times a second whether the text has changed; closed, there is no timer.
+const WRIST = (() => {
+  const EVERY = 250, BTN = { w: 56, h: 44 };   // ms between two looks; the button's touch target, logical px
+  let el = null, timer = 0, open = false, tab = 'ship', folded = false, was = false, html = '';
+
+  // ── the pages: state in, html out ──
+  const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const tint = (text, col) => '<span style="color:' + col + '">' + esc(text) + '</span>';
+  const row = (label, body) => '<div class="wrRow"><i>' + label + '</i><div>' + body + '</div></div>';
+  const head = text => '<h3>' + text + '</h3>';
+  const note = text => '<p>' + text + '</p>';
+  const bar = (v, max, col) => '<span class="wrBar"><span style="background:' + col + ';width:' + Math.round(clamp(max > 0 ? v / max : 0, 0, 1) * 100) + '%"></span></span>';
+  const chip = (text, col) => '<li' + (col ? ' style="color:' + col + '"' : '') + '>' + esc(text) + '</li>';
+  const chips = (title, list) => list.length ? head(title) + '<ul>' + list.join('') + '</ul>' : '';
+
+  const tier = d => DRONES.tiers[d.tier].name;
+  const role = d => GAME.onWing(d) ? tint(GAME.droneLabel(d), FLEET.classes[GAME.droneClass(d)].col) + (withdrew(d) ? ' ○ mending' : ' ● ready') : esc(GAME.droneLabel(d));
+
+  const CONTACT = { main: () => GAME._mainContactInfo(), station: q => GAME._stationFixerInfo(q.mercStationId), side: q => GAME._sideContactInfo(q), open: () => GAME._openContactInfo() };
+  const giver = q => CONTACT[GAME.questProvider(q)](q).name;
+  // Asked of a copy: some jobs note their progress on themselves when asked for it.
+  function progress(quest) {
+    const q = { ...quest }, st = GAME._questStation(q);
+    return GAME.questCanTurnIn(q) ? tint('▸ turn in at ' + (st ? st.name : 'issuer'), '#7bd88f') : esc(GAME.questProgressText(q));
+  }
+
+  const PAGES = {
+    ship(s) {
+      const ship = GAME.activeShip(), guns = GAME.hullWeaponSlots(), wing = GAME.escorts(), q = s.quests.find(j => j.id === s.activeQuestId);
+      const rack = (from, n) => { const on = ship.slots.slice(from, from + n).filter(Boolean).map(i => esc(i.name)), free = n - on.length; return on.concat(free ? (free > 1 ? free + ' ' : '') + 'empty' : []).join(' · '); };
+      return '<div class="wrShip"><b>' + esc(ship.name) + '</b><span>hull ' + Math.round(s.hp.hull) + '/' + Math.round(s.hp.hullMax) + '</span>' + bar(s.hp.hull, s.hp.hullMax, '#7bd88f') + '</div>'
+        + row('Guns', rack(0, guns)) + row('Systems', rack(guns, GAME.hullSystemSlots()))
+        + row('Wing', wing.map(d => esc(tier(d)) + ' ' + role(d)).join('<br>') || 'empty')
+        + head('Quest') + note(q ? esc(giver(q)) + ': ' + progress(q) : s.quests.length ? 'No job tracked.' : 'No jobs held.')
+        + note('⚠ Changing modules needs a dock');
+    },
+    quests(s) {
+      const card = (title, who, pay, on, text) => '<div class="wrCard' + (on ? ' on' : '') + '"><b>' + esc(title) + '</b><div>' + esc(who) + ' · ◇ ' + pay + 'cr' + (on ? ' · TRACKING' : '') + '</div><div>' + text + '</div></div>';
+      return s.quests.map(q => card(q.title, giver(q), q.reward, q.id === s.activeQuestId, progress(q)))
+        .concat(s.contracts.map(c => card(c.title, CONTACT.open().name, c.reward, false, esc(GAME.contractProgressText(c))))).join('') || note('No jobs held. Talk to someone at a station.');
+    },
+    hold(s) {
+      const ore = CONFIG.rings.filter(r => s.ore[r.type] && s.ore[r.type].count > 0).map(r => chip((CONFIG.oreNames[r.type] || r.type) + ' ×' + s.ore[r.type].count, r.col));
+      const bars = DRONES.barTypes.filter(t => s.refinedBars[t] > 0).map(t => chip(t + ' bars ×' + s.refinedBars[t]));
+      const goods = Object.keys(s.planetCargo || {}).map(k => [OVERWORLD.GOODS[k] || OVERWORLD.SEEDS[k], s.planetCargo[k]]).filter(([d, n]) => d && d.sell > 0 && n > 0).map(([d, n]) => chip(d.em + ' ' + d.name + ' ×' + n));
+      const same = new Map(); for (const { item } of GAME._invSortedForDisplay()) { const k = item.tier + '|' + item.name, have = same.get(k); if (have) have.n++; else same.set(k, { item, n: 1 }); }
+      return (chips('Ore', ore) + chips('Bars', bars) + chips('Planet goods', goods) + chips('Modules', [...same.values()].map(({ item, n }) => chip(item.name + (n > 1 ? ' ×' + n : ''), GH_RARITY[item.tier])))) || note('cargo empty');
+    },
+    fleet(s) {
+      const all = s.playerFleet, n = r => all.filter(d => d.role === r).length, wing = GAME.escorts().sort((a, b) => (a.formationIdx ?? 99) - (b.formationIdx ?? 99));
+      const life = d => '<div class="wrLife">HP ' + Math.round(d.hp) + '/' + Math.round(d.maxHp) + bar(d.hp, d.maxHp, '#7bd88f') + 'SH ' + Math.round(d.shield) + '/' + Math.round(d.maxShield) + bar(d.shield, d.maxShield, '#57d1c9') + '</div>';
+      const trip = d => d.role === 'trade' ? '<div>' + esc(GAME._stName(d.fromId) + ' → ' + GAME._stName(d.toId)) + ' · ETA ' + GAME._fmtEta((d.arriveMs - GAME._nowMs()) / 1000) + ' · +' + d.payout + 'cr</div>'
+        : d.role === 'claim' ? '<div>+' + d.payout + 'cr waiting: claim it at a dock</div>' : '';
+      return note('Owned ' + all.length + '/' + DRONES.ownedMax + ' · Wing ' + wing.length + '/' + GAME.escortCap() + ' · On trade runs ' + n('trade') + (n('claim') ? ' · Ready to claim ' + n('claim') : ''))
+        + wing.concat(all.filter(d => !GAME.onWing(d))).map(d => '<div class="wrCard"><b>' + esc(tier(d)) + '</b> ' + role(d) + trip(d) + life(d) + '</div>').join('');
+    },
+  };
+
+  // ── when and where ──
+  const flying = s => !s.onPlanet && !s.docked;
+  const may = s => !(s.titleOpen || s.victoryOpen || s.warpOverlay || s.galaxyMapOpen || s.dead || GAME._vn || s.playMode === 'battle' || (s.docked && !STATION_ROOM.here(s)));
+  const hit = s => s.hp._sinceHit < CONFIG.mend.quiet;
+  const busy = s => flying(s) && (hit(s) || !!s._hailTalk);
+  // In flight left of the credits, where planets and rooms have it too.
+  function button() { const k = Math.min(CONFIG.W / 390, CONFIG.H / 700); return { x: CONFIG.W - 116 * k - BTN.w, y: 0, ...BTN }; }
+  // Logical px. In flight under the dock buttons and beside the mini-map, on a planet between the hero and the tool bar, in
+  // a room over its upper half, for you come in below: no button or gauge lies under it, nor the ship. On a wide screen it
+  // stands left of the ship or hero.
+  function area(s) {
+    const { W, H } = CONFIG, wide = W > H, w = Math.min(380, wide ? W / 2 - 60 : W - 24);
+    if (!flying(s)) return !wide && s.docked ? { x: 12, y: 52, w, end: H / 2 - 40 } : { x: 12, y: wide ? 136 : H / 2 + 44, w, end: H - 108 };
+    const { dock, map, quest } = GAME.gameButtons();
+    return { x: 8, y: dock.y + dock.h + 6, w: Math.min(w, map.x - 16), end: wide ? quest.y - 6 : H / 2 - 34 };
+  }
+
+  // ── the panel ──
+  function dom() {
+    if (el) return el;
+    el = document.getElementById('wristPanel'); el.body = document.getElementById('wrBody'); el.title_ = document.getElementById('wrTitle');
+    el.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.tab) pick(b.dataset.tab); else if (b.id === 'wrClose') toggle(); else { folded = !folded; paint(); }
+    });
+    el.addEventListener('mousedown', e => e.preventDefault());                          // no button keeps the keyboard: keys go on flying the ship
+    el.addEventListener('wheel', e => e.stopPropagation(), { passive: true });          // scrolls the page here, does not zoom the game
+    return el;
+  }
+  function paint() {
+    if (HEADLESS) return;
+    const s = GAME.state, p = dom(), E = CONFIG.EDGE, a = area(s), k = innerWidth / (CONFIG.W + E.l + E.r), px = v => Math.round(v * k) + 'px';
+    const css = 'left:' + px(E.l + a.x) + ';top:' + px(E.t + a.y) + ';width:' + px(a.w) + ';max-height:' + px(a.end - a.y);
+    if (p.css !== css) p.style.cssText = p.css = css;
+    p.classList.add('show'); p.classList.toggle('folded', folded);
+    const title = (flying(s) && hit(s) ? '⚠ UNDER FIRE' : 'WRIST') + (folded ? ' ▾' : ''); if (p.title_.textContent !== title) p.title_.textContent = title;
+    for (const b of p.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === tab);
+    const now = folded ? html : PAGES[tab](s); if (now !== html) p.body.innerHTML = html = now;
+  }
+  function tick() {
+    const s = GAME.state; if (!may(s)) return close();
+    const b = busy(s); if (b !== was) folded = was = b;
+    paint();
+  }
+  function close() {
+    if (!open) return false;
+    open = false; clearInterval(timer);
+    if (!HEADLESS) dom().classList.remove('show');
+    return true;
+  }
+  function toggle() {
+    if (close()) return sfx('drop');
+    const s = GAME.state; if (!may(s)) return;
+    open = true; folded = false; was = busy(s); sfx('grab'); paint();
+    if (!HEADLESS) timer = setInterval(tick, EVERY);
+  }
+  // MAP is the map of the place: the galaxy map in flight, the world's own map on a planet, the warp map in a station.
+  function pick(t) {
+    const s = GAME.state;
+    if (t !== 'map') { tab = t; paint(); if (!HEADLESS) dom().body.scrollTop = 0; return; }
+    close();
+    if (s.onPlanet) OVERWORLD.map(); else if (s.docked) GAME.setDockTab(STATION_ROOM.PLACES.starmap.tab); else GAME.openGalaxyMap();
+  }
+
+  return {
+    toggle, close, isOpen: () => open,
+    // The button in flight.
+    draw(g) {
+      if (!may(GAME.state)) return;
+      const r = button(); g.fillStyle = open ? '#57d1c9' : 'rgba(20,29,43,0.9)'; g.strokeStyle = '#333f50'; g.lineWidth = 1;
+      g.beginPath(); g.roundRect(r.x, r.y + 8, r.w, r.h - 16, 8); g.fill(); g.stroke();
+      g.fillStyle = open ? '#0d1017' : '#e8edf4'; g.font = 'bold 12px monospace'; g.textAlign = 'center'; g.fillText('WRIST', r.x + r.w / 2, r.y + r.h / 2 + 4); g.textAlign = 'left';
+    },
+    tap(x, y) {
+      const r = button(); if (!may(GAME.state) || x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) return false;
+      toggle(); return true;
+    },
+    // Every page of a new game and of a full one, the save as it was before; the button, the fold and the map. Returns the failures.
+    selfTest() {
+      const fails = [], ck = (c, m) => { if (!c) fails.push('FAIL: ' + m); };
+      const kept = () => JSON.stringify({ ...GAME.serializeGame(), savedAt: 0 });
+      const pages = (s, name) => { const was = kept(), out = {}; for (const t in PAGES) { out[t] = PAGES[t](s); ck(out[t] && !/undefined|NaN|null|\[object/.test(out[t]), name + ': ' + t + ' says ' + out[t]); } ck(kept() === was, name + ': looking changes the save'); return out; };
+      try {
+        GAME.init(); let s = GAME.state; s.titleOpen = false; s.tutorialActive = false;
+        let p = pages(s, 'new game'); ck(p.ship.includes('needs a dock') && p.quests.includes('No jobs held'), 'a new game has no jobs');
+        const st = ForgeWorld.getStations()[0], job = GAME.makeTutorQuest('refine_drone', st), item = s.ships[0].slots.find(Boolean);
+        s.quests = [job, ...Array.from({ length: 12 }, (_, i) => ({ ...GAME.makeTutorQuest('haul_gold', st), id: 900 + i, title: 'A LONG <TITLE> ' + 'OF MANY WORDS '.repeat(6) }))]; s.activeQuestId = job.id; job.have = 1;   // its progress as last noted, out of date by now
+        s.ore.gold = { ...s.ore.gold, count: 7 }; s.refinedBars.silver = 4; s.planetCargo = { carrot: 9, old: 3 }; for (let i = 0; i < 200; i++) s.inventory.push(item);
+        for (let i = 0; i < DRONES.ownedMax; i++) { const T = DRONES.tiers[i % 3]; s.playerFleet.push({ id: 700 + i, tier: i % 3, cls: 'attack', role: i ? 'hangar' : 'escort', formationIdx: i ? null : 0, state: 'follow', hp: T.maxHp, maxHp: T.maxHp, shield: 5, maxShield: T.maxShield, loadout: [], fuel: 1, maxFuel: 1 }); }
+        Object.assign(s.playerFleet[1], { role: 'trade', fromId: 0, toId: 1, payout: 321, arriveMs: GAME._nowMs() + 9e4 });
+        p = pages(s, 'full game');
+        ck(p.ship.includes(esc(item.name)) && p.ship.includes('turn in at ' + st.name) && p.ship.includes('● ready'), 'the ship page has the rack, the job and the wing: ' + p.ship);
+        ck(p.quests.split('wrCard').length === 14 && p.quests.includes(esc(GAME.questProgressText(s.quests[1]))) && !p.quests.includes('<TITLE>'), 'every job is listed, as text');
+        ck(p.hold.includes('×200') && p.hold.includes('×7') && p.hold.includes('silver bars ×4') && p.hold.includes('×9'), 'the hold is all there: ' + p.hold);
+        ck(p.fleet.includes('Owned ' + DRONES.ownedMax) && p.fleet.includes('+321cr') && p.fleet.split('wrCard').length === DRONES.ownedMax + 1, 'every drone is listed');
+        const r = button(), press = () => this.tap(r.x + r.w / 2, r.y + r.h / 2); s.hp._sinceHit = 99;
+        ck(!this.tap(r.x - 9, r.y + 9) && press() && open, 'one tap on the button opens it'); tick(); ck(open && !folded, 'it stays open in quiet flight');
+        s.hp._sinceHit = 0; tick(); ck(open && folded, 'a hit folds it'); folded = false; tick(); ck(!folded, 'opened by hand it stays so in this fight'); s.hp._sinceHit = 99; tick(); s.hp._sinceHit = 0; tick(); s.hp._sinceHit = 99; tick(); ck(open && !folded, 'it opens again after a fight');
+        press(); ck(!open, 'the second tap closes it'); press(); pick('map'); ck(!open && s.galaxyMapOpen, 'MAP opens the map'); ck(!press(), 'the map has no wrist button'); GAME.closeGalaxyMap();
+        press(); s.docked = true; s.dockTab = 'store'; tick(); ck(!open, 'the station screens put it away');
+      } catch (e) { fails.push('FAIL: exception ' + (e && e.stack || e)); }
+      close(); tab = 'ship'; GAME.init(); return fails;
+    },
+  };
+})();
+if (typeof globalThis !== 'undefined') globalThis.WRIST = WRIST;   // headless runner (build.py --check)
 /*=== HARNESS:PHASE7 =========================================================*/
 // Phase 7 — cross-phase invariants. Each earlier layer proves itself in its
 // own selfTest; this suite proves the JOINS between them: every territory is
@@ -72165,6 +72281,7 @@ Object.assign(GAME, {
       this.drawWaypointHUD(g);
     }
     this.drawControls(g);
+    WRIST.draw(g);
     this.drawScanHUD(g);
     if (!inBattle) this.drawSecBadge(g);
     this.drawShipBadge(g);
@@ -74781,7 +74898,7 @@ if (HEADLESS) {
     if (e.key === "y" || e.key === "Y") input.radioCycle = true;
     if (e.key === "k" || e.key === "K") input.deepScan = true;
     if (e.key === "l" || e.key === "L") { input.landEdge = true; input.closeMenu = true; }
-    if (e.key === "Escape" && !STATION_ROOM.back(GAME.state)) input.closeMenu = true;
+    if (e.key === "Escape" && !WRIST.close() && !STATION_ROOM.back(GAME.state)) input.closeMenu = true;
     if (e.key >= "1" && e.key <= "6") input.skillTap = +e.key - 1;   // toggle skill/weapon in slot 0–5
     if (e.key === "g" || e.key === "G") {
       DEBUG = !DEBUG;
@@ -74842,6 +74959,7 @@ if (HEADLESS) {
       if (s.docked && !STATION_ROOM.here(s) && GAME.hitDockTabs(p.x, p.y)) return;
       GAME.overlayClick(p.x, p.y); return;
     }
+    if (WRIST.tap(p.x, p.y)) { ptrs.delete(e.pointerId); return; }   // before the count: a finger that steers goes on steering
     if (ptrs.size === 1) {
       if (GAME.flightTap(p.x, p.y)) { ptrs.delete(e.pointerId); return; }
       if (GAME.pickGrabbableAt(p.x, p.y) || GAME.pickAlienAt(p.x, p.y) || GAME.pickTraderAt(p.x, p.y)) pending = { id: e.pointerId, x: p.x, y: p.y, t: performance.now() };

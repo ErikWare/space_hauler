@@ -85,7 +85,7 @@ const ONBOARD_MISSION_BG = {
 };
 
 const ONBOARD_VN = {
-  krag: { bg: "bg_krag_dock", portrait: "krag_voss", pos: "right", speaker: "VOSS",
+  krag: { bg: "bg_krag_dock", contact: "krag_voss", pos: "right",
     // hire: after cold open, before any quest — introduce pilot + contact
     hire: {
       splash: "onboard_dock_crowd",
@@ -266,7 +266,7 @@ const ONBOARD_VN = {
       "Close shave. Whoever painted that arc knew the marks before you did. I am going to find out whose ledger that was.",
       "You are not going back out empty-handed. Refinery. A drone. Then we talk about what you almost died for.",
     ] },
-  vex: { bg: "bg_vex_hangar", portrait: "vex_dren", pos: "right", speaker: "DREN",
+  vex: { bg: "bg_vex_hangar", contact: "vex_dren", pos: "right",
     hire: {
       splash: "act_vex_hangar_crowd",
       arrive: [
@@ -442,7 +442,7 @@ const ONBOARD_VN = {
       "Someone used my survey as bait. I dislike being used. I dislike my pilots being used more.",
       "Refine. Fit a drone. Then we discuss who thought Dominion signatures were expendable.",
     ] },
-  nox: { bg: "bg_nox_cryo", portrait: "nox_sive", pos: "center", speaker: "SIVE",
+  nox: { bg: "bg_nox_cryo", contact: "nox_sive", pos: "center",
     hire: {
       splash: "act_nox_dock_haze",
       arrive: [
@@ -627,10 +627,10 @@ const ONBOARD_VN = {
 // trap / outro unchanged (single dock scene).
 (function () {
   for (const fac in ONBOARD_VN) {
-    const v = ONBOARD_VN[fac];
+    const v = ONBOARD_VN[fac], speaker = RESIDENTS[v.contact].name;
     const add = (sc) => { VN_SCENES[sc.id] = sc; };
     const contact = (expr) =>
-      ({ portrait: v.portrait, expression: expr || "neutral", position: v.pos });
+      ({ portrait: v.contact, expression: expr || "neutral", position: v.pos });
     const you = (expr) =>
       ({ portrait: "player_hauler", expression: expr || "weary", position: "left" });
 
@@ -648,7 +648,7 @@ const ONBOARD_VN = {
       add({ id: fac + "_hire_03", background: v.bg,
         character: contact("neutral"),
         dialogue: (v.hire.offer || []).map(text =>
-          typeof text === "string" ? { speaker: v.speaker, text } : text),
+          typeof text === "string" ? { speaker, text } : text),
         choices: null, next: null, autoAdvance: null });
     }
 
@@ -665,18 +665,18 @@ const ONBOARD_VN = {
         choices: null, next: briefId, autoAdvance: null });
       add({ id: briefId, background: v.bg,
         character: contact("neutral"),
-        dialogue: (v.lines[key] || []).map(text => ({ speaker: v.speaker, text })),
+        dialogue: (v.lines[key] || []).map(text => ({ speaker, text })),
         choices: null, next: null, autoAdvance: null });
     });
 
     // trap + outro (dock, contact voice only)
     add({ id: fac + "_onb_trap", background: v.bg,
       character: contact("neutral"),
-      dialogue: (v.trap || []).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (v.trap || []).map(text => ({ speaker, text })),
       choices: null, next: "merc_ambush_01", autoAdvance: null });
     add({ id: fac + "_onb_outro", background: v.bg,
       character: contact("neutral"),
-      dialogue: (v.outro || []).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (v.outro || []).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
 
     // After special_scout: wing debrief (trap/bond) → contact close-shave → refine splash.
@@ -697,38 +697,38 @@ const ONBOARD_VN = {
     add({ id: fac + "_scout_close", background: v.bg,
       character: contact("neutral"),
       dialogue: (v.scoutClose || ["Close shave. Come in."]).map(text =>
-        ({ speaker: v.speaker, text })),
+        ({ speaker, text })),
       choices: null, next: refineSplash, autoAdvance: null });
 
     // Home-war mid-beats (not ladder rungs) — fired from tickFactionCampaign.
     const beats = v.campBeats || {};
     add({ id: fac + "_camp_held5", background: "onboard_home_held",
       character: contact("neutral"),
-      dialogue: (beats.held5 || ["Five platforms. Keep going."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.held5 || ["Five platforms. Keep going."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_lane", background: "onboard_home_lanes",
       character: contact("neutral"),
-      dialogue: (beats.lane || ["A lane is live. That is logistics."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.lane || ["A lane is live. That is logistics."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_maxed", background: "onboard_home_yards",
       character: contact("neutral"),
-      dialogue: (beats.maxed || ["The home wedge is yours. Come in."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.maxed || ["The home wedge is yours. Come in."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_inv_first", background: "onboard_invade_front",
       character: contact("neutral"),
-      dialogue: (beats.inv_first || ["First platform in their wedge. Hold it."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.inv_first || ["First platform in their wedge. Hold it."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_inv_push", background: "onboard_invade_front",
       character: contact("neutral"),
-      dialogue: (beats.inv_push || ["Keep expanding from what you hold."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.inv_push || ["Keep expanding from what you hold."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_inv_lane", background: "onboard_invade_lanes",
       character: contact("neutral"),
-      dialogue: (beats.inv_lane || ["A lane into their wedge."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.inv_lane || ["A lane into their wedge."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
     add({ id: fac + "_camp_inv_taken", background: "onboard_invade_lanes",
       character: contact("neutral"),
-      dialogue: (beats.inv_taken || ["The border files under you. Come in."]).map(text => ({ speaker: v.speaker, text })),
+      dialogue: (beats.inv_taken || ["The border files under you. Come in."]).map(text => ({ speaker, text })),
       choices: null, next: null, autoAdvance: null });
   }
 
@@ -1023,6 +1023,11 @@ Object.assign(GAME, {
     if (this._vn) return false;                  // never stack over a playing chain
     const id = this.onboardSceneId(i);
     return id && VN_SCENES[id] ? this.vnStart(id) : false;
+  },
+  // Act 0 has closed (_vnAct0Complete): hand over special_scout if the haul seam already fired.
+  _onboardAfterAct0() {
+    if (!this._vnSave().seen.onb_act0_seam) return;
+    if (!this._onboardGrant(ONBOARD_SCOUT_AT)) this._onboardBrief(ONBOARD_SCOUT_AT);
   },
   _onboardScoutDebrief() {
     if (HEADLESS || typeof document === "undefined") return false;
@@ -1674,31 +1679,5 @@ Object.assign(GAME, {
       f.push("FAIL: onboardingSelfTest threw: " + (e && e.message));
     }
     return f;
-  },
-});
-
-// ---- Act 0 close → ensure special_scout if the haul seam already fired ----
-const _onbBaseAct0Complete = GAME._vnAct0Complete;
-Object.assign(GAME, {
-  _vnAct0Complete(seenKey) {
-    _onbBaseAct0Complete.call(this, seenKey);
-    if (!this._vnSave().seen.onb_act0_seam) return;
-    if (!this._onboardGrant(ONBOARD_SCOUT_AT)) this._onboardBrief(ONBOARD_SCOUT_AT);
-  },
-});
-
-// ---- refinery latch (Q7) ---------------------------------------------------
-// Q7 asks for two things that fight each other: refine ore into bars, and build
-// a drone — which spends bars. So "did you refine" is recorded as an EVENT here
-// rather than inferred from holdings, and it rides s.vn.seen, which save.js
-// already whitelists (same trick the ladder's own progress uses). Loads after
-// game/drones.js (build.py), so the base method exists to wrap.
-const _onbBaseRefineAllOre = GAME.refineAllOre;
-Object.assign(GAME, {
-  refineAllOre() {
-    const before = this._tutorBarsHeld(this.state);
-    const out = _onbBaseRefineAllOre.apply(this, arguments);
-    if (this._tutorBarsHeld(this.state) > before) this._vnSave().seen.onb_refined = true;
-    return out;
   },
 });

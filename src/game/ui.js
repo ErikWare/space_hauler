@@ -106,6 +106,10 @@ Object.assign(GAME, {
     if (this.checkTutorSpecialDock) this.checkTutorSpecialDock();
     if (!STATION_ROOM.enter(s)) this._openTab("loadout");
     AUDIO.play("dock");
+    if (stationId === s.homeStationId) {
+      this._vnMaybeAct2();         // the homecoming of a mercenary
+      this._storyMaybePending();   // safety net: a story quest still owed after a reload
+    }
   },
   // Docking at a player-owned outpost: same DOM overlay flow as a station, but
   // the tab set trims to GEAR / STORE / FORTIFY (no warp/hangar/fleet/jobs) and
@@ -2313,7 +2317,7 @@ Object.assign(GAME, {
         }
         const dutyEl = this._drEl("drRoute", duty, top);
         if (d.state === "trade") dutyEl.style.color = recalling ? "#ff9a3c" : "#22cccc";
-        const out = this._drEl("drBarOut", null, top);
+        const out = this._drEl("drBarOut", null, top); out.style.flexShrink = 1; out.style.minWidth = "40px";   // the bar gives way, so RECALL fits a phone
         const fill = this._drEl("drBarFill flHp", null, out);
         fill.style.width = Math.round(clamp(d.hp / d.maxHp, 0, 1) * 100) + "%";
         const rc = this._drEl("btn:ghBtn flRemove", "RECALL", top);

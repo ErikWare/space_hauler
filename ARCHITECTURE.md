@@ -1,11 +1,11 @@
 # Architecture
 
-How the source is built up and the rules for new code. Plain JavaScript in `src/`, joined in the explicit order of the file list in `build.py` into one `game.html`. No framework, no bundler; that stays.
+How the source is built up and the rules for new code. Plain JavaScript in `src/`, joined in the explicit order of the file list in `build.py` into one `game.html`. The page and its styles are `src/page.html` and `src/page.css`; `build.py` only builds and runs the checks. No framework, no bundler; that stays.
 
 ## Who owns what
 Layer | Owns | May call
 ---|---|---
-`src/content/` | data only: items; stations and residents (from SH-45, SH-46) | nothing
+`src/content/` | data only: items, stations, residents | nothing
 `src/core/` | config, input, camera, physics | content
 `src/modules/` | the rules engine | core, content; never GAME
 rigs, `src/game/*_rig.js` | data in, picture out | rigs earlier in the load order; never read GAME or write saves
@@ -13,7 +13,7 @@ rigs, `src/game/*_rig.js` | data in, picture out | rigs earlier in the load orde
 `src/game/` | features on GAME | everything above, and each other by name
 `src/main.js` | init, update, draw, boot | everything
 
-- `overworld.js`: planets, walking, rooms on planets. `station_room.js`: the one room player for all stations. `save.js`: the only reader and writer of save slots.
+- `overworld.js`: planets, walking, rooms on planets. `station_room.js`: the one room player for all stations. `wrist.js`: the wrist console; it only reads state, never changes it. `save.js`: the only reader and writer of save slots.
 - Talks: story and job briefings run through `vnStart`; small talk is lines in the resident's data. No other format.
 
 ## Rules
