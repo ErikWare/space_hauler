@@ -6,6 +6,7 @@
 // module owns tick/draw/tap, for the worlds listed in OW_WORLDS and for station rooms.
 const OVERWORLD = (() => {
   const T = 48;                 // world px per tile at zoom 1
+  const BODY = 9;               // the hero on a turned floor: round, so nothing catches a corner of him
   const PR = 11;                // body half-width for collision + path clearance
   let MW = 56, MH = 44;         // map size in tiles — set per world by buildWorld
   const CS = 12;                // chunk size (tiles)  → 576px bakes
@@ -223,6 +224,7 @@ const OVERWORLD = (() => {
   const HOUR = 20;              // real seconds per game hour
   const DAY_START = 6, DAY_END = 24;
   const WALK = 150, NPC_WALK = 55;
+  const RUN = 1.43, RUN_IN = 0.8, RUN_WAY = 6;   // over open land: how much faster than its walk; after so many seconds of a full push, or with so many tiles of a way ahead
   const HOLD = 0.3, DRAG = 14;   // a press acts on release (tap) or after resting HOLD seconds; moving DRAG px first makes it a steer
   const WORK_GAP = 0.45;   // seconds between swings while the press is HELD on a node/site (a tap is one hit)
   // Explorer walk cycles — only frames whose alpha is clean (some generated
@@ -474,7 +476,7 @@ const OVERWORLD = (() => {
   }
 
   // ── layout ───────────────────────────────────────────────────────────────
-  const heroAt = (x, y) => ({ kind: 'player', x, y, vx: 0, vy: 0, dir: 'n', heading: -Math.PI / 2, headTo: -Math.PI / 2, speed: 0, gait: 0, path: null, act: null, swing: null });
+  const heroAt = (x, y) => ({ kind: 'player', x, y, vx: 0, vy: 0, dir: 'n', heading: -Math.PI / 2, headTo: -Math.PI / 2, speed: 0, pace: WALK, gait: 0, path: null, act: null, swing: null });
   function buildWorld(key, sv) {
     const D = WORLD_DEFS[key] || WORLD_DEFS.mira, P0 = PLANS[key] || PLANS.mira;
     MW = P0.size[0]; MH = P0.size[1];
@@ -893,18 +895,18 @@ const OVERWORLD = (() => {
     }
   }
 
-  // BFS on the tile grid → array of tile centres (world px). Target may be solid:
-  // we then path to the nearest walkable neighbour.
+  // The shortest way on the tile grid → array of tile centres (world px); on a turned floor diagonals count as steps too.
+  // Target may be solid: we then path to the nearest walkable neighbour.
   // `only` keeps the way to land it accepts: the path then ends at the accepted tile nearest the target.
   function findPath(world, fx, fy, tx, ty, sx, sy, only) {
     const raw = findTilePath(world, fx, fy, tx, ty, only);
     return raw ? smoothPath(world, sx != null ? sx : (fx + 0.5) * T, sy != null ? sy : (fy + 0.5) * T, raw) : raw;
   }
-  // Straight segment clear for the body box (same 4 sample points moveBody tests)?
+  // Straight segment clear for the body (as moveBody tests it)?
   function lineClear(world, x0, y0, x1, y1) {
-    const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(L / 8));
+    const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(L / 8)), round = !!hallOf(world);
     for (let i = 1; i <= n; i++) {
-      const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
+      const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; if (round) { if (touch(world, x, y)) return false; continue; }
       for (const [px, py] of [[x - PR, y - PR * 0.6], [x + PR, y - PR * 0.6], [x - PR, y], [x + PR, y]]) if (!walkable(world, Math.floor(px / T), Math.floor(py / T))) return false;
     }
     return true;
@@ -928,15 +930,17 @@ const OVERWORLD = (() => {
     else for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (walkable(world, tx + dx, ty + dy)) goal.add(idx(tx + dx, ty + dy));
     const start = idx(fx, fy);
     if (goal.has(start)) return [];   // (an empty goal set falls through to the nearest-reachable search)
-    const prev = new Int32Array(MW * MH).fill(-1);
-    const q = [start]; prev[start] = start;
+    const prev = new Int32Array(MW * MH).fill(-1), cost = new Int32Array(MW * MH).fill(1e9), rings = [[start]], mid = i => [(i % MW + 0.5) * T, (((i / MW) | 0) + 0.5) * T];   // rings[c]: tiles c away, 5 a step and 7 a diagonal one
+    const steps = hallOf(world) ? [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]] : [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    prev[start] = start; cost[start] = 0;
     let found = -1;
-    for (let qi = 0; qi < q.length && found < 0; qi++) {
-      const c = q[qi], cx = c % MW, cy = (c / MW) | 0;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = cx + dx, ny = cy + dy; if (!walkable(world, nx, ny) || (only && !only(nx, ny))) continue;
-        const n = idx(nx, ny); if (prev[n] >= 0) continue;
-        prev[n] = c; if (goal.has(n)) { found = n; break; } q.push(n);
+    for (let at = 0; at < rings.length && found < 0; at++) for (const c of rings[at] || []) {
+      if (cost[c] !== at) continue; if (goal.has(c)) { found = c; break; }
+      const cx = c % MW, cy = (c / MW) | 0;
+      for (const [dx, dy] of steps) {
+        const nx = cx + dx, ny = cy + dy, n = idx(nx, ny), far = at + (dx && dy ? 7 : 5); if (!walkable(world, nx, ny) || cost[n] <= far || (only && !only(nx, ny))) continue;
+        if (dx && dy && !(walkable(world, nx, cy) && walkable(world, cx, ny)) && !lineClear(world, ...mid(c), ...mid(n))) continue;
+        prev[n] = c; cost[n] = far; (rings[far] = rings[far] || []).push(n);
       }
     }
     if (found < 0) {
@@ -952,7 +956,36 @@ const OVERWORLD = (() => {
   }
 
   // ── movement / collision ─────────────────────────────────────────────────
+  // What stands on a tile of a turned floor, as rounded boxes in world px: [x0, y0, x1, y1, r]. A floor that says nothing fills its tiles.
+  function shapesAt(world, tx, ty) {
+    if (walkable(world, tx, ty)) return []; const { x, y, plan } = world.room, own = plan.shapes && plan.shapes(tx - RX, ty - RY);
+    return own ? own.map(q => [x + q[0], y + q[1], x + q[2], y + q[3], q[4]]) : [[tx * T, ty * T, (tx + 1) * T, (ty + 1) * T, 0]];
+  }
+  // Where the round body at x, y goes deepest into something: which way out, how far, and whether that thing is small enough to step round.
+  function touch(world, x, y) {
+    let best = null; const tx = Math.floor(x / T), ty = Math.floor(y / T);
+    for (let j = ty - 1; j <= ty + 1; j++) for (let i = tx - 1; i <= tx + 1; i++) for (const [x0, y0, x1, y1, r] of shapesAt(world, i, j)) {
+      const dx = x - clamp(x, x0, x1), dy = y - clamp(y, y0, y1), d = Math.hypot(dx, dy), deep = BODY + r - d;
+      if (deep > 0.01 && (!best || deep > best.deep)) best = { nx: d ? dx / d : 0, ny: d ? dy / d : 0, deep, inside: !d, small: x1 - x0 + y1 - y0 + r * 2 < T * 1.2 };
+    }
+    return best;
+  }
+  // On a turned floor walls run slantwise over the screen, so a push nearly always meets them at an angle: the round body slides along
+  // them without losing much speed, and steps round whatever is small.
+  function moveRound(world, b, dx, dy) {
+    const L = Math.hypot(dx, dy), n = Math.ceil(L / 5), first = touch(world, b.x, b.y);
+    if (first && first.inside) { b.x += dx; b.y += dy; return; }   // something was set on him: any move leads out
+    for (let k = 0; k < n; k++) {
+      const x = b.x, y = b.y, ux = dx / L, uy = dy / L, step = L / n; b.x += dx / n; b.y += dy / n;
+      let q = touch(world, b.x, b.y); if (!q) continue;
+      const along = q.ny * -ux + q.nx * uy, keep = q.small ? 0.9 : Math.min(0.9, Math.abs(along) * 1.4), more = Math.max(0, keep - Math.abs(along)) * step * (along < 0 ? -1 : 1);
+      if (Math.abs(along) > 0.12 || q.small) { b.x -= q.ny * more; b.y += q.nx * more; }
+      for (let i = 0; i < 4 && (q = touch(world, b.x, b.y)); i++) { b.x += q.nx * q.deep; b.y += q.ny * q.deep; }
+      if (q && touch(world, b.x, b.y)) { b.x = x; b.y = y; return; }
+    }
+  }
   function moveBody(world, b, dx, dy) {
+    if (hallOf(world)) { moveRound(world, b, dx, dy); b.x = clamp(b.x, 0, MW * T); b.y = clamp(b.y, 0, MH * T); return; }
     const hits = (x, y) => [[x - PR, y - PR * 0.6], [x + PR, y - PR * 0.6], [x - PR, y], [x + PR, y]].some(([px, py]) => !walkable(world, Math.floor(px / T), Math.floor(py / T)));
     if (b.freeing && !hits(b.x, b.y)) b.freeing = false;   // out from under what was set on him
     const inside = b.freeing || !walkable(world, Math.floor(b.x / T), Math.floor(b.y / T));   // wedged in a solid tile → any move is an escape
@@ -1787,7 +1820,7 @@ const OVERWORLD = (() => {
   // Nothing to swing at: doAction only says why (no seeds, dry can, empty chest).
   const refused = (world, s, a) => a.type === 'plant' ? (s.seedBag[a.sp] | 0) <= 0 : a.type === 'water' ? world.sv.can <= 0 : a.type === 'chest' && a.ent.opened;
   // Distance to the job in reaches: 1 = the tool lands on it. ahead: seconds of coasting to allow for.
-  const reaches = (p, a, m, ahead) => Math.hypot((a.x - p.x - (p.vx || 0) * WALK * ahead) / m.reach[0], (a.y - p.y - (p.vy || 0) * WALK * ahead) / m.reach[hallOf(w) ? 0 : 1]);   // a turned floor is not squashed
+  const reaches = (p, a, m, ahead) => Math.hypot((a.x - p.x - (p.vx || 0) * p.pace * ahead) / m.reach[0], (a.y - p.y - (p.vy || 0) * p.pace * ahead) / m.reach[hallOf(w) ? 0 : 1]);   // a turned floor is not squashed
   function newSwing(world, s, a) {
     const m = moveOf(a), old = world.player.swing;
     world.player.carry = null;
@@ -2252,9 +2285,10 @@ const OVERWORLD = (() => {
     const p = world.player;
     if (!a) return;
     const ptx = Math.floor(p.x / T), pty = Math.floor(p.y / T);
-    const path = findPath(world, ptx, pty, a.goal.tx, a.goal.ty, p.x, p.y, a.dark ? (x, y) => known(world, x, y) : null);
+    let path = findPath(world, ptx, pty, a.goal.tx, a.goal.ty, p.x, p.y, a.dark ? (x, y) => known(world, x, y) : null);
     if (!path) { say(a.dark ? 'Unexplored land starts here. Walk on to map it.' : 'Can\'t get there.', '#ff9a3c', a.dark ? 2.4 : 1.4); return; }
-    if (a.dark) say('Unexplored land: walking as far as your map goes.', '#cfd8ff'); else if (a.type === 'walk' && walkable(world, a.goal.tx, a.goal.ty)) path.push({ x: a.x, y: a.y });
+    if (a.dark) say('Unexplored land: walking as far as your map goes.', '#cfd8ff'); else if (a.type === 'walk' && hallOf(world)) { const e = path[path.length - 1] || p; if (!touch(world, a.x, a.y) && Math.hypot(a.x - e.x, a.y - e.y) < T * 1.5) path = smoothPath(world, p.x, p.y, [...path.slice(0, -1), { x: a.x, y: a.y }]); }
+    else if (a.type === 'walk' && walkable(world, a.goal.tx, a.goal.ty)) path.push({ x: a.x, y: a.y });
     p.path = path; p.act = a.type === 'walk' ? null : a; p.queue = null; p.wpT = 0; p.wpD = null;
     if (a.type === 'walk' && !world.interior) {   // say what this bed wants
       const i = idx(a.goal.tx, a.goal.ty), R = ruleOf(world), hand = tool === 'hand', want = waits(world, i) ? R.wait : tool === 'can' && R && R.moist && world.sv.crops[i] ? 'Beds here never dry. No need for the can' : !hand ? null : takes(world, i, 'water') ? 'Pick the Can to water' : takes(world, i, 'plant') ? 'Pick Seeds to plant here' : takes(world, i, 'till') ? 'Pick the Hoe to dig here' : dim(world, i) ? 'Too far from a lantern: this grows at half speed' : null;
@@ -3356,7 +3390,7 @@ const OVERWORLD = (() => {
           if (L < 6) { p.path.shift(); p.wpT = 0; p.wpD = null; }
           else { ax = dx / L; ay = dy / L;
             if (m && p.path.length === 1 && !refused(w, s, a) && Math.hypot(a.x - tgt.x, a.y - tgt.y) <= a.range) {   // wind up over the last steps
-              const left = a.ent ? L - 6 : L * Math.max(0, 1 - 1 / reaches(p, a, m, SLIDE)), u = 1 - left / (WALK * WIND);
+              const left = a.ent ? L - 6 : L * Math.max(0, 1 - 1 / reaches(p, a, m, SLIDE)), u = 1 - left / (p.pace * WIND);
               if (u > 0) { if (!p.swing) p.swing = newSwing(w, s, a); p.swing.u = Math.max(p.swing.u, u); }
             }
             if (p.wpD == null || L < p.wpD - 0.5) { p.wpD = L; p.wpT = 0; } else p.wpT = (p.wpT || 0) + dt; }
@@ -3392,7 +3426,9 @@ const OVERWORLD = (() => {
     p.vx = (p.vx || 0) + (ax - (p.vx || 0)) * ek; p.vy = (p.vy || 0) + (ay - (p.vy || 0)) * ek;
     if (!ax && !ay && Math.hypot(p.vx, p.vy) < 0.05) { p.vx = 0; p.vy = 0; }
     const L = Math.hypot(p.vx, p.vy);
-    const spd = WALK * (sv.flags.fed === sv.day ? 1.2 : 1);
+    const brisk = hall && hall.plan.pace, way = brisk && !steered && p.path ? p.path.reduce((d, q, i, a) => d + Math.hypot(q.x - (i ? a[i - 1] : p).x, q.y - (i ? a[i - 1] : p).y), 0) : 0;
+    p.push = steered && Math.hypot(ax, ay) > 0.95 ? (p.push || 0) + dt : 0; p.pace += (WALK * (sv.flags.fed === sv.day ? 1.2 : 1) * (brisk ? brisk * (p.push > RUN_IN || way > (p.pace > WALK * brisk * 1.1 ? 1.5 : RUN_WAY) * T ? RUN : 1) : 1) - p.pace) * (brisk ? Math.min(1, dt * 6) : 1);
+    const spd = p.pace;
     const ox = p.x, oy = p.y;
     if (L > 0.05) {
       moveBody(w, p, p.vx * spd * dt, p.vy * spd * dt); p.headTo = Math.atan2(p.vy, p.vx);
@@ -3406,7 +3442,7 @@ const OVERWORLD = (() => {
     // starts on frame 1. `heading` (radians, unwrapped, 0 = east, + = south) and
     // `speed` (px/s, ~50 ms smoothing) are the rig's inputs; `dir` only picks a sprite.
     const moved = Math.hypot(p.x - ox, p.y - oy);
-    if (job) job.step -= Math.max(moved, WALK * dt * 0.8);   // blocked: give up soon
+    if (job) job.step -= Math.max(moved, spd * dt * 0.8);   // blocked: give up soon
     if (p.swing && (job || p.swing.u > 0.4)) faceToward(p, p.swing.a.x, p.swing.a.y);
     if (dt > 0) p.speed += (moved / dt - p.speed) * Math.min(1, dt * 20);
     p.heading += Math.atan2(Math.sin(p.headTo - p.heading), Math.cos(p.headTo - p.heading)) * Math.min(1, dt * 16);
