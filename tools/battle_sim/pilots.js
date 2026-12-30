@@ -6,20 +6,20 @@ const PILOTS = (() => {
   const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), sum = hp => hp.shield + hp.armor + hp.hull;
   // When a module earns its fuel. c: what the pilot sees (look()).
   const WHEN = {
-    shield_regen: (c, sk) => c.hot && c.gap('shield') >= sk.regen_amount && c.hp.shield < c.hp.shieldMax * 0.7,
-    armor_repair: (c, sk) => c.gap('armor') >= sk.regen_amount && (c.hot ? c.hp.armor < c.hp.armorMax * 0.75 && c.hp.shield < c.hp.shieldMax * 0.35 : false),
-    reactive_hardener: c => c.firing >= 1 && c.hp.shield < c.hp.shieldMax * 0.6,
+    shield_regen: c => c.hot && c.need(1.3) && c.hp.shield < c.hp.shieldMax * 0.3,
+    armor_repair: c => c.hot && c.need(1.5) && c.hp.armor < c.hp.armorMax * 0.55,
+    reactive_hardener: c => c.need(1.5) && c.firing >= 2,
     evade_boost: c => c.inbound || (c.firing >= 1 && c.hp.shield < c.hp.shieldMax * 0.35),
     afterburner: c => c.goal > 500,
-    stasis_web: c => c.inReach && c.tgt.hp && c.fast(c.tgt) > 90,
-    emp_bomb: c => c.firing >= 2 && c.hp.shield < c.hp.shieldMax * 0.8,
-    heavy_torpedo: c => c.inReach && sum(c.tgt.hp) > 250,
-    cluster_bomb: c => c.inReach && c.foes.filter(a => near(a, c.tgt) < 280).length >= 2,
-    target_painter: c => c.inReach && c.fast(c.tgt) > 60 && sum(c.tgt.hp) > 150,
-    overload_pulse: c => c.inReach && sum(c.tgt.hp) > 200,
-    energy_neut: c => c.inReach && c.firing >= 1 && sum(c.tgt.hp) > 200,
-    shield_vamp: (c, sk) => c.inReach && c.tgt.hp && c.tgt.hp.shield > 40 && c.gap('shield') > 150,
-    armor_vamp: (c, sk) => c.inReach && c.tgt.hp && c.tgt.hp.armor > 40 && c.gap('armor') > 100,
+    stasis_web: c => c.locked && (c.tgt.state === 'RETREAT' || c.goal > -80 && c.away),
+    emp_bomb: c => c.need(1.5) && c.locked && c.firing >= 3,
+    heavy_torpedo: c => c.need(2) && c.inReach && sum(c.tgt.hp) > 250,
+    cluster_bomb: c => c.need(2) && c.inReach && c.foes.filter(a => near(a, c.tgt) < 280).length >= 2,
+    target_painter: c => c.need(2) && c.inReach && c.fast(c.tgt) > 60 && sum(c.tgt.hp) > 150,
+    overload_pulse: c => c.need(2) && c.inReach && sum(c.tgt.hp) > 200,
+    energy_neut: c => c.need(2) && c.inReach && c.firing >= 1 && sum(c.tgt.hp) > 200,
+    shield_vamp: c => c.need(2) && c.inReach && c.tgt.hp && c.tgt.hp.shield > 40 && c.gap('shield') > 150,
+    armor_vamp: c => c.need(2) && c.inReach && c.tgt.hp && c.tgt.hp.armor > 40 && c.gap('armor') > 100,
     point_defense: c => c.inbound,
     damage_control: c => c.hot && c.hp.armor < c.hp.armorMax * 0.5 && c.hp.shield < 50,
   };
@@ -28,6 +28,9 @@ const PILOTS = (() => {
     const s = GAME.state, live = run.foes.filter(a => a.state !== 'DEAD' && a.hp.hull > 0 && s.aliens.includes(a)), awake = live.filter(a => a.state !== 'IDLE');
     const c = { s, hp: s.hp, foes: live, awake, gap: l => s.hp[l + 'Max'] - s.hp[l], fast: a => Math.hypot(a.vx || 0, a.vy || 0) };
     c.firing = awake.filter(a => a.state === 'COMBAT' && a.weapon && near(a, s) < a.weapon.weapon.range).length; c.hot = c.firing > 0 || s.hp._sinceHit < 4;
+    // Will the ship outlast them? The rates of the fight so far; under k times the time it takes, it needs help.
+    const mine = sum(s.hp), theirs = live.reduce((v, a) => v + sum(a.hp), 0), took = run.taken[0] + run.taken[1] + run.taken[2], dealt = Math.max(1, run.foePool - theirs);
+    c.need = k => run.t > 5 && mine / (took || 1) < k * theirs / dealt;
     c.inbound = (s.skillShots || []).some(p => p.hostile && near(p, s) < 420) || (s.empShots || []).some(p => near(p, s) < 420) || (s.empTorpedoes || []).some(p => near(p, s) < 500);
     return c;
   }
@@ -49,7 +52,7 @@ const PILOTS = (() => {
       const s = GAME.state; wait -= dt; if (away) { if (kind === 'stick') thrust(s, run.home.x, run.home.y); else { s.tapFly = true; if (wait <= 0 && !(s.tapFlyDest && near(s.tapFlyDest, s) > 200)) tap(s, run.home.x, run.home.y); } if (wait <= 0) { wait = 0.3; getAway(run); } return; } if (go) { if (near(go, s) > go.r) thrust(s, go.x, go.y); }
       if (wait > 0) return; wait = 0.3; go = null;
       const c = look(run), t = c.tgt = pick(run, c), all = slots(), guns = all.filter(k => k.item.weapon), reach = Math.min(...guns.map(k => k.item.weapon.range), s.derived.scanRange);
-      c.goal = t ? near(t, s) - reach : 0; c.inReach = !!t && c.goal < 0 && ForgeCombat.isLocked();
+      c.goal = t ? near(t, s) - reach : 0; c.locked = !!t && ForgeCombat.isLocked(); c.inReach = c.locked && c.goal < 0; c.away = !!t && t.vx * (t.x - s.x) + t.vy * (t.y - s.y) > 60 * near(t, s);
       if (t && near(t, s) > reach * 0.8) go = { x: t.x + (t.vx || 0) * 0.5, y: t.y + (t.vy || 0) * 0.5, r: reach * 0.6 };
       for (const g of guns) set(run, g, !manage || !t || useful(g, guns, t, s));
       if (kind === 'none') return;

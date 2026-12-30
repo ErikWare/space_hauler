@@ -228,6 +228,8 @@ Object.assign(GAME, {
     const evadeMul = (s.buffs && s.buffs.evade && s.buffs.evade.t > 0)
       ? (1 + (s.buffs.evade.thrust_pct || 0) / 100) : 1;
     const brownMul = this.isBrownout() ? (CONFIG.fuelBrownoutThrustMul != null ? CONFIG.fuelBrownoutThrustMul : 0.72) : 1;
+    // How much better than its bare hull the ship turns: it changes course faster, most of all straight back.
+    const turnUp = s.derived.turnSpeed / this.activeHull().baseShip.turnSpeed - 1;
     const thrustMul = s.derived.thrust / 100 * (s.thrustPower || 0.75) * burnMul * evadeMul * brownMul;
 
     // Resolve thrust intent: keyboard/hold input, or tap-fly waypoint.
@@ -259,6 +261,7 @@ Object.assign(GAME, {
       s.aimX = ax / dirMag; s.aimY = ay / dirMag;
       s.heading = Math.atan2(s.aimY, s.aimX);
     }
+    const spd = Math.hypot(s.vx, s.vy), turnMul = spd > 1 ? 1 + turnUp * (1 - (s.vx * s.aimX + s.vy * s.aimY) / spd) / 2 : 1;
     // Dead engines: may aim / face, but no acceleration whatsoever
     if (s.fuelOut || s.fuel <= 0.01) {
       s.thrusting = false;
@@ -272,7 +275,7 @@ Object.assign(GAME, {
     if (tapNav || s.mode === "constant") {
       if (dirMag > 0.02 && s.fuel > 0.01) {
         const cost = CONFIG.thrustFuelRate * towMult * dt, eff = cost > 0 ? Math.min(1, s.fuel / cost) : 0;
-        const acc = CONFIG.accel * thrustMul * eff;
+        const acc = CONFIG.accel * thrustMul * turnMul * eff;
         s.vx += s.aimX * acc * dt; s.vy += s.aimY * acc * dt;
         s.fuel = Math.max(0, s.fuel - cost * eff);
         if (!s.thrusting) sfx("boost"); s.thrusting = true;
@@ -282,7 +285,7 @@ Object.assign(GAME, {
       if (dirMag > 0.02) { s.thrusting = true; if (s.fuel > 0.01) s.holdT += dt; s.charge = clamp(s.holdT / CONFIG.chargeTime, 0, 1); }
       else if (s.holdT > 0) {
         const c = s.charge, cost = c * CONFIG.burstCost * towMult, eff = cost > 0 ? Math.min(1, s.fuel / cost) : 0;
-        if (eff > 0) { const imp = c * CONFIG.impulse * thrustMul * eff;
+        if (eff > 0) { const imp = c * CONFIG.impulse * thrustMul * turnMul * eff;
           s.vx += s.aimX * imp; s.vy += s.aimY * imp; s.fuel = Math.max(0, s.fuel - cost * eff); s.flare = 0.5 + c * 0.8; sfx("boost"); }
         s.holdT = 0; s.charge = 0; s.thrusting = false;
       }
@@ -300,11 +303,10 @@ Object.assign(GAME, {
       if (s.tows.length) { this.dropAllTows(); toast("FUEL OUT — loads dropped", "#ff6b6b"); }
       toast("ENGINES DEAD — solar trickle only · helpless until recharged", "#ff6b6b", 3.2);
     }
-    // Emergency floor only — while fuelOut, ignore module solarRegen buffs so a
-    // dry tank cannot fly on a strong solar rig.
+    // Emergency floor only. A dry ship has the bare trickle, plus what its solar modules add.
     const solar = s.fuelOut
-      ? CONFIG.solarRegen
-      : ((s.derived && s.derived.solarRegen) || CONFIG.solarRegen);
+      ? CONFIG.solarRegen + s.derived.solarRegen - this.activeHull().baseShip.solarRegen
+      : s.derived.solarRegen;
     if (s.fuel < CONFIG.solarMax)
       s.fuel = Math.min(CONFIG.solarMax, s.fuel + solar * dt);
     // Recover once the floor has crawled to fuelOutRecover (≤ solarMax).
@@ -362,7 +364,9 @@ Object.assign(GAME, {
       const add = (hard && hard.t > 0) ? (hard.resist || 0) : 0;
       h.res.shield = Math.min(0.75, (d.res.shield || 0) + add);
       h.res.armor = Math.min(0.75, (d.res.armor || 0) + add);
-      h.res.hull = Math.min(0.75, (d.res.hull || 0) + add);
+      const sealed = s.buffs.sealed;   // damage control
+      h.res.hull = Math.min(0.75, (d.res.hull || 0) + add + (sealed ? sealed.resist : 0));
+      if (sealed) h.hull = Math.min(h.hullMax, h.hull + sealed.perSec * dt);
     }
     let lockTarget = null;
     if (typeof ForgeCombat !== "undefined" && ForgeCombat.getLock) {
@@ -376,7 +380,7 @@ Object.assign(GAME, {
       shield: s.hp.shield, shieldMax: s.hp.shieldMax, armor: s.hp.armor, armorMax: s.hp.armorMax,
       hull: s.hp.hull, hullMax: s.hp.hullMax, fuel: s.fuel, fuelMax: s.fuelMax,
       fuelCostK: (s.derived && s.derived.fuelCostK) || 1,
-      buffs: s.buffs, lockTarget,
+      buffs: s.buffs, lockTarget, size: this.hullSize(), inbound: (r) => this.inboundWarhead(r),
       brownout: this.isBrownout(),
       brownoutFail: CONFIG.fuelBrownoutSkillFail != null ? CONFIG.fuelBrownoutSkillFail : 0.38,
       onBrownoutFizzle: (item) => {
@@ -400,14 +404,14 @@ Object.assign(GAME, {
           : base === "heavy_torpedo" ? "#ff9a3c"
           : base === "cluster_bomb" ? "#57d1c9"
           : base === "stasis_web" ? "#ff8a3c"
-          : base === "energy_neut" ? "#c47cff"
+          : base === "energy_neut" || base === "shield_vampire" || base === "armor_vampire" ? "#c47cff"
           : base === "burn_drive" || base === "afterburner" ? "#ff9a3c"
           : "#7df9ff";
         if (typeof burst === "function") { burst(s.x, s.y, col, 7); burst(s.x, s.y, "#ffffff", 3); }
         if (this.pushCombatFx) {
           if (base === "stasis_web" && lockTarget)
             this.pushCombatFx({ kind: "beam", x: s.x, y: s.y, x1: lockTarget.x, y1: lockTarget.y, color: col, life: 0.5 });
-          else if (base === "energy_neut" && lockTarget)
+          else if ((base === "energy_neut" || base === "shield_vampire" || base === "armor_vampire") && lockTarget)
             this.pushCombatFx({ kind: "beam", x: s.x, y: s.y, x1: lockTarget.x, y1: lockTarget.y, color: col, life: 0.45 });
           else if (base === "burn_drive" || base === "afterburner")
             this.pushCombatFx({ kind: "ring", x: s.x, y: s.y, color: col, life: 0.35, r0: 10, r1: 36 });
@@ -419,6 +423,19 @@ Object.assign(GAME, {
     return fired;
   },
 
+  // The hull's size against the starter's, by its bare pools: what a module's points are multiplied with.
+  hullSize() { const p = b => b.shieldMax + b.armorMax + b.hullMax; return p(this.activeHull().baseShip) / p(CONFIG.hulls.vulture.baseShip); },
+  // The nearest warhead or missile on its way to the ship within r, with the way to take it out of the air.
+  inboundWarhead(r) {
+    const s = this.state, near = [];
+    for (const p of s.skillShots) if (p.hostile) near.push({ x: p.x, y: p.y, drop: () => s.skillShots.splice(s.skillShots.indexOf(p), 1) });
+    for (const p of ForgeCombat.inbound(s.hp)) near.push({ x: p.x, y: p.y, drop: () => ForgeCombat.shootDown(p) });
+    const d = p => Math.hypot(p.x - s.x, p.y - s.y), best = near.filter(p => d(p) < r).sort((a, b) => d(a) - d(b))[0];
+    return best && { x: best.x, y: best.y, drop: () => {
+      best.drop(); burst(best.x, best.y, "#ffd24a", 8);
+      this.pushCombatFx({ kind: "beam", x: s.x, y: s.y, x1: best.x, y1: best.y, color: "#ffd24a", life: 0.25 });
+    } };
+  },
   updateSkillShots(dt) {
     const s = this.state;
     if (!s.skillShots || !s.skillShots.length) return;
@@ -626,9 +643,10 @@ Object.assign(GAME, {
         x: s.x, y: s.y, vx: s.vx, vy: s.vy,
         weaponDmg: s.derived.weaponDmg * this.territoryDamageMult(s.x, s.y) * over,
         fireRate: s.derived.fireRate, fuel: s.fuel, fuelCostK: s.derived.fuelCostK,
-        hitBonus: paint + brownHit, transversal: true
+        transversal: true
       };
       this.applyWpnMods(shipState, w.weapon.type);
+      shipState.hitBonus = (shipState.hitBonus || 0) + paint + brownHit;
       const preShield = target.hp.shield;
       const res = ForgeCombat.fireWeapon(w, target, s.aliens, shipState);
       if (res.ok) {
@@ -970,7 +988,7 @@ Object.assign(GAME, {
       x: s.x, y: s.y, vx: s.vx, vy: s.vy, hp: s.hp, fuel: s.fuel,
       fleet,
       nebulae: ForgeWorld.getNebulas().map(n => ({ x: n.pos.x, y: n.pos.y })),
-      scrambled: false,
+      scrambled: false, evade: s.buffs.evade ? s.buffs.evade.dmg_reduce : 0,
       _webT: s._webT || 0, _webSlow: s._webSlow || 0, _empT: s._empT || 0,
       onAlienHit: (shot) => {
         if (!shot || !shot.hit) return;

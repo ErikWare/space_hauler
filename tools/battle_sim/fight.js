@@ -16,11 +16,14 @@ const FIGHT = (() => {
     return spots[danger];
   }
 
-  // sc.enemies: { faction, danger, count, lead, follow, kind, at: [dx, dy], asleep }. Made by the game's generateGroup and applyDangerToShip, as everywhere in the game.
+  // sc.enemies: { faction, danger, at: [dx, dy], asleep } and either count, lead, kind: a squad as the game rolls it; or ships: ['fighter elite', ...], the
+  // leader first: always the same roles and tiers. Both by the game's generators and applyDangerToShip.
   function squad(e, at, rng) {
     const pos = { x: at.x + e.at[0], y: at.y + e.at[1] }, d = e.danger;
-    const g = ForgeFaction.generateGroup(e.faction, pos, { rng, followerCount: Math.max(0, e.count - 1), leaderTier: e.lead, packRole: e.kind, danger: d });
-    const ships = [g.leader, ...g.followers].slice(0, e.count); for (const a of ships) GAME.state.aliens.push(applyDangerToShip(a, d));
+    let ships;
+    if (e.ships) ships = e.ships.map((w, i) => { const [role, tier] = w.split(' '), r = i ? 70 : 0; return ForgeFaction.generateAlienShip(e.faction, tier, { rng, x: pos.x + Math.cos(i) * r, y: pos.y + Math.sin(i) * r, groupId: 'sim_' + e.at.join('_'), isLeader: !i, role, packRole: role, danger: d }); });
+    else { const g = ForgeFaction.generateGroup(e.faction, pos, { rng, followerCount: Math.max(0, e.count - 1), leaderTier: e.lead, packRole: e.kind, danger: d }); ships = [g.leader, ...g.followers].slice(0, e.count); }
+    for (const a of ships) GAME.state.aliens.push(applyDangerToShip(a, d));
     if (!e.asleep) ForgeFaction.activateGroup(ships[0], GAME.state.aliens);
     return ships;
   }
