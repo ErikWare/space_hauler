@@ -30,7 +30,7 @@ Land → walk (tap-to-path with BFS, drag-joystick, WASD) → contextual taps, w
 hand deciding what a bed gets: Hoe digs, Seeds plants the selected native seed, Can waters (refills at wells /
 water, not lava or coolant), Hand only harvests; chop/mine/pick nodes (multi-hit, regrow after N days); talk (friendship
 points, gifts, chained quests with locks); trade (Buy and Sell tabs, native seeds, 2× for foreign
-crops/meals straight from the ship's hold, trader ♥ discounts); orders at the Town Hall; tool levels and the sprinkler at the forge; barn animals fed with native crops; craft at the single bench by the farmhouse
+crops/meals straight from the ship's hold, trader ♥ discounts); orders at the Town Hall; tool levels, sprinkler, lantern and dome at the forge; one farming rule per world; barn animals fed with native crops; craft at the single bench by the farmhouse
 (planks/bricks/jam/fertilizer + a stew and a preserve per world; meals = day speed buff;
 fertilizer auto-applies on the next planting); sleep in the farmhouse (new day, autosave);
 journal (tap the credits pill: quests / friends / stats); tap the ship to load its hold and launch (autosave,
@@ -61,7 +61,7 @@ surface memory freed).
 - `SEEDS` (18 crops, `home`), `GOODS` (wood/stone/berry + crafted goods), `RECIPES`,
   `LIKES` (gift taste per slot), `SLOTS`.
 - Save: `s.overworld[key]` = {v, day, time, tilled[], crops{idx:{sp,prog,wet}}, gone{},
-  hits{}, quests{}, inv{}, can, weather, sprinklers{}, orders[], friend{}, talked{}, gifted{}, stats{},
+  hits{}, quests{}, inv{}, can, weather, sprinklers{}, lanterns{}, domes{}, orders[], friend{}, talked{}, gifted{}, stats{},
   chat{}, flags{}, events[], plots{}, barn[], mw, mh, ox, oy}. `ensureSave` MIGRATES (fills/coerces), never wipes. Whitelisted in
   `save.js`. Node ids are `n_<tx>_<ty>` so layout edits don't orphan felled nodes.
 
@@ -69,13 +69,20 @@ surface memory freed).
   stays on its world. Only `sellable` goods count (`holdUsed`); keys left by the old engine are kept and ignored,
   and a hold that an old save overfilled just takes nothing more. `openShip` / `stow` move goods, `openShop`
   sells from hold and bag.
-- **Yields**: `SEEDS[k].n` a bed, +1 for full care (`crop.dry` is set when a growing bed goes a night unwatered), `LUCK` for one more.
+- **Yields**: `SEEDS[k].n` a bed, +1 (Sorn +2) for full care (`crop.dry` is set when a growing bed goes a night unwatered), `LUCK` for one more.
   selfTest "income" keeps every cared-for crop above raw stone, tap for tap, at equal tool levels: rerun it before touching a price, a yield or `hits`.
 - **Orders** (`fillOrders`, `sv.orders`, absent until the hall is first opened): one each of `crop`, `haul` (another world's crop) and `cook`;
   `until` is the last day. Orders and the forge spend from the bag first, then the hold (`stock`, `spend`). `world.hush` blocks a double tap after a deal.
 - **Tool levels**: `s.tools` {hoe, can, axe, pick}, 1 to 3, shared by all worlds and saved; `ensureTools` turns an old `sv.canMax` 14 into can level 2.
   `hitsOf` (axe, pick, Forge Ring) and `canMax(s)` (can, Valve Ring) are the only readers. `swingBeds` is what one swing of hoe or can works.
-- **Sprinkler**: `sv.sprinklers{tile:1}`, bagged as good `sprinkler`; waters `around` it in `newDay`. `drawSprinkler` and the forge rows are placeholders, see `TODO(WR-7)`.
+- **Pieces** (`PIECES`): sprinkler (all worlds), bed lantern (Dusk), dome (Selene). Sold at the forge, bagged as goods, set and taken up with the Hand (`openPiece`), kept as `sv[at]{middle tile:1}`.
+  Sprinkler and lantern are solid and take a bed; a dome does neither, and domes never overlap (`domeSpot`). `near(sv, kind, i)` answers whether a bed is in reach.
+- **Farming rules** (`RULES[world]`, none on Mira), on once `sv.flags.rules` is set: at once in a new save, the first new morning in an older one (`startRules`, which also gives Selene
+  enough domes for what grows and Dusk one lantern). Cinder: `crop.over` ash 1..3, waits from 2, `brush`. Vesper: `crop.over` vines, waits from 1, `cut`, always wet. Sorn: `noonDry` at 12:00, `crop.sip` = first
+  drink had, both drinks = full care. Dusk: `dim` = half speed. Selene: `waits` without a dome. A rule only ever makes a crop wait or grow slower; selfTest `testRule` leaves a field alone for forty days.
+  `waits` / `dim` / `coverOf` are the only readers for looks and growth. Brushing uses the hoe's level, cutting the axe's. A sprinkler rinses ash, keeps vines off and waters again at noon. Folk slot 0 explains (`rule_told`).
+- **Farm models**: `world.rig` = `FarmRig.kit`, `world.icons` = the scale of the tool icons, both built last in `surfaceJobs`, dropped in `buildPics` and `unloadWorld`. Without WebGL `drawPiece` and `plainCover` draw plain shapes.
+  Light of lanterns and domes goes through `drawLamps` (`e.glow` = its box).
 - **List dialogs** (`dlg.shop`: Guild, ship, bench, hall, forge) are drawn by `drawList`: rows carry their buttons in `acts`
   [mode, label, width, colour], `shopTap(world, s, row, mode)` does them; `dlg.open(tab)` switches tabs. The list scrolls by finger, so inside it a
   press acts on release; resting on Load or Unload repeats. A sold-out row stays until the panel closes.
@@ -259,7 +266,7 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
   `nextBed` walks and works them through the usual `startWork`, checking each again so nothing is wasted. Everywhere
   else a drag steers. At level 2 and 3 a stroke's `a.dir` makes hoe and can reach ahead, and at level 3 beds either side count (`wanted`). A second stroke joins the queue; a tap, steering, a dialog or a new day drops it. The camera
   holds still under the finger and slides only near the edge the finger moved towards. Ripe beds are also picked by
-  a tap with any tool. Bed states: pale with an empty drop = dry, dark with a full drop = watered, gold tick = ripe.
+  a tap with any tool. Bed states: pale with an empty drop = dry, dark with a full drop = watered, half a drop = Sorn's first drink, gold tick = ripe, two bars = the crop waits, moon on the left = half speed.
 - Multi-hit nodes/sites: a TAP is one hit by design (tree/rock 3 at tool level 1, berry 1) — the repeated tap is
   part of the gathering feel. HOLDING the press on the node keeps swinging every `WORK_GAP`
   (0.45 s) via `p.work`, which `tick` clears the moment `ptr` is gone/moved/not yet acted or a new order lands.
