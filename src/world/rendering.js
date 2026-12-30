@@ -149,15 +149,16 @@ SPRITES.define("station", { w: 240, h: 300, brief: "twin-torus station: stacked 
 // tows or helps. Banking, flames, flashes, shield hits, smoke, loading, culling and the one render call follow from that.
 // What a frame may cost is set in ShipRig.DETAIL.
 const FLIGHT = (() => {
-  const BUILD = 3;               // ms a frame for building meshes that are about to be needed
+  const BUILD = 2;               // ms a frame for building meshes that are about to be needed
   const GRIP = ["claw", "claw_open"], kept = new WeakMap(), sources = [], seen = [], show = [], rigs = [], soon = [], fine = [], parkedShip = {};
-  let tick = 0, last = 0, shot = 0, dt = 0, G = null, open = false, reach = 0;
+  const one = [];
+  let ahead = false, tick = 0, drawn = -9, last = 0, shot = 0, dt = 0, G = null, open = false, reach = 0;
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), want = (list, id) => { if (!list.includes(id)) list.push(id); };
 
   // Anything further off than reach cannot be on screen soon.
   function see(o) {
     const c = G.state.cam; if (Math.abs(o.x - c.x) > reach || Math.abs(o.y - c.y) > reach) return null;
-    let k = kept.get(o); if (!k) kept.set(o, k = { o, rig: null, at: -9, shield: 0, fired: 0, turn: 0, drew: false, fit: null, id: "", x: 0.5, y: 0.5, width: 0.5, heading: 0.5, thrust: undefined, boost: 0, cruise: 100, hull: 1, loadout: null, tows: null, beam: null, shot: "laser", wasShield: 0.5, wasFired: 0.5 });
+    let k = kept.get(o); if (!k) kept.set(o, k = { o, rig: null, at: -9, shield: 0, fired: 0, turn: 0, live: -9, drew: false, fit: null, id: "", x: 0.5, y: 0.5, width: 0.5, heading: 0.5, thrust: undefined, boost: 0, cruise: 100, hull: 1, loadout: null, tows: null, beam: null, shot: "laser", wasShield: 0.5, wasFired: 0.5 });
     k.wasShield = k.shield; k.wasFired = k.fired; k.x = (o.x - c.x) * c.zoom + CONFIG.W / 2; k.y = (o.y - c.y) * c.zoom + CONFIG.H / 2; seen.push(k); return k;
   }
   function pose(k) {
@@ -219,13 +220,18 @@ const FLIGHT = (() => {
         const r = k.rig, wide = k.width * scale >= D.close; if (wide) want(fine, k.id);
         r.close = wide && ShipRig.ready(k.id, true); let ok = k.width >= D.small && ShipRig.ready(k.id) && (grip || !r.lines.length);
         for (const f of r.fits) { if (wide) want(fine, f.id); if (!ShipRig.ready(f.id)) ok = false; else if (!ShipRig.ready(f.id, true)) r.close = false; }
-        if (ok) { rigs.push(r); area += (k.width * scale) ** 2; }
+        if (ok) { k.live = tick; rigs.push(r); area += (k.width * scale) ** 2; }
       }
       // A mesh takes 30 to 100 ms: a little per frame, before the ship is in view. Until it is there the sprite draws.
-      want(soon, GRIP[0]); want(soon, GRIP[1]); if (!ShipRig.prepareStep(soon, BUILD) && fine.length) ShipRig.prepareStep(fine, BUILD, true);
-      if (rigs.length) ShipRig.render(rigs, scale * Math.min(1, Math.sqrt(D.pixels / area)));
+      // In quiet moments the enemies' hulls are built ahead, so a raid that warps in finds its models ready.
+      want(soon, GRIP[0]); want(soon, GRIP[1]);
+      if (!ShipRig.prepareStep(soon, BUILD) && !(fine.length && ShipRig.prepareStep(fine, BUILD, true)) && !ahead) {
+        const next = Object.keys(ShipRig.SHIPS).find(id => /^(vex|krag|nox|pirate)_(fighter|raider|gunship|carrier)$/.test(id) && !ShipRig.ready(id));
+        if (next) { one[0] = next; ShipRig.prepareStep(one, 0); } else ahead = true;
+      }
+      drawn = rigs.length && ShipRig.render(rigs, scale * Math.min(1, Math.sqrt(D.pixels / area))) ? tick : -9;
     },
-    draw(g, o, x, y) { const k = kept.get(o); return !!k && k.at === tick && (k.drew = k.rig.draw(g, x, y)); },
+    draw(g, o, x, y) { const k = kept.get(o); return !!k && drawn === tick && k.live === tick && (k.drew = k.rig.draw(g, x, y)); },   // never a picture from an older frame
     drew(o) { const k = kept.get(o); return !!k && k.at === tick && k.drew; },
     // Tow lines and helping beams, over the ships and the loads; they need no WebGL.
     lines(g, o, x, y) { const k = kept.get(o); if (k && k.at === tick) k.rig.drawLines(g, x, y); },

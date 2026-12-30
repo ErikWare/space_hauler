@@ -896,7 +896,7 @@ const ShipRig = (() => {
       for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2], x0 = sx[a], y0 = sy[a], x1 = sx[b] - x0, y1 = sy[b] - y0, x2 = sx[c] - x0, y2 = sy[c] - y0, det = x1 * y2 - x2 * y1; if (det < 1e-4 && det > -1e-4) continue; const xa = ceil(min(0, x1, x2) + x0 - 0.5), xb = floor(max(0, x1, x2) + x0 - 0.5), ya = ceil(min(0, y1, y2) + y0 - 0.5), yb = floor(max(0, y1, y2) + y0 - 0.5), z0 = sz[a], z1 = sz[b] - z0, z2 = sz[c] - z0;
         for (let q = ya; q <= yb; q++) for (let p = xa; p <= xb; p++) { const X = p + 0.5 - x0, Y = q + 0.5 - y0, s = (X * y2 - x2 * Y) / det, t = (x1 * Y - X * y1) / det; if (s < 0 || t < 0 || s + t > 1) continue; const z = z0 + s * z1 + t * z2, k = q * S + p; if (z > Z[k]) Z[k] = z; } }
       for (let i = 0; i < n; i++) { const c = N[i * 3] * dir[0] + N[i * 3 + 1] * dir[1] + N[i * 3 + 2] * dir[2]; if (c < 0.02) continue; const k = floor(sy[i] + (N[i * 3] * v[0] + N[i * 3 + 1] * v[1] + N[i * 3 + 2] * v[2]) * 1.2) * S + floor(sx[i] + (N[i * 3] * u[0] + N[i * 3 + 1] * u[1] + N[i * 3 + 2] * u[2]) * 1.2); wt[i] += c; if (sz[i] + bias > Z[k]) sum[i] += c; }
-      if (d % 4 === 3) yield;
+      if (d % 2) yield;
     }
     // light that flames and muzzles throw on the hull, and the places where damage shows
     const rand = rnd(def.id.length * 131 + def.parts.length), glow = (list, i, r, dx) => { let s = 0; for (const q of list) { const p = q.p || q, d = [p[0] + dx - P[i * 3], p[1] + 0.02 - P[i * 3 + 1], p[2] - P[i * 3 + 2]], l = hypot(...d) || 1, c = (d[0] * N[i * 3] + d[1] * N[i * 3 + 1] + d[2] * N[i * 3 + 2]) / l; s += max(0, c * 0.8 + 0.2) / (1 + l * l / (r * r)); } return min(1, s); }, hurt = [];

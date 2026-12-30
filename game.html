@@ -12693,15 +12693,16 @@ SPRITES.define("station", { w: 240, h: 300, brief: "twin-torus station: stacked 
 // tows or helps. Banking, flames, flashes, shield hits, smoke, loading, culling and the one render call follow from that.
 // What a frame may cost is set in ShipRig.DETAIL.
 const FLIGHT = (() => {
-  const BUILD = 3;               // ms a frame for building meshes that are about to be needed
+  const BUILD = 2;               // ms a frame for building meshes that are about to be needed
   const GRIP = ["claw", "claw_open"], kept = new WeakMap(), sources = [], seen = [], show = [], rigs = [], soon = [], fine = [], parkedShip = {};
-  let tick = 0, last = 0, shot = 0, dt = 0, G = null, open = false, reach = 0;
+  const one = [];
+  let ahead = false, tick = 0, drawn = -9, last = 0, shot = 0, dt = 0, G = null, open = false, reach = 0;
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), want = (list, id) => { if (!list.includes(id)) list.push(id); };
 
   // Anything further off than reach cannot be on screen soon.
   function see(o) {
     const c = G.state.cam; if (Math.abs(o.x - c.x) > reach || Math.abs(o.y - c.y) > reach) return null;
-    let k = kept.get(o); if (!k) kept.set(o, k = { o, rig: null, at: -9, shield: 0, fired: 0, turn: 0, drew: false, fit: null, id: "", x: 0.5, y: 0.5, width: 0.5, heading: 0.5, thrust: undefined, boost: 0, cruise: 100, hull: 1, loadout: null, tows: null, beam: null, shot: "laser", wasShield: 0.5, wasFired: 0.5 });
+    let k = kept.get(o); if (!k) kept.set(o, k = { o, rig: null, at: -9, shield: 0, fired: 0, turn: 0, live: -9, drew: false, fit: null, id: "", x: 0.5, y: 0.5, width: 0.5, heading: 0.5, thrust: undefined, boost: 0, cruise: 100, hull: 1, loadout: null, tows: null, beam: null, shot: "laser", wasShield: 0.5, wasFired: 0.5 });
     k.wasShield = k.shield; k.wasFired = k.fired; k.x = (o.x - c.x) * c.zoom + CONFIG.W / 2; k.y = (o.y - c.y) * c.zoom + CONFIG.H / 2; seen.push(k); return k;
   }
   function pose(k) {
@@ -12763,13 +12764,18 @@ const FLIGHT = (() => {
         const r = k.rig, wide = k.width * scale >= D.close; if (wide) want(fine, k.id);
         r.close = wide && ShipRig.ready(k.id, true); let ok = k.width >= D.small && ShipRig.ready(k.id) && (grip || !r.lines.length);
         for (const f of r.fits) { if (wide) want(fine, f.id); if (!ShipRig.ready(f.id)) ok = false; else if (!ShipRig.ready(f.id, true)) r.close = false; }
-        if (ok) { rigs.push(r); area += (k.width * scale) ** 2; }
+        if (ok) { k.live = tick; rigs.push(r); area += (k.width * scale) ** 2; }
       }
       // A mesh takes 30 to 100 ms: a little per frame, before the ship is in view. Until it is there the sprite draws.
-      want(soon, GRIP[0]); want(soon, GRIP[1]); if (!ShipRig.prepareStep(soon, BUILD) && fine.length) ShipRig.prepareStep(fine, BUILD, true);
-      if (rigs.length) ShipRig.render(rigs, scale * Math.min(1, Math.sqrt(D.pixels / area)));
+      // In quiet moments the enemies' hulls are built ahead, so a raid that warps in finds its models ready.
+      want(soon, GRIP[0]); want(soon, GRIP[1]);
+      if (!ShipRig.prepareStep(soon, BUILD) && !(fine.length && ShipRig.prepareStep(fine, BUILD, true)) && !ahead) {
+        const next = Object.keys(ShipRig.SHIPS).find(id => /^(vex|krag|nox|pirate)_(fighter|raider|gunship|carrier)$/.test(id) && !ShipRig.ready(id));
+        if (next) { one[0] = next; ShipRig.prepareStep(one, 0); } else ahead = true;
+      }
+      drawn = rigs.length && ShipRig.render(rigs, scale * Math.min(1, Math.sqrt(D.pixels / area))) ? tick : -9;
     },
-    draw(g, o, x, y) { const k = kept.get(o); return !!k && k.at === tick && (k.drew = k.rig.draw(g, x, y)); },
+    draw(g, o, x, y) { const k = kept.get(o); return !!k && drawn === tick && k.live === tick && (k.drew = k.rig.draw(g, x, y)); },   // never a picture from an older frame
     drew(o) { const k = kept.get(o); return !!k && k.at === tick && k.drew; },
     // Tow lines and helping beams, over the ships and the loads; they need no WebGL.
     lines(g, o, x, y) { const k = kept.get(o); if (k && k.at === tick) k.rig.drawLines(g, x, y); },
@@ -65153,7 +65159,7 @@ const ShipRig = (() => {
       for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2], x0 = sx[a], y0 = sy[a], x1 = sx[b] - x0, y1 = sy[b] - y0, x2 = sx[c] - x0, y2 = sy[c] - y0, det = x1 * y2 - x2 * y1; if (det < 1e-4 && det > -1e-4) continue; const xa = ceil(min(0, x1, x2) + x0 - 0.5), xb = floor(max(0, x1, x2) + x0 - 0.5), ya = ceil(min(0, y1, y2) + y0 - 0.5), yb = floor(max(0, y1, y2) + y0 - 0.5), z0 = sz[a], z1 = sz[b] - z0, z2 = sz[c] - z0;
         for (let q = ya; q <= yb; q++) for (let p = xa; p <= xb; p++) { const X = p + 0.5 - x0, Y = q + 0.5 - y0, s = (X * y2 - x2 * Y) / det, t = (x1 * Y - X * y1) / det; if (s < 0 || t < 0 || s + t > 1) continue; const z = z0 + s * z1 + t * z2, k = q * S + p; if (z > Z[k]) Z[k] = z; } }
       for (let i = 0; i < n; i++) { const c = N[i * 3] * dir[0] + N[i * 3 + 1] * dir[1] + N[i * 3 + 2] * dir[2]; if (c < 0.02) continue; const k = floor(sy[i] + (N[i * 3] * v[0] + N[i * 3 + 1] * v[1] + N[i * 3 + 2] * v[2]) * 1.2) * S + floor(sx[i] + (N[i * 3] * u[0] + N[i * 3 + 1] * u[1] + N[i * 3 + 2] * u[2]) * 1.2); wt[i] += c; if (sz[i] + bias > Z[k]) sum[i] += c; }
-      if (d % 4 === 3) yield;
+      if (d % 2) yield;
     }
     // light that flames and muzzles throw on the hull, and the places where damage shows
     const rand = rnd(def.id.length * 131 + def.parts.length), glow = (list, i, r, dx) => { let s = 0; for (const q of list) { const p = q.p || q, d = [p[0] + dx - P[i * 3], p[1] + 0.02 - P[i * 3 + 1], p[2] - P[i * 3 + 2]], l = hypot(...d) || 1, c = (d[0] * N[i * 3] + d[1] * N[i * 3 + 1] + d[2] * N[i * 3 + 2]) / l; s += max(0, c * 0.8 + 0.2) / (1 + l * l / (r * r)); } return min(1, s); }, hurt = [];
