@@ -354,12 +354,14 @@ const PLACES = (() => {
       for (const st of ForgeWorld.getStations()) if (st.discovered) visit("station", st, st.pos.x, st.pos.y, 560);
       if (s.outposts) for (const o of s.outposts) if (o.discovered) visit("outpost", o, o.x, o.y, 170);
       for (const b of s.enemyBases) visit("base", b, b.x, b.y, b.r * 2.4);
+      for (const id of G.siteModels()) put(soon, id, true);
       for (const id of soon) wanted.set(id, tick); for (const id of fine) wanted.set(id + "+", tick);
       if (tick % 60 === 0) { for (const k of shown) if (tick - k.at > IDLE) drop(k); StationRig.drop(stale); }
       if (rigs.length) { idle = 0; StationRig.render(rigs, scale); } else if (++idle === IDLE) StationRig.release();
     },
     // Builds meshes for ms; true while there are any to build. Called by FLIGHT, after those of the ships in view.
-    build(ms) { return StationRig.available() && (StationRig.prepareStep(soon, ms) > 0 || StationRig.prepareStep(fine, ms, true) > 0); },
+    build(ms) { return StationRig.available() && (StationRig.prepareStep(soon, ms) > 0 || StationRig.prepareStep(fine, ms, true) > 0 || G.buildSites(ms)); },
+    busy() { return rigs.length > 0; },   // a station, outpost or base is in the picture
     draw(g, o, x, y) {
       const k = find(o); if (!k || !k.rig.draw(g, x, y)) return false;
       if (k.old) { const a = g.globalAlpha; g.globalAlpha = a * k.fade; k.old.width = k.rig.width; k.old.draw(g, x, y); g.globalAlpha = a; } return true;
@@ -610,7 +612,7 @@ Object.assign(GAME, {
     const s = this.state, lock = ForgeCombat.getLock();
     if (!lock || lock.targetId == null || lock.status === "none") return;
     const t = this.findCombatTarget(lock.targetId);
-    if (!t || t.kind === "rock") return;
+    if (!t || t.kind === "rock" || t.takeDamage) return;   // a part of a site has bars of its own
     const hp = t.hp || {};
     const shield = hp.shield != null ? hp.shield : (t.shield || 0);
     const shieldMax = hp.shieldMax != null ? hp.shieldMax : (t.shieldMax || 0);
@@ -723,7 +725,7 @@ Object.assign(GAME, {
           owned: o.owner === "player", attacked: !!o.underAttack })),
       sites: (s.sites || []).filter(t => t.discovered && near(t.x, t.y))
         .map(t => ({ x: t.x, y: t.y, color: (SITE_DEFS[t.type] || {}).mapCol || "#9fb4c8",
-          fortified: !!(t.emplacement && !t.emplacement.destroyed) })),
+          fortified: this.siteStands(t) })),
       // survey contacts: position only, identity withheld until you fly there
       contacts: this.scanContactsNear(s.x, s.y, lr),
       stations: stations.filter(st => st.discovered && near(st.pos.x, st.pos.y))
@@ -779,7 +781,7 @@ Object.assign(GAME, {
 
   drawWorld(g) {
     if (HEADLESS) return;
-    this.stepNewFinds(); PLACES.frame(this, g); FLIGHT.frame(this, g);
+    this.stepNewFinds(); PLACES.frame(this, g); FLIGHT.frame(this, g); this.siteFrame(g.getTransform().a);
     const s = this.state, c = s.cam, z = c.zoom, P = CONFIG.pitch, cam = this.drawCamera();
     const inBattle = s.playMode === "battle";
     const isWorldVisible = (wx, wy, radius = 50) => {
@@ -1036,7 +1038,7 @@ Object.assign(GAME, {
     }
     // Pass live lock target so P2 / drones / bases get a reticle even when not in s.aliens
     const lockT = lockId != null ? this.findCombatTarget(lockId) : null;
-    ForgeCombat.drawCombat(g, cam, { targets: s.aliens, lockTarget: lockT });
+    ForgeCombat.drawCombat(g, cam, { targets: s.aliens, lockTarget: lockT && lockT.takeDamage ? null : lockT });
     // Player skill warheads (EMP / torpedo / cluster) — trail + head
     if (s.skillShots && s.skillShots.length) {
       for (const p of s.skillShots) {
@@ -1197,6 +1199,7 @@ Object.assign(GAME, {
     for (const p of particles) { g.globalAlpha = 1 - p.t / p.life; g.fillStyle = p.color;
       const pp = this.S(p.x, p.y); g.fillRect(pp.x - 2, pp.y - 2, 4, 4); }
     g.globalAlpha = 1;
+    this.drawSiteOver(g);   // missiles, beams and signs of an armed site (game/site_battle.js)
     // planet labels at far zoom
     if (z <= 0.25) { g.font = "bold 10px monospace"; g.textAlign = "center";
       for (const p of s.planets) { const sp = this.S(p.x, p.y);

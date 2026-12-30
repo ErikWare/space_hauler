@@ -9750,45 +9750,100 @@ const SiteRig = (() => {
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = SiteRig;
 </script>
-<script>// sites.js — heavy body sites as data: bodies to stand on, buildings and turrets on them, and what feeds what.
-//
-// bodies: [model, x, y, turn, size] in world units from the middle of the site; a body is solid, so it is cover too. Models and their
-//         sizes: site_rig.js. parts: { id, kind, on (index of the body), dx, dy (from its middle) }.
-// links:  [from, to], ids of parts; what a link does is set by the kind it starts from (site_fight.js, FEEDS).
-// type:   asteroid_cluster, shipwreck, alien_derelict, as in src/game/sites.js.
-const SITE_PLANS = {
-  cold_forge: { name: 'The Cold Forge', type: 'asteroid_cluster', danger: 4,
-    lore: ['Something smelted ore here before there were ships.', 'The fires are out. The guns are not.'],
-    bodies: [['rock_table', -178, 70, 0.1, 1], ['rock_table', 182, -112, 2.6, 0.98], ['rock_ball', 24, 236, 0.4, 0.95], ['rock_long', -96, -330, 0.5, 0.8], ['rock_shard', 236, 214, 0.2, 0.8], ['rock_ball', -262, 330, 2.2, 0.7]],
-    parts: [{ id: 'forge', kind: 'generator', on: 0 }, { id: 'warden', kind: 'launcher', on: 1 }],
-    links: [['forge', 'warden']] },
+<script>// sites.js — heavy body sites as data: all numbers of the fight, the grounds a site can stand on, and what stands on them.
+// SiteFight.plan() (site_fight.js) makes one site of it from type, danger and id.
 
-  long_tooth: { name: 'The Long Tooth', type: 'shipwreck', danger: 5,
-    lore: ['The Krag carrier Hammerfall went out with nine hundred crew.', 'Its transponder still answers, in no language of theirs.'],
-    bodies: [['wreck_stern', -178, 150, 0.35, 1.05], ['wreck_mid', 128, -40, -0.3, 1], ['wreck_bow', -150, -270, -0.75, 1], ['rock_ball', 40, 260, 1.2, 0.6], ['rock_ball', -210, -60, 3.1, 0.55]],
-    parts: [{ id: 'watcher', kind: 'mast', on: 0, dx: 34, dy: 4 }, { id: 'spitter', kind: 'launcher', on: 1, dx: 20, dy: 0 }, { id: 'tooth', kind: 'flak', on: 2, dx: 0, dy: 0 }],
-    links: [['watcher', 'spitter'], ['watcher', 'tooth']] },
-
-  shut_eye: { name: 'Temple of the Shut Eye', type: 'alien_derelict', danger: 6,
-    lore: ['The door has been closed since before the first chart.', 'The lamps beside it are lit fresh every day.'],
-    bodies: [['temple', 0, -330, 0, 0.95], ['rock_table', -196, 130, 1.4, 0.86], ['rock_table', 200, 150, 3.4, 0.86], ['gate', 0, 380, 0, 1], ['rock_tall', 0, -10, 1.1, 0.95]],
-    parts: [{ id: 'gaze', kind: 'ion', on: 4 }, { id: 'left', kind: 'twin', on: 1 }, { id: 'right', kind: 'twin', on: 2 }, { id: 'claw', kind: 'flak', on: 0, dx: 0, dy: 104 }],
-    links: [['left', 'gaze'], ['right', 'gaze']] },
-
-  black_choir: { name: 'The Black Choir', type: 'asteroid_cluster', danger: 7,
-    lore: ['Pilots hear singing on the open band out here.', 'Those who went closer to listen are part of it now.'],
-    bodies: [['rock_table', 0, -40, 0.6, 1.35], ['rock_table', -224, 250, 2.2, 0.84], ['rock_table', 226, 256, 0.2, 0.84], ['rock_tall', -226, -290, 0.4, 0.95], ['rock_table', 222, -270, 1.3, 0.92], ['rock_long', 0, -470, 0.1, 0.95], ['rock_ball', 0, 330, 1.7, 0.8]],
-    parts: [{ id: 'choir', kind: 'core', on: 0 }, { id: 'east', kind: 'twin', on: 2 }, { id: 'west', kind: 'twin', on: 1 }, { id: 'watcher', kind: 'mast', on: 3 }, { id: 'brood', kind: 'hive', on: 4, dx: 0, dy: 6 }, { id: 'hymn', kind: 'launcher', on: 5, dx: -62, dy: 0 }, { id: 'store', kind: 'silo', on: 5, dx: 62, dy: 0 }, { id: 'gaze', kind: 'ion', on: 6 }],
-    links: [['east', 'hymn'], ['west', 'hymn'], ['watcher', 'hymn'], ['watcher', 'gaze'], ['store', 'hymn'], ['choir', 'east'], ['choir', 'west'], ['choir', 'watcher'], ['choir', 'brood'], ['choir', 'store']] },
+const SITE_FIGHT = {
+  // hp: [armour, hull] at danger 4; strength: what each danger more or less adds to hp and damage
+  strength: 0.12,
+  kinds: {
+    generator: { name: 'GENERATOR', r: 44, hp: [420, 260] }, twin: { name: 'TWIN GENERATOR', r: 40, hp: [230, 170] }, mast: { name: 'WATCH MAST', r: 36, hp: [200, 160] }, silo: { name: 'SILO', r: 42, hp: [220, 160] }, hive: { name: 'HIVE', r: 58, hp: [420, 300] }, core: { name: 'CORE', r: 78, hp: [560, 700] },
+    // range, turn (degrees a second), warn (seconds between the warning and the shot), reload, dmg
+    launcher: { name: 'LAUNCHER', r: 44, hp: [340, 380], turret: 1, range: 600, turn: 62, warn: 1, reload: 3.2, dmg: 260 },
+    ion: { name: 'ION CANNON', r: 46, hp: [300, 340], turret: 1, range: 600, turn: 40, slow: 11, warn: 1.7, reload: 4.2, dmg: 430, width: 13, burn: 0.45 },
+    flak: { name: 'FLAK TURRET', r: 40, hp: [240, 260], turret: 1, range: 270, turn: 95, slow: 30, warn: 0.6, reload: 1.7, dmg: 95, shots: 9, cone: 21, speed: 560 },
+  },
+  // Beside its big shot every turret that sees the ship fires a light gun that does not miss: some damage always comes through.
+  // every: seconds between two rounds; spare: the part of dmg a ship escapes that circles at `at` radians a second or more.
+  gun: { every: 0.9, dmg: 30, spare: 0.6, at: 1 },
+  // A missile spares the buildings of its site, until the ship has stayed within hug of one for jam seconds: then it is blind to it; blast: how far it reaches there, past the edge of the rock it stands on
+  missile: { name: 'MISSILE', speed: 310, launch: 170, turn: 2.1, life: 6.5, r: 13, hp: 20, hug: 200, jam: 2, blast: 165 },
+  pair: 20, pairNear: 900,   // the second twin must fall within pair seconds; the clock stands while the ship is further off than pairNear
+  crew: 2, brood: 9,         // a hive sends a guard every brood seconds while fewer than crew live
+  sight: 34, memory: 4, sweep: 0.55, dim: 0.5, chain: 0.3,   // sight: half angle of the sweep light; dim: what is left of range and turn without a mast
+  follow: 2600,              // guards hunt the ship until it is this far from the middle of the site; then they go home, and meet it again when it comes back
 };
-if (typeof module !== 'undefined' && module.exports) module.exports = SITE_PLANS;
+
+// bodies: [model, x, y, turn, size] in world units from the middle of the site; a body is solid, so it is cover too. Models and their sizes: site_rig.js.
+// mounts: [index of the body, dx, dy from its middle], where parts stand, in the order of SITE_ARMS. A site stays within about 330 x 500 units of its
+// middle, so that a phone shows it, and leaves the ship a way of 44 between two bodies that do not touch.
+const SITE_GROUNDS = {
+  small: {   // 0 turret, 1 its source
+    asteroid_cluster: [
+      { bodies: [['rock_table', 182, -112, 2.6, 0.98], ['rock_table', -178, 70, 0.1, 1], ['rock_ball', 24, 236, 0.4, 0.95], ['rock_long', -96, -330, 0.5, 0.8], ['rock_shard', 236, 214, 0.2, 0.8], ['rock_ball', -262, 330, 2.2, 0.7]], mounts: [[0], [1]] },
+      { bodies: [['rock_long', -160, -170, 0.2, 1.05], ['rock_table', 170, 90, 1.7, 0.95], ['rock_tall', 130, -330, 0.6, 0.95], ['rock_ball', -190, 130, 1, 0.8], ['rock_ball', 10, 320, 2.1, 0.95], ['rock_shard', -250, 330, 0.7, 0.75]], mounts: [[0], [1]] },
+    ],
+    shipwreck: [
+      { bodies: [['wreck_mid', 150, -130, -0.35, 1], ['wreck_stern', -170, 90, 0.3, 1], ['wreck_bow', -120, -350, -0.9, 0.9], ['rock_ball', 70, 250, 0.4, 0.9], ['rock_ball', 262, 150, 1.2, 0.6]], mounts: [[0, 20, 0], [1, 34, 4]] },
+      { bodies: [['wreck_bow', -160, -150, 0.6, 1.05], ['rock_table', 175, 90, 1.2, 0.95], ['wreck_mid', 90, -370, 0.2, 0.9], ['wreck_stern', -150, 270, 2.6, 0.85], ['rock_shard', 262, -170, 0.4, 0.7]], mounts: [[0], [1]] },
+    ],
+    alien_derelict: [
+      { bodies: [['rock_tall', 0, -120, 0.3, 1], ['rock_table', -190, 140, 1.4, 0.9], ['temple', 0, -390, 0, 0.9], ['gate', 185, 190, 0, 1], ['rock_ball', 226, -60, 2, 0.8]], mounts: [[0], [1]] },
+      { bodies: [['temple', -90, -270, 0, 1], ['rock_table', 185, 60, 2.8, 0.92], ['gate', -170, 180, 0, 1], ['rock_ball', 50, 320, 0.8, 0.9], ['rock_shard', 230, -230, 1.6, 0.8]], mounts: [[0, 0, 108], [1]] },
+    ],
+  },
+  mid: {   // 0 turret, 1 its source, 2 second turret, 3 second source
+    asteroid_cluster: [
+      { bodies: [['rock_table', -10, -60, 0.5, 1.05], ['rock_table', -200, 220, 2.1, 0.84], ['rock_long', 40, -370, 0.1, 1], ['rock_tall', 210, 200, 0.4, 0.95], ['rock_ball', -236, -210, 0.9, 0.9], ['rock_shard', 236, -170, 1.4, 0.8]], mounts: [[0], [1], [2], [3]] },
+      { bodies: [['rock_long', 150, -60, 0.6, 1.05], ['rock_table', -180, 70, 1.1, 0.9], ['rock_tall', -170, -290, 0.2, 1], ['rock_table', 170, -350, 2.3, 0.84], ['rock_ball', 40, 270, 0.4, 0.95], ['rock_ball', -220, 340, 1.8, 0.7], ['rock_shard', 236, 190, 0.8, 0.8]], mounts: [[0], [1], [2], [3]] },
+    ],
+    shipwreck: [
+      { bodies: [['wreck_mid', 128, -40, -0.3, 1], ['wreck_stern', -178, 150, 0.35, 1.05], ['wreck_bow', -150, -270, -0.75, 1], ['rock_table', 180, -350, 0.9, 0.84], ['rock_ball', 40, 270, 1.2, 0.7], ['rock_ball', -220, -60, 3.1, 0.55]], mounts: [[0, 20, 0], [1, 34, 4], [2], [3]] },
+      { bodies: [['wreck_mid', -140, -30, 0.4, 1], ['wreck_bow', 175, 190, 2.6, 1], ['wreck_stern', 160, -240, -0.5, 1], ['rock_table', -170, -330, 0.9, 0.84], ['rock_ball', -40, 280, 0.5, 0.95], ['rock_ball', 266, -10, 2.4, 0.6]], mounts: [[0, 10, 0], [1], [2, 24, 2], [3]] },
+    ],
+    alien_derelict: [
+      { bodies: [['rock_tall', 0, -10, 1.1, 0.95], ['rock_table', -196, 130, 1.4, 0.86], ['temple', 0, -330, 0, 0.95], ['rock_table', 200, 150, 3.4, 0.86], ['gate', 0, 380, 0, 1]], mounts: [[0], [1], [2, 0, 104], [3]] },
+      { bodies: [['temple', -120, -190, 0, 0.95], ['rock_table', 195, 10, 0.4, 0.86], ['rock_long', 140, -390, 0.3, 0.95], ['rock_table', -195, 220, 2.4, 0.86], ['gate', 70, 310, 0, 0.95], ['rock_ball', 256, 240, 1.3, 0.75]], mounts: [[0, 0, 104], [1], [2], [3]] },
+    ],
+  },
+  large: {   // 0 the core, 1 turret and 2 its store side by side, 3 and 4 twins, 5 mast, 6 hive, 7 second turret
+    asteroid_cluster: [
+      { bodies: [['rock_table', 0, -40, 0.6, 1.35], ['rock_long', 0, -470, 0.1, 0.95], ['rock_table', 226, 256, 0.2, 0.84], ['rock_table', -224, 250, 2.2, 0.84], ['rock_tall', -226, -290, 0.4, 0.95], ['rock_table', 222, -270, 1.3, 0.92], ['rock_ball', 0, 330, 1.7, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 0, 6], [6]] },
+    ],
+    shipwreck: [
+      { bodies: [['rock_table', 0, -30, 0.6, 1.35], ['wreck_mid', 0, -440, 0.1, 1.05], ['rock_table', 226, 250, 0.2, 0.84], ['rock_table', -224, 256, 2.2, 0.84], ['wreck_bow', -232, -250, -0.8, 1], ['wreck_stern', 232, -240, 0.5, 1.02], ['rock_ball', 0, 340, 1.7, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 10, 4], [6]] },
+      { bodies: [['rock_table', 30, 60, 1.9, 1.35], ['wreck_mid', -170, -220, 0.25, 1.05], ['rock_table', 236, -170, 0.9, 0.84], ['rock_table', -216, 310, 2.9, 0.84], ['wreck_bow', 70, -410, 0.5, 0.95], ['wreck_stern', 220, 350, -0.4, 1], ['rock_ball', 0, 400, 0.6, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 10, 4], [6]] },
+    ],
+    alien_derelict: [
+      { bodies: [['rock_table', 0, -10, 1.2, 1.3], ['temple', 0, -440, 0, 0.95], ['rock_table', 230, 260, 0.2, 0.84], ['rock_table', -228, 250, 2.2, 0.84], ['rock_tall', -236, -230, 0.4, 0.95], ['rock_table', 236, -230, 1.3, 0.9], ['rock_ball', 0, 340, 1.7, 0.8]], mounts: [[0], [1, -64, 92], [1, 64, 92], [2], [3], [4], [5, 0, 6], [6]] },
+      { bodies: [['rock_table', -20, 90, 2.1, 1.3], ['temple', -140, -330, 0, 0.95], ['rock_table', 240, -70, 0.7, 0.84], ['rock_table', -230, 340, 2.6, 0.84], ['rock_tall', 180, -360, 1.1, 0.95], ['rock_table', 226, 330, 0.3, 0.9], ['rock_ball', 0, 390, 1.4, 0.8], ['gate', -262, -60, 0, 0.9]], mounts: [[0], [1, -64, 92], [1, 64, 92], [2], [3], [4], [5, 0, 6], [6]] },
+    ],
+  },
+};
+
+// Strength by danger. parts: a kind for each mount of the ground, null leaves its rock bare. links: [from, to], numbers of parts; what a
+// link does is set by the kind it starts from (site_fight.js, FEEDS).
+const SITE_ARMS = [
+  { upTo: 2, ground: 'small', arms: [{ parts: ['launcher'], links: [] }, { parts: ['ion'], links: [] }, { parts: ['flak'], links: [] }] },
+  { upTo: 4, ground: 'small', arms: [{ parts: ['launcher', 'generator'], links: [[1, 0]] }, { parts: ['ion', 'generator'], links: [[1, 0]] }] },
+  { upTo: 6, ground: 'mid', arms: [
+    { parts: ['launcher', 'mast', 'flak', null], links: [[1, 0], [1, 2]] },
+    { parts: ['ion', 'twin', 'flak', 'twin'], links: [[1, 0], [3, 0]] },
+    { parts: ['launcher', 'generator', 'flak', 'mast'], links: [[1, 0], [3, 2]] },
+    { parts: ['ion', 'generator', 'launcher', 'silo'], links: [[1, 0], [3, 2]] }] },
+  { upTo: 9, ground: 'large', arms: [
+    { parts: ['core', 'launcher', 'silo', 'twin', 'twin', 'mast', 'hive', 'ion'], links: [[3, 1], [4, 1], [5, 1], [5, 7], [2, 1], [0, 3], [0, 4], [0, 5], [0, 6], [0, 2]] },
+    { parts: ['core', 'launcher', 'silo', 'twin', 'twin', 'mast', 'hive', 'flak'], links: [[3, 1], [4, 1], [5, 1], [5, 7], [2, 1], [0, 3], [0, 4], [0, 5], [0, 6], [0, 2]] }] },
+];
+if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_GROUNDS, SITE_ARMS };
 
 // site_fight.js — the fight at a heavy body site: linked buildings, turrets that turn, homing missiles, rock as cover.
 //
 // Rules only: no page, no pictures, no GAME, no random numbers. The host owns the ship and tells the player what happens.
 //
-//   const f = SiteFight.create(SITE_PLANS.cold_forge, { x, y, broken: ['forge'] });   // broken: ids that were destroyed before
-//   f.step(dt, ship, view);        // ship { x, y, r }, null when there is none. view { x0, y0, x1, y1 }, what the player can see, in world units: a turret
+//   const plan = SiteFight.plan(type, danger, seed);   // a site from the grounds and arms of content/sites.js: the same three, the same site
+//   const f = SiteFight.create(plan, { x, y, tough: 1, ...saved });   // tough: times hp. saved: what saved() gave before, { broken, hurt }
+//   f.step(dt, ship, view);        // ship { x, y, vx, vy, r }, null when there is none. view { x0, y0, x1, y1 }, what the player can see, in world units: a turret
 //                                  // out of it holds its fire. Left out: everything is in view
 //   for (const e of f.events) ...  // what happened in this step, see below; step empties the list first, hurt adds to it: so step, then your guns, then read it
 //   f.hurt(id, amount, from);      // the player's guns, drones, skills, all of them. from { x, y }: where the shot came from, for the rock
@@ -9798,43 +9853,39 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SITE_PLANS
 //   f.targets(); f.find(id);       // what can be locked: standing parts and missiles, { id, kind, x, y, r }
 //   f.next(ship); f.pointers(view, pad);   // the part to go for now; a mark at the edge of view for every target outside it
 //   f.guards = n;                  // the host counts the guard ships that live; a hive sends more while there are fewer than CREW
-//   f.broken();                    // ids to save. f.phase: 'fight', 'falling', 'cleared'
+//   part.pace = 0.5;               // a turret works at this speed: jammed, webbed or drained by the ship's modules; 0 it stands still
+//   f.saved();                     // to save: { broken: ids, hurt: { id: [armour, hull, seconds until a twin starts again] } }. f.phase: 'fight', 'falling', 'cleared'
 //
-// events: { type, ... }: warn (part, time), fire (part, x, y, angle), beam (part, x, y, x1, y1), hit (dmg, by, x, y) the ship is hit,
+// events: { type, ... }: warn (part, time), fire (part, x, y, angle), shot (part, x, y) a round of the light gun, beam (part, x, y, x1, y1), hit (dmg, by, x, y) the ship is hit,
 //   blast (x, y, size, by), strip (part) armour gone, broke (part), blocked (part, stop), key (part) broken by a missile of its own site,
 //   shieldDown (part), restart (part), open (part) lids open, dim (part) turrets lose their eyes, spawn (part, x, y), fall, cleared (x, y).
 const SiteFight = (() => {
   'use strict';
-  const { sin, cos, atan2, hypot, min, max, abs, PI, sqrt } = Math, TAU = PI * 2, RAD = PI / 180;
+  const { sin, cos, atan2, hypot, min, max, abs, floor, PI, sqrt } = Math, TAU = PI * 2, RAD = PI / 180;
   const wrap = a => { a = (a + PI) % TAU; return (a < 0 ? a + TAU : a) - PI; }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
-  // All numbers of the fight. hp: [armour, hull] at danger 4.
-  const KIND = {
-    generator: { r: 44, hp: [420, 260] }, twin: { r: 40, hp: [230, 170] }, mast: { r: 36, hp: [200, 160] }, silo: { r: 42, hp: [220, 160] }, hive: { r: 58, hp: [420, 300] }, core: { r: 78, hp: [560, 700] },
-    // range, turn (degrees a second), warn (seconds between the warning and the shot), reload, dmg
-    launcher: { r: 44, hp: [340, 380], turret: 1, range: 600, turn: 62, warn: 1, reload: 3.2, dmg: 260 },
-    ion: { r: 46, hp: [300, 340], turret: 1, range: 600, turn: 40, slow: 11, warn: 1.7, reload: 4.2, dmg: 430, width: 13, burn: 0.45 },
-    flak: { r: 40, hp: [240, 260], turret: 1, range: 270, turn: 95, slow: 30, warn: 0.6, reload: 1.7, dmg: 95, shots: 9, cone: 21, speed: 560 },
-  };
+  const { kinds: KIND, missile: MISSILE, gun: GUN, pair: PAIR, pairNear: NEAR, crew: CREW, brood: BROOD, sight: SIGHT, memory: MEMORY, sweep: SWEEP, dim: DIM, chain: CHAIN } = SITE_FIGHT;   // content/sites.js
   const FEEDS = { generator: 'shield', twin: 'shield', mast: 'aim', silo: 'salvo', core: 'power' };   // power: nothing but the cable; the core is shut while anything else of the site stands
-  const MISSILE = { speed: 310, launch: 170, turn: 2.1, life: 6.5, r: 13, hp: 20, hug: 200, jam: 2, blast: 165 };   // a missile spares the buildings of its site, until the ship has stayed within hug of one for jam seconds: then it is blind to it; blast: how far it reaches there, past the edge of the rock it stands on
-  const PAIR = 20, CREW = 2, BROOD = 9, SIGHT = 34, MEMORY = 4, SWEEP = 0.55, DIM = 0.5, CHAIN = 0.3;   // the second twin must fall in PAIR seconds. SIGHT: half angle of the sweep light. DIM: what is left of range and turn without a mast
-  const strength = danger => 1 + (danger - 4) * 0.12;
+  const strength = danger => 1 + (danger - 4) * SITE_FIGHT.strength;
 
   class Fight {
     constructor(plan, o = {}) {
-      this.plan = plan; this.x = o.x || 0; this.y = o.y || 0; this.danger = o.danger || plan.danger; const k = this.k = strength(this.danger); this.t = 0; this.phase = 'fight'; this.events = []; this.missiles = []; this.pellets = []; this.beams = []; this.guards = 0; this.made = 0; this.queue = [];
+      this.plan = plan; this.x = o.x || 0; this.y = o.y || 0; this.danger = o.danger || plan.danger; const k = this.k = strength(this.danger), hp = k * (o.tough || 1); this.t = 0; this.phase = 'fight'; this.events = []; this.missiles = []; this.pellets = []; this.beams = []; this.guards = 0; this.made = 0; this.queue = [];
       this.bodies = plan.bodies.map(([model, x, y, turn, size]) => ({ model, x: this.x + x, y: this.y + y, turn, size, r: o.radius(model) * size }));
-      this.parts = plan.parts.map((p, i) => { const K = KIND[p.kind], b = this.bodies[p.on]; return { id: p.id, kind: p.kind, i, on: p.on, x: b.x + (p.dx || 0), y: b.y + (p.dy || 0), r: K.r, turret: !!K.turret, armour: K.hp[0] * k, armourMax: K.hp[0] * k, hull: K.hp[1] * k, hullMax: K.hp[1] * k, dead: false, downT: 0, brood: 3,
+      this.parts = plan.parts.map((p, i) => { const K = KIND[p.kind], b = this.bodies[p.on]; return { id: p.id, kind: p.kind, i, on: p.on, x: b.x + (p.dx || 0), y: b.y + (p.dy || 0), r: K.r, turret: !!K.turret, armour: K.hp[0] * hp, armourMax: K.hp[0] * hp, hull: K.hp[1] * hp, hullMax: K.hp[1] * hp, dead: false, downT: 0, brood: 3, gunT: i * 0.3, pace: 1,
         a: atan2(p.dy || 0.4, p.dx || 0) + i * 1.3, home: PI / 2 + (i % 2 ? 0.5 : -0.5), mode: 'sweep', modeT: 0, aware: 0, jam: 0, sees: false, dim: false }; });
       const by = id => { const p = this.parts.find(p => p.id === id); if (!p) throw Error(plan.name + ': no part ' + id); return p; };
       this.links = plan.links.map(([a, b]) => ({ from: by(a), to: by(b), does: FEEDS[by(a).kind], live: true }));
-      for (const id of o.broken || []) { const p = by(id); p.dead = true; p.armour = p.hull = 0; } this.settle(true); if (this.won()) this.phase = 'cleared';
+      for (const p of this.parts) {   // a save may name parts this plan has not
+        const h = o.hurt && o.hurt[p.id]; if (h) { p.armour = clamp(+h[0] || 0, 0, p.armourMax); p.hull = clamp(+h[1] || 0, 0, p.hullMax); if (h[2] > 0) p.downT = min(PAIR, h[2]); }
+        if (p.hull <= 0 || o.broken && o.broken.includes(p.id)) { p.dead = true; p.armour = p.hull = 0; p.mode = 'dead'; }
+      }
+      this.settle(true); if (this.won()) this.phase = 'cleared';
     }
     say(type, o) { this.events.push({ type, ...o }); }
     find(id) { return this.parts.find(p => p.id === id && !p.dead) || this.missiles.find(m => m.id === id) || null; }
     targets() { return [...this.parts.filter(p => !p.dead), ...this.missiles]; }
-    broken() { return this.parts.filter(p => p.dead).map(p => p.id); }
+    saved() { const hurt = {}; for (const p of this.parts) if (p.downT > 0) hurt[p.id] = [0, 0, p.downT]; else if (!p.dead && p.armour + p.hull < p.armourMax + p.hullMax) hurt[p.id] = [p.armour, p.hull]; return { broken: this.parts.filter(p => p.dead && !(p.downT > 0)).map(p => p.id), hurt }; }
     won() { const core = this.parts.find(p => p.kind === 'core'); return core ? core.dead : this.parts.every(p => !p.turret || p.dead); }
 
     // ── links ──
@@ -9869,7 +9920,7 @@ const SiteFight = (() => {
     // ── time ──
     step(dt, ship, view) {
       this.events.length = 0; this.t += dt; const sees = (x, y) => !view || x > view.x0 && x < view.x1 && y > view.y0 && y < view.y1;
-      if (this.phase === 'falling') this.collapse(dt); if (this.phase === 'fight') for (const p of this.parts) { if (p.downT > 0 && (p.downT -= dt) <= 0) this.rise(p); if (p.dead) continue; p.jam = clamp(p.jam + (ship && hypot(ship.x - p.x, ship.y - p.y) < MISSILE.hug ? dt : -0.5 * dt) / MISSILE.jam, 0, 1); if (p.turret) this.turret(p, dt, ship, sees); else if (p.kind === 'hive' && ship && hypot(ship.x - p.x, ship.y - p.y) < 900 && this.guards < CREW && (p.brood -= dt) <= 0) { p.brood = BROOD; this.say('spawn', { part: p, x: p.x, y: p.y + p.r }); } }
+      if (this.phase === 'falling') this.collapse(dt); if (this.phase === 'fight') for (const p of this.parts) { if (p.downT > 0 && ship && hypot(ship.x - p.x, ship.y - p.y) < NEAR && (p.downT -= dt) <= 0) this.rise(p); if (p.dead) continue; p.jam = clamp(p.jam + (ship && hypot(ship.x - p.x, ship.y - p.y) < MISSILE.hug ? dt : -0.5 * dt) / MISSILE.jam, 0, 1); if (p.turret) this.turret(p, dt * p.pace, ship, sees); else if (p.kind === 'hive' && ship && hypot(ship.x - p.x, ship.y - p.y) < 900 && this.guards < CREW && (p.brood -= dt) <= 0) { p.brood = BROOD; this.say('spawn', { part: p, x: p.x, y: p.y + p.r }); } }
       for (const m of this.missiles.slice()) this.fly(m, dt, ship); this.scatter(dt, ship); this.burn(dt, ship);
     }
     rise(p) { p.dead = false; p.downT = 0; p.armour = 0; p.hull = p.hullMax * 0.7; this.settle(true); this.say('restart', { part: p }); }
@@ -9877,13 +9928,17 @@ const SiteFight = (() => {
 
     range(p) { return KIND[p.kind].range * (p.dim ? DIM : 1); }
     turret(p, dt, ship, sees) {
+      if (!dt) { if (p.mode === 'warn') p.mode = 'track'; p.sees = false; return; }   // jammed
       const K = KIND[p.kind], reach = this.range(p), rate = K.turn * RAD * (p.dim ? DIM : 1), dx = ship ? ship.x - p.x : 0, dy = ship ? ship.y - p.y : 0, d = ship ? hypot(dx, dy) : 1e9, to = atan2(dy, dx), off = abs(wrap(to - p.a)), free = d < reach && this.block(p.x, p.y, ship.x, ship.y, [p.on]) === 1;
       p.aware = max(0, p.aware - dt); p.sees = free && (p.aware > 0 || off < SIGHT * RAD); if (p.sees) p.aware = MEMORY; p.modeT += dt; const turn = (want, r) => { p.a = wrap(p.a + clamp(wrap(want - p.a), -r * dt, r * dt)); }, mode = m => { p.mode = m; p.modeT = 0; };
+      if (p.sees && sees(p.x, p.y) && (p.gunT += dt) >= GUN.every) this.round(p, ship, dx, dy, d);
       if (p.mode === 'reload') { if (p.sees) turn(to, rate); if (p.modeT > K.reload) mode('track'); return; }
       if (p.mode === 'warn') { if (!p.sees || !sees(p.x, p.y)) return mode('track'); turn(to, K.slow ? K.slow * RAD * (p.dim ? DIM : 1) : rate); if (p.modeT >= K.warn) { this.shoot(p, K); mode('reload'); } return; }
       if (!p.sees) { if (p.aware <= 0) { p.mode = 'sweep'; turn(p.home + 1.25 * sin(this.t * SWEEP + p.i * 2), rate * 0.5); } return; }
       p.mode = 'track'; turn(to, rate); if (off < 9 * RAD && sees(p.x, p.y) && (p.kind !== 'launcher' || this.past(p, ship))) { mode('warn'); this.say('warn', { part: p, time: K.warn }); }
     }
+    // One round of the light gun: it does not miss, but a ship that circles fast takes less.
+    round(p, ship, dx, dy, d) { p.gunT = 0; const spin = abs(dx * ship.vy - dy * ship.vx) / (d * d || 1); this.say('shot', { part: p, x: p.x, y: p.y }); this.say('hit', { dmg: GUN.dmg * this.k * (1 - GUN.spare * min(1, spin / GUN.at)), by: p, what: 'gun', x: ship.x, y: ship.y }); }
     // A launcher holds its fire while a building of its own site stands in the line.
     past(p, ship) { const dx = ship.x - p.x, dy = ship.y - p.y, l2 = dx * dx + dy * dy || 1; return !this.parts.some(q => { if (q === p || q.dead) return false; const t = ((q.x - p.x) * dx + (q.y - p.y) * dy) / l2; return t > 0 && t < 1 && hypot(p.x + dx * t - q.x, p.y + dy * t - q.y) < q.r + 12; }); }
     shoot(p, K) {
@@ -9912,11 +9967,253 @@ const SiteFight = (() => {
     // { target, x, y (on the edge of view, pad inside it), angle } for every target outside view.
     pointers(view, pad = 0) { const cx = (view.x0 + view.x1) / 2, cy = (view.y0 + view.y1) / 2, w = (view.x1 - view.x0) / 2 - pad, h = (view.y1 - view.y0) / 2 - pad, out = []; for (const p of this.phase === 'fight' ? this.targets() : []) { const dx = p.x - cx, dy = p.y - cy, k = max(abs(dx) / w, abs(dy) / h); if (k > 1) out.push({ target: p, x: cx + dx / k, y: cy + dy / k, angle: atan2(dy, dx) }); } return out; }
   }
+  // A site for this type and danger. seed: a whole number of its own; it picks the ground and the arms, which side is which, and how the loose rocks lie.
+  function plan(type, danger, seed) {
+    let x = (seed ^ 0x5bd1e995) >>> 0; const roll = () => { x = (x + 0x6d2b79f5) >>> 0; let t = Math.imul(x ^ x >>> 15, 1 | x); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; }, pick = a => a[floor(roll() * a.length)];
+    const row = SITE_ARMS.find(r => danger <= r.upTo) || SITE_ARMS[SITE_ARMS.length - 1], arms = pick(row.arms), ground = pick(SITE_GROUNDS[row.ground][type]), side = roll() < 0.5 ? -1 : 1, used = new Set(ground.mounts.filter((m, i) => arms.parts[i]).map(m => m[0]));
+    const bodies = ground.bodies.map(([model, bx, by, turn, size], i) => { const loose = used.has(i) ? 0 : 1; return [model, side * bx + loose * (roll() - 0.5) * 20, by + loose * (roll() - 0.5) * 20, side * turn, size]; });
+    const id = i => arms.parts[i] + i, parts = []; ground.mounts.forEach(([on, dx = 0, dy = 0], i) => { if (arms.parts[i]) parts.push({ id: id(i), kind: arms.parts[i], on, dx: side * dx, dy }); });
+    return { name: type, type, danger, bodies, parts, links: arms.links.map(([a, b]) => [id(a), id(b)]) };
+  }
   // o.radius(model): how far a body is solid at size 1; from the models when they are there.
   const radius = m => { const d = SiteRig.MODELS[m]; return d.width / 2 * d.solid; };
-  return { create: (plan, o = {}) => new Fight(plan, { radius, ...o }), KIND, MISSILE, PAIR, CREW, SIGHT, DIM };
+  return { plan, create: (plan, o = {}) => new Fight(plan, { radius, ...o }) };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = SiteFight;
+
+// site_view.js — the picture of a fight at a heavy body site: its models, cables, warnings, shots, smoke and signs.
+//
+// A fight (site_fight.js) in, a picture out; it never reads GAME. The game and the demo page draw their sites with it.
+//
+//   const v = SiteView.create(fight);
+//   v.build(ms);                       // makes meshes for ms; true when all are there
+//   v.look(cam, W, H);                 // the camera { x, y, zoom } of this frame, the picture in px: before everything below
+//   v.hear(e, ship);                   // an event of the fight
+//   v.step(dt, ship);                  // ship: null when there is none
+//   v.render(dpr); v.under(g, ship);   // what lies under everything that flies
+//   v.over(g, ship, { lock, locked, block });   // what flies, and the signs. lock: a part or missile; locked: false while the lock still closes; block: why the last shot did nothing
+//   v.line(ship);                      // what to do now, in words
+//   v.top(part); v.lift(part);         // where a part stands on the screen, px; how far above the ground that is
+//   v.rest();                          // out of sight: gives the memory of the pictures back
+const SiteView = (() => {
+  'use strict';
+  const { sin, cos, atan2, hypot, min, max, abs, PI, round, floor, ceil, exp, sqrt, sign, random } = Math, P = CONFIG.pitch, NAMES = { ...SITE_FIGHT.kinds, missile: SITE_FIGHT.missile }, KIND = SITE_FIGHT.kinds;
+  const FELL = 0.7, FONT = 'px ui-monospace, Menlo, monospace', MANY = 420;   // FELL: seconds the dark takes to run down a cable
+  const onScreen = a => atan2(sin(a) * P, cos(a));
+  Object.assign(SFX_DEFS, { aim: { type: 'square', f0: 620, f1: 900, dur: 0.16, vol: 0.05 }, tick: { type: 'square', f0: 190, f1: 120, dur: 0.07, vol: 0.03 }, whoosh: { noise: true, f0: 700, f1: 200, dur: 0.6, vol: 0.16 }, beam: { type: 'sawtooth', f0: 240, f1: 60, dur: 0.5, vol: 0.13 }, powerDown: { type: 'sine', f0: 900, f1: 60, dur: 0.9, vol: 0.2 } });
+
+  // Glows and puffs, painted once.
+  let ART = null;
+  function art() {
+    if (ART) return ART; const N = 64, sheet = () => { const c = document.createElement('canvas'); c.width = c.height = N * 2; return c; };
+    const disc = stops => { const c = sheet(), x = c.getContext('2d'), d = x.createRadialGradient(N, N, 0, N, N, N); stops.forEach(([f, s]) => d.addColorStop(f, s)); x.fillStyle = d; x.fillRect(0, 0, N * 2, N * 2); return c; };
+    const lumpy = (inner, outer) => seed => { const c = sheet(), x = c.getContext('2d'); for (let i = 0; i < 26; i++) { const a = i * 2.4 + seed, r = 34 * sqrt((i + 0.5) / 26), q = 12 + 16 * abs(sin(i * 3.7 + seed)), px = N + r * cos(a), py = N + r * sin(a), d = x.createRadialGradient(px - q * 0.3, py - q * 0.35, 0, px, py, q); d.addColorStop(0, inner); d.addColorStop(1, outer); x.fillStyle = d; x.fillRect(0, 0, N * 2, N * 2); } return c; };
+    return ART = { fire: [1, 5, 9].map(lumpy('rgba(255,226,130,.62)', 'rgba(255,96,16,0)')), acid: [2, 6].map(lumpy('rgba(226,255,150,.62)', 'rgba(110,190,10,0)')), smoke: [3, 7, 11].map(lumpy('rgba(104,98,100,.32)', 'rgba(44,40,44,0)')),
+      glow: disc([[0, 'rgba(255,240,200,1)'], [0.25, 'rgba(255,170,70,.55)'], [1, 'rgba(255,90,10,0)']]), green: disc([[0, 'rgba(240,255,200,1)'], [0.25, 'rgba(166,240,42,.5)'], [1, 'rgba(100,180,10,0)']]), red: disc([[0, 'rgba(255,200,180,1)'], [0.3, 'rgba(255,60,40,.5)'], [1, 'rgba(255,20,10,0)']]), cyan: disc([[0, 'rgba(230,255,255,1)'], [0.3, 'rgba(74,210,255,.5)'], [1, 'rgba(30,140,255,0)']]) };
+  }
+  function label(g, s, x, y, col, size = 10, a = 1) { g.font = `bold ${size}${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = a; g.lineWidth = 3; g.strokeStyle = 'rgba(5,7,13,.85)'; g.lineJoin = 'round'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); g.globalAlpha = 1; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; }
+  const bar = (g, x, y, w, f, col) => { g.fillStyle = 'rgba(5,7,13,.8)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x - w / 2, y, w, 3); g.fillStyle = col; g.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 3); };
+
+  class View {
+    constructor(fight) {
+      this.fight = fight; this.time = 0; this.fx = []; this.texts = []; this.wait = []; this.rounds = []; this.hint = ['', 0]; this.told = {}; this.end = null; this.kick = 0; this.cam = { x: 0, y: 0, zoom: 1 }; this.W = this.H = 100; this.zoom = 1; this.seen = [];
+      this.bodies = fight.bodies.map(b => ({ b, pic: SiteRig.create(b.model, { heading: b.turn, size: b.size }) })).sort((p, q) => p.b.y - q.b.y);
+      this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.ids = [...new Set([...fight.bodies.map(b => b.model), ...fight.parts.map(p => p.kind), 'missile'])]; this.built = false;
+    }
+    stand(p) { const pic = SiteRig.create(p.kind, { aim: p.turret ? 1 : null }); pic.fell = 0; if (p.dead) pic.destroy(true); return pic; }
+    build(ms, dpr = 2) { if (this.built) return true; if (SiteRig.prepareStep(this.ids, ms)) return false; this.reel = SiteRig.reel('missile', dpr); return this.built = this.reel.step(); }
+    rest() { for (const { pic } of this.bodies) pic.rest(); for (const pic of this.pics.values()) pic.rest(); }
+
+    // ── where things are on the screen ──
+    look(cam, W, H) { this.cam = cam; this.zoom = cam.zoom; this.W = W; this.H = H; }
+    X(x) { return (x - this.cam.x) * this.zoom + this.W / 2; }
+    Y(y) { return (y - this.cam.y) * this.zoom * P + this.H / 2; }
+    // What the player sees, in world units; the margins, px, belong to the HUD.
+    view(l = 8, t = 70, r = 8, b = 40) { const { cam, zoom, W, H } = this; return { x0: (l - W / 2) / zoom + cam.x, y0: (t - H / 2) / (zoom * P) + cam.y, x1: (W / 2 - r) / zoom + cam.x, y1: (H / 2 - b) / (zoom * P) + cam.y }; }
+    inView(x, y, m = 0) { const a = this.X(x), b = this.Y(y); return a > m && a < this.W - m && b > m && b < this.H - m; }
+    lift(p) { const b = this.fight.bodies[p.on], d = SiteRig.MODELS[b.model]; return d.lift * d.width / 2 * b.size * 0.848 * this.zoom; }
+    top(p) { return { x: this.X(p.x), y: this.Y(p.y) - this.lift(p) }; }
+    at(q) { return q.kind === 'missile' ? { x: this.X(q.x), y: this.Y(q.y) } : this.top(q); }
+    // Where a part or a missile is hit and picked: a little above its foot.
+    heart(q) { const at = this.at(q); if (q.kind !== 'missile') at.y -= 14 * this.zoom; return at; }
+
+    // ── light, smoke and splinters ──
+    add(o) { if (this.fx.length < MANY) this.fx.push({ t: 0, life: 0.6, x: 0, y: 0, vx: 0, vy: 0, r0: 10, r1: 20, spin: 0, a: random() * 6, high: 0, ...o }); }
+    later(t, f) { this.wait.push({ t, f }); }
+    say(x, y, s, col) { if (!this.texts.some(t => t.s === s && t.t < 0.5)) this.texts.push({ x, y, s, col, t: 0 }); }
+    tell(s, sec) { this.hint = [s, this.time + sec]; }
+    boom(x, y, size, high = 0, acid = false) {
+      const A = art(), n = clamp(round(size / 11), 5, 26); this.add({ kind: 'glow', pic: acid ? A.green : A.glow, x, y, high, r0: size * 1.5, r1: size * 0.6, life: 0.3 }); this.add({ kind: 'ring', x, y, high, r0: size * 0.2, r1: size * 1.25, life: 0.55, acid });
+      for (let i = 0; i < n; i++) { const a = random() * TAU, v = size * 1.05 * random() ** 0.6; this.add({ kind: 'smoke', pic: A.smoke[i % 3], x, y, high, vx: cos(a) * v, vy: sin(a) * v, r0: size * 0.22, r1: size * (0.5 + 0.3 * random()), life: 0.9 + random() * 0.9, spin: random() - 0.5, wait: 0.06 }); }
+      for (let i = 0; i < n; i++) { const a = random() * TAU, v = size * 1.9 * random() ** 0.6; this.add({ kind: 'fire', pic: acid && i % 2 ? A.acid[i % 4 >> 1] : A.fire[i % 3], x, y, high, vx: cos(a) * v, vy: sin(a) * v, r0: size * 0.3, r1: size * (0.42 + 0.2 * random()), life: 0.35 + random() * 0.35, spin: random() * 3 - 1.5 }); }
+      if (size > 50) for (let i = 0; i < n * 0.8; i++) { const a = random() * TAU, v = size * (1.5 + 3 * random()); this.add({ kind: 'bit', x, y, high, vx: cos(a) * v, vy: sin(a) * v, r0: 2 + random() * size * 0.045, life: 0.7 + random() * 0.8, spin: random() * 14 - 7, col: ['#dccfb0', '#46434c', '#5b5860', '#d0a04a'][i % 4] }); }
+      this.kick = max(this.kick, min(1, size / 260));
+    }
+    // A hit of the player on a part: cyan, or green where the shield or the lids took it.
+    spark(p, stopped) {
+      const A = art(), high = p.kind === 'missile' ? 0 : this.lift(p) + 16 * this.zoom, col = stopped ? '#d6ff7a' : '#9fe8ff', x = p.x + (random() - 0.5) * 20; this.add({ kind: 'glow', pic: stopped ? A.green : A.cyan, x, y: p.y, high, r0: 26, r1: 8, life: 0.14 });
+      for (let i = 0; i < (stopped ? 3 : 5); i++) { const a = random() * TAU, v = 60 + 160 * random(); this.add({ kind: 'line', x, y: p.y, high, vx: cos(a) * v, vy: sin(a) * v, r0: 1.6, life: 0.22 + random() * 0.15, col }); }
+    }
+
+    // ── what the fight says ──
+    hear(e, ship) {
+      const { fight } = this, p = e.part, pic = p && this.pics.get(p), high = p ? this.lift(p) : 0, A = art();
+      if (e.type === 'warn') sfx('aim');
+      else if (e.type === 'shot') { this.rounds.push({ part: p, t: 0 }); pic.fire(onScreen(p.a)); sfx('tick'); }
+      else if (e.type === 'fire') {
+        const a = onScreen(e.angle), at = this.top(p); pic.fire(a); sfx(p.kind === 'ion' ? 'beam' : p.kind === 'flak' ? 'crunch' : 'whoosh'); const m = pic.muzzle(a); for (const q of fight.missiles) if (q.by === p && q.t === 0) { q.dx = at.x + m.x - this.X(q.x); q.dy = at.y + m.y - this.Y(q.y); }
+        this.add({ kind: 'glow', pic: A.green, x: e.x, y: e.y, high: high + 14 * this.zoom, r0: 50, r1: 14, life: 0.2 });
+        if (p.kind === 'launcher' && !this.told.key && fight.links.some(l => l.live && l.from.kind === 'generator')) { this.told.key = 1; this.tell('Their missile is your key: stay close to the generator and let it come to you', 9); }
+      }
+      else if (e.type === 'hit') { if (e.what !== 'gun') { sfx('crunch'); this.say(ship.x, ship.y - 30, '-' + round(e.dmg), '#ff8f6b'); this.kick = max(this.kick, 0.25); } }
+      else if (e.type === 'blast') {
+        if (e.by === 'missile') { this.boom(e.x, e.y, 62, 6); sfx('crunch'); return; }
+        const at = fight.parts.find(q => q.x === e.x && q.y === e.y); this.boom(e.x, e.y, e.size * (e.by === 'end' ? 1 : 1.1), at ? this.lift(at) : 0, true); sfx('boom');
+        if (e.by === 'end') { this.end = 0; this.kick = 1.6; for (let i = 0; i < 9; i++) this.later(0.1 + i * 0.12, () => { const a = i * 2.4, r = 60 + 26 * i; this.boom(e.x + r * cos(a), e.y + r * sin(a), 120, 0, i % 2); if (i % 3 === 0) sfx('boom'); }); }
+      }
+      else if (e.type === 'strip') { sfx('crunch'); this.say(p.x, p.y - 40, 'ARMOUR GONE', '#ffd27a'); for (let i = 0; i < 9; i++) this.add({ kind: 'bit', x: p.x, y: p.y, high: high + 10, vx: random() * 340 - 170, vy: random() * 300 - 200, r0: 6, life: 1.1, spin: 9 * random() - 4, col: '#dccfb0' }); }
+      else if (e.type === 'broke') { pic.destroy(); pic.fell = this.time; this.say(p.x, p.y - 50, KIND[p.kind].name + ' DOWN', '#d6ff7a'); if (p.downT > 0) this.tell(`One twin is down: the other one within ${SITE_FIGHT.pair} s, or it starts again`, 6); }
+      else if (e.type === 'key') { this.say(p.x, p.y - 80, 'BROKEN BY THEIR OWN MISSILE', '#ffffff'); this.tell('Their missile did it. That works every time', 6); }
+      else if (e.type === 'shieldDown') { sfx('powerDown'); this.later(0.75, () => { this.say(p.x, p.y - 60, 'SHIELD DOWN', '#d6ff7a'); this.add({ kind: 'ring', x: p.x, y: p.y, high: this.lift(p), r0: 90, r1: 170, life: 0.7, acid: 1 }); }); }
+      else if (e.type === 'restart') { pic.rest(); this.pics.set(p, this.stand(p)); sfx('warn'); this.tell('Too slow: the twin runs again', 5); }
+      else if (e.type === 'open') { sfx('powerDown'); this.say(p.x, p.y - 90, 'THE CORE OPENS', '#d6ff7a'); this.tell('Everything else is down. Take the core', 6); }
+      else if (e.type === 'dim' && !this.told.dim) { this.told.dim = 1; this.tell('The mast is down: the turrets see half as far', 5); }
+      else if (e.type === 'blocked') pic.hit(ship ? atan2((ship.y - p.y) * P, ship.x - p.x) : 0);
+      else if (e.type === 'fall') this.hint = ['', 0];
+    }
+
+    step(dt, ship) {
+      const { fight, fx } = this; this.time += dt; this.kick = max(0, this.kick - dt * 1.9); if (this.end !== null) this.end += dt; for (const w of this.wait.splice(0)) if ((w.t -= dt) <= 0) w.f(); else this.wait.push(w);
+      for (const m of fight.missiles) if ((m.puff = (m.puff || 0) - dt) <= 0) { m.puff = 0.035; const q = exp(-m.t * 5); this.add({ kind: 'smoke', pic: art().smoke[floor(random() * 3)], x: m.x - cos(m.a) * 15 + (m.dx || 0) * q / this.zoom, y: m.y - sin(m.a) * 15 + (m.dy || 0) * q / this.zoom / P, r0: 4, r1: 15, life: 0.75, thin: 1.25, vx: random() * 16 - 8, vy: random() * 16 - 8 }); }
+      for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; if (f.t >= f.life) { fx[i] = fx[fx.length - 1]; fx.pop(); continue; } const d = exp(-dt * (f.kind === 'bit' ? 0.8 : 3.4)); f.vx *= d; f.vy *= d; f.x += f.vx * dt; f.y += f.vy * dt; }
+      this.texts = this.texts.filter(t => (t.t += dt) < 1.5); this.rounds = this.rounds.filter(q => (q.t += dt) < 0.14);
+      for (const [p, pic] of this.pics) {
+        pic.damage = p.dead ? 0.6 : p.armour > 0 ? 0.3 * (1 - p.armour / p.armourMax) : 0.42 + 0.5 * (1 - p.hull / p.hullMax); pic.stripped = p.armour <= 0 ? 1 : 0; pic.open = p.guarded === 'lids' ? 0 : 1; pic.alarm = p.sees || p.mode === 'warn' ? 1 : 0; pic.power = p.pace; if (p.turret) pic.aim = onScreen(p.a);
+        pic.hold = p.guarded === 'shield' && !p.dead ? 1 : pic.hold > 0 && fight.links.some(l => l.to === p && this.since(l.from) < FELL) ? 1 : 0;   // the shield stands until the dark has reached it
+        pic.advance(dt);
+      }
+      for (const { pic } of this.bodies) pic.advance(dt);
+    }
+    since(p) { const f = this.pics.get(p).fell; return f ? this.time - f : 9; }
+
+    // ── drawing ──
+    render(dpr) {
+      const { zoom, W, H, seen } = this, near = (o, r) => { const x = this.X(o.x), y = this.Y(o.y); return x > -r * zoom && x < W + r * zoom && y > -r * 1.4 * zoom && y < H + r * zoom; }; seen.length = 0;
+      for (const { b, pic } of this.bodies) if (near(b, 220)) seen.push(pic); for (const [p, pic] of this.pics) if (near(p, 160)) seen.push(pic); if (seen.length) SiteRig.render(seen, zoom, dpr);
+    }
+    zone(g, p, r, a0 = 0, a1 = TAU) { const part = a1 - a0 < TAU - 0.01; g.beginPath(); if (part) g.moveTo(this.X(p.x), this.Y(p.y)); g.ellipse(this.X(p.x), this.Y(p.y), r * this.zoom, r * this.zoom * P, 0, a0, a1); if (part) g.closePath(); }
+    under(g, ship) {
+      const { fight, zoom, seen, time } = this; this.threats(g); for (const { b, pic } of this.bodies) if (seen.includes(pic)) pic.draw(g, this.X(b.x), this.Y(b.y));
+      for (const l of fight.links) {
+        const a = this.pics.get(l.from), b = this.pics.get(l.to); if (!seen.includes(a) && !seen.includes(b)) continue; const A = this.top(l.from), B = this.top(l.to), sa = a.place(a.def.socket), sb = b.place(b.def.socket), s = sign(B.x - A.x), f = this.since(l.from) / FELL;
+        SiteRig.cable(g, { x: A.x + sa.x + s * 24 * zoom, y: A.y + sa.y }, { x: B.x + sb.x - s * 26 * zoom, y: B.y + sb.y }, { on: l.to.dead && f >= 1 ? 0 : l.does === 'power' ? 0.6 : 1, cut: l.from.dead ? clamp(f, 0, 1) : 0, t: time, k: zoom * 1.05 });
+      }
+      for (const [p, pic] of this.pics) if (seen.includes(pic)) { const at = this.top(p), r = pic.width * 0.42; g.fillStyle = 'rgba(4,4,8,.34)'; g.beginPath(); g.ellipse(at.x + r * 0.13, at.y + r * 0.2, r, r * 0.6, 0, 0, TAU); g.fill(); pic.draw(g, at.x, at.y); }
+      this.warnings(g, ship); this.effects(g, true);
+    }
+    // How far each turret reaches, and where it looks.
+    threats(g) {
+      for (const p of this.fight.parts) {
+        if (!p.turret || p.dead || this.fight.phase !== 'fight') continue; const r = this.fight.range(p), x = this.X(p.x), y = this.Y(p.y), R = r * this.zoom; if (x < -R || x > this.W + R || y < -R || y > this.H + R) continue; const hot = p.sees, col = hot ? '255,86,60' : '166,240,42';
+        this.zone(g, p, r); g.setLineDash([7, 9]); g.lineDashOffset = -this.time * 14; g.lineWidth = 1.3; g.strokeStyle = `rgba(${col},${hot ? 0.55 : 0.3})`; g.stroke(); g.setLineDash([]); if (p.pace <= 0) continue;
+        const half = (p.kind === 'flak' ? KIND.flak.cone : SITE_FIGHT.sight) * PI / 180, d = g.createRadialGradient(x, y, 0, x, y, R); d.addColorStop(0, `rgba(${col},${hot ? 0.20 : 0.17})`); d.addColorStop(1, `rgba(${col},0.015)`); this.zone(g, p, r, p.a - half, p.a + half); g.fillStyle = d; g.fill();
+      }
+    }
+    // The warning: a line from the muzzle that closes in, thick for the beam, a red cone for the flak.
+    warnings(g, ship) {
+      const { fight, zoom, time } = this, A = art();
+      for (const p of fight.parts) {
+        if (p.dead || p.mode !== 'warn' || !ship) continue; const K = KIND[p.kind], u = p.modeT / K.warn, a = p.a, at = this.top(p), m = this.pics.get(p).muzzle(onScreen(a)), x = at.x + m.x, y = at.y + m.y, r = fight.range(p), ex = p.x + cos(a) * r, ey = p.y + sin(a) * r, on = 0.45 + 0.55 * (sin(time * (14 + 30 * u)) > 0); g.globalCompositeOperation = 'lighter';
+        if (p.kind === 'flak') { const h = K.cone * PI / 180; this.zone(g, p, r, a - h, a + h); g.fillStyle = `rgba(255,60,30,${0.12 + 0.2 * u * on})`; g.fill(); }
+        else {
+          const homing = p.kind === 'launcher', f = homing ? 1 : fight.block(p.x, p.y, ex, ey, [p.on]), hx = homing ? this.X(ship.x) : this.X(p.x + (ex - p.x) * f), hy = homing ? this.Y(ship.y) : this.Y(p.y + (ey - p.y) * f); g.strokeStyle = `rgba(255,70,45,${0.35 + 0.5 * u * on})`; g.lineWidth = homing ? 1.6 : 1 + 5 * u; if (homing) g.setLineDash([9, 6]); g.beginPath(); g.moveTo(x, y); g.lineTo(hx, hy); g.stroke(); g.setLineDash([]);
+          if (homing) { const q = (34 - 14 * u) * (0.8 + zoom * 0.4); g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(hx, hy, q, i * PI / 2 + time * 2, i * PI / 2 + time * 2 + 0.9); g.stroke(); } }
+        }
+        const s = (10 + 26 * u) * zoom * (p.kind === 'ion' ? 2 : 1.2); g.drawImage(p.kind === 'ion' ? A.green : A.red, x - s, y - s, s * 2, s * 2); g.globalCompositeOperation = 'source-over';
+      }
+    }
+    effects(g, smoke) {
+      const { zoom, W, H } = this;
+      for (const f of this.fx) {
+        if ((f.kind === 'smoke') !== smoke || f.wait > f.t) continue; const u = f.t / f.life, x = this.X(f.x), y = this.Y(f.y) - f.high, r = (f.r0 + (f.r1 - f.r0) * (1 - (1 - u) ** 2)) * zoom; if (x < -r || x > W + r || y < -r || y > H + r) continue; g.globalCompositeOperation = f.kind === 'smoke' || f.kind === 'bit' ? 'source-over' : 'lighter';
+        if (f.kind === 'smoke' || f.kind === 'fire') { g.globalAlpha = f.kind === 'fire' ? (1 - u) ** 0.8 : min(1, min(1, u * 6) * (1 - u) * (f.thin || 0.9)); g.save(); g.translate(x, y); g.rotate(f.a + f.spin * f.t); g.drawImage(f.pic, -r, -r, r * 2, r * 2); g.restore(); }
+        else if (f.kind === 'glow') { g.globalAlpha = 1 - u; g.drawImage(f.pic, x - r, y - r, r * 2, r * 2); }
+        else if (f.kind === 'ring') { g.globalAlpha = (1 - u) ** 1.5; g.lineWidth = max(1, 9 * (1 - u) * zoom); g.strokeStyle = f.acid ? '#c8ff50' : '#ffc070'; g.beginPath(); g.ellipse(x, y, r, r * P, 0, 0, TAU); g.stroke(); }
+        else if (f.kind === 'bit') { g.globalAlpha = min(1, 3 - 3 * u); g.fillStyle = f.col; g.save(); g.translate(x, y); g.rotate(f.a + f.spin * f.t); g.beginPath(); const q = f.r0 * zoom + 0.6; g.moveTo(-q, -q * 0.6); g.lineTo(q, -q); g.lineTo(q * 0.5, q); g.closePath(); g.fill(); g.restore(); }
+        else { g.globalAlpha = 1 - u; g.strokeStyle = f.col; g.lineWidth = f.r0; g.beginPath(); g.moveTo(x, y); g.lineTo(x - f.vx * 0.05 * zoom, y - f.vy * 0.05 * zoom); g.stroke(); }
+      }
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    }
+    over(g, ship, { lock = null, locked = true, block = '' } = {}) {
+      const { fight, zoom } = this, A = art();
+      for (const m of fight.missiles) { const q = exp(-m.t * 5), x = this.X(m.x) + (m.dx || 0) * q, y = this.Y(m.y) + (m.dy || 0) * q, a = onScreen(m.a), s = (15 + 4 * random()) * (0.6 + zoom * 0.6); g.globalCompositeOperation = 'lighter'; g.drawImage(A.glow, x - cos(a) * 15 * zoom - s, y - sin(a) * 15 * zoom - s, s * 2, s * 2); g.globalCompositeOperation = 'source-over'; if (this.built) this.reel.draw(g, x, y, a, 0.55 + zoom * 0.55); }
+      g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+      for (const b of fight.beams) { const at = this.top(b.part), m = this.pics.get(b.part).muzzle(onScreen(atan2(b.y1 - b.y, b.x1 - b.x))), x1 = this.X(b.x1), y1 = this.Y(b.y1), k = (1 - b.t / b.life) ** 0.6; for (const [w, c] of [[40, `rgba(120,200,20,${0.25 * k})`], [20, `rgba(166,240,42,${0.55 * k})`], [8, `rgba(246,255,214,${k})`]]) { g.lineWidth = w * zoom * (0.7 + 0.3 * k); g.strokeStyle = c; g.beginPath(); g.moveTo(at.x + m.x, at.y + m.y); g.lineTo(x1, y1); g.stroke(); } const s = 60 * zoom * k; g.drawImage(A.green, x1 - s, y1 - s, s * 2, s * 2); }
+      for (const q of fight.pellets) { const x = this.X(q.x), y = this.Y(q.y) - 14 * zoom * (1 - q.t / q.life); g.strokeStyle = 'rgba(255,190,90,.9)'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x - q.vx * 0.028 * zoom, y - q.vy * 0.028 * zoom * P); g.stroke(); g.drawImage(A.glow, x - 7, y - 7, 14, 14); }
+      // the light gun: a short streak on its way to the ship
+      if (ship) for (const q of this.rounds) { const x1 = this.X(ship.x), y1 = this.Y(ship.y), at = this.top(q.part), m = this.pics.get(q.part).muzzle(atan2(y1 - at.y, x1 - at.x)), x = at.x + m.x, y = at.y + m.y, u = q.t / 0.14, v = max(0, u - 0.45); g.strokeStyle = `rgba(214,255,122,${0.85 - 0.4 * u})`; g.lineWidth = 2; g.beginPath(); g.moveTo(x + (x1 - x) * v, y + (y1 - y) * v); g.lineTo(x + (x1 - x) * u, y + (y1 - y) * u); g.stroke(); }
+      g.globalCompositeOperation = 'source-over'; g.lineCap = 'butt'; this.effects(g, false); this.signs(g, ship, lock, locked, block);
+      if (this.end !== null && this.end < 0.6) { g.fillStyle = `rgba(240,255,210,${0.6 * (1 - this.end / 0.6) ** 2})`; g.fillRect(-20, -20, this.W + 40, this.H + 40); }
+    }
+    signs(g, ship, lock, locked, block) {
+      const { fight, zoom, time, W } = this, on = fight.phase === 'fight', goal = on && ship ? fight.next(ship) : null;
+      if (on) for (const p of fight.parts) {
+        if (p.dead && !(p.downT > 0)) continue; const at = this.top(p), y = at.y + (SiteRig.MODELS[p.kind].width * 0.27 + 12) * zoom + 8, w = 54;
+        if (p.dead) { label(g, 'RESTARTS IN ' + ceil(p.downT), at.x, y, '#ffb040'); bar(g, at.x, y + 9, w, p.downT / SITE_FIGHT.pair, '#ffb040'); continue; }
+        label(g, KIND[p.kind].name, at.x, y, p === goal ? '#d6ff7a' : '#c9d3e0', 9.5); if (p.guarded) label(g, p.guarded === 'lids' ? 'SHUT' : '⛨ SHIELDED', at.x, y + 12, '#a6f02a', 9.5); else { bar(g, at.x, y + 8, w, p.armour / p.armourMax, '#ffb040'); bar(g, at.x, y + 14, w, p.hull / p.hullMax, '#ff5060'); }
+        if ((p.kind === 'generator' || p.kind === 'twin') && p.jam > 0.02) { const hug = SITE_FIGHT.missile.hug * zoom; g.lineWidth = 2.5; g.strokeStyle = p.jam >= 1 ? `rgba(255,255,255,${0.6 + 0.3 * sin(time * 8)})` : 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(this.X(p.x), this.Y(p.y), hug, hug * P, 0, -PI / 2, -PI / 2 + TAU * p.jam); g.stroke(); if (p.jam >= 1) label(g, fight.missiles.length ? 'LET IT COME' : 'MISSILES BLIND HERE', at.x, at.y - 62 * zoom - 12, '#ffffff'); }
+      }
+      if (goal && !lock) { const at = this.heart(goal), r = goal.r * zoom * 1.5 * (1 + 0.12 * sin(time * 6)); g.strokeStyle = '#d6ff7a'; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(at.x, at.y, r, i * PI / 2 + 0.4, i * PI / 2 + 1.17); g.stroke(); } label(g, 'TAP TO LOCK', at.x, at.y - r - 9, '#d6ff7a', 11); }
+      if (lock) { const at = this.heart(lock), r = max(14, lock.r * zoom * (locked ? 1.35 : 1.8 + 0.2 * sin(time * 20))), y = at.y; g.strokeStyle = block ? '#8fa3b8' : '#4ad2ff'; g.lineWidth = 2; g.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(at.x + a * r, y + b * r * 0.55); g.lineTo(at.x + a * r, y + b * r); g.lineTo(at.x + a * r * 0.55, y + b * r); } g.stroke(); if (block) label(g, block, at.x, y - r - 8, block === 'SHIELDED' || block === 'SHUT' ? '#a6f02a' : '#c9d3e0'); }
+      for (const m of fight.missiles) if (lock !== m) { const x = this.X(m.x), y = this.Y(m.y), r = 13 + 2 * sin(time * 12); g.strokeStyle = 'rgba(255,96,60,.9)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.stroke(); }
+      // marks at the edge for everything that is out of the picture
+      for (const q of fight.pointers(this.view(22, 176, 22, 172))) {
+        const t = q.target; if (this.inView(t.x, t.y, 10)) continue; const hot = t.kind === 'missile' || t.mode === 'warn', x = this.X(q.x), y = this.Y(q.y), big = hot ? 13 : t === goal ? 12 : 8; g.save(); g.translate(x, y); g.rotate(onScreen(q.angle)); g.fillStyle = hot ? '#ff5a3c' : t === goal ? '#d6ff7a' : 'rgba(180,195,210,.75)'; g.strokeStyle = '#05070d'; g.lineWidth = 2; g.beginPath(); g.moveTo(big, 0); g.lineTo(-big * 0.7, -big * 0.75); g.lineTo(-big * 0.3, 0); g.lineTo(-big * 0.7, big * 0.75); g.closePath(); g.stroke(); g.fill(); g.restore();
+        if (hot || t === goal) label(g, NAMES[t.kind].name, clamp(x, 44, W - 44), y + 18, hot ? '#ff8f6b' : '#d6ff7a', 9.5);
+      }
+      for (const t of this.texts) label(g, t.s, this.X(t.x), this.Y(t.y) - 30 * t.t - 26 * zoom, t.col, 11.5, min(1, 3 - 2 * t.t));
+    }
+    line(ship) {
+      const { fight } = this; if (this.hint[0] && this.time < this.hint[1]) return this.hint[0]; const goal = fight.phase === 'fight' && ship ? fight.next(ship) : null; if (!goal) return '';
+      if (fight.links.some(l => l.from === goal && l.to.guarded === 'shield')) return goal.kind === 'twin' ? `⚠ Shield holds: break both generators within ${SITE_FIGHT.pair} s` : '⚠ Shield holds: break the generator first';
+      const was = fight.links.some(l => l.to === goal && l.does === 'shield') ? 'Shield is down: t' : 'T';
+      return { launcher: was + 'ake out the launcher' + (was === 'T' ? ', shoot its missiles down' : ''), ion: was + 'ake out the ion cannon', mast: 'Break the mast and the turrets see half as far', flak: was + 'ake out the flak turret: come from the side', core: 'The core is open: finish it' }[goal.kind] || 'Break the ' + KIND[goal.kind].name.toLowerCase();
+    }
+  }
+  // Words in as few lines of even length as the room allows; bottom: y of the last line.
+  function lines(g, s, x, bottom, room) {
+    g.font = 'bold 12' + FONT; const full = g.measureText(s).width, fit = full > room ? max(full / ceil(full / room) * 1.15, 120) : room, rows = ['']; for (const w of s.split(' ')) if (g.measureText(rows[rows.length - 1] + ' ' + w).width > fit) rows.push(w); else rows[rows.length - 1] += (rows[rows.length - 1] ? ' ' : '') + w; rows.forEach((r, i) => label(g, r, x, bottom - (rows.length - 1 - i) * 16, '#ffe0a0', 12));
+  }
+  return { create: fight => new View(fight), onScreen, label, lines, art };
+})();
+
+// plans.js — the four sites of the demo, in the form SiteFight.plan() gives: the model of quality for the sites the game builds itself.
+const SITE_PLANS = {
+  cold_forge: { name: 'The Cold Forge', type: 'asteroid_cluster', danger: 4,
+    lore: ['Something smelted ore here before there were ships.', 'The fires are out. The guns are not.'],
+    bodies: [['rock_table', -178, 70, 0.1, 1], ['rock_table', 182, -112, 2.6, 0.98], ['rock_ball', 24, 236, 0.4, 0.95], ['rock_long', -96, -330, 0.5, 0.8], ['rock_shard', 236, 214, 0.2, 0.8], ['rock_ball', -262, 330, 2.2, 0.7]],
+    parts: [{ id: 'forge', kind: 'generator', on: 0 }, { id: 'warden', kind: 'launcher', on: 1 }],
+    links: [['forge', 'warden']] },
+
+  long_tooth: { name: 'The Long Tooth', type: 'shipwreck', danger: 5,
+    lore: ['The Krag carrier Hammerfall went out with nine hundred crew.', 'Its transponder still answers, in no language of theirs.'],
+    bodies: [['wreck_stern', -178, 150, 0.35, 1.05], ['wreck_mid', 128, -40, -0.3, 1], ['wreck_bow', -150, -270, -0.75, 1], ['rock_ball', 40, 260, 1.2, 0.6], ['rock_ball', -210, -60, 3.1, 0.55]],
+    parts: [{ id: 'watcher', kind: 'mast', on: 0, dx: 34, dy: 4 }, { id: 'spitter', kind: 'launcher', on: 1, dx: 20, dy: 0 }, { id: 'tooth', kind: 'flak', on: 2, dx: 0, dy: 0 }],
+    links: [['watcher', 'spitter'], ['watcher', 'tooth']] },
+
+  shut_eye: { name: 'Temple of the Shut Eye', type: 'alien_derelict', danger: 6,
+    lore: ['The door has been closed since before the first chart.', 'The lamps beside it are lit fresh every day.'],
+    bodies: [['temple', 0, -330, 0, 0.95], ['rock_table', -196, 130, 1.4, 0.86], ['rock_table', 200, 150, 3.4, 0.86], ['gate', 0, 380, 0, 1], ['rock_tall', 0, -10, 1.1, 0.95]],
+    parts: [{ id: 'gaze', kind: 'ion', on: 4 }, { id: 'left', kind: 'twin', on: 1 }, { id: 'right', kind: 'twin', on: 2 }, { id: 'claw', kind: 'flak', on: 0, dx: 0, dy: 104 }],
+    links: [['left', 'gaze'], ['right', 'gaze']] },
+
+  black_choir: { name: 'The Black Choir', type: 'asteroid_cluster', danger: 7,
+    lore: ['Pilots hear singing on the open band out here.', 'Those who went closer to listen are part of it now.'],
+    bodies: [['rock_table', 0, -40, 0.6, 1.35], ['rock_table', -224, 250, 2.2, 0.84], ['rock_table', 226, 256, 0.2, 0.84], ['rock_tall', -226, -290, 0.4, 0.95], ['rock_table', 222, -270, 1.3, 0.92], ['rock_long', 0, -470, 0.1, 0.95], ['rock_ball', 0, 330, 1.7, 0.8]],
+    parts: [{ id: 'choir', kind: 'core', on: 0 }, { id: 'east', kind: 'twin', on: 2 }, { id: 'west', kind: 'twin', on: 1 }, { id: 'watcher', kind: 'mast', on: 3 }, { id: 'brood', kind: 'hive', on: 4, dx: 0, dy: 6 }, { id: 'hymn', kind: 'launcher', on: 5, dx: -62, dy: 0 }, { id: 'store', kind: 'silo', on: 5, dx: 62, dy: 0 }, { id: 'gaze', kind: 'ion', on: 6 }],
+    links: [['east', 'hymn'], ['west', 'hymn'], ['watcher', 'hymn'], ['watcher', 'gaze'], ['store', 'hymn'], ['choir', 'east'], ['choir', 'west'], ['choir', 'watcher'], ['choir', 'brood'], ['choir', 'store']] },
+};
+if (typeof module !== 'undefined' && module.exports) module.exports = SITE_PLANS;
 </script>
 <script>
 'use strict';
@@ -9927,56 +10224,32 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SiteFight;
   const fit = () => { W = innerWidth; H = innerHeight; dpr = min(2, devicePixelRatio || 1); cv.width = round(W * dpr); cv.height = round(H * dpr); zoom = clamp(min(W / 630, H / (P * 1120)), 0.5, 1.1); ForgeHUD.initHUD({ width: W, height: H }, g); };
   addEventListener('resize', fit); fit();
 
-  Object.assign(SFX_DEFS, { aim: { type: 'square', f0: 620, f1: 900, dur: 0.16, vol: 0.05 }, shot: { type: 'sawtooth', f0: 1500, f1: 320, dur: 0.1, vol: 0.035 }, tick: { type: 'square', f0: 190, f1: 120, dur: 0.07, vol: 0.05 }, whoosh: { noise: true, f0: 700, f1: 200, dur: 0.6, vol: 0.16 }, beam: { type: 'sawtooth', f0: 240, f1: 60, dur: 0.5, vol: 0.13 }, drop_: { type: 'sine', f0: 900, f1: 60, dur: 0.9, vol: 0.2 } });
+  Object.assign(SFX_DEFS, { shot: { type: 'sawtooth', f0: 1500, f1: 320, dur: 0.1, vol: 0.035 } });
 
   // ── the ship: the starter, with the flight of the game ──────────────────
   const HULL = CONFIG.hulls.vulture.baseShip, GUN = { range: 430, every: 0.5, dmg: 26 }, SHIELD = { add: 450, every: 13 }, BURN = { mul: 1.9, time: 2.2, every: 10 };
   const ship = { x: 0, y: 0, vx: 0, vy: 0, r: CONFIG.shipR }, cam = { x: 0, y: 0 }, keys = {}, SHIPW = CONFIG.shipR * 5 * 1.12;
-  let rig = null, fight = null, pieces = new Map(), bodies = [], lock = null, before = null, holdAt = null, press = null, bolts = [], guards = [], shots = [], loot = null, sweep = 0, shake = 0, texts = [], story = null, hint = '', keyTold = false, over = 0, credits = 1000, ending = null;
+  let rig = null, fight = null, v = null, lock = null, before = null, holdAt = null, press = null, bolts = [], guards = [], shots = [], loot = null, sweep = 0, story = null, over = 0, credits = 1000;
 
   function start(id) {
-    site = id; const plan = SITE_PLANS[id]; fight = SiteFight.create(plan); for (const p of pieces.values()) p.rest(); for (const b of bodies) b.pic.rest(); pieces = new Map();
-    bodies = fight.bodies.map(b => ({ b, pic: SiteRig.create(b.model, { heading: SiteRig.MODELS[b.model].kind === 'body' ? b.turn : 0, size: b.size }) })); for (const p of fight.parts) pieces.set(p, SiteRig.create(p.kind, { aim: p.turret ? 1 : null }));
+    site = id; const plan = SITE_PLANS[id]; if (v) v.rest(); fight = SiteFight.create(plan); v = SiteView.create(fight); if (ready) v.build(99);
     const far = max(...fight.bodies.map(b => b.y + b.r)) + 330; Object.assign(ship, { x: 0, y: far, vx: 0, vy: -150, heading: -PI / 2, aimX: 0, aimY: -1, shield: HULL.shieldMax, armor: HULL.armorMax, hull: HULL.hullMax, fuel: HULL.fuelMax, calm: 9, dead: 0, ram: 0, gun: 0, sh: 0, bu: 0, burn: 0, flash: 0, rim: 0, thrust: false }); cam.x = 0; cam.y = ship.y - 330;
-    rig = ShipRig.create('vulture'); rig.side = 'friend'; lock = before = null; bolts = []; guards = []; shots = []; FX.length = 0; loot = null; texts = []; story = { t: 0 }; keyTold = false; over = 0; ending = null; clock = 0; tries++; $('end').classList.remove('show'); $('menu').classList.remove('show'); $('view').classList.remove('show'); mode = 'fight';
+    rig = ShipRig.create('vulture'); rig.side = 'friend'; lock = before = null; bolts = []; guards = []; shots = []; loot = null; story = { t: 0 }; over = 0; clock = 0; tries++; $('end').classList.remove('show'); $('menu').classList.remove('show'); $('view').classList.remove('show'); mode = 'fight';
   }
   let clock = 0, tries = 0;
 
   // ── where things are on the screen ──────────────────────────────────────
   const X = x => (x - cam.x) * zoom + W / 2, Y = y => (y - cam.y) * zoom * P + H / 2, wx = x => (x - W / 2) / zoom + cam.x, wy = y => (y - H / 2) / (zoom * P) + cam.y;
-  const view = (l = 8, t = 70, r = 8, b = 40) => ({ x0: wx(l), y0: wy(t), x1: wx(W - r), y1: wy(H - b) }), onScreen = a => atan2(sin(a) * P, cos(a));
-  const lift = p => { const b = fight.bodies[p.on], d = SiteRig.MODELS[b.model]; return d.lift * d.width / 2 * b.size * 0.848 * zoom; }, top = p => ({ x: X(p.x), y: Y(p.y) - lift(p) });
+  const view = (...m) => v.view(...m), onScreen = SiteView.onScreen, label = (...a) => SiteView.label(g, ...a);
+  const lift = p => v.lift(p), top = p => v.top(p), say = (...a) => v.say(...a), boom = (...a) => v.boom(...a), later = (...a) => v.later(...a);
   const inView = (x, y, m = 0) => { const a = X(x), b = Y(y); return a > m && a < W - m && b > m && b < H - m; };
-
-  // ── light, smoke and splinters ──────────────────────────────────────────
-  const FX = [], disc = (stops, n = 64) => { const c = document.createElement('canvas'); c.width = c.height = n * 2; const x = c.getContext('2d'), d = x.createRadialGradient(n, n, 0, n, n, n); stops.forEach(([f, s]) => d.addColorStop(f, s)); x.fillStyle = d; x.fillRect(0, 0, n * 2, n * 2); return c; };
-  const lumpy = (inner, outer, seed) => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); for (let i = 0; i < 26; i++) { const a = i * 2.4 + seed, r = 34 * Math.sqrt((i + 0.5) / 26), q = 12 + 16 * abs(sin(i * 3.7 + seed)), px = 64 + r * cos(a), py = 64 + r * sin(a), d = x.createRadialGradient(px - q * 0.3, py - q * 0.35, 0, px, py, q); d.addColorStop(0, inner); d.addColorStop(1, outer); x.fillStyle = d; x.fillRect(0, 0, 128, 128); } return c; };
-  const FIRE = [1, 5, 9].map(s => lumpy('rgba(255,226,130,.62)', 'rgba(255,96,16,0)', s)), ACIDFIRE = [2, 6].map(s => lumpy('rgba(226,255,150,.62)', 'rgba(110,190,10,0)', s)), SMOKE = [3, 7, 11].map(s => lumpy('rgba(104,98,100,.32)', 'rgba(44,40,44,0)', s)), GLOW = disc([[0, 'rgba(255,240,200,1)'], [0.25, 'rgba(255,170,70,.55)'], [1, 'rgba(255,90,10,0)']]), GREEN = disc([[0, 'rgba(240,255,200,1)'], [0.25, 'rgba(166,240,42,.5)'], [1, 'rgba(100,180,10,0)']]), RED = disc([[0, 'rgba(255,200,180,1)'], [0.3, 'rgba(255,60,40,.5)'], [1, 'rgba(255,20,10,0)']]), CYAN = disc([[0, 'rgba(230,255,255,1)'], [0.3, 'rgba(74,210,255,.5)'], [1, 'rgba(30,140,255,0)']]);
-  const add = (o) => { if (FX.length < 420) FX.push({ t: 0, life: 0.6, x: 0, y: 0, vx: 0, vy: 0, r0: 10, r1: 20, spin: 0, a: random() * 6, high: 0, ...o }); };
-  function boom(x, y, size, high = 0, acid = false) {
-    const n = clamp(round(size / 11), 5, 26); add({ kind: 'glow', pic: acid ? GREEN : GLOW, x, y, high, r0: size * 1.5, r1: size * 0.6, life: 0.3 }); add({ kind: 'ring', x, y, high, r0: size * 0.2, r1: size * 1.25, life: 0.55, acid });
-    for (let i = 0; i < n; i++) { const a = random() * TAU, q = random() ** 0.6, v = size * 1.5 * q; add({ kind: 'smoke', pic: SMOKE[i % 3], x, y, high, vx: cos(a) * v * 0.7, vy: sin(a) * v * 0.7, r0: size * 0.22, r1: size * (0.5 + 0.3 * random()), life: 0.9 + random() * 0.9, spin: random() - 0.5, wait: 0.06 }); }
-    for (let i = 0; i < n; i++) { const a = random() * TAU, q = random() ** 0.6, v = size * 1.9 * q; add({ kind: 'fire', pic: acid && i % 2 ? ACIDFIRE[i % 4 >> 1] : FIRE[i % 3], x, y, high, vx: cos(a) * v, vy: sin(a) * v, r0: size * 0.3, r1: size * (0.42 + 0.2 * random()), life: 0.35 + random() * 0.35, spin: random() * 3 - 1.5 }); }
-    if (size > 50) for (let i = 0; i < n * 0.8; i++) { const a = random() * TAU, v = size * (1.5 + 3 * random()); add({ kind: 'bit', x, y, high, vx: cos(a) * v, vy: sin(a) * v, r0: 2 + random() * size * 0.045, life: 0.7 + random() * 0.8, spin: random() * 14 - 7, col: ['#dccfb0', '#46434c', '#5b5860', '#d0a04a'][i % 4] }); }
-    shake = max(shake, min(1, size / 260));
-  }
-  const spark = (x, y, high, pic, n = 5) => { add({ kind: 'glow', pic, x, y, high, r0: 26, r1: 8, life: 0.14 }); for (let i = 0; i < n; i++) { const a = random() * TAU, v = 60 + 160 * random(); add({ kind: 'line', x, y, high, vx: cos(a) * v, vy: sin(a) * v, r0: 1.6, life: 0.22 + random() * 0.15, col: pic === CYAN ? '#9fe8ff' : pic === GREEN ? '#d6ff7a' : '#ffd27a' }); } };
-  function drawFx(under) {
-    for (const f of FX) { if ((f.kind === 'smoke') !== under || f.wait > f.t) continue; const u = f.t / f.life, x = X(f.x), y = Y(f.y) - f.high, r = (f.r0 + (f.r1 - f.r0) * (1 - (1 - u) ** 2)) * zoom; if (x < -r || x > W + r || y < -r || y > H + r) continue;
-      if (f.kind === 'smoke' || f.kind === 'fire') { g.globalCompositeOperation = f.kind === 'fire' ? 'lighter' : 'source-over'; g.globalAlpha = f.kind === 'fire' ? (1 - u) ** 0.8 : min(1, u * 6) * (1 - u) * (f.thin || 0.9); const c = cos(f.a + f.spin * f.t), s = sin(f.a + f.spin * f.t); g.save(); g.translate(x, y); g.transform(c, s, -s, c, 0, 0); g.drawImage(f.pic, -r, -r, r * 2, r * 2); g.restore(); }
-      else if (f.kind === 'glow') { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - u; g.drawImage(f.pic, x - r, y - r, r * 2, r * 2); }
-      else if (f.kind === 'ring') { g.globalCompositeOperation = 'lighter'; g.globalAlpha = (1 - u) ** 1.5; g.lineWidth = max(1, 9 * (1 - u) * zoom); g.strokeStyle = f.acid ? '#c8ff50' : '#ffc070'; g.beginPath(); g.ellipse(x, y, r, r * P, 0, 0, TAU); g.stroke(); }
-      else if (f.kind === 'bit') { g.globalCompositeOperation = 'source-over'; g.globalAlpha = min(1, 3 - 3 * u); g.fillStyle = f.col; g.save(); g.translate(x, y); g.rotate(f.a + f.spin * f.t); g.beginPath(); const q = f.r0 * zoom + 0.6; g.moveTo(-q, -q * 0.6); g.lineTo(q, -q); g.lineTo(q * 0.5, q); g.closePath(); g.fill(); g.restore(); }
-      else { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - u; g.strokeStyle = f.col; g.lineWidth = f.r0; g.beginPath(); g.moveTo(x, y); g.lineTo(x - f.vx * 0.05 * zoom, y - f.vy * 0.05 * zoom); g.stroke(); } }
-    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  }
 
   // ── input: hold to fly, tap to lock ─────────────────────────────────────
   const pickAt = (x, y) => { let best = null, d0 = 1e9; for (const t of [...fight.targets(), ...guards]) { const m = t.kind === 'missile' || t.kind === 'guard', at = m ? { x: X(t.x), y: Y(t.y) } : top(t), d = hypot(at.x - x, at.y - (m ? 0 : 18 * zoom) - y), r = max(CONFIG.tapPickR, t.r * zoom * 1.25); if (d < r && d - (m ? 14 : 0) < d0) { d0 = d - (m ? 14 : 0); best = t; } } return best; };
   const setLock = t => { if (lock === t && t.kind !== 'missile') { lock = null; sfx('drop'); return; } if (t.kind === 'missile' && lock && lock.kind !== 'missile') before = lock; lock = t; sfx('grab'); };
   const inBox = (x, y, r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h, CONSOLE = () => ({ x: W / 2 + 23, y: 8, w: 56, h: 28 });
   const skill = i => { if (ship.dead || fight.phase === 'cleared' && over) return; if (i === 0 && ship.sh <= 0) { ship.sh = SHIELD.every; ship.shield = min(HULL.shieldMax, ship.shield + SHIELD.add); rig.hit(0); sfx('buy'); } if (i === 1 && ship.bu <= 0) { ship.bu = BURN.every; ship.burn = BURN.time; sfx('boost'); } };
-  const tool = x => { if (x === 'survey') { sweep = 3; sfx('grab'); } else if (loot) say(loot.x, loot.y, 'FLY OVER IT', '#ffd27a'); else { const n = lock && lock.kind !== 'missile' ? lock : fight.next(ship); if (n) { sweep = 1.5; hint = [describe(n), time + 4]; sfx('buy'); } } };
+  const tool = x => { if (x === 'survey') { sweep = 3; sfx('grab'); } else if (loot) say(loot.x, loot.y, 'FLY OVER IT', '#ffd27a'); else { const n = lock && lock.kind !== 'missile' ? lock : fight.next(ship); if (n) { sweep = 1.5; v.tell(describe(n), 4); sfx('buy'); } } };
   cv.addEventListener('pointerdown', e => {
     e.preventDefault(); cv.setPointerCapture(e.pointerId); const x = e.clientX, y = e.clientY; if (mode === 'view') { press = { x, y, h: vHead, view: 1 }; return; } if (inBox(x, y, CONSOLE())) { $('menu').classList.add('show'); return; }
     const c = ForgeHUD.bottomCluster(); if (inBox(x, y, c.survey)) return tool('survey'); if (inBox(x, y, c.scan)) return tool('scan'); for (let i = 0; i < 2; i++) { const s = slots(i + 1); if (inBox(x, y, s)) return skill(i); }
@@ -10001,15 +10274,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SiteFight;
     if (ship.dead) return; ship.by = by; ship.calm = 0; rig.hit(atan2((y - ship.y) * P, x - ship.x)); const s = min(ship.shield, d); ship.shield -= s; d -= s; if (s) ship.rim = 1; const a = min(ship.armor, d * (1 - HULL.res.armor)); ship.armor -= a; d -= a / (1 - HULL.res.armor); if (d > 0.5) { ship.hull -= d; ship.flash = 1; }
     if (ship.hull <= 0) { ship.hull = 0; ship.dead = 1e-6; lock = null; boom(ship.x, ship.y, 130); sfx('boom'); }
   }
-  const say = (x, y, s, col) => { if (texts.some(t => t.s === s && t.t < 0.5)) return; texts.push({ x, y, s, col, t: 0 }); };
-  const NAME = { generator: 'GENERATOR', twin: 'TWIN GENERATOR', mast: 'WATCH MAST', silo: 'SILO', hive: 'HIVE', core: 'CORE', launcher: 'LAUNCHER', ion: 'ION CANNON', flak: 'FLAK TURRET' };
+  const NAME = Object.fromEntries(Object.entries(SITE_FIGHT.kinds).map(([k, v]) => [k, v.name]));
   const DOES = { generator: 'feeds the shield', twin: 'one of two that feed the shield: both within 20 s', mast: 'the eyes of the turrets', silo: 'gives the launcher a second missile', hive: 'sends the guards', core: 'the heart of the site', launcher: 'homing missiles: outrun them, shoot them, lose them behind rock', ion: 'a slow beam: circle, or put rock between', flak: 'do not fly straight in' }, describe = p => (NAME[p.kind] || 'GUARD') + ': ' + (DOES[p.kind] || 'comes from the hive');
   let block = '';
   function guns(dt) {
     if (lock && (lock.kind === 'guard' ? lock.hp <= 0 : !fight.targets().includes(lock))) { lock = before && !before.dead ? before : null; before = null; } ship.gun = max(0, ship.gun - dt); block = ''; if (!lock || ship.dead) return; const d = hypot(lock.x - ship.x, lock.y - ship.y), flying = lock.kind === 'missile' || lock.kind === 'guard';
     if (d > GUN.range + lock.r) { block = 'OUT OF RANGE'; return; } if (fight.block(ship.x, ship.y, lock.x, lock.y, flying ? [] : [lock.on]) < 1) { block = 'ROCK IN THE WAY'; return; } if (ship.gun > 0) return; ship.gun = GUN.every;
-    const r = lock.kind === 'guard' ? (lock.hp -= GUN.dmg, { stop: null }) : fight.hurt(lock.id, GUN.dmg, ship), a = atan2((lock.y - ship.y) * P, lock.x - ship.x), at = flying ? { x: X(lock.x), y: Y(lock.y) } : top(lock), h = flying ? 0 : lift(lock) + 16 * zoom; rig.fire('laser'); sfx('shot');
-    bolts.push({ t: 0, to: lock, high: h, stop: r.stop }); spark(lock.x + (random() - 0.5) * 20, lock.y, h, r.stop ? GREEN : CYAN, r.stop ? 3 : 5); if (pieces.has(lock)) { if (r.stop) pieces.get(lock).hit(a + PI); } if (r.stop) { block = r.stop === 'lids' ? 'SHUT' : 'SHIELDED'; } if (lock.kind === 'guard' && lock.hp <= 0) { boom(lock.x, lock.y, 46); sfx('crunch'); guards = guards.filter(q => q !== lock); }
+    const r = lock.kind === 'guard' ? (lock.hp -= GUN.dmg, { stop: null }) : fight.hurt(lock.id, GUN.dmg, ship), a = atan2((lock.y - ship.y) * P, lock.x - ship.x); rig.fire('laser'); sfx('shot');
+    bolts.push({ t: 0, to: lock, stop: r.stop }); if (lock.kind !== 'guard') v.spark(lock, r.stop); if (r.stop) block = r.stop === 'lids' ? 'SHUT' : 'SHIELDED'; if (lock.kind === 'guard' && lock.hp <= 0) { boom(lock.x, lock.y, 46); sfx('crunch'); guards = guards.filter(q => q !== lock); }
   }
   // The guards of the demo: two at a time, they circle and shoot. In the game its own ships do this.
   function wing(dt) {
@@ -10018,69 +10290,32 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SiteFight;
     shots = shots.filter(q => { const x = q.x + q.vx * dt, y = q.y + q.vy * dt; if (fight.block(q.x, q.y, x, y) < 1) return false; q.x = x; q.y = y; if (!ship.dead && hypot(x - ship.x, y - ship.y) < ship.r + 7) { hurt(60, x, y, 'guard'); return false; } return (q.t += dt) < 1.1; });
   }
   function hear(e) {
-    const p = e.part, pic = p && pieces.get(p);
-    if (e.type === 'warn') { sfx('aim'); p.warned = time; } else if (e.type === 'fire') { const a = onScreen(e.angle); pic.fire(a); sfx(p.kind === 'ion' ? 'beam' : p.kind === 'flak' ? 'crunch' : 'whoosh'); const m = pic.muzzle(a), at = top(p); for (const q of fight.missiles) if (q.by === p && q.t === 0) { q.dx = at.x + m.x - X(q.x); q.dy = at.y + m.y - Y(q.y); } add({ kind: 'glow', pic: GREEN, x: e.x, y: e.y, high: lift(p) + 14 * zoom, r0: 50, r1: 14, life: 0.2 }); if (p.kind === 'launcher' && !keyTold && fight.links.some(l => l.live && l.from.kind === 'generator')) { keyTold = true; hint = ['Their missile is your key: stay close to the generator and let it come to you', time + 9]; } }
-    else if (e.type === 'hit') { hurt(e.dmg, e.x, e.y, e.by); sfx('crunch'); if (!ship.dead) { say(ship.x, ship.y - 30, '-' + round(e.dmg), '#ff8f6b'); shake = max(shake, 0.25); } }
-    else if (e.type === 'blast') { if (e.by === 'missile') { boom(e.x, e.y, 62, 6); sfx('crunch'); } else { const at = fight.parts.find(q => q.x === e.x && q.y === e.y); boom(e.x, e.y, e.size * (e.by === 'end' ? 1 : 1.1), at ? lift(at) : 0, true); sfx('boom'); if (e.by === 'end') { ending = 0; shake = 1.6; for (let i = 0; i < 9; i++) later(0.1 + i * 0.12, () => { const a = i * 2.4, r = 60 + 26 * i; boom(e.x + r * cos(a), e.y + r * sin(a), 120, 0, i % 2); if (i % 3 === 0) sfx('boom'); }); } } }
-    else if (e.type === 'strip') { sfx('crunch'); say(p.x, p.y - 40, 'ARMOUR GONE', '#ffd27a'); for (let i = 0; i < 9; i++) add({ kind: 'bit', x: p.x, y: p.y, high: lift(p) + 10, vx: random() * 340 - 170, vy: random() * 300 - 200, r0: 6, life: 1.1, spin: 9 * random() - 4, col: '#dccfb0' }); }
-    else if (e.type === 'broke') { pic.destroy(); p.fell = time; say(p.x, p.y - 50, NAME[p.kind] + ' DOWN', '#d6ff7a'); if (p.downT > 0) hint = ['One twin is down: the other one within 20 s, or it starts again', time + 6]; }
-    else if (e.type === 'key') { say(p.x, p.y - 80, 'BROKEN BY THEIR OWN MISSILE', '#ffffff'); hint = ['Their missile did it. That works every time', time + 6]; }
-    else if (e.type === 'shieldDown') { sfx('drop_'); later(0.75, () => { say(p.x, p.y - 60, 'SHIELD DOWN', '#d6ff7a'); add({ kind: 'ring', x: p.x, y: p.y, high: lift(p), r0: 90, r1: 170, life: 0.7, acid: 1 }); }); }
-    else if (e.type === 'restart') { p.fell = 0; pieces.set(p, SiteRig.create(p.kind)); sfx('warn'); hint = ['Too slow: the twin runs again', time + 5]; } else if (e.type === 'open') { sfx('drop_'); say(p.x, p.y - 90, 'THE CORE OPENS', '#d6ff7a'); hint = ['Everything else is down. Take the core', time + 6]; }
-    else if (e.type === 'dim' && !fight.parts.some(q => q.said)) { p.said = 1; hint = ['The mast is down: the turrets see half as far', time + 5]; }
+    v.hear(e, ship); if (e.type === 'hit') hurt(e.dmg, e.x, e.y, e.by);
     else if (e.type === 'spawn') { if (inView(e.x, e.y, -60) || guards.length < 2) { guards.push({ kind: 'guard', x: e.x, y: e.y, vx: 0, vy: 120, r: 17, hp: 78, max: 78, cd: 1.6, dir: guards.length % 2 ? 1 : -1, a: PI / 2 }); sfx('warn'); say(e.x, e.y, 'GUARD', '#ff9a3c'); } }
-    else if (e.type === 'fall') { hint = ['', 0]; lock = null; for (const q of guards) later(random(), () => boom(q.x, q.y, 46)); guards = []; shots = []; } else if (e.type === 'cleared') { loot = { x: e.x, y: e.y + 10, t: 0 }; lock = null; hint = ['The site is yours. Fetch what it was guarding', time + 12]; }
+    else if (e.type === 'fall') { lock = null; for (const q of guards) later(random(), () => boom(q.x, q.y, 46)); guards = []; shots = []; } else if (e.type === 'cleared') { loot = { x: e.x, y: e.y + 10, t: 0 }; lock = null; v.tell('The site is yours. Fetch what it was guarding', 12); }
   }
-  const wait = []; const later = (t, f) => wait.push({ t, f });
   function step(dt) {
-    time += dt; clock += dt; for (const w of wait.splice(0)) if ((w.t -= dt) <= 0) w.f(); else wait.push(w); shake = max(0, shake - dt * 1.9); sweep = max(0, sweep - dt); story.t += dt; ship.flash = max(0, ship.flash - dt * 2.2); ship.rim = max(0, ship.rim - dt * 2.6);
+    time += dt; clock += dt; sweep = max(0, sweep - dt); story.t += dt; ship.flash = max(0, ship.flash - dt * 2.2); ship.rim = max(0, ship.rim - dt * 2.6);
     if (!ship.dead) fly(dt); else if ((ship.dead += dt) > 1.7 && !over) { over = 1; finish(false); }
     const n = fight.next(ship) || loot, k = 1 - exp(-dt * 6), near = 1 - clamp((hypot(ship.x, ship.y) - 700) / 500, 0, 1), ahead = n ? clamp((n.y - ship.y) * 0.4, -300, 300) : 0, tx = ship.x * (1 - 0.72 * near), ty = (ship.y + ahead) * (1 - near) + (n ? n.y * 0.35 + ship.y * 0.35 - 20 : ship.y * 0.7) * near; cam.x += (tx - cam.x) * k * 0.6; cam.y += (ty - cam.y) * k * 0.6;   // round the site the picture holds the whole of it
     const mx = W / 2 / zoom - 60, my = H / 2 / zoom / P; cam.x = clamp(cam.x, ship.x - mx, ship.x + mx); cam.y = clamp(cam.y, ship.y - my + 190, ship.y + my - 120);   // the ship never leaves the picture
     fight.step(dt, ship.dead ? null : ship, view()); if (!ship.dead) { guns(dt); wing(dt); } for (const e of fight.events.slice()) hear(e);
-    for (const m of fight.missiles) if ((m.puff = (m.puff || 0) - dt) <= 0) { m.puff = 0.035; const q = exp(-m.t * 5); add({ kind: 'smoke', pic: SMOKE[floor(random() * 3)], x: m.x - cos(m.a) * 15 + (m.dx || 0) * q / zoom, y: m.y - sin(m.a) * 15 + (m.dy || 0) * q / zoom / P, r0: 4, r1: 15, life: 0.75, thin: 1.25, vx: random() * 16 - 8, vy: random() * 16 - 8 }); }
-    for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t += dt; if (f.t >= f.life) { FX[i] = FX[FX.length - 1]; FX.pop(); continue; } const d = exp(-dt * (f.kind === 'bit' ? 0.8 : 3.4)); f.vx *= d; f.vy *= d; f.x += f.vx * dt; f.y += f.vy * dt; }
-    bolts = bolts.filter(b => (b.t += dt) < 0.13); texts = texts.filter(t => (t.t += dt) < 1.5);
-    for (const [p, pic] of pieces) { pic.damage = p.dead ? 0.6 : p.armour > 0 ? 0.3 * (1 - p.armour / p.armourMax) : 0.42 + 0.5 * (1 - p.hull / p.hullMax); pic.stripped = p.armour <= 0 ? 1 : 0; pic.open = p.guarded === 'lids' ? 0 : 1; pic.hold = p.guarded === 'shield' && !p.dead ? 1 : pic.hold > 0 && fight.links.some(l => l.to === p && l.from.fell && time - l.from.fell < 0.7) ? 1 : 0; pic.alarm = p.sees || p.mode === 'warn' ? 1 : 0; if (p.turret) pic.aim = onScreen(p.a); pic.advance(dt); }
-    for (const b of bodies) b.pic.advance(dt); if (loot) { loot.t += dt; if (!loot.got && loot.t > 1.2 && hypot(loot.x - ship.x, (loot.y - ship.y)) < 150) { loot.got = time; credits += 240 * fight.danger; sfx('sell'); say(loot.x, loot.y - 30, '+' + 240 * fight.danger + 'cr', '#ffd27a'); } if (loot.got && time - loot.got > 1.6 && !over) { over = 1; finish(true); } }
+    v.step(dt, ship.dead ? null : ship); bolts = bolts.filter(b => (b.t += dt) < 0.13);
+    if (loot) { loot.t += dt; if (!loot.got && loot.t > 1.2 && hypot(loot.x - ship.x, (loot.y - ship.y)) < 150) { loot.got = time; credits += 240 * fight.danger; sfx('sell'); say(loot.x, loot.y - 30, '+' + 240 * fight.danger + 'cr', '#ffd27a'); } if (loot.got && time - loot.got > 1.6 && !over) { over = 1; finish(true); } }
     rig.heading = onScreen(ship.heading); rig.thrust = ship.thrust ? 1 : 0; rig.boost = ship.burn > 0 ? 1 : 0; rig.damage = 1 - ship.hull / HULL.hullMax; rig.width = SHIPW * zoom; rig.advance(dt);
   }
   const LOST = { missile: 'A missile got you. Shoot them down, outrun them, or turn round a rock.', ion: 'The ion beam got you. It turns slowly: circle, or put rock between.', flak: 'The flak got you. Never fly straight at it: come from the side.', guard: 'The guards got you. Shoot them, or break the hive that sends them.', rock: 'You flew into a rock.' };
   function finish(won) { const plan = SITE_PLANS[site]; $('endTitle').textContent = won ? plan.name + ' has fallen' : 'Ship lost'; $('endText').textContent = won ? `Danger ${fight.danger}, in ${floor(clock / 60)}:${String(floor(clock % 60)).padStart(2, '0')}. Hull at ${round(ship.hull / HULL.hullMax * 100)} %.` : LOST[ship.by]; $('again').textContent = won ? 'FLY IT AGAIN' : 'TRY AGAIN'; $('end').classList.add('show'); }
 
   // ── drawing ─────────────────────────────────────────────────────────────
-  const zone = (p, r, a0, a1) => { g.beginPath(); if (a1 - a0 < TAU - 0.01) g.moveTo(X(p.x), Y(p.y)); g.ellipse(X(p.x), Y(p.y), r * zoom, r * zoom * P, 0, a0, a1); if (a1 - a0 < TAU - 0.01) g.closePath(); };
   function stars() { const S = 1.6; for (const st of STARS) { const x = (((st.x * S - cam.x * st.z * zoom) % W) + W) % W, y = (((st.y * S - cam.y * st.z * zoom * P) % H) + H) % H, q = st.z > 0.8 ? 1.6 : 1; g.globalAlpha = st.b * (0.4 + 0.6 * st.z); g.fillStyle = '#cfd8e6'; g.fillRect(x, y, q, q); } g.globalAlpha = 1; }
-  function threats() {
-    for (const p of fight.parts) { if (!p.turret || p.dead) continue; const r = fight.range(p), hot = p.sees, col = hot ? '255,86,60' : '166,240,42';
-      zone(p, r, 0, TAU); g.setLineDash([7, 9]); g.lineDashOffset = -time * 14; g.lineWidth = 1.3; g.strokeStyle = `rgba(${col},${hot ? 0.55 : 0.3})`; g.stroke(); g.setLineDash([]); if (fight.phase !== 'fight') continue;
-      const half = p.kind === 'flak' ? SiteFight.KIND.flak.cone * PI / 180 : SiteFight.SIGHT * PI / 180, d = g.createRadialGradient(X(p.x), Y(p.y), 0, X(p.x), Y(p.y), r * zoom); d.addColorStop(0, `rgba(${col},${hot ? 0.20 : 0.17})`); d.addColorStop(1, `rgba(${col},0.015)`); zone(p, r, p.a - half, p.a + half); g.fillStyle = d; g.fill(); }
-  }
-  // The warning: a line from the muzzle that closes in, thick for the beam, a red cone for the flak.
-  function warnings() {
-    for (const p of fight.parts) { if (p.dead || p.mode !== 'warn') continue; const K = SiteFight.KIND[p.kind], u = p.modeT / K.warn, a = p.a, at = top(p), m = pieces.get(p).muzzle(onScreen(a)), x = at.x + m.x, y = at.y + m.y, r = fight.range(p), ex = p.x + cos(a) * r, ey = p.y + sin(a) * r, f = fight.block(p.x, p.y, ex, ey, [p.on]), x1 = X(p.x + (ex - p.x) * f), y1 = Y(p.y + (ey - p.y) * f), on = 0.45 + 0.55 * (sin(time * (14 + 30 * u)) > 0);
-      g.globalCompositeOperation = 'lighter'; if (p.kind === 'flak') { const h = K.cone * PI / 180; zone(p, r, a - h, a + h); g.fillStyle = `rgba(255,60,30,${0.12 + 0.2 * u * on})`; g.fill(); } else { const hx = p.kind === 'launcher' ? X(ship.x) : x1, hy = p.kind === 'launcher' ? Y(ship.y) : y1; g.strokeStyle = `rgba(255,70,45,${0.35 + 0.5 * u * on})`; g.lineWidth = p.kind === 'ion' ? 1 + 5 * u : 1.6; if (p.kind === 'launcher') g.setLineDash([9, 6]); g.beginPath(); g.moveTo(x, y); g.lineTo(hx, hy); g.stroke(); g.setLineDash([]); if (p.kind === 'launcher') { const q = (34 - 14 * u) * (0.8 + zoom * 0.4); g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(hx, hy, q, i * PI / 2 + time * 2, i * PI / 2 + time * 2 + 0.9); g.stroke(); } } }
-      const s = (10 + 26 * u) * zoom * (p.kind === 'ion' ? 2 : 1.2); g.drawImage(p.kind === 'ion' ? GREEN : RED, x - s, y - s, s * 2, s * 2); g.globalCompositeOperation = 'source-over'; }
-  }
-  function beams() { g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; for (const b of fight.beams) { const at = top(b.part), m = pieces.get(b.part).muzzle(onScreen(atan2(b.y1 - b.y, b.x1 - b.x))), x = at.x + m.x, y = at.y + m.y, x1 = X(b.x1), y1 = Y(b.y1), k = (1 - b.t / b.life) ** 0.6; for (const [w, c] of [[40, `rgba(120,200,20,${0.25 * k})`], [20, `rgba(166,240,42,${0.55 * k})`], [8, `rgba(246,255,214,${k})`]]) { g.lineWidth = w * zoom * (0.7 + 0.3 * k); g.strokeStyle = c; g.beginPath(); g.moveTo(x, y); g.lineTo(x1, y1); g.stroke(); } const s = 60 * zoom * k; g.drawImage(GREEN, x1 - s, y1 - s, s * 2, s * 2); }
-    for (const q of fight.pellets) { const x = X(q.x), y = Y(q.y) - 14 * zoom * (1 - q.t / q.life); g.strokeStyle = 'rgba(255,190,90,.9)'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x - q.vx * 0.028 * zoom, y - q.vy * 0.028 * zoom * P); g.stroke(); g.drawImage(GLOW, x - 7, y - 7, 14, 14); }
-    for (const q of shots) { const x = X(q.x), y = Y(q.y); g.drawImage(GREEN, x - 9, y - 9, 18, 18); }
-    for (const b of bolts) { const x = X(b.to.x), y = Y(b.to.y) - b.high, a = ship.heading, sx = X(ship.x) + cos(a) * 12 * zoom, sy = Y(ship.y) + sin(a) * 12 * zoom, k = 1 - b.t / 0.13; g.lineWidth = 5 * k; g.strokeStyle = 'rgba(40,170,255,.5)'; g.beginPath(); g.moveTo(sx, sy); g.lineTo(x, y); g.stroke(); g.lineWidth = 1.8; g.strokeStyle = `rgba(220,250,255,${k})`; g.stroke(); } g.globalCompositeOperation = 'source-over'; g.lineCap = 'butt'; }
-  const label = (s, x, y, col, size = 10, a = 1) => { g.font = `bold ${size}px ui-monospace, Menlo, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = a; g.lineWidth = 3; g.strokeStyle = 'rgba(5,7,13,.85)'; g.lineJoin = 'round'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); g.globalAlpha = 1; };
+  function bullets() { g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; for (const q of shots) { const x = X(q.x), y = Y(q.y); g.drawImage(SiteView.art().green, x - 9, y - 9, 18, 18); }
+    for (const b of bolts) { const to = b.to.kind === 'guard' ? { x: X(b.to.x), y: Y(b.to.y) } : v.heart(b.to), x = to.x, y = to.y, a = ship.heading, sx = X(ship.x) + cos(a) * 12 * zoom, sy = Y(ship.y) + sin(a) * 12 * zoom, k = 1 - b.t / 0.13; g.lineWidth = 5 * k; g.strokeStyle = 'rgba(40,170,255,.5)'; g.beginPath(); g.moveTo(sx, sy); g.lineTo(x, y); g.stroke(); g.lineWidth = 1.8; g.strokeStyle = `rgba(220,250,255,${k})`; g.stroke(); } g.globalCompositeOperation = 'source-over'; g.lineCap = 'butt'; }
   const bar = (x, y, w, f, col) => { g.fillStyle = 'rgba(5,7,13,.8)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x - w / 2, y, w, 3); g.fillStyle = col; g.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 3); };
   function signs() {
-    const goal = fight.phase === 'fight' && !ship.dead ? fight.next(ship) : null;
-    for (const p of fight.parts) { if (p.dead && !(p.downT > 0) || fight.phase !== 'fight') continue; const at = top(p), y = at.y + (SiteRig.MODELS[p.kind].width * 0.27 + 12) * zoom + 8, w = 54;
-      if (p.dead) { label('RESTARTS IN ' + Math.ceil(p.downT), at.x, y, '#ffb040', 10); bar(at.x, y + 9, w, p.downT / SiteFight.PAIR, '#ffb040'); continue; } label(NAME[p.kind], at.x, y, p === goal ? '#d6ff7a' : '#c9d3e0', 9.5); if (p.guarded) label(p.guarded === 'lids' ? 'SHUT' : '⛨ SHIELDED', at.x, y + 12, '#a6f02a', 9.5); else { bar(at.x, y + 8, w, p.armour / p.armourMax, '#ffb040'); bar(at.x, y + 14, w, p.hull / p.hullMax, '#ff5060'); }
-      if (p.kind === 'generator' || p.kind === 'twin') { if (p.jam > 0.02) { zone(p, SiteFight.MISSILE.hug, -PI / 2, -PI / 2 + TAU * p.jam); g.lineWidth = 2.5; g.strokeStyle = p.jam >= 1 ? `rgba(255,255,255,${0.6 + 0.3 * sin(time * 8)})` : 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(X(p.x), Y(p.y), SiteFight.MISSILE.hug * zoom, SiteFight.MISSILE.hug * zoom * P, 0, -PI / 2, -PI / 2 + TAU * p.jam); g.stroke(); if (p.jam >= 1) label(fight.missiles.length ? 'LET IT COME' : 'MISSILES BLIND HERE', at.x, at.y - 62 * zoom - 12, '#ffffff', 10); } } }
     for (const q of guards) bar(X(q.x), Y(q.y) - 24, 26, q.hp / q.max, '#ff5060');
-    if (goal && !lock) { const at = top(goal), b = 1 + 0.12 * sin(time * 6), r = goal.r * zoom * 1.5 * b, y = at.y - 14 * zoom; g.strokeStyle = '#d6ff7a'; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(at.x, y, r, i * PI / 2 + 0.4, i * PI / 2 + 1.17); g.stroke(); } label('TAP TO LOCK', at.x, y - r - 9, '#d6ff7a', 11); }
-    if (lock) { const f = lock.kind === 'missile' || lock.kind === 'guard', at = f ? { x: X(lock.x), y: Y(lock.y) } : top(lock), r = max(14, lock.r * zoom * 1.35), y = at.y - (f ? 0 : 14 * zoom), c = block ? '#8fa3b8' : '#4ad2ff'; g.strokeStyle = c; g.lineWidth = 2; g.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(at.x + a * r, y + b * r * 0.55); g.lineTo(at.x + a * r, y + b * r); g.lineTo(at.x + a * r * 0.55, y + b * r); } g.stroke(); if (block) label(block, at.x, y - r - 8, block === 'SHIELDED' || block === 'SHUT' ? '#a6f02a' : '#c9d3e0', 10);
-      if (block === 'OUT OF RANGE') { g.setLineDash([3, 8]); g.lineWidth = 1; g.strokeStyle = 'rgba(74,210,255,.35)'; g.beginPath(); g.ellipse(X(ship.x), Y(ship.y), GUN.range * zoom, GUN.range * zoom * P, 0, 0, TAU); g.stroke(); g.setLineDash([]); } }
-    for (const m of fight.missiles) { const x = X(m.x), y = Y(m.y); if (lock !== m) { const r = 13 + 2 * sin(time * 12); g.strokeStyle = 'rgba(255,96,60,.9)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.stroke(); } }
-    // marks at the edge for everything that is out of the picture
-    const v = view(22, 176, 22, 172); for (const q of fight.pointers(v)) { const t = q.target; if (inView(t.x, t.y, 10)) continue; const hot = t.kind === 'missile' || t.mode === 'warn', x = X(q.x), y = Y(q.y), a = onScreen(q.angle), big = hot ? 13 : t === goal ? 12 : 8; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = hot ? '#ff5a3c' : t === goal ? '#d6ff7a' : 'rgba(180,195,210,.75)'; g.strokeStyle = '#05070d'; g.lineWidth = 2; g.beginPath(); g.moveTo(big, 0); g.lineTo(-big * 0.7, -big * 0.75); g.lineTo(-big * 0.3, 0); g.lineTo(-big * 0.7, big * 0.75); g.closePath(); g.stroke(); g.fill(); g.restore(); if (hot || t === goal) label(t.kind === 'missile' ? 'MISSILE' : NAME[t.kind], clamp(x, 44, W - 44), y + 18, hot ? '#ff8f6b' : '#d6ff7a', 9.5); }
-    for (const t of texts) label(t.s, X(t.x), Y(t.y) - 30 * t.t - 26 * zoom, t.col, 11.5, min(1, 3 - 2 * t.t));
+    if (lock && lock.kind === 'guard') { const r = 18, x = X(lock.x), y = Y(lock.y); g.strokeStyle = block ? '#8fa3b8' : '#4ad2ff'; g.lineWidth = 2; g.strokeRect(x - r, y - r, r * 2, r * 2); if (block) label(block, x, y - r - 8, '#c9d3e0', 10); }
+    if (block === 'OUT OF RANGE') { g.setLineDash([3, 8]); g.lineWidth = 1; g.strokeStyle = 'rgba(74,210,255,.35)'; g.beginPath(); g.ellipse(X(ship.x), Y(ship.y), GUN.range * zoom, GUN.range * zoom * P, 0, 0, TAU); g.stroke(); g.setLineDash([]); }
   }
   const LAS = { cat: 'weapon', weapon: { type: 'laser' } }, SHLD = { cat: 'skill', skill: { skill_fn: 'shield_regen' } }, AFTER = { cat: 'skill', skill: { skill_fn: 'afterburner' } };
   function hud() {
@@ -10088,23 +10323,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SiteFight;
     const b = CONSOLE(); g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 7); g.fillStyle = 'rgba(20,28,42,.85)'; g.fill(); g.strokeStyle = '#3a4a5e'; g.lineWidth = 1; g.stroke(); g.fillStyle = '#e8edf4'; g.font = 'bold 12px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CONSOLE', b.x + b.w / 2, b.y + b.h / 2 + 1);
     const c = ForgeHUD.bottomCluster(); for (const [r, s, col] of [[c.survey, '⊙ SURVEY', '#4ad2ff'], [c.scan, '⊕ SCAN', '#ff9a3c']]) { g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, 7); g.fillStyle = 'rgba(16,23,34,.9)'; g.fill(); g.strokeStyle = 'rgba(90,108,130,.8)'; g.stroke(); g.fillStyle = col; g.font = 'bold 10px monospace'; g.textAlign = 'center'; g.fillText(s, r.x + r.w / 2, r.y + r.h / 2 + 1); }
     // what to do now, one line, over the buttons
-    const goal = fight.phase === 'fight' && !ship.dead ? fight.next(ship) : null, held = goal && fight.links.some(l => l.from === goal && l.to.guarded === 'shield'); let line = ''; if (hint && time < hint[1]) line = hint[0]; else if (goal) line = held ? (goal.kind === 'twin' ? '⚠ Shield holds: break both generators within 20 s' : '⚠ Shield holds: break the generator first') : { launcher: 'Shield is down: take out the launcher', ion: 'Shield is down: take out the ion cannon', mast: 'Break the mast and the turrets see half as far', flak: 'Take out the flak turret: come from the side', core: 'The core is open: finish it' }[goal.kind] || 'Break the ' + NAME[goal.kind].toLowerCase(); if (goal && goal.kind === 'launcher' && !fight.links.some(l => l.to === goal && l.does === 'shield')) line = hint && time < hint[1] ? line : 'Take out the launcher: shoot its missiles down';
-    if (line) { g.font = 'bold 12px ui-monospace, Menlo, monospace'; const words = line.split(' '), rows = [''], full = g.measureText(line).width, room = min(330, W - 40), fitw = full > room ? max(full / Math.ceil(full / room) * 1.15, 120) : room; for (const w of words) if (g.measureText(rows[rows.length - 1] + ' ' + w).width > fitw) rows.push(w); else rows[rows.length - 1] += (rows[rows.length - 1] ? ' ' : '') + w; rows.forEach((r, i) => label(r, W / 2, c.gridY - 14 - (rows.length - 1 - i) * 16, '#ffe0a0', 12)); }
+    const line = v.line(ship.dead ? null : ship); if (line) SiteView.lines(g, line, W / 2, c.gridY - 14, min(330, W - 40));
     if (story.t < 5.5) { const a = min(1, story.t * 2.5, (5.5 - story.t) * 1.5), pl = SITE_PLANS[site], y = W < 500 ? 176 : 66; label(pl.name.toUpperCase(), W / 2, y, '#f3eede', 19, a); label('danger ' + fight.danger + ' · ' + pl.type.replace('_', ' '), W / 2, y + 20, '#d6ff7a', 11, a); g.font = 'bold 11px ui-monospace, Menlo, monospace'; pl.lore.forEach((s, i) => { const long = W < 480 && g.measureText(s).width > W - 30; if (long) { const m = s.lastIndexOf(' ', s.length / 2 + 6); label(s.slice(0, m), W / 2, y + 42 + i * 32, '#b9c4d2', 11, a); label(s.slice(m + 1), W / 2, y + 56 + i * 32, '#b9c4d2', 11, a); } else label(s, W / 2, y + 42 + i * (W < 480 ? 32 : 18), '#b9c4d2', 11, a); }); }
   }
-  const PX = 1; let reels = null, ready = false;
+  let reel = null, ready = false;
   function draw() {
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#05070d'; g.fillRect(0, 0, W, H); if (shake > 0) g.translate((random() - 0.5) * 15 * shake * shake, (random() - 0.5) * 15 * shake * shake); stars();
-    const seen = []; const visible = (x, y, r) => X(x) > -r * zoom && X(x) < W + r * zoom && Y(y) > -r * 1.4 * zoom && Y(y) < H + r * zoom; for (const { b, pic } of bodies) if (visible(b.x, b.y, 220)) seen.push(pic); for (const [p, pic] of pieces) if (visible(p.x, p.y, 160)) seen.push(pic); SiteRig.render(seen, zoom, dpr); if (!ship.dead) ShipRig.render([rig], dpr);
-    threats(); for (const { b, pic } of bodies.slice().sort((p, q) => p.b.y - q.b.y)) if (seen.includes(pic)) pic.draw(g, X(b.x), Y(b.y));
-    for (const l of fight.links) { const a = pieces.get(l.from), b = pieces.get(l.to), A = top(l.from), B = top(l.to); if (!seen.includes(a) && !seen.includes(b)) continue; const sa = a.place(a.def.socket || [0, 0, 0]), sb = b.place(b.def.socket || [0, 0, 0]), s = Math.sign(B.x - A.x), f = l.from.fell ? (time - l.from.fell) / 0.7 : 0; SiteRig.cable(g, { x: A.x + sa.x + s * 24 * zoom, y: A.y + sa.y }, { x: B.x + sb.x - s * 26 * zoom, y: B.y + sb.y }, { on: l.to.dead && !f ? 0 : l.does === 'power' ? 0.6 : 1 + 0.6 * (sweep > 0), cut: l.from.dead ? clamp(f, 0, 1) : 0, t: time, k: zoom * 1.05 }); }
-    for (const [p, pic] of [...pieces].sort((a, b) => a[0].y - b[0].y)) if (seen.includes(pic)) { const at = top(p), r = pic.width * 0.42; g.fillStyle = 'rgba(4,4,8,.34)'; g.beginPath(); g.ellipse(at.x + r * 0.13, at.y + r * 0.2, r, r * 0.6, 0, 0, TAU); g.fill(); pic.draw(g, at.x, at.y); }
-    warnings(); drawFx(true); if (loot && !loot.got && loot.t > 0.4) crate();
-    for (const m of fight.missiles) { const q = exp(-m.t * 5), x = X(m.x) + (m.dx || 0) * q, y = Y(m.y) + (m.dy || 0) * q, a = onScreen(m.a); g.globalCompositeOperation = 'lighter'; const s = (15 + 4 * random()) * (0.6 + zoom * 0.6); g.drawImage(GLOW, x - cos(a) * 15 * zoom - s, y - sin(a) * 15 * zoom - s, s * 2, s * 2); g.globalCompositeOperation = 'source-over'; reels.missile.draw(g, x, y, a, 0.55 + zoom * 0.55); }
-    for (const q of guards) reels.guard.draw(g, X(q.x), Y(q.y), onScreen(q.a), 0.3 + zoom * 0.75); if (!ship.dead) rig.draw(g, X(ship.x), Y(ship.y)); beams(); drawFx(false); if (sweep > 0) { const r = (3 - sweep) * 420; g.strokeStyle = `rgba(74,210,255,${sweep / 5})`; g.lineWidth = 2; g.beginPath(); g.ellipse(X(ship.x), Y(ship.y), r * zoom, r * zoom * P, 0, 0, TAU); g.stroke(); } signs();
-    if (ending !== null) { ending += 1 / 60; if (ending < 0.6) { g.fillStyle = `rgba(240,255,210,${0.6 * (1 - ending / 0.6) ** 2})`; g.fillRect(-20, -20, W + 40, H + 40); } } g.setTransform(dpr, 0, 0, dpr, 0, 0); hud();
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#05070d'; g.fillRect(0, 0, W, H); v.look({ x: cam.x, y: cam.y, zoom }, W, H); { const k = 15 * v.kick * v.kick; if (k) g.translate((random() - 0.5) * k, (random() - 0.5) * k); } stars();
+    v.render(dpr); if (!ship.dead) ShipRig.render([rig], dpr); const pilot = ship.dead ? null : ship; v.under(g, pilot); if (loot && !loot.got && loot.t > 0.4) crate();
+    for (const q of guards) reel.draw(g, X(q.x), Y(q.y), onScreen(q.a), 0.3 + zoom * 0.75); if (!ship.dead) rig.draw(g, X(ship.x), Y(ship.y)); v.over(g, pilot, { lock: lock && lock.kind !== 'guard' ? lock : null, block }); bullets(); if (sweep > 0) { const r = (3 - sweep) * 420; g.strokeStyle = `rgba(74,210,255,${sweep / 5})`; g.lineWidth = 2; g.beginPath(); g.ellipse(X(ship.x), Y(ship.y), r * zoom, r * zoom * P, 0, 0, TAU); g.stroke(); } signs();
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); hud();
   }
-  function crate() { const x = X(loot.x), y = Y(loot.y) - 20 * zoom + 4 * sin(time * 2.4), s = 26 * zoom + 5, u = min(1, loot.t); g.globalCompositeOperation = 'lighter'; const r = s * (2.6 + 0.3 * sin(time * 4)); g.globalAlpha = u; g.drawImage(GLOW, x - r, y - r, r * 2, r * 2); g.globalCompositeOperation = 'source-over'; for (const [c, p] of [['#d0a04a', [[-1, -0.35], [0, 0.1], [0, 1.1], [-1, 0.65]]], ['#9c7430', [[1, -0.35], [0, 0.1], [0, 1.1], [1, 0.65]]], ['#f0cf86', [[-1, -0.35], [0, -0.8], [1, -0.35], [0, 0.1]]]]) { g.fillStyle = c; g.beginPath(); p.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](x + a * s * 0.6, y + b * s * 0.6)); g.closePath(); g.fill(); g.strokeStyle = '#3b2c14'; g.lineWidth = 1; g.stroke(); } g.fillStyle = '#a6f02a'; g.fillRect(x - s * 0.08, y + s * 0.05, s * 0.16, s * 0.3); g.globalAlpha = 1; label('FLY OVER IT', x, y - s - 8, '#ffd27a', 11); }
+  function crate() { const x = X(loot.x), y = Y(loot.y) - 20 * zoom + 4 * sin(time * 2.4), s = 26 * zoom + 5, u = min(1, loot.t); g.globalCompositeOperation = 'lighter'; const r = s * (2.6 + 0.3 * sin(time * 4)); g.globalAlpha = u; g.drawImage(SiteView.art().glow, x - r, y - r, r * 2, r * 2); g.globalCompositeOperation = 'source-over'; for (const [c, p] of [['#d0a04a', [[-1, -0.35], [0, 0.1], [0, 1.1], [-1, 0.65]]], ['#9c7430', [[1, -0.35], [0, 0.1], [0, 1.1], [1, 0.65]]], ['#f0cf86', [[-1, -0.35], [0, -0.8], [1, -0.35], [0, 0.1]]]]) { g.fillStyle = c; g.beginPath(); p.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](x + a * s * 0.6, y + b * s * 0.6)); g.closePath(); g.fill(); g.strokeStyle = '#3b2c14'; g.lineWidth = 1; g.stroke(); } g.fillStyle = '#a6f02a'; g.fillRect(x - s * 0.08, y + s * 0.05, s * 0.16, s * 0.3); g.globalAlpha = 1; label('FLY OVER IT', x, y - s - 8, '#ffd27a', 11); }
 
   // ── the viewer ──────────────────────────────────────────────────────────
   let vHead = 0, vAt = 0, vPic = null, vState = {}; const ORDER = ['launcher', 'ion', 'flak', 'generator', 'twin', 'mast', 'hive', 'silo', 'core', 'rock_table', 'rock_long', 'rock_tall', 'rock_ball', 'rock_shard', 'wreck_bow', 'wreck_mid', 'wreck_stern', 'temple', 'gate', 'missile', 'guard'];
@@ -10119,11 +10348,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SiteFight;
   $('close').onclick = () => $('menu').classList.remove('show'); $('again').onclick = () => start(site); $('other').onclick = () => { $('end').classList.remove('show'); $('menu').classList.add('show'); }; const toView = () => { mode = 'view'; $('menu').classList.remove('show'); $('end').classList.remove('show'); $('view').classList.add('show'); stage(); }; $('openView').onclick = toView;
 
   // ── the loop ────────────────────────────────────────────────────────────
-  start(SITE_PLANS[FORCE.get('site')] ? FORCE.get('site') : 'cold_forge'); const PAUSE = () => $('menu').classList.contains('show');
+  if (FORCE.get('type')) SITE_PLANS.built = { ...SiteFight.plan(FORCE.get('type'), +FORCE.get('danger') || 5, +FORCE.get('seed') || 1), name: 'Built by the game', lore: [] };   // ?type=shipwreck&danger=5&seed=3: any site of the game
+  start(SITE_PLANS[FORCE.get('site')] ? FORCE.get('site') : SITE_PLANS.built ? 'built' : 'cold_forge'); const PAUSE = () => $('menu').classList.contains('show');
   let warm = 0; function load() {                                                   // meshes a few ms a frame, then the small things that fly
     if (!SiteRig.available()) { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#05070d'; g.fillRect(0, 0, W, H); label('This page needs WebGL 2', W / 2, H / 2, '#e8edf4', 14); return; }
-    const ids = [...new Set([...fight.bodies.map(b => b.model), ...fight.parts.map(p => p.kind), 'missile', 'guard'])], left = SiteRig.prepareStep(ids, 14) + (ShipRig.prepareStep(['vulture'], 6) ? 1 : 0); reels = reels || { missile: SiteRig.reel('missile', dpr), guard: SiteRig.reel('guard', dpr) };
-    if (!left && reels.missile.step() && reels.guard.step()) { if (warm++ < pieces.size + bodies.length + 4) draw(); else { ready = true; story.t = 0; clock = 0; return; } }   // the pictures are painted one a frame: all of them before the start g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#05070d'; g.fillRect(0, 0, W, H); stars(); label('HEAVY BODY SITES', W / 2, H / 2 - 12, '#d6ff7a', 16); label('building the models…', W / 2, H / 2 + 12, '#9fb0c4', 11);
+    v.look(cam, W, H); const left = [!v.build(14, dpr), SiteRig.prepareStep(['guard'], 14), ShipRig.prepareStep(['vulture'], 6)].some(Boolean); reel = reel || SiteRig.reel('guard', dpr);
+    if (!left && reel.step()) { if (warm++ < fight.parts.length + fight.bodies.length + 4) draw(); else { ready = true; story.t = 0; clock = 0; return; } }   // the pictures are painted one a frame: all of them before the start g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#05070d'; g.fillRect(0, 0, W, H); stars(); label('HEAVY BODY SITES', W / 2, H / 2 - 12, '#d6ff7a', 16); label('building the models…', W / 2, H / 2 + 12, '#9fb0c4', 11);
   }
   let last = performance.now(); const frame = now => { requestAnimationFrame(frame); const dt = min((now - last) / 1000, 1 / 20); last = now; if (DEMO.held) return; if (!ready) return load(); if (mode === 'view') return viewer(dt); if (!PAUSE()) step(dt); draw(); };
   // for the checks and the measuring: the page's own state, read from outside

@@ -384,7 +384,7 @@ Object.assign(GAME, {
           const rateMul = (hunts ? 1 : 0.55) * (FLEET.fireRateScale || 1);
           // p2drone wrappers need live coords from the drone ref
           if (tgt.kind === "p2drone" && tgt._drone) { tgt.x = tgt._drone.x; tgt.y = tgt._drone.y; }
-          if (ws.length && d.wcd <= 0 && this.dist(d.x, d.y, tgt.x, tgt.y) <= FLEET.fireRange) {
+          if (ws.length && d.wcd <= 0 && this.dist(d.x, d.y, tgt.x, tgt.y) <= FLEET.fireRange && !(tgt.takeDamage && tgt.stop(d.x, d.y))) {
             const raw = ws.reduce((a, w) => a + w.dmg, 0);
             const dmg = Math.max(1, Math.round(raw * (FLEET.dmgScale || 0.38) * (hunts ? 1 : 0.55)));
             if (tgt.kind === "p2drone" && tgt._drone) {
@@ -406,11 +406,11 @@ Object.assign(GAME, {
                   tgt.dead = true; tgt.state = "DEAD";
                   if (this.isBattleMatch && this.isBattleMatch()) this.endBattleMatch("p2_down");
                 }
-              } else if (tgt.kind !== "emplacement" && tgt.hp && tgt.hp.hull <= 0) this.onAlienKilled(tgt);
+              } else if (!tgt.takeDamage && tgt.hp && tgt.hp.hull <= 0) this.onAlienKilled(tgt);
             }
             d.wcd = (1 / ((ws[0].fireRate || 1) * rateMul));
             DronePilot.shot(d, ws[0]);
-            burst(tgt.x, tgt.y, FLEET.classes[this.droneClass(d)].col, 2);
+            { const at = tgt.flat || tgt; burst(at.x, at.y, FLEET.classes[this.droneClass(d)].col, 2); }
           }
         }
       }

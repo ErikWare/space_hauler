@@ -1,32 +1,87 @@
-// sites.js — heavy body sites as data: bodies to stand on, buildings and turrets on them, and what feeds what.
-//
-// bodies: [model, x, y, turn, size] in world units from the middle of the site; a body is solid, so it is cover too. Models and their
-//         sizes: site_rig.js. parts: { id, kind, on (index of the body), dx, dy (from its middle) }.
-// links:  [from, to], ids of parts; what a link does is set by the kind it starts from (site_fight.js, FEEDS).
-// type:   asteroid_cluster, shipwreck, alien_derelict, as in src/game/sites.js.
-const SITE_PLANS = {
-  cold_forge: { name: 'The Cold Forge', type: 'asteroid_cluster', danger: 4,
-    lore: ['Something smelted ore here before there were ships.', 'The fires are out. The guns are not.'],
-    bodies: [['rock_table', -178, 70, 0.1, 1], ['rock_table', 182, -112, 2.6, 0.98], ['rock_ball', 24, 236, 0.4, 0.95], ['rock_long', -96, -330, 0.5, 0.8], ['rock_shard', 236, 214, 0.2, 0.8], ['rock_ball', -262, 330, 2.2, 0.7]],
-    parts: [{ id: 'forge', kind: 'generator', on: 0 }, { id: 'warden', kind: 'launcher', on: 1 }],
-    links: [['forge', 'warden']] },
+// sites.js — heavy body sites as data: all numbers of the fight, the grounds a site can stand on, and what stands on them.
+// SiteFight.plan() (site_fight.js) makes one site of it from type, danger and id.
 
-  long_tooth: { name: 'The Long Tooth', type: 'shipwreck', danger: 5,
-    lore: ['The Krag carrier Hammerfall went out with nine hundred crew.', 'Its transponder still answers, in no language of theirs.'],
-    bodies: [['wreck_stern', -178, 150, 0.35, 1.05], ['wreck_mid', 128, -40, -0.3, 1], ['wreck_bow', -150, -270, -0.75, 1], ['rock_ball', 40, 260, 1.2, 0.6], ['rock_ball', -210, -60, 3.1, 0.55]],
-    parts: [{ id: 'watcher', kind: 'mast', on: 0, dx: 34, dy: 4 }, { id: 'spitter', kind: 'launcher', on: 1, dx: 20, dy: 0 }, { id: 'tooth', kind: 'flak', on: 2, dx: 0, dy: 0 }],
-    links: [['watcher', 'spitter'], ['watcher', 'tooth']] },
-
-  shut_eye: { name: 'Temple of the Shut Eye', type: 'alien_derelict', danger: 6,
-    lore: ['The door has been closed since before the first chart.', 'The lamps beside it are lit fresh every day.'],
-    bodies: [['temple', 0, -330, 0, 0.95], ['rock_table', -196, 130, 1.4, 0.86], ['rock_table', 200, 150, 3.4, 0.86], ['gate', 0, 380, 0, 1], ['rock_tall', 0, -10, 1.1, 0.95]],
-    parts: [{ id: 'gaze', kind: 'ion', on: 4 }, { id: 'left', kind: 'twin', on: 1 }, { id: 'right', kind: 'twin', on: 2 }, { id: 'claw', kind: 'flak', on: 0, dx: 0, dy: 104 }],
-    links: [['left', 'gaze'], ['right', 'gaze']] },
-
-  black_choir: { name: 'The Black Choir', type: 'asteroid_cluster', danger: 7,
-    lore: ['Pilots hear singing on the open band out here.', 'Those who went closer to listen are part of it now.'],
-    bodies: [['rock_table', 0, -40, 0.6, 1.35], ['rock_table', -224, 250, 2.2, 0.84], ['rock_table', 226, 256, 0.2, 0.84], ['rock_tall', -226, -290, 0.4, 0.95], ['rock_table', 222, -270, 1.3, 0.92], ['rock_long', 0, -470, 0.1, 0.95], ['rock_ball', 0, 330, 1.7, 0.8]],
-    parts: [{ id: 'choir', kind: 'core', on: 0 }, { id: 'east', kind: 'twin', on: 2 }, { id: 'west', kind: 'twin', on: 1 }, { id: 'watcher', kind: 'mast', on: 3 }, { id: 'brood', kind: 'hive', on: 4, dx: 0, dy: 6 }, { id: 'hymn', kind: 'launcher', on: 5, dx: -62, dy: 0 }, { id: 'store', kind: 'silo', on: 5, dx: 62, dy: 0 }, { id: 'gaze', kind: 'ion', on: 6 }],
-    links: [['east', 'hymn'], ['west', 'hymn'], ['watcher', 'hymn'], ['watcher', 'gaze'], ['store', 'hymn'], ['choir', 'east'], ['choir', 'west'], ['choir', 'watcher'], ['choir', 'brood'], ['choir', 'store']] },
+const SITE_FIGHT = {
+  // hp: [armour, hull] at danger 4; strength: what each danger more or less adds to hp and damage
+  strength: 0.12,
+  kinds: {
+    generator: { name: 'GENERATOR', r: 44, hp: [420, 260] }, twin: { name: 'TWIN GENERATOR', r: 40, hp: [230, 170] }, mast: { name: 'WATCH MAST', r: 36, hp: [200, 160] }, silo: { name: 'SILO', r: 42, hp: [220, 160] }, hive: { name: 'HIVE', r: 58, hp: [420, 300] }, core: { name: 'CORE', r: 78, hp: [560, 700] },
+    // range, turn (degrees a second), warn (seconds between the warning and the shot), reload, dmg
+    launcher: { name: 'LAUNCHER', r: 44, hp: [340, 380], turret: 1, range: 600, turn: 62, warn: 1, reload: 3.2, dmg: 260 },
+    ion: { name: 'ION CANNON', r: 46, hp: [300, 340], turret: 1, range: 600, turn: 40, slow: 11, warn: 1.7, reload: 4.2, dmg: 430, width: 13, burn: 0.45 },
+    flak: { name: 'FLAK TURRET', r: 40, hp: [240, 260], turret: 1, range: 270, turn: 95, slow: 30, warn: 0.6, reload: 1.7, dmg: 95, shots: 9, cone: 21, speed: 560 },
+  },
+  // Beside its big shot every turret that sees the ship fires a light gun that does not miss: some damage always comes through.
+  // every: seconds between two rounds; spare: the part of dmg a ship escapes that circles at `at` radians a second or more.
+  gun: { every: 0.9, dmg: 30, spare: 0.6, at: 1 },
+  // A missile spares the buildings of its site, until the ship has stayed within hug of one for jam seconds: then it is blind to it; blast: how far it reaches there, past the edge of the rock it stands on
+  missile: { name: 'MISSILE', speed: 310, launch: 170, turn: 2.1, life: 6.5, r: 13, hp: 20, hug: 200, jam: 2, blast: 165 },
+  reach: { share: 0.45, min: 380, max: 560 },   // how far the ship's weapons reach at a part: this share of their range, between min and max: less than the turrets, so nobody shells a site from outside
+  pair: 20, pairNear: 900,   // the second twin must fall within pair seconds; the clock stands while the ship is further off than pairNear
+  crew: 2, brood: 9,         // a hive sends a guard every brood seconds while fewer than crew live
+  sight: 34, memory: 4, sweep: 0.55, dim: 0.5, chain: 0.3,   // sight: half angle of the sweep light; dim: what is left of range and turn without a mast
+  follow: 2600,              // guards hunt the ship until it is this far from the middle of the site; then they go home, and meet it again when it comes back
 };
-if (typeof module !== 'undefined' && module.exports) module.exports = SITE_PLANS;
+
+// bodies: [model, x, y, turn, size] in world units from the middle of the site; a body is solid, so it is cover too. Models and their sizes: site_rig.js.
+// mounts: [index of the body, dx, dy from its middle], where parts stand, in the order of SITE_ARMS. A site stays within about 330 x 500 units of its
+// middle, so that a phone shows it, and leaves the ship a way of 44 between two bodies that do not touch.
+const SITE_GROUNDS = {
+  small: {   // 0 turret, 1 its source
+    asteroid_cluster: [
+      { bodies: [['rock_table', 182, -112, 2.6, 0.98], ['rock_table', -178, 70, 0.1, 1], ['rock_ball', 24, 236, 0.4, 0.95], ['rock_long', -96, -330, 0.5, 0.8], ['rock_shard', 236, 214, 0.2, 0.8], ['rock_ball', -262, 330, 2.2, 0.7]], mounts: [[0], [1]] },
+      { bodies: [['rock_long', -160, -170, 0.2, 1.05], ['rock_table', 170, 90, 1.7, 0.95], ['rock_tall', 130, -330, 0.6, 0.95], ['rock_ball', -190, 130, 1, 0.8], ['rock_ball', 10, 320, 2.1, 0.95], ['rock_shard', -250, 330, 0.7, 0.75]], mounts: [[0], [1]] },
+    ],
+    shipwreck: [
+      { bodies: [['wreck_mid', 150, -130, -0.35, 1], ['wreck_stern', -170, 90, 0.3, 1], ['wreck_bow', -120, -350, -0.9, 0.9], ['rock_ball', 70, 250, 0.4, 0.9], ['rock_ball', 262, 150, 1.2, 0.6]], mounts: [[0, 20, 0], [1, 34, 4]] },
+      { bodies: [['wreck_bow', -160, -150, 0.6, 1.05], ['rock_table', 175, 90, 1.2, 0.95], ['wreck_mid', 90, -370, 0.2, 0.9], ['wreck_stern', -150, 270, 2.6, 0.85], ['rock_shard', 262, -170, 0.4, 0.7]], mounts: [[0], [1]] },
+    ],
+    alien_derelict: [
+      { bodies: [['rock_tall', 0, -120, 0.3, 1], ['rock_table', -190, 140, 1.4, 0.9], ['temple', 0, -390, 0, 0.9], ['gate', 185, 190, 0, 1], ['rock_ball', 226, -60, 2, 0.8]], mounts: [[0], [1]] },
+      { bodies: [['temple', -90, -270, 0, 1], ['rock_table', 185, 60, 2.8, 0.92], ['gate', -170, 180, 0, 1], ['rock_ball', 50, 320, 0.8, 0.9], ['rock_shard', 230, -230, 1.6, 0.8]], mounts: [[0, 0, 108], [1]] },
+    ],
+  },
+  mid: {   // 0 turret, 1 its source, 2 second turret, 3 second source
+    asteroid_cluster: [
+      { bodies: [['rock_table', -10, -60, 0.5, 1.05], ['rock_table', -200, 220, 2.1, 0.84], ['rock_long', 40, -370, 0.1, 1], ['rock_tall', 210, 200, 0.4, 0.95], ['rock_ball', -236, -210, 0.9, 0.9], ['rock_shard', 236, -170, 1.4, 0.8]], mounts: [[0], [1], [2], [3]] },
+      { bodies: [['rock_long', 150, -60, 0.6, 1.05], ['rock_table', -180, 70, 1.1, 0.9], ['rock_tall', -170, -290, 0.2, 1], ['rock_table', 170, -350, 2.3, 0.84], ['rock_ball', 40, 270, 0.4, 0.95], ['rock_ball', -220, 340, 1.8, 0.7], ['rock_shard', 236, 190, 0.8, 0.8]], mounts: [[0], [1], [2], [3]] },
+    ],
+    shipwreck: [
+      { bodies: [['wreck_mid', 128, -40, -0.3, 1], ['wreck_stern', -178, 150, 0.35, 1.05], ['wreck_bow', -150, -270, -0.75, 1], ['rock_table', 180, -350, 0.9, 0.84], ['rock_ball', 40, 270, 1.2, 0.7], ['rock_ball', -220, -60, 3.1, 0.55]], mounts: [[0, 20, 0], [1, 34, 4], [2], [3]] },
+      { bodies: [['wreck_mid', -140, -30, 0.4, 1], ['wreck_bow', 175, 190, 2.6, 1], ['wreck_stern', 160, -240, -0.5, 1], ['rock_table', -170, -330, 0.9, 0.84], ['rock_ball', -40, 280, 0.5, 0.95], ['rock_ball', 266, -10, 2.4, 0.6]], mounts: [[0, 10, 0], [1], [2, 24, 2], [3]] },
+    ],
+    alien_derelict: [
+      { bodies: [['rock_tall', 0, -10, 1.1, 0.95], ['rock_table', -196, 130, 1.4, 0.86], ['temple', 0, -330, 0, 0.95], ['rock_table', 200, 150, 3.4, 0.86], ['gate', 0, 380, 0, 1]], mounts: [[0], [1], [2, 0, 104], [3]] },
+      { bodies: [['temple', -120, -190, 0, 0.95], ['rock_table', 195, 10, 0.4, 0.86], ['rock_long', 140, -390, 0.3, 0.95], ['rock_table', -195, 220, 2.4, 0.86], ['gate', 70, 310, 0, 0.95], ['rock_ball', 256, 240, 1.3, 0.75]], mounts: [[0, 0, 104], [1], [2], [3]] },
+    ],
+  },
+  large: {   // 0 the core, 1 turret and 2 its store side by side, 3 and 4 twins, 5 mast, 6 hive, 7 second turret
+    asteroid_cluster: [
+      { bodies: [['rock_table', 0, -40, 0.6, 1.35], ['rock_long', 0, -470, 0.1, 0.95], ['rock_table', 226, 256, 0.2, 0.84], ['rock_table', -224, 250, 2.2, 0.84], ['rock_tall', -226, -290, 0.4, 0.95], ['rock_table', 222, -270, 1.3, 0.92], ['rock_ball', 0, 330, 1.7, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 0, 6], [6]] },
+    ],
+    shipwreck: [
+      { bodies: [['rock_table', 0, -30, 0.6, 1.35], ['wreck_mid', 0, -440, 0.1, 1.05], ['rock_table', 226, 250, 0.2, 0.84], ['rock_table', -224, 256, 2.2, 0.84], ['wreck_bow', -232, -250, -0.8, 1], ['wreck_stern', 232, -240, 0.5, 1.02], ['rock_ball', 0, 340, 1.7, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 10, 4], [6]] },
+      { bodies: [['rock_table', 30, 60, 1.9, 1.35], ['wreck_mid', -170, -220, 0.25, 1.05], ['rock_table', 236, -170, 0.9, 0.84], ['rock_table', -216, 310, 2.9, 0.84], ['wreck_bow', 70, -410, 0.5, 0.95], ['wreck_stern', 220, 350, -0.4, 1], ['rock_ball', 0, 400, 0.6, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 10, 4], [6]] },
+    ],
+    alien_derelict: [
+      { bodies: [['rock_table', 0, -10, 1.2, 1.3], ['temple', 0, -440, 0, 0.95], ['rock_table', 230, 260, 0.2, 0.84], ['rock_table', -228, 250, 2.2, 0.84], ['rock_tall', -236, -230, 0.4, 0.95], ['rock_table', 236, -230, 1.3, 0.9], ['rock_ball', 0, 340, 1.7, 0.8]], mounts: [[0], [1, -64, 92], [1, 64, 92], [2], [3], [4], [5, 0, 6], [6]] },
+      { bodies: [['rock_table', -20, 90, 2.1, 1.3], ['temple', -140, -330, 0, 0.95], ['rock_table', 240, -70, 0.7, 0.84], ['rock_table', -230, 340, 2.6, 0.84], ['rock_tall', 180, -360, 1.1, 0.95], ['rock_table', 226, 330, 0.3, 0.9], ['rock_ball', 0, 390, 1.4, 0.8], ['gate', -262, -60, 0, 0.9]], mounts: [[0], [1, -64, 92], [1, 64, 92], [2], [3], [4], [5, 0, 6], [6]] },
+    ],
+  },
+};
+
+// Strength by danger. parts: a kind for each mount of the ground, null leaves its rock bare. links: [from, to], numbers of parts; what a
+// link does is set by the kind it starts from (site_fight.js, FEEDS).
+const SITE_ARMS = [
+  { upTo: 2, ground: 'small', arms: [{ parts: ['launcher'], links: [] }, { parts: ['ion'], links: [] }, { parts: ['flak'], links: [] }] },
+  { upTo: 4, ground: 'small', arms: [{ parts: ['launcher', 'generator'], links: [[1, 0]] }, { parts: ['ion', 'generator'], links: [[1, 0]] }] },
+  { upTo: 6, ground: 'mid', arms: [
+    { parts: ['launcher', 'mast', 'flak', null], links: [[1, 0], [1, 2]] },
+    { parts: ['ion', 'twin', 'flak', 'twin'], links: [[1, 0], [3, 0]] },
+    { parts: ['launcher', 'generator', 'flak', 'mast'], links: [[1, 0], [3, 2]] },
+    { parts: ['ion', 'generator', 'launcher', 'silo'], links: [[1, 0], [3, 2]] }] },
+  { upTo: 9, ground: 'large', arms: [
+    { parts: ['core', 'launcher', 'silo', 'twin', 'twin', 'mast', 'hive', 'ion'], links: [[3, 1], [4, 1], [5, 1], [5, 7], [2, 1], [0, 3], [0, 4], [0, 5], [0, 6], [0, 2]] },
+    { parts: ['core', 'launcher', 'silo', 'twin', 'twin', 'mast', 'hive', 'flak'], links: [[3, 1], [4, 1], [5, 1], [5, 7], [2, 1], [0, 3], [0, 4], [0, 5], [0, 6], [0, 2]] }] },
+];
+if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_GROUNDS, SITE_ARMS };

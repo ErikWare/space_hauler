@@ -35,10 +35,10 @@ MODULES = [
 # (init/update/draw/selfTest/boot) last.
 GAME_FILES = [
     "content/stations.js", "content/residents.js", "content/mira_station.js",   # the tables of stations and of their people; read while the files below load
-    "core/config.js", "content/catalog.js", "game/sprites.js", "core/camera.js", "core/input.js", "core/physics.js",
+    "core/config.js", "content/catalog.js", "content/sites.js", "game/sprites.js", "core/camera.js", "core/input.js", "core/physics.js",
     "world/stars.js", "world/planets.js", "world/ores.js", "world/fields.js", "world/regions.js", "world/junk.js", "world/obstacles.js", "world/rendering.js", "world/fog.js",
     "game/drone_pilot.js", "game/drone_mend.js", "game/audio.js", "game/player.js", "game/economy.js", "game/item_icons.js", "game/ui.js", "game/encounters.js", "game/enemy_bases.js", "game/outposts.js", "game/reinforce_net.js",
-    "game/regions.js", "game/sites.js", "game/scan.js", "game/lineage.js", "game/politics.js", "game/victory.js", "game/tutorial.js",
+    "game/regions.js", "game/sites.js", "game/site_battle.js", "game/scan.js", "game/lineage.js", "game/politics.js", "game/victory.js", "game/tutorial.js",
     "game/faction_campaign.js",
     "game/drones.js", "game/ships.js", "game/contracts.js", "game/quests.js", "game/radio.js", "game/fleet.js", "game/npc_traders.js", "game/trade_routes.js", "game/trade_lanes.js", "game/hail.js", "game/galaxy_map.js", "game/objectives.js",
     "game/battle_mode.js", "game/battle_arena.js", "game/battle_match.js", "game/battle_sandbox.js", "game/battle_opponent.js", "game/battle_control.js", "game/battle_ui.js",
@@ -52,7 +52,7 @@ GAME_FILES = [
     "game/merc_quests.js",
     "game/station_merc.js",
     "game/skills.js",
-    "vendor/three.bundle.js", "game/char_rig.js", "game/bldg_rig.js", "game/landmark_rig.js", "game/ship_rig.js", "game/hall_view.js", "game/hall_light.js", "game/hall_rig.js", "game/hall_pieces.js", "game/room_rig.js", "game/farm_rig.js", "game/animal_rig.js", "game/station_rig.js", "game/showroom.js",   # models: global THREE, CharRig, BldgRig, LandmarkRig, ShipRig, HallLight, HallRig, RoomRig, FarmRig, AnimalRig, StationRig, SHOWROOM (models in the dock menus), in this order, all before overworld
+    "vendor/three.bundle.js", "game/char_rig.js", "game/bldg_rig.js", "game/landmark_rig.js", "game/ship_rig.js", "game/hall_view.js", "game/hall_light.js", "game/hall_rig.js", "game/hall_pieces.js", "game/room_rig.js", "game/farm_rig.js", "game/animal_rig.js", "game/station_rig.js", "game/site_rig.js", "game/site_fight.js", "game/site_view.js", "game/showroom.js",   # models: global THREE, CharRig, BldgRig, LandmarkRig, ShipRig, HallLight, HallRig, RoomRig, FarmRig, AnimalRig, StationRig, SiteRig, SiteFight, SiteView, SHOWROOM (models in the dock menus), in this order, all before overworld
     "game/ambient.js",            # Ambient: small life of the outdoor maps
     "game/overworld.js",          # walkable top-down surfaces of the worlds, and the rooms
     "game/station_walk.js",       # STATION_WALK: a station of several halls with doors between them (content/mira_station.js)

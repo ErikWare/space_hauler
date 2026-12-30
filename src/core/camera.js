@@ -42,8 +42,9 @@ Object.assign(GAME, {
       const mag = s.camKick * 26;
       tx -= hx * mag; ty -= hy * mag;
     }
+    const eye = this.siteEye(); if (eye) tx += eye.x - s.x;   // a fight at a heavy body site: far enough out to see it
     c.x = lerp(c.x, tx, Math.min(1, 6 * dt));
     c.y = lerp(c.y, ty, Math.min(1, 6 * dt));
-    c.zoom = lerp(c.zoom, c.tz, 1 - Math.pow(1 - CONFIG.zoomLerp, dt * 60));
+    c.zoom = lerp(c.zoom, eye ? c.tz * eye.zoom : c.tz, 1 - Math.pow(1 - CONFIG.zoomLerp, dt * 60));
   },
 });

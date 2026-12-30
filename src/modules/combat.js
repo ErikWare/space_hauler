@@ -194,6 +194,7 @@
   // Public: apply pre-typed per-layer damage to a target (target.hp or the block
   // itself). Returns the target; last-hit telemetry is stashed on target._lastDamage.
   function applyDamage(target, dmgShield, dmgArmor, dmgHull) {
+    if (target && target.takeDamage) { target.takeDamage(dmgShield, dmgArmor, dmgHull); return target; }   // it has rules of its own
     var hp = hpOf(target);
     if (!hp) return target;
     var tel = resolveDamage(hp, dmgShield, dmgArmor, dmgHull);
