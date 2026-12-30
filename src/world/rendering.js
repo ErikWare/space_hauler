@@ -136,6 +136,122 @@ SPRITES.define("station", { w: 240, h: 300, brief: "twin-torus station: stacked 
   },
 });
 
+// ---- ships in flight as models (game/ship_rig.js) ----
+// The one place where game state becomes model state. A source says, every frame, which ships there are and what they do:
+//   FLIGHT.from((G, see) => { for (const t of G.state.npcTraders) { const q = see(t); if (q) { q.id = ...; q.width = ...; } } });
+// see(t) is null while t is far away; else a record that stays with t, so nothing is made anew per frame. Fill in:
+//   id      ShipRig id           width, heading     as handed to ART.draw(): screen px, and the game's angle
+//   shield, hull   points, and what is left of the hull 0..1       shot, fired   weapon type, and a timer that jumps up with each shot
+//   thrust, boost  0..1; left alone, thrust comes from the speed of t against cruise
+//   loadout, tows, beam     drones' modules, loads on the line, a friend being helped: as ShipRig takes them
+//   x, y    screen px, already set for the flat plane (SF); set them if t is drawn elsewhere
+// The draw code then says: if (!FLIGHT.draw(g, t, x, y)) ART.draw(...the old sprite...), and FLIGHT.lines(g, t, x, y) if t
+// tows or helps. Banking, flames, flashes, shield hits, smoke, loading, culling and the one render call follow from that.
+// What a frame may cost is set in ShipRig.DETAIL.
+const FLIGHT = (() => {
+  const BUILD = 2;               // ms a frame for building meshes that are about to be needed
+  const GRIP = ["claw", "claw_open"], kept = new WeakMap(), sources = [], seen = [], show = [], rigs = [], soon = [], fine = [], parkedShip = {};
+  const one = [];
+  let ahead = false, tick = 0, drawn = -9, last = 0, shot = 0, dt = 0, G = null, open = false, reach = 0;
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), want = (list, id) => { if (!list.includes(id)) list.push(id); };
+
+  // Anything further off than reach cannot be on screen soon.
+  function see(o) {
+    const c = G.state.cam; if (Math.abs(o.x - c.x) > reach || Math.abs(o.y - c.y) > reach) return null;
+    let k = kept.get(o); if (!k) kept.set(o, k = { o, rig: null, at: -9, shield: 0, fired: 0, turn: 0, live: -9, drew: false, fit: null, id: "", x: 0.5, y: 0.5, width: 0.5, heading: 0.5, thrust: undefined, boost: 0, cruise: 100, hull: 1, loadout: null, tows: null, beam: null, shot: "laser", wasShield: 0.5, wasFired: 0.5 });
+    k.wasShield = k.shield; k.wasFired = k.fired; k.x = (o.x - c.x) * c.zoom + CONFIG.W / 2; k.y = (o.y - c.y) * c.zoom + CONFIG.H / 2; seen.push(k); return k;
+  }
+  function pose(k) {
+    want(soon, k.id); if (k.loadout) for (const f of k.loadout) { const part = ShipRig.fitting(f); if (part) want(soon, part); }
+    const m = k.width * 0.8; if (k.x < -m || k.x > CONFIG.W + m || k.y < -m || k.y > CONFIG.H + m) return;
+    const o = k.o; if (!k.rig || k.rig.def.id !== k.id) { k.rig = ShipRig.create(k.id); k.at = -9; k.fit = null; }
+    const r = k.rig, fresh = k.at !== tick - 1; k.at = tick; k.drew = false; r.width = k.width;
+    // The game turns ships at once, traders at every corner and the player at every key. The model swings round after the
+    // nose: quick enough to feel direct, slow enough to bank. Big hulls take a little longer.
+    if (fresh) { r.heading = k.heading; r.last = null; k.turn = 0; }
+    else {
+      const top = clamp(900 * G.state.cam.zoom / k.width, 6, 10);
+      k.turn += (clamp(wrap(k.heading - r.heading) * 14, -top, top) - k.turn) * (1 - Math.exp(-30 * dt)); r.heading += k.turn * dt;
+      if (k.fired > k.wasFired) r.fire(k.shot || "laser");
+      if (k.shield < k.wasShield - 0.5) r.hit(struckFrom(o));
+    }
+    r.thrust = k.thrust !== undefined ? k.thrust : clamp(Math.hypot(o.vx || 0, o.vy || 0) / k.cruise, 0, 1);
+    r.boost = k.boost; r.damage = clamp(1 - k.hull, 0, 1);
+    if (k.loadout) { let same = k.fit && k.fit.length === k.loadout.length; for (let i = 0; same && i < k.fit.length; i++) same = k.fit[i] === k.loadout[i]; if (!same) { k.fit = k.loadout.slice(); r.fit(k.fit); } }
+    if (k.tows) r.towing(k.tows); r.beam = k.beam; r.advance(dt); show.push(k);
+  }
+  // Where the last hit on o came from: the newest shot that landed there, else the player's side, else ahead.
+  function struckFrom(o) {
+    const s = G.state;
+    for (let i = shots.length - 1; i >= 0; i--) { const p = shots[i];
+      if (p.hit && Math.hypot(p.tx - o.x, p.ty - o.y) < (o.r || CONFIG.shipR) + 40) return Math.atan2(p.from.y - o.y, p.from.x - o.x); }
+    return o === s ? undefined : Math.atan2(s.y - o.y, s.x - o.x);
+  }
+  // New tracers start at the middle of the ship that fired: move their tail to its guns. A picture only: these shots have
+  // already hit or missed, and missiles, which have not, are left alone.
+  function muzzles() {
+    const c = G.state.cam, z = c.zoom, W = CONFIG.W / 2, H = CONFIG.H / 2;
+    for (const p of shots) {
+      if (p.id <= shot) continue; shot = p.id; if (p.type === "missile") continue;
+      let best = null, bd = 40;
+      for (const k of show) { const d = Math.hypot((k.x - W) / z + c.x - p.from.x, (k.y - H) / z + c.y - p.from.y); if (d < bd) { bd = d; best = k; } }
+      if (!best || !ShipRig.ready(best.id)) continue;
+      const guns = best.rig.points("gun"); if (!guns.length) continue;
+      let x = 0, y = 0; for (const v of guns) { x += v.x / guns.length; y += v.y / guns.length; }
+      x = (best.x + x - W) / z + c.x; y = (best.y + y - H) / z + c.y;
+      if ((p.tx - x) * (p.tx - p.from.x) + (p.ty - y) * (p.ty - p.from.y) <= 0) continue;   // the target is nearer than the guns
+      p.from.x = p.x = x; p.from.y = p.y = y;
+    }
+  }
+  let shots = [];
+  return {
+    from(fn) { sources.push(fn); },
+    // Once per frame, before anything is drawn.
+    frame(game, g) {
+      if (HEADLESS || typeof ShipRig === "undefined") return;
+      G = game; const s = G.state, D = ShipRig.DETAIL; dt = clamp(s.t - last, 0, 0.05); last = s.t; tick++; reach = Math.max(CONFIG.W, CONFIG.H) / 2 / s.cam.zoom + 1500;
+      seen.length = show.length = rigs.length = soon.length = fine.length = 0; shots = ForgeCombat.getProjectiles();
+      for (const fn of sources) fn(G, see);
+      for (const k of seen) if (ShipRig.SHIPS[k.id]) pose(k);
+      if (!ShipRig.available()) return;          // the sprites draw; poses and tow lines keep running
+      open = true; muzzles();
+      const scale = g.getTransform().a, grip = ShipRig.ready(GRIP[0]) && ShipRig.ready(GRIP[1]); let area = 0;
+      for (const k of show) {
+        const r = k.rig, wide = k.width * scale >= D.close; if (wide) want(fine, k.id);
+        r.close = wide && ShipRig.ready(k.id, true); let ok = k.width >= D.small && ShipRig.ready(k.id) && (grip || !r.lines.length);
+        for (const f of r.fits) { if (wide) want(fine, f.id); if (!ShipRig.ready(f.id)) ok = false; else if (!ShipRig.ready(f.id, true)) r.close = false; }
+        if (ok) { k.live = tick; rigs.push(r); area += (k.width * scale) ** 2; }
+      }
+      // A mesh takes 30 to 100 ms: a little per frame, before the ship is in view. Until it is there the sprite draws.
+      // In quiet moments the enemies' hulls are built ahead, so a raid that warps in finds its models ready.
+      want(soon, GRIP[0]); want(soon, GRIP[1]);
+      if (!ShipRig.prepareStep(soon, BUILD) && !(fine.length && ShipRig.prepareStep(fine, BUILD, true)) && !ahead) {
+        const next = Object.keys(ShipRig.SHIPS).find(id => /^(vex|krag|nox|pirate)_(fighter|raider|gunship|carrier)$/.test(id) && !ShipRig.ready(id));
+        if (next) { one[0] = next; ShipRig.prepareStep(one, 0); } else ahead = true;
+      }
+      drawn = rigs.length && ShipRig.render(rigs, scale * Math.min(1, Math.sqrt(D.pixels / area))) ? tick : -9;
+    },
+    draw(g, o, x, y) { const k = kept.get(o); return !!k && drawn === tick && k.live === tick && (k.drew = k.rig.draw(g, x, y)); },   // never a picture from an older frame
+    drew(o) { const k = kept.get(o); return !!k && k.at === tick && k.drew; },
+    // Tow lines and helping beams, over the ships and the loads; they need no WebGL.
+    lines(g, o, x, y) { const k = kept.get(o); if (k && k.at === tick) k.rig.drawLines(g, x, y); },
+    // Flight has ended: free the ships' part of the shared canvas. Meshes stay for the next take-off.
+    rest() { if (open) { open = false; ShipRig.release(); } },
+    // A parked ship, nose right, engines cold: drawn once, then only copied. draw(g, x, y) puts its middle there.
+    parked(id, width, scale) {
+      if (HEADLESS || typeof ShipRig === "undefined" || !ShipRig.SHIPS[id] || !ShipRig.available()) return null;
+      const px = Math.ceil(scale * 2) / 2, key = [id, Math.round(width), px, CharRig.revived()].join();
+      if (parkedShip.key !== key) {
+        const r = ShipRig.create(id, { width, auto: false, cold: true }), c = document.createElement("canvas"), side = Math.ceil(width * 1.1);
+        if (!ShipRig.render([r], px)) return null;
+        c.width = c.height = Math.ceil(side * px); const x = c.getContext("2d"); x.scale(px, px); r.draw(x, side / 2, side / 2); if (!open) ShipRig.release();
+        Object.assign(parkedShip, { key, draw: (g, x, y) => g.drawImage(c, x - side / 2, y - side / 2, side, side) });
+      }
+      return parkedShip;
+    },
+  };
+})();
+
 Object.assign(GAME, {
   nebulaHex(color) { return { cyan: "#4fd6c8", purple: "#b06cff", orange: "#ff9a3c" }[color] || "#8a6cff"; },
 
@@ -193,12 +309,12 @@ Object.assign(GAME, {
   // HP bar + shield ring + leader name drawn over an ART alien PNG — the bits
   // ForgeFaction.drawAlienShip draws around its hull triangle, replicated here
   // because we swapped that triangle for a faction sprite (screen-space, SF).
-  drawAlienStatus(g, al, p, z, isLocked) {
+  drawAlienStatus(g, al, p, z, isLocked, model) {
     // anchor radius tracks the drawn sprite (r × class width mult / 2 — keep in
     // sync with drawEnemyShip's sprW) so ring/bar/name clear the bigger hulls
     const sprW = this.enemySpriteW(al.shipClass);
     const hp = al.hp || {}, s = (al.r || 13) * sprW * 0.5 * z, clamp01 = v => Math.max(0, Math.min(1, v));
-    if (hp.shieldMax > 0) {
+    if (hp.shieldMax > 0 && !model) {
       g.globalAlpha = 0.6 * clamp01((hp.shield || 0) / hp.shieldMax);
       g.strokeStyle = "#4ad2ff"; g.lineWidth = 1;
       g.beginPath(); g.arc(p.x, p.y, s + 4 * z, 0, TAU); g.stroke();
@@ -209,6 +325,11 @@ Object.assign(GAME, {
       const barW = 26 * z, by = p.y - s - 8 * z;
       g.fillStyle = "#1c2430"; g.fillRect(p.x - barW / 2, by, barW, 3 * z);
       g.fillStyle = "#ff5060"; g.fillRect(p.x - barW / 2, by, barW * clamp01((hp.hull || 0) / (hp.hullMax || 1)), 3 * z);
+      // the model lights its own shield where it is hit; how much is left reads here instead of on a ring
+      if (model && hp.shieldMax > 0) {
+        g.fillStyle = "#1c2430"; g.fillRect(p.x - barW / 2, by - 3 * z, barW, 2 * z);
+        g.fillStyle = "#4ad2ff"; g.fillRect(p.x - barW / 2, by - 3 * z, barW * clamp01((hp.shield || 0) / hp.shieldMax), 2 * z);
+      }
     }
     const spec = al.specialistTag || (
       al.packRole === "logi" ? "LOGI"
@@ -232,9 +353,28 @@ Object.assign(GAME, {
     }
   },
 
-  // Procedural enemy ship — silhouette + hull size vary by CLASS (fighter/raider/
-  // gunship/carrier, from tier+leader in faction.js), tinted the faction colour.
-  // Replaces the single per-faction PNG so a squad reads as capital + escorts.
+  // Width of the player's hull over CONFIG.shipR, stepping up per hull so the
+  // progression reads in flight (and on the pad, which scales by the same ratio).
+  hullWidth(key) {
+    return { vulture: 5.0, atlas: 6.0, aegis: 6.8,
+             krag_ironclad: 6.6, krag_warbarge: 7.6, krag_dreadnought: 8.8,
+             vex_lance: 6.8, vex_saber: 7.8, vex_executor: 9.0,
+             nox_veil: 7.8, nox_umbra: 9.0, nox_eclipse: 10.4 }[key] || 5.4;
+  },
+  hullKeyNow() { const a = this.activeShip(); return (a && a.hullKey) || "vulture"; },
+  // How much further than the Vulture's the first load must trail to clear this
+  // hull's stern at any heading: the flight plane is drawn foreshortened.
+  leashExtra() { return (this.hullWidth(this.hullKeyNow()) - this.hullWidth("vulture")) / 2 * CONFIG.shipR / CONFIG.pitch; },
+  // Home miners steer onto their station centre (npc.js): parked there they
+  // would draw over the station. The ones out at the ore rings still show.
+  minerDocked(m) {
+    const hs = (this.state._npcStations || []).find(h => h.id === m.stationId);
+    return !!hs && (m.x - hs.x) * (m.x - hs.x) + (m.y - hs.y) * (m.y - hs.y) < CONFIG.dockR * CONFIG.dockR;
+  },
+
+  // Enemy ship: the model, else its sprite, else a procedural hull whose
+  // silhouette + size vary by CLASS (fighter/raider/gunship/carrier, from
+  // tier+leader in faction.js), tinted the faction colour. True = the model drew.
   drawEnemyShip(g, al, p, z) {
     const col = al.color || "#e8edf4", cls = al.shipClass || "fighter";
     const R = (al.r || 12) * z, s = this.state, dark = "#0c1420";
@@ -257,20 +397,16 @@ Object.assign(GAME, {
       g.strokeStyle = "#57e6ff"; g.lineWidth = Math.max(1, 1.4 * z);
       g.beginPath(); g.arc(p.x, p.y, ringR * 0.55, 0, TAU); g.stroke();
       g.globalAlpha = Math.min(1, k * 1.15);
-      g.save();
-      g.translate(p.x, p.y);
-      const sc = 0.2 + 0.8 * k;
-      g.scale(sc, sc);
-      const drewW = ART.draw(g, "ship_" + (al.faction || "vex") + "_" + cls, 0, 0, R * sprW, al.angle || 0);
-      g.restore();
+      const model = FLIGHT.draw(g, al, p.x, p.y);
+      const drew = model || ART.draw(g, "ship_" + (al.faction || "vex") + "_" + cls, p.x, p.y, R * sprW * (0.2 + 0.8 * k), al.angle || 0);
       g.globalAlpha = 1;
-      if (drewW) return;
-      // fall through to procedural at full opacity path if art missing —
-      // still gated by warp scale below via early return after procedural
+      if (drew) return model;
+      // art missing: the procedural hull below, at full size
     }
 
+    if (FLIGHT.draw(g, al, p.x, p.y)) return true;
     if (ART.draw(g, "ship_" + (al.faction || "vex") + "_" + cls, p.x, p.y, R * sprW, al.angle || 0))
-      return;
+      return false;
     const pulse = 0.55 + 0.45 * Math.sin((s.t || 0) * 8 + (al._jitter || 0) * 9);
     g.save(); g.translate(p.x, p.y); g.rotate(al.angle || 0);
     const eng = (x, y, rr) => {
@@ -500,6 +636,7 @@ Object.assign(GAME, {
 
   drawWorld(g) {
     if (HEADLESS) return;
+    FLIGHT.frame(this, g);
     const s = this.state, c = s.cam, z = c.zoom, P = CONFIG.pitch, cam = this.drawCamera();
     const inBattle = s.playMode === "battle";
     const isWorldVisible = (wx, wy, radius = 50) => {
@@ -672,6 +809,11 @@ Object.assign(GAME, {
     this.drawSites(g, items, isWorldVisible, z);       // region landmark sites (game/sites.js)
     const shipS = this.S(s.x, s.y);
     items.push({ y: s.y, f: () => {
+      if (s.invuln > 0 && (s.t * 10 | 0) % 2) g.globalAlpha = 0.45;
+      const model = FLIGHT.draw(g, s, shipS.x, shipS.y);
+      g.globalAlpha = 1;
+      if (model) return;
+      // the old sprite, with its engine glow and shield ring
       const glow = Math.max(s.charge, s.flare);
       if (glow > 0.02) { const gx = shipS.x - Math.cos(s.heading) * 18 * z, gy = shipS.y - Math.sin(s.heading) * 18 * z * P;
         const gr = Math.max(2, (3 + glow * 11) * z);
@@ -679,26 +821,8 @@ Object.assign(GAME, {
         grd.addColorStop(0, chargeColor(glow)); grd.addColorStop(1, "rgba(0,0,0,0)");
         g.fillStyle = grd; g.beginPath(); g.arc(gx, gy, gr, 0, TAU); g.fill(); }
       if (s.invuln > 0 && (s.t * 10 | 0) % 2) g.globalAlpha = 0.45;
-      // Clay hulls are top-down nose-right (not the old side-view art), so no
-      // upright flip; width steps up per hull so the progression reads in flight.
-      const hullKey = (this.activeShip() && this.activeShip().hullKey) || "vulture";
-      const hullW = { vulture: 5.0, atlas: 6.0, aegis: 6.8,
-                      krag_ironclad: 6.6, krag_warbarge: 7.6, krag_dreadnought: 8.8,
-                      vex_lance: 6.8, vex_saber: 7.8, vex_executor: 9.0,
-                      nox_veil: 7.8, nox_umbra: 9.0, nox_eclipse: 10.4 }[hullKey] || 5.4;
-      // Faction-line hulls carry real animation frames (pipeline.py playerlines,
-      // frame-registered so the hull never jumps). First match wins: muzzle
-      // flash, shield-hit shimmer, afterburner boost, thrust flicker, then
-      // damage while drifting. Frames that didn't ship fall back to idle.
-      let frame = "";
-      const hullFrac = (s.hp && s.hp.hullMax > 0) ? s.hp.hull / s.hp.hullMax : 1;
-      if ((s.fireAnimT || 0) > 0 && s.fireAnimType) frame = "_fire_" + s.fireAnimType;
-      else if ((s.shieldFlash || 0) > 0.25) frame = "_shield_hit";
-      else if (s.buffs && s.buffs.burn && s.buffs.burn.t > 0) frame = "_thrust_boost";
-      else if (s.thrusting) frame = ((s.t * 9 | 0) % 2) ? "_thrust_b" : "_thrust";
-      else if (hullFrac < 0.35) frame = "_damage";
-      if (frame && !ART.get("ship_" + hullKey + frame)) frame = "";
-      if (!ART.draw(g, "ship_" + hullKey + frame, shipS.x, shipS.y, CONFIG.shipR * hullW * z, s.heading))
+      const hullKey = this.hullKeyNow();
+      if (!ART.draw(g, "ship_" + hullKey, shipS.x, shipS.y, CONFIG.shipR * this.hullWidth(hullKey) * z, s.heading))
         SPRITES.draw(g, "ship", shipS.x, shipS.y, 0.68 * z, s.heading);   // procedural fallback (headless / pre-load)
       g.globalAlpha = 1;
       if (s.hp.shield > 0 && s.hp.shieldMax > 0) {
@@ -716,23 +840,18 @@ Object.assign(GAME, {
     }
     for (const m of s.miners) {
       if (m.state === "DEAD" || !isWorldVisible(m.x, m.y, 30)) continue;
-      // Docked at home: idle/returning miners steer onto their station center (npc.js),
-      // so a parked miner would draw its hull over the station sprite. Skip while docked;
-      // seeking/patrolling miners are far out at the ore rings and still render.
-      const hs = (s._npcStations || []).find(h => h.id === m.stationId);
-      if (hs && (m.x - hs.x) * (m.x - hs.x) + (m.y - hs.y) * (m.y - hs.y) < CONFIG.dockR * CONFIG.dockR) continue;
-      // drone hull art (same clay sprite as the player's fleet drones), diamond fallback
+      if (this.minerDocked(m)) continue;
       const mp = this.SF(m.x, m.y);
-      const drewSprite = ART.draw(g, "drone_t0", mp.x, mp.y, 9 * z * 2.6, m.angle || 0);
-      ForgeNPC.drawNPCShip(g, m, cam, { skipHull: drewSprite });
+      const drew = FLIGHT.draw(g, m, mp.x, mp.y) || ART.draw(g, "drone_t0", mp.x, mp.y, 9 * z * 2.6, m.angle || 0);
+      ForgeNPC.drawNPCShip(g, m, cam, { skipHull: drew });   // hull bar; a diamond when there is no art
     }
     const lockId = ForgeCombat.getLock().targetId;
     for (const al of s.aliens) {
       const visR = (al.r || 15) * this.enemySpriteW(al.shipClass) * 0.6;
       if (al.state === "DEAD" || !isWorldVisible(al.x, al.y, visR)) continue;
       const ap = this.SF(al.x, al.y);
-      this.drawEnemyShip(g, al, ap, z);   // class-shaped, faction-tinted procedural hull
-      this.drawAlienStatus(g, al, ap, z, al.id === lockId);   // shield ring + hull bar / leader name
+      const model = this.drawEnemyShip(g, al, ap, z);
+      this.drawAlienStatus(g, al, ap, z, al.id === lockId, model);   // shield ring + hull bar / leader name
       if (al._logiBeam && al.state !== "DEAD") {
         const bp = this.SF(al._logiBeam.x, al._logiBeam.y);
         g.strokeStyle = "rgba(87,209,201,0.55)"; g.lineWidth = Math.max(1.2, 2 * z);
@@ -777,7 +896,7 @@ Object.assign(GAME, {
         g.beginPath(); g.arc(ap.x, ap.y, ((al.r || 14) + 10) * z, 0, TAU); g.stroke();
       }
       // Engine-cripple smoke puffs
-      if (al._engineCrippled) {
+      if (al._engineCrippled && !model) {
         g.fillStyle = hexA("#8a6a4a", 0.35 + Math.sin((s.t || 0) * 5) * 0.15);
         g.beginPath(); g.arc(ap.x - 6 * z, ap.y + 4 * z, 5 * z, 0, TAU); g.fill();
       }
@@ -852,19 +971,14 @@ Object.assign(GAME, {
     if (s.buffs && !s.dead) {
       const sp = this.SF(s.x, s.y);
       const pulse = 0.55 + Math.sin((s.t || 0) * 8) * 0.2;
-      if (s.buffs.burn && s.buffs.burn.t > 0) {
+      if (s.buffs.burn && s.buffs.burn.t > 0 && !FLIGHT.drew(s)) {   // the model shows it with its flames
         g.strokeStyle = hexA("#ff9a3c", pulse); g.lineWidth = Math.max(1.5, 2.2 * z);
         g.beginPath(); g.arc(sp.x, sp.y, 18 * z, 0, TAU); g.stroke();
-        // Skip the procedural exhaust cone when the boost sprite is drawing —
-        // the afterburner plumes already live on the hull frame.
-        const burnHull = (this.activeShip() && this.activeShip().hullKey) || "vulture";
-        if (!(ART.get && ART.get("ship_" + burnHull + "_thrust_boost"))) {
-          const hx = Math.cos((s.heading || 0) + Math.PI), hy = Math.sin((s.heading || 0) + Math.PI);
-          g.strokeStyle = hexA("#ffb060", pulse * 0.85); g.lineWidth = Math.max(1.5, 2.5 * z);
-          g.beginPath();
-          g.moveTo(sp.x + hx * 8 * z, sp.y + hy * 8 * z);
-          g.lineTo(sp.x + hx * 28 * z, sp.y + hy * 28 * z); g.stroke();
-        }
+        const hx = Math.cos((s.heading || 0) + Math.PI), hy = Math.sin((s.heading || 0) + Math.PI);
+        g.strokeStyle = hexA("#ffb060", pulse * 0.85); g.lineWidth = Math.max(1.5, 2.5 * z);
+        g.beginPath();
+        g.moveTo(sp.x + hx * 8 * z, sp.y + hy * 8 * z);
+        g.lineTo(sp.x + hx * 28 * z, sp.y + hy * 28 * z); g.stroke();
       }
       if (s.buffs.evade && s.buffs.evade.t > 0) {
         g.strokeStyle = hexA("#7fdfff", pulse); g.lineWidth = Math.max(1.2, 1.8 * z);
@@ -942,16 +1056,9 @@ Object.assign(GAME, {
       if (this.shipTo(r) > beamRange) continue; this.drawSelectRing(g, this.S(r.x, r.y), (r.size * 20 + 7) * z, `rgba(87,209,201,${pulse})`, z); }
     for (let i = 0; i < s.junk.length; i++) { const j = s.junk[i]; if (!j.active || this.isTowed("junk", i)) continue;
       if (this.shipTo(j) > beamRange) continue; this.drawSelectRing(g, this.S(j.x, j.y), (j.r + 6) * z, `rgba(255,180,80,${pulse * 0.8})`, z); }
-    s.tows.forEach((t, k) => {
-      const b = this.towBody(t), rp = this.S(b.x, b.y);
-      g.strokeStyle = `rgba(87,209,201,${0.45 + Math.sin(s.t * 10 - k) * 0.3})`; g.lineWidth = Math.max(1.5, 3 * z);
-      g.beginPath(); g.moveTo(shipS.x, shipS.y); g.lineTo(rp.x, rp.y); g.stroke();
-      const lr = (this.towRadius(t) + 6) * z;
-      g.strokeStyle = "#57d1c9"; g.lineWidth = Math.max(1.2, 2 * z);
-      g.beginPath(); g.ellipse(rp.x, rp.y, lr, lr * P, 0, 0, TAU); g.stroke();
-    });
-    // charge arc
-    if (s.charge > 0) { const ar = Math.max(15, 26 * z);
+    FLIGHT.lines(g, s, shipS.x, shipS.y);
+    // charge arc; with CONSTANT engines it only says "on", which the model's flames say already
+    if (s.charge > 0 && !(s.mode === "constant" && FLIGHT.drew(s))) { const ar = Math.max(15, 26 * z);
       g.strokeStyle = chargeColor(s.charge); g.lineWidth = 3; g.globalAlpha = 0.9;
       g.beginPath(); g.arc(shipS.x, shipS.y, ar, -Math.PI / 2, -Math.PI / 2 + s.charge * TAU); g.stroke(); g.globalAlpha = 1; }
     for (const p of particles) { g.globalAlpha = 1 - p.t / p.life; g.fillStyle = p.color;
@@ -969,4 +1076,39 @@ Object.assign(GAME, {
     // outpost proximity banner + territory-under-attack alert (screen space)
     this.drawOutpostHUD(g);
   },
+});
+
+// ---- who flies: the player, enemies and mining drones (others register beside their own draw code) ----
+const LOADS = [], TOWED = [];   // the player's loads as ShipRig wants them; the records are used again every frame
+FLIGHT.from((G, see) => {
+  const s = G.state, q = see(s); if (!q) return;
+  const z = s.cam.zoom, p = G.S(s.x, s.y), burn = s.buffs && s.buffs.burn;
+  q.id = G.hullKeyNow(); q.x = p.x; q.y = p.y; q.width = CONFIG.shipR * G.hullWidth(q.id) * z; q.heading = s.heading;
+  q.thrust = s.thrusting || (s.mode !== "constant" && s.flare > 0.1) ? 1 : 0; q.boost = burn && burn.t > 0 ? 1 : 0;
+  q.shield = s.hp.shield; q.hull = s.hp.hull / (s.hp.hullMax || 1); q.fired = s.fireAnimT || 0; q.shot = s.fireAnimType;
+  LOADS.length = 0; q.tows = LOADS;
+  for (let k = 0; k < s.tows.length; k++) {
+    const t = s.tows[k], b = G.towBody(t), a = k ? G.towBody(s.tows[k - 1]) : s, at = G.S(b.x, b.y), r = G.towRadius(t), dx = b.x - a.x, dy = b.y - a.y, l = TOWED[k] || (TOWED[k] = {});
+    const flat = Math.hypot(dx, dy * CONFIG.pitch) / (Math.hypot(dx, dy) || 1);   // the line is as foreshortened as the plane it lies in
+    l.key = b; l.x = at.x - p.x; l.y = at.y - p.y; l.r = r * z * (t.arr === "junk" ? 1.4 : 1); l.leash = (CONFIG.leashBase + k * CONFIG.leashStep + r) * z * flat; LOADS.push(l);   // junk is drawn wider than it collides
+  }
+});
+const CRUISE = { fighter: 195, raider: 165, gunship: 78, carrier: 55 };   // top speeds, as in modules/faction.js
+FLIGHT.from((G, see) => {
+  const z = G.state.cam.zoom;
+  for (const al of G.state.aliens) {
+    const q = al.state !== "DEAD" && see(al); if (!q) continue;
+    const cls = al.shipClass || "fighter", hp = al.hp || {}, w = al._warpIn, k = w && w.t >= 0 ? clamp(w.t / (w.dur || 0.9), 0, 1) : 1;
+    q.id = (al.faction || "vex") + "_" + cls; q.width = (al.r || 12) * G.enemySpriteW(cls) * z * (0.2 + 0.8 * k); q.heading = al.angle || 0;
+    q.thrust = w ? 1 : undefined; q.cruise = CRUISE[cls] * (al.speed || 1) * 0.8; q.shield = hp.shield || 0; q.hull = Math.min((hp.hull || 0) / (hp.hullMax || 1), al._engineCrippled ? 0.5 : 1);
+    q.fired = al._fireCd || 0; q.shot = al.weapon && al.weapon.weapon ? al.weapon.weapon.type : "laser";
+  }
+});
+const MINER_KIT = ["repair", "utility"];
+FLIGHT.from((G, see) => {
+  for (const m of G.state.miners) {
+    const q = m.state !== "DEAD" && !G.minerDocked(m) && see(m); if (!q) continue;
+    q.id = "drone_repair_t0"; q.loadout = MINER_KIT; q.width = 9 * G.state.cam.zoom * 2.6; q.heading = m.angle || 0; q.cruise = 110;
+    q.shield = m.hp ? m.hp.shield || 0 : 0; q.hull = m.hp ? (m.hp.hull || 0) / (m.hp.hullMax || 1) : 1;
+  }
 });

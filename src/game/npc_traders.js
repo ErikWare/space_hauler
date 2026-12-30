@@ -35,6 +35,7 @@ const NPC_KINDS = {
   miner:  { art: "npc_miner",  hp: 100, shield: 35,  speed: 54, credits: [30, 110], cargoN: [2, 4], size: 30, heat: 0.6, w: 0.24 },
   tug:    { art: "npc_tug",    hp: 280, shield: 170, speed: 40, credits: [220, 520], cargoN: [2, 3], size: 46, heat: 1.7, w: 0.12, escorts: 2, eliteEscorts: 6, eliteChance: 0.22 },
 };
+const ESCORT_KIT = ["laser", "laser"];   // what the tugs' escort drones carry on their mounts
 const PIRACY = {
   maxStars: 5,
   decayDelay: 14,
@@ -224,7 +225,7 @@ Object.assign(GAME, {
         fromId: t.fromId, toId: t.toId, fromX: t.fromX, fromY: t.fromY, toX: t.toX, toY: t.toY,
         x: t.x, y: t.y, vx: t.vx, vy: t.vy, progress: t.progress,
         hp: t.elite ? 70 : 45, maxHp: t.elite ? 70 : 45, shield: t.elite ? 40 : 25, maxShield: t.elite ? 40 : 25,
-        credits: 20, cargo: [], speed: t.speed + 8, size: 16, art: "drone_t1",
+        credits: 20, cargo: [], speed: t.speed + 8, size: 16, art: "drone_t1", model: "drone_attack_t1", loadout: ESCORT_KIT,
         dead: false, underAttackT: 0, flashT: 0, parentId: t.id, escortIdx: i, hydrated: true,
       });
     }
@@ -701,7 +702,7 @@ Object.assign(GAME, {
         g.fillRect(pt.x - 1, pt.y - 1, 2, 2);
         continue;
       }
-      const drew = typeof ART !== "undefined" && ART.draw && ART.draw(g, t.art || "npc_trader", pt.x, pt.y, wPx, a, false);
+      const drew = FLIGHT.draw(g, t, pt.x, pt.y) || ART.draw(g, t.art || "npc_trader", pt.x, pt.y, wPx, a, false);
       if (!drew) {
         g.fillStyle = t.kind === "miner" ? "#c47a3a" : t.kind === "tug" ? "#d4c07a" : "#e8edf4";
         g.strokeStyle = "#8a8f98"; g.lineWidth = Math.max(1, 1.2 * z);
@@ -754,4 +755,12 @@ Object.assign(GAME, {
         this.radioSay("traffic", "Traffic — freighter under fire nearby.", "#ff9a3c");
     }
   },
+});
+
+FLIGHT.from((G, see) => {
+  for (const t of G.state.npcTraders || []) {
+    const q = !t.dead && see(t); if (!q) continue;
+    q.id = t.model || t.art || "npc_trader"; q.loadout = t.loadout || null; q.width = (t.size || 28) * 2.1 * G.state.cam.zoom; q.heading = Math.atan2(t.vy, t.vx);
+    q.cruise = (t.speed || 60) * 1.4; q.shield = t.shield || 0; q.hull = t.hp / t.maxHp;
+  }
 });

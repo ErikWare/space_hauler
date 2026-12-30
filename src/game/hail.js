@@ -1056,7 +1056,7 @@ Object.assign(GAME, {
       const pt = this.SF(t.x, t.y);
       if (pt.x < -40 || pt.x > CONFIG.W + 40 || pt.y < -40 || pt.y > CONFIG.H + 40) continue;
       const ang = Math.atan2(t.toY - t.fromY, t.toX - t.fromX);
-      if (!ART.draw(g, t.art || "npc_trader", pt.x, pt.y, (t.size || 32) * z, ang)) {
+      if (!FLIGHT.draw(g, t, pt.x, pt.y) && !ART.draw(g, t.art || "npc_trader", pt.x, pt.y, (t.size || 32) * z, ang)) {
         g.fillStyle = "#c8a96e";
         g.beginPath(); g.arc(pt.x, pt.y, 8 * z, 0, TAU); g.fill();
       }
@@ -1182,4 +1182,13 @@ Object.assign(GAME, {
     }
     return fails;
   },
+});
+
+FLIGHT.from((G, see) => {
+  if (G.state.playMode === "battle") return;
+  for (const t of G.state.hailShips || []) {
+    const q = !t.dead && see(t); if (!q) continue;
+    q.id = t.art || "npc_trader"; q.width = (t.size || 32) * G.state.cam.zoom; q.heading = Math.atan2(t.toY - t.fromY, t.toX - t.fromX);
+    q.thrust = 0.6; q.shield = t.shield || 0; q.hull = t.hp / t.maxHp;
+  }
 });
