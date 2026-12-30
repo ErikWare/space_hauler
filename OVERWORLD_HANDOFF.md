@@ -174,6 +174,19 @@ python3 build.py --check     # bundles game.html and runs every headless selfTes
 - Loot: wrecks roll once more per 30 tiles from the farm (`lootFor`); a landmark pays once and best (`landmarkLoot`).
 - The freighter has its own tiles (`INTERIORS.wreck.tex`, `sprites/interior/`), flat floor lights and a lighter dark (`dark`).
 
+## Warden vaults and the six rings
+
+- `door_cave2` (kind `vault`, `sealed`) is the Warden door from `landmark_rig.js`; the cave mouth sprite is its fallback.
+  `sealReady` = every quest in `questChain` done; then the map marks it. First use plays `world.scene` (4 s, a tap skips)
+  and sets `flags.vault_open`. Its place comes from the old cave's random draws: do not touch them.
+- Inside: `buildVault`, the same hall on every world. `world.vault` holds the ring's `turn`; `vaultHit` is its collision,
+  `tickVault` turns it and carries the hero, `vaultPieces` feeds the sorted draw list. The camera is nearly fixed, no minimap.
+- Pictures: `buildPics(world, jobs)` drops the last place's pictures and builds the next behind the fade, one a tick.
+- `RINGS`: flag `relic_ring_<world>` in that world's save; `hasRing(k, s)` reads it from any world. Effects sit where they
+  act: harvest, `hitsOf`, `canMax`, `drawDarkness`, `foundOut`, `openMap`. Never read `sv.canMax` as the can's size.
+- All six and the hero in Selene's vault: the panel lights (`vault.end`), story `warden_01` to `_03` in `visual_novel.js`, then
+  `overworld.selene.flags.ending` (`titled`). `openMap` needs `world.state`, so `land` calls it, not `buildWorld`.
+
 ## Town arc (farms → standing → mayor)
 
 - `definePlots` keeps ONE cheap starter plot beside the farm; growth after that is the
