@@ -12,16 +12,19 @@
 //     salt      sets its woods apart from those of every other area · airy: no tree shuts in a spot of ground · clear: where nothing grows (land_rig.js)
 //     wayside   [[x, y, turn], ...]: where a building met by chance can stand, by the tile of its door as in the things of land_rig.js
 //     lot       which of the day's buildings comes here, so that neighbours never have the same one
-//   met(def, day, rec)   the building that stands there on a day: { id: a row of content/wayside.js, at, seed }, or null. Never on land somebody owns
+//   met(def, day, rec)   the building that stands there on a day: { id: a row of content/wayside.js, at, seed, row: that row as it is on this world }, or null. Never on land somebody owns
 const LandWilds = (() => {
   'use strict';
-  const { floor, max, min, hypot, imul } = Math, W = 56, H = 46, KINDS = Object.keys(WILDS), GUESTS = Object.keys(WAYSIDE), OFTEN = 0.75, RIM = 16;   // OFTEN: how often one stands there
+  const { floor, max, min, hypot, imul } = Math, W = 56, H = 46, GUESTS = Object.keys(WAYSIDE), OFTEN = 0.75, RIM = 16;   // OFTEN: how often one stands there
   const mix = (...n) => { let t = 0x811c9dc5; for (const v of n) { t = imul(t ^ v, 0x01000193); t = imul(t ^ t >>> 15, 0x2c1b3c6d); t = imul(t ^ t >>> 12, 0x297a2d39); t ^= t >>> 15; } return t >>> 0; };
   const dice = (...n) => { let s = mix(...n); const f = () => { s = s + 0x6d2b79f5 >>> 0; let t = imul(s ^ s >>> 15, 1 | s); t ^= t + imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { f, up: (a, b) => a + f() * (b - a), int: (a, b) => a + floor(f() * (b - a + 1)), of: l => l[floor(f() * l.length)], mixed: l => { l = l.slice(); for (let i = l.length - 1; i > 0; i--) { const j = floor(f() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; } }; };
   const away = (pts, x, y) => { let d = 1e9; for (let i = 0; i + 1 < pts.length; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], u = bx - ax, v = by - ay, t = max(0, min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); d = min(d, hypot(x - ax - u * t, y - ay - v * t)); } return d; };   // from a line
 
+  // Its own kinds of land, or the ones of no world in particular; and a building by the wayside, with what is otherwise about it there.
+  const kindsOf = world => { const all = Object.keys(WILDS), own = all.filter(k => WILDS[k].on === world); return own.length ? own : all.filter(k => !WILDS[k].on); }, rows = {}, rowOf = (world, id) => rows[world + id] = rows[world + id] || { ...WAYSIDE[id], ...(WAYSIDE_OF[world] || {})[id] };
+
   function of(o) {
-    const name = (i, j) => 'wild_' + i + '_' + j, spot = id => { const m = /^wild_(-?\d+)_(\d+)$/.exec(id); return m && [+m[1], +m[2]]; }, there = (i, j) => j >= 0 && !o.shut.some(([a, b, c, d]) => i >= a && j >= b && i <= c && j <= d);
+    const KINDS = kindsOf(o.world), name = (i, j) => 'wild_' + i + '_' + j, spot = id => { const m = /^wild_(-?\d+)_(\d+)$/.exec(id); return m && [+m[1], +m[2]]; }, there = (i, j) => j >= 0 && !o.shut.some(([a, b, c, d]) => i >= a && j >= b && i <= c && j <= d);
     const known = new Map();
     // The ways of the area i, j. To the back there always is one; to a side by chance, or where there is no other way in from the front.
     function ways(i, j) {
@@ -72,13 +75,13 @@ const LandWilds = (() => {
     const title = d.of(K.first) + ' ' + d.of(K.last); beside('sign', { find: { kind: 'sign', deed: 1, name: title } }); for (let n = 0; n < K.stands.length; n += 2) for (let m = d.int(0, K.stands[n + 1]); m > 0; m--) beside(K.stands[n], null, LandPieces.PIECES[K.stands[n]].size[0]);
     if (d.f() < 0.35) for (let n = 0; n < 200; n++) { const x = d.int(3, W - 4), y = d.int(3, H - 4); if (!free(x - 1, y - 1, x + 1, y + 1, 2.5)) continue; things.push(['chest', x, y, { find: { kind: 'chest', name: 'Chest' } }]); held.push([x - 1, y - 1, x + 1, y + 1]); break; }
     // ── what grows
-    const [n, close, patch] = K.groves, all = [0, 0, W - 1, H - 1], woods = [[...all, K.thick, K.trees, 1.1, 1], [...all, K.rocks, ['boulder'], 0.9, 1], [...all, K.lush, K.low, 0.3]]; for (let m = 0; m < n; m++) { const x = d.int(3, W - 18), y = d.int(3, H - 15); woods.push([x, y, x + d.int(9, 15), y + d.int(7, 12), close, patch, 1.1, 1]); }
-    if (streams.length) woods.push([-10, -10, W + 9, H + 9, 0.4, ['reeds']]); for (const q of [[-15, -15, W + 14, -1], [-15, H, W + 14, H + 14], [-15, 0, -1, H - 1], [W, 0, W + 14, H - 1]]) woods.push([...q, 0.48, [...K.trees, 'oak', 'pine'], 1.2]);
-    return { name: title, w: W, h: H, rim: RIM, sight: [-10, -10, W + 10, H + 10], top: 1.2, start: { x: floor(hub[0]), y: floor(hub[1]) }, fleeting: 1, salt: 100 + seed % 99991 * 100, airy: 1, rows: rows.map(r => r.join('')), stairs, streams, paths, ways, sites, things, clear, wayside, woods };
+    const [n, close, patch] = K.groves, all = [0, 0, W - 1, H - 1], woods = [[...all, K.thick, K.trees, 1.1, 1], [...all, K.rocks, [K.rock || 'boulder'], 0.9, 1], [...all, K.lush, K.low, 0.3]]; for (let m = 0; m < n; m++) { const x = d.int(3, W - 18), y = d.int(3, H - 15); woods.push([x, y, x + d.int(9, 15), y + d.int(7, 12), close, patch, 1.1, 1]); }
+    if (streams.length) woods.push([-10, -10, W + 9, H + 9, 0.4, ['reeds']]); for (const q of [[-15, -15, W + 14, -1], [-15, H, W + 14, H + 14], [-15, 0, -1, H - 1], [W, 0, W + 14, H - 1]]) woods.push([...q, 0.48, [...K.trees, ...(K.edge || ['oak', 'pine'])], 1.2]);
+    return { name: title, w: W, h: H, rim: RIM, sight: [-10, -10, W + 10, H + 10], top: 1.2, start: { x: floor(hub[0]), y: floor(hub[1]) }, fleeting: 1, salt: 100 + seed % 99991 * 100, airy: 1, rows: rows.map(r => r.join('')), stairs, streams, paths, ways, sites, things, clear, wayside, woods, saplings: K.saplings };
   }
 
   function met(def, day, rec) {
-    const l = def.wayside; if (!l || !l.length || rec && rec.claimed) return null; const d = dice(def.seed, day, 5); if (d.f() > OFTEN) return null; const at = d.of(l), order = dice(day, 6).mixed(GUESTS); return { id: order[def.lot % order.length], at, seed: mix(def.seed, day) };
+    const l = def.wayside; if (!l || !l.length || rec && rec.claimed) return null; const d = dice(def.seed, day, 5); if (d.f() > OFTEN) return null; const at = d.of(l), order = dice(day, 6).mixed(GUESTS); return { id: order[def.lot % order.length], at, seed: mix(def.seed, day), row: rowOf(def.world, order[def.lot % order.length]) };
   }
   return { of, met };
 })();
