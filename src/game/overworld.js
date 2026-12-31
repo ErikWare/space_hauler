@@ -224,7 +224,7 @@ const OVERWORLD = (() => {
   // The best find of a region lies at its landmark, once.
   const landmarkLoot = (world, e) => { const d = farOut(world, e); return { rolls: [4, 5], rich: 2 + Math.floor(d / 30), credits: [Math.round(100 + d * 2), Math.round(140 + d * 3)] }; };
   const HOUR = 20;              // real seconds per game hour
-  const DAY_START = 6, DAY_END = 24;
+  const DAY_START = 6, DAY_END = 24, BEDTIME = 18;   // BEDTIME: a bed takes you from then on; at DAY_END the next day comes by itself, wherever you are
   const WALK = 150, NPC_WALK = 55;
   const RUN = 250 / 180, RUN_IN = 0.8, RUN_WAY = 6;   // over open land: how much faster than its walk; after so many seconds of a full push, or with so many tiles of a way ahead
   const HOLD = 0.3, DRAG = 14;   // a press acts on release (tap) or after resting HOLD seconds; moving DRAG px first makes it a steer
@@ -1888,6 +1888,7 @@ const OVERWORLD = (() => {
   }
   function openBed(world, s, away) {
     const more = indoors(world) || away ? [] : [['Open the chest', () => openChest(world, s)], ['A bigger house', () => openHouse(world, s)]];
+    if (world.sv.time < BEDTIME) return openDialog(world, { name: world.byId.farmhouse.name, text: 'Too much daylight to sleep! The bed will be warm for you from 6 pm.', choices: [...more, ['Close', null]] });
     openDialog(world, { name: world.byId.farmhouse.name, text: 'Rest until morning? Crops grow overnight.', choices: [['Sleep', () => { world.fade = 0; world.fadeDir = 1; world.fadeMsg = 'Sleeping…'; world.afterFade = () => { newDay(world, true); autosave(); world.fadeDir = -1; }; }], ...more, ['Not yet', null]] });
   }
 
@@ -4459,6 +4460,10 @@ const OVERWORLD = (() => {
             openChest(w, s8); for (let i = 0; i < 35; i++) press('store'); ck(sv.chest.carrot === 30 && sv.inv.carrot === 10, wk + ': the first chest holds 30'); press('take'); ck(sv.chest.carrot === 29 && sv.inv.carrot === 11, wk + ': and gives back');
             w.dlg = null; sv.inv.plank = 5; openHouse(w, s8); press('build'); ck(sv.house === 1 && s8.credits === 9000 && /^⚠ 15 more planks needed/.test(w.dlg.rows[0].label), wk + ': no house without the planks'); sv.inv.plank = 45; sv.chest.plank = 5;
             for (const l of [2, 3]) { openHouse(w, s8); press('build'); ck(sv.house === l, wk + ': house level ' + l); w.fade = w.fadeDir = 0; w.afterFade = null; } openHouse(w, s8); ck(!w.dlg.rows.length && s8.credits === 6100 && !sv.inv.plank && !sv.chest.plank && sv.inv.brick === 10, wk + ': paid from the bag, then the chest'); w.dlg = null;
+            { const has = l => w.dlg.choices.find(c => c[0] === l), at = t => { sv.time = t; w.dlg = null; openBed(w, s8); return has('Sleep'); };
+              for (const t of [DAY_START, 12, BEDTIME - 0.01]) { const d = sv.day; ck(!at(t) && /from 6 pm/.test(w.dlg.text) && has('Close') && sv.day === d && !w.fadeDir, wk + ': no sleep by day, and the bed says when (' + t + ')'); }
+              for (const t of [BEDTIME, 21, DAY_END - 0.06]) { const d = sv.day, bed = at(t); ck(!!bed, wk + ': the bed takes you at ' + t); bed[1](); w.afterFade(); w.afterFade = null; w.fade = w.fadeDir = 0; w.dlg = null; ck(sv.day === d + 1 && sv.time === DAY_START, wk + ': and the next morning comes'); }
+              for (const t of [3, 11, 19, 23.99]) { const q = JSON.parse(JSON.stringify({ ...s8, onPlanet: false })); q.overworld[wk].time = t; const keep = w, size = [MW, MH]; land(q, wk); const d = w.sv.day; w.dlg = w.card = null; w.sv.time = Math.max(w.sv.time, DAY_END - 0.05); for (let n = 0; n < 400 && w.sv.day === d; n++) tick(0.05, q); ck(w.sv.day === d + 1 && w.sv.time < 7, wk + ': a game saved at ' + t + ' and staying up both end in a morning'); w = keep; [MW, MH] = size; } }
             const night = sv.day; newDay(w, true); ck(sv.day === night + 1 && w === inner && !!w.card && MW === inner.plan.size[0], wk + ': a night in your own bed'); back(); ck(outer.npcs.every(n => n.in), wk + ': everybody is in at six');
             if (wk === 'mira') ck(home.model === 'mira_house_3' && !walkable(outer, home.tx + 2, home.ty) && walkable(outer, home.tx, home.ty + 1), 'the farmhouse has grown outside');
             sv.flags.mayor = 1; deputise(outer); ck(outer.npcs[3].name === 'Deputy ' + WORLD_DEFS[wk].folk[3].name.split(' ').pop() && WORLD_DEFS[wk].folk[3].name.indexOf('Deputy') < 0, wk + ': the old leader is deputy');
