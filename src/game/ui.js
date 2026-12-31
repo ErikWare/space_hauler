@@ -86,7 +86,7 @@ Object.assign(GAME, {
   openDock(stationId) {
     const s = this.state;
     if (s.docked) return;
-    s.docked = true; s.dockKind = "station"; s.outpostDockId = null; s.lamps = 0;
+    s.docked = true; s.dockKind = "station"; s.outpostDockId = null; s.lamps = 0; this.countCredits(); s.trip.home = s.timePlayed;
     s.dockTab = "loadout"; s.dockStationId = stationId;
     s.vx = s.vy = 0; s.holdT = 0; s.charge = 0; s.thrusting = false; input.ax = input.ay = 0;
     // docking fee / reputation (ForgeNPC)
@@ -121,7 +121,7 @@ Object.assign(GAME, {
     if (s.docked) return;
     const o = this.outpostById(outpostId);
     if (!o || o.owner !== "player") return;
-    s.docked = true; s.dockKind = "outpost"; s.outpostDockId = outpostId; s.lamps = 0;
+    s.docked = true; s.dockKind = "outpost"; s.outpostDockId = outpostId; s.lamps = 0; this.countCredits(); s.trip.home = s.timePlayed;
     s.dockTab = "loadout";
     s.vx = s.vy = 0; s.holdT = 0; s.charge = 0; s.thrusting = false; input.ax = input.ay = 0;
     ForgeEquipment.restockAmmo();
@@ -156,7 +156,7 @@ Object.assign(GAME, {
       return;
     }
     this._closeAllOverlays();
-    s.docked = false; s.dockKind = "station"; s.outpostDockId = null; STATION_ROOM.leave();
+    s.docked = false; s.dockKind = "station"; s.outpostDockId = null; STATION_ROOM.leave(); this.newTrip();
     // Sync EVERY dock panel, not just loadout: draw() stops walking the dock
     // syncs once undocked (battle perf change), so a panel left .show here —
     // exiting from STORE / FLEET / any non-loadout tab — stayed fullscreen
@@ -2054,6 +2054,17 @@ Object.assign(GAME, {
     card.box.addEventListener("click", e => { const b = e.target.closest("button"); if (b) b.dataset.i ? take(+b.dataset.i) : later(); });
   },
   openWaitingChoice() { const s = this.state, sec = !s.asking && !s.docked && !s.onPlanet && !s.dead && this.waitingChoice(); if (sec) this.askChoice(sec); },
+  // WHAT YOU BROUGHT (economy.js haul)
+  showHaul(h) {
+    if (HEADLESS) return;
+    const n = (k, one, more) => k + " " + (k === 1 ? one : more), row = (name, cr, col) => '<div><b' + (col ? ' style="color:' + col + '"' : "") + ">" + name + "</b><span>" + cr.toLocaleString("en-US") + "cr</span></div>";
+    const sells = h.finds.some(i => !i.named && (i.tier === "normal" || i.tier === "rare"));
+    const keep = () => card.close(), sell = () => { card.close(); this.sellHaul(h.finds); };
+    const card = this._openCard("<h3><span>WHAT YOU BROUGHT</span><span>" + h.minutes + " min</span></h3><p>" + n(h.places, "place", "places") + ", " + n(h.ships, "ship", "ships") + ' down</p><div class="fcList">' +
+      h.finds.map(i => row("◆ " + i.name, ForgeStore.sellPrice(i), this.findColour(i))).join("") + (h.bounties ? row("bounties", h.bounties) : "") + (h.other ? row("other gold", h.other) : "") + "</div>" +
+      '<div class="fcRow">' + (sells ? '<button class="fcEnd fcSell">SELL ALL BUT GOLD</button>' : "") + '<button class="fcEnd">KEEP</button></div>', { Enter: keep, Escape: keep, ...(sells ? { s: sell, S: sell } : {}) });
+    card.box.addEventListener("click", e => { const b = e.target.closest("button"); if (b) b.classList.contains("fcSell") ? sell() : keep(); });
+  },
 
   // ---- "Sell All" modal: bulk-sell inventory by rarity tier (+ optionally mined ores) ----
   _openSellAllModal() {

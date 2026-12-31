@@ -939,6 +939,8 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   #findCard .fcFind{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;width:100%;margin-bottom:8px;padding:11px 12px;text-align:left;font-size:12px}
   #findCard .fcFind b{grid-column:1/3;font-size:14px;padding-right:74px} #findCard .fcFind i{position:absolute;top:11px;right:12px;font-style:normal;color:#9aa7b8}
   #findCard .fcFind{position:relative} #findCard .fcFind span{color:#c3ccd8} #findCard .fcFind span+span{text-align:right}
+  #findCard .fcList{max-height:40vh;overflow:auto;font-size:13px} #findCard .fcList div{display:flex;justify-content:space-between;gap:12px;padding:5px 0}
+  #findCard .fcList b{font-weight:400;color:#c3ccd8} #findCard .fcList span{color:#ffd24a} #findCard .fcRow{display:flex;gap:10px;margin-top:10px} #findCard .fcRow button{flex:auto;padding:0 10px}
   #findCard .fcEnd{display:block;margin:4px auto 0;min-height:44px;padding:0 22px;color:#57d1c9;font-size:13px;font-weight:700}
 </style>
 </head>
@@ -9972,7 +9974,6 @@ const CONFIG = {
   ],
   startCredits: 1000,              // opening purse — enough for a first module, not a free deck
   ringSpread: 60,
-  rarityCol: { normal: "#b8c0cc", rare: "#5fa8ff", unique: "#c77dff", elite: "#ffb020" },
   // ---- solar system layout ----
   WORLD_RADIUS: 85000,
   STAR_RADIUS: 1800,
@@ -10215,6 +10216,7 @@ const CONFIG = {
     chance: { leader: 1, trick: 0.2, crew: 0.1 },   // that a destroyed ship leaves its one find; trick: it has web, neuter, bomb or the like
     bounty: { normal: 15, rare: 40, unique: 70, elite: 120 }, times: [1.7, 1.8, 3, 4.3, 6.2, 7.8, 10.5, 12.6, 16.2],   // gold for a ship by its tier, times this
     tiers: [[60, 35, 5, 0], [50, 40, 10, 0], [38, 46, 14, 2], [25, 51, 20, 4], [10, 52, 30, 8], [0, 50, 37, 13], [0, 38, 42, 20], [0, 28, 44, 28], [0, 20, 44, 36]],
+    light: { find: 74, named: 150 },   // height of the light over a find in flight, px
     outpost: { gold: 120, finds: 1 }, site: { gold: 600, finds: 1 },   // the strongbox of an outpost taken, the cache of an armed site; gold times dangerLootMult; never a normal find
     // A crate towed home from a site, a wreck met on the way: up to danger `to`; gold from, to; chance of elite, else of unique, else rare; ilvl at least, or the danger.
     crate: { finds: 2, rows: [{ to: 3, gold: [180, 270], unique: 0.22, elite: 0, ilvl: 5 }, { to: 6, gold: [220, 550], unique: 0.35, elite: 0, ilvl: 6 }, { to: 9, gold: [800, 1200], unique: 0.55, elite: 0.18, ilvl: 7 }] },
@@ -13887,6 +13889,18 @@ const PLACES = (() => {
 const NEW_FIND = { speed: 250, lamps: 1.8, top: 215, side: 52 };   // the moment a station or a site is found, see stepNewFinds: a faster ship would be past it too soon; how much brighter; px at the screen's edges that belong to the HUD
 
 Object.assign(GAME, {
+  // The glow of a loot orb and, for a find, the light that stands over it: one picture for each colour. The glow is 64 wide, the light 256 high on its middle.
+  lootLight(col, stands) {
+    const all = this._lootLights || (this._lootLights = {}), key = col + stands; if (all[key]) return all[key];
+    const c = all[key] = document.createElement("canvas"), up = stands ? 256 : 32, g = c.getContext("2d"); c.width = 64; c.height = up + 32;
+    if (stands) {
+      const across = g.createLinearGradient(14, 0, 50, 0); for (const [at, a] of [[0, 0], [0.32, 0.22], [0.44, 0.8], [0.5, 1], [0.56, 0.8], [0.68, 0.22], [1, 0]]) across.addColorStop(at, hexA(col, a));
+      g.fillStyle = across; g.fillRect(14, 0, 36, up);
+      const fade = g.createLinearGradient(0, 0, 0, up); fade.addColorStop(0, "rgba(0,0,0,0)"); fade.addColorStop(0.55, "rgba(0,0,0,0.6)"); fade.addColorStop(1, "rgba(0,0,0,0.95)");
+      g.globalCompositeOperation = "destination-in"; g.fillStyle = fade; g.fillRect(0, 0, 64, up); g.globalCompositeOperation = "source-over";
+    }
+    const r = g.createRadialGradient(32, up, 0, 32, up, 32); r.addColorStop(0, hexA(col, 0.9)); r.addColorStop(1, hexA(col, 0)); g.fillStyle = r; g.fillRect(0, up - 32, 64, 64); return c;
+  },
   nebulaHex(color) { return { cyan: "#4fd6c8", purple: "#b06cff", orange: "#ff9a3c" }[color] || "#8a6cff"; },
 
   // Shared procedural drone hull — a little arrowhead craft with side nacelles,
@@ -14661,14 +14675,15 @@ Object.assign(GAME, {
     this.drawLockedHealthBar(g);   // rich shield→armor→hull bar for the locked enemy / outpost
 
     // loot orbs
-    for (const L of s.loot) { if (!isWorldVisible(L.x, L.y, 30)) continue; const pt = this.SF(L.x, L.y);
+    for (const L of s.loot) {
+      const high = L.item ? (L.item.named ? CONFIG.loot.light.named : CONFIG.loot.light.find) : 0;   // px on the screen, at any zoom: a find is seen from afar
+      if (!isWorldVisible(L.x, L.y, 30 + high / z)) continue; const pt = this.SF(L.x, L.y);
       const col = L.credits ? "#ffd24a"
         : L.ore ? ((CONFIG.rings.find(r => r.type === L.ore) || {}).col || "#c8d4e0")
-        : (CONFIG.rarityCol[L.item.tier] || "#ffd27a");
+        : this.findColour(L.item);
       const rr = (5 + Math.sin(s.t * 6 + L.t) * 1.5) * z;
-      const grd = g.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, rr * 2.2);
-      grd.addColorStop(0, hexA(col, 0.9)); grd.addColorStop(1, "rgba(0,0,0,0)");
-      g.fillStyle = grd; g.beginPath(); g.arc(pt.x, pt.y, rr * 2.2, 0, TAU); g.fill();
+      if (high) { const k = high / 256; g.drawImage(this.lootLight(col, true), pt.x - 32 * k, pt.y - high, 64 * k, 288 * k); }
+      else g.drawImage(this.lootLight(col, false), pt.x - rr * 2.2, pt.y - rr * 2.2, rr * 4.4, rr * 4.4);
       g.fillStyle = col; g.beginPath(); g.arc(pt.x, pt.y, Math.max(2, rr * 0.7), 0, TAU); g.fill(); }
 
     // outpost turret shots
@@ -17618,6 +17633,7 @@ Object.assign(GAME, {
   onAlienKilled(al) {
     if (al._looted) return; al._looted = true; al.state = "DEAD";
     const s = this.state;
+    if (s.playMode !== "battle") s.trip.ships++;
     // Battle kill ledger — aliens are spliced out below, so match tick never sees DEAD.
     if (s.playMode === "battle" && s.battle && s.battle.objectives) {
       s.battle.objectives.kills = (s.battle.objectives.kills || 0) + 1;
@@ -17653,12 +17669,12 @@ Object.assign(GAME, {
       }
       if (d < CONFIG.lootPickR) {
         // Phase 6 trader spills: credit orbs bank directly, ore orbs stack in the hold
-        if (L.credits) { s.credits += L.credits; if (s.playMode !== "battle") this.addXpFromCredits(L.credits); sfx("sell"); toast(`+${L.credits}cr salvaged`, "#ffd24a"); this.checkWin(); }
+        if (L.credits) { s.credits += L.credits; if (s.playMode !== "battle") { s.trip.bounties += L.credits; this.addXpFromCredits(L.credits); } sfx("sell"); toast(`+${L.credits}cr salvaged`, "#ffd24a"); this.checkWin(); }
         else if (L.ore) {
           const slot = s.ore[L.ore] || (s.ore[L.ore] = { count: 0, bonus: false }); slot.count += 1;
           sfx("grab"); toast("+ " + (CONFIG.oreNames[L.ore] || L.ore), (CONFIG.rings.find(r => r.type === L.ore) || {}).col);
         } else {
-          s.inventory.push(L.item); sfx("grab"); if (L.item.named) this.sayNamed(L.item); else toast("+ " + L.item.name, CONFIG.rarityCol[L.item.tier]);
+          s.inventory.push(L.item); sfx("grab"); if (L.item.named) this.sayNamed(L.item); else toast("+ " + L.item.name, this.findColour(L.item));
           this.onContractItem(L.item);   // Phase 4: salvage-contract pickup hook
         }
         s.loot.splice(i, 1);
@@ -17872,11 +17888,30 @@ Object.assign(GAME, {
   // A place is taken: perhaps a named find lies there, and one lamp more is lit. Docking and a lost ship put them out.
   placeTaken(kind, x, y) {
     const s = this.state, N = CONFIG.loot.named; if (s.playMode === "battle") return;
-    this._dropNamed(N.chance[kind], x, y);
+    this._dropNamed(N.chance[kind], x, y); s.trip.places++;
     if (s.lamps < N.lamps) { s.lamps++; toast(this.lampLine() + "  better finds until you dock", N.col); }
   },
   lampLine() { const n = this.state.lamps; return n ? "lamps " + "◆".repeat(n) + "◇".repeat(CONFIG.loot.named.lamps - n) : ""; },
   sayNamed(item) { this.critNotify("★ " + item.name.toUpperCase() + " — " + ForgeItemSystem.DB.bases[item.base].name + ". " + CONFIG.loot.named.finds[item.base].says, CONFIG.loot.named.col, "local"); },
+  // ---- the way home ----
+  // s.trip: what the ship did since it left the dock; from, earned: the clock and the lifetime earnings then; home: the clock when it docked, until the card was shown.
+  newTrip() { const s = this.state; this.countCredits(); s.trip = { from: s.timePlayed, earned: s.creditsEarned, home: null, places: 0, ships: 0, bounties: 0, finds: [] }; },
+  // Earnings are what was added to the purse, spending is ignored. Called every frame, and before a fee would hide a gain.
+  countCredits() {
+    const s = this.state; if (s.credits > s._lastCredits) { s.creditsEarned += s.credits - s._lastCredits; AUDIO.play("credits"); }   // any gain chimes (sell, salvage, trade run, spoils)
+    s._lastCredits = s.credits;
+  },
+  // What the card says; its finds are those still in the hold, so never what is fitted.
+  haul() {
+    const s = this.state, T = s.trip; this.countCredits();
+    const gold = s.creditsEarned - T.earned, bounties = Math.min(gold, T.bounties);
+    return { minutes: Math.max(1, Math.round((T.home - T.from) / 60)), places: T.places, ships: T.ships, bounties, other: gold - bounties, finds: s.inventory.filter(i => T.finds.includes(i.id)) };
+  },
+  // Sells the finds below gold (plain and rare).
+  sellHaul(finds) { for (const item of finds) if (!item.named && (item.tier === "normal" || item.tier === "rare")) this._ghSellItem(this.state.inventory.indexOf(item)); },
+  // At the dock, once nothing else is on the screen: one card, if finds are aboard.
+  _updateHaul() { const s = this.state; if (s.trip.home == null || this._vn || s.playMode === "battle") return; const h = this.haul(); this.newTrip(); if (h.finds.length) this.showHaul(h); },
+
   // kind: "crate" or "wreck"; first: the module its first find is.
   crateLoot(kind, danger, first) {
     const C = CONFIG.loot[kind], d = clamp(Math.round(danger) || 1, 1, 9), R = C.rows.find(r => d <= r.to), [lo, hi] = R.gold;
@@ -18116,7 +18151,7 @@ Object.assign(GAME, {
   openDock(stationId) {
     const s = this.state;
     if (s.docked) return;
-    s.docked = true; s.dockKind = "station"; s.outpostDockId = null; s.lamps = 0;
+    s.docked = true; s.dockKind = "station"; s.outpostDockId = null; s.lamps = 0; this.countCredits(); s.trip.home = s.timePlayed;
     s.dockTab = "loadout"; s.dockStationId = stationId;
     s.vx = s.vy = 0; s.holdT = 0; s.charge = 0; s.thrusting = false; input.ax = input.ay = 0;
     // docking fee / reputation (ForgeNPC)
@@ -18151,7 +18186,7 @@ Object.assign(GAME, {
     if (s.docked) return;
     const o = this.outpostById(outpostId);
     if (!o || o.owner !== "player") return;
-    s.docked = true; s.dockKind = "outpost"; s.outpostDockId = outpostId; s.lamps = 0;
+    s.docked = true; s.dockKind = "outpost"; s.outpostDockId = outpostId; s.lamps = 0; this.countCredits(); s.trip.home = s.timePlayed;
     s.dockTab = "loadout";
     s.vx = s.vy = 0; s.holdT = 0; s.charge = 0; s.thrusting = false; input.ax = input.ay = 0;
     ForgeEquipment.restockAmmo();
@@ -18186,7 +18221,7 @@ Object.assign(GAME, {
       return;
     }
     this._closeAllOverlays();
-    s.docked = false; s.dockKind = "station"; s.outpostDockId = null; STATION_ROOM.leave();
+    s.docked = false; s.dockKind = "station"; s.outpostDockId = null; STATION_ROOM.leave(); this.newTrip();
     // Sync EVERY dock panel, not just loadout: draw() stops walking the dock
     // syncs once undocked (battle perf change), so a panel left .show here —
     // exiting from STORE / FLEET / any non-loadout tab — stayed fullscreen
@@ -20084,6 +20119,17 @@ Object.assign(GAME, {
     card.box.addEventListener("click", e => { const b = e.target.closest("button"); if (b) b.dataset.i ? take(+b.dataset.i) : later(); });
   },
   openWaitingChoice() { const s = this.state, sec = !s.asking && !s.docked && !s.onPlanet && !s.dead && this.waitingChoice(); if (sec) this.askChoice(sec); },
+  // WHAT YOU BROUGHT (economy.js haul)
+  showHaul(h) {
+    if (HEADLESS) return;
+    const n = (k, one, more) => k + " " + (k === 1 ? one : more), row = (name, cr, col) => '<div><b' + (col ? ' style="color:' + col + '"' : "") + ">" + name + "</b><span>" + cr.toLocaleString("en-US") + "cr</span></div>";
+    const sells = h.finds.some(i => !i.named && (i.tier === "normal" || i.tier === "rare"));
+    const keep = () => card.close(), sell = () => { card.close(); this.sellHaul(h.finds); };
+    const card = this._openCard("<h3><span>WHAT YOU BROUGHT</span><span>" + h.minutes + " min</span></h3><p>" + n(h.places, "place", "places") + ", " + n(h.ships, "ship", "ships") + ' down</p><div class="fcList">' +
+      h.finds.map(i => row("◆ " + i.name, ForgeStore.sellPrice(i), this.findColour(i))).join("") + (h.bounties ? row("bounties", h.bounties) : "") + (h.other ? row("other gold", h.other) : "") + "</div>" +
+      '<div class="fcRow">' + (sells ? '<button class="fcEnd fcSell">SELL ALL BUT GOLD</button>' : "") + '<button class="fcEnd">KEEP</button></div>', { Enter: keep, Escape: keep, ...(sells ? { s: sell, S: sell } : {}) });
+    card.box.addEventListener("click", e => { const b = e.target.closest("button"); if (b) b.classList.contains("fcSell") ? sell() : keep(); });
+  },
 
   // ---- "Sell All" modal: bulk-sell inventory by rarity tier (+ optionally mined ores) ----
   _openSellAllModal() {
@@ -22627,6 +22673,16 @@ Object.assign(GAME, {
       this.openDock(z.homeStationId); check(z.inventory.length === 1 && z.inventory[0] === best && z.credits >= had + more - fee && !q2.choice, "docking takes the dearest of what was put off"); this.closeDock(); z.x = z.y = 1e6; pass(1); save(); pass(1); check(!z.asking && z.inventory.length === 1, "and it is not asked again, nor after a reload");
       ready(); z.docked = false; this._sectorCleared(q2); this.openDock(z.homeStationId); check(z.asking === q2 && z.inventory.length === 0, "who docks before having seen it is asked at the dock"); this.takeFind(q2, q2.choice[0]); this.closeDock();
       const gun = ForgeItemSystem.generateItem("laser", "rare"), look3 = tier => this.findFits(ForgeItemSystem.generateItem("laser", tier)).join(); ForgeEquipment.equip(0, gun); check(look3("unique") === "gun,better than yours" && look3("rare") === "gun,same as yours" && look3("normal") === "gun,weaker than yours" && this.findFits(ForgeItemSystem.generateItem("heavy_torpedo", "rare")).join() === "module,new to you", "compared with what is fitted");
+
+      // The way home: gold and finds since the dock was left; saved on a planet; what is fitted and what was there before is never sold.
+      { this.init(); z = this.state; const frame = () => { z.titleOpen = false; this.update(0.016); }, made = tier => ForgeItemSystem.generateItem("laser", tier, { ilvl: 2, rng: rnd }), old = made("rare"), worn = made("rare"); let shown = null; const show = this.showHaul; this.showHaul = h => { shown = h; };
+      this.openDock(z.homeStationId); frame(); check(!shown, "no card without a find"); z.credits += 500; this.closeDock(); z.inventory = [old]; z.x = z.y = 1e6; const purse = z.credits;
+      const pick = what => { z.loot = [{ x: z.x, y: z.y, vx: 0, vy: 0, t: 0, ...what }]; this.updateLoot(0.01); }; pick({ item: made("normal") }); pick({ item: worn }); pick({ item: made("unique") }); pick({ item: ForgeItemSystem.namedItem("emp_bomb", { ilvl: 9 }) }); pick({ credits: 700 });
+      const al = ForgeFaction.generateAlienShip("krag", "rare", { rng: rnd, x: z.x + 9000, y: z.y }); z.aliens = [al]; this.onAlienKilled(al); z.loot = []; this.placeTaken("outpost", z.x, z.y); z.loot = []; z.credits += 60; z.timePlayed += 300; this.countCredits();
+      const back = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); this.applySaveData(back); z = this.state; z.titleOpen = z.docked = false; const on = z.inventory.find(i => i.id === worn.id); z.inventory.splice(z.inventory.indexOf(on), 1); ForgeEquipment.equip(0, on);
+      const cost = ForgeNPC.canDock(z.homeStationId).fee || 0, purse2 = z.credits; this.openDock(z.homeStationId); frame(); check(shown && shown.minutes === 5 && shown.places === 1 && shown.ships === 1 && shown.bounties === 700 && shown.bounties + shown.other === purse2 - purse && z.credits === purse2 - cost, "the card adds up to the gold: " + JSON.stringify({ ...shown, finds: 0 }));
+      check(shown.finds.map(i => i.tier).join() === "normal,unique,elite", "and to the finds aboard: " + shown.finds.map(i => i.tier)); const pay = ForgeStore.sellPrice(shown.finds[0]), had2 = z.credits; this.sellHaul(shown.finds);
+      check(z.credits === had2 + pay && z.inventory.length === 3 && z.inventory[0].id === old.id && ForgeEquipment.getEquipped().slots[0].id === worn.id, "sold: the plain one only"); shown = null; frame(); this.closeDock(); z.x = z.y = 1e6; this.openDock(z.homeStationId); frame(); check(!shown, "shown once"); this.showHaul = show; }
 
       // Lamps: one for each place taken, at most four, out at the dock and with the ship; and the named finds they make likelier.
       this.init(); z = this.state; z.docked = false; const N = CONFIG.loot.named, free = z.outposts.filter(o => o.owner !== "player" && !o.sector), take = n => { while (n--) this.captureOutpost(free.pop()); };
@@ -28058,7 +28114,8 @@ Object.assign(GAME, {
     }
   },
   onContractItem(item) {                     // "high-value" = anything above Normal tier
-    if (!item || item.tier === "normal") return;
+    if (!item) return; this.state.trip.finds.push(item.id);   // for the card at home (economy.js)
+    if (item.tier === "normal") return;
     for (const c of this.state.contracts) {
       if (c.status !== "active" || c.type !== "salvage") continue;
       c.amountDone += 1;
@@ -41858,6 +41915,7 @@ Object.assign(GAME, {
       // ---- station region quests (game/quests.js) ----
       quests: (s.quests || []).map(q => this._serializeQuest(q)),   // held quests incl. tier/boost progress
       activeQuestId: s.activeQuestId != null ? s.activeQuestId : null,
+      trip: s.trip.home == null ? s.trip : undefined,   // since the last docking (game/economy.js)
       lamps: s.lamps,   // places taken since the last docking, saved on a planet (game/economy.js)
       contracts: this.serializeContracts(),   // the running combat contract (game/contracts.js)
       mercCompleted: (s.mercCompleted || []).slice(),   // merc spec IDs completed, never reoffered (game/merc_quests.js)
@@ -42161,6 +42219,7 @@ Object.assign(GAME, {
     if (typeof data.timePlayed === "number") s.timePlayed = data.timePlayed;
     if (typeof data.creditsEarned === "number") s.creditsEarned = data.creditsEarned;
     s._lastCredits = s.credits;   // a restored purse is not "earnings"
+    if (data.trip) s.trip = data.trip; else this.newTrip();
     s.empireWon = !!data.empireWon;   // won overlay never re-fires on load
     if (data.factionsDefeated) for (const f of CONFIG.factions) s.factionsDefeated[f] = !!data.factionsDefeated[f];
     if (this.rebuildPoliticalGeometry) this.rebuildPoliticalGeometry();
@@ -67981,7 +68040,7 @@ Object.assign(GAME, {
       markedStations: [],   // station ids flagged from the warp screen → waypoints on the galaxy map (persisted)
       won: false, tradeNetworkComplete: false,
       capturedOutpostCount: 0, maxDangerReached: 1,   // lifetime unlock stats (persisted by the save system)
-      timePlayed: 0, creditsEarned: 0, _lastCredits: CONFIG.startCredits,   // lifetime clock + summed positive purse deltas (persisted)
+      timePlayed: 0, creditsEarned: 0, _lastCredits: CONFIG.startCredits, trip: null,   // lifetime clock + summed positive purse deltas (persisted)
       xp: 0, level: 1, skillPoints: 0, skills: {},   // global XP / leveling + allocated skill-tree ranks (persisted; game/skills.js)
       tradeRouteEarnings: 0, tradeRaid: null, _tradeRaidT: null,   // outpost trade lanes (earnings persisted; game/trade_routes.js)
       empireRegions: 0, empireWon: false, victoryOpen: false,   // endgame: live player-region count · won flag · pause overlay
@@ -68020,7 +68079,7 @@ Object.assign(GAME, {
       cam: { x: homePos.x, y: homePos.y, zoom: CONFIG.zoom0, tz: CONFIG.zoom0 },
       _nebMods: null, _npcStations: npcStations,
     };
-    ForgeWorld.setPlayer(this.state);
+    ForgeWorld.setPlayer(this.state); this.newTrip();
     // flattened moon index → world position (anchors the "moon_N" rock zones)
     for (const p of planets) for (const m of p.moons) this.state._moonList.push({ x: m.x, y: m.y });
 
@@ -68184,9 +68243,7 @@ Object.assign(GAME, {
     if (input.radioCycle) { input.radioCycle = false; if (!inBattle && this.cycleRadioChannel) this.cycleRadioChannel(1); }
     if (input.deepScan) { input.deepScan = false; this.startRegionScan(); }   // K / SURVEY → region sensor sweep
     if (!inBattle) s.timePlayed += dt;   // lifetime clock — frozen in battle (session clone)
-    if (s.credits > s._lastCredits) { s.creditsEarned += s.credits - s._lastCredits;   // lifetime earnings = summed positive purse deltas (spends ignored)
-      AUDIO.play("credits"); }   // any purse gain chimes (sell, salvage, trade run, spoils)
-    s._lastCredits = s.credits;
+    this.countCredits();
     this.updateAudio(dt);   // hit/tractor/low-shield watches — runs docked too so the hum can stop
     if (!inBattle) {
       this.updateDrones(dt);   // Phase 3: trade drones keep flying while docked/warping
@@ -68260,6 +68317,7 @@ Object.assign(GAME, {
       stepToasts(dt); return;
     }
 
+    if (s.docked) this._updateHaul();
     // Dock / overlays cancel an in-flight tap-fly course (ship is no longer free-flying)
     if (s.docked || s.onPlanet || s.galaxyMapOpen || s.warpOverlay) {
       if (s.tapFlyDest) s.tapFlyDest = null;

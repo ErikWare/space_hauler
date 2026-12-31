@@ -109,6 +109,7 @@ Object.assign(GAME, {
       // ---- station region quests (game/quests.js) ----
       quests: (s.quests || []).map(q => this._serializeQuest(q)),   // held quests incl. tier/boost progress
       activeQuestId: s.activeQuestId != null ? s.activeQuestId : null,
+      trip: s.trip.home == null ? s.trip : undefined,   // since the last docking (game/economy.js)
       lamps: s.lamps,   // places taken since the last docking, saved on a planet (game/economy.js)
       contracts: this.serializeContracts(),   // the running combat contract (game/contracts.js)
       mercCompleted: (s.mercCompleted || []).slice(),   // merc spec IDs completed, never reoffered (game/merc_quests.js)
@@ -412,6 +413,7 @@ Object.assign(GAME, {
     if (typeof data.timePlayed === "number") s.timePlayed = data.timePlayed;
     if (typeof data.creditsEarned === "number") s.creditsEarned = data.creditsEarned;
     s._lastCredits = s.credits;   // a restored purse is not "earnings"
+    if (data.trip) s.trip = data.trip; else this.newTrip();
     s.empireWon = !!data.empireWon;   // won overlay never re-fires on load
     if (data.factionsDefeated) for (const f of CONFIG.factions) s.factionsDefeated[f] = !!data.factionsDefeated[f];
     if (this.rebuildPoliticalGeometry) this.rebuildPoliticalGeometry();

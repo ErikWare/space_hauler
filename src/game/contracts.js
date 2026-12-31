@@ -227,7 +227,8 @@ Object.assign(GAME, {
     }
   },
   onContractItem(item) {                     // "high-value" = anything above Normal tier
-    if (!item || item.tier === "normal") return;
+    if (!item) return; this.state.trip.finds.push(item.id);   // for the card at home (economy.js)
+    if (item.tier === "normal") return;
     for (const c of this.state.contracts) {
       if (c.status !== "active" || c.type !== "salvage") continue;
       c.amountDone += 1;

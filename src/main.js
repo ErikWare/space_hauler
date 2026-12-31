@@ -116,7 +116,7 @@ Object.assign(GAME, {
       markedStations: [],   // station ids flagged from the warp screen → waypoints on the galaxy map (persisted)
       won: false, tradeNetworkComplete: false,
       capturedOutpostCount: 0, maxDangerReached: 1,   // lifetime unlock stats (persisted by the save system)
-      timePlayed: 0, creditsEarned: 0, _lastCredits: CONFIG.startCredits,   // lifetime clock + summed positive purse deltas (persisted)
+      timePlayed: 0, creditsEarned: 0, _lastCredits: CONFIG.startCredits, trip: null,   // lifetime clock + summed positive purse deltas (persisted)
       xp: 0, level: 1, skillPoints: 0, skills: {},   // global XP / leveling + allocated skill-tree ranks (persisted; game/skills.js)
       tradeRouteEarnings: 0, tradeRaid: null, _tradeRaidT: null,   // outpost trade lanes (earnings persisted; game/trade_routes.js)
       empireRegions: 0, empireWon: false, victoryOpen: false,   // endgame: live player-region count · won flag · pause overlay
@@ -155,7 +155,7 @@ Object.assign(GAME, {
       cam: { x: homePos.x, y: homePos.y, zoom: CONFIG.zoom0, tz: CONFIG.zoom0 },
       _nebMods: null, _npcStations: npcStations,
     };
-    ForgeWorld.setPlayer(this.state);
+    ForgeWorld.setPlayer(this.state); this.newTrip();
     // flattened moon index → world position (anchors the "moon_N" rock zones)
     for (const p of planets) for (const m of p.moons) this.state._moonList.push({ x: m.x, y: m.y });
 
@@ -319,9 +319,7 @@ Object.assign(GAME, {
     if (input.radioCycle) { input.radioCycle = false; if (!inBattle && this.cycleRadioChannel) this.cycleRadioChannel(1); }
     if (input.deepScan) { input.deepScan = false; this.startRegionScan(); }   // K / SURVEY → region sensor sweep
     if (!inBattle) s.timePlayed += dt;   // lifetime clock — frozen in battle (session clone)
-    if (s.credits > s._lastCredits) { s.creditsEarned += s.credits - s._lastCredits;   // lifetime earnings = summed positive purse deltas (spends ignored)
-      AUDIO.play("credits"); }   // any purse gain chimes (sell, salvage, trade run, spoils)
-    s._lastCredits = s.credits;
+    this.countCredits();
     this.updateAudio(dt);   // hit/tractor/low-shield watches — runs docked too so the hum can stop
     if (!inBattle) {
       this.updateDrones(dt);   // Phase 3: trade drones keep flying while docked/warping
@@ -395,6 +393,7 @@ Object.assign(GAME, {
       stepToasts(dt); return;
     }
 
+    if (s.docked) this._updateHaul();
     // Dock / overlays cancel an in-flight tap-fly course (ship is no longer free-flying)
     if (s.docked || s.onPlanet || s.galaxyMapOpen || s.warpOverlay) {
       if (s.tapFlyDest) s.tapFlyDest = null;
