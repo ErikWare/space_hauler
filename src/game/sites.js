@@ -628,19 +628,6 @@ Object.assign(GAME, {
       }
     }
   },
-  // Derelict encounter is 4–7 Rare/Unique at ilvl 6. Site chests match that
-  // in mid-sec and scale: high-sec a bit below, null-sec a bit above.
-  _siteChestRollSpec(dangerLevel) {
-    const dl = clamp(Math.round(dangerLevel || 1), 1, 9);
-    return {
-      nMin: dl <= 3 ? 4 : dl <= 6 ? 4 : 6,
-      nMax: dl <= 3 ? 5 : dl <= 6 ? 7 : 8,
-      uniqueP: dl <= 3 ? 0.22 : dl <= 6 ? 0.35 : 0.55,
-      eliteP: dl >= 7 ? 0.18 : 0,
-      ilvl: dl <= 3 ? 5 : dl <= 6 ? 6 : Math.min(9, 7 + (dl - 7)),
-      dl,
-    };
-  },
   _spawnSiteChest(t, pos) {
     const s = this.state;
     if (!t || !s) return null;
@@ -675,27 +662,15 @@ Object.assign(GAME, {
     if (this.radioSay)
       this.radioSay("local", "Local net — cache crate off the " + (def.label || "body") + ". Tow it home.", "#ffd24a");
   },
-  // Banked at a station/outpost: derelict-grade salvage into inventory.
+  // Banked at a station/outpost: its finds into the hold, its gold into the purse. Answers how many finds.
   openSiteChest(j) {
-    const s = this.state;
-    if (!s || !j) return 0;
-    const spec = this._siteChestRollSpec(j.dangerLevel);
-    const n = spec.nMin + ((rnd() * (spec.nMax - spec.nMin + 1)) | 0);
-    let pushed = 0;
-    for (let i = 0; i < n; i++) {
-      const r = ForgeItemSystem.rollTier("junk_crate", { rng: rnd });
-      if (!r.baseType) continue;
-      const tier = rnd() < spec.eliteP ? "elite" : rnd() < spec.uniqueP ? "unique" : "rare";
-      const item = ForgeItemSystem.generateItem(r.baseType, tier, { ilvl: spec.ilvl, rng: rnd });
-      s.inventory.push(item);
-      if (this.onContractItem) this.onContractItem(item);
-      pushed++;
-    }
+    const s = this.state, { gold, finds } = this.crateLoot("crate", j.dangerLevel);
+    for (const item of finds) { s.inventory.push(item); this.onContractItem(item); }
+    s.credits += gold; this.addXpFromCredits(gold);
     const site = this.siteById(j.siteId);
     if (site) site.chestClaimed = true;
-    if (typeof toast === "function")
-      toast("★ CACHE OPENED — " + pushed + " salvage pieces", "#ffd24a", 2.8);
-    return pushed;
+    toast("★ CACHE OPENED — " + finds.length + " salvage pieces  +" + gold + "cr", "#ffd24a", 2.8);
+    return finds.length;
   },
   // World draw: glowing crate until the player tows it off
   drawSiteLoot(g) {
@@ -873,7 +848,7 @@ const strong = armed.filter(t => t.dangerLevel >= 7); check(strong.length > 15 &
         check(end.dead, by + ": the last turret must fall"); check(!this.siteGarrisonClear(t), by + ": not cleared while it still blows up");
         s.x = t.x + 3000; step(60 * 12);
         check(f.phase === "cleared" && this.siteGarrisonClear(t), by + ": the cache must open");
-        check(s.loot.filter(L => L.credits === Math.round(600 * dangerLootMult(t.dangerLevel).credits)).length === 1 && s.loot.filter(L => L.item).length >= 2, by + ": its reward, once");
+        check(s.loot.filter(L => L.credits === Math.round(CONFIG.loot.site.gold * dangerLootMult(t.dangerLevel).credits)).length === 1 && s.loot.filter(L => L.item && L.item.tier !== "normal").length >= CONFIG.loot.site.finds, by + ": its reward, once");
       }
       ForgeCombat.initCombat();
 
@@ -1021,17 +996,12 @@ const strong = armed.filter(t => t.dangerLevel >= 7); check(strong.length > 15 &
       const chest = chs.junk.find(j => j && j.active && j.siteChest && j.siteId === ast.id);
       check(!!chest, "cleared SCAN must pop a towable cache chest");
       check(!(chs.loot || []).some(L => L._siteLoot === ast.id), "cache must not dump free orbs");
-      const specMid = this._siteChestRollSpec(5);
-      check(specMid.nMin === 4 && specMid.nMax === 7 && specMid.ilvl === 6,
-        "mid-sec chest must match derelict 4–7 / ilvl 6");
-      const specLo = this._siteChestRollSpec(2), specHi = this._siteChestRollSpec(8);
-      check(specLo.nMax < specHi.nMin || specLo.uniqueP < specHi.uniqueP,
-        "null-sec chests must scale above high-sec");
       const ji = chs.junk.indexOf(chest);
       chs.tows = [{ arr: "junk", i: ji, dangerLevel: ast.dangerLevel || 5 }];
-      chs.inventory = [];
+      chs.inventory = []; const purse = chs.credits, R = CONFIG.loot.crate.rows.find(r => ast.dangerLevel <= r.to);
       const got = this.depositTows();
-      check(got.mods >= 4, "chest deposit must roll a derelict-sized haul, got " + got.mods);
+      check(got.mods === CONFIG.loot.crate.finds, "a crate holds its number of finds, got " + got.mods);
+      check(chs.credits - purse >= R.gold[0] && chs.credits - purse <= R.gold[1], "and gold, got " + (chs.credits - purse));
       check(chs.inventory.length === got.mods, "chest items land in inventory");
       check(chs.inventory.every(it => it.tier === "rare" || it.tier === "unique" || it.tier === "elite"),
         "chest rolls rare+ (derelict floor)");

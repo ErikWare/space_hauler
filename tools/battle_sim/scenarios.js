@@ -30,14 +30,21 @@ const SCENARIOS = (() => {
   for (const danger of [1, 2, 3, 4]) sites['calm' + danger] = SITES.scene({ note: 'a site without guns of danger ' + danger + ', the ship of a new game', ship: 'vulture', tier: 'normal', guns: ['laser'], systems: ['shield_regen_module', 'burn_drive'], danger, calm: true });
   // A fortress (danger 7 and 8): the destroyer it is made for, and the one two classes below it in the same gear.
   for (const danger of [7, 8]) { sites['fort' + danger] = SITES.scene({ note: 'a fortress of danger ' + danger + ', the largest destroyer', ...fits.destroyer, danger, pilots: ['careful'], limit: 600 }); sites['fort' + danger + ' small'] = SITES.scene({ note: 'a fortress of danger ' + danger + ', a destroyer two classes smaller in the same gear', ship: 'vex_lance', tier: 'unique', ilvl: 12, guns: ['laser', 'cannon'], systems: ['shield_regen_module', 'armor_repair_module', 'emp_bomb'], danger, pilots: ['careful'], limit: 600 }); }
-  return {
+  const even = {
     // Even fights: the enemy has gear of the player's own kind, and a little more of everything than guns alone can beat.
     early: { note: 'starter ship, plain gear, 5 pirates', ship: 'vulture', tier: 'normal', danger: 3, guns: ['laser'], systems: ['shield_regen_module', 'combat_hardener', 'emp_bomb'], enemies: [ships('pirate', 3, '4 fighter rare, webber normal')] },
     middle: { note: 'freighter in rare gear, 8 pirates', ship: 'atlas', tier: 'rare', ilvl: 5, danger: 5, guns: ['laser', 'cannon'], systems: ['shield_regen_module', 'armor_repair_module', 'combat_hardener', 'overload_pulse', 'energy_neut'], enemies: [ships('pirate', 5, '3 fighter elite, 4 fighter rare, webber rare')] },
     late: { note: 'destroyer in unique gear, a Nox gunship with 10 ships and 3 more that join in', ship: 'vex_executor', tier: 'unique', ilvl: 12, danger: 7, guns: ['laser', 'cannon', 'cannon', 'missile'], systems: ['shield_regen_module', 'armor_repair_module', 'combat_hardener', 'overload_pulse', 'emp_bomb'], enemies: [ships('nox', 7, 'officer elite, 7 fighter elite, 2 bomber rare, webber rare'), ships('nox', 7, '3 fighter elite', [700, 500])] },
+  };
+  // Named finds on trial (loot.js): fights one step too hard, the same gear with and without their knacks; and the ship that only shoots, in the best gear there is, where it loses today.
+  const finds = {}, trial = (name, sc, pilots) => { for (const [with_, o] of [['', {}], [' named', { knack: true }]]) finds['finds ' + name + with_] = { ...sc, ...o, finds: true, pilots }; };
+  for (const [name, add] of [['early', ships('pirate', 3, '4 fighter rare', [500, 300])], ['middle', ships('pirate', 5, '6 fighter elite', [500, 300])], ['late', ships('nox', 7, '9 fighter elite', [600, -400])]]) trial(name, { ...even[name], enemies: [...even[name].enemies, add] }, ['none', 'all', 'managed']);
+  for (const [name, fit, kind] of [['held', 'starter', 'HELD'], ['strong', 'freighter', 'STRONGHOLD'], ['citadel', 'destroyer', 'CITADEL']]) trial(name, SECTORS.scene({ note: name + ', idle, elite gear', ...fits[fit], tier: 'elite', kind, plan: ['main'], limit: 600 }), ['idle']);
+  return {
+    ...even,
     // The user, 2026-12-30: "the player would get stuck with 10 of them following and couldn't escape". A pack of the starting map and a second one that joins in.
     stuck: { pilots: ['flee', 'stick', 'managed'], note: 'starter ship, early sector, ten behind it, 4000 u from the berth', ship: 'vulture', tier: 'normal', danger: 2, home: 4000, limit: 180, guns: ['laser'], systems: ['shield_regen_module', 'burn_drive', 'stasis_web'], enemies: [foe('vex', 2, 6, 'rare', [300, 0], { kind: 'tackle' }), foe('pirate', 2, 4, 'rare', [-250, 200], { kind: 'swarm' })] },
-    ...sites, ...ways, ...SPAWNS.scenes,
+    ...sites, ...ways, ...finds, ...SPAWNS.scenes,
   };
 })();
 globalThis.SCENARIOS = SCENARIOS;
@@ -53,4 +60,6 @@ globalThis.SCENARIO_CHECKS = [
   ...[7, 8].flatMap(d => [{ sc: 'fort' + d, pilot: 'careful', want: { won: [0.5, 0.93], fuel: [0.3, 0.7], secs: [120, 260], hurt: [1, 1] } }, { sc: 'fort' + d + ' small', pilot: 'careful', want: { won: [0, 0.05] } }]),
   // The plan decides: a stronghold falls to the ship that fits when its outer places go first, and not head on (all numbers: backlog/v1.1.0-sectors.md).
   { sc: 'strong_head', pilot: 'raid', runs: 20, want: { won: [0, 0.3] } }, { sc: 'strong_outer', pilot: 'raid', runs: 20, want: { won: [0.7, 1] } }, { sc: 'citadel_turn', pilot: 'turn', runs: 100, want: { safe: [0.93, 1] } },
+  // A held sector falls to the bare ship of a new game that comes back, and not to one that only shoots: 300 runs each, 83 and 14 % won.
+  { sc: 'held_head', pilot: 'raid', runs: 20, want: { won: [0.6, 1] } }, { sc: 'held_head', pilot: 'idle', want: { won: [0, 0.35] } },
 ];

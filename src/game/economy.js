@@ -34,7 +34,7 @@ Object.assign(GAME, {
             if (qq.kind === "tutor" && qq.action === "home_crate") qq.collected = true;
         }
         if (j && j.coreOf != null) this.coreHome(j.coreOf);   // game/site_quests.js
-        else if (j && j.siteChest && this.openSiteChest) {
+        else if (j && j.siteChest) {
           mods += this.openSiteChest(j);
         } else {
           const drop = this.rollJunkDrop(j && j.key, t.dangerLevel);
@@ -57,8 +57,26 @@ Object.assign(GAME, {
     }
     return { ore, mods, fuel };
   },
-  // roll a Forge salvage item from a junk floater type: base from the floater's
-  // drop pool, TIER from the danger table (where the junk was grabbed).
+  // ---- finds: how many, how good and how much gold is CONFIG.loot ----
+  // A module of that danger. base: which one, else any that junk crates hold; tier: else by the danger; good: never a normal one.
+  rollFind(danger, { base, tier, good, ilvl } = {}) {
+    if (!tier) {
+      const odds = CONFIG.loot.tiers[clamp(Math.round(danger) || 1, 1, 9) - 1].map((n, i) => good && !i ? 0 : n); let x = rnd() * odds.reduce((a, b) => a + b);
+      tier = ["normal", "rare", "unique", "elite"][odds.findIndex(n => (x -= n) < 0)];
+    }
+    return ForgeItemSystem.generateItem(base || ForgeItemSystem.rollTier("junk_crate", { rng: rnd }).baseType, tier, { ilvl, rng: rnd });
+  },
+  // What a destroyed ship leaves: gold by its tier and danger, and one find or none.
+  shipLoot(al) {
+    const L = CONFIG.loot, d = al._dangerLevel || getDangerLevel(al.x, al.y), base = ForgeFaction.getDrop(al, { rng: rnd });
+    return { gold: Math.round((L.bounty[al.tier] || L.bounty.normal) * L.times[d - 1]), finds: base ? [this.rollFind(d, { base, ilvl: al.ilvl || 1 })] : [] };
+  },
+  // kind: "crate" or "wreck"; first: the module its first find is.
+  crateLoot(kind, danger, first) {
+    const C = CONFIG.loot[kind], d = clamp(Math.round(danger) || 1, 1, 9), R = C.rows.find(r => d <= r.to), [lo, hi] = R.gold;
+    return { gold: Math.round(lo + rnd() * (hi - lo)), finds: Array.from({ length: C.finds }, (_, i) => this.rollFind(d, { base: i ? null : first, tier: rnd() < R.elite ? "elite" : rnd() < R.unique ? "unique" : "rare", ilvl: Math.max(R.ilvl, d) })) };
+  },
+  // A piece of junk: its kind says which module, the danger where it was grabbed how good it is.
   rollJunkDrop(junkKey, dangerLevel) {
     const s = this.state;
     const mods = ForgeWorld.getNebulaModifiers({ x: s.x, y: s.y });
@@ -67,7 +85,7 @@ Object.assign(GAME, {
     const ilvl = 1 + (mods.tierBoost || 0) + Math.max(0, (dl | 0) - 2) + (voided ? 2 : 0);
     const r = ForgeItemSystem.rollTier(junkKey, { ilvl, rng: rnd });
     if (!r.baseType) return null;
-    return ForgeItemSystem.generateItem(r.baseType, rollDangerTier(dl, rnd), { ilvl, rng: rnd });
+    return this.rollFind(dl, { base: r.baseType, ilvl });
   },
   // NOTE: weapons no longer mine rocks or bust junk for loot. Rocks and junk are
   // collected ONLY by towing them to a station (see depositTows). Shooting a rock

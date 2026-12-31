@@ -561,14 +561,10 @@ Object.assign(GAME, {
   _spillKindLoot(t) {
     const s = this.state, kind = t.kind || "trader";
     const drop = (item) => {
-      if (!item) return;
       s.loot.push({ x: t.x + (rnd() - 0.5) * 80, y: t.y + (rnd() - 0.5) * 80,
         vx: (rnd() - 0.5) * 18, vy: (rnd() - 0.5) * 18, item, t: 0 });
     };
-    const mk = (tier, ilvl) => {
-      if (typeof this._encSkillDrop === "function") return this._encSkillDrop("junk_crate", tier, ilvl);
-      return null;
-    };
+    const mk = (tier, ilvl) => this.rollFind(1, { base: this._encSkillBase(), tier, ilvl });
     if (kind === "miner") {
       drop(mk("normal", 4)); drop(mk("rare", 5));
     } else if (kind === "hauler") {

@@ -39,7 +39,6 @@
    id         — stable key for the completion tracker (s.mercCompleted[]).
    action     — primary _storyMakeSynthQuest action; see QUEST_GODO + scan/defeat/collect.
    fallback   — used if the primary can't find a target in this territory.
-   reward     — preset credits; overrides the territory difficulty band.
    title      — ALL-CAPS HUD label.
    npc        — key of a roaming fixer (content/residents.js); drives the briefing voice/portrait.
    siteType   — one of shipwreck|outpost|heavy_body|debris_field; selects lore pool.
@@ -49,262 +48,262 @@
 const MERC_QUEST_POOL = [
 
   /* ==== SALVAGE (5) ======================================================= */
-  { id: "ms01", action: "salvage", fallback: "collect", reward: 550,
+  { id: "ms01", action: "salvage", fallback: "collect",
     title: "SALVAGE: VX-MIRA",
     npc: "harlan", siteType: "shipwreck",
     briefLine2: "The VX-Mira went dark two years back. Insurance settled before recovery teams mobilised — someone wanted it on their schedule. Manifest was never recovered. I want to know what's still in that hold." },
 
-  { id: "ms02", action: "salvage", fallback: "collect", reward: 650,
+  { id: "ms02", action: "salvage", fallback: "collect",
     title: "SALVAGE: MINING BARGE ORE-7",
     npc: "harlan", siteType: "shipwreck",
     briefLine2: "Crew got out. Cargo didn't. Owner wants confirmation before he writes off the whole run — if the ore's still in the hold, we file for recovery. Go find out." },
 
-  { id: "ms03", action: "salvage", fallback: "collect", reward: 700,
+  { id: "ms03", action: "salvage", fallback: "collect",
     title: "SALVAGE: VD-44 CONVOY",
     npc: "harlan", siteType: "shipwreck",
     briefLine2: "Two hulls made it through. The third didn't. It was running VD-77-adjacent drone hardware — same class that caused the cascade failure in Year 17. Pull what survived and don't touch the drone units." },
 
-  { id: "ms04", action: "salvage", fallback: "collect", reward: 800,
+  { id: "ms04", action: "salvage", fallback: "collect",
     title: "SALVAGE: CALYX DRIFT",
     npc: "harlan", siteType: "shipwreck",
     briefLine2: "The Ardent Claim was stripped here — the frame's still there, and so is whatever they left behind when Krag pulled the crew after the Meridian Incident. Retrieve whatever is recoverable before the factions get interested." },
 
-  { id: "ms05", action: "salvage", fallback: "collect", reward: 450,
+  { id: "ms05", action: "salvage", fallback: "collect",
     title: "SALVAGE: UNCLAIMED HAUL",
     npc: "harlan", siteType: "debris_field",
     briefLine2: "Recovery filing expires in forty-eight hours. First ship in takes the claim. There's Picket Field material in that corridor — Krag and Vex both lost ships there. Neither faction filed for disposal. That's you." },
 
   /* ==== BLACK BOX (4) ===================================================== */
-  { id: "mb01", action: "blackbox", fallback: "salvage", reward: 900,
+  { id: "mb01", action: "blackbox", fallback: "salvage",
     title: "RECOVER: TK-RUNO RECORDER",
     npc: "zera", siteType: "shipwreck",
     briefLine2: "My clients want the black box before the inquiry team does. If this is Hendricks Array hardware — Vex mobile data station, Picket Field — those drives have been sitting in debris orbit since Year 11. Pull the recorder. Don't open it." },
 
-  { id: "mb02", action: "blackbox", fallback: "salvage", reward: 1100,
+  { id: "mb02", action: "blackbox", fallback: "salvage",
     title: "RECOVER: INTERDICTION LOG",
     npc: "zera", siteType: "shipwreck",
     briefLine2: "The official filing says navigation error. My models suggest otherwise — the same anomaly pattern preceded the VX-Mira disappearance. The recorder will tell us which story is accurate. I have clients who prefer accuracy." },
 
-  { id: "mb03", action: "blackbox", fallback: "salvage", reward: 1200,
+  { id: "mb03", action: "blackbox", fallback: "salvage",
     title: "RECOVER: HULL ORIGIN",
     npc: "zera", siteType: "shipwreck",
     briefLine2: "Hull number was ground off before she was scuttled. Flight recorder will establish who owned her. My data suggests Deep Meridian — Krag survey vessel, pulled from the Meridian Incident site before the investigation. I have clients who want to know if I'm right." },
 
-  { id: "mb04", action: "blackbox", fallback: "salvage", reward: 850,
+  { id: "mb04", action: "blackbox", fallback: "salvage",
     title: "RECOVER: CALYX LOG",
     npc: "zera", siteType: "shipwreck",
     briefLine2: "Recovery team found the wreck but the recorder was absent — moved deliberately, data suggests, not lost in the damage. That is consistent with how the Patient Ledger's manifest disappeared. Someone is cleaning up a record. Go find what they left." },
 
   /* ==== RESCUE (4) ======================================================== */
-  { id: "mr01", action: "rescue", fallback: "scan", reward: 1000,
+  { id: "mr01", action: "rescue", fallback: "scan",
     title: "RESCUE: MIRA'S HOPE",
     npc: "oryn", siteType: "shipwreck",
     briefLine2: "Beacon's been transmitting fourteen hours. Objective is live extraction — clear hostiles, make contact, get them out." },
 
-  { id: "mr02", action: "rescue", fallback: "scan", reward: 950,
+  { id: "mr02", action: "rescue", fallback: "scan",
     title: "RESCUE: EJECTED CAPSULE",
     npc: "oryn", siteType: "shipwreck",
     briefLine2: "Capsule oxygen runs forty-eight hours. Clock started twenty-two hours ago. Low threat, no margin." },
 
-  { id: "mr03", action: "rescue", fallback: "scan", reward: 1100,
+  { id: "mr03", action: "rescue", fallback: "scan",
     title: "RESCUE: OLD FREQUENCY",
     npc: "oryn", siteType: "shipwreck",
     briefLine2: "Beacon's transmitting on a pre-Accord frequency — same band Survey 7 used, if you know what that means. Someone who knows the old codes is still out there. Objective is live recovery. Find out who before anybody else does." },
 
-  { id: "mr04", action: "rescue", fallback: "scan", reward: 900,
+  { id: "mr04", action: "rescue", fallback: "scan",
     title: "RESCUE: COVENANT SCOUT",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Last telemetry places them at an outer-reach post — Nox infrastructure, Covenant doesn't confirm what kind. They want a live recovery, no questions asked. Threat level unknown. Last contact was cold and that was thirty-six hours ago." },
 
   /* ==== COLLECT / CACHE (5) =============================================== */
-  { id: "mc01", action: "collect", fallback: null, reward: 400,
+  { id: "mc01", action: "collect", fallback: null,
     title: "RECOVER: ABANDONED SUPPLY",
     npc: "harlan", siteType: "debris_field",
     briefLine2: "It's been adrift three weeks. Recover it before the independent salvagers close in." },
 
-  { id: "mc02", action: "collect", fallback: null, reward: 500,
+  { id: "mc02", action: "collect", fallback: null,
     title: "RECOVER: PLATINUM PODS",
     npc: "harlan", siteType: "debris_field",
     briefLine2: "Crew got out, cargo didn't. First party to file a completed recovery earns the freight value." },
 
-  { id: "mc03", action: "collect", fallback: null, reward: 450,
+  { id: "mc03", action: "collect", fallback: null,
     title: "RECOVER: MANIFEST PACKAGE",
     npc: "zera", siteType: "debris_field",
     briefLine2: "The owner wants it back before someone with fewer obligations finds it. Sensitive manifest — don't read it." },
 
-  { id: "mc04", action: "collect", fallback: null, reward: 350,
+  { id: "mc04", action: "collect", fallback: null,
     title: "RECOVER: RELAY MODULE",
     npc: "zera", siteType: "debris_field",
     briefLine2: "Retrieve it and return it to me. The contents are not your concern." },
 
-  { id: "mc05", action: "collect", fallback: null, reward: 600,
+  { id: "mc05", action: "collect", fallback: null,
     title: "RECOVER: BURIAL PROBE",
     npc: "pell", siteType: "debris_field",
     briefLine2: "Return it to the Covenant waypoint — outer Nox infrastructure, same network as the Year 7 expansion observatories. The Pale Reckoning's last known position was near this sector. Don't let whoever's been watching that site find the probe first." },
 
   /* ==== SCAN / SURVEY (5) ================================================= */
-  { id: "mv01", action: "scan", fallback: null, reward: 300,
+  { id: "mv01", action: "scan", fallback: null,
     title: "INVESTIGATE: LONG BEACON",
     npc: "zera", siteType: "outpost",
     briefLine2: "Fly out, get close enough to sweep it, and report. My models need the raw data." },
 
-  { id: "mv02", action: "scan", fallback: null, reward: 350,
+  { id: "mv02", action: "scan", fallback: null,
     title: "SURVEY: OLD CLAIM",
     npc: "zera", siteType: "heavy_body",
     briefLine2: "Something's still transmitting on a pre-Accord claim frequency — same band as Survey 7. My models flag it as a pre-Accord filing. Confirm the source and bring me the raw sweep. My clients will know what they're looking at." },
 
-  { id: "mv03", action: "scan", fallback: null, reward: 400,
+  { id: "mv03", action: "scan", fallback: null,
     title: "INVESTIGATE: CORRUPTED SWEEP",
     npc: "zera", siteType: "heavy_body",
     briefLine2: "Three separate probes returned corrupted data at the same depth. My models need a crewed scan to fill the gap." },
 
-  { id: "mv04", action: "scan", fallback: null, reward: 280,
+  { id: "mv04", action: "scan", fallback: null,
     title: "SURVEY: OUT-OF-SCHEDULE",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Either it's malfunctioning or it's reporting something. Threat level is undefined — that's the problem. Sweep the area." },
 
-  { id: "mv05", action: "scan", fallback: null, reward: 320,
+  { id: "mv05", action: "scan", fallback: null,
     title: "INVESTIGATE: GHOST SIGNAL",
     npc: "pell", siteType: "outpost",
     briefLine2: "No registered origin. Someone is paying for an answer and they're not telling me why. Go get me that answer." },
 
   /* ==== DEFEAT (3) ======================================================== */
-  { id: "md01", action: "defeat", fallback: "scan", reward: 550,
+  { id: "md01", action: "defeat", fallback: "scan",
     title: "CLEAR: APPROACH TOLL",
     npc: "oryn", siteType: "outpost",
     briefLine2: "They are not authorized. Objective is removal. Three shipping operators split the fee." },
 
-  { id: "md02", action: "defeat", fallback: "scan", reward: 700,
+  { id: "md02", action: "defeat", fallback: "scan",
     title: "CLEAR: UNAUTHORIZED OCCUPANTS",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Resolve it without creating paperwork. That's the exact phrasing I was given." },
 
-  { id: "md03", action: "defeat", fallback: "scan", reward: 600,
+  { id: "md03", action: "defeat", fallback: "scan",
     title: "CLEAR: TERRITORIAL INTRUSION",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Remove them before the affected party has to file a formal complaint. After that, it gets complicated." },
 
   /* ==== ASSAULT (8) ======================================================= */
-  { id: "ma01", action: "assault", fallback: "scan", reward: 900,
+  { id: "ma01", action: "assault", fallback: "scan",
     title: "ASSAULT: MINING PLATFORM",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Objective is to clear and hold the platform for the hand-off. They stopped responding day three — expect resistance." },
 
-  { id: "ma02", action: "assault", fallback: "scan", reward: 1000,
+  { id: "ma02", action: "assault", fallback: "scan",
     title: "ASSAULT: HARROW POSITION",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Dislodge them. Hold for twelve hours after the last defender is down. Client wants confirmation on docking." },
 
-  { id: "ma03", action: "assault", fallback: "scan", reward: 1100,
+  { id: "ma03", action: "assault", fallback: "scan",
     title: "ASSAULT: UNAUTHORIZED POST",
     npc: "oryn", siteType: "outpost",
     briefLine2: "No filing, no clearance, no response to any hail. Plausible deniability was mentioned. Read it how you like." },
 
-  { id: "ma04", action: "assault", fallback: "scan", reward: 1200,
+  { id: "ma04", action: "assault", fallback: "scan",
     title: "ASSAULT: INTERNAL OVERREACH",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Outside their authorized zone. Correct this. Client wants confirmation before the next reporting cycle." },
 
-  { id: "ma05", action: "assault", fallback: "scan", reward: 950,
+  { id: "ma05", action: "assault", fallback: "scan",
     title: "ASSAULT: COVENANT TERRITORY",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Covenant considers it an administrative error. I call it a job. Threat level is entrenched — plan accordingly." },
 
-  { id: "ma06", action: "assault", fallback: "scan", reward: 800,
+  { id: "ma06", action: "assault", fallback: "scan",
     title: "ASSAULT: WAYPOINT SQUATTERS",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Covenant issued one notice. No second notice coming. Clear the platform and hold until the relief crew arrives." },
 
-  { id: "ma07", action: "assault", fallback: "scan", reward: 850,
+  { id: "ma07", action: "assault", fallback: "scan",
     title: "ASSAULT: NEUTRAL CORRIDOR",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Three shipping operators pooled the fee. Clear it and hold long enough to confirm the corridor is open." },
 
-  { id: "ma08", action: "assault", fallback: "scan", reward: 750,
+  { id: "ma08", action: "assault", fallback: "scan",
     title: "ASSAULT: OLD WAR POSITION",
     npc: "pell", siteType: "outpost",
     briefLine2: "Nobody credible knows why they're there. Someone is paying to end the arrangement. I'm not asking why." },
 
   /* ==== BOUNTY (5) ======================================================== */
-  { id: "mn01", action: "bounty", fallback: "assault", reward: 1200,
+  { id: "mn01", action: "bounty", fallback: "assault",
     title: "BOUNTY: PRIVATE ENFORCER",
     npc: "pell", siteType: "outpost",
     briefLine2: "Active warrant, four months outstanding. I know where they are. The client doesn't need to know I told you." },
 
-  { id: "mn02", action: "bounty", fallback: "assault", reward: 1400,
+  { id: "mn02", action: "bounty", fallback: "assault",
     title: "BOUNTY: VD-77 COMMANDER",
     npc: "pell", siteType: "outpost",
     briefLine2: "Tribunal warrant, active before the current administration. Connected to the VD-77 cascade failure in Year 17 — thirty-four drones, classified report, 'autonomy drift.' DREN says the warrant predates anything he was asked to do. I believe about half of that." },
 
-  { id: "mn03", action: "bounty", fallback: "assault", reward: 1300,
+  { id: "mn03", action: "bounty", fallback: "assault",
     title: "BOUNTY: OFF-RESERVATION HANDLER",
     npc: "pell", siteType: "outpost",
     briefLine2: "Bounty comes from a third party with reasons of their own. The Covenant doesn't comment on that. I do — quietly." },
 
-  { id: "mn04", action: "bounty", fallback: "assault", reward: 1500,
+  { id: "mn04", action: "bounty", fallback: "assault",
     title: "BOUNTY: ROUTE COMMANDER",
     npc: "pell", siteType: "outpost",
     briefLine2: "Two separate parties posted it, each thinking they posted it exclusively. Collect once. Don't tell either of them about the other." },
 
-  { id: "mn05", action: "bounty", fallback: "assault", reward: 1100,
+  { id: "mn05", action: "bounty", fallback: "assault",
     title: "BOUNTY: REREGISTERED RAIDER",
     npc: "pell", siteType: "outpost",
     briefLine2: "Operating under a new registry name since the last sweep. Open warrant under either identity. I know both." },
 
   /* ==== SABOTAGE (4) ====================================================== */
-  { id: "mk01", action: "sabotage", fallback: "collect", reward: 700,
+  { id: "mk01", action: "sabotage", fallback: "collect",
     title: "SABOTAGE: RIGGED GENERATOR",
     npc: "pell", siteType: "outpost",
     briefLine2: "Infiltrate, neutralize the charge, and clear out before the garrison notices. Timing matters more than force." },
 
-  { id: "mk02", action: "sabotage", fallback: "collect", reward: 800,
+  { id: "mk02", action: "sabotage", fallback: "collect",
     title: "SABOTAGE: OUT-OF-SPEC",
     npc: "pell", siteType: "outpost",
     briefLine2: "Plant a charge, arm it, clear the sector before the next inspection cycle. The client will know if you waited too long." },
 
-  { id: "mk03", action: "sabotage", fallback: "collect", reward: 900,
+  { id: "mk03", action: "sabotage", fallback: "collect",
     title: "SABOTAGE: FORTIFIED APPROACH",
     npc: "pell", siteType: "outpost",
     briefLine2: "Covenant wants the tactical advantage removed. Subtly, if the situation allows. Less subtly if it doesn't." },
 
-  { id: "mk04", action: "sabotage", fallback: "collect", reward: 1000,
+  { id: "mk04", action: "sabotage", fallback: "collect",
     title: "SABOTAGE: POINT DEFENSE",
     npc: "pell", siteType: "outpost",
     briefLine2: "Convoy crew doesn't know this job is happening. Keep it that way — they file incident reports." },
 
   /* ==== SENSOR / ANOMALY (4) ============================================== */
-  { id: "mz01", action: "sensor", fallback: "scan", reward: 750,
+  { id: "mz01", action: "sensor", fallback: "scan",
     title: "DEPLOY: SENSOR — DARK ARRAY",
     npc: "zera", siteType: "outpost",
     briefLine2: "Hold station for the diagnostic alignment window so the output can be relayed. My clients want to know why it went dark." },
 
-  { id: "mz02", action: "sensor", fallback: "scan", reward: 700,
+  { id: "mz02", action: "sensor", fallback: "scan",
     title: "DEPLOY: SENSOR — ANOMALY COVER",
     npc: "zera", siteType: "heavy_body",
     briefLine2: "Hold station until they signal completion. My data on what they're surveying is incomplete — that's intentional on their part." },
 
-  { id: "mz03", action: "sensor", fallback: "scan", reward: 800,
+  { id: "mz03", action: "sensor", fallback: "scan",
     title: "DEPLOY: SENSOR — DEAD CHANNEL",
     npc: "zera", siteType: "outpost",
     briefLine2: "Hold station for the full sensor pass and relay the output. This is a Quorum-14 adjacent node — same network as the relay that went dark in Year 14. The Covenant says the content is not relevant. My data suggests otherwise, and my data has been correct about this network before." },
 
-  { id: "mz04", action: "sensor", fallback: "scan", reward: 650,
+  { id: "mz04", action: "sensor", fallback: "scan",
     title: "DEPLOY: SENSOR — DATA PURCHASE",
     npc: "zera", siteType: "heavy_body",
     briefLine2: "Raw sensor data, full sweep, deliver on docking. The client isn't explaining what they're looking for. My models have a theory." },
 
   /* ==== ESCORT (3) ======================================================== */
-  { id: "me01", action: "escort", fallback: "scan", reward: 500,
+  { id: "me01", action: "escort", fallback: "scan",
     title: "ESCORT: MINING COVER",
     npc: "oryn", siteType: "debris_field",
     briefLine2: "Operator filed a cover request after a raider contact last month. Hold station until the extraction run completes." },
 
-  { id: "me02", action: "escort", fallback: "scan", reward: 600,
+  { id: "me02", action: "escort", fallback: "scan",
     title: "ESCORT: VEX EXTRACTION",
     npc: "oryn", siteType: "debris_field",
     briefLine2: "Site's been contested twice this quarter. Hold station until the haul is complete and the rig clears the area." },
 
-  { id: "me03", action: "escort", fallback: "scan", reward: 550,
+  { id: "me03", action: "escort", fallback: "scan",
     title: "ESCORT: INDEPENDENT SWEEP",
     npc: "oryn", siteType: "debris_field",
     briefLine2: "They were robbed at the last one. They're paying for a deterrent. I'm not expecting a fight — but I'm not counting it out." },
@@ -426,7 +425,7 @@ Object.assign(GAME, {
       q.mercBriefSceneId = "merc_brief_" + spec.id;
       q.title = spec.title;
       q.description = spec.briefLine2;
-      q.reward = spec.reward;
+      this._priceQuest(q);   // as the board pays for the same kind of job
       // Boost by live SEC at the board station (distance-to-dock), not lore wedge index.
       const d = (typeof getDangerLevel === "function" && st.pos)
         ? getDangerLevel(st.pos.x, st.pos.y)
@@ -465,9 +464,8 @@ Object.assign(GAME, {
     if (q.mercSpecId && !s.mercCompleted.includes(q.mercSpecId)) {
       s.mercCompleted.push(q.mercSpecId);
     }
-    // High-rank station loot / hazard bonus
-    if (q.mercLootTier && typeof this._mercGrantLoot === "function") {
-      this._mercGrantLoot(q.mercLootTier);
+    if (q.mercLootTier) {
+      this._mercGrantLoot(q);
     }
     // Crown toast: finished all 10 ranks at this berth
     if (q.mercStationId != null && q.mercRank === 10) {
@@ -510,8 +508,6 @@ Object.assign(GAME, {
           "spec " + sp.id + " missing id");
         check(typeof sp.title === "string" && sp.title.length > 0,
           "spec " + sp.id + " missing title");
-        check(typeof sp.reward === "number" && sp.reward > 0,
-          "spec " + sp.id + " invalid reward");
         check(!!RESIDENTS[sp.npc] && RESIDENTS[sp.npc].role === "roaming",
           "spec " + sp.id + " invalid npc: " + sp.npc);
         check(typeof sp.siteType === "string" && !!(MERC_SITE_LORE[sp.siteType]),

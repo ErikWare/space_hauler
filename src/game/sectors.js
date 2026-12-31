@@ -26,7 +26,7 @@ Object.assign(GAME, {
       for (let n = sec.kind.squads * CONFIG.spawn.ships[this.guardDanger(main) - 1] - main.guardRecs.length; n > 0; n--) main.guardRecs.push({ frac: 1, alive: true, at: 0 });
     }
   },
-  guardDanger(o) { const sec = o.sector; return Math.min(9, o.dangerLevel + (sec && sec.main === o && sec.kind.grade || 0)); },
+  guardDanger(o) { const sec = o.sector; return clamp(o.dangerLevel + (sec && sec.kind[sec.main === o ? "grade" : "outer"] || 0), 1, 9); },
   sectorState(sec) { let n = 0; for (const o of sec.places) if (o.owner === "player") n++; return !n ? "held" : n < sec.places.length ? "contested" : "cleared"; },
   // The raids of outposts.js leave a cleared sector alone, and one the player is at work on: so long as the ships killed there stay away. sec.busy: clock() at the last fight or capture.
   sectorSpared(o) { const sec = o.sector; return !!sec && (this.sectorState(sec) === "cleared" || this.clock() - sec.busy < CONFIG.home.outpost.dead); },

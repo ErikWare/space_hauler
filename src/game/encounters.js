@@ -182,35 +182,19 @@ Object.assign(GAME, {
     if (civ) this._hydrateNpc(civ, true);
     return civ;
   },
-  // scatter a rolled salvage item near (x,y) as a loot orb (player.js updateLoot)
-  _encLoot(s, x, y, item) {
-    if (!item) return;
+  // scatter a find ({ item }) or gold ({ credits }) near (x,y) as a loot orb (player.js updateLoot)
+  _encLoot(s, x, y, what) {
     s.loot.push({ x: x + (rnd() - 0.5) * 220, y: y + (rnd() - 0.5) * 220,
-      vx: (rnd() - 0.5) * 16, vy: (rnd() - 0.5) * 16, item, t: 0 });
+      vx: (rnd() - 0.5) * 16, vy: (rnd() - 0.5) * 16, ...what, t: 0 });
   },
-  // derelict salvage: junk_crate pool base at a forced Rare/Unique tier
-  // (rollDrop always tier-rolls by weight, so base and tier are picked apart)
-  _encRareDrop() {
-    const r = ForgeItemSystem.rollTier("junk_crate", { rng: rnd });
-    return ForgeItemSystem.generateItem(r.baseType, rnd() < 0.65 ? "rare" : "unique", { ilvl: 6, rng: rnd });
-  },
-
-  // Combat-skill biased loot so fights teach the new hotbar kit.
-  _encSkillDrop(pool, tier, ilvl) {
+  // Mostly a module with a skill, so fights teach the hotbar kit; null: any that junk holds.
+  _encSkillBase() {
     const SKILL_BIAS = [
       "emp_bomb", "stasis_web", "burn_drive", "evade_boost", "combat_hardener",
       "shield_regen_module", "armor_repair_module", "cluster_bomb", "target_painter",
       "overload_pulse", "energy_neut", "heavy_torpedo"
     ];
-    const prefer = SKILL_BIAS.filter(b => ForgeItemSystem.DB && ForgeItemSystem.DB.bases[b]);
-    let baseType = null;
-    if (prefer.length && rnd() < 0.72) baseType = prefer[(rnd() * prefer.length) | 0];
-    else {
-      const r = ForgeItemSystem.rollTier(pool || "junk_crate", { rng: rnd });
-      baseType = r.baseType;
-    }
-    if (!baseType) return null;
-    return ForgeItemSystem.generateItem(baseType, tier, { ilvl: ilvl || 4, rng: rnd });
+    return rnd() < 0.72 ? SKILL_BIAS[(rnd() * SKILL_BIAS.length) | 0] : null;
   },
 
   _encTeachTip(type, s) {
@@ -246,14 +230,9 @@ Object.assign(GAME, {
       this._encGroup(s, other, e.x + 200, e.y);
       toast("⚔ FACTION BATTLE", "#b06cff"); sfx("warn");
       this._encTeachTip(e.type, s);
-    } else if (e.type === "derelict") {        // 4–7 high-tier salvage, no fight
-      const n = 4 + (rnd() * 4 | 0) + (voided ? 1 : 0);
-      for (let i = 0; i < n; i++) {
-        const it = (i === 0)
-          ? this._encSkillDrop("junk_crate", rnd() < 0.5 ? "unique" : "rare", Math.max(6, dl + 2))
-          : this._encRareDrop();
-        if (it) this._encLoot(s, e.x, e.y, it);
-      }
+    } else if (e.type === "derelict") {        // a wreck: finds and gold, no fight
+      const { gold, finds } = this.crateLoot("wreck", dl, this._encSkillBase());
+      for (const what of [...finds.map(item => ({ item })), { credits: Math.round(gold * (voided ? CONFIG.loot.voidGold : 1)) }]) this._encLoot(s, e.x, e.y, what);
       toast(voided ? "◈ DERELICT — void salvage" : "◈ DERELICT — salvage adrift", "#ffd24a"); sfx("grab");
     } else if (e.type === "distress_signal") {
       const civ = this._encSpawnPrey(s, e, rnd() < 0.55 ? "tug" : "hauler");

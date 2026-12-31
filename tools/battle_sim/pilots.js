@@ -7,6 +7,7 @@
 //   turn     to the main outpost of a sector, and from the first hit on as flee
 //   siege    there too, and shoots at the platform, whatever its guards do
 //   raid     a whole sector (sectors.js): the places of the plan in turn, each fight as managed; home to the berth when fuel or hull run low, then back
+//   idle     there too, guns on, no other module, and never home
 const PILOTS = (() => {
   const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), sum = hp => hp.shield + hp.armor + hp.hull;
   // When a module earns its fuel. c: what the pilot sees (look()).
@@ -54,7 +55,7 @@ const PILOTS = (() => {
   const thrust = (s, x, y) => { const d = Math.hypot(x - s.x, y - s.y) || 1; input.ax = (x - s.x) / d; input.ay = (y - s.y) / d; };
 
   function make(kind, run) {
-    let wait = 0, go = null; const raid = (kind === 'raid' || kind === 'turn' || kind === 'siege') && raider(run), manage = kind === 'managed' || kind === 'careful' || kind === 'leave' || !!raid; let away = kind === 'flee' || kind === 'stick';
+    let wait = 0, go = null; const idle = kind === 'none' || kind === 'idle', raid = ['raid', 'turn', 'siege', 'idle'].includes(kind) && raider(run), manage = kind === 'managed' || kind === 'careful' || kind === 'leave' || !!raid && !idle; let away = kind === 'flee' || kind === 'stick';
     return dt => {
       const s = GAME.state; wait -= dt; if (raid && raid(dt)) return;
       if (!away && (kind === 'careful' && (s.fuel < s.fuelMax * 0.25 || s.hp.armor + s.hp.hull < 0.5 * (s.hp.armorMax + s.hp.hullMax)) || kind === 'leave' && s.hp.shield < 0.4 * s.hp.shieldMax || kind === 'turn' && run.taken.some(v => v > 0))) { away = run.flee = true; if (SITES.now === s.sites[0]) SITES.wayOut(run); for (const k of slots()) if (k.active) GAME.toggleSkill(k.i); }
@@ -65,7 +66,7 @@ const PILOTS = (() => {
       if (t && near(t, s) > reach * 0.8) go = { x: t.x + (t.vx || 0) * 0.5, y: t.y + (t.vy || 0) * 0.5, r: reach * 0.6 };
       if (raid) go = raid.go(c, go); go = SITES.go(c, reach) || go;
       for (const g of guns) set(run, g, !manage || !t || useful(g, guns, t, s));
-      if (kind === 'none') return;
+      if (idle) return;
       for (const k of all) { const sk = k.item.skill; if (!sk) continue; if (kind === 'all') { set(run, k, true); continue; }
         const f = WHEN[sk.skill_fn], ready = k.cooldownRemaining <= 0, spare = s.fuel > s.fuelMax * 0.12; if (!f) continue;
         if (sk.once) { if (ready && spare && !k.active && f(c, sk)) set(run, k, true); else if (k.active && !f(c, sk)) set(run, k, false); } else set(run, k, spare && !!f(c, sk)); }
@@ -74,7 +75,7 @@ const PILOTS = (() => {
   // The raid. Returns true while it flies by itself (home, at the berth); raid.go: where to be in a fight.
   function raider(run) {
     const s = GAME.state, { at, done, unit } = SECTORS, plan = SECTORS.plan(run.sc), lure = run.sc.lure, trick = run.sc.feint; let home = false, dock = 0, feint = trick != null, wait = 0;
-    const next = () => plan.find(p => !done(p)), low = () => s.fuel < s.fuelMax * 0.2 || s.hp.hull < s.hp.hullMax * 0.55 || s.hp.shield < 1 && s.hp.armor < s.hp.armorMax * 0.15;
+    const next = () => plan.find(p => !done(p)), low = () => run.pilotKind !== 'idle' && (s.fuel < s.fuelMax * 0.2 || s.hp.hull < s.hp.hullMax * 0.55 || s.hp.shield < 1 && s.hp.armor < s.hp.armorMax * 0.15);
     const raid = dt => {
       if (dock > 0) { dock -= dt; Object.assign(s, { x: run.home.x, y: run.home.y, vx: 0, vy: 0, invuln: 1 }); if (dock <= 0) { for (const l of ['shield', 'armor', 'hull']) s.hp[l] = s.hp[l + 'Max']; s.fuel = s.fuelMax; s.fuelOut = false; run.trips++; feint = trick != null; wait = 0; const c = look(run); run.mark = { t: run.t, took: c.took, dealt: c.dealt }; } return true; }
       if (!home && low()) { home = true; ForgeCombat.clearLock(); for (const k of slots()) if (k.active) GAME.toggleSkill(k.i); }
