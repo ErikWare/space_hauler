@@ -681,12 +681,12 @@ const CONFIG = {
     // grade: its ships are of so many dangers more than the place itself; outer: the same for the outer places
     // lock: seconds its guards need to aim when they first see the ship, time to turn back; their platform does not fall while one of them lives
     // yard: seconds until an outer place that stands sends the main one a new ship, while that has less than one squad; none: never
-    // credits, finds: earned once, when all of it is the player's. finds: [tier, base]; no base: any that junk holds. named: chance of a named find on top
+    // earned once, when all of it is the player's: credits, one of three finds of that tier (the other two are paid out), and named, the chance of a named find on top
     kinds: [
-      { from: 1, name: "OPEN", squads: 0, credits: 500, named: 0.02, finds: [["rare"]] },   // the garrison of any outpost
-      { from: 3, name: "HELD", squads: 0, grade: -1, outer: -1, yard: 200, credits: 1500, named: 0.05, finds: [["rare"], ["unique"]] },
-      { from: 5, name: "STRONGHOLD", squads: 2, yard: 45, lock: 3, credits: 4000, named: 0.12, finds: [["unique"], ["unique"]] },
-      { from: 7, name: "CITADEL", squads: 3, grade: 2, yard: 60, lock: 6, credits: 12000, named: 0.3, finds: [["elite"]] },
+      { from: 1, name: "OPEN", squads: 0, credits: 500, named: 0.02, find: "rare" },   // the garrison of any outpost
+      { from: 3, name: "HELD", squads: 0, grade: -1, outer: -1, yard: 200, credits: 1500, named: 0.05, find: "unique" },
+      { from: 5, name: "STRONGHOLD", squads: 2, yard: 45, lock: 3, credits: 4000, named: 0.12, find: "unique" },
+      { from: 7, name: "CITADEL", squads: 3, grade: 2, yard: 60, lock: 6, credits: 12000, named: 0.3, find: "elite" },
     ],
     back: { after: 3600, warn: 240 },   // s of play: so long after it was cleared its old owner attacks one outer place, once; and how long before they are there the player hears of it
   },

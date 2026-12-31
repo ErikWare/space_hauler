@@ -71,6 +71,7 @@ Object.assign(GAME, {
     const L = CONFIG.loot, d = al._dangerLevel || getDangerLevel(al.x, al.y), base = ForgeFaction.getDrop(al, { rng: rnd });
     return { gold: Math.round((L.bounty[al.tier] || L.bounty.normal) * L.times[d - 1]), finds: base ? [this.rollFind(d, { base, ilvl: al.ilvl || 1 })] : [] };
   },
+  findColour(item) { return item.named ? CONFIG.loot.named.col : ForgeItemSystem.rarityColor(item.tier); },
   // A named find or none; chance: before the lamps (CONFIG.loot.named).
   rollNamed(chance) {
     const N = CONFIG.loot.named, bases = Object.keys(N.finds);
