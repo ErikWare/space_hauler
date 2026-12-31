@@ -28,7 +28,7 @@ const ASKED = new URLSearchParams(location.search), STATION = STATION_HALLS[ASKE
 if (ZOOM) for (const id in STATION.parts) STATION.parts[id].zoom = ZOOM;
 const line = f => { said[f.id] = (said[f.id] === undefined ? 0 : said[f.id] + 1) % f.lines.length; return f.lines[said[f.id]]; };
 const card = (name, text, choices = [['Close', null]]) => OVERWORLD.say(null, { name, text, choices });
-const open = (act, p = STATION.places[act], keeper) => { card(p.name.toUpperCase(), (act === 'store' && keeper ? '“' + line(keeper) + '”\n' : '') + 'In the game this opens: ' + p.opens + '.'); };
+const open = (act, p = STATION.places[act], keeper) => { card(p.name.toUpperCase(), p.lines ? line({ id: act, lines: p.lines }) : (act === 'store' && keeper ? '“' + line(keeper) + '”\n' : '') + 'In the game this opens: ' + p.opens + '.'); };
 const WALK = STATION_WALK.create(STATION, {
   hull: () => 'vulture', mark: () => '!', use: open,
   portrait(key) { if (!key || !FACES[key]) return null; if (!faces[key]) { faces[key] = new Image(); faces[key].src = FACES[key]; } return faces[key]; },
