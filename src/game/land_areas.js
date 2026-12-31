@@ -14,6 +14,9 @@
 //     at           [x, y]: where its first tile lies on the map of the whole world, in tiles
 //     ways         { id: { at: [x0, y0, x1, y1], to: area, into: id of the way there, out: [x, y] } }: tiles at the edge that lead on, the
 //                  way one comes out of in the other area, and the tile one stands on after coming in through this one. out lies clear of at
+//                  asks: 1: nobody walks through by chance, its door or pit asks first
+//     ikind        the place under the ground this is, a kind of content/caves.js (land_caves.js): it is on no map but its own
+//     caves        in WORLDS[key], { kind: { earth, grows, walls, rule } }: what this world's caves have of their own (land_caves.js)
 //     kept         [[id, x, y, { turn, piece }], ...]: things of today's map that stand in this area, by the name they have in the save; their
 //                  tile is the one of their door. In the home area: only those that do not stay where they are
 //     bare         [[x0, y0, x1, y1], ...], home only: where nothing of today's map stands any more but what the kept lists name
