@@ -2682,6 +2682,7 @@ Object.assign(GAME, {
                cooldownRemaining: x.cooldownRemaining, cooldownTotal: x.cooldownTotal };
     });
     return {
+      arena: s.playMode === "battle",   // neither a base nor a galaxy map
       hp: { shield: h.shield, shieldMax: h.shieldMax, armor: h.armor, armorMax: h.armorMax, hull: h.hull, hullMax: h.hullMax },
       fuel: s.fuel, fuelMax: s.fuelMax, solar: s.fuelOut,
       credits: s.credits, dist: Math.hypot(s.x - (GAME._oreCenter ? GAME._oreCenter.x : 0), s.y - (GAME._oreCenter ? GAME._oreCenter.y : 0)),
