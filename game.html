@@ -14468,27 +14468,28 @@ Object.assign(GAME, {
     // docked at an owned outpost: tapping the platform stations a guard drone
     const op = this.pickOutpostAt(sx, sy);
     if (op && op.owner === "player") { this.buyOutpostDrone(op); return "outpost"; }
-    if (!s.tows.length) {
-      if (s.hailMode && this.hailTarget) {
-        const named = this.pickHailShipAt && this.pickHailShipAt(sx, sy);
-        if (named) { this.hailTarget(named); return "hail"; }
-        const trH = this.pickTraderAt(sx, sy);
-        if (trH) { this.hailTarget(trH); return "hail"; }
-        const alH = this.pickAlienAt(sx, sy);
-        if (alH && alH.kind === "trader") { this.hailTarget(alH._trader || alH); return "hail"; }
-      }
-      const namedA = this.pickHailShipAt && this.pickHailShipAt(sx, sy);
-      if (namedA && s.hailMode) { this.hailTarget(namedA); return "hail"; }
-      const al = this.pickAlienAt(sx, sy);
-      if (al) { this.lockAlien(al); return "lock"; }
-      const tr = this.pickTraderAt(sx, sy);
-      if (tr) {
-        if (s.pirateTargetId === tr.id && ForgeCombat.getLock().targetId === tr.id) {
-          s.pirateTargetId = null; ForgeCombat.clearLock();
-          toast("piracy called off"); sfx("drop");
-        } else this.lockTrader(tr);
-        return "pirate";
-      }
+    // what hangs on the tractor is let go first; otherwise one aims with a load as well as without
+    const load = s.tows.length && this.pickGrabbableAt(sx, sy);
+    if (load && this.isTowed(load.arr, load.i)) { this.toggleGrabAt(load.arr, load.i); return "tow"; }
+    if (s.hailMode && this.hailTarget) {
+      const named = this.pickHailShipAt && this.pickHailShipAt(sx, sy);
+      if (named) { this.hailTarget(named); return "hail"; }
+      const trH = this.pickTraderAt(sx, sy);
+      if (trH) { this.hailTarget(trH); return "hail"; }
+      const alH = this.pickAlienAt(sx, sy);
+      if (alH && alH.kind === "trader") { this.hailTarget(alH._trader || alH); return "hail"; }
+    }
+    const namedA = this.pickHailShipAt && this.pickHailShipAt(sx, sy);
+    if (namedA && s.hailMode) { this.hailTarget(namedA); return "hail"; }
+    const al = this.pickAlienAt(sx, sy);
+    if (al) { this.lockAlien(al); return "lock"; }
+    const tr = this.pickTraderAt(sx, sy);
+    if (tr) {
+      if (s.pirateTargetId === tr.id && ForgeCombat.getLock().targetId === tr.id) {
+        s.pirateTargetId = null; ForgeCombat.clearLock();
+        toast("piracy called off"); sfx("drop");
+      } else this.lockTrader(tr);
+      return "pirate";
     }
     const st = this.pickSiteThingAt(sx, sy); if (st) { this.tapSiteThing(st); return "site"; }   // game/site_log.js
     const hit = this.pickGrabbableAt(sx, sy);
