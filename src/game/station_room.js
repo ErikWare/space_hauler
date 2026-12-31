@@ -50,7 +50,7 @@ const STATION_ROOM = (() => {
   const host = {
     button: ['☰ Quick menu', () => tab('loadout')], portrait, mark, talk,
     hull: () => { const id = (GAME.activeShip() || {}).hullKey; return ShipRig.SHIPS[id] ? id : 'vulture'; },
-    use(act, place) { if (place.tab) tab(place.tab); else input.closeMenu = true; },
+    use(act, place) { if (place.tab) tab(place.tab); else if (place.lines) OVERWORLD.say(null, { name: place.name, text: line({ id: act, lines: place.lines }), choices: [['Leave', null]] }); else input.closeMenu = true; },
   };
   for (const id in STATIONS) walks[id] = STATION_WALK.create(STATIONS[id], host);
   const has = (s, id) => !!STATIONS[id] && s.playMode !== 'battle' && RoomRig.available();
@@ -98,13 +98,14 @@ const STATION_ROOM = (() => {
             if (t.kind === 'part') ck(run(1200, () => W.part() === t.part), name + 'a way to ' + t.name);
             else if (t.id) { ck(run(1200, () => !!world().dlg) && world().dlg.npc.def.id === t.id, name + t.name + ' talks'); const f = Object.values(parts).flatMap(p => p.folk).find(f => f.id === t.id); if (f.offers) { world().dlg.choices[0][1](); ck(s.dockTab === places[f.offers].tab, name + t.name + ' takes one on to ' + f.offers); this.back(s); world().dlg = null; } else ck(this.back(s) && !world().dlg && here(s), name + 'Escape ends the talk'); }
             else if (place.tab) { ck(run(1200, () => s.dockTab === place.tab), name + t.act + ' opens ' + place.tab); ck(this.back(s) && here(s), name + 'and Escape leads back'); }
+            else if (place.lines) { ck(run(1200, () => !!world().dlg) && this.back(s) && !world().dlg && here(s), name + t.name + ' answers, and Escape ends it'); }
             still();
           }
           // the jobs of the people are the jobs of the tab
           const giver = Object.values(parts).flatMap(p => p.folk).find(f => f.job === 'station'), f = { ...giver, faction: RESIDENTS[giver.id].faction }; GAME._vnSave().seen.onb_done = true; GAME.generateStationQuests(ForgeWorld.getStations().find(q => q.id === id), s); const q = GAME._providerStatus('station', id).offer;
           ck(!!q && mark(f) === '!', name + 'a job on offer shows'); W.goTo(all.find(t => t.id === giver.id)); run(1200, () => !!world().dlg); const take = world().dlg.choices.find(c => c[0] === 'Take the job'); ck(!!take, name + 'and can be taken'); world().dlg = null; if (take) take[1]();
           ck(s.quests.includes(q) && GAME._providerStatus('station', id).held === q && mark(f) === null, name + 'the job taken from a person is the one in the Jobs tab');
-          W.goTo(all.find(t => t.act && !places[t.act].tab)); ck(run(1200, () => !s.docked), name + 'the way out launches');
+          W.goTo(all.find(t => t.act && !places[t.act].tab && !places[t.act].lines)); ck(run(1200, () => !s.docked), name + 'the way out launches');
           GAME.openDock(id); ck(here(s) && W.part() === start, name + 'docking again starts beside the ship again'); GAME.closeDock();
         }
       } catch (e) { fails.push('FAIL: exception ' + (e && e.stack || e)); }

@@ -9,7 +9,8 @@
 //                 turn: where they look, radians, 0 = east, PI / 2 = south; act: what they do, a clip of CharRig;
 //                 rounds: [[x, y, act or null, turn], ...] they go to and fro between; job: a provider of the Jobs tab ('station',
 //                 'main'); offers: a place they can take the pilot to as well; lines: what one of the residents says only here
-// places: what each act is, name and what it opens; tab: of the dock's menus, without one it is the way out.
+// places: what each act is, name and what it opens; tab: of the dock's menus; lines: what is
+// read or happens there, in turn; with neither it is the way out.
 // key: a word of its own for the pictures of its halls; hall: what all parts have in common, a part's own data goes before it
 //
 //             ┌───── engine deck ─────┐

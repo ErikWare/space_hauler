@@ -9,7 +9,7 @@
 //                  long: '=' up to the north (towards y = 0), '|' up to the west (towards x = 0)
 //   ground         rows as `map`: 'b' boards along x, 'v' along y, 'p' plates, 'e' trodden earth, 's' flagstones, 'g' grating, or a letter of FLATS
 //   wall, outside, light   names in WALLS, OUTSIDES and LIGHTS: what it is built of, what lies round about, what light falls in. The
-//                  rows beside Mira's own are in the file of each faction: hall_krag.js, hall_vex.js
+//                  rows beside Mira's own are in the file of each faction: hall_krag.js, hall_vex.js, hall_nox.js
 //   start          the tile where one stands at first
 //   doors          { to, side: 'n' | 'w' | 'e' | 's', at, sign }: a doorway two tiles wide from tile `at` of that side. n and w open
 //                  in a wall; e and s are gates in the near edge, over stairs that go down into the dark. Behind it lies one tile
