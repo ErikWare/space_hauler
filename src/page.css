@@ -847,9 +847,9 @@
     background:#0e1626;color:#57d1c9;font-family:inherit;font-size:11px;font-weight:700;
     cursor:pointer;letter-spacing:.5px}
   .stSellAllBtn:hover{background:#13343a}
-  #sellAllModal,#lostModal{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
+  #sellAllModal,#lostModal,#findCard{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
     background:rgba(2,5,12,.66);font-family:inherit}
-  #sellAllModal .saCard,#lostModal .saCard{width:340px;max-width:88vw;background:rgba(6,10,22,.98);border:1px solid #1c5a54;
+  #sellAllModal .saCard,#lostModal .saCard,#findCard .saCard{width:340px;max-width:88vw;background:rgba(6,10,22,.98);border:1px solid #1c5a54;
     border-radius:12px;padding:18px 20px;box-shadow:0 0 26px rgba(87,209,201,.28);color:#e8edf4}
   #sellAllModal h3{margin:0 0 12px;color:#57d1c9;font-size:15px;letter-spacing:.5px;font-weight:700}
   #sellAllModal .saLbl{font-size:12px;color:#9aa7b8;margin-bottom:8px}
@@ -876,3 +876,13 @@
   #lostModal button{width:100%;min-height:46px;margin-top:8px;border-radius:8px;border:1px solid #1c5a54;
     background:#13343a;color:#57d1c9;font-family:inherit;font-size:14px;font-weight:700}
   #lostModal button:disabled{opacity:.45}
+  /* Sector cleared, one of three (ui.js _openCard) */
+  #findCard{font-family:ui-monospace,Menlo,monospace} #findCard .saCard{box-sizing:border-box}
+  #findCard h3{display:flex;justify-content:space-between;margin:0 0 6px;color:#57d1c9;font-size:15px}
+  #findCard h3 span+span{color:#ffd24a} #findCard p{margin:0 0 10px;font-size:13px;color:#9aa7b8}
+  #findCard button{font-family:inherit;border-radius:8px;border:1px solid #1c5a54;background:#0e1626;color:#e8edf4;cursor:pointer}
+  #findCard button:disabled{opacity:.6} #findCard button:hover{background:#13343a}
+  #findCard .fcFind{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;width:100%;margin-bottom:8px;padding:11px 12px;text-align:left;font-size:12px}
+  #findCard .fcFind b{grid-column:1/3;font-size:14px;padding-right:74px} #findCard .fcFind i{position:absolute;top:11px;right:12px;font-style:normal;color:#9aa7b8}
+  #findCard .fcFind{position:relative} #findCard .fcFind span{color:#c3ccd8} #findCard .fcFind span+span{text-align:right}
+  #findCard .fcEnd{display:block;margin:4px auto 0;min-height:44px;padding:0 22px;color:#57d1c9;font-size:13px;font-weight:700}

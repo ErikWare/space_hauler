@@ -100,7 +100,7 @@ Object.assign(GAME, {
       titleOpen: false,      // world idles under the title screen (session-only; set by showTitleScreen)
       playMode: "campaign",  // "campaign" | "battle" — battle never writes campaign saves
       battle: null,          // battle session blob (game/battle_mode.js); null in campaign
-      lamps: 0, tows: [], rocks: [], rockFree: [], junk: [], junkFree: [], planets: planets, loot: [], miners: [], aliens: [],
+      lamps: 0, asking: null, tows: [], rocks: [], rockFree: [], junk: [], junkFree: [], planets: planets, loot: [], miners: [], aliens: [],
       fields: [], nextFieldId: 1,
       onPlanet: false, nearPlanetName: null, currentPlanetName: null, planetProgress: {},
       regions: [], regionById: null, regionGrid: null, currentRegionId: null,
@@ -296,6 +296,7 @@ Object.assign(GAME, {
     const s = this.state;
     if (s.titleOpen) { AUDIO.setBgm(null); return; }     // boot menu up — the sim (and its clocks) wait for NEW GAME / LOAD GAME
     if (s.victoryOpen) { AUDIO.setBgm(null); return; }   // EMPIRE ESTABLISHED — world frozen under the victory overlay
+    if (s.asking) return;                                // one of three to choose (game/sectors.js)
     if (s.newRun) { this.armPlanetHint(); this.stampNewRun(); }
     // Menu-exit clicks are TOP priority — consumed before any warp/overlay
     // early-return below can starve them. (Launch ▸ / Escape only set this flag;
@@ -3415,6 +3416,7 @@ if (HEADLESS) {
     if (e.key === "m" || e.key === "M") input.mapToggle = true;
     if (e.key === "t" || e.key === "T") input.radioToggle = true;
     if (e.key === "y" || e.key === "Y") input.radioCycle = true;
+    if (e.key === "c" || e.key === "C") GAME.openWaitingChoice();
     if (e.key === "k" || e.key === "K") input.deepScan = true;
     if (e.key === "l" || e.key === "L") { input.landEdge = true; input.closeMenu = true; }
     if (e.key === "Escape" && !WRIST.close() && !STATION_ROOM.back(GAME.state)) input.closeMenu = true;
