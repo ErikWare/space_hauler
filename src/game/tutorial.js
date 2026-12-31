@@ -123,7 +123,7 @@ Object.assign(GAME, {
     // Every tip is about flying the ship (thrust, tractor beam, docking). On a
     // planet surface they are wrong instructions over a farming HUD — hold them
     // until the player launches back to space.
-    const show = !!(s.tutorialActive || s.planetHint) && !s.onPlanet && !s.docked && !s.warpOverlay && !s.galaxyMapOpen && !s.victoryOpen && !s.dead;
+    const show = !!(s.tutorialActive || s.planetHint) && !s.onPlanet && !s.docked && !s.warpOverlay && !s.galaxyMapOpen && !s.victoryOpen && !s.asking && !s.dead;
     els.panel.classList.toggle("show", show);
     // re-render when the tip, the steering setting, the keyboard or the viewport changes
     const key = show && [s.planetHint, s.tutorialStep, s.tapFly, this.namesKeys(), innerWidth, innerHeight].join();
