@@ -427,7 +427,6 @@ const CONFIG = {
   ],
   startCredits: 1000,              // opening purse — enough for a first module, not a free deck
   ringSpread: 60,
-  rarityCol: { normal: "#b8c0cc", rare: "#5fa8ff", unique: "#c77dff", elite: "#ffb020" },
   // ---- solar system layout ----
   WORLD_RADIUS: 85000,
   STAR_RADIUS: 1800,
@@ -608,14 +607,7 @@ const CONFIG = {
   guardLoseSightT: 3,         // s a garrison guard may lose sight of the player before giving up
   guardLoseSightDist: 800,    // ...and only past this range, so hugging a chunk never shakes them
   // ---- site base emplacements (game/sites.js) ---------------------------------
-  // A fixed high-damage weapon platform bolted to the centrepiece of the two
-  // guarded site themes: alien_derelict → charged laser cannon, shipwreck →
-  // missile barrage. Both also launch homing torpedo drones. Resource clusters
-  // stay unarmed. The emplacement has its own hull pool (danger-scaled), is
-  // lockable + destroyable, and every projectile respects line-of-sight so the
-  // site's own heavy chunks are cover. Speeds are world u/s; a thrusting player
-  // tops out ~2300 u/s, so the torpedo (~40% of that) is escapable by a committed
-  // sprint but runs down a maneuvering ship — break it on a chunk instead.
+  // Which weapon an armed heavy body has, by theme; resource clusters stay unarmed. Its strength: content/sites.js.
   empThemeWeapon: { alien_derelict: "laser", shipwreck: "missile" },
   // Rarity gate. MOST guarded sites are just a garrison fleet — a base emplacement
   // is a depth layer, not the default, so meeting one has to feel like walking
@@ -623,31 +615,6 @@ const CONFIG = {
   // home wedges never fortify, null-sec often does. Rolled deterministically per
   // region, so a site's fortification is stable across inits and saves.
   empChanceByDanger: [0, 0, 0.02, 0.06, 0.12, 0.20, 0.30, 0.44, 0.58, 0.72],
-  empHpBase: 560,             // hull pool before danger scaling (×dangerEnemyMult.hp); armor pool = ×0.55
-  empRange: 1500,             // player must be within this for the platform to engage
-  empRegen: 0,                // no self-repair — damage sticks between visits
-  // missile barrage: a cone of dumb-fire missiles, area denial (dodge the gaps)
-  empMissileCdMin: 8000, empMissileCdMax: 12000,   // ms between barrages
-  empMissileCount: [3, 5],    // missiles per barrage (inclusive range)
-  empMissileSpreadDeg: 18,    // half-angle of the firing cone — tight enough to threaten, gapped enough to weave
-  empMissileSpeed: 560,       // medium, clearly dodgeable
-  empMissileDmg: 16,          // per hit before danger scaling — moderate
-  empMissileLife: 6000,       // ms before a missile fizzles
-  empMissileR: 8,             // hit radius vs the ship
-  // charged laser cannon: 3s telegraphed lock, then a near-instant heavy beam
-  empLaserCdMs: 20000,        // ms between shots (the engage window)
-  empLaserLockMs: 3000,       // lock-on charge time — break LoS or leave range to dodge
-  empLaserArmorFrac: 0.5,     // beam deals 50% of max armor as damage (after dropping shields)
-  empLaserBeamMs: 380,        // beam flash duration
-  empLaserR: 26,              // beam impact tolerance around the locked point
-  // homing torpedo drone: slow relentless hunter, one-shots weak ships
-  empTorpedoCdMin: 30000, empTorpedoCdMax: 45000, // ms between launches
-  empTorpedoSpeed: 900,       // ~40% of player sprint — outrun it or break it on terrain
-  empTorpedoTurn: 2.2,        // rad/s tracking — nimble enough to juke
-  empTorpedoDmg: 68,          // massive; danger-scaled
-  empTorpedoR: 14,            // hit radius vs the ship
-  empTorpedoHp: 14,           // shootable — a few laser hits kill it
-  empTorpedoLife: 22000,      // ms before it self-destructs (safety valve)
   // ---- static sector grid + region content (world/regions.js) -----------------
   // The disc is tiled by a fixed square grid; every in-disc cell is a numbered
   // REGION guaranteed at least one resource field. Anchors (belt / planet ring /
@@ -696,6 +663,32 @@ const CONFIG = {
     siege:  [0, 0, 0, 0, 1, 1, 2, 2, 3],     // bombers and torpedo boats in a squad
     kinds:  { swarm: 1, escort: 1, logi: 4, tackle: 4, peer: 5, carrier: 8 },   // first danger of each kind of pack; below it a swarm comes
   },
+  // ---- what is found in space (game/economy.js), backlog/v1.1.0-loot.md: few finds, good ones, and gold ----
+  // Lists of nine are by danger 1 to 9. tiers: normal, rare, unique, elite in %; what a ship itself carries is DANGER.tiers.
+  loot: {
+    chance: { leader: 1, trick: 0.2, crew: 0.1 },   // that a destroyed ship leaves its one find; trick: it has web, neuter, bomb or the like
+    bounty: { normal: 15, rare: 40, unique: 70, elite: 120 }, times: [1.7, 1.8, 3, 4.3, 6.2, 7.8, 10.5, 12.6, 16.2],   // gold for a ship by its tier, times this
+    tiers: [[60, 35, 5, 0], [50, 40, 10, 0], [38, 46, 14, 2], [25, 51, 20, 4], [10, 52, 30, 8], [0, 50, 37, 13], [0, 38, 42, 20], [0, 28, 44, 28], [0, 20, 44, 36]],
+    light: { find: 74, named: 150 },   // height of the light over a find in flight, px
+    outpost: { gold: 120, finds: 1 }, site: { gold: 600, finds: 1 },   // the strongbox of an outpost taken, the cache of an armed site; gold times dangerLootMult; never a normal find
+    // A crate towed home from a site, a wreck met on the way: up to danger `to`; gold from, to; chance of elite, else of unique, else rare; ilvl at least, or the danger.
+    crate: { finds: 2, rows: [{ to: 3, gold: [180, 270], unique: 0.22, elite: 0, ilvl: 5 }, { to: 6, gold: [220, 550], unique: 0.35, elite: 0, ilvl: 6 }, { to: 9, gold: [800, 1200], unique: 0.55, elite: 0.18, ilvl: 7 }] },
+    wreck: { finds: 2, rows: [{ to: 3, gold: [180, 450], unique: 0.35, elite: 0, ilvl: 6 }, { to: 6, gold: [220, 550], unique: 0.35, elite: 0, ilvl: 6 }, { to: 9, gold: [400, 1000], unique: 0.35, elite: 0, ilvl: 6 }] },
+    voidGold: 1.3,                                  // times the gold of a wreck in pirate space
+    // Named finds: elite modules with a knack, one thing more that they do when tapped at the right moment (KNACKS, src/modules/equipment_system.js).
+    // chance: that one lies where a place was taken, on top of what else is there (of a sector: its kind, below); each lamp lit, that is each place
+    // taken since the last docking, adds `more` of it, up to so many lamps. price: times that of the plain module.
+    named: {
+      chance: { outpost: 0.002, quiet: 0.01, site: 0.03, fortress: 0.15 }, lamps: 4, more: 0.5, price: 60, ilvl: 9, col: "#57f0ff",
+      finds: {   // by the module; tag: on its button; the numbers are those of the knack
+        shield_regen_module: { name: "Last Candle", tag: "LAST", says: "Tapped under 25 % shield: a third more", under: 0.25, more: 1 / 3 },
+        combat_hardener: { name: "The Door", tag: "DOOR", says: "Three or more firing at you: free, and 2 s longer", foes: 3, secs: 2 },
+        emp_bomb: { name: "Quiet Bell", tag: "BELL", says: "Thrown at three or more close together: keeps its charge", foes: 3, reach: 260 },
+        overload_pulse: { name: "Harvest Song", tag: "SONG", says: "On a ship under half its strength: free, and 2 s longer", under: 0.5, secs: 2 },
+        energy_neut: { name: "Old Debt", tag: "DEBT", says: "On a ship that is firing at you: gives back twice its fuel", back: 2 },
+      },
+    },
+  },
   // ---- where enemies belong (updateAlienAI): units from home, seconds of play ----
   // limit: that far they follow, then they break off and fly home. wake: a player this close to their home is attacked again.
   // dead: a killed ship is missing that long, saved with the game.
@@ -704,10 +697,29 @@ const CONFIG = {
     patrol:  { limit: 3000, wake: 500, dead: 600 },    // its outpost; dead: until that outpost sends the next one
     outpost: { limit: 2500, wake: 800, dead: 1800 },
     base:    { limit: 4000, wake: 1000, dead: 1800 },
+    help:    { limit: 3000, wake: 2000 },              // on the way to a place of its sector that is in a fight: at home there (game/sectors.js)
     site:    { limit: 2600, wake: 1100 },              // its dead come back with the site's own waves (SITE_RESPAWN)
   },
   homePost: 450, homeHide: 900,   // u: this near counts as at home; a badly hurt ship keeps this far behind its home
   homeMend: 300,                  // s at home without a hit, from wreck to whole
+  // ---- sectors: a main outpost and the outer places round it (game/sectors.js), backlog/v1.1.0-sectors.md ----
+  sector: {
+    outer: [2, 4], reach: 13000,   // so many outer places, at most so far from the main one
+    near: 10000,                   // space belongs to the sector of the nearest outpost, if that is nearer than this
+    help: 14000, calm: 30,         // a place in a fight calls those that near, each sends half of its ships; after so many seconds without a fight they go home
+    // from: the lowest danger at the main outpost. squads of the usual size at it (spawn, below)
+    // grade: its ships are of so many dangers more than the place itself; outer: the same for the outer places
+    // lock: seconds its guards need to aim when they first see the ship, time to turn back; their platform does not fall while one of them lives
+    // yard: seconds until an outer place that stands sends the main one a new ship, while that has less than one squad; none: never
+    // earned once, when all of it is the player's: credits, one of three finds of that tier (the other two are paid out), and named, the chance of a named find on top
+    kinds: [
+      { from: 1, name: "OPEN", squads: 0, credits: 500, named: 0.02, find: "rare" },   // the garrison of any outpost
+      { from: 3, name: "HELD", squads: 0, grade: -1, outer: -1, yard: 200, credits: 1500, named: 0.05, find: "unique" },
+      { from: 5, name: "STRONGHOLD", squads: 2, yard: 45, lock: 3, credits: 4000, named: 0.12, find: "unique" },
+      { from: 7, name: "CITADEL", squads: 3, grade: 2, yard: 60, lock: 6, credits: 12000, named: 0.3, find: "elite" },
+    ],
+    back: { after: 3600, warn: 240 },   // s of play: so long after it was cleared its old owner attacks one outer place, once; and how long before they are there the player hears of it
+  },
   outpostMinDist: 7200,       // organic spacing (≈1-in-5 of the 1425 regions)
   outpostDockR: 110,          // turn-in / capture radius
   outpostGuardStreamR: 5200,  // materialize guards inside this ship distance
@@ -1030,6 +1042,7 @@ const STARS = [];
 
   // Skill-button type tag: weapon → LAS/CAN/MSL · skill module → its repair kind.
   function skillTag(item) {
+    if (item && item.named) return CONFIG.loot.named.finds[item.base].tag;
     if (item && item.weapon) { var t = item.weapon.type; return t === "laser" ? "LAS" : t === "cannon" ? "CAN" : t === "missile" ? "MSL" : "WPN"; }
     if (item && item.skill) {
       var f = item.skill.skill_fn;
@@ -7665,6 +7678,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = CharRig;
 //   Beams: s.beam = { type: 'repair' | 'shield' | 'both', x, y, r, key }, the friend measured from the ship; a new key starts a new
 //   beam. s.side = 'friend' | 'foe': tells sides apart by the light round a small ship and the colour of the beams.
 //   Drones: ids 'drone_<attack|tank|repair>_t<0|1|2>'; s.fit(d.loadout) puts its modules on the mounts.
+//   Guns: the player's hulls have a mount for each gun slot; s.fit(ship.slots) puts the guns there, s.fire(type, slot) fires one,
+//   s.points('gun', slot) is where that shot left. ShipRig.wears(id => slots or null): what a hull wears that is made without a loadout.
 //   Towing: s.towing([{ key, x, y, r, leash }, ...]) every frame before advance(): the loads as the game has them, nearest
 //   first, measured from the ship. Grab, release, weight and the bow of the line follow from that; nothing is moved.
 //   s.drawLines(ctx, x, y) draws both, after the ships and the loads.
@@ -7722,13 +7737,13 @@ const ShipRig = (() => {
   //   lathe   prof [[along, radius, material], ...] turned round axis x (default), y or z; seg, sq [y, z], flat facets, flute
   //   tube    pts, r (or [from, to]), closed    dome  r [x, y, z], ribs, rim
   //   studs   bolts or small lamps, the cheapest part: r, pts [[x, q] on the hull or [x, y, z], ...]
-  //   engine  at = middle of the nozzle, r, len; adds a flame    gun  kind twin | cannon | turret | tool | lance; adds muzzles
+  //   engine  at = middle of the nozzle, r, len; adds a flame    gun  kind twin | cannon | turret | lance; adds muzzles
   const box = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
   const GRIM = { mats: { hull: [0xa04c3c, 'paint', 0.34, 0.95, 0.13], hull2: [0x7f3a30, 'paint', 0.34, 0.95, 0.12], line: [0xc9b99c, 'paint', 0.3, 0.8, 0.03] }, jet: { idle: [0xfff3c0, 0xffa42a], hot: [0xfff0a8, 0xff7612] } };   // Krag raiders: older paint, amber engines
   const SEA = { mats: { sea: [0x35b0ac, 'pearl', 0.6, 1, 0.05], slate: [0x575f96, 'pearl', 0.5, 0.35, 0.07], violet: [0x7a58b4, 'paint', 0.6, 0.2, 0.08], plum: [0x584f86, 'paint', 0.45, 0.4, 0.05], deep: [0x34335f, 'paint', 0.5, 0.3, 0.1], mint: [0x46dcc0, 'pearl', 1, 0.75, 0.04], mintl: [0x7dffe6, 'glow', 0.4, 0] } };   // Nox raiders: sea green running into violet
   const SCRAP = { mats: { red: [0xc4452c, 'paint', 0.3, 0.9, 0.06], rusty: [0xcf6a2c, 'paint', 0.3, 1, 0.12], tar: [0x47423f, 'paint', 0.36, 0.7, 0.12], spike: [0x3a3634, 'metal', 0.5, 0.5, 0.05], bone: [0xeadcb8, 'paint', 0.4, 0.3, 0.04], plank: [0x7b4c33, 'paint', 0.3, 0.9, 0.14], chalk: [0xe8e0d0, 'paint', 0.3, 0.9, 0.04], yellow: [0xf2be28, 'paint', 0.4, 0.5, 0.03], lampr: [0xff6a2a, 'glow', 0.4, 0] } };   // pirates
   const SHIPS = {
-    vulture: { name: 'Vulture', family: 'hauler', aspect: 217 / 378, tow: [-0.3, 0.185, 0], parts: [
+    vulture: { name: 'Vulture', family: 'hauler', aspect: 217 / 378, tow: [-0.3, 0.185, 0], mounts: [[0.05, 0.075, 0.24, 0.64], [0.05, 0.075, -0.24, 0.64]], parts: [
       ['hull', { m: 'hull', round: 3.1, secs: [[-0.45, 0.08, 0.085, 0.09, 0], [-0.36, 0.105, 0.12, 0.13], [-0.12, 0.158, 0.155, 0.17], [0.2, 0.195, 0.165, 0.18], [0.45, 0.19, 0.15, 0.17], [0.6, 0.165, 0.125, 0.14], [0.69, 0.128, 0.1, 0.105]],
         cols: [-0.45, -0.1, 0.075, 0.185, 0.285, 0.52, 0.69], rows: [0, 0.2, 0.36, 0.56, 0.76, 1], key: { t: 'hull', c: 'cream', o: 'orange', b: 'belly', p: 'pink' },
         paint: 'tttctt tttctt oototo bboboo bbbbbb', port: 'tttctt tttott tcttto btbbto bbbbbb',
@@ -7748,7 +7763,7 @@ const ShipRig = (() => {
       ['lathe', { m: 'hull', at: [0, 0.06, 0.25], prof: [[-0.47, 0.08, 'dark'], [-0.44, 0.095, 'cream'], [-0.425, 0.118, 'cream'], [-0.385, 0.137], [-0.31, 0.145], [-0.235, 0.137, 'cream'], [-0.195, 0.122, 'orange'], [-0.165, 0.118, 'steel'], [-0.155, 0.1, 'orange'], [-0.04, 0.068, 'dark'], [-0.035, 0.035, 'dark'], [-0.03, 0]], bands: [{ m: 'pOrange', x: [-0.355, -0.27], a: [-62, -18], h: 0.007 }, { m: 'pBlue', x: [-0.355, -0.255], a: [18, 56], h: 0.007 }] }],
       ['tube', { sym: 1, m: 'trim', r: 0.017, pts: [[-0.39, 0.08, 0.27], [-0.375, 0.08, 0.33], [-0.3, 0.075, 0.352], [-0.225, 0.08, 0.33], [-0.2, 0.08, 0.27]] }],
       ['plate', { m: 'belly', sym: 1, y: [-0.02, 0.05], b: 0.01, shape: [[-0.34, 0.1], [-0.05, 0.1], [-0.12, 0.2], [-0.3, 0.2]] }],
-      ['gun', { kind: 'tool', at: [0.03, 0.11, -0.215], sym: 1 }],
+      ['plate', { m: 'belly', sym: 1, y: [0.0, 0.075], b: 0.012, slope: 0.006, shape: [[-0.03, 0.14], [0.13, 0.15], [0.115, 0.29], [0.08, 0.305], [0.01, 0.305], [-0.02, 0.29]] }],   // shoulders for the guns
       ['lathe', { m: 'trim', at: [0, 0.03, 0.2], prof: [[-0.02, 0], [-0.02, 0.02], [0.02, 0.02], [0.022, 0.011], [0.105, 0.011], [0.105, 0.018], [0.13, 0.017], [0.132, 0]] }],
       ['lathe', { on: [0.44, 0.44, 0.012], axis: 'y', prof: [[0, 0.045, 'trim'], [0.022, 0.04, 'trim'], [0.022, 0.026, 'port'], [0.028, 0]], sym: 1 }], ['lathe', { on: [0.58, 0.42, 0.012], axis: 'y', prof: [[0, 0.038, 'trim'], [0.02, 0.034, 'trim'], [0.02, 0.022, 'port'], [0.026, 0]], sym: 1 }],
       ['plate', { on: [0.3, 0.43, 0.012], sym: 1, m: 'trim', y: [0, 0.03], b: 0.008, shape: box(-0.02, 0.025, -0.045, 0.02), rivets: [0.04, 0.005, 'steel'] }],
@@ -7756,7 +7771,7 @@ const ShipRig = (() => {
       ['engine', { at: [-0.5, 0.1, -0.168], r: 0.072, len: 0.06 }], ['engine', { at: [-0.505, 0.0, 0.0], r: 0.075, len: 0.09 }], ['engine', { at: [-0.505, 0.06, 0.25], r: 0.078, len: 0.05 }],
     ] },
 
-    krag_ironclad: { name: 'Krag Ironclad', family: 'krag', aspect: 193 / 342, tow: [-0.41, 0.2, 0], parts: [
+    krag_ironclad: { name: 'Krag Ironclad', family: 'krag', aspect: 193 / 342, tow: [-0.41, 0.2, 0], mounts: [[0.035, 0.045, 0.31, 0.6], [0.035, 0.045, -0.31, 0.6]], parts: [
       ['hull', { m: 'hull', prof: [[0, 1], [0.74, 1], [1, 0.5], [0.97, -0.05], [0.6, -0.9], [0, -1]], lin: 1, rivet: 1, secs: [[-0.36, 0.2, 0.13, 0.17], [-0.05, 0.215, 0.13, 0.2], [0.25, 0.215, 0.115, 0.2], [0.4, 0.185, 0.1, 0.18], [0.55, 0.165, 0.09, 0.15], [0.62, 0.155, 0.085, 0.14]],
         cols: [-0.36, -0.2, -0.05, 0.1, 0.25, 0.4, 0.55, 0.62], key: { r: 'hull', d: 'hull2', b: 'belly', z: 'bronze' }, paint: 'rrrrrrr ddddddd ddrdrdd bbdbbbb bbbbbbb',
         bands: [{ m: 'bronze', x: [0.535, 0.585], q: [0, 0.78], h: 0.022 }] }],
@@ -7779,12 +7794,12 @@ const ShipRig = (() => {
       ['plate', { m: 'hull2', sym: 1, y: [-0.02, 0.05], b: 0.012, shape: [[-0.475, 0.19], [-0.32, 0.19], [-0.41, 0.292], [-0.475, 0.268]] }],
       ['lathe', { m: 'trim', at: [0, 0.13, 0], prof: [[-0.468, 0.03, 'bronze'], [-0.468, 0.078, 'trim'], [-0.435, 0.084, 'trim'], [-0.435, 0.05, 'cage'], [-0.385, 0.05, 'cage'], [-0.385, 0.084, 'trim'], [-0.352, 0.08, 'trim'], [-0.35, 0.03, 'bronze'], [-0.35, 0]] }],
       ['tube', { m: 'trim', r: 0.0095, pts: [[-0.44, 0.205, 0.022], [-0.38, 0.205, 0.022]], sym: 1 }], ['tube', { m: 'trim', r: 0.0095, pts: [[-0.44, 0.17, 0.062], [-0.38, 0.17, 0.062]], sym: 1 }],
-      // sponsons with armoured shoulders and gun drums
+      // sponsons with armoured shoulders and a shelf for the gun
       ['plate', { m: 'hull', sym: 1, y: [-0.07, 0.1], b: 0.014, slope: 0.01, shape: [[-0.305, 0.17], [-0.03, 0.17], [-0.045, 0.375], [-0.1, 0.385], [-0.29, 0.33]], rivets: [0.08, 0.007, 'trim'] }],
       ['plate', { m: 'bronze', sym: 1, y: [-0.05, 0.115], b: 0.012, shape: [[-0.292, 0.305], [-0.11, 0.305], [-0.095, 0.37], [-0.14, 0.445], [-0.272, 0.445], [-0.275, 0.36]], frame: [0.02, 'bronze', 'hull'] }],
       ['lathe', { m: 'steel', axis: 'y', sym: 1, at: [-0.225, 0.09, 0.235], prof: [[0, 0.036, 'dark'], [0.05, 0.034], [0.052, 0.024], [0.02, 0.022, 'hole'], [0.02, 0]] }],
       ['plate', { m: 'trim', sym: 1, fine: 1, at: [-0.155, 0.1, 0.235], y: [0, 0.016], b: 0.004, shape: { gear: [8, 0.026, 0.018] } }],
-      ['gun', { kind: 'twin', sym: 1, at: [-0.045, 0.02, 0.305], r: 0.076, len: 0.15, bar: 0.105, gap: 0.027 }],
+      ['plate', { m: 'hull2', sym: 1, y: [-0.03, 0.045], b: 0.012, shape: [[-0.05, 0.2], [0.09, 0.2], [0.11, 0.24], [0.11, 0.35], [0.08, 0.38], [-0.05, 0.38]], rivets: [0.07, 0.006, 'trim'] }],
       // lights and pipes
       ['lathe', { on: [0.02, 0.32, 0], sym: 1, axis: 'y', repeat: [6, 0.09, 0, 0], prof: [[0, 0.021, 'trim'], [0.014, 0.018, 'trim'], [0.014, 0.013, 'lamp'], [0.022, 0]] }],
       ['plate', { m: 'lamp', at: [0.247, 0.112, -0.056], repeat: [3, 0, 0, 0.056], y: [0, 0.022], b: 0.006, shape: box(-0.011, 0.011, -0.016, 0.016) }],
@@ -7794,7 +7809,7 @@ const ShipRig = (() => {
       ['engine', { at: [-0.555, -0.0, 0.155], sym: 1, r: 0.056, len: 0.085, flute: 9 }], ['engine', { at: [-0.56, 0.02, 0], r: 0.056, len: 0.09, flute: 9 }],
     ] },
 
-    vex_saber: { name: 'Vex Saber', family: 'vex', aspect: 232 / 383, tow: [-0.41, 0.145, 0], parts: [
+    vex_saber: { name: 'Vex Saber', family: 'vex', aspect: 232 / 383, tow: [-0.41, 0.145, 0], mounts: [[0.14, 0.142, 0.085, 0.64], [0.14, 0.142, -0.085, 0.64], [-0.13, 0.19, 0, 0.48]], parts: [
       ['hull', { m: 'hull', prof: [[0, 1], [0.42, 0.93], [0.86, 0.42], [1, 0.02], [0.8, -0.5], [0, -1]], lin: 1, rivet: 1, secs: [[-0.12, 0.21, 0.11, 0.12], [-0.04, 0.222, 0.115, 0.13], [0.2, 0.196, 0.11, 0.13], [0.4, 0.168, 0.1, 0.115], [0.6, 0.13, 0.08, 0.09], [0.735, 0.082, 0.05, 0.055], [0.81, 0.012, 0.012, 0.012]],
         cols: [-0.12, 0.08, 0.28, 0.48, 0.6, 0.735, 0.81], key: { h: 'hull', d: 'hull2', b: 'belly', s: 'silver' }, paint: 'hhhhhs hhhhhs dhdhds bbbbbs bbbbbs',
         bands: [{ m: 'trim', x: [0.172, 0.196], q: [0, 0.62], h: 0.008 }, { m: 'trim', x: [0.374, 0.396], q: [0, 0.4], h: 0.008 }, { m: 'red', x: [0.35, 0.371], q: [0.2, 0.58], h: 0.007 }, { m: 'trim', x: [0.585, 0.61], q: [0, 1], h: 0.01 }, { m: 'silver', x: [0.613, 0.632], q: [0, 0.4], h: 0.009 }, { m: 'silver', x: [0.63, 0.73], q: [0.42, 0.52], h: 0.008 }, { m: 'trim', x: [0.72, 0.742], q: [0, 1], h: 0.008 }, { m: 'red', x: [0.0, 0.06], q: [0.5, 0.56], h: 0.006 }, { m: 'red', x: [0.085, 0.135], q: [0.5, 0.56], h: 0.006 }] }],
@@ -7802,7 +7817,8 @@ const ShipRig = (() => {
       ['plate', { m: 'red', y: [0.09, 0.112], b: 0.004, shape: box(0.563, 0.582, -0.045, 0.045) }],
       ['plate', { m: 'hull2', y: [0.08, 0.17], b: 0.012, slope: 0.012, shape: [[-0.2, -0.082], [-0.055, -0.082], [-0.055, 0.082], [-0.2, 0.082]] }],
       ['plate', { m: 'red', y: [0.13, 0.178], b: 0.006, shape: box(-0.03, 0.05, -0.066, 0.066), frame: [0.013, 'red', 'hull2'] }], ['plate', { m: 'silver', y: [0.13, 0.2], b: 0.007, slope: 0.006, shape: box(0.045, 0.072, -0.058, 0.058) }],
-      ['gun', { kind: 'turret', at: [0.085, 0.165, 0], len: 0.2 }],
+      ['plate', { m: 'silver', sym: 1, y: [0.07, 0.142], b: 0.009, slope: 0.006, shape: [[0.05, 0.035], [0.47, 0.03], [0.5, 0.05], [0.47, 0.088], [0.22, 0.135], [0.07, 0.14], [0.05, 0.12]], frame: [0.013, 'silver', 'dark'] }],   // the cradles of the twin spinals
+      ['plate', { m: 'hull2', y: [0.15, 0.19], b: 0.01, slope: 0.008, shape: box(-0.185, -0.075, -0.056, 0.056) }],
       // three engine nacelles
       ['lathe', { m: 'hull', at: [0, 0.03, 0.155], sym: 1, sq: [0.92, 1], seg: 10, prof: [[-0.49, 0.06, 'dark'], [-0.48, 0.078, 'dark'], [-0.46, 0.086], [-0.392, 0.088, 'red'], [-0.366, 0.088], [-0.215, 0.08, 'trim'], [-0.196, 0.08], [-0.05, 0.062], [0.02, 0]] }],
       ['lathe', { m: 'hull', at: [0, 0.075, 0], sq: [0.92, 1], seg: 10, prof: [[-0.49, 0.05, 'dark'], [-0.48, 0.062, 'dark'], [-0.46, 0.066], [-0.232, 0.082, 'trim'], [-0.212, 0.083], [-0.08, 0.08], [-0.04, 0]] }],
@@ -7816,13 +7832,11 @@ const ShipRig = (() => {
       ['plate', { m: 'red', sym: 1, y: [-0.014, 0.028], b: 0.005, shape: [[-0.41, 0.39], [-0.385, 0.39], [-0.366, 0.43], [-0.394, 0.43]] }],
       ['lathe', { m: 'steel', sym: 1, at: [0, 0.005, 0.462], prof: [[-0.425, 0], [-0.422, 0.014], [-0.41, 0.018], [-0.27, 0.018], [-0.258, 0.014], [-0.255, 0]] }],
       ['plate', { m: 'trim', sym: 1, at: [0, 0.1, 0.16], rot: [-78, 0, 0], y: [-0.009, 0.009], b: 0.004, frame: [0.01, 'trim', 'hull'], shape: [[-0.46, 0], [-0.33, 0], [-0.42, 0.105], [-0.475, 0.105]] }],
-      ['gun', { kind: 'twin', sym: 1, at: [-0.155, 0.0, 0.3], r: 0.044, len: 0.12, bar: 0.11, gap: 0.022, tip: 'silver' }],
-      ['plate', { m: 'dark', sym: 1, y: [-0.02, 0.015], b: 0.006, shape: box(-0.13, -0.06, 0.2, 0.28) }],
       ['tube', { m: 'silver', sym: 1, r: 0.0075, pts: [[0.42, 0.07, 0.145], [0.425, 0.075, 0.172], [0.505, 0.07, 0.155], [0.51, 0.062, 0.125]] }],
       ['engine', { at: [-0.59, 0.03, 0.155], sym: 1, r: 0.05, len: 0.1, lip: 'red' }], ['engine', { at: [-0.59, 0.075, 0], r: 0.05, len: 0.1, lip: 'red' }],
     ] },
 
-    nox_veil: { name: 'Nox Veil', family: 'nox', aspect: 232 / 376, tow: [-0.18, 0.165, 0], parts: [
+    nox_veil: { name: 'Nox Veil', family: 'nox', aspect: 232 / 376, tow: [-0.18, 0.165, 0], mounts: [[0.36, 0.142, 0, 0.58]], parts: [
       ['hull', { m: 'hull', round: 2.3, secs: [[-0.42, 0.1, 0.09, 0.1], [-0.3, 0.2, 0.12, 0.14], [-0.1, 0.285, 0.135, 0.17], [0.03, 0.27, 0.133, 0.17], [0.16, 0.205, 0.13, 0.17], [0.34, 0.185, 0.125, 0.16], [0.5, 0.2, 0.12, 0.15], [0.63, 0.175, 0.1, 0.13], [0.75, 0.105, 0.065, 0.08], [0.85, 0.012, 0.015, 0.015]],
         cols: [-0.42, -0.1, 0.15, 0.36, 0.63, 0.85], rows: [0, 0.3, 0.55, 0.78, 1], key: { h: 'hull', l: 'hull2', b: 'belly', v: 'violet' }, paint: 'hhhhl hhhll bbbbb bbbbb', groove: 0.4 }],
       // manta wings: a pointed blade swept back, gold along the trailing edge
@@ -7833,9 +7847,8 @@ const ShipRig = (() => {
       // the two dream lenses
       ['lathe', { m: 'gem', sym: 1, axis: 'y', at: [-0.095, 0.075, 0.21], flat: 1, seg: 6, twist: 1, prof: [[-0.02, 0.125], [0.045, 0.117], [0.095, 0.082], [0.122, 0.04, 'teal'], [0.128, 0]] }], ['tube', { m: 'trim', sym: 1, closed: 1, r: 0.013, circle: [[-0.095, 0.083, 0.21], 0.124] }],
       // the light channel along the spine
-      ['plate', { m: 'deck', y: [0.09, 0.142], b: 0.01, shape: [[-0.05, -0.068], [0.5, -0.068], [0.575, -0.04], [0.595, 0], [0.575, 0.04], [0.5, 0.068], [-0.05, 0.068]] }], ['tube', { m: 'cyan', r: 0.0145, pts: [[-0.03, 0.142, 0], [0.2, 0.144, 0], [0.45, 0.14, 0]] }],
+      ['plate', { m: 'deck', y: [0.09, 0.142], b: 0.01, shape: [[-0.05, -0.068], [0.5, -0.068], [0.575, -0.04], [0.595, 0], [0.575, 0.04], [0.5, 0.068], [-0.05, 0.068]] }], ['tube', { m: 'cyan', r: 0.0145, pts: [[-0.03, 0.142, 0], [0.13, 0.144, 0], [0.27, 0.142, 0]] }],
       ['tube', { m: 'trim', closed: 1, r: 0.0145, pts: [[-0.06, 0.138, -0.076], [0.24, 0.143, -0.079], [0.5, 0.135, -0.078], [0.585, 0.125, -0.045], [0.607, 0.122, 0], [0.585, 0.125, 0.045], [0.5, 0.135, 0.078], [0.24, 0.143, 0.079], [-0.06, 0.138, 0.076], [-0.1, 0.138, 0.0]] }],
-      ['lathe', { m: 'trim', axis: 'y', at: [0.5, 0.12, 0], seg: 6, flat: 1, prof: [[0, 0.036], [0.055, 0.033], [0.075, 0.018], [0.075, 0]] }],
       // bow: gold gunwale, band and cabochon
       ['tube', { m: 'trim', sym: 1, r: [0.012, 0.019], pts: [[0.43, 0.06, 0.2], [0.53, 0.055, 0.205], [0.63, 0.045, 0.184], [0.72, 0.035, 0.137], [0.79, 0.022, 0.083], [0.85, 0.01, 0.006]] }], ['tube', { m: 'trim', sym: 1, r: 0.016, pts: [[0.625, 0.108, 0], [0.63, 0.1, 0.08], [0.632, 0.065, 0.15], [0.63, 0.02, 0.18]] }],
       ['lathe', { m: 'trim', sym: 1, fine: 1, repeat: [4, 0.052, -0.006, -0.031], axis: 'z', at: [0.6, 0.045, 0.195], seg: 8, prof: [[0, 0.013], [0.012, 0.01], [0.018, 0]] }],
@@ -7849,7 +7862,6 @@ const ShipRig = (() => {
       ['plate', { m: 'cyan', sym: 1, at: [-0.424, 0.114, 0.165], rot: [12, 0, 0], y: [0, 0.01], b: 0.004, shape: box(-0.015, 0.015, -0.017, 0.017) }],
       ['lathe', { m: 'blue', at: [0, 0.1, 0], seg: 7, flat: 1, twist: 1, sq: [0.8, 1], prof: [[-0.56, 0, 'trim'], [-0.535, 0.02, 'trim'], [-0.51, 0.03], [-0.42, 0.074], [-0.28, 0.08], [-0.18, 0.052], [-0.16, 0]] }], ['tube', { m: 'trim', r: 0.014, pts: [[-0.19, 0.07, -0.085], [-0.185, 0.14, -0.05], [-0.18, 0.165, 0], [-0.185, 0.14, 0.05], [-0.19, 0.07, 0.085]] }],
       ['tube', { m: 'violet', sym: 1, r: [0.032, 0.006], flat: 0.7, pts: [[-0.3, -0.03, 0.25], [-0.4, -0.02, 0.3], [-0.5, 0.0, 0.335], [-0.58, 0.02, 0.345], [-0.63, 0.03, 0.33]] }],
-      ['gun', { kind: 'lance', sym: 1, at: [0.15, 0.0, 0.265] }],
       ['engine', { at: [-0.535, 0.02, 0.155], sym: 1, r: 0.062, len: 0.07 }],
     ] },
 
@@ -7962,7 +7974,7 @@ const ShipRig = (() => {
     ] },
 
     // ── the player's other hulls ──
-    atlas: { name: 'Atlas', family: 'hauler', aspect: 219 / 344, tow: [-0.36, 0.215, 0], parts: [
+    atlas: { name: 'Atlas', family: 'hauler', aspect: 219 / 344, tow: [-0.36, 0.215, 0], mounts: [[0.06, 0.03, 0.33, 0.58], [0.06, 0.03, -0.33, 0.58]], parts: [
       ['hull', { m: 'hull', round: 3, secs: [[-0.5, 0.18, 0.12, 0.13], [-0.42, 0.225, 0.155, 0.16], [-0.1, 0.235, 0.17, 0.18], [0.06, 0.215, 0.165, 0.175], [0.44, 0.2, 0.155, 0.165], [0.62, 0.155, 0.125, 0.135], [0.76, 0.095, 0.08, 0.09], [0.81, 0.07, 0.06, 0.065]], cols: [-0.5, -0.36, 0.02, 0.16, 0.34, 0.44, 0.6, 0.81], rows: [0, 0.2, 0.36, 0.56, 1], key: { t: 'hull', c: 'cream', o: 'orange', b: 'belly', d: 'hull2' },
         paint: 'dtcoccc ttttccc ttottcc bbbbbbb', port: 'dtcoctc ttcctcc tttcttc bbbbbbb', bands: [{ m: 'trim', x: [0.0, 0.035], q: [0, 0.56], h: 0.012 }, { m: 'trim', x: [0.755, 0.79], q: [0, 1], h: 0.012 }, { m: 'pBlue', x: [0.07, 0.14], q: [0.24, 0.36], h: 0.006, side: 1 }, { m: 'pOrange', x: [-0.2, -0.12], q: [0.24, 0.36], h: 0.006, side: -1 }] }],
       // nose: docking ring, two eyes and the round canopy
@@ -7978,13 +7990,13 @@ const ShipRig = (() => {
       ['plate', { m: 'cream', sym: 1, y: [-0.045, 0.045], b: 0.014, taper: [0.2, 0.45, 0.6], shape: [[0.06, 0.18], [-0.13, 0.4], [-0.16, 0.43], [-0.36, 0.43], [-0.45, 0.24], [-0.45, 0.16]] }], ['plate', { m: 'orange', sym: 1, y: [-0.05, 0.052], b: 0.01, taper: [0.2, 0.45, 0.62], shape: [[-0.03, 0.27], [-0.16, 0.42], [-0.265, 0.42], [-0.265, 0.27]] }], ['plate', { m: 'hull', sym: 1, y: [-0.05, 0.052], b: 0.01, taper: [0.2, 0.45, 0.62], shape: [[-0.34, 0.27], [-0.34, 0.42], [-0.365, 0.42], [-0.43, 0.27]] }],
       ['plate', { m: 'orange', sym: 1, y: [-0.04, 0.054], b: 0.01, shape: [[0.07, 0.18], [-0.01, 0.25], [-0.05, 0.25], [-0.0, 0.18]] }], ['lathe', { m: 'trim', sym: 1, at: [0, 0, 0.44], prof: [[-0.375, 0], [-0.37, 0.022], [-0.35, 0.028], [-0.17, 0.028], [-0.15, 0.022], [-0.145, 0]] }],
       ['lathe', { m: 'trim', sym: 1, axis: 'y', at: [-0.23, 0.02, 0.235], prof: [[0, 0.075], [0.05, 0.07], [0.09, 0.05], [0.105, 0]] }], ['plate', { m: 'dark', sym: 1, at: [-0.355, 0, 0.245], y: [0.02, 0.09], b: 0.012, shape: box(-0.055, 0.05, -0.05, 0.05), frame: [0.018, 'trim', 'hole'] }], ['plate', { m: 'cream', sym: 1, at: [-0.105, 0.04, 0.24], rot: [0, 25, 0], y: [0, 0.05], b: 0.012, shape: box(-0.04, 0.04, -0.035, 0.035) }],
-      // ribbed tanks along the hull, missile guns under the wings
+      // ribbed tanks along the hull, gun shelves before the wings
       ['lathe', { m: 'pink', sym: 1, at: [0, 0.03, 0.225], prof: [[0.02, 0], [0.02, 0.026, 'trim'], [0.06, 0.028, 'trim'], [0.065, 0.044], [0.15, 0.046], [0.155, 0.03, 'trim'], [0.19, 0.03, 'trim'], [0.195, 0.046], [0.24, 0.046, 'trim'], [0.25, 0.046, 'trim'], [0.26, 0.046], [0.32, 0.044], [0.325, 0.028, 'trim'], [0.38, 0.024, 'trim'], [0.385, 0]] }],
-      ['gun', { kind: 'twin', sym: 1, at: [0.0, -0.01, 0.31], r: 0.042, len: 0.13, bar: 0.12, gap: 0.018, tip: 'orange' }], ['plate', { m: 'belly', sym: 1, y: [-0.035, 0.012], b: 0.008, shape: box(0.0, 0.1, 0.19, 0.3) }],
+      ['plate', { m: 'belly', sym: 1, y: [-0.035, 0.03], b: 0.01, shape: [[-0.02, 0.19], [0.14, 0.19], [0.13, 0.37], [0.1, 0.39], [0.02, 0.39], [-0.01, 0.37]] }],
       ['lathe', { m: 'pink', sym: 1, at: [0, 0.01, 0.125], prof: [[-0.56, 0.07, 'dark'], [-0.55, 0.1], [-0.5, 0.108, 'trim'], [-0.47, 0.11, 'trim'], [-0.46, 0]] }], ['engine', { at: [-0.62, 0.01, 0.125], sym: 1, r: 0.085, len: 0.09, flute: 11 }],
     ] },
 
-    aegis: { name: 'Aegis', family: 'hauler', aspect: 227 / 379, tow: [-0.2, 0.225, 0], parts: [
+    aegis: { name: 'Aegis', family: 'hauler', aspect: 227 / 379, tow: [-0.2, 0.225, 0], mounts: [[0.44, 0.18, 0.1, 0.5], [0.11, 0.03, 0.29, 0.54], [0.11, 0.03, -0.29, 0.54]], parts: [
       ['hull', { m: 'cream', round: 3.4, secs: [[-0.34, 0.18, 0.13, 0.14], [-0.28, 0.205, 0.155, 0.165], [0.1, 0.215, 0.17, 0.18], [0.46, 0.205, 0.16, 0.17], [0.6, 0.175, 0.14, 0.145]], cols: [-0.34, -0.12, 0.03, 0.17, 0.35, 0.47, 0.6], rows: [0, 0.2, 0.38, 0.58, 1], key: { t: 'hull', c: 'cream', o: 'orange', b: 'belly', g: 'trim' }, rivet: 1,
         paint: 'ttcoct tcctoc tcotct bbbbbb', port: 'tctoct ttcccc ctctto bbbbbb', bands: [{ m: 'trim', x: [0.33, 0.37], q: [0, 0.58], h: 0.014 }, { m: 'pBlue', x: [0.22, 0.31], q: [0.22, 0.37], h: 0.006, side: 1 }, { m: 'pPink', x: [0.05, 0.13], q: [0.4, 0.54], h: 0.006, side: 1 }, { m: 'trim', x: [0.56, 0.6], q: [0, 1], h: 0.016 }] }],
       // the caged bow with lit windows
@@ -8000,31 +8012,31 @@ const ShipRig = (() => {
       // wings: orange root edge, teal patches, brass tip bars
       ['plate', { m: 'cream', sym: 1, y: [-0.045, 0.045], b: 0.013, taper: [0.2, 0.42, 0.6], shape: [[0.06, 0.18], [-0.07, 0.4], [-0.25, 0.4], [-0.29, 0.18]] }], ['plate', { m: 'orange', sym: 1, y: [-0.05, 0.05], b: 0.008, taper: [0.2, 0.42, 0.62], shape: [[-0.225, 0.2], [-0.21, 0.395], [-0.255, 0.395], [-0.295, 0.2]] }], ['plate', { m: 'hull', sym: 1, y: [-0.05, 0.05], b: 0.008, taper: [0.2, 0.42, 0.62], shape: [[0.055, 0.19], [-0.065, 0.395], [-0.1, 0.395], [0.0, 0.19]] }],
       ['plate', { m: 'hull', sym: 1, at: [-0.15, 0, 0.29], rot: [0, 12, 0], y: [0, 0.047], b: 0.004, taper: [0, 0.2, 0.9], shape: [[-0.04, -0.035], [0.015, -0.045], [0.045, 0], [0.02, 0.045], [-0.035, 0.035]] }], ['lathe', { m: 'trim', sym: 1, at: [0, 0, 0.408], prof: [[-0.265, 0], [-0.26, 0.022], [-0.24, 0.027], [-0.08, 0.027], [-0.06, 0.022], [-0.055, 0]] }],
-      // armour: side skirts, missile rack, guns
+      // armour: side skirts, missile rack, gun shelves
       ['plate', { m: 'trim', sym: 1, y: [-0.07, 0.05], b: 0.012, shape: [[0.15, 0.17], [0.34, 0.17], [0.33, 0.25], [0.17, 0.25]], frame: [0.02, 'trim', 'hull'] }], ['plate', { m: 'dark', sym: 1, at: [0.47, 0.01, 0.205], y: [-0.04, 0.06], b: 0.01, shape: box(-0.08, 0.08, -0.035, 0.035) }], ['lathe', { m: 'steel', sym: 1, at: [0.4, 0.075, 0.21], repeat: [4, 0.046, 0, 0], axis: 'y', prof: [[-0.03, 0.021], [0.005, 0.02], [0.005, 0.013, 'hole'], [-0.01, 0]] }],
-      ['gun', { kind: 'twin', sym: 1, at: [0.06, 0.0, 0.285], r: 0.048, len: 0.13, bar: 0.12, gap: 0.02 }], ['plate', { m: 'belly', sym: 1, y: [-0.035, 0.015], b: 0.008, shape: box(0.05, 0.14, 0.19, 0.28) }],
+      ['plate', { m: 'belly', sym: 1, y: [-0.035, 0.03], b: 0.01, shape: [[0.04, 0.19], [0.19, 0.19], [0.18, 0.34], [0.15, 0.355], [0.07, 0.355], [0.05, 0.34]] }],
       ['engine', { at: [-0.45, 0.01, 0.135], sym: 1, r: 0.09, len: 0.12, flute: 10 }], ['engine', { at: [-0.41, 0.01, 0], r: 0.06, len: 0.08, small: 1 }],
     ] },
 
-    krag_warbarge: { name: 'Krag Warbarge', family: 'krag', aspect: 206 / 381, tow: [-0.4, 0.2, 0], mats: { plum: [0x7a5250, 'paint', 0.36, 0.8, 0.1], plum2: [0x5f4046, 'paint', 0.36, 0.8, 0.1] }, parts: [
+    krag_warbarge: { name: 'Krag Warbarge', family: 'krag', aspect: 206 / 381, tow: [-0.4, 0.2, 0], mounts: [[-0.06, 0.045, 0.295, 0.54], [-0.06, 0.045, -0.295, 0.54]], mats: { plum: [0x7a5250, 'paint', 0.36, 0.8, 0.1], plum2: [0x5f4046, 'paint', 0.36, 0.8, 0.1] }, parts: [
       ['hull', { m: 'plum', round: 2.7, rivet: 1, secs: [[-0.43, 0.215, 0.15, 0.17], [-0.36, 0.23, 0.165, 0.18], [0.0, 0.22, 0.165, 0.18], [0.12, 0.195, 0.155, 0.17], [0.58, 0.19, 0.15, 0.165], [0.72, 0.16, 0.125, 0.14], [0.81, 0.12, 0.09, 0.1], [0.84, 0.095, 0.07, 0.08]], cols: [-0.43, -0.2, 0.02, 0.11, 0.37, 0.58, 0.72, 0.84], rows: [0, 0.24, 0.44, 0.62, 1], key: { p: 'plum', q: 'plum2', r: 'hull', b: 'belly' }, paint: 'pqpppqp ppqqprp qppqqpp bbbbbbb',
         bands: [{ m: 'trim', x: [0.0, 0.035], q: [0, 0.62], h: 0.016 }, { m: 'trim', x: [0.35, 0.375], q: [0, 0.62], h: 0.012 }, { m: 'trim', x: [0.59, 0.66], q: [0, 1], h: 0.03 }, { m: 'trim', x: [0.8, 0.838], q: [0, 1], h: 0.016 }] }],
       // three funnels on hexagon flanges
       ['plate', { m: 'trim', each: [[-0.3, 0, -0.145], [-0.07, 0, -0.1], [-0.3, 0, 0.1]], y: [0.1, 0.2], b: 0.014, slope: 0.012, shape: [[0.105, 0], [0.053, 0.092], [-0.053, 0.092], [-0.105, 0], [-0.053, -0.092], [0.053, -0.092]] }], ['lathe', { m: 'bronze', axis: 'y', each: [[-0.3, 0, -0.145], [-0.07, 0, -0.1], [-0.3, 0, 0.1]], prof: [[0.19, 0.085], [0.22, 0.082], [0.225, 0.066, 'dark'], [0.25, 0.066, 'cage'], [0.268, 0.066, 'dark'], [0.31, 0.068, 'trim'], [0.312, 0.084, 'trim'], [0.345, 0.084, 'trim'], [0.348, 0.054, 'hole'], [0.23, 0.05, 'hole'], [0.23, 0]] }],
-      // deck hatches, turret, pipes
-      ['plate', { m: 'trim', each: [[0.24, 0, -0.08], [0.47, 0, -0.08], [0.47, 0, 0.085]], y: [0.1, 0.17], b: 0.012, slope: 0.01, shape: box(-0.085, 0.085, -0.06, 0.06), rivets: [0.07, 0.007, 'bronze'] }], ['lathe', { m: 'bronze', axis: 'y', each: [[0.24, 0.165, -0.08], [0.5, 0.165, -0.08], [0.5, 0.165, 0.085]], prof: [[0, 0.048], [0.03, 0.045], [0.032, 0.032, 'trim'], [0.05, 0.03, 'trim'], [0.052, 0.016, 'dark'], [0.045, 0]] }],
-      ['plate', { m: 'plum2', at: [-0.08, 0, 0.09], y: [0.12, 0.215], b: 0.014, slope: 0.014, shape: box(-0.09, 0.08, -0.05, 0.05), rivets: [0.08, 0.007, 'trim'] }], ['gun', { kind: 'turret', at: [-0.01, 0.185, 0.09], len: 0.16, tip: 'bronze' }], ['lathe', { m: 'dark', each: [[0, 0.165, 0.075], [0, 0.165, 0.12]], prof: [[0.14, 0], [0.14, 0.024], [0.2, 0.024, 'trim'], [0.21, 0.017, 'trim'], [0.29, 0.017, 'trim'], [0.3, 0.024, 'trim'], [0.335, 0.022], [0.34, 0]] }],
+      // four deck hatches, deck house, pipes
+      ['plate', { m: 'trim', each: [[0.24, 0, -0.08], [0.24, 0, 0.085], [0.47, 0, -0.08], [0.47, 0, 0.085]], y: [0.1, 0.17], b: 0.012, slope: 0.01, shape: box(-0.085, 0.085, -0.06, 0.06), rivets: [0.07, 0.007, 'bronze'] }], ['lathe', { m: 'bronze', axis: 'y', each: [[0.24, 0.165, -0.08], [0.24, 0.165, 0.085], [0.5, 0.165, -0.08], [0.5, 0.165, 0.085]], prof: [[0, 0.048], [0.03, 0.045], [0.032, 0.032, 'trim'], [0.05, 0.03, 'trim'], [0.052, 0.016, 'dark'], [0.045, 0]] }],
+      ['plate', { m: 'plum2', at: [-0.08, 0, 0.09], y: [0.12, 0.215], b: 0.014, slope: 0.014, shape: box(-0.09, 0.08, -0.05, 0.05), rivets: [0.08, 0.007, 'trim'] }],
       ['tube', { m: 'trim', sym: 1, r: 0.017, pts: [[0.13, 0.04, 0.18], [0.14, 0.05, 0.235], [0.34, 0.05, 0.235], [0.35, 0.04, 0.18]] }], ['tube', { m: 'trim', sym: 1, r: 0.013, pts: [[0.42, 0.06, 0.17], [0.43, 0.07, 0.215], [0.53, 0.07, 0.212], [0.54, 0.06, 0.17]] }],
       ['lathe', { m: 'lamp', sym: 1, axis: 'y', on: 1, each: [[0.695, 0.22, 0], [0.69, 0.42, 0]], prof: [[-0.01, 0.034, 'trim'], [0.012, 0.03, 'trim'], [0.012, 0.022], [0.024, 0]] }], ['plate', { m: 'lamp', at: [-0.3, 0.185, 0.19], rot: [35, 0, 0], y: [0, 0.02], b: 0.006, shape: box(-0.026, 0.026, -0.015, 0.015) }], ['lathe', { m: 'steel', prof: [[0.835, 0.075, 'steel'], [0.86, 0.06, 'dark'], [0.862, 0]] }],
       // gold-framed wings with red panels, tip bars
       ['plate', { m: 'plum', sym: 1, y: [-0.06, 0.07], b: 0.014, taper: [0.2, 0.4, 0.7], shape: [[-0.13, 0.2], [-0.19, 0.3], [-0.41, 0.3], [-0.41, 0.2]], rivets: [0.09, 0.0075, 'trim'] }], ['plate', { m: 'trim', sym: 1, y: [-0.045, 0.052], b: 0.012, taper: [0.28, 0.4, 0.8], frame: [0.024, 'trim', 'hull'], shape: [[-0.18, 0.28], [-0.22, 0.39], [-0.4, 0.39], [-0.415, 0.28]] }], ['lathe', { m: 'trim', sym: 1, at: [0, 0.005, 0.395], prof: [[-0.42, 0], [-0.415, 0.025], [-0.4, 0.03], [-0.22, 0.03], [-0.205, 0.024], [-0.2, 0]] }], ['tube', { m: 'trim', sym: 1, r: 0.016, pts: [[-0.12, 0.06, 0.2], [-0.17, 0.05, 0.3]] }],
-      ['plate', { m: 'dark', sym: 1, y: [-0.03, 0.02], b: 0.008, shape: box(-0.13, -0.04, 0.19, 0.27) }], ['gun', { kind: 'twin', sym: 1, at: [-0.13, -0.005, 0.27], r: 0.052, len: 0.13, bar: 0.12, gap: 0.021, tip: 'bronze' }],
+      ['plate', { m: 'plum2', sym: 1, y: [-0.03, 0.045], b: 0.01, shape: [[-0.14, 0.19], [0.01, 0.19], [0.02, 0.22], [0.02, 0.33], [-0.01, 0.36], [-0.12, 0.36], [-0.14, 0.34]], rivets: [0.07, 0.006, 'trim'] }],
       // two great engine drums and small pods beside them
       ['lathe', { m: 'plum', sym: 1, at: [0, 0.01, 0.115], prof: [[-0.575, 0.08, 'dark'], [-0.565, 0.115, 'trim'], [-0.53, 0.122, 'trim'], [-0.525, 0.112], [-0.47, 0.112, 'trim'], [-0.465, 0.122, 'trim'], [-0.42, 0.122, 'trim'], [-0.41, 0]] }], ['plate', { m: 'trim', sym: 1, y: [-0.05, 0.055], b: 0.012, frame: [0.018, 'trim', 'hull'], shape: [[-0.53, 0.19], [-0.42, 0.19], [-0.42, 0.25], [-0.46, 0.265], [-0.53, 0.255]] }],
       ['engine', { at: [-0.63, 0.01, 0.115], sym: 1, r: 0.085, len: 0.09, flute: 12 }],
     ] },
 
-    krag_dreadnought: { name: 'Krag Dreadnought', family: 'krag', aspect: 223 / 349, tow: [-0.47, 0.16, 0], parts: [
+    krag_dreadnought: { name: 'Krag Dreadnought', family: 'krag', aspect: 223 / 349, tow: [-0.47, 0.16, 0], mounts: [[0.41, 0.172, 0, 0.52], [0.1, 0.05, 0.3, 0.5], [0.1, 0.05, -0.3, 0.5]], parts: [
       ['hull', { m: 'hull', prof: [[0, 1], [0.72, 1], [1, 0.5], [0.98, -0.1], [0.62, -0.9], [0, -1]], lin: 1, rivet: 1, secs: [[-0.5, 0.2, 0.14, 0.17], [-0.42, 0.235, 0.15, 0.19], [0.05, 0.24, 0.155, 0.2], [0.09, 0.215, 0.14, 0.19], [0.28, 0.205, 0.135, 0.18], [0.35, 0.165, 0.125, 0.165], [0.58, 0.15, 0.11, 0.145]], cols: [-0.5, -0.36, -0.22, -0.06, 0.07, 0.2, 0.35, 0.47, 0.58], key: { r: 'hull', d: 'hull2', b: 'belly', z: 'bronze', s: 'steel' }, paint: 'rrdrrrrr drdrddrd rdrdrrdr bbdbbdbb bbbbbbbb',
         bands: [{ m: 'bronze', x: [0.05, 0.095], q: [0, 0.8], h: 0.018 }, { m: 'bronze', x: [0.325, 0.36], q: [0, 0.8], h: 0.016 }, { m: 'bronze', x: [0.44, 0.465], q: [0, 0.6], h: 0.012 }, { m: 'trim', x: [0.555, 0.585], q: [0, 1], h: 0.02 }] }],
       // bow: collar, armoured head and twin rams
@@ -8034,23 +8046,22 @@ const ShipRig = (() => {
       ['plate', { m: 'bronze', sym: 1, at: [-0.36, 0, 0.155], y: [0.1, 0.19], b: 0.014, slope: 0.012, shape: { gear: [12, 0.108, 0.092] } }], ['lathe', { m: 'steel', sym: 1, axis: 'y', at: [-0.36, 0, 0.155], prof: [[0.18, 0.088, 'bronze'], [0.225, 0.084, 'bronze'], [0.23, 0.068, 'dark'], [0.27, 0.067, 'cage'], [0.29, 0.067], [0.345, 0.066, 'trim'], [0.348, 0.08, 'trim'], [0.385, 0.08, 'trim'], [0.388, 0.055, 'hole'], [0.25, 0.05, 'hole'], [0.25, 0]] }],
       ['plate', { m: 'hull', at: [-0.06, 0, 0], y: [0.13, 0.225], b: 0.016, slope: 0.016, shape: [[-0.15, -0.09], [-0.1, -0.115], [0.11, -0.115], [0.13, -0.095], [0.13, 0.095], [0.11, 0.115], [-0.1, 0.115], [-0.15, 0.09]], rivets: [0.08, 0.0075, 'trim'] }], ['plate', { m: 'hull2', at: [-0.06, 0, 0], y: [0.21, 0.27], b: 0.014, slope: 0.014, shape: box(-0.09, 0.09, -0.075, 0.075) }], ['lathe', { m: 'bronze', axis: 'y', at: [-0.065, 0, 0], prof: [[0.26, 0.06], [0.3, 0.056], [0.302, 0.046, 'cage'], [0.318, 0.046, 'steel'], [0.36, 0.047, 'trim'], [0.362, 0.057, 'trim'], [0.385, 0.057, 'trim'], [0.386, 0.036, 'hole'], [0.3, 0.033, 'hole'], [0.3, 0]] }],
       ['plate', { m: 'trim', at: [-0.3, 0, 0], y: [0.12, 0.175], b: 0.012, frame: [0.02, 'trim', 'steel'], shape: [[-0.07, -0.025], [0.07, -0.11], [0.1, -0.11], [0.1, 0.11], [0.07, 0.11], [-0.07, 0.025]] }], ['lathe', { m: 'trim', prof: [[-0.55, 0.026], [-0.53, 0.04, 'steel'], [-0.49, 0.04, 'steel'], [-0.485, 0.022], [-0.38, 0.022], [-0.37, 0]], at: [0, 0.14, 0] }],
-      // fore deck: steel hatches and a three-barrel turret
+      // fore deck: steel hatches and the forward gun ring
       ['plate', { m: 'bronze', at: [0.17, 0, 0], y: [0.12, 0.175], b: 0.01, shape: box(-0.06, 0.06, -0.065, 0.065), frame: [0.018, 'bronze', 'steel'] }], ['plate', { m: 'trim', sym: 1, at: [0.17, 0, 0.13], y: [0.1, 0.155], b: 0.01, shape: box(-0.035, 0.035, -0.055, 0.055), frame: [0.014, 'trim', 'hull'] }],
-      ['plate', { m: 'hull', at: [0.41, 0, 0], y: [0.1, 0.17], b: 0.014, slope: 0.02, shape: { gear: [6, 0.085, 0.075] } }], ['lathe', { m: 'bronze', axis: 'y', at: [0.4, 0.16, 0], prof: [[0, 0.055], [0.03, 0.05, 'trim'], [0.034, 0.03, 'cage'], [0.045, 0]] }], ['gun', { kind: 'turret', at: [0.42, 0.165, 0], len: 0.15, tip: 'bronze' }], ['gun', { kind: 'turret', sym: 1, at: [0.42, 0.155, 0.042], len: 0.13, tip: 'bronze' }],
+      ['plate', { m: 'hull', at: [0.41, 0, 0], y: [0.1, 0.17], b: 0.014, slope: 0.02, shape: { gear: [6, 0.085, 0.075] } }],
       ['lathe', { on: [0.12, 0.3, 0], sym: 1, axis: 'y', repeat: [3, 0.07, 0, 0], prof: [[0, 0.019, 'trim'], [0.012, 0.016, 'trim'], [0.012, 0.012, 'lamp'], [0.02, 0]] }],
       // sponsons, fins with capped tips, outboard pods
       ['plate', { m: 'hull', sym: 1, y: [-0.08, 0.1], b: 0.016, slope: 0.012, shape: box(-0.19, 0.04, 0.2, 0.37), rivets: [0.09, 0.0075, 'trim'] }], ['plate', { m: 'bronze', sym: 1, at: [-0.14, 0, 0.255], y: [0.08, 0.155], b: 0.014, slope: 0.01, shape: [[-0.09, -0.045], [0.11, -0.045], [0.13, 0], [0.11, 0.045], [-0.07, 0.045], [-0.09, 0.02]], frame: [0.02, 'trim', 'steel'] }], ['lathe', { m: 'steel', sym: 1, axis: 'y', at: [-0.17, 0.145, 0.255], prof: [[0, 0.026], [0.016, 0.022], [0.018, 0]] }], ['tube', { m: 'trim', sym: 1, r: 0.017, pts: [[-0.18, 0.1, 0.33], [0.03, 0.1, 0.33]] }], ['lathe', { m: 'bronze', sym: 1, at: [0, 0, 0.375], prof: [[-0.06, 0], [-0.055, 0.03], [0.0, 0.03], [0.005, 0]] }],
       ['plate', { m: 'trim', sym: 1, y: [-0.045, 0.065], b: 0.013, taper: [0.25, 0.43, 0.65], frame: [0.024, 'trim', 'hull'], shape: [[-0.21, 0.24], [-0.27, 0.43], [-0.39, 0.43], [-0.48, 0.26], [-0.48, 0.22]] }], ['lathe', { m: 'bronze', sym: 1, at: [0, 0.005, 0.437], prof: [[-0.405, 0], [-0.4, 0.028], [-0.385, 0.034], [-0.28, 0.034], [-0.265, 0.028], [-0.26, 0]] }], ['plate', { m: 'bronze', sym: 1, y: [-0.05, 0.06], b: 0.012, frame: [0.018, 'trim', 'hull2'], shape: [[-0.59, 0.21], [-0.5, 0.21], [-0.5, 0.28], [-0.59, 0.265]] }],
-      ['plate', { m: 'dark', sym: 1, y: [-0.02, 0.03], b: 0.008, shape: box(0.03, 0.12, 0.2, 0.3) }], ['gun', { kind: 'twin', sym: 1, at: [0.06, 0.005, 0.295], r: 0.062, len: 0.14, bar: 0.12, gap: 0.028 }],
+      ['plate', { m: 'hull2', sym: 1, y: [-0.03, 0.05], b: 0.012, shape: [[0.02, 0.2], [0.16, 0.2], [0.18, 0.23], [0.18, 0.34], [0.15, 0.37], [0.02, 0.37]], rivets: [0.07, 0.006, 'trim'] }],
       ['lathe', { m: 'bronze', sym: 1, at: [0, 0.01, 0.12], prof: [[-0.6, 0.07, 'dark'], [-0.59, 0.095], [-0.54, 0.1, 'trim'], [-0.5, 0.1, 'trim'], [-0.49, 0]] }], ['engine', { at: [-0.67, 0.01, 0.12], sym: 1, r: 0.075, len: 0.1, flute: 10 }], ['engine', { at: [-0.6, 0.02, 0], r: 0.055, len: 0.08, flute: 9 }],
     ] },
 
-    vex_lance: { name: 'Vex Lance', family: 'vex', aspect: 187 / 384, tow: [-0.36, 0.155, 0], jet: { idle: [0xe8f4ff, 0x5a9cff], hot: [0xfffbe6, 0xff9a4a] }, mats: { amber: [0xffe2a0, 'glow', 0.4, 0] }, parts: [
+    vex_lance: { name: 'Vex Lance', family: 'vex', aspect: 187 / 384, tow: [-0.36, 0.155, 0], mounts: [[0.06, 0.03, 0.19, 0.5], [0.06, 0.03, -0.19, 0.5]], jet: { idle: [0xe8f4ff, 0x5a9cff], hot: [0xfffbe6, 0xff9a4a] }, mats: { amber: [0xffe2a0, 'glow', 0.4, 0] }, parts: [
       ['hull', { m: 'hull', prof: [[0, 1], [0.42, 0.93], [0.86, 0.42], [1, 0.02], [0.8, -0.5], [0, -1]], lin: 1, secs: [[-0.42, 0.075, 0.1, 0.1], [-0.3, 0.12, 0.115, 0.12], [-0.05, 0.142, 0.115, 0.125], [0.2, 0.125, 0.105, 0.115], [0.55, 0.085, 0.08, 0.085], [0.75, 0.055, 0.056, 0.06], [0.9, 0.006, 0.006, 0.006]], cols: [-0.42, -0.05, 0.16, 0.38, 0.58, 0.745, 0.9], key: { h: 'hull', d: 'hull2', b: 'belly', s: 'silver' }, paint: 'hhhhhs hhhhhs dhdhds bbbbbs bbbbbs',
         bands: [{ m: 'silver', x: [0.735, 0.765], q: [0, 1], h: 0.009 }, { m: 'red', x: [0.02, 0.06], q: [0.3, 0.38], h: 0.007 }, { m: 'red', x: [0.09, 0.13], q: [0.3, 0.38], h: 0.007 }, { m: 'red', x: [0.6, 0.63], q: [0.3, 0.4], h: 0.006 }, { m: 'red', x: [0.66, 0.7], q: [0.3, 0.4], h: 0.006 }, { m: 'dark', x: [-0.03, 0.72], q: [0, 0.1], h: 0.006 }] }],
       // the lance: a rail along the spine, in collars
       ['lathe', { m: 'silver', at: [0, 0.128, 0], prof: [[-0.02, 0.02, 'dark'], [0.02, 0.032, 'steel'], [0.09, 0.03, 'steel'], [0.095, 0.017], [0.17, 0.017, 'steel'], [0.175, 0.034, 'steel'], [0.21, 0.034, 'steel'], [0.215, 0.016], [0.355, 0.016, 'steel'], [0.36, 0.028, 'steel'], [0.4, 0.028, 'steel'], [0.405, 0.0135]] }], ['lathe', { m: 'silver', at: [0, 0.102, 0], rot: [0, 0, -2.6], prof: [[0.4, 0.014], [0.55, 0.0125, 'steel'], [0.555, 0.022, 'steel'], [0.585, 0.022, 'steel'], [0.59, 0.0115], [0.74, 0.01], [0.745, 0]], at: [0, 0.146, 0] }], ['plate', { m: 'steel', each: [[0.19, 0, 0], [0.57, -0.035, 0]], y: [0.09, 0.128], b: 0.006, shape: box(-0.018, 0.018, -0.05, 0.05) }], ['plate', { m: 'red', sym: 1, at: [0.193, 0.127, 0.043], y: [0, 0.012], b: 0.003, shape: box(-0.014, 0.014, -0.014, 0.014) }],
-      ['gun', { kind: 'turret', at: [0.55, 0.118, 0], len: 0.12 }],
       // cockpit and spine
       ['plate', { m: 'hull2', y: [0.09, 0.15], b: 0.012, slope: 0.018, shape: [[-0.36, -0.03], [-0.22, -0.06], [-0.04, -0.07], [-0.04, 0.07], [-0.22, 0.06], [-0.36, 0.03]] }], ['plate', { m: 'steel', at: [0.0, 0, 0], y: [0.1, 0.178], b: 0.014, slope: 0.018, shape: [[-0.05, -0.022], [-0.02, -0.05], [0.055, -0.05], [0.065, -0.04], [0.065, 0.04], [0.055, 0.05], [-0.02, 0.05], [-0.05, 0.022]] }], ['plate', { m: 'glass', at: [0.02, 0, 0], y: [0.15, 0.188], b: 0.01, slope: 0.01, shape: box(-0.022, 0.03, -0.032, 0.032) }],
       ['plate', { m: 'silver', at: [-0.35, 0.12, 0], rot: [-90, 0, 0], y: [-0.009, 0.009], b: 0.004, shape: [[-0.05, 0], [0.09, 0], [0.0, 0.06], [-0.045, 0.06]] }],
@@ -8059,17 +8070,17 @@ const ShipRig = (() => {
       ['plate', { m: 'hull', sym: 1, at: [-0.23, 0, 0.115], y: [-0.07, 0.1], b: 0.022, slope: 0.012, shape: [[-0.2, -0.05], [0.05, -0.06], [0.17, -0.03], [0.17, 0.02], [0.05, 0.055], [-0.2, 0.055]] }], ['plate', { m: 'silver', sym: 1, at: [-0.27, 0, 0.115], y: [0.0, 0.105], b: 0.006, slope: 0.012, shape: box(-0.012, 0.012, -0.055, 0.058) }], ['plate', { m: 'steel', sym: 1, at: [-0.35, 0.1, 0.115], y: [-0.01, 0.01], b: 0.004, shape: box(-0.045, 0.035, -0.022, 0.022) }],
       // delta wings with silver leading edge and tip
       ['plate', { m: 'silver', sym: 1, y: [-0.02, 0.026], b: 0.007, taper: [0.15, 0.36, 0.6], frame: [0.018, 'silver', 'hull'], shape: [[-0.04, 0.13], [-0.13, 0.19], [-0.295, 0.352], [-0.4, 0.352], [-0.4, 0.14]] }], ['lathe', { m: 'steel', sym: 1, axis: 'y', each: [[-0.34, 0.012, 0.305], [-0.34, 0.012, 0.2], [-0.24, 0.012, 0.22]], prof: [[0, 0.01], [0.007, 0.008], [0.009, 0]], seg: 8 }], ['plate', { m: 'red', sym: 1, y: [0.0, 0.03], b: 0.004, shape: [[-0.17, 0.165], [-0.13, 0.165], [-0.155, 0.19], [-0.195, 0.19]] }],
-      ['gun', { kind: 'twin', sym: 1, at: [0.0, 0.0, 0.175], r: 0.032, len: 0.11, bar: 0.13, gap: 0.013, tip: 'silver' }], ['plate', { m: 'dark', sym: 1, y: [-0.015, 0.015], b: 0.005, shape: box(0.01, 0.08, 0.11, 0.17) }],
+      ['plate', { m: 'hull2', sym: 1, y: [-0.02, 0.03], b: 0.008, shape: [[-0.03, 0.12], [0.16, 0.11], [0.13, 0.21], [0.1, 0.24], [0.02, 0.24], [-0.01, 0.21]] }],
       ['engine', { at: [-0.5, 0.01, 0.115], sym: 1, r: 0.052, len: 0.09, shell: 'dark', lip: 'steel' }],
     ] },
 
-    vex_executor: { name: 'Vex Executor', family: 'vex', aspect: 216 / 390, tow: [-0.42, 0.185, 0], parts: [
+    vex_executor: { name: 'Vex Executor', family: 'vex', aspect: 216 / 390, tow: [-0.42, 0.185, 0], mounts: [[0.03, 0.207, 0, 0.5], [0.33, 0.128, 0, 0.5], [-0.02, 0.03, 0.245, 0.48], [-0.02, 0.03, -0.245, 0.48]], parts: [
       ['hull', { m: 'hull', prof: [[0, 1], [0.42, 0.93], [0.86, 0.42], [1, 0.02], [0.8, -0.5], [0, -1]], lin: 1, rivet: 1, secs: [[-0.3, 0.17, 0.12, 0.13], [-0.08, 0.195, 0.13, 0.145], [0.1, 0.182, 0.125, 0.14], [0.4, 0.15, 0.11, 0.12], [0.6, 0.115, 0.09, 0.095], [0.65, 0.105, 0.085, 0.09], [0.885, 0.006, 0.01, 0.01]], cols: [-0.3, -0.06, 0.1, 0.24, 0.38, 0.52, 0.62, 0.885], key: { h: 'hull', d: 'hull2', b: 'belly', s: 'silver' }, paint: 'hhdhdhs hhhhhhs dhdhdhs bbbbbbs bbbbbbs',
         bands: [{ m: 'trim', x: [0.095, 0.12], q: [0, 0.62], h: 0.01 }, { m: 'trim', x: [0.235, 0.262], q: [0, 0.62], h: 0.01 }, { m: 'trim', x: [0.375, 0.402], q: [0, 0.62], h: 0.01 }, { m: 'trim', x: [0.51, 0.535], q: [0, 0.62], h: 0.01 }, { m: 'red', x: [0.605, 0.635], q: [0, 1], h: 0.018 }, { m: 'red', x: [0.02, 0.06], q: [0.46, 0.55], h: 0.007 }, { m: 'red', x: [0.45, 0.47], q: [0.15, 0.2], h: 0.007 }] }],
       ['plate', { m: 'silver', y: [0.06, 0.112], b: 0.008, slope: 0.006, tilt: -0.12, shape: [[0.42, -0.012], [0.48, -0.02], [0.84, -0.006], [0.88, 0], [0.84, 0.006], [0.48, 0.02], [0.42, 0.012]] }],
-      // spine with the lit hatches and the long gun
+      // spine with the lit hatches and two gun decks, one firing over the other
       ['plate', { m: 'hull', y: [0.09, 0.18], b: 0.014, slope: 0.018, shape: [[-0.42, -0.07], [-0.1, -0.085], [0.09, -0.075], [0.09, 0.075], [-0.1, 0.085], [-0.42, 0.07]] }], ['plate', { m: 'silver', each: [[-0.255, 0, 0]], y: [0.16, 0.21], b: 0.01, slope: 0.008, shape: box(-0.045, 0.045, -0.072, 0.072), frame: [0.016, 'silver', 'red'] }], ['plate', { m: 'trim', at: [-0.11, 0, 0], y: [0.16, 0.2], b: 0.008, shape: box(-0.035, 0.035, -0.062, 0.062), frame: [0.012, 'trim', 'red'] }], ['tube', { m: 'trim', sym: 1, r: 0.0095, pts: [[-0.385, 0.185, 0.03], [-0.31, 0.19, 0.03]] }],
-      ['plate', { m: 'hull2', at: [0.03, 0, 0], y: [0.15, 0.205], b: 0.012, slope: 0.012, shape: box(-0.05, 0.05, -0.05, 0.05) }], ['plate', { m: 'red', at: [0.1, 0, 0], y: [0.12, 0.158], b: 0.005, shape: box(-0.014, 0.014, -0.035, 0.035) }], ['gun', { kind: 'turret', at: [0.08, 0.18, 0], len: 0.24 }], ['plate', { m: 'silver', at: [-0.42, 0.13, 0], rot: [-90, 0, 0], y: [-0.009, 0.009], b: 0.004, shape: [[-0.07, 0], [0.07, 0], [-0.0, 0.065], [-0.06, 0.065]] }],
+      ['plate', { m: 'hull2', at: [0.03, 0, 0], y: [0.15, 0.205], b: 0.012, slope: 0.012, shape: box(-0.05, 0.05, -0.05, 0.05) }], ['plate', { m: 'red', at: [0.1, 0, 0], y: [0.12, 0.158], b: 0.005, shape: box(-0.014, 0.014, -0.035, 0.035) }], ['plate', { m: 'hull2', at: [0.33, 0, 0], y: [0.09, 0.128], b: 0.008, slope: 0.006, shape: [[-0.065, -0.04], [-0.04, -0.062], [0.04, -0.062], [0.065, -0.04], [0.065, 0.04], [0.04, 0.062], [-0.04, 0.062], [-0.065, 0.04]] }], ['plate', { m: 'silver', at: [-0.42, 0.13, 0], rot: [-90, 0, 0], y: [-0.009, 0.009], b: 0.004, shape: [[-0.07, 0], [0.07, 0], [-0.0, 0.065], [-0.06, 0.065]] }],
       // the louvres of gold along both flanks
       ['plate', { m: 'trim', sym: 1, on: 1, each: [[0.15, 0.37, 0], [0.2, 0.37, 0], [0.3, 0.37, 0], [0.34, 0.37, 0], [0.45, 0.37, 0]], y: [-0.008, 0.012], b: 0.004, shape: box(-0.0135, 0.0135, -0.026, 0.026) }], ['plate', { m: 'trim', sym: 1, y: [0.02, 0.11], b: 0.008, shape: [[-0.06, 0.145], [0.02, 0.145], [0.05, 0.105], [0.07, 0.105], [0.035, 0.168], [-0.06, 0.168]] }],
       // three nacelles, the middle one the largest
@@ -8078,11 +8089,11 @@ const ShipRig = (() => {
       // wings in gold frames with a lit turret well
       ['plate', { m: 'hull', sym: 1, y: [-0.05, 0.06], b: 0.013, slope: 0.012, shape: [[-0.43, 0.2], [-0.13, 0.2], [-0.14, 0.255], [-0.22, 0.27], [-0.41, 0.27], [-0.435, 0.24]] }], ['plate', { m: 'trim', sym: 1, y: [-0.02, 0.032], b: 0.008, taper: [0.24, 0.4, 0.7], frame: [0.02, 'trim', 'hull'], shape: [[-0.44, 0.235], [-0.14, 0.235], [-0.2, 0.375], [-0.39, 0.375]] }], ['lathe', { m: 'trim', sym: 1, at: [0, 0.004, 0.384], prof: [[-0.4, 0], [-0.395, 0.017], [-0.38, 0.021], [-0.21, 0.021], [-0.195, 0.016], [-0.19, 0]] }],
       ['plate', { m: 'trim', sym: 1, at: [-0.215, 0, 0.222], y: [0.04, 0.09], b: 0.008, shape: box(-0.045, 0.045, -0.034, 0.034), frame: [0.013, 'trim', 'dark'] }], ['plate', { m: 'red', sym: 1, at: [-0.215, 0.08, 0.222], y: [0, 0.018], b: 0.005, shape: box(-0.013, 0.013, -0.013, 0.013) }], ['plate', { m: 'red', sym: 1, y: [0.0, 0.034], b: 0.004, taper: [0.24, 0.4, 0.75], shape: [[-0.37, 0.3], [-0.34, 0.3], [-0.325, 0.345], [-0.355, 0.345]] }],
-      ['gun', { kind: 'twin', sym: 1, at: [-0.1, 0.0, 0.235], r: 0.045, len: 0.13, bar: 0.12, gap: 0.021, tip: 'silver' }], ['plate', { m: 'dark', sym: 1, y: [-0.02, 0.015], b: 0.006, shape: box(-0.09, -0.01, 0.17, 0.22) }], ['tube', { m: 'silver', sym: 1, r: 0.0075, pts: [[0.33, 0.07, 0.13], [0.34, 0.075, 0.165], [0.44, 0.07, 0.15], [0.45, 0.062, 0.118]] }],
+      ['plate', { m: 'hull2', sym: 1, y: [-0.02, 0.03], b: 0.009, shape: [[-0.12, 0.17], [0.07, 0.16], [0.05, 0.27], [0.02, 0.295], [-0.06, 0.295], [-0.1, 0.275]] }], ['tube', { m: 'silver', sym: 1, r: 0.0075, pts: [[0.33, 0.07, 0.13], [0.34, 0.075, 0.165], [0.44, 0.07, 0.15], [0.45, 0.062, 0.118]] }],
       ['engine', { at: [-0.63, 0.06, 0], r: 0.066, len: 0.08, lip: 'red' }], ['engine', { at: [-0.61, 0.035, 0.155], sym: 1, r: 0.056, len: 0.1, lip: 'red' }],
     ] },
 
-    nox_umbra: { name: 'Nox Umbra', family: 'nox', aspect: 232 / 342, tow: [-0.4, 0.16, 0], mats: { sea: [0x2a7f9c, 'pearl', 0.6, 0.55, 0.05], lens: [0x46c8ea, 'pearl', 1, 1, 0] }, parts: [
+    nox_umbra: { name: 'Nox Umbra', family: 'nox', aspect: 232 / 342, tow: [-0.4, 0.16, 0], mounts: [[0.05, 0.06, 0.385, 0.52], [0.05, 0.06, -0.385, 0.52]], mats: { sea: [0x2a7f9c, 'pearl', 0.6, 0.55, 0.05], lens: [0x46c8ea, 'pearl', 1, 1, 0] }, parts: [
       ['hull', { m: 'hull', round: 2.2, secs: [[-0.45, 0.08, 0.08, 0.08], [-0.38, 0.13, 0.12, 0.12], [-0.12, 0.145, 0.14, 0.15], [0.05, 0.14, 0.135, 0.15], [0.3, 0.185, 0.14, 0.16], [0.48, 0.165, 0.125, 0.14], [0.66, 0.1, 0.085, 0.095], [0.8, 0.045, 0.045, 0.05], [0.84, 0.012, 0.015, 0.015]], cols: [-0.45, -0.18, 0.05, 0.22, 0.44, 0.65, 0.75, 0.84], rows: [0, 0.22, 0.42, 0.66, 1], key: { h: 'hull', l: 'hull2', b: 'belly', v: 'violet', s: 'sea' }, paint: 'hshvssv lhsllsv bbbbbbb bbbbbbb', groove: 0.4 }],
       // bat wings: dark blue, violet arm, gold edges
       ['plate', { m: 'hull', sym: 1, y: [-0.05, 0.055], b: 0.02, taper: [0.15, 0.53, 0.35], shape: [[0.23, 0.13], [0.2, 0.24], [0.1, 0.36], [0.07, 0.44], [0.0, 0.525], [-0.2, 0.51], [-0.145, 0.42], [-0.17, 0.32], [-0.13, 0.12]] }], ['plate', { m: 'violet', sym: 1, y: [0.0, 0.072], b: 0.016, taper: [0.15, 0.53, 0.35], shape: [[0.18, 0.14], [0.13, 0.28], [0.05, 0.36], [-0.07, 0.37], [-0.12, 0.3], [-0.1, 0.13]] }], ['plate', { m: 'sea', sym: 1, y: [0.0, 0.066], b: 0.012, taper: [0.15, 0.53, 0.35], shape: [[0.03, 0.4], [-0.01, 0.49], [-0.12, 0.485], [-0.09, 0.4]] }],
@@ -8098,11 +8109,10 @@ const ShipRig = (() => {
       // gold beads and lit fins along the bow
       ['lathe', { m: 'trim', sym: 1, axis: 'y', on: 1, each: [[0.42, 0.4, 0, 0, 0, 0]], prof: [[-0.02, 0.042], [0.02, 0.04], [0.045, 0.024], [0.05, 0]] }], ['lathe', { m: 'trim', sym: 1, axis: 'y', on: 1, each: [[0.53, 0.4, 0], [0.61, 0.4, 0], [0.68, 0.4, 0], [0.74, 0.4, 0]], prof: [[-0.02, 0.022], [0.012, 0.02], [0.024, 0.012], [0.028, 0]] }], ['tube', { m: 'trim', sym: 1, r: 0.014, pts: [[0.62, 0.095, 0], [0.63, 0.075, 0.07], [0.635, 0.02, 0.11]] }], ['tube', { m: 'trim', sym: 1, r: 0.019, pts: [[0.21, 0.07, 0.2], [0.26, 0.06, 0.245], [0.33, 0.05, 0.245], [0.36, 0.07, 0.19]] }],
       ['lathe', { m: 'gem', sym: 1, axis: 'y', flat: 1, seg: 7, twist: 1, at: [-0.255, 0.02, 0.3], prof: [[-0.05, 0], [-0.02, 0.045], [0.02, 0.045], [0.045, 0.02, 'cyan'], [0.05, 0]] }],
-      ['gun', { kind: 'lance', sym: 1, at: [0.16, 0.0, 0.325] }], ['tube', { m: 'dark', sym: 1, r: 0.014, pts: [[0.25, 0.0, 0.32], [0.2, 0.0, 0.25]] }],
       ['engine', { at: [-0.52, 0.02, 0.1], sym: 1, r: 0.05, len: 0.09, lip: 'trim' }], ['engine', { at: [-0.54, 0.04, 0], r: 0.06, len: 0.1, lip: 'trim' }],
     ] },
 
-    nox_eclipse: { name: 'Nox Eclipse', family: 'nox', aspect: 230 / 400, tow: [-0.5, 0.165, 0], mats: { rose: [0xff5a86, 'glow', 0.4, 0], pink: [0xd070e8, 'gem', 1, 0, 0.1] }, parts: [
+    nox_eclipse: { name: 'Nox Eclipse', family: 'nox', aspect: 230 / 400, tow: [-0.5, 0.165, 0], mounts: [[0.17, 0.142, 0.08, 0.44], [0.17, 0.142, -0.08, 0.44], [0.44, 0.045, 0.23, 0.44], [0.44, 0.045, -0.23, 0.44]], mats: { rose: [0xff5a86, 'glow', 0.4, 0], pink: [0xd070e8, 'gem', 1, 0, 0.1] }, parts: [
       ['hull', { m: 'hull', round: 2.5, secs: [[-0.6, 0.12, 0.09, 0.1], [-0.5, 0.2, 0.12, 0.14], [-0.33, 0.27, 0.14, 0.18], [-0.12, 0.235, 0.145, 0.185], [0.05, 0.205, 0.145, 0.18], [0.36, 0.2, 0.14, 0.175], [0.56, 0.165, 0.125, 0.15], [0.74, 0.115, 0.095, 0.11], [0.82, 0.085, 0.07, 0.08], [0.845, 0.05, 0.04, 0.05]], cols: [-0.6, -0.2, 0.02, 0.36, 0.62, 0.845], rows: [0, 0.32, 0.55, 0.76, 1], key: { h: 'hull', l: 'hull2', b: 'belly', v: 'violet' }, paint: 'hhhhh lhlhl bbbbb bbbbb', groove: 0.4 }],
       // the round aft body
       ['lathe', { m: 'hull', axis: 'y', at: [-0.33, 0, 0], sq: [0.92, 1.03], seg: 36, prof: [[-0.13, 0.16, 'belly'], [-0.06, 0.29, 'belly'], [0.0, 0.32], [0.05, 0.315], [0.09, 0.28], [0.13, 0.2], [0.15, 0]] }], ['plate', { m: 'violet', sym: 1, y: [0.02, 0.09], b: 0.018, taper: [0.2, 0.36, 0.5], shape: [[-0.14, 0.2], [-0.13, 0.25], [-0.17, 0.315], [-0.24, 0.355], [-0.33, 0.365], [-0.42, 0.33], [-0.47, 0.26], [-0.46, 0.2]] }],
@@ -8120,7 +8130,7 @@ const ShipRig = (() => {
       ['tube', { m: 'steel', sym: 1, r: 0.014, pts: [[-0.11, 0.0, 0.27], [0.05, 0.0, 0.272], [0.2, 0.0, 0.265], [0.33, 0.0, 0.2]] }], ['lathe', { m: 'blue', sym: 1, axis: 'y', flat: 1, seg: 7, each: [[-0.055, 0.0, 0.255], [0.05, 0.0, 0.257], [0.15, 0.0, 0.253], [0.26, 0.0, 0.24]], prof: [[-0.03, 0.03], [0.0, 0.046], [0.026, 0.038, 'pink'], [0.044, 0.02, 'rose'], [0.05, 0]] }],
       // bow: gold bands, teal studs, muzzle lamp
       ['tube', { m: 'trim', sym: 1, r: 0.019, pts: [[0.755, 0.1, 0], [0.76, 0.085, 0.065], [0.765, 0.03, 0.108], [0.765, -0.02, 0.112]] }], ['tube', { m: 'trim', sym: 1, r: [0.013, 0.02], pts: [[0.62, 0.05, 0.15], [0.7, 0.045, 0.132], [0.77, 0.035, 0.105], [0.83, 0.02, 0.06]] }], ['lathe', { m: 'cyan2', sym: 1, axis: 'y', on: 1, each: [[0.45, 0.42, 0], [0.5, 0.42, 0], [0.56, 0.42, 0], [0.63, 0.42, 0], [0.69, 0.42, 0]], prof: [[-0.01, 0.022], [0.012, 0.018], [0.02, 0]], seg: 8 }], ['lathe', { m: 'trim', prof: [[0.82, 0.05], [0.85, 0.045, 'gem'], [0.87, 0.02, 'gem'], [0.875, 0]] }],
-      ['gun', { kind: 'lance', sym: 1, at: [0.34, -0.03, 0.2] }],
+      ['plate', { m: 'hull2', sym: 1, y: [-0.02, 0.045], b: 0.012, shape: [[0.33, 0.17], [0.52, 0.15], [0.5, 0.25], [0.46, 0.285], [0.38, 0.285], [0.35, 0.265]] }],   // balconies for two of the guns
       ['lathe', { m: 'hull', sym: 1, at: [0, 0.01, 0.15], prof: [[-0.61, 0.06, 'dark'], [-0.6, 0.08, 'trim'], [-0.575, 0.086, 'dark'], [-0.54, 0.09, 'trim'], [-0.515, 0.1], [-0.42, 0.1], [-0.4, 0]] }], ['engine', { at: [-0.67, 0.01, 0.15], sym: 1, r: 0.068, len: 0.08 }], ['engine', { at: [-0.64, 0.0, 0], r: 0.05, len: 0.08 }],
     ] },
 
@@ -8355,11 +8365,18 @@ const ShipRig = (() => {
   for (const c in DRONE) TIER.forEach((q, t) => { SHIPS['drone_' + c + '_t' + t] = { name: q.name + ' ' + DRONE[c].name.toLowerCase() + ' drone', family: 'drone', aspect: q.aspect, jet: q.jet, mats: q.mats, cls: c, tier: t, mounts: DRONE[c].mounts, parts: DRONE[c].parts(t) }; });
 
   // ── what can be fitted: a small mesh of its own, placed on a mount ──────
-  // muz: where shots leave; tip: where a beam leaves. Written round the mount, x forward.
+  // muz: where shots leave; tip: where a beam leaves; kick: the part that jumps back. Written round the mount, x forward.
   const FITTINGS = {
-    laser: { muz: [[0.5, 0.1, 0]], parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.085], [0.04, 0.08], [0.05, 0.05], [0.06, 0]] }], ['plate', { m: 'steel', y: [0.04, 0.15], b: 0.016, slope: 0.014, shape: box(-0.13, 0.12, -0.065, 0.065) }], ['lathe', { m: 'steel', at: [0, 0.1, 0], prof: [[0.1, 0.045, 'trim'], [0.16, 0.042, 'trim'], [0.17, 0.027], [0.38, 0.024, 'cyan'], [0.47, 0.024, 'cyan'], [0.49, 0.012, 'cyan'], [0.5, 0]] }]] },
-    cannon: { muz: [[0.42, 0.11, 0]], parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.105], [0.05, 0.1], [0.06, 0]] }], ['lathe', { m: 'dark', at: [0, 0.11, 0], prof: [[-0.15, 0], [-0.15, 0.06], [-0.12, 0.09], [0.06, 0.09, 'trim'], [0.1, 0.08, 'trim'], [0.11, 0.06], [0.28, 0.06, 'steel'], [0.29, 0.085, 'steel'], [0.4, 0.085, 'steel'], [0.41, 0.055, 'hole'], [0.36, 0.05, 'hole'], [0.36, 0]] }]] },
+    laser: { muz: [[0.5, 0.1, 0]], parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.085], [0.04, 0.08], [0.05, 0.05], [0.06, 0]] }], ['plate', { m: 'steel', y: [0.04, 0.15], b: 0.016, slope: 0.014, shape: box(-0.13, 0.12, -0.065, 0.065) }], ['lathe', { m: 'steel', at: [0, 0.1, 0], kick: 1, prof: [[0.1, 0.045, 'trim'], [0.16, 0.042, 'trim'], [0.17, 0.027], [0.38, 0.024, 'cyan'], [0.47, 0.024, 'cyan'], [0.49, 0.012, 'cyan'], [0.5, 0]] }]] },
+    cannon: { muz: [[0.42, 0.11, 0]], parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.105], [0.05, 0.1], [0.06, 0]] }], ['lathe', { m: 'dark', kick: 1, at: [0, 0.11, 0], prof: [[-0.15, 0], [-0.15, 0.06], [-0.12, 0.09], [0.06, 0.09, 'trim'], [0.1, 0.08, 'trim'], [0.11, 0.06], [0.28, 0.06, 'steel'], [0.29, 0.085, 'steel'], [0.4, 0.085, 'steel'], [0.41, 0.055, 'hole'], [0.36, 0.05, 'hole'], [0.36, 0]] }]] },
     missile: { muz: [[0.24, 0.14, 0.055], [0.24, 0.14, -0.055]], parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.085], [0.04, 0.08], [0.05, 0]] }], ['plate', { m: 'white', y: [0.03, 0.22], b: 0.018, shape: box(-0.17, 0.2, -0.125, 0.125), rivets: [0.12, 0.013, 'steel'] }], ['lathe', { m: 'dark', sym: 1, at: [0.19, 0.125, 0.057], prof: [[0, 0.052], [0.015, 0.05], [0.015, 0.036, 'red'], [0.06, 0.025, 'red'], [0.08, 0, 'red']] }]] },
+    // The factions' own guns: the same three, told apart by colour and a few parts. kind: which of the three it fires as.
+    krag_scatter_rig: { kind: 'cannon', muz: [[0.38, 0.15, 0], [0.34, 0.09, 0.075], [0.34, 0.09, -0.075]], mats: { rust: [0xa8492f, 'paint', 0.34, 0.95, 0.1], bronze: [0xb27c52, 'metal', 0.45, 0.7, 0.06] }, parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.105], [0.05, 0.1], [0.06, 0]] }], ['plate', { m: 'rust', y: [0.03, 0.2], b: 0.02, slope: 0.02, shape: [[-0.17, -0.09], [0.06, -0.125], [0.12, -0.11], [0.12, 0.11], [0.06, 0.125], [-0.17, 0.09]], rivets: [0.1, 0.012, 'trim'] }], ...[[0, 0.15, 0, 0.26], [0, 0.09, 0.075, 0.22], [0, 0.09, -0.075, 0.22]].map(([x, y, z, l]) => ['lathe', { m: 'dark', kick: 1, at: [x, y, z], prof: [[0.06, 0], [0.06, 0.05], [0.16, 0.046, 'bronze'], [0.2, 0.046, 'bronze'], [0.21, 0.036], [l + 0.05, 0.036, 'steel'], [l + 0.06, 0.062, 'steel'], [l + 0.12, 0.066, 'steel'], [l + 0.12, 0.044, 'hole'], [l + 0.07, 0.036, 'hole'], [l + 0.07, 0]] }])] },
+    krag_siege_breaker: { kind: 'cannon', muz: [[0.6, 0.125, 0]], mats: { rust: [0xa8492f, 'paint', 0.34, 0.95, 0.1], bronze: [0xb27c52, 'metal', 0.45, 0.7, 0.06] }, parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.115], [0.05, 0.11], [0.06, 0]] }], ['plate', { m: 'rust', sym: 1, y: [0.03, 0.17], b: 0.016, shape: box(-0.13, 0.11, 0.075, 0.13), rivets: [0.1, 0.012, 'trim'] }], ['lathe', { m: 'dark', kick: 1, at: [0, 0.125, 0], prof: [[-0.22, 0], [-0.22, 0.07], [-0.18, 0.1], [0.08, 0.1, 'bronze'], [0.13, 0.1, 'bronze'], [0.14, 0.066], [0.26, 0.064, 'bronze'], [0.31, 0.064, 'bronze'], [0.32, 0.054], [0.44, 0.052, 'steel'], [0.46, 0.088, 'steel'], [0.58, 0.092, 'steel'], [0.59, 0.058, 'hole'], [0.5, 0.05, 'hole'], [0.5, 0]] }]] },
+    vex_lancer: { kind: 'laser', muz: [[0.62, 0.105, 0]], mats: { navy: [0x3f4e68, 'paint', 0.62, 0.35, 0.08], silver: [0xc6cbd6, 'metal', 0.74, 0.2, 0.03] }, parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.085], [0.04, 0.08], [0.05, 0]] }], ['plate', { m: 'navy', y: [0.04, 0.17], b: 0.016, slope: 0.014, shape: [[-0.2, -0.045], [-0.1, -0.08], [0.1, -0.08], [0.16, -0.05], [0.16, 0.05], [0.1, 0.08], [-0.1, 0.08], [-0.2, 0.045]] }], ['plate', { m: 'red', y: [0.16, 0.182], b: 0.006, shape: box(-0.1, 0.03, -0.022, 0.022) }], ['plate', { m: 'silver', sym: 1, kick: 1, y: [0.08, 0.13], b: 0.01, shape: [[0.12, 0.03], [0.5, 0.03], [0.6, 0.042], [0.5, 0.06], [0.12, 0.066]] }], ['lathe', { m: 'cyan', kick: 1, at: [0, 0.105, 0], prof: [[0.12, 0.022], [0.6, 0.016], [0.62, 0]] }]] },
+    vex_disruptor: { kind: 'laser', muz: [[0.44, 0.13, 0]], mats: { navy: [0x3f4e68, 'paint', 0.62, 0.35, 0.08], silver: [0xc6cbd6, 'metal', 0.74, 0.2, 0.03], ion: [0xb4a8ff, 'glow', 0.4, 0] }, parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.095], [0.05, 0.09], [0.06, 0]] }], ['plate', { m: 'navy', y: [0.04, 0.2], b: 0.02, slope: 0.02, shape: box(-0.18, 0.04, -0.085, 0.085) }], ['lathe', { m: 'ion', kick: 1, at: [0, 0.13, 0], prof: [[0.02, 0.04], [0.36, 0.034, 'silver'], [0.38, 0.05, 'silver'], [0.4, 0.045, 'ion'], [0.43, 0.03, 'ion'], [0.44, 0]] }], ['lathe', { m: 'silver', kick: 1, each: [[0.09, 0.13, 0], [0.18, 0.13, 0], [0.27, 0.13, 0]], prof: [[-0.02, 0.04], [-0.02, 0.09], [0.02, 0.09], [0.02, 0.04]] }]] },
+    nox_tendril: { kind: 'missile', muz: [[0.32, 0.12, 0.085], [0.32, 0.12, -0.085]], mats: { violet: [0x7a4fc0, 'paint', 0.6, 0.2, 0.08], teal: [0x46dcc0, 'pearl', 1, 0.5, 0.04], mint: [0x7dffe6, 'glow', 0.4, 0] }, parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.095], [0.05, 0.09], [0.06, 0]] }], ['dome', { m: 'violet', at: [-0.05, 0.04, 0], r: [0.16, 0.13, 0.11], rim: 'trim' }], ['tube', { m: 'violet', sym: 1, r: [0.07, 0.045], pts: [[-0.08, 0.1, 0.05], [0.04, 0.17, 0.1], [0.17, 0.15, 0.1], [0.26, 0.12, 0.085]] }], ['lathe', { m: 'teal', sym: 1, at: [0, 0.12, 0.085], prof: [[0.22, 0.05], [0.29, 0.068], [0.31, 0.06], [0.31, 0.04, 'mint'], [0.29, 0.03, 'mint'], [0.29, 0]] }]] },
+    nox_spore_pod: { kind: 'missile', muz: [[0.24, 0.17, 0]], mats: { violet: [0x7a4fc0, 'paint', 0.6, 0.2, 0.08], teal: [0x46dcc0, 'pearl', 1, 0.5, 0.04], spore: [0x7bffb0, 'glow', 0.4, 0] }, parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.1], [0.05, 0.095], [0.06, 0]] }], ['lathe', { m: 'violet', at: [0, 0.14, 0], rot: [0, 0, 9], prof: [[-0.22, 0], [-0.2, 0.05], [-0.12, 0.12], [0.0, 0.15], [0.1, 0.135, 'teal'], [0.17, 0.1, 'teal'], [0.22, 0.105, 'teal'], [0.22, 0.075, 'spore'], [0.16, 0.06, 'spore'], [0.17, 0]] }], ['lathe', { m: 'spore', axis: 'y', each: [[-0.08, 0.235, 0.05], [0.03, 0.265, -0.02], [-0.06, 0.24, -0.07]], prof: [[-0.02, 0.032], [0.012, 0.026], [0.026, 0]], seg: 6 }]] },
     repair: { tip: [0.48, 0.12, 0], parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.09], [0.06, 0.08], [0.09, 0.05], [0.1, 0]] }], ['tube', { m: 'orange', r: [0.042, 0.034], pts: [[0, 0.08, 0], [0.13, 0.24, 0]] }], ['lathe', { m: 'steel', axis: 'z', at: [0.13, 0.24, 0], prof: [[-0.055, 0], [-0.055, 0.05], [0.055, 0.05], [0.055, 0]] }], ['tube', { m: 'orange', r: [0.034, 0.028], pts: [[0.13, 0.24, 0], [0.34, 0.15, 0]] }], ['plate', { m: 'steel', sym: 1, at: [0.33, 0.14, 0], y: [-0.025, 0.025], b: 0.008, shape: [[0, 0], [0.03, 0.08], [0.13, 0.09], [0.16, 0.045], [0.09, 0.05], [0.06, 0]] }], ['lathe', { m: 'green', at: [0.36, 0.14, 0], prof: [[0, 0.036], [0.05, 0.026], [0.06, 0]] }]] },
     remote: { tip: [0.17, 0.27, 0], parts: [['lathe', { m: 'steel', axis: 'y', prof: [[-0.02, 0.085], [0.04, 0.08], [0.05, 0.034], [0.15, 0.03], [0.16, 0]] }], ['lathe', { m: 'white', at: [0.02, 0.18, 0], rot: [0, 0, 35], prof: [[-0.05, 0], [-0.045, 0.05], [0.0, 0.13], [0.05, 0.175, 'trim'], [0.065, 0.17, 'trim'], [0.05, 0.155, 'steel'], [0.01, 0.1, 'steel'], [-0.015, 0.04, 'steel'], [-0.02, 0]] }], ['lathe', { m: 'steel', at: [0.02, 0.18, 0], rot: [0, 0, 35], prof: [[-0.02, 0.014], [0.09, 0.012, 'cyan'], [0.1, 0.034, 'cyan'], [0.15, 0.034, 'cyan'], [0.165, 0]] }]] },
     utility: { parts: [['plate', { m: 'white', y: [-0.01, 0.12], b: 0.016, slope: 0.012, shape: box(-0.1, 0.1, -0.085, 0.085), frame: [0.022, 'trim', 'dark'] }], ['tube', { m: 'steel', r: 0.013, pts: [[-0.05, 0.1, 0.04], [-0.08, 0.32, 0.04]] }], ['lathe', { m: 'lamp', axis: 'y', at: [0.03, 0.11, -0.01], prof: [[0, 0.035], [0.02, 0.03], [0.03, 0]] }]] },
@@ -8369,9 +8386,14 @@ const ShipRig = (() => {
     ['lathe', { m: 'steel', prof: [[-0.6, 0], [-0.58, 0.1], [-0.46, 0.14, 'trim'], [-0.36, 0.14, 'trim'], [-0.34, 0.2], [-0.02, 0.24], [0.02, 0.2, 'lamp'], [0.1, 0.17, 'lamp'], [0.12, 0]] }], ['tube', { m: 'trim', closed: 1, r: 0.045, pts: [[-0.6, 0, -0.12], [-0.76, 0, 0], [-0.6, 0, 0.12], [-0.48, 0, 0]] }],
     ['tube', { m: 'orange', sym: 1, r: [0.13, 0.07], flat: 0.8, pts: side }], ['tube', { m: 'orange', r: [0.12, 0.06], pts: top }], ['lathe', { m: 'steel', axis: 'y', sym: 1, at: [0.0, 0.0, 0.2], prof: [[-0.14, 0], [-0.14, 0.12], [0.14, 0.12], [0.15, 0.05, 'trim'], [0.18, 0]] }]] };
   for (const id in FITTINGS) Object.assign(FITTINGS[id], { id, family: 'drone', aspect: 1 });
-  // Which part shows a module of the game's loadout: weapons by their item, or by name for the ones built in.
-  function fitting(m) { if (!m) return null; if (typeof m === 'string') return m; if (m.type !== 'weapon') return FITTINGS[m.type] ? m.type : 'utility'; const w = m.srcItem && m.srcItem.weapon, k = w ? w.type : /missile|torpedo|rocket/i.test(m.name) ? 'missile' : /cannon|gun|flak/i.test(m.name) ? 'cannon' : 'laser'; return FITTINGS[k] ? k : 'laser'; }
+  // Which part shows what is fitted: a module of a drone's loadout or an item from a ship's slots. Weapons by the base of
+  // their item, else by its type, or by name for the ones built in.
+  function fitting(m) {
+    if (!m) return null; if (typeof m === 'string') return m; const item = m.weapon ? m : m.srcItem, w = item && item.weapon; if (!w && m.type !== 'weapon') return FITTINGS[m.type] ? m.type : 'utility';
+    const k = w ? FITTINGS[item.base] ? item.base : w.type : /missile|torpedo|rocket/i.test(m.name) ? 'missile' : /cannon|gun|flak/i.test(m.name) ? 'cannon' : 'laser'; return FITTINGS[k] ? k : 'laser';
+  }
   for (const id in SHIPS) SHIPS[id].id = id;
+  const hasGuns = def => !!def.mounts && !def.cls;                    // a hull the player can fly: a mount for each gun slot
   const model = id => SHIPS[id] || FITTINGS[id];
 
   // ── building ────────────────────────────────────────────────────────────
@@ -8493,10 +8515,7 @@ const ShipRig = (() => {
           const { r, len: l } = o; PART.lathe({ m: 'hull2', prof: [[0, 0, 'dark'], [0, r * 0.8, 'dark'], [l * 0.12, r * 0.95], [l * 0.2, r, 'trim'], [l * 0.32, r * 1.03, 'hull2'], [l * 0.34, r * 0.98], [l * 0.62, r * 0.98, 'trim'], [l * 0.74, r * 0.94, 'dark'], [l, r * 0.62, 'dark'], [l, 0]] });
           for (const s of [-1, 1]) shift(0, s * o.gap, () => { PART.lathe({ m: 'trim', prof: [[l * 0.9, 0.018], [l + 0.028, 0.017], [l + 0.03, 0]], seg: close ? 12 : 6 }); barrel('steel', l + 0.02, o.bar - 0.02, 0.0105, o.tip); fire([l + o.bar, 0, 0]); });
         } else if (o.kind === 'turret') { PART.lathe({ m: 'steel', prof: [[-0.02, 0.03, 'dark'], [0.02, 0.027], [0.05, 0.018], [0.052, 0]], seg: close ? 14 : 7 }); barrel('steel', 0.03, o.len, 0.0115, o.tip || 'silver'); fire([0.03 + o.len, 0, 0]); }
-        else if (o.kind === 'tool') {
-          PART.lathe({ m: 'belly', axis: 'y', prof: [[-0.1, 0.045, 'trim'], [-0.055, 0.042, 'trim'], [-0.05, 0.02], [0, 0.018], [0, 0]] }); PART.plate({ m: 'steel', y: [-0.012, 0.045], b: 0.009, shape: box(-0.03, 0.062, -0.026, 0.026) }); PART.lathe({ m: 'steel', prof: [[-0.052, 0], [-0.052, 0.014], [-0.03, 0.016], [-0.028, 0]] });
-          shift(0.017, 0, () => { barrel('trim', 0.06, 0.105, 0.0125); PART.lathe({ m: 'trim', prof: [[0.06, 0.023], [0.095, 0.021], [0.1, 0.013], [0.101, 0]] }); fire([0.165, 0, 0]); });
-        } else if (o.kind === 'lance') { PART.lathe({ m: 'steel', prof: [[0, 0], [0.002, 0.013], [0.07, 0.015, 'trim'], [0.075, 0.021, 'trim'], [0.1, 0.021, 'trim'], [0.103, 0.014], [0.14, 0.015, 'hull2'], [0.145, 0.019, 'hull2'], [0.162, 0.019, 'hull2'], [0.166, 0.013], [0.2, 0.013], [0.202, 0]], seg: close ? 14 : 7 }); PART.tube({ m: 'dark', r: 0.012, pts: [[0.09, 0, 0], [0.06, 0.02, -0.07]] }); back = 1; PART.lathe({ m: 'steel', prof: [[0.18, 0.012], [0.212, 0.013, 'cyan'], [0.236, 0.014, 'cyan'], [0.24, 0]], seg: close ? 12 : 6 }); back = 0; fire([0.24, 0, 0]); }
+        else if (o.kind === 'lance') { PART.lathe({ m: 'steel', prof: [[0, 0], [0.002, 0.013], [0.07, 0.015, 'trim'], [0.075, 0.021, 'trim'], [0.1, 0.021, 'trim'], [0.103, 0.014], [0.14, 0.015, 'hull2'], [0.145, 0.019, 'hull2'], [0.162, 0.019, 'hull2'], [0.166, 0.013], [0.2, 0.013], [0.202, 0]], seg: close ? 14 : 7 }); PART.tube({ m: 'dark', r: 0.012, pts: [[0.09, 0, 0], [0.06, 0.02, -0.07]] }); back = 1; PART.lathe({ m: 'steel', prof: [[0.18, 0.012], [0.212, 0.013, 'cyan'], [0.236, 0.014, 'cyan'], [0.24, 0]], seg: close ? 12 : 6 }); back = 0; fire([0.24, 0, 0]); }
         else if (o.kind === 'cannon') { back = 0.6; PART.lathe({ m: 'steel', prof: [[0.0, 0], [0.0, 0.05, 'dark'], [0.0, 0.066], [0.03, 0.062], [0.05, 0.052], [0.11, 0.053], [0.112, 0.07, 'dark'], [0.16, 0.07, 'dark'], [0.162, 0.055], [0.23, 0.056], [0.232, 0.076, 'trim'], [0.29, 0.076, 'trim'], [0.292, 0.056], [0.375, 0.056], [0.377, 0.071, 'dark'], [0.42, 0.071, 'dark'], [0.422, 0.056], [0.5, 0.066], [0.585, 0.086], [0.61, 0.09], [0.612, 0.066, 'hole'], [0.45, 0.045, 'hole'], [0.449, 0]] }); for (const x of [0.136, 0.262, 0.4]) for (const a of close ? [-70, -25, 20, 65] : [-40, 25]) rivet([x, 0.074 * cos(a * RAD), 0.074 * sin(a * RAD)], [0, cos(a * RAD), sin(a * RAD)], 0.0085, style('trim')); back = 0; fire([0.62, 0, 0]); }
         else throw Error(def.id + ': no gun ' + o.kind);
       },
@@ -8508,11 +8527,11 @@ const ShipRig = (() => {
       for (const side of o.sym ? [1, -1] : [1]) for (let i = 0; i < rep[0]; i++) {
         T = side > 0 ? ID : { ...ID, Z: [0, 0, -1] }; const d = mul(rep.slice(1), i);
         const e = o.each && o.each[i], put = e && e.slice(0, 3), spin = e ? e.length > 3 && e.slice(3) : o.rot;
-        if (o.on) { const [x, q, h] = put || add(o.on, d), n = hull.nor(x, q, 1), X = norm(sub(hull.P(x + 0.01, q, 1), hull.P(x - 0.01, q, 1))); T = join(T, { X, Y: n, Z: cross(X, n), O: add(hull.P(x, q, 1), mul(n, h || 0)) }); }
+        back = o.kick || 0; if (o.on) { const [x, q, h] = put || add(o.on, d), n = hull.nor(x, q, 1), X = norm(sub(hull.P(x + 0.01, q, 1), hull.P(x - 0.01, q, 1))); T = join(T, { X, Y: n, Z: cross(X, n), O: add(hull.P(x, q, 1), mul(n, h || 0)) }); }
         else if (put || o.at || o.repeat) T = join(T, { ...ID, O: put || add(o.at || ID.O, d) }); if (spin) T = join(T, turn(spin)); const more = PART[type](o); if (more) yield* more; yield;
       }
     }
-    for (const p of def.mounts || []) { T = { ...ID, O: p }; PART.lathe({ m: 'dark', axis: 'y', seg: close ? 16 : 10, prof: [[-0.05, 0.1], [0.02, 0.1, 'trim'], [0.034, 0.094, 'trim'], [0.034, 0.07, 'dark'], [0.01, 0.062, 'hole'], [0.01, 0]] }); }   // empty sockets
+    back = 0; for (const [x, y, z, s = 1] of def.mounts || []) { T = { X: [s, 0, 0], Y: [0, s, 0], Z: [0, 0, s], O: [x, y, z] }; PART.lathe({ m: 'dark', axis: 'y', seg: close ? 16 : 10, prof: [[-0.05, 0.1], [0.02, 0.1, 'trim'], [0.034, 0.094, 'trim'], [0.034, 0.07, 'dark'], [0.01, 0.062, 'hole'], [0.01, 0]] }); }   // empty sockets
     return { pos, nrm, col, mat, cell, lit, idx, jets, muz };
   }
 
@@ -8546,6 +8565,7 @@ const ShipRig = (() => {
     yield;   // light that flames and muzzles throw on the hull, and the places where damage shows
     const rand = rnd(def.id.length * 131 + def.parts.length), glow = (list, i, r, dx) => { let s = 0; for (const q of list) { const p = q.p || q, d = [p[0] + dx - P[i * 3], p[1] + 0.02 - P[i * 3 + 1], p[2] - P[i * 3 + 2]], l = hypot(...d) || 1, c = (d[0] * N[i * 3] + d[1] * N[i * 3 + 1] + d[2] * N[i * 3 + 2]) / l; s += max(0, c * 0.8 + 0.2) / (1 + l * l / (r * r)); } return min(1, s); }, hurt = [];
     for (let i = 0; i < n; i++) { m.col[i * 4 + 3] = pow(wt[i] ? sum[i] / wt[i] : 1, 1.5); m.lit[i * 4] = glow(m.jets, i, 0.09, -0.07); m.lit[i * 4 + 1] = glow(m.muz, i, 0.08, 0.03); }
+    if (hasGuns(def)) def.mounts.forEach(([x, y, z, s], k) => { const at = [[x + 0.42 * s, y + 0.12 * s, z]]; for (let i = 0; i < n; i++) { const q = glow(at, i, 0.08, 0.03); if (q > m.lit[i * 4 + 1]) { m.lit[i * 4 + 1] = q; m.lit[i * 4 + 2] = (k + 5) / 255; } } });
     for (let k = 0; k < 4000 && hurt.length < 5; k++) { const i = floor(rand() * n), kind = round(m.mat[i * 4 + 1] * 15); if (N[i * 3 + 1] < 0.6 || m.col[i * 4 + 3] < 0.7 || ![0, 6, 9].includes(kind) || hurt.some(h => hypot(h[0] - P[i * 3], h[2] - P[i * 3 + 2]) < 0.24)) continue; hurt.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]); } while (hurt.length < 5) hurt.push([9, 9, 9]);
     // shield: the hull's outline seen from above, grown and domed
     const M = 64, far = []; for (let k = 0; k < M; k++) { if (k % 8 === 0) yield; const c = cos(k * TAU / M), s = sin(k * TAU / M); let r = 0; for (let i = 0; i < n; i++) r = max(r, (P[i * 3] - mid[0]) * c + (P[i * 3 + 2] - mid[2]) * s); far.push(r); } let rr = far.map((_, k) => { let r = 9; for (let j = -15; j <= 15; j++) r = min(r, far[(k + j + M) % M] / cos(j * TAU / M)); return r + 0.06; }); for (let t = 0; t < 2; t++) rr = rr.map((v, k) => (rr[(k + M - 1) % M] + 2 * v + rr[(k + 1) % M]) / 4);
@@ -8641,8 +8661,11 @@ const ShipRig = (() => {
 
   // All that is a ship's own goes to the GPU as one array, not as twenty uniforms with a call for each: 17 vec4, laid out here
   // and filled in by load(). The shaders keep their names, which station_rig.js reads too.
-  const SHIP = { uR: 'mat3(uShip[0].xyz, uShip[1].xyz, uShip[2].xyz)', uShear: 'uShip[0].w', uRecoil: 'uShip[1].w', uPx: 'uShip[2].w', uBall: 'uShip[3]', uSh: 'uShip[4]', uCell: 'uShip[5]', uC: 'uShip[6].xyz', uT: 'uShip[6].w', uV: 'uShip[7].xyz', uPower: 'uShip[7].w', uJet: 'uShip[8].xyz', uShield: 'uShip[8].w', uFlash: 'uShip[9]', uHit: 'uShip[10]', uFar: 'uShip[11]', uDamage: 'uShip[12].w' };
-  const packed = src => 'uniform vec4 uShip[17];\n' + Object.entries(SHIP).map(([k, v]) => `#define ${k} ${v}\n`).join('') + src.replace(/uniform \w+ (\w+)(\[5\])?;/g, (all, k) => SHIP[k] || k === 'uHurt' ? '' : all).replace(/uHurt\[i\]/g, 'uShip[12 + i].xyz');
+  const SHIP = { uR: 'mat3(uShip[0].xyz, uShip[1].xyz, uShip[2].xyz)', uShear: 'uShip[0].w', uRecoil: 'uShip[1].w', uPx: 'uShip[2].w', uBall: 'uShip[3]', uSh: 'uShip[4]', uCell: 'uShip[5]', uC: 'uShip[6].xyz', uT: 'uShip[6].w', uV: 'uShip[7].xyz', uPower: 'uShip[7].w', uJet: 'uShip[8].xyz', uShield: 'uShip[8].w', uFlash: 'uShip[9]', uHit: 'uShip[10]', uFar: 'uShip[11]', uDamage: 'uShip[12].w', uGun: 'vec4(uShip[13].w, uShip[14].w, uShip[15].w, uShip[16].w)' };
+  // The guns on a hull's mounts fire one by one. aLit.z tells whose a point is: 1 to 4 jumps back with that gun, 5 to 8 is only
+  // lit by it. uGun: 0, or 1 and how far that gun has jumped back.
+  const GUNS = [['p.x -= aLit.z * uRecoil;', 'float own = floor(aLit.z * 255.0 + 0.5), lights = 1.0; if (own > 0.5 && own < 8.5) { float i = mod(own - 1.0, 4.0), f = i < 0.5 ? uGun.x : i < 1.5 ? uGun.y : i < 2.5 ? uGun.z : uGun.w; lights = step(0.5, f); if (own < 4.5) p.x -= fract(f); } else p.x -= aLit.z * uRecoil;'], ['vG = aLit;', 'vG = aLit; vG.y *= lights;']];
+  const packed = src => 'uniform vec4 uShip[17];\n' + Object.entries(SHIP).map(([k, v]) => `#define ${k} ${v}\n`).join('') + GUNS.reduce((s, [a, b]) => s.replace(a, b), src).replace(/uniform \w+ (\w+)(\[5\])?;/g, (all, k) => SHIP[k] || k === 'uHurt' ? '' : all).replace(/uHurt\[i\]/g, 'uShip[12 + i].xyz');
   const WHOLE = [0, 0, 0]; let gpu = null;
   const available = () => typeof CharRig !== 'undefined' && CharRig.available();
   function open() {
@@ -8696,22 +8719,23 @@ const ShipRig = (() => {
     const own = prepare(c.def.id, close), all = [own.data, ...c.fits.map(f => prepare(f.id, close).data)], d = { ...own.data, lo: [...own.lo], hi: [...own.hi] }, points = all.reduce((n, q) => n + q.pos.length / 3, 0);
     for (const k of ONE) d[k] = new (k === 'idx' && points > 65535 ? Uint32Array : own.data[k].constructor)(all.reduce((n, q) => n + q[k].length, 0));
     let from = 0, ix = 0; all.forEach((q, i) => {
-      const at = i ? c.fits[i - 1].at : WHOLE; for (const k of ONE) if (k !== 'idx') d[k].set(q[k], from * q[k].length / (q.pos.length / 3)); for (let j = 0; j < q.pos.length; j++) d.pos[from * 3 + j] += at[j % 3]; for (let j = 0; j < q.idx.length; j++) d.idx[ix++] = q.idx[j] + from; from += q.pos.length / 3;
-      for (let j = 0; j < 3; j++) { d.lo[j] = min(d.lo[j], q.lo[j] + at[j]); d.hi[j] = max(d.hi[j], q.hi[j] + at[j]); } });
+      const f = i ? c.fits[i - 1] : null, at = f ? f.at : WHOLE, s = f && f.at[3] || 1; for (const k of ONE) if (k !== 'idx') d[k].set(q[k], from * q[k].length / (q.pos.length / 3)); for (let j = 0; j < q.pos.length; j++) d.pos[from * 3 + j] = q.pos[j] * s + at[j % 3]; if (s !== 1) for (let j = 0; j < q.cell.length; j++) d.cell[from * 4 + j] *= s; if (f) for (let j = 2, own = hasGuns(c.def); j < q.lit.length; j += 4) d.lit[from * 4 + j] = own ? f.i + (q.lit[j] ? 1 : 5) : 0; for (let j = 0; j < q.idx.length; j++) d.idx[ix++] = q.idx[j] + from; from += q.pos.length / 3;
+      for (let j = 0; j < 3; j++) { d.lo[j] = min(d.lo[j], q.lo[j] * s + at[j]); d.hi[j] = max(d.hi[j], q.hi[j] * s + at[j]); } });
     d.ball = [0, 1, 2].map(j => (d.lo[j] + d.hi[j]) / 2).concat(hypot(d.hi[0] - d.lo[0], d.hi[1] - d.lo[1], d.hi[2] - d.lo[2]) / 2); return Object.assign(geometry(d), { id: c.def.id, close });
   }
   function undress(which) { for (const [k, q] of outfits) if (which(q.id, q.close, k)) { outfits.delete(k); q.gone = true; if (q.life === CharRig.revived()) { q.geo.dispose(); q.bubble.dispose(); } } }
 
   // ── a ship in flight ────────────────────────────────────────────────────
-  const FLASH = { laser: 0.16, cannon: 0.34, missile: 0.55 }, GRAB = 0.24, REEL = 0.38; let born = 0;   // GRAB, REEL: seconds the grapple flies out and back
+  const FLASH = { laser: 0.16, cannon: 0.34, missile: 0.55 }, GRAB = 0.24, REEL = 0.38; let born = 0, worn = () => null;   // GRAB, REEL: seconds the grapple flies out and back
   class Ship {
     constructor(id, o = {}) {
       this.def = model(id); if (!this.def) throw Error('no ship ' + id); this.fam = { ...FAMILIES[this.def.family], ...(this.def.jet && { jet: this.def.jet }), ...(this.def.beam && { beam: this.def.beam }) }; this.width = 80; this.heading = 0; this.pitch = PI / 2; this.persp = 0; this.bank = 0; this.nose = 0; this.auto = true; this.first = true; this.worn = null; this.cold = false;   // cold: parked, engines off; first: never drawn with less detail, see pace()
-      this.fits = []; this.lines = []; this.weight = 0; this.lean = 0; this.beam = null; this.beamOn = 0; this.aim = null; this.aimKey = null; this.mouth = [0, 0]; this.side = 'none'; this.far = 0; this.thrust = 0; this.boost = 0; this.damage = 0; this.shield = 0; this.hitAt = [0.6, 0, 0, 0]; this.shot = null; this.shotAge = 0; this.power = 0; this.push = 0; this.t = born++ * 1.7; this.last = null; this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.centre = [0, 0, 0]; this.flash = [0, 0, 0, 0]; this.jetCore = [0, 0, 0]; this.jetRim = [0, 0, 0]; this.jetColour = [0, 0, 0]; this.glare = rgb(this.fam.beam); this.vb = 0; this.vn = 0; this.kick = 0; this.live = 0; this.cell = null; this.frame = -1; this.close = undefined; this.muz = null; this.muzOf = null; this.muzIn = null; this.muzG = null; Object.assign(this, o); if (o.loadout) this.fit(o.loadout);   // every field is named here: ships of one form cost less to read
+      this.fits = []; this.lines = []; this.weight = 0; this.lean = 0; this.beam = null; this.beamOn = 0; this.aim = null; this.aimKey = null; this.mouth = [0, 0]; this.side = 'none'; this.far = 0; this.thrust = 0; this.boost = 0; this.damage = 0; this.shield = 0; this.hitAt = [0.6, 0, 0, 0]; this.shot = null; this.shotAge = 0; this.power = 0; this.push = 0; this.t = born++ * 1.7; this.last = null; this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.centre = [0, 0, 0]; this.flash = [0, 0, 0, 0]; this.jetCore = [0, 0, 0]; this.jetRim = [0, 0, 0]; this.jetColour = [0, 0, 0]; this.glare = rgb(this.fam.beam); this.vb = 0; this.vn = 0; this.kick = 0; this.live = 0; this.cell = null; this.frame = -1; this.close = undefined; this.muz = null; this.muzOf = null; this.muzIn = null; this.muzG = null; Object.assign(this, o); const kit = o.loadout || hasGuns(this.def) && worn(id); if (kit) this.fit(kit);   // every field is named here: ships of one form cost less to read
     }
-    // Modules on the mounts, in slot order: the drone's loadout, or names of FITTINGS. Costs no build once the parts are made.
-    fit(loadout) { this.fits = (this.def.mounts || []).flatMap((p, i) => { const id = fitting(loadout[i]); return id ? [{ id, at: p }] : []; }); }
-    muzzles(g) { if (this.muz && this.muzOf === this.shot && this.muzIn === this.fits && this.muzG === g) return this.muz; this.muzOf = this.shot; this.muzIn = this.fits; this.muzG = g; const own = this.fits.flatMap(f => (FITTINGS[f.id].muz || []).map(q => ({ id: f.id, p: add(q, f.at) }))), same = own.filter(q => q.id === this.shot); return this.muz = own.length ? (same.length ? same : own).map(q => q.p) : g.muz; }
+    // Modules on the mounts, in slot order: a drone's loadout, a ship's slots (guns come first), or names of FITTINGS. Costs no
+    // build once the parts are made. age: 0 when it fires, 1 when that is over; from: the muzzle the last shot left.
+    fit(loadout) { this.fits = (this.def.mounts || []).flatMap((at, i) => { const id = fitting(loadout[i]); if (!id) return []; const F = FITTINGS[id], muz = (F.muz || []).map(q => add(mul(q, at[3] || 1), at)); return [{ id, at, i, kind: F.kind || id, muz, from: muz.slice(0, 1), age: 1, kick: 0, tube: 0 }]; }); }
+    muzzles(g) { if (this.muz && this.muzOf === this.shot && this.muzIn === this.fits && this.muzG === g) return this.muz; this.muzOf = this.shot; this.muzIn = this.fits; this.muzG = g; const own = this.fits.flatMap(f => f.muz.map(p => ({ kind: f.kind, p }))), same = own.filter(q => q.kind === this.shot); return this.muz = own.length ? (same.length ? same : own).map(q => q.p) : g.muz; }
     // Where a beam leaves the ship, in px from where it is drawn: this.mouth. Uses the fitting's tip as the ship lies now.
     beamFrom(shield) {
       const id = shield ? 'remote' : 'repair'; let f = null; for (const q of this.fits) if (FITTINGS[q.id].tip && (!f || q.id === id)) f = q;
@@ -8719,10 +8743,11 @@ const ShipRig = (() => {
       const x = p[0] + k[0] - c[0], y = p[1] + k[1] - c[1], z = p[2] + k[2] - c[2], h = this.width / 2, up = m[1] * x + m[4] * y + m[7] * z, v = m[2] * x + m[5] * y + m[8] * z;
       this.mouth[0] = (m[0] * x + m[3] * y + m[6] * z) * h; this.mouth[1] = -(up + (this.flat ? SHEAR : 0) * v) * h; return this.mouth;
     }
-    fire(type) { this.shot = type; this.shotAge = 0; }
+    // gun: the slot that fires, on a hull with mounts; left out, all guns of that type. Tubes take turns.
+    fire(type, gun) { if (hasGuns(this.def)) { for (const f of this.fits) if (f.muz.length && (gun === undefined ? f.kind === type : f.i === gun)) { f.age = 0; if (f.kind === 'missile') f.from[0] = f.muz[f.tube++ % f.muz.length]; } } else { this.shot = type; this.shotAge = 0; } }
     hit(angle) { this.shield = 1; const a = (angle === undefined ? this.heading : angle) - this.heading; this.hitAt = [cos(a) * 0.7, sin(a) * 0.45, 0, 0]; }
     advance(dt) {
-      this.t += dt; if (this.shot && (this.shotAge += dt / FLASH[this.shot]) >= 1) this.shot = null; this.shield = max(0, this.shield - dt * 1.9);
+      this.t += dt; if (this.shot && (this.shotAge += dt / FLASH[this.shot]) >= 1) this.shot = null; for (const f of this.fits) if (f.age < 1) f.age += dt / FLASH[f.kind]; this.shield = max(0, this.shield - dt * 1.9);
       const ease = r => 1 - exp(-dt * r); this.power += (this.thrust - this.power) * ease(9); this.push += (this.boost - this.push) * ease(7);
       const rate = this.last === null || dt <= 0 ? 0 : wrap(this.heading - this.last) / dt; this.last = this.heading; if (this.lines.length || this.weight > 0.001) this.haul(dt); if (this.beam) { this.aim = this.beam; if (this.beam.key !== this.aimKey) { this.aimKey = this.beam.key; this.beamOn = 0; } } this.beamOn = clamp(this.beamOn + (this.beam ? dt : -dt) * 5, 0, 1); if (!this.auto) return;
       // banks into the turn, lifts the nose under power: two springs. A load makes them slow and soft and pulls the stern down and over
@@ -8762,8 +8787,8 @@ const ShipRig = (() => {
     }
     view(p) { const m = this.m, c = this.centre, a = p[0] - c[0], b = p[1] - c[1], d = p[2] - c[2]; return [m[0] * a + m[3] * b + m[6] * d, m[1] * a + m[4] * b + m[7] * d, m[2] * a + m[5] * b + m[8] * d]; }
     get flat() { return abs(this.pitch - PI / 2) < 0.01; }
-    // Positions in px from the point the ship is drawn at: 'gun', 'engine' or 'tow'.
-    points(what) { const g = what === 'tow' && this.def.tow ? null : prepare(this.def.id); if (this.flat) this.centre.fill(0); this.turnMatrix(); const k = this.flat ? SHEAR : 0; return (what === 'engine' ? g.jets.map(j => j.p) : what === 'tow' ? [this.def.tow || [g.lo[0] * 0.55, g.hi[1] * 0.9, 0]] : this.muzzles(g)).map(p => { const v = this.view(p); return { x: v[0] * this.width / 2, y: -(v[1] + k * v[2]) * this.width / 2 }; }); }
+    // Positions in px from the point the ship is drawn at: 'gun', 'engine' or 'tow'. gun: of that slot, where its last shot left.
+    points(what, gun) { const f = gun !== undefined && this.fits.find(f => f.i === gun), g = f || what === 'tow' && this.def.tow ? null : prepare(this.def.id); if (this.flat) this.centre.fill(0); this.turnMatrix(); const k = this.flat ? SHEAR : 0; return (f ? f.from : what === 'engine' ? g.jets.map(j => j.p) : what === 'tow' ? [this.def.tow || [g.lo[0] * 0.55, g.hi[1] * 0.9, 0]] : this.muzzles(g)).map(p => { const v = this.view(p); return { x: v[0] * this.width / 2, y: -(v[1] + k * v[2]) * this.width / 2 }; }); }
     draw(ctx, x, y) { const q = this.cell; if (!gpu || !q || this.frame !== gpu.frame) return false; const s = q.scale; ctx.drawImage(gpu.copy, q.x, q.y, q.w, q.h, x - q.ox / s, y - q.oy / s, q.w / s, q.h / s); return true; }
     // The beam alone. What it does to the friend is ShipRig.aura(): once per friend, however many ships help it.
     drawBeam(ctx, x, y) { const s = this.aim && SHEET(this.side); if (!s || this.beamOn <= 0) return; if (this.aim.type !== 'shield') ray(ctx, s, this, false, x, y); if (this.aim.type !== 'repair') ray(ctx, s, this, true, x, y); }
@@ -8870,20 +8895,22 @@ const ShipRig = (() => {
     const cough = d > 0.55 ? (sin(t * 23) * sin(t * 7.3) > 0.25 ? 0.35 : 1) : 1; const toil = c.weight * c.power, heave = 1 - 0.3 * toil * (0.5 + 0.5 * sin(t * 27) * sin(t * 11)); c.live = (0.42 + 0.58 * c.power + 0.5 * c.push + 0.35 * toil) * cough;   // toil: a loaded ship burns longer and unevenly
     if (toil > 0.08 && rich) for (const j of g.jets) if (!j.small) for (let i = 0; i < 4; i++) { const g = t * 1.5 + i / 4 + 9 + j.p[2] * 1.7, f = g % 1, n = floor(g) * 7.3 + i * 2.1; spot(to(c, j.p[0] - 0.22 - f * (0.42 + 0.12 * sin(n)), j.p[1] + 0.02, j.p[2] + sin(n * 1.7) * j.r * (0.4 + 1.3 * f)), j.r * (0.7 + 1.7 * f), 4, SOOT, toil * 0.75 * sin(sqrt(f) * PI), TOIL, 0.5 * (1 - f), n + f * 1.5, -0.12); }
     FIRE_NOW[0] = cough; FIRE_NOW[1] = toil; FIRE_NOW[2] = heave; for (const j of g.jets) flame(c, j, core, rim, rich);
-    if (c.shot) shot(c, g);
+    if (c.shot) c.kick = shot(c, c.shot, c.shotAge, c.muzzles(g)); for (const f of c.fits) if (f.age < 1) f.kick = shot(c, f.kind, f.age, f.kind === 'missile' ? f.from : f.muz);
   }
   // One engine's flame, and the shot just fired: functions of their own, small enough for the browser to take in the helpers
   // they call, so that the numbers handed over are no garbage.
-  const FIRE_NOW = new Float64Array(3);   // for the ship being drawn: cough, toil, heave
+  const DIM = [0, 0, 0, 0], FIRE_NOW = new Float64Array(3);   // for the ship being drawn: cough, toil, heave
   function flame(c, j, core, rim, rich) {
     const cough = FIRE_NOW[0], toil = FIRE_NOW[1], heave = FIRE_NOW[2], t = c.t, z = j.p[2]; if (j.small && c.power < 0.3) { spot(off(c, j.p, 0), j.r * 1.6, 1, rim, 0.5, null, 0, 0, 0.02); return; } const pw = c.power + c.push * 0.55 + toil * 0.55, l = (0.13 + 0.23 * pw) * (0.8 + 2.6 * j.r) * cough * heave * (1 + 0.07 * sin(t * 31 + z * 40)); if (rich) spot(off(c, j.p, -l * 0.2), j.r * (2.6 + 2.4 * pw), 1, rim, (0.34 + 0.24 * pw) * cough, null, 0, 0, -0.1); beam(off(c, j.p, 0.012), off(c, j.p, -l), j.r * (1.75 + 0.6 * pw + 0.2 * c.push), 0, core, 1, rim, c.push, z * 13 + t, 0); if (rich) spot(off(c, j.p, -0.01), j.r * 1.25, 1, core, 0.55 * cough, null, 0, 0, 0.01);
   }
-  function shot(c, g) {
-    const muz = c.muzzles(g), first = fxN, f = c.shotAge, n = 1 - f, glare = c.glare, F = c.flash, many = muz.length;
-    if (c.shot === 'laser') { F[0] = glare[0]; F[1] = glare[1]; F[2] = glare[2]; F[3] = n; c.kick = 0.012 * n; for (const p of muz) { beam(off(c, p, 0), off(c, p, 0.16 + 0.36 * f), 0.024, 5, glare, sqrt(n), null, 0, 0, 0.05); spot(off(c, p, 0), 0.105 + 0.03 * n, 2, glare, sqrt(n), null, 0, 0, 0.06); spot(off(c, p, 0), 0.13, 1, glare, 0.55 * n, null, 0, 0, 0.05); } }
-    else if (c.shot === 'cannon') { F[0] = 1; F[1] = 0.62; F[2] = 0.22; F[3] = pow(n, 1.6); c.kick = 0.045 * pow(n, 2) * min(1, f * 12); const big = many === 1 ? 1.5 : 1; for (let i = 0; i < many; i++) { const p = muz[i]; spot(off(c, p, 0.05 + 0.12 * f), (0.07 + 0.07 * f) * big, 4, POWDER, 0.75 * n, null, 0, i * 3 + f * 2, 0.04); beam(off(c, p, 0), off(c, p, (0.1 + 0.12 * sqrt(f)) * big), 0.05 * big * n, 5, AMBER, pow(n, 1.5), null, 0, 0, 0.05); spot(off(c, p, 0.03 + 0.03 * f), 0.105 * big, 3, WHITEHOT, 1, FIRE, f, i * 7 + f * 2, 0.06); spot(off(c, p, 0.02), 0.17 * big, 1, GLOWING, 0.6 * n, null, 0, 0, 0.05); } }
-    else { F[0] = 1; F[1] = 0.7; F[2] = 0.35; F[3] = n * 0.8; c.kick = 0.02 * pow(n, 3); for (let i = 0; i < many; i++) { if (many > 2 && i % 2) continue; const p = muz[i], x = 0.02 + 0.55 * f * f + 0.05 * f; for (let j = 0; j < 5; j++) { const h = max(0, f - j * 0.09), e = 0.02 + 0.55 * h * h + 0.05 * h; if (h > 0) spot(off(c, p, e - 0.07), 0.03 + 0.045 * (f - h) * 3, 4, TRAIL, 0.55 * n, TRAILB, max(0, 0.6 - j * 0.3), j * 4 + i + f, 0.02); } beam(off(c, p, x), off(c, p, x - 0.12), 0.032, 0, WHITEHOT, min(1, n * 2), PLUME, 0.5, c.t + i, 0.05); spot(off(c, p, 0), 0.12, 1, LAUNCH, 0.7 * n * n, null, 0, 0, 0.04); beam(off(c, p, x - 0.12), off(c, p, x + 0.055), 0.013, 4, SHELL, min(1, n * 3), null, 0, 1.7, 0.06); } }
+  // f: how far the flash has gone, 0..1. Returns how far the gun has jumped back. The brightest of several lights the hull.
+  function shot(c, type, f, muz) {
+    const first = fxN, n = 1 - f, glare = c.glare, F = n > c.flash[3] ? c.flash : DIM, many = muz.length; let kick;
+    if (type === 'laser') { F[0] = glare[0]; F[1] = glare[1]; F[2] = glare[2]; F[3] = n; kick = 0.012 * n; for (const p of muz) { beam(off(c, p, 0), off(c, p, 0.16 + 0.36 * f), 0.024, 5, glare, sqrt(n), null, 0, 0, 0.05); spot(off(c, p, 0), 0.105 + 0.03 * n, 2, glare, sqrt(n), null, 0, 0, 0.06); spot(off(c, p, 0), 0.13, 1, glare, 0.55 * n, null, 0, 0, 0.05); } }
+    else if (type === 'cannon') { F[0] = 1; F[1] = 0.62; F[2] = 0.22; F[3] = pow(n, 1.6); kick = 0.045 * pow(n, 2) * min(1, f * 12); const big = many === 1 ? 1.5 : 1; for (let i = 0; i < many; i++) { const p = muz[i]; spot(off(c, p, 0.05 + 0.12 * f), (0.07 + 0.07 * f) * big, 4, POWDER, 0.75 * n, null, 0, i * 3 + f * 2, 0.04); beam(off(c, p, 0), off(c, p, (0.1 + 0.12 * sqrt(f)) * big), 0.05 * big * n, 5, AMBER, pow(n, 1.5), null, 0, 0, 0.05); spot(off(c, p, 0.03 + 0.03 * f), 0.105 * big, 3, WHITEHOT, 1, FIRE, f, i * 7 + f * 2, 0.06); spot(off(c, p, 0.02), 0.17 * big, 1, GLOWING, 0.6 * n, null, 0, 0, 0.05); } }
+    else { F[0] = 1; F[1] = 0.7; F[2] = 0.35; F[3] = n * 0.8; kick = 0.02 * pow(n, 3); for (let i = 0; i < many; i++) { if (many > 2 && i % 2) continue; const p = muz[i], x = 0.02 + 0.55 * f * f + 0.05 * f; for (let j = 0; j < 5; j++) { const h = max(0, f - j * 0.09), e = 0.02 + 0.55 * h * h + 0.05 * h; if (h > 0) spot(off(c, p, e - 0.07), 0.03 + 0.045 * (f - h) * 3, 4, TRAIL, 0.55 * n, TRAILB, max(0, 0.6 - j * 0.3), j * 4 + i + f, 0.02); } beam(off(c, p, x), off(c, p, x - 0.12), 0.032, 0, WHITEHOT, min(1, n * 2), PLUME, 0.5, c.t + i, 0.05); spot(off(c, p, 0), 0.12, 1, LAUNCH, 0.7 * n * n, null, 0, 0, 0.04); beam(off(c, p, x - 0.12), off(c, p, x + 0.055), 0.013, 4, SHELL, min(1, n * 3), null, 0, 1.7, 0.06); } }
     const big = clamp(44 / c.width, 1, 1.8); if (big > 1) for (let i = first; i < fxN; i++) { const q = FX[i]; q.w *= big; q.ax *= big; q.ay *= big; }   // a drone's shot must still be seen
+    return kick;
   }
 
   const FXA = [['position', 3], ['aQ', 4], ['aA', 4], ['aB', 4]];
@@ -8905,6 +8932,7 @@ const ShipRig = (() => {
     for (let i = 0; i < 4; i++) { p[12 + i] = g.ball[i]; p[16 + i] = o.sh[i]; p[20 + i] = o.cell[i]; p[36 + i] = F[i]; p[40 + i] = H[i]; }
     for (let i = 0; i < 5; i++) { p[48 + i * 4] = sore[i * 3]; p[49 + i * 4] = sore[i * 3 + 1]; p[50 + i * 4] = sore[i * 3 + 2]; }
     p[3] = c.flat ? SHEAR : 0; p[7] = c.kick; p[11] = o.px; p[27] = c.t; p[31] = c.live; p[35] = c.shield * c.shield; p[47] = c.far; p[51] = c.damage;
+    p[55] = p[59] = p[63] = p[67] = 0; for (const f of c.fits) if (f.age < 1) p[55 + f.i * 4] = 1 + f.kick;
   }
   function slot(g, i) {
     if (g.pool[i]) return g.pool[i]; const o = g.pool[i] = { cell: [0, 0, 1, 0], sh: [0, 0, 1, 0], ship: new Float32Array(68), eye: FLATEYE }, mesh = (m, order) => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = order; q.onBeforeRender = (r, s, c, geo, mat) => { gpu.u.uShip.value = o.ship; mat.uniformsNeedUpdate = true; }; g.scene.add(q); return q; };
@@ -8947,7 +8975,8 @@ const ShipRig = (() => {
   const grow = (x, y, r) => { if (x - r < BOX[0]) BOX[0] = x - r; if (x + r > BOX[1]) BOX[1] = x + r; if (y - r < BOX[2]) BOX[2] = y - r; if (y + r > BOX[3]) BOX[3] = y + r; };
   // How big one ship's part of the picture is, with its flames and shield.
   function measure(q, c, scale) {
-    const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= DETAIL.close, m = outfit(c, close), k = c.flat ? SHEAR : 0; c.turnMatrix(); if (c.flat) c.centre.fill(0); else { c.centre[0] = (m.lo[0] + m.hi[0]) / 2; c.centre[1] = (m.lo[1] + m.hi[1]) / 2; c.centre[2] = 0; } q.from = fxN; effects(c, m, S); q.upto = fxN;
+    // Seen aslant, a hull turns round its own middle: its guns do not shift it on its stand.
+    const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= DETAIL.close, m = outfit(c, close), k = c.flat ? SHEAR : 0; c.turnMatrix(); if (c.flat) c.centre.fill(0); else { const h = hasGuns(c.def) ? prepare(c.def.id, close) : m; c.centre[0] = (h.lo[0] + h.hi[0]) / 2; c.centre[1] = (h.lo[1] + h.hi[1]) / 2; c.centre[2] = 0; } q.from = fxN; effects(c, m, S); q.upto = fxN;
     const lo = m.lo, hi = m.hi, pad = c.shield > 0.01 ? 0.09 : 0; BOX[0] = BOX[1] = BOX[2] = BOX[3] = 0;
     if (c.persp) for (let i = 0; i < 8; i++) { eyeK = k; eyeS = S; const p = to(c, i & 1 ? hi[0] + pad : lo[0] - pad, i & 2 ? hi[1] + pad : lo[1] - pad, i & 4 ? hi[2] + pad : lo[2] - pad); grow(p[0], p[1], 2); }
     else { let x = 0, y = 0, X = 2, Y = 2; const t = c.m, o = c.centre; for (let i = 0; i < 3; i++) { const a = t[i * 3] * S, b = (t[i * 3 + 1] + k * t[i * 3 + 2]) * S, h = (hi[i] - lo[i]) / 2 + pad, d = (hi[i] + lo[i]) / 2 - o[i]; x += a * d; y += b * d; X += abs(a) * h; Y += abs(b) * h; } BOX[0] = min(0, x - X); BOX[1] = max(0, x + X); BOX[2] = min(0, y - Y); BOX[3] = max(0, y + Y); }
@@ -8975,7 +9004,7 @@ const ShipRig = (() => {
   const memory = () => { const g = gpu; let worn = 0; for (const q of outfits.values()) worn += q.bytes; return { mesh: hulls.bytes() + worn, shadow: g ? SHADOW * SHADOW * 3 : 0, canvas: g ? g.canvas.width * g.canvas.height * 4 * 9 : 0, copy: g ? g.copy.width * g.copy.height * 4 : 0, atlas: g ? g.size : null }; };   // canvas: 4x colour and depth, plus the resolved picture
   // What station_rig.js shares with the ships: view and light, shaders, mesh store, and the flat pictures of light and smoke.
   const shared = { SHEAR, KEY, LU, LV, VERT, VERT_D, FRAG, VERT_S, FRAG_S, VERT_F, FRAG_F, store, flushEffects, to, spot, beam, FX, begin(k, S) { fxN = 0; eyeK = k; eyeS = S; }, count: () => fxN };
-  return { available, create: (id, o) => new Ship(id, o), prepare, prepareStep, ready, keep, trim, render, release, aura, pace, level, quiet, sculpt, memory, fitting, shared, DETAIL, SHIPS, FAMILIES, FITTINGS };
+  return { available, create: (id, o) => new Ship(id, o), prepare, prepareStep, ready, keep, trim, render, release, aura, pace, level, quiet, sculpt, memory, fitting, wears: fn => { worn = fn; }, shared, DETAIL, SHIPS, FAMILIES, FITTINGS };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ShipRig;
 
@@ -9915,7 +9944,8 @@ const SITE_FIGHT = {
   reach: { share: 0.45, min: 380, max: 560 },   // how far the ship's weapons reach at a part: this share of their range, between min and max: less than the turrets, so nobody shells a site from outside
   pair: 20, pairNear: 900,   // the second twin must fall within pair seconds; the clock stands while the ship is further off than pairNear
   crew: 2, brood: 9,         // a hive sends a guard every brood seconds while fewer than crew live
-  early: { upTo: 3, guards: [0, 2, 2], hp: 0.8 },   // where a run begins, an armed site has so many guards at danger 1, 2, 3, with so many times the points of a ship there, and not what its type has
+  // Where a run begins a site has fewer guards than its type has: so many at danger 1, 2, 3 ..., with hp times the points of a ship there. arms: with guns; calm: without.
+  early: { arms: { guards: [0, 2, 2], hp: 0.8 }, calm: { guards: [3, 4, 4, 4], hp: 1.2 } },
   // Guards have the roles of the player's drones and their outline: the one with number `at` in the garrison, from danger `from` on; all others attack.
   // shield: gives its shield to the others (faction.js, logi); repair: gives a hurt turret so many points a second within reach, times the strength of the danger, and shoots while there is none
   roles: { shield: { at: 1, from: 4, pack: 'logi', look: { model: 'drone_tank_t2', width: 74, tag: 'SHIELD', col: '#ffb45e' } }, repair: { at: 2, from: 6, rate: 22, reach: 300, look: { model: 'drone_repair_t2', width: 74, tag: 'REPAIR', col: '#7bd88f' } } },
@@ -10047,12 +10077,12 @@ const SITE_THINGS = {
 
 // Jobs at these sites, offered at stations (game/site_quests.js). share: how often a board has one. suits: the highest danger offered is one above the
 // highest the player has been to, and at most base + the ship's points (shield, armour, hull) / points.
-// spare: so far below that, for all its places, because a site without guns has more guards. pay: credits, times the loot factor of the danger. near: one of so many nearest. %name: the site.
+// pay: credits, times the loot factor of the danger. near: one of so many nearest. %name: the site.
 const SITE_QUESTS = {
   share: 0.45, suits: { base: 1.7, points: 1250 },
   raze: { near: 3, pay: 2400, title: 'FORTRESS: %name', text: 'Something has made a fortress of %name (danger %danger). It opens its core only when everything else there is down. Bring it down, then come back for your pay.' },
   core: { near: 3, pay: 3200, chase: { n: 3, speed: 1.25 }, title: 'STEAL THE CORE: %name', text: 'We want the core of %name (danger %danger). Bring the fortress down, take what is left of the core in tow and bring it to any station. What is left of the hive will come after you: it turns back at its limit.' },
-  beacons: { n: 3, spare: 1, pay: 500, title: 'THREE BEACONS', text: 'Three old beacons sleep out here (danger %danger at most). Wake all three and their bearings cross at a place that is on no chart. Go and see what it is.' },
+  beacons: { n: 3, pay: 500, title: 'THREE BEACONS', text: 'Three old beacons sleep out here (danger %danger at most). Wake all three and their bearings cross at a place that is on no chart. Go and see what it is.' },
 };
 
 // Names: every pair of first and second is one, no site shares it (game/site_log.js). No list may have a multiple of 7 entries.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Headless checks for the ambient layer: node --expose-gc tools/ambient_demo/check_ambient.js (without the flag the memory check is skipped)
+// Headless checks for the ambient layer: node --expose-gc tools/rig_checks/check_ambient.js (without the flag the memory check is skipped)
 const path = require('path'), A = require(path.join(__dirname, '../../src/game/ambient.js'));
 let bad = 0; const ck = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) bad++; };
 // A canvas that only listens: every number must be finite, alpha within 0 .. 1; keeps a list of what was drawn when asked.

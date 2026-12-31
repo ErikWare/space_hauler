@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Headless checks for the rooms: node tools/room_demo/check_rooms.js
+// Headless checks for the rooms: node tools/rig_checks/check_straight_rooms.js
 // Tiles (nothing overlaps, everything usable is reachable) and clean meshes in all six worlds.
 const path = require('path'), fs = require('fs'), vm = require('vm'), root = path.join(__dirname, '../..');
 for (const f of ['vendor/three.bundle.js', 'game/char_rig.js', 'game/bldg_rig.js', 'game/landmark_rig.js', 'game/room_rig.js']) vm.runInThisContext(fs.readFileSync(path.join(root, 'src', f), 'utf8'));

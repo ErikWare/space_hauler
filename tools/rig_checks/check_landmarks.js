@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Headless checks for the landmarks: node tools/landmark_demo/check_landmarks.js
+// Headless checks for the landmarks: node tools/rig_checks/check_landmarks.js
 const path = require('path'), root = path.join(__dirname, '../..'), B = require(path.join(root, 'src/game/bldg_rig.js')), L = require(path.join(root, 'src/game/landmark_rig.js')), all = Object.values(L.DEFS), HERO = 68;
 let bad = 0; const ck = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) bad++; };
 ck(L.picture('mira_oak', 2) === null, 'no DOM: no picture, no throw');
