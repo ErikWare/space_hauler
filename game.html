@@ -8470,11 +8470,14 @@ const RESIDENT_TABLE = [
   { key: "fixer_brek", name: "BREK", role: "fixer", station: 0, title: "Berth Boss",    color: "#c8a96e", portrait: { src: "sprites/intro/fixer_brek.png" }, look: "crew_brek",
     lines: ["Bay four. Tow it, park it, get paid. Wipe your boots.", "You break the winch, you are the winch."],
     blurb: "Runs Mira's berths — wastes nothing, least of all words." },
-  { key: "fixer_june", name: "JUNE", role: "fixer", station: 1, title: "Ash Broker",    color: "#e07a4a", portrait: { src: "sprites/intro/fixer_june.png" },
+  { key: "fixer_june", name: "JUNE", role: "fixer", station: 1, title: "Ash Broker",    color: "#e07a4a", portrait: { src: "sprites/intro/fixer_june.png" }, look: "crew_june",
+    lines: ["Ash is forty a ton. Sympathy is extra.", "That on my face? Two crowns' worth. I will wash it off when the price drops.", "Everything burns down to a number. I sell the number."],
     blurb: "Vesper/Cinder ash-trade fixer. Counts slag like coin." },
-  { key: "fixer_sol",  name: "SOL",  role: "fixer", station: 2, title: "Cinder Runner", color: "#ff8c4a", portrait: { src: "sprites/intro/fixer_sol.png" },
+  { key: "fixer_sol",  name: "SOL",  role: "fixer", station: 2, title: "Cinder Runner", color: "#ff8c4a", portrait: { src: "sprites/intro/fixer_sol.png" }, look: "crew_sol",
+    lines: ["It's hot, it's heavy, it left an hour ago. Move!", "You are standing. Why are you standing? Stand on a ship!", "I had a break once. Eleven minutes. Never again, everything went cold."],
     blurb: "Runs heat and ore through Cinder's furnaces." },
-  { key: "fixer_kith", name: "KITH", role: "fixer", station: 3, title: "Gate Clerk",    color: "#ff6a5e", portrait: { src: "sprites/intro/fixer_kith.png" },
+  { key: "fixer_kith", name: "KITH", role: "fixer", station: 3, title: "Gate Clerk",    color: "#ff6a5e", portrait: { src: "sprites/intro/fixer_kith.png" }, look: "crew_kith",
+    lines: ["Your form appears to be lost. Such things can be found, for a consideration.", "The queue is four days long. There is also a shorter queue. It is not written down.", "I regret that the stamp is out of ink. I have heard that ink is not expensive."],
     blurb: "Arix approach clerk who 'loses' paperwork for a fee." },
   { key: "fixer_yara", name: "YARA", role: "fixer", station: 4, title: "Ice Warden",    color: "#8fd0ff", portrait: { src: "sprites/intro/fixer_yara.png" }, look: "crew_yara",
     lines: ["Take your time deciding. The ice will not.", "I ask once. It is usually enough.", "Somebody drew a lane across my lake. Somebody will undraw it."],
@@ -8494,7 +8497,8 @@ const RESIDENT_TABLE = [
 
   { key: "krag_voss", name: "VOSS", role: "contact", faction: "krag", title: "Dockmaster", post: "Dock Foreman", color: "#ffb45e", portrait: { src: "sprites/krag_leader.png",       pos: "center 12%", zoom: "auto 230%" }, look: "crew_voss",
     lines: ["Boiler holds because I say it holds.", "The Combine built this deck. I keep it from remembering that."] },
-  { key: "vex_dren",  name: "DREN", role: "contact", faction: "vex",  title: "Commodore", post: "Dock Foreman",  color: "#8fd0ff", portrait: { src: "sprites/station_commander.png", pos: "40% 12%",    zoom: "auto 160%" } },
+  { key: "vex_dren",  name: "DREN", role: "contact", faction: "vex",  title: "Commodore", post: "Dock Foreman",  color: "#8fd0ff", portrait: { src: "sprites/station_commander.png", pos: "40% 12%",    zoom: "auto 160%" }, look: "crew_dren",
+    lines: ["I signed the log here at nine. And at Cinder at nine. And at Arix. I have filed a complaint.", "Somebody is using my signature. It is a very good one. It is mine.", "Welcome! Have we met today? I ask everyone. I have to."] },
   { key: "nox_sive",  name: "SIVE", role: "contact", faction: "nox",  title: "Handler", post: "Dock Foreman",    color: "#b48aff", portrait: { src: "sprites/nox_leader.png",        pos: "32% 8%",     zoom: "auto 140%" } },
 
   // The roaming fixers' colours sit outside every faction's palette, so they read as independent.
@@ -8516,6 +8520,24 @@ const RESIDENT_TABLE = [
     lines: ["Eleven thousand hours. Nine of them were interesting.", "Six routes out of Mira. Four are honest. Ask the brass map in the market which.", "I counted the rivets in this wall. Two hundred and twelve. One is new.", "Warp is forty seconds of nothing. You learn to like nothing."] },
   { key: "mira_jory",  name: "JORY",  role: "local", station: 0, title: "Escort pilot",    color: "#7ea2c8", portrait: { src: "sprites/intro/mira_jory.png" }, look: "crew_jory",
     lines: ["I named my drones and then I lost one and it was Gerald!", "You have to give each drone a job and not all the same job because I did that and they all repaired each other!", "Is that your ship, the one on the chains, it is, isn't it, can I just look at it, I'm looking at it!", "Brek says I may wash the drone rack and I said is that a promotion and Brek said nothing for a very long time!"] },
+  { key: "vesper_corvin", name: "CORVIN", role: "local", station: 1, title: "Barkeep", color: "#d8dce4", portrait: { src: "sprites/intro/vesper_corvin.png" }, look: "crew_corvin",
+    lines: ["One drink. One refill. Sign for the glass.", "Ration four is the good one. Ration four is finished. You will have ration two.", "The night patrol came back one ship heavier. Nobody signed for it. I checked.", "The helmets? Each of them hesitated at the trials. We hang them facing the bar, so that they can watch us hurry.", "That thud is practice. When it stops, get under the table. By the numbers."] },
+  { key: "vesper_runa", name: "RUNA", role: "local", station: 1, title: "Gunnery sergeant", color: "#e0584a", portrait: { src: "sprites/intro/vesper_runa.png" }, look: "crew_runa",
+    lines: ["Again! Again! ...That one was fine.", "You shoot like you apologise. Stop apologising!", "Stand closer. The range does not bite. I bite.", "I had a corporal who never missed. Then one day there was no corporal. We do not discuss it. Again!"] },
+  { key: "vesper_perrin", name: "PERRIN", role: "local", station: 1, title: "Failed officer candidate", color: "#9ab0d0", portrait: { src: "sprites/intro/vesper_perrin.png" }, look: "crew_perrin",
+    lines: ["Rule nine: never hesitate. I think. Yes. Nine.", "My helmet is the third from the left. They did not even scorch it properly.", "The manual says a pilot learns by doing. It also says do not touch anything. Both are on page four.", "I know all the rules. That was never the problem. It was choosing one."] },
+  { key: "cinder_ferro", name: "FERRO", role: "local", station: 2, title: "Barkeep", color: "#e08040", portrait: { src: "sprites/intro/cinder_ferro.png" }, look: "crew_ferro",
+    lines: ["People crack like castings do. Cooled too quick.", "Thirty years at the ladle. The arm went into furnace six. Good steel, that year.", "Furnace nine burns blue at night. Nobody feeds it. Nobody asks. I ask, slowly.", "Drink it warm. Cold things here are only waiting.", "A quiet person is an alloy. You do not know what is in it until it is hot."] },
+  { key: "cinder_dottie", name: "DOTTIE", role: "local", station: 2, title: "Forge hand", color: "#f0a040", portrait: { src: "sprites/intro/cinder_dottie.png" }, look: "crew_dottie",
+    lines: ["Only sixty-one years left on my contract, love!", "That cannon of yours will blow! Not today though! Probably not today!", "They lost my file and started my years again! Lovely chance to do them better!", "Hear the hammer? If it stops we all run! It's never stopped! Isn't that nice!"] },
+  { key: "cinder_zeb", name: "ZEB", role: "local", station: 2, title: "Payroll clerk", color: "#d07060", portrait: { src: "sprites/intro/cinder_zeb.png" }, look: "crew_zeb",
+    lines: ["Terribly sorry. Breathing is itemised from Tuesday.", "Your purchase carries a small fee for the fee. I did argue. The arguing was also charged.", "I owe ninety-one thousand myself. I process it every morning. It is very accurate.", "Please do not thank me. There is a line for it on the form, and a price in the line."] },
+  { key: "arix_lorne", name: "LORNE", role: "local", station: 3, title: "Barkeep", color: "#f0b070", portrait: { src: "sprites/intro/arix_lorne.png" }, look: "crew_lorne",
+    lines: ["Long flight? Alone? And who told you that was safe?", "Did you see the grey container on the outer ring? Eleven weeks, is it now? And why does nobody ask for it?", "Shall I pour, or do you want to say it first?", "What do you hear when the cable changes its note? The same as me, do you think?", "If a clerk loses a paper three times, is it lost?"] },
+  { key: "arix_nessa", name: "NESSA", role: "local", station: 3, title: "Tether rigger", color: "#f08a3c", portrait: { src: "sprites/intro/arix_nessa.png" }, look: "crew_nessa",
+    lines: ["Bolts lie. Welds lie. A bowline never lied to anyone.", "Your ship's hanging in my knots now. Safest she's been all week.", "The floor moves. Good. The day it stands still, hold on to me.", "Crew mended two seams on your belly. I'd have tied them."] },
+  { key: "arix_tibor", name: "TIBOR", role: "local", station: 3, title: "Signal listener", color: "#8ab4e4", portrait: { src: "sprites/intro/arix_tibor.png" }, look: "crew_tibor",
+    lines: ["Every ninety years it... shh. No. That was the kettle.", "It is not a song. A song stops where you expect it. Listen... there. You see?", "My grandmother heard it once and wrote down one line. I have the paper. It is mostly the word 'again'.", "They say Arix is a gate. Nobody has asked what for. Shh."] },
   { key: "dusk_vigga", name: "VIGGA", role: "local", station: 4, title: "Barkeep",          color: "#d07a5a", portrait: { src: "sprites/intro/dusk_vigga.png" }, look: "crew_vigga",
     lines: ["Sit. Eat. You're thin. Who's been letting you fly thin?", "That stove was an engine once. It took nine people to the edge and brought nine back. So we kept it warm.", "Gloves off the table, spoon in the hand. Then you may talk.", "The convoy crews say the ice hums on the far lane. I say they skipped lunch.", "You leave when the bowl is empty. Not before. I can see the bowl."] },
   { key: "dusk_birk",  name: "BIRK",  role: "local", station: 4, title: "Ice hauler",       color: "#e0843c", portrait: { src: "sprites/intro/dusk_birk.png" }, look: "crew_birk",
@@ -8666,6 +8688,284 @@ const MIRA_STATION = {
   },
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = MIRA_STATION;
+// Vesper Station: a fortress. A dock with cut corners, and from it a straight way to each of the three others. Written like mira_station.js.
+//
+//      ┌── drill hall ──┐
+//      └───────┬────────┘
+//        ┌─────┴───┐     ┌─────────────┐
+//        │  dock   ├─────┤    mess     │
+//        └─────┬───┘     └─────────────┘
+//      ┌───────┴────────┐
+//      │ quartermaster  │
+const VESPER_STATION = {
+  key: 'vesper', name: 'Vesper', start: 'dock', hall: { wall: 'armour', outside: 'bastions', light: 'searchlight', high: 3.8, zoom: 1.25 },
+  places: {
+    shipbay: { name: 'Ship bay', opens: 'loadout and ships', tab: 'loadout' },
+    drones: { name: 'Drone rack', opens: 'drones and fleet', tab: 'drones' },
+    launch: { name: 'Launch', opens: 'the way out: you fly off', does: 'go aboard' },
+    store: { name: 'Store', opens: 'buy, sell and refit', tab: 'store' },
+    jobs: { name: 'Jobs board', opens: 'all jobs of the station', tab: 'contracts' },
+    warp: { name: 'Warp map', opens: 'routes and warp', tab: 'warp' },
+    battle: { name: 'Gunnery range', opens: 'practice matches', tab: 'battle' },
+    skills: { name: 'Training', opens: 'your skills', tab: 'skills' },
+  },
+  parts: {
+    dock: {
+      name: 'Dock', at: [0, 0], start: { x: 10, y: 10 }, sun: 0.62,
+      doors: [{ to: 'mess', side: 'e', at: 7 }, { to: 'drill', side: 'n', at: 9 }, { to: 'stores', side: 's', at: 9 }],
+      ship: { at: [5.5, 7.5], up: 1.12, width: 440, turn: Math.PI / 2 - 0.08 },
+      folk: [
+        { id: 'vex_dren', at: [12, 5], turn: 2.0, job: 'main', lines: ["I signed the log here at nine. And at Cinder at nine. And at Arix. I have filed a complaint.", "Vesper runs like a clock. I run like three clocks.", "If you meet me at Cinder, tell me I am late."] },
+        { look: 'vesper_hand1', name: 'Dock guard', at: [11, 3], turn: 1.57, lines: ["Name. Ship. Purpose. Good. Now all three again, faster.", "That red line is not a decoration. It is a very thin wall."] },
+        { look: 'vesper_hand2', name: 'Armourer', at: [1, 5], turn: 0.1, act: 'mine', lines: ["Your plating has opinions. I am correcting them.", "Clean guns, clean floor, clean conscience. Two out of three."] },
+      ],
+      map: ['   ........   ', '  ..........  ', ' ............ ', ...Array(11).fill('..............'), ' ............ ', '  ..........  '],
+      ground: Array(16).fill('tttttttttttttt'),
+      ways: [[10.5, 10, 13.8, 8, 1.1], [10.5, 10, 10, 0.3, 1.1], [10.5, 10, 10, 15.8, 1.1]],
+      things: [
+        ['berthpad', 2, 3], ['gripper', 1.5, 4], ['gripper', 1.5, 9], ['gangway', 9, 8, { act: 'launch', turn: 1 }], ['console', 4, 0, { act: 'shipbay' }], ['dronecells', 0, 11, { act: 'drones', turn: 1 }],
+        ['column', 12, 2], ['column', 1, 2], ['ammo', 6, 14], ['ammo', 3, 14], ['spotlamp', 0, 8], ['spotlamp', 13, 12],
+      ],
+      hung: [['banner', 3.4, 'n'], ['banner', 7.8, 'n'], ['lightbar', 12.2, 'n', { w: 0.9 }], ['banner', 6, 'w'], ['lightbar', 9.2, 'w'], ['shutter', 4, 'w', { w: 1.2 }]],
+      stains: [[5.5, 8, 1.1, 'oil'], [11, 10, 0.4, 'scorch']], motes: 14,
+    },
+    mess: {
+      name: 'Mess', at: [18, 1], start: { x: 3, y: 7 }, sun: 0.5, litter: 4,
+      doors: [{ to: 'dock', side: 'w', at: 6 }],
+      folk: [
+        { id: 'vesper_corvin', keeper: 1, turn: 1.57 },
+        { look: 'vesper_hand3', name: 'Off duty', at: [4, 9], turn: 0.4, act: 'talk', lines: ["Eleven minutes to eat. I have used four on talking to you.", "Third row, second from the right. That was my cousin. Good helmet."] },
+        { look: 'vesper_hand4', name: 'Off duty', at: [11, 8], turn: 2.6, act: 'talk', lines: ["We are allowed one joke a week. It was on Monday.", "The shutters close when the sun is right behind the target. Or when the cook is angry."] },
+        { look: 'vesper_hand1', name: 'Runner', at: [13, 6], turn: 3.1, rounds: [[13, 6, null, 3.1], [6, 6, 'talk', -1.57], [8, 10, null, 0]], lines: ["Message for the sergeant. The message is: yes, sergeant.", "I run even when I am not carrying anything. It looks better."] },
+      ],
+      map: [' .............. ', ...Array(9).fill('................'), ' .............. ', '  ............  '],
+      ground: ['tttttttttttttttt', 'tttttttttttttttt', 'tttttttttttttttt', 'tttttttttttttttt', 'tttttttttttttttt', 'tttttttttttttttt', 'tttwwwwwwwwwwttt', 'tttwwwwwwwwwwttt', 'tttwwwwwwwwwwttt', 'tttwwwwwwwwwwttt', 'tttttttttttttttt', 'tttttttttttttttt'],
+      ways: [[0.3, 7, 10, 5.5, 1.1], [9, 6, 9, 10, 0.9]],
+      things: [
+        ['messbar', 7, 0, { act: 'talk' }], ['chairs', 5, 8], ['chairs', 9, 9], ['chairs', 13, 8], ['chairs', 2, 9], ['column', 14, 1], ['column', 0, 4], ['ammo', 0, 9, { turn: 1 }],
+      ],
+      hung: [['helmets', 3.6, 'n', { w: 3.6 }], ['banner', 14.4, 'n'], ['shutter', 2.4, 'w', { w: 1.7 }], ['banner', 9.4, 'w']],
+      stains: [[9, 5.4, 0.5, 'oil']], motes: 14,
+    },
+    drill: {
+      name: 'Drill hall', at: [2, -16], start: { x: 8, y: 8 }, sun: 0.75, litter: 14,
+      doors: [{ to: 'dock', side: 's', at: 7 }],
+      folk: [
+        { id: 'vesper_runa', at: [6, 4], turn: -1.2, offers: 'battle' },
+        { id: 'vesper_perrin', at: [12, 6], turn: 2.6, offers: 'skills' },
+        { look: 'vesper_hand4', name: 'Recruit', at: [4, 3], turn: -1.57, act: 'pick', lines: ["Hit. Hit. Miss. Do not look at the miss.", "She said mine was fine. I am going to write home about it."] },
+        { look: 'vesper_hand2', name: 'Recruit', at: [2, 8], turn: 0.2, act: 'mine', lines: ["Forty more. Then forty more.", "I hesitated once. In the soup queue. They wrote it down."] },
+      ],
+      map: ['  ..........  ', ' ............ ', ...Array(8).fill('..............'), ' ............ ', '  ..........  '],
+      ground: ['pppppppttttttt', 'pppppppttttttt', 'pppppppttttttt', ...Array(9).fill('tttttttttttttt')],
+      ways: [[8, 11.8, 8, 4, 1.1], [8, 5, 4, 3.4, 0.9]],
+      things: [
+        ['range', 2, 0, { act: 'battle' }], ['tactable', 9, 1, { act: 'warp' }], ['ringmat', 2, 6], ['ammo', 7, 0], ['column', 13, 2], ['column', 0, 2], ['ammo', 11, 9], ['spotlamp', 1, 5], ['spotlamp', 12, 8],
+      ],
+      hung: [['banner', 8, 'n'], ['shutter', 5, 'w', { w: 1.7 }], ['banner', 8, 'w'], ['lightbar', 11, 'n']],
+      stains: [[4, 2.6, 0.8, 'scorch'], [3, 3.6, 0.5, 'scorch']], motes: 18,
+    },
+    stores: {
+      name: 'Quartermaster', at: [2, 20], start: { x: 8, y: 4 }, sun: 0.4, litter: 6,
+      doors: [{ to: 'dock', side: 'n', at: 7 }],
+      folk: [
+        { look: 'vesper_hand3', name: 'Quartermaster', keeper: 1, turn: 1.57, lines: ["Sign. Date. Sign the date.", "We have it in black. We have everything in black."] },
+        { id: 'fixer_june', at: [11, 3], turn: 1.9, job: 'station' },
+        { look: 'vesper_hand1', name: 'Loader', at: [3, 6], turn: 0.2, act: 'carry', lines: ["Ash from Cinder. Powder to the guns. Somebody makes money between the two, and it is June.", "Lift with the legs. Salute with the rest."] },
+      ],
+      map: ['..............', ...Array(6).fill('..............'), ' ............ ', '  ..........  '],
+      ground: ['tttttttttttttt', 'tttttttttttttt', 'tttttttttttttt', 'tttttttttttttt', 'ggggtttttttttt', 'ggggtttttttttt', 'ggggtttttttttt', 'tttttttttttttt', 'tttttttttttttt'],
+      ways: [[8, 0.3, 8, 5, 1.1], [8, 4.5, 3, 4, 0.9], [8, 4.5, 11, 4, 0.9]],
+      things: [
+        ['armoury', 1, 0, { act: 'store' }], ['orders', 10, 0, { act: 'jobs' }], ['ammo', 0, 5, { turn: 1 }], ['ammo', 1, 7], ['ammo', 4, 7], ['ammo', 9, 7], ['spotlamp', 13, 6],
+      ],
+      hung: [['banner', 6.5, 'n'], ['shutter', 5, 'w', { w: 1.4 }]],
+      stains: [[3, 5, 0.6, 'ash'], [11, 5, 0.5, 'ash']], motes: 14,
+    },
+  },
+};
+// Cinder Station: a forge with a station round it. Every way leads past the fire. Written like mira_station.js.
+//
+//                        ┌── canteen ──┐
+//   ┌──────────┐         └───┬─────────┘
+//   │  casting │        ┌────┴──────┐
+//   │  dock    ├────────┤   forge   │
+//   └──────────┘        └────┬──────┘
+//                          ┌─┴── pay office ─┐
+const CINDER_STATION = {
+  key: 'cinder', name: 'Cinder', start: 'dock', hall: { wall: 'foundry', outside: 'furnaces', light: 'furnace', high: 3.5, zoom: 1.25 },
+  places: {
+    shipbay: { name: 'Ship bay', opens: 'loadout and ships', tab: 'loadout' },
+    drones: { name: 'Drone rack', opens: 'drones and fleet', tab: 'drones' },
+    launch: { name: 'Launch', opens: 'the way out: you fly off', does: 'go aboard' },
+    store: { name: 'Pay office', opens: 'buy, sell and refit', tab: 'store' },
+    jobs: { name: 'Jobs board', opens: 'all jobs of the station', tab: 'contracts' },
+    warp: { name: 'Cast map', opens: 'routes and warp', tab: 'warp' },
+  },
+  parts: {
+    dock: {
+      name: 'Casting dock', at: [0, 0], start: { x: 10, y: 10 }, sun: 0.3,
+      doors: [{ to: 'forge', side: 'e', at: 9 }],
+      ship: { at: [5.5, 7.5], up: 1.12, width: 440, turn: Math.PI / 2 - 0.08 },
+      folk: [
+        { id: 'vex_dren', at: [12, 6], turn: 2.0, job: 'main', lines: ["Nine o'clock, Cinder. It says so in the log. It also says so in two other logs.", "It is warm here. I was somewhere cold a minute ago. Or bright.", "I have asked the office to look into me."] },
+        { look: 'cinder_hand1', name: 'Welder', at: [1, 6], turn: 0.1, act: 'mine', lines: ["Hold still. Not you. The ship.", "I weld it, they bill you, I pay for the rod."] },
+        { look: 'cinder_hand2', name: 'Slag hand', at: [11, 13], turn: 2.6, rounds: [[11, 13, 'pick', 2.6], [12, 3, null, 1.57], [5, 14, 'carry', 0]], lines: ["Black bits on the floor: fine. Red bits: shoes.", "I sweep the ash to that side. The other shift sweeps it back."] },
+      ],
+      map: [...Array(15).fill('..............'), ' .............', '  ............'],
+      ground: ['pppppppppppppp', 'pppppppppppppp', ...Array(10).fill('ppgggggggppppp'), ...Array(5).fill('pppppppppppppp')],
+      ways: [[10.5, 10, 13.8, 10, 1.2], [10.5, 10, 11, 2, 1], [10, 13, 3, 14, 0.9]],
+      things: [
+        ['berthpad', 2, 3, { m: 2 }], ['gripper', 1.5, 4, { m: 2 }], ['gripper', 1.5, 9, { m: 2 }], ['gangway', 9, 8, { act: 'launch', turn: 1 }], ['console', 4, 0, { act: 'shipbay', m: 2 }], ['dronecells', 0, 11, { act: 'drones', turn: 1, m: 2 }],
+        ['ladle', 9, 0], ['ingots', 12, 0], ['ingots', 7, 14], ['slag', 12, 14], ['anvil', 0, 4], ['barrel', 13, 3], ['ingots', 3, 15],
+      ],
+      hung: [['ducts', 2.4, 'n', { y: 2.0 }], ['ducts', 8.4, 'n', { y: 1.9 }], ['ducts', 9.4, 'w', { y: 2.1 }], ['cables', 5.4, 'w']],
+      stains: [[5.5, 8, 1.4, 'oil'], [11, 12, 1, 'ash'], [3, 14, 0.9, 'scorch'], [12, 4, 0.7, 'ash']], motes: 60,
+    },
+    forge: {
+      name: 'Forge', at: [18, 4], start: { x: 3, y: 6 }, sun: 0.2,
+      doors: [{ to: 'dock', side: 'w', at: 5 }, { to: 'canteen', side: 'n', at: 2 }, { to: 'office', side: 's', at: 2 }],
+      folk: [
+        { id: 'fixer_sol', at: [10, 3], turn: 1.9, job: 'station' },
+        { id: 'cinder_dottie', at: [5, 9], turn: 2.6, offers: 'shipbay' },
+        { look: 'cinder_hand3', name: 'Smith', at: [10, 8], turn: 3.1, act: 'mine', lines: ["Left, right, left, right. The hammer knows. I only hold on.", "It never stops. My grandfather started it."] },
+      ],
+      map: [' .............', ...Array(11).fill('..............'), ' ............ '],
+      ground: ['pppppppppppppp', 'pppppppppppppp', 'pppppppppppppp', 'ppppgggggggppp', 'ppppgggggggppp', 'ppppgggggggppp', 'ppppgggggggppp', 'ppppgggggggppp', 'ppppgggggggppp', 'pppppppppppppp', 'pppppppppppppp', 'pppppppppppppp', 'pppppppppppppp'],
+      ways: [[0.3, 6, 3, 6, 1.2], [3, 0.3, 3, 12.8, 1.2], [3, 3, 10, 2.4, 1], [3, 10, 10, 9, 0.9]],
+      things: [
+        ['forge', 5, 4], ['shifts', 9, 0, { act: 'jobs' }], ['castmap', 9, 9, { act: 'warp' }], ['anvil', 9, 7], ['ladle', 12, 5], ['ingots', 5, 0], ['ingots', 7, 0], ['slag', 0, 10], ['slag', 12, 2], ['barrel', 0, 3], ['ingots', 6, 11],
+      ],
+      hung: [['ducts', 6.4, 'n', { y: 2.0 }], ['ducts', 13, 'n', { y: 1.9 }], ['ducts', 9.4, 'w', { y: 2.1 }], ['cables', 2.4, 'w']],
+      stains: [[7, 8.6, 1.4, 'scorch'], [6, 9, 1, 'ash'], [2, 6, 0.6, 'oil'], [11, 6, 0.8, 'ash']], motes: 80,
+    },
+    canteen: {
+      name: 'Canteen', at: [15, -9], start: { x: 6, y: 6 }, sun: 0.2,
+      doors: [{ to: 'forge', side: 's', at: 5 }],
+      folk: [
+        { id: 'cinder_ferro', keeper: 1, turn: 1.57 },
+        { look: 'cinder_hand4', name: 'Second shift', at: [2, 6], turn: 0.3, act: 'talk', lines: ["Do not read the board. Everybody reads the board.", "Paid off eleven crowns last year. Soup was twelve."] },
+        { look: 'cinder_hand1', name: 'First shift', at: [12, 5], turn: 2.8, act: 'talk', lines: ["The heat is free. For now.", "Ferro never spilled a ladle in thirty years. Spilled one drink. Cried."] },
+      ],
+      map: ['...............', ...Array(8).fill('...............'), ' ............. '],
+      ground: ['ppppppppppppppp', 'pppppppgggppppp', 'ppppppppppppppp', 'ppppppppppppppp', 'ppppppppppppppp', 'pppppprpppppppp', 'pppppprpppppppp', 'pppppprpppppppp', 'pppppprpppppppp', 'pppppprpppppppp'],
+      ways: [[6, 9.8, 6, 5, 1.2], [6, 5, 3, 4.6, 1], [6, 5, 11, 3, 0.9]],
+      things: [
+        ['slagbar', 1, 0, { act: 'talk' }], ['debtboard', 9, 0], ['platetable', 2, 7], ['stool', 4, 8], ['stool', 1, 8], ['platetable', 11, 7], ['stool', 13, 8], ['stool', 10, 8], ['ingots', 13, 3], ['barrel', 0, 4], ['barrel', 14, 0], ['slag', 13, 5],
+      ],
+      hung: [['ducts', 5.6, 'w', { y: 2.0 }], ['cables', 7.8, 'n']],
+      stains: [[4, 5, 0.9, 'oil'], [10, 5, 0.8, 'ash'], [7, 7, 0.6, 'ash']], motes: 46,
+    },
+    office: {
+      name: 'Pay office', at: [16, 20], start: { x: 5, y: 4 }, sun: 0.22,
+      doors: [{ to: 'forge', side: 'n', at: 4 }],
+      folk: [
+        { look: 'cinder_hand4', name: 'Teller', keeper: 1, turn: 1.57, lines: ["Next. Next. You are next. Pay for the waiting."] },
+        { id: 'cinder_zeb', at: [6, 3], turn: 1.8, offers: 'store' },
+        { look: 'cinder_hand2', name: 'In the queue', at: [9, 5], turn: -1.2, act: 'talk', lines: ["I am here to ask why asking costs money.", "Been next in line since spring."] },
+      ],
+      map: ['.............', ...Array(6).fill('.............'), ' ........... '],
+      ground: ['ppppppppppppp', 'ppppppppppppp', 'ppppppppppppp', 'pppprrrrrpppp', 'pppprrrrrpppp', 'ppppppppppppp', 'ppppppppppppp', 'ppppppppppppp'],
+      ways: [[5, 0.3, 5, 4, 1.1], [5, 4, 9, 4, 1]],
+      things: [
+        ['paywindow', 7, 0, { act: 'store' }], ['ingots', 0, 0], ['ingots', 0, 6], ['barrel', 12, 4], ['crates', 10, 6], ['barrel', 3, 1], ['slag', 2, 6],
+      ],
+      hung: [['ducts', 1.6, 'n', { y: 1.9 }], ['ducts', 3.4, 'w', { y: 2.0 }]],
+      stains: [[8, 4.5, 0.7, 'ash'], [3, 4, 0.6, 'oil']], motes: 40,
+    },
+  },
+};
+// Arix Station: a gate on a cable, white and swaying, clouds in every window. Written like mira_station.js.
+//
+//   ┌─ tether hall ─┐
+//   └───────┬───────┘    ┌── long window ──┐
+//     ┌─────┴────┐       │                 │
+//     │   dock   ├───────┴────┬────────────┘
+//     │          │        ┌───┴──────────┐
+//     └──────────┴────────┤ gate office  │
+const ARIX_STATION = {
+  key: 'arix', name: 'Arix', start: 'dock', hall: { wall: 'white', outside: 'clouds', light: 'clear', high: 3.3, zoom: 1.25 },
+  places: {
+    shipbay: { name: 'Ship bay', opens: 'loadout and ships', tab: 'loadout' },
+    drones: { name: 'Drone rack', opens: 'drones and fleet', tab: 'drones' },
+    launch: { name: 'Launch', opens: 'the way out: you fly off', does: 'go aboard' },
+    store: { name: 'Store', opens: 'buy, sell and refit', tab: 'store' },
+    jobs: { name: 'Jobs board', opens: 'all jobs of the station', tab: 'contracts' },
+    warp: { name: 'Ring map', opens: 'routes and warp', tab: 'warp' },
+  },
+  parts: {
+    dock: {
+      name: 'Dock', at: [0, 0], start: { x: 10, y: 9 }, sun: 0.7,
+      doors: [{ to: 'tether', side: 'n', at: 9 }, { to: 'window', side: 'e', at: 3 }, { to: 'office', side: 'e', at: 13 }],
+      ship: { at: [5.5, 7.5], up: 1.12, width: 440, turn: Math.PI / 2 - 0.08 },
+      folk: [
+        { id: 'vex_dren', at: [12, 7], turn: 2.2, job: 'main', lines: ["Visitor log, Arix, nine o'clock: me. I would like to meet me.", "The floor moves here. I thought for a moment that it was my own doing.", "Your papers are fine. Mine are in three places."] },
+        { look: 'arix_hand1', name: 'Dock crew', at: [1, 6], turn: 0.1, act: 'mine', lines: ["Wipe your landing gear. Please. The floor is white.", "She sways, you sway. After a week you only notice when you are on a planet."] },
+        { look: 'arix_hand2', name: 'Gate hand', at: [10, 12], turn: 1.8, rounds: [[10, 12, 'talk', 1.8], [12, 3, null, 1.57], [3, 13, null, 0]], lines: ["Gate opens in four days. It has been four days since last year.", "Hold the red rail. Everybody laughs at the red rail once."] },
+      ],
+      map: ['  ........... ', ' .............', ...Array(13).fill('..............'), '  ............'],
+      ground: Array(16).fill('wwwwwwwwwwwwww'),
+      ways: [[10.5, 9, 13.8, 4, 1], [10.5, 9, 13.8, 14, 1], [10.5, 9, 10, 0.3, 1]],
+      things: [
+        ['berthpad', 2, 3, { m: 1 }], ['gripper', 1.5, 4, { m: 1 }], ['gripper', 1.5, 9, { m: 1 }], ['gangway', 9, 8, { act: 'launch', turn: 1 }], ['console', 4, 0, { act: 'shipbay', m: 1 }], ['dronecells', 0, 11, { act: 'drones', turn: 1, m: 1 }],
+        ['lockers', 0, 7, { turn: 1 }], ['planter', 12, 1], ['planter', 1, 2], ['barrier', 5, 14], ['barrier', 7, 14], ['ammo', 9, 13], 
+      ],
+      hung: [['porthole', 3.2, 'n', { r: 0.6 }], ['porthole', 7.6, 'n', { r: 0.5, y: 2.3 }], ['porthole', 5.4, 'w', { r: 0.7 }]],
+      stains: [[5.5, 8, 0.8, 'oil']], motes: 10,
+    },
+    tether: {
+      name: 'Tether hall', at: [1, -16], start: { x: 9, y: 9 }, sun: 0.75, litter: 2,
+      doors: [{ to: 'dock', side: 's', at: 8 }],
+      folk: [
+        { id: 'arix_nessa', at: [8, 7], turn: 2.8, offers: 'shipbay' },
+        { id: 'arix_tibor', at: [9, 2], turn: -1.9, act: 'talk' },
+        { look: 'arix_hand3', name: 'Rail hand', at: [3, 9], turn: -0.6, act: 'talk', lines: ["Hear it? It was an A this morning. Now it is nearly an A.", "Nobody touches the cable. Everybody has touched the cable."] },
+      ],
+      map: ['   .......   ', '  .........  ', ' ........... ', ...Array(6).fill('.............'), ' ........... ', ' ........... ', '  .........  '],
+      ground: Array(12).fill('wwwwwwwwwwwww'),
+      ways: [[9, 11.8, 9, 5, 1], [9, 5, 8, 2.5, 0.9]],
+      things: [
+        ['tether', 4, 4], ['listener', 7, 0], ['ringmap', 9, 4, { act: 'warp' }], ['planter', 1, 9], ['lockers', 0, 5, { turn: 1 }], ['barrier', 5, 9], ['planter', 11, 9],
+      ],
+      hung: [['porthole', 4, 'w', { r: 0.8 }], ['porthole', 5.4, 'n', { r: 0.45, y: 2.1 }]],
+      stains: [], motes: 10,
+    },
+    window: {
+      name: 'Long window', at: [18, -2], start: { x: 3, y: 6 }, sun: 0.75, litter: 2,
+      doors: [{ to: 'dock', side: 'w', at: 5 }, { to: 'office', side: 's', at: 3 }],
+      folk: [
+        { id: 'arix_lorne', keeper: 1, turn: 1.57 },
+        { look: 'arix_hand4', name: 'Waiting pilot', at: [9, 7], turn: 2.6, act: 'talk', lines: ["Four days in the queue. I have learned to knit.", "If you look at the clouds long enough they look back. Two drinks, usually."] },
+        { look: 'arix_hand1', name: 'Waiting pilot', at: [13, 6], turn: 3.0, act: 'talk', lines: ["My cargo is stuck. My cargo is cheese.", "Lorne asked me one question and I cried for an hour. Good bar."] },
+      ],
+      map: [' .............. ', ...Array(9).fill('................'), ' .............. '],
+      ground: Array(11).fill('wwwwwwwwwwwwwwww'),
+      ways: [[0.3, 6, 4, 6, 1], [4, 6, 4, 10.8, 1], [4, 6, 9, 5, 0.9]],
+      things: [
+        ['halfmoon', 6, 0, { act: 'talk' }], ['chairs', 7, 8, { m: 1 }], ['chairs', 10, 7, { m: 1 }], ['chairs', 13, 8, { m: 1 }], ['planter', 14, 1], ['planter', 0, 9], ['planter', 15, 6], ['barrier', 1, 1],
+      ],
+      hung: [['porthole', 3, 'n', { r: 0.95 }], ['porthole', 14, 'n', { r: 0.8 }], ['porthole', 2.2, 'w', { r: 0.8 }], ['porthole', 9, 'w', { r: 0.6 }]],
+      stains: [], motes: 10,
+    },
+    office: {
+      name: 'Gate office', at: [18, 11], start: { x: 4, y: 4 }, sun: 0.65, litter: 6,
+      doors: [{ to: 'dock', side: 'w', at: 2 }, { to: 'window', side: 'n', at: 3 }],
+      folk: [
+        { look: 'arix_hand4', name: 'Customs hand', keeper: 1, turn: 1.57, lines: ["Anything to declare? Anything to buy? Same counter.", "It was seized. Now it is on sale. The law is very tidy."] },
+        { id: 'fixer_kith', at: [13, 4], turn: 2.0, job: 'station' },
+        { look: 'arix_hand2', name: 'Applicant', at: [6, 8], turn: -0.6, act: 'talk', lines: ["Form nine asks for form ten. Form ten asks who gave me form nine.", "I brought a pen. They took the pen. It is in the store now."] },
+      ],
+      map: [...Array(9).fill('...............'), ' ............. '],
+      ground: Array(10).fill('wwwwwwwwwwwwwww'),
+      ways: [[0.3, 3, 4, 4, 1], [4, 0.3, 4, 4, 1], [4, 4.5, 12, 4.5, 1]],
+      things: [
+        ['customs', 6, 0, { act: 'store' }], ['formdesk', 12, 0, { act: 'jobs' }], ['barrier', 8, 7], ['barrier', 10, 7], ['lockers', 0, 5, { turn: 1 }], ['planter', 1, 0], ['planter', 14, 7], ['ammo', 1, 8], ['chairs', 12, 7, { m: 1 }],
+      ],
+      hung: [['porthole', 7.6, 'w', { r: 0.6 }]],
+      stains: [], motes: 10,
+    },
+  },
+};
 // Dusk Station, in the ice: four low log halls, and everybody comes back to the stove. Written like mira_station.js.
 //
 //                     ┌── warden's lodge ──┐
@@ -8943,7 +9243,7 @@ const WRECK_STATION = {
   },
 };
 // The stations with halls, by their id in STATION_TABLE. Read by game/station_room.js and by the demo page in tools/mira_demo.
-const STATION_HALLS = { 0: MIRA_STATION, 4: DUSK_STATION, 5: SORN_STATION, 8: WRECK_STATION };
+const STATION_HALLS = { 0: MIRA_STATION, 1: VESPER_STATION, 2: CINDER_STATION, 3: ARIX_STATION, 4: DUSK_STATION, 5: SORN_STATION, 8: WRECK_STATION };
 /*=== HARNESS:CONFIG =========================================================*/
 // Space Hauler v4 — CONFIG, constants, world sizing, engine helpers, sprite
 // framework. Everything below this point is game-side glue; the nine Forge
@@ -56372,7 +56672,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HallLight;
 //                  long: '=' up to the north (towards y = 0), '|' up to the west (towards x = 0)
 //   ground         rows as `map`: 'b' boards along x, 'v' along y, 'p' plates, 'e' trodden earth, 's' flagstones, 'g' grating, or a letter of FLATS
 //   wall, outside, light   names in WALLS, OUTSIDES and LIGHTS: what it is built of, what lies round about, what light falls in. The
-//                  rows beside Mira's own are in the file of each faction: hall_krag.js
+//                  rows beside Mira's own are in the file of each faction: hall_krag.js, hall_vex.js
 //   start          the tile where one stands at first
 //   doors          { to, side: 'n' | 'w' | 'e' | 's', at, sign }: a doorway two tiles wide from tile `at` of that side. n and w open
 //                  in a wall; e and s are gates in the near edge, over stairs that go down into the dark. Behind it lies one tile
@@ -57063,6 +57363,125 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HallRig;
     cables: { make: (k, o, s) => range(4, i => k.pipe([[-0.9 + i * 0.1, 2.6, 0.12 + i * 0.03], [-0.3 + i * 0.2, 1.9 - i * 0.16 - s * 0.2, 0.2 + i * 0.03], [0.8, 2.5 - i * 0.1, 0.12]], 0.026, [M.black, M.red, M.leather, M.teal][i], { bend: 9 })) },
   });
 })();
+// hall_vex.js — the Vex stations: Vesper, a fortress of black plate in white light; Cinder, a foundry lit from below; Arix, a clean white
+// gate above orange clouds. Walls, outside, light and furniture; forms as in hall_rig.js and hall_pieces.js.
+(() => {
+  'use strict';
+  const { sin, cos, max, min, abs, PI, round, floor } = Math, { MAT: M, tint, rand, range } = HallLight, { qx, qy, qz, qm } = CharRig.clay, U = HallRig.U, ID = [0, 0, 0, 1], TAU = PI * 2;
+  const { gauge, valve, bottle, mug, drone, spanner } = HallRig.BITS, Z = [0, 0, 1], X = [1, 0, 0], UP = [0, 1, 0], FLAT = qx(PI / 2);
+  const DARK = M.enamel, SLATE = tint(M.enamel, 0x3b3f48), PALE = M.pale, GREY = tint(M.pale, 0x8d939b), RED = tint(M.red, 0xb52a20), LINE = tint(M.lamp, 0xff3426), WHITE = tint(M.lamp, 0xeaf0ff), SCREEN = tint(M.lamp, 0x2c4658), HOT = tint(M.ember, 0xcc3a08), STEEL = M.steel;
+  const HARD = [0.92, 0.95, 1], REDL = [1, 0.2, 0.14], MELT = [1, 0.4, 0.12];
+  const own = o => [DARK, PALE, M.rust][o.m || 0];                   // what a dock's own things are made of: m of the station's data
+  // small parts
+  const glow = (k, x, y, z, o = {}) => k.lamp([x, y, z], { r: 3.8, c: HARD, k: 2.2, halo: 0.5, ...o });
+  const tube = (k, x, y, z, w, o = {}) => { k.box(x, y, z, w + 0.1, 0.07, 0.1, o.m || DARK, { b: 0.02 }); k.box(x, y - 0.025, z - 0.02, w, 0.035, 0.06, WHITE, { b: 0.01 }); glow(k, x, y - 0.16, z + 0.05, o); };
+  const panel = (k, x, y, z, w, h, text, size, o = {}) => { k.box(x, y, z, w, h, 0.05, o.m || DARK, { b: 0.012 }); k.box(x, y - 0.012, z + 0.004, w, 0.02, 0.05, o.line || LINE, { b: 0 }); k.sign([x, y + h / 2, z + 0.008], text, { size, c: o.c || '#f4f6ff' }); };
+  const screen = (k, x, y, z, w, h, i = 0, m = DARK) => { k.box(x, y, z, w, h, 0.05, m, { b: 0.012 }); k.box(x, y + 0.03, z + 0.004, w - 0.06, h - 0.06, 0.05, SCREEN, { b: 0 }); range(4, j => k.box(x - w * 0.36 + w * 0.36 * rand(j, i), y + 0.07 + j * (h - 0.12) / 4, z + 0.008, w * (0.2 + 0.4 * rand(j, i + 3)), 0.018, 0.05, j === i % 4 ? LINE : WHITE, { b: 0 })); };
+  const helmet = (k, x, y, z, i) => { const c = tint(M.red, [0x6a1f1a, 0x3a3436, 0x7a2a20, 0x2c2a2e][i % 4]); k.put([x, y, z], qm(qy((rand(i, 1) - 0.5) * 0.5), qz((rand(i, 2) - 0.5) * 0.25)), () => { k.ball(0, 0, 0, [0.115, 0.13, 0.125], c, { seg: 14 }); k.box(0, -0.035, 0.125, 0.17, 0.06, 0.05, M.hole, { b: 0.015 }); k.box(0, -0.13, 0.06, 0.15, 0.05, 0.13, SLATE, { b: 0.02 }); if (i % 3 === 0) k.ball(0.05, 0.05, 0.07, [0.06, 0.05, 0.05], M.coal, { seg: 8 }); }); };
+  const paper = (k, x, y, z, i, w = 0.18) => { k.box(x, y, z, w, w * 1.3, 0.006, tint(M.paper, 0xd0d2d2), { b: 0 }); k.box(x, y + w * 1.05, z + 0.003, w * 0.8, 0.025, 0.006, i % 3 ? SLATE : RED, { b: 0 }); };
+  const chair = (k, x, z, a, m) => k.put([x, 0, z], qy(a), () => { k.can(0, 0, 0, 0.13, 0.03, SLATE); k.can(0, 0.03, 0, 0.03, 0.28, STEEL); k.box(0, 0.31, 0.15, 0.3, 0.05, 0.3, m, { b: 0.02 }); k.box(0, 0.36, -0.12, 0.3, 0.32, 0.05, m, { b: 0.02 }); });
+
+  // ── walls ───────────────────────────────────────────────────────────────
+  // Black slabs that lean on each other, a red line right round, slits of hard light.
+  function armour(k, L, H, up, seed, over) {
+    const base = over || up, n = max(1, round(L / 1.45)), w = L / n; k.box(0, base, -0.22, L, H - base, 0.2, M.hole);
+    for (let i = 0; i < n; i++) { const x = -L / 2 + (i + 0.5) * w, s = rand(i, seed), lit = !over && i % 2 === seed % 2 && L > 2; for (const e of [-1, 1]) k.box(x + e * w * 0.25, base, 0, w / 2 - 0.02 - (lit ? 0.05 : 0), H - base - 0.12, 0.2, e > 0 ? DARK : SLATE, { b: 0.05, q: qy(-e * 0.09), grain: 0 }); if (lit) { k.box(x, up + 0.75, -0.13, 0.09, H - up - 1.35, 0.05, WHITE, { b: 0 }); } if (!over) { k.box(x, up, 0.12, w - 0.02, 0.42, 0.2, DARK, { b: 0.08, q: qx(-0.1) }); k.rivets([x - w * 0.4, up + 0.2, 0.125], [x + w * 0.4, up + 0.2, 0.125], 5, Z, 0.02, STEEL); } k.box(x, H - 0.24, 0.1, w - 0.16, 0.34, 0.34, s > 0.5 ? SLATE : DARK, { b: 0.05 }); }
+    if (!over) k.box(0, up + 0.52, 0.03, L, 0.035, 0.04, LINE, { b: 0 }); k.box(0, H - 0.34, 0.05, L, 0.05, 0.1, RED, { b: 0.01 });
+    if (!over && L > 1.2) for (let i = 0; i <= n; i += 2) { const X = min(L / 2 - 0.15, max(-L / 2 + 0.15, -L / 2 + i * w)); k.box(X, up, 0.3, 0.3, H - up - 0.3, 0.3, DARK, { b: 0.08 }); k.box(X, up + 1.3, 0.306, 0.12, 0.5, 0.02, RED, { b: 0 }); k.box(X, H - 0.62, 0.62, 0.22, 0.2, 0.5, SLATE, { b: 0.05 }); }
+  }
+  // Boiler plate over the fires: heat comes through slits at the foot, ducts run under the edge.
+  function foundry(k, L, H, up, seed, over) {
+    const base = over || up; k.box(0, base, -0.16, L, H - base, 0.15, M.coal); for (let y = base, r = 0; y < H - 0.05; r++) { const T = min(0.78, H - y); for (let p = -L / 2, i = 0; p < L / 2 - 0.02; i++) { let e = min(L / 2, p + 1.0 + 0.5 * rand(i, seed + r)); if (e > L / 2 - 0.4) e = L / 2; const X = (p + e) / 2, W = e - p, low = r === 0 && !over; k.box(X, y + (low ? 0.44 : 0), 0, W - 0.015, T - 0.015 - (low ? 0.44 : 0), 0.14, [M.iron, M.black, M.rust][floor(rand(i, seed + r * 3) * 2.99)], { b: 0.012, grain: 0 }); for (const v of [low ? 0.5 : 0.06, T - 0.07]) k.rivets([X - W / 2 + 0.08, y + v, 0.004], [X + W / 2 - 0.08, y + v, 0.004], round(W / 0.24), Z, 0.022); p = e; } y += T; }
+    if (!over) { k.box(0, up + 0.04, -0.06, L, 0.38, 0.05, tint(M.ember, 0xd8420c), { b: 0 }); for (let i = 0; i <= L / 0.2; i++) k.box(min(L / 2 - 0.03, -L / 2 + i * 0.2), up, 0.03, 0.05, 0.44, 0.12, M.black); k.box(0, up + 0.4, 0.05, L, 0.07, 0.16, M.black, { b: 0.015 }); if (L > 2.4) k.lamp([(rand(seed, 2) - 0.5) * L * 0.5, up + 0.24, 0.5], { r: 3.6, c: MELT, k: 1.6, halo: 0.25, live: 'pulse' }); }
+    k.pipe([[-L / 2, H - 0.42, 0.26], [L / 2, H - 0.42, 0.26]], 0.2, M.black, { seg: 16 }); for (let x = -L / 2 + 0.4; x < L / 2 - 0.2; x += 1.1) k.lathe([x, H - 0.42, 0.26], [[0, 0.2], [0, 0.235], [0.08, 0.235], [0.08, 0.2]], M.rust, { q: k.turn(X), edge: 1 });
+    if (!over && L > 1.2) { const n = max(1, round(L / 2.6)); for (let i = 0; i <= n; i++) { const X = min(L / 2 - 0.14, max(-L / 2 + 0.14, (i / n - 0.5) * L)); for (const z of [0.1, 0.36]) k.box(X, up, z, 0.3, H - up, 0.05, M.rust); k.box(X, up, 0.32, 0.07, H - up, 0.26, M.iron); k.box(X, up, 0.42, 0.4, 0.14, 0.42, M.black, { b: 0.02 }); } }
+  }
+  // White panels with rounded edges, a red rail to hold on to, light along the top.
+  function white(k, L, H, up, seed, over) {
+    const base = over || up, n = max(1, round(L / 1.36)), w = L / n; k.box(0, base, -0.1, L, H - base, 0.2, GREY);
+    for (let i = 0; i < n; i++) { const x = -L / 2 + (i + 0.5) * w; for (let y = base, r = 0; y < H - 0.3; r++) { const T = min(r ? 0.95 : 0.8, H - 0.24 - y); k.box(x, y + 0.012, 0, w - 0.025, T - 0.025, 0.12, r === 1 && rand(i, seed) > 0.8 ? tint(M.pale, 0xb4bac2) : PALE, { b: 0.045, grain: 0 }); y += T; } if (!over && rand(i, seed + 5) > 0.55) { k.box(x + 0.2, up + 1.25, 0.012, 0.24, 0.3, 0.02, GREY, { b: 0.01 }); k.box(x + 0.2, up + 1.46, 0.016, 0.1, 0.03, 0.02, i % 2 ? LINE : tint(M.lamp, 0x7fd0ff), { b: 0 }); } }
+    k.box(0, H - 0.24, 0.12, L, 0.24, 0.34, PALE, { b: 0.08 }); k.box(0, H - 0.29, 0.06, L, 0.05, 0.1, WHITE, { b: 0 });
+    if (!over) { k.box(0, up, 0.05, L, 0.13, 0.06, tint(M.enamel, 0x50565e), { b: 0.02 }); k.pipe([[-L / 2, up + 0.92, 0.14], [L / 2, up + 0.92, 0.14]], 0.032, RED); for (let i = 0; i <= n; i++) k.rod([min(L / 2 - 0.05, -L / 2 + 0.05 + i * w), up + 0.92, 0], [min(L / 2 - 0.05, -L / 2 + 0.05 + i * w), up + 0.92, 0.14], 0.02, STEEL); if (L > 1.6) { const m = max(1, round(L / 2.9)); for (let i = 0; i <= m; i++) { const X = min(L / 2 - 0.12, max(-L / 2 + 0.12, (i / m - 0.5) * L)); k.pipe([[X, up, 0.14], [X, H - 0.5, 0.14], [X, H - 0.06, 0.62]], 0.1, PALE, { bend: 4, seg: 14 }); } } }
+  }
+  Object.assign(HallRig.WALLS, {
+    armour: { make: armour, flat: ['#24262b', '#2d3037', '#16171a'], curb: (k, L) => { k.box(0, 0, 0.18, L - 0.01, 0.17, 0.18, DARK, { b: 0.05 }); k.box(0, 0.1, 0.184, L, 0.025, 0.02, LINE, { b: 0 }); },
+      swap: [[M.brick, DARK], [M.timber, SLATE], [M.rust, SLATE], [M.copper, STEEL], [M.old, STEEL], [M.brass, STEEL], [M.hazard, tint(M.hazard, 0xb52a20)], [M.earth, M.ash], [M.iron, SLATE], [M.black, DARK], [M.char, DARK]],
+      litter: [(k, x, up, z, s, q) => k.box(x, up, z, 0.05, 0.012, 0.02, STEEL, { q }), (k, x, up, z, s) => k.can(x, up, z, 0.012, 0.03, M.brass, { q: qx(1.5) }), (k, x, up, z, s) => k.ball(x, up, z, [0.06 * s, 0.006, 0.05 * s], M.ash, { seg: 8 })] },
+    foundry: { make: foundry, flat: ['#2b2422', '#3a2c26', '#171311'], curb: (k, L, s) => { k.box(0, 0, 0.18, L - 0.01, 0.2, 0.2, M.black, { b: 0.025 }); k.rivets([-L / 2 + 0.1, 0.1, 0.184], [L / 2 - 0.1, 0.1, 0.184], round(L / 0.24), Z, 0.022); if (s > 0.66) k.box(0, 0.2, 0.1, L * 0.5, 0.05, 0.08, M.ash, { b: 0.02 }); },
+      swap: [[M.brick, M.black], [M.timber, M.iron], [M.earth, M.coal], [M.copper, M.rust], [M.plank, M.iron]],
+      litter: [(k, x, up, z, s) => k.ball(x, up, z, 0.03 * s, M.coal, { seg: 6 }), (k, x, up, z, s) => k.ball(x, up, z, [0.13 * s, 0.02, 0.1 * s], M.ash, { seg: 10 }), (k, x, up, z, s) => k.ball(x, up, z, 0.012, HOT, { seg: 6 })] },
+    white: { make: white, flat: ['#a9aeb4', '#c3c8cd', '#8b9198'], curb: (k, L, s) => { k.box(0, 0, 0.18, L - 0.01, 0.13, 0.2, PALE, { b: 0.05 }); k.pipe([[-L / 2, 0.36, 0.08], [L / 2, 0.36, 0.08]], 0.028, RED); k.rod([0, 0.1, 0.08], [0, 0.36, 0.08], 0.022, STEEL); },
+      swap: [[M.brick, PALE], [M.timber, PALE], [M.rust, GREY], [M.iron, GREY], [M.black, tint(M.enamel, 0x50565e)], [M.copper, RED], [M.old, STEEL], [M.brass, STEEL], [M.hazard, tint(M.hazard, 0xc23a2a)], [M.earth, GREY], [M.char, tint(M.enamel, 0x3a4048)], [M.leather, tint(M.leather, 0x4a4e56)]] },
+  });
+  // ── outside, and light ──
+  Object.assign(HallRig.OUTSIDES, {
+    bastions: { step: 3.6, keep: 0.62, ground: [tint(M.stone, 0x74747c), -7.5], shape: 'box', mats: [DARK, SLATE, tint(M.enamel, 0x1b1c20)], near: [-6.6, 2.8], back: [-3.4, 6.4], cap: [SLATE, 0.3], lit: [0, 0, 0xff3426, 0, 0xeaf0ff], slit: 1, more: (k, { W, H, glows }) => { for (let i = 0; i < 34; i++) { const x = rand(i, 81) * 46 - 17, z = rand(i, 82) * 46 - 17, r = 0.7 + 1.8 * rand(i, 83); k.lathe([x, -7.5, z], [[0, r * 1.5], [0.35 * r * 0.5, r], [0.05, r * 0.7], [0.03, 0]], tint(M.stone, 0x8a8a92), { seg: 18 }); } for (const [x, z, a] of [[-3.6, H * 0.8, 0.6], [W + 3.4, H * 0.35, 2.2]]) { k.rod([x, -7, z], [x + 0.7 * cos(a), -1.4, z + 0.7 * sin(a)], 0.34, DARK, { taper: 0.7 }); k.rod([x, -1.4, z], [x + 2.4 * cos(a), 0.4, z + 1.8 * sin(a)], 0.17, SLATE); k.ball(x, -1.5, z, [0.9, 0.6, 0.9], DARK); glows.push(k.spot([x, -1.2, z])); } } },
+    furnaces: { step: 3.1, keep: 0.55, ground: [M.coal, -6.4], shape: 'lump', mats: [M.coal, tint(M.rough || M.coal, 0x2a201c), M.black], near: [-5.6, 1.6], back: [-4.2, 2.6], more: (k, { W, H, glows }) => { for (let i = 0; i < 9; i++) { let x = rand(i, 91) * 40 - 14, z = rand(i, 92) * 40 - 14; range(6, () => { const a = x + (rand(x, z) - 0.3) * 3.4, b = z + (rand(z, x) - 0.3) * 3.4; k.rod([x, -6.3, z], [a, -6.3, b], 0.32, tint(M.ember, 0xe8500e), { seg: 6 }); x = a; z = b; }); } for (const [x, z, h, r] of [[-3.4, H * 0.4, 5.2, 1.0], [-3.8, H + 1.4, 3.6, 1.2], [W * 0.35, -4, 6.4, 1.1], [W + 3.6, H * 0.2, 4.6, 1.3], [W * 0.85, -3.8, 5.4, 0.9], [W + 3.8, H * 0.8, 2.6, 1.1], [W * 0.5, H + 4, 2.2, 1.3]]) { k.lathe([x, -6.4, z], [[0, r * 1.35], [h * 0.4, r], [h * 0.9, r * 0.92], [h, r * 1.08], [h + 0.3, r * 1.08], [h + 0.3, r * 0.86], [h, r * 0.8]], M.rust, { edge: 1, seg: 24 }); k.can(x, -6.4 + h - 0.05, z, r * 0.84, 0.1, HOT, { seg: 20 }); for (const y of [0.35, 0.7]) k.ring([x, -6.4 + h * y, z], r * 1.05, 0.07, M.black, { q: FLAT, seg: 24 }); glows.push(k.spot([x, -6 + h, z])); } } },
+    clouds: { step: 2.6, keep: 1, ground: [tint(M.snow, 0xb8713a), -8], shape: 'lump', mats: [0xe8b884, 0xe2a870, 0xeec8a0, 0xd89c64].map(c => tint(M.snow, c)), near: [-8.2, 1.6], back: [-7.8, 2.6], more: (k, { W, H, glows }) => { for (const [x, z, d] of [[-3.2, H * 0.55, 0], [W * 0.7, -3.4, 1], [W + 3.2, H * 0.55, 0]]) { const q = d ? ID : qy(PI / 2); k.put([x, -3.2, z], q, () => { k.box(0, 0, 0.5, 7, 0.24, 1, PALE, { b: 0.06 }); for (const e of [-0.45, 0.45]) k.pipe([[-3.4, 0.62, e], [3.4, 0.62, e]], 0.05, RED); range(7, i => k.rod([-3 + i, 0.2, 0.45], [-3 + i, 0.62, 0.45], 0.035, STEEL)); for (const e of [-2.4, 0, 2.4]) k.rod([e, 0, 0], [e * 0.4, -5, 0], 0.13, GREY); }); glows.push(k.spot([x, -2.6, z])); } } },
+  });
+  Object.assign(HallRig.LIGHTS, {
+    searchlight: { sun: [1, 0.98, 0.93], sun0: 1.15, amb: [0.25, 0.265, 0.3], lamp: HARD, soil: [0.15, 0.15, 0.16], dirt: [0.024, 0.024, 0.028], haze: [0.2, 0.21, 0.23], cast: [0.98, 1, 1.05], bounce: [1, 1, 1.05], grime: 0.35, sign: '#f4f6ff', halo: [214, 226, 255], mist: '206,212,224', mote: '#e4eaf6', far: { amb: [0.34, 0.35, 0.38], sun: 1, bg: '#4a4c54', fog: '52,54,60' }, ship: ['#ffffff', '#ccd2dc', '#6c727e'], soot: 0.3 },
+    furnace: { sun: [1, 0.5, 0.24], sun0: 0.42, amb: [0.3, 0.215, 0.19], lamp: [1, 0.56, 0.24], soil: [0.06, 0.05, 0.05], dirt: [0.018, 0.013, 0.012], haze: [0.13, 0.045, 0.02], cast: [1.06, 0.97, 0.92], bounce: [1.35, 0.8, 0.55], grime: 1.1, sign: '#ffc890', halo: [255, 130, 60], mist: '196,150,128', mote: '#ff9a4a', far: { amb: [0.3, 0.16, 0.11], sun: 0.5, bg: '#1c0a05', fog: '30,11,5' }, ship: ['#ffe2c4', '#dd9868', '#6e463a'], soot: 1 },
+    clear: { sun: [1, 0.92, 0.8], sun0: 0.72, amb: [0.42, 0.43, 0.46], lamp: [0.94, 0.97, 1], soil: [0.3, 0.3, 0.31], dirt: [0.1, 0.1, 0.105], haze: [0.62, 0.36, 0.18], cast: [1, 1, 1.02], bounce: [1.08, 1, 0.92], grime: 0.1, sign: '#ffffff', halo: [226, 238, 255], mist: '230,226,220', mote: '#fff4e4', far: { amb: [0.72, 0.6, 0.5], sun: 0.4, bg: '#b06a34', fog: '168,98,48' }, ship: ['#ffffff', '#e2e4e8', '#9a9ea8'], soot: 0.15 },
+  });
+
+  HallRig.piece({
+    // ── what every Vex dock has ──
+    berthpad: { name: 'Berth', size: [7, 9], flat: 1, tall: 0.12, make: (k, o) => { const B = own(o); const D = 9 * U - 0.2, w = 7 * U - 0.2; k.box(0, 0, -0.1, w, 0.04, D - 0.1, M.grate); for (const z of [0, -D + 0.22]) k.box(0, 0, z, w + 0.1, 0.11, 0.2, B, { b: 0.03 }); for (const e of [-1, 1]) k.box(e * w / 2, 0, 0, 0.2, 0.11, D, B, { b: 0.03 }); for (const e of [-1, 1]) k.box(e * (w / 2 - 0.02), 0.108, -0.12, 0.035, 0.012, D - 0.24, LINE, { b: 0 }); for (const z of [-0.08, -D + 0.12]) k.box(0, 0.108, z, w - 0.1, 0.012, 0.035, LINE, { b: 0 }); range(3, i => k.box(0, 0.042, -0.9 - i * 0.55, 0.9 - i * 0.2, 0.006, 0.16, RED, { b: 0 })); for (const [x, z] of [[-1.05, -1.7], [1.05, -1.7], [-1.05, -4.4], [1.05, -4.4]]) { k.box(x, 0, z, 0.34, 0.3, 0.34, SLATE, { b: 0.06 }); k.rod([x, 0.28, z - 0.17], [x * 0.9, 0.72, z - 0.17], 0.05, STEEL); k.box(x * 0.9, 0.7, z - 0.05, 0.3, 0.06, 0.24, B, { b: 0.02 }); } k.lamp([0, 0.3, -2.8], { r: 3.4, c: REDL, k: 1.3, halo: 0, live: 'pulse', own: 1 }); k.steam([1.4, 0.2, -3.9], { size: 0.5, a: 0.16, gust: 0.5 }); } },
+    // an arch with two grips that hold her by the back
+    gripper: { name: 'Grip', size: [8, 1], open: 1, clear: 1, over: 'beam', make: (k, o) => { const B = own(o); const h = 2.9, w = 7.5 * U; for (const e of [-1, 1]) { k.part(e < 0 ? 'left' : 'right'); const x = e * w / 2; k.box(x, 0, -0.14, 0.3, 1.5, 0.34, B, { b: 0.06 }); k.box(x, 1.45, -0.18, 0.24, h - 1.4, 0.26, SLATE, { b: 0.05 }); k.box(x, 0, -0.08, 0.5, 0.2, 0.46, B, { b: 0.05 }); k.box(x, 0.4, -0.136, 0.06, 0.8, 0.02, LINE, { b: 0 }); } k.part('beam'); k.box(0, h, -0.16, w + 0.4, 0.26, 0.3, B, { b: 0.06 }); k.box(0, h + 0.1, -0.156, w * 0.62, 0.035, 0.02, LINE, { b: 0 }); for (const e of [-1, 1]) { k.box(e * w * 0.44, h - 0.26, -0.18, 0.7, 0.2, 0.26, B, { b: 0.05, q: qz(e * 0.7) }); k.box(e * 0.55, h - 0.34, -0.12, 0.34, 0.38, 0.38, SLATE, { b: 0.05 }); k.rod([e * 0.55, h - 0.3, -0.31], [e * 0.52, 1.75, -0.31], 0.075, STEEL); k.rod([e * 0.55, h - 0.3, -0.31], [e * 0.52, 2.3, -0.31], 0.1, B); k.box(e * 0.5, 1.62, -0.17, 0.42, 0.16, 0.28, B, { b: 0.05 }); for (const f of [-1, 1]) k.box(e * 0.5 + f * 0.17, 1.3, -0.23, 0.07, 0.36, 0.16, RED, { b: 0.02, q: qz(f * 0.25) }); } } },
+    gangway: { name: 'Launch', size: [2, 1], tall: 0.5, use: [[0, 1], [1, 1]], make: k => { k.put([0, 0, -0.02], qx(0.78), () => k.box(0, 0.0, 0.0, 1.08, 0.06, 0.98, M.tread, { b: 0.02 })); range(5, i => k.box(0, i * 0.15 + 0.05, -0.05 - i * 0.145, 1.0, 0.03, 0.05, STEEL)); for (const e of [-1, 1]) { k.put([e * 0.56, 0, 0], ID, () => { k.rod([0, 0, 0], [0, 0.78, -0.74], 0.04, DARK); k.rod([0, 0.46, -0.02], [0, 1.24, -0.74], 0.026, RED); k.rod([0, 0, -0.02], [0, 0.46, -0.02], 0.026, STEEL); k.rod([0, 0.74, -0.74], [0, 1.24, -0.74], 0.026, STEEL); k.rod([0, 0.05, 0.02], [0, 0.8, -0.7], 0.014, LINE); }); } k.box(-0.62, 0, 0.02, 0.1, 1.75, 0.1, DARK, { b: 0.02 }); panel(k, -0.22, 1.45, 0.06, 1.05, 0.3, 'LAUNCH', 0.19); glow(k, -0.2, 1.3, 0.35, { r: 3.2 }); } },
+    console: { name: 'Ship bay', size: [3, 1], tall: 1.4, use: [[0, 1], [1, 1], [2, 1]], make: (k, o) => { const B = own(o); k.box(0, 0, -0.14, 1.84, 0.46, 0.46, B, { b: 0.05 }); k.put([0, 0.44, -0.02], qx(0.32), () => { k.box(0, 0, 0, 1.92, 0.07, 0.56, SLATE, { b: 0.03 }); range(18, i => k.box(-0.8 + (i % 9) * 0.2, 0.07, -0.1 - floor(i / 9) * 0.12, 0.13, 0.016, 0.07, i % 7 === 2 ? LINE : i % 5 ? GREY : WHITE, { b: 0.004 })); }); for (const [x, w] of [[-0.62, 0.62], [0.62, 0.62]]) screen(k, x, 0.86, -0.52, w, 0.46, x > 0 ? 1 : 2); k.box(0, 0.62, -0.58, 0.16, 0.86, 0.1, B); k.box(0, 0.86, -0.51, 0.56, 0.52, 0.05, B, { b: 0.012 }); k.lathe([0, 0.95, -0.5], [[0, 0.02], [0.08, 0.05], [0.26, 0.035], [0.32, 0.004]], WHITE, { seg: 8 }); for (const e of [-1, 1]) k.box(e * 0.08, 0.95, -0.5, 0.1, 0.08, 0.02, WHITE, { b: 0, q: qz(e * 0.6) }); panel(k, 0, 1.46, -0.5, 1.06, 0.24, 'SHIP BAY', 0.16); glow(k, 0, 1.3, -0.05, { r: 3.4 }); } },
+    dronecells: { name: 'Drone rack', size: [3, 1], tall: 1.5, use: [[0, 1], [1, 1], [2, 1]], make: (k, o) => { const B = own(o); k.box(0, 0, -0.62, 1.96, 1.5, 0.05, B); for (const y of [0, 0.74, 1.46]) k.box(0, y, -0.06, 1.98, 0.07, 0.6, SLATE, { b: 0.015 }); range(4, i => k.box(-0.96 + i * 0.64, 0, -0.06, 0.07, 1.5, 0.6, B, { b: 0.015 })); range(6, i => { const x = -0.64 + (i % 3) * 0.64, y = 0.3 + floor(i / 3) * 0.74; if (i !== 4) drone(k, x, y + 0.08, -0.32, [RED, GREY, SLATE, STEEL, RED, GREY][i], 0.2 * (i - 2)); k.box(x, y - 0.2, -0.045, 0.46, 0.03, 0.02, i === 4 ? LINE : WHITE, { b: 0 }); }); panel(k, 0, 1.54, -0.02, 0.96, 0.23, 'DRONES', 0.15); glow(k, 0, 1.3, 0.25, { r: 3.2, k: 1.8 }); } },
+    ammo: { name: 'Cases', size: [2, 1], tall: 0.7, make: (k, o, s) => { const c = (x, y, z, w, h, m) => { k.box(x, y, z, w, h, 0.42, m, { b: 0.035 }); k.box(x, y + h * 0.62, z + 0.004, w * 0.96, 0.03, 0.42, LINE, { b: 0 }); for (const e of [-1, 1]) k.box(x + e * w * 0.36, y + h * 0.5, z + 0.02, 0.07, 0.12, 0.04, STEEL, { b: 0.008 }); }; c(-0.3, 0, -0.08, 0.62, 0.34, SLATE); c(0.34, 0, -0.14, 0.54, 0.3, DARK); if (s > 0.3) c(-0.2, 0.35, -0.1, 0.56, 0.28, DARK); } },
+    column: { name: 'Column', size: [1, 1], tall: 2.6, make: (k, o) => { const h = 2.7, m = o.m === 1 ? PALE : DARK; k.box(0, 0, -0.13, 0.4, h, 0.4, m, { b: 0.1 }); k.box(0, 0, -0.06, 0.54, 0.2, 0.54, SLATE, { b: 0.06 }); k.box(0, h - 0.12, -0.04, 0.6, 0.2, 0.6, SLATE, { b: 0.07 }); for (const y of [0.5, 0.62]) k.box(0, y, -0.126, 0.41, 0.03, 0.41, LINE, { b: 0 }); k.box(0, 1.0, -0.12, 0.09, 1.1, 0.02, WHITE, { b: 0 }); glow(k, 0, 1.5, 0.12, { r: 4.2, k: 2.4 }); } },
+    chairs: { name: 'Table', size: [2, 2], tall: 0.5, make: (k, o) => { const m = o.m === 1 ? RED : SLATE; k.can(0, 0, -0.66, 0.26, 0.04, SLATE); k.can(0, 0.04, -0.66, 0.05, 0.42, STEEL); k.can(0, 0.45, -0.66, 0.46, 0.045, o.m === 1 ? PALE : DARK, { seg: 28 }); mug(k, 0.14, 0.495, -0.52, STEEL); mug(k, -0.2, 0.495, -0.7, STEEL); chair(k, -0.5, -0.24, 2.4, m); chair(k, 0.46, -1.08, -0.7, m); } },
+    spotlamp: { name: 'Lamp', size: [1, 1], tall: 1.4, make: k => { k.can(0, 0, -0.34, 0.2, 0.05, DARK); k.rod([0, 0.05, -0.34], [0, 1.25, -0.34], 0.03, STEEL); k.put([0, 1.32, -0.34], qm(qy(0.6), qx(0.3)), () => { k.box(0, -0.12, 0.08, 0.42, 0.24, 0.12, DARK, { b: 0.03 }); k.box(0, -0.09, 0.085, 0.36, 0.18, 0.02, WHITE, { b: 0 }); }); glow(k, 0.1, 1.28, -0.05, { r: 4.6, k: 3 }); } },
+    lightbar: { make: (k, o) => tube(k, 0, o.y || 2.15, 0.34, o.w || 1.2, { r: 4.6, k: 2.6, m: o.m === 1 ? PALE : DARK }) },
+
+    // ── Vesper ──
+    // One scorched helmet for each officer who failed the trials.
+    helmets: { make: (k, o) => { const w = o.w || 4, n = floor(w / 0.42); k.box(0, 0.7, 0.13, w + 0.2, 1.5, 0.08, SLATE, { b: 0.03 }); for (let r = 0; r < 3; r++) { const y = 0.86 + r * 0.46; k.box(0, y - 0.14, 0.24, w, 0.04, 0.16, DARK); for (let i = 0; i < n; i++) if (rand(i, r + 7) > 0.12) helmet(k, (i - (n - 1) / 2) * 0.42, y + 0.05, 0.27, i * 3 + r); } panel(k, 0, 2.24, 0.16, min(w, 2.5), 0.24, 'THEY HESITATED', 0.15); k.lamp([0, 1.9, 0.95], { r: 4.2, c: HARD, k: 2.4, halo: 0.2 }); } },
+    shutter: { make: (k, o) => { const w = o.w || 1.8; k.box(0, 0.75, 0.13, w + 0.24, 1.42, 0.14, DARK, { b: 0.04 }); k.box(0, 0.87, 0.14, w, 1.18, 0.02, WHITE, { b: 0 }); range(5, i => k.box(0, 0.9 + i * 0.235, 0.24, w + 0.04, 0.13, 0.03, SLATE, { b: 0.01, q: qx(-0.7) })); k.lamp([0, 1.45, 0.75], { r: 4.4, c: [1, 0.98, 0.94], k: 2.6, halo: 0.35 }); } },
+    banner: { make: (k, o) => { k.rod([-0.42, 2.45, 0.2], [0.42, 2.45, 0.2], 0.03, STEEL); k.sheet(8, 10, (u, v) => [(u - 0.5) * 0.76, 2.43 - 1.5 * v - (v > 0.99 ? 0.16 * (1 - abs(u - 0.5) * 2) : 0), 0.2 + 0.03 * sin(v * 6 + u * 2)], tint(M.rag, 0x8b929c)); for (const e of [-1, 1]) k.box(e * 0.27, 1.02, 0.24, 0.07, 1.36, 0.01, RED, { b: 0 }); k.ring([0, 1.78, 0.25], 0.15, 0.03, RED, { seg: 24 }); k.ball(0, 1.78, 0.25, [0.05, 0.05, 0.02], RED, { seg: 10 }); } },
+    messbar: { name: 'Mess', size: [6, 4], keeper: [2, 2], tall: 1, use: [[1, 4], [2, 4], [3, 4], [4, 4]], make: k => { const w = 6 * U - 0.16; k.part('front'); k.box(0, 0, -0.04, w, 0.54, 0.42, DARK, { b: 0.05 }); k.box(0, 0.54, 0.03, w + 0.04, 0.06, 0.54, STEEL, { b: 0.015 }); k.box(0, 0.4, -0.034, w - 0.1, 0.035, 0.02, LINE, { b: 0 }); range(7, i => { const x = -1.68 + i * 0.56; k.box(x, 0.6, -0.16, 0.3, 0.02, 0.24, GREY, { b: 0.006 }); k.ball(x - 0.06, 0.625, -0.26, [0.06, 0.03, 0.06], tint(M.rag, 0x8a6a3a), { seg: 8 }); k.box(x + 0.08, 0.62, -0.2, 0.08, 0.04, 0.12, tint(M.rag, 0xa89a78)); }); for (const e of [-1, 1]) { k.part('side' + e); k.box(e * (w / 2 - 0.05), 0, 0, 0.12, 1.95, 0.2, DARK, { b: 0.04 }); k.box(e * (w / 2 - 0.05), 1.86, 0, 0.12, 0.12, 2.5, DARK, { b: 0.03 }); } k.part('front'); k.box(0, 1.86, 0.0, w, 0.14, 0.16, DARK, { b: 0.03 }); panel(k, 0, 1.6, 0.0, 1.6, 0.28, 'ONE REFILL', 0.17); for (const x of [-1.35, 1.35]) tube(k, x, 1.84, -0.08, 0.7, { r: 4.2, k: 2.3 }); k.part('shelf'); const z = -2.5; k.box(0, 0, z + 0.5, w - 0.1, 0.72, 0.5, SLATE, { b: 0.04 }); range(5, i => { const x = -1.55 + i * 0.77; k.can(x, 0.72, z + 0.28, 0.17, 0.44, STEEL); k.can(x, 1.16, z + 0.28, 0.06, 0.05, DARK); k.box(x, 0.8, z + 0.47, 0.08, 0.05, 0.05, RED); }); range(2, i => { k.box(0, 1.32 + i * 0.32, z + 0.28, w - 0.4, 0.04, 0.24, DARK); range(14, j => k.can(-1.6 + j * 0.246, 1.36 + i * 0.32, z + 0.16, 0.055, 0.17, j % 5 ? GREY : RED, { seg: 10 })); }); } },
+    armoury: { name: 'Store', size: [5, 3], keeper: [2, 1], tall: 1.6, use: [[1, 3], [2, 3], [3, 3]], make: k => { const w = 5 * U - 0.12, D = 3 * U - 0.12; k.part('front'); k.box(0, 0, 0, w, 0.54, 0.36, DARK, { b: 0.05 }); k.box(0, 0.54, 0.05, w, 0.05, 0.48, STEEL, { b: 0.012 }); k.box(0, 0.42, 0.004, w - 0.2, 0.03, 0.02, LINE, { b: 0 }); range(3, i => k.box(-1.1 + i * 0.5, 0.59, -0.1, 0.34, 0.12, 0.24, [SLATE, RED, SLATE][i], { b: 0.03 })); k.put([0.9, 0.59, -0.2], qy(0.3), () => { k.box(0, 0.03, 0.03, 0.62, 0.09, 0.07, DARK, { b: 0.02 }); k.rod([0.28, 0.08, 0], [0.55, 0.08, 0], 0.02, STEEL); }); for (const e of [-1, 1]) { k.part('side' + e); k.box(e * (w / 2 - 0.05), 0, 0, 0.12, 1.9, D, DARK, { b: 0.04 }); } k.part('front'); k.box(0, 1.64, 0.0, w, 0.3, 0.16, DARK, { b: 0.03 }); k.sign([0, 1.8, 0.008], 'STORE', { size: 0.24, c: '#ffffff' }); k.box(0, 1.6, 0.0, w - 0.24, 0.035, 0.05, LINE, { b: 0 }); tube(k, 0, 1.58, -0.14, 1.3, { r: 4, k: 2.5 }); k.part('shelf'); k.box(0, 0, -D + 0.1, w, 1.9, 0.08, SLATE); range(3, i => { k.box(0, 0.3 + i * 0.45, -D + 0.44, w - 0.24, 0.05, 0.36, DARK); range(8, j => { const x = -1.3 + j * 0.37, y = 0.35 + i * 0.45, z = -D + 0.24; [() => k.box(x, y, z + 0.12, 0.28, 0.22, 0.24, SLATE, { b: 0.03 }), () => helmet(k, x, y + 0.15, z, j * 2 + 1), () => k.lathe([x, y, z], [[0, 0.07], [0.2, 0.07], [0.3, 0.01]], j % 3 ? STEEL : RED, { seg: 12 }), () => k.can(x, y, z, 0.09, 0.26, GREY)][(j * 3 + i) % 4](); }); }); } },
+    orders: { name: 'Jobs board', size: [3, 1], tall: 1.5, use: [[0, 1], [1, 1], [2, 1]], make: k => { for (const e of [-1, 1]) k.box(e * 0.86, 0, -0.3, 0.12, 1.75, 0.16, DARK, { b: 0.03 }); k.box(0, 0.42, -0.32, 1.66, 1.12, 0.07, SLATE, { b: 0.02 }); range(12, i => { const x = -0.62 + (i % 6) * 0.25, y = 0.5 + floor(i / 6) * 0.38; paper(k, x, y, -0.31, i, 0.19); }); k.box(0, 1.33, -0.31, 1.5, 0.12, 0.02, RED, { b: 0 }); panel(k, 0, 1.6, -0.26, 1.7, 0.26, 'JOBS BOARD', 0.17); glow(k, 0, 1.45, 0.15, { r: 3.6 }); k.box(0, 1.52, -0.18, 1.2, 0.03, 0.06, WHITE, { b: 0 }); } },
+    tactable: { name: 'Warp map', size: [3, 3], tall: 0.8, use: [[0, 3], [1, 3], [2, 3], [3, 1]], make: k => { const z = -1.0; k.lathe([0, 0, z], [[0, 0.62], [0.1, 0.62], [0.2, 0.4], [0.5, 0.8], [0.6, 0.86], [0.6, 0.76], [0.56, 0.74]], DARK, { seg: 6, edge: 1 }); k.lathe([0, 0.54, z], [[0, 0.78], [0.006, 0]], SCREEN, { seg: 6 }); for (const r of [0.2, 0.4, 0.6]) k.ring([0, 0.555, z], r, 0.007, LINE, { q: FLAT, seg: 36 }); range(7, i => { const a = i * 2.4, r = 0.15 + i * 0.08; k.rod([cos(a) * r, 0.55, z + sin(a) * r], [cos(a) * r, 0.66 + 0.06 * (i % 3), z + sin(a) * r], 0.006, WHITE); k.ball(cos(a) * r, 0.68 + 0.06 * (i % 3), z + sin(a) * r, 0.032, i % 3 ? WHITE : LINE); }); panel(k, 0, 0.16, z + 0.62, 0.86, 0.2, 'WARP MAP', 0.13); k.lamp([0, 1.0, z], { r: 3.6, c: [0.75, 0.88, 1], k: 2.2, halo: 0.6 }); } },
+    range: { name: 'Gunnery range', size: [4, 2], tall: 1.6, use: [[1, 2], [2, 2]], make: k => { k.box(0, 0, -1.05, 2.6, 1.7, 0.1, DARK, { b: 0.03 }); for (const x of [-0.8, 0, 0.8]) { k.lathe([x, 0.95, -1.04], [[0, 0], [0, 0.36], [0.03, 0.36], [0.03, 0]], GREY, { q: k.turn(Z), edge: 1 }); for (const [r, m] of [[0.27, RED], [0.17, GREY], [0.08, RED]]) k.lathe([x, 0.95, -1.005 + (0.3 - r) * 0.02], [[0, r], [0.003, 0]], m, { q: k.turn(Z) }); range(7, i => k.ball(x + (rand(i, x + 3) - 0.5) * 0.5, 0.95 + (rand(i, x + 5) - 0.5) * 0.5, -1.0, [0.03, 0.03, 0.012], M.hole, { seg: 6 })); } k.box(0, 0, -0.12, 2.5, 0.42, 0.16, SLATE, { b: 0.05 }); k.box(0, 0.3, -0.115, 2.3, 0.03, 0.02, LINE, { b: 0 }); for (const x of [-0.75, 0.6]) k.put([x, 0.42, -0.2], qy(0.1), () => { k.box(0, 0, 0.12, 0.18, 0.16, 0.24, DARK, { b: 0.03 }); k.rod([0, 0.1, -0.1], [0, 0.14, -0.55], 0.035, STEEL); }); panel(k, 0, 1.74, -1.0, 1.3, 0.24, 'AGAIN.', 0.16); glow(k, 0, 1.5, -0.6, { r: 4.2, k: 2.8 }); } },
+    ringmat: { name: 'Mat', size: [4, 3], open: 1, clear: 1, flat: 1, make: k => { k.box(0, 0.03, -0.02, 4 * U - 0.12, 0.03, 3 * U - 0.12, tint(M.leather, 0x6a1f1a), { b: 0.01 }); k.ring([0, 0.065, -1.5 * U], 0.7, 0.014, tint(M.white, 0xd8dade), { q: FLAT, seg: 40 }); k.box(0, 0.062, -1.5 * U + 0.02, 1.4, 0.006, 0.03, tint(M.white, 0xd8dade), { b: 0 }); } },
+
+    // ── Cinder ──
+    // The fire itself, with the hammer that never stops beside it.
+    forge: { name: 'Forge', size: [4, 4], tall: 1.8, make: k => { const z = -1.4; k.box(-0.3, 0, z + 0.95, 1.9, 0.62, 1.9, M.black, { b: 0.06 }); k.lathe([-0.3, 0.6, z], [[0, 0.98], [0.3, 0.98], [0.9, 0.62], [1.5, 0.4], [2.3, 0.34], [2.3, 0]], M.rust, { edge: 1, seg: 28 }); for (const y of [0.92, 1.5, 2.1]) k.ring([-0.3, y, z], y < 1 ? 0.96 : y < 2 ? 0.62 : 0.42, 0.05, M.black, { q: FLAT, seg: 28 }); k.put([-0.3, 0.12, z + 0.96], ID, () => { k.box(0, 0, 0, 1.0, 0.72, 0.06, M.black, { b: 0.05 }); k.box(0, 0.08, 0.02, 0.78, 0.54, 0.05, HOT); range(5, i => k.box(-0.3 + i * 0.15, 0.06, 0.04, 0.03, 0.58, 0.04, M.black)); k.flame([-0.18, 0.14, 0.06], 0.15); k.flame([0.14, 0.14, 0.06], 0.18); k.box(0, -0.08, 0.6, 0.34, 0.05, 0.6, HOT, { b: 0.01 }); for (const e of [-1, 1]) k.box(e * 0.21, -0.1, 0.62, 0.07, 0.12, 0.64, M.iron); k.lamp([0, 0.5, 0.75], { r: 6, c: MELT, k: 4.2, halo: 0.9, live: 'fire' }); });
+      k.box(1.05, 0, z + 0.7, 0.62, 0.34, 0.62, M.iron, { b: 0.04 }); k.box(1.05, 0.34, z + 0.6, 0.44, 0.1, 0.4, STEEL, { b: 0.02 }); k.box(1.05, 0.44, z + 0.52, 0.2, 0.05, 0.24, HOT); for (const e of [-1, 1]) k.box(1.05 + e * 0.26, 0.3, z + 0.3, 0.1, 1.7, 0.16, M.black); k.box(1.05, 1.95, z + 0.36, 0.76, 0.2, 0.34, M.black, { b: 0.03 }); k.box(1.05, 0.74, z + 0.55, 0.36, 0.42, 0.36, STEEL, { b: 0.03 }); k.rod([1.05, 1.1, z + 0.38], [1.05, 1.98, z + 0.38], 0.06, STEEL); k.lamp([1.05, 0.62, z + 0.9], { r: 2.8, c: MELT, k: 1.8, halo: 0.5, live: 'pulse' }); k.steam([-0.3, 3.0, z], { a: 0.3, size: 0.8, rise: 1.5, rate: 0.3 }); k.steam([1.05, 0.5, z + 0.5], { a: 0.16, size: 0.5, gust: 0.7 }); } },
+    // What everybody owes, in red, never nothing.
+    debtboard: { name: 'Debt board', size: [4, 1], tall: 1.8, make: k => k.put([0, 0, 0.18], ID, () => { k.box(0, 0.36, -0.3, 2.5, 1.62, 0.16, M.black, { b: 0.04 }); for (const e of [-1, 1]) k.box(e * 1.05, 0, -0.36, 0.14, 0.5, 0.14, M.iron); k.box(0, 0.46, -0.29, 2.34, 1.18, 0.03, M.hole, { b: 0 }); const names = ['ORDA 61211', 'PEL 40875', 'DOTTIE 88302', 'HAX 51990', 'IMRE 97404', 'YOU 00001']; names.forEach((n, i) => { const [a, b] = n.split(' '); k.sign([-0.62, 1.53 - i * 0.185, -0.284], a, { size: 0.12, c: '#ff5a3c' }); k.sign([0.62, 1.53 - i * 0.185, -0.284], b, { size: 0.13, c: '#ff3a24' }); k.box(0, 1.44 - i * 0.185, -0.287, 2.2, 0.008, 0.01, tint(M.ember, 0x6a1608), { b: 0 }); }); k.sign([0, 1.82, -0.292], 'WHAT YOU OWE', { size: 0.17, c: '#ffb090' }); k.lamp([0, 1.0, 0.45], { r: 4, c: [1, 0.16, 0.1], k: 2.3, halo: 0.35, own: 1 }); }) },
+    slagbar: { name: 'Canteen', size: [6, 4], keeper: [2, 2], tall: 1, use: [[1, 4], [2, 4], [3, 4], [4, 4]], make: k => { const w = 6 * U - 0.16; k.part('front'); k.box(0, 0, -0.05, w, 0.5, 0.42, M.rust, { b: 0.03 }); range(4, i => { k.box(-1.45 + i * 0.97, 0.08, -0.044, 0.7, 0.26, 0.02, tint(M.ember, 0xc83c0c), { b: 0 }); range(4, j => k.box(-1.7 + i * 0.97 + j * 0.17, 0.06, -0.035, 0.035, 0.3, 0.02, M.black)); }); k.box(0, 0.5, 0.03, w + 0.04, 0.1, 0.56, M.iron, { b: 0.03 }); k.rivets([-w / 2 + 0.1, 0.55, 0.035], [w / 2 - 0.1, 0.55, 0.035], 18, Z, 0.022); range(6, i => mug(k, -1.6 + i * 0.62, 0.6, -0.16 - 0.12 * (i % 2), i % 2 ? M.copper : STEEL)); k.put([1.55, 0.6, -0.26], ID, () => { k.can(0, 0, 0, 0.16, 0.22, M.black); k.steam([0, 0.3, 0], { size: 0.35, a: 0.3, rate: 0.3 }); });
+      for (const e of [-1, 1]) { k.part('side' + e); for (const z of [-0.18, -2.4]) k.box(e * (w / 2 - 0.08), 0, z, 0.14, 2.05, 0.14, M.black); k.box(e * (w / 2 - 0.08), 1.98, -0.1, 0.14, 0.12, 2.4, M.iron); } k.part('front'); k.box(0, 1.98, -0.12, w, 0.16, 0.2, M.iron, { b: 0.02 }); k.box(0, 1.62, -0.1, 1.7, 0.3, 0.05, M.black); k.sign([0, 1.77, -0.09], 'BREATHE LATER', { size: 0.17, c: '#ffb070' }); for (const x of [-1.35, 1.35]) HallRig.BITS.hanging(k, x, 1.42, -0.22, { h: 1.98, s: 0.8, m: M.iron, l: { r: 4.4, k: 2.7 } }); k.part('shelf'); const z = -2.5; k.box(-0.4, 0, z + 0.62, 2.6, 0.55, 0.6, M.black, { b: 0.03 }); for (const x of [-1.2, -0.3, 0.55]) { k.box(x, 0.12, z + 0.63, 0.5, 0.3, 0.03, HOT); k.lathe([x, 0.55, z + 0.32], [[0, 0.2], [0.24, 0.26], [0.26, 0.28], [0.24, 0.23], [0.2, 0]], M.iron, { edge: 1 }); k.steam([x, 0.95, z + 0.32], { size: 0.4, a: 0.26, rate: 0.26 }); } k.lamp([-0.3, 0.5, z + 1.0], { r: 3.4, c: MELT, k: 2, halo: 0.4, live: 'fire' }); range(3, i => { k.box(1.35, 0.4 + i * 0.42, z + 0.3, 0.9, 0.05, 0.28, M.iron); range(5, j => bottle(k, 1.0 + j * 0.17, 0.45 + i * 0.42, z + 0.18, i * 5 + j)); }); } },
+    paywindow: { name: 'Pay office', size: [5, 3], keeper: [2, 1], tall: 1.7, use: [[1, 3], [2, 3], [3, 3]], make: k => { const w = 5 * U - 0.12, D = 3 * U - 0.12; k.part('front'); k.box(0, 0, 0, w, 0.56, 0.34, M.black, { b: 0.03 }); k.box(0, 0.56, 0.07, w, 0.06, 0.52, M.iron, { b: 0.015 }); k.rivets([-w / 2 + 0.12, 0.28, 0.004], [w / 2 - 0.12, 0.28, 0.004], 14, Z, 0.022); range(4, i => { k.box(-1.15 + i * 0.3, 0.62, -0.08, 0.22, 0.04 + 0.03 * (i % 3), 0.28, tint(M.paper, 0xc8b490), { q: qy(0.1 * (i - 1)) }); }); k.box(0.95, 0.62, -0.06, 0.36, 0.26, 0.26, M.old, { b: 0.03 }); range(9, i => k.can(0.84 + (i % 3) * 0.11, 0.7 + floor(i / 3) * 0.05, -0.05, 0.02, 0.015, M.cream, { seg: 8, q: FLAT })); for (const e of [-1, 1]) { k.part('side' + e); k.box(e * (w / 2 - 0.05), 0, 0, 0.12, 2.0, D, M.iron, { b: 0.02 }); k.rivets([e * (w / 2 + 0.012), 0.2, -0.1], [e * (w / 2 + 0.012), 1.8, -0.1], 8, [e, 0, 0], 0.024); } k.part('front'); k.box(0, 1.6, 0.02, w, 0.4, 0.16, M.black, { b: 0.03 }); k.sign([0, 1.8, 0.03], 'STORE', { size: 0.26, c: '#ffc890' }); for (const x of [-1.3, -1.12, 1.12, 1.3]) k.rod([x, 0.6, -0.04], [x, 1.62, -0.04], 0.018, M.iron); HallRig.BITS.hanging(k, 0.2, 1.22, -0.3, { h: 1.6, s: 0.7, m: M.iron, l: { r: 4, k: 2.7 } }); k.part('shelf'); k.box(0, 0, -D + 0.1, w, 2.0, 0.08, M.rust); range(3, i => { k.box(0, 0.32 + i * 0.46, -D + 0.44, w - 0.24, 0.05, 0.36, M.iron); range(8, j => { const x = -1.3 + j * 0.37, y = 0.37 + i * 0.46, z = -D + 0.24; [() => k.box(x, y, z + 0.1, 0.28, 0.09, 0.2, M.copper, { b: 0.02 }), () => k.can(x, y, z, 0.1, 0.24, M.rust), () => k.box(x, y, z + 0.12, 0.24, 0.26, 0.24, M.black, { b: 0.02 }), () => k.gear([x, y + 0.14, z + 0.04], 0.13, 10, 0.06, M.iron)][(j * 3 + i) % 4](); }); }); } },
+    shifts: { name: 'Jobs board', size: [3, 1], tall: 1.5, use: [[0, 1], [1, 1], [2, 1]], make: k => k.put([0, 0, 0.18], ID, () => { k.box(0, 0.3, -0.32, 1.76, 1.25, 0.1, M.iron, { b: 0.02 }); for (const e of [-1, 1]) k.box(e * 0.8, 0, -0.36, 0.14, 1.75, 0.14, M.black); k.rivets([-0.8, 0.38, -0.315], [0.8, 0.38, -0.315], 8, Z, 0.024); range(10, i => { const x = -0.6 + (i % 5) * 0.3, y = 0.5 + floor(i / 5) * 0.42; k.box(x, y, -0.29, 0.22, 0.3, 0.02, tint(M.paper, [0xb89a70, 0xa88058, 0xc4aa80][i % 3]), { q: qz((rand(i, 6) - 0.5) * 0.2), b: 0 }); k.rod([x, y + 0.3, -0.3], [x, y + 0.36, -0.24], 0.012, STEEL); if (i % 4 === 1) k.ball(x, y + 0.08, -0.285, [0.07, 0.06, 0.006], M.coal, { seg: 8 }); }); k.box(0, 1.56, -0.3, 1.66, 0.26, 0.05, M.black); k.sign([0, 1.69, -0.29], 'JOBS BOARD', { size: 0.17, c: '#ffc890' }); HallRig.BITS.hanging(k, 0.45, 1.42, 0.1, { s: 0.6, m: M.iron, l: { r: 3.8, k: 2.4, halo: 0.8 } }); k.rod([0.45, 1.68, -0.28], [0.45, 1.6, 0.1], 0.014, M.black); }) },
+    castmap: { name: 'Warp map', size: [3, 3], tall: 0.7, use: [[0, 3], [1, 3], [2, 3], [3, 1]], make: k => { const z = -1.0; k.box(0, 0, z + 0.7, 1.4, 0.36, 1.4, M.black, { b: 0.06 }); k.box(0, 0.36, z + 0.82, 1.66, 0.16, 1.64, M.iron, { b: 0.04 }); k.box(0, 0.525, z + 0.74, 1.5, 0.01, 1.48, M.black, { b: 0 }); const P = range(7, i => { const a = i * 2.3 + 0.5, r = 0.14 + i * 0.085; return [cos(a) * r, 0.545, z + sin(a) * r]; }); P.forEach((p, i) => { k.can(p[0], 0.53, p[2], 0.05 + 0.012 * (i % 3), 0.04, i ? M.copper : HOT); if (i) k.rod(P[i - 1], p, 0.016, HOT); }); for (const [x, y] of [[-0.74, 0.74], [0.74, 0.74], [-0.74, -0.74], [0.74, -0.74]]) k.rivet([x, 0.52, z + y], UP, 0.04, STEEL); k.box(0, 0.1, z + 0.72, 0.95, 0.2, 0.04, M.black); k.sign([0, 0.2, z + 0.735], 'WARP MAP', { size: 0.14, c: '#ffc890' }); k.lamp([0, 0.95, z], { r: 3.6, c: MELT, k: 2.2, halo: 0.5, live: 'pulse' }); } },
+    ingots: { name: 'Ingots', size: [2, 1], tall: 0.5, make: (k, o, s) => { range(3, r => range(4 - r, i => k.box(-0.42 + r * 0.14 + i * 0.28, r * 0.13, -0.08, 0.24, 0.12, 0.5, r === 2 && s > 0.4 ? HOT : [M.iron, M.copper, M.rust][(i + r) % 3], { b: 0.03, grain: 0 }))); if (s > 0.4) k.lamp([0, 0.5, 0.1], { r: 2.6, c: MELT, k: 1.4, halo: 0.4, live: 'pulse' }); } },
+    anvil: { name: 'Anvil', size: [1, 1], tall: 0.6, make: k => { k.can(0, 0, -0.34, 0.2, 0.3, M.char); k.box(0, 0.3, -0.24, 0.2, 0.12, 0.2, M.black); k.box(0, 0.4, -0.22, 0.46, 0.12, 0.24, M.iron, { b: 0.03 }); k.lathe([0.22, 0.46, -0.34], [[0, 0.07], [0.2, 0.01]], M.iron, { q: k.turn(X) }); k.box(-0.05, 0.52, -0.3, 0.26, 0.03, 0.06, HOT); k.rod([-0.28, 0.02, -0.12], [-0.1, 0.62, -0.18], 0.018, M.oak); k.box(-0.1, 0.58, -0.12, 0.18, 0.1, 0.1, STEEL); } },
+    slag: { name: 'Slag', size: [2, 2], tall: 0.5, make: (k, o, s) => { range(14, i => { const a = i * 2.4, r = Math.sqrt(rand(i, s)); k.ball(cos(a) * r * 0.5, 0.05 + 0.26 * (1 - r), -0.64 + sin(a) * r * 0.45, [0.17, 0.12, 0.15], i % 5 === 2 ? HOT : M.coal, { seg: 7, q: qy(a) }); }); k.lamp([0, 0.55, -0.5], { r: 2.6, c: MELT, k: 1.3, halo: 0.3, live: 'pulse' }); k.steam([0, 0.4, -0.6], { a: 0.14, size: 0.5 }); } },
+    ladle: { name: 'Ladle', size: [2, 2], tall: 1.4, make: k => { const z = -0.66; for (const e of [-1, 1]) { k.rod([e * 0.6, 0, z + 0.2], [e * 0.52, 1.0, z], 0.05, M.black); k.rod([e * 0.6, 0, z - 0.3], [e * 0.52, 1.0, z], 0.05, M.black); } k.rod([-0.6, 0.95, z], [0.6, 0.95, z], 0.05, STEEL); k.put([0, 0.95, z], qx(0.12), () => { k.lathe([0, -0.55, 0], [[0, 0], [0, 0.26], [0.5, 0.4], [0.56, 0.42], [0.56, 0.36], [0.44, 0.33]], M.rust, { edge: 1 }); k.can(0, -0.14, 0, 0.35, 0.05, HOT); for (const y of [-0.4, -0.12]) k.ring([0, y, 0], y < -0.3 ? 0.31 : 0.39, 0.025, M.black, { q: FLAT }); }); k.lamp([0, 1.3, z + 0.2], { r: 4, c: MELT, k: 2.4, halo: 0.7, live: 'fire' }); } },
+    ducts: { make: (k, o, s) => { const y = o.y || 1.9; k.pipe([[-0.7, y, 0.18], [0.3, y, 0.18], [0.3, 0.2, 0.18]], 0.12, M.rust, { joint: M.black }); k.pipe([[-0.7, y - 0.34, 0.14], [0.02, y - 0.34, 0.14], [0.02, 0.2, 0.14]], 0.06, M.copper, { joint: 1 }); gauge(k, -0.42, y - 0.62, 0.05, 0.12, s * 4 - 2); valve(k, 0.3, 1.1, 0.3, 0.13); k.steam([0.3, y + 0.12, 0.2], { a: 0.2, size: 0.4, gust: 0.4 }); } },
+
+    // ── Arix ──
+    // The cable that holds the station, straight through the floor and away.
+    tether: { name: 'Tether', size: [3, 3], tall: 3.6, make: k => { const z = -1.0; k.lathe([0, 0, z], [[0, 0.95], [0.14, 0.95], [0.2, 0.86], [0.2, 0.4], [0, 0.38]], PALE, { edge: 1, seg: 36 }); k.ring([0, 0.205, z], 0.62, 0.02, LINE, { q: FLAT, seg: 40 }); range(6, i => { const a = i / 6 * TAU, c = cos(a), s = sin(a); k.rod([c * 0.72, 0.16, z + s * 0.72], [c * 0.3, 0.95, z + s * 0.3], 0.05, STEEL); }); range(7, i => { const a = i / 7 * TAU; range(14, j => { const t = j / 14, u = (j + 1) / 14, p = v => [cos(a + v * 5) * 0.12, v * 4.6 - 0.1, z + sin(a + v * 5) * 0.12]; k.rod(p(t), p(u), 0.062, i % 3 ? M.black : STEEL, { seg: 7 }); }); }); for (const y of [0.95, 2.1, 3.3]) { k.lathe([0, y, z], [[0, 0.18], [0, 0.32], [0.14, 0.32], [0.14, 0.18]], y < 1 ? RED : PALE, { edge: 1 }); k.ring([0, y + 0.07, z], 0.325, 0.016, WHITE, { q: FLAT, seg: 28 }); } k.lamp([0.4, 1.5, z + 0.6], { r: 4.4, c: HARD, k: 2, halo: 0.4 }); } },
+    halfmoon: { name: 'Bar', size: [6, 4], keeper: [2, 2], tall: 1, use: [[1, 4], [2, 4], [3, 4], [4, 4]], make: k => { const w = 6 * U - 0.16; k.part('front'); k.box(0, 0, -0.04, w, 0.5, 0.42, PALE, { b: 0.12 }); k.box(0, 0.5, 0.03, w + 0.04, 0.06, 0.54, tint(M.enamel, 0x3a4048), { b: 0.025 }); k.box(0, 0.12, -0.036, w - 0.3, 0.05, 0.02, RED, { b: 0 }); range(5, i => { const x = -1.5 + i * 0.72; k.lathe([x, 0.56, -0.18], [[0, 0], [0, 0.04], [0.06, 0.012], [0.09, 0.05], [0.16, 0.055], [0.15, 0.045], [0.1, 0]], tint(M.glass, i % 2 ? 0xe08a4a : 0xb8d0e0), { seg: 12 }); }); for (const e of [-1, 1]) { k.part('side' + e); k.pipe([[e * (w / 2 - 0.14), 0, -0.2], [e * (w / 2 - 0.14), 2.0, -0.2], [e * (w / 2 - 0.14), 2.2, -0.6], [e * (w / 2 - 0.14), 2.2, -2.4]], 0.07, PALE, { bend: 4 }); } k.part('front'); k.pipe([[-w / 2 + 0.14, 2.0, -0.2], [w / 2 - 0.14, 2.0, -0.2]], 0.045, RED); for (const x of [-1.2, 0, 1.2]) { k.rod([x, 2.0, -0.2], [x, 1.62, -0.2], 0.012, STEEL); k.lathe([x, 1.42, -0.2], [[0, 0.17], [0.02, 0.18], [0.16, 0.06], [0.2, 0.02]], PALE, { edge: 1 }); k.ball(x, 1.42, -0.2, [0.1, 0.05, 0.1], WHITE); glow(k, x, 1.3, -0.2, { r: 3.8, k: 1.7 }); } k.part('shelf'); const z = -2.5; k.box(0, 0, z + 0.44, w - 0.1, 0.6, 0.44, PALE, { b: 0.05 }); for (const r of [0, 1]) { k.box(0, 0.95 + r * 0.42, z + 0.28, w - 0.4, 0.05, 0.26, PALE, { b: 0.02 }); k.box(0, 0.93 + r * 0.42, z + 0.27, w - 0.5, 0.02, 0.03, WHITE, { b: 0 }); range(15, j => bottle(k, -1.62 + j * 0.23, 1.0 + r * 0.42, z + 0.16, j * 2 + r)); } k.can(1.3, 0.6, z + 0.24, 0.16, 0.3, STEEL); k.steam([1.3, 1.0, z + 0.24], { size: 0.35, a: 0.25 }); } },
+    customs: { name: 'Store', size: [5, 3], keeper: [2, 1], tall: 1.6, use: [[1, 3], [2, 3], [3, 3]], make: k => { const w = 5 * U - 0.12, D = 3 * U - 0.12; k.part('front'); k.box(0, 0, 0, w, 0.52, 0.36, PALE, { b: 0.08 }); k.box(0, 0.52, 0.05, w, 0.05, 0.5, STEEL, { b: 0.012 }); range(14, i => k.can(-1.45 + i * 0.105, 0.575, -0.2, 0.03, 0.012, GREY, { seg: 8 })); k.box(-0.9, 0.58, -0.08, 0.42, 0.26, 0.3, RED, { b: 0.05 }); k.box(-0.35, 0.58, -0.1, 0.32, 0.2, 0.26, tint(M.paper, 0xc0a070), { b: 0.01 }); screen(k, 1.05, 0.62, -0.12, 0.5, 0.34, 1, PALE); for (const e of [-1, 1]) { k.part('side' + e); k.box(e * (w / 2 - 0.05), 0, 0, 0.12, 1.9, D, PALE, { b: 0.05 }); } k.part('front'); k.box(0, 1.62, 0.02, w, 0.32, 0.18, PALE, { b: 0.06 }); k.sign([0, 1.78, 0.025], 'STORE', { size: 0.24, c: '#b52a20' }); tube(k, 0, 1.6, -0.14, 1.3, { m: PALE, r: 4, k: 1.8 }); k.part('shelf'); k.box(0, 0, -D + 0.1, w, 1.9, 0.08, GREY); range(3, i => { k.box(0, 0.3 + i * 0.45, -D + 0.44, w - 0.24, 0.05, 0.36, PALE, { b: 0.015 }); range(8, j => { const x = -1.3 + j * 0.37, y = 0.35 + i * 0.45, z = -D + 0.24; [() => k.box(x, y, z + 0.12, 0.28, 0.22, 0.24, tint(M.paper, 0xc0a070), { b: 0.01 }), () => k.box(x, y, z + 0.12, 0.26, 0.28, 0.24, j % 2 ? RED : tint(M.teal, 0x3f6f9a), { b: 0.05 }), () => k.can(x, y, z, 0.09, 0.26, STEEL), () => k.ball(x, y + 0.13, z, 0.13, GREY)][(j * 3 + i) % 4](); }); }); } },
+    formdesk: { name: 'Jobs board', size: [3, 1], tall: 1.5, use: [[0, 1], [1, 1], [2, 1]], make: k => { for (const e of [-1, 1]) k.pipe([[e * 0.86, 0, -0.32], [e * 0.86, 1.5, -0.32], [e * 0.7, 1.72, -0.32]], 0.05, PALE); k.box(0, 0.4, -0.3, 1.66, 1.16, 0.05, tint(M.enamel, 0x3a4048), { b: 0.03 }); range(12, i => paper(k, -0.63 + (i % 6) * 0.25, 0.5 + floor(i / 6) * 0.46, -0.292, i, 0.19)); k.box(0.62, 0.5, -0.285, 0.2, 0.26, 0.006, tint(M.paper, 0xe8b84a), { b: 0, q: qz(0.2) }); panel(k, 0, 1.6, -0.26, 1.7, 0.26, 'JOBS BOARD', 0.17, { m: PALE, c: '#b52a20' }); k.box(0, 1.55, -0.16, 1.3, 0.03, 0.06, WHITE, { b: 0 }); glow(k, 0, 1.42, 0.15, { r: 3.4, k: 1.6 }); } },
+    ringmap: { name: 'Warp map', size: [3, 3], tall: 1, use: [[0, 3], [1, 3], [2, 3], [3, 1]], make: k => { const z = -1.0; k.lathe([0, 0, z], [[0, 0.5], [0.05, 0.5], [0.12, 0.24], [0.42, 0.2], [0.56, 0.62], [0.62, 0.64], [0.62, 0.56], [0.58, 0]], PALE, { edge: 1, seg: 32 }); k.ball(0, 1.05, z, 0.24, tint(M.ochre, 0xd0843c), { seg: 20 }); for (const [r, a] of [[0.38, 0.3], [0.54, 0.24], [0.7, 0.34]]) k.ring([0, 1.05, z], r, 0.012, r > 0.6 ? LINE : WHITE, { q: qm(qz(a), FLAT), seg: 44 }); range(5, i => { const a = i * 1.5, r = [0.38, 0.54, 0.7][i % 3], t = [0.3, 0.24, 0.34][i % 3], x = cos(a) * r; k.ball(x * cos(t), 1.05 + x * sin(t), z + sin(a) * r, 0.05, [RED, STEEL, M.teal, M.copper, GREY][i]); }); k.rod([0, 0.6, z], [0, 0.82, z], 0.02, STEEL); panel(k, 0, 0.16, z + 0.62, 0.86, 0.2, 'WARP MAP', 0.13, { m: PALE, c: '#b52a20' }); k.lamp([0, 1.55, z + 0.3], { r: 3.6, c: HARD, k: 1.7, halo: 0.4 }); } },
+    porthole: { make: (k, o) => { const r = o.r || 0.8, y = o.y || 1.75; k.lathe([0, y, 0.0], [[0, 0], [0, r + 0.14], [0.12, r + 0.16], [0.16, r + 0.1], [0.12, r], [0.03, r]], PALE, { q: k.turn(Z), seg: 44, edge: 1 }); k.lathe([0, y, 0.03], [[0, r], [0.001, 0]], tint(M.lamp, 0xa04a1c), { q: k.turn(Z), seg: 44 }); range(6, i => { const v = -0.8 + i * 0.3, w = Math.sqrt(max(0, 1 - (abs(v) + 0.12) ** 2)) * r * 1.9; if (w > 0.1) k.box(0, y + v * r, 0.036 + i * 0.001, w, r * (0.1 + 0.09 * rand(i, 2)), 0.004, tint(M.lamp, [0xc07038, 0x8a3c14, 0xd09058, 0xa85420][i % 4]), { b: 0 }); }); k.box(0, y + 0.1, 0.05, r * 1.7, 0.035, 0.006, tint(M.lamp, 0xe0b080), { b: 0, q: qz(0.35) }); k.ring([0, y, 0.12], r + 0.13, 0.024, RED, { seg: 44 }); k.lamp([0, y - 0.2, 0.9], { r: 4.6, c: [1, 0.62, 0.32], k: 2.2, halo: 0.25, own: 1 }); } },
+    listener: { name: 'Listening post', size: [3, 1], tall: 1.5, make: k => { k.box(0, 0, -0.14, 1.8, 0.48, 0.5, PALE, { b: 0.07 }); for (const x of [-0.6, 0.02]) { k.lathe([x, 0.98, -0.5], [[0, 0], [0, 0.03], [0.06, 0.2], [0.16, 0.3], [0.17, 0.28], [0.07, 0.17], [0.03, 0]], GREY, { q: k.turn([0.1, 0.5, 0.85]), edge: 1 }); k.rod([x, 0.48, -0.5], [x, 0.96, -0.5], 0.025, STEEL); } screen(k, 0.62, 0.6, -0.4, 0.56, 0.5, 3, PALE); range(9, i => k.box(0.4 + i * 0.055, 0.78, -0.39, 0.02, 0.06 + 0.16 * abs(sin(i * 1.3)), 0.012, tint(M.lamp, 0xff9a4a), { b: 0 })); range(8, i => k.can(-0.72 + i * 0.12, 0.48, -0.24, 0.028, 0.03, i % 3 ? GREY : RED, { seg: 10 })); k.lathe([0.7, 0.48, -0.26], [[0, 0], [0, 0.09], [0.1, 0.1], [0.14, 0.05], [0.16, 0]], M.copper, { edge: 1 }); k.steam([0.7, 0.72, -0.26], { size: 0.3, a: 0.3, rate: 0.3 }); glow(k, 0.1, 1.2, 0.2, { r: 3.2, k: 1.4 }); } },
+    barrier: { name: 'Gate', size: [2, 1], tall: 0.6, make: k => { for (const e of [-1, 1]) { k.can(e * 0.52, 0, -0.32, 0.1, 0.56, PALE); k.ring([e * 0.52, 0.5, -0.32], 0.1, 0.014, LINE, { q: FLAT }); } for (const y of [0.24, 0.42]) k.rod([-0.52, y, -0.32], [0.52, y, -0.32], 0.026, RED); } },
+    planter: { name: 'Plant', size: [1, 1], tall: 0.8, make: k => { k.lathe([0, 0, -0.33], [[0, 0], [0, 0.18], [0.34, 0.24], [0.36, 0.2], [0.3, 0]], PALE, { edge: 1 }); range(12, i => { const a = i * 2.4, r = 0.1 + 0.14 * rand(i, 1); k.lathe([cos(a) * 0.05, 0.3, -0.33 + sin(a) * 0.05], [[0, 0.012], [0.2, 0.05], [0.44, 0.003]], tint(M.rag, i % 2 ? 0x4c8a5a : 0x3a7050), { seg: 6, q: k.turn([cos(a) * r * 3, 1, sin(a) * r * 3].map(v => v / Math.hypot(r * 3, 1))) }); }); } },
+    lockers: { name: 'Lockers', size: [3, 1], tall: 1.4, make: k => { range(5, i => { const x = -0.76 + i * 0.38; k.box(x, 0, -0.14, 0.36, 1.45, 0.44, i === 3 ? RED : PALE, { b: 0.04 }); k.box(x + 0.1, 0.7, -0.13, 0.03, 0.16, 0.03, STEEL); range(3, j => k.box(x, 1.18 + j * 0.06, -0.134, 0.2, 0.018, 0.02, SLATE, { b: 0 })); }); } },
+  });
+})();
 // hall_folk.js — how the people of the stations beside Mira look: plain data in the form of CharRig.LOOKS, one row for each resident of
 // content/residents.js, and a team for each station whose hands wear the same clothes. The features are char_rig.js's own.
 (() => {
@@ -57086,6 +57505,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HallRig;
     { id: 'crew_petra', name: 'Petra', build: 'slim', head: 0.92, weathered: 1, skin: 0xa87c54, hat: { s: 'wrap', c: 0xb8552c }, hair: { s: 'swept', c: 0x2c201a }, brow: { a: -0.15, w: 1.3, c: 0x2c201a }, top: { s: 'suit', c: 0x6a4c30, collar: 0x8a8068, cuff: 0x8a8068, roll: 1, pat: soot(0x2e2014, 0.8) }, kit: { c: 0x4a2e1c, a: [-55, 55], tool: 0xaeb4b8, k: 0.95 }, belt: { c: 0x4a2e1c, b: 0xb0b4b0, h: 0.018 }, gloves: 0x8a7a50, legs: { c: 0x6a4c30, pocket: 1, pat: soot(0x2e2014, 0.8) }, boots: { c: 0x33241b, tall: 1 } },
     { id: 'crew_kolya', name: 'Kolya', build: 'stout', head: 0.9, skin: 0xe0a886, blush: 0xd85a4a, brow: { a: -0.35, w: 1.5, c: 0x14100e }, hair: { s: 'swept', c: 0x14100e }, beard: { s: 'goatee', c: 0x14100e }, top: { s: 'coat', c: 0x5c2c6c, long: 0.5, flare: 0.034, shirt: 0xe8dcc0, collar: 0xd0a23c, lapel: 0xd0a23c, open: 0.04, cuff: 0xd0a23c, edge: 0xd0a23c }, epaul: 0xd0a23c, belt: { c: 0xb83428, sash: 1, h: 0.022 }, legs: { c: 0x2e2830 }, boots: { c: 0x241c1c, tall: 1 } },
     { id: 'crew_dace', name: 'Dace', build: 'slim', head: 0.89, weathered: 1, skin: 0xd0a48a, scar: [0.02, 0.085, 0.088, -0.03, 0x15110f], stubble: 0x8a8a8c, hair: { s: 'crop', c: 0x9a9a9c }, brow: { a: 0.6, w: 1.2, c: 0x7a7a7c }, frown: 1, top: { s: 'jacket', c: 0x1c1b1e, shirt: 0x3a3a3e, collar: 0x26252a, lapel: 0x26252a, open: 0.035, cuff: 0x26252a, pocket: 1 }, cross: { c: 0x4a4a4e }, belt: { c: 0x26201e, b: 0x9aa0a4 }, gloves: 0x1c1b1e, legs: { c: 0x2a2a2e }, boots: { c: 0x18161a, tall: 1 } },
+    // ── the Vex: Dren at all three, then Vesper ──
+    { id: 'crew_dren', name: 'Dren', build: 'stout', h: 1.06, head: 0.9, weathered: 1, skin: 0xd89a70, hair: { s: 'swept', c: 0x5a3824 }, brow: { a: -0.05, w: 1.3, c: 0x4a2e1e }, stubble: 0x7a5238, top: { s: 'jacket', c: 0x2c4a7c, shirt: 0x55583a, collar: 0x6a5c3c, lapel: 0x6a5c3c, open: 0.04, cuff: 0x6a5c3c, pocket: 1 }, epaul: 0x24406c, badge: [0xc8a040, 0xd8dce4], marks: [['L', 0, 0.035, 0.024, 0.026, 0xb87030]], belt: { c: 0x3a2c20, b: 0xb8bcc4 }, legs: { c: 0x4a4c38, pocket: 1 }, boots: { c: 0x2a2220, tall: 1 }, prop: 'slate', propC: [0x3a4048, 0x8fd0ff, 0xb8bcc4] },
+    { id: 'crew_june', name: 'June', build: 'slim', head: 0.92, weathered: 1, skin: 0xf0bc98, freckles: 0xb8683c, scar: [0.045, 0.03, 0.075, -0.01, 0x55555c], hair: { s: 'swept', c: 0xb85a28 }, brow: { a: 0.1, w: 1.1, c: 0x8a4420 }, top: { s: 'jacket', c: 0x4c5264, shirt: 0x2e3038, collar: 0x5c5a50, cuff: 0x3c404e, pat: soot(0x1c1e24, 0.7) }, epaul: 0x5c5a50, apron: 0x9a5028, apronPat: soot(0x3a2a24, 0.9), belt: { c: 0x3a2c22, b: 0xd88a30 }, gloves: 0x3a3230, legs: { c: 0x3c404e }, boots: { c: 0x24201e, tall: 1 } },
+    { id: 'crew_corvin', name: 'Corvin', build: 'slim', h: 1.03, head: 0.9, weathered: 1, skin: 0x4a2e22, hair: { s: 'crop', c: 0xe8e6e2 }, beard: { s: 'goatee', c: 0xe8e6e2 }, brow: { a: 0.25, w: 1.3, c: 0xd8d6d2 }, top: { s: 'shirt', c: 0xeceae6, collar: 0xeceae6, cuff: 0xd8d6d2 }, tie: 0x17171a, apron: 0x1e1f24, legs: { c: 0x222328 }, boots: { c: 0x141416 }, prop: 'glass', propC: [0xc8ccd4, 0x8a9098] },
+    { id: 'crew_runa', name: 'Runa', build: 'stout', h: 1.1, head: 0.86, weathered: 1, skin: 0xb87a50, brow: { a: 0.65, w: 1.6, c: 0x3a241a }, frown: 1, scar: [-0.07, 0.06, -0.045, -0.03], top: { s: 'coat', c: 0x1e1f24, long: 0.46, flare: 0.03, collar: 0x2c2d34, col: 'stand', cuff: 0x2c2d34, edge: 0xb52a20 }, epaul: 0xb52a20, gaunt: { c: 0x4a4c54, k: 0.85, rim: 0xb52a20 }, belt: { c: 0x121214, b: 0xc8ccd4, h: 0.02 }, gloves: 0x1a1a1e, legs: { c: 0x24252a }, boots: { c: 0x121214, tall: 1 } },
+    { id: 'crew_perrin', name: 'Perrin', build: 'slim', head: 0.95, skin: 0xf2d0b8, blush: 0xe08a7a, hair: { s: 'swept', c: 0x6a4630 }, brow: { a: -0.5, w: 1.0, c: 0x5a3a28 }, top: { s: 'jacket', c: 0x5a606e, shirt: 0xd8dade, collar: 0xb52a20, cuff: 0xb52a20, line: 0xb52a20, lineW: 0.01 }, marks: [['f', 0.055, 0.055, 0.02, 0.022, 0x757c8a]], belt: { c: 0x1e1f24, b: 0xc8ccd4 }, legs: { c: 0x3a3e48, side: 0xb52a20 }, boots: { c: 0x1a1a1e, tall: 1 } },
+    // ── Cinder ──
+    { id: 'crew_sol', name: 'Sol', build: 'slim', h: 1.02, head: 0.9, weathered: 1, skin: 0xd08058, blush: 0xc04a30, freckles: 0x8a4024, hair: { s: 'crop', c: 0x17130f }, brow: { a: 0.6, w: 1.5, c: 0x17130f }, frown: 1, top: { s: 'jacket', c: 0x8a8e94, collar: 0x74787e, cuff: 0x74787e, pocket: 1, g: 0.5, pat: soot(0x3a3634, 0.5) }, neck: { s: 'scarf', c: 0xc02a1e }, belt: { c: 0x3a3230, b: 0xb0b4ba }, gloves: 0x4a3a30, legs: { c: 0x7c8086, pocket: 1 }, boots: { c: 0x2a2422, tall: 1 } },
+    { id: 'crew_ferro', name: 'Ferro', build: 'stout', h: 1.2, head: 0.82, weathered: 1, skin: 0x5a3524, brow: { a: 0.05, w: 1.7, c: 0xe0dcd4 }, beard: { s: 'short', c: 0xe8e4dc }, top: { s: 'shirt', c: 0x5a3424, bare: 1, roll: 1 }, apron: 0x5a3a28, apronW: 0.12, apronPat: soot(0x1a1210, 0.9), gaunt: { c: 0x8a8e94, k: 1, rim: 0xb0b4ba, g: 0.8, right: 1 }, gloves: [0x5a3524, 0x8a8e94], belt: { c: 0x2a1e18, b: 0xa89868 }, legs: { c: 0x2e2a2a }, boots: { c: 0x1e1816, tall: 1 }, prop: 'glass', propC: [0xb87038, 0x9a8a70] },
+    { id: 'crew_dottie', name: 'Dottie', build: 'slim', h: 0.86, head: 1.0, weathered: 1, skin: 0xf0b48c, blush: 0xe8604a, freckles: 0xb8623c, hair: { s: 'twin', c: 0xd8a040, tie: 0xc02a1e }, hat: { s: 'goggles', c: 0x4a4e54, strap: 0x2c2420 }, brow: { a: -0.4 }, top: { s: 'suit', c: 0xe0701e, collar: 0x5a4a42, cuff: 0x5a4a42, stripe: 0xf0e0b0, stripes: [0.075], stripeW: 0.012, pat: soot(0x5a2a14, 0.7) }, gaunt: { c: 0x6a4a30, k: 0.7 }, gloves: 0x6a4a30, belt: { c: 0x3a2a20, b: 0xb0b4ba }, legs: { c: 0xe0701e, pat: soot(0x5a2a14, 0.7) }, boots: { c: 0x2c2420, tall: 1 } },
+    { id: 'crew_zeb', name: 'Zeb', build: 'slim', h: 0.98, head: 0.94, weathered: 1, skin: 0xe0b090, hair: { s: 'sides', c: 0xa8a49c }, brow: { a: -0.6, w: 1.2, c: 0x9a968e }, top: { s: 'tunic', c: 0xa03024, long: 0.4, collar: 0xe0d8c4, cuff: 0x701e18, flare: 0.022 }, satchel: { c: 0x5a3a26 }, belt: { c: 0x3a2418, b: 0xc09a48 }, legs: { c: 0x46403c }, boots: { c: 0x2a201c }, prop: 'slate', propC: [0x4a3020, 0xe0d8c4, 0x9a8a70] },
+    // ── Arix ──
+    { id: 'crew_kith', name: 'Kith', build: 'slim', h: 1.12, head: 0.88, weathered: 1, skin: 0xecc8b0, hair: { s: 'swept', c: 0x26262c }, brow: { a: 0.35, w: 1.3, c: 0x1c1c20 }, frown: 1, top: { s: 'coat', c: 0x1e3048, long: 0.52, flare: 0.026, collar: 0x16243a, col: 'stand', cuff: 0x16243a, line: 0x16243a }, marks: [['f', -0.03, 0.12, 0.014, 0.005, 0xd8dce4], ['f', 0.03, 0.12, 0.014, 0.005, 0xd8dce4]], legs: { c: 0x1a2434 }, boots: { c: 0x101418, tall: 1 }, prop: 'slate', propC: [0x3a4048, 0xf0f0f0, 0xb82a20] },
+    { id: 'crew_lorne', name: 'Lorne', build: 'slim', head: 0.93, skin: 0xb88a5c, hair: { s: 'bun', c: 0x17130f }, brow: { a: -0.25, w: 1.1, c: 0x17130f }, top: { s: 'tunic', c: 0xeeece6, long: 0.38, collar: 0xeeece6, cuff: 0xd8d4cc, flare: 0.022 }, belt: { c: 0xb82a20, sash: 1, h: 0.022 }, apron: 0xf4f2ec, apronY: 0.12, legs: { c: 0x5a5e66 }, boots: { c: 0x2c2e34 }, prop: 'glass', propC: [0xe8a060, 0xd8dce4] },
+    { id: 'crew_nessa', name: 'Nessa', build: 'stout', head: 0.9, weathered: 1, skin: 0x8e4e34, hair: { s: 'braid', c: 0x1c1410 }, hat: { s: 'hard', c: 0xe87a1e, lamp: 0xfff0d0 }, brow: { a: 0.3, w: 1.4 }, top: { s: 'suit', c: 0xc8ccd2, collar: 0xb82a20, cuff: 0xb82a20, line: 0xb82a20, lineW: 0.01 }, harness: 0xb82a20, cross: { c: 0xd8c090 }, belt: { c: 0x3a3c42, b: 0xd8a040, h: 0.02 }, gloves: 0xe0a040, legs: { c: 0xb8bcc4, pocket: 1 }, boots: { c: 0x34363c, tall: 1 } },
+    { id: 'crew_tibor', name: 'Tibor', build: 'slim', head: 0.95, skin: 0xf4e0d4, blush: 0xe8c0b0, hair: { s: 'tousled', c: 0x2c2420 }, brow: { a: 0.7, w: 1.4, c: 0x2c2420 }, frown: 1, headset: [0xe08a30, 0x2c2e34], top: { s: 'coat', c: 0xf0f0f0, long: 0.5, shirt: 0x5a6a80, collar: 0xe0e2e6, lapel: 0xe0e2e6, open: 0.04, cuff: 0xe0e2e6, pocket: 1, flare: 0.026 }, legs: { c: 0x4a4e58 }, boots: { c: 0x3a3c42 } },
   ];
 
   // Teams: what they all wear, and what is each one's own.
@@ -57094,6 +57529,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HallRig;
   team('dusk_hand', 'Hauler', { top: { s: 'parka', c: 0x5a6e88, long: 0.24, collar: 0xb8a894, cuff: 0xb8a894, stripe: 0xc8783a, stripes: [0.075], stripeW: 0.014, wide: 1.1 }, gloves: 0x6a4a34, legs: { c: 0x4a4644 }, boots: { c: 0x5a4030, tall: 1, cuff: 0xb8a894 } }, [{ ...B, hat: { s: 'beanie', c: 0xa84a30 } }, { ...D, hat: { s: 'ushanka', c: 0x4a4238, c2: 0x9a8a74, y: 0.05 } }, { ...E, hat: { s: 'beanie', c: 0x3a5a7a, ties: 1 } }, { ...C, hat: { s: 'hood', c: 0x5a6e88, c2: 0xb8a894 } }]);
   team('sorn_hand', 'Drover', { top: { s: 'robe', c: 0xc0985c, long: 0.56, collar: 0x8a5a34, cuff: 0x8a5a34, wide: 1.2, flare: 0.03, pat: soot(0x7a5a34, 0.6) }, belt: { c: 0x3f7a74, sash: 1 }, legs: { c: 0x6a543c }, boots: { c: 0x5a3c28 } }, [{ ...B, hat: { s: 'wrap', c: 0x3f7a74 } }, { ...A, hat: { s: 'straw', c: 0xc8a058, band: 0xa8482c, w: 0.25 } }, { ...D, skin: 0x7c4c30, hat: { s: 'wrap', c: 0xa8482c } }, { ...C, hat: { s: 'hood', c: 0x9a6a3c, c2: 0xc0985c }, neck: { s: 'scarf', c: 0x8c2f28 } }]);
   team('wreck_hand', 'Cutter', { top: { s: 'suit', c: 0x5a5c48, collar: 0x3c3e30, cuff: 0x3c3e30, side: 0x44463a, pat: soot(0x1c1d16, 0.9) }, belt: { c: 0x3a2a20, b: 0x9aa0a4 }, gloves: 0x6a4a2c, legs: { c: 0x5a5c48, pat: soot(0x1c1d16, 0.9) }, boots: { c: 0x26201c, tall: 1 } }, [{ ...B, hat: { s: 'welder', c: 0x4a4e44, lens: 0x20242a } }, { ...A, hat: { s: 'hard', c: 0x9aa02c, lamp: 0xd8ffb0 } }, { ...D, goggles: { c: 0x6a5a3c, strap: 0x2c201a, lens: 0x6a9a6a } }, { ...E, hat: { s: 'cap', c: 0x6a3a24 }, apron: 0x4a2f20 }]);
+  team('vesper_hand', 'Gunner', { top: { s: 'jacket', c: 0x26272d, shirt: 0x3a3c44, collar: 0xb52a20, cuff: 0xb52a20, line: 0xb52a20, lineW: 0.01 }, epaul: 0x3a3c44, belt: { c: 0x121214, b: 0xc8ccd4 }, gloves: 0x1a1a1e, legs: { c: 0x2c2e34 }, boots: { c: 0x121214, tall: 1 } }, [{ ...A, hair: { s: 'crop', c: 0x6a4a30 } }, { ...B, hat: { s: 'cap', c: 0x26272d, band: 0xb52a20 } }, { ...C, hat: { s: 'cap', c: 0x26272d, band: 0xb52a20 } }, { ...E, hair: { s: 'bun', c: 0x8a4a2c } }]);
+  team('cinder_hand', 'Forge hand', { top: { s: 'suit', c: 0x8a4a20, collar: 0x4a3a34, cuff: 0x4a3a34, stripe: 0xd8b070, stripes: [0.075], stripeW: 0.012, pat: soot(0x1c1210, 0.95) }, belt: { c: 0x2a1e18, b: 0x9aa0a4 }, gloves: 0x3a2a22, legs: { c: 0x6a3a1c, pat: soot(0x1c1210, 0.95) }, boots: { c: 0x1c1614, tall: 1 } }, [{ ...B, hat: { s: 'welder', c: 0x3a3634, lens: 0xff8a30 } }, { ...D, apron: 0x4a2f20, goggles: { c: 0x4a4038, strap: 0x2c201a, lens: 0xe08030 } }, { ...C, hat: { s: 'hard', c: 0xb8501c, lamp: 0xffd090 } }, { ...A, mask: 0x4a4440, hat: { s: 'beanie', c: 0x3a3230 } }]);
+  team('arix_hand', 'Tether crew', { weathered: 0, top: { s: 'suit', c: 0xdcdfe3, collar: 0xb82a20, cuff: 0xb82a20, side: 0xb82a20, smooth: 1, g: 0.3 }, belt: { c: 0x3a3c42, b: 0xc8ccd4 }, gloves: 0x9aa0a8, legs: { c: 0xc8ccd2 }, boots: { c: 0x4a4e56, tall: 1 } }, [{ ...A, hat: { s: 'cap', c: 0xb82a20 } }, { ...B, hat: { s: 'hard', c: 0xe8eaee, lamp: 0xfff4e0 } }, { ...C }, { ...E, headset: [0xb82a20, 0x3a3c42] }]);
   for (const l of LOOKS) CharRig.LOOKS[l.id] = l;
 })();
 // room_rig.js — one-room interiors for the walkable worlds, drawn once into cached pictures.
