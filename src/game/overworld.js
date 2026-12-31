@@ -2532,16 +2532,16 @@ const OVERWORLD = (() => {
   const friendAt = (world, slot) => friendLvl(world.sv, world.def.folk[slot].id), forgeCut = world => 1 - 0.1 * Math.min(2, friendAt(world, 1));
   // The next step somebody has still to speak of, or 0. A step at which nothing new is given has no words.
   function nextStep(world, def) {
-    const lvl = friendLvl(world.sv, def.id); if (!lvl) return 0; const { up = 0 } = world.sv.bond[def.id] || {}, R = rowOf(world, def), G = NEIGHBOURS.GIVES[NEIGHBOURS.PLACES[def.slot]] || R.story || [];
+    const lvl = friendLvl(world.sv, def.id); if (!lvl) return 0; const { up = 0 } = world.sv.bond[def.id] || {}, R = rowOf(world, def), G = R.gives || R.story || [];
     for (let n = up + 1; n <= lvl; n++) if (G[n - 1]) return n; return up < 4 && lvl === 3 && R.keepsake && (world.sv.told[def.id] || []).length >= FAMILY ? 4 : 0;
   }
   // They speak of it: the words. What is given once is given here.
   function takeStep(world, def, n) {
     const sv = world.sv, R = rowOf(world, def); (sv.bond[def.id] = sv.bond[def.id] || {}).up = n;
     if (n === 4) { say(def.name + ' gave you ' + R.keepsake[0] + '.', '#ffb3c6', 4); return R.keepsake.slice(1); }
-    if (def.slot === 4) return [showFind(world) ? NEIGHBOURS.GIVES.child[n - 1] : NEIGHBOURS.KNOWN];
+    if (def.slot === 4) return [showFind(world) ? R.gives[n - 1] : NEIGHBOURS.KNOWN];
     if (def.slot === 5) { const name = showPlace(world, n).replace(/^The /, 'the '); say('Your map opens round ' + name + '.', '#ffd98a', 4); return R.story[n - 1].map(l => l.replace(/\{v\}/g, name)); }
-    return [NEIGHBOURS.GIVES[NEIGHBOURS.PLACES[def.slot]][n - 1]];
+    return [R.gives[n - 1]];
   }
   // f(the land e lies on), with the grid set to its size
   function onLandOf(top, e, f) { if (top.areas) return inArea(top, e.area || top.areas.L.home, f); const size = [MW, MH]; [MW, MH] = top.plan.size; try { return f(top); } finally { [MW, MH] = size; } }
