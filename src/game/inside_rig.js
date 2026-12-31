@@ -248,7 +248,7 @@ const InsideRig = (() => {
     let best = null; for (let i = 0; i < 60 && !(best && best.fine); i++) { const q = attempt(chance(seed * 131 + i)); if (!best || q.score > best.score) best = q; }
     const places = {}, starts = {}, all = [...best.floor_, ...best.walls_], count = { small: 0, large: 0, wall: 0 }; for (const q of all) { const { from, least, ...rest } = q, id = q.kind[0] + count[q.kind]++; places[id] = { id, ...rest }; if (from) starts[id] = [from, 0, 0]; }
     for (const p of Object.values(places)) if (p.kind === 'large') p.hides = Object.values(places).filter(q => q.kind === 'wall' && !q.out && before(q.side, cellsOf(p), q.along)).map(q => q.id);
-    return schemes[key] = { places, starts, full: best.full, fixed: base.things.slice(0, n), lamp: base.hung.slice(0, 1), dome: B.dome,
+    return schemes[key] = { places, starts, full: best.full, size: [w, h], fixed: base.things.slice(0, n), lamp: base.hung.slice(0, 1), dome: B.dome,
       rug(name) { const P = PIECES[name], was = base.things.slice(n).find(t => PIECES[t[0]].flat); if (was && PIECES[was[0]].size + '' === P.size + '') return was.slice(1, 3).concat(was[3].turn); const c = was ? [was[1] + PIECES[was[0]].size[was[3].turn ? 1 : 0] / 2, was[2] + PIECES[was[0]].size[was[3].turn ? 0 : 1] / 2] : [w / 2, h / 2]; let top = null;
         for (const t of [0, 1]) { const [a, b] = t ? [P.size[1], P.size[0]] : P.size; for (let y = 0; y <= h - b; y++) for (let x = 0; x <= w - a; x++) { const bad = G.cells(P, [x, y, t]).filter(q => own.has(num(...q)) || gone(...q)).length, v = bad * 9 + hypot(x + a / 2 - c[0], y + b / 2 - c[1]); if (!top || v < top[0]) top = [v, x, y, t]; } } return top.slice(1); } };
   }
@@ -262,10 +262,14 @@ const InsideRig = (() => {
     const T = FURNISHING.THINGS[id], p = scheme.places[place]; if (!T || !p) return false; if (T.kind === 'wall' || p.kind === 'wall') return T.kind === p.kind && !Object.values(scheme.places).some(q => q.hides && q.hides.includes(place) && isTall(at[q.id]));
     const P = pieceOf(id); return (p.kind === 'large' || T.kind === 'small') && P.size[0] <= p.wide && (P.high || 1) <= p.top && !(isTall([id]) && p.hides && p.hides.some(q => at[q]));
   }
-  // What was chosen in one house, in another: whatever has no place there any more takes the first that fits, else it waits in the box.
-  function settle(scheme, home) {
-    const at = {}, box = [...home.box || []], left = []; for (const id in home.at) { const q = home.at[id]; if (FURNISHING.PRICE[id]) at[id] = q; else if (fits(scheme, at, id, q[0])) at[id] = q; else left.push(q); }
-    for (const q of left) { const id = Object.keys(scheme.places).find(id => !at[id] && fits(scheme, at, id, q[0])); if (id) at[id] = q; else box.push(q); } return { at, box };
+  // Where a place is in its room, back corner to front corner 0 to 1, and how high.
+  const lies = ({ size: [w, h] }, p) => p.kind !== 'wall' ? [(p.x + (p.turn ? 1 : p.wide) / 2) / w, (p.y + (p.turn ? p.wide : 1) / 2) / h, 0] : p.side === 'n' ? [p.along / w, 0, 1] : [0, p.along / h, 1];
+  // What was chosen in one house, in another. from: the places of the house it stood in, if that was another: then each thing goes to the nearest
+  // place that fits, the large ones first. Else whatever has no place any more takes the first that fits. What finds none waits in the box.
+  function settle(scheme, home, from) {
+    const at = {}, box = [...home.box || []], left = [], all = Object.values(scheme.places); for (const id in home.at) { const q = home.at[id]; if (FURNISHING.PRICE[id] || !from && fits(scheme, at, id, q[0])) at[id] = q; else left.push([q, from && from.places[id]]); }
+    const bulk = ([q]) => FURNISHING.THINGS[q[0]].kind === 'large' ? pieceOf(q[0]).size[0] + isTall(q) / 2 : 0; if (from) left.sort((a, b) => bulk(b) - bulk(a));
+    for (const [q, was] of left) { const can = all.filter(p => !at[p.id] && fits(scheme, at, p.id, q[0])), far = p => (p.kind === was.kind ? 0 : 2) + hypot(...lies(scheme, p).map((v, i) => v - lies(from, was)[i])), p = was ? can.sort((a, b) => far(a) - far(b))[0] : can[0]; if (p) at[p.id] = q; else box.push(q); } return { at, box };
   }
   // The row as the player has it: floor and curtains.
   function chosen(row, world, home, F) {
