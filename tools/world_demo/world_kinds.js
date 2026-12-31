@@ -52,6 +52,12 @@ const OWN = {
     'node:berry_cactus': stages(['prickly', 1], ['prickly', 0]), 'node:berry_desertfig': stages(['bush', 1], ['bush', 0]),
     'node:tree_acacia': tree(['acacia', 0]), 'node:tree_cactus_a': tree(['cactus', 0]), 'node:tree_cactus_b': tree(['cactus', 1]), 'node:tree_joshua': tree(['joshua', 0]), 'deco:tree_acacia': any('acacia'), 'deco:tree_cactus_a': any('cactus', 0), 'deco:tree_cactus_b': any('cactus', 1), 'deco:tree_joshua': any('joshua'),
   },
+  vesper: { crops: ['corn', 'glowfruit', 'grape'], lacks: [],
+    'landmark:choir': any('choir'), 'landmark:steps': any('great_steps'), 'landmark:caps': any('giant_caps'), 'landmark:listener': any('listener'),
+    'node:rock_a': cut('mossrock', 0), 'node:rock_b': cut('mossrock', 1), 'node:rock_crystal': worked('gemrock'), 'node:rock_a/ore': ore(0), 'node:rock_b/ore': ore(1), 'node:rock_crystal/ore': ore(1), 'node:rock_a/rubble': RUBBLE, 'node:rock_b/rubble': RUBBLE, 'node:rock_crystal/rubble': RUBBLE,
+    'node:berry_glow': stages(['glowbush', 1], ['glowbush', 0]), 'node:berry_vine': stages(['tangle', 1], ['tangle', 0]),
+    'node:tree_jungle_a': tree(['jungle', 0]), 'node:tree_jungle_b': tree(['jungle', 1]), 'node:tree_crystal': tree(['crystal_tree', 0]), 'node:tree_fern': tree(['tree_fern', 0]), 'deco:tree_jungle_a': any('jungle', 0), 'deco:tree_jungle_b': any('jungle', 1), 'deco:tree_crystal': any('crystal_tree'), 'deco:tree_fern': any('tree_fern'),
+  },
 };
 const modelsOf = world => { const { crops, lacks = [], ...own } = OWN[world], all = { ...MODELS, ...own }; for (const sp of crops) all['crop:' + sp] = stages(...[0, 1, 2].map(t => ['crop_' + sp, t])); for (const k of lacks) delete all[k]; return all; };
 // The sheets of sheet.js: piece, or piece:kind,kind. A house of the patch leads each for the size.
@@ -67,6 +73,7 @@ const OWN_SHEETS = {
   dusk: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'great_lantern', 'coil', 'frozen_falls', 'watch_bell', 'pine', 'frost_oak', 'spire', 'ice_rock', 'frost_bush', 'crop_leek', 'crop_turnip', 'crop_frostberry'] },
   cinder: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'kiln', 'ember_peak', 'stayers', 'stone_organ', 'ember_tree', 'thorn', 'char_spire', 'columns', 'fire_rock', 'obsidian', 'fire_cactus', 'crop_pepper', 'crop_gourd', 'crop_root'] },
   sorn: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'waiting_ship', 'great_valve', 'windgate', 'long_bones', 'acacia', 'cactus', 'joshua', 'palm', 'banded', 'scrap', 'prickly', 'crop_bean', 'crop_melon', 'crop_pear'] },
+  vesper: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'choir', 'great_steps', 'giant_caps', 'listener', 'great_tree', 'jungle', 'crystal_tree', 'tree_fern', 'mossrock', 'gemrock', 'glowbush', 'tangle', 'fence:15', 'crop_corn', 'crop_glowfruit', 'crop_grape'] },
 };
 const WORLDS = Object.keys(OWN), sheetsOf = world => ({ ...SHEETS, ...OWN_SHEETS[world] });
 
