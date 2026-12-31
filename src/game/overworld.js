@@ -266,7 +266,7 @@ const OVERWORLD = (() => {
       },
       folk: [
         { id: 'mara', name: 'Mara', quest: 'q_carrots', chat: ['Morning. Your beds look thirsty.', 'Tomatoes want five days. Worth every one.', 'The well never runs dry. Never has.'] },
-        { id: 'bram', name: 'Bram', quest: 'q_stone', chat: ['Forge is warm now. Sit if you like.', 'Rocks regrow slow out here. Mind your take.', 'Ship of yours makes a racket landing.'] },
+        { id: 'bram', name: 'Bram', quest: 'q_stone', chat: ['Forge is cold. Sit anyway, if you like.', 'Rocks regrow slow out here. Mind your take.', 'Ship of yours makes a racket landing.'] },
         { id: 'tessa', name: 'Tessa', chat: ['Buying and selling. Seeds are fresh.', 'Carrots sell best off-world.'] },
         { id: 'holt', name: 'Mayor Holt', quest: 'q_wood', chat: ['Small town. Good people. Stay a while.', 'The plaza well is the oldest thing here.'] },
         { id: 'pip', name: 'Pip', chat: ['Did you fly here? Really? Can I see the ship?', 'I saw a butterfly the size of my hand!', 'Race you to the well!', 'There is a whole ship lying at the far end of the long lake! I am not allowed to climb it.'] },
@@ -463,7 +463,9 @@ const OVERWORLD = (() => {
       sv.mw = MW; sv.mh = MH; sv.ox = ox; sv.oy = oy; }
     const def = { day: 1, time: DAY_START + 2, can: CAN_HOLDS[0], weather: 'clear' };
     for (const k of Object.keys(def)) if (typeof sv[k] !== typeof def[k] || (typeof sv[k] === 'number' && !isFinite(sv[k]))) sv[k] = def[k];
-    for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats', 'plots', 'marks', 'sprinklers', 'lanterns', 'domes', 'chest', 'town']) if (!isObj(sv[k])) sv[k] = {};
+    for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats', 'plots', 'marks', 'sprinklers', 'lanterns', 'domes', 'chest', 'town', 'told']) if (!isObj(sv[k])) sv[k] = {};
+    const L = sv.last; if (!isObj(L) || !(L.t >= 0) || !['seen', 'hold', 'often'].every(k => isObj(L[k])) || !Array.isArray(L.hulls)) delete sv.last; sv.news = Array.isArray(sv.news) ? sv.news.filter(q => isObj(q) && NEIGHBOURS.SHARED[q.k] && q.b > 0 && q.n > 0).slice(0, NEWS) : [];
+    for (const k in sv.told) if (!Array.isArray(sv.told[k])) delete sv.told[k];
     sv.house = clamp(sv.house | 0, 1, 3); for (const k of Object.keys(sv.chest)) if (!GD(k) || !(sv.chest[k] > 0)) delete sv.chest[k]; for (const k of Object.keys(sv.town)) if (!TOWN[k] || !(sv.town[k] > 0)) delete sv.town[k];
     sv.tilled = Array.isArray(sv.tilled) ? sv.tilled.filter(i => Number.isInteger(i) && i >= 0 && i < MW * MH) : [];
     sv.tilled = Array.from(new Set(sv.tilled));
@@ -1097,7 +1099,7 @@ const OVERWORLD = (() => {
     milk(sv.barn, sv.day); const brought = lands.slice(1).reduce((n, { tract }) => n + harvestLand(tract, sv.day), 0); if (sv.orders) fillOrders(world);
     const news = [buildTown(world), tickEvents(world), brought && brought + ' crops brought to your barn'].filter(Boolean).join('. '), due = (sv.orders || []).filter(o => o.until === sv.day).map(o => many(o.n, o.k)).join(', ');
     if (sv.flags.mayor) { const levy = 15 * farmsOwned(world) + 20; s_credits(world, levy); sv.stats.levy = (sv.stats.levy | 0) + levy; }
-    rebuildSolid(world); clearSpots(world); settleFolk(world); freshModels(world); at.player.freeing = true;   // something new may stand where he does
+    if (world.state) notice(world, world.state); rebuildSolid(world); clearSpots(world); settleFolk(world); freshModels(world); at.player.freeing = true;   // something new may stand where he does
     world.card = { text: 'Day ' + sv.day, sub: (R && !old ? R.card + (news ? '. ' + news : '') : news || (sv.weather !== 'clear' ? WD.sub : viaSleep ? 'You slept well' : 'A new morning')) + (due ? '. Last day for an order: ' + due : ''), t: 3.2 };
     sfx('ow_morning');
   }
@@ -1888,11 +1890,11 @@ const OVERWORLD = (() => {
     const sv = world.sv, q = def.quest && world.def.quests[def.quest], st = q ? sv.quests[def.quest] | 0 : -1;
     return untold(world, def) || (st === 0 && questOpen(world, def.quest)) ? '!' : st === 1 && inHand(world, q) ? '✓' : def.gift && !sv.flags['gift_' + def.id] ? '!' : null;
   }
-  // Asked over the counter, or at the door without WebGL: news of a job first, then the trade. Whoever puts a job off gets the trade at once.
+  // Asked over the counter, or at the door without WebGL: a job or news first, then the trade. Whoever puts a job off gets the trade at once.
   const MENU = { shop: (world, s) => openShop(world, s), board: (world, s) => openHall(world, s), forge: (world, s) => openForge(world, s), cantina: openMeal, bed: openBed };
   function serve(world, s, b) {
     const n = world.npcs.find(n => LIVES[n.def.slot] === b.id), menu = () => MENU[b.use](world, s);
-    if (n && !n.later && business(world, n.def)) { n.menu = () => { n.later = true; menu(); }; openTalk(world, s, n); } else menu();
+    if (n) n.menu = () => { n.later = true; menu(); }; if (n && (!n.later && business(world, n.def) || hasNews(world, n.def))) openTalk(world, s, n); else menu();
   }
   const talkKey = (world, slot) => { const n = world.npcs.find(n => n.def.slot === slot); return n && (indoors(world) || !RoomRig.available()) ? [['talk', 'Talk to ' + n.name.split(' ').pop(), '#cfd6e0']] : []; };
   function useThing(world, s, e) {
@@ -2369,11 +2371,62 @@ const OVERWORLD = (() => {
       choices: [...up.map(k => ['Take up the ' + nm(k), put(k, i, false)]), ...set.map(k => ['Set the ' + nm(k) + ' here', put(k, k === 'dome' ? domeSpot(world, i) : i, true)]), ['Leave it', null]] });
   }
 
+  // ── what the people know of the player: content/neighbours.js ────────────
+  // On landing, each morning and on lifting off a world compares the player with how it last saw him. What has changed is news, and waits for somebody who cares about it.
+  //   sv.last   { t: clock(), seen: { kind: a count, or a bit for each }, hulls: [key], hold: { good: n }, often: { kind: how often it was news }, calls: greetings so far }
+  //   sv.news   [{ k: kind, v: what, n: the how manieth of its kind, b: it came with the b-th lot of news, by: who has said it, a bit a place }], newest first
+  //   sv.told   { id: ['kind:what', ...] }: what was talked about with whom, a kind once, the latest first
+  const NEWS = 8, HARD = 0.5, rowOf = (world, def) => (NEIGHBOURS.WORLDS[world.key] || {})[NEIGHBOURS.PLACES[def.slot]] || {}, clockOf = s => (s.clock0 || 0) + (s.t || 0);
+  const bits = (list, f) => list.reduce((m, x, i) => f(x) ? m | 1 << i : m, 0), abroadIn = (world, s) => Object.fromEntries(cargoKeys().filter(k => GD(k).home && GD(k).home !== world.key && held(s, k)).map(k => [k, held(s, k)])), hullOf = s => ((s.ships || []).find(q => q.id === s.activeShipId) || {}).hullKey;
+  const seenNow = (world, s) => { const { sv } = world; return {
+    lost: s.shipsLost | 0, level: s.level | 0, sector: (s.sectors || []).filter(q => q.paid).length, outpost: s.capturedOutpostCount | 0, deep: s.maxDangerReached | 0, station: s.ships ? bits(ForgeWorld.getStations(), q => q.discovered) : 0,
+    order: sv.stats.orders | 0, harvest: sv.stats.harvest ? 1 : 0, house: sv.house, animal: sv.barn.length, job: bits(world.def.folk, f => f.quest && sv.quests[f.quest] === 2), town: bits(Object.keys(TOWN), id => sv.town[id] <= sv.day), ring: bits(Object.keys(RINGS), k => hasRing(k, s)) }; };
+  // What of it has a name: the last of those that are new.
+  const WHICH = { level: (w, s) => s.level, deep: (w, s) => s.maxDangerReached, animal: ({ sv }) => sv.barn[sv.barn.length - 1].name, station: (w, s, i) => ForgeWorld.getStations()[i].id, job: (w, s, i) => w.def.folk[i].id, town: (w, s, i) => Object.keys(TOWN)[i], ring: (w, s, i) => Object.keys(RINGS)[i] };
+  // worn: what is left of hull and armour, 0 to 1, when he has just landed; else he was here all the time, and only what he did here is news.
+  function notice(world, s, worn) {
+    const { sv } = world, L = sv.last, now = seenNow(world, s), hull = hullOf(s), hold = abroadIn(world, s), fresh = [], landed = worn != null;
+    if (L) for (const k in now) { const more = now[k] - (L.seen[k] === undefined ? now[k] : L.seen[k]); if (more > 0) fresh.push([k, WHICH[k] && WHICH[k](world, s, 31 - Math.clz32(now[k] & ~L.seen[k]))]); }
+    if (L && hull && !L.hulls.includes(hull)) fresh.push(['ship', hull]); if (L && landed && clockOf(s) - L.t >= LAND.workDay * 60) fresh.push(['away']);
+    if (landed) { if (worn < HARD) fresh.push(['hurt']); const more = Object.keys(hold).filter(k => hold[k] > ((L && L.hold[k]) | 0)).sort((a, b) => !!SEEDS[b] - !!SEEDS[a] || hold[b] - hold[a]); if (more.length) fresh.push(['cargo', more[0]]); }
+    const often = L ? L.often : {}, b = sv.news.length ? sv.news[0].b + 1 : 1;
+    if (fresh.length) sv.news = [...fresh.map(([k, v]) => ({ k, v, n: often[k] = (often[k] | 0) + 1, b, by: 0 })), ...sv.news.filter(q => !fresh.some(f => f[0] === q.k))].slice(0, NEWS);
+    sv.last = { t: clockOf(s), seen: now, hulls: [...new Set([...(L ? L.hulls : []), ...(hull ? [hull] : [])])], hold, often, calls: L ? L.calls : 0 };
+  }
+  // The news somebody has not talked about yet, the latest first, then what matters most to them; nobody is told what was done for themselves.
+  const cares = (world, def, q) => (rowOf(world, def).news || {})[q.k] && !(q.by & 1 << def.slot) && !(q.k === 'job' && q.v === def.id);
+  const hasNews = (world, def) => def.slot >= 0 && !world.host && world.sv.news.some(q => cares(world, def, q));
+  function newsFor(world, def) { const order = Object.keys(rowOf(world, def).news || {}); return world.sv.news.filter(q => cares(world, def, q)).sort((a, b) => b.b - a.b || order.indexOf(a.k) - order.indexOf(b.k))[0]; }
+  function inWords(world, text, k, v) {
+    const name = v == null ? '' : k === 'ship' ? CONFIG.hulls[v].name : k === 'station' ? ForgeWorld.getStations().find(q => q.id === v).name : k === 'job' ? world.def.folk.find(f => f.id === v).name : k === 'town' ? TOWN[v].name.toLowerCase() : k === 'ring' ? WORLD_DEFS[v].name : String(v), goods = GD(v) ? many(2, v).slice(2).toLowerCase() : '';
+    return text.replace(/\b(A|a) \{v\}/g, (all, a) => (/^[AEIOU]/.test(name) ? a + 'n ' : a + ' ') + name).replace(/\{v\}/g, name).replace(/\{goods\}/g, goods).replace(/\{Goods\}/g, goods && goods[0].toUpperCase() + goods.slice(1)).replace(/\{from\}/g, goods && WORLD_DEFS[GD(v).home].name);
+  }
+  function share(world, def, k, v) { const was = world.sv.told[def.id] || []; world.sv.told[def.id] = [v == null ? k : k + ':' + v, ...was.filter(q => q.split(':')[0] !== k)]; }
+  // Somebody says their next piece of news: the words, or null.
+  function tell(world, def) { const q = hasNews(world, def) && newsFor(world, def); if (!q) return null; const l = rowOf(world, def).news[q.k]; q.by |= 1 << def.slot; share(world, def, q.k, q.v); return inWords(world, l[(q.n - 1) % l.length], q.k, q.v); }
+  const smallTalk = (world, def, i) => { const q = (rowOf(world, def).now || []).find(q => q[0] === i && world.sv.quests[q[1]] === 2); return q ? q[2] : def.chat[i]; };
+  // The dock hand is at the pad when somebody lands, whatever the hour: looks up, takes two steps towards him and says a line about this flight. No tap, nothing to close.
+  // world.hail: { n, first, t: s since the picture came, text, till }. Whoever walks off before has not heard it, and is told in a talk.
+  const HAIL = { from: 4.2, to: 2.6, wait: 0.4, lasts: 5, far: 7 };   // tiles from the hero, seconds
+  function comeOver(world, first) {
+    const n = world.npcs.find(n => n.def.slot === 6), p = world.player, t = v => Math.floor(v / T); if (!n) return; const way = findPath(world, t(p.x), t(p.y), t(n.x), t(n.y), p.x, p.y) || []; let from = p, left = HAIL.from * T;
+    for (const q of [...way, null]) { const d = q && Math.hypot(q.x - from.x, q.y - from.y); if (!q || d >= left) { if (q) Object.assign(n, { x: from.x + (q.x - from.x) * left / d, y: from.y + (q.y - from.y) * left / d }); break; } left -= d; from = q; }
+    Object.assign(n, { in: null, path: null, walking: false, wait: 9 }); world.hail = { n, first, t: 0 };
+  }
+  function tickHail(world, dt) {
+    const h = world.hail, { n } = h, p = world.player, d = Math.hypot(n.x - p.x, n.y - p.y) / T, t = v => Math.floor(v / T); if (world.fadeDir) return;
+    if (!world.npcs.includes(n) || d > HAIL.far || world.dlg) { topOf(world).hail = null; return; } h.t += dt; n.wait = 2;
+    if (h.text) { n.talkT = 0.1; if (h.t > h.till) topOf(world).hail = null; return; }
+    if (h.t < HAIL.wait) return; if (!h.came) { h.came = true; if (d > HAIL.to) { const way = findPath(world, t(n.x), t(n.y), t(p.x), t(p.y), n.x, n.y); if (way && way.length) n.path = way; } }
+    if (d <= HAIL.to) n.path = null; if (n.path && h.t < 2.5 || world.card) return;
+    const { sv } = world, R = rowOf(world, n.def); h.text = h.first ? R.first : tell(world, n.def) || R.greet[sv.last.calls++ % R.greet.length]; h.till = h.t + HAIL.lasts; n.path = null; sfx('ow_talk');
+  }
+
   // ── dialog ───────────────────────────────────────────────────────────────
   function openDialog(world, d) { if (d.npc) world.player.talk = 1.9; world.player.carry = null; d.shown = 0; world.dlg = d; world.player.path = null; world.player.act = null; world.player.work = null; world.player.queue = null; sfx('ow_talk'); }
   const untold = (world, def) => def.slot === 0 && !!ruleOf(world) && !world.sv.flags.rule_told;   // the farmer explains the world's rule, once
   function openTalk(world, s, npc) {
-    if (world.host) { npc.talkT = 3; return world.host.talk(npc); } if (npc.met) { npc.talkT = 3; return openMet(world, s, npc.met); }
+    const { menu = null } = npc; if (world.host) { npc.talkT = 3; return world.host.talk(npc); } if (npc.met) { npc.talkT = 3; return openMet(world, s, npc.met); }
     const def = npc.def, sv = world.sv, q = def.quest && world.def.quests[def.quest], st = def.quest ? (sv.quests[def.quest] | 0) : 2;
     npc.talkT = 3; npc.path = null;
     const lines = (arr, then) => openDialog(world, { name: def.name, npc, lines: arr, li: 0, text: arr[0], then });
@@ -2381,16 +2434,16 @@ const OVERWORLD = (() => {
     // friendship: first chat of the day is worth a point; growers hand a friend a seed
     if (sv.talked[def.id] !== sv.day) { sv.talked[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 1; if (def.gift && friendLvl(sv, def.id) >= 1) { s.seedBag[def.gift] = (s.seedBag[def.gift] | 0) + 1; say(def.name + ' slips you a ' + SEEDS[def.gift].name.toLowerCase() + ' seed.', '#9fd36a'); } }
     if (def.gift && !sv.flags['gift_' + def.id]) { sv.flags['gift_' + def.id] = 1; s.seedBag[def.gift] = (s.seedBag[def.gift] | 0) + 3; lines(['New neighbour! Here, take some ' + SEEDS[def.gift].name.toLowerCase() + ' seeds. They like this soil.'], null); say('+3 ' + SEEDS[def.gift].name + ' seeds', '#9fd36a'); return; }
-    if (q && st === 0 && questOpen(world, def.quest)) { lines(q.intro, () => openDialog(world, { name: def.name, npc, text: 'Take the job?', choices: [['Accept', () => { sv.quests[def.quest] = 1; sfx('ow_quest'); say('Quest accepted: ' + Object.keys(q.need).map(k => q.need[k] + ' ' + GD(k).name.toLowerCase()).join(', '), '#ffd98a', 3); }], ['Later', npc.menu || null]] })); return; }
+    if (q && st === 0 && questOpen(world, def.quest)) { lines(q.intro, () => openDialog(world, { name: def.name, npc, text: 'Take the job?', choices: [['Accept', () => { sv.quests[def.quest] = 1; sfx('ow_quest'); say('Quest accepted: ' + Object.keys(q.need).map(k => q.need[k] + ' ' + GD(k).name.toLowerCase()).join(', '), '#ffd98a', 3); }], ['Later', menu]] })); return; }
     if (q && st === 1) {
       if (inHand(world, q)) { const rw = Math.round(q.reward * (def.slot === 3 && friendLvl(sv, def.id) >= 2 ? 1.5 : 1)); for (const k of Object.keys(q.need)) inv(sv, k, -q.need[k]); sv.quests[def.quest] = 2; s.credits = (s.credits | 0) + rw; sv.stats.earned = (sv.stats.earned | 0) + rw; lines(q.done, null); floatText(npc.x, npc.y - 30, '+' + rw + '◈', '#ffd24a'); sfx('ow_quest'); if (sealReady(world)) say('Every job is done. A sealed door out there has begun to hum: it is on your map.', '#ffd24a', 5); return; }
-      lines(q.remind, null); return;
+      const heard = tell(world, def); lines(heard ? [heard, ...q.remind] : q.remind, menu); return;
     }
-    sv.chat = sv.chat || {}; const ci = (sv.chat[def.id] | 0); sv.chat[def.id] = ci + 1;
+    const heard = tell(world, def), ci = sv.chat[def.id] | 0; if (!heard) sv.chat[def.id] = ci + 1;
     const likeKey = LIKES[def.slot].indexOf('crop') === 0 ? world.def.crops[+LIKES[def.slot][4]] : LIKES[def.slot];
     const canGift = sv.gifted[def.id] !== sv.day && (sv.inv[likeKey] | 0) > 0;
     const greet = GREET[standing(world)] && sv.chat[def.id] % 3 === 1 ? GREET[standing(world)] : '';
-    lines([greet + def.chat[ci % def.chat.length]], canGift ? () => openDialog(world, { name: def.name, npc, text: 'Give ' + def.name + ' a ' + GD(likeKey).name.toLowerCase() + '?', choices: [['Give ' + GD(likeKey).em, () => { inv(sv, likeKey, -1); sv.gifted[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 3; floatText(npc.x, npc.y - 30, '♥ ' + def.name, '#ff8fb0'); sfx('ow_harvest'); }], ['Not today', null]] }) : null);
+    lines([heard || greet + smallTalk(world, def, ci % def.chat.length)], canGift ? () => openDialog(world, { name: def.name, npc, text: 'Give ' + def.name + ' a ' + GD(likeKey).name.toLowerCase() + '?', choices: [['Give ' + GD(likeKey).em, () => { inv(sv, likeKey, -1); sv.gifted[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 3; floatText(npc.x, npc.y - 30, '♥ ' + def.name, '#ff8fb0'); sfx('ow_harvest'); if (menu) menu(); }], ['Not today', menu]] }) : menu);
   }
   function advanceDialog(world, s) {
     const d = world.dlg; if (!d) return;
@@ -2810,8 +2863,9 @@ const OVERWORLD = (() => {
   }
   // Talking is a gesture for as long as the conversation is open; a keeper's is the list on the counter.
   const talksTo = (n) => { const d = w.dlg; return !!d && (d.npc === n || (!!n.keeper && !!d.shop)); };
+  const saying = n => !!w.hail && w.hail.n === n && !!w.hail.text;
   // In a hall they work, and take turns when they talk among themselves.
-  const poseNPC = (n) => poseFigure(n, n.look, HERO_H, n.heading, talksTo(n) ? 'talk' : n.walking || (n.act === 'talk' && Math.sin(w.dayT * 0.9 + n.x) < 0) ? null : n.act);
+  const poseNPC = (n) => poseFigure(n, n.look, HERO_H, n.heading, talksTo(n) || saying(n) ? 'talk' : n.walking || (n.act === 'talk' && Math.sin(w.dayT * 0.9 + n.x) < 0) ? null : n.act);
   // Sculpting a world's people takes about a second in all, so it runs a slice per frame: the landing fade waits
   // for it (HOLD_FADE seconds at most), then whoever is left keeps a sprite until their turn. Nearest people first.
   const HOLD_FADE = 2.5, picScale = () => document.getElementById('game').width / full().w;
@@ -2921,16 +2975,26 @@ const OVERWORLD = (() => {
   function drawNPC(g, e) {
     if (!e.fig && !e.key) return;   // a room's people have no sprite: nothing of them shows until the figure is built
     if (!drawFigure(g, e) && e.key) drawSprite(g, e, e.x, e.y, e.h + (e.walking ? Math.abs(Math.sin(e.anim * 9)) * 3 : Math.sin(w.dayT * 2 + e.x) * 0.8), Math.cos(e.heading) < -0.05);
-    // bubbles: quest available (!) / ready to turn in (✓) / passing thought
-    const glyph = business(w, e.def) || (e.mood > 0 ? e.def.kid ? '♪' : '…' : null);
-    if (glyph) { const at = drawnAt(e); bubble(g, at.x, at.y - e.h - 16, glyph, HUE[glyph] || '#e8e2c8'); }
+    // bubbles: quest available (!) / ready to turn in (✓) / something to tell (♪) / passing thought
+    const glyph = business(w, e.def) || (hasNews(w, e.def) && !talksTo(e) ? '♪' : e.mood > 0 ? '…' : null);
+    if (glyph && !saying(e)) { const at = drawnAt(e); bubble(g, at.x, at.y - e.h - 16, glyph, HUE[glyph] || '#e8e2c8'); }
   }
 
-  const HUE = { '!': '#ffd24a', '✓': '#9fd36a' };
+  const HUE = { '!': '#ffd24a', '✓': '#9fd36a', '♪': '#ffb3c6' };
   const bubble = (g, x, y, glyph, col) => atSize(g, x, y, () => {
     y += Math.sin(w.dayT * 3) * 2; g.fillStyle = 'rgba(20,24,30,0.8)'; g.beginPath(); g.roundRect(x - 10, y - 10, 20, 20, 7); g.fill();
     g.fillStyle = col; g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(glyph, x, y + 1); g.textBaseline = 'alphabetic';
   });
+  // A line somebody says, over their head and whole on the screen.
+  function drawSaid(g, h) {
+    const at = drawnAt(h.n), k = far(), font = '14px sans-serif', half = CONFIG.W / 2 / cam.z; g.save(); g.font = font;
+    if (!h.lines) { let wide = 224; const n = wrapText(g, h.text, wide).length; while (wrapText(g, h.text, wide - 12).length === n) wide -= 12; h.lines = wrapText(g, h.text, wide); h.wide = Math.max(...h.lines.map(l => g.measureText(l).width)) + 24; }
+    const wd = h.wide * k, x = clamp(at.x, cam.x - half + wd / 2 + 8, cam.x + half - wd / 2 - 8); g.globalAlpha = clamp(Math.min((h.t - h.till + HAIL.lasts) * 5, (h.till - h.t) * 3), 0, 1);
+    atSize(g, x, at.y - h.n.h - 10, () => {
+      const y = at.y - h.n.h - 10, high = h.lines.length * 19 + 16, tail = clamp((at.x - x) / k, 20 - h.wide / 2, h.wide / 2 - 20); g.fillStyle = 'rgba(250,244,228,0.96)'; g.beginPath(); g.roundRect(x - h.wide / 2, y - high - 8, h.wide, high, 12); g.fill();
+      g.beginPath(); g.moveTo(x + tail - 8, y - 9); g.lineTo(x + tail + 8, y - 9); g.lineTo(x + tail, y); g.fill(); g.fillStyle = '#2b2430'; g.textAlign = 'center'; h.lines.forEach((l, i) => g.fillText(l, x, y - high + 13 + i * 19));
+    }); g.restore();
+  }
   function drawAnimal(g, e) {
     const A = ANIMALS[w.key];
     if (!drawFigure(g, e)) { drawShadow(g, e.x, e.y - 3, 22, 8, 0.9); g.fillStyle = '#fff'; g.font = '40px sans-serif'; g.textAlign = 'center'; g.fillText(A.em, e.x, e.y - 4); }   // no WebGL: there is no sprite for them
@@ -3062,7 +3126,7 @@ const OVERWORLD = (() => {
     }
     if (lit) lit.drawNight(g, room.x, room.y, dusk, now); if (lit && lit.tend) for (const k in fieldOf(w).crops) { const c = fieldOf(w).crops[k], state = ripe(c) ? 'ripe' : waits(w, +k) ? 'waits' : dim(w, +k) ? 'dim' : 'dry'; if (R && c.over > 0 && !ripe(c)) w.messy++; if (!takes(w, +k, TOOLS[tool]) && (state === 'ripe' || state === 'dry')) continue; const at = drawnAt({ x: (k % MW + 0.5) * T, y: (((k / MW) | 0) + 0.5) * T }); if (at.x > vx0 - 20 && at.x < vx1 + 20 && at.y > vy0 && at.y < vy1 + 40) bedBadge(g, at.x, at.y - 34, state); }   // what the tool in hand can do
     if (w.build && lit) drawPlan(g);
-    for (const n of w.npcs) { const b = n.in && w.byId[n.in], q = b && isHere(w, b) && business(w, n.def); if (q) { const at = hall ? overIt(hall, b) : { x: b.x, y: b.y - 92 }; bubble(g, at.x, at.y, q, HUE[q]); } }   // whoever is in has something for you
+    for (const n of w.npcs) { const b = n.in && w.byId[n.in], q = b && isHere(w, b) && (business(w, n.def) || (hasNews(w, n.def) ? '♪' : null)); if (q) { const at = hall ? overIt(hall, b) : { x: b.x, y: b.y - 92 }; bubble(g, at.x, at.y, q, HUE[q]); } }   // whoever is in has something for you
     if (w.life) w.life.above(g);
     // pickup text
     for (const f of floats) { g.globalAlpha = Math.min(1, f.life * 1.5); g.font = 'bold ' + 13 * far() + 'px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.strokeText(f.text, f.x, f.y); g.fillStyle = f.col; g.fillText(f.text, f.x, f.y); }
@@ -3074,7 +3138,7 @@ const OVERWORLD = (() => {
     g.font = 'bold ' + 13 * far() + 'px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.fillStyle = 'rgba(255,230,150,0.95)';
     for (const [label, X, mid, y] of prices) { const half = g.measureText(label).width / 2 + 6, x = y - 14 < (MM.y + MM.s - w.view[1]) / z ? Math.min(mid, Math.max(X + half, (MM.x() - w.view[0]) / z - half)) : mid; g.strokeText(label, x, y); g.fillText(label, x, y); }
     // nameplate for the nearest interactable
-    const ne = w.near; if (hall && !w.host && !w.dlg && indoors(w)) for (const e of w.E) if (e.way) drawWayOut(g, e);
+    const ne = w.near && saying(w.near) ? null : w.near; if (hall && !w.host && !w.dlg && indoors(w)) for (const e of w.E) if (e.way) drawWayOut(g, e);
     if (w.host) drawSigns(g);
     else if (ne && hall) { const at = overIt(hall, ne), label = plateText(w, ne); atSize(g, at.x, at.y, () => { g.font = 'bold 11px sans-serif'; const tw = g.measureText(label).width + 16; g.fillStyle = 'rgba(20,24,30,0.78)'; g.beginPath(); g.roundRect(at.x - tw / 2, at.y - 20, tw, 18, 9); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(label, at.x, at.y - 7); }); }
     else if (ne) {
@@ -3108,6 +3172,7 @@ const OVERWORLD = (() => {
       g.globalAlpha = 1;
       g.restore();
     }
+    if (w.hail && w.hail.text) { g.save(); g.translate(...w.view); g.scale(z, z); drawSaid(g, w.hail); g.restore(); }   // over rain and night: it is there to be read
     drawHUD(g, s);
     if (w.fade > 0.001) { flood('rgba(0,0,0,' + w.fade + ')'); if (w.fade > 0.4) { g.fillStyle = '#e8e2c8'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText(w.fadeMsg, W / 2, H / 2); } }
   }
@@ -3489,7 +3554,7 @@ const OVERWORLD = (() => {
       g.font = 'bold 13px sans-serif'; const pw = Math.min(W - 132, Math.ceil(g.measureText(label).width) + 26);   // stops short of the minimap
       pill(g, 12, 46, pw, 24, label, qReady ? '#9fd36a' : '#ffd98a', 'left');
     }
-    const coreQ = w.sv.quests['q_core_' + w.key] | 0; let fh = w.interior ? null : (qReady && aq.npc && (w.byId[aq.npc.in] || aq.npc)) || (coreQ === 1 && !w.sv.flags['core_' + w.key] && w.byId.door_wreck1) || w.byId.farmhouse;
+    const coreQ = w.sv.quests['q_core_' + w.key] | 0; let fh = w.interior || w.hail && w.hail.text ? null : (qReady && aq.npc && (w.byId[aq.npc.in] || aq.npc)) || (coreQ === 1 && !w.sv.flags['core_' + w.key] && w.byId.door_wreck1) || w.byId.farmhouse;
     if (fh) {   // on open land: the thing itself, or the way that leads to its area
       const target = fh; { const id = areaOf(w) && !isHere(w, target) && leadsTo(w, target.area || w.areas.L.home); if (id) { const [x0, y0, x1, y1] = w.room.plan.def.ways[id].at; fh = { kind: target.kind, x: (x0 + x1 + 1) / 2 * T, y: (y0 + y1 + 1) / 2 * T }; } if (areaOf(w)) fh = Object.assign({ kind: fh.kind }, drawnAt(fh)); }
         // home compass (or the freighter while the core quest is active): edge marker pointing back to the farmhouse once it is off screen
@@ -3759,7 +3824,7 @@ const OVERWORLD = (() => {
     // fades
     if (w.sculpt && rigged()) sculptCast(); else w.sculpt = false;
     if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < (w.host ? 0.15 : HOLD_FADE) && !(w.areas && w.room.pics.r)) { /* still black */ }
-    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * (w.swift ? SWIFT : w.host ? 6 : 1.6), 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) { w.fadeDir = 0; w.swift = false; } }
+    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * (w.swift ? SWIFT : w.host ? 6 : 1.6), 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; notice(topOf(w), s); autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) { w.fadeDir = 0; w.swift = false; } }
     // inputs
     if (ptr && !_testing && typeof GAME !== 'undefined' && GAME.uiPointerHeld && !GAME.uiPointerHeld()) ptr = null;   // the up never reached us (the self-test's finger is not a real one)
     if (ptr && ptr.list != null) {
@@ -3881,7 +3946,7 @@ const OVERWORLD = (() => {
     if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 14);
     if (!w.host) tickAmbient(dt);
     // NPCs
-    for (const n of w.npcs) tickNPC(n, dt);
+    if (w.hail) tickHail(w, dt); for (const n of w.npcs) tickNPC(n, dt);
     if (w.animals) for (const n of w.animals) tickAnimal(n, dt);
     veilModels(dt);
     for (const f of floats) { f.life -= dt; f.y -= 28 * dt; }
@@ -3932,7 +3997,7 @@ const OVERWORLD = (() => {
     n.path = findPath(w, Math.floor(n.x / T), Math.floor(n.y / T), x + RX, y + RY, n.x, n.y);
   }
   function tickNPC(n, dt) {
-    const p = w.player, near = Math.hypot(p.x - n.x, p.y - n.y) < T * 2.2, home = w.host || indoors(w) ? null : goesIn(w, n);
+    const p = w.player, near = Math.hypot(p.x - n.x, p.y - n.y) < T * 2.2, home = w.host || indoors(w) || (w.hail && w.hail.n === n) ? null : goesIn(w, n);
     if (n.in) { if (n.in !== home && (n.wait -= dt) <= 0) n.in = null; return; }   // steps out of the door he stands at
     n.mood = (n.mood || 0) - dt;
     if (n.mood < -8 - Math.random() * 10 && !near) n.mood = 2.2;   // a passing thought
@@ -3978,14 +4043,15 @@ const OVERWORLD = (() => {
     s.seedBag = s.seedBag || {}; s.planetCargo = s.planetCargo || {};
     if (s.credits == null) s.credits = 0;
     const sv = ensureSave(s, key);
-    if (!sv.flags.welcomed) { sv.flags.welcomed = 1; for (const k of D.crops.slice(0, 2)) s.seedBag[k] = Math.max(s.seedBag[k] | 0, 3); say('Touchdown on ' + D.name + '. Your farmhouse is up the lane.', '#9fd36a', 3.5); }
+    const worn = s.hp && s.hp.hullMax ? (s.hp.hull + s.hp.armor) / (s.hp.hullMax + s.hp.armorMax) : 1, first = !sv.flags.welcomed;   // before the crew has mended her
+    if (first) { sv.flags.welcomed = 1; for (const k of D.crops.slice(0, 2)) s.seedBag[k] = Math.max(s.seedBag[k] | 0, 3); say('Touchdown on ' + D.name + '. Your farmhouse is up the lane.', '#9fd36a', 3.5); }
     if (s.hp) { s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax; }
     if (s.fuelMax) s.fuel = s.fuelMax;
     dropCast(); w = buildWorld(key, sv); w.state = s; openMap(w);
     if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); if (!LandAreas.WORLDS[key]) buildPics(w, surfaceJobs); }   // the last world's people go
     openAreas(w);
     sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && clearEvent(w, ev)) : [];
-    for (const ev of sv.events) spawnEvent(w, ev); if (areaOf(w) && sv.events.length) rebuildSolid(w);
+    for (const ev of sv.events) spawnEvent(w, ev); if (areaOf(w) && sv.events.length) rebuildSolid(w); notice(w, s, worn); comeOver(w, first);
     if (areaOf(w)) paintLand(w); else if (rigged() && LandAreas.WORLDS[key]) buildPics(w, surfaceJobs);
     s.onPlanet = true; s.currentPlanetName = key;   // only once the world exists
     // Space flight (tap-fly / hold-to-aim) leaves its last thrust vector in the
@@ -4399,7 +4465,7 @@ const OVERWORLD = (() => {
               let farmTiles = 0; for (let y = pl.r[1]; y <= pl.r[3]; y++) for (let x = pl.r[0]; x <= pl.r[2]; x++) farmTiles += w.farmable[idx(x, y)];
               ck(w.sv.plots[pl.id] === 1 && s6.credits === 0 && farmTiles > 20 && w.E.some(e => e.id && e.id.indexOf('pf_') === 0) && !w.byId['plot_' + pl.id] && plotBlockers(w, pl, true).length === 0, 'bought plot is farmable, fenced, cleared'); }
             { const hs = w.plots.filter(p => p.kind === 'homestead'); ck(hs.length === 3 && hs.every(h => w.byId['hh_' + h.id + '_house'] && w.byId['plot_' + h.id]), 'three derelict homesteads placed'); ck(new Set(hs.map(h => Math.round(Math.atan2(h.cy - w.farm[1], h.cx - w.farm[0]) / (Math.PI * 2 / 3)))).size >= 2, 'homesteads spread around the town');
-              const h = hs[0], s7 = { credits: 5000, seedBag: {} }; openPlotDialog(w, s7, h.id); ck(w.dlg && w.dlg.choices.length === 1 && /job first/.test(w.dlg.text), 'homestead deed gated on the quest line'); w.dlg = null;
+              const h = hs[0], s7 = { credits: 5000, seedBag: {}, planetCargo: {} }; openPlotDialog(w, s7, h.id); ck(w.dlg && w.dlg.choices.length === 1 && /job first/.test(w.dlg.text), 'homestead deed gated on the quest line'); w.dlg = null;
               for (const q of questChain(w.def)) w.sv.quests[q] = 2; openPlotDialog(w, s7, h.id); ck(w.dlg && w.dlg.choices.length === 2, 'deed offered after quests'); w.dlg.choices[0][1](); w.dlg = null;
               ck(w.sv.plots[h.id] === 1 && s7.credits === 5000 - h.price, 'deed bought');
               openPlotDialog(w, s7, h.id); ck(w.dlg && /choke|Clear/.test(w.dlg.text), 'repair blocked by overgrowth'); w.dlg = null;
