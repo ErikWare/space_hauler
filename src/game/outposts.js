@@ -108,7 +108,7 @@ Object.assign(GAME, {
       const claimed = nav.station && nav.dist <= factionClaimRadius();
       const owner = claimed ? navy : "pirate";
       const o = { id: "op" + (nid++), kind: "outpost", x, y, regionId: region.id,
-        faction: navy, owner, dangerLevel: dl,
+        faction: navy, owner, den: !claimed, dangerLevel: dl,   // den: the pirates', who take it back from the player
         discovered: false, provoked: false, capturable: false, streamed: false,
         shieldMax: 300, shield: 300,
         armorMax: 200, armor: 200,
@@ -487,19 +487,25 @@ Object.assign(GAME, {
     const target = owned[(rnd() * owned.length) | 0];
     const excess = owned.length - C.reclaimFreeHolds;
     const strength = Math.min(6, 1 + excess + (owned.length >= C.reclaimHeavyHolds ? 2 : 0));
-    const region = this.regionGet(target.regionId);
-    target.underAttack = { strength, t: C.reclaimResolveT, aliens: null };
-    toast("⚠ " + (target.faction || "").toUpperCase() + " strike force en route to " + this.regionLabel(region), "#ff6b6b");
+    this._sendRaid(target, strength, C.reclaimResolveT);
+  },
+  _sendRaid(o, strength, t) {   // there in t seconds
+    o.underAttack = { strength, t, aliens: null };
+    toast("⚠ " + this._raiders(o) + " strike force en route to " + this.regionLabel(this.regionGet(o.regionId)) + (t >= 60 ? ", there in " + Math.round(t / 60) + " min" : ""), "#ff6b6b", 4, { crit: t >= 60 });
     sfx("warn");
   },
+  _raiders(o) { return o.den ? "PIRATE" : (o.faction || "").toUpperCase(); },
   _tickReclaim(o, dt) {
     const s = this.state, atk = o.underAttack;
     if (atk.aliens) {   // live battle — repelled when the whole squad is down
-      if (atk.aliens.every(a => a.state === "DEAD" || a.hp.hull <= 0)) {
+      const left = atk.aliens.filter(a => a.state !== "DEAD" && a.hp.hull > 0);
+      if (!left.length) {
         o.underAttack = null;
         toast("★ raid on " + this.regionLabel(this.regionGet(o.regionId)) + " repelled", "#57d1c9"); sfx("sell");
+        return;
       }
-      return;
+      if (this.dist(s.x, s.y, o.x, o.y) < CONFIG.outpostGuardStreamR + 1500) return;
+      s.aliens = s.aliens.filter(a => !left.includes(a)); atk.aliens = null; atk.strength = Math.min(atk.strength, left.length);   // the player left: those that live settle it with the drones
     }
     atk.t -= dt;
     if (atk.t > 0) return;
@@ -534,7 +540,7 @@ Object.assign(GAME, {
     o.underAttack = null;
     const region = this.regionGet(o.regionId);
     if (dmg > 0) {   // defenses fell — the faction takes it back
-      o.owner = o.faction; o.droneGuards = [];
+      o.owner = o.den ? "pirate" : o.faction; o.droneGuards = [];
       o.guardRecs.forEach(r => { r.alive = true; r.frac = 1; r.at = this.clock(); });
       // surviving stationed companions escape home; fitted modules are seized
       if (o.stationedDrones && o.stationedDrones.length) {
@@ -552,7 +558,7 @@ Object.assign(GAME, {
       o.shield = o.shieldMax; o.armor = o.armorMax; o.hull = o.hullMax;   // new garrison repairs it
       if (region) region.owner = region.faction;
       if (o.streamed) { this._streamGuardsOut(o); }   // re-garrison on next approach
-      toast("✖ OUTPOST " + this.regionLabel(region) + " LOST to " + (o.faction || "").toUpperCase(), "#ff6b6b"); sfx("boom");
+      toast("✖ OUTPOST " + this.regionLabel(region) + " LOST to " + this._raiders(o), "#ff6b6b"); sfx("boom");
       if (this.onOutpostLost) this.onOutpostLost(o);   // faction politics news wire
     } else {
       toast("★ drones held " + this.regionLabel(region) + " (" + o.droneGuards.length + " left)", "#57d1c9");

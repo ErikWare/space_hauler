@@ -225,7 +225,7 @@ Object.assign(GAME, {
     if (!s || s.dead) return;
     const raid = s.tradeRaid;
     if (!raid) {
-      const active = this._tradingDrones();
+      const active = this._tradingDrones().filter(t => !this.quiet({ x: t.d.x, y: t.d.y }));
       if (!active.length) { s._tradeRaidT = null; return; }
       if (s._tradeRaidT == null)   // first lane just opened → grace, then the slow clock
         s._tradeRaidT = TROUTE.raidGraceS + TROUTE.raidEveryMin + rnd() * (TROUTE.raidEveryMax - TROUTE.raidEveryMin);

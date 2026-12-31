@@ -102,7 +102,7 @@ Object.assign(GAME, {
     f.crewed = t.guardRecs.length;
     this._hearSite(t, f.events.splice(0), ship);            // what the ship's guns did since the last step
     const c = s.cam, z = c.zoom, H = z * CONFIG.pitch;      // a turret the player cannot see holds its fire: the margins are bars and buttons
-    f.step(dt, ship, { x0: c.x + (8 - CONFIG.W / 2) / z, x1: c.x + (CONFIG.W / 2 - 8) / z, y0: c.y + (70 - CONFIG.H / 2) / H, y1: c.y + (CONFIG.H / 2 - 40) / H });
+    f.step(dt, t.provoked || !this.quiet(t) ? ship : null, { x0: c.x + (8 - CONFIG.W / 2) / z, x1: c.x + (CONFIG.W / 2 - 8) / z, y0: c.y + (70 - CONFIG.H / 2) / H, y1: c.y + (CONFIG.H / 2 - 40) / H });
     this._hearSite(t, f.events.splice(0), ship);
     if (t.view) t.view.step(dt, ship);
     // The lock goes on: from a missile back to the part before it, from a broken part to the next one.

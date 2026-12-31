@@ -81,9 +81,9 @@ Object.assign(GAME, {
     const s = this.state, now = this.clock();
     for (const q of s.squads) {
       q.ships.forEach((a, i) => { if (a.hp.hull <= 0 && q.lost[i] == null) q.lost[i] = now; });
-      const due = Object.values(q.lost).some(t => now - t > CONFIG.home.squad.dead);
+      const quiet = this.quiet(q), due = quiet ? q.ships.length : !q.ships.length || Object.values(q.lost).some(t => now - t > CONFIG.home.squad.dead);
       if (!due || this.dist(s.x, s.y, q.x, q.y) < PATROLS.strayR) continue;
-      s.aliens = s.aliens.filter(a => !q.ships.includes(a));
+      s.aliens = s.aliens.filter(a => !q.ships.includes(a)); q.ships = []; if (quiet) continue;
       for (const i in q.lost) if (now - q.lost[i] > CONFIG.home.squad.dead) delete q.lost[i];
       this._fillSquad(q);
     }
@@ -139,7 +139,7 @@ Object.assign(GAME, {
       x = s.x + Math.cos(a) * d; y = s.y + Math.sin(a) * d;
       placed = stations.every(st => this.dist(x, y, st.pos.x, st.pos.y) >= ENCOUNTERS.stationClearR);
     }
-    if (!placed) return null;
+    if (!placed || spec.type !== "derelict" && this.quiet({ x, y })) return null;
     const da = rnd() * TAU, dv = spec.drift ? 0.3 + rnd() * 0.2 : 0;   // slow drift or stationary
     const e = { id: this._nextEncId++, type: spec.type, x, y,
       life: ENCOUNTERS.lifeMin + rnd() * (ENCOUNTERS.lifeMax - ENCOUNTERS.lifeMin),
@@ -277,7 +277,7 @@ Object.assign(GAME, {
       if (p.engaged && p.ships.every(sh => sh.state === "IDLE")) { p.engaged = false; p.t = PATROLS.life; p.r = CONFIG.homePost; for (const sh of p.ships) sh._woken = false; }   // home again: back to their rounds
       if (p.engaged) continue;   // ForgeFaction AI owns them once the shooting starts
       p.t -= dt;
-      if (p.t <= 0) { this._despawnPatrol(p, s, i); continue; }   // shift over, nothing happened
+      if (p.t <= 0 || p.host.owner === "player") { this._despawnPatrol(p, s, i); continue; }   // shift over, nothing happened
       p.angle += PATROLS.orbitOmega * dt;
       for (let j = 0; j < p.ships.length; j++) {
         const a = p.angle + j * 0.22;

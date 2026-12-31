@@ -247,8 +247,10 @@ Object.assign(GAME, {
       if (t._ships[0]) ForgeFaction.activateGroup(t._ships[0], s.aliens);
     }
   },
-  // Its guards take off when the player can see them do it: their berths are on the screen; or when the ship is that near.
+  // Its guards take off when the player can see them do it: their berths are on the screen; or when the ship is that near. In a cleared sector they and
+  // the turrets (site_battle.js) keep still until the player starts it.
   _siteSees(t) {
+    if (this.quiet(t)) return false;
     const s = this.state, d = this.dist(s.x, s.y, t.x, t.y), b = this._siteBerths(t)[0]; if (d > CONFIG.home.site.wake + 300) return false; if (d < 700) return true;
     const p = this.S(b.x, b.y); return p.x > 20 && p.x < CONFIG.W - 20 && p.y > 80 && p.y < CONFIG.H - 60;
   },
@@ -471,7 +473,7 @@ Object.assign(GAME, {
     if (wave >= SITE_RESPAWN.maxWaves) { t.respawnIn = null; return; }
     if (t.scanArmed) { t.respawnIn = null; return; }
     if (!this.siteGarrisonClear(t)) { t.respawnIn = null; return; }
-    if (t.lootScanned && !t.chestClaimed) { t.respawnIn = null; return; }
+    if (t.lootScanned && !t.chestClaimed || this.quiet(t)) { t.respawnIn = null; return; }
     if (t.respawnIn == null)
       t.respawnIn = SITE_RESPAWN.delayS + wave * SITE_RESPAWN.delayStepS;
     t.respawnIn -= dt;
