@@ -467,6 +467,7 @@ const OVERWORLD = (() => {
     const L = sv.last; if (!isObj(L) || !(L.t >= 0) || !['seen', 'hold', 'often'].every(k => isObj(L[k])) || !Array.isArray(L.hulls)) delete sv.last; sv.news = Array.isArray(sv.news) ? sv.news.filter(q => isObj(q) && NEIGHBOURS.SHARED[q.k] && q.b > 0 && q.n > 0).slice(0, NEWS) : [];
     for (const k in sv.told) if (!Array.isArray(sv.told[k])) delete sv.told[k];
     if (!isObj(sv.bond)) sv.bond = {}; for (const k in sv.bond) if (!isObj(sv.bond[k])) delete sv.bond[k];
+    if (sv.home !== undefined) { const H = sv.home, ok = (q, k) => Array.isArray(q) && (FURNISHING.PRICE[k] ? Number.isInteger(q[0]) && q[0] >= 0 && q[0] < stuffs(k, key).length : !!FURNISHING.THINGS[q[0]]) && q[1] >= 0 && q[2] >= 0; if (!isObj(H) || !isObj(H.at)) delete sv.home; else { for (const k in H.at) if (!ok(H.at[k], k)) delete H.at[k]; H.box = Array.isArray(H.box) ? H.box.filter(q => ok(q)) : []; if (!isObj(H.said)) H.said = {}; H.n = Math.max(H.n | 0, ...Object.values(H.at).map(q => q[2])); } }
     sv.house = clamp(sv.house | 0, 1, 3); for (const k of Object.keys(sv.chest)) if (!GD(k) || !(sv.chest[k] > 0)) delete sv.chest[k]; for (const k of Object.keys(sv.town)) if (!TOWN[k] || !(sv.town[k] > 0)) delete sv.town[k];
     sv.tilled = Array.isArray(sv.tilled) ? sv.tilled.filter(i => Number.isInteger(i) && i >= 0 && i < MW * MH) : [];
     sv.tilled = Array.from(new Set(sv.tilled));
@@ -1471,7 +1472,7 @@ const OVERWORLD = (() => {
   const isDark = ({ sv }) => sv.time >= 18.8 || sv.time < DAY_START - 0.1, turnOf = b => +!!(b.turned && b.turned.turn);
   function roomNow(world, b) {
     const { sv } = world; if (!topOf(world).areas) return ROOMS[b.id] + (b.id === 'farmhouse' ? sv.house : ''); const [q] = LandAreas.stand(b, world.def.set, { ...b.turned });
-    return TownRooms.make(world.key, b, q.id, { turn: turnOf(b), level: b.id === 'farmhouse' ? sv.house : 1, night: isDark(world), state: b.id === 'farmhouse' ? { found: ringsHere(world.state) } : b.use === 'barn' ? { herd: sv.barn.length } : null });
+    return TownRooms.make(world.key, b, painted(world, b, q.id), { turn: turnOf(b), level: b.id === 'farmhouse' ? sv.house : 1, night: isDark(world), state: b.id === 'farmhouse' ? { found: ringsHere(world.state), home: sv.home && { at: sv.home.at } } : b.use === 'barn' ? { herd: sv.barn.length } : null });
   }
   const ringsHere = s => Object.keys(RINGS).filter(k => hasRing(k, s));
   // Everybody of this world, in whatever area; and those of them who are in b now.
@@ -1604,7 +1605,7 @@ const OVERWORLD = (() => {
       if (MOVERS[e.kind] || e.kind === 'deco' && e.light) return; const key = e.id || e.key + e.x + ',' + e.y; if (isGone(world, e)) { const left = LandAreas.left(e, world.key); if (left) out.push({ key: key + '/', id: left[0], x: e.tx, y: e.ty, o: { kind: left[1] } }); return; }
       const put = (e, key, q) => out.push({ e, key, ...(e && e.kind === 'node' ? cutAway(q, sv.hits && sv.hits[e.id], hitsOf(e.node, topOf(world).state)) : q) });
       if (e.look) { put(e, key, { id: e.look.id, x: e.look.X, y: e.look.Y, o: { ...e.look.o, kind: e.kind === 'chest' ? +e.opened : e.look.many } }); return; }
-      (LandAreas.stand(e, set, { ...e.turned, ...(e.kind === 'ship' && hull ? { hull } : null), ...(e.sealed ? { kind: +!!(sv.flags.vault_open && !(world.scene && world.scene.t < 2.5)) } : null) }) || []).forEach((q, k) => { if (e.solid || e.kind === 'door' || LandPieces.PIECES[q.id].walk) put(k ? null : e, key + (k ? '/' + k : ''), e.kind === 'bldg' && hasRoom(world, e) ? { ...q, id: TownRooms.gate(world.key, e, q.id, turnOf(e)) } : q); });
+      (LandAreas.stand(e, set, { ...e.turned, ...(e.kind === 'ship' && hull ? { hull } : null), ...(e.sealed ? { kind: +!!(sv.flags.vault_open && !(world.scene && world.scene.t < 2.5)) } : null) }) || []).forEach((q, k) => { if (e.solid || e.kind === 'door' || LandPieces.PIECES[q.id].walk) put(k ? null : e, key + (k ? '/' + k : ''), e.kind === 'bldg' && hasRoom(world, e) ? { ...q, id: TownRooms.gate(world.key, e, painted(world, e, q.id), turnOf(e)) } : q); });
     });
     if (world.vault && world.vault.panel) out.push({ key: 'panel', id: panelLit(world) ? 'vault_panel_lit' : 'vault_panel', x: world.vault.panel[0], y: world.vault.panel[1] });
     for (const [k, [id, x, y, o]] of Object.entries((world.ruled || {}).stands || {})) out.push({ key: 'rule/' + k, id, x, y, o });
@@ -1914,6 +1915,7 @@ const OVERWORLD = (() => {
   // In a hall the view is on the hero, as far as there is something to see.
   function hallCam(q, ahead, down) {
     if (w.build) { const p = drawnAt(w.build.look), foot = ui && ui.panel ? ui.panel.y : CONFIG.H * 0.65; return { x: p.x, y: p.y + (CONFIG.H / 2 - (76 + foot) / 2) / cam.z }; }   // in the middle of what the build screen leaves free
+    if (w.dlg && w.dlg.look) { const p = drawnAt(w.dlg.look); return { x: p.x, y: p.y + (CONFIG.H / 2 - (108 + CONFIG.H * HALF) / 2) / cam.z }; }   // his house while he furnishes it: above the list
     const { sight } = q.plan, W2 = CONFIG.W / 2 / cam.z, H2 = CONFIG.H / 2 / cam.z, p = w.play && w.play.eye ? drawnAt({ x: w.play.eye[0] * T, y: w.play.eye[1] * T }) : drawnAt(w.player), hold = (v, lo, hi) => hi < lo ? (lo + hi) / 2 : clamp(v, lo, hi), d = w.dlg, x = hold(p.x + ahead, q.x + sight.x0 + W2, q.x + sight.x1 - W2), y = hold(p.y - 34 + down - (q.plan.gaze ? gazeOf(q).up : 0), q.y + sight.y0 + H2 - HEAD / cam.z, q.y + sight.y1 - H2);
     return { x, y: d && ui && ui.panel ? Math.max(y, drawnAt(d.npc || w.player).y + 34 - (ui.panel.y - CONFIG.H / 2) / cam.z) : y };
   }
@@ -1976,8 +1978,83 @@ const OVERWORLD = (() => {
   function openChest(world, s) {
     const sv = world.sv, cap = CHEST[sv.house], used = Object.values(sv.chest).reduce((a, b) => a + b, 0), rows = [];
     for (const k of [...Object.keys(SEEDS), ...Object.keys(GOODS)]) { const bag = sv.inv[k] | 0, put = sv.chest[k] | 0; if (k !== 'power_core' && bag + put) rows.push({ k, label: GD(k).em + ' ' + GD(k).name, cols: [bag, put], acts: [['store', 'Store', 58, bag && used < cap ? GREEN : DIM], ['take', 'Take', 64, put ? GOLD : DIM]] }); }
-    openDialog(world, { name: 'Chest', shop: true, cap, used, rows, text: '', heads: ['In bag', 'In chest'], empty: 'Nothing to put away yet.', note: used < cap ? 'Stays on ' + world.def.name + ' · hold a button to move many' : '⚠ Chest full' });
+    openDialog(world, { name: 'Chest', shop: true, cap, used, rows, text: '', heads: ['In bag', 'In chest'], empty: 'Nothing to put away yet.', foot: indoors(world) && topOf(world).areas ? [['h_open', 'Furnish the house', '#ffd98a'], ['h_house', 'A bigger house', '#f0eadb']] : [], note: used < cap ? 'Stays on ' + world.def.name + ' · hold a button to move many' : '⚠ Chest full' });
   }
+
+  // ── the house he furnishes himself ──
+  // sv.home: { at, box } as content/furnishing.js says, and { n: the last number given, said: { who: the number of the thing they spoke of } }.
+  // Absent: nobody has chosen yet, and the house is as it came. Whatever is taken away gives back all it cost.
+  const HALF = 0.46, stuffs = (k, key) => ({ floor: FURNISHING.FLOORS[key], rug: FURNISHING.RUGS[key], curtains: FURNISHING.CURTAINS[key] })[k] || FURNISHING.COLOURS, PARTS = { floor: 'Floor', rug: 'Rug', curtains: 'Curtains', door: 'Front door', roof: 'Roof' }, ICONS = { floor: '🪵', rug: '🧶', curtains: '🪟', door: '🚪', roof: '🏠' };   // HALF: how much of the screen the room keeps
+  const dyesOf = (k, row) => row.slice(k === 'floor' || k === 'rug' ? 2 : 1), KINDLY = { small: 'Small', large: 'Large', wall: 'Walls', dyes: 'Colours' };
+  // The name of the building's piece in the colours he chose for its door and roof.
+  function painted(world, b, id) {
+    const at = b.id === 'farmhouse' && world.sv.home && world.sv.home.at; if (!at || !at.door && !at.roof) return id; const { PIECES } = LandPieces, [door, roof] = ['door', 'roof'].map(k => at[k] && FURNISHING.COLOURS[at[k][0]][1]), name = [id, world.key, door || '', roof || ''].join('|');
+    if (!PIECES[name]) PIECES[name] = { ...PIECES[id], model: BldgRig.painted(LandPieces.modelOf(id, 0, world.key), door, roof, FURNISHING.ALSO[world.key]) }; return name;
+  }
+  function placesOf(world) {
+    const top = topOf(world), b = top.byId.farmhouse, [q] = LandAreas.stand(b, top.def.set, { ...b.turned }), [kind, seed] = TOWN_ROOMS.every.farmhouse[top.sv.house - 1]; return InsideRig.places(kind, { seed, turn: turnOf(b), building: LandPieces.modelOf(q.id, 0, top.key) });
+  }
+  const homeOf = (world, P) => ({ n: 0, said: {}, ...world.sv.home, ...(world.sv.home ? InsideRig.settle(P, world.sv.home) : { at: { ...P.starts }, box: [] }) });
+  // What was earned and stands nowhere: the keepsakes of this world, a frame for each ring, a pennant for each sector cleared, the shelf for finds.
+  function earned(world, s, home) {
+    const { sv } = world, all = [...world.def.folk.map((f, i) => (sv.bond[f.id] || {}).up === 4 && [FURNISHING.KEEPSAKES[world.key][NEIGHBOURS.PLACES[i]]]).filter(q => q && q[0]), ...ringsHere(s).map(k => ['ringframe', k]), ...(s.sectors || []).filter(q => q.paid).map(q => ['pennant', q.id]), ['curios']], have = [...Object.values(home.at), ...home.box];
+    return all.filter(([id, of]) => !have.some(q => q[0] === id && q[3] == of)).map(([id, of]) => [id, 0, 0, of]);
+  }
+  const callIt = ([id, , , of]) => id === 'ringframe' ? 'The ' + LandmarkRig.RELIC[of].name : FURNISHING.THINGS[id].name;
+  const spotFor = (P, home, id, at) => { const free = { ...home.at }; delete free[at]; return (at ? [at] : Object.keys(P.places).filter(k => !free[k]).sort((a, b) => (P.places[a].kind !== FURNISHING.THINGS[id].kind) - (P.places[b].kind !== FURNISHING.THINGS[id].kind))).find(k => InsideRig.fits(P, free, k, id)); };
+  // tab: what is listed; at: the place he tapped, or null; part: whose colours are open.
+  function openHome(world, s, tab = 'small', at = null, part = null) {
+    const { room, sv } = world, P = placesOf(world), home = homeOf(world, P), all = Object.values(P.places), rows = [], used = f => all.filter(p => f(p) && home.at[p.id]).length + '/' + all.filter(f).length, big = p => p.kind === 'large', T_ = FURNISHING.THINGS, tabs = Object.keys(KINDLY).filter(k => k !== 'wall' || !P.dome);
+    if (tab === 'dyes') {
+      if (!part) for (const k in PARTS) { if (k === 'curtains' && P.dome) continue; const q = home.at[k], row = q && stuffs(k, world.key)[q[0]]; rows.push({ part: k, label: PARTS[k], sub: row ? row[0] : 'as it came', ...(row ? { dyes: dyesOf(k, row) } : { em: ICONS[k] }), acts: [['h_part', 'Choose', 76, '#ffd98a']] }); }
+      else { const now = home.at[part], cost = FURNISHING.PRICE[part]; rows.push({ part: null, label: PARTS[part], em: ICONS[part], acts: [['h_part', 'Back', 76, '#f0eadb']] }); stuffs(part, world.key).forEach((row, i) => rows.push({ part, i, label: row[0], sub: now && now[0] === i ? 'yours, ' + now[1] + '◈ back' : cost + '◈', dyes: dyesOf(part, row), acts: [now && now[0] === i ? ['h_lift', 'Take', 76, GOLD] : ['h_lay', 'Place', 76, s.credits + (now ? now[1] : 0) >= cost ? GREEN : DIM]] })); }
+    } else {
+      const stands = Object.keys(P.places).filter(k => home.at[k] && T_[home.at[k][0]].kind === tab).sort((a, b) => (b === at) - (a === at)).map(k => { const q = home.at[k], t = T_[q[0]]; return { from: k, label: callIt(q), em: t.em, sub: 'stands' + (q[1] ? ' · gives back ' + q[1] + '◈' + (t.plank ? ' and ' + t.plank + ' planks' : '') : ''), acts: [['h_take', 'Take', 76, GOLD]] }; });
+      const mine = new Map(); for (const q of [...home.box, ...earned(world, s, home)]) if (T_[q[0]].kind === tab) { const k = callIt(q); if (mine.has(k)) mine.get(k).many++; else mine.set(k, { q, id: q[0], label: k, em: T_[q[0]].em, sub: 'yours', many: 1 }); }
+      const sold = FURNISHING.SOLD[world.key].filter(id => T_[id].kind === tab).map(id => { const t = T_[id], cost = { credits: t.gold, ...(t.plank && { plank: t.plank }) }, short = missing(world, s, cost).length > 0; return { id, cost, label: t.name, em: t.em, sub: t.gold + '◈' + (t.plank ? ' and ' + t.plank + ' planks' : ''), hot: short, short }; });
+      const give = [...mine.values(), ...sold].map(r => ({ ...r, sub: r.many > 1 ? r.many + ' of them yours' : r.sub, acts: [['h_place', 'Place', 76, !r.short && spotFor(P, home, r.id, at) ? GREEN : DIM]] })); if (at && home.at[at]) rows.push(stands.shift(), ...give, ...stands); else rows.push(...give, ...stands);
+    }
+    const p = P.places[at], up = p && home.at[at]; openDialog(world, { name: 'Your house', shop: true, tab, tabs: tabs.map(k => [k, KINDLY[k]]), open: t => openHome(world, s, t), rows: rows.filter(Boolean), at, part, marks: { P, home }, look: { x: room.x + room.plan.w * T / 2, y: room.y + room.plan.h * T / 2 },
+      text: used(p => !big(p)) + ' small   ' + used(big) + ' large\n' + (tab === 'dyes' ? 'Taking it away gives all of it back.' : up ? 'Place something else here, or take it away.' : p ? 'This place is free. Now pick a thing.' : 'Tap a place, then a thing.'), foot: [['h_done', 'Done', '#ffd98a']] });
+  }
+  // Where the mark of a place is: a spot on the floor, and how high above it, in units.
+  const markAt = ({ room }, p) => { const c = p.out ? p.out / HallRig.U : 0, [x, y] = p.kind !== 'wall' ? [p.x + (p.turn ? 1 : p.wide) / 2, p.y + (p.turn ? p.wide : 1) / 2] : p.side === 'n' ? [p.along, c] : [c, p.along]; return { x: room.x + x * T, y: room.y + y * T, up: p.kind === 'wall' ? 1.2 + (p.up || 0) : 0 }; };
+  // A place on the wall behind something tall is none.
+  const usable = ({ P, home }, p) => home.at[p.id] || p.kind !== 'wall' || InsideRig.fits(P, home.at, p.id, 'picture');
+  const onScreen = q => { const { x, y } = w.room, p = w.room.plan.view.to(q.x - x, q.y - y, q.up); return [CONFIG.W / 2 + (p.x + x - cam.x) * cam.z, CONFIG.H / 2 + (p.y + y - cam.y) * cam.z]; };
+  function markPlaces(g, d) {
+    if (d.tab === 'dyes') return; for (const p of Object.values(d.marks.P.places)) { const [x, y] = onScreen(markAt(w, p)), on = p.id === d.at, full = d.marks.home.at[p.id], mine = (p.kind === 'wall') === (d.tab === 'wall') && (d.tab !== 'large' || p.kind === 'large'), r = on ? 13 : full ? 4 : p.kind === 'large' ? 11 : 8; if (!mine && !on || !usable(d.marks, p)) continue;
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); if (!full || on) { g.lineWidth = 5; g.strokeStyle = 'rgba(16,14,20,0.6)'; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = on ? '#ffd24a' : '#fff3d0'; g.stroke(); } else { g.fillStyle = 'rgba(16,14,20,0.6)'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#fff3d0'; g.stroke(); } }
+  }
+  function tapPlace(world, s, sx, sy) {
+    const d = world.dlg, { P, home } = d.marks; let best = null, far = 34; for (const p of Object.values(P.places).filter(p => usable(d.marks, p))) { const [x, y] = onScreen(markAt(world, p)), l = Math.hypot(x - sx, y - sy) + (d.tab === p.kind ? 0 : 8); if (l < far) { far = l; best = p; } }
+    sfx('ow_ui'); const q = best && home.at[best.id]; openHome(world, s, best ? q ? FURNISHING.THINGS[q[0]].kind : d.tab === 'small' && best.kind === 'large' ? 'small' : best.kind : d.tab, best && best.id !== d.at ? best.id : null); world.dlg.shown = 999;
+  }
+  function homeTap(world, s, row, mode) {
+    const d = world.dlg, tell = (d, why) => { if (why) d.text = d.text.split('\n')[0] + '\n' + why; }, no = why => { tell(d, why); sfx('ow_deny'); }; if (mode === 'h_open') return openHome(world, s); if (mode === 'h_house') return openHouse(world, s); if (mode === 'h_done') { world.dlg = null; return; }
+    if (mode === 'h_part') { sfx('ow_ui'); openHome(world, s, 'dyes', null, row.part); return; }
+    const P = placesOf(world), home = homeOf(world, P), { sv } = world, back = k => { const q = home.at[k], t = !FURNISHING.PRICE[k] && FURNISHING.THINGS[q[0]]; delete home.at[k]; if (q[1]) { s.credits += q[1]; if (t && t.plank) inv(sv, 'plank', t.plank); } else if (t && t.gold) home.box.push(q); return q; };
+    let news = ''; if (mode === 'h_take') { if (!home.at[row.from]) return no(); const q = back(row.from); news = q[1] ? '+' + q[1] + '◈' + (FURNISHING.THINGS[q[0]].plank ? ' and the planks' : '') + ' back.' : 'Put by for you: ' + callIt(q).toLowerCase() + '.'; }
+    else if (mode === 'h_lift') { if (!home.at[row.part]) return no(); news = '+' + back(row.part)[1] + '◈ back.'; }
+    else if (mode === 'h_lay') { const cost = FURNISHING.PRICE[row.part], was = home.at[row.part]; if (s.credits + (was ? was[1] : 0) < cost) return no('You need ' + wanting(world, s, { credits: cost }) + '.'); if (was) back(row.part); s.credits -= cost; home.at[row.part] = [row.i, cost, ++home.n]; }
+    else {
+      const at = spotFor(P, home, row.id, d.at); if (!at) { const T_ = FURNISHING.THINGS[row.id], p = P.places[d.at]; return no(!p ? (T_.kind === 'small' ? 'Every place is taken.' : 'No free place for that.') + ' Take something away first.' : T_.kind === 'wall' ? 'That belongs on a wall.' : p.kind === 'wall' ? 'That belongs on the floor.' : p.kind !== T_.kind ? 'Too large for this place.' : p.hides.some(q => home.at[q]) ? 'Too tall while something hangs behind it.' : 'Too tall or too wide for this place.'); } if (row.cost && missing(world, s, row.cost).length) return no('You need ' + wanting(world, s, row.cost) + '.');
+      if (home.at[at]) back(at); if (row.cost) pay(world, s, { ...row.cost }); else if (home.box.includes(row.q)) home.box.splice(home.box.indexOf(row.q), 1); home.at[at] = [row.id, row.cost ? row.cost.credits : row.q[1], ++home.n, ...(row.q && row.q[3] != null ? [row.q[3]] : [])];
+    }
+    sv.home = home; world.hush = world.dayT + 0.3; sfx('ow_quest'); if (row.part === 'door' || row.part === 'roof') onTop(world, () => {}); refit(world); openHome(world, s, d.tab, null, d.part); Object.assign(world.dlg, { scroll: d.scroll, shown: 999 }); tell(world.dlg, news); autosave();
+  }
+  // The same room with other things in it, at once: what is in the way and what can be used; the picture when it is ready.
+  function refit(world) {
+    const { room, player: p, parent } = world, r = room.pics.r, next = buildRoom(parent, room.b), { E, byId, ground, solid } = next, id = next.room.plan.id; E[E.indexOf(next.player)] = p; Object.assign(world, { E, byId, ground, solid, room: next.room, staticSorted: null });
+    if (!walkable(world, Math.floor(p.x / T), Math.floor((p.y - 1) / T))) { const [x, y] = E.find(e => e.act === 'store').seats.find(q => walkable(world, ...q)); Object.assign(p, { x: (x + 0.5) * T, y: (y + 0.6) * T }); }
+    world.room.dark = isDark(world); world.room.pics = picsOf(id, world.key, () => HallRig.keep([id])); world.room.pics.r = r; addJob(world, world.room.pics.job);
+  }
+  // Who is close enough to say so names the newest thing in his house, once.
+  function homeWords(world, def) {
+    const { home } = world.sv; if (!home || friendLvl(world.sv, def.id) < 3) return null; const [k, q] = Object.entries(home.at).reduce((a, b) => b[1][2] > a[1][2] ? b : a, ['', [0, 0, 0]]); if (q[2] <= (home.said[def.id] | 0)) return null; home.said[def.id] = q[2];
+    const place = NEIGHBOURS.PLACES[def.slot], part = PARTS[k], name = part ? 'the new ' + part.toLowerCase() : callIt(q), [any, love, own] = NEIGHBOURS.HOME[place]; return (!part && FURNISHING.KEEPSAKES[world.key][place] === q[0] ? own : !part && FURNISHING.LOVES[place].includes(q[0]) ? love : any).replace('{v}', part || /’s |^The /.test(name) ? name.replace(/^The /, 'the ') : 'the ' + name[0].toLowerCase() + name.slice(1));
+  }
+
   // sv.town[id]: the day a project is finished, one at a time. It goes on to a finished map: on free ground that is open
   // all round, so nothing moves and no way is closed.
   const pending = (sv) => Object.keys(sv.town).find(id => sv.town[id] > sv.day);
@@ -2545,8 +2622,8 @@ const OVERWORLD = (() => {
       const heard = tell(world, def); lines(heard ? [heard, ...q.remind] : q.remind, menu); return;
     }
     const heard = tell(world, def), { up, ans } = sv.bond[def.id] || {}; if (!heard && !told && up >= 2 && ans == null) { askHim(world, npc); return; }
-    const ci = sv.chat[def.id] | 0, gifts = giftsFor(world, s, def), one = GD(gifts[0]) || {}; if (!heard) sv.chat[def.id] = ci + 1;
-    lines([heard || chatOf(world, def, ci)], gifts.length ? () => openDialog(world, { name: def.name, npc, text: gifts.length > 1 ? 'Give ' + def.name + ' something?' : 'Give ' + def.name + (one.home && one.home !== world.key ? ' a taste of ' + WORLD_DEFS[one.home].name + '?' : ' a ' + one.name.toLowerCase() + '?'), choices: [...gifts.map(k => ['Give ' + GD(k).em + ' ' + GD(k).name, () => giveTo(world, s, npc, k)]), ['Not today', menu]] }) : menu);
+    const ci = sv.chat[def.id] | 0, gifts = giftsFor(world, s, def), one = GD(gifts[0]) || {}, seen = heard ? null : homeWords(world, def); if (!heard && !seen) sv.chat[def.id] = ci + 1;
+    lines([heard || seen || chatOf(world, def, ci)], gifts.length ? () => openDialog(world, { name: def.name, npc, text: gifts.length > 1 ? 'Give ' + def.name + ' something?' : 'Give ' + def.name + (one.home && one.home !== world.key ? ' a taste of ' + WORLD_DEFS[one.home].name + '?' : ' a ' + one.name.toLowerCase() + '?'), choices: [...gifts.map(k => ['Give ' + GD(k).em + ' ' + GD(k).name, () => giveTo(world, s, npc, k)]), ['Not today', menu]] }) : menu);
   }
   function advanceDialog(world, s) {
     const d = world.dlg; if (!d) return;
@@ -2598,7 +2675,8 @@ const OVERWORLD = (() => {
     if (n) { inv(world.sv, k, -n); s.planetCargo[k] = held(s, k) + n; }
     return n;
   }
-  function liftOff(world) { world.dlg = null; world.launching = true; world.fadeDir = 1; world.fadeMsg = 'Launching…'; }
+  // wayBack, on a world somebody came to by another way than flight: leads there; a button in the picture does too.
+  function liftOff(world) { const { wayBack } = topOf(world); if (wayBack) return wayBack(); world.dlg = null; world.launching = true; world.fadeDir = 1; world.fadeMsg = 'Launching…'; }
   function openCraft(world, s) {
     const sv = world.sv, rows = [];
     for (const r of RECIPES) if (!r.home || r.home === world.key) { const can = canMake(sv, r); rows.push({ k: r.id, label: r.em + ' ' + r.name, sub: needText(r.need), mode: 'craft', have: can ? 1 : 0, recipe: r, acts: [['craft', 'Make', 82, can ? GREEN : DIM]] }); }
@@ -2609,6 +2687,7 @@ const OVERWORLD = (() => {
     const sv = world.sv, no = (why) => { if (why) say(why, '#ff9a3c'); sfx('ow_deny'); };
     mode = mode || row.mode;
     if (mode === 'launch') { liftOff(world); return; }
+    if (mode.startsWith('h_')) { homeTap(world, s, row, mode); return; }
     if (world.hush > world.dayT) return;   // a double tap must not deliver the order that took this one's place, or buy two levels
     const done = (open) => { world.hush = world.dayT + 0.6; sfx('ow_quest'); reopen(world, open); };
     if (mode === 'talk') { openTalk(world, s, world.npcs.find(n => n.def.slot === world.dlg.slot)); return; }
@@ -2630,7 +2709,7 @@ const OVERWORLD = (() => {
       const lack = wanting(world, s, row.cost); if (mode === 'project' && pending(sv)) return no('One project at a time.'); if (lack) return no('You need ' + lack + '.');
       pay(world, s, row.cost);
       if (mode === 'project') { const P = TOWN[row.id]; sv.town[row.id] = sv.day + P.days; say('Work begins: ' + P.name.toLowerCase() + ' in ' + P.days + ' days.', '#ffd24a', 3); done(() => openHall(world, s, 'projects')); return; }
-      sv.house++; world.dlg = null; onTop(world, setHouse); sfx('ow_quest'); say('Your house is now level ' + sv.house + '.', '#ffd24a', 3); autosave();
+      sv.house++; world.dlg = null; onTop(world, setHouse); if (sv.home) Object.assign(sv.home, InsideRig.settle(placesOf(world), sv.home)); sfx('ow_quest'); say('Your house is now level ' + sv.house + '.', '#ffd24a', 3); autosave();
       if (indoors(world)) enterInterior(world, s, world.room.b, 'Building…'); return;
     }
     if (mode === 'store' || mode === 'take') {
@@ -3632,6 +3711,10 @@ const OVERWORLD = (() => {
     if (!isOpen() || !topOf(w).state || w.dlg || w.journal || w.bigMap || w.scene) return; const { x, y } = ZOOMS(), c = closer(w.room.plan);
     [[1, y, c < NEARBY[1]], [-1, y + 48, c > NEARBY[0]]].forEach(([d, v, on]) => { ui.rects.push({ x: x - 4, y: v - 2, w: 60, h: 48, run: () => notch(d) }); g.fillStyle = 'rgba(16,20,28,0.6)'; g.beginPath(); g.roundRect(x + 4, v + 4, 36, 36, 12); g.fill(); g.strokeStyle = on ? '#f0eadb' : 'rgba(240,234,219,0.3)'; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + 15, v + 22); g.lineTo(x + 29, v + 22); if (d > 0) { g.moveTo(x + 22, v + 15); g.lineTo(x + 22, v + 29); } g.stroke(); g.lineCap = 'butt'; });
   }
+  function drawWayBack(g) {
+    const { wayBack } = topOf(w); if (!wayBack || w.dlg || w.journal || w.bigMap || w.scene) return; const y = CONFIG.H - 174;
+    ui.rects.push({ x: 8, y, w: 84, h: 44, id: 'back', run: wayBack }); pill(g, 12, y + 8, 76, 28, '◂ Worlds', '#57d1c9', 'center');
+  }
   // Tool bar (44 px targets); the tool in hand is lit, tapping Seeds again changes the crop.
   function drawTools(g, s, by) {
     const W = CONFIG.W, sp = seedOf(w), bag = s.seedBag[sp] | 0, dry = w.sv.can <= 0;
@@ -3672,6 +3755,7 @@ const OVERWORLD = (() => {
         let x = W / 2 + dx * k, y = H / 2 + dy * k; const a = Math.atan2(dy, dx), tiles = Math.round(Math.hypot(fh.x - cam.x, fh.y - cam.y) / T);
         if (!w.interior && x > MM.x() - 22 && y < MM.y + MM.s + 34) x = MM.x() - 22;   // keep clear of the minimap
         if (isOpen()) { const q = ZOOMS(); if (x > q.x - 24 && y > q.y - 34 && y < q.y + q.h + 24) x = q.x - 24; }   // and of the buttons
+        if (topOf(w).wayBack && x < 120 && y > H - 214 && y < H - 112) x = 120;
         g.save(); g.globalAlpha = 0.85; g.fillStyle = 'rgba(20,24,30,0.8)'; g.beginPath(); g.arc(x, y, 15, 0, Math.PI * 2); g.fill();
         g.fillStyle = '#ffd98a'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(fh.kind === 'door' ? '🔋' : qReady ? '!' : '⌂', x, y + 1);
         g.translate(x + Math.cos(a) * 20, y + Math.sin(a) * 20); g.rotate(a); g.beginPath(); g.moveTo(6, 0); g.lineTo(-4, -5); g.lineTo(-4, 5); g.closePath(); g.fill();
@@ -3690,7 +3774,7 @@ const OVERWORLD = (() => {
       rows.forEach((r, i) => pill(g, 12, (aq ? 76 : 46) + i * 28, wide(r), 26, r.join('  '), null, 'left'));
     }
     const by = H - 70, sp = seedOf(w), bag = s.seedBag[sp] | 0, dry = sv.can <= 0;
-    if (!indoors(w)) { if (!w.top || ownLand(w)) drawTools(g, s, by); if (ownLand(w)) { g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(12, by - 46, 84, 36, 10); g.fill(); button(g, { x: 12, y: by - 50, w: 84, h: 44, run: () => openBuild(w, s) }, 'Build', '#ffd98a'); } } else if (w.room.b.id === 'farmhouse') button(g, { x: W / 2 - 110, y: by, w: 220, h: 44, id: 'house' }, w.room.b.name + ' · level ' + sv.house, '#ffd98a');
+    if (!indoors(w)) { if (!w.top || ownLand(w)) drawTools(g, s, by); if (ownLand(w)) { g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(12, by - 46, 84, 36, 10); g.fill(); button(g, { x: 12, y: by - 50, w: 84, h: 44, run: () => openBuild(w, s) }, 'Build', '#ffd98a'); } } else if (w.room.b.id === 'farmhouse' && !(w.dlg && w.dlg.look)) button(g, { x: W / 2 - 110, y: by, w: 220, h: 44, id: 'house' }, w.room.b.name + ' · level ' + sv.house, '#ffd98a');
     const low = w.dlg || w.interior ? null : tool === 'can' && sv.can <= 2 ? (dry ? '⚠ Can empty: refill at a well' + (w.def.liquid === 'water' ? ' or the water' : '') : '⚠ Can nearly empty: ' + sv.can + ' left') : tool === 'seeds' && !bag ? '⚠ No ' + SEEDS[sp].name.toLowerCase() + ' seeds: the ' + w.byId.guild.name + ' sells them' : null;
     if (low) { g.font = 'bold 13px sans-serif'; const tw = g.measureText(low).width + 24; pill(g, W / 2 - tw / 2, by - 34, tw, 26, low, '#ffb45e'); }
     // hint (the generic one fades out after the first minute on the surface)
@@ -3698,7 +3782,7 @@ const OVERWORLD = (() => {
     drawHint(g, (w.tip && w.tip.text) || w.hint || how, 'Tap to walk · tap things to use them · drag to steer');
     // morning card
     if (w.card) { const a = Math.min(1, w.card.t * 1.5, (3.2 - w.card.t) * 2); g.globalAlpha = Math.max(0, a); g.font = '13px sans-serif'; const sub = wrapText(g, w.card.sub, W - 32); g.fillStyle = 'rgba(14,18,26,0.55)'; const cy = H * (w.card.at || 0.3); g.fillRect(0, cy, W, 60 + sub.length * 18); g.fillStyle = '#ffd98a'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText(w.card.text, W / 2, cy + 34); g.fillStyle = '#f0eadb'; g.font = '13px sans-serif'; sub.forEach((l, i) => g.fillText(l, W / 2, cy + 58 + i * 18)); g.globalAlpha = 1; }
-    drawZoom(g); drawStick(g);
+    drawZoom(g); drawWayBack(g); drawStick(g);
     // toasts (planet draws its own; ForgeHUD is space-only)
     if (typeof toasts !== 'undefined') {
       let ty = MM.y + MM.s + 8;   // below the minimap, so a message can use the full width
@@ -3767,7 +3851,7 @@ const OVERWORLD = (() => {
     const W = CONFIG.W, H = CONFIG.H, bx = 12, bw = W - 24, x0 = bx + 16, x1 = bx + bw - 12, font = '13px sans-serif';
     g.font = font; const text = d.text ? wrapText(g, d.text, bw - 32) : [];
     const head = 52 + (d.tabs ? 48 : 0) + (d.cap ? 28 : 0) + text.length * 17 + (d.heads ? 18 : 0) + 4, tail = (d.note ? 24 : 0) + (d.foot && d.foot.length ? 48 : 0) + 10;
-    const all = Math.max(1, d.rows.length) * ROW, [above, below] = H < 500 ? [42, 4] : [136, 80], room = H - below - above - head - tail, over = all > room, lh = over ? room - 20 : all, bh = head + lh + (over ? 20 : 0) + tail, by = H - below - bh;
+    const all = Math.max(1, d.rows.length) * ROW, [above, below] = H < 500 ? [42, 4] : d.look ? [H * HALF, 14] : [136, 80], room = H - below - above - head - tail, over = all > room, lh = over ? room - 20 : all, bh = head + lh + (over ? 20 : 0) + tail, by = H - below - bh;
     d.scroll = clamp(d.scroll || 0, 0, all - lh);
     ui.rects = ui.rects.filter(r => r.y + r.h <= by || r.y >= by + bh);   // nothing under the panel takes its taps
     ui.rects.push({ x: 0, y: 0, w: W, h: H, id: 'dlg' }); ui.panel = { x: bx, y: by, w: bw, h: bh };
@@ -3794,6 +3878,7 @@ const OVERWORLD = (() => {
       if (i) { g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(x0, ry, bw - 32, 1); }
       let bxr = x1 - r.acts.reduce((n, a) => n + a[2] + 6, -6), xt = x0;
       if (r.icon || r.em) { xt += 44; if (r.icon && w.icons) FarmRig.icon(...r.icon, w.icons).draw(g, x0 + 18, ry + 24, 40); else put(r.em || '🛠', x0 + 18, ry + 32, '#f0eadb', '22px sans-serif', 'center'); }
+      if (r.dyes) { xt += 44; r.dyes.forEach((c, i) => { g.fillStyle = '#' + c.toString(16).padStart(6, '0'); g.fillRect(x0 + 2 + i * 32 / r.dyes.length, ry + 9, 32 / r.dyes.length, 30); }); }
       const dim = r.have === 0, tw = (r.cols ? colX(0) - 24 : bxr - 8) - x0; g.font = font;
       const lab = r.cols ? wrapText(g, r.label, tw) : [r.label];
       if (r.sub) lab.push(r.sub);
@@ -3813,7 +3898,7 @@ const OVERWORLD = (() => {
     const W = CONFIG.W, H = CONFIG.H, d = w.dlg;
     const face = d.npc && (d.npc.portrait || art(d.npc.key)), im = face && face.naturalWidth ? face : null, bx = 12, bw = W - 24, cx = im ? bx + 70 : bx + 16, maxW = bw - (cx - bx) - 16;
     g.font = '13px sans-serif';
-    if (d.shop) { drawList(g, d); return; }
+    if (d.look) markPlaces(g, d); if (d.shop) { drawList(g, d); if (d.look) ui.rects.push({ x: 0, y: 0, w: W, h: ui.panel.y, id: 'place' }); return; }
     if (d.ring) { const F = full(); g.fillStyle = 'rgba(8,8,13,0.66)'; g.fillRect(F.x, F.y, F.w, F.h); }
     const nLines = wrapText(g, d.text || '', maxW).length;
     const bh = Math.min(H - 100, Math.max(d.lines || d.choices ? 132 : 118, 62 + nLines * 17 + (d.ring ? 52 : 0)) + (d.choices ? d.choices.length * 48 : 0));
@@ -3858,6 +3943,7 @@ const OVERWORLD = (() => {
         if (r.run) { sfx('ow_ui'); r.run(); return true; }
         if (r.id === 'host') { sfx('ow_ui'); w.host.button[1](); return true; }
         if (r.id === 'house') { openHouse(w, s); return true; }
+        if (r.id === 'place') { tapPlace(w, s, sx, sy); return true; }
         if (r.id === 'shop') { shopTap(w, s, r.row, r.mode); return true; }
         if (r.id === 'tab') { if (w.dlg.tab !== r.tab) { w.dlg.open(r.tab); w.dlg.shown = 999; } return true; }
         if (r.id === 'close') { w.dlg = null; return true; }
@@ -4262,6 +4348,13 @@ const OVERWORLD = (() => {
         for (const [d, want] of [[-1, 0.6], [1, 1.25]]) { turn(d, 9); ck(s.landZoom === want && Math.abs(cam.z - Z * want) < 1e-6, wk + ': as far as ' + want + ' (' + s.landZoom + ', ' + cam.z + ')'); const at = drawnAt(p), q = screenToWorld((at.x - cam.x) * cam.z + CONFIG.W / 2, (at.y - cam.y) * cam.z + CONFIG.H / 2); ck(Math.hypot(q.x - p.x, q.y - p.y) < 1, wk + ': a finger on the hero is on the hero at ' + want); }
         ck(w.seenN === seenN, wk + ': looking from afar discovers nothing'); fingers.set(1, [0, 0]); fingers.set(2, [9, 9]); tapAt(CONFIG.W * 0.4, CONFIG.H * 0.6, s); ck(!p.path && !p.act && !ptr, wk + ': two fingers do not tap'); fingers.clear(); turn(-1, 9); }
       const kept = copy(s); land(kept, wk); ck(kept.landZoom === 0.6 && Math.abs(cam.z - w.room.plan.zoom * 0.6) < 1e-6, wk + ': and it stays so on the next landing'); ck(areaOf(w) === 'home' && visited(w, 'town') && mapOf(w, 'town').seenN > 3, wk + ': what is discovered in the town is saved'); land(copy(s), wk); setOut(w, w.state, 'town', 20, 20); ck(!!w.trip, wk + ': and can be walked to at once');
+      // the house he furnishes: as it came until he chooses, every price back in full, a broken save mended, a friend who says so once
+      { land(copy(s), wk); const q = w.state, top = w, { sv } = top, inn = () => { [MW, MH] = [LL, HH]; w = buildInterior(top, top.byId.farmhouse); }, [LL, HH] = [MW, MH], tap = (mode, f = () => true) => { w.hush = 0; const r = w.dlg.rows.find(r => r.acts.some(a => a[0] === mode) && f(r)); shopTap(w, q, r, mode); }, sum = () => [q.credits, sv.inv.plank | 0].join(), stands = () => RoomRig.ROOMS[w.room.plan.id].things.map(t => t.slice(0, 3)).sort().join(' '); delete sv.home; Object.assign(sv.inv, { plank: 40 }); q.credits = 5000; inn();
+        const came = stands(), had = sum(), T_ = FURNISHING.THINGS; openHome(w, q); ck(!sv.home && stands() === came, wk + ': looking changes nothing in his house'); const n = Object.keys(placesOf(w).starts).length; for (const t of ['small', 'large', 'wall']) for (let i = 0; i < 20 && (openHome(w, q, t), w.dlg.rows.some(r => r.from)); i++) tap('h_take'); ck(!Object.keys(sv.home.at).length && sv.home.box.length === n && sum() === had, wk + ': what came with the house is put by, for nothing');
+        openHome(w, q, 'large'); tap('h_place', r => r.id === 'stove'); openHome(w, q); tap('h_place', r => r.cost && r.id === 'cat'); openHome(w, q, 'dyes', null, 'floor'); tap('h_lay'); ck(q.credits === 5000 - T_.stove.gold - T_.cat.gold - FURNISHING.PRICE.floor && sv.inv.plank === 40 - T_.stove.plank && stands().includes('stove'), wk + ': a thing is paid for and stands there');
+        const elder = { ...w.def.folk[5], slot: 5 }; sv.friend[elder.id] = 29; ck(!homeWords(w, elder), wk + ': only close friends speak of his house'); sv.friend[elder.id] = 30; ck(/the new floor/.test(homeWords(w, elder)) && !homeWords(w, elder), wk + ': a close friend names the newest thing, once');
+        const kept = JSON.stringify(sv.home), again = copy(q); again.overworld[wk].home.at.s99 = ['nothing', 1, 1]; again.overworld[wk].home.at.roof = [99, 0, 1]; ck(JSON.stringify(ensureSave(again, wk).home) === kept && !('home' in ensureSave({ overworld: { [wk]: { home: 7 } } }, wk)), wk + ': a broken house in a save is mended'); [MW, MH] = [w.room.plan.w + 2, w.room.plan.h + RY + 2];
+        openHome(w, q, 'dyes', null, 'floor'); tap('h_lift'); openHome(w, q, 'large'); tap('h_take'); openHome(w, q); tap('h_take', r => r.sub.includes('back')); ck(sum() === had && !Object.keys(sv.home.at).length, wk + ': all of it is given back'); w = top; [MW, MH] = [LL, HH]; w.dlg = null; }
     } finally { if (its) LandAreas.WORLDS[wk] = its; else delete LandAreas.WORLDS[wk]; back(); input.ax = input.ay = 0; Math.random = dice; }
     land(copy(full), wk); ck(JSON.stringify(w.state) === before && !w.areas, wk + ': the world of today is as before');
   }
@@ -4303,7 +4396,7 @@ const OVERWORLD = (() => {
   }
 
   return {
-    T, G, SEEDS, GOODS, RECIPES, WORLD_DEFS, PLANS, CONTENT, EXPORT_MULT, size: () => [MW, MH],
+    T, G, SEEDS, GOODS, RECIPES, ANIMALS, WORLD_DEFS, PLANS, CONTENT, EXPORT_MULT, size: () => [MW, MH],
     handles: (key) => !!OW_WORLDS[normKey(key)],
     _buildInterior: (world, ent) => buildInterior(world, ent),   // harness only
     active: (s) => !!(w && s && s.onPlanet && OW_WORLDS[normKey(s.currentPlanetName)]),

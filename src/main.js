@@ -196,11 +196,12 @@ Object.assign(GAME, {
     this.recomputeDerived();
     this.state.fuel = this.state.fuelMax;
     this._exploreTilesAround(this.state.x, this.state.y);
-    if (!HEADLESS && typeof localStorage !== "undefined") {
-      const tp = parseFloat(localStorage.getItem("sh_thrustPower"));
+    const store = HEADLESS ? null : this._saveStore();
+    if (store) {
+      const tp = parseFloat(store.getItem("sh_thrustPower"));
       if (tp >= 0.25 && tp <= 1) this.state.thrustPower = tp;
       // Prefer tap-fly on touch-ish devices; still honor an explicit user choice.
-      const savedFly = localStorage.getItem("sh_tapFly");
+      const savedFly = store.getItem("sh_tapFly");
       if (savedFly === "1") this.state.tapFly = true;
       else if (savedFly === "0") this.state.tapFly = false;
       else if (typeof navigator !== "undefined" && (navigator.maxTouchPoints > 0 || "ontouchstart" in globalThis))
@@ -3324,61 +3325,6 @@ if (HEADLESS) {
   ART.load(() => {});
   setTimeout(() => { ART.ready = true; }, 6000);
 
-  // Landing UX QA: open game.html?qa_land=mira (or vesper/cinder/dusk/sorn/selene).
-  // Skips title, lands, and marks window.__LANDING_QA_READY
-  // once a few frames have painted (for headless screenshot harnesses).
-  (function wireLandingQA() {
-    try {
-      const q = new URLSearchParams(location.search || "");
-      const planet = (q.get("qa_land") || "").toLowerCase();
-      if (!planet) return;
-      const allowed = { mira:1, vesper:1, cinder:1, dusk:1, sorn:1, selene:1 };
-      if (!allowed[planet]) { console.warn("qa_land: unknown planet", planet); return; }
-      const go = () => {
-        try {
-          const s = GAME.state;
-          if (!s) { window.__LANDING_QA_ERROR = "no GAME.state"; return; }
-          s.titleOpen = false;
-          s.docked = false;
-          s.galaxyMapOpen = false;
-          s.victoryOpen = false;
-          if (typeof GAME._hideTitle === "function") GAME._hideTitle();
-          const tp = document.getElementById("titlePanel");
-          if (tp) { tp.classList.remove("show"); tp.style.display = "none"; }
-          OVERWORLD.land(s, planet);
-          if (!s.ships || !s.ships.length) {
-            s.ships = [{ id: 1, hullKey: "vulture", name: "Vulture" }];
-            s.activeShipId = 1;
-          }
-          for (let i = 0; i < 10; i++) {
-            try { OVERWORLD.tick(0.05, s); } catch (e) {}
-          }
-          let n = 0;
-          const wait = () => {
-            n++;
-            if (n < 90 && !(typeof ART !== "undefined" && ART.ready)) {
-              requestAnimationFrame(wait); return;
-            }
-            let frames = 0;
-            const paint = () => {
-              frames++;
-              if (frames < 24) { requestAnimationFrame(paint); return; }
-              window.__LANDING_QA_READY = true;
-              window.__LANDING_QA_PLANET = planet;
-              window.__LANDING_QA_ONPLANET = !!s.onPlanet;
-              document.title = "QA land:" + planet + (s.onPlanet ? " OK" : " FAIL");
-            };
-            requestAnimationFrame(paint);
-          };
-          requestAnimationFrame(wait);
-        } catch (err) {
-          console.error("qa_land failed", err);
-          window.__LANDING_QA_ERROR = String(err && err.message || err);
-        }
-      };
-      setTimeout(go, 250);
-    } catch (_) { /* ignore */ }
-  })();
   // The worst-case battle with its numbers on screen: game.html?qa_stress=1.
   if (new URLSearchParams(location.search).has("qa_stress")) document.head.appendChild(Object.assign(document.createElement("script"), { src: "tools/stress/scene.js" }));
   // Web Audio unlocks only inside a user gesture; left attached so a

@@ -176,7 +176,12 @@ Capture from a device or Simulator running **build 8+**. Store files under somet
 
 ## 7. Build upload
 
-Test builds (TestFlight, since 1.1.0 build 9): count `CURRENT_PROJECT_VERSION` up, `npm run sync`, `xcodebuild archive`, then `xcodebuild -exportArchive` with `ExportOptions.plist` whose `destination` is `upload`, both with `-allowProvisioningUpdates` (signs with the account in Xcode).
+Both kinds: count `CURRENT_PROJECT_VERSION` up, make the web part (below), `xcodebuild archive`, then `xcodebuild -exportArchive` with `ExportOptions.plist` whose `destination` is `upload`, both with `-allowProvisioningUpdates` (signs with the account in Xcode).
+
+- **Test build** (TestFlight, since 1.1.0 build 9), with the tester view on the title screen: `npm run sync`
+- **Store build**, without it, never by `npm run sync`: `python3 build.py --store && python3 scripts/build_mobile.py && npx cap sync ios`. Before the archive `grep -ciE "tester|qa_land" ios/space_hauler/space_hauler/public/index.html` must say 0. Afterwards `python3 build.py` puts `game.html` back; never commit the store one.
+
+A build goes to review as it was uploaded, so never pick a test build for a store version.
 
 1. Upload `ios/space_hauler/build/ipa-release/space_hauler.ipa` with **Transporter** or Xcode Organizer.  
 2. Wait for processing (minutes).  
