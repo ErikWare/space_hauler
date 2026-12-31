@@ -38,10 +38,9 @@
 <script>/*RIG*/</script>
 <script>/*ANIMALS*/</script>
 <script>
-const ART = /*ART*/{};
 (() => {
   'use strict';
-  const $ = id => document.getElementById(id), cv = $('view'), g = cv.getContext('2d'), img = {}; for (const k in ART) { img[k] = new Image(); img[k].src = ART[k]; }
+  const $ = id => document.getElementById(id), cv = $('view'), g = cv.getContext('2d'), GRASS = { mira: '#6aa84c', cinder: '#54505a', sorn: '#e2bd7c', dusk: '#ccd2e6', vesper: '#5b8148', selene: '#a9b2b0' };
   const S = AnimalRig.SPECIES, ids = Object.keys(S), PW = 192, PH = 178, GAP = 6, W = PW * 2 + GAP, H = PH * 3 + GAP * 2, WALK = 40, U = 68 / 0.97;
   const pens = ids.map((id, i) => ({ id, x: (i % 2) * (PW + GAP), y: (i >> 1) * (PH + GAP) }));
   const make = (p, n) => { const x = p.x + [104, 60, 146, 100][n], y = p.y + [104, 142, 146, 162][n], c = AnimalRig.create(p.id, { seed: 5 + ids.indexOf(p.id) * 17 + n * 5 }); c.setHeading(n % 2 ? 0.5 : 2.3, true); return { id: p.id, p, c, x, y, wait: 1 + n + ids.indexOf(p.id) * 0.6, to: null }; };
@@ -83,7 +82,7 @@ const ART = /*ART*/{};
   // ── drawing ──
   const T = { z: 1, ox: 0, oy: 0 }; let ground = null;
   function paintGround() { const c = document.createElement('canvas'), k = 2; c.width = W * k; c.height = H * k; const x = c.getContext('2d'); x.scale(k, k); x.imageSmoothingQuality = 'high';
-    for (const p of pens) { x.save(); x.beginPath(); x.roundRect(p.x, p.y, PW, PH, 14); x.clip(); const im = img[p.id + '/ground']; for (let j = 0; j < 4; j++) for (let i = 0; i < 2; i++) { x.save(); x.translate(p.x + (i + 0.5) * 96, p.y + (j + 0.5) * 48); x.scale(i % 2 ? -1 : 1, j % 2 ? -1 : 1); x.drawImage(im, -48.3, -24.3, 96.6, 48.6); x.restore(); } x.restore(); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 2; x.beginPath(); x.roundRect(p.x + 1, p.y + 1, PW - 2, PH - 2, 13); x.stroke(); }
+    for (const p of pens) { x.save(); x.beginPath(); x.roundRect(p.x, p.y, PW, PH, 14); x.clip(); x.fillStyle = GRASS[p.id]; x.fillRect(p.x, p.y, PW, PH); for (let i = 0; i < 40; i++) { x.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.045)'; x.beginPath(); x.ellipse(p.x + i * 73 % PW, p.y + i * 47 % PH, 12 + i % 5 * 5, 6 + i % 4 * 3, 0, 0, 7); x.fill(); } x.restore(); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 2; x.beginPath(); x.roundRect(p.x + 1, p.y + 1, PW - 2, PH - 2, 13); x.stroke(); }
     ground = c; }
   function shadow(e) { const [a, b] = e.hero ? [0.2, 0.17] : e.c.look.shadow, c = Math.cos(e.c.psi), s = Math.sin(e.c.psi), k = U * (1 - Math.min(0.3, (e.c.air || 0) * 2)); g.save(); g.translate(e.x, e.y); g.scale(k, k * CharRig.DEPTH); g.transform(c, -s, s, c, 0, 0); g.scale(a, b); g.fillStyle = 'rgba(12,16,24,.3)'; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); }
   function draw() {
@@ -92,8 +91,7 @@ const ART = /*ART*/{};
     const cx = close ? (me.x + hero.x) / 2 : W / 2, cy = close ? (me.y + hero.y) / 2 - 24 : H / 2, k = still ? 1 : 0.2; cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k; me.c.detail = hero.c.detail = zoom > 2 ? 1 : 0.7;
     T.z = zoom; T.ox = vw / 2 - cam.x * zoom; T.oy = 60 + room / 2 - cam.y * zoom; const z = zoom * dpr; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1a2230'; g.fillRect(0, 0, cw, ch); g.setTransform(z, 0, 0, z, T.ox * dpr, T.oy * dpr); g.imageSmoothingQuality = 'high'; if (ground) g.drawImage(ground, 0, 0, W, H);
     const vis = all().concat(hero).filter(e => ready.has(e.hero ? 'hero' : e.id) && Math.abs(e.x - cam.x) < vw / zoom / 2 + 60 && Math.abs(e.y - 30 - cam.y) < vh / zoom / 2 + 60), ok = CharRig.render(vis.map(e => e.c), z); for (const e of vis) shadow(e);
-    const list = vis.concat(pens.map(p => ({ p, node: 1, x: p.x + PW - 30, y: p.y + 58 }))).sort((a, b) => a.y - b.y);
-    for (const e of list) if (e.node) { const im = img[e.p.id + '/node'], h = 52, w = h * im.naturalWidth / im.naturalHeight; g.drawImage(im, e.x - w / 2, e.y - h, w, h); } else if (ok) e.c.draw(g, e.x, e.y);
+    if (ok) for (const e of vis.sort((a, b) => a.y - b.y)) e.c.draw(g, e.x, e.y);
   }
   function portrait(e) { const c = AnimalRig.create(e.id); c.setHeading(0.5, true); if (!CharRig.render([c], 2)) return; const x = e.face.getContext('2d'); x.setTransform(2, 0, 0, 2, 80, 128); x.scale(0.82, 0.82); c.draw(x, 0, 0); c.dispose(); }
 
@@ -106,7 +104,7 @@ const ART = /*ART*/{};
     requestAnimationFrame(frame);
   }
   window.DEMO = { all, hero, pens, ready, play, view, step, draw, take: (id, four) => take(first[ids.indexOf(id)], four), freeze(v) { still = v; }, get me() { return me; } };
-  Promise.all(Object.values(img).map(i => i.decode().catch(() => 0))).then(() => { paintGround(); take(first[0]); play('auto'); view(close); hero.x = 38; hero.y = PH - 40; requestAnimationFrame(frame); });
+  paintGround(); take(first[0]); play('auto'); view(close); hero.x = 38; hero.y = PH - 40; requestAnimationFrame(frame);
 })();
 </script>
 </body>

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Headless checks for the farm props: node tools/farm_demo/check_farm.js
+// Headless checks for the farm props: node tools/rig_checks/check_farm.js
 const path = require('path'), root = path.join(__dirname, '../..'), B = require(path.join(root, 'src/game/bldg_rig.js')), F = require(path.join(root, 'src/game/farm_rig.js')), U = B.UNIT;
 let bad = 0; const ck = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) bad++; };
 ck(F.picture('farm_sprinkler', 2) === null && F.kit('mira', 2) === null && F.icon('hoe', 1, 2) === null, 'no DOM: no picture, no throw');
