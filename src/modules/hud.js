@@ -218,7 +218,7 @@
   // Weapon-type indicator badge, upper-right (below the mini-map disc).
   function weaponBadgeRect() {
     var w = 42 * k, h = 18 * k;
-    return { x: W - 12 * k - w, y: 168 * k, w: w, h: h };
+    return { x: W - 12 * k - w, y: 174 * k, w: w, h: h };
   }
 
   // Warp-gate button — station action row (top-left), sits next to DOCK/FUEL.
@@ -661,7 +661,7 @@
 
     // centered category badge
     ctx.globalAlpha = active ? 1 : 0.85;
-    drawBadge(item, cx, cy + 1 * k, r.w * 0.26);
+    drawBadge(item, cx, cy + 4 * k, r.w * 0.23);
     ctx.globalAlpha = 1;
 
     // radial cooldown sweep (active + cooling only)
