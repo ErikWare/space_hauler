@@ -84,7 +84,8 @@ const MIRA_AREAS = {
     },
   },
 };
-// Where the page can go at once, and what has to be so there: jobs: 'core' the core is looked for, 'done' the job board is finished.
+// Where the page can go at once, and what has to be so there: jobs: 'core' the core is looked for, 'done' the job board is finished, a number: the hour.
 const PLACES = {
   falls: ['The falls', 'falls', 4, 31], outlook: ['The outlook', 'falls', 18, 6], digging: ['The digging', 'falls', 10, 12], cave: ['A cave', 'falls', 30, 9], ruin: ['The old hall', 'falls', 30, 15], freighter: ['The freighter', 'falls', 25, 34, 'core'], vault: ['The vault', 'falls', 36, 10, 'done'],
+  house: ['Your house', 'home', 71, 76], barn: ['The barn', 'home', 76, 75], town: ['The town', 'town', 32, 26], cantina: ['Evening', 'town', 41, 26, 19],
 };

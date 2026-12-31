@@ -20,7 +20,7 @@ if __name__ == "__main__":
         f.write(text)
     print(path, len(text) // 1024, "KB")
     at = mira.SOURCES.index("game/land_build.js") + 1   # what the wilds and the rooms met by chance need on top
-    more = ["content/interiors.js", "content/wilds.js", "content/wayside.js", *mira.SOURCES[:at], "game/land_wilds.js", "game/inside_pieces.js", "game/inside_rig.js", *mira.SOURCES[at:]]
+    more = ["content/interiors.js", "content/wilds.js", "content/wayside.js", *mira.SOURCES[:at], "game/land_wilds.js", "game/inside_pieces.js", "game/inside_rig.js", "game/town_rooms.js", *mira.SOURCES[at:]]
     path, text = mira.build(HERE, "areas_demo.html", {}, sources=more, template="areas_template.html")
     assert text.count("/*AREAS*/") == 1
     with open(path, "w", encoding="utf-8") as f:

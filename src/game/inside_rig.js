@@ -3,7 +3,9 @@
 // lifted off. What kind of place it is and what stands in it says a row of content/interiors.js; the pieces are in
 // inside_pieces.js. The same row with another seed is another room.
 //
-//   InsideRig.room(kind, { seed, turn, building, to })   a room for RoomRig.add or a part of STATION_WALK; to: the part its door leads to;
+//   InsideRig.room(kind, { seed, turn, building, to, night, state })   a room for RoomRig.add or a part of STATION_WALK; building: a key of
+//             BldgRig.DEFS or a row like those; to: the part its door leads to; night: by lamplight, the windows dark, the same room else;
+//             state: what the pieces show that is not the room's own, { found: worlds whose ring is there, herd: animals that live here };
 //             turn as the building stands on its land: 0 its front looks down left, 1 down right. The room lies the same way, so
 //             its door and windows are where they are outside
 //   room.openings   every window of the building: { side: 'front' | 'left' | 'right', x, y, w, h (units, on that wall), shape,
@@ -13,7 +15,7 @@ const InsideRig = (() => {
   'use strict';
   const { sin, cos, PI, min, max, abs, floor, ceil, round, hypot, sqrt } = Math, TAU = PI * 2, { kit, M, SNOW, tint, range, range2, arch, rocks, planks, windowAt, walls, holeOf, OUT, prop } = BldgRig.parts;
   const { turned: V, U, TILE } = HallView, { PIECES } = InsidePieces, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
-  const TALLER = 1.22, LOW = 0.34, THICK = 0.13, DARK = M(0x140e0b, 'glow', { glow: 1, j: 0 }), STILE = 0.055;   // TALLER: a room is this much higher than its building; LOW: what is left of the near walls
+  const TALLER = 1.22, LOW = 0.34, THICK = 0.13, DARK = M(0x140e0b, 'glow', { glow: 1, j: 0 }), STILE = 0.055, DUSK = 0x1d2c52;   // TALLER: a room is this much higher than its building; LOW: what is left of the near walls
   const chance = seed => { let s = Math.imul(seed + 1, 2654435761) >>> 0; const f = () => { s = s + 0x6d2b79f5 >>> 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f(); return f; };
 
   // ── the building ────────────────────────────────────────────────────────
@@ -21,7 +23,9 @@ const InsideRig = (() => {
   const PANES = { towerwin: ([x]) => [{ x, y: 1.55, w: 0.26, h: 0.42, s: 'arch' }, { x, y: 0.8, w: 0.22, h: 0.36, s: 'arch' }], loft: ([x, y]) => [{ x, y, w: 0.34, h: 0.34 }] };
   const SWING = [1.15, 2.5];                                         // how far a leaf stands open, on the left and on the right as the viewer sees them: neither hides the doorway or a window
   const WIDE = { barn: 2, airlock: 2 };                              // doors two tiles wide; all others are one
-  const dress = {}, dressed = world => dress[world] = dress[world] || { logs: [0xa87246, 0x966239, 0xb57e4f].map(c => M(c, 'wood')), fire: M(0xff7a1c, 'glow', { glow: 0.8, j: 0 }), ember: M(0xff6a1e, 'glow', { glow: 0.95, j: 0.1 }), coal: M(0x2f282a, 'stone', { g: 0.4 }), steel: M(0x9299a2, 'metal', { g: 0.8, wear: 0.25 }), handle: M(0xa8683a, 'wood'), panels: [M(0xcfcabd, 'metal')], fir: M(0x3f7a4d, 'leaf'), blocks2: [0, 0.1, -0.1].map(t => M(tint(BldgRig.WORLDS[world].stone.c, t), 'stone')), ...RoomRig.look(world), ...BldgRig.WORLDS[world] };
+  const dress = {}, dressed = world => dress[world] = dress[world] || { logs: [0xa87246, 0x966239, 0xb57e4f].map(c => M(c, 'wood')), fire: M(0xff7a1c, 'glow', { glow: 0.8, j: 0 }), ember: M(0xff6a1e, 'glow', { glow: 0.95, j: 0.1 }), hot: M(0xff4a1c, 'glow', { glow: 1, j: 0 }), coal: M(0x2f282a, 'stone', { g: 0.4 }), steel: M(0x9299a2, 'metal', { g: 0.8, wear: 0.25 }), handle: M(0xa8683a, 'wood'), panels: [M(0xcfcabd, 'metal')], fir: M(0x3f7a4d, 'leaf'), blocks2: [0, 0.1, -0.1].map(t => M(tint(BldgRig.WORLDS[world].stone.c, t), 'stone')), ...RoomRig.look(world), ...BldgRig.WORLDS[world] };
+  // The row of a room as it is in this building, and the building.
+  const whose = (kind, building) => { const row = INTERIORS[kind], at = building || row.building, def = typeof at === 'string' ? BldgRig.DEFS[at] : at; return { row: { ...row, ...(row.worlds || {})[def.world] }, def }; };
   // How the building lies in tiles and units: what the room, the open door and the light have in common.
   function read(def, turn) {
     const b = { x: 0, y: 0, z: -0.06, ...def.blocks[0] }, D = { x: 0, y: 0, w: 0.64, h: 1.22, s: 'plank', ...def.door }, dome = b.wall === 'dome', props = def.props || [], tower = props.find(p => p[0] === 'turret'), lo = b.x - b.w / 2, hi = tower ? tower[1] + tower[3] : b.x + b.w / 2;
@@ -33,6 +37,7 @@ const InsideRig = (() => {
     for (const [row, lo] of b.glass || []) openings.push({ side: 'front', row, lo, shape: 'pane', seen: true });
     return { def, b, D: { ...D, tiles: n, u: i, x: dx }, dome, wide, deep, H, axis, gable, roof, openings, tower: tower && [along(tower[1] - tower[3]), L / 2], flue: b.chimney && along(b.chimney.x) / U + wide / 2, high: H + (axis || !roof ? 0 : roof.rise), stone: b.chimney && b.chimney.c, turn };
   }
+  const trimOf = (B, W) => B.roof.trim || W.trim;                    // of walls of boards
   // Which wall is which: n and w are the tall ones behind, s and e the near edges. In each the middle of its foot is at 0, x runs to
   // the right and z towards the viewer.
   const ROLES = [{ n: 'back', w: 'left', s: 'front', e: 'right' }, { w: 'back', n: 'right', e: 'front', s: 'left' }];
@@ -55,7 +60,7 @@ const InsideRig = (() => {
   }
   // The building with its door open: the same row, the leaf in place of the shut door.
   function outside(kind, { building, turn = 0 } = {}) {
-    const row = INTERIORS[kind], def = BldgRig.DEFS[building || row.building], B = read(def, 0), D = { x: 0, y: 0, z: -0.06, w: 0.64, h: 1.22, s: 'plank', ...def.door }, b = B.b, out = { log: 0.05, block: 0.03 }[b.wall] || 0.02;
+    const { row, def } = whose(kind, building), B = read(def, 0), D = { x: 0, y: 0, z: -0.06, w: 0.64, h: 1.22, s: 'plank', ...def.door }, b = B.b, out = { log: 0.05, block: 0.03 }[b.wall] || 0.02;
     const model = { ...def, id: [def.id, kind, turn].join('_'), door: null, blocks: [{ ...def.blocks[0], holes: [...(b.holes || []), [D.x - D.w / 2 - 0.06, D.x + D.w / 2 + 0.06, -1, D.y + D.h + 0.06]] }, ...def.blocks.slice(1)], props: [...(def.props || []).filter(p => p[0] !== 'wreath'), ...(row.front || []).map(p => p[0] === 'awning' ? [...p, row.stripes] : p)], draw: (k, W) => k.at([D.x, D.y, D.z + out], () => gate(k, W, D, { hole: 1, turn })) }; return { size: [def.fw, def.fh], left: def.left, high: B.high + 0.7, gate: B.D.tiles, model };
   }
 
@@ -66,8 +71,8 @@ const InsideRig = (() => {
     const { b, H, roof } = B, { L } = s, t = topOf(B, s), z = OUT[b.wall] || 0, holes = wins.map(holeOf), n = max(1, round(L / 1.4)), clear = x => !wins.some(q => abs(q.x - x) < q.w / 2 + 0.12);
     walls(k, W, { x: 0, y: 0, z: 0, w: L, h: H, d: 0.14, wall: b.wall, c: b.c, base: 0, beam: 0.1, bw: 0.2, posts: range2(n - 1, i => ((i + 1) / n - 0.5) * L).filter(clear), rails: b.wall === 'timber' ? [H * 0.4] : [], braces: [], roof: t.g, holes: [] }, holes);
     if (t.g && b.wall === 'log') planks(k, M(W.logs[1].c, 'wood'), -L / 2 + 0.05, L / 2 - 0.05, H + 0.02, x => t.at(x) - 0.03, 0.02, 0.05, 0.2);
-    k.box(b.wall === 'block' ? W.stone : W.beam, [0, 0.055, z + 0.03], [L, 0.11, 0.05], 0.014); if (t.g) k.box(b.wall === 'board' ? roof.trim : W.beam, [0, H, z + 0.035], [L, 0.1, 0.08], 0.02);
-    const edge = b.wall === 'board' ? roof.trim : W.beam, tiles = roof && roof.c || W.roof, line = t.g ? (t.g.prof ? [-1, -0.62, 0, 0.62, 1] : [-1, -0.5, 0, 0.5, 1]).map(q => [q * L / 2, t.at(q * L / 2), 0]) : [[-L / 2, H, 0], [L / 2, H, 0]], lay = (sty, r, up, back, o) => { for (let i = 0; i + 1 < line.length; i++) k.tube(typeof sty === 'function' ? sty() : sty, [line[i], line[i + 1]].map(p => [p[0], p[1] + up, back]), r, { sq: 1, up: [0, 0, 1], ...o }); };
+    k.box(b.wall === 'block' ? W.stone : W.beam, [0, 0.055, z + 0.03], [L, 0.11, 0.05], 0.014); if (t.g) k.box(b.wall === 'board' ? trimOf(B, W) : W.beam, [0, H, z + 0.035], [L, 0.1, 0.08], 0.02);
+    const edge = b.wall === 'board' ? trimOf(B, W) : W.beam, tiles = roof && roof.c || W.roof, line = t.g ? (t.g.prof ? [-1, -0.62, 0, 0.62, 1] : [-1, -0.5, 0, 0.5, 1]).map(q => [q * L / 2, t.at(q * L / 2), 0]) : [[-L / 2, H, 0], [L / 2, H, 0]], lay = (sty, r, up, back, o) => { for (let i = 0; i + 1 < line.length; i++) k.tube(typeof sty === 'function' ? sty() : sty, [line[i], line[i + 1]].map(p => [p[0], p[1] + up, back]), r, { sq: 1, up: [0, 0, 1], ...o }); };
     if (B.axis || !roof) lay(edge, 0.065, 0.03, z - 0.01, { b: 0.9 });
     if (!B.axis) { const c = roof.c, m = round(L / 0.36); range(m, i => k.box(k.pick(c), [(i + 0.5) / m * L - L / 2, H + roof.rise / 2, -0.05], [L / m * 0.98, roof.rise, 0.24], 0.045, null, 2)); range(4, i => { const x = (i - 1.5) * L / 4; k.box(W.steel, [x, H - 0.1, 0.24], [0.1, 0.035, 0.5], 0.008); k.box(W.steel, [x, H - 0.24, 0.24], [0.1, 0.035, 0.5], 0.008); k.box(W.steel, [x, H - 0.17, 0.24], [0.03, 0.12, 0.5], 0.006); k.box(W.iron, [x, H - 0.17, 0.06], [0.2, 0.26, 0.04], 0.01); }); return; }
     // the roof, cut off just above the wall: its shingles along the edge, its beams reaching into the room
@@ -86,7 +91,7 @@ const InsideRig = (() => {
   // What is left of a near wall from a to b, with the building's own outside, on its footing.
   function low(k, B, W, a, b_, sty) {
     const { b } = B, L = b_ - a, x = (a + b_) / 2; if (L < 0.05) return; if (sty) { range(2, j => { const n = max(1, round(L / 0.24)); range(n, i => k.box(k.pick(sty), [a + (i + 0.5 + (j ? 0.2 : 0)) * L / n - (j ? 0.1 * L / n : 0), (j + 0.5) * LOW / 2, THICK / 2 + 0.02], [L / n * 0.98, LOW / 2 * 0.98, THICK + 0.06], 0.034, [0, k.jit(0.02), 0], 2)); }); }
-    else { walls(k, W, { x, y: 0, z: THICK, w: L, h: LOW, d: THICK, wall: b.wall, c: b.c, beam: 0.1, posts: L > 1.6 ? range2(round(L / 1.4) - 1, i => a + (i + 1) * L / round(L / 1.4)) : [], rails: [], braces: [], holes: [], roof: null }, []); k.box(b.wall === 'block' ? B.roof.c[0] : b.wall === 'board' ? B.roof.trim : W.beam, [x, LOW + 0.018, THICK / 2 + 0.01], [L, 0.045, THICK + 0.07], 0.014); }
+    else { walls(k, W, { x, y: 0, z: THICK, w: L, h: LOW, d: THICK, wall: b.wall, c: b.c, beam: 0.1, posts: L > 1.6 ? range2(round(L / 1.4) - 1, i => a + (i + 1) * L / round(L / 1.4)) : [], rails: [], braces: [], holes: [], roof: null }, []); k.box(b.wall === 'block' ? (B.axis ? W.step || W.stone : B.roof.c[0]) : b.wall === 'board' ? trimOf(B, W) : W.beam, [x, LOW + 0.018, THICK / 2 + 0.01], [L, 0.045, THICK + 0.07], 0.014); }
     for (const [y, o] of [[-0.17, 0.02], [-0.34, 0.05]]) rocks(k, W.stone, a - 0.02, b_ + 0.02, y, 0.175, THICK + 0.02 + o, 0.22);
   }
   const FLOORS = {
@@ -105,16 +110,16 @@ const InsideRig = (() => {
   }
 
   // ── a room ──────────────────────────────────────────────────────────────
-  function room(kind, { seed = 1, turn = 0, building, to } = {}) {
-    const row = INTERIORS[kind], def = BldgRig.DEFS[building || row.building], B = read(def, turn), W = dressed(def.world), [w, h] = turn ? [B.deep, B.wide] : [B.wide, B.deep], SUN = LandRig.SUN, { D, H } = B, F = B.dome ? vault(B) : null, sides = ['n', 'w', 's', 'e'].map(id => ({ id, ...stand(B, id) })), of = s => B.openings.filter(q => q.side === s.role && !F);
+  function room(kind, { seed = 1, turn = 0, building, to, night = false, state = null } = {}) {
+    const { row, def } = whose(kind, building), B = read(def, turn), W = night ? { ...dressed(def.world), sky: DUSK } : dressed(def.world), [w, h] = turn ? [B.deep, B.wide] : [B.wide, B.deep], SUN = LandRig.SUN, { D, H } = B, F = B.dome ? vault(B) : null, sides = ['n', 'w', 's', 'e'].map(id => ({ id, ...stand(B, id) })), of = s => B.openings.filter(q => q.side === s.role && !F);
     const side = turn ? 'e' : 's', at = turn ? B.wide - D.u - D.tiles : D.u, gone = (x, y) => F && hypot(x + 0.5 - w / 2, y + 0.5 - h / 2) > w / 2 + 0.05, peak = F ? F.y0 + F.H * sin(0.74) : max(...['n', 'w'].map(id => { const s = sides.find(q => q.id === id); return topOf(B, s).at(0); })) + 0.3;
     const plan = furnish(row, B, { w, h, gone, side, at, sides, of }, chance(seed)), air = row.air || [[0.66, 0.60, 0.56], 1];
     // every window lets the day in: the holes the sun falls through, a soft light at those of the tall walls
     const holes = F ? [] : sides.flatMap(s => of(s).map(q => ({ s, q }))), mid = [w * U / 2, 0, h * U / 2], key = [0, 1, 2].map(i => mid[i] + SUN[i] * 5), px = p => [p[0] / U, p[2] / U, p[1]];
-    const lights = [[...px(key), { r: 11, c: [1, 0.95, 0.87], k: 17 * air[1], halo: 0 }], ...holes.filter(({ s, q }) => q.seen && (s.id === 'n' || s.id === 'w')).map(({ s, q }) => [...px(world(s, [q.x, q.y, 0.5])), { r: 3, c: [0.82, 0.92, 1], k: 0.55, halo: 0 }]), ...(F ? [[w / 2, h / 2, 1.9, { r: 4, c: W.lamp, k: 1.6, halo: 0 }]] : [])];
+    const lights = [[...px(key), night ? { r: 11, c: [1, 0.72, 0.46], k: 6 * air[1], halo: 0 } : { r: 11, c: [1, 0.95, 0.87], k: 17 * air[1], halo: 0 }], ...holes.filter(({ s, q }) => q.seen && (s.id === 'n' || s.id === 'w')).map(({ s, q }) => [...px(world(s, [q.x, q.y, 0.5])), night ? { r: 2.4, c: [0.4, 0.55, 1], k: 0.35, halo: 0 } : { r: 3, c: [0.82, 0.92, 1], k: 0.55, halo: 0 }]), ...(F ? [[w / 2, h / 2, 1.9, { r: 4, c: W.lamp, k: 1.6, halo: 0 }]] : [])];
     const R = {
-      name: row.name, kind, seed: seed % 9973 * 1.37, high: peak, zoom: F ? 1.15 : clamp(390 / ((w + h) * TILE * V.right[0] + 34), 0.86, 1.06), rim: [8, 64, 70], fill: '#120d0b', still: 1, map: range2(h, y => range2(w, x => gone(x, y) ? ' ' : '.').join('')), start: turn ? { x: w - 1, y: at } : { x: at, y: h - 1 }, doors: [{ to, side, at, wide: D.tiles }],
-      things: plan.things, hung: plan.hung, lights, stains: [], sun: 2.1, sunFrom: SUN, ambient: air[0], motes: 12, haze: 0, openings: B.openings, building: def.id, tones: [W.wood, W.dark, W.dark].map((s, i) => '#' + tint(s.c, -0.12 * i).toString(16).padStart(6, '0')), pieces: book(W, B, row),
+      name: row.name, kind, seed: seed % 9973 * 1.37, high: peak, zoom: F ? 1.15 : clamp(390 / ((w + h) * TILE * V.right[0] + 34), 0.78, 1.06), rim: [8, 64, 70], fill: '#120d0b', still: 1, map: range2(h, y => range2(w, x => gone(x, y) ? ' ' : '.').join('')), start: turn ? { x: w - 1, y: at } : { x: at, y: h - 1 }, doors: [{ to, side, at, wide: D.tiles }],
+      things: plan.things, hung: plan.hung, lights, stains: [], sun: night ? 0 : 2.1, sunFrom: SUN, ambient: night ? air[0].map((v, i) => v * [0.5, 0.48, 0.62][i]) : air[0], motes: 12, haze: 0, openings: B.openings, building: def.id, tones: [W.wood, W.dark, W.dark].map((s, i) => '#' + tint(s.c, -0.12 * i).toString(16).padStart(6, '0')), pieces: book(W, B, row, state),
       sunAt: p => holes.some(({ s, q }) => { const f = s.rot[1] ? 0 : 2, t = (s.p[f] - p[f]) / SUN[f]; if (t <= 0) return false; const x = p[2 - f] + SUN[2 - f] * t, l = s.rot[1] ? s.p[2] - x : x - s.p[0]; return abs(l - q.x) < q.w / 2 && abs(p[1] + SUN[1] * t - q.y) < q.h / 2; }) ? 0.6 : 0,
       folk: (row.folk || []).map(f => ({ ...f })),
     };
@@ -124,7 +129,7 @@ const InsideRig = (() => {
     return R;
   }
   function* shell(L, P, things, B, W, row, { sides, of, F, seed, side, at }) {
-    const { D, H } = B, post = B.b.wall === 'block' ? W.trim : B.b.wall === 'board' ? B.roof.trim : W.beam, w = P.w * U, h = P.h * U; let n = seed; const lay = f => { const k = kit(++n); f(k); L.clay(k); }, thing = (id, foot, low, f) => { const from = L.at(); lay(f); things.push({ id, ranges: [[from, L.at()]], low, foot }); }, T = TILE;
+    const { D, H } = B, post = B.b.wall === 'block' ? W.trim : B.b.wall === 'board' ? trimOf(B, W) : W.beam, w = P.w * U, h = P.h * U; let n = seed; const lay = f => { const k = kit(++n); f(k); L.clay(k); }, thing = (id, foot, low, f) => { const from = L.at(); lay(f); things.push({ id, ranges: [[from, L.at()]], low, foot }); }, T = TILE;
     const chord = F ? z => { const d = F.R - 0.03, q = sqrt(max(0, d * d - (z - F.c) ** 2)); return [F.c - q, F.c + q]; } : () => [0, w];
     L.foot(0); lay(k => { if (!F) under(k, W, w, h); FLOORS[row.floor[0]](k, W, row.floor.slice(1), chord, w, h); }); yield;
     const mouth = sides.find(s => s.id === side), gap = [D.x - D.tiles * U / 2, D.x + D.tiles * U / 2], here = (s, f) => k => k.at(s.p, () => f(k), s.rot), strip = (s, a, b) => { const [p, q] = [s.along(a), s.along(b)].sort((x, y) => x - y); return s.id === 's' ? { x0: p * T, x1: q * T, y0: P.h * T, y1: P.h * T + 12 } : { y0: p * T, y1: q * T, x0: P.w * T, x1: P.w * T + 12 }; };
@@ -164,8 +169,8 @@ const InsideRig = (() => {
 
   // ── what stands in it ───────────────────────────────────────────────────
   // The pieces as hall_rig.js wants them, in this building's materials.
-  function book(W, B, row) {
-    const out = {}, more = { h: B.H, stone: B.stone, stripes: row.stripes }; for (const id in PIECES) { const P = PIECES[id], run = (f, L, o, s) => { const k = kit(floor(s * 1e6) + 7); f(k, W, { ...more, ...o }, L); L.clay(k); }; out[id] = { ...P, make: typeof P.make === 'function' ? (L, o, s) => run(P.make, L, o, s) : (L, o, s) => { for (const part in P.make) { L.part(part); run(P.make[part], L, o, s); } } }; } return out;
+  function book(W, B, row, state) {
+    const out = {}, more = { h: B.H, stone: B.stone, stripes: row.stripes, ...state }; for (const id in PIECES) { const P = PIECES[id], run = (f, L, o, s) => { const k = kit(floor(s * 1e6) + 7); f(k, W, { ...more, ...o }, L); L.clay(k); }; out[id] = { ...P, make: typeof P.make === 'function' ? (L, o, s) => run(P.make, L, o, s) : (L, o, s) => { for (const part in P.make) { L.part(part); run(P.make[part], L, o, s); } } }; } return out;
   }
   // Puts the row's pieces where there is room: what has to be there first, then so many of the rest. Every free tile can be walked to
   // from the door, whatever is used can be stood at, and nothing tall stands before a window.
@@ -174,8 +179,8 @@ const InsideRig = (() => {
     const way = (x, y) => side === 's' ? x >= at && x < at + B.D.tiles && y >= h - 2 : y >= at && y < at + B.D.tiles && x >= w - 2, first = side === 's' ? [at, h - 1] : [w - 1, at];
     const far = ([x, y]) => hypot(x + 0.5 - w * 0.5, y + 0.5 - h * 0.5), spots = (P, where) => { const [a, b] = P.size, out = [], on = id => { if (id === 'n') for (let x = 0; x <= w - a; x++) out.push([x, 0, 0]); else for (let y = 0; y <= h - a; y++) out.push([0, y, 1]); };
       if (where === 'fire') { const f = B.flue === undefined ? 1 : B.flue, x = clamp(round((back === 'n' ? f : h - f) - a / 2), 0, (back === 'n' ? w : h) - a); return [[x, 0]].map(([p]) => back === 'n' ? [p, 0, 0] : [0, p, 1]); }
-      if (where === 'back' || where === 'wall') on(back); if (where === 'side' || where === 'wall') on(back === 'n' ? 'w' : 'n'); if (where === 'near') { for (let x = 1; x <= w - a; x++) out.push([x, h - b, 0]); for (let y = 1; y <= h - a; y++) out.push([w - b, y, 1]); } if (where === 'mid' || where === 'heart') for (const t of [0, 1]) for (let x = 1; x <= w - (t ? b : a); x++) for (let y = 1; y <= h - (t ? a : b); y++) if (x + (t ? b : a) < w || y + (t ? a : b) < h) out.push([x, y, t]);
-      return where === 'heart' ? out.sort((a, b) => far(a) - far(b)) : mix(out); };
+      if (where === 'back' || where === 'wall' || where === 'row') on(back); if (where === 'side' || where === 'wall') on(back === 'n' ? 'w' : 'n'); if (where === 'near') { for (let x = 1; x <= w - a; x++) out.push([x, h - b, 0]); for (let y = 1; y <= h - a; y++) out.push([w - b, y, 1]); } if (where === 'mid' || where === 'heart') for (const t of [0, 1]) for (let x = 1; x <= w - (t ? b : a); x++) for (let y = 1; y <= h - (t ? a : b); y++) if (x + (t ? b : a) < w || y + (t ? a : b) < h) out.push([x, y, t]);
+      return where === 'row' ? out : where === 'heart' ? out.sort((a, b) => far(a) - far(b)) : mix(out); };
     for (let go = 0; go < 60; go++) {
       const held = new Set(), things = [], key = (x, y) => x + y * w, cells = (P, [x, y, t]) => { const [a, b] = t ? [P.size[1], P.size[0]] : P.size; return range2(a * b, i => [x + i % a, y + floor(i / a)]); }, uses = (P, [x, y, t]) => (P.use || []).map(([a, b]) => t ? [x + b, y + P.size[0] - 1 - a] : [x + a, y + b]), free = (x, y) => x >= 0 && y >= 0 && x < w && y < h && !gone(x, y) && !held.has(key(x, y));
       const sound = () => { const seen = new Set([key(...first)]), todo = [first]; for (const [x, y] of todo) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (free(x + a, y + b) && !seen.has(key(x + a, y + b))) { seen.add(key(x + a, y + b)); todo.push([x + a, y + b]); } let n = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) n += free(x, y); return n === seen.size && n >= w * h * 0.36 && things.every(t => !t.act || uses(t.P, t.at).some(q => free(...q))); };

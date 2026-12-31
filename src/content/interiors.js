@@ -4,31 +4,84 @@
 //   building   a key of BldgRig.DEFS: whose inside it is. Another building of the same use may be named when the room is made
 //   floor      [how it is laid: boards, tiles, slabs, earth, plates; its colours]
 //   stands     [piece, where, options]: always there. Pieces: game/inside_pieces.js; options.act: what it is used for
-//              where: fire (under the chimney), back, side, wall (either of the two tall walls), heart (the middle), mid, near (along the low edges)
+//              where: fire (under the chimney), back, side, wall (either of the two tall walls), row (along the back from its corner), heart (the middle), mid, near (along the low edges)
 //   some       [least, most, [piece, where], ...]: so many of these, by chance
 //   rug        a piece that lies on the floor, if there is room for it
 //   hung       [least, most, piece, ...]: on the walls, beside one lamp
 //   curtains   1: at the windows · stripes: the awning, inside and out · front: props of BldgRig that stand before the building
 //   folk       who is there: { id, name, look, lines, keeper: 1 (behind the counter) }
 //   air        [colour of the light that fills the room, how strong], where it is not the common one
+//   worlds     { world: what is otherwise in this row where the building is that world's }
 const INTERIORS = {
+  // ── a town: which building is which of these says TOWN_ROOMS, what each act does game/overworld.js ──
   farmhouse: {
     name: 'Small farmhouse', building: 'mira_house_1', floor: ['boards', 0xb98550, 0xa87443, 0xc59460], curtains: 1, rug: 'rug',
-    stands: [['hearth', 'fire'], ['bed', 'wall', { act: 'bed' }], ['chest', 'wall', { act: 'chest' }], ['table', 'mid']],
-    some: [4, 6, ['stool', 'mid'], ['shelf', 'wall'], ['wash', 'wall'], ['logs', 'wall'], ['potplant', 'wall'], ['basket', 'near'], ['cat', 'near'], ['barrels', 'wall'], ['chair', 'mid'], ['sacks', 'near']],
+    stands: [['hearth', 'fire', { act: 'cook' }], ['bed', 'wall', { act: 'rest' }], ['chest', 'wall', { act: 'store' }], ['rings', 'wall', { act: 'rings' }], ['round', 'mid']],
+    some: [3, 5, ['stool', 'mid'], ['shelf', 'wall'], ['wash', 'wall'], ['logs', 'wall'], ['potplant', 'wall'], ['basket', 'near'], ['cat', 'near'], ['barrels', 'wall'], ['chair', 'mid'], ['sacks', 'near']],
     hung: [2, 3, 'picture', 'herbs', 'pans', 'coats', 'garland'],
   },
+  homely: {
+    name: 'Farmhouse', building: 'mira_house_2', floor: ['boards', 0xa9713f, 0x98622f, 0xb67f4b], curtains: 1, rug: 'rug',
+    stands: [['hearth', 'fire'], ['stove', 'wall', { act: 'cook' }], ['bed', 'wall', { act: 'rest' }], ['bigchest', 'wall', { act: 'store' }], ['rings', 'wall', { act: 'rings' }], ['table', 'mid']],
+    some: [3, 5, ['chair', 'mid'], ['armchair', 'wall'], ['shelf', 'wall'], ['wash', 'wall'], ['potplant', 'wall'], ['cat', 'near'], ['basket', 'near'], ['stool', 'near'], ['logs', 'near'], ['potplant', 'near']],
+    hung: [3, 4, 'picture', 'pans', 'clock', 'garland', 'herbs', 'coats'],
+  },
   manor: {
-    name: 'Big farmhouse', building: 'mira_house_3', floor: ['boards', 0x9c6a3e, 0x8b5c34, 0xaa7646], curtains: 1, rug: 'rug',
-    stands: [['hearth', 'fire'], ['stairs', 'back'], ['bigbed', 'wall', { act: 'bed' }], ['chest', 'wall', { act: 'chest' }], ['table', 'mid'], ['armchair', 'side']],
-    some: [5, 6, ['dresser', 'wall'], ['wardrobe', 'wall'], ['shelf', 'wall'], ['stove', 'wall'], ['round', 'mid'], ['chair', 'mid'], ['chair', 'mid'], ['potplant', 'wall'], ['cat', 'near'], ['basket', 'near'], ['stool', 'mid']],
+    name: 'Large farmhouse', building: 'mira_house_3', floor: ['boards', 0x9a633a, 0x8a552f, 0xa97043], curtains: 1, rug: 'rug',
+    stands: [['hearth', 'fire'], ['stove', 'wall', { act: 'cook' }], ['bigbed', 'wall', { act: 'rest' }], ['bigchest', 'wall', { act: 'store' }], ['rings', 'wall', { act: 'rings' }], ['armchair', 'wall'], ['table', 'mid']],
+    some: [4, 6, ['wardrobe', 'wall'], ['shelf', 'wall'], ['round', 'mid'], ['chair', 'mid'], ['chair', 'mid'], ['potplant', 'wall'], ['cat', 'near'], ['basket', 'near'], ['stool', 'mid'], ['potplant', 'near'], ['wash', 'wall']],
     hung: [3, 4, 'picture', 'picture', 'clock', 'pans', 'garland', 'herbs'],
+  },
+  homestead: {
+    name: 'Homestead', building: 'mira_house_1', floor: ['boards', 0xa98058, 0x9a714a, 0xb58d64], curtains: 1, rug: 'fur',
+    stands: [['hearth', 'fire'], ['bed', 'wall', { act: 'rest' }], ['round', 'mid'], ['logs', 'wall']],
+    some: [3, 5, ['stool', 'mid'], ['shelf', 'wall'], ['wash', 'wall'], ['barrels', 'wall'], ['sacks', 'near'], ['crates', 'near'], ['basket', 'near'], ['potplant', 'near'], ['chair', 'mid']],
+    hung: [2, 3, 'tools', 'herbs', 'coats', 'forks', 'garland'],
   },
   barn: {
     name: 'Barn', building: 'mira_barn', floor: ['earth', 0x8a6440, 0xd9b45c],
-    stands: [['stall', 'back', { name: 'Stall', act: 'stall' }], ['stall', 'wall', { act: 'stall' }], ['nests', 'wall', { act: 'nests' }], ['trough', 'near']],
-    some: [4, 5, ['bales', 'wall'], ['bales', 'near'], ['feed', 'wall'], ['churns', 'wall'], ['sacks', 'near'], ['crates', 'near'], ['barrels', 'wall'], ['basket', 'near']],
+    stands: [['pen', 'row', { act: 'stall', n: 0 }], ['pen', 'row', { act: 'stall', n: 1 }], ['pen', 'row', { act: 'stall', n: 2 }], ['pen', 'row', { act: 'stall', n: 3 }], ['feed', 'wall', { act: 'stall' }], ['trough', 'near']],
+    some: [2, 4, ['nests', 'wall'], ['bales', 'wall'], ['bales', 'near'], ['churns', 'wall'], ['churns', 'near'], ['sacks', 'near'], ['crates', 'near'], ['barrels', 'wall'], ['barrels', 'near'], ['basket', 'near'], ['sacks', 'wall']],
     hung: [2, 3, 'forks', 'tack', 'ladder', 'tack'],
+  },
+  guild: {
+    name: 'Traders Guild', building: 'mira_guild', floor: ['tiles', 0xc8764a, 0xe2c394], stripes: [0xd8672f, 0xf4e3bd],
+    stands: [['counter', 'back', { act: 'talk' }], ['chest', 'wall', { act: 'store' }], ['goods', 'wall'], ['greens', 'near'], ['crates', 'near']],
+    some: [2, 4, ['greens', 'near'], ['sacks', 'near'], ['barrels', 'wall'], ['basket', 'near'], ['crates', 'wall'], ['shelf', 'wall'], ['potplant', 'wall'], ['barrels', 'near'], ['cat', 'near']],
+    hung: [1, 3, 'herbs', 'garland', 'notices', 'clock'],
+  },
+  hall: {
+    name: 'Town Hall', building: 'mira_hall', floor: ['slabs', 0xc9b48f, 0xbba681, 0xd6c3a0], rug: 'rug',
+    stands: [['desk', 'back', { act: 'talk' }], ['records', 'wall', { act: 'read' }], ['plans', 'heart', { act: 'plan' }], ['bench', 'near'], ['bench', 'near']],
+    some: [4, 6, ['records', 'wall'], ['potplant', 'wall'], ['potplant', 'wall'], ['potplant', 'near'], ['bench', 'wall'], ['shelf', 'wall'], ['armchair', 'wall'], ['round', 'near'], ['stool', 'near'], ['cat', 'near'], ['chair', 'near']],
+    hung: [4, 5, 'banner', 'notices', 'banner', 'clock', 'picture'],
+  },
+  cantina: {
+    name: 'Cantina', building: 'mira_cantina', floor: ['boards', 0x9c5f3a, 0x8c5230, 0xab6d45], air: [[0.66, 0.55, 0.48], 0.95], curtains: 1,
+    stands: [['hearth', 'fire', { act: 'cook' }], ['bar', 'back', { act: 'talk' }], ['round', 'mid'], ['round', 'mid'], ['round', 'near']],
+    some: [1, 3, ['barrels', 'wall'], ['barrels', 'near'], ['potplant', 'wall'], ['cat', 'near'], ['basket', 'near'], ['crates', 'wall'], ['stool', 'near'], ['logs', 'wall'], ['potplant', 'near'], ['stool', 'mid']],
+    hung: [2, 4, 'pans', 'garland', 'garland', 'picture', 'clock', 'herbs'],
+  },
+  forge: {
+    name: 'Forge', building: 'mira_forge', floor: ['slabs', 0x8d8178, 0x80756c, 0x998c82], air: [[0.56, 0.47, 0.43], 0.85],
+    stands: [['forge', 'fire', { act: 'smelt' }], ['anvil', 'heart', { act: 'forge' }], ['desk', 'wall', { act: 'talk' }], ['quench', 'wall'], ['coal', 'wall']],
+    some: [2, 4, ['workbench', 'wall'], ['rack', 'wall'], ['ingots', 'near'], ['grind', 'near'], ['bellows', 'wall'], ['barrels', 'near'], ['crates', 'near'], ['ingots', 'wall']],
+    hung: [2, 4, 'tools', 'chains', 'shields', 'tools', 'chains'],
+    worlds: { cinder: { floor: ['slabs', 0x5a5054, 0x4c4448, 0x676062], air: [[0.50, 0.40, 0.38], 0.75] } },
+  },
+  cottage: {
+    name: 'Cottage', building: 'mira_cottage_1', floor: ['boards', 0xb07c4a, 0xa16e3e, 0xbd8a58], curtains: 1, rug: 'rug',
+    stands: [['hearth', 'fire'], ['bed', 'wall'], ['round', 'mid', { act: 'home' }]],
+    some: [4, 6, ['armchair', 'wall'], ['shelf', 'wall'], ['stool', 'mid'], ['chair', 'mid'], ['chest', 'wall'], ['logs', 'near'], ['basket', 'near'], ['barrels', 'wall'], ['cat', 'near'], ['wash', 'wall'], ['potplant', 'wall'], ['potplant', 'near'], ['dresser', 'wall']],
+    hung: [2, 4, 'picture', 'herbs', 'garland', 'coats', 'pans', 'clock'],
+    worlds: { dusk: { floor: ['boards', 0x7c5436, 0x6d4a30, 0x8a6040], rug: 'fur', hung: [2, 3, 'skis', 'wreath', 'antlers', 'garland', 'coats'] } },
+  },
+  shared: {
+    name: 'Cottage for two', building: 'mira_cottage_2', floor: ['boards', 0x9f7044, 0x906238, 0xad7e52], curtains: 1, rug: 'rug',
+    stands: [['hearth', 'fire'], ['bed', 'wall'], ['bed', 'wall'], ['round', 'mid', { act: 'home' }]],
+    some: [3, 5, ['shelf', 'wall'], ['stool', 'mid'], ['chair', 'mid'], ['chest', 'wall'], ['logs', 'near'], ['basket', 'near'], ['cat', 'near'], ['wash', 'wall'], ['potplant', 'near'], ['stool', 'near']],
+    hung: [2, 3, 'picture', 'herbs', 'garland', 'coats', 'pans'],
+    worlds: { dusk: { floor: ['boards', 0x7c5436, 0x6d4a30, 0x8a6040], rug: 'fur', hung: [2, 3, 'skis', 'wreath', 'antlers', 'garland', 'coats'] } },
   },
   shop: {
     name: 'Shop', building: 'mira_house_2', floor: ['tiles', 0xc8764a, 0xe2c394], stripes: [0xd8672f, 0xf4e3bd], front: [['awning', 0.77, 1.3, 0.05, 0.78, 0.3], ['awning', -0.77, 1.3, 0.05, 0.78, 0.3], ['crate', -0.92, 0.2, 0.26], ['crate', 1.18, 0.16, 0.24]],
@@ -36,18 +89,6 @@ const INTERIORS = {
     some: [3, 5, ['greens', 'near'], ['sacks', 'near'], ['barrels', 'wall'], ['basket', 'near'], ['crates', 'wall'], ['shelf', 'wall'], ['potplant', 'wall'], ['barrels', 'near'], ['cat', 'near']],
     hung: [1, 3, 'herbs', 'garland', 'pans', 'clock'],
     folk: [{ id: 'shopkeeper', name: 'Wenna', look: 'mira_trader', keeper: 1, turn: Math.PI / 2, lines: ['Everything here grew within a day’s walk.', 'Bring me what you grow. I pay before noon.', 'Mind the cat. She thinks it is her shop.'] }],
-  },
-  forge: {
-    name: 'Forge', building: 'cinder_forge', floor: ['slabs', 0x5a5054, 0x4c4448, 0x676062], air: [[0.50, 0.40, 0.38], 0.75],
-    stands: [['forge', 'fire', { act: 'forge' }], ['anvil', 'heart', { act: 'anvil' }], ['quench', 'wall'], ['coal', 'wall'], ['workbench', 'wall']],
-    some: [3, 5, ['rack', 'wall'], ['ingots', 'near'], ['grind', 'near'], ['bellows', 'wall'], ['barrels', 'near'], ['crates', 'near'], ['rack', 'wall'], ['ingots', 'wall']],
-    hung: [3, 4, 'tools', 'chains', 'shields', 'tools', 'chains'],
-  },
-  cottage: {
-    name: 'Snowed-in cottage', building: 'dusk_cottage', floor: ['boards', 0x7c5436, 0x6d4a30, 0x8a6040], curtains: 1, rug: 'fur',
-    stands: [['hearth', 'fire'], ['bed', 'wall', { act: 'bed' }], ['armchair', 'wall'], ['logs', 'wall'], ['round', 'mid'], ['chest', 'wall', { act: 'chest' }]],
-    some: [3, 5, ['shelf', 'wall'], ['stool', 'mid'], ['stool', 'near'], ['logs', 'near'], ['basket', 'near'], ['barrels', 'wall'], ['cat', 'near'], ['wash', 'wall'], ['sacks', 'near']],
-    hung: [2, 3, 'skis', 'wreath', 'antlers', 'garland', 'coats'],
   },
   // The three met by chance that have a room (content/wayside.js); their acts are answered there.
   inn: {
@@ -70,9 +111,17 @@ const INTERIORS = {
   },
   dome: {
     name: 'Base dome', building: 'selene_dome', floor: ['plates', 0x98a3a2, 0x879493, 0xa9b2ae], air: [[0.58, 0.58, 0.62], 0.62],
-    stands: [['planter', 'wall', { act: 'planter' }], ['console', 'wall', { act: 'console' }], ['pod', 'wall', { act: 'bed' }], ['suit', 'wall'], ['round', 'mid']],
+    stands: [['planter', 'wall', { act: 'planter' }], ['console', 'wall', { act: 'console' }], ['pod', 'wall', { act: 'rest' }], ['suit', 'wall'], ['round', 'mid']],
     some: [2, 4, ['tanks', 'near'], ['scope', 'near'], ['crates', 'near'], ['stool', 'mid'], ['locker', 'wall'], ['planter', 'wall'], ['stool', 'near'], ['potplant', 'near']],
     hung: [0, 0],
+  },
+};
+// Which room is behind which door of a town, and the number its chance starts from: by the building's name in game/overworld.js, for the
+// player's house one for each size; `bed`: any other house of one's own. A world that is otherwise in a door says so in a row of its own.
+const TOWN_ROOMS = {
+  every: {
+    farmhouse: [['farmhouse', 1], ['homely', 1], ['manor', 1]], barn: [['barn', 1]], guild: [['guild', 1]], hall: [['hall', 1]], cantina: [['cantina', 1]], h6: [['forge', 1]],
+    h1: [['cottage', 1]], h2: [['shared', 2]], h3: [['cottage', 3]], h4: [['cottage', 4]], h5: [['cottage', 5]], bed: [['homestead', 1]],
   },
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = INTERIORS;

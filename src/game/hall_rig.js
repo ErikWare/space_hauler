@@ -30,7 +30,7 @@
 //
 // room(): what overworld.js draws. draw() everything still and what turns; over() what stands before someone; drawNight() steam
 // and glow. shine(x, y) is the lamplight at a spot, for CharRig; cast() the shadows it throws. plain(): the hall in flat colours
-// at once, for as long as its picture is being made.
+// at once, for as long as its picture is being made. before(): walking up to a doorway from land.
 const HallRig = (() => {
   'use strict';
   const { sin, cos, min, max, hypot, PI, floor, ceil, round, exp } = Math;
@@ -57,6 +57,11 @@ const HallRig = (() => {
     };
     const gaze = () => ({ up: 0, zoom: R.zoom });
     return plans[id] = { id, name: R.name, w, h, get gaze() { return R.still && pictured(id) ? gaze : null; }, zoom: R.zoom || 1.25, solid, uses, doors, way, start: R.start, keeper, stand, at, rise, pieces: book, fill: R.fill || '#0a0705', view: V, turned: true, boxes, sight: sightOf(w, h, R.high, R.rim), ...HallView.floor(V, (x, y) => rise(x / TILE, y / TILE), R.map.some(r => r.includes('1')) ? STEP : 0) };
+  }
+
+  // A doorway met from the other side, from land: where somebody at tile x, y is before it, and whether they walk in, going vx, vy.
+  function before(d, x, y, vx = 0, vy = 0) {
+    const [a, b] = d.out, deep = (d.mid.x - x) * a + (d.mid.y - y) * b - 0.5, side = Math.abs((d.mid.x - x) * b - (d.mid.y - y) * a); return { far: hypot(d.mid.x - x, d.mid.y - y), into: deep > 0 && deep < 0.6 && side < d.wide / 2 && vx * a + vy * b > 0.5 };
   }
 
   // ── the floor ───────────────────────────────────────────────────────────
@@ -392,6 +397,6 @@ const HallRig = (() => {
   function add(id, r) { ROOMS[id] = r; if (!plans[id]) return; delete plans[id]; if (sketch && sketch.id === id) sketch = null; keep([...Object.values(cache).map(q => q.id), ...Object.keys(running).map(k => k.split('@')[0])].filter(q => q !== id)); }
   function keep(ids) { for (const k in cache) if (!ids.includes(cache[k].id)) delete cache[k]; for (const k in running) if (!ids.includes(k.split('@')[0])) delete running[k]; }
   function forget() { for (const o of [cache, running, shared]) for (const k in o) delete o[k]; sketch = null; }
-  return { PIECES, BITS, ROOMS, WALLS, OUTSIDES, LIGHTS, hides, add, piece: list => Object.assign(PIECES, list), plan, plain, prepareStep, room, keep, forget, assemble, flies: id => { hull = id; }, bytes: () => Object.values(cache).reduce((n, r) => n + r.bytes, 0), UNIT, U };
+  return { PIECES, BITS, ROOMS, WALLS, OUTSIDES, LIGHTS, hides, add, before, piece: list => Object.assign(PIECES, list), plan, plain, prepareStep, room, keep, forget, assemble, flies: id => { hull = id; }, bytes: () => Object.values(cache).reduce((n, r) => n + r.bytes, 0), UNIT, U };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HallRig;

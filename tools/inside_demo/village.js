@@ -1,9 +1,9 @@
-// The test ground: seven buildings round a square, their open doors towards it, and what is said to whoever uses what is in them.
+// The test ground: six buildings of Mira round a square, their open doors towards it, and what is said to whoever uses what is in them.
 // A part must not have the name of something that is used.
-// [part, kind of INTERIORS, x, y of the door's tile, turn, building where it is not the kind's own]
+// [part, kind of INTERIORS, x, y of the door's tile, turn]
 const HOUSES = [
   ['farmhouse', 'farmhouse', 8, 5, 0], ['shop', 'shop', 13, 5, 0], ['manor', 'manor', 18, 5, 0], ['barn', 'barn', 24, 5, 0],
-  ['cottage', 'cottage', 5, 9, 1], ['smithy', 'forge', 5, 14, 1], ['dome', 'dome', 5, 20, 1],
+  ['cottage', 'cottage', 5, 9, 1], ['smithy', 'forge', 5, 14, 1],
 ];
 for (const [part, kind, , , turn] of HOUSES) LandPieces.PIECES['in_' + part] = InsideRig.outside(kind, { turn });
 const VILLAGE = {
@@ -17,8 +17,8 @@ const VILLAGE = {
   woods: [[-8, -8, 36, 0, 0.4, ['pine', 'oak', 'birch', 'bush']], [-8, 1, 0, 34, 0.4, ['pine', 'oak', 'bush']], [12, 13, 27, 24, 0.13, ['birch', 'oak', 'bush', 'boulder', 'fern'], 0.6], [29, 1, 36, 34, 0.35, ['oak', 'pine', 'bush']], [1, 26, 28, 34, 0.35, ['oak', 'birch', 'bush']], [1, 5, 28, 25, 0.16, ['wild', 'sedge', 'fern'], 0.3]],
 };
 const SAID = {
-  bed: ['Bed', 'The quilt is warm from the sun. In the game a night passes here.'], chest: ['Chest', 'Blankets, a compass, a jar of seeds. In the game your things wait here.'],
-  stall: ['Stall', 'Fresh straw, and a trough full of hay. In the game one of your animals sleeps here.'], nests: ['Nests', 'Warm eggs under the hens. In the game you gather them here.'],
-  forge: ['Forge', 'The fire is white in the middle. In the game ore becomes bars here.'], anvil: ['Anvil', 'A hot bar, and the tongs beside it. In the game tools are made better here.'],
-  planter: ['Planter', 'Things grow under this lamp all year. In the game you pick them here.'], console: ['Console', 'Air good, power good, one message waiting. In the game the base answers here.'],
+  rest: ['Bed', 'The quilt is warm from the sun. In the game a night passes here.'], store: ['Chest', 'Blankets, a compass, a jar of seeds. In the game your things wait here.'], cook: ['Hearth', 'A pot hums over the fire. In the game you cook here.'], rings: ['Ring shelf', 'Six empty places. In the game the rings of the six worlds stand here.'],
+  home: ['Table', 'Somebody has left a cup and half a loaf.'], stall: ['Stall', 'Fresh straw, and a trough full of hay. In the game one of your animals sleeps here.'],
+  smelt: ['Forge', 'The fire is white in the middle. In the game ore becomes bars here.'], forge: ['Anvil', 'A hot bar, and the tongs beside it. In the game tools are made better here.'],
+  talk: ['Desk', 'Orders on a nail, and nobody about. In the game the smith sits here.'],
 };

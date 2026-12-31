@@ -10384,7 +10384,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HallLight;
 //
 // room(): what overworld.js draws. draw() everything still and what turns; over() what stands before someone; drawNight() steam
 // and glow. shine(x, y) is the lamplight at a spot, for CharRig; cast() the shadows it throws. plain(): the hall in flat colours
-// at once, for as long as its picture is being made.
+// at once, for as long as its picture is being made. before(): walking up to a doorway from land.
 const HallRig = (() => {
   'use strict';
   const { sin, cos, min, max, hypot, PI, floor, ceil, round, exp } = Math;
@@ -10411,6 +10411,11 @@ const HallRig = (() => {
     };
     const gaze = () => ({ up: 0, zoom: R.zoom });
     return plans[id] = { id, name: R.name, w, h, get gaze() { return R.still && pictured(id) ? gaze : null; }, zoom: R.zoom || 1.25, solid, uses, doors, way, start: R.start, keeper, stand, at, rise, pieces: book, fill: R.fill || '#0a0705', view: V, turned: true, boxes, sight: sightOf(w, h, R.high, R.rim), ...HallView.floor(V, (x, y) => rise(x / TILE, y / TILE), R.map.some(r => r.includes('1')) ? STEP : 0) };
+  }
+
+  // A doorway met from the other side, from land: where somebody at tile x, y is before it, and whether they walk in, going vx, vy.
+  function before(d, x, y, vx = 0, vy = 0) {
+    const [a, b] = d.out, deep = (d.mid.x - x) * a + (d.mid.y - y) * b - 0.5, side = Math.abs((d.mid.x - x) * b - (d.mid.y - y) * a); return { far: hypot(d.mid.x - x, d.mid.y - y), into: deep > 0 && deep < 0.6 && side < d.wide / 2 && vx * a + vy * b > 0.5 };
   }
 
   // ── the floor ───────────────────────────────────────────────────────────
@@ -10746,7 +10751,7 @@ const HallRig = (() => {
   function add(id, r) { ROOMS[id] = r; if (!plans[id]) return; delete plans[id]; if (sketch && sketch.id === id) sketch = null; keep([...Object.values(cache).map(q => q.id), ...Object.keys(running).map(k => k.split('@')[0])].filter(q => q !== id)); }
   function keep(ids) { for (const k in cache) if (!ids.includes(cache[k].id)) delete cache[k]; for (const k in running) if (!ids.includes(k.split('@')[0])) delete running[k]; }
   function forget() { for (const o of [cache, running, shared]) for (const k in o) delete o[k]; sketch = null; }
-  return { PIECES, BITS, ROOMS, WALLS, OUTSIDES, LIGHTS, hides, add, piece: list => Object.assign(PIECES, list), plan, plain, prepareStep, room, keep, forget, assemble, flies: id => { hull = id; }, bytes: () => Object.values(cache).reduce((n, r) => n + r.bytes, 0), UNIT, U };
+  return { PIECES, BITS, ROOMS, WALLS, OUTSIDES, LIGHTS, hides, add, before, piece: list => Object.assign(PIECES, list), plan, plain, prepareStep, room, keep, forget, assemble, flies: id => { hull = id; }, bytes: () => Object.values(cache).reduce((n, r) => n + r.bytes, 0), UNIT, U };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HallRig;
 
@@ -15056,7 +15061,7 @@ const OVERWORLD = (() => {
     return world;
   }
   function buildInterior(parent, ent) {
-    if (hasRoom(ent)) return buildRoom(parent, ent); if (ent.ikind === 'vault') return buildVault(parent, ent);
+    if (hasRoom(parent, ent)) return buildRoom(parent, ent); if (ent.ikind === 'vault') return buildVault(parent, ent);
     const D = parent.def, def = CAVES.KINDS[ent.ikind], { sv } = parent, d = LandCaves.dig(def, mulberry(digSeed(D, ent.tx, ent.ty)), parent.key, ent.id); MW = d.w; MH = d.h;
     const DNG = v => 'dng_' + D.set + '_' + v, player = heroAt((d.ex + 0.5) * T, (d.ey - 0.4) * T), E = [player, { id: 'exit', kind: 'door', exit: true, key: DNG(ent.art), h: 100, name: 'Way out', tx: d.ex, ty: d.ey + 1, x: (d.ex + 0.5) * T, y: (d.ey + 1.95) * T }];
     const AS = {
@@ -15171,24 +15176,25 @@ const OVERWORLD = (() => {
     landWork(w); dropCast(); w = next; MW = next.plan.size[0]; MH = next.plan.size[1]; chunks = null; pats = {}; parts = []; floats = []; hitFx = {}; tapMark = null; ptr = null; next.staticSorted = null; next.dlg = null;
     cam.x = next.room ? MW * T / 2 : next.player.x; cam.y = next.room ? roomCam() : (next.vault ? next.vault.y - 30 : next.player.y) - 20; cam.shake = 0;
   }
-  // Fade out, go into ent, fade in. From inside a room it can be the same building again, grown a size.
+  // Fade out, go into ent, fade in. From inside a room it can be the same building again, grown a size. A room whose picture is there
+  // already takes a short dark and the same step goes on inside, as between two areas.
   function enterInterior(world, s, ent, msg) {
-    const top = world.parent || world, pics = hasRoom(ent) ? roomPics(top, s, ent) : null;
-    world.fade = 0; world.fadeDir = 1; world.fadeMsg = msg || ent.name; if (pics) addJob(world, pics.job);
+    const top = world.parent || world, room = hasRoom(top, ent), turned = room && !!top.areas, got = turned && !msg && rigged() && RoomRig.room(roomNow(top, ent), top.key, picScale()), pics = got ? { r: got } : room ? roomPics(top, s, ent) : null;
+    Object.assign(world, { fade: 0, fadeDir: 1, swift: !!got, fadeMsg: got ? '' : msg || ent.name }); if (pics && !got) addJob(world, pics.job);
     world.afterFade = () => {
-      const inner = buildInterior(top, ent); world.fadeDir = 0; world.fade = 0; world.models = (world.models || []).filter(j => !pics || j !== pics.job); switchWorld(inner); inner.fade = 1; inner.fadeDir = -1; inner.fadeMsg = world.fadeMsg;
-      if (pics) { inner.room.pics = pics; inner.models = [pics.job]; inner.sculpt = true; return; }
+      const hold = turned && ptr, inner = buildInterior(top, ent); Object.assign(world, { fade: 0, fadeDir: 0, swift: false, models: (world.models || []).filter(j => !pics || j !== pics.job) }); switchWorld(inner); Object.assign(inner, { fade: 1, fadeDir: -1, swift: !!got, fadeMsg: world.fadeMsg }); if (hold) ptr = hold;
+      if (pics) { inner.room.pics = pics; inner.models = [...(got ? [] : [pics.job]), ...(inner.animals ? [() => AnimalRig.prepare(top.key)] : [])]; inner.sculpt = !got || inner.models.length > 0 || inner.npcs.some(n => !CharRig.ready(n.look)); if (turned) { cam.z = zoomTgt = inner.room.plan.zoom; cam.x = roomCamX(0); cam.y = roomCam(); if (LIVES.includes(ent.id) && !inner.npcs.length) say(whoLives(top, ent), '#cfd8ff', 3); } return; }
       if (inner.vault) buildPics(inner, vaultJobs); greet(inner, s);
     };
   }
   const greet = (world, s) => say(!world.vault ? world.interior.enter : world.key === 'selene' && !titled(s) && ringsFound(s) < 6 ? 'Six sockets in the panel. Rings found: ' + ringsFound(s) + ' of 6.' : 'The gap in the ring is the way in.', '#cfd8ff', 3.5);
   function leaveInterior(world) {
     if (world.fadeDir > 0) return;
-    world.fade = 0; world.fadeDir = 1; world.fadeMsg = 'Back outside';
+    const swift = !!areaOf(world.parent) && !!world.room && !!LandRig.ready(world.parent.room.plan); Object.assign(world, { fade: 0, fadeDir: 1, swift, fadeMsg: swift ? '' : 'Back outside' });
     world.afterFade = () => {
-      const par = world.parent, p = par.player, b = world.room && world.room.b; switchWorld(par); settleFolk(par); par.fade = 1; par.fadeDir = -1;
+      const par = world.parent, p = par.player, b = world.room && world.room.b, hold = swift && ptr; switchWorld(par); par.swift = swift; if (hold) ptr = hold; settleFolk(par); par.fade = 1; par.fadeDir = -1;
       if (areaOf(par)) { rebuildSolid(par); paintLand(par); } else if (!par.rig) buildPics(par, surfaceJobs);   // the vault's pictures took their place, or they were lost
-      if (b) { const [x, y] = doorOf(b), way = b.turned && b.turned.turn ? 0 : Math.PI / 2; Object.assign(p, { x: (x + 0.5) * T, y: (y + 0.6) * T, vx: 0, vy: 0, dir: 's', heading: way, headTo: way }); cam.x = p.x; cam.y = p.y - 20; RoomRig.forget(); }
+      if (b) { const [x, y] = doorOf(b), way = b.turned && b.turned.turn ? 0 : Math.PI / 2; Object.assign(p, { x: (x + 0.5) * T, y: (y + 0.6) * T, vx: 0, vy: 0, dir: 's', heading: way, headTo: way }); cam.x = p.x; cam.y = p.y - 20; if (!areaOf(par)) RoomRig.forget(); }
       if (areaOf(par)) { cam.z = zoomTgt = zoomOf(par.room); cam.x = roomCamX(0); cam.y = roomCam(); }
       freshModels(par);
     };
@@ -15203,40 +15209,60 @@ const OVERWORLD = (() => {
   // world.room: b the building, plan the rig's tiles, x y the floor's corner in px, pics.r its pictures (null until they are ready).
   const ROOMS = { farmhouse: 'house', guild: 'guild', hall: 'hall', cantina: 'cantina', h6: 'forge' };
   const LIVES = ['h1', 'h6', 'guild', 'hall', 'h2', 'h2', 'h3', 'h4', 'h5'];   // the door of each of the nine; smith, trader and leader live where they work
-  const hasRoom = (b) => !!(b.met ? WAYSIDE[b.met.id].room : ROOMS[b.id]), canEnter = (b) => hasRoom(b) && RoomRig.available();   // without WebGL the menus open at the door
-  const roomId = (world, b) => b.met ? b.id : ROOMS[b.id] + (b.id === 'farmhouse' ? world.sv.house : '');
+  const hasRoom = (world, b) => topOf(world).areas ? TownRooms.has(world.key, b) : !!ROOMS[b.id], canEnter = (world, b) => hasRoom(world, b) && RoomRig.available();   // without WebGL the menus open at the door
+  // The name of the room behind b's door; on turned land it is made as it is at this hour.
+  const isDark = ({ sv }) => sv.time >= 18.8 || sv.time < DAY_START - 0.1, turnOf = b => +!!(b.turned && b.turned.turn);
+  function roomNow(world, b) {
+    const { sv } = world; if (!topOf(world).areas) return ROOMS[b.id] + (b.id === 'farmhouse' ? sv.house : ''); const [q] = LandAreas.stand(b, world.def.set, { ...b.turned });
+    return TownRooms.make(world.key, b, q.id, { turn: turnOf(b), level: b.id === 'farmhouse' ? sv.house : 1, night: isDark(world), state: b.id === 'farmhouse' ? { found: ringsHere(world.state) } : b.use === 'barn' ? { herd: sv.barn.length } : null });
+  }
+  const ringsHere = s => Object.keys(RINGS).filter(k => hasRing(k, s));
+  // Everybody of this world, in whatever area; and those of them who are in b now.
+  const townsfolk = world => { const top = topOf(world); return [...top.npcs, ...((top.areas && top.areas.folk) || [])]; };
+  const whoIs = (world, b) => townsfolk(world).filter(n => world.npcs.includes(n) ? n.in === b.id : goesIn(world, n) === b.id);
+  const whoLives = (world, b) => { const l = townsfolk(world).filter(n => LIVES[n.def.slot] === b.id).map(n => n.name); return l.length ? l.join(' and ') + (l.length > 1 ? ' are' : ' is') + ' out and about.' : 'Nobody is in.'; };
   // Which building someone is in at this hour, or null: out and about. The elder and the wanderer spend the evening in the cantina.
   const whereIs = (slot, t) => slot > 0 && slot < 4 ? LIVES[slot] : (slot === 5 || slot === 8) && t >= 17.5 && t < 23 ? 'cantina' : t >= 20 || t < 6.5 ? LIVES[slot] : null;
-  // The same for somebody of this area: a building in another one is too far for tonight.
-  const goesIn = (world, n) => { const id = whereIs(n.def.slot, world.sv.time); return id && isHere(world, world.byId[id]) ? id : null; };
+  const goesIn = (world, n) => whereIs(n.def.slot, world.sv.time);
+  // Where one goes for a building: its door, or from another area the way that leads there.
+  const goalOf = (world, id) => { const e = world.byId[id], k = isHere(world, e) ? null : leadsTo(world, e.area || world.areas.L.home); return k ? world.room.plan.def.ways[k].out : doorOf(e); };
   const isHere = (world, e) => !areaOf(world) || (e.area || world.areas.L.home) === world.room.area;
-  // n.in: the building n is in. Nobody sees, meets or draws him then, but he keeps standing at its door.
-  function goIn(world, n, id) { const [x, y] = doorOf(world.byId[id]); Object.assign(n, { in: id, path: null, walking: false, tries: 0, x: (x + 0.5) * T, y: (y + 0.6) * T, wait: Math.random() * 4 }); }
+  // n.in: the building n is in. Nobody sees, meets or draws him then, but he keeps standing at its door, or where he left this area for it.
+  function goIn(world, n, id) { const [x, y] = goalOf(world, id); Object.assign(n, { in: id, path: null, walking: false, tries: 0, x: (x + 0.5) * T, y: (y + 0.6) * T, wait: Math.random() * 4 }); }
   function settleFolk(world) { for (const n of world.npcs) { const at = goesIn(world, n); if (at) goIn(world, n, at); else n.in = null; } }
   const SEATS = { 5: [1, 5], 8: [8, 5] };   // floor tiles in the cantina
-  const DOES = { rest: 'sleep', cook: 'cook', store: 'open', rings: 'look', read: 'read', plan: 'plans', smelt: 'tools', forge: 'tools' }, SELLS = { shop: 'trade', board: 'orders', forge: 'tools', cantina: 'eat' };
+  const DOES = { rest: 'sleep', cook: 'cook', store: 'open', rings: 'look', read: 'read', plan: 'plans', smelt: 'tools', forge: 'tools', stall: 'animals', home: 'look' }, SELLS = { shop: 'trade', board: 'orders', forge: 'tools', cantina: 'eat' };
   const RX = 1, RY = 3;   // the tile of a room's map where its floor begins
   function buildRoom(parent, b) {
-    const id = roomId(parent, b), plan = RoomRig.plan(id), x = RX * T, y = RY * T, key = parent.key, npcs = parent.npcs.filter(n => n.in === b.id).map(n => Object.assign({}, n, { in: null, fig: null, talkT: 0 })); if (b.met) return metRoom(parent, b, plan);
+    const turned = !!topOf(parent).areas, plan = RoomRig.plan(roomNow(parent, b)), x = RX * T, y = RY * T, key = parent.key, npcs = whoIs(parent, b).map(n => Object.assign({}, n, { in: null, fig: null, talkT: 0, path: null, wait: 0 }));
     if (b.id === 'cantina') { const look = CharRig.LOOKS[key === 'mira' ? 'dusk_keeper' : 'mira_cook']; npcs.push({ id: 'cook', kind: 'npc', def: { id: 'cook', name: 'The cook', slot: -1 }, look, key: '', name: 'The cook', h: HERO_H * (look.h || 1), keeper: true }); }
-    for (const n of npcs) {
-      const at = SEATS[n.def.slot]; if (!at) n.keeper = true; Object.assign(n, { path: null, wait: 0, face: at ? Math.PI / 2 + (at[0] < 4 ? -0.7 : 0.7) : Math.PI / 2 }, at ? { x: x + (at[0] + 0.5) * T, y: y + (at[1] + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }); n.heading = n.face;
+    if (b.met && WAYSIDE[b.met.id].who) npcs.push(metFolk(b.met, [0, 0])); const works = n => n.def.slot < 4 && n.def.slot !== 0;
+    if (turned) { const free = npcs.filter(n => !(n.keeper = !!plan.stand && works(n))), at = TownRooms.spots(plan, free.length); for (const n of npcs) { const q = at[free.indexOf(n)], face = q ? q.turn : Math.PI / 2; Object.assign(n, q ? { x: x + (q.x + 0.5) * T, y: y + (q.y + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }, { face, heading: face, still: !!q }); } }
+    else for (const n of npcs) {
+      const at = SEATS[n.def.slot]; if (!at) n.keeper = true; Object.assign(n, { face: at ? Math.PI / 2 + (at[0] < 4 ? -0.7 : 0.7) : Math.PI / 2 }, at ? { x: x + (at[0] + 0.5) * T, y: y + (at[1] + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }); n.heading = n.face;
     }
-    return furnish(parent, b, plan, npcs, (act, who) => ({ does: who || (b.id === 'cantina' && act === 'cook') || (b.id === 'guild' && act === 'store') ? SELLS[b.use] : DOES[act] }));
+    const does = b.met && WAYSIDE[b.met.id].does, world = furnish(parent, b, plan, npcs, (act, who) => ({ does: act === 'out' ? 'leave' : does ? does[act] || 'look' : who || (b.id === 'cantina' && act === 'cook') || (b.id === 'guild' && act === 'store') ? SELLS[b.use] : DOES[act] }));
+    if (b.use === 'barn') { world.animals = []; stable(world); } return world;
+  }
+  // The animals in their stalls: those of the pen outside, for as long as the hero is in here.
+  function stable(world) {
+    const { x, y, plan } = world.room, pens = plan.boxes.filter((b, i) => RoomRig.ROOMS[plan.id].things[i][0] === 'pen'); world.sv.barn.slice(0, pens.length).forEach((a, i) => { if (world.animals.some(n => n.a === a)) return;
+      const { x0, y0, x1, y1, turn } = pens[i], ax = x + (turn ? x0 + (x1 - x0) * 0.6 : (x0 + x1) / 2), ay = y + (turn ? (y0 + y1) / 2 : y0 + (y1 - y0) * 0.6), n = { id: 'animal_' + i, kind: 'animal', use: 'barn', a, name: a.name, x: ax, y: ay, tx: Math.floor((x + (turn ? x1 + T / 2 : (x0 + x1) / 2)) / T), ty: Math.floor((y + (turn ? (y0 + y1) / 2 : y1 + T / 2)) / T), w: 60, h: 62, heading: turn ? 0 : Math.PI / 2, wait: 3 + i, to: null, eat: true, glad: 0, pen: { box: [ax, ay, ax, ay], gap: 0 } };
+      world.animals.push(n); world.E.push(n); world.byId[n.id] = n; world.staticSorted = null; });
   }
   // The world inside a room of RoomRig: the hero at its start, its people, what can be used and the way out.
   // about(act, who) adds what the room itself has to say about a thing; who: whoever stands behind it.
   function furnish(parent, b, plan, npcs, about) {
     const X = RX, Y = RY, x = X * T, y = Y * T, E = [], byId = Object.create(parent.byId); MW = plan.w + 2; MH = plan.h + Y + 2;
     const ground = new Uint8Array(MW * MH).fill(G.WALL), put = e => { E.push(e); byId[e.id] = e; }; for (let ty = -1; ty <= plan.h; ty++) for (let tx = -1; tx <= plan.w; tx++) if (!plan.solid(tx, ty)) ground[idx(tx + X, ty + Y)] = G.PATH;   // one tile more all round: the doorways of a hall
-    const player = heroAt(x + (plan.start.x + 0.5) * T, y + (plan.start.y + 0.75) * T); E.push(player); npcs.forEach(put);
+    const player = heroAt(x + (plan.start.x + 0.5) * T, y + (plan.start.y + 0.75) * T), into = plan.doors && plan.doors[0]; if (into) player.heading = player.headTo = Math.atan2(-into.out[1], -into.out[0]); E.push(player); npcs.forEach(put); for (const n of npcs) if (n.still) ground[idx(Math.floor(n.x / T), Math.floor((n.y - 0.3 * T) / T))] = G.WALL;   // nobody walks through them
     RoomRig.ROOMS[plan.id].things.forEach(([what, tx, ty], i) => {
       const P = plan.pieces[what], [tw, th] = P.size, uses = plan.uses.filter(u => u.thing === i && u.act !== 'sit'); if (!uses.length) return;
       const act = uses[0].act, who = act === 'talk' && npcs.find(n => n.keeper);
       const box = plan.boxes && plan.boxes[i], front = !box ? [tx + tw / 2, ty + th] : box.turn ? [box.x1 / T, (box.y0 + box.y1) / 2 / T] : [(box.x0 + box.x1) / 2 / T, box.y1 / T];
       put({ id: 'thing_' + i, kind: 'thing', i, act, counter: !!who, keeps: !!P.keeper, name: who ? who.name : P.name, ...about(act, who), x: x + front[0] * T, y: y + front[1] * T, w: tw * T, h: th * T + (who ? 90 : 56), seats: uses.map(u => [u.x + X, u.y + Y]) });
     });
-    for (const d of plan.doors || []) put({ id: 'door_' + d.to, kind: 'thing', way: d, act: d.to, name: d.sign, x: x + d.mid.x * T, y: y + d.mid.y * T, w: 2 * T, h: 2 * T, seats: d.tiles.map(q => [q[0] + X, q[1] + Y]) });
+    for (const d of plan.doors || []) put({ id: 'door_' + d.to, kind: 'thing', way: d, act: d.to, name: d.sign || 'Way out', x: x + d.mid.x * T, y: y + d.mid.y * T, w: 2 * T, h: 2 * T, seats: d.tiles.map(q => [q[0] + X, q[1] + Y]) });
     if (plan.door) put({ id: 'exit', kind: 'door', exit: true, name: 'Way out', x: x + (plan.door.x + 0.5) * T, y: y + (plan.h + 0.9) * T, tx: plan.door.x + X, ty: plan.h + Y, w: 70, h: 44 });
     return inside(parent, b, ROOM, { ground, reserved: new Uint8Array(MW * MH), farmable: new Uint8Array(MW * MH), E, player, npcs, byId, grove: [X, Y], rooms: [], icons: parent.icons, fill: plan.fill || '#17131a', room: { b, plan, x, y, pics: {} } });
   }
@@ -15255,12 +15281,16 @@ const OVERWORLD = (() => {
   const frontOf = e => { const q = e.kind === 'thing' && w.room.pics.r && w.room.pics.r.things[e.i]; return q ? w.room.y + q.y : e.y; };
   // The room's pictures, a few ms at a time: from the moment the door is tapped, and on behind the dark screen.
   function roomPics(top, s, b) {
-    if (b.met) RoomRig.add(b.id, { ...InsideRig.room(WAYSIDE[b.met.id].room, { seed: b.met.seed, turn: b.met.at[2], to: 'out' }) });
-    RoomRig.found = Object.keys(RINGS).filter(k => hasRing(k, s)); return picsOf(roomId(top, b), top.key);
+    if (!top.areas) RoomRig.found = ringsHere(s); return picsOf(roomNow(top, b), top.key);
   }
-  function picsOf(id, key) {
+  // It gets dark, or light again, while the hero is inside: the same room in another light, once its picture is there.
+  function relight(world) {
+    const { room } = world, id = roomNow(world, room.b), { r } = room.pics; room.dark = isDark(world); if (id === room.plan.id) return;
+    room.pics = picsOf(id, world.key, () => { room.plan = RoomRig.plan(id); HallRig.keep([id]); }); room.pics.r = r; addJob(world, room.pics.job);
+  }
+  function picsOf(id, key, done) {
     const pics = { r: null }; let left = 600;
-    pics.job = q => { if (RoomRig.prepareStep(id, key, q, 8)) { if (left--) w.models.push(pics.job); } else pics.r = RoomRig.room(id, key, q); };
+    pics.job = q => { if (RoomRig.prepareStep(id, key, q, 8)) { if (left--) w.models.push(pics.job); } else { pics.r = RoomRig.room(id, key, q); if (done) done(); } };
     return pics;
   }
   function landPics(plan) {
@@ -15317,7 +15347,7 @@ const OVERWORLD = (() => {
       if (MOVERS[e.kind] || e.kind === 'deco' && e.light) return; const key = e.id || e.key + e.x + ',' + e.y; if (isGone(world, e)) { const left = LEFT[e.node]; if (left) out.push({ key: key + '/', id: left[0], x: e.tx, y: e.ty, o: { kind: left[1] } }); return; }
       const put = (e, key, q) => out.push({ e, key, ...(e && e.kind === 'node' ? cutAway(q, sv.hits && sv.hits[e.id], hitsOf(e.node, topOf(world).state)) : q) });
       if (e.look) { put(e, key, { id: e.look.id, x: e.look.X, y: e.look.Y, o: { ...e.look.o, kind: e.kind === 'chest' ? +e.opened : e.look.many } }); return; }
-      (LandAreas.stand(e, set, { ...e.turned, ...(e.kind === 'ship' && hull ? { hull } : null), ...(e.sealed ? { kind: +!!(sv.flags.vault_open && !(world.scene && world.scene.t < 2.5)) } : null) }) || []).forEach((q, k) => { if (e.solid || e.kind === 'door' || LandPieces.PIECES[q.id].walk) put(k ? null : e, key + (k ? '/' + k : ''), q); });
+      (LandAreas.stand(e, set, { ...e.turned, ...(e.kind === 'ship' && hull ? { hull } : null), ...(e.sealed ? { kind: +!!(sv.flags.vault_open && !(world.scene && world.scene.t < 2.5)) } : null) }) || []).forEach((q, k) => { if (e.solid || e.kind === 'door' || LandPieces.PIECES[q.id].walk) put(k ? null : e, key + (k ? '/' + k : ''), e.kind === 'bldg' && hasRoom(world, e) ? { ...q, id: TownRooms.gate(world.key, e, q.id, turnOf(e)) } : q); });
     });
     if (world.vault && world.vault.panel) out.push({ key: 'panel', id: panelLit(world) ? 'vault_panel_lit' : 'vault_panel', x: world.vault.panel[0], y: world.vault.panel[1] });
     for (const [k, [id, x, y, o]] of Object.entries((world.ruled || {}).stands || {})) out.push({ key: 'rule/' + k, id, x, y, o });
@@ -15326,7 +15356,7 @@ const OVERWORLD = (() => {
   }
   // The land says what is in the way, and each thing knows the ground it takes.
   function settleLand(world) {
-    const { plan } = world.room, rows = onLand(world), at = plan.place(rows, world.tract ? world.tract.tilled.map(i => [i % MW, (i / MW) | 0]) : []), sol = world.solid; for (const { e, key } of rows) if (e) { const t = at.get(key); e.box = t.box; e.door = t.door; }
+    const { plan } = world.room, rows = onLand(world), at = plan.place(rows, world.tract ? world.tract.tilled.map(i => [i % MW, (i / MW) | 0]) : []), sol = world.solid; world.doors = []; for (const { e, key } of rows) if (e) { const t = at.get(key); e.box = t.box; e.door = t.door; if (e.kind === 'bldg' && hasRoom(world, e)) world.doors.push([e, TownRooms.door(e, turnOf(e), t.P.gate)]); }
     if (!world.host) for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) sol[idx(x, y)] = +plan.solid(x, y);
   }
   const doorOf = e => e.door || [e.tx, e.ty + 1];                       // the tile before a building
@@ -15465,10 +15495,19 @@ const OVERWORLD = (() => {
   // by stays shut until one has left it or let go of the stick, so nobody is thrown back.
   const SWIFT = 12, NEARER = 6, SOON = 18, ROUGH = 0.6;                // fades a second; tiles a second way must be nearer before it is made ready instead; how near a way must be for the ground behind it to be painted, and how finely: it gets sharp as one walks in
   const beyond = ([x0, y0, x1, y1], x, y) => Math.hypot(Math.max(x0 - x, x - x1 - 1, 0), Math.max(y0 - y, y - y1 - 1, 0));   // tiles from a way
-  function tickWays(steered) {
+  // Into a building: its room is made ready while one comes near, and whoever pushes on against the open door is in.
+  const PUSH = 0.12, NEXT = 7, ROOMY = 4;                              // s one has to push on; from how far a room is made ready, tiles; and for how many ms of a frame
+  function tickDoors(dt, steered) {
+    const p = w.player; let near = null; for (const [b, d] of w.doors || []) { const q = HallRig.before(d, p.x / T, p.y / T, p.vx, p.vy); if (q.far < (near ? near.far : NEXT)) near = { b, ...q }; }
+    if (!near || w.fadeDir || w.dlg || w.scene) { w.pushed = 0; if (!near && w.ahead && !w.fadeDir) { w.ahead = null; RoomRig.forget(); } return false; }
+    w.pushed = steered && near.into ? (w.pushed || 0) + dt : 0; if (w.pushed > PUSH) { w.pushed = 0; enterInterior(w, w.state, near.b); return true; }
+    if (w.sculpt || !rigged()) return false; const id = roomNow(w, near.b); if (w.ahead !== id) HallRig.keep([w.ahead = id]);
+    return !!(RoomRig.prepareStep(id, w.key, picScale(), ROOMY) || CharRig.prepareStep(whoIs(w, near.b).map(n => n.look), ROOMY));
+  }
+  function tickWays(steered, busy) {
     const p = w.player, { ways = {} } = w.room.plan.def, x = p.x / T, y = p.y / T, id = Object.keys(ways).find(k => !ways[k].asks && beyond(ways[k].at, x, y) <= 0);
     if (w.shut && (!ways[w.shut] || beyond(ways[w.shut].at, x, y) > 1.5 || !(steered || p.path))) w.shut = null;
-    if (id && id !== w.shut && !w.fadeDir && !w.dlg && !w.scene) goThrough(id); else if (!id && !w.fadeDir) tickAhead();
+    if (id && id !== w.shut && !w.fadeDir && !w.dlg && !w.scene) goThrough(id); else if (!id && !w.fadeDir && !busy) tickAhead();
   }
   const wayOf = (world, e) => areaOf(world) && (world.room.plan.def.ways || {})[e.id];
   function goThrough(id) { const from = w; Object.assign(w, { fade: 0, fadeDir: 1, swift: true, fadeMsg: '', afterFade: () => pass(from, from.room.plan.def.ways[id]) }); }
@@ -15525,12 +15564,6 @@ const OVERWORLD = (() => {
     if (R.who && !R.room) { const n = metFolk(q, turn ? [x + 2, y + 1] : [x + 1, y + 2]); world.E.push(n); world.npcs.push(n); }
   }
   function metFolk(q, at) { const { name, look, keeper } = WAYSIDE[q.id].who, L = CharRig.LOOKS[look], id = 'who_' + q.id; return { id, kind: 'npc', met: q, def: { id, name, slot: -1, spots: [at] }, look: L, key: '', name, keeper, h: HERO_H * (L.h || 1), x: (at[0] + 0.5) * T, y: (at[1] + 0.8) * T, face: Math.PI / 4, heading: Math.PI / 4, path: null, wait: 6, walking: false, talkT: 0 }; }
-  // Where somebody stands in a room without a counter: near its middle, out of the way of the door and of whatever is used.
-  function metSpot(plan) { let best = null, bd = 1e9; for (let y = 0; y < plan.h; y++) for (let x = 0; x < plan.w; x++) { if (plan.solid(x, y) || Math.hypot(x - plan.start.x, y - plan.start.y) < 1.5 || plan.uses.some(u => u.x === x && u.y === y)) continue; const d = Math.hypot(x + 0.5 - plan.w / 2, y + 0.5 - plan.h / 2); if (d < bd) { bd = d; best = [x, y]; } } const [x, y] = best || [plan.start.x, plan.start.y]; return { x: (x + 0.5) * T, y: (y + 0.8) * T }; }
-  function metRoom(parent, b, plan) {
-    const R = WAYSIDE[b.met.id], npcs = []; if (R.who) { const n = metFolk(b.met, [0, 0]), at = plan.stand || metSpot(plan); Object.assign(n, { x: RX * T + at.x, y: RY * T + at.y }); npcs.push(n); }
-    return furnish(parent, b, plan, npcs, act => ({ does: R.does[act] || 'look', ...(act === 'out' ? { does: 'leave' } : null) }));
-  }
   function openMet(world, s, q, act) {
     const sv = world.sv, R = WAYSIDE[q.id], key = MET(q.id), npc = R.who && world.npcs.find(n => n.met), name = R.who ? R.who.name : R.thing, box = (text, choices) => { if (npc) npc.talkT = 3; openDialog(world, { name, npc: npc || undefined, text, choices }); }, leave = ['Leave', null];
     if (R.looks && R.looks[act]) return openDialog(world, { name: R.looks[act][0], text: R.looks[act][1], choices: [['Close', null]] }); if (sv.talked[key] === sv.day) return box(R.after, [leave]);
@@ -15630,9 +15663,8 @@ const OVERWORLD = (() => {
   const talkKey = (world, slot) => { const n = world.npcs.find(n => n.def.slot === slot); return n && (indoors(world) || !RoomRig.available()) ? [['talk', 'Talk to ' + n.name.split(' ').pop(), '#cfd6e0']] : []; };
   function useThing(world, s, e) {
     if (world.host) return e.counter ? openTalk(world, s, world.npcs.find(n => n.keeper)) : world.host.use(e.act);
-    const b = world.room.b, act = e.act; if (b.met) return e.way ? leaveInterior(world) : openMet(world, s, b.met, act); const home = { rest: openBed, cook: openCraft, store: openChest };
-    if (b.id !== 'farmhouse') { if (act === 'plan') openHall(world, s, world.sv.flags.mayor ? 'projects' : 'standing'); else if (act === 'read') openHall(world, s, 'jobs'); else serve(world, s, b); }
-    else if (home[act]) home[act](world, s); else { world.journal = { tab: 3 }; sfx('ow_ui'); }
+    const b = world.room.b, act = e.act, own = b.id === 'farmhouse', does = { rest: () => openBed(world, s, !own), cook: own && (() => openCraft(world, s)), store: own && (() => openChest(world, s)), rings: () => { world.journal = { tab: 3 }; sfx('ow_ui'); }, plan: () => openHall(world, s, world.sv.flags.mayor ? 'projects' : 'standing'), read: () => openHall(world, s, 'jobs'), stall: () => openBarn(world, s), home: () => openDialog(world, { name: b.name, text: world.npcs.length ? 'Two cups, and a loaf just cut.' : whoLives(world, b), choices: [['Close', null]] }) };
+    if (e.way) leaveInterior(world); else if (b.met) openMet(world, s, b.met, act); else (does[act] || (() => serve(world, s, b)))();
   }
   function knock(world, s, b) {
     const who = world.npcs.filter(n => LIVES[n.def.slot] === b.id), at = who.filter(n => n.in === b.id), n = at.find(n => business(world, n.def)); if (n) return openTalk(world, s, n);
@@ -15710,7 +15742,7 @@ const OVERWORLD = (() => {
   // Townsfolk greet by rank, the Guild sharpens its prices, and at the top rank the
   // Town Hall lets you stand for mayor.
   const RANKS = ['Newcomer', 'Settler', 'Landholder', 'Notable', 'Pillar of the Town'];
-  const farmsOwned = world => (world.plots || []).filter(p => (world.sv.plots[p.id] | 0) >= (p.kind === 'homestead' ? 2 : 1)).length;
+  const landOf = world => topOf(world).plots || [], farmsOwned = world => landOf(world).filter(p => (world.sv.plots[p.id] | 0) >= (p.kind === 'homestead' ? 2 : 1)).length;
   const standing = world => world.sv.flags.mayor ? RANKS.length : Math.min(RANKS.length - 1, farmsOwned(world));
   const rankName = world => world.sv.flags.mayor ? 'Mayor' : RANKS[standing(world)];
   const GREET = [null, 'Settling in, then. ', 'Landholder — good to see you. ', 'Half the fields round here are yours now. ', 'The town would be lost without you. ', 'Mayor! '];
@@ -15993,9 +16025,9 @@ const OVERWORLD = (() => {
       const e = a.ent;
       if (e.deed) openDeed(world, s);
       else if (e.built) useBuilt(world, s, e);
-      else if (e.met && !canEnter(e)) openMet(world, s, e.met);
+      else if (e.met && !canEnter(world, e)) openMet(world, s, e.met);
       else if (e.kind === 'thing') useThing(world, s, e);
-      else if (canEnter(e)) enterInterior(world, s, e);
+      else if (canEnter(world, e)) enterInterior(world, s, e);
       else if (e.use === 'launch') openShip(world, s);
       else if (e.use === 'bed' && e.id !== 'farmhouse') openBed(world, s, true);
       else if (e.use === 'cottage') knock(world, s, e);
@@ -16049,7 +16081,7 @@ const OVERWORLD = (() => {
   }
   const boardText = (world) => jobList(world).map(j => j.mark + j.text + ' — ' + j.pay + (j.state && ' (' + j.state + ')')).join('\n');
   function openHall(world, s, tab) {
-    const sv = world.sv, el = mayorEligible(world), farms = farmsOwned(world), total = (world.plots || []).length, mayor = sv.flags.mayor;
+    const sv = world.sv, el = mayorEligible(world), farms = farmsOwned(world), total = landOf(world).length, mayor = sv.flags.mayor;
     if (!sv.orders) fillOrders(world);
     const d = { name: world.byId.hall.name + ' (' + world.def.name + ')', shop: true, tabs: [['orders', 'Orders'], ['jobs', 'Town jobs'], ['standing', 'Standing'], ...(mayor ? [['projects', 'Projects']] : [])], slot: 3, foot: talkKey(world, 3), tab: tab || 'orders', open: t => openHall(world, s, t), rows: [] };
     if (d.tab === 'orders') {
@@ -16229,7 +16261,7 @@ const OVERWORLD = (() => {
     }
     if (mode === 'buyAnimal') {
       const A = ANIMALS[world.key], guild = !!world.dlg.tab; if (sv.barn.length >= STALLS) return no('The barn is full.'); if ((s.credits | 0) < ANIMAL_PRICE) return no('Not enough credits.');
-      const name = A.names.find(q => !sv.barn.some(a => a.name === q)) || A.name; s.credits -= ANIMAL_PRICE; sv.barn.push({ name, fed: 0, due: 0, ready: 0, love: 0 }); settle(topOf(world));
+      const name = A.names.find(q => !sv.barn.some(a => a.name === q)) || A.name; s.credits -= ANIMAL_PRICE; sv.barn.push({ name, fed: 0, due: 0, ready: 0, love: 0 }); settle(topOf(world)); if (indoors(world) && world.animals) stable(world);
       say(name + ' the ' + A.name + ' has moved in' + (guild ? '. Feed at the ' + world.byId.barn.name + '.' : '.'), '#ffd24a', 4); done(() => guild ? openShop(world, s, 'buy') : openBarn(world, s)); return;
     }
     if (mode === 'load' || mode === 'unload') { if (!stow(world, s, row.k, mode === 'load' ? 1 : -1)) return no(); sfx('ow_ui'); reopen(world, () => openShip(world, s)); return; }
@@ -16256,14 +16288,19 @@ const OVERWORLD = (() => {
   const inSight = () => { const F = full(), at = (c, v, size) => c + (v - size / 2) / cam.z; return [at(cam.x, F.x, CONFIG.W), at(cam.y, F.y, CONFIG.H), at(cam.x, F.x + F.w, CONFIG.W), at(cam.y, F.y + F.h, CONFIG.H)]; };
   // A hall says itself how its floor lies on the screen (hall_view.js): drawnAt() is where a spot of the ground is drawn, and what
   // the camera follows; spotOf() is the way back. Everywhere else the ground is the picture.
-  const inCave = world => { const { room } = world; return !!(room && room.plan.gaze && room.plan.def.cave); };   // under the ground of open land: its own light, and the dark
+  const inCave = world => { const { room } = world; return !!(room && room.plan.gaze && room.plan.def && room.plan.def.cave); };   // under the ground of open land: its own light, and the dark
   const hallOf = world => { const q = world && world.room; return q && q.plan.turned ? q : null; };
   const drawnAt = (e, q = hallOf(w)) => { if (!q) return e; const p = q.plan.see(e.x - q.x, e.y - q.y); return { x: p.x + q.x, y: p.y + q.y }; };
   const spotOf = (x, y, q = hallOf(w)) => { if (!q) return { x, y }; const p = q.plan.spot(x - q.x, y - q.y); return { x: p.x + q.x, y: p.y + q.y, seen: { x, y } }; };   // seen: the spot of the picture itself, which in front of a cliff no floor gives back
   const screenToWorld = (sx, sy) => spotOf((sx - CONFIG.W / 2) / cam.z + cam.x, (sy - CONFIG.H / 2) / cam.z + cam.y);
   const boxOf = (q, e) => e.way ? e.way.box : e.box || (q.plan.boxes && e.i != null ? q.plan.boxes[e.i] : null);   // what it takes of a turned floor, null for people
+  const wayOut = (q, e, n) => { const { out, mid } = e.way, p = q.plan.view.to((mid.x + out[0] * n) * T, (mid.y + out[1] * n) * T); return { x: p.x + q.x, y: p.y + q.y }; };   // n tiles out of a doorway, in the picture
   // How far from the middle of someone or something a spot of a turned hall's picture is, 1 at the rim. People come before what they stand at.
   function pickTurned(q, e, at) {
+    if (e.way && !w.host) {   // the way out of a room: its sign, its floor and the step before it come before all that stands near, the open door above them after it
+      const { out, mid, wide } = e.way, s = wayOut(q, e, 1); if (Math.abs(at.x - s.x) < 52 * far() && Math.abs(at.y - s.y - 26 * far()) < 22 * far()) return 0;
+      for (let h = 0; h <= 1.4; h += 0.1) { const p = q.plan.view.from(at.x - q.x, at.y - q.y, h), a = p.x / T - mid.x, b = p.y / T - mid.y, deep = a * out[0] + b * out[1]; if (deep > -0.5 && deep < (h ? 0.5 : 1.6) && Math.abs(a * out[1] - b * out[0]) < wide / 2) return h ? 1.02 : 0.5; } return 9;
+    }
     const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42) / far(); }
     const h0 = e.way ? 0 : q.plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T);
     for (let i = 0; i <= 24; i++) { const p = q.plan.view.from(at.x - q.x, at.y - q.y, h0 + b.high * i / 24); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return 1; } return 9;
@@ -16791,7 +16828,7 @@ const OVERWORLD = (() => {
     }
     if (lit) lit.drawNight(g, room.x, room.y, dusk, now); if (lit && lit.tend) for (const k in fieldOf(w).crops) { const c = fieldOf(w).crops[k], state = ripe(c) ? 'ripe' : waits(w, +k) ? 'waits' : dim(w, +k) ? 'dim' : 'dry'; if (R && c.over > 0 && !ripe(c)) w.messy++; if (!takes(w, +k, TOOLS[tool]) && (state === 'ripe' || state === 'dry')) continue; const at = drawnAt({ x: (k % MW + 0.5) * T, y: (((k / MW) | 0) + 0.5) * T }); if (at.x > vx0 - 20 && at.x < vx1 + 20 && at.y > vy0 && at.y < vy1 + 40) bedBadge(g, at.x, at.y - 34, state); }   // what the tool in hand can do
     if (w.build && lit) drawPlan(g);
-    for (const n of w.npcs) { const b = n.in && w.byId[n.in], q = b && business(w, n.def); if (q) { const at = hall ? overIt(hall, b) : { x: b.x, y: b.y - 92 }; bubble(g, at.x, at.y, q, HUE[q]); } }   // whoever is in has something for you
+    for (const n of w.npcs) { const b = n.in && w.byId[n.in], q = b && isHere(w, b) && business(w, n.def); if (q) { const at = hall ? overIt(hall, b) : { x: b.x, y: b.y - 92 }; bubble(g, at.x, at.y, q, HUE[q]); } }   // whoever is in has something for you
     if (w.life) w.life.above(g);
     // pickup text
     for (const f of floats) { g.globalAlpha = Math.min(1, f.life * 1.5); g.font = 'bold ' + 13 * far() + 'px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.strokeText(f.text, f.x, f.y); g.fillStyle = f.col; g.fillText(f.text, f.x, f.y); }
@@ -16803,7 +16840,8 @@ const OVERWORLD = (() => {
     g.font = 'bold ' + 13 * far() + 'px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.fillStyle = 'rgba(255,230,150,0.95)';
     for (const [label, X, mid, y] of prices) { const half = g.measureText(label).width / 2 + 6, x = y - 14 < (MM.y + MM.s - w.view[1]) / z ? Math.min(mid, Math.max(X + half, (MM.x() - w.view[0]) / z - half)) : mid; g.strokeText(label, x, y); g.fillText(label, x, y); }
     // nameplate for the nearest interactable
-    const ne = w.near; if (w.host) drawSigns(g);
+    const ne = w.near; if (hall && !w.host && !w.dlg && indoors(w)) for (const e of w.E) if (e.way) drawWayOut(g, e);
+    if (w.host) drawSigns(g);
     else if (ne && hall) { const at = overIt(hall, ne), label = plateText(w, ne); atSize(g, at.x, at.y, () => { g.font = 'bold 11px sans-serif'; const tw = g.measureText(label).width + 16; g.fillStyle = 'rgba(20,24,30,0.78)'; g.beginPath(); g.roundRect(at.x - tw / 2, at.y - 20, tw, 18, 9); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(label, at.x, at.y - 7); }); }
     else if (ne) {
       const b = spriteBox(ne); const label = plateText(w, ne);
@@ -16884,6 +16922,12 @@ const OVERWORLD = (() => {
     g.strokeStyle = 'rgba(255,240,205,' + a + ')'; g.lineWidth = 2; g.beginPath(); const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); g.ellipse(p.x, p.y, 20, 10, 0, 0, Math.PI * 2); g.stroke(); return; }
     const m = 5, list = [[b.x0 - m, b.y1 + m], [b.x1 + m, b.y1 + m], [b.x1 + m, b.y0 - m]]; for (const [x, y] of list) { const p = drawnAt({ x: x + q.x, y: y + q.y }, q); g.lineTo(p.x, p.y); } g.lineJoin = 'round'; g.stroke();
   }
+  // Before the door of a room, on its step: the way out, with the arrow that points there.
+  function drawWayOut(g, e) {
+    const at = wayOut(w.room, e, 1), to = wayOut(w.room, e, 2), a = Math.atan2(to.y - at.y, to.x - at.x), s = Math.sin(w.dayT * 3) * 2;
+    atSize(g, at.x, at.y, () => { g.font = 'bold 12px sans-serif'; const m = g.measureText(e.name).width + 34, x = at.x, y = at.y + 26; g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(x - m / 2, y - 12, m, 24, 12); g.fill(); g.fillStyle = '#ffe9c4'; g.textBaseline = 'middle'; g.fillText(e.name, x + 8, y + 1); g.textBaseline = 'alphabetic';
+      g.save(); g.translate(x - m / 2 + 14 + Math.cos(a) * s, y + Math.sin(a) * s); g.rotate(a); g.beginPath(); g.moveTo(6, 0); g.lineTo(-3, -5); g.lineTo(-3, 5); g.closePath(); g.fill(); g.restore(); });
+  }
   // A hall has its own painted signs, so only people carry their names, close by.
   function drawSigns(g) {
     g.textAlign = 'center'; g.lineJoin = 'round';
@@ -16900,7 +16944,7 @@ const OVERWORLD = (() => {
     if (e.kind === 'site') { const left = world.sv.hits && world.sv.hits[e.id]; return e.name + ' · salvage' + (left ? ' (' + left + ')' : ''); }
     if (e.kind === 'door') return e.name + (e.exit ? ' · leave' : e.asks ? ' · look' : !e.sealed || world.sv.flags.vault_open ? ' · enter' : sealReady(world) ? ' · open' : ' · sealed');
     if (e.kind === 'thing') return e.name + ' · ' + e.does;
-    if (canEnter(e)) return e.name + ' · enter'; if (e.met) return e.name + ' · ' + WAYSIDE[e.met.id].does.met;
+    if (canEnter(world, e)) return e.name + ' · enter'; if (e.met) return e.name + ' · ' + WAYSIDE[e.met.id].does.met;
     if (e.kind === 'ring') return e.name + (hasRing(world.key) ? ' · look' : ' · take');
     if (e.kind === 'chest') return 'Chest · ' + (e.opened ? 'empty' : 'open');
     if (e.kind === 'shrine') return 'Records · read';
@@ -17541,8 +17585,9 @@ const OVERWORLD = (() => {
         if (wk.t <= 0) { const e = wk.a.ent; if (isGone(w, e) || Math.hypot(e.x - p.x, e.y - p.y) > wk.a.range + 8) p.work = null; else { wk.t = WORK_GAP; faceToward(p, e.x, e.y); if (p.swing) p.swing.t = 0; doAction(w, s, wk.a); } }
       }
     }
-    if (areaOf(w)) { if (w.trip && (steered || !p.path && !w.fadeDir)) w.trip = null; tickWays(steered); }
-    if (w.room && !w.fadeDir && !w.dlg && (w.room.plan.door ? p.y > w.room.y + w.room.plan.h * T + 10 : w.room.b && w.room.b.met && w.room.plan.way(Math.floor((p.x - w.room.x) / T), Math.floor((p.y - w.room.y) / T)))) leaveInterior(w);   // out through the door
+    if (areaOf(w)) { if (w.trip && (steered || !p.path && !w.fadeDir)) w.trip = null; tickWays(steered, tickDoors(dt, steered)); }
+    if (w.room && !w.fadeDir && !w.dlg && (w.room.plan.door ? p.y > w.room.y + w.room.plan.h * T + 10 : w.room.b && !w.host && w.room.plan.way(Math.floor((p.x - w.room.x) / T), Math.floor((p.y - w.room.y) / T)))) leaveInterior(w);   // out through the door
+    if (indoors(w) && !w.host && w.room.plan.turned && isDark(w) !== w.room.dark) relight(w);
     // settle into reach while the tool is already moving (a small step, legs only)
     const job = p.swing && (p.swing.due || p.swing.hit) ? p.swing : null;
     if (job && job.step > 0 && !ax && !ay) {
@@ -17665,7 +17710,7 @@ const OVERWORLD = (() => {
     }
     n.walking = false; n.wait -= dt;
     if (home) {   // to the door, and in; whoever cannot get there in three tries is let in all the same
-      const [bx, by] = doorOf(w.byId[home]); if (Math.hypot(n.x - (bx + 0.5) * T, n.y - (by + 0.5) * T) < T || n.tries > 2) return goIn(w, n, home);
+      const [bx, by] = goalOf(w, home); if (Math.hypot(n.x - (bx + 0.5) * T, n.y - (by + 0.5) * T) < T || n.tries > 2) return goIn(w, n, home);
       if (n.wait <= 0) { n.tries = (n.tries | 0) + 1; n.wait = 2; const path = findPath(w, Math.floor(n.x / T), Math.floor(n.y / T), bx, by, n.x, n.y); if (path && path.length) n.path = path; } return;
     }
     if (n.wait <= 0) {
@@ -18354,7 +18399,7 @@ if (typeof globalThis !== "undefined") globalThis.OVERWORLD = OVERWORLD;   // he
 // other side. It takes nobody in again before they have left it, or have stood in it for a while and mean it.
 const STATION_WALK = (() => {
   'use strict';
-  const T = 48, AHEAD = 4, IN = 0.35, FROM = 0.5, ON = 1.2, MEANT = 0.9, STEP = 0.3, NEAR = 0.6, PUSH = 0.12, SOON = 7, INK = '#f0dfbb', BRASS = '#d9a452';   // AHEAD: ms of a frame for the halls next door; IN: how deep in a doorway one is through; FROM, ON: where one comes out, and how far one walks on, tiles; MEANT: s. On land, before a house: STEP: where one comes out; NEAR: how close to the door one has to be, and PUSH: how long to push on, s, to go in; SOON: from how far its room is built, tiles
+  const T = 48, AHEAD = 4, IN = 0.35, FROM = 0.5, ON = 1.2, MEANT = 0.9, STEP = 0.3, PUSH = 0.12, SOON = 7, INK = '#f0dfbb', BRASS = '#d9a452';   // AHEAD: ms of a frame for the halls next door; IN: how deep in a doorway one is through; FROM, ON: where one comes out, and how far one walks on, tiles; MEANT: s. On land, before a house: STEP: where one comes out; PUSH: how long to push on, s, to go in; SOON: from how far its room is built, tiles
   function create(station, host) {
     const { places } = station, parts = { ...station.parts }, isPart = act => !!parts[act], roomOf = part => (station.key || 'walk') + '_' + part, isLand = id => !!parts[id].land, wide = Object.keys(parts).some(isLand), farms = {}; let S = null, part = null, way = null, stood = 0, list = false, busy = false, hull = null, held = null;
     const lay = id => { if (!isLand(id)) RoomRig.add(roomOf(id), { ...station.hall, ...parts[id], doors: parts[id].doors.map(d => ({ ...d, sign: parts[d.to].name.toUpperCase() })) }); }; for (const id in parts) lay(id);
@@ -18413,8 +18458,8 @@ const STATION_WALK = (() => {
     }
     // On land: whoever pushes on against an open door is through; the room behind the nearest one is built ahead.
     function outside(dt, w, p, at) {
-      const rel = d => ({ d, deep: (d.mid.x - at.x) * d.out[0] + (d.mid.y - at.y) * d.out[1] - 0.5, side: Math.abs((d.mid.x - at.x) * d.out[1] - (d.mid.y - at.y) * d.out[0]), far: Math.hypot(d.mid.x - at.x, d.mid.y - at.y) }), near = doorsOf(part).map(rel).sort((a, b) => a.far - b.far)[0]; if (!near || w.fadeDir) return;
-      const { d, deep, side } = near, on = OVERWORLD.steered() && deep > 0 && deep < NEAR && side < d.wide / 2 && p.vx * d.out[0] + p.vy * d.out[1] > 0.5; stood = on ? stood + dt : 0; if (stood > PUSH) return through(d.to);
+      const near = doorsOf(part).map(d => ({ d, ...HallRig.before(d, at.x, at.y, p.vx, p.vy) })).sort((a, b) => a.far - b.far)[0]; if (!near || w.fadeDir) return;
+      const { d } = near; stood = OVERWORLD.steered() && near.into ? stood + dt : 0; if (stood > PUSH) return through(d.to);
       if (near.far < SOON && !w.sculpt) { hold(d.to); ready(d.to, AHEAD); }
     }
     const far = (to, p, w) => { const m = doorOf(part, to).mid; return Math.hypot(m.x * T + w.room.x - p.x, m.y * T + w.room.y - p.y); };
