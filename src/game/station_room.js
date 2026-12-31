@@ -21,8 +21,7 @@ const STATION_ROOM = (() => {
   // ── the people ──
   function portrait(key) {
     if (!key || HEADLESS) return null;
-    if (!faces[key]) { faces[key] = new Image(); faces[key].src = GAME._jobPortraitSrc(key); }
-    return faces[key];
+    return faces[key] = faces[key] || GAME._jobPortrait(key);
   }
   const deals = f => f.job && (!f.faction || f.faction === (GAME.state.playerFaction || 'krag'));
   const status = f => GAME._providerStatus(f.job, GAME.state.dockStationId);

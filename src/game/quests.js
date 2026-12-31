@@ -1981,9 +1981,14 @@ Object.assign(GAME, {
   _jobProviderLabel(p) {
     return ({ main: "MAIN", station: "STATION", side: "SIDE", open: "OPEN" })[p] || p;
   },
-  _jobPortraitSrc(key) {
-    const e = this._vnAssetEntry(key + "_neutral");
-    return e ? e.src : "";
+  // The face of who gives work, as a square picture. Where the scenes show only a part of a wide painting (pos, zoom), that part.
+  _jobPortrait(key) {
+    const e = this._vnAssetEntry(key + "_neutral"), img = new Image(); if (!e) return img;
+    if (e.zoom) img.onload = () => {
+      img.onload = null; const [px, py] = e.pos.replace("center", "50%").split(" ").map(v => parseFloat(v) / 100), a = img.naturalHeight * 100 / parseFloat(e.zoom.split(" ")[1]);
+      const c = document.createElement("canvas"); c.width = c.height = 192; c.getContext("2d").drawImage(img, (img.naturalWidth - a) * px, (img.naturalHeight - a) * py, a, a, 0, 0, 192, 192); img.src = c.toDataURL("image/jpeg", 0.9);
+    };
+    img.src = e.src; return img;
   },
   _mainContactInfo(s) {
     const fac = (s || this.state).playerFaction || "krag";
@@ -2128,9 +2133,8 @@ Object.assign(GAME, {
         card.style.borderColor = ui.sel === c.provider ? c.color : "";
         const face = document.createElement("div"); face.className = "ctFace";
         face.style.boxShadow = "inset 0 0 0 2px " + c.color;
-        const img = document.createElement("img");
+        const img = this._jobPortrait(c.portraitKey);
         img.alt = c.name;
-        img.src = this._jobPortraitSrc(c.portraitKey);
         img.onerror = function () { this.style.display = "none"; };
         face.appendChild(img);
         const nm = document.createElement("div"); nm.className = "ctContactName";
@@ -2685,7 +2689,7 @@ Object.assign(GAME, {
 
       // Portraits resolve
       for (const key of [...Object.keys(RESIDENTS), "station_clerk"]) {
-        const src = this._jobPortraitSrc(key);
+        const { src } = this._vnAssetEntry(key + "_neutral");
         check(!!src && src.indexOf("sprites/") === 0, "portrait path for " + key + ": " + src);
       }
 
