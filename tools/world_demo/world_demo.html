@@ -17990,7 +17990,7 @@ const OVERWORLD = (() => {
       input.mapToggle = false; input.landEdge = false;
     }
     const land = hallOf(w), wide = !!land && !!land.plan.gaze; if (wide) { zoomTgt = zoomOf(land); if (isOpen() && land.pics.r) land.pics.r.fit(closer(land.plan) < 1 ? zoomTgt / land.plan.zoom : 1); }
-    if (wide && land.pics.r && idle) land.pics.r.ahead(2 * idle);
+    if (wide && isOpen() && land.pics.r && idle) land.pics.r.ahead(2 * idle);
     cam.z += (zoomTgt - cam.z) * Math.min(1, dt * (wide && !cam.quick ? 3 : 8)); if (Math.abs(zoomTgt - cam.z) < 0.002) { cam.z = zoomTgt; cam.quick = false; }
     // time
     if (!w.host && !w.build && !w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { const t0 = sv.time, R = ruleOf(w); sv.time += dt / HOUR; if (R && t0 < R.noon && sv.time >= R.noon) noonDry(w); if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
