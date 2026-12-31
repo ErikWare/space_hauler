@@ -18,6 +18,7 @@ rigs, `src/game/*_rig.js` | data in, picture out | rigs earlier in the load orde
 - A new station: a data file in `content/` like `dusk_station.js`, a line in `station_halls.js`, its people in `residents.js` and `hall_folk.js`, then `tools/mira_demo/check_mira.js <id>`; `tools/mira_demo/portraits.js` takes their portraits.
 - `sectors.js`: which outposts belong together, how they help each other, what a cleared sector is and brings; `sector_map.js`: its ring and card on the map.
 - `hall_view.js` alone knows how a turned floor lies on the screen: draw, tap, sort and steer through it. It serves the halls and the open land.
+- `economy.js`: what is found in space (`rollFind`, `shipLoot`, `crateLoot`) by the numbers of `CONFIG.loot`; which module a ship leaves says `ForgeFaction.getDrop`. `QUESTS.rewards` is the only table of pay; fixers and contracts go by `_middlePay`.
 - `ship_rig.js`: a hull's `mounts` (x, y, z, size) are its gun slots in slot order; FITTINGS holds the guns by catalog base, else by weapon type; the game says what a hull wears with `fit(slots)`, or once with `ShipRig.wears(fn)` for ships made without a loadout.
 - `land_rig.js`: open land under the same turned camera: ground, plants, rock, falls, caves.
 - `land_pieces.js`: everything that stands on open land, one row each.
