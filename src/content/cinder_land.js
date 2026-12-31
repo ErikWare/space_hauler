@@ -9,7 +9,7 @@
   const TREES = ['ember_tree', 'ember_tree', 'thorn', 'char_spire', 'bush'], SPIRES = ['char_spire', 'char_spire', 'thorn', 'columns'], SLAG = ['columns', 'fire_rock', 'obsidian', 'boulder'], LOW = ['fern', 'sedge', 'pebbles', 'fern', 'wild'];
   const fruit = name => ({ kind: 1, find: { kind: 'node', node: 'berry', name } }), CACTUS = fruit('Fire cactus'), POD = fruit('Firepod');
   const chest = (x, y, turn) => ['chest', x, y, { turn, find: { kind: 'chest', name: 'Chest' } }], node = (piece, x, y, node, name, kind = 0) => [piece, x, y, { kind, find: { kind: 'node', node, name } }], ore = (x, y, kind) => node('ore', x, y, 'ore', 'Ore', kind), crystal = (x, y, kind) => node('crystals', x, y, 'crystal', 'Crystal', kind), rock = (piece, x, y, kind) => node(piece, x, y, 'rock', 'Rock', kind);
-  const sign = (x, y, text, name = 'Signpost') => ['sign', x, y, { find: { kind: 'sign', name, text } }], lamps = (...l) => l.map(([x, y]) => ['lamp', x, y]), CRUST = [0.12, ['reeds']];
+  const sign = (x, y, text, name = 'Signpost') => ['sign', x, y, { find: { kind: 'sign', name, text } }], lamps = (...l) => l.map(([x, y]) => ['lamp', x, y]), CRUST = [0.12, ['reeds']], CRACKS = [0.016, ['fissure'], 1.4];
   const back = (w, h) => [[-15, -15, w + 14, -1], [-15, 0, -1, h - 1]], front = (w, h) => [[-15, h, w + 14, h + 14], [w, 0, w + 14, h - 1]], grow = (rows, thick, trees = TREES, room = 1.1) => rows.map(r => [...r, thick, trees, room]);   // past the edges: the two far ones and the two near ones
   LANDS.cinder = {
     lay: 1, home: 'home', wilds: { seed: 6607, at: [-66, 60], from: { area: 'flow', way: 'north', x: 34 }, shut: [[1, 0, 3, 3]] },
@@ -32,7 +32,7 @@
           ['dirt', 0.8, [58, 85.4], [55, 95], [54, 107], [55, 116]], ['dirt', 0.8, [54.4, 107.4], [64.5, 107.4], [78, 106.6]], ['dirt', 0.9, [60.9, 51], [78, 49], [90, 50.5], [97, 50.5], [112, 52.6], [124, 50], [136, 44.6], [146, 39], [150, 23]], ['dirt', 0.9, [54.4, 37], [44, 27], [33, 19], [24, 10], [22.5, 0], [22.5, -16]], ['dirt', 0.7, [81.5, 49], [82, 45]],
         ],
         ways: { north: { at: [47, 0, 49, 0], to: 'road', into: 'south', out: [48, 3] }, west: { at: [0, 81, 0, 83], to: 'flow', into: 'east', out: [3, 82] }, wood: { at: [21, 0, 23, 0], to: 'wood', into: 'south', out: [22, 3] } },
-        bare: [[36, 59, 62, 72], [63, 59, 126, 72], [44, 73, 62, 80], [48, 81, 54, 96], [48, 86, 63, 96], [64, 87, 72, 90], [0, 76, 6, 88], [73, 73, 78, 77], [84, 46, 119, 62], [44, 0, 64, 50], [52, 51, 64, 58], [18, 0, 26, 10], [44, 81, 47, 90], [88, 48, 96, 52]],
+        bare: [[36, 59, 62, 72], [63, 59, 126, 72], [44, 73, 62, 80], [48, 81, 54, 96], [48, 86, 63, 96], [64, 87, 72, 90], [0, 76, 6, 88], [73, 73, 78, 77], [84, 46, 119, 62], [44, 0, 64, 50], [52, 51, 64, 58], [18, 0, 26, 10], [44, 81, 47, 90], [88, 48, 96, 52], [63, 85, 66, 86]],
         kept: [['farmhouse', 57, 76], ['h1', 57, 55, { piece: 'cottage_2', turn: 1 }], ['h5', 56, 69, { piece: 'cottage_3', turn: 1 }], ['h3', 50, 89, { piece: 'cottage_1', turn: 1 }], ['door_cave1', 44, 71], ['s_19_8', 15, 8], ['e47', 74, 78]],
         things: [
           ['bench', 59, 77], ['flowers', 55, 77], ['stock', 53, 75, { kind: 1 }], ['stock', 56, 86, { kind: 0 }], ['stock', 57, 87, { kind: 2 }], ['well', 73, 72], sign(63, 71, '↗ Iron bridge, Foundry Steps   ↙ Your pad   ↖ The cooled flow'),
@@ -42,7 +42,7 @@
         spots: { 0: [[59, 56], [62, 71], [60, 59]], 6: [[60, 79], [57, 85], [52, 88]], 8: [[69, 64], [58, 70], [67, 71]] },
         clear: [[64, 73, 71, 78], [59, 98, 68, 104], [31, 76, 40, 82], [77, 37, 86, 43], [46, 74, 62, 81], [54, 72, 62, 80], [53, 54, 60, 60], [54, 67, 60, 72], [48, 86, 58, 92], [43, 97, 50, 104], [50, 114, 58, 121], [64, 68, 74, 72], [38, 71, 50, 76]],
         woods: [
-          ...grow(back(168, 128), 0.34, SPIRES), [4, 4, 56, 56, 0.05, TREES, 1.2], [64, 2, 165, 58, 0.045, TREES, 1.2], [6, 90, 52, 121, 0.06, TREES, 1.2], [76, 86, 165, 121, 0.05, TREES, 1.2], [0, 0, 167, 121, 0.012, SLAG, 1], [38, 67, 50, 70, 0.4, ['thorn', 'pebbles'], 0.4], [2, 2, 165, 121, 0.05, LOW, 0.3], [-15, -15, 182, 142, ...CRUST],
+          ...grow(back(168, 128), 0.34, SPIRES), [4, 4, 56, 56, 0.05, TREES, 1.2], [64, 2, 165, 58, 0.045, TREES, 1.2], [6, 90, 52, 121, 0.06, TREES, 1.2], [76, 86, 165, 121, 0.05, TREES, 1.2], [0, 0, 167, 121, 0.012, SLAG, 1], [38, 67, 50, 70, 0.4, ['thorn', 'pebbles'], 0.4], [2, 2, 165, 121, 0.05, LOW, 0.3], [-15, -15, 182, 142, ...CRUST], [0, 0, 167, 121, ...CRACKS],
         ],
       },
       // A flow that ran out and went cold, columns standing in it. Whoever has its deed can clear it, power it from the fire below and build.
@@ -72,7 +72,7 @@
           ['parapet', 46, 49, { turn: 1 }], ['parapet', 50, 49, { turn: 1, kind: 1 }], ['flowers', 16, 60], ['stock', 12, 60, { kind: 2 }], ['well', 17, 53],
           ...[[8, 54], [8, 58]].flatMap(([x, y]) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b], kind) => ['dome', x + a, y + b, { kind }])), ['fire_cactus', 8, 54, CACTUS], ['fire_cactus', 8, 58, CACTUS], ['fire_cactus', 9, 62, CACTUS], ['fire_cactus', 11, 62, CACTUS], ['bench', 44, 14], ore(27, 16), ore(39, 9, 1), crystal(50, 9), chest(51, 60), ['stump', 50, 61], rock('obsidian', 52, 56), rock('columns', 32, 30, 0), rock('columns', 33, 32, 1), rock('columns', 31, 32, 2),
         ],
-        woods: [...grow(back(56, 76), 0.34, SPIRES), ...grow(front(56, 76), 0.3), [8, 0, 28, 25, 0.14, SPIRES, 0.9], [36, 0, 55, 25, 0.16, SPIRES, 0.9], [24, 27, 40, 34, 0.16, TREES, 1.1], [26, 57, 55, 75, 0.18, TREES, 1], [0, 49, 18, 75, 0.12, TREES, 1.1], [0, 0, 55, 75, 0.08, LOW, 0.3], [42, 27, 55, 33, 0.3, SLAG, 0.8], [0, 40, 44, 75, 0.02, SLAG, 0.8], [-15, -15, 70, 90, ...CRUST]],
+        woods: [...grow(back(56, 76), 0.34, SPIRES), ...grow(front(56, 76), 0.3), [8, 0, 28, 25, 0.14, SPIRES, 0.9], [36, 0, 55, 25, 0.16, SPIRES, 0.9], [24, 27, 40, 34, 0.16, TREES, 1.1], [26, 57, 55, 75, 0.18, TREES, 1], [0, 49, 18, 75, 0.12, TREES, 1.1], [0, 0, 55, 75, 0.08, LOW, 0.3], [42, 27, 55, 33, 0.3, SLAG, 0.8], [0, 40, 44, 75, 0.02, SLAG, 0.8], [-15, -15, 70, 90, ...CRUST], [0, 0, 55, 75, ...CRACKS]],
       },
       // Two streets, one above the other, each with its houses against the rock. The forge sits over the spring; what it does not need runs over the edge.
       town: {
@@ -93,10 +93,10 @@
         things: [
           ['parapet', 36, 37, { turn: 1 }], ['parapet', 40, 37, { turn: 1, kind: 1 }], ['parapet', 22, 22], ['parapet', 22, 26, { kind: 1 }], ...lamps([36, 58], [40, 53], [40, 47], [40, 40], [41, 18], [37, 18], [11, 18], [16, 18], [5, 14], [9, 26], [53, 41]), sign(41, 45, '↗ Foundry Steps   ↙ The slag stair', 'Town sign'), sign(36, 32, '↗ Guild   ↘ Cantina   Forge and Town Hall: up the stairs   ↖ Kiln flats   ↘ Glass shore'),
           ['well', 29, 28, { find: { kind: 'well', name: 'Plaza Well' } }], ['bench', 45, 12], ['bench', 46, 14, { turn: 1 }], ['bench', 31, 31], ['workbench', 28, 10], ['stock', 22, 10, { kind: 2 }], ['stock', 29, 9, { kind: 0 }], ['stock', 33, 20, { kind: 1 }], ['stock', 47, 22, { kind: 2 }], ['flowers', 30, 10], ['flowers', 36, 10], ['flowers', 16, 11], ['pickup', 50, 25], ['stock', 48, 27, { kind: 0 }],
-          ['house_1', 10, 21], ['cottage_3', 17, 21], ['cottage_2', 41, 9], ['old_wreck', 14, 40], chest(13, 42), ['stump', 16, 43], ore(54, 33), ore(55, 35, 1), rock('columns', 53, 36, 0), rock('obsidian', 9, 34), ['bush', 20, 28, POD], ['bush', 11, 29, POD],
+          ['house_1', 10, 21], ['cottage_3', 17, 21], ['cottage_2', 41, 9], ['pipes', 31, 18], ['pipes', 34, 18, { kind: 1 }], ['pipes', 44, 18], ['pipes', 47, 18, { kind: 1 }], ['pipes', 50, 18], ['pipes', 21, 8, { kind: 1 }], ['old_wreck', 14, 40], chest(13, 42), ['stump', 16, 43], ore(54, 33), ore(55, 35, 1), rock('columns', 53, 36, 0), rock('obsidian', 9, 34), ['bush', 20, 28, POD], ['bush', 11, 29, POD],
         ],
         clear: [[28, 22, 41, 32], [18, 11, 40, 17], [42, 10, 49, 16], [11, 38, 18, 44], [22, 18, 28, 27]],
-        woods: [...grow(back(60, 62), 0.34, SPIRES), ...grow(front(60, 62), 0.3), [0, 0, 59, 7, 0.22, SPIRES, 0.7], [46, 0, 59, 17, 0.18, SPIRES, 0.9], [0, 18, 6, 27, 0.3, SPIRES, 0.6], [49, 22, 59, 61, 0.14, TREES, 1.2], [1, 29, 35, 61, 0.13, TREES, 1.2], [36, 50, 59, 61, 0.16, TREES, 1.2], [0, 18, 59, 61, 0.02, SLAG, 1], [0, 0, 59, 61, 0.07, LOW, 0.3], [-15, 18, 74, 76, ...CRUST]],
+        woods: [...grow(back(60, 62), 0.34, SPIRES), ...grow(front(60, 62), 0.3), [0, 0, 59, 7, 0.22, SPIRES, 0.7], [46, 0, 59, 17, 0.18, SPIRES, 0.9], [0, 18, 6, 27, 0.3, SPIRES, 0.6], [49, 22, 59, 61, 0.14, TREES, 1.2], [1, 29, 35, 61, 0.13, TREES, 1.2], [36, 50, 59, 61, 0.16, TREES, 1.2], [0, 18, 59, 61, 0.02, SLAG, 1], [0, 0, 59, 61, 0.07, LOW, 0.3], [-15, 18, 74, 76, ...CRUST], [0, 0, 59, 61, ...CRACKS]],
       },
       // The third step: the kiln that never went out, a bench from which all of it is seen, and the tubes that run under it.
       kilns: {
@@ -110,7 +110,7 @@
         things: [
           ['tube', 18, 16], ['bench', 26, 14], ...lamps([41, 14], [32, 9], [31, 17], [37, 17], [22, 18], [29, 24], [14, 45]), sign(30, 20, '↘ Foundry Steps, up the stairs   ↖ The tubes   ↙ Ember wood'), ['camp', 12, 28], ['stump', 11, 30], ['stock', 14, 27, { kind: 1 }], chest(41, 35), rock('fire_rock', 39, 36), rock('obsidian', 42, 37, 1), ore(41, 8), ore(23, 24), ore(40, 24, 1), crystal(43, 27), crystal(16, 13, 1), rock('columns', 27, 37, 0), rock('columns', 28, 39, 1), rock('columns', 26, 40, 2), ['fire_cactus', 18, 44, CACTUS], ['old_wreck', 35, 45],
         ],
-        woods: [...grow(back(46, 52), 0.34, SPIRES), ...grow(front(46, 52), 0.3), [0, 0, 45, 5, 0.24, SPIRES, 0.7], [0, 6, 10, 22, 0.24, SPIRES, 0.6], [36, 0, 45, 9, 0.2, SPIRES, 0.8], [0, 36, 14, 51, 0.16, TREES, 1.1], [20, 42, 45, 51, 0.16, TREES, 1.1], [36, 18, 45, 32, 0.14, SLAG, 1], [8, 18, 45, 51, 0.03, SLAG, 1], [0, 0, 45, 51, 0.07, LOW, 0.3], [-15, 17, 60, 66, ...CRUST]],
+        woods: [...grow(back(46, 52), 0.34, SPIRES), ...grow(front(46, 52), 0.3), [0, 0, 45, 5, 0.24, SPIRES, 0.7], [0, 6, 10, 22, 0.24, SPIRES, 0.6], [36, 0, 45, 9, 0.2, SPIRES, 0.8], [0, 36, 14, 51, 0.16, TREES, 1.1], [20, 42, 45, 51, 0.16, TREES, 1.1], [36, 18, 45, 32, 0.14, SLAG, 1], [8, 18, 45, 51, 0.03, SLAG, 1], [0, 0, 45, 51, 0.07, LOW, 0.3], [-15, 17, 60, 66, ...CRUST], [0, 0, 45, 51, ...CRACKS]],
       },
       // The cave under the kiln. Its rule: plates lie over the flow, sink into it and come up again, so one waits for the way; and a side vent burns by
       // day and is cool at night. Nobody is ever caught on a plate: it stays up until they are over.
@@ -165,9 +165,9 @@
         ways: { town: { at: [0, 11, 0, 13], to: 'town', into: 'east', out: [3, 12] }, road: { at: [0, 55, 0, 57], to: 'road', into: 'east', out: [3, 56] } },
         kept: [['lm_cinder_organ', 21, 11], ['lm_cinder_peak', 49, 16], ['door_wreck1', 40, 52], ['door_cave2', 37, 10], ['relic_5', 18, 15]], clear: [[16, 8, 28, 15], [34, 8, 41, 14], [44, 9, 54, 20], [36, 48, 44, 56], [24, 43, 30, 49]],
         things: [
-          ...lamps([4, 10], [4, 54], [16, 47], [12, 14], [36, 47], [41, 16]), sign(20, 52, '↖ The slag stair   ↗ Foundry Steps   ↘ The wreck'), ['parapet', 30, 15], ['parapet', 30, 19, { kind: 1 }], ['parapet', 51, 42, { turn: 1 }], ['parapet', 57, 42, { turn: 1, kind: 1 }], ['bench', 26, 48], ['stock', 36, 53, { kind: 2 }], ['stock', 44, 54, { kind: 0 }], crystal(10, 28), crystal(11, 30, 1), crystal(18, 40, 1), crystal(50, 34), rock('obsidian', 19, 22, 0), rock('obsidian', 20, 24, 1), rock('obsidian', 15, 42, 2), rock('obsidian', 46, 29, 0), rock('obsidian', 45, 27, 1), ore(56, 14), ore(56, 27, 1), chest(6, 33), chest(56, 60), chest(55, 19), ['fire_cactus', 53, 21, CACTUS], ['fire_cactus', 45, 14, CACTUS], ['bench', 24, 17], ['old_wreck', 5, 36],
+          ...lamps([4, 10], [4, 54], [16, 47], [12, 14], [36, 47], [41, 16]), sign(20, 52, '↖ The slag stair   ↗ Foundry Steps   ↘ The wreck'), ['parapet', 30, 15], ['parapet', 30, 19, { kind: 1 }], ['parapet', 51, 42, { turn: 1 }], ['parapet', 57, 42, { turn: 1, kind: 1 }], ...[[7, 14], [9, 17], [12, 20, 1], [5, 9, 2], [19, 26], [20, 34, 1], [18, 30, 2], [24, 38], [31, 38, 1], [35, 38, 2], [36, 23], [40, 29, 1], [44, 31], [46, 35, 2], [5, 52, 1], [10, 53], [13, 48, 2], [33, 21, 2], [48, 24], [6, 20, 2]].map(([x, y, kind]) => ['glass_sheet', x, y, { kind }]), ['bench', 26, 48], ['stock', 36, 53, { kind: 2 }], ['stock', 44, 54, { kind: 0 }], crystal(10, 28), crystal(11, 30, 1), crystal(18, 40, 1), crystal(50, 34), rock('obsidian', 19, 22, 0), rock('obsidian', 20, 24, 1), rock('obsidian', 15, 42, 2), rock('obsidian', 46, 29, 0), rock('obsidian', 45, 27, 1), ore(56, 14), ore(56, 27, 1), chest(6, 33), chest(56, 60), chest(55, 19), ['fire_cactus', 53, 21, CACTUS], ['fire_cactus', 45, 14, CACTUS], ['bench', 24, 17], ['old_wreck', 5, 36],
         ],
-        woods: [...grow(back(60, 64), 0.34, SPIRES), ...grow(front(60, 64), 0.24), [0, 0, 59, 8, 0.3, SPIRES, 0.6], [1, 18, 13, 52, 0.14, TREES, 1.2], [8, 58, 36, 63, 0.24, TREES, 1.1], [44, 56, 59, 63, 0.2, TREES, 1.1], [6, 14, 59, 62, 0.05, ['obsidian', 'columns', 'boulder'], 1], [0, 6, 59, 63, 0.06, LOW, 0.3], [-15, 9, 74, 78, ...CRUST]],
+        woods: [...grow(back(60, 64), 0.34, SPIRES), ...grow(front(60, 64), 0.24), [0, 0, 59, 8, 0.3, SPIRES, 0.6], [1, 18, 13, 52, 0.14, TREES, 1.2], [8, 58, 36, 63, 0.24, TREES, 1.1], [44, 56, 59, 63, 0.2, TREES, 1.1], [6, 14, 59, 62, 0.05, ['obsidian', 'columns', 'boulder'], 1], [0, 6, 59, 63, 0.06, LOW, 0.3], [-15, 9, 74, 78, ...CRUST], [0, 0, 59, 63, ...CRACKS]],
       },
     },
   };
