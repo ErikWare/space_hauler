@@ -598,7 +598,6 @@ const CONFIG = {
   obstacleRamSpeedK: 0.05,     // extra ram damage per u/s of impact speed
   obstacleRamMax: 34,          // ram damage ceiling
   obstacleRamMinSpeed: 90,     // impacts slower than this do no damage (just a bump)
-  siteCollK: 0.4,              // site piece solid-core radius as a fraction of its draw width
   siteMass: 4000,             // pieces collide as effectively immovable walls (ship bounces off)
   // ---- garrison avoidance steering (faction.js reads alien._avoid, sites.js fills it) ----
   // Enemies pursuing the player blend a perpendicular repulsion away from nearby
@@ -1116,6 +1115,13 @@ const STARS = [];
                + hx(ch(a, 2) + (ch(b, 2) - ch(a, 2)) * t);
   }
 
+  // A bar's own colours, lighter and darker: worked out once for each colour, not in every frame.
+  var LIGHT = new Map(), DARK = new Map(), GLINT = new Map();
+  function tint(kept, color, to, t) {
+    var v = kept.get(color); if (!v) kept.set(color, v = hexLerp(color, to, t));
+    return v;
+  }
+
   // Charge-arc color ramp (spec §3.3): charge0 → charge1 → charge2 as t goes 0→1.
   function chargeColor(t) {
     t = t < 0 ? 0 : (t > 1 ? 1 : t);
@@ -1250,9 +1256,9 @@ const STARS = [];
       rrect(ctx, x, y, w, h, r); ctx.clip();
       var fw = Math.max(h, w * ratio);
       var g = ctx.createLinearGradient(x, y, x, y + h);
-      g.addColorStop(0, hexLerp(color, "#ffffff", 0.30));
+      g.addColorStop(0, tint(LIGHT, color, "#ffffff", 0.30));
       g.addColorStop(0.55, color);
-      g.addColorStop(1, hexLerp(color, "#000000", 0.30));
+      g.addColorStop(1, tint(DARK, color, "#000000", 0.30));
       ctx.fillStyle = g;
       rrect(ctx, x, y, fw, h, r); ctx.fill();
       // gloss band along the top third
@@ -1261,7 +1267,7 @@ const STARS = [];
       ctx.globalAlpha = 1;
       // bright leading cap
       if (ratio < 0.99) {
-        ctx.fillStyle = hexLerp(color, "#ffffff", 0.55);
+        ctx.fillStyle = tint(GLINT, color, "#ffffff", 0.55);
         ctx.fillRect(x + fw - 2 * k, y, 2 * k, h);
       }
       ctx.restore();
@@ -1294,9 +1300,9 @@ const STARS = [];
       var fh = Math.max(w, h * ratio);
       var fy = y + h - fh;                       // grows up from the bottom
       var g = ctx.createLinearGradient(x, fy, x + w, fy);
-      g.addColorStop(0, hexLerp(color, "#ffffff", 0.30));
+      g.addColorStop(0, tint(LIGHT, color, "#ffffff", 0.30));
       g.addColorStop(0.55, color);
-      g.addColorStop(1, hexLerp(color, "#000000", 0.30));
+      g.addColorStop(1, tint(DARK, color, "#000000", 0.30));
       ctx.fillStyle = g;
       rrect(ctx, x, fy, w, fh, r); ctx.fill();
       // gloss band down the left third
@@ -1305,7 +1311,7 @@ const STARS = [];
       ctx.globalAlpha = 1;
       // bright cap at the top of the fill
       if (ratio < 0.99) {
-        ctx.fillStyle = hexLerp(color, "#ffffff", 0.55);
+        ctx.fillStyle = tint(GLINT, color, "#ffffff", 0.55);
         ctx.fillRect(x, fy, w, 2 * k);
       }
       ctx.restore();
@@ -8521,14 +8527,14 @@ const ShipRig = (() => {
     }
   }
 
-  // One ship's mesh, a step at a time: shape, then occlusion from 48 directions by small depth pictures made on the CPU.
+  // One ship's mesh, a step at a time: shape, then occlusion from 48 directions (def.rays) by small depth pictures made on the CPU.
   function* make(def, close) {
     const m = yield* kit(def, close); yield; yield* refine(m, (close ? 0.075 : 0.13) * (def.grain || 1)); yield;
     const P = m.pos, N = m.nrm, I = m.idx, n = P.length / 3, lo = [9, 9, 9], hi = [-9, -9, -9];
     for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], v = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], q = cross(u, v); if (q[0] * (N[a] + N[b] + N[c]) + q[1] * (N[a + 1] + N[b + 1] + N[c + 1]) + q[2] * (N[a + 2] + N[b + 2] + N[c + 2]) < 0) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } } yield;
     for (let i = 0; i < n; i++) { const l = hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; for (let a = 0; a < 3; a++) { N[i * 3 + a] /= l; lo[a] = min(lo[a], P[i * 3 + a]); hi[a] = max(hi[a], P[i * 3 + a]); } }
     const mid = mul(add(lo, hi), 0.5); let R = 0; for (let i = 0; i < n; i++) R = max(R, hypot(P[i * 3] - mid[0], P[i * 3 + 1] - mid[1], P[i * 3 + 2] - mid[2]));
-    const D = 48, S = close ? 160 : 112, Z = new Float32Array(S * S), sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n), sum = new Float32Array(n), wt = new Float32Array(n), kr = (S / 2 - 2) / R, bias = 2.4 / kr, golden = PI * (3 - sqrt(5)); yield;
+    const D = def.rays || 48, S = close ? 160 : 112, Z = new Float32Array(S * S), sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n), sum = new Float32Array(n), wt = new Float32Array(n), kr = (S / 2 - 2) / R, bias = 2.4 / kr, golden = PI * (3 - sqrt(5)); yield;
     for (let d = 0; d < D; d++) {
       const y = 1 - 2 * (d + 0.5) / D, r = sqrt(1 - y * y), dir = [r * cos(d * golden), y, r * sin(d * golden)], u = norm(cross(abs(y) > 0.9 ? [1, 0, 0] : [0, 1, 0], dir)), v = cross(dir, u); Z.fill(-9);
       for (let i = 0; i < n; i++) { const a = P[i * 3] - mid[0], b = P[i * 3 + 1] - mid[1], c = P[i * 3 + 2] - mid[2]; sx[i] = (a * u[0] + b * u[1] + c * u[2]) * kr + S / 2; sy[i] = (a * v[0] + b * v[1] + c * v[2]) * kr + S / 2; sz[i] = a * dir[0] + b * dir[1] + c * dir[2]; }
@@ -8701,7 +8707,7 @@ const ShipRig = (() => {
   class Ship {
     constructor(id, o = {}) {
       this.def = model(id); if (!this.def) throw Error('no ship ' + id); this.fam = { ...FAMILIES[this.def.family], ...(this.def.jet && { jet: this.def.jet }), ...(this.def.beam && { beam: this.def.beam }) }; this.width = 80; this.heading = 0; this.pitch = PI / 2; this.persp = 0; this.bank = 0; this.nose = 0; this.auto = true; this.first = true; this.worn = null; this.cold = false;   // cold: parked, engines off; first: never drawn with less detail, see pace()
-      this.fits = []; this.lines = []; this.weight = 0; this.lean = 0; this.beam = null; this.beamOn = 0; this.aim = null; this.aimKey = null; this.mouth = [0, 0]; this.side = 'none'; this.far = 0; this.thrust = 0; this.boost = 0; this.damage = 0; this.shield = 0; this.hitAt = [0.6, 0, 0, 0]; this.shot = null; this.shotAge = 0; this.power = 0; this.push = 0; this.t = born++ * 1.7; this.last = null; this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.centre = [0, 0, 0]; this.flash = [0, 0, 0, 0]; this.jetCore = [0, 0, 0]; this.jetRim = [0, 0, 0]; this.jetColour = [0, 0, 0]; this.glare = rgb(this.fam.beam); this.vb = 0; this.vn = 0; Object.assign(this, o); if (o.loadout) this.fit(o.loadout);
+      this.fits = []; this.lines = []; this.weight = 0; this.lean = 0; this.beam = null; this.beamOn = 0; this.aim = null; this.aimKey = null; this.mouth = [0, 0]; this.side = 'none'; this.far = 0; this.thrust = 0; this.boost = 0; this.damage = 0; this.shield = 0; this.hitAt = [0.6, 0, 0, 0]; this.shot = null; this.shotAge = 0; this.power = 0; this.push = 0; this.t = born++ * 1.7; this.last = null; this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.centre = [0, 0, 0]; this.flash = [0, 0, 0, 0]; this.jetCore = [0, 0, 0]; this.jetRim = [0, 0, 0]; this.jetColour = [0, 0, 0]; this.glare = rgb(this.fam.beam); this.vb = 0; this.vn = 0; this.kick = 0; this.live = 0; this.cell = null; this.frame = -1; this.close = undefined; this.muz = null; this.muzOf = null; this.muzIn = null; this.muzG = null; Object.assign(this, o); if (o.loadout) this.fit(o.loadout);   // every field is named here: ships of one form cost less to read
     }
     // Modules on the mounts, in slot order: the drone's loadout, or names of FITTINGS. Costs no build once the parts are made.
     fit(loadout) { this.fits = (this.def.mounts || []).flatMap((p, i) => { const id = fitting(loadout[i]); return id ? [{ id, at: p }] : []; }); }
@@ -8776,9 +8782,10 @@ const ShipRig = (() => {
   const whiter = (c, f) => c.map(v => lerp(v, 1, f));
   const trace = (ctx, w, style, pts) => { ctx.lineWidth = w; ctx.strokeStyle = style; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); };
   const glow = (ctx, x, y, r, c, a) => stamp(ctx, x, y, r, c, a, 0);
+  const ROPE = Array.from({ length: 19 }, () => [0.5, 0.5]);   // the points of the line being drawn
   function cable(ctx, c, o) {
-    const col = rgb(c.fam.beam), k = clamp(c.width / 100, 0.75, 1.4), dx = o.bx - o.ax, dy = o.by - o.ay, l = hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, held = !o.gone && o.age >= GRAB, taut = held ? o.taut : 0, spare = held && o.leash ? max(0, o.leash - o.dist) : 0, sag = min(l * 0.42, sqrt(0.375 * l * spare)) * o.side + o.bow * l * (1 - 0.6 * taut), wave = o.whip * min(9 * k, l * 0.14), n = 18, pts = [];
-    for (let i = 0; i <= n; i++) { const u = i / n, e = sin(u * PI), q = e * (sag + wave * sin((u * 1.6 - c.t * 4.5) * TAU)); pts.push([o.ax + dx * u + nx * q, o.ay + dy * u + ny * q]); }
+    const col = rgb(c.fam.beam), k = clamp(c.width / 100, 0.75, 1.4), dx = o.bx - o.ax, dy = o.by - o.ay, l = hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, held = !o.gone && o.age >= GRAB, taut = held ? o.taut : 0, spare = held && o.leash ? max(0, o.leash - o.dist) : 0, sag = min(l * 0.42, sqrt(0.375 * l * spare)) * o.side + o.bow * l * (1 - 0.6 * taut), wave = o.whip * min(9 * k, l * 0.14), n = 18, pts = ROPE;
+    for (let i = 0; i <= n; i++) { const u = i / n, e = sin(u * PI), q = e * (sag + wave * sin((u * 1.6 - c.t * 4.5) * TAU)); pts[i][0] = o.ax + dx * u + nx * q; pts[i][1] = o.ay + dy * u + ny * q; }
     trace(ctx, 4.4 * k, 'rgba(7,9,15,.8)', pts); trace(ctx, 2.5 * k, css([0.36, 0.38, 0.45], 1), pts); trace(ctx, 1.4 * k, css(whiter([0.62, 0.66, 0.74], 0.3 * taut), 1), pts);
     ctx.globalCompositeOperation = 'lighter'; ctx.setLineDash([3.5 * k, 8 * k]); ctx.lineDashOffset = c.t * 46 * k; trace(ctx, 1.7 * k, css(col, held ? 0.35 + 0.6 * taut : 0.3), pts); ctx.setLineDash([]); if (taut + o.snap > 0.05) trace(ctx, (5.5 + 5 * o.snap) * k, css(col, 0.16 * taut + 0.4 * o.snap), pts); glow(ctx, o.ax, o.ay, (6 + 8 * o.snap) * k, col, 0.4 + 0.4 * o.snap); ctx.globalCompositeOperation = 'source-over';
     // brackets close round the load, or fly off it
@@ -8845,6 +8852,8 @@ const ShipRig = (() => {
   const mixTo = (o, a, b, f) => { o[0] = lerp((a >> 16 & 255) / 255, (b >> 16 & 255) / 255, f); o[1] = lerp((a >> 8 & 255) / 255, (b >> 8 & 255) / 255, f); o[2] = lerp((a & 255) / 255, (b & 255) / 255, f); return o; };
   // a model point on the picture: x, y, depth, and the size of 1 there. Good until 16 more are asked for
   function to(c, x, y, z) { const m = c.m, o = PT[ptN = ptN + 1 & 15]; x -= c.centre[0]; y -= c.centre[1]; z -= c.centre[2]; const v = m[2] * x + m[5] * y + m[8] * z; o[2] = v; o[3] = eyeS / (1 - v * c.persp); o[0] = (m[0] * x + m[3] * y + m[6] * z) * o[3]; o[1] = (m[1] * x + m[4] * y + m[7] * z + eyeK * v) * o[3]; return o; }
+  // the same for a point p of the model, moved along by dx: its numbers need not be handed over one by one
+  function off(c, p, dx) { const m = c.m, e = c.centre, o = PT[ptN = ptN + 1 & 15], x = p[0] + dx - e[0], y = p[1] - e[1], z = p[2] - e[2], v = m[2] * x + m[5] * y + m[8] * z; o[2] = v; o[3] = eyeS / (1 - v * c.persp); o[0] = (m[0] * x + m[3] * y + m[6] * z) * o[3]; o[1] = (m[1] * x + m[4] * y + m[7] * z + eyeK * v) * o[3]; return o; }
   // The next free record. spot and beam fill it in themselves: numbers handed on from call to call are garbage.
   function puff(A) { return FX[fxN++] || (FX[fxN - 1] = { x: 0.5, y: 0.5, z: 0.5, ax: 0.5, ay: 0.5, w: 0.5, mid: 0, type: 0, seed: 0.5, a: 0.5, b: 0.5, px: 0.5, py: 0.5, A, B: A }); }
   function spot(p, r, type, A, a, B, b, seed, lift) { const q = puff(A), w = r * p[3]; q.x = p[0]; q.y = p[1]; q.z = p[2] + lift; q.ax = w; q.ay = 0; q.w = w; q.mid = 1; q.type = type; q.seed = seed; q.A = A; q.a = a; q.B = B || A; q.b = b; }
@@ -8860,11 +8869,20 @@ const ShipRig = (() => {
     if (d > 0.12 && rich) for (let i = 0; i < g.hurt.length; i++) { const h = g.hurt[i], on = ss(i * 0.19 + 0.05, i * 0.19 + 0.2, d); if (on <= 0 || h[0] > 5) continue; for (let j = 0; j < 6; j++) { const f = (t * 0.42 + j / 6 + i * 0.37) % 1, w = sin(j * 2.4 + i + t * 0.8) * 0.05 * f; spot(to(c, h[0] - f * (0.34 + 0.2 * c.power), h[1] + 0.02 + f * 0.24, h[2] + w), 0.028 + 0.1 * f, 4, SMOKE, on * 0.7 * min(1, f * 7) * pow(1 - f, 1.1), EMBER, (1 - ss(0, 0.2, f)) * 0.8, j * 5 + i * 9 + floor(t * 0.42 + j / 6 + i * 0.37) * 3 + f * 1.5, 0.1); } if ((t * 1.7 + i * 0.31) % 1 < 0.10 * d) spot(to(c, h[0], h[1], h[2]), 0.08, 2, SPARK, 0.9, null, 0, t * 9, 0.12); }
     const cough = d > 0.55 ? (sin(t * 23) * sin(t * 7.3) > 0.25 ? 0.35 : 1) : 1; const toil = c.weight * c.power, heave = 1 - 0.3 * toil * (0.5 + 0.5 * sin(t * 27) * sin(t * 11)); c.live = (0.42 + 0.58 * c.power + 0.5 * c.push + 0.35 * toil) * cough;   // toil: a loaded ship burns longer and unevenly
     if (toil > 0.08 && rich) for (const j of g.jets) if (!j.small) for (let i = 0; i < 4; i++) { const g = t * 1.5 + i / 4 + 9 + j.p[2] * 1.7, f = g % 1, n = floor(g) * 7.3 + i * 2.1; spot(to(c, j.p[0] - 0.22 - f * (0.42 + 0.12 * sin(n)), j.p[1] + 0.02, j.p[2] + sin(n * 1.7) * j.r * (0.4 + 1.3 * f)), j.r * (0.7 + 1.7 * f), 4, SOOT, toil * 0.75 * sin(sqrt(f) * PI), TOIL, 0.5 * (1 - f), n + f * 1.5, -0.12); }
-    for (const j of g.jets) { const [x, y, z] = j.p; if (j.small && c.power < 0.3) { spot(to(c, x, y, z), j.r * 1.6, 1, rim, 0.5, null, 0, 0, 0.02); continue; } const pw = c.power + c.push * 0.55 + toil * 0.55, l = (0.13 + 0.23 * pw) * (0.8 + 2.6 * j.r) * cough * heave * (1 + 0.07 * sin(t * 31 + z * 40)); if (rich) spot(to(c, x - l * 0.2, y, z), j.r * (2.6 + 2.4 * pw), 1, rim, (0.34 + 0.24 * pw) * cough, null, 0, 0, -0.1); beam(to(c, x + 0.012, y, z), to(c, x - l, y, z), j.r * (1.75 + 0.6 * pw + 0.2 * c.push), 0, core, 1, rim, c.push, z * 13 + t, 0); if (rich) spot(to(c, x - 0.01, y, z), j.r * 1.25, 1, core, 0.55 * cough, null, 0, 0, 0.01); }
-    if (!c.shot) return; const muz = c.muzzles(g), first = fxN, f = c.shotAge, n = 1 - f, glare = c.glare, F = c.flash, many = muz.length;
-    if (c.shot === 'laser') { F[0] = glare[0]; F[1] = glare[1]; F[2] = glare[2]; F[3] = n; c.kick = 0.012 * n; for (const [x, y, z] of muz) { beam(to(c, x, y, z), to(c, x + 0.16 + 0.36 * f, y, z), 0.024, 5, glare, sqrt(n), null, 0, 0, 0.05); spot(to(c, x, y, z), 0.105 + 0.03 * n, 2, glare, sqrt(n), null, 0, 0, 0.06); spot(to(c, x, y, z), 0.13, 1, glare, 0.55 * n, null, 0, 0, 0.05); } }
-    else if (c.shot === 'cannon') { F[0] = 1; F[1] = 0.62; F[2] = 0.22; F[3] = pow(n, 1.6); c.kick = 0.045 * pow(n, 2) * min(1, f * 12); const big = many === 1 ? 1.5 : 1; for (let i = 0; i < many; i++) { const [x, y, z] = muz[i]; spot(to(c, x + 0.05 + 0.12 * f, y, z), (0.07 + 0.07 * f) * big, 4, POWDER, 0.75 * n, null, 0, i * 3 + f * 2, 0.04); beam(to(c, x, y, z), to(c, x + (0.1 + 0.12 * sqrt(f)) * big, y, z), 0.05 * big * n, 5, AMBER, pow(n, 1.5), null, 0, 0, 0.05); spot(to(c, x + 0.03 + 0.03 * f, y, z), 0.105 * big, 3, WHITEHOT, 1, FIRE, f, i * 7 + f * 2, 0.06); spot(to(c, x + 0.02, y, z), 0.17 * big, 1, GLOWING, 0.6 * n, null, 0, 0, 0.05); } }
-    else { F[0] = 1; F[1] = 0.7; F[2] = 0.35; F[3] = n * 0.8; c.kick = 0.02 * pow(n, 3); for (let i = 0; i < many; i++) { if (many > 2 && i % 2) continue; const [u, y, z] = muz[i], x = u + 0.02 + 0.55 * f * f + 0.05 * f; for (let j = 0; j < 5; j++) { const h = max(0, f - j * 0.09), e = 0.02 + 0.55 * h * h + 0.05 * h; if (h > 0) spot(to(c, u + e - 0.07, y, z), 0.03 + 0.045 * (f - h) * 3, 4, TRAIL, 0.55 * n, TRAILB, max(0, 0.6 - j * 0.3), j * 4 + i + f, 0.02); } beam(to(c, x, y, z), to(c, x - 0.12, y, z), 0.032, 0, WHITEHOT, min(1, n * 2), PLUME, 0.5, c.t + i, 0.05); spot(to(c, u, y, z), 0.12, 1, LAUNCH, 0.7 * n * n, null, 0, 0, 0.04); beam(to(c, x - 0.12, y, z), to(c, x + 0.055, y, z), 0.013, 4, SHELL, min(1, n * 3), null, 0, 1.7, 0.06); } }
+    FIRE_NOW[0] = cough; FIRE_NOW[1] = toil; FIRE_NOW[2] = heave; for (const j of g.jets) flame(c, j, core, rim, rich);
+    if (c.shot) shot(c, g);
+  }
+  // One engine's flame, and the shot just fired: functions of their own, small enough for the browser to take in the helpers
+  // they call, so that the numbers handed over are no garbage.
+  const FIRE_NOW = new Float64Array(3);   // for the ship being drawn: cough, toil, heave
+  function flame(c, j, core, rim, rich) {
+    const cough = FIRE_NOW[0], toil = FIRE_NOW[1], heave = FIRE_NOW[2], t = c.t, z = j.p[2]; if (j.small && c.power < 0.3) { spot(off(c, j.p, 0), j.r * 1.6, 1, rim, 0.5, null, 0, 0, 0.02); return; } const pw = c.power + c.push * 0.55 + toil * 0.55, l = (0.13 + 0.23 * pw) * (0.8 + 2.6 * j.r) * cough * heave * (1 + 0.07 * sin(t * 31 + z * 40)); if (rich) spot(off(c, j.p, -l * 0.2), j.r * (2.6 + 2.4 * pw), 1, rim, (0.34 + 0.24 * pw) * cough, null, 0, 0, -0.1); beam(off(c, j.p, 0.012), off(c, j.p, -l), j.r * (1.75 + 0.6 * pw + 0.2 * c.push), 0, core, 1, rim, c.push, z * 13 + t, 0); if (rich) spot(off(c, j.p, -0.01), j.r * 1.25, 1, core, 0.55 * cough, null, 0, 0, 0.01);
+  }
+  function shot(c, g) {
+    const muz = c.muzzles(g), first = fxN, f = c.shotAge, n = 1 - f, glare = c.glare, F = c.flash, many = muz.length;
+    if (c.shot === 'laser') { F[0] = glare[0]; F[1] = glare[1]; F[2] = glare[2]; F[3] = n; c.kick = 0.012 * n; for (const p of muz) { beam(off(c, p, 0), off(c, p, 0.16 + 0.36 * f), 0.024, 5, glare, sqrt(n), null, 0, 0, 0.05); spot(off(c, p, 0), 0.105 + 0.03 * n, 2, glare, sqrt(n), null, 0, 0, 0.06); spot(off(c, p, 0), 0.13, 1, glare, 0.55 * n, null, 0, 0, 0.05); } }
+    else if (c.shot === 'cannon') { F[0] = 1; F[1] = 0.62; F[2] = 0.22; F[3] = pow(n, 1.6); c.kick = 0.045 * pow(n, 2) * min(1, f * 12); const big = many === 1 ? 1.5 : 1; for (let i = 0; i < many; i++) { const p = muz[i]; spot(off(c, p, 0.05 + 0.12 * f), (0.07 + 0.07 * f) * big, 4, POWDER, 0.75 * n, null, 0, i * 3 + f * 2, 0.04); beam(off(c, p, 0), off(c, p, (0.1 + 0.12 * sqrt(f)) * big), 0.05 * big * n, 5, AMBER, pow(n, 1.5), null, 0, 0, 0.05); spot(off(c, p, 0.03 + 0.03 * f), 0.105 * big, 3, WHITEHOT, 1, FIRE, f, i * 7 + f * 2, 0.06); spot(off(c, p, 0.02), 0.17 * big, 1, GLOWING, 0.6 * n, null, 0, 0, 0.05); } }
+    else { F[0] = 1; F[1] = 0.7; F[2] = 0.35; F[3] = n * 0.8; c.kick = 0.02 * pow(n, 3); for (let i = 0; i < many; i++) { if (many > 2 && i % 2) continue; const p = muz[i], x = 0.02 + 0.55 * f * f + 0.05 * f; for (let j = 0; j < 5; j++) { const h = max(0, f - j * 0.09), e = 0.02 + 0.55 * h * h + 0.05 * h; if (h > 0) spot(off(c, p, e - 0.07), 0.03 + 0.045 * (f - h) * 3, 4, TRAIL, 0.55 * n, TRAILB, max(0, 0.6 - j * 0.3), j * 4 + i + f, 0.02); } beam(off(c, p, x), off(c, p, x - 0.12), 0.032, 0, WHITEHOT, min(1, n * 2), PLUME, 0.5, c.t + i, 0.05); spot(off(c, p, 0), 0.12, 1, LAUNCH, 0.7 * n * n, null, 0, 0, 0.04); beam(off(c, p, x - 0.12), off(c, p, x + 0.055), 0.013, 4, SHELL, min(1, n * 3), null, 0, 1.7, 0.06); } }
     const big = clamp(44 / c.width, 1, 1.8); if (big > 1) for (let i = first; i < fxN; i++) { const q = FX[i]; q.w *= big; q.ax *= big; q.ay *= big; }   // a drone's shot must still be seen
   }
 
@@ -8925,15 +8943,15 @@ const ShipRig = (() => {
     if (over && flying) { if (step < COARSE.length - 1) { if (risen < 8) rest = min(PACE.most, rest * 2); risen = 1e9; fell = 0; step++; } else if (only) usual = mean; }   // nothing left to give and little work: the screen itself is this slow
     else if (step && calm >= rest) { step--; calm = 0; risen = 0; }
   }
-  const FLATEYE = norm([0, -SHEAR, 1]), cellPool = [], cells = [], crew = [], taller = (a, b) => b.h - a.h; let cx0 = 0, cx1 = 0, cy0 = 0, cy1 = 0;
-  const grow = (x, y, r) => { if (x - r < cx0) cx0 = x - r; if (x + r > cx1) cx1 = x + r; if (y - r < cy0) cy0 = y - r; if (y + r > cy1) cy1 = y + r; };
+  const FLATEYE = norm([0, -SHEAR, 1]), cellPool = [], cells = [], crew = [], taller = (a, b) => b.h - a.h; const BOX = new Float64Array(4);   // of the ship being measured: left, right, top, bottom
+  const grow = (x, y, r) => { if (x - r < BOX[0]) BOX[0] = x - r; if (x + r > BOX[1]) BOX[1] = x + r; if (y - r < BOX[2]) BOX[2] = y - r; if (y + r > BOX[3]) BOX[3] = y + r; };
   // How big one ship's part of the picture is, with its flames and shield.
   function measure(q, c, scale) {
     const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= DETAIL.close, m = outfit(c, close), k = c.flat ? SHEAR : 0; c.turnMatrix(); if (c.flat) c.centre.fill(0); else { c.centre[0] = (m.lo[0] + m.hi[0]) / 2; c.centre[1] = (m.lo[1] + m.hi[1]) / 2; c.centre[2] = 0; } q.from = fxN; effects(c, m, S); q.upto = fxN;
-    const lo = m.lo, hi = m.hi, pad = c.shield > 0.01 ? 0.09 : 0; cx0 = cx1 = cy0 = cy1 = 0;
+    const lo = m.lo, hi = m.hi, pad = c.shield > 0.01 ? 0.09 : 0; BOX[0] = BOX[1] = BOX[2] = BOX[3] = 0;
     if (c.persp) for (let i = 0; i < 8; i++) { eyeK = k; eyeS = S; const p = to(c, i & 1 ? hi[0] + pad : lo[0] - pad, i & 2 ? hi[1] + pad : lo[1] - pad, i & 4 ? hi[2] + pad : lo[2] - pad); grow(p[0], p[1], 2); }
-    else { let x = 0, y = 0, X = 2, Y = 2; const t = c.m, o = c.centre; for (let i = 0; i < 3; i++) { const a = t[i * 3] * S, b = (t[i * 3 + 1] + k * t[i * 3 + 2]) * S, h = (hi[i] - lo[i]) / 2 + pad, d = (hi[i] + lo[i]) / 2 - o[i]; x += a * d; y += b * d; X += abs(a) * h; Y += abs(b) * h; } cx0 = min(0, x - X); cx1 = max(0, x + X); cy0 = min(0, y - Y); cy1 = max(0, y + Y); }
-    for (let i = q.from; i < q.upto; i++) { const e = FX[i]; grow(e.x, e.y, e.w); if (!e.mid) grow(e.x + e.ax, e.y + e.ay, e.w); } const x0 = floor(cx0) - 1, y1 = ceil(cy1) + 1; q.c = c; q.g = m; q.close = close; q.S = S; q.ox = -x0; q.oy = y1; q.w = ceil(cx1) - x0 + 2; q.h = y1 - floor(cy0) + 2; q.x = q.y = 0; q.scale = scale; return q;
+    else { let x = 0, y = 0, X = 2, Y = 2; const t = c.m, o = c.centre; for (let i = 0; i < 3; i++) { const a = t[i * 3] * S, b = (t[i * 3 + 1] + k * t[i * 3 + 2]) * S, h = (hi[i] - lo[i]) / 2 + pad, d = (hi[i] + lo[i]) / 2 - o[i]; x += a * d; y += b * d; X += abs(a) * h; Y += abs(b) * h; } BOX[0] = min(0, x - X); BOX[1] = max(0, x + X); BOX[2] = min(0, y - Y); BOX[3] = max(0, y + Y); }
+    for (let i = q.from; i < q.upto; i++) { const e = FX[i]; grow(e.x, e.y, e.w); if (!e.mid) grow(e.x + e.ax, e.y + e.ay, e.w); } const x0 = floor(BOX[0]) - 1, y1 = ceil(BOX[3]) + 1; q.c = c; q.g = m; q.close = close; q.S = S; q.ox = -x0; q.oy = y1; q.w = ceil(BOX[1]) - x0 + 2; q.h = y1 - floor(BOX[2]) + 2; q.x = q.y = 0; q.scale = scale; return q;
   }
   function render(list, scale = 1) {
     const g = open(); if (!g) return false; crew.length = 0; for (const c of list) if (c) { crew.push(c); if (c.lines.length) { c.route(); for (const o of c.lines) crew.push(o.claw); } } let W, H;
@@ -9411,7 +9429,7 @@ const StationRig = (() => {
     }
   }
   const MESHES = {}, keys = {};                                      // a station is several meshes: its body first, then its groups
-  function register(models) { for (const id in models) { const def = MODELS[id] = models[id], mesh = (key, parts, group) => { MESHES[key] = { def, parts, group, id: key, name: def.name, family: def.family, mats: def.mats, grain: def.grain }; return key; }; def.id = id; def.groups.forEach((g, i) => { g.key = id + '.' + i; }); keys[id] = [mesh(id, def.parts, null), ...def.groups.map(g => mesh(g.key, g.parts, g))]; } }
+  function register(models) { for (const id in models) { const def = MODELS[id] = models[id], mesh = (key, parts, group) => { MESHES[key] = { def, parts, group, id: key, name: def.name, family: def.family, mats: def.mats, grain: def.grain, rays: def.rays }; return key; }; def.id = id; def.groups.forEach((g, i) => { g.key = id + '.' + i; }); keys[id] = [mesh(id, def.parts, null), ...def.groups.map(g => mesh(g.key, g.parts, g))]; } }
   register(STATIONS);
   const store = SHARED.store(key => MESHES[key], finish);
   const ready = (id, close = false) => keys[id].every(k => store.ready(k, close)), prepare = (id, close = false) => keys[id].map(k => store.prepare(k, close));
@@ -9818,7 +9836,7 @@ const SiteRig = (() => {
     missile: { kind: 'flyer', width: 46, mid: 0, parts: [['lathe', { m: 'bone', seg: 18, prof: [[-0.6, 0], [-0.6, 0.2, 'dark'], [-0.46, 0.26, 'brass'], [-0.4, 0.27, 'brass'], [-0.38, 0.23, 'bone'], [0.2, 0.25, 'brass'], [0.26, 0.27, 'brass'], [0.3, 0.24, 'eye'], [0.62, 0.17, 'eye'], [0.84, 0]] }], ...around(4, 45, a => tip([['plate', { m: 'bone2', y: [-0.03, 0.03], b: 0.01, shape: [[-0.62, 0.2], [-0.2, 0.2], [-0.5, 0.52], [-0.8, 0.52]] }]], [a, 0, 0]))], groups: [] },
     guard: { kind: 'flyer', width: 70, mid: 0, parts: [...shift([lobe('basalt2', 0.6, 0.26, 0.3)], [-0.05, 0, 0]), ['tube', { m: 'bone', r: [0.12, 0.03], pts: [[-0.5, 0.2, 0], [-0.1, 0.33, 0], [0.3, 0.24, 0], [0.62, 0.06, 0]] }], ...two(s => [['tube', { m: 'bone', r: [0.09, 0.02], flat: 0.6, pts: [[0.1, 0.06, s * 0.24], [-0.16, 0.16, s * 0.6], [0.2, 0.08, s * 0.86], [0.78, 0, s * 0.66]] }], ['tube', { m: 'bone2', r: [0.06, 0.015], pts: [[-0.3, 0.06, s * 0.2], [-0.6, 0.12, s * 0.5], [-0.92, 0.04, s * 0.5]] }], ['lathe', { m: 'brass', at: [-0.62, 0.02, s * 0.16], seg: 12, prof: [[-0.1, 0], [-0.1, 0.1, 'acid'], [-0.04, 0.12, 'brass'], [0.14, 0.1], [0.14, 0]] }]]), orb('eye', 0.12, [0.42, 0.14, 0], { seg: 14 }), ...two(s => [orb('win0', 0.05, [0.02, 0.24, s * 0.2])])], groups: [] },
   };
-  { const all = {}; for (const id in MODELS) { const d = MODELS[id]; const skin = { family: 'krag', mats: MATS, light: ACID, beam: 0xc8ff50, veil: [0.32, 0.78, 0.06, 0.93, 1, 0.62], spill: 0x8ad81e, dock: [0, 0, 0], mid: 0, low: 0.6 }; all[id] = MODELS[id] = { ...skin, ...d }; if (d.ruin) { all[id + '_ruin'] = { ...skin, ...d.ruin, width: d.width, mid: d.mid }; } } StationRig.add(all); }
+  { const all = {}; for (const id in MODELS) { const d = MODELS[id]; const skin = { family: 'krag', mats: MATS, light: ACID, beam: 0xc8ff50, veil: [0.32, 0.78, 0.06, 0.93, 1, 0.62], spill: 0x8ad81e, dock: [0, 0, 0], mid: 0, low: 0.6, rays: 20 }; all[id] = MODELS[id] = { ...skin, ...d }; if (d.ruin) { all[id + '_ruin'] = { ...skin, ...d.ruin, width: d.width, mid: d.mid }; } } StationRig.add(all); }
 
   // ── one thing of a site ─────────────────────────────────────────────────
   const FALL = 0.5;                                                   // seconds into the blast when the ruin takes the building's place
@@ -10027,6 +10045,16 @@ const SITE_THINGS = {
   vein: { name: 'VEIN', reach: 420, sign: 'TAP TO MINE', line: 'There is ore in the rock: tap the vein', rocks: 3, says: ['The vein breaks open. Tow the ore home.'] },
 };
 
+// Jobs at these sites, offered at stations (game/site_quests.js). share: how often a board has one. suits: the highest danger offered is one above the
+// highest the player has been to, and at most base + the ship's points (shield, armour, hull) / points.
+// spare: so far below that, for all its places, because a site without guns has more guards. pay: credits, times the loot factor of the danger. near: one of so many nearest. %name: the site.
+const SITE_QUESTS = {
+  share: 0.45, suits: { base: 1.7, points: 1250 },
+  raze: { near: 3, pay: 2400, title: 'FORTRESS: %name', text: 'Something has made a fortress of %name (danger %danger). It opens its core only when everything else there is down. Bring it down, then come back for your pay.' },
+  core: { near: 3, pay: 3200, chase: { n: 3, speed: 1.25 }, title: 'STEAL THE CORE: %name', text: 'We want the core of %name (danger %danger). Bring the fortress down, take what is left of the core in tow and bring it to any station. What is left of the hive will come after you: it turns back at its limit.' },
+  beacons: { n: 3, spare: 1, pay: 500, title: 'THREE BEACONS', text: 'Three old beacons sleep out here (danger %danger at most). Wake all three and their bearings cross at a place that is on no chart. Go and see what it is.' },
+};
+
 // Names: every pair of first and second is one, no site shares it (game/site_log.js). No list may have a multiple of 7 entries.
 const SITE_NAMES = {
   asteroid_cluster: { say: 'The %1 %2',
@@ -10054,7 +10082,7 @@ const SITE_LORE = {
     quiet: ['The lamps beside it are lit fresh every day.', 'It is warm to the touch.', 'Something in it breathes, very slowly.', 'Radios go quiet near it.', 'It has turned a little since last year.', 'There is one more lamp than there was.', 'Nothing grows on it and nothing rots in it.', 'Sit still long enough and it looks back.', 'The bones are polished. Somebody does that.', 'It only opens for those who ask.'],
     armed: ['It does not like to be looked at.', 'Its eye is open, and it is armed.', 'What guards it has never slept.', 'It lets dust in, and nothing else.', 'Come in peace or not, it is the same to the guns.', 'The last ones who knocked are still out there.', 'It was built to keep something. It still does.', 'It counts to three before it fires.'] },
 };
-if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_SPAN, SITE_SHIPS, SITE_GROUNDS, SITE_ARMS, SITE_QUIET, SITE_ARMED, SITE_NAMES, SITE_LORE, SITE_PAY, SITE_THINGS };
+if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_SPAN, SITE_SHIPS, SITE_GROUNDS, SITE_ARMS, SITE_QUIET, SITE_ARMED, SITE_NAMES, SITE_LORE, SITE_PAY, SITE_THINGS, SITE_QUESTS };
 
 // site_fight.js — the fight at a heavy body site: linked buildings, turrets that turn, homing missiles, rock as cover.
 //
@@ -10254,11 +10282,13 @@ const SiteView = (() => {
   function label(g, s, x, y, col, size = 10, a = 1) { g.font = `bold ${size}${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = a; g.lineWidth = 3; g.strokeStyle = 'rgba(5,7,13,.85)'; g.lineJoin = 'round'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); g.globalAlpha = 1; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; }
   const bar = (g, x, y, w, f, col) => { g.fillStyle = 'rgba(5,7,13,.8)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x - w / 2, y, w, 3); g.fillStyle = col; g.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 3); };
 
+  const models = fight => fight.models || (fight.models = [...new Set([...fight.bodies.map(b => b.model), ...[...fight.parts, fight.thing].filter(Boolean).map(p => p.kind), ...fight.armed ? ['missile'] : []])]);   // that its picture needs
+
   class View {
     constructor(fight) {
       this.fight = fight; this.time = 0; this.fx = []; this.texts = []; this.wait = []; this.rounds = []; this.hint = ['', 0]; this.told = {}; this.end = null; this.kick = 0; this.cam = { x: 0, y: 0, zoom: 1 }; this.W = this.H = 100; this.zoom = 1; this.seen = []; this.glow = 1;   // glow: how bright its lamps burn, more in the moment it is found
       this.bodies = fight.bodies.map(b => ({ b, pic: SiteRig.create(b.model, { heading: b.turn, size: b.size }) })).sort((p, q) => p.b.y - q.b.y);
-      this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.thing = fight.thing && SiteRig.create(fight.thing.kind); this.ids = [...new Set([...fight.bodies.map(b => b.model), ...[...fight.parts, fight.thing].filter(Boolean).map(p => p.kind), ...fight.armed ? ['missile'] : []])]; this.built = false;
+      this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.thing = fight.thing && SiteRig.create(fight.thing.kind); this.ids = models(fight); this.built = false;
     }
     stand(p) { const pic = SiteRig.create(p.kind, { aim: p.turret ? 1 : null }); pic.fell = 0; if (p.dead) pic.destroy(true); return pic; }
     build(ms, dpr = 2) { if (this.built) return true; if (StationRig.prepareStep(this.ids, ms)) return false; if (!this.fight.armed) return this.built = true; this.reel = SiteRig.reel('missile', dpr); return this.built = this.reel.step(); }
@@ -10456,7 +10486,7 @@ const SiteView = (() => {
   function lines(g, s, x, bottom, room) {
     if (kept.s !== s || kept.room !== room) kept = { s, room, rows: rowsOf(g, s, room) }; const { rows } = kept; rows.forEach((r, i) => label(g, r, x, bottom - (rows.length - 1 - i) * 16, '#ffe0a0', 12));
   }
-  return { create: fight => new View(fight), onScreen, label, lines, art };
+  return { create: fight => new View(fight), onScreen, label, lines, art, models };
 })();
 
 // plans.js — the four sites of the demo, in the form SiteFight.plan() gives: the model of quality for the sites the game builds itself.
