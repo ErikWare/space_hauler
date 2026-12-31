@@ -8,6 +8,7 @@
 //   build in, and behind it the wilds. What runs and falls here is dust, fine as water.
 {
   const TREES = ['bone_tree', 'bone_tree', 'moon_crystal', 'bush'], ROCKS = ['moonrock', 'moonrock', 'boulder', 'meteor'], WALL = ['moonrock', 'moonrock', 'boulder', 'moon_crystal'], LOW = ['lichen', 'pebbles', 'dimple', 'dimple', 'lichen'], PITS = [0.014, ['crater'], 1.6];
+  const SLIDE = LANDS.dusk.wilds.ice;   // ice is ice: Dusk's rule
   const JAR = { kind: 1, find: { kind: 'node', node: 'berry', name: 'Bell jar' } };
   const chest = (x, y, turn) => ['chest', x, y, { turn, find: { kind: 'chest', name: 'Chest' } }], node = (piece, x, y, node, name, kind = 0) => [piece, x, y, { kind, find: { kind: 'node', node, name } }], ore = (x, y, kind) => node('ore', x, y, 'ore', 'Ore', kind), crystal = (x, y, kind) => node('crystals', x, y, 'crystal', 'Crystal', kind), rock = (x, y, kind, piece = 'moonrock') => node(piece, x, y, 'rock', 'Rock', kind);
   const sign = (x, y, text, name = 'Signpost') => ['sign', x, y, { find: { kind: 'sign', name, text } }], all = (piece, ...l) => l.map(([x, y, turn, kind]) => [piece, x, y, { turn, kind }]), lamps = (...l) => l.map(([x, y]) => ['lamp', x, y]), tube = (x0, y0, x1, y1) => Array.from({ length: x1 - x0 + y1 - y0 + 1 }, (_, i) => ['glass_tube', y0 === y1 ? x0 + i : x0, y0 === y1 ? y0 : y0 + i, { kind: y0 === y1 ? 0 : 1 }]);
@@ -62,7 +63,7 @@
       // The way of the lamps: west, round the frost bowl, and up past the glasshouse. Between two lamps it is as dark as anywhere.
       road: {
         name: 'The Lamp Road', pave: [0], at: [-60, -8], w: 60, h: 64, seed: 54, rim: 16, sight: [-12, -14, 70, 74], top: 1.8, rects: [['^', 0, 0, 24, 22], ['^', 25, 18, 52, 21], ['^', 0, 23, 2, 36], ['^', 11, 39, 59, 42], ['^', 11, 43, 23, 51]], stairs: [],
-        peaks: [[4, -5, 3.4, 6], [15, -6, 4.4, 6], [-5, 5, 3.4, 6], [-6, 18, 4.4, 6], [-5, 31, 3, 6], [-8, -8, 6.5, 10], [8, -13, 7, 10], [-13, 26, 6, 9]], streams: [[1.2, [9.5, 49.6], [9.2, 44], [9.6, 38], [11, 36.8], [16, 37], [24, 37]]], ice: [[3.2, [32, 48.6], [37, 49]]],
+        peaks: [[4, -5, 3.4, 6], [15, -6, 4.4, 6], [-5, 5, 3.4, 6], [-6, 18, 4.4, 6], [-5, 31, 3, 6], [-8, -8, 6.5, 10], [8, -13, 7, 10], [-13, 26, 6, 9]], streams: [[1.2, [9.5, 49.6], [9.2, 44], [9.6, 38], [11, 36.8], [16, 37], [24, 37]]], ice: [[3.2, [32, 48.6], [37, 49]]], rule: SLIDE,
         paths: [['dirt', 1.1, [76, 58], [52, 57.4], [34, 58.6], [20.5, 56.4], [9, 55], [6, 48], [6, 38], [9.4, 34.4], [12, 34.2], [36, 34.6], [50, 33], [55.6, 27], [55.8, 19], [50, 14.6], [40, 13.4], [32, 12], [30, 5], [30, -16]], ['dirt', 0.9, [20.5, 56], [20, 64], [20, 80]], ['dirt', 0.8, [54.6, 28.6], [42, 28.6]], ['dirt', 0.6, [27, 57.6], [29, 53]]],
         ways: { east: { at: [59, 57, 59, 59], to: 'home', into: 'west', out: [56, 58] }, north: { at: [29, 0, 31, 0], to: 'town', into: 'south', out: [30, 3] }, south: { at: [19, 63, 21, 63], to: 'grove', into: 'north', out: [20, 60] } },
         wayside: [[49, 49, 0]], clear: [[45, 44, 54, 54], [24, 43, 44, 54], [34, 21, 49, 33]], lot: 5, kept: [['h4', 42, 26, { piece: 'cottage_1' }], ['relic_0', 55, 9]], spots: { 7: [[43, 29], [38, 29], [45, 30]] },
@@ -90,7 +91,7 @@
         spots: { 1: [[41, 24], [43, 25], [37, 27]], 2: [[25, 30], [26, 32]], 3: [[33, 24], [36, 25], [31, 27]], 4: [[30, 30], [28, 38], [34, 36], [20, 25], [38, 46]], 5: [[25, 38], [47, 28], [31, 32]] },
         things: [
           ['glass_dome', 25, 21], ...tube(28, 21, 30, 21), ...tube(36, 21, 40, 21), ...tube(22, 32, 22, 35), ...tube(44, 21, 45, 21), sign(39, 36, '↘ The quiet basin   ↙ The lamp road', 'Town sign'), sign(29, 24, '↙ Depot   ↗ Control Tower   ↘ Mess Hall   ↖ Up to the rim'),
-          ...lamps([38, 58], [34, 52], [39, 46], [16, 20], [11, 14], [11, 8], [22, 8], [44, 8], [53, 14], [53, 22], [57, 43], [51, 39]), ['bench', 30, 5], ['bench', 36, 5], ['bench', 30, 35], ['bench', 39, 29, { turn: 1 }], ['workbench', 44, 24], ['stock', 40, 24, { kind: 0 }], ['stock', 25, 33, { kind: 1 }], ['stock', 24, 27, { kind: 2 }], ['stock', 46, 28, { kind: 2 }], ['flowers', 31, 24], ['flowers', 36, 23], ['flowers', 25, 40], ['flowers', 51, 27], ['bell_jar', 28, 23], ['orbs', 21, 23], ['van', 40, 56], ['pickup', 52, 31], ['rover', 29, 44],
+          ...lamps([29, 29], [37, 30], [33, 33], [38, 58], [34, 52], [39, 46], [16, 20], [11, 14], [11, 8], [22, 8], [44, 8], [53, 14], [53, 22], [57, 43], [51, 39]), ['bench', 30, 5], ['bench', 36, 5], ['bench', 30, 35], ['bench', 39, 29, { turn: 1 }], ['workbench', 44, 24], ['stock', 40, 24, { kind: 0 }], ['stock', 25, 33, { kind: 1 }], ['stock', 24, 27, { kind: 2 }], ['stock', 46, 28, { kind: 2 }], ['flowers', 31, 24], ['flowers', 36, 23], ['flowers', 25, 40], ['flowers', 51, 27], ['bell_jar', 28, 23], ['orbs', 21, 23], ['van', 40, 56], ['pickup', 52, 31], ['rover', 29, 44],
           ...all('sun_table', [44, 44], [47, 44], [50, 44], [44, 47], [47, 47], [50, 47], [44, 50], [47, 50], [50, 50]), ['mast', 17, 4], ['mast', 58, 5], ['parapet', 26, 11, { kind: 0 }], ['parapet', 34, 11, { kind: 0 }], ['parapet', 40, 11, { kind: 0 }], ...all('crater', [12, 36], [16, 48, 0, 1], [54, 34], [28, 52], [55, 55, 0, 1]), chest(5, 56), ore(10, 28), crystal(58, 20, 1), rock(8, 40, 2), rock(9, 42, 5), rock(57, 27, 0, 'meteor'), ['old_wreck', 9, 54], ['camp', 20, 55],
         ],
         clear: [[18, 14, 52, 42], [24, 2, 42, 12], [42, 42, 53, 52], [10, 6, 18, 20], [50, 12, 58, 24]],
@@ -100,7 +101,7 @@
       basin: {
         name: 'The Quiet Basin', about: 'No motor, no radio. You hear your own breath.', at: [-4, -66], w: 64, h: 66, seed: 56, rim: 16, sight: [-12, -16, 74, 76], top: 1.9, outlook: [35, 23, 2, 0.72, 160], rects: [['^', 0, 0, 63, 9], ['^', 0, 10, 8, 26]], stairs: [],
         peaks: [[5, -5, 3.4, 6], [17, -6, 4.8, 6.5], [30, -5, 3.2, 6], [43, -6, 4.4, 6], [56, -5, 3.4, 6], [-5, 5, 3.4, 6], [-6, 18, 4.4, 6], [-8, -8, 6.5, 10], [10, -13, 7, 10], [36, -13, 6.5, 10], [58, -13, 6.5, 10], [-13, 26, 6, 9]], falls: [[52, 54, 10, 0, 1.9]],
-        streams: [[1, [53, -4], [53, 10.4]], [2, [53, 11.6], [53, 12]]], ice: [[2.6, [13, 15], [19, 13.6]], [1.6, [23, 12.6], [26, 12.4]]],
+        streams: [[1, [53, -4], [53, 10.4]], [2, [53, 11.6], [53, 12]]], ice: [[2.6, [13, 15], [19, 13.6]], [1.6, [23, 12.6], [26, 12.4]]], rule: SLIDE,
         paths: [['dirt', 1, [-16, 37], [8, 37], [22, 33], [31, 28], [35, 24], [32.4, 20]], ['dirt', 1, [33, 26.4], [42, 37], [50, 43], [54, 52], [54, 82]], ['dirt', 0.9, [49.6, 43], [64, 45], [80, 45]], ['dirt', 0.6, [28, 29.4], [21, 21], [17, 18]], ['dirt', 0.6, [22, 33.4], [18, 44], [22, 52]]],
         ways: { west: { at: [0, 36, 0, 38], to: 'town', into: 'east', out: [3, 37] }, south: { at: [53, 65, 55, 65], to: 'home', into: 'north', out: [54, 62] }, east: { at: [63, 44, 63, 46], to: 'landing', into: 'west', out: [60, 45] } },
         kept: [['lm_selene_ear', 31, 18], ['relic_3', 42, 13], ['relic_7', 23, 54]],
