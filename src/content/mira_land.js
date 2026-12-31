@@ -79,13 +79,13 @@ const LANDS = {};
         ],
         ways: { south: { at: [41, 57, 43, 57], to: 'road', into: 'north', out: [42, 54] }, west: { at: [0, 47, 0, 49], to: 'falls', into: 'east', out: [3, 48] }, east: { at: [57, 38, 57, 40], to: 'lake', into: 'west', out: [54, 39] } },
         kept: [
-          ['hall', 23, 23], ['lm_mira_windmill', 32, 16], ['guild', 26, 33, { turn: 1 }], ['cantina', 35, 26], ['h6', 40, 35], ['h2', 31, 41, { piece: 'cottage_3', turn: 1 }], ['h5', 35, 54, { piece: 'cottage_1', turn: 1 }], ['town_stall', 39, 30],
+          ['hall', 23, 23], ['lm_mira_windmill', 32, 16], ['guild', 26, 33, { turn: 1 }], ['cantina', 35, 26], ['h6', 41, 37], ['h2', 31, 41, { piece: 'cottage_3', turn: 1 }], ['h5', 35, 54, { piece: 'cottage_1', turn: 1 }], ['town_stall', 39, 30],
           ['town_lamps', 43, 51], ['town_lamps_1', 37, 42], ['town_lamps_2', 35, 37], ['town_lamps_3', 27, 28], ['town_lamps_4', 36, 34],
         ],
         spots: { 1: [[41, 37], [38, 38]], 2: [[28, 34], [30, 33]], 3: [[24, 25], [29, 30]], 4: [[31, 32], [34, 30], [28, 29], [37, 40]], 5: [[33, 41], [35, 28], [30, 36]], 8: [[41, 50], [36, 49], [38, 54]] },
         things: [
           ['parapet', 37, 48, { turn: 1 }], ['parapet', 41, 48, { turn: 1 }], ['lamp', 40, 56], ['lamp', 42, 49], ['lamp', 45, 31], ['lamp', 53, 37], ['lamp', 33, 27], ['lamp', 28, 35], ['lamp', 31, 20], sign(45, 54, '↑ Mira Town   ↙ Home', 'Town sign'),
-          ['well', 30, 35, { find: { kind: 'well', name: 'Plaza Well' } }], ['oak', 38, 27, { kind: 0 }], ['bench', 36, 29], ['bench', 34, 17], ['flowers', 21, 25], ['flowers', 26, 20], ['stock', 24, 34, { kind: 1 }], ['stock', 37, 25, { kind: 2 }], ['workbench', 43, 36], ['stock', 42, 34, { kind: 0 }],
+          ['well', 30, 35, { find: { kind: 'well', name: 'Plaza Well' } }], ['oak', 38, 27, { kind: 0 }], ['bench', 36, 29], ['bench', 34, 17], ['flowers', 21, 25], ['flowers', 26, 20], ['stock', 24, 34, { kind: 1 }], ['stock', 37, 25, { kind: 2 }], ['workbench', 44, 38], ['stock', 43, 36, { kind: 0 }],
           ['van', 44, 41], ['pickup', 46, 36], ['flowers', 32, 43], ['hay', 50, 34], ['hay', 51, 35], ['stock', 34, 57, { kind: 0 }], ['bush', 23, 30], sign(37, 36, 'Guild ←   Town Hall ↑   Cantina →   ↘ Long Lake'),
         ],
         clear: [[28, 28, 36, 35], [36, 28, 41, 32], [18, 27, 23, 31]],
