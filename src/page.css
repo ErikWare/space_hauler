@@ -123,6 +123,7 @@
   .ghMActions{display:flex;gap:8px;margin-top:4px}
   .ghMActions button{flex:1;padding:10px;border-radius:9px;border:1px solid #2a3a52;background:#16202f;
     color:#e8edf4;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.5px}
+  .ghMActions button:disabled{opacity:.45;cursor:default}
   .ghMActions .eq{background:#1c5a54;border-color:#2c8b82;color:#dffdf8}
   .ghMActions .sl{background:#4a2030;border-color:#8b2c42;color:#ffdce4}
   .ghMQty{display:flex;flex-direction:column;gap:8px;padding:8px 0 2px}
