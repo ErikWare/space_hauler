@@ -783,7 +783,7 @@ const BldgRig = (() => {
     const C = hex(c), { pos: P, nrm: N, col, mat } = k; for (let i = 0; i < P.length / 3; i++) { const kind = mat[i * 4 + 1] / 16; if (kind === MAT.glass[0] || kind === MAT.glow[0]) continue; const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], q = clamp((N[i * 3 + 1] + 0.16 * noise(x * 3.1, y * 3.1, z * 3.1) - from) / (to - from), 0, 1), a = most * q * q * (3 - 2 * q); for (let j = 0; j < 3; j++) col[i * 4 + j] = lerp(col[i * 4 + j], C[j], a); mat[i * 4 + 2] *= 1 - a; }
   }
   function build(def, side = 0) {
-    const W = WORLDS[def.world], { dye, dust } = def.dress || {}, k = Object.assign(kit(def.seed * 7919 + 13, dye), { side }), D = def.door && Object.assign({ x: 0, y: 0, z: -0.06 }, def.door), blocks = (def.blocks || []).map(norm1);
+    const W = def.tiles ? { ...WORLDS[def.world], roof: def.tiles } : WORLDS[def.world], { dye, dust } = def.dress || {}, k = Object.assign(kit(def.seed * 7919 + 13, dye), { side }), D = def.door && Object.assign({ x: 0, y: 0, z: -0.06 }, def.door), blocks = (def.blocks || []).map(norm1);
     blocks.forEach(b => {
       const wins = b.windows || [], holes = (b.holes || []).concat(wins.map(holeOf)); if (D && b === blocks[0]) holes.push([D.x - (D.w || 0.64) / 2 - 0.06, D.x + (D.w || 0.64) / 2 + 0.06, -1, D.y + (D.h || 1.22) + 0.06]);
       walls(k, W, b, holes); for (const q of wins) windowAt(k, W, q, b.z + (OUT[b.wall] || 0));
@@ -795,6 +795,13 @@ const BldgRig = (() => {
     // one slow bend through the whole thing, so nothing is quite straight
     const P = k.pos; for (let i = 0; i < P.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2], g = min(1, y * 1.5) * 0.022; P[i] += noise(x * 1.1 + 5, y * 1.3, z) * g; P[i + 1] += noise(x * 1.4, y * 1.1 + 9, z) * g; }
     if (dust) settle(k, dust); return k;
+  }
+
+  // The same building with a front door, a roof or both of another colour. also: colours of the building that go with its roof (content/furnishing.js, ALSO).
+  function painted(def, door, roof, also = []) {
+    if (DEFS[def]) def = DEFS[def]; const W = WORLDS[def.world], old = def.door && def.door.c || W.door, has = def.blocks[0].roof, like = (has && has.c || W.roof)[0], cs = roof && [0, -0.09, 0.07].map(t => M(tint(roof, t), like.m === 'rust' ? 'metal' : like.m, { g: like.g, wear: like.wear, j: 0.05 }));
+    return { ...def, id: def.id + '|' + (door || '') + '|' + (roof || ''), ...(door ? { door: { ...def.door, c: M(door, old.m, { g: old.g, wear: old.wear }) } } : null),
+      ...(roof ? { tiles: cs, dress: { ...def.dress, dye: { ...(def.dress || {}).dye, ...Object.fromEntries(also.map(c => [c, roof])) } }, blocks: def.blocks.map(b => b.roof && b.roof.s !== 'clay' ? { ...b, roof: { ...b.roof, c: cs } } : b) } : null) };
   }
 
   // ── drawing ─────────────────────────────────────────────────────────────
@@ -901,6 +908,6 @@ const BldgRig = (() => {
   const forget = (gone = () => true) => { for (const k in cache) { if (!gone(cache[k])) continue; for (const c of [cache[k].day, cache[k].glow, cache[k].shade]) if (c) c.width = 0; delete cache[k]; } };
   for (const id in DEFS) { const D = DEFS[id]; D.id = id; if (!D.turn && DEFS[D.as] && DEFS[D.as].turn) D.turn = DEFS[D.as].turn; } for (const w in WORLDS) WORLDS[w].id = w;
   const parts = { kit, M, SNOW, ICE, tint, noise, range, range2, arch, rocks, planks, foliage, flowers, leaf, sprig, tuft, lantern, barrel, crate, windowAt, door, roof, walls, holeOf, OUT, frag: FRAG, prop: (k, W, n, ...a) => PROPS[n](k, W, a) };
-  return { available, picture, release, forget, sculpt, parts, DEFS, WORLDS, TILE, UNIT, CP, stats };
+  return { available, picture, release, forget, sculpt, painted, parts, DEFS, WORLDS, TILE, UNIT, CP, stats };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = BldgRig;
