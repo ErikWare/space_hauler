@@ -1,10 +1,11 @@
-// areas.js — Mira as bare areas, to walk through and to measure: her home land with today's tile numbers, the road, the town, and a wild
-// wood to claim and build on.
+// areas.js — Mira as bare areas, to walk through and to measure: her home land with today's tile numbers, the road, the town, a wild
+// wood to claim and build on, and north of the road wild land without end (src/game/land_wilds.js).
 // Nothing of it is in the game. The layout: src/game/land_areas.js.
 const bare = (w, h, set = []) => Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (set.find(([, a, b, c, d]) => x >= a && y >= b && x <= c && y <= d) || '.')[0]).join(''));
 const TREES = ['oak', 'pine', 'birch', 'bush', 'fern'];
 const MIRA_AREAS = {
-  lay: 1, home: 'home', areas: {
+  // Where the home land, the wood beside it and the town lie nothing wild can: the first row of the wilds is one area wide.
+  lay: 1, ...LandWilds.of({ seed: 4711, world: 'mira', at: [150, 44], from: { area: 'road', way: 'north', x: 36 }, shut: [[-1e9, 0, -1, 0], [1, 0, 1e9, 0], [-1e9, 1, -2, 1]] }), home: 'home', areas: {
     // Today's map. The street goes on over the river and past the third homestead to the east.
     home: {
       id: 'home', name: 'Home', world: 'mira', at: [0, 0], w: 150, h: 120, seed: 21, rim: 16, sight: [-12, -14, 155, 126], start: { x: 59, y: 75 },
@@ -31,8 +32,9 @@ const MIRA_AREAS = {
     // The road to town, through a wood.
     road: {
       id: 'road', name: 'The mill road', world: 'mira', at: [150, 44], w: 112, h: 40, seed: 22, rim: 16, sight: [-12, -12, 116, 46], rows: bare(112, 40), stairs: [],
-      streams: [], paths: [['dirt', 1.1, [-16, 20.5], [8, 20.5], [22, 14], [38, 17], [50, 26], [66, 27], [80, 18], [96, 20.5], [128, 20.5]], ['dirt', 0.7, [38, 17], [42, 9], [40, 6]]],
-      ways: { west: { at: [0, 19, 0, 21], to: 'home', into: 'east', out: [3, 20] }, east: { at: [111, 19, 111, 21], to: 'town', into: 'west', out: [108, 20] } },
+      streams: [], paths: [['dirt', 1.1, [-16, 20.5], [8, 20.5], [22, 14], [38, 17], [50, 26], [66, 27], [80, 18], [96, 20.5], [128, 20.5]], ['dirt', 0.7, [38, 17], [42, 9], [40, 6]], ['dirt', 1, [41.4, 10.5], [37.6, 6], [36.5, 3], [36.5, -16]], ['dirt', 0.7, [60.5, 22.4], [60.5, 26.5]], ['dirt', 0.7, [98.4, 13.5], [102.5, 13.5], [103.5, 20.5]]],
+      wayside: [[60, 20, 0], [96, 13, 1]], clear: [[56, 16, 63, 23], [92, 9, 99, 16]], lot: 5,
+      ways: { north: { at: [35, 0, 37, 0], to: 'wild_0_0', into: 'south', out: [36, 3] }, west: { at: [0, 19, 0, 21], to: 'home', into: 'east', out: [3, 20] }, east: { at: [111, 19, 111, 21], to: 'town', into: 'west', out: [108, 20] } },
       things: [['lamp', 22, 16], ['lamp', 50, 24], ['lamp', 80, 20], ['bench', 40, 5], ['glyph', 43, 5], ['chest', 71, 34, { find: { kind: 'chest', name: 'Chest' } }], ['ore', 30, 27, { find: { kind: 'node', node: 'ore', name: 'Ore' } }]],
       woods: [[-15, -15, 127, 11, 0.42, TREES, 0.9], [-15, 12, 127, 55, 0.3, TREES, 1.1], [0, 0, 111, 39, 0.1, ['wild', 'sedge', 'fern'], 0.3]],
     },

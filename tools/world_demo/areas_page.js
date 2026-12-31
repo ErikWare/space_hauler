@@ -8,7 +8,7 @@ function load(saved) {
   const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).filter(s => !s.startsWith('/* vendor/')), last = scripts.length - 1;
   scripts[last] = 'RoomRig.available = () => true; LandRig.prepareStep = () => 0; LandRig.ready = () => null;' + scripts[last];   // the page, without a graphics card
   vm.runInContext('{ let n = 7; Math.random = () => (n = (n * 1103515245 + 12345) & 0x7fffffff) / 0x80000000; }', box);   // the same page every time
-  vm.runInContext(scripts.join('\n;\n') + '\n;globalThis.OUT = { OVERWORLD, LandRig, LandAreas, LandBuild, BUILDINGS, MIRA_AREAS, S, DEMO, input };', box, { timeout: 60000 }); const { DEMO, OVERWORLD } = box.OUT, DT = 1 / 60;
+  vm.runInContext(scripts.join('\n;\n') + '\n;globalThis.OUT = { OVERWORLD, LandRig, LandAreas, LandBuild, LandWilds, LandPieces, RoomRig, InsideRig, WAYSIDE, WILDS, BUILDINGS, MIRA_AREAS, S, DEMO, input };', box, { timeout: 60000 }); const { DEMO, OVERWORLD } = box.OUT, DT = 1 / 60;
   return { ...box.OUT, kept, T: 48, W: 390, H: 844, texts,   // texts: what paint() wrote, [text, x, y], since somebody emptied it
     world: () => OVERWORLD._world(), run: (until, most = 30) => { let t = 0; while (t < most && !until()) { DEMO.step(DT); t += DT; } return t; } };
 }
