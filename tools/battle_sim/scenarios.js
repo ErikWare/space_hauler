@@ -53,4 +53,6 @@ globalThis.SCENARIO_CHECKS = [
   ...[7, 8].flatMap(d => [{ sc: 'fort' + d, pilot: 'careful', want: { won: [0.5, 0.93], fuel: [0.3, 0.7], secs: [120, 260], hurt: [1, 1] } }, { sc: 'fort' + d + ' small', pilot: 'careful', want: { won: [0, 0.05] } }]),
   // The plan decides: a stronghold falls to the ship that fits when its outer places go first, and not head on (all numbers: backlog/v1.1.0-sectors.md).
   { sc: 'strong_head', pilot: 'raid', runs: 20, want: { won: [0, 0.3] } }, { sc: 'strong_outer', pilot: 'raid', runs: 20, want: { won: [0.7, 1] } }, { sc: 'citadel_turn', pilot: 'turn', runs: 100, want: { safe: [0.93, 1] } },
+  // A held sector falls to the bare ship of a new game that comes back, and not to one that only shoots: 300 runs each, 83 and 14 % won.
+  { sc: 'held_head', pilot: 'raid', runs: 20, want: { won: [0.6, 1] } }, { sc: 'held_head', pilot: 'idle', want: { won: [0, 0.35] } },
 ];
