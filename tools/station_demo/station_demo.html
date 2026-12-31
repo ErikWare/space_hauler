@@ -6330,9 +6330,11 @@ const CharRig = (() => {
   // Free the meshes of every look not in the list (tools stay). Call it when a world is left.
   function keep(looks) { const ids = looks.map(l => l.id); for (const k in cache) if (!k.startsWith('tool:') && !ids.includes(k.split('@')[0])) { cache[k].dispose(); delete cache[k]; } for (const k in jobs) delete jobs[k]; }
   const toolGeo = (n, detail) => { const k = 'tool:' + n + '@' + detail; return cache[k] || (cache[k] = geometry(sculpt(toolParts(n), detail))); };
+  let BALL = null;                                                  // or three.js works it out from every point of a figure, some 10 ms on a phone, as it is first drawn
   function skinned(geo, bones, J) {
+    BALL = BALL || { center: new THREE.Vector3(), radius: 2 };
     const list = bones.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }), inv = bones.map((n, i) => new THREE.Matrix4().makeTranslation(-J[i][0], -J[i][1], -J[i][2]));
-    const m = new THREE.SkinnedMesh(geo, gpu.mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.bind(new THREE.Skeleton(list, inv), gpu.id); return m;
+    const m = new THREE.SkinnedMesh(geo, gpu.mat); m.frustumCulled = false; m.boundingSphere = BALL; m.matrixAutoUpdate = false; m.bind(new THREE.Skeleton(list, inv), gpu.id); return m;
   }
   function render(list, scale) {
     const g = initGL(); if (!g || !g.ok) return false;

@@ -60,7 +60,7 @@ const InsidePieces = (() => {
     L.lamp([0, y, 0.34], { r: 4.2, c: [1, 0.62, 0.3], k: 3.0, halo: 0.5, live: 'fire' });
   };
   // What f draws round the point 0, s times as large and at p. For a piece's own kit, not inside k.at().
-  const shrunk = (k, p, s, f) => { const n = k.pos.length; f(); for (let i = n; i < k.pos.length; i++) k.pos[i] = k.pos[i] * s + p[(i - n) % 3]; };
+  const shrunk = (k, p, s, f) => { const now = () => { for (const _ of k.settling()); }; now(); const n = k.pos.length; f(); now(); for (let i = n; i < k.pos.length; i++) k.pos[i] = k.pos[i] * s + p[(i - n) % 3]; };
   const wheel = (k, sty, p, r, w, rot) => k.lathe(sty, p, [[0, -w / 2], [r * 0.95, -w / 2], [r, -w * 0.3], [r, w * 0.3], [r * 0.95, w / 2], [0, w / 2]], { seg: 22, rot });
   const ball = (k, sty, p, r) => k.blob(sty, p, typeof r === 'number' ? [r, r, r] : r, { u: 8, v: 11 });
 

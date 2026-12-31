@@ -1552,7 +1552,7 @@ const OVERWORLD = (() => {
   }
   function picsOf(id, key, done) {
     const pics = { r: null }; let left = 600;
-    pics.job = q => { if (RoomRig.prepareStep(id, key, q, 8)) { if (left--) w.models.push(pics.job); } else { pics.r = RoomRig.room(id, key, q); if (done) done(); } };
+    pics.job = q => { if (RoomRig.prepareStep(id, key, q, w.host ? 8 : ROOMY * idle)) { if (left--) w.models.push(pics.job); } else { pics.r = RoomRig.room(id, key, q); if (done) done(); } };
     return pics;
   }
   function landPics(plan) {
@@ -1781,10 +1781,12 @@ const OVERWORLD = (() => {
   function tickWays(steered, busy) {
     const p = w.player, { ways = {} } = w.room.plan.def, x = p.x / T, y = p.y / T, id = Object.keys(ways).find(k => !ways[k].asks && beyond(ways[k].at, x, y) <= 0);
     if (w.shut && (!ways[w.shut] || beyond(ways[w.shut].at, x, y) > 1.5 || !(steered || p.path))) w.shut = null;
-    if (id && id !== w.shut && !w.fadeDir && !w.dlg && !w.scene) goThrough(id); else if (!id && !w.fadeDir && !busy && idle) tickAhead(3 * idle);
+    if (id && id !== w.shut && !w.fadeDir && !w.dlg && !w.scene) goThrough(id); else if (!id && !w.fadeDir && !busy && idle && !HallLight.warm() && ((topOf(w).areas.next || {}).soon || !tickFolk(3 * idle))) tickAhead(3 * idle);
   }
   const wayOf = (world, e) => areaOf(world) && (world.room.plan.def.ways || {})[e.id];
   function goThrough(id) { const from = w; Object.assign(w, { fade: 0, fadeDir: 1, swift: true, fadeMsg: '', afterFade: () => pass(from, from.room.plan.def.ways[id]) }); }
+  // Whoever is met behind the doors of this area is sculpted, as long as no other area is near. True while somebody is left.
+  function tickFolk(ms) { return rigged() && !w.sculpt && !!w.doors && !!w.doors.length && CharRig.prepareStep(w.doors.flatMap(([b]) => looksIn(w, b)), ms) > 0; }
   // The area behind the way that is nearest, or the one the hero is on the way to, is laid out and painted a few ms at a time.
   function tickAhead(ms) {
     const top = topOf(w), A = top.areas, q = w.room, { ways = {} } = q.plan.def, p = w.player, far = k => beyond(ways[k].at, p.x / T, p.y / T), ids = Object.keys(ways); if (!ids.length || !q.pics.r || w.sculpt) return;
@@ -1857,7 +1859,8 @@ const OVERWORLD = (() => {
   const LIVELY = 1000 / 30, QUIET = 1000 / 12, STROLL = 1000 / 15, EARLY = 5; let drawnLast = -1e9, idle = 1;   // ms; EARLY: a frame of the screen this much too soon will do
   // idle: how much of what can wait (people, rooms, ground and areas to come) is done with this frame: 0 in one that is drawn, twice as much in one that is not, 1 where every one is drawn.
   function due(t) {
-    const every = idle < 2; idle = 1; if (!w || !hallOf(w) || !w.room.plan.gaze) return true;
+    if (w && w.room && w.fade >= 1 && w.sculpt) { if (w.dark) { idle = 2.5; return false; } w.dark = true; idle = 0; return true; }   // the dark is drawn once, then all time goes to what comes after it
+    if (w) w.dark = false; const every = idle < 2; idle = 1; if (!w || !hallOf(w) || !w.room.plan.gaze) return true;
     const calm = w.calm && !ptr && !w.fadeDir && !w.sculpt && !(typeof input !== 'undefined' && (input.ax || input.ay || input.dock));
     if (t >= drawnLast && t - drawnLast < (!calm ? LIVELY : w.calm === 'stroll' ? STROLL : QUIET) - EARLY) { idle = 2; return false; } drawnLast = t; if (!every) idle = 0; return true;
   }
@@ -3094,14 +3097,15 @@ const OVERWORLD = (() => {
     return [...props, () => AnimalRig.prepare(world.key), ...world.E.filter(e => e.model).map(e => q => put(e, modelPic(e, q))), ...seal];
   }
   function sculptCast() {
+    const room = !w.host && (w.fadeDir > 0 || w.room && w.room.b); if (room && !idle) return;   // for a room: only in the frames in which nothing is drawn, so that going in is as smooth as walking
     if (w.models.length) {   // buildings take 20 to 110 ms each, so they come first, in the dark; the farm's small ones go several to a tick
-      const t0 = performance.now(); do w.models.pop()(picScale()); while (w.models.length && performance.now() - t0 < 12);
-      if (!w.models.length) BldgRig.release();
+      const t0 = performance.now(); do w.models.pop()(picScale()); while (w.models.length && performance.now() - t0 < (room ? ROOMY * idle : 12));
+      if (!w.models.length && !room) BldgRig.release();        // takes 20 ms: not while somebody goes in
       return;
     }
     const p = w.player, far = (n) => Math.hypot(n.x - p.x, n.y - p.y), black = w.fadeDir < 0 && w.fade >= 1;
     const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), ...(w.host && !w.host.land ? toolsOf(w.host.folk) : ['hoe', 'chop', 'mine', 'water', 'pick', 'carry'])];
-    const ms = black || w.host || w.areas && !CharRig.ready(CharRig.LOOKS.hero) ? 8 : 3 * idle; if (ms && !CharRig.prepareStep(list, ms)) w.sculpt = false;
+    const ms = room ? ROOMY * idle : black || w.host || w.areas && !CharRig.ready(CharRig.LOOKS.hero) ? 8 : 3 * idle; if (ms && !CharRig.prepareStep(list, ms)) w.sculpt = false;
   }
   // Buildings with a `model` are pictures from bldg_rig.js, anchored on the front edge of the door tile; the
   // sprite is the fallback. Their lit windows go on a layer of their own, painted in the same order as the
@@ -3239,7 +3243,8 @@ const OVERWORLD = (() => {
   const MOVERS = { npc: 1, animal: 1, player: 1 };
   function draw(g, s) {
     if (!w) return;
-    const W = CONFIG.W, H = CONFIG.H, F = full(), flood = col => { g.fillStyle = col; g.fillRect(F.x, F.y, F.w, F.h); }, sv = w.sv, p = w.player, z = cam.z;
+    const W = CONFIG.W, H = CONFIG.H, F = full(), flood = col => { g.fillStyle = col; g.fillRect(F.x, F.y, F.w, F.h); }, sv = w.sv, p = w.player, z = cam.z, dim_ = () => { flood('rgba(0,0,0,' + w.fade + ')'); if (w.fade > 0.4) { g.fillStyle = '#e8e2c8'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText(w.fadeMsg, W / 2, H / 2); } };
+    if (w.fade >= 1) { ui = { rects: [] }; dim_(); return; }           // nothing shows through
     ensureChunks(w);
     g.save();
     flood((w.room && w.room.pics.r && w.room.pics.r.fog) || w.fill || groundCol(w.def, w.interior ? G.WALL : G.GRASS));
@@ -3378,7 +3383,7 @@ const OVERWORLD = (() => {
     }
     if (w.hail && w.hail.text) { g.save(); g.translate(...w.view); g.scale(z, z); drawSaid(g, w.hail); g.restore(); }   // over rain and night: it is there to be read
     drawHUD(g, s);
-    if (w.fade > 0.001) { flood('rgba(0,0,0,' + w.fade + ')'); if (w.fade > 0.4) { g.fillStyle = '#e8e2c8'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText(w.fadeMsg, W / 2, H / 2); } }
+    if (w.fade > 0.001) dim_();
   }
   const bedLook = i => { const c = fieldOf(w).crops[i]; return w.ground[i] !== G.SOIL ? null : { wet: !!c && !!c.wet, cover: c && c.over > 0 && !ripe(c) && ruleOf(w).grime === 'vine' ? 'vine' + c.over : coverOf(w, i), crop: c ? c.sp + (ripe(c) ? 2 : c.prog >= SEEDS[c.sp].days / 2 ? 1 : 0) : null }; };
   function tilePath(g, i, m) { const x = i % MW * T, y = ((i / MW) | 0) * T; [[m, m], [T - m, m], [T - m, T - m], [m, T - m]].forEach(([a, b], k) => { const p = drawnAt({ x: x + a, y: y + b }); if (k) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); }); g.closePath(); }   // a tile of a turned floor
@@ -4037,9 +4042,10 @@ const OVERWORLD = (() => {
     w.dayT += dt; tickWork(w, dt);
     if (rigged() && CharRig.revived() !== revived) { revived = CharRig.revived(); repaint(); }
     // fades
-    if (w.sculpt && rigged()) sculptCast(); else w.sculpt = false;
-    if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < (w.host ? 0.15 : HOLD_FADE) && !(w.areas && w.room.pics.r)) { /* still black */ }
-    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * (w.swift ? SWIFT : w.host ? 6 : 1.6), 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; notice(topOf(w), s); autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) { w.fadeDir = 0; w.swift = false; } }
+    const pace = dt * (w.swift ? SWIFT : w.host ? 6 : 1.6), turns = w.fadeDir > 0 && w.fade + pace >= 1;   // the tick in which one goes in does nothing else
+    if (w.sculpt && rigged()) { if (!turns) sculptCast(); } else w.sculpt = false;
+    if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < (w.host ? 0.15 : HOLD_FADE) && !(w.room && w.room.pics.r && (w.areas || w.room.b && !w.host && w.npcs.every(n => CharRig.ready(n.look))))) { /* still black */ }
+    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * pace, 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; notice(topOf(w), s); autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) { w.fadeDir = 0; w.swift = false; } }
     // inputs
     if (ptr && !_testing && typeof GAME !== 'undefined' && GAME.uiPointerHeld && !GAME.uiPointerHeld()) ptr = null;   // the up never reached us (the self-test's finger is not a real one)
     if (ptr && ptr.list != null) {
@@ -4265,7 +4271,7 @@ const OVERWORLD = (() => {
     if (s.hp) { s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax; }
     if (s.fuelMax) s.fuel = s.fuelMax;
     dropCast(); w = buildWorld(key, sv); w.state = s; openMap(w);
-    if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); if (!LandAreas.WORLDS[key]) buildPics(w, surfaceJobs); }   // the last world's people go
+    if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); if (!LandAreas.WORLDS[key]) buildPics(w, surfaceJobs); else HallLight.unroll(); }   // the last world's people go
     openAreas(w);
     sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && clearEvent(w, ev)) : [];
     for (const ev of sv.events) spawnEvent(w, ev); if (areaOf(w) && sv.events.length) rebuildSolid(w); welcomeHelp(w); notice(w, s, worn); comeOver(w, first);

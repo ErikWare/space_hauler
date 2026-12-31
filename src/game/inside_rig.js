@@ -146,7 +146,7 @@ const InsideRig = (() => {
     return R;
   }
   function* shell(L, P, things, B, W, row, { sides, of, F, seed, side, at }) {
-    const { D, H } = B, post = softOf(B, W) || B.b.wall === 'block' ? softOf(B, W) || W.trim : B.b.wall === 'board' ? trimOf(B, W) : W.beam, w = P.w * U, h = P.h * U; let n = seed; const T = TILE; function* lay(...fs) { const k = kit(++n); for (const f of fs) { f(k); yield; } yield* L.laying(k); yield; } function* thing(id, foot, low, f) { const from = L.at(); yield* lay(f); things.push({ id, ranges: [[from, L.at()]], low, foot }); }
+    const { D, H } = B, post = softOf(B, W) || B.b.wall === 'block' ? softOf(B, W) || W.trim : B.b.wall === 'board' ? trimOf(B, W) : W.beam, w = P.w * U, h = P.h * U; let n = seed; const T = TILE; function* lay(...fs) { const k = kit(++n, null, true); for (const f of fs) { f(k); yield; yield* k.settling(); } yield* L.laying(k); yield; } function* thing(id, foot, low, f) { const from = L.at(); yield* lay(f); things.push({ id, ranges: [[from, L.at()]], low, foot }); }
     const chord = F ? z => { const d = F.R - 0.03, q = sqrt(max(0, d * d - (z - F.c) ** 2)); return [F.c - q, F.c + q]; } : () => [0, w];
     L.foot(0); yield* lay(k => { if (!F) under(k, W, w, h); FLOORS[row.floor[0]](k, W, row.floor.slice(1), chord, w, h); });
     const mouth = sides.find(s => s.id === side), gap = [D.x - D.tiles * U / 2, D.x + D.tiles * U / 2], here = (s, f) => k => k.at(s.p, () => f(k), s.rot), strip = (s, a, b) => { const [p, q] = [s.along(a), s.along(b)].sort((x, y) => x - y); return s.id === 's' ? { x0: p * T, x1: q * T, y0: P.h * T, y1: P.h * T + 12 } : { y0: p * T, y1: q * T, x0: P.w * T, x1: P.w * T + 12 }; };
@@ -187,7 +187,7 @@ const InsideRig = (() => {
   // ── what stands in it ───────────────────────────────────────────────────
   // The pieces as hall_rig.js wants them, in this building's materials.
   function book(W, B, row, state) {
-    const out = {}, more = { h: B.H, stone: B.stone, stripes: row.stripes, ...state }; for (const id in PIECES) { const P = PIECES[id], run = (f, L, o, s) => { const k = kit(floor(s * 1e6) + 7), lit = o.mine ? { ...L, lamp: (...q) => { if (L.out.lamps.length < o.mine) L.lamp(...q); } } : L; f(k, W, { ...more, ...o }, lit); if (o.out) for (let i = 0; i < k.pos.length; i += 3) { k.pos[i + 1] += o.up; k.pos[i + 2] += o.out; } L.clay(k); }; out[id] = { ...P, make: typeof P.make === 'function' ? (L, o, s) => run(P.make, L, o, s) : (L, o, s) => { for (const part in P.make) { L.part(part); run(P.make[part], L, o, s); } } }; } return out;
+    const out = {}, more = { h: B.H, stone: B.stone, stripes: row.stripes, ...state }; for (const id in PIECES) { const P = PIECES[id], run = function* (f, L, o, s) { const k = kit(floor(s * 1e6) + 7, null, true), lit = o.mine ? { ...L, lamp: (...q) => { if (L.out.lamps.length < o.mine) L.lamp(...q); } } : L; f(k, W, { ...more, ...o }, lit); yield; yield* k.settling(); if (o.out) for (let i = 0; i < k.pos.length; i += 3) { k.pos[i + 1] += o.up; k.pos[i + 2] += o.out; } yield* L.laying(k); }; out[id] = { ...P, *making(L, o, s) { if (typeof P.make === 'function') return yield* run(P.make, L, o, s); for (const part in P.make) { L.part(part); yield* run(P.make[part], L, o, s); } } }; } return out;
   }
   // What the floor of a room says to whatever is put on it: panes, the windows of the tall walls; way(x, y), kept free before the door; the
   // tiles a piece covers and those it is used from; sill(s, c): how high it may be there before it hides a window.
