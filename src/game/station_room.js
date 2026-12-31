@@ -1,20 +1,20 @@
 // station_room.js: the station behind a dock. You walk through it instead of starting in the menus.
 //
-// A station with an entry in STATIONS below has halls (its data in content/, in the form of mira_station.js, walked by
+// A station with an entry in STATION_HALLS (content/) has halls (its data beside it, in the form of mira_station.js, walked by
 // station_walk.js); every other station opens its tabs as ever, and so does every station without WebGL. In the halls
 // s.dockTab is 'room', so no panel shows; places and the quick menu open the same tabs, and the tabs' Room button
 // (setDockTab('room')) leads back to where one stood. Jobs, talks and rewards are the Jobs tab's own: this file only calls
 // GAME._providerStatus and GAME.questDomAct and keeps nothing of its own.
 //
-// To give a station halls, write its data and add it here. Nothing else has to change.
+// To give a station halls, write its data and add it there. Nothing else has to change.
 //
 // The rest of the game knows five calls: enter() at the end of docking, leave() on launch, approach() in flight,
 // back() for Escape, and tick / draw / tap while here() is true.
 const STATION_ROOM = (() => {
-  const STATIONS = { 0: MIRA_STATION };
+  const STATIONS = STATION_HALLS;
   const AHEAD = 3600, BUILD = 4;   // from how far away the first hall is built, units; ms of a frame spent on it
   const said = {}, faces = {}, walks = {};
-  let held = false;                // pictures of halls are in memory
+  let held = null;                 // the station whose halls are in memory
 
   const here = s => s.docked && s.dockTab === 'room';
   const tab = t => GAME.setDockTab(t), walkOf = s => walks[s.dockStationId], placesOf = () => STATIONS[GAME.state.dockStationId].places;
@@ -50,10 +50,11 @@ const STATION_ROOM = (() => {
   const host = {
     button: ['☰ Quick menu', () => tab('loadout')], portrait, mark, talk,
     hull: () => { const id = (GAME.activeShip() || {}).hullKey; return ShipRig.SHIPS[id] ? id : 'vulture'; },
-    use(act, place) { if (place.tab) tab(place.tab); else input.closeMenu = true; },
+    use(act, place) { if (place.tab) tab(place.tab); else if (place.lines) OVERWORLD.say(null, { name: place.name, text: line({ id: act, lines: place.lines }), choices: [['Leave', null]] }); else input.closeMenu = true; },
   };
   for (const id in STATIONS) walks[id] = STATION_WALK.create(STATIONS[id], host);
   const has = (s, id) => !!STATIONS[id] && s.playMode !== 'battle' && RoomRig.available();
+  const hold = id => { if (held !== null && held !== id) RoomRig.forget(); held = id; };
   // The tabs carry a way back only where there is a room to go back to.
   const sign = on => { if (!HEADLESS) document.body.classList.toggle('hasRoom', on); };
 
@@ -62,14 +63,14 @@ const STATION_ROOM = (() => {
     // Docked at a station: true when one stands in it, beside the ship. false: the tabs open.
     enter(s) {
       const on = has(s, s.dockStationId); sign(on); if (!on) return false;
-      s.dockTab = 'room'; held = true; walkOf(s).enter(s, STATIONS[s.dockStationId].start); return true;
+      s.dockTab = 'room'; hold(s.dockStationId); walkOf(s).enter(s, STATIONS[s.dockStationId].start); return true;
     },
     // Of the halls only the first stays, for the next time.
-    leave() { const s = GAME.state, id = s.dockStationId; sign(false); OVERWORLD.quit(); if (held && STATIONS[id]) HallRig.keep([walks[id].roomOf(STATIONS[id].start)]); },
+    leave() { const s = GAME.state, id = s.dockStationId; sign(false); OVERWORLD.quit(); if (held === id) HallRig.keep([walks[id].roomOf(STATIONS[id].start)]); },
     // Every frame in flight: the first hall of the station ahead is built before anyone docks, and let go of when it is far behind.
     approach(s, station, dist) {
-      if (station && dist < AHEAD && has(s, station.id)) { held = true; walks[station.id].ready(STATIONS[station.id].start, BUILD); }
-      else if (held && dist > AHEAD * 1.5) { held = false; RoomRig.forget(); }
+      if (station && dist < AHEAD && has(s, station.id)) { hold(station.id); walks[station.id].ready(STATIONS[station.id].start, BUILD); }
+      else if (held !== null && dist > AHEAD * 1.5) hold(null);
     },
     // Escape: closes the list or a talk, or leads from a tab back into the room. false: nothing to go back from.
     back(s) {
@@ -89,21 +90,22 @@ const STATION_ROOM = (() => {
         RoomRig.available = () => true; HallRig.prepareStep = () => 0; HallRig.room = () => null;
         const other = ForgeWorld.getStations().find(st => !STATIONS[st.id]); if (other) { GAME.openDock(other.id); ck(s.dockTab === 'loadout', other.name + ' has no halls and opens its tabs'); GAME.closeDock(); }
         for (const key in STATIONS) {
-          const id = +key, name = 'station ' + id + ': ', { places, start, parts } = STATIONS[id], W = walks[id], world = () => OVERWORLD._world(), still = () => run(200, () => !W.busy() && !world().fadeDir);
+          const id = +key, name = 'station ' + id + ': ', { places, start, parts } = STATIONS[id], W = walks[id], world = () => OVERWORLD._world(), still = () => run(200, () => !W.busy() && !world().fadeDir); s.quests = [];   // one job of a fixer at a time, wherever it is from
           GAME.openDock(id); ck(here(s) && W.part() === start && !!parts[start].ship, name + 'docking starts beside the ship'); still();
-          const all = W.targets(); ck(Object.keys(places).every(a => all.some(t => t.act === a)), name + 'has every place');
+          const all = W.targets(); ck(Object.keys(places).every(a => all.some(t => t.act === a) || Object.values(parts).some(p => p.folk.some(f => f.offers === a))), name + 'has every place, as a thing or with someone');
           for (const t of all) {
             W.goTo(t); const place = t.act && places[t.act];
             if (t.kind === 'part') ck(run(1200, () => W.part() === t.part), name + 'a way to ' + t.name);
             else if (t.id) { ck(run(1200, () => !!world().dlg) && world().dlg.npc.def.id === t.id, name + t.name + ' talks'); const f = Object.values(parts).flatMap(p => p.folk).find(f => f.id === t.id); if (f.offers) { world().dlg.choices[0][1](); ck(s.dockTab === places[f.offers].tab, name + t.name + ' takes one on to ' + f.offers); this.back(s); world().dlg = null; } else ck(this.back(s) && !world().dlg && here(s), name + 'Escape ends the talk'); }
             else if (place.tab) { ck(run(1200, () => s.dockTab === place.tab), name + t.act + ' opens ' + place.tab); ck(this.back(s) && here(s), name + 'and Escape leads back'); }
+            else if (place.lines) { ck(run(1200, () => !!world().dlg) && this.back(s) && !world().dlg && here(s), name + t.name + ' answers, and Escape ends it'); }
             still();
           }
           // the jobs of the people are the jobs of the tab
           const giver = Object.values(parts).flatMap(p => p.folk).find(f => f.job === 'station'), f = { ...giver, faction: RESIDENTS[giver.id].faction }; GAME._vnSave().seen.onb_done = true; GAME.generateStationQuests(ForgeWorld.getStations().find(q => q.id === id), s); const q = GAME._providerStatus('station', id).offer;
           ck(!!q && mark(f) === '!', name + 'a job on offer shows'); W.goTo(all.find(t => t.id === giver.id)); run(1200, () => !!world().dlg); const take = world().dlg.choices.find(c => c[0] === 'Take the job'); ck(!!take, name + 'and can be taken'); world().dlg = null; if (take) take[1]();
           ck(s.quests.includes(q) && GAME._providerStatus('station', id).held === q && mark(f) === null, name + 'the job taken from a person is the one in the Jobs tab');
-          W.goTo(all.find(t => t.act && !places[t.act].tab)); ck(run(1200, () => !s.docked), name + 'the way out launches');
+          W.goTo(all.find(t => t.act && !places[t.act].tab && !places[t.act].lines)); ck(run(1200, () => !s.docked), name + 'the way out launches');
           GAME.openDock(id); ck(here(s) && W.part() === start, name + 'docking again starts beside the ship again'); GAME.closeDock();
         }
       } catch (e) { fails.push('FAIL: exception ' + (e && e.stack || e)); }

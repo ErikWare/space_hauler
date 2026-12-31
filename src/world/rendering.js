@@ -280,9 +280,9 @@ const FLIGHT = (() => {
 // when its meshes are built, a few ms a frame from AHEAD units before it comes into view. Out of sight its picture is freed
 // after 2 s, its meshes after 20 s. What a picture may cost is set in ShipRig.DETAIL.places.
 const PLACES = (() => {
-  const AHEAD = 3200, FADE = 0.5, IDLE = 120, GONE = 1200, kept = new WeakMap(), inView = [], shown = new Set(), rigs = [], soon = [], fine = [], wanted = new Map(), one = [];
+  const AHEAD = 3200, FADE = 0.5, IDLE = 120, GONE = 1200, kept = new WeakMap(), inView = [], shown = new Set(), rigs = [], soon = [], fine = [], sites = [], wanted = new Map(), one = [];
   const CYAN = 0x22cccc, GREY = 0x9aa7b8, RIVAL = 0xff6a5e, hues = {}, hue = c => hues[c] || (hues[c] = parseInt(c.slice(1), 16));
-  let tick = 0, last = 0, dt = 0, G = null, scale = 1, idle = 0;
+  let tick = 0, last = 0, dt = 0, G = null, scale = 1, idle = 0, debt = 0;
   const put = (list, id, first) => { if (!list.includes(id)) first ? list.unshift(id) : list.push(id); };
 
   // k.id is the model, k.rig its state. seen: k was drawn in the last frame too, so a change is news and may be shown as an event.
@@ -346,6 +346,11 @@ const PLACES = (() => {
   const stale = (id, close) => tick - (wanted.get(close ? id + "+" : id) || 0) > GONE;
   const find = o => { const k = kept.get(o); return k && k.live === tick && k.rig.pic && StationRig.available() ? k : null; };
 
+  function ofSites(ms) {
+    debt = Math.max(0, debt - ms); if (debt > 0) return true;
+    const from = performance.now(), left = StationRig.prepareStep(sites, ms / 2) > 0 || G.buildSites(ms / 2); debt = performance.now() - from; return left;
+  }
+
   return {
     LAMPS: 64,       // px of width below which the lamps are too small to tell the owner: a ring says it there
     // Once per frame, before FLIGHT and before anything is drawn.
@@ -355,13 +360,14 @@ const PLACES = (() => {
       for (const st of ForgeWorld.getStations()) if (st.discovered) visit("station", st, st.pos, 560);
       if (s.outposts) for (const o of s.outposts) if (o.discovered) visit("outpost", o, o, 170);
       for (const b of s.enemyBases) visit("base", b, b, b.r * 2.4);
-      for (const id of G.siteModels()) put(soon, id, true);
-      for (const id of soon) wanted.set(id, tick); for (const id of fine) wanted.set(id + "+", tick);
+      sites.length = 0; for (const id of G.siteModels()) put(sites, id); for (const id of G.nextSiteModels()) put(sites, id);
+      for (const id of soon) wanted.set(id, tick); for (const id of sites) wanted.set(id, tick); for (const id of fine) wanted.set(id + "+", tick);
       if (tick % 60 === 0) { for (const k of shown) if (tick - k.at > IDLE) drop(k); StationRig.drop(stale); }
       if (rigs.length) { idle = 0; StationRig.render(rigs, scale); } else if (++idle === IDLE) StationRig.release();
     },
-    // Builds meshes for ms; true while there are any to build. Called by FLIGHT, after those of the ships in view.
-    build(ms) { return StationRig.available() && (StationRig.prepareStep(soon, ms) > 0 || StationRig.prepareStep(fine, ms, true) > 0 || G.buildSites(ms)); },
+    // Builds meshes for ms; true while there are any to build. Called by FLIGHT, after those of the ships in view. Those of a site are
+    // many: a frame that took longer than its share is paid for by the next ones.
+    build(ms) { return StationRig.available() && (StationRig.prepareStep(soon, ms) > 0 || StationRig.prepareStep(fine, ms, true) > 0 || ofSites(ms)); },
     busy() { return rigs.length > 0; },   // a station, outpost or base is in the picture
     draw(g, o, x, y) {
       const k = find(o); if (!k || !k.rig.draw(g, x, y)) return false;
@@ -480,7 +486,7 @@ Object.assign(GAME, {
         g.fillStyle = "#4ad2ff"; g.fillRect(p.x - barW / 2, by - 3 * z, barW * clamp01((hp.shield || 0) / hp.shieldMax), 2 * z);
       }
     }
-    const spec = al.specialistTag || (
+    const spec = al.look ? al.look.tag : al.specialistTag || (
       al.packRole === "logi" ? "LOGI"
       : al.packRole === "tackle" ? "SCRAM"
       : al.packRole === "webber" ? "WEB"
@@ -490,7 +496,7 @@ Object.assign(GAME, {
       : al.packRole === "bomber" ? "BOMB"
       : null);
     if (al.isLeader || spec) {
-      g.fillStyle = spec === "LOGI" ? "#57e6ff"
+      g.fillStyle = al.look ? al.look.col : spec === "LOGI" ? "#57e6ff"
         : (spec === "WEB" || spec === "SCRAM" || spec === "NEUT" || spec === "EMP") ? "#ff8a3c"
         : (spec === "TORP" || spec === "BOMB") ? "#ffd24a"
         : (al.color || "#e8edf4");
@@ -991,7 +997,7 @@ Object.assign(GAME, {
       this.drawAlienStatus(g, al, ap, z, al.id === lockId, model);   // shield ring + hull bar / leader name
       if (al._logiBeam && al.state !== "DEAD") {
         const bp = this.SF(al._logiBeam.x, al._logiBeam.y);
-        g.strokeStyle = "rgba(87,209,201,0.55)"; g.lineWidth = Math.max(1.2, 2 * z);
+        g.strokeStyle = hexA(al._logiBeam.col || "#57d1c9", 0.55); g.lineWidth = Math.max(1.2, 2 * z);
         g.setLineDash([5 * z, 4 * z]);
         g.beginPath(); g.moveTo(ap.x, ap.y); g.lineTo(bp.x, bp.y); g.stroke();
         g.setLineDash([]);
@@ -1238,7 +1244,8 @@ FLIGHT.from((G, see) => {
   for (const al of G.state.aliens) {
     const q = al.state !== "DEAD" && see(al); if (!q) continue;
     const cls = al.shipClass || "fighter", hp = al.hp || {}, w = al._warpIn, k = w && w.t >= 0 ? clamp(w.t / (w.dur || 0.9), 0, 1) : 1;
-    q.id = (al.faction || "vex") + "_" + cls; q.width = (al.r || 12) * G.enemySpriteW(cls) * z * (0.2 + 0.8 * k); q.heading = al.angle || 0;
+    q.id = al.look ? al.look.model : (al.faction || "vex") + "_" + cls; q.width = (al.look ? al.look.width : (al.r || 12) * G.enemySpriteW(cls)) * z * (0.2 + 0.8 * k);   // look: a guard with a role (content/sites.js)
+     q.heading = al.angle || 0;
     q.side = "foe"; q.thrust = w ? 1 : undefined; q.cruise = CRUISE[cls] * (al.speed || 1) * 0.8; q.shield = hp.shield || 0; q.hull = Math.min((hp.hull || 0) / (hp.hullMax || 1), al._engineCrippled ? 0.5 : 1);
     q.fired = al._fireCd || 0; q.shot = al.weapon && al.weapon.weapon ? al.weapon.weapon.type : "laser";
   }

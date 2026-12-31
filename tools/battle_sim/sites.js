@@ -1,5 +1,5 @@
 // Armed heavy body sites: the game's own sites with their guards, one after the other by the seed, and how a sensible player flies there.
-//   SITES.scene({ ship, ..., danger, bare, only })   a scenario at the armed sites of that danger; bare: without their guards; only(site): which of them
+//   SITES.scene({ ship, ..., danger, bare, only, calm })   a scenario at the armed sites of that danger; bare: without their guards; only(site): which of them; calm: at those without guns, guards only
 // The pilot: the guards first, outside the reach of the turrets, for they follow; then the part that can be hurt, circling, with clear sight of it; away from the site when it leaves.
 const SITES = (() => {
   const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y); let now = null;
@@ -8,7 +8,7 @@ const SITES = (() => {
   function scene(o) {
     const sc = { limit: 400, home: 5000, pilots: ['careful', 'leave'], ...o };
     sc.place = (s, seed) => {
-      const list = s.sites.filter(t => t.fight.armed && t.dangerLevel === sc.danger && (!sc.only || sc.only(t))); now = list[seed % list.length]; now.discovered = true; if (sc.bare) now.guardRecs.forEach(r => { r.alive = false; }); rest = false; stay = null;
+      const list = s.sites.filter(t => t.fight.armed === !sc.calm && t.dangerLevel === sc.danger && (!sc.only || sc.only(t))); now = list[seed % list.length]; now.discovered = true; if (sc.bare) now.guardRecs.forEach(r => { r.alive = false; }); rest = false; stay = null;
       const a = (seed * 0.618034 % 1) * TAU; return { x: now.x + Math.cos(a) * (now.r + 1100), y: now.y + Math.sin(a) * (now.r + 1100) };   // from every side
     };
     sc.sites = () => [now]; sc.won = () => GAME.siteGarrisonClear(now); return sc;
@@ -41,9 +41,9 @@ const SITES = (() => {
     const q = t.part, base = now.fight.bodies[q.on].r + 60, seen = p => guns().filter(g => g !== q && gap(g, p) < now.fight.range(g) + 20 && now.fight.block(g.x, g.y, p.x, p.y, [g.on]) === 1).length, at = Math.atan2(s.y - q.y, s.x - q.x);
     const can = p => gap(p, q) < reach * 0.95 && open(p) && now.fight.block(p.x, p.y, q.x, q.y, [q.on]) === 1;
     if (!q.turret) {   // a building does not shoot: where no turret sees the ship it stays, if there is such a place; stay: do not think it over every time
-      if (stay && stay.q === q && can(stay) && stay.n === seen(stay)) { if (!stay.n || gap(stay, s) > 60) return { ...leg(s, stay), r: 25 }; } let least = 1e9; stay = null;
+      if (stay && stay.q === q && can(stay) && stay.n === seen(stay)) { if (!stay.n || gap(stay, s) > 60) return { ...leg(s, stay), r: can(s) ? 25 : 5 }; } let least = 1e9; stay = null;
       for (let i = 0; i < 32; i++) for (const r of [0.9, 0.7, 0.5]) { const a = i * TAU / 32, d = Math.max(reach * r, base), p = { x: q.x + Math.cos(a) * d, y: q.y + Math.sin(a) * d, q }; if (!can(p)) continue; p.n = seen(p); const cost = p.n * 900 + gap(p, s) + (p.n && gap(p, s) < 150 ? 600 : 0); if (cost < least) { least = cost; stay = p; } }
-      return stay && { ...leg(s, stay), r: 25 };
+      return stay && { ...leg(s, stay), r: can(s) ? 25 : 5 };
     }
     for (const k of [side, -side]) for (let i = 1; i < 13; i++) for (const r of [0.8, 0.56, 0.4]) { const a = at + k * i * TAU / 24, d = Math.max(reach * r, base), p = { x: q.x + Math.cos(a) * d, y: q.y + Math.sin(a) * d }; if (can(p) && (i > 3 || free(s, p))) { side = k; return { ...leg(s, p), r: 20 }; } }   // round a turret, it turns slowly
     return null;

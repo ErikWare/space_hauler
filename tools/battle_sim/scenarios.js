@@ -20,6 +20,10 @@ const SCENARIOS = (() => {
   // Armed heavy body sites with their guards (sites.js). new: what a new game starts with, nothing bought.
   const sites = {}; for (const danger of [2, 3]) sites['site' + danger] = SITES.scene({ note: 'an armed site of danger ' + danger + ' with its guards, the ship of a new game', ship: 'vulture', tier: 'normal', guns: ['laser'], systems: ['shield_regen_module', 'burn_drive'], danger });
   for (const danger of [2, 3]) sites['site' + danger + ' bare'] = { ...sites['site' + danger], ...SITES.scene({ ...sites['site' + danger], bare: true }) };
+  // Sites without guns, their guards alone.
+  for (const danger of [1, 2, 3, 4]) sites['calm' + danger] = SITES.scene({ note: 'a site without guns of danger ' + danger + ', the ship of a new game', ship: 'vulture', tier: 'normal', guns: ['laser'], systems: ['shield_regen_module', 'burn_drive'], danger, calm: true });
+  // A fortress (danger 7 and 8): the destroyer it is made for, and the one two classes below it in the same gear.
+  for (const danger of [7, 8]) { sites['fort' + danger] = SITES.scene({ note: 'a fortress of danger ' + danger + ', the largest destroyer', ...fits.destroyer, danger, pilots: ['careful'], limit: 600 }); sites['fort' + danger + ' small'] = SITES.scene({ note: 'a fortress of danger ' + danger + ', a destroyer two classes smaller in the same gear', ship: 'vex_lance', tier: 'unique', ilvl: 12, guns: ['laser', 'cannon'], systems: ['shield_regen_module', 'armor_repair_module', 'emp_bomb'], danger, pilots: ['careful'], limit: 600 }); }
   return {
     // Even fights: the enemy has gear of the player's own kind, and a little more of everything than guns alone can beat.
     early: { note: 'starter ship, plain gear, 5 pirates', ship: 'vulture', tier: 'normal', danger: 3, guns: ['laser'], systems: ['shield_regen_module', 'combat_hardener', 'emp_bomb'], enemies: [ships('pirate', 3, '4 fighter rare, webber normal')] },
@@ -38,4 +42,7 @@ globalThis.SCENARIO_CHECKS = [
   { sc: 'stuck', pilot: 'flee', want: { safe: [0.95, 1] } },   // the user's case; 1 % before SH-92, 35 % before SH-93
   ...['d1 story ambush', 'd2 pack + patrol', 'd3 outpost + ambush', 'd3 pack + pack + faction battle'].flatMap(sc => ['careful', 'flee'].map(pilot => ({ sc, pilot, want: { safe: [0.95, 1] } }))),   // all ways and dangers: run.js spawns
   ...[2, 3].flatMap(d => [{ sc: 'site' + d, pilot: 'careful', want: { won: [d === 2 ? 0.75 : 0.4, 1], safe: [0.95, 1], fuel: [0.35, 0.85] } }, { sc: 'site' + d, pilot: 'leave', want: { safe: [0.95, 1] } }]),   // 200 fights each: 95 and 56 % won, all got away
+  ...[2, 3].flatMap(d => [{ sc: 'calm' + d, pilot: 'careful', want: { won: [0.85, 1], safe: [0.95, 1], fuel: [0.2, 0.6] } }, { sc: 'calm' + d, pilot: 'leave', want: { safe: [0.95, 1] } }]),   // 200 fights each: 100 and 99 % won, all got away
+  // A fortress is lost by a ship two classes too small and won by the one that fits in most fights, never unhurt: 100 fights each, 80 and 71 % won, by the small one none.
+  ...[7, 8].flatMap(d => [{ sc: 'fort' + d, pilot: 'careful', want: { won: [0.5, 0.93], fuel: [0.3, 0.7], secs: [120, 260], hurt: [1, 1] } }, { sc: 'fort' + d + ' small', pilot: 'careful', want: { won: [0, 0.05] } }]),
 ];

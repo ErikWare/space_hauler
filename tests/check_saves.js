@@ -21,6 +21,9 @@ const EXPECTED = {
 // They carry nothing of the player's. One the PLAYER held moves to a free platform (save.js), so the
 // held ones are compared by what is in them, and by id where the platform still exists.
 
+// Sectors came after these saves: they are worked out from who holds the outposts. By the id of the main outpost; a save not named here has none cleared.
+const SECTORS = { "2026-12-30-d294b7d.json": { cleared: "op120,op53", contested: "op56,op85" } };
+
 const names = list => (list || []).filter(Boolean).map(i => [i.base, i.tier || i.rarity, i.name].join("/")).sort();
 const drones = list => (list || []).map(d => [d.tier, d.role === "tank" ? "escort" : d.role, d.maxHp, Math.round(d.hp)].join("/")).sort();
 const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
@@ -32,7 +35,7 @@ const farm = f => ({ day: f.day, tilled: [...new Set(f.tilled)].sort(), crops: O
   store: some(f.inv), jobs: some(f.quests), friends: some(f.friend), plots: some(f.plots), felled: Object.keys(f.gone).sort() });
 const each = (o, f) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, f(v)]));
 // Heavy body sites. broken and hurt: parts by id, where the old build knew parts; what a site has lost since long ago (fallen) is not the player's doing.
-const guardsLeft = old => { const now = G.siteById(old.id); return now.fight.armed && (!old.emp || now.dangerLevel <= 3) ? Math.min(now.guardRecs.length, old.guardRecs.length) : old.guardRecs.length; };   // an armed site in an early sector has fewer since 1.1
+const guardsLeft = old => { const now = G.siteById(old.id); return now.fight.armed && !old.emp || G._siteEarly(now) ? Math.min(now.guardRecs.length, old.guardRecs.length) : old.guardRecs.length; };   // a site in an early sector has fewer since 1.1
 const site = (t, live, old) => ({ found: !!t.discovered, scanned: !!t.lootScanned, claimed: !!t.chestClaimed, wave: t.clearWave | 0, guards: t.guardRecs.slice(0, guardsLeft(old)).map(r => [!!r.alive, r.frac]),   // July had fewer of them
   ...(!old.emp || !old.emp.broken ? {} : live ? { over: !G.siteStands(t), broken: t.fight.saved().broken.filter(id => !t.fight.plan.parts.find(p => p.id === id).fallen).sort(), hurt: t.fight.saved().hurt } : { over: t.emp.destroyed, broken: t.emp.broken.filter(id => !/^ruin/.test(id)).sort(), hurt: t.emp.hurt }) });
 const NUMBERS = ["credits", "xp", "level", "skillPoints", "capturedOutpostCount", "maxDangerReached", "creditsEarned", "timePlayed", "tradeRouteEarnings", "refineBonus"];
@@ -94,6 +97,11 @@ function checkSave(file) {
     for (const f of ["field stock", "field salvage"]) if (expected[f] && s.fields.some(q => !q.active && f === "field stock" && q.stock < q.cap)) fail(when, f + ": must start full");
     // a site taken before it had guns never gets them
     for (const t of old.sites || []) if (!t.emp && ids.sites.has(t.id) && G.siteById(t.id).fight.armed && (t.lootScanned || t.chestClaimed || t.clearWave > 0 || !t.guardRecs.some(r => r.alive))) fail(when, "site " + t.id + ": it was cleared, now it has guns");
+    // danger 7 and up holds fortresses since 1.1, but where a player had hurt the two turrets that stood there, those stay
+    for (const t of old.sites || []) { const now = t.emp && t.emp.broken && G.siteById(t.id); if (!now || now.dangerLevel < 7) continue; const touched = t.clearWave > 0 || t.emp.destroyed || Object.keys(t.emp.hurt).length > 0 || t.emp.broken.some(id => !id.startsWith("ruin"));
+      if (!touched && !G.siteIsFortress(now)) fail(when, "site " + t.id + ": nobody had touched it, it should be a fortress"); }
+    const taken = state => s.sectors.filter(q => G.sectorState(q) === state).map(q => q.id).sort().join(), want = SECTORS[file] || { cleared: "" };
+    for (const k in want) if (taken(k) !== want[k]) fail(when, "sectors " + k + ": saved " + want[k] + ", loaded " + taken(k));
     const seen = old.exploredTiles.filter(t => !s.exploredTiles.has(t)).length;
     if (seen) fail(when, "explored map: " + seen + " tiles lost");
     // the ship starts at the berth it was saved at, wherever that berth is in today's world

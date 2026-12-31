@@ -448,7 +448,7 @@ const StationRig = (() => {
     }
   }
   const MESHES = {}, keys = {};                                      // a station is several meshes: its body first, then its groups
-  function register(models) { for (const id in models) { const def = MODELS[id] = models[id], mesh = (key, parts, group) => { MESHES[key] = { def, parts, group, id: key, name: def.name, family: def.family, mats: def.mats, grain: def.grain }; return key; }; def.id = id; def.groups.forEach((g, i) => { g.key = id + '.' + i; }); keys[id] = [mesh(id, def.parts, null), ...def.groups.map(g => mesh(g.key, g.parts, g))]; } }
+  function register(models) { for (const id in models) { const def = MODELS[id] = models[id], mesh = (key, parts, group) => { MESHES[key] = { def, parts, group, id: key, name: def.name, family: def.family, mats: def.mats, grain: def.grain, rays: def.rays }; return key; }; def.id = id; def.groups.forEach((g, i) => { g.key = id + '.' + i; }); keys[id] = [mesh(id, def.parts, null), ...def.groups.map(g => mesh(g.key, g.parts, g))]; } }
   register(STATIONS);
   const store = SHARED.store(key => MESHES[key], finish);
   const ready = (id, close = false) => keys[id].every(k => store.ready(k, close)), prepare = (id, close = false) => keys[id].map(k => store.prepare(k, close));

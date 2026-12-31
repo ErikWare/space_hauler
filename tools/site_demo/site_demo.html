@@ -598,7 +598,6 @@ const CONFIG = {
   obstacleRamSpeedK: 0.05,     // extra ram damage per u/s of impact speed
   obstacleRamMax: 34,          // ram damage ceiling
   obstacleRamMinSpeed: 90,     // impacts slower than this do no damage (just a bump)
-  siteCollK: 0.4,              // site piece solid-core radius as a fraction of its draw width
   siteMass: 4000,             // pieces collide as effectively immovable walls (ship bounces off)
   // ---- garrison avoidance steering (faction.js reads alien._avoid, sites.js fills it) ----
   // Enemies pursuing the player blend a perpendicular repulsion away from nearby
@@ -757,6 +756,7 @@ const CONFIG = {
   groupsPerNebula: 2,          // 2–3 alien groups seeded per nebula cloud
   nebulaOre: 4,                // rich gold/platinum rocks seeded per nebula
   lootPickR: 46,
+  lootDriftR: 280,             // inside this a dropped module drifts to the ship
   // ---- enemy bases (spread across solar system) ----
   enemyBaseMin: 2, enemyBaseMax: 3,
   enemyBaseRMin: 20000, enemyBaseRMax: 75000, enemyBaseGap: 8000,
@@ -1115,6 +1115,13 @@ const STARS = [];
                + hx(ch(a, 2) + (ch(b, 2) - ch(a, 2)) * t);
   }
 
+  // A bar's own colours, lighter and darker: worked out once for each colour, not in every frame.
+  var LIGHT = new Map(), DARK = new Map(), GLINT = new Map();
+  function tint(kept, color, to, t) {
+    var v = kept.get(color); if (!v) kept.set(color, v = hexLerp(color, to, t));
+    return v;
+  }
+
   // Charge-arc color ramp (spec §3.3): charge0 → charge1 → charge2 as t goes 0→1.
   function chargeColor(t) {
     t = t < 0 ? 0 : (t > 1 ? 1 : t);
@@ -1249,9 +1256,9 @@ const STARS = [];
       rrect(ctx, x, y, w, h, r); ctx.clip();
       var fw = Math.max(h, w * ratio);
       var g = ctx.createLinearGradient(x, y, x, y + h);
-      g.addColorStop(0, hexLerp(color, "#ffffff", 0.30));
+      g.addColorStop(0, tint(LIGHT, color, "#ffffff", 0.30));
       g.addColorStop(0.55, color);
-      g.addColorStop(1, hexLerp(color, "#000000", 0.30));
+      g.addColorStop(1, tint(DARK, color, "#000000", 0.30));
       ctx.fillStyle = g;
       rrect(ctx, x, y, fw, h, r); ctx.fill();
       // gloss band along the top third
@@ -1260,7 +1267,7 @@ const STARS = [];
       ctx.globalAlpha = 1;
       // bright leading cap
       if (ratio < 0.99) {
-        ctx.fillStyle = hexLerp(color, "#ffffff", 0.55);
+        ctx.fillStyle = tint(GLINT, color, "#ffffff", 0.55);
         ctx.fillRect(x + fw - 2 * k, y, 2 * k, h);
       }
       ctx.restore();
@@ -1293,9 +1300,9 @@ const STARS = [];
       var fh = Math.max(w, h * ratio);
       var fy = y + h - fh;                       // grows up from the bottom
       var g = ctx.createLinearGradient(x, fy, x + w, fy);
-      g.addColorStop(0, hexLerp(color, "#ffffff", 0.30));
+      g.addColorStop(0, tint(LIGHT, color, "#ffffff", 0.30));
       g.addColorStop(0.55, color);
-      g.addColorStop(1, hexLerp(color, "#000000", 0.30));
+      g.addColorStop(1, tint(DARK, color, "#000000", 0.30));
       ctx.fillStyle = g;
       rrect(ctx, x, fy, w, fh, r); ctx.fill();
       // gloss band down the left third
@@ -1304,7 +1311,7 @@ const STARS = [];
       ctx.globalAlpha = 1;
       // bright cap at the top of the fill
       if (ratio < 0.99) {
-        ctx.fillStyle = hexLerp(color, "#ffffff", 0.55);
+        ctx.fillStyle = tint(GLINT, color, "#ffffff", 0.55);
         ctx.fillRect(x, fy, w, 2 * k);
       }
       ctx.restore();
@@ -8520,14 +8527,14 @@ const ShipRig = (() => {
     }
   }
 
-  // One ship's mesh, a step at a time: shape, then occlusion from 48 directions by small depth pictures made on the CPU.
+  // One ship's mesh, a step at a time: shape, then occlusion from 48 directions (def.rays) by small depth pictures made on the CPU.
   function* make(def, close) {
     const m = yield* kit(def, close); yield; yield* refine(m, (close ? 0.075 : 0.13) * (def.grain || 1)); yield;
     const P = m.pos, N = m.nrm, I = m.idx, n = P.length / 3, lo = [9, 9, 9], hi = [-9, -9, -9];
     for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], v = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], q = cross(u, v); if (q[0] * (N[a] + N[b] + N[c]) + q[1] * (N[a + 1] + N[b + 1] + N[c + 1]) + q[2] * (N[a + 2] + N[b + 2] + N[c + 2]) < 0) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } } yield;
     for (let i = 0; i < n; i++) { const l = hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; for (let a = 0; a < 3; a++) { N[i * 3 + a] /= l; lo[a] = min(lo[a], P[i * 3 + a]); hi[a] = max(hi[a], P[i * 3 + a]); } }
     const mid = mul(add(lo, hi), 0.5); let R = 0; for (let i = 0; i < n; i++) R = max(R, hypot(P[i * 3] - mid[0], P[i * 3 + 1] - mid[1], P[i * 3 + 2] - mid[2]));
-    const D = 48, S = close ? 160 : 112, Z = new Float32Array(S * S), sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n), sum = new Float32Array(n), wt = new Float32Array(n), kr = (S / 2 - 2) / R, bias = 2.4 / kr, golden = PI * (3 - sqrt(5)); yield;
+    const D = def.rays || 48, S = close ? 160 : 112, Z = new Float32Array(S * S), sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n), sum = new Float32Array(n), wt = new Float32Array(n), kr = (S / 2 - 2) / R, bias = 2.4 / kr, golden = PI * (3 - sqrt(5)); yield;
     for (let d = 0; d < D; d++) {
       const y = 1 - 2 * (d + 0.5) / D, r = sqrt(1 - y * y), dir = [r * cos(d * golden), y, r * sin(d * golden)], u = norm(cross(abs(y) > 0.9 ? [1, 0, 0] : [0, 1, 0], dir)), v = cross(dir, u); Z.fill(-9);
       for (let i = 0; i < n; i++) { const a = P[i * 3] - mid[0], b = P[i * 3 + 1] - mid[1], c = P[i * 3 + 2] - mid[2]; sx[i] = (a * u[0] + b * u[1] + c * u[2]) * kr + S / 2; sy[i] = (a * v[0] + b * v[1] + c * v[2]) * kr + S / 2; sz[i] = a * dir[0] + b * dir[1] + c * dir[2]; }
@@ -8700,7 +8707,7 @@ const ShipRig = (() => {
   class Ship {
     constructor(id, o = {}) {
       this.def = model(id); if (!this.def) throw Error('no ship ' + id); this.fam = { ...FAMILIES[this.def.family], ...(this.def.jet && { jet: this.def.jet }), ...(this.def.beam && { beam: this.def.beam }) }; this.width = 80; this.heading = 0; this.pitch = PI / 2; this.persp = 0; this.bank = 0; this.nose = 0; this.auto = true; this.first = true; this.worn = null; this.cold = false;   // cold: parked, engines off; first: never drawn with less detail, see pace()
-      this.fits = []; this.lines = []; this.weight = 0; this.lean = 0; this.beam = null; this.beamOn = 0; this.aim = null; this.aimKey = null; this.mouth = [0, 0]; this.side = 'none'; this.far = 0; this.thrust = 0; this.boost = 0; this.damage = 0; this.shield = 0; this.hitAt = [0.6, 0, 0, 0]; this.shot = null; this.shotAge = 0; this.power = 0; this.push = 0; this.t = born++ * 1.7; this.last = null; this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.centre = [0, 0, 0]; this.flash = [0, 0, 0, 0]; this.jetCore = [0, 0, 0]; this.jetRim = [0, 0, 0]; this.jetColour = [0, 0, 0]; this.glare = rgb(this.fam.beam); this.vb = 0; this.vn = 0; Object.assign(this, o); if (o.loadout) this.fit(o.loadout);
+      this.fits = []; this.lines = []; this.weight = 0; this.lean = 0; this.beam = null; this.beamOn = 0; this.aim = null; this.aimKey = null; this.mouth = [0, 0]; this.side = 'none'; this.far = 0; this.thrust = 0; this.boost = 0; this.damage = 0; this.shield = 0; this.hitAt = [0.6, 0, 0, 0]; this.shot = null; this.shotAge = 0; this.power = 0; this.push = 0; this.t = born++ * 1.7; this.last = null; this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.centre = [0, 0, 0]; this.flash = [0, 0, 0, 0]; this.jetCore = [0, 0, 0]; this.jetRim = [0, 0, 0]; this.jetColour = [0, 0, 0]; this.glare = rgb(this.fam.beam); this.vb = 0; this.vn = 0; this.kick = 0; this.live = 0; this.cell = null; this.frame = -1; this.close = undefined; this.muz = null; this.muzOf = null; this.muzIn = null; this.muzG = null; Object.assign(this, o); if (o.loadout) this.fit(o.loadout);   // every field is named here: ships of one form cost less to read
     }
     // Modules on the mounts, in slot order: the drone's loadout, or names of FITTINGS. Costs no build once the parts are made.
     fit(loadout) { this.fits = (this.def.mounts || []).flatMap((p, i) => { const id = fitting(loadout[i]); return id ? [{ id, at: p }] : []; }); }
@@ -8775,9 +8782,10 @@ const ShipRig = (() => {
   const whiter = (c, f) => c.map(v => lerp(v, 1, f));
   const trace = (ctx, w, style, pts) => { ctx.lineWidth = w; ctx.strokeStyle = style; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); };
   const glow = (ctx, x, y, r, c, a) => stamp(ctx, x, y, r, c, a, 0);
+  const ROPE = Array.from({ length: 19 }, () => [0.5, 0.5]);   // the points of the line being drawn
   function cable(ctx, c, o) {
-    const col = rgb(c.fam.beam), k = clamp(c.width / 100, 0.75, 1.4), dx = o.bx - o.ax, dy = o.by - o.ay, l = hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, held = !o.gone && o.age >= GRAB, taut = held ? o.taut : 0, spare = held && o.leash ? max(0, o.leash - o.dist) : 0, sag = min(l * 0.42, sqrt(0.375 * l * spare)) * o.side + o.bow * l * (1 - 0.6 * taut), wave = o.whip * min(9 * k, l * 0.14), n = 18, pts = [];
-    for (let i = 0; i <= n; i++) { const u = i / n, e = sin(u * PI), q = e * (sag + wave * sin((u * 1.6 - c.t * 4.5) * TAU)); pts.push([o.ax + dx * u + nx * q, o.ay + dy * u + ny * q]); }
+    const col = rgb(c.fam.beam), k = clamp(c.width / 100, 0.75, 1.4), dx = o.bx - o.ax, dy = o.by - o.ay, l = hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, held = !o.gone && o.age >= GRAB, taut = held ? o.taut : 0, spare = held && o.leash ? max(0, o.leash - o.dist) : 0, sag = min(l * 0.42, sqrt(0.375 * l * spare)) * o.side + o.bow * l * (1 - 0.6 * taut), wave = o.whip * min(9 * k, l * 0.14), n = 18, pts = ROPE;
+    for (let i = 0; i <= n; i++) { const u = i / n, e = sin(u * PI), q = e * (sag + wave * sin((u * 1.6 - c.t * 4.5) * TAU)); pts[i][0] = o.ax + dx * u + nx * q; pts[i][1] = o.ay + dy * u + ny * q; }
     trace(ctx, 4.4 * k, 'rgba(7,9,15,.8)', pts); trace(ctx, 2.5 * k, css([0.36, 0.38, 0.45], 1), pts); trace(ctx, 1.4 * k, css(whiter([0.62, 0.66, 0.74], 0.3 * taut), 1), pts);
     ctx.globalCompositeOperation = 'lighter'; ctx.setLineDash([3.5 * k, 8 * k]); ctx.lineDashOffset = c.t * 46 * k; trace(ctx, 1.7 * k, css(col, held ? 0.35 + 0.6 * taut : 0.3), pts); ctx.setLineDash([]); if (taut + o.snap > 0.05) trace(ctx, (5.5 + 5 * o.snap) * k, css(col, 0.16 * taut + 0.4 * o.snap), pts); glow(ctx, o.ax, o.ay, (6 + 8 * o.snap) * k, col, 0.4 + 0.4 * o.snap); ctx.globalCompositeOperation = 'source-over';
     // brackets close round the load, or fly off it
@@ -8844,6 +8852,8 @@ const ShipRig = (() => {
   const mixTo = (o, a, b, f) => { o[0] = lerp((a >> 16 & 255) / 255, (b >> 16 & 255) / 255, f); o[1] = lerp((a >> 8 & 255) / 255, (b >> 8 & 255) / 255, f); o[2] = lerp((a & 255) / 255, (b & 255) / 255, f); return o; };
   // a model point on the picture: x, y, depth, and the size of 1 there. Good until 16 more are asked for
   function to(c, x, y, z) { const m = c.m, o = PT[ptN = ptN + 1 & 15]; x -= c.centre[0]; y -= c.centre[1]; z -= c.centre[2]; const v = m[2] * x + m[5] * y + m[8] * z; o[2] = v; o[3] = eyeS / (1 - v * c.persp); o[0] = (m[0] * x + m[3] * y + m[6] * z) * o[3]; o[1] = (m[1] * x + m[4] * y + m[7] * z + eyeK * v) * o[3]; return o; }
+  // the same for a point p of the model, moved along by dx: its numbers need not be handed over one by one
+  function off(c, p, dx) { const m = c.m, e = c.centre, o = PT[ptN = ptN + 1 & 15], x = p[0] + dx - e[0], y = p[1] - e[1], z = p[2] - e[2], v = m[2] * x + m[5] * y + m[8] * z; o[2] = v; o[3] = eyeS / (1 - v * c.persp); o[0] = (m[0] * x + m[3] * y + m[6] * z) * o[3]; o[1] = (m[1] * x + m[4] * y + m[7] * z + eyeK * v) * o[3]; return o; }
   // The next free record. spot and beam fill it in themselves: numbers handed on from call to call are garbage.
   function puff(A) { return FX[fxN++] || (FX[fxN - 1] = { x: 0.5, y: 0.5, z: 0.5, ax: 0.5, ay: 0.5, w: 0.5, mid: 0, type: 0, seed: 0.5, a: 0.5, b: 0.5, px: 0.5, py: 0.5, A, B: A }); }
   function spot(p, r, type, A, a, B, b, seed, lift) { const q = puff(A), w = r * p[3]; q.x = p[0]; q.y = p[1]; q.z = p[2] + lift; q.ax = w; q.ay = 0; q.w = w; q.mid = 1; q.type = type; q.seed = seed; q.A = A; q.a = a; q.B = B || A; q.b = b; }
@@ -8859,11 +8869,20 @@ const ShipRig = (() => {
     if (d > 0.12 && rich) for (let i = 0; i < g.hurt.length; i++) { const h = g.hurt[i], on = ss(i * 0.19 + 0.05, i * 0.19 + 0.2, d); if (on <= 0 || h[0] > 5) continue; for (let j = 0; j < 6; j++) { const f = (t * 0.42 + j / 6 + i * 0.37) % 1, w = sin(j * 2.4 + i + t * 0.8) * 0.05 * f; spot(to(c, h[0] - f * (0.34 + 0.2 * c.power), h[1] + 0.02 + f * 0.24, h[2] + w), 0.028 + 0.1 * f, 4, SMOKE, on * 0.7 * min(1, f * 7) * pow(1 - f, 1.1), EMBER, (1 - ss(0, 0.2, f)) * 0.8, j * 5 + i * 9 + floor(t * 0.42 + j / 6 + i * 0.37) * 3 + f * 1.5, 0.1); } if ((t * 1.7 + i * 0.31) % 1 < 0.10 * d) spot(to(c, h[0], h[1], h[2]), 0.08, 2, SPARK, 0.9, null, 0, t * 9, 0.12); }
     const cough = d > 0.55 ? (sin(t * 23) * sin(t * 7.3) > 0.25 ? 0.35 : 1) : 1; const toil = c.weight * c.power, heave = 1 - 0.3 * toil * (0.5 + 0.5 * sin(t * 27) * sin(t * 11)); c.live = (0.42 + 0.58 * c.power + 0.5 * c.push + 0.35 * toil) * cough;   // toil: a loaded ship burns longer and unevenly
     if (toil > 0.08 && rich) for (const j of g.jets) if (!j.small) for (let i = 0; i < 4; i++) { const g = t * 1.5 + i / 4 + 9 + j.p[2] * 1.7, f = g % 1, n = floor(g) * 7.3 + i * 2.1; spot(to(c, j.p[0] - 0.22 - f * (0.42 + 0.12 * sin(n)), j.p[1] + 0.02, j.p[2] + sin(n * 1.7) * j.r * (0.4 + 1.3 * f)), j.r * (0.7 + 1.7 * f), 4, SOOT, toil * 0.75 * sin(sqrt(f) * PI), TOIL, 0.5 * (1 - f), n + f * 1.5, -0.12); }
-    for (const j of g.jets) { const [x, y, z] = j.p; if (j.small && c.power < 0.3) { spot(to(c, x, y, z), j.r * 1.6, 1, rim, 0.5, null, 0, 0, 0.02); continue; } const pw = c.power + c.push * 0.55 + toil * 0.55, l = (0.13 + 0.23 * pw) * (0.8 + 2.6 * j.r) * cough * heave * (1 + 0.07 * sin(t * 31 + z * 40)); if (rich) spot(to(c, x - l * 0.2, y, z), j.r * (2.6 + 2.4 * pw), 1, rim, (0.34 + 0.24 * pw) * cough, null, 0, 0, -0.1); beam(to(c, x + 0.012, y, z), to(c, x - l, y, z), j.r * (1.75 + 0.6 * pw + 0.2 * c.push), 0, core, 1, rim, c.push, z * 13 + t, 0); if (rich) spot(to(c, x - 0.01, y, z), j.r * 1.25, 1, core, 0.55 * cough, null, 0, 0, 0.01); }
-    if (!c.shot) return; const muz = c.muzzles(g), first = fxN, f = c.shotAge, n = 1 - f, glare = c.glare, F = c.flash, many = muz.length;
-    if (c.shot === 'laser') { F[0] = glare[0]; F[1] = glare[1]; F[2] = glare[2]; F[3] = n; c.kick = 0.012 * n; for (const [x, y, z] of muz) { beam(to(c, x, y, z), to(c, x + 0.16 + 0.36 * f, y, z), 0.024, 5, glare, sqrt(n), null, 0, 0, 0.05); spot(to(c, x, y, z), 0.105 + 0.03 * n, 2, glare, sqrt(n), null, 0, 0, 0.06); spot(to(c, x, y, z), 0.13, 1, glare, 0.55 * n, null, 0, 0, 0.05); } }
-    else if (c.shot === 'cannon') { F[0] = 1; F[1] = 0.62; F[2] = 0.22; F[3] = pow(n, 1.6); c.kick = 0.045 * pow(n, 2) * min(1, f * 12); const big = many === 1 ? 1.5 : 1; for (let i = 0; i < many; i++) { const [x, y, z] = muz[i]; spot(to(c, x + 0.05 + 0.12 * f, y, z), (0.07 + 0.07 * f) * big, 4, POWDER, 0.75 * n, null, 0, i * 3 + f * 2, 0.04); beam(to(c, x, y, z), to(c, x + (0.1 + 0.12 * sqrt(f)) * big, y, z), 0.05 * big * n, 5, AMBER, pow(n, 1.5), null, 0, 0, 0.05); spot(to(c, x + 0.03 + 0.03 * f, y, z), 0.105 * big, 3, WHITEHOT, 1, FIRE, f, i * 7 + f * 2, 0.06); spot(to(c, x + 0.02, y, z), 0.17 * big, 1, GLOWING, 0.6 * n, null, 0, 0, 0.05); } }
-    else { F[0] = 1; F[1] = 0.7; F[2] = 0.35; F[3] = n * 0.8; c.kick = 0.02 * pow(n, 3); for (let i = 0; i < many; i++) { if (many > 2 && i % 2) continue; const [u, y, z] = muz[i], x = u + 0.02 + 0.55 * f * f + 0.05 * f; for (let j = 0; j < 5; j++) { const h = max(0, f - j * 0.09), e = 0.02 + 0.55 * h * h + 0.05 * h; if (h > 0) spot(to(c, u + e - 0.07, y, z), 0.03 + 0.045 * (f - h) * 3, 4, TRAIL, 0.55 * n, TRAILB, max(0, 0.6 - j * 0.3), j * 4 + i + f, 0.02); } beam(to(c, x, y, z), to(c, x - 0.12, y, z), 0.032, 0, WHITEHOT, min(1, n * 2), PLUME, 0.5, c.t + i, 0.05); spot(to(c, u, y, z), 0.12, 1, LAUNCH, 0.7 * n * n, null, 0, 0, 0.04); beam(to(c, x - 0.12, y, z), to(c, x + 0.055, y, z), 0.013, 4, SHELL, min(1, n * 3), null, 0, 1.7, 0.06); } }
+    FIRE_NOW[0] = cough; FIRE_NOW[1] = toil; FIRE_NOW[2] = heave; for (const j of g.jets) flame(c, j, core, rim, rich);
+    if (c.shot) shot(c, g);
+  }
+  // One engine's flame, and the shot just fired: functions of their own, small enough for the browser to take in the helpers
+  // they call, so that the numbers handed over are no garbage.
+  const FIRE_NOW = new Float64Array(3);   // for the ship being drawn: cough, toil, heave
+  function flame(c, j, core, rim, rich) {
+    const cough = FIRE_NOW[0], toil = FIRE_NOW[1], heave = FIRE_NOW[2], t = c.t, z = j.p[2]; if (j.small && c.power < 0.3) { spot(off(c, j.p, 0), j.r * 1.6, 1, rim, 0.5, null, 0, 0, 0.02); return; } const pw = c.power + c.push * 0.55 + toil * 0.55, l = (0.13 + 0.23 * pw) * (0.8 + 2.6 * j.r) * cough * heave * (1 + 0.07 * sin(t * 31 + z * 40)); if (rich) spot(off(c, j.p, -l * 0.2), j.r * (2.6 + 2.4 * pw), 1, rim, (0.34 + 0.24 * pw) * cough, null, 0, 0, -0.1); beam(off(c, j.p, 0.012), off(c, j.p, -l), j.r * (1.75 + 0.6 * pw + 0.2 * c.push), 0, core, 1, rim, c.push, z * 13 + t, 0); if (rich) spot(off(c, j.p, -0.01), j.r * 1.25, 1, core, 0.55 * cough, null, 0, 0, 0.01);
+  }
+  function shot(c, g) {
+    const muz = c.muzzles(g), first = fxN, f = c.shotAge, n = 1 - f, glare = c.glare, F = c.flash, many = muz.length;
+    if (c.shot === 'laser') { F[0] = glare[0]; F[1] = glare[1]; F[2] = glare[2]; F[3] = n; c.kick = 0.012 * n; for (const p of muz) { beam(off(c, p, 0), off(c, p, 0.16 + 0.36 * f), 0.024, 5, glare, sqrt(n), null, 0, 0, 0.05); spot(off(c, p, 0), 0.105 + 0.03 * n, 2, glare, sqrt(n), null, 0, 0, 0.06); spot(off(c, p, 0), 0.13, 1, glare, 0.55 * n, null, 0, 0, 0.05); } }
+    else if (c.shot === 'cannon') { F[0] = 1; F[1] = 0.62; F[2] = 0.22; F[3] = pow(n, 1.6); c.kick = 0.045 * pow(n, 2) * min(1, f * 12); const big = many === 1 ? 1.5 : 1; for (let i = 0; i < many; i++) { const p = muz[i]; spot(off(c, p, 0.05 + 0.12 * f), (0.07 + 0.07 * f) * big, 4, POWDER, 0.75 * n, null, 0, i * 3 + f * 2, 0.04); beam(off(c, p, 0), off(c, p, (0.1 + 0.12 * sqrt(f)) * big), 0.05 * big * n, 5, AMBER, pow(n, 1.5), null, 0, 0, 0.05); spot(off(c, p, 0.03 + 0.03 * f), 0.105 * big, 3, WHITEHOT, 1, FIRE, f, i * 7 + f * 2, 0.06); spot(off(c, p, 0.02), 0.17 * big, 1, GLOWING, 0.6 * n, null, 0, 0, 0.05); } }
+    else { F[0] = 1; F[1] = 0.7; F[2] = 0.35; F[3] = n * 0.8; c.kick = 0.02 * pow(n, 3); for (let i = 0; i < many; i++) { if (many > 2 && i % 2) continue; const p = muz[i], x = 0.02 + 0.55 * f * f + 0.05 * f; for (let j = 0; j < 5; j++) { const h = max(0, f - j * 0.09), e = 0.02 + 0.55 * h * h + 0.05 * h; if (h > 0) spot(off(c, p, e - 0.07), 0.03 + 0.045 * (f - h) * 3, 4, TRAIL, 0.55 * n, TRAILB, max(0, 0.6 - j * 0.3), j * 4 + i + f, 0.02); } beam(off(c, p, x), off(c, p, x - 0.12), 0.032, 0, WHITEHOT, min(1, n * 2), PLUME, 0.5, c.t + i, 0.05); spot(off(c, p, 0), 0.12, 1, LAUNCH, 0.7 * n * n, null, 0, 0, 0.04); beam(off(c, p, x - 0.12), off(c, p, x + 0.055), 0.013, 4, SHELL, min(1, n * 3), null, 0, 1.7, 0.06); } }
     const big = clamp(44 / c.width, 1, 1.8); if (big > 1) for (let i = first; i < fxN; i++) { const q = FX[i]; q.w *= big; q.ax *= big; q.ay *= big; }   // a drone's shot must still be seen
   }
 
@@ -8924,15 +8943,15 @@ const ShipRig = (() => {
     if (over && flying) { if (step < COARSE.length - 1) { if (risen < 8) rest = min(PACE.most, rest * 2); risen = 1e9; fell = 0; step++; } else if (only) usual = mean; }   // nothing left to give and little work: the screen itself is this slow
     else if (step && calm >= rest) { step--; calm = 0; risen = 0; }
   }
-  const FLATEYE = norm([0, -SHEAR, 1]), cellPool = [], cells = [], crew = [], taller = (a, b) => b.h - a.h; let cx0 = 0, cx1 = 0, cy0 = 0, cy1 = 0;
-  const grow = (x, y, r) => { if (x - r < cx0) cx0 = x - r; if (x + r > cx1) cx1 = x + r; if (y - r < cy0) cy0 = y - r; if (y + r > cy1) cy1 = y + r; };
+  const FLATEYE = norm([0, -SHEAR, 1]), cellPool = [], cells = [], crew = [], taller = (a, b) => b.h - a.h; const BOX = new Float64Array(4);   // of the ship being measured: left, right, top, bottom
+  const grow = (x, y, r) => { if (x - r < BOX[0]) BOX[0] = x - r; if (x + r > BOX[1]) BOX[1] = x + r; if (y - r < BOX[2]) BOX[2] = y - r; if (y + r > BOX[3]) BOX[3] = y + r; };
   // How big one ship's part of the picture is, with its flames and shield.
   function measure(q, c, scale) {
     const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= DETAIL.close, m = outfit(c, close), k = c.flat ? SHEAR : 0; c.turnMatrix(); if (c.flat) c.centre.fill(0); else { c.centre[0] = (m.lo[0] + m.hi[0]) / 2; c.centre[1] = (m.lo[1] + m.hi[1]) / 2; c.centre[2] = 0; } q.from = fxN; effects(c, m, S); q.upto = fxN;
-    const lo = m.lo, hi = m.hi, pad = c.shield > 0.01 ? 0.09 : 0; cx0 = cx1 = cy0 = cy1 = 0;
+    const lo = m.lo, hi = m.hi, pad = c.shield > 0.01 ? 0.09 : 0; BOX[0] = BOX[1] = BOX[2] = BOX[3] = 0;
     if (c.persp) for (let i = 0; i < 8; i++) { eyeK = k; eyeS = S; const p = to(c, i & 1 ? hi[0] + pad : lo[0] - pad, i & 2 ? hi[1] + pad : lo[1] - pad, i & 4 ? hi[2] + pad : lo[2] - pad); grow(p[0], p[1], 2); }
-    else { let x = 0, y = 0, X = 2, Y = 2; const t = c.m, o = c.centre; for (let i = 0; i < 3; i++) { const a = t[i * 3] * S, b = (t[i * 3 + 1] + k * t[i * 3 + 2]) * S, h = (hi[i] - lo[i]) / 2 + pad, d = (hi[i] + lo[i]) / 2 - o[i]; x += a * d; y += b * d; X += abs(a) * h; Y += abs(b) * h; } cx0 = min(0, x - X); cx1 = max(0, x + X); cy0 = min(0, y - Y); cy1 = max(0, y + Y); }
-    for (let i = q.from; i < q.upto; i++) { const e = FX[i]; grow(e.x, e.y, e.w); if (!e.mid) grow(e.x + e.ax, e.y + e.ay, e.w); } const x0 = floor(cx0) - 1, y1 = ceil(cy1) + 1; q.c = c; q.g = m; q.close = close; q.S = S; q.ox = -x0; q.oy = y1; q.w = ceil(cx1) - x0 + 2; q.h = y1 - floor(cy0) + 2; q.x = q.y = 0; q.scale = scale; return q;
+    else { let x = 0, y = 0, X = 2, Y = 2; const t = c.m, o = c.centre; for (let i = 0; i < 3; i++) { const a = t[i * 3] * S, b = (t[i * 3 + 1] + k * t[i * 3 + 2]) * S, h = (hi[i] - lo[i]) / 2 + pad, d = (hi[i] + lo[i]) / 2 - o[i]; x += a * d; y += b * d; X += abs(a) * h; Y += abs(b) * h; } BOX[0] = min(0, x - X); BOX[1] = max(0, x + X); BOX[2] = min(0, y - Y); BOX[3] = max(0, y + Y); }
+    for (let i = q.from; i < q.upto; i++) { const e = FX[i]; grow(e.x, e.y, e.w); if (!e.mid) grow(e.x + e.ax, e.y + e.ay, e.w); } const x0 = floor(BOX[0]) - 1, y1 = ceil(BOX[3]) + 1; q.c = c; q.g = m; q.close = close; q.S = S; q.ox = -x0; q.oy = y1; q.w = ceil(BOX[1]) - x0 + 2; q.h = y1 - floor(BOX[2]) + 2; q.x = q.y = 0; q.scale = scale; return q;
   }
   function render(list, scale = 1) {
     const g = open(); if (!g) return false; crew.length = 0; for (const c of list) if (c) { crew.push(c); if (c.lines.length) { c.route(); for (const o of c.lines) crew.push(o.claw); } } let W, H;
@@ -9410,7 +9429,7 @@ const StationRig = (() => {
     }
   }
   const MESHES = {}, keys = {};                                      // a station is several meshes: its body first, then its groups
-  function register(models) { for (const id in models) { const def = MODELS[id] = models[id], mesh = (key, parts, group) => { MESHES[key] = { def, parts, group, id: key, name: def.name, family: def.family, mats: def.mats, grain: def.grain }; return key; }; def.id = id; def.groups.forEach((g, i) => { g.key = id + '.' + i; }); keys[id] = [mesh(id, def.parts, null), ...def.groups.map(g => mesh(g.key, g.parts, g))]; } }
+  function register(models) { for (const id in models) { const def = MODELS[id] = models[id], mesh = (key, parts, group) => { MESHES[key] = { def, parts, group, id: key, name: def.name, family: def.family, mats: def.mats, grain: def.grain, rays: def.rays }; return key; }; def.id = id; def.groups.forEach((g, i) => { g.key = id + '.' + i; }); keys[id] = [mesh(id, def.parts, null), ...def.groups.map(g => mesh(g.key, g.parts, g))]; } }
   register(STATIONS);
   const store = SHARED.store(key => MESHES[key], finish);
   const ready = (id, close = false) => keys[id].every(k => store.ready(k, close)), prepare = (id, close = false) => keys[id].map(k => store.prepare(k, close));
@@ -9817,7 +9836,7 @@ const SiteRig = (() => {
     missile: { kind: 'flyer', width: 46, mid: 0, parts: [['lathe', { m: 'bone', seg: 18, prof: [[-0.6, 0], [-0.6, 0.2, 'dark'], [-0.46, 0.26, 'brass'], [-0.4, 0.27, 'brass'], [-0.38, 0.23, 'bone'], [0.2, 0.25, 'brass'], [0.26, 0.27, 'brass'], [0.3, 0.24, 'eye'], [0.62, 0.17, 'eye'], [0.84, 0]] }], ...around(4, 45, a => tip([['plate', { m: 'bone2', y: [-0.03, 0.03], b: 0.01, shape: [[-0.62, 0.2], [-0.2, 0.2], [-0.5, 0.52], [-0.8, 0.52]] }]], [a, 0, 0]))], groups: [] },
     guard: { kind: 'flyer', width: 70, mid: 0, parts: [...shift([lobe('basalt2', 0.6, 0.26, 0.3)], [-0.05, 0, 0]), ['tube', { m: 'bone', r: [0.12, 0.03], pts: [[-0.5, 0.2, 0], [-0.1, 0.33, 0], [0.3, 0.24, 0], [0.62, 0.06, 0]] }], ...two(s => [['tube', { m: 'bone', r: [0.09, 0.02], flat: 0.6, pts: [[0.1, 0.06, s * 0.24], [-0.16, 0.16, s * 0.6], [0.2, 0.08, s * 0.86], [0.78, 0, s * 0.66]] }], ['tube', { m: 'bone2', r: [0.06, 0.015], pts: [[-0.3, 0.06, s * 0.2], [-0.6, 0.12, s * 0.5], [-0.92, 0.04, s * 0.5]] }], ['lathe', { m: 'brass', at: [-0.62, 0.02, s * 0.16], seg: 12, prof: [[-0.1, 0], [-0.1, 0.1, 'acid'], [-0.04, 0.12, 'brass'], [0.14, 0.1], [0.14, 0]] }]]), orb('eye', 0.12, [0.42, 0.14, 0], { seg: 14 }), ...two(s => [orb('win0', 0.05, [0.02, 0.24, s * 0.2])])], groups: [] },
   };
-  { const all = {}; for (const id in MODELS) { const d = MODELS[id]; const skin = { family: 'krag', mats: MATS, light: ACID, beam: 0xc8ff50, veil: [0.32, 0.78, 0.06, 0.93, 1, 0.62], spill: 0x8ad81e, dock: [0, 0, 0], mid: 0, low: 0.6 }; all[id] = MODELS[id] = { ...skin, ...d }; if (d.ruin) { all[id + '_ruin'] = { ...skin, ...d.ruin, width: d.width, mid: d.mid }; } } StationRig.add(all); }
+  { const all = {}; for (const id in MODELS) { const d = MODELS[id]; const skin = { family: 'krag', mats: MATS, light: ACID, beam: 0xc8ff50, veil: [0.32, 0.78, 0.06, 0.93, 1, 0.62], spill: 0x8ad81e, dock: [0, 0, 0], mid: 0, low: 0.6, rays: 20 }; all[id] = MODELS[id] = { ...skin, ...d }; if (d.ruin) { all[id + '_ruin'] = { ...skin, ...d.ruin, width: d.width, mid: d.mid }; } } StationRig.add(all); }
 
   // ── one thing of a site ─────────────────────────────────────────────────
   const FALL = 0.5;                                                   // seconds into the blast when the ruin takes the building's place
@@ -9896,6 +9915,10 @@ const SITE_FIGHT = {
   reach: { share: 0.45, min: 380, max: 560 },   // how far the ship's weapons reach at a part: this share of their range, between min and max: less than the turrets, so nobody shells a site from outside
   pair: 20, pairNear: 900,   // the second twin must fall within pair seconds; the clock stands while the ship is further off than pairNear
   crew: 2, brood: 9,         // a hive sends a guard every brood seconds while fewer than crew live
+  early: { upTo: 3, guards: [0, 2, 2], hp: 0.8 },   // where a run begins, an armed site has so many guards at danger 1, 2, 3, with so many times the points of a ship there, and not what its type has
+  // Guards have the roles of the player's drones and their outline: the one with number `at` in the garrison, from danger `from` on; all others attack.
+  // shield: gives its shield to the others (faction.js, logi); repair: gives a hurt turret so many points a second within reach, times the strength of the danger, and shoots while there is none
+  roles: { shield: { at: 1, from: 4, pack: 'logi', look: { model: 'drone_tank_t2', width: 74, tag: 'SHIELD', col: '#ffb45e' } }, repair: { at: 2, from: 6, rate: 22, reach: 300, look: { model: 'drone_repair_t2', width: 74, tag: 'REPAIR', col: '#7bd88f' } } },
   sight: 34, memory: 4, sweep: 0.55, dim: 0.5, chain: 0.3,   // sight: half angle of the sweep light; dim: what is left of range and turn without a mast
 };
 
@@ -9946,29 +9969,33 @@ const SITE_GROUNDS = {
   large: {   // 0 the core, 1 turret and 2 its store side by side, 3 and 4 twins, 5 mast, 6 hive, 7 second turret
     asteroid_cluster: [
       { bodies: [['rock_table', 0, -40, 0.6, 1.35], ['rock_long', 0, -470, 0.1, 0.95], ['rock_table', 226, 256, 0.2, 0.84], ['rock_table', -224, 250, 2.2, 0.84], ['rock_tall', -226, -290, 0.4, 0.95], ['rock_table', 222, -270, 1.3, 0.92], ['rock_ball', 0, 330, 1.7, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 0, 6], [6]] },
+      { bodies: [['rock_table', -110, 110, 2, 1.35], ['rock_long', 100, -280, 2.9, 0.95], ['rock_table', 236, 60, 0.9, 0.84], ['rock_table', -190, 430, 2.7, 0.84], ['rock_tall', -240, -190, 0.9, 0.95], ['rock_table', 160, 330, 0.4, 0.92], ['rock_ball', -60, -470, 0.3, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 0, 6], [6]] },
+      { bodies: [['rock_table', 70, 190, 0.2, 1.35], ['rock_long', -100, -120, 0.3, 0.95], ['rock_table', 238, -90, 2.2, 0.84], ['rock_table', -224, 330, 1.2, 0.84], ['rock_tall', 190, -330, 2.1, 0.95], ['rock_table', -110, -420, 0.5, 0.92], ['rock_ball', 60, 470, 2.6, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 0, 6], [6]] },
     ],
     shipwreck: [
       { bodies: [['rock_table', 0, -30, 0.6, 1.35], ['wreck_mid', 0, -440, 0.1, 1.05], ['rock_table', 226, 250, 0.2, 0.84], ['rock_table', -224, 256, 2.2, 0.84], ['wreck_bow', -232, -250, -0.8, 1], ['wreck_stern', 232, -240, 0.5, 1.02], ['rock_ball', 0, 340, 1.7, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 10, 4], [6]] },
       { bodies: [['rock_table', 30, 60, 1.9, 1.35], ['wreck_mid', -170, -220, 0.25, 1.05], ['rock_table', 236, -170, 0.9, 0.84], ['rock_table', -216, 310, 2.9, 0.84], ['wreck_bow', 70, -410, 0.5, 0.95], ['wreck_stern', 220, 350, -0.4, 1], ['rock_ball', 0, 400, 0.6, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 10, 4], [6]] },
+      { bodies: [['rock_table', 0, 190, 1.1, 1.35], ['wreck_mid', 60, -170, -0.2, 1.05], ['rock_table', -238, -40, 0.3, 0.84], ['rock_table', 238, 20, 2.4, 0.84], ['wreck_bow', -170, -390, 0.6, 1], ['wreck_stern', -190, 430, 0.4, 1.02], ['rock_ball', 200, 400, 1.2, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 10, 4], [6]] },
     ],
     alien_derelict: [
       { bodies: [['rock_table', 0, -10, 1.2, 1.3], ['temple', 0, -440, 0, 0.95], ['rock_table', 230, 260, 0.2, 0.84], ['rock_table', -228, 250, 2.2, 0.84], ['rock_tall', -236, -230, 0.4, 0.95], ['rock_table', 236, -230, 1.3, 0.9], ['rock_ball', 0, 340, 1.7, 0.8]], mounts: [[0], [1, -64, 92], [1, 64, 92], [2], [3], [4], [5, 0, 6], [6]] },
       { bodies: [['rock_table', -20, 90, 2.1, 1.3], ['temple', -140, -330, 0, 0.95], ['rock_table', 240, -70, 0.7, 0.84], ['rock_table', -230, 340, 2.6, 0.84], ['rock_tall', 180, -360, 1.1, 0.95], ['rock_table', 226, 330, 0.3, 0.9], ['rock_ball', 0, 390, 1.4, 0.8], ['gate', -262, -60, 0, 0.9]], mounts: [[0], [1, -64, 92], [1, 64, 92], [2], [3], [4], [5, 0, 6], [6]] },
+      { bodies: [['rock_table', 0, 160, 0.4, 1.3], ['temple', 40, -250, 0, 0.95], ['rock_table', 238, -40, 2.8, 0.84], ['rock_table', -238, 0, 1.5, 0.84], ['rock_tall', -230, -330, 1.7, 0.95], ['rock_table', 210, 420, 0.9, 0.9], ['rock_ball', -190, 390, 0.5, 0.8]], mounts: [[0], [1, -64, 92], [1, 64, 92], [2], [3], [4], [5, 0, 6], [6]] },
     ],
   },
 };
 
 // Strength by danger. parts: a kind for each mount of the ground, null leaves its rock bare. links: [from, to], numbers of parts; what a
-// link does is set by the kind it starts from (site_fight.js, FEEDS).
+// link does is set by the kind it starts from (site_fight.js, FEEDS). tough: times the points of its parts; fierce: times their damage; gun: that of the light gun once more.
 const SITE_ARMS = [
-  { upTo: 2, ground: 'small', arms: [{ parts: ['launcher'], links: [] }, { parts: ['ion'], links: [] }, { parts: ['flak'], links: [] }] },
-  { upTo: 4, ground: 'small', arms: [{ parts: ['launcher', 'generator'], links: [[1, 0]] }, { parts: ['ion', 'generator'], links: [[1, 0]] }] },
-  { upTo: 6, ground: 'mid', arms: [
+  { upTo: 2, ground: 'small', tough: 1, fierce: 1, gun: 1, arms: [{ parts: ['launcher'], links: [] }, { parts: ['ion'], links: [] }, { parts: ['flak'], links: [] }] },
+  { upTo: 4, ground: 'small', tough: 1, fierce: 1, gun: 1, arms: [{ parts: ['launcher', 'generator'], links: [[1, 0]] }, { parts: ['ion', 'generator'], links: [[1, 0]] }] },
+  { upTo: 6, ground: 'mid', tough: 1, fierce: 1, gun: 1, arms: [
     { parts: ['launcher', 'mast', 'flak', null], links: [[1, 0], [1, 2]] },
     { parts: ['ion', 'twin', 'flak', 'twin'], links: [[1, 0], [3, 0]] },
     { parts: ['launcher', 'generator', 'flak', 'mast'], links: [[1, 0], [3, 2]] },
     { parts: ['ion', 'generator', 'launcher', 'silo'], links: [[1, 0], [3, 2]] }] },
-  { upTo: 9, ground: 'large', arms: [
+  { upTo: 9, ground: 'large', tough: 8, fierce: 7, gun: 5, arms: [
     { parts: ['core', 'launcher', 'silo', 'twin', 'twin', 'mast', 'hive', 'ion'], links: [[3, 1], [4, 1], [5, 1], [5, 7], [2, 1], [0, 3], [0, 4], [0, 5], [0, 6], [0, 2]] },
     { parts: ['core', 'launcher', 'silo', 'twin', 'twin', 'mast', 'hive', 'flak'], links: [[3, 1], [4, 1], [5, 1], [5, 7], [2, 1], [0, 3], [0, 4], [0, 5], [0, 6], [0, 2]] }] },
 ];
@@ -10018,6 +10045,16 @@ const SITE_THINGS = {
   vein: { name: 'VEIN', reach: 420, sign: 'TAP TO MINE', line: 'There is ore in the rock: tap the vein', rocks: 3, says: ['The vein breaks open. Tow the ore home.'] },
 };
 
+// Jobs at these sites, offered at stations (game/site_quests.js). share: how often a board has one. suits: the highest danger offered is one above the
+// highest the player has been to, and at most base + the ship's points (shield, armour, hull) / points.
+// spare: so far below that, for all its places, because a site without guns has more guards. pay: credits, times the loot factor of the danger. near: one of so many nearest. %name: the site.
+const SITE_QUESTS = {
+  share: 0.45, suits: { base: 1.7, points: 1250 },
+  raze: { near: 3, pay: 2400, title: 'FORTRESS: %name', text: 'Something has made a fortress of %name (danger %danger). It opens its core only when everything else there is down. Bring it down, then come back for your pay.' },
+  core: { near: 3, pay: 3200, chase: { n: 3, speed: 1.25 }, title: 'STEAL THE CORE: %name', text: 'We want the core of %name (danger %danger). Bring the fortress down, take what is left of the core in tow and bring it to any station. What is left of the hive will come after you: it turns back at its limit.' },
+  beacons: { n: 3, spare: 1, pay: 500, title: 'THREE BEACONS', text: 'Three old beacons sleep out here (danger %danger at most). Wake all three and their bearings cross at a place that is on no chart. Go and see what it is.' },
+};
+
 // Names: every pair of first and second is one, no site shares it (game/site_log.js). No list may have a multiple of 7 entries.
 const SITE_NAMES = {
   asteroid_cluster: { say: 'The %1 %2',
@@ -10045,7 +10082,7 @@ const SITE_LORE = {
     quiet: ['The lamps beside it are lit fresh every day.', 'It is warm to the touch.', 'Something in it breathes, very slowly.', 'Radios go quiet near it.', 'It has turned a little since last year.', 'There is one more lamp than there was.', 'Nothing grows on it and nothing rots in it.', 'Sit still long enough and it looks back.', 'The bones are polished. Somebody does that.', 'It only opens for those who ask.'],
     armed: ['It does not like to be looked at.', 'Its eye is open, and it is armed.', 'What guards it has never slept.', 'It lets dust in, and nothing else.', 'Come in peace or not, it is the same to the guns.', 'The last ones who knocked are still out there.', 'It was built to keep something. It still does.', 'It counts to three before it fires.'] },
 };
-if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_SPAN, SITE_SHIPS, SITE_GROUNDS, SITE_ARMS, SITE_QUIET, SITE_ARMED, SITE_NAMES, SITE_LORE, SITE_PAY, SITE_THINGS };
+if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_SPAN, SITE_SHIPS, SITE_GROUNDS, SITE_ARMS, SITE_QUIET, SITE_ARMED, SITE_NAMES, SITE_LORE, SITE_PAY, SITE_THINGS, SITE_QUESTS };
 
 // site_fight.js — the fight at a heavy body site: linked buildings, turrets that turn, homing missiles, rock as cover.
 //
@@ -10066,6 +10103,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIG
 //   f.next(ship); f.pointers(view, pad);   // the part to go for now; a mark at the edge of view for every target outside it
 //   f.guards = n;                  // the host counts the guard ships that live; a hive sends more while there are fewer than CREW
 //   part.pace = 0.5;               // a turret works at this speed: jammed, webbed or drained by the ship's modules; 0 it stands still
+//   f.berths = [{ x, y }, ...];    // the host: where its guards stand, only drawn; f.patient(), f.mend(part, amount): for a guard that repairs
 //   f.saved();                     // to save: { broken: ids, hurt: { id: [armour, hull, seconds until a twin starts again] } }. f.phase: 'fight', 'falling', 'cleared'
 //
 // events: { type, ... }: warn (part, time), fire (part, x, y, angle), shot (part, x, y) a round of the light gun, beam (part, x, y, x1, y1), hit (dmg, by, x, y) the ship is hit,
@@ -10082,7 +10120,7 @@ const SiteFight = (() => {
 
   class Fight {
     constructor(plan, o = {}) {
-      this.plan = plan; this.armed = plan.parts.some(p => KIND[p.kind].turret); this.x = o.x || 0; this.y = o.y || 0; this.danger = o.danger || plan.danger; const k = this.k = strength(this.danger), hp = k * (o.tough || 1); this.t = 0; this.phase = 'fight'; this.events = []; this.missiles = []; this.pellets = []; this.beams = []; this.guards = 0; this.made = 0; this.queue = [];
+      this.plan = plan; this.armed = plan.parts.some(p => KIND[p.kind].turret); this.x = o.x || 0; this.y = o.y || 0; this.danger = o.danger || plan.danger; const k = strength(this.danger), hp = k * plan.tough * (o.tough || 1); this.k = k * plan.fierce; this.t = 0; this.phase = 'fight'; this.events = []; this.missiles = []; this.pellets = []; this.beams = []; this.guards = 0; this.made = 0; this.queue = [];
       this.bodies = plan.bodies.map(([model, x, y, turn, size]) => ({ model, x: this.x + x, y: this.y + y, turn, size, r: o.radius(model) * size }));
       this.parts = plan.parts.map((p, i) => { const K = KIND[p.kind], b = this.bodies[p.on]; return { id: p.id, kind: p.kind, i, on: p.on, x: b.x + (p.dx || 0), y: b.y + (p.dy || 0), r: K.r, turret: !!K.turret, armour: K.hp[0] * hp, armourMax: K.hp[0] * hp, hull: K.hp[1] * hp, hullMax: K.hp[1] * hp, dead: false, downT: 0, brood: 3, gunT: i * 0.3, pace: 1,
         a: atan2(p.dy || 0.4, p.dx || 0) + i * 1.3, home: PI / 2 + (i % 2 ? 0.5 : -0.5), mode: 'sweep', modeT: 0, aware: 0, jam: 0, sees: false, dim: false }; });
@@ -10121,6 +10159,9 @@ const SiteFight = (() => {
       return { dealt: this.wound(p, amount), stop: null };
     }
     wound(p, amount) { const a = min(p.armour, amount), h = min(p.hull, amount - a), had = p.armour > 0; p.armour -= a; p.hull -= h; if (had && p.armour <= 0) this.say('strip', { part: p }); if (p.hull <= 0) this.fell(p); return a + h; }
+    // The turret that a guard should mend, the worst off, or null; mend gives it armour and hull back, never one that is down.
+    patient() { let best = null, least = 0.98; for (const p of this.parts) if (p.turret && !p.dead) { const f = (p.armour + p.hull) / (p.armourMax + p.hullMax); if (f < least) { least = f; best = p; } } return best; }
+    mend(p, amount) { const h = min(p.hullMax - p.hull, amount); p.hull += h; p.armour = min(p.armourMax, p.armour + amount - h); }
     fell(p) {
       p.dead = true; p.armour = p.hull = 0; p.mode = 'dead'; this.say('broke', { part: p }); this.say('blast', { x: p.x, y: p.y, size: p.r * 2.4, by: p.kind });
       const q = this.pair(p); if (q) { if (q.dead) p.downT = q.downT = 0; else p.downT = PAIR; } this.settle();
@@ -10152,7 +10193,7 @@ const SiteFight = (() => {
       p.mode = 'track'; turn(to, rate); if (off < 9 * RAD && sees(p.x, p.y) && (p.kind !== 'launcher' || this.past(p, ship))) { mode('warn'); this.say('warn', { part: p, time: K.warn }); }
     }
     // One round of the light gun: it does not miss, but a ship that circles fast takes less.
-    round(p, ship, dx, dy, d) { p.gunT = 0; const spin = abs(dx * ship.vy - dy * ship.vx) / (d * d || 1); this.say('shot', { part: p, x: p.x, y: p.y }); this.say('hit', { dmg: GUN.dmg * this.k * (1 - GUN.spare * min(1, spin / GUN.at)), by: p, what: 'gun', x: ship.x, y: ship.y }); }
+    round(p, ship, dx, dy, d) { p.gunT = 0; const spin = abs(dx * ship.vy - dy * ship.vx) / (d * d || 1); this.say('shot', { part: p, x: p.x, y: p.y }); this.say('hit', { dmg: GUN.dmg * this.k * this.plan.gun * (1 - GUN.spare * min(1, spin / GUN.at)), by: p, what: 'gun', x: ship.x, y: ship.y }); }
     // A launcher holds its fire while a building of its own site stands in the line.
     past(p, ship) { const dx = ship.x - p.x, dy = ship.y - p.y, l2 = dx * dx + dy * dy || 1; return !this.parts.some(q => { if (q === p || q.dead) return false; const t = ((q.x - p.x) * dx + (q.y - p.y) * dy) / l2; return t > 0 && t < 1 && hypot(p.x + dx * t - q.x, p.y + dy * t - q.y) < q.r + 12; }); }
     shoot(p, K) {
@@ -10190,7 +10231,7 @@ const SiteFight = (() => {
     const bodies = ground.bodies.map(([model, bx, by, turn, size], i) => { const loose = used.has(i) ? 0 : 1; return [call(model), side * bx + loose * (roll() - 0.5) * 20, up * by + loose * (roll() - 0.5) * 20, side * up * turn, size]; });   // temples stand upright, the rest may lie either way up
     const id = i => arms.parts[i] + i, parts = []; ground.mounts.forEach(([on, dx = 0, dy = 0], i) => { if (arms.parts[i]) parts.push({ id: id(i), kind: arms.parts[i], on, dx: side * dx, dy }); });
     bodies.forEach(([model, , , , size], i) => { if (!used.has(i) && SiteRig.MODELS[model].holds && radius(model) * size > 75 && roll() < 0.6) { const kind = pick(SITE_QUIET[type].buildings); parts.push({ id: 'ruin' + i, kind, on: i, dx: 0, dy: 4, fallen: true }); } });   // what fell long ago
-    return { name: type, type, danger, ship, bodies, parts, links: arms.links.map(([a, b]) => [id(a), id(b)]) };
+    return { name: type, type, danger, ship, bodies, parts, links: arms.links.map(([a, b]) => [id(a), id(b)]), tough: row.tough, fierce: row.fierce, gun: row.gun };
   }
   // A site without guns: a ground with buildings that are dark or down, small bodies wherever there is room, and one thing to do.
   function quiet(type, danger, roll, pick, call) {
@@ -10200,7 +10241,7 @@ const SiteFight = (() => {
       if (bodies.every(b => hypot(b[1] - x, b[2] - y) > radius(b[0]) * b[4] + r + SITE_SPAN.way)) { bodies.push([model, x, y, SiteRig.MODELS[model].stuff === 'stone' ? 0 : turn, size]); n--; }
     }
     const [on, dx, dy] = ground.thing, parts = ground.stands.filter(s => s[0] !== on || hypot(s[1] - dx, s[2] - dy) > 60).slice(0, many(Q.n)).map(([on, dx = 0, dy = 0], i) => { const kind = pick(Q.buildings); return { id: kind + i, kind, on, dx: side * dx, dy, fallen: roll() < Q.fallen }; });
-    return { name: type, type, danger, bodies, parts, links: [], thing: { kind: pick(Q.things), on, dx: side * dx, dy } };
+    return { name: type, type, danger, bodies, parts, links: [], tough: 1, fierce: 1, gun: 1, thing: { kind: pick(Q.things), on, dx: side * dx, dy } };
   }
   // o.radius(model): how far a body is solid at size 1; from the models when they are there.
   const radius = m => { const d = SiteRig.MODELS[m]; return d.width / 2 * d.solid; };
@@ -10241,11 +10282,13 @@ const SiteView = (() => {
   function label(g, s, x, y, col, size = 10, a = 1) { g.font = `bold ${size}${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = a; g.lineWidth = 3; g.strokeStyle = 'rgba(5,7,13,.85)'; g.lineJoin = 'round'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); g.globalAlpha = 1; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; }
   const bar = (g, x, y, w, f, col) => { g.fillStyle = 'rgba(5,7,13,.8)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x - w / 2, y, w, 3); g.fillStyle = col; g.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 3); };
 
+  const models = fight => fight.models || (fight.models = [...new Set([...fight.bodies.map(b => b.model), ...[...fight.parts, fight.thing].filter(Boolean).map(p => p.kind), ...fight.armed ? ['missile'] : []])]);   // that its picture needs
+
   class View {
     constructor(fight) {
       this.fight = fight; this.time = 0; this.fx = []; this.texts = []; this.wait = []; this.rounds = []; this.hint = ['', 0]; this.told = {}; this.end = null; this.kick = 0; this.cam = { x: 0, y: 0, zoom: 1 }; this.W = this.H = 100; this.zoom = 1; this.seen = []; this.glow = 1;   // glow: how bright its lamps burn, more in the moment it is found
       this.bodies = fight.bodies.map(b => ({ b, pic: SiteRig.create(b.model, { heading: b.turn, size: b.size }) })).sort((p, q) => p.b.y - q.b.y);
-      this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.thing = fight.thing && SiteRig.create(fight.thing.kind); this.ids = [...new Set([...fight.bodies.map(b => b.model), ...[...fight.parts, fight.thing].filter(Boolean).map(p => p.kind), ...fight.armed ? ['missile'] : []])]; this.built = false;
+      this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.thing = fight.thing && SiteRig.create(fight.thing.kind); this.ids = models(fight); this.built = false;
     }
     stand(p) { const pic = SiteRig.create(p.kind, { aim: p.turret ? 1 : null }); pic.fell = 0; if (p.dead) pic.destroy(true); return pic; }
     build(ms, dpr = 2) { if (this.built) return true; if (StationRig.prepareStep(this.ids, ms)) return false; if (!this.fight.armed) return this.built = true; this.reel = SiteRig.reel('missile', dpr); return this.built = this.reel.step(); }
@@ -10337,7 +10380,16 @@ const SiteView = (() => {
         SiteRig.cable(g, { x: A.x + sa.x + s * 24 * zoom, y: A.y + sa.y }, { x: B.x + sb.x - s * 26 * zoom, y: B.y + sb.y }, { on: l.to.dead && f >= 1 ? 0 : l.does === 'power' ? 0.6 : 1, cut: l.from.dead ? clamp(f, 0, 1) : 0, t: time, k: zoom * 1.05 });
       }
       for (const [p, pic] of this.thing ? [...this.pics, [fight.thing, this.thing]] : this.pics) if (seen.includes(pic)) { const at = this.top(p), r = pic.width * 0.42; g.fillStyle = 'rgba(4,4,8,.34)'; g.beginPath(); g.ellipse(at.x + r * 0.13, at.y + r * 0.2, r, r * 0.6, 0, 0, TAU); g.fill(); pic.draw(g, at.x, at.y); }
-      this.warnings(g, ship); this.effects(g, true);
+      this.berths(g); this.warnings(g, ship); this.effects(g, true);
+    }
+    // The berths of the guards: a ring with four lamps, lit while there are guards.
+    berths(g) {
+      const { fight, zoom, time } = this, lit = fight.guards > 0; if (!lit && fight.armed && fight.phase === 'cleared') return;
+      for (const [i, b] of (fight.berths || []).entries()) {
+        if (i >= fight.crewed) break; const x = this.X(b.x), y = this.Y(b.y), r = 25 * zoom; if (x < -r || x > this.W + r || y < -r || y > this.H + r) continue;
+        g.strokeStyle = 'rgba(201,162,74,.5)'; g.lineWidth = max(1, 2 * zoom); g.beginPath(); g.ellipse(x, y, r, r * P, 0, 0, TAU); g.stroke();
+        g.fillStyle = lit ? `rgba(214,255,122,${0.55 + 0.4 * sin(time * 3 - i)})` : 'rgba(120,120,120,.5)'; for (let k = 0; k < 4; k++) { const a = PI / 4 + k * PI / 2, s = max(1.2, 2.4 * zoom); g.fillRect(x + r * cos(a) - s / 2, y + r * P * sin(a) - s / 2, s, s); }
+      }
     }
     // The same site without its models, while they are made or where there is no WebGL: plain shapes.
     plain(g, ship) {
@@ -10434,31 +10486,31 @@ const SiteView = (() => {
   function lines(g, s, x, bottom, room) {
     if (kept.s !== s || kept.room !== room) kept = { s, room, rows: rowsOf(g, s, room) }; const { rows } = kept; rows.forEach((r, i) => label(g, r, x, bottom - (rows.length - 1 - i) * 16, '#ffe0a0', 12));
   }
-  return { create: fight => new View(fight), onScreen, label, lines, art };
+  return { create: fight => new View(fight), onScreen, label, lines, art, models };
 })();
 
 // plans.js — the four sites of the demo, in the form SiteFight.plan() gives: the model of quality for the sites the game builds itself.
 const SITE_PLANS = {
   cold_forge: { name: 'The Cold Forge', type: 'asteroid_cluster', danger: 4,
-    lore: ['Something smelted ore here before there were ships.', 'The fires are out. The guns are not.'],
+    tough: 1, fierce: 1, gun: 1, lore: ['Something smelted ore here before there were ships.', 'The fires are out. The guns are not.'],
     bodies: [['rock_table', -178, 70, 0.1, 1], ['rock_table', 182, -112, 2.6, 0.98], ['rock_ball', 24, 236, 0.4, 0.95], ['rock_long', -96, -330, 0.5, 0.8], ['rock_shard', 236, 214, 0.2, 0.8], ['rock_ball', -262, 330, 2.2, 0.7]],
     parts: [{ id: 'forge', kind: 'generator', on: 0 }, { id: 'warden', kind: 'launcher', on: 1 }],
     links: [['forge', 'warden']] },
 
   long_tooth: { name: 'The Long Tooth', type: 'shipwreck', danger: 5,
-    lore: ['The Krag carrier Hammerfall went out with nine hundred crew.', 'Its transponder still answers, in no language of theirs.'],
+    tough: 1, fierce: 1, gun: 1, lore: ['The Krag carrier Hammerfall went out with nine hundred crew.', 'Its transponder still answers, in no language of theirs.'],
     bodies: [['krag_stern', -178, 150, 0.35, 1.05], ['krag_mid', 128, -40, -0.3, 1], ['krag_bow', -150, -270, -0.75, 1], ['rock_ball', 40, 260, 1.2, 0.6], ['rock_ball', -210, -60, 3.1, 0.55]],
     parts: [{ id: 'watcher', kind: 'mast', on: 0, dx: 34, dy: 4 }, { id: 'spitter', kind: 'launcher', on: 1, dx: 20, dy: 0 }, { id: 'tooth', kind: 'flak', on: 2, dx: 0, dy: 0 }],
     links: [['watcher', 'spitter'], ['watcher', 'tooth']] },
 
   shut_eye: { name: 'Temple of the Shut Eye', type: 'alien_derelict', danger: 6,
-    lore: ['The door has been closed since before the first chart.', 'The lamps beside it are lit fresh every day.'],
+    tough: 1, fierce: 1, gun: 1, lore: ['The door has been closed since before the first chart.', 'The lamps beside it are lit fresh every day.'],
     bodies: [['temple', 0, -330, 0, 0.95], ['rock_table', -196, 130, 1.4, 0.86], ['rock_table', 200, 150, 3.4, 0.86], ['gate', 0, 380, 0, 1], ['rock_tall', 0, -10, 1.1, 0.95]],
     parts: [{ id: 'gaze', kind: 'ion', on: 4 }, { id: 'left', kind: 'twin', on: 1 }, { id: 'right', kind: 'twin', on: 2 }, { id: 'claw', kind: 'flak', on: 0, dx: 0, dy: 104 }],
     links: [['left', 'gaze'], ['right', 'gaze']] },
 
   black_choir: { name: 'The Black Choir', type: 'asteroid_cluster', danger: 7,
-    lore: ['Pilots hear singing on the open band out here.', 'Those who went closer to listen are part of it now.'],
+    tough: 1, fierce: 1, gun: 1, lore: ['Pilots hear singing on the open band out here.', 'Those who went closer to listen are part of it now.'],
     bodies: [['rock_table', 0, -40, 0.6, 1.35], ['rock_table', -224, 250, 2.2, 0.84], ['rock_table', 226, 256, 0.2, 0.84], ['rock_tall', -226, -290, 0.4, 0.95], ['rock_table', 222, -270, 1.3, 0.92], ['rock_long', 0, -470, 0.1, 0.95], ['rock_ball', 0, 330, 1.7, 0.8]],
     parts: [{ id: 'choir', kind: 'core', on: 0 }, { id: 'east', kind: 'twin', on: 2 }, { id: 'west', kind: 'twin', on: 1 }, { id: 'watcher', kind: 'mast', on: 3 }, { id: 'brood', kind: 'hive', on: 4, dx: 0, dy: 6 }, { id: 'hymn', kind: 'launcher', on: 5, dx: -62, dy: 0 }, { id: 'store', kind: 'silo', on: 5, dx: 62, dy: 0 }, { id: 'gaze', kind: 'ion', on: 6 }],
     links: [['east', 'hymn'], ['west', 'hymn'], ['watcher', 'hymn'], ['watcher', 'gaze'], ['store', 'hymn'], ['choir', 'east'], ['choir', 'west'], ['choir', 'watcher'], ['choir', 'brood'], ['choir', 'store']] },
