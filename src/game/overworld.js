@@ -855,8 +855,8 @@ const OVERWORLD = (() => {
   function lightCave(world) { const { plan } = world.room; world.E = [...world.E.filter(e => !e.glim), ...[...plan.things, ...plan.placed.values()].filter(t => t.P.glow).map(t => ({ kind: 'deco', glim: 1, light: t.P.glow[2], x: t.at.x, y: t.at.y }))]; }
   // The rule of this cave, if it has one (land_caves.js says what it may do).
   function tickRule(dt) {
-    const R = w.room.plan.def.rule, p = w.player, x = p.x / T, y = p.y / T; if (!R) return; const q = w.ruled = w.ruled || { R, t: 0, stand: {}, mem: {}, say: text => say(text, '#cfd8ff', 3) };
-    Object.assign(q, { t: q.t + dt, dt, hour: w.sv.time, x, y, go: [p.vx, p.vy] }); R.tick(q); [p.vx, p.vy] = q.go; const now = JSON.stringify(q.stand); if (q.now === now) return;
+    const R = w.room.plan.def.rule, p = w.player, x = p.x / T, y = p.y / T; if (!R) return; const q = w.ruled = w.ruled || { R, t: 0, stand: {}, mem: {}, say: text => say(text, '#cfd8ff', 3), ground: w.room.plan.ground, free: (a, b) => walkable(w, a, b) };
+    Object.assign(q, { t: q.t + dt, dt, hour: w.sv.time, x, y, go: [p.vx, p.vy] }); R.tick(q); [p.vx, p.vy] = q.go; if (q.halt) { q.halt = 0; p.path = null; p.wpT = 0; p.wpD = null; p.queue = null; if (p.act && Math.hypot(p.act.x - p.x, p.act.y - p.y) > p.act.range) p.act = null; } const now = JSON.stringify(q.stand); if (q.now === now) return;
     const here = Object.values(q.stand).some(([id, a, b]) => !LandPieces.PIECES[id].walk && Math.hypot(a + 0.5 - x, b + 0.5 - y) < 1); if (!here) { q.now = now; q.stands = JSON.parse(now); rebuildSolid(w); }   // nothing is set on the hero: it waits until they have gone on
   }
   const isGone = (world, e) => !!e.in || !!((e.kind === 'node' || e.kind === 'site') && world.sv.gone[e.id]);
@@ -942,8 +942,10 @@ const OVERWORLD = (() => {
     }
     return out;
   }
+  // Nobody goes over smooth ice who can go round it.
   function findTilePath(world, fx, fy, tx, ty, only) {
-    if (!inMap(tx, ty)) return null;
+    if (!inMap(tx, ty)) return null; const P = world.room && world.room.plan;
+    if (!only && P && P.def && P.def.ice && [[fx, fy], [tx, ty]].every(q => P.ground(...q) !== 'ice')) { const dry = findTilePath(world, fx, fy, tx, ty, (x, y) => P.ground(x, y) !== 'ice'), end = dry && dry[dry.length - 1]; if (dry && (!end || Math.abs(end.x / T - tx - 0.5) + Math.abs(end.y / T - ty - 0.5) < 2.1)) return dry; }
     const goal = new Set();
     if (walkable(world, tx, ty)) goal.add(idx(tx, ty));
     else for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (walkable(world, tx + dx, ty + dy)) goal.add(idx(tx + dx, ty + dy));
@@ -3848,7 +3850,7 @@ const OVERWORLD = (() => {
     const moved = Math.hypot(p.x - ox, p.y - oy);
     if (job) job.step -= Math.max(moved, spd * dt * 0.8);   // blocked: give up soon
     if (p.swing && (job || p.swing.u > 0.4)) faceToward(p, p.swing.a.x, p.swing.a.y);
-    if (dt > 0) p.speed += (moved / dt - p.speed) * Math.min(1, dt * 20);
+    if (dt > 0) p.speed += ((w.ruled && w.ruled.glide ? 0 : moved) / dt - p.speed) * Math.min(1, dt * 20);
     p.heading += Math.atan2(Math.sin(p.headTo - p.heading), Math.cos(p.headTo - p.heading)) * Math.min(1, dt * 16);
     p.walking = p.speed > 8;
     if (!p.walking) { p.gait = 0; p.foot = null; if (!moved) p.speed = 0; }
