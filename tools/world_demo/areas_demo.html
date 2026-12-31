@@ -13580,11 +13580,11 @@ const LandRig = (() => {
   const turn = (v, q) => q ? [-v[2], v[1], v[0]] : v, VIEWS = [0, 1].map(q => ({ id: 'land' + q, right: turn(V.right, q), up: turn(V.up, q), eye: turn(V.eye, q), sun: turn(SUN, q), soft: 0.07 }));
 
   // ── the ground's colours ────────────────────────────────────────────────
-  // grass: the body of it, where the sun has bleached it, in the hollows · earth: light, dark · stone: three of the paving, its joints · rock: light, dark · soil · water: by the bank, deep · the haze it fades into · foam: the light on its water, times this · snow: from how high the mountains carry it, units
+  // grass: the body of it, where the sun has bleached it, in the hollows · earth: light, dark · stone: three of the paving, its joints · rock: light, dark · soil · water: by the bank, deep · the haze it fades into · foam: the light on its water, times this · hot: its water is fire, and lights the night in this colour · snow: from how high the mountains carry it, units
   const GROUNDS = {
     mira: { grass: [0x769448, 0x8da854, 0x5f8044], earth: [0xb98d5e, 0x9f7449], stone: [0xb4a792, 0xa0927e, 0xc6b9a2, 0x7a6a4e], rock: [0xb7a68c, 0x94826a], soil: [0x7a4c30], water: [0x5fb0a8, 0x2f7f8c], haze: 0xb4c6c6 },
     mira_cave: { grass: [0x3f8a6c, 0x58ab84, 0x2f6f58], earth: [0x7d7062, 0x63574c], stone: [0x8d8274, 0x776c60, 0x9d9284, 0x40372f], rock: [0x8a7c6e, 0x5e5247], soil: [0x3a2c22], water: [0x3fa4a4, 0x1c5f72], haze: 0x050408 },
-    cinder: { grass: [0x51474a, 0x685b5b, 0x37302f], earth: [0x7a5546, 0x604135], stone: [0x655a5c, 0x544a4d, 0x786b6b, 0xd8561e], rock: [0x5e5054, 0x3e3439], soil: [0x3a2826], water: [0xff9a3c, 0xc03a16], haze: 0x7c5e54, foam: [1.35, 0.95, 0.5], snow: 99 },
+    cinder: { grass: [0x51474a, 0x685b5b, 0x37302f], earth: [0x7a5546, 0x604135], stone: [0x655a5c, 0x544a4d, 0x786b6b, 0xd8561e], rock: [0x5e5054, 0x3e3439], soil: [0x3a2826], water: [0xff9a3c, 0xc03a16], haze: 0x7c5e54, foam: [1.35, 0.95, 0.5], snow: 99, hot: [1, 0.42, 0.14] },
     cinder_cave: { grass: [0x5c4440, 0x76544c, 0x45332f], earth: [0x74564a, 0x594038], stone: [0x80706c, 0x6a5c59, 0x948480, 0x382b29], rock: [0x7a6058, 0x4e3c38], soil: [0x33201c], water: [0xff8a30, 0xa82f12], haze: 0x080303, foam: [1.35, 0.95, 0.5] },
     sorn: { grass: [0xcaa574, 0xd8b686, 0xb8946a], earth: [0xbe8c60, 0xa3724a], stone: [0xcdbda0, 0xb8a78a, 0xdccdb2, 0x8a785a], rock: [0xc99a6e, 0xa0744e], soil: [0x94623c], water: [0x5fb8b8, 0x2f8a9c], haze: 0xdcc6a2, snow: 99 },
     sorn_cave: { grass: [0x9c7c54, 0xb09064, 0x7c6142], earth: [0x927454, 0x735a40], stone: [0x9c8a70, 0x867559, 0xaf9e82, 0x4c3f2e], rock: [0x9a7650, 0x6a4f36], soil: [0x4a3220], water: [0x3fa4a4, 0x1c5f72], haze: 0x080502 },
@@ -13824,8 +13824,10 @@ const LandRig = (() => {
     }
     // a thing with its picture: foot, the floor it takes; at, dark: what its picture and its shadow cover
     const stand = (pic, x, y, lift, foot) => { const p = V.to(x, y, lift), X = near(p.x), Y = near(p.y), on = b => b && { x: X + b.x, y: Y + b.y, w: b.w, h: b.h }; return { pic, x: X, y: Y, foot, at: on(pic.box), dark: on(pic.shadeBox) }; };
+    // Water that burns lights its banks after dark: a lamp every few tiles of it.
+    function embers() { const out = [], n = def.rim || 0; for (let y = -n; y < P.h + n; y += 3) for (let x = -n + (y / 3 & 1) * 2; x < P.w + n; x += 4) if (P.ground(x, y) === 'water') { const p = V.to((x + 0.5) * T, (y + 0.5) * T, 0); out.push({ x: p.x, y: p.y, r: 120, c: G.hot }); } return out; }
     // What reaches into each square of the picture. up() takes a thing in, down() takes it out; false without a graphics card.
-    const things = new Map(), sails = new Set(), smoke = new Set(), glows = new Set(), lamps = new Set(), heap = new Map(), cell = (i, j) => i * 4096 + j, none = [], cells = (q, f) => { const b = q.at, d = q.dark || b, k = v => floor(v / CH); for (let j = k(min(b.y, d.y)); j <= k(max(b.y + b.h, d.y + d.h)); j++) for (let i = k(min(b.x, d.x)); i <= k(max(b.x + b.w, d.x + d.w)); i++) f(cell(i, j)); };
+    const things = new Map(), sails = new Set(), smoke = new Set(), glows = new Set(), lamps = new Set(G.hot && !def.cave ? embers() : []), heap = new Map(), cell = (i, j) => i * 4096 + j, none = [], cells = (q, f) => { const b = q.at, d = q.dark || b, k = v => floor(v / CH); for (let j = k(min(b.y, d.y)); j <= k(max(b.y + b.h, d.y + d.h)); j++) for (let i = k(min(b.x, d.x)); i <= k(max(b.x + b.w, d.x + d.w)); i++) f(cell(i, j)); };
     function up(t) {
       const pic = t.id === 'ship' ? parked(t, S) : picture(t.id, t.many, t.q, def.world, S); if (!pic) return false; const q = stand(pic, t.at.x, t.at.y, t.box.lift, t.box); q.t = t; q.mist = P.mist((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2); q.own = []; const own = (set, v) => { set.add(v); q.own.push([set, v]); };
       if (t.P.glow) own(glows, { x: q.x, y: q.y - t.P.glow[1] * UNIT * V.up[1], r: t.P.glow[2], col: t.P.glow[0], beam: t.P.beam }); for (const m of pic.smoke) own(smoke, { x: q.x + m.x, y: q.y + m.y }); for (const m of pic.lights || none) own(lamps, { x: q.x + m.x, y: q.y + m.y, r: m.r, c: m.c });
@@ -17623,7 +17625,7 @@ const OVERWORLD = (() => {
     }
     const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42) / far(); }
     const h0 = e.way ? 0 : q.plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T);
-    for (let i = 24; i >= 0; i--) { const h = h0 + b.high * i / 24, p = q.plan.view.from(at.x - q.x, at.y - q.y, h); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return 1 - h / 100; } return 9;   // the higher the line of sight meets it, the nearer: a bed before the hearth behind it
+    for (let i = 24; i >= 0; i--) { const h = h0 + b.high * i / 24, p = q.plan.view.from(at.x - q.x, at.y - q.y, h); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return 1 - h * 0.01; } return 9;   // of two the finger goes through, the one before the other
   }
   function spriteBox(e) { if (e.pic) { const q = e.pic, x0 = (e.tx - q.left) * T, y1 = (e.ty + 1) * T; return { x0, x1: x0 + q.fw * T, y0: y1 - q.top, y1, w: q.fw * T, h: q.top }; } const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
   function entH(e) { return e.h || 64; }
