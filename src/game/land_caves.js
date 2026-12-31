@@ -15,7 +15,9 @@
 //   rule   what a cave does by itself, for one made by hand as well (def.rule): its own data and one function tick(q), called with every
 //          step of whoever is in it. q: { R the rule, t seconds since one came in, dt, hour, x, y the hero in tiles, go: [x, y] his step
 //          -1..1, which may be changed, stand: { name: [piece, x, y, { kind }] } what the rule has standing there, which may be changed
-//          and shuts the way if the piece does, mem: {} its own memory for this stay, say(text) }. Nothing is ever set on the hero.
+//          and shuts the way if the piece does, mem: {} its own memory for this stay, say(text), ground(x, y), free(x, y): what a tile is, and
+//          whether one can stand on it, halt: set to 1, the walk that was ordered is over, glide: 1 while he moves without his feet }. Nothing is ever set on the hero.
+//          An area under the sky may have one as well.
 const LandCaves = (() => {
   'use strict';
   const range = (n, f) => Array.from({ length: n }, (_, i) => f(i)), NAMES = { ore: 'Ore', crystal: 'Crystal', rubble: 'Rubble' };

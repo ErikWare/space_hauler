@@ -9,7 +9,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), sorted = l => [.
 const INSIDE = { barn: 'stall', homestead: 'rest', cottage: 'home' }, HOMES = ['h1', 'h2', 'h3', 'h4', 'h5'];
 
 function visit(state, on = 'mira') {
-  const P = load(on === 'mira' ? { 'mira-areas': JSON.stringify({ state, at: ['home', 59, 75] }) } : {}), { OVERWORLD: O, T, run, world, input } = P, S = on === 'mira' ? P.S : state; const { mira } = P.LandAreas.WORLDS, { home } = mira.areas; if (!P.LandAreas.WORLDS[on]) P.LandAreas.WORLDS[on] = { ...mira, areas: { ...mira.areas, home: { ...home, bare: [] } } }; if (on !== 'mira') { P.DEMO.step = dt => O.tick(dt, S); O.land(S, on); }
+  const P = load(on === 'mira' ? { 'mira-areas': JSON.stringify({ state, at: ['home', 59, 75] }) } : {}), { OVERWORLD: O, T, run, world, input } = P, S = on === 'mira' ? P.S : state; if (on !== 'mira') { const { mira } = P.LandAreas.WORLDS, { home } = mira.areas; P.LandAreas.WORLDS[on] = P.LandAreas.WORLDS[on] || { ...mira, areas: { ...mira.areas, home: { ...home, bare: [] } } }; P.DEMO.step = dt => O.tick(dt, S); O.land(S, on); }
   const still = () => { O.release(); input.ax = input.ay = 0; run(() => !world().fadeDir && !world().sculpt, 8); world().card = null; };
   const quiet = () => { const w = world(); w.dlg = w.journal = null; for (const n of w.npcs) n.later = 1; }, stick = ([x, y]) => { let best = null; for (let i = 0; i < 64; i++) { const c = Math.cos(i / 32 * Math.PI), s = Math.sin(i / 32 * Math.PI), [u, v] = world().room.plan.view.steer(c, s), k = (u * x + v * y) / (Math.hypot(u, v) || 1); if (!best || k > best[0]) best = [k, c, s]; } return best.slice(1); };
   const go = id => { if (world().room.b) out(); const { byId, areas: { L } } = world().top || world(), a = byId[id].area || L.home; if (world().room.area !== a) O._goArea(a, ...(a === L.home ? [L.areas[a].start.x, L.areas[a].start.y] : Object.values(L.areas[a].ways)[0].out)); still(); quiet(); return world().byId[id]; };
@@ -30,7 +30,7 @@ function visit(state, on = 'mira') {
   };
   return { ...P, S, go, enter, out, useAll, quiet, still, seen, standing };
 }
-// A world without land of its own is played on Mira's, with its own buildings; of every world but her the rooms are seen at one hour of the evening.
+// A world that has no land of its own yet is played on Mira's, with its own buildings, and all but Mira at one hour of the evening.
 // What Mira's layout takes away of her own old map (`bare`) is hers alone: a homestead of theirs may lie there.
 const T0 = Date.now(); for (const on of ['mira', 'dusk', 'cinder', 'sorn', 'vesper', 'selene']) { const list = uses(on), hours = on === 'mira' ? HOURS : [22]; let done = 0, met = 0;
 for (const time of hours) {
