@@ -14,6 +14,9 @@
 //     at           [x, y]: where its first tile lies on the map of the whole world, in tiles
 //     ways         { id: { at: [x0, y0, x1, y1], to: area, into: id of the way there, out: [x, y] } }: tiles at the edge that lead on, the
 //                  way one comes out of in the other area, and the tile one stands on after coming in through this one. out lies clear of at
+//                  asks: 1: nobody walks through by chance, its door or pit asks first
+//     ikind        the place under the ground this is, a kind of content/caves.js (land_caves.js): it is on no map but its own
+//     caves        in WORLDS[key], { kind: { earth, grows, walls, rule } }: what this world's caves have of their own (land_caves.js)
 //     kept         [[id, x, y, { turn, piece }], ...]: things of today's map that stand in this area, by the name they have in the save; their
 //                  tile is the one of their door. In the home area: only those that do not stay where they are
 //     bare         [[x0, y0, x1, y1], ...], home only: where nothing of today's map stands any more but what the kept lists name
@@ -48,7 +51,8 @@ const LandAreas = (() => {
     site: { ruin_hut: 'house_1' }, prop: { bush_round: 'bush', flower_pink: 'wild', flower_white: 'wild', grass_tuft_a: 'sedge', grass_tuft_b: 'sedge', stone_mossy: 'fern' },
   };
   const USE = { bed: 'house_1', barn: 'barn', shop: 'house_2', board: 'house_3', cantina: 'house_2', cottage: 'house_1', forge: 'house_1', stall: 'stock', craft: 'stock' };
-  const NODE = { tree: ['oak', 'pine', 'birch'], rock: ['boulder'], berry: ['bush'], ore: ['ore'], crystal: ['crystals'] }, KIND = { ship: 'ship', relic: 'glyph', chest: 'chest', site: 'stock', door: 'mouth', landmark: 'glyph', well: 'well' };
+  const NODE = { tree: ['oak', 'pine', 'birch'], rock: ['boulder'], berry: ['bush'], ore: ['ore'], crystal: ['crystals'] }, KIND = { ship: 'ship', relic: 'glyph', chest: 'chest', site: 'stock', landmark: 'glyph', well: 'well', shrine: 'records', pickup: 'core' };
+  const DOOR = { cave: 'mouth', wreck: 'hatch', ruin: 'old_hall', vault: 'vault' };   // the ways under the ground
   const looks = {};                                                   // per set of pictures: name of the picture to pieces
   const artOf = set => looks[set] = looks[set] || Object.fromEntries(Object.entries(ART).flatMap(([k, v]) => Object.entries(v).map(([n, p]) => [k + '_' + set + '_' + n, p])));
   const models = Object.fromEntries(Object.entries(LandPieces.PIECES).filter(([, P]) => P.model).map(([id, P]) => [P.model.id || P.model, id]));
@@ -59,7 +63,7 @@ const LandAreas = (() => {
     if (e.kind === 'node') { const l = NODE[e.node]; return one(l[l.length > 1 ? (x * 7 + y * 13) % l.length : 0], e.node === 'berry' ? { kind: 1 } : null); }
     const art = artOf(set)[e.key]; if (Array.isArray(art)) return art.map((id, i) => ({ id, x: x - Math.floor(e.fw / 2) + i, y, o }));
     if (e.pen && e.fw > 2) return [{ id: 'trough', x, y: y - e.fh + 1, o }];   // the inside of the pen
-    const id = (e.kind === 'bldg' && USE[e.use]) || KIND[e.kind] || art; if (!id && e.kind === 'prop' && e.solid) return Array.from({ length: e.fw || 1 }, (_, i) => ({ id: 'fence', x: x - Math.floor((e.fw || 1) / 2) + i, y, o }));   // a shut gate, or whatever else stood in the way
+    const id = (e.kind === 'bldg' && USE[e.use]) || DOOR[e.ikind] || KIND[e.kind] || art; if (!id && e.kind === 'prop' && e.solid) return Array.from({ length: e.fw || 1 }, (_, i) => ({ id: 'fence', x: x - Math.floor((e.fw || 1) / 2) + i, y, o }));   // a shut gate, or whatever else stood in the way
     return id ? one(id, e.kind === 'chest' ? { kind: +!!e.opened } : null) : null;
   }
   return { WORLDS, area, way, box, stand };

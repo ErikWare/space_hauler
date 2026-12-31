@@ -24,5 +24,5 @@ if __name__ == "__main__":
     path, text = mira.build(HERE, "areas_demo.html", {}, sources=more, template="areas_template.html")
     assert text.count("/*AREAS*/") == 1
     with open(path, "w", encoding="utf-8") as f:
-        f.write(text.replace("/*AREAS*/", mira.read(HERE, "areas.js")))
+        f.write(text.replace("/*AREAS*/", mira.read(HERE, "patch.js") + mira.read(HERE, "areas.js")))
     print(path, len(text) // 1024, "KB")
