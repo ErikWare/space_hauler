@@ -48,6 +48,7 @@ Object.assign(GAME, {
       // ---- world ----
       clock: this.clock(),   // seconds of play; the times below are read against it (game/outposts.js)
       squads: s.squads.filter(q => Object.keys(q.lost).length).map(q => ({ k: q.k, lost: q.lost })),   // killed ships of the map's packs (game/encounters.js)
+      sectors: s.sectors.filter(q => q.paid).map(q => ({ id: q.id, hitAt: q.hitAt })),   // those that were cleared once (game/sectors.js)
       enemyBases: s.enemyBases.map(b => ({ id: b.id, hull: b.hp.hull, destroyed: b.destroyed, lost: b.lost })),
       outposts: s.outposts.map(o => (this._noteGuards(o), { id: o.id, owner: o.owner, faction: o.faction,
         guards: o.guardRecs, patrolLost: o.patrolLost,
@@ -217,6 +218,7 @@ Object.assign(GAME, {
       const b = s.enemyBases.find(b => b.id === rec.id); if (!b) continue;
       b.hp.hull = clamp(+rec.hull || 0, 0, b.hp.hullMax); b.destroyed = !!rec.destroyed; b.lost = rec.lost || [];
     }
+    for (const rec of data.sectors || []) { const q = s.sectors.find(q => q.id === rec.id); if (q) { q.paid = true; q.hitAt = rec.hitAt; } }
     // ---- outposts (deterministic world gen → records match by id) ----
     // The worlds of July 2026 had up to 258 outposts, today's has 247: one the player held beyond that
     // moves to a free platform, with its modules and drones.

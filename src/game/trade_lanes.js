@@ -397,7 +397,7 @@ Object.assign(GAME, {
     if (idx >= marks.length) { d._laneWavesDone = true; return; }
     if (click >= marks[idx] && click !== d._lastWaveClick) {
       d._lastWaveClick = click;
-      this._beginTradeWave(d, idx);
+      if (this.quiet(this.dronePos(d))) d.waveIdx = idx + 1; else this._beginTradeWave(d, idx);
     }
   },
   _beginTradeWave(d, idx) {

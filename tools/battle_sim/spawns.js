@@ -52,6 +52,15 @@ const SPAWNS = (() => {
     say(again[0] === n - 2 && again[1] === full - 2 && b2.lost.length === 2, 'and after a reload (' + again.join(', ') + ')');
     step(...far); s.t += CONFIG.home.outpost.dead + 5; step(...far); step(o.x + 3000, o.y); say(o2._ships.length === n && alive(o2, q2, b2)[1] === full && !b2.lost.length, 'after ' + CONFIG.home.outpost.dead / 60 + ' minutes of play they are replaced');
 
+    // Half an hour through a cleared sector, from place to place: no enemy wakes, comes or shoots. The same flight before it was cleared, a sixth of it, must meet some.
+    const flight = (clear, t) => {
+      GAME.init(); setSeed(3); s = GAME.state; Object.assign(s, { titleOpen: false, tutorialDone: true, docked: false, rocks: [], fields: [], obstacles: [] }); const has = q => s.squads.filter(k => GAME.sectorAt(k.x, k.y) === q).length;
+      const q = s.sectors.reduce((m, q) => has(q) > has(m) ? q : m), met = new Set(); let leg = 0; s.x = q.main.x + 300; s.y = q.main.y; if (clear) for (const o of q.places) GAME.captureOutpost(o);
+      for (let i = 0; i < t * 30; i++) { const p = q.places[leg % q.places.length], dx = p.x + 300 - s.x, dy = p.y - s.y, d = Math.hypot(dx, dy); if (d < 100) leg++; else { s.x += dx / d * 30; s.y += dy / d * 30; } s.vx = s.vy = 0; s.fuel = s.fuelMax; s.dead = false; s.hp.hull = s.hp.hullMax; GAME.update(1 / 30); if (i % 10 === 0) for (const a of s.aliens) if (a.state !== 'IDLE' && a.hp.hull > 0 && GAME.sectorAt(a.x, a.y) === q) met.add(a); }
+      return [met.size, q, leg];
+    };
+    { const [calm, q, legs] = flight(true, 1800), [wild] = flight(false, 300); say(!calm && wild > 5, 'cleared, ' + q.id + ' (' + q.kind.name + ', with a pack of the map) sends ' + calm + ' enemies in 30 minutes and ' + legs + ' flights from place to place; before that ' + wild + ' in five'); }
+
     // Every kind of home: woken, led away faster than they fly, out of sight. They follow to the limit, stop shooting, and are back at their posts.
     for (const kind of Object.keys(CONFIG.home)) {
       GAME.init(); setSeed(11); s = GAME.state; Object.assign(s, { titleOpen: false, tutorialDone: true, docked: false, obstacles: [], npcTraders: [], rocks: [], fields: [], junk: [] });
