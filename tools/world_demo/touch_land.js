@@ -80,10 +80,6 @@ const PLAY = {
     await g.go(edge, async () => await g.area() === wild); g.say(await g.area() === wild, 'did not come into the wilds'); await g.calm(); await g.shot('wild');
   },
 };
-// A save in which the build before had opened all of the world (old_<world>.json): everything as it was, and still there after a night and a flight.
-const OLD = ['cinder', 'vesper'].includes(KEY) && require('./old_' + KEY + '.json')[KEY], kept = async g => {
-  const now = await get(g, () => { const w = OVERWORLD._world(), { sv } = w.top || w; return [sv.quests, sv.flags, sv.inv, sv.gone]; }), was = [OLD.quests, OLD.flags, OLD.inv, OLD.gone]; was.forEach((o, i) => { for (const k in o) g.say(JSON.stringify(now[i][k]) === JSON.stringify(o[k]), 'the old save had ' + k + ' ' + JSON.stringify(o[k]) + ', now ' + JSON.stringify(now[i][k])); }); await g.shot('landed'); await PLAY.sleep(g);
-};
 // What only one world has.
 // What stands out there, and the thing to do at each.
 const marks = async (g, list) => { for (const [area, id] of list) { await walk(g, area); await mark(g, id); } };
@@ -119,7 +115,7 @@ const OWN = {
       await walk(g, 'path'); await g.shot('path'); await walk(g, 'roots'); await g.p.waitForTimeout(2500); await g.shot('sings'); await walk(g, 'heart'); await g.p.waitForTimeout(2500); await g.shot('heart'); await walk(g, 'crown'); await g.shot('crown'); await g.get('relic_7', 'relic_relic_7'); await walk(g, 'path'); await g.shot('nest'); await g.get('f_path_nest'); await g.shot('chest');
       g.say(await g.go([60, 35], g.asked), 'nobody is asked at the stair'); await g.shot('down'); await g.answer(0); await g.p.waitForFunction(() => OVERWORLD._world().room.area === 'crown' && there(), null, { timeout: 20000 });
     },
-    marks: g => marks(g, [['grove', 'lm_vesper_choir'], ['grove', 'lm_vesper_steps'], ['caps', 'lm_vesper_caps'], ['listen', 'lm_vesper_listener']]), kept,
+    marks: g => marks(g, [['grove', 'lm_vesper_choir'], ['grove', 'lm_vesper_steps'], ['caps', 'lm_vesper_caps'], ['listen', 'lm_vesper_listener']]),
     async hidden(g) { await walk(g, 'grove'); await g.get('f_grove_glade'); await g.shot('glade'); await walk(g, 'caps'); await g.get('f_caps_islet'); await g.shot('islet'); },
     async town(g) { await walk(g, 'town'); await g.get('relic_0', 'relic_relic_0'); await g.shot('over-the-falls'); },
   },
@@ -131,9 +127,11 @@ const OWN = {
     },
     marks: g => marks(g, [['wood', 'lm_cinder_statue'], ['shore', 'lm_cinder_organ'], ['shore', 'lm_cinder_peak']]),
     async rooms(g) { await walk(g, 'town'); for (const id of ['h6', 'guild', 'cantina']) await CAVES.inside(g, id); },
-    kept,
   },
-}[KEY];
+}[KEY], OLD = { cinder: 1, dusk: 1, vesper: 1 }[KEY] && require('./old_' + KEY + '.json')[KEY];
+if (OLD) PLAY.kept = async g => {   // a save in which the build before had all of this world opened: everything as it was, and still there after a night and a flight
+  const now = await get(g, () => { const w = OVERWORLD._world(), { sv } = w.top || w; return [sv.quests, sv.flags, sv.inv, sv.gone, sv.crops, sv.plots]; }), was = [OLD.quests, OLD.flags, OLD.inv, OLD.gone, OLD.crops, OLD.plots]; was.forEach((o, i) => { for (const k in o) g.say(JSON.stringify(now[i][k]) === JSON.stringify(o[k]), 'the old save had ' + k + ' ' + JSON.stringify(o[k]) + ', now ' + JSON.stringify(now[i][k])); }); await g.shot('landed'); await PLAY.sleep(g);
+};
 Object.assign(PLAY, OWN); const SAVES = { ...Object.fromEntries(Object.keys(PLAY).map(k => [k, FULL])), farm: NEW, finds: NEW, quest: KEY === 'mira' ? HALF : NEW, ...(KEY === 'mira' ? { job: HALF, falls: HALF } : KEY === 'dusk' ? { job: HALF, sleep: HALF, vault: HALF } : {}) };
 const slot = s => { window.topAreas = () => (w => (w.top || w).areas)(OVERWORLD._world()); if (!localStorage.getItem('space_hauler_save_1')) localStorage.setItem('space_hauler_save_1', JSON.stringify(s)); };
 const saved = act => { const s = saveOf(SAVES[act]); if (act === 'kept') s.overworld[KEY] = OLD; return s; };

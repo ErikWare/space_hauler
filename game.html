@@ -65772,7 +65772,12 @@ const OVERWORLD = (() => {
   let _testing = false;
   function autosave() { if (_testing) return; try { if (typeof GAME !== 'undefined' && GAME.saveGame) GAME.saveGame(); } catch (e) { /* soft */ } }
   // Where the beds are: { mw, tilled, crops, sprinklers, lanterns, domes }. At home the save itself, in another area that area's own (land_build.js).
-  const fieldOf = world => world.tract || world.sv;
+  const fieldOf = world => world.tract ? roofed(world, world.tract) : world.sv;
+  // Where crops need a dome, the beds on land of one's own come with theirs: side by side in threes over whatever is dug there.
+  function roofed(world, t) {
+    const now = t.version + '/' + t.tilled.length; if (t.roofs === now || (ruleOf(world) || {}).piece !== 'dome') return t; t.roofs = now; t.domes = {}; const left = new Set(t.tilled);
+    for (const i of [...t.tilled].sort((a, b) => a - b)) if (left.has(i)) { t.domes[i + 1 + t.mw] = 1; for (const k of [0, 1, 2]) for (const n of [0, 1, 2]) left.delete(i + k + n * t.mw); } return t;
+  }
   // Every land with beds, home first, each as a world to ask about its beds.
   const farmed = top => [top, ...(top.areas ? Object.keys(top.sv.areas).filter(id => top.sv.areas[id].claimed && defOf(top, id)).map(id => Object.assign(Object.create(top), { tract: tractOf(top, id) })) : [])];
   const ruleOf = (world) => world.sv.flags.rules ? RULES[world.key] : null;
@@ -66312,7 +66317,7 @@ const OVERWORLD = (() => {
     });
     if (world.vault && world.vault.panel) out.push({ key: 'panel', id: panelLit(world) ? 'vault_panel_lit' : 'vault_panel', x: world.vault.panel[0], y: world.vault.panel[1] });
     for (const [k, [id, x, y, o]] of Object.entries((world.ruled || {}).stands || {})) out.push({ key: 'rule/' + k, id, x, y, o });
-    if (home) for (const [piece, p] of Object.entries(PIECES)) for (const i in sv[p.at]) { const x = i % MW, y = (i / MW) | 0, key = p.at + i; if (p.at === 'domes') for (let n = 0; n < 4; n++) out.push({ key: key + '/' + n, id: 'dome', x: x + (n & 1 ? 1 : -1), y: y + (n & 2 ? 1 : -1), o: { kind: n } }); else out.push({ key, id: piece, x, y }); }
+    if (home || world.tract) for (const [piece, p] of Object.entries(home ? PIECES : { dome: PIECES.dome })) for (const i in (home ? sv : fieldOf(world))[p.at]) { const x = i % MW, y = (i / MW) | 0, key = p.at + i; if (p.at === 'domes') for (let n = 0; n < 4; n++) out.push({ key: key + '/' + n, id: 'dome', x: x + (n & 1 ? 1 : -1), y: y + (n & 2 ? 1 : -1), o: { kind: n } }); else out.push({ key, id: piece, x, y }); }
     return out;
   }
   // The land says what is in the way, and each thing knows the ground it takes.
@@ -68748,6 +68753,7 @@ const OVERWORLD = (() => {
     const { W, H, EDGE } = CONFIG, bare = typeof document === 'undefined', q = { onPlanet: false, credits: 9999, seedBag: {}, planetCargo: {} }, near_ = (a, b) => Math.abs(a - b) < 0.01;
     const recorder = m => { let st = []; const calls = [], o = { calls, canvas: { width: 0, height: 0 }, save: () => st.push([...m]), restore: () => { m = st.pop() || m; }, translate: (x, y) => { m[2] += x * m[0]; m[3] += y * m[1]; }, scale: (x, y) => { m[0] *= x; m[1] *= y; }, setTransform: (a, b, c, d, e, f) => { m = [a, d, e, f]; }, getTransform: () => ({ a: m[0], d: m[1], e: m[2], f: m[3] }), measureText: t => ({ width: String(t).length * 7 }), createRadialGradient: () => ({ addColorStop() {} }), createLinearGradient: () => ({ addColorStop() {} }) };
       return new Proxy(o, { get: (o, k) => k in o ? o[k] : (...a) => { calls.push([k, m[0], m[1], m[2], m[3], ...a]); }, set: (o, k, v) => { if (k !== 'canvas') o[k] = v; return true; } }); };
+    if (bare) globalThis.Path2D = function () { return recorder([1, 1, 0, 0]); };   // the only world still straight is Selene, whose domes are painted with it
     if (bare) globalThis.document = { createElement: () => { const cv = { width: 0, height: 0 }, g = recorder([1, 1, 0, 0]); g.createImageData = (a, b) => ({ data: new Uint8ClampedArray(a * b * 4) }); cv.getContext = () => g; return cv; }, getElementById: () => ({ width: 780 }) };
     try {
       Object.assign(CONFIG, { W: 390, H: 762, EDGE: { l: 7, r: 11, t: 55, b: 30 } }); land(q, 'mira'); w.fade = w.fadeDir = 0; const p = w.player, K = [2.2, 2.3, 7 * 2.2, 55 * 2.3], big = [408 * 2.2, 847 * 2.3];   // the canvas, device px
@@ -68782,7 +68788,7 @@ const OVERWORLD = (() => {
         enter('cave1' in w.byId ? 'cave1' : 'door_cave1'); back++; run(5); leave(); ck(w === top && ok(back), 'and out of a cave');
         enter('door_cave2'); const v = w.vault; ck(v.pics.floor.run === back, 'the vault has its pictures'); back++; run(200); ck(v.pics.floor.run === back && v.pics.small.every(x => x), 'and gets them back'); leave(); ck(ok(back), 'and out of the vault');
       } finally { swapBack(); revived = CharRig.revived(); }
-    } finally { Object.assign(CONFIG, { W, H, EDGE }); if (bare) delete globalThis.document; _shadow = _glow = _dark = lamps = mm = ui = null; }
+    } finally { Object.assign(CONFIG, { W, H, EDGE }); if (bare) { delete globalThis.document; delete globalThis.Path2D; } _shadow = _glow = _dark = lamps = mm = ui = null; }
   }
   // selfTest: the farming rule of one world, from an older save with crops in every field.
   // selfTest: a full save of this world moved into a layout of bare areas, home and town, saved and loaded again. No bed, piece, plot,
