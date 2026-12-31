@@ -53,13 +53,13 @@ const WAYSIDE = {
 const WAYSIDE_OF = {
   sorn: {
     inn: {
-      name: 'The Last Kettle', who: { name: 'Samira', look: 'way_odda', keeper: 1 },
+      name: 'The Last Kettle', who: { name: 'Samira', look: 'way_samira', keeper: 1 },
       looks: { rest: ['Guest bed', 'Clean sheets, and a bowl of water by the pillow. Out here that is what luxury looks like.'] },
       tales: [[['In, in, before the sand follows you! A bowl costs one story. What did you see out there?', [['A ship standing on its nose', 'And she did not fall over? My grandfather swore she leans a little more each year. Sit, eat.'], ['Lights under the dunes', 'You too! Everybody says it is the heat. At midnight, I ask you? Here, the thick part of the soup.'], ['Sand. A lot of it', 'Ha! An honest traveller. That one is on the house. They are all on the house, but this one more.']]]]],
       after: 'One bowl a day, or the caravans get nothing. If the wind has not moved me by tomorrow, knock again.',
     },
     hut: {
-      name: 'A hermit’s dome', who: { name: 'Idris', look: 'way_fenn' },
+      name: 'A hermit’s dome', who: { name: 'Idris', look: 'way_idris' },
       looks: { read: ['Shelf', 'Jars of sand, forty shades of it, each with the name of a dune.'], rest: ['Cot', 'A mat and a folded sail. It smells of salt, and the sea is nowhere near.'] },
       tales: [
         [['A guest! I keep a riddle for guests. I walk all day over the dunes and leave no track.', [['The wind', 'The wind moves half the dune along! Look again.', { no: 1 }], ['The shadow of a cloud', 'A cloud’s shadow. You have waited for one too, I see. Take these, they need less rain than most.'], ['A lizard', 'A lizard signs its name at every step. Try again, the tea is still hot.', { no: 1 }]]]],
