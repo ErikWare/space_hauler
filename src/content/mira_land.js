@@ -39,7 +39,7 @@ const LANDS = {};
         ],
         spots: { 6: [[58, 77], [56, 79], [59, 73]] },
         clear: [[48, 61, 58, 66], [54, 72, 61, 79], [56, 92, 68, 97], [53, 80, 60, 91]],
-        woods: [[62, 44, 83, 52, 0.12, ['oak', 'birch', 'birch', 'bush'], 1.4], [62, 44, 90, 66, 0.3, ['wild', 'wild', 'sedge', 'fern'], 0.2], [40, 74, 52, 95, 0.22, ['oak', 'birch', 'bush', 'pine', 'fern'], 0.9], [61, 89, 71, 91, 0.4, ['bush', 'pine', 'fern'], 0.3], [92, 1, 111, 40, 0.1, TREES, 1.1], ...around(150, 120, 0.5), [6, 4, 145, 116, 0.06, LOW, 0.3], [40, 74, 95, 119, 0.4, ['reeds']], [80, 0, 95, 73, 0.4, ['reeds']]],
+        woods: [[62, 44, 83, 52, 0.12, ['oak', 'birch', 'birch', 'bush'], 1.4], [62, 44, 90, 66, 0.3, ['wild', 'wild', 'sedge', 'fern'], 0.2], [40, 74, 52, 95, 0.22, ['oak', 'birch', 'bush', 'pine', 'fern'], 0.9], [61, 89, 71, 91, 0.4, ['bush', 'pine', 'fern'], 0.3], [92, 1, 111, 40, 0.1, TREES, 1.1], ...around(150, 120, 0.5), [6, 4, 145, 116, 0.06, LOW, 0.3], [40, 74, 95, 119, 0.4, ['reeds']], [80, 0, 95, 73, 0.4, ['reeds']], [38, 40, 55, 57, 0.08, ['birch', 'oak', 'bush', 'boulder'], 1.4]],   // a new row goes last: the dice of a row hang on its place in the list
       },
       // A wild wood beside home, with a hill at its back and a stream along its side: whoever has its deed can clear it, power it and build.
       north: {

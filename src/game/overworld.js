@@ -1721,10 +1721,10 @@ const OVERWORLD = (() => {
   // by stays shut until one has left it or let go of the stick, so nobody is thrown back.
   const SWIFT = 12, NEARER = 6, SOON = 18, ROUGH = 0.6;                // fades a second; tiles a second way must be nearer before it is made ready instead; how near a way must be for the ground behind it to be painted, and how finely: it gets sharp as one walks in
   const beyond = ([x0, y0, x1, y1], x, y) => Math.hypot(Math.max(x0 - x, x - x1 - 1, 0), Math.max(y0 - y, y - y1 - 1, 0));   // tiles from a way
-  // Into a building: its room is made ready while one comes near, and whoever pushes on against the open door is in.
-  const PUSH = 0.12, NEXT = 7, ROOMY = 4;                              // s one has to push on; from how far a room is made ready, tiles; and for how many ms of a frame
+  // Into a building: its room is made ready while one comes to its door, not to whoever only passes, and whoever pushes on against the open door is in.
+  const PUSH = 0.12, NEXT = 7, BY = 2.5, ROOMY = 4;                    // s one has to push on; from how far a room is made ready, tiles, for whoever is on the way to it and for anybody; and for how many ms of a frame
   function tickDoors(dt, steered) {
-    const p = w.player; let near = null; for (const [b, d] of w.doors || []) { const q = HallRig.before(d, p.x / T, p.y / T, p.vx, p.vy); if (q.far < (near ? near.far : NEXT)) near = { b, ...q }; }
+    const p = w.player; let near = null; for (const [b, d] of w.doors || []) { const q = HallRig.before(d, p.x / T, p.y / T, p.vx, p.vy); if (q.far < (near ? near.far : p.act && p.act.ent === b ? NEXT : BY)) near = { b, ...q }; }
     if (!near || w.fadeDir || w.dlg || w.scene) { w.pushed = 0; if (!near && w.ahead && !w.fadeDir) { w.ahead = null; RoomRig.forget(); } return false; }
     w.pushed = steered && near.into ? (w.pushed || 0) + dt : 0; if (w.pushed > PUSH) { w.pushed = 0; enterInterior(w, w.state, near.b); return true; }
     if (w.sculpt || !rigged()) return false; const id = roomNow(w, near.b); if (w.ahead !== id) HallRig.keep([w.ahead = id]);

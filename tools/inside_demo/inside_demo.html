@@ -2014,7 +2014,7 @@ const LANDS = {};
         ],
         spots: { 6: [[58, 77], [56, 79], [59, 73]] },
         clear: [[48, 61, 58, 66], [54, 72, 61, 79], [56, 92, 68, 97], [53, 80, 60, 91]],
-        woods: [[62, 44, 83, 52, 0.12, ['oak', 'birch', 'birch', 'bush'], 1.4], [62, 44, 90, 66, 0.3, ['wild', 'wild', 'sedge', 'fern'], 0.2], [40, 74, 52, 95, 0.22, ['oak', 'birch', 'bush', 'pine', 'fern'], 0.9], [61, 89, 71, 91, 0.4, ['bush', 'pine', 'fern'], 0.3], [92, 1, 111, 40, 0.1, TREES, 1.1], ...around(150, 120, 0.5), [6, 4, 145, 116, 0.06, LOW, 0.3], [40, 74, 95, 119, 0.4, ['reeds']], [80, 0, 95, 73, 0.4, ['reeds']]],
+        woods: [[62, 44, 83, 52, 0.12, ['oak', 'birch', 'birch', 'bush'], 1.4], [62, 44, 90, 66, 0.3, ['wild', 'wild', 'sedge', 'fern'], 0.2], [40, 74, 52, 95, 0.22, ['oak', 'birch', 'bush', 'pine', 'fern'], 0.9], [61, 89, 71, 91, 0.4, ['bush', 'pine', 'fern'], 0.3], [92, 1, 111, 40, 0.1, TREES, 1.1], ...around(150, 120, 0.5), [6, 4, 145, 116, 0.06, LOW, 0.3], [40, 74, 95, 119, 0.4, ['reeds']], [80, 0, 95, 73, 0.4, ['reeds']], [38, 40, 55, 57, 0.08, ['birch', 'oak', 'bush', 'boulder'], 1.4]],   // a new row goes last: the dice of a row hang on its place in the list
       },
       // A wild wood beside home, with a hill at its back and a stream along its side: whoever has its deed can clear it, power it and build.
       north: {
@@ -16496,10 +16496,10 @@ const OVERWORLD = (() => {
   // by stays shut until one has left it or let go of the stick, so nobody is thrown back.
   const SWIFT = 12, NEARER = 6, SOON = 18, ROUGH = 0.6;                // fades a second; tiles a second way must be nearer before it is made ready instead; how near a way must be for the ground behind it to be painted, and how finely: it gets sharp as one walks in
   const beyond = ([x0, y0, x1, y1], x, y) => Math.hypot(Math.max(x0 - x, x - x1 - 1, 0), Math.max(y0 - y, y - y1 - 1, 0));   // tiles from a way
-  // Into a building: its room is made ready while one comes near, and whoever pushes on against the open door is in.
-  const PUSH = 0.12, NEXT = 7, ROOMY = 4;                              // s one has to push on; from how far a room is made ready, tiles; and for how many ms of a frame
+  // Into a building: its room is made ready while one comes to its door, not to whoever only passes, and whoever pushes on against the open door is in.
+  const PUSH = 0.12, NEXT = 7, BY = 2.5, ROOMY = 4;                    // s one has to push on; from how far a room is made ready, tiles, for whoever is on the way to it and for anybody; and for how many ms of a frame
   function tickDoors(dt, steered) {
-    const p = w.player; let near = null; for (const [b, d] of w.doors || []) { const q = HallRig.before(d, p.x / T, p.y / T, p.vx, p.vy); if (q.far < (near ? near.far : NEXT)) near = { b, ...q }; }
+    const p = w.player; let near = null; for (const [b, d] of w.doors || []) { const q = HallRig.before(d, p.x / T, p.y / T, p.vx, p.vy); if (q.far < (near ? near.far : p.act && p.act.ent === b ? NEXT : BY)) near = { b, ...q }; }
     if (!near || w.fadeDir || w.dlg || w.scene) { w.pushed = 0; if (!near && w.ahead && !w.fadeDir) { w.ahead = null; RoomRig.forget(); } return false; }
     w.pushed = steered && near.into ? (w.pushed || 0) + dt : 0; if (w.pushed > PUSH) { w.pushed = 0; enterInterior(w, w.state, near.b); return true; }
     if (w.sculpt || !rigged()) return false; const id = roomNow(w, near.b); if (w.ahead !== id) HallRig.keep([w.ahead = id]);
