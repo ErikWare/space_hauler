@@ -123,7 +123,7 @@ const LandPieces = (() => {
   };
   // What grows on a bed, on its three furrows: [draw(k, x, z, how far)] for a young, a half grown and a ripe plant.
   const GROWS = {
-    carrot(k, x, z, t) { sprout(k, [0x5f9436, 0x78ac42, 0x4d7e30], [x, 0.03, z], 3 + t, 0.12 + t * 0.055, 0.024 + t * 0.005, 0.9); if (t === 2) k.blob(clay(0xe07a2e, 0.35), [x, 0.045, z], [0.052, 0.05, 0.052], { u: 7, v: 10 }); },
+    carrot(k, x, z, t) { sprout(k, [0x5f9436, 0x78ac42, 0x4d7e30], [x, 0.03, z], 3 + t, 0.12 + t * 0.055, 0.024 + t * 0.005, 0.9); if (t === 2) k.lathe(clay(0xe8782a, 0.4), [x + 0.02, 0, z + 0.045], [[0.066, 0], [0.07, 0.05], [0.05, 0.085], [0, 0.095]], { seg: 10, rot: [0.25, 0, -0.1] }); },
     grain(k, x, z, t) { const c = t === 2 ? [0xe0b84e, 0xcfa440, 0xecc968] : [0x93aa46, 0xa8b850, 0x7f9a3e]; each(2 + t, i => { const h = 0.13 + t * 0.16 + k.jit(0.025), a = i * 2.2 + x * 7, l = 0.05 + 0.03 * t, X = x + cos(a) * 0.035, Z = z + sin(a) * 0.035; k.tube(clay(c[1]), [[X, 0.01, Z], [X + cos(a) * l * 0.4, h * 0.6, Z + sin(a) * l * 0.4], [X + cos(a) * l, h, Z + sin(a) * l]], 0.013, { n: 2, seg: 6 }); if (t) k.blob(clay(c[i % 3]), [X + cos(a) * l, h + 0.035, Z + sin(a) * l], [0.03, 0.07, 0.03], { u: 6, v: 8 }); }); },
     tomato(k, x, z, t) { const c = [0x4f8a3a, 0x62a046, 0x427634], r = 0.05 + t * 0.014; each(2 + t, i => { const a = i * 2.2 + x * 9, y = 0.06 + i * (0.035 + t * 0.022); mass(k, c[i % 3], [x + cos(a) * r * 0.8, y, z + sin(a) * r * 0.8], [r, r * 0.95, r], { u: 6, v: 9 }); }); if (t === 2) each(5, i => { const a = i * 1.35 + 0.4; k.blob(clay(0xdd3f2a, 0.5), [x + cos(a) * 0.105, 0.07 + i * 0.045, z + sin(a) * 0.105], [0.043, 0.041, 0.043], { u: 6, v: 9 }); }); },
   };
