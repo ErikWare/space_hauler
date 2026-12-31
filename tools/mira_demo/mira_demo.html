@@ -15645,9 +15645,11 @@ const OVERWORLD = (() => {
   const SEATS = { 5: [1, 5], 8: [8, 5] };   // floor tiles in the cantina
   const DOES = { rest: 'sleep', cook: 'cook', store: 'open', rings: 'look', read: 'read', plan: 'plans', smelt: 'tools', forge: 'tools', stall: 'animals', home: 'look' }, SELLS = { shop: 'trade', board: 'orders', forge: 'tools', cantina: 'eat' };
   const RX = 1, RY = 3;   // the tile of a room's map where its floor begins
+  const cookOf = key => CharRig.LOOKS[key === 'mira' ? 'dusk_keeper' : 'mira_cook'];
+  const looksIn = (world, b) => [...whoIs(world, b).map(n => n.look), ...(b.id === 'cantina' ? [cookOf(world.key)] : []), ...(b.met && WAYSIDE[b.met.id].who ? [CharRig.LOOKS[WAYSIDE[b.met.id].who.look]] : [])];   // of everybody one will meet there
   function buildRoom(parent, b) {
     const turned = !!topOf(parent).areas, plan = RoomRig.plan(roomNow(parent, b)), x = RX * T, y = RY * T, key = parent.key, npcs = whoIs(parent, b).map(n => Object.assign({}, n, { in: null, fig: null, talkT: 0, path: null, wait: 0 }));
-    if (b.id === 'cantina') { const look = CharRig.LOOKS[key === 'mira' ? 'dusk_keeper' : 'mira_cook']; npcs.push({ id: 'cook', kind: 'npc', def: { id: 'cook', name: 'The cook', slot: -1 }, look, key: '', name: 'The cook', h: HERO_H * (look.h || 1), keeper: true }); }
+    if (b.id === 'cantina') { const look = cookOf(key); npcs.push({ id: 'cook', kind: 'npc', def: { id: 'cook', name: 'The cook', slot: -1 }, look, key: '', name: 'The cook', h: HERO_H * (look.h || 1), keeper: true }); }
     if (b.met && WAYSIDE[b.met.id].who) npcs.push(metFolk(b.met, [0, 0])); const works = n => n.def.slot < 4 && n.def.slot !== 0;
     if (turned) { const free = npcs.filter(n => !(n.keeper = !!plan.stand && works(n))), at = TownRooms.spots(plan, free.length); for (const n of npcs) { const q = at[free.indexOf(n)], face = q ? q.turn : Math.PI / 2; Object.assign(n, q ? { x: x + (q.x + 0.5) * T, y: y + (q.y + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }, { face, heading: face, still: !!q }); } }
     else for (const n of npcs) {
@@ -15925,7 +15927,7 @@ const OVERWORLD = (() => {
     if (!near || w.fadeDir || w.dlg || w.scene) { w.pushed = 0; if (!near && w.ahead && !w.fadeDir) { w.ahead = null; RoomRig.forget(); } return false; }
     w.pushed = steered && near.into ? (w.pushed || 0) + dt : 0; if (w.pushed > PUSH) { w.pushed = 0; enterInterior(w, w.state, near.b); return true; }
     if (w.sculpt || !rigged()) return false; const id = roomNow(w, near.b); if (w.ahead !== id) HallRig.keep([w.ahead = id]);
-    return !!(RoomRig.prepareStep(id, w.key, picScale(), ROOMY) || CharRig.prepareStep(whoIs(w, near.b).map(n => n.look), ROOMY));
+    return !!(RoomRig.prepareStep(id, w.key, picScale(), ROOMY) || CharRig.prepareStep(looksIn(w, near.b), ROOMY));
   }
   function tickWays(steered, busy) {
     const p = w.player, { ways = {} } = w.room.plan.def, x = p.x / T, y = p.y / T, id = Object.keys(ways).find(k => !ways[k].asks && beyond(ways[k].at, x, y) <= 0);

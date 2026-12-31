@@ -1,13 +1,15 @@
 // One of each kind of place finished, and every room of the farm and the town used and left, with real taps on a phone's screen, from its test address:
 //   PLAYWRIGHT=<module> node tools/world_demo/touch_caves.js [folder for pictures] [place ...]     0 = all finished. Ends itself after 3 minutes;
-// the rooms take longer than a minute, a tap for every menu: house, barn, town, road and cantina can be asked for one at a time.
-const { play } = require('./touch.js');
+// the rooms take longer than a minute, a tap for every menu: house, house2, house3, homestead, barn, town, road and cantina can be asked for one at a time.
+const { play } = require('./touch.js'), { save } = require('../inside_demo/list_rooms.js');
+// What the player owns already, where a room is only behind the door of an owner: a kept game of the page.
+const owned = (at, more) => ({ at, state: { ...save('mira', { time: 12, ...more }), credits: 60000 } }), OWNED = { house2: owned(['home', 59, 74], { house: 2 }), house3: owned(['home', 59, 74], { house: 3 }), homestead: owned(['home', 65, 108]) };
 // Into a building with a tap on it, a tap on everything in there, its menu opened and closed, and out with a tap on the doorway.
 const inside = async (g, id, look = 1) => {
   const { p } = g, room = () => p.evaluate(() => { const { b } = OVERWORLD._world().room; return b ? b.id : ''; }), open = () => p.evaluate(() => { const w = OVERWORLD._world(); return !!(w.dlg || w.journal); });
   const shut = async () => { for (let n = 0; n < 12 && await open(); n++) { const at = await p.evaluate(() => { const l = OVERWORLD._rects(), c = l.filter(r => r.id === 'choice'), q = l.find(r => r.id === 'close' || r.id === 'jclose') || c[c.length - 1]; return q && [(q.x + q.w / 2) * innerWidth / CONFIG.W, (q.y + q.h / 2) * innerHeight / CONFIG.H]; }); await g.tap(at || [195, 600]); await p.waitForTimeout(250); } };
   const come = async () => { await p.waitForFunction(() => there() && !OVERWORLD._world().fade, null, { timeout: 20000 }); await g.calm(); };
-  await shut(); for (let n = 0; n < 12 && await room() !== id; n++) { await g.go(id, async () => !!await room() || await open()); await shut(); await come(); if (await room() && await room() !== id) { await g.go('door_out', async () => !await room()); await come(); } } g.say(await room() === id, 'no way into ' + id);   // a tap on the way that meets another house is a visit there if (look) await g.shot(id);
+  await shut(); for (let n = 0; n < 12 && await room() !== id; n++) { await g.go(id, async () => !!await room() || await open()); await shut(); await come(); if (await room() && await room() !== id) { await g.go('door_out', async () => !await room()); await come(); } } g.say(await room() === id, 'no way into ' + id); if (look) await g.shot(id);   // a tap on the way that meets another house is a visit there
   const things = await p.evaluate(() => OVERWORLD._world().E.filter(e => (e.kind === 'thing' && !e.way) || (e.kind === 'npc' && !e.keeper)).map(e => [e.id, e.name])); g.say(things.length, id + ' has nothing to use');
   for (const [thing, name] of things) { g.say(await g.go(thing, open), id + ': ' + name + ' does nothing'); if (look > 1) await g.shot(id + '-' + thing); await shut(); }
   g.say(await g.go('door_out', async () => !await room()), 'no way out of ' + id); await come(); const off = await p.evaluate(id => { const w = OVERWORLD._world(), [x, y] = w.byId[id].door; return Math.hypot(w.player.x / 48 - x - 0.5, w.player.y / 48 - y - 0.5); }, id); g.say(off < 1.2, 'one comes out ' + off.toFixed(1) + ' tiles from the door of ' + id); await shut();
@@ -25,9 +27,10 @@ const PLAY = {
   },
   falls: async g => { for (const id of ['f_falls_6_17', 'f_falls_17_10', 'f_falls_36_36']) { await g.get(id); await g.shot(id.slice(8)); } await g.get('relic_4', 'relic_relic_4'); await g.go([16, 6], () => false); await g.p.waitForTimeout(2500); await g.shot('outlook'); await g.go('lm_mira_relay', async () => await g.flag('lm_mira_relay') === 2); g.say(await g.flag('lm_mira_relay') === 2, 'the landmark did not pay'); await g.shot('landmark'); },
   house: async g => { await g.shot('outside'); await inside(g, 'farmhouse', 2); await g.shot('outside-again'); for (const id of ['h1', 'h3']) await inside(g, id); },
+  house2: g => inside(g, 'farmhouse'), house3: g => inside(g, 'farmhouse'), homestead: g => inside(g, 'hh_homestead1_house'),
   barn: g => inside(g, 'barn', 2),
   town: async g => { for (const id of ['hall', 'guild', 'h6', 'h2', 'h5']) await inside(g, id); },
   road: g => inside(g, 'h4'),
   cantina: async g => { await inside(g, 'cantina', 2); await g.shot('street'); },
 };
-module.exports = { ...PLAY, inside }; if (require.main === module) play(PLAY, place => ['tools/world_demo/areas_demo.html?at=' + place], process.argv.slice(3)).catch(e => { console.error(e); process.exit(1); });
+module.exports = { ...PLAY, inside }; if (require.main === module) play(PLAY, place => OWNED[place] ? ['tools/world_demo/areas_demo.html', k => localStorage.setItem('mira-areas', k), JSON.stringify(OWNED[place])] : ['tools/world_demo/areas_demo.html?at=' + place], process.argv.slice(3)).catch(e => { console.error(e); process.exit(1); });
