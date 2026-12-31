@@ -184,29 +184,33 @@ Object.assign(GAME, {
     for (const f of s.fields) {
       if (f.active || !f.discovered) continue;
       if (overview && !f.notable) continue;   // deep zoom-out: only landmark targets
-      const sp = this.S(f.x, f.y), haze = Math.max(16, f.r * z);
-      if (sp.x < -haze - 60 || sp.x > CONFIG.W + haze + 60 || sp.y < -haze - 60 || sp.y > CONFIG.H + haze + 60) continue;
-      // ghosted: a worked-out field stays on the chart but owes you nothing
-      const fade = this.fieldSpent(f) ? 0.3 : 1;
-      g.globalAlpha = fade;
-      if (overview) { this._drawFieldIcon(g, f, sp); g.globalAlpha = 1; continue; }   // clean single target icon
-      // near view: soft haze + a scatter of dots that reads as a real ore field
-      const grd = g.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, haze);
-      grd.addColorStop(0, hexA(f.col, 0.34)); grd.addColorStop(0.6, hexA(f.col, 0.12)); grd.addColorStop(1, "rgba(0,0,0,0)");
-      g.fillStyle = grd; g.beginPath(); g.ellipse(sp.x, sp.y, haze, haze * P, 0, 0, TAU); g.fill();
-      let seed = 0; for (let i = 0; i < f.id.length; i++) seed = (seed * 31 + f.id.charCodeAt(i)) | 0;
-      const rr = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
-      const dots = Math.min(12, 4 + (f.cap / 22 | 0)), ds = Math.max(1.4, 2.4 * z), spread = Math.max(haze * 0.82, f.r * 0.82 * z);
-      g.fillStyle = f.col; g.globalAlpha = 0.85 * fade;
-      for (let i = 0; i < dots; i++) { const a = rr() * TAU, d = Math.sqrt(rr()) * spread;
-        const dx = sp.x + Math.cos(a) * d, dy = sp.y + Math.sin(a) * d * P;
-        g.fillRect(dx - ds / 2, dy - ds / 2, ds, ds); }
-      g.globalAlpha = 1;
-      g.strokeStyle = hexA(f.col, 0.5); g.lineWidth = 1.2;
-      g.beginPath(); g.ellipse(sp.x, sp.y, haze, haze * P, 0, 0, TAU); g.stroke();
-      if (z <= 0.5) { g.font = "bold 9px monospace"; g.textAlign = "center";
-        g.fillStyle = hexA(f.col, 0.95); g.fillText(this._fieldLabel(f), sp.x, sp.y - haze * P - 5); g.textAlign = "left"; }
+      const haze = Math.max(16, f.r * z);
+      if (Math.abs((f.x - s.cam.x) * z) > CONFIG.W / 2 + haze + 60 || Math.abs((f.y - s.cam.y) * z * P) > CONFIG.H / 2 + haze + 60) continue;
+      this._drawField(g, f, z, haze, overview);
     }
+  },
+  _drawField(g, f, z, haze, overview) {
+    const P = CONFIG.pitch, sp = this.S(f.x, f.y);
+    // ghosted: a worked-out field stays on the chart but owes you nothing
+    const fade = this.fieldSpent(f) ? 0.3 : 1;
+    g.globalAlpha = fade;
+    if (overview) { this._drawFieldIcon(g, f, sp); g.globalAlpha = 1; return; }   // clean single target icon
+    // near view: soft haze + a scatter of dots that reads as a real ore field
+    const grd = g.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, haze);
+    grd.addColorStop(0, hexA(f.col, 0.34)); grd.addColorStop(0.6, hexA(f.col, 0.12)); grd.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grd; g.beginPath(); g.ellipse(sp.x, sp.y, haze, haze * P, 0, 0, TAU); g.fill();
+    let seed = 0; for (let i = 0; i < f.id.length; i++) seed = (seed * 31 + f.id.charCodeAt(i)) | 0;
+    const rr = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const dots = Math.min(12, 4 + (f.cap / 22 | 0)), ds = Math.max(1.4, 2.4 * z), spread = Math.max(haze * 0.82, f.r * 0.82 * z);
+    g.fillStyle = f.col; g.globalAlpha = 0.85 * fade;
+    for (let i = 0; i < dots; i++) { const a = rr() * TAU, d = Math.sqrt(rr()) * spread;
+      const dx = sp.x + Math.cos(a) * d, dy = sp.y + Math.sin(a) * d * P;
+      g.fillRect(dx - ds / 2, dy - ds / 2, ds, ds); }
+    g.globalAlpha = 1;
+    g.strokeStyle = hexA(f.col, 0.5); g.lineWidth = 1.2;
+    g.beginPath(); g.ellipse(sp.x, sp.y, haze, haze * P, 0, 0, TAU); g.stroke();
+    if (z <= 0.5) { g.font = "bold 9px monospace"; g.textAlign = "center";
+      g.fillStyle = hexA(f.col, 0.95); g.fillText(this._fieldLabel(f), sp.x, sp.y - haze * P - 5); g.textAlign = "left"; }
   },
   // nothing left to take — worth saying plainly, since the icon would otherwise
   // keep advertising a field the player has already stripped

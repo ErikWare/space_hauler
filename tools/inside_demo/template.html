@@ -50,6 +50,7 @@ function fit() {                                                     // as the g
 }
 const at = e => { const dpr = Math.min(2, devicePixelRatio || 1); return [(e.clientX * dpr - ox) / sx, (e.clientY * dpr - oy) / sy]; };
 canvas.addEventListener('pointerdown', e => { const [x, y] = at(e); OVERWORLD.tap(x, y, S); });
+canvas.addEventListener('wheel', e => { e.preventDefault(); input.zoomEdge = e.deltaY < 0 ? 1 : -1; }, { passive: false });
 const down = {}, KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
 const steer = () => { input.ax = input.ay = 0; for (const k in down) if (down[k] && KEYS[k]) { input.ax += KEYS[k][0]; input.ay += KEYS[k][1]; } };
 addEventListener('keydown', e => { if (KEYS[e.code]) { down[e.code] = 1; steer(); e.preventDefault(); } if (e.repeat) return; if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') input.dock = true; if (e.code === 'Escape') WALK.hush(); });
@@ -59,7 +60,7 @@ const DEMO = window.DEMO = { WALK, HOUSES, another, frames: [], held: false, las
   step(dt) { OVERWORLD.tick(dt, S); WALK.tick(dt); },
   paint() { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0b0c09'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.setTransform(sx, 0, 0, sy, ox, oy); OVERWORLD.draw(ctx, S); } };
 // A tap on the name over the picture shows what the page costs, measured over two seconds at a time.
-const LAND = () => { const r = LandRig.ready(LandRig.plan(VILLAGE)); return r ? r.bytes : 0; };
+const LAND = () => LandRig.bytes();
 let spent = { t: 0, work: 0, drawn: [] }, first = 0;
 function count(t, ms, drew) {
   if (!first && drew && OVERWORLD._world().room.pics.r) first = t; spent.work += ms; if (drew) spent.drawn.push(ms); if (t - spent.t < 2000) return; const sec = (t - spent.t) / 1000, q = spent.drawn.sort((a, b) => a - b), at = k => (q[Math.floor(q.length * k)] || 0).toFixed(1);

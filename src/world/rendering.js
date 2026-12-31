@@ -892,9 +892,8 @@ Object.assign(GAME, {
       } });
     }
     const battleRocks = s.playMode === "battle";
-    for (let i = 0; i < s.rocks.length; i++) {
-      const r = s.rocks[i];
-      if (!r || r.active === false || !inReach(r, r.size * 20)) continue;
+    // Only what is in reach gets as far as a function of its own: a loop whose body holds one makes garbage for every rock.
+    const rock = r => {
       const pt = this.S(r.x, r.y);
       // Battle scenery: skip tint/gradient path (fill-rate + CPU on iOS)
       if (battleRocks && r.battle) {
@@ -907,7 +906,7 @@ Object.assign(GAME, {
             g.beginPath(); g.arc(pt.x, pt.y, Math.max(3, r.size * 14 * z), 0, TAU); g.fill();
           }
         } });
-        continue;
+        return;
       }
       items.push({ y: r.y, f: () => {
         if (r.outer) {
@@ -930,16 +929,17 @@ Object.assign(GAME, {
           g.fillStyle = "#1c2430"; g.fillRect(pt.x - bw / 2, by, bw, 3);
           g.fillStyle = "#ff8f6b"; g.fillRect(pt.x - bw / 2, by, bw * Math.max(0, r.hp / r.maxHp), 3); }
       } });
-    }
-    for (const j of s.junk) {
-      if (!j.active || !inReach(j, j.r)) continue;
+    };
+    for (const r of s.rocks) if (r && r.active !== false && inReach(r, r.size * 20)) rock(r);
+    const floater = j => {
       const pt = this.S(j.x, j.y);
       // Real PNG hero shot per junk type (junk_can/panel/crate/debris). ×3.6
       // (was ×5, 2026-07-17 look/feel pass): salvage should read as pickups a
       // notch under the ore rocks, not compete with them for the screen.
       items.push({ y: j.y, f: () => {
         if (!ART.draw(g, j.key, pt.x, pt.y, j.r * 3.6 * z, j.rot))
-          SPRITES.draw(g, j.key, pt.x, pt.y, j.r * 2.6 / SPRITES.defs[j.key].w * z, j.rot); } }); }
+          SPRITES.draw(g, j.key, pt.x, pt.y, j.r * 2.6 / SPRITES.defs[j.key].w * z, j.rot); } }); };
+    for (const j of s.junk) if (j.active && inReach(j, j.r)) floater(j);
     for (const b of s.enemyBases) {
       if (!isWorldVisible(b.x, b.y, b.r * 2)) continue;
       const pt = this.S(b.x, b.y);

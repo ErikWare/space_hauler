@@ -63,9 +63,10 @@ const HOW = {
   stick(e, way) { [input.ax, input.ay] = stick(way); },
   drag(e, way) { const [x, y] = stick(way); OVERWORLD.tap(195, 500, S); OVERWORLD.drag(x * 60, y * 60); },
 };
+const ZOOM = { tap: 0.6, stick: 1, drag: 1.25 };                       // how close the square is seen; the rooms take no notice
 let trips = 0; for (const [part, , x, y, turn] of DEMO.HOUSES) for (const how in HOW) {
-  const say = part + ' by ' + how + ': '; still(); if (WALK.part() !== 'square') { WALK.jump({ part: 'square' }); still(); } const into = turn ? [-1, 0] : [0, -1]; put(x + 0.5 - into[0] * 3, y + 0.5 - into[1] * 3);
-  HOW[how](world().E.find(e => e.act === part), into); let t = run(() => WALK.part() === part); ck(WALK.part() === part, say + 'no way in'); if (WALK.part() !== part) continue;
+  const say = part + ' by ' + how + ': '; S.landZoom = ZOOM[how]; still(); if (WALK.part() !== 'square') { WALK.jump({ part: 'square' }); still(); } const into = turn ? [-1, 0] : [0, -1]; put(x + 0.5 - into[0] * 3, y + 0.5 - into[1] * 3);
+  HOW[how](world().E.find(e => e.act === part), into); let t = run(() => WALK.part() === part); ck(WALK.part() === part, say + 'no way in'); if (WALK.part() !== part) continue; ck(OVERWORLD._cam().z === world().room.plan.zoom, say + 'the room is seen from ' + OVERWORLD._cam().z);
   const w = world(), d = w.room.plan.doors[0], p = w.player, off = () => [((p.x - w.room.x) / T - d.mid.x) * -d.out[0] + ((p.y - w.room.y) / T - d.mid.y) * -d.out[1], Math.cos(p.heading) * -d.out[0] + Math.sin(p.heading) * -d.out[1]]; ck(off()[0] < 1 && off()[1] > 0.9, say + 'one does not stand in the door, looking in');
   rest(1.5); ck(WALK.part() === part, say + 'thrown out again'); still(); rest(1); ck(WALK.part() === part && !w.room.plan.solid(Math.floor((p.x - w.room.x) / T), Math.floor((p.y - w.room.y) / T)), say + 'inside, but not on its floor');
   put(d.mid.x - d.out[0] * 1.6, d.mid.y - d.out[1] * 1.6); HOW[how](world().E.find(e => e.way), d.out); run(() => WALK.part() === 'square'); ck(WALK.part() === 'square', say + 'no way out'); if (WALK.part() !== 'square') continue;

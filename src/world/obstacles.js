@@ -88,13 +88,13 @@ Object.assign(GAME, {
   drawObstacles(g, items, isWorldVisible, z) {
     const s = this.state; if (!s.obstacles) return;
     const battle = s.playMode === "battle";
-    for (const o of s.obstacles) {
-      if (!isWorldVisible(o.x, o.y, o.r)) continue;
+    const body = o => {
       const pt = this.S(o.x, o.y), R = o.r * z;
       // iOS: skip multi-gradient paint for tiny on-screen bodies
-      if (battle && R < 6) continue;
+      if (battle && R < 6) return;
       items.push({ y: o.y, f: () => this._paintObstacle(g, o, pt.x, pt.y, R, battle) });
-    }
+    };
+    for (const o of s.obstacles) if (isWorldVisible(o.x, o.y, o.r)) body(o);
   },
   _paintObstacle(g, o, x, y, R, simple) {
     // Battle terrain carries a real PNG body (planetoid / asteroid)
