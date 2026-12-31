@@ -69451,7 +69451,7 @@ const OVERWORLD = (() => {
   const drawModel = (g, e, layer = 'draw') => { const a = g.globalAlpha; g.globalAlpha = a * e.veil; const [x, y] = e.at || [(e.tx + 0.5) * T, (e.ty + 1) * T]; e.pic[layer](g, x, y, e.sealed ? (!w.sv.flags.vault_open ? 0 : w.scene ? w.scene.t : Infinity) : w.dayT); g.globalAlpha = a; };
   // These are tall enough to hide the hero: one he stands behind turns see-through.
   function veilModels(dt) {
-    const p = w.player;
+    if (areaOf(w)) return; const p = w.player;                      // on turned land the rig does it: a look at every tree in each tick for nothing
     for (const e of w.E) if (e.pic) { const b = spriteBox(e), hid = p.y < b.y1 - e.pic.fh * T + 4 && p.y > b.y0 + 20 && p.x > b.x0 - 14 && p.x < b.x1 + 14; e.veil = e.veil + ((hid ? 0.4 : 1) - e.veil) * Math.min(1, dt * 8); }
   }
   let lamps = null;
