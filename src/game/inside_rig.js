@@ -130,7 +130,7 @@ const InsideRig = (() => {
   // ── a room ──────────────────────────────────────────────────────────────
   function room(kind, { seed = 1, turn = 0, building, to, night = false, state = null } = {}) {
     const { row: plain, def } = whose(kind, building), B = read(def, turn), W = night ? { ...dressed(def.world), sky: DUSK } : dressed(def.world), SUN = LandRig.SUN, { D, H } = B, lie = lieOf(B), { w, h, F, sides, of, side, at, gone } = lie, home = state && state.home, row = home ? chosen(plain, def.world, home, F) : plain, peak = F ? F.y0 + F.H * sin(0.74) : max(...['n', 'w'].map(id => { const s = sides.find(q => q.id === id); return topOf(B, s).at(0); })) + 0.3;
-    const base = furnish(plain, B, lie, chance(seed)), plan = home ? theirs(schemeOf(plain, B, lie, base, seed), base, home, def.world) : base, air = row.air || [[0.66, 0.60, 0.56], 1];
+    const plan = home ? theirs(schemeOf(plain, B, lie, seed), home, def.world) : furnish(plain, B, lie, chance(seed)), air = row.air || [[0.66, 0.60, 0.56], 1];
     // every window lets the day in: the holes the sun falls through, a soft light at those of the tall walls
     const holes = F ? [] : sides.flatMap(s => of(s).map(q => ({ s, q }))), mid = [w * U / 2, 0, h * U / 2], key = [0, 1, 2].map(i => mid[i] + SUN[i] * 5), px = p => [p[0] / U, p[2] / U, p[1]];
     const lights = [[...px(key), night ? { r: 11, c: [1, 0.72, 0.46], k: 6 * air[1], halo: 0 } : { r: 11, c: [1, 0.95, 0.87], k: 17 * air[1], halo: 0 }], ...holes.filter(({ s, q }) => q.seen && (s.id === 'n' || s.id === 'w')).map(({ s, q }) => [...px(world(s, [q.x, q.y, 0.5])), night ? { r: 2.4, c: [0.4, 0.55, 1], k: 0.35, halo: 0 } : { r: 3, c: [0.82, 0.92, 1], k: 0.55, halo: 0 }]), ...(F ? [[w / 2, h / 2, 1.9, { r: 4, c: W.lamp, k: 1.6, halo: 0 }]] : [])];
@@ -222,8 +222,9 @@ const InsideRig = (() => {
   // wherever one can stand; behind others an empty place may be a corner nobody gets to. A place: { id, kind: 'small' | 'large', x, y, turn, wide: tiles along the wall, rest: which of them a narrow thing takes,
   // top: how high it may be, hides: the places on the wall behind it that a tall thing would cover } or { id, kind: 'wall', side: 'n' | 'w', along, out, up: off the wall, before a chimney }.
   const schemes = {};
-  function schemeOf(row, B, lie, base, seed) {
-    const key = [B.def.as || B.def.id.split('|')[0], B.def.world, row.size, B.turn, seed].join(); if (schemes[key]) return schemes[key];
+  const schemeOf = (...a) => { const job = scheming(...a); for (;;) { const r = job.next(); if (r.done) return r.value; } };
+  function* scheming(row, B, lie, seed) {                            // yields between its tries and returns the scheme
+    const key = [B.def.as || B.def.id.split('|')[0], B.def.world, row.size, B.turn, seed].join(); if (schemes[key]) return schemes[key]; yield; const base = furnish(row, B, lie, chance(seed)); yield;
     const { w, h, gone, side, at, sides, of } = lie, S = id => sides.find(s => s.id === id), G = ground(B, { w, h, side, at, S, of }), [many, big] = FURNISHING.SIZES[row.size - 1], n = row.stands.length, fixed = base.things.slice(0, n).map(([name, x, y, o]) => ({ P: PIECES[name], name, at: [x, y, o.turn], act: o.act })), loose = base.things.slice(n).filter(t => !PIECES[t[0]].flat), num = (x, y) => x + y * w;
     const own = new Set(fixed.flatMap(t => G.cells(t.P, t.at).map(q => num(...q)))), HIGH = 1.45, NEAR = 1.05, cellsOf = q => range2(q.wide, i => q.turn ? [q.x, q.y + i] : [q.x + i, q.y]), before = (id, cells, v) => cells.some(([x, y]) => id === 'n' ? !y && v > x - 0.35 && v < x + 1.35 : !x && v > y - 0.35 && v < y + 1.35), towers = fixed.filter(t => t.P.high > TALL).map(t => G.cells(t.P, t.at));
     const attempt = rnd => {
@@ -245,16 +246,18 @@ const InsideRig = (() => {
       hang(() => many - floor_.length + large(), 0.32, []);           // where there is no other room: behind a large thing, if that is not tall
       const small = floor_.length - large() + walls_.length; return { floor_, walls_, score: small * 10 + large() * 10 + 2 * walls_.length + 8 * min(2, floor_.filter(q => q.top >= HIGH && q.kind === 'large').length) + 14 * floor_.some(q => q.wide > 1), full: small >= many && large() >= big, fine: small >= many && large() >= big && floor_.some(q => q.wide > 1) && floor_.some(q => q.kind === 'large' && q.top >= HIGH) };
     };
-    let best = null; for (let i = 0; i < 60 && !(best && best.fine); i++) { const q = attempt(chance(seed * 131 + i)); if (!best || q.score > best.score) best = q; }
+    let best = null; for (let i = 0; i < 60 && !(best && best.fine); i++) { const q = attempt(chance(seed * 131 + i)); if (!best || q.score > best.score) best = q; yield; }
     const places = {}, starts = {}, all = [...best.floor_, ...best.walls_], count = { small: 0, large: 0, wall: 0 }; for (const q of all) { const { from, least, ...rest } = q, id = q.kind[0] + count[q.kind]++; places[id] = { id, ...rest }; if (from) starts[id] = [from, 0, 0]; }
     for (const p of Object.values(places)) if (p.kind === 'large') p.hides = Object.values(places).filter(q => q.kind === 'wall' && !q.out && before(q.side, cellsOf(p), q.along)).map(q => q.id);
-    return schemes[key] = { places, starts, full: best.full, size: [w, h], fixed: base.things.slice(0, n), lamp: base.hung.slice(0, 1), dome: B.dome,
+    return schemes[key] = { places, starts, full: best.full, size: [w, h], flat: base.things.slice(n).filter(t => PIECES[t[0]].flat), fixed: base.things.slice(0, n), lamp: base.hung.slice(0, 1), dome: B.dome,
       rug(name) { const P = PIECES[name], was = base.things.slice(n).find(t => PIECES[t[0]].flat); if (was && PIECES[was[0]].size + '' === P.size + '') return was.slice(1, 3).concat(was[3].turn); const c = was ? [was[1] + PIECES[was[0]].size[was[3].turn ? 1 : 0] / 2, was[2] + PIECES[was[0]].size[was[3].turn ? 0 : 1] / 2] : [w / 2, h / 2]; let top = null;
         for (const t of [0, 1]) { const [a, b] = t ? [P.size[1], P.size[0]] : P.size; for (let y = 0; y <= h - b; y++) for (let x = 0; x <= w - a; x++) { const bad = G.cells(P, [x, y, t]).filter(q => own.has(num(...q)) || gone(...q)).length, v = bad * 9 + hypot(x + a / 2 - c[0], y + b / 2 - c[1]); if (!top || v < top[0]) top = [v, x, y, t]; } } return top.slice(1); } };
   }
   // The places of a house, what stood in them when nobody had chosen yet, and whether there is a wall for curtains and pictures:
   // { places: { id: place }, starts: { id: [thing, 0, 0] }, full: as many as FURNISHING.SIZES says, dome }.
-  function places(kind, { seed = 1, turn = 0, building } = {}) { const { row, def } = whose(kind, building), B = read(def, turn), lie = lieOf(B); return schemeOf(row, B, lie, furnish(row, B, lie, chance(seed)), seed); }
+  const asked = (kind, { seed = 1, turn = 0, building } = {}) => { const { row, def } = whose(kind, building), B = read(def, turn); return [row, B, lieOf(B), seed]; }, places = (...a) => schemeOf(...asked(...a));
+  // The same looked for a little at a time, before anybody asks for them.
+  const scout = (...a) => scheming(...asked(...a));
   const pieceOf = id => PIECES[FURNISHING.THINGS[id].piece || id];
   const TALL = 0.95, isTall = q => !!q && !!FURNISHING.THINGS[q[0]] && (pieceOf(q[0]).high || 0) > TALL;
   // Can the thing stand or hang at that place of the scheme, with what is at the others?
@@ -276,16 +279,16 @@ const InsideRig = (() => {
     const { at } = home, floor_ = at.floor && FURNISHING.FLOORS[world][at.floor[0]], cur = at.curtains && FURNISHING.CURTAINS[world][at.curtains[0]]; return { ...row, ...(floor_ ? { floor: [F ? 'plates' : floor_[1], ...floor_.slice(2)] } : null), ...(cur ? { curtains: cur.slice(1) } : null) };
   }
   // The things of the row that never move, and the player's own.
-  function theirs(scheme, base, home, world) {
+  function theirs(scheme, home, world) {
     const LIT = HallLight.MAXL - 8, things = scheme.fixed.slice(), hung = scheme.lamp.slice(), rug = home.at.rug && FURNISHING.RUGS[world][home.at.rug[0]];
     for (const id in scheme.places) { const q = home.at[id], p = scheme.places[id]; if (!q || !fits(scheme, home.at, id, q[0])) continue; const name = FURNISHING.THINGS[q[0]].piece || q[0], o = { mine: LIT, of: q[3] }; if (p.kind === 'wall') { hung.push([name, p.along, p.side, { ...o, out: p.out, up: p.up }]); continue; } const i = pieceOf(q[0]).size[0] < p.wide ? p.rest : 0; things.push([name, p.x + (p.turn ? 0 : i), p.y + (p.turn ? i : 0), { ...o, turn: p.turn }]); }
-    if (rug) { const [x, y, t] = scheme.rug(rug[1]); things.push([rug[1], x, y, { turn: t, c: rug.slice(2) }]); } else things.push(...base.things.slice(scheme.fixed.length).filter(t => PIECES[t[0]].flat)); return { things, hung };
+    if (rug) { const [x, y, t] = scheme.rug(rug[1]); things.push([rug[1], x, y, { turn: t, c: rug.slice(2) }]); } else things.push(...scheme.flat); return { things, hung };
   }
   // On the walls: a lamp, and what else the row hangs there, clear of windows, corners and whatever tall stands below.
   function hang(row, B, { w, h, S, panes, things, cells }, rnd, mix) {
     if (B.dome) return []; const out = [], tallAt = (id, v) => things.some(t => t.P.high > 0.95 && cells(t.P, t.at).some(([x, y]) => id === 'n' ? !y && v > x - 0.35 && v < x + 1.35 : !x && v > y - 0.35 && v < y + 1.35)), room = (id, v) => v > 0.6 && v < (id === 'n' ? w : h) - 0.6 && !panes.some(q => q.id === id && v > q.a - 0.75 && v < q.b + 0.75) && !tallAt(id, v) && !out.some(q => q[2] === id && abs(q[1] - v) < 1.15);
     const spots = mix(['n', 'w'].flatMap(id => range2((id === 'n' ? w : h) * 2 - 1, i => [id, (i + 1) / 2]))), [least, most, ...pool] = row.hung, want = least + floor(rnd() * (most - least + 1)); for (const name of ['lampwall', ...mix(pool)]) { if (out.length > want) break; const s = spots.find(([id, v]) => room(id, v)); if (s) out.push([name, s[1], s[0]]); } return out;
   }
-  return { room, outside, places, fits, settle, KINDS: Object.keys(INTERIORS) };
+  return { room, outside, places, scout, fits, settle, KINDS: Object.keys(INTERIORS) };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = InsideRig;
