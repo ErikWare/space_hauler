@@ -2999,7 +2999,7 @@ const OVERWORLD = (() => {
   }
   function nightAlpha(t) { if (t < 5) return 0.62; if (t < 6.4) return 0.62 * (6.4 - t) / 1.4; if (t < 18) return 0; if (t < 21) return 0.62 * (t - 18) / 3; return 0.62; }
   // How bright lamps and windows are, 0 to 1: lit a little before 6 pm, while there is light to see by.
-  const lampsAt = t => Math.max(nightAlpha(t) / 0.62, t < 12 ? 0 : 0.55 * clamp((t - 17.7) / 0.3, 0, 1));
+  const lampsAt = t => Math.max(nightAlpha(t) / 0.62, t < 12 ? 0 : 0.55 * clamp((t - 17.7) / 0.3, 0, 1) + 0.45 * clamp((t - 18) / 2, 0, 1));
   // [r,g,b,a] overlay for the hour: blends dawn → day → golden → dusk → night
   const TINT_MIRA = [[5, [20, 26, 80, 0.6]], [6, [255, 176, 132, 0.17]], [7.5, [255, 230, 190, 0.05]], [12, [255, 255, 255, 0]], [16.5, [255, 235, 200, 0.03]], [18.3, [255, 160, 70, 0.2]], [19.6, [150, 80, 140, 0.32]], [21, [20, 26, 80, 0.6]]];
   function dayTint(t, K) {
@@ -4228,7 +4228,7 @@ const OVERWORLD = (() => {
     if (n.mood < -8 - Math.random() * 10 && !near) n.mood = 2.2;   // a passing thought
     const toHero = () => { n.heading = Math.atan2(p.y - n.y, p.x - n.x); };
     if (n.talkT > 0 || talksTo(n)) { n.talkT -= dt; n.path = null; n.walking = false; toHero(); return; }
-    if (near && !n.path) { toHero(); n.wait = Math.max(n.wait, 1.5); }
+    if (near && !n.path && !(home && isLate(w, n))) { toHero(); n.wait = Math.max(n.wait, 1.5); }
     if ((w.host || indoors(w)) && !(n.path && n.path.length)) { n.walking = false; if (!near) n.heading = n.face; if (n.rounds) nextRound(n, dt); return; }
     if (n.path && n.path.length) {
       const t = n.path[0], dx = t.x - n.x, dy = t.y - n.y, L = Math.hypot(dx, dy);

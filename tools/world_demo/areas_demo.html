@@ -182,10 +182,10 @@ const ROOMS_OF = {
 // player's house one for each size; `bed`: any other house of one's own. A world that is otherwise in a door says so in a row of its own.
 const TOWN_ROOMS = {
   every: {
-    farmhouse: [['farmhouse', 1], ['homely', 1], ['manor', 1]], barn: [['barn', 1]], guild: [['guild', 1]], hall: [['hall', 1]], cantina: [['cantina', 1]], h6: [['forge', 1]],
+    farmhouse: [['farmhouse', 1], ['homely', 1], ['manor', 1]], barn: [['barn', 1]], guild: [['guild', 1]], hall: [['hall', 1]], cantina: [['cantina', 2]], h6: [['forge', 1]],
     h1: [['cottage', 1]], h2: [['shared', 2]], h3: [['cottage', 3]], h4: [['cottage', 4]], h5: [['cottage', 5]], bed: [['homestead', 1]],
   },
-  sorn: { cantina: [['cantina', 3]] }, vesper: { cantina: [['cantina', 9]] }, selene: { cantina: [['cantina', 1]] },   // where seven find a seat
+  sorn: { cantina: [['cantina', 14]] }, vesper: { cantina: [['cantina', 23]] }, selene: { cantina: [['cantina', 7]] },   // where the evening's six find a seat
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = INTERIORS;
 
@@ -2424,6 +2424,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LOOKS;
 //   WORLDS    { world: { place: {
 //     news    { kind: [line, ...] }: what this person notices, the first kind before the second. Told the first time it is the first line, then the next
 //     greet   [line, ...], dock hand only: called over on landing when there is nothing new
+//     late    [line, ...], the same after 8 pm, when they come with a lantern
 //     first   the same on the very first landing
 //     keepsake [what it is, line, ...]: given once somebody is like family; only one of a kind, and no use but to be looked at
 //     story   [[line, ...], ...], elder only: the first at ♥, the second at ♥♥; {v}: the place the map opens round
@@ -2485,7 +2486,7 @@ const NEIGHBOURS = {
       dock: {
         keepsake: ['the scorched bolt', 'I pulled this out of your ship, the first bad night. I put a frame on it.', 'It belongs in your house, not in my drawer. You are family now. That is how it is.'],
         first: 'First time down? Watch the third plate, it wobbles.',
-        greet: ['There she is. And there you are. Good.', 'Smooth as butter. Pad is yours.', 'Plates are swept. Mind the third one.', 'I heard you before I saw you. Good engine, that.', 'Welcome down. Kettle is on, if you want it.'],
+        late: ['You came down with the stars. Mind the plates, I have the light.', 'A late one. The kettle and I stayed up.'], greet: ['There she is. And there you are. Good.', 'Smooth as butter. Pad is yours.', 'Plates are swept. Mind the third one.', 'I heard you before I saw you. Good engine, that.', 'Welcome down. Kettle is on, if you want it.'],
         news: {
           lost: ['You are down, and you are walking. That is the part I check first.', 'Ships I can get. Pilots are harder. Good to see you.', 'I swept the pad for you. It felt like the thing to do.'],
           hurt: ['That is a lot of new holes. Leave her with me. Go and eat something.', 'Whatever that was, it knew your name. I will have her whole again.', 'I can see daylight through that wing. Pretty, in a way. I have her now.'],
@@ -2610,7 +2611,7 @@ const NEIGHBOURS = {
     cinder: {
       dock: {
         keepsake: ['the glass boot nail', 'It came out of my boot, melted into a drop. Look, there is a bubble in it.', 'A pad hand gives that away once. You are family. Take it.'],
-        first: 'First time on Cinder? Boots on, and walk like you mean it.', greet: ['Plates are hot. You are welcome all the same.', 'Good landing. The ash hardly moved.', 'Down safe. The forge heard you, I think.'],
+        first: 'First time on Cinder? Boots on, and walk like you mean it.', late: ['I saw your lights before the forge did. This way, I have a lamp.', 'Down in the dark, and straight as a rail. Sleep well.'], greet: ['Plates are hot. You are welcome all the same.', 'Good landing. The ash hardly moved.', 'Down safe. The forge heard you, I think.'],
         news: {
           lost: ['You are standing on my pad. That is all I wanted to see today.'], hurt: ['Seen worse go into the forge and come out singing. Leave her here.'], ship: ['A {v}. She will look good in this light.'], cargo: ['{Goods}, uncooked! Quick, before the plates get them.'],
           away: ['Your spot is still warm. Everything is, here, but yours I looked after.'], sector: ['The foundry blew the whistle for you. A whole sector. They never blow it.'], deep: ['That soot is not ours. You have been a long way out.'], station: ['{v}! They get our beams there. Did you see any? Were they straight?'],
@@ -2624,7 +2625,7 @@ const NEIGHBOURS = {
     sorn: {
       dock: {
         keepsake: ['Tarq\'s jar of first sand', 'The sand of the very first day I swept this pad. I kept it, so I would know when I was done.', 'I am never going to be done. So it is yours. Family looks after that sort of thing.'],
-        first: 'Welcome to Sorn. The sand gets in everything. You will like it.', greet: ['Set down like a feather. The dunes did not even look up.', 'Pad is swept. That is the third time today.', 'Good wind for landing. Come into the shade.'],
+        first: 'Welcome to Sorn. The sand gets in everything. You will like it.', late: ['The sand is cool at this hour. Walk behind my lantern.', 'A night landing. Only the dunes and I were awake.'], greet: ['Set down like a feather. The dunes did not even look up.', 'Pad is swept. That is the third time today.', 'Good wind for landing. Come into the shade.'],
         news: {
           lost: ['Sit in the shade. Drink something. You are here, and that is the good news.'], hurt: ['Half of Sorn is built out of ships like that. Yours I will mend.'], ship: ['A {v}! No sand in her yet. Let me enjoy that for a moment.'], cargo: ['{Goods} from {from}! Zafira will hear of it before you reach the gate.'],
           away: ['The dunes moved. Your place did not. I saw to it.'], sector: ['The caravans have a new song. You are in the second verse.'], deep: ['There is dust on you older than our sea. Where does one find that?'], station: ['{v}. The caravans talk about it at night. Now I know somebody who was there.'],
@@ -2637,7 +2638,7 @@ const NEIGHBOURS = {
     dusk: {
       dock: {
         keepsake: ['the first pad lamp', 'The lamp I had out for you the first time you landed. I changed the wick. Nothing else.', 'Put it in your window. Then I can see from here that my family is home.'],
-        first: 'First time on Dusk? Small steps. The plates are friendlier than they look.', greet: ['Lamps saw you first, then I did. Welcome.', 'Clean landing. Not a crack in the ice.', 'Come in out of the dark. The stove is lit.'],
+        first: 'First time on Dusk? Small steps. The plates are friendlier than they look.', late: ['I brought the big lantern. The snow is kinder when you can see it.', 'Late and safe. I will walk home easier now.'], greet: ['Lamps saw you first, then I did. Welcome.', 'Clean landing. Not a crack in the ice.', 'Come in out of the dark. The stove is lit.'],
         news: {
           lost: ['You are cold, and you are here. The second one matters. There is tea.'], hurt: ['She came in sparking. Pretty, over the snow. I will close her up tonight.'], ship: ['A {v}. I will warm her lines myself, the first night.'], cargo: ['{Goods}! Something from {from}, out here. Rurik will want to hold them.'],
           away: ['I left the pad lamps on. No reason. They look nice.'], sector: ['A whole sector gone quiet. Warden Vale read it out twice.'], deep: ['You have been where it is darker than here. I did not know there was such a place.'], station: ['You saw {v}? I hear they have daylight there. What do they do with it all?'],
@@ -2650,7 +2651,7 @@ const NEIGHBOURS = {
     vesper: {
       dock: {
         keepsake: ['Cal\'s braided vine', 'It grew round your landing leg one night. I did not cut it. I braided it.', 'It still flowers, once a year. It has chosen its family, and so have I.'],
-        first: 'Welcome to Vesper. If something green holds on to your boot, just ask it nicely.', greet: ['Pad is clear. The vines and I had words.', 'Good landing. The canopy closed right behind you.', 'Down in one piece, and dry. That is rare here.'],
+        first: 'Welcome to Vesper. If something green holds on to your boot, just ask it nicely.', late: ['The glowcaps and I kept you a light. Watch the roots.', 'The jungle is asleep. Nearly all of it. Come.'], greet: ['Pad is clear. The vines and I had words.', 'Good landing. The canopy closed right behind you.', 'Down in one piece, and dry. That is rare here.'],
         news: {
           lost: ['You walked off that pad on your own feet. Best thing I saw all week.'], hurt: ['A vine has started on that hole already. I will be quicker than the vine.'], ship: ['A {v}! The whole garrison found a reason to walk past.'], cargo: ['{Goods} from {from}! Mirela is already on her way. I can hear the coins.'],
           away: ['The jungle tried to have your pad. I said it was taken.'], sector: ['The garrison stood up for you. A whole sector. Even the captain smiled, nearly.'], deep: ['Nothing grows on that hull. You have been very far out.'], station: ['{v}! Do they have trees there? No? What do they listen to at night?'],
@@ -2663,7 +2664,7 @@ const NEIGHBOURS = {
     selene: {
       dock: {
         keepsake: ['a footprint in glass', 'Your first step on my pad. I poured glass into it before the dust could move.', 'They keep for ever, up here. So does family. Here.'],
-        first: 'First time on Selene? Take small steps. The big ones go further than you think.', greet: ['Soft landing. Hardly any dust. Thank you for that.', 'Seals are green. Welcome in.', 'Dust is down, lights are up. Come on in.'],
+        first: 'First time on Selene? Take small steps. The big ones go further than you think.', late: ['Night lamp on, dust down. Follow the light in.', 'The base is asleep. I said I would wait for you.'], greet: ['Soft landing. Hardly any dust. Thank you for that.', 'Seals are green. Welcome in.', 'Dust is down, lights are up. Come on in.'],
         news: {
           lost: ['Vitals good. Pilot good. That is the whole list. Welcome in.'], hurt: ['I count eleven holes, and one pilot. The pilot is the part we cannot print.'], ship: ['A {v}. I have cleaned my visor to look at her.'], cargo: ['{Goods} from {from}! Fresh! Okoro is going to need to sit down.'],
           away: ['Your footprints are still by the pad. They keep, up here.'], sector: ['We watched the sector go quiet on the big screen. Somebody cheered. It was me.'], deep: ['Your log goes off the end of our chart. We are printing a longer one.'], station: ['{v}! We can see it from the dome on a good night. Now I will wave.'],
@@ -2718,7 +2719,7 @@ const LANDS = {};
         bare: [[62, 44, 90, 65], [91, 62, 149, 66], [54, 58, 61, 62], [55, 0, 60, 57], [48, 61, 60, 67], [55, 68, 59, 72], [41, 75, 51, 83], [48, 76, 60, 96], [61, 88, 71, 96], [91, 48, 97, 60], [98, 34, 104, 42], [107, 0, 115, 24], [91, 60, 93, 61], [109, 67, 111, 69], [146, 67, 149, 68], [60, 22, 62, 30], [97, 46, 98, 48]],
         kept: [['farmhouse', 57, 70, { turn: 1 }], ['relic_0', 60, 8], ['relic_3', 78, 47], ['s_58_90', 58, 90], ['e25', 74, 74], ['door_cave1', 65, 92], ['h1', 70, 57, { piece: 'cottage_2' }], ['h3', 50, 78, { piece: 'cottage_1', turn: 1 }]],
         things: [
-          ['bench', 58, 67, { turn: 1 }], ['flowers', 58, 72], ['lamp', 61, 62], sign(61, 58, '← Your pad and farm   ↑ North Wood   Mira Town →'), ['stock', 49, 74, { kind: 1 }], ['lamp', 52, 76], ['stock', 51, 80, { kind: 1 }],
+          ['bench', 58, 67, { turn: 1, find: { kind: 'thing', act: 'sit', name: 'The bench by your door', does: 'sit', text: 'The boards creak in a friendly way.' } }], ['flowers', 58, 72], ['lamp', 61, 62], sign(61, 58, '← Your pad and farm   ↑ North Wood   Mira Town →'), ['stock', 49, 74, { kind: 1 }], ['lamp', 52, 76], ['stock', 51, 80, { kind: 1 }],
           ['lamp', 74, 58], ['fence', 66, 57], ['fence', 66, 56], ['fence', 66, 55], ['fence', 66, 54], ['fence', 67, 54], ['fence', 73, 57], ['fence', 73, 56], ['fence', 73, 55], ['fence', 73, 54], ['flowers', 67, 57], ['flowers', 72, 57], ['hay', 72, 55], ['bench', 77, 57], ['well', 76, 54],
           ['parapet', 85, 57], ['parapet', 85, 62], ['lamp', 83, 57], ['lamp', 92, 58], ['lamp', 100, 63], ['lamp', 112, 66], ['lamp', 124, 63], ['lamp', 136, 66], ['lamp', 147, 62],
           ['camp', 57, 85], ['stump', 59, 84], chest(58, 87), ['stock', 60, 86, { kind: 2 }], ['lamp', 63, 93], ['bench', 47, 76],
@@ -2908,7 +2909,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         bare: [[62, 50, 73, 78], [74, 50, 104, 70], [97, 0, 112, 78], [97, 84, 99, 91], [100, 84, 102, 86], [100, 90, 102, 91], [103, 84, 114, 91], [97, 92, 110, 108], [92, 104, 106, 120], [83, 111, 98, 125], [76, 117, 90, 132], [68, 124, 84, 135], [105, 78, 114, 84], [58, 70, 72, 79], [58, 80, 65, 102], [99, 79, 104, 84], [92, 86, 96, 92], [36, 58, 61, 62]],
         kept: [['relic_7', 99, 104], ['door_cave1', 84, 114], ['s_117_113', 100, 117], ['h1', 91, 65, { piece: 'cottage_2' }], ['h3', 109, 81, { piece: 'cottage_1' }]],
         things: [
-          ['bench', 98, 84, { turn: 1 }], ['flowers', 94, 85], ['flowers', 91, 85], sign(107, 91, '← Lantern Row   ↗ The moor'), ['stock', 106, 84, { kind: 0 }], ['stock', 112, 82, { kind: 2 }],
+          ['bench', 98, 84, { turn: 1 }], ['bench', 93, 85, { find: { kind: 'thing', act: 'sit', name: 'The bench by your door', does: 'sit', text: 'Somebody has laid a fur over it.' } }], ['flowers', 95, 85], ['flowers', 91, 85], sign(107, 91, '← Lantern Row   ↗ The moor'), ['stock', 106, 84, { kind: 0 }], ['stock', 112, 82, { kind: 2 }],
           ...row('lamp', [[96, 88], [102, 93], [108, 94], [107, 104], [104, 109], [94, 111], [92, 119], [81, 121], [82, 129], [70, 131], [103, 80], [99, 71]]), ['parapet', 102, 100, { turn: 1 }], ['parapet', 107, 100, { turn: 1, kind: 1 }],
           ...row('fence', [[85, 60], [86, 60], [87, 60], [85, 61], [85, 62], [85, 63], [95, 60], [94, 60], [95, 61]]), ['hay', 87, 62], ['hay', 88, 61], ['well', 95, 64], ['bench', 87, 67], ['flowers', 93, 66], ['snow_light', 90, 66], ['snow_light', 92, 66], ['snow_light', 108, 83],
           ['camp', 77, 122], chest(75, 125), ['stump', 74, 122], ['bench', 72, 68, { turn: 1 }],
@@ -3086,7 +3087,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         bare: [[70, 45, 101, 70], [106, 82, 127, 98], [100, 62, 111, 77], [89, 71, 91, 77], [66, 90, 74, 97], [109, 44, 117, 52], [109, 79, 114, 79], [103, 77, 111, 81], [112, 79, 113, 81], [90, 44, 101, 62], [80, 82, 118, 97], [141, 0, 147, 30], [112, 60, 124, 74], [126, 40, 136, 52], [0, 0, 12, 22], [12, 6, 56, 26], [30, 0, 66, 38], [56, 24, 76, 50], [136, 66, 146, 74], [122, 102, 132, 110]],
         kept: [['farmhouse', 103, 71], ['barn', 111, 70], ['e0', 100, 69], ['e1', 107, 69], ['e2', 90, 73], ['e5', 104, 79], ['e6', 98, 68, { turn: 1 }], ['e33', 117, 83], ['s_88_94', 90, 94], ['door_cave1', 87, 90], ['h1', 92, 60, { piece: 'cottage_2', turn: 1 }], ['h3', 119, 75, { piece: 'cottage_1' }], ['relic_0', 103, 64], ['relic_3', 31, 10], ['s_20_15', 15, 12]],
         things: [
-          ['bench', 105, 72], ['flowers', 105, 70], ['jars', 101, 70], ['lamp', 108, 74], ['lamp', 105, 67], ['stock', 109, 70, { kind: 1 }], ['stock', 117, 77, { kind: 2 }], ['stock', 109, 81, { kind: 0 }], sign(105, 61, '↖ The long wadi, Sorn Town   ↗ The shelf   ↓ Old road'), ['lamp', 97, 62], ['lamp', 91, 47], ['lamp', 80, 50], ['lamp', 69, 40], ['lamp', 61, 27], ['lamp', 47, 20], ['lamp', 40, 5], ['bench', 66, 34, { turn: 1 }], ['jars', 56, 21], ['camp', 50, 27], ['palm', 40, 14, { kind: 0 }], ['palm', 43, 9, { kind: 1 }],
+          ['bench', 105, 72, { find: { kind: 'thing', act: 'sit', name: 'The clay bench by your door', does: 'sit', text: 'The wall behind it keeps the wind off.' } }], ['flowers', 105, 70], ['jars', 101, 70], ['lamp', 110, 74], ['lamp', 105, 67], ['stock', 109, 70, { kind: 1 }], ['stock', 117, 77, { kind: 2 }], ['stock', 109, 81, { kind: 0 }], sign(105, 61, '↖ The long wadi, Sorn Town   ↗ The shelf   ↓ Old road'), ['lamp', 97, 62], ['lamp', 91, 47], ['lamp', 80, 50], ['lamp', 69, 40], ['lamp', 61, 27], ['lamp', 47, 20], ['lamp', 40, 5], ['bench', 66, 34, { turn: 1 }], ['jars', 56, 21], ['camp', 50, 27], ['palm', 40, 14, { kind: 0 }], ['palm', 43, 9, { kind: 1 }],
           ['palm', 83, 64, { kind: 0 }], ['palm', 87, 62, { kind: 1 }], ['palm', 92, 66, { kind: 0 }], ['palm', 82, 68, { kind: 1 }], ['bush', 85, 63], ['fern', 88, 69], ['wild', 84, 69], ['bench', 91, 68], ['jars', 94, 60], ['flowers', 94, 59], ['hay', 92, 57],
           ['camp', 114, 85], ['stump', 116, 86], chest(100, 92), scrap(97, 97), ['lamp', 89, 92], rock(84, 91, 1), low(118, 90, 1), dune(98, 88, 0), low(73, 88, 0), dune(126, 72, 1), dune(121, 50, 0), low(135, 36, 1), dune(150, 14, 0), dune(74, 26, 0), dune(96, 38, 1), low(58, 40, 1), dune(40, 34, 0), dune(20, 28, 1), low(28, 14, 0), dune(56, 12, 1), low(82, 56, 1), dune(134, 84, 0), dune(60, 74, 1), low(100, 110, 1), dune(120, 114, 0),
           sign(54, 25, '← The bone flats   ↑ The long wadi, Sorn Town   Home and pad ↘'),
@@ -3278,7 +3279,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         kept: [['farmhouse', 57, 76], ['h1', 57, 55, { piece: 'cottage_2', turn: 1 }], ['h5', 56, 69, { piece: 'cottage_3', turn: 1 }], ['h3', 50, 89, { piece: 'cottage_1', turn: 1 }], ['door_cave1', 44, 71], ['s_19_8', 15, 8], ['e47', 74, 78]],
         things: [
           ['columns', 45, 2, { kind: 2 }], ['columns', 44, 4, { kind: 0 }], ['columns', 45, 6, { kind: 1 }], ['columns', 52, 3, { kind: 1 }], ['torch', 19, 3], ['torch', 26, 2], ['stump', 19, 5], ['felled', 27, 5], ['obsidian', 2, 78], ['obsidian', 4, 79, { kind: 1 }], ['boulder', 6, 78], ['obsidian', 5, 86, { kind: 2 }],   // the ways: slag stair, ember wood, cooled flow
-          ['bench', 59, 77], ['flowers', 55, 77], ['stock', 53, 75, { kind: 1 }], ['stock', 56, 86, { kind: 0 }], ['stock', 57, 87, { kind: 2 }], ['well', 73, 72], sign(63, 71, '↗ Iron bridge, Foundry Steps   ↙ Your pad   ↖ The cooled flow'),
+          ['bench', 59, 77, { find: { kind: 'thing', act: 'sit', name: 'The iron bench by your door', does: 'sit', text: 'The seat is warm, as everything is here.' } }], ['flowers', 55, 77], ['stock', 53, 75, { kind: 1 }], ['stock', 56, 86, { kind: 0 }], ['stock', 57, 87, { kind: 2 }], ['well', 73, 72], sign(63, 71, '↗ Iron bridge, Foundry Steps   ↙ Your pad   ↖ The cooled flow'),
           ...lamps([59, 79], [63, 68], [59, 60], [63, 57], [58, 49], [58, 40], [51, 32], [53, 23], [47, 14], [51, 6], [52, 83], [40, 90], [26, 87], [12, 82], [74, 81], [88, 82]), ['parapet', 59, 66, { turn: 1 }], ['parapet', 63, 66, { turn: 1, kind: 1 }], ['parapet', 90, 48], ['parapet', 90, 52, { kind: 1 }],
           ['stock', 67, 70, { kind: 2 }], ['lamp', 70, 69], ['bench', 66, 69], ['fence', 55, 59], ['fence', 54, 59], ['fence', 53, 59], ['fence', 53, 58], ['fence', 53, 57], ['flowers', 58, 57], ['bench', 54, 119], ['lamp', 56, 118], ['camp', 47, 100], chest(45, 101), ['stump', 48, 102], ['stock', 44, 103, { kind: 2 }], ['bench', 98, 88], rock('columns', 69, 59, 2), rock('columns', 71, 58, 2), rock('columns', 72, 60, 2), rock('obsidian', 74, 58, 0), rock('columns', 76, 60, 0), rock('columns', 77, 58, 1),
         ],
@@ -3479,7 +3480,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         kept: [['farmhouse', 82, 82], ['e22', 87, 83], ['barn', 104, 80], ['door_cave1', 52, 85], ['h1', 88, 64, { piece: 'cottage_2' }], ['h3', 71, 86, { piece: 'cottage_1' }], ['s_49_88', 48, 89], ['s_141_64', 141, 62], ['s_71_119', 71, 119], ['relic_3', 134, 80], ['relic_5', 66, 104]],
         things: [
           ['tree_fern', 33, 3], ['tree_fern', 33, 6], ['tree_fern', 40, 3], ['tree_fern', 33, 12], ['tree_fern', 41, 10], ['felled', 34, 8], ['stump', 33, 9], ...row('mossy', [[161, 69], [163, 69], [165, 69], [161, 75], [163, 75], [165, 75]]),   // the ways: terrace, Listener's Hollow
-          ['bench', 78, 82, { turn: 1 }], ['flowers', 80, 83], ['flowers', 80, 84], ['stock', 79, 80, { kind: 1 }], ['stock', 88, 81, { kind: 0 }], ['lamp', 87, 87], ['lamp', 77, 90], ['lamp', 66, 89], ['lamp', 83, 74], ['lamp', 87, 60], ['lamp', 92, 46], ['lamp', 93, 28], ['lamp', 100, 12], ['lamp', 100, 3], sign(82, 64, '↑ The leaf path, The Decks   → Listener\'s Hollow   ↖ Fern Terrace   ↓ Home'),
+          ['bench', 78, 82, { turn: 1, find: { kind: 'thing', act: 'sit', name: 'The cane bench by your door', does: 'sit', text: 'Something small hums under the seat.' } }], ['flowers', 80, 83], ['flowers', 80, 84], ['stock', 79, 80, { kind: 1 }], ['stock', 88, 81, { kind: 0 }], ['lamp', 87, 87], ['lamp', 77, 90], ['lamp', 66, 89], ['lamp', 83, 74], ['lamp', 87, 60], ['lamp', 92, 46], ['lamp', 93, 28], ['lamp', 100, 12], ['lamp', 100, 3], sign(82, 64, '↑ The leaf path, The Decks   → Listener\'s Hollow   ↖ Fern Terrace   ↓ Home'),
           ['flowers', 91, 65], ['fence', 91, 63], ['fence', 91, 62], ['fence', 91, 61], ['bench', 92, 66], ['stock', 84, 62, { kind: 2 }], ['flowers', 73, 87], ['bench', 68, 87], ['stock', 69, 84, { kind: 1 }],
           ['parapet', 116, 64], ['parapet', 116, 69], ['lamp', 111, 64], ['lamp', 121, 70], ['lamp', 134, 66], ['lamp', 146, 69], ['lamp', 160, 70], ['lamp', 58, 48], ['lamp', 46, 28], ['lamp', 39, 6],
           ['camp', 58, 99], ['stump', 60, 100], chest(56, 103), ['lamp', 54, 88], ['tangle', 47, 91, GRAPE], ['glowbush', 60, 103, BERRY], ['glowbush', 50, 101, BERRY], rock(45, 86, 0), gem(59, 86), ['great_tree', 68, 77], ['great_tree', 110, 38], ['great_tree', 144, 84], ['great_tree', 40, 60], ['great_tree', 92, 124], ['great_tree', 26, 96], ['leaf_gate', 97, 9],
@@ -3683,8 +3684,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         bare: [[40, 34, 55, 53], [56, 34, 68, 41], [56, 50, 68, 53], [65, 42, 68, 49], [62, 42, 64, 47], [57, 47, 64, 49], [30, 36, 58, 48], [0, 47, 58, 53], [44, 60, 68, 69], [60, 52, 92, 69], [64, 69, 69, 74], [96, 52, 112, 64], [82, 74, 98, 92], [47, 0, 53, 10], [109, 0, 115, 8], [0, 97, 8, 103], [142, 68, 149, 74], [76, 69, 86, 77], [40, 0, 50, 36], [50, 25, 56, 38]],
         kept: [['farmhouse', 57, 65], ['e1', 55, 66], ['h1', 68, 60, { piece: 'cottage_1' }], ['h3', 73, 60, { piece: 'cottage_3' }], ['h5', 83, 55, { piece: 'cottage_2' }], ['door_cave1', 104, 60], ['s_41_31', 28, 30], ['s_50_35', 72, 40], ['relic_2', 93, 87]],
         things: [
-          ...all('prints', [57, 51, 1, 1], [55, 50, 1, 1], [53, 49, 1, 1], [51, 48, 1, 1], [49, 47, 1, 1], [47, 46, 1, 1], [42, 44, 1, 1], [40, 43, 1, 1], [38, 43, 1, 1], [36, 42, 1, 1], [59, 52, 1, 1]), ['footing', 34, 39], ...all('prints', [61, 51], [63, 53], [64, 55]), ['bench', 55, 45], ['bench', 53, 66], ['flowers', 60, 66], ['stock', 52, 65, { kind: 1 }], ['stock', 66, 44, { kind: 0 }], ['stock', 67, 46, { kind: 2 }], ['mast', 48, 36], ['sun_table', 61, 63], ['sun_table', 49, 64],
-          sign(56, 53, '↖ The lamp road, to the domes   ↙ Your quarters   ↗ Up the wall: the basin'), sign(67, 50, '↗ First landing   ↙ Your quarters'), sign(68, 73, '↘ The small crater   ↙ The coolant pool'), ...lamps([57, 48], [50, 48], [41, 53], [32, 50], [23, 52], [14, 48], [5, 52], [66, 54], [62, 58], [66, 66], [47, 42], [42, 34], [48, 22], [52, 10], [55, 68], [78, 73], [92, 73], [110, 73], [128, 73], [142, 73], [70, 86], [48, 78], [40, 92], [24, 98], [8, 98], [78, 41], [92, 30], [106, 13]),
+          ...all('prints', [57, 51, 1, 1], [55, 50, 1, 1], [53, 49, 1, 1], [51, 48, 1, 1], [49, 47, 1, 1], [47, 46, 1, 1], [42, 44, 1, 1], [40, 43, 1, 1], [38, 43, 1, 1], [36, 42, 1, 1], [59, 52, 1, 1]), ['footing', 34, 39], ...all('prints', [61, 51], [63, 53], [64, 55]), ['bench', 55, 45], ['bench', 53, 66, { find: { kind: 'thing', act: 'sit', name: 'The white bench by your door', does: 'sit', text: 'From here you see the whole sky.' } }], ['flowers', 60, 66], ['stock', 52, 65, { kind: 1 }], ['stock', 66, 44, { kind: 0 }], ['stock', 67, 46, { kind: 2 }], ['mast', 48, 36], ['sun_table', 61, 63], ['sun_table', 49, 64],
+          sign(56, 53, '↖ The lamp road, to the domes   ↙ Your quarters   ↗ Up the wall: the basin'), sign(67, 50, '↗ First landing   ↙ Your quarters'), sign(68, 73, '↘ The small crater   ↙ The coolant pool'), ...lamps([57, 48], [50, 48], [41, 53], [32, 50], [23, 52], [14, 48], [5, 52], [66, 54], [62, 58], [66, 66], [47, 42], [42, 34], [48, 22], [52, 10], [52, 68], [78, 73], [92, 73], [110, 73], [128, 73], [142, 73], [70, 86], [48, 78], [40, 92], [24, 98], [8, 98], [78, 41], [92, 30], [106, 13]),
           ['coolant', 90, 82], ['bench', 87, 84], ['bench', 95, 82, { turn: 1 }], ['flowers', 70, 62], ['flowers', 75, 62], ['stock', 76, 60, { kind: 2 }], ['flowers', 85, 56], ['stock', 80, 54, { kind: 1 }], ...[[100, 80], [102, 84], [98, 88], [104, 88], [101, 92], [107, 83], [95, 91]].map(([x, y]) => node('bone_tree', x, y, 'tree', 'Bone tree')), rock(94, 78), rock(97, 80, 2), rock(97, 78, 4), rock(86, 79, 1, 'meteor'), ['camp', 113, 60], ['stump', 114, 61], chest(112, 62),
           ...all('crater', [76, 50, 0, 1], [72, 66], [88, 62, 0, 1], [44, 57], [32, 56, 0, 1], [18, 56], [76, 80, 0, 1], [92, 46]),
         ],
@@ -8202,6 +8203,7 @@ void main() {
 //     c.setHeading(Math.atan2(dy, dx));           // screen angle, y down
 //     c.setSpeed(150);                            // world px/s, or pass real displacement below
 //     c.setAction('hoe');                         // hoe chop mine water pick carry talk, or null
+//     c.setSeat(19); c.setLantern(true);          // seated 19 px above the ground (0: on a stool of their own, null: standing); with a light: both go on under any action
 //     c.advance(dt, dx, dy);                      // dx,dy = px really moved (omit: heading*speed*dt)
 //     c.light = { key, dir, key2, dir2, amb, grit };  // optional, colours and directions [x, y, z] on the screen: lamplight and soot (hall_rig.js shine)
 //     CharRig.render([c, ...], zoom * dpr);       // once per frame: every visible character
@@ -8761,12 +8763,7 @@ const CharRig = (() => {
     }
     if (pr && PROPS[pr].at !== 'grip') {                         // upright about its own pivot: x left, y up, z forward
       const pc = look.propC || [], big = { ship: 1.35, kite: 1.35, cactus: 1.3, sprout: 1.25, basket: 1.25, can: 1.2, lantern: 1.45, lamp: 1.4, sled: 1.15, icepick: 1.15, glass: 1.3 }[pr], K = (s, c, o) => put(at(s, PIV, null, big), c, B.prop, Object.assign({ cell: 0.0092 }, o)), [a, b2, c3] = pc, wood = a === undefined ? 0x7a4b2c : a;
-      const lamp = (k, frame, glow) => {                         // hangs from the fist by its ring
-        const L = s => at(s, [0, -0.02, 0], null, k);
-        K(L(uni(0.002, at(tor(0.024, 0.0052), [0, -0.012, 0]), at(lathe([[-0.012, 0.04, 0.04], [0.012, 0.022, 0.022], [0.026, 0.01, 0.01]], 0.006), [0, -0.054, 0]), at(lathe([[-0.012, 0.04, 0.04], [0.008, 0.034, 0.034]], 0.006), [0, -0.142, 0]), ...[0, 1, 2, 3].map(i => { const t = i * PI / 2 + PI / 4; return tube([[0.034 * sin(t), -0.064, 0.034 * cos(t), 0.0048], [0.034 * sin(t), -0.142, 0.034 * cos(t), 0.0048]]); }))), frame, { cell: 0.0072, g: 0.55 });
-        K(L(at(ell(0.0285, 0.041, 0.0285), [0, -0.102, 0])), glow, { cell: 0.0088, glow: 1, g: 0, grain: 0 });
-      };
-      if (pr === 'lantern' || pr === 'lamp') lamp(pr === 'lamp' ? 1.15 : 1.1, a, b2);
+      if (pr === 'lantern' || pr === 'lamp') { const [frame, light] = lampOf(pr === 'lamp' ? 1.15 : 1.1); K(frame, a, { cell: 0.0072, g: 0.55 }); K(light, b2, { cell: 0.0088, glow: 1, g: 0, grain: 0 }); }
       if (pr === 'cane') { const y = -(F.shY - 0.19 * (F.aU + F.aL) / 0.208) + 0.012; K(tube([[0, y, 0.02, 0.0115], [0.004, y * 0.5, 0.008, 0.0125], [0, -0.015, 0, 0.014], [0, 0.012, 0.004, 0.0165], [0, 0.016, 0.035, 0.0165], [0, 0.004, 0.056, 0.0125]]), wood, { grain: 0.8, g: 0.25 }); if (b2) K(at(ell(0.015, 0.014, 0.015), [0, y + 0.006, 0.02]), b2); }
       if (pr === 'pole' || pr === 'wand') {
         K(tube([[0, -0.38, 0, 0.0115], [0.006, -0.2, 0, 0.0135], [-0.005, 0, 0, 0.0145], [0.006, 0.18, 0, 0.0145], [0, 0.34, 0, 0.0155]]), wood, { grain: 0.9, g: 0.2 });
@@ -8800,8 +8797,12 @@ const CharRig = (() => {
     return parts;
   }
 
+  // A lantern that hangs from the fist by its ring: [its frame, its light].
+  const lampOf = k => [uni(0.002, at(tor(0.024, 0.0052), [0, -0.012, 0]), at(lathe([[-0.012, 0.04, 0.04], [0.012, 0.022, 0.022], [0.026, 0.01, 0.01]], 0.006), [0, -0.054, 0]), at(lathe([[-0.012, 0.04, 0.04], [0.008, 0.034, 0.034]], 0.006), [0, -0.142, 0]), ...[0, 1, 2, 3].map(i => { const t = i * PI / 2 + PI / 4; return tube([[0.034 * sin(t), -0.064, 0.034 * cos(t), 0.0048], [0.034 * sin(t), -0.142, 0.034 * cos(t), 0.0048]]); })), at(ell(0.0285, 0.041, 0.0285), [0, -0.102, 0])].map(s => at(s, [0, -0.02, 0], null, k));
+
   // ── tools: held in the right hand, handle along +z, working edge toward +y ──
   const WOOD = 0xb07a45, STEEL = 0xaab3b8;
+  const SEAT = 0.17;   // how high a stool is
   const TOOLS = {
     hoe: () => [{ s: tube([[0, 0, -0.17, 0.0115], [0, 0, 0.36, 0.0115]]), c: WOOD, grain: 0.8 }, { s: uni(0.008, tube([[0, 0, 0.345, 0.0165], [0, 0.035, 0.37, 0.011]]), at(box(0.052, 0.045, 0.0075, 0.005), [0, 0.072, 0.362], qx(0.32))), c: STEEL, g: 0.8, cell: 0.0085 }],
     chop: () => [{ s: tube([[0, 0, -0.15, 0.013], [0, 0, 0.1, 0.0115], [0, 0, 0.32, 0.013]]), c: WOOD, grain: 0.8 }, { s: uni(0.012, at(box(0.0165, 0.034, 0.03, 0.007), [0, 0.012, 0.285]), at(tube([[0, 0.02, 0, 0.026], [0, 0.075, 0, 0.05]], 1), [0, 0, 0.285], null)), c: STEEL, g: 0.8, cell: 0.0095, wedge: 1 }],
@@ -8809,9 +8810,11 @@ const CharRig = (() => {
     water: () => { const teal = 0x3f8f97, y = -0.105; return [{ s: uni(0.008, at(lathe([[-0.055, 0.056, 0.062], [0.0, 0.058, 0.064], [0.045, 0.05, 0.055]], 0.012), [0, y, 0]), tube([[0, y - 0.03, 0.05, 0.016], [0, y + 0.035, 0.145, 0.0105]]), at(ell(0.03, 0.03, 0.012), [0, y + 0.045, 0.158], qx(-0.95))), c: teal, g: 0.75, cell: 0.0105 }, { s: uni(0.004, tube([[0, y + 0.04, -0.045, 0.0085], [0, -0.012, -0.045, 0.0095], [0, 0.002, -0.012, 0.0105], [0, -0.004, 0.028, 0.0095], [0, y + 0.045, 0.04, 0.0085]]), at(ring(0.05, 0.055, 0.0075), [0, y + 0.046, 0])), c: 0xc79a4b, g: 0.85, cell: 0.0082 }]; },
     pick: () => [{ s: at(uni(0.006, tube([[0, 0.03, 0, 0.026], [0, -0.05, 0, 0.006]]), at(ell(0.028, 0.02, 0.028), [0, 0.03, 0])), [0, -0.018, 0]), c: 0xf0812c, g: 0.4, cell: 0.0082 }, { s: at(uni(0.004, tube([[0, 0.04, 0, 0.008], [0, 0.1, 0.006, 0.012]]), tube([[0, 0.04, 0, 0.007], [0.035, 0.085, 0, 0.011]]), tube([[0, 0.04, 0, 0.007], [-0.034, 0.088, 0, 0.011]])), [0, -0.018, 0]), c: 0x5fa53a, g: 0.2, cell: 0.0078 }],
     carry: () => { const w = 0xa8713e, P = [{ s: uni(0, box(0.098, 0.06, 0.068, 0.006)), c: 0x8a5a30, cell: 0.0125, grain: 0.8 }]; for (const y of [-0.04, 0, 0.04]) P.push({ s: box(0.103, 0.0165, 0.073, 0.005), c: w, cell: 0.0095, grain: 0.9, y }); P.push({ s: uni(0, ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(k => at(box(0.0125, 0.064, 0.0125, 0.004), [k[0] * 0.094, 0, k[1] * 0.065]))), c: 0x7c4e29, cell: 0.0088, grain: 0.8 }); [[-0.055, 0.02, 0xe0503a], [0.0, -0.018, 0xf0812c], [0.052, 0.022, 0xe0503a], [-0.03, -0.03, 0xf2c14a], [0.045, -0.03, 0x74a843], [-0.002, 0.034, 0x74a843]].forEach(v => P.push({ s: at(ell(0.031, 0.029, 0.031), [v[0], 0.064, v[1]]), c: v[2], g: 0.55, cell: 0.0098 })); return P; },
+    lantern: () => { const [frame, light] = lampOf(1.6); return [{ s: frame, c: 0x5a4632, g: 0.55, cell: 0.0088 }, { s: light, c: 0xffc860, glow: 1, g: 0, cell: 0.0098 }]; },
+    stool: () => [{ s: at(lathe([[-0.018, 0.1, 0.1], [0.018, 0.1, 0.1]], 0.01), [0, SEAT - 0.02, 0]), c: WOOD, grain: 0.8 }, { s: uni(0.003, ...[0, 1, 2].map(i => { const a = i / 3 * TAU + 0.5; return tube([[0.05 * sin(a), SEAT - 0.03, 0.05 * cos(a), 0.015], [0.085 * sin(a), 0.004, 0.085 * cos(a), 0.012]]); })), c: 0x7c4e29, grain: 0.8 }],
   };
   const toolParts = n => TOOLS[n]().map(p => Object.assign({ cell: 0.0098 }, p, p.y ? { s: at(p.s, [0, p.y, 0]) } : 0, p.wedge ? { s: and(p.s, { b: [-9, -9, -9, 9, 9, 9], f: (x, y) => abs(x) - 0.017 * (1 - clamp((y - 0.02) / 0.11, 0, 0.88)) }, 0.004) } : 0, { b: 0 }));
-  const TIP = { hoe: [0, 0.11, 0.36], chop: [0, 0.12, 0.285], mine: [0, 0.17, 0.27], water: [0, -0.055, 0.17], pick: [0, 0, 0], carry: [0, 0, 0] };
+  const TIP = { hoe: [0, 0.11, 0.36], chop: [0, 0.12, 0.285], mine: [0, 0.17, 0.27], water: [0, -0.055, 0.17], pick: [0, 0, 0], carry: [0, 0, 0], lantern: [0, -0.18, 0] };
 
   // ── poses ───────────────────────────────────────────────────────────────
   // One flat vector, so any two poses blend by lerp. Hands are fist targets in the
@@ -8873,6 +8876,14 @@ const CharRig = (() => {
       const b = 0.006 * sin(t * TAU); set(p, SP, -0.05, 0, 0); set(p, CH, -0.07, w * 0.04, w * 0.02); set(p, GZ, 0.02, 0, 0);
       set(p, TP, 0, -0.095 + b, 0.2); set(p, TD, 0, 0.02, 1); set(p, TW, -1, 0, 0); set(p, AR, -0.108, -0.125 + b, 0.185); set(p, AL, 0.108, -0.125 + b, 0.185); set(p, GR, 0.2, 0.25, 1); set(p, GL, -0.2, 0.25, 1); set(p, PR, -1, -0.5, -0.6); set(p, PL, 1, -0.5, -0.6); p[TS] = 1;
     } },
+    // Seated: hands in the lap, a look about now and then; the hips and the legs are solve()'s, by how high the seat is.
+    sit: { T: 9, hit: -1, pose(p, t) {
+      const K = k => key(t, k), up = K([[0, 0], [0.42, 0], [0.52, 1], [0.7, 1], [0.8, 0], [1, 0]]), br = sin(t * TAU * 3) * 0.004;
+      set(p, HR, -0.05, 0, 0); set(p, SP, 0.03 - 0.05 * up, 0, 0); set(p, CH, 0.05 - 0.07 * up, 0, 0.02 * sin(t * TAU)); p[GZ] += 0.05 - 0.2 * up;
+      set(p, AR, -0.075, -0.2 + br, 0.12); set(p, AL, 0.075, -0.2 + br, 0.12); set(p, GR, 0.35, -0.2, 1); set(p, GL, -0.35, -0.2, 1); set(p, PR, -1, -0.3, -0.4); set(p, PL, 1, -0.3, -0.4);
+    } },
+    // The right arm holds the light out, whatever the rest does.
+    lantern: { T: 2.8, hit: -1, upper: 1, pose(p, t) { set(p, AR, -0.15, -0.075 + 0.005 * sin(t * TAU), 0.16); set(p, GR, 0, 0.12, 1); set(p, PR, -0.8, -0.5, -0.6); p[TS] = 1; } },
     // Two phrases with different hands, then a nod to hand the turn over.
     talk: { T: 4.2, hit: -1, pose(p, t) {
       const K = k => key(t, k), a = K([[0, 0], [0.09, 1, 'o'], [0.34, 0.9], [0.44, 0], [1, 0]]), b = K([[0, 0], [0.4, 0], [0.5, 1, 'o'], [0.72, 0.9], [0.84, 0], [1, 0]]), beat = sin(t * TAU * 7), spk = (a + b) > 0.25 ? 1 : 0, nod = t > 0.84 ? sin((t - 0.84) / 0.16 * TAU * 1.5) * 0.12 : 0;
@@ -8892,7 +8903,7 @@ const CharRig = (() => {
   class Char {
     constructor(look, o) {
       this.look = look; this.detail = o && o.detail || 0.7; this.F = frameOf(look); this.height = (o && o.height || 68) * (look.h || 1); this.unit = this.height / VIS; this.view = o && o.view ? seen(o.view, 1, 0) : OWN;
-      this.time = 0; this.heading = PI / 2; this.psi = 0; this.speed = 0; this.v = 0; this.action = null; this.acts = {}; this.onHit = null;
+      this.time = 0; this.heading = PI / 2; this.psi = 0; this.speed = 0; this.v = 0; this.action = null; this.acts = {}; this.kept = {}; this.seatY = SEAT; this.stool = false; this.onHit = null;
       this.p = 0; this.gx = this.gz = 0; this.moving = false; this.seed = (o && o.seed) || 1; this.nextBlink = 1.2; this.blink = 0; this.look2 = [0, 0, 0]; this.nextLook = 2; this.fwdY = 0;
       this.feet = [1, -1].map(s => ({ s, x: s * (this.F.hipX + 0.006), z: 0, yaw: 0, planted: true, u: 0, s0: 0, fx: 0, fz: 0, lift: 0, pitch: 0, rx: 0, rz: 0, h: 0 }));
       this.m = new Float32Array(BONES.length * 16); this.bs = BONES.map(() => 1); this.tool = null; this.toolM = new Float32Array(16); this.toolS = 0;
@@ -8903,6 +8914,10 @@ const CharRig = (() => {
     setHeading(a, now) { this.heading = a; const x = cos(a), z = sin(a) / this.view.depth; this.goal = atan2(x, z); if (now) { this.psi = this.lastPsi = this.goal; for (const f of this.feet) { this.neutral(f); f.x = this.gx + f.nx; f.z = this.gz + f.nz; f.yaw = this.psi; } } }
     setSpeed(v) { this.speed = v; }
     setAction(n) { if (n === 'idle' || n === 'walk' || n === 'run') n = null; if (n === this.action) return; this.action = n && CLIPS[n] ? n : null; if (this.action) { const a = this.acts[n]; if (!a || a.w < 0.05) this.acts[n] = { w: a ? a.w : 0, t: 0 }; } }
+    // What goes on under whatever they do: seated at px above the ground (0: on a stool of their own; null: they stand), a lantern in the hand.
+    setSeat(px) { if (px != null) { this.seatY = px ? px / this.unit : SEAT; this.stool = !px; } this.keepUp('sit', px != null); }
+    setLantern(on) { this.keepUp('lantern', on); }
+    keepUp(n, on) { this.kept[n] = on; if (on && !this.acts[n]) this.acts = { [n]: { w: 0, t: 0 }, ...this.acts }; }   // first in the list: the others are laid over it
     // Where a foot rests when the body stands still.
     neutral(f) { const c = this.action && CLIPS[this.action].stance, k = this.F.foot, sx = f.s * (this.F.hipX + 0.004) + (c ? f.s * (f.s > 0 ? c[0] : c[2]) : 0), sz = c ? (f.s > 0 ? c[1] : c[3]) * k : -0.006 * f.s, a = this.psi; f.nx = sx * cos(a) + sz * sin(a); f.nz = -sx * sin(a) + sz * cos(a); f.nyaw = a + f.s * (c ? 0.22 : 0.16); }
     advance(dt, dx, dy) {
@@ -8912,7 +8927,7 @@ const CharRig = (() => {
       if (dt > 0) this.v += (dist / dt - this.v) * (1 - exp(-dt * 16));
       const dpsi = wrap(this.goal - this.psi); this.psi = wrap(this.psi + dpsi * (1 - exp(-dt * 13))); const turn = dt > 0 ? wrap(this.psi - this.lastPsi) / dt : 0; this.lastPsi = this.psi; this.turn = lerp(this.turn || 0, clamp(turn, -9, 9), 1 - exp(-dt * 14));
       // actions
-      for (const n in this.acts) { const a = this.acts[n], on = n === this.action; a.w = clamp(a.w + (on ? dt / 0.16 : -dt / 0.2), 0, 1); const T = CLIPS[n].T, h = CLIPS[n].hit, t0 = a.t; a.t = (a.t + dt / T) % 1; if (on && h > 0 && this.onHit && t0 < h && a.t >= h) this.onHit(n, this); if (a.w === 0 && !on) delete this.acts[n]; }
+      for (const n in this.acts) { const a = this.acts[n], on = n === this.action || !!this.kept[n]; a.w = clamp(a.w + (on ? dt / 0.16 : -dt / 0.2), 0, 1); const T = CLIPS[n].T, h = CLIPS[n].hit, t0 = a.t; a.t = (a.t + dt / T) % 1; if (on && h > 0 && this.onHit && t0 < h && a.t >= h) this.onHit(n, this); if (a.w === 0 && !on) delete this.acts[n]; }
       this.stepFeet(dt, dist); this.solve(dt);
     }
     stepFeet(dt, dist) {
@@ -8983,11 +8998,12 @@ const CharRig = (() => {
       this.basePose(P); const m = ss(0.1, 0.5, this.v), prop = PROPS[this.look.prop], two = prop && (prop.two || prop.at === 'two'), hold = !prop ? [] : two ? [AR, PR, GR, AL, PL, GL] : prop.at === 'L' || prop.at === 'side' ? [AL, PL, GL] : [AR, PR, GR]; let tool = null, tw = 0;
       for (const n in this.acts) {
         const a = this.acts[n], C = CLIPS[n], w = ss(0, 1, a.w); if (w <= 0) continue; Q.set(P); Q[TS] = 0; Q[LON] = 0; Q[MOUTH] = 0; Q[BROW] = 0; if ((prop && !two) || n !== 'talk') { set(Q, PR, -1, -0.45, -0.7); set(Q, PL, 1, -0.45, -0.7); }
-        C.pose(Q, a.t, cos(this.p * TAU) * m); if (n === 'talk') for (const i of hold) for (let k = 0; k < 3; k++) Q[i + k] = P[i + k];
+        C.pose(Q, a.t, cos(this.p * TAU) * m); if (n === 'talk' || n === 'sit') for (const i of hold) for (let k = 0; k < 3; k++) Q[i + k] = P[i + k];
         for (let i = 0; i < N; i++) if (i !== TS) { const k = i < SP ? (C.upper ? 0 : w * (1 - m)) : i >= TP && i < MOUTH ? (w > tw ? 1 : 0) : w; P[i] = lerp(P[i], Q[i], k); }
-        if (n !== 'talk' && w > tw) { tw = w; tool = n; P[TS] = Q[TS] * clamp(w * 1.6 - 0.3, 0, 1); }
+        if (n !== 'talk' && n !== 'sit' && w > tw) { tw = w; tool = n; P[TS] = Q[TS] * clamp(w * 1.6 - 0.3, 0, 1); }
       }
       this.tool = tool; this.toolS = tool ? P[TS] : 0;
+      const sit = this.acts.sit ? ss(0, 1, this.acts.sit.w) : 0; if (sit) P[HIP + 1] = lerp(P[HIP + 1], this.seatY + F.legR - F.hipY, sit);
       const g3 = i => [P[i], P[i + 1], P[i + 2]], hd = qy(this.psi);
       // ground plane point -> body frame (the ground tilts toward the viewer)
       const { ct, st, tilt } = this.view, gnd = (x, z, h) => [x, h * ct - z * st, h * st + z * ct];
@@ -8995,6 +9011,8 @@ const CharRig = (() => {
       // hips, dropped just enough for both feet to reach
       const want = this.feet.map(f => { const q = qm([sin(tilt * 0.35), 0, 0, cos(tilt * 0.35)], qm(qy(f.yaw), qx(f.pitch))), pv = f.pitch >= 0 ? F.ball : F.heel, g = gnd(f.rx, f.rz, f.h), flat = qr(qy(f.yaw), [0, 0, pv - F.ball]), c = add(g, gnd(flat[0], flat[2], 0)); return { q, a: add(c, qr(q, [0, F.anY, -pv])) }; });
       R.hips = qm(hd, qe(P[HR], P[HR + 1], P[HR + 2])); G.hips = add([0, F.hipY - 0.004, 0], qr(hd, g3(HIP))); const reach = (F.L1 + F.L2) * 0.992;
+      // seated: thighs forward over the edge, the feet on the ground or, from a high seat, dangling
+      if (sit) want.forEach((q, i) => { const f = this.feet[i], hp = add(G.hips, qr(R.hips, sub(J[i ? 'legR' : 'legL'], J.hips))), y = max(F.anY, hp[1] - F.L1 * 0.2 - F.L2 * 0.97), free = ss(0.02, 0.07, y - F.anY), at = add([hp[0], y, hp[2]], qr(hd, [f.s * 0.012, 0, F.L1 * 0.9 + 0.03 * free * sin(this.time * 2.3 + i * 2.4)])); q.a = add(mul(q.a, 1 - sit), mul(at, sit)); });
       let drop = 0; for (let i = 0; i < 2; i++) { const hp = add(G.hips, qr(R.hips, sub(J[i ? 'legR' : 'legL'], J.hips))), d = sub(want[i].a, hp), h = hypot(d[0], d[2]); if (h < reach) drop = max(drop, -(d[1] + sqrt(reach * reach - h * h))); else drop = max(drop, 0.05); }
       this.drop = drop > (this.drop || 0) ? drop : lerp(this.drop || 0, drop, 1 - exp(-dt * 18)); G.hips[1] -= min(this.drop, 0.08);
       joint('spine', 'hips', qm(R.hips, qe(P[SP], P[SP + 1], P[SP + 2]))); joint('chest', 'spine', qm(R.spine, qe(P[CH], P[CH + 1], P[CH + 2])));
@@ -9006,7 +9024,7 @@ const CharRig = (() => {
       for (let i = 0; i < 2; i++) { const S = i ? 'R' : 'L', f = this.feet[i], hp = add(G.hips, qr(R.hips, sub(J['leg' + S], J.hips))), pole = qr(qm(hd, qy(wrap(f.yaw - this.psi) * 0.6 + f.s * 0.1)), [0, 0, 1]); this.limb('leg' + S, 'shin' + S, 'foot' + S, hp, want[i].a, F.L1, F.L2, [0, -1, 0], [0, 0, 1], pole, G, R); R['foot' + S] = want[i].q; }
       // arms and tool
       const ks = F.shX / 0.108, kr = (F.aU + F.aL) / 0.208, z0 = F.front - 0.082, sh = [0, F.shY - F.chY, 0], loc = i => [P[i] * ks, P[i + 1] * kr + sh[1], P[i + 2] * kr + z0 * clamp(P[i + 2] * 9, 0, 1)], inC = v => add(G.chest, qr(R.chest, v)), dirC = v => norm(qr(R.chest, v)), fist = F.fist * (this.look.build === 'slim' ? 1.08 : 1.2);
-      const isCarry = tool === 'carry', held = tool && !isCarry && tool !== 'pick', raised = held && P[LON] > 0; let hR = inC(loc(AR)); if (raised && F.shell) { const c = add(G.head, qr(face, F.shell.c)), v = sub(hR, c); hR = add(c, mul(v, max(1, F.shell.r / len(v)))); }
+      const isCarry = tool === 'carry', held = tool && !isCarry && tool !== 'pick' && tool !== 'lantern', raised = held && P[LON] > 0; let hR = inC(loc(AR)); if (raised && F.shell) { const c = add(G.head, qr(face, F.shell.c)), v = sub(hR, c); hR = add(c, mul(v, max(1, F.shell.r / len(v)))); }
       const td = raised && (F.brim || F.shell) ? this[F.brim ? 'clearBrim' : 'clearShell'](dirC(g3(TD)), hR, G.head, face) : dirC(g3(TD)), tY = norm(cross(dirC(g3(TW)), td));
       const arm = (S, tgt, grip) => { const a = [F.arm[0] * (S === 'L' ? 1 : -1), F.arm[1], 0], sp = inC(sub(J['arm' + S], J.chest)); this.limb('arm' + S, 'fore' + S, 'hand' + S, sp, tgt, F.aU, F.aL + fist, a, [0, 0, -1], dirC(g3(S === 'L' ? PL : PR)), G, R); const fd = qr(R['fore' + S], a); G['hand' + S] = add(G['fore' + S], mul(fd, F.aL)); R['hand' + S] = qm(basis(ortho(fd, grip), grip), qc(basis(a, [0, 0, 1]))); return add(G['hand' + S], qr(R['hand' + S], mul(a, fist))); };
       const gR = held ? norm(add(mul(td, tw), mul(dirC(g3(GR)), 1 - tw))) : dirC(g3(GR)), cR = arm('R', hR, gR);
@@ -9023,7 +9041,7 @@ const CharRig = (() => {
       } else { G.prop = G.handR; R.prop = R.handR; }
       const ps = max(0.001, 1 - this.toolS);               // a prop makes way for a tool
       for (let i = 0; i < BONES.length; i++) { const p = i === B.prop; mat4(M, i * 16, G[BONES[i]], R[BONES[i]], p ? ps : 1, p ? ps : this.bs[i]); }
-      if (tool) { let c = cR; if (isCarry) c = inC([0, P[TP + 1] * kr + sh[1], P[TP + 2] * kr + z0]); const q = qb(cross(tY, td), tY, td); if (tool === 'pick') { const u = qr(hd, [0, 0, 1]); mat4(this.toolM, 0, add(c, mul(u, 0.012)), qm(hd, qe(0.12, 0, -0.12)), this.toolS, this.toolS); this.tq = hd; } else { mat4(this.toolM, 0, c, q, this.toolS, this.toolS); this.tq = q; } this.tc = c; }
+      if (tool) { let c = cR; if (isCarry) c = inC([0, P[TP + 1] * kr + sh[1], P[TP + 2] * kr + z0]); const q = qb(cross(tY, td), tY, td); if (tool === 'lantern') { const b = this.spr[3]; mat4(this.toolM, 0, c, this.tq = qm(hd, qe(b[0] * 0.8, 0, b[2] * 0.7)), this.toolS, this.toolS); } else if (tool === 'pick') { const u = qr(hd, [0, 0, 1]); mat4(this.toolM, 0, add(c, mul(u, 0.012)), qm(hd, qe(0.12, 0, -0.12)), this.toolS, this.toolS); this.tq = hd; } else { mat4(this.toolM, 0, c, q, this.toolS, this.toolS); this.tq = q; } this.tc = c; }
     }
     // A wide hat leaves no room for a tool raised past the ear: tip the handle out to the
     // side until it passes outside the brim, and stay under it otherwise.
@@ -9149,11 +9167,12 @@ const CharRig = (() => {
     const list = bones.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }), inv = bones.map((n, i) => new THREE.Matrix4().makeTranslation(-J[i][0], -J[i][1], -J[i][2]));
     const m = new THREE.SkinnedMesh(geo, gpu.mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.bind(new THREE.Skeleton(list, inv), gpu.id); return m;
   }
+  const UPRIGHT = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   function render(list, scale) {
     const g = initGL(); if (!g || !g.ok) return false;
     list = list.filter(Boolean); scale = scale || 1; let cells, W, Hh;
     for (;;) {                                                   // shrink until the atlas fits a phone's texture limit
-    cells = []; for (const c of list) { const wide = c.toolS > 0.01 && c.tool !== 'carry' && c.tool !== 'pick', u = c.unit * scale, s = ceil(u * (wide ? 2.3 : 1.62)); cells.push({ c, x: 0, y: 0, s, ox: s / 2, oy: s - Math.round(u * (wide ? 0.62 : 0.32)), wide, u }); }
+    cells = []; for (const c of list) { const wide = c.toolS > 0.01 && !['carry', 'pick', 'lantern'].includes(c.tool), u = c.unit * scale, s = ceil(u * (wide ? 2.3 : 1.62)); cells.push({ c, x: 0, y: 0, s, ox: s / 2, oy: s - Math.round(u * (wide ? 0.62 : 0.32)), wide, u }); }
     // shelf packing, big cells first
     cells.sort((a, b) => b.s - a.s); let area = 0; for (const c of cells) area += c.s * c.s; const maxW = max(cells.length ? cells[0].s : 1, ceil(sqrt(area) * 1.08)); let x = 0, y = 0, row = 0; W = 1; for (const c of cells) { if (x + c.s > maxW && x > 0) { x = 0; y += row; row = 0; } c.x = x; c.y = y; x += c.s; row = max(row, c.s); W = max(W, x); } Hh = max(1, y + row); if (max(W, Hh) <= 4096) break; scale *= 0.8;
     }
@@ -9165,8 +9184,8 @@ const CharRig = (() => {
       const c = q.c; let o = c.gl;
       const detail = c.detail; if (!o || o.detail !== detail) { if (o) c.dispose(); const J = BONES.map(n => c.F.J[n]); o = c.gl = { detail, scene: new THREE.Scene(), mesh: skinned(prepare(c.look, detail), BONES, J), tools: {} }; o.scene.matrixWorldAutoUpdate = false; o.scene.add(o.mesh); }
       const bones = o.mesh.skeleton.bones, U = g.mat.uniforms, L = c.light; U.uGrit.value = L ? L.grit : 0; if (L) [L.key, L.dir, L.key2, L.dir2, L.amb].forEach((v, i) => U.uLamp.value.set(v, i * 3)); g.mat.uniformsNeedUpdate = true; for (let i = 0; i < bones.length; i++) bones[i].matrixWorld.fromArray(c.m, i * 16);
-      if (c.tool && !o.tools[c.tool]) { const t = o.tools[c.tool] = skinned(toolGeo(c.tool, detail), ['t'], [[0, 0, 0]]); o.scene.add(t); }
-      for (const n in o.tools) { const t = o.tools[n]; t.visible = n === c.tool && c.toolS > 0.01; if (t.visible) t.skeleton.bones[0].matrixWorld.fromArray(c.toolM); }
+      const seated = c.stool && c.acts.sit, own = (n, on, m) => { let t = o.tools[n]; if (on && !t) { t = o.tools[n] = skinned(toolGeo(n, detail), ['t'], [[0, 0, 0]]); o.scene.add(t); } if (t) t.visible = on; if (on) t.skeleton.bones[0].matrixWorld.fromArray(m); };
+      for (const n in o.tools) o.tools[n].visible = false; if (c.tool) own(c.tool, c.toolS > 0.01, c.toolM); own('stool', !!seated, UPRIGHT);
       const { pitch } = c.view || OWN; if (g.cam.userData.pitch !== pitch) aim(g.cam, pitch); const w = q.s / q.u, dn = (q.s - q.oy) / q.u; g.cam.left = -w / 2; g.cam.right = w / 2; g.cam.bottom = -dn; g.cam.top = w - dn; g.cam.updateProjectionMatrix();
       g.r.setViewport(q.x, ch - q.y - q.s, q.s, q.s); g.r.setScissor(q.x, ch - q.y - q.s, q.s, q.s); g.r.render(o.scene, g.cam); c.cell = q; c.frame = g.frame;
     }
@@ -15039,7 +15058,13 @@ const LandPieces = (() => {
     ...Object.fromEntries(Object.keys(COVERS).map(id => [id, { size: [1, 1], mid: 1, high: 0.05, walk: 1, draw: COVERS[id] }])), ...Object.fromEntries(Object.keys(VINES).map(id => [id, { size: [1, 1], mid: 1, high: 0.05, walk: 1, over: 1, draw: VINES[id] }])),   // over: over the crop, not under it
   };
   // What a world draws in its own way under the name it has everywhere: [draw, how much dust lies on it].
-  const SHAPES = { dusk: { pine: [snowPine, 0], lamp: [stoneLantern(0), 0], torch: [stoneLantern(1), 0], mouth: [snowMouth, 0.7], vault: [vault(-0.36), 0] }, cinder: { lamp: [cage, 0], torch: [cage, 0], parapet: [ironRail, 0], reeds: [spatter, 0], vault: [vault(-0.24), 0] }, sorn: { lamp: [sunLamp, 0], mouth: [sandMouth, 0], vault: [vault(-0.24), 0] }, vesper: { lamp: [caneLamp, 0], torch: [caneLamp, 0], fence: [caneFence, 0], mouth: [rootMouth, 0.6], vault: [vault(-0.24), 0] }, selene: { lamp: [dustLamp, 0], torch: [dustLamp, 0], fence: [whiteFence, 0], bench: [whiteBench, 0.4], flowers: [pots, 0], vault: [vault(-0.24), 0], mouth: [rockMouth, 0.5], dry_well: [dryTank, 0.6], gate: [whiteGate, 0], parapet: [lightRail, 0] } };
+  // The bench of each world: Mira's of boards, and the seat as high everywhere, so whoever sits down sits on it.
+  const FUR = M(0xb9a68f, 'cloth', { g: 0, j: 0.08 }), IRON = M(0x54504e, 'metal', { g: 0.4 }), LOAM = clay(0xd9a878), WOOL = c => M(c, 'cloth', { g: 0, j: 0.05 });
+  const furBench = k => { for (const x of [-0.36, 0.36]) k.box(STONE[1], [x, 0.09, 0], [0.2, 0.24, 0.3], 0.04, null, 2); k.box(STONE[0], [0, 0.2, 0], [1.06, 0.1, 0.36], 0.03, null, 2); k.box(FUR, [-0.08, 0.255, 0.02], [0.72, 0.05, 0.38], 0.024, [0, 0.05, 0], 3); each(6, i => k.blob(FUR, [-0.4 + i * 0.13, 0.215, 0.205], [0.07, 0.06, 0.03], { u: 6, v: 8 })); };
+  const ironBench = k => { k.box(IRON, [0, 0.235, 0.01], [1.04, 0.07, 0.34], 0.02, null, 2); k.box(IRON, [0, 0.47, -0.17], [1.04, 0.22, 0.05], 0.02, [-0.12, 0, 0], 2); each(5, i => k.blob(M(0xb8683c, 'metal', { g: 0.6 }), [-0.4 + i * 0.2, 0.47, -0.135], [0.026, 0.026, 0.02], { u: 5, v: 7 })); for (const x of [-0.42, 0.42]) { k.box(STONE[1], [x, 0.09, 0], [0.16, 0.24, 0.3], 0.02, null, 2); k.tube(IRON, [[x, 0.24, -0.15], [x, 0.58, -0.2]], 0.03, { sq: 1 }); } };
+  const clayBench = k => { k.box(LOAM, [0, 0.1, 0], [1.08, 0.26, 0.36], 0.06, null, 3); k.box(LOAM, [0, 0.38, -0.16], [1.08, 0.36, 0.1], 0.05, [-0.08, 0, 0], 3); for (const [x, c] of [[-0.26, 0x3f8a92], [0.26, 0xc8653c]]) k.box(WOOL(c), [x, 0.25, 0.03], [0.44, 0.06, 0.3], 0.03, [0, k.jit(0.05), 0], 3); };
+  const caneBench = k => { for (const x of [-0.44, 0.44]) { for (const z of [-0.14, 0.14]) cane(k, BAMBOO[0], [[x, -0.05, z], [x, z < 0 ? 0.62 : 0.24, z - (z < 0 ? 0.04 : 0)]], 0.036); } each(4, i => cane(k, BAMBOO[i % 3], [[-0.52, 0.232, -0.12 + i * 0.083], [0.52, 0.232, -0.12 + i * 0.083]], 0.042)); for (const y of [0.42, 0.56]) cane(k, BAMBOO[y > 0.5 ? 2 : 1], [[-0.52, y, -0.17], [0.52, y, -0.17]], 0.034); k.tube(clay(0x3f7f42), range(9, i => [-0.44 + cos(i * 0.9) * 0.05, 0.08 + i * 0.05, -0.15 + sin(i * 0.9) * 0.05]), 0.014, { n: 2, seg: 5 }); };
+  const SHAPES = { dusk: { bench: [furBench, 0.35], pine: [snowPine, 0], lamp: [stoneLantern(0), 0], torch: [stoneLantern(1), 0], mouth: [snowMouth, 0.7], vault: [vault(-0.36), 0] }, cinder: { bench: [ironBench, 0.4], lamp: [cage, 0], torch: [cage, 0], parapet: [ironRail, 0], reeds: [spatter, 0], vault: [vault(-0.24), 0] }, sorn: { bench: [clayBench, 0.3], lamp: [sunLamp, 0], mouth: [sandMouth, 0], vault: [vault(-0.24), 0] }, vesper: { bench: [caneBench, 0], lamp: [caneLamp, 0], torch: [caneLamp, 0], fence: [caneFence, 0], mouth: [rootMouth, 0.6], vault: [vault(-0.24), 0] }, selene: { lamp: [dustLamp, 0], torch: [dustLamp, 0], fence: [whiteFence, 0], bench: [whiteBench, 0.4], flowers: [pots, 0], vault: [vault(-0.24), 0], mouth: [rockMouth, 0.5], dry_well: [dryTank, 0.6], gate: [whiteGate, 0], parapet: [lightRail, 0] } };
   const defs = {}, own = {}; for (const id in BldgRig.DEFS) { const D = BldgRig.DEFS[id]; if (D.as) own[D.as + D.world] = id; }
   const dressed = (world, much) => { const D = DRESS[world]; return D && { dye: D.dye, dust: much ? [...D.dust.slice(0, 3), D.dust[3] * much] : null }; };
   function modelOf(id, many, world) {
@@ -15370,7 +15395,7 @@ const LandRig = (() => {
     const doubled = (x, y, foot) => { for (let d = 8; d < 330; d += 12) { const p = V.from(x, foot + d, -WET), u = floor(p.x / T), v = floor(p.y / T); if (P.ground(u, v) === 'water' && !P.upper(u, v)) return { y: foot + d + 16 + min(60, (foot - y) * 0.5), k: 1 - d / 420 }; } return null; };
     function up(t) {
       const pic = t.id === 'ship' ? parked(t, S) : picture(t.id, t.many, t.q, def.world, S); if (!pic) return false; const q = stand(pic, t.at.x, t.at.y, t.box.lift, t.box); q.t = t; q.mist = P.mist((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2); q.own = []; const own = (set, v) => { set.add(v); q.own.push([set, v]); };
-      if (t.P.glow) own(glows, { x: q.x, y: q.y - t.P.glow[1] * UNIT * V.up[1], r: t.P.glow[2], col: t.P.glow[0], beam: t.P.beam }); for (const m of pic.smoke) own(smoke, { x: q.x + m.x, y: q.y + m.y }); for (const m of pic.lights || none) own(lamps, { x: q.x + m.x, y: q.y + m.y, r: m.r, c: m.c, deep: doubled(q.x + m.x, q.y + m.y, q.y) });
+      if (t.P.glow) own(glows, { x: q.x, y: q.y - t.P.glow[1] * UNIT * V.up[1], r: t.P.glow[2], col: t.P.glow[0], beam: t.P.beam }); for (const m of pic.smoke) own(smoke, { x: q.x + m.x, y: q.y + m.y, thin: m.thin }); for (const m of pic.lights || none) own(lamps, { x: q.x + m.x, y: q.y + m.y, r: m.r, c: m.c, deep: doubled(q.x + m.x, q.y + m.y, q.y) });
       const d = t.P.model && t.P.model.turn; if (d) { const W = VIEWS[t.q], [a, b, c] = d.at, flat = BldgRig.picture(d, S, { id: 'flat' + t.q, right: [1, 0, 0], up: [0, 1, 0], eye: [0, 0, 1], sun: W.sun, soft: 0.07 }); if (!flat) return false; own(sails, { flat, rate: d.rate, hand: d.hand, x: q.x + (a * W.right[0] + c * W.right[2]) * UNIT, y: q.y - (a * W.up[0] + b * W.up[1] + c * W.up[2]) * UNIT, m: d.side ? [-W.right[2], W.up[2], 0, W.up[1]] : [W.right[0], -W.up[0], 0, W.up[1]] }); }
       things.set(t, q); cells(q, K => { if (!heap.has(K)) heap.set(K, []); heap.get(K).push(q); }); return true;
     }
@@ -15408,7 +15433,7 @@ const LandRig = (() => {
     // Something changed within this box of the picture.
     function touch(b) { for (const c of squares.values()) { const S = c.s, x0 = max(0, floor((b.x - c.x) * S)), y0 = max(0, floor((b.y - c.y) * S)), x1 = min(SIDE, ceil((b.x + b.w - c.x) * S)), y1 = min(SIDE, ceil((b.y + b.h - c.y) * S)); if (x1 > x0) for (let y = y0, n = floor(SIDE / 4); y < y1; y += n) c.todo.push([x0, y, x1 - x0, min(n, y1 - y)]); } }   // in strips no higher than the canvas of the shade under leaves
     // ── people on it ──
-    const flat = V.px([-SUN[0] / SUN[1], 0, -SUN[2] / SUN[1]]), l = hypot(SUN[0], SUN[2]), side = V.px([-SUN[2] / l, 0, SUN[0] / l]), s = side.x < 0 ? -1 : 1, fall = [s * side.x / UNIT, s * side.y / UNIT, -flat.x / C, -flat.y / C], Q = 1.25, slip = soft(118 * Q, 118 * Q, () => {}), ink = slip.getContext('2d'), foot = soft(96, 64, (g, w, h) => radial(g, w, h, [[0, 'rgba(8,8,14,.8)'], [0.45, 'rgba(8,8,14,.5)'], [1, 'rgba(8,8,14,0)']])), froth = soft(64, 64, (g, w, h) => radial(g, w, h, [[0, white(236, 246, 248, 0.9)], [0.5, white(226, 240, 242, 0.4)], [1, white(220, 236, 240, 0)]])), pour = soft(128, 256, g => { g.lineCap = 'round'; for (let i = 0; i < 26; i++) { const x = 8 + rand(i, 11) * 112, y = rand(i, 12) * 256, l = 40 + rand(i, 13) * 90, w = 3 + rand(i, 14) * 7; for (const d of [-256, 0]) { g.strokeStyle = white(240, 250, 250, 0.22 + 0.34 * rand(i, 15)); g.lineWidth = w; g.beginPath(); g.moveTo(x, y + d); g.lineTo(x, y + d + l); g.stroke(); } } g.globalCompositeOperation = 'destination-in'; g.setTransform(1, 0, 0, 1, 0, 0); const e = g.createLinearGradient(0, 0, 128, 0); e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(0.14, '#000'); e.addColorStop(0.86, '#000'); e.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = e; g.fillRect(0, 0, 128, 256); }), sky = def.cave ? null : soft(256, 256, g => { for (let i = 0; i < 9; i++) for (const a of [-256, 0, 256]) for (const b of [-256, 0, 256]) { const x = rand(i, 21) * 256 + a, y = rand(i, 22) * 256 + b, n = 30 + 46 * rand(i, 23), q = g.createRadialGradient(x, y, 0, x, y, n); q.addColorStop(0, 'rgba(10,20,34,.12)'); q.addColorStop(1, 'rgba(10,20,34,0)'); g.fillStyle = q; g.fillRect(x - n, y - n, n * 2, n * 2); } }), cloud = soft(64, 64, (g, w, h) => radial(g, w, h, [[0, 'rgba(226,220,210,.5)'], [0.6, 'rgba(226,220,210,.2)'], [1, 'rgba(226,220,210,0)']])), glint = soft(64, 16, (g, w, h) => radial(g, w, h, [[0, 'rgba(236,246,240,.9)'], [0.4, 'rgba(214,234,230,.35)'], [1, 'rgba(210,230,230,0)']]));
+    const flat = V.px([-SUN[0] / SUN[1], 0, -SUN[2] / SUN[1]]), l = hypot(SUN[0], SUN[2]), side = V.px([-SUN[2] / l, 0, SUN[0] / l]), s = side.x < 0 ? -1 : 1, fall = [s * side.x / UNIT, s * side.y / UNIT, -flat.x / C, -flat.y / C], Q = 1.25, slip = soft(118 * Q, 118 * Q, () => {}), ink = slip.getContext('2d'), foot = soft(96, 64, (g, w, h) => radial(g, w, h, [[0, 'rgba(8,8,14,.8)'], [0.45, 'rgba(8,8,14,.5)'], [1, 'rgba(8,8,14,0)']])), froth = soft(64, 64, (g, w, h) => radial(g, w, h, [[0, white(236, 246, 248, 0.9)], [0.5, white(226, 240, 242, 0.4)], [1, white(220, 236, 240, 0)]])), pour = soft(128, 256, g => { g.lineCap = 'round'; for (let i = 0; i < 26; i++) { const x = 8 + rand(i, 11) * 112, y = rand(i, 12) * 256, l = 40 + rand(i, 13) * 90, w = 3 + rand(i, 14) * 7; for (const d of [-256, 0]) { g.strokeStyle = white(240, 250, 250, 0.22 + 0.34 * rand(i, 15)); g.lineWidth = w; g.beginPath(); g.moveTo(x, y + d); g.lineTo(x, y + d + l); g.stroke(); } } g.globalCompositeOperation = 'destination-in'; g.setTransform(1, 0, 0, 1, 0, 0); const e = g.createLinearGradient(0, 0, 128, 0); e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(0.14, '#000'); e.addColorStop(0.86, '#000'); e.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = e; g.fillRect(0, 0, 128, 256); }), sky = def.cave ? null : soft(256, 256, g => { for (let i = 0; i < 9; i++) for (const a of [-256, 0, 256]) for (const b of [-256, 0, 256]) { const x = rand(i, 21) * 256 + a, y = rand(i, 22) * 256 + b, n = 30 + 46 * rand(i, 23), q = g.createRadialGradient(x, y, 0, x, y, n); q.addColorStop(0, 'rgba(10,20,34,.12)'); q.addColorStop(1, 'rgba(10,20,34,0)'); g.fillStyle = q; g.fillRect(x - n, y - n, n * 2, n * 2); } }), [cloud, soot] = ['226,220,210', '58,52,54'].map(c => soft(64, 64, (g, w, h) => radial(g, w, h, [[0, `rgba(${c},.5)`], [0.6, `rgba(${c},.2)`], [1, `rgba(${c},0)`]]))), glint = soft(64, 16, (g, w, h) => radial(g, w, h, [[0, 'rgba(236,246,240,.9)'], [0.4, 'rgba(214,234,230,.35)'], [1, 'rgba(210,230,230,0)']]));
     // How much of the sun reaches someone at a spot of the floor, 0..1: worked out once for each dot, three to a tile.
     const DOT = T / 3, DW = P.w * 3 + 1, dots = new Float32Array(DW * (P.h * 3 + 1)).fill(-1), dotAt = (i, j) => { const k = clamp(j, 0, P.h * 3) * DW + clamp(i, 0, DW - 1); if (dots[k] < 0) dots[k] = (sunOn(i * DOT, j * DOT, 0.35) + sunOn(i * DOT, j * DOT, 0.8)) / 2; return dots[k]; };
     const sunAt = (x, y) => { const u = x / DOT, v = y / DOT, i = floor(u), j = floor(v); return lerp(lerp(dotAt(i, j), dotAt(i + 1, j), u - i), lerp(dotAt(i, j + 1), dotAt(i + 1, j + 1), u - i), v - j); };
@@ -15489,15 +15514,15 @@ const LandRig = (() => {
         for (const f of P.falls) { const p = V.to((f.x0 + f.x1) / 2 * T, (f.y + 0.5) * T, f.low); if (shown(p.x, p.y, 130, view)) for (let i = 0; i < 9; i++) { const k = (t * 0.11 + i / 9) % 1, n = 20 + 46 * k; g.globalAlpha = 0.30 * sin(k * PI); g.drawImage(froth, x + p.x + (rand(i, 41) - 0.5) * 80 + sin(t * 0.4 + i) * 8 - n, y + p.y - 6 - k * 58 - n * 0.7, n * 2, n * 1.4); } }
         g.save(); g.globalCompositeOperation = 'lighter'; for (const q of glows) { if (!shown(q.x, q.y, 260, view)) continue; const k = 0.82 + 0.18 * sin(t * 1.4 + q.x), n = q.r * T; g.globalAlpha = 0.42 * k; g.drawImage(halo(q.col), x + q.x - n, y + q.y - n * 0.75, n * 2, n * 1.5); if (q.beam) { g.globalAlpha = 0.5 * k; g.drawImage(ray(q.col), x + q.x - 13, y + q.y - q.beam * UNIT, 26, q.beam * UNIT); } }
         if (!def.cave && grain > 0.7) for (let i = 0; i < 26; i++) { const k = (t * (0.03 + 0.03 * rand(i, 51)) + rand(i, 52)) % 1, X = floor(view.x / 420) + i % 2, Y = floor(view.y / 420) + (i >> 1) % 3, u = (X + rand(i + X * 7, 53)) * 420 + sin(t * 0.5 + i) * 16 + k * 40, v = (Y + rand(i + Y * 5, 54)) * 420 - k * 40; g.globalAlpha = 0.5 * sin(k * PI) * (0.6 + 0.4 * sin(t * 2 + i)); g.drawImage(mote, x + u - 3, y + v - 3, 6, 6); } g.restore();
-        for (const q of smoke) for (let i = 0; i < 7; i++) { const f = (t * 0.09 + i / 7 + rand(i, q.x | 0)) % 1, r = 5 + f * 20; g.globalAlpha = 0.55 * min(1, f * 7) * (1 - f) ** 1.4; g.drawImage(cloud, x + q.x + f * 30 + sin(t * 0.7 + i * 2 + f * 4) * 4 - r, y + q.y - f * 78 - r, r * 2, r * 2); } g.globalAlpha = 1;
+        for (const q of smoke) if (q.thin) for (let i = 0; i < 18; i++) { const f = (t * 0.11 + i / 18) % 1, r = 4 + f * 10, X = x + q.x + f * 26 + sin(f * 7 - t * 1.1) * 7 * f - r, Y = y + q.y - f * 105 - r; g.globalAlpha = min(1, f * 9) * (1 - f); g.drawImage(soot, X, Y, r * 2, r * 2); g.globalAlpha = f * (1 - f) * 0.7; g.drawImage(cloud, X, Y, r * 2, r * 2); }   // from a ship that was hit: dark at the bottom, pale above, so it shows on any ground else for (let i = 0; i < 7; i++) { const f = (t * 0.09 + i / 7 + rand(i, q.x | 0)) % 1, r = 5 + f * 20; g.globalAlpha = 0.55 * min(1, f * 7) * (1 - f) ** 1.4; g.drawImage(cloud, x + q.x + f * 30 + sin(t * 0.7 + i * 2 + f * 4) * 4 - r, y + q.y - f * 78 - r, r * 2, r * 2); } g.globalAlpha = 1;
       },
     };
   }
   // The ship on its pad: a picture of ship_rig.js, and its outline as the shadow.
   function parked(t, S) {
-    const { hull, width, heading } = t.o; ShipRig.prepareStep([hull], 1e4, true); const r = ShipRig.create(hull, { width, auto: false, cold: true, pitch: 0.52, persp: 0.1 }), side = ceil(width * 1.25), box = { x: -side / 2, y: -side / 2 - 20, w: side, h: side }, shadeBox = { x: box.x + 14, y: box.y + 14, w: side, h: side }; r.heading = heading; r.close = true; if (!ShipRig.render([r], S)) return null;
+    const { hull, width, heading, damage = 0 } = t.o; ShipRig.prepareStep([hull], 1e4, true); const r = ShipRig.create(hull, { width, auto: false, cold: true, pitch: 0.52, persp: 0.1 }), side = ceil(width * 1.25), box = { x: -side / 2, y: -side / 2 - 20, w: side, h: side }, shadeBox = { x: box.x + 14, y: box.y + 14, w: side, h: side }; r.heading = heading; r.close = true; r.damage = damage; if (!ShipRig.render([r], S)) return null;
     const day = soft(round(side * S), round(side * S), g => { g.scale(S, S); r.draw(g, side / 2, side / 2); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(120,88,58,.16)'; g.fillRect(0, 0, side, side); }), shade = soft(day.width >> 1, day.width >> 1, (g, w) => { g.filter = 'blur(3px)'; g.drawImage(day, 0, 0, w, w); g.filter = 'none'; g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgba(11,12,28,.58)'; g.fillRect(0, 0, w, w); });
-    const put = (c, b) => (g, x, y) => g.drawImage(c, x + b.x, y + b.y, b.w, b.h); return { day, box, shadeBox, smoke: [], bytes: day.width * day.height * 5, draw: put(day, box), drawShade: put(shade, shadeBox) };
+    const put = (c, b) => (g, x, y) => g.drawImage(c, x + b.x, y + b.y, b.w, b.h); return { day, box, shadeBox, smoke: damage ? [{ x: -12, y: -40, thin: 1 }] : [], bytes: day.width * day.height * 5, draw: put(day, box), drawShade: put(shade, shadeBox) };
   }
   // Works for up to ms at the stage of a plan and then at the squares a W x H px screen shows round a tile (W 0: none) when the land is shown k times its size: 0 once all is there.
   // Several lands can be worked at; whoever moves on calls forget(...plans to keep).
@@ -17114,8 +17139,9 @@ const OVERWORLD = (() => {
   const lootFor = (world, e) => { const def = SITES[e.site], d = farOut(world, e); return Object.assign({}, def, { rich: (def.rich | 0) + Math.floor(d / 30), credits: def.credits && def.credits.map(c => Math.round(c * (1 + d / 60))) }); };
   // The best find of a region lies at its landmark, once.
   const landmarkLoot = (world, e) => { const d = farOut(world, e); return { rolls: [4, 5], rich: 2 + Math.floor(d / 30), credits: [Math.round(100 + d * 2), Math.round(140 + d * 3)] }; };
-  const HOUR = 20;              // real seconds per game hour
+  const HOUR = 20, LATE_HOUR = 40;   // real seconds per game hour: by day, and from BEDTIME on, so the evening is as long as the day
   const DAY_START = 6, DAY_END = 24, BEDTIME = 18;   // BEDTIME: a bed takes you from then on; at DAY_END the next day comes by itself, wherever you are
+  const hourAt = t => t < BEDTIME ? HOUR : LATE_HOUR;
   const WALK = 150, NPC_WALK = 55;
   const RUN = 250 / 180, RUN_IN = 0.8, RUN_WAY = 6;   // over open land: how much faster than its walk; after so many seconds of a full push, or with so many tiles of a way ahead
   const HOLD = 0.3, DRAG = 14;   // a press acts on release (tap) or after resting HOLD seconds; moving DRAG px first makes it a steer
@@ -17997,7 +18023,7 @@ const OVERWORLD = (() => {
     milk(sv.barn, sv.day); const brought = lands.slice(1).reduce((n, { tract }) => n + harvestLand(tract, sv.day), 0); if (sv.orders) fillOrders(world);
     const news = [buildTown(world), tickEvents(world), atTheDoor(world), brought && brought + ' crops brought to your barn'].filter(Boolean).join('. '), due = (sv.orders || []).filter(o => o.until === sv.day).map(o => many(o.n, o.k)).join(', ');
     if (sv.flags.mayor) { const levy = 15 * farmsOwned(world) + 20; s_credits(world, levy); sv.stats.levy = (sv.stats.levy | 0) + levy; }
-    if (world.state) notice(world, world.state); rebuildSolid(world); clearSpots(world); settleFolk(world); freshModels(world); at.player.freeing = true;   // something new may stand where he does
+    world.scar = 0; if (world.state) notice(world, world.state); rebuildSolid(world); clearSpots(world); settleFolk(world); freshModels(world); at.player.freeing = true;   // something new may stand where he does
     world.card = { text: 'Day ' + sv.day, sub: (R && !old ? R.card + (news ? '. ' + news : '') : news || (sv.weather !== 'clear' ? WD.sub : viaSleep ? 'You slept well' : 'A new morning')) + (due ? '. Last day for an order: ' + due : ''), t: 3.2 };
     sfx('ow_morning');
   }
@@ -18370,9 +18396,11 @@ const OVERWORLD = (() => {
   const townsfolk = world => { const top = topOf(world); return [...top.npcs, ...((top.areas && top.areas.folk) || [])]; };
   const whoIs = (world, b) => townsfolk(world).filter(n => world.npcs.includes(n) ? n.in === b.id : goesIn(world, n) === b.id);
   const whoLives = (world, b) => { const l = townsfolk(world).filter(n => LIVES[n.def.slot] === b.id).map(n => n.name); return l.length ? l.join(' and ') + (l.length > 1 ? ' are' : ' is') + ' out and about.' : 'Nobody is in.'; };
-  // Which building someone is in at this hour, or null: out and about. The elder and the wanderer spend the evening in the cantina.
-  const whereIs = (slot, t) => slot > 0 && slot < 4 ? LIVES[slot] : (slot === 5 || slot === 8) && t >= 17.5 && t < 23 ? 'cantina' : t >= 20 || t < 6.5 ? LIVES[slot] : null;
-  const goesIn = (world, n) => whereIs(n.def.slot, world.sv.time);
+  // Which building someone is in at this hour, or null: out and about. Six spend the evening in the cantina, the elder and the wanderer first, and the child leaves early; smith, trader and leader keep their doors open.
+  const EVENING = { 0: [18.5, 23], 4: [18.5, 22], 5: [17.5, 23], 6: [18.5, 23], 7: [18.5, 23], 8: [17.5, 23] };   // by slot
+  const whereIs = (slot, t) => { const E = EVENING[slot]; return !E ? LIVES[slot] : t >= E[0] && t < E[1] ? 'cantina' : t >= 20 || t < 6.5 ? LIVES[slot] : null; };
+  const goesIn = (world, n) => isLate(world, n) ? LIVES[n.def.slot] : whereIs(n.def.slot, world.sv.time);
+  const isLate = (world, n) => n.late === world.sv.day;   // the dock hand, who came to the pad by lantern light: from there he goes home
   // Where one goes for a building: its door, or from another area the way that leads there.
   const goalOf = (world, id) => { const e = world.byId[id], k = isHere(world, e) ? null : leadsTo(world, e.area || world.areas.L.home); return k ? world.room.plan.def.ways[k].out : doorOf(e); };
   const isHere = (world, e) => !areaOf(world) || (e.area || world.areas.L.home) === world.room.area;
@@ -18388,7 +18416,7 @@ const OVERWORLD = (() => {
     const turned = !!topOf(parent).areas, plan = RoomRig.plan(roomNow(parent, b)), x = RX * T, y = RY * T, key = parent.key, npcs = whoIs(parent, b).map(n => Object.assign({}, n, { in: null, fig: null, talkT: 0, path: null, wait: 0 }));
     if (b.id === 'cantina') { const look = cookOf(key); npcs.push({ id: 'cook', kind: 'npc', def: { id: 'cook', name: 'The cook', slot: -1 }, look, key: '', name: 'The cook', h: HERO_H * (look.h || 1), keeper: true }); }
     if (b.met && b.met.row.who) npcs.push(metFolk(b.met, [0, 0])); const works = n => n.def.slot < 4 && n.def.slot !== 0;
-    if (turned) { const free = npcs.filter(n => !(n.keeper = !!plan.stand && works(n))), at = TownRooms.spots(plan, free.length); for (const n of npcs) { const q = at[free.indexOf(n)], face = q ? q.turn : Math.PI / 2; Object.assign(n, q ? { x: x + (q.x + 0.5) * T, y: y + (q.y + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }, { face, heading: face, still: !!q }); } }
+    if (turned) { const free = npcs.filter(n => !(n.keeper = !!plan.stand && works(n))), at = TownRooms.spots(plan, free.length); for (const n of npcs) { const q = at[free.indexOf(n)], face = q ? q.turn : Math.PI / 2; Object.assign(n, q ? { x: x + (q.x + 0.5) * T, y: y + (q.y + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }, { face, heading: face, still: !!q, ...(q && b.id === 'cantina' ? { sits: true, act: 'talk' } : null) }); } }
     else for (const n of npcs) {
       const at = SEATS[n.def.slot]; if (!at) n.keeper = true; Object.assign(n, { face: at ? Math.PI / 2 + (at[0] < 4 ? -0.7 : 0.7) : Math.PI / 2 }, at ? { x: x + (at[0] + 0.5) * T, y: y + (at[1] + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }); n.heading = n.face;
     }
@@ -18493,10 +18521,10 @@ const OVERWORLD = (() => {
   function onLand(world, sv = world.sv) {
     const out = [], home = !world.top, set = world.def.set, hull = typeof GAME !== 'undefined' && GAME.activeShip && GAME.activeShip() && GAME.activeShip().hullKey;
     world.E.forEach((e, n) => {
-      if (MOVERS[e.kind] || e.kind === 'deco' && e.light) return; const key = e.id || e.key + e.x + ',' + e.y; if (isGone(world, e)) { const left = LandAreas.left(e, world.key); if (left) out.push({ key: key + '/', id: left[0], x: e.tx, y: e.ty, o: { kind: left[1] } }); return; }
+      if (MOVERS[e.kind] || e.kind === 'deco' && e.light) return; const key = (e.id || e.key + e.x + ',' + e.y) + (e.kind === 'ship' && world.scar ? '/scarred' : ''); if (isGone(world, e)) { const left = LandAreas.left(e, world.key); if (left) out.push({ key: key + '/', id: left[0], x: e.tx, y: e.ty, o: { kind: left[1] } }); return; }
       const put = (e, key, q) => out.push({ e, key, ...(e && e.kind === 'node' ? cutAway(q, sv.hits && sv.hits[e.id], hitsOf(e.node, topOf(world).state)) : q) });
       if (e.look) { put(e, key, { id: e.look.id, x: e.look.X, y: e.look.Y, o: { ...e.look.o, kind: e.kind === 'chest' ? +e.opened : e.look.many } }); return; }
-      (LandAreas.stand(e, set, { ...e.turned, ...(e.kind === 'ship' && hull ? { hull } : null), ...(e.sealed ? { kind: +!!(sv.flags.vault_open && !(world.scene && world.scene.t < 2.5)) } : null) }) || []).forEach((q, k) => { if (e.solid || e.kind === 'door' || LandPieces.PIECES[q.id].walk) put(k ? null : e, key + (k ? '/' + k : ''), e.kind === 'bldg' && hasRoom(world, e) ? { ...q, id: TownRooms.gate(world.key, e, painted(world, e, q.id), turnOf(e)) } : q); });
+      (LandAreas.stand(e, set, { ...e.turned, ...(e.kind === 'ship' && hull ? { hull, ...(world.scar ? { damage: world.scar } : null) } : null), ...(e.sealed ? { kind: +!!(sv.flags.vault_open && !(world.scene && world.scene.t < 2.5)) } : null) }) || []).forEach((q, k) => { if (e.solid || e.kind === 'door' || LandPieces.PIECES[q.id].walk) put(k ? null : e, key + (k ? '/' + k : ''), e.kind === 'bldg' && hasRoom(world, e) ? { ...q, id: TownRooms.gate(world.key, e, painted(world, e, q.id), turnOf(e)) } : q); });
     });
     if (world.vault && world.vault.panel) out.push({ key: 'panel', id: panelLit(world) ? 'vault_panel_lit' : 'vault_panel', x: world.vault.panel[0], y: world.vault.panel[1] });
     for (const [k, [id, x, y, o]] of Object.entries((world.ruled || {}).stands || {})) out.push({ key: 'rule/' + k, id, x, y, o });
@@ -18528,7 +18556,8 @@ const OVERWORLD = (() => {
   function lightUp(top, id, tx, ty) { const d = defOf(top, id), size = [MW, MH], m = mapOf(top, id); [MW, MH] = [d.w, d.h]; see(Object.assign(Object.create(top), m, { room: { area: id }, top }), tx, ty, SIGHT); m.seenN = m.seen.reduce((a, b) => a + b, 0); [MW, MH] = size; }
   // What an area's own data lays out to be found, read or worked at: each is a thing of the world like any other.
   function layFinds(top, id, plan, ground, E, byId) {
-    for (const t of plan.finds) { const name = t.o.find.id || 'f_' + id + '_' + t.x0 + '_' + t.y0, e = { id: name, look: t, tx: t.x0, ty: t.y0, solid: true, opened: !!top.sv.flags[name], ...t.o.find, x: t.at.x, y: t.at.y }; if (t.o.find.kind !== 'node' || !plan.def.sites) ground[idx(t.x0, t.y0)] = G.PATH; E.push(e); byId[name] = e; }
+    for (const t of plan.finds) { const name = t.o.find.id || 'f_' + id + '_' + t.x0 + '_' + t.y0, e = { id: name, look: t, tx: t.x0, ty: t.y0, solid: true, opened: !!top.sv.flags[name], ...t.o.find, x: t.at.x, y: t.at.y }; if (e.kind === 'thing') e.seats = [0, 1].map(i => t.o.turn ? [t.x0 + 1, t.y0 + i] : [t.x0 + i, t.y0 + 1]);   // the tiles before a bench
+      if (t.o.find.kind !== 'node' || !plan.def.sites) ground[idx(t.x0, t.y0)] = G.PATH; E.push(e); byId[name] = e; }
   }
   // Small life over an area, in the picture's own px. It settles where nothing stands, nor stands in front: a crown four tiles nearer still covers the spot.
   function landLife(world) {
@@ -18827,9 +18856,27 @@ const OVERWORLD = (() => {
   }
   const talkKey = (world, slot) => { const n = world.npcs.find(n => n.def.slot === slot); return n && (indoors(world) || !RoomRig.available()) ? [['talk', 'Talk to ' + n.name.split(' ').pop(), '#cfd6e0']] : []; };
   function useThing(world, s, e) {
-    if (world.host) return e.counter ? openTalk(world, s, world.npcs.find(n => n.keeper)) : world.host.use(e.act);
+    if (world.host) return e.counter ? openTalk(world, s, world.npcs.find(n => n.keeper)) : world.host.use(e.act); if (e.act === 'sit') return openSeat(world, e);
     const b = world.room.b, act = e.act, own = b.id === 'farmhouse', does = { rest: () => openBed(world, s, !own), cook: own && (() => openCraft(world, s)), store: own && (() => openChest(world, s)), rings: () => { world.journal = { tab: 3 }; sfx('ow_ui'); }, plan: () => openHall(world, s, world.sv.flags.mayor ? 'projects' : 'standing'), read: () => openHall(world, s, 'jobs'), stall: () => openBarn(world, s), home: () => openDialog(world, { name: b.name, text: world.npcs.length ? 'Two cups, and a loaf just cut.' : whoLives(world, b), choices: [['Close', null]] }) };
     if (e.way) leaveInterior(world); else if (b.met) openMet(world, s, b.met, act); else (does[act] || (() => serve(world, s, b)))();
+  }
+  // ── the bench at the house door ──
+  // Says first what the beds still want, then lets him sit; the clock runs ahead (w.lapse) only if he asks for the lamps, and stops as soon as he gets up.
+  function openSeat(world, e) {
+    const R = ruleOf(world), rain = world.sv.weather === 'rain'; let all = 0, dry = 0, under = 0; for (const land of farmed(topOf(world))) for (const k in fieldOf(land).crops) if (!ripe(fieldOf(land).crops[k])) { all++; if (waits(land, +k)) under++; else if (!rain && takes(land, +k, 'water')) dry++; }
+    const beds = n => (n === 1 ? 'One bed ' : n + ' beds ') + (n === 1 ? 'is' : 'are') + ' ', by = R && R.grime === 'ash' ? 'under ash' : R && R.grime ? 'under vines' : 'without a dome';
+    const text = [dry && beds(dry) + 'still dry.', under && beds(under) + by + '.', all && !dry && !under && 'No bed is dry.', dry < all - under && R && world.sv.time < R.noon && 'At noon the sun dries them again.', e.text].filter(Boolean).join(' ');
+    openDialog(world, { name: e.name, text, choices: [...(world.sv.time < BEDTIME ? [['Sit until the lamps are lit', () => sit(world, e, true)], ['Just sit down', () => sit(world, e)]] : [['Sit down', () => sit(world, e)]]), ['Not now', null]] });
+  }
+  const LAPSE = 2, SEAT_UP = 19.1;   // hours a second; px from the ground to the seat
+  // He stays on the tile before the bench, and only his picture (p.off) goes to the seat: up again, he can walk on at once.
+  function sit(world, e, lapse) {
+    const p = world.player, q = hallOf(world), turn = +!!e.look.o.turn, at = { x: e.x + (turn ? 4 : 0), y: e.y + (turn ? 0 : 4) }; p.off = null; const to = drawnAt(at, q), from = drawnAt(p, q);
+    p.headTo = turn ? 0 : Math.PI / 2; p.sit = { u: 0, x: to.x - from.x, y: to.y - from.y }; world.lapse = lapse;
+  }
+  function tickSeat(dt, moved) {
+    const p = w.player, q = p.sit; if (moved || p.path || p.act || p.swing || w.fadeDir) { q.up = true; w.lapse = false; }
+    q.u = clamp(q.u + (q.up ? -dt : dt) / 0.25, 0, 1); p.off = { x: q.x * q.u, y: q.y * q.u }; if (q.up && !q.u) p.sit = p.off = null;
   }
   function knock(world, s, b) {
     const who = world.npcs.filter(n => LIVES[n.def.slot] === b.id), at = who.filter(n => n.in === b.id), n = at.find(n => business(world, n.def)); if (n) return openTalk(world, s, n);
@@ -19479,11 +19526,11 @@ const OVERWORLD = (() => {
 
   // The dock hand is at the pad when somebody lands, whatever the hour: looks up, takes two steps towards him and says a line about this flight. No tap, nothing to close.
   // world.hail: { n, first, t: s since the picture came, text, till }. Whoever walks off before has not heard it, and is told in a talk.
-  const HAIL = { from: 4.2, to: 2.6, wait: 0.4, lasts: 5, far: 7 };   // tiles from the hero, seconds
+  const LATE = 20, HAIL = { from: 4.2, to: 2.6, wait: 0.4, lasts: 5, far: 7 };   // tiles from the hero, seconds
   function comeOver(world, first) {
     const n = world.npcs.find(n => n.def.slot === 6), p = world.player, t = v => Math.floor(v / T); if (!n) return; const way = findPath(world, t(p.x), t(p.y), t(n.x), t(n.y), p.x, p.y) || []; let from = p, left = HAIL.from * T;
     for (const q of [...way, null]) { const d = q && Math.hypot(q.x - from.x, q.y - from.y); if (!q || d >= left) { if (q) Object.assign(n, { x: from.x + (q.x - from.x) * left / d, y: from.y + (q.y - from.y) * left / d }); break; } left -= d; from = q; }
-    Object.assign(n, { in: null, path: null, walking: false, wait: 9 }); world.hail = { n, first, t: 0 };
+    Object.assign(n, { in: null, path: null, walking: false, wait: 9, late: world.sv.time >= LATE ? world.sv.day : 0 }); world.hail = { n, first, t: 0 };
   }
   function tickHail(world, dt) {
     const h = world.hail, { n } = h, p = world.player, d = Math.hypot(n.x - p.x, n.y - p.y) / T, t = v => Math.floor(v / T); if (world.fadeDir) return;
@@ -19491,7 +19538,7 @@ const OVERWORLD = (() => {
     if (h.text) { n.talkT = 0.1; if (h.t > h.till) topOf(world).hail = null; return; }
     if (h.t < HAIL.wait) return; if (!h.came) { h.came = true; if (d > HAIL.to) { const way = findPath(world, t(n.x), t(n.y), t(p.x), t(p.y), n.x, n.y); if (way && way.length) n.path = way; } }
     if (d <= HAIL.to) n.path = null; if (n.path && h.t < 2.5 || world.card) return;
-    const { sv } = world, R = rowOf(world, n.def); h.text = h.first ? R.first : tell(world, n.def) || R.greet[sv.last.calls++ % R.greet.length]; h.till = h.t + HAIL.lasts; n.path = null; sfx('ow_talk');
+    const { sv } = world, R = rowOf(world, n.def); h.text = h.first ? R.first : tell(world, n.def) || (l => l[sv.last.calls++ % l.length])(isLate(world, n) ? R.late : R.greet); h.till = h.t + HAIL.lasts; n.path = null; sfx('ow_talk');
   }
 
   // ── dialog ───────────────────────────────────────────────────────────────
@@ -19867,6 +19914,8 @@ const OVERWORLD = (() => {
     g.restore();
   }
   function nightAlpha(t) { if (t < 5) return 0.62; if (t < 6.4) return 0.62 * (6.4 - t) / 1.4; if (t < 18) return 0; if (t < 21) return 0.62 * (t - 18) / 3; return 0.62; }
+  // How bright lamps and windows are, 0 to 1: lit a little before 6 pm, while there is light to see by.
+  const lampsAt = t => Math.max(nightAlpha(t) / 0.62, t < 12 ? 0 : 0.55 * clamp((t - 17.7) / 0.3, 0, 1) + 0.45 * clamp((t - 18) / 2, 0, 1));
   // [r,g,b,a] overlay for the hour: blends dawn → day → golden → dusk → night
   const TINT_MIRA = [[5, [20, 26, 80, 0.6]], [6, [255, 176, 132, 0.17]], [7.5, [255, 230, 190, 0.05]], [12, [255, 255, 255, 0]], [16.5, [255, 235, 200, 0.03]], [18.3, [255, 160, 70, 0.2]], [19.6, [150, 80, 140, 0.32]], [21, [20, 26, 80, 0.6]]];
   function dayTint(t, K) {
@@ -19924,7 +19973,7 @@ const OVERWORLD = (() => {
   function poseHero(p) {
     const q = p.swing, clip = q ? q.m.clip : p.talk > 0 || w.play && w.play.busy > 0 ? 'talk' : p.carry ? 'carry' : null, t0 = p.fig ? p.fig.t : w.dayT;
     const V = hallOf(w) && w.room.plan.view, a = V ? V.facing(p.headTo) : p.headTo;   // the way he turns on the screen
-    const c = poseFigure(p, CharRig.LOOKS.hero, HERO_H, clip === 'water' && Math.sin(a) < -0.5 ? p.headTo - a - Math.PI / 2 + (Math.cos(a) < -0.3 ? -CAN_SIDE : CAN_SIDE) : p.headTo, clip, q ? swingPhase(p) : null, q ? Math.min(1, q.u * 1.8) : 0), tip = c.toolTip();
+    const c = poseFigure(p, CharRig.LOOKS.hero, HERO_H, clip === 'water' && Math.sin(a) < -0.5 ? p.headTo - a - Math.PI / 2 + (Math.cos(a) < -0.3 ? -CAN_SIDE : CAN_SIDE) : p.headTo, clip, q ? swingPhase(p) : null, q ? Math.min(1, q.u * 1.8) : 0), tip = c.toolTip(); c.setSeat(p.sit && !p.sit.up ? SEAT_UP : null);
     if (c.tool === 'water') { for (let i = 0; i < 12; i++) c.toolM[i] *= CAN_BIG; if (tip) { const hand = c.screen(c.tc); tip.x += (tip.x - hand.x) * (CAN_BIG - 1); tip.y += (tip.y - hand.y) * (CAN_BIG - 1); } }
     // the real crop or relic instead of the rig's stand-in
     if (q) p.item = q.item; else if (p.carry) p.item = p.carry.item; else if (c.tool !== 'pick' && c.tool !== 'carry') p.item = null;   // kept while the hands let go
@@ -19940,7 +19989,7 @@ const OVERWORLD = (() => {
   const talksTo = (n) => { const d = w.dlg; return !!d && (d.npc === n || (!!n.keeper && !!d.shop)); };
   const saying = n => !!w.hail && w.hail.n === n && !!w.hail.text;
   // In a hall they work, and take turns when they talk among themselves.
-  const poseNPC = (n) => poseFigure(n, n.look, HERO_H, n.heading, talksTo(n) || saying(n) ? 'talk' : n.walking || (n.act === 'talk' && Math.sin(w.dayT * 0.9 + n.x) < 0) ? null : n.act);
+  const poseNPC = (n) => { const c = poseFigure(n, n.look, HERO_H, n.heading, talksTo(n) || saying(n) ? 'talk' : n.walking || (n.act === 'talk' && Math.sin(w.dayT * 0.9 + n.x) < 0) ? null : n.act); c.setSeat(n.sits ? 0 : null); c.setLantern(isLate(w, n)); return c; };
   // Sculpting a world's people takes about a second in all, so it runs a slice per frame: the landing fade waits
   // for it (HOLD_FADE seconds at most), then whoever is left keeps a sprite until their turn. Nearest people first.
   const HOLD_FADE = 2.5, picScale = () => document.getElementById('game').width / full().w;
@@ -19973,7 +20022,7 @@ const OVERWORLD = (() => {
       return;
     }
     const p = w.player, far = (n) => Math.hypot(n.x - p.x, n.y - p.y), black = w.fadeDir < 0 && w.fade >= 1;
-    const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), ...(w.host && !w.host.land ? toolsOf(w.host.folk) : ['hoe', 'chop', 'mine', 'water', 'pick', 'carry'])];
+    const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), ...(w.host && !w.host.land ? toolsOf(w.host.folk) : ['hoe', 'chop', 'mine', 'water', 'pick', 'carry', 'lantern', 'stool'])];
     const ms = black || w.host || w.areas && !CharRig.ready(CharRig.LOOKS.hero) ? 8 : 3 * idle; if (ms && !CharRig.prepareStep(list, ms)) w.sculpt = false;
   }
   // Buildings with a `model` are pictures from bldg_rig.js, anchored on the front edge of the door tile; the
@@ -20202,7 +20251,7 @@ const OVERWORLD = (() => {
     }
     if (lit) lit.drawNight(g, room.x, room.y, dusk, now); if (lit && lit.tend) for (const k in fieldOf(w).crops) { const c = fieldOf(w).crops[k], state = ripe(c) ? 'ripe' : waits(w, +k) ? 'waits' : dim(w, +k) ? 'dim' : 'dry'; if (R && c.over > 0 && !ripe(c)) w.messy++; if (!takes(w, +k, TOOLS[tool]) && (state === 'ripe' || state === 'dry')) continue; const at = drawnAt({ x: (k % MW + 0.5) * T, y: (((k / MW) | 0) + 0.5) * T }); if (at.x > vx0 - 20 && at.x < vx1 + 20 && at.y > vy0 && at.y < vy1 + 40) bedBadge(g, at.x, at.y - 34, state); }   // what the tool in hand can do
     if (w.build && lit) drawPlan(g);
-    if (!w.interior && !w.host && isHere(w, w.byId.ship) && friendAt(w, 6)) { const n = now / 1.7 | 0, k = Math.sin(Math.min(1, now % 1.7 / 0.6) * Math.PI) * 13, b = w.byId.ship.box, at = drawnAt(b ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } : w.byId.ship), x = at.x + [-52, 46, 6, -20][n % 4], y = at.y - [26, 54, 46, 34][n % 4]; if (k > 0.5) { g.fillStyle = '#fff8dc'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? k * 0.22 : k; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); } }   // polished by the dock hand
+    if (!w.interior && !w.host && isHere(w, w.byId.ship) && !w.scar && friendAt(w, 6)) { const n = now / 1.7 | 0, k = Math.sin(Math.min(1, now % 1.7 / 0.6) * Math.PI) * 13, b = w.byId.ship.box, at = drawnAt(b ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } : w.byId.ship), x = at.x + [-52, 46, 6, -20][n % 4], y = at.y - [26, 54, 46, 34][n % 4]; if (k > 0.5) { g.fillStyle = '#fff8dc'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? k * 0.22 : k; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); } }   // polished by the dock hand
     for (const n of w.npcs) { const b = n.in && w.byId[n.in], q = b && isHere(w, b) && (business(w, n.def) || (hasNews(w, n.def) ? '♪' : null)); if (q) { const at = hall ? overIt(hall, b) : { x: b.x, y: b.y - 92 }; bubble(g, at.x, at.y, q, HUE[q]); } }   // whoever is in has something for you
     if (w.life) w.life.above(g);
     // pickup text
@@ -20236,7 +20285,7 @@ const OVERWORLD = (() => {
     // vignette
     if (!w._vig || w._vig.w !== F.w || w._vig.h !== F.h || w._vig.x !== F.x) { const cx = F.x + F.w / 2, cy = F.y + F.h / 2, vg = g.createRadialGradient(cx, cy, Math.min(F.w, F.h) * 0.45, cx, cy, Math.max(F.w, F.h) * 0.78); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)'); w._vig = { ...F, vg }; }
     flood(w._vig.vg);
-    if (na > 0.01 && hall && lit) { g.save(); g.translate(...w.view); g.scale(z, z); lit.drawLamps(g, room.x, room.y, na / 0.62, now, { x: vx0 - room.x, y: vy0 - room.y, w: vx1 - vx0, h: vy1 - vy0 }); g.restore(); } else if (na > 0.01) drawLamps(g, list, now, na);
+    const bright = w.vault ? 1 : w.interior ? 0 : lampsAt(sv.time); if (bright > 0.01 && hall && lit) { g.save(); g.translate(...w.view); g.scale(z, z); lit.drawLamps(g, room.x, room.y, bright, now, { x: vx0 - room.x, y: vy0 - room.y, w: vx1 - vx0, h: vy1 - vy0 }); g.restore(); } else if (na > 0.01) drawLamps(g, list, now, na);
     g.save(); g.translate(...w.view); g.scale(z, z); if (w.life) w.life.glow(g); drawPlay(g, 'above', now); g.restore(); if (w.play) LandMarks.lens(g, w.play, F);
     if (na > 0.2) {
       g.save(); g.globalCompositeOperation = 'lighter'; g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-cam.x, -cam.y);
@@ -20246,6 +20295,7 @@ const OVERWORLD = (() => {
         const r = e.kind === 'bldg' ? 90 : e.kind === 'sign' ? 50 : 76; g.drawImage(_glow, e.x - r, e.y - 30 - r, r * 2, r * 2);
       }
       const lamp = !w.interior && ANIMALS[w.key].lamp; if (lamp) for (const n of w.animals || []) { const at = drawnAt(n); g.drawImage(_glow, at.x + Math.cos(n.heading) * 22 - lamp, at.y - 48 - lamp, lamp * 2, lamp * 2); }
+      for (const n of w.npcs) { const q = isLate(w, n) && !n.in && n.fig && n.fig.c.toolTip(), at = q && drawnAt(n); if (q) g.drawImage(_glow, at.x + q.x - 95, at.y + q.y - 85, 190, 190); }   // his lantern
       g.globalAlpha = 1;
       g.restore();
     }
@@ -20922,7 +20972,7 @@ const OVERWORLD = (() => {
     // typewriter runs on the clock, not on draw frames (120 Hz phones were 2× faster)
     if (w.dlg && w.dlg.text) w.dlg.shown = Math.min(w.dlg.text.length, (w.dlg.shown || 0) + dt * 48);
     if (w.play && w.play.free === false && (input.ax || input.ay) && !w.dlg) LandMarks.stop(w.play);
-    w.near = w.dlg || w.build || w.scene || w.play && !w.play.free || (w.vault && w.vault.end != null) ? null : nearest(w, s);
+    w.near = w.dlg || w.build || w.scene || p.sit || w.play && !w.play.free || (w.vault && w.vault.end != null) ? null : nearest(w, s);
     if (typeof input !== 'undefined') {
       if (input.closeMenu) { input.closeMenu = false; if (w.build) w.build = null; else if (w.dlg) w.dlg = null; else if (w.journal) w.journal = null; else if (w.bigMap) w.bigMap = false; }
       if (input.dock) { input.dock = false; if (w.build) { /* its own buttons */ } else if (w.scene) endScene(); else if (w.vault && w.vault.end != null) { /* the ending plays */ } else if (w.dlg) { if (w.dlg.choices) { const d = w.dlg; if (d.shown >= (d.text || '').length) { w.dlg = null; const fn = d.choices[0][1]; if (fn) fn(); } } else if (w.dlg.ship) liftOff(w); else advanceDialog(w, s); } else if (w.play && !w.play.free) touchPlay(); else { landWork(w); const ne = w.near; if (ne && !isGone(w, ne)) orderAction(w, s, actionFor(w, s, ne.x, ne.y - 10)); } }
@@ -20934,7 +20984,7 @@ const OVERWORLD = (() => {
     if (wide && isOpen() && land.pics.r && idle) land.pics.r.ahead(2 * idle);
     cam.z += (zoomTgt - cam.z) * Math.min(1, dt * (wide && !cam.quick ? 3 : 8)); if (Math.abs(zoomTgt - cam.z) < 0.002) { cam.z = zoomTgt; cam.quick = false; }
     // time
-    if (!w.host && !w.build && !w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { const t0 = sv.time, R = ruleOf(w); sv.time += dt / HOUR; if (R && t0 < R.noon && sv.time >= R.noon) noonDry(w); if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
+    if (!w.host && !w.build && !w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { const t0 = sv.time, R = ruleOf(w); sv.time += w.lapse ? Math.min(LAPSE * dt, BEDTIME - t0) : dt / hourAt(t0); if (w.lapse && sv.time >= BEDTIME) { w.lapse = false; say('The lamps are lit.', '#ffd98a'); } if (R && t0 < R.noon && sv.time >= R.noon) noonDry(w); if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; if (!w.hail) { w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } } }
     (w.interior && !w.top ? mmSee : look)(w, Math.floor(p.x / T), Math.floor(p.y / T));
     // player movement
     let ax = 0, ay = 0, steered = false; const hall = hallOf(w);
@@ -20978,6 +21028,7 @@ const OVERWORLD = (() => {
         if (wk.t <= 0) { const e = wk.a.ent; if (isGone(w, e) || Math.hypot(e.x - p.x, e.y - p.y) > wk.a.range + 8) p.work = null; else { wk.t = WORK_GAP; faceToward(p, e.x, e.y); if (p.swing) p.swing.t = 0; doAction(w, s, wk.a); } }
       }
     }
+    if (p.sit) tickSeat(dt, steered);
     if (areaOf(w)) { if (w.trip && (steered || !p.path && !w.fadeDir)) w.trip = null; tickWays(steered, tickDoors(dt, steered)); }
     if (w.room && !w.fadeDir && !w.dlg && (w.room.plan.door ? p.y > w.room.y + w.room.plan.h * T + 10 : w.room.b && !w.host && w.room.plan.way(Math.floor((p.x - w.room.x) / T), Math.floor((p.y - w.room.y) / T)))) leaveInterior(w);   // out through the door
     if (indoors(w) && !w.host && w.room.plan.turned && isDark(w) !== w.room.dark) relight(w);
@@ -21093,7 +21144,7 @@ const OVERWORLD = (() => {
     if (n.mood < -8 - Math.random() * 10 && !near) n.mood = 2.2;   // a passing thought
     const toHero = () => { n.heading = Math.atan2(p.y - n.y, p.x - n.x); };
     if (n.talkT > 0 || talksTo(n)) { n.talkT -= dt; n.path = null; n.walking = false; toHero(); return; }
-    if (near && !n.path) { toHero(); n.wait = Math.max(n.wait, 1.5); }
+    if (near && !n.path && !(home && isLate(w, n))) { toHero(); n.wait = Math.max(n.wait, 1.5); }
     if ((w.host || indoors(w)) && !(n.path && n.path.length)) { n.walking = false; if (!near) n.heading = n.face; if (n.rounds) nextRound(n, dt); return; }
     if (n.path && n.path.length) {
       const t = n.path[0], dx = t.x - n.x, dy = t.y - n.y, L = Math.hypot(dx, dy);
@@ -21125,6 +21176,7 @@ const OVERWORLD = (() => {
   // ── entry points ─────────────────────────────────────────────────────────
   // Landing as the game asks for it. Open land has no other pictures than those of the rig: where it cannot draw, a card says so.
   function landOrSay(s, key) { if (LandAreas.WORLDS[normKey(key)] && !HEADLESS && !RoomRig.available()) document.getElementById('noLandPanel').classList.add('show'); else land(s, key); }
+  const SCAR = 0.1;   // damage that still shows on the pad until morning (world.scar), though hull and tank are full at once
   function land(s, key) {
     key = normKey(key); if (!WORLD_DEFS[key]) key = 'mira';
     const D = WORLD_DEFS[key];
@@ -21139,7 +21191,7 @@ const OVERWORLD = (() => {
     if (s.fuelMax) s.fuel = s.fuelMax;
     dropCast(); w = buildWorld(key, sv); w.state = s; openMap(w);
     if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); if (!LandAreas.WORLDS[key]) buildPics(w, surfaceJobs); }   // the last world's people go
-    openAreas(w);
+    w.scar = worn < 1 - SCAR ? 1 - worn : 0; openAreas(w);
     sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && clearEvent(w, ev)) : [];
     for (const ev of sv.events) spawnEvent(w, ev); if (areaOf(w) && sv.events.length) rebuildSolid(w); welcomeHelp(w); notice(w, s, worn); comeOver(w, first);
     if (areaOf(w)) paintLand(w); else if (rigged() && LandAreas.WORLDS[key]) buildPics(w, surfaceJobs);
