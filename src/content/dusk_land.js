@@ -48,7 +48,7 @@
           ['camp', 77, 122], chest(75, 125), ['stump', 74, 122], ['bench', 72, 68, { turn: 1 }],
         ],
         spots: { 6: [[98, 91], [104, 85], [108, 84]] },
-        clear: [[89, 85, 109, 94], [88, 84, 96, 88], [96, 102, 106, 111], [82, 113, 90, 122], [72, 119, 80, 130], [94, 112, 103, 120]],
+        clear: [[89, 85, 109, 94], [88, 84, 96, 88], [96, 102, 106, 111], [82, 113, 90, 122], [72, 119, 80, 130], [94, 112, 103, 120]], glade: [[75, 128, 81, 141], [92, 110, 108, 123]],
         woods: [[74, 50, 84, 57, 0.12, PALE, 1.4], [74, 50, 104, 70, 0.26, LOW, 0.2], [58, 62, 74, 80, 0.16, ['pine', 'spire', 'frost_bush'], 1.2], [97, 1, 112, 60, 0.12, TREES, 1.3], [84, 110, 122, 135, 0.12, DARK, 1.2], ...around(160, 136, 0.55), [6, 4, 155, 132, 0.05, LOW, 0.3], [58, 64, 160, 104, 0.4, ['reeds']], [66, 110, 84, 134, 0.1, ['pine', 'boulder', 'frost_bush'], 1.6]],   // a new row goes last: the dice of a row hang on its place in the list
       },
       // A moor beside home, a hill at its back and a brook along its side: whoever has its deed can clear it, power it and build.
@@ -58,7 +58,7 @@
         paths: [['dirt', 1, [22.5, 56], [22.5, 39], [24, 30], [20.6, 21], [15, 12.6], [14.5, 11]], ['dirt', 0.9, [21.4, 23], [29, 17], [34.5, 8], [34.5, -16]]],
         ways: { south: { at: [21, 39, 23, 39], to: 'home', into: 'north', out: [22, 36] }, north: { at: [33, 0, 35, 0], to: 'wild_0_0', into: 'south', out: [34, 3] } },
         sites: [{ piece: 'windmill', name: 'Hill top', at: [6, 5] }, { piece: 'mill', name: 'Black brook', at: [37, 22] }, { piece: 'sun_house', name: 'High ledge', at: [27, 9] }],
-        things: [['sign', 26, 33, { find: { kind: 'sign', deed: 1, name: 'The moor' } }]], clear: [[25, 30, 31, 37]],
+        things: [['sign', 26, 33, { find: { kind: 'sign', deed: 1, name: 'The moor' } }]], clear: [[25, 30, 31, 37]], glade: [[24, 34, 30, 45]],
         woods: [[2, 11, 36, 37, 0.14, ['pine', 'frost_oak', 'spire', 'pine'], 1.2, 1], [1, 1, 16, 8, 0.12, ['pine', 'spire'], 0.8, 1], [22, 6, 35, 15, 0.2, ['ice_rock', 'boulder'], 0.8, 1], [1, 11, 36, 37, 0.02, ['ice_rock'], 1, 1], [1, 22, 14, 36, 0.18, ['boulder', 'ice_rock'], 1, 1], [0, 0, 43, 39, 0.1, LOW, 0.3], [33, -10, 44, 50, 0.4, ['reeds']], ...around(44, 40, 0.5)],
       },
       // One lantern to the next along the shore. One of them has gone out.
@@ -67,7 +67,7 @@
         rects: [['p', 72, 1, 74, 5]], stairs: [], streams: [[5.2, [59.4, -0.5], [80, -1], [104, -2], [132, -3]]],
         paths: [['dirt', 1.1, [17.5, -16], [17.5, 4], [22, 11], [32, 15.6], [44, 15.2], [56, 12], [68, 9.6], [84, 10.4], [94, 8.8], [120, 8.5]], ['dirt', 0.7, [33.5, 11.4], [33.2, 15]], ['dirt', 0.7, [46.5, 10.4], [46.6, 14.4]], ['dirt', 0.8, [75, 29.4], [86, 33], [97, 32.8], [120, 33.5]]],
         ways: { north: { at: [16, 0, 18, 0], to: 'home', into: 'south', out: [17, 3] }, east: { at: [103, 7, 103, 9], to: 'town', into: 'west', out: [100, 8] }, pines: { at: [103, 32, 103, 34], to: 'pines', into: 'west', out: [100, 33] } },
-        wayside: [[46, 9, 0]], lot: 5, clear: [[41, 5, 50, 12], [55, 13, 61, 19], [55, 19, 62, 26], [59, 25, 72, 30], [71, 24, 79, 32], [27, 8, 37, 13]],
+        wayside: [[46, 9, 0]], lot: 5, clear: [[41, 5, 50, 12], [55, 13, 61, 19], [55, 19, 62, 26], [59, 25, 72, 30], [71, 24, 79, 32], [27, 8, 37, 13]], glade: [[92, 10, 110, 15], [92, 35, 110, 41], [56, 16, 66, 20]],
         kept: [['h4', 33, 10, { piece: 'cottage_3' }], ['relic_1', 76, 25]], spots: { 7: [[32, 12], [36, 12], [29, 13]] },
         things: [
           ...row('lamp', [[15, 5], [20, 6], [19, 12], [28, 17], [37, 13], [42, 18], [50, 11], [54, 15], [64, 13], [70, 7], [80, 13], [88, 8], [98, 11]]), sign(22, 7, '↗ Home   Lantern Row ↘'), ['bench', 63, 8], ['bench', 84, 7], ['pier', 72, 5], ['boat', 76, 3], ['boat', 67, 3], ['stock', 75, 7, { kind: 2 }], ['flowers', 31, 11], ['snow_light', 32, 11], ['snow_light', 35, 11], ['stock', 36, 9, { kind: 1 }],
@@ -96,7 +96,7 @@
           ['well', 26, 11, { find: { kind: 'well', name: 'Plaza Well' } }], ['pine', 34, 7, { kind: 1 }], ['snow_light', 33, 7], ['snow_light', 35, 8], ['bench', 15, 19], ['bench', 29, 19], ['bench', 43, 19], ['bench', 40, 38], ['workbench', 48, 14], ['stock', 47, 13, { kind: 0 }], ['stock', 25, 13, { kind: 1 }], ['stock', 40, 13, { kind: 2 }], ['flowers', 14, 14], ['flowers', 54, 14], ['snow_light', 51, 14], ['snow_light', 53, 14], ['snow_light', 15, 14], ['snow_light', 17, 14],
           ['boat', 14, 22], ['boat', 30, 23], ['boat', 42, 22], ['van', 60, 18], sign(51, 34, '↑ Lantern Row   ← Home', 'Town sign'), sign(34, 38, '← Home   Lantern Row →   ↙ The pines'), sign(28, 13, 'Guild ←   Town Hall ↑   Cantina →   Falls ↘'), ['hay', 59, 12],
         ],
-        clear: [[0, 32, 58, 41], [26, 7, 34, 14], [56, 20, 63, 34]],
+        clear: [[0, 32, 58, 41], [26, 7, 34, 14], [56, 20, 63, 34]], glade: [[34, 42, 40, 57]],
         woods: [
           ...around(64, 52, 0.5, DARK).slice(1), [-15, -15, 78, 0, 0.42, DARK], [0, 1, 25, 9, 0.34, DARK, 0.9], [36, 1, 63, 9, 0.34, DARK, 0.9], [0, 10, 3, 14, 0.4, DARK, 0.6], [11, 9, 13, 11, 0.4, ['pine', 'spire'], 0.6], [40, 9, 42, 11, 0.4, ['pine', 'spire'], 0.6],
           [0, 42, 63, 51, 0.36, DARK, 1.2], [58, 22, 63, 42, 0.36, DARK, 1.1], [0, 36, 63, 51, 0.12, LOW, 0.3], [0, 1, 63, 13, 0.1, LOW, 0.3], [0, 30, 56, 34, 0.45, ['reeds']], [2, 38, 56, 41, 0.07, ['boulder', 'frost_bush'], 0.6],
@@ -112,7 +112,7 @@
           ['dirt', 0.9, [-16, 31.5], [6, 31.5], [14, 33.4], [22, 34], [22.5, 48], [22.5, 64]], ['dirt', 0.9, [20.6, 33.6], [20.5, 28], [20.5, 22], [22.4, 17], [22.5, 14.6]], ['dirt', 0.8, [22.6, 16.6], [28.4, 14.4], [29, 11.4]], ['dirt', 0.8, [28.6, 14.6], [34.5, 13.6], [34.5, 11]], ['stone', 0.6, [34.5, 7], [34.6, 4.6]],
         ],
         ways: { west: { at: [0, 30, 0, 32], to: 'town', into: 'east', out: [3, 31] }, south: { at: [21, 47, 23, 47], to: 'still', into: 'north', out: [22, 44] }, under: { at: [28, 11, 29, 11], to: 'under', into: 'out', out: [28, 13] } },
-        kept: [['lm_dusk_falls', 22, 13], ['relic_6', 38, 4]], clear: [[17, 14, 31, 23], [30, 15, 40, 24]],
+        kept: [['lm_dusk_falls', 22, 13], ['relic_6', 38, 4]], clear: [[17, 14, 31, 23], [30, 15, 40, 24]], glade: [[-4, 33, 10, 39], [24, 39, 30, 53], [20, 28, 30, 34]],
         things: [
           ['mouth', 28, 11], ...row('lamp', [[4, 29], [12, 35], [18, 23], [23, 24], [25, 18], [31, 12], [36, 12], [24, 38]]), ['parapet', 18, 27, { turn: 1 }], ['parapet', 22, 27, { turn: 1, kind: 1 }], ['bench', 26, 20], ['bench', 36, 3], sign(24, 32, '↑ The falls   ← Lantern Row   ↙ The still lake'), ['ice_hole', 34, 20], ['bench', 32, 23], ['snow_light', 27, 12], ['snow_light', 30, 13],
           chest(40, 14), node('crystals', 41, 12, 'crystal', 'Crystal'), node('ore', 39, 11, 'ore', 'Ore'), node('ore', 7, 24, 'ore', 'Ore', 1), chest(39, 41), ['camp', 37, 42], node('ice_rock', 10, 26, 'rock', 'Rock', 1), ['frost_bush', 8, 17, FRUIT], ['frost_bush', 10, 16, FRUIT],
@@ -135,7 +135,7 @@
         paths: [['dirt', 3.2, [8, 19.5], [8, 19.51]], ['dirt', 3, [27.5, 6.8], [27.5, 6.81]], ['dirt', 2, [6, 8.2], [6, 8.21]], ['dirt', 2, [28.6, 16.4], [28.6, 16.41]]],   // where snow lies: the way in, the far shore and two small ones
         kept: [['relic_5', 27, 5]], woods: [],
         things: [
-          ['sill', 7, 23], ['torch', 5, 20], ['torch', 10, 21], ['stock', 9, 22, { kind: 1 }], ...row('ice_rock', [[16, 15], [28, 11], [23, 18], [23, 8], [23, 5], [23, 11], [9, 11], [6, 11], [25, 16], [7, 12], [17, 8], [19, 17]]),
+          ['sill', 7, 23], ['ice_rock', 5, 20], ['torch', 10, 21], ['stock', 9, 22, { kind: 1 }], ...row('ice_rock', [[16, 15], [28, 11], [23, 18], [23, 8], [23, 5], [23, 11], [9, 11], [6, 11], [25, 16], [7, 12], [17, 8], [19, 17]]),
           chest(28, 6), node('crystals', 28, 8, 'crystal', 'Crystal'), ['torch', 25, 7], chest(5, 7), node('crystals', 5, 9, 'crystal', 'Crystal', 1), node('crystals', 29, 15, 'crystal', 'Crystal'), node('ore', 29, 17, 'ore', 'Ore'), ['torch', 27, 17],
         ],
         ways: { out: { at: [7, 23, 8, 23], to: 'falls', into: 'under', out: [7, 21] } },
@@ -155,7 +155,7 @@
         things: [
           ...row('lamp', [[20, 5], [24, 7], [14, 20], [9, 26], [14, 33], [23, 47], [38, 48], [34, 12], [46, 13], [51, 27]]), sign(14, 26, '↑ The falls   ← The pines   The coil →'), ['bench', 13, 24, { turn: 1 }], ['ice_hole', 21, 25], ['ice_hole', 26, 36], chest(36, 22), ['snow_light', 35, 21], ['stock', 39, 47, { kind: 2 }], ['camp', 45, 48], ['stump', 46, 46], node('ore', 53, 9, 'ore', 'Ore'), node('ore', 52, 7, 'ore', 'Ore', 1), node('crystals', 53, 44, 'crystal', 'Crystal'), chest(53, 47), ...row('ice_rock', [[19, 28], [40, 25], [25, 22], [33, 35], [42, 31], [22, 37]]),
         ],
-        clear: [[39, 6, 46, 12], [38, 41, 46, 50], [27, 26, 35, 33], [48, 14, 52, 18]], rule: SLIDE,
+        clear: [[39, 6, 46, 12], [38, 41, 46, 50], [27, 26, 35, 33], [48, 14, 52, 18]], glade: [[-4, 30, 12, 42], [42, 47, 53, 55]], rule: SLIDE,
         woods: [[-15, -15, 70, 0, 0.42, DARK], ...around(56, 56, 0.5, DARK).slice(1), [0, 1, 14, 13, 0.36, DARK, 0.8], [31, 1, 55, 4, 0.36, DARK, 0.8], [1, 32, 10, 55, 0.3, TREES, 1.2], [10, 46, 36, 55, 0.28, TREES, 1.2], [47, 34, 55, 55, 0.26, TREES, 1.2], [44, 16, 55, 34, 0.12, PALE, 1.2], [24, 12, 44, 18, 0.14, PALE, 1.2], [0, 0, 55, 55, 0.1, LOW, 0.3]],
       },
       // Old dark pines: the bell somebody used to ring, and in the rock the seal nobody opened.
@@ -170,7 +170,7 @@
           ...row('lamp', [[5, 12], [14, 9], [19, 9], [29, 9], [35, 13], [30, 4], [47, 8], [59, 10], [36, 23], [41, 30]]), sign(35, 9, '↑ Lantern Row   ← The shore   The still lake →'), ['bench', 46, 31], ['bench', 20, 24], ['stump', 28, 24], ['stump', 23, 30], chest(18, 40), ['camp', 20, 39], ['ice_hole', 53, 22], chest(60, 42), node('ore', 6, 30, 'ore', 'Ore'), node('ore', 7, 31, 'ore', 'Ore', 1), node('crystals', 16, 41, 'crystal', 'Crystal'), node('ice_rock', 48, 36, 'rock', 'Rock'), ['frost_bush', 27, 20, FRUIT], ['frost_bush', 28, 21, FRUIT],
         ],
         rule: { tick(q) { TRAIL.tick(q); SLIDE.tick(q); }, at: [44, 28], near: 1.7, trail: [[41, 33], [37, 35], [33, 34], [29, 37], [25, 36], [21, 38]], say: 'You pull the rope. One stroke. Between the pines a light goes on, then another.' },
-        clear: [[12, 6, 21, 10], [40, 23, 49, 32], [47, 5, 54, 10], [16, 37, 22, 42], [28, 33, 42, 36], [22, 35, 30, 38], [10, 20, 14, 24]],
+        clear: [[12, 6, 21, 10], [40, 23, 49, 32], [47, 5, 54, 10], [16, 37, 22, 42], [28, 33, 42, 36], [22, 35, 30, 38], [10, 20, 14, 24]], glade: [[-4, 11, 10, 17], [54, 10, 70, 16], [42, 29, 52, 38]],
         woods: [...around(64, 48, 0.55, DARK), [4, 1, 27, 5, 0.4, DARK, 0.6], [38, 1, 63, 4, 0.4, DARK, 0.6], [0, 11, 63, 47, 0.33, ['pine', 'pine', 'spire', 'pine', 'frost_oak'], 1.1], [0, 0, 63, 47, 0.12, LOW, 0.3], [28, 5, 60, 10, 0.14, DARK, 1.4]],
       },
     },
