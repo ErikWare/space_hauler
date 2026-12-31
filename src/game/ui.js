@@ -724,7 +724,7 @@ Object.assign(GAME, {
         const ship = this.state.ships.find(sh => sh.id === opts.equipShip);
         const emptySlot = ship ? this.firstFitSlot(ship.slots, item, CONFIG.hulls[ship.hullKey]) : -1;
         if (emptySlot >= 0) { this.loadoutEquip(opts.equipShip, opts.invIdx, emptySlot); this._ghCloseModal(); this.renderLoadoutPanel(); }
-        else { toast("all slots full — unequip one first"); sfx("warn"); }
+        else { toast("no free slot for it — unequip one first"); sfx("warn"); }
       });
       acts.appendChild(b);
     }
