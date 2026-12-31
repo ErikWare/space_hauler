@@ -5,11 +5,13 @@
 //
 //   InsideRig.room(kind, { seed, turn, building, to, night, state })   a room for RoomRig.add or a part of STATION_WALK; building: a key of
 //             BldgRig.DEFS or a row like those; to: the part its door leads to; night: by lamplight, the windows dark, the same room else;
-//             state: what the pieces show that is not the room's own, { found: worlds whose ring is there, herd: animals that live here };
+//             state: what the pieces show that is not the room's own, { found: worlds whose ring is there, herd: animals that live here, home: the
+//             player's own choice in place of the chance, as content/furnishing.js says, curios: what stands on that shelf };
 //             turn as the building stands on its land: 0 its front looks down left, 1 down right. The room lies the same way, so
 //             its door and windows are where they are outside
 //   room.openings   every window of the building: { side: 'front' | 'left' | 'right', x, y, w, h (units, on that wall), shape,
 //             seen: it stands in the room; else it lies above the cut and only its light comes in; aloft: in a gable on the roof }
+//   InsideRig.places(kind, { seed, turn, building })   where the player's own things can go in his house: see places() below
 //   InsideRig.outside(kind, { building, turn })   the building with its door open, without what hung on its leaf: a row for LandPieces.PIECES
 const InsideRig = (() => {
   'use strict';
@@ -23,7 +25,7 @@ const InsideRig = (() => {
   const PANES = { towerwin: ([x]) => [{ x, y: 1.55, w: 0.26, h: 0.42, s: 'arch' }, { x, y: 0.8, w: 0.22, h: 0.36, s: 'arch' }], loft: ([x, y]) => [{ x, y, w: 0.34, h: 0.34 }] };
   const SWING = [1.15, 2.5];                                         // how far a leaf stands open, on the left and on the right as the viewer sees them: neither hides the doorway or a window
   const WIDE = { barn: 2, airlock: 2 };                              // doors two tiles wide; all others are one
-  const dress = {}, dressed = world => dress[world] = dress[world] || { logs: [0xa87246, 0x966239, 0xb57e4f].map(c => M(c, 'wood')), fire: M(0xff7a1c, 'glow', { glow: 0.8, j: 0 }), ember: M(0xff6a1e, 'glow', { glow: 0.95, j: 0.1 }), hot: M(0xff4a1c, 'glow', { glow: 1, j: 0 }), coal: M(0x2f282a, 'stone', { g: 0.4 }), steel: M(0x9299a2, 'metal', { g: 0.8, wear: 0.25 }), handle: M(0xa8683a, 'wood'), panels: [M(0xcfcabd, 'metal')], fir: M(0x3f7a4d, 'leaf'), blocks2: [0, 0.1, -0.1].map(t => M(tint(BldgRig.WORLDS[world].stone.c, t), 'stone')), ...RoomRig.look(world), ...BldgRig.WORLDS[world] };
+  const dress = {}, dressed = world => dress[world] = dress[world] || { logs: [0xa87246, 0x966239, 0xb57e4f].map(c => M(c, 'wood')), fire: M(0xff7a1c, 'glow', { glow: 0.8, j: 0 }), ember: M(0xff6a1e, 'glow', { glow: 0.95, j: 0.1 }), hot: M(0xff4a1c, 'glow', { glow: 1, j: 0 }), coal: M(0x2f282a, 'stone', { g: 0.4 }), steel: M(0x9299a2, 'metal', { g: 0.8, wear: 0.25 }), handle: M(0xa8683a, 'wood'), panels: [M(0xcfcabd, 'metal'), M(0xbdb7a8, 'metal'), M(0xdcd8cc, 'metal')], shell: M(0xb9a88a, 'metal', { g: 0.6 }), accent: M(0xb0652f, 'metal', { g: 0.6 }), fir: M(0x3f7a4d, 'leaf'), blocks2: [0, 0.1, -0.1].map(t => M(tint(BldgRig.WORLDS[world].stone.c, t), 'stone')), ...RoomRig.look(world), ...BldgRig.WORLDS[world] };
   // The row of a room as it is in this building, and the building: with the floors and pieces of its world, then with what the row itself
   // says of that world. A piece that has nothing to do and would stand there twice after the swap stays away.
   function whose(kind, building) {
@@ -64,7 +66,8 @@ const InsideRig = (() => {
     if (s !== 'airlock') { k.at([-w / 2, 0, 0.03], () => leaf(1), [0, -SWING[o.turn], 0]); if (two) { const a = SWING[1 - o.turn]; k.at([w / 2, 0, 0.03], () => k.at([-lw * cos(a), 0, lw * sin(a)], () => leaf(-1), [0, a, 0])); } }
     if (s === 'arch') k.tube(fr, [[w / 2 + b / 2, 0, 0.03], [w / 2 + b / 2, (h - w / 2) * 0.55, 0.03], ...arch(w + b, h + b / 2, w / 2 + b / 2, 8).slice(2).map(p => [p[0], p[1], 0.03]), [-w / 2 - b / 2, (h - w / 2) * 0.55, 0.03], [-w / 2 - b / 2, 0, 0.03]], b * 0.62, { sq: 1, n: 2, b: 1.1 });
     else if (s !== 'airlock') { for (const q of [-1, 1]) k.box(fr, [q * (w + b) / 2, h / 2, 0.025], [b, h + 0.02, 0.12], 0.02); k.box(fr, [0, h + b * 0.55, 0.04], [w + b * 3, b * 1.2, 0.15], 0.022); }
-    else if (!o.hole) { const W2 = D.tiles * U, rib = (z, g, c, r) => k.tube(c, [[W2 / 2 + g, 0, z], ...arch(W2 + g * 2, 1.5 + g, W2 * 0.42 + g, 10).slice(2).map(p => [p[0], p[1], z]), [-W2 / 2 - g, 0, z]], r, { sq: 1, n: 1 }); rib(0.1, 0, W.shell, 0.065); rib(0.24, 0.01, W.accent, 0.036); rib(0.4, 0, W.shell, 0.055); const lit = M(0xb8ffd0, 'glow', { glow: 0.9, j: 0 }); for (const q of [-1, 1]) k.box(lit, [q * (W2 / 2 + 0.01), 0.75, 0.47], [0.035, 0.5, 0.03], 0.012); }
+    else if (!o.hole) { const W2 = D.tiles * U, rib = (z, g, c, r) => k.tube(c, [[W2 / 2 + g, 0, z], ...arch(W2 + g * 2, 1.5 + g, W2 * 0.42 + g, 10).slice(2).map(p => [p[0], p[1], z]), [-W2 / 2 - g, 0, z]], r, { sq: 1, n: 1 }); rib(0.1, 0, W.shell, 0.065); rib(0.24, 0.01, D.c || W.accent, 0.036); rib(0.4, 0, W.shell, 0.055); const lit = M(0xb8ffd0, 'glow', { glow: 0.9, j: 0 }); for (const q of [-1, 1]) k.box(lit, [q * (W2 / 2 + 0.01), 0.75, 0.47], [0.035, 0.5, 0.03], 0.012); }
+    else if (D.c) k.tube(D.c, [[w / 2, 0, 0.05], ...arch(w, h, w * 0.4, 10).slice(2).map(p => [p[0], p[1], 0.05]), [-w / 2, 0, 0.05]], 0.05, { sq: 1, n: 1 });   // an airlock slides away: its colour is round it
   }
   // The building with its door open: the same row, the leaf in place of the shut door.
   function outside(kind, { building, turn = 0 } = {}) {
@@ -89,7 +92,7 @@ const InsideRig = (() => {
       for (const q of t.g.prof ? [0, -0.62, 0.62] : [0, -0.5, 0.5]) { const y = t.at(q * L / 2) - 0.13; k.box(W.beam, [q * L / 2, y, 0.2], [0.11, 0.13, 0.5], 0.02); }
     } else { const up = B.gable.rise / (B.axis === 'x' ? B.deep * U / 2 : B.wide * U / 2), a = min(1.1, B.gable.prof ? 1.0 : Math.atan(up)); range(round(L / 0.2), i => k.box(k.pick(tiles), [(i + 0.5) * 0.2 - L / 2 + (L % 0.2) / 2, H + 0.1, -0.05], [0.194, 0.06, 0.3], 0.022, [-a * 0.8, 0, k.jit(0.03)])); const m = B.gable.prof ? 0 : round(L / 1.05); if (m) range(m + 1, i => { const x = (i / m - 0.5) * (L - 0.16); k.tube(W.beam, [[x, H - 0.03, 0.0], [x, H - 0.03 + sin(a) * 0.5, cos(a) * 0.5]], 0.05, { sq: 1, up: [1, 0, 0] }); }); }
     if (roof.snow) { const r = 0.1; k.tube(SNOW, line.map(p => [p[0], p[1] + 0.23, -0.08]), v => r + 0.015 * sin(v * 23), { up: [0, 0, 1], b: 1.5, seg: 10, n: t.g ? 3 : 8 }); }
-    if (row.curtains) for (const q of wins) if (q.w > 0.34) { const c = k.pick([W.red, W.other]), y1 = q.y + q.h / 2 + 0.09; k.tube(W.brass, [[q.x - q.w / 2 - 0.17, y1, z + 0.13], [q.x + q.w / 2 + 0.17, y1, z + 0.13]], 0.014, { seg: 6 }); for (const e of [-1, 1]) k.grid(c, 8, 14, (u, v) => { const x = q.x + e * (q.w / 2 + 0.15 - v * (0.15 - 0.06 * sin(u * PI * 0.9))); return [x, y1 - u * (q.h + 0.2), z + 0.12 + 0.022 * sin(v * 17)]; }); }
+    if (row.curtains) for (const q of wins) if (q.w > 0.34) { const c = k.pick(row.curtains === 1 ? [W.red, W.other] : row.curtains.map(c => M(c, 'cloth'))), y1 = q.y + q.h / 2 + 0.09; k.tube(W.brass, [[q.x - q.w / 2 - 0.17, y1, z + 0.13], [q.x + q.w / 2 + 0.17, y1, z + 0.13]], 0.014, { seg: 6 }); for (const e of [-1, 1]) k.grid(c, 8, 14, (u, v) => { const x = q.x + e * (q.w / 2 + 0.15 - v * (0.15 - 0.06 * sin(u * PI * 0.9))); return [x, y1 - u * (q.h + 0.2), z + 0.12 + 0.022 * sin(v * 17)]; }); }
   }
   // A window whose wall is gone: its frame on two posts, open to the room.
   function sash(k, W, q, b) {
@@ -118,11 +121,15 @@ const InsideRig = (() => {
     return { c, R, y0, H, dir, P, ROWS: [[0.0, 0.36, 14], [0.36, 0.74, 14], [0.74, 1.1, 10], [1.1, 1.571, 6]], back: lo => { const [x, z] = dir(lo); return (x + z) * Math.SQRT1_2 < 0.05; }, panels: f => { const { ROWS } = vault(B); ROWS.forEach(([a, e, m], r) => range(m, i => { const lo = (i + (r % 2) * 0.5) / m * TAU - PI, d = TAU / m, mid = lo + d / 2; f({ r, a, e, lo, d, mid, glass: (b.glass || []).some(q => q[0] === r && abs(((mid - q[1] + PI * 3) % TAU) - PI) < d / 2) }); })); } };
   }
 
+  // How a room lies on its tiles: its walls, what opens in them, the side and the tile of its door, the corners a round one has not got.
+  function lieOf(B) {
+    const { turn, D } = B, [w, h] = turn ? [B.deep, B.wide] : [B.wide, B.deep], F = B.dome ? vault(B) : null; return { w, h, F, sides: ['n', 'w', 's', 'e'].map(id => ({ id, ...stand(B, id) })), of: s => B.openings.filter(q => q.side === s.role && !F), side: turn ? 'e' : 's', at: turn ? B.wide - D.u - D.tiles : D.u, gone: (x, y) => F && hypot(x + 0.5 - w / 2, y + 0.5 - h / 2) > w / 2 + 0.05 };
+  }
+
   // ── a room ──────────────────────────────────────────────────────────────
   function room(kind, { seed = 1, turn = 0, building, to, night = false, state = null } = {}) {
-    const { row, def } = whose(kind, building), B = read(def, turn), W = night ? { ...dressed(def.world), sky: DUSK } : dressed(def.world), [w, h] = turn ? [B.deep, B.wide] : [B.wide, B.deep], SUN = LandRig.SUN, { D, H } = B, F = B.dome ? vault(B) : null, sides = ['n', 'w', 's', 'e'].map(id => ({ id, ...stand(B, id) })), of = s => B.openings.filter(q => q.side === s.role && !F);
-    const side = turn ? 'e' : 's', at = turn ? B.wide - D.u - D.tiles : D.u, gone = (x, y) => F && hypot(x + 0.5 - w / 2, y + 0.5 - h / 2) > w / 2 + 0.05, peak = F ? F.y0 + F.H * sin(0.74) : max(...['n', 'w'].map(id => { const s = sides.find(q => q.id === id); return topOf(B, s).at(0); })) + 0.3;
-    const plan = furnish(row, B, { w, h, gone, side, at, sides, of }, chance(seed)), air = row.air || [[0.66, 0.60, 0.56], 1];
+    const { row: plain, def } = whose(kind, building), B = read(def, turn), W = night ? { ...dressed(def.world), sky: DUSK } : dressed(def.world), SUN = LandRig.SUN, { D, H } = B, lie = lieOf(B), { w, h, F, sides, of, side, at, gone } = lie, home = state && state.home, row = home ? chosen(plain, def.world, home, F) : plain, peak = F ? F.y0 + F.H * sin(0.74) : max(...['n', 'w'].map(id => { const s = sides.find(q => q.id === id); return topOf(B, s).at(0); })) + 0.3;
+    const base = furnish(plain, B, lie, chance(seed)), plan = home ? theirs(schemeOf(plain, B, lie, base, seed), base, home, def.world) : base, air = row.air || [[0.66, 0.60, 0.56], 1];
     // every window lets the day in: the holes the sun falls through, a soft light at those of the tall walls
     const holes = F ? [] : sides.flatMap(s => of(s).map(q => ({ s, q }))), mid = [w * U / 2, 0, h * U / 2], key = [0, 1, 2].map(i => mid[i] + SUN[i] * 5), px = p => [p[0] / U, p[2] / U, p[1]];
     const lights = [[...px(key), night ? { r: 11, c: [1, 0.72, 0.46], k: 6 * air[1], halo: 0 } : { r: 11, c: [1, 0.95, 0.87], k: 17 * air[1], halo: 0 }], ...holes.filter(({ s, q }) => q.seen && (s.id === 'n' || s.id === 'w')).map(({ s, q }) => [...px(world(s, [q.x, q.y, 0.5])), night ? { r: 2.4, c: [0.4, 0.55, 1], k: 0.35, halo: 0 } : { r: 3, c: [0.82, 0.92, 1], k: 0.55, halo: 0 }]), ...(F ? [[w / 2, h / 2, 1.9, { r: 4, c: W.lamp, k: 1.6, halo: 0 }]] : [])];
@@ -179,21 +186,28 @@ const InsideRig = (() => {
   // ── what stands in it ───────────────────────────────────────────────────
   // The pieces as hall_rig.js wants them, in this building's materials.
   function book(W, B, row, state) {
-    const out = {}, more = { h: B.H, stone: B.stone, stripes: row.stripes, ...state }; for (const id in PIECES) { const P = PIECES[id], run = (f, L, o, s) => { const k = kit(floor(s * 1e6) + 7); f(k, W, { ...more, ...o }, L); L.clay(k); }; out[id] = { ...P, make: typeof P.make === 'function' ? (L, o, s) => run(P.make, L, o, s) : (L, o, s) => { for (const part in P.make) { L.part(part); run(P.make[part], L, o, s); } } }; } return out;
+    const out = {}, more = { h: B.H, stone: B.stone, stripes: row.stripes, ...state }; for (const id in PIECES) { const P = PIECES[id], run = (f, L, o, s) => { const k = kit(floor(s * 1e6) + 7), lit = o.mine ? { ...L, lamp: (...q) => { if (L.out.lamps.length < o.mine) L.lamp(...q); } } : L; f(k, W, { ...more, ...o }, lit); if (o.out) for (let i = 0; i < k.pos.length; i += 3) { k.pos[i + 1] += o.up; k.pos[i + 2] += o.out; } L.clay(k); }; out[id] = { ...P, make: typeof P.make === 'function' ? (L, o, s) => run(P.make, L, o, s) : (L, o, s) => { for (const part in P.make) { L.part(part); run(P.make[part], L, o, s); } } }; } return out;
+  }
+  // What the floor of a room says to whatever is put on it: panes, the windows of the tall walls; way(x, y), kept free before the door; the
+  // tiles a piece covers and those it is used from; sill(s, c): how high it may be there before it hides a window.
+  function ground(B, { w, h, side, at, S, of }) {
+    const panes = ['n', 'w'].flatMap(id => of(S(id)).filter(q => q.seen).map(q => { const [a, b] = [S(id).along(q.x - q.w / 2 - 0.1), S(id).along(q.x + q.w / 2 + 0.1)].sort((x, y) => x - y); return { id, a, b, sill: q.y - q.h / 2 }; }));
+    return { panes, way: (x, y) => side === 's' ? x >= at && x < at + B.D.tiles && y >= h - 2 : y >= at && y < at + B.D.tiles && x >= w - 2, first: side === 's' ? [at, h - 1] : [w - 1, at],
+      cells: (P, [x, y, t]) => { const [a, b] = t ? [P.size[1], P.size[0]] : P.size; return range2(a * b, i => [x + i % a, y + floor(i / a)]); }, uses: (P, [x, y, t]) => (P.use || []).map(([a, b]) => t ? [x + b, y + P.size[0] - 1 - a] : [x + a, y + b]),
+      sill: (s, c) => min(9, ...panes.filter(q => (q.id === 'n' ? s[1] === 0 : s[0] === 0) && c.some(([x, y]) => { const v = q.id === 'n' ? (y ? -9 : x) : (x ? -9 : y); return v + 1 > q.a && v < q.b; })).map(q => q.sill)) };
   }
   // Puts the row's pieces where there is room: what has to be there first, then so many of the rest. Every free tile can be walked to
   // from the door, whatever is used can be stood at, and nothing tall stands before a window.
   function furnish(row, B, { w, h, gone, side, at, sides, of }, rnd) {
-    const pick = a => a[floor(rnd() * a.length)], mix = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }, S = id => sides.find(s => s.id === id), back = B.turn ? 'w' : 'n', panes = ['n', 'w'].flatMap(id => of(S(id)).filter(q => q.seen).map(q => { const [a, b] = [S(id).along(q.x - q.w / 2 - 0.1), S(id).along(q.x + q.w / 2 + 0.1)].sort((x, y) => x - y); return { id, a, b, sill: q.y - q.h / 2 }; }));
-    const way = (x, y) => side === 's' ? x >= at && x < at + B.D.tiles && y >= h - 2 : y >= at && y < at + B.D.tiles && x >= w - 2, first = side === 's' ? [at, h - 1] : [w - 1, at];
+    const mix = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }, S = id => sides.find(s => s.id === id), back = B.turn ? 'w' : 'n', { panes, way, first, cells, uses, sill } = ground(B, { w, h, side, at, S, of });
     const far = ([x, y]) => hypot(x + 0.5 - w * 0.5, y + 0.5 - h * 0.5), spots = (P, where) => { const [a, b] = P.size, out = [], on = id => { if (id === 'n') for (let x = 0; x <= w - a; x++) out.push([x, 0, 0]); else for (let y = 0; y <= h - a; y++) out.push([0, y, 1]); };
       if (where === 'fire' && !B.dome) { const f = B.flue === undefined ? 1 : B.flue, x = clamp(round((back === 'n' ? f : h - f) - a / 2), 0, (back === 'n' ? w : h) - a); return [[x, 0]].map(([p]) => back === 'n' ? [p, 0, 0] : [0, p, 1]); }
       if (where === 'back' || where === 'wall' || where === 'row' || where === 'fire') on(back); if (where === 'side' || where === 'wall' || where === 'fire') on(back === 'n' ? 'w' : 'n'); if (where === 'near') { for (let x = 1; x <= w - a; x++) out.push([x, h - b, 0]); for (let y = 1; y <= h - a; y++) out.push([w - b, y, 1]); } if (where === 'mid' || where === 'heart') for (const t of [0, 1]) for (let x = 1; x <= w - (t ? b : a); x++) for (let y = 1; y <= h - (t ? a : b); y++) if (x + (t ? b : a) < w || y + (t ? a : b) < h) out.push([x, y, t]);
       return where === 'row' ? out : where === 'heart' ? out.sort((a, b) => far(a) - far(b)) : mix(out); };
     for (let go = 0; go < 60; go++) {
-      const held = new Set(), things = [], key = (x, y) => x + y * w, cells = (P, [x, y, t]) => { const [a, b] = t ? [P.size[1], P.size[0]] : P.size; return range2(a * b, i => [x + i % a, y + floor(i / a)]); }, uses = (P, [x, y, t]) => (P.use || []).map(([a, b]) => t ? [x + b, y + P.size[0] - 1 - a] : [x + a, y + b]), free = (x, y) => x >= 0 && y >= 0 && x < w && y < h && !gone(x, y) && !held.has(key(x, y));
+      const held = new Set(), things = [], key = (x, y) => x + y * w, free = (x, y) => x >= 0 && y >= 0 && x < w && y < h && !gone(x, y) && !held.has(key(x, y));
       const sound = () => { const seen = new Set([key(...first)]), todo = [first]; for (const [x, y] of todo) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (free(x + a, y + b) && !seen.has(key(x + a, y + b))) { seen.add(key(x + a, y + b)); todo.push([x + a, y + b]); } let n = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) n += free(x, y); return n === seen.size && n >= w * h * 0.36 && things.every(t => !t.act || uses(t.P, t.at).some(q => free(...q))); };
-      const put = ([name, where, o = {}]) => { const P = PIECES[name]; for (const s of spots(P, where)) { const c = cells(P, s); if (c.some(([x, y]) => !free(x, y) || way(x, y))) continue; if (panes.some(q => (q.id === 'n' ? s[1] === 0 : s[0] === 0) && (P.high || 1) > q.sill && c.some(([x, y]) => { const v = q.id === 'n' ? (y ? -9 : x) : (x ? -9 : y); return v + 1 > q.a && v < q.b; }))) continue;
+      const put = ([name, where, o = {}]) => { const P = PIECES[name]; for (const s of spots(P, where)) { const c = cells(P, s); if (c.some(([x, y]) => !free(x, y) || way(x, y))) continue; if ((P.high || 1) > sill(s, c)) continue;
         for (const q of c) held.add(key(...q)); things.push({ name, P, at: s, act: o.act, o }); if (sound()) return true; things.pop(); for (const q of c) held.delete(key(...q)); } return false; };
       if (!row.stands.every(put)) continue; const [least, most, ...pool] = row.some, want = least + floor(rnd() * (most - least + 1)); let n = 0; for (const q of mix(pool)) if (n < want && put(q)) n++; if (n < least && go < 40) continue;
       const list = things.map(({ name, at: [x, y, t], o }) => [name, x, y, { ...o, turn: t }]); if (row.rug) { const P = PIECES[row.rug], all = [0, 1].flatMap(t => { const [a, b] = t ? [P.size[1], P.size[0]] : P.size; return range2((w - a + 1) * (h - b + 1), i => [i % (w - a + 1), floor(i / (w - a + 1)), t]); }).map(s => [s, cells(P, s).filter(q => free(...q)).length, rnd()]).filter(q => q[1] >= P.size[0] * P.size[1] - 2).sort((a, b) => b[1] - a[1] || a[2] - b[2]); if (all.length) { const [x, y, t] = all[0][0]; list.push([row.rug, x, y, { turn: t }]); } }
@@ -201,11 +215,72 @@ const InsideRig = (() => {
     }
     throw Error('no way to furnish ' + row.name);
   }
+  // ── the player's own things ─────────────────────────────────────────────
+  // A house to furnish (INTERIORS[kind].size) has places. What stood there by chance keeps its spot, which becomes one of them; the others are
+  // looked for once, so that with all of them taken, or any of them, the bed, the chest, the hearth and the door are still reached from
+  // wherever one can stand; behind others an empty place may be a corner nobody gets to. A place: { id, kind: 'small' | 'large', x, y, turn, wide: tiles along the wall, rest: which of them a narrow thing takes,
+  // top: how high it may be, hides: the places on the wall behind it that a tall thing would cover } or { id, kind: 'wall', side: 'n' | 'w', along, out, up: off the wall, before a chimney }.
+  const schemes = {};
+  function schemeOf(row, B, lie, base, seed) {
+    const key = [B.def.as || B.def.id.split('|')[0], B.def.world, row.size, B.turn, seed].join(); if (schemes[key]) return schemes[key];
+    const { w, h, gone, side, at, sides, of } = lie, S = id => sides.find(s => s.id === id), G = ground(B, { w, h, side, at, S, of }), [many, big] = FURNISHING.SIZES[row.size - 1], n = row.stands.length, fixed = base.things.slice(0, n).map(([name, x, y, o]) => ({ P: PIECES[name], name, at: [x, y, o.turn], act: o.act })), loose = base.things.slice(n).filter(t => !PIECES[t[0]].flat), num = (x, y) => x + y * w;
+    const own = new Set(fixed.flatMap(t => G.cells(t.P, t.at).map(q => num(...q)))), HIGH = 1.45, NEAR = 1.05, cellsOf = q => range2(q.wide, i => q.turn ? [q.x, q.y + i] : [q.x + i, q.y]), before = (id, cells, v) => cells.some(([x, y]) => id === 'n' ? !y && v > x - 0.35 && v < x + 1.35 : !x && v > y - 0.35 && v < y + 1.35), towers = fixed.filter(t => t.P.high > TALL).map(t => G.cells(t.P, t.at));
+    const attempt = rnd => {
+      const floor_ = [], walls_ = [], mix = l => l.map(q => [rnd(), q]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
+      const sound = () => { const held = new Set([...own, ...floor_.flatMap(q => cellsOf(q).map(c => num(...c)))]), free = (x, y) => x >= 0 && y >= 0 && x < w && y < h && !gone(x, y) && !held.has(num(x, y)), seen = new Set([num(...G.first)]), todo = [G.first], round_ = (x, y) => [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]; for (const [x, y] of todo) for (const q of round_(x, y)) if (free(...q) && !seen.has(num(...q))) { seen.add(num(...q)); todo.push(q); }
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (free(x, y) && !seen.has(num(x, y))) return false; return fixed.every(t => !t.act || G.uses(t.P, t.at).some(q => free(...q))); };
+      const taken = c => own.has(num(...c)) || floor_.some(q => cellsOf(q).some(p => p[0] === c[0] && p[1] === c[1])), put = (q, test = 1) => { const c = cellsOf(q); if (test && c.some(([x, y]) => x < 0 || y < 0 || x >= w || y >= h || gone(x, y) || G.way(x, y) || taken([x, y]))) return false; q.top = min(G.sill([q.x, q.y], c), q.x && q.y ? NEAR : 9); if (test && q.top < (q.least || 0.8)) return false; floor_.push(q); if (!test || sound()) return true; floor_.pop(); return false; };
+      const hearth = fixed.find(t => t.name === 'hearth'); if (hearth && !B.dome) walls_.push({ kind: 'wall', side: hearth.at[2] ? 'w' : 'n', along: hearth.at[hearth.at[2] ? 1 : 0] + 1, out: 0.5, up: 0.12 });
+      for (const [name, along, id] of base.hung.slice(1)) walls_.push({ kind: 'wall', side: id, along, from: name });
+      const large = () => floor_.filter(q => q.kind === 'large').length; for (const [name, x, y, o] of loose) put({ kind: FURNISHING.THINGS[name].kind === 'large' || (!x && o.turn || !y && !o.turn) && large() < big && rnd() > 0.4 ? 'large' : 'small', x, y, turn: o.turn, wide: 1, rest: 0, from: name }, 0);
+      const edge = wide => mix([...range2(w - wide + 1, x => [x, 0, 0]), ...range2(h - wide + 1, y => [0, y, 1])]);
+      for (const q of floor_.slice()) if (q.kind === 'large' && rnd() > 0.3) { const i = floor_.indexOf(q); floor_.splice(i, 1); let ok = false; for (const back of mix([0, 1])) { if (ok) break; const p = { ...q, x: q.x - (q.turn ? 0 : back), y: q.y - (q.turn ? back : 0), wide: 2, rest: back }; if ((q.turn ? q.x : q.y) === 0) ok = put(p); } if (!ok) floor_.push(q); }
+      for (const [wide, least] of [[2, HIGH], ...mix([[1, HIGH], [2, 0.8]]), [1, 0.8]]) for (const [x, y, turn] of edge(wide)) { if (large() >= big) break; put({ kind: 'large', x, y, turn, wide, least, rest: 0 }); }
+      const clear = (id, v, off, thick) => v > 0.55 && v < (id === 'n' ? w : h) - 0.55 && !G.panes.some(q => q.id === id && v > q.a - off && v < q.b + off) && ![...towers, ...thick].some(c => before(id, c, v)) && ![...walls_, { side: base.hung.length && base.hung[0][2], along: base.hung.length && base.hung[0][1] }].some(q => q.side === id && abs(q.along - v) < off + 0.4);
+      const hang = (most, ...how) => { if (!B.dome) for (const [id, v] of mix(['n', 'w'].flatMap(id => range2((id === 'n' ? w : h) * 4 - 3, i => [id, (i + 2) / 4])))) if (walls_.length < most() && clear(id, v, ...how)) walls_.push({ kind: 'wall', side: id, along: v }); }; hang(() => many / 2, 0.6, floor_.filter(q => q.kind === 'large' && q.top > TALL).map(cellsOf));
+      for (const wide of [2, 1]) for (const [x, y] of mix(range2(w * h, i => [i % w, floor(i / w)]))) { if (large() >= big || wide > 1 && floor_.some(q => q.wide > 1)) break; if (x && y) put({ kind: 'large', x, y, turn: +(x === w - 1), wide, rest: 0 }); }
+      const mid = [w / 2, h / 2], rim = mix(range2(w * h, i => [i % w, floor(i / w)])).map(([x, y]) => [max(abs(x + 0.5 - mid[0]) / w, abs(y + 0.5 - mid[1]) / h) + rnd() * 0.12, x, y]).sort((a, b) => b[0] - a[0]);
+      for (const [, x, y] of rim) { if (floor_.length - large() + walls_.length >= many) break; put({ kind: 'small', x, y, turn: +(y > 0 && (x === 0 || x === w - 1)), wide: 1, rest: 0 }); }
+      hang(() => many - floor_.length + large(), 0.32, []);           // where there is no other room: behind a large thing, if that is not tall
+      const small = floor_.length - large() + walls_.length; return { floor_, walls_, score: small * 10 + large() * 10 + 2 * walls_.length + 8 * min(2, floor_.filter(q => q.top >= HIGH && q.kind === 'large').length) + 14 * floor_.some(q => q.wide > 1), full: small >= many && large() >= big, fine: small >= many && large() >= big && floor_.some(q => q.wide > 1) && floor_.some(q => q.kind === 'large' && q.top >= HIGH) };
+    };
+    let best = null; for (let i = 0; i < 60 && !(best && best.fine); i++) { const q = attempt(chance(seed * 131 + i)); if (!best || q.score > best.score) best = q; }
+    const places = {}, starts = {}, all = [...best.floor_, ...best.walls_], count = { small: 0, large: 0, wall: 0 }; for (const q of all) { const { from, least, ...rest } = q, id = q.kind[0] + count[q.kind]++; places[id] = { id, ...rest }; if (from) starts[id] = [from, 0, 0]; }
+    for (const p of Object.values(places)) if (p.kind === 'large') p.hides = Object.values(places).filter(q => q.kind === 'wall' && !q.out && before(q.side, cellsOf(p), q.along)).map(q => q.id);
+    return schemes[key] = { places, starts, full: best.full, fixed: base.things.slice(0, n), lamp: base.hung.slice(0, 1), dome: B.dome,
+      rug(name) { const P = PIECES[name], was = base.things.slice(n).find(t => PIECES[t[0]].flat); if (was && PIECES[was[0]].size + '' === P.size + '') return was.slice(1, 3).concat(was[3].turn); const c = was ? [was[1] + PIECES[was[0]].size[was[3].turn ? 1 : 0] / 2, was[2] + PIECES[was[0]].size[was[3].turn ? 0 : 1] / 2] : [w / 2, h / 2]; let top = null;
+        for (const t of [0, 1]) { const [a, b] = t ? [P.size[1], P.size[0]] : P.size; for (let y = 0; y <= h - b; y++) for (let x = 0; x <= w - a; x++) { const bad = G.cells(P, [x, y, t]).filter(q => own.has(num(...q)) || gone(...q)).length, v = bad * 9 + hypot(x + a / 2 - c[0], y + b / 2 - c[1]); if (!top || v < top[0]) top = [v, x, y, t]; } } return top.slice(1); } };
+  }
+  // The places of a house, what stood in them when nobody had chosen yet, and whether there is a wall for curtains and pictures:
+  // { places: { id: place }, starts: { id: [thing, 0, 0] }, full: as many as FURNISHING.SIZES says, dome }.
+  function places(kind, { seed = 1, turn = 0, building } = {}) { const { row, def } = whose(kind, building), B = read(def, turn), lie = lieOf(B); return schemeOf(row, B, lie, furnish(row, B, lie, chance(seed)), seed); }
+  const pieceOf = id => PIECES[FURNISHING.THINGS[id].piece || id];
+  const TALL = 0.95, isTall = q => !!q && !!FURNISHING.THINGS[q[0]] && (pieceOf(q[0]).high || 0) > TALL;
+  // Can the thing stand or hang at that place of the scheme, with what is at the others?
+  function fits(scheme, at, place, id) {
+    const T = FURNISHING.THINGS[id], p = scheme.places[place]; if (!T || !p) return false; if (T.kind === 'wall' || p.kind === 'wall') return T.kind === p.kind && !Object.values(scheme.places).some(q => q.hides && q.hides.includes(place) && isTall(at[q.id]));
+    const P = pieceOf(id); return (p.kind === 'large' || T.kind === 'small') && P.size[0] <= p.wide && (P.high || 1) <= p.top && !(isTall([id]) && p.hides && p.hides.some(q => at[q]));
+  }
+  // What was chosen in one house, in another: whatever has no place there any more takes the first that fits, else it waits in the box.
+  function settle(scheme, home) {
+    const at = {}, box = [...home.box || []], left = []; for (const id in home.at) { const q = home.at[id]; if (FURNISHING.PRICE[id]) at[id] = q; else if (fits(scheme, at, id, q[0])) at[id] = q; else left.push(q); }
+    for (const q of left) { const id = Object.keys(scheme.places).find(id => !at[id] && fits(scheme, at, id, q[0])); if (id) at[id] = q; else box.push(q); } return { at, box };
+  }
+  // The row as the player has it: floor and curtains.
+  function chosen(row, world, home, F) {
+    const { at } = home, floor_ = at.floor && FURNISHING.FLOORS[world][at.floor[0]], cur = at.curtains && FURNISHING.CURTAINS[world][at.curtains[0]]; return { ...row, ...(floor_ ? { floor: [F ? 'plates' : floor_[1], ...floor_.slice(2)] } : null), ...(cur ? { curtains: cur.slice(1) } : null) };
+  }
+  // The things of the row that never move, and the player's own.
+  function theirs(scheme, base, home, world) {
+    const LIT = HallLight.MAXL - 8, things = scheme.fixed.slice(), hung = scheme.lamp.slice(), rug = home.at.rug && FURNISHING.RUGS[world][home.at.rug[0]];
+    for (const id in scheme.places) { const q = home.at[id], p = scheme.places[id]; if (!q || !fits(scheme, home.at, id, q[0])) continue; const name = FURNISHING.THINGS[q[0]].piece || q[0], o = { mine: LIT, of: q[3] }; if (p.kind === 'wall') { hung.push([name, p.along, p.side, { ...o, out: p.out, up: p.up }]); continue; } const i = pieceOf(q[0]).size[0] < p.wide ? p.rest : 0; things.push([name, p.x + (p.turn ? 0 : i), p.y + (p.turn ? i : 0), { ...o, turn: p.turn }]); }
+    if (rug) { const [x, y, t] = scheme.rug(rug[1]); things.push([rug[1], x, y, { turn: t, c: rug.slice(2) }]); } else things.push(...base.things.slice(scheme.fixed.length).filter(t => PIECES[t[0]].flat)); return { things, hung };
+  }
   // On the walls: a lamp, and what else the row hangs there, clear of windows, corners and whatever tall stands below.
   function hang(row, B, { w, h, S, panes, things, cells }, rnd, mix) {
     if (B.dome) return []; const out = [], tallAt = (id, v) => things.some(t => t.P.high > 0.95 && cells(t.P, t.at).some(([x, y]) => id === 'n' ? !y && v > x - 0.35 && v < x + 1.35 : !x && v > y - 0.35 && v < y + 1.35)), room = (id, v) => v > 0.6 && v < (id === 'n' ? w : h) - 0.6 && !panes.some(q => q.id === id && v > q.a - 0.75 && v < q.b + 0.75) && !tallAt(id, v) && !out.some(q => q[2] === id && abs(q[1] - v) < 1.15);
     const spots = mix(['n', 'w'].flatMap(id => range2((id === 'n' ? w : h) * 2 - 1, i => [id, (i + 1) / 2]))), [least, most, ...pool] = row.hung, want = least + floor(rnd() * (most - least + 1)); for (const name of ['lampwall', ...mix(pool)]) { if (out.length > want) break; const s = spots.find(([id, v]) => room(id, v)); if (s) out.push([name, s[1], s[0]]); } return out;
   }
-  return { room, outside, KINDS: Object.keys(INTERIORS) };
+  return { room, outside, places, fits, settle, KINDS: Object.keys(INTERIORS) };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = InsideRig;
