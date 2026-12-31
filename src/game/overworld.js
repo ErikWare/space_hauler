@@ -1731,7 +1731,7 @@ const OVERWORLD = (() => {
   const MET = id => 'way_' + id;
   function standMet(world) {
     const q = world.met, was = world.E.find(e => e.met && e.kind === 'bldg'); if (was ? was.met === q : !q) return; if (was) delete world.byId[was.id]; world.E = world.E.filter(e => !e.met); world.npcs = world.npcs.filter(n => !n.met); world.staticSorted = null; if (!q) return;
-    const R = WAYSIDE[q.id], [x, y, turn] = q.at, id = MET(q.id), e = world.byId[id] = { id, kind: 'bldg', use: 'met', met: q, name: R.name, tx: x, ty: y, x: (x + 0.5) * T, y: (y + 1) * T, solid: true, turned: { piece: id, turn } }; world.E.push(e);
+    const R = WAYSIDE[q.id], [x, y, turn] = q.at, id = MET(q.id), e = world.byId[id] = { id, kind: 'bldg', use: 'met', met: q, name: R.name, tx: x, ty: y, x: (x + 0.5) * T, y: (y + 1) * T, solid: true, turned: { piece: world.sv.talked[id] === world.sv.day && LandPieces.PIECES[id + '_lit'] ? id + '_lit' : id, turn } }; world.E.push(e);
     if (R.who && !R.room) { const n = metFolk(q, turn ? [x + 2, y + 1] : [x + 1, y + 2]); world.E.push(n); world.npcs.push(n); }
   }
   function metFolk(q, at) { const { name, look, keeper } = WAYSIDE[q.id].who, L = CharRig.LOOKS[look], id = 'who_' + q.id; return { id, kind: 'npc', met: q, def: { id, name, slot: -1, spots: [at] }, look: L, key: '', name, keeper, h: HERO_H * (L.h || 1), x: (at[0] + 0.5) * T, y: (at[1] + 0.8) * T, face: Math.PI / 4, heading: Math.PI / 4, path: null, wait: 6, walking: false, talkT: 0 }; }

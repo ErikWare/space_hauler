@@ -59303,7 +59303,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = AnimalRig;
 // land_pieces.js — what stands on open land (land_rig.js), modelled in clay with the kit of bldg_rig.js. A new thing is a function
 // here and a row in PIECES, or a row alone if bldg_rig.js or landmark_rig.js has its model.
 //
-//   PIECES[name]   { size: [along, deep] in tiles, left, high in units, walk, model: a BldgRig id or definition, or draw(kit, W, n) with `many` kinds }
+//   PIECES[name]   { size: [along, deep] in tiles, left, high in units, open, walk, model: a BldgRig id or definition, or draw(kit, W, n) with `many` kinds }
 //                  mid: its middle stands on the middle of its tiles, else its front edge on the edge of the door's tile · in: px it keeps off the edge of its tiles
 //                  worn: how far the ground round it is trodden bare, tiles · joins: n says which neighbours are the same · crown: [height, radius] of what throws its shade
 //                  node: what the game takes it for where it can be taken away (land_rig.js, woods)
@@ -59576,7 +59576,7 @@ const LandPieces = (() => {
     house_1: { size: [3, 2], left: 1, high: 2.2, model: 'mira_house_1' }, house_2: { size: [3, 2], left: 1, high: 2.2, model: 'mira_house_2' }, house_3: { size: [3, 2], left: 1, high: 2.4, model: 'mira_house_3' }, barn: { size: [3, 2], left: 1, high: 2.2, model: 'mira_barn' }, well: { size: [1, 1], girth: 0.5, high: 1.2, model: 'mira_well' },
     windmill: { size: [3, 3], left: 1, high: 3.4, model: LandmarkRig.DEFS.mira_windmill }, mill: { size: [3, 2], left: 1, high: 2.0, model: MILL }, sun_house: { size: [3, 2], left: 1, high: 1.9, model: SUN_HOUSE },
     hall: { size: [5, 2], left: 2, high: 2.6, model: 'mira_hall' }, guild: { size: [3, 2], left: 1, high: 2.3, model: 'mira_guild' }, cantina: { size: [3, 2], left: 1, high: 2.1, model: 'mira_cantina' }, forge: { size: [3, 2], left: 1, high: 1.9, model: 'mira_forge' }, ...Object.fromEntries([1, 2, 3].map(n => ['cottage_' + n, { size: [3, 2], left: 1, high: 2.0, model: 'mira_cottage_' + n }])),
-    relay: { size: [3, 3], left: 1, high: 3.4, model: back('mira_relay', 0.18) }, ring: { size: [5, 2], left: 2, high: 2.8, worn: 0.3, model: back('mira_ring', 0.2, -0.07) }, great_oak: { size: [4, 2], left: 1, high: 1.6, worn: 0.4, crown: [2.9, 1.7], model: { ...LandmarkRig.DEFS.mira_oak, draw: greatOak } },
+    relay: { size: [3, 3], left: 1, high: 3.4, model: back('mira_relay', 0.18) }, ring: { size: [5, 2], left: 2, open: LandmarkRig.DEFS.mira_ring.open, high: 2.8, worn: 0.3, model: back('mira_ring', 0.2, -0.07) }, great_oak: { size: [4, 2], left: 1, high: 1.6, worn: 0.4, crown: [2.9, 1.7], model: { ...LandmarkRig.DEFS.mira_oak, draw: greatOak } },
     stall: { size: [3, 1], mid: 1, high: 1.3, door: 1, draw: stall }, workbench: { size: [1, 1], mid: 1, high: 0.6, draw: workbench }, flowers: { size: [1, 1], mid: 1, high: 0.3, worn: 0, walk: 1, draw: flowers }, gate: { size: [2, 1], mid: 1, high: 1.4, worn: 0.4, walk: 1, draw: gate }, scarecrow: { size: [1, 1], girth: 0.16, mid: 1, high: 1.0, worn: 0, draw: scarecrow }, dry_well: { size: [1, 1], girth: 0.46, mid: 1, high: 0.8, worn: 0, draw: dryWell },
     ...Object.fromEntries(Object.entries({ tractor, rover, pickup, van }).map(([id, draw]) => [id, { size: [2, 1], mid: 1, high: 0.8, draw }])), ruin: { size: [3, 2], left: 1, high: 1.4, worn: 0, draw: ruin },
     hauler: { size: [3, 2], mid: 1, high: 0.9, worn: 0.6, draw: hauler }, pod: { size: [2, 1], mid: 1, high: 0.6, worn: 0.4, draw: pod }, wrecked_truck: { size: [2, 1], mid: 1, high: 0.6, worn: 0.4, draw: wreckedTruck }, fallen_relay: { size: [2, 1], mid: 1, high: 0.5, worn: 0.3, draw: fallenRelay }, capsule: { size: [1, 1], girth: 0.36, mid: 1, high: 0.8, worn: 0.3, glow: [0xff9a5a, 0.8, 1.6], draw: capsule }, old_wreck: { size: [1, 1], girth: 0.42, mid: 1, high: 0.5, worn: 0, draw: oldWreck },
@@ -59692,7 +59692,7 @@ const LandRig = (() => {
   function* planning(def, placed = []) {
     const { w, h, rows, top = 1.2, stairs = [], rim = 0 } = def, code = (x, y) => rows[clamp(y, 0, h - 1)][clamp(x, 0, w - 1)], stair = (x, y) => stairs.find(q => x >= q[0] && y >= q[1] && x <= q[2] && y <= q[3]);
     const upper = (x, y) => code(x, y) === '^' && !stair(x, y), bridge = (x, y) => code(x, y) === '=', rock = (x, y) => code(x, y) === '#', crag = crags(def, upper, rock), streams = reaches(def.streams, 1), ways = reaches(def.paths.map(q => q.slice(1)), 2), wet = (x, y) => !bridge(x, y) && !rock(x, y) && streams(x + 0.5, y + 0.5, 0.1);
-    const kind = new Array(w * h), solid = new Uint8Array(w * h), i = (x, y) => y * w + x, inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h, each = (t, f) => { for (let v = t.y0; v < t.y1; v++) for (let u = t.x0; u < t.x1; u++) if (inside(u, v)) f(i(u, v)); };
+    const kind = new Array(w * h), solid = new Uint8Array(w * h), i = (x, y) => y * w + x, inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h, gap = (t, u, v) => !!t.P.open && t.P.open.includes(t.q ? t.y1 - 1 - v : u - t.x0), each = (t, f) => { for (let v = t.y0; v < t.y1; v++) for (let u = t.x0; u < t.x1; u++) if (inside(u, v) && !gap(t, u, v)) f(i(u, v)); };
     const kindAt = (x, y) => {
       if (rock(x, y) || crag(x + 0.5, y + 0.5) > 0.12) return 'rock'; const up = upper(x, y), edge = up && [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1]].some(([a, b]) => !upper(x + a, y + b) && !stair(x + a, y + b)), way = [0, 0]; ways(x + 0.5, y + 0.5, 0, n => { way[+(def.paths[n][0] === 'stone')] = 1; });
       return edge ? 'cliff' : wet(x, y) ? 'water' : bridge(x, y) || stair(x, y) || way[1] ? 'stone' : way[0] ? 'dirt' : code(x, y) === 'f' ? 'field' : 'grass';
@@ -59725,8 +59725,8 @@ const LandRig = (() => {
       const at = P.mid ? { x: (x0 + x1) / 2 * T, y: (y0 + y1) / 2 * T } : q ? { x: (x + 1) * T, y: (y + 0.5) * T } : { x: (x + 0.5) * T, y: (y + 1) * T };   // where the model's own middle lies
       return { id, o, P, q, at, box, many: o.kind === undefined ? many : o.kind, x0, y0, x1, y1, door: P.walk ? [x, y] : q ? [x + 1, y] : [x, y + 1] };
     }
-    // What the walker bumps into, in px: small round things by their girth, a fence by its rails, houses whole.
-    const shapeOf = t => { const g = t.P.girth, b = t.box, m = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; return g && !t.P.joins ? [[m.x, m.y, m.x, m.y, g * T]] : t.P.joins ? [[m.x, m.y, m.x, m.y, g * T], ...[[1, 0], [-1, 0], [0, 1], [0, -1]].filter((_, k) => t.many >> k & 1).map(([a, c]) => [min(m.x, m.x + a * T / 2), min(m.y, m.y + c * T / 2), max(m.x, m.x + a * T / 2), max(m.y, m.y + c * T / 2), g * T])] : [[b.x0, b.y0, b.x1, b.y1, 0]]; };
+    // What the walker bumps into, in px: small round things by their girth, a fence by its rails, houses whole but for the columns of their row that are `open` (a gate, an arch).
+    const shapeOf = t => { const g = t.P.girth, b = t.box, m = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; return g && !t.P.joins ? [[m.x, m.y, m.x, m.y, g * T]] : t.P.joins ? [[m.x, m.y, m.x, m.y, g * T], ...[[1, 0], [-1, 0], [0, 1], [0, -1]].filter((_, k) => t.many >> k & 1).map(([a, c]) => [min(m.x, m.x + a * T / 2), min(m.y, m.y + c * T / 2), max(m.x, m.x + a * T / 2), max(m.y, m.y + c * T / 2), g * T])] : !t.P.open ? [[b.x0, b.y0, b.x1, b.y1, 0]] : [...Array(t.P.size[0]).keys()].filter(k => !t.P.open.includes(k)).map(k => t.q ? [b.x0, (t.y1 - 1 - k) * T, b.x1, (t.y1 - k) * T, 0] : [(t.x0 + k) * T, b.y0, (t.x0 + k + 1) * T, b.y1, 0]); };
     const stands = new Map(), all = []; for (const [n, [id, x, y, o]] of list.entries()) { const P = PIECES[id], t = Object.assign(thingOf(id, x, y, o, P.joins ? beside(id, x, y) : floor(rand(n + 7, def.seed || 1) * (P.many || 1))), { n, X: x, Y: y }); all.push(t); if (!P.walk && !t.o.find) { const s = shapeOf(t); each(t, k => { solid[k] = 1; stands.set(k, s); }); } if (n % 64 === 63) yield; }
     const things = all.filter(t => !t.o.find), finds = all.filter(t => t.o.find);
     const rise = (x, y) => { const s = stair(floor(x), floor(y)); return s ? top * clamp((s[3] + 1 - y) / (s[3] + 1 - s[1]), 0, 1) : upper(floor(x), floor(y)) ? top : 0; }, floor_ = HallView.floor(V, (x, y) => rise(x / T, y / T), top);
@@ -64172,7 +64172,7 @@ const OVERWORLD = (() => {
   const MET = id => 'way_' + id;
   function standMet(world) {
     const q = world.met, was = world.E.find(e => e.met && e.kind === 'bldg'); if (was ? was.met === q : !q) return; if (was) delete world.byId[was.id]; world.E = world.E.filter(e => !e.met); world.npcs = world.npcs.filter(n => !n.met); world.staticSorted = null; if (!q) return;
-    const R = WAYSIDE[q.id], [x, y, turn] = q.at, id = MET(q.id), e = world.byId[id] = { id, kind: 'bldg', use: 'met', met: q, name: R.name, tx: x, ty: y, x: (x + 0.5) * T, y: (y + 1) * T, solid: true, turned: { piece: id, turn } }; world.E.push(e);
+    const R = WAYSIDE[q.id], [x, y, turn] = q.at, id = MET(q.id), e = world.byId[id] = { id, kind: 'bldg', use: 'met', met: q, name: R.name, tx: x, ty: y, x: (x + 0.5) * T, y: (y + 1) * T, solid: true, turned: { piece: world.sv.talked[id] === world.sv.day && LandPieces.PIECES[id + '_lit'] ? id + '_lit' : id, turn } }; world.E.push(e);
     if (R.who && !R.room) { const n = metFolk(q, turn ? [x + 2, y + 1] : [x + 1, y + 2]); world.E.push(n); world.npcs.push(n); }
   }
   function metFolk(q, at) { const { name, look, keeper } = WAYSIDE[q.id].who, L = CharRig.LOOKS[look], id = 'who_' + q.id; return { id, kind: 'npc', met: q, def: { id, name, slot: -1, spots: [at] }, look: L, key: '', name, keeper, h: HERO_H * (L.h || 1), x: (at[0] + 0.5) * T, y: (at[1] + 0.8) * T, face: Math.PI / 4, heading: Math.PI / 4, path: null, wait: 6, walking: false, talkT: 0 }; }
@@ -64910,24 +64910,24 @@ const OVERWORLD = (() => {
   const inCave = world => { const { room } = world; return !!(room && room.plan.gaze && room.plan.def.cave); };   // under the ground of open land: its own light, and the dark
   const hallOf = world => { const q = world && world.room; return q && q.plan.turned ? q : null; };
   const drawnAt = (e, q = hallOf(w)) => { if (!q) return e; const p = q.plan.see(e.x - q.x, e.y - q.y); return { x: p.x + q.x, y: p.y + q.y }; };
-  const spotOf = (x, y, q = hallOf(w)) => { if (!q) return { x, y }; const p = q.plan.spot(x - q.x, y - q.y); return { x: p.x + q.x, y: p.y + q.y }; };
+  const spotOf = (x, y, q = hallOf(w)) => { if (!q) return { x, y }; const p = q.plan.spot(x - q.x, y - q.y); return { x: p.x + q.x, y: p.y + q.y, seen: { x, y } }; };   // seen: the spot of the picture itself, which in front of a cliff no floor gives back
   const screenToWorld = (sx, sy) => spotOf((sx - CONFIG.W / 2) / cam.z + cam.x, (sy - CONFIG.H / 2) / cam.z + cam.y);
   const boxOf = (q, e) => e.way ? e.way.box : e.box || (q.plan.boxes && e.i != null ? q.plan.boxes[e.i] : null);   // what it takes of a turned floor, null for people
   // How far from the middle of someone or something a spot of a turned hall's picture is, 1 at the rim. People come before what they stand at.
-  function pickTurned(q, e, wx, wy) {
-    const at = drawnAt({ x: wx, y: wy }, q); const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42) / far(); }
+  function pickTurned(q, e, at) {
+    const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42) / far(); }
     const h0 = e.way ? 0 : q.plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T);
     for (let i = 0; i <= 24; i++) { const p = q.plan.view.from(at.x - q.x, at.y - q.y, h0 + b.high * i / 24); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return 1; } return 9;
   }
   function spriteBox(e) { if (e.pic) { const q = e.pic, x0 = (e.tx - q.left) * T, y1 = (e.ty + 1) * T; return { x0, x1: x0 + q.fw * T, y0: y1 - q.top, y1, w: q.fw * T, h: q.top }; } const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
   function entH(e) { return e.h || 64; }
-  function pickEntity(world, wx, wy) {
-    let best = null, bd = 1.05;
+  function pickEntity(world, wx, wy, seen) {
+    const q = hallOf(world), at = q && (seen || drawnAt({ x: wx, y: wy }, q)); let best = null, bd = 1.05;
     for (const e of world.E) {
       if (e.kind === 'deco' || e.kind === 'player' || isGone(world, e)) continue;
       if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || e.kind === 'ring' || e.kind === 'animal' || e.kind === 'thing' || (e.kind === 'bldg' && e.use))) continue; if (world.host && e.kind === 'animal') continue;
-      const b = spriteBox(e), q = hallOf(world);
-      const nd = q ? pickTurned(q, e, wx, wy) : Math.hypot((wx - (b.x0 + b.x1) / 2) / (b.w / 2), (wy - (b.y0 + b.y1) / 2) / (b.h / 2));
+      const b = spriteBox(e);
+      const nd = q ? pickTurned(q, e, at) : Math.hypot((wx - (b.x0 + b.x1) / 2) / (b.w / 2), (wy - (b.y0 + b.y1) / 2) / (b.h / 2));
       if (nd < bd) { bd = nd; best = e; }
     }
     return best;
@@ -66077,7 +66077,7 @@ const OVERWORLD = (() => {
     if (w.build) { if (!ui || !ui.panel || !within(ui.panel, sx, sy)) ptr = { pid: null, x: sx, y: sy, wx: at.x, wy: at.y, s, moved: false, fired: false, hand: grip(tx, ty) }; return; }
     if (w.dlg) { advanceDialog(w, s); return; }   // dialog open but no HUD geometry yet (first frame / headless)
     if (w.journal || w.fade > 0.5) return;
-    ptr = { pid: null, bed, x: sx, y: sy, wx: at.x, wy: at.y, s, dx: 0, dy: 0, restX: 0, restY: 0, still: 0, moved: false, fired: false };
+    ptr = { pid: null, bed, x: sx, y: sy, wx: at.x, wy: at.y, seen: at.seen, s, dx: 0, dy: 0, restX: 0, restY: 0, still: 0, moved: false, fired: false };
   }
   function drag(dx, dy) {   // finger offset from the press, logical px
     if (!ptr) return;
@@ -66098,7 +66098,7 @@ const OVERWORLD = (() => {
   function release() { const q = ptr; ptr = null; if (q && !q.moved && !q.fired) { if (q.list != null) hitUI(q.s, q.x, q.y); else firePress(q); } }
   function firePress(q) {
     q.fired = true; if (q.hand) return point(q.wx, q.wy); landWork(w);
-    if (!w.dlg && !w.journal && !w.bigMap && w.fade <= 0.5) orderAction(w, q.s, actionFor(w, q.s, q.wx, q.wy));
+    if (!w.dlg && !w.journal && !w.bigMap && w.fade <= 0.5) orderAction(w, q.s, actionFor(w, q.s, q.wx, q.wy, pickEntity(w, q.wx, q.wy, q.seen)));
   }
   function tapAt(sx, sy, s) { press(sx, sy, s); release(); }
   function wireListeners() {
@@ -66504,7 +66504,7 @@ const OVERWORLD = (() => {
     // tap = the press; the window listeners feed drag/release.
     tap(sx, sy, s) { press(sx, sy, s); return true; }, drag, release,
     launch(s) { if (w) liftOff(w); },
-    due, drawnAt, _goArea: goArea, _trip: (s, area, tx, ty) => setOut(w, s, area, tx, ty), _world: () => w, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _order: orderAction, _explored: explored, _onMap: onMap, _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
+    due, drawnAt, _goArea: goArea, _trip: (s, area, tx, ty) => setOut(w, s, area, tx, ty), _world: () => w, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _order: orderAction, _explored: explored, _onMap: onMap, _rects: () => ui ? ui.rects : [], _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
 
     selfTest() {
       const fails = [];
