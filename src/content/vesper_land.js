@@ -4,6 +4,8 @@
 //   The Decks, where everybody lives on boards round the trunks, a gorge with two falls in their middle. From there the Singing Grove, Capwood with its
 //   black pools, Listener's Hollow, and so back to home from the other side; the leaf path has a way of its own to Capwood. In the oldest tree beside
 //   the path one climbs, floor by floor, to a nest among the leaves. West of the path lies a terrace one can buy, and behind it the wilds.
+//   What stands beside a way tells where it leads: leaf gates to the Decks and their road, crystal trees to the grove, glowing caps to Capwood, mossy
+//   stones to the Hollow, felled ferns to the terrace, a fence with flowers home.
 {
   const TREES = ['jungle', 'jungle', 'tree_fern', 'jungle', 'crystal_tree'], DEEP = ['jungle', 'jungle', 'jungle', 'tree_fern'], SONG = ['crystal_tree', 'jungle', 'crystal_tree', 'tree_fern'], LOW = ['fern', 'wild', 'sedge', 'fern'], LUSH = ['fern', 'fern', 'wild', 'glowcap'], BERRY = { kind: 1, find: { kind: 'node', node: 'berry', name: 'Glow berries' } }, GRAPE = { kind: 1, find: { kind: 'node', node: 'berry', name: 'Vine grapes' } };
   const chest = (x, y, turn) => ['chest', x, y, { turn, find: { kind: 'chest', name: 'Chest' } }], node = (piece, x, y, node, name, kind = 0) => [piece, x, y, { kind, find: { kind: 'node', node, name } }], sign = (x, y, text, name = 'Signpost') => ['sign', x, y, { find: { kind: 'sign', name, text } }], row = (id, l) => l.map(([x, y, o]) => [id, x, y, o]);
@@ -45,10 +47,11 @@
         bare: [[56, 56, 96, 75], [76, 75, 90, 88], [101, 82, 108, 89], [84, 44, 96, 56], [88, 20, 100, 44], [91, 0, 103, 22], [96, 62, 122, 70], [120, 64, 167, 76], [44, 74, 59, 91], [66, 90, 82, 94], [50, 92, 58, 107], [32, 0, 42, 16], [32, 14, 50, 34], [44, 30, 62, 50], [54, 44, 72, 60], [68, 84, 76, 90], [108, 0, 122, 60], [116, 70, 132, 143], [48, 112, 60, 122], [0, 0, 28, 6], [44, 0, 88, 5], [116, 0, 160, 5], [0, 6, 6, 40]],
         kept: [['farmhouse', 82, 82], ['e22', 87, 83], ['barn', 104, 80], ['door_cave1', 52, 85], ['h1', 88, 64, { piece: 'cottage_2' }], ['h3', 71, 86, { piece: 'cottage_1' }], ['s_49_88', 48, 89], ['s_141_64', 141, 62], ['s_71_119', 71, 119], ['relic_3', 134, 80], ['relic_5', 66, 104]],
         things: [
+          ['tree_fern', 33, 3], ['tree_fern', 33, 6], ['tree_fern', 40, 3], ['tree_fern', 33, 12], ['tree_fern', 41, 10], ['felled', 34, 8], ['stump', 33, 9], ...row('mossy', [[161, 69], [163, 69], [165, 69], [161, 75], [163, 75], [165, 75]]),   // the ways: terrace, Listener's Hollow
           ['bench', 78, 82, { turn: 1 }], ['flowers', 80, 83], ['flowers', 80, 84], ['stock', 79, 80, { kind: 1 }], ['stock', 88, 81, { kind: 0 }], ['lamp', 87, 87], ['lamp', 77, 90], ['lamp', 66, 89], ['lamp', 83, 74], ['lamp', 87, 60], ['lamp', 92, 46], ['lamp', 93, 28], ['lamp', 100, 12], ['lamp', 100, 3], sign(82, 64, '↑ The leaf path, The Decks   → Listener\'s Hollow   ↖ Fern Terrace   ↓ Home'),
           ['flowers', 91, 65], ['fence', 91, 63], ['fence', 91, 62], ['fence', 91, 61], ['bench', 92, 66], ['stock', 84, 62, { kind: 2 }], ['flowers', 73, 87], ['bench', 68, 87], ['stock', 69, 84, { kind: 1 }],
           ['parapet', 116, 64], ['parapet', 116, 69], ['lamp', 111, 64], ['lamp', 121, 70], ['lamp', 134, 66], ['lamp', 146, 69], ['lamp', 160, 70], ['lamp', 58, 48], ['lamp', 46, 28], ['lamp', 39, 6],
-          ['camp', 58, 99], ['stump', 60, 100], chest(56, 103), ['lamp', 54, 88], ['tangle', 47, 91, GRAPE], ['glowbush', 60, 103, BERRY], ['glowbush', 50, 101, BERRY], rock(45, 86, 0), gem(59, 86), ['great_tree', 68, 77], ['great_tree', 110, 38], ['great_tree', 144, 84], ['great_tree', 40, 60], ['great_tree', 92, 124], ['great_tree', 26, 96], ['leaf_gate', 97, 9], ['leaf_gate', 36, 12],
+          ['camp', 58, 99], ['stump', 60, 100], chest(56, 103), ['lamp', 54, 88], ['tangle', 47, 91, GRAPE], ['glowbush', 60, 103, BERRY], ['glowbush', 50, 101, BERRY], rock(45, 86, 0), gem(59, 86), ['great_tree', 68, 77], ['great_tree', 110, 38], ['great_tree', 144, 84], ['great_tree', 40, 60], ['great_tree', 92, 124], ['great_tree', 26, 96], ['leaf_gate', 97, 9],
           ...row('mossy', [[43, 88], [72, 78], [109, 61], [124, 64], [61, 58]]), ['bench', 110, 69],
         ],
         spots: { 0: [[90, 66], [81, 85], [87, 68]], 6: [[66, 92], [70, 90], [58, 91]] },
@@ -70,8 +73,9 @@
         wayside: [[52, 26, 0]], lot: 5, clear: [[48, 19, 57, 28], [12, 32, 22, 42], [30, 68, 40, 78], [54, 43, 63, 50]],
         kept: [['h4', 16, 37, { piece: 'cottage_3' }], ['h5', 44, 17, { piece: 'cottage_1', turn: 1 }], ['relic_1', 37, 75]], spots: { 7: [[19, 40], [24, 37], [13, 41]], 8: [[41, 28], [47, 19], [48, 40]] },
         things: [
+          ...row('fence', [[18, 86], [18, 85], [18, 84], [18, 83], [25, 86], [25, 85], [25, 84]]), ['flowers', 19, 84], ['flowers', 24, 86], ...row('glowcap_lit', [[61, 51], [64, 45]]), ...row('glowcap', [[60, 51], [62, 52], [63, 51], [64, 51]]),   // home, Capwood
           ['split_tree', 58, 46], below(60, 35, 'nest'), ...rail(64, 34, 64, 41), ...rail(56, 41, 63, 41), ['chest', 62, 39, { find: { kind: 'chest', id: 'f_path_nest', name: 'A nest full of things' } }], ['bench', 58, 35], ['lamp', 58, 39], ['flowers', 62, 35],
-          ['leaf_gate', 21, 80], ['leaf_gate', 51, 2], ['leaf_gate', 9, 62], ['pier', 35, 18, { turn: 1 }], ['parapet', 33, 26], ['parapet', 33, 32], ['lamp', 28, 33], ['lamp', 39, 27], ['lamp', 24, 82], ['lamp', 17, 72], ['lamp', 13, 57], ['lamp', 18, 52], ['lamp', 27, 43], ['lamp', 47, 24], ['lamp', 51, 14], ['lamp', 57, 6], ['lamp', 45, 40], ['lamp', 56, 51], ['lamp', 63, 46],
+          ['leaf_gate', 51, 2], ['leaf_gate', 9, 62], ['pier', 35, 18, { turn: 1 }], ['parapet', 33, 26], ['parapet', 33, 32], ['lamp', 28, 33], ['lamp', 39, 27], ['lamp', 24, 82], ['lamp', 17, 72], ['lamp', 13, 57], ['lamp', 18, 52], ['lamp', 27, 43], ['lamp', 47, 24], ['lamp', 51, 14], ['lamp', 57, 6], ['lamp', 45, 40], ['lamp', 56, 51], ['lamp', 63, 46],
           sign(23, 46, '↑ The Decks, over the old bridge   ↓ Home'), sign(42, 32, '↑ The Decks   ↘ The hollow tree, Capwood   ← Home'), ['great_tree', 32, 64], ['great_tree', 5, 50], ['great_tree', 33, 8], ['great_tree', 48, 9], ['great_tree', 48, 72], ['great_tree', 6, 80], chest(28, 12),
           ...row('glowbush', [[42, 26, BERRY], [47, 27, BERRY], [41, 34, BERRY], [48, 34, BERRY], [40, 24, BERRY], [50, 31, BERRY], [47, 40, BERRY]]), gem(45, 31), gem(51, 29), gem(50, 42), gem(44, 45), gem(56, 28), gem(47, 45), rock(26, 53, 1), rock(30, 57, 0), rock(43, 50, 1), ore(61, 26), ore(62, 29, 1), chest(60, 55), chest(5, 40), crystal(63, 53),
           ...row('tangle', [[11, 35, GRAPE], [11, 38, GRAPE], [13, 43, GRAPE], [20, 34, GRAPE], [22, 39, GRAPE], [10, 41, GRAPE]]), ['stock', 19, 36, { kind: 1 }], ['flowers', 14, 38], ['bench', 20, 42], ['camp', 34, 72], ['stump', 32, 73], ['bench', 47, 15], ['stock', 42, 14, { kind: 2 }], ['tree_fern', 24, 20], ['tree_fern', 11, 20], ...row('mossy', [[27, 46], [37, 24], [18, 66], [46, 54]]),
@@ -96,6 +100,7 @@
         ],
         spots: { 1: [[13, 19], [17, 24]], 2: [[20, 20], [24, 22]], 3: [[47, 20], [51, 23]], 4: [[48, 27], [40, 30], [22, 31], [56, 30]], 5: [[15, 31], [19, 35], [38, 30]] },
         things: [
+          ['crystal_tree', 65, 41], ['crystal_tree', 68, 41], ['crystal_tree', 68, 48], ...row('lamp', [[47, 28], [53, 26], [48, 35], [41, 26], [18, 24], [11, 25], [22, 33], [31, 30]]),   // the grove; and light in the middle of the decks
           ['well', 45, 26, { find: { kind: 'well', name: 'Plaza Well' } }], ['great_tree', 60, 14], ['great_tree', 8, 28], ['great_tree', 38, 14], ['parapet', 31, 43], ['parapet', 31, 47], ['lamp', 25, 45], ['great_tree', 15, 50], ['great_tree', 64, 60], ['great_tree', 24, 62],
           ...rail(62, 12, 62, 38), ...rail(49, 38, 61, 38), ...rail(37, 38, 44, 38), ...rail(36, 34, 36, 38), ...rail(27, 33, 35, 33), ...rail(26, 34, 26, 38), ...rail(6, 38, 25, 38), ...rail(26, 13, 26, 26), ...rail(27, 27, 35, 27), ...rail(36, 13, 36, 26),
           ['lamp', 44, 40], ['lamp', 49, 40], ['lamp', 44, 52], ['lamp', 50, 62], ['lamp', 56, 43], ['lamp', 66, 47], ['lamp', 43, 19], ['lamp', 51, 19], ['lamp', 23, 19], ['lamp', 15, 20], ['lamp', 24, 9], ['bench', 20, 5, { turn: 1 }], sign(50, 56, '↑ The Decks   ↓ The leaf path, home', 'Town sign'), sign(50, 34, 'Town Hall ↑   Cantina ↖   ← Guild, Forge   The Singing Grove ↘'), sign(52, 43, 'The Singing Grove →   ↑ The Decks'),
@@ -119,8 +124,9 @@
         ways: { west: { at: [0, 35, 0, 37], to: 'town', into: 'east', out: [3, 36] }, south: { at: [27, 89, 29, 89], to: 'caps', into: 'north', out: [28, 86] } },
         kept: [['lm_vesper_choir', 24, 32], ['lm_vesper_steps', 35, 23], ['door_ruin1', 43, 49], ['relic_4', 47, 79]],
         things: [
+          ['leaf_gate', 8, 36, { turn: 1 }], ...row('glowcap_lit', [[25, 86], [32, 86]]), ...row('glowcap', [[24, 85], [25, 88], [24, 87], [32, 84], [33, 87], [32, 88]]),   // the Decks, Capwood
           ['bench', 21, 38], ['bench', 8, 12, { turn: 1 }], ['lamp', 12, 38], ['lamp', 28, 37], ['lamp', 19, 24], ['lamp', 38, 27], ['lamp', 30, 50], ['lamp', 40, 52], ['lamp', 34, 70], ['lamp', 25, 83], ['lamp', 14, 10], sign(30, 45, '← The Decks   ↗ The Green Steps   ↘ The old hall   ↓ Capwood'),
-          ['chest', 47, 14, { find: { kind: 'chest', id: 'f_grove_glade', name: 'A chest under fern' } }], ['leaf_gate', 28, 79], crystal(44, 13), crystal(49, 17, 1), gem(12, 44), gem(9, 47), gem(15, 46), gem(48, 40), gem(50, 43), gem(47, 60), ore(51, 48), ore(51, 52, 1), rock(38, 62, 0), rock(20, 70, 1), ...row('glowbush', [[21, 45, BERRY], [18, 48, BERRY], [34, 60, BERRY], [22, 64, BERRY]]),
+          ['chest', 47, 14, { find: { kind: 'chest', id: 'f_grove_glade', name: 'A chest under fern' } }], crystal(44, 13), crystal(49, 17, 1), gem(12, 44), gem(9, 47), gem(15, 46), gem(48, 40), gem(50, 43), gem(47, 60), ore(51, 48), ore(51, 52, 1), rock(38, 62, 0), rock(20, 70, 1), ...row('glowbush', [[21, 45, BERRY], [18, 48, BERRY], [34, 60, BERRY], [22, 64, BERRY]]),
           ['great_tree', 8, 70], ['great_tree', 48, 70], ['great_tree', 52, 34], ['bench', 20, 57], ...row('mossy', [[31, 27], [40, 21], [46, 51], [34, 66], [44, 80]]), chest(12, 80),
         ],
         clear: [[18, 27, 32, 38], [30, 18, 42, 28], [40, 45, 47, 54], [44, 12, 49, 16], [43, 76, 50, 81]],
@@ -139,6 +145,7 @@
         ways: { north: { at: [35, 0, 37, 0], to: 'grove', into: 'south', out: [36, 3] }, west: { at: [0, 19, 0, 21], to: 'path', into: 'east', out: [3, 20] }, south: { at: [39, 59, 41, 59], to: 'listen', into: 'north', out: [40, 56] } },
         kept: [['lm_vesper_caps', 23, 20], ['door_wreck1', 48, 23], ['relic_2', 9, 27]],
         things: [
+          ['crystal_tree', 33, 3], ['crystal_tree', 33, 6], ['crystal_tree', 40, 3], ['leaf_gate', 8, 21, { turn: 1 }], ...row('mossy', [[37, 58], [37, 56], [37, 54], [44, 58], [44, 56]]),   // the grove, the leaf path, Listener's Hollow
           ['chest', 47, 46, { find: { kind: 'chest', id: 'f_caps_islet', name: 'A chest on the islet' } }], ['pier', 30, 35], ['pier', 30, 40], ['pier', 47, 53], ['lamp', 33, 30], ['lamp', 28, 43], ['lamp', 34, 13], ['lamp', 39, 5], ['lamp', 10, 24], ['lamp', 43, 53], ['lamp', 44, 27], ['bench', 26, 26], sign(34, 28, '↑ The Singing Grove   ← The leaf path   ↓ Listener\'s Hollow'),
           ['great_tree', 54, 38], ['great_tree', 8, 42], ['great_tree', 20, 54], ['great_tree', 50, 12], ['hull_rib', 52, 26, { kind: 0 }], ['hull_rib', 42, 19, { kind: 1 }], ['stock', 51, 27, { kind: 2 }], ['stock', 44, 21, { kind: 1 }], ['old_wreck', 55, 30], ore(54, 20), ore(56, 23, 1), rock(38, 32, 0), rock(12, 15, 1), gem(24, 46), gem(27, 49), ['camp', 24, 48], chest(56, 56), chest(6, 54), ['glowcap', 45, 47], ['glowcap', 48, 44], ['tree_fern', 45, 44], ['tree_fern', 49, 47],
           ...row('glowbush', [[14, 28, BERRY], [38, 20, BERRY], [36, 48, BERRY], [16, 46, BERRY]]), ...row('mossy', [[20, 28], [28, 22], [34, 47], [52, 33], [12, 24]]),
@@ -156,7 +163,8 @@
         ways: { north: { at: [13, 0, 15, 0], to: 'caps', into: 'south', out: [14, 3] }, west: { at: [0, 71, 0, 73], to: 'home', into: 'east', out: [3, 72] } },
         kept: [['lm_vesper_listener', 27, 31], ['door_cave2', 36, 11], ['relic_6', 44, 43]],
         things: [
-          ['bench', 22, 38], ['lamp', 17, 10], ['lamp', 21, 27], ['lamp', 28, 38], ['lamp', 33, 15], ['lamp', 39, 14], ['lamp', 20, 56], ['lamp', 9, 69], sign(20, 24, '↑ Capwood   ↓ Home   The sealed door ↗'), ['leaf_gate', 14, 7], ['bench', 36, 60, { turn: 1 }],
+          ...row('glowcap_lit', [[11, 3], [18, 3]]), ...row('glowcap', [[11, 1], [10, 2], [11, 5], [18, 1], [19, 4], [18, 6]]), ...row('fence', [[1, 69], [2, 69], [3, 69], [4, 69], [1, 75], [2, 75], [3, 75], [4, 75]]), ['flowers', 5, 69], ['flowers', 5, 75],   // Capwood, home
+          ['bench', 22, 38], ['lamp', 17, 10], ['lamp', 21, 27], ['lamp', 28, 38], ['lamp', 33, 15], ['lamp', 39, 14], ['lamp', 20, 56], ['lamp', 9, 69], sign(20, 24, '↑ Capwood   ↓ Home   The sealed door ↗'), ['bench', 36, 60, { turn: 1 }],
           ['great_tree', 48, 30], ['great_tree', 34, 72], ['great_tree', 12, 54], gem(44, 14), gem(47, 17), ore(43, 34), ore(46, 36, 1), rock(30, 66, 0), rock(14, 40, 1), crystal(48, 50), chest(48, 78), chest(12, 28), ['camp', 32, 57], ['stump', 34, 58], ...row('glowbush', [[31, 42, BERRY], [18, 44, BERRY], [36, 24, BERRY]]), ...row('mossy', [[33, 33], [22, 30], [30, 13], [42, 12], [16, 60]]),
         ],
         clear: [[19, 26, 34, 38], [32, 9, 41, 16], [40, 40, 47, 46], [30, 52, 42, 64]],
