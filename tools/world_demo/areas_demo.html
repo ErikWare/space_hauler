@@ -1990,7 +1990,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = CAVES;
 //   first, last    the two halves of its name
 //   trees, thick   what grows all over it, and how thick, 0..1 · groves: [how many, how thick, pieces]: patches where it stands closer
 //   rocks          how thick boulders lie · low, lush: what only covers the ground, and how thick
-//   water          'stream', 'lake', 'either' or none · hill: how often a corner of it lies on the upper level, 0..1
+//   water          'stream', 'lake', 'either' or none; 'ice': a lake that is frozen, with the rule the world's wilds have for it (LANDS[world].wilds.ice) · hill: how often a corner of it lies on the upper level, 0..1
 //   stands         [piece, how many at most, ...]: things by the wayside
 //   way            what its ways are made of
 //   on             the world this kind belongs to; a world with none of its own has those that say nothing. edge, rock: what else grows past its edges in
@@ -2002,6 +2002,12 @@ const WILDS = {
   heath:  { first: ['Windy', 'Lark', 'Pebble', 'Hare'], last: ['Heath', 'Downs', 'Stones'], trees: ['bush', 'bush', 'birch'], thick: 0.024, groves: [2, 0.24, ['boulder', 'boulder', 'bush']], rocks: 0.036, low: ['sedge', 'sedge', 'wild'], lush: 0.2, water: null, hill: 0.9, stands: ['glyph', 1, 'camp', 1], way: 'dirt' },
   lake:   { first: ['Heron', 'Mirror', 'Reed', 'Otter'], last: ['Water', 'Mere', 'Lake'], trees: ['birch', 'oak', 'bush'], thick: 0.03, groves: [2, 0.17, ['birch', 'bush', 'oak']], rocks: 0.01, low: ['sedge', 'wild', 'sedge'], lush: 0.15, water: 'lake', hill: 0.2, stands: ['bench', 2], way: 'dirt' },
   garden: { first: ['Lost', 'Warden', 'Ivy', 'Bramble'], last: ['Garden', 'Orchard', 'Steps'], trees: ['bush', 'oak', 'birch'], thick: 0.036, groves: [3, 0.16, ['bush', 'bush', 'oak']], rocks: 0.018, low: ['wild', 'wild', 'fern'], lush: 0.18, water: 'lake', hill: 0.4, stands: ['glyph', 1, 'bench', 1, 'stump', 1], way: 'stone' },
+  // Dusk
+  firs:    { on: 'dusk', first: ['Long Night', 'Hush', 'Tallow', 'Raven'], last: ['Pines', 'Wood', 'Ridge'], trees: ['pine', 'pine', 'spire'], thick: 0.055, groves: [4, 0.2, ['pine', 'spire', 'pine', 'frost_bush']], rocks: 0.012, low: ['fern', 'sedge', 'sedge'], lush: 0.1, water: 'stream', hill: 0.8, stands: ['stump', 3, 'snow_light', 2], way: 'dirt', edge: ['pine', 'spire'], rock: 'boulder', saplings: ['pine', 'spire', 'pine'] },
+  frost:   { on: 'dusk', first: ['Pale', 'Hoar', 'Moth', 'First Snow'], last: ['Oaks', 'Grove', 'Hollow'], trees: ['frost_oak', 'frost_oak', 'frost_bush', 'pine'], thick: 0.038, groves: [3, 0.17, ['frost_oak', 'frost_oak', 'frost_bush']], rocks: 0.008, low: ['wild', 'wild', 'fern'], lush: 0.16, water: 'stream', hill: 0.3, stands: ['bench', 1, 'stump', 2], way: 'dirt', edge: ['pine', 'frost_oak'], rock: 'boulder', saplings: ['frost_oak', 'pine', 'frost_oak'] },
+  frozen:  { on: 'dusk', first: ['Glass', 'Still', 'Echo', 'Mirror'], last: ['Mere', 'Pool', 'Water'], trees: ['pine', 'frost_bush', 'spire'], thick: 0.03, groves: [2, 0.17, ['pine', 'spire', 'pine']], rocks: 0.02, low: ['sedge', 'sedge', 'wild'], lush: 0.12, water: 'ice', hill: 0.4, stands: ['bench', 1, 'camp', 1, 'snow_light', 2], way: 'dirt', edge: ['pine', 'spire'], rock: 'ice_rock', saplings: ['pine', 'spire', 'pine'] },
+  moss:    { on: 'dusk', first: ['Moss', 'Grey', 'Hare', 'Low'], last: ['Heath', 'Moor', 'Stones'], trees: ['frost_bush', 'frost_bush', 'pine'], thick: 0.02, groves: [2, 0.22, ['boulder', 'ice_rock', 'frost_bush']], rocks: 0.034, low: ['sedge', 'wild', 'fern'], lush: 0.24, water: null, hill: 0.9, stands: ['glyph', 1, 'camp', 1, 'snow_light', 1], way: 'dirt', edge: ['pine', 'spire'], rock: 'boulder', saplings: ['frost_oak', 'pine', 'spire'] },
+  lanterns: { on: 'dusk', first: ['Old', 'Seventh', 'Lost', 'Warden'], last: ['Watch', 'Lanterns', 'Line'], trees: ['spire', 'pine', 'spire'], thick: 0.034, groves: [3, 0.16, ['spire', 'spire', 'pine']], rocks: 0.016, low: ['sedge', 'fern'], lush: 0.12, water: 'lake', hill: 0.6, stands: ['lamp', 4, 'lamp_out', 2, 'glyph', 1, 'bench', 1], way: 'stone', edge: ['spire', 'pine'], rock: 'ice_rock', saplings: ['spire', 'pine', 'spire'] },
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = WILDS;
 
@@ -2060,6 +2066,43 @@ const WAYSIDE = {
   },
 };
 const WAYSIDE_OF = {
+  // Nobody is in a hurry on Dusk, and nobody lets a guest stand in the snow.
+  dusk: {
+    inn: {
+      name: 'The Warm Stone', who: { name: 'Solveig', look: 'dusk_elder', keeper: 1 }, looks: { rest: ['Guest bed', 'Three furs deep. A small brass lantern hangs over it, turned low, so nobody wakes up in the dark.'] },
+      tales: [[['Boots off, hands to the stove. The soup is leek and it is always leek. How was the road?', [['Dark', 'It is. That is why there is a pot on. Dark goes better with something hot in it.'], ['Slippery', 'Ha! Everybody finds the lake once. You will have it in the knees tomorrow, not today.'], ['I followed the lanterns', 'Good. Then you will always end up at somebody’s stove. This time it is mine.']]]]],
+      after: 'One bowl a day, or there is none for whoever comes next. Mind the step, it freezes.',
+    },
+    hut: {
+      name: 'An ice fisher’s hut', who: { name: 'Eskil', look: 'dusk_miner' }, looks: { read: ['Shelf', 'Hooks, sorted by size. He says he has never caught anything and does not want to.'], rest: ['Cot', 'Reindeer fur and a book with a hole in the middle. The hole is fish-shaped.'] },
+      tales: [
+        [['Sit, the ice is holding. I have a riddle while we wait. I build a bridge every winter and never lift a hand.', [['The frost', 'The frost! It took me two winters on this very stool. Take these, they like it cold.'], ['A carpenter', 'He would freeze his fingers. Try again, the fish are not coming either.', { no: 1 }], ['The snow', 'Close, but snow only covers. Try again, there is no hurry on the ice.', { no: 1 }]]]],
+        [['Quiet, something is moving down there. Until it is gone, a riddle. The more of them burn, the less there is of it.', [['The dark', 'The dark, yes! That is why they light all of them, every evening. Take these with you.'], ['The wood', 'True, and sad. But I meant something you cannot pick up. Try again.', { no: 1 }], ['The oil', 'Do not remind me. Try again, there is no hurry on the ice.', { no: 1 }]]]],
+        [['A guest! Then the riddle is yours. I fall all winter and never get hurt.', [['The snow', 'The snow! Softest thing there is, until you have to shovel it. Here, for your beds.'], ['Me, on the lake', 'You get up again, that counts for something. Try again.', { no: 1 }], ['The night', 'Falls once a day and lies there. Try again, there is no hurry on the ice.', { no: 1 }]]]],
+      ],
+      gift: { seeds: { leek: 3 } }, after: 'No more riddles today, or the fish learn them. Come back when the hole has frozen over.',
+    },
+    mill: {
+      name: 'The snowed-in mill', looks: { pet: ['The mill cat', 'White, and only seen when she opens her eyes. She pushes her cold nose into your hand and goes back to sleep.'] },
+      tales: [[['Frost has grown over the millstone like fur. Under it lies a last handful of turnip seed, still in its husks.', [['Breathe on the bar and push']]], ['The ice cracks, long and low, and the stone lets go. Snow slides off the roof outside.', [['Once more']]], ['It runs by itself now. The husks fly off, it sounds like rain, which nobody here has heard in years.', [['The last turn', 'Three good turns. In the bin lies clean seed, round as buttons, enough for a few beds. The cat has moved onto the warm stone.']]]]],
+      gift: { seeds: { turnip: 4 } }, after: 'The stone is still warm and the cat lies on it. That is all it will do today.',
+    },
+    camp: {
+      name: 'A sled trader’s camp', who: { name: 'Runa', look: 'dusk_trader' },
+      tales: [[['Everything on the sled is for swapping. One swap a day, the dog gets impatient. What have you got?', [['6 wood for a crystal', 'Wood! You are a good one. The crystal shines at night, put it by the door. Saves a lantern.', { need: { wood: 6 }, give: { crystal: 1 } }], ['5 stone for 2 ore', 'Warm them in the fire and they keep a sled bed hot till morning. Ore I have plenty of. Take two.', { need: { stone: 5 }, give: { ore: 2 } }], ['Just warm my hands', 'Then warm them. And take a few frost berries. Nobody leaves my fire with cold hands or empty ones.', { give: { berry: 2 } }]]]]],
+      after: 'One swap a day, that is the deal I have with the dog. The fire is for everybody.',
+    },
+    tower: {
+      name: 'An old watch-post', thing: 'The snow owl',
+      tales: [[['They kept a light up here once, against the long night. Now a white owl sits where the lamp was and looks down at you.', [['Climb up', 'She moves over a little. From up here you see every lantern on this land, and the dark places between them.']]]]],
+      after: 'The owl has closed one eye. You remember where the lanterns stand.',
+    },
+    shrine: {
+      name: 'Three cold lanterns', thing: 'The lantern stones',
+      tales: [[['Three small lanterns stand in the snow, and nobody has been here for a long time.', [['Brush off the snow']]], ['Names are cut into the stone below, seven of them, and a ring with a gap. Somebody left a wick and some oil.', [['Light them']]], ['One, two, three. The motes come closer, as if they knew the light.', [['Stay for a while', 'When you get up you are not cold any more. In the snow, where nothing was, lies a crystal.']]]]],
+      after: 'Three lights in the snow. Whoever comes by tonight will not feel alone.',
+    },
+  },
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = WAYSIDE;
 
@@ -2340,7 +2383,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
     if (R.lamp) stand.lamp = [mem.lit === undefined ? 'lamp_out' : 'lamp', ...R.lamp, {}]; if (mem.lit !== undefined) R.trail.forEach(([a, b], i) => { if (t - mem.lit > 0.5 + i * 0.45) stand['t' + i] = ['snow_light', a, b, {}]; });
   } };
   LANDS.dusk = {
-    lay: 1, home: 'home', wilds: { seed: 7321, at: [86, -40], from: { area: 'moor', way: 'north', x: 34 }, shut: [] },
+    lay: 1, home: 'home', wilds: { seed: 7321, at: [86, -40], from: { area: 'moor', way: 'north', x: 34 }, shut: [], ice: SLIDE },
     shots: {
       square: [['home', 98, 88, 'farmhouse', 'your house'], ['home', 105, 95, 'parapet', 'the bridge'], ['town', 42, 35, 'guild', 'the lights over the water'], ['town', 56, 24, 'parapet', 'the quay'], ['town', 35, 12, 'hall', 'the Town Hall']],
       find: [['home', 103, 89, 'ship', 'your ship'], ['home', 102, 107, 'relic_7', 'a glyph stone'], ['home', 96, 112, 's_117_113', 'a crashed hauler'], ['home', 87, 119, 'door_cave1', 'a cave'], ['home', 78, 128, 'f_home_75_125', 'the chest there']],
@@ -8438,6 +8481,16 @@ const BldgRig = (() => {
       door: { s: 'plank', c: M(0x7d6248, 'wood') }, props: [['steps', 0, 0.0, 0.7, 1, 0.07], ['ivy', 0.86, 0.1, 1.5, -0.02, 0.1], ['hay', -0.98, 0.12, 0.3], ['tuft', 0.6, 0.1, 0.16], ['tuft', -0.62, 0.12, 0.13], ['rock', 1.06, 0.12, 0.12], ['lantern', -0.44, 1.3, 0.12, 0.12]],
       draw(k, W) { rocks(k, W.stone, -0.92, -0.36, 0, 0.42, 0.06, 0.18); rocks(k, W.stone, 0.36, 0.92, 0, 0.42, 0.06, 0.18); k.tube(W.beam, [[0, 2.36, -0.3], [0, 2.4, 0.26]], 0.09, { sq: 1, up: [0, 1, 0] }); },
       turn: { id: 'way_mill_turn', world: 'mira', seed: 91, air: true, passing: 1, at: [0, 2.4, 0.34], rate: 0.12, draw(k, W) { k.lathe(W.iron, [0, 0, 0], [[0.12, -0.05], [0.13, 0.03], [0.07, 0.08], [0, 0.1]], { rot: [PI / 2, 0, 0], seg: 14 }); const old = M(0x7d6248, 'wood', { wear: 1, j: 0.1 }), rag = M(0xd9c9a4, 'cloth', { j: 0.05 }); range(4, i => k.at([0, 0, 0], () => { const l = [1.3, 1.24, 0.9, 1.3][i]; k.tube(old, [[0, 0.05, 0], [0, l, 0]], 0.036, { sq: 1 }); if (i !== 2) { k.tube(old, [[0.3, 0.34, 0], [0.3, l - 0.04, 0]], 0.02, { sq: 1 }); range(5, j => k.box(old, [0.15, 0.36 + j * (l - 0.42) / 4, 0.014], [0.31, 0.03, 0.03], 0.008)); if (i !== 1) k.grid(rag, 8, 4, (u, v) => [0.02 + v * 0.28, 0.36 + u * (l - 0.42) * (0.62 + 0.3 * sin(v * 5 + i)), -0.015 + 0.03 * sin(u * PI) * sin(v * PI)]); } }, [0, 0, i * PI / 2 + 0.55])); } } },
+    dusk_inn: { world: 'dusk', as: 'way_inn', name: 'Wayside inn', w: 2.8, fw: 3, fh: 2, left: 1, seed: 183, passing: 1,
+      blocks: [{ x: 0, w: 2.2, h: 1.5, d: 1.5, wall: 'log', windows: [{ x: -0.78, y: 0.92, w: 0.32, h: 0.42, box: 1 }, { x: 0.78, y: 0.92, w: 0.32, h: 0.42, box: 1 }], roof: { axis: 'x', s: 'shingle', rise: 1.2, c: BERRY, snow: HEAVY }, chimney: { x: -0.82, z: -1.0, y0: 1.8, y1: 3.1, w: 0.36, snow: 1 }, dormers: [{ x: -0.6, t: 0.66, w: 0.5, ww: 0.24, snow: 1 }, { x: 0.62, t: 0.66, w: 0.5, ww: 0.24, snow: 1 }] }],
+      door: { s: 'arch', w: 0.68, h: 1.26, c: M(0x3f7084, 'wood') }, props: [['porch', 0, 1.06, 1.4, 0.22, { snow: 1, wall: M(0x986139, 'wood') }], ['steps', 0, 0.02, 0.86, 1, 0.08], ['lantern', -0.5, 1.28, 0.28, 0.16], ['lantern', 0.5, 1.28, 0.28, 0.16], ['hangsign', 1.14, 1.56, 0.14, 0.74, 'INN'], ['barrel', -0.98, 0.16, 0.9, 'snow'], ['logs', 0.9, 0.14, 3, 1], ['drift', -0.66, 0.06, 0.6, 0.14], ['drift', 1.1, 0.02, 0.5, 0.12], ['eaveice']] },
+    dusk_hut: { world: 'dusk', as: 'way_hut', name: 'Ice fisher’s hut', w: 2.0, fw: 3, fh: 2, left: 1, seed: 187, passing: 1,
+      blocks: [{ x: 0, w: 1.62, h: 1.2, d: 1.3, wall: 'board', c: M(0x7a8fa0, 'wood', { j: 0.1, wear: 1 }), windows: [{ x: 0.55, y: 0.8, w: 0.26, s: 'round', frame: M(0xf0e2c4, 'wood') }], roof: { axis: 'z', s: 'shingle', rise: 1.24, over: 0.2, front: 0.2, sag: 0.09, c: NIGHT, snow: { ...HEAVY, to: 0.74 } }, chimney: { x: 0.5, z: -0.9, y0: 1.4, y1: 2.5, w: 0.26, snow: 1 } }],
+      door: { s: 'arch', w: 0.58, h: 1.12, c: M(0xc8783a, 'wood') }, props: [['steps', 0, 0.02, 0.66, 1, 0.06], ['logs', -0.72, 0.16, 3, 1], ['lantern', -0.42, 1.2, 0.18], ['barrel', 0.8, 0.14, 0.7, 'snow'], ['drift', -0.96, 0.02, 0.5, 0.12], ['drift', 0.5, 0.06, 0.4, 0.08], ['ice', -0.86, 0.86, 1.14, 0.06, 9]] },
+    dusk_mill: { world: 'dusk', as: 'way_mill', name: 'Snowed-in mill', w: 2.6, fw: 3, fh: 2, left: 1, seed: 191, passing: 1,
+      blocks: [{ x: 0, w: 1.8, h: 1.8, d: 1.5, wall: 'log', windows: [{ x: 0.66, y: 0.94, w: 0.24, h: 0.32 }, { x: -0.62, y: 1.5, w: 0.22, h: 0.26 }], roof: { axis: 'z', s: 'shingle', rise: 1.16, over: 0.14, front: 0.12, sag: 0.05, c: EMBER, snow: { ...HEAVY, to: 0.66 } } }],
+      door: { s: 'plank', c: M(0x6b4329, 'wood') }, props: [['steps', 0, 0.0, 0.7, 1, 0.07], ['hay', -0.98, 0.12, 0.3], ['barrel', 0.84, 0.14, 0.8, 'snow'], ['drift', -0.6, 0.06, 0.6, 0.2], ['drift', 1.0, 0.02, 0.6, 0.16], ['ice', -0.94, 0.94, 1.72, 0.06, 11], ['lantern', -0.44, 1.3, 0.12, 0.12]],
+      draw(k, W) { k.tube(W.beam, [[0, 2.36, -0.3], [0, 2.4, 0.26]], 0.09, { sq: 1, up: [0, 1, 0] }); } },
     cinder_forge: { world: 'cinder', name: 'Foundry Forge', sprite: 'bldg_cinder_blacksmith', w: 2.3, fw: 3, fh: 2, left: 1, seed: 14,
       blocks: [{ x: 0, w: 2.1, h: 1.62, d: 1.4, wall: 'block', windows: [{ x: 0.76, y: 1.12, w: 0.36, h: 0.2, s: 'slit' }], roof: { s: 'flat', rise: 0.22, c: [0x37323a, 0x2f2b32, 0x413b43].map(c => M(c, 'metal', { g: 0.5 })), r: 0.05, deck: M(0x2a262b, 'stone') }, holes: [[-1.03, -0.45, -1, 0.86]], chimney: { x: -0.66, z: -0.42, y0: 1.55, y1: 3.0, w: 0.42, step: 1, c: M(0x877b75, 'stone', { j: 0.13 }), hot: M(0xff5a1c, 'glow', { glow: 1 }) } }],
       door: { s: 'iron', w: 0.66, h: 1.24 }, props: [['hearth', -0.74, -0.08, 0.42, 0.62], ['caps', [-1.05, 1.62, -0.04, 0.42], [1.05, 1.62, -0.04, 0.42]], ['strips', [0.0, 1.73, 0.06, 0.42], [0.62, 1.73, 0.06, 0.3], [-0.55, 1.73, 0.06, 0.3]], ['tools', 0.76, 0.84, -0.01], ['anvil', 0.86, 0.24, 0.85], ['steps', 0, 0.02, 0.8, 1, 0.07], ['pile', -1.08, 0.18, 0.14, 'coal'], ['basalt', [1.2, -0.1, 0.62, 0.11], [1.3, 0.06, 0.36, 0.1], [-1.24, -0.12, 0.7, 0.11], [1.13, 0.1, 0.22, 0.08]], ['cone', 0.35, -0.7]] },
@@ -13585,7 +13638,7 @@ const LandRig = (() => {
     const joined = new Set(list.filter(q => PIECES[q[0]].joins).map(q => q[0] + spot(q[1], q[2]))), beside = (id, x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].reduce((m, [a, b], k) => m + (joined.has(id + spot(x + a, y + b)) << k), 0);
     // Takes away whatever grew (from list[n] on) between open ground and a way in: tile by tile, until all of it can be walked to.
     function* air(list, n) {
-      const shut = solid.slice(), grew = new Map(), near = k => [k % w && k - 1, k % w < w - 1 && k + 1, k >= w && k - w, k < w * (h - 1) && k + w].filter(q => q !== false); list.forEach(([id, x, y, o], m) => { if (!PIECES[id].walk) each(thingOf(id, x, y, o, 0), k => { shut[k] = 1; if (m >= n) grew.set(k, m); }); });
+      const shut = solid.slice(), grew = new Map(), near = k => [k % w > 0 && k - 1, k % w < w - 1 && k + 1, k >= w && k - w, k < w * (h - 1) && k + w].filter(q => q !== false); list.forEach(([id, x, y, o], m) => { if (!PIECES[id].walk) each(thingOf(id, x, y, o, 0), k => { shut[k] = 1; if (m >= n) grew.set(k, m); }); });
       const seen = new Uint8Array(w * h), todo = Object.values(def.ways).map(q => i(...q.out)), gone = new Set(); todo.forEach(k => { seen[k] = 1; }); const flood = () => { while (todo.length) for (const k of near(todo.pop())) if (!seen[k] && !shut[k]) { seen[k] = 1; todo.push(k); } }; flood(); yield;
       for (let more = true; more;) { more = false; let deep = null; for (const [k, m] of grew) { if (gone.has(m)) continue; const l = near(k); if (!l.some(q => !shut[q] && !seen[q])) continue; if (!l.some(q => seen[q])) { deep = [k, m]; continue; } gone.add(m); shut[k] = 0; seen[k] = 1; todo.push(k); flood(); more = true; } if (!more && deep) { gone.add(deep[1]); shut[deep[0]] = 0; more = true; } yield; }   // deep: behind more than one tree
       if (gone.size) { const keep = list.filter((q, m) => !gone.has(m)); list.length = 0; list.push(...keep); }
@@ -13927,10 +13980,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LandRig;
 // land_wilds.js — wild land without end: areas for land_areas.js, laid out from a seed in the kinds of content/wilds.js. Pure: no DOM, no
 // world state, and dice of its own. The same seed is the same land, whoever asks and whenever.
 //
-//   of({ seed, world, at, from: { area, way, x }, shut })   { seeded, ways } for a layout. The wilds are a grid of areas of one size that goes on for
+//   of({ seed, world, at, from: { area, way, x }, shut, ice })   { seeded, ways } for a layout. The wilds are a grid of areas of one size that goes on for
 //               ever to the back and to both sides. at: the front left corner of its first area on the map of the world, tiles; there `from`,
 //               a made area with its way, leads in, at its own tile x of the first one. shut: [[i0, j0, i1, j1], ...], places of the grid
-//               where something made lies already
+//               where something made lies already. ice: the rule (land_caves.js) of an area with a frozen lake
 //   seeded(id, seed)     the area, or null. What lies at its edges comes from the world's seed and its place alone, so both sides of a way
 //               agree, whatever else an area was changed under
 //   ways(id)    only its ways, for whoever looks for a route
@@ -13961,7 +14014,7 @@ const LandWilds = (() => {
     const home = ([i, j]) => ['', 'Close to ', 'Not far from ', 'A good walk from ', 'A long way from '][min(4, max(1, Math.abs(i) + j + 1 >> 1))] + 'home, which lies to the ' + HallView.bearing(-i, j + 1) + '.';
     function seeded(id, seed) {
       const at = spot(id); if (!at || !there(...at)) return null; const [i, j] = at, own = seed === undefined ? mix(o.seed, i, j) : seed, k = dice(o.seed, i, floor(j / KINDS.length), 4).mixed(KINDS)[j % KINDS.length];
-      return { ...lay(WILDS[k], ways(i, j), own), id, world: o.world, kind: k, about: home(at), at: [o.at[0] + i * W, o.at[1] - (j + 1) * H], seed: own, lot: ((i + j) % GUESTS.length + GUESTS.length) % GUESTS.length };
+      const def = lay(WILDS[k], ways(i, j), own); return { ...def, ...(def.ice.length ? { rule: o.ice } : null), id, world: o.world, kind: k, about: home(at), at: [o.at[0] + i * W, o.at[1] - (j + 1) * H], seed: own, lot: ((i + j) % GUESTS.length + GUESTS.length) % GUESTS.length };
     }
     return { seeded, ways: id => { const at = spot(id); if (!at || !there(...at)) return {}; if (!known.has(id)) { if (known.size > 400) known.clear(); known.set(id, ways(...at)); } return known.get(id); } };
   }
@@ -13969,7 +14022,7 @@ const LandWilds = (() => {
   // One area of the kind K between its ways. Whatever one is meant to reach lies on a way of its own or at the side of one; water is bridged where a way
   // meets it, and what grows keeps off (salt, airy, clear).
   function lay(K, ways, seed) {
-    const d = dice(seed), rows = Array.from({ length: H }, () => new Array(W).fill('.')), paths = [], streams = [], held = [], things = [], stairs = [], clear = [], sites = [], wayside = [], hub = [d.int(24, 33) + 0.5, d.int(20, 26) + 0.5], lines = r => paths.map(([, w, ...p]) => [w + r, p]);
+    const d = dice(seed), rows = Array.from({ length: H }, () => new Array(W).fill('.')), paths = [], streams = [], ice = [], held = [], things = [], stairs = [], clear = [], sites = [], wayside = [], hub = [d.int(24, 33) + 0.5, d.int(20, 26) + 0.5], lines = r => paths.map(([, w, ...p]) => [w + r, p]);
     const wide = K.way === 'stone' ? 0.9 : 1, road = (...p) => paths.push([K.way, wide, ...p]), upper = (x, y) => rows[min(H - 1, max(0, y))][min(W - 1, max(0, x))] === '^', dry = (x, y, r) => streams.every(([w, ...p]) => away(p, x, y) > w + r);
     // Free ground, tiles x0..x1, y0..y1: on one level, dry, inside, off every way by `gap` and off whatever holds its place.
     const free = (x0, y0, x1, y1, gap = 0.6, up = false) => { if (x0 < 2 || y0 < 2 || x1 > W - 3 || y1 > H - 3 || held.some(q => x0 <= q[2] && x1 >= q[0] && y0 <= q[3] && y1 >= q[1])) return false; const L = lines(gap); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (upper(x, y) !== up || !dry(x + 0.5, y + 0.5, 1.2) || L.some(([r, p]) => away(p, x + 0.5, y + 0.5) < r)) return false; return true; };
@@ -13986,7 +14039,7 @@ const LandWilds = (() => {
     for (const k in ways) { const p = ends[k](ways[k].at), q = ford && ford.side === k ? ford.near : p[1], n = k === 'north' || k === 'south', mid = [(q[0] + hub[0]) / 2 + (n ? d.up(-3, 3) : 0), (q[1] + hub[1]) / 2 + (n ? 0 : d.up(-3, 3))]; road(p[0], q, mid, hub); }
     if (ford && !ways[ford.side]) road(ford.over, ford.near, [(ford.near[0] + hub[0]) / 2, (ford.near[1] + hub[1]) / 2], hub);
     if (hill) { const x = d.int(5, hill.w - 6); stairs.push([x, hill.h - 4, x + 2, hill.h - 1]); road([x + 1.5, hill.h + 1.5], [x + 1.5, hill.h + 5], hub); held.push([x - 1, hill.h - 5, x + 3, hill.h + 2]); }
-    if (water === 'lake') for (let n = 0; n < 60; n++) { const r = d.up(2.2, 3.6), l = d.up(1, 3.5), x = d.int(7, W - 9), y = d.int(12, H - 8), R = Math.ceil(r + l + 1.6); if (!free(x - R, y - R, x + R, y + R, 0.8)) continue; streams.push([r, [x - l, y + d.up(-1, 1)], [x, y], [x + l, y + d.up(-1, 1)]]); break; }
+    if (water === 'lake' || water === 'ice') for (let n = 0; n < 60; n++) { const r = d.up(2.2, 3.6), l = d.up(1, 3.5), x = d.int(7, W - 9), y = d.int(12, H - 8), R = Math.ceil(r + l + 1.6); if (!free(x - R, y - R, x + R, y + R, 0.8)) continue; (water === 'ice' ? ice : streams).push([r, [x - l, y + d.up(-1, 1)], [x, y], [x + l, y + d.up(-1, 1)]]); if (water === 'ice') held.push([x - R, y - R, x + R, y + R]); break; }
     // ── where a building met by chance can stand: a clearing a few steps off a way, its door towards the way
     const along = () => { const [, , ...p] = d.of(paths), n = d.int(0, p.length - 2), t = d.f(); return [p[n][0] + (p[n + 1][0] - p[n][0]) * t, p[n][1] + (p[n + 1][1] - p[n][1]) * t]; };
     for (let n = 0; n < 200 && !wayside.length; n++) {
@@ -14003,7 +14056,7 @@ const LandWilds = (() => {
     // ── what grows
     const [n, close, patch] = K.groves, all = [0, 0, W - 1, H - 1], woods = [[...all, K.thick, K.trees, 1.1, 1], [...all, K.rocks, [K.rock || 'boulder'], 0.9, 1], [...all, K.lush, K.low, 0.3]]; for (let m = 0; m < n; m++) { const x = d.int(3, W - 18), y = d.int(3, H - 15); woods.push([x, y, x + d.int(9, 15), y + d.int(7, 12), close, patch, 1.1, 1]); }
     if (streams.length) woods.push([-10, -10, W + 9, H + 9, 0.4, ['reeds']]); for (const q of [[-15, -15, W + 14, -1], [-15, H, W + 14, H + 14], [-15, 0, -1, H - 1], [W, 0, W + 14, H - 1]]) woods.push([...q, 0.48, [...K.trees, ...(K.edge || ['oak', 'pine'])], 1.2]);
-    return { name: title, w: W, h: H, rim: RIM, sight: [-10, -10, W + 10, H + 10], top: 1.2, start: { x: floor(hub[0]), y: floor(hub[1]) }, fleeting: 1, salt: 100 + seed % 99991 * 100, airy: 1, rows: rows.map(r => r.join('')), stairs, streams, paths, ways, sites, things, clear, wayside, woods, saplings: K.saplings };
+    return { name: title, w: W, h: H, rim: RIM, sight: [-10, -10, W + 10, H + 10], top: 1.2, start: { x: floor(hub[0]), y: floor(hub[1]) }, fleeting: 1, salt: 100 + seed % 99991 * 100, airy: 1, rows: rows.map(r => r.join('')), stairs, streams, ice, paths, ways, sites, things, clear, wayside, woods, saplings: K.saplings };
   }
 
   function met(def, day, rec) {

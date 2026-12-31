@@ -23,7 +23,7 @@
     if (R.lamp) stand.lamp = [mem.lit === undefined ? 'lamp_out' : 'lamp', ...R.lamp, {}]; if (mem.lit !== undefined) R.trail.forEach(([a, b], i) => { if (t - mem.lit > 0.5 + i * 0.45) stand['t' + i] = ['snow_light', a, b, {}]; });
   } };
   LANDS.dusk = {
-    lay: 1, home: 'home', wilds: { seed: 7321, at: [86, -40], from: { area: 'moor', way: 'north', x: 34 }, shut: [] },
+    lay: 1, home: 'home', wilds: { seed: 7321, at: [86, -40], from: { area: 'moor', way: 'north', x: 34 }, shut: [], ice: SLIDE },
     shots: {
       square: [['home', 98, 88, 'farmhouse', 'your house'], ['home', 105, 95, 'parapet', 'the bridge'], ['town', 42, 35, 'guild', 'the lights over the water'], ['town', 56, 24, 'parapet', 'the quay'], ['town', 35, 12, 'hall', 'the Town Hall']],
       find: [['home', 103, 89, 'ship', 'your ship'], ['home', 102, 107, 'relic_7', 'a glyph stone'], ['home', 96, 112, 's_117_113', 'a crashed hauler'], ['home', 87, 119, 'door_cave1', 'a cave'], ['home', 78, 128, 'f_home_75_125', 'the chest there']],
