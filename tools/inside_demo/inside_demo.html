@@ -18694,9 +18694,11 @@ const OVERWORLD = (() => {
     if (typeof ART !== 'undefined' && ART.dropSurfacePacks && !(typeof HEADLESS !== 'undefined' && HEADLESS)) { try { ART.dropSurfacePacks(); } catch (e) { /* soft */ } }
   }
   // ── entry points ─────────────────────────────────────────────────────────
+  // Landing as the game asks for it. Open land has no other pictures than those of the rig: where it cannot draw, a card says so.
+  function landOrSay(s, key) { if (LandAreas.WORLDS[normKey(key)] && !HEADLESS && !RoomRig.available()) document.getElementById('noLandPanel').classList.add('show'); else land(s, key); }
   function land(s, key) {
     key = normKey(key); if (!WORLD_DEFS[key]) key = 'mira';
-    const D = WORLD_DEFS[key]; if (LandAreas.WORLDS[key] && !HEADLESS && !RoomRig.available()) { document.getElementById('noLandPanel').classList.add('show'); return; }   // open land has no other pictures
+    const D = WORLD_DEFS[key];
     MW = (PLANS[key] || PLANS.mira).size[0]; MH = (PLANS[key] || PLANS.mira).size[1];   // ensureSave validates tile indices against this world's grid
     if (typeof ART !== 'undefined' && ART.loadPack) ART.loadPack(D.set);
     s.seedBag = s.seedBag || {}; s.planetCargo = s.planetCargo || {};
@@ -18851,7 +18853,7 @@ const OVERWORLD = (() => {
     handles: (key) => !!OW_WORLDS[normKey(key)],
     _buildInterior: (world, ent) => buildInterior(world, ent),   // harness only
     active: (s) => !!(w && s && s.onPlanet && OW_WORLDS[normKey(s.currentPlanetName)]),
-    land, tick, draw, visit, ready, quit, say: (npc, d) => openDialog(w, { npc, ...d }),
+    land: landOrSay, tick, draw, visit, ready, quit, say: (npc, d) => openDialog(w, { npc, ...d }),
     // Walks to a thing or a person and uses or addresses it. false: there is no way.
     order: e => { orderAction(w, w.state, actionFor(w, w.state, e.x, e.y - 10, e)); return !!w.player.path; },
     fadeTo,
