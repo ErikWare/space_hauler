@@ -2062,7 +2062,7 @@ Object.assign(GAME, {
     const sells = h.finds.some(i => !i.named && (i.tier === "normal" || i.tier === "rare"));
     const keep = () => card.close(), sell = () => { card.close(); this.sellHaul(h.finds); };
     const card = this._openCard("<h3><span>WHAT YOU BROUGHT</span><span>" + h.minutes + " min</span></h3><p>" + n(h.places, "place", "places") + ", " + n(h.ships, "ship", "ships") + ' down</p><div class="fcList">' +
-      h.finds.map(i => row("◆ " + i.name, ForgeStore.sellPrice(i), this.findColour(i))).join("") + (h.bounties ? row("bounties", h.bounties) : "") + (h.other ? row("other gold", h.other) : "") + "</div>" +
+      h.finds.map(i => row("◆ " + i.name, ForgeStore.sellPrice(i), this.findColour(i))).join("") + (h.bounties ? row("gold picked up", h.bounties) : "") + (h.other ? row("other gold", h.other) : "") + "</div>" +
       '<div class="fcRow">' + (sells ? '<button class="fcEnd fcSell">SELL ALL BUT GOLD</button>' : "") + '<button class="fcEnd">KEEP</button></div>', { Enter: keep, Escape: keep, ...(sells ? { s: sell, S: sell } : {}) });
     card.box.addEventListener("click", e => { const b = e.target.closest("button"); if (b) b.classList.contains("fcSell") ? sell() : keep(); });
   },
