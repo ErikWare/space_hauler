@@ -8,7 +8,7 @@ const GAME = path.join(__dirname, '..', '..', 'game.html');
 // kind -> what it looks like: any of these [piece, kind]; or, for what is worked at, one after another until nothing blocks the way; or who
 // draws it, where it moves or is a room of its own.
 const any = (piece, ...kinds) => ({ any: (kinds.length ? kinds : [0]).map(k => [piece, k]) }), stages = (...l) => ({ stages: l }), live = who => ({ live: who });
-const rock = n => stages(['boulder', n], ['boulder_cut', n], ['boulder_cut', n + 3], ['chips', 0]), ore = n => stages(['ore', n], ['ore_cut', n], ['ore_cut', n + 2], ['ore_cut', n + 4], ['chips', 1]);
+const rock = n => stages(['boulder', n], ['boulder_cut', n], ['boulder_cut', n + 3], ['chips', 0]), ore = n => stages(['ore', n], ['ore_cut', n], ['ore_cut', n + 2], ['ore_cut', n + 4], ['chips', 1]), worked = (id, last = 1) => stages([id, 0], [id, 1], [id, 2], ['chips', last]);
 const RUBBLE = stages(['rubble', 0], ['rubble', 1], ['chips', 1]), OUT = any('sill'), VAULT = live('LandmarkRig, the vault\'s own room'), tree = (...l) => ({ any: l, stages: [l[0], ['felled', 0]] });
 // What every world has, in its own colours.
 const MODELS = {
@@ -35,9 +35,15 @@ const OWN = {
   },
   dusk: { crops: ['leek', 'turnip', 'frostberry'], lacks: ['node:crystal', 'prop:wreck'],
     'landmark:lantern': any('great_lantern'), 'landmark:coil': any('coil'), 'landmark:falls': any('frozen_falls'), 'landmark:bell': any('watch_bell'),
-    'node:rock_a': rock(0), 'node:rock_snowcap': rock(2), 'node:rock_ice': stages(['ice_rock', 0], ['ice_rock', 1], ['ice_rock', 2], ['chips', 2]), 'node:rock_a/ore': ore(0), 'node:rock_ice/ore': ore(1), 'node:rock_snowcap/ore': ore(0), 'node:rock_a/rubble': RUBBLE, 'node:rock_ice/rubble': RUBBLE, 'node:rock_snowcap/rubble': RUBBLE,
+    'node:rock_a': rock(0), 'node:rock_snowcap': rock(2), 'node:rock_ice': worked('ice_rock', 2), 'node:rock_a/ore': ore(0), 'node:rock_ice/ore': ore(1), 'node:rock_snowcap/ore': ore(0), 'node:rock_a/rubble': RUBBLE, 'node:rock_ice/rubble': RUBBLE, 'node:rock_snowcap/rubble': RUBBLE,
     'node:berry_frost': stages(['frost_bush', 1], ['frost_bush', 0]), 'node:berry_night': stages(['bramble', 1], ['bramble', 0]),
     'node:tree_pine_a': tree(['pine', 0]), 'node:tree_pine_b': tree(['pine', 1]), 'node:tree_frostoak': tree(['frost_oak', 0]), 'node:tree_darkspire': tree(['spire', 0]), 'deco:tree_pine_a': any('pine', 0), 'deco:tree_pine_b': any('pine', 1), 'deco:tree_frostoak': any('frost_oak'), 'deco:tree_darkspire': any('spire'),
+  },
+  cinder: { crops: ['pepper', 'gourd', 'root'], lacks: ['deco:reed_clump'],
+    'landmark:kiln': any('kiln'), 'landmark:peak': any('ember_peak'), 'landmark:statue': any('stayers'), 'landmark:organ': any('stone_organ'),
+    'node:rock_basalt_a': worked('columns'), 'node:rock_basalt_b': worked('fire_rock'), 'node:rock_obsidian': worked('obsidian'), 'node:rock_basalt_a/ore': ore(0), 'node:rock_basalt_b/ore': ore(1), 'node:rock_obsidian/ore': ore(0), 'node:rock_basalt_a/rubble': RUBBLE, 'node:rock_basalt_b/rubble': RUBBLE, 'node:rock_obsidian/rubble': RUBBLE,
+    'node:berry_cactus': stages(['fire_cactus', 1], ['fire_cactus', 0]), 'node:berry_firepod': stages(['bush', 1], ['bush', 0]),
+    'node:tree_ember_a': tree(['ember_tree', 0]), 'node:tree_ember_b': tree(['ember_tree', 1]), 'node:tree_thorn': tree(['thorn', 0]), 'node:tree_charspire': tree(['char_spire', 0]), 'deco:tree_ember_a': any('ember_tree', 0), 'deco:tree_ember_b': any('ember_tree', 1), 'deco:tree_thorn': any('thorn'), 'deco:tree_charspire': any('char_spire'),
   },
 };
 const modelsOf = world => { const { crops, lacks = [], ...own } = OWN[world], all = { ...MODELS, ...own }; for (const sp of crops) all['crop:' + sp] = stages(...[0, 1, 2].map(t => ['crop_' + sp, t])); for (const k of lacks) delete all[k]; return all; };
@@ -52,6 +58,7 @@ const SHEETS = {   // of what every world has
 const OWN_SHEETS = {
   mira: { own: ['house_1', 'windmill', 'relay', 'ring', 'great_oak', 'oak', 'birch', 'pine', 'crop_carrot', 'crop_grain', 'crop_tomato'] },
   dusk: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'great_lantern', 'coil', 'frozen_falls', 'watch_bell', 'pine', 'frost_oak', 'spire', 'ice_rock', 'frost_bush', 'crop_leek', 'crop_turnip', 'crop_frostberry'] },
+  cinder: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'kiln', 'ember_peak', 'stayers', 'stone_organ', 'ember_tree', 'thorn', 'char_spire', 'columns', 'fire_rock', 'obsidian', 'fire_cactus', 'crop_pepper', 'crop_gourd', 'crop_root'] },
 };
 const WORLDS = Object.keys(OWN), sheetsOf = world => ({ ...SHEETS, ...OWN_SHEETS[world] });
 
