@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inline three.js, the rig and a few of Vesper's sprites into one page: python3 tools/rig_demo/build_demo.py"""
+"""Inline three.js, the rig and a few old pictures of the moon into one page: python3 tools/rig_demo/build_demo.py"""
 import base64
 import json
 import os
@@ -7,9 +7,9 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 ART = {
-    "grass": "vesper/vesper_flat_grass_base", "soil": "vesper/vesper_flat_soil_tilled", "path": "vesper/vesper_flat_path_stone",
-    "oak": "vesper/node_tree_jungle_a", "rock": "vesper/node_rock_a", "bush": "vesper/prop_bush_round", "flower": "vesper/prop_flower_pink",
-    "carrot": "vesper/crop_corn_3", "house": "vesper/bldg_vesper_town_house", "sprite": "mira/hero_s_0",
+    "grass": "tools/moon_art/selene_flat_grass_base", "soil": "tools/moon_art/selene_flat_soil_tilled", "path": "tools/moon_art/selene_flat_path_stone",
+    "oak": "tools/moon_art/node_tree_lichen", "rock": "tools/moon_art/node_rock_moon_a", "bush": "tools/moon_art/prop_bush_round", "flower": "tools/moon_art/prop_flower_pink",
+    "carrot": "tools/moon_art/crop_sprout_3", "house": "tools/moon_art/bldg_selene_shelter", "sprite": "sprites/mira/hero_s_0",
 }
 
 
@@ -18,7 +18,7 @@ def read(*p, mode="r"):
         return f.read()
 
 
-art = {k: "data:image/png;base64," + base64.b64encode(read(ROOT, "sprites", v + ".png", mode="rb")).decode() for k, v in ART.items()}
+art = {k: "data:image/png;base64," + base64.b64encode(read(ROOT, v + ".png", mode="rb")).decode() for k, v in ART.items()}
 page = read(HERE, "template.html")
 for mark, body in (("/*THREE*/", read(ROOT, "src/vendor/three.bundle.js")), ("/*RIG*/", read(ROOT, "src/game/char_rig.js")), ("/*ART*/{}", json.dumps(art))):
     assert page.count(mark) == 1 and "</script" not in body, mark

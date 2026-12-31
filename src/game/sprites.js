@@ -168,10 +168,8 @@ const SURFACE = new Map();
   const GROUND = ['grass_base', 'grass_pebbles', 'soil_tilled', 'crop_harvest', 'road_dirt', 'path_stone', 'water_stream', 'wildflowers'];
   const HOUSES = ['town_house', 'town_house_b', 'town_house_c', 'barn', 'traders_guild', 'city_hall', 'cantina', 'blacksmith'];
   // Worlds with a layout for the turned camera (content/<world>_land.js) have no pictures here.
-  // What differs by world: trees (the last one grows on hills), rocks and berries; the three native crops; the houses.
-  const WORLDS = {
-    vesper: { node: ['tree_jungle_a', 'tree_jungle_b', 'tree_fern', 'tree_crystal', 'rock_a', 'rock_crystal', 'rock_b', 'berry_glow', 'berry_vine'], crop: ['glowfruit', 'grape', 'corn'] },
-  };
+  // They all have one now: this list is empty and goes with the straight drawing (SH-75).
+  const WORLDS = {};
   for (const [set, own] of Object.entries(WORLDS)) {
     for (const [kind, variants] of Object.entries({ ...KINDS, node: own.node }))
       for (const v of variants) reg(`${kind}_${set}_${v}`, set, `${set}/${kind}_${v}`);

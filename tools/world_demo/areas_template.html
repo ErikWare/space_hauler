@@ -31,7 +31,7 @@ const HEADLESS = false, CONFIG = { W: 390, H: 700, EDGE: { l: 0, r: 0, t: 0, b: 
 // What was done here before, or a new start with enough to try the wood: gold, and ore and crystal for sprinklers.
 // ?world=dusk: the same page on that world's land.
 const ASKED = new URLSearchParams(location.search), WORLD = ASKED.get('world') || 'mira', KEPT = WORLD + '-areas', PLACE = ASKED.get('at'), SAVED = PLACE ? null : (() => { try { return JSON.parse(localStorage.getItem(KEPT)); } catch (e) { return null; } })();
-const GAME = { state: SAVED ? SAVED.state : { credits: 60000, seedBag: Object.fromEntries("carrot grain tomato leek turnip frostberry pepper gourd root bean melon pear sprout tuber domeberry".split(" ").map(k => [k, 60])), planetCargo: { ore: 120, crystal: 60 } } }, WRIST = { isOpen: () => false, close() {}, toggle() { card('CONSOLE', 'In the game: the wrist console, with ship, quests, hold, fleet and map.'); } };
+const GAME = { state: SAVED ? SAVED.state : { credits: 60000, seedBag: Object.fromEntries("carrot grain tomato leek turnip frostberry pepper gourd root bean melon pear glowfruit corn grape sprout tuber domeberry".split(" ").map(k => [k, 60])), planetCargo: { ore: 120, crystal: 60 } } }, WRIST = { isOpen: () => false, close() {}, toggle() { card('CONSOLE', 'In the game: the wrist console, with ship, quests, hold, fleet and map.'); } };
 </script>
 <!--SOURCES-->
 <script>
