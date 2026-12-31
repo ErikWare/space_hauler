@@ -179,13 +179,15 @@ const HallRig = (() => {
     for (let y = 0; y < h; y++) runs(w, x => floorAt(x, y) && !floorAt(x, y + 1) ? 1 : 0, (a, b) => k.put([(a + b) * U / 2, 0, (y + 1) * U], ID, () => under((b - a) * U, 1)));
     for (let x = 0; x < w; x++) runs(h, y => floorAt(x, y) && !floorAt(x + 1, y) ? 1 : 0, (a, b) => k.put([(x + 1) * U, 0, (a + b) * U / 2], TURN, () => under((b - a) * U, 2)));
     if (floorAt(w - 1, h - 1)) k.box(w * U + 0.16, -1.1, h * U + 0.16, 0.44, 1.2, 0.44, MAT.black, { b: 0.04 });
-    for (const d of doors.filter(d => d.near)) parts(k, 'gate', () => k.put([d.side === 'e' ? w * U : d.mid.x * U, 0, d.side === 'e' ? d.mid.y * U : h * U], d.side === 'e' ? TURN : ID, () => stairwell(k, d)), q => things.push({ ...q, low: q.part !== 'gate' }));
+    for (const d of doors.filter(d => d.near)) for (const _ of parts(k, 'gate', set(k, { make: () => stairwell(k, d) }, [d.side === 'e' ? w * U : d.mid.x * U, 0, d.side === 'e' ? d.mid.y * U : h * U], d.side === 'e' ? TURN : ID), q => things.push({ ...q, low: q.part !== 'gate' })));
   }
   // What f builds, by the parts it names (kit.part): where one can stand between the parts of a piece, each is a thing of its own.
-  function parts(k, id, f, add) {
-    const from = k.at(), first = k.out.parts.length, all = {}; f(); const marks = [{ name: 'all', at: from }, ...k.out.parts.slice(first), { at: k.at() }];
+  function* parts(k, id, job, add) {
+    const from = k.at(), first = k.out.parts.length, all = {}; yield* job; const marks = [{ name: 'all', at: from }, ...k.out.parts.slice(first), { at: k.at() }];
     for (let j = 0; j + 1 < marks.length; j++) if (marks[j + 1].at > marks[j].at) (all[marks[j].name] = all[marks[j].name] || []).push([marks[j].at, marks[j + 1].at]); for (const part in all) add({ id, part, ranges: all[part] });
   }
+  // A piece set down in the hall: at once, or where it can be made a little at a time (making), with pauses.
+  function* set(k, D, p, q, o, s) { if (D.making) yield* k.within(p, q, D.making(k, o, s)); else k.put(p, q, () => D.make(k, o, s)); }
   // The low edge towards the viewer, in short pieces: it stands before the feet of whoever comes close. Open where a doorway is.
   function curbs(k, id, things) {
     const { w, h, at, doors } = plan(id), own = wallsIn(ROOMS[id]).curb, piece = own ? (L, s) => own(k, L, s) : (L, s) => { k.box(0, 0, 0.17, L - 0.01, 0.1 + 0.05 * s, 0.15, s > 0.35 ? MAT.timber : MAT.brick, { b: 0.02 }); if (s > 0.72) { k.box(L * 0.3, 0, 0.2, 0.2, 0.46, 0.2, MAT.timber, { b: 0.02 }); k.box(L * 0.3, 0.4, 0.21, 0.22, 0.07, 0.22, MAT.rust); } if (s < 0.3) k.box(-L * 0.2, 0.08, 0.16, 0.3, 0.07, 0.14, MAT.brick, { q: CharRig.clay.qy(0.2) }); };
@@ -266,10 +268,10 @@ const HallRig = (() => {
   function sightOf(w, h, high, [side, top, foot] = [130, 120, 300]) { const r = V.to(w * TILE, 0).x, l = V.to(0, h * TILE).x, b = V.to(w * TILE, h * TILE).y; return { x0: l - side, x1: r + side, y0: -high * V.up[1] * UNIT - top, y1: b + foot }; }
   function* assembling(id) {
     const R = ROOMS[id], P = plan(id), k = Object.assign(kit(swapOf(R)), { signs: lightIn(R).sign }), { w, h, pieces } = P, things = [], S = R.seed || 0; if (R.shell) yield* R.shell(k, P, things); else { deckOf(k, id); yield; wallsOf(k, id, things); litter(k, id); } yield;
-    for (const [name, along, wall, o = {}] of R.hung || []) { const n = wall === 'n', up = n ? P.rise(along, 0.5) : P.rise(0.5, along); k.foot(up); k.put(n ? [along * U, up, 0] : [0, up, along * U], n ? ID : TURN, () => pieces[name].make(k, o, rand(along + S, n ? 1 : 2))); yield; }
+    for (const [name, along, wall, o = {}] of R.hung || []) { const n = wall === 'n', up = n ? P.rise(along, 0.5) : P.rise(0.5, along); k.foot(up); yield* set(k, pieces[name], n ? [along * U, up, 0] : [0, up, along * U], n ? ID : TURN, o, rand(along + S, n ? 1 : 2)); yield; }
     const still = k.at(); for (let i = 0; i < R.things.length; i++) {
       const [name, x, y, o = {}] = R.things[i], D = pieces[name], b = P.boxes[i], up = P.rise((b.x0 + b.x1) / 2 / TILE, (b.y0 + b.y1) / 2 / TILE), from = k.at(); let box = null; k.foot(up);
-      parts(k, name, () => k.put(o.turn ? [b.x1 / UNIT - 0.1, up, (b.y0 + b.y1) / 2 / UNIT] : [(b.x0 + b.x1) / 2 / UNIT, up, b.y1 / UNIT - 0.1], o.turn ? TURN : ID, () => D.make(k, o, rand(x + S, y))), q => { if (!D.flat) things.push({ ...q, up, over: D.over === q.part, box: box || D.clear ? null : box = k.bounds(from, k.at()) }); }); yield;
+      yield* parts(k, name, set(k, D, o.turn ? [b.x1 / UNIT - 0.1, up, (b.y0 + b.y1) / 2 / UNIT] : [(b.x0 + b.x1) / 2 / UNIT, up, b.y1 / UNIT - 0.1], o.turn ? TURN : ID, o, rand(x + S, y)), q => { if (!D.flat) things.push({ ...q, up, over: D.over === q.part, box: box || D.clear ? null : box = k.bounds(from, k.at()) }); }); yield;
     }
     k.foot(0); if (!R.shell) curbs(k, id, things); const solid = k.at(); let glows = []; yield; if (R.shell) R.shade(k); else glows = yield* (OUTSIDES[R.outside] ? scatter(k, P, OUTSIDES[R.outside]) : beyond(k, id)); yield; k.foot(0); for (const [x, y, up, o = {}] of R.lights || []) k.lamp(V.place(x * TILE, y * TILE, up + P.rise(x, y)), o); if (k.out.lamps.length > HallLight.MAXL) throw Error(id + ': more than ' + HallLight.MAXL + ' lamps');
     for (const q of things) if (!q.foot) { const f = k.footing(q.ranges, (q.up || 0) + 1); q.foot = { x0: f[0] * UNIT, y0: f[1] * UNIT, x1: f[2] * UNIT, y1: f[3] * UNIT }; yield; }
@@ -313,7 +315,7 @@ const HallRig = (() => {
     }
     const live = []; for (const i of all.filter(i => lights[i].live)) { const l = lights[i], p = V.px(l.p), r = min(l.r, 4) * UNIT * 0.92, b = grid(max(X0, p.x - r), p.y - r, min(X1, p.x + r), p.y + r, S / 3), c = yield* L.shoot(gaps, rect(b), SU / 3, { on: [i], lift: 0, ao: 0 }); if (!c) return L.close(), null; if (ship) { const g = draw(c, b, S / 3); g.globalCompositeOperation = 'destination-out'; g.drawImage(ship.canvas, ship.x, ship.y, ship.side, ship.side); } live.push({ canvas: c, box: b, i, level: overKeep(l.live) }); }
     const spins = []; for (const s of wheels) { const at = V.px(s.p), b = around(k.frame(s.from, s.to)), c = yield* L.shoot([[s.from, s.to]], rect(b), SU, { ...lit, ao: 0 }); if (!c) return L.close(), null; spins.push({ ...at, box: { ...b, x: b.x - at.x, y: b.y - at.y }, face: faceOf(s), canvas: c, speed: s.speed, teeth: s.teeth }); }
-    L.close(); const pictures = [...(far ? [far.canvas] : []), ...things.map(q => q.mask), ...[base, live, spins].flatMap(l => l.map(q => q.canvas))];
+    yield; halo(light.halo); puff(light.mist); yield; dark(); L.close(); const pictures = [...(far ? [far.canvas] : []), ...things.map(q => q.mask), ...[base, live, spins].flatMap(l => l.map(q => q.canvas))];
     return { id, plan: P, things: [], bytes: pictures.reduce((n, c) => n + c.width * c.height * 4, 0), verts: k.size(), shine: shiner({ P, lights, R, things: A.things }), ...player({ P, R, light, lights, moves: k.out, base, far, things, live, spins, S }) };
   }
 
