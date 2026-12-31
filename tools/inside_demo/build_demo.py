@@ -10,7 +10,7 @@ spec.loader.exec_module(mira)
 
 if __name__ == "__main__":
     at = mira.SOURCES.index("game/land_rig.js") + 1
-    path, text = mira.build(HERE, "inside_demo.html", {}, mira.SOURCES[:at] + ["content/interiors.js", "game/inside_pieces.js", "game/inside_rig.js"] + mira.SOURCES[at:])
+    path, text = mira.build(HERE, "inside_demo.html", {}, mira.SOURCES[:at] + ["content/interiors.js", "content/furnishing.js", "game/inside_pieces.js", "game/inside_rig.js"] + mira.SOURCES[at:])
     mark = "/*VILLAGE*/"
     assert text.count(mark) == 1, mark
     with open(path, "w", encoding="utf-8") as f:
