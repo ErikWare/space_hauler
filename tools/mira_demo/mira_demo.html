@@ -13116,7 +13116,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LandPieces
 //   def   world, w, h     tiles; rows: one letter each, '^' the upper level, '#' solid rock, '=' a bridge, 'f' a field, anything else open ground
 //         earth           a name in GROUNDS, where it is not the world's own; cave: under the earth, lit by lamps only
 //         walls           'stone' or 'plates': what is rock ('#') stands as a wall somebody built, of blocks or of metal; paving is laid the same way
-//         peaks           [[x, y, height, radius], ...]: mountains on the upper level past the edges x = 0 and y = 0
+//         peaks           [[x, y, height, radius, flat], ...]: mountains on the upper level past the edges x = 0 and y = 0; flat: cut off level at that height
 //         falls           [[x0, x1, y, from, to], ...]: water that drops at the line y, heights in units; low water is at 0
 //         top             how high the upper level lies, units; stairs: [[x0, y0, x1, y1]], rising to the back
 //         streams, paths  [half width, [x, y], ...] and [kind, half width, [x, y], ...] with kind 'dirt' or 'stone', in tiles
@@ -13185,7 +13185,7 @@ const LandRig = (() => {
     const { peaks = [], falls = [], top = 0, walls } = def; return (x, y) => {
       if (rock(floor(x), floor(y))) { const open = (way, far) => { for (let k = 0.3; k < far; k += 0.45) for (const m of [-0.8, 0, 0.8]) if (!rock(floor(x + way * k + m), floor(y + way * k - m))) return true; return false; }; const low = open(-1, 7.5) || !open(1, 4); if (walls) return low ? 0.12 : 2.3; return low ? 0.07 + 0.08 * lump(x * 1.3, y * 1.3, 64) : 2.1 + 0.7 * lump(x * 0.6, y * 0.6, 65); }
       const out = max(-x, -y); if (!peaks.length || out < -0.4 || !upper(floor(x), floor(y))) return 0; let h = 0;
-      const rough = 0.76 + 0.5 * lump(x * 0.5, y * 0.5, 61); for (const [px, py, high, wide] of peaks) { if (abs(x - px) > wide * 1.4 || abs(y - py) > wide * 1.4) continue; const d = hypot(x - px, y - py) / wide * rough; if (d < 1) h = max(h, high * pow(1 - d, 0.72)); }
+      const rough = 0.76 + 0.5 * lump(x * 0.5, y * 0.5, 61); for (const [px, py, high, wide, flat = 99] of peaks) { if (abs(x - px) > wide * 1.4 || abs(y - py) > wide * 1.4) continue; const d = hypot(x - px, y - py) / wide * rough; if (d < 1) h = max(h, min(flat, high * pow(1 - d, 0.72))); }
       h *= 0.80 + 0.40 * (1 - abs(2 * lump(x * 0.75 + 9, y * 0.75, 62) - 1)); const step = 0.8, k = floor(h / step), f = h / step - k; h = step * (k + (f < 0.6 ? f * 0.3 : 0.18 + (f - 0.6) * 2.05)) * clamp((out + 0.4) / 1.1, 0, 1);
       for (const [x0, x1, line, low, high] of falls) if (low >= top && x > x0 - 0.4 && x < x1 + 0.4) { if (y < line && y > line - 4) h = high - top; else if (y >= line && y < line + 2) h = 0; } return h;
     };
