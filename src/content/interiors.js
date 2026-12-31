@@ -9,25 +9,26 @@
 //   rug        a piece that lies on the floor, if there is room for it
 //   hung       [least, most, piece, ...]: on the walls, beside one lamp
 //   curtains   1: at the windows · stripes: the awning, inside and out · front: props of BldgRig that stand before the building
+//   size       of the player's own house, 1 to 3: how much can be put there (content/furnishing.js)
 //   folk       who is there: { id, name, look, lines, keeper: 1 (behind the counter) }
 //   air        [colour of the light that fills the room, how strong], where it is not the common one
 //   worlds     { world: what is otherwise in this row where the building is that world's }. What holds for all rooms of a world: ROOMS_OF
 const INTERIORS = {
   // ── a town: which building is which of these says TOWN_ROOMS, what each act does game/overworld.js ──
   farmhouse: {
-    name: 'Small farmhouse', building: 'mira_house_1', floor: ['boards', 0xb98550, 0xa87443, 0xc59460], curtains: 1, rug: 'rug',
+    name: 'Small farmhouse', size: 1, building: 'mira_house_1', floor: ['boards', 0xb98550, 0xa87443, 0xc59460], curtains: 1, rug: 'rug',
     stands: [['hearth', 'fire', { act: 'cook' }], ['bed', 'wall', { act: 'rest' }], ['chest', 'wall', { act: 'store' }], ['rings', 'wall', { act: 'rings' }], ['round', 'mid']],
     some: [3, 5, ['stool', 'mid'], ['shelf', 'wall'], ['wash', 'wall'], ['logs', 'wall'], ['potplant', 'wall'], ['basket', 'near'], ['cat', 'near'], ['barrels', 'wall'], ['chair', 'mid'], ['sacks', 'near']],
     hung: [2, 3, 'picture', 'herbs', 'pans', 'coats', 'garland'],
   },
   homely: {
-    name: 'Farmhouse', building: 'mira_house_2', floor: ['boards', 0xa9713f, 0x98622f, 0xb67f4b], curtains: 1, rug: 'rug',
+    name: 'Farmhouse', size: 2, building: 'mira_house_2', floor: ['boards', 0xa9713f, 0x98622f, 0xb67f4b], curtains: 1, rug: 'rug',
     stands: [['hearth', 'fire'], ['stove', 'wall', { act: 'cook' }], ['bed', 'wall', { act: 'rest' }], ['bigchest', 'wall', { act: 'store' }], ['rings', 'wall', { act: 'rings' }], ['table', 'mid']],
     some: [3, 5, ['chair', 'mid'], ['armchair', 'wall'], ['shelf', 'wall'], ['wash', 'wall'], ['potplant', 'wall'], ['cat', 'near'], ['basket', 'near'], ['stool', 'near'], ['logs', 'near'], ['potplant', 'near']],
     hung: [3, 4, 'picture', 'pans', 'clock', 'garland', 'herbs', 'coats'],
   },
   manor: {
-    name: 'Large farmhouse', building: 'mira_house_3', floor: ['boards', 0x9a633a, 0x8a552f, 0xa97043], curtains: 1, rug: 'rug',
+    name: 'Large farmhouse', size: 3, building: 'mira_house_3', floor: ['boards', 0x9a633a, 0x8a552f, 0xa97043], curtains: 1, rug: 'rug',
     stands: [['hearth', 'fire'], ['stove', 'wall', { act: 'cook' }], ['bigbed', 'wall', { act: 'rest' }], ['bigchest', 'wall', { act: 'store' }], ['rings', 'wall', { act: 'rings' }], ['armchair', 'wall'], ['table', 'mid']],
     some: [4, 6, ['wardrobe', 'wall'], ['shelf', 'wall'], ['round', 'mid'], ['chair', 'mid'], ['chair', 'mid'], ['potplant', 'wall'], ['cat', 'near'], ['basket', 'near'], ['stool', 'mid'], ['potplant', 'near'], ['wash', 'wall']],
     hung: [3, 4, 'picture', 'picture', 'clock', 'pans', 'garland', 'herbs'],
