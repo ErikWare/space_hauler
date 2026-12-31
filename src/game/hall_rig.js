@@ -5,10 +5,11 @@
 //
 //   name, high     its name; how tall the walls are, in units (a grown-up is 1)
 //   zoom           how close the camera stands
-//   map            rows of tiles: '.' floor, '1' floor one level up, 'F' the edge of that level, where nobody walks; stairs, one tile
+//   map            rows of tiles: ' ' none (so a hall can have its corners cut), '.' floor, '1' floor one level up, 'F' the edge of that level, where nobody walks; stairs, one tile
 //                  long: '=' up to the north (towards y = 0), '|' up to the west (towards x = 0)
-//   ground         rows as `map`: 'b' boards along x, 'v' along y, 'p' plates, 'e' trodden earth, 's' flagstones, 'g' grating
-//   wall           a name in WALLS
+//   ground         rows as `map`: 'b' boards along x, 'v' along y, 'p' plates, 'e' trodden earth, 's' flagstones, 'g' grating, or a letter of FLATS
+//   wall, outside, light   names in WALLS, OUTSIDES and LIGHTS: what it is built of, what lies round about, what light falls in. The
+//                  rows beside Mira's own are in the file of each faction: hall_krag.js
 //   start          the tile where one stands at first
 //   doors          { to, side: 'n' | 'w' | 'e' | 's', at, sign }: a doorway two tiles wide from tile `at` of that side. n and w open
 //                  in a wall; e and s are gates in the near edge, over stairs that go down into the dark. Behind it lies one tile
@@ -34,7 +35,7 @@ const HallRig = (() => {
   'use strict';
   const { sin, cos, min, max, hypot, PI, floor, ceil, round, exp } = Math;
   const { clamp, lerp, ss, norm } = CharRig.clay, { MAT, tint, kit, studio, rand, range } = HallLight, V = HallView.turned, { UNIT, TILE, U } = HallView;   // U: a tile in units
-  const STEP = 0.42, ID = [0, 0, 0, 1], TURN = CharRig.clay.qy(PI / 2), PIECES = {}, ROOMS = {}, AMBIENT = [0.34, 0.285, 0.27];   // STEP: the height of a level
+  const STEP = 0.42, ID = [0, 0, 0, 1], TURN = CharRig.clay.qy(PI / 2), PIECES = {}, BITS = {}, ROOMS = {}, AMBIENT = [0.34, 0.285, 0.27], ambOf = R => R.ambient || (LIGHTS[R.light] || {}).amb || AMBIENT, sunOf = R => R.sun === undefined ? (LIGHTS[R.light] || {}).sun0 : R.sun;   // STEP: the height of a level; BITS: the small parts of hall_pieces.js, for the files of the factions
 
   // ── tiles ───────────────────────────────────────────────────────────────
   const plans = {}, STAIR = { '=': 1, '|': 1 }, BUILT = { '.': 1, 1: 1, ...STAIR }, OUT = { n: [0, -1], w: [-1, 0], e: [1, 0], s: [0, 1] }, WIDE = 2, SINK = 0.5;   // OUT: the way out through a side; WIDE: a doorway, in tiles; SINK: how far the stairs of a near one go down over its tile
@@ -60,6 +61,8 @@ const HallRig = (() => {
 
   // ── the floor ───────────────────────────────────────────────────────────
   const BOARDS = [0x7a5a3c, 0x6a4c32, 0x5b4330, 0x84664a, 0x523c2b, 0x74583f].map(c => tint(MAT.plank, c)), DARKS = [0x4a3424, 0x3d2b1f, 0x553d2a, 0x33251b].map(c => tint(MAT.timber, c));
+  // The floors that are one even surface: letter, material, colour in the plain picture.
+  const FLATS = [['s', MAT.stone, '#575048'], ['g', MAT.grate, '#3a3531'], ['t', MAT.tiles, '#34373d'], ['w', tint(MAT.tiles, 0x8f949a), '#8b8f94'], ['i', MAT.snow, '#a9b9cb'], ['d', MAT.sand, '#8d6a40'], ['m', MAT.grown, '#3c2f50'], ['o', MAT.obsidian, '#14121a'], ['r', MAT.tread, '#3f3a36']];
   const runs = (n, f, g) => { for (let i = 0; i < n; i++) { const v = f(i); if (!v) continue; let j = i; while (j + 1 < n && f(j + 1) === v) j++; g(i, j + 1, v); i = j; } };
   function deckOf(k, id) {
     const R = ROOMS[id], { w, h, at, rise } = plan(id), kind = (x, y) => BUILT[at(x, y)] || at(x, y) === 'F' ? STAIR[at(x, y)] ? '' : R.ground[y][x] : '', up = (x, y) => rise(x + 0.5, y + 0.5);
@@ -68,7 +71,7 @@ const HallRig = (() => {
     };
     lay([w, h], 0, (x, y) => kind(x, y) === 'b' ? 1 + up(x, y) : 0); lay([h, w], 1, (y, x) => kind(x, y) === 'v' ? 1 + up(x, y) : 0);
     for (let y = 0; y < h; y++) runs(w, x => BUILT[at(x, y)] || at(x, y) === 'F' ? 1 + (STAIR[at(x, y)] ? 0 : up(x, y)) : 0, (a, b, v) => { const t = v - 1 - 0.035; k.foot(t); k.flat([[a * U, t, (y + 1) * U], [b * U, t, (y + 1) * U], [b * U, t, y * U], [a * U, t, y * U]], [0, 1, 0], MAT.earth); });
-    for (const [c, m] of [['s', MAT.stone], ['g', MAT.grate]]) for (let y = 0; y < h; y++) runs(w, x => kind(x, y) === c ? 1 + up(x, y) : 0, (a, b, v) => { const t = v - 1; k.foot(t); k.flat([[a * U, t, (y + 1) * U], [b * U, t, (y + 1) * U], [b * U, t, y * U], [a * U, t, y * U]], [0, 1, 0], m); });
+    for (const [c, m] of FLATS) for (let y = 0; y < h; y++) runs(w, x => kind(x, y) === c ? 1 + up(x, y) : 0, (a, b, v) => { const t = v - 1; k.foot(t); k.flat([[a * U, t, (y + 1) * U], [b * U, t, (y + 1) * U], [b * U, t, y * U], [a * U, t, y * U]], [0, 1, 0], m); });
     // plates of all sizes, each laid by hand
     const done = {}, isP = (x, y) => x < w && y < h && kind(x, y) === 'p' && !done[x + ',' + y]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (isP(x, y)) {
       let a = 1 + floor(rand(x, y + 50) * 3), b = 1 + floor(rand(x + 9, y) * 2.4); const fits = () => { for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) if (!isP(x + i, y + j)) return false; return true; }; while (!fits()) a > b ? a-- : b--; for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) done[(x + i) + ',' + (y + j)] = 1;
@@ -87,20 +90,28 @@ const HallRig = (() => {
   }
   // What nobody sweeps up: nuts and washers, splinters, scraps of paper, rags, spilled coal, and plates laid over holes.
   function litter(k, id) {
-    const R = ROOMS[id], { w, h, at, rise } = plan(id); for (let i = 0; i < (R.litter || 60); i++) { const x = rand(i, 31) * w, y = rand(i, 32) * h, c = at(floor(x), floor(y)); if (c !== '.' && c !== '1') continue; const up = rise(x, y) + 0.014, a = rand(i, 33) * 6.3, s = 0.7 + rand(i, 34) * 0.8, [X, , Z] = V.place(x * TILE, y * TILE, up), q = CharRig.clay.qy(a);
+    const R = ROOMS[id], { w, h, at, rise } = plan(id), own = wallsIn(R).litter; for (let i = 0; i < (R.litter === undefined ? 60 : R.litter); i++) { const x = rand(i, 31) * w, y = rand(i, 32) * h, c = at(floor(x), floor(y)); if (c !== '.' && c !== '1') continue; const up = rise(x, y) + 0.014, a = rand(i, 33) * 6.3, s = 0.7 + rand(i, 34) * 0.8, [X, , Z] = V.place(x * TILE, y * TILE, up), q = CharRig.clay.qy(a);
+      if (own) { own[i % own.length](k, X, up, Z, s, q, i); continue; }
       if (i % 13 === 0 && c === '.') { k.box(clamp(X, 0.5, w * U - 0.5), up, Z, 0.5 * s, 0.018, 0.42 * s, i % 2 ? MAT.rust : MAT.iron, { q: CharRig.clay.qy((a - 3) * 0.08) }); continue; }
       [() => k.ring([X, up + 0.012, Z], 0.026 * s, 0.01, MAT.steel, { q: CharRig.clay.qx(PI / 2), seg: 6, sides: 4 }), () => k.box(X, up, Z, 0.16 * s, 0.014, 0.022, MAT.plank, { q }), () => k.box(X, up, Z, 0.11 * s, 0.006, 0.08 * s, MAT.paper, { q, b: 0 }), () => k.ball(X, up + 0.02, Z, 0.032 * s, MAT.coal, { seg: 6 }), () => k.box(X, up, Z, 0.09 * s, 0.018, 0.018, MAT.rust, { q }), () => k.ball(X, up + 0.012, Z, [0.1 * s, 0.022, 0.07 * s], i % 2 ? MAT.rag : MAT.canvas, { seg: 9 })][i % 6](); }
   }
 
-  // What the two walls are made of: below the rail and above it, the posts, the rail itself.
+  // What the two walls are made of: below the rail and above it, the posts, the rail itself. Or make(k, L, H, up, seed, over), which
+  // builds a stretch as wallOf() does, in its own way. swap: [[a material, what is taken in its place], ...] in the whole hall;
+  // flat: wall below and above, posts and edges in the plain picture; litter: what lies about, builders (k, X, up, Z, s, q, i).
+  // OUTSIDES: what stands round about on a grid of `step` units, for scatter(). LIGHTS: DAYLOOK of hall_light.js and sun0, amb: how bright daylight and shade are;
+  // lamp: the colour of every lamp, sign: of the letters over a doorway; halo, mist, mote: round a lamp, of steam and of dust;
+  // far: { amb, sun, bg, fog } the light outside; ship: three tones laid over the pilot's ship from the lit side, soot: how dirty it is.
   const WALLS = {
     timber: { low: 'brick', high: 'boards', post: 'timber', rail: 'timber' },
     brick: { low: 'brick', high: 'brick', post: 'timber', rail: 'iron' },
     iron: { low: 'rust', high: 'plates', post: 'iron', rail: 'black' },
-  };
+  }, OUTSIDES = {}, LIGHTS = { oil: { sign: '#ffe2a0', halo: [255, 176, 92], mist: [222, 200, 172], mote: '#ffcf8e', far: { amb: [0.34, 0.27, 0.24], sun: 0.5, bg: '#0d0907', fog: '10,7,5' }, ship: ['#fff4de', '#eccaa0', '#94745c'], soot: 1 } };
+  const wallsIn = R => WALLS[R.wall] || {}, lightIn = R => ({ ...LIGHTS.oil, ...LIGHTS[R.light] }), swapOf = R => { const W = wallsIn(R), l = LIGHTS[R.light] || {}; return { swap: W.swap && new Map(W.swap), lamp: l.lamp }; };
   // A stretch of wall L long and H high, from `up` on; built round the middle of its foot, its face at z = 0. over: only what lies
   // above that height, for a doorway.
   function wallOf(k, L, H, up, seed, W, over = 0) {
+    if (W.make) { k.foot(up); return W.make(k, L, H, up, seed, over); }
     const dado = over || up + 0.92, qz = CharRig.clay.qz, low = W.low === 'brick' ? MAT.brick : MAT[W.low]; k.foot(up);
     if (!over) { k.box(0, up, 0, L, 0.92, 0.42, low, { b: 0.004 }); k.box(0, up, 0.05, L, 0.15, 0.09, MAT.iron); k.box(0, dado, 0.07, L, 0.1, 0.4, MAT[W.rail], { b: 0.02 }); }
     k.box(0, dado, -0.12, L, H - dado, 0.3, MAT.char);
@@ -119,7 +130,7 @@ const HallRig = (() => {
   // Black, with a worn bright rim, the name of what lies behind over it and a lamp on the name. Both are built round the middle
   // of the opening, on the line where the floor ends.
   const GATE = WIDE * U, OPEN = 1.62, DEEP = 1.75 * U;               // OPEN: how high the hole in a wall is; DEEP: how far the stairs of a near one reach out
-  const nameplate = (k, text, y, z, s) => { const L = max(1.25, text.length * s * 0.86 + 0.3); k.box(0, y, z, L, s * 1.75, 0.06, MAT.char, { grain: 0 }); for (const e of [-1, 1]) { k.box(e * (L / 2 - 0.04), y - 0.02, z + 0.012, 0.07, s * 1.75 + 0.04, 0.07, MAT.iron); k.rivet([e * (L / 2 - 0.04), y + s * 0.87, z + 0.014], [0, 0, 1], 0.02, MAT.brass); } k.sign([0, y + s * 0.87, z + 0.005], text, { size: s, c: '#ffe2a0', a: 1 }); };
+  const nameplate = (k, text, y, z, s) => { const L = max(1.25, text.length * s * 0.86 + 0.3); k.box(0, y, z, L, s * 1.75, 0.06, MAT.char, { grain: 0 }); for (const e of [-1, 1]) { k.box(e * (L / 2 - 0.04), y - 0.02, z + 0.012, 0.07, s * 1.75 + 0.04, 0.07, MAT.iron); k.rivet([e * (L / 2 - 0.04), y + s * 0.87, z + 0.014], [0, 0, 1], 0.02, MAT.brass); } k.sign([0, y + s * 0.87, z + 0.005], text, { size: s, c: k.signs, a: 1 }); };
   const shade = (k, x, y, z) => { k.lathe([x, y, z], [[0.02, 0.1], [0, 0.11], [0.05, 0.08], [0.12, 0.03], [0.14, 0]], MAT.old, { edge: 1 }); k.ball(x, y - 0.01, z, [0.05, 0.045, 0.05], MAT.lamp); };
   // In a wall: a hole with a passage behind it.
   function portal(k, d, H, up, W) {
@@ -143,21 +154,26 @@ const HallRig = (() => {
     k.pipe([[0, T + 0.14, 0.04], [0, T + 0.34, 0.04], [0, T + 0.34, 0.42]], 0.022, MAT.old); shade(k, 0, T + 0.18, 0.44); k.lamp([0, T + 0.04, 0.8], { r: 3.2, c: [1, 0.66, 0.34], k: 2.2, halo: 0.6 });
   }
   function wallsOf(k, id, things) {
-    const R = ROOMS[id], { w, h, rise, doors } = plan(id), H = R.high, W = WALLS[R.wall];
+    const R = ROOMS[id], { w, h, at: tile, rise, doors } = plan(id), H = R.high, W = WALLS[R.wall], floorAt = (x, y) => tile(x, y) !== ' ', behind = (x, y) => { for (let i = 1; i <= min(x, y); i++) if (floorAt(x - i, y - i)) return false; return true; };
     for (const [side, n, at, put, seed] of [['n', w, i => rise(i + 0.5, 0.5), (m, f) => k.put([m * U, 0, 0], ID, f), 1], ['w', h, i => rise(0.5, i + 0.5), (m, f) => k.put([0, 0, m * U], TURN, f), 40]]) {
-      const mine = doors.filter(d => d.side === side), hole = i => mine.some(d => i >= d.at && i < d.at + WIDE), from = k.at();
-      runs(n, i => hole(i) ? 0 : 1 + at(i), (a, b, v) => put((a + b) / 2, () => wallOf(k, (b - a) * U, H, v - 1, a + seed, W))); for (const d of mine) put(d.at + WIDE / 2, () => portal(k, d, H, at(d.at), W));
+      const mine = doors.filter(d => d.side === side), hole = i => mine.some(d => i >= d.at && i < d.at + WIDE), from = k.at(), there = i => side === 'n' ? floorAt(i, 0) : floorAt(0, i);
+      runs(n, i => hole(i) || !there(i) ? 0 : 1 + at(i), (a, b, v) => put((a + b) / 2, () => wallOf(k, (b - a) * U, H, v - 1, a + seed, W))); for (const d of mine) put(d.at + WIDE / 2, () => portal(k, d, H, at(d.at), W));
       // who goes in is behind that wall: the part of it round the doorway is laid over them
       for (const d of mine) { const m = side === 'n' ? V.to((d.at + 1) * TILE, 0) : V.to(0, (d.at + 1) * TILE); things.push({ id: 'wall', ranges: [[from, k.at()]], low: 1, crop: [m.x - 75, m.y - 175, m.x + 75, m.y + 45], foot: side === 'n' ? { x0: 0, y0: -0.3 * TILE, x1: w * TILE, y1: 0 } : { x0: -0.3 * TILE, y0: 0, x1: 0, y1: h * TILE } }); }
     }
-    k.foot(0); k.box(-0.2, 0, 0.0, 0.5, H + 0.12, 0.5, MAT.black, { b: 0.04 });
+    // where a corner behind is cut, its walls follow the floor in steps
+    for (let y = 1; y < h; y++) runs(w, x => floorAt(x, y) && !floorAt(x, y - 1) && behind(x, y) ? 1 : 0, (a, b) => k.put([(a + b) / 2 * U, 0, y * U], ID, () => wallOf(k, (b - a) * U, H, 0, a + y, W)));
+    for (let x = 1; x < w; x++) runs(h, y => floorAt(x, y) && !floorAt(x - 1, y) && behind(x, y) ? 1 : 0, (a, b) => k.put([x * U, 0, (a + b) / 2 * U], TURN, () => wallOf(k, (b - a) * U, H, 0, a + x + 40, W)));
+    k.foot(0); if (floorAt(0, 0)) k.box(-0.2, 0, 0.0, 0.5, H + 0.12, 0.5, MAT.black, { b: 0.04 });
     // the deck's own thickness under the near edges: beam, joists, pipes, what it hangs on
     const under = (L, seed) => {
       k.foot(-2); k.box(0, -0.42, 0.2, L + 0.2, 0.4, 0.22, MAT.rust, { b: 0.03 }); k.box(0, -0.09, 0.24, L + 0.28, 0.11, 0.3, MAT.iron, { b: 0.025 }); k.box(0, -0.46, 0.24, L + 0.28, 0.08, 0.3, MAT.iron, { b: 0.02 }); k.rivets([-L / 2 + 0.1, -0.25, 0.2], [L / 2 - 0.1, -0.25, 0.2], round(L / 0.3), [0, 0, 1], 0.026);
       k.box(0, -0.85, -0.1, L, 0.4, 0.2, MAT.char); k.pipe([[-L / 2, -0.62, 0.08], [L * 0.2, -0.62, 0.08], [L * 0.2, -0.8, 0.08], [L / 2, -0.8, 0.08]], 0.06, MAT.copper, { joint: 1 }); k.pipe([[-L / 2, -0.82, 0.1], [L * 0.05, -0.82, 0.1], [L * 0.05, -1.3, 0.1]], 0.04, MAT.rust, { joint: 1 });
       const n = round(L / 1.9); for (let i = 0; i <= n; i++) { const X = clamp((i / n - 0.5) * L, -L / 2 + 0.15, L / 2 - 0.15); k.box(X, -0.95, 0.16, 0.2, 0.5, 0.24, MAT.timber, { b: 0.02 }); k.rod([X, -1.5, -0.1], [X, -0.5, 0.08], 0.05, MAT.black); }
     };
-    k.put([w * U / 2, 0, h * U], ID, () => under(w * U, 1)); k.put([w * U, 0, h * U / 2], TURN, () => under(h * U, 2)); k.box(w * U + 0.16, -1.1, h * U + 0.16, 0.44, 1.2, 0.44, MAT.black, { b: 0.04 });
+    for (let y = 0; y < h; y++) runs(w, x => floorAt(x, y) && !floorAt(x, y + 1) ? 1 : 0, (a, b) => k.put([(a + b) * U / 2, 0, (y + 1) * U], ID, () => under((b - a) * U, 1)));
+    for (let x = 0; x < w; x++) runs(h, y => floorAt(x, y) && !floorAt(x + 1, y) ? 1 : 0, (a, b) => k.put([(x + 1) * U, 0, (a + b) * U / 2], TURN, () => under((b - a) * U, 2)));
+    if (floorAt(w - 1, h - 1)) k.box(w * U + 0.16, -1.1, h * U + 0.16, 0.44, 1.2, 0.44, MAT.black, { b: 0.04 });
     for (const d of doors.filter(d => d.near)) parts(k, 'gate', () => k.put([d.side === 'e' ? w * U : d.mid.x * U, 0, d.side === 'e' ? d.mid.y * U : h * U], d.side === 'e' ? TURN : ID, () => stairwell(k, d)), q => things.push({ ...q, low: q.part !== 'gate' }));
   }
   // What f builds, by the parts it names (kit.part): where one can stand between the parts of a piece, each is a thing of its own.
@@ -167,8 +183,9 @@ const HallRig = (() => {
   }
   // The low edge towards the viewer, in short pieces: it stands before the feet of whoever comes close. Open where a doorway is.
   function curbs(k, id, things) {
-    const { w, h, doors } = plan(id), piece = (L, s) => { k.box(0, 0, 0.17, L - 0.01, 0.1 + 0.05 * s, 0.15, s > 0.35 ? MAT.timber : MAT.brick, { b: 0.02 }); if (s > 0.72) { k.box(L * 0.3, 0, 0.2, 0.2, 0.46, 0.2, MAT.timber, { b: 0.02 }); k.box(L * 0.3, 0.4, 0.21, 0.22, 0.07, 0.22, MAT.rust); } if (s < 0.3) k.box(-L * 0.2, 0.08, 0.16, 0.3, 0.07, 0.14, MAT.brick, { q: CharRig.clay.qy(0.2) }); };
-    for (const [side, n, put, seed] of [['s', w, (m, f) => k.put([m * U, 0, h * U], ID, f), 0], ['e', h, (m, f) => k.put([w * U, 0, m * U], TURN, f), 5]]) runs(n, i => doors.some(d => d.side === side && i >= d.at && i < d.at + WIDE) ? 0 : 1, (a, b) => { for (let i = a; i < b; i += 2) { const e = min(b, i + 2), from = k.at(); put((i + e) / 2, () => piece((e - i) * U, rand(i, n + seed))); things.push({ id: 'curb', ranges: [[from, k.at()]], low: 1 }); } });
+    const { w, h, at, doors } = plan(id), own = wallsIn(ROOMS[id]).curb, piece = own ? (L, s) => own(k, L, s) : (L, s) => { k.box(0, 0, 0.17, L - 0.01, 0.1 + 0.05 * s, 0.15, s > 0.35 ? MAT.timber : MAT.brick, { b: 0.02 }); if (s > 0.72) { k.box(L * 0.3, 0, 0.2, 0.2, 0.46, 0.2, MAT.timber, { b: 0.02 }); k.box(L * 0.3, 0.4, 0.21, 0.22, 0.07, 0.22, MAT.rust); } if (s < 0.3) k.box(-L * 0.2, 0.08, 0.16, 0.3, 0.07, 0.14, MAT.brick, { q: CharRig.clay.qy(0.2) }); };
+    const edge = (dx, dy, n, m, tile) => range(m, r => m - 1 - r).map(r => [r + 1, i => { const [x, y] = tile(i, r); return at(x, y) !== ' ' && at(x + dx, y + dy) === ' '; }]);
+    for (const [side, n, rows, spot, seed] of [['s', w, edge(0, 1, w, h, (i, r) => [i, r]), (m, r) => [[m * U, 0, r * U], ID], 0], ['e', h, edge(1, 0, h, w, (i, r) => [r, i]), (m, r) => [[r * U, 0, m * U], TURN], 5]]) for (const [r, bare] of rows) runs(n, i => !bare(i) || (r === (side === 's' ? h : w) && doors.some(d => d.side === side && i >= d.at && i < d.at + WIDE)) ? 0 : 1, (a, b) => { for (let i = a; i < b; i += 2) { const e = min(b, i + 2), from = k.at(); k.put(...spot((i + e) / 2, r), () => piece((e - i) * U, rand(i, n + seed))); things.push({ id: 'curb', ranges: [[from, k.at()]], low: 1 }); } });
   }
   // The station round about: lower decks, pipes, gantries, windows with someone behind them. No lamp of the hall reaches it.
   function* beyond(k, id) {
@@ -184,12 +201,33 @@ const HallRig = (() => {
     return glows;
   }
 
+  // Another outside, from its row: { step, keep: how many spots are taken; ground: [material, height]; mats; shape: 'box' | 'slab' |
+  // 'mesa' | 'lump' | 'spire' | 'stalk'; near, back: [lowest, how much more] top before the hall and behind it; cap: [material, thickness]; lit:
+  // colours of windows, 0 a dark one; more(k, { W, H, glows }) }.
+  function* scatter(k, P, O) {
+    const W = P.w * U, H = P.h * U, { sight } = P, seen = (x, y, z, m) => { const p = V.px([x, y, z]); return p.x > sight.x0 - m && p.x < sight.x1 + m && p.y > sight.y0 - m && p.y < sight.y1 + m; }, S = O.step || 2.3, N = ceil(37 / S), glows = [], qz = CharRig.clay.qz, qx = CharRig.clay.qx; k.foot(-99);
+    if (O.ground) { const [m, y] = O.ground; k.flat([[-40, y, 45], [45, y, 45], [45, y, -40], [-40, y, -40]], [0, 1, 0], m); }
+    for (let i = -N; i <= N + 2; i++, yield) for (let j = -N; j <= N + 2; j++) {
+      const s = rand(i + 3, j + 71), x = i * S, z = j * S, out = max(-x - S, -z - S, x - W, z - H), behind = x < -1 || z < -1; if (s > O.keep || (out < 0.4 && s > O.keep * 0.6)) continue; const [lo, span] = behind && out > 0.4 ? O.back : O.near, top = lo + span * rand(i, j + 5); if (!seen(x + S / 2, top, z + S / 2, 330)) continue;
+      const a = S * (0.62 + 0.5 * rand(i, 3)), b = S * (0.62 + 0.5 * rand(j, 4)), X = x + S / 2, Z = z + S / 2, r = (a + b) / 4, m = O.mats[floor(rand(i * 3, j) * O.mats.length * 0.999)], tilt = (rand(j, i) - 0.5);
+      if (O.shape === 'box') k.box(X, -9, Z + b / 2, a, top + 9, b, m, { b: 0.05 });
+      else if (O.shape === 'slab') k.put([X, top - 1.2, Z], CharRig.clay.qm(qx(tilt * 0.9), qz(rand(i, 9) - 0.5)), () => k.box(0, -4, b / 2, a, 5.2, b * 0.7, m, { b: 0.06 }));
+      else if (O.shape === 'mesa') { const q = range(7, t => [(t / 6) * (top + 9), r * (1.55 - 0.1 * t + 0.16 * rand(i + t, j))]).flatMap(([y, w], t) => [[y, w], [y + 0.12, w * (t % 2 ? 0.9 : 1.03)]]); k.lathe([X, -9, Z], [...q, [top + 9.15, 0]], m, { seg: 11, a0: s * 3, a1: s * 3 + PI * 2 }); }
+      else if (O.shape === 'lump') k.ball(X, top - r * 1.1, Z, [a * 0.75, r * 1.25, b * 0.75], m, { seg: 16 });
+      else if (O.shape === 'spire') k.lathe([X, -9, Z], [[0, r * 0.95], [top + 6, r * 0.62], [top + 9, 0.02]], m, { seg: 6 });
+      else if (O.shape === 'stalk') { k.pipe([[X, -9, Z], [X + tilt, top * 0.5 - 4, Z], [X + tilt * 2.6, top, Z + tilt]], r * 0.3, m); k.ball(X + tilt * 2.6, top, Z + tilt, [r * 1.15, r * 0.8, r * 1.15], O.mats[(i * i + j * j) % O.mats.length], { seg: 16 }); }
+      if (O.cap) k.box(X, top - 0.04, Z + b / 2 + 0.08, a + 0.16, O.cap[1], b + 0.16, O.cap[0], { b: min(0.12, O.cap[1] / 2) });
+      if (O.lit) for (let v = 0; v < 3; v++) for (const side of [0, 1]) { const c = O.lit[floor(rand(i * 5 + v, j * 3 + side) * O.lit.length)]; if (!c) continue; const y = top - 0.8 - v * 1.05, w = O.slit ? [0.09, 0.62] : [0.34, 0.4]; side ? k.box(X + a / 2 + 0.03, y, Z + 0.1, 0.04, w[1], w[0], tint(MAT.dim, c)) : k.box(X - a * 0.15, y, Z + b / 2 + 0.03, w[0], w[1], 0.04, tint(MAT.dim, c)); }
+    }
+    if (O.more) O.more(k, { W, H, glows }); return glows;
+  }
+
   // ── pictures ────────────────────────────────────────────────────────────
   const shared = {};                                                 // small soft pictures every hall uses
   function soft(name, w, h, paint) { if (shared[name]) return shared[name]; const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h); return shared[name] = c; }
   const blob = (g, w, h, stops) => { const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (const [t, c] of stops) q.addColorStop(t, c); g.setTransform(w / 2, 0, 0, h / 2, w / 2, h / 2); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); };
-  const halo = () => soft('halo', 128, 128, (g, w, h) => blob(g, w, h, [[0, 'rgba(255,214,150,.85)'], [0.12, 'rgba(255,176,92,.42)'], [0.35, 'rgba(255,140,56,.15)'], [1, 'rgba(255,110,30,0)']]));
-  const puff = () => soft('puff', 96, 96, g => { for (let i = 0; i < 30; i++) { const a = i * 2.4, r = 27 * Math.sqrt(rand(i, 1)), x = 48 + cos(a) * r, y = 48 + sin(a) * r, s = 9 + rand(i, 2) * 12, q = g.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, 'rgba(222,200,172,.1)'); q.addColorStop(1, 'rgba(226,208,184,0)'); g.fillStyle = q; g.fillRect(0, 0, 96, 96); } });
+  const halo = ([a, b, c]) => soft('halo' + [a, b, c], 128, 128, (g, w, h) => blob(g, w, h, [[0, `rgba(${a},${min(255, b + 38)},${min(255, c + 58)},.85)`], [0.12, `rgba(${a},${b},${c},.42)`], [0.35, `rgba(${a},${max(0, b - 36)},${max(0, c - 36)},.15)`], [1, `rgba(${a},${max(0, b - 66)},${max(0, c - 62)},0)`]]));
+  const puff = m => soft('puff' + m, 96, 96, g => { for (let i = 0; i < 30; i++) { const a = i * 2.4, r = 27 * Math.sqrt(rand(i, 1)), x = 48 + cos(a) * r, y = 48 + sin(a) * r, s = 9 + rand(i, 2) * 12, q = g.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, `rgba(${m},.1)`); q.addColorStop(1, `rgba(${m},0)`); g.fillStyle = q; g.fillRect(0, 0, 96, 96); } });
   const dark = () => soft('shade', 96, 64, (g, w, h) => blob(g, w, h, [[0, 'rgba(4,2,2,.8)'], [0.45, 'rgba(4,2,2,.55)'], [1, 'rgba(4,2,2,0)']]));
   const boxOf = q => ({ x: q[0] * UNIT, y: -(q[1] + q[3]) * UNIT, w: q[2] * UNIT, h: q[3] * UNIT });
 
@@ -201,13 +239,13 @@ const HallRig = (() => {
     g.save(); g.globalAlpha = s.a || 0.8; g.translate(q.x, q.y); g.transform(a.x / UNIT, a.y / UNIT, -b.x / UNIT, -b.y / UNIT, 0, 0); g.rotate(s.tilt || 0); g.drawImage(c, -c.width / S / 2, -c.height / S / 2, c.width / S, c.height / S); g.restore();
   }
   // The pilot's ship, drawn by its own rig and then dirtied and dimmed to sit in this light.
-  function* parked({ at, width, turn, up }, hull, S) {
+  function* parked({ at, width, turn, up }, hull, S, light) {
     if (!hull || !ShipRig.available()) return null; while (ShipRig.prepareStep([hull], 6, true)) yield; const r = ShipRig.create(hull, { width, auto: false, cold: true, pitch: V.pitch }), side = ceil(width * 1.25); r.heading = V.facing(turn); r.close = true; if (!ShipRig.render([r], S)) return null;
     const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = round(side * S); g.scale(S, S); r.draw(g, side / 2, side / 2); g.globalCompositeOperation = 'source-atop';
-    for (let i = 0; i < 420; i++) {                                   // soot in soft clouds, runs of rust and oil, scratches
+    for (let i = 0; i < 420 * light.soot; i++) {                                   // soot in soft clouds, runs of rust and oil, scratches
       const x = side * rand(i, 1), y = side * (0.2 + 0.6 * rand(i, 2)); g.save(); g.translate(x, y); if (i % 3 === 0) { const a = side * (0.03 + 0.12 * rand(i, 3)); g.globalAlpha = 0.16 + 0.3 * rand(i, 4); g.rotate(rand(i, 6) * 3); g.drawImage(dark(), -a, -a * 0.6, a * 2, a * 1.2); } else if (i % 3 === 1) { g.globalAlpha = 0.12 + 0.3 * rand(i, 4); const h = 5 + 26 * rand(i, 3) ** 2, q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, i % 2 ? '#5a2c14' : '#120c09'); q.addColorStop(1, 'rgba(40,20,10,0)'); g.fillStyle = q; g.fillRect(0, 0, 1 + 2.4 * rand(i, 7), h); } else { g.globalAlpha = 0.2 + 0.3 * rand(i, 4); g.rotate(rand(i, 6) * 6); g.fillStyle = i % 2 ? '#0d0907' : '#b9a68c'; g.fillRect(0, 0, 3 + 9 * rand(i, 3) ** 2, 0.7); } g.restore();
     }
-    g.globalAlpha = 1; g.globalCompositeOperation = 'multiply'; g.fillStyle = '#ead6b8'; g.fillRect(0, 0, side, side); g.globalCompositeOperation = 'saturation'; g.globalAlpha = 0.42; g.fillStyle = '#777'; g.fillRect(0, 0, side, side); g.globalAlpha = 1; g.globalCompositeOperation = 'multiply'; const q = g.createLinearGradient(side * 0.2, side * 0.2, side * 0.55, side * 0.8); q.addColorStop(0, '#fff4de'); q.addColorStop(0.5, '#eccaa0'); q.addColorStop(1, '#94745c'); g.fillStyle = q; g.fillRect(0, 0, side, side);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'multiply'; if (light.soot === 1) { g.fillStyle = '#ead6b8'; g.fillRect(0, 0, side, side); } g.globalCompositeOperation = 'saturation'; g.globalAlpha = 0.42; g.fillStyle = '#777'; g.fillRect(0, 0, side, side); g.globalAlpha = 1; g.globalCompositeOperation = 'multiply'; const q = g.createLinearGradient(side * 0.2, side * 0.2, side * 0.55, side * 0.8); light.ship.forEach((c, i) => q.addColorStop(i / 2, c)); g.fillStyle = q; g.fillRect(0, 0, side, side);
     const m = document.createElement('canvas'); m.width = m.height = c.width; const x = m.getContext('2d'); x.scale(S, S); r.draw(x, side / 2, side / 2); g.globalCompositeOperation = 'destination-in'; g.drawImage(m, 0, 0, side, side); yield;
     // the dark under it: its own outline from straight above, laid on the floor a little away from the daylight, soft
     const f = ShipRig.create(hull, { width, auto: false, cold: true }), Q = 0.22, under = document.createElement('canvas'), d = under.getContext('2d'); under.width = under.height = ceil(side * Q); f.heading = turn; f.close = false; if (ShipRig.render([f], 1)) { d.scale(Q, Q); f.draw(d, side / 2, side / 2); d.globalCompositeOperation = 'source-in'; d.fillStyle = '#050302'; d.fillRect(0, 0, side, side); }
@@ -222,17 +260,17 @@ const HallRig = (() => {
   // ── from data to parts ──────────────────────────────────────────────────
   function sightOf(w, h, high, [side, top, foot] = [130, 120, 300]) { const r = V.to(w * TILE, 0).x, l = V.to(0, h * TILE).x, b = V.to(w * TILE, h * TILE).y; return { x0: l - side, x1: r + side, y0: -high * V.up[1] * UNIT - top, y1: b + foot }; }
   function* assembling(id) {
-    const R = ROOMS[id], P = plan(id), k = kit(), { w, h, pieces } = P, things = [], S = R.seed || 0; if (R.shell) yield* R.shell(k, P, things); else { deckOf(k, id); yield; wallsOf(k, id, things); litter(k, id); } yield;
+    const R = ROOMS[id], P = plan(id), k = Object.assign(kit(swapOf(R)), { signs: lightIn(R).sign }), { w, h, pieces } = P, things = [], S = R.seed || 0; if (R.shell) yield* R.shell(k, P, things); else { deckOf(k, id); yield; wallsOf(k, id, things); litter(k, id); } yield;
     for (const [name, along, wall, o = {}] of R.hung || []) { const n = wall === 'n', up = n ? P.rise(along, 0.5) : P.rise(0.5, along); k.foot(up); k.put(n ? [along * U, up, 0] : [0, up, along * U], n ? ID : TURN, () => pieces[name].make(k, o, rand(along + S, n ? 1 : 2))); }
     const still = k.at(); for (let i = 0; i < R.things.length; i++) {
       const [name, x, y, o = {}] = R.things[i], D = pieces[name], b = P.boxes[i], up = P.rise((b.x0 + b.x1) / 2 / TILE, (b.y0 + b.y1) / 2 / TILE), from = k.at(); let box = null; k.foot(up);
       parts(k, name, () => k.put(o.turn ? [b.x1 / UNIT - 0.1, up, (b.y0 + b.y1) / 2 / UNIT] : [(b.x0 + b.x1) / 2 / UNIT, up, b.y1 / UNIT - 0.1], o.turn ? TURN : ID, () => D.make(k, o, rand(x + S, y))), q => { if (!D.flat) things.push({ ...q, up, over: D.over === q.part, box: box || D.clear ? null : box = k.bounds(from, k.at()) }); }); if (i % 6 === 5) yield;
     }
-    k.foot(0); if (!R.shell) curbs(k, id, things); const solid = k.at(); let glows = []; yield; if (R.shell) R.shade(k); else glows = yield* beyond(k, id); yield; k.foot(0); for (const [x, y, up, o = {}] of R.lights || []) k.lamp(V.place(x * TILE, y * TILE, up + P.rise(x, y)), o); if (k.out.lamps.length > HallLight.MAXL) throw Error(id + ': more than ' + HallLight.MAXL + ' lamps');
+    k.foot(0); if (!R.shell) curbs(k, id, things); const solid = k.at(); let glows = []; yield; if (R.shell) R.shade(k); else glows = yield* (OUTSIDES[R.outside] ? scatter(k, P, OUTSIDES[R.outside]) : beyond(k, id)); yield; k.foot(0); for (const [x, y, up, o = {}] of R.lights || []) k.lamp(V.place(x * TILE, y * TILE, up + P.rise(x, y)), o); if (k.out.lamps.length > HallLight.MAXL) throw Error(id + ': more than ' + HallLight.MAXL + ' lamps');
     for (const q of things) if (!q.foot) { const f = k.footing(q.ranges, (q.up || 0) + 1); q.foot = { x0: f[0] * UNIT, y0: f[1] * UNIT, x1: f[2] * UNIT, y1: f[3] * UNIT }; }
     const a = V.to(w * TILE, 0).x / UNIT, b = V.to(0, h * TILE).x / UNIT, down = V.to(w * TILE, h * TILE).y / UNIT; return {
       id, k, R, P, things, still, solid, glows, lights: k.out.lamps, stains: (R.stains || []).map(([x, y, r, kind]) => [x * U, y * U, r, { oil: 0, scorch: 1, ash: 2 }[kind]]), view: [b - 0.8, -down - 1.5, a - b + 1.6, down + 1.5 + R.high * V.up[1] + 0.5],
-      ground: { sun: R.sunFrom, plot: [0, 0, w * U, h * U], casters: [[still, R.shell ? k.at() : solid]], ways: (R.ways || []).map(q => q.map(v => v * U)) },
+      ground: { sun: R.sunFrom, look: LIGHTS[R.light], plot: [0, 0, w * U, h * U], casters: [[still, R.shell ? k.at() : solid]], ways: (R.ways || []).map(q => q.map(v => v * U)) },
     };
   }
   const assemble = id => { const j = assembling(id); for (;;) { const r = j.next(); if (r.done) return r.value; } };
@@ -242,14 +280,14 @@ const HallRig = (() => {
   const overKeep = kind => t => lampLevel[kind](t) - KEEP;            // made out here: a function made inside compose() would hold on to the whole mesh
   function* compose(id, scale, hull) {
     const A = yield* assembling(id); yield; const { k, P, R, lights, solid, view, still } = A, { sight, w, h } = P, S = scale * P.zoom, SU = S * UNIT, mesh = k.done(); yield; const L = studio(mesh, solid, lights, A.stains, view, A.ground); if (!L) return null;
-    const all = lights.map((l, i) => i), lit = { on: all, keep: KEEP, amb: R.ambient || AMBIENT, sun: R.sun }; yield* L.prepare();
+    const all = lights.map((l, i) => i), light = lightIn(R), lit = { on: all, keep: KEEP, amb: ambOf(R), sun: sunOf(R) }; yield* L.prepare();
     // boxes on whole pixels of the screen, so that what is laid over the hall again falls on itself
     const grid = (x0, y0, x1, y1, s = S) => { x0 = floor(x0 * s) / s; y0 = floor(y0 * s) / s; return { x: x0, y: y0, w: ceil((x1 - x0) * s) / s, h: ceil((y1 - y0) * s) / s }; }, rect = b => [b.x / UNIT, -(b.y + b.h) / UNIT, b.w / UNIT, b.h / UNIT], around = q => { const b = boxOf(q); return grid(b.x, b.y, b.x + b.w, b.y + b.h); };
     const draw = (c, b, s = S) => { const g = c.getContext('2d'); g.setTransform(s, 0, 0, s, -b.x * s, -b.y * s); return g; }, frame = q => { const f = q.map(([a, b]) => k.frame(a, b)), x = min(...f.map(r => r[0])), y = min(...f.map(r => r[1])); return [x, y, max(...f.map(r => r[0] + r[2])) - x, max(...f.map(r => r[1] + r[3])) - y]; };
     const wheels = k.out.spins, gaps = []; let a = 0; for (const s of wheels) { gaps.push([a, s.from]); a = s.to; } gaps.push([a, solid]);
     // the station outside, small and soft: it lies far below and gets darker with every yard
-    let far = null; if (!R.shell) { const fs = S * FAR, fb = grid(sight.x0, sight.y0, sight.x1, sight.y1, fs), rough = yield* L.shoot([[solid, k.at()]], rect(fb), fs * UNIT, { on: [], amb: [0.34, 0.27, 0.24], ao: 0, sun: 0.5 }); if (!rough) return L.close(), null; const c = sheet(rough.width, rough.height), f = draw(c, fb, fs); f.fillStyle = '#0d0907'; f.fillRect(fb.x, fb.y, fb.w, fb.h); f.drawImage(rough, fb.x, fb.y, fb.w, fb.h); f.globalCompositeOperation = 'lighter'; f.globalAlpha = 0.4; for (const q of A.glows) { const p = V.px(q); f.drawImage(halo(), p.x - 45, p.y - 45, 90, 90); } f.globalCompositeOperation = 'source-over'; f.globalAlpha = 1;
-    { const m = V.to(w * TILE / 2, h * TILE / 2), q = f.createRadialGradient(0, 0, 0.42, 0, 0, 1); q.addColorStop(0, 'rgba(10,7,5,0)'); q.addColorStop(1, 'rgba(10,7,5,.9)'); f.save(); f.transform(fb.w * 0.72, 0, 0, fb.h * 0.62, m.x, m.y); f.fillStyle = q; f.fillRect(-2, -2, 4, 4); f.restore(); } far = { canvas: c, box: fb }; yield; }
+    let far = null; if (!R.shell) { const fs = S * FAR, fb = grid(sight.x0, sight.y0, sight.x1, sight.y1, fs), rough = yield* L.shoot([[solid, k.at()]], rect(fb), fs * UNIT, { on: [], amb: light.far.amb, ao: 0, sun: light.far.sun }); if (!rough) return L.close(), null; const c = sheet(rough.width, rough.height), f = draw(c, fb, fs); f.fillStyle = light.far.bg; f.fillRect(fb.x, fb.y, fb.w, fb.h); f.drawImage(rough, fb.x, fb.y, fb.w, fb.h); f.globalCompositeOperation = 'lighter'; f.globalAlpha = 0.4; for (const q of A.glows) { const p = V.px(q); f.drawImage(halo(light.halo), p.x - 45, p.y - 45, 90, 90); } f.globalCompositeOperation = 'source-over'; f.globalAlpha = 1;
+    { const m = V.to(w * TILE / 2, h * TILE / 2), q = f.createRadialGradient(0, 0, 0.42, 0, 0, 1); q.addColorStop(0, `rgba(${light.far.fog},0)`); q.addColorStop(1, `rgba(${light.far.fog},.9)`); f.save(); f.transform(fb.w * 0.72, 0, 0, fb.h * 0.62, m.x, m.y); f.fillStyle = q; f.fillRect(-2, -2, 4, 4); f.restore(); } far = { canvas: c, box: fb }; yield; }
     // the hall, in upright strips that end where it ends
     const base = [], X0 = view[0] * UNIT, X1 = (view[0] + view[2]) * UNIT, wells = P.doors.filter(d => d.near).map(d => { const D = (R.shell ? 1.1 : 1.95) * TILE, e = TILE * (d.wide / 2 + 0.3), [ox, oy] = d.out, x = d.side === 'e' ? w * TILE : d.mid.x * TILE, y = d.side === 'e' ? d.mid.y * TILE : h * TILE, c = [-e, e].flatMap(t => [0, D].map(o => V.to(x + ox * o + oy * t, y + oy * o + ox * t, -1.5))); return { x0: min(...c.map(p => p.x)), x1: max(...c.map(p => p.x)), y1: max(...c.map(p => p.y)) }; });
     for (let x = X0; x < X1; x += STRIP) {
@@ -260,7 +298,7 @@ const HallRig = (() => {
     for (const s of k.out.signs) if (s.at <= still || !A.things.some(q => mine(s, q))) each({ x: V.px(s.p).x - 150, w: 300 }, g => letter(g, s, S));
     // Of each thing only its outline is kept, at half the size: its colours are in the picture of the hall. The ship is no part of
     // the mesh: it is laid over what stands behind it, and what stands before it over the ship.
-    const ship = R.ship ? yield* parked(R.ship, hull, S) : null, keep = (q, c, b, more) => { const m = sheet(ceil(b.w * S * THIN), ceil(b.h * S * THIN)); m.getContext('2d').drawImage(c, 0, 0, m.width, m.height); things.push({ id: q.id, mask: m, box: b, foot: q.foot, low: q.low, ...more }); };
+    const ship = R.ship ? yield* parked(R.ship, hull, S, light) : null, keep = (q, c, b, more) => { const m = sheet(ceil(b.w * S * THIN), ceil(b.h * S * THIN)); m.getContext('2d').drawImage(c, 0, 0, m.width, m.height); things.push({ id: q.id, mask: m, box: b, foot: q.foot, low: q.low, ...more }); };
     const hangs = ship && (() => { const [x, y] = R.ship.at.map(v => floor(v) * TILE), i = P.boxes.findIndex(b => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1); return P.boxes[i]; })(), before = q => q.over || !hides(hangs, (q.foot.x0 + q.foot.x1) / 2, (q.foot.y0 + q.foot.y1) / 2) && (q.foot.x0 + q.foot.x1 > hangs.x0 + hangs.x1 || q.foot.y0 + q.foot.y1 > hangs.y0 + hangs.y1), later = [];
     for (const q of A.things) { let b = around(frame(q.ranges)); if (q.crop) { const [x0, y0, x1, y1] = q.crop; b = grid(max(b.x, x0), max(b.y, y0), min(b.x + b.w, x1), min(b.y + b.h, y1)); } const c = yield* L.shoot(q.ranges, rect(b), SU, { ...lit, cut: 1 }); if (!c) return L.close(), null; const g = draw(c, b), said = k.out.signs.filter(s => mine(s, q)); g.globalCompositeOperation = 'source-atop'; for (const s of said) letter(g, s, S); const lay = () => each(b, g => g.drawImage(c, b.x, b.y, b.w, b.h)); if (ship && before(q)) later.push(lay); else if (said.length) lay(); keep(q, c, b); yield; }
     if (ship) {
@@ -271,17 +309,17 @@ const HallRig = (() => {
     const live = []; for (const i of all.filter(i => lights[i].live)) { const l = lights[i], p = V.px(l.p), r = min(l.r, 4) * UNIT * 0.92, b = grid(max(X0, p.x - r), p.y - r, min(X1, p.x + r), p.y + r, S / 3), c = yield* L.shoot(gaps, rect(b), SU / 3, { on: [i], lift: 0, ao: 0 }); if (!c) return L.close(), null; if (ship) { const g = draw(c, b, S / 3); g.globalCompositeOperation = 'destination-out'; g.drawImage(ship.canvas, ship.x, ship.y, ship.side, ship.side); } live.push({ canvas: c, box: b, i, level: overKeep(l.live) }); }
     const spins = []; for (const s of wheels) { const at = V.px(s.p), b = around(k.frame(s.from, s.to)), c = yield* L.shoot([[s.from, s.to]], rect(b), SU, { ...lit, ao: 0 }); if (!c) return L.close(), null; spins.push({ ...at, box: { ...b, x: b.x - at.x, y: b.y - at.y }, face: faceOf(s), canvas: c, speed: s.speed, teeth: s.teeth }); }
     L.close(); const pictures = [...(far ? [far.canvas] : []), ...things.map(q => q.mask), ...[base, live, spins].flatMap(l => l.map(q => q.canvas))];
-    return { id, plan: P, things: [], bytes: pictures.reduce((n, c) => n + c.width * c.height * 4, 0), verts: k.size(), shine: shiner({ P, lights, R, things: A.things }), ...player({ P, R, lights, moves: k.out, base, far, things, live, spins, S }) };
+    return { id, plan: P, things: [], bytes: pictures.reduce((n, c) => n + c.width * c.height * 4, 0), verts: k.size(), shine: shiner({ P, lights, R, things: A.things }), ...player({ P, R, light, lights, moves: k.out, base, far, things, live, spins, S }) };
   }
 
   // The lamplight at a spot of the floor: the two strongest lamps and what is left of the rest.
   function shiner({ P, lights, things, R }) {
-    const dayl = { d: R.sunFrom || HallLight.SUN, c: HallLight.SUNC }, sunAt = R.sunAt || (() => 1), boxes = things.filter(q => q.box).map(q => q.box), amb = R.ambient || AMBIENT;
+    const dayl = { d: R.sunFrom || HallLight.SUN, c: (LIGHTS[R.light] || {}).sun || HallLight.SUNC }, sunAt = R.sunAt || (() => 1), boxes = things.filter(q => q.box).map(q => q.box), amb = ambOf(R);
     const clear = (a, b) => { for (const q of boxes) { if (a[0] > q[0] && a[0] < q[3] && a[2] > q[2] - 0.05 && a[2] < q[5] + 0.05 && a[1] < q[4] + 0.5) continue; let t0 = 0.02, t1 = 0.94; for (let i = 0; i < 3 && t0 < t1; i++) { const d = b[i] - a[i], lo = (q[i] + 0.05 - a[i]) / (d || 1e-6), hi = (q[i + 3] - 0.05 - a[i]) / (d || 1e-6); t0 = max(t0, min(lo, hi)); t1 = min(t1, max(lo, hi)); } if (t0 < t1) return 0.25; } return 1; };
     return (x, y, t = 0) => {
       const up = P.rise(x / TILE, y / TILE), p = V.place(x, y, up), hit = [], sum = [0, 0, 0], out = max(-x, -y, x - P.w * TILE, y - P.h * TILE, 0) / TILE, dim = 1 - 0.85 * ss(0, 0.8, out); p[1] += 0.6;   // dim: in a doorway the dark swallows whoever goes in
       for (const l of lights) { const d = [l.p[0] - p[0], l.p[1] - p[1], l.p[2] - p[2]], r2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, f = max(0, 1 - r2 / l.r ** 2); if (!f) continue; const v = f * f / (0.28 + r2) * l.k * clear(l.p, p) * (l.live ? lampLevel[l.live](t) : 1); if (v > 0.01) hit.push({ v, d: norm(d), c: l.c }); }
-      hit.push({ ...dayl, v: R.sun * sunAt(p) }); hit.sort((a, b) => b.v - a.v); for (const q of hit.slice(2)) for (let i = 0; i < 3; i++) sum[i] += q.c[i] * q.v * 0.5; const [key, two = { v: 0, d: [0, 1, 0], c: [0, 0, 0] }] = hit, dot = CharRig.clay.dot, view = d => [dot(d, V.right), dot(d, V.up), dot(d, V.eye)]; return { key: key.c.map(c => c * key.v * dim), dir: view(key.d), key2: two.c.map(c => c * two.v * dim), dir2: view(two.d), amb: amb.map((c, i) => (c * 1.1 + sum[i] * 0.6) * dim), grit: 1 };
+      hit.push({ ...dayl, v: sunOf(R) * sunAt(p) }); hit.sort((a, b) => b.v - a.v); for (const q of hit.slice(2)) for (let i = 0; i < 3; i++) sum[i] += q.c[i] * q.v * 0.5; const [key, two = { v: 0, d: [0, 1, 0], c: [0, 0, 0] }] = hit, dot = CharRig.clay.dot, view = d => [dot(d, V.right), dot(d, V.up), dot(d, V.eye)]; return { key: key.c.map(c => c * key.v * dim), dir: view(key.d), key2: two.c.map(c => c * two.v * dim), dir2: view(two.d), amb: amb.map((c, i) => (c * 1.1 + sum[i] * 0.6) * dim), grit: 1 };
     };
   }
 
@@ -290,7 +328,7 @@ const HallRig = (() => {
   const hides = (f, x, y) => max(x - f.x1, y - f.y1) < max(f.x0 - x, f.y0 - y);
   // Everything that happens while a hall is on the screen. Its things are in the picture already; over() lays those again over
   // someone who stands behind them, only where that one is, so the order among the things never matters.
-  function player({ P, R, lights, moves: { steams, belts, flames }, base, far, things, live, spins, S }) {
+  function player({ P, R, light, lights, moves: { steams, belts, flames }, base, far, things, live, spins, S }) {
     const px = V.px, { sight } = P, W = sight.x1 - sight.x0, H = sight.y1 - sight.y0 - 420, L0 = sight.x0, motes = range(R.motes === undefined ? 26 : R.motes, i => [rand(i, 11), rand(i, 12), rand(i, 13)]), paste = (g, q, x, y) => g.drawImage(q.canvas, x + q.box.x, y + q.box.y, q.box.w, q.box.h);
     const D = HallLight.SUN, fall = px([-D[0] / D[1], 0, -D[2] / D[1]]), l = hypot(D[0], D[2]), side = px([-D[2] / l, 0, D[0] / l]), s = side.x < 0 ? -1 : 1, up = V.up[1] * UNIT, M = [s * side.x / UNIT, s * side.y / UNIT, -fall.x / up, -fall.y / up], Q = 1.25, side0 = 118, foot0 = 96, slip = sheet(ceil(side0 * Q), ceil(side0 * Q)), ink = slip.getContext('2d');
     const stone = { x: 0, y: 0, w: 106, h: 128 }, veil = sheet(ceil(stone.w * S), ceil(stone.h * S)), cover = veil.getContext('2d');
@@ -314,11 +352,11 @@ const HallRig = (() => {
       },
       drawNight(g, x, y, k0, t = 0) {
         g.save(); g.globalCompositeOperation = 'lighter';
-        lights.forEach((l, i) => { if (!l.halo) return; const p = px(l.p), r = (34 + 11 * l.r) * l.halo, v = l.live ? lampLevel[l.live](t) : 0.94 + 0.06 * sin(t * 3 + i * 2); g.globalAlpha = 0.62 * v; g.drawImage(halo(), x + p.x - r, y + p.y - r, r * 2, r * 2); }); g.restore();
-        for (const s of steams) { const p = px(s.p), on = s.gust ? ss(0.55, 0.8, sin(t * s.gust + p.x) * 0.5 + 0.5) : 1; if (on < 0.02) continue; for (let i = 0; i < s.n; i++) { const f = (t * s.rate + i / s.n + rand(i, p.x)) % 1, r = (0.12 + f * s.size) * UNIT; g.globalAlpha = on * s.a * 2.2 * min(1, f * 6) * (1 - f) ** 1.3; g.drawImage(puff(), x + p.x + (s.drift * f + sin(t * 0.8 + i * 2 + f * 3) * 0.05) * UNIT - r, y + p.y - f * s.rise * V.up[1] * UNIT - r, r * 2, r * 2); } } g.globalAlpha = 1;
+        lights.forEach((l, i) => { if (!l.halo) return; const p = px(l.p), r = (34 + 11 * l.r) * l.halo, v = l.live ? lampLevel[l.live](t) : 0.94 + 0.06 * sin(t * 3 + i * 2); g.globalAlpha = 0.62 * v; g.drawImage(halo(light.halo), x + p.x - r, y + p.y - r, r * 2, r * 2); }); g.restore();
+        for (const s of steams) { const p = px(s.p), on = s.gust ? ss(0.55, 0.8, sin(t * s.gust + p.x) * 0.5 + 0.5) : 1; if (on < 0.02) continue; for (let i = 0; i < s.n; i++) { const f = (t * s.rate + i / s.n + rand(i, p.x)) % 1, r = (0.12 + f * s.size) * UNIT; g.globalAlpha = on * s.a * 2.2 * min(1, f * 6) * (1 - f) ** 1.3; g.drawImage(puff(light.mist), x + p.x + (s.drift * f + sin(t * 0.8 + i * 2 + f * 3) * 0.05) * UNIT - r, y + p.y - f * s.rise * V.up[1] * UNIT - r, r * 2, r * 2); } } g.globalAlpha = 1;
         // dust that drifts through the lamplight, smoke under the roof
-        g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = '#ffcf8e'; for (const [a, b, c] of motes) { const mx = (a * W + t * (4 + c * 7)) % W, my = (b * H + sin(t * 0.4 + a * 9) * 18 - t * 3 * c) % H; g.globalAlpha = 0.10 + 0.22 * (0.5 + 0.5 * sin(t * (0.6 + c) + b * 20)); g.fillRect(x + L0 + mx, y + (my + H) % H, 1 + c, 1 + c); } g.restore();
-        for (let i = 0; i < 4; i++) { const r = 190 + 60 * rand(i, 21), mx = ((rand(i, 22) * W + t * (5 + 3 * i)) % (W + 2 * r)) - r; g.globalAlpha = R.haze === undefined ? 0.16 : R.haze; g.drawImage(puff(), x + L0 + mx - r, y + rand(i, 23) * H * 0.5 - r * 0.5, r * 2, r); } g.globalAlpha = 1;
+        g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = light.mote; for (const [a, b, c] of motes) { const mx = (a * W + t * (4 + c * 7)) % W, my = (b * H + sin(t * 0.4 + a * 9) * 18 - t * 3 * c) % H; g.globalAlpha = 0.10 + 0.22 * (0.5 + 0.5 * sin(t * (0.6 + c) + b * 20)); g.fillRect(x + L0 + mx, y + (my + H) % H, 1 + c, 1 + c); } g.restore();
+        for (let i = 0; i < 4; i++) { const r = 190 + 60 * rand(i, 21), mx = ((rand(i, 22) * W + t * (5 + 3 * i)) % (W + 2 * r)) - r; g.globalAlpha = R.haze === undefined ? 0.16 : R.haze; g.drawImage(puff(light.mist), x + L0 + mx - r, y + rand(i, 23) * H * 0.5 - r * 0.5, r * 2, r); } g.globalAlpha = 1;
       },
     };
   }
@@ -327,17 +365,17 @@ const HallRig = (() => {
   // ── at once, while the picture is being made ────────────────────────────
   // The hall in flat colours from its data alone: the floor by what it is made of, walls, blocks where things stand, and the doorways as
   // dark and as named as they will be. Takes a few ms.
-  const PLAIN = { b: '#5b432e', v: '#553e2a', p: '#4b443e', e: '#463526', s: '#575048', g: '#3a3531' };
+  const PLAIN = { b: '#5b432e', v: '#553e2a', p: '#4b443e', e: '#463526', ...Object.fromEntries(FLATS.map(([c, , f]) => [c, f])) };
   function plain(id) {
-    if (sketch && sketch.id === id) return sketch; const R = ROOMS[id], P = plan(id), { w, h, at, rise, sight, doors } = P, S = 1, c = sheet(ceil((sight.x1 - sight.x0) * S), ceil((sight.y1 - sight.y0) * S)), g = c.getContext('2d'), H = R.high; g.setTransform(S, 0, 0, S, -sight.x0 * S, -sight.y0 * S); g.fillStyle = R.shell ? P.fill : '#0d0907'; g.fillRect(sight.x0, sight.y0, sight.x1, sight.y1 - sight.y0);
+    if (sketch && sketch.id === id) return sketch; const R = ROOMS[id], P = plan(id), { w, h, at, rise, sight, doors } = P, S = 1, c = sheet(ceil((sight.x1 - sight.x0) * S), ceil((sight.y1 - sight.y0) * S)), g = c.getContext('2d'), H = R.high; g.setTransform(S, 0, 0, S, -sight.x0 * S, -sight.y0 * S); g.fillStyle = R.shell ? P.fill : lightIn(R).far.bg; g.fillRect(sight.x0, sight.y0, sight.x1, sight.y1 - sight.y0);
     const poly = (list, fill) => { g.beginPath(); for (const [x, y, z] of list) { const p = V.to(x * TILE, y * TILE, z); g.lineTo(p.x, p.y); } g.closePath(); g.fillStyle = fill; g.fill(); }, block = (x0, y0, x1, y1, a, b, f) => { poly([[x0, y1, a], [x1, y1, a], [x1, y1, b], [x0, y1, b]], f[1]); poly([[x1, y0, a], [x1, y1, a], [x1, y1, b], [x1, y0, b]], f[2]); poly([[x0, y0, b], [x1, y0, b], [x1, y1, b], [x0, y1, b]], f[0]); };
     const name = (d, x, y, z) => { const p = V.to(x * TILE, y * TILE, z), m = d.out[0] ? -0.5 : 0.5; g.save(); g.translate(p.x, p.y); g.transform(0.8, m * 0.8, 0, 1, 0, 0); g.font = 'bold 15px Georgia, serif'; g.textAlign = 'center'; const l = g.measureText(d.sign).width + 14; g.fillStyle = '#6a4c32'; g.fillRect(-l / 2, -13, l, 19); g.fillStyle = '#f3dfae'; g.fillText(d.sign, 0, 2); g.restore(); };
     if (R.shell) R.sketch(poly, block); else {
-    const wall = WALLS[R.wall], low = wall.low === 'brick' ? '#50352b' : '#3f3029', high = wall.high === 'brick' ? '#452e26' : wall.high === 'plates' ? '#352b26' : '#2f2219';
-    for (const [n, q] of [[w, (i, z) => [i, 0, z]], [h, (i, z) => [0, i, z]]]) { poly([q(0, 0), q(n, 0), q(n, H), q(0, H)], high); poly([q(0, 0), q(n, 0), q(n, 0.92), q(0, 0.92)], low); for (let i = 0; i <= n; i += 3) poly([q(i, 0), q(min(n, i + 0.35), 0), q(min(n, i + 0.35), H), q(i, H)], '#241a13'); }
+    const wall = WALLS[R.wall], [low, high, post] = wall.flat || [wall.low === 'brick' ? '#50352b' : '#3f3029', wall.high === 'brick' ? '#452e26' : wall.high === 'plates' ? '#352b26' : '#2f2219', '#241a13'], cut = P.at(0, 0) === ' ';
+    if (!cut) for (const [n, q] of [[w, (i, z) => [i, 0, z]], [h, (i, z) => [0, i, z]]]) { poly([q(0, 0), q(n, 0), q(n, H), q(0, H)], high); poly([q(0, 0), q(n, 0), q(n, 0.92), q(0, 0.92)], low); for (let i = 0; i <= n; i += 3) poly([q(i, 0), q(min(n, i + 0.35), 0), q(min(n, i + 0.35), H), q(i, H)], post); }
     for (const d of doors) if (!d.near) { const q = (i, z) => d.side === 'n' ? [d.at + i, 0, z] : [0, d.at + i, z]; poly([q(0.1, 0), q(1.9, 0), q(1.9, OPEN), q(0.1, OPEN)], '#a5813f'); poly([q(0.2, 0), q(1.8, 0), q(1.8, OPEN - 0.06), q(0.2, OPEN - 0.06)], '#050302'); name(d, ...q(1, OPEN + 0.35)); }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = at(x, y); if (c === ' ' || c === '#') continue; const z = c === '1' || c === 'F' ? STEP : 0, f = PLAIN[R.ground[y][x]]; if (z) block(x, y, x + 1, y + 1, 0, z, [f, '#3a2820', '#33231c']); else poly([[x, y, 0], [x + 1, y, 0], [x + 1, y + 1, 0], [x, y + 1, 0]], f); if (rand(x, y) > 0.5) poly([[x, y, z], [x + 1, y, z], [x + 1, y + 1, z], [x, y + 1, z]], 'rgba(10,6,4,' + 0.16 * rand(y, x) + ')'); }
-    poly([[0, h, 0], [w, h, 0], [w, h, -0.5], [0, h, -0.5]], '#3d2a1f'); poly([[w, 0, 0], [w, h, 0], [w, h, -0.5], [w, 0, -0.5]], '#33231a'); }
+    if (!cut) poly([[0, h, 0], [w, h, 0], [w, h, -0.5], [0, h, -0.5]], '#3d2a1f'); if (!cut) poly([[w, 0, 0], [w, h, 0], [w, h, -0.5], [w, 0, -0.5]], '#33231a'); }
     for (const b of P.boxes.map((b, i) => ({ ...b, i })).sort((a, b) => a.x1 + a.y1 - b.x1 - b.y1)) if (!b.open) { const [x0, y0, x1, y1] = [b.x0, b.y0, b.x1, b.y1].map(v => v / TILE), z = rise((x0 + x1) / 2, (y0 + y1) / 2), t = P.pieces[R.things[b.i][0]].tall || 0.6; block(x0 + 0.12, y0 + 0.12, x1 - 0.12, y1 - 0.12, z, z + t, R.tones || ['#5e4732', '#3b2b1f', '#2f2219']); }
     if (!R.shell) for (const d of doors) if (d.near) { const q = (i, o, z) => d.side === 'e' ? [w + o, d.at + i, z] : [d.at + i, h + o, z]; poly([q(-0.15, 0, 0), q(2.15, 0, 0), q(2.15, 1.9, 0), q(-0.15, 1.9, 0)], '#8a6a34'); poly([q(0, 0, 0), q(2, 0, 0), q(2, 1.75, 0), q(0, 1.75, 0)], '#050302'); for (const i of [-0.1, 1.95]) poly([q(i, 0.1, 0), q(i + 0.15, 0.1, 0), q(i + 0.15, 0.1, 1.8), q(i, 0.1, 1.8)], '#a5813f'); name(d, ...q(1, 0.1, 1.5)); }
     const box = { x: sight.x0, y: sight.y0, w: c.width / S, h: c.height / S }; return sketch = { id, draw: (g, x, y) => g.drawImage(c, x + box.x, y + box.y, box.w, box.h) };
@@ -354,6 +392,6 @@ const HallRig = (() => {
   function add(id, r) { ROOMS[id] = r; if (!plans[id]) return; delete plans[id]; if (sketch && sketch.id === id) sketch = null; keep([...Object.values(cache).map(q => q.id), ...Object.keys(running).map(k => k.split('@')[0])].filter(q => q !== id)); }
   function keep(ids) { for (const k in cache) if (!ids.includes(cache[k].id)) delete cache[k]; for (const k in running) if (!ids.includes(k.split('@')[0])) delete running[k]; }
   function forget() { for (const o of [cache, running, shared]) for (const k in o) delete o[k]; sketch = null; }
-  return { PIECES, ROOMS, hides, add, piece: list => Object.assign(PIECES, list), plan, plain, prepareStep, room, keep, forget, assemble, flies: id => { hull = id; }, bytes: () => Object.values(cache).reduce((n, r) => n + r.bytes, 0), UNIT, U };
+  return { PIECES, BITS, ROOMS, WALLS, OUTSIDES, LIGHTS, hides, add, piece: list => Object.assign(PIECES, list), plan, plain, prepareStep, room, keep, forget, assemble, flies: id => { hull = id; }, bytes: () => Object.values(cache).reduce((n, r) => n + r.bytes, 0), UNIT, U };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HallRig;
