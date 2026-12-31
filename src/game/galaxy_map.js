@@ -584,8 +584,9 @@ Object.assign(GAME, {
       g.fillText(label, pt.x, pt.y - 14); g.textAlign = "left";
     } else {
       const cx = W / 2, cy = H / 2, a = Math.atan2(pt.y - cy, pt.x - cx);
-      const ex = clamp(cx + Math.cos(a) * W, inset, W - inset);
-      const ey = clamp(cy + Math.sin(a) * H, inset, H - inset);
+      // where the line to it leaves the picture between the instruments above and below
+      const k = Math.min(W / 390, H / 700), top = Math.min(258 * k, H * 0.32), low = H - Math.min(232 * k, H * 0.32), c = Math.cos(a), n = Math.sin(a);
+      const far = Math.min(c ? (cx - inset) / Math.abs(c) : 1e9, n ? (n < 0 ? cy - top : low - cy) / Math.abs(n) : 1e9), ex = cx + c * far, ey = cy + n * far;
       g.globalAlpha = 0.30; g.lineWidth = 1.5;   // faint guide line from just ahead of the ship toward the edge
       g.beginPath(); g.moveTo(cx + Math.cos(a) * 46, cy + Math.sin(a) * 46); g.lineTo(ex - Math.cos(a) * 13, ey - Math.sin(a) * 13); g.stroke();
       g.globalAlpha = 0.9;
@@ -593,7 +594,7 @@ Object.assign(GAME, {
       g.beginPath(); g.moveTo(10, 0); g.lineTo(-7, -6); g.lineTo(-7, 6); g.closePath(); g.fill();
       g.restore();
       g.globalAlpha = 0.78; g.font = "bold 9px monospace"; g.textAlign = "center";
-      g.fillText(label, clamp(ex, 30, W - 30), ey < inset + 14 ? ey + 18 : ey - 12);
+      g.fillText(label, clamp(ex, 30, W - 30), ey - 12);
       g.textAlign = "left";
     }
     g.restore();
