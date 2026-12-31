@@ -53,7 +53,7 @@ const WAYSIDE = {
 const WAYSIDE_OF = {
   cinder: {
     inn: {
-      name: 'The Red Kettle', who: { name: 'Berit', look: 'way_berit', keeper: 1 },
+      name: 'The Snoring Vent', who: { name: 'Berit', look: 'way_berit', keeper: 1 },
       looks: { rest: ['Guest bed', 'It stands on the warm side of the wall. Nobody has ever asked for a second blanket.'] },
       tales: [[['Boots off, the floor is heated! A bowl costs one story here. What did you see out there?', [['A kiln that burns by itself', 'And has for longer than anybody remembers. My aunt bakes her bread in it, do not tell. Here, eat.'], ['Stone pipes that hum', 'Low, like a cat that is pleased? That means good weather. Take the big spoon.'], ['Smoke, mostly', 'Ha! You looked properly, then. That is what most of it is. Double helping.']]]]],
       after: 'One bowl a day, that is the rule of the house. The pot goes back on the vent for tomorrow.',
@@ -83,6 +83,41 @@ const WAYSIDE_OF = {
     },
     shrine: {
       tales: [[['Ash lies on the stones, thick as a blanket, and three small lamps stand cold.', [['Brush off the ash']]], ['Under it a ring is cut, with a gap at the top. It is warmer than the ground.', [['Light the lamps']]], ['One, two, three. The mountain holds its breath, as if somebody listened.', [['Sit for a while', 'When you get up your feet feel light. In the bowl lies a crystal that was not there before.']]]]],
+    },
+  },
+  sorn: {
+    inn: {
+      name: 'The Last Kettle', who: { name: 'Samira', look: 'way_samira', keeper: 1 },
+      looks: { rest: ['Guest bed', 'Clean sheets, and a bowl of water by the pillow. Out here that is what luxury looks like.'] },
+      tales: [[['In, in, before the sand follows you! A bowl costs one story. What did you see out there?', [['A ship standing on its nose', 'And she did not fall over? My grandfather swore she leans a little more each year. Sit, eat.'], ['Lights under the dunes', 'You too! Everybody says it is the heat. At midnight, I ask you? Here, the thick part of the soup.'], ['Sand. A lot of it', 'Ha! An honest traveller. That one is on the house. They are all on the house, but this one more.']]]]],
+      after: 'One bowl a day, or the caravans get nothing. If the wind has not moved me by tomorrow, knock again.',
+    },
+    hut: {
+      name: 'A hermit’s dome', who: { name: 'Idris', look: 'way_idris' },
+      looks: { read: ['Shelf', 'Jars of sand, forty shades of it, each with the name of a dune.'], rest: ['Cot', 'A mat and a folded sail. It smells of salt, and the sea is nowhere near.'] },
+      tales: [
+        [['A guest! I keep a riddle for guests. I walk all day over the dunes and leave no track.', [['The wind', 'The wind moves half the dune along! Look again.', { no: 1 }], ['The shadow of a cloud', 'A cloud’s shadow. You have waited for one too, I see. Take these, they need less rain than most.'], ['A lizard', 'A lizard signs its name at every step. Try again, the tea is still hot.', { no: 1 }]]]],
+        [['Sit in the shade. My riddle: I am full of holes, and I hold the water of a whole town.', [['A sponge', 'Where would a sponge come from, out here? Try again.', { no: 1 }], ['A net', 'A net holds fish, and we have none of those. Try again.', { no: 1 }], ['A melon field', 'Ha, a field full of holes, and a melon in each! Take these for yours.']]]],
+        [['Before you drink, the riddle. The older I am, the smaller I get, and I was a mountain once.', [['Sand', 'Sand! You are sitting on a mountain range. Take these, plant them in it.'], ['A grandfather', 'I will let that pass. Once more.', { no: 1 }], ['A candle', 'A mountain of wax? Try again, there is no hurry here.', { no: 1 }]]]],
+      ],
+      gift: { seeds: { melon: 3 } },
+    },
+    mill: {
+      name: 'The old sail mill',
+      looks: { pet: ['The miller’s cat', 'Sand-coloured, and warm as a stone. She stayed when the wind and the miller went.'] },
+      tales: [[['Dry beans still lie on the stone, enough for a sack of meal. It would take three turns.', [['Lean on the bar']]], ['Sand grinds, something creaks high up in the sails, and the stone moves. The cat sits up.', [['Once more']]], ['The wind has found the sails again. Now it runs by itself.', [['The last turn', 'Three good turns. In the bin under the stone lie seed beans, dry as ever, enough for a few beds. The cat has gone back to sleep.']]]]],
+      gift: { seeds: { bean: 4 } }, after: 'The stone is still warm, and swept clean of sand. There is nothing left to grind today.',
+    },
+    camp: {
+      name: 'A caravan’s camp', who: { name: 'Jamal', look: 'sorn_hand1' },
+      tales: [[['The caravan went ahead, I am the one who trades. One swap a day, so I still have a cart tomorrow. What have you got?', [['6 wood for a crystal', 'Wood! There is none for two days’ ride. Here, dug out of a ship, they say.', { need: { wood: 6 }, give: { crystal: 1 } }], ['5 stone for 2 ore', 'Good flat ones, for under the wheels. The sand eats wheels. Mind your toes.', { need: { stone: 5 }, give: { ore: 2 } }], ['Just some shade', 'Shade costs nothing, that is the law of the road. And take some cactus fruit, I cannot look at it any more.', { give: { berry: 2 } }]]]]],
+      after: 'One swap a day. But the shade is still free, sit down.',
+    },
+    tower: {
+      tales: [[['A caravan tower, half fallen. The stairs hold. From a hole in the wall an owl looks at you, not at all surprised.', [['Climb up', 'From the top you see it all: every way, every dune, and how the wind has combed them.']]]]],
+    },
+    shrine: {
+      tales: [[['Sand has filled the bowl up to its rim, and three small lamps stand cold.', [['Brush off the sand']]], ['Under it a ring is cut, with a gap at the top, and a wave beneath. Water-glyphs.', [['Light the lamps']]], ['One, two, three. Far below something turns, like a wheel under the ground.', [['Sit for a while', 'When you get up your feet feel light. In the bowl lies a crystal that was not there before.']]]]],
     },
   },
   // Nobody is in a hurry on Dusk, and nobody lets a guest stand in the snow.

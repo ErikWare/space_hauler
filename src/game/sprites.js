@@ -167,10 +167,9 @@ const SURFACE = new Map();
   };
   const GROUND = ['grass_base', 'grass_pebbles', 'soil_tilled', 'crop_harvest', 'road_dirt', 'path_stone', 'water_stream', 'wildflowers'];
   const HOUSES = ['town_house', 'town_house_b', 'town_house_c', 'barn', 'traders_guild', 'city_hall', 'cantina', 'blacksmith'];
-  // Worlds with a layout for the turned camera (content/mira_land.js) have no pictures here.
+  // Worlds with a layout for the turned camera (content/<world>_land.js) have no pictures here.
   // What differs by world: trees (the last one grows on hills), rocks and berries; the three native crops; the houses.
   const WORLDS = {
-    sorn:   { node: ['tree_cactus_a', 'tree_cactus_b', 'tree_acacia', 'tree_joshua', 'rock_sand_a', 'rock_sand_b', 'rock_scrap', 'berry_cactus', 'berry_desertfig'], crop: ['melon', 'bean', 'pear'] },
     vesper: { node: ['tree_jungle_a', 'tree_jungle_b', 'tree_fern', 'tree_crystal', 'rock_a', 'rock_crystal', 'rock_b', 'berry_glow', 'berry_vine'], crop: ['glowfruit', 'grape', 'corn'] },
     selene: { node: ['tree_crystal_b', 'tree_lichen', 'tree_dead', 'tree_crystal_a', 'rock_moon_a', 'rock_moon_b', 'rock_meteor', 'berry_glow', 'berry_dome'], crop: ['sprout', 'tuber', 'domeberry'],
       houses: ['shelter', 'apartment', 'barracks', 'hangar', 'cargo_bay', 'ctrl_tower', 'med_bay', 'power_station'] },   // the moon base
