@@ -21,7 +21,7 @@
 // other side. It takes nobody in again before they have left it, or have stood in it for a while and mean it.
 const STATION_WALK = (() => {
   'use strict';
-  const T = 48, AHEAD = 4, IN = 0.35, FROM = 0.5, ON = 1.2, MEANT = 0.9, STEP = 0.3, NEAR = 0.6, PUSH = 0.12, SOON = 7, INK = '#f0dfbb', BRASS = '#d9a452';   // AHEAD: ms of a frame for the halls next door; IN: how deep in a doorway one is through; FROM, ON: where one comes out, and how far one walks on, tiles; MEANT: s. On land, before a house: STEP: where one comes out; NEAR: how close to the door one has to be, and PUSH: how long to push on, s, to go in; SOON: from how far its room is built, tiles
+  const T = 48, AHEAD = 4, IN = 0.35, FROM = 0.5, ON = 1.2, MEANT = 0.9, STEP = 0.3, PUSH = 0.12, SOON = 7, INK = '#f0dfbb', BRASS = '#d9a452';   // AHEAD: ms of a frame for the halls next door; IN: how deep in a doorway one is through; FROM, ON: where one comes out, and how far one walks on, tiles; MEANT: s. On land, before a house: STEP: where one comes out; PUSH: how long to push on, s, to go in; SOON: from how far its room is built, tiles
   function create(station, host) {
     const { places } = station, parts = { ...station.parts }, isPart = act => !!parts[act], roomOf = part => (station.key || 'walk') + '_' + part, isLand = id => !!parts[id].land, wide = Object.keys(parts).some(isLand), farms = {}; let S = null, part = null, way = null, stood = 0, list = false, busy = false, hull = null, held = null;
     const lay = id => { if (!isLand(id)) RoomRig.add(roomOf(id), { ...station.hall, ...parts[id], doors: parts[id].doors.map(d => ({ ...d, sign: parts[d.to].name.toUpperCase() })) }); }; for (const id in parts) lay(id);
@@ -80,8 +80,8 @@ const STATION_WALK = (() => {
     }
     // On land: whoever pushes on against an open door is through; the room behind the nearest one is built ahead.
     function outside(dt, w, p, at) {
-      const rel = d => ({ d, deep: (d.mid.x - at.x) * d.out[0] + (d.mid.y - at.y) * d.out[1] - 0.5, side: Math.abs((d.mid.x - at.x) * d.out[1] - (d.mid.y - at.y) * d.out[0]), far: Math.hypot(d.mid.x - at.x, d.mid.y - at.y) }), near = doorsOf(part).map(rel).sort((a, b) => a.far - b.far)[0]; if (!near || w.fadeDir) return;
-      const { d, deep, side } = near, on = OVERWORLD.steered() && deep > 0 && deep < NEAR && side < d.wide / 2 && p.vx * d.out[0] + p.vy * d.out[1] > 0.5; stood = on ? stood + dt : 0; if (stood > PUSH) return through(d.to);
+      const near = doorsOf(part).map(d => ({ d, ...HallRig.before(d, at.x, at.y, p.vx, p.vy) })).sort((a, b) => a.far - b.far)[0]; if (!near || w.fadeDir) return;
+      const { d } = near; stood = OVERWORLD.steered() && near.into ? stood + dt : 0; if (stood > PUSH) return through(d.to);
       if (near.far < SOON && !w.sculpt) { hold(d.to); ready(d.to, AHEAD); }
     }
     const far = (to, p, w) => { const m = doorOf(part, to).mid; return Math.hypot(m.x * T + w.room.x - p.x, m.y * T + w.room.y - p.y); };
