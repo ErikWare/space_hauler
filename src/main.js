@@ -3204,6 +3204,7 @@ Object.assign(GAME, {
     this.startBattleMatch("ctrl_2x2", { seed: 99, economy: "free", noiseGroups: 0, aiDifficulty: "easy" });
     if (this.state.regions.length !== 4) throw new Error("2×2 must be 4 regions: " + this.state.regions.length);
     if (!this.state.battle.rules.surveyAllowed) throw new Error("control map should allow survey");
+    if (!this.state.sites.length || !this.state.sites.every(t => t.name && this.siteLore(t).length === 2)) throw new Error("every site of an arena has its name and history");
     // exit restores campaign world under title flag path
     this.exitBattleToTitle();
     s = this.state;
