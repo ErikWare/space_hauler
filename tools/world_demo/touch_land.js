@@ -136,7 +136,8 @@ const OWN = {
     },
     marks: g => marks(g, [['basin', 'lm_selene_ear'], ['landing', 'lm_selene_rocket'], ['landing', 'lm_selene_eye']]),
     wall: g => marks(g, [['grove', 'lm_selene_wall']]),
-    async rooms(g) { await walk(g, 'road'); await CAVES.inside(g, 'h4'); await walk(g, 'town'); for (const id of ['h6', 'guild', 'cantina']) await CAVES.inside(g, id); },
+    async rooms(g) { await walk(g, 'road'); await CAVES.inside(g, 'h4'); await walk(g, 'town'); await CAVES.inside(g, 'h6'); },
+    async rooms2(g) { await walk(g, 'town'); for (const id of ['guild', 'cantina']) await CAVES.inside(g, id); },
   },
 }[KEY], OLD = { cinder: 1, dusk: 1, vesper: 1, selene: 1 }[KEY] && require('./old_' + KEY + '.json')[KEY];
 if (OLD) PLAY.kept = async g => {   // a save in which the build before had all of this world opened: everything as it was, and still there after a night and a flight
