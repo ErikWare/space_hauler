@@ -29,6 +29,12 @@ for (const k of KEYS) {
   { sv.time = 9; const F = I('fieldOf')(w()), all = Object.values(F.crops); all.forEach(c => { c.prog = 0; c.wet = c.over = 0; }); sv.weather = 'clear'; const n = go('Not now')[0]; sv.weather = 'rain'; const r = go('Not now')[0]; if (!R || !R.moist && !R.piece) { ck(/^(One bed is|\d+ beds are) still dry\./.test(n), k + ': says first how many beds are dry: ' + n); ck(/^No bed is dry\./.test(r), k + ': in the rain none is: ' + r); } }
   sv.weather = 'clear'; sv.time = 23.9; go('Sit down'); const d = sv.day; until(s, () => sv.day > d, 20); until(s, () => !w().fadeDir && !w().fade, 9); ck(sv.day === d + 1 && !p.sit && !p.off, k + ': midnight comes to him on the bench too');
 }
+for (const k of KEYS) {
+  // ── scars: as she came down, until the next morning; mended all the same ──
+  const s = S(), fly = left => { s.onPlanet = false; s.hp.hull = s.hp.hullMax * left; s.hp.armor = s.hp.armorMax * left; s.fuel = 1; land(s, k); }, ship = () => I('onLand')(w()).find(q => q.id === 'ship'), laid = () => w().room.plan.placed.get(ship().key);
+  fly(1); ck(!ship().o.damage, k + ': no scars after a calm flight'); fly(0.95); ck(!ship().o.damage, k + ': nor after a scratch'); fly(0.3); ck(near(ship().o.damage, 0.7, 1e-6) && laid().o.damage === ship().o.damage, k + ': scars after a hard flight'); ck(s.hp.hull === s.hp.hullMax && s.hp.armor === s.hp.armorMax && s.fuel === s.fuelMax, k + ': hull and tank are full at once');
+  O._newDay(w(), true); ck(!ship().o.damage && !laid().o.damage, k + ': gone the next morning'); until(s, () => false, 1); fly(0.3); O.launch(s); until(s, () => !s.onPlanet, 5); ck(!s.onPlanet, k + ': lifting off at once works'); fly(1); ck(!ship().o.damage, k + ': and the next calm landing shows none');
+}
 { // a day of work on land of one's own is minutes of play, whatever the hour
   const s = S(), sv = land(s, 'mira'), c0 = GAME.clock ? GAME.clock() : 0; ck(LAND.workDay === 20, 'a day of work is 20 minutes'); sv.time = 18; for (let i = 0; i < 200; i++) { GAME.state.t += DT; O.tick(DT, s); } ck(near(GAME.clock() - c0, 10, 0.1), 'the clock of the lands is play time'); ck(near(sv.time, 18.25, 0.01), 'ten seconds are a quarter of an evening hour, not ' + sv.time.toFixed(2)); }
 console.log(fails.length ? fails.map(f => 'FAIL  ' + f).join('\n') : 'evening: ' + KEYS.length + ' worlds, all green'); process.exitCode = +!!fails.length;
