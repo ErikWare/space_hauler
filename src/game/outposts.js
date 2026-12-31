@@ -247,7 +247,7 @@ Object.assign(GAME, {
     if (o.owner === "player") return;
     if (this.isStrong(o) && this.guardsAt(o).length) { o.hull = 1; return; }
     this.captureOutpost(o);
-    this.pushEvent(s, this._polOutpostName(o) + " captured by player!", "#22cccc");
+    this.pushEvent(s, this._polOutpostName(o) + " captured by you!", "#22cccc");
     if (ForgeCombat.getLock().targetId === o.id) ForgeCombat.clearLock();
   },
 

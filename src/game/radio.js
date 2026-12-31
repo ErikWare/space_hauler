@@ -515,14 +515,14 @@ Object.assign(GAME, {
       const wrapped = this._radioWrap(g, ln.text, maxTextW);
       const blockH = wrapped.length * lineH + 2;
       ty -= blockH;
-      if (ty + blockH < logTop) break;
+      if (ty < logTop && i < entries.length - 1) break;   // an older one whole or not at all
       g.globalAlpha = fade;
       let c = ln.col || "#f0f4fa";
       if (c === "#c8d0dc" || c === "#9aa7b8" || c === "#5a6578" || c === "#7f8ea6") c = "#f0f4fa";
       g.fillStyle = c;
       for (let li = 0; li < wrapped.length; li++) {
         const ly = ty + 9 + li * lineH;
-        if (ly < logTop - 2 || ly > logBottom + 4) continue;
+        if (ly < logTop + 7 || ly > logBottom + 4) continue;   // whole lines only
         g.fillText(wrapped[li], logX, ly);
       }
     }

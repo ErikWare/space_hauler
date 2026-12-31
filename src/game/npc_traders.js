@@ -476,7 +476,7 @@ Object.assign(GAME, {
       this._provokeTrader(t);
       if (res.hit && !res.deferred) {
         AUDIO.play(preShield > 0 ? "hit_shield" : "hit_armor");
-        const tag = res.crit ? "CRIT " + res.damage : res.glancing ? "graze " + res.damage : "-" + res.damage;
+        const hurt = Math.round(res.damage), tag = res.crit ? "CRIT " + hurt : res.glancing ? "graze " + hurt : "-" + hurt;
         toast(tag, res.crit ? "#ffd27a" : res.glancing ? "#9aa7b8" : "#ff8f6b");
         burst(t.x, t.y, preShield > 0 ? "#7df9ff" : "#ffb020", 6);
       }
