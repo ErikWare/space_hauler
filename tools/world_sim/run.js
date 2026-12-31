@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // The world builder's economy, played by numbers:  node tools/world_sim/run.js
 // Three players (only flies, only farms, half and half) buy what pays back soonest, and what the next stage asks for. Exit 1 if a rule at the end is broken.
-// game.js: the game's own numbers, read from its source. table.js: what the game does not have yet. Here: what a person does with them.
-const G = require('./game.js'), { THINGS, LAND } = require('./table.js');
+// game.js: the game's own numbers, read from its source; what can be built is src/content/buildings.js. Here: what a person does with them.
+const G = require('./game.js'), { LAND } = G, THINGS = Object.fromEntries(Object.entries(G.THINGS).filter(([, t]) => t.draw));   // what takes no power earns nothing
 
 const ASSUME = {
   hands: 0.5,        // of the time on the beds and in the wood the hero really works; the rest goes on drawing strokes, changing tools, looking
@@ -69,7 +69,7 @@ function income(s, p) {
 // ── buying ──
 const empty = () => ({ t: 0, spent: 0, areas: [], tools: 1, ship: 0, plots: [], home: { sprinkler: 0 }, stock: { wood: 0, stone: 0 } });
 const copy = s => JSON.parse(JSON.stringify(s)), add = (c, d) => { for (const k in d) if (typeof d[k] === 'number') c[k] = (c[k] || 0) + d[k]; };
-const priceOf = k => k === 'sprinkler' ? { gold: G.PIECES.sprinkler.cost.credits, ore: G.PIECES.sprinkler.cost.ore, crystal: G.PIECES.sprinkler.cost.crystal } : (({ gold, wood, stone }) => ({ gold, wood, stone }))(THINGS[k]);
+const priceOf = k => (({ gold, wood, stone, ore, crystal }) => ({ gold, wood, stone, ore, crystal }))(THINGS[k]);
 // Clearing a third of an area for a station: its trees and rocks give wood and stone, and cost time.
 const third = node => ASSUME.area * G.wild[node] / LAND.sites;
 function claim(s, cost) { add(cost, LAND.deed(s.areas.length)); s.areas.push({ st: 0, n: {} }); }

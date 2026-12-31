@@ -1,18 +1,10 @@
 // Mira in three bare areas, checked; check_world.js runs it too: node tools/world_demo/check_areas.js   (0 = all green)
 // Every way there and back, every door, person and thing in reach on foot, and the walk from the pad to the town by one tap on the map.
 // Plays the page's own code, without drawing.
-const fs = require('fs'), path = require('path'), vm = require('vm');
-const page = fs.readFileSync(path.join(__dirname, 'areas_demo.html'), 'utf8'), fails = [], ck = (c, m) => { if (!c) fails.push(m); };
+const { page, load } = require('./areas_page.js'), fails = [], ck = (c, m) => { if (!c) fails.push(m); };
 ck(!/<script[^>]+src=|<link|https?:\/\/[^\s"'<>)]+\.(js|css|png|woff)/.test(page), 'the page asks for nothing from outside');
 ck(/<title>Mira areas test<\/title>\s*<meta name="claude:search" content="[^"]+\.">/.test(page), 'title and description');
-const noop = () => {}, ctx2d = () => new Proxy({}, { get: (o, k) => k in o ? o[k] : k === 'measureText' ? s => ({ width: s.length * 7 }) : k === 'getTransform' ? () => ({ a: 2, d: 2, e: 0, f: 0 }) : k === 'createImageData' ? (a, b) => ({ data: new Uint8ClampedArray(a * b * 4) }) : k.startsWith('create') ? () => ({ addColorStop: noop }) : noop, set: (o, k, v) => (o[k] = v, true) });
-const canvas = () => ({ width: 780, height: 1688, style: {}, getContext: k => k === '2d' ? ctx2d() : null, addEventListener: noop, getBoundingClientRect: () => ({ width: 390, height: 844 }) });
-const box = { console, performance, URLSearchParams, setTimeout, Image: class {}, innerWidth: 390, innerHeight: 844, devicePixelRatio: 2, location: { search: '' }, getComputedStyle: () => ({}), addEventListener: noop, requestAnimationFrame: noop, document: { createElement: canvas, getElementById: canvas, addEventListener: noop } };
-box.window = box.globalThis = box; vm.createContext(box);
-const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).filter(s => !s.startsWith('/* vendor/')), last = scripts.length - 1;
-scripts[last] = 'RoomRig.available = () => true; LandRig.prepareStep = () => 0; LandRig.ready = () => null;' + scripts[last];   // the page, without a graphics card
-vm.runInContext(scripts.join('\n;\n') + '\n;globalThis.OUT = { OVERWORLD, LandRig, LandAreas, MIRA_AREAS, S, DEMO, input };', box, { timeout: 60000 });
-const { OVERWORLD, MIRA_AREAS, S, DEMO, input } = box.OUT, T = 48, DT = 1 / 60, A = MIRA_AREAS.areas, world = () => OVERWORLD._world(), run = (until, most = 30) => { let t = 0; while (t < most && !until()) { DEMO.step(DT); t += DT; } return t; }, area = () => world().room.area;
+const { OVERWORLD, MIRA_AREAS, S, run, world, T } = load(), A = MIRA_AREAS.areas, area = () => world().room.area;
 run(() => !world().fadeDir, 5);
 
 // ── the data, and what can be reached on foot ──
