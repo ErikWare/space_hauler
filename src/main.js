@@ -3550,14 +3550,15 @@ if (HEADLESS) {
     // inset leaves a band outside the drawn area that the game's own background
     // fill never touches, so stale pixels from a pre-inset frame linger in the
     // notch strip forever.
+    // On foot the world says when a picture is due (30 a second at most); until then the last one stays.
+    const s = GAME.state, rests = ART.ready && (s.onPlanet || STATION_ROOM.here(s)) && !s.titleOpen && !s.warpOverlay && !OVERWORLD.due(now);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#05070d";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (!rests) { ctx.fillStyle = "#05070d"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
     ctx.setTransform(renderScaleX, 0, 0, renderScaleY, renderOffX, renderOffY);
     if (!ART.ready) { drawLoadingScreen(ctx); return; }   // hold the first frames until PNG art settles
     try {
       if (!overlayActive()) applyAim();
-      const t0 = performance.now(); GAME.update(dt); const t1 = performance.now(); GAME.draw(ctx);
+      const t0 = performance.now(); GAME.update(dt); const t1 = performance.now(); if (!rests) GAME.draw(ctx);
       took.logic = t1 - t0; took.draw = performance.now() - t1; took.gap = now - before; FLIGHT.pace(took.logic + took.draw, took.gap);
     }
     catch (e) { if (threw++ < 3) setTimeout(() => { throw e; }, 0); }

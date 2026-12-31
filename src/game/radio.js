@@ -252,7 +252,7 @@ Object.assign(GAME, {
         fight: [name + " — Hostility exceeds model. Adapt."],
         hull: [name + " — Pain is information. Do not discard it."],
         tow: [name + " — Mass accepted."],
-        story: [name + " — Sive already knows the ending. Surprise her."],
+        story: [name + " — Sive already knows the ending. Surprise them."],
       },
     };
     const p = packs[fac] || packs.krag;

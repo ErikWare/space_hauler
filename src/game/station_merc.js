@@ -44,7 +44,7 @@ const STATION_RANK_LADDER = [
     tag: "CROWN",   ask: "Station crown. Only a full six-drone deck clears this. [wing ≥ 6 · Eclipse]" },
 ];
 
-// Base reward by territory danger (1–9). Rank multiplies via rewardK.
+// Base reward by the danger (1–9) of the target. Rank multiplies via rewardK.
 const STATION_MERC_BASE_REWARD = {
   1: 280, 2: 360, 3: 480, 4: 650, 5: 900, 6: 1200, 7: 1600, 8: 2200, 9: 3000,
 };
@@ -163,9 +163,7 @@ Object.assign(GAME, {
     if (!q) return null;
     delete q._storyWhere;
 
-    const danger = this._stationDanger(st);
-    const base = STATION_MERC_BASE_REWARD[danger] || STATION_MERC_BASE_REWARD[5];
-    const reward = Math.round(base * (spec.rewardK || 1) / 5) * 5;
+    const reward = Math.round(STATION_MERC_BASE_REWARD[this._questDanger(q)] * spec.rewardK / 5) * 5;
     const f = STATION_FIXERS[spec.stationId];
     const stName = (st.name || ("Station " + spec.stationId)).toUpperCase();
 
@@ -186,7 +184,6 @@ Object.assign(GAME, {
         ? ` [requires escort wing ≥ ${spec.minEscortCap}]`
         : "");
     q.reward = reward;
-    q.difficulty = Math.min(3, 1 + ((danger / 3) | 0));
 
     // Refresh brief dialogue with live danger flavour
     const sc = VN_SCENES["merc_brief_" + spec.id];
