@@ -1299,6 +1299,7 @@ const OVERWORLD = (() => {
   }
   const ringStops = ({ vault: v }, x, y) => LandmarkRig.ringHit(v.turn, x - v.x, (y - v.y) / v.flat * SY), atPlinth = ({ vault: v }, x, y) => Math.hypot(x - v.x, (y - v.y) / v.flat) < 141;   // inside the ring of stones
   const vaultHint = () => hasRing(w.key) || atPlinth(w, w.player.x, w.player.y) ? null : 'The stones turn: go in when the gap comes round to you';
+  const panelLit = world => titled() || world.vault.end > 2.6;
   const ENDING = 4.2;   // s of light before the story takes over
   function tickVault(dt) {
     const v = w.vault, p = w.player, d = dt * RING_TURN; v.turn += d;
@@ -1307,7 +1308,7 @@ const OVERWORLD = (() => {
     if (v.end == null) { if (ringsFound() < 6) return; v.end = 0; p.path = p.act = null; ptr = null; }
     const t0 = v.end, past = t => t0 < t && v.end >= t; v.end += dt;
     for (let i = 0; i < 6; i++) if (past(0.3 + i * 0.35)) sfx('ow_pick');
-    if (past(2.6)) { cam.shake = 5; sfx('ow_quest'); burst(v.x, v.y - 230, '#9fe8ff', 30); }
+    if (past(2.6)) { cam.shake = 5; sfx('ow_quest'); if (v.panel) rebuildSolid(w); burst(v.x, v.panel ? v.panel[1] * T : v.y - 230, '#9fe8ff', 30); }
     if (past(ENDING)) {
       const world = w, done = () => { world.sv.flags.ending = 1; world.vault.end = null; world.card = { text: TITLE, sub: 'The title is yours on every world.', t: 3.2, at: 0.68 }; sfx('ow_quest'); autosave(); };
       paintEnding(); if (typeof GAME === 'undefined' || !GAME.vnStart || !GAME.vnStart('warden_01', done)) done();
@@ -1348,7 +1349,7 @@ const OVERWORLD = (() => {
     }
     const v = w.vault, h = v.pics, R = LandmarkRig.ROOM, out = [], add = (pic, x, y, sort) => { if (pic) out.push({ kind: 'part', pic, veil: 1, at: [v.x + x, v.y + y], x: v.x + x, y: v.y + (sort == null ? y : sort) }); };
     if (!h || !h.floor) return [{ kind: 'part', plain: true, x: v.x, y: v.y - 9e3 }];   // no WebGL
-    const sel = w.key === 'selene', slab = sel ? R.panel : R.wall, lit = sel && (titled() || v.end > 2.6);
+    const sel = w.key === 'selene', slab = sel ? R.panel : R.wall, lit = sel && panelLit(w);
     add(h.floor, 0, 0, -9e3); add(h.wall, R.wall.x, R.wall.y, -8e3); if (sel) add(lit ? h.panel_lit : h.panel, slab.x, slab.y, -7e3);
     LandmarkRig.SETS.forEach((k, i) => { const q = (sel ? R.sockets : R.niches)[i]; if (hasRing(k) && (!sel || titled() || v.end > 0.3 + i * 0.35)) add(h.small[i], slab.x + q.x, slab.y + q.y, -6e3); });
     add(h.plinth, 0, 0); if (!hasRing(w.key)) add(h.own, R.relic.x, R.relic.y + Math.sin(w.dayT * 2) * 2, 0.1);
@@ -1530,6 +1531,7 @@ const OVERWORLD = (() => {
       if (e.look) { put(e, key, { id: e.look.id, x: e.look.X, y: e.look.Y, o: { ...e.look.o, kind: e.kind === 'chest' ? +e.opened : e.look.many } }); return; }
       (LandAreas.stand(e, set, { ...e.turned, ...(e.kind === 'ship' && hull ? { hull } : null), ...(e.sealed ? { kind: +!!(sv.flags.vault_open && !(world.scene && world.scene.t < 2.5)) } : null) }) || []).forEach((q, k) => { if (e.solid || e.kind === 'door' || LandPieces.PIECES[q.id].walk) put(k ? null : e, key + (k ? '/' + k : ''), q); });
     });
+    if (world.vault && world.vault.panel) out.push({ key: 'panel', id: panelLit(world) ? 'vault_panel_lit' : 'vault_panel', x: world.vault.panel[0], y: world.vault.panel[1] });
     for (const [k, [id, x, y, o]] of Object.entries((world.ruled || {}).stands || {})) out.push({ key: 'rule/' + k, id, x, y, o });
     if (home) for (const [piece, p] of Object.entries(PIECES)) for (const i in sv[p.at]) { const x = i % MW, y = (i / MW) | 0, key = p.at + i; if (p.at === 'domes') for (let n = 0; n < 4; n++) out.push({ key: key + '/' + n, id: 'dome', x: x + (n & 1 ? 1 : -1), y: y + (n & 2 ? 1 : -1), o: { kind: n } }); else out.push({ key, id: piece, x, y }); }
     return out;
@@ -1562,7 +1564,7 @@ const OVERWORLD = (() => {
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const k = plan.ground(x, y); ground[idx(x, y)] = k !== 'water' && !plan.bare(x, y) ? G.WALL : k in KIND ? KIND[k] : k === 'stone' ? G.PATH : G.ROAD; }
     for (const t of plan.finds) { const name = t.o.find.id || 'f_' + id + '_' + t.x0 + '_' + t.y0, e = { id: name, look: t, tx: t.x0, ty: t.y0, solid: true, opened: !!top.sv.flags[name], ...t.o.find, x: t.at.x, y: t.at.y }; if (t.o.find.kind !== 'node' || !def.sites) ground[idx(t.x0, t.y0)] = G.PATH; E.push(e); byId[name] = e; }
     const m = mapOf(top, id), K = def.below || CAVES.KINDS[def.ikind], world = Object.assign(Object.create(top), { top, tract: tractOf(top, id), met: LandWilds.met(def, top.sv.day, top.sv.areas[id]), plan: { ...top.plan, size: [MW, MH] }, ground, reserved: new Uint8Array(MW * MH), farmable: new Uint8Array(MW * MH), E: [...E, ...npcs, top.player], npcs, animals: null, pen: null, plots: [], marks: E.filter(e => e.kind === 'landmark'), byId, cw: m.cw, ch: m.ch, seen: m.seen, seenN: m.seenN, trails: [], rig: null, vault: null, scene: null, staticSorted: null, models: [],
-      dlg: null, journal: null, bigMap: false, card: null, tip: null, near: null, hint: null, trip: null, sculpt: false, held: 0, lookAt: -1, lookX: 0, lookY: 0, fade: 0, fadeDir: 0, afterFade: null, calm: false, messy: 0, room: { b: null, area: id, plan, x: 0, y: 0, pics: landPics(plan) } }, def.ikind && { interior: K, ikind: def.ikind, def: indoorsOf(top.def, K), life: null, ...(def.vault ? { vault: { x: LandVault.MID[0] * T, y: LandVault.MID[1] * T, flat: 1, turn: 0, pics: {}, end: null } } : null) });
+      dlg: null, journal: null, bigMap: false, card: null, tip: null, near: null, hint: null, trip: null, sculpt: false, held: 0, lookAt: -1, lookX: 0, lookY: 0, fade: 0, fadeDir: 0, afterFade: null, calm: false, messy: 0, room: { b: null, area: id, plan, x: 0, y: 0, pics: landPics(plan) } }, def.ikind && { interior: K, ikind: def.ikind, def: indoorsOf(top.def, K), life: null, ...(def.vault ? { vault: { x: LandVault.MID[0] * T, y: LandVault.MID[1] * T, flat: 1, turn: 0, pics: {}, end: null, panel: def.panel } } : null) });
     if (def.vault) { const [x, y] = LandVault.MID, e = byId.ring = { id: 'ring', kind: 'ring', name: LandmarkRig.RELIC[top.key].name, x: x * T, y: y * T, tx: x, ty: y, box: { x0: (x - 0.8) * T, y0: (y - 0.8) * T, x1: (x + 0.8) * T, y1: (y + 0.8) * T, high: 1.6 } }; world.E.push(e); }
     rebuildSolid(world); clearSpots(world); settleFolk(world); [MW, MH] = size; return world;
   }
