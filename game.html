@@ -27779,12 +27779,12 @@ Object.assign(GAME, {
     if (typeof this.openSlotBusy === "function" && this.openSlotBusy(s)) {
       toast("you already have open-bay work — finish or drop it", "#ff5060"); sfx("warn"); return false;
     }
-    c.status = "active";
+    c.status = "active"; c.seed = (rnd() * 1e9) | 0;
     const board = s.stationContracts[c.stationId];
     if (board) { const i = board.indexOf(c); if (i >= 0) board.splice(i, 1); }
     s.contracts.push(c);
     if (c.type === "escort") this._spawnEscort(c);
-    else if (c.type === "bounty") this._spawnBountyTarget(c);
+    else if (c.type === "bounty") this._sendContractSquad(c);
     else if (c.type === "defense") { c.raidHp = CONTRACTS.defenseHp; c.raidHpMax = CONTRACTS.defenseHp; this._spawnDefenseWave(c); }
     toast("CONTRACT ACCEPTED", "#57d1c9"); sfx("buy");
     return true;
@@ -27834,44 +27834,48 @@ Object.assign(GAME, {
     s.escorts.push(e);
     c.escortNpcId = e.id;
   },
-  _spawnBountyTarget(c) {
-    const st = this._contractStation(c), s = this.state;
-    const a = rnd() * TAU, d = CONTRACTS.bountySpawnMin + rnd() * (CONTRACTS.bountySpawnMax - CONTRACTS.bountySpawnMin);
-    const pos = { x: st.pos.x + Math.cos(a) * d, y: st.pos.y + Math.sin(a) * d };
-    let lead;
-    if (c.difficulty <= 1) {                 // lone elite
-      const dlSolo = getDangerLevel(pos.x, pos.y);
-      lead = ForgeFaction.generateAlienShip(c.targetFaction, "elite", {
-        rng: rnd, x: pos.x, y: pos.y, isLeader: true, role: "officer", danger: dlSolo,
-      });
-      applyDangerToShip(lead, dlSolo);
-      s.aliens.push(lead);
-    } else {                                 // leader + 2 guards / flagship + 5 guards
-      const dl = getDangerLevel(pos.x, pos.y);
-      const grp = ForgeFaction.generateGroup(c.targetFaction, pos,
-        { rng: rnd, leaderTier: "elite", followerCount: c.difficulty >= 3 ? 5 : 2,   // CONFIG.spawn may allow fewer here
-          packRole: c.difficulty >= 3 ? "peer" : "escort", danger: dl });
-      lead = grp.leader;
-      applyDangerToShip(lead, dl);
-      s.aliens.push(lead);
-      for (const f of grp.followers) { applyDangerToShip(f, dl); s.aliens.push(f); }
+  // The ships of a bounty or of the raid wave under way: the same ones every time, by the contract's own number, so a save only
+  // holds what is left of them. left: [{ i: which one, x, y, frac: { shield, armor, hull } }] of a saved contract, else all of them.
+  _sendContractSquad(c, left) {
+    const s = this.state, st = this._contractStation(c), raid = c.type === "defense", rng = ForgeItemSystem.seedRng(c.seed + (c.raidWave || 0)), K = CONTRACTS;
+    const a = rng() * TAU, d = raid ? K.defenseWaveDist + rng() * 200 : K.bountySpawnMin + rng() * (K.bountySpawnMax - K.bountySpawnMin);
+    const pos = { x: st.pos.x + Math.cos(a) * d, y: st.pos.y + Math.sin(a) * d }, danger = getDangerLevel(pos.x, pos.y), solo = !raid && c.difficulty <= 1;
+    const faction = raid ? CONFIG.factions[(rng() * CONFIG.factions.length) | 0] : c.targetFaction;
+    const grp = solo ? { leader: ForgeFaction.generateAlienShip(faction, "elite", { rng, x: pos.x, y: pos.y, isLeader: true, role: "officer", danger }), followers: [] }
+      : ForgeFaction.generateGroup(faction, pos, raid ? { rng, followerCount: 2, danger }   // one squad a wave: a leader and two more
+        : { rng, leaderTier: "elite", followerCount: c.difficulty >= 3 ? 5 : 2, packRole: c.difficulty >= 3 ? "peer" : "escort", danger });   // CONFIG.spawn may allow fewer here
+    const lead = grp.leader, all = [lead, ...grp.followers];
+    all.forEach((al, i) => { applyDangerToShip(al, danger); al._contractId = c.id; al._contractShip = i; });
+    if (!raid) {
+      lead.name = c.targetName;                // forge draws leader names above the hull bar
+      for (const L of ["shield", "armor", "hull"]) { lead.hp[L] *= 3; lead.hp[L + "Max"] *= 3; }
+      if (c.difficulty >= 3) lead._flagship = true;   // 1.4× hull echo + magenta trail (game-side)
+      c.targetId = lead.id;
     }
-    lead.name = c.targetName;                // forge draws leader names above the hull bar
-    for (const L of ["shield", "armor", "hull"]) { lead.hp[L] *= 3; lead.hp[L + "Max"] *= 3; }
-    if (c.difficulty >= 3) lead._flagship = true;   // 1.4× hull echo + magenta trail (game-side)
-    lead._bounty = true;
-    c.targetId = lead.id;
+    const squad = left ? all.filter((al, i) => { const r = left.find(r => r.i === i); if (r) { al.x = r.x; al.y = r.y; for (const L in r.frac) al.hp[L] = al.hp[L + "Max"] * r.frac[L]; } return r; }) : all;
+    s.aliens.push(...squad);
+    if (raid && squad.length) ForgeFaction.activateGroup(squad[0], squad);
   },
   _spawnDefenseWave(c) {
-    const st = this._contractStation(c), s = this.state;
-    c.raidWave += 1;
-    const fac = CONFIG.factions[(rnd() * CONFIG.factions.length) | 0];
-    // one squad a wave: a leader and two more
-    const a = rnd() * TAU, d = CONTRACTS.defenseWaveDist + rnd() * 200, pos = { x: st.pos.x + Math.cos(a) * d, y: st.pos.y + Math.sin(a) * d }, dl = getDangerLevel(pos.x, pos.y);
-    const grp = ForgeFaction.generateGroup(fac, pos, { rng: rnd, followerCount: 2, danger: dl }), squad = [grp.leader, ...grp.followers];
-    for (const al of squad) { applyDangerToShip(al, dl); al._contractId = c.id; s.aliens.push(al); }
-    ForgeFaction.activateGroup(grp.leader, squad);
+    c.raidWave += 1; this._sendContractSquad(c);
     toast(`RAID WAVE ${c.raidWave}/${c.raidNeeded} INBOUND`, "#ff8a3c"); sfx("warn");
+  },
+
+  // ---- saved: the running contract as it stands, its freighter, and what is left of its ships ----
+  serializeContracts() {
+    const s = this.state, part = (h, L) => h[L + "Max"] > 0 ? Math.max(0, h[L] / h[L + "Max"]) : 0;
+    return s.contracts.map(c => ({ ...c, freighter: s.escorts.find(e => e.contractId === c.id) || null,
+      left: s.aliens.filter(a => a._contractId === c.id && a.hp.hull > 0).map(a => ({ i: a._contractShip, x: a.x, y: a.y, frac: { shield: part(a.hp, "shield"), armor: part(a.hp, "armor"), hull: part(a.hp, "hull") } })) }));
+  },
+  loadContracts(list) {
+    const s = this.state; this.initContracts(s);
+    for (const { freighter, left, ...c } of list || []) {
+      s.contracts.push(c); this._nextContractId = Math.max(this._nextContractId, c.id + 1);
+      if (c.status !== "active") continue;
+      if (freighter) { freighter.id = c.escortNpcId = "esc_" + this._nextEscortId++; s.escorts.push(freighter); }
+      if (c.type === "bounty") this._sendContractSquad(c, left.some(r => r.i === 0) ? left : null);   // without its target it could never end
+      else if (left.length) this._sendContractSquad(c, left);
+    }
   },
 
   // ---- event hooks (wired from player.js / economy.js) ----
@@ -41687,6 +41691,7 @@ Object.assign(GAME, {
       // ---- station region quests (game/quests.js) ----
       quests: (s.quests || []).map(q => this._serializeQuest(q)),   // held quests incl. tier/boost progress
       activeQuestId: s.activeQuestId != null ? s.activeQuestId : null,
+      contracts: this.serializeContracts(),   // the running combat contract (game/contracts.js)
       mercCompleted: (s.mercCompleted || []).slice(),   // merc spec IDs completed, never reoffered (game/merc_quests.js)
       // ---- territory objectives (game/objectives.js) ----
       territoryObjectives: this._serializeObjectives(),   // pirate/battle counters + one-time milestone flags
@@ -41957,6 +41962,7 @@ Object.assign(GAME, {
       s.nextQuestId = 1 + s.quests.reduce((m, q) => Math.max(m, q.id || 0), 0);
       s.activeQuestId = s.quests.some(q => q.id === data.activeQuestId) ? data.activeQuestId : null;
     }
+    this.loadContracts(data.contracts);   // absent in older saves: none runs
     // Guided onboarding ore marks are session fields (not in the save blob).
     // Re-seed them after quests restore so a mid-rung load still has a target.
     if (this.ensureTutorOreField) this.ensureTutorOreField();
@@ -69427,6 +69433,27 @@ Object.assign(GAME, {
     if (def2.status !== "failed") throw new Error("overrun station should fail the contract");
     if (s.contracts.length) throw new Error("failed defense should free the slot");
     s.aliens = []; s.escorts.length = 0;
+    // each kind half done, saved and loaded: it goes on where it was and pays what it promised
+    const mine = c => this.state.aliens.filter(a => a._contractId === c.id && a.state !== "DEAD"), kill = l => l.forEach(a => { a.hp.hull = 0; this.onAlienKilled(a); });
+    const half = {
+      faction_strike: [{ targetFaction: "vex", killsNeeded: 4, killsDone: 0 }, () => [1, 2].forEach(i => this.onContractKill({ id: "k" + i, faction: "vex" })), c => c.killsDone === 2],
+      pirate_clear: [{ targetFaction: "pirate", killsNeeded: 3, killsDone: 0 }, () => this.onContractKill({ id: "k", faction: "pirate" }), c => c.killsDone === 1],
+      salvage: [{ amountNeeded: 4, amountDone: 0 }, () => this.onContractItem({ tier: "rare" }), c => c.amountDone === 1],
+      escort: [{ targetStationId: 1 }, () => { const e = this.state.escorts[0]; e.x += 900; e.hp.hull = 31; }, (c, was) => { const e = this.state.escorts[0]; return e.x === was.escorts[0].x && e.hp.hull === 31 && e.id === c.escortNpcId; }],
+      bounty: [{ difficulty: 3, targetFaction: "krag", targetName: "Krag Warchief Dorn", targetKilled: false }, c => { const l = mine(c); kill(l.slice(1, 2)); l[0].hp.hull *= 0.4; l[0].x += 300; }, c => { const t = this.state.aliens.find(a => a.id === c.targetId); return t && t._flagship && t.name === c.targetName; }],
+      defense: [{ raidNeeded: 3, raidWave: 0, raidDone: 0 }, c => { kill(mine(c)); this.updateContracts(1 / 60); kill(mine(c).slice(0, 1)); c.raidHp = 222; }, c => c.raidWave === 2 && c.raidDone === 1 && c.raidHp === 222 && mine(c).length === 2],
+    };
+    const ships = c => mine(c).map(a => [a.name, a.faction, a._contractShip, a.x | 0, a.y | 0, a.hp.hull.toFixed(3), a.hp.hullMax.toFixed(3), a.weapon && a.weapon.name]).join("|");
+    for (const type in half) {
+      this.init(); this.state.aliens = []; const [over, play, holds] = half[type], c0 = mkC({ type, title: type, reward: 4321, ...over });
+      if (!this.acceptContract(c0)) throw new Error(type + ": accept failed"); play(c0);
+      const was = this.state, fleet = ships(c0), blob = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); if (!this.applySaveData(blob)) throw new Error("save refused");
+      s = this.state; const c = s.contracts[0]; if (!c || c.status !== "active" || !holds(c, was) || ships(c) !== fleet) throw new Error(type + " after a reload: " + JSON.stringify(c) + " " + fleet + " > " + (c && ships(c)));
+      if (this.openSlotBusy(s) !== true || this._newContract({ id: 0 }, 1, 1).id <= c.id) throw new Error(type + ": the slot is taken, and numbers go on");
+      for (let k = 0; k < 9 && c.status === "active"; k++) { kill(mine(c)); this.onContractKill({ id: "x", faction: c.targetFaction }); this.onContractItem({ tier: "rare" }); if (s.escorts[0]) { const at = ForgeWorld.getStations()[1].pos; s.escorts[0].x = at.x; s.escorts[0].y = at.y; } this.updateContracts(1 / 60); }
+      s.docked = true; s.dockStationId = 0; const purse = s.credits; if (!this.turnInContract(c) || s.credits !== purse + 4321) throw new Error(type + ": did not pay what it promised after a reload: " + c.status);
+    }
+    { const z = JSON.parse(JSON.stringify(this.serializeGame())); delete z.contracts; this.init(); if (!this.applySaveData(z) || this.state.contracts.length) throw new Error("an older save has no contract running"); }
 
     // ===== 17f) PHASE 6: NPC traders spawn/travel/flip · piracy loot + rep · galaxy map =====
     this.init(); s = this.state;
