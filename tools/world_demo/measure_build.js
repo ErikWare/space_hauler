@@ -4,7 +4,7 @@
 // and the forge, against the same square in an older page, BEFORE=<path of its areas_demo.html>. worlds: Mira's square against the same
 // square in the pieces of the other worlds (world_town.js). caves: the patch against the falls, the digging, a cave that was generated and the
 // vault. Run it alone.
-const { chromium } = require(process.env.PLAYWRIGHT || 'playwright'), http = require('http'), fs = require('fs'), path = require('path'), fill = require('./full_area.js'), dress = require('./world_town.js'), [, , what = 'area', runs = 3, only = 'mira,dusk,cinder,sorn,vesper'] = process.argv;
+const { chromium } = require(process.env.PLAYWRIGHT || 'playwright'), http = require('http'), fs = require('fs'), path = require('path'), fill = require('./full_area.js'), dress = require('./world_town.js'), [, , what = 'area', runs = 3, only = 'mira,dusk,cinder,sorn,vesper,selene'] = process.argv;
 const NONE = { things: {}, small: 0, beds: 0 }, bare = { ...NONE, clear: 1 }, zooms = [1, 0.6], mid = l => l.slice().sort((a, b) => a - b)[l.length >> 1];
 const AREA = [['patch', 'world_demo.html', null, null, null], ['home', 'areas_demo.html', null, 'home', [48, 22]], ['wild', 'areas_demo.html', null, 'north', [22, 30]], ['full', 'areas_demo.html', {}, 'north', [28, 27]]].flatMap(q => zooms.filter(z => z === 1 || q[0] !== 'patch').map(z => [...q.slice(0, 5), z]));
 const WILD = [['patch', 'world_demo.html', null, null, null], ['home', 'areas_demo.html', null, 'home', [48, 22]], ...['wild_0_0', 'wild_0_1', 'wild_0_4'].map(id => [id, 'areas_demo.html', null, id, null])].flatMap(q => zooms.filter(z => z === 1 || q[0] !== 'patch').map(z => [...q, z]));

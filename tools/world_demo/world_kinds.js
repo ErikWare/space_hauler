@@ -58,6 +58,14 @@ const OWN = {
     'node:berry_glow': stages(['glowbush', 1], ['glowbush', 0]), 'node:berry_vine': stages(['tangle', 1], ['tangle', 0]),
     'node:tree_jungle_a': tree(['jungle', 0]), 'node:tree_jungle_b': tree(['jungle', 1]), 'node:tree_crystal': tree(['crystal_tree', 0]), 'node:tree_fern': tree(['tree_fern', 0]), 'deco:tree_jungle_a': any('jungle', 0), 'deco:tree_jungle_b': any('jungle', 1), 'deco:tree_crystal': any('crystal_tree'), 'deco:tree_fern': any('tree_fern'),
   },
+  // A base, not a town: its houses have other names, and stand in the same places.
+  selene: { crops: ['domeberry', 'sprout', 'tuber'], lacks: ['bldg:barn', 'bldg:city_hall', 'bldg:traders_guild', 'bldg:cantina', 'bldg:blacksmith', 'bldg:town_house', 'bldg:town_house_b', 'bldg:town_house_c', 'prop:railing', 'deco:reed_clump'],
+    'bldg:ctrl_tower': any('hall'), 'bldg:cargo_bay': any('guild'), 'bldg:med_bay': any('cantina'), 'bldg:power_station': any('forge'), 'bldg:shelter': any('cottage_1'), 'bldg:barracks': any('cottage_2'), 'bldg:apartment': any('cottage_3'), 'bldg:hangar': any('barn'),
+    'landmark:ear': any('far_ear'), 'landmark:rocket': any('first_rocket'), 'landmark:wall': any('cut_wall'), 'landmark:eye': any('lone_eye'),
+    'node:rock_moon_a': cut('moonrock', 0), 'node:rock_moon_b': cut('moonrock', 1), 'node:rock_meteor': worked('meteor'), 'node:rock_moon_a/ore': ore(0), 'node:rock_moon_b/ore': ore(1), 'node:rock_meteor/ore': ore(0), 'node:rock_moon_a/rubble': RUBBLE, 'node:rock_moon_b/rubble': RUBBLE, 'node:rock_meteor/rubble': RUBBLE, 'deco:rock_moon_a': any('moonrock', 0), 'deco:rock_moon_b': any('moonrock', 1), 'deco:rock_meteor': any('meteor', 0),
+    'node:berry_dome': stages(['bell_jar', 1], ['bell_jar', 0]), 'node:berry_glow': stages(['orbs', 1], ['orbs', 0]),
+    'node:tree_crystal_a': tree(['moon_crystal', 0]), 'node:tree_crystal_b': tree(['moon_crystal', 1]), 'node:tree_dead': tree(['bone_tree', 0]), 'node:tree_lichen': tree(['lichen', 0]), 'deco:tree_crystal_a': any('moon_crystal', 0), 'deco:tree_crystal_b': any('moon_crystal', 1), 'deco:tree_dead': any('bone_tree'), 'deco:tree_lichen': any('lichen'),
+  },
 };
 const modelsOf = world => { const { crops, lacks = [], ...own } = OWN[world], all = { ...MODELS, ...own }; for (const sp of crops) all['crop:' + sp] = stages(...[0, 1, 2].map(t => ['crop_' + sp, t])); for (const k of lacks) delete all[k]; return all; };
 // The sheets of sheet.js: piece, or piece:kind,kind. A house of the patch leads each for the size.
@@ -74,6 +82,7 @@ const OWN_SHEETS = {
   cinder: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'kiln', 'ember_peak', 'stayers', 'stone_organ', 'ember_tree', 'thorn', 'char_spire', 'columns', 'fire_rock', 'obsidian', 'fire_cactus', 'crop_pepper', 'crop_gourd', 'crop_root'] },
   sorn: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'waiting_ship', 'great_valve', 'windgate', 'long_bones', 'acacia', 'cactus', 'joshua', 'palm', 'banded', 'scrap', 'prickly', 'crop_bean', 'crop_melon', 'crop_pear'] },
   vesper: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'choir', 'great_steps', 'giant_caps', 'listener', 'great_tree', 'jungle', 'crystal_tree', 'tree_fern', 'mossrock', 'gemrock', 'glowbush', 'tangle', 'fence:15', 'crop_corn', 'crop_glowfruit', 'crop_grape'] },
+  selene: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'far_ear', 'first_rocket', 'cut_wall', 'lone_eye', 'glass_dome', 'glass_tube', 'moon_crystal', 'bone_tree', 'lichen', 'moonrock', 'meteor', 'bell_jar', 'orbs', 'fence:15', 'crop_domeberry', 'crop_sprout', 'crop_tuber'] },
 };
 const WORLDS = Object.keys(OWN), sheetsOf = world => ({ ...SHEETS, ...OWN_SHEETS[world] });
 
