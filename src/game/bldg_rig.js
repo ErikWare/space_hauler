@@ -2,7 +2,7 @@
 //
 // A building is plain data (BldgRig.DEFS): blocks (walls, base, roof, windows, chimney,
 // dormers), a door, a sign and props, in the materials of its world (BldgRig.WORLDS).
-// build() turns that into one mesh of rounded, slightly wonky, hand-finished pieces.
+// building() turns that into one mesh of rounded, slightly wonky, hand-finished pieces.
 // The mesh is lit like the characters of char_rig.js (same camera pitch, scale and
 // clay shading) plus soft shadows: 16 depth maps across the key light and 48 across
 // the sky, read together in one pass. That is slow for a frame and cheap for a picture.
@@ -13,6 +13,7 @@
 //     const p = BldgRig.picture('mira_house_1', 2);  // 2 = canvas px per world px (zoom * dpr); cached
 //     p.draw(ctx, x, y);                             // x, y: middle of the footprint's front edge at the door
 //     p.drawGlow(ctx, x, y);                         // after the night tint, with 'lighter', globalAlpha = night
+//     const job = BldgRig.picturing(id, scale, view);  // the same in small steps: a generator that returns the picture
 //     BldgRig.release();                             // after a batch: frees shaders and shadow maps, keeps pictures
 //   }
 //
@@ -83,11 +84,11 @@ const BldgRig = (() => {
       }
       return G;
     }, sty, { at, rot });
-    // Any surface p = fn(u, v), u and v in 0..1; smooth normals from its own faces.
+    // Any surface p = fn(u, v), u and v in 0..1; smooth normals from its own faces. fn throws no dice: it may be asked later.
     function grid(sty, nu, nv, fn, o = {}) {
+      put(() => {
       const G = { p: [], n: new Array((nu + 1) * (nv + 1) * 3).fill(0), i: [], uv: [], e: o.e ? [] : null }, N = G.n, st = nv + 1;
       for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { G.p.push(...fn(i / nu, j / nv)); G.uv.push(i / nu, j / nv); if (o.e) G.e.push(o.e(i / nu, j / nv)); }
-      put(() => {
       const P = i => [G.p[i * 3], G.p[i * 3 + 1], G.p[i * 3 + 2]], acc = (i, v) => { N[i * 3] += v[0]; N[i * 3 + 1] += v[1]; N[i * 3 + 2] += v[2]; };
       for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * st + j, b = a + st, q = cross(sub(P(b + 1), P(a)), sub(P(a + 1), P(b))); for (const k of [a, b, a + 1, b + 1]) acc(k, q); G.i.push(a, b, a + 1, a + 1, b, b + 1); }
       const join = (a, b) => { const v = [N[a * 3] + N[b * 3], N[a * 3 + 1] + N[b * 3 + 1], N[a * 3 + 2] + N[b * 3 + 2]]; for (const k of [a, b]) { N[k * 3] = v[0]; N[k * 3 + 1] = v[1]; N[k * 3 + 2] = v[2]; } };
@@ -101,8 +102,8 @@ const BldgRig = (() => {
       const n = pts.length - 1, sub_ = o.n || (n > 1 ? 4 : 1), R = typeof r === 'function' ? r : () => r, up = o.up || [0, 0, 1], b = o.b || 1, q = o.sq ? 0.4 : 1, K = [];
       const C = t => { const x = clamp(t, 0, 1) * n, i = min(n - 1, floor(x)), f = x - i, a = pts[max(0, i - 1)], p = pts[i], c = pts[i + 1], d = pts[min(n, i + 2)]; if (n === 1) return add(mul(p, 1 - f), mul(c, f)); return [0, 1, 2].map(k => 0.5 * (2 * p[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * p[k] + 4 * c[k] - d[k]) * f * f + (3 * p[k] - a[k] - 3 * c[k] + d[k]) * f * f * f)); };
       const cap = o.cap === undefined ? (o.sq ? 0.3 : 0.7) : o.cap; K.push([0, 0, -cap], [0, 0.72, -cap * 0.8]); for (let i = 0; i <= n * sub_; i++) K.push([i / (n * sub_), 1, 0]); K.push([1, 0.72, cap * 0.8], [1, 0, cap]);
-      const ring = K.map(([t, k, c]) => { const p = C(t), T = norm(sub(C(t + 0.01), C(t - 0.01))), S = norm(cross(T, up)), U = cross(S, T), rr = R(t); return { p: add(p, mul(T, c * rr)), S, U, r: rr * k }; }), nv = o.seg || 8, off = o.sq ? PI / nv : 0;
-      grid(sty, ring.length - 1, nv, (u, v) => { const g = ring[round(u * (ring.length - 1))], a = v * TAU + off, x = cos(a), y = sin(a), sx = sign(x) * pow(abs(x), q) * g.r, sy = sign(y) * pow(abs(y), q) * g.r * b; return add(g.p, add(mul(g.S, sx), mul(g.U, sy))); }, { at: o.at, rot: o.rot, wrapV: 1, e: o.sq ? (u, v) => { const a = v * TAU + off; return pow(abs(sin(2 * a)), 2) * 0.8; } : null });
+      let rings = null; const ring = () => rings = rings || K.map(([t, k, c]) => { const p = C(t), T = norm(sub(C(t + 0.01), C(t - 0.01))), S = norm(cross(T, up)), U = cross(S, T), rr = R(t); return { p: add(p, mul(T, c * rr)), S, U, r: rr * k }; }), nv = o.seg || 8, off = o.sq ? PI / nv : 0;
+      grid(sty, K.length - 1, nv, (u, v) => { const g = ring()[round(u * (K.length - 1))], a = v * TAU + off, x = cos(a), y = sin(a), sx = sign(x) * pow(abs(x), q) * g.r, sy = sign(y) * pow(abs(y), q) * g.r * b; return add(g.p, add(mul(g.S, sx), mul(g.U, sy))); }, { at: o.at, rot: o.rot, wrapV: 1, e: o.sq ? (u, v) => { const a = v * TAU + off; return pow(abs(sin(2 * a)), 2) * 0.8; } : null });
     }
     // Lump: squashed ball. o: q (1 round .. 0.4 boxy), n (bumpiness), f (bump frequency).
     function blob(sty, p, [rx, ry, rz], o = {}) { const q = o.q || 1, amp = o.n || 0, f = o.f || 3, k = rnd() * 50, P = v => sign(v) * pow(abs(v), q); grid(sty, o.u || 7, o.v || 10, (u, v) => { const a = u * PI, b = v * TAU, x = P(sin(a)) * P(cos(b)), y = -P(cos(a)), z = P(sin(a)) * P(sin(b)), d = 1 + amp * noise(x * f + k, y * f, z * f); return [x * rx * d, y * ry * d, z * rz * d]; }, { at: p, rot: o.rot, wrapV: 1 }); }
@@ -115,8 +116,9 @@ const BldgRig = (() => {
       put(() => G, sty, o);
     }
     const light = (p, c, r) => lights.push({ p: pt(F, p), c, r }), vent = p => smoke.push(pt(F, p));
-    function* settling() { let from = 0; for (const f of todo.splice(0)) { f(); if (pos.length - from > 1500) { from = pos.length; yield; } } }
-    return { settling, pos, nrm, col, mat, loc, idx, lights, smoke, rnd, jit, pick, within, at, box, grid, lathe, tube, blob, plate, light, vent };
+    const then = f => { if (later) todo.push(f); else f(); };   // once the points before it are there
+    function* settling() { let from = pos.length; for (const f of todo.splice(0)) { f(); if (pos.length - from > 1500) { from = pos.length; yield; } } }
+    return { settling, then, pos, nrm, col, mat, loc, idx, lights, smoke, rnd, jit, pick, within, at, box, grid, lathe, tube, blob, plate, light, vent };
   }
 
   // ── small parts ─────────────────────────────────────────────────────────
@@ -262,13 +264,13 @@ const BldgRig = (() => {
     } else if (s === 'panel') { const n = max(2, round(w / 0.42)), rows = b.rows || 3, ph = (h - by) / rows; range(n, i => range(rows, j => { const a = x0 + i * w / n, X = a + w / n / 2, Y = y + by + (j + 0.5) * ph; k.box(k.pick(W.panels), [X, Y, z + 0.015], [w / n * 0.972, ph * 0.965, 0.07], 0.026, [k.jit(0.006), k.jit(0.01), 0], 2); for (const sx of [-1, 1]) for (const sy of [-1, 1]) k.blob(W.iron, [X + sx * (w / n / 2 - 0.045), Y + sy * (ph / 2 - 0.045), z + 0.052], [0.012, 0.012, 0.009], { u: 3, v: 6 }); })); }
   }
   function dome(k, W, b) {                                           // pressed panels over a dark shell, on a ring; deep: how deep it is for its width
-    const from = k.pos.length, R = b.w / 2, y0 = b.y + (b.ring || 0.24), H = b.h, P = (la, lo, q) => [b.x + sin(lo) * cos(la) * R * q, y0 + sin(la) * H * q, b.z - R + cos(lo) * cos(la) * R * q];
+    let from = 0; k.then(() => { from = k.pos.length; }); const R = b.w / 2, y0 = b.y + (b.ring || 0.24), H = b.h, P = (la, lo, q) => [b.x + sin(lo) * cos(la) * R * q, y0 + sin(la) * H * q, b.z - R + cos(lo) * cos(la) * R * q];
     k.lathe(W.shell, [b.x, 0, b.z - R], [[R * 1.0, 0.0], [R * 1.045, 0.02], [R * 1.045, y0 - 0.05], [R * 1.0, y0]], { seg: 40 }); k.lathe(W.accent, [b.x, y0 - 0.01, b.z - R], [[R * 1.02, -0.03], [R * 1.055, -0.02], [R * 1.055, 0.02], [R * 1.02, 0.03]], { seg: 40 }); range(15, i => { const a = -PI / 2 + (i + 0.5) / 15 * PI; k.at([b.x + sin(a) * R * 1.045, y0 * 0.5 - 0.02, b.z - R + cos(a) * R * 1.045], () => { k.box(W.iron, [0, 0, 0], [0.05, y0 * 0.75, 0.03], 0.012); }, [0, a, 0]); });
     k.grid(M(0x4c565a, 'metal'), 12, 32, (u, v) => P(u * PI / 2, (v - 0.5) * TAU, 0.985)); const rows = [[0.0, 0.36, 14], [0.36, 0.74, 14], [0.74, 1.1, 10], [1.1, 1.38, 6]];
     rows.forEach(([a, c, n], r) => range(n, i => { const off = r % 2 ? 0.5 : 0, lo0 = (i + off) / n * TAU - PI, g = 0.018, dl = TAU / n, mid = lo0 + dl / 2; if (r < 2 && cos(mid) < -0.35) return; const gl = (b.glass || []).some(q => q[0] === r && abs(((mid - q[1] + PI * 3) % TAU) - PI) < dl / 2); const sty = gl ? W.glass : r === 0 && i % 3 === 1 ? W.accent : k.pick(W.panels), q = 1 + k.jit(0.003); const F2 = (u, v) => { const la = lerp(a + g, c - g, u), lo = lerp(lo0, lo0 + dl, v), ed = pow(max(0, 1 - pow(abs(2 * u - 1), 10)), 0.5) * pow(max(0, 1 - pow(abs(2 * v - 1), 10)), 0.5), m = g / cos(la); return P(la, lerp(lo0 + m, lo0 + dl - m, v), q * (0.985 + 0.032 * ed)); };
       k.grid(sty, 8, 8, F2, { e: (u, v) => max(pow(abs(2 * u - 1), 7), pow(abs(2 * v - 1), 7)) * 0.9 }); if (gl) { const c2 = P((a + c) / 2, mid, 1.2); k.light(c2, W.lamp, 0.55); for (const f of [1 / 3, 2 / 3]) k.tube(W.iron, range2(5, j => { const p = P(lerp(a + g, c - g, j / 4), lerp(lo0, lo0 + dl, f), 1.022); return p; }), 0.013, { n: 1, seg: 6 }); k.tube(W.iron, range2(5, j => P((a + c) / 2, lerp(lo0 + 0.03, lo0 + dl - 0.03, j / 4), 1.022)), 0.013, { n: 1, seg: 6 }); } }));
     k.lathe(W.shell, [b.x, y0 + H * 0.985, b.z - R], [[0.24, -0.03], [0.235, 0.015], [0.18, 0.045], [0.0, 0.06]], { seg: 18 });
-    if (b.deep) for (let i = from; i < k.pos.length; i += 3) { k.pos[i + 2] = b.z + (k.pos[i + 2] - b.z) * b.deep; const n = norm([k.nrm[i], k.nrm[i + 1], k.nrm[i + 2] / b.deep]); for (let j = 0; j < 3; j++) k.nrm[i + j] = n[j]; }
+    if (b.deep) k.then(() => { for (let i = from; i < k.pos.length; i += 3) { k.pos[i + 2] = b.z + (k.pos[i + 2] - b.z) * b.deep; const n = norm([k.nrm[i], k.nrm[i + 1], k.nrm[i + 2] / b.deep]); for (let j = 0; j < 3; j++) k.nrm[i + j] = n[j]; } });
   }
 
   function roof(k, W, b) {
@@ -811,22 +813,23 @@ const BldgRig = (() => {
     k.at([b.x + side * b.w / 2, 0, b.z - e], () => { walls(k, W, q, wins.map(holeOf)); for (const o of wins) windowAt(k, W, o, OUT[b.wall] || 0); }, [0, side * PI / 2, 0]);
   }
   // What has come down on all that looks up: snow, ash, sand. [colour, from, to (how far up a face must look, 0..1), most of it]
-  function settle(k, [c, from, to, most]) {
-    const C = hex(c), { pos: P, nrm: N, col, mat } = k; for (let i = 0; i < P.length / 3; i++) { const kind = mat[i * 4 + 1] / 16; if (kind === MAT.glass[0] || kind === MAT.glow[0]) continue; const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], q = clamp((N[i * 3 + 1] + 0.16 * noise(x * 3.1, y * 3.1, z * 3.1) - from) / (to - from), 0, 1), a = most * q * q * (3 - 2 * q); for (let j = 0; j < 3; j++) col[i * 4 + j] = lerp(col[i * 4 + j], C[j], a); mat[i * 4 + 2] *= 1 - a; }
+  function* settle(k, [c, from, to, most]) {
+    const C = hex(c), { pos: P, nrm: N, col, mat } = k; for (let i = 0; i < P.length / 3; i++) { if (i % 1000 === 999) yield; const kind = mat[i * 4 + 1] / 16; if (kind === MAT.glass[0] || kind === MAT.glow[0]) continue; const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], q = clamp((N[i * 3 + 1] + 0.16 * noise(x * 3.1, y * 3.1, z * 3.1) - from) / (to - from), 0, 1), a = most * q * q * (3 - 2 * q); for (let j = 0; j < 3; j++) col[i * 4 + j] = lerp(col[i * 4 + j], C[j], a); mat[i * 4 + 2] *= 1 - a; }
   }
-  function build(def, side = 0) {
-    const W = def.tiles ? { ...WORLDS[def.world], roof: def.tiles } : WORLDS[def.world], { dye, dust } = def.dress || {}, k = Object.assign(kit(def.seed * 7919 + 13, dye), { side }), D = def.door && Object.assign({ x: 0, y: 0, z: -0.06 }, def.door), blocks = (def.blocks || []).map(norm1);
-    blocks.forEach(b => {
+  // All of it, a little at a time: yields between its steps and returns the kit.
+  function* building(def, side = 0) {
+    const W = def.tiles ? { ...WORLDS[def.world], roof: def.tiles } : WORLDS[def.world], { dye, dust } = def.dress || {}, k = Object.assign(kit(def.seed * 7919 + 13, dye, true), { side }), D = def.door && Object.assign({ x: 0, y: 0, z: -0.06 }, def.door), blocks = (def.blocks || []).map(norm1);
+    for (const b of blocks) {
       const wins = b.windows || [], holes = (b.holes || []).concat(wins.map(holeOf)); if (D && b === blocks[0]) holes.push([D.x - (D.w || 0.64) / 2 - 0.06, D.x + (D.w || 0.64) / 2 + 0.06, -1, D.y + (D.h || 1.22) + 0.06]);
-      walls(k, W, b, holes); for (const q of wins) windowAt(k, W, q, b.z + (OUT[b.wall] || 0));
-      if (b.roof) { const S = roof(k, W, b); for (const d of b.dormers || []) dormer(k, W, b, S[0], d); } if (b.chimney) chimney(k, W, b.chimney);
-    });
+      walls(k, W, b, holes); for (const q of wins) windowAt(k, W, q, b.z + (OUT[b.wall] || 0)); yield;
+      if (b.roof) { const S = roof(k, W, b); for (const d of b.dormers || []) dormer(k, W, b, S[0], d); } if (b.chimney) chimney(k, W, b.chimney); yield;
+    }
     if (D) door(k, W, Object.assign({}, D, { z: D.z + ({ log: 0.05, adobe: 0.12, block: 0.08, panel: 0.07 }[blocks[0].wall] || 0.02) }));   // in front of the wall's skin
-    for (const [n, ...a] of def.props || []) PROPS[n](k, W, a); if (def.draw) def.draw(k, W);
-    if (side) for (const b of blocks) if (b.wall !== 'dome') flank(k, W, b, side);
+    for (const [n, ...a] of def.props || []) PROPS[n](k, W, a); yield; if (def.draw) def.draw(k, W); yield;
+    if (side) for (const b of blocks) if (b.wall !== 'dome') flank(k, W, b, side); yield* k.settling();
     // one slow bend through the whole thing, so nothing is quite straight
-    const P = k.pos; for (let i = 0; i < P.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2], g = min(1, y * 1.5) * 0.022; P[i] += noise(x * 1.1 + 5, y * 1.3, z) * g; P[i + 1] += noise(x * 1.4, y * 1.1 + 9, z) * g; }
-    if (dust) settle(k, dust); return k;
+    const P = k.pos; for (let i = 0; i < P.length; i += 3) { if (i % 1500 === 1497) yield; const x = P[i], y = P[i + 1], z = P[i + 2], g = min(1, y * 1.5) * 0.022; P[i] += noise(x * 1.1 + 5, y * 1.3, z) * g; P[i + 1] += noise(x * 1.4, y * 1.1 + 9, z) * g; }
+    if (dust) yield* settle(k, dust); return k;
   }
 
   // The same building with a front door, a roof or both of another colour. also: colours of the building that go with its roof (content/furnishing.js, ALSO).
@@ -898,7 +901,7 @@ const BldgRig = (() => {
       gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(0.4545)), 1.0);
     }`;
 
-  let gpu = null; const cache = {}, stats = {};
+  let gpu = null; const cache = {};
   function open() {                                                  // draws with the characters' renderer; null while there is none
     const r = typeof CharRig === 'undefined' ? null : CharRig.renderer(); if (!r) return null;
     if (gpu) return gpu;
@@ -910,36 +913,47 @@ const BldgRig = (() => {
   const available = () => !!open();
   function release() { if (!gpu) return; gpu.rt.dispose(); gpu.rt.depthTexture.dispose(); gpu.lit.dispose(); gpu.first.dispose(); gpu.deep.dispose(); gpu.r.setSize(...gpu.back, false); gpu = null; }
 
-  function sculpt(def, view = FRONT) {                                             // typed arrays, bounds and screen rectangle; runs without a DOM
-    const k = build(def, view === FRONT ? 0 : view.eye[0] > 0 ? 1 : -1), P = k.pos, lo = [99, 99, 99], hi = [-99, -99, -99]; let y0 = 99, y1 = -99, x0 = 99, x1 = -99; const apart = view !== FRONT, { right: Q, up: S, sun } = view, far = [99, -99, 99, -99];
-    for (let i = 0; i < P.length; i += 3) { for (let a = 0; a < 3; a++) { lo[a] = min(lo[a], P[i + a]); hi[a] = max(hi[a], P[i + a]); } const s = P[i] * S[0] + P[i + 1] * S[1] + P[i + 2] * S[2], q = P[i] * Q[0] + P[i + 2] * Q[2]; y0 = min(y0, s); y1 = max(y1, s); x0 = min(x0, q); x1 = max(x1, q); if (apart) { const t = max(P[i + 1], 0) / sun[1], a = P[i] - sun[0] * t, b = P[i + 2] - sun[2] * t; far[0] = min(far[0], a); far[1] = max(far[1], a); far[2] = min(far[2], b); far[3] = max(far[3], b); } }
-    const c = mul(add(lo, hi), 0.5); let R = 0; for (let i = 0; i < P.length; i += 3) R = max(R, hypot(P[i] - c[0], P[i + 1] - c[1], P[i + 2] - c[2]));
+  const atOnce = job => { for (;;) { const r = job.next(); if (r.done) return r.value; } }, STEP = 6000;
+  function* packed(A, l, f) { const out = new A(l.length); for (let i = 0; i < l.length; i++) { out[i] = f ? f(l[i]) : l[i]; if (i % STEP === STEP - 1) yield; } return out; }
+  const sculpt = (def, view) => atOnce(sculpting(def, view));
+  function* sculpting(def, view = FRONT) {                           // typed arrays, bounds and screen rectangle; runs without a DOM
+    const k = yield* building(def, view === FRONT ? 0 : view.eye[0] > 0 ? 1 : -1), P = k.pos, lo = [99, 99, 99], hi = [-99, -99, -99]; let y0 = 99, y1 = -99, x0 = 99, x1 = -99; const apart = view !== FRONT, { right: Q, up: S, sun } = view, far = [99, -99, 99, -99];
+    for (let i = 0; i < P.length; i += 3) { if (i % STEP === STEP - 3) yield; for (let a = 0; a < 3; a++) { lo[a] = min(lo[a], P[i + a]); hi[a] = max(hi[a], P[i + a]); } const s = P[i] * S[0] + P[i + 1] * S[1] + P[i + 2] * S[2], q = P[i] * Q[0] + P[i + 2] * Q[2]; y0 = min(y0, s); y1 = max(y1, s); x0 = min(x0, q); x1 = max(x1, q); if (apart) { const t = max(P[i + 1], 0) / sun[1], a = P[i] - sun[0] * t, b = P[i + 2] - sun[2] * t; far[0] = min(far[0], a); far[1] = max(far[1], a); far[2] = min(far[2], b); far[3] = max(far[3], b); } }
+    const c = mul(add(lo, hi), 0.5); yield; let R = 0; for (let i = 0; i < P.length; i += 3) R = max(R, hypot(P[i] - c[0], P[i + 1] - c[1], P[i + 2] - c[2])); yield;
     const solid = k.idx.length; let g = [(lo[0] + hi[0]) / 2 + 0.12, (min(lo[2], -0.3) + 0.35 + max(hi[2], 0)) / 2, (hi[0] - lo[0]) / 2 + 0.42, (max(hi[2], 0) - min(lo[2], -0.3)) / 2 + 0.35]; const b = P.length / 3; if (def.air) g = [c[0], c[2], 0, 0]; else if (apart) { const m = 0.4, a = min(lo[0], far[0]) - m, b = max(hi[0], far[1]) + m, d = min(lo[2], far[2]) - m, e = max(hi[2], far[3]) + m; g = [(a + b) / 2, (d + e) / 2, (b - a) / 2, (e - d) / 2]; }
     if (!def.air) for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(g[0] + x * g[2], 0, g[1] + z * g[3]); k.nrm.push(0, 1, 0); k.col.push(0, 0, 0, 0); k.mat.push(0, 240, 0, 0); k.loc.push(0, 0, 0); } if (!def.air) k.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
     let shade = null; if (apart && !def.air) { const X = abs(Q[0]) * g[2] + abs(Q[2]) * g[3], Y = abs(S[0]) * g[2] + abs(S[2]) * g[3], cx = g[0] * Q[0] + g[1] * Q[2], cy = g[0] * S[0] + g[1] * S[2]; shade = [cx - X, cy - Y, X * 2, Y * 2]; }
     if (apart) { x0 -= 0.03; x1 += 0.03; } else { x0 = min(lo[0] - 0.03, g[0] - g[2]); x1 = max(hi[0] + 0.03, g[0] + g[2]); } const s0 = def.air || apart ? y0 - 0.03 : min(y0 - 0.03, -(g[1] + g[3]) * SP), s1 = y1 + 0.03;
-    return { pos: new Float32Array(P), nrm: new Int8Array(k.nrm.map(v => round(v * 127))), col: new Uint8Array(k.col), mat: new Uint8Array(k.mat), loc: new Float32Array(k.loc), idx: new Uint32Array(k.idx), solid, ball: [c[0], c[1], c[2], R * 1.03], ground: g, shade, rect: [x0, s0, x1 - x0, s1 - s0], top: y1, lights: k.lights, smoke: k.smoke };
+    return { pos: yield* packed(Float32Array, P), nrm: yield* packed(Int8Array, k.nrm, v => round(v * 127)), col: yield* packed(Uint8Array, k.col), mat: yield* packed(Uint8Array, k.mat), loc: yield* packed(Float32Array, k.loc), idx: yield* packed(Uint32Array, k.idx), solid, ball: [c[0], c[1], c[2], R * 1.03], ground: g, shade, rect: [x0, s0, x1 - x0, s1 - s0], top: y1, lights: k.lights, smoke: k.smoke };
   }
 
-  function picture(id, scale = 2, view = FRONT) {
-    const def = typeof id === 'string' ? DEFS[id] : id, apart = view !== FRONT, key = def.id + '@' + scale + view.id; if (cache[key]) return cache[key]; const g = open(); if (!g) return null;
-    const t0 = performance.now(), d = sculpt(def, view), t1 = performance.now(), { r, u } = g, geo = new THREE.BufferGeometry(), A = (a, n, q) => new THREE.BufferAttribute(a, n, q);
+  const picture = (id, scale, view) => atOnce(picturing(id, scale, view));
+  // The same a little at a time: yields between its steps and returns the picture. Others may draw in between, and even make it first.
+  function* picturing(id, scale = 2, view = FRONT) {
+    const def = typeof id === 'string' ? DEFS[id] : id, apart = view !== FRONT, key = def.id + '@' + scale + view.id; if (cache[key]) return cache[key]; if (!open()) return null;
+    const d = yield* sculpting(def, view); if (cache[key]) return cache[key]; const geo = new THREE.BufferGeometry(), A = (a, n, q) => new THREE.BufferAttribute(a, n, q);
     geo.setAttribute('position', A(d.pos, 3)); geo.setAttribute('normal', A(d.nrm, 3, true)); geo.setAttribute('aCol', A(d.col, 4, true)); geo.setAttribute('aMat', A(d.mat, 4, true)); geo.setAttribute('aLoc', A(d.loc, 3)); geo.setIndex(A(d.idx, 1));
-    const scene = new THREE.Scene(), mesh = new THREE.Mesh(geo, g.deep); mesh.frustumCulled = false; scene.add(mesh); u.uBall.value = d.ball; u.uRect.value = d.rect; u.uGround.value = d.ground; const dirs = dirsOf(view), six = v => v.map(q => +q.toFixed(6)); u.uDirs.value = dirs.map(v => new THREE.Vector3(...v)); u.uRight.value.set(...six(view.right)); u.uUp.value.set(...six(view.up)); u.uEye.value.set(...six(view.eye)); u.uSun.value.set(...view.sun.map(q => +q.toFixed(5))); u.uApart.value = +apart;
-    geo.setDrawRange(0, d.solid); dirs.forEach((v, i) => { const [x, y, s] = cell(i); u.uDir.value.set(...v); g.rt.viewport.set(x, y, s, s); g.rt.scissor.set(x, y, s, s); g.rt.scissorTest = true; r.setRenderTarget(g.rt); r.clear(); r.render(scene, g.cam); });
-    const L = d.lights.slice().sort((a, b) => b.r - a.r).slice(0, 16);
-    u.uLN.value = L.length; L.forEach((q, i) => { u.uLP.value.set([...q.p, q.r], i * 4); u.uLC.value.set(q.c, i * 3); });
-    const C = g.canvas, rest = d.idx.length - d.solid; r.setRenderTarget(null); r.setScissorTest(false);
-    const shot = (night, rect, scale, from, n) => { const W = ceil(rect[2] * UNIT * scale), H = ceil(rect[3] * UNIT * scale), ss = min(2, 2048 / max(W, H)), w = round(W * ss), h = round(H * ss); u.uRect.value = rect; geo.setDrawRange(from, n); if (C.width < w || C.height < h) r.setSize(max(w, C.width), max(h, C.height), false); r.setViewport(0, 0, w, h); u.uNight.value = night; r.clear(); for (const m of [g.first, g.lit]) { mesh.material = m; r.render(scene, g.cam); }   // depth first, so hidden faces are never lit
-      const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(g.canvas, 0, g.canvas.height - h, w, h, 0, 0, W, H); return c; };
-    const all = apart ? d.solid : Infinity, day = shot(0, d.rect, scale, 0, all), glow = apart ? null : shot(1, d.rect, scale, 0, all), dark = d.shade && shot(0, d.shade, scale / 2, d.solid, rest); geo.dispose(); if (!CharRig.available()) return null; const { right: Q, up: S } = view, px = p => ({ x: (p[0] * Q[0] + p[2] * Q[2]) * UNIT, y: -(p[0] * S[0] + p[1] * S[1] + p[2] * S[2]) * UNIT }), boxOf = (q, c, k) => ({ x: q[0] * UNIT, y: -(q[1] + q[3]) * UNIT, w: c.width / k, h: c.height / k }), box = boxOf(d.rect, day, scale);
-    stats[key] = { sculpt: t1 - t0, draw: performance.now() - t1, verts: d.pos.length / 3, tris: d.idx.length / 3, bytes: day.width * day.height * (apart ? 4 : 8) + (dark ? dark.width * dark.height * 4 : 0) };
+    const scene = new THREE.Scene(), mesh = new THREE.Mesh(geo), dirs = dirsOf(view).map(v => new THREE.Vector3(...v)), six = v => v.map(q => +q.toFixed(6)), L = d.lights.slice().sort((a, b) => b.r - a.r).slice(0, 16), all = apart ? d.solid : Infinity; mesh.frustumCulled = false; scene.add(mesh);
+    const shot = (night, rect, scale, from, n) => { const { r, u, canvas: C } = gpu, W = ceil(rect[2] * UNIT * scale), H = ceil(rect[3] * UNIT * scale), ss = min(2, 2048 / max(W, H)), w = round(W * ss), h = round(H * ss); u.uRect.value = rect; geo.setDrawRange(from, n); if (C.width < w || C.height < h) r.setSize(max(w, C.width), max(h, C.height), false); r.setViewport(0, 0, w, h); u.uNight.value = night; r.clear(); for (const m of [gpu.first, gpu.lit]) { mesh.material = m; r.render(scene, gpu.cam); }   // depth first, so hidden faces are never lit
+      const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(C, 0, C.height - h, w, h, 0, 0, W, H); return c; };
+    let day, glow = null, dark = null, i = 0, begun = 0; const shots = [() => { day = shot(0, d.rect, scale, 0, all); }, ...(apart ? [] : [() => { glow = shot(1, d.rect, scale, 0, all); }]), ...(d.shade ? [() => { dark = shot(0, d.shade, scale / 2, d.solid, d.idx.length - d.solid); }] : [])];
+    try {
+      while (shots.length) {
+        const g = open(); if (!g) return null; const { r, u } = g;
+        if (g.on !== geo) {                                          // the first step, or somebody else's shadows lie there now: then all the rest at once, so that no two keep each other waiting
+          g.on = geo; i = 0; begun++; u.uBall.value = d.ball; u.uGround.value = d.ground; u.uDirs.value = dirs; u.uRight.value.set(...six(view.right)); u.uUp.value.set(...six(view.up)); u.uEye.value.set(...six(view.eye)); u.uSun.value.set(...view.sun.map(q => +q.toFixed(5))); u.uApart.value = +apart; u.uLN.value = L.length; L.forEach((q, i) => { u.uLP.value.set([...q.p, q.r], i * 4); u.uLC.value.set(q.c, i * 3); });
+        }
+        if (i < dirs.length) { mesh.material = g.deep; geo.setDrawRange(0, d.solid); for (const to = i + 8; i < to; i++) { const [x, y, s] = cell(i); u.uDir.value.copy(dirs[i]); g.rt.viewport.set(x, y, s, s); g.rt.scissor.set(x, y, s, s); g.rt.scissorTest = true; r.setRenderTarget(g.rt); r.clear(); r.render(scene, g.cam); } r.setRenderTarget(null); r.setScissorTest(false); } else shots.shift()();
+        if (shots.length && begun < 2) yield;
+      }
+    } finally { geo.dispose(); }
+    if (cache[key]) return cache[key]; if (!CharRig.available()) return null; const { right: Q, up: S } = view, px = p => ({ x: (p[0] * Q[0] + p[2] * Q[2]) * UNIT, y: -(p[0] * S[0] + p[1] * S[1] + p[2] * S[2]) * UNIT }), boxOf = (q, c, k) => ({ x: q[0] * UNIT, y: -(q[1] + q[3]) * UNIT, w: c.width / k, h: c.height / k }), box = boxOf(d.rect, day, scale);
     const put = (c, b = box) => (ctx, x, y) => ctx.drawImage(c, x + b.x, y + b.y, b.w, b.h);
-    return cache[key] = { id: def.id, def, bytes: stats[key].bytes, day, glow, scale, box, top: d.top * UNIT, fw: def.fw, fh: def.fh, left: def.left, door: { x: def.left, y: def.fh }, lights: d.lights.map(q => Object.assign(px(q.p), { r: q.r * UNIT, c: q.c })), smoke: d.smoke.map(px), draw: put(day), ...(dark ? { shade: dark, shadeBox: boxOf(d.shade, dark, scale / 2), drawShade: put(dark, boxOf(d.shade, dark, scale / 2)) } : apart ? {} : { drawGlow: put(glow) }) };
+    return cache[key] = { id: def.id, def, bytes: day.width * day.height * (apart ? 4 : 8) + (dark ? dark.width * dark.height * 4 : 0), day, glow, scale, box, top: d.top * UNIT, fw: def.fw, fh: def.fh, left: def.left, door: { x: def.left, y: def.fh }, lights: d.lights.map(q => Object.assign(px(q.p), { r: q.r * UNIT, c: q.c })), smoke: d.smoke.map(px), draw: put(day), ...(dark ? { shade: dark, shadeBox: boxOf(d.shade, dark, scale / 2), drawShade: put(dark, boxOf(d.shade, dark, scale / 2)) } : apart ? {} : { drawGlow: put(glow) }) };
   }
   const forget = (gone = () => true) => { for (const k in cache) { if (!gone(cache[k])) continue; for (const c of [cache[k].day, cache[k].glow, cache[k].shade]) if (c) c.width = 0; delete cache[k]; } };
   for (const id in DEFS) { const D = DEFS[id]; D.id = id; if (!D.turn && DEFS[D.as] && DEFS[D.as].turn) D.turn = DEFS[D.as].turn; } for (const w in WORLDS) WORLDS[w].id = w;
   const parts = { kit, M, SNOW, ICE, tint, noise, range, range2, arch, rocks, planks, foliage, flowers, leaf, sprig, tuft, lantern, barrel, crate, windowAt, door, roof, walls, holeOf, OUT, frag: FRAG, prop: (k, W, n, ...a) => PROPS[n](k, W, a) };
-  return { available, picture, release, forget, sculpt, painted, parts, DEFS, WORLDS, TILE, UNIT, CP, stats };
+  return { available, picture, picturing, release, forget, sculpt, painted, parts, DEFS, WORLDS, TILE, UNIT, CP };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = BldgRig;
