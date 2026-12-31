@@ -10,9 +10,10 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 MOON = ["tree_crystal_a", "tree_lichen", "rock_moon_a"]
-FROM = dict.fromkeys(["mira", "sorn", "dusk", "vesper"], "selene")   # their own pictures are gone, as they are drawn by land_rig.js: the ground and trees round their houses are Selene's
-NODES = {"mira": MOON, "cinder": ["tree_ember_a", "tree_charspire", "rock_basalt_a"], "sorn": MOON, "dusk": MOON, "vesper": MOON, "selene": MOON}
-OLD = {"cinder": ["bldg_cinder_blacksmith"], "selene": ["bldg_selene_shelter"]}
+WORLDS = ["mira", "cinder", "sorn", "dusk", "vesper", "selene"]
+FROM = dict.fromkeys(WORLDS, "selene")   # the others' own pictures are gone, as they are drawn by land_rig.js: the ground and trees round their houses are Selene's
+NODES = dict.fromkeys(WORLDS, MOON)
+OLD = {"selene": ["bldg_selene_shelter"]}
 
 
 def read(*p):

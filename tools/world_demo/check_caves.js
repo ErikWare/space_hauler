@@ -1,10 +1,10 @@
 // Caves, old hall, freighter, vault and finds on open land, checked: node tools/world_demo/check_caves.js   (0 = all green)
 // 500 seeds of every kind of place, level by level: everything in it in reach, nothing shut in, nothing hidden behind rock in the picture.
 // Then the made ones, what an old save had opened, a rule, and one of each played by its own code, without drawing.
-//   node tools/world_demo/check_caves.js --old game.html   writes old_mira.json: Mira as that build of the game leaves her once everything under
+//   node tools/world_demo/check_caves.js --old game.html [world]   writes old_<world>.json: Mira, or that world, as that build of the game leaves her once everything under
 //                                                          the ground is opened. It was made by the last build before the caves were turned (ee15085)
 const fs = require('fs'), path = require('path'), vm = require('vm'), OLD = path.join(__dirname, 'old_mira.json'), fails = [], ck = (c, m) => { if (!c) fails.push(m); return c; };
-const old = process.argv.indexOf('--old'); if (old > 0) return makeOld(process.argv[old + 1]);
+const old = process.argv.indexOf('--old'); if (old > 0) return makeOld(process.argv[old + 1], process.argv[old + 2]);
 const { load } = require('./areas_page.js'), SEEDS = 500, T = 48, page = load({}, 'falls'), KEYS = Object.keys(page.LandAreas.WORLDS), { LandCaves, LandRig, LandPieces, LandAreas, CAVES, OVERWORLD, MIRA_AREAS } = page, t0 = Date.now(), HV = page.HallView;
 const rng = seed => { let a = seed >>> 0; return () => { a += 0x6D2B79F5; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
@@ -26,8 +26,10 @@ function shows(plan, t, rockOnly) {
   }
   return on / n;
 }
+// Where a rule sometimes lets one pass: every tile it lays something to walk on, at some time of some hour.
+const opens = ({ rule: R }) => { const at = new Set(); if (R) for (const hour of [12, 23]) for (let t = 0, mem = {}; t < 20; t += 0.25) { const stand = {}; R.tick({ R, t, dt: 0.25, hour, x: -99, y: -99, go: [0, 0], stand, mem, say() {}, ground: () => '', free: () => false }); for (const k in stand) if (LandPieces.PIECES[stand[k][0]].walk) at.add(stand[k][1] + ',' + stand[k][2]); } return at; };
 function look(def, plan, name) {
-  const by = new Map(plan.finds.map(t => [t.x0 + ',' + t.y0, t])), node = (x, y) => { const t = by.get(x + ',' + y); return !!t && t.o.find.kind === 'node'; }, from = Object.values(def.ways)[0].out, parts = [from, ...(def.cave ? [] : Object.values(def.ways).filter(q => q.asks).map(q => q.out))].map(q => flood(plan, q, node)), seen = (x, y) => parts.some(f => f(x, y)), beside = t => { for (let y = t.y0 - 1; y <= t.y1; y++) for (let x = t.x0 - 1; x <= t.x1; x++) if ((x >= t.x0 && x < t.x1) !== (y >= t.y0 && y < t.y1) && seen(x, y)) return true; return false; };
+  const way = opens(def), by = new Map(plan.finds.map(t => [t.x0 + ',' + t.y0, t])), node = (x, y) => { const t = by.get(x + ',' + y); return !!t && t.o.find.kind === 'node' || way.has(x + ',' + y); }, from = Object.values(def.ways)[0].out, parts = [from, ...(def.cave ? [] : Object.values(def.ways).filter(q => q.asks).map(q => q.out))].map(q => flood(plan, q, node)), seen = (x, y) => parts.some(f => f(x, y)), beside = t => { for (let y = t.y0 - 1; y <= t.y1; y++) for (let x = t.x0 - 1; x <= t.x1; x++) if ((x >= t.x0 && x < t.x1) !== (y >= t.y0 && y < t.y1) && seen(x, y)) return true; return false; };
   for (const t of plan.finds) { ck(beside(t), name + ': ' + t.id + ' at ' + [t.x0, t.y0] + ' is out of reach'); const rock = shows(plan, t, true), all = shows(plan, t); ck(rock >= 0.6, name + ': rock hides ' + t.id + ' at ' + [t.x0, t.y0] + ' (' + rock.toFixed(2) + ' of it shows)'); ck(all >= (t.o.find.kind === 'node' ? 0.1 : 0.33), name + ': ' + t.id + ' at ' + [t.x0, t.y0] + ' is hidden (' + all.toFixed(2) + ' of it shows)'); }
   for (const k in def.ways) { const { at, out } = def.ways[k]; ck(!plan.solid(...out) && seen(...out), name + ': one cannot stand before the way ' + k); if (!def.ways[k].asks) for (let y = at[1]; y <= at[3]; y++) for (let x = at[0]; x <= at[2]; x++) ck(seen(x, y), name + ': the way ' + k + ' is shut at ' + [x, y]); }
   if (def.core) ck(seen(...def.core), name + ': the core is out of reach'); return seen;
@@ -102,12 +104,12 @@ for (const world of Object.keys(CAVES.LORE)) { const g = load({}, 'falls'), O = 
 
 console.log(fails.length ? fails.slice(0, 40).map(f => 'FAIL  ' + f).join('\n') + '\n' + fails.length + ' FAILURES\nCAVES TEST FAILED' : 'CAVES TEST ALL GREEN'); if (fails.length) process.exitCode = 1;
 
-function makeOld(file) {
+function makeOld(file, key = 'mira') {
   const box = { console, performance, setTimeout, __HARNESS_HEADLESS__: true }; box.globalThis = box; vm.createContext(box); vm.runInContext(fs.readFileSync(file, 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1] + '\n;globalThis.OUT = { OVERWORLD };', box, { timeout: 60000 });
   const O = box.OUT.OVERWORLD, S = { onPlanet: false, credits: 1000, seedBag: {}, planetCargo: {}, hp: { shield: 1, shieldMax: 5, armor: 1, armorMax: 5, hull: 1, hullMax: 5 }, fuel: 1, fuelMax: 9 }, W = () => O._world(), run = until => { for (let t = 0; t < 900 && !until(); t++) O.tick(1 / 60, S); }, act = (type, ent) => { O._doAction(W(), S, { type, ent }); if (W().dlg) W().dlg = null; };
-  O.land(S, 'mira'); run(() => !W().fadeDir); const top = W(), { sv } = top; sv.quests.q_core_mira = 1;
+  O.land(S, key); run(() => !W().fadeDir); const top = W(), { sv } = top; sv.quests['q_core_' + key] = 1;
   const enter = id => { act('use', top.byId[id]); run(() => W() !== top && !W().fadeDir); }, leave = () => { act('use', W().byId.exit); run(() => W() === top && !W().fadeDir); };
   for (const id of ['door_cave1', 'door_wreck1', 'door_ruin1']) { enter(id); for (const e of W().E.slice()) { if (e.kind === 'node') while (!sv.gone[e.id]) act('node', e); else if (['chest', 'shrine', 'pickup'].includes(e.kind)) act(e.kind, e); } leave(); }
   for (const q in top.def.quests) sv.quests[q] = 2; enter('door_cave2'); O._doAction(W(), S, { type: 'ring', ent: W().byId.ring }); const take = W().dlg.choices[0][1]; W().dlg = null; take(); leave(); for (const e of top.E.slice()) if (e.kind === 'relic') act('relic', e); else if (e.kind === 'landmark') { sv.flags[e.id] = 1; act('landmark', e); }
-  fs.writeFileSync(OLD, JSON.stringify({ made: 'ee15085', mira: sv })); console.log('written: ' + Object.keys(sv.flags).length + ' flags, ' + Object.keys(sv.gone).length + ' things gone');
+  fs.writeFileSync(OLD.replace('mira', key), JSON.stringify({ made: key === 'mira' ? 'ee15085' : path.basename(file), [key]: sv })); console.log('written: ' + Object.keys(sv.flags).length + ' flags, ' + Object.keys(sv.gone).length + ' things gone');
 }
