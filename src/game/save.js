@@ -109,6 +109,7 @@ Object.assign(GAME, {
       // ---- station region quests (game/quests.js) ----
       quests: (s.quests || []).map(q => this._serializeQuest(q)),   // held quests incl. tier/boost progress
       activeQuestId: s.activeQuestId != null ? s.activeQuestId : null,
+      contracts: this.serializeContracts(),   // the running combat contract (game/contracts.js)
       mercCompleted: (s.mercCompleted || []).slice(),   // merc spec IDs completed, never reoffered (game/merc_quests.js)
       // ---- territory objectives (game/objectives.js) ----
       territoryObjectives: this._serializeObjectives(),   // pirate/battle counters + one-time milestone flags
@@ -379,6 +380,7 @@ Object.assign(GAME, {
       s.nextQuestId = 1 + s.quests.reduce((m, q) => Math.max(m, q.id || 0), 0);
       s.activeQuestId = s.quests.some(q => q.id === data.activeQuestId) ? data.activeQuestId : null;
     }
+    this.loadContracts(data.contracts);   // absent in older saves: none runs
     // Guided onboarding ore marks are session fields (not in the save blob).
     // Re-seed them after quests restore so a mid-rung load still has a target.
     if (this.ensureTutorOreField) this.ensureTutorOreField();
