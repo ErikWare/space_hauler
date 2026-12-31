@@ -312,11 +312,16 @@ Object.assign(GAME, {
 
     // region sites: typed glyphs — ⬡ asteroid cluster, ✕ shipwreck, ✦ alien derelict
     g.font = "bold 9px monospace"; g.textAlign = "center";
+    const named = [];
     for (const t of (s.sites || [])) {
       if (!t.discovered && !t.marked) continue;
       const p = this.mapPoint(t.x, t.y), def = SITE_DEFS[t.type];
       g.fillStyle = t.discovered ? def.mapCol : "#d6ff7a";
       g.fillText(t.discovered ? def.glyph : "?", p.x, p.y + 3);   // ?: another site has pointed to it
+      if (t.discovered && this.siteIsFortress(t)) {   // its name, where there is room for it: zoomed in there is more
+        g.font = "bold 8px monospace"; const w = g.measureText(t.name).width / 2 + 3, y = [p.y + 13, p.y - 8].find(y => named.every(q => Math.abs(q.x - p.x) > q.w + w || Math.abs(q.y - y) > 9));
+        if (y != null) { named.push({ x: p.x, y, w }); g.fillStyle = this.siteStands(t) ? "#ff9a3c" : "#8aa0b0"; g.fillText(t.name, p.x, y); } g.font = "bold 9px monospace";
+      }
       if (!t.discovered) { g.strokeStyle = "#d6ff7a"; g.lineWidth = 1; g.beginPath(); g.arc(p.x, p.y, 7, 0, TAU); g.stroke(); }
     }
 

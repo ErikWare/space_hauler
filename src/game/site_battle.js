@@ -46,17 +46,26 @@ Object.assign(GAME, {
     return SiteFight.create(SiteFight.plan(t.type, dl, h, this._siteGuns(t, dl, h)), { x: t.x, y: t.y, tough: 1 + (t.clearWave | 0) * SITE_RESPAWN.hpStep, cleared, done: t.secret, ...saved });
   },
   // The strongest row of SITE_ARMS a site may take, 0: none. Bits 11-20 of the region hash decide, so it is the same in every init (the
-  // type owns the low bits). The first 50 armed sites keep what they have; the others stop at two turrets, fortresses come with SH-59c.
-  // t.spent: an old save had cleared or looted it before it got guns, so it never gets them.
-  _siteGuns(t, dl, h) {
-    return t.spent ? 0 : this._siteAmongFirst(t, dl, h) ? dl : ((h >>> 11) & 1023) / 1023 < SITE_ARMED[dl] ? Math.min(dl, 6) : 0;
-  },
+  // type owns the low bits). t.guns: a site a player has fought at keeps what it had there, see _loadSiteFight.
+  _siteGuns(t, dl, h) { return t.guns != null ? t.guns : this._siteAmongFirst(t, dl, h) || ((h >>> 11) & 1023) / 1023 < SITE_ARMED[dl] ? dl : 0; },
   _siteAmongFirst(t, dl, h) { return !!CONFIG.empThemeWeapon[t.type] && ((h >>> 11) & 1023) / 1023 < CONFIG.empChanceByDanger[dl]; },
   siteStands(t) { return t.fight.phase !== "cleared"; },
+  siteIsFortress(t) { return t.fight.parts.some(q => q.kind === "core"); },
+  _keptSiteFight(t) { return { guns: t.guns != null ? t.guns : t.fight.armed ? t.dangerLevel : null, emp: t.fight.armed ? { destroyed: !this.siteStands(t), ...t.fight.saved() } : null }; },
+  // What a save says of the turrets, after the rest of the site is read. Before 1.1 a site had one turret with armor and hull: it is cleared
+  // when that was down (0 hull too) or its cache is found. guns is new: a record without it is of a build with fewer guns.
+  _loadSiteFight(t, { guns, emp }) {
+    if (!t.fight.armed) return; const looted = t.lootScanned || t.chestClaimed, make = () => { t.fight = this._makeFight(t, emp ? { saved: emp, cleared: !!emp.destroyed || looted || !emp.broken && !(+emp.hull > 0) } : {}); };
+    if (guns != null) t.guns = guns;
+    else if (!emp) { if (looted || t.clearWave > 0 || !t.guardRecs.some(r => r.alive)) t.guns = 0; }   // it had no guns when it was taken, so it never gets them
+    else if (t.dangerLevel > 6 && !this._siteAmongFirst(t, t.dangerLevel, this._siteHash(t.regionId))) {   // two turrets then: they stay where a player has hurt them, all others are fortresses now
+      t.guns = 6; make(); if (t.clearWave > 0 || t.fight.parts.some((p, i) => !t.fight.plan.parts[i].fallen && (p.dead || p.armour + p.hull < p.armourMax + p.hullMax))) return; t.guns = null;
+    }
+    make();
+  },
 
   // ---- targets ---------------------------------------------------------------
   siteTarget(t, q) { return q.target || (q.target = new SiteTarget(t, q)); },
-  siteTargets(t) { return t.fight.targets().map(q => this.siteTarget(t, q)); },
   siteTargetById(id) {
     for (const t of this.state.liveSites) for (const q of t.fight.phase === "fight" ? t.fight.targets() : []) { const g = this.siteTarget(t, q); if (g.id === id) return g; }
     return null;
@@ -90,6 +99,7 @@ Object.assign(GAME, {
     const s = this.state, f = t.fight, ship = s.dead || s.atStation || s.docked ? null : { x: s.x, y: s.y, vx: s.vx, vy: s.vy, r: CONFIG.shipR };
     for (const q of f.targets()) if (q.target) q.target.tick(dt);
     f.guards = t._ships.reduce((n, a) => n + (a.hp.hull > 0 && a.state !== "DEAD"), 0);
+    f.crewed = t.guardRecs.length;
     this._hearSite(t, f.events.splice(0), ship);            // what the ship's guns did since the last step
     const c = s.cam, z = c.zoom, H = z * CONFIG.pitch;      // a turret the player cannot see holds its fire: the margins are bars and buttons
     f.step(dt, ship, { x0: c.x + (8 - CONFIG.W / 2) / z, x1: c.x + (CONFIG.W / 2 - 8) / z, y0: c.y + (70 - CONFIG.H / 2) / H, y1: c.y + (CONFIG.H / 2 - 40) / H });
@@ -126,10 +136,10 @@ Object.assign(GAME, {
     this._provokeSite(t);
   },
   // A hive sends a guard: the first of the garrison that has died flies again.
-  _hatchSiteGuard(t, x, y) {
+  _hatchSiteGuard(t, x, y, chase) {
     const i = t.streamed ? t.guardRecs.findIndex((r, k) => !r.alive && !t._ships.some(a => a._guardIdx === k && a.hp.hull > 0)) : -1; if (i < 0) return;
     t.guardRecs[i] = { frac: 1, alive: true }; t._ships = t._ships.filter(a => a._guardIdx !== i);
-    const ship = this._siteGuardShip(t, i); ship.x = x; ship.y = y; this.state.aliens.push(ship); t._ships.push(ship); ForgeFaction.activateGroup(ship, this.state.aliens);
+    const ship = this._siteGuardShip(t, i, chase); ship.x = x; ship.y = y; this.state.aliens.push(ship); t._ships.push(ship); ForgeFaction.activateGroup(ship, this.state.aliens);
   },
   // ---- camera: eases out near a site until it fits, answers { zoom: times the player's zoom, x: where to look } ----
   siteEye() {
@@ -145,6 +155,8 @@ Object.assign(GAME, {
   // ---- pictures ------------------------------------------------------------------
   // Models that will be needed soon, for the builder in world/rendering.js.
   siteModels() { const ids = new Set(); for (const t of this.state.liveSites) if (t.view) for (const id of t.view.built ? SiteRig.names(t.view.ids) : t.view.ids) ids.add(id); for (const o of this._surveyMarks()) ids.add(o.model); return ids; },
+  // The models of one site take most of a second to make, and the ship is there sooner: those of the nearest site, however far, come after all that is near.
+  nextSiteModels() { const s = this.state; let best = null, d = Infinity; for (const t of s.sites) { const q = this.dist(s.x, s.y, t.x, t.y); if (q < d) { d = q; best = t; } } return best ? SiteView.models(best.fight) : []; },
   buildSites(ms) { return this.state.liveSites.some(t => t.view && !t.view.built && !t.view.build(ms)); },
   // The bodies of a survey job that are near: single models of the sites (quests.js).
   _surveyMarks() { const s = this.state; return (s.tutorObjectives || []).filter(o => !o.done && this.dist(s.x, s.y, o.x, o.y) < 3200); },

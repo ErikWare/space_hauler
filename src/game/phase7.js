@@ -47,7 +47,7 @@ Object.assign(GAME, {
         for (const q of this.generateStationQuests(st, s)) {
           check(q.territory === terr.name, q.title + " issued by " + st.name + " carries territory '" + q.territory + "'");
           const targets = q.kind === "chain" ? q.tiers.map(x => x.regionId) : [q.regionId];
-          for (const rid of targets)
+          if (!SITE_JOBS[q.action]) for (const rid of targets)   // there are fortresses in no station's territory
             check(rids.has(rid), st.name + " quest '" + q.title + "' targets R-" + rid + " outside " + terr.name);
           if (q.siteId) {
             const site = this.siteById(q.siteId);

@@ -33,7 +33,8 @@ Object.assign(GAME, {
           for (const qq of (s.quests || []))
             if (qq.kind === "tutor" && qq.action === "home_crate") qq.collected = true;
         }
-        if (j && j.siteChest && this.openSiteChest) {
+        if (j && j.coreOf != null) this.coreHome(j.coreOf);   // game/site_quests.js
+        else if (j && j.siteChest && this.openSiteChest) {
           mods += this.openSiteChest(j);
         } else {
           const drop = this.rollJunkDrop(j && j.key, t.dangerLevel);
