@@ -8,6 +8,7 @@
 //     ground: (tx, ty) => 'soft',    // 'soft' open ground, 'dust' paving or road, 'wet' water or lava, 'bed' soil,
 //                                    // 'solid' anything standing there
 //     lamps: [{ x, y, h }],          // lanterns: foot in world px, height of the light (40)
+//     plants: false,                 // the ground has its own tufts: none of these
 //     still: false,                  // default: the player's reduced motion setting. Only what stands still remains
 //   });
 //   life.weather = 'clear';          // anything else sends the animals home and doubles the wind
@@ -111,7 +112,7 @@ const Ambient = (() => {
     const birds = pool(S ? S.n : 0, () => ({ s: 0, x: 0, y: 0, z: 0, fx: 0, fy: 0, u: 0, d: 1, wait: 0, act: 0, at: 0, hop: 0, jolt: 0 }));   // s: 0 away, 1 coming, 2 on the ground, 3 leaving
     const lizards = pool(Z ? Z.n : 0, () => ({ x: 0, y: 0, a: 0, v: 0, wait: 0, wag: 0, k: 0 })), ball = { on: false, x: 0, y: 0, k: 0, roll: 0, wait: 3 };
     const prints = Array.from({ length: 28 }, () => ({ x: 0, y: 0, a: 0, F: null, t0: 0 })), puffs = Array.from({ length: 24 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, r: 1, grow: 0, col: '', a: 0, t0: 0, life: 0, low: false }));
-    const drift = still ? [] : (D.drift || []).map((d, i) => Object.assign({ i: i + 1 }, d)), cap = D.plants && D.plants.cap;
+    const drift = still ? [] : (D.drift || []).map((d, i) => Object.assign({ i: i + 1 }, d)), cap = D.plants && D.plants.cap, tufts = D.plants && o.plants !== false;
     const puff = (x, y, vx, vy, r, grow, col, a, life, low) => { const p = puffs[nPuff++ % puffs.length]; p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.r = r; p.grow = grow; p.col = col; p.a = a; p.t0 = t; p.life = life; p.low = low; };
 
     // ── stepping ──
@@ -166,7 +167,7 @@ const Ambient = (() => {
     }
     // Everything tied to a tile: plants, sparkles, warm air. The dice are the tile's own, so it stays put.
     function tiles(g, lit) {
-      const P = D.plants ? D.plants.p : 0, Q = D.glints || 0, tx1 = floor((x1 + 10) / TILE), ty1 = floor((y1 + 20) / TILE);
+      const P = tufts ? D.plants.p : 0, Q = D.glints || 0, tx1 = floor((x1 + 10) / TILE), ty1 = floor((y1 + 20) / TILE);
       for (let ty = floor((y0 - 4) / TILE); ty <= ty1; ty++) for (let tx = floor((x0 - 10) / TILE); tx <= tx1; tx++) {
         const h = hash(tx, ty, seed); if (h < P) { if (ground(tx, ty) === 'soft') plant(g, tx, ty, h / P, lit); }
         else if (h > 1 - Q) { const k = still ? 0.6 : sin(blow * 0.9 + h * 9000); if (k < 0.55 || ground(tx, ty) !== 'soft') continue; const q = (k - 0.55) / 0.45, x = (tx + hash(tx, ty, seed + 1)) * TILE, y = (ty + hash(tx, ty, seed + 2)) * TILE; if (!lit) { g.globalAlpha = q * 0.8; g.fillStyle = '#7fb2f2'; star(g, x, y, 3.4 + 4.6 * q); } g.globalAlpha = q * (lit ? 0.5 * night : 1); g.fillStyle = '#ffffff'; star(g, x, y, 2.2 + 3.2 * q); }   // blue rim, or white is lost on snow
@@ -201,13 +202,13 @@ const Ambient = (() => {
       specks(g, false); clouds(g, false); g.restore();
     }
     function glow(g) {
-      g.save(); g.globalCompositeOperation = 'lighter'; specks(g, true); if (night > 0.02 && (D.glints || cap)) tiles(g, true); for (let i = 0; i < flyers.length; i++) if (flyers[i].F.lamp) flyer(g, flyers[i], 0.45 * night);   // moths catch the lamplight
+      g.save(); g.globalCompositeOperation = 'lighter'; specks(g, true); if (night > 0.02 && (D.glints || cap && tufts)) tiles(g, true); for (let i = 0; i < flyers.length; i++) if (flyers[i].F.lamp) flyer(g, flyers[i], 0.45 * night);   // moths catch the lamplight
       const bug = D.bugs && halo(D.bug), white = D.comet && halo('#dff4ff'); if (bug && night > 0.05) for (let i = 0; i < lamps.length; i++) { const l = lamps[i]; if (!inView(l.x, l.y, 40)) continue; for (let k = 0; k < D.bugs; k++) { const a = i * 2.3 + k * 1.9, q = still ? a * 7 : blow, x = l.x + cos(q * (0.43 + k * 0.06) + a) * (20 + 7 * k), y = l.y - (l.h || 40) + 8 + sin(q * (0.61 + k * 0.05) + a * 2) * (13 + 4 * k), b = night * live * (0.35 + 0.65 * max(0, sin(q * 1.5 + a * 3))); g.globalAlpha = b * 0.8; g.drawImage(bug, x - 8, y - 8, 16, 16); g.globalAlpha = b; g.fillStyle = '#fff6cf'; dot(g, x, y, 1.3); } }
       if (white && !still) { const q = t / D.comet + hash(1, 2, seed), c = floor(q), s = (q - c) * D.comet, w = x1 - x0, h = y1 - y0, a = 0.5 + hash(c, 5, seed) * 0.3, dx = cos(a), dy = sin(a), sx = x0 - 60 + hash(c, 6, seed) * w * 0.4, sy = y0 + hash(c, 7, seed) * h * 0.45, L = hypot(w, h) * 0.75;
         if (s < 1.5) { const u = s / 1.5, x = sx + dx * L * u, y = sy + dy * L * u; g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = (0.3 + 0.35 * night) * sin(u * PI); g.drawImage(white, -120, -17, 150, 34); g.drawImage(white, -26, -13, 40, 26); g.restore(); } g.fillStyle = '#e9f8ff'; for (let i = 1; i < 7; i++) { const u = s - i / 7 * 1.5; if (u < 0 || u > 0.9) continue; g.globalAlpha = (0.45 + 0.4 * night) * (1 - u / 0.9); star(g, sx + dx * L * i / 7 + (i % 2 ? 7 : -7), sy + dy * L * i / 7 + (i % 3 - 1) * 9, 4.5 * (1 - u * 0.6)); } }
       g.restore();
     }
-    const api = { world, weather: 'clear', still, step, foot, below, above, glow, state: () => JSON.stringify([t, flyers.map(f => [f.x, f.y, f.a, f.k]), birds.map(b => [b.s, b.x, b.y, b.u, b.d]), lizards.map(z => [z.x, z.y, z.a]), ball, nPuff, nPrint]), flyers, birds, lizards };   // state and the lists: for the checks
+    const api = { world, weather: 'clear', still, step, foot, below, above, glow, lamps, state: () => JSON.stringify([t, flyers.map(f => [f.x, f.y, f.a, f.k]), birds.map(b => [b.s, b.x, b.y, b.u, b.d]), lizards.map(z => [z.x, z.y, z.a]), ball, nPuff, nPrint]), flyers, birds, lizards };   // state and the lists: for the checks
     return api;
   }
   return { WORLDS, start, forget, TILE };

@@ -16,7 +16,7 @@ for (const id in A) {
 }
 
 // ── by one tap from the pad to the town and back ──
-{ OVERWORLD._goArea('home', 59, 75); OVERWORLD._trip(S, 'town', 32, 32); const seen = []; let t = run(() => { if (seen[seen.length - 1] !== area()) seen.push(area()); return area() === 'town' && !world().player.path && !world().fadeDir; }, 90); ck(seen.join() === 'home,road,town' && Math.hypot(world().player.x / T - 32.5, world().player.y / T - 32.5) < 1, 'to the town by one tap: ' + seen); ck(t >= 45 && t <= 60, 'the town lies ' + t.toFixed(1) + ' s from the pad'); console.log('pad to town ' + t.toFixed(1) + ' s');
+{ OVERWORLD._goArea('town', 32, 32); run(() => false, 0.5); OVERWORLD._goArea('home', 59, 75); OVERWORLD._trip(S, 'town', 32, 32); const seen = []; let t = run(() => { if (seen[seen.length - 1] !== area()) seen.push(area()); return area() === 'town' && !world().player.path && !world().fadeDir; }, 90); ck(seen.join() === 'home,road,town' && Math.hypot(world().player.x / T - 32.5, world().player.y / T - 32.5) < 1, 'to the town by one tap: ' + seen); ck(t >= 45 && t <= 60, 'the town lies ' + t.toFixed(1) + ' s from the pad'); console.log('pad to town ' + t.toFixed(1) + ' s');
   OVERWORLD._trip(S, 'home', 59, 75); t = run(() => area() === 'home' && !world().player.path && !world().fadeDir, 90); ck(area() === 'home' && Math.hypot(world().player.x / T - 59.5, world().player.y / T - 75.5) < 1, 'and home again'); }
 
 console.log(fails.length ? fails.slice(0, 30).map(f => 'FAIL  ' + f).join('\n') + '\nAREAS TEST FAILED' : 'AREAS TEST ALL GREEN'); if (fails.length) process.exitCode = 1;

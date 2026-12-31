@@ -260,7 +260,7 @@ const OVERWORLD = (() => {
   const CONTENT = {
     mira: {
       quests: {
-        q_carrots: Q('mara', { carrot: 4 }, 60, null, ['The soil here is the best in the belt, but my back is not what it was.', 'Grow me four carrots and I will pay you well. The plot by your house is fine ground.'], ['Four carrots. Water them every morning and they will come in fast.'], ['Look at those! Sweet as the day I landed here.', 'Here, take this. Come by any time.']),
+        q_carrots: Q('mara', { carrot: 4 }, 60, null, ['The soil here is the best in the belt, but my back is not what it was.', 'Grow me four carrots and I will pay you well. The plot by your house is fine ground.'], ['Four carrots. Water them every morning and they will come in fast.'], ['Look at those! Sweet as the day I landed here.', 'Here, take this. And Bram asks for you, at the forge in town: over the bridge, then follow the lamps.']),
         q_stone: Q('bram', { stone: 6 }, 80, 'q_carrots', ['Mara says you can be trusted with real work. Forge is cold and I am out of stone.', 'The boulders below your landing pad split easy. Bring me six stone.'], ['Six stone. Hit the rocks below your pad until they crack.'], ['Good stone. Heavy stone.', 'Here is your cut. Forge will be warm tonight.']),
         q_wood: Q('holt', { wood: 8 }, 100, 'q_stone', ['Bram vouches for you, and the props under the bridge are rotting through.', 'Eight wood and the town pays for the repair.'], ['Eight wood. The oaks across the bridge are the closest.'], ['That is good timber. I will have the props in by morning.', 'The town owes you. Take this.']),
       },
@@ -893,7 +893,7 @@ const OVERWORLD = (() => {
     const n = Math.ceil(world.seen.length / 4);
     if (typeof sv.seen === 'string' && sv.seen.length === n && /^[0-9a-f]+$/.test(sv.seen)) { for (let i = 0; i < world.seen.length; i++) if (parseInt(sv.seen[i >> 2], 16) >> (i & 3) & 1) { world.seen[i] = 1; world.seenN++; } return; }
     const rect = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y += CELL) for (let x = x0; x <= x1; x += CELL) see(world, x, y, CELL); };
-    const fresh = sv.day === 1 && !Object.keys(sv.gone).length; rect(H[0], H[1], H[2] - 1, H[3] - 1);
+    const fresh = world.fresh = sv.day === 1 && !Object.keys(sv.gone).length; rect(H[0], H[1], H[2] - 1, H[3] - 1);
     const goal = explored(world) + 20; if (fresh && hasRing('selene', world.state)) for (let n = CELL; explored(world) < goal; n += CELL) rect(Math.max(0, H[0] - n), Math.max(0, H[1] - n), Math.min(MW, H[2] + n) - 1, Math.min(MH, H[3] + n) - 1);
     for (const pl of world.plots) if (sv.plots[pl.id]) rect(pl.r[0] - 2, pl.r[1] - 2, pl.r[2] + 2, pl.r[3] + 2);
     const been = [...Object.keys(sv.gone), ...Object.keys(sv.hits), ...Object.keys(sv.flags)];
@@ -1427,6 +1427,8 @@ const OVERWORLD = (() => {
   const whereIs = (slot, t) => slot > 0 && slot < 4 ? LIVES[slot] : (slot === 5 || slot === 8) && t >= 17.5 && t < 23 ? 'cantina' : t >= 20 || t < 6.5 ? LIVES[slot] : null;
   // The same for somebody of this area: a building in another one is too far for tonight.
   const goesIn = (world, n) => { const id = whereIs(n.def.slot, world.sv.time); return id && isHere(world, world.byId[id]) ? id : null; };
+  // Everybody of this world, in whatever area.
+  const townsfolk = world => { const top = topOf(world); return [...top.npcs, ...((top.areas && top.areas.folk) || [])]; };
   const isHere = (world, e) => !areaOf(world) || (e.area || world.areas.L.home) === world.room.area;
   // n.in: the building n is in. Nobody sees, meets or draws him then, but he keeps standing at its door.
   function goIn(world, n, id) { const [x, y] = doorOf(world.byId[id]); Object.assign(n, { in: id, path: null, walking: false, tries: 0, x: (x + 0.5) * T, y: (y + 0.6) * T, wait: Math.random() * 4 }); }
@@ -1549,11 +1551,11 @@ const OVERWORLD = (() => {
   // On landing, once everything of today's map is there. A save that comes here for the first time finds what it knew on the new maps as well.
   function openAreas(top) {
     const L = LandAreas.WORLDS[top.key]; if (!L || !RoomRig.available()) return; const { sv } = top, home = L.areas[L.home], A = top.areas = { L, away: {}, aside: [], maps: {}, tracts: {}, worlds: new Map(), next: null };
-    const fresh = sv.lay !== L.lay, met = fresh ? top.E.filter(e => e.tx != null && foundOut(top, e)) : []; if (!sv.areas || typeof sv.areas !== 'object' || Array.isArray(sv.areas)) sv.areas = {};
+    const fresh = sv.lay !== L.lay, met = fresh && !top.fresh ? top.E.filter(e => e.tx != null && foundOut(top, e)) : []; if (!sv.areas || typeof sv.areas !== 'object' || Array.isArray(sv.areas)) sv.areas = {};
     scatter(top); A.L = LandCaves.join(L, top.key, [...top.E, ...Object.values(A.away).flat()].filter(e => e.kind === 'door' && e.ikind).map(e => { const [q] = LandAreas.stand(e, top.def.set, { ...e.turned }), [x, y] = e.here || [e.tx, e.ty]; return { id: e.id, ikind: e.ikind, area: e.area || L.home, x: q.x, y: q.y, piece: q.id, turn: q.o.turn, seed: digSeed(top.def, x, y) }; }), mulberry); A.maps[L.home] = top; for (const id in L.areas) if (id !== L.home) mapOf(top, id);
     const plan = LandRig.plan(defOf(top, L.home), onLand(top)); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const i = idx(x, y), wet = plan.ground(x, y) === 'water'; if (wet !== (top.ground[i] === G.WATER)) top.ground[i] = wet ? G.WATER : G.GRASS; }
-    Object.assign(top, { room: { b: null, area: L.home, plan, x: 0, y: 0, pics: landPics(plan) }, fill: '#0b0c09', life: null }); layFinds(top, L.home, plan, top.ground, top.E, top.byId); rebuildSolid(top);
-    for (const n of top.npcs.slice()) for (const id in L.areas) if (id !== L.home && L.areas[id].spots && L.areas[id].spots[n.def.slot]) { n.area = id; n.def = Object.assign({}, n.def, { spots: L.areas[id].spots[n.def.slot] }); const [x, y] = n.def.spots[0]; Object.assign(n, { x: (x + 0.5) * T, y: (y + 0.9) * T, in: null }); top.npcs.splice(top.npcs.indexOf(n), 1); top.E.splice(top.E.indexOf(n), 1); (A.folk = A.folk || []).push(n); }
+    Object.assign(top, { room: { b: null, area: L.home, plan, x: 0, y: 0, pics: landPics(plan) }, fill: '#0b0c09' }); layFinds(top, L.home, plan, top.ground, top.E, top.byId); rebuildSolid(top); landLife(top);
+    for (const n of top.npcs.slice()) for (const id in L.areas) if (L.areas[id].spots && L.areas[id].spots[n.def.slot]) { n.area = id; n.def = Object.assign({}, n.def, { spots: L.areas[id].spots[n.def.slot] }); const [x, y] = n.def.spots[0]; Object.assign(n, { x: (x + 0.5) * T, y: (y + 0.9) * T, in: null }); if (id === L.home) continue; top.npcs.splice(top.npcs.indexOf(n), 1); top.E.splice(top.E.indexOf(n), 1); (A.folk = A.folk || []).push(n); }
     if (fresh) { for (const e of met) for (const id in A.away) if (A.away[id].includes(e)) lightUp(top, id, e.tx, e.ty); sv.lay = L.lay; }
   }
   // What is known of an area's land; the home area's is the world's own.
@@ -1566,6 +1568,15 @@ const OVERWORLD = (() => {
   function layFinds(top, id, plan, ground, E, byId) {
     for (const t of plan.finds) { const name = t.o.find.id || 'f_' + id + '_' + t.x0 + '_' + t.y0, e = { id: name, look: t, tx: t.x0, ty: t.y0, solid: true, opened: !!top.sv.flags[name], ...t.o.find, x: t.at.x, y: t.at.y }; if (t.o.find.kind !== 'node' || !plan.def.sites) ground[idx(t.x0, t.y0)] = G.PATH; E.push(e); byId[name] = e; }
   }
+  // Small life over an area, in the picture's own px. It settles where nothing stands, nor stands in front: a crown four tiles nearer still covers the spot.
+  function landLife(world) {
+    const { plan } = world.room, C = Ambient.TILE, { w, h } = plan;
+    world.folk = [world.player, ...world.npcs].map(who => ({ who, x: 0, y: 0, dir: 0 }));
+    world.life = Ambient.start(world.key, { seed: world.def.seed, plants: false, lamps: [], ground: (cx, cy) => {
+      const p = plan.spot((cx + 0.5) * C, (cy + 0.5) * C), x = Math.floor(p.x / T), y = Math.floor(p.y / T); if (x < 0 || y < 0 || x + 4 >= w || y + 4 >= h) return 'solid';
+      const kind = LIFE_GROUND[world.ground[y * w + x]] || 'solid'; if (kind !== 'wet') for (let k = 0; k < 5; k++) if (world.solid[(y + k) * w + x + k]) return 'solid'; return kind;
+    } });
+  }
   // An area other than home, on its plan. Its people and the things that moved there are always the same ones.
   function areaWorld(top, id, plan) {
     const A = top.areas, def = plan.def, size = [MW, MH]; [MW, MH] = [plan.w, plan.h]; const byId = Object.create(top.byId), E = (A.away[id] || []).slice(), npcs = (A.folk || []).filter(n => n.area === id), KIND = { grass: G.GRASS, water: G.WATER }, ground = new Uint8Array(MW * MH);
@@ -1574,7 +1585,7 @@ const OVERWORLD = (() => {
     const m = mapOf(top, id), K = def.below || CAVES.KINDS[def.ikind], world = Object.assign(Object.create(top), { top, tract: tractOf(top, id), met: LandWilds.met(def, top.sv.day, top.sv.areas[id]), plan: { ...top.plan, size: [MW, MH] }, ground, reserved: new Uint8Array(MW * MH), farmable: new Uint8Array(MW * MH), E: [...E, ...npcs, top.player], npcs, animals: null, pen: null, plots: [], marks: E.filter(e => e.kind === 'landmark'), byId, cw: m.cw, ch: m.ch, seen: m.seen, seenN: m.seenN, trails: [], rig: null, vault: null, scene: null, staticSorted: null, models: [],
       dlg: null, journal: null, bigMap: false, card: null, tip: null, near: null, hint: null, trip: null, sculpt: false, held: 0, lookAt: -1, lookX: 0, lookY: 0, fade: 0, fadeDir: 0, afterFade: null, calm: false, messy: 0, room: { b: null, area: id, plan, x: 0, y: 0, pics: landPics(plan) } }, def.ikind && { interior: K, ikind: def.ikind, def: indoorsOf(top.def, K), life: null, ...(def.vault ? { vault: { x: LandVault.MID[0] * T, y: LandVault.MID[1] * T, flat: 1, turn: 0, pics: {}, end: null, panel: def.panel } } : null) });
     if (def.vault) { const [x, y] = LandVault.MID, e = byId.ring = { id: 'ring', kind: 'ring', name: LandmarkRig.RELIC[top.key].name, x: x * T, y: y * T, tx: x, ty: y, box: { x0: (x - 0.8) * T, y0: (y - 0.8) * T, x1: (x + 0.8) * T, y1: (y + 0.8) * T, high: 1.6 } }; world.E.push(e); }
-    rebuildSolid(world); clearSpots(world); settleFolk(world); [MW, MH] = size; return world;
+    rebuildSolid(world); if (!def.ikind) landLife(world); clearSpots(world); settleFolk(world); [MW, MH] = size; return world;
   }
 
   // ── land of one's own ──
@@ -1940,7 +1951,7 @@ const OVERWORLD = (() => {
   // the one job in progress (state 1) with its giver and the giver's entity
   function activeQuest(world) {
     const sv = world.sv, f = world.def.folk.find(f => f.quest && (sv.quests[f.quest] | 0) === 1);
-    return f ? { f, q: world.def.quests[f.quest], npc: (world.npcs || []).find(n => n.id === f.id) || null } : null;
+    return f ? { f, q: world.def.quests[f.quest], npc: townsfolk(world).find(n => n.id === f.id) || null } : null;
   }
   function questChain(D) { const ids = Object.keys(D.quests), out = []; let cur = ids.find(id => !D.quests[id].after); while (cur && out.length < ids.length) { out.push(cur); cur = ids.find(id => D.quests[id].after === out[out.length - 1]); } return out; }
   function openHomesteadDialog(world, s, h) {
@@ -3805,7 +3816,7 @@ const OVERWORLD = (() => {
       if (fell) {   // footfall (the rig's own feet when it is drawing): print, dust and sound keyed to the ground
         const gt = w.ground[idx(Math.floor(p.x / T), Math.floor(p.y / T))];
         const dusty = GFAM[gt] === 1 || GFAM[gt] === 3;
-        if (w.life) w.life.foot(p.x, p.y, p.heading, foot & 1 ? 1 : -1);
+        if (w.life) { const q = drawnAt(p), hall = hallOf(w); w.life.foot(q.x, q.y, hall ? hall.plan.view.facing(p.heading) : p.heading, foot & 1 ? 1 : -1); }
         sfx(dusty ? 'ow_step_dirt' : 'ow_step_grass');
       }
     }
@@ -3845,7 +3856,8 @@ const OVERWORLD = (() => {
     } else { const k = Math.min(1, dt * 6); cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k; }
     w.calm = !!hall && isCalm(p, cx - cam.x, cy - cam.y);
     if (w.life) {
-      for (const f of w.folk) { f.x = f.who.in ? -1e4 : f.who.x; f.y = f.who.y; f.dir = f.who.heading; }
+      const lit = hall && w.room.pics.r; if (lit && w.life.lit !== lit) { w.life.lit = lit; w.life.lamps.length = 0; lit.pools({ x: -1e6, y: -1e6, w: 2e6, h: 2e6 }, (x, y) => w.life.lamps.push({ x, y, h: 0 })); }
+      for (const f of w.folk) { const q = drawnAt(f.who); f.x = f.who.in ? -1e4 : q.x; f.y = q.y; f.dir = hall ? hall.plan.view.facing(f.who.heading) : f.who.heading; }
       w.life.weather = w.sv.weather; w.life.step(dt, ...inSight(), w.folk, nightAlpha(w.sv.time) / 0.62);
     }
     // contextual hint
