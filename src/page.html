@@ -419,6 +419,13 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   </div>
 </div>
 
+<!-- ===== Shown in place of a landing where the land cannot be drawn (OVERWORLD.land) ===== -->
+<div id="noLandPanel">
+  <div>The surface needs WebGL 2, which this device or browser has switched off.</div>
+  <div>Flying, trading and the stations work without it, and what you own down there is safe.</div>
+  <button class="ghBtn go" onclick="this.parentNode.classList.remove('show')">BACK TO SPACE</button>
+</div>
+
 <!-- ===== OPENING scene (intro cutscene; GAME.showOpeningScene on a brand-new game) ===== -->
 <div id="openingScene"><img id="openingSceneImg" alt=""></div>
 

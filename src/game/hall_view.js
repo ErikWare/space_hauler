@@ -11,6 +11,7 @@
 //   right, up, eye               the camera, in the scene; eye points to the viewer
 //   depth(x, y)                  larger is nearer to the viewer
 //   steer(ax, ay)                a push on the screen as a push on the floor, just as strong
+//   bearing(dx, dy, straight)    'north', 'southwest' ...: of the module itself
 //   facing(a), step(dx, dy)      a direction and a stretch of the way on the floor, as the figures of CharRig want them
 const HallView = (() => {
   'use strict';
@@ -39,6 +40,8 @@ const HallView = (() => {
       },
     };
   }
-  return { turned, floor, U, UNIT, TILE };
+  // Which way something lies, dx and dy tiles off, as the picture and the map show it: north is up the screen.
+  const bearing = (dx, dy, straight) => { const x = straight ? dx : dx - dy, y = straight ? dy : dx + dy; return (Math.abs(y) > Math.abs(x) * 0.4 ? (y < 0 ? 'north' : 'south') : '') + (Math.abs(x) > Math.abs(y) * 0.4 ? (x < 0 ? 'west' : 'east') : ''); };
+  return { turned, floor, bearing, U, UNIT, TILE };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HallView;

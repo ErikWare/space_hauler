@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A patch of Mira at the new angle, and Mira in three bare areas, each one page from the game's own files: python3 tools/world_demo/build_demo.py"""
+"""A patch of Mira at the new angle, and the whole of Mira, each one page from the game's own files: python3 tools/world_demo/build_demo.py"""
 import base64
 import importlib.util
 import os
@@ -19,10 +19,10 @@ if __name__ == "__main__":
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)
     print(path, len(text) // 1024, "KB")
-    at = mira.SOURCES.index("game/land_build.js") + 1   # what the wilds and the rooms met by chance need on top
-    more = ["content/interiors.js", "content/wilds.js", "content/wayside.js", *mira.SOURCES[:at], "game/land_wilds.js", "game/inside_pieces.js", "game/inside_rig.js", "game/town_rooms.js", *mira.SOURCES[at:]]
+    at = mira.SOURCES.index("game/land_build.js") + 1   # what the rooms met by chance need on top
+    more = ["content/interiors.js", *mira.SOURCES[:at], "game/inside_pieces.js", "game/inside_rig.js", "game/town_rooms.js", *mira.SOURCES[at:]]
     path, text = mira.build(HERE, "areas_demo.html", {}, sources=more, template="areas_template.html")
-    assert text.count("/*AREAS*/") == 1
+    assert text.count("/*PLACES*/") == 1
     with open(path, "w", encoding="utf-8") as f:
-        f.write(text.replace("/*AREAS*/", mira.read(HERE, "patch.js") + mira.read(HERE, "areas.js")))
+        f.write(text.replace("/*PLACES*/", mira.read(HERE, "places.js")))
     print(path, len(text) // 1024, "KB")

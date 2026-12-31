@@ -1,5 +1,5 @@
-// Every building of a world that can be entered or used today, and everything one does there, played on the game itself (game.html, landed
-// on without drawing):   node tools/inside_demo/list_rooms.js [world ...]
+// Every building of a world that can be entered or used on its straight land, and everything one does there, played on the game itself
+// (game.html, landed on without drawing, the layouts of turned land taken out):   node tools/inside_demo/list_rooms.js [world ...]
 // uses(world) goes to each building's door at noon, 19:00, 22:00 and 23:30, in, uses every thing in it, and gives
 //   { building: { name, uses: { what is done: menu it opens }, folk: { hour: [names] }, inside: 1 when it has a room, model: the world's own building or null } }
 // It is the measure of the rooms at the turned camera: check_rooms.js holds them against it.
@@ -9,7 +9,7 @@ const MODEL = { farmhouse: 'mira_house_1', barn: 'mira_barn', guild: 'mira_guild
 function game(file = path.join(__dirname, '..', '..', 'game.html')) {
   const box = { console, performance, setTimeout, __HARNESS_HEADLESS__: true }; box.globalThis = box; vm.createContext(box);
   vm.runInContext('{ let n = 7; Math.random = () => (n = (n * 1103515245 + 12345) & 0x7fffffff) / 0x80000000; }', box);
-  vm.runInContext(fs.readFileSync(file, 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1] + '\n;RoomRig.available = () => true; globalThis.OUT = { OVERWORLD, BldgRig };', box, { timeout: 60000 }); return box.OUT;
+  vm.runInContext(fs.readFileSync(file, 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1] + '\n;RoomRig.available = () => true; for (const k in LandAreas.WORLDS) delete LandAreas.WORLDS[k]; globalThis.OUT = { OVERWORLD, BldgRig };', box, { timeout: 60000 }); return box.OUT;
 }
 // What a menu is: whose it is, what can be chosen and bought in it. Prices and names are in it, so a menu that changed shows.
 const plain = s => String(s).replace(/\s+/g, ' ').trim();

@@ -801,6 +801,10 @@
     color:#e8edf4;font-family:ui-monospace,Menlo,Consolas,monospace;
     box-shadow:0 0 24px rgba(87,209,201,.25);user-select:none;-webkit-user-select:none;touch-action:manipulation}
   #tutPanel.show{display:block}
+  #noLandPanel{position:fixed;display:none;z-index:15;left:50%;top:40%;transform:translate(-50%,-50%);width:min(300px,calc(100vw - 48px));box-sizing:border-box;
+    background:rgba(11,18,28,.97);border:1px solid #57d1c9;border-radius:12px;padding:16px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#c7d2e0}
+  #noLandPanel.show{display:grid;gap:10px}
+  #noLandPanel .ghBtn{min-height:44px}
   #tutTag{font-size:10px;font-weight:700;letter-spacing:1.5px;color:#57d1c9;margin-bottom:6px}
   #tutText{font-size:11px;line-height:1.55;color:#c7d2e0}
   #tutBtns{display:flex;justify-content:space-between;gap:10px;margin-top:9px}
