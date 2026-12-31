@@ -12785,6 +12785,7 @@ const LandWilds = (() => {
 
   function of(o) {
     const name = (i, j) => 'wild_' + i + '_' + j, spot = id => { const m = /^wild_(-?\d+)_(\d+)$/.exec(id); return m && [+m[1], +m[2]]; }, there = (i, j) => j >= 0 && !o.shut.some(([a, b, c, d]) => i >= a && j >= b && i <= c && j <= d);
+    const known = new Map();
     // The ways of the area i, j. To the back there always is one; to a side by chance, or where there is no other way in from the front.
     function ways(i, j) {
       const out = {}, back = (i, j) => dice(o.seed, i, j, 1).int(28, 42), aside = (i, j) => dice(o.seed, i, j, 2).int(18, 32), beside = i => there(i, j) && there(i + 1, j) && (!there(i, j - 1) || !there(i + 1, j - 1) || dice(o.seed, i, j, 3).f() < 0.5), put = (k, x, y, to, into) => { const n = k === 'north' || k === 'south'; out[k] = { at: n ? [x - 1, y, x + 1, y] : [x, y - 1, x, y + 1], to, into, out: k === 'north' ? [x, 3] : k === 'south' ? [x, H - 4] : k === 'west' ? [3, y] : [W - 4, y] }; };
@@ -12796,7 +12797,7 @@ const LandWilds = (() => {
       const at = spot(id); if (!at || !there(...at)) return null; const [i, j] = at, own = seed === undefined ? mix(o.seed, i, j) : seed, k = dice(o.seed, i, floor(j / KINDS.length), 4).mixed(KINDS)[j % KINDS.length];
       return { ...lay(WILDS[k], ways(i, j), own), id, world: o.world, kind: k, about: home(at), at: [o.at[0] + i * W, o.at[1] - (j + 1) * H], seed: own, lot: ((i + j) % GUESTS.length + GUESTS.length) % GUESTS.length };
     }
-    return { seeded, ways: id => { const at = spot(id); return at && there(...at) ? ways(...at) : {}; } };
+    return { seeded, ways: id => { const at = spot(id); if (!at || !there(...at)) return {}; if (!known.has(id)) { if (known.size > 400) known.clear(); known.set(id, ways(...at)); } return known.get(id); } };
   }
 
   // One area of the kind K between its ways. Whatever one is meant to reach lies on a way of its own or at the side of one; water is bridged where a way
@@ -15247,13 +15248,15 @@ const OVERWORLD = (() => {
     }
     Object.assign(p, { path: null, act: null, queue: null, freeing: false }); from.fade = from.fadeDir = 0; from.swift = false; from.trip = null; const { dayT, seedSel, lookX, lookY } = from;
     switchWorld(next); Object.assign(next, { dayT, seedSel, lookX, lookY, fade: 1, fadeDir: -1, fadeMsg: '', swift: true, shut: way ? way.into : null, trip, near: null }); ptr = hold; if (next.top) tool = 'hand';
-    if (next.top) next.met = LandWilds.met(plan.def, top.sv.day, top.sv.areas[to]); rebuildSolid(next); settleFolk(next); const r = LandRig.ready(plan), was = LandRig.ready(from.room.plan); if (r) next.room.pics.r = r; else { next.room.pics = landPics(plan); addJob(next, next.room.pics.job); }
+    if (next.top) next.met = LandWilds.met(plan.def, top.sv.day, top.sv.areas[to]); rebuildSolid(next); settleFolk(next); const r = LandRig.ready(plan), was = LandRig.ready(from.room.plan); if (r) { next.room.pics.r = r; next.sculpt = next.npcs.some(n => !CharRig.ready(n.look)); } else { next.room.pics = landPics(plan); addJob(next, next.room.pics.job); }
     LandRig.forget(plan, ...(way ? [from.room.plan] : [])); if (was && way) was.shrink(0, 0, 0, 0); if (from !== top) A.worlds.set(from.room.area, from); A.next = way && was ? { id: from.room.area, way: way.into, plan: from.room.plan, ready: false, soon: true } : null;
     cam.z = zoomTgt = zoomOf(next.room); cam.x = roomCamX(0); cam.y = roomCam(); if (first && plan.def.name) next.card = { text: plan.def.name, sub: plan.def.about || '', t: 3.2 }; if (trip) nextLeg(next);
   }
   // Puts the hero on a tile of an area at once (harness only).
   function goArea(id, x, y) { const p = w.player; if (id !== areaOf(w)) pass(w, null, id); Object.assign(p, { x: (x + 0.5) * T, y: (y + 0.5) * T, path: null }); cam.x = roomCamX(0); cam.y = roomCam(); w.shut = null; }
   // A walk to a place in another area: to the way there, through it, and on.
+  // The way out of here that leads to another area. Looked for once, however far that is.
+  const leadsTo = (world, to) => { const q = world.leads, at = world.room.area; return (q && q.at === at && q.to === to ? q : world.leads = { at, to, id: LandAreas.way(world.areas.L, world.room.area, to, undefined, world.sv) }).id; };
   function setOut(world, s, area, tx, ty) {
     const top = topOf(world), inside = [(tx + 0.5) * T, (ty + 0.5) * T]; if (area === world.room.area) { world.trip = null; return orderAction(world, s, { type: 'walk', x: inside[0], y: inside[1], goal: { tx, ty }, dark: !known(world, tx, ty) }); }
     if (!LandAreas.way(top.areas.L, world.room.area, area, id => visited(top, id), top.sv)) { say('No way there that you know of.', '#ff9a3c'); return; } world.trip = { area, tx, ty, s }; nextLeg(world);
@@ -16951,7 +16954,7 @@ const OVERWORLD = (() => {
     }
     const coreQ = w.sv.quests['q_core_' + w.key] | 0; let fh = w.interior ? null : (qReady && aq.npc && (w.byId[aq.npc.in] || aq.npc)) || (coreQ === 1 && !w.sv.flags['core_' + w.key] && w.byId.door_wreck1) || w.byId.farmhouse;
     if (fh) {   // on open land: the thing itself, or the way that leads to its area
-      const target = fh; { const id = areaOf(w) && !isHere(w, target) && LandAreas.way(w.areas.L, w.room.area, target.area || w.areas.L.home, undefined, sv); if (id) { const [x0, y0, x1, y1] = w.room.plan.def.ways[id].at; fh = { kind: target.kind, x: (x0 + x1 + 1) / 2 * T, y: (y0 + y1 + 1) / 2 * T }; } if (areaOf(w)) fh = Object.assign({ kind: fh.kind }, drawnAt(fh)); }
+      const target = fh; { const id = areaOf(w) && !isHere(w, target) && leadsTo(w, target.area || w.areas.L.home); if (id) { const [x0, y0, x1, y1] = w.room.plan.def.ways[id].at; fh = { kind: target.kind, x: (x0 + x1 + 1) / 2 * T, y: (y0 + y1 + 1) / 2 * T }; } if (areaOf(w)) fh = Object.assign({ kind: fh.kind }, drawnAt(fh)); }
         // home compass (or the freighter while the core quest is active): edge marker pointing back to the farmhouse once it is off screen
       const dx = (fh.x - cam.x) * cam.z, dy = (fh.y - 40 - cam.y) * cam.z;
       if (Math.abs(dx) > W / 2 - 40 || dy > H / 2 - 104 || -dy > H / 2 - 40) {

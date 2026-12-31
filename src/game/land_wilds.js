@@ -22,6 +22,7 @@ const LandWilds = (() => {
 
   function of(o) {
     const name = (i, j) => 'wild_' + i + '_' + j, spot = id => { const m = /^wild_(-?\d+)_(\d+)$/.exec(id); return m && [+m[1], +m[2]]; }, there = (i, j) => j >= 0 && !o.shut.some(([a, b, c, d]) => i >= a && j >= b && i <= c && j <= d);
+    const known = new Map();
     // The ways of the area i, j. To the back there always is one; to a side by chance, or where there is no other way in from the front.
     function ways(i, j) {
       const out = {}, back = (i, j) => dice(o.seed, i, j, 1).int(28, 42), aside = (i, j) => dice(o.seed, i, j, 2).int(18, 32), beside = i => there(i, j) && there(i + 1, j) && (!there(i, j - 1) || !there(i + 1, j - 1) || dice(o.seed, i, j, 3).f() < 0.5), put = (k, x, y, to, into) => { const n = k === 'north' || k === 'south'; out[k] = { at: n ? [x - 1, y, x + 1, y] : [x, y - 1, x, y + 1], to, into, out: k === 'north' ? [x, 3] : k === 'south' ? [x, H - 4] : k === 'west' ? [3, y] : [W - 4, y] }; };
@@ -33,7 +34,7 @@ const LandWilds = (() => {
       const at = spot(id); if (!at || !there(...at)) return null; const [i, j] = at, own = seed === undefined ? mix(o.seed, i, j) : seed, k = dice(o.seed, i, floor(j / KINDS.length), 4).mixed(KINDS)[j % KINDS.length];
       return { ...lay(WILDS[k], ways(i, j), own), id, world: o.world, kind: k, about: home(at), at: [o.at[0] + i * W, o.at[1] - (j + 1) * H], seed: own, lot: ((i + j) % GUESTS.length + GUESTS.length) % GUESTS.length };
     }
-    return { seeded, ways: id => { const at = spot(id); return at && there(...at) ? ways(...at) : {}; } };
+    return { seeded, ways: id => { const at = spot(id); if (!at || !there(...at)) return {}; if (!known.has(id)) { if (known.size > 400) known.clear(); known.set(id, ways(...at)); } return known.get(id); } };
   }
 
   // One area of the kind K between its ways. Whatever one is meant to reach lies on a way of its own or at the side of one; water is bridged where a way
