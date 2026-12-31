@@ -2572,7 +2572,7 @@ Object.assign(GAME, {
   },
   setThrustPower(v) {
     this.state.thrustPower = v;
-    if (!HEADLESS && typeof localStorage !== "undefined") localStorage.setItem("sh_thrustPower", String(v));
+    const store = HEADLESS ? null : this._saveStore(); if (store) store.setItem("sh_thrustPower", String(v));
     toast("thrust " + Math.round(v * 100) + "%");
   },
   flightTap(x, y) {
