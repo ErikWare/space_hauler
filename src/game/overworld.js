@@ -223,8 +223,9 @@ const OVERWORLD = (() => {
   const lootFor = (world, e) => { const def = SITES[e.site], d = farOut(world, e); return Object.assign({}, def, { rich: (def.rich | 0) + Math.floor(d / 30), credits: def.credits && def.credits.map(c => Math.round(c * (1 + d / 60))) }); };
   // The best find of a region lies at its landmark, once.
   const landmarkLoot = (world, e) => { const d = farOut(world, e); return { rolls: [4, 5], rich: 2 + Math.floor(d / 30), credits: [Math.round(100 + d * 2), Math.round(140 + d * 3)] }; };
-  const HOUR = 20;              // real seconds per game hour
+  const HOUR = 20, LATE_HOUR = 40;   // real seconds per game hour: by day, and from BEDTIME on, so the evening is as long as the day
   const DAY_START = 6, DAY_END = 24, BEDTIME = 18;   // BEDTIME: a bed takes you from then on; at DAY_END the next day comes by itself, wherever you are
+  const hourAt = t => t < BEDTIME ? HOUR : LATE_HOUR;
   const WALK = 150, NPC_WALK = 55;
   const RUN = 250 / 180, RUN_IN = 0.8, RUN_WAY = 6;   // over open land: how much faster than its walk; after so many seconds of a full push, or with so many tiles of a way ahead
   const HOLD = 0.3, DRAG = 14;   // a press acts on release (tap) or after resting HOLD seconds; moving DRAG px first makes it a steer
@@ -1108,7 +1109,7 @@ const OVERWORLD = (() => {
     milk(sv.barn, sv.day); const brought = lands.slice(1).reduce((n, { tract }) => n + harvestLand(tract, sv.day), 0); if (sv.orders) fillOrders(world);
     const news = [buildTown(world), tickEvents(world), atTheDoor(world), brought && brought + ' crops brought to your barn'].filter(Boolean).join('. '), due = (sv.orders || []).filter(o => o.until === sv.day).map(o => many(o.n, o.k)).join(', ');
     if (sv.flags.mayor) { const levy = 15 * farmsOwned(world) + 20; s_credits(world, levy); sv.stats.levy = (sv.stats.levy | 0) + levy; }
-    if (world.state) notice(world, world.state); rebuildSolid(world); clearSpots(world); settleFolk(world); freshModels(world); at.player.freeing = true;   // something new may stand where he does
+    world.scar = 0; if (world.state) notice(world, world.state); rebuildSolid(world); clearSpots(world); settleFolk(world); freshModels(world); at.player.freeing = true;   // something new may stand where he does
     world.card = { text: 'Day ' + sv.day, sub: (R && !old ? R.card + (news ? '. ' + news : '') : news || (sv.weather !== 'clear' ? WD.sub : viaSleep ? 'You slept well' : 'A new morning')) + (due ? '. Last day for an order: ' + due : ''), t: 3.2 };
     sfx('ow_morning');
   }
@@ -1481,9 +1482,11 @@ const OVERWORLD = (() => {
   const townsfolk = world => { const top = topOf(world); return [...top.npcs, ...((top.areas && top.areas.folk) || [])]; };
   const whoIs = (world, b) => townsfolk(world).filter(n => world.npcs.includes(n) ? n.in === b.id : goesIn(world, n) === b.id);
   const whoLives = (world, b) => { const l = townsfolk(world).filter(n => LIVES[n.def.slot] === b.id).map(n => n.name); return l.length ? l.join(' and ') + (l.length > 1 ? ' are' : ' is') + ' out and about.' : 'Nobody is in.'; };
-  // Which building someone is in at this hour, or null: out and about. The elder and the wanderer spend the evening in the cantina.
-  const whereIs = (slot, t) => slot > 0 && slot < 4 ? LIVES[slot] : (slot === 5 || slot === 8) && t >= 17.5 && t < 23 ? 'cantina' : t >= 20 || t < 6.5 ? LIVES[slot] : null;
-  const goesIn = (world, n) => whereIs(n.def.slot, world.sv.time);
+  // Which building someone is in at this hour, or null: out and about. Six spend the evening in the cantina, the elder and the wanderer first, and the child leaves early; smith, trader and leader keep their doors open.
+  const EVENING = { 0: [18.5, 23], 4: [18.5, 22], 5: [17.5, 23], 6: [18.5, 23], 7: [18.5, 23], 8: [17.5, 23] };   // by slot
+  const whereIs = (slot, t) => { const E = EVENING[slot]; return !E ? LIVES[slot] : t >= E[0] && t < E[1] ? 'cantina' : t >= 20 || t < 6.5 ? LIVES[slot] : null; };
+  const goesIn = (world, n) => isLate(world, n) ? LIVES[n.def.slot] : whereIs(n.def.slot, world.sv.time);
+  const isLate = (world, n) => n.late === world.sv.day;   // the dock hand, who came to the pad by lantern light: from there he goes home
   // Where one goes for a building: its door, or from another area the way that leads there.
   const goalOf = (world, id) => { const e = world.byId[id], k = isHere(world, e) ? null : leadsTo(world, e.area || world.areas.L.home); return k ? world.room.plan.def.ways[k].out : doorOf(e); };
   const isHere = (world, e) => !areaOf(world) || (e.area || world.areas.L.home) === world.room.area;
@@ -1499,7 +1502,7 @@ const OVERWORLD = (() => {
     const turned = !!topOf(parent).areas, plan = RoomRig.plan(roomNow(parent, b)), x = RX * T, y = RY * T, key = parent.key, npcs = whoIs(parent, b).map(n => Object.assign({}, n, { in: null, fig: null, talkT: 0, path: null, wait: 0 }));
     if (b.id === 'cantina') { const look = cookOf(key); npcs.push({ id: 'cook', kind: 'npc', def: { id: 'cook', name: 'The cook', slot: -1 }, look, key: '', name: 'The cook', h: HERO_H * (look.h || 1), keeper: true }); }
     if (b.met && b.met.row.who) npcs.push(metFolk(b.met, [0, 0])); const works = n => n.def.slot < 4 && n.def.slot !== 0;
-    if (turned) { const free = npcs.filter(n => !(n.keeper = !!plan.stand && works(n))), at = TownRooms.spots(plan, free.length); for (const n of npcs) { const q = at[free.indexOf(n)], face = q ? q.turn : Math.PI / 2; Object.assign(n, q ? { x: x + (q.x + 0.5) * T, y: y + (q.y + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }, { face, heading: face, still: !!q }); } }
+    if (turned) { const free = npcs.filter(n => !(n.keeper = !!plan.stand && works(n))), at = TownRooms.spots(plan, free.length); for (const n of npcs) { const q = at[free.indexOf(n)], face = q ? q.turn : Math.PI / 2; Object.assign(n, q ? { x: x + (q.x + 0.5) * T, y: y + (q.y + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }, { face, heading: face, still: !!q, ...(q && b.id === 'cantina' ? { sits: true, act: 'talk' } : null) }); } }
     else for (const n of npcs) {
       const at = SEATS[n.def.slot]; if (!at) n.keeper = true; Object.assign(n, { face: at ? Math.PI / 2 + (at[0] < 4 ? -0.7 : 0.7) : Math.PI / 2 }, at ? { x: x + (at[0] + 0.5) * T, y: y + (at[1] + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }); n.heading = n.face;
     }
@@ -1604,10 +1607,10 @@ const OVERWORLD = (() => {
   function onLand(world, sv = world.sv) {
     const out = [], home = !world.top, set = world.def.set, hull = typeof GAME !== 'undefined' && GAME.activeShip && GAME.activeShip() && GAME.activeShip().hullKey;
     world.E.forEach((e, n) => {
-      if (MOVERS[e.kind] || e.kind === 'deco' && e.light) return; const key = e.id || e.key + e.x + ',' + e.y; if (isGone(world, e)) { const left = LandAreas.left(e, world.key); if (left) out.push({ key: key + '/', id: left[0], x: e.tx, y: e.ty, o: { kind: left[1] } }); return; }
+      if (MOVERS[e.kind] || e.kind === 'deco' && e.light) return; const key = (e.id || e.key + e.x + ',' + e.y) + (e.kind === 'ship' && world.scar ? '/scarred' : ''); if (isGone(world, e)) { const left = LandAreas.left(e, world.key); if (left) out.push({ key: key + '/', id: left[0], x: e.tx, y: e.ty, o: { kind: left[1] } }); return; }
       const put = (e, key, q) => out.push({ e, key, ...(e && e.kind === 'node' ? cutAway(q, sv.hits && sv.hits[e.id], hitsOf(e.node, topOf(world).state)) : q) });
       if (e.look) { put(e, key, { id: e.look.id, x: e.look.X, y: e.look.Y, o: { ...e.look.o, kind: e.kind === 'chest' ? +e.opened : e.look.many } }); return; }
-      (LandAreas.stand(e, set, { ...e.turned, ...(e.kind === 'ship' && hull ? { hull } : null), ...(e.sealed ? { kind: +!!(sv.flags.vault_open && !(world.scene && world.scene.t < 2.5)) } : null) }) || []).forEach((q, k) => { if (e.solid || e.kind === 'door' || LandPieces.PIECES[q.id].walk) put(k ? null : e, key + (k ? '/' + k : ''), e.kind === 'bldg' && hasRoom(world, e) ? { ...q, id: TownRooms.gate(world.key, e, painted(world, e, q.id), turnOf(e)) } : q); });
+      (LandAreas.stand(e, set, { ...e.turned, ...(e.kind === 'ship' && hull ? { hull, ...(world.scar ? { damage: world.scar } : null) } : null), ...(e.sealed ? { kind: +!!(sv.flags.vault_open && !(world.scene && world.scene.t < 2.5)) } : null) }) || []).forEach((q, k) => { if (e.solid || e.kind === 'door' || LandPieces.PIECES[q.id].walk) put(k ? null : e, key + (k ? '/' + k : ''), e.kind === 'bldg' && hasRoom(world, e) ? { ...q, id: TownRooms.gate(world.key, e, painted(world, e, q.id), turnOf(e)) } : q); });
     });
     if (world.vault && world.vault.panel) out.push({ key: 'panel', id: panelLit(world) ? 'vault_panel_lit' : 'vault_panel', x: world.vault.panel[0], y: world.vault.panel[1] });
     for (const [k, [id, x, y, o]] of Object.entries((world.ruled || {}).stands || {})) out.push({ key: 'rule/' + k, id, x, y, o });
@@ -1639,7 +1642,8 @@ const OVERWORLD = (() => {
   function lightUp(top, id, tx, ty) { const d = defOf(top, id), size = [MW, MH], m = mapOf(top, id); [MW, MH] = [d.w, d.h]; see(Object.assign(Object.create(top), m, { room: { area: id }, top }), tx, ty, SIGHT); m.seenN = m.seen.reduce((a, b) => a + b, 0); [MW, MH] = size; }
   // What an area's own data lays out to be found, read or worked at: each is a thing of the world like any other.
   function layFinds(top, id, plan, ground, E, byId) {
-    for (const t of plan.finds) { const name = t.o.find.id || 'f_' + id + '_' + t.x0 + '_' + t.y0, e = { id: name, look: t, tx: t.x0, ty: t.y0, solid: true, opened: !!top.sv.flags[name], ...t.o.find, x: t.at.x, y: t.at.y }; if (t.o.find.kind !== 'node' || !plan.def.sites) ground[idx(t.x0, t.y0)] = G.PATH; E.push(e); byId[name] = e; }
+    for (const t of plan.finds) { const name = t.o.find.id || 'f_' + id + '_' + t.x0 + '_' + t.y0, e = { id: name, look: t, tx: t.x0, ty: t.y0, solid: true, opened: !!top.sv.flags[name], ...t.o.find, x: t.at.x, y: t.at.y }; if (e.kind === 'thing') e.seats = [0, 1].map(i => t.o.turn ? [t.x0 + 1, t.y0 + i] : [t.x0 + i, t.y0 + 1]);   // the tiles before a bench
+      if (t.o.find.kind !== 'node' || !plan.def.sites) ground[idx(t.x0, t.y0)] = G.PATH; E.push(e); byId[name] = e; }
   }
   // Small life over an area, in the picture's own px. It settles where nothing stands, nor stands in front: a crown four tiles nearer still covers the spot.
   function landLife(world) {
@@ -1941,9 +1945,27 @@ const OVERWORLD = (() => {
   }
   const talkKey = (world, slot) => { const n = world.npcs.find(n => n.def.slot === slot); return n && (indoors(world) || !RoomRig.available()) ? [['talk', 'Talk to ' + n.name.split(' ').pop(), '#cfd6e0']] : []; };
   function useThing(world, s, e) {
-    if (world.host) return e.counter ? openTalk(world, s, world.npcs.find(n => n.keeper)) : world.host.use(e.act);
+    if (world.host) return e.counter ? openTalk(world, s, world.npcs.find(n => n.keeper)) : world.host.use(e.act); if (e.act === 'sit') return openSeat(world, e);
     const b = world.room.b, act = e.act, own = b.id === 'farmhouse', does = { rest: () => openBed(world, s, !own), cook: own && (() => openCraft(world, s)), store: own && (() => openChest(world, s)), rings: () => { world.journal = { tab: 3 }; sfx('ow_ui'); }, plan: () => openHall(world, s, world.sv.flags.mayor ? 'projects' : 'standing'), read: () => openHall(world, s, 'jobs'), stall: () => openBarn(world, s), home: () => openDialog(world, { name: b.name, text: world.npcs.length ? 'Two cups, and a loaf just cut.' : whoLives(world, b), choices: [['Close', null]] }) };
     if (e.way) leaveInterior(world); else if (b.met) openMet(world, s, b.met, act); else (does[act] || (() => serve(world, s, b)))();
+  }
+  // ── the bench at the house door ──
+  // Says first what the beds still want, then lets him sit; the clock runs ahead (w.lapse) only if he asks for the lamps, and stops as soon as he gets up.
+  function openSeat(world, e) {
+    const R = ruleOf(world), rain = world.sv.weather === 'rain'; let all = 0, dry = 0, under = 0; for (const land of farmed(topOf(world))) for (const k in fieldOf(land).crops) if (!ripe(fieldOf(land).crops[k])) { all++; if (waits(land, +k)) under++; else if (!rain && takes(land, +k, 'water')) dry++; }
+    const beds = n => (n === 1 ? 'One bed ' : n + ' beds ') + (n === 1 ? 'is' : 'are') + ' ', by = R && R.grime === 'ash' ? 'under ash' : R && R.grime ? 'under vines' : 'without a dome';
+    const text = [dry && beds(dry) + 'still dry.', under && beds(under) + by + '.', all && !dry && !under && 'No bed is dry.', dry < all - under && R && world.sv.time < R.noon && 'At noon the sun dries them again.', e.text].filter(Boolean).join(' ');
+    openDialog(world, { name: e.name, text, choices: [...(world.sv.time < BEDTIME ? [['Sit until the lamps are lit', () => sit(world, e, true)], ['Just sit down', () => sit(world, e)]] : [['Sit down', () => sit(world, e)]]), ['Not now', null]] });
+  }
+  const LAPSE = 2, SEAT_UP = 19.1;   // hours a second; px from the ground to the seat
+  // He stays on the tile before the bench, and only his picture (p.off) goes to the seat: up again, he can walk on at once.
+  function sit(world, e, lapse) {
+    const p = world.player, q = hallOf(world), turn = +!!e.look.o.turn, at = { x: e.x + (turn ? 4 : 0), y: e.y + (turn ? 0 : 4) }; p.off = null; const to = drawnAt(at, q), from = drawnAt(p, q);
+    p.headTo = turn ? 0 : Math.PI / 2; p.sit = { u: 0, x: to.x - from.x, y: to.y - from.y }; world.lapse = lapse;
+  }
+  function tickSeat(dt, moved) {
+    const p = w.player, q = p.sit; if (moved || p.path || p.act || p.swing || w.fadeDir) { q.up = true; w.lapse = false; }
+    q.u = clamp(q.u + (q.up ? -dt : dt) / 0.25, 0, 1); p.off = { x: q.x * q.u, y: q.y * q.u }; if (q.up && !q.u) p.sit = p.off = null;
   }
   function knock(world, s, b) {
     const who = world.npcs.filter(n => LIVES[n.def.slot] === b.id), at = who.filter(n => n.in === b.id), n = at.find(n => business(world, n.def)); if (n) return openTalk(world, s, n);
@@ -2593,11 +2615,11 @@ const OVERWORLD = (() => {
 
   // The dock hand is at the pad when somebody lands, whatever the hour: looks up, takes two steps towards him and says a line about this flight. No tap, nothing to close.
   // world.hail: { n, first, t: s since the picture came, text, till }. Whoever walks off before has not heard it, and is told in a talk.
-  const HAIL = { from: 4.2, to: 2.6, wait: 0.4, lasts: 5, far: 7 };   // tiles from the hero, seconds
+  const LATE = 20, HAIL = { from: 4.2, to: 2.6, wait: 0.4, lasts: 5, far: 7 };   // tiles from the hero, seconds
   function comeOver(world, first) {
     const n = world.npcs.find(n => n.def.slot === 6), p = world.player, t = v => Math.floor(v / T); if (!n) return; const way = findPath(world, t(p.x), t(p.y), t(n.x), t(n.y), p.x, p.y) || []; let from = p, left = HAIL.from * T;
     for (const q of [...way, null]) { const d = q && Math.hypot(q.x - from.x, q.y - from.y); if (!q || d >= left) { if (q) Object.assign(n, { x: from.x + (q.x - from.x) * left / d, y: from.y + (q.y - from.y) * left / d }); break; } left -= d; from = q; }
-    Object.assign(n, { in: null, path: null, walking: false, wait: 9 }); world.hail = { n, first, t: 0 };
+    Object.assign(n, { in: null, path: null, walking: false, wait: 9, late: world.sv.time >= LATE ? world.sv.day : 0 }); world.hail = { n, first, t: 0 };
   }
   function tickHail(world, dt) {
     const h = world.hail, { n } = h, p = world.player, d = Math.hypot(n.x - p.x, n.y - p.y) / T, t = v => Math.floor(v / T); if (world.fadeDir) return;
@@ -2605,7 +2627,7 @@ const OVERWORLD = (() => {
     if (h.text) { n.talkT = 0.1; if (h.t > h.till) topOf(world).hail = null; return; }
     if (h.t < HAIL.wait) return; if (!h.came) { h.came = true; if (d > HAIL.to) { const way = findPath(world, t(n.x), t(n.y), t(p.x), t(p.y), n.x, n.y); if (way && way.length) n.path = way; } }
     if (d <= HAIL.to) n.path = null; if (n.path && h.t < 2.5 || world.card) return;
-    const { sv } = world, R = rowOf(world, n.def); h.text = h.first ? R.first : tell(world, n.def) || R.greet[sv.last.calls++ % R.greet.length]; h.till = h.t + HAIL.lasts; n.path = null; sfx('ow_talk');
+    const { sv } = world, R = rowOf(world, n.def); h.text = h.first ? R.first : tell(world, n.def) || (l => l[sv.last.calls++ % l.length])(isLate(world, n) ? R.late : R.greet); h.till = h.t + HAIL.lasts; n.path = null; sfx('ow_talk');
   }
 
   // ── dialog ───────────────────────────────────────────────────────────────
@@ -2997,6 +3019,8 @@ const OVERWORLD = (() => {
     g.restore();
   }
   function nightAlpha(t) { if (t < 5) return 0.62; if (t < 6.4) return 0.62 * (6.4 - t) / 1.4; if (t < 18) return 0; if (t < 21) return 0.62 * (t - 18) / 3; return 0.62; }
+  // How bright lamps and windows are, 0 to 1: lit a little before 6 pm, while there is light to see by.
+  const lampsAt = t => Math.max(nightAlpha(t) / 0.62, t < 12 ? 0 : 0.55 * clamp((t - 17.7) / 0.3, 0, 1) + 0.45 * clamp((t - 18) / 2, 0, 1));
   // [r,g,b,a] overlay for the hour: blends dawn → day → golden → dusk → night
   const TINT_MIRA = [[5, [20, 26, 80, 0.6]], [6, [255, 176, 132, 0.17]], [7.5, [255, 230, 190, 0.05]], [12, [255, 255, 255, 0]], [16.5, [255, 235, 200, 0.03]], [18.3, [255, 160, 70, 0.2]], [19.6, [150, 80, 140, 0.32]], [21, [20, 26, 80, 0.6]]];
   function dayTint(t, K) {
@@ -3054,7 +3078,7 @@ const OVERWORLD = (() => {
   function poseHero(p) {
     const q = p.swing, clip = q ? q.m.clip : p.talk > 0 || w.play && w.play.busy > 0 ? 'talk' : p.carry ? 'carry' : null, t0 = p.fig ? p.fig.t : w.dayT;
     const V = hallOf(w) && w.room.plan.view, a = V ? V.facing(p.headTo) : p.headTo;   // the way he turns on the screen
-    const c = poseFigure(p, CharRig.LOOKS.hero, HERO_H, clip === 'water' && Math.sin(a) < -0.5 ? p.headTo - a - Math.PI / 2 + (Math.cos(a) < -0.3 ? -CAN_SIDE : CAN_SIDE) : p.headTo, clip, q ? swingPhase(p) : null, q ? Math.min(1, q.u * 1.8) : 0), tip = c.toolTip();
+    const c = poseFigure(p, CharRig.LOOKS.hero, HERO_H, clip === 'water' && Math.sin(a) < -0.5 ? p.headTo - a - Math.PI / 2 + (Math.cos(a) < -0.3 ? -CAN_SIDE : CAN_SIDE) : p.headTo, clip, q ? swingPhase(p) : null, q ? Math.min(1, q.u * 1.8) : 0), tip = c.toolTip(); c.setSeat(p.sit && !p.sit.up ? SEAT_UP : null);
     if (c.tool === 'water') { for (let i = 0; i < 12; i++) c.toolM[i] *= CAN_BIG; if (tip) { const hand = c.screen(c.tc); tip.x += (tip.x - hand.x) * (CAN_BIG - 1); tip.y += (tip.y - hand.y) * (CAN_BIG - 1); } }
     // the real crop or relic instead of the rig's stand-in
     if (q) p.item = q.item; else if (p.carry) p.item = p.carry.item; else if (c.tool !== 'pick' && c.tool !== 'carry') p.item = null;   // kept while the hands let go
@@ -3070,7 +3094,7 @@ const OVERWORLD = (() => {
   const talksTo = (n) => { const d = w.dlg; return !!d && (d.npc === n || (!!n.keeper && !!d.shop)); };
   const saying = n => !!w.hail && w.hail.n === n && !!w.hail.text;
   // In a hall they work, and take turns when they talk among themselves.
-  const poseNPC = (n) => poseFigure(n, n.look, HERO_H, n.heading, talksTo(n) || saying(n) ? 'talk' : n.walking || (n.act === 'talk' && Math.sin(w.dayT * 0.9 + n.x) < 0) ? null : n.act);
+  const poseNPC = (n) => { const c = poseFigure(n, n.look, HERO_H, n.heading, talksTo(n) || saying(n) ? 'talk' : n.walking || (n.act === 'talk' && Math.sin(w.dayT * 0.9 + n.x) < 0) ? null : n.act); c.setSeat(n.sits ? 0 : null); c.setLantern(isLate(w, n)); return c; };
   // Sculpting a world's people takes about a second in all, so it runs a slice per frame: the landing fade waits
   // for it (HOLD_FADE seconds at most), then whoever is left keeps a sprite until their turn. Nearest people first.
   const HOLD_FADE = 2.5, picScale = () => document.getElementById('game').width / full().w;
@@ -3104,7 +3128,7 @@ const OVERWORLD = (() => {
       return;
     }
     const p = w.player, far = (n) => Math.hypot(n.x - p.x, n.y - p.y), black = w.fadeDir < 0 && w.fade >= 1;
-    const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), ...(w.host && !w.host.land ? toolsOf(w.host.folk) : ['hoe', 'chop', 'mine', 'water', 'pick', 'carry'])];
+    const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), ...(w.host && !w.host.land ? toolsOf(w.host.folk) : ['stool', 'lantern', 'hoe', 'chop', 'mine', 'water', 'pick', 'carry'])];   // first what those who sit or carry a light are seen with
     const ms = room ? ROOMY * idle : black || w.host || w.areas && !CharRig.ready(CharRig.LOOKS.hero) ? 8 : 3 * idle; if (ms && !CharRig.prepareStep(list, ms)) w.sculpt = false;
   }
   // Buildings with a `model` are pictures from bldg_rig.js, anchored on the front edge of the door tile; the
@@ -3334,7 +3358,7 @@ const OVERWORLD = (() => {
     }
     if (lit) lit.drawNight(g, room.x, room.y, dusk, now); if (lit && lit.tend) for (const k in fieldOf(w).crops) { const c = fieldOf(w).crops[k], state = ripe(c) ? 'ripe' : waits(w, +k) ? 'waits' : dim(w, +k) ? 'dim' : 'dry'; if (R && c.over > 0 && !ripe(c)) w.messy++; if (!takes(w, +k, TOOLS[tool]) && (state === 'ripe' || state === 'dry')) continue; const at = drawnAt({ x: (k % MW + 0.5) * T, y: (((k / MW) | 0) + 0.5) * T }); if (at.x > vx0 - 20 && at.x < vx1 + 20 && at.y > vy0 && at.y < vy1 + 40) bedBadge(g, at.x, at.y - 34, state); }   // what the tool in hand can do
     if (w.build && lit) drawPlan(g);
-    if (!w.interior && !w.host && isHere(w, w.byId.ship) && friendAt(w, 6)) { const n = now / 1.7 | 0, k = Math.sin(Math.min(1, now % 1.7 / 0.6) * Math.PI) * 13, b = w.byId.ship.box, at = drawnAt(b ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } : w.byId.ship), x = at.x + [-52, 46, 6, -20][n % 4], y = at.y - [26, 54, 46, 34][n % 4]; if (k > 0.5) { g.fillStyle = '#fff8dc'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? k * 0.22 : k; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); } }   // polished by the dock hand
+    if (!w.interior && !w.host && isHere(w, w.byId.ship) && !w.scar && friendAt(w, 6)) { const n = now / 1.7 | 0, k = Math.sin(Math.min(1, now % 1.7 / 0.6) * Math.PI) * 13, b = w.byId.ship.box, at = drawnAt(b ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } : w.byId.ship), x = at.x + [-52, 46, 6, -20][n % 4], y = at.y - [26, 54, 46, 34][n % 4]; if (k > 0.5) { g.fillStyle = '#fff8dc'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? k * 0.22 : k; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); } }   // polished by the dock hand
     for (const n of w.npcs) { const b = n.in && w.byId[n.in], q = b && isHere(w, b) && (business(w, n.def) || (hasNews(w, n.def) ? '♪' : null)); if (q) { const at = hall ? overIt(hall, b) : { x: b.x, y: b.y - 92 }; bubble(g, at.x, at.y, q, HUE[q]); } }   // whoever is in has something for you
     if (w.life) w.life.above(g);
     // pickup text
@@ -3368,7 +3392,7 @@ const OVERWORLD = (() => {
     // vignette
     if (!w._vig || w._vig.w !== F.w || w._vig.h !== F.h || w._vig.x !== F.x) { const cx = F.x + F.w / 2, cy = F.y + F.h / 2, vg = g.createRadialGradient(cx, cy, Math.min(F.w, F.h) * 0.45, cx, cy, Math.max(F.w, F.h) * 0.78); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)'); w._vig = { ...F, vg }; }
     flood(w._vig.vg);
-    if (na > 0.01 && hall && lit) { g.save(); g.translate(...w.view); g.scale(z, z); lit.drawLamps(g, room.x, room.y, na / 0.62, now, { x: vx0 - room.x, y: vy0 - room.y, w: vx1 - vx0, h: vy1 - vy0 }); g.restore(); } else if (na > 0.01) drawLamps(g, list, now, na);
+    const bright = w.vault ? 1 : w.interior ? 0 : lampsAt(sv.time); if (bright > 0.01 && hall && lit) { g.save(); g.translate(...w.view); g.scale(z, z); lit.drawLamps(g, room.x, room.y, bright, now, { x: vx0 - room.x, y: vy0 - room.y, w: vx1 - vx0, h: vy1 - vy0 }); g.restore(); } else if (na > 0.01) drawLamps(g, list, now, na);
     g.save(); g.translate(...w.view); g.scale(z, z); if (w.life) w.life.glow(g); drawPlay(g, 'above', now); g.restore(); if (w.play) LandMarks.lens(g, w.play, F);
     if (na > 0.2) {
       g.save(); g.globalCompositeOperation = 'lighter'; g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-cam.x, -cam.y);
@@ -3378,6 +3402,7 @@ const OVERWORLD = (() => {
         const r = e.kind === 'bldg' ? 90 : e.kind === 'sign' ? 50 : 76; g.drawImage(_glow, e.x - r, e.y - 30 - r, r * 2, r * 2);
       }
       const lamp = !w.interior && ANIMALS[w.key].lamp; if (lamp) for (const n of w.animals || []) { const at = drawnAt(n); g.drawImage(_glow, at.x + Math.cos(n.heading) * 22 - lamp, at.y - 48 - lamp, lamp * 2, lamp * 2); }
+      for (const n of w.npcs) { const q = isLate(w, n) && !n.in && n.fig && n.fig.c.toolTip(), at = q && drawnAt(n); if (q) g.drawImage(_glow, at.x + q.x - 95, at.y + q.y - 85, 190, 190); }   // his lantern
       g.globalAlpha = 1;
       g.restore();
     }
@@ -4044,7 +4069,7 @@ const OVERWORLD = (() => {
     // fades
     const pace = dt * (w.swift ? SWIFT : w.host ? 6 : 1.6), turns = w.fadeDir > 0 && w.fade + pace >= 1;   // the tick in which one goes in does nothing else
     if (w.sculpt && rigged()) { if (!turns) sculptCast(); } else w.sculpt = false;
-    if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < (w.host ? 0.15 : HOLD_FADE) && !(w.room && w.room.pics.r && (w.areas || w.room.b && !w.host && w.npcs.every(n => CharRig.ready(n.look))))) { /* still black */ }
+    if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < (w.host ? 0.15 : HOLD_FADE) && !(w.room && w.room.pics.r && (w.areas || w.room.b && !w.host && [...w.npcs.map(n => n.look), 'stool', 'lantern'].every(q => CharRig.ready(q))))) { /* still black */ }
     else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * pace, 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; notice(topOf(w), s); autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) { w.fadeDir = 0; w.swift = false; } }
     // inputs
     if (ptr && !_testing && typeof GAME !== 'undefined' && GAME.uiPointerHeld && !GAME.uiPointerHeld()) ptr = null;   // the up never reached us (the self-test's finger is not a real one)
@@ -4055,7 +4080,7 @@ const OVERWORLD = (() => {
     // typewriter runs on the clock, not on draw frames (120 Hz phones were 2× faster)
     if (w.dlg && w.dlg.text) w.dlg.shown = Math.min(w.dlg.text.length, (w.dlg.shown || 0) + dt * 48);
     if (w.play && w.play.free === false && (input.ax || input.ay) && !w.dlg) LandMarks.stop(w.play);
-    w.near = w.dlg || w.build || w.scene || w.play && !w.play.free || (w.vault && w.vault.end != null) ? null : nearest(w, s);
+    w.near = w.dlg || w.build || w.scene || p.sit || w.play && !w.play.free || (w.vault && w.vault.end != null) ? null : nearest(w, s);
     if (typeof input !== 'undefined') {
       if (input.closeMenu) { input.closeMenu = false; if (w.build) w.build = null; else if (w.dlg) w.dlg = null; else if (w.journal) w.journal = null; else if (w.bigMap) w.bigMap = false; }
       if (input.dock) { input.dock = false; if (w.build) { /* its own buttons */ } else if (w.scene) endScene(); else if (w.vault && w.vault.end != null) { /* the ending plays */ } else if (w.dlg) { if (w.dlg.choices) { const d = w.dlg; if (d.shown >= (d.text || '').length) { w.dlg = null; const fn = d.choices[0][1]; if (fn) fn(); } } else if (w.dlg.ship) liftOff(w); else advanceDialog(w, s); } else if (w.play && !w.play.free) touchPlay(); else { landWork(w); const ne = w.near; if (ne && !isGone(w, ne)) orderAction(w, s, actionFor(w, s, ne.x, ne.y - 10)); } }
@@ -4067,7 +4092,7 @@ const OVERWORLD = (() => {
     if (wide && isOpen() && land.pics.r && idle) land.pics.r.ahead(2 * idle);
     cam.z += (zoomTgt - cam.z) * Math.min(1, dt * (wide && !cam.quick ? 3 : 8)); if (Math.abs(zoomTgt - cam.z) < 0.002) { cam.z = zoomTgt; cam.quick = false; }
     // time
-    if (!w.host && !w.build && !w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { const t0 = sv.time, R = ruleOf(w); sv.time += dt / HOUR; if (R && t0 < R.noon && sv.time >= R.noon) noonDry(w); if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
+    if (!w.host && !w.build && !w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { const t0 = sv.time, R = ruleOf(w); sv.time += w.lapse ? Math.min(LAPSE * dt, BEDTIME - t0) : dt / hourAt(t0); if (w.lapse && sv.time >= BEDTIME) { w.lapse = false; say('The lamps are lit.', '#ffd98a'); } if (R && t0 < R.noon && sv.time >= R.noon) noonDry(w); if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; if (!w.hail) { w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } } }
     (w.interior && !w.top ? mmSee : look)(w, Math.floor(p.x / T), Math.floor(p.y / T));
     // player movement
     let ax = 0, ay = 0, steered = false; const hall = hallOf(w);
@@ -4111,6 +4136,7 @@ const OVERWORLD = (() => {
         if (wk.t <= 0) { const e = wk.a.ent; if (isGone(w, e) || Math.hypot(e.x - p.x, e.y - p.y) > wk.a.range + 8) p.work = null; else { wk.t = WORK_GAP; faceToward(p, e.x, e.y); if (p.swing) p.swing.t = 0; doAction(w, s, wk.a); } }
       }
     }
+    if (p.sit) tickSeat(dt, steered);
     if (areaOf(w)) { if (w.trip && (steered || !p.path && !w.fadeDir)) w.trip = null; tickWays(steered, tickDoors(dt, steered)); }
     if (w.room && !w.fadeDir && !w.dlg && (w.room.plan.door ? p.y > w.room.y + w.room.plan.h * T + 10 : w.room.b && !w.host && w.room.plan.way(Math.floor((p.x - w.room.x) / T), Math.floor((p.y - w.room.y) / T)))) leaveInterior(w);   // out through the door
     if (indoors(w) && !w.host && w.room.plan.turned && isDark(w) !== w.room.dark) relight(w);
@@ -4226,7 +4252,7 @@ const OVERWORLD = (() => {
     if (n.mood < -8 - Math.random() * 10 && !near) n.mood = 2.2;   // a passing thought
     const toHero = () => { n.heading = Math.atan2(p.y - n.y, p.x - n.x); };
     if (n.talkT > 0 || talksTo(n)) { n.talkT -= dt; n.path = null; n.walking = false; toHero(); return; }
-    if (near && !n.path) { toHero(); n.wait = Math.max(n.wait, 1.5); }
+    if (near && !n.path && !(home && isLate(w, n))) { toHero(); n.wait = Math.max(n.wait, 1.5); }
     if ((w.host || indoors(w)) && !(n.path && n.path.length)) { n.walking = false; if (!near) n.heading = n.face; if (n.rounds) nextRound(n, dt); return; }
     if (n.path && n.path.length) {
       const t = n.path[0], dx = t.x - n.x, dy = t.y - n.y, L = Math.hypot(dx, dy);
@@ -4258,6 +4284,7 @@ const OVERWORLD = (() => {
   // ── entry points ─────────────────────────────────────────────────────────
   // Landing as the game asks for it. Open land has no other pictures than those of the rig: where it cannot draw, a card says so.
   function landOrSay(s, key) { if (LandAreas.WORLDS[normKey(key)] && !HEADLESS && !RoomRig.available()) document.getElementById('noLandPanel').classList.add('show'); else land(s, key); }
+  const SCAR = 0.1;   // damage that still shows on the pad until morning (world.scar), though hull and tank are full at once
   function land(s, key) {
     key = normKey(key); if (!WORLD_DEFS[key]) key = 'mira';
     const D = WORLD_DEFS[key];
@@ -4272,7 +4299,7 @@ const OVERWORLD = (() => {
     if (s.fuelMax) s.fuel = s.fuelMax;
     dropCast(); w = buildWorld(key, sv); w.state = s; openMap(w);
     if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); if (!LandAreas.WORLDS[key]) buildPics(w, surfaceJobs); else HallLight.unroll(); }   // the last world's people go
-    openAreas(w);
+    w.scar = worn < 1 - SCAR ? 1 - worn : 0; openAreas(w);
     sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && clearEvent(w, ev)) : [];
     for (const ev of sv.events) spawnEvent(w, ev); if (areaOf(w) && sv.events.length) rebuildSolid(w); welcomeHelp(w); notice(w, s, worn); comeOver(w, first);
     if (areaOf(w)) paintLand(w); else if (rigged() && LandAreas.WORLDS[key]) buildPics(w, surfaceJobs);
