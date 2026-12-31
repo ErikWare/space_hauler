@@ -163,6 +163,16 @@ const P = {
     const w = O._world(); w.launching = true; w.fadeDir = 1; for (let k = 0; k < 40 && s.onPlanet; k++) O.tick(0.05, s); const { at, box } = s.overworld[world].home;
     did(world + ": the house furnished, " + Object.entries(at).map(([k, q]) => k + "=" + q[0]).join() + "; put by " + box.map(q => q[0]), Object.values(at).filter(q => q[1]).length === 5);
   },
+  // the house on a world built up to a level with goods from the shed, and a thing the world sells on every place of it that takes one
+  housed(world, level) {
+    const O = api.OW; if (s.docked) G.closeDock(); globalThis.__s = s; O._in("Object.assign(RoomRig, { available: () => true }); Object.assign(LandRig, { prepareStep: () => 0, ready: () => null, forget() {} })"); O.land(s, world); globalThis.__w = O._world(); Object.assign(globalThis.__w.sv.inv, { plank: 400, brick: 60, wood: 200, stone: 200 }); s.credits += 60000;
+    const n = O._in(`(() => { const s = globalThis.__s, top = globalThis.__w, size = [MW, MH]; const tap = (mode, f = () => true) => { w.hush = 0; const r = w.dlg.rows.find(r => r.acts.some(a => a[0] === mode) && f(r)); if (r) shopTap(w, s, r, mode); return !!r; };
+      while (top.sv.house < ${level}) { openHouse(w, s); tap('build'); w.fade = w.fadeDir = 0; w.afterFade = null; } w = buildInterior(top, top.byId.farmhouse); const P = placesOf(w), T = FURNISHING.THINGS; let k = 0;
+      for (const id in P.places) for (const kind of [P.places[id].kind, 'small']) { if (((top.sv.home || {}).at || {})[id]) continue; const l = FURNISHING.SOLD['${world}'].filter(t => T[t].kind === kind && InsideRig.fits(P, homeOf(w, P).at, id, t)); if (l.length && (kind === 'wall') === (P.places[id].kind === 'wall')) { openHome(w, s, kind, id); const t = l[k++ % l.length]; tap('h_place', r => r.id === t && r.cost); } }
+      w = top; [MW, MH] = size; w.dlg = null; return Object.keys(P.places).length; })()`);
+    const w = O._world(); w.launching = true; w.fadeDir = 1; for (let k = 0; k < 40 && s.onPlanet; k++) O.tick(0.05, s); const { house, home } = s.overworld[world];
+    did(world + ": house level " + house + ", " + Object.keys(home.at).length + " of " + n + " places taken: " + Object.entries(home.at).map(([k, q]) => k + "=" + q[0]).join(), house === level && Object.keys(home.at).length >= n - 1);
+  },
   // heavy body sites by id: found; guards shot down; the cache scanned, its crate left there; the crate towed home and the site back with its
   // first wave; an armed one with one part broken and one hurt; an armed one won; an armed one won, scanned and its crate banked, and back with its first wave
   sites({ found, cleared, scanned, towed, hurt, won, again = [] }) {
@@ -246,5 +256,7 @@ const RECIPES = {
   "dd811d7": () => { P.begin("krag"); P.visit([4, 8]); P.farm("mira", 3, 3); P.townJobs("mira", 1); P.noticed("mira"); P.befriended("mira"); P.farm("cinder", 1, 3); P.save(8); },
   // 2026-12-31, the first build in which the house can be furnished (sv.home)
   "70b0081": () => { P.begin("krag"); P.visit([4, 8]); P.farm("mira", 3, 3); P.furnished("mira"); P.farm("cinder", 1, 3); P.save(8); },
+  // 2026-12-31, the last build in which the house outside grew on Mira only: full houses of levels 2 and 3 on the other worlds
+  "1102ce8": () => { P.begin("krag"); P.visit([4, 8]); P.housed("sorn", 3); P.housed("selene", 3); P.housed("cinder", 3); P.housed("vesper", 3); P.housed("dusk", 2); P.save(8); },
 };
 RECIPES[commit]();

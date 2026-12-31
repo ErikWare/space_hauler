@@ -13197,7 +13197,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
           sign(54, 25, '← The bone flats   ↑ The long wadi, Sorn Town   Home and pad ↘'),
         ],
         spots: { 6: [[116, 81], [113, 74], [108, 80]] },
-        clear: [[100, 62, 118, 84], [94, 55, 98, 64], [80, 61, 95, 71], [82, 90, 96, 98], [109, 82, 118, 91], [48, 18, 60, 30]],
+        clear: [[100, 62, 118, 84], [91, 71, 100, 78], [94, 55, 98, 64], [80, 61, 95, 71], [82, 90, 96, 98], [109, 82, 118, 91], [48, 18, 60, 30]],
         woods: [[70, 44, 101, 60, 0.05, DRY, 1.5], [80, 60, 95, 71, 0.4, LUSH, 0.2], [80, 60, 95, 71, 0.45, ['reeds']], [82, 84, 93, 89, 0.3, ['banded', 'cactus', 'prickly'], 0.4], [0, 0, 136, 4, 0.12, STONES, 0.8], [0, 22, 5, 66, 0.12, STONES, 0.8], ...around(176, 128, 0.14), [4, 4, 171, 124, 0.035, ['sedge', 'pebbles', 'sedge'], 0.4], [2, 8, 172, 124, 0.022, DRY, 1.6]],
       },
       // The long wadi: a dry river as wide as a street, a trickle left in the middle of it, and the bridge over both.
@@ -13570,7 +13570,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         rects: [['^', 46, 78, 57, 82], ['^', 48, 83, 55, 84], ['^', 0, 0, 28, 5], ['^', 44, 0, 88, 4], ['^', 106, 0, 108, 4], ['^', 117, 0, 160, 4], ['^', 0, 6, 5, 40], ['=', 113, 65, 119, 68]], stairs: [], peaks: [...hills(-3, 28, 0, 40), ...hills(43, 88, 0, 0), ...hills(117, 160, 0, 0)],
         streams: [[1.5, [112, -20], [112.6, 4], [117, 20], [112, 36], [113.6, 52], [116, 66.8], [121, 80], [127, 98], [124, 118], [127, 160]], [2.2, [52, 116], [56, 118.4]]],
         paths: [
-          ['dirt', 3.4, [60, 92], [63, 92.6]], ['dirt', 1, [62, 91.4], [72, 91.4], [80, 89.6], [84.6, 86.6]], ['dirt', 1.1, [84.6, 87], [85.6, 76], [84, 66.4], [89.6, 50], [94, 30], [97.4, 14], [97.4, -16]], ['dirt', 0.8, [88.4, 65.6], [84.6, 66.2]],
+          ['dirt', 3.4, [60, 92], [63, 92.6]], ['dirt', 1, [62, 91.4], [72, 91.4], [80, 89.6], [84.6, 86.6]], ['dirt', 1.1, [84.6, 87], [86.2, 82.4], [85.6, 76], [84, 66.4], [89.6, 50], [94, 30], [97.4, 14], [97.4, -16]], ['dirt', 0.8, [88.4, 65.6], [84.6, 66.2]],
           ['dirt', 1, [84, 66.6], [100, 66.4], [116, 66.8], [130, 67.6], [146, 72], [184, 72.4]], ['dirt', 0.9, [59, 94], [57.4, 100], [54, 104.4]], ['dirt', 0.9, [58, 92.4], [54, 91.4], [52, 88.6], [52, 86.4]], ['dirt', 0.9, [85, 77], [72, 68], [66, 64], [54, 46], [42, 24], [36.4, 6], [36.4, -16]], ['dirt', 0.8, [84.6, 85.4], [82.4, 83.6]], ['dirt', 0.7, [85, 85.6], [89, 86], [90.6, 82.2], [97, 82.2]], ['dirt', 0.7, [72, 91.4], [71.6, 88.4]], ['dirt', 0.7, [97, 82.6], [104, 82.4]],
         ],
         ways: { north: { at: [96, 0, 98, 0], to: 'path', into: 'south', out: [97, 3] }, terrace: { at: [35, 0, 37, 0], to: 'terrace', into: 'south', out: [36, 3] }, east: { at: [167, 71, 167, 73], to: 'listen', into: 'west', out: [164, 72] } },
@@ -64632,7 +64632,7 @@ const InsideRig = (() => {
     let best = null; for (let i = 0; i < 60 && !(best && best.fine); i++) { const q = attempt(chance(seed * 131 + i)); if (!best || q.score > best.score) best = q; }
     const places = {}, starts = {}, all = [...best.floor_, ...best.walls_], count = { small: 0, large: 0, wall: 0 }; for (const q of all) { const { from, least, ...rest } = q, id = q.kind[0] + count[q.kind]++; places[id] = { id, ...rest }; if (from) starts[id] = [from, 0, 0]; }
     for (const p of Object.values(places)) if (p.kind === 'large') p.hides = Object.values(places).filter(q => q.kind === 'wall' && !q.out && before(q.side, cellsOf(p), q.along)).map(q => q.id);
-    return schemes[key] = { places, starts, full: best.full, fixed: base.things.slice(0, n), lamp: base.hung.slice(0, 1), dome: B.dome,
+    return schemes[key] = { places, starts, full: best.full, size: [w, h], fixed: base.things.slice(0, n), lamp: base.hung.slice(0, 1), dome: B.dome,
       rug(name) { const P = PIECES[name], was = base.things.slice(n).find(t => PIECES[t[0]].flat); if (was && PIECES[was[0]].size + '' === P.size + '') return was.slice(1, 3).concat(was[3].turn); const c = was ? [was[1] + PIECES[was[0]].size[was[3].turn ? 1 : 0] / 2, was[2] + PIECES[was[0]].size[was[3].turn ? 0 : 1] / 2] : [w / 2, h / 2]; let top = null;
         for (const t of [0, 1]) { const [a, b] = t ? [P.size[1], P.size[0]] : P.size; for (let y = 0; y <= h - b; y++) for (let x = 0; x <= w - a; x++) { const bad = G.cells(P, [x, y, t]).filter(q => own.has(num(...q)) || gone(...q)).length, v = bad * 9 + hypot(x + a / 2 - c[0], y + b / 2 - c[1]); if (!top || v < top[0]) top = [v, x, y, t]; } } return top.slice(1); } };
   }
@@ -64646,10 +64646,14 @@ const InsideRig = (() => {
     const T = FURNISHING.THINGS[id], p = scheme.places[place]; if (!T || !p) return false; if (T.kind === 'wall' || p.kind === 'wall') return T.kind === p.kind && !Object.values(scheme.places).some(q => q.hides && q.hides.includes(place) && isTall(at[q.id]));
     const P = pieceOf(id); return (p.kind === 'large' || T.kind === 'small') && P.size[0] <= p.wide && (P.high || 1) <= p.top && !(isTall([id]) && p.hides && p.hides.some(q => at[q]));
   }
-  // What was chosen in one house, in another: whatever has no place there any more takes the first that fits, else it waits in the box.
-  function settle(scheme, home) {
-    const at = {}, box = [...home.box || []], left = []; for (const id in home.at) { const q = home.at[id]; if (FURNISHING.PRICE[id]) at[id] = q; else if (fits(scheme, at, id, q[0])) at[id] = q; else left.push(q); }
-    for (const q of left) { const id = Object.keys(scheme.places).find(id => !at[id] && fits(scheme, at, id, q[0])); if (id) at[id] = q; else box.push(q); } return { at, box };
+  // Where a place is in its room, back corner to front corner 0 to 1, and how high.
+  const lies = ({ size: [w, h] }, p) => p.kind !== 'wall' ? [(p.x + (p.turn ? 1 : p.wide) / 2) / w, (p.y + (p.turn ? p.wide : 1) / 2) / h, 0] : p.side === 'n' ? [p.along / w, 0, 1] : [0, p.along / h, 1];
+  // What was chosen in one house, in another. from: the places of the house it stood in, if that was another: then each thing goes to the nearest
+  // place that fits, the large ones first. Else whatever has no place any more takes the first that fits. What finds none waits in the box.
+  function settle(scheme, home, from) {
+    const at = {}, box = [...home.box || []], left = [], all = Object.values(scheme.places); for (const id in home.at) { const q = home.at[id]; if (FURNISHING.PRICE[id] || !from && fits(scheme, at, id, q[0])) at[id] = q; else left.push([q, from && from.places[id]]); }
+    const bulk = ([q]) => FURNISHING.THINGS[q[0]].kind === 'large' ? pieceOf(q[0]).size[0] + isTall(q) / 2 : 0; if (from) left.sort((a, b) => bulk(b) - bulk(a));
+    for (const [q, was] of left) { const can = all.filter(p => !at[p.id] && fits(scheme, at, p.id, q[0])), far = p => (p.kind === was.kind ? 0 : 2) + hypot(...lies(scheme, p).map((v, i) => v - lies(from, was)[i])), p = was ? can.sort((a, b) => far(a) - far(b))[0] : can[0]; if (p) at[p.id] = q; else box.push(q); } return { at, box };
   }
   // The row as the player has it: floor and curtains.
   function chosen(row, world, home, F) {
@@ -67844,7 +67848,7 @@ const OVERWORLD = (() => {
   const isDark = ({ sv }) => sv.time >= 18.8 || sv.time < DAY_START - 0.1, turnOf = b => +!!(b.turned && b.turned.turn);
   function roomNow(world, b) {
     const { sv } = world; if (!topOf(world).areas) return ROOMS[b.id] + (b.id === 'farmhouse' ? sv.house : ''); const [q] = LandAreas.stand(b, world.def.set, { ...b.turned });
-    return TownRooms.make(world.key, b, painted(world, b, q.id), { turn: turnOf(b), level: b.id === 'farmhouse' ? sv.house : 1, night: isDark(world), state: b.id === 'farmhouse' ? { found: ringsHere(world.state), home: sv.home && { at: sv.home.at } } : b.use === 'barn' ? { herd: sv.barn.length } : null });
+    return TownRooms.make(world.key, b, painted(world, b, q.id), { turn: turnOf(b), level: b.id === 'farmhouse' ? sv.house : 1, night: isDark(world), state: b.id === 'farmhouse' ? { found: ringsHere(world.state), home: sv.home && { at: homeNow(world).at } } : b.use === 'barn' ? { herd: sv.barn.length } : null });
   }
   const ringsHere = s => Object.keys(RINGS).filter(k => hasRing(k, s));
   // Everybody of this world, in whatever area; and those of them who are in b now.
@@ -68368,8 +68372,8 @@ const OVERWORLD = (() => {
     openDialog(world, { name: world.byId.farmhouse.name + ' · level ' + l, shop: true, text: N ? 'Next: level ' + (l + 1) + ', ' + N.gives + '\n' + bill(world, s, N.cost) : 'There is no finer house on ' + world.def.name + '.', empty: 'The chest holds ' + CHEST[l] + '.',
       rows: N ? [{ mode: 'build', cost: N.cost, hot: !!no, label: no ? '⚠ ' + no + ' needed' : 'Everything is here', acts: [['build', 'Build', 76, no ? DIM : GREEN]] }] : [] });
   }
-  // The house outside follows the level where the world has the models for it.
-  function setHouse(world) { const e = world.byId.farmhouse; if (!e.model) return; e.model = 'mira_house_' + world.sv.house; const { fw, fh, left } = BldgRig.DEFS[e.model]; Object.assign(e, { fw, fh, left }); rebuildSolid(world); }
+  // The house outside follows the level. small: the first one here is a cottage like the others, and until the end of 2026 it stayed that at every level.
+  function setHouse(world) { const e = world.byId.farmhouse, { house } = world.sv, model = world.def.set + '_house_' + house, { fw, fh, left } = BldgRig.DEFS[model]; e.small = e.small || !e.model; Object.assign(e, { model: e.small && house < 2 ? null : model, fw, fh, left }); rebuildSolid(world); }
   // The chest at home, one a world. The list works like the ship's.
   function openChest(world, s) {
     const sv = world.sv, cap = CHEST[sv.house], used = Object.values(sv.chest).reduce((a, b) => a + b, 0), rows = [];
@@ -68378,7 +68382,8 @@ const OVERWORLD = (() => {
   }
 
   // ── the house he furnishes himself ──
-  // sv.home: { at, box } as content/furnishing.js says, and { n: the last number given, said: { who: the number of the thing they spoke of } }.
+  // sv.home: { at, box } as content/furnishing.js says, and { n: the last number given, said: { who: the number of the thing they spoke of },
+  // grown: the places in `at` are those of the house as it stands outside }.
   // Absent: nobody has chosen yet, and the house is as it came. Whatever is taken away gives back all it cost.
   const HALF = 0.46, stuffs = (k, key) => ({ floor: FURNISHING.FLOORS[key], rug: FURNISHING.RUGS[key], curtains: FURNISHING.CURTAINS[key] })[k] || FURNISHING.COLOURS, PARTS = { floor: 'Floor', rug: 'Rug', curtains: 'Curtains', door: 'Front door', roof: 'Roof' }, ICONS = { floor: '🪵', rug: '🧶', curtains: '🪟', door: '🚪', roof: '🏠' };   // HALF: how much of the screen the room keeps
   const dyesOf = (k, row) => row.slice(k === 'floor' || k === 'rug' ? 2 : 1), KINDLY = { small: 'Small', large: 'Large', wall: 'Walls', dyes: 'Colours' };
@@ -68387,10 +68392,18 @@ const OVERWORLD = (() => {
     const at = b.id === 'farmhouse' && world.sv.home && world.sv.home.at; if (!at || !at.door && !at.roof) return id; const { PIECES } = LandPieces, [door, roof] = ['door', 'roof'].map(k => at[k] && FURNISHING.COLOURS[at[k][0]][1]), name = [id, world.key, door || '', roof || ''].join('|');
     if (!PIECES[name]) PIECES[name] = { ...PIECES[id], model: BldgRig.painted(LandPieces.modelOf(id, 0, world.key), door, roof, FURNISHING.ALSO[world.key]) }; return name;
   }
-  function placesOf(world) {
-    const top = topOf(world), b = top.byId.farmhouse, [q] = LandAreas.stand(b, top.def.set, { ...b.turned }), [kind, seed] = TOWN_ROOMS.every.farmhouse[top.sv.house - 1]; return InsideRig.places(kind, { seed, turn: turnOf(b), building: LandPieces.modelOf(q.id, 0, top.key) });
+  function placesOf(world, more) {
+    const top = topOf(world), b = { ...top.byId.farmhouse, ...more }, [q] = LandAreas.stand(b, top.def.set, { ...b.turned }), [kind, seed] = TOWN_ROOMS.every.farmhouse[top.sv.house - 1]; return InsideRig.places(kind, { seed, turn: turnOf(b), building: LandPieces.modelOf(q.id, 0, top.key) });
   }
-  const homeOf = (world, P) => ({ n: 0, said: {}, ...world.sv.home, ...(world.sv.home ? InsideRig.settle(P, world.sv.home) : { at: { ...P.starts }, box: [] }) });
+  // His home as it is now. One furnished while the house outside stayed small (no `grown`) moves over the first time he comes to its door.
+  function homeNow(world) {
+    const { sv } = world, H = sv.home; if (H && !H.grown && sv.house > 1 && topOf(world).byId.farmhouse.small) { const by = moveHome(world, placesOf(world, { model: null })); if (by) say(by, '#ffd24a', 4); } return H;
+  }
+  // All he has at home into the house as it stands now, out of the one with the places `was`. Says what found no place there.
+  function moveHome(world, was) {
+    const H = world.sv.home, n = H.box.length; Object.assign(H, InsideRig.settle(placesOf(world), H, was), { grown: 1 }); return H.box.length > n ? 'Put by for you: ' + H.box.slice(n).map(q => callIt(q).toLowerCase()).join(', ') + '.' : '';
+  }
+  const homeOf = (world, P) => { const H = homeNow(world); return { n: 0, said: {}, grown: 1, ...H, ...(H ? InsideRig.settle(P, H) : { at: { ...P.starts }, box: [] }) }; };
   // What was earned and stands nowhere: the keepsakes of this world, a frame for each ring, a pennant for each sector cleared, the shelf for finds.
   function earned(world, s, home) {
     const { sv } = world, all = [...world.def.folk.map((f, i) => (sv.bond[f.id] || {}).up === 4 && [FURNISHING.KEEPSAKES[world.key][NEIGHBOURS.PLACES[i]]]).filter(q => q && q[0]), ...ringsHere(s).map(k => ['ringframe', k]), ...(s.sectors || []).filter(q => q.paid).map(q => ['pennant', q.id]), ['curios']], have = [...Object.values(home.at), ...home.box];
@@ -69105,7 +69118,7 @@ const OVERWORLD = (() => {
       const lack = wanting(world, s, row.cost); if (mode === 'project' && pending(sv)) return no('One project at a time.'); if (lack) return no('You need ' + lack + '.');
       pay(world, s, row.cost);
       if (mode === 'project') { const P = TOWN[row.id]; sv.town[row.id] = sv.day + P.days; say('Work begins: ' + P.name.toLowerCase() + ' in ' + P.days + ' days.', '#ffd24a', 3); done(() => openHall(world, s, 'projects')); return; }
-      sv.house++; world.dlg = null; onTop(world, setHouse); if (sv.home) Object.assign(sv.home, InsideRig.settle(placesOf(world), sv.home)); sfx('ow_quest'); say('Your house is now level ' + sv.house + '.', '#ffd24a', 3); autosave();
+      const home = homeNow(world), was = placesOf(world); sv.house++; world.dlg = null; onTop(world, setHouse); const by = home ? moveHome(world, was) : ''; sfx('ow_quest'); say('Your house is now level ' + sv.house + '. ' + by, '#ffd24a', by ? 4 : 3); autosave();
       if (indoors(world)) enterInterior(world, s, world.room.b, 'Building…'); return;
     }
     if (mode === 'store' || mode === 'take') {
@@ -71208,7 +71221,7 @@ const OVERWORLD = (() => {
               for (const t of [BEDTIME, 21, DAY_END - 0.06]) { const d = sv.day, bed = at(t); ck(!!bed, wk + ': the bed takes you at ' + t); bed[1](); w.afterFade(); w.afterFade = null; w.fade = w.fadeDir = 0; w.dlg = null; ck(sv.day === d + 1 && sv.time === DAY_START, wk + ': and the next morning comes'); }
               for (const t of [3, 11, 19, 23.99]) { const q = JSON.parse(JSON.stringify({ ...s8, onPlanet: false })); q.overworld[wk].time = t; const keep = w, size = [MW, MH]; land(q, wk); const d = w.sv.day; w.dlg = w.card = null; w.sv.time = Math.max(w.sv.time, DAY_END - 0.05); for (let n = 0; n < 400 && w.sv.day === d; n++) tick(0.05, q); ck(w.sv.day === d + 1 && w.sv.time < 7, wk + ': a game saved at ' + t + ' and staying up both end in a morning'); w = keep; [MW, MH] = size; } }
             const night = sv.day; newDay(w, true); ck(sv.day === night + 1 && w === inner && !!w.card && MW === inner.plan.size[0], wk + ': a night in your own bed'); back(); ck(outer.npcs.every(n => n.in), wk + ': everybody is in at six');
-            if (wk === 'mira') ck(home.model === 'mira_house_3' && !walkable(outer, home.tx + 2, home.ty) && walkable(outer, home.tx, home.ty + 1), 'the farmhouse has grown outside');
+            ck(home.model === outer.def.set + '_house_3' && !walkable(outer, home.tx + 2, home.ty) && walkable(outer, home.tx, home.ty + 1), 'the farmhouse has grown outside');
             sv.flags.mayor = 1; deputise(outer); ck(outer.npcs[3].name === 'Deputy ' + WORLD_DEFS[wk].folk[3].name.split(' ').pop() && WORLD_DEFS[wk].folk[3].name.indexOf('Deputy') < 0, wk + ': the old leader is deputy');
             Object.assign(sv.inv, { plank: 40, brick: 40 }); const paved = () => { let n = 0; for (let x = outer.street[0]; x <= outer.street[1]; x++) if (outer.ground[idx(x, outer.street[2])] === G.PATH) n++; return n; }, p0 = paved();
             for (const id of ['stall', 'lamps', 'road']) { w.hush = 0; openHall(w, s8, 'projects'); shopTap(w, s8, w.dlg.rows.find(r => r.id === id), 'project'); w.hush = 0; const c = s8.credits; shopTap(w, s8, w.dlg.rows.find(r => r.id !== id && !sv.town[r.id]) || w.dlg.rows[0], 'project'); ck(pending(sv) === id && s8.credits === c, wk + ': one project at a time'); w.dlg = null; for (let i = 0; i < TOWN[id].days; i++) newDay(w, true); }
