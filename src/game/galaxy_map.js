@@ -20,6 +20,7 @@ Object.assign(GAME, {
     this.mapZoomReset();   // always open on the full-system view
     s.mapSetWaypointMode = false;   // never open already armed
     s.mapTerritoryPanel = null;     // objectives panel starts closed
+    s.mapSector = null;
     s.mapEmpireOpen = false; s.mapEmpireNetId = null; s.mapEmpireOutpostId = null; s.mapSites = null;
     input.ax = input.ay = 0; s.thrusting = false; s.holdT = 0; s.charge = 0;
     sfx("grab");
@@ -163,6 +164,7 @@ Object.assign(GAME, {
       return true;
     }
     if (s.mapSetWaypointMode) { this._setNavWaypointAt(x, y); return true; }   // armed → drop it here
+    if (this.sectorMapClick(x, y)) return true;            // main bases and their card (game/sector_map.js)
     if (this.galaxyMapSitesClick(x, y)) return true;       // the log of heavy body sites (game/site_log.js)
     if (this.galaxyMapEmpireClick(x, y)) return true;      // player outpost networks (not station lanes)
     if (this.galaxyMapTerritoryClick(x, y)) return true;   // Phase 6: wedge tap → objectives panel
@@ -290,6 +292,7 @@ Object.assign(GAME, {
       g.globalAlpha = 1;
     }
 
+    this.drawSectorRings(g);
     // outposts: faction diamonds, player-held stand out, attacked ones pulse
     const selPost = s.mapEmpireOutpostId;
     for (const o of (s.outposts || [])) {
@@ -298,6 +301,7 @@ Object.assign(GAME, {
       const inFocus = !!(focusIds && focusIds.has(o.id));
       let r = o.owner === "player" ? 4 : 2.8;
       if (inFocus) r += 1.6;
+      if (o.sector && o.sector.main === o) r += 1.4;   // a main base
       if (o.id === selPost) r += 1.4;
       if (o.underAttack) r *= 1 + 0.35 * Math.sin(s.t * 6);
       if (inFocus) {
@@ -509,6 +513,7 @@ Object.assign(GAME, {
     this.drawTerritoryPanelOverlay(g);
     if (this.drawEmpirePanelOverlay) this.drawEmpirePanelOverlay(g);
     this.drawSiteLog(g);
+    this.drawSectorCard(g);
     this._drawMapCloseButton(g);
   },
 
