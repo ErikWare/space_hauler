@@ -20,7 +20,7 @@
 //                                Selene's wall has the six-socket panel (panel, panel_lit) in place of niches
 //   ROOM                         11 x 8 tiles; px offsets from the middle of the room, except niches and
 //                                sockets (from the wall's and the panel's anchor), in the order of SETS
-//   ringBlocks(w, scale, turn)   the ring's stones, to sort by y with the people; ringHit(turn, dx, dy): blocked?
+//   ringBlocks(w, scale, turn, view)   the ring's stones, to sort by y with the people (with a view of a turned floor: at their places on it); ringHit(turn, dx, dy): blocked?
 //   relic(w, scale, px)          the relic at px world px tall, on the map or in close-up
 //
 // The door outside, in place of the Sealed Cave's mouth (DOOR: footprint, approach tile, seconds the opening takes):
@@ -303,13 +303,17 @@ const LandmarkRig = (() => {
     floor(k, W, w) {
       const st = wstone(w), a = ACCENT[w], pale = st.map(q => M(tint(q.c, 0.16), 'stone', { j: 0.04 })), dark = st.map(q => M(tint(q.c, -0.42), 'stone', { j: 0.08 })), dz = RZ / 4, dx = RX / 5.5; k.box(M(tint(st[1].c, -0.7), 'stone'), [0, -0.12, 0], [RX * 2 + 0.5, 0.12, RZ * 2 + 0.6], 0.03);
       range(11, i => range(8, j => k.box(k.pick(dark), [(i - 5) * dx, -0.04 + k.jit(0.006), (j - 3.5) * dz], [dx * 0.965, 0.09, dz * 0.975], 0.03, [0, k.jit(0.008), 0], 2)));
-      for (const [R, wd, n, y, c] of [[3.08, 0.42, 34, 0.035, pale], [1.78, 0.56, 20, 0.035, st], [1.16, 0.6, 14, 0.045, pale], [0.52, 0.6, 8, 0.055, st]]) ring(k, c, [0, y - 0.03, 0], R, wd, 0.08, { n, open: 0, rot: FLAT, rough: 0.006 });
-      k.lathe(M(0x23232c, 'metal', { g: 0.7, wear: 0.2 }), [0, 0, 0], [[2.06, 0.02], [2.1, 0.012], [2.84, 0.012], [2.87, 0.02]], { seg: 64 });   // the track the ring turns in
-      const arc = (R, g, y, th) => k.tube(glow(a), range2(49, i => { const t = g + i / 48 * (TAU - 2 * g); return [sin(t) * R, y, cos(t) * R]; }), th, { n: 1, seg: 6, up: [0, 1, 0] }); arc(1.48, 0.3, 0.07, 0.026); arc(3.32, 0.2, 0.05, 0.03); for (const q of [-1, 1]) k.tube(glow(a), [[q * 0.66, 0.05, 3.27], [q * 0.66, 0.02, RZ]], 0.03, { up: [0, 1, 0], n: 1 }); range(3, i => k.box(pale[i], [0, 0.01, 3.95 + i * 0.95], [1.12, 0.06, 0.86], 0.03, null, 2));
+      VAULT_ART.track(k, W, w); for (const q of [-1, 1]) k.tube(glow(a), [[q * 0.66, 0.05, 3.27], [q * 0.66, 0.02, RZ]], 0.03, { up: [0, 1, 0], n: 1 }); range(3, i => k.box(pale[i], [0, 0.01, 3.95 + i * 0.95], [1.12, 0.06, 0.86], 0.03, null, 2));
       for (const s of [-1, 1]) { range(9, i => k.box(k.pick(st), [s * (RX + 0.14), 0.2, (i - 4) * RZ * 2 / 9], [0.32, 0.46 + k.jit(0.03), RZ * 2 / 9 * 0.97], 0.05, null, 2)); range(4, i => k.box(k.pick(st), [s * (1.05 + (i + 0.5) * (RX - 1.0) / 4), 0.17, RZ + 0.1], [(RX - 1.0) / 4 * 0.97, 0.4, 0.34], 0.05, null, 2)); }
       for (const x of [-1, 1]) for (const z of [-1, 1]) { const X = x * (RX - 0.42), Z = z > 0 ? RZ - 0.7 : -RZ + 2.05; k.lathe(st[0], [X, 0, Z], [[0.27, 0], [0.27, 0.1], [0.16, 0.17], [0.13, 0.62], [0.2, 0.7], [0, 0.71]], { seg: 8 }); k.blob(glow(a), [X, 0.84, Z], [0.13, 0.15, 0.13]); k.light([X, 0.86, Z + 0.1], rgb(a), 1.5 * lum(w)); }
       k.light([0, 0.9, 0.2], rgb(a, 0.9), 2.4 * lum(w)); k.light([0, 0.4, RZ - 0.6], rgb(a, 0.8), 1.3 * lum(w)); for (const x of [-1, 1]) k.light([x * 2.6, 0.6, 0.4], rgb(a, 0.6), 1.4 * lum(w));
       GROW[w](k, W);
+    },
+    track(k, W, w) {                                                 // the slabs round the plinth and what the ring turns in
+      const st = wstone(w), a = ACCENT[w], pale = st.map(q => M(tint(q.c, 0.16), 'stone', { j: 0.04 }));
+      for (const [R, wd, n, y, c] of [[3.08, 0.42, 34, 0.035, pale], [1.78, 0.56, 20, 0.035, st], [1.16, 0.6, 14, 0.045, pale], [0.52, 0.6, 8, 0.055, st]]) ring(k, c, [0, y - 0.03, 0], R, wd, 0.08, { n, open: 0, rot: FLAT, rough: 0.006 });
+      k.lathe(M(0x23232c, 'metal', { g: 0.7, wear: 0.2 }), [0, 0, 0], [[2.06, 0.02], [2.1, 0.012], [2.84, 0.012], [2.87, 0.02]], { seg: 64 });   // the track the ring turns in
+      const arc = (R, g, y, th) => k.tube(glow(a), range2(49, i => { const t = g + i / 48 * (TAU - 2 * g); return [sin(t) * R, y, cos(t) * R]; }), th, { n: 1, seg: 6, up: [0, 1, 0] }); arc(1.48, 0.3, 0.07, 0.026); arc(3.32, 0.2, 0.05, 0.03);
     },
     wall(k, W, w) {
       const st = wstone(w), a = ACCENT[w], dk = st.map(q => M(tint(q.c, -0.22), 'stone', { j: 0.05 })), H = 2.7; k.box(M(tint(st[1].c, -0.6), 'stone'), [0, H / 2, -0.35], [RX * 2 + 0.5, H, 0.5], 0.03);
@@ -363,16 +367,16 @@ const LandmarkRig = (() => {
       const sv = M(0x9aa6b8, 'metal', { g: 0.8, wear: 0, j: 0 }), E = (a, q = 1) => [cos(a) * 1.42 * q, (sin(a) < 0 ? -1 : 1) * pow(abs(sin(a)), 1.35) * 0.86 * q, 0]; k.tube(sv, arcs(49, 0.27, a => E(a)), 0.105, { n: 1, seg: 12, cap: 0.9 }); for (const s of [-1, 1]) { k.at([s * 1.42, 0, 0], () => k.plate(sv, [[0, -0.12], [0.34, 0], [0, 0.12]], 0.06, 0.12, 0.03), [0, 0, s > 0 ? 0 : PI]); }
       k.blob(M(0x2b3d6e, 'clay', { g: 0.95, j: 0 }), [0, 0, 0], [0.5, 0.5, 0.4], { u: 18, v: 28 }); k.lathe(glow(0x8fd8ff), [0, 0, 0.36], [[0.31, 0.0], [0.3, 0.05], [0.24, 0.07], [0.23, 0.05]], { rot: [PI / 2, 0, 0], seg: 28 }); k.blob(glow(0xffffff), [-0.12, 0.14, 0.42], [0.06, 0.07, 0.03]); for (const s of [-1, 1]) k.tube(sv, [[s * 0.5, 0, 0], [s * 1.36, 0, 0]], 0.04, { up: [0, 1, 0] }); range(5, i => { const a = -PI / 2 + (i - 2) * 0.42, p = E(a), l = 0.3 - 0.05 * abs(i - 2); k.at(p, () => k.plate(sv, [[-0.07, 0], [0.07, 0], [0, l]], 0.045, 0.09, 0.02), [0, 0, a - PI / 2]); }); k.light([0, 0, 0.8], [0.5, 0.8, 1], 1.6); } },
   };
-  const VAULT = {}; KEYS.forEach((w, n) => { const add = (part, art, o, ...a) => VAULT[w + '_vault_' + part] = Object.assign({ id: w + '_vault_' + part, world: w, seed: 200 + n * 10, fw: 1, fh: 1, left: 0, draw: (k, W) => VAULT_ART[art](k, W, w, ...a) }, o); add('floor', 'floor', { air: true }); add('wall', 'wall', { air: true }); add('plinth', 'plinth'); add('panel', 'panel', {}, false); add('panel_lit', 'panel', {}, true); add('relic', 'relic', { air: true }); range(STEPS, i => add('block_' + i, 'block', { air: true }, i)); });
+  const VAULT = {}; KEYS.forEach((w, n) => { const add = (part, art, o, ...a) => VAULT[w + '_vault_' + part] = Object.assign({ id: w + '_vault_' + part, world: w, seed: 200 + n * 10, fw: 1, fh: 1, left: 0, draw: (k, W) => VAULT_ART[art](k, W, w, ...a) }, o); add('floor', 'floor', { air: true }); add('track', 'track', { air: true }); add('wall', 'wall', { air: true }); add('plinth', 'plinth'); add('panel', 'panel', {}, false); add('panel_lit', 'panel', {}, true); add('relic', 'relic', { air: true }); range(STEPS, i => add('block_' + i, 'block', { air: true }, i)); });
   const vaultParts = w => ['floor', 'wall', 'plinth', 'relic'].concat(w === 'selene' ? ['panel', 'panel_lit'] : [], range2(STEPS, i => 'block_' + i)).map(q => w + '_vault_' + q);
   // The stones of the ring with its gap at `turn` (radians; 0 = towards the viewer, positive = to the right), each to be sorted by its own y.
-  function ringBlocks(w, scale, turn) {
-    return range2(SLOTS - OPEN, i => { const a = turn + (i + 0.5 + OPEN / 2) / SLOTS * TAU, s = ((Math.round(a / TAU * STEPS) % STEPS) + STEPS) % STEPS, p = picture(w + '_vault_block_' + s, scale), q = px(sin(a) * RING_R, 0, cos(a) * RING_R); return p && { x: q.x, y: q.y, draw: p.draw, drawGlow: p.drawGlow }; }).filter(Boolean);
+  function ringBlocks(w, scale, turn, view) {
+    return range2(SLOTS - OPEN, i => { const a = turn + (i + 0.5 + OPEN / 2) / SLOTS * TAU, s = ((Math.round(a / TAU * STEPS) % STEPS) + STEPS) % STEPS, p = B.picture(VAULT[w + '_vault_block_' + s], scale, view), q = view ? { x: sin(a) * RING_R * B.UNIT, y: cos(a) * RING_R * B.UNIT } : px(sin(a) * RING_R, 0, cos(a) * RING_R); return p && { ...p, x: q.x, y: q.y }; }).filter(Boolean);
   }
   // Does a foot at (dx, dy) world px from the ring's middle touch its stones?
   function ringHit(turn, dx, dy, foot = 0.14) { const x = dx / B.UNIT, z = dy / (B.UNIT * SP), r = Math.hypot(x, z), d = abs(Math.atan2(sin(Math.atan2(x, z) - turn), cos(Math.atan2(x, z) - turn))); return abs(r - RING_R) < 0.3 + foot && d > OPEN / SLOTS * PI - foot / RING_R; }
   // A relic at any size: px = height of the ring on the map, in world px.
-  function relic(w, scale, size = 44) { const q = size / (2.3 * B.UNIT), p = B.picture(VAULT[w + '_vault_relic'], scale * q), fit = f => p && ((ctx, x, y) => { ctx.save(); ctx.translate(x, y); ctx.scale(q, q); f(ctx, 0, 0); ctx.restore(); }); return p && { draw: fit(p.draw), drawGlow: fit(p.drawGlow), name: RELIC[w].name, about: RELIC[w].about }; }
+  function relic(w, scale, size = 44, view) { const q = size / (2.3 * B.UNIT), p = B.picture(VAULT[w + '_vault_relic'], scale * q, view), fit = f => p && ((ctx, x, y) => { ctx.save(); ctx.translate(x, y); ctx.scale(q, q); f(ctx, 0, 0); ctx.restore(); }); return p && { draw: fit(p.draw), drawGlow: p.drawGlow && fit(p.drawGlow), name: RELIC[w].name, about: RELIC[w].about }; }
 
   // ── the way in: a round Warden door in a rock face ──────────────────────
   // Five pictures (rock with an open hole, passage, two leaves, lock) laid over each other by door().draw at any moment t.
@@ -441,6 +445,6 @@ const LandmarkRig = (() => {
     return Object.assign({}, p, { draw: both(p.draw, q.draw), drawGlow: both(p.drawGlow, q.drawGlow) });
   }
   return { DEFS, of, picture, vaultParts, ringBlocks, ringHit, relic, RELIC, VAULT, SETS: KEYS, DOOR, doorParts, door: door_,
-    ROOM: { fw: 11, fh: 8, wall: { x: 0, y: -4 * B.TILE }, plinth: { x: 0, y: 0 }, relic: px(0, 1.12), panel: { x: 0, y: -4 * B.TILE + 34 }, niches: range2(6, i => px(...NICHE(i))), sockets: range2(6, i => px(...SOCKET(i))) } };
+    ROOM: { fw: 11, fh: 8, wall: { x: 0, y: -4 * B.TILE }, plinth: { x: 0, y: 0 }, relic: px(0, 1.12), panel: { x: 0, y: -4 * B.TILE + 34 }, niches: range2(6, i => px(...NICHE(i))), sockets: range2(6, i => px(...SOCKET(i))), nichesAt: range2(6, NICHE), socketsAt: range2(6, SOCKET) } };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = LandmarkRig;
