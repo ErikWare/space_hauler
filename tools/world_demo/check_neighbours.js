@@ -1,0 +1,63 @@
+// The people who notice (content/neighbours.js), played in the built game without a screen:  node tools/world_demo/check_neighbours.js     exit 1 names what is wrong
+globalThis.__HARNESS_HEADLESS__ = true; const fs = require('fs'), path = require('path'), html = fs.readFileSync(path.join(__dirname, '../../game.html'), 'utf8'); (0, eval)(html.match(/<script>([\s\S]*?)<\/script>/)[1] + ';globalThis.N = NEIGHBOURS; globalThis.CONFIG = CONFIG;');
+const fails = [], ck = (c, m) => { if (!c) fails.push(m); }, O = OVERWORLD, copy = o => JSON.parse(JSON.stringify(o)), KEYS = Object.keys(O.WORLD_DEFS), { PLACES, WORLDS, SHARED } = N; Math.random = (a => () => (a = a * 16807 % 2147483647) / 2147483647)(7);
+
+// ── the lines ──
+const rows = []; for (const [k, places] of Object.entries(WORLDS)) for (const [place, R] of Object.entries(places)) { ck(PLACES.includes(place), k + ': no place in life ' + place); for (const kind in R.news || {}) for (const l of R.news[kind]) rows.push([k, place, kind, l]); for (const l of [...(R.greet || []), ...(R.first ? [R.first] : []), ...(R.now || []).map(q => q[2])]) rows.push([k, place, '', l]); }
+for (const [k, place, kind, l] of rows) {
+  ck(!/where (have|were) you|your fault|should have|too late|careful|forgot|repair bill|\bfee\b/i.test(l), k + ' ' + place + ': blames or asks: ' + l); ck(l.length <= (place === 'dock' ? 88 : 110), k + ' ' + place + ': too long (' + l.length + '): ' + l); ck(!/—/.test(l), 'a dash: ' + l);
+  for (const [, word] of l.matchAll(/\{(\w+)\}/g)) ck(word === 'v' ? /\{v\}/.test(SHARED[kind]) : ['goods', 'Goods', 'from'].includes(word) && kind === 'cargo', k + ' ' + place + ': no word for {' + word + '} in ' + l);
+}
+ck(new Set(rows.map(q => q[3])).size === rows.length, 'a line stands there twice');
+for (const k of KEYS) { const D = (WORLDS[k] || {}).dock; ck(D && D.first && D.greet.length > 2 && Object.keys(D.news).length === 8, k + ': the dock hand has too little to say'); }
+for (const p of PLACES) { const { news } = WORLDS.mira[p], n = p === 'dock' ? 3 : 2; ck(Object.keys(news).length === 8 && Object.keys(news).every(k => SHARED[k] && news[k].length === n), 'mira ' + p + ': eight things, ' + n + ' lines each'); }
+for (const k in WORLDS) for (const [p, R] of Object.entries(WORLDS[k])) for (const [n, job] of R.now || []) ck(O.WORLD_DEFS[k].quests[job] && O.WORLD_DEFS[k].folk[PLACES.indexOf(p)].chat[n], k + ' ' + p + ': no such job or line');
+
+// ── the game ──
+const S = () => { GAME.init(); const s = GAME.state; Object.assign(s, { onPlanet: false, docked: false }); return s; }, w = () => O._world(), run = (s, secs) => { for (let i = 0; i < secs * 20; i++) O.tick(0.05, s); };
+// Lands and stands still until the dock hand has spoken. The words, and after how many seconds.
+const land = (s, k = 'mira') => { O.land(s, k); let t = 0; for (; t < 12 && !(w().hail || {}).text; t += 0.05) O.tick(0.05, s); const h = w().hail; ck(h && h.text && t < 8, k + ': nothing was called over within 8 s'); return h ? h.text : ''; };
+const lift = s => { run(s, 6); s.t += 0.001; w().dlg = null; w().launching = true; w().fadeDir = 1; for (let i = 0; i < 40 && s.onPlanet; i++) O.tick(0.05, s); ck(!s.onPlanet, 'the ship did not lift off'); };
+// Everything somebody says when spoken to, until the talk is over; choices are declined.
+const talk = (s, slot) => { const n = w().npcs.find(n => n.def.slot === slot), out = []; O._doAction(w(), s, { type: 'talk', ent: n }); for (let i = 0; i < 30 && w().dlg; i++) { const d = w().dlg; if (d.choices) { w().dlg = null; const c = d.choices[d.choices.length - 1][1]; if (c) c(); } else { out.push(...d.lines); w().dlg = null; if (d.then) d.then(); } } return out; };
+const says = (k, place, kind, text) => { const l = (WORLDS[k][place].news || {})[kind] || []; return l.some(t => new RegExp('^' + t.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+') + '$').test(text.replace(/\b([Aa])n (?=[AEIOU])/g, '$1 '))); };
+const none = (s, text, k = 'mira') => ck(WORLDS[k].dock.greet.includes(text), k + ': nothing new, yet: ' + text), done = s => { for (const q in w().def.quests) w().sv.quests[q] = 2; w().sv.flags.rule_told = 1; w().sv.flags['gift_' + w().def.folk[7].id] = 1; };
+const HEALTH = s => { s.hp.hull = s.hp.hullMax * 0.4; s.hp.armor = s.hp.armorMax * 0.3; };
+
+for (const k of KEYS) {
+  const s = S(); ck(land(s, k) === WORLDS[k].dock.first, k + ': the first landing has a line of its own'); done(s); lift(s); land(s, k); run(s, 7); ck(!w().hail, k + ': the line stays for ever'); lift(s); none(s, land(s, k), k); lift(s);
+  const away = Object.keys(O.SEEDS).find(c => O.SEEDS[c].home !== k), kinds = {
+    hurt: () => HEALTH(s), lost: () => { GAME.onShipDestroyed(); }, ship: () => { s.ships.push({ ...copy(s.ships[0]), id: 77, hullKey: 'atlas' }); s.activeShipId = 77; }, cargo: () => { s.planetCargo[away] = 40; }, away: () => { s.t += 1201; },
+    sector: () => { s.sectors[0].paid = true; }, deep: () => { s.maxDangerReached++; }, station: () => { ForgeWorld.getStations().find(q => !q.discovered).discovered = true; } };
+  for (const kind in kinds) { kinds[kind](); s.onPlanet = false; const text = land(s, k); ck(says(k, 'dock', kind, text), k + ', ' + kind + ': ' + text); ck(!/[{}]|undefined|null/.test(text), 'a gap in: ' + text); lift(s); none(s, land(s, k), k); ck(!talk(s, 6).some(t => says(k, 'dock', kind, t)), k + ', ' + kind + ': said twice'); lift(s); }
+  ck(s.hp.hull === s.hp.hullMax, k + ': she is mended at once'); const { last, news, told } = s.overworld[k]; ck(JSON.stringify({ last, news, told }).length < 1100, k + ': ' + JSON.stringify({ last, news, told }).length + ' characters in the save');
+}
+
+{ const s = S(), said = new Set(); land(s); lift(s); for (let i = 0; i < 3; i++) { HEALTH(s); said.add(land(s)); lift(s); } ck(said.size === 3 && [...said].every(t => says('mira', 'dock', 'hurt', t)), 'three hard flights, three lines: ' + [...said]); }
+{ // everybody on Mira hears of everything they care about, once each, a thing a talk; the second time it happens they have other words
+  const s = S(); land(s); done(s); const { sv } = w(); lift(s); const heard = PLACES.map(() => new Map());
+  const things = [() => HEALTH(s), () => GAME.onShipDestroyed(), () => { s.ships[0].hullKey = ['atlas', 'nox_eclipse'][+(s.ships[0].hullKey === 'atlas')]; }, () => { s.planetCargo.melon = (s.planetCargo.melon | 0) + 9; }, () => { s.t += 1300; }, () => { s.sectors.find(q => !q.paid).paid = true; }, () => { s.maxDangerReached++; }, () => { ForgeWorld.getStations().find(q => !q.discovered).discovered = true; }, () => { s.level++; }, () => { s.capturedOutpostCount++; }];
+  const here = [() => { sv.stats.orders = (sv.stats.orders | 0) + 1; }, () => { sv.stats.harvest = 9; }, () => { sv.house++; }, () => { sv.barn.push({ name: ['Clover', 'Moss'][sv.barn.length], fed: 0, due: 0, ready: 0, love: 0 }); }, () => { sv.town[sv.town.lamps ? 'stall' : 'lamps'] = sv.day; }, () => { const k = s.overworld.dusk && s.overworld.dusk.flags.relic_ring_dusk ? 'sorn' : 'dusk'; s.overworld[k] = { flags: { ['relic_ring_' + k]: 1 } }; }];
+  for (let turn = 0; turn < 2; turn++) for (const f of [...things, ...here]) { const inside = here.includes(f); if (!inside) { f(); s.onPlanet = false; land(s); } else { land(s); f(); lift(s); land(s); } run(s, 7);
+    PLACES.forEach((p, slot) => { for (let n = 0; n < 5; n++) for (const t of talk(s, slot)) for (const kind in WORLDS.mira[p].news) if (says('mira', p, kind, t)) { const m = heard[slot]; ck(!m.has(t), p + ' said it twice: ' + t); m.set(t, kind); } }); lift(s); }
+  PLACES.forEach((p, slot) => { const got = new Set(heard[slot].values()); for (const kind in WORLDS.mira[p].news) if (slot !== 6 && kind !== 'job') ck(got.has(kind), 'mira ' + p + ' never spoke of ' + kind); });
+  const twice = [...heard[0].values()].filter(k => k === 'hurt').length; ck(twice === 2, 'the farmer has two lines for a hard flight, heard ' + twice);
+}
+
+{ // the other jobs: whoever it was done for does not hear of it from themselves; small talk that a job has made untrue
+  const s = S(); land(s); done(s); const { sv } = w(), Q = Object.keys(w().def.quests); for (const q of Q) sv.quests[q] = 0; lift(s); land(s); const small = slot => { const out = new Set(); for (let i = 0; i < 9; i++) talk(s, slot).forEach(t => out.add(t)); return [...out].join(' / '); };
+  sv.quests.q_carrots = 2; sv.quests.q_stone = 2; sv.quests.q_wood = 1; ck(/Bridge creaks/.test(small(8)), 'the bridge creaks before Holt has his wood'); sv.quests.q_wood = 2; ck(!/Bridge creaks/.test(small(8)) && /does not creak/.test(small(8)), 'and does not after'); sv.quests.q_core_mira = 2; lift(s); land(s);
+  ck(talk(s, 8).some(t => /Tessa|Mayor Holt/.test(t)), 'Juno has heard whom it was done for'); sv.quests.q_stone = 0; lift(s); land(s); talk(s, 8); sv.quests.q_stone = 2; lift(s); land(s); ck(!talk(s, 1).some(t => /Bram/.test(t)), 'Bram talks of himself'); ck(!talk(s, 1).some(t => /Forge is cold/.test(t)), 'his forge is warm');
+}
+
+// ── nothing gets less, however long one stays away ──
+for (const [mins, lost] of [[1], [20], [400], [400, true]]) for (const k of KEYS) {
+  const s = S(); land(s, k); const { sv } = w(), D = w().def; D.folk.forEach((f, i) => { sv.friend[f.id] = 4 + i * 4; }); Object.assign(sv.inv, { [D.crops[0]]: 7, wood: 5 }); sv.orders = [{ kind: 'crop', who: 'x', k: D.crops[0], n: 5, pay: 50, until: sv.day + 3 }]; s.planetCargo.wood = 3; s.seedBag[D.crops[1]] = 4; run(s, 7); lift(s);
+  const see = () => copy([sv.friend, sv.inv, sv.orders, sv.crops, sv.tilled, sv.barn, sv.chest, sv.day, sv.time, s.planetCargo, s.seedBag, sv.quests, sv.plots]), was = see(), gold = s.credits; s.t += mins * 60; if (lost) GAME.onShipDestroyed(); const text = land(s, k), now = see(); now[8] = was[8] = 0;
+  ck(JSON.stringify(now) === JSON.stringify(was), k + ', ' + mins + ' min' + (lost ? ' and a lost ship' : '') + ': something has changed'); ck(says(k, 'dock', lost ? 'lost' : 'away', text) === (lost || mins >= 20), k + ', ' + mins + ' min: ' + text); ck(s.credits === gold - (lost ? Math.min(gold, CONFIG.defeatPenalty) : 0), k + ': the money');
+}
+{ // a save, back and forth, and one with rubbish in it
+  const s = S(); land(s); HEALTH(s); s.onPlanet = false; land(s); talk(s, 0); lift(s); GAME.onShipDestroyed(); const data = copy(GAME.serializeGame()); GAME.init(); GAME.applySaveData(data); const q = GAME.state; ck(q.shipsLost === 1, 'the lost ships are saved'); ck(JSON.stringify(q.overworld.mira.told) === JSON.stringify(s.overworld.mira.told), 'what was shared is saved'); q.onPlanet = false; ck(says('mira', 'dock', 'lost', land(q)), 'and the loss is still news after loading'); lift(q);
+  for (const bad of [{ last: 3 }, { last: {} }, { last: { t: 'x' } }, { news: {} }, { news: [null, 4, { k: 'nothing' }, {}] }, { told: [] }, { told: { mara: 5 } }]) { Object.assign(q.overworld.mira, bad); land(q); talk(q, 0); lift(q); }
+}
+console.log(fails.length ? fails.slice(0, 40).map(f => 'FAIL  ' + f).join('\n') + '\n' + fails.length + ' wrong' : 'GREEN  ' + rows.length + ' lines, six worlds, ' + PLACES.length + ' people of Mira'); process.exit(fails.length ? 1 : 0);

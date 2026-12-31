@@ -1144,6 +1144,7 @@ Object.assign(GAME, {
     const sp = s.savePoint;
     const at = sp ? { x: sp.x, y: sp.y, name: sp.name } : { x: home.pos.x, y: home.pos.y, name: home.name };
     const lost = this.lossReport(at.name);   // before the ship is moved: it reads who was shooting, and where
+    if (!scripted) s.shipsLost = (s.shipsLost | 0) + 1;   // the people at home notice (game/overworld.js)
     ForgeCombat.onPlayerDeath(s, { x: at.x, y: at.y });
     s.onPlanet = false; s.tapFlyDest = null;   // the old course would fly the new ship straight back
     s.cam.x = s.x; s.cam.y = s.y;
