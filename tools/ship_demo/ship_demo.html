@@ -4441,6 +4441,7 @@ void main() {
 //     c.setHeading(Math.atan2(dy, dx));           // screen angle, y down
 //     c.setSpeed(150);                            // world px/s, or pass real displacement below
 //     c.setAction('hoe');                         // hoe chop mine water pick carry talk, or null
+//     c.setSeat(19); c.setLantern(true);          // seated 19 px above the ground (0: on a stool of their own, null: standing); with a light: both go on under any action
 //     c.advance(dt, dx, dy);                      // dx,dy = px really moved (omit: heading*speed*dt)
 //     c.light = { key, dir, key2, dir2, amb, grit };  // optional, colours and directions [x, y, z] on the screen: lamplight and soot (hall_rig.js shine)
 //     CharRig.render([c, ...], zoom * dpr);       // once per frame: every visible character
@@ -5000,12 +5001,7 @@ const CharRig = (() => {
     }
     if (pr && PROPS[pr].at !== 'grip') {                         // upright about its own pivot: x left, y up, z forward
       const pc = look.propC || [], big = { ship: 1.35, kite: 1.35, cactus: 1.3, sprout: 1.25, basket: 1.25, can: 1.2, lantern: 1.45, lamp: 1.4, sled: 1.15, icepick: 1.15, glass: 1.3 }[pr], K = (s, c, o) => put(at(s, PIV, null, big), c, B.prop, Object.assign({ cell: 0.0092 }, o)), [a, b2, c3] = pc, wood = a === undefined ? 0x7a4b2c : a;
-      const lamp = (k, frame, glow) => {                         // hangs from the fist by its ring
-        const L = s => at(s, [0, -0.02, 0], null, k);
-        K(L(uni(0.002, at(tor(0.024, 0.0052), [0, -0.012, 0]), at(lathe([[-0.012, 0.04, 0.04], [0.012, 0.022, 0.022], [0.026, 0.01, 0.01]], 0.006), [0, -0.054, 0]), at(lathe([[-0.012, 0.04, 0.04], [0.008, 0.034, 0.034]], 0.006), [0, -0.142, 0]), ...[0, 1, 2, 3].map(i => { const t = i * PI / 2 + PI / 4; return tube([[0.034 * sin(t), -0.064, 0.034 * cos(t), 0.0048], [0.034 * sin(t), -0.142, 0.034 * cos(t), 0.0048]]); }))), frame, { cell: 0.0072, g: 0.55 });
-        K(L(at(ell(0.0285, 0.041, 0.0285), [0, -0.102, 0])), glow, { cell: 0.0088, glow: 1, g: 0, grain: 0 });
-      };
-      if (pr === 'lantern' || pr === 'lamp') lamp(pr === 'lamp' ? 1.15 : 1.1, a, b2);
+      if (pr === 'lantern' || pr === 'lamp') { const [frame, light] = lampOf(pr === 'lamp' ? 1.15 : 1.1); K(frame, a, { cell: 0.0072, g: 0.55 }); K(light, b2, { cell: 0.0088, glow: 1, g: 0, grain: 0 }); }
       if (pr === 'cane') { const y = -(F.shY - 0.19 * (F.aU + F.aL) / 0.208) + 0.012; K(tube([[0, y, 0.02, 0.0115], [0.004, y * 0.5, 0.008, 0.0125], [0, -0.015, 0, 0.014], [0, 0.012, 0.004, 0.0165], [0, 0.016, 0.035, 0.0165], [0, 0.004, 0.056, 0.0125]]), wood, { grain: 0.8, g: 0.25 }); if (b2) K(at(ell(0.015, 0.014, 0.015), [0, y + 0.006, 0.02]), b2); }
       if (pr === 'pole' || pr === 'wand') {
         K(tube([[0, -0.38, 0, 0.0115], [0.006, -0.2, 0, 0.0135], [-0.005, 0, 0, 0.0145], [0.006, 0.18, 0, 0.0145], [0, 0.34, 0, 0.0155]]), wood, { grain: 0.9, g: 0.2 });
@@ -5039,8 +5035,12 @@ const CharRig = (() => {
     return parts;
   }
 
+  // A lantern that hangs from the fist by its ring: [its frame, its light].
+  const lampOf = k => [uni(0.002, at(tor(0.024, 0.0052), [0, -0.012, 0]), at(lathe([[-0.012, 0.04, 0.04], [0.012, 0.022, 0.022], [0.026, 0.01, 0.01]], 0.006), [0, -0.054, 0]), at(lathe([[-0.012, 0.04, 0.04], [0.008, 0.034, 0.034]], 0.006), [0, -0.142, 0]), ...[0, 1, 2, 3].map(i => { const t = i * PI / 2 + PI / 4; return tube([[0.034 * sin(t), -0.064, 0.034 * cos(t), 0.0048], [0.034 * sin(t), -0.142, 0.034 * cos(t), 0.0048]]); })), at(ell(0.0285, 0.041, 0.0285), [0, -0.102, 0])].map(s => at(s, [0, -0.02, 0], null, k));
+
   // ── tools: held in the right hand, handle along +z, working edge toward +y ──
   const WOOD = 0xb07a45, STEEL = 0xaab3b8;
+  const SEAT = 0.17;   // how high a stool is
   const TOOLS = {
     hoe: () => [{ s: tube([[0, 0, -0.17, 0.0115], [0, 0, 0.36, 0.0115]]), c: WOOD, grain: 0.8 }, { s: uni(0.008, tube([[0, 0, 0.345, 0.0165], [0, 0.035, 0.37, 0.011]]), at(box(0.052, 0.045, 0.0075, 0.005), [0, 0.072, 0.362], qx(0.32))), c: STEEL, g: 0.8, cell: 0.0085 }],
     chop: () => [{ s: tube([[0, 0, -0.15, 0.013], [0, 0, 0.1, 0.0115], [0, 0, 0.32, 0.013]]), c: WOOD, grain: 0.8 }, { s: uni(0.012, at(box(0.0165, 0.034, 0.03, 0.007), [0, 0.012, 0.285]), at(tube([[0, 0.02, 0, 0.026], [0, 0.075, 0, 0.05]], 1), [0, 0, 0.285], null)), c: STEEL, g: 0.8, cell: 0.0095, wedge: 1 }],
@@ -5048,9 +5048,11 @@ const CharRig = (() => {
     water: () => { const teal = 0x3f8f97, y = -0.105; return [{ s: uni(0.008, at(lathe([[-0.055, 0.056, 0.062], [0.0, 0.058, 0.064], [0.045, 0.05, 0.055]], 0.012), [0, y, 0]), tube([[0, y - 0.03, 0.05, 0.016], [0, y + 0.035, 0.145, 0.0105]]), at(ell(0.03, 0.03, 0.012), [0, y + 0.045, 0.158], qx(-0.95))), c: teal, g: 0.75, cell: 0.0105 }, { s: uni(0.004, tube([[0, y + 0.04, -0.045, 0.0085], [0, -0.012, -0.045, 0.0095], [0, 0.002, -0.012, 0.0105], [0, -0.004, 0.028, 0.0095], [0, y + 0.045, 0.04, 0.0085]]), at(ring(0.05, 0.055, 0.0075), [0, y + 0.046, 0])), c: 0xc79a4b, g: 0.85, cell: 0.0082 }]; },
     pick: () => [{ s: at(uni(0.006, tube([[0, 0.03, 0, 0.026], [0, -0.05, 0, 0.006]]), at(ell(0.028, 0.02, 0.028), [0, 0.03, 0])), [0, -0.018, 0]), c: 0xf0812c, g: 0.4, cell: 0.0082 }, { s: at(uni(0.004, tube([[0, 0.04, 0, 0.008], [0, 0.1, 0.006, 0.012]]), tube([[0, 0.04, 0, 0.007], [0.035, 0.085, 0, 0.011]]), tube([[0, 0.04, 0, 0.007], [-0.034, 0.088, 0, 0.011]])), [0, -0.018, 0]), c: 0x5fa53a, g: 0.2, cell: 0.0078 }],
     carry: () => { const w = 0xa8713e, P = [{ s: uni(0, box(0.098, 0.06, 0.068, 0.006)), c: 0x8a5a30, cell: 0.0125, grain: 0.8 }]; for (const y of [-0.04, 0, 0.04]) P.push({ s: box(0.103, 0.0165, 0.073, 0.005), c: w, cell: 0.0095, grain: 0.9, y }); P.push({ s: uni(0, ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(k => at(box(0.0125, 0.064, 0.0125, 0.004), [k[0] * 0.094, 0, k[1] * 0.065]))), c: 0x7c4e29, cell: 0.0088, grain: 0.8 }); [[-0.055, 0.02, 0xe0503a], [0.0, -0.018, 0xf0812c], [0.052, 0.022, 0xe0503a], [-0.03, -0.03, 0xf2c14a], [0.045, -0.03, 0x74a843], [-0.002, 0.034, 0x74a843]].forEach(v => P.push({ s: at(ell(0.031, 0.029, 0.031), [v[0], 0.064, v[1]]), c: v[2], g: 0.55, cell: 0.0098 })); return P; },
+    lantern: () => { const [frame, light] = lampOf(1.6); return [{ s: frame, c: 0x5a4632, g: 0.55, cell: 0.0088 }, { s: light, c: 0xffc860, glow: 1, g: 0, cell: 0.0098 }]; },
+    stool: () => [{ s: at(lathe([[-0.018, 0.1, 0.1], [0.018, 0.1, 0.1]], 0.01), [0, SEAT - 0.02, 0]), c: WOOD, grain: 0.8 }, { s: uni(0.003, ...[0, 1, 2].map(i => { const a = i / 3 * TAU + 0.5; return tube([[0.05 * sin(a), SEAT - 0.03, 0.05 * cos(a), 0.015], [0.085 * sin(a), 0.004, 0.085 * cos(a), 0.012]]); })), c: 0x7c4e29, grain: 0.8 }],
   };
   const toolParts = n => TOOLS[n]().map(p => Object.assign({ cell: 0.0098 }, p, p.y ? { s: at(p.s, [0, p.y, 0]) } : 0, p.wedge ? { s: and(p.s, { b: [-9, -9, -9, 9, 9, 9], f: (x, y) => abs(x) - 0.017 * (1 - clamp((y - 0.02) / 0.11, 0, 0.88)) }, 0.004) } : 0, { b: 0 }));
-  const TIP = { hoe: [0, 0.11, 0.36], chop: [0, 0.12, 0.285], mine: [0, 0.17, 0.27], water: [0, -0.055, 0.17], pick: [0, 0, 0], carry: [0, 0, 0] };
+  const TIP = { hoe: [0, 0.11, 0.36], chop: [0, 0.12, 0.285], mine: [0, 0.17, 0.27], water: [0, -0.055, 0.17], pick: [0, 0, 0], carry: [0, 0, 0], lantern: [0, -0.18, 0] };
 
   // ── poses ───────────────────────────────────────────────────────────────
   // One flat vector, so any two poses blend by lerp. Hands are fist targets in the
@@ -5112,6 +5114,14 @@ const CharRig = (() => {
       const b = 0.006 * sin(t * TAU); set(p, SP, -0.05, 0, 0); set(p, CH, -0.07, w * 0.04, w * 0.02); set(p, GZ, 0.02, 0, 0);
       set(p, TP, 0, -0.095 + b, 0.2); set(p, TD, 0, 0.02, 1); set(p, TW, -1, 0, 0); set(p, AR, -0.108, -0.125 + b, 0.185); set(p, AL, 0.108, -0.125 + b, 0.185); set(p, GR, 0.2, 0.25, 1); set(p, GL, -0.2, 0.25, 1); set(p, PR, -1, -0.5, -0.6); set(p, PL, 1, -0.5, -0.6); p[TS] = 1;
     } },
+    // Seated: hands in the lap, a look about now and then; the hips and the legs are solve()'s, by how high the seat is.
+    sit: { T: 9, hit: -1, pose(p, t) {
+      const K = k => key(t, k), up = K([[0, 0], [0.42, 0], [0.52, 1], [0.7, 1], [0.8, 0], [1, 0]]), br = sin(t * TAU * 3) * 0.004;
+      set(p, HR, -0.05, 0, 0); set(p, SP, 0.03 - 0.05 * up, 0, 0); set(p, CH, 0.05 - 0.07 * up, 0, 0.02 * sin(t * TAU)); p[GZ] += 0.05 - 0.2 * up;
+      set(p, AR, -0.075, -0.2 + br, 0.12); set(p, AL, 0.075, -0.2 + br, 0.12); set(p, GR, 0.35, -0.2, 1); set(p, GL, -0.35, -0.2, 1); set(p, PR, -1, -0.3, -0.4); set(p, PL, 1, -0.3, -0.4);
+    } },
+    // The right arm holds the light out, whatever the rest does.
+    lantern: { T: 2.8, hit: -1, upper: 1, pose(p, t) { set(p, AR, -0.15, -0.075 + 0.005 * sin(t * TAU), 0.16); set(p, GR, 0, 0.12, 1); set(p, PR, -0.8, -0.5, -0.6); p[TS] = 1; } },
     // Two phrases with different hands, then a nod to hand the turn over.
     talk: { T: 4.2, hit: -1, pose(p, t) {
       const K = k => key(t, k), a = K([[0, 0], [0.09, 1, 'o'], [0.34, 0.9], [0.44, 0], [1, 0]]), b = K([[0, 0], [0.4, 0], [0.5, 1, 'o'], [0.72, 0.9], [0.84, 0], [1, 0]]), beat = sin(t * TAU * 7), spk = (a + b) > 0.25 ? 1 : 0, nod = t > 0.84 ? sin((t - 0.84) / 0.16 * TAU * 1.5) * 0.12 : 0;
@@ -5131,7 +5141,7 @@ const CharRig = (() => {
   class Char {
     constructor(look, o) {
       this.look = look; this.detail = o && o.detail || 0.7; this.F = frameOf(look); this.height = (o && o.height || 68) * (look.h || 1); this.unit = this.height / VIS; this.view = o && o.view ? seen(o.view, 1, 0) : OWN;
-      this.time = 0; this.heading = PI / 2; this.psi = 0; this.speed = 0; this.v = 0; this.action = null; this.acts = {}; this.onHit = null;
+      this.time = 0; this.heading = PI / 2; this.psi = 0; this.speed = 0; this.v = 0; this.action = null; this.acts = {}; this.kept = {}; this.seatY = SEAT; this.stool = false; this.onHit = null;
       this.p = 0; this.gx = this.gz = 0; this.moving = false; this.seed = (o && o.seed) || 1; this.nextBlink = 1.2; this.blink = 0; this.look2 = [0, 0, 0]; this.nextLook = 2; this.fwdY = 0;
       this.feet = [1, -1].map(s => ({ s, x: s * (this.F.hipX + 0.006), z: 0, yaw: 0, planted: true, u: 0, s0: 0, fx: 0, fz: 0, lift: 0, pitch: 0, rx: 0, rz: 0, h: 0 }));
       this.m = new Float32Array(BONES.length * 16); this.bs = BONES.map(() => 1); this.tool = null; this.toolM = new Float32Array(16); this.toolS = 0;
@@ -5142,6 +5152,10 @@ const CharRig = (() => {
     setHeading(a, now) { this.heading = a; const x = cos(a), z = sin(a) / this.view.depth; this.goal = atan2(x, z); if (now) { this.psi = this.lastPsi = this.goal; for (const f of this.feet) { this.neutral(f); f.x = this.gx + f.nx; f.z = this.gz + f.nz; f.yaw = this.psi; } } }
     setSpeed(v) { this.speed = v; }
     setAction(n) { if (n === 'idle' || n === 'walk' || n === 'run') n = null; if (n === this.action) return; this.action = n && CLIPS[n] ? n : null; if (this.action) { const a = this.acts[n]; if (!a || a.w < 0.05) this.acts[n] = { w: a ? a.w : 0, t: 0 }; } }
+    // What goes on under whatever they do: seated at px above the ground (0: on a stool of their own; null: they stand), a lantern in the hand.
+    setSeat(px) { if (px != null) { this.seatY = px ? px / this.unit : SEAT; this.stool = !px; } this.keepUp('sit', px != null); }
+    setLantern(on) { this.keepUp('lantern', on); }
+    keepUp(n, on) { this.kept[n] = on; if (on && !this.acts[n]) this.acts = { [n]: { w: 0, t: 0 }, ...this.acts }; }   // first in the list: the others are laid over it
     // Where a foot rests when the body stands still.
     neutral(f) { const c = this.action && CLIPS[this.action].stance, k = this.F.foot, sx = f.s * (this.F.hipX + 0.004) + (c ? f.s * (f.s > 0 ? c[0] : c[2]) : 0), sz = c ? (f.s > 0 ? c[1] : c[3]) * k : -0.006 * f.s, a = this.psi; f.nx = sx * cos(a) + sz * sin(a); f.nz = -sx * sin(a) + sz * cos(a); f.nyaw = a + f.s * (c ? 0.22 : 0.16); }
     advance(dt, dx, dy) {
@@ -5151,7 +5165,7 @@ const CharRig = (() => {
       if (dt > 0) this.v += (dist / dt - this.v) * (1 - exp(-dt * 16));
       const dpsi = wrap(this.goal - this.psi); this.psi = wrap(this.psi + dpsi * (1 - exp(-dt * 13))); const turn = dt > 0 ? wrap(this.psi - this.lastPsi) / dt : 0; this.lastPsi = this.psi; this.turn = lerp(this.turn || 0, clamp(turn, -9, 9), 1 - exp(-dt * 14));
       // actions
-      for (const n in this.acts) { const a = this.acts[n], on = n === this.action; a.w = clamp(a.w + (on ? dt / 0.16 : -dt / 0.2), 0, 1); const T = CLIPS[n].T, h = CLIPS[n].hit, t0 = a.t; a.t = (a.t + dt / T) % 1; if (on && h > 0 && this.onHit && t0 < h && a.t >= h) this.onHit(n, this); if (a.w === 0 && !on) delete this.acts[n]; }
+      for (const n in this.acts) { const a = this.acts[n], on = n === this.action || !!this.kept[n]; a.w = clamp(a.w + (on ? dt / 0.16 : -dt / 0.2), 0, 1); const T = CLIPS[n].T, h = CLIPS[n].hit, t0 = a.t; a.t = (a.t + dt / T) % 1; if (on && h > 0 && this.onHit && t0 < h && a.t >= h) this.onHit(n, this); if (a.w === 0 && !on) delete this.acts[n]; }
       this.stepFeet(dt, dist); this.solve(dt);
     }
     stepFeet(dt, dist) {
@@ -5222,11 +5236,12 @@ const CharRig = (() => {
       this.basePose(P); const m = ss(0.1, 0.5, this.v), prop = PROPS[this.look.prop], two = prop && (prop.two || prop.at === 'two'), hold = !prop ? [] : two ? [AR, PR, GR, AL, PL, GL] : prop.at === 'L' || prop.at === 'side' ? [AL, PL, GL] : [AR, PR, GR]; let tool = null, tw = 0;
       for (const n in this.acts) {
         const a = this.acts[n], C = CLIPS[n], w = ss(0, 1, a.w); if (w <= 0) continue; Q.set(P); Q[TS] = 0; Q[LON] = 0; Q[MOUTH] = 0; Q[BROW] = 0; if ((prop && !two) || n !== 'talk') { set(Q, PR, -1, -0.45, -0.7); set(Q, PL, 1, -0.45, -0.7); }
-        C.pose(Q, a.t, cos(this.p * TAU) * m); if (n === 'talk') for (const i of hold) for (let k = 0; k < 3; k++) Q[i + k] = P[i + k];
+        C.pose(Q, a.t, cos(this.p * TAU) * m); if (n === 'talk' || n === 'sit') for (const i of hold) for (let k = 0; k < 3; k++) Q[i + k] = P[i + k];
         for (let i = 0; i < N; i++) if (i !== TS) { const k = i < SP ? (C.upper ? 0 : w * (1 - m)) : i >= TP && i < MOUTH ? (w > tw ? 1 : 0) : w; P[i] = lerp(P[i], Q[i], k); }
-        if (n !== 'talk' && w > tw) { tw = w; tool = n; P[TS] = Q[TS] * clamp(w * 1.6 - 0.3, 0, 1); }
+        if (n !== 'talk' && n !== 'sit' && w > tw) { tw = w; tool = n; P[TS] = Q[TS] * clamp(w * 1.6 - 0.3, 0, 1); }
       }
       this.tool = tool; this.toolS = tool ? P[TS] : 0;
+      const sit = this.acts.sit ? ss(0, 1, this.acts.sit.w) : 0; if (sit) P[HIP + 1] = lerp(P[HIP + 1], this.seatY + F.legR - F.hipY, sit);
       const g3 = i => [P[i], P[i + 1], P[i + 2]], hd = qy(this.psi);
       // ground plane point -> body frame (the ground tilts toward the viewer)
       const { ct, st, tilt } = this.view, gnd = (x, z, h) => [x, h * ct - z * st, h * st + z * ct];
@@ -5234,6 +5249,8 @@ const CharRig = (() => {
       // hips, dropped just enough for both feet to reach
       const want = this.feet.map(f => { const q = qm([sin(tilt * 0.35), 0, 0, cos(tilt * 0.35)], qm(qy(f.yaw), qx(f.pitch))), pv = f.pitch >= 0 ? F.ball : F.heel, g = gnd(f.rx, f.rz, f.h), flat = qr(qy(f.yaw), [0, 0, pv - F.ball]), c = add(g, gnd(flat[0], flat[2], 0)); return { q, a: add(c, qr(q, [0, F.anY, -pv])) }; });
       R.hips = qm(hd, qe(P[HR], P[HR + 1], P[HR + 2])); G.hips = add([0, F.hipY - 0.004, 0], qr(hd, g3(HIP))); const reach = (F.L1 + F.L2) * 0.992;
+      // seated: thighs forward over the edge, the feet on the ground or, from a high seat, dangling
+      if (sit) want.forEach((q, i) => { const f = this.feet[i], hp = add(G.hips, qr(R.hips, sub(J[i ? 'legR' : 'legL'], J.hips))), y = max(F.anY, hp[1] - F.L1 * 0.2 - F.L2 * 0.97), free = ss(0.02, 0.07, y - F.anY), at = add([hp[0], y, hp[2]], qr(hd, [f.s * 0.012, 0, F.L1 * 0.9 + 0.03 * free * sin(this.time * 2.3 + i * 2.4)])); q.a = add(mul(q.a, 1 - sit), mul(at, sit)); });
       let drop = 0; for (let i = 0; i < 2; i++) { const hp = add(G.hips, qr(R.hips, sub(J[i ? 'legR' : 'legL'], J.hips))), d = sub(want[i].a, hp), h = hypot(d[0], d[2]); if (h < reach) drop = max(drop, -(d[1] + sqrt(reach * reach - h * h))); else drop = max(drop, 0.05); }
       this.drop = drop > (this.drop || 0) ? drop : lerp(this.drop || 0, drop, 1 - exp(-dt * 18)); G.hips[1] -= min(this.drop, 0.08);
       joint('spine', 'hips', qm(R.hips, qe(P[SP], P[SP + 1], P[SP + 2]))); joint('chest', 'spine', qm(R.spine, qe(P[CH], P[CH + 1], P[CH + 2])));
@@ -5245,7 +5262,7 @@ const CharRig = (() => {
       for (let i = 0; i < 2; i++) { const S = i ? 'R' : 'L', f = this.feet[i], hp = add(G.hips, qr(R.hips, sub(J['leg' + S], J.hips))), pole = qr(qm(hd, qy(wrap(f.yaw - this.psi) * 0.6 + f.s * 0.1)), [0, 0, 1]); this.limb('leg' + S, 'shin' + S, 'foot' + S, hp, want[i].a, F.L1, F.L2, [0, -1, 0], [0, 0, 1], pole, G, R); R['foot' + S] = want[i].q; }
       // arms and tool
       const ks = F.shX / 0.108, kr = (F.aU + F.aL) / 0.208, z0 = F.front - 0.082, sh = [0, F.shY - F.chY, 0], loc = i => [P[i] * ks, P[i + 1] * kr + sh[1], P[i + 2] * kr + z0 * clamp(P[i + 2] * 9, 0, 1)], inC = v => add(G.chest, qr(R.chest, v)), dirC = v => norm(qr(R.chest, v)), fist = F.fist * (this.look.build === 'slim' ? 1.08 : 1.2);
-      const isCarry = tool === 'carry', held = tool && !isCarry && tool !== 'pick', raised = held && P[LON] > 0; let hR = inC(loc(AR)); if (raised && F.shell) { const c = add(G.head, qr(face, F.shell.c)), v = sub(hR, c); hR = add(c, mul(v, max(1, F.shell.r / len(v)))); }
+      const isCarry = tool === 'carry', held = tool && !isCarry && tool !== 'pick' && tool !== 'lantern', raised = held && P[LON] > 0; let hR = inC(loc(AR)); if (raised && F.shell) { const c = add(G.head, qr(face, F.shell.c)), v = sub(hR, c); hR = add(c, mul(v, max(1, F.shell.r / len(v)))); }
       const td = raised && (F.brim || F.shell) ? this[F.brim ? 'clearBrim' : 'clearShell'](dirC(g3(TD)), hR, G.head, face) : dirC(g3(TD)), tY = norm(cross(dirC(g3(TW)), td));
       const arm = (S, tgt, grip) => { const a = [F.arm[0] * (S === 'L' ? 1 : -1), F.arm[1], 0], sp = inC(sub(J['arm' + S], J.chest)); this.limb('arm' + S, 'fore' + S, 'hand' + S, sp, tgt, F.aU, F.aL + fist, a, [0, 0, -1], dirC(g3(S === 'L' ? PL : PR)), G, R); const fd = qr(R['fore' + S], a); G['hand' + S] = add(G['fore' + S], mul(fd, F.aL)); R['hand' + S] = qm(basis(ortho(fd, grip), grip), qc(basis(a, [0, 0, 1]))); return add(G['hand' + S], qr(R['hand' + S], mul(a, fist))); };
       const gR = held ? norm(add(mul(td, tw), mul(dirC(g3(GR)), 1 - tw))) : dirC(g3(GR)), cR = arm('R', hR, gR);
@@ -5262,7 +5279,7 @@ const CharRig = (() => {
       } else { G.prop = G.handR; R.prop = R.handR; }
       const ps = max(0.001, 1 - this.toolS);               // a prop makes way for a tool
       for (let i = 0; i < BONES.length; i++) { const p = i === B.prop; mat4(M, i * 16, G[BONES[i]], R[BONES[i]], p ? ps : 1, p ? ps : this.bs[i]); }
-      if (tool) { let c = cR; if (isCarry) c = inC([0, P[TP + 1] * kr + sh[1], P[TP + 2] * kr + z0]); const q = qb(cross(tY, td), tY, td); if (tool === 'pick') { const u = qr(hd, [0, 0, 1]); mat4(this.toolM, 0, add(c, mul(u, 0.012)), qm(hd, qe(0.12, 0, -0.12)), this.toolS, this.toolS); this.tq = hd; } else { mat4(this.toolM, 0, c, q, this.toolS, this.toolS); this.tq = q; } this.tc = c; }
+      if (tool) { let c = cR; if (isCarry) c = inC([0, P[TP + 1] * kr + sh[1], P[TP + 2] * kr + z0]); const q = qb(cross(tY, td), tY, td); if (tool === 'lantern') { const b = this.spr[3]; mat4(this.toolM, 0, c, this.tq = qm(hd, qe(b[0] * 0.8, 0, b[2] * 0.7)), this.toolS, this.toolS); } else if (tool === 'pick') { const u = qr(hd, [0, 0, 1]); mat4(this.toolM, 0, add(c, mul(u, 0.012)), qm(hd, qe(0.12, 0, -0.12)), this.toolS, this.toolS); this.tq = hd; } else { mat4(this.toolM, 0, c, q, this.toolS, this.toolS); this.tq = q; } this.tc = c; }
     }
     // A wide hat leaves no room for a tool raised past the ear: tip the handle out to the
     // side until it passes outside the brim, and stay under it otherwise.
@@ -5380,7 +5397,7 @@ const CharRig = (() => {
     }
     return left;
   }
-  const ready = (look, detail = 0.7) => !!cache[look.id + '@' + detail];
+  const ready = (q, detail = 0.7) => !!cache[(typeof q === 'string' ? 'tool:' + q : q.id) + '@' + detail];   // a look, or the name of a tool
   // Free the meshes of every look not in the list (tools stay). Call it when a world is left.
   function keep(looks) { const ids = looks.map(l => l.id); for (const k in cache) if (!k.startsWith('tool:') && !ids.includes(k.split('@')[0])) { cache[k].dispose(); delete cache[k]; } for (const k in jobs) delete jobs[k]; }
   const toolGeo = (n, detail) => { const k = 'tool:' + n + '@' + detail; return cache[k] || (cache[k] = geometry(sculpt(toolParts(n), detail))); };
@@ -5390,11 +5407,12 @@ const CharRig = (() => {
     const list = bones.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; }), inv = bones.map((n, i) => new THREE.Matrix4().makeTranslation(-J[i][0], -J[i][1], -J[i][2]));
     const m = new THREE.SkinnedMesh(geo, gpu.mat); m.frustumCulled = false; m.boundingSphere = BALL; m.matrixAutoUpdate = false; m.bind(new THREE.Skeleton(list, inv), gpu.id); return m;
   }
+  const UPRIGHT = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   function render(list, scale) {
     const g = initGL(); if (!g || !g.ok) return false;
     list = list.filter(Boolean); scale = scale || 1; let cells, W, Hh;
     for (;;) {                                                   // shrink until the atlas fits a phone's texture limit
-    cells = []; for (const c of list) { const wide = c.toolS > 0.01 && c.tool !== 'carry' && c.tool !== 'pick', u = c.unit * scale, s = ceil(u * (wide ? 2.3 : 1.62)); cells.push({ c, x: 0, y: 0, s, ox: s / 2, oy: s - Math.round(u * (wide ? 0.62 : 0.32)), wide, u }); }
+    cells = []; for (const c of list) { const wide = c.toolS > 0.01 && !['carry', 'pick', 'lantern'].includes(c.tool), u = c.unit * scale, s = ceil(u * (wide ? 2.3 : 1.62)); cells.push({ c, x: 0, y: 0, s, ox: s / 2, oy: s - Math.round(u * (wide ? 0.62 : 0.32)), wide, u }); }
     // shelf packing, big cells first
     cells.sort((a, b) => b.s - a.s); let area = 0; for (const c of cells) area += c.s * c.s; const maxW = max(cells.length ? cells[0].s : 1, ceil(sqrt(area) * 1.08)); let x = 0, y = 0, row = 0; W = 1; for (const c of cells) { if (x + c.s > maxW && x > 0) { x = 0; y += row; row = 0; } c.x = x; c.y = y; x += c.s; row = max(row, c.s); W = max(W, x); } Hh = max(1, y + row); if (max(W, Hh) <= 4096) break; scale *= 0.8;
     }
@@ -5406,8 +5424,8 @@ const CharRig = (() => {
       const c = q.c; let o = c.gl;
       const detail = c.detail; if (!o || o.detail !== detail) { if (o) c.dispose(); const J = BONES.map(n => c.F.J[n]); o = c.gl = { detail, scene: new THREE.Scene(), mesh: skinned(prepare(c.look, detail), BONES, J), tools: {} }; o.scene.matrixWorldAutoUpdate = false; o.scene.add(o.mesh); }
       const bones = o.mesh.skeleton.bones, U = g.mat.uniforms, L = c.light; U.uGrit.value = L ? L.grit : 0; if (L) [L.key, L.dir, L.key2, L.dir2, L.amb].forEach((v, i) => U.uLamp.value.set(v, i * 3)); g.mat.uniformsNeedUpdate = true; for (let i = 0; i < bones.length; i++) bones[i].matrixWorld.fromArray(c.m, i * 16);
-      if (c.tool && !o.tools[c.tool]) { const t = o.tools[c.tool] = skinned(toolGeo(c.tool, detail), ['t'], [[0, 0, 0]]); o.scene.add(t); }
-      for (const n in o.tools) { const t = o.tools[n]; t.visible = n === c.tool && c.toolS > 0.01; if (t.visible) t.skeleton.bones[0].matrixWorld.fromArray(c.toolM); }
+      const seated = c.stool && c.acts.sit, own = (n, on, m) => { let t = o.tools[n]; if (on && !t) { t = o.tools[n] = skinned(toolGeo(n, detail), ['t'], [[0, 0, 0]]); o.scene.add(t); } if (t) t.visible = on; if (on) t.skeleton.bones[0].matrixWorld.fromArray(m); };
+      for (const n in o.tools) o.tools[n].visible = false; if (c.tool) own(c.tool, c.toolS > 0.01, c.toolM); own('stool', !!seated, UPRIGHT);
       const { pitch } = c.view || OWN; if (g.cam.userData.pitch !== pitch) aim(g.cam, pitch); const w = q.s / q.u, dn = (q.s - q.oy) / q.u; g.cam.left = -w / 2; g.cam.right = w / 2; g.cam.bottom = -dn; g.cam.top = w - dn; g.cam.updateProjectionMatrix();
       g.r.setViewport(q.x, ch - q.y - q.s, q.s, q.s); g.r.setScissor(q.x, ch - q.y - q.s, q.s, q.s); g.r.render(o.scene, g.cam); c.cell = q; c.frame = g.frame;
     }

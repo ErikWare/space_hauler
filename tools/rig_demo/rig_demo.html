@@ -5391,7 +5391,7 @@ const CharRig = (() => {
     }
     return left;
   }
-  const ready = (look, detail = 0.7) => !!cache[look.id + '@' + detail];
+  const ready = (q, detail = 0.7) => !!cache[(typeof q === 'string' ? 'tool:' + q : q.id) + '@' + detail];   // a look, or the name of a tool
   // Free the meshes of every look not in the list (tools stay). Call it when a world is left.
   function keep(looks) { const ids = looks.map(l => l.id); for (const k in cache) if (!k.startsWith('tool:') && !ids.includes(k.split('@')[0])) { cache[k].dispose(); delete cache[k]; } for (const k in jobs) delete jobs[k]; }
   const toolGeo = (n, detail) => { const k = 'tool:' + n + '@' + detail; return cache[k] || (cache[k] = geometry(sculpt(toolParts(n), detail))); };
