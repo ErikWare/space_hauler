@@ -1507,7 +1507,7 @@ const OVERWORLD = (() => {
   function scatter(top) {
     const { L, away, aside } = top.areas, home = L.areas[L.home], bare = e => { const x = e.tx != null ? e.tx : Math.floor(e.x / T), y = e.ty != null ? e.ty : Math.floor(e.y / T); return (home.bare || []).some(r => inRect(r, x, y)); }, gone = new Set();
     for (const id in L.areas) for (const [name, x, y, o] of L.areas[id].kept || []) { const e = top.byId[name]; if (!e || e.here) continue; e.here = [e.tx, e.ty, e.x, e.y]; Object.assign(e, { area: id, tx: x, ty: y, x: (x + 0.5) * T, y: (y + 1) * T, turned: o || null }); if (id !== L.home) { (away[id] = away[id] || []).push(e); gone.add(e); } }
-    for (const e of top.E) if (!e.here && !MOVERS[e.kind] && !e.pen && bare(e)) { aside.push(e); gone.add(e); }
+    for (const e of top.E) if (!e.here && !e.look && !MOVERS[e.kind] && !e.pen && bare(e)) { aside.push(e); gone.add(e); }
     if (gone.size) top.E = top.E.filter(e => !gone.has(e));
   }
   // And back, for as long as something is decided on the whole of today's map.
@@ -1515,9 +1515,7 @@ const OVERWORLD = (() => {
     const A = top.areas, back = e => { if (!e.here) return; [e.tx, e.ty, e.x, e.y] = e.here; e.here = e.area = null; };
     top.E.forEach(back); for (const e of [...Object.values(A.away).flat(), ...A.aside]) { back(e); if (!e.id || top.byId[e.id] === e) top.E.push(e); } A.away = {}; A.aside = []; top.staticSorted = null;
   }
-  // What is left of a thing that was taken away; and how it looks once it has been struck: the kinds of its own model that has pieces off
-  // it follow each other, for rubble the second of its two.
-  const LEFT = { tree: ['felled', 0], ore: ['chips', 1], crystal: ['chips', 1], rubble: ['chips', 1], rock: ['chips', 0] };
+  // How a thing looks once it has been struck: the kinds of its own model that has pieces off it follow each other, for rubble the second of its two.
   function cutAway(q, left, all) {
     if (left == null || left >= all) return q; const { PIECES } = LandPieces, P = PIECES[q.id], C = PIECES[q.id + '_cut'], kind = (q.o && q.o.kind) || 0; if (!C) return q.id === 'rubble' ? { ...q, o: { ...q.o, kind: 1 } } : q;
     const n = P.many || 1, steps = Math.floor((C.many || 1) / n), k = Math.min(steps - 1, Math.floor((all - left - 1) / Math.max(1, all - 1) * steps)); return { ...q, id: q.id + '_cut', o: { ...q.o, kind: kind % n + k * n } };
@@ -1526,7 +1524,7 @@ const OVERWORLD = (() => {
   function onLand(world, sv = world.sv) {
     const out = [], home = !world.top, set = world.def.set, hull = typeof GAME !== 'undefined' && GAME.activeShip && GAME.activeShip() && GAME.activeShip().hullKey;
     world.E.forEach((e, n) => {
-      if (MOVERS[e.kind] || e.kind === 'deco' && e.light) return; const key = e.id || e.key + e.x + ',' + e.y; if (isGone(world, e)) { const left = LEFT[e.node]; if (left) out.push({ key: key + '/', id: left[0], x: e.tx, y: e.ty, o: { kind: left[1] } }); return; }
+      if (MOVERS[e.kind] || e.kind === 'deco' && e.light) return; const key = e.id || e.key + e.x + ',' + e.y; if (isGone(world, e)) { const left = LandAreas.left(e, world.key); if (left) out.push({ key: key + '/', id: left[0], x: e.tx, y: e.ty, o: { kind: left[1] } }); return; }
       const put = (e, key, q) => out.push({ e, key, ...(e && e.kind === 'node' ? cutAway(q, sv.hits && sv.hits[e.id], hitsOf(e.node, topOf(world).state)) : q) });
       if (e.look) { put(e, key, { id: e.look.id, x: e.look.X, y: e.look.Y, o: { ...e.look.o, kind: e.kind === 'chest' ? +e.opened : e.look.many } }); return; }
       (LandAreas.stand(e, set, { ...e.turned, ...(e.kind === 'ship' && hull ? { hull } : null), ...(e.sealed ? { kind: +!!(sv.flags.vault_open && !(world.scene && world.scene.t < 2.5)) } : null) }) || []).forEach((q, k) => { if (e.solid || e.kind === 'door' || LandPieces.PIECES[q.id].walk) put(k ? null : e, key + (k ? '/' + k : ''), q); });
@@ -1548,7 +1546,7 @@ const OVERWORLD = (() => {
     const fresh = sv.lay !== L.lay, met = fresh ? top.E.filter(e => e.tx != null && foundOut(top, e)) : []; if (!sv.areas || typeof sv.areas !== 'object' || Array.isArray(sv.areas)) sv.areas = {};
     scatter(top); A.L = LandCaves.join(L, top.key, [...top.E, ...Object.values(A.away).flat()].filter(e => e.kind === 'door' && e.ikind).map(e => { const [q] = LandAreas.stand(e, top.def.set, { ...e.turned }), [x, y] = e.here || [e.tx, e.ty]; return { id: e.id, ikind: e.ikind, area: e.area || L.home, x: q.x, y: q.y, piece: q.id, turn: q.o.turn, seed: digSeed(top.def, x, y) }; }), mulberry); A.maps[L.home] = top; for (const id in L.areas) if (id !== L.home) mapOf(top, id);
     const plan = LandRig.plan(A.L.areas[L.home], onLand(top)); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const i = idx(x, y), wet = plan.ground(x, y) === 'water'; if (wet !== (top.ground[i] === G.WATER)) top.ground[i] = wet ? G.WATER : G.GRASS; }
-    Object.assign(top, { room: { b: null, area: L.home, plan, x: 0, y: 0, pics: landPics(plan) }, fill: '#0b0c09', life: null }); rebuildSolid(top);
+    Object.assign(top, { room: { b: null, area: L.home, plan, x: 0, y: 0, pics: landPics(plan) }, fill: '#0b0c09', life: null }); layFinds(top, L.home, plan, top.ground, top.E, top.byId); rebuildSolid(top);
     for (const n of top.npcs.slice()) for (const id in L.areas) if (id !== L.home && L.areas[id].spots && L.areas[id].spots[n.def.slot]) { n.area = id; n.def = Object.assign({}, n.def, { spots: L.areas[id].spots[n.def.slot] }); const [x, y] = n.def.spots[0]; Object.assign(n, { x: (x + 0.5) * T, y: (y + 0.9) * T, in: null }); top.npcs.splice(top.npcs.indexOf(n), 1); top.E.splice(top.E.indexOf(n), 1); (A.folk = A.folk || []).push(n); }
     if (fresh) { for (const e of met) for (const id in A.away) if (A.away[id].includes(e)) lightUp(top, id, e.tx, e.ty); sv.lay = L.lay; }
   }
@@ -1558,11 +1556,15 @@ const OVERWORLD = (() => {
     if (typeof was === 'string' && was.length === Math.ceil(m.seen.length / 4) && /^[0-9a-f]+$/.test(was)) for (let i = 0; i < m.seen.length; i++) if (parseInt(was[i >> 2], 16) >> (i & 3) & 1) { m.seen[i] = 1; m.seenN++; } return m;
   }
   function lightUp(top, id, tx, ty) { const d = defOf(top, id), size = [MW, MH], m = mapOf(top, id); [MW, MH] = [d.w, d.h]; see(Object.assign(Object.create(top), m, { room: { area: id }, top }), tx, ty, SIGHT); m.seenN = m.seen.reduce((a, b) => a + b, 0); [MW, MH] = size; }
+  // What an area's own data lays out to be found, read or worked at: each is a thing of the world like any other.
+  function layFinds(top, id, plan, ground, E, byId) {
+    for (const t of plan.finds) { const name = t.o.find.id || 'f_' + id + '_' + t.x0 + '_' + t.y0, e = { id: name, look: t, tx: t.x0, ty: t.y0, solid: true, opened: !!top.sv.flags[name], ...t.o.find, x: t.at.x, y: t.at.y }; if (t.o.find.kind !== 'node' || !plan.def.sites) ground[idx(t.x0, t.y0)] = G.PATH; E.push(e); byId[name] = e; }
+  }
   // An area other than home, on its plan. Its people and the things that moved there are always the same ones.
   function areaWorld(top, id, plan) {
     const A = top.areas, def = plan.def, size = [MW, MH]; [MW, MH] = [plan.w, plan.h]; const byId = Object.create(top.byId), E = (A.away[id] || []).slice(), npcs = (A.folk || []).filter(n => n.area === id), KIND = { grass: G.GRASS, water: G.WATER }, ground = new Uint8Array(MW * MH);
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const k = plan.ground(x, y); ground[idx(x, y)] = k !== 'water' && !plan.bare(x, y) ? G.WALL : k in KIND ? KIND[k] : k === 'stone' ? G.PATH : G.ROAD; }
-    for (const t of plan.finds) { const name = t.o.find.id || 'f_' + id + '_' + t.x0 + '_' + t.y0, e = { id: name, look: t, tx: t.x0, ty: t.y0, solid: true, opened: !!top.sv.flags[name], ...t.o.find, x: t.at.x, y: t.at.y }; if (t.o.find.kind !== 'node' || !def.sites) ground[idx(t.x0, t.y0)] = G.PATH; E.push(e); byId[name] = e; }
+    layFinds(top, id, plan, ground, E, byId);
     const m = mapOf(top, id), K = def.below || CAVES.KINDS[def.ikind], world = Object.assign(Object.create(top), { top, tract: tractOf(top, id), met: LandWilds.met(def, top.sv.day, top.sv.areas[id]), plan: { ...top.plan, size: [MW, MH] }, ground, reserved: new Uint8Array(MW * MH), farmable: new Uint8Array(MW * MH), E: [...E, ...npcs, top.player], npcs, animals: null, pen: null, plots: [], marks: E.filter(e => e.kind === 'landmark'), byId, cw: m.cw, ch: m.ch, seen: m.seen, seenN: m.seenN, trails: [], rig: null, vault: null, scene: null, staticSorted: null, models: [],
       dlg: null, journal: null, bigMap: false, card: null, tip: null, near: null, hint: null, trip: null, sculpt: false, held: 0, lookAt: -1, lookX: 0, lookY: 0, fade: 0, fadeDir: 0, afterFade: null, calm: false, messy: 0, room: { b: null, area: id, plan, x: 0, y: 0, pics: landPics(plan) } }, def.ikind && { interior: K, ikind: def.ikind, def: indoorsOf(top.def, K), life: null, ...(def.vault ? { vault: { x: LandVault.MID[0] * T, y: LandVault.MID[1] * T, flat: 1, turn: 0, pics: {}, end: null, panel: def.panel } } : null) });
     if (def.vault) { const [x, y] = LandVault.MID, e = byId.ring = { id: 'ring', kind: 'ring', name: LandmarkRig.RELIC[top.key].name, x: x * T, y: y * T, tx: x, ty: y, box: { x0: (x - 0.8) * T, y0: (y - 0.8) * T, x1: (x + 0.8) * T, y1: (y + 0.8) * T, high: 1.6 } }; world.E.push(e); }
@@ -3958,7 +3960,7 @@ const OVERWORLD = (() => {
       // the graphics process ends and comes back
       const was = revived; let back = was; const swapBack = swapIn([[CharRig, { available: () => true, keep() {}, revived: () => back, render: () => true, ready: () => false, prepareStep: () => 0 }], [BldgRig, { picture: id => ({ id: (id.id ? id : BldgRig.DEFS[id]).id, run: back, box: { x: 0, y: 0, w: 9, h: 9 }, day: {}, glow: {}, smoke: [], lights: [], draw() {}, drawGlow() {} }), release() {}, forget() {} }], [RoomRig, { available: () => true, prepareStep: () => 0, room: () => ({ run: back, things: [], views: [], draw() {}, drawNight() {} }) }]]);
       try {
-        const run = n => { for (let k = 0; k < n; k++) tick(0.05, q); }, houses = x => x.E.filter(e => e.model); land(q, 'mira'); newDay(w, true); run(200); const top = w, ok = n => houses(top).length > 5 && houses(top).every(e => e.pic && e.pic.run === n) && !!top.rig; ck(ok(was), 'the surface has its pictures, also when the first day ends before they are painted'); draw(recorder([...K]), q);
+        const run = n => { for (let k = 0; k < n; k++) tick(0.05, q); }, houses = x => x.E.filter(e => e.model); land(q, Object.keys(WORLD_DEFS).find(k => !LandAreas.WORLDS[k])); newDay(w, true); run(200); const top = w, ok = n => houses(top).length > 3 && houses(top).every(e => e.pic && e.pic.run === n) && !!top.rig; ck(ok(was), 'the surface has its pictures, also when the first day ends before they are painted'); draw(recorder([...K]), q);
         const life = Ambient.start('vesper', { seed: 1, ground: () => 'soft', lamps: [] }), glows = () => { const g = recorder([...K]); life.step(0.1, 0, 0, 800, 800, [{ x: 0, y: 0, dir: 0 }], 1); life.glow(g); return g.calls.filter(c => c[0] === 'drawImage').map(c => c[5]); }, lit = glows();
         const c0 = chunks; back++; run(200); ck(ok(back) && chunks !== c0, 'they are painted again after a loss, the ground too'); { const now = glows(); ck(lit.length > 5 && now.length > 5 && !now.some(c => lit.includes(c)), 'and so are the small glows of the night'); }
         const enter = id => { enterInterior(w, q, w.byId[id]); run(200); }, leave = () => { leaveInterior(w); run(200); };
@@ -3987,13 +3989,13 @@ const OVERWORLD = (() => {
     } };
     const today = () => { land(copy(full), wk); const s = copy(w.state), names = [...w.E.filter(e => e.id).map(e => e.id)].sort().join(); return { s, names, size: w.E.length }; }, moved = s => { const o = copy(s), v = o.overworld[wk]; delete v.lay; delete v.areas; return JSON.stringify(o); }, A = today(), before = JSON.stringify(A.s);
     ck(!('lay' in A.s.overworld[wk]) && !('areas' in A.s.overworld[wk]) && !w.areas, wk + ': without a layout a save stays as it is');
-    const back = swapIn([[RoomRig, { available: () => true }], [LandRig, { prepareStep: () => 0, ready: () => null, forget() {} }]]); LandAreas.WORLDS[wk] = L;
+    const back = swapIn([[RoomRig, { available: () => true }], [LandRig, { prepareStep: () => 0, ready: () => null, forget() {} }]]); const its = LandAreas.WORLDS[wk]; LandAreas.WORLDS[wk] = L;
     try {
       let s = copy(full); land(s, wk); const parts = ['tilled', 'crops', 'sprinklers', 'lanterns', 'domes', 'plots', 'flags', 'gone', 'hits', 'seen', 'quests', 'friend', 'barn', 'chest', 'inv', 'marks', 'town'], same = when => { const a = A.s.overworld[wk], b = s.overworld[wk]; for (const k of parts) ck(JSON.stringify(a[k]) === JSON.stringify(b[k]), wk + ': ' + k + ' kept ' + when); ck(moved(s) === before, wk + ': nothing else in the save differs ' + when); };
       same('on moving'); ck(w.sv.lay === 1 && areaOf(w) === 'home', wk + ': the save knows its layout'); s = copy(s); land(s, wk); same('after saving and loading'); s = copy(s); land(s, wk); same('the second time');
       const all = () => [...w.E, ...Object.values(w.areas.away).flat(), ...w.areas.aside, ...(w.areas.folk || [])]; ck(all().filter(e => e.id).map(e => e.id).sort().join() === A.names, wk + ': everything of today stands somewhere'); ck(away.length > 6 && away.every(id => w.byId[id].area === 'town'), wk + ': the houses stand in the town');
       ck(w.sv.tilled.every(i => w.ground[i] === G.SOIL), wk + ': every bed lies where it was'); ck(w.plots.every(pl => farmsOwned(w) === w.plots.length), wk + ': all land is still owned');
-      { const P = w.room.plan.placed, want = Object.keys(w.sv.sprinklers).length + Object.keys(w.sv.lanterns).length + 4 * Object.keys(w.sv.domes).length, have = [...P.keys()].filter(k => /^(sprinklers|lanterns|domes)/.test(k)).length; ck(have === want, wk + ': every piece stands on the new land (' + have + ' of ' + want + ')'); ck(['farmhouse', 'barn', 'ship'].every(k => !w.byId[k] || P.has(k)), wk + ': house, barn and ship stand'); }
+      { const P = w.room.plan.placed, want = Object.keys(w.sv.sprinklers).length + Object.keys(w.sv.lanterns).length + 4 * Object.keys(w.sv.domes).length, have = [...P.keys()].filter(k => /^(sprinklers|lanterns|domes)/.test(k)).length; ck(have === want, wk + ': every piece stands on the new land (' + have + ' of ' + want + ')'); ck(!LOOKS.WORLDS.includes(wk) || ['farmhouse', 'barn', 'ship'].every(k => !w.byId[k] || P.has(k)), wk + ': house, barn and ship stand'); }
       // out by the way, in at the same place of the other side, no bouncing back
       const run = (until, most = 20) => { let t = 0; while (t < most && !until()) { tick(1 / 60, s); t += 1 / 60; } return t; }, put = (x, y) => Object.assign(w.player, { x: x * T, y: y * T, path: null }); w.fade = w.fadeDir = 0; put(W - 3.5, street - 0.4); input.ax = input.ay = 0; const V = w.room.plan.view, push = (x, y) => { const [a, b] = V.step(x, y); input.ax = a; input.ay = b; };
       push(1, 0); const home = w; let last = 0; run(() => w !== home || !(last = w.player.y / T - street - 0.5) && false, 5); ck(areaOf(w) === 'town', wk + ': the way leads into the town'); const t1 = run(() => !w.fadeDir, 5), side = w.player.y / T - 20.5; ck(Math.abs(side - last) < 0.7 && w.player.x / T < 7, wk + ': one comes out at the matching place'); ck(t1 < 0.3, wk + ': the light is back within 0.3 s'); run(() => false, 0.5); ck(areaOf(w) === 'town', wk + ': and is not thrown back');
@@ -4007,7 +4009,7 @@ const OVERWORLD = (() => {
         for (const [d, want] of [[-1, 0.6], [1, 1.25]]) { turn(d, 9); ck(s.landZoom === want && Math.abs(cam.z - Z * want) < 1e-6, wk + ': as far as ' + want + ' (' + s.landZoom + ', ' + cam.z + ')'); const at = drawnAt(p), q = screenToWorld((at.x - cam.x) * cam.z + CONFIG.W / 2, (at.y - cam.y) * cam.z + CONFIG.H / 2); ck(Math.hypot(q.x - p.x, q.y - p.y) < 1, wk + ': a finger on the hero is on the hero at ' + want); }
         ck(w.seenN === seenN, wk + ': looking from afar discovers nothing'); fingers.set(1, [0, 0]); fingers.set(2, [9, 9]); tapAt(CONFIG.W * 0.4, CONFIG.H * 0.6, s); ck(!p.path && !p.act && !ptr, wk + ': two fingers do not tap'); fingers.clear(); turn(-1, 9); }
       const kept = copy(s); land(kept, wk); ck(kept.landZoom === 0.6 && Math.abs(cam.z - w.room.plan.zoom * 0.6) < 1e-6, wk + ': and it stays so on the next landing'); ck(areaOf(w) === 'home' && visited(w, 'town') && mapOf(w, 'town').seenN > 3, wk + ': what is discovered in the town is saved'); land(copy(s), wk); setOut(w, w.state, 'town', 20, 20); ck(!!w.trip, wk + ': and can be walked to at once');
-    } finally { delete LandAreas.WORLDS[wk]; back(); input.ax = input.ay = 0; Math.random = dice; }
+    } finally { if (its) LandAreas.WORLDS[wk] = its; else delete LandAreas.WORLDS[wk]; back(); input.ax = input.ay = 0; Math.random = dice; }
     land(copy(full), wk); ck(JSON.stringify(w.state) === before && !w.areas, wk + ': the world of today is as before');
   }
   function testRule(wk, ck) {

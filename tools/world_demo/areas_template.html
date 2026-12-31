@@ -34,10 +34,9 @@ const GAME = { state: SAVED ? SAVED.state : { credits: 60000, seedBag: { carrot:
 </script>
 <!--SOURCES-->
 <script>
-/*AREAS*/
+/*PLACES*/
 </script>
 <script>
-LandAreas.WORLDS.mira = MIRA_AREAS;
 const FACES = { /*FACES*/ }, canvas = document.getElementById('game'), ctx = canvas.getContext('2d', { alpha: false }), S = GAME.state, numbers = document.getElementById('numbers'), again = document.getElementById('again'), places = document.getElementById('places');
 places.innerHTML = Object.keys(PLACES).map(k => '<a href="?at=' + k + '">' + PLACES[k][0] + '</a>').join(' ');
 let over = false; again.onclick = () => { over = true; localStorage.removeItem(KEPT); location.reload(); };

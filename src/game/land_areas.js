@@ -3,13 +3,15 @@
 // An area is its base, made by hand or from a seed, and on top of it whatever the player has done there. Only the second is saved, by the
 // area's id: sv.areas[id] = { seen, seed, ... }. An area from a seed that was changed keeps its seed in there for good.
 //
-//   WORLDS[key]    the layout of a world whose land is turned (land_rig.js); a world without one is drawn as before. None is in here yet.
+//   WORLDS[key]    the layout of a world whose land is turned (land_rig.js), from its row in LANDS (content/mira_land.js); a world without one is drawn as before
 //     lay          the number of this layout; the save remembers the one it was last seen with (sv.lay)
 //     home         the id of the area that lies on today's map: same size, same tile numbers, so whatever is owned, planted or felled keeps its place
 //     areas        { id: def }: the areas made by hand
+//     wilds        what land_wilds.js wants for the land without end behind them; from it come
 //     seeded(id, seed)   the def of an area that is not in the list; seed: the one it was changed under, else undefined; null: no such area
 //     ways(id)     only the ways of such an area, for whoever looks for a route: they are the same under any seed (land_wilds.js)
-//   def            as land_rig.js wants it (its things and woods are the base), and
+//   def            as land_rig.js wants it (its things and woods are the base), with its id, and
+//     rects        in place of rows: [[letter, x0, y0, x1, y1], ...], the first that holds a tile counts, all else is open ground
 //     name         over the map
 //     at           [x, y]: where its first tile lies on the map of the whole world, in tiles
 //     ways         { id: { at: [x0, y0, x1, y1], to: area, into: id of the way there, out: [x, y] } }: tiles at the edge that lead on, the
@@ -26,10 +28,12 @@
 //   area(L, id, sv)             the def
 //   way(L, from, to, through, sv)   the id of the first way to take, or null. through(id): whether an area may be walked through
 //   box(L, ids, sv)             the tiles these areas take on the map of the world: [x0, y0, x1, y1]
-//   stand(e, set, o)            what today's thing e looks like on open land: [{ id, x, y, o }] of land_pieces.js, or null for nothing
+//   stand(e, set, o)            what today's thing e looks like on open land: [{ id, x, y, o }] of land_pieces.js, or null for nothing; left(e, set): what is left of it once it is gone, or null
 const LandAreas = (() => {
   'use strict';
-  const WORLDS = {}, KEEP = 9, made = [];                              // made: the seeded ones asked for last
+  const flat = d => d.rows ? d : { ...d, rows: Array.from({ length: d.h }, (_, y) => Array.from({ length: d.w }, (_, x) => (d.rects.find(([, a, b, c, e]) => x >= a && y >= b && x <= c && y <= e) || '.')[0]).join('')) };
+  const world = (key, L) => ({ ...L, ...(L.wilds && LandWilds.of({ world: key, ...L.wilds })), areas: Object.fromEntries(Object.entries(L.areas).map(([id, d]) => [id, { id, world: key, stairs: [], streams: [], ...flat(d) }])) });
+  const WORLDS = Object.fromEntries(Object.entries(LANDS).map(([key, L]) => [key, world(key, L)])), KEEP = 9, made = [];   // made: the seeded ones asked for last
 
   function area(L, id, sv) {
     if (L.areas[id] || !L.seeded) return L.areas[id] || null; const seed = sv && sv.areas && sv.areas[id] ? sv.areas[id].seed : undefined;
@@ -43,29 +47,17 @@ const LandAreas = (() => {
   }
   function box(L, ids, sv) { const b = [1e9, 1e9, -1e9, -1e9]; for (const id of ids) { const d = area(L, id, sv), [x, y] = d.at; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x + d.w); b[3] = Math.max(b[3], y + d.h); } return b; }
 
-  // ── what the things of today's map look like here ───────────────────────
-  // By the last part of their picture's name, or by what they are for. A list: one for each tile from the left. null: nothing stands there.
-  const ART = {
-    way: { well: 'well', lamp: 'lamp', signpost: 'sign', bench: 'bench', fence_v: 'fence', fence_h: ['fence', 'fence'], fence_h_b: ['fence', 'fence'], craftbench: 'stock', wreck: 'boulder' },
-    scat: { scarecrow: 'sign', bale: 'hay', crates: 'stock', trough: 'trough', flowers: 'wild' }, veh: { tractor: 'stock', rover: 'stock', pickup: 'stock', van: 'stock' },
-    site: { ruin_hut: 'house_1' }, prop: { bush_round: 'bush', flower_pink: 'wild', flower_white: 'wild', grass_tuft_a: 'sedge', grass_tuft_b: 'sedge', stone_mossy: 'fern' },
-  };
-  const USE = { bed: 'house_1', barn: 'barn', shop: 'house_2', board: 'house_3', cantina: 'house_2', cottage: 'house_1', forge: 'house_1', stall: 'stock', craft: 'stock' };
-  const NODE = { tree: ['oak', 'pine', 'birch'], rock: ['boulder'], berry: ['bush'], ore: ['ore'], crystal: ['crystals'] }, KIND = { ship: 'ship', relic: 'glyph', chest: 'chest', site: 'stock', landmark: 'glyph', well: 'well', shrine: 'records', pickup: 'core' };
-  const DOOR = { cave: 'mouth', wreck: 'hatch', ruin: 'old_hall', vault: 'vault' };   // the ways under the ground
-  const looks = {};                                                   // per set of pictures: name of the picture to pieces
-  const artOf = set => looks[set] = looks[set] || Object.fromEntries(Object.entries(ART).flatMap(([k, v]) => Object.entries(v).map(([n, p]) => [k + '_' + set + '_' + n, p])));
-  const models = Object.fromEntries(Object.entries(LandPieces.PIECES).filter(([, P]) => P.model).map(([id, P]) => [P.model.id || P.model, id]));
+  // ── what the things of today's map look like here: content/looks.js ─────
+  const looks = {}, bare = (set, s) => s.replace(/^(way|scat|veh|site|dng|prop|node|bldg)_/, '').replace(set + '_', '');   // the last part of a picture's name
+  const lookOf = (e, set) => { const all = looks[set] = looks[set] || LOOKS.modelsOf(set), name = bare(set, (e.model && (e.model.id || e.model)) || e.key || ''), kind = e.kind + (e.sealed ? ' sealed' : ''); return all[kind + ':' + name + (e.node === 'ore' || e.node === 'rubble' ? '/' + e.node : '')] || null; };
   function stand(e, set, o = {}) {
     if (e.tx == null && e.kind !== 'deco') return null; const x = e.tx != null ? e.tx : Math.floor(e.x / HallView.TILE), y = e.ty != null ? e.ty : Math.floor((e.y - 1) / HallView.TILE), one = (id, more) => [{ id, x, y, o: { ...more, ...o } }];
-    if (o.piece) return one(o.piece); if (e.model && models[e.model]) return one(models[e.model]);
-    if (e.kind === 'ship') return one('ship', { hull: 'vulture', width: 300, heading: -0.5 });
-    if (e.kind === 'node') { const l = NODE[e.node]; return one(l[l.length > 1 ? (x * 7 + y * 13) % l.length : 0], e.node === 'berry' ? { kind: 1 } : null); }
-    const art = artOf(set)[e.key]; if (Array.isArray(art)) return art.map((id, i) => ({ id, x: x - Math.floor(e.fw / 2) + i, y, o }));
-    if (e.pen && e.fw > 2) return [{ id: 'trough', x, y: y - e.fh + 1, o }];   // the inside of the pen
-    const id = (e.kind === 'bldg' && USE[e.use]) || DOOR[e.ikind] || KIND[e.kind] || art; if (!id && e.kind === 'prop' && e.solid) return Array.from({ length: e.fw || 1 }, (_, i) => ({ id: 'fence', x: x - Math.floor((e.fw || 1) / 2) + i, y, o }));   // a shut gate, or whatever else stood in the way
-    return id ? one(id, e.kind === 'chest' ? { kind: +!!e.opened } : null) : null;
+    if (o.piece) return one(o.piece); if (e.kind === 'ship') return one('ship', { hull: 'vulture', width: 300, heading: -0.5 }); if (e.pen && e.fw > 2) return [{ id: 'trough', x, y: y - e.fh + 1, o }];   // the inside of the pen
+    const q = lookOf(e, set), l = q && (q.any || q.stages); if (!l) return null; const [id, kind] = q.any ? l[(x * 7 + y * 13) % l.length] : l[e.opened ? 1 : 0], fw = id === 'fence' ? e.fw || 1 : 1;
+    return fw > 1 ? Array.from({ length: fw }, (_, i) => ({ id, x: x - Math.floor(fw / 2) + i, y, o })) : one(id, LandPieces.PIECES[id].many ? { kind } : null);
   }
-  return { WORLDS, area, way, box, stand };
+  // What is left of a thing that was taken away: [piece, kind], or null.
+  const left = (e, set) => { const q = lookOf(e, set), l = q && q.stages; return l && e.node ? l[l.length - 1] : null; };
+  return { WORLDS, area, way, box, stand, left };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = LandAreas;
