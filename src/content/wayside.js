@@ -120,6 +120,41 @@ const WAYSIDE_OF = {
       tales: [[['Sand has filled the bowl up to its rim, and three small lamps stand cold.', [['Brush off the sand']]], ['Under it a ring is cut, with a gap at the top, and a wave beneath. Water-glyphs.', [['Light the lamps']]], ['One, two, three. Far below something turns, like a wheel under the ground.', [['Sit for a while', 'When you get up your feet feel light. In the bowl lies a crystal that was not there before.']]]]],
     },
   },
+  // It is quiet out there on Selene. Whoever lives in it is glad of a voice.
+  selene: {
+    inn: {
+      name: 'The Second Helmet', who: { name: 'Marit', look: 'way_marit', keeper: 1 },
+      looks: { rest: ['Guest bunk', 'A round window over the pillow, and all the stars in it. The blind is broken. Nobody wants it mended.'] },
+      tales: [[['Helmet on the hook, there is air in here! A bowl costs one story. What did you see out there?', [['Tracks that were not mine', 'With a ring in them? I used to sweep them off my step. Then I left a bowl out, and in the morning it was washed. Sit, eat.'], ['The first rocket', 'My great-grandmother was the seventh down the ladder. She always said she was the first who fell. Here, the big bowl.'], ['Dust', 'Ha! And you brought some along. Never mind, it is good for the floor. Double helping.']]]]],
+      after: 'One bowl a day, that is the rule of the house. Take the blue helmet if yours is still damp.',
+    },
+    hut: {
+      name: 'A star counter’s hut', who: { name: 'Oren', look: 'way_oren' },
+      looks: { read: ['Shelf', 'Forty notebooks, all numbers. The last page says: lost count, begin again. It has a small smile drawn beside it.'], rest: ['Cot', 'A sleeping bag under the glass. The pillow lies at the end from which one sees more.'] },
+      tales: [
+        [['Four thousand and six, four thousand and... a visitor! Then a riddle, and I begin again later. I have been to every night, and never once to a day.', [['The moon', 'You are standing on it, and it is noon. Again!', { no: 1 }], ['A star', 'They are there at noon as well, one only has to look from here. Again!', { no: 1 }], ['The dark', 'The dark! It never gets to stay for breakfast. Take these, they do not mind it.']]]],
+        [['Sit, but softly, the glass hums. My riddle: you leave me behind with every step, and I stay for a million years.', [['A footprint', 'A footprint. Only here, mind you! Anywhere else the wind would have an opinion. Take these for your beds.'], ['The way', 'Ways come along with you, a little. Try again.', { no: 1 }], ['Your breath', 'It stays in the helmet, I hope. Try again.', { no: 1 }]]]],
+        [['Shh. Now you can speak. What says nothing at all, and breaks as soon as you name it?', [['A crystal', 'They ring all day long. Again, we have time.', { no: 1 }], ['Silence', 'Silence! And I have so much of it here, you may break some. Take these as well.'], ['A bell jar', 'Only if you drop it. Again, we have time.', { no: 1 }]]]],
+      ],
+      gift: { seeds: { sprout: 3 } }, after: 'That was my riddle for today. One, two, three, four...',
+    },
+    mill: {
+      name: 'The old drill', thing: 'Millstone',
+      looks: { pet: ['The driller’s cat', 'Grey as the ground outside. It has a very small helmet, and does not care for it.'] },
+      tales: [[['They drilled for water and brought up only dust. So they ground lunar tubers here instead. A few still lie on the stone.', [['Lean on the bar']]], ['Something grates, far down, and the wheel on the roof shudders. The cat lifts its head.', [['Once more']]], ['Now it turns almost by itself. Things are light on Selene, once they move.', [['The last turn', 'Three good turns. In the bin under the stone lie seed tubers, clean and cold, enough for a few beds. The cat has gone back to sleep.']]]]],
+      gift: { seeds: { tuber: 4 } }, after: 'The stone has stopped, as slowly as things stop here. There is nothing left to grind today.',
+    },
+    camp: {
+      tales: [[['Everything on this cart was swapped for something else. One swap a day, that keeps it fun! What have you got?', [['6 wood for a crystal', 'Wood! From a tree that never had a leaf. They pay well for it at the domes. Here, listen, it rings.', { need: { wood: 6 }, give: { crystal: 1 } }], ['5 stone for 2 ore', 'Good grey ones. I put them on the cart so that it does not float away. That was a joke. Mostly.', { need: { stone: 5 }, give: { ore: 2 } }], ['Just a cup of tea', 'It boils quickly up here, that is the best thing about it. Take some berries too, nobody leaves with empty hands.', { give: { berry: 2 } }]]]]],
+      after: 'One swap a day, or I would have nothing left by noon. The kettle is on, help yourself.',
+    },
+    tower: {
+      tales: [[['Half of the stairs still hold. There is no owl here. In the hole in the wall sits a small round robot, and blinks at you twice.', [['Climb up', 'From the top you see all of this land: every way, every ring, and your own tracks right across it.']]]]],
+    },
+    shrine: {
+      tales: [[['Dust lies on the stones, as fine as flour, and three small lamps stand cold.', [['Brush off the dust']]], ['Under it a ring is cut, with a gap at the top. Beside it, in the dust, are the same tracks as by your pad.', [['Light the lamps']]], ['One, two, three. It cannot get any quieter here, and still it does.', [['Sit for a while', 'When you get up your feet feel light, even for Selene. In the bowl lies a crystal that was not there before.']]]]],
+    },
+  },
   // Nobody is in a hurry on Dusk, and nobody lets a guest stand in the snow.
   dusk: {
     inn: {
