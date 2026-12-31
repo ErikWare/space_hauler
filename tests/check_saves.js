@@ -21,6 +21,9 @@ const EXPECTED = {
 // They carry nothing of the player's. One the PLAYER held moves to a free platform (save.js), so the
 // held ones are compared by what is in them, and by id where the platform still exists.
 
+// Sectors came after these saves: they are worked out from who holds the outposts. By the id of the main outpost; a save not named here has none cleared.
+const SECTORS = { "2026-12-30-d294b7d.json": { cleared: "op120,op53", contested: "op56,op85" } };
+
 const names = list => (list || []).filter(Boolean).map(i => [i.base, i.tier || i.rarity, i.name].join("/")).sort();
 const drones = list => (list || []).map(d => [d.tier, d.role === "tank" ? "escort" : d.role, d.maxHp, Math.round(d.hp)].join("/")).sort();
 const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
@@ -97,6 +100,8 @@ function checkSave(file) {
     // danger 7 and up holds fortresses since 1.1, but where a player had hurt the two turrets that stood there, those stay
     for (const t of old.sites || []) { const now = t.emp && t.emp.broken && G.siteById(t.id); if (!now || now.dangerLevel < 7) continue; const touched = t.clearWave > 0 || t.emp.destroyed || Object.keys(t.emp.hurt).length > 0 || t.emp.broken.some(id => !id.startsWith("ruin"));
       if (!touched && !G.siteIsFortress(now)) fail(when, "site " + t.id + ": nobody had touched it, it should be a fortress"); }
+    const taken = state => s.sectors.filter(q => G.sectorState(q) === state).map(q => q.id).sort().join(), want = SECTORS[file] || { cleared: "" };
+    for (const k in want) if (taken(k) !== want[k]) fail(when, "sectors " + k + ": saved " + want[k] + ", loaded " + taken(k));
     const seen = old.exploredTiles.filter(t => !s.exploredTiles.has(t)).length;
     if (seen) fail(when, "explored map: " + seen + " tiles lost");
     // the ship starts at the berth it was saved at, wherever that berth is in today's world

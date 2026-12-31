@@ -37,7 +37,7 @@ GAME_FILES = [
     "content/stations.js", "content/residents.js", "content/mira_station.js", "content/dusk_station.js", "content/sorn_station.js", "content/wreck_station.js", "content/station_halls.js",   # the tables of stations and of their people; read while the files below load
     "core/config.js", "content/catalog.js", "content/sites.js", "content/interiors.js", "game/sprites.js", "core/camera.js", "core/input.js", "core/physics.js",
     "world/stars.js", "world/planets.js", "world/ores.js", "world/fields.js", "world/regions.js", "world/junk.js", "world/obstacles.js", "world/rendering.js", "world/fog.js",
-    "game/drone_pilot.js", "game/drone_mend.js", "game/audio.js", "game/player.js", "game/economy.js", "game/item_icons.js", "game/ui.js", "game/encounters.js", "game/enemy_bases.js", "game/outposts.js", "game/reinforce_net.js",
+    "game/drone_pilot.js", "game/drone_mend.js", "game/audio.js", "game/player.js", "game/economy.js", "game/item_icons.js", "game/ui.js", "game/encounters.js", "game/enemy_bases.js", "game/outposts.js", "game/sectors.js", "game/reinforce_net.js",
     "game/regions.js", "game/sites.js", "game/site_battle.js", "game/site_log.js", "game/scan.js", "game/lineage.js", "game/politics.js", "game/victory.js", "game/tutorial.js",
     "game/faction_campaign.js",
     "game/drones.js", "game/ships.js", "game/contracts.js", "game/site_quests.js", "game/quests.js", "game/radio.js", "game/fleet.js", "game/npc_traders.js", "game/trade_routes.js", "game/trade_lanes.js", "game/hail.js", "game/galaxy_map.js", "game/objectives.js",
@@ -124,7 +124,7 @@ def check():
       'ForgeStore.selfTest', 'ForgeCombat.selfTest', 'ForgeFaction.selfTest', 'ForgeNPC.selfTest',
       'GAME.selfTest',
       'GAME.skillsSelfTest', 'GAME.tradeRoutesSelfTest', 'GAME.dronePilotSelfTest', 'GAME.droneMendSelfTest',
-      'GAME.sndPilotSelfTest', 'GAME.garrisonSelfTest', 'GAME.tradeLanesSelfTest', 'GAME.hailSelfTest',
+      'GAME.sndPilotSelfTest', 'GAME.garrisonSelfTest', 'GAME.sectorsSelfTest', 'GAME.tradeLanesSelfTest', 'GAME.hailSelfTest',
       'GAME.lineageSelfTest', 'GAME.galaxyMapSelfTest', 'GAME.sitesSelfTest', 'GAME.siteLogSelfTest', 'GAME.siteQuestsSelfTest', 'GAME.fogSelfTest',
       'GAME.scanSelfTest', 'GAME.questsSelfTest', 'GAME.loungeSelfTest', 'GAME.mercQuestsSelfTest',
       'GAME.stationMercSelfTest', 'GAME.storyCampaignSelfTest', 'GAME.objectivesSelfTest',
