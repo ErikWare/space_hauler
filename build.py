@@ -14,6 +14,7 @@ build tooling — just string concatenation.
 
     python3 build.py            # → game.html
     python3 build.py --check    # build, then run the headless selfTest in Node
+    python3 build.py --store    # game.html as it goes to the App Store: without the tester view
 """
 import os
 import subprocess
@@ -61,8 +62,10 @@ GAME_FILES = [
     "game/station_room.js",       # STATION_ROOM: the rooms behind the docks, one data entry per station
     "game/wrist.js",              # WRIST: ship, quests, hold, fleet and map from anywhere; it only looks
     "game/phase7.js",
+    "game/tester.js",   # reads its own address before main.js starts the game; not in a store build
     "main.js",
 ]
+TEST_ONLY = {"game/tester.js"}   # what --store leaves out
 
 
 def page_parts():
@@ -82,7 +85,7 @@ def read(path):
         return f.read().rstrip() + "\n"
 
 
-def build():
+def build(store=False):
     head, tail = page_parts()
     parts = [head]
     # ---- inlined Forge modules ----
@@ -95,7 +98,8 @@ def build():
         parts.append(read(p))
     parts.append("/*=== HARNESS:MODULES:END ===*/\n")
     # ---- game code ----
-    for gf in GAME_FILES:
+    files = [gf for gf in GAME_FILES if not (store and gf in TEST_ONLY)]
+    for gf in files:
         p = os.path.join(SRC, gf)
         if not os.path.exists(p):
             sys.exit("missing game file: " + p)
@@ -105,7 +109,7 @@ def build():
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(out)
     kb = len(out.encode("utf-8")) / 1024.0
-    print("built %s  (%d modules + %d game files, %.0f KB)" % (OUT, len(MODULES), len(GAME_FILES), kb))
+    print("built %s  (%d modules + %d game files, %.0f KB)" % (OUT, len(MODULES), len(files), kb))
     return out
 
 
@@ -160,6 +164,6 @@ def check():
 
 
 if __name__ == "__main__":
-    build()
+    build(store="--store" in sys.argv)
     if "--check" in sys.argv:
         sys.exit(check())

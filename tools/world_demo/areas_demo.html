@@ -19360,7 +19360,8 @@ const OVERWORLD = (() => {
     if (n) { inv(world.sv, k, -n); s.planetCargo[k] = held(s, k) + n; }
     return n;
   }
-  function liftOff(world) { world.dlg = null; world.launching = true; world.fadeDir = 1; world.fadeMsg = 'Launching…'; }
+  // wayBack, on a world somebody came to by another way than flight: leads there; a button in the picture does too.
+  function liftOff(world) { const { wayBack } = topOf(world); if (wayBack) return wayBack(); world.dlg = null; world.launching = true; world.fadeDir = 1; world.fadeMsg = 'Launching…'; }
   function openCraft(world, s) {
     const sv = world.sv, rows = [];
     for (const r of RECIPES) if (!r.home || r.home === world.key) { const can = canMake(sv, r); rows.push({ k: r.id, label: r.em + ' ' + r.name, sub: needText(r.need), mode: 'craft', have: can ? 1 : 0, recipe: r, acts: [['craft', 'Make', 82, can ? GREEN : DIM]] }); }
@@ -20393,6 +20394,10 @@ const OVERWORLD = (() => {
     if (!isOpen() || !topOf(w).state || w.dlg || w.journal || w.bigMap || w.scene) return; const { x, y } = ZOOMS(), c = closer(w.room.plan);
     [[1, y, c < NEARBY[1]], [-1, y + 48, c > NEARBY[0]]].forEach(([d, v, on]) => { ui.rects.push({ x: x - 4, y: v - 2, w: 60, h: 48, run: () => notch(d) }); g.fillStyle = 'rgba(16,20,28,0.6)'; g.beginPath(); g.roundRect(x + 4, v + 4, 36, 36, 12); g.fill(); g.strokeStyle = on ? '#f0eadb' : 'rgba(240,234,219,0.3)'; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + 15, v + 22); g.lineTo(x + 29, v + 22); if (d > 0) { g.moveTo(x + 22, v + 15); g.lineTo(x + 22, v + 29); } g.stroke(); g.lineCap = 'butt'; });
   }
+  function drawWayBack(g) {
+    const { wayBack } = topOf(w); if (!wayBack || w.dlg || w.journal || w.bigMap || w.scene) return; const y = CONFIG.H - 174;
+    ui.rects.push({ x: 8, y, w: 84, h: 44, id: 'back', run: wayBack }); pill(g, 12, y + 8, 76, 28, '◂ Worlds', '#57d1c9', 'center');
+  }
   // Tool bar (44 px targets); the tool in hand is lit, tapping Seeds again changes the crop.
   function drawTools(g, s, by) {
     const W = CONFIG.W, sp = seedOf(w), bag = s.seedBag[sp] | 0, dry = w.sv.can <= 0;
@@ -20433,6 +20438,7 @@ const OVERWORLD = (() => {
         let x = W / 2 + dx * k, y = H / 2 + dy * k; const a = Math.atan2(dy, dx), tiles = Math.round(Math.hypot(fh.x - cam.x, fh.y - cam.y) / T);
         if (!w.interior && x > MM.x() - 22 && y < MM.y + MM.s + 34) x = MM.x() - 22;   // keep clear of the minimap
         if (isOpen()) { const q = ZOOMS(); if (x > q.x - 24 && y > q.y - 34 && y < q.y + q.h + 24) x = q.x - 24; }   // and of the buttons
+        if (topOf(w).wayBack && x < 120 && y > H - 214 && y < H - 112) x = 120;
         g.save(); g.globalAlpha = 0.85; g.fillStyle = 'rgba(20,24,30,0.8)'; g.beginPath(); g.arc(x, y, 15, 0, Math.PI * 2); g.fill();
         g.fillStyle = '#ffd98a'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(fh.kind === 'door' ? '🔋' : qReady ? '!' : '⌂', x, y + 1);
         g.translate(x + Math.cos(a) * 20, y + Math.sin(a) * 20); g.rotate(a); g.beginPath(); g.moveTo(6, 0); g.lineTo(-4, -5); g.lineTo(-4, 5); g.closePath(); g.fill();
@@ -20459,7 +20465,7 @@ const OVERWORLD = (() => {
     drawHint(g, (w.tip && w.tip.text) || w.hint || how, 'Tap to walk · tap things to use them · drag to steer');
     // morning card
     if (w.card) { const a = Math.min(1, w.card.t * 1.5, (3.2 - w.card.t) * 2); g.globalAlpha = Math.max(0, a); g.font = '13px sans-serif'; const sub = wrapText(g, w.card.sub, W - 32); g.fillStyle = 'rgba(14,18,26,0.55)'; const cy = H * (w.card.at || 0.3); g.fillRect(0, cy, W, 60 + sub.length * 18); g.fillStyle = '#ffd98a'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText(w.card.text, W / 2, cy + 34); g.fillStyle = '#f0eadb'; g.font = '13px sans-serif'; sub.forEach((l, i) => g.fillText(l, W / 2, cy + 58 + i * 18)); g.globalAlpha = 1; }
-    drawZoom(g); drawStick(g);
+    drawZoom(g); drawWayBack(g); drawStick(g);
     // toasts (planet draws its own; ForgeHUD is space-only)
     if (typeof toasts !== 'undefined') {
       let ty = MM.y + MM.s + 8;   // below the minimap, so a message can use the full width
@@ -21071,7 +21077,7 @@ const OVERWORLD = (() => {
   }
 
   return {
-    T, G, SEEDS, GOODS, RECIPES, WORLD_DEFS, PLANS, CONTENT, EXPORT_MULT, size: () => [MW, MH],
+    T, G, SEEDS, GOODS, RECIPES, ANIMALS, WORLD_DEFS, PLANS, CONTENT, EXPORT_MULT, size: () => [MW, MH],
     handles: (key) => !!OW_WORLDS[normKey(key)],
     _buildInterior: (world, ent) => buildInterior(world, ent),   // harness only
     active: (s) => !!(w && s && s.onPlanet && OW_WORLDS[normKey(s.currentPlanetName)]),
