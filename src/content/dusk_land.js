@@ -28,6 +28,12 @@
       square: [['home', 98, 88, 'farmhouse', 'your house'], ['home', 105, 95, 'parapet', 'the bridge'], ['town', 42, 35, 'guild', 'the lights over the water'], ['town', 56, 24, 'parapet', 'the quay'], ['town', 35, 12, 'hall', 'the Town Hall']],
       find: [['home', 103, 89, 'ship', 'your ship'], ['home', 102, 107, 'relic_7', 'a glyph stone'], ['home', 96, 112, 's_117_113', 'a crashed hauler'], ['home', 87, 119, 'door_cave1', 'a cave'], ['home', 78, 128, 'f_home_75_125', 'the chest there']],
     },
+    pastimes: {   // one thing more to do at each landmark: game/land_marks.js
+      lm_dusk_lantern: { do: 'light', ask: 'Trim the wicks and light it', verb: 'light', hint: 'Tap the rings, one lamp after the other', done: 'Two long beams go out over the black water. They will turn until morning.', gives: { frostberry: 2 }, voice: 'lamp', col: '#ffc864', beam: [68, -126], lamps: [[-22, -110, 0.6], [80, -58, 0.6], [36, -122, 1.1], [100, -124, 1.1], [68, -122, 1.7]] },
+      lm_dusk_falls: { do: 'play', ask: 'Tap the icicles', verb: 'play', hint: 'Tap the ice', done: 'It rings like glass, and far behind it something rings back.', gives: { crystal: 2 }, n: 6, voice: 'ice', col: '#a8e4ff', notes: [[14, -110], [30, -150], [46, -104], [60, -162], [76, -120], [92, -150]] },
+      lm_dusk_coil: { do: 'call', ask: 'Knock on the ice, softly', verb: 'knock', hint: 'Tap the ice: three knocks', done: 'It comes up to look, takes one slow turn under your feet, and is not angry at all.', gives: { crystal: 2 }, n: 3, voice: 'stone', look: 'eel', col: '#9fe0ff', at: [80, 112, 118, 48], notes: [[24, 76], [80, 104], [126, 136]] },
+      lm_dusk_bell: { do: 'climb', ask: 'Climb up to the bell', verb: 'climb', hint: 'Tap the bell to ring it · tap elsewhere to come down', done: 'One stroke for the evening. Down in the row somebody looks up and waves.', gives: { credits: 60 }, view: [0.62, 40], voice: 'bell', col: '#ffd98a', way: [[-14, -14], [-6, -168], [16, -152]], notes: [[36, -196]] },
+    },
     areas: {
       // Today's map. Where the village stood is Ingrid's acre now; the road goes the other way, down to the shore.
       home: {

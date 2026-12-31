@@ -19,6 +19,12 @@
       square: [['home', 62, 82, 'farmhouse', 'your house'], ['home', 61, 67, 'parapet', 'the iron bridge'], ['road', 12, 30, 'fall', 'the lava fall'], ['town', 29, 24, 'fall', 'the spring of the forge'], ['town', 30, 14, 'h6', 'the forge']],
       find: [['home', 62, 82, 'ship', 'your ship'], ['home', 48, 77, 'door_cave1', 'a cave'], ['kilns', 26, 13, 'lm_cinder_kiln', 'the last kiln'], ['kilns', 24, 21, 'tube', 'the open tube'], ['kilns', 12, 30, 'camp', 'a cold camp']],
     },
+    pastimes: {   // one thing more to do at each landmark: game/land_marks.js
+      lm_cinder_kiln: { do: 'light', ask: 'Work the bellows', verb: 'stoke', hint: 'Tap the rings: every push wakes more fire', done: 'It roars as it did when somebody baked here. It will glow until morning.', gives: { ore: 3 }, voice: 'fire', look: 'flame', col: '#ff7a24', lamps: [[24, -14, 1.2], [30, -104, 0.9], [-14, -110, 0.6], [86, -206, 1.7]] },
+      lm_cinder_peak: { do: 'climb', ask: 'Climb the old path beside the lava', verb: 'climb', hint: 'Tap to come down', done: 'Warm stone under your boots, and the glass shore all the way to the sea of fire.', gives: { crystal: 2 }, view: [0.6, 40], way: [[-18, -20], [-2, -75], [16, -118], [36, -165], [56, -214], [62, -234]] },
+      lm_cinder_statue: { do: 'leave', ask: 'Set down a bowl of embers', verb: 'remember', hint: '', done: 'The ring glows for them. Your bowl stays where you put it.', gives: { ore: 2 }, voice: 'stone', piece: 'ember_bowl', to: [16, 38], rise: [40, 14], col: ['#ff8a2e', '#ffc04a'], lamps: [[28, -200], [14, -232], [28, -262], [54, -268], [70, -236], [56, -202]] },
+      lm_cinder_organ: { do: 'play', ask: 'Play the pipes', verb: 'play', hint: 'Tap the pipes', done: 'The lavafall holds the low note, and the whole cliff answers.', gives: { gourd: 3 }, n: 6, voice: 'organ', tune: [5, 3, 1, 0, 2, 4, 6], col: '#ff9a3c', notes: [[-38, -92], [-22, -134], [-4, -166], [26, -204], [86, -186], [134, -156], [68, -66]] },
+    },
     areas: {
       // Today's map between two fires. The river is crossed by the iron bridge; the old village's ground is slag and thorns now.
       home: {

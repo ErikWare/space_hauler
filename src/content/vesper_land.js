@@ -33,6 +33,12 @@
       square: [['home', 84, 87, 'farmhouse', 'your house'], ['path', 33, 30, 'parapet', 'the old bridge'], ['town', 48, 65, 'leaf_gate', 'the town gate'], ['town', 47, 30, 'well', 'the well'], ['town', 52, 22, 'hall', 'the Town Hall']],
       find: [['home', 62, 93, 'ship', 'your ship'], ['home', 58, 97, 'camp', 'an old camp'], ['home', 57, 101, 'f_home_56_103', 'the chest there'], ['home', 54, 92, 's_49_88', 'an old hauler'], ['home', 53, 89, 'door_cave1', 'a cave']],
     },
+    pastimes: {   // one thing more to do at each landmark: game/land_marks.js
+      lm_vesper_choir: { do: 'play', ask: 'Sing with the crystals', verb: 'sing', hint: 'Tap the crystals', done: 'They have kept your tune. You hear it once more as you turn away.', gives: { crystal: 2 }, n: 6, voice: 'choir', tune: [3, 0, 1, 2, 5, 4], col: ['#6ff0f0', '#b98aff', '#ff8af0', '#6ff0f0', '#b98aff', '#ff8af0'], notes: [[-34, -92], [2, -146], [48, -150], [106, -84], [48, -40], [126, -34]] },
+      lm_vesper_steps: { do: 'climb', ask: 'Go up the stair', verb: 'climb', hint: 'Tap to come down', done: 'Mist, leaves, and the ring humming at your back. The stair does lead somewhere.', gives: { corn: 3 }, view: [0.6, 40], voice: 'choir', way: [[24, -6], [82, -186]] },
+      lm_vesper_caps: { do: 'call', ask: 'Shake the caps a little', verb: 'call', hint: 'Tap the three caps', done: 'Out of every cap they come. For a while you are what they steer by.', gives: { glowfruit: 2 }, n: 3, per: 6, voice: 'lamp', look: 'moth', col: ['#d9c8ff', '#a8fff0', '#ffd0ea', '#fff0b0'], at: [10, -70, 150, 90], notes: [[-30, -140], [54, -170], [96, -48]] },
+      lm_vesper_listener: { do: 'light', ask: 'Stand still and listen', verb: 'listen', hint: 'Tap the glyphs as they answer', done: 'The glyph says it over and over, and now you hear it as well. It glows until morning.', gives: { grape: 3 }, voice: 'choir', col: '#6ff4ea', lamps: [[38, -42, 0.9], [-2, -14, 0.6], [40, 12, 0.6], [26, -150, 0.7], [64, -104, 0.7], [62, -146, 1.5]] },
+    },
     areas: {
       // Today's map. Of the old village only the farm is left, with Tamsin and Cal; the road goes north, up into the trees.
       home: {

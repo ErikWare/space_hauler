@@ -166,6 +166,14 @@ const OWN = {
     async rooms2(g) { await walk(g, 'town'); for (const id of ['guild', 'cantina']) await CAVES.inside(g, id); },
   },
 }[KEY], OLD = { cinder: 1, dusk: 1, vesper: 1, selene: 1 }[KEY] && require('./old_' + KEY + '.json')[KEY];
+// One thing more to do at a landmark, from the walk there to its end: every ring on it is tapped, or the picture once it is done.
+PLAY.pastime = async g => {
+  const [area, id] = { mira: ['town', 'lm_mira_windmill'], cinder: ['kilns', 'lm_cinder_kiln'], sorn: ['mesas', 'lm_sorn_valve'], dusk: ['still', 'lm_dusk_coil'], vesper: ['caps', 'lm_vesper_caps'], selene: ['grove', 'lm_selene_wall'] }[KEY], did = () => g.flag('did_' + id), playing = () => get(g, () => { const q = OVERWORLD._world().play; return !!q && !q.free; });
+  await walk(g, area); await g.go(id, async () => await g.asked() || await g.flag(id) === 2); await g.p.waitForTimeout(400); await away(g); const own = await get(g, () => JSON.stringify([GAME.state.credits, OVERWORLD._world().sv.inv, GAME.state.seedBag])); await g.p.waitForTimeout(3000); await g.shot('before'); await g.go(id, g.asked); await g.p.waitForTimeout(2500); await g.shot('asks'); await button(g, { id: 'choice', i: 0 }); if (!g.say(await playing(), id + ' does not begin')) return;
+  for (let i = 0; i < 12 && !await did(); i++) { const at = await get(g, i => { const w = OVERWORLD._world(), q = w.play, cam = OVERWORLD._cam(), l = q.row.lamps || q.row.notes; if (!l) return null; const [x, y] = l[i % l.length]; return [(CONFIG.W / 2 + (q.at.x + x - cam.x) * cam.z) * innerWidth / CONFIG.W, (CONFIG.H / 2 + (q.at.y + y - cam.y) * cam.z) * innerHeight / CONFIG.H]; }, i); if (at) await g.tap(at); await g.p.waitForTimeout(700); if (i === 1) await g.shot('during'); }
+  g.say(await did() > 0, id + ' was not done'); await g.p.waitForTimeout(1500); await g.shot('done'); g.say(own !== await get(g, () => JSON.stringify([GAME.state.credits, OVERWORLD._world().sv.inv, GAME.state.seedBag])), id + ' gave nothing');
+  await g.tap([60, 700]); await g.p.waitForFunction(() => !OVERWORLD._world().play && !OVERWORLD._world().player.off, null, { timeout: 12000 }).catch(() => g.say(false, id + ' does not end')); await g.calm(); await g.shot('after');
+};
 if (OLD) PLAY.kept = async g => {   // a save in which the build before had all of this world opened: everything as it was, and still there after a night and a flight
   const now = await get(g, () => { const w = OVERWORLD._world(), { sv } = w.top || w; return [sv.quests, sv.flags, sv.inv, sv.gone, sv.crops, sv.plots]; }), was = [OLD.quests, OLD.flags, OLD.inv, OLD.gone, OLD.crops, OLD.plots]; was.forEach((o, i) => { for (const k in o) g.say(JSON.stringify(now[i][k]) === JSON.stringify(o[k]), 'the old save had ' + k + ' ' + JSON.stringify(o[k]) + ', now ' + JSON.stringify(now[i][k])); }); await g.shot('landed'); await PLAY.sleep(g);
 };
