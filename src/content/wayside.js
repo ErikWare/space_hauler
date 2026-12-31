@@ -12,13 +12,13 @@
 //   after      for the rest of the day
 const WAYSIDE = {
   inn: {
-    name: 'The Two Kettles', room: 'inn', who: { name: 'Odda', look: 'mira_cook', keeper: 1 }, does: { talk: 'talk' },
+    name: 'The Two Kettles', room: 'inn', who: { name: 'Odda', look: 'way_odda', keeper: 1 }, does: { talk: 'talk' },
     looks: { rest: ['Guest bed', 'Turned down, with a hot stone at the foot of it. Somebody else’s boots stand beside it.'] },
     tales: [[['Sit, sit. A bowl costs one story here, and I have heard all the usual ones. What did you see out there?', [['A tree as old as the town', 'Older, I say! My gran courted under it. Here, mind the bowl, it is hot.'], ['A station that hums at night', 'Hums, does it? In what key? No, eat first. Then sing it to me.'], ['Nothing at all, for miles', 'Ha! That is the best kind. Nobody tells me that one. Double helping.']]]]],
     gift: { fed: 1 }, after: 'One bowl a day, that is the rule of the house. Come by tomorrow, if we are still here!',
   },
   hut: {
-    name: 'A hermit’s hut', room: 'hut', who: { name: 'Fenn', look: 'mira_elder' }, does: {},
+    name: 'A hermit’s hut', room: 'hut', who: { name: 'Fenn', look: 'way_fenn' }, does: {},
     looks: { read: ['Shelf', 'Jars of seeds, each with a small drawing instead of a name.'], rest: ['Cot', 'Moss, wool and more moss. It smells of rain.'] },
     tales: [
       [['A visitor! I keep a riddle for visitors. It has a bed and never sleeps, it has a mouth and never eats.', [['The brook', 'The brook! It took me a winter. Take these, they like wet feet.'], ['The town', 'It eats plenty, that one. Listen closer: what do you hear outside?', { no: 1 }], ['Your cat', 'She does both, all day. Try again, there is no hurry here.', { no: 1 }]]]],
