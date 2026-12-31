@@ -1,14 +1,15 @@
 // A world with land of its own played in the game itself with real taps on a phone's screen, from the title: LOAD GAME, the slot, LAND.
-//   PLAYWRIGHT=<module> node tools/world_demo/touch_land.js [folder for pictures] [mira|sorn|dusk] [act ...]     0 = all finished. An act takes about a
+//   PLAYWRIGHT=<module> node tools/world_demo/touch_land.js [folder for pictures] [mira|sorn|dusk|vesper] [act ...]     0 = all finished. SAVE=<file>: a save for the acts that start from the full one. An act takes about a
 // minute: ask for two or three at a time. Every act starts from a save of tests/saves. What only takes patience is given, and said so here: a walk to
 // the planet through space (the ship is put beside it), days that pass, what a person asks for and what a purchase costs.
 const { play } = require('./touch.js'), CAVES = require('./touch_caves.js'), fs = require('fs'), path = require('path');
-const NEW = '2026-12-30-69ae39e', HALF = '2026-09-09-d9f9b92', FULL = '2026-12-29-65d78e1', KEY = process.argv[3] || 'mira', saveOf = f => JSON.parse(fs.readFileSync(path.join(__dirname, '../../tests/saves', f + '.json'))).save;
+const NEW = '2026-12-30-69ae39e', HALF = '2026-09-09-d9f9b92', FULL = '2026-12-29-65d78e1', KEY = process.argv[3] || 'mira', saveOf = f => JSON.parse(fs.readFileSync(f === FULL && process.env.SAVE || path.join(__dirname, '../../tests/saves', f + '.json'))).save;
 // Where things are done there. giver, quest: the first of the three; finds: the first chest, the pod; deed: her land beside home, the name on its sign, the way into the wilds
 const PLACE = {
   mira: { giver: ['mara', 'Mara', 'q_carrots'], finds: ['f_home_58_87', 's_58_90'], ruin: 'wood', vault: 'lake', wreck: 'lake', deed: ['north', 'North Wood · for sale', [34, 0], 'wild_0_0'] },
   dusk: { giver: ['ingrid', 'Ingrid', 'd_grain'], finds: ['f_home_75_125', 's_117_113'], ruin: 'still', vault: 'pines', wreck: 'still', deed: ['moor', 'The moor · for sale', [34, 0], 'wild_0_0'] },
   sorn: { giver: ['nadia', 'Nadia', 's_tomato'], finds: ['f_home_100_92', 's_88_94'], ruin: 'mesas', vault: 'flats', wreck: 'dunes', deed: ['shelf', 'Acacia Shelf · for sale', [32, 0], 'wild_0_0'] },
+  vesper: { giver: ['tamsin', 'Tamsin', 'v_berry'], finds: ['f_home_56_103', 's_49_88'], ruin: 'grove', vault: 'listen', wreck: 'caps', deed: ['terrace', 'Fern Terrace · for sale', [32, 0], 'wild_0_0'] },
 }[KEY];
 const land = async p => {
   await p.evaluate(k => { const s = GAME.state, m = s.planets.find(q => q.name.toLowerCase() === k); s.docked = false; s.x = m.x + m.r * 1.6; s.y = m.y; s.vx = s.vy = 0; }, KEY); await p.waitForFunction(k => GAME.state.nearLandKey === k && GAME.landButton(), KEY, { timeout: 15000 }); await p.waitForTimeout(500);
@@ -105,6 +106,15 @@ const OWN = {
     },
     valve: g => OWN.marks(g, [['mesas', 'lm_sorn_valve']]),
     async town(g) { await walk(g, 'town'); await g.get('f_town_slab'); await g.shot('slab'); await g.get('relic_4', 'relic_relic_4'); await g.shot('outlook'); },
+  },
+  vesper: {
+    async tree(g) {   // up inside the living tree: roots, heart, crown, the lost thing under the knot, out into the nest, its chest, and down again
+      await walk(g, 'path'); await g.shot('path'); await walk(g, 'roots'); await g.p.waitForTimeout(2500); await g.shot('sings'); await walk(g, 'heart'); await g.p.waitForTimeout(2500); await g.shot('heart'); await walk(g, 'crown'); await g.shot('crown'); await g.get('relic_7', 'relic_relic_7'); await walk(g, 'path'); await g.shot('nest'); await g.get('f_path_nest'); await g.shot('chest');
+      g.say(await g.go([60, 35], g.asked), 'nobody is asked at the stair'); await g.shot('down'); await g.answer(0); await g.p.waitForFunction(() => OVERWORLD._world().room.area === 'crown' && there(), null, { timeout: 20000 });
+    },
+    async marks(g, list = [['grove', 'lm_vesper_choir'], ['grove', 'lm_vesper_steps'], ['caps', 'lm_vesper_caps'], ['listen', 'lm_vesper_listener']]) { for (const [area, id] of list) { await walk(g, area); await mark(g, id); } },
+    async hidden(g) { await walk(g, 'grove'); await g.get('f_grove_glade'); await g.shot('glade'); await walk(g, 'caps'); await g.get('f_caps_islet'); await g.shot('islet'); },
+    async town(g) { await walk(g, 'town'); await g.get('relic_0', 'relic_relic_0'); await g.shot('over-the-falls'); },
   },
 }[KEY];
 Object.assign(PLAY, OWN); const SAVES = { ...Object.fromEntries(Object.keys(PLAY).map(k => [k, FULL])), farm: NEW, finds: NEW, quest: KEY === 'mira' ? HALF : NEW, ...(KEY === 'mira' ? { job: HALF, falls: HALF } : KEY === 'dusk' ? { job: HALF, sleep: HALF, vault: HALF } : {}) };

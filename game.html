@@ -12327,6 +12327,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
   const rail = (x0, y0, x1, y1) => Array.from({ length: Math.max(x1 - x0, y1 - y0) + 1 }, (_, i) => ['fence', x0 + (x1 > x0 ? i : 0), y0 + (y1 > y0 ? i : 0)]);
   // The floors of the tree: solid wood w by h, hollowed out in rounds [x, y, radius] and passages [x0, y0, x1, y1].
   const hollow = (w, h, rounds, passages) => Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => rounds.some(([a, b, r]) => Math.hypot(x + 0.5 - a, y + 0.5 - b) < r) || passages.some(([a, b, c, d]) => x >= a && y >= b && x <= c && y <= d) ? '.' : '#').join(''));
+  // A stair down asks first: nobody falls back a floor by chance.
+  const below = (x, y, id = 'down') => ['tree_stair', x, y, { kind: 1, find: { kind: 'door', id, name: 'Stair down', asks: 1, tells: 'It winds down through the wood. Warm air comes up, and a note, very soft.' } }];
   // The rule of the tree. Its crystals sing one after the other, from where one stands to the stair that goes on; those before a blind
   // passage keep still. song: [[x, y], ...] in turn; still: those that never sing; nooks: [x, y, text], what is said there, once.
   const sings = (song, still, nooks) => ({ song, still, nooks, tick({ R, t, x, y, stand, mem, say }) {
@@ -12380,7 +12382,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         wayside: [[52, 26, 0]], lot: 5, clear: [[48, 19, 57, 28], [12, 32, 22, 42], [30, 68, 40, 78], [54, 43, 63, 50]],
         kept: [['h4', 16, 37, { piece: 'cottage_3' }], ['h5', 44, 17, { piece: 'cottage_1', turn: 1 }], ['relic_1', 37, 75]], spots: { 7: [[19, 40], [24, 37], [13, 41]], 8: [[41, 28], [47, 19], [48, 40]] },
         things: [
-          ['split_tree', 58, 46], ['tree_stair', 60, 35, { kind: 1 }], ...rail(64, 34, 64, 41), ...rail(56, 41, 63, 41), ['chest', 62, 39, { find: { kind: 'chest', id: 'f_path_nest', name: 'A nest full of things' } }], ['bench', 58, 35], ['lamp', 58, 39], ['flowers', 62, 35],
+          ['split_tree', 58, 46], below(60, 35, 'nest'), ...rail(64, 34, 64, 41), ...rail(56, 41, 63, 41), ['chest', 62, 39, { find: { kind: 'chest', id: 'f_path_nest', name: 'A nest full of things' } }], ['bench', 58, 35], ['lamp', 58, 39], ['flowers', 62, 35],
           ['leaf_gate', 21, 80], ['leaf_gate', 51, 2], ['leaf_gate', 9, 62], ['pier', 35, 18, { turn: 1 }], ['parapet', 33, 26], ['parapet', 33, 32], ['lamp', 28, 33], ['lamp', 39, 27], ['lamp', 24, 82], ['lamp', 17, 72], ['lamp', 13, 57], ['lamp', 18, 52], ['lamp', 27, 43], ['lamp', 47, 24], ['lamp', 51, 14], ['lamp', 57, 6], ['lamp', 45, 40], ['lamp', 56, 51], ['lamp', 63, 46],
           sign(23, 46, '↑ The Decks, over the old bridge   ↓ Home'), sign(42, 32, '↑ The Decks   ↘ The hollow tree, Capwood   ← Home'), ['great_tree', 32, 64], ['great_tree', 5, 50], ['great_tree', 33, 8], ['great_tree', 48, 9], ['great_tree', 48, 72], ['great_tree', 6, 80], chest(28, 12),
           ...row('glowbush', [[42, 26, BERRY], [47, 27, BERRY], [41, 34, BERRY], [48, 34, BERRY], [40, 24, BERRY], [50, 31, BERRY], [47, 40, BERRY]]), gem(45, 31), gem(51, 29), gem(50, 42), gem(44, 45), gem(56, 28), gem(47, 45), rock(26, 53, 1), rock(30, 57, 0), rock(43, 50, 1), ore(61, 26), ore(62, 29, 1), chest(60, 55), chest(5, 40), crystal(63, 53),
@@ -12410,6 +12412,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
           ...rail(62, 12, 62, 38), ...rail(49, 38, 61, 38), ...rail(37, 38, 44, 38), ...rail(36, 34, 36, 38), ...rail(27, 33, 35, 33), ...rail(26, 34, 26, 38), ...rail(6, 38, 25, 38), ...rail(26, 13, 26, 26), ...rail(27, 27, 35, 27), ...rail(36, 13, 36, 26),
           ['lamp', 44, 40], ['lamp', 49, 40], ['lamp', 44, 52], ['lamp', 50, 62], ['lamp', 56, 43], ['lamp', 66, 47], ['lamp', 43, 19], ['lamp', 51, 19], ['lamp', 23, 19], ['lamp', 15, 20], ['lamp', 24, 9], ['bench', 20, 5, { turn: 1 }], sign(50, 56, '↑ The Decks   ↓ The leaf path, home', 'Town sign'), sign(50, 34, 'Town Hall ↑   Cantina ↖   ← Guild, Forge   The Singing Grove ↘'), sign(52, 43, 'The Singing Grove →   ↑ The Decks'),
           ['bench', 50, 26], ['bench', 54, 29, { turn: 1 }], ['flowers', 49, 24], ['flowers', 55, 25], ['flowers', 44, 21], ['flowers', 50, 20], ['stock', 57, 20, { kind: 1 }], ['stock', 52, 17, { kind: 2 }], ['stock', 42, 28, { kind: 1 }], ['bench', 42, 30, { turn: 1 }], ['workbench', 10, 19], ['stock', 8, 20, { kind: 0 }], ['stock', 17, 16, { kind: 1 }], ['stock', 23, 16, { kind: 2 }], ['flowers', 13, 34], ['bench', 14, 33, { turn: 1 }], ['flowers', 22, 26], ['bench', 23, 35], ['flowers', 57, 35], ['bench', 59, 32, { turn: 1 }], ['stock', 40, 35, { kind: 2 }], ['flowers', 38, 36], ['flowers', 9, 36], ['stock', 24, 13, { kind: 0 }],
+          ...row('glowcap_lit', [[7, 14], [25, 22], [7, 24], [37, 27], [61, 24], [58, 36], [53, 13], [44, 13]]), ...row('flowers', [[18, 21], [15, 26], [20, 31], [44, 34], [53, 32], [59, 22], [46, 30]]), ['bench', 17, 27], ['bench', 19, 26, { turn: 1 }], ['bench', 46, 32], ['bench', 57, 24, { turn: 1 }], ['jars', 24, 24], ['jars', 54, 21], ['jars', 38, 21], ['stock', 58, 28, { kind: 1 }], ['stock', 8, 34, { kind: 2 }], ['workbench', 58, 13], ['lamp', 41, 35], ['lamp', 58, 31], ['lamp', 19, 30],
           ['pickup', 53, 49], ['van', 42, 54], ['stock', 41, 47, { kind: 1 }], ['stock', 51, 50, { kind: 2 }], ['leaf_gate', 47, 63], ...row('glowbush', [[40, 44, BERRY], [56, 41, BERRY], [38, 56, BERRY]]), ['bench', 36, 54], chest(22, 44), chest(4, 9), gem(12, 58), gem(16, 62), rock(56, 64, 0), ...row('mossy', [[42, 41], [52, 41], [35, 58], [20, 48]]),
         ],
         clear: [[42, 39, 52, 48], [33, 48, 42, 58], [50, 57, 58, 62], [18, 2, 26, 11]],
@@ -12492,14 +12495,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
       heart: {
         ...TREE, name: 'The heart of the tree', about: 'You can feel it drink.', below: inside('The heart of the tree', 'The wood ticks. Somewhere above you leaves are moving.'), seed: 10, w: 40, h: 28, sight: [1, 1, 39, 28], start: { x: 9, y: 20 },
         rows: hollow(40, 28, [[10, 19, 5], [21, 13, 5.4], [32.5, 20.5, 3.6], [33, 7, 3.6], [9.5, 7, 3.2]], [[13, 14, 17, 17], [25, 15, 30, 19], [25, 8, 30, 10], [9, 9, 10, 14], [11, 8, 17, 9]]),
-        things: [['tree_stair', 8, 20, { kind: 1 }], ['tree_stair', 32, 5], ...row('glowcap_lit', [[7, 17], [18, 10], [23, 17], [35, 8]]), ...row('glowcap', [[12, 22], [20, 17], [24, 10], [31, 22], [34, 19], [8, 6], [31, 8]]), chest(34, 22), ['stock', 8, 8, { kind: 2 }], ['bench', 10, 5], crystal(33, 18), ['bench', 21, 9]],
+        things: [below(8, 20), ['tree_stair', 32, 5], ...row('glowcap_lit', [[7, 17], [18, 10], [23, 17], [35, 8]]), ...row('glowcap', [[12, 22], [20, 17], [24, 10], [31, 22], [34, 19], [8, 6], [31, 8]]), chest(34, 22), ['stock', 8, 8, { kind: 2 }], ['bench', 10, 5], crystal(33, 18), ['bench', 21, 9]],
         ways: { down: { at: [8, 20, 9, 20], to: 'roots', into: 'up', out: [10, 18], asks: 1 }, up: { at: [32, 5, 33, 5], to: 'crown', into: 'down', out: [32, 7] } },
         rule: sings([[12, 17], [17, 13], [23, 11], [29, 11], [35, 6]], [[25, 16], [12, 10], [9, 14]], [[32, 20, 'The sap has run here, and set. There is a leaf in it.'], [9, 7, 'A child has cut four heights into the wood, and a name: Fen.']]),
       },
       crown: {
         ...TREE, name: 'Under the crown', about: 'Daylight, through a knot in the wood.', below: inside('Under the crown', 'Light comes in at the knots. One more stair.'), seed: 11, w: 32, h: 26, sight: [1, 1, 31, 26], start: { x: 9, y: 18 },
         rows: hollow(32, 26, [[11, 16, 6], [23.5, 8, 4], [24, 19, 3.2], [8, 5.4, 2.8]], [[14, 9, 20, 12], [16, 17, 21, 19], [8, 7, 9, 11]]),
-        things: [['tree_stair', 8, 19, { kind: 1 }], ['tree_stair', 23, 5], ...row('glowcap_lit', [[15, 19], [7, 13], [20, 7]]), ...row('glowcap', [[12, 21], [13, 12], [25, 9], [25, 20], [8, 5]]), ['daylight', 11, 15], ['daylight', 23, 9], chest(9, 4), ['bench', 25, 17], ['stock', 23, 20, { kind: 1 }]], kept: [['relic_7', 25, 6]],
+        things: [below(8, 19), ['tree_stair', 23, 5], ...row('glowcap_lit', [[15, 19], [7, 13], [20, 7]]), ...row('glowcap', [[12, 21], [13, 12], [25, 9], [25, 20], [8, 5]]), ['daylight', 11, 15], ['daylight', 23, 9], chest(9, 4), ['bench', 25, 17], ['stock', 23, 20, { kind: 1 }]], kept: [['relic_7', 25, 6]],
         ways: { down: { at: [8, 19, 9, 19], to: 'heart', into: 'up', out: [10, 17], asks: 1 }, nest: { at: [23, 5, 24, 5], to: 'path', into: 'nest', out: [23, 7] } },
         rule: sings([[13, 18], [15, 13], [19, 13], [21, 10]], [[17, 16], [10, 11]], [[24, 19, 'Feathers, very large ones. Nobody is at home.'], [8, 5, 'Whoever slept here kept everything they ever found.']]),
       },
@@ -66750,7 +66753,7 @@ const OVERWORLD = (() => {
       else if (e.kind === 'door') {
         if (e.sealed && !sealReady(world)) openDialog(world, { name: e.name, text: 'A round stone door, shut tight. A ring is cut into it, and the ring has a gap. The town knows this place: finish the job board and it will open for you.', choices: [['Close', null]] });
         else if (e.sealed && !sv.flags.vault_open) openSeal(world, s, e);
-        else if (e.asks) openDialog(world, { name: e.name, text: 'It goes on down, and it is darker there. Whoever dug here went on. Nothing below will hurt you, and nothing here is lost if you stay up.', choices: [['Go down', () => goThrough(e.id)], ['Not now', null]] });
+        else if (e.asks) openDialog(world, { name: e.name, text: e.tells || 'It goes on down, and it is darker there. Whoever dug here went on. Nothing below will hurt you, and nothing here is lost if you stay up.', choices: [['Go down', () => goThrough(e.id)], ['Not now', null]] });
         else if (wayOf(world, e)) goThrough(e.id);
         else enterInterior(world, s, e);
       }
