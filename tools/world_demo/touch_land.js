@@ -1,5 +1,5 @@
 // A world with land of its own played in the game itself with real taps on a phone's screen, from the title: LOAD GAME, the slot, LAND.
-//   PLAYWRIGHT=<module> node tools/world_demo/touch_land.js [folder for pictures] [mira|sorn|dusk|cinder] [act ...]     0 = all finished. An act takes about a
+//   PLAYWRIGHT=<module> node tools/world_demo/touch_land.js [folder for pictures] [mira|sorn|dusk|cinder|selene] [act ...]     0 = all finished. An act takes about a
 // minute: ask for two or three at a time. Every act starts from a save of tests/saves. What only takes patience is given, and said so here: a walk to
 // the planet through space (the ship is put beside it), days that pass, what a person asks for and what a purchase costs.
 const { play } = require('./touch.js'), CAVES = require('./touch_caves.js'), fs = require('fs'), path = require('path');
@@ -10,6 +10,7 @@ const PLACE = {
   dusk: { giver: ['ingrid', 'Ingrid', 'd_grain'], finds: ['f_home_75_125', 's_117_113'], ruin: 'still', vault: 'pines', wreck: 'still', deed: ['moor', 'The moor · for sale', [34, 0], 'wild_0_0'] },
   sorn: { giver: ['nadia', 'Nadia', 's_tomato'], finds: ['f_home_100_92', 's_88_94'], ruin: 'mesas', vault: 'flats', wreck: 'dunes', deed: ['shelf', 'Acacia Shelf · for sale', [32, 0], 'wild_0_0'] },
   cinder: { giver: ['sable', 'Sable', 'c_grain'], finds: ['f_home_45_101', 's_35_86'], ruin: 'wood', vault: 'shore', wreck: 'shore', deed: ['flow', 'The Cooled Flow · for sale', [12, 0], 'wild_0_0'] },
+  selene: { giver: ['okoro', 'Okoro', 'l_carrot'], finds: ['f_home_112_62', 's_50_35'], ruin: 'grove', vault: 'landing', wreck: 'landing', deed: ['flat', 'The Small Crater · for sale', [34, 0], 'wild_0_0'] },
 }[KEY];
 const land = async p => {
   await p.evaluate(k => { const s = GAME.state, m = s.planets.find(q => q.name.toLowerCase() === k); s.docked = false; s.x = m.x + m.r * 1.6; s.y = m.y; s.vx = s.vy = 0; }, KEY); await p.waitForFunction(k => GAME.state.nearLandKey === k && GAME.landButton(), KEY, { timeout: 15000 }); await p.waitForTimeout(500);
@@ -118,7 +119,16 @@ const OWN = {
     marks: g => marks(g, [['wood', 'lm_cinder_statue'], ['shore', 'lm_cinder_organ'], ['shore', 'lm_cinder_peak']]),
     async rooms(g) { await walk(g, 'town'); for (const id of ['h6', 'guild', 'cantina']) await CAVES.inside(g, id); },
   },
-}[KEY], OLD = { cinder: 1, dusk: 1 }[KEY] && require('./old_' + KEY + '.json')[KEY];
+  selene: {
+    async footings(g) {   // a plate for every hall, the door at the end, its chest and its stone, and back out
+      await over(g, [[36, 43]]); await g.shot('door'); await g.go([34, 39], async () => await g.area() === 'footings'); g.say(await g.area() === 'footings', 'no way into the footings'); await g.calm(); await g.shot('inside');
+      await over(g, [[15, 25]]); await g.shot('awake'); await over(g, [[15, 19], [6, 7]]); await g.shot('west'); await over(g, [[23, 7]]); await g.shot('east'); await over(g, [[15, 19], [15, 7]]); await g.shot('end'); await g.get('relic_6', 'relic_relic_6'); await g.get('x_selene_footings_0'); await g.shot('chest'); await over(g, [[14, 27]]); await g.leave('home'); await g.shot('out');
+    },
+    marks: g => marks(g, [['basin', 'lm_selene_ear'], ['landing', 'lm_selene_rocket'], ['landing', 'lm_selene_eye']]),
+    wall: g => marks(g, [['grove', 'lm_selene_wall']]),
+    async rooms(g) { await walk(g, 'road'); await CAVES.inside(g, 'h4'); await walk(g, 'town'); for (const id of ['h6', 'guild', 'cantina']) await CAVES.inside(g, id); },
+  },
+}[KEY], OLD = { cinder: 1, dusk: 1, selene: 1 }[KEY] && require('./old_' + KEY + '.json')[KEY];
 if (OLD) PLAY.kept = async g => {   // a save in which the build before had all of this world opened: everything as it was, and still there after a night and a flight
   const now = await get(g, () => { const w = OVERWORLD._world(), { sv } = w.top || w; return [sv.quests, sv.flags, sv.inv, sv.gone, sv.crops, sv.plots]; }), was = [OLD.quests, OLD.flags, OLD.inv, OLD.gone, OLD.crops, OLD.plots]; was.forEach((o, i) => { for (const k in o) g.say(JSON.stringify(now[i][k]) === JSON.stringify(o[k]), 'the old save had ' + k + ' ' + JSON.stringify(o[k]) + ', now ' + JSON.stringify(now[i][k])); }); await g.shot('landed'); await PLAY.sleep(g);
 };
