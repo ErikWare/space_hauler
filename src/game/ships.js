@@ -70,8 +70,17 @@ Object.assign(GAME, {
                  _shown: false, _tick: 0, _lastCred: null };
     return this._sp;
   },
+  // The player's ship hangs in some halls, as a part of their picture. New guns: those pictures are made again, and the one
+  // of the hall we stand in stays until the new one is there.
+  _refitHalls() {
+    const ship = this.activeShip(), sp = this._sp, now = ship && ship.hullKey + gunsOn(ship.hullKey); if (!now || sp._worn === now) return;
+    const first = !sp._worn, rooms = HallRig.ROOMS, w = OVERWORLD._world(), here = w && w.host && w.host.room; sp._worn = now; if (first) return;
+    HallRig.keep(Object.keys(rooms).filter(id => !rooms[id].ship));
+    if (here && rooms[here] && rooms[here].ship) { w.models.push(w.room.pics.job); w.sculpt = true; }
+  },
   syncShipsDOM() {
     const sp = this._shipsDOM(); if (!sp) return;
+    if (this.state.docked) this._refitHalls();
     const s = this.state, show = !!(s.docked && s.dockTab === "ships");
     sp.panel.classList.toggle("show", show);
     if (!show) { if (sp._shown) SHOWROOM.leave(sp.canvas); sp._shown = false; return; }

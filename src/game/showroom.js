@@ -2,7 +2,7 @@
 //
 // The market (ships.js) and the loadout (ui.js) keep their own canvas, backdrop and words. Every frame their panel is open:
 //   if (SHOWROOM.tick(canvas, who, id, loadout, near)) paint();
-//       who: what is on show (a hull key, a drone object); id: its ShipRig id; loadout: a drone's modules, else null;
+//       who: what is on show (a hull key, a drone object); id: its ShipRig id; loadout: a drone's modules or a ship's slots, null for bare mounts;
 //       near: ids the player may page to next, built ahead.   SHOWROOM.repaint() asks for paint() when something else changed.
 // and in paint():
 //   const { g, W, H } = SHOWROOM.page(canvas);          // cleared, in the units of the canvas as written in build.py
@@ -43,7 +43,7 @@ const SHOWROOM = (() => {
     for (let i = 0; i < p.length; i += 3) r = Math.max(r, Math.hypot(p[i] - mid, p[i + 2])); return m.reach = r;
   }
   function set(w, i, loadout) {
-    const other = i !== id; if (other) { const was = rig && rig.def.mounts; rig = ShipRig.create(i, { auto: false, persp: 0.17 }); id = i; if (!was !== !rig.def.mounts || !who) pitch = rig.def.mounts ? OVER : PITCH; }
+    const other = i !== id; if (other) { const was = rig && rig.def.cls; rig = ShipRig.create(i, { auto: false, persp: 0.17 }); id = i; if (!was !== !rig.def.cls || !who) pitch = rig.def.cls ? OVER : PITCH; }
     const next = (rig.def.mounts || []).map((_, k) => ShipRig.fitting(loadout && loadout[k]));
     if (!other && w === who && next.every((f, k) => f === fits[k])) return;
     if (w === who) { const k = next.findIndex((f, k) => f && f !== fits[k]); face = k < 0 ? null : facing(rig.def.mounts[k]); hold = 1.6; }
@@ -59,7 +59,7 @@ const SHOWROOM = (() => {
       const live = ShipRig.available();
       // One piece of a mesh can take a whole frame, so a frame never does two things: page, build, finish, build ahead.
       if (live && was !== id) ShipRig.trim([id, ...near, ...PARTS]);
-      else if (live) { const need = [id, ...fits.filter(Boolean)].filter(k => !ShipRig.ready(k, true)); if (need.length) ShipRig.prepareStep(need, BUILD, true); else ShipRig.prepareStep(rig.def.mounts ? [...PARTS, ...near] : near, AHEAD, true); }
+      else if (live) { const need = [id, ...fits.filter(Boolean)].filter(k => !ShipRig.ready(k, true)); if (need.length) ShipRig.prepareStep(need, BUILD, true); else ShipRig.prepareStep(rig.def.cls ? [...PARTS, ...near] : [...near, ...PARTS.slice(0, 3)], AHEAD, true); }
       const state = [live, CharRig.revived(), id, ...[id, ...fits].map(f => live && f && ShipRig.ready(f, true))].join(); if (state !== seen) { seen = state; dirty = true; }
       const still = calm.matches; if (still && face !== null) { heading = face; face = null; }
       if (still || drag || !live) { const d = dirty; dirty = false; return d; }
@@ -84,3 +84,8 @@ const SHOWROOM = (() => {
     leave(c) { if (on !== c) return; on = id = who = rig = drag = face = null; fits = []; ShipRig.trim([]); },
   };
 })();
+
+// The player's ship wears its own guns wherever a rig parks it: halls, landing pads. gunsOn: what they are, by name.
+const wornBy = id => { const sh = GAME.activeShip(); return sh && sh.hullKey === id ? sh.slots : null; };
+const gunsOn = id => (wornBy(id) || []).slice(0, (ShipRig.SHIPS[id].mounts || []).length).map(ShipRig.fitting).join("+");
+ShipRig.wears(wornBy);
