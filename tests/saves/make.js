@@ -155,6 +155,14 @@ const P = {
     w.launching = true; w.fadeDir = 1; for (let k = 0; k < 40 && s.onPlanet; k++) O.tick(0.05, s); const { bond } = s.overworld[world];
     did(world + ": twelve days of talk, " + Object.keys(bond).length + " friends, " + Object.values(bond).filter(b => b.ans != null).length + " answers", Object.values(bond).filter(b => b.ans != null).length > 3);
   },
+  // the house on a world furnished: two things that came with it put by, three bought, a floor and a front door, all at the chest
+  furnished(world) {
+    const O = api.OW; if (s.docked) G.closeDock(); globalThis.__s = s; O._in("Object.assign(RoomRig, { available: () => true }); Object.assign(LandRig, { prepareStep: () => 0, ready: () => null, forget() {} })"); O.land(s, world); globalThis.__w = O._world(); globalThis.__w.sv.inv.plank = 30; s.credits += 5000;
+    O._in(`(() => { const s = globalThis.__s, top = globalThis.__w, size = [MW, MH]; w = buildInterior(top, top.byId.farmhouse); const tap = (mode, f = () => true) => { w.hush = 0; shopTap(w, s, w.dlg.rows.find(r => r.acts.some(a => a[0] === mode) && f(r)), mode); };
+      for (const tab of ['small', 'wall']) { openHome(w, s, tab); tap('h_take'); } for (const [tab, id] of [['small', 'cat'], ['large', 'armchair'], ['wall', 'clock']]) { openHome(w, s, tab); tap('h_place', r => r.id === id && r.cost); } for (const part of ['floor', 'door']) { openHome(w, s, 'dyes', null, part); tap('h_lay'); } w = top; [MW, MH] = size; w.dlg = null; })()`);
+    const w = O._world(); w.launching = true; w.fadeDir = 1; for (let k = 0; k < 40 && s.onPlanet; k++) O.tick(0.05, s); const { at, box } = s.overworld[world].home;
+    did(world + ": the house furnished, " + Object.entries(at).map(([k, q]) => k + "=" + q[0]).join() + "; put by " + box.map(q => q[0]), Object.values(at).filter(q => q[1]).length === 5);
+  },
   // heavy body sites by id: found; guards shot down; the cache scanned, its crate left there; the crate towed home and the site back with its
   // first wave; an armed one with one part broken and one hurt; an armed one won; an armed one won, scanned and its crate banked, and back with its first wave
   sites({ found, cleared, scanned, towed, hurt, won, again = [] }) {
@@ -236,5 +244,7 @@ const RECIPES = {
   "fa6357f": () => { P.begin("krag"); P.visit([4, 8]); P.capture(["op19"]); P.farm("mira", 3, 3); P.townJobs("mira", 1); P.noticed("mira"); P.farm("dusk", 1, 3); P.save(8); },
   // 2026-12-31, the first build in which friends give something at every heart and remember what the player told them (sv.bond, sv.swapped)
   "dd811d7": () => { P.begin("krag"); P.visit([4, 8]); P.farm("mira", 3, 3); P.townJobs("mira", 1); P.noticed("mira"); P.befriended("mira"); P.farm("cinder", 1, 3); P.save(8); },
+  // 2026-12-31, the first build in which the house can be furnished (sv.home)
+  "70b0081": () => { P.begin("krag"); P.visit([4, 8]); P.farm("mira", 3, 3); P.furnished("mira"); P.farm("cinder", 1, 3); P.save(8); },
 };
 RECIPES[commit]();
