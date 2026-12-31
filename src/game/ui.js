@@ -713,7 +713,7 @@ Object.assign(GAME, {
         const r = document.createElement("span"); r.className = "ghMStatVal";
         const diff = Math.round((dl.to - dl.from) * 10) / 10;
         r.textContent = dl.from + " → " + dl.to + "  (" + (diff > 0 ? "+" : "") + diff + ")";
-        r.style.color = diff > 0 ? "#7bd88f" : "#ff8a8a";
+        r.style.color = diff > 0 !== !!dl.less ? "#7bd88f" : "#ff8a8a";
         row.appendChild(l); row.appendChild(r); box.appendChild(row);
       }
     }
@@ -963,7 +963,7 @@ Object.assign(GAME, {
                   ["Fuel Use", "fuelCostK"], ["Wpn Dmg", "weaponDmg"], ["Fire Rate", "fireRate"]];
     for (const [label, key] of KEYS) {
       const a = r1(cur[key] || 0), b = r1(nxt[key] || 0);
-      if (a !== b) rows.push({ label, from: a, to: b });
+      if (a !== b) rows.push({ label, from: a, to: b, less: key === "fuelCostK" });   // less: the less the better
     }
     for (const rk of ["shield", "armor"]) {
       const a = Math.round((cur.res[rk] || 0) * 100), b = Math.round((nxt.res[rk] || 0) * 100);
