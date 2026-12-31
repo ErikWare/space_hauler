@@ -19,7 +19,7 @@
  *   generateGroup(faction, pos, opts?)              → { leader, followers, groupId }
  *   activateGroup(alienOrGroupId, allAliens)        → mark a squad ALERT (call on player lock-on)
  *   updateAlienAI(alien, playerState, allAliens, delta) → mutate alien; returns {state,fired,shot}
- *   getDrops(alien, opts?)                          → rolled loot items[] on death
+ *   getDrop(alien, opts?)                           → base of the module it leaves on death, or null
  *   drawAlienShip(ctx, alien, camera)               → world-space ship sprite (no HUD)
  *   FACTIONS, getState(), selfTest()
  */
@@ -34,7 +34,6 @@
   var TIER_ORDER = ["normal", "rare", "unique", "elite"], CLASS_ORDER = ["fighter", "raider", "gunship", "carrier"];
   var ILVL_BY_TIER = { normal: 3, rare: 8, unique: 11, elite: 15 };
   var WEAPON_DMG = { normal: 8, rare: 11, unique: 13, elite: 15 };
-  var DROP_CHANCE = { normal: 0.30, rare: 0.40, unique: 0.45, elite: 0.50 };
   // Ship CLASS + hull radius by tier — capability reads as size/shape. A leader
   // is the group's flagship (bumped a class up + bigger), so a squad reads as a
   // big carrier/cruiser escorted by little fighters. (drawn by rendering.js)
@@ -1221,33 +1220,12 @@
 
   /* ── loot ────────────────────────────────────────────────────────────────── */
 
-  // Equipped items roll for drops; signature module is much more likely
-  // (killing a bomber teaches bombs).
-  function getDrops(alien, opts) {
-    opts = opts || {};
-    var Items = IS();
-    if (!Items || !alien || !alien.items) return [];
-    var rng = opts.rng || Math.random;
-    var chance = DROP_CHANCE[alien.tier] != null ? DROP_CHANCE[alien.tier] : 0.30;
-    var shipIdx = TIER_ORDER.indexOf(alien.tier); if (shipIdx < 0) shipIdx = 0;
-    var sig = alien.signatureBase;
-    var out = [];
-    alien.items.forEach(function (it) {
-      if (!it) return;
-      var c = chance;
-      if (sig && it.base === sig) c = Math.min(0.92, chance + 0.55); // signature bias
-      else if (it.weapon) c = chance * 0.85;
-      if (rng() >= c) return;
-      var idx = rng() < 0.5 ? shipIdx : Math.max(0, shipIdx - 1);
-      // Signature often drops at full ship tier.
-      if (sig && it.base === sig && rng() < 0.65) idx = shipIdx;
-      out.push(Items.generateItem(it.base, TIER_ORDER[idx], { ilvl: alien.ilvl, rng: rng, faction: alien.faction }));
-    });
-    // If nothing dropped but this was a specialist, still roll a chance at the signature.
-    if (!out.length && sig && rng() < 0.40) {
-      out.push(Items.generateItem(sig, TIER_ORDER[shipIdx], { ilvl: alien.ilvl, rng: rng, faction: alien.faction }));
-    }
-    return out;
+  // The base of the one module a killed ship leaves, or null: a leader always, the others by CONFIG.loot.chance. One with a
+  // trick leaves that (killing a bomber teaches bombs). How good it is, the game says (GAME.shipLoot).
+  function getDrop(alien, opts) {
+    var rng = opts && opts.rng || Math.random, its = (alien.items || []).filter(Boolean), sig = alien.signatureBase, C = CONFIG.loot.chance;
+    if (!its.length || rng() >= (alien.isLeader ? C.leader : sig ? C.trick : C.crew)) return null;
+    return !alien.isLeader && sig || its[(rng() * its.length) | 0].base;
   }
 
   /* ── drawing (world-space ship only — never HUD) ─────────────────────────── */
@@ -1457,13 +1435,11 @@
       for (var s = 0; s < 40; s++) updateAlienAI(fol, { x: 0, y: 0 }, squad2, 0.1); // 4s
       check(fol._scatterT === 0, "scatter should end after ~3s");
 
-      // 10. getDrops: forced drops re-roll from the ship's own item bases at valid tiers.
-      var dropAll = getDrops(krag, { rng: function () { return 0; } }); // rng 0 → always drop, same tier
-      check(dropAll.length === krag.items.length, "rng<chance should drop every item, got " + dropAll.length);
-      check(dropAll.every(function (d) { return krag.items.some(function (it) { return it.base === d.base; }) && TIER_ORDER.indexOf(d.tier) !== -1; }),
-        "drops must come from the ship's bases at valid tiers");
-      var dropNone = getDrops(krag, { rng: function () { return 0.99; } });
-      check(dropNone.length === 0, "rng>chance should drop nothing");
+      // 10. getDrop: at most one, from the ship's own modules; a leader's for sure, a trick before anything else.
+      var never = { rng: function () { return 0.99; } }, always = { rng: function () { return 0; } }, own = { items: [null, { base: "a" }, { base: "b" }] };
+      var has = function (more) { return Object.assign({}, own, more); };
+      check(getDrop(has({ isLeader: true }), never) === "b" && getDrop(has({ isLeader: true, signatureBase: "a" }), never) === "b", "a leader always leaves a module of its own");
+      check(getDrop(own, never) === null && getDrop(own, always) === "a" && getDrop(has({ signatureBase: "b" }), always) === "b" && getDrop({ items: [] }, always) === null, "the others now and then, a trick first, an empty ship nothing");
 
       // 11. dead ship: AI returns DEAD, halts.
       var dead = generateAlienShip("vex", "normal", { rng: seedRng(1) });
@@ -1519,7 +1495,7 @@
     pickPackKind: pickPackKind,
     activateGroup: activateGroup,
     updateAlienAI: updateAlienAI,
-    getDrops: getDrops,
+    getDrop: getDrop,
     drawAlienShip: drawAlienShip,
     attachSubsystems: attachSubsystems,
     syncSubsystems: syncSubsystems,

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Battles without a screen:  node tools/battle_sim/run.js [scenario,scenario|all|sectors|hulls|finds|spawns] [pilots=none,all,managed] [runs=200] [seed=0] [json=<file>]
 //                            node tools/battle_sim/run.js modules    what every module, passive and affix is worth, measured (modules.js)
-//                            node tools/battle_sim/run.js loot [runs=300] [seed=0]   finds, gold and time to the next ship, today and as proposed (loot.js); finds: fights with the named ones
+//                            node tools/battle_sim/run.js loot [runs=300] [seed=0]   finds, gold and time to the next ship (loot_tables.js); finds: fights with the named ones
 //                            node tools/battle_sim/run.js --check    both in short: the fixed set, with bounds; exit 1 if one is broken
 // The same seed gives the same battle. What is what: scenarios.js (the battles), sectors.js (whole sectors; hulls: every ship at every kind, takes long), spawns.js (every way enemies come), pilots.js (who flies), fight.js (stage and measures).
 const fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm'), { fork } = require('child_process');

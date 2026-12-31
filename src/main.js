@@ -1601,8 +1601,18 @@ Object.assign(GAME, {
     encT = mkEnc("derelict"); const l0 = s.loot.length;
     this.triggerEncounter(encT, s);
     const salvage = s.loot.slice(l0);
-    if (salvage.length < 4 || salvage.length > 8) throw new Error("derelict loot count: " + salvage.length);
-    if (!salvage.every(L => L.item && (L.item.tier === "rare" || L.item.tier === "unique"))) throw new Error("derelict loot must be Rare/Unique");
+    const wreck = CONFIG.loot.wreck, finds = salvage.filter(L => L.item), gold = salvage.filter(L => L.credits > 0);
+    if (finds.length !== wreck.finds || gold.length !== 1 || salvage.length !== finds.length + 1) throw new Error("a wreck leaves " + wreck.finds + " finds and gold: " + salvage.length);
+    if (!finds.every(L => L.item.tier === "rare" || L.item.tier === "unique")) throw new Error("derelict loot must be Rare/Unique");
+    // what is found (CONFIG.loot): a ship leaves gold and one find at most, a leader's for sure; an outpost's box its number, none of them normal
+    { const was = s.loot, L = CONFIG.loot; for (let d = 1; d <= 9; d++) {
+        if (L.tiers[d - 1].reduce((n, x) => n + x) !== 100) throw new Error("tiers at danger " + d + " are not 100 %");
+        const g = ForgeFaction.generateGroup("krag", { x: s.x, y: s.y }, { rng: rnd, followerCount: 3, danger: d });
+        for (const al of [g.leader, ...g.followers]) { s.loot = []; applyDangerToShip(al, d); s.aliens.push(al); al.hp.hull = 0; this.onAlienKilled(al);
+          const items = s.loot.filter(q => q.item), gold = s.loot.filter(q => q.credits); if (items.length > 1 || al.isLeader && !items.length || gold.length !== 1 || gold[0].credits !== Math.round(L.bounty[al.tier] * L.times[d - 1])) throw new Error("loot of a ship at danger " + d + ": " + items.length + " finds, " + JSON.stringify(gold.map(q => q.credits))); }
+        for (let k = 0; k < 40; k++) if (this.rollFind(d, { good: true }).tier === "normal" || d > 5 && this.rollFind(d).tier === "normal") throw new Error("a normal find at danger " + d); }
+      const o = s.outposts.find(o => o.owner !== "player"); s.loot = []; this.captureOutpost(o); if (s.loot.length !== L.outpost.finds || s.loot.some(q => q.item.tier === "normal")) throw new Error("the box of an outpost: " + s.loot.length);
+      s.loot = was; }
     encT = mkEnc("distress_signal"); a0 = s.aliens.length; const l1 = s.loot.length;
     const civ0 = (s.npcTraders || []).length;
     this.triggerEncounter(encT, s);
@@ -1989,8 +1999,9 @@ Object.assign(GAME, {
       const still = pass({ item }, 0, R - 5); if (!still.got || s.inventory.length !== 1) throw new Error("a drop near the ship must come aboard");
       if (still.v[still.v.length - 1] < still.v[20] * 1.5) throw new Error("a drop must come faster the closer it is: " + still.v.map(Math.round));
       if (!pass({ item }, 60, 200).got || !pass({ item }, 400, 150).got) throw new Error("a drop must reach a slow and a passing ship");
+      if (!pass({ credits: 5 }, 0, R - 5, s.inventoryMax).got) throw new Error("gold must come aboard too, also with a full hold");
       if (pass({ item }, 0, R + 5).moved) throw new Error("a drop out of reach must stay put");
-      if (pass({ credits: 5 }, 0, R / 2).moved || pass({ ore: "gold" }, 0, R / 2).moved) throw new Error("only modules drift");
+      if (pass({ ore: "gold" }, 0, R / 2).moved) throw new Error("ore does not drift");
       const kept = pass({ item }, 0, 30, s.inventoryMax); if (kept.got || kept.moved || kept.t > 1e-6 || s.inventory.length !== s.inventoryMax || !s.holdTold) throw new Error("a full hold must leave the drop where it is and say so");
       if (pass({ item }, 200, 100, s.inventoryMax).moved || s.holdTold) throw new Error("a full hold must not drag a drop along");
       s.inventory = hold; [s.x, s.y, s.vx, s.vy] = at; s.loot = []; }
