@@ -215,7 +215,7 @@ Object.assign(GAME, {
       card.className = "btMatchCard";
       card.type = "button";
       card.innerHTML = "<div class='btMatchName'>" + label + "</div>"
-        + "<div class='btMatchBlurb'>" + blurb + "</div>";
+        + "<div class='btMatchBlurb'>" + blurb + " · " + BATTLE.kinds[kind].timer / 60 + " min</div>";
       card.addEventListener("click", () => {
         this.startBattleMatch(kind, {
           economy: "session",
@@ -225,9 +225,9 @@ Object.assign(GAME, {
       });
       dm.body.appendChild(card);
     };
-    mk("dm_1x1", "DEATHMATCH 1×1", "Pure duel · arm skills · radar pings · kill P2 · 10 min");
-    mk("ctrl_2x2", "CONTROL 2×2 · QUICK", "Capture · fortify · hunting drones · vision · 10 min");
-    mk("ctrl_3x3", "CONTROL 3×3 · LONG", "Big DOTA map · more outposts · strategy · 20 min");
+    mk("dm_1x1", "DEATHMATCH 1×1", "Pure duel · arm skills · radar pings · kill P2");
+    mk("ctrl_2x2", "CONTROL 2×2 · QUICK", "Capture · fortify · hunting drones · vision");
+    mk("ctrl_3x3", "CONTROL 3×3 · LONG", "Big DOTA map · more outposts · strategy");
 
     const row = document.createElement("div");
     row.className = "btRow";
