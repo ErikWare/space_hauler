@@ -2002,6 +2002,12 @@ const WILDS = {
   heath:  { first: ['Windy', 'Lark', 'Pebble', 'Hare'], last: ['Heath', 'Downs', 'Stones'], trees: ['bush', 'bush', 'birch'], thick: 0.024, groves: [2, 0.24, ['boulder', 'boulder', 'bush']], rocks: 0.036, low: ['sedge', 'sedge', 'wild'], lush: 0.2, water: null, hill: 0.9, stands: ['glyph', 1, 'camp', 1], way: 'dirt' },
   lake:   { first: ['Heron', 'Mirror', 'Reed', 'Otter'], last: ['Water', 'Mere', 'Lake'], trees: ['birch', 'oak', 'bush'], thick: 0.03, groves: [2, 0.17, ['birch', 'bush', 'oak']], rocks: 0.01, low: ['sedge', 'wild', 'sedge'], lush: 0.15, water: 'lake', hill: 0.2, stands: ['bench', 2], way: 'dirt' },
   garden: { first: ['Lost', 'Warden', 'Ivy', 'Bramble'], last: ['Garden', 'Orchard', 'Steps'], trees: ['bush', 'oak', 'birch'], thick: 0.036, groves: [3, 0.16, ['bush', 'bush', 'oak']], rocks: 0.018, low: ['wild', 'wild', 'fern'], lush: 0.18, water: 'lake', hill: 0.4, stands: ['glyph', 1, 'bench', 1, 'stump', 1], way: 'stone' },
+  embers: { on: 'cinder', first: ['Red', 'Glowing', 'Old', 'Whispering'], last: ['Embers', 'Wood', 'Crowns'], trees: ['ember_tree', 'ember_tree', 'bush'], thick: 0.04, groves: [3, 0.18, ['ember_tree', 'ember_tree', 'thorn', 'bush']], rocks: 0.01, rock: 'columns', low: ['fern', 'wild', 'sedge'], lush: 0.13, water: 'stream', hill: 0.4, stands: ['bench', 1, 'stump', 2], way: 'dirt', edge: ['thorn', 'char_spire'], saplings: ['ember_tree', 'thorn', 'ember_tree'] },
+  spires: { on: 'cinder', first: ['Black', 'Tall', 'Smoking', 'Quiet'], last: ['Chimneys', 'Spires', 'Candles'], trees: ['char_spire', 'char_spire', 'thorn'], thick: 0.045, groves: [4, 0.17, ['char_spire', 'char_spire', 'fern']], rocks: 0.016, rock: 'fire_rock', low: ['pebbles', 'fern', 'sedge'], lush: 0.1, water: 'either', hill: 0.8, stands: ['torch', 2, 'stump', 1], way: 'dirt', edge: ['thorn', 'char_spire'], saplings: ['ember_tree', 'thorn', 'ember_tree'] },
+  columns: { on: 'cinder', first: ['Broken', 'Giant’s', 'Ringing', 'Long'], last: ['Stairs', 'Columns', 'Pipes'], trees: ['thorn', 'columns', 'bush'], thick: 0.024, groves: [4, 0.24, ['columns', 'columns', 'obsidian']], rocks: 0.03, rock: 'columns', low: ['pebbles', 'pebbles', 'fern'], lush: 0.13, water: null, hill: 0.9, stands: ['glyph', 1, 'camp', 1], way: 'dirt', edge: ['thorn', 'char_spire'], saplings: ['ember_tree', 'thorn', 'ember_tree'] },
+  glass: { on: 'cinder', first: ['Mirror', 'Night', 'Sharp', 'Still'], last: ['Glass', 'Shore', 'Lake'], trees: ['thorn', 'obsidian', 'bush'], thick: 0.026, groves: [3, 0.16, ['obsidian', 'obsidian', 'thorn']], rocks: 0.022, rock: 'obsidian', low: ['pebbles', 'sedge', 'wild'], lush: 0.12, water: 'lake', hill: 0.3, stands: ['bench', 2, 'torch', 1], way: 'dirt', edge: ['thorn', 'char_spire'], saplings: ['ember_tree', 'thorn', 'ember_tree'] },
+  kitchen: { on: 'cinder', first: ['Warm', 'Pepper', 'Kettle', 'Sweet'], last: ['Beds', 'Kitchen', 'Hollow'], trees: ['bush', 'ember_tree', 'fire_cactus'], thick: 0.034, groves: [3, 0.18, ['bush', 'fire_cactus', 'ember_tree']], rocks: 0.01, rock: 'boulder', low: ['wild', 'wild', 'fern', 'sedge'], lush: 0.2, water: 'stream', hill: 0.3, stands: ['bench', 1, 'camp', 1], way: 'dirt', edge: ['ember_tree', 'char_spire'], saplings: ['ember_tree', 'thorn', 'ember_tree'] },
+  wardens: { on: 'cinder', first: ['Lost', 'Warden', 'Ring', 'Cold'], last: ['Causeway', 'Terrace', 'Channels'], trees: ['ember_tree', 'char_spire', 'thorn'], thick: 0.03, groves: [3, 0.16, ['thorn', 'columns', 'ember_tree']], rocks: 0.018, rock: 'fire_rock', low: ['fern', 'pebbles', 'wild'], lush: 0.12, water: 'either', hill: 0.6, stands: ['glyph', 1, 'torch', 2, 'bench', 1], way: 'stone', edge: ['thorn', 'char_spire'], saplings: ['ember_tree', 'thorn', 'ember_tree'] },
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = WILDS;
 
@@ -2060,6 +2066,40 @@ const WAYSIDE = {
   },
 };
 const WAYSIDE_OF = {
+  cinder: {
+    inn: {
+      name: 'The Hot Stone', who: { name: 'Berit', look: 'way_berit', keeper: 1 },
+      looks: { rest: ['Guest bed', 'It stands on the warm side of the wall. Nobody has ever asked for a second blanket.'] },
+      tales: [[['Boots off, the floor is heated! A bowl costs one story here. What did you see out there?', [['A kiln that burns by itself', 'And has for longer than anybody remembers. My aunt bakes her bread in it, do not tell. Here, eat.'], ['Stone pipes that hum', 'Low, like a cat that is pleased? That means good weather. Take the big spoon.'], ['Smoke, mostly', 'Ha! You looked properly, then. That is what most of it is. Double helping.']]]]],
+      after: 'One bowl a day, that is the rule of the house. The pot goes back on the vent for tomorrow.',
+    },
+    hut: {
+      name: 'A glass fisher’s hut', who: { name: 'Osk', look: 'way_osk' },
+      looks: { read: ['Shelf', 'Drops of black glass in a row, each with the date it was caught.'], rest: ['Cot', 'A plank, a blanket, and a warm rock at the foot of it.'] },
+      tales: [
+        [['A visitor! Then you get a riddle. I run all day down the mountain, and when I stop I am the mountain.', [['Lava', 'Lava! You have watched it, then, and not just run from it. Take these, they like it warm.'], ['A goat', 'A goat never stops. Try again.', { no: 1 }], ['The road', 'It would be nice if it ran by itself. Try again, there is no hurry here.', { no: 1 }]]]],
+        [['Sit, the rock is warm. My riddle: feed me and I live, give me a drink and I am gone.', [['A pepper plant', 'The other way round! It drinks like a miner. Try again.', { no: 1 }], ['A fire', 'A fire. Around here one has to know that one. Take these for your beds.'], ['Your cooking pot', 'It has survived worse than water. Try again.', { no: 1 }]]]],
+        [['Quiet, they bite when it is quiet. While we wait: I am black as night, and still you see your face in me.', [['A cave', 'There you see nothing at all. Again.', { no: 1 }], ['Coffee', 'Hm! Nearly. But mine does not get cold, it is cold. Again.', { no: 1 }], ['Glass from the lava', 'My catch! I knew you were a good one. Take these with you.']]]],
+      ],
+      gift: { seeds: { pepper: 3 } }, after: 'That was my riddle for today. Now hush, I think I felt a tug.',
+    },
+    mill: {
+      name: 'The old stamp mill', thing: 'Millstone',
+      looks: { pet: ['The mill cat', 'Grey with ash, black underneath. She sleeps on the one stone that is always warm.'] },
+      tales: [[['Dried gourd still lies on the stone. It would take three turns to grind the seeds out.', [['Lean on the bar']]], ['Rust and ash trickle down. It groans, sticks, and gives way. The cat opens one eye.', [['Once more']]], ['The warm wind has caught the fan outside. Now it runs by itself.', [['The last turn', 'Three good turns. In the bin under the stone lie gourd seeds, clean and dry, enough for a few beds. The cat sneezes, and goes back to sleep.']]]]],
+      gift: { seeds: { gourd: 4 } }, after: 'The stone is still warm, but then everything is, here. There is nothing left to grind today.',
+    },
+    camp: {
+      tales: [[['Everything on this cart was swapped for something else. One swap a day, that keeps it fun! What have you got?', [['6 wood for a crystal', 'Wood that is not on fire! You have no idea how rare that is. Here, it shines better by the coals.', { need: { wood: 6 }, give: { crystal: 1 } }], ['5 stone for 2 ore', 'Black ones too, they ring so nicely. I need them for the wheels. Mind your toes, ore is heavy.', { need: { stone: 5 }, give: { ore: 2 } }], ['Just a cup of tea', 'I never had to light a fire for it here. Take these firepods as well, nobody leaves with empty hands.', { give: { berry: 2 } }]]]]],
+      after: 'One swap a day, or I would have nothing left by noon. The kettle is on the vent, help yourself.',
+    },
+    tower: {
+      tales: [[['Half of the stairs still hold. From a hole in the wall an owl looks at you. Its feathers are grey with ash, and it does not mind.', [['Climb up', 'From the top you see all of this land: every path, and every thread of fire.']]]]],
+    },
+    shrine: {
+      tales: [[['Ash lies on the stones, thick as a blanket, and three small lamps stand cold.', [['Brush off the ash']]], ['Under it a ring is cut, with a gap at the top. It is warmer than the ground.', [['Light the lamps']]], ['One, two, three. The mountain holds its breath, as if somebody listened.', [['Sit for a while', 'When you get up your feet feel light. In the bowl lies a crystal that was not there before.']]]]],
+    },
+  },
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = WAYSIDE;
 
@@ -12012,6 +12052,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HallRig;
     // ── by the wayside (content/wayside.js) ──
     { id: 'way_odda', name: 'Innkeeper', build: 'stout', head: 0.96, freckles: 1, skin: 0xf0b48e, blush: 0xe8664c, hair: { s: 'braid', c: 0xc8622c, tie: 0xe6b542 }, brow: { a: -0.2, w: 1.2, c: 0xa04c22 }, hat: { s: 'wrap', c: 0x4f8f6a }, top: { s: 'shirt', c: 0xe2a63e, roll: 1, cuff: 0xf0c468, collar: 0xf0dcb0 }, apron: 0x3f6f58, legs: { c: 0x6a3f2e }, boots: { c: 0x5a3a28 } },
     { id: 'way_fenn', name: 'Hermit', build: 'slim', h: 0.95, head: 0.96, weathered: 1, skin: 0xc98a62, blush: 0xc8604a, hair: { s: 'swept', c: 0xb8b0a4 }, beard: { s: 'long', c: 0xc8c0b2 }, brow: { a: -0.3, w: 1.7, c: 0xa8a094 }, hat: { s: 'straw', c: 0xb89a58, band: 0x5f7a3c, w: 0.25 }, top: { s: 'robe', c: 0x6a7a44, long: 0.72, wide: 1.3, flare: 0.036, cuff: 0x56643a, pat: soot(0x4c5a30, 0.5) }, belt: { c: 0xb8976a, h: 0.014, y: 0.32 }, legs: { c: 0x6b5236 }, boots: { c: 0x5a4030 }, prop: 'cane', propC: [0x8a5c36] },
+    { id: 'way_berit', name: 'Innkeeper', build: 'stout', h: 1.02, head: 0.94, freckles: 1, skin: 0x8a5a3e, blush: 0xc8583c, hair: { s: 'bun', c: 0x2a201c }, brow: { a: -0.25, w: 1.4, c: 0x2a201c }, hat: { s: 'wrap', c: 0xd8562c }, top: { s: 'shirt', c: 0xe8d2b4, roll: 1, cuff: 0xd8bc98, collar: 0xb8432a }, apron: 0x7a3f2d, legs: { c: 0x3a343c }, boots: { c: 0x4a322a } },
+    { id: 'way_osk', name: 'Glass fisher', build: 'slim', h: 0.92, head: 0.98, weathered: 1, skin: 0xd8a078, blush: 0xc8604a, hair: { s: 'sides', c: 0xe4ded2 }, beard: { s: 'short', c: 0xe4ded2 }, brow: { a: -0.4, w: 1.6, c: 0xd0c8ba }, hat: { s: 'goggles', c: 0xb8683c, strap: 0x3a2a24 }, top: { s: 'coat', c: 0x4a5a68, long: 0.56, flare: 0.03, shirt: 0xd8562c, collar: 0x36424e, lapel: 0x36424e, open: 0.04, cuff: 0x36424e, pat: soot(0x2a2a30, 0.6) }, belt: { c: 0x5a3a28 }, legs: { c: 0x4a3c38 }, boots: { c: 0x3a2c28 } },
     // ── Dusk ──
     { id: 'crew_yara', name: 'Yara', build: 'slim', head: 0.94, skin: 0xf0c4a4, blush: 0xe07a6a, hair: { s: 'braid', c: 0xeee2c0, tie: 0x5a86b8 }, brow: { a: 0.1, c: 0xc8b88c }, top: { s: 'coat', c: 0xe6ecf2, long: 0.52, flare: 0.034, collar: 0x9a8c7c, col: 'puff', lapel: 0x4a7ab0, open: 0.03, shirt: 0x3a5c88, cuff: 0x4a7ab0, cuffW: 0.022, edge: 0x4a7ab0 }, belt: { c: 0x4a7ab0, b: 0xd8dce0 }, gloves: 0x3a5c88, legs: { c: 0x3a4a62 }, boots: { c: 0x8a7a68, tall: 1, cuff: 0xe8e4dc } },
     { id: 'crew_vigga', name: 'Vigga', build: 'stout', head: 0.9, weathered: 1, skin: 0xeab08e, blush: 0xe0503c, hair: { s: 'bun', c: 0xa09a94 }, brow: { a: -0.25, w: 1.3, c: 0x8a847c }, top: { s: 'tunic', c: 0x8f2c26, long: 0.4, collar: 0xb0a088, cuff: 0xb0a088, roll: 1, flare: 0.03, wide: 1.2 }, apron: 0xc8bca0, apronPat: soot(0x8a5a30, 0.6), neck: { s: 'scarf', c: 0x47688c }, legs: { c: 0x3e3a3c }, boots: { c: 0x5a4030, tall: 1 }, prop: 'glass', propC: [0xc8b088, 0xb0a080] },

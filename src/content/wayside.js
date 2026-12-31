@@ -51,5 +51,39 @@ const WAYSIDE = {
   },
 };
 const WAYSIDE_OF = {
+  cinder: {
+    inn: {
+      name: 'The Hot Stone', who: { name: 'Berit', look: 'way_berit', keeper: 1 },
+      looks: { rest: ['Guest bed', 'It stands on the warm side of the wall. Nobody has ever asked for a second blanket.'] },
+      tales: [[['Boots off, the floor is heated! A bowl costs one story here. What did you see out there?', [['A kiln that burns by itself', 'And has for longer than anybody remembers. My aunt bakes her bread in it, do not tell. Here, eat.'], ['Stone pipes that hum', 'Low, like a cat that is pleased? That means good weather. Take the big spoon.'], ['Smoke, mostly', 'Ha! You looked properly, then. That is what most of it is. Double helping.']]]]],
+      after: 'One bowl a day, that is the rule of the house. The pot goes back on the vent for tomorrow.',
+    },
+    hut: {
+      name: 'A glass fisher’s hut', who: { name: 'Osk', look: 'way_osk' },
+      looks: { read: ['Shelf', 'Drops of black glass in a row, each with the date it was caught.'], rest: ['Cot', 'A plank, a blanket, and a warm rock at the foot of it.'] },
+      tales: [
+        [['A visitor! Then you get a riddle. I run all day down the mountain, and when I stop I am the mountain.', [['Lava', 'Lava! You have watched it, then, and not just run from it. Take these, they like it warm.'], ['A goat', 'A goat never stops. Try again.', { no: 1 }], ['The road', 'It would be nice if it ran by itself. Try again, there is no hurry here.', { no: 1 }]]]],
+        [['Sit, the rock is warm. My riddle: feed me and I live, give me a drink and I am gone.', [['A pepper plant', 'The other way round! It drinks like a miner. Try again.', { no: 1 }], ['A fire', 'A fire. Around here one has to know that one. Take these for your beds.'], ['Your cooking pot', 'It has survived worse than water. Try again.', { no: 1 }]]]],
+        [['Quiet, they bite when it is quiet. While we wait: I am black as night, and still you see your face in me.', [['A cave', 'There you see nothing at all. Again.', { no: 1 }], ['Coffee', 'Hm! Nearly. But mine does not get cold, it is cold. Again.', { no: 1 }], ['Glass from the lava', 'My catch! I knew you were a good one. Take these with you.']]]],
+      ],
+      gift: { seeds: { pepper: 3 } }, after: 'That was my riddle for today. Now hush, I think I felt a tug.',
+    },
+    mill: {
+      name: 'The old stamp mill', thing: 'Millstone',
+      looks: { pet: ['The mill cat', 'Grey with ash, black underneath. She sleeps on the one stone that is always warm.'] },
+      tales: [[['Dried gourd still lies on the stone. It would take three turns to grind the seeds out.', [['Lean on the bar']]], ['Rust and ash trickle down. It groans, sticks, and gives way. The cat opens one eye.', [['Once more']]], ['The warm wind has caught the fan outside. Now it runs by itself.', [['The last turn', 'Three good turns. In the bin under the stone lie gourd seeds, clean and dry, enough for a few beds. The cat sneezes, and goes back to sleep.']]]]],
+      gift: { seeds: { gourd: 4 } }, after: 'The stone is still warm, but then everything is, here. There is nothing left to grind today.',
+    },
+    camp: {
+      tales: [[['Everything on this cart was swapped for something else. One swap a day, that keeps it fun! What have you got?', [['6 wood for a crystal', 'Wood that is not on fire! You have no idea how rare that is. Here, it shines better by the coals.', { need: { wood: 6 }, give: { crystal: 1 } }], ['5 stone for 2 ore', 'Black ones too, they ring so nicely. I need them for the wheels. Mind your toes, ore is heavy.', { need: { stone: 5 }, give: { ore: 2 } }], ['Just a cup of tea', 'I never had to light a fire for it here. Take these firepods as well, nobody leaves with empty hands.', { give: { berry: 2 } }]]]]],
+      after: 'One swap a day, or I would have nothing left by noon. The kettle is on the vent, help yourself.',
+    },
+    tower: {
+      tales: [[['Half of the stairs still hold. From a hole in the wall an owl looks at you. Its feathers are grey with ash, and it does not mind.', [['Climb up', 'From the top you see all of this land: every path, and every thread of fire.']]]]],
+    },
+    shrine: {
+      tales: [[['Ash lies on the stones, thick as a blanket, and three small lamps stand cold.', [['Brush off the ash']]], ['Under it a ring is cut, with a gap at the top. It is warmer than the ground.', [['Light the lamps']]], ['One, two, three. The mountain holds its breath, as if somebody listened.', [['Sit for a while', 'When you get up your feet feel light. In the bowl lies a crystal that was not there before.']]]]],
+    },
+  },
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = WAYSIDE;
