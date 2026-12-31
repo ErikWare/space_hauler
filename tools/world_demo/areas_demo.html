@@ -2311,8 +2311,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LOOKS;
 //     news    { kind: [line, ...] }: what this person notices, the first kind before the second. Told the first time it is the first line, then the next
 //     greet   [line, ...], dock hand only: called over on landing when there is nothing new
 //     first   the same on the very first landing
+//     keepsake [what it is, line, ...]: given once somebody is like family; only one of a kind, and no use but to be looked at
+//     story   [[line, ...], ...], elder only: the first at ♥, the second at ♥♥; {v}: the place the map opens round
 //     now     [[n, job, line], ...]: line n of their small talk (CONTENT in overworld.js) once that job is done
 //   } } }
+//   GIVES     { place: [at ♥, at ♥♥, at ♥♥♥] }: what they say when they begin to give it; what it does is in overworld.js. The elder's: story
+//   KNOWN     the child's words when nothing is left to be shown
+//   RECALLS   before small talk now and then, at ♥: {v}, something shared (SHARED)
+//   THANKS    [for what they like, for a crop from another world]
+//   ASKS      { place: { ask, answers: [[choice, what they say to it, what they say of it on another day], ...] } }, once, at ♥♥
 // In a line: {v} the name of what is new (the ship, the station, the animal, the building, who the job was for), and of goods from another
 // world {goods}, {Goods} and the world they are {from}.
 // How they talk: they are glad, or they are busy. Nobody asks where the player was, blames, warns, hurries, or speaks of money after a lost ship.
@@ -2321,11 +2328,36 @@ const NEIGHBOURS = {
   SHARED: {
     lost: 'the ship you lost', hurt: 'the day you came in full of holes', ship: 'your {v}', level: 'pilot level {v}', sector: 'the sector you cleared', outpost: 'the outpost you won',
     station: 'your trip to {v}', deep: 'how far out you have been', cargo: 'the {goods} from {from}', away: 'your long flight', order: 'the order you filled', job: 'what you did for {v}',
-    harvest: 'your first harvest', house: 'your bigger house', animal: '{v} in your barn', town: 'the {v}', ring: 'the ring from {v}',
+    harvest: 'your first harvest', house: 'your bigger house', animal: '{v} in your barn', town: 'the {v}', ring: 'the ring from {v}', gift: 'what you brought', taste: 'a taste of {from}',
+  },
+  GIVES: {
+    farmer: ['I make more Fertilizer than I need. Some mornings there will be one at your door.', 'When you land, I will have watered for you. Eight beds, no more. My back has opinions.'],
+    smith: ['Friends pay 10% less gold at this forge. Do not argue.', '20% less gold from now on. I said do not argue.'],
+    trader: ['You get the friend price now. 10% better, buying and selling.', 'Make that 20%. I am going to regret this.', '30%. Nobody else gets that. Nobody.'],
+    leader: ['If an order on the board does not suit you, swap it. Once a day. I will look the other way.', 'Good work should pay. My jobs pay you half as much again from now on.'],
+    child: ['I want to show you something! I found it and did not touch it. I put it on your map. It is a secret, so shh.', 'I found another one! It is on your map. I walked round it four times.'],
+    dock: ['I gave your ship a polish. No reason. She looked like she wanted one.', 'Come down any time, there is a hot cup waiting. You will walk faster for it, all day.'],
+    grower: ['I kept a seed back for you. There is one every day you come by.', 'Two seeds a day now. I grew too many. On purpose.'],
+    wanderer: ['I find more than I can carry. Some mornings I will leave two of something at your door.', 'There was ore up there too. I will put one with the rest for you.'],
+  },
+  THANKS: [['For me? You remembered.', 'My favourite. How did you know? I must have said it a hundred times.', 'I will make it last. No, I will not. Thank you.'], ['{Goods}, from {from}! I have never held one. Thank you.', 'All the way from {from}? I am going to smell it for a while first.', 'So this is {from}. It tastes like somewhere I would like to go.']],
+  KNOWN: 'I wanted to show you something, but you have found them all! You are the best finder.',
+  RECALLS: 'Somebody asked me about {v} today. ',
+  ASKS: {
+    farmer: { ask: 'Tell me something. When you were small, what grew where you lived?', answers: [['Nothing. It was all metal.', 'Then every leaf here is a present. Good.', 'I planted one more row today. For somebody who grew up with metal.'], ['One plant, in a tin.', 'One is plenty, if you talk to it.', 'I have a plant in a tin now. I thought of yours.'], ['Everything. It never stopped.', 'So you know what weeds are. I am sorry.', 'Weeds again. You would have felt right at home.']] },
+    smith: { ask: 'Been wondering. What is the first thing you ever fixed?', answers: [['A toy.', 'Best kind of work. Somebody was happy.', 'Fixed a toy today. Thought of you.'], ['An engine.', 'Hm. And it ran? Good.', 'Heard an engine cough today. You would have known why.'], ['I mostly break things.', 'Somebody has to. Keeps me in bread.', 'Broke a hammer today. You would have been proud.']] },
+    trader: { ask: 'Off the books: what would you never sell?', answers: [['My ship.', 'I will stop making offers, then. For a week.', 'I turned down an offer for your ship today. You are welcome.'], ['A letter from home.', 'Quite right. No price on those.', 'I got a letter today. I put it where you would put yours.'], ['Make me an offer.', 'Ha! I knew I liked you.', 'I told my supplier "make me an offer". I learned that from you.']] },
+    leader: { ask: 'If this town named something after you, what should it be?', answers: [['A bench.', 'Modest. Useful. I like it.', 'I tried out some benches today. For the naming.'], ['A bridge.', 'We only have a few. I will see what falls down.', 'I looked at the bridge and said your name. It fits.'], ['A soup.', 'That is the best answer anybody has given me.', 'Your soup is on the list for the next town meeting. First item.']] },
+    child: { ask: 'What are you scared of? You have to say. I will say too.', answers: [['The dark.', 'Me too! But only the corners.', 'I left my lamp on for you, in case it is dark up there.'], ['Nothing.', 'NOTHING? Not even geese?', 'I met a goose. I was nearly not scared. Like you.'], ['Geese.', 'Everybody should be. They know things.', 'No geese today. I checked, for both of us.']] },
+    elder: { ask: 'Indulge me. What do you listen for, when it is quiet up there?', answers: [['The engine.', 'Yes. You hear it before you know you hear it.', 'It was quiet last night. I listened for your engine.'], ['My own thoughts.', 'Good company, if you are kind to them.', 'I had a thought last night that would have suited you.'], ['Somebody calling.', 'We do call. It just takes a while to get up there.', 'I called up to you last night. Only good evening. Nothing important.']] },
+    dock: { ask: 'You never told me. Does she have a name, your ship? One you use when nobody listens?', answers: [['She does.', 'I will not ask. I will only polish quietly.', 'I said good morning to her. I did not use the name.'], ['Not yet.', 'No rush. She will tell you.', 'She still has not told you her name? She hums a bit on Tuesdays.'], ['I call her names. Several.', 'Ha! She has heard worse from me.', 'I heard what you called her on the way down. She took it well.']] },
+    grower: { ask: 'May I ask? Which do you like better, planting or picking?', answers: [['Planting.', 'Yes. Everything is still possible then.', 'I planted something today and thought: this is the part you like.'], ['Picking.', 'Honest! The basket is the best part.', 'I left the lowest branch full. For somebody who likes picking.'], ['Watching.', 'Oh, you are one of us.', 'I watched a bud for an hour today. You would have stayed for two.']] },
+    wanderer: { ask: 'So. If you had one free day and no ship, which way would you walk?', answers: [['Uphill.', 'Good view, bad knees. I respect it.', 'I went uphill today. Your way. My knees say hello.'], ['Along the water.', 'Best way there is. It never asks where you are going.', 'I walked along the water today and left you half of the view.'], ['Nowhere. I would sit.', 'That is the longest walk of all.', 'I sat today, like you said. Got further than I thought.']] },
   },
   WORLDS: {
     mira: {
       dock: {
+        keepsake: ['the scorched bolt', 'I pulled this out of your ship, the first bad night. I put a frame on it.', 'It belongs in your house, not in my drawer. You are family now. That is how it is.'],
         first: 'First time down? Watch the third plate, it wobbles.',
         greet: ['There she is. And there you are. Good.', 'Smooth as butter. Pad is yours.', 'Plates are swept. Mind the third one.', 'I heard you before I saw you. Good engine, that.', 'Welcome down. Kettle is on, if you want it.'],
         news: {
@@ -2340,6 +2372,7 @@ const NEIGHBOURS = {
         },
       },
       farmer: {
+        keepsake: ['Mara\'s quilt', 'I had some evenings, and some wool. It has carrots on it. Do not laugh.', 'It is for cold nights. You are one of ours, and ours do not get cold.'],
         news: {
           away: ['Beds are fine. Beds are patient. Look at the tomatoes.', 'Nothing here minds waiting. I went by your fence now and then, just to look.'],
           harvest: ['Your first harvest! Hold on to one of them. I still have mine, in a jar.', 'That came out of your own ground. Good, isn\'t it?'],
@@ -2352,6 +2385,7 @@ const NEIGHBOURS = {
         },
       },
       smith: {
+        keepsake: ['Bram\'s iron rose', 'Made this. Took nine tries. The other eight are doorstops.', 'Hang it somewhere. Family gets the good one.'],
         now: [[0, 'q_stone', 'Forge is warm now. Sit if you like.']],
         news: {
           hurt: ['Saw your hull. Honest dents, those. You brought her home on it.', 'Rook gave me a plate of yours to flatten. I kept the bolt. Nice bolt.'],
@@ -2365,6 +2399,7 @@ const NEIGHBOURS = {
         },
       },
       trader: {
+        keepsake: ['Tessa\'s first coin', 'The first coin I ever earned. I have been offered silly money for it.', 'It is not for sale. So I am giving it to you. Do not tell anyone I did that.'],
         news: {
           cargo: ['{Goods}! Nobody here has had those in months. Double, and I am still smiling.', '{Goods} from {from}? Put the crate down gently. I pay double.'],
           order: ['You filled that order before I could. I am impressed, and a little annoyed.', 'Orders out on time. You are giving this town ideas.'],
@@ -2377,6 +2412,7 @@ const NEIGHBOURS = {
         },
       },
       leader: {
+        keepsake: ['the old key to the town', 'It opens nothing. We never had a gate. My mother was mayor, and she gave it to me.', 'It goes to somebody the town could not do without. Hold out your hand.'],
         news: {
           sector: ['I read it out in the square. A whole sector. People clapped, and then they had soup.', 'Another sector clear. I had a speech ready. It is mostly thank you.'],
           job: ['{v} has not stopped talking about what you did.', 'I wrote it in the town book: "Helped {v}." It is a good page.'],
@@ -2389,6 +2425,7 @@ const NEIGHBOURS = {
         },
       },
       child: {
+        keepsake: ['Pip\'s drawing of you', 'It is you and me and your ship! The big one is the ship. The very big one is me.', 'You have to hang it up. It is a rule for families.'],
         now: [[3, 'q_core_mira', 'You were INSIDE the big ship by the lake! I would not have been scared either.']],
         news: {
           ship: ['It is BIGGER! Does it have a name? Can I choose it?', 'A {v}! I drew it already. The wings are a bit wrong.'],
@@ -2402,6 +2439,8 @@ const NEIGHBOURS = {
         },
       },
       elder: {
+        story: [['The first night down here there was no pad and no town. Eleven of us, and one pot.', 'Somebody walked off to look for water and found {v} instead. We ate late that night, and nobody minded. I will show you where it is.'], ['There was a pilot who only ever landed in the rain. She said it washed the stars off.', 'She used to sit by {v} until she was dry. Go and see it some time. Take your time about it.']],
+        keepsake: ['Wen\'s clock', 'It came down with the first haulers. It has been wrong ever since. Kindly wrong, never early.', 'I would like to know it ticking in your house. Mine is quiet enough for one who has a family next door.'],
         news: {
           lost: ['I lost two. You sit down, you have soup, you get another.', 'My first one is still up there somewhere. I say good night to her. You will, too.'],
           ring: ['The ring of {v}. My grandmother had a song about it. I only know the end.', 'Another one found. They waited a long time for somebody with your patience.'],
@@ -2414,6 +2453,7 @@ const NEIGHBOURS = {
         },
       },
       grower: {
+        keepsake: ['Lina\'s pressed flower', 'The first flower that ever opened in my orchard. I pressed it the day it fell.', 'I always wondered who I was saving it for. It was you.'],
         news: {
           cargo: ['{Goods}! Look at the colour of them. {from} must smell wonderful.', 'Could I keep one seed from the {goods}? Just to look at.'],
           harvest: ['I saw your first harvest go by. You carried it like glass.', 'Your first ones are in! The second lot always tastes braver.'],
@@ -2426,6 +2466,7 @@ const NEIGHBOURS = {
         },
       },
       wanderer: {
+        keepsake: ['Juno\'s spoon', 'You remember the spoon. I found it on the longest walk I ever took.', 'I would like it to stay in one place now. Your place. I can visit it.'],
         now: [[1, 'q_wood', 'Bridge does not creak any more. I will have to find something new to complain about.']],
         news: {
           job: ['So you helped {v}. Now I am the only one round here with nothing done.', 'I watched you work for {v}. Very tiring. I had to sit down.'],
@@ -2442,6 +2483,7 @@ const NEIGHBOURS = {
     // The other worlds so far: their dock hand, a line a thing, and small talk that a job has changed.
     cinder: {
       dock: {
+        keepsake: ['the glass boot nail', 'It came out of my boot, melted into a drop. Look, there is a bubble in it.', 'A pad hand gives that away once. You are family. Take it.'],
         first: 'First time on Cinder? Boots on, and walk like you mean it.', greet: ['Plates are hot. You are welcome all the same.', 'Good landing. The ash hardly moved.', 'Down safe. The forge heard you, I think.'],
         news: {
           lost: ['You are standing on my pad. That is all I wanted to see today.'], hurt: ['Seen worse go into the forge and come out singing. Leave her here.'], ship: ['A {v}. She will look good in this light.'], cargo: ['{Goods}, uncooked! Quick, before the plates get them.'],
@@ -2449,41 +2491,60 @@ const NEIGHBOURS = {
         },
       },
       wanderer: { now: [[1, 'c_beams', 'New beams under the bridge. Ashra stands on it now and looks pleased.']] },
+      elder: {
+        story: [['When the cone was still warm we slept in shifts, so that somebody could always hear it breathe.', 'I was the one who walked out and saw {v} first. I thought it was a dream. It is still there. Give me your map.'], ['My brother tamed a fire once. He fed it one stick a day and it followed him about.', 'It went to sleep beside {v}. I never had the heart to look. You might.']],
+      },
     },
     sorn: {
       dock: {
+        keepsake: ['Tarq\'s jar of first sand', 'The sand of the very first day I swept this pad. I kept it, so I would know when I was done.', 'I am never going to be done. So it is yours. Family looks after that sort of thing.'],
         first: 'Welcome to Sorn. The sand gets in everything. You will like it.', greet: ['Set down like a feather. The dunes did not even look up.', 'Pad is swept. That is the third time today.', 'Good wind for landing. Come into the shade.'],
         news: {
           lost: ['Sit in the shade. Drink something. You are here, and that is the good news.'], hurt: ['Half of Sorn is built out of ships like that. Yours I will mend.'], ship: ['A {v}! No sand in her yet. Let me enjoy that for a moment.'], cargo: ['{Goods} from {from}! Zafira will hear of it before you reach the gate.'],
           away: ['The dunes moved. Your place did not. I saw to it.'], sector: ['The caravans have a new song. You are in the second verse.'], deep: ['There is dust on you older than our sea. Where does one find that?'], station: ['{v}. The caravans talk about it at night. Now I know somebody who was there.'],
         },
       },
+      elder: {
+        story: [['My grandmother remembered the sea. She said it left politely, a step a year.', 'The last of it was seen near {v}. I will mark it for you. Take a shell, if there is one.'], ['A caravan got lost here for a whole summer, and nobody in it was sorry.', 'They made their camp at {v}. They say the kettle is still warm. It is not. But go and look.']],
+      },
     },
     dusk: {
       dock: {
+        keepsake: ['the first pad lamp', 'The lamp I had out for you the first time you landed. I changed the wick. Nothing else.', 'Put it in your window. Then I can see from here that my family is home.'],
         first: 'First time on Dusk? Small steps. The plates are friendlier than they look.', greet: ['Lamps saw you first, then I did. Welcome.', 'Clean landing. Not a crack in the ice.', 'Come in out of the dark. The stove is lit.'],
         news: {
           lost: ['You are cold, and you are here. The second one matters. There is tea.'], hurt: ['She came in sparking. Pretty, over the snow. I will close her up tonight.'], ship: ['A {v}. I will warm her lines myself, the first night.'], cargo: ['{Goods}! Something from {from}, out here. Rurik will want to hold them.'],
           away: ['I left the pad lamps on. No reason. They look nice.'], sector: ['A whole sector gone quiet. Warden Vale read it out twice.'], deep: ['You have been where it is darker than here. I did not know there was such a place.'], station: ['You saw {v}? I hear they have daylight there. What do they do with it all?'],
         },
       },
+      elder: {
+        story: [['We were nine lanterns in the snow, that first winter. We counted them every evening, out loud.', 'One stood by {v}, all by itself, and it never went out. Here, I will put it on your map.'], ['There was a man who taught the wind a tune. It only learned the first half.', 'You can hear it by {v} on a still night. He would be pleased if you hummed the rest.']],
+      },
     },
     vesper: {
       dock: {
+        keepsake: ['Cal\'s braided vine', 'It grew round your landing leg one night. I did not cut it. I braided it.', 'It still flowers, once a year. It has chosen its family, and so have I.'],
         first: 'Welcome to Vesper. If something green holds on to your boot, just ask it nicely.', greet: ['Pad is clear. The vines and I had words.', 'Good landing. The canopy closed right behind you.', 'Down in one piece, and dry. That is rare here.'],
         news: {
           lost: ['You walked off that pad on your own feet. Best thing I saw all week.'], hurt: ['A vine has started on that hole already. I will be quicker than the vine.'], ship: ['A {v}! The whole garrison found a reason to walk past.'], cargo: ['{Goods} from {from}! Mirela is already on her way. I can hear the coins.'],
           away: ['The jungle tried to have your pad. I said it was taken.'], sector: ['The garrison stood up for you. A whole sector. Even the captain smiled, nearly.'], deep: ['Nothing grows on that hull. You have been very far out.'], station: ['{v}! Do they have trees there? No? What do they listen to at night?'],
         },
       },
+      elder: {
+        story: [['The crystals hummed before we came. We thought it was the ship. We took the ship apart. It was not the ship.', 'It was loudest by {v}. I will draw it on your map. Stand still when you get there.'], ['A tree here let me sleep in it once, for a week. I never learned its name, and it never asked for mine.', 'It showed me the way to {v}. I will show you.']],
+      },
     },
     selene: {
       dock: {
+        keepsake: ['a footprint in glass', 'Your first step on my pad. I poured glass into it before the dust could move.', 'They keep for ever, up here. So does family. Here.'],
         first: 'First time on Selene? Take small steps. The big ones go further than you think.', greet: ['Soft landing. Hardly any dust. Thank you for that.', 'Seals are green. Welcome in.', 'Dust is down, lights are up. Come on in.'],
         news: {
           lost: ['Vitals good. Pilot good. That is the whole list. Welcome in.'], hurt: ['I count eleven holes, and one pilot. The pilot is the part we cannot print.'], ship: ['A {v}. I have cleaned my visor to look at her.'], cargo: ['{Goods} from {from}! Fresh! Okoro is going to need to sit down.'],
           away: ['Your footprints are still by the pad. They keep, up here.'], sector: ['We watched the sector go quiet on the big screen. Somebody cheered. It was me.'], deep: ['Your log goes off the end of our chart. We are printing a longer one.'], station: ['{v}! We can see it from the dome on a good night. Now I will wave.'],
         },
+      },
+      elder: {
+        story: [['Three tents and a drill, and the first thing we built was a table. You need somewhere to put your elbows.', 'The evening it was done we walked out to {v} and sat down in the dust, all three of us. I will mark it for you.'], ['We had one record and no player. So one of us sang it. Every evening, scratches and all.', 'He sang best out by {v}. No air, no sound. We clapped anyway. Go and see it.']],
       },
     },
   },
@@ -16613,6 +16674,7 @@ const OVERWORLD = (() => {
     for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats', 'plots', 'marks', 'sprinklers', 'lanterns', 'domes', 'chest', 'town', 'told']) if (!isObj(sv[k])) sv[k] = {};
     const L = sv.last; if (!isObj(L) || !(L.t >= 0) || !['seen', 'hold', 'often'].every(k => isObj(L[k])) || !Array.isArray(L.hulls)) delete sv.last; sv.news = Array.isArray(sv.news) ? sv.news.filter(q => isObj(q) && NEIGHBOURS.SHARED[q.k] && q.b > 0 && q.n > 0).slice(0, NEWS) : [];
     for (const k in sv.told) if (!Array.isArray(sv.told[k])) delete sv.told[k];
+    if (!isObj(sv.bond)) sv.bond = {}; for (const k in sv.bond) if (!isObj(sv.bond[k])) delete sv.bond[k];
     sv.house = clamp(sv.house | 0, 1, 3); for (const k of Object.keys(sv.chest)) if (!GD(k) || !(sv.chest[k] > 0)) delete sv.chest[k]; for (const k of Object.keys(sv.town)) if (!TOWN[k] || !(sv.town[k] > 0)) delete sv.town[k];
     sv.tilled = Array.isArray(sv.tilled) ? sv.tilled.filter(i => Number.isInteger(i) && i >= 0 && i < MW * MH) : [];
     sv.tilled = Array.from(new Set(sv.tilled));
@@ -17244,7 +17306,7 @@ const OVERWORLD = (() => {
       if (ripe(c)) delete c.over; else if (R && R.grime) c.over = by ? 0 : Math.min(3, (c.over | 0) + (sv.weather === 'ash' ? 2 : 1));
     } }
     milk(sv.barn, sv.day); const brought = lands.slice(1).reduce((n, { tract }) => n + harvestLand(tract, sv.day), 0); if (sv.orders) fillOrders(world);
-    const news = [buildTown(world), tickEvents(world), brought && brought + ' crops brought to your barn'].filter(Boolean).join('. '), due = (sv.orders || []).filter(o => o.until === sv.day).map(o => many(o.n, o.k)).join(', ');
+    const news = [buildTown(world), tickEvents(world), atTheDoor(world), brought && brought + ' crops brought to your barn'].filter(Boolean).join('. '), due = (sv.orders || []).filter(o => o.until === sv.day).map(o => many(o.n, o.k)).join(', ');
     if (sv.flags.mayor) { const levy = 15 * farmsOwned(world) + 20; s_credits(world, levy); sv.stats.levy = (sv.stats.levy | 0) + levy; }
     if (world.state) notice(world, world.state); rebuildSolid(world); clearSpots(world); settleFolk(world); freshModels(world); at.player.freeing = true;   // something new may stand where he does
     world.card = { text: 'Day ' + sv.day, sub: (R && !old ? R.card + (news ? '. ' + news : '') : news || (sv.weather !== 'clear' ? WD.sub : viaSleep ? 'You slept well' : 'A new morning')) + (due ? '. Last day for an order: ' + due : ''), t: 3.2 };
@@ -18463,13 +18525,14 @@ const OVERWORLD = (() => {
     });
   }
   const boardText = (world) => jobList(world).map(j => j.mark + j.text + ' — ' + j.pay + (j.state && ' (' + j.state + ')')).join('\n');
-  function openHall(world, s, tab) {
+  function openHall(world, s, tab, swap) {
     const sv = world.sv, el = mayorEligible(world), farms = farmsOwned(world), total = landOf(world).length, mayor = sv.flags.mayor;
     if (!sv.orders) fillOrders(world);
     const d = { name: world.byId.hall.name + ' (' + world.def.name + ')', shop: true, tabs: [['orders', 'Orders'], ['jobs', 'Town jobs'], ['standing', 'Standing'], ...(mayor ? [['projects', 'Projects']] : [])], slot: 3, foot: talkKey(world, 3), tab: tab || 'orders', open: t => openHall(world, s, t), rows: [] };
     if (d.tab === 'orders') {
-      d.text = 'Paid on delivery, from your bag and the ship\'s hold.';
-      for (const o of sv.orders) { const have = Math.min(o.n, stock(world, s, o.k)); d.rows.push({ order: o, mode: 'deliver', label: GD(o.k).em + ' ' + many(o.n, o.k) + (o.kind === 'haul' ? ' from ' + WORLD_DEFS[SEEDS[o.k].home].name : '') + ' · ' + o.pay + '◈', sub: (o.until === sv.day ? '⚠ ' : '') + o.who + ' · ' + daysLeft(sv, o) + ' · have ' + have + '/' + o.n, hot: o.until === sv.day, acts: [['deliver', 'Deliver', 76, have >= o.n ? GREEN : DIM]] }); }
+      d.text = swap ? 'Which one would you rather not see again?' : 'Paid on delivery, from your bag and the ship\'s hold.';
+      if (friendAt(world, 3) && sv.swapped !== sv.day) d.foot = [...d.foot, swap ? ['keep', 'Keep them', '#cfd6e0'] : ['choose', 'Swap one today', GREEN]];
+      for (const o of sv.orders) { const have = Math.min(o.n, stock(world, s, o.k)); d.rows.push({ order: o, mode: 'deliver', label: GD(o.k).em + ' ' + many(o.n, o.k) + (o.kind === 'haul' ? ' from ' + WORLD_DEFS[SEEDS[o.k].home].name : '') + ' · ' + o.pay + '◈', sub: (o.until === sv.day ? '⚠ ' : '') + o.who + ' · ' + daysLeft(sv, o) + ' · have ' + have + '/' + o.n, hot: o.until === sv.day, acts: [swap ? ['swap', 'Swap', 76, GOLD] : ['deliver', 'Deliver', 76, have >= o.n ? GREEN : DIM]] }); }
     } else if (d.tab === 'jobs') {
       d.text = 'Talk to the giver to take a job or hand it in.';
       for (const j of jobList(world)) d.rows.push({ label: j.mark + j.text, sub: j.pay + (j.state && ' · ' + j.state), acts: [] });
@@ -18494,11 +18557,12 @@ const OVERWORLD = (() => {
     const cost = c => { const no = lacks(world, s, c), of = (have, need, txt) => (no && have < need ? have + '/' : '') + need + txt; return (no ? '✕ have ' : '') + goodsOf(c).map(k => of(stock(world, s, k), c[k], ' ' + GOODS[k].name) + ' · ').join('') + of(s.credits | 0, c.credits, '◈'); };
     const hits = (node, l) => { const n = hitsOf(node, s, l), b = bonusOf(node, s, l); return n + (n > 1 ? ' hits' : ' hit') + ' a ' + node + (b ? ', +1 ' + NODES[node].yield : ''); };
     const does = { hoe: l => ['1 bed', '3 beds', '3×3 beds'][l - 1] + ' a swing', can: l => ['', 'waters 3, ', 'waters 3×3, '][l - 1] + 'holds ' + (CAN_HOLDS[l - 1] + (hasRing('sorn', s) ? 6 : 0)), axe: l => hits('tree', l), pick: l => hits('rock', l) };
-    const rows = TOOL_IDS.map(id => { const l = level(id, s), c = LEVELS[l + 1], name = id[0].toUpperCase() + id.slice(1);   // the dots under the icon are the level
+    const cut = forgeCut(world), off = c => c && { ...c, credits: Math.round(c.credits * cut) };
+    const rows = TOOL_IDS.map(id => { const l = level(id, s), c = off(LEVELS[l + 1]), name = id[0].toUpperCase() + id.slice(1);   // the dots under the icon are the level
       return c ? { id, mode: 'upgrade', cost: c, icon: [id, l + 1], label: name + ' ' + l + ' → ' + (l + 1) + ' · ' + does[id](l + 1), sub: cost(c), acts: [['upgrade', 'Upgrade', 76, lacks(world, s, c) ? DIM : GREEN]] } : { id, icon: [id, l], label: name + ' · ' + does[id](l), sub: 'the best there is', acts: [] }; });
-    const R = ruleOf(world), piece = (id, gives, late) => rows.push({ id, mode: 'piece', cost: PIECES[id].cost, late, em: GOODS[id].em, label: GOODS[id].name + ' · ' + gives, sub: late ? '✕ needs the level 3 can first' : cost(PIECES[id].cost), acts: [['piece', 'Buy', 76, late || lacks(world, s, PIECES[id].cost) ? DIM : GREEN]] });
+    const R = ruleOf(world), piece = (id, gives, late, price = off(PIECES[id].cost)) => rows.push({ id, mode: 'piece', cost: price, late, em: GOODS[id].em, label: GOODS[id].name + ' · ' + gives, sub: late ? '✕ needs the level 3 can first' : cost(price), acts: [['piece', 'Buy', 76, late || lacks(world, s, price) ? DIM : GREEN]] });
     if (R && R.piece) piece(R.piece, PIECES[R.piece].gives); piece('sprinkler', sprayText(world), level('can', s) < 3);
-    openDialog(world, { name: world.def.folk[1].name + '\'s ' + world.byId.h6.name, shop: true, slot: 1, foot: talkKey(world, 1), rows, text: 'Tools travel with you. Paid from your bag and the hold.' });
+    openDialog(world, { name: world.def.folk[1].name + '\'s ' + world.byId.h6.name, shop: true, slot: 1, foot: talkKey(world, 1), rows, text: 'Tools travel with you. Paid from your bag and the hold.' + (cut < 1 ? ' Friends pay ' + Math.round(100 - cut * 100) + '% less gold.' : '') });
   }
   // Where a dome over bed i can stand: on it, or beside it if another dome is in the way. -1: no room.
   const domeSpot = (world, i) => [i, i - 1, i + 1, i - MW, i + MW, ...around(i, MW)].find(j => !near(world.sv, 'dome', j, 2)) ?? -1;
@@ -18523,6 +18587,7 @@ const OVERWORLD = (() => {
   //   sv.last   { t: clock(), seen: { kind: a count, or a bit for each }, hulls: [key], hold: { good: n }, often: { kind: how often it was news }, calls: greetings so far }
   //   sv.news   [{ k: kind, v: what, n: the how manieth of its kind, b: it came with the b-th lot of news, by: who has said it, a bit a place }], newest first
   //   sv.told   { id: ['kind:what', ...] }: what was talked about with whom, a kind once, the latest first
+  //   sv.bond   { id: { up: the step they have spoken of, 4 once the keepsake is given, ans: what the hero told of himself, day: when } }
   const NEWS = 8, HARD = 0.5, rowOf = (world, def) => (NEIGHBOURS.WORLDS[world.key] || {})[NEIGHBOURS.PLACES[def.slot]] || {}, clockOf = s => (s.clock0 || 0) + (s.t || 0);
   const bits = (list, f) => list.reduce((m, x, i) => f(x) ? m | 1 << i : m, 0), abroadIn = (world, s) => Object.fromEntries(cargoKeys().filter(k => GD(k).home && GD(k).home !== world.key && held(s, k)).map(k => [k, held(s, k)])), hullOf = s => ((s.ships || []).find(q => q.id === s.activeShipId) || {}).hullKey;
   const seenNow = (world, s) => { const { sv } = world; return {
@@ -18542,16 +18607,81 @@ const OVERWORLD = (() => {
   }
   // The news somebody has not talked about yet, the latest first, then what matters most to them; nobody is told what was done for themselves.
   const cares = (world, def, q) => (rowOf(world, def).news || {})[q.k] && !(q.by & 1 << def.slot) && !(q.k === 'job' && q.v === def.id);
-  const hasNews = (world, def) => def.slot >= 0 && !world.host && world.sv.news.some(q => cares(world, def, q));
+  const hasNews = (world, def) => def.slot >= 0 && !world.host && (world.sv.news.some(q => cares(world, def, q)) || !!nextStep(world, def));
   function newsFor(world, def) { const order = Object.keys(rowOf(world, def).news || {}); return world.sv.news.filter(q => cares(world, def, q)).sort((a, b) => b.b - a.b || order.indexOf(a.k) - order.indexOf(b.k))[0]; }
   function inWords(world, text, k, v) {
-    const name = v == null ? '' : k === 'ship' ? CONFIG.hulls[v].name : k === 'station' ? ForgeWorld.getStations().find(q => q.id === v).name : k === 'job' ? world.def.folk.find(f => f.id === v).name : k === 'town' ? TOWN[v].name.toLowerCase() : k === 'ring' ? WORLD_DEFS[v].name : String(v), goods = GD(v) ? many(2, v).slice(2).toLowerCase() : '';
-    return text.replace(/\b(A|a) \{v\}/g, (all, a) => (/^[AEIOU]/.test(name) ? a + 'n ' : a + ' ') + name).replace(/\{v\}/g, name).replace(/\{goods\}/g, goods).replace(/\{Goods\}/g, goods && goods[0].toUpperCase() + goods.slice(1)).replace(/\{from\}/g, goods && WORLD_DEFS[GD(v).home].name);
+    const name = v == null ? '' : k === 'ship' ? CONFIG.hulls[v].name : k === 'station' ? ForgeWorld.getStations().find(q => String(q.id) === String(v)).name : k === 'job' ? world.def.folk.find(f => f.id === v).name : k === 'town' ? TOWN[v].name.toLowerCase() : k === 'ring' ? WORLD_DEFS[v].name : String(v), goods = GD(v) ? many(2, v).slice(2).toLowerCase() : '';
+    return text.replace(/\b(A|a) \{v\}/g, (all, a) => (/^[AEIOU]/.test(name) ? a + 'n ' : a + ' ') + name).replace(/\{v\}/g, name).replace(/\{goods\}/g, goods).replace(/\{Goods\}/g, goods && goods[0].toUpperCase() + goods.slice(1)).replace(/\{from\}/g, goods && GD(v).home ? WORLD_DEFS[GD(v).home].name : '');
   }
-  function share(world, def, k, v) { const was = world.sv.told[def.id] || []; world.sv.told[def.id] = [v == null ? k : k + ':' + v, ...was.filter(q => q.split(':')[0] !== k)]; }
+  // The first time something of a kind is shared they are closer for it.
+  function share(world, def, k, v) { const { told, friend } = world.sv, was = told[def.id] || []; if (!was.some(q => q.split(':')[0] === k)) friend[def.id] = (friend[def.id] | 0) + SHARE; told[def.id] = [v == null ? k : k + ':' + v, ...was.filter(q => q.split(':')[0] !== k)]; }
   // Somebody says their next piece of news: the words, or null.
   function tell(world, def) { const q = hasNews(world, def) && newsFor(world, def); if (!q) return null; const l = rowOf(world, def).news[q.k]; q.by |= 1 << def.slot; share(world, def, q.k, q.v); return inWords(world, l[(q.n - 1) % l.length], q.k, q.v); }
   const smallTalk = (world, def, i) => { const q = (rowOf(world, def).now || []).find(q => q[0] === i && world.sv.quests[q[1]] === 2); return q ? q[2] : def.chat[i]; };
+  const inShort = (world, told) => { const [k, ...v] = told.split(':'); return NEIGHBOURS.SHARED[k] ? inWords(world, NEIGHBOURS.SHARED[k], k, v.length ? v.join(':') : null) : ''; };
+
+  // ── growing closer: a heart at 5, 15 and 30 points; like family with 30 and five kinds of things shared ──
+  // What each place in life gives at the first and second heart holds on every world. Nothing here ever lowers a heart.
+  const SHARE = 4, FAMILY = 5, MORNINGS = 1 / 3, BEDS = 8;
+  const friendAt = (world, slot) => friendLvl(world.sv, world.def.folk[slot].id), forgeCut = world => 1 - 0.1 * Math.min(2, friendAt(world, 1));
+  // The next step somebody has still to speak of, or 0. A step at which nothing new is given has no words.
+  function nextStep(world, def) {
+    const lvl = friendLvl(world.sv, def.id); if (!lvl) return 0; const { up = 0 } = world.sv.bond[def.id] || {}, R = rowOf(world, def), G = NEIGHBOURS.GIVES[NEIGHBOURS.PLACES[def.slot]] || R.story || [];
+    for (let n = up + 1; n <= lvl; n++) if (G[n - 1]) return n; return up < 4 && lvl === 3 && R.keepsake && (world.sv.told[def.id] || []).length >= FAMILY ? 4 : 0;
+  }
+  // They speak of it: the words. What is given once is given here.
+  function takeStep(world, def, n) {
+    const sv = world.sv, R = rowOf(world, def); (sv.bond[def.id] = sv.bond[def.id] || {}).up = n;
+    if (n === 4) { say(def.name + ' gave you ' + R.keepsake[0] + '.', '#ffb3c6', 4); return R.keepsake.slice(1); }
+    if (def.slot === 4) return [showFind(world) ? NEIGHBOURS.GIVES.child[n - 1] : NEIGHBOURS.KNOWN];
+    if (def.slot === 5) { const name = showPlace(world, n).replace(/^The /, 'the '); say('Your map opens round ' + name + '.', '#ffd98a', 4); return R.story[n - 1].map(l => l.replace(/\{v\}/g, name)); }
+    return [NEIGHBOURS.GIVES[NEIGHBOURS.PLACES[def.slot]][n - 1]];
+  }
+  // f(the land e lies on), with the grid set to its size
+  function onLandOf(top, e, f) { if (top.areas) return inArea(top, e.area || top.areas.L.home, f); const size = [MW, MH]; [MW, MH] = top.plan.size; try { return f(top); } finally { [MW, MH] = size; } }
+  // The child: a wreck nobody has seen yet is on the map.
+  function showFind(world) {
+    const top = topOf(world), e = [...top.E, ...Object.values((top.areas || {}).away || {}).flat()].find(e => e.kind === 'site' && !e.event && !isGone(top, e) && !onLandOf(top, e, there => foundOut(there, e))); if (e) top.sv.marks[e.id] = 1; return !!e;
+  }
+  // The elder: the map opens round a landmark, one not yet found if there is one. It is still there to be found. Its name.
+  function showPlace(world, n) {
+    const top = topOf(world), e = top.marks.find(e => !top.sv.flags[e.id] && !onLandOf(top, e, there => known(there, e.tx, e.ty))) || top.marks[n - 1]; onLandOf(top, e, there => see(there, e.tx, e.ty, VISTA)); return e.name;
+  }
+  // Left at the door on some mornings. What the card says of it.
+  function atTheDoor(world) {
+    const { sv, def: { folk } } = world, out = [], put = (f, goods) => { for (const [k, n] of goods) inv(sv, k, n); out.push(folk[f].name + ' left ' + goods.map(([k, n]) => n + ' ' + GD(k).name).join(' and ') + ' at your door'); }, far = friendAt(world, 8);
+    if (friendAt(world, 0) && Math.random() < MORNINGS) put(0, [['fertilizer', 1]]);
+    if (far && Math.random() < MORNINGS) put(8, [[['berry', 'wood', 'stone'][Math.floor(Math.random() * 3)], 2], ...(far > 1 ? [['ore', 1]] : [])]);
+    return out.join('. ');
+  }
+  // When he lands: dry beds are watered, a hot cup waits.
+  function welcomeHelp(world) {
+    const { sv, def: { folk } } = world, dry = friendAt(world, 0) > 1 ? Object.values(sv.crops).filter(c => !c.wet && !ripe(c)).slice(0, BEDS) : [];
+    for (const c of dry) c.wet = 1; if (dry.length) say(folk[0].name + ' has watered ' + (dry.length > 1 ? dry.length + ' beds' : 'a bed') + ' for you.', '#9fd0ff', 4);
+    if (friendAt(world, 6) > 1 && sv.flags.fed !== sv.day) { sv.flags.fed = sv.day; say(folk[6].name + ' has a hot cup for you: you walk faster today.', '#ffd98a', 4); }
+  }
+  // At the second heart they ask something, once. The answer comes back on another day.
+  function askHim(world, npc) {
+    const { def, menu = null } = npc, sv = world.sv, q = NEIGHBOURS.ASKS[NEIGHBOURS.PLACES[def.slot]], b = sv.bond[def.id];
+    openDialog(world, { name: def.name, npc, text: q.ask, choices: q.answers.map(([mine, theirs], i) => [mine, () => { b.ans = i; b.day = sv.day; openDialog(world, { name: def.name, npc, lines: [theirs], li: 0, text: theirs, then: menu }); }]) });
+  }
+  // Small talk, the i-th: every third has the town's regard before it, every third something shared; in place of every sixth, what the hero told of himself.
+  function chatOf(world, def, i) {
+    const { bond: { [def.id]: b = {} }, told: { [def.id]: told = [] }, day } = world.sv, l = smallTalk(world, def, i % def.chat.length), about = told.find(q => q.split(':')[0] !== 'lost');
+    if (i % 6 === 3 && b.ans != null && b.day < day) return NEIGHBOURS.ASKS[NEIGHBOURS.PLACES[def.slot]].answers[b.ans][2];
+    return (i % 3 === 1 ? GREET[standing(world)] || '' : i % 3 === 2 && about && friendLvl(world.sv, def.id) ? NEIGHBOURS.RECALLS.replace('{v}', inShort(world, about)) : '') + l;
+  }
+  // What the hero could give today: what they like, and of the crops of other worlds the one he has most of.
+  function giftsFor(world, s, def) {
+    const like = LIKES[def.slot].indexOf('crop') === 0 ? world.def.crops[+LIKES[def.slot][4]] : LIKES[def.slot], far = Object.keys(SEEDS).filter(k => SEEDS[k].home !== world.key && stock(world, s, k)).sort((a, b) => stock(world, s, b) - stock(world, s, a))[0];
+    return world.sv.gifted[def.id] === world.sv.day ? [] : [...((world.sv.inv[like] | 0) > 0 ? [like] : []), ...(far ? [far] : [])];
+  }
+  function giveTo(world, s, npc, k) {
+    const { def, menu = null } = npc, sv = world.sv, taste = !!SEEDS[k] && SEEDS[k].home !== world.key, l = NEIGHBOURS.THANKS[+taste], text = inWords(world, l[sv.day % l.length], 'taste', k);
+    spend(world, s, k, 1); sv.gifted[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 3; share(world, def, taste ? 'taste' : 'gift', taste ? k : null); floatText(npc.x, npc.y - 30, '♥ ' + def.name, '#ff8fb0'); sfx('ow_harvest');
+    openDialog(world, { name: def.name, npc, lines: [text], li: 0, text, then: menu });
+  }
+
   // The dock hand is at the pad when somebody lands, whatever the hour: looks up, takes two steps towards him and says a line about this flight. No tap, nothing to close.
   // world.hail: { n, first, t: s since the picture came, text, till }. Whoever walks off before has not heard it, and is told in a talk.
   const HAIL = { from: 4.2, to: 2.6, wait: 0.4, lasts: 5, far: 7 };   // tiles from the hero, seconds
@@ -18572,25 +18702,24 @@ const OVERWORLD = (() => {
   // ── dialog ───────────────────────────────────────────────────────────────
   function openDialog(world, d) { if (d.npc) world.player.talk = 1.9; world.player.carry = null; d.shown = 0; world.dlg = d; world.player.path = null; world.player.act = null; world.player.work = null; world.player.queue = null; sfx('ow_talk'); }
   const untold = (world, def) => def.slot === 0 && !!ruleOf(world) && !world.sv.flags.rule_told;   // the farmer explains the world's rule, once
-  function openTalk(world, s, npc) {
+  function openTalk(world, s, npc, told) {
     const { menu = null } = npc; if (world.host) { npc.talkT = 3; return world.host.talk(npc); } if (npc.met) { npc.talkT = 3; return openMet(world, s, npc.met); }
     const def = npc.def, sv = world.sv, q = def.quest && world.def.quests[def.quest], st = def.quest ? (sv.quests[def.quest] | 0) : 2;
     npc.talkT = 3; npc.path = null;
     const lines = (arr, then) => openDialog(world, { name: def.name, npc, lines: arr, li: 0, text: arr[0], then });
     if (untold(world, def)) { sv.flags.rule_told = 1; lines(ruleOf(world).tell, null); return; }
     // friendship: first chat of the day is worth a point; growers hand a friend a seed
-    if (sv.talked[def.id] !== sv.day) { sv.talked[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 1; if (def.gift && friendLvl(sv, def.id) >= 1) { s.seedBag[def.gift] = (s.seedBag[def.gift] | 0) + 1; say(def.name + ' slips you a ' + SEEDS[def.gift].name.toLowerCase() + ' seed.', '#9fd36a'); } }
+    if (sv.talked[def.id] !== sv.day) { sv.talked[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 1; if (def.gift && friendLvl(sv, def.id) >= 1) { const n = Math.min(2, friendLvl(sv, def.id)); s.seedBag[def.gift] = (s.seedBag[def.gift] | 0) + n; say(def.name + ' slips you ' + (n > 1 ? 'two ' : 'a ') + SEEDS[def.gift].name.toLowerCase() + (n > 1 ? ' seeds.' : ' seed.'), '#9fd36a'); } }
     if (def.gift && !sv.flags['gift_' + def.id]) { sv.flags['gift_' + def.id] = 1; s.seedBag[def.gift] = (s.seedBag[def.gift] | 0) + 3; lines(['New neighbour! Here, take some ' + SEEDS[def.gift].name.toLowerCase() + ' seeds. They like this soil.'], null); say('+3 ' + SEEDS[def.gift].name + ' seeds', '#9fd36a'); return; }
+    const step = told ? 0 : nextStep(world, def); if (step) { floatText(npc.x, npc.y - 30, '♥'.repeat(step), '#ff8fb0'); lines(takeStep(world, def, step), () => openTalk(world, s, npc, true)); return; }   // one a talk, then whatever else there is to say
     if (q && st === 0 && questOpen(world, def.quest)) { lines(q.intro, () => openDialog(world, { name: def.name, npc, text: 'Take the job?', choices: [['Accept', () => { sv.quests[def.quest] = 1; sfx('ow_quest'); say('Quest accepted: ' + Object.keys(q.need).map(k => q.need[k] + ' ' + GD(k).name.toLowerCase()).join(', '), '#ffd98a', 3); }], ['Later', menu]] })); return; }
     if (q && st === 1) {
       if (inHand(world, q)) { const rw = Math.round(q.reward * (def.slot === 3 && friendLvl(sv, def.id) >= 2 ? 1.5 : 1)); for (const k of Object.keys(q.need)) inv(sv, k, -q.need[k]); sv.quests[def.quest] = 2; s.credits = (s.credits | 0) + rw; sv.stats.earned = (sv.stats.earned | 0) + rw; lines(q.done, null); floatText(npc.x, npc.y - 30, '+' + rw + '◈', '#ffd24a'); sfx('ow_quest'); if (sealReady(world)) say('Every job is done. A sealed door out there has begun to hum: it is on your map.', '#ffd24a', 5); return; }
       const heard = tell(world, def); lines(heard ? [heard, ...q.remind] : q.remind, menu); return;
     }
-    const heard = tell(world, def), ci = sv.chat[def.id] | 0; if (!heard) sv.chat[def.id] = ci + 1;
-    const likeKey = LIKES[def.slot].indexOf('crop') === 0 ? world.def.crops[+LIKES[def.slot][4]] : LIKES[def.slot];
-    const canGift = sv.gifted[def.id] !== sv.day && (sv.inv[likeKey] | 0) > 0;
-    const greet = GREET[standing(world)] && sv.chat[def.id] % 3 === 1 ? GREET[standing(world)] : '';
-    lines([heard || greet + smallTalk(world, def, ci % def.chat.length)], canGift ? () => openDialog(world, { name: def.name, npc, text: 'Give ' + def.name + ' a ' + GD(likeKey).name.toLowerCase() + '?', choices: [['Give ' + GD(likeKey).em, () => { inv(sv, likeKey, -1); sv.gifted[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 3; floatText(npc.x, npc.y - 30, '♥ ' + def.name, '#ff8fb0'); sfx('ow_harvest'); if (menu) menu(); }], ['Not today', menu]] }) : menu);
+    const heard = tell(world, def), { up, ans } = sv.bond[def.id] || {}; if (!heard && !told && up >= 2 && ans == null) { askHim(world, npc); return; }
+    const ci = sv.chat[def.id] | 0, gifts = giftsFor(world, s, def), one = GD(gifts[0]) || {}; if (!heard) sv.chat[def.id] = ci + 1;
+    lines([heard || chatOf(world, def, ci)], gifts.length ? () => openDialog(world, { name: def.name, npc, text: gifts.length > 1 ? 'Give ' + def.name + ' something?' : 'Give ' + def.name + (one.home && one.home !== world.key ? ' a taste of ' + WORLD_DEFS[one.home].name + '?' : ' a ' + one.name.toLowerCase() + '?'), choices: [...gifts.map(k => ['Give ' + GD(k).em + ' ' + GD(k).name, () => giveTo(world, s, npc, k)]), ['Not today', menu]] }) : menu);
   }
   function advanceDialog(world, s) {
     const d = world.dlg; if (!d) return;
@@ -18656,6 +18785,8 @@ const OVERWORLD = (() => {
     if (world.hush > world.dayT) return;   // a double tap must not deliver the order that took this one's place, or buy two levels
     const done = (open) => { world.hush = world.dayT + 0.6; sfx('ow_quest'); reopen(world, open); };
     if (mode === 'talk') { openTalk(world, s, world.npcs.find(n => n.def.slot === world.dlg.slot)); return; }
+    if (mode === 'choose' || mode === 'keep') { sfx('ow_ui'); reopen(world, () => openHall(world, s, 'orders', mode === 'choose')); return; }
+    if (mode === 'swap') { if (!sv.orders.includes(row.order) || sv.swapped === sv.day) return no(); sv.swapped = sv.day; fillOrders(world, row.order); done(() => openHall(world, s, 'orders')); return; }
     if (mode === 'deliver') {
       const o = row.order; if (!sv.orders.includes(o)) return no(); if (stock(world, s, o.k) < o.n) return no('You need ' + many(o.n, o.k) + '.');
       spend(world, s, o.k, o.n); s.credits = (s.credits | 0) + o.pay; sv.stats.earned = (sv.stats.earned | 0) + o.pay; sv.stats.orders = (sv.stats.orders | 0) + 1; say('Delivered ' + many(o.n, o.k) + ': +' + o.pay + '◈', '#ffd24a', 3);
@@ -19273,6 +19404,7 @@ const OVERWORLD = (() => {
     }
     if (lit) lit.drawNight(g, room.x, room.y, dusk, now); if (lit && lit.tend) for (const k in fieldOf(w).crops) { const c = fieldOf(w).crops[k], state = ripe(c) ? 'ripe' : waits(w, +k) ? 'waits' : dim(w, +k) ? 'dim' : 'dry'; if (R && c.over > 0 && !ripe(c)) w.messy++; if (!takes(w, +k, TOOLS[tool]) && (state === 'ripe' || state === 'dry')) continue; const at = drawnAt({ x: (k % MW + 0.5) * T, y: (((k / MW) | 0) + 0.5) * T }); if (at.x > vx0 - 20 && at.x < vx1 + 20 && at.y > vy0 && at.y < vy1 + 40) bedBadge(g, at.x, at.y - 34, state); }   // what the tool in hand can do
     if (w.build && lit) drawPlan(g);
+    if (!w.interior && !w.host && isHere(w, w.byId.ship) && friendAt(w, 6)) { const n = now / 1.7 | 0, k = Math.sin(Math.min(1, now % 1.7 / 0.6) * Math.PI) * 13, b = w.byId.ship.box, at = drawnAt(b ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } : w.byId.ship), x = at.x + [-52, 46, 6, -20][n % 4], y = at.y - [26, 54, 46, 34][n % 4]; if (k > 0.5) { g.fillStyle = '#fff8dc'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? k * 0.22 : k; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); } }   // polished by the dock hand
     for (const n of w.npcs) { const b = n.in && w.byId[n.in], q = b && isHere(w, b) && (business(w, n.def) || (hasNews(w, n.def) ? '♪' : null)); if (q) { const at = hall ? overIt(hall, b) : { x: b.x, y: b.y - 92 }; bubble(g, at.x, at.y, q, HUE[q]); } }   // whoever is in has something for you
     if (w.life) w.life.above(g);
     // pickup text
@@ -19772,9 +19904,12 @@ const OVERWORLD = (() => {
       y += 6; line(done + ' / ' + Object.keys(w.def.quests).length + ' complete', '#9aa7b8');
       if (sv.orders) { y += 6; line('Orders at the ' + w.byId.hall.name, '#ffd98a'); for (const o of sv.orders) line(GD(o.k).em + ' ' + many(o.n, o.k) + ' — ' + o.pay + '◈ · ' + daysLeft(sv, o), o.until === sv.day ? '#ffb45e' : null); }
     } else if (J.tab === 1) {
-      line('Talk daily, bring what they like', '#ffd98a');
-      w.def.folk.forEach((f, si) => { const l = friendLvl(sv, f.id), p = sv.friend[f.id] | 0; const lk = LIKES[si].indexOf('crop') === 0 ? w.def.crops[+LIKES[si][4]] : LIKES[si]; line(f.name + '  ' + ('♥'.repeat(l) || '·') + '  ' + p + ' pts   likes ' + GD(lk).em, l ? '#ffb3c6' : '#f0eadb'); });
-      y += 6; line('Trader ♥ = better prices · Grower ♥ = a seed a day · Leader ♥♥ = bigger rewards', '#9aa7b8');
+      line('Share your news, bring what they like', '#ffd98a'); const x0 = bx + 18, wide = bw - 36, put = (txt, x, col, al) => { g.fillStyle = col; g.textAlign = al || 'left'; g.fillText(txt, x, y); }; y += 6;
+      w.def.folk.forEach((f, si) => {
+        const told = sv.told[f.id] || [], family = (sv.bond[f.id] || {}).up === 4, lvl = friendLvl(sv, f.id), lk = LIKES[si].indexOf('crop') === 0 ? w.def.crops[+LIKES[si][4]] : LIKES[si], news = hasNews(w, w.npcs.find(n => n.def.id === f.id)?.def || { ...f, slot: si });
+        put(f.name, x0, lvl ? '#ffb3c6' : '#f0eadb'); put('♥'.repeat(lvl + family) || '·', x0 + 118, '#ff8fb0'); put('likes ' + GD(lk).em, x0 + 184, '#9aa7b8'); if (family || news) put(news ? '♪ has news' : 'like family', x0 + wide, news ? HUE['♪'] : '#ffd98a', 'right');
+        const last = told.slice(0, 2).map(q => inShort(w, q)); if (family) last.splice(0, 2, (['five', 'six', 'seven', 'eight', 'nine', 'ten'][told.length - FAMILY] || told.length) + ' things', 'gave you: ' + rowOf(w, { slot: si }).keepsake[0]); g.font = '12px sans-serif'; while (last.length > 1 && g.measureText(last.join(' · ')).width > wide - 10) last.pop(); y += 17; put(last.join(' · '), x0 + 10, '#9aa7b8'); g.font = '13px sans-serif'; y += 25;
+      });
     } else if (J.tab === 3) {
       const pack = CAVES.LORE[w.key] || CAVES.LORE.mira, got = sv.lore || [];
       line('Warden rings', '#ffd98a'); drawRings(g, bx + 18, y - 14, bw - 36); y += 48;
@@ -20198,7 +20333,7 @@ const OVERWORLD = (() => {
     if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); if (!LandAreas.WORLDS[key]) buildPics(w, surfaceJobs); }   // the last world's people go
     openAreas(w);
     sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && clearEvent(w, ev)) : [];
-    for (const ev of sv.events) spawnEvent(w, ev); if (areaOf(w) && sv.events.length) rebuildSolid(w); notice(w, s, worn); comeOver(w, first);
+    for (const ev of sv.events) spawnEvent(w, ev); if (areaOf(w) && sv.events.length) rebuildSolid(w); welcomeHelp(w); notice(w, s, worn); comeOver(w, first);
     if (areaOf(w)) paintLand(w); else if (rigged() && LandAreas.WORLDS[key]) buildPics(w, surfaceJobs);
     s.onPlanet = true; s.currentPlanetName = key;   // only once the world exists
     // Space flight (tap-fly / hold-to-aim) leaves its last thrust vector in the
@@ -20388,8 +20523,8 @@ const OVERWORLD = (() => {
         tool = 'can'; sv.can = 0; a = actionFor(w, s, (19.5 + OX) * T, (33.5 + OY) * T); ck(a.type === 'water', 'dry crop → water'); doAction(w, s, a); ck(!sv.crops[i].wet, 'empty can refuses');
         doAction(w, s, { type: 'refill', x: 0, y: 0 }); ck(sv.can === CAN_HOLDS[0], 'refill fills can');
         // friendship: daily talk point, liked gift, hearts on the nameplate
-        const smith = w.byId.bram; sv.inv.stone = 2; openTalk(w, s, smith); ck((sv.friend.bram | 0) === 1 && w.dlg && w.dlg.then, 'first chat = 1 point + gift offer'); w.dlg.then(); ck(w.dlg && w.dlg.choices, 'gift prompt'); w.dlg.choices[0][1](); w.dlg = null;
-        ck(sv.friend.bram === 4 && sv.inv.stone === 1 && sv.gifted.bram === sv.day, 'liked gift = +3, one per day');
+        const smith = w.byId.bram; sv.inv.stone = 2; sv.news = []; openTalk(w, s, smith); ck((sv.friend.bram | 0) === 1 && w.dlg && w.dlg.then, 'first chat = 1 point + gift offer'); w.dlg.then(); ck(w.dlg && w.dlg.choices, 'gift prompt'); w.dlg.choices[0][1](); w.dlg = null;
+        ck(sv.friend.bram === 8 && sv.inv.stone === 1 && sv.gifted.bram === sv.day, 'liked gift = +3, one per day, and 4 for the first ever');
         sv.friend.bram = 15; ck(plateText(w, smith).indexOf('♥♥') > 0, 'hearts on nameplate');
         s.credits = 100;
         w.journal = { tab: 0 }; ck(!!w.journal, 'journal opens'); tick(0.1, s); ck(w.journal, 'journal pauses without closing'); w.journal = null;
@@ -20418,7 +20553,7 @@ const OVERWORLD = (() => {
         sv.inv.carrot = 4; const c0 = s.credits; openTalk(w, s, mara); w.dlg = null;
         ck(sv.quests.q_carrots === 2 && s.credits === c0 + 60 && sv.inv.carrot === 0, 'quest turned in');
         // chain: stone quest opens only after the carrot quest
-        const bramE = w.byId.bram; sv.quests.q_carrots = 0; openTalk(w, s, bramE); ck(w.dlg && w.dlg.lines !== CONTENT.mira.quests.q_stone.intro, 'locked quest stays chatter'); w.dlg = null;
+        const bramE = w.byId.bram; sv.quests.q_carrots = 0; sv.bond.bram = { up: 2, ans: 0 }; openTalk(w, s, bramE); ck(w.dlg && w.dlg.lines !== CONTENT.mira.quests.q_stone.intro, 'locked quest stays chatter'); w.dlg = null;
         sv.quests.q_carrots = 2; openTalk(w, s, bramE); ck(w.dlg && w.dlg.lines === CONTENT.mira.quests.q_stone.intro, 'chain unlocks next quest'); w.dlg = null;
         // shop
         openShop(w, s); const buy = w.dlg.rows.find(r => r.mode === 'buy' && r.k === 'grain'); const cr = s.credits, g0 = s.seedBag.grain | 0; shopTap(w, s, buy);
