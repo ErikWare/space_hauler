@@ -262,7 +262,7 @@ const STORY_QUEST_SPECS = {
     desc: (w) => `Hold station near ${w} for the full sensor window. Do not examine the far berth. This is a direct request, not a suggestion.` },
   nox_a3q2: { phase: "a3", idx: 2, action: "collect",  fallback: "scan",
     brief: "nox_a3q2_splash", title: "NOX PRIME",
-    desc: (w) => `Sive has coordinates at ${w}. The charts call it a ruin — she would like you to see it before you read anything else about what it is.` },
+    desc: (w) => `Sive has coordinates at ${w}. The charts call it a ruin — they would like you to see it before you read anything else about what it is.` },
 };
 
 Object.assign(GAME, {

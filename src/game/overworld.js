@@ -151,7 +151,9 @@ const OVERWORLD = (() => {
   const friendLvl = (sv, id) => { const p = sv.friend[id] | 0; return p >= 30 ? 3 : p >= 15 ? 2 : p >= 5 ? 1 : 0; };
   // The ship's hold (s.planetCargo) travels; the bag (sv.inv) stays on its world. Older saves
   // may hold goods this engine does not know: they are left alone and take no room.
-  const CARGO = 40, SELL_ASK = 500;   // hold size; Sell all asks first above this many credits
+  const CARGO = 40, SELL_ASK = 500;   // hold size without modules; Sell all asks first above this many credits
+  // With the fitted modules (Cargo Expander). What is over it after taking one off stays aboard. The test pages have no ship to fit.
+  const holdMax = () => GAME._sumAttr ? Math.round(CARGO * (1 + GAME._sumAttr(ForgeEquipment.getEquipped().slots.filter(Boolean), 'cargo_cap_pct') / 100)) : CARGO;
   const sellable = (k) => !!GD(k) && GD(k).sell > 0;
   const held = (s, k) => Math.max(0, s.planetCargo[k] | 0);
   const holdUsed = (s) => Object.keys(s.planetCargo).reduce((n, k) => n + (sellable(k) ? held(s, k) : 0), 0);
@@ -2399,18 +2401,18 @@ const OVERWORLD = (() => {
     s.credits = (s.credits | 0) + row.price * n; world.sv.stats.earned = (world.sv.stats.earned | 0) + row.price * n;
   }
   function openShip(world, s) {
-    const sv = world.sv, used = holdUsed(s), rows = [];
+    const sv = world.sv, used = holdUsed(s), cap = holdMax(), rows = [];
     for (const k of cargoKeys()) {
       const here = sv.inv[k] | 0, aboard = held(s, k); if (here + aboard <= 0) continue;
-      rows.push({ k, mode: 'load', label: GD(k).em + ' ' + GD(k).name, cols: [here, aboard], acts: [['load', 'Load', 58, here && used < CARGO ? GREEN : DIM], ['unload', 'Unload', 64, aboard ? GOLD : DIM]] });
+      rows.push({ k, mode: 'load', label: GD(k).em + ' ' + GD(k).name, cols: [here, aboard], acts: [['load', 'Load', 58, here && used < cap ? GREEN : DIM], ['unload', 'Unload', 64, aboard ? GOLD : DIM]] });
     }
     const crops = rows.some(r => SEEDS[r.k] && r.cols[0]);
-    openDialog(world, { name: 'Your Ship', shop: true, ship: true, cap: CARGO, used, rows, text: '', heads: ['On ' + world.def.name, 'In hold'], empty: 'Nothing to load yet. Harvest, gather or craft something first.',
-      note: used < CARGO ? '⚠ Room for ' + (CARGO - used) + ' more · hold a button to move many' : '⚠ Hold full', foot: [['loadCrops', 'Load all crops', crops && used < CARGO ? GREEN : DIM], ['launch', 'Launch', '#ffd98a']] });
+    openDialog(world, { name: 'Your Ship', shop: true, ship: true, cap, used, rows, text: '', heads: ['On ' + world.def.name, 'In hold'], empty: 'Nothing to load yet. Harvest, gather or craft something first.',
+      note: used < cap ? '⚠ Room for ' + (cap - used) + ' more · hold a button to move many' : '⚠ Hold full', foot: [['loadCrops', 'Load all crops', crops && used < cap ? GREEN : DIM], ['launch', 'Launch', '#ffd98a']] });
   }
   // Move n of good k from this world's bag to the hold (n < 0: back), as far as stock and room allow.
   function stow(world, s, k, n) {
-    n = n > 0 ? Math.min(n, world.sv.inv[k] | 0, Math.max(0, CARGO - holdUsed(s))) : -Math.min(-n, held(s, k));
+    n = n > 0 ? Math.min(n, world.sv.inv[k] | 0, Math.max(0, holdMax() - holdUsed(s))) : -Math.min(-n, held(s, k));
     if (n) { inv(world.sv, k, -n); s.planetCargo[k] = held(s, k) + n; }
     return n;
   }
@@ -2471,7 +2473,7 @@ const OVERWORLD = (() => {
       say(name + ' the ' + A.name + ' has moved in' + (guild ? '. Feed at the ' + world.byId.barn.name + '.' : '.'), '#ffd24a', 4); done(() => guild ? openShop(world, s, 'buy') : openBarn(world, s)); return;
     }
     if (mode === 'load' || mode === 'unload') { if (!stow(world, s, row.k, mode === 'load' ? 1 : -1)) return no(); sfx('ow_ui'); reopen(world, () => openShip(world, s)); return; }
-    if (mode === 'loadCrops') { let n = 0; for (const k of Object.keys(SEEDS).sort((a, b) => SEEDS[b].sell - SEEDS[a].sell)) n += stow(world, s, k, CARGO); if (!n) return no(); sfx('ow_harvest'); reopen(world, () => openShip(world, s)); return; }   // the dearest first when room is short
+    if (mode === 'loadCrops') { let n = 0; for (const k of Object.keys(SEEDS).sort((a, b) => SEEDS[b].sell - SEEDS[a].sell)) n += stow(world, s, k, Infinity); if (!n) return no(); sfx('ow_harvest'); reopen(world, () => openShip(world, s)); return; }   // the dearest first when room is short
     if (mode === 'craft') { const r = row.recipe; if (!canMake(sv, r)) return no(); for (const k of Object.keys(r.need)) inv(sv, k, -r.need[k]); inv(sv, r.id, 1); sv.stats.crafted = (sv.stats.crafted | 0) + 1; floatText(world.player.x, world.player.y, '+1 ' + r.name, '#ffd24a'); sfx('ow_harvest'); reopen(world, () => openCraft(world, s)); return; }
     if (mode === 'eat') { inv(sv, row.k, -1); sv.flags.fed = sv.day; floatText(world.player.x, world.player.y, 'Fed for the day', '#ffd98a'); sfx('ow_coin'); reopen(world, () => openCraft(world, s)); return; }
     const d = world.dlg, keep = new Set((d && d.rows || []).map(r => r.id)), back = () => { const n = world.dlg; world.dlg = n || d; reopen(world, () => openShop(world, s, row.src ? 'sell' : 'buy', keep)); };
@@ -4177,6 +4179,9 @@ const OVERWORLD = (() => {
           tapRow('loadCrops'); ck(h.planetCargo.carrot === n && !w.sv.inv.carrot && !h.planetCargo.wood, 'Load all crops takes crops only');
           for (let k = 0; k < 45; k++) tapRow('load', 'wood'); ck(holdUsed(h) === CARGO && h.planetCargo.wood === CARGO - n && w.sv.inv.wood === 50 - CARGO + n, 'the hold stops at ' + CARGO + ' and nothing is lost');
           ck(h.planetCargo.glowcap === 60 && h.planetCargo.old === 'junk', 'unknown cargo is left alone');
+          { const had = ForgeEquipment.equip(0, ForgeItemSystem.generateItem('cargo_expander', 'normal', { ilvl: 1, rng: () => 0.5 })).swapped, more = holdMax(), wood = h.planetCargo.wood; w.sv.inv.wood = 50; openShip(w, h); ck(more >= CARGO * 1.25 && w.dlg.cap === more && w.dlg.note.includes('Room for ' + (more - CARGO)), 'a Cargo Expander makes room on foot: ' + more);
+            for (let k = 0; k < 30; k++) tapRow('load', 'wood'); ck(holdUsed(h) === more, 'and it can be filled'); ForgeEquipment.unequip(0); if (had) ForgeEquipment.equip(0, had); openShip(w, h); tapRow('load', 'wood'); ck(holdUsed(h) === more && w.dlg.cap === CARGO && /full/.test(w.dlg.note), 'taken off, nothing is lost and nothing more fits');
+            h.planetCargo.wood = wood; w.sv.inv.wood = 50 - wood; openShip(w, h); }
           tapRow('launch'); w.fade = 0.99; tick(0.1, h); ck(!h.onPlanet, 'Launch lifts off');
           h = JSON.parse(JSON.stringify(h)); land(h, 'cinder'); ck(holdUsed(h) === CARGO && !w.sv.inv.carrot, 'the hold survives a save; bags stay home');
           openShop(w, h); let c = w.dlg.rows.find(r => r.k === 'carrot'); ck(w.dlg.tab === 'sell' && w.dlg.rows[0] === c && c.src === 'hold' && c.have === n && c.price === SEEDS.carrot.sell * EXPORT_MULT, 'the Guild opens on Sell, foreign goods first, from the hold at 2×');
