@@ -170,7 +170,6 @@ const SURFACE = new Map();
   // Worlds with a layout for the turned camera (content/mira_land.js) have no pictures here.
   // What differs by world: trees (the last one grows on hills), rocks and berries; the three native crops; the houses.
   const WORLDS = {
-    cinder: { node: ['tree_ember_a', 'tree_ember_b', 'tree_thorn', 'tree_charspire', 'rock_basalt_a', 'rock_basalt_b', 'rock_obsidian', 'berry_cactus', 'berry_firepod'], crop: ['pepper', 'gourd', 'root'] },
     sorn:   { node: ['tree_cactus_a', 'tree_cactus_b', 'tree_acacia', 'tree_joshua', 'rock_sand_a', 'rock_sand_b', 'rock_scrap', 'berry_cactus', 'berry_desertfig'], crop: ['melon', 'bean', 'pear'] },
     dusk:   { node: ['tree_pine_a', 'tree_pine_b', 'tree_frostoak', 'tree_darkspire', 'rock_ice', 'rock_a', 'rock_snowcap', 'berry_frost', 'berry_night'], crop: ['leek', 'turnip', 'frostberry'] },
     vesper: { node: ['tree_jungle_a', 'tree_jungle_b', 'tree_fern', 'tree_crystal', 'rock_a', 'rock_crystal', 'rock_b', 'berry_glow', 'berry_vine'], crop: ['glowfruit', 'grape', 'corn'] },
