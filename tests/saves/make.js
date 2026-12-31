@@ -148,6 +148,13 @@ const P = {
     s.hp.hull = s.hp.hullMax * 0.4; s.hp.armor = 0; land(); talk(); up(); G.onShipDestroyed(); land(); up(); const { told, news } = s.overworld[world];
     did(world + ": landed badly hurt and after a lost ship; talked about with " + Object.keys(told).length + ", news " + news.map(q => q.k).join(), Object.keys(told).length > 3 && s.shipsLost === 1);
   },
+  // twelve days of a word with everybody, the first answer to whatever they ask
+  befriended(world) {
+    const O = api.OW; if (s.docked) G.closeDock(); globalThis.__s = s; O.land(s, world); const w = globalThis.__w = O._world(), run = c => O._in(c);
+    for (let d = 0; d < 12; d++) { w.npcs.forEach((n, i) => { for (let k = 0; k < 3; k++) { run("openTalk(globalThis.__w, globalThis.__s, globalThis.__w.npcs[" + i + "])"); for (let g = 0; g < 12 && w.dlg; g++) { const c = w.dlg.choices && w.dlg.choices[0]; if (w.dlg.choices) { w.dlg = null; if (c[1]) c[1](); } else run("advanceDialog(globalThis.__w, globalThis.__s)"); } w.dlg = null; } }); run("newDay(globalThis.__w, true)"); w.dlg = null; }
+    w.launching = true; w.fadeDir = 1; for (let k = 0; k < 40 && s.onPlanet; k++) O.tick(0.05, s); const { bond } = s.overworld[world];
+    did(world + ": twelve days of talk, " + Object.keys(bond).length + " friends, " + Object.values(bond).filter(b => b.ans != null).length + " answers", Object.values(bond).filter(b => b.ans != null).length > 3);
+  },
   // heavy body sites by id: found; guards shot down; the cache scanned, its crate left there; the crate towed home and the site back with its
   // first wave; an armed one with one part broken and one hurt; an armed one won; an armed one won, scanned and its crate banked, and back with its first wave
   sites({ found, cleared, scanned, towed, hurt, won, again = [] }) {
@@ -227,5 +234,7 @@ const RECIPES = {
   "b55c803": () => { P.begin("krag"); P.visit([4, 8]); P.capture(["op19"]); P.bounty(4); P.save(8); },
   // 2026-12-31, the first build in which the people of a world know what they have seen of the player (sv.last, sv.news, sv.told, shipsLost)
   "fa6357f": () => { P.begin("krag"); P.visit([4, 8]); P.capture(["op19"]); P.farm("mira", 3, 3); P.townJobs("mira", 1); P.noticed("mira"); P.farm("dusk", 1, 3); P.save(8); },
+  // 2026-12-31, the first build in which friends give something at every heart and remember what the player told them (sv.bond, sv.swapped)
+  "dd811d7": () => { P.begin("krag"); P.visit([4, 8]); P.farm("mira", 3, 3); P.townJobs("mira", 1); P.noticed("mira"); P.befriended("mira"); P.farm("cinder", 1, 3); P.save(8); },
 };
 RECIPES[commit]();

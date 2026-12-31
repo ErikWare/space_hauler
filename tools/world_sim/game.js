@@ -1,6 +1,6 @@
 // The game's own numbers, read from its running source; what overworld.js keeps to itself is handed out here, in memory only.
 const fs = require('fs'), vm = require('vm'), read = fs.readFileSync;
-const INNER = ['NODES', 'ANIMALS', 'ANIMAL_PRICE', 'STALLS', 'LEVELS', 'CAN_HOLDS', 'LUCK', 'feedOf', 'WORK_GAP', 'HOUR', 'DAY_START', 'BEDTIME'];
+const INNER = ['NODES', 'ANIMALS', 'ANIMAL_PRICE', 'STALLS', 'LEVELS', 'CAN_HOLDS', 'LUCK', 'feedOf', 'WORK_GAP', 'HOUR', 'DAY_START', 'BEDTIME', 'MORNINGS', 'BEDS'];
 fs.readFileSync = (p, o) => {
   const t = read(p, o); if (!String(p).endsWith('overworld.js')) return t;
   const at = /\n  return \{\n    T, G, SEEDS,/; if (!at.test(t)) throw new Error('overworld.js hands out its parts in another way: mend tools/world_sim/game.js');
