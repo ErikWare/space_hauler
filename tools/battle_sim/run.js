@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Battles without a screen:  node tools/battle_sim/run.js [scenario,scenario|all|sectors|spawns] [pilots=none,all,managed] [runs=200] [seed=0] [json=<file>]
+// Battles without a screen:  node tools/battle_sim/run.js [scenario,scenario|all|sectors|hulls|spawns] [pilots=none,all,managed] [runs=200] [seed=0] [json=<file>]
 //                            node tools/battle_sim/run.js modules    what every module, passive and affix is worth, measured (modules.js)
 //                            node tools/battle_sim/run.js --check    both in short: the fixed set, with bounds; exit 1 if one is broken
-// The same seed gives the same battle. What is what: scenarios.js (the battles), sectors.js (whole sectors), spawns.js (every way enemies come), pilots.js (who flies), fight.js (stage and measures).
+// The same seed gives the same battle. What is what: scenarios.js (the battles), sectors.js (whole sectors; hulls: every ship at every kind, takes long), spawns.js (every way enemies come), pilots.js (who flies), fight.js (stage and measures).
 const fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm'), { fork } = require('child_process');
 const PARTS = ['sectors', 'sites', 'spawns', 'scenarios', 'pilots', 'fight', 'modules'];
 function load() { require('./load.js')(); for (const f of PARTS) vm.runInThisContext(fs.readFileSync(path.join(__dirname, f + '.js'), 'utf8'), { filename: f + '.js' }); }
@@ -16,7 +16,8 @@ async function main() {
   const args = process.argv.slice(2), opt = Object.fromEntries(args.filter(a => a.includes('=')).map(a => a.split('=')));
   if (args.includes('--check')) return check();
   load(); if (args[0] === 'modules') return MODULES.check((ok, t) => console.log((ok ? 'GREEN  ' : 'FAIL   ') + t));
-  const want = args.find(a => !a.includes('=')) || 'all', names = want === 'all' ? Object.keys(SCENARIOS).filter(n => !SCENARIOS[n].sector && !SCENARIOS[n].spawns) : want === 'sectors' || want === 'spawns' ? Object.keys(SCENARIOS).filter(n => SCENARIOS[n][want.replace('sectors', 'sector')]) : want.split(','), jobs = [];
+  const GROUPS = { sectors: q => q.sector && !q.hulls, hulls: q => q.hulls, spawns: q => q.spawns };
+  const want = args.find(a => !a.includes('=')) || 'all', names = want === 'all' ? Object.keys(SCENARIOS).filter(n => !SCENARIOS[n].sector && !SCENARIOS[n].spawns) : GROUPS[want] ? Object.keys(SCENARIOS).filter(n => GROUPS[want](SCENARIOS[n])) : want.split(','), jobs = [];
   for (const n of names) { if (!SCENARIOS[n]) { console.error('no scenario ' + n + '; there are: ' + Object.keys(SCENARIOS).join(' ')); process.exit(1); } for (const p of (opt.pilots ? opt.pilots.split(',') : SCENARIOS[n].pilots || ['none', 'all', 'managed'])) jobs.push([n, p]); }
   const rows = await many(jobs, +(opt.runs || 200), +(opt.seed || 0)); head(); for (const r of rows) line(r.sc, r.pilot, r.runs); if (opt.json) fs.writeFileSync(opt.json, JSON.stringify(rows));
 }
