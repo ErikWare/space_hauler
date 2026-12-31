@@ -146,9 +146,9 @@ const ROOMS_OF = {
 // player's house one for each size; `bed`: any other house of one's own. A world that is otherwise in a door says so in a row of its own.
 const TOWN_ROOMS = {
   every: {
-    farmhouse: [['farmhouse', 1], ['homely', 1], ['manor', 1]], barn: [['barn', 1]], guild: [['guild', 1]], hall: [['hall', 1]], cantina: [['cantina', 1]], h6: [['forge', 1]],
+    farmhouse: [['farmhouse', 1], ['homely', 1], ['manor', 1]], barn: [['barn', 1]], guild: [['guild', 1]], hall: [['hall', 1]], cantina: [['cantina', 2]], h6: [['forge', 1]],
     h1: [['cottage', 1]], h2: [['shared', 2]], h3: [['cottage', 3]], h4: [['cottage', 4]], h5: [['cottage', 5]], bed: [['homestead', 1]],
   },
-  sorn: { cantina: [['cantina', 3]] }, vesper: { cantina: [['cantina', 9]] }, selene: { cantina: [['cantina', 1]] },   // where seven find a seat
+  sorn: { cantina: [['cantina', 14]] }, vesper: { cantina: [['cantina', 23]] }, selene: { cantina: [['cantina', 7]] },   // where the evening's six find a seat
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = INTERIORS;

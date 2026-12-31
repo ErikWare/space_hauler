@@ -35,6 +35,15 @@ for (const k of KEYS) {
   fly(1); ck(!ship().o.damage, k + ': no scars after a calm flight'); fly(0.95); ck(!ship().o.damage, k + ': nor after a scratch'); fly(0.3); ck(near(ship().o.damage, 0.7, 1e-6) && laid().o.damage === ship().o.damage, k + ': scars after a hard flight'); ck(s.hp.hull === s.hp.hullMax && s.hp.armor === s.hp.armorMax && s.fuel === s.fuelMax, k + ': hull and tank are full at once');
   O._newDay(w(), true); ck(!ship().o.damage && !laid().o.damage, k + ': gone the next morning'); until(s, () => false, 1); fly(0.3); O.launch(s); until(s, () => !s.onPlanet, 5); ck(!s.onPlanet, k + ': lifting off at once works'); fly(1); ck(!ship().o.damage, k + ': and the next calm landing shows none');
 }
+for (const k of KEYS) {
+  // ── the late greeting: a lantern, words for the hour, and home; the evening's six ──
+  const s = S(), D = N.WORLDS[k].dock, come = t => { s.onPlanet = false; const sv = s.overworld && s.overworld[k]; if (sv) sv.time = t; O.land(s, k); until(s, () => (w().hail || {}).text, 9); return [w().hail && w().hail.text, w().npcs.find(n => n.def.slot === 6)]; };
+  come(8); come(8); { const [text, n] = come(12); ck(D.greet.includes(text) && !I('isLate')(w(), n), k + ': by day the usual greeting, no lantern: ' + text); }
+  for (const t of [20.05, 23.94]) { const [text, n] = come(t); ck(D.late.includes(text) && I('isLate')(w(), n), k + ': at ' + t + ' he has a lantern and words for the hour: ' + text); ck(I('goesIn')(w(), n) === I('LIVES')[6], k + ': and then he goes home'); if (t < 21) { until(s, () => n.in, 240); ck(n.in === I('LIVES')[6], k + ': he is at home at last, not ' + n.in); } }
+  const { sv } = w(), b = w().byId.cantina, all = I('townsfolk')(w()), inn = t => { sv.time = t; sv.day++; return all.filter(n => I('goesIn')(w(), n) === 'cantina').length; }; ck(inn(12) === 0 && inn(18.6) === 6 && inn(21.9) === 6 && inn(23.1) === 0, k + ': six in the cantina from half past six to ten, none at noon or at midnight');
+  for (const t of [18.6, 21]) { sv.time = t; I('settleFolk')(w()); const r = I('buildRoom')(w(), b), at = r.npcs.filter(n => n.sits); ck(at.length === 6 && new Set(at.map(n => n.x + ',' + n.y)).size === 6, k + ': six sit there, each in a place of their own, not ' + at.length); }
+  sv.time = 21; ck([1, 2, 3].every(i => I('whereIs')(i, 21) === I('LIVES')[i]), 'smith, trader and leader stay at their work');
+}
 { // a day of work on land of one's own is minutes of play, whatever the hour
   const s = S(), sv = land(s, 'mira'), c0 = GAME.clock ? GAME.clock() : 0; ck(LAND.workDay === 20, 'a day of work is 20 minutes'); sv.time = 18; for (let i = 0; i < 200; i++) { GAME.state.t += DT; O.tick(DT, s); } ck(near(GAME.clock() - c0, 10, 0.1), 'the clock of the lands is play time'); ck(near(sv.time, 18.25, 0.01), 'ten seconds are a quarter of an evening hour, not ' + sv.time.toFixed(2)); }
 console.log(fails.length ? fails.map(f => 'FAIL  ' + f).join('\n') : 'evening: ' + KEYS.length + ' worlds, all green'); process.exitCode = +!!fails.length;

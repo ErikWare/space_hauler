@@ -1480,9 +1480,11 @@ const OVERWORLD = (() => {
   const townsfolk = world => { const top = topOf(world); return [...top.npcs, ...((top.areas && top.areas.folk) || [])]; };
   const whoIs = (world, b) => townsfolk(world).filter(n => world.npcs.includes(n) ? n.in === b.id : goesIn(world, n) === b.id);
   const whoLives = (world, b) => { const l = townsfolk(world).filter(n => LIVES[n.def.slot] === b.id).map(n => n.name); return l.length ? l.join(' and ') + (l.length > 1 ? ' are' : ' is') + ' out and about.' : 'Nobody is in.'; };
-  // Which building someone is in at this hour, or null: out and about. The elder and the wanderer spend the evening in the cantina.
-  const whereIs = (slot, t) => slot > 0 && slot < 4 ? LIVES[slot] : (slot === 5 || slot === 8) && t >= 17.5 && t < 23 ? 'cantina' : t >= 20 || t < 6.5 ? LIVES[slot] : null;
-  const goesIn = (world, n) => whereIs(n.def.slot, world.sv.time);
+  // Which building someone is in at this hour, or null: out and about. Six spend the evening in the cantina, the elder and the wanderer first, and the child leaves early; smith, trader and leader keep their doors open.
+  const EVENING = { 0: [18.5, 23], 4: [18.5, 22], 5: [17.5, 23], 6: [18.5, 23], 7: [18.5, 23], 8: [17.5, 23] };   // by slot
+  const whereIs = (slot, t) => { const E = EVENING[slot]; return !E ? LIVES[slot] : t >= E[0] && t < E[1] ? 'cantina' : t >= 20 || t < 6.5 ? LIVES[slot] : null; };
+  const goesIn = (world, n) => isLate(world, n) ? LIVES[n.def.slot] : whereIs(n.def.slot, world.sv.time);
+  const isLate = (world, n) => n.late === world.sv.day;   // the dock hand, who came to the pad by lantern light: from there he goes home
   // Where one goes for a building: its door, or from another area the way that leads there.
   const goalOf = (world, id) => { const e = world.byId[id], k = isHere(world, e) ? null : leadsTo(world, e.area || world.areas.L.home); return k ? world.room.plan.def.ways[k].out : doorOf(e); };
   const isHere = (world, e) => !areaOf(world) || (e.area || world.areas.L.home) === world.room.area;
@@ -1498,7 +1500,7 @@ const OVERWORLD = (() => {
     const turned = !!topOf(parent).areas, plan = RoomRig.plan(roomNow(parent, b)), x = RX * T, y = RY * T, key = parent.key, npcs = whoIs(parent, b).map(n => Object.assign({}, n, { in: null, fig: null, talkT: 0, path: null, wait: 0 }));
     if (b.id === 'cantina') { const look = cookOf(key); npcs.push({ id: 'cook', kind: 'npc', def: { id: 'cook', name: 'The cook', slot: -1 }, look, key: '', name: 'The cook', h: HERO_H * (look.h || 1), keeper: true }); }
     if (b.met && b.met.row.who) npcs.push(metFolk(b.met, [0, 0])); const works = n => n.def.slot < 4 && n.def.slot !== 0;
-    if (turned) { const free = npcs.filter(n => !(n.keeper = !!plan.stand && works(n))), at = TownRooms.spots(plan, free.length); for (const n of npcs) { const q = at[free.indexOf(n)], face = q ? q.turn : Math.PI / 2; Object.assign(n, q ? { x: x + (q.x + 0.5) * T, y: y + (q.y + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }, { face, heading: face, still: !!q }); } }
+    if (turned) { const free = npcs.filter(n => !(n.keeper = !!plan.stand && works(n))), at = TownRooms.spots(plan, free.length); for (const n of npcs) { const q = at[free.indexOf(n)], face = q ? q.turn : Math.PI / 2; Object.assign(n, q ? { x: x + (q.x + 0.5) * T, y: y + (q.y + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }, { face, heading: face, still: !!q, ...(q && b.id === 'cantina' ? { sits: true, act: 'talk' } : null) }); } }
     else for (const n of npcs) {
       const at = SEATS[n.def.slot]; if (!at) n.keeper = true; Object.assign(n, { face: at ? Math.PI / 2 + (at[0] < 4 ? -0.7 : 0.7) : Math.PI / 2 }, at ? { x: x + (at[0] + 0.5) * T, y: y + (at[1] + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }); n.heading = n.face;
     }
@@ -2608,11 +2610,11 @@ const OVERWORLD = (() => {
 
   // The dock hand is at the pad when somebody lands, whatever the hour: looks up, takes two steps towards him and says a line about this flight. No tap, nothing to close.
   // world.hail: { n, first, t: s since the picture came, text, till }. Whoever walks off before has not heard it, and is told in a talk.
-  const HAIL = { from: 4.2, to: 2.6, wait: 0.4, lasts: 5, far: 7 };   // tiles from the hero, seconds
+  const LATE = 20, HAIL = { from: 4.2, to: 2.6, wait: 0.4, lasts: 5, far: 7 };   // tiles from the hero, seconds
   function comeOver(world, first) {
     const n = world.npcs.find(n => n.def.slot === 6), p = world.player, t = v => Math.floor(v / T); if (!n) return; const way = findPath(world, t(p.x), t(p.y), t(n.x), t(n.y), p.x, p.y) || []; let from = p, left = HAIL.from * T;
     for (const q of [...way, null]) { const d = q && Math.hypot(q.x - from.x, q.y - from.y); if (!q || d >= left) { if (q) Object.assign(n, { x: from.x + (q.x - from.x) * left / d, y: from.y + (q.y - from.y) * left / d }); break; } left -= d; from = q; }
-    Object.assign(n, { in: null, path: null, walking: false, wait: 9 }); world.hail = { n, first, t: 0 };
+    Object.assign(n, { in: null, path: null, walking: false, wait: 9, late: world.sv.time >= LATE ? world.sv.day : 0 }); world.hail = { n, first, t: 0 };
   }
   function tickHail(world, dt) {
     const h = world.hail, { n } = h, p = world.player, d = Math.hypot(n.x - p.x, n.y - p.y) / T, t = v => Math.floor(v / T); if (world.fadeDir) return;
@@ -2620,7 +2622,7 @@ const OVERWORLD = (() => {
     if (h.text) { n.talkT = 0.1; if (h.t > h.till) topOf(world).hail = null; return; }
     if (h.t < HAIL.wait) return; if (!h.came) { h.came = true; if (d > HAIL.to) { const way = findPath(world, t(n.x), t(n.y), t(p.x), t(p.y), n.x, n.y); if (way && way.length) n.path = way; } }
     if (d <= HAIL.to) n.path = null; if (n.path && h.t < 2.5 || world.card) return;
-    const { sv } = world, R = rowOf(world, n.def); h.text = h.first ? R.first : tell(world, n.def) || R.greet[sv.last.calls++ % R.greet.length]; h.till = h.t + HAIL.lasts; n.path = null; sfx('ow_talk');
+    const { sv } = world, R = rowOf(world, n.def); h.text = h.first ? R.first : tell(world, n.def) || (l => l[sv.last.calls++ % l.length])(isLate(world, n) ? R.late : R.greet); h.till = h.t + HAIL.lasts; n.path = null; sfx('ow_talk');
   }
 
   // ── dialog ───────────────────────────────────────────────────────────────
@@ -3071,7 +3073,7 @@ const OVERWORLD = (() => {
   const talksTo = (n) => { const d = w.dlg; return !!d && (d.npc === n || (!!n.keeper && !!d.shop)); };
   const saying = n => !!w.hail && w.hail.n === n && !!w.hail.text;
   // In a hall they work, and take turns when they talk among themselves.
-  const poseNPC = (n) => poseFigure(n, n.look, HERO_H, n.heading, talksTo(n) || saying(n) ? 'talk' : n.walking || (n.act === 'talk' && Math.sin(w.dayT * 0.9 + n.x) < 0) ? null : n.act);
+  const poseNPC = (n) => { const c = poseFigure(n, n.look, HERO_H, n.heading, talksTo(n) || saying(n) ? 'talk' : n.walking || (n.act === 'talk' && Math.sin(w.dayT * 0.9 + n.x) < 0) ? null : n.act); c.setSeat(n.sits ? 0 : null); c.setLantern(isLate(w, n)); return c; };
   // Sculpting a world's people takes about a second in all, so it runs a slice per frame: the landing fade waits
   // for it (HOLD_FADE seconds at most), then whoever is left keeps a sprite until their turn. Nearest people first.
   const HOLD_FADE = 2.5, picScale = () => document.getElementById('game').width / full().w;
@@ -3104,7 +3106,7 @@ const OVERWORLD = (() => {
       return;
     }
     const p = w.player, far = (n) => Math.hypot(n.x - p.x, n.y - p.y), black = w.fadeDir < 0 && w.fade >= 1;
-    const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), ...(w.host && !w.host.land ? toolsOf(w.host.folk) : ['hoe', 'chop', 'mine', 'water', 'pick', 'carry'])];
+    const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), ...(w.host && !w.host.land ? toolsOf(w.host.folk) : ['hoe', 'chop', 'mine', 'water', 'pick', 'carry', 'lantern', 'stool'])];
     const ms = black || w.host || w.areas && !CharRig.ready(CharRig.LOOKS.hero) ? 8 : 3 * idle; if (ms && !CharRig.prepareStep(list, ms)) w.sculpt = false;
   }
   // Buildings with a `model` are pictures from bldg_rig.js, anchored on the front edge of the door tile; the
@@ -3377,6 +3379,7 @@ const OVERWORLD = (() => {
         const r = e.kind === 'bldg' ? 90 : e.kind === 'sign' ? 50 : 76; g.drawImage(_glow, e.x - r, e.y - 30 - r, r * 2, r * 2);
       }
       const lamp = !w.interior && ANIMALS[w.key].lamp; if (lamp) for (const n of w.animals || []) { const at = drawnAt(n); g.drawImage(_glow, at.x + Math.cos(n.heading) * 22 - lamp, at.y - 48 - lamp, lamp * 2, lamp * 2); }
+      for (const n of w.npcs) { const q = isLate(w, n) && !n.in && n.fig && n.fig.c.toolTip(), at = q && drawnAt(n); if (q) g.drawImage(_glow, at.x + q.x - 95, at.y + q.y - 85, 190, 190); }   // his lantern
       g.globalAlpha = 1;
       g.restore();
     }
@@ -4065,7 +4068,7 @@ const OVERWORLD = (() => {
     if (wide && isOpen() && land.pics.r && idle) land.pics.r.ahead(2 * idle);
     cam.z += (zoomTgt - cam.z) * Math.min(1, dt * (wide && !cam.quick ? 3 : 8)); if (Math.abs(zoomTgt - cam.z) < 0.002) { cam.z = zoomTgt; cam.quick = false; }
     // time
-    if (!w.host && !w.build && !w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { const t0 = sv.time, R = ruleOf(w); sv.time += w.lapse ? Math.min(LAPSE * dt, BEDTIME - t0) : dt / hourAt(t0); if (w.lapse && sv.time >= BEDTIME) { w.lapse = false; say('The lamps are lit.', '#ffd98a'); } if (R && t0 < R.noon && sv.time >= R.noon) noonDry(w); if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
+    if (!w.host && !w.build && !w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { const t0 = sv.time, R = ruleOf(w); sv.time += w.lapse ? Math.min(LAPSE * dt, BEDTIME - t0) : dt / hourAt(t0); if (w.lapse && sv.time >= BEDTIME) { w.lapse = false; say('The lamps are lit.', '#ffd98a'); } if (R && t0 < R.noon && sv.time >= R.noon) noonDry(w); if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; if (!w.hail) { w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } } }
     (w.interior && !w.top ? mmSee : look)(w, Math.floor(p.x / T), Math.floor(p.y / T));
     // player movement
     let ax = 0, ay = 0, steered = false; const hall = hallOf(w);

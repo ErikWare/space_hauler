@@ -5,6 +5,7 @@
 //   WORLDS    { world: { place: {
 //     news    { kind: [line, ...] }: what this person notices, the first kind before the second. Told the first time it is the first line, then the next
 //     greet   [line, ...], dock hand only: called over on landing when there is nothing new
+//     late    [line, ...], the same after 8 pm, when they come with a lantern
 //     first   the same on the very first landing
 //     keepsake [what it is, line, ...]: given once somebody is like family; only one of a kind, and no use but to be looked at
 //     story   [[line, ...], ...], elder only: the first at ♥, the second at ♥♥; {v}: the place the map opens round
@@ -66,7 +67,7 @@ const NEIGHBOURS = {
       dock: {
         keepsake: ['the scorched bolt', 'I pulled this out of your ship, the first bad night. I put a frame on it.', 'It belongs in your house, not in my drawer. You are family now. That is how it is.'],
         first: 'First time down? Watch the third plate, it wobbles.',
-        greet: ['There she is. And there you are. Good.', 'Smooth as butter. Pad is yours.', 'Plates are swept. Mind the third one.', 'I heard you before I saw you. Good engine, that.', 'Welcome down. Kettle is on, if you want it.'],
+        late: ['You came down with the stars. Mind the plates, I have the light.', 'A late one. The kettle and I stayed up.'], greet: ['There she is. And there you are. Good.', 'Smooth as butter. Pad is yours.', 'Plates are swept. Mind the third one.', 'I heard you before I saw you. Good engine, that.', 'Welcome down. Kettle is on, if you want it.'],
         news: {
           lost: ['You are down, and you are walking. That is the part I check first.', 'Ships I can get. Pilots are harder. Good to see you.', 'I swept the pad for you. It felt like the thing to do.'],
           hurt: ['That is a lot of new holes. Leave her with me. Go and eat something.', 'Whatever that was, it knew your name. I will have her whole again.', 'I can see daylight through that wing. Pretty, in a way. I have her now.'],
@@ -191,7 +192,7 @@ const NEIGHBOURS = {
     cinder: {
       dock: {
         keepsake: ['the glass boot nail', 'It came out of my boot, melted into a drop. Look, there is a bubble in it.', 'A pad hand gives that away once. You are family. Take it.'],
-        first: 'First time on Cinder? Boots on, and walk like you mean it.', greet: ['Plates are hot. You are welcome all the same.', 'Good landing. The ash hardly moved.', 'Down safe. The forge heard you, I think.'],
+        first: 'First time on Cinder? Boots on, and walk like you mean it.', late: ['I saw your lights before the forge did. This way, I have a lamp.', 'Down in the dark, and straight as a rail. Sleep well.'], greet: ['Plates are hot. You are welcome all the same.', 'Good landing. The ash hardly moved.', 'Down safe. The forge heard you, I think.'],
         news: {
           lost: ['You are standing on my pad. That is all I wanted to see today.'], hurt: ['Seen worse go into the forge and come out singing. Leave her here.'], ship: ['A {v}. She will look good in this light.'], cargo: ['{Goods}, uncooked! Quick, before the plates get them.'],
           away: ['Your spot is still warm. Everything is, here, but yours I looked after.'], sector: ['The foundry blew the whistle for you. A whole sector. They never blow it.'], deep: ['That soot is not ours. You have been a long way out.'], station: ['{v}! They get our beams there. Did you see any? Were they straight?'],
@@ -205,7 +206,7 @@ const NEIGHBOURS = {
     sorn: {
       dock: {
         keepsake: ['Tarq\'s jar of first sand', 'The sand of the very first day I swept this pad. I kept it, so I would know when I was done.', 'I am never going to be done. So it is yours. Family looks after that sort of thing.'],
-        first: 'Welcome to Sorn. The sand gets in everything. You will like it.', greet: ['Set down like a feather. The dunes did not even look up.', 'Pad is swept. That is the third time today.', 'Good wind for landing. Come into the shade.'],
+        first: 'Welcome to Sorn. The sand gets in everything. You will like it.', late: ['The sand is cool at this hour. Walk behind my lantern.', 'A night landing. Only the dunes and I were awake.'], greet: ['Set down like a feather. The dunes did not even look up.', 'Pad is swept. That is the third time today.', 'Good wind for landing. Come into the shade.'],
         news: {
           lost: ['Sit in the shade. Drink something. You are here, and that is the good news.'], hurt: ['Half of Sorn is built out of ships like that. Yours I will mend.'], ship: ['A {v}! No sand in her yet. Let me enjoy that for a moment.'], cargo: ['{Goods} from {from}! Zafira will hear of it before you reach the gate.'],
           away: ['The dunes moved. Your place did not. I saw to it.'], sector: ['The caravans have a new song. You are in the second verse.'], deep: ['There is dust on you older than our sea. Where does one find that?'], station: ['{v}. The caravans talk about it at night. Now I know somebody who was there.'],
@@ -218,7 +219,7 @@ const NEIGHBOURS = {
     dusk: {
       dock: {
         keepsake: ['the first pad lamp', 'The lamp I had out for you the first time you landed. I changed the wick. Nothing else.', 'Put it in your window. Then I can see from here that my family is home.'],
-        first: 'First time on Dusk? Small steps. The plates are friendlier than they look.', greet: ['Lamps saw you first, then I did. Welcome.', 'Clean landing. Not a crack in the ice.', 'Come in out of the dark. The stove is lit.'],
+        first: 'First time on Dusk? Small steps. The plates are friendlier than they look.', late: ['I brought the big lantern. The snow is kinder when you can see it.', 'Late and safe. I will walk home easier now.'], greet: ['Lamps saw you first, then I did. Welcome.', 'Clean landing. Not a crack in the ice.', 'Come in out of the dark. The stove is lit.'],
         news: {
           lost: ['You are cold, and you are here. The second one matters. There is tea.'], hurt: ['She came in sparking. Pretty, over the snow. I will close her up tonight.'], ship: ['A {v}. I will warm her lines myself, the first night.'], cargo: ['{Goods}! Something from {from}, out here. Rurik will want to hold them.'],
           away: ['I left the pad lamps on. No reason. They look nice.'], sector: ['A whole sector gone quiet. Warden Vale read it out twice.'], deep: ['You have been where it is darker than here. I did not know there was such a place.'], station: ['You saw {v}? I hear they have daylight there. What do they do with it all?'],
@@ -231,7 +232,7 @@ const NEIGHBOURS = {
     vesper: {
       dock: {
         keepsake: ['Cal\'s braided vine', 'It grew round your landing leg one night. I did not cut it. I braided it.', 'It still flowers, once a year. It has chosen its family, and so have I.'],
-        first: 'Welcome to Vesper. If something green holds on to your boot, just ask it nicely.', greet: ['Pad is clear. The vines and I had words.', 'Good landing. The canopy closed right behind you.', 'Down in one piece, and dry. That is rare here.'],
+        first: 'Welcome to Vesper. If something green holds on to your boot, just ask it nicely.', late: ['The glowcaps and I kept you a light. Watch the roots.', 'The jungle is asleep. Nearly all of it. Come.'], greet: ['Pad is clear. The vines and I had words.', 'Good landing. The canopy closed right behind you.', 'Down in one piece, and dry. That is rare here.'],
         news: {
           lost: ['You walked off that pad on your own feet. Best thing I saw all week.'], hurt: ['A vine has started on that hole already. I will be quicker than the vine.'], ship: ['A {v}! The whole garrison found a reason to walk past.'], cargo: ['{Goods} from {from}! Mirela is already on her way. I can hear the coins.'],
           away: ['The jungle tried to have your pad. I said it was taken.'], sector: ['The garrison stood up for you. A whole sector. Even the captain smiled, nearly.'], deep: ['Nothing grows on that hull. You have been very far out.'], station: ['{v}! Do they have trees there? No? What do they listen to at night?'],
@@ -244,7 +245,7 @@ const NEIGHBOURS = {
     selene: {
       dock: {
         keepsake: ['a footprint in glass', 'Your first step on my pad. I poured glass into it before the dust could move.', 'They keep for ever, up here. So does family. Here.'],
-        first: 'First time on Selene? Take small steps. The big ones go further than you think.', greet: ['Soft landing. Hardly any dust. Thank you for that.', 'Seals are green. Welcome in.', 'Dust is down, lights are up. Come on in.'],
+        first: 'First time on Selene? Take small steps. The big ones go further than you think.', late: ['Night lamp on, dust down. Follow the light in.', 'The base is asleep. I said I would wait for you.'], greet: ['Soft landing. Hardly any dust. Thank you for that.', 'Seals are green. Welcome in.', 'Dust is down, lights are up. Come on in.'],
         news: {
           lost: ['Vitals good. Pilot good. That is the whole list. Welcome in.'], hurt: ['I count eleven holes, and one pilot. The pilot is the part we cannot print.'], ship: ['A {v}. I have cleaned my visor to look at her.'], cargo: ['{Goods} from {from}! Fresh! Okoro is going to need to sit down.'],
           away: ['Your footprints are still by the pad. They keep, up here.'], sector: ['We watched the sector go quiet on the big screen. Somebody cheered. It was me.'], deep: ['Your log goes off the end of our chart. We are printing a longer one.'], station: ['{v}! We can see it from the dome on a good night. Now I will wave.'],

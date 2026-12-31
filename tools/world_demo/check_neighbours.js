@@ -3,13 +3,13 @@ globalThis.__HARNESS_HEADLESS__ = true; const fs = require('fs'), path = require
 const fails = [], ck = (c, m) => { if (!c) fails.push(m); }, O = OVERWORLD, copy = o => JSON.parse(JSON.stringify(o)), KEYS = Object.keys(O.WORLD_DEFS), { PLACES, WORLDS, SHARED } = N; Math.random = (a => () => (a = a * 16807 % 2147483647) / 2147483647)(7);
 
 // ── the lines ──
-const rows = []; for (const [k, places] of Object.entries(WORLDS)) for (const [place, R] of Object.entries(places)) { ck(PLACES.includes(place), k + ': no place in life ' + place); for (const kind in R.news || {}) for (const l of R.news[kind]) rows.push([k, place, kind, l]); for (const l of [...(R.greet || []), ...(R.first ? [R.first] : []), ...(R.now || []).map(q => q[2])]) rows.push([k, place, '', l]); }
+const rows = []; for (const [k, places] of Object.entries(WORLDS)) for (const [place, R] of Object.entries(places)) { ck(PLACES.includes(place), k + ': no place in life ' + place); for (const kind in R.news || {}) for (const l of R.news[kind]) rows.push([k, place, kind, l]); for (const l of [...(R.greet || []), ...(R.late || []), ...(R.first ? [R.first] : []), ...(R.now || []).map(q => q[2])]) rows.push([k, place, '', l]); }
 for (const [k, place, kind, l] of rows) {
   ck(!/where (have|were) you|your fault|should have|too late|careful|forgot|repair bill|\bfee\b/i.test(l), k + ' ' + place + ': blames or asks: ' + l); ck(l.length <= (place === 'dock' ? 88 : 110), k + ' ' + place + ': too long (' + l.length + '): ' + l); ck(!/—/.test(l), 'a dash: ' + l);
   for (const [, word] of l.matchAll(/\{(\w+)\}/g)) ck(word === 'v' ? /\{v\}/.test(SHARED[kind]) : ['goods', 'Goods', 'from'].includes(word) && kind === 'cargo', k + ' ' + place + ': no word for {' + word + '} in ' + l);
 }
 ck(new Set(rows.map(q => q[3])).size === rows.length, 'a line stands there twice');
-for (const k of KEYS) { const D = (WORLDS[k] || {}).dock; ck(D && D.first && D.greet.length > 2 && Object.keys(D.news).length === 8, k + ': the dock hand has too little to say'); }
+for (const k of KEYS) { const D = (WORLDS[k] || {}).dock; ck(D && D.first && D.greet.length > 2 && D.late.length > 1 && Object.keys(D.news).length === 8, k + ': the dock hand has too little to say'); }
 for (const p of PLACES) { const { news } = WORLDS.mira[p], n = p === 'dock' ? 3 : 2; ck(Object.keys(news).length === 8 && Object.keys(news).every(k => SHARED[k] && news[k].length === n), 'mira ' + p + ': eight things, ' + n + ' lines each'); }
 for (const k in WORLDS) for (const [p, R] of Object.entries(WORLDS[k])) for (const [n, job] of R.now || []) ck(O.WORLD_DEFS[k].quests[job] && O.WORLD_DEFS[k].folk[PLACES.indexOf(p)].chat[n], k + ' ' + p + ': no such job or line');
 
