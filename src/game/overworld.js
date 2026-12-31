@@ -3362,12 +3362,15 @@ const OVERWORLD = (() => {
   }
   // The areas on the map: those visited; in a cave that alone, as it lies under all of them.
   const onMap = (f = () => true) => { const top = topOf(w), at = areaOf(w); return w.interior ? [at] : Object.keys(top.areas.maps).filter(id => !defOf(top, id).cave && visited(top, id) && f(id)); };
+  // An area as a world of its own for whoever asks what is known there, though the hero stands in another one.
+  const knownIn = (top, id) => id === areaOf(w) ? w : id === top.areas.L.home ? top : Object.assign(Object.create(top), mapOf(top, id), { top, E: top.areas.away[id] || [], npcs: [], room: { area: id }, marks: (top.areas.away[id] || []).filter(e => e.kind === 'landmark') });
+  const inArea = (top, id, f) => { const size = [MW, MH], d = defOf(top, id); [MW, MH] = [d.w, d.h]; try { return f(knownIn(top, id)); } finally { [MW, MH] = size; } };
   // Every area visited, with its marks, about the spot ox, oy of the screen, where the whole world's first tile lies.
   function drawLand(g, ox, oy, sc, big) {
     const top = topOf(w), A = top.areas, at = areaOf(w), near = id => { const { at: [x, y], w: a, h: b } = defOf(top, id), [ax, ay] = defOf(top, at).at, u = ax + w.player.x / T, v = ay + w.player.y / T; return beyond([x, y, x + a, y + b], u, v) < 60; }, ids = onMap(big ? () => true : near), size = [MW, MH];
     for (const id of ids) { const d = defOf(top, id), m = chart(top, id); if (!m) continue; g.save(); g.translate(ox, oy); g.rotate(Math.PI / 4); g.scale(sc, sc); g.translate(...d.at); g.drawImage(m.chart, 0, 0, d.w, d.h); g.beginPath(); g.rect(0, 0, d.w, d.h); g.clip(); g.drawImage(m.mask, 0, 0, m.cw * CELL, m.ch * CELL); g.restore(); }
     for (const id of ids) {
-      const d = defOf(top, id), [ax, ay] = d.at, P = (tx, ty) => { const x = ax + tx + 0.5, y = ay + ty + 0.5; return [ox + (x - y) * S2 * sc, oy + (x + y) * S2 * sc]; }, there = id === at ? w : id === A.L.home ? top : Object.assign(Object.create(top), mapOf(top, id), { top, E: A.away[id] || [], npcs: [], room: { area: id }, marks: (A.away[id] || []).filter(e => e.kind === 'landmark') });
+      const d = defOf(top, id), [ax, ay] = d.at, P = (tx, ty) => { const x = ax + tx + 0.5, y = ay + ty + 0.5; return [ox + (x - y) * S2 * sc, oy + (x + y) * S2 * sc]; }, there = knownIn(top, id);
       [MW, MH] = [d.w, d.h]; drawMapMarks(g, ox, oy, sc, 0, 0, big, P, there, true); if (d.cave) for (const k of Object.values(d.ways)) if (known(there, ...k.out)) { const [x, y] = P((k.at[0] + k.at[2]) / 2, (k.at[1] + k.at[3]) / 2); g.fillStyle = '#ffffff'; g.strokeStyle = 'rgba(16,20,24,0.6)'; g.lineWidth = 1.6; g.beginPath(); for (const [a, b] of [[0, -4], [4, 0], [0, 4], [-4, 0]]) g.lineTo(x + a, y + b); g.closePath(); g.stroke(); g.fill(); }
       if (big && d.name && !d.cave) { const [x, y] = P(d.w / 2, d.h / 2); mapText(g, d.name, x, y, id === at ? '#ffd98a' : '#fff6dc', 13); }
     }
@@ -3413,7 +3416,7 @@ const OVERWORLD = (() => {
     let y = oy + mh + 20;
     if (!out) put('◆ way out · ● chest · ● records · ● lantern', bx + bw / 2, y, '#9aa7b8', '11px sans-serif', 'center');
     else {
-      const sv = w.sv, lost = lostCrashes(w), days = Math.min(...lost.map(ev => ev.until - sv.day)), n = f => (land ? [...top.E, ...Object.values(top.areas.away).flat()] : w.E).filter(f).length;
+      const sv = w.sv, lost = lostCrashes(w), days = Math.min(...lost.map(ev => ev.until - sv.day)), read = e => e.kind === 'relic' && sv.flags['relic_' + e.id], at = (id, f) => land ? inArea(top, id, f) : f(w), n = f => (land ? onMap() : [0]).reduce((s, id) => s + at(id, there => there.E.filter(e => f(there, e)).length), 0);
       // legend: each mark as it looks on the map
       const dot = col => x => { g.fillStyle = col; g.beginPath(); g.arc(x, y - 4, 4, 0, Math.PI * 2); g.fill(); }, box = col => x => { g.fillStyle = col; g.fillRect(x - 5, y - 9, 10, 10); g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 1; g.strokeRect(x - 5, y - 9, 10, 10); };
       const poly = (col, ...pts) => x => { g.fillStyle = col; g.beginPath(); for (const [u, v] of pts) g.lineTo(x + u, y - 4 + v); g.closePath(); g.fill(); };
@@ -3423,9 +3426,9 @@ const OVERWORLD = (() => {
       if (lost.length) items.push([(lost.length > 1 ? lost.length + ' crashes, ' : 'crash, ') + days + (days === 1 ? ' day left' : ' days left'), x => { g.strokeStyle = '#ff8a7a'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y - 4, 6, 0, Math.PI * 2); g.stroke(); put('?', x, y, '#ffb0a0', 'bold 10px sans-serif', 'center'); }]);
       let x = x0; g.font = '11px sans-serif';
       for (const [label, icon] of items) { const wd = g.measureText(label).width; if (x + 13 + wd > bx + bw - 12) { x = x0; y += 18; } icon(x + 5); put(label, x + 15, y, '#aab4c2', '11px sans-serif'); x += wd + 27; }
-      y += 25; put('Landmarks ' + top.marks.filter(e => sv.flags[e.id]).length + '/' + top.marks.length + '  ·  Wrecks ' + n(e => e.kind === 'site' && !e.event && foundOut(w, e)) + ' found  ·  Stones ' + n(e => e.kind === 'relic' && known(w, e.tx, e.ty)) + '/' + CAVES.STONES, x0, y, '#f0eadb', 'bold 12px sans-serif');
+      y += 25; put('Landmarks ' + top.marks.filter(e => sv.flags[e.id]).length + '/' + top.marks.length + '  ·  Wrecks ' + n((there, e) => e.kind === 'site' && !e.event && foundOut(there, e)) + ' found  ·  Stones ' + (n((there, e) => e.kind === 'relic' && !read(e) && known(there, e.tx, e.ty)) + (land ? [...top.E, ...Object.values(top.areas.away).flat()] : w.E).filter(read).length) + '/' + CAVES.STONES, x0, y, '#f0eadb', 'bold 12px sans-serif');
       const next = EXPLORE.find(([pct]) => !sv.flags['map_' + pct]); y += 20; put(next ? 'Next reward at ' + next[0] + '%: ' + next[1] + '◈' : 'Every reward for this map is yours.', x0, y, '#ffd24a');
-      const far = lost.filter(ev => !known(w, ev.tx, ev.ty)).length; y += 20; put(far ? '⚠ ' + (far > 1 ? far + ' crash sites are' : 'Crash site is') + ' in unexplored land' : 'Tap a spot to walk there.', x0, y, far ? '#ffb45e' : '#9aa7b8');
+      const far = lost.filter(ev => !at(land && top.areas.L.home, there => known(there, ev.tx, ev.ty))).length; y += 20; put(far ? '⚠ ' + (far > 1 ? far + ' crash sites are' : 'Crash site is') + ' in unexplored land' : 'Tap a spot to walk there.', x0, y, far ? '#ffb45e' : '#9aa7b8');
     }
     ui.rects.push({ x: bx, y: by, w: bw, h: bh, id: 'bigpanel' }, { x: 0, y: 0, w: W, h: H, id: 'bigclose' });
   }

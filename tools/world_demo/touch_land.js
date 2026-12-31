@@ -1,5 +1,5 @@
 // A world with land of its own played in the game itself with real taps on a phone's screen, from the title: LOAD GAME, the slot, LAND.
-//   PLAYWRIGHT=<module> node tools/world_demo/touch_land.js [folder for pictures] [mira|sorn] [act ...]     0 = all finished. An act takes about a
+//   PLAYWRIGHT=<module> node tools/world_demo/touch_land.js [folder for pictures] [mira|sorn|dusk] [act ...]     0 = all finished. An act takes about a
 // minute: ask for two or three at a time. Every act starts from a save of tests/saves. What only takes patience is given, and said so here: a walk to
 // the planet through space (the ship is put beside it), days that pass, what a person asks for and what a purchase costs.
 const { play } = require('./touch.js'), CAVES = require('./touch_caves.js'), fs = require('fs'), path = require('path');
@@ -7,6 +7,7 @@ const NEW = '2026-12-30-69ae39e', HALF = '2026-09-09-d9f9b92', FULL = '2026-12-2
 // Where things are done there. giver, quest: the first of the three; finds: the first chest, the pod; deed: her land beside home, the name on its sign, the way into the wilds
 const PLACE = {
   mira: { giver: ['mara', 'Mara', 'q_carrots'], finds: ['f_home_58_87', 's_58_90'], ruin: 'wood', vault: 'lake', wreck: 'lake', deed: ['north', 'North Wood · for sale', [34, 0], 'wild_0_0'] },
+  dusk: { giver: ['ingrid', 'Ingrid', 'd_grain'], finds: ['f_home_75_125', 's_117_113'], ruin: 'still', vault: 'pines', wreck: 'still', deed: ['moor', 'The moor · for sale', [34, 0], 'wild_0_0'] },
   sorn: { giver: ['nadia', 'Nadia', 's_tomato'], finds: ['f_home_100_92', 's_88_94'], ruin: 'mesas', vault: 'flats', wreck: 'dunes', deed: ['shelf', 'Acacia Shelf · for sale', [32, 0], 'wild_0_0'] },
 }[KEY];
 const land = async p => {
@@ -27,9 +28,19 @@ const walk = async (g, id) => { for (let i = 0; i < 9; i++) {
 } };
 const rich = g => get(g, () => { const s = GAME.state, { sv } = OVERWORLD._world(); s.credits = 60000; Object.assign(sv.inv, { wood: 60, stone: 60, ore: 20, crystal: 20 }); });
 const inRoom = g => get(g, () => !!OVERWORLD._world().room.b), thing = (g, act) => get(g, act => (OVERWORLD._world().E.find(e => e.kind === 'thing' && e.act === act) || {}).id, act), come = async g => { await g.p.waitForFunction(() => there() && !OVERWORLD._world().fade, null, { timeout: 20000 }); await g.calm(); };
-const into = async (g, id) => { g.say(await to(g, id, () => inRoom(g)), 'no way into ' + id); await come(g); }, out = async g => { g.say(await g.go('door_out', async () => !await inRoom(g)), 'no way out'); await come(g); };
+const into = async (g, id) => { g.say(await to(g, id, () => get(g, id => (OVERWORLD._world().room.b || {}).id === id, id)), 'no way into ' + id); await come(g); }, out = async g => { g.say(await g.go('door_out', async () => !await inRoom(g)), 'no way out'); await come(g); };
 // One bed after another with the tool in hand, until every one of them is as `done` wants it.
 const beds = async (g, tool, list, done) => { await button(g, { id: 'tool', tool }); for (const [x, y] of list) { const ok = () => g.p.evaluate(([x, y, f]) => { const { sv, plan } = OVERWORLD._world(), i = y * plan.size[0] + x; return new Function('sv', 'i', 'return ' + f)(sv, i); }, [x, y, done]); g.say(await g.go([x, y], ok) && await ok(), tool + ' did nothing at ' + [x, y]); } };
+
+const mark = async (g, id) => { await g.go(id, async () => await g.flag(id) === 2); g.say(await g.flag(id) === 2, id + ' did not pay'); await g.shot(id); await away(g); };
+const stand = async (g, [x, y]) => { const near = () => get(g, ([x, y]) => { const w = OVERWORLD._world(), { player: p } = w; return !w.room.b && Math.hypot(p.x / 48 - x - 0.5, p.y / 48 - y - 0.5) < 1.5; }, [x, y]); for (let i = 0; i < 9 && !await near(); i++) { await g.go([x, y], async () => await near() || await g.asked() || await inRoom(g)); await away(g); } g.say(await near(), 'did not get to ' + [x, y]); };
+// Over smooth ice to somebody or something: worked out from stop to stop, then tapped, one slide after the other.
+const slide = async (g, id) => { for (let n = 0; n < 60; n++) {
+  const q = await get(g, id => { const w = OVERWORLD._world(), { plan } = w.room, { w: W, h: H } = plan, e = w.byId[id], t = v => Math.floor(v / 48), ice = k => plan.ground(k % W, k / W | 0) === 'ice', free = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !w.solid[y * W + x], from = t(w.player.y) * W + t(w.player.x), was = new Map([[from, null]]), l = [from];
+    const goal = Array.isArray(id) ? k => k === id[1] * W + id[0] : k => { const b = e.box, x = (k % W + 0.5) * 48, y = ((k / W | 0) + 0.5) * 48; return x > b.x0 - 60 && x < b.x1 + 60 && y > b.y0 - 60 && y < b.y1 + 60; };
+    for (const k of l) { if (goal(k)) { const way = []; for (let q = k; was.get(q); q = was.get(q)[0]) way.unshift([...was.get(q), q]); const i = way.findIndex(q => q[2]); if (i < 0) return { there: 1 }; const [a, d] = way[i]; return { stand: [a % W, a / W | 0], tap: [a % W + d[0], (a / W | 0) + d[1]], walk: i }; }
+      for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let x = k % W, y = k / W | 0; if (!free(x + d[0], y + d[1])) continue; x += d[0]; y += d[1]; const on = ice(y * W + x); while (ice(y * W + x) && free(x + d[0], y + d[1])) { x += d[0]; y += d[1]; } const n = y * W + x; if (!was.has(n)) { was.set(n, [k, d, on]); l.push(n); } } } return null; }, id);
+  if (!g.say(q, 'no way over the ice to ' + id)) return; if (q.there) return; if (process.env.LOG) console.log('  slide', JSON.stringify(q)); if (q.walk) await g.go(q.stand, () => get(g, ([x, y]) => { const { player: p } = OVERWORLD._world(); return Math.floor(p.x / 48) === x && Math.floor(p.y / 48) === y; }, q.stand)); const s = await g.where(q.tap); if (s) await g.tap(s.at); await g.calm(); await away(g); } g.say(false, 'never came to ' + id); };
 
 const PLAY = {
   async farm(g) {   // a farm day
@@ -73,6 +84,18 @@ const OWN = {
     async falls(g) { await walk(g, 'falls'); await g.shot('falls'); await CAVES.falls(g); },
     async digging(g) { await walk(g, 'falls'); await CAVES.digging(g); await walk(g, 'home'); await g.shot('home'); },
   },
+  dusk: {
+    async under(g) {   // the hall under the ice: from stone to stone to the far shore, its chest and its glyph stone, and back out
+      await walk(g, 'falls'); await g.shot('falls'); await walk(g, 'under'); await g.shot('inside'); await slide(g, 'x_dusk_under_0'); await g.get('x_dusk_under_0'); await g.shot('chest'); await g.get('relic_5', 'relic_relic_5'); await slide(g, 'x_dusk_under_1'); await g.get('x_dusk_under_1'); await g.shot('second'); await slide(g, [7, 21]); await walk(g, 'falls'); await g.shot('out');
+    },
+    async lake(g) {   // over the frozen lake: the chest on its island, and the coil
+      await walk(g, 'still'); await g.shot('still'); await slide(g, 'f_still_36_22'); await g.get('f_still_36_22'); await g.shot('island'); await slide(g, [31, 31]); await mark(g, 'lm_dusk_coil');
+    },
+    async trails(g) {   // a light that somebody has to wake, on the shore and at the bell; each shows the way to a chest
+      await walk(g, 'shore'); await stand(g, [57, 13]); await g.p.waitForTimeout(4000); await g.shot('lit'); await g.get('f_shore_77_28'); await g.shot('camp'); await walk(g, 'pines'); await mark(g, 'lm_dusk_bell'); await g.p.waitForTimeout(3500); await g.shot('bell'); await g.get('f_pines_18_40'); await g.shot('end');
+    },
+    async marks(g) { for (const [area, id] of [['town', 'lm_dusk_lantern'], ['falls', 'lm_dusk_falls']]) { await walk(g, area); await mark(g, id); } await walk(g, 'town'); await stand(g, [42, 35]); await g.p.waitForTimeout(2500); await g.shot('over-the-water'); },
+  },
   sorn: {
     async hold(g) {   // the buried ship: in through the hull, sand dug out of her doors, the chest, the lost thing in the bow
       await walk(g, 'dunes'); await g.shot('dunes'); await walk(g, 'hold'); await g.shot('inside'); await g.get('x_sorn_hold_0'); await g.shot('chest'); await g.get('relic_6', 'relic_relic_6'); await g.shot('bow'); await g.get('x_sorn_hold_1'); await walk(g, 'dunes'); await g.shot('out');
@@ -84,6 +107,6 @@ const OWN = {
     async town(g) { await walk(g, 'town'); await g.get('f_town_slab'); await g.shot('slab'); await g.get('relic_4', 'relic_relic_4'); await g.shot('outlook'); },
   },
 }[KEY];
-Object.assign(PLAY, OWN); const SAVES = { ...Object.fromEntries(Object.keys(PLAY).map(k => [k, FULL])), farm: NEW, finds: NEW, quest: KEY === 'mira' ? HALF : NEW, ...(KEY === 'mira' ? { job: HALF, falls: HALF } : {}) };
+Object.assign(PLAY, OWN); const SAVES = { ...Object.fromEntries(Object.keys(PLAY).map(k => [k, FULL])), farm: NEW, finds: NEW, quest: KEY === 'mira' ? HALF : NEW, ...(KEY === 'mira' ? { job: HALF, falls: HALF } : KEY === 'dusk' ? { job: HALF, sleep: HALF, vault: HALF } : {}) };
 const slot = s => { window.topAreas = () => (w => (w.top || w).areas)(OVERWORLD._world()); if (!localStorage.getItem('space_hauler_save_1')) localStorage.setItem('space_hauler_save_1', JSON.stringify(s)); };
 play(PLAY, act => ['game.html', slot, saveOf(SAVES[act]), first], process.argv.slice(4)).catch(e => { console.error(e); process.exit(1); });
