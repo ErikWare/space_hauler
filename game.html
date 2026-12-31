@@ -11860,10 +11860,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
     if (R.lamp) stand.lamp = [mem.lit === undefined ? 'lamp_out' : 'lamp', ...R.lamp, {}]; if (mem.lit !== undefined) R.trail.forEach(([a, b], i) => { if (t - mem.lit > 0.5 + i * 0.45) stand['t' + i] = ['snow_light', a, b, {}]; });
   } };
   LANDS.dusk = {
-    lay: 1, home: 'home', wilds: { seed: 7321, at: [86, -40], from: { area: 'moor', way: 'north', x: 34 } },
+    lay: 1, home: 'home', wilds: { seed: 7321, at: [86, -40], from: { area: 'moor', way: 'north', x: 34 }, shut: [] },
     shots: {
       square: [['home', 98, 88, 'farmhouse', 'your house'], ['home', 105, 95, 'parapet', 'the bridge'], ['town', 42, 35, 'guild', 'the lights over the water'], ['town', 56, 24, 'parapet', 'the quay'], ['town', 35, 12, 'hall', 'the Town Hall']],
-      find: [['home', 103, 89, 'ship', 'your ship'], ['home', 105, 106, 'relic_7', 'a glyph stone'], ['home', 109, 113, 's_117_113', 'a crashed hauler'], ['home', 108, 119, 'door_cave1', 'a cave'], ['home', 111, 122, 'f_home_113_124', 'the chest there']],
+      find: [['home', 103, 89, 'ship', 'your ship'], ['home', 102, 107, 'relic_7', 'a glyph stone'], ['home', 96, 112, 's_117_113', 'a crashed hauler'], ['home', 87, 119, 'door_cave1', 'a cave'], ['home', 78, 128, 'f_home_75_125', 'the chest there']],
     },
     areas: {
       // Today's map. Where the village stood is Ingrid's acre now; the road goes the other way, down to the shore.
@@ -11872,21 +11872,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         rects: [['=', 103, 96, 106, 103]], stairs: [],
         streams: [[4.4, [64, 69.5], [68.5, 73]], [1.15, [66, 74], [61.5, 84], [60.5, 93], [68, 98.6], [84, 100.4], [98, 98.8], [112, 100.8], [130, 97], [146, 100.4], [184, 98]]],
         paths: [
-          ['dirt', 3.4, [98.5, 88.5], [104, 88.5]], ['dirt', 1.1, [104.5, 89], [105.4, 94], [104.8, 101], [106.4, 109], [109.5, 116], [110.6, 126], [111.5, 152]], ['dirt', 0.95, [101, 86.8], [94, 86.4], [90.5, 85.6]], ['dirt', 0.8, [110, 119.6], [106.6, 118.6]],
+          ['dirt', 3.4, [98.5, 88.5], [104, 88.5]], ['dirt', 1.1, [104.5, 89], [105.4, 94], [104.8, 102], [101, 108], [93, 115], [85, 122.4], [76, 129.6], [73.5, 136], [73.5, 152]], ['dirt', 0.95, [101, 86.8], [94, 86.4], [90.5, 85.6]], ['dirt', 0.8, [87.4, 119.6], [84.6, 116]],
           ['dirt', 1, [101.8, 86], [101.4, 74], [97.5, 64], [100, 52], [106, 38], [107, 20], [108.5, 3], [108.5, -16]], ['dirt', 0.8, [98.4, 67.4], [91, 66.6]], ['dirt', 0.8, [109.4, 82.6], [107.4, 86]], ['dirt', 0.8, [97.6, 65], [84, 58.6], [74, 60], [58, 58.4], [40, 61]],
         ],
-        ways: { south: { at: [110, 135, 112, 135], to: 'shore', into: 'north', out: [111, 132] }, north: { at: [107, 0, 109, 0], to: 'moor', into: 'south', out: [108, 3] } },
-        bare: [[62, 50, 73, 78], [74, 50, 104, 70], [97, 0, 112, 78], [97, 84, 99, 91], [100, 84, 102, 86], [100, 90, 102, 91], [103, 84, 114, 91], [97, 92, 114, 116], [104, 116, 114, 135], [105, 78, 114, 84], [58, 70, 72, 79], [58, 80, 65, 102], [99, 79, 104, 84], [92, 86, 96, 92], [36, 58, 61, 62]],
-        kept: [['relic_7', 103, 104], ['door_cave1', 106, 117], ['s_117_113', 113, 117], ['h1', 91, 65, { piece: 'cottage_2' }], ['h3', 109, 81, { piece: 'cottage_1' }]],
+        ways: { south: { at: [72, 135, 74, 135], to: 'shore', into: 'north', out: [73, 132] }, north: { at: [107, 0, 109, 0], to: 'moor', into: 'south', out: [108, 3] } },
+        bare: [[62, 50, 73, 78], [74, 50, 104, 70], [97, 0, 112, 78], [97, 84, 99, 91], [100, 84, 102, 86], [100, 90, 102, 91], [103, 84, 114, 91], [97, 92, 110, 108], [92, 104, 106, 120], [83, 111, 98, 125], [76, 117, 90, 132], [68, 124, 84, 135], [105, 78, 114, 84], [58, 70, 72, 79], [58, 80, 65, 102], [99, 79, 104, 84], [92, 86, 96, 92], [36, 58, 61, 62]],
+        kept: [['relic_7', 99, 104], ['door_cave1', 84, 114], ['s_117_113', 100, 117], ['h1', 91, 65, { piece: 'cottage_2' }], ['h3', 109, 81, { piece: 'cottage_1' }]],
         things: [
-          ['bench', 98, 84, { turn: 1 }], ['flowers', 94, 85], ['flowers', 91, 85], sign(107, 91, '↙ Lantern Row   ↗ The moor'), ['stock', 106, 84, { kind: 0 }], ['stock', 112, 82, { kind: 2 }],
-          ...row('lamp', [[96, 88], [102, 93], [108, 94], [107, 106], [107, 113], [112, 119], [108, 125], [113, 130], [104, 118], [103, 80], [99, 71]]), ['parapet', 102, 100, { turn: 1 }], ['parapet', 107, 100, { turn: 1, kind: 1 }],
+          ['bench', 98, 84, { turn: 1 }], ['flowers', 94, 85], ['flowers', 91, 85], sign(107, 91, '← Lantern Row   ↗ The moor'), ['stock', 106, 84, { kind: 0 }], ['stock', 112, 82, { kind: 2 }],
+          ...row('lamp', [[96, 88], [102, 93], [108, 94], [107, 104], [104, 109], [94, 111], [92, 119], [81, 121], [82, 129], [70, 131], [103, 80], [99, 71]]), ['parapet', 102, 100, { turn: 1 }], ['parapet', 107, 100, { turn: 1, kind: 1 }],
           ...row('fence', [[85, 60], [86, 60], [87, 60], [85, 61], [85, 62], [85, 63], [95, 60], [94, 60], [95, 61]]), ['hay', 87, 62], ['hay', 88, 61], ['well', 95, 64], ['bench', 87, 67], ['flowers', 93, 66], ['snow_light', 90, 66], ['snow_light', 92, 66], ['snow_light', 108, 83],
-          ['camp', 114, 122], chest(113, 124), ['stump', 116, 125], ['bench', 72, 68, { turn: 1 }],
+          ['camp', 77, 122], chest(75, 125), ['stump', 74, 122], ['bench', 72, 68, { turn: 1 }],
         ],
         spots: { 6: [[98, 91], [104, 85], [108, 84]] },
-        clear: [[89, 85, 109, 94], [88, 84, 96, 88], [104, 104, 113, 108], [104, 116, 116, 124]],
-        woods: [[74, 50, 84, 57, 0.12, PALE, 1.4], [74, 50, 104, 70, 0.26, LOW, 0.2], [58, 62, 74, 80, 0.16, ['pine', 'spire', 'frost_bush'], 1.2], [97, 1, 112, 60, 0.12, TREES, 1.3], [113, 100, 122, 135, 0.12, DARK, 1.2], ...around(160, 136, 0.55), [6, 4, 155, 132, 0.05, LOW, 0.3], [58, 64, 160, 104, 0.4, ['reeds']], [99, 104, 104, 134, 0.1, ['pine', 'boulder', 'frost_bush'], 1.6]],   // a new row goes last: the dice of a row hang on its place in the list
+        clear: [[89, 85, 109, 94], [88, 84, 96, 88], [96, 102, 106, 111], [82, 113, 90, 122], [72, 119, 80, 130], [94, 112, 103, 120]],
+        woods: [[74, 50, 84, 57, 0.12, PALE, 1.4], [74, 50, 104, 70, 0.26, LOW, 0.2], [58, 62, 74, 80, 0.16, ['pine', 'spire', 'frost_bush'], 1.2], [97, 1, 112, 60, 0.12, TREES, 1.3], [84, 110, 122, 135, 0.12, DARK, 1.2], ...around(160, 136, 0.55), [6, 4, 155, 132, 0.05, LOW, 0.3], [58, 64, 160, 104, 0.4, ['reeds']], [66, 110, 84, 134, 0.1, ['pine', 'boulder', 'frost_bush'], 1.6]],   // a new row goes last: the dice of a row hang on its place in the list
       },
       // A moor beside home, a hill at its back and a brook along its side: whoever has its deed can clear it, power it and build.
       moor: {
@@ -11900,18 +11900,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
       },
       // One lantern to the next along the shore. One of them has gone out.
       shore: {
-        name: 'The black shore', about: 'Lanterns, one after the other. One of them is out.', at: [96, 136], w: 64, h: 46, seed: 23, rim: 16, sight: [-12, -12, 74, 56], pave: [0],
-        rects: [['p', 52, 1, 54, 5]], stairs: [], streams: [[5.2, [49.4, -0.5], [64, -2], [92, -3]]],
-        paths: [['dirt', 1.1, [15.5, -16], [15.5, 3], [18, 10], [25, 15.2], [35, 15.4], [45, 11], [54, 8.8], [80, 8.5]], ['dirt', 0.7, [28.5, 11.4], [28.2, 15]], ['dirt', 0.7, [39.5, 10.4], [39.8, 13]], ['dirt', 0.8, [50, 30.4], [57, 33.2], [80, 33.5]]],
-        ways: { north: { at: [14, 0, 16, 0], to: 'home', into: 'south', out: [15, 3] }, east: { at: [63, 7, 63, 9], to: 'town', into: 'west', out: [60, 8] }, pines: { at: [63, 32, 63, 34], to: 'pines', into: 'west', out: [60, 33] } },
-        wayside: [[39, 9, 0]], lot: 5, clear: [[34, 5, 43, 11], [31, 16, 36, 22], [46, 26, 53, 33], [31, 22, 35, 29], [35, 27, 47, 31], [22, 8, 32, 13]],
-        kept: [['h4', 28, 10, { piece: 'cottage_3' }], ['relic_1', 50, 27]], spots: { 7: [[27, 12], [31, 12], [24, 13]] },
+        name: 'The black shore', about: 'Lanterns, one after the other. One of them is out.', at: [56, 136], w: 104, h: 46, seed: 23, rim: 16, sight: [-12, -12, 114, 56], pave: [0],
+        rects: [['p', 72, 1, 74, 5]], stairs: [], streams: [[5.2, [59.4, -0.5], [80, -1], [104, -2], [132, -3]]],
+        paths: [['dirt', 1.1, [17.5, -16], [17.5, 4], [22, 11], [32, 15.6], [44, 15.2], [56, 12], [68, 9.6], [84, 10.4], [94, 8.8], [120, 8.5]], ['dirt', 0.7, [33.5, 11.4], [33.2, 15]], ['dirt', 0.7, [46.5, 10.4], [46.6, 14.4]], ['dirt', 0.8, [75, 29.4], [86, 33], [97, 32.8], [120, 33.5]]],
+        ways: { north: { at: [16, 0, 18, 0], to: 'home', into: 'south', out: [17, 3] }, east: { at: [103, 7, 103, 9], to: 'town', into: 'west', out: [100, 8] }, pines: { at: [103, 32, 103, 34], to: 'pines', into: 'west', out: [100, 33] } },
+        wayside: [[46, 9, 0]], lot: 5, clear: [[41, 5, 50, 12], [55, 13, 61, 19], [55, 19, 62, 26], [59, 25, 72, 30], [71, 24, 79, 32], [27, 8, 37, 13]],
+        kept: [['h4', 33, 10, { piece: 'cottage_3' }], ['relic_1', 76, 25]], spots: { 7: [[32, 12], [36, 12], [29, 13]] },
         things: [
-          ...row('lamp', [[13, 5], [17, 6], [16, 12], [22, 12], [25, 18], [30, 13], [38, 16], [44, 9], [50, 12], [58, 6], [61, 11]]), sign(19, 7, '↗ Home   Lantern Row ↘'), ['bench', 47, 7], ['pier', 52, 5], ['boat', 56, 3], ['boat', 49, 3], ['stock', 55, 7, { kind: 2 }], ['flowers', 26, 11], ['snow_light', 27, 11], ['snow_light', 30, 11], ['stock', 31, 9, { kind: 1 }],
-          ...[[22, 8], [24, 8], [22, 10], [24, 10], [20, 9]].map(([x, y]) => ['frost_bush', x, y, FRUIT]), chest(51, 29), ['camp', 48, 28], ['stump', 50, 32], node('crystals', 47, 26, 'crystal', 'Crystal'), node('ore', 6, 9, 'ore', 'Ore'), node('ore', 60, 41, 'ore', 'Ore', 1),
+          ...row('lamp', [[15, 5], [20, 6], [19, 12], [28, 17], [37, 13], [42, 18], [50, 11], [54, 15], [64, 13], [70, 7], [80, 13], [88, 8], [98, 11]]), sign(22, 7, '↗ Home   Lantern Row ↘'), ['bench', 63, 8], ['bench', 84, 7], ['pier', 72, 5], ['boat', 76, 3], ['boat', 67, 3], ['stock', 75, 7, { kind: 2 }], ['flowers', 31, 11], ['snow_light', 32, 11], ['snow_light', 35, 11], ['stock', 36, 9, { kind: 1 }],
+          ...[[26, 8], [28, 8], [26, 10], [28, 10], [24, 9]].map(([x, y]) => ['frost_bush', x, y, FRUIT]), chest(77, 28), ['camp', 74, 27], ['stump', 76, 31], node('crystals', 72, 25, 'crystal', 'Crystal'), node('ore', 8, 9, 'ore', 'Ore'), node('ore', 60, 41, 'ore', 'Ore', 1), ['hay', 38, 8],
         ],
-        rule: { ...TRAIL, at: [33, 17], near: 2.2, lamp: [33, 18], trail: [[32, 21], [34, 24], [32, 27], [36, 28], [40, 30], [44, 28]], say: 'You shield the wick and it takes. Further in, something answers.' },
-        woods: [...around(64, 46, 0.55, DARK), [0, 0, 12, 45, 0.34, DARK, 1.1], [19, 0, 33, 7, 0.34, DARK, 1.2], [13, 20, 63, 45, 0.33, DARK, 1.1], [18, 17, 63, 20, 0.08, ['frost_bush', 'boulder'], 1], [0, 0, 63, 45, 0.1, LOW, 0.3], [40, -14, 63, 8, 0.4, ['reeds']]],
+        rule: { ...TRAIL, at: [58, 13], near: 2.4, lamp: [58, 14], trail: [[56, 17], [59, 20], [57, 24], [62, 26], [66, 28], [70, 27]], say: 'You shield the wick and it takes. Further in, something answers.' },
+        woods: [...around(104, 46, 0.55, DARK), [0, 0, 14, 45, 0.34, DARK, 1.1], [21, 0, 55, 7, 0.34, DARK, 1.2], [15, 20, 103, 45, 0.33, DARK, 1.1], [18, 17, 103, 20, 0.08, ['frost_bush', 'boulder'], 1], [0, 0, 103, 45, 0.1, LOW, 0.3], [50, -14, 103, 8, 0.4, ['reeds']]],
       },
       // One long row over the water. The road comes in on the near side of the lake, so all of it is seen before one is there.
       town: {
@@ -66382,7 +66382,7 @@ const OVERWORLD = (() => {
     }
     const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42) / far(); }
     const h0 = e.way ? 0 : q.plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T);
-    for (let i = 0; i <= 24; i++) { const p = q.plan.view.from(at.x - q.x, at.y - q.y, h0 + b.high * i / 24); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return 1; } return 9;
+    for (let i = 24; i >= 0; i--) { const h = h0 + b.high * i / 24, p = q.plan.view.from(at.x - q.x, at.y - q.y, h); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return 1 - h * 0.01; } return 9;   // of two the finger goes through, the one before the other
   }
   function spriteBox(e) { if (e.pic) { const q = e.pic, x0 = (e.tx - q.left) * T, y1 = (e.ty + 1) * T; return { x0, x1: x0 + q.fw * T, y0: y1 - q.top, y1, w: q.fw * T, h: q.top }; } const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
   function entH(e) { return e.h || 64; }
