@@ -8,6 +8,7 @@
 //     home         the id of the area that lies on today's map: same size, same tile numbers, so whatever is owned, planted or felled keeps its place
 //     areas        { id: def }: the areas made by hand
 //     seeded(id, seed)   the def of an area that is not in the list; seed: the one it was changed under, else undefined; null: no such area
+//     ways(id)     only the ways of such an area, for whoever looks for a route: they are the same under any seed (land_wilds.js)
 //   def            as land_rig.js wants it (its things and woods are the base), and
 //     name         over the map
 //     at           [x, y]: where its first tile lies on the map of the whole world, in tiles
@@ -16,6 +17,7 @@
 //     kept         [[id, x, y, { turn, piece }], ...]: things of today's map that stand in this area, by the name they have in the save; their
 //                  tile is the one of their door. In the home area: only those that do not stay where they are
 //     bare         [[x0, y0, x1, y1], ...], home only: where nothing of today's map stands any more but what the kept lists name
+//     fleeting     1: what is discovered there is not saved until somebody owns it
 //     spots        { slot: [[x, y], ...] }: where the people with these places in the town's list go about; they live in this area
 //
 //   area(L, id, sv)             the def
@@ -33,7 +35,7 @@ const LandAreas = (() => {
   }
   function way(L, from, to, through = () => true, sv) {
     const seen = new Set([from]), q = [[from, null]];                  // breadth first
-    for (const [id, first] of q) { if (id === to) return first; if (id !== from && !through(id)) continue; const { ways = {} } = area(L, id, sv); for (const k in ways) { const next = ways[k].to; if (!seen.has(next)) { seen.add(next); q.push([next, first || k]); } } }
+    for (const [id, first] of q) { if (id === to) return first; if (id !== from && !through(id)) continue; const { ways = {} } = L.areas[id] || (L.ways ? { ways: L.ways(id) } : area(L, id, sv)); for (const k in ways) { const next = ways[k].to; if (!seen.has(next)) { seen.add(next); q.push([next, first || k]); } } }
     return null;
   }
   function box(L, ids, sv) { const b = [1e9, 1e9, -1e9, -1e9]; for (const id of ids) { const d = area(L, id, sv), [x, y] = d.at; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x + d.w); b[3] = Math.max(b[3], y + d.h); } return b; }
