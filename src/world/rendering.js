@@ -143,7 +143,7 @@ SPRITES.define("station", { w: 240, h: 300, brief: "twin-torus station: stacked 
 //   id      ShipRig id           width, heading     as handed to ART.draw(): screen px, and the game's angle
 //   shield, hull   points, and what is left of the hull 0..1       shot, fired   weapon type, and a timer that jumps up with each shot
 //   thrust, boost  0..1; left alone, thrust comes from the speed of t against cruise
-//   loadout, tows           drones' modules and loads on the line, as ShipRig takes them
+//   loadout, tows           a drone's modules or a ship's slots, and loads on the line, as ShipRig takes them
 //   bank                    if t's own flight gives it: then its heading is smooth too, and both are taken as they are
 //   hitFrom                 where a hit came from, if no shot is found that landed there
 //   friend, mends, charges  whom t helps (another ship a source has given), and with which beams: hull, shield
@@ -161,7 +161,7 @@ const FLIGHT = (() => {
   const BUILD = 2;               // ms a frame for building meshes that are about to be needed
   const GRIP = ["claw", "claw_open"], kept = new WeakMap(), sources = [], seen = [], show = [], rigs = [], soon = [], fine = [], parkedShip = {};
   const one = [];
-  let ahead = false, tick = 0, drawn = -9, last = 0, shot = 0, dt = 0, G = null, open = false, reach = 0;
+  let ahead = false, tick = 0, drawn = -9, last = 0, dt = 0, G = null, open = false, reach = 0;
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), want = (list, id) => { if (!list.includes(id)) list.push(id); };
 
   // Anything further off than reach cannot be on screen soon.
@@ -210,7 +210,7 @@ const FLIGHT = (() => {
   function muzzles() {
     const c = G.state.cam, z = c.zoom, W = CONFIG.W / 2, H = CONFIG.H / 2;
     for (const p of shots) {
-      if (p.id <= shot) continue; shot = p.id;
+      if (placed.has(p)) continue; placed.add(p);
       let best = null, bd = 40;
       for (const k of show) { const d = Math.hypot((k.x - W) / z + c.x - p.from.x, (k.y - H) / z + c.y - p.from.y); if (d < bd) { bd = d; best = k; } }
       if (!best || !ShipRig.ready(best.id)) continue;
@@ -225,7 +225,7 @@ const FLIGHT = (() => {
     }
   }
   let shots = [];
-  const BARE = [], tubes = new WeakMap();
+  const BARE = [], tubes = new WeakMap(), placed = new WeakSet();
   return {
     // Where on the map the gun lies that o has fired in this step; null when o was not drawn as a model with mounts.
     muzzle(o) {
@@ -1251,7 +1251,7 @@ FLIGHT.from((G, see) => {
   const z = s.cam.zoom, p = G.S(s.x, s.y), burn = s.buffs && s.buffs.burn;
   q.id = G.hullKeyNow(); q.x = p.x; q.y = p.y; q.width = CONFIG.shipR * G.hullWidth(q.id) * z; q.heading = s.heading;
   q.side = "friend"; q.thrust = s.thrusting || (s.mode !== "constant" && s.flare > 0.1) ? 1 : 0; q.boost = burn && burn.t > 0 ? 1 : 0;
-  q.shield = s.hp.shield; q.hull = s.hp.hull / (s.hp.hullMax || 1); q.fired = s.fireAnimT || 0; q.shot = s.fireAnimType;
+  q.shield = s.hp.shield; q.hull = s.hp.hull / (s.hp.hullMax || 1); q.loadout = wornBy(q.id);
   LOADS.length = 0; q.tows = LOADS;
   for (let k = 0; k < s.tows.length; k++) {
     const t = s.tows[k], b = G.towBody(t), a = k ? G.towBody(s.tows[k - 1]) : s, at = G.S(b.x, b.y), r = G.towRadius(t), dx = b.x - a.x, dy = b.y - a.y, l = TOWED[k] || (TOWED[k] = {});

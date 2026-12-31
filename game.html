@@ -13395,7 +13395,7 @@ SPRITES.define("station", { w: 240, h: 300, brief: "twin-torus station: stacked 
 //   id      ShipRig id           width, heading     as handed to ART.draw(): screen px, and the game's angle
 //   shield, hull   points, and what is left of the hull 0..1       shot, fired   weapon type, and a timer that jumps up with each shot
 //   thrust, boost  0..1; left alone, thrust comes from the speed of t against cruise
-//   loadout, tows           drones' modules and loads on the line, as ShipRig takes them
+//   loadout, tows           a drone's modules or a ship's slots, and loads on the line, as ShipRig takes them
 //   bank                    if t's own flight gives it: then its heading is smooth too, and both are taken as they are
 //   hitFrom                 where a hit came from, if no shot is found that landed there
 //   friend, mends, charges  whom t helps (another ship a source has given), and with which beams: hull, shield
@@ -13413,7 +13413,7 @@ const FLIGHT = (() => {
   const BUILD = 2;               // ms a frame for building meshes that are about to be needed
   const GRIP = ["claw", "claw_open"], kept = new WeakMap(), sources = [], seen = [], show = [], rigs = [], soon = [], fine = [], parkedShip = {};
   const one = [];
-  let ahead = false, tick = 0, drawn = -9, last = 0, shot = 0, dt = 0, G = null, open = false, reach = 0;
+  let ahead = false, tick = 0, drawn = -9, last = 0, dt = 0, G = null, open = false, reach = 0;
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), want = (list, id) => { if (!list.includes(id)) list.push(id); };
 
   // Anything further off than reach cannot be on screen soon.
@@ -13462,7 +13462,7 @@ const FLIGHT = (() => {
   function muzzles() {
     const c = G.state.cam, z = c.zoom, W = CONFIG.W / 2, H = CONFIG.H / 2;
     for (const p of shots) {
-      if (p.id <= shot) continue; shot = p.id;
+      if (placed.has(p)) continue; placed.add(p);
       let best = null, bd = 40;
       for (const k of show) { const d = Math.hypot((k.x - W) / z + c.x - p.from.x, (k.y - H) / z + c.y - p.from.y); if (d < bd) { bd = d; best = k; } }
       if (!best || !ShipRig.ready(best.id)) continue;
@@ -13477,7 +13477,7 @@ const FLIGHT = (() => {
     }
   }
   let shots = [];
-  const BARE = [], tubes = new WeakMap();
+  const BARE = [], tubes = new WeakMap(), placed = new WeakSet();
   return {
     // Where on the map the gun lies that o has fired in this step; null when o was not drawn as a model with mounts.
     muzzle(o) {
@@ -14503,7 +14503,7 @@ FLIGHT.from((G, see) => {
   const z = s.cam.zoom, p = G.S(s.x, s.y), burn = s.buffs && s.buffs.burn;
   q.id = G.hullKeyNow(); q.x = p.x; q.y = p.y; q.width = CONFIG.shipR * G.hullWidth(q.id) * z; q.heading = s.heading;
   q.side = "friend"; q.thrust = s.thrusting || (s.mode !== "constant" && s.flare > 0.1) ? 1 : 0; q.boost = burn && burn.t > 0 ? 1 : 0;
-  q.shield = s.hp.shield; q.hull = s.hp.hull / (s.hp.hullMax || 1); q.fired = s.fireAnimT || 0; q.shot = s.fireAnimType;
+  q.shield = s.hp.shield; q.hull = s.hp.hull / (s.hp.hullMax || 1); q.loadout = wornBy(q.id);
   LOADS.length = 0; q.tows = LOADS;
   for (let k = 0; k < s.tows.length; k++) {
     const t = s.tows[k], b = G.towBody(t), a = k ? G.towBody(s.tows[k - 1]) : s, at = G.S(b.x, b.y), r = G.towRadius(t), dx = b.x - a.x, dy = b.y - a.y, l = TOWED[k] || (TOWED[k] = {});
@@ -56041,7 +56041,7 @@ const ShipRig = (() => {
       ['engine', { at: [-0.63, 0.06, 0], r: 0.066, len: 0.08, lip: 'red' }], ['engine', { at: [-0.61, 0.035, 0.155], sym: 1, r: 0.056, len: 0.1, lip: 'red' }],
     ] },
 
-    nox_umbra: { name: 'Nox Umbra', family: 'nox', aspect: 232 / 342, tow: [-0.4, 0.16, 0], mounts: [[0.05, 0.06, 0.37, 0.52], [0.05, 0.06, -0.37, 0.52]], mats: { sea: [0x2a7f9c, 'pearl', 0.6, 0.55, 0.05], lens: [0x46c8ea, 'pearl', 1, 1, 0] }, parts: [
+    nox_umbra: { name: 'Nox Umbra', family: 'nox', aspect: 232 / 342, tow: [-0.4, 0.16, 0], mounts: [[0.05, 0.06, 0.385, 0.52], [0.05, 0.06, -0.385, 0.52]], mats: { sea: [0x2a7f9c, 'pearl', 0.6, 0.55, 0.05], lens: [0x46c8ea, 'pearl', 1, 1, 0] }, parts: [
       ['hull', { m: 'hull', round: 2.2, secs: [[-0.45, 0.08, 0.08, 0.08], [-0.38, 0.13, 0.12, 0.12], [-0.12, 0.145, 0.14, 0.15], [0.05, 0.14, 0.135, 0.15], [0.3, 0.185, 0.14, 0.16], [0.48, 0.165, 0.125, 0.14], [0.66, 0.1, 0.085, 0.095], [0.8, 0.045, 0.045, 0.05], [0.84, 0.012, 0.015, 0.015]], cols: [-0.45, -0.18, 0.05, 0.22, 0.44, 0.65, 0.75, 0.84], rows: [0, 0.22, 0.42, 0.66, 1], key: { h: 'hull', l: 'hull2', b: 'belly', v: 'violet', s: 'sea' }, paint: 'hshvssv lhsllsv bbbbbbb bbbbbbb', groove: 0.4 }],
       // bat wings: dark blue, violet arm, gold edges
       ['plate', { m: 'hull', sym: 1, y: [-0.05, 0.055], b: 0.02, taper: [0.15, 0.53, 0.35], shape: [[0.23, 0.13], [0.2, 0.24], [0.1, 0.36], [0.07, 0.44], [0.0, 0.525], [-0.2, 0.51], [-0.145, 0.42], [-0.17, 0.32], [-0.13, 0.12]] }], ['plate', { m: 'violet', sym: 1, y: [0.0, 0.072], b: 0.016, taper: [0.15, 0.53, 0.35], shape: [[0.18, 0.14], [0.13, 0.28], [0.05, 0.36], [-0.07, 0.37], [-0.12, 0.3], [-0.1, 0.13]] }], ['plate', { m: 'sea', sym: 1, y: [0.0, 0.066], b: 0.012, taper: [0.15, 0.53, 0.35], shape: [[0.03, 0.4], [-0.01, 0.49], [-0.12, 0.485], [-0.09, 0.4]] }],
@@ -56060,7 +56060,7 @@ const ShipRig = (() => {
       ['engine', { at: [-0.52, 0.02, 0.1], sym: 1, r: 0.05, len: 0.09, lip: 'trim' }], ['engine', { at: [-0.54, 0.04, 0], r: 0.06, len: 0.1, lip: 'trim' }],
     ] },
 
-    nox_eclipse: { name: 'Nox Eclipse', family: 'nox', aspect: 230 / 400, tow: [-0.5, 0.165, 0], mounts: [[0.17, 0.142, 0.08, 0.44], [0.17, 0.142, -0.08, 0.44], [0.42, 0.045, 0.235, 0.44], [0.42, 0.045, -0.235, 0.44]], mats: { rose: [0xff5a86, 'glow', 0.4, 0], pink: [0xd070e8, 'gem', 1, 0, 0.1] }, parts: [
+    nox_eclipse: { name: 'Nox Eclipse', family: 'nox', aspect: 230 / 400, tow: [-0.5, 0.165, 0], mounts: [[0.17, 0.142, 0.08, 0.44], [0.17, 0.142, -0.08, 0.44], [0.44, 0.045, 0.23, 0.44], [0.44, 0.045, -0.23, 0.44]], mats: { rose: [0xff5a86, 'glow', 0.4, 0], pink: [0xd070e8, 'gem', 1, 0, 0.1] }, parts: [
       ['hull', { m: 'hull', round: 2.5, secs: [[-0.6, 0.12, 0.09, 0.1], [-0.5, 0.2, 0.12, 0.14], [-0.33, 0.27, 0.14, 0.18], [-0.12, 0.235, 0.145, 0.185], [0.05, 0.205, 0.145, 0.18], [0.36, 0.2, 0.14, 0.175], [0.56, 0.165, 0.125, 0.15], [0.74, 0.115, 0.095, 0.11], [0.82, 0.085, 0.07, 0.08], [0.845, 0.05, 0.04, 0.05]], cols: [-0.6, -0.2, 0.02, 0.36, 0.62, 0.845], rows: [0, 0.32, 0.55, 0.76, 1], key: { h: 'hull', l: 'hull2', b: 'belly', v: 'violet' }, paint: 'hhhhh lhlhl bbbbb bbbbb', groove: 0.4 }],
       // the round aft body
       ['lathe', { m: 'hull', axis: 'y', at: [-0.33, 0, 0], sq: [0.92, 1.03], seg: 36, prof: [[-0.13, 0.16, 'belly'], [-0.06, 0.29, 'belly'], [0.0, 0.32], [0.05, 0.315], [0.09, 0.28], [0.13, 0.2], [0.15, 0]] }], ['plate', { m: 'violet', sym: 1, y: [0.02, 0.09], b: 0.018, taper: [0.2, 0.36, 0.5], shape: [[-0.14, 0.2], [-0.13, 0.25], [-0.17, 0.315], [-0.24, 0.355], [-0.33, 0.365], [-0.42, 0.33], [-0.47, 0.26], [-0.46, 0.2]] }],
@@ -56923,7 +56923,7 @@ const ShipRig = (() => {
   const grow = (x, y, r) => { if (x - r < BOX[0]) BOX[0] = x - r; if (x + r > BOX[1]) BOX[1] = x + r; if (y - r < BOX[2]) BOX[2] = y - r; if (y + r > BOX[3]) BOX[3] = y + r; };
   // How big one ship's part of the picture is, with its flames and shield.
   function measure(q, c, scale) {
-    const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= DETAIL.close, m = outfit(c, close), k = c.flat ? SHEAR : 0; c.turnMatrix(); if (c.flat) c.centre.fill(0); else { c.centre[0] = (m.lo[0] + m.hi[0]) / 2; c.centre[1] = (m.lo[1] + m.hi[1]) / 2; c.centre[2] = 0; } q.from = fxN; effects(c, m, S); q.upto = fxN;
+    const S = c.width / 2 * scale, close = c.close !== undefined ? c.close : c.width * scale >= DETAIL.close, m = outfit(c, close), k = c.flat ? SHEAR : 0; c.turnMatrix(); if (c.flat) c.centre.fill(0); else { const h = hasGuns(c.def) ? prepare(c.def.id, close) : m; c.centre[0] = (h.lo[0] + h.hi[0]) / 2; c.centre[1] = (h.lo[1] + h.hi[1]) / 2; c.centre[2] = 0; }   // guns do not shift a hull on its stand q.from = fxN; effects(c, m, S); q.upto = fxN;
     const lo = m.lo, hi = m.hi, pad = c.shield > 0.01 ? 0.09 : 0; BOX[0] = BOX[1] = BOX[2] = BOX[3] = 0;
     if (c.persp) for (let i = 0; i < 8; i++) { eyeK = k; eyeS = S; const p = to(c, i & 1 ? hi[0] + pad : lo[0] - pad, i & 2 ? hi[1] + pad : lo[1] - pad, i & 4 ? hi[2] + pad : lo[2] - pad); grow(p[0], p[1], 2); }
     else { let x = 0, y = 0, X = 2, Y = 2; const t = c.m, o = c.centre; for (let i = 0; i < 3; i++) { const a = t[i * 3] * S, b = (t[i * 3 + 1] + k * t[i * 3 + 2]) * S, h = (hi[i] - lo[i]) / 2 + pad, d = (hi[i] + lo[i]) / 2 - o[i]; x += a * d; y += b * d; X += abs(a) * h; Y += abs(b) * h; } BOX[0] = min(0, x - X); BOX[1] = max(0, x + X); BOX[2] = min(0, y - Y); BOX[3] = max(0, y + Y); }
