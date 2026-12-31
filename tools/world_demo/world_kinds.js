@@ -18,6 +18,8 @@ const OWN_SHEETS = {
   mira: { own: ['house_1', 'windmill', 'relay', 'ring', 'great_oak', 'oak', 'birch', 'pine', 'crop_carrot', 'crop_grain', 'crop_tomato'] },
   dusk: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'great_lantern', 'coil', 'frozen_falls', 'watch_bell', 'pine', 'frost_oak', 'spire', 'ice_rock', 'frost_bush', 'crop_leek', 'crop_turnip', 'crop_frostberry'] },
   cinder: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'kiln', 'ember_peak', 'stayers', 'stone_organ', 'ember_tree', 'thorn', 'char_spire', 'columns', 'fire_rock', 'obsidian', 'fire_cactus', 'crop_pepper', 'crop_gourd', 'crop_root'] },
+  sorn: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'waiting_ship', 'great_valve', 'windgate', 'long_bones', 'acacia', 'cactus', 'joshua', 'palm', 'banded', 'scrap', 'prickly', 'crop_bean', 'crop_melon', 'crop_pear'] },
+  vesper: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'choir', 'great_steps', 'giant_caps', 'listener', 'great_tree', 'jungle', 'crystal_tree', 'tree_fern', 'mossrock', 'gemrock', 'glowbush', 'tangle', 'fence:15', 'crop_corn', 'crop_glowfruit', 'crop_grape'] },
 };
 const sheetsOf = world => ({ ...SHEETS, ...OWN_SHEETS[world] });
 

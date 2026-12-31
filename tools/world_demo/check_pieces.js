@@ -9,7 +9,7 @@ const EDGE = 0.2, STEP = 0.34, OLD = new Set(['house_1', 'house_2', 'house_3', '
 for (const world of process.argv[2] ? process.argv.slice(2) : WORLDS) {
   const { list } = kinds(world), MODELS = modelsOf(world); for (const { kind, name } of list) ck(MODELS[kind], kind + ' ' + name + ' has no model'); for (const kind in MODELS) ck(list.some(k => k.kind === kind), kind + ' stands nowhere on ' + world);
   const used = new Map(); for (const kind in MODELS) for (const [id, k] of [...(MODELS[kind].any || []), ...(MODELS[kind].stages || [])]) used.set(id + ':' + k, [id, k]);
-  for (const id of ['way_shrine', 'way_shrine_lit']) used.set(id, [id, 0]);
+  for (const q of ['way_shrine', 'way_shrine_lit', ...sheetsOf(world).own || []]) { const id = q.split(':')[0]; for (let k = 0; PIECES[id] && !PIECES[id].joins && k < (PIECES[id].many || 1); k++) used.set(id + ':' + k, [id, k]); }   // and what a layout may ask for
   const shown = new Set(Object.values(sheetsOf(world)).flat().map(q => q.split(':')[0])); let doors = 0, most = 0, biggest = '';
   const plan = LandRig.plan({ id: 'pieces', world, w: 24, h: 24, seed: 1, rim: 0, sight: [0, 0, 24, 24], rows: Array(24).fill('.'.repeat(24)), stairs: [], streams: [], paths: [], things: [], woods: [] }, []);
   for (const [id, kind] of used.values()) {
@@ -25,7 +25,7 @@ for (const world of process.argv[2] ? process.argv.slice(2) : WORLDS) {
       ck(seen > a * b * 0.02, who + ' shows nothing from side ' + turn);
       if (crop) return; const mb = (Math.ceil(d.rect[2] * BldgRig.UNIT * 2) * Math.ceil(d.rect[3] * BldgRig.UNIT * 2) + Math.ceil(d.shade[2] * BldgRig.UNIT) * Math.ceil(d.shade[3] * BldgRig.UNIT)) * 4 / 1048576; if (mb > most) { most = mb; biggest = who; }
       const t = plan.thing(id, 12, 12, { turn, kind }); if (P.walk) return; const [x, y] = t.door, out = x >= t.x1 || x < t.x0 || y >= t.y1 || y < t.y0, near = x >= t.x0 - 1 && x <= t.x1 && y >= t.y0 - 1 && y <= t.y1; ck(out && near && !plan.solid(x, y), who + ': the tile before it is free from side ' + turn);
-      if (def.door) { doors++; const D = def.door.x || 0, w = (def.door.w || 0.64) / 2; ck(Math.abs(D) + w < U * 0.75, id + ': its door is at the tile one walks to'); ck(def.blocks.some(b => (b.x || 0) - b.w / 2 < D - w && (b.x || 0) + b.w / 2 > D + w && !b.y), id + ': its door is in a wall'); }
+      if (def.door) { doors++; const D = def.door.x || 0, w = (def.door.w || 0.64) / 2; ck(Math.abs(D) + w < U * 0.75, id + ': its door is at the tile one walks to'); ck(def.blocks.some(b => (b.x || 0) - b.w / 2 < D - w && (b.x || 0) + b.w / 2 > D + w && (b.y || 0) <= (def.door.y || 0)), id + ': its door is in a wall'); }
     });
   }
   // the rooms behind the doors of the town

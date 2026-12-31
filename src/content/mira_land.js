@@ -30,7 +30,7 @@ const LANDS = {};
         ],
         ways: { east: { at: [149, 63, 149, 65], to: 'road', into: 'west', out: [146, 64] }, north: { at: [56, 0, 58, 0], to: 'north', into: 'south', out: [57, 3] }, falls: { at: [111, 0, 113, 0], to: 'falls', into: 'south', out: [112, 3] } },
         bare: [[62, 44, 90, 65], [91, 62, 149, 66], [54, 58, 61, 62], [55, 0, 60, 57], [48, 61, 60, 67], [55, 68, 59, 72], [41, 75, 51, 83], [48, 76, 60, 96], [61, 88, 71, 96], [91, 48, 97, 60], [98, 34, 104, 42], [107, 0, 115, 24]],
-        kept: [['farmhouse', 57, 70, { turn: 1 }], ['relic_3', 78, 47], ['s_58_90', 58, 90], ['door_cave1', 65, 92], ['h1', 70, 57, { piece: 'cottage_2' }], ['h3', 50, 78, { piece: 'cottage_1', turn: 1 }]],
+        kept: [['farmhouse', 57, 70, { turn: 1 }], ['relic_0', 60, 8], ['relic_3', 78, 47], ['s_58_90', 58, 90], ['door_cave1', 65, 92], ['h1', 70, 57, { piece: 'cottage_2' }], ['h3', 50, 78, { piece: 'cottage_1', turn: 1 }]],
         things: [
           ['bench', 58, 67, { turn: 1 }], ['flowers', 58, 72], ['lamp', 61, 62], sign(61, 58, '← Your pad and farm   ↑ North Wood   Mira Town →'), ['stock', 49, 74, { kind: 1 }], ['lamp', 52, 76], ['workbench', 51, 80],
           ['lamp', 74, 58], ['fence', 66, 57], ['fence', 66, 56], ['fence', 66, 55], ['fence', 66, 54], ['fence', 67, 54], ['fence', 73, 57], ['fence', 73, 56], ['fence', 73, 55], ['fence', 73, 54], ['flowers', 67, 57], ['flowers', 72, 57], ['hay', 72, 55], ['bench', 77, 57], ['well', 76, 54],

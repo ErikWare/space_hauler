@@ -9,6 +9,7 @@ const LOOKS = (() => {
   // draws it, where it moves or is a room of its own.
   const any = (piece, ...kinds) => ({ any: (kinds.length ? kinds : [0]).map(k => [piece, k]) }), stages = (...l) => ({ stages: l }), live = who => ({ live: who });
   const rock = n => stages(['boulder', n], ['boulder_cut', n], ['boulder_cut', n + 3], ['chips', 0]), ore = n => stages(['ore', n], ['ore_cut', n], ['ore_cut', n + 2], ['ore_cut', n + 4], ['chips', 1]), worked = (id, last = 1) => stages([id, 0], [id, 1], [id, 2], ['chips', last]);
+  const cut = (id, n) => stages([id, n], [id, n + 2], [id, n + 4], ['chips', 0]);   // two looks in one piece, three stages of each
   const RUBBLE = stages(['rubble', 0], ['rubble', 1], ['chips', 1]), OUT = any('sill'), VAULT = live('LandmarkRig, the vault\'s own room'), tree = (...l) => ({ any: l, stages: [l[0], ['felled', 0]] });
   // What every world has, in its own colours.
   const MODELS = {
@@ -44,6 +45,18 @@ const LOOKS = (() => {
       'node:rock_basalt_a': worked('columns'), 'node:rock_basalt_b': worked('fire_rock'), 'node:rock_obsidian': worked('obsidian'), 'node:rock_basalt_a/ore': ore(0), 'node:rock_basalt_b/ore': ore(1), 'node:rock_obsidian/ore': ore(0), 'node:rock_basalt_a/rubble': RUBBLE, 'node:rock_basalt_b/rubble': RUBBLE, 'node:rock_obsidian/rubble': RUBBLE,
       'node:berry_cactus': stages(['fire_cactus', 1], ['fire_cactus', 0]), 'node:berry_firepod': stages(['bush', 1], ['bush', 0]),
       'node:tree_ember_a': tree(['ember_tree', 0]), 'node:tree_ember_b': tree(['ember_tree', 1]), 'node:tree_thorn': tree(['thorn', 0]), 'node:tree_charspire': tree(['char_spire', 0]), 'deco:tree_ember_a': any('ember_tree', 0), 'deco:tree_ember_b': any('ember_tree', 1), 'deco:tree_thorn': any('thorn'), 'deco:tree_charspire': any('char_spire'),
+    },
+    sorn: { crops: ['bean', 'melon', 'pear'], lacks: ['prop:railing'],
+      'landmark:ship': any('waiting_ship'), 'landmark:valve': any('great_valve'), 'landmark:arch': any('windgate'), 'landmark:bones': any('long_bones'),
+      'node:rock_sand_a': cut('banded', 0), 'node:rock_sand_b': cut('banded', 1), 'node:rock_scrap': worked('scrap'), 'node:rock_sand_a/ore': ore(0), 'node:rock_sand_b/ore': ore(1), 'node:rock_scrap/ore': ore(0), 'node:rock_sand_a/rubble': RUBBLE, 'node:rock_sand_b/rubble': RUBBLE, 'node:rock_scrap/rubble': RUBBLE,
+      'node:berry_cactus': stages(['prickly', 1], ['prickly', 0]), 'node:berry_desertfig': stages(['bush', 1], ['bush', 0]),
+      'node:tree_acacia': tree(['acacia', 0]), 'node:tree_cactus_a': tree(['cactus', 0]), 'node:tree_cactus_b': tree(['cactus', 1]), 'node:tree_joshua': tree(['joshua', 0]), 'deco:tree_acacia': any('acacia'), 'deco:tree_cactus_a': any('cactus', 0), 'deco:tree_cactus_b': any('cactus', 1), 'deco:tree_joshua': any('joshua'),
+    },
+    vesper: { crops: ['corn', 'glowfruit', 'grape'], lacks: [],
+      'landmark:choir': any('choir'), 'landmark:steps': any('great_steps'), 'landmark:caps': any('giant_caps'), 'landmark:listener': any('listener'),
+      'node:rock_a': cut('mossrock', 0), 'node:rock_b': cut('mossrock', 1), 'node:rock_crystal': worked('gemrock'), 'node:rock_a/ore': ore(0), 'node:rock_b/ore': ore(1), 'node:rock_crystal/ore': ore(1), 'node:rock_a/rubble': RUBBLE, 'node:rock_b/rubble': RUBBLE, 'node:rock_crystal/rubble': RUBBLE,
+      'node:berry_glow': stages(['glowbush', 1], ['glowbush', 0]), 'node:berry_vine': stages(['tangle', 1], ['tangle', 0]),
+      'node:tree_jungle_a': tree(['jungle', 0]), 'node:tree_jungle_b': tree(['jungle', 1]), 'node:tree_crystal': tree(['crystal_tree', 0]), 'node:tree_fern': tree(['tree_fern', 0]), 'deco:tree_jungle_a': any('jungle', 0), 'deco:tree_jungle_b': any('jungle', 1), 'deco:tree_crystal': any('crystal_tree'), 'deco:tree_fern': any('tree_fern'),
     },
   };
   const modelsOf = world => { const { crops = [], lacks = [], ...own } = OWN[world] || {}, all = { ...MODELS, ...own }; for (const sp of crops) all['crop:' + sp] = stages(...[0, 1, 2].map(t => ['crop_' + sp, t])); for (const k of lacks) delete all[k]; return all; };
