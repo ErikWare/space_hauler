@@ -89,7 +89,7 @@ const OWN = {
       await walk(g, 'falls'); await g.shot('falls'); await walk(g, 'under'); await g.shot('inside'); await slide(g, 'x_dusk_under_0'); await g.get('x_dusk_under_0'); await g.shot('chest'); await g.get('relic_5', 'relic_relic_5'); await slide(g, 'x_dusk_under_1'); await g.get('x_dusk_under_1'); await g.shot('second'); await slide(g, [7, 21]); await walk(g, 'falls'); await g.shot('out');
     },
     async lake(g) {   // over the frozen lake: the chest on its island, and the coil
-      await walk(g, 'still'); await g.shot('still'); await slide(g, 'f_still_36_22'); await g.get('f_still_36_22'); await g.shot('island'); await slide(g, 'lm_dusk_coil'); await mark(g, 'lm_dusk_coil');
+      await walk(g, 'still'); await g.shot('still'); await slide(g, 'f_still_36_22'); await g.get('f_still_36_22'); await g.shot('island'); await slide(g, [31, 31]); await mark(g, 'lm_dusk_coil');
     },
     async trails(g) {   // a light that somebody has to wake, on the shore and at the bell; each shows the way to a chest
       await walk(g, 'shore'); await stand(g, [57, 13]); await g.p.waitForTimeout(4000); await g.shot('lit'); await g.get('f_shore_77_28'); await g.shot('camp'); await walk(g, 'pines'); await mark(g, 'lm_dusk_bell'); await g.p.waitForTimeout(3500); await g.shot('bell'); await g.get('f_pines_18_40'); await g.shot('end');
