@@ -34,7 +34,7 @@ const SHEETS = {
   town: ['house_1', 'stall', 'workbench', 'bench', 'lamp', 'lantern', 'sprinkler', 'sign', 'flowers', 'stock', 'well', 'dry_well', 'gate', 'fence', 'parapet', 'scarecrow', 'hay', 'trough', 'tractor', 'rover', 'pickup', 'van'],
   land: ['house_1', 'ring', 'great_oak', 'windmill', 'hauler', 'pod', 'wrecked_truck', 'fallen_relay', 'capsule', 'old_wreck', 'glyph', 'mossy', 'pebbles', 'stump', 'felled', 'bush', 'bramble'],
   below: ['house_1', 'mouth', 'hatch', 'old_hall', 'vault', 'records', 'core', 'deck_light', 'torch', 'sill', 'chest', 'rubble'],
-  work: ['house_1', 'boulder', 'boulder_cut', 'ore', 'ore_cut', 'crystals', 'crystals_cut', 'chips', 'crop_carrot', 'crop_grain', 'crop_tomato', 'way_shrine'],
+  work: ['house_1', 'boulder', 'boulder_cut', 'ore', 'ore_cut', 'crystals', 'crystals_cut', 'chips', 'crop_carrot', 'crop_grain', 'crop_tomato', 'way_shrine', 'way_shrine_lit'],
 };
 
 function kinds() {

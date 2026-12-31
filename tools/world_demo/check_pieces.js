@@ -8,7 +8,7 @@ const EDGE = 0.2, STEP = 0.34, OLD = new Set(['house_1', 'house_2', 'house_3', '
 
 const { list } = kinds(); for (const { kind, name } of list) ck(MODELS[kind], kind + ' ' + name + ' has no model'); for (const kind in MODELS) ck(list.some(k => k.kind === kind), kind + ' stands nowhere on Mira');
 const used = new Map(); for (const kind in MODELS) for (const [id, k] of [...(MODELS[kind].any || []), ...(MODELS[kind].stages || [])]) used.set(id + ':' + k, [id, k]);
-used.set('way_shrine', ['way_shrine', 0]);
+for (const id of ['way_shrine', 'way_shrine_lit']) used.set(id, [id, 0]);
 const shown = new Set(Object.values(SHEETS).flat().map(q => q.split(':')[0])); let doors = 0, most = 0, biggest = '';
 
 const plan = LandRig.plan({ id: 'pieces', world: 'mira', w: 24, h: 24, seed: 1, rim: 0, sight: [0, 0, 24, 24], rows: Array(24).fill('.'.repeat(24)), stairs: [], streams: [], paths: [], things: [], woods: [] }, []);
