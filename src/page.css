@@ -820,9 +820,10 @@
   /* ---- MOBILE: scrollable tab header so tabs don't wrap and push content off-screen ---- */
   @media(max-width:600px){
     #loHead,#stHead,#drHead,#ftHead,#ctHead,#wpHead,#spHead,#foHead{
-      flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:6px;padding-right:10px}
+      flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:6px;padding-right:10px}
+    :is(#loHead,#stHead,#drHead,#ftHead,#ctHead,#wpHead,#spHead,#foHead)>*{flex:none}
     #loHead .ghSp,#stHead .ghSp,#drHead .ghSp,#ftHead .ghSp,#ctHead .ghSp,#wpHead .ghSp,#spHead .ghSp{display:none}
-    #loHead h1,#stHead h1,#drHead h1,#ftHead h1,#ctHead h1,#wpHead h1,#spHead h1{font-size:12px;white-space:nowrap}
+    #loHead h1,#stHead h1,#drHead h1,#ftHead h1,#ctHead h1,#wpHead h1,#spHead h1{font-size:12px;letter-spacing:1px}
     /* Compact portrait on small phones — slots are in the grid below so no width constraint needed */
     #loPortrait{min-width:94px;max-width:120px}
     #loShipCanvas{width:90px !important;height:90px !important}
