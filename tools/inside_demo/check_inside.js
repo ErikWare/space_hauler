@@ -83,6 +83,11 @@ let used = 0; for (const [part] of DEMO.HOUSES) for (let n = 0; n < 4; n++) {
 }
 console.log(used + ' things used');
 
+// ── a little at a time ──
+// What a kit works out later, with pauses, is point for point what it makes at once; no pause is far from the next.
+{ const { kit, M, planks, rocks } = BldgRig.parts, wood = M(0x9c6b3f, 'wood'), glass = M(0x88aacc, 'glass'), make = k => { k.at([1, 0, 2], () => { for (let i = 0; i < 40; i++) k.box(wood, [k.jit(1), i, 0], [1, 0.2, 0.3], 0.02, [0, k.jit(0.1), 0], 2); }, [0, 0.4, 0]); k.lathe(glass, [0, 1, 0], [[0, 0], [0.2, 0], [0.1, 0.4], [0, 0.4]]); k.tube(wood, [[0, 0, 0], [1, k.rnd(), 0], [2, 0, 1]], 0.1, { sq: 1 }); k.blob(M((p, u) => u > 0.5 ? 0xff0000 : 0x00ff00), [0, 0, 0], [1, 1, 1], { n: 0.1 }); k.plate(wood, [[0, 0], [1, 0], [1, 1]], 0, 0.1); planks(k, wood, 0, 1, 0, () => 1, 0, 0.05, 0.1); rocks(k, glass, 0, 2, 0, 0.2, 0.2, 0.3); };
+  const a = kit(5), b = kit(5, null, true); make(a); make(b); ck(!b.pos.length, 'a kit for later has points at once'); let from = 0, most = 0, n = 0; for (const _ of b.settling()) { most = Math.max(most, b.pos.length - from); from = b.pos.length; n++; } ck(n > 3 && most < 9000, 'a kit for later rests ' + n + ' times, ' + most + ' numbers at the most'); for (const q of ['pos', 'nrm', 'col', 'mat', 'loc', 'idx']) ck(a[q].length > 0 && JSON.stringify(a[q]) === JSON.stringify(b[q]), 'made later, a kit has another ' + q); }
+
 // ── the halls ──
 // What the halls of Mira Station are made of, point by point. Changed on purpose? Then this number changes with them.
 { const sum = crypto.createHash('sha1'); for (const id in MIRA_STATION.parts) { const part = MIRA_STATION.parts[id]; RoomRig.add('walk_' + id, { ...part, doors: part.doors.map(d => ({ ...d, sign: MIRA_STATION.parts[d.to].name.toUpperCase() })) }); HallRig.flies('vulture'); const A = HallRig.assemble('walk_' + id), m = A.k.done(); for (const k of ['pos', 'nrm', 'col', 'mat', 'loc', 'idx']) sum.update(Buffer.from(m[k].buffer, m[k].byteOffset, m[k].byteLength)); sum.update(JSON.stringify([A.view, A.lights, A.solid])); } const got = sum.digest('hex').slice(0, 16); console.log('halls: ' + got); ck(got === '33edbd6cc8e9dfca', 'the halls of Mira Station are no longer what they were: ' + got); }
