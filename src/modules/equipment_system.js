@@ -290,6 +290,20 @@
     }
   };
 
+  // What a named find does beyond its module (CONFIG.loot.named; N: its row there), by base. when: is this the right moment? free: it costs no fuel;
+  // keeps: no charge either; does: what comes on top, once it has fired (paid: the fuel it took). Nothing here works without a tap.
+  // ship.firing(): the ships that are firing at this one.
+  var KNACKS = {
+    shield_regen_module: { when: function (ship, N) { return ship.shield < ship.shieldMax * N.under; },
+      does: function (item, ship, N) { ship.shield = Math.min(ship.shieldMax, ship.shield + points(ship, skillAmount(item)) * N.more); } },
+    combat_hardener: { free: true, when: function (ship, N) { return ship.firing().length >= N.foes; }, does: function (item, ship, N) { ship.buffs.hardener.t += N.secs; } },
+    emp_bomb: { keeps: true, when: function (ship, N) { var t = ship.lockTarget; return ship.firing().filter(function (a) { return Math.hypot(a.x - t.x, a.y - t.y) < N.reach; }).length >= N.foes; } },
+    overload_pulse: { free: true, when: function (ship, N) { var h = ship.lockTarget && ship.lockTarget.hp; return !!h && h.shield + h.armor + h.hull < N.under * (h.shieldMax + h.armorMax + h.hullMax); },
+      does: function (item, ship, N) { ship.buffs.overload.t += N.secs; } },
+    energy_neut: { when: function (ship) { return ship.firing().some(function (a) { return a.id === ship.lockTarget.id; }); },
+      does: function (item, ship, N, paid) { ship.fuel = Math.min(ship.fuelMax, ship.fuel + N.back * paid); } }
+  };
+
   function emptySkill() { return { item: null, active: false, cooldownRemaining: 0, cooldownTotal: 0 }; }
 
   // Fresh runtime skill slot for a just-fitted item (inactive, ready to fire).
@@ -522,14 +536,15 @@
           if (sk.item.charges <= 0) continue;
         }
         if (READY[desc.skill_fn] && !READY[desc.skill_fn](sk.item, shipState || {})) continue;
+        var row = sk.item.named && shipState && CONFIG.loot.named.finds[sk.item.base], knack = row && KNACKS[sk.item.base].when(shipState, row) ? KNACKS[sk.item.base] : null;
         // Fuel-gated skills (repairs) cost fuel to fire and draw the shared pool.
         // If the ship can't afford it, skip WITHOUT re-arming — retry next tick.
-        var fcost = desc.fuel_cost || 0;
+        var fcost = knack && knack.free ? 0 : desc.fuel_cost || 0, paid = 0;
         if (fcost > 0 && shipState && shipState.fuel != null) {
           var fk = shipState.fuelCostK != null ? shipState.fuelCostK : 1;
           var need = round6(fcost * fk);
           if (shipState.fuel < need) continue;
-          shipState.fuel = round6(shipState.fuel - need);
+          shipState.fuel = round6(shipState.fuel - need); paid = need;
         }
         // Brownout: skills can fizzle after paying fuel (grid unstable).
         if (shipState && shipState.brownout && shipState.brownoutFail != null
@@ -541,7 +556,8 @@
         }
         var fn = SKILL_FNS[desc.skill_fn];
         if (fn && shipState) { fn(sk.item, shipState); fired.push(i); }
-        if (maxCh != null && sk.item.charges > 0) sk.item.charges -= 1;
+        if (maxCh != null && sk.item.charges > 0 && !(knack && knack.keeps)) sk.item.charges -= 1;
+        if (knack) { if (knack.does) knack.does(sk.item, shipState, row, paid); if (shipState.onKnack) shipState.onKnack(sk.item); }
         sk.cooldownRemaining = sk.cooldownTotal;
         // Burst / duration skills: fire once then clear active (tap again after CD).
         if (desc.once) sk.active = false;
@@ -803,6 +819,22 @@
       check(getEquipped().slots.length === 4, "custom slot count not applied");
       check(equip(3, mkItem("turret", {})).ok === true && equip(4, mkItem("turret", {})).ok === false,
         "custom rack should accept index 3 but reject 4");
+
+      // 17. The knacks of the named finds: at the right moment and only then; the plain module of the same rolls has none.
+      var foe = function (n) { return { id: "f" + n, x: 300 + n * 20, y: 0, hp: { shield: 0, shieldMax: 50, armor: 0, armorMax: 50, hull: 20, hullMax: 50 } }; }, whole = { id: "w", x: 5000, y: 0, hp: { shield: 50, shieldMax: 50, armor: 50, armorMax: 50, hull: 50, hullMax: 50 } };
+      var use = function (base, named, right) {
+        initEquipment(); var it = named ? ForgeItemSystem.namedItem(base, { ilvl: 9, rng: ForgeItemSystem.seedRng(5) }) : ForgeItemSystem.generateItem(base, "elite", { ilvl: 9, rng: ForgeItemSystem.seedRng(5) }), said = 0;
+        equip(0, it); activateSkill(0); var few = base === "energy_neut" ? [foe(1)] : [foe(0), foe(1)];
+        var sh = { x: 0, y: 0, shield: right ? 240 : 260, shieldMax: 1000, fuel: 500, fuelMax: 1000, buffs: {}, lockTarget: right ? foe(0) : whole, firing: function () { return right ? [foe(0), foe(1), foe(2)] : few; }, spawnSkillShot: function () {}, onKnack: function () { said++; } };
+        tickSkills(16, sh); return { shield: sh.shield - (right ? 240 : 260), spent: 500 - sh.fuel, charges: it.charges, t: (sh.buffs.hardener || sh.buffs.overload || {}).t, said: said };
+      };
+      Object.keys(CONFIG.loot.named.finds).forEach(function (base) {
+        var N = CONFIG.loot.named.finds[base], plain = use(base, false, true), good = use(base, true, true), bad = use(base, true, false), was = use(base, false, false), near = function (a, b) { return Math.abs(a - b) < 0.01; };
+        check(plain.said === 0 && bad.said === 0 && good.said === 1 && JSON.stringify(bad) === JSON.stringify(was), N.name + ": works at the wrong moment, or not at the right one: " + JSON.stringify([plain, good, bad]));
+        check(base === "shield_regen_module" ? near(good.shield, plain.shield * 4 / 3) && good.spent === plain.spent : base === "emp_bomb" ? good.charges === plain.charges + 1 && good.spent === plain.spent
+          : base === "energy_neut" ? near(good.spent, -plain.spent) : good.spent === 0 && plain.spent > 0 && near(good.t, plain.t + 2), N.name + " does not do what it says: " + JSON.stringify([plain, good]));
+      });
+      initEquipment();
     } catch (e) {
       fails.push("FAIL: selfTest threw: " + (e && e.message));
     }

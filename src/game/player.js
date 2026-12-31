@@ -385,7 +385,9 @@ Object.assign(GAME, {
         if (typeof toast === "function") toast((item && item.name ? item.name : "skill") + " fizzled — brownout", "#ff9a3c", 1.4);
         if (typeof sfx === "function") sfx("warn");
       },
-      spawnSkillShot: (shot) => { if (shot) s.skillShots.push(shot); }
+      spawnSkillShot: (shot) => { if (shot) s.skillShots.push(shot); },
+      firing: () => s.aliens.filter(a => a.state === "COMBAT" && a.hp.hull > 0 && a.weapon && this.dist(a.x, a.y, s.x, s.y) < a.weapon.weapon.range),
+      onKnack: (item) => { toast("★ " + item.name, CONFIG.loot.named.col, 1.2); burst(s.x, s.y, CONFIG.loot.named.col, 12); }
     };
     const fired = ForgeEquipment.tickSkills(dt * 1000, ship);
     s.hp.shield = ship.shield; s.hp.armor = ship.armor; s.hp.hull = ship.hull; s.fuel = ship.fuel;
@@ -1110,11 +1112,11 @@ Object.assign(GAME, {
           const slot = s.ore[L.ore] || (s.ore[L.ore] = { count: 0, bonus: false }); slot.count += 1;
           sfx("grab"); toast("+ " + (CONFIG.oreNames[L.ore] || L.ore), (CONFIG.rings.find(r => r.type === L.ore) || {}).col);
         } else {
-          s.inventory.push(L.item); sfx("grab"); toast("+ " + L.item.name, CONFIG.rarityCol[L.item.tier]);
+          s.inventory.push(L.item); sfx("grab"); if (L.item.named) this.sayNamed(L.item); else toast("+ " + L.item.name, CONFIG.rarityCol[L.item.tier]);
           this.onContractItem(L.item);   // Phase 4: salvage-contract pickup hook
         }
         s.loot.splice(i, 1);
-      } else if (L.t > 90) s.loot.splice(i, 1);
+      } else if (L.t > 90 && !(L.item && L.item.named)) s.loot.splice(i, 1);
     }
     if (waits && !s.holdTold) { sfx("warn"); toast("CARGO FULL", "#ff5060"); }
     s.holdTold = waits;
@@ -1145,7 +1147,7 @@ Object.assign(GAME, {
     s.onPlanet = false; s.tapFlyDest = null;   // the old course would fly the new ship straight back
     s.cam.x = s.x; s.cam.y = s.y;
     s.fuel = Math.max(s.fuel, s.fuelMax * 0.5); s.invuln = CONFIG.invulnT * 4;
-    if (s.tows.length) this.dropAllTows();
+    if (s.tows.length) this.dropAllTows(); s.lamps = 0;
     for (const al of s.aliens) { al.aggro = false; if (al.state !== "DEAD") al.state = "IDLE"; }
     sfx("boom"); toast("SHIP DESTROYED — recovered at " + at.name + " (−" + CONFIG.defeatPenalty + "cr)");
     this.onPlayerDeathContracts();   // Phase 4: defender down → defense contract fails

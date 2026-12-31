@@ -67,6 +67,7 @@
 
   // Skill-button type tag: weapon → LAS/CAN/MSL · skill module → its repair kind.
   function skillTag(item) {
+    if (item && item.named) return CONFIG.loot.named.finds[item.base].tag;
     if (item && item.weapon) { var t = item.weapon.type; return t === "laser" ? "LAS" : t === "cannon" ? "CAN" : t === "missile" ? "MSL" : "WPN"; }
     if (item && item.skill) {
       var f = item.skill.skill_fn;

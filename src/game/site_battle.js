@@ -133,7 +133,7 @@ Object.assign(GAME, {
     AUDIO.play("explosion"); toast("★ SITE DEFENCES DESTROYED", "#ffb020");
     s.loot.push({ ...near(40), credits: Math.round(cache.gold * dangerLootMult(dl).credits) });
     for (let k = 0; k < cache.finds; k++) s.loot.push({ ...near(60), item: this.rollFind(dl, { base: pool[(rnd() * pool.length) | 0], good: true }) });
-    this._provokeSite(t);
+    this.placeTaken(this.siteIsFortress(t) ? "fortress" : "site", x, y); this._provokeSite(t);
   },
   // A hive sends a guard: the first of the garrison that has died flies again.
   _hatchSiteGuard(t, x, y, chase) {

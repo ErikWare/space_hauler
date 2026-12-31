@@ -43,7 +43,7 @@ Object.assign(GAME, {
   tapSiteThing(t) { if (this._thingOpen(t)) this._doSiteThing(t); else toast(this.siteGarrisonClear(t) ? "Fly closer" : "Its guards first", "#c9d3e0", 1.2); },
   _doSiteThing(t) {
     const s = this.state, q = t.fight.thing, T = SITE_THINGS[q.kind], from = q.kind === "beacon" || q.kind === "recorder", to = from ? this._siteToPointAt(t) : null, says = from ? T.says[to ? 0 : 1] : T.says;
-    q.done = t.secret = true; burst(q.x, q.y, "#d6ff7a", 16); sfx("sell");
+    q.done = t.secret = true; this.placeTaken("quiet", q.x, q.y); burst(q.x, q.y, "#d6ff7a", 16); sfx("sell");
     this.critNotify(says[this._siteHash(t.regionId) % says.length].replace("%name", to ? to.name : ""), "#d6ff7a", "local");
     if (to) { to.marked = true; if (!s.navWaypoint) s.navWaypoint = { x: to.x, y: to.y }; toast("⌖ " + to.name + " is on your map", "#7fdfff", 2.6); return; }
     if (q.kind === "vein") { for (let k = 0; k < T.rocks; k++) { const at = this.siteFreePoint(t, q.x + Math.cos(k * 2.1) * 60, q.y + 60 + Math.sin(k * 2.1) * 40), i = this._spawnRock({ ...this.makeFieldRock({ id: null, kind: "rich", x: at.x, y: at.y, r: 0 }) }); if (s.tows.length < s.towsCap) this.grabTow("rocks", i); } return; }

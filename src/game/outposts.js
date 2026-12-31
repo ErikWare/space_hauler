@@ -227,6 +227,7 @@ Object.assign(GAME, {
         vx: (rnd() - 0.5) * 20, vy: (rnd() - 0.5) * 20,
         item: this.rollFind(dl, { good: true, ilvl: dl }), t: 0 });
     }
+    this.placeTaken("outpost", o.x, o.y);
     toast("★ OUTPOST " + this.regionLabel(region) + " CAPTURED  +" + spoils + "cr", "#22cccc"); AUDIO.play("capture");
     toast("tap outpost to station a guard drone", "#9aa7b8");
     s.capturedOutpostCount = (s.capturedOutpostCount || 0) + 1;   // lifetime unlock stat
@@ -758,7 +759,8 @@ Object.assign(GAME, {
       : this.sectorLine(best) || "dock to trade · attack to contest";
     g.font = "bold 12px monospace"; g.textAlign = "center";
     g.fillStyle = col; g.fillText("◆ " + label, CONFIG.W / 2, 196 * bk);
-    g.font = "10px monospace"; g.fillStyle = "#9aa7b8"; g.fillText(sub, CONFIG.W / 2, 210 * bk);
+    const lamps = docked ? "" : this.lampLine();
+    g.font = "10px monospace"; g.fillStyle = "#9aa7b8"; g.fillText(sub + (lamps && "    " + lamps), CONFIG.W / 2, 210 * bk);
     g.textAlign = "left";
   },
 

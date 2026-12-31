@@ -1406,6 +1406,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
  *   generateItem(baseType, tier?, opts?)  → item instance (tier omitted = weighted roll)
  *   rollTier(sourceType, opts?)           → { baseType, tier } from drop_map + tier weights
  *   rollDrop(sourceType, opts?)           → full rolled item from a junk-sprite source
+ *   namedItem(baseType, opts?)            → one of the named finds, CONFIG.loot.named
  *   getItemValue(item)                    → credits (spec §1.6 value formula)
  *   describeItem(item)                    → [{text, color}] tooltip lines (spec §4.5)
  *   loadDB(json), rarityColor(tier), TIERS, PATHS, DROP_MAP, ORE, uid, seedRng,
@@ -1771,10 +1772,16 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     return r.baseType ? generateItem(r.baseType, r.tier, opts) : null;
   }
 
+  // One of the named finds (CONFIG.loot.named): an elite module with a name and a knack of its own; the item keeps both by `named`.
+  function namedItem(baseType, opts) {
+    var item = generateItem(baseType, "elite", opts); item.named = true; item.name = CONFIG.loot.named.finds[baseType].name; item.value = getItemValue(item); return item;
+  }
+
   function getItemValue(item) {
     if (!item) return 0;
     var base = DB.bases[item.base];
     if (!base) return item.value || 0;
+    if (item.named) return base.base_value * CONFIG.loot.named.price;
     return priceOf(base, item.tier, item.specials, item.ilvl == null ? 1 : item.ilvl, item.quality);
   }
 
@@ -1843,7 +1850,8 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   // Sections: header → BASE (catalog + quality) → AFFIXES (magic) → value.
   function describeItem(item) {
     var lines = [];
-    lines.push({ text: item.name, color: rarityColor(item.tier) });
+    var N = CONFIG.loot.named; lines.push({ text: item.name, color: item.named ? N.col : rarityColor(item.tier) });
+    if (item.named) lines.push({ text: "\u2605 " + DB.bases[item.base].name + ". " + N.finds[item.base].says, color: N.col });
     var meta = capitalize(item.cat);
     if (item.slot) meta += " · " + capitalize(item.slot) + " slot";
     meta += " · ilvl " + item.ilvl;
@@ -2059,6 +2067,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     generateItem: generateItem,
     rollTier: rollTier,
     rollDrop: rollDrop,
+    namedItem: namedItem,
     rollAttr: rollAttr,
     applyQualityToPayload: applyQualityToPayload,
     getItemValue: getItemValue,
@@ -2374,6 +2383,20 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     }
   };
 
+  // What a named find does beyond its module (CONFIG.loot.named; N: its row there), by base. when: is this the right moment? free: it costs no fuel;
+  // keeps: no charge either; does: what comes on top, once it has fired (paid: the fuel it took). Nothing here works without a tap.
+  // ship.firing(): the ships that are firing at this one.
+  var KNACKS = {
+    shield_regen_module: { when: function (ship, N) { return ship.shield < ship.shieldMax * N.under; },
+      does: function (item, ship, N) { ship.shield = Math.min(ship.shieldMax, ship.shield + points(ship, skillAmount(item)) * N.more); } },
+    combat_hardener: { free: true, when: function (ship, N) { return ship.firing().length >= N.foes; }, does: function (item, ship, N) { ship.buffs.hardener.t += N.secs; } },
+    emp_bomb: { keeps: true, when: function (ship, N) { var t = ship.lockTarget; return ship.firing().filter(function (a) { return Math.hypot(a.x - t.x, a.y - t.y) < N.reach; }).length >= N.foes; } },
+    overload_pulse: { free: true, when: function (ship, N) { var h = ship.lockTarget && ship.lockTarget.hp; return !!h && h.shield + h.armor + h.hull < N.under * (h.shieldMax + h.armorMax + h.hullMax); },
+      does: function (item, ship, N) { ship.buffs.overload.t += N.secs; } },
+    energy_neut: { when: function (ship) { return ship.firing().some(function (a) { return a.id === ship.lockTarget.id; }); },
+      does: function (item, ship, N, paid) { ship.fuel = Math.min(ship.fuelMax, ship.fuel + N.back * paid); } }
+  };
+
   function emptySkill() { return { item: null, active: false, cooldownRemaining: 0, cooldownTotal: 0 }; }
 
   // Fresh runtime skill slot for a just-fitted item (inactive, ready to fire).
@@ -2606,14 +2629,15 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
           if (sk.item.charges <= 0) continue;
         }
         if (READY[desc.skill_fn] && !READY[desc.skill_fn](sk.item, shipState || {})) continue;
+        var row = sk.item.named && shipState && CONFIG.loot.named.finds[sk.item.base], knack = row && KNACKS[sk.item.base].when(shipState, row) ? KNACKS[sk.item.base] : null;
         // Fuel-gated skills (repairs) cost fuel to fire and draw the shared pool.
         // If the ship can't afford it, skip WITHOUT re-arming — retry next tick.
-        var fcost = desc.fuel_cost || 0;
+        var fcost = knack && knack.free ? 0 : desc.fuel_cost || 0, paid = 0;
         if (fcost > 0 && shipState && shipState.fuel != null) {
           var fk = shipState.fuelCostK != null ? shipState.fuelCostK : 1;
           var need = round6(fcost * fk);
           if (shipState.fuel < need) continue;
-          shipState.fuel = round6(shipState.fuel - need);
+          shipState.fuel = round6(shipState.fuel - need); paid = need;
         }
         // Brownout: skills can fizzle after paying fuel (grid unstable).
         if (shipState && shipState.brownout && shipState.brownoutFail != null
@@ -2625,7 +2649,8 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
         }
         var fn = SKILL_FNS[desc.skill_fn];
         if (fn && shipState) { fn(sk.item, shipState); fired.push(i); }
-        if (maxCh != null && sk.item.charges > 0) sk.item.charges -= 1;
+        if (maxCh != null && sk.item.charges > 0 && !(knack && knack.keeps)) sk.item.charges -= 1;
+        if (knack) { if (knack.does) knack.does(sk.item, shipState, row, paid); if (shipState.onKnack) shipState.onKnack(sk.item); }
         sk.cooldownRemaining = sk.cooldownTotal;
         // Burst / duration skills: fire once then clear active (tap again after CD).
         if (desc.once) sk.active = false;
@@ -2887,6 +2912,22 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       check(getEquipped().slots.length === 4, "custom slot count not applied");
       check(equip(3, mkItem("turret", {})).ok === true && equip(4, mkItem("turret", {})).ok === false,
         "custom rack should accept index 3 but reject 4");
+
+      // 17. The knacks of the named finds: at the right moment and only then; the plain module of the same rolls has none.
+      var foe = function (n) { return { id: "f" + n, x: 300 + n * 20, y: 0, hp: { shield: 0, shieldMax: 50, armor: 0, armorMax: 50, hull: 20, hullMax: 50 } }; }, whole = { id: "w", x: 5000, y: 0, hp: { shield: 50, shieldMax: 50, armor: 50, armorMax: 50, hull: 50, hullMax: 50 } };
+      var use = function (base, named, right) {
+        initEquipment(); var it = named ? ForgeItemSystem.namedItem(base, { ilvl: 9, rng: ForgeItemSystem.seedRng(5) }) : ForgeItemSystem.generateItem(base, "elite", { ilvl: 9, rng: ForgeItemSystem.seedRng(5) }), said = 0;
+        equip(0, it); activateSkill(0); var few = base === "energy_neut" ? [foe(1)] : [foe(0), foe(1)];
+        var sh = { x: 0, y: 0, shield: right ? 240 : 260, shieldMax: 1000, fuel: 500, fuelMax: 1000, buffs: {}, lockTarget: right ? foe(0) : whole, firing: function () { return right ? [foe(0), foe(1), foe(2)] : few; }, spawnSkillShot: function () {}, onKnack: function () { said++; } };
+        tickSkills(16, sh); return { shield: sh.shield - (right ? 240 : 260), spent: 500 - sh.fuel, charges: it.charges, t: (sh.buffs.hardener || sh.buffs.overload || {}).t, said: said };
+      };
+      Object.keys(CONFIG.loot.named.finds).forEach(function (base) {
+        var N = CONFIG.loot.named.finds[base], plain = use(base, false, true), good = use(base, true, true), bad = use(base, true, false), was = use(base, false, false), near = function (a, b) { return Math.abs(a - b) < 0.01; };
+        check(plain.said === 0 && bad.said === 0 && good.said === 1 && JSON.stringify(bad) === JSON.stringify(was), N.name + ": works at the wrong moment, or not at the right one: " + JSON.stringify([plain, good, bad]));
+        check(base === "shield_regen_module" ? near(good.shield, plain.shield * 4 / 3) && good.spent === plain.spent : base === "emp_bomb" ? good.charges === plain.charges + 1 && good.spent === plain.spent
+          : base === "energy_neut" ? near(good.spent, -plain.spent) : good.spent === 0 && plain.spent > 0 && near(good.t, plain.t + 2), N.name + " does not do what it says: " + JSON.stringify([plain, good]));
+      });
+      initEquipment();
     } catch (e) {
       fails.push("FAIL: selfTest threw: " + (e && e.message));
     }
@@ -2988,6 +3029,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
 
   // Skill-button type tag: weapon → LAS/CAN/MSL · skill module → its repair kind.
   function skillTag(item) {
+    if (item && item.named) return CONFIG.loot.named.finds[item.base].tag;
     if (item && item.weapon) { var t = item.weapon.type; return t === "laser" ? "LAS" : t === "cannon" ? "CAN" : t === "missile" ? "MSL" : "WPN"; }
     if (item && item.skill) {
       var f = item.skill.skill_fn;
@@ -10168,6 +10210,19 @@ const CONFIG = {
     crate: { finds: 2, rows: [{ to: 3, gold: [180, 270], unique: 0.22, elite: 0, ilvl: 5 }, { to: 6, gold: [220, 550], unique: 0.35, elite: 0, ilvl: 6 }, { to: 9, gold: [800, 1200], unique: 0.55, elite: 0.18, ilvl: 7 }] },
     wreck: { finds: 2, rows: [{ to: 3, gold: [180, 450], unique: 0.35, elite: 0, ilvl: 6 }, { to: 6, gold: [220, 550], unique: 0.35, elite: 0, ilvl: 6 }, { to: 9, gold: [400, 1000], unique: 0.35, elite: 0, ilvl: 6 }] },
     voidGold: 1.3,                                  // times the gold of a wreck in pirate space
+    // Named finds: elite modules with a knack, one thing more that they do when tapped at the right moment (KNACKS, src/modules/equipment_system.js).
+    // chance: that one lies where a place was taken, on top of what else is there (of a sector: its kind, below); each lamp lit, that is each place
+    // taken since the last docking, adds `more` of it, up to so many lamps. price: times that of the plain module.
+    named: {
+      chance: { outpost: 0.002, quiet: 0.01, site: 0.03, fortress: 0.15 }, lamps: 4, more: 0.5, price: 60, ilvl: 9, col: "#57f0ff",
+      finds: {   // by the module; tag: on its button; the numbers are those of the knack
+        shield_regen_module: { name: "Last Candle", tag: "LAST", says: "Tapped under 25 % shield: a third more", under: 0.25, more: 1 / 3 },
+        combat_hardener: { name: "The Door", tag: "DOOR", says: "Three or more firing at you: free, and 2 s longer", foes: 3, secs: 2 },
+        emp_bomb: { name: "Quiet Bell", tag: "BELL", says: "Thrown at three or more close together: keeps its charge", foes: 3, reach: 260 },
+        overload_pulse: { name: "Harvest Song", tag: "SONG", says: "On a ship under half its strength: free, and 2 s longer", under: 0.5, secs: 2 },
+        energy_neut: { name: "Old Debt", tag: "DEBT", says: "On a ship that is firing at you: gives back twice its fuel", back: 2 },
+      },
+    },
   },
   // ---- where enemies belong (updateAlienAI): units from home, seconds of play ----
   // limit: that far they follow, then they break off and fly home. wake: a player this close to their home is attacked again.
@@ -10191,12 +10246,12 @@ const CONFIG = {
     // grade: its ships are of so many dangers more than the place itself; outer: the same for the outer places
     // lock: seconds its guards need to aim when they first see the ship, time to turn back; their platform does not fall while one of them lives
     // yard: seconds until an outer place that stands sends the main one a new ship, while that has less than one squad; none: never
-    // credits, finds: earned once, when all of it is the player's. finds: [tier, base]; no base: any that junk holds
+    // credits, finds: earned once, when all of it is the player's. finds: [tier, base]; no base: any that junk holds. named: chance of a named find on top
     kinds: [
-      { from: 1, name: "OPEN", squads: 0, credits: 500, finds: [["rare"]] },   // the garrison of any outpost
-      { from: 3, name: "HELD", squads: 0, grade: -1, outer: -1, yard: 200, credits: 1500, finds: [["rare"], ["unique"]] },
-      { from: 5, name: "STRONGHOLD", squads: 2, yard: 45, lock: 3, credits: 4000, finds: [["unique"], ["unique"]] },
-      { from: 7, name: "CITADEL", squads: 3, grade: 2, yard: 60, lock: 6, credits: 12000, finds: [["elite"]] },
+      { from: 1, name: "OPEN", squads: 0, credits: 500, named: 0.02, finds: [["rare"]] },   // the garrison of any outpost
+      { from: 3, name: "HELD", squads: 0, grade: -1, outer: -1, yard: 200, credits: 1500, named: 0.05, finds: [["rare"], ["unique"]] },
+      { from: 5, name: "STRONGHOLD", squads: 2, yard: 45, lock: 3, credits: 4000, named: 0.12, finds: [["unique"], ["unique"]] },
+      { from: 7, name: "CITADEL", squads: 3, grade: 2, yard: 60, lock: 6, credits: 12000, named: 0.3, finds: [["elite"]] },
     ],
     back: { after: 3600, warn: 240 },   // s of play: so long after it was cleared its old owner attacks one outer place, once; and how long before they are there the player hears of it
   },
@@ -16866,7 +16921,9 @@ Object.assign(GAME, {
         if (typeof toast === "function") toast((item && item.name ? item.name : "skill") + " fizzled — brownout", "#ff9a3c", 1.4);
         if (typeof sfx === "function") sfx("warn");
       },
-      spawnSkillShot: (shot) => { if (shot) s.skillShots.push(shot); }
+      spawnSkillShot: (shot) => { if (shot) s.skillShots.push(shot); },
+      firing: () => s.aliens.filter(a => a.state === "COMBAT" && a.hp.hull > 0 && a.weapon && this.dist(a.x, a.y, s.x, s.y) < a.weapon.weapon.range),
+      onKnack: (item) => { toast("★ " + item.name, CONFIG.loot.named.col, 1.2); burst(s.x, s.y, CONFIG.loot.named.col, 12); }
     };
     const fired = ForgeEquipment.tickSkills(dt * 1000, ship);
     s.hp.shield = ship.shield; s.hp.armor = ship.armor; s.hp.hull = ship.hull; s.fuel = ship.fuel;
@@ -17591,11 +17648,11 @@ Object.assign(GAME, {
           const slot = s.ore[L.ore] || (s.ore[L.ore] = { count: 0, bonus: false }); slot.count += 1;
           sfx("grab"); toast("+ " + (CONFIG.oreNames[L.ore] || L.ore), (CONFIG.rings.find(r => r.type === L.ore) || {}).col);
         } else {
-          s.inventory.push(L.item); sfx("grab"); toast("+ " + L.item.name, CONFIG.rarityCol[L.item.tier]);
+          s.inventory.push(L.item); sfx("grab"); if (L.item.named) this.sayNamed(L.item); else toast("+ " + L.item.name, CONFIG.rarityCol[L.item.tier]);
           this.onContractItem(L.item);   // Phase 4: salvage-contract pickup hook
         }
         s.loot.splice(i, 1);
-      } else if (L.t > 90) s.loot.splice(i, 1);
+      } else if (L.t > 90 && !(L.item && L.item.named)) s.loot.splice(i, 1);
     }
     if (waits && !s.holdTold) { sfx("warn"); toast("CARGO FULL", "#ff5060"); }
     s.holdTold = waits;
@@ -17626,7 +17683,7 @@ Object.assign(GAME, {
     s.onPlanet = false; s.tapFlyDest = null;   // the old course would fly the new ship straight back
     s.cam.x = s.x; s.cam.y = s.y;
     s.fuel = Math.max(s.fuel, s.fuelMax * 0.5); s.invuln = CONFIG.invulnT * 4;
-    if (s.tows.length) this.dropAllTows();
+    if (s.tows.length) this.dropAllTows(); s.lamps = 0;
     for (const al of s.aliens) { al.aggro = false; if (al.state !== "DEAD") al.state = "IDLE"; }
     sfx("boom"); toast("SHIP DESTROYED — recovered at " + at.name + " (−" + CONFIG.defeatPenalty + "cr)");
     this.onPlayerDeathContracts();   // Phase 4: defender down → defense contract fails
@@ -17795,6 +17852,20 @@ Object.assign(GAME, {
     const L = CONFIG.loot, d = al._dangerLevel || getDangerLevel(al.x, al.y), base = ForgeFaction.getDrop(al, { rng: rnd });
     return { gold: Math.round((L.bounty[al.tier] || L.bounty.normal) * L.times[d - 1]), finds: base ? [this.rollFind(d, { base, ilvl: al.ilvl || 1 })] : [] };
   },
+  // A named find or none; chance: before the lamps (CONFIG.loot.named).
+  rollNamed(chance) {
+    const N = CONFIG.loot.named, bases = Object.keys(N.finds);
+    return rnd() < chance * (1 + N.more * this.state.lamps) ? ForgeItemSystem.namedItem(bases[(rnd() * bases.length) | 0], { ilvl: N.ilvl, rng: rnd }) : null;
+  },
+  _dropNamed(chance, x, y) { const item = this.rollNamed(chance); if (item) this.state.loot.push({ x, y: y - 70, vx: 0, vy: 0, item, t: 0 }); },
+  // A place is taken: perhaps a named find lies there, and one lamp more is lit. Docking and a lost ship put them out.
+  placeTaken(kind, x, y) {
+    const s = this.state, N = CONFIG.loot.named; if (s.playMode === "battle") return;
+    this._dropNamed(N.chance[kind], x, y);
+    if (s.lamps < N.lamps) { s.lamps++; toast(this.lampLine() + "  better finds until you dock", N.col); }
+  },
+  lampLine() { const n = this.state.lamps; return n ? "lamps " + "◆".repeat(n) + "◇".repeat(CONFIG.loot.named.lamps - n) : ""; },
+  sayNamed(item) { this.critNotify("★ " + item.name.toUpperCase() + " — " + ForgeItemSystem.DB.bases[item.base].name + ". " + CONFIG.loot.named.finds[item.base].says, CONFIG.loot.named.col, "local"); },
   // kind: "crate" or "wreck"; first: the module its first find is.
   crateLoot(kind, danger, first) {
     const C = CONFIG.loot[kind], d = clamp(Math.round(danger) || 1, 1, 9), R = C.rows.find(r => d <= r.to), [lo, hi] = R.gold;
@@ -17997,6 +18068,7 @@ function itemIconSVG(keyOrItem) {
 
 // Rarity + category palette shared by the DOM gear panel (canvas HUD keeps its own).
 const GH_RARITY = { normal: "#8a8f98", rare: "#57d1c9", unique: "#ffd24a", elite: "#9b70ff" };
+const ghCol = item => item.named ? CONFIG.loot.named.col : GH_RARITY[item.tier];
 const GH_RARITY_LABEL = { normal: "Normal", rare: "Rare", unique: "Unique", elite: "Elite" };
 const GH_CAT_COL = { weapon: "#ff5060", shield: "#57d1c9", armor: "#ffd24a", hull: "#7bd88f", skill: "#9b70ff", misc: "#8a8f98" };
 // Scrollable body of every dock panel (build.py <body>) — see _resetDockScroll.
@@ -18033,7 +18105,7 @@ Object.assign(GAME, {
   openDock(stationId) {
     const s = this.state;
     if (s.docked) return;
-    s.docked = true; s.dockKind = "station"; s.outpostDockId = null;
+    s.docked = true; s.dockKind = "station"; s.outpostDockId = null; s.lamps = 0;
     s.dockTab = "loadout"; s.dockStationId = stationId;
     s.vx = s.vy = 0; s.holdT = 0; s.charge = 0; s.thrusting = false; input.ax = input.ay = 0;
     // docking fee / reputation (ForgeNPC)
@@ -18067,7 +18139,7 @@ Object.assign(GAME, {
     if (s.docked) return;
     const o = this.outpostById(outpostId);
     if (!o || o.owner !== "player") return;
-    s.docked = true; s.dockKind = "outpost"; s.outpostDockId = outpostId;
+    s.docked = true; s.dockKind = "outpost"; s.outpostDockId = outpostId; s.lamps = 0;
     s.dockTab = "loadout";
     s.vx = s.vy = 0; s.holdT = 0; s.charge = 0; s.thrusting = false; input.ax = input.ay = 0;
     ForgeEquipment.restockAmmo();
@@ -18519,6 +18591,7 @@ Object.assign(GAME, {
 
   // BASE (catalog + 1–15% quality) then AFFIXES (magic rolls) — never mixed.
   _ghAppendItemStats(box, item) {
+    if (item.named) this._ghSectionHead(box, "★ " + ForgeItemSystem.DB.bases[item.base].name + ". " + CONFIG.loot.named.finds[item.base].says, CONFIG.loot.named.col);
     const qByKey = {};
     for (const q of (item.quality || [])) qByKey[q.key] = q;
     const bs = item.base_stats || {};
@@ -18580,10 +18653,10 @@ Object.assign(GAME, {
     badge.style.width = "36px"; badge.style.height = "36px"; badge.style.fontSize = "14px"; badge.style.borderRadius = "10px";
     box.appendChild(badge);
     const nm = document.createElement("div"); nm.className = "ghMName";
-    nm.style.color = GH_RARITY[item.tier] || "#e8edf4"; nm.textContent = item.name;
+    nm.style.color = ghCol(item) || "#e8edf4"; nm.textContent = item.name;
     box.appendChild(nm);
     const rar = document.createElement("div"); rar.className = "ghMRar";
-    rar.style.color = GH_RARITY[item.tier] || GH_RARITY.normal;
+    rar.style.color = ghCol(item) || GH_RARITY.normal;
     let rarTxt = (GH_RARITY_LABEL[item.tier] || item.tier) + " · " + (item.cat || "misc");
     const grade = (typeof ForgeItemSystem !== "undefined" && ForgeItemSystem.qualityGradeLabel)
       ? ForgeItemSystem.qualityGradeLabel(item.quality) : null;
@@ -18828,10 +18901,10 @@ Object.assign(GAME, {
     badge.style.width = "36px"; badge.style.height = "36px"; badge.style.fontSize = "14px"; badge.style.borderRadius = "10px";
     box.appendChild(badge);
     const nm = document.createElement("div"); nm.className = "ghMName";
-    nm.style.color = GH_RARITY[item.tier] || "#e8edf4"; nm.textContent = item.name;
+    nm.style.color = ghCol(item) || "#e8edf4"; nm.textContent = item.name;
     box.appendChild(nm);
     const rar = document.createElement("div"); rar.className = "ghMRar";
-    rar.style.color = GH_RARITY[item.tier] || GH_RARITY.normal;
+    rar.style.color = ghCol(item) || GH_RARITY.normal;
     let rarTxt = (GH_RARITY_LABEL[item.tier] || item.tier) + " · " + (item.cat || "misc");
     const grade = (typeof ForgeItemSystem !== "undefined" && ForgeItemSystem.qualityGradeLabel)
       ? ForgeItemSystem.qualityGradeLabel(item.quality) : null;
@@ -18971,13 +19044,13 @@ Object.assign(GAME, {
     el.classList.toggle("filled", !!item);
     if (item) {
       const badge = this._ghBadgeEl(item);
-      badge.style.borderColor = GH_RARITY[item.tier] || GH_RARITY.normal;
-      badge.style.boxShadow = "0 0 6px " + (GH_RARITY[item.tier] || GH_RARITY.normal);
+      badge.style.borderColor = ghCol(item) || GH_RARITY.normal;
+      badge.style.boxShadow = "0 0 6px " + (ghCol(item) || GH_RARITY.normal);
       el.appendChild(badge);
       const nm = document.createElement("span"); nm.className = "ghSlotName"; nm.textContent = item.name;
-      nm.style.color = GH_RARITY[item.tier] || "#c7d2e0";
+      nm.style.color = ghCol(item) || "#c7d2e0";
       el.appendChild(nm);
-      el.style.borderColor = GH_RARITY[item.tier] || "#2c4a6a";
+      el.style.borderColor = ghCol(item) || "#2c4a6a";
     } else {
       const e = document.createElement("span"); e.className = "ghEmpty"; e.textContent = emptyLabel || "— empty —";
       el.appendChild(e);
@@ -19136,13 +19209,13 @@ Object.assign(GAME, {
       const tile = document.createElement("div"); tile.className = "ghTile"; tile.dataset.inv = String(idx);
       const badge = this._ghBadgeEl(item);
       badge.style.width = "30px"; badge.style.height = "30px"; badge.style.fontSize = "12px"; badge.style.borderRadius = "8px";
-      badge.style.boxShadow = "0 0 6px " + (GH_RARITY[item.tier] || GH_RARITY.normal);
+      badge.style.boxShadow = "0 0 6px " + (ghCol(item) || GH_RARITY.normal);
       tile.appendChild(badge);
       const nm = document.createElement("span"); nm.className = "ghTileName";
-      nm.style.color = GH_RARITY[item.tier] || "#c7d2e0";
+      nm.style.color = ghCol(item) || "#c7d2e0";
       nm.textContent = item.name;
       tile.appendChild(nm);
-      tile.style.borderColor = GH_RARITY[item.tier] || "#223047";
+      tile.style.borderColor = ghCol(item) || "#223047";
       lo.inv.appendChild(tile);
     });
   },
@@ -19787,7 +19860,7 @@ Object.assign(GAME, {
       const tile = document.createElement("div"); tile.className = "ghTile"; tile.dataset.storeIdx = String(idx);
       const badge = this._ghBadgeEl(item);
       badge.style.width = "30px"; badge.style.height = "30px"; badge.style.fontSize = "12px"; badge.style.borderRadius = "8px";
-      badge.style.boxShadow = "0 0 6px " + (GH_RARITY[item.tier] || GH_RARITY.normal);
+      badge.style.boxShadow = "0 0 6px " + (ghCol(item) || GH_RARITY.normal);
       tile.appendChild(badge);
       // Qty stack pip (×N) when the shelf collapses identical modules
       const qty = item._qty || 1;
@@ -19800,14 +19873,14 @@ Object.assign(GAME, {
         tile.appendChild(q);
       }
       const nm = document.createElement("span"); nm.className = "ghTileName";
-      nm.style.color = GH_RARITY[item.tier] || "#c7d2e0";
+      nm.style.color = ghCol(item) || "#c7d2e0";
       nm.textContent = item.name;
       tile.appendChild(nm);
       const price = document.createElement("span"); price.className = "ghTileName";
       price.style.color = "#ffd27a"; price.style.fontSize = "9px";
       price.textContent = ForgeStore.buyPrice(item) + "cr" + (qty > 1 ? " · ×" + qty : "");
       tile.appendChild(price);
-      tile.style.borderColor = GH_RARITY[item.tier] || "#223047";
+      tile.style.borderColor = ghCol(item) || "#223047";
       sd.stock.appendChild(tile);
     });
 
@@ -19868,17 +19941,17 @@ Object.assign(GAME, {
       const tile = document.createElement("div"); tile.className = "ghTile"; tile.dataset.cargoIdx = String(idx);
       const badge = this._ghBadgeEl(item);
       badge.style.width = "30px"; badge.style.height = "30px"; badge.style.fontSize = "12px"; badge.style.borderRadius = "8px";
-      badge.style.boxShadow = "0 0 6px " + (GH_RARITY[item.tier] || GH_RARITY.normal);
+      badge.style.boxShadow = "0 0 6px " + (ghCol(item) || GH_RARITY.normal);
       tile.appendChild(badge);
       const nm = document.createElement("span"); nm.className = "ghTileName";
-      nm.style.color = GH_RARITY[item.tier] || "#c7d2e0";
+      nm.style.color = ghCol(item) || "#c7d2e0";
       nm.textContent = item.name;
       tile.appendChild(nm);
       const sellVal = Math.round(ForgeItemSystem.getItemValue(item) * 0.7);
       const sp = document.createElement("span"); sp.className = "ghTileSell";
       sp.textContent = sellVal + "cr";
       tile.appendChild(sp);
-      tile.style.borderColor = GH_RARITY[item.tier] || "#223047";
+      tile.style.borderColor = ghCol(item) || "#223047";
       sd.cargo.appendChild(tile);
     });
   },
@@ -20338,13 +20411,13 @@ Object.assign(GAME, {
       const tile = document.createElement("div"); tile.className = "ghTile"; tile.dataset.inv = String(idx);
       const badge = this._ghBadgeEl(item);
       badge.style.width = "30px"; badge.style.height = "30px"; badge.style.fontSize = "12px"; badge.style.borderRadius = "8px";
-      badge.style.boxShadow = "0 0 6px " + (GH_RARITY[item.tier] || GH_RARITY.normal);
+      badge.style.boxShadow = "0 0 6px " + (ghCol(item) || GH_RARITY.normal);
       tile.appendChild(badge);
       const nm = document.createElement("span"); nm.className = "ghTileName";
-      nm.style.color = GH_RARITY[item.tier] || "#c7d2e0";
+      nm.style.color = ghCol(item) || "#c7d2e0";
       nm.textContent = item.name;
       tile.appendChild(nm);
-      tile.style.borderColor = GH_RARITY[item.tier] || "#223047";
+      tile.style.borderColor = ghCol(item) || "#223047";
       fo.inv.appendChild(tile);
     });
   },
@@ -21742,6 +21815,7 @@ Object.assign(GAME, {
         vx: (rnd() - 0.5) * 20, vy: (rnd() - 0.5) * 20,
         item: this.rollFind(dl, { good: true, ilvl: dl }), t: 0 });
     }
+    this.placeTaken("outpost", o.x, o.y);
     toast("★ OUTPOST " + this.regionLabel(region) + " CAPTURED  +" + spoils + "cr", "#22cccc"); AUDIO.play("capture");
     toast("tap outpost to station a guard drone", "#9aa7b8");
     s.capturedOutpostCount = (s.capturedOutpostCount || 0) + 1;   // lifetime unlock stat
@@ -22273,7 +22347,8 @@ Object.assign(GAME, {
       : this.sectorLine(best) || "dock to trade · attack to contest";
     g.font = "bold 12px monospace"; g.textAlign = "center";
     g.fillStyle = col; g.fillText("◆ " + label, CONFIG.W / 2, 196 * bk);
-    g.font = "10px monospace"; g.fillStyle = "#9aa7b8"; g.fillText(sub, CONFIG.W / 2, 210 * bk);
+    const lamps = docked ? "" : this.lampLine();
+    g.font = "10px monospace"; g.fillStyle = "#9aa7b8"; g.fillText(sub + (lamps && "    " + lamps), CONFIG.W / 2, 210 * bk);
     g.textAlign = "left";
   },
 
@@ -22355,6 +22430,7 @@ Object.assign(GAME, {
       let type = base; while (!type) type = ForgeItemSystem.rollTier("junk_crate", { rng: rnd }).baseType;
       s.loot.push({ x: s.x + (rnd() - 0.5) * 200, y: s.y + (rnd() - 0.5) * 200, vx: 0, vy: 0, item: ForgeItemSystem.generateItem(type, tier, { ilvl: sec.main.dangerLevel, rng: rnd }), t: 0 });
     }
+    this._dropNamed(K.named, s.x, s.y);
     s.encounters = s.encounters.filter(e => e.type === "derelict" || !this.quiet({ x: e.x, y: e.y }));
     toast("★ SECTOR CLEARED  +" + K.credits + "cr", "#22cccc", 5, { crit: true }); AUDIO.play("capture");
   },
@@ -22461,7 +22537,7 @@ Object.assign(GAME, {
       const own = id => { this.init(); const q = this.state.sectors.find(q => q.id === id); this.state.docked = false; for (const p of q.places) this.captureOutpost(p); this.state.loot = []; return q; };
       const pass = t => { this.state.t += t; this.updateOutposts(1); }, raided = q => q.places.filter(p => p.underAttack), B = C.back;
       for (const k of C.kinds) {
-        const q = own(list.find(q => q.kind === k && q !== this.homeSector()).id), z = this.state; let cr = z.credits; z.x = q.main.x; z.y = q.main.y; pass(1);
+        const q = own(list.find(q => q.kind === k && q !== this.homeSector()).id), z = this.state; let cr = z.credits; z.x = q.main.x; z.y = q.main.y; pass(1); z.loot = z.loot.filter(l => !l.item.named);
         check(z.credits - cr === k.credits && z.loot.map(l => l.item.tier || l.item.rarity).join() === k.finds.map(f => f[0]).join(), k.name + " pays " + (z.credits - cr) + " and " + z.loot.map(l => l.item.tier || l.item.rarity)); cr = z.credits; pass(1);
         check(z.credits === cr && z.loot.length === k.finds.length, k.name + ": paid once"); check(this.quiet({ x: q.main.x + 500, y: q.main.y }) && !this._siteSees({ sector: q }), k.name + ": its space is quiet");
       }
@@ -22475,6 +22551,21 @@ Object.assign(GAME, {
       q2 = own(list.find(q => q.kind.name === "CITADEL").id); z = this.state; z.x = z.y = 1e6; pass(1); pass(B.after + 1); const gone = raided(q2)[0]; pass(1); gone.underAttack.t = 0.5; pass(1); pass(1);
       check(gone.owner === "pirate" && this.sectorState(q2) === "contested" && q2.hitAt === null, "nobody defends it: that one place goes back to its old owner, " + gone.owner); this.captureOutpost(gone); const now = z.credits; pass(1); check(z.credits === now && !raided(q2).length, "taken again it pays nothing more");
       q2 = own(this.homeSector().id); this.state.x = this.state.y = 1e6; pass(1); pass(B.after + 1); pass(1); check(q2.paid && !raided(q2).length && q2.hitAt === null, "never next to the home station");
+
+      // Lamps: one for each place taken, at most four, out at the dock and with the ship; and the named finds they make likelier.
+      this.init(); z = this.state; z.docked = false; const N = CONFIG.loot.named, free = z.outposts.filter(o => o.owner !== "player" && !o.sector), take = n => { while (n--) this.captureOutpost(free.pop()); };
+      const share = c => { let n = 0; for (let i = 0; i < 4000; i++) if (this.rollNamed(c)) n++; return n / 4000; }, dark = share(0.1);
+      check(!this.lampLine() && z.lamps === 0, "no lamps at the start"); take(1); check(z.lamps === 1 && this.lampLine() === "lamps ◆◇◇◇", "one lamp for one place: " + this.lampLine()); take(5); check(z.lamps === 4, "four at most");
+      const lit = share(0.1); check(Math.abs(dark - 0.1) < 0.02 && Math.abs(lit - 0.3) < 0.03, "four lamps make three times the chance: " + dark + ", " + lit);
+      const site = z.sites.find(t => t.fight.thing && t.fight.thing.kind === "hatch"); z.lamps = 1; this._doSiteThing(site); check(z.lamps === 2, "a hatch lights one"); this._siteFallen(z.sites.find(t => t.fight.armed), 0, 0); check(z.lamps === 3, "an armed site too");
+      const find = ForgeItemSystem.namedItem("combat_hardener", { ilvl: N.ilvl, rng: rnd }); z.inventory.push(find); const kept = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); this.applySaveData(kept); z = this.state;
+      const back = z.inventory.find(i => i.named); check(z.lamps === 3 && JSON.stringify(back) === JSON.stringify(find), "lamps and a named find are kept over a reload: " + z.lamps);
+      check(find.name === "The Door" && find.tier === "elite" && find.value === 60 * ForgeItemSystem.DB.bases.combat_hardener.base_value && ForgeItemSystem.describeItem(back).some(l => l.text.includes(N.finds.combat_hardener.says)), "a named find: name, price and what it says");
+      ForgeEquipment.equip(1, back); check(ForgeEquipment.getEquipped().slots[1].named && back.name === "The Door", "and keeps both in the rack");
+      z.docked = false; this.openDock(z.homeStationId); check(z.lamps === 0, "docking puts them out"); this.closeDock(); take(2); z.docked = false; this.openOutpostDock(z.outposts.find(o => o.owner === "player").id); check(z.lamps === 0, "at an outpost too"); this.closeDock();
+      take(1); const n0 = z.inventory.length; this.onShipDestroyed(); check(z.lamps === 0 && z.inventory.length === n0, "a lost ship loses the lamps, not the finds");
+      z.dead = false; z.respawn = null; z.inventory = []; z.loot = [{ x: z.x, y: z.y + 900, vx: 0, vy: 0, item: back, t: 200 }]; this.updateLoot(0.1); check(z.loot.length === 1, "a named find does not vanish"); z.loot[0].y = z.y; this.updateLoot(0.01); check(z.inventory[0] === back && /THE DOOR/.test(z._critChat.text), "and is told of once it is aboard");
+      delete kept.lamps; this.init(); check(this.applySaveData(kept) && this.state.lamps === 0, "an older save has no lamps lit");
     } catch (e) { fails.push("FAIL: sectorsSelfTest threw: " + (e && e.stack || e).slice(0, 400)); }
     finally { this.state = real; }
     return fails;
@@ -24432,7 +24523,7 @@ Object.assign(GAME, {
     AUDIO.play("explosion"); toast("★ SITE DEFENCES DESTROYED", "#ffb020");
     s.loot.push({ ...near(40), credits: Math.round(cache.gold * dangerLootMult(dl).credits) });
     for (let k = 0; k < cache.finds; k++) s.loot.push({ ...near(60), item: this.rollFind(dl, { base: pool[(rnd() * pool.length) | 0], good: true }) });
-    this._provokeSite(t);
+    this.placeTaken(this.siteIsFortress(t) ? "fortress" : "site", x, y); this._provokeSite(t);
   },
   // A hive sends a guard: the first of the garrison that has died flies again.
   _hatchSiteGuard(t, x, y, chase) {
@@ -24533,7 +24624,7 @@ Object.assign(GAME, {
   tapSiteThing(t) { if (this._thingOpen(t)) this._doSiteThing(t); else toast(this.siteGarrisonClear(t) ? "Fly closer" : "Its guards first", "#c9d3e0", 1.2); },
   _doSiteThing(t) {
     const s = this.state, q = t.fight.thing, T = SITE_THINGS[q.kind], from = q.kind === "beacon" || q.kind === "recorder", to = from ? this._siteToPointAt(t) : null, says = from ? T.says[to ? 0 : 1] : T.says;
-    q.done = t.secret = true; burst(q.x, q.y, "#d6ff7a", 16); sfx("sell");
+    q.done = t.secret = true; this.placeTaken("quiet", q.x, q.y); burst(q.x, q.y, "#d6ff7a", 16); sfx("sell");
     this.critNotify(says[this._siteHash(t.regionId) % says.length].replace("%name", to ? to.name : ""), "#d6ff7a", "local");
     if (to) { to.marked = true; if (!s.navWaypoint) s.navWaypoint = { x: to.x, y: to.y }; toast("⌖ " + to.name + " is on your map", "#7fdfff", 2.6); return; }
     if (q.kind === "vein") { for (let k = 0; k < T.rocks; k++) { const at = this.siteFreePoint(t, q.x + Math.cos(k * 2.1) * 60, q.y + 60 + Math.sin(k * 2.1) * 40), i = this._spawnRock({ ...this.makeFieldRock({ id: null, kind: "rich", x: at.x, y: at.y, r: 0 }) }); if (s.tows.length < s.towsCap) this.grabTow("rocks", i); } return; }
@@ -41691,6 +41782,7 @@ Object.assign(GAME, {
       // ---- station region quests (game/quests.js) ----
       quests: (s.quests || []).map(q => this._serializeQuest(q)),   // held quests incl. tier/boost progress
       activeQuestId: s.activeQuestId != null ? s.activeQuestId : null,
+      lamps: s.lamps,   // places taken since the last docking, saved on a planet (game/economy.js)
       contracts: this.serializeContracts(),   // the running combat contract (game/contracts.js)
       mercCompleted: (s.mercCompleted || []).slice(),   // merc spec IDs completed, never reoffered (game/merc_quests.js)
       // ---- territory objectives (game/objectives.js) ----
@@ -41962,6 +42054,7 @@ Object.assign(GAME, {
       s.nextQuestId = 1 + s.quests.reduce((m, q) => Math.max(m, q.id || 0), 0);
       s.activeQuestId = s.quests.some(q => q.id === data.activeQuestId) ? data.activeQuestId : null;
     }
+    s.lamps = data.lamps || 0;
     this.loadContracts(data.contracts);   // absent in older saves: none runs
     // Guided onboarding ore marks are session fields (not in the save blob).
     // Re-seed them after quests restore so a mid-rung load still has a target.
@@ -67687,7 +67780,7 @@ Object.assign(GAME, {
       titleOpen: false,      // world idles under the title screen (session-only; set by showTitleScreen)
       playMode: "campaign",  // "campaign" | "battle" — battle never writes campaign saves
       battle: null,          // battle session blob (game/battle_mode.js); null in campaign
-      tows: [], rocks: [], rockFree: [], junk: [], junkFree: [], planets: planets, loot: [], miners: [], aliens: [],
+      lamps: 0, tows: [], rocks: [], rockFree: [], junk: [], junkFree: [], planets: planets, loot: [], miners: [], aliens: [],
       fields: [], nextFieldId: 1,
       onPlanet: false, nearPlanetName: null, currentPlanetName: null, planetProgress: {},
       regions: [], regionById: null, regionGrid: null, currentRegionId: null,
