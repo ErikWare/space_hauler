@@ -1,0 +1,9 @@
+// Mira's town as it would stand on another world, for the captures and the measuring: the same places, with what grows there. Runs in the
+// page of areas: LandAreas and MIRA_AREAS are its own. No layout of the game: those of the other worlds are made for themselves.
+module.exports = world => {
+  const OWN = {
+    dusk: { oak: 'pine', birch: 'frost_oak', fern: 'frost_bush', reeds: 'sedge' },
+  }[world], swap = id => OWN[id] || id, T = MIRA_AREAS.areas.town, id = 'town_' + world, extra = { dusk: [['great_lantern', 33, 33], ['spire', 21, 33], ['ice_rock', 42, 31], ['spire', 45, 33]] }[world];
+  MIRA_AREAS.areas[id] = { ...T, id, world, at: [2000, 2000], ways: {}, kept: [], things: [...T.kept.map(([, x, y, o]) => [o.piece, x, y]), ...T.things.map(([p, ...r]) => [swap(p), ...r]), ...extra], woods: T.woods.map(([a, b, c, d, q, l, ...r]) => [a, b, c, d, q, l.map(swap), ...r]) };
+  return id;
+};
