@@ -119,14 +119,16 @@ const HallLight = (() => {
       const b = pos.length / 3, [x, y, z] = [q.pos, q.nrm, q.loc]; for (let i = 0; i < x.length; i += 3) {
         const P = wp([x[i], x[i + 1], x[i + 2]]), N = wn([y[i], y[i + 1], y[i + 2]]); pos.push(P[0], P[1], P[2]); nrm.push(round(N[0] * 127), round(N[1] * 127), round(N[2] * 127)); loc.push(z[i], z[i + 1], z[i + 2], P[1] - foot); if (i % 4500 === 4497) yield;
       }
-      for (const v of q.col) col.push(v); for (const v of q.mat) mat.push(v); for (const i of q.idx) idx.push(b + i);
+      for (const [to, l, add] of [[col, q.col, 0], [mat, q.mat, 0], [idx, q.idx, b]]) for (let i = 0; i < l.length; i++) { to.push(add + l[i]); if (i % 12000 === 11999) yield; }
     }
-    const atOnce = j => { for (;;) { const r = j.next(); if (r.done) return r.value; } }, clay = q => atOnce(laying(q));
+    const atOnce = j => { for (;;) { const r = j.next(); if (r.done) return r.value; } };
     // What moves or shines is only noted here, in the room's space.
     const spot = p => wp(p);
     function put(p, q, f) { const o0 = O, q0 = Q; O = wp(p); Q = q === ID ? Q : Q === ID ? q : qm(Q, q); f(); O = o0; Q = q0; }
+    // The same for what is built with pauses: between them the place is as before.
+    function* within(p, q, job) { const at = wp(p), to = q === ID ? Q : Q === ID ? q : qm(Q, q); for (;;) { const o0 = O, q0 = Q; O = at; Q = to; const r = job.next(); O = o0; Q = q0; if (r.done) return r.value; yield; } }
     const api = {
-      put, box, lathe, can, ball, pipe, rod, ring, rivet, rivets, chain, gear, sheet, flat, clay, laying, turn, out, spot,
+      put, within, box, lathe, can, ball, pipe, rod, ring, rivet, rivets, chain, gear, sheet, flat, laying, turn, out, spot,
       foot: y => { foot = y; }, at: () => idx.length, use, v, face, tri,
       lamp: (p, o) => out.lamps.push({ p: spot(p), r: 4, c: [1, 0.62, 0.3], k: 3, halo: 1, ...o, ...(look.lamp && !(o && o.own) && { c: look.lamp }) }),
       steam: (p, o) => out.steams.push({ p: spot(p), rate: 0.35, n: 5, size: 0.5, rise: 1.3, drift: 0.1, a: 0.3, ...o }),
@@ -342,6 +344,14 @@ const HallLight = (() => {
       close() { geo.dispose(); for (const t of sheets) { t.dispose(); t.depthTexture.dispose(); } },
     };
   }
-  return { MAT, KIND, tint, kit, studio, rand, range, MAXL, SUN, SUNC };
+  // What the first room of a session would wait for. unroll(): the canvas all pictures are drawn on takes a room's size at once, not in five
+  // steps while somebody waits at a door. warm(): the shaders, tried on four points of nothing, one step a call; false: all is ready.
+  const unroll = () => { const r = CharRig.renderer(), c = r && r.domElement; if (c && (c.width < 640 || c.height < 1024)) r.setSize(max(c.width, 640), max(c.height, 1024), false); };
+  let trial = null; const warm = () => { const life = CharRig.revived(); if (!CharRig.renderer()) return false; if (!trial || trial.life !== life) trial = { life, run: rehearsal(), done: false }; return !trial.done && !(trial.done = trial.run.next().done); };
+  function* rehearsal() {
+    const k = kit(); k.flat([[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], [0, 1, 0], MAT.iron); const all = [[0, k.at()]], L = studio(k.done(), k.at(), [{ p: [0.5, 1, 0.5], r: 4, c: [1, 1, 1], k: 1 }], [], [0, 0, 1, 1], { sun: SUN, plot: [0, 0, 1, 1], casters: all, ways: [] }); if (!L) return; yield;
+    yield* L.prepare(); yield* L.shoot(all, [0, 0, 1, 1], 64, { on: [0], sun: 1 }); L.close();
+  }
+  return { MAT, KIND, tint, kit, studio, warm, unroll, rand, range, MAXL, SUN, SUNC };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HallLight;

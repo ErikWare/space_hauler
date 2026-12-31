@@ -42,7 +42,10 @@ const BldgRig = (() => {
   const M = (c, m, o) => Object.assign({ c, m: m || 'clay' }, o);   // a style: colour, material, {j: tone jitter, g: gloss, glow}
 
   // ── the kit: rounded pieces appended to one mesh ────────────────────────
-  function kit(seed, dye) {                                          // dye: { colour: another, or what to change of the style } for whatever is made of it
+  // dye: { colour: another, or what to change of the style } for whatever is made of it. later: the points are only worked out in
+  // settling(), a little at a time; dice and places are settled at once, so it comes out the same. Until then nobody reads pos.
+  function kit(seed, dye, later) {
+    const todo = [];
     const pos = [], nrm = [], col = [], mat = [], loc = [], idx = [], lights = [], smoke = [];
     let F = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], s = seed >>> 0;
     const rnd = () => { s = Math.imul(s ^ s >>> 15, 1 | s) + 0x6d2b79f5 >>> 0; let t = s ^ s << 13; t ^= t >>> 17; return ((t ^ t << 5) >>> 0) / 4294967296; }, jit = a => (rnd() - 0.5) * 2 * a, pick = a => a[floor(rnd() * a.length)];
@@ -53,13 +56,15 @@ const BldgRig = (() => {
     const at = (p, fn, rot) => { const old = F; F = frame(p, rot); fn(); F = old; };
 
     const dyed = s => { if (typeof s.c !== 'number') return { ...s, c: (...a) => { const c = s.c(...a), q = dye[c]; return typeof q === 'number' ? q : c; } }; const q = dye[s.c]; return q === undefined ? s : typeof q === 'number' ? { ...s, c: q } : { ...s, ...q }; };
-    // G: {p, n, e (edge wear 0..1), i, uv}. The longest side becomes the grain direction.
-    function put(G, sty, o) {
+    // make() gives {p, n, e (edge wear 0..1), i, uv}. The longest side becomes the grain direction.
+    function put(make, sty, o) {
       if (dye) sty = dyed(sty);
-      const f = o && (o.at || o.rot) ? frame(o.at, o.rot) : F, base = pos.length / 3, m = MAT[sty.m], P = G.p, n = P.length / 3, lo = [9, 9, 9], hi = [-9, -9, -9];
+      const f = o && (o.at || o.rot) ? frame(o.at, o.rot) : F, of = [rnd() * 40, rnd() * 40, rnd() * 40], j = 1 + jit(sty.j === undefined ? 0.07 : sty.j), w = jit(0.02); if (later) todo.push(() => lay(make(), sty, f, of, j, w)); else lay(make(), sty, f, of, j, w);
+    }
+    function lay(G, sty, f, of, j, w) {
+      const base = pos.length / 3, m = MAT[sty.m], P = G.p, n = P.length / 3, lo = [9, 9, 9], hi = [-9, -9, -9];
       for (let i = 0; i < P.length; i++) { const k = i % 3; if (P[i] < lo[k]) lo[k] = P[i]; if (P[i] > hi[k]) hi[k] = P[i]; }
-      const size = [0, 1, 2].map(k => hi[k] - lo[k]), ax = [0, 1, 2].sort((a, b) => size[b] - size[a]), of = [rnd() * 40, rnd() * 40, rnd() * 40];
-      const j = 1 + jit(sty.j === undefined ? 0.07 : sty.j), w = jit(0.02), C = typeof sty.c === 'number' ? hex(sty.c) : null, g = sty.g === undefined ? m[1] : sty.g, wear = sty.wear === undefined ? m[2] : sty.wear;
+      const size = [0, 1, 2].map(k => hi[k] - lo[k]), ax = [0, 1, 2].sort((a, b) => size[b] - size[a]), C = typeof sty.c === 'number' ? hex(sty.c) : null, g = sty.g === undefined ? m[1] : sty.g, wear = sty.wear === undefined ? m[2] : sty.wear;
       for (let i = 0; i < n; i++) {
         const v = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], q = pt(f, v), r = norm(vec(f, [G.n[i * 3], G.n[i * 3 + 1], G.n[i * 3 + 2]])), c = C || hex(sty.c(v, G.uv ? G.uv[i * 2] : 0, G.uv ? G.uv[i * 2 + 1] : 0));
         pos.push(q[0], q[1], q[2]); nrm.push(r[0], r[1], r[2]); col.push(clamp(c[0] * (j + w), 0, 255), clamp(c[1] * j, 0, 255), clamp(c[2] * (j - w), 0, 255), 255 * (G.e ? G.e[i] : 0)); mat.push(255 * g, m[0] * 16, 255 * wear, 255 * (sty.glow || 0));
@@ -68,7 +73,7 @@ const BldgRig = (() => {
       for (const i of G.i) idx.push(base + i);
     }
     // Box with rounded edges; centre at, size [w, h, d].
-    function box(sty, at, [w, h, d], r = 0.02, rot, seg = 1) {
+    const box = (sty, at, [w, h, d], r = 0.02, rot, seg = 1) => put(() => {
       const H = [w / 2, h / 2, d / 2], G = { p: [], n: [], e: [], i: [] }; r = min(r, H[0] * 0.96, H[1] * 0.96, H[2] * 0.96);
       const L = []; for (let k = 0; k <= seg; k++) L.push([-1, -tan(PI / 4 * (1 - k / seg))]); for (let k = seg; k >= 0; k--) L.push([1, tan(PI / 4 * (1 - k / seg))]); const m = L.length;
       for (let a = 0; a < 3; a++) for (const sg of [-1, 1]) {
@@ -76,17 +81,18 @@ const BldgRig = (() => {
         for (const lu of L) for (const lv of L) { const q = [0, 0, 0], c = [0, 0, 0]; q[a] = sg; q[u] = lu[1]; q[v] = lv[1]; const nn = norm(q); c[a] = sg * (H[a] - r) + r * nn[a]; c[u] = lu[0] * (H[u] - r) + r * nn[u]; c[v] = lv[0] * (H[v] - r) + r * nn[v]; G.p.push(...c); G.n.push(...nn); G.e.push(max(abs(lu[1]), abs(lv[1]))); }
         for (let i = 0; i < m - 1; i++) for (let j = 0; j < m - 1; j++) { const o = b + i * m + j; G.i.push(o, o + m, o + 1, o + 1, o + m, o + m + 1); }
       }
-      put(G, sty, { at, rot });
-    }
+      return G;
+    }, sty, { at, rot });
     // Any surface p = fn(u, v), u and v in 0..1; smooth normals from its own faces.
     function grid(sty, nu, nv, fn, o = {}) {
       const G = { p: [], n: new Array((nu + 1) * (nv + 1) * 3).fill(0), i: [], uv: [], e: o.e ? [] : null }, N = G.n, st = nv + 1;
       for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { G.p.push(...fn(i / nu, j / nv)); G.uv.push(i / nu, j / nv); if (o.e) G.e.push(o.e(i / nu, j / nv)); }
+      put(() => {
       const P = i => [G.p[i * 3], G.p[i * 3 + 1], G.p[i * 3 + 2]], acc = (i, v) => { N[i * 3] += v[0]; N[i * 3 + 1] += v[1]; N[i * 3 + 2] += v[2]; };
       for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * st + j, b = a + st, q = cross(sub(P(b + 1), P(a)), sub(P(a + 1), P(b))); for (const k of [a, b, a + 1, b + 1]) acc(k, q); G.i.push(a, b, a + 1, a + 1, b, b + 1); }
       const join = (a, b) => { const v = [N[a * 3] + N[b * 3], N[a * 3 + 1] + N[b * 3 + 1], N[a * 3 + 2] + N[b * 3 + 2]]; for (const k of [a, b]) { N[k * 3] = v[0]; N[k * 3 + 1] = v[1]; N[k * 3 + 2] = v[2]; } };
       if (o.wrapV) for (let i = 0; i <= nu; i++) join(i * st, i * st + nv);
-      put(G, sty, o);
+      return G; }, sty, o);
     }
     // Body of revolution round y; profile [[radius, y], ...] bottom up.
     const lathe = (sty, p, prof, o = {}) => { const n = prof.length - 1; grid(sty, n, o.seg || 14, (u, v) => { const [r, y] = prof[round(u * n)], a = v * TAU + PI / 2; return [r * cos(a), y, r * sin(a) * (o.flat || 1)]; }, { at: p, rot: o.rot, wrapV: 1 }); };
@@ -106,10 +112,11 @@ const BldgRig = (() => {
       const N = pts.map((p, i) => { const a = pts[(i + n - 1) % n], b = pts[(i + 1) % n], n1 = norm([p[1] - a[1], a[0] - p[0], 0]), n2 = norm([b[1] - p[1], p[0] - b[0], 0]); return norm(add(n1, n2)); });
       for (const [k, zz, nz, e] of [[r, z, 1, 0], [r * 0.3, z - r * 0.3, 0.7, 1], [0, z - r, 0, 0.4], [0, z - d, 0, 0]]) pts.forEach((p, i) => { G.p.push(p[0] - N[i][0] * k, p[1] - N[i][1] * k, zz); G.n.push(N[i][0] * (1 - nz), N[i][1] * (1 - nz), nz); G.e.push(e); });
       for (let i = 0; i < n; i++) { const j = (i + 1) % n; G.i.push(0, 1 + i, 1 + j); for (let k = 0; k < 3; k++) { const a = 1 + k * n; G.i.push(a + i, a + n + i, a + j, a + j, a + n + i, a + n + j); } }
-      put(G, sty, o);
+      put(() => G, sty, o);
     }
     const light = (p, c, r) => lights.push({ p: pt(F, p), c, r }), vent = p => smoke.push(pt(F, p));
-    return { pos, nrm, col, mat, loc, idx, lights, smoke, rnd, jit, pick, within, at, box, grid, lathe, tube, blob, plate, light, vent };
+    function* settling() { let from = 0; for (const f of todo.splice(0)) { f(); if (pos.length - from > 1500) { from = pos.length; yield; } } }
+    return { settling, pos, nrm, col, mat, loc, idx, lights, smoke, rnd, jit, pick, within, at, box, grid, lathe, tube, blob, plate, light, vent };
   }
 
   // ── small parts ─────────────────────────────────────────────────────────
