@@ -14,6 +14,7 @@
 //   KNOWN     the child's words when nothing is left to be shown
 //   RECALLS   before small talk now and then, at ♥: {v}, something shared (SHARED)
 //   THANKS    [for what they like, for a crop from another world]
+//   HOME      { place: [of the newest thing in the player's house, the same if it is one they love to see there, if it is what they gave] }, once for each, at ♥♥♥
 //   ASKS      { place: { ask, answers: [[choice, what they say to it, what they say of it on another day], ...] } }, once, at ♥♥
 // In a line: {v} the name of what is new (the ship, the station, the animal, the building, who the job was for), and of goods from another
 // world {goods}, {Goods} and the world they are {from}.
@@ -38,6 +39,17 @@ const NEIGHBOURS = {
   THANKS: [['For me? You remembered.', 'My favourite. How did you know? I must have said it a hundred times.', 'I will make it last. No, I will not. Thank you.'], ['{Goods}, from {from}! I have never held one. Thank you.', 'All the way from {from}? I am going to smell it for a while first.', 'So this is {from}. It tastes like somewhere I would like to go.']],
   KNOWN: 'I wanted to show you something, but you have found them all! You are the best finder.',
   RECALLS: 'Somebody asked me about {v} today. ',
+  HOME: {
+    farmer: ['I went past with the cart and saw {v} through your window. It looks like somebody lives there now.', 'You have {v}! That is my favourite corner of any house. Yours is a proper home now.', 'I saw where you put {v}. I walked home a little slower after that.'],
+    smith: ['Saw {v} at yours. Good choice. Stands straight.', 'You got {v}. Now that is a room I would sit down in.', 'So you put up {v}. Hm. Good. Looks better there than on my bench.'],
+    trader: ['I hear you have something new: {v}. Tell me what you paid. No, do not. I will only suffer.', 'You bought {v}? Excellent taste. I would have charged you more.', 'You really put up {v}. I was sure you would spend it. I am glad I was wrong.'],
+    leader: ['People are talking about {v} in your house. Kindly, for once.', 'I noticed {v} at your place. A house with that in it means to stay.', 'You found a place for {v}. My mother would have liked that.'],
+    child: ['I looked in your window and I saw {v}! Can I come in and see it properly?', 'You have {v}! That is the BEST thing in any house. I am coming over.', 'You put up {v}! I told everybody. I told the goat too.'],
+    elder: ['Somebody told me about {v}. One thing at a time, that is how a house learns your name.', 'So you have {v} now. Good. Every house needs something that waits for you.', 'I am told {v} is where you can see it. Then it is where it should be.'],
+    dock: ['I brought a parcel to your door and saw {v}. Nice. She has a pad, and you have a home.', 'You have {v} now? Then I know where I am having my break.', 'You put {v} where people can see it. I did not expect that. Thank you.'],
+    grower: ['I saw {v} from the lane. It suits the light in there.', 'You have {v}! I could look at that all afternoon.', 'I saw that you kept {v}. Then I will keep growing them.'],
+    wanderer: ['Passed your place. Saw {v}. Nearly stopped walking.', 'You have {v}. If I ever stay anywhere, it will be somewhere with that.', 'You kept {v}. It has come a long way to stand still.'],
+  },
   ASKS: {
     farmer: { ask: 'Tell me something. When you were small, what grew where you lived?', answers: [['Nothing. It was all metal.', 'Then every leaf here is a present. Good.', 'I planted one more row today. For somebody who grew up with metal.'], ['One plant, in a tin.', 'One is plenty, if you talk to it.', 'I have a plant in a tin now. I thought of yours.'], ['Everything. It never stopped.', 'So you know what weeds are. I am sorry.', 'Weeds again. You would have felt right at home.']] },
     smith: { ask: 'Been wondering. What is the first thing you ever fixed?', answers: [['A toy.', 'Best kind of work. Somebody was happy.', 'Fixed a toy today. Thought of you.'], ['An engine.', 'Hm. And it ran? Good.', 'Heard an engine cough today. You would have known why.'], ['I mostly break things.', 'Somebody has to. Keeps me in bread.', 'Broke a hammer today. You would have been proud.']] },
