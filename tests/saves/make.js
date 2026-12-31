@@ -141,6 +141,13 @@ const P = {
     did(world + ": openTalk, town jobs done " + done, done >= n);
     s.onPlanet = false;
   },
+  // down with half the ship gone, the dock hand's line, a word with everybody; then a ship lost, and down again
+  noticed(world) {
+    const O = api.OW; if (s.docked) G.closeDock(); globalThis.__s = s;
+    const land = () => { O.land(s, world); for (let k = 0; k < 200; k++) O.tick(0.05, s); globalThis.__w = O._world(); }, talk = () => globalThis.__w.npcs.forEach((n, i) => { O._in("openTalk(globalThis.__w, globalThis.__s, globalThis.__w.npcs[" + i + "])"); globalThis.__w.dlg = null; }), up = () => { const w = O._world(); w.launching = true; w.fadeDir = 1; for (let k = 0; k < 40 && s.onPlanet; k++) O.tick(0.05, s); };
+    s.hp.hull = s.hp.hullMax * 0.4; s.hp.armor = 0; land(); talk(); up(); G.onShipDestroyed(); land(); up(); const { told, news } = s.overworld[world];
+    did(world + ": landed badly hurt and after a lost ship; talked about with " + Object.keys(told).length + ", news " + news.map(q => q.k).join(), Object.keys(told).length > 3 && s.shipsLost === 1);
+  },
   // heavy body sites by id: found; guards shot down; the cache scanned, its crate left there; the crate towed home and the site back with its
   // first wave; an armed one with one part broken and one hurt; an armed one won; an armed one won, scanned and its crate banked, and back with its first wave
   sites({ found, cleared, scanned, towed, hurt, won, again = [] }) {
@@ -218,5 +225,7 @@ const RECIPES = {
   },
   // 2026-12-30, the first build that saves a running combat contract
   "b55c803": () => { P.begin("krag"); P.visit([4, 8]); P.capture(["op19"]); P.bounty(4); P.save(8); },
+  // 2026-12-31, the first build in which the people of a world know what they have seen of the player (sv.last, sv.news, sv.told, shipsLost)
+  "fa6357f": () => { P.begin("krag"); P.visit([4, 8]); P.capture(["op19"]); P.farm("mira", 3, 3); P.townJobs("mira", 1); P.noticed("mira"); P.farm("dusk", 1, 3); P.save(8); },
 };
 RECIPES[commit]();
