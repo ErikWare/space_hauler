@@ -33,7 +33,7 @@ const ore = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v.
 const job = q => pick(q, ["id", "kind", "action", "stationId", "title", "reward", "status", "regionId", "siteId", "outpostId", "need", "have", "scanT", "holdT", "collected", "tiers", "nodes"]);
 const combat = c => ({ ...pick(c, ["type", "title", "reward", "stationId", "difficulty", "killsNeeded", "killsDone", "amountNeeded", "amountDone", "targetKilled", "raidWave", "raidDone", "raidNeeded", "status"]), ships: c.left });
 const farm = f => ({ day: f.day, tilled: [...new Set(f.tilled)].sort(), crops: Object.fromEntries(Object.entries(f.crops).map(([k, c]) => [k, [c.sp, c.prog]])),
-  store: some(f.inv), jobs: some(f.quests), friends: some(f.friend), plots: some(f.plots), felled: Object.keys(f.gone).sort(), "talked about": some(f.told) });
+  store: some(f.inv), jobs: some(f.quests), friends: some(f.friend), plots: some(f.plots), felled: Object.keys(f.gone).sort(), "talked about": some(f.told), "what friends gave and asked": some(f.bond) });
 const each = (o, f) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, f(v)]));
 // Heavy body sites. broken and hurt: parts by id, where the old build knew parts; what a site has lost since long ago (fallen) is not the player's doing.
 const guardsLeft = old => { const now = G.siteById(old.id); return now.fight.armed && !old.emp || G._siteEarly(now) ? Math.min(now.guardRecs.length, old.guardRecs.length) : old.guardRecs.length; };   // a site in an early sector has fewer since 1.1
