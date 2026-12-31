@@ -689,12 +689,12 @@
 
   /* ---- TITLE screen (boot landing: NEW GAME / LOAD GAME · faction pick ·
      save-slot cards; game/title.js drives the pages) ---- */
-  #titlePanel{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:55;
+  #titlePanel{position:fixed;inset:0;display:none;z-index:55;
     background:linear-gradient(rgba(4,7,14,.5),rgba(3,5,10,.82)),url(sprites/opening_scene.png) center/cover no-repeat,#05070d;
     color:#e8edf4;font-family:ui-monospace,Menlo,Consolas,monospace;
     user-select:none;-webkit-user-select:none;overflow-y:auto}
   #titlePanel.show{display:flex}
-  #titleBox{display:flex;flex-direction:column;align-items:center;gap:18px;padding:30px 40px;max-width:94vw;margin:16px 0;
+  #titleBox{display:flex;flex-direction:column;align-items:center;gap:18px;padding:30px 40px;max-width:94vw;margin:auto;
     border:1px solid #1c3a52;border-radius:16px;background:rgba(6,10,18,.7);
     box-shadow:0 0 60px rgba(87,155,209,.16)}
   #titleLogo{font-size:30px;font-weight:700;letter-spacing:8px;color:#8fd0ff;text-align:center;
