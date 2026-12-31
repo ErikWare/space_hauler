@@ -199,7 +199,7 @@
   .drPip.sh{margin-top:0}
   .drEta{flex:none;width:38px;text-align:right;color:#ffd27a;font-weight:700}
   .drStatus{flex:none;width:96px;text-align:right;font-size:9.5px;font-weight:700;letter-spacing:.5px}
-  @media (max-width:720px){ #drTiers{flex-direction:column} .drStatus{width:auto} }
+  @media (max-width:720px){ #drTiers{flex-direction:column} .drStatus{width:auto} .drDrone{flex-wrap:wrap} .drDrone .drRoute{flex-basis:140px} }   /* bar and buttons go into a second line */
 
   /* ---- STATION BAY · contracts tab (DOM overlay; shown only while docked on CONTRACTS) ---- */
   #contractsPanel{position:fixed;inset:0;display:none;flex-direction:column;z-index:20;touch-action:none;
@@ -595,7 +595,8 @@
   #foStats{display:flex;flex-direction:column;gap:2px;margin-top:8px}
   #foDrones{display:flex;flex-direction:column;gap:8px}
   .foBerth{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid #1c4744;border-radius:9px;background:#0e1a1a}
-  .foBerthTop{display:flex;align-items:center;gap:9px}
+  .foBerthTop{display:flex;flex-wrap:wrap;align-items:center;gap:9px;font-size:11px}
+  .foBerthTop .drRoute{flex-basis:140px}
   .foBerthStats{font-size:10px;color:#7f8ea6;letter-spacing:.3px}
   .foBerthSlots{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
   #foInv{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;
