@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inline three.js, the rig and a few of Vesper's sprites into one page: python3 tools/rig_demo/build_demo.py"""
+"""Inline three.js, the rig and a few of Selene's sprites into one page: python3 tools/rig_demo/build_demo.py"""
 import base64
 import json
 import os
@@ -7,9 +7,9 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 ART = {
-    "grass": "vesper/vesper_flat_grass_base", "soil": "vesper/vesper_flat_soil_tilled", "path": "vesper/vesper_flat_path_stone",
-    "oak": "vesper/node_tree_jungle_a", "rock": "vesper/node_rock_a", "bush": "vesper/prop_bush_round", "flower": "vesper/prop_flower_pink",
-    "carrot": "vesper/crop_corn_3", "house": "vesper/bldg_vesper_town_house", "sprite": "mira/hero_s_0",
+    "grass": "selene/selene_flat_grass_base", "soil": "selene/selene_flat_soil_tilled", "path": "selene/selene_flat_path_stone",
+    "oak": "selene/node_tree_lichen", "rock": "selene/node_rock_moon_a", "bush": "selene/prop_bush_round", "flower": "selene/prop_flower_pink",
+    "carrot": "selene/crop_sprout_3", "house": "selene/bldg_selene_shelter", "sprite": "mira/hero_s_0",
 }
 
 
