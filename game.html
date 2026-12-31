@@ -12344,7 +12344,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
     areas: {
       // Today's map. Of the old village only the farm is left, with Tamsin and Cal; the road goes north, up into the trees.
       home: {
-        name: 'Home', earth: 'vesper_decks', pave: [], at: [0, 0], w: 168, h: 144, seed: 21, rim: 16, sight: [-12, -14, 173, 150], start: { x: 60, y: 92 }, top: 1.5,
+        name: 'Home', pave: [], at: [0, 0], w: 168, h: 144, seed: 21, rim: 16, sight: [-12, -14, 173, 150], start: { x: 60, y: 92 }, top: 1.5,
         rects: [['^', 46, 78, 57, 82], ['^', 48, 83, 55, 84], ['^', 0, 0, 28, 5], ['^', 44, 0, 88, 4], ['^', 106, 0, 108, 4], ['^', 117, 0, 160, 4], ['^', 0, 6, 5, 40], ['=', 113, 65, 119, 68]], stairs: [], peaks: [...hills(-3, 28, 0, 40), ...hills(43, 88, 0, 0), ...hills(117, 160, 0, 0)],
         streams: [[1.5, [112, -20], [112.6, 4], [117, 20], [112, 36], [113.6, 52], [116, 66.8], [121, 80], [127, 98], [124, 118], [127, 160]], [2.2, [52, 116], [56, 118.4]]],
         paths: [
@@ -12358,7 +12358,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
           ['bench', 78, 82, { turn: 1 }], ['flowers', 80, 83], ['flowers', 80, 84], ['stock', 79, 80, { kind: 1 }], ['stock', 88, 81, { kind: 0 }], ['lamp', 87, 87], ['lamp', 77, 90], ['lamp', 66, 89], ['lamp', 83, 74], ['lamp', 87, 60], ['lamp', 92, 46], ['lamp', 93, 28], ['lamp', 100, 12], ['lamp', 100, 3], sign(82, 64, '↑ The leaf path, The Decks   → Listener\'s Hollow   ↖ Fern Terrace   ↓ Home'),
           ['flowers', 91, 65], ['fence', 91, 63], ['fence', 91, 62], ['fence', 91, 61], ['bench', 92, 66], ['stock', 84, 62, { kind: 2 }], ['flowers', 73, 87], ['bench', 68, 87], ['stock', 69, 84, { kind: 1 }],
           ['parapet', 116, 64], ['parapet', 116, 69], ['lamp', 111, 64], ['lamp', 121, 70], ['lamp', 134, 66], ['lamp', 146, 69], ['lamp', 160, 70], ['lamp', 58, 48], ['lamp', 46, 28], ['lamp', 39, 6],
-          ['camp', 58, 99], ['stump', 60, 100], chest(56, 103), ['lamp', 54, 88], ['tangle', 47, 91, GRAPE], ['glowbush', 60, 103, BERRY], ['glowbush', 50, 101, BERRY], rock(45, 86, 0), gem(59, 86), ['great_tree', 68, 77], ['great_tree', 106, 34], ['great_tree', 144, 84], ['great_tree', 40, 60], ['great_tree', 92, 124], ['great_tree', 26, 96], ['leaf_gate', 97, 9], ['leaf_gate', 36, 12],
+          ['camp', 58, 99], ['stump', 60, 100], chest(56, 103), ['lamp', 54, 88], ['tangle', 47, 91, GRAPE], ['glowbush', 60, 103, BERRY], ['glowbush', 50, 101, BERRY], rock(45, 86, 0), gem(59, 86), ['great_tree', 68, 77], ['great_tree', 110, 38], ['great_tree', 144, 84], ['great_tree', 40, 60], ['great_tree', 92, 124], ['great_tree', 26, 96], ['leaf_gate', 97, 9], ['leaf_gate', 36, 12],
           ...row('mossy', [[43, 88], [72, 78], [109, 61], [124, 64], [61, 58]]), ['bench', 110, 69],
         ],
         spots: { 0: [[90, 66], [81, 85], [87, 68]], 6: [[66, 92], [70, 90], [58, 91]] },
@@ -12371,18 +12371,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
       // Up through the wet wood, under leaves as large as sails, over the old bridge. Beside it stands the oldest tree of all, and it is hollow.
       path: {
         name: 'The leaf path', earth: 'vesper_decks', about: 'It drips, and something hums along.', at: [76, -88], w: 66, h: 88, seed: 22, rim: 16, sight: [-12, -14, 76, 98], top: 2.1, outlook: [60.5, 37.6, 1.6, 0.66, 300],
-        rects: [['^', 0, 0, 24, 9], ['^', 0, 10, 20, 14], ['^', 0, 15, 8, 32], ['^', 59, 0, 65, 4], ['d', 56, 33, 64, 41], ['=', 30, 27, 36, 31], ['p', 32, 17, 40, 18]], stairs: [], peaks: [...hills(-3, 25, 0, 32), [60, -5, 3.6, 6], [66, -7, 5, 8]], falls: [[14, 16, 15, 0, 2.1], [14.2, 15.8, -1.2, 2.1, 4.6]],
+        rects: [['^', 0, 0, 24, 9], ['^', 0, 10, 20, 14], ['^', 0, 15, 8, 32], ['^', 59, 0, 65, 4], ['d', 56, 33, 64, 41], ['=', 30, 27, 36, 31], ['p', 31, 17, 35, 19]], stairs: [], peaks: [...hills(-3, 25, 0, 32), [60, -5, 3.6, 6], [66, -7, 5, 8]], falls: [[14, 16, 15, 0, 2.1], [14.2, 15.8, -1.2, 2.1, 4.6]],
         streams: [[1, [15, -8], [15.2, 4], [15, 15.4]], [1.7, [15, 16.6], [15, 17]], [0.85, [15, 17], [21, 21], [33, 22.4]], [1.4, [38, -16], [39.4, 6], [32, 20], [33, 36], [38, 50], [50, 58.6], [64, 60], [84, 61]]],
         paths: [
-          ['dirt', 1.1, [21.4, 104], [21.4, 80], [12, 70], [9.4, 58], [15, 49], [24, 42], [28.6, 30.4], [33, 29.4], [38.6, 29.4], [44, 22], [54.4, 14], [55, 8], [51.4, 3], [51.4, -16]], ['dirt', 0.9, [39, 30], [46, 38], [52, 47], [58.6, 48.8], [82, 48.8]], ['dirt', 0.7, [23, 43], [18, 38.6]], ['dirt', 0.7, [42.6, 25], [52.5, 28]], ['dirt', 0.6, [16, 74.6], [30, 71], [36.6, 74]], ['dirt', 0.6, [45.4, 20.6], [40, 18], [32, 18], [28, 14]],
+          ['dirt', 1.1, [21.4, 104], [21.4, 80], [12, 70], [9.4, 58], [15, 49], [24, 42], [28.6, 30.4], [33, 29.4], [38.6, 29.4], [44, 22], [54.4, 14], [55, 8], [51.4, 3], [51.4, -16]], ['dirt', 0.9, [39, 30], [46, 38], [52, 47], [58.6, 48.8], [82, 48.8]], ['dirt', 0.7, [23, 43], [18, 38.6]], ['dirt', 0.7, [42.6, 25], [52.5, 28]], ['dirt', 0.6, [16, 74.6], [30, 71], [36.6, 74]], ['dirt', 0.6, [45.4, 20.6], [40, 18.5], [31, 18.5], [28, 14]],
         ],
         ways: { south: { at: [20, 87, 22, 87], to: 'home', into: 'north', out: [21, 84] }, north: { at: [50, 0, 52, 0], to: 'town', into: 'south', out: [51, 3] }, east: { at: [65, 47, 65, 49], to: 'caps', into: 'west', out: [62, 48] }, hollow: { at: [58, 45, 59, 45], to: 'roots', into: 'out', out: [58, 47] }, nest: { at: [60, 35, 61, 35], to: 'crown', into: 'nest', out: [60, 37], asks: 1 } },
         wayside: [[52, 26, 0]], lot: 5, clear: [[48, 19, 57, 28], [12, 32, 22, 42], [30, 68, 40, 78], [54, 43, 63, 50]],
         kept: [['h4', 16, 37, { piece: 'cottage_3' }], ['h5', 44, 17, { piece: 'cottage_1', turn: 1 }], ['relic_1', 37, 75]], spots: { 7: [[19, 40], [24, 37], [13, 41]], 8: [[41, 28], [47, 19], [48, 40]] },
         things: [
           ['split_tree', 58, 46], ['tree_stair', 60, 35, { kind: 1 }], ...rail(64, 34, 64, 41), ...rail(56, 41, 63, 41), ['chest', 62, 39, { find: { kind: 'chest', id: 'f_path_nest', name: 'A nest full of things' } }], ['bench', 58, 35], ['lamp', 58, 39], ['flowers', 62, 35],
-          ['leaf_gate', 21, 80], ['leaf_gate', 51, 2], ['leaf_gate', 9, 62], ['parapet', 33, 26], ['parapet', 33, 32], ['lamp', 28, 33], ['lamp', 39, 27], ['lamp', 24, 82], ['lamp', 17, 72], ['lamp', 13, 57], ['lamp', 18, 52], ['lamp', 27, 43], ['lamp', 47, 24], ['lamp', 51, 14], ['lamp', 57, 6], ['lamp', 45, 40], ['lamp', 56, 51], ['lamp', 63, 46],
-          sign(23, 46, '↑ The Decks, over the old bridge   ↓ Home'), sign(42, 32, '↑ The Decks   ↘ The hollow tree, Capwood   ← Home'), ['great_tree', 26, 62], ['great_tree', 5, 50], ['great_tree', 33, 8], ['great_tree', 61, 15], ['great_tree', 48, 72], ['great_tree', 6, 80], chest(28, 12),
+          ['leaf_gate', 21, 80], ['leaf_gate', 51, 2], ['leaf_gate', 9, 62], ['pier', 35, 18, { turn: 1 }], ['parapet', 33, 26], ['parapet', 33, 32], ['lamp', 28, 33], ['lamp', 39, 27], ['lamp', 24, 82], ['lamp', 17, 72], ['lamp', 13, 57], ['lamp', 18, 52], ['lamp', 27, 43], ['lamp', 47, 24], ['lamp', 51, 14], ['lamp', 57, 6], ['lamp', 45, 40], ['lamp', 56, 51], ['lamp', 63, 46],
+          sign(23, 46, '↑ The Decks, over the old bridge   ↓ Home'), sign(42, 32, '↑ The Decks   ↘ The hollow tree, Capwood   ← Home'), ['great_tree', 32, 64], ['great_tree', 5, 50], ['great_tree', 33, 8], ['great_tree', 48, 9], ['great_tree', 48, 72], ['great_tree', 6, 80], chest(28, 12),
           ...row('glowbush', [[42, 26, BERRY], [47, 27, BERRY], [41, 34, BERRY], [48, 34, BERRY], [40, 24, BERRY], [50, 31, BERRY], [47, 40, BERRY]]), gem(45, 31), gem(51, 29), gem(50, 42), gem(44, 45), gem(56, 28), gem(47, 45), rock(26, 53, 1), rock(30, 57, 0), rock(43, 50, 1), ore(61, 26), ore(62, 29, 1), chest(60, 55), chest(5, 40), crystal(63, 53),
           ...row('tangle', [[11, 35, GRAPE], [11, 38, GRAPE], [13, 43, GRAPE], [20, 34, GRAPE], [22, 39, GRAPE], [10, 41, GRAPE]]), ['stock', 19, 36, { kind: 1 }], ['flowers', 14, 38], ['bench', 20, 42], ['camp', 34, 72], ['stump', 32, 73], ['bench', 47, 15], ['stock', 42, 14, { kind: 2 }], ['tree_fern', 24, 20], ['tree_fern', 11, 20], ...row('mossy', [[27, 46], [37, 24], [18, 66], [46, 54]]),
         ],
@@ -12406,7 +12406,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         ],
         spots: { 1: [[13, 19], [17, 24]], 2: [[20, 20], [24, 22]], 3: [[47, 20], [51, 23]], 4: [[48, 27], [40, 30], [22, 31], [56, 30]], 5: [[15, 31], [19, 35], [38, 30]] },
         things: [
-          ['well', 45, 26, { find: { kind: 'well', name: 'Plaza Well' } }], ['great_tree', 59, 26], ['great_tree', 17, 28], ['great_tree', 38, 14], ['parapet', 31, 43], ['parapet', 31, 47], ['lamp', 25, 45], ['great_tree', 15, 50], ['great_tree', 60, 54], ['great_tree', 24, 62],
+          ['well', 45, 26, { find: { kind: 'well', name: 'Plaza Well' } }], ['great_tree', 60, 14], ['great_tree', 8, 28], ['great_tree', 38, 14], ['parapet', 31, 43], ['parapet', 31, 47], ['lamp', 25, 45], ['great_tree', 15, 50], ['great_tree', 64, 60], ['great_tree', 24, 62],
           ...rail(62, 12, 62, 38), ...rail(49, 38, 61, 38), ...rail(37, 38, 44, 38), ...rail(36, 34, 36, 38), ...rail(27, 33, 35, 33), ...rail(26, 34, 26, 38), ...rail(6, 38, 25, 38), ...rail(26, 13, 26, 26), ...rail(27, 27, 35, 27), ...rail(36, 13, 36, 26),
           ['lamp', 44, 40], ['lamp', 49, 40], ['lamp', 44, 52], ['lamp', 50, 62], ['lamp', 56, 43], ['lamp', 66, 47], ['lamp', 43, 19], ['lamp', 51, 19], ['lamp', 23, 19], ['lamp', 15, 20], ['lamp', 24, 9], ['bench', 20, 5, { turn: 1 }], sign(50, 56, '↑ The Decks   ↓ The leaf path, home', 'Town sign'), sign(50, 34, 'Town Hall ↑   Cantina ↖   ← Guild, Forge   The Singing Grove ↘'), sign(52, 43, 'The Singing Grove →   ↑ The Decks'),
           ['bench', 50, 26], ['bench', 54, 29, { turn: 1 }], ['flowers', 49, 24], ['flowers', 55, 25], ['flowers', 44, 21], ['flowers', 50, 20], ['stock', 57, 20, { kind: 1 }], ['stock', 52, 17, { kind: 2 }], ['stock', 42, 28, { kind: 1 }], ['bench', 42, 30, { turn: 1 }], ['workbench', 10, 19], ['stock', 8, 20, { kind: 0 }], ['stock', 17, 16, { kind: 1 }], ['stock', 23, 16, { kind: 2 }], ['flowers', 13, 34], ['bench', 14, 33, { turn: 1 }], ['flowers', 22, 26], ['bench', 23, 35], ['flowers', 57, 35], ['bench', 59, 32, { turn: 1 }], ['stock', 40, 35, { kind: 2 }], ['flowers', 38, 36], ['flowers', 9, 36], ['stock', 24, 13, { kind: 0 }],
@@ -12430,7 +12430,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         things: [
           ['bench', 21, 38], ['bench', 8, 12, { turn: 1 }], ['lamp', 12, 38], ['lamp', 28, 37], ['lamp', 19, 24], ['lamp', 38, 27], ['lamp', 30, 50], ['lamp', 40, 52], ['lamp', 34, 70], ['lamp', 25, 83], ['lamp', 14, 10], sign(30, 45, '← The Decks   ↗ The Green Steps   ↘ The old hall   ↓ Capwood'),
           ['chest', 47, 14, { find: { kind: 'chest', id: 'f_grove_glade', name: 'A chest under fern' } }], ['leaf_gate', 28, 79], crystal(44, 13), crystal(49, 17, 1), gem(12, 44), gem(9, 47), gem(15, 46), gem(48, 40), gem(50, 43), gem(47, 60), ore(51, 48), ore(51, 52, 1), rock(38, 62, 0), rock(20, 70, 1), ...row('glowbush', [[21, 45, BERRY], [18, 48, BERRY], [34, 60, BERRY], [22, 64, BERRY]]),
-          ['great_tree', 8, 70], ['great_tree', 48, 70], ['great_tree', 40, 40], ['bench', 20, 57], ...row('mossy', [[31, 27], [40, 21], [46, 51], [34, 66], [44, 80]]), chest(12, 80),
+          ['great_tree', 8, 70], ['great_tree', 48, 70], ['great_tree', 52, 34], ['bench', 20, 57], ...row('mossy', [[31, 27], [40, 21], [46, 51], [34, 66], [44, 80]]), chest(12, 80),
         ],
         clear: [[18, 27, 32, 38], [30, 18, 42, 28], [40, 45, 47, 54], [44, 12, 49, 16], [43, 76, 50, 81]],
         woods: [
@@ -12439,8 +12439,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
       },
       // The low wood: black water, boards over it, and caps as wide as houses that light the way by themselves.
       caps: {
-        name: 'Capwood', earth: 'vesper_decks', about: 'Mind the boards. The water does not say how deep it is.', at: [142, -60], w: 60, h: 60, seed: 5, rim: 16, sight: [-12, -14, 70, 70], top: 1.6,
-        rects: [['^', 0, 0, 30, 4], ['^', 0, 5, 10, 9], ['^', 0, 10, 4, 14], ['^', 42, 0, 59, 4], ['p', 29, 31, 31, 41], ['p', 46, 49, 47, 53]], stairs: [], peaks: [...hills(-3, 30, 0, 14), ...hills(43, 60, 0, 0)],
+        name: 'Capwood', about: 'Mind the boards. The water does not say how deep it is.', at: [142, -60], w: 60, h: 60, seed: 5, rim: 16, sight: [-12, -14, 70, 70], top: 1.6,
+        rects: [['^', 0, 0, 30, 4], ['^', 0, 5, 10, 9], ['^', 0, 10, 4, 14], ['^', 42, 0, 59, 4], ['p', 29, 31, 31, 40], ['p', 46, 49, 48, 53]], stairs: [], peaks: [...hills(-3, 30, 0, 14), ...hills(43, 60, 0, 0)],
         streams: [[1.3, [-18, 32.6], [2, 33], [12, 34.6]], [2.9, [13, 35], [21, 37]], [2.4, [21, 37], [32, 36], [38, 39]], [1.1, [38, 39], [42, 42.6]], [1.1, [52, 46], [50.6, 49.4], [47, 51], [43.4, 49.4], [42, 46], [43.4, 42.6], [47, 41], [50.6, 42.6], [52, 46]], [1.2, [51, 48], [60, 50.6], [78, 51]], [1.8, [10, 50], [14, 52]]],
         paths: [
           ['dirt', 0.9, [36.4, -16], [36.4, 8], [33, 16], [31, 28], [30.5, 34], [30.5, 44], [38, 54.6], [40.4, 60], [40.4, 76]], ['dirt', 0.9, [-16, 20.4], [6, 20.4], [18, 24], [31, 27.4]], ['dirt', 0.8, [32, 24], [42, 24.6], [47.4, 25.4]],
@@ -12448,7 +12448,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         ways: { north: { at: [35, 0, 37, 0], to: 'grove', into: 'south', out: [36, 3] }, west: { at: [0, 19, 0, 21], to: 'path', into: 'east', out: [3, 20] }, south: { at: [39, 59, 41, 59], to: 'listen', into: 'north', out: [40, 56] } },
         kept: [['lm_vesper_caps', 23, 20], ['door_wreck1', 48, 23], ['relic_2', 9, 27]],
         things: [
-          ['chest', 47, 46, { find: { kind: 'chest', id: 'f_caps_islet', name: 'A chest on the islet' } }], ['parapet', 28, 36, { turn: 1 }], ['lamp', 33, 30], ['lamp', 28, 43], ['lamp', 34, 13], ['lamp', 39, 5], ['lamp', 10, 24], ['lamp', 43, 53], ['lamp', 44, 27], ['bench', 26, 26], sign(34, 28, '↑ The Singing Grove   ← The leaf path   ↓ Listener\'s Hollow'),
+          ['chest', 47, 46, { find: { kind: 'chest', id: 'f_caps_islet', name: 'A chest on the islet' } }], ['pier', 30, 35], ['pier', 30, 40], ['pier', 47, 53], ['lamp', 33, 30], ['lamp', 28, 43], ['lamp', 34, 13], ['lamp', 39, 5], ['lamp', 10, 24], ['lamp', 43, 53], ['lamp', 44, 27], ['bench', 26, 26], sign(34, 28, '↑ The Singing Grove   ← The leaf path   ↓ Listener\'s Hollow'),
           ['great_tree', 54, 38], ['great_tree', 8, 42], ['great_tree', 20, 54], ['great_tree', 50, 12], ['hull_rib', 52, 26, { kind: 0 }], ['hull_rib', 42, 19, { kind: 1 }], ['stock', 51, 27, { kind: 2 }], ['stock', 44, 21, { kind: 1 }], ['old_wreck', 55, 30], ore(54, 20), ore(56, 23, 1), rock(38, 32, 0), rock(12, 15, 1), gem(24, 46), gem(27, 49), ['camp', 24, 48], chest(56, 56), chest(6, 54), ['glowcap', 45, 47], ['glowcap', 48, 44], ['tree_fern', 45, 44], ['tree_fern', 49, 47],
           ...row('glowbush', [[14, 28, BERRY], [38, 20, BERRY], [36, 48, BERRY], [16, 46, BERRY]]), ...row('mossy', [[20, 28], [28, 22], [34, 47], [52, 33], [12, 24]]),
         ],
@@ -12466,7 +12466,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         kept: [['lm_vesper_listener', 27, 31], ['door_cave2', 36, 11], ['relic_6', 44, 43]],
         things: [
           ['bench', 22, 38], ['lamp', 17, 10], ['lamp', 21, 27], ['lamp', 28, 38], ['lamp', 33, 15], ['lamp', 39, 14], ['lamp', 20, 56], ['lamp', 9, 69], sign(20, 24, '↑ Capwood   ↓ Home   The sealed door ↗'), ['leaf_gate', 14, 7], ['bench', 36, 60, { turn: 1 }],
-          ['great_tree', 46, 24], ['great_tree', 34, 72], ['great_tree', 12, 54], gem(44, 14), gem(47, 17), ore(43, 34), ore(46, 36, 1), rock(30, 66, 0), rock(14, 40, 1), crystal(48, 50), chest(48, 78), chest(12, 28), ['camp', 32, 57], ['stump', 34, 58], ...row('glowbush', [[31, 42, BERRY], [18, 44, BERRY], [36, 24, BERRY]]), ...row('mossy', [[33, 33], [22, 30], [30, 13], [42, 12], [16, 60]]),
+          ['great_tree', 48, 30], ['great_tree', 34, 72], ['great_tree', 12, 54], gem(44, 14), gem(47, 17), ore(43, 34), ore(46, 36, 1), rock(30, 66, 0), rock(14, 40, 1), crystal(48, 50), chest(48, 78), chest(12, 28), ['camp', 32, 57], ['stump', 34, 58], ...row('glowbush', [[31, 42, BERRY], [18, 44, BERRY], [36, 24, BERRY]]), ...row('mossy', [[33, 33], [22, 30], [30, 13], [42, 12], [16, 60]]),
         ],
         clear: [[19, 26, 34, 38], [32, 9, 41, 16], [40, 40, 47, 46], [30, 52, 42, 64]],
         woods: [...around(52, 84, 0.52), [0, 0, 8, 44, 0.42, DEEP, 0.8], [20, 0, 51, 8, 0.42, DEEP, 0.8], [9, 9, 51, 83, 0.12, TREES, 1.4], [38, 14, 51, 50, 0.16, SONG, 1.2], [9, 5, 51, 83, 0.15, LUSH, 0.3], [32, 50, 51, 76, 0.42, ['reeds']]],
@@ -61715,7 +61715,7 @@ const LandRig = (() => {
     vec4 lumps(vec2 p) { vec2 i = floor(p), f = fract(p), best = vec2(0.0); float a = 9.0, b = 9.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = g + 0.5 + (h2(i + g) - 0.5) * 0.72 - f; float d = dot(o, o); if (d < a) { b = a; a = d; best = i + g; } else if (d < b) b = d; } return vec4(sqrt(b) - sqrt(a), h1(best + 3.1), best); }
     vec2 heart(vec4 v) { return v.zw + 0.5 + (h2(v.zw) - 0.5) * 0.72; }                                                    // the middle of a lump
     float swell(vec2 a) { return lip(lumps(vec2(a.x * 0.95 + vn(a * 1.3) * 0.5, a.y * 1.6 + vn(a * 0.9 + 4.0) * 0.5)).x, 0.6); }   // a face of rock: a along it and up
-    float crag(vec2 p) { float h = rock(p).r; if (h < 0.02) return 0.0; if (uWall > 0.5 && uWall < 2.5) return h; float k = min(h, 1.0) * (1.0 - 0.85 * smoothstep(0.35, 0.6, raw(p).b)); return max(0.0, h + ((vn(p * 1.5) - 0.5) * 0.30 + (lip(lumps(p * 1.05 + wave(p)).x, 0.6) - 0.6) * 0.24) * k); }
+    float crag(vec2 p) { float h = rock(p).r; if (h < 0.02) return 0.0; if (uWall > 2.5) return h < 0.3 ? h : h + 0.45 * (vn(p * 2.4) - 0.5); if (uWall > 0.5) return h; float k = min(h, 1.0) * (1.0 - 0.85 * smoothstep(0.35, 0.6, raw(p).b)); return max(0.0, h + ((vn(p * 1.5) - 0.5) * 0.30 + (lip(lumps(p * 1.05 + wave(p)).x, 0.6) - 0.6) * 0.24) * k); }
     float upper(vec2 p) { return raw(p).a; }
     float bedAt(vec2 i) { return texture2D(uBeds, (i + 0.5) / uSize).b; }
     float iced(vec2 p) { vec2 q = (p + wave(p) * 1.3) / U - 0.5, i = floor(q), f = fract(q); return mix(mix(bedAt(i), bedAt(i + vec2(1, 0)), f.x), mix(bedAt(i + vec2(0, 1)), bedAt(i + vec2(1, 1)), f.x), f.y); }   // how far one is on the ice, 1/2 at its edge
