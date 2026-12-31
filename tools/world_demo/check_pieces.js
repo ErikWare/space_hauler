@@ -30,7 +30,8 @@ for (const world of process.argv[2] ? process.argv.slice(2) : WORLDS) {
   }
   // the rooms behind the doors of the town
   for (const [id, room] of Object.entries({ hall: 'manor', guild: 'shop', cantina: 'inn', forge: 'forge', cottage_1: 'farmhouse', cottage_2: 'farmhouse', cottage_3: 'cottage' })) for (const turn of [0, 1]) for (const seed of [3, 11]) {
-    ck(INTERIORS[room], room); const R = InsideRig.room(room, { seed, turn, building: LandPieces.modelOf(id, 0, world) }); ck(R && R.things && R.things.length > 4, id + ': a room behind its door, turned ' + turn);
+    const building = LandPieces.modelOf(id, 0, world), def = BldgRig.DEFS[building], kind = def && def.blocks[0].wall === 'dome' ? 'dome' : room;   // under a dome lies a dome's room
+    ck(INTERIORS[kind], kind); const R = InsideRig.room(kind, { seed, turn, building }); ck(R && R.things && R.things.length > 4, id + ': a room behind its door, turned ' + turn);
   }
   console.log(world + ': ' + list.length + ' kinds, ' + used.size + ' looks and stages, ' + doors / 2 + ' with a door; the largest picture is ' + biggest + ', ' + most.toFixed(1) + ' MB at 2x');
 }

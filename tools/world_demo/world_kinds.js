@@ -20,6 +20,7 @@ const OWN_SHEETS = {
   cinder: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'kiln', 'ember_peak', 'stayers', 'stone_organ', 'ember_tree', 'thorn', 'char_spire', 'columns', 'fire_rock', 'obsidian', 'fire_cactus', 'crop_pepper', 'crop_gourd', 'crop_root'] },
   sorn: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'waiting_ship', 'great_valve', 'windgate', 'long_bones', 'acacia', 'cactus', 'joshua', 'palm', 'banded', 'scrap', 'prickly', 'crop_bean', 'crop_melon', 'crop_pear'] },
   vesper: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'choir', 'great_steps', 'giant_caps', 'listener', 'great_tree', 'jungle', 'crystal_tree', 'tree_fern', 'mossrock', 'gemrock', 'glowbush', 'tangle', 'fence:15', 'crop_corn', 'crop_glowfruit', 'crop_grape'] },
+  selene: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'far_ear', 'first_rocket', 'cut_wall', 'lone_eye', 'glass_dome', 'glass_tube', 'moon_crystal', 'bone_tree', 'lichen', 'moonrock', 'meteor', 'bell_jar', 'orbs', 'fence:15', 'crop_domeberry', 'crop_sprout', 'crop_tuber'] },
 };
 const sheetsOf = world => ({ ...SHEETS, ...OWN_SHEETS[world] });
 
