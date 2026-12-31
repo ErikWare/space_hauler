@@ -117,12 +117,12 @@ const OWN = {
     },
     marks: g => marks(g, [['wood', 'lm_cinder_statue'], ['shore', 'lm_cinder_organ'], ['shore', 'lm_cinder_peak']]),
     async rooms(g) { await walk(g, 'town'); for (const id of ['h6', 'guild', 'cantina']) await CAVES.inside(g, id); },
-    async kept(g) {   // a save in which the build before had opened all of Cinder (old_cinder.json): everything as it was, and still there after a night and a flight
-      const now = await get(g, () => { const w = OVERWORLD._world(), { sv } = w.top || w; return [sv.quests, sv.flags, sv.inv, sv.gone]; }), was = [OLD.quests, OLD.flags, OLD.inv, OLD.gone]; was.forEach((o, i) => { for (const k in o) g.say(JSON.stringify(now[i][k]) === JSON.stringify(o[k]), 'the old save had ' + k + ' ' + JSON.stringify(o[k]) + ', now ' + JSON.stringify(now[i][k])); }); await g.shot('landed'); await PLAY.sleep(g);
-    },
   },
-}[KEY], OLD = KEY === 'cinder' && require('./old_cinder.json').cinder;
+}[KEY], OLD = { cinder: 1, dusk: 1 }[KEY] && require('./old_' + KEY + '.json')[KEY];
+if (OLD) PLAY.kept = async g => {   // a save in which the build before had all of this world opened: everything as it was, and still there after a night and a flight
+  const now = await get(g, () => { const w = OVERWORLD._world(), { sv } = w.top || w; return [sv.quests, sv.flags, sv.inv, sv.gone, sv.crops, sv.plots]; }), was = [OLD.quests, OLD.flags, OLD.inv, OLD.gone, OLD.crops, OLD.plots]; was.forEach((o, i) => { for (const k in o) g.say(JSON.stringify(now[i][k]) === JSON.stringify(o[k]), 'the old save had ' + k + ' ' + JSON.stringify(o[k]) + ', now ' + JSON.stringify(now[i][k])); }); await g.shot('landed'); await PLAY.sleep(g);
+};
 Object.assign(PLAY, OWN); const SAVES = { ...Object.fromEntries(Object.keys(PLAY).map(k => [k, FULL])), farm: NEW, finds: NEW, quest: KEY === 'mira' ? HALF : NEW, ...(KEY === 'mira' ? { job: HALF, falls: HALF } : KEY === 'dusk' ? { job: HALF, sleep: HALF, vault: HALF } : {}) };
 const slot = s => { window.topAreas = () => (w => (w.top || w).areas)(OVERWORLD._world()); if (!localStorage.getItem('space_hauler_save_1')) localStorage.setItem('space_hauler_save_1', JSON.stringify(s)); };
-const saved = act => { const s = saveOf(SAVES[act]); if (act === 'kept') s.overworld.cinder = OLD; return s; };
+const saved = act => { const s = saveOf(SAVES[act]); if (act === 'kept') s.overworld[KEY] = OLD; return s; };
 play(PLAY, act => ['game.html', slot, saved(act), first], process.argv.slice(4)).catch(e => { console.error(e); process.exit(1); });
