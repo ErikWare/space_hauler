@@ -11438,7 +11438,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = BUILDINGS;
 //   first, last    the two halves of its name
 //   trees, thick   what grows all over it, and how thick, 0..1 · groves: [how many, how thick, pieces]: patches where it stands closer
 //   rocks          how thick boulders lie · low, lush: what only covers the ground, and how thick
-//   water          'stream', 'lake', 'either' or none · hill: how often a corner of it lies on the upper level, 0..1
+//   water          'stream', 'lake', 'either' or none; 'ice': a lake that is frozen, with the rule the world's wilds have for it (LANDS[world].wilds.ice) · hill: how often a corner of it lies on the upper level, 0..1
 //   stands         [piece, how many at most, ...]: things by the wayside
 //   way            what its ways are made of
 //   on             the world this kind belongs to; a world with none of its own has those that say nothing. edge, rock: what else grows past its edges in
@@ -11456,6 +11456,12 @@ const WILDS = {
   glass: { on: 'cinder', first: ['Mirror', 'Night', 'Sharp', 'Still'], last: ['Glass', 'Shore', 'Lake'], trees: ['thorn', 'obsidian', 'bush'], thick: 0.026, groves: [3, 0.16, ['obsidian', 'obsidian', 'thorn']], rocks: 0.022, rock: 'obsidian', low: ['pebbles', 'sedge', 'wild'], lush: 0.12, water: 'lake', hill: 0.3, stands: ['bench', 2, 'torch', 1], way: 'dirt', edge: ['thorn', 'char_spire'], saplings: ['ember_tree', 'thorn', 'ember_tree'] },
   kitchen: { on: 'cinder', first: ['Warm', 'Pepper', 'Kettle', 'Sweet'], last: ['Beds', 'Kitchen', 'Hollow'], trees: ['bush', 'ember_tree', 'fire_cactus'], thick: 0.034, groves: [3, 0.18, ['bush', 'fire_cactus', 'ember_tree']], rocks: 0.01, rock: 'boulder', low: ['wild', 'wild', 'fern', 'sedge'], lush: 0.2, water: 'stream', hill: 0.3, stands: ['bench', 1, 'camp', 1], way: 'dirt', edge: ['ember_tree', 'char_spire'], saplings: ['ember_tree', 'thorn', 'ember_tree'] },
   wardens: { on: 'cinder', first: ['Lost', 'Warden', 'Ring', 'Cold'], last: ['Causeway', 'Terrace', 'Channels'], trees: ['ember_tree', 'char_spire', 'thorn'], thick: 0.03, groves: [3, 0.16, ['thorn', 'columns', 'ember_tree']], rocks: 0.018, rock: 'fire_rock', low: ['fern', 'pebbles', 'wild'], lush: 0.12, water: 'either', hill: 0.6, stands: ['glyph', 1, 'torch', 2, 'bench', 1], way: 'stone', edge: ['thorn', 'char_spire'], saplings: ['ember_tree', 'thorn', 'ember_tree'] },
+  // Dusk
+  firs:    { on: 'dusk', first: ['Long Night', 'Hush', 'Tallow', 'Raven'], last: ['Pines', 'Wood', 'Ridge'], trees: ['pine', 'pine', 'spire'], thick: 0.055, groves: [4, 0.2, ['pine', 'spire', 'pine', 'frost_bush']], rocks: 0.012, low: ['fern', 'sedge', 'sedge'], lush: 0.1, water: 'stream', hill: 0.8, stands: ['stump', 3, 'snow_light', 2], way: 'dirt', edge: ['pine', 'spire'], rock: 'boulder', saplings: ['pine', 'spire', 'pine'] },
+  frost:   { on: 'dusk', first: ['Pale', 'Hoar', 'Moth', 'First Snow'], last: ['Oaks', 'Grove', 'Hollow'], trees: ['frost_oak', 'frost_oak', 'frost_bush', 'pine'], thick: 0.038, groves: [3, 0.17, ['frost_oak', 'frost_oak', 'frost_bush']], rocks: 0.008, low: ['wild', 'wild', 'fern'], lush: 0.16, water: 'stream', hill: 0.3, stands: ['bench', 1, 'stump', 2], way: 'dirt', edge: ['pine', 'frost_oak'], rock: 'boulder', saplings: ['frost_oak', 'pine', 'frost_oak'] },
+  frozen:  { on: 'dusk', first: ['Glass', 'Still', 'Echo', 'Mirror'], last: ['Mere', 'Pool', 'Water'], trees: ['pine', 'frost_bush', 'spire'], thick: 0.03, groves: [2, 0.17, ['pine', 'spire', 'pine']], rocks: 0.02, low: ['sedge', 'sedge', 'wild'], lush: 0.12, water: 'ice', hill: 0.4, stands: ['bench', 1, 'camp', 1, 'snow_light', 2], way: 'dirt', edge: ['pine', 'spire'], rock: 'ice_rock', saplings: ['pine', 'spire', 'pine'] },
+  moss:    { on: 'dusk', first: ['Moss', 'Grey', 'Hare', 'Low'], last: ['Heath', 'Moor', 'Stones'], trees: ['frost_bush', 'frost_bush', 'pine'], thick: 0.02, groves: [2, 0.22, ['boulder', 'ice_rock', 'frost_bush']], rocks: 0.034, low: ['sedge', 'wild', 'fern'], lush: 0.24, water: null, hill: 0.9, stands: ['glyph', 1, 'camp', 1, 'snow_light', 1], way: 'dirt', edge: ['pine', 'spire'], rock: 'boulder', saplings: ['frost_oak', 'pine', 'spire'] },
+  lanterns: { on: 'dusk', first: ['Old', 'Seventh', 'Lost', 'Warden'], last: ['Watch', 'Lanterns', 'Line'], trees: ['spire', 'pine', 'spire'], thick: 0.034, groves: [3, 0.16, ['spire', 'spire', 'pine']], rocks: 0.016, low: ['sedge', 'fern'], lush: 0.12, water: 'lake', hill: 0.6, stands: ['lamp', 4, 'lamp_out', 2, 'glyph', 1, 'bench', 1], way: 'stone', edge: ['spire', 'pine'], rock: 'ice_rock', saplings: ['spire', 'pine', 'spire'] },
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = WILDS;
 // caves.js — what is found under the ground and in old walls, as data only: the kinds of place, the doors to them, and what the
@@ -11597,7 +11603,7 @@ const WAYSIDE = {
 const WAYSIDE_OF = {
   cinder: {
     inn: {
-      name: 'The Hot Stone', who: { name: 'Berit', look: 'way_berit', keeper: 1 },
+      name: 'The Red Kettle', who: { name: 'Berit', look: 'way_berit', keeper: 1 },
       looks: { rest: ['Guest bed', 'It stands on the warm side of the wall. Nobody has ever asked for a second blanket.'] },
       tales: [[['Boots off, the floor is heated! A bowl costs one story here. What did you see out there?', [['A kiln that burns by itself', 'And has for longer than anybody remembers. My aunt bakes her bread in it, do not tell. Here, eat.'], ['Stone pipes that hum', 'Low, like a cat that is pleased? That means good weather. Take the big spoon.'], ['Smoke, mostly', 'Ha! You looked properly, then. That is what most of it is. Double helping.']]]]],
       after: 'One bowl a day, that is the rule of the house. The pot goes back on the vent for tomorrow.',
@@ -11627,6 +11633,43 @@ const WAYSIDE_OF = {
     },
     shrine: {
       tales: [[['Ash lies on the stones, thick as a blanket, and three small lamps stand cold.', [['Brush off the ash']]], ['Under it a ring is cut, with a gap at the top. It is warmer than the ground.', [['Light the lamps']]], ['One, two, three. The mountain holds its breath, as if somebody listened.', [['Sit for a while', 'When you get up your feet feel light. In the bowl lies a crystal that was not there before.']]]]],
+    },
+  },
+  // Nobody is in a hurry on Dusk, and nobody lets a guest stand in the snow.
+  dusk: {
+    inn: {
+      name: 'The Warm Stone', who: { name: 'Solveig', look: 'dusk_elder', keeper: 1 }, looks: { rest: ['Guest bed', 'Three furs deep. A small brass lantern hangs over it, turned low, so nobody wakes up in the dark.'] },
+      tales: [[['Boots off, hands to the stove. The soup is leek and it is always leek. How was the road?', [['Dark', 'It is. That is why there is a pot on. Dark goes better with something hot in it.'], ['Slippery', 'Ha! Everybody finds the lake once. You will have it in the knees tomorrow, not today.'], ['I followed the lanterns', 'Good. Then you will always end up at somebody’s stove. This time it is mine.']]]]],
+      after: 'One bowl a day, or there is none for whoever comes next. Mind the step, it freezes.',
+    },
+    hut: {
+      name: 'An ice fisher’s hut', who: { name: 'Eskil', look: 'dusk_miner' }, looks: { read: ['Shelf', 'Hooks, sorted by size. He says he has never caught anything and does not want to.'], rest: ['Cot', 'Reindeer fur and a book with a hole in the middle. The hole is fish-shaped.'] },
+      tales: [
+        [['Sit, the ice is holding. I have a riddle while we wait. I build a bridge every winter and never lift a hand.', [['The frost', 'The frost! It took me two winters on this very stool. Take these, they like it cold.'], ['A carpenter', 'He would freeze his fingers. Try again, the fish are not coming either.', { no: 1 }], ['The snow', 'Close, but snow only covers. Try again, there is no hurry on the ice.', { no: 1 }]]]],
+        [['Quiet, something is moving down there. Until it is gone, a riddle. The more of them burn, the less there is of it.', [['The dark', 'The dark, yes! That is why they light all of them, every evening. Take these with you.'], ['The wood', 'True, and sad. But I meant something you cannot pick up. Try again.', { no: 1 }], ['The oil', 'Do not remind me. Try again, there is no hurry on the ice.', { no: 1 }]]]],
+        [['A guest! Then the riddle is yours. I fall all winter and never get hurt.', [['The snow', 'The snow! Softest thing there is, until you have to shovel it. Here, for your beds.'], ['Me, on the lake', 'You get up again, that counts for something. Try again.', { no: 1 }], ['The night', 'Falls once a day and lies there. Try again, there is no hurry on the ice.', { no: 1 }]]]],
+      ],
+      gift: { seeds: { leek: 3 } }, after: 'No more riddles today, or the fish learn them. Come back when the hole has frozen over.',
+    },
+    mill: {
+      name: 'The snowed-in mill', looks: { pet: ['The mill cat', 'White, and only seen when she opens her eyes. She pushes her cold nose into your hand and goes back to sleep.'] },
+      tales: [[['Frost has grown over the millstone like fur. Under it lies a last handful of turnip seed, still in its husks.', [['Breathe on the bar and push']]], ['The ice cracks, long and low, and the stone lets go. Snow slides off the roof outside.', [['Once more']]], ['It runs by itself now. The husks fly off, it sounds like rain, which nobody here has heard in years.', [['The last turn', 'Three good turns. In the bin lies clean seed, round as buttons, enough for a few beds. The cat has moved onto the warm stone.']]]]],
+      gift: { seeds: { turnip: 4 } }, after: 'The stone is still warm and the cat lies on it. That is all it will do today.',
+    },
+    camp: {
+      name: 'A sled trader’s camp', who: { name: 'Runa', look: 'dusk_trader' },
+      tales: [[['Everything on the sled is for swapping. One swap a day, the dog gets impatient. What have you got?', [['6 wood for a crystal', 'Wood! You are a good one. The crystal shines at night, put it by the door. Saves a lantern.', { need: { wood: 6 }, give: { crystal: 1 } }], ['5 stone for 2 ore', 'Warm them in the fire and they keep a sled bed hot till morning. Ore I have plenty of. Take two.', { need: { stone: 5 }, give: { ore: 2 } }], ['Just warm my hands', 'Then warm them. And take a few frost berries. Nobody leaves my fire with cold hands or empty ones.', { give: { berry: 2 } }]]]]],
+      after: 'One swap a day, that is the deal I have with the dog. The fire is for everybody.',
+    },
+    tower: {
+      name: 'An old watch-post', thing: 'The snow owl',
+      tales: [[['They kept a light up here once, against the long night. Now a white owl sits where the lamp was and looks down at you.', [['Climb up', 'She moves over a little. From up here you see every lantern on this land, and the dark places between them.']]]]],
+      after: 'The owl has closed one eye. You remember where the lanterns stand.',
+    },
+    shrine: {
+      name: 'Three cold lanterns', thing: 'The lantern stones',
+      tales: [[['Three small lanterns stand in the snow, and nobody has been here for a long time.', [['Brush off the snow']]], ['Names are cut into the stone below, seven of them, and a ring with a gap. Somebody left a wick and some oil.', [['Light them']]], ['One, two, three. The motes come closer, as if they knew the light.', [['Stay for a while', 'When you get up you are not cold any more. In the snow, where nothing was, lies a crystal.']]]]],
+      after: 'Three lights in the snow. Whoever comes by tonight will not feel alone.',
     },
   },
 };
@@ -11875,6 +11918,184 @@ const LANDS = {};
   };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
+// dusk_land.js: Dusk as she is walked: a row of lanterns along black water. Data only, on the pattern of mira_land.js.
+//
+//   The journey: home with pad and farm (today's map, today's tile numbers) · over the brook · the black shore, one lantern to the next · along the near
+//   side of the lake, with the whole town and its lights across the water · up a few steps to the quay, 45 to 60 s from the pad. From there the street goes
+//   on to the frozen falls and the hall under the ice, the way before the lake to the pines with the bell and the old seal; both lead to the still lake,
+//   which one walks over. North of home lies a moor one can buy and build on, and behind it the wilds.
+//   Two rules of its own: SLIDE, on smooth ice one glides on until something stops one · TRAIL, a light somebody has to wake shows a way nobody drew.
+{
+  const TREES = ['pine', 'pine', 'spire', 'pine', 'frost_oak'], DARK = ['pine', 'pine', 'spire', 'pine', 'spire'], PALE = ['frost_oak', 'frost_oak', 'pine', 'frost_bush'], LOW = ['sedge', 'sedge', 'wild', 'fern'], FRUIT = { kind: 1, find: { kind: 'node', node: 'berry', name: 'Frost Berry' } };
+  const chest = (x, y, turn) => ['chest', x, y, { turn, find: { kind: 'chest', name: 'Chest' } }], node = (piece, x, y, node, name, kind = 0) => [piece, x, y, { kind, find: { kind: 'node', node, name } }], sign = (x, y, text, name = 'Signpost') => ['sign', x, y, { find: { kind: 'sign', name, text } }];
+  const around = (w, h, thick, trees = TREES, room = 1.1) => [[-15, -15, w + 14, -1], [-15, h, w + 14, h + 14], [-15, 0, -1, h - 1], [w, 0, w + 14, h - 1]].map(r => [...r, thick, trees, room]);   // the woods past the edges
+  const row = (piece, list, o) => list.map(([x, y]) => [piece, x, y, ...(o ? [o] : [])]);
+  // On ice: a step sends one along the tiles in one of four directions, down their middle, up to the next stone or to where snow lies.
+  const SLIDE = { tick(q) {
+    const { x, y, go, mem, free, ground } = q, u = Math.floor(x), v = Math.floor(y); q.glide = 0; if (ground(u, v) !== 'ice') { mem.on = null; return; }
+    if (!mem.on) { const [a, b] = go, A = Math.abs(a), B = Math.abs(b); if (Math.max(A, B) < 0.3) return; const ways = [[Math.sign(a), 0, A], [0, Math.sign(b), B]].sort((p, r) => r[2] - p[2]), to = ways.find(([c, d, n]) => n > 0.3 * Math.max(A, B) && free(u + c, v + d)); if (!to) { q.go = [0, 0]; q.halt = 1; return; } mem.on = to; }
+    const [c, d] = mem.on, past = (x - u - 0.5) * c + (y - v - 0.5) * d; if (!free(u + c, v + d) && past > -0.03) { mem.on = null; q.go = [0, 0]; q.halt = 1; return; }
+    const mid = w => Math.max(-0.6, Math.min(0.6, w * 6)); q.glide = 1; q.go = c ? [c * 1.45, mid(v + 0.5 - y)] : [mid(u + 0.5 - x), d * 1.45];
+  } };
+  // A light that is out until somebody comes up to it, and then others beyond it, one after the other.
+  const TRAIL = { tick({ R, t, x, y, stand, mem, say }) {
+    if (mem.lit === undefined && Math.hypot(R.at[0] + 0.5 - x, R.at[1] + 0.5 - y) < R.near) { mem.lit = t; say(R.say); }
+    if (R.lamp) stand.lamp = [mem.lit === undefined ? 'lamp_out' : 'lamp', ...R.lamp, {}]; if (mem.lit !== undefined) R.trail.forEach(([a, b], i) => { if (t - mem.lit > 0.5 + i * 0.45) stand['t' + i] = ['snow_light', a, b, {}]; });
+  } };
+  LANDS.dusk = {
+    lay: 1, home: 'home', wilds: { seed: 7321, at: [86, -40], from: { area: 'moor', way: 'north', x: 34 }, shut: [], ice: SLIDE },
+    shots: {
+      square: [['home', 98, 88, 'farmhouse', 'your house'], ['home', 105, 95, 'parapet', 'the bridge'], ['town', 42, 35, 'guild', 'the lights over the water'], ['town', 56, 24, 'parapet', 'the quay'], ['town', 35, 12, 'hall', 'the Town Hall']],
+      find: [['home', 103, 89, 'ship', 'your ship'], ['home', 102, 107, 'relic_7', 'a glyph stone'], ['home', 96, 112, 's_117_113', 'a crashed hauler'], ['home', 87, 119, 'door_cave1', 'a cave'], ['home', 78, 128, 'f_home_75_125', 'the chest there']],
+    },
+    areas: {
+      // Today's map. Where the village stood is Ingrid's acre now; the road goes the other way, down to the shore.
+      home: {
+        name: 'Home', pave: [1], at: [0, 0], w: 160, h: 136, seed: 44, rim: 16, sight: [-12, -14, 165, 142], start: { x: 98, y: 88 },
+        rects: [['=', 103, 96, 106, 103]], stairs: [],
+        streams: [[4.4, [64, 69.5], [68.5, 73]], [1.15, [66, 74], [61.5, 84], [60.5, 93], [68, 98.6], [84, 100.4], [98, 98.8], [112, 100.8], [130, 97], [146, 100.4], [184, 98]]],
+        paths: [
+          ['dirt', 3.4, [98.5, 88.5], [104, 88.5]], ['dirt', 1.1, [104.5, 89], [105.4, 94], [104.8, 102], [101, 108], [93, 115], [85, 122.4], [76, 129.6], [73.5, 136], [73.5, 152]], ['dirt', 0.95, [101, 86.8], [94, 86.4], [90.5, 85.6]], ['dirt', 0.8, [87.4, 119.6], [84.6, 116]],
+          ['dirt', 1, [101.8, 86], [101.4, 74], [97.5, 64], [100, 52], [106, 38], [107, 20], [108.5, 3], [108.5, -16]], ['dirt', 0.8, [98.4, 67.4], [91, 66.6]], ['dirt', 0.8, [109.4, 82.6], [107.4, 86]], ['dirt', 0.8, [97.6, 65], [84, 58.6], [74, 60], [58, 58.4], [40, 61]],
+        ],
+        ways: { south: { at: [72, 135, 74, 135], to: 'shore', into: 'north', out: [73, 132] }, north: { at: [107, 0, 109, 0], to: 'moor', into: 'south', out: [108, 3] } },
+        bare: [[62, 50, 73, 78], [74, 50, 104, 70], [97, 0, 112, 78], [97, 84, 99, 91], [100, 84, 102, 86], [100, 90, 102, 91], [103, 84, 114, 91], [97, 92, 110, 108], [92, 104, 106, 120], [83, 111, 98, 125], [76, 117, 90, 132], [68, 124, 84, 135], [105, 78, 114, 84], [58, 70, 72, 79], [58, 80, 65, 102], [99, 79, 104, 84], [92, 86, 96, 92], [36, 58, 61, 62]],
+        kept: [['relic_7', 99, 104], ['door_cave1', 84, 114], ['s_117_113', 100, 117], ['h1', 91, 65, { piece: 'cottage_2' }], ['h3', 109, 81, { piece: 'cottage_1' }]],
+        things: [
+          ['bench', 98, 84, { turn: 1 }], ['flowers', 94, 85], ['flowers', 91, 85], sign(107, 91, '← Lantern Row   ↗ The moor'), ['stock', 106, 84, { kind: 0 }], ['stock', 112, 82, { kind: 2 }],
+          ...row('lamp', [[96, 88], [102, 93], [108, 94], [107, 104], [104, 109], [94, 111], [92, 119], [81, 121], [82, 129], [70, 131], [103, 80], [99, 71]]), ['parapet', 102, 100, { turn: 1 }], ['parapet', 107, 100, { turn: 1, kind: 1 }],
+          ...row('fence', [[85, 60], [86, 60], [87, 60], [85, 61], [85, 62], [85, 63], [95, 60], [94, 60], [95, 61]]), ['hay', 87, 62], ['hay', 88, 61], ['well', 95, 64], ['bench', 87, 67], ['flowers', 93, 66], ['snow_light', 90, 66], ['snow_light', 92, 66], ['snow_light', 108, 83],
+          ['camp', 77, 122], chest(75, 125), ['stump', 74, 122], ['bench', 72, 68, { turn: 1 }],
+        ],
+        spots: { 6: [[98, 91], [104, 85], [108, 84]] },
+        clear: [[89, 85, 109, 94], [88, 84, 96, 88], [96, 102, 106, 111], [82, 113, 90, 122], [72, 119, 80, 130], [94, 112, 103, 120]],
+        woods: [[74, 50, 84, 57, 0.12, PALE, 1.4], [74, 50, 104, 70, 0.26, LOW, 0.2], [58, 62, 74, 80, 0.16, ['pine', 'spire', 'frost_bush'], 1.2], [97, 1, 112, 60, 0.12, TREES, 1.3], [84, 110, 122, 135, 0.12, DARK, 1.2], ...around(160, 136, 0.55), [6, 4, 155, 132, 0.05, LOW, 0.3], [58, 64, 160, 104, 0.4, ['reeds']], [66, 110, 84, 134, 0.1, ['pine', 'boulder', 'frost_bush'], 1.6]],   // a new row goes last: the dice of a row hang on its place in the list
+      },
+      // A moor beside home, a hill at its back and a brook along its side: whoever has its deed can clear it, power it and build.
+      moor: {
+        name: 'The moor', about: 'Nobody’s land. A sign stands by the path.', at: [86, -40], w: 44, h: 40, seed: 31, rim: 16, sight: [-10, -10, 54, 50], top: 1.2, crops: ['leek', 'turnip', 'frostberry'], saplings: ['pine', 'frost_oak', 'spire'],
+        rects: [['^', 0, 0, 17, 9], ['^', 0, 10, 7, 21]], stairs: [[13, 6, 15, 9]], streams: [[1.4, [40.6, -20], [41.2, 3], [42.2, 13], [41, 24], [42.2, 34], [42.4, 60]]],
+        paths: [['dirt', 1, [22.5, 56], [22.5, 39], [24, 30], [20.6, 21], [15, 12.6], [14.5, 11]], ['dirt', 0.9, [21.4, 23], [29, 17], [34.5, 8], [34.5, -16]]],
+        ways: { south: { at: [21, 39, 23, 39], to: 'home', into: 'north', out: [22, 36] }, north: { at: [33, 0, 35, 0], to: 'wild_0_0', into: 'south', out: [34, 3] } },
+        sites: [{ piece: 'windmill', name: 'Hill top', at: [6, 5] }, { piece: 'mill', name: 'Black brook', at: [37, 22] }, { piece: 'sun_house', name: 'High ledge', at: [27, 9] }],
+        things: [['sign', 26, 33, { find: { kind: 'sign', deed: 1, name: 'The moor' } }]], clear: [[25, 30, 31, 37]],
+        woods: [[2, 11, 36, 37, 0.14, ['pine', 'frost_oak', 'spire', 'pine'], 1.2, 1], [1, 1, 16, 8, 0.12, ['pine', 'spire'], 0.8, 1], [22, 6, 35, 15, 0.2, ['ice_rock', 'boulder'], 0.8, 1], [1, 11, 36, 37, 0.02, ['ice_rock'], 1, 1], [1, 22, 14, 36, 0.18, ['boulder', 'ice_rock'], 1, 1], [0, 0, 43, 39, 0.1, LOW, 0.3], [33, -10, 44, 50, 0.4, ['reeds']], ...around(44, 40, 0.5)],
+      },
+      // One lantern to the next along the shore. One of them has gone out.
+      shore: {
+        name: 'The black shore', about: 'Lanterns, one after the other. One of them is out.', at: [56, 136], w: 104, h: 46, seed: 23, rim: 16, sight: [-12, -12, 114, 56], pave: [0],
+        rects: [['p', 72, 1, 74, 5]], stairs: [], streams: [[5.2, [59.4, -0.5], [80, -1], [104, -2], [132, -3]]],
+        paths: [['dirt', 1.1, [17.5, -16], [17.5, 4], [22, 11], [32, 15.6], [44, 15.2], [56, 12], [68, 9.6], [84, 10.4], [94, 8.8], [120, 8.5]], ['dirt', 0.7, [33.5, 11.4], [33.2, 15]], ['dirt', 0.7, [46.5, 10.4], [46.6, 14.4]], ['dirt', 0.8, [75, 29.4], [86, 33], [97, 32.8], [120, 33.5]]],
+        ways: { north: { at: [16, 0, 18, 0], to: 'home', into: 'south', out: [17, 3] }, east: { at: [103, 7, 103, 9], to: 'town', into: 'west', out: [100, 8] }, pines: { at: [103, 32, 103, 34], to: 'pines', into: 'west', out: [100, 33] } },
+        wayside: [[46, 9, 0]], lot: 5, clear: [[41, 5, 50, 12], [55, 13, 61, 19], [55, 19, 62, 26], [59, 25, 72, 30], [71, 24, 79, 32], [27, 8, 37, 13]],
+        kept: [['h4', 33, 10, { piece: 'cottage_3' }], ['relic_1', 76, 25]], spots: { 7: [[32, 12], [36, 12], [29, 13]] },
+        things: [
+          ...row('lamp', [[15, 5], [20, 6], [19, 12], [28, 17], [37, 13], [42, 18], [50, 11], [54, 15], [64, 13], [70, 7], [80, 13], [88, 8], [98, 11]]), sign(22, 7, '↗ Home   Lantern Row ↘'), ['bench', 63, 8], ['bench', 84, 7], ['pier', 72, 5], ['boat', 76, 3], ['boat', 67, 3], ['stock', 75, 7, { kind: 2 }], ['flowers', 31, 11], ['snow_light', 32, 11], ['snow_light', 35, 11], ['stock', 36, 9, { kind: 1 }],
+          ...[[26, 8], [28, 8], [26, 10], [28, 10], [24, 9]].map(([x, y]) => ['frost_bush', x, y, FRUIT]), chest(77, 28), ['camp', 74, 27], ['stump', 76, 31], node('crystals', 72, 25, 'crystal', 'Crystal'), node('ore', 8, 9, 'ore', 'Ore'), node('ore', 60, 41, 'ore', 'Ore', 1), ['hay', 38, 8],
+        ],
+        rule: { ...TRAIL, at: [58, 13], near: 2.4, lamp: [58, 14], trail: [[56, 17], [59, 20], [57, 24], [62, 26], [66, 28], [70, 27]], say: 'You shield the wick and it takes. Further in, something answers.' },
+        woods: [...around(104, 46, 0.55, DARK), [0, 0, 14, 45, 0.34, DARK, 1.1], [21, 0, 55, 7, 0.34, DARK, 1.2], [15, 20, 103, 45, 0.33, DARK, 1.1], [18, 17, 103, 20, 0.08, ['frost_bush', 'boulder'], 1], [0, 0, 103, 45, 0.1, LOW, 0.3], [50, -14, 103, 8, 0.4, ['reeds']]],
+      },
+      // One long row over the water. The road comes in on the near side of the lake, so all of it is seen before one is there.
+      town: {
+        name: 'Lantern Row', pave: [0], edge: 'stone', at: [160, 108], w: 64, h: 52, seed: 24, rim: 16, sight: [-12, -16, 74, 62], top: 1.3, outlook: [42, 35, 7, 0.62, 330],
+        rects: [['^', 0, 0, 63, 20]], stairs: [[55, 17, 58, 20]],
+        peaks: [[4, -4.5, 3.4, 6], [12, -6, 3.8, 5.5], [21, -4, 3.2, 5.5], [30, -4.6, 4.6, 6.5], [39, -4, 3.3, 6], [48, -6, 3.8, 7], [58, -5, 3.2, 6], [-5, 5, 3.2, 6], [-6, 14, 3.4, 6], [-8, -8, 6.5, 10], [4, -12, 6, 9], [20, -12, 6.8, 10], [38, -12, 7, 10], [56, -12, 6, 9], [-12, 9, 6, 9]],
+        streams: [[5.4, [-20, 26.6], [10, 26.2], [46.4, 26.4]]],
+        paths: [
+          ['dirt', 1.1, [-16, 36.5], [6, 36.4], [20, 35.2], [34, 35.4], [46, 34.8], [53, 31], [56.6, 26], [57, 20.6]], ['dirt', 0.9, [32, 35.8], [32.5, 44], [32.5, 68]], ['stone', 3, [4.5, 17], [57, 17]], ['stone', 3.5, [30.4, 10.6], [30.4, 15]], ['stone', 1.4, [57, 15.5], [80, 15.5]],
+        ],
+        ways: { west: { at: [0, 35, 0, 37], to: 'shore', into: 'east', out: [3, 36] }, east: { at: [63, 14, 63, 16], to: 'falls', into: 'west', out: [60, 15] }, south: { at: [31, 51, 33, 51], to: 'pines', into: 'north', out: [32, 48] } },
+        kept: [
+          ['hall', 29, 6], ['lm_dusk_lantern', 7, 13], ['guild', 23, 13], ['cantina', 38, 13], ['h6', 45, 13], ['h2', 16, 13, { piece: 'cottage_3' }], ['h5', 52, 13, { piece: 'cottage_1' }], ['town_stall', 35, 17], ['relic_4', 56, 13],
+          ['town_lamps', 27, 9], ['town_lamps_1', 34, 9], ['town_lamps_2', 20, 14], ['town_lamps_3', 42, 14], ['town_lamps_4', 60, 13],
+        ],
+        spots: { 1: [[45, 15], [40, 15]], 2: [[24, 15], [26, 17]], 3: [[30, 8], [31, 12]], 4: [[29, 14], [33, 16], [20, 16], [42, 17]], 5: [[17, 15], [18, 18], [13, 16]], 8: [[52, 15], [49, 17], [54, 14]] },
+        things: [
+          ...row('lamp', [[12, 19], [19, 19], [26, 19], [33, 19], [40, 19], [47, 19], [53, 18], [59, 20], [8, 38], [16, 37], [29, 38], [38, 37], [47, 37], [55, 32], [34, 45]]), ['parapet', 8, 20, { kind: 0 }], ['parapet', 21, 20, { kind: 0 }], ['parapet', 35, 20, { kind: 0 }], ['parapet', 48, 20, { kind: 0 }],
+          ['well', 26, 11, { find: { kind: 'well', name: 'Plaza Well' } }], ['pine', 34, 7, { kind: 1 }], ['snow_light', 33, 7], ['snow_light', 35, 8], ['bench', 15, 19], ['bench', 29, 19], ['bench', 43, 19], ['bench', 40, 38], ['workbench', 48, 14], ['stock', 47, 13, { kind: 0 }], ['stock', 25, 13, { kind: 1 }], ['stock', 40, 13, { kind: 2 }], ['flowers', 14, 14], ['flowers', 54, 14], ['snow_light', 51, 14], ['snow_light', 53, 14], ['snow_light', 15, 14], ['snow_light', 17, 14],
+          ['boat', 14, 22], ['boat', 30, 23], ['boat', 42, 22], ['van', 60, 18], sign(51, 34, '↑ Lantern Row   ← Home', 'Town sign'), sign(34, 38, '← Home   Lantern Row →   ↙ The pines'), sign(28, 13, 'Guild ←   Town Hall ↑   Cantina →   Falls ↘'), ['hay', 59, 12],
+        ],
+        clear: [[0, 32, 58, 41], [26, 7, 34, 14], [56, 20, 63, 34]],
+        woods: [
+          ...around(64, 52, 0.5, DARK).slice(1), [-15, -15, 78, 0, 0.42, DARK], [0, 1, 25, 9, 0.34, DARK, 0.9], [36, 1, 63, 9, 0.34, DARK, 0.9], [0, 10, 3, 14, 0.4, DARK, 0.6], [11, 9, 13, 11, 0.4, ['pine', 'spire'], 0.6], [40, 9, 42, 11, 0.4, ['pine', 'spire'], 0.6],
+          [0, 42, 63, 51, 0.36, DARK, 1.2], [58, 22, 63, 42, 0.36, DARK, 1.1], [0, 36, 63, 51, 0.12, LOW, 0.3], [0, 1, 63, 13, 0.1, LOW, 0.3], [0, 30, 56, 34, 0.45, ['reeds']], [2, 38, 56, 41, 0.07, ['boulder', 'frost_bush'], 0.6],
+        ],
+      },
+      // The rock wall behind the town: water that stopped in the middle of its fall, a light behind it, and beside it the way in.
+      falls: {
+        name: 'Hush Falls', about: 'Something still glows behind the ice.', at: [224, 92], w: 44, h: 48, seed: 6, rim: 16, sight: [-12, -16, 54, 56], top: 1.8, outlook: [35.5, 4.5, 2, 0.72, 300],
+        rects: [['^', 0, 0, 43, 10], ['^', 0, 11, 9, 14], ['^', 0, 15, 5, 20], ['^', 0, 21, 1, 24], ['=', 19, 24, 21, 30]], stairs: [[33, 7, 35, 10]],
+        peaks: [[5, -4.5, 3.4, 6], [12, -6, 4, 5.5], [22, -4.5, 3.6, 5.5], [30, -6, 4.4, 6.5], [38, -4.5, 3.2, 6], [-5, 5, 3.4, 6], [-6, 13, 3.6, 6], [-5, 20, 2.6, 5], [-8, -8, 6.5, 10], [4, -12, 6, 9], [20, -12, 7, 10], [38, -12, 6.5, 10], [-12, 9, 6, 9], [-12, 20, 5, 8]],
+        streams: [[1.1, [16.4, 15.6], [13.6, 20], [15.6, 25.6], [20.5, 27], [28, 26], [36, 28.6], [46, 28.4], [64, 27]]], ice: [[2.6, [33, 19.6], [37.4, 20.6]]],
+        paths: [
+          ['dirt', 0.9, [-16, 31.5], [6, 31.5], [14, 33.4], [22, 34], [22.5, 48], [22.5, 64]], ['dirt', 0.9, [20.6, 33.6], [20.5, 28], [20.5, 22], [22.4, 17], [22.5, 14.6]], ['dirt', 0.8, [22.6, 16.6], [28.4, 14.4], [29, 11.4]], ['dirt', 0.8, [28.6, 14.6], [34.5, 13.6], [34.5, 11]], ['stone', 0.6, [34.5, 7], [34.6, 4.6]],
+        ],
+        ways: { west: { at: [0, 30, 0, 32], to: 'town', into: 'east', out: [3, 31] }, south: { at: [21, 47, 23, 47], to: 'still', into: 'north', out: [22, 44] }, under: { at: [28, 11, 29, 11], to: 'under', into: 'out', out: [28, 13] } },
+        kept: [['lm_dusk_falls', 22, 13], ['relic_6', 38, 4]], clear: [[17, 14, 31, 23], [30, 15, 40, 24]],
+        things: [
+          ['mouth', 28, 11], ...row('lamp', [[4, 29], [12, 35], [18, 23], [23, 24], [25, 18], [31, 12], [36, 12], [24, 38]]), ['parapet', 18, 27, { turn: 1 }], ['parapet', 22, 27, { turn: 1, kind: 1 }], ['bench', 26, 20], ['bench', 36, 3], sign(24, 32, '↑ The falls   ← Lantern Row   ↙ The still lake'), ['ice_hole', 34, 20], ['bench', 32, 23], ['snow_light', 27, 12], ['snow_light', 30, 13],
+          chest(40, 14), node('crystals', 41, 12, 'crystal', 'Crystal'), node('ore', 39, 11, 'ore', 'Ore'), node('ore', 7, 24, 'ore', 'Ore', 1), chest(39, 41), ['camp', 37, 42], node('ice_rock', 10, 26, 'rock', 'Rock', 1), ['frost_bush', 8, 17, FRUIT], ['frost_bush', 10, 16, FRUIT],
+        ],
+        rule: SLIDE,
+        woods: [
+          [-15, -15, 58, 0, 0.42, DARK], ...around(44, 48, 0.5, DARK).slice(1), [0, 1, 30, 9, 0.36, DARK, 0.8], [36, 1, 43, 9, 0.24, ['pine', 'spire'], 1.2], [0, 11, 5, 20, 0.4, DARK, 0.6], [6, 16, 12, 28, 0.2, ['pine', 'frost_oak', 'frost_bush'], 1],
+          [2, 36, 18, 47, 0.32, TREES, 1.1], [27, 31, 43, 47, 0.3, TREES, 1.1], [0, 11, 43, 47, 0.12, LOW, 0.3], [10, 14, 43, 32, 0.4, ['reeds']], [26, 25, 43, 32, 0.1, ['frost_bush', 'boulder'], 1],
+        ],
+      },
+      // The hall under the ice: wide, bright and blue. One slides from stone to stone, and under the floor something long turns in its sleep.
+      under: {
+        name: 'Under the ice', about: 'It is light in there, and it is smooth.', ikind: 'cave', below: { name: 'Under the ice', enter: 'It is light in here, and very smooth. You slide to the next stone.', tint: [14, 30, 70, 0.1], dark: ['rgba(6,14,44,0.4)', 330] }, earth: 'under_ice', cave: 1, fleeting: 1, at: [0, 0], top: 0, seed: 12, w: 34, h: 25, rim: 4, sight: [1, 1, 33, 25], stairs: [], start: { x: 7.5, y: 21 },
+        rows: [
+          '##################################', '##################################', '##################################', '##############...##..#############', '#########..##.............########', '########..................#..#####', '#######......................#####', '#####........................#####',
+          '#####..........................###', '####............................##', '####...........................###', '###............................###', '##..............................##', '###.............................##', '#####...........................##', '#####..........................###',
+          '####...........................###', '######.......................#####', '######.......................#####', '######....#.............##########', '#####......####...###.############', '#####......#######################', '#####......#######################', '#######..#########################', '##################################',
+        ],
+        streams: [], ice: [[10, [4, 11], [30, 11]]], under: [[8, 13], [14, 9], [20, 8], [25, 11], [23, 15], [16, 16], [11, 14]],
+        paths: [['dirt', 3.2, [8, 19.5], [8, 19.51]], ['dirt', 3, [27.5, 6.8], [27.5, 6.81]], ['dirt', 2, [6, 8.2], [6, 8.21]], ['dirt', 2, [28.6, 16.4], [28.6, 16.41]]],   // where snow lies: the way in, the far shore and two small ones
+        kept: [['relic_5', 27, 5]], woods: [],
+        things: [
+          ['sill', 7, 23], ['torch', 5, 20], ['torch', 10, 21], ['stock', 9, 22, { kind: 1 }], ...row('ice_rock', [[16, 15], [28, 11], [23, 18], [23, 8], [23, 5], [23, 11], [9, 11], [6, 11], [25, 16], [7, 12], [17, 8], [19, 17]]),
+          chest(28, 6), node('crystals', 28, 8, 'crystal', 'Crystal'), ['torch', 25, 7], chest(5, 7), node('crystals', 5, 9, 'crystal', 'Crystal', 1), node('crystals', 29, 15, 'crystal', 'Crystal'), node('ore', 29, 17, 'ore', 'Ore'), ['torch', 27, 17],
+        ],
+        ways: { out: { at: [7, 23, 8, 23], to: 'falls', into: 'under', out: [7, 21] } },
+        rule: SLIDE,
+      },
+      // A lake that froze and never thawed. A path of trodden snow leads over it, past what sleeps there, to the ship that did not get off again.
+      still: {
+        name: 'The still lake', about: 'Do not fish it. Do not light it.', at: [224, 140], w: 56, h: 56, seed: 42, rim: 16, sight: [-12, -14, 66, 66], top: 1.6,
+        rects: [['^', 0, 0, 15, 6], ['^', 0, 7, 7, 14], ['^', 30, 0, 55, 5]], stairs: [],
+        peaks: [[5, -5, 3.4, 6], [13, -5, 3, 4.5], [34, -5.4, 3.2, 5], [44, -6, 4.2, 6.5], [53, -5, 3.2, 6], [-5, 6, 3, 6], [-8, -9, 6.5, 10], [40, -12, 6.5, 10], [54, -12, 6, 9]],
+        streams: [], ice: [[8.6, [25, 30], [35, 28]], [4, [17, 24], [24, 26]], [3.4, [38, 36], [40, 38]]], under: [[20, 34], [28, 24], [37, 26], [38, 33], [29, 35]],
+        paths: [
+          ['dirt', 0.9, [22.5, -16], [22.5, 6], [18, 13], [12.6, 19], [11.6, 28], [13, 38], [20, 44], [31, 47.4], [41.5, 46.4]], ['dirt', 0.9, [-16, 28.5], [11.6, 28.5]], ['dirt', 0.9, [12, 29], [20, 32], [31, 31.4]], ['dirt', 0.8, [22, 7.4], [32, 11], [42, 10.4]], ['dirt', 0.8, [42, 10.6], [48.6, 18], [49.4, 30], [47, 39], [41.6, 46]], ['dirt', 1.5, [36, 22.6], [36.4, 22.6]],
+        ],
+        ways: { west: { at: [0, 27, 0, 29], to: 'pines', into: 'east', out: [3, 28] }, north: { at: [21, 0, 23, 0], to: 'falls', into: 'south', out: [22, 3] } },
+        kept: [['door_wreck1', 42, 44], ['lm_dusk_coil', 31, 29], ['door_ruin1', 42, 8], ['relic_2', 50, 16]],
+        things: [
+          ...row('lamp', [[20, 5], [24, 7], [14, 20], [9, 26], [14, 33], [23, 47], [38, 48], [34, 12], [46, 13], [51, 27]]), sign(14, 26, '↑ The falls   ← The pines   The coil →'), ['bench', 13, 24, { turn: 1 }], ['ice_hole', 21, 25], ['ice_hole', 26, 36], chest(36, 22), ['snow_light', 35, 21], ['stock', 39, 47, { kind: 2 }], ['camp', 45, 48], ['stump', 46, 46], node('ore', 53, 9, 'ore', 'Ore'), node('ore', 52, 7, 'ore', 'Ore', 1), node('crystals', 53, 44, 'crystal', 'Crystal'), chest(53, 47), ...row('ice_rock', [[19, 28], [40, 25], [25, 22], [33, 35], [42, 31], [22, 37]]),
+        ],
+        clear: [[39, 6, 46, 12], [38, 41, 46, 50], [27, 26, 35, 33], [48, 14, 52, 18]], rule: SLIDE,
+        woods: [[-15, -15, 70, 0, 0.42, DARK], ...around(56, 56, 0.5, DARK).slice(1), [0, 1, 14, 13, 0.36, DARK, 0.8], [31, 1, 55, 4, 0.36, DARK, 0.8], [1, 32, 10, 55, 0.3, TREES, 1.2], [10, 46, 36, 55, 0.28, TREES, 1.2], [47, 34, 55, 55, 0.26, TREES, 1.2], [44, 16, 55, 34, 0.12, PALE, 1.2], [24, 12, 44, 18, 0.14, PALE, 1.2], [0, 0, 55, 55, 0.1, LOW, 0.3]],
+      },
+      // Old dark pines: the bell somebody used to ring, and in the rock the seal nobody opened.
+      pines: {
+        name: 'Warden Vale', about: 'A bell hangs in there. Nobody has heard three strokes.', at: [160, 160], w: 64, h: 48, seed: 48, rim: 16, sight: [-12, -12, 74, 58], top: 1.6,
+        rects: [['^', 4, 0, 27, 5], ['^', 38, 0, 63, 4]], stairs: [], streams: [], ice: [[2.4, [52, 21], [55, 23]]],
+        peaks: [[8, -5, 3.4, 5], [16, -6, 4.2, 6], [24, -5, 3.2, 4.6], [43, -5, 3.2, 5], [52, -6, 4, 6], [61, -5, 3, 5], [14, -12, 6.5, 9], [52, -12, 6.5, 10]],
+        paths: [['dirt', 0.9, [-16, 9.5], [8, 10], [20, 11.8], [32, 11.6], [46, 10.4], [56, 8.6], [80, 8.5]], ['dirt', 0.9, [32.5, -16], [32.5, 11]], ['dirt', 0.8, [16.5, 8.4], [16.8, 11]], ['dirt', 0.9, [32.6, 12], [34, 20], [42, 28.6], [46, 29]], ['dirt', 0.8, [38, 25.6], [26, 27], [13, 23.6]]],
+        ways: { north: { at: [31, 0, 33, 0], to: 'town', into: 'south', out: [32, 3] }, west: { at: [0, 8, 0, 10], to: 'shore', into: 'pines', out: [3, 9] }, east: { at: [63, 7, 63, 9], to: 'still', into: 'west', out: [60, 8] } },
+        wayside: [[50, 7, 0]], lot: 3, kept: [['door_cave2', 16, 7], ['lm_dusk_bell', 44, 26], ['relic_3', 12, 22]],
+        things: [
+          ...row('lamp', [[5, 12], [14, 9], [19, 9], [29, 9], [35, 13], [30, 4], [47, 8], [59, 10], [36, 23], [41, 30]]), sign(35, 9, '↑ Lantern Row   ← The shore   The still lake →'), ['bench', 46, 31], ['bench', 20, 24], ['stump', 28, 24], ['stump', 23, 30], chest(18, 40), ['camp', 20, 39], ['ice_hole', 53, 22], chest(60, 42), node('ore', 6, 30, 'ore', 'Ore'), node('ore', 7, 31, 'ore', 'Ore', 1), node('crystals', 16, 41, 'crystal', 'Crystal'), node('ice_rock', 48, 36, 'rock', 'Rock'), ['frost_bush', 27, 20, FRUIT], ['frost_bush', 28, 21, FRUIT],
+        ],
+        rule: { tick(q) { TRAIL.tick(q); SLIDE.tick(q); }, at: [44, 28], near: 1.7, trail: [[41, 33], [37, 35], [33, 34], [29, 37], [25, 36], [21, 38]], say: 'You pull the rope. One stroke. Between the pines a light goes on, then another.' },
+        clear: [[12, 6, 21, 10], [40, 23, 49, 32], [47, 5, 54, 10], [16, 37, 22, 42], [28, 33, 42, 36], [22, 35, 30, 38], [10, 20, 14, 24]],
+        woods: [...around(64, 48, 0.55, DARK), [4, 1, 27, 5, 0.4, DARK, 0.6], [38, 1, 63, 4, 0.4, DARK, 0.6], [0, 11, 63, 47, 0.33, ['pine', 'pine', 'spire', 'pine', 'frost_oak'], 1.1], [0, 0, 63, 47, 0.12, LOW, 0.3], [28, 5, 60, 10, 0.14, DARK, 1.4]],
+      },
+    },
+  };
+}
 // cinder_land.js: Cinder as it is walked: the stairs beside the lava. Areas made by hand, each a step farther up the mountain, joined at their
 // edges, and wild land without end behind them. Data only; what the fields mean: content/mira_land.js and the heads of game/land_areas.js and land_rig.js.
 //
@@ -12222,7 +12443,6 @@ const SURFACE = new Map();
   // What differs by world: trees (the last one grows on hills), rocks and berries; the three native crops; the houses.
   const WORLDS = {
     sorn:   { node: ['tree_cactus_a', 'tree_cactus_b', 'tree_acacia', 'tree_joshua', 'rock_sand_a', 'rock_sand_b', 'rock_scrap', 'berry_cactus', 'berry_desertfig'], crop: ['melon', 'bean', 'pear'] },
-    dusk:   { node: ['tree_pine_a', 'tree_pine_b', 'tree_frostoak', 'tree_darkspire', 'rock_ice', 'rock_a', 'rock_snowcap', 'berry_frost', 'berry_night'], crop: ['leek', 'turnip', 'frostberry'] },
     vesper: { node: ['tree_jungle_a', 'tree_jungle_b', 'tree_fern', 'tree_crystal', 'rock_a', 'rock_crystal', 'rock_b', 'berry_glow', 'berry_vine'], crop: ['glowfruit', 'grape', 'corn'] },
     selene: { node: ['tree_crystal_b', 'tree_lichen', 'tree_dead', 'tree_crystal_a', 'rock_moon_a', 'rock_moon_b', 'rock_meteor', 'berry_glow', 'berry_dome'], crop: ['sprout', 'tuber', 'domeberry'],
       houses: ['shelter', 'apartment', 'barracks', 'hangar', 'cargo_bay', 'ctrl_tower', 'med_bay', 'power_station'] },   // the moon base
@@ -55879,7 +56099,7 @@ const BldgRig = (() => {
   // ── buildings ───────────────────────────────────────────────────────────
   // Units are hero heights. x is measured from the door, z = 0 is the front edge of the
   // footprint, walls stand a little behind it. fw, fh: footprint in tiles; left: tiles left of the door.
-  // as: the building of Mira whose place it takes on its own world (land_pieces.js, modelOf).
+  // as: the building of Mira whose place it takes on its own world (land_pieces.js, modelOf); what turns on that one turns on it as well, unless it has its own.
   const clays = (...l) => l.map(c => M(c, 'clay', { g: 0.3, wear: 0.6, j: 0.055 })), MUSTARD = clays(0xd9a441, 0xcf9838, 0xe3b255), PLUM = clays(0xa8485a, 0x9b3f52, 0xb45566), SLATE = clays(0x6d6a72, 0x625f68, 0x7a777e), MOSS = clays(0x8f9a4c, 0x7f8c42, 0xa3a858), NIGHT = clays(0x4c5f8c, 0x43557f, 0x586c9a), BERRY = clays(0x9a4458, 0x8c3a4e, 0xa85266), FIR = clays(0x3f7070, 0x376464, 0x4a7e7c), EMBER = clays(0xa8573a, 0x9a4c32, 0xb56445);
   const metal = (g, ...l) => l.map(c => M(c, 'metal', { g, wear: 0.35, j: 0.05 })), COPPER = metal(0.55, 0xb8683c, 0xa65a33, 0xc67c50), BLOCK = M(0x4a434b, 'stone', { j: 0.06 }), RUSTED = metal(0.35, 0x8c4a34, 0x7a3f2d, 0x9c5a40), PLATE = metal(0.5, 0x4a454e, 0x3d3942, 0x58525c), DECK = { deck: M(0x2a262b, 'stone'), r: 0.05 }, STEEL = M(0x9299a2, 'metal', { g: 0.7, wear: 0.3 });
   const SILVER = [0xa9b4ba, 0x98a4ab, 0xb6c0c5].map(c => M(c, 'metal', { g: 0.75, wear: 0.15 })), FOLIAGE = [0x5cab5c, 0x74bb60, 0x4a9a5e, 0x90c968].map(c => M(c, 'leaf'));
@@ -55939,12 +56159,22 @@ const BldgRig = (() => {
       door: { s: 'arch', w: 0.68, h: 1.26, c: M(0xc8542c, 'wood') }, props: [['steps', 0, 0.02, 0.86, 1, 0.08], ['lantern', -0.5, 1.34, 0.16, 0.16], ['lantern', 0.5, 1.34, 0.16, 0.16], ['hangsign', 1.14, 1.62, 0.14, 0.74, 'INN'], ['barrel', -0.98, 0.16, 0.9], ['barrel', -0.68, 0.2, 0.75], ['bloom', 0.74, 0.12, 0.15], ['crate', 1.06, 0.14, 0.24]] },
     way_hut: { world: 'mira', name: 'Hermit’s hut', w: 2.0, fw: 3, fh: 2, left: 1, seed: 87, passing: 1,
       blocks: [{ x: 0, w: 1.62, h: 1.24, d: 1.3, wall: 'board', c: M(0x9a7a54, 'wood', { j: 0.12, wear: 1 }), windows: [{ x: 0.55, y: 0.8, w: 0.26, s: 'round', frame: M(0x7c5a3a, 'wood') }], roof: { axis: 'z', s: 'shingle', rise: 1.12, over: 0.2, front: 0.22, sag: 0.09, trim: M(0x7c5a3a, 'wood'), c: [0x8f9a4c, 0x7f8c42, 0xa3a858, 0x957f48].map(c => M(c, 'clay', { g: 0.1, wear: 0.8, j: 0.08 })) }, chimney: { x: 0.5, z: -0.9, y0: 1.5, y1: 2.5, w: 0.26 } }],
-      door: { s: 'arch', w: 0.58, h: 1.12, c: M(0x5d7a45, 'wood') }, props: [['steps', 0, 0.02, 0.66, 1, 0.06], ['ivy', -0.78, 0.1, 1.2, -0.02, 0.1], ['logs', -0.72, 0.16, 3, 1], ['lantern', -0.42, 1.2, 0.18], ['bush', 0.98, 0.0, 0.18], ['tuft', -1.02, 0.1, 0.14], ['tuft', 0.82, 0.18, 0.12]] },
+      door: { s: 'arch', w: 0.58, h: 1.2, c: M(0x5d7a45, 'wood') }, props: [['steps', 0, 0.02, 0.66, 1, 0.06], ['ivy', -0.78, 0.1, 1.2, -0.02, 0.1], ['logs', -0.72, 0.16, 3, 1], ['lantern', -0.42, 1.2, 0.18], ['bush', 0.98, 0.0, 0.18], ['tuft', -1.02, 0.1, 0.14], ['tuft', 0.82, 0.18, 0.12]] },
     way_mill: { world: 'mira', name: 'Old mill', w: 2.6, fw: 3, fh: 2, left: 1, seed: 91, passing: 1,
       blocks: [{ x: 0, w: 1.8, h: 1.86, d: 1.5, wall: 'timber', posts: [-0.46, 0.46], rails: [1.3], windows: [{ x: 0.66, y: 0.94, w: 0.24, h: 0.32 }, { x: -0.62, y: 1.56, w: 0.22, h: 0.26 }], roof: { axis: 'z', s: 'shingle', rise: 1.1, over: 0.14, front: 0.12, sag: 0.05, c: [0xa3553a, 0x94492f, 0xb1654a].map(c => M(c, 'clay', { g: 0.2, wear: 0.9, j: 0.07 })) } }],
       door: { s: 'plank', c: M(0x7d6248, 'wood') }, props: [['steps', 0, 0.0, 0.7, 1, 0.07], ['ivy', 0.86, 0.1, 1.5, -0.02, 0.1], ['hay', -0.98, 0.12, 0.3], ['tuft', 0.6, 0.1, 0.16], ['tuft', -0.62, 0.12, 0.13], ['rock', 1.06, 0.12, 0.12], ['lantern', -0.44, 1.3, 0.12, 0.12]],
       draw(k, W) { rocks(k, W.stone, -0.92, -0.36, 0, 0.42, 0.06, 0.18); rocks(k, W.stone, 0.36, 0.92, 0, 0.42, 0.06, 0.18); k.tube(W.beam, [[0, 2.36, -0.3], [0, 2.4, 0.26]], 0.09, { sq: 1, up: [0, 1, 0] }); },
       turn: { id: 'way_mill_turn', world: 'mira', seed: 91, air: true, passing: 1, at: [0, 2.4, 0.34], rate: 0.12, draw(k, W) { k.lathe(W.iron, [0, 0, 0], [[0.12, -0.05], [0.13, 0.03], [0.07, 0.08], [0, 0.1]], { rot: [PI / 2, 0, 0], seg: 14 }); const old = M(0x7d6248, 'wood', { wear: 1, j: 0.1 }), rag = M(0xd9c9a4, 'cloth', { j: 0.05 }); range(4, i => k.at([0, 0, 0], () => { const l = [1.3, 1.24, 0.9, 1.3][i]; k.tube(old, [[0, 0.05, 0], [0, l, 0]], 0.036, { sq: 1 }); if (i !== 2) { k.tube(old, [[0.3, 0.34, 0], [0.3, l - 0.04, 0]], 0.02, { sq: 1 }); range(5, j => k.box(old, [0.15, 0.36 + j * (l - 0.42) / 4, 0.014], [0.31, 0.03, 0.03], 0.008)); if (i !== 1) k.grid(rag, 8, 4, (u, v) => [0.02 + v * 0.28, 0.36 + u * (l - 0.42) * (0.62 + 0.3 * sin(v * 5 + i)), -0.015 + 0.03 * sin(u * PI) * sin(v * PI)]); } }, [0, 0, i * PI / 2 + 0.55])); } } },
+    dusk_inn: { world: 'dusk', as: 'way_inn', name: 'Wayside inn', w: 2.8, fw: 3, fh: 2, left: 1, seed: 183, passing: 1,
+      blocks: [{ x: 0, w: 2.2, h: 1.5, d: 1.5, wall: 'log', windows: [{ x: -0.78, y: 0.92, w: 0.32, h: 0.42, box: 1 }, { x: 0.78, y: 0.92, w: 0.32, h: 0.42, box: 1 }], roof: { axis: 'x', s: 'shingle', rise: 1.2, c: BERRY, snow: HEAVY }, chimney: { x: -0.82, z: -1.0, y0: 1.8, y1: 3.1, w: 0.36, snow: 1 }, dormers: [{ x: -0.6, t: 0.66, w: 0.5, ww: 0.24, snow: 1 }, { x: 0.62, t: 0.66, w: 0.5, ww: 0.24, snow: 1 }] }],
+      door: { s: 'arch', w: 0.68, h: 1.26, c: M(0x3f7084, 'wood') }, props: [['porch', 0, 1.06, 1.4, 0.22, { snow: 1, wall: M(0x986139, 'wood') }], ['steps', 0, 0.02, 0.86, 1, 0.08], ['lantern', -0.5, 1.28, 0.28, 0.16], ['lantern', 0.5, 1.28, 0.28, 0.16], ['hangsign', 1.14, 1.56, 0.14, 0.74, 'INN'], ['barrel', -0.98, 0.16, 0.9, 'snow'], ['logs', 0.9, 0.14, 3, 1], ['drift', -0.66, 0.06, 0.6, 0.14], ['drift', 1.1, 0.02, 0.5, 0.12], ['eaveice']] },
+    dusk_hut: { world: 'dusk', as: 'way_hut', name: 'Ice fisher’s hut', w: 2.0, fw: 3, fh: 2, left: 1, seed: 187, passing: 1,
+      blocks: [{ x: 0, w: 1.62, h: 1.2, d: 1.3, wall: 'board', c: M(0x7a8fa0, 'wood', { j: 0.1, wear: 1 }), windows: [{ x: 0.55, y: 0.8, w: 0.26, s: 'round', frame: M(0xf0e2c4, 'wood') }], roof: { axis: 'z', s: 'shingle', rise: 1.24, over: 0.2, front: 0.2, sag: 0.09, c: NIGHT, snow: { ...HEAVY, to: 0.74 } }, chimney: { x: 0.5, z: -0.9, y0: 1.4, y1: 2.5, w: 0.26, snow: 1 } }],
+      door: { s: 'arch', w: 0.58, h: 1.2, c: M(0xc8783a, 'wood') }, props: [['steps', 0, 0.02, 0.66, 1, 0.06], ['logs', -0.72, 0.16, 3, 1], ['lantern', -0.42, 1.2, 0.18], ['barrel', 0.8, 0.14, 0.7, 'snow'], ['drift', -0.96, 0.02, 0.5, 0.12], ['drift', 0.5, 0.06, 0.4, 0.08], ['ice', -0.86, 0.86, 1.14, 0.06, 9]] },
+    dusk_mill: { world: 'dusk', as: 'way_mill', name: 'Snowed-in mill', w: 2.6, fw: 3, fh: 2, left: 1, seed: 191, passing: 1,
+      blocks: [{ x: 0, w: 1.8, h: 1.8, d: 1.5, wall: 'log', windows: [{ x: 0.66, y: 0.94, w: 0.24, h: 0.32 }, { x: -0.62, y: 1.5, w: 0.22, h: 0.26 }], roof: { axis: 'z', s: 'shingle', rise: 1.16, over: 0.14, front: 0.12, sag: 0.05, c: EMBER, snow: { ...HEAVY, to: 0.66 } } }],
+      door: { s: 'plank', c: M(0x6b4329, 'wood') }, props: [['steps', 0, 0.0, 0.7, 1, 0.07], ['hay', -0.98, 0.12, 0.3], ['barrel', 0.84, 0.14, 0.8, 'snow'], ['drift', -0.6, 0.06, 0.6, 0.2], ['drift', 1.0, 0.02, 0.6, 0.16], ['ice', -0.94, 0.94, 1.72, 0.06, 11], ['lantern', -0.44, 1.3, 0.12, 0.12]],
+      draw(k, W) { k.tube(W.beam, [[0, 2.36, -0.3], [0, 2.4, 0.26]], 0.09, { sq: 1, up: [0, 1, 0] }); } },
     cinder_forge: { world: 'cinder', name: 'Foundry Forge', sprite: 'bldg_cinder_blacksmith', w: 2.3, fw: 3, fh: 2, left: 1, seed: 14,
       blocks: [{ x: 0, w: 2.1, h: 1.62, d: 1.4, wall: 'block', windows: [{ x: 0.76, y: 1.12, w: 0.36, h: 0.2, s: 'slit' }], roof: { s: 'flat', rise: 0.22, c: [0x37323a, 0x2f2b32, 0x413b43].map(c => M(c, 'metal', { g: 0.5 })), r: 0.05, deck: M(0x2a262b, 'stone') }, holes: [[-1.03, -0.45, -1, 0.86]], chimney: { x: -0.66, z: -0.42, y0: 1.55, y1: 3.0, w: 0.42, step: 1, c: M(0x877b75, 'stone', { j: 0.13 }), hot: M(0xff5a1c, 'glow', { glow: 1 }) } }],
       door: { s: 'iron', w: 0.66, h: 1.24 }, props: [['hearth', -0.74, -0.08, 0.42, 0.62], ['caps', [-1.05, 1.62, -0.04, 0.42], [1.05, 1.62, -0.04, 0.42]], ['strips', [0.0, 1.73, 0.06, 0.42], [0.62, 1.73, 0.06, 0.3], [-0.55, 1.73, 0.06, 0.3]], ['tools', 0.76, 0.84, -0.01], ['anvil', 0.86, 0.24, 0.85], ['steps', 0, 0.02, 0.8, 1, 0.07], ['pile', -1.08, 0.18, 0.14, 'coal'], ['basalt', [1.2, -0.1, 0.62, 0.11], [1.3, 0.06, 0.36, 0.1], [-1.24, -0.12, 0.7, 0.11], [1.13, 0.1, 0.22, 0.08]], ['cone', 0.35, -0.7]] },
@@ -56348,7 +56578,7 @@ const BldgRig = (() => {
     return cache[key] = { id: def.id, def, bytes: stats[key].bytes, day, glow, scale, box, top: d.top * UNIT, fw: def.fw, fh: def.fh, left: def.left, door: { x: def.left, y: def.fh }, lights: d.lights.map(q => Object.assign(px(q.p), { r: q.r * UNIT, c: q.c })), smoke: d.smoke.map(px), draw: put(day), ...(dark ? { shade: dark, shadeBox: boxOf(d.shade, dark, scale / 2), drawShade: put(dark, boxOf(d.shade, dark, scale / 2)) } : apart ? {} : { drawGlow: put(glow) }) };
   }
   const forget = (gone = () => true) => { for (const k in cache) { if (!gone(cache[k])) continue; for (const c of [cache[k].day, cache[k].glow, cache[k].shade]) if (c) c.width = 0; delete cache[k]; } };
-  for (const id in DEFS) DEFS[id].id = id; for (const w in WORLDS) WORLDS[w].id = w;
+  for (const id in DEFS) { const D = DEFS[id]; D.id = id; if (!D.turn && DEFS[D.as]) D.turn = DEFS[D.as].turn; } for (const w in WORLDS) WORLDS[w].id = w;
   const parts = { kit, M, SNOW, ICE, tint, noise, range, range2, arch, rocks, planks, foliage, flowers, leaf, sprig, tuft, lantern, barrel, crate, windowAt, door, roof, walls, holeOf, OUT, frag: FRAG, prop: (k, W, n, ...a) => PROPS[n](k, W, a) };
   return { available, picture, release, forget, sculpt, parts, DEFS, WORLDS, TILE, UNIT, CP, stats };
 })();
@@ -60520,9 +60750,17 @@ const LandPieces = (() => {
   // Bare black twigs; n 1: with berries like drops of ice.
   function frostBush(k, W, n) { const t = clay(0x4b4066); each(8, i => { const a = i / 8 * TAU + k.jit(0.2), l = 0.2 + 0.08 * (i % 2), h = 0.36 + 0.14 * k.rnd(), x = cos(a), z = sin(a); k.tube(t, [[x * 0.02, 0, z * 0.02], [x * l * 0.55, h * 0.55, z * l * 0.55], [x * l, h, z * l]], q => 0.028 * (1 - q * 0.5), { seg: 7 }); k.tube(t, [[x * l * 0.55, h * 0.55, z * l * 0.55], [x * l * 1.25, h * 0.72, z * l * 1.25]], 0.016, { seg: 5 }); if (n) for (const [r, y] of [[1, 1.04], [1.25, 0.76], [0.66, 0.74]]) k.blob(M(0x8fb6ff, 'glow', { glow: 0.28, j: 0.06 }), [x * l * r, h * y, z * l * r], [0.05, 0.05, 0.05], { u: 7, v: 9 }); }); cap(k, [0, 0.0, 0], [0.24, 0.07, 0.22]); }
   // The lantern of the row: stone, with a cap of snow, and light enough for the next one to be seen by.
-  const stoneLantern = under => (k, W) => {
-    k.box(STONE[1], [0, 0.05, 0], [0.34, 0.14, 0.34], 0.04, null, 2); k.lathe(STONE[0], [0, 0.1, 0], [[0.1, 0], [0.075, 0.1], [0.075, 0.42], [0.12, 0.5], [0, 0.5]], { seg: 14 }); k.box(STONE[2], [0, 0.63, 0], [0.32, 0.08, 0.32], 0.03, null, 2); k.box(M(0xffbc58, 'glow', { glow: 0.95, j: 0 }), [0, 0.81, 0], [0.21, 0.28, 0.21], 0.05, null, 2); for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(STONE[1], [a * 0.115, 0.81, b * 0.115], [0.055, 0.3, 0.055], 0.015); k.lathe(STONE[0], [0, 0.95, 0], [[0, 0], [0.24, 0], [0.25, 0.04], [0.12, 0.16], [0, 0.18]], { seg: 16 }); if (!under) k.lathe(SNOW, [0, 0.985, 0], [[0.235, -0.01], [0.25, 0.03], [0.15, 0.15], [0.05, 0.2], [0, 0.205]], { seg: 16 }); k.light([0, 0.82, 0.2], W.lamp, 0.9);
+  const stoneLantern = (under, out) => (k, W) => {
+    k.box(STONE[1], [0, 0.05, 0], [0.34, 0.14, 0.34], 0.04, null, 2); k.lathe(STONE[0], [0, 0.1, 0], [[0.1, 0], [0.075, 0.1], [0.075, 0.42], [0.12, 0.5], [0, 0.5]], { seg: 14 }); k.box(STONE[2], [0, 0.63, 0], [0.32, 0.08, 0.32], 0.03, null, 2); k.box(out ? M(0x3a4258, 'glass', { g: 0.7 }) : M(0xffbc58, 'glow', { glow: 0.95, j: 0 }), [0, 0.81, 0], [0.21, 0.28, 0.21], 0.05, null, 2); for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(STONE[1], [a * 0.115, 0.81, b * 0.115], [0.055, 0.3, 0.055], 0.015); k.lathe(STONE[0], [0, 0.95, 0], [[0, 0], [0.24, 0], [0.25, 0.04], [0.12, 0.16], [0, 0.18]], { seg: 16 }); if (!under) k.lathe(SNOW, [0, 0.985, 0], [[0.235, -0.01], [0.25, 0.03], [0.15, 0.15], [0.05, 0.2], [0, 0.205]], { seg: 16 }); if (!out) k.light([0, 0.82, 0.2], W.lamp, 0.9);
   };
+  // Balls of snow piled round one candle, as children set them out before a door.
+  function snowLight(k, W) { for (const [n, r, y] of [[7, 0.2, 0.08], [6, 0.145, 0.2], [4, 0.08, 0.31]]) each(n, i => { const a = (i + (n === 6 ? 0.5 : 0)) / n * TAU; k.blob(SNOW, [cos(a) * r, y, sin(a) * r], [0.082, 0.078, 0.082], { n: 0.1, u: 7, v: 10 }); }); k.blob(SNOW, [0, 0.4, 0], [0.075, 0.07, 0.075], { n: 0.1, u: 7, v: 10 }); k.blob(M(0xffb648, 'glow', { glow: 1, j: 0 }), [0, 0.19, 0], [0.13, 0.15, 0.13], { u: 8, v: 12 }); k.light([0, 0.24, 0.16], W.lamp, 0.55); }
+  // Boards on posts, three tiles wide and out into the water.
+  function pier(k) { const w = U * 1.5 - 0.05, d = U * 2.5; for (let z = -d + 0.08, i = 0; z < d; z += 0.158, i++) k.box(RAIL[i * 7 % 3], [k.jit(0.03), 0.2 + k.jit(0.008), z], [w * 2, 0.06, 0.148], 0.014, [0, k.jit(0.012), 0]); for (const x of [-w + 0.1, w - 0.1]) for (const z of [-d + 0.2, 0, d - 0.14]) { k.tube(RAIL[1], [[x, -0.5, z], [x, z > 0.5 ? 0.62 : 0.2, z]], 0.075, { seg: 9 }); if (z > 0.5) cap(k, [x, 0.62, z], [0.1, 0.06, 0.1]); } }
+  // A rowing boat with its oars in and a lamp on the bow.
+  function boat(k, W) { const hull = M(0x6e7f9a, 'wood', { wear: 0.8 }); k.grid(hull, 12, 20, (u, v) => { const t = u * 2 - 1, a = v * PI, b = 0.33 * sqrt(max(0, 1 - abs(t) ** 2.6)) + 0.012, up = 0.2 + 0.14 * t * t; return [t * 0.98, up - (up + 0.12) * sin(a) ** 0.7, -cos(a) * b]; }, { double: 1 }); for (const s of [-1, 1]) k.tube(RAIL[2], range(9, i => { const t = i / 4 - 1; return [t * 0.98, 0.21 + 0.14 * t * t, s * (0.33 * sqrt(max(0, 1 - abs(t) ** 2.6)) + 0.012)]; }), 0.032, { seg: 6 }); for (const x of [-0.4, 0.25]) k.box(RAIL[0], [x, 0.14, 0], [0.16, 0.04, 0.58], 0.012); k.box(RAIL[1], [0, 0.0, 0], [1.4, 0.03, 0.3], 0.01); for (const z of [-0.1, 0.1]) k.tube(RAIL[2], [[-0.6, 0.2, z], [0.55, 0.2, z * 1.4]], 0.02, { seg: 5 }); k.tube(RAIL[1], [[0.8, 0.2, 0], [0.86, 0.75, 0], [0.98, 0.78, 0]], 0.022, { seg: 5, n: 3 }); lantern(k, W, [0.98, 0.76, 0], { s: 1.1 }); }
+  // A round hole in the ice, a line in it, and a stool that somebody means to come back to.
+  function iceHole(k, W) { k.lathe(M(0x173056, 'glass', { g: 0.95 }), [0.14, 0.012, 0.1], [[0.21, 0], [0.2, 0.004], [0, 0.004]], { seg: 20 }); each(9, i => { const a = i / 9 * TAU; k.blob(SNOW, [0.14 + cos(a) * 0.25, 0.02, 0.1 + sin(a) * 0.25], [0.085, 0.05, 0.07], { n: 0.2, u: 6, v: 9 }); }); k.box(RAIL[2], [-0.24, 0.25, -0.14], [0.26, 0.045, 0.2], 0.014); for (const [x, z] of [[-0.33, -0.2], [-0.15, -0.2], [-0.33, -0.08], [-0.15, -0.08]]) k.tube(RAIL[1], [[x, -0.02, z], [x, 0.24, z]], 0.018, { seg: 5 }); k.tube(RAIL[1], [[-0.1, 0.02, 0.24], [0.0, 0.36, 0.17], [0.12, 0.55, 0.11]], 0.016, { seg: 6 }); k.tube(clay(0xdfe6f2), [[0.12, 0.55, 0.11], [0.14, 0.02, 0.1]], 0.006, { seg: 4 }); k.lathe(M(0x9a5038, 'wood'), [-0.02, 0, -0.3], [[0.09, 0], [0.11, 0.17], [0.095, 0.17], [0.09, 0.04], [0, 0.04]], { seg: 14 }); }
   const snowMouth = (k, W) => { mouth(k, W); each(5, i => cap(k, [-0.56 + i * 0.28, 1.44 + (i % 2) * 0.05, -0.12], [0.22, 0.11, 0.26])); };
   // ── Cinder's own: char with the fire still in it, and what the lava left ──
   const CHAR = M(0x3a3136, 'clay', { j: 0.1 }), GLOWS = [0xff6a1e, 0xff9030, 0xff5418].map(c => M(c, 'glow', { glow: 0.85, j: 0 })), ember = (k, p, r, i = 0) => k.blob(GLOWS[i % 3], p, [r, r * 1.3, r], { u: 5, v: 8 });
@@ -60924,6 +61162,7 @@ const LandPieces = (() => {
     // Dusk
     great_lantern: { size: [5, 3], left: 2, high: 3.2, worn: 0.4, model: back('dusk_lantern', 0.08, -0.08) }, coil: { size: [6, 3], left: 2, high: 2.0, worn: 0, model: back('dusk_coil', 0.2) }, frozen_falls: { size: [7, 3], left: 3, high: 2.8, worn: 0, model: back('dusk_falls', 0.3, -0.3) }, watch_bell: { size: [3, 3], left: 1, high: 3.4, model: back('dusk_bell', 0.2) },
     frost_oak: { node: TREE, size: [1, 1], girth: 0.24, mid: 1, high: 1.0, crown: [1.9, 0.8], dust: 0.4, draw: frostOak }, spire: { node: TREE, size: [1, 1], girth: 0.18, mid: 1, crag: 1, high: 0.8, crown: [1.4, 0.4], dust: 0.35, draw: spire }, ice_rock: { node: { node: 'rock', name: 'Rock' }, size: [1, 1], girth: 0.34, mid: 1, many: 3, high: 0.4, worn: 0, dust: 0, draw: iceRock }, frost_bush: { size: [1, 1], girth: 0.3, mid: 1, many: 2, high: 0.4, worn: 0, dust: 0.3, draw: frostBush },
+    lamp_out: { size: [1, 1], girth: 0.14, mid: 1, high: 0.4, worn: 0.1, dust: 0, draw: stoneLantern(0, 1) }, snow_light: { size: [1, 1], girth: 0.24, mid: 1, high: 0.4, worn: 0, dust: 0, draw: snowLight }, pier: { size: [3, 5], mid: 1, high: 0.1, worn: 0, walk: 1, bank: 1, dust: 0.4, draw: pier }, boat: { size: [2, 1], mid: 1, high: 0.5, worn: 0, bank: 1, dust: 0, draw: boat }, ice_hole: { size: [1, 1], girth: 0.34, mid: 1, high: 0.5, worn: 0, dust: 0, draw: iceHole },
     // Cinder
     kiln: { size: [4, 4], left: 1, high: 3.0, worn: 0.4, glow: [0xff6a1e, 0.5, 3.4], model: back('cinder_kiln', 0.2) }, ember_peak: { size: [7, 6], left: 3, high: 3.0, worn: 0, glow: [0xff6a1e, 0.3, 4], model: back('cinder_peak', 0.4, -0.35) }, stayers: { size: [3, 3], left: 1, high: 3.6, worn: 0.4, model: back('cinder_statue', 0.2) }, stone_organ: { size: [7, 3], left: 3, high: 3.0, worn: 0, glow: [0xff6418, 0.3, 3.6], model: back('cinder_organ', 0.3, -0.35) },
     ember_tree: { node: TREE, size: [1, 1], girth: 0.24, mid: 1, many: 2, high: 0.9, crown: [1.8, 0.8], dust: 0, draw: emberTree }, thorn: { node: TREE, size: [1, 1], girth: 0.22, mid: 1, high: 0.9, crown: [1.4, 0.7], dust: 0, draw: thorn }, char_spire: { node: TREE, size: [1, 1], girth: 0.2, mid: 1, crag: 1, high: 0.8, crown: [1.2, 0.4], dust: 0, draw: charSpire },
@@ -60969,12 +61208,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LandPieces
 // the screen and a step around it exist, and a frame paints a quarter of one. A square holds the ground, the shadows on it and
 // all that stands there; people are drawn over it, and over() lays whatever hides them on top again.
 //
-//   def   world, w, h     tiles; rows: one letter each, '^' the upper level, '#' solid rock, '=' a bridge, 'f' a field, anything else open ground
+//   def   world, w, h     tiles; rows: one letter each, '^' the upper level, '#' solid rock, '=' a bridge, 'p' boards one can walk on with the water still under them, 'f' a field, anything else open ground
 //         earth           a name in GROUNDS, where it is not the world's own; cave: under the earth, lit by lamps only
 //         walls           'stone' or 'plates': what is rock ('#') stands as a wall somebody built, of blocks or of metal; paving is laid the same way
 //         peaks           [[x, y, height, radius, flat], ...]: mountains on the upper level past the edges x = 0 and y = 0; flat: cut off level at that height
 //         falls           [[x0, x1, y, from, to], ...]: water that drops at the line y, heights in units; low water is at 0
 //         top             how high the upper level lies, units; stairs: [[x0, y0, x1, y1]], rising to the back
+//         edge            'stone': the upper level ends in a wall somebody built, straight and in courses (a quay), not in rock
+//         ice             [[half width, [x, y], ...], ...]: smooth ice, as wide as a stream would be; one can walk on it (ground 'ice'), and a path leads over it as on land · under: [[x, y], ...]: something
+//                         long and dark that goes round there below it
 //         streams, paths  [half width, [x, y], ...] and [kind, half width, [x, y], ...] with kind 'dirt' or 'stone', in tiles
 //         sight           [x0, y0, x1, y1]: the tiles the view may be on; rim: how far the land goes on past its edge, to be seen only
 //         things          [piece, x, y, { turn, act, name, find, ... }]: x, y is the tile of its door, or its left front one;
@@ -61006,7 +61248,7 @@ const LandRig = (() => {
   const turn = (v, q) => q ? [-v[2], v[1], v[0]] : v, VIEWS = [0, 1].map(q => ({ id: 'land' + q, right: turn(V.right, q), up: turn(V.up, q), eye: turn(V.eye, q), sun: turn(SUN, q), soft: 0.07 }));
 
   // ── the ground's colours ────────────────────────────────────────────────
-  // grass: the body of it, where the sun has bleached it, in the hollows · earth: light, dark · stone: three of the paving, its joints · rock: light, dark · soil · water: by the bank, deep · the haze it fades into · foam: the light on its water, times this · hot: its water is fire, and lights the night in this colour · snow: from how high the mountains carry it, units
+  // grass: the body of it, where the sun has bleached it, in the hollows · earth: light, dark · stone: three of the paving, its joints · rock: light, dark · soil · water: by the bank, deep · ice: by the bank, two of its middle · the haze it fades into · foam: the light on its water, times this · hot: its water is fire, and lights the night in this colour · snow: from how high the mountains carry it, units
   const GROUNDS = {
     mira: { grass: [0x769448, 0x8da854, 0x5f8044], earth: [0xb98d5e, 0x9f7449], stone: [0xb4a792, 0xa0927e, 0xc6b9a2, 0x7a6a4e], rock: [0xb7a68c, 0x94826a], soil: [0x7a4c30], water: [0x5fb0a8, 0x2f7f8c], haze: 0xb4c6c6 },
     mira_cave: { grass: [0x3f8a6c, 0x58ab84, 0x2f6f58], earth: [0x7d7062, 0x63574c], stone: [0x8d8274, 0x776c60, 0x9d9284, 0x40372f], rock: [0x8a7c6e, 0x5e5247], soil: [0x3a2c22], water: [0x3fa4a4, 0x1c5f72], haze: 0x050408 },
@@ -61014,8 +61256,9 @@ const LandRig = (() => {
     cinder_cave: { grass: [0x5c4440, 0x76544c, 0x45332f], earth: [0x74564a, 0x594038], stone: [0x80706c, 0x6a5c59, 0x948480, 0x382b29], rock: [0x7a6058, 0x4e3c38], soil: [0x33201c], water: [0xff8a30, 0xa82f12], haze: 0x080303, foam: [1.35, 0.95, 0.5] },
     sorn: { grass: [0xcaa574, 0xd8b686, 0xb8946a], earth: [0xbe8c60, 0xa3724a], stone: [0xcdbda0, 0xb8a78a, 0xdccdb2, 0x8a785a], rock: [0xc99a6e, 0xa0744e], soil: [0x94623c], water: [0x5fb8b8, 0x2f8a9c], haze: 0xdcc6a2, snow: 99 },
     sorn_cave: { grass: [0x9c7c54, 0xb09064, 0x7c6142], earth: [0x927454, 0x735a40], stone: [0x9c8a70, 0x867559, 0xaf9e82, 0x4c3f2e], rock: [0x9a7650, 0x6a4f36], soil: [0x4a3220], water: [0x3fa4a4, 0x1c5f72], haze: 0x080502 },
-    dusk: { grass: [0xa3b1ca, 0xccd6e8, 0x4e6a66], earth: [0x857882, 0x6a5e6c], stone: [0x949cab, 0x7f8899, 0xa9b1be, 0x525b6a], rock: [0x858ca6, 0x5e6482], soil: [0x5a4860], water: [0x5a80b0, 0x233a68], haze: 0xb0bcd8, foam: [1, 1, 1.1], snow: 0.9 },
-    dusk_cave: { grass: [0x4c4478, 0x62589a, 0x393360], earth: [0x665a7c, 0x4e4462], stone: [0x7c7494, 0x686080, 0x8e86a6, 0x342e48], rock: [0x6e6490, 0x484064], soil: [0x2a2036], water: [0x4a78c8, 0x26408a], haze: 0x040308, foam: [1, 0.95, 1.2] },
+    dusk: { grass: [0xa3b1ca, 0xccd6e8, 0x4e6a66], earth: [0x857882, 0x6a5e6c], stone: [0x949cab, 0x7f8899, 0xa9b1be, 0x525b6a], rock: [0x858ca6, 0x5e6482], soil: [0x5a4860], water: [0x3f629a, 0x142448], ice: [0xe6f0fa, 0x9fc4e4, 0x74a4d2], haze: 0xb0bcd8, foam: [1, 1, 1.1], snow: 0.9 },
+    dusk_cave: { grass: [0x4c4478, 0x62589a, 0x393360], earth: [0x665a7c, 0x4e4462], stone: [0x7c7494, 0x686080, 0x8e86a6, 0x342e48], rock: [0x6e6490, 0x484064], soil: [0x2a2036], water: [0x4a78c8, 0x26408a], ice: [0xd8ecfa, 0x86b6e6, 0x5c90d4], haze: 0x040308, foam: [1, 0.95, 1.2] },
+    under_ice: { grass: [0x8ea2c6, 0xb0c0da, 0x6c84ae], earth: [0x7f92b6, 0x687ca4], stone: [0x9aa8c4, 0x8694b4, 0xb0bcd4, 0x4a587c], rock: [0x8fb8e0, 0x5a86c0], soil: [0x2a2036], water: [0x4a78c8, 0x26408a], ice: [0xc4dcec, 0x5f9cd4, 0x3670bc], haze: 0x060a1c, foam: [1, 0.95, 1.2] },
     vesper: { grass: [0x43896a, 0x5da27a, 0x2f6a58], earth: [0x8f7a5c, 0x725f48], stone: [0x9cb0aa, 0x869a96, 0xb0c2bc, 0x4c625e], rock: [0x80988f, 0x5a716c], soil: [0x4c3a2c], water: [0x52c0c4, 0x237c94], haze: 0x9ccac8 },
     vesper_cave: { grass: [0x2f7f74, 0x46a08e, 0x235e58], earth: [0x66706a, 0x4e5854], stone: [0x788a86, 0x657672, 0x8a9c98, 0x2f3e3c], rock: [0x6e827c, 0x475854], soil: [0x2a2a22], water: [0x3fb0b4, 0x1a6478], haze: 0x030607 },
     selene: { grass: [0x868999, 0x999cab, 0x707383], earth: [0x74767f, 0x5e606b], stone: [0xaab0bc, 0x989eab, 0xbcc2cc, 0x5f636f], rock: [0xb0b2be, 0x8a8c9a], soil: [0x5a5c68], water: [0x62d4e4, 0x2a90b4], haze: 0x2c3040, foam: [0.9, 1.05, 1.1], snow: 99 },
@@ -61049,11 +61292,11 @@ const LandRig = (() => {
   // Lays the land out, a little at a time: yields between its steps and returns the plan. placed: what stands there today (place()).
   function* planning(def, placed = []) {
     const { w, h, rows, top = 1.2, stairs = [], rim = 0 } = def, code = (x, y) => rows[clamp(y, 0, h - 1)][clamp(x, 0, w - 1)], stair = (x, y) => stairs.find(q => x >= q[0] && y >= q[1] && x <= q[2] && y <= q[3]);
-    const upper = (x, y) => code(x, y) === '^' && !stair(x, y), bridge = (x, y) => code(x, y) === '=', rock = (x, y) => code(x, y) === '#', crag = crags(def, upper, rock), streams = reaches(def.streams, 1), ways = reaches(def.paths.map(q => q.slice(1)), 2), wet = (x, y) => !bridge(x, y) && !rock(x, y) && streams(x + 0.5, y + 0.5, 0.1);
+    const upper = (x, y) => code(x, y) === '^' && !stair(x, y), bridge = (x, y) => code(x, y) === '=' || code(x, y) === 'p', rock = (x, y) => code(x, y) === '#', crag = crags(def, upper, rock), streams = reaches(def.streams, 1), icy = def.ice ? reaches(def.ice, 1) : () => false, ways = reaches(def.paths.map(q => q.slice(1)), 2), wet = (x, y) => !bridge(x, y) && !rock(x, y) && streams(x + 0.5, y + 0.5, 0.1);
     const kind = new Array(w * h), solid = new Uint8Array(w * h), i = (x, y) => y * w + x, inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h, gap = (t, u, v) => !!t.P.open && t.P.open.includes(t.q ? t.y1 - 1 - v : u - t.x0), each = (t, f) => { for (let v = t.y0; v < t.y1; v++) for (let u = t.x0; u < t.x1; u++) if (inside(u, v) && !gap(t, u, v)) f(i(u, v)); };
     const kindAt = (x, y) => {
       if (rock(x, y) || crag(x + 0.5, y + 0.5) > 0.12) return 'rock'; const up = upper(x, y), edge = up && [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1]].some(([a, b]) => !upper(x + a, y + b) && !stair(x + a, y + b)), way = [0, 0]; ways(x + 0.5, y + 0.5, 0, n => { way[+(def.paths[n][0] === 'stone')] = 1; });
-      return edge ? 'cliff' : wet(x, y) ? 'water' : bridge(x, y) || stair(x, y) || way[1] ? 'stone' : way[0] ? 'dirt' : code(x, y) === 'f' ? 'field' : 'grass';
+      return edge ? 'cliff' : wet(x, y) ? 'water' : bridge(x, y) || stair(x, y) || way[1] ? 'stone' : way[0] ? 'dirt' : icy(x + 0.5, y + 0.5, 0) ? 'ice' : code(x, y) === 'f' ? 'field' : 'grass';
     };
     for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) { const k = kind[i(x, y)] = kindAt(x, y); solid[i(x, y)] = +(k === 'cliff' || k === 'water' || k === 'rock'); } yield; }
     const known = (x, y) => inside(x, y) ? kind[i(x, y)] : kindAt(x, y), list = def.things.slice(), held = new Set(), salt = def.salt || 0; for (const [x0, y0, x1, y1] of def.clear || []) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) held.add(spot(x, y)); for (const [id, x, y] of list) { const P = PIECES[id], [a, b] = P.size, r = max(a, b); for (let v = y - r; v <= y + r; v++) for (let u = x - r; u <= x + r; u++) held.add(spot(u, v)); }
@@ -61095,7 +61338,7 @@ const LandRig = (() => {
     // what throws a shadow, by the tile of its middle
     const tall = new Map(), post = t => { if (t.P.walk || !(t.P.crown || t.box.high >= 0.7)) return; const k = spot(floor((t.x0 + t.x1) / 2), floor((t.y0 + t.y1) / 2)); if (!tall.has(k)) tall.set(k, []); tall.get(k).push(t); }; things.forEach(post);
     const now = new Uint8Array(w * h), held_ = new Map(), P = {
-      def, open: !def.cave, w, h, top, stairs, crag, rock, mist: (x, y) => def.cave ? 0 : clamp((max(-x, -y, x - w, y - h) - 4) / (rim - 4), 0, 1), gaze: (x, y) => { const o = def.outlook, k = o && hypot(x - o[0], y - o[1]) < o[2]; return { up: k ? o[4] : def.peaks ? 160 * clamp((17 - min(y, x + 8)) / 14, 0, 1) : 0, zoom: k ? o[3] : 1.25 }; }, falls: (def.falls || []).map(([x0, x1, y, low, high]) => ({ x0, x1, y, low, high })), view: V, turned: true, x: 0, y: 0, see: floor_.see, spot: floor_.spot, rise, upper, wet, bridge, things, finds,
+      def, open: !def.cave, w, h, top, stairs, crag, rock, mist: (x, y) => def.cave ? 0 : clamp((max(-x, -y, x - w, y - h) - 4) / (rim - 4), 0, 1), gaze: (x, y) => { const o = def.outlook, k = o && hypot(x - o[0], y - o[1]) < o[2]; return { up: k ? o[4] : def.peaks ? 160 * clamp((17 - min(y, x + 8)) / 14, 0, 1) : 0, zoom: k ? o[3] : 1.25 }; }, falls: (def.falls || []).map(([x0, x1, y, low, high]) => ({ x0, x1, y, low, high })), view: V, turned: true, x: 0, y: 0, see: floor_.see, spot: floor_.spot, rise, upper, wet, bridge, planks: (x, y) => code(x, y) === 'p', things, finds,
       solid: (x, y) => !inside(x, y) || !!solid[i(x, y)] || !!now[i(x, y)], shapes: (x, y) => inside(x, y) ? held_.get(i(x, y)) || stands.get(i(x, y)) : null, bare: (x, y) => inside(x, y) && !solid[i(x, y)], pace: 1.2, ground: (x, y) => inside(x, y) ? kind[i(x, y)] : 'cliff', zoom: 1.25, start: def.start, drift, sight: { x0: min(...xs), x1: max(...xs), y0: min(...ys), y1: max(...ys) }, bounds: { x0: V.to(-rim * T, (h + rim) * T).x, x1: V.to((w + rim) * T, -rim * T).x, y0: V.to(-rim * T, -rim * T, top).y, y1: V.to((w + rim) * T, (h + rim) * T).y },
       // What comes and goes: place([{ key, id, x, y, o }]) says all that stands there now, on top of the land's own things, and returns
       // each as a thing by its key. What did not change stays the very same object.
@@ -61117,8 +61360,8 @@ const LandRig = (() => {
       for (let n = 0; n < 2; n++) for (const s of [1, W]) { for (let y = 0; y < H; y++) { const up = s === 1 ? 0 : y ? -W : 0, dn = s === 1 ? 0 : y < H - 1 ? W : 0; for (let x = 0; x < W; x++) { const i = y * W + x; b[i] = s === 1 ? (a[x ? i - 1 : i] + a[i] + a[x < W - 1 ? i + 1 : i]) / 3 : (a[i + up] + a[i] + a[i + dn]) / 3; } if (y % 64 === 63) yield; } [a, b] = [b, a]; } return a; }
     // Ways and streams, each laid down only where it reaches.
     const lay = lines => { const out = new Float32Array(W * H), dot = (v, up) => max(0, up ? ceil((v + rim) * K) : floor((v + rim) * K)); for (const [r, ...pts] of lines) for (let n = 0; n < pts.length - 1; n++) { const seg = [pts[n], pts[n + 1]], [[ax, ay], [bx, by]] = seg, m = r + 1, x0 = dot(min(ax, bx) - m), x1 = min(W, dot(max(ax, bx) + m, 1)), y1 = min(H, dot(max(ay, by) + m, 1)); for (let y = dot(min(ay, by) - m); y < y1; y++) for (let x = x0; x < x1; x++) { const v = ramp(r - nearest(seg, at(x), at(y))); if (v > out[y * W + x]) out[y * W + x] = v; } } return out; };
-    const up = yield* soft(P.upper), deck = yield* soft((x, y) => P.bridge(x, y)), of = kind => lay(def.paths.filter(q => q[0] === kind).map(q => q.slice(1))), earth = of('dirt'); yield; const paved = of('stone'); yield; const brook = lay(def.streams); yield;
-    for (let y = 0; y < H; y++) { for (let x = 0; x < W; x++) { const i = y * W + x, q = i * 4; out[q] = (def.cave && lump(at(x) * 0.45, at(y) * 0.45, 66) <= 0.73 ? 1 : earth[i]) * 255; out[q + 1] = max(paved[i], deck[i]) * 255; out[q + 2] = min(brook[i], 1 - deck[i]) * 255; out[q + 3] = up[i] * 255; } if (y % 32 === 31) yield; }
+    const up = yield* soft(P.upper), deck = yield* soft((x, y) => P.bridge(x, y) && !P.planks(x, y)), of = kind => lay(def.paths.filter(q => q[0] === kind).map(q => q.slice(1))), earth = of('dirt'); yield; const paved = of('stone'); yield; const brook = lay(def.streams); yield;
+    for (let y = 0; y < H; y++) { for (let x = 0; x < W; x++) { const i = y * W + x, q = i * 4; out[q] = (def.cave && lump(at(x) * 0.45, at(y) * 0.45, 66) <= 0.73 ? 1 : earth[i]) * 255; out[q + 1] = max(paved[i], deck[i]) * 255; out[q + 2] = (def.edge && up[i] > 0.5 ? 0 : min(brook[i], 1 - deck[i])) * 255; out[q + 3] = up[i] * 255; } if (y % 32 === 31) yield; }
     let n = 0; for (const t of def.sites ? P.things : [...P.things, ...P.placed.values(), ...P.finds]) if (t.P.worn !== 0) {   // where one builds and clears nothing leaves its mark: what stood there is gone without a trace
       for (let y = max(0, floor((t.y0 - 1 + rim) * K)); y < min(H, (t.y1 + 1 + rim) * K); y++) for (let x = max(0, floor((t.x0 - 1 + rim) * K)); x < min(W, (t.x1 + 1 + rim) * K); x++) {   // trodden bare where things stand
       const X = at(x), Y = at(y), i = (y * W + x) * 4; out[i] = max(out[i], ramp((t.P.worn || 0.22) - hypot(max(t.x0 - X, X - t.x1, 0), max(t.y0 - Y, Y - t.y1, 0))) * 250);
@@ -61136,7 +61379,7 @@ const LandRig = (() => {
   const VERT = 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const FRAG = `
     precision highp float; precision highp int;
-    uniform sampler2D uMap, uBeds, uHigh; uniform vec2 uSize; uniform vec4 uRect; uniform float uTop, uRim, uPeak, uCave, uWall, uSnow; uniform vec3 uHaze, uFoam; uniform vec4 uFall[4]; uniform vec4 uStair[4]; uniform vec3 uC[16];
+    uniform sampler2D uMap, uBeds, uHigh; uniform vec2 uSize; uniform vec4 uRect; uniform float uTop, uRim, uPeak, uCave, uWall, uSnow, uQuay, uIce; uniform vec3 uHaze, uFoam; uniform vec4 uFall[4]; uniform vec4 uStair[4]; uniform vec3 uC[18];
     const vec3 SUN = vec3(${SUN.map(f).join(', ')}), EYE = vec3(${V.eye.map(f).join(', ')}); const float U = ${f(U)}, WET = -0.2;
     float h1(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); vec3 q = vec3(p.xyx) * vec3(1.0, 1.0, 0.973); q = fract(q); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     vec2 h2(vec2 p) { return vec2(h1(p), h1(p + 71.7)); }
@@ -61153,10 +61396,12 @@ const LandRig = (() => {
     float swell(vec2 a) { return lip(lumps(vec2(a.x * 0.95 + vn(a * 1.3) * 0.5, a.y * 1.6 + vn(a * 0.9 + 4.0) * 0.5)).x, 0.6); }   // a face of rock: a along it and up
     float crag(vec2 p) { float h = rock(p).r; if (h < 0.02) return 0.0; if (uWall > 0.5) return h; float k = min(h, 1.0) * (1.0 - 0.85 * smoothstep(0.35, 0.6, raw(p).b)); return max(0.0, h + ((vn(p * 1.5) - 0.5) * 0.30 + (lip(lumps(p * 1.05 + wave(p)).x, 0.6) - 0.6) * 0.24) * k); }
     float upper(vec2 p) { return raw(p).a; }
+    float bedAt(vec2 i) { return texture2D(uBeds, (i + 0.5) / uSize).b; }
+    float iced(vec2 p) { vec2 q = (p + wave(p) * 1.3) / U - 0.5, i = floor(q), f = fract(q); return mix(mix(bedAt(i), bedAt(i + vec2(1, 0)), f.x), mix(bedAt(i + vec2(0, 1)), bedAt(i + vec2(1, 1)), f.x), f.y); }   // how far one is on the ice, 1/2 at its edge
     float bed(vec4 m) { return -0.62 * smoothstep(0.45, 0.78, m.b); }                                                      // how far the ground sinks to the water's bed
     float stair(vec2 p, out float n) { n = -1.0; for (int i = 0; i < 4; i++) { vec4 q = uStair[i] * U; if (q.z > q.x && p.x > q.x && p.x < q.z && p.y > q.y && p.y < q.w) { float k = floor((q.w - q.y) / 0.24 + 0.5), t = (q.w - p.y) / (q.w - q.y) * k; n = fract(t); return uTop * (floor(t) + lip(n, 0.22)) / k; } } return -9.0; }
     float hang(float a) { return uTop - 0.13 - 0.15 * vn(vec2(a * 2.4, 1.0)); }                                            // down to where the turf laps over the edge of the cliff
-    float cliff(vec2 p, float h) { float a = p.x - p.y, over = smoothstep(-0.02, 0.03, h - hang(a)), r = clamp((uTop - h) / 0.12, 0.0, 1.0); return upper(p + wave(p) * 0.6) - 0.5 - h * 0.03 + mix(swell(vec2(a, h)) * 0.24 - 0.14 + 0.10 * smoothstep(0.35, 0.0, h), 0.15, over) - 0.24 * (1.0 - sqrt(r * (2.0 - r))); }
+    float cliff(vec2 p, float h) { if (uQuay > 0.5) return upper(p) - 0.5 + (uTop - h < 0.15 ? 0.05 : 0.0); float a = p.x - p.y, over = smoothstep(-0.02, 0.03, h - hang(a)), r = clamp((uTop - h) / 0.12, 0.0, 1.0); return upper(p + wave(p) * 0.6) - 0.5 - h * 0.03 + mix(swell(vec2(a, h)) * 0.24 - 0.14 + 0.10 * smoothstep(0.35, 0.0, h), 0.15, over) - 0.24 * (1.0 - sqrt(r * (2.0 - r))); }
     bool within(vec3 q) { float n, s = stair(q.xz, n); return s > -1.0 ? q.y < s : q.y <= uTop && cliff(q.xz, q.y) > 0.0; }
     // Open ground: slabs laid on earth. Colour, and in w how high it stands. turf: how far one is on the grass (below 0: beside it), units
     vec3 slabs(vec2 b, vec2 s) { vec2 g = (0.5 - abs(fract(b) - 0.5)) * s; return vec3(min(g.x, g.y), h1(floor(b) + 5.0), g.x); }   // courses of one size: distance to the joint, the slab's own number
@@ -61170,6 +61415,10 @@ const LandRig = (() => {
         else turf = min(turf, (v.x - 0.04) * 0.24); }
       vec2 tile = floor(p / U), q = (fract(p / U) - 0.5) * U; vec4 b = texture2D(uBeds, (tile + 0.5) / uSize);
       if (b.r > 0.25) { vec2 e = abs(q) - (U * 0.5 - 0.14); float d = 0.10 - length(max(e, 0.0)) - min(max(e.x, e.y), 0.0); turf = min(turf, -d - 0.005); if (d > 0.0) { float fur = 0.5 + 0.5 * cos(q.y / U * 6.2832 * 3.0 + (mid - 0.5) * 0.8); c = uC[12] * (0.74 + 0.40 * fur); h = 0.05 * lip(d, 0.10) + 0.062 * fur * lip(d, 0.16) + (low - 0.5) * 0.02; if (b.g > 0.25) { c *= vec3(0.50, 0.47, 0.50); gloss = 0.6; } } }
+      if (uIce > 0.5) { float d = iced(p); if (d > 0.5) {                                                                     // ice: blue where it is deep, white by the bank, a few long cracks that somebody drew with a stick
+          vec4 v = lumps(p * 0.52 + wave(p) * 0.5); float deep = smoothstep(0.5, 1.0, d + (big - 0.5) * 0.5), line = smoothstep(0.035, 0.0, v.x) * step(0.45, vn(p * 0.6 + 19.0)); turf = -0.2; gloss = 0.93;
+          c = mix(uC[15], mix(uC[16], uC[17], smoothstep(0.50, 0.62, big)), deep); c = mix(c, uC[15] * 1.12, 0.55 * line + 0.35 * smoothstep(0.74, 0.80, mid * 0.6 + big * 0.4)); return vec4(c, -0.03 + 0.012 * lip(v.x, 0.05)); }
+        turf = min(turf, (0.5 - d) * 1.5); }
       if (turf > 0.0) { float a = big + (mid - 0.5) * 0.16, up = smoothstep(0.55, 0.60, a), down = smoothstep(0.41, 0.36, a); gloss = 0.1;
         c = mix(mix(uC[0], uC[1], up), uC[2], down); h = 0.085 * lip(turf, 0.12) + (mid - 0.5) * 0.05 + 0.018 * up - 0.016 * down + (low - 0.5) * 0.012;
         s = lumps(p * 2.3 + 11.0); if (s.y > 0.72 && turf > 0.16) { vec2 o = p * 2.3 + 11.0 - heart(s); for (int i = 0; i < 3; i++) { float t = -2.356 + (float(i) - 1.0) * 0.62 + (s.y - 0.8) * 1.2; vec2 w = vec2(cos(t), sin(t)); float x = dot(o, w), d = 0.055 - length(vec2(max(abs(x - 0.15) - 0.10, 0.0), dot(o, vec2(-w.y, w.x)) * 0.8)); if (d > 0.0) { c = mix(c, uC[1], 0.7); h += 0.03 * lip(d, 0.05); } } } }   // three marks of the thumb
@@ -61203,7 +61452,8 @@ const LandRig = (() => {
       } else if (hit == 1) {
         const float e = 0.035; float h = q.y, k0 = cliff(p, h), a = p.x - p.y, turf = smoothstep(-0.02, 0.02, h - hang(a)); vec3 g = vec3(cliff(p + vec2(e, 0.0), h) - k0, cliff(p, h + e) - k0, cliff(p + vec2(0.0, e), h) - k0); n = normalize(vec3(-g.x, -g.y * 0.75 + 0.003, -g.z)); vec4 v = lumps(vec2(a * 0.95 + vn(vec2(a, h) * 1.3) * 0.5, h * 1.6 + vn(vec2(a, h) * 0.9 + 4.0) * 0.5));
         c = mix(uC[11], uC[10], 0.35 + 0.65 * fract(v.y * 43.0)) * (0.94 + 0.12 * vn(vec2(a, h) * 2.2)); ao = (0.55 + 0.45 * lip(v.x, 0.35)) * (0.6 + 0.4 * smoothstep(0.0, 0.35, h)); ao *= 1.0 - 0.4 * smoothstep(-0.20, 0.0, h - hang(a)) * (1.0 - turf); c = mix(c, uC[0], turf); ao = mix(ao, 0.95, turf);
-        float damp = smoothstep(0.10, 0.42, raw(p).b), pour = smoothstep(0.46, 0.50, raw(p).b); c = mix(c, c * 0.72, damp); gloss = 0.1 + 0.4 * damp; if (pour > 0.0) { c = mix(c, falling(a, h), pour); n = normalize(mix(n, vec3(0.0, 0.5, 1.0), pour)); ao = mix(ao, 0.95, pour); sun = max(sun, pour * 0.8); }
+        if (uQuay > 0.5) { vec2 z = vec2(0.66, 0.30), o = vec2(a, uTop - 0.15 - h) / z; bool cope = uTop - h < 0.15; if (cope) o = vec2(a / 0.9, 0.5); else o.x += 0.5 * mod(floor(o.y), 2.0); vec3 k = slabs(o, cope ? vec2(0.9, 9.0) : z); float round_ = lip(k.x - 0.012, 0.05); n = normalize(vec3(-g.x, 0.02, -g.z) + (cope ? vec3(0.0, 0.05, 0.0) : vec3(0.0))); c = mix(uC[7], cope ? uC[8] : uC[6], 0.15 + 0.85 * k.y) * (0.92 + 0.16 * vn(vec2(a, h) * 3.0)) * (cope ? 1.12 : 1.0); ao = (0.42 + 0.58 * round_) * (0.62 + 0.38 * smoothstep(0.0, 0.5, h)) * (cope ? 1.0 : 0.72 + 0.28 * smoothstep(0.0, 0.16, uTop - 0.15 - h)); }
+        float damp = smoothstep(0.10, 0.42, raw(p).b), pour = uQuay > 0.5 ? 0.0 : smoothstep(0.46, 0.50, raw(p).b); c = mix(c, c * 0.72, uQuay > 0.5 ? damp * smoothstep(0.5, 0.1, h) : damp); gloss = 0.1 + 0.4 * damp; if (pour > 0.0) { c = mix(c, falling(a, h), pour); n = normalize(mix(n, vec3(0.0, 0.5, 1.0), pour)); ao = mix(ao, 0.95, pour); sun = max(sun, pour * 0.8); }
       } else if (hit == 6) {
         const float e = 0.05; float k0 = crag(p), kx = crag(p + vec2(e, 0.0)), kz = crag(p + vec2(0.0, e)), far = (crag(p + vec2(0.25, 0.0)) + crag(p - vec2(0.25, 0.0)) + crag(p + vec2(0.0, 0.25)) + crag(p - vec2(0.0, 0.25))) * 0.25; n = normalize(vec3((k0 - kx) / e, 1.0, (k0 - kz) / e)); ao = clamp(1.0 - (far - k0) * 1.1, 0.42, 1.0);
         float broad = normalize(vec3(rock(p + vec2(0.16, 0.0)).r - rock(p - vec2(0.16, 0.0)).r, 0.32, rock(p + vec2(0.0, 0.16)).r - rock(p - vec2(0.0, 0.16)).r)).y, flatness = smoothstep(0.50, 0.70, n.y); vec2 a = vec2(p.x - p.y, q.y); float s0 = swell(a), sx = swell(a + vec2(0.03, 0.0)), sy = swell(a + vec2(0.0, 0.03)), steep = 1.0 - flatness; n = normalize(n + (vec3(1.0, 0.0, -1.0) * (s0 - sx) * 0.7 + vec3(0.0, s0 - sy, 0.0)) * 2.6 * steep); ao *= mix(1.0, 0.6 + 0.4 * s0, steep); vec4 v = lumps(vec2(a.x * 0.95 + vn(a * 1.3) * 0.5, a.y * 1.6 + vn(a * 0.9 + 4.0) * 0.5)); c = mix(uC[11], uC[10], 0.30 + 0.70 * mix(vn(p * 1.4), fract(v.y * 43.0), steep)); if (uWall > 0.5) { vec2 z = uWall > 1.5 ? vec2(1.23, 0.92) : vec2(0.62, 0.345), o = a / z; if (uWall < 1.5) o.x += 0.5 * mod(floor(o.y), 2.0); vec3 k = slabs(o, z); n = normalize(vec3((k0 - kx) / e, 1.0, (k0 - kz) / e)); c = mix(uC[11], uC[10], mix(0.6, 0.15 + 0.85 * k.y, steep)); ao = mix(1.0, (0.6 + 0.4 * smoothstep(0.0, 0.5, q.y)) * (0.45 + 0.55 * smoothstep(0.004, 0.035, k.x)), steep); gloss = uWall > 1.5 ? 0.4 : 0.12; if (uWall > 1.5 && steep > 0.5) { c *= 0.92 + 0.16 * smoothstep(0.06, 0.08, k.x); if (q.y > 1.2 && q.y < 1.34) c = vec3(0.62, 0.26, 0.06); } }   // blocks in courses, or plates with a stripe along them
@@ -61223,7 +61473,7 @@ const LandRig = (() => {
   let gpu = null;
   function open() {
     const r = CharRig.renderer(); if (!r) return null; if (gpu) return gpu;
-    const u = { uMap: { value: null }, uBeds: { value: null }, uSize: { value: [1, 1] }, uRect: { value: [0, 0, 1, 1] }, uTop: { value: 1 }, uRim: { value: 0 }, uHigh: { value: null }, uPeak: { value: 0 }, uCave: { value: 0 }, uWall: { value: 0 }, uHaze: { value: [0, 0, 0] }, uFoam: { value: [1, 1, 1] }, uSnow: { value: 2.9 }, uFall: { value: new Float32Array(16) }, uStair: { value: new Float32Array(16) }, uC: { value: new Float32Array(48) } };
+    const u = { uMap: { value: null }, uBeds: { value: null }, uSize: { value: [1, 1] }, uRect: { value: [0, 0, 1, 1] }, uTop: { value: 1 }, uRim: { value: 0 }, uHigh: { value: null }, uPeak: { value: 0 }, uCave: { value: 0 }, uWall: { value: 0 }, uHaze: { value: [0, 0, 0] }, uFoam: { value: [1, 1, 1] }, uSnow: { value: 2.9 }, uFall: { value: new Float32Array(16) }, uStair: { value: new Float32Array(16) }, uC: { value: new Float32Array(54) }, uQuay: { value: 0 }, uIce: { value: 0 } };
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, depthTest: false, depthWrite: false, blending: THREE.NoBlending })); mesh.frustumCulled = false; const scene = new THREE.Scene(); scene.add(mesh);
     return gpu = { r, u, scene, cam: new THREE.OrthographicCamera(), mesh };
   }
@@ -61241,11 +61491,11 @@ const LandRig = (() => {
     const put = q => { if (done.has(q)) return; done.add(q); wait.get(q).forEach(put); out.push(q); }; left.forEach(put); return out;
   }
   function* stage(P, S) {                                             // yields between its steps; returns what draws the land
-    const { def, view: V } = P, near = v => round(v * S) / S, M = yield* mapOf(P), G = GROUNDS[def.earth || def.world], Texture = new THREE.WebGLRenderTarget(1, 1).texture.constructor, tex = (d, w, h, f, type = 1009, format = 1023) => { const t = new Texture(); Object.assign(t, { isDataTexture: true, format, image: { data: d, width: w, height: h }, type, generateMipmaps: false, flipY: false, unpackAlignment: 1, magFilter: f, minFilter: f, needsUpdate: true }); return t; }, dug = new Uint8Array(P.w * P.h * 4), data = M.data.length + M.high.length * 2 + dug.length, foam = G.foam || [1, 1, 1], white = (r, g, b, a) => 'rgba(' + [r, g, b].map((v, i) => min(255, round(v * foam[i]))) + ',' + a + ')', map = tex(M.data, M.w, M.h, THREE.LinearFilter), high = tex(M.high, M.highW, M.highH, THREE.LinearFilter, 1016, 1030), haze = [16, 8, 0].map(k => (G.haze >> k & 255) / 255), fog = 'rgb(' + haze.map(v => round(v * 255)) + ')', beds = tex(dug, P.w, P.h, 1003), colours = [...G.grass, 0, ...G.earth, ...G.stone, ...G.rock, ...G.soil, ...G.water].flatMap(rgb);
+    const { def, view: V } = P, near = v => round(v * S) / S, M = yield* mapOf(P), G = GROUNDS[def.earth || def.world], Texture = new THREE.WebGLRenderTarget(1, 1).texture.constructor, tex = (d, w, h, f, type = 1009, format = 1023) => { const t = new Texture(); Object.assign(t, { isDataTexture: true, format, image: { data: d, width: w, height: h }, type, generateMipmaps: false, flipY: false, unpackAlignment: 1, magFilter: f, minFilter: f, needsUpdate: true }); return t; }, dug = new Uint8Array(P.w * P.h * 4).map((_, i) => def.ice && i % 4 === 2 && P.ground((i >> 2) % P.w, floor((i >> 2) / P.w)) === 'ice' ? 255 : 0), data = M.data.length + M.high.length * 2 + dug.length, foam = G.foam || [1, 1, 1], white = (r, g, b, a) => 'rgba(' + [r, g, b].map((v, i) => min(255, round(v * foam[i]))) + ',' + a + ')', map = tex(M.data, M.w, M.h, THREE.LinearFilter), high = tex(M.high, M.highW, M.highH, THREE.LinearFilter, 1016, 1030), haze = [16, 8, 0].map(k => (G.haze >> k & 255) / 255), fog = 'rgb(' + haze.map(v => round(v * 255)) + ')', beds = tex(dug, P.w, P.h, 1003), colours = [...G.grass, 0, ...G.earth, ...G.stone, ...G.rock, ...G.soil, ...G.water, ...G.ice || G.water.concat(0)].flatMap(rgb);
     // whether rock may stand in this part of the picture: only there the shader looks for it
     const aloft = (x, y, w, h) => { for (let v = y; v <= y + h + 20; v += 20) for (let u = x; u <= x + w + 20; u += 20) for (let k = 0; k <= M.peak; k += 0.3) { const p = V.from(u, v, P.top + k); if (P.crag(p.x / T, p.y / T) > 0) return true; } return false; };
     function ground(cv, X, Y, [a, b, w, h], S) {                      // the bare ground of the part a, b, w, h of a canvas whose corner is X, Y, at S canvas px for each px
-      const g = open(); if (!g) return false; const { r, u } = g, C = r.domElement; u.uMap.value = map; u.uBeds.value = beds; u.uHigh.value = high; u.uPeak.value = M.peak && aloft(X + a / S, Y + b / S, w / S, h / S) ? M.peak : 0; u.uCave.value = def.cave ? 1 : 0; u.uWall.value = WALLS[def.walls] || 0; u.uHaze.value = haze; u.uFoam.value = foam; u.uSnow.value = G.snow === undefined ? 2.9 : G.snow; u.uFall.value.fill(0); P.falls.forEach((q, i) => u.uFall.value.set([q.x0, q.x1, q.y, q.low], i * 4)); u.uSize.value = [P.w, P.h]; u.uRect.value = [X + a / S, Y + b / S, 1 / S, h]; u.uTop.value = P.top; u.uRim.value = def.rim || 0; u.uStair.value.fill(0); P.stairs.forEach((q, i) => u.uStair.value.set([q[0], q[1], q[2] + 1, q[3] + 1], i * 4)); u.uC.value.set(colours);
+      const g = open(); if (!g) return false; const { r, u } = g, C = r.domElement; u.uMap.value = map; u.uBeds.value = beds; u.uHigh.value = high; u.uPeak.value = M.peak && aloft(X + a / S, Y + b / S, w / S, h / S) ? M.peak : 0; u.uCave.value = def.cave ? 1 : 0; u.uWall.value = WALLS[def.walls] || 0; u.uQuay.value = def.edge === 'stone' ? 1 : 0; u.uIce.value = def.ice ? 1 : 0; u.uHaze.value = haze; u.uFoam.value = foam; u.uSnow.value = G.snow === undefined ? 2.9 : G.snow; u.uFall.value.fill(0); P.falls.forEach((q, i) => u.uFall.value.set([q.x0, q.x1, q.y, q.low], i * 4)); u.uSize.value = [P.w, P.h]; u.uRect.value = [X + a / S, Y + b / S, 1 / S, h]; u.uTop.value = P.top; u.uRim.value = def.rim || 0; u.uStair.value.fill(0); P.stairs.forEach((q, i) => u.uStair.value.set([q[0], q[1], q[2] + 1, q[3] + 1], i * 4)); u.uC.value.set(colours);
       if (C.width < w || C.height < h) r.setSize(max(w, C.width), max(h, C.height), false); r.setRenderTarget(null); r.setScissorTest(false); r.setViewport(0, 0, w, h); r.clear(); r.render(g.scene, g.cam); cv.getContext('2d').drawImage(C, 0, C.height - h, w, h, a, b, w, h); return CharRig.available();
     }
     // a thing with its picture: foot, the floor it takes; at, dark: what its picture and its shadow cover
@@ -61254,9 +61504,11 @@ const LandRig = (() => {
     function embers() { const out = [], n = def.rim || 0; for (let y = -n; y < P.h + n; y += 3) for (let x = -n + (y / 3 & 1) * 2; x < P.w + n; x += 4) if (P.ground(x, y) === 'water') { const p = V.to((x + 0.5) * T, (y + 0.5) * T, 0); out.push({ x: p.x, y: p.y, r: 120, c: G.hot }); } return out; }
     // What reaches into each square of the picture. up() takes a thing in, down() takes it out; false without a graphics card.
     const things = new Map(), sails = new Set(), smoke = new Set(), glows = new Set(), lamps = new Set(G.hot && !def.cave ? embers() : []), heap = new Map(), cell = (i, j) => i * 4096 + j, none = [], cells = (q, f) => { const b = q.at, d = q.dark || b, k = v => floor(v / CH); for (let j = k(min(b.y, d.y)); j <= k(max(b.y + b.h, d.y + d.h)); j++) for (let i = k(min(b.x, d.x)); i <= k(max(b.x + b.w, d.x + d.w)); i++) f(cell(i, j)); };
+    // Where a light is seen a second time: in the first open water below it on the screen, not far off, the deeper the higher it hangs. Null: nowhere.
+    const doubled = (x, y, foot) => { for (let d = 8; d < 330; d += 12) { const p = V.from(x, foot + d, -WET), u = floor(p.x / T), v = floor(p.y / T); if (P.ground(u, v) === 'water' && !P.upper(u, v)) return { y: foot + d + 16 + min(60, (foot - y) * 0.5), k: 1 - d / 420 }; } return null; };
     function up(t) {
       const pic = t.id === 'ship' ? parked(t, S) : picture(t.id, t.many, t.q, def.world, S); if (!pic) return false; const q = stand(pic, t.at.x, t.at.y, t.box.lift, t.box); q.t = t; q.mist = P.mist((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2); q.own = []; const own = (set, v) => { set.add(v); q.own.push([set, v]); };
-      if (t.P.glow) own(glows, { x: q.x, y: q.y - t.P.glow[1] * UNIT * V.up[1], r: t.P.glow[2], col: t.P.glow[0], beam: t.P.beam }); for (const m of pic.smoke) own(smoke, { x: q.x + m.x, y: q.y + m.y }); for (const m of pic.lights || none) own(lamps, { x: q.x + m.x, y: q.y + m.y, r: m.r, c: m.c });
+      if (t.P.glow) own(glows, { x: q.x, y: q.y - t.P.glow[1] * UNIT * V.up[1], r: t.P.glow[2], col: t.P.glow[0], beam: t.P.beam }); for (const m of pic.smoke) own(smoke, { x: q.x + m.x, y: q.y + m.y }); for (const m of pic.lights || none) own(lamps, { x: q.x + m.x, y: q.y + m.y, r: m.r, c: m.c, deep: doubled(q.x + m.x, q.y + m.y, q.y) });
       const d = t.P.model && t.P.model.turn; if (d) { const W = VIEWS[t.q], [a, b, c] = d.at, flat = BldgRig.picture(d, S, { id: 'flat' + t.q, right: [1, 0, 0], up: [0, 1, 0], eye: [0, 0, 1], sun: W.sun, soft: 0.07 }); if (!flat) return false; own(sails, { flat, rate: d.rate, x: q.x + (a * W.right[0] + c * W.right[2]) * UNIT, y: q.y - (a * W.up[0] + b * W.up[1] + c * W.up[2]) * UNIT, m: d.side ? [-W.right[2], W.up[2], 0, W.up[1]] : [W.right[0], -W.up[0], 0, W.up[1]] }); }
       things.set(t, q); cells(q, K => { if (!heap.has(K)) heap.set(K, []); heap.get(K).push(q); }); return true;
     }
@@ -61311,6 +61563,13 @@ const LandRig = (() => {
     const dot = d => [V.right, V.up, V.eye].map(q => d[0] * q[0] + d[1] * q[1] + d[2] * q[2]), KEY = dot(SUN), SKY = dot(norm([0.5, 1, -0.3])), covers = new Set();
     const hides = HallRig.hides, stone = { x: 0, y: 0, w: 104, h: 128 }, veil = soft(stone.w * S, stone.h * S, () => {}), mask = veil.getContext('2d');
     // The falls as they are now: two sheets of streaks that run down at their own speeds, and foam where they land.
+    // Something long that goes round under the ice: seen where the ice is clear and nothing stands before it.
+    const loop = def.under && def.under.map((p, i, l) => { const q = l[(i + 1) % l.length]; return [p, q, hypot(q[0] - p[0], q[1] - p[1])]; }), round_ = loop && loop.reduce((n, q) => n + q[2], 0), shape = loop && soft(96, 64, (g, w, h) => radial(g, w, h, [[0, 'rgba(8,18,52,.62)'], [0.55, 'rgba(8,18,52,.4)'], [1, 'rgba(8,18,52,0)']]));
+    const alongIt = s => { s = (s % round_ + round_) % round_; for (const [p, q, n] of loop) { if (s < n) return [lerp(p[0], q[0], s / n), lerp(p[1], q[1], s / n)]; s -= n; } return loop[0][0]; };
+    function below(g, x, y, t, view) {
+      for (let i = 17; i >= 0; i--) { const s = t * 0.42 - i * 0.5, [a, b] = alongIt(s - 1.2), [c, d] = alongIt(s + 1.2), sway = 0.3 * sin(s * 1.5), u = (a + c) / 2 + sway, v = (b + d) / 2 - sway; if (P.ground(floor(u), floor(v)) !== 'ice') continue; const p = V.to(u * T, v * T), n = (i ? 46 - i * 2 : 54), at = { x: p.x - n * 0.5, y: p.y - n * 0.25, w: n, h: n * 0.5 };
+        if (!shown(p.x, p.y, n, view) || (heap.get(cell(floor(p.x / CH), floor(p.y / CH))) || none).some(q => !q.t.P.walk && meet(q.at, at))) continue; g.drawImage(shape, x + p.x - n, y + p.y - n * 0.55, n * 2, n * 1.1); }
+    }
     let clouds = null; const shown = (x, y, n, b) => x > b.x - n && x < b.x + b.w + n && y > b.y - n && y < b.y + b.h + n;
     function falling(g, x, y, t, view) {
       for (const f of P.falls) { const a = V.to(f.x0 * T, (f.y + 0.1) * T, f.high), b = V.to(f.x1 * T, (f.y + 0.1) * T, f.high), low = f.low || -WET, long = (f.high - low) * UNIT * V.up[1]; if (!shown((a.x + b.x) / 2, a.y + long / 2, long / 2 + 70, view)) continue;
@@ -61324,7 +61583,7 @@ const LandRig = (() => {
       get pics() { return [...[...things.values(), ...plants.values()].map(q => q.pic), ...[...sails].map(q => q.flat), ...P.kept]; },
       // The beds as they are: [[x, y, { wet, crop: its name and how far it is 0..2, or null, cover: what lies on it, or none }], ...], all that are dug
       tend(list) {
-        let change = false; const left = new Set(told.keys()), put = (x, y, b, v, key) => { change = true; if (b) told.set(key, v); else told.delete(key); dug.set([b ? 255 : 0, b && b.wet ? 255 : 0, 0, 255], key * 4); plants.delete(key); plants.delete(-1 - key);
+        let change = false; const left = new Set(told.keys()), put = (x, y, b, v, key) => { change = true; if (b) told.set(key, v); else told.delete(key); dug.set([b ? 255 : 0, b && b.wet ? 255 : 0, dug[key * 4 + 2], 255], key * 4); plants.delete(key); plants.delete(-1 - key);
           if (b && b.cover) { const pic = picture(b.cover, 0, 0, def.world, S), lies = !PIECES[b.cover].over, at = lies ? y * T : (y + 1) * T - 2; if (pic) plants.set(-1 - key, stand(pic, (x + 0.5) * T, (y + 0.5) * T, 0, { x0: x * T + 4, x1: (x + 1) * T - 4, y0: at, y1: at + 2, high: 0.05 })); }   // ash and cracks under the crop, vines over it
           if (b && b.crop) { const pic = grown(b.crop); if (pic) plants.set(key, stand(pic, (x + 0.5) * T, (y + 0.5) * T, 0, { x0: x * T + 4, x1: (x + 1) * T - 4, y0: y * T + 4, y1: (y + 1) * T - 4, high: 0.3 })); } const p = V.to((x + 0.5) * T, (y + 0.5) * T); touch({ x: p.x - 46, y: p.y - 52, w: 108, h: 80 }); };
         for (const [x, y, b] of list) { const v = (b.wet ? 'w' : 'd') + (b.crop || '') + ' ' + (b.cover || ''), key = y * P.w + x; left.delete(key); if (told.get(key) !== v) put(x, y, b, v, key); } for (const key of left) put(key % P.w, floor(key / P.w), null, '', key);
@@ -61342,7 +61601,7 @@ const LandRig = (() => {
           for (const [i, j] of here.map(q => [q, held(q)]).sort((a, b) => a[1] - b[1]).map(q => q[0])) { let c = square(i, j); if (!c || c.todo.length) { if (performance.now() - t0 > TURN || !bake(i, j, true)) { left++; continue; } c = square(i, j); } put(c); } if (!left) drop();
         } else for (const [i, j] of here) { let c = square(i, j); if (!c || c.todo.length) { if (!bake(i, j, true)) continue; c = square(i, j); } put(c); }
         if (def.cave && hero) { const p = P.see(hero.x - x, hero.y - y); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.30 + 0.02 * sin(t * 9) * sin(t * 5.3); g.drawImage(halo(0xd8924c), x + p.x - 190, y + p.y - 120, 380, 240); g.restore(); }   // the lamp the hero carries
-        falling(g, x, y, t, view);
+        falling(g, x, y, t, view); if (loop) below(g, x, y, t, view);
         for (const q of sails) { g.save(); g.translate(x + q.x, y + q.y); g.transform(...q.m, 0, 0); g.rotate(t * q.rate); q.flat.draw(g, 0, 0); g.restore(); }
         if (grain > 0.7) { g.save(); g.globalCompositeOperation = 'lighter'; for (const [u, v, w, dx, dy] of drift) { const f = (t * 0.16 * (0.7 + w * 0.6) + w) % 1, p = V.to((u + dx * (f - 0.5) * 1.6) * T, (v + dy * (f - 0.5) * 1.6) * T, -WET); if (p.x < x0 - 30 || p.x > x0 + g.canvas.width / m.a + 30 || p.y < y0 - 30 || p.y > y0 + g.canvas.height / m.d + 30) continue; g.globalAlpha = 0.34 * sin(f * PI) ** 2; const a = Math.atan2((dx + dy) * B1, (dx - dy) * A1), n = 13 + 12 * w; g.save(); g.translate(x + p.x, y + p.y); g.rotate(a); g.drawImage(glint, -n, -1.6, n * 2, 3.2); g.restore(); } g.restore(); }   // from far off the small things rest
         clouds = null; if (sky && k0 < 1) { const p = g.createPattern(sky, 'repeat'), k = 3.4, u = t * 9, v = t * 4.5; clouds = (g, x, y, b) => { g.save(); g.globalAlpha = 1 - k0; g.translate(x + u, y + v); g.scale(k, k * 0.6); g.fillStyle = p; g.fillRect((b.x - u) / k, (b.y - v) / k / 0.6, b.w / k, b.h / k / 0.6); g.restore(); }; clouds(g, x, y, view); }   // the shadows of clouds
@@ -61362,7 +61621,7 @@ const LandRig = (() => {
       shine(x, y, t, night = 0) { if (def.cave) return { key: [2.0, 1.7, 1.32], dir: SKY, key2: [0.10, 0.20, 0.24], dir2: KEY, amb: [0.62, 0.60, 0.64], grit: 0.35, casts: [], sun: 0 }; const sun = sunAt(x, y) * (1 - night), k = 0.10 + 0.90 * max(sun, night * 0.8); return { key: [1.75 * k, 1.56 * k, 1.28 * k], dir: KEY, key2: [0.16, 0.20, 0.27], dir2: SKY, amb: [0.47, 0.48, 0.52], grit: 0.35, casts: [], sun }; },
       // After dark, over the tint: warm light round every lamp and lit window. pools(f): f for each in view, to thin the tint there.
       pools(view, f) { for (const q of lamps) if (shown(q.x, q.y, 160, view)) f(q.x, q.y, q.r); },
-      drawLamps(g, x, y, night, t, view) { g.save(); g.globalCompositeOperation = 'lighter'; for (const q of lamps) { if (!shown(q.x, q.y, 160, view)) continue; const n = q.r * 0.9, c = q.c.map(v => round(255 * min(1, v / max(...q.c)))); g.globalAlpha = 0.5 * night * (0.92 + 0.08 * sin(t * 3 + q.x)); g.drawImage(halo(c[0] << 16 | c[1] << 8 | c[2]), x + q.x - n, y + q.y - n * 0.8, n * 2, n * 1.6); } g.restore(); },
+      drawLamps(g, x, y, night, t, view) { g.save(); g.globalCompositeOperation = 'lighter'; for (const q of lamps) { if (!shown(q.x, q.y, 160, view)) continue; const n = q.r * 0.9, c = q.c.map(v => round(255 * min(1, v / max(...q.c)))); g.globalAlpha = 0.5 * night * (0.92 + 0.08 * sin(t * 3 + q.x)); g.drawImage(halo(c[0] << 16 | c[1] << 8 | c[2]), x + q.x - n, y + q.y - n * 0.8, n * 2, n * 1.6); const e = q.deep; if (e) { const sway = 1.5 * sin(t * 1.7 + q.y); for (let i = 0; i < 4; i++) { g.globalAlpha = night * e.k * (1 - i * 0.17) * (0.85 + 0.15 * sin(t * 2.3 + i * 1.9 + q.x)); g.drawImage(halo(c[0] << 16 | c[1] << 8 | c[2]), x + q.x - 25 + i * 3 + sway * (i % 2 ? 1 : -1), y + e.y - 16 + i * 17, 50 - i * 6, 32); } } } g.restore(); },
       drawNight(g, x, y, k0, t = 0) {
         const m = g.getTransform(), view = { x: -m.e / m.a - x, y: -m.f / m.d - y, w: g.canvas.width / m.a, h: g.canvas.height / m.d };
         for (const f of P.falls) { const p = V.to((f.x0 + f.x1) / 2 * T, (f.y + 0.5) * T, f.low); if (shown(p.x, p.y, 130, view)) for (let i = 0; i < 9; i++) { const k = (t * 0.11 + i / 9) % 1, n = 20 + 46 * k; g.globalAlpha = 0.30 * sin(k * PI); g.drawImage(froth, x + p.x + (rand(i, 41) - 0.5) * 80 + sin(t * 0.4 + i) * 8 - n, y + p.y - 6 - k * 58 - n * 0.7, n * 2, n * 1.4); } }
@@ -61398,10 +61657,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LandRig;
 // land_wilds.js — wild land without end: areas for land_areas.js, laid out from a seed in the kinds of content/wilds.js. Pure: no DOM, no
 // world state, and dice of its own. The same seed is the same land, whoever asks and whenever.
 //
-//   of({ seed, world, at, from: { area, way, x }, shut })   { seeded, ways } for a layout. The wilds are a grid of areas of one size that goes on for
+//   of({ seed, world, at, from: { area, way, x }, shut, ice })   { seeded, ways } for a layout. The wilds are a grid of areas of one size that goes on for
 //               ever to the back and to both sides. at: the front left corner of its first area on the map of the world, tiles; there `from`,
 //               a made area with its way, leads in, at its own tile x of the first one. shut: [[i0, j0, i1, j1], ...], places of the grid
-//               where something made lies already
+//               where something made lies already. ice: the rule (land_caves.js) of an area with a frozen lake
 //   seeded(id, seed)     the area, or null. What lies at its edges comes from the world's seed and its place alone, so both sides of a way
 //               agree, whatever else an area was changed under
 //   ways(id)    only its ways, for whoever looks for a route
@@ -61432,7 +61691,7 @@ const LandWilds = (() => {
     const home = ([i, j]) => ['', 'Close to ', 'Not far from ', 'A good walk from ', 'A long way from '][min(4, max(1, Math.abs(i) + j + 1 >> 1))] + 'home, which lies to the ' + HallView.bearing(-i, j + 1) + '.';
     function seeded(id, seed) {
       const at = spot(id); if (!at || !there(...at)) return null; const [i, j] = at, own = seed === undefined ? mix(o.seed, i, j) : seed, k = dice(o.seed, i, floor(j / KINDS.length), 4).mixed(KINDS)[j % KINDS.length];
-      return { ...lay(WILDS[k], ways(i, j), own), id, world: o.world, kind: k, about: home(at), at: [o.at[0] + i * W, o.at[1] - (j + 1) * H], seed: own, lot: ((i + j) % GUESTS.length + GUESTS.length) % GUESTS.length };
+      const def = lay(WILDS[k], ways(i, j), own); return { ...def, ...(def.ice.length ? { rule: o.ice } : null), id, world: o.world, kind: k, about: home(at), at: [o.at[0] + i * W, o.at[1] - (j + 1) * H], seed: own, lot: ((i + j) % GUESTS.length + GUESTS.length) % GUESTS.length };
     }
     return { seeded, ways: id => { const at = spot(id); if (!at || !there(...at)) return {}; if (!known.has(id)) { if (known.size > 400) known.clear(); known.set(id, ways(...at)); } return known.get(id); } };
   }
@@ -61440,7 +61699,7 @@ const LandWilds = (() => {
   // One area of the kind K between its ways. Whatever one is meant to reach lies on a way of its own or at the side of one; water is bridged where a way
   // meets it, and what grows keeps off (salt, airy, clear).
   function lay(K, ways, seed) {
-    const d = dice(seed), rows = Array.from({ length: H }, () => new Array(W).fill('.')), paths = [], streams = [], held = [], things = [], stairs = [], clear = [], sites = [], wayside = [], hub = [d.int(24, 33) + 0.5, d.int(20, 26) + 0.5], lines = r => paths.map(([, w, ...p]) => [w + r, p]);
+    const d = dice(seed), rows = Array.from({ length: H }, () => new Array(W).fill('.')), paths = [], streams = [], ice = [], held = [], things = [], stairs = [], clear = [], sites = [], wayside = [], hub = [d.int(24, 33) + 0.5, d.int(20, 26) + 0.5], lines = r => paths.map(([, w, ...p]) => [w + r, p]);
     const wide = K.way === 'stone' ? 0.9 : 1, road = (...p) => paths.push([K.way, wide, ...p]), upper = (x, y) => rows[min(H - 1, max(0, y))][min(W - 1, max(0, x))] === '^', dry = (x, y, r) => streams.every(([w, ...p]) => away(p, x, y) > w + r);
     // Free ground, tiles x0..x1, y0..y1: on one level, dry, inside, off every way by `gap` and off whatever holds its place.
     const free = (x0, y0, x1, y1, gap = 0.6, up = false) => { if (x0 < 2 || y0 < 2 || x1 > W - 3 || y1 > H - 3 || held.some(q => x0 <= q[2] && x1 >= q[0] && y0 <= q[3] && y1 >= q[1])) return false; const L = lines(gap); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (upper(x, y) !== up || !dry(x + 0.5, y + 0.5, 1.2) || L.some(([r, p]) => away(p, x + 0.5, y + 0.5) < r)) return false; return true; };
@@ -61457,7 +61716,7 @@ const LandWilds = (() => {
     for (const k in ways) { const p = ends[k](ways[k].at), q = ford && ford.side === k ? ford.near : p[1], n = k === 'north' || k === 'south', mid = [(q[0] + hub[0]) / 2 + (n ? d.up(-3, 3) : 0), (q[1] + hub[1]) / 2 + (n ? 0 : d.up(-3, 3))]; road(p[0], q, mid, hub); }
     if (ford && !ways[ford.side]) road(ford.over, ford.near, [(ford.near[0] + hub[0]) / 2, (ford.near[1] + hub[1]) / 2], hub);
     if (hill) { const x = d.int(5, hill.w - 6); stairs.push([x, hill.h - 4, x + 2, hill.h - 1]); road([x + 1.5, hill.h + 1.5], [x + 1.5, hill.h + 5], hub); held.push([x - 1, hill.h - 5, x + 3, hill.h + 2]); }
-    if (water === 'lake') for (let n = 0; n < 60; n++) { const r = d.up(2.2, 3.6), l = d.up(1, 3.5), x = d.int(7, W - 9), y = d.int(12, H - 8), R = Math.ceil(r + l + 1.6); if (!free(x - R, y - R, x + R, y + R, 0.8)) continue; streams.push([r, [x - l, y + d.up(-1, 1)], [x, y], [x + l, y + d.up(-1, 1)]]); break; }
+    if (water === 'lake' || water === 'ice') for (let n = 0; n < 60; n++) { const r = d.up(2.2, 3.6), l = d.up(1, 3.5), x = d.int(7, W - 9), y = d.int(12, H - 8), R = Math.ceil(r + l + 1.6); if (!free(x - R, y - R, x + R, y + R, 0.8)) continue; (water === 'ice' ? ice : streams).push([r, [x - l, y + d.up(-1, 1)], [x, y], [x + l, y + d.up(-1, 1)]]); if (water === 'ice') held.push([x - R, y - R, x + R, y + R]); break; }
     // ── where a building met by chance can stand: a clearing a few steps off a way, its door towards the way
     const along = () => { const [, , ...p] = d.of(paths), n = d.int(0, p.length - 2), t = d.f(); return [p[n][0] + (p[n + 1][0] - p[n][0]) * t, p[n][1] + (p[n + 1][1] - p[n][1]) * t]; };
     for (let n = 0; n < 200 && !wayside.length; n++) {
@@ -61474,7 +61733,7 @@ const LandWilds = (() => {
     // ── what grows
     const [n, close, patch] = K.groves, all = [0, 0, W - 1, H - 1], woods = [[...all, K.thick, K.trees, 1.1, 1], [...all, K.rocks, [K.rock || 'boulder'], 0.9, 1], [...all, K.lush, K.low, 0.3]]; for (let m = 0; m < n; m++) { const x = d.int(3, W - 18), y = d.int(3, H - 15); woods.push([x, y, x + d.int(9, 15), y + d.int(7, 12), close, patch, 1.1, 1]); }
     if (streams.length) woods.push([-10, -10, W + 9, H + 9, 0.4, ['reeds']]); for (const q of [[-15, -15, W + 14, -1], [-15, H, W + 14, H + 14], [-15, 0, -1, H - 1], [W, 0, W + 14, H - 1]]) woods.push([...q, 0.48, [...K.trees, ...(K.edge || ['oak', 'pine'])], 1.2]);
-    return { name: title, w: W, h: H, rim: RIM, sight: [-10, -10, W + 10, H + 10], top: 1.2, start: { x: floor(hub[0]), y: floor(hub[1]) }, fleeting: 1, salt: 100 + seed % 99991 * 100, airy: 1, rows: rows.map(r => r.join('')), stairs, streams, paths, ways, sites, things, clear, wayside, woods, saplings: K.saplings };
+    return { name: title, w: W, h: H, rim: RIM, sight: [-10, -10, W + 10, H + 10], top: 1.2, start: { x: floor(hub[0]), y: floor(hub[1]) }, fleeting: 1, salt: 100 + seed % 99991 * 100, airy: 1, rows: rows.map(r => r.join('')), stairs, streams, ice, paths, ways, sites, things, clear, wayside, woods, saplings: K.saplings };
   }
 
   function met(def, day, rec) {
@@ -61721,7 +61980,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LandVault;
 //   rule   what a cave does by itself, for one made by hand as well (def.rule): its own data and one function tick(q), called with every
 //          step of whoever is in it. q: { R the rule, t seconds since one came in, dt, hour, x, y the hero in tiles, go: [x, y] his step
 //          -1..1, which may be changed, stand: { name: [piece, x, y, { kind }] } what the rule has standing there, which may be changed
-//          and shuts the way if the piece does, mem: {} its own memory for this stay, say(text) }. Nothing is ever set on the hero.
+//          and shuts the way if the piece does, mem: {} its own memory for this stay, say(text), ground(x, y), free(x, y): what a tile is, and
+//          whether one can stand on it, halt: set to 1, the walk that was ordered is over, glide: 1 while he moves without his feet }. Nothing is ever set on the hero.
+//          An area under the sky may have one as well.
 const LandCaves = (() => {
   'use strict';
   const range = (n, f) => Array.from({ length: n }, (_, i) => f(i)), NAMES = { ore: 'Ore', crystal: 'Crystal', rubble: 'Rubble' };
@@ -64750,8 +65011,8 @@ const OVERWORLD = (() => {
   function lightCave(world) { const { plan } = world.room; world.E = [...world.E.filter(e => !e.glim), ...[...plan.things, ...plan.placed.values()].filter(t => t.P.glow).map(t => ({ kind: 'deco', glim: 1, light: t.P.glow[2], x: t.at.x, y: t.at.y }))]; }
   // The rule of this cave, if it has one (land_caves.js says what it may do).
   function tickRule(dt) {
-    const R = w.room.plan.def.rule, p = w.player, x = p.x / T, y = p.y / T; if (!R) return; const q = w.ruled = w.ruled || { R, t: 0, stand: {}, mem: {}, say: text => say(text, '#cfd8ff', 3) };
-    Object.assign(q, { t: q.t + dt, dt, hour: w.sv.time, x, y, go: [p.vx, p.vy] }); R.tick(q); [p.vx, p.vy] = q.go; const now = JSON.stringify(q.stand); if (q.now === now) return;
+    const R = w.room.plan.def.rule, p = w.player, x = p.x / T, y = p.y / T; if (!R) return; const q = w.ruled = w.ruled || { R, t: 0, stand: {}, mem: {}, say: text => say(text, '#cfd8ff', 3), ground: w.room.plan.ground, free: (a, b) => walkable(w, a, b) };
+    Object.assign(q, { t: q.t + dt, dt, hour: w.sv.time, x, y, go: [p.vx, p.vy] }); R.tick(q); [p.vx, p.vy] = q.go; if (q.halt) { q.halt = 0; p.path = null; p.wpT = 0; p.wpD = null; p.queue = null; if (p.act && Math.hypot(p.act.x - p.x, p.act.y - p.y) > p.act.range) p.act = null; } const now = JSON.stringify(q.stand); if (q.now === now) return;
     const here = Object.values(q.stand).some(([id, a, b]) => !LandPieces.PIECES[id].walk && Math.hypot(a + 0.5 - x, b + 0.5 - y) < 1); if (!here) { q.now = now; q.stands = JSON.parse(now); rebuildSolid(w); }   // nothing is set on the hero: it waits until they have gone on
   }
   const isGone = (world, e) => !!e.in || !!((e.kind === 'node' || e.kind === 'site') && world.sv.gone[e.id]);
@@ -64837,8 +65098,10 @@ const OVERWORLD = (() => {
     }
     return out;
   }
+  // Nobody goes over smooth ice who can go round it.
   function findTilePath(world, fx, fy, tx, ty, only) {
-    if (!inMap(tx, ty)) return null;
+    if (!inMap(tx, ty)) return null; const P = world.room && world.room.plan;
+    if (!only && P && P.def && P.def.ice && [[fx, fy], [tx, ty]].every(q => P.ground(...q) !== 'ice')) { const dry = findTilePath(world, fx, fy, tx, ty, (x, y) => P.ground(x, y) !== 'ice'), end = dry && dry[dry.length - 1]; if (dry && (!end || Math.abs(end.x / T - tx - 0.5) + Math.abs(end.y / T - ty - 0.5) < 2.1)) return dry; }
     const goal = new Set();
     if (walkable(world, tx, ty)) goal.add(idx(tx, ty));
     else for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (walkable(world, tx + dx, ty + dy)) goal.add(idx(tx + dx, ty + dy));
@@ -66425,7 +66688,7 @@ const OVERWORLD = (() => {
     }
     const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42) / far(); }
     const h0 = e.way ? 0 : q.plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T);
-    for (let i = 24; i >= 0; i--) { const h = h0 + b.high * i / 24, p = q.plan.view.from(at.x - q.x, at.y - q.y, h); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return 1 - h * 0.01; } return 9;   // of two the finger goes through, the one before the other
+    for (let i = 24; i >= 0; i--) { const h = h0 + b.high * i / 24, p = q.plan.view.from(at.x - q.x, at.y - q.y, h); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return (e.kind === 'node' ? 1.02 : 1) - h * 0.01; } return 9;   // of two the finger goes through, the one before the other, and a tree or a rock last
   }
   function spriteBox(e) { if (e.pic) { const q = e.pic, x0 = (e.tx - q.left) * T, y1 = (e.ty + 1) * T; return { x0, x1: x0 + q.fw * T, y0: y1 - q.top, y1, w: q.fw * T, h: q.top }; } const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
   function entH(e) { return e.h || 64; }
@@ -67743,7 +68006,7 @@ const OVERWORLD = (() => {
     const moved = Math.hypot(p.x - ox, p.y - oy);
     if (job) job.step -= Math.max(moved, spd * dt * 0.8);   // blocked: give up soon
     if (p.swing && (job || p.swing.u > 0.4)) faceToward(p, p.swing.a.x, p.swing.a.y);
-    if (dt > 0) p.speed += (moved / dt - p.speed) * Math.min(1, dt * 20);
+    if (dt > 0) p.speed += ((w.ruled && w.ruled.glide ? 0 : moved) / dt - p.speed) * Math.min(1, dt * 20);
     p.heading += Math.atan2(Math.sin(p.headTo - p.heading), Math.cos(p.headTo - p.heading)) * Math.min(1, dt * 16);
     p.walking = p.speed > 8;
     if (!p.walking) { p.gait = 0; p.foot = null; if (!moved) p.speed = 0; }

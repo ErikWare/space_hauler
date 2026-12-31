@@ -53,7 +53,7 @@ const WAYSIDE = {
 const WAYSIDE_OF = {
   cinder: {
     inn: {
-      name: 'The Hot Stone', who: { name: 'Berit', look: 'way_berit', keeper: 1 },
+      name: 'The Red Kettle', who: { name: 'Berit', look: 'way_berit', keeper: 1 },
       looks: { rest: ['Guest bed', 'It stands on the warm side of the wall. Nobody has ever asked for a second blanket.'] },
       tales: [[['Boots off, the floor is heated! A bowl costs one story here. What did you see out there?', [['A kiln that burns by itself', 'And has for longer than anybody remembers. My aunt bakes her bread in it, do not tell. Here, eat.'], ['Stone pipes that hum', 'Low, like a cat that is pleased? That means good weather. Take the big spoon.'], ['Smoke, mostly', 'Ha! You looked properly, then. That is what most of it is. Double helping.']]]]],
       after: 'One bowl a day, that is the rule of the house. The pot goes back on the vent for tomorrow.',
@@ -83,6 +83,43 @@ const WAYSIDE_OF = {
     },
     shrine: {
       tales: [[['Ash lies on the stones, thick as a blanket, and three small lamps stand cold.', [['Brush off the ash']]], ['Under it a ring is cut, with a gap at the top. It is warmer than the ground.', [['Light the lamps']]], ['One, two, three. The mountain holds its breath, as if somebody listened.', [['Sit for a while', 'When you get up your feet feel light. In the bowl lies a crystal that was not there before.']]]]],
+    },
+  },
+  // Nobody is in a hurry on Dusk, and nobody lets a guest stand in the snow.
+  dusk: {
+    inn: {
+      name: 'The Warm Stone', who: { name: 'Solveig', look: 'dusk_elder', keeper: 1 }, looks: { rest: ['Guest bed', 'Three furs deep. A small brass lantern hangs over it, turned low, so nobody wakes up in the dark.'] },
+      tales: [[['Boots off, hands to the stove. The soup is leek and it is always leek. How was the road?', [['Dark', 'It is. That is why there is a pot on. Dark goes better with something hot in it.'], ['Slippery', 'Ha! Everybody finds the lake once. You will have it in the knees tomorrow, not today.'], ['I followed the lanterns', 'Good. Then you will always end up at somebody’s stove. This time it is mine.']]]]],
+      after: 'One bowl a day, or there is none for whoever comes next. Mind the step, it freezes.',
+    },
+    hut: {
+      name: 'An ice fisher’s hut', who: { name: 'Eskil', look: 'dusk_miner' }, looks: { read: ['Shelf', 'Hooks, sorted by size. He says he has never caught anything and does not want to.'], rest: ['Cot', 'Reindeer fur and a book with a hole in the middle. The hole is fish-shaped.'] },
+      tales: [
+        [['Sit, the ice is holding. I have a riddle while we wait. I build a bridge every winter and never lift a hand.', [['The frost', 'The frost! It took me two winters on this very stool. Take these, they like it cold.'], ['A carpenter', 'He would freeze his fingers. Try again, the fish are not coming either.', { no: 1 }], ['The snow', 'Close, but snow only covers. Try again, there is no hurry on the ice.', { no: 1 }]]]],
+        [['Quiet, something is moving down there. Until it is gone, a riddle. The more of them burn, the less there is of it.', [['The dark', 'The dark, yes! That is why they light all of them, every evening. Take these with you.'], ['The wood', 'True, and sad. But I meant something you cannot pick up. Try again.', { no: 1 }], ['The oil', 'Do not remind me. Try again, there is no hurry on the ice.', { no: 1 }]]]],
+        [['A guest! Then the riddle is yours. I fall all winter and never get hurt.', [['The snow', 'The snow! Softest thing there is, until you have to shovel it. Here, for your beds.'], ['Me, on the lake', 'You get up again, that counts for something. Try again.', { no: 1 }], ['The night', 'Falls once a day and lies there. Try again, there is no hurry on the ice.', { no: 1 }]]]],
+      ],
+      gift: { seeds: { leek: 3 } }, after: 'No more riddles today, or the fish learn them. Come back when the hole has frozen over.',
+    },
+    mill: {
+      name: 'The snowed-in mill', looks: { pet: ['The mill cat', 'White, and only seen when she opens her eyes. She pushes her cold nose into your hand and goes back to sleep.'] },
+      tales: [[['Frost has grown over the millstone like fur. Under it lies a last handful of turnip seed, still in its husks.', [['Breathe on the bar and push']]], ['The ice cracks, long and low, and the stone lets go. Snow slides off the roof outside.', [['Once more']]], ['It runs by itself now. The husks fly off, it sounds like rain, which nobody here has heard in years.', [['The last turn', 'Three good turns. In the bin lies clean seed, round as buttons, enough for a few beds. The cat has moved onto the warm stone.']]]]],
+      gift: { seeds: { turnip: 4 } }, after: 'The stone is still warm and the cat lies on it. That is all it will do today.',
+    },
+    camp: {
+      name: 'A sled trader’s camp', who: { name: 'Runa', look: 'dusk_trader' },
+      tales: [[['Everything on the sled is for swapping. One swap a day, the dog gets impatient. What have you got?', [['6 wood for a crystal', 'Wood! You are a good one. The crystal shines at night, put it by the door. Saves a lantern.', { need: { wood: 6 }, give: { crystal: 1 } }], ['5 stone for 2 ore', 'Warm them in the fire and they keep a sled bed hot till morning. Ore I have plenty of. Take two.', { need: { stone: 5 }, give: { ore: 2 } }], ['Just warm my hands', 'Then warm them. And take a few frost berries. Nobody leaves my fire with cold hands or empty ones.', { give: { berry: 2 } }]]]]],
+      after: 'One swap a day, that is the deal I have with the dog. The fire is for everybody.',
+    },
+    tower: {
+      name: 'An old watch-post', thing: 'The snow owl',
+      tales: [[['They kept a light up here once, against the long night. Now a white owl sits where the lamp was and looks down at you.', [['Climb up', 'She moves over a little. From up here you see every lantern on this land, and the dark places between them.']]]]],
+      after: 'The owl has closed one eye. You remember where the lanterns stand.',
+    },
+    shrine: {
+      name: 'Three cold lanterns', thing: 'The lantern stones',
+      tales: [[['Three small lanterns stand in the snow, and nobody has been here for a long time.', [['Brush off the snow']]], ['Names are cut into the stone below, seven of them, and a ring with a gap. Somebody left a wick and some oil.', [['Light them']]], ['One, two, three. The motes come closer, as if they knew the light.', [['Stay for a while', 'When you get up you are not cold any more. In the snow, where nothing was, lies a crystal.']]]]],
+      after: 'Three lights in the snow. Whoever comes by tonight will not feel alone.',
     },
   },
 };

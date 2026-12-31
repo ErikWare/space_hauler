@@ -9,12 +9,12 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-FROM = {"mira": "vesper", "cinder": "vesper"}   # their own pictures are gone, as they are drawn by land_rig.js: the ground and trees round their houses are Vesper's
+FROM = {"mira": "vesper", "cinder": "vesper", "dusk": "vesper"}   # their own pictures are gone, as they are drawn by land_rig.js: the ground and trees round their houses are Vesper's
 NODES = {
     "mira": ["tree_jungle_a", "tree_fern", "rock_a"], "cinder": ["tree_jungle_a", "tree_fern", "rock_crystal"], "sorn": ["tree_acacia", "tree_cactus_a", "rock_sand_a"],
-    "dusk": ["tree_pine_a", "tree_pine_b", "rock_snowcap"], "vesper": ["tree_jungle_a", "tree_fern", "rock_crystal"], "selene": ["tree_crystal_a", "tree_lichen", "rock_moon_a"],
+    "dusk": ["tree_jungle_a", "tree_fern", "rock_a"], "vesper": ["tree_jungle_a", "tree_fern", "rock_crystal"], "selene": ["tree_crystal_a", "tree_lichen", "rock_moon_a"],
 }
-OLD = {"sorn": ["bldg_sorn_traders_guild"], "dusk": ["bldg_dusk_town_house"], "vesper": ["bldg_vesper_town_house"], "selene": ["bldg_selene_shelter"]}
+OLD = {"sorn": ["bldg_sorn_traders_guild"], "vesper": ["bldg_vesper_town_house"], "selene": ["bldg_selene_shelter"]}
 
 
 def read(*p):
