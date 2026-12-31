@@ -9,10 +9,10 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), sorted = l => [.
 const INSIDE = { barn: 'stall', homestead: 'rest', cottage: 'home' }, HOMES = ['h1', 'h2', 'h3', 'h4', 'h5'];
 
 function visit(state, on = 'mira') {
-  const P = load(on === 'mira' ? { 'mira-areas': JSON.stringify({ state, at: ['home', 59, 75] }) } : {}), { OVERWORLD: O, T, run, world, input } = P, S = on === 'mira' ? P.S : state; if (on !== 'mira') { const { mira } = P.LandAreas.WORLDS, { home } = mira.areas; P.LandAreas.WORLDS[on] = { ...mira, areas: { ...mira.areas, home: { ...home, bare: [] } } }; P.DEMO.step = dt => O.tick(dt, S); O.land(S, on); }
+  const P = load(on === 'mira' ? { 'mira-areas': JSON.stringify({ state, at: ['home', 59, 75] }) } : {}), { OVERWORLD: O, T, run, world, input } = P, S = on === 'mira' ? P.S : state; if (on !== 'mira') { const { mira } = P.LandAreas.WORLDS, { home } = mira.areas; P.LandAreas.WORLDS[on] = P.LandAreas.WORLDS[on] || { ...mira, areas: { ...mira.areas, home: { ...home, bare: [] } } }; P.DEMO.step = dt => O.tick(dt, S); O.land(S, on); }
   const still = () => { O.release(); input.ax = input.ay = 0; run(() => !world().fadeDir && !world().sculpt, 8); world().card = null; };
   const quiet = () => { const w = world(); w.dlg = w.journal = null; for (const n of w.npcs) n.later = 1; }, stick = ([x, y]) => { let best = null; for (let i = 0; i < 64; i++) { const c = Math.cos(i / 32 * Math.PI), s = Math.sin(i / 32 * Math.PI), [u, v] = world().room.plan.view.steer(c, s), k = (u * x + v * y) / (Math.hypot(u, v) || 1); if (!best || k > best[0]) best = [k, c, s]; } return best.slice(1); };
-  const go = id => { if (world().room.b) out(); const { byId, areas: { L } } = world().top || world(), a = byId[id].area || L.home; if (world().room.area !== a) O._goArea(a, ...(a === L.home ? [59, 75] : Object.values(L.areas[a].ways)[0].out)); still(); quiet(); return world().byId[id]; };
+  const go = id => { if (world().room.b) out(); const { byId, areas: { L } } = world().top || world(), a = byId[id].area || L.home; if (world().room.area !== a) O._goArea(a, ...(a === L.home ? [L.areas[a].start.x, L.areas[a].start.y] : Object.values(L.areas[a].ways)[0].out)); still(); quiet(); return world().byId[id]; };
   // In as with a thumb: from a step before the door straight on.
   const enter = id => { const e = go(id), [, d] = world().doors.find(([b]) => b === e) || []; if (!ck(d, id + ' has no door one walks through')) return null; const p = world().player; Object.assign(p, { x: (d.mid.x - d.out[0] * 0) * T, y: d.mid.y * T, path: null, act: null }); p.x += d.out[0] * -1.5 * T; p.y += d.out[1] * -1.5 * T; quiet(); [input.ax, input.ay] = stick(d.out); run(() => world().room.b, 6); still(); if (!ck(world().room.b === e, id + ': no way in')) return null; run(() => false, 0.6); ck(world().room.b === e, id + ': thrown out again'); quiet(); return world(); };
   const out = () => { const w = world(), b = w.room.b, d = w.room.plan.doors[0], p = w.player, par = w.parent; quiet(); Object.assign(p, { x: w.room.x + (d.mid.x - d.out[0] * 1.6) * T, y: w.room.y + (d.mid.y - d.out[1] * 1.6) * T, path: null, act: null }); [input.ax, input.ay] = stick(d.out); run(() => !world().room.b, 6); still(); const q = world(); if (!ck(q === par, b.id + ': no way out')) return; run(() => false, 0.8); ck(world() === par, b.id + ': drawn in again'); const [, o] = q.doors.find(([e]) => e === b); ck(Math.hypot(q.player.x / T - o.mid.x + o.out[0], q.player.y / T - o.mid.y + o.out[1]) < 1.3, b.id + ': one comes out somewhere else'); };
@@ -30,7 +30,7 @@ function visit(state, on = 'mira') {
   };
   return { ...P, S, go, enter, out, useAll, quiet, still, seen, standing };
 }
-// The other worlds have no land of their own yet: they are played on Mira's, with their own buildings, at one hour of the evening.
+// A world that has no land of its own yet is played on Mira's, with its own buildings, and all but Mira at one hour of the evening.
 // What Mira's layout takes away of her own old map (`bare`) is hers alone: a homestead of theirs may lie there.
 const T0 = Date.now(); for (const on of ['mira', 'dusk', 'cinder', 'sorn', 'vesper', 'selene']) { const list = uses(on), hours = on === 'mira' ? HOURS : [22]; let done = 0, met = 0;
 for (const time of hours) {

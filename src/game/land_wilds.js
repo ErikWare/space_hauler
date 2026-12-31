@@ -1,10 +1,10 @@
 // land_wilds.js — wild land without end: areas for land_areas.js, laid out from a seed in the kinds of content/wilds.js. Pure: no DOM, no
 // world state, and dice of its own. The same seed is the same land, whoever asks and whenever.
 //
-//   of({ seed, world, at, from: { area, way, x }, shut })   { seeded, ways } for a layout. The wilds are a grid of areas of one size that goes on for
+//   of({ seed, world, at, from: { area, way, x }, shut, ice })   { seeded, ways } for a layout. The wilds are a grid of areas of one size that goes on for
 //               ever to the back and to both sides. at: the front left corner of its first area on the map of the world, tiles; there `from`,
 //               a made area with its way, leads in, at its own tile x of the first one. shut: [[i0, j0, i1, j1], ...], places of the grid
-//               where something made lies already
+//               where something made lies already. ice: the rule (land_caves.js) of an area with a frozen lake
 //   seeded(id, seed)     the area, or null. What lies at its edges comes from the world's seed and its place alone, so both sides of a way
 //               agree, whatever else an area was changed under
 //   ways(id)    only its ways, for whoever looks for a route
@@ -35,7 +35,7 @@ const LandWilds = (() => {
     const home = ([i, j]) => ['', 'Close to ', 'Not far from ', 'A good walk from ', 'A long way from '][min(4, max(1, Math.abs(i) + j + 1 >> 1))] + 'home, which lies to the ' + HallView.bearing(-i, j + 1) + '.';
     function seeded(id, seed) {
       const at = spot(id); if (!at || !there(...at)) return null; const [i, j] = at, own = seed === undefined ? mix(o.seed, i, j) : seed, k = dice(o.seed, i, floor(j / KINDS.length), 4).mixed(KINDS)[j % KINDS.length];
-      return { ...lay(WILDS[k], ways(i, j), own), id, world: o.world, kind: k, about: home(at), at: [o.at[0] + i * W, o.at[1] - (j + 1) * H], seed: own, lot: ((i + j) % GUESTS.length + GUESTS.length) % GUESTS.length };
+      const def = lay(WILDS[k], ways(i, j), own); return { ...def, ...(def.ice.length ? { rule: o.ice } : null), id, world: o.world, kind: k, about: home(at), at: [o.at[0] + i * W, o.at[1] - (j + 1) * H], seed: own, lot: ((i + j) % GUESTS.length + GUESTS.length) % GUESTS.length };
     }
     return { seeded, ways: id => { const at = spot(id); if (!at || !there(...at)) return {}; if (!known.has(id)) { if (known.size > 400) known.clear(); known.set(id, ways(...at)); } return known.get(id); } };
   }
@@ -43,7 +43,7 @@ const LandWilds = (() => {
   // One area of the kind K between its ways. Whatever one is meant to reach lies on a way of its own or at the side of one; water is bridged where a way
   // meets it, and what grows keeps off (salt, airy, clear).
   function lay(K, ways, seed) {
-    const d = dice(seed), rows = Array.from({ length: H }, () => new Array(W).fill('.')), paths = [], streams = [], held = [], things = [], stairs = [], clear = [], sites = [], wayside = [], hub = [d.int(24, 33) + 0.5, d.int(20, 26) + 0.5], lines = r => paths.map(([, w, ...p]) => [w + r, p]);
+    const d = dice(seed), rows = Array.from({ length: H }, () => new Array(W).fill('.')), paths = [], streams = [], ice = [], held = [], things = [], stairs = [], clear = [], sites = [], wayside = [], hub = [d.int(24, 33) + 0.5, d.int(20, 26) + 0.5], lines = r => paths.map(([, w, ...p]) => [w + r, p]);
     const wide = K.way === 'stone' ? 0.9 : 1, road = (...p) => paths.push([K.way, wide, ...p]), upper = (x, y) => rows[min(H - 1, max(0, y))][min(W - 1, max(0, x))] === '^', dry = (x, y, r) => streams.every(([w, ...p]) => away(p, x, y) > w + r);
     // Free ground, tiles x0..x1, y0..y1: on one level, dry, inside, off every way by `gap` and off whatever holds its place.
     const free = (x0, y0, x1, y1, gap = 0.6, up = false) => { if (x0 < 2 || y0 < 2 || x1 > W - 3 || y1 > H - 3 || held.some(q => x0 <= q[2] && x1 >= q[0] && y0 <= q[3] && y1 >= q[1])) return false; const L = lines(gap); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (upper(x, y) !== up || !dry(x + 0.5, y + 0.5, 1.2) || L.some(([r, p]) => away(p, x + 0.5, y + 0.5) < r)) return false; return true; };
@@ -60,7 +60,7 @@ const LandWilds = (() => {
     for (const k in ways) { const p = ends[k](ways[k].at), q = ford && ford.side === k ? ford.near : p[1], n = k === 'north' || k === 'south', mid = [(q[0] + hub[0]) / 2 + (n ? d.up(-3, 3) : 0), (q[1] + hub[1]) / 2 + (n ? 0 : d.up(-3, 3))]; road(p[0], q, mid, hub); }
     if (ford && !ways[ford.side]) road(ford.over, ford.near, [(ford.near[0] + hub[0]) / 2, (ford.near[1] + hub[1]) / 2], hub);
     if (hill) { const x = d.int(5, hill.w - 6); stairs.push([x, hill.h - 4, x + 2, hill.h - 1]); road([x + 1.5, hill.h + 1.5], [x + 1.5, hill.h + 5], hub); held.push([x - 1, hill.h - 5, x + 3, hill.h + 2]); }
-    if (water === 'lake') for (let n = 0; n < 60; n++) { const r = d.up(2.2, 3.6), l = d.up(1, 3.5), x = d.int(7, W - 9), y = d.int(12, H - 8), R = Math.ceil(r + l + 1.6); if (!free(x - R, y - R, x + R, y + R, 0.8)) continue; streams.push([r, [x - l, y + d.up(-1, 1)], [x, y], [x + l, y + d.up(-1, 1)]]); break; }
+    if (water === 'lake' || water === 'ice') for (let n = 0; n < 60; n++) { const r = d.up(2.2, 3.6), l = d.up(1, 3.5), x = d.int(7, W - 9), y = d.int(12, H - 8), R = Math.ceil(r + l + 1.6); if (!free(x - R, y - R, x + R, y + R, 0.8)) continue; (water === 'ice' ? ice : streams).push([r, [x - l, y + d.up(-1, 1)], [x, y], [x + l, y + d.up(-1, 1)]]); if (water === 'ice') held.push([x - R, y - R, x + R, y + R]); break; }
     // ── where a building met by chance can stand: a clearing a few steps off a way, its door towards the way
     const along = () => { const [, , ...p] = d.of(paths), n = d.int(0, p.length - 2), t = d.f(); return [p[n][0] + (p[n + 1][0] - p[n][0]) * t, p[n][1] + (p[n + 1][1] - p[n][1]) * t]; };
     for (let n = 0; n < 200 && !wayside.length; n++) {
@@ -77,7 +77,7 @@ const LandWilds = (() => {
     // ── what grows
     const [n, close, patch] = K.groves, all = [0, 0, W - 1, H - 1], woods = [[...all, K.thick, K.trees, 1.1, 1], [...all, K.rocks, [K.rock || 'boulder'], 0.9, 1], [...all, K.lush, K.low, 0.3]]; for (let m = 0; m < n; m++) { const x = d.int(3, W - 18), y = d.int(3, H - 15); woods.push([x, y, x + d.int(9, 15), y + d.int(7, 12), close, patch, 1.1, 1]); }
     if (streams.length) woods.push([-10, -10, W + 9, H + 9, 0.4, ['reeds']]); for (const q of [[-15, -15, W + 14, -1], [-15, H, W + 14, H + 14], [-15, 0, -1, H - 1], [W, 0, W + 14, H - 1]]) woods.push([...q, 0.48, [...K.trees, ...(K.edge || ['oak', 'pine'])], 1.2]);
-    return { name: title, w: W, h: H, rim: RIM, sight: [-10, -10, W + 10, H + 10], top: 1.2, start: { x: floor(hub[0]), y: floor(hub[1]) }, fleeting: 1, salt: 100 + seed % 99991 * 100, airy: 1, rows: rows.map(r => r.join('')), stairs, streams, paths, ways, sites, things, clear, wayside, woods, saplings: K.saplings };
+    return { name: title, w: W, h: H, rim: RIM, sight: [-10, -10, W + 10, H + 10], top: 1.2, start: { x: floor(hub[0]), y: floor(hub[1]) }, fleeting: 1, salt: 100 + seed % 99991 * 100, airy: 1, rows: rows.map(r => r.join('')), stairs, streams, ice, paths, ways, sites, things, clear, wayside, woods, saplings: K.saplings };
   }
 
   function met(def, day, rec) {
