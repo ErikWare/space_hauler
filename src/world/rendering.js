@@ -409,6 +409,18 @@ const PLACES = (() => {
 const NEW_FIND = { speed: 250, lamps: 1.8, top: 215, side: 52 };   // the moment a station or a site is found, see stepNewFinds: a faster ship would be past it too soon; how much brighter; px at the screen's edges that belong to the HUD
 
 Object.assign(GAME, {
+  // The glow of a loot orb and, for a find, the light that stands over it: one picture for each colour. The glow is 64 wide, the light 256 high on its middle.
+  lootLight(col, stands) {
+    const all = this._lootLights || (this._lootLights = {}), key = col + stands; if (all[key]) return all[key];
+    const c = all[key] = document.createElement("canvas"), up = stands ? 256 : 32, g = c.getContext("2d"); c.width = 64; c.height = up + 32;
+    if (stands) {
+      const across = g.createLinearGradient(14, 0, 50, 0); for (const [at, a] of [[0, 0], [0.32, 0.22], [0.44, 0.8], [0.5, 1], [0.56, 0.8], [0.68, 0.22], [1, 0]]) across.addColorStop(at, hexA(col, a));
+      g.fillStyle = across; g.fillRect(14, 0, 36, up);
+      const fade = g.createLinearGradient(0, 0, 0, up); fade.addColorStop(0, "rgba(0,0,0,0)"); fade.addColorStop(0.55, "rgba(0,0,0,0.6)"); fade.addColorStop(1, "rgba(0,0,0,0.95)");
+      g.globalCompositeOperation = "destination-in"; g.fillStyle = fade; g.fillRect(0, 0, 64, up); g.globalCompositeOperation = "source-over";
+    }
+    const r = g.createRadialGradient(32, up, 0, 32, up, 32); r.addColorStop(0, hexA(col, 0.9)); r.addColorStop(1, hexA(col, 0)); g.fillStyle = r; g.fillRect(0, up - 32, 64, 64); return c;
+  },
   nebulaHex(color) { return { cyan: "#4fd6c8", purple: "#b06cff", orange: "#ff9a3c" }[color] || "#8a6cff"; },
 
   // Shared procedural drone hull — a little arrowhead craft with side nacelles,
@@ -1183,14 +1195,15 @@ Object.assign(GAME, {
     this.drawLockedHealthBar(g);   // rich shield→armor→hull bar for the locked enemy / outpost
 
     // loot orbs
-    for (const L of s.loot) { if (!isWorldVisible(L.x, L.y, 30)) continue; const pt = this.SF(L.x, L.y);
+    for (const L of s.loot) {
+      const high = L.item ? (L.item.named ? CONFIG.loot.light.named : CONFIG.loot.light.find) : 0;   // px on the screen, at any zoom: a find is seen from afar
+      if (!isWorldVisible(L.x, L.y, 30 + high / z)) continue; const pt = this.SF(L.x, L.y);
       const col = L.credits ? "#ffd24a"
         : L.ore ? ((CONFIG.rings.find(r => r.type === L.ore) || {}).col || "#c8d4e0")
-        : (CONFIG.rarityCol[L.item.tier] || "#ffd27a");
+        : this.findColour(L.item);
       const rr = (5 + Math.sin(s.t * 6 + L.t) * 1.5) * z;
-      const grd = g.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, rr * 2.2);
-      grd.addColorStop(0, hexA(col, 0.9)); grd.addColorStop(1, "rgba(0,0,0,0)");
-      g.fillStyle = grd; g.beginPath(); g.arc(pt.x, pt.y, rr * 2.2, 0, TAU); g.fill();
+      if (high) { const k = high / 256; g.drawImage(this.lootLight(col, true), pt.x - 32 * k, pt.y - high, 64 * k, 288 * k); }
+      else g.drawImage(this.lootLight(col, false), pt.x - rr * 2.2, pt.y - rr * 2.2, rr * 4.4, rr * 4.4);
       g.fillStyle = col; g.beginPath(); g.arc(pt.x, pt.y, Math.max(2, rr * 0.7), 0, TAU); g.fill(); }
 
     // outpost turret shots

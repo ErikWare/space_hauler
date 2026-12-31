@@ -1072,6 +1072,7 @@ Object.assign(GAME, {
   onAlienKilled(al) {
     if (al._looted) return; al._looted = true; al.state = "DEAD";
     const s = this.state;
+    if (s.playMode !== "battle") s.trip.ships++;
     // Battle kill ledger — aliens are spliced out below, so match tick never sees DEAD.
     if (s.playMode === "battle" && s.battle && s.battle.objectives) {
       s.battle.objectives.kills = (s.battle.objectives.kills || 0) + 1;
@@ -1107,12 +1108,12 @@ Object.assign(GAME, {
       }
       if (d < CONFIG.lootPickR) {
         // Phase 6 trader spills: credit orbs bank directly, ore orbs stack in the hold
-        if (L.credits) { s.credits += L.credits; if (s.playMode !== "battle") this.addXpFromCredits(L.credits); sfx("sell"); toast(`+${L.credits}cr salvaged`, "#ffd24a"); this.checkWin(); }
+        if (L.credits) { s.credits += L.credits; if (s.playMode !== "battle") { s.trip.bounties += L.credits; this.addXpFromCredits(L.credits); } sfx("sell"); toast(`+${L.credits}cr salvaged`, "#ffd24a"); this.checkWin(); }
         else if (L.ore) {
           const slot = s.ore[L.ore] || (s.ore[L.ore] = { count: 0, bonus: false }); slot.count += 1;
           sfx("grab"); toast("+ " + (CONFIG.oreNames[L.ore] || L.ore), (CONFIG.rings.find(r => r.type === L.ore) || {}).col);
         } else {
-          s.inventory.push(L.item); sfx("grab"); if (L.item.named) this.sayNamed(L.item); else toast("+ " + L.item.name, CONFIG.rarityCol[L.item.tier]);
+          s.inventory.push(L.item); sfx("grab"); if (L.item.named) this.sayNamed(L.item); else toast("+ " + L.item.name, this.findColour(L.item));
           this.onContractItem(L.item);   // Phase 4: salvage-contract pickup hook
         }
         s.loot.splice(i, 1);

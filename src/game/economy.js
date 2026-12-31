@@ -71,6 +71,7 @@ Object.assign(GAME, {
     const L = CONFIG.loot, d = al._dangerLevel || getDangerLevel(al.x, al.y), base = ForgeFaction.getDrop(al, { rng: rnd });
     return { gold: Math.round((L.bounty[al.tier] || L.bounty.normal) * L.times[d - 1]), finds: base ? [this.rollFind(d, { base, ilvl: al.ilvl || 1 })] : [] };
   },
+  findColour(item) { return item.named ? CONFIG.loot.named.col : ForgeItemSystem.rarityColor(item.tier); },
   // A named find or none; chance: before the lamps (CONFIG.loot.named).
   rollNamed(chance) {
     const N = CONFIG.loot.named, bases = Object.keys(N.finds);
@@ -80,11 +81,30 @@ Object.assign(GAME, {
   // A place is taken: perhaps a named find lies there, and one lamp more is lit. Docking and a lost ship put them out.
   placeTaken(kind, x, y) {
     const s = this.state, N = CONFIG.loot.named; if (s.playMode === "battle") return;
-    this._dropNamed(N.chance[kind], x, y);
+    this._dropNamed(N.chance[kind], x, y); s.trip.places++;
     if (s.lamps < N.lamps) { s.lamps++; toast(this.lampLine() + "  better finds until you dock", N.col); }
   },
   lampLine() { const n = this.state.lamps; return n ? "lamps " + "◆".repeat(n) + "◇".repeat(CONFIG.loot.named.lamps - n) : ""; },
   sayNamed(item) { this.critNotify("★ " + item.name.toUpperCase() + " — " + ForgeItemSystem.DB.bases[item.base].name + ". " + CONFIG.loot.named.finds[item.base].says, CONFIG.loot.named.col, "local"); },
+  // ---- the way home ----
+  // s.trip: what the ship did since it left the dock; from, earned: the clock and the lifetime earnings then; home: the clock when it docked, until the card was shown.
+  newTrip() { const s = this.state; this.countCredits(); s.trip = { from: s.timePlayed, earned: s.creditsEarned, home: null, places: 0, ships: 0, bounties: 0, finds: [] }; },
+  // Earnings are what was added to the purse, spending is ignored. Called every frame, and before a fee would hide a gain.
+  countCredits() {
+    const s = this.state; if (s.credits > s._lastCredits) { s.creditsEarned += s.credits - s._lastCredits; AUDIO.play("credits"); }   // any gain chimes (sell, salvage, trade run, spoils)
+    s._lastCredits = s.credits;
+  },
+  // What the card says; its finds are those still in the hold, so never what is fitted.
+  haul() {
+    const s = this.state, T = s.trip; this.countCredits();
+    const gold = s.creditsEarned - T.earned, bounties = Math.min(gold, T.bounties);
+    return { minutes: Math.max(1, Math.round((T.home - T.from) / 60)), places: T.places, ships: T.ships, bounties, other: gold - bounties, finds: s.inventory.filter(i => T.finds.includes(i.id)) };
+  },
+  // Sells the finds below gold (plain and rare).
+  sellHaul(finds) { for (const item of finds) if (!item.named && (item.tier === "normal" || item.tier === "rare")) this._ghSellItem(this.state.inventory.indexOf(item)); },
+  // At the dock, once nothing else is on the screen: one card, if finds are aboard.
+  _updateHaul() { const s = this.state; if (s.trip.home == null || this._vn || s.playMode === "battle") return; const h = this.haul(); this.newTrip(); if (h.finds.length) this.showHaul(h); },
+
   // kind: "crate" or "wreck"; first: the module its first find is.
   crateLoot(kind, danger, first) {
     const C = CONFIG.loot[kind], d = clamp(Math.round(danger) || 1, 1, 9), R = C.rows.find(r => d <= r.to), [lo, hi] = R.gold;

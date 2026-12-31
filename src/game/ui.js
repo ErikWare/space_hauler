@@ -86,7 +86,7 @@ Object.assign(GAME, {
   openDock(stationId) {
     const s = this.state;
     if (s.docked) return;
-    s.docked = true; s.dockKind = "station"; s.outpostDockId = null; s.lamps = 0;
+    s.docked = true; s.dockKind = "station"; s.outpostDockId = null; s.lamps = 0; this.countCredits(); s.trip.home = s.timePlayed;
     s.dockTab = "loadout"; s.dockStationId = stationId;
     s.vx = s.vy = 0; s.holdT = 0; s.charge = 0; s.thrusting = false; input.ax = input.ay = 0;
     // docking fee / reputation (ForgeNPC)
@@ -102,6 +102,7 @@ Object.assign(GAME, {
     s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax;
     s.fuel = s.fuelMax;
     if (this.repairDronesOnDock) this.repairDronesOnDock();
+    this.settleChoices();
     // REVA wing survey (special_scout): flee/ambush completes on berth — must
     // run here because update() returns before updateQuests while docked.
     if (this.checkTutorSpecialDock) this.checkTutorSpecialDock();
@@ -120,7 +121,7 @@ Object.assign(GAME, {
     if (s.docked) return;
     const o = this.outpostById(outpostId);
     if (!o || o.owner !== "player") return;
-    s.docked = true; s.dockKind = "outpost"; s.outpostDockId = outpostId; s.lamps = 0;
+    s.docked = true; s.dockKind = "outpost"; s.outpostDockId = outpostId; s.lamps = 0; this.countCredits(); s.trip.home = s.timePlayed;
     s.dockTab = "loadout";
     s.vx = s.vy = 0; s.holdT = 0; s.charge = 0; s.thrusting = false; input.ax = input.ay = 0;
     ForgeEquipment.restockAmmo();
@@ -128,6 +129,7 @@ Object.assign(GAME, {
     s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax;
     s.fuel = s.fuelMax;
     if (this.repairDronesOnDock) this.repairDronesOnDock();
+    this.settleChoices();
     if (this.settlePiracyDock) this.settlePiracyDock("outpost", o.x, o.y);
     this._openTab("loadout");
     AUDIO.play("dock");
@@ -154,7 +156,7 @@ Object.assign(GAME, {
       return;
     }
     this._closeAllOverlays();
-    s.docked = false; s.dockKind = "station"; s.outpostDockId = null; STATION_ROOM.leave();
+    s.docked = false; s.dockKind = "station"; s.outpostDockId = null; STATION_ROOM.leave(); this.newTrip();
     // Sync EVERY dock panel, not just loadout: draw() stops walking the dock
     // syncs once undocked (battle perf change), so a panel left .show here —
     // exiting from STORE / FLEET / any non-loadout tab — stayed fullscreen
@@ -2035,6 +2037,35 @@ Object.assign(GAME, {
     if (sellAll) sellAll.addEventListener("click", () => this._openSellAllModal());
   },
 
+  // ---- a card in the middle of the screen (#findCard, page.css), as SHIP DESTROYED; html: what is in it. keys: { key: what it does }, no other key passes ----
+  _openCard(html, keys) {
+    const box = document.createElement("div"), key = e => { e.stopImmediatePropagation(); const f = keys[e.key]; if (f && !e.repeat && live) { e.preventDefault(); f(); } }; let live = false;
+    box.id = "findCard"; box.innerHTML = '<div class="saCard">' + html + "</div>"; document.body.appendChild(box); addEventListener("keydown", key, true);
+    const all = [...box.querySelectorAll("button")]; all.forEach(b => { b.disabled = true; }); setTimeout(() => { live = true; all.forEach(b => { b.disabled = false; }); }, 700);   // a tap meant for flying must not decide
+    return { box, close: () => { box.remove(); removeEventListener("keydown", key, true); } };
+  },
+  // SECTOR CLEARED: one of three (sectors.js). At the dock there is no later.
+  showChoice(sec) {
+    if (HEADLESS) return;
+    const row = (item, i) => { const [fits, than] = this.findFits(item); return '<button class="fcFind" data-i="' + i + '"><b style="color:' + this.findColour(item) + '">' + item.name + "</b><i>" + item.tier + " ›</i><span>fits: " + fits + "</span><span>" + than + "</span></button>"; };
+    const take = i => { card.close(); this.takeFind(sec, sec.choice[i]); }, later = () => { card.close(); this.putOffChoice(); }, docked = this.state.docked;
+    const card = this._openCard("<h3><span>★ SECTOR CLEARED</span><span>+" + sec.kind.credits.toLocaleString("en-US") + "cr</span></h3><p>Choose one, the others are paid out</p>" + sec.choice.map(row).join("") + (docked ? "" : '<button class="fcEnd">DECIDE LATER</button>'),
+      { 1: () => take(0), 2: () => take(1), 3: () => take(2), ...(docked ? {} : { Escape: later }) });
+    card.box.addEventListener("click", e => { const b = e.target.closest("button"); if (b) b.dataset.i ? take(+b.dataset.i) : later(); });
+  },
+  openWaitingChoice() { const s = this.state, sec = !s.asking && !s.docked && !s.onPlanet && !s.dead && this.waitingChoice(); if (sec) this.askChoice(sec); },
+  // WHAT YOU BROUGHT (economy.js haul)
+  showHaul(h) {
+    if (HEADLESS) return;
+    const n = (k, one, more) => k + " " + (k === 1 ? one : more), row = (name, cr, col) => '<div><b' + (col ? ' style="color:' + col + '"' : "") + ">" + name + "</b><span>" + cr.toLocaleString("en-US") + "cr</span></div>";
+    const sells = h.finds.some(i => !i.named && (i.tier === "normal" || i.tier === "rare"));
+    const keep = () => card.close(), sell = () => { card.close(); this.sellHaul(h.finds); };
+    const card = this._openCard("<h3><span>WHAT YOU BROUGHT</span><span>" + h.minutes + " min</span></h3><p>" + n(h.places, "place", "places") + ", " + n(h.ships, "ship", "ships") + ' down</p><div class="fcList">' +
+      h.finds.map(i => row("◆ " + i.name, ForgeStore.sellPrice(i), this.findColour(i))).join("") + (h.bounties ? row("bounties", h.bounties) : "") + (h.other ? row("other gold", h.other) : "") + "</div>" +
+      '<div class="fcRow">' + (sells ? '<button class="fcEnd fcSell">SELL ALL BUT GOLD</button>' : "") + '<button class="fcEnd">KEEP</button></div>', { Enter: keep, Escape: keep, ...(sells ? { s: sell, S: sell } : {}) });
+    card.box.addEventListener("click", e => { const b = e.target.closest("button"); if (b) b.classList.contains("fcSell") ? sell() : keep(); });
+  },
+
   // ---- "Sell All" modal: bulk-sell inventory by rarity tier (+ optionally mined ores) ----
   _openSellAllModal() {
     if (HEADLESS || typeof document === "undefined") return;
@@ -2515,6 +2546,7 @@ Object.assign(GAME, {
       thrust50:  { x: thrX0 + (thrW + thrG),     y: shipY, w: thrW, h: thrH },
       thrust75:  { x: thrX0 + (thrW + thrG) * 2, y: shipY, w: thrW, h: thrH },
       thrust100: { x: thrX0 + (thrW + thrG) * 3, y: shipY, w: thrW, h: thrH },
+      find:    { x: 12, y: stY + 32, w: 150, h: 26 },   // one of three still to choose (sectors.js)
       mute, hail, muteMenu, muteMusic, muteSfx,
       // Bottom-left cluster from ForgeHUD: quest → 2×4 modules → SURVEY|SCAN
       survey:  cluster ? cluster.survey : { x: 12, y: H - 38, w: 84, h: 26 },
@@ -2576,6 +2608,7 @@ Object.assign(GAME, {
     if (hit(gb.thrust50))  { this.setThrustPower(0.50); return true; }
     if (hit(gb.thrust75))  { this.setThrustPower(0.75); return true; }
     if (hit(gb.thrust100)) { this.setThrustPower(1.00); return true; }
+    if (hit(gb.find) && this.waitingChoice()) { this.openWaitingChoice(); return true; }
     if (hit(this.landButton())) { input.landEdge = true; input.closeMenu = true; return true; }
     if (s.stationUI || s.atStation || s.docked) {
       if (hit(gb.dock)) {
@@ -2822,6 +2855,7 @@ Object.assign(GAME, {
         btn(gb.fuel, "⛽ FUEL", false, "#7bd88f");
       } else if (s.atOutpost) btn(gb.dock, "◈ DOCK", true, "#0d1017");
     }
+    if (this.waitingChoice()) btn(gb.find, "★ CHOOSE ONE OF 3", false, "#57d1c9");
     // Ship strip: engine glyph + thrust pills (hull name is not shown in flight)
     // Rocket = toggle hold-thrust ↔ tap-to-fly (lit when tap-fly is armed)
     const ic = gb.thrustIcon;

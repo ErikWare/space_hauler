@@ -21,7 +21,7 @@ const LOOT = (() => {
   function sector(kind, seed, out, docks) {
     const list = GAME.state.sectors.filter(q => q.kind.name === kind), sec = list[seed % list.length], places = [...sec.outer, sec.main], home = i => Math.floor(i * docks / places.length);
     places.forEach((o, i) => { for (const a of GAME._guardShips(o)) add(out, GAME.shipLoot(a)); box(o.dangerLevel, out); taken('outpost', out); if (i < places.length - 1 && home(i + 1) > home(i)) GAME.state.lamps = 0; });
-    out.gold += sec.kind.credits; const d = sec.main.dangerLevel; for (const [tier] of sec.kind.finds) out.finds.push(GAME.rollFind(d, { tier, ilvl: d }));
+    out.gold += sec.kind.credits; const d = sec.main.dangerLevel; const three = GAME.rollThree(sec.kind.find, d).sort((a, b) => price(b) - price(a)); out.finds.push(three[0]); out.gold += price(three[1]) + price(three[2]);   // the dearest is chosen
     const it = GAME.rollNamed(sec.kind.named); if (it) out.finds.push(it);
   }
   function run(kind, d, seed, docks = 0) { GAME.state.lamps = 0; const out = { gold: 0, finds: [] }; setSeed(seed * 7919 + d * 101 + kind.length * 13 + 7); if (PLACES[kind]) PLACES[kind](d, out); else sector(kind, seed, out, docks); return out; }
