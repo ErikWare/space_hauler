@@ -51,7 +51,7 @@ const SHEETS = {   // of what every world has
 };
 const OWN_SHEETS = {
   mira: { own: ['house_1', 'windmill', 'relay', 'ring', 'great_oak', 'oak', 'birch', 'pine', 'crop_carrot', 'crop_grain', 'crop_tomato'] },
-  dusk: { own: ['house_1', 'great_lantern', 'coil', 'frozen_falls', 'watch_bell', 'pine', 'frost_oak', 'spire', 'ice_rock', 'frost_bush', 'crop_leek', 'crop_turnip', 'crop_frostberry'] },
+  dusk: { own: ['house_1', 'house_2', 'house_3', 'barn', 'dome', 'great_lantern', 'coil', 'frozen_falls', 'watch_bell', 'pine', 'frost_oak', 'spire', 'ice_rock', 'frost_bush', 'crop_leek', 'crop_turnip', 'crop_frostberry'] },
 };
 const WORLDS = Object.keys(OWN), sheetsOf = world => ({ ...SHEETS, ...OWN_SHEETS[world] });
 
