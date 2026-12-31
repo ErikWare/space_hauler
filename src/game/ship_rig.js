@@ -883,14 +883,14 @@ const ShipRig = (() => {
     }
   }
 
-  // One ship's mesh, a step at a time: shape, then occlusion from 48 directions by small depth pictures made on the CPU.
+  // One ship's mesh, a step at a time: shape, then occlusion from 48 directions (def.rays) by small depth pictures made on the CPU.
   function* make(def, close) {
     const m = yield* kit(def, close); yield; yield* refine(m, (close ? 0.075 : 0.13) * (def.grain || 1)); yield;
     const P = m.pos, N = m.nrm, I = m.idx, n = P.length / 3, lo = [9, 9, 9], hi = [-9, -9, -9];
     for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], v = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], q = cross(u, v); if (q[0] * (N[a] + N[b] + N[c]) + q[1] * (N[a + 1] + N[b + 1] + N[c + 1]) + q[2] * (N[a + 2] + N[b + 2] + N[c + 2]) < 0) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } } yield;
     for (let i = 0; i < n; i++) { const l = hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; for (let a = 0; a < 3; a++) { N[i * 3 + a] /= l; lo[a] = min(lo[a], P[i * 3 + a]); hi[a] = max(hi[a], P[i * 3 + a]); } }
     const mid = mul(add(lo, hi), 0.5); let R = 0; for (let i = 0; i < n; i++) R = max(R, hypot(P[i * 3] - mid[0], P[i * 3 + 1] - mid[1], P[i * 3 + 2] - mid[2]));
-    const D = 48, S = close ? 160 : 112, Z = new Float32Array(S * S), sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n), sum = new Float32Array(n), wt = new Float32Array(n), kr = (S / 2 - 2) / R, bias = 2.4 / kr, golden = PI * (3 - sqrt(5)); yield;
+    const D = def.rays || 48, S = close ? 160 : 112, Z = new Float32Array(S * S), sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n), sum = new Float32Array(n), wt = new Float32Array(n), kr = (S / 2 - 2) / R, bias = 2.4 / kr, golden = PI * (3 - sqrt(5)); yield;
     for (let d = 0; d < D; d++) {
       const y = 1 - 2 * (d + 0.5) / D, r = sqrt(1 - y * y), dir = [r * cos(d * golden), y, r * sin(d * golden)], u = norm(cross(abs(y) > 0.9 ? [1, 0, 0] : [0, 1, 0], dir)), v = cross(dir, u); Z.fill(-9);
       for (let i = 0; i < n; i++) { const a = P[i * 3] - mid[0], b = P[i * 3 + 1] - mid[1], c = P[i * 3 + 2] - mid[2]; sx[i] = (a * u[0] + b * u[1] + c * u[2]) * kr + S / 2; sy[i] = (a * v[0] + b * v[1] + c * v[2]) * kr + S / 2; sz[i] = a * dir[0] + b * dir[1] + c * dir[2]; }

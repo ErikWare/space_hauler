@@ -31,11 +31,13 @@ const SiteView = (() => {
   function label(g, s, x, y, col, size = 10, a = 1) { g.font = `bold ${size}${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = a; g.lineWidth = 3; g.strokeStyle = 'rgba(5,7,13,.85)'; g.lineJoin = 'round'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); g.globalAlpha = 1; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; }
   const bar = (g, x, y, w, f, col) => { g.fillStyle = 'rgba(5,7,13,.8)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x - w / 2, y, w, 3); g.fillStyle = col; g.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 3); };
 
+  const models = fight => fight.models || (fight.models = [...new Set([...fight.bodies.map(b => b.model), ...[...fight.parts, fight.thing].filter(Boolean).map(p => p.kind), ...fight.armed ? ['missile'] : []])]);   // that its picture needs
+
   class View {
     constructor(fight) {
       this.fight = fight; this.time = 0; this.fx = []; this.texts = []; this.wait = []; this.rounds = []; this.hint = ['', 0]; this.told = {}; this.end = null; this.kick = 0; this.cam = { x: 0, y: 0, zoom: 1 }; this.W = this.H = 100; this.zoom = 1; this.seen = []; this.glow = 1;   // glow: how bright its lamps burn, more in the moment it is found
       this.bodies = fight.bodies.map(b => ({ b, pic: SiteRig.create(b.model, { heading: b.turn, size: b.size }) })).sort((p, q) => p.b.y - q.b.y);
-      this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.thing = fight.thing && SiteRig.create(fight.thing.kind); this.ids = [...new Set([...fight.bodies.map(b => b.model), ...[...fight.parts, fight.thing].filter(Boolean).map(p => p.kind), ...fight.armed ? ['missile'] : []])]; this.built = false;
+      this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.thing = fight.thing && SiteRig.create(fight.thing.kind); this.ids = models(fight); this.built = false;
     }
     stand(p) { const pic = SiteRig.create(p.kind, { aim: p.turret ? 1 : null }); pic.fell = 0; if (p.dead) pic.destroy(true); return pic; }
     build(ms, dpr = 2) { if (this.built) return true; if (StationRig.prepareStep(this.ids, ms)) return false; if (!this.fight.armed) return this.built = true; this.reel = SiteRig.reel('missile', dpr); return this.built = this.reel.step(); }
@@ -233,5 +235,5 @@ const SiteView = (() => {
   function lines(g, s, x, bottom, room) {
     if (kept.s !== s || kept.room !== room) kept = { s, room, rows: rowsOf(g, s, room) }; const { rows } = kept; rows.forEach((r, i) => label(g, r, x, bottom - (rows.length - 1 - i) * 16, '#ffe0a0', 12));
   }
-  return { create: fight => new View(fight), onScreen, label, lines, art };
+  return { create: fight => new View(fight), onScreen, label, lines, art, models };
 })();

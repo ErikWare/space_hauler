@@ -12577,9 +12577,9 @@ const FLIGHT = (() => {
 // when its meshes are built, a few ms a frame from AHEAD units before it comes into view. Out of sight its picture is freed
 // after 2 s, its meshes after 20 s. What a picture may cost is set in ShipRig.DETAIL.places.
 const PLACES = (() => {
-  const AHEAD = 3200, FADE = 0.5, IDLE = 120, GONE = 1200, kept = new WeakMap(), inView = [], shown = new Set(), rigs = [], soon = [], fine = [], wanted = new Map(), one = [];
+  const AHEAD = 3200, FADE = 0.5, IDLE = 120, GONE = 1200, kept = new WeakMap(), inView = [], shown = new Set(), rigs = [], soon = [], fine = [], sites = [], wanted = new Map(), one = [];
   const CYAN = 0x22cccc, GREY = 0x9aa7b8, RIVAL = 0xff6a5e, hues = {}, hue = c => hues[c] || (hues[c] = parseInt(c.slice(1), 16));
-  let tick = 0, last = 0, dt = 0, G = null, scale = 1, idle = 0;
+  let tick = 0, last = 0, dt = 0, G = null, scale = 1, idle = 0, debt = 0;
   const put = (list, id, first) => { if (!list.includes(id)) first ? list.unshift(id) : list.push(id); };
 
   // k.id is the model, k.rig its state. seen: k was drawn in the last frame too, so a change is news and may be shown as an event.
@@ -12643,6 +12643,11 @@ const PLACES = (() => {
   const stale = (id, close) => tick - (wanted.get(close ? id + "+" : id) || 0) > GONE;
   const find = o => { const k = kept.get(o); return k && k.live === tick && k.rig.pic && StationRig.available() ? k : null; };
 
+  function ofSites(ms) {
+    debt = Math.max(0, debt - ms); if (debt > 0) return true;
+    const from = performance.now(), left = StationRig.prepareStep(sites, ms / 2) > 0 || G.buildSites(ms / 2); debt = performance.now() - from; return left;
+  }
+
   return {
     LAMPS: 64,       // px of width below which the lamps are too small to tell the owner: a ring says it there
     // Once per frame, before FLIGHT and before anything is drawn.
@@ -12652,13 +12657,14 @@ const PLACES = (() => {
       for (const st of ForgeWorld.getStations()) if (st.discovered) visit("station", st, st.pos, 560);
       if (s.outposts) for (const o of s.outposts) if (o.discovered) visit("outpost", o, o, 170);
       for (const b of s.enemyBases) visit("base", b, b, b.r * 2.4);
-      for (const id of G.siteModels()) put(soon, id, true);
-      for (const id of soon) wanted.set(id, tick); for (const id of fine) wanted.set(id + "+", tick);
+      sites.length = 0; for (const id of G.siteModels()) put(sites, id); for (const id of G.nextSiteModels()) put(sites, id);
+      for (const id of soon) wanted.set(id, tick); for (const id of sites) wanted.set(id, tick); for (const id of fine) wanted.set(id + "+", tick);
       if (tick % 60 === 0) { for (const k of shown) if (tick - k.at > IDLE) drop(k); StationRig.drop(stale); }
       if (rigs.length) { idle = 0; StationRig.render(rigs, scale); } else if (++idle === IDLE) StationRig.release();
     },
-    // Builds meshes for ms; true while there are any to build. Called by FLIGHT, after those of the ships in view.
-    build(ms) { return StationRig.available() && (StationRig.prepareStep(soon, ms) > 0 || StationRig.prepareStep(fine, ms, true) > 0 || G.buildSites(ms)); },
+    // Builds meshes for ms; true while there are any to build. Called by FLIGHT, after those of the ships in view. Those of a site are
+    // many: a frame that took longer than its share is paid for by the next ones.
+    build(ms) { return StationRig.available() && (StationRig.prepareStep(soon, ms) > 0 || StationRig.prepareStep(fine, ms, true) > 0 || ofSites(ms)); },
     busy() { return rigs.length > 0; },   // a station, outpost or base is in the picture
     draw(g, o, x, y) {
       const k = find(o); if (!k || !k.rig.draw(g, x, y)) return false;
@@ -23147,6 +23153,8 @@ Object.assign(GAME, {
   // ---- pictures ------------------------------------------------------------------
   // Models that will be needed soon, for the builder in world/rendering.js.
   siteModels() { const ids = new Set(); for (const t of this.state.liveSites) if (t.view) for (const id of t.view.built ? SiteRig.names(t.view.ids) : t.view.ids) ids.add(id); for (const o of this._surveyMarks()) ids.add(o.model); return ids; },
+  // The models of one site take most of a second to make, and the ship is there sooner: those of the nearest site, however far, come after all that is near.
+  nextSiteModels() { const s = this.state; let best = null, d = Infinity; for (const t of s.sites) { const q = this.dist(s.x, s.y, t.x, t.y); if (q < d) { d = q; best = t; } } return best ? SiteView.models(best.fight) : []; },
   buildSites(ms) { return this.state.liveSites.some(t => t.view && !t.view.built && !t.view.build(ms)); },
   // The bodies of a survey job that are near: single models of the sites (quests.js).
   _surveyMarks() { const s = this.state; return (s.tutorObjectives || []).filter(o => !o.done && this.dist(s.x, s.y, o.x, o.y) < 3200); },
@@ -55174,14 +55182,14 @@ const ShipRig = (() => {
     }
   }
 
-  // One ship's mesh, a step at a time: shape, then occlusion from 48 directions by small depth pictures made on the CPU.
+  // One ship's mesh, a step at a time: shape, then occlusion from 48 directions (def.rays) by small depth pictures made on the CPU.
   function* make(def, close) {
     const m = yield* kit(def, close); yield; yield* refine(m, (close ? 0.075 : 0.13) * (def.grain || 1)); yield;
     const P = m.pos, N = m.nrm, I = m.idx, n = P.length / 3, lo = [9, 9, 9], hi = [-9, -9, -9];
     for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], v = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], q = cross(u, v); if (q[0] * (N[a] + N[b] + N[c]) + q[1] * (N[a + 1] + N[b + 1] + N[c + 1]) + q[2] * (N[a + 2] + N[b + 2] + N[c + 2]) < 0) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } } yield;
     for (let i = 0; i < n; i++) { const l = hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; for (let a = 0; a < 3; a++) { N[i * 3 + a] /= l; lo[a] = min(lo[a], P[i * 3 + a]); hi[a] = max(hi[a], P[i * 3 + a]); } }
     const mid = mul(add(lo, hi), 0.5); let R = 0; for (let i = 0; i < n; i++) R = max(R, hypot(P[i * 3] - mid[0], P[i * 3 + 1] - mid[1], P[i * 3 + 2] - mid[2]));
-    const D = 48, S = close ? 160 : 112, Z = new Float32Array(S * S), sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n), sum = new Float32Array(n), wt = new Float32Array(n), kr = (S / 2 - 2) / R, bias = 2.4 / kr, golden = PI * (3 - sqrt(5)); yield;
+    const D = def.rays || 48, S = close ? 160 : 112, Z = new Float32Array(S * S), sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n), sum = new Float32Array(n), wt = new Float32Array(n), kr = (S / 2 - 2) / R, bias = 2.4 / kr, golden = PI * (3 - sqrt(5)); yield;
     for (let d = 0; d < D; d++) {
       const y = 1 - 2 * (d + 0.5) / D, r = sqrt(1 - y * y), dir = [r * cos(d * golden), y, r * sin(d * golden)], u = norm(cross(abs(y) > 0.9 ? [1, 0, 0] : [0, 1, 0], dir)), v = cross(dir, u); Z.fill(-9);
       for (let i = 0; i < n; i++) { const a = P[i * 3] - mid[0], b = P[i * 3 + 1] - mid[1], c = P[i * 3 + 2] - mid[2]; sx[i] = (a * u[0] + b * u[1] + c * u[2]) * kr + S / 2; sy[i] = (a * v[0] + b * v[1] + c * v[2]) * kr + S / 2; sz[i] = a * dir[0] + b * dir[1] + c * dir[2]; }
@@ -58538,7 +58546,7 @@ const StationRig = (() => {
     }
   }
   const MESHES = {}, keys = {};                                      // a station is several meshes: its body first, then its groups
-  function register(models) { for (const id in models) { const def = MODELS[id] = models[id], mesh = (key, parts, group) => { MESHES[key] = { def, parts, group, id: key, name: def.name, family: def.family, mats: def.mats, grain: def.grain }; return key; }; def.id = id; def.groups.forEach((g, i) => { g.key = id + '.' + i; }); keys[id] = [mesh(id, def.parts, null), ...def.groups.map(g => mesh(g.key, g.parts, g))]; } }
+  function register(models) { for (const id in models) { const def = MODELS[id] = models[id], mesh = (key, parts, group) => { MESHES[key] = { def, parts, group, id: key, name: def.name, family: def.family, mats: def.mats, grain: def.grain, rays: def.rays }; return key; }; def.id = id; def.groups.forEach((g, i) => { g.key = id + '.' + i; }); keys[id] = [mesh(id, def.parts, null), ...def.groups.map(g => mesh(g.key, g.parts, g))]; } }
   register(STATIONS);
   const store = SHARED.store(key => MESHES[key], finish);
   const ready = (id, close = false) => keys[id].every(k => store.ready(k, close)), prepare = (id, close = false) => keys[id].map(k => store.prepare(k, close));
@@ -58944,7 +58952,7 @@ const SiteRig = (() => {
     missile: { kind: 'flyer', width: 46, mid: 0, parts: [['lathe', { m: 'bone', seg: 18, prof: [[-0.6, 0], [-0.6, 0.2, 'dark'], [-0.46, 0.26, 'brass'], [-0.4, 0.27, 'brass'], [-0.38, 0.23, 'bone'], [0.2, 0.25, 'brass'], [0.26, 0.27, 'brass'], [0.3, 0.24, 'eye'], [0.62, 0.17, 'eye'], [0.84, 0]] }], ...around(4, 45, a => tip([['plate', { m: 'bone2', y: [-0.03, 0.03], b: 0.01, shape: [[-0.62, 0.2], [-0.2, 0.2], [-0.5, 0.52], [-0.8, 0.52]] }]], [a, 0, 0]))], groups: [] },
     guard: { kind: 'flyer', width: 70, mid: 0, parts: [...shift([lobe('basalt2', 0.6, 0.26, 0.3)], [-0.05, 0, 0]), ['tube', { m: 'bone', r: [0.12, 0.03], pts: [[-0.5, 0.2, 0], [-0.1, 0.33, 0], [0.3, 0.24, 0], [0.62, 0.06, 0]] }], ...two(s => [['tube', { m: 'bone', r: [0.09, 0.02], flat: 0.6, pts: [[0.1, 0.06, s * 0.24], [-0.16, 0.16, s * 0.6], [0.2, 0.08, s * 0.86], [0.78, 0, s * 0.66]] }], ['tube', { m: 'bone2', r: [0.06, 0.015], pts: [[-0.3, 0.06, s * 0.2], [-0.6, 0.12, s * 0.5], [-0.92, 0.04, s * 0.5]] }], ['lathe', { m: 'brass', at: [-0.62, 0.02, s * 0.16], seg: 12, prof: [[-0.1, 0], [-0.1, 0.1, 'acid'], [-0.04, 0.12, 'brass'], [0.14, 0.1], [0.14, 0]] }]]), orb('eye', 0.12, [0.42, 0.14, 0], { seg: 14 }), ...two(s => [orb('win0', 0.05, [0.02, 0.24, s * 0.2])])], groups: [] },
   };
-  { const all = {}; for (const id in MODELS) { const d = MODELS[id]; const skin = { family: 'krag', mats: MATS, light: ACID, beam: 0xc8ff50, veil: [0.32, 0.78, 0.06, 0.93, 1, 0.62], spill: 0x8ad81e, dock: [0, 0, 0], mid: 0, low: 0.6 }; all[id] = MODELS[id] = { ...skin, ...d }; if (d.ruin) { all[id + '_ruin'] = { ...skin, ...d.ruin, width: d.width, mid: d.mid }; } } StationRig.add(all); }
+  { const all = {}; for (const id in MODELS) { const d = MODELS[id]; const skin = { family: 'krag', mats: MATS, light: ACID, beam: 0xc8ff50, veil: [0.32, 0.78, 0.06, 0.93, 1, 0.62], spill: 0x8ad81e, dock: [0, 0, 0], mid: 0, low: 0.6, rays: 20 }; all[id] = MODELS[id] = { ...skin, ...d }; if (d.ruin) { all[id + '_ruin'] = { ...skin, ...d.ruin, width: d.width, mid: d.mid }; } } StationRig.add(all); }
 
   // ── one thing of a site ─────────────────────────────────────────────────
   const FALL = 0.5;                                                   // seconds into the blast when the ruin takes the building's place
@@ -59198,11 +59206,13 @@ const SiteView = (() => {
   function label(g, s, x, y, col, size = 10, a = 1) { g.font = `bold ${size}${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = a; g.lineWidth = 3; g.strokeStyle = 'rgba(5,7,13,.85)'; g.lineJoin = 'round'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); g.globalAlpha = 1; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; }
   const bar = (g, x, y, w, f, col) => { g.fillStyle = 'rgba(5,7,13,.8)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x - w / 2, y, w, 3); g.fillStyle = col; g.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 3); };
 
+  const models = fight => fight.models || (fight.models = [...new Set([...fight.bodies.map(b => b.model), ...[...fight.parts, fight.thing].filter(Boolean).map(p => p.kind), ...fight.armed ? ['missile'] : []])]);   // that its picture needs
+
   class View {
     constructor(fight) {
       this.fight = fight; this.time = 0; this.fx = []; this.texts = []; this.wait = []; this.rounds = []; this.hint = ['', 0]; this.told = {}; this.end = null; this.kick = 0; this.cam = { x: 0, y: 0, zoom: 1 }; this.W = this.H = 100; this.zoom = 1; this.seen = []; this.glow = 1;   // glow: how bright its lamps burn, more in the moment it is found
       this.bodies = fight.bodies.map(b => ({ b, pic: SiteRig.create(b.model, { heading: b.turn, size: b.size }) })).sort((p, q) => p.b.y - q.b.y);
-      this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.thing = fight.thing && SiteRig.create(fight.thing.kind); this.ids = [...new Set([...fight.bodies.map(b => b.model), ...[...fight.parts, fight.thing].filter(Boolean).map(p => p.kind), ...fight.armed ? ['missile'] : []])]; this.built = false;
+      this.pics = new Map([...fight.parts].sort((a, b) => a.y - b.y).map(p => [p, this.stand(p)])); this.thing = fight.thing && SiteRig.create(fight.thing.kind); this.ids = models(fight); this.built = false;
     }
     stand(p) { const pic = SiteRig.create(p.kind, { aim: p.turret ? 1 : null }); pic.fell = 0; if (p.dead) pic.destroy(true); return pic; }
     build(ms, dpr = 2) { if (this.built) return true; if (StationRig.prepareStep(this.ids, ms)) return false; if (!this.fight.armed) return this.built = true; this.reel = SiteRig.reel('missile', dpr); return this.built = this.reel.step(); }
@@ -59400,7 +59410,7 @@ const SiteView = (() => {
   function lines(g, s, x, bottom, room) {
     if (kept.s !== s || kept.room !== room) kept = { s, room, rows: rowsOf(g, s, room) }; const { rows } = kept; rows.forEach((r, i) => label(g, r, x, bottom - (rows.length - 1 - i) * 16, '#ffe0a0', 12));
   }
-  return { create: fight => new View(fight), onScreen, label, lines, art };
+  return { create: fight => new View(fight), onScreen, label, lines, art, models };
 })();
 // showroom.js — the ship and drone models in the dock menus: one model on a turntable, in place of the old pictures.
 //

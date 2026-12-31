@@ -155,6 +155,8 @@ Object.assign(GAME, {
   // ---- pictures ------------------------------------------------------------------
   // Models that will be needed soon, for the builder in world/rendering.js.
   siteModels() { const ids = new Set(); for (const t of this.state.liveSites) if (t.view) for (const id of t.view.built ? SiteRig.names(t.view.ids) : t.view.ids) ids.add(id); for (const o of this._surveyMarks()) ids.add(o.model); return ids; },
+  // The models of one site take most of a second to make, and the ship is there sooner: those of the nearest site, however far, come after all that is near.
+  nextSiteModels() { const s = this.state; let best = null, d = Infinity; for (const t of s.sites) { const q = this.dist(s.x, s.y, t.x, t.y); if (q < d) { d = q; best = t; } } return best ? SiteView.models(best.fight) : []; },
   buildSites(ms) { return this.state.liveSites.some(t => t.view && !t.view.built && !t.view.build(ms)); },
   // The bodies of a survey job that are near: single models of the sites (quests.js).
   _surveyMarks() { const s = this.state; return (s.tutorObjectives || []).filter(o => !o.done && this.dist(s.x, s.y, o.x, o.y) < 3200); },

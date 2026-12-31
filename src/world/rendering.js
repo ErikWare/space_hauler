@@ -280,9 +280,9 @@ const FLIGHT = (() => {
 // when its meshes are built, a few ms a frame from AHEAD units before it comes into view. Out of sight its picture is freed
 // after 2 s, its meshes after 20 s. What a picture may cost is set in ShipRig.DETAIL.places.
 const PLACES = (() => {
-  const AHEAD = 3200, FADE = 0.5, IDLE = 120, GONE = 1200, kept = new WeakMap(), inView = [], shown = new Set(), rigs = [], soon = [], fine = [], wanted = new Map(), one = [];
+  const AHEAD = 3200, FADE = 0.5, IDLE = 120, GONE = 1200, kept = new WeakMap(), inView = [], shown = new Set(), rigs = [], soon = [], fine = [], sites = [], wanted = new Map(), one = [];
   const CYAN = 0x22cccc, GREY = 0x9aa7b8, RIVAL = 0xff6a5e, hues = {}, hue = c => hues[c] || (hues[c] = parseInt(c.slice(1), 16));
-  let tick = 0, last = 0, dt = 0, G = null, scale = 1, idle = 0;
+  let tick = 0, last = 0, dt = 0, G = null, scale = 1, idle = 0, debt = 0;
   const put = (list, id, first) => { if (!list.includes(id)) first ? list.unshift(id) : list.push(id); };
 
   // k.id is the model, k.rig its state. seen: k was drawn in the last frame too, so a change is news and may be shown as an event.
@@ -346,6 +346,11 @@ const PLACES = (() => {
   const stale = (id, close) => tick - (wanted.get(close ? id + "+" : id) || 0) > GONE;
   const find = o => { const k = kept.get(o); return k && k.live === tick && k.rig.pic && StationRig.available() ? k : null; };
 
+  function ofSites(ms) {
+    debt = Math.max(0, debt - ms); if (debt > 0) return true;
+    const from = performance.now(), left = StationRig.prepareStep(sites, ms / 2) > 0 || G.buildSites(ms / 2); debt = performance.now() - from; return left;
+  }
+
   return {
     LAMPS: 64,       // px of width below which the lamps are too small to tell the owner: a ring says it there
     // Once per frame, before FLIGHT and before anything is drawn.
@@ -355,13 +360,14 @@ const PLACES = (() => {
       for (const st of ForgeWorld.getStations()) if (st.discovered) visit("station", st, st.pos, 560);
       if (s.outposts) for (const o of s.outposts) if (o.discovered) visit("outpost", o, o, 170);
       for (const b of s.enemyBases) visit("base", b, b, b.r * 2.4);
-      for (const id of G.siteModels()) put(soon, id, true);
-      for (const id of soon) wanted.set(id, tick); for (const id of fine) wanted.set(id + "+", tick);
+      sites.length = 0; for (const id of G.siteModels()) put(sites, id); for (const id of G.nextSiteModels()) put(sites, id);
+      for (const id of soon) wanted.set(id, tick); for (const id of sites) wanted.set(id, tick); for (const id of fine) wanted.set(id + "+", tick);
       if (tick % 60 === 0) { for (const k of shown) if (tick - k.at > IDLE) drop(k); StationRig.drop(stale); }
       if (rigs.length) { idle = 0; StationRig.render(rigs, scale); } else if (++idle === IDLE) StationRig.release();
     },
-    // Builds meshes for ms; true while there are any to build. Called by FLIGHT, after those of the ships in view.
-    build(ms) { return StationRig.available() && (StationRig.prepareStep(soon, ms) > 0 || StationRig.prepareStep(fine, ms, true) > 0 || G.buildSites(ms)); },
+    // Builds meshes for ms; true while there are any to build. Called by FLIGHT, after those of the ships in view. Those of a site are
+    // many: a frame that took longer than its share is paid for by the next ones.
+    build(ms) { return StationRig.available() && (StationRig.prepareStep(soon, ms) > 0 || StationRig.prepareStep(fine, ms, true) > 0 || ofSites(ms)); },
     busy() { return rigs.length > 0; },   // a station, outpost or base is in the picture
     draw(g, o, x, y) {
       const k = find(o); if (!k || !k.rig.draw(g, x, y)) return false;
