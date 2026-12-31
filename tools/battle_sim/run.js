@@ -23,7 +23,7 @@ async function main() {
 
 // Shared out over the processors, ten battles at a time; the order of the results does not depend on who was first.
 function many(jobs, runs, seed) {
-  const rows = jobs.map(([sc, pilot]) => ({ sc, pilot, runs: new Array(runs) })), todo = []; rows.forEach((r, row) => { for (let i = 0; i < runs; i += 10) todo.push({ row, sc: r.sc, pilot: r.pilot, from: seed + i, to: seed + Math.min(runs, i + 10) }); });
+  const rows = jobs.map(([sc, pilot, n]) => ({ sc, pilot, runs: new Array(n || runs) })), todo = []; rows.forEach((r, row) => { for (let i = 0; i < r.runs.length; i += 10) todo.push({ row, sc: r.sc, pilot: r.pilot, from: seed + i, to: seed + Math.min(r.runs.length, i + 10) }); });
   return new Promise((ok, no) => { let left = todo.length; const n = Math.min(todo.length, Math.max(1, os.cpus().length - 2)), next = k => { const m = todo.shift(); if (m) k.send(m); else k.kill(); };
     for (let i = 0; i < n; i++) { const k = fork(__filename); k.on('message', x => { if (x.m) { x.out.forEach((r, j) => rows[x.m.row].runs[x.m.from - seed + j] = r); if (!--left) ok(rows); } next(k); }); k.on('exit', c => c && no(new Error('a helper ended with ' + c))); } });
 }
@@ -40,7 +40,7 @@ function line(sc, pilot, runs) { const v = sums(runs); console.log(sc.padEnd(26)
 async function check() {
   load(); const CHECKS = globalThis.SCENARIO_CHECKS, runs = 40; let bad = 0; const say = (ok, t) => { console.log((ok ? 'GREEN  ' : 'FAIL   ') + t); if (!ok) bad++; };
   const one = () => JSON.stringify(FIGHT.play(SCENARIOS.early, 'managed', 7)), a = one(); FIGHT.play(SCENARIOS.middle, 'all', 3); say(a === one(), 'the same seed gives the same battle');
-  const rows = await many(CHECKS.map(c => [c.sc, c.pilot]), runs, 0);
+  const rows = await many(CHECKS.map(c => [c.sc, c.pilot, c.runs]), runs, 0);
   rows.forEach((r, i) => { const v = sums(r.runs), c = CHECKS[i], out = Object.entries({ ...c.want, stray: [0, 1] }).filter(([k, [lo, hi]]) => v[k] < lo || v[k] > hi).map(([k, w]) => k + ' ' + v[k].toFixed(2) + ' not in ' + w.join('..')); say(!out.length, c.sc + ' / ' + c.pilot + ': ' + (out.join(', ') || Object.keys(c.want).map(k => k + ' ' + v[k].toFixed(2)).join(', '))); });
   SPAWNS.check(say);
   MODULES.check((ok, t) => { if (!ok) say(false, t); }); if (!bad) say(true, 'every module, passive and affix does what it says');

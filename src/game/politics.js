@@ -2,7 +2,9 @@
 // Faction politics driver — the living-world layer over game/regions.js.
 // ALL ~150–400 organic outposts are the battlefield: every 90–150s two
 // factions skirmish across a contested border — 60% the attacker flips ONE
-// random enemy outpost inside the target region, 40% the defender holds. A
+// random enemy outpost inside the target region, 40% the defender holds.
+// An outpost of a sector (game/sectors.js) falls with all of it, that much more
+// seldom; where the player holds or fights for a place of it, never. A
 // region's controller is whichever side owns the most outposts inside its
 // geometric bounds (getOutpostsInRegion), so each skirmish nudges a tally of
 // dozens and the front line drifts slowly over a long session — a region only
@@ -199,7 +201,7 @@ Object.assign(GAME, {
   // ---- border skirmish resolution ---------------------------------------------
   // Fronts are (attacker, region) pairs from getContestableRegions where the
   // defending controller is an NPC faction and the region still holds enemy
-  // outposts the attacker can take. One skirmish = one outpost — the regional
+  // outposts the attacker can take. One skirmish = one outpost or one sector — the regional
   // majority shifts slowly across many resolutions. Player-held regions are
   // never auto-skirmished (outpost reclaim waves already contest those), and
   // player-owned outposts are never political currency.
@@ -210,21 +212,21 @@ Object.assign(GAME, {
       for (const r of getContestableRegions(atk)) {
         if (!CONFIG.factions.includes(r.controller)) continue;
         const targets = getOutpostsInRegion(r.id, s.outposts)
-          .filter(o => CONFIG.factions.includes(o.owner) && o.owner !== atk);
+          .filter(o => CONFIG.factions.includes(o.owner) && o.owner !== atk && this.warPlaces(o).length);
         if (targets.length) fronts.push({ region: r, attacker: atk, defender: r.controller, targets });
       }
     }
     if (!fronts.length) return null;
     const f = fronts[(rnd() * fronts.length) | 0];
-    const win = opts.forceWin != null ? opts.forceWin : rnd() < POLITICS.attackerWinChance;
+    const o = f.targets[(rnd() * f.targets.length) | 0], places = this.warPlaces(o).filter(p => p.owner !== f.attacker);
+    const win = opts.forceWin != null ? opts.forceWin : rnd() < POLITICS.attackerWinChance / places.length;   // a whole sector falls more seldom, so as many outposts change hands as ever
     if (!win) {
       this.pushEvent(s, this._polMsg(POLITICS.msgs["hold:" + f.defender] || POLITICS.msgs["hold:krag"],
-        f.targets[0], f.region, f.attacker), POLITICS.factionCol[f.defender]);
+        o, f.region, f.attacker), POLITICS.factionCol[f.defender]);
       return { region: f.region, attacker: f.attacker, defender: f.defender, win: false, outpost: null };
     }
-    const o = f.targets[(rnd() * f.targets.length) | 0];
     const prevOwner = o.owner;
-    this._politicsFlipOutpost(o, f.attacker);
+    for (const p of places) this._politicsFlipOutpost(p, f.attacker);
     if (this.rebuildPoliticalGeometry) this.rebuildPoliticalGeometry();
     f.region.lastContestT = s.t;
     f.region.contestFrom = prevOwner;

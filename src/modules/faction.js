@@ -1102,7 +1102,7 @@
         alien._homeT = (alien._homeT || 0) + delta;
         if (dist(alien, alien.home) < rule.limit * 0.7 && (near || alien._homeT > 4 && alien.hp._sinceHit < 0.5 && dist(player, alien.home) < rule.limit)) { wake(alien); break; }
         if (dist(alien, alien.home) < 150) { alien.state = "IDLE"; alien.vx = alien.vy = 0; break; }
-        steerTo(alien, alien.home.x, alien.home.y, cruise, delta);
+        steerTo(alien, alien.home.x, alien.home.y, Math.min(cruise, 30 + dist(alien, alien.home) * fs.turn * 0.45), delta);   // slower near it: a fast one would circle it for ever
         break;
       case "ALERT":
         alien.state = "APPROACH";
