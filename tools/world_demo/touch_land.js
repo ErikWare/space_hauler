@@ -81,7 +81,7 @@ const PLAY = {
 };
 // What only one world has.
 // What stands out there, and the thing to do at each.
-const marks = async (g, list) => { for (const [area, id] of list) { await walk(g, area); await g.go(id, async () => await g.flag(id) === 2); g.say(await g.flag(id) === 2, id + ' did not pay'); await g.shot(id); await away(g); } };
+const marks = async (g, list) => { for (const [area, id] of list) { await walk(g, area); await mark(g, id); } };
 // A way that is not always there: a tap for the next piece of it whenever it can be walked.
 const over = async (g, list) => { for (const at of list) { const near = () => get(g, ([x, y]) => { const p = OVERWORLD._world().player; return Math.hypot(p.x / 48 - x - 0.5, p.y / 48 - y - 0.5) < 1.2; }, at); for (let n = 0; n < 40 && !await near(); n++) { await g.go(at, near); await g.p.waitForTimeout(300); } if (!g.say(await near(), 'did not get to ' + at)) return; } };
 const OWN = {
