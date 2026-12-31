@@ -16705,7 +16705,12 @@ const OVERWORLD = (() => {
   let _testing = false;
   function autosave() { if (_testing) return; try { if (typeof GAME !== 'undefined' && GAME.saveGame) GAME.saveGame(); } catch (e) { /* soft */ } }
   // Where the beds are: { mw, tilled, crops, sprinklers, lanterns, domes }. At home the save itself, in another area that area's own (land_build.js).
-  const fieldOf = world => world.tract || world.sv;
+  const fieldOf = world => world.tract ? roofed(world, world.tract) : world.sv;
+  // Where crops need a dome, the beds on land of one's own come with theirs: side by side in threes over whatever is dug there.
+  function roofed(world, t) {
+    const now = t.version + '/' + t.tilled.length; if (t.roofs === now || (ruleOf(world) || {}).piece !== 'dome') return t; t.roofs = now; t.domes = {}; const left = new Set(t.tilled);
+    for (const i of [...t.tilled].sort((a, b) => a - b)) if (left.has(i)) { t.domes[i + 1 + t.mw] = 1; for (const k of [0, 1, 2]) for (const n of [0, 1, 2]) left.delete(i + k + n * t.mw); } return t;
+  }
   // Every land with beds, home first, each as a world to ask about its beds.
   const farmed = top => [top, ...(top.areas ? Object.keys(top.sv.areas).filter(id => top.sv.areas[id].claimed && defOf(top, id)).map(id => Object.assign(Object.create(top), { tract: tractOf(top, id) })) : [])];
   const ruleOf = (world) => world.sv.flags.rules ? RULES[world.key] : null;
@@ -17245,7 +17250,7 @@ const OVERWORLD = (() => {
     });
     if (world.vault && world.vault.panel) out.push({ key: 'panel', id: panelLit(world) ? 'vault_panel_lit' : 'vault_panel', x: world.vault.panel[0], y: world.vault.panel[1] });
     for (const [k, [id, x, y, o]] of Object.entries((world.ruled || {}).stands || {})) out.push({ key: 'rule/' + k, id, x, y, o });
-    if (home) for (const [piece, p] of Object.entries(PIECES)) for (const i in sv[p.at]) { const x = i % MW, y = (i / MW) | 0, key = p.at + i; if (p.at === 'domes') for (let n = 0; n < 4; n++) out.push({ key: key + '/' + n, id: 'dome', x: x + (n & 1 ? 1 : -1), y: y + (n & 2 ? 1 : -1), o: { kind: n } }); else out.push({ key, id: piece, x, y }); }
+    if (home || world.tract) for (const [piece, p] of Object.entries(home ? PIECES : { dome: PIECES.dome })) for (const i in (home ? sv : fieldOf(world))[p.at]) { const x = i % MW, y = (i / MW) | 0, key = p.at + i; if (p.at === 'domes') for (let n = 0; n < 4; n++) out.push({ key: key + '/' + n, id: 'dome', x: x + (n & 1 ? 1 : -1), y: y + (n & 2 ? 1 : -1), o: { kind: n } }); else out.push({ key, id: piece, x, y }); }
     return out;
   }
   // The land says what is in the way, and each thing knows the ground it takes.
