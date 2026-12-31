@@ -9681,7 +9681,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = CharRig;
 //     p.draw(ctx, x, y);                             // x, y: middle of the footprint's front edge at the door
 //     p.drawGlow(ctx, x, y);                         // after the night tint, with 'lighter', globalAlpha = night
 //     const job = BldgRig.picturing(id, scale, view);  // the same in small steps: a generator that returns the picture
-//     BldgRig.release();                             // after a batch: frees shaders and shadow maps, keeps pictures
+//     BldgRig.release();                             // after a batch: frees the shadow maps, keeps pictures and shaders
 //   }
 //
 // p.fw, p.fh    solid footprint in 48 px tiles; p.left = tiles of it left of the door tile.
@@ -10571,14 +10571,14 @@ const BldgRig = (() => {
   let gpu = null; const cache = {};
   function open() {                                                  // draws with the characters' renderer; null while there is none
     const r = typeof CharRig === 'undefined' ? null : CharRig.renderer(); if (!r) return null;
-    if (gpu) return gpu;
+    if (gpu && gpu.r === r) return gpu;
     const depth = new THREE.DepthTexture(AW, AH, THREE.UnsignedShortType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
     const rt = new THREE.WebGLRenderTarget(AW, AH, { depthTexture: depth, format: THREE.RedFormat }), u = { uDepth: { value: depth }, uDirs: { value: [] }, uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uEye: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3() }, uApart: { value: 0 }, uDir: { value: new THREE.Vector3() }, uBall: { value: [0, 0, 0, 1] }, uRect: { value: [0, 0, 1, 1] }, uNight: { value: 0 }, uLP: { value: new Float32Array(64) }, uLC: { value: new Float32Array(48) }, uLN: { value: 0 }, uGround: { value: [0, 0, 1, 1] } };
     const mat = (vertexShader, fragmentShader, o) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, side: THREE.DoubleSide, blending: THREE.NoBlending, ...o }), flat = 'void main() { gl_FragColor = vec4(1.0); }';
     return gpu = { r, canvas: r.domElement, back: [r.domElement.width, r.domElement.height], rt, u, cam: new THREE.OrthographicCamera(), lit: mat(VERT, FRAG), first: mat(VERT, flat, { colorWrite: false }), deep: mat(VERT_D, flat) };
   }
   const available = () => !!open();
-  function release() { if (!gpu) return; gpu.rt.dispose(); gpu.rt.depthTexture.dispose(); gpu.lit.dispose(); gpu.first.dispose(); gpu.deep.dispose(); gpu.r.setSize(...gpu.back, false); gpu = null; }
+  function release() { if (!gpu) return; gpu.rt.dispose(); gpu.rt.depthTexture.dispose(); gpu.on = null; gpu.r.setSize(...gpu.back, false); }   // the shaders stay: to make them again takes 15 ms, in the middle of a walk
 
   const atOnce = job => { for (;;) { const r = job.next(); if (r.done) return r.value; } }, STEP = 6000;
   function* packed(A, l) { const out = new A(l.length); for (let i = 0; i < l.length; i += STEP) { out.set(l.slice(i, i + STEP), i); yield; } return out; }
@@ -15627,16 +15627,16 @@ const LandRig = (() => {
   // The same land as the shader reads it: how much earth, paving, water and upper level lies at each dot, 1/2 on the line between. Yields as planning() does.
   function* mapOf(P) {
     const { def } = P, rim = def.rim || 0, w = P.w + rim * 2, h = P.h + rim * 2, W = w * K, H = h * K, out = new Uint8Array(W * H * 4), ramp = d => clamp(0.5 + d / 2, 0, 1), at = (i) => (i + 0.5) / K - rim;
-    function* soft(test) { let a = new Float32Array(W * H), b = new Float32Array(W * H), any = false; for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) if (test(u - rim, v - rim)) { any = true; for (let k = 0; k < K; k++) a.fill(1, (v * K + k) * W + u * K, (v * K + k) * W + u * K + K); } yield; if (!any) return a;
-      for (let n = 0; n < 2; n++) for (const s of [1, W]) { for (let y = 0; y < H; y++) { const up = s === 1 ? 0 : y ? -W : 0, dn = s === 1 ? 0 : y < H - 1 ? W : 0; for (let x = 0; x < W; x++) { const i = y * W + x; b[i] = s === 1 ? (a[x ? i - 1 : i] + a[i] + a[x < W - 1 ? i + 1 : i]) / 3 : (a[i + up] + a[i] + a[i + dn]) / 3; } if (y % 64 === 63) yield; } [a, b] = [b, a]; } return a; }
+    function* soft(test) { let a = new Float32Array(W * H), b = new Float32Array(W * H), any = false; for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) if (test(u - rim, v - rim)) { any = true; for (let k = 0; k < K; k++) a.fill(1, (v * K + k) * W + u * K, (v * K + k) * W + u * K + K); if (v % 8 === 7) yield; } yield; if (!any) return a;
+      for (let n = 0; n < 2; n++) for (const s of [1, W]) { for (let y = 0; y < H; y++) { const up = s === 1 ? 0 : y ? -W : 0, dn = s === 1 ? 0 : y < H - 1 ? W : 0; for (let x = 0; x < W; x++) { const i = y * W + x; b[i] = s === 1 ? (a[x ? i - 1 : i] + a[i] + a[x < W - 1 ? i + 1 : i]) / 3 : (a[i + up] + a[i] + a[i + dn]) / 3; } if (y % 24 === 23) yield; } [a, b] = [b, a]; } return a; }
     // Ways and streams, each laid down only where it reaches.
     function* lay(lines) { let did = 0; const out = new Float32Array(W * H), dot = (v, up) => max(0, up ? ceil((v + rim) * K) : floor((v + rim) * K)); for (const [r, ...pts] of lines) for (let n = 0; n < pts.length - 1; n++) { const seg = [pts[n], pts[n + 1]], [[ax, ay], [bx, by]] = seg, m = r + 1, x0 = dot(min(ax, bx) - m), x1 = min(W, dot(max(ax, bx) + m, 1)), y1 = min(H, dot(max(ay, by) + m, 1)); for (let y = dot(min(ay, by) - m); y < y1; y++) { for (let x = x0; x < x1; x++) { const v = ramp(r - nearest(seg, at(x), at(y))); if (v > out[y * W + x]) out[y * W + x] = v; } if ((did += max(0, x1 - x0)) > 4000) { did = 0; yield; } } } return out; }
     const up = yield* soft(P.upper), deck = yield* soft((x, y) => P.bridge(x, y) && !P.planks(x, y) || P.deck(x, y)), of = kind => lay(def.paths.filter(q => q[0] === kind).map(q => q.slice(1))), earth = yield* of('dirt'), paved = yield* of('stone'), brook = yield* lay(def.streams); yield;
-    for (let y = 0; y < H; y++) { for (let x = 0; x < W; x++) { const i = y * W + x, q = i * 4; out[q] = (def.cave && lump(at(x) * 0.45, at(y) * 0.45, 66) <= 0.73 ? 1 : earth[i]) * 255; out[q + 1] = max(paved[i], deck[i]) * 255; out[q + 2] = (def.edge && up[i] > 0.5 ? 0 : min(brook[i], 1 - deck[i])) * 255; out[q + 3] = up[i] * 255; } if (y % 16 === 15) yield; }
+    for (let y = 0; y < H; y++) { for (let x = 0; x < W; x++) { const i = y * W + x, q = i * 4; out[q] = (def.cave && lump(at(x) * 0.45, at(y) * 0.45, 66) <= 0.73 ? 1 : earth[i]) * 255; out[q + 1] = max(paved[i], deck[i]) * 255; out[q + 2] = (def.edge && up[i] > 0.5 ? 0 : min(brook[i], 1 - deck[i])) * 255; out[q + 3] = up[i] * 255; } if (y % 4 === 3) yield; }
     let n = 0; for (const t of def.sites ? P.things : [...P.things, ...P.placed.values(), ...P.finds]) if (t.P.worn !== 0) {   // where one builds and clears nothing leaves its mark: what stood there is gone without a trace
       for (let y = max(0, floor((t.y0 - 1 + rim) * K)); y < min(H, (t.y1 + 1 + rim) * K); y++) for (let x = max(0, floor((t.x0 - 1 + rim) * K)); x < min(W, (t.x1 + 1 + rim) * K); x++) {   // trodden bare where things stand
       const X = at(x), Y = at(y), i = (y * W + x) * 4; out[i] = max(out[i], ramp((t.P.worn || 0.22) - hypot(max(t.x0 - X, X - t.x1, 0), max(t.y0 - Y, Y - t.y1, 0))) * 250);
-    } if (++n % 64 === 0) yield; }
+    } if (++n % 16 === 0) yield; }
     if (!def.peaks && !def.cave) return { data: out, high: new Uint16Array(2), peak: 0, w: W, h: H, highW: 1, highH: 1 };
     const half = v => { if (v <= 0) return 0; const e = floor(Math.log2(v)); return e < -14 ? 0 : (e + 15 << 10) + floor((v / pow(2, e) - 1) * 1024); }, high = new Uint16Array(W * H * 2).fill(half(1)); let peak = 0; n = 0;   // r: how high the rock stands, g: how much light is left there
     for (let y = 0; y < H; y++) { for (let x = 0; x < W; x++) { const X = at(x), Y = at(y), q = (y * W + x) * 2; if (!def.cave && X > 0.4 && Y > 0.4) { high[q] = 0; continue; } const c = P.crag(X, Y); let light = 1; if (def.cave && c) { let d = 9; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (!P.rock(floor(X) + a, floor(Y) + b)) d = min(d, hypot(max(floor(X) + a - X, X - floor(X) - a - 1, 0), max(floor(Y) + b - Y, Y - floor(Y) - b - 1, 0))); light = clamp(1.05 - d / 2.4, 0, 1); } peak = max(peak, c); high[q] = half(c); high[q + 1] = half(light); if (++n % 160 === 0) yield; } if (y % 32 === 31) yield; }

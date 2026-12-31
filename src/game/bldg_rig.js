@@ -14,7 +14,7 @@
 //     p.draw(ctx, x, y);                             // x, y: middle of the footprint's front edge at the door
 //     p.drawGlow(ctx, x, y);                         // after the night tint, with 'lighter', globalAlpha = night
 //     const job = BldgRig.picturing(id, scale, view);  // the same in small steps: a generator that returns the picture
-//     BldgRig.release();                             // after a batch: frees shaders and shadow maps, keeps pictures
+//     BldgRig.release();                             // after a batch: frees the shadow maps, keeps pictures and shaders
 //   }
 //
 // p.fw, p.fh    solid footprint in 48 px tiles; p.left = tiles of it left of the door tile.
@@ -904,14 +904,14 @@ const BldgRig = (() => {
   let gpu = null; const cache = {};
   function open() {                                                  // draws with the characters' renderer; null while there is none
     const r = typeof CharRig === 'undefined' ? null : CharRig.renderer(); if (!r) return null;
-    if (gpu) return gpu;
+    if (gpu && gpu.r === r) return gpu;
     const depth = new THREE.DepthTexture(AW, AH, THREE.UnsignedShortType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
     const rt = new THREE.WebGLRenderTarget(AW, AH, { depthTexture: depth, format: THREE.RedFormat }), u = { uDepth: { value: depth }, uDirs: { value: [] }, uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uEye: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3() }, uApart: { value: 0 }, uDir: { value: new THREE.Vector3() }, uBall: { value: [0, 0, 0, 1] }, uRect: { value: [0, 0, 1, 1] }, uNight: { value: 0 }, uLP: { value: new Float32Array(64) }, uLC: { value: new Float32Array(48) }, uLN: { value: 0 }, uGround: { value: [0, 0, 1, 1] } };
     const mat = (vertexShader, fragmentShader, o) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, side: THREE.DoubleSide, blending: THREE.NoBlending, ...o }), flat = 'void main() { gl_FragColor = vec4(1.0); }';
     return gpu = { r, canvas: r.domElement, back: [r.domElement.width, r.domElement.height], rt, u, cam: new THREE.OrthographicCamera(), lit: mat(VERT, FRAG), first: mat(VERT, flat, { colorWrite: false }), deep: mat(VERT_D, flat) };
   }
   const available = () => !!open();
-  function release() { if (!gpu) return; gpu.rt.dispose(); gpu.rt.depthTexture.dispose(); gpu.lit.dispose(); gpu.first.dispose(); gpu.deep.dispose(); gpu.r.setSize(...gpu.back, false); gpu = null; }
+  function release() { if (!gpu) return; gpu.rt.dispose(); gpu.rt.depthTexture.dispose(); gpu.on = null; gpu.r.setSize(...gpu.back, false); }   // the shaders stay: to make them again takes 15 ms, in the middle of a walk
 
   const atOnce = job => { for (;;) { const r = job.next(); if (r.done) return r.value; } }, STEP = 6000;
   function* packed(A, l) { const out = new A(l.length); for (let i = 0; i < l.length; i += STEP) { out.set(l.slice(i, i + STEP), i); yield; } return out; }
