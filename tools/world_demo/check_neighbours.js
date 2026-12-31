@@ -54,6 +54,7 @@ for (const k of KEYS) {
 for (const [mins, lost] of [[1], [20], [400], [400, true]]) for (const k of KEYS) {
   const s = S(); land(s, k); const { sv } = w(), D = w().def; D.folk.forEach((f, i) => { sv.friend[f.id] = 4 + i * 4; }); Object.assign(sv.inv, { [D.crops[0]]: 7, wood: 5 }); sv.orders = [{ kind: 'crop', who: 'x', k: D.crops[0], n: 5, pay: 50, until: sv.day + 3 }]; s.planetCargo.wood = 3; s.seedBag[D.crops[1]] = 4; run(s, 7); lift(s);
   const see = () => copy([sv.friend, sv.inv, sv.orders, sv.crops, sv.tilled, sv.barn, sv.chest, sv.day, sv.time, s.planetCargo, s.seedBag, sv.quests, sv.plots]), was = see(), gold = s.credits; s.t += mins * 60; if (lost) GAME.onShipDestroyed(); const text = land(s, k), now = see(); now[8] = was[8] = 0;
+  ck(Object.keys(was[0]).every(id => now[0][id] >= was[0][id]), k + ': a friend less'); now[0] = was[0];
   ck(JSON.stringify(now) === JSON.stringify(was), k + ', ' + mins + ' min' + (lost ? ' and a lost ship' : '') + ': something has changed'); ck(says(k, 'dock', lost ? 'lost' : 'away', text) === (lost || mins >= 20), k + ', ' + mins + ' min: ' + text); ck(s.credits === gold - (lost ? Math.min(gold, CONFIG.defeatPenalty) : 0), k + ': the money');
 }
 { // a save, back and forth, and one with rubbish in it

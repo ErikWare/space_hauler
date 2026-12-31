@@ -9594,8 +9594,15 @@ const STATION_HALLS = { 0: MIRA_STATION, 1: VESPER_STATION, 2: CINDER_STATION, 3
 //     news    { kind: [line, ...] }: what this person notices, the first kind before the second. Told the first time it is the first line, then the next
 //     greet   [line, ...], dock hand only: called over on landing when there is nothing new
 //     first   the same on the very first landing
+//     keepsake [what it is, line, ...]: given once somebody is like family; only one of a kind, and no use but to be looked at
+//     story   [[line, ...], ...], elder only: the first at ♥, the second at ♥♥; {v}: the place the map opens round
 //     now     [[n, job, line], ...]: line n of their small talk (CONTENT in overworld.js) once that job is done
 //   } } }
+//   GIVES     { place: [at ♥, at ♥♥, at ♥♥♥] }: what they say when they begin to give it; what it does is in overworld.js. The elder's: story
+//   KNOWN     the child's words when nothing is left to be shown
+//   RECALLS   before small talk now and then, at ♥: {v}, something shared (SHARED)
+//   THANKS    [for what they like, for a crop from another world]
+//   ASKS      { place: { ask, answers: [[choice, what they say to it, what they say of it on another day], ...] } }, once, at ♥♥
 // In a line: {v} the name of what is new (the ship, the station, the animal, the building, who the job was for), and of goods from another
 // world {goods}, {Goods} and the world they are {from}.
 // How they talk: they are glad, or they are busy. Nobody asks where the player was, blames, warns, hurries, or speaks of money after a lost ship.
@@ -9604,11 +9611,36 @@ const NEIGHBOURS = {
   SHARED: {
     lost: 'the ship you lost', hurt: 'the day you came in full of holes', ship: 'your {v}', level: 'pilot level {v}', sector: 'the sector you cleared', outpost: 'the outpost you won',
     station: 'your trip to {v}', deep: 'how far out you have been', cargo: 'the {goods} from {from}', away: 'your long flight', order: 'the order you filled', job: 'what you did for {v}',
-    harvest: 'your first harvest', house: 'your bigger house', animal: '{v} in your barn', town: 'the {v}', ring: 'the ring from {v}',
+    harvest: 'your first harvest', house: 'your bigger house', animal: '{v} in your barn', town: 'the {v}', ring: 'the ring from {v}', gift: 'what you brought', taste: 'a taste of {from}',
+  },
+  GIVES: {
+    farmer: ['I make more Fertilizer than I need. Some mornings there will be one at your door.', 'When you land, I will have watered for you. Eight beds, no more. My back has opinions.'],
+    smith: ['Friends pay 10% less gold at this forge. Do not argue.', '20% less gold from now on. I said do not argue.'],
+    trader: ['You get the friend price now. 10% better, buying and selling.', 'Make that 20%. I am going to regret this.', '30%. Nobody else gets that. Nobody.'],
+    leader: ['If an order on the board does not suit you, swap it. Once a day. I will look the other way.', 'Good work should pay. My jobs pay you half as much again from now on.'],
+    child: ['I want to show you something! I found it and did not touch it. I put it on your map. It is a secret, so shh.', 'I found another one! It is on your map. I walked round it four times.'],
+    dock: ['I gave your ship a polish. No reason. She looked like she wanted one.', 'Come down any time, there is a hot cup waiting. You will walk faster for it, all day.'],
+    grower: ['I kept a seed back for you. There is one every day you come by.', 'Two seeds a day now. I grew too many. On purpose.'],
+    wanderer: ['I find more than I can carry. Some mornings I will leave two of something at your door.', 'There was ore up there too. I will put one with the rest for you.'],
+  },
+  THANKS: [['For me? You remembered.', 'My favourite. How did you know? I must have said it a hundred times.', 'I will make it last. No, I will not. Thank you.'], ['{Goods}, from {from}! I have never held one. Thank you.', 'All the way from {from}? I am going to smell it for a while first.', 'So this is {from}. It tastes like somewhere I would like to go.']],
+  KNOWN: 'I wanted to show you something, but you have found them all! You are the best finder.',
+  RECALLS: 'Somebody asked me about {v} today. ',
+  ASKS: {
+    farmer: { ask: 'Tell me something. When you were small, what grew where you lived?', answers: [['Nothing. It was all metal.', 'Then every leaf here is a present. Good.', 'I planted one more row today. For somebody who grew up with metal.'], ['One plant, in a tin.', 'One is plenty, if you talk to it.', 'I have a plant in a tin now. I thought of yours.'], ['Everything. It never stopped.', 'So you know what weeds are. I am sorry.', 'Weeds again. You would have felt right at home.']] },
+    smith: { ask: 'Been wondering. What is the first thing you ever fixed?', answers: [['A toy.', 'Best kind of work. Somebody was happy.', 'Fixed a toy today. Thought of you.'], ['An engine.', 'Hm. And it ran? Good.', 'Heard an engine cough today. You would have known why.'], ['I mostly break things.', 'Somebody has to. Keeps me in bread.', 'Broke a hammer today. You would have been proud.']] },
+    trader: { ask: 'Off the books: what would you never sell?', answers: [['My ship.', 'I will stop making offers, then. For a week.', 'I turned down an offer for your ship today. You are welcome.'], ['A letter from home.', 'Quite right. No price on those.', 'I got a letter today. I put it where you would put yours.'], ['Make me an offer.', 'Ha! I knew I liked you.', 'I told my supplier "make me an offer". I learned that from you.']] },
+    leader: { ask: 'If this town named something after you, what should it be?', answers: [['A bench.', 'Modest. Useful. I like it.', 'I tried out some benches today. For the naming.'], ['A bridge.', 'We only have a few. I will see what falls down.', 'I looked at the bridge and said your name. It fits.'], ['A soup.', 'That is the best answer anybody has given me.', 'Your soup is on the list for the next town meeting. First item.']] },
+    child: { ask: 'What are you scared of? You have to say. I will say too.', answers: [['The dark.', 'Me too! But only the corners.', 'I left my lamp on for you, in case it is dark up there.'], ['Nothing.', 'NOTHING? Not even geese?', 'I met a goose. I was nearly not scared. Like you.'], ['Geese.', 'Everybody should be. They know things.', 'No geese today. I checked, for both of us.']] },
+    elder: { ask: 'Indulge me. What do you listen for, when it is quiet up there?', answers: [['The engine.', 'Yes. You hear it before you know you hear it.', 'It was quiet last night. I listened for your engine.'], ['My own thoughts.', 'Good company, if you are kind to them.', 'I had a thought last night that would have suited you.'], ['Somebody calling.', 'We do call. It just takes a while to get up there.', 'I called up to you last night. Only good evening. Nothing important.']] },
+    dock: { ask: 'You never told me. Does she have a name, your ship? One you use when nobody listens?', answers: [['She does.', 'I will not ask. I will only polish quietly.', 'I said good morning to her. I did not use the name.'], ['Not yet.', 'No rush. She will tell you.', 'She still has not told you her name? She hums a bit on Tuesdays.'], ['I call her names. Several.', 'Ha! She has heard worse from me.', 'I heard what you called her on the way down. She took it well.']] },
+    grower: { ask: 'May I ask? Which do you like better, planting or picking?', answers: [['Planting.', 'Yes. Everything is still possible then.', 'I planted something today and thought: this is the part you like.'], ['Picking.', 'Honest! The basket is the best part.', 'I left the lowest branch full. For somebody who likes picking.'], ['Watching.', 'Oh, you are one of us.', 'I watched a bud for an hour today. You would have stayed for two.']] },
+    wanderer: { ask: 'So. If you had one free day and no ship, which way would you walk?', answers: [['Uphill.', 'Good view, bad knees. I respect it.', 'I went uphill today. Your way. My knees say hello.'], ['Along the water.', 'Best way there is. It never asks where you are going.', 'I walked along the water today and left you half of the view.'], ['Nowhere. I would sit.', 'That is the longest walk of all.', 'I sat today, like you said. Got further than I thought.']] },
   },
   WORLDS: {
     mira: {
       dock: {
+        keepsake: ['the scorched bolt', 'I pulled this out of your ship, the first bad night. I put a frame on it.', 'It belongs in your house, not in my drawer. You are family now. That is how it is.'],
         first: 'First time down? Watch the third plate, it wobbles.',
         greet: ['There she is. And there you are. Good.', 'Smooth as butter. Pad is yours.', 'Plates are swept. Mind the third one.', 'I heard you before I saw you. Good engine, that.', 'Welcome down. Kettle is on, if you want it.'],
         news: {
@@ -9623,6 +9655,7 @@ const NEIGHBOURS = {
         },
       },
       farmer: {
+        keepsake: ['Mara\'s quilt', 'I had some evenings, and some wool. It has carrots on it. Do not laugh.', 'It is for cold nights. You are one of ours, and ours do not get cold.'],
         news: {
           away: ['Beds are fine. Beds are patient. Look at the tomatoes.', 'Nothing here minds waiting. I went by your fence now and then, just to look.'],
           harvest: ['Your first harvest! Hold on to one of them. I still have mine, in a jar.', 'That came out of your own ground. Good, isn\'t it?'],
@@ -9635,6 +9668,7 @@ const NEIGHBOURS = {
         },
       },
       smith: {
+        keepsake: ['Bram\'s iron rose', 'Made this. Took nine tries. The other eight are doorstops.', 'Hang it somewhere. Family gets the good one.'],
         now: [[0, 'q_stone', 'Forge is warm now. Sit if you like.']],
         news: {
           hurt: ['Saw your hull. Honest dents, those. You brought her home on it.', 'Rook gave me a plate of yours to flatten. I kept the bolt. Nice bolt.'],
@@ -9648,6 +9682,7 @@ const NEIGHBOURS = {
         },
       },
       trader: {
+        keepsake: ['Tessa\'s first coin', 'The first coin I ever earned. I have been offered silly money for it.', 'It is not for sale. So I am giving it to you. Do not tell anyone I did that.'],
         news: {
           cargo: ['{Goods}! Nobody here has had those in months. Double, and I am still smiling.', '{Goods} from {from}? Put the crate down gently. I pay double.'],
           order: ['You filled that order before I could. I am impressed, and a little annoyed.', 'Orders out on time. You are giving this town ideas.'],
@@ -9660,6 +9695,7 @@ const NEIGHBOURS = {
         },
       },
       leader: {
+        keepsake: ['the old key to the town', 'It opens nothing. We never had a gate. My mother was mayor, and she gave it to me.', 'It goes to somebody the town could not do without. Hold out your hand.'],
         news: {
           sector: ['I read it out in the square. A whole sector. People clapped, and then they had soup.', 'Another sector clear. I had a speech ready. It is mostly thank you.'],
           job: ['{v} has not stopped talking about what you did.', 'I wrote it in the town book: "Helped {v}." It is a good page.'],
@@ -9672,6 +9708,7 @@ const NEIGHBOURS = {
         },
       },
       child: {
+        keepsake: ['Pip\'s drawing of you', 'It is you and me and your ship! The big one is the ship. The very big one is me.', 'You have to hang it up. It is a rule for families.'],
         now: [[3, 'q_core_mira', 'You were INSIDE the big ship by the lake! I would not have been scared either.']],
         news: {
           ship: ['It is BIGGER! Does it have a name? Can I choose it?', 'A {v}! I drew it already. The wings are a bit wrong.'],
@@ -9685,6 +9722,8 @@ const NEIGHBOURS = {
         },
       },
       elder: {
+        story: [['The first night down here there was no pad and no town. Eleven of us, and one pot.', 'Somebody walked off to look for water and found {v} instead. We ate late that night, and nobody minded. I will show you where it is.'], ['There was a pilot who only ever landed in the rain. She said it washed the stars off.', 'She used to sit by {v} until she was dry. Go and see it some time. Take your time about it.']],
+        keepsake: ['Wen\'s clock', 'It came down with the first haulers. It has been wrong ever since. Kindly wrong, never early.', 'I would like to know it ticking in your house. Mine is quiet enough for one who has a family next door.'],
         news: {
           lost: ['I lost two. You sit down, you have soup, you get another.', 'My first one is still up there somewhere. I say good night to her. You will, too.'],
           ring: ['The ring of {v}. My grandmother had a song about it. I only know the end.', 'Another one found. They waited a long time for somebody with your patience.'],
@@ -9697,6 +9736,7 @@ const NEIGHBOURS = {
         },
       },
       grower: {
+        keepsake: ['Lina\'s pressed flower', 'The first flower that ever opened in my orchard. I pressed it the day it fell.', 'I always wondered who I was saving it for. It was you.'],
         news: {
           cargo: ['{Goods}! Look at the colour of them. {from} must smell wonderful.', 'Could I keep one seed from the {goods}? Just to look at.'],
           harvest: ['I saw your first harvest go by. You carried it like glass.', 'Your first ones are in! The second lot always tastes braver.'],
@@ -9709,6 +9749,7 @@ const NEIGHBOURS = {
         },
       },
       wanderer: {
+        keepsake: ['Juno\'s spoon', 'You remember the spoon. I found it on the longest walk I ever took.', 'I would like it to stay in one place now. Your place. I can visit it.'],
         now: [[1, 'q_wood', 'Bridge does not creak any more. I will have to find something new to complain about.']],
         news: {
           job: ['So you helped {v}. Now I am the only one round here with nothing done.', 'I watched you work for {v}. Very tiring. I had to sit down.'],
@@ -9725,6 +9766,7 @@ const NEIGHBOURS = {
     // The other worlds so far: their dock hand, a line a thing, and small talk that a job has changed.
     cinder: {
       dock: {
+        keepsake: ['the glass boot nail', 'It came out of my boot, melted into a drop. Look, there is a bubble in it.', 'A pad hand gives that away once. You are family. Take it.'],
         first: 'First time on Cinder? Boots on, and walk like you mean it.', greet: ['Plates are hot. You are welcome all the same.', 'Good landing. The ash hardly moved.', 'Down safe. The forge heard you, I think.'],
         news: {
           lost: ['You are standing on my pad. That is all I wanted to see today.'], hurt: ['Seen worse go into the forge and come out singing. Leave her here.'], ship: ['A {v}. She will look good in this light.'], cargo: ['{Goods}, uncooked! Quick, before the plates get them.'],
@@ -9732,41 +9774,60 @@ const NEIGHBOURS = {
         },
       },
       wanderer: { now: [[1, 'c_beams', 'New beams under the bridge. Ashra stands on it now and looks pleased.']] },
+      elder: {
+        story: [['When the cone was still warm we slept in shifts, so that somebody could always hear it breathe.', 'I was the one who walked out and saw {v} first. I thought it was a dream. It is still there. Give me your map.'], ['My brother tamed a fire once. He fed it one stick a day and it followed him about.', 'It went to sleep beside {v}. I never had the heart to look. You might.']],
+      },
     },
     sorn: {
       dock: {
+        keepsake: ['Tarq\'s jar of first sand', 'The sand of the very first day I swept this pad. I kept it, so I would know when I was done.', 'I am never going to be done. So it is yours. Family looks after that sort of thing.'],
         first: 'Welcome to Sorn. The sand gets in everything. You will like it.', greet: ['Set down like a feather. The dunes did not even look up.', 'Pad is swept. That is the third time today.', 'Good wind for landing. Come into the shade.'],
         news: {
           lost: ['Sit in the shade. Drink something. You are here, and that is the good news.'], hurt: ['Half of Sorn is built out of ships like that. Yours I will mend.'], ship: ['A {v}! No sand in her yet. Let me enjoy that for a moment.'], cargo: ['{Goods} from {from}! Zafira will hear of it before you reach the gate.'],
           away: ['The dunes moved. Your place did not. I saw to it.'], sector: ['The caravans have a new song. You are in the second verse.'], deep: ['There is dust on you older than our sea. Where does one find that?'], station: ['{v}. The caravans talk about it at night. Now I know somebody who was there.'],
         },
       },
+      elder: {
+        story: [['My grandmother remembered the sea. She said it left politely, a step a year.', 'The last of it was seen near {v}. I will mark it for you. Take a shell, if there is one.'], ['A caravan got lost here for a whole summer, and nobody in it was sorry.', 'They made their camp at {v}. They say the kettle is still warm. It is not. But go and look.']],
+      },
     },
     dusk: {
       dock: {
+        keepsake: ['the first pad lamp', 'The lamp I had out for you the first time you landed. I changed the wick. Nothing else.', 'Put it in your window. Then I can see from here that my family is home.'],
         first: 'First time on Dusk? Small steps. The plates are friendlier than they look.', greet: ['Lamps saw you first, then I did. Welcome.', 'Clean landing. Not a crack in the ice.', 'Come in out of the dark. The stove is lit.'],
         news: {
           lost: ['You are cold, and you are here. The second one matters. There is tea.'], hurt: ['She came in sparking. Pretty, over the snow. I will close her up tonight.'], ship: ['A {v}. I will warm her lines myself, the first night.'], cargo: ['{Goods}! Something from {from}, out here. Rurik will want to hold them.'],
           away: ['I left the pad lamps on. No reason. They look nice.'], sector: ['A whole sector gone quiet. Warden Vale read it out twice.'], deep: ['You have been where it is darker than here. I did not know there was such a place.'], station: ['You saw {v}? I hear they have daylight there. What do they do with it all?'],
         },
       },
+      elder: {
+        story: [['We were nine lanterns in the snow, that first winter. We counted them every evening, out loud.', 'One stood by {v}, all by itself, and it never went out. Here, I will put it on your map.'], ['There was a man who taught the wind a tune. It only learned the first half.', 'You can hear it by {v} on a still night. He would be pleased if you hummed the rest.']],
+      },
     },
     vesper: {
       dock: {
+        keepsake: ['Cal\'s braided vine', 'It grew round your landing leg one night. I did not cut it. I braided it.', 'It still flowers, once a year. It has chosen its family, and so have I.'],
         first: 'Welcome to Vesper. If something green holds on to your boot, just ask it nicely.', greet: ['Pad is clear. The vines and I had words.', 'Good landing. The canopy closed right behind you.', 'Down in one piece, and dry. That is rare here.'],
         news: {
           lost: ['You walked off that pad on your own feet. Best thing I saw all week.'], hurt: ['A vine has started on that hole already. I will be quicker than the vine.'], ship: ['A {v}! The whole garrison found a reason to walk past.'], cargo: ['{Goods} from {from}! Mirela is already on her way. I can hear the coins.'],
           away: ['The jungle tried to have your pad. I said it was taken.'], sector: ['The garrison stood up for you. A whole sector. Even the captain smiled, nearly.'], deep: ['Nothing grows on that hull. You have been very far out.'], station: ['{v}! Do they have trees there? No? What do they listen to at night?'],
         },
       },
+      elder: {
+        story: [['The crystals hummed before we came. We thought it was the ship. We took the ship apart. It was not the ship.', 'It was loudest by {v}. I will draw it on your map. Stand still when you get there.'], ['A tree here let me sleep in it once, for a week. I never learned its name, and it never asked for mine.', 'It showed me the way to {v}. I will show you.']],
+      },
     },
     selene: {
       dock: {
+        keepsake: ['a footprint in glass', 'Your first step on my pad. I poured glass into it before the dust could move.', 'They keep for ever, up here. So does family. Here.'],
         first: 'First time on Selene? Take small steps. The big ones go further than you think.', greet: ['Soft landing. Hardly any dust. Thank you for that.', 'Seals are green. Welcome in.', 'Dust is down, lights are up. Come on in.'],
         news: {
           lost: ['Vitals good. Pilot good. That is the whole list. Welcome in.'], hurt: ['I count eleven holes, and one pilot. The pilot is the part we cannot print.'], ship: ['A {v}. I have cleaned my visor to look at her.'], cargo: ['{Goods} from {from}! Fresh! Okoro is going to need to sit down.'],
           away: ['Your footprints are still by the pad. They keep, up here.'], sector: ['We watched the sector go quiet on the big screen. Somebody cheered. It was me.'], deep: ['Your log goes off the end of our chart. We are printing a longer one.'], station: ['{v}! We can see it from the dome on a good night. Now I will wave.'],
         },
+      },
+      elder: {
+        story: [['Three tents and a drill, and the first thing we built was a table. You need somewhere to put your elbows.', 'The evening it was done we walked out to {v} and sat down in the dust, all three of us. I will mark it for you.'], ['We had one record and no player. So one of us sang it. Every evening, scratches and all.', 'He sang best out by {v}. No air, no sound. We clapped anyway. Go and see it.']],
       },
     },
   },
@@ -11724,6 +11785,12 @@ const WILDS = {
   grove:   { on: 'sorn', first: ['Thorn', 'Shade', 'Flat', 'Weaver'], last: ['Acacias', 'Grove', 'Plain'], trees: ['acacia', 'acacia', 'cactus'], thick: 0.043, groves: [3, 0.13, ['acacia', 'acacia', 'prickly']], rocks: 0.01, rock: 'banded', low: ['sedge', 'sedge', 'wild'], lush: 0.254, water: 'stream', hill: 0.4, stands: ['bench', 1, 'stump', 2], way: 'dirt', edge: ['acacia', 'cactus', 'joshua'], saplings: ['palm', 'acacia', 'joshua'] },
   salvage: { on: 'sorn', first: ['Rust', 'Rivet', 'Hollow', 'Broken'], last: ['Field', 'Harbour', 'Yard'], trees: ['cactus', 'scrap', 'joshua'], thick: 0.027, groves: [3, 0.13, ['scrap', 'scrap', 'prickly']], rocks: 0.02, rock: 'scrap', low: ['pebbles', 'sedge'], lush: 0.11, water: null, hill: 0.4, stands: ['old_wreck', 2, 'camp', 1], way: 'dirt', edge: ['joshua', 'banded', 'cactus'], saplings: ['palm', 'acacia', 'joshua'] },
   wadi:    { on: 'sorn', first: ['Dry', 'Lizard', 'Last', 'Quiet'], last: ['Wadi', 'Ford', 'Banks'], trees: ['prickly', 'cactus', 'palm', 'acacia'], thick: 0.041, groves: [2, 0.2, ['prickly', 'prickly', 'cactus']], rocks: 0.018, rock: 'banded', low: ['sedge', 'pebbles', 'wild'], lush: 0.19, water: 'stream', hill: 0.6, stands: ['jars', 1, 'glyph', 1], way: 'dirt', edge: ['cactus', 'prickly', 'joshua'], saplings: ['palm', 'acacia', 'joshua'] },
+  needles: { on: 'selene', first: ['Singing', 'Blue', 'Cold', 'Ringing'], last: ['Needles', 'Crystals', 'Organ'], trees: ['moon_crystal', 'moon_crystal', 'bone_tree'], thick: 0.034, groves: [4, 0.2, ['moon_crystal', 'moon_crystal', 'orbs']], rocks: 0.012, rock: 'moonrock', low: ['pebbles', 'lichen', 'dimple'], lush: 0.12, water: 'stream', hill: 0.5, stands: ['bench', 1, 'orbs', 2], way: 'dirt', edge: ['moonrock', 'moon_crystal'], saplings: ['bone_tree', 'moon_crystal', 'bone_tree'] },
+  rings: { on: 'selene', first: ['Double', 'Deep', 'Round', 'Forgotten'], last: ['Rings', 'Bowls', 'Craters'], trees: ['bone_tree', 'moon_crystal', 'bush'], thick: 0.02, groves: [3, 0.18, ['meteor', 'moonrock', 'meteor']], rocks: 0.03, rock: 'moonrock', low: ['crater', 'dimple', 'dimple', 'pebbles'], lush: 0.13, water: null, hill: 0.8, stands: ['glyph', 1, 'old_wreck', 1], way: 'dirt', edge: ['moonrock', 'moon_crystal'], saplings: ['bone_tree', 'moon_crystal', 'bone_tree'] },
+  bones: { on: 'selene', first: ['White', 'Pale', 'Standing', 'Silent'], last: ['Branches', 'Wood', 'Grove'], trees: ['bone_tree', 'bone_tree', 'bush'], thick: 0.045, groves: [3, 0.18, ['bone_tree', 'bone_tree', 'bush']], rocks: 0.01, rock: 'moonrock', low: ['lichen', 'dimple', 'pebbles'], lush: 0.12, water: 'stream', hill: 0.4, stands: ['bench', 1, 'stump', 2], way: 'dirt', edge: ['moonrock', 'moon_crystal'], saplings: ['bone_tree', 'moon_crystal', 'bone_tree'] },
+  shelves: { on: 'selene', first: ['Green', 'Soft', 'Hidden', 'Slow'], last: ['Shelves', 'Garden', 'Hollow'], trees: ['bush', 'bush', 'bone_tree'], thick: 0.036, groves: [3, 0.18, ['bush', 'bush', 'orbs']], rocks: 0.01, rock: 'boulder', low: ['lichen', 'lichen', 'mossy', 'dimple'], lush: 0.2, water: 'lake', hill: 0.3, stands: ['bell_jar', 2, 'bench', 1], way: 'dirt', edge: ['moonrock', 'moon_crystal'], saplings: ['bone_tree', 'moon_crystal', 'bone_tree'] },
+  avenue: { on: 'selene', first: ['Straight', 'Warden', 'Nameless', 'Long'], last: ['Avenue', 'Footings', 'Halls'], trees: ['moon_crystal', 'bone_tree', 'bush'], thick: 0.028, groves: [3, 0.16, ['moonrock', 'moon_crystal', 'bone_tree']], rocks: 0.018, rock: 'moonrock', low: ['pebbles', 'dimple', 'lichen'], lush: 0.12, water: 'either', hill: 0.6, stands: ['glyph', 1, 'ward_lamp', 3, 'bench', 1], way: 'stone', edge: ['moonrock', 'moon_crystal'], saplings: ['bone_tree', 'moon_crystal', 'bone_tree'] },
+  camps: { on: 'selene', first: ['Eleventh', 'Tin', 'Old', 'Patient'], last: ['Camp', 'Landing', 'Survey'], trees: ['bone_tree', 'bush', 'moon_crystal'], thick: 0.026, groves: [3, 0.14, ['moonrock', 'bush', 'meteor']], rocks: 0.022, rock: 'moonrock', low: ['dimple', 'pebbles', 'crater'], lush: 0.11, water: null, hill: 0.4, stands: ['drill', 1, 'camp', 1, 'small_ear', 1, 'sun_table', 2], way: 'dirt', edge: ['moonrock', 'moon_crystal'], saplings: ['bone_tree', 'moon_crystal', 'bone_tree'] },
   // Vesper's
   canopy:   { on: 'vesper', first: ['High', 'Dripping', 'Green', 'Parrot'], last: ['Canopy', 'Halls', 'Wood'], trees: ['jungle', 'jungle', 'tree_fern'], thick: 0.055, groves: [4, 0.2, ['jungle', 'jungle', 'tree_fern', 'jungle']], rocks: 0.01, rock: 'mossrock', low: ['fern', 'fern', 'wild'], lush: 0.2, water: 'stream', hill: 0.6, stands: ['stump', 2, 'bench', 1], way: 'dirt', edge: ['jungle', 'tree_fern'], saplings: ['jungle', 'tree_fern', 'crystal_tree'] },
   chimes:   { on: 'vesper', first: ['Humming', 'Clear', 'Seven', 'Glass'], last: ['Chimes', 'Crystals', 'Bells'], trees: ['crystal_tree', 'crystal_tree', 'tree_fern'], thick: 0.036, groves: [3, 0.18, ['crystal_tree', 'gemrock', 'crystal_tree']], rocks: 0.022, rock: 'gemrock', low: ['wild', 'sedge', 'glowcap'], lush: 0.16, water: 'lake', hill: 0.5, stands: ['song', 3, 'bench', 1], way: 'dirt', edge: ['jungle', 'crystal_tree'], saplings: ['crystal_tree', 'jungle', 'crystal_tree'] },
@@ -11937,6 +12004,41 @@ const WAYSIDE_OF = {
     },
     shrine: {
       tales: [[['Sand has filled the bowl up to its rim, and three small lamps stand cold.', [['Brush off the sand']]], ['Under it a ring is cut, with a gap at the top, and a wave beneath. Water-glyphs.', [['Light the lamps']]], ['One, two, three. Far below something turns, like a wheel under the ground.', [['Sit for a while', 'When you get up your feet feel light. In the bowl lies a crystal that was not there before.']]]]],
+    },
+  },
+  // It is quiet out there on Selene. Whoever lives in it is glad of a voice.
+  selene: {
+    inn: {
+      name: 'The Second Helmet', who: { name: 'Marit', look: 'way_marit', keeper: 1 },
+      looks: { rest: ['Guest bunk', 'A round window over the pillow, and all the stars in it. The blind is broken. Nobody wants it mended.'] },
+      tales: [[['Helmet on the hook, there is air in here! A bowl costs one story. What did you see out there?', [['Tracks that were not mine', 'With a ring in them? I used to sweep them off my step. Then I left a bowl out, and in the morning it was washed. Sit, eat.'], ['The first rocket', 'My great-grandmother was the seventh down the ladder. She always said she was the first who fell. Here, the big bowl.'], ['Dust', 'Ha! And you brought some along. Never mind, it is good for the floor. Double helping.']]]]],
+      after: 'One bowl a day, that is the rule of the house. Take the blue helmet if yours is still damp.',
+    },
+    hut: {
+      name: 'A star counter’s hut', who: { name: 'Oren', look: 'way_oren' },
+      looks: { read: ['Shelf', 'Forty notebooks, all numbers. The last page says: lost count, begin again. It has a small smile drawn beside it.'], rest: ['Cot', 'A sleeping bag under the glass. The pillow lies at the end from which one sees more.'] },
+      tales: [
+        [['Four thousand and six, four thousand and... a visitor! Then a riddle, and I begin again later. I have been to every night, and never once to a day.', [['The moon', 'You are standing on it, and it is noon. Again!', { no: 1 }], ['A star', 'They are there at noon as well, one only has to look from here. Again!', { no: 1 }], ['The dark', 'The dark! It never gets to stay for breakfast. Take these, they do not mind it.']]]],
+        [['Sit, but softly, the glass hums. My riddle: you leave me behind with every step, and I stay for a million years.', [['A footprint', 'A footprint. Only here, mind you! Anywhere else the wind would have an opinion. Take these for your beds.'], ['The way', 'Ways come along with you, a little. Try again.', { no: 1 }], ['Your breath', 'It stays in the helmet, I hope. Try again.', { no: 1 }]]]],
+        [['Shh. Now you can speak. What says nothing at all, and breaks as soon as you name it?', [['A crystal', 'They ring all day long. Again, we have time.', { no: 1 }], ['Silence', 'Silence! And I have so much of it here, you may break some. Take these as well.'], ['A bell jar', 'Only if you drop it. Again, we have time.', { no: 1 }]]]],
+      ],
+      gift: { seeds: { sprout: 3 } }, after: 'That was my riddle for today. One, two, three, four...',
+    },
+    mill: {
+      name: 'The old drill', thing: 'Millstone',
+      looks: { pet: ['The driller’s cat', 'Grey as the ground outside. It has a very small helmet, and does not care for it.'] },
+      tales: [[['They drilled for water and brought up only dust. So they ground lunar tubers here instead. A few still lie on the stone.', [['Lean on the bar']]], ['Something grates, far down, and the wheel on the roof shudders. The cat lifts its head.', [['Once more']]], ['Now it turns almost by itself. Things are light on Selene, once they move.', [['The last turn', 'Three good turns. In the bin under the stone lie seed tubers, clean and cold, enough for a few beds. The cat has gone back to sleep.']]]]],
+      gift: { seeds: { tuber: 4 } }, after: 'The stone has stopped, as slowly as things stop here. There is nothing left to grind today.',
+    },
+    camp: {
+      tales: [[['Everything on this cart was swapped for something else. One swap a day, that keeps it fun! What have you got?', [['6 wood for a crystal', 'Wood! From a tree that never had a leaf. They pay well for it at the domes. Here, listen, it rings.', { need: { wood: 6 }, give: { crystal: 1 } }], ['5 stone for 2 ore', 'Good grey ones. I put them on the cart so that it does not float away. That was a joke. Mostly.', { need: { stone: 5 }, give: { ore: 2 } }], ['Just a cup of tea', 'It boils quickly up here, that is the best thing about it. Take some berries too, nobody leaves with empty hands.', { give: { berry: 2 } }]]]]],
+      after: 'One swap a day, or I would have nothing left by noon. The kettle is on, help yourself.',
+    },
+    tower: {
+      tales: [[['Half of the stairs still hold. There is no owl here. In the hole in the wall sits a small round robot, and blinks at you twice.', [['Climb up', 'From the top you see all of this land: every way, every ring, and your own tracks right across it.']]]]],
+    },
+    shrine: {
+      tales: [[['Dust lies on the stones, as fine as flour, and three small lamps stand cold.', [['Brush off the dust']]], ['Under it a ring is cut, with a gap at the top. Beside it, in the dust, are the same tracks as by your pad.', [['Light the lamps']]], ['One, two, three. It cannot get any quieter here, and still it does.', [['Sit for a while', 'When you get up your feet feel light, even for Selene. In the bowl lies a crystal that was not there before.']]]]],
     },
   },
   // Nobody is in a hurry on Dusk, and nobody lets a guest stand in the snow.
@@ -12998,6 +13100,161 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
   // No crown stands before anything that can be found: nothing grows where it would, on the near side of it.
   for (const a of Object.values(LANDS.vesper.areas)) if (!a.cave) for (const [, x, y] of [...a.things.filter(q => q[3] && q[3].find), ...(a.kept || []).filter(q => /^(relic|s)_/.test(q[0]))]) (a.clear = a.clear || []).push([x + 1, y + 1, x + 5, y + 5], [x + 2, y, x + 4, y], [x, y + 2, x, y + 4]);
 }
+// selene_land.js: Selene as it is walked: a white base on grey ground under a black sky. Areas made by hand, joined at their edges, and wild land
+// without end behind them. Data only; what the fields mean: content/mira_land.js and the heads of game/land_areas.js and land_rig.js.
+//
+//   The journey: home under the crater wall (today's map, today's tile numbers), dust falling over its rim, and tracks beside the pad that are not
+//   yours · west and along the lamp road, the only lights there are, past the glasshouse · the domes, joined by tubes of glass, 45 to 60 s from the
+//   pad · east of them the quiet basin with the ear, and over the rim home again · beside it the first landing, with the eye above it · south of the
+//   road the crystal grove. Every ring closes. Under the wall lie the footings, older than the base. East of home a small crater one can buy and
+//   build in, and behind it the wilds. What runs and falls here is dust, fine as water.
+{
+  const TREES = ['bone_tree', 'bone_tree', 'moon_crystal', 'bush'], ROCKS = ['moonrock', 'moonrock', 'boulder', 'meteor'], WALL = ['moonrock', 'moonrock', 'boulder', 'moon_crystal'], LOW = ['lichen', 'pebbles', 'dimple', 'dimple', 'lichen'], PITS = [0.014, ['crater'], 1.6];
+  const JAR = { kind: 1, find: { kind: 'node', node: 'berry', name: 'Bell jar' } };
+  const chest = (x, y, turn) => ['chest', x, y, { turn, find: { kind: 'chest', name: 'Chest' } }], node = (piece, x, y, node, name, kind = 0) => [piece, x, y, { kind, find: { kind: 'node', node, name } }], ore = (x, y, kind) => node('ore', x, y, 'ore', 'Ore', kind), crystal = (x, y, kind) => node('crystals', x, y, 'crystal', 'Crystal', kind), rock = (x, y, kind, piece = 'moonrock') => node(piece, x, y, 'rock', 'Rock', kind);
+  const sign = (x, y, text, name = 'Signpost') => ['sign', x, y, { find: { kind: 'sign', name, text } }], all = (piece, ...l) => l.map(([x, y, turn, kind]) => [piece, x, y, { turn, kind }]), lamps = (...l) => l.map(([x, y]) => ['lamp', x, y]), tube = (x0, y0, x1, y1) => Array.from({ length: x1 - x0 + y1 - y0 + 1 }, (_, i) => ['glass_tube', y0 === y1 ? x0 + i : x0, y0 === y1 ? y0 : y0 + i, { kind: y0 === y1 ? 0 : 1 }]);
+  const back = (w, h) => [[-15, -15, w + 14, -1], [-15, 0, -1, h - 1]], front = (w, h) => [[-15, h, w + 14, h + 14], [w, 0, w + 14, h - 1]], grow = (rows, thick, trees = ROCKS, room = 1.2) => rows.map(r => [...r, thick, trees, room]);   // past the edges: the two far ones and the two near ones
+  LANDS.selene = {
+    lay: 1, home: 'home', wilds: { seed: 5309, at: [150, 50], from: { area: 'flat', way: 'north', x: 34 }, shut: [[-4, 0, -1, 3]] },
+    shots: {
+      square: [['home', 62, 48, 'ship', 'your ship'], ['home', 58, 43, 'fall', 'the dust fall'], ['road', 46, 57, 'lamp', 'the lamp road'], ['road', 48, 29, 'h4', 'the glasshouse'], ['town', 37, 27, 'hall', 'the control tower']],
+      find: [['home', 62, 48, 'prints', 'tracks that are not yours'], ['home', 37, 43, 'footing', 'a door in the wall'], ['basin', 35, 23, 'lm_selene_ear', 'the far ear'], ['landing', 42, 37, 'lm_selene_rocket', 'the first rocket'], ['landing', 28, 40, 'tent', 'the first camp']],
+    },
+    areas: {
+      // Today's map under the crater wall. Dust comes over the rim beside the pad; the old village's ground is a field of small craters now.
+      home: {
+        name: 'Home', at: [0, 0], w: 150, h: 128, seed: 53, rim: 16, sight: [-12, -14, 156, 136], start: { x: 62, y: 47 }, top: 1.8,
+        rects: [['^', 0, 0, 56, 38], ['^', 98, 54, 110, 59], ['^', 98, 60, 101, 62], ['^', 108, 60, 110, 61]], stairs: [[43, 35, 45, 38]],
+        peaks: [[8, -5, 3.4, 6], [20, -6, 4, 6], [33, -5, 3.2, 6], [-5, 8, 3.4, 6], [-6, 22, 4, 6], [-8, -9, 6.5, 10], [26, -13, 6.5, 10], [-12, 34, 6, 8]], falls: [[52, 54, 39, 0, 1.8]],
+        streams: [[1.6, [52, 27], [53, 29]], [1, [53, 29], [52.6, 33], [53, 39.4]], [2, [53, 40.6], [53, 41]], [1.4, [97, 52.7], [103, 52.6], [110, 52.7]]],
+        paths: [
+          ['stone', 2.6, [58.6, 48.6], [62.4, 48.6]], ['dirt', 1.1, [58, 49], [50, 50], [36, 51.4], [20, 50], [0, 50], [-16, 50]], ['dirt', 1, [48, 50], [44.6, 45], [44.5, 33], [46, 20], [50, 9], [50, -16]], ['dirt', 0.6, [44, 45.6], [36, 44.6], [35, 41]],
+          ['dirt', 1.1, [61, 50], [64.6, 56], [64.6, 67.6], [66, 71], [80, 71.6], [92, 71], [118, 72], [134, 71], [150, 71], [166, 71]], ['dirt', 0.8, [64.6, 67.4], [59, 67.6], [50, 67.4]], ['dirt', 0.8, [64.6, 62.6], [73, 62.6]],
+          ['dirt', 0.9, [64, 49], [76, 44], [88, 36], [100, 22], [111, 10], [112, 0], [112, -16]], ['dirt', 0.9, [50, 67.4], [46, 79], [44.6, 90], [34, 97], [18, 100], [0, 100], [-16, 100]], ['dirt', 0.8, [66, 71], [66, 84], [77, 87], [91, 86]], ['dirt', 0.8, [104.6, 71], [104.6, 62]], ['dirt', 0.8, [80, 71.4], [82, 57.6]],
+        ],
+        ways: { west: { at: [0, 49, 0, 51], to: 'road', into: 'east', out: [3, 50] }, north: { at: [49, 0, 51, 0], to: 'basin', into: 'south', out: [50, 3] }, landing: { at: [111, 0, 113, 0], to: 'landing', into: 'south', out: [112, 3] }, east: { at: [149, 70, 149, 72], to: 'flat', into: 'west', out: [146, 71] }, grove: { at: [0, 99, 0, 101], to: 'grove', into: 'east', out: [3, 100] }, footings: { at: [34, 39, 35, 39], to: 'footings', into: 'out', out: [34, 41] } },
+        bare: [[40, 34, 55, 53], [56, 34, 68, 41], [56, 50, 68, 53], [65, 42, 68, 49], [62, 42, 64, 47], [57, 47, 64, 49], [30, 36, 58, 48], [0, 47, 58, 53], [44, 60, 68, 69], [60, 52, 92, 69], [64, 69, 69, 74], [96, 52, 112, 64], [82, 74, 98, 92], [47, 0, 53, 10], [109, 0, 115, 8], [0, 97, 8, 103], [142, 68, 149, 74], [76, 69, 86, 77], [40, 0, 50, 36], [50, 25, 56, 38]],
+        kept: [['farmhouse', 57, 65], ['e1', 55, 66], ['h1', 68, 60, { piece: 'cottage_1' }], ['h3', 73, 60, { piece: 'cottage_3' }], ['h5', 83, 55, { piece: 'cottage_2' }], ['door_cave1', 104, 60], ['s_41_31', 28, 30], ['s_50_35', 72, 40], ['relic_2', 93, 87]],
+        things: [
+          ...all('prints', [57, 51, 1, 1], [55, 50, 1, 1], [53, 49, 1, 1], [51, 48, 1, 1], [49, 47, 1, 1], [47, 46, 1, 1], [42, 44, 1, 1], [40, 43, 1, 1], [38, 43, 1, 1], [36, 42, 1, 1], [59, 52, 1, 1]), ['footing', 34, 39], ...all('prints', [61, 51], [63, 53], [64, 55]), ['bench', 55, 45], ['bench', 53, 66], ['flowers', 60, 66], ['stock', 52, 65, { kind: 1 }], ['stock', 66, 44, { kind: 0 }], ['stock', 67, 46, { kind: 2 }], ['mast', 48, 36], ['sun_table', 61, 63], ['sun_table', 49, 64],
+          sign(56, 53, '↖ The lamp road, to the domes   ↙ Your quarters   ↗ Up the wall: the basin'), sign(67, 50, '↗ First landing   ↙ Your quarters'), sign(68, 73, '↘ The small crater   ↙ The coolant pool'), ...lamps([57, 48], [50, 48], [41, 53], [32, 50], [23, 52], [14, 48], [5, 52], [66, 54], [62, 58], [66, 66], [47, 42], [42, 34], [48, 22], [52, 10], [55, 68], [78, 73], [92, 73], [110, 73], [128, 73], [142, 73], [70, 86], [48, 78], [40, 92], [24, 98], [8, 98], [78, 41], [92, 30], [106, 13]),
+          ['coolant', 90, 82], ['bench', 87, 84], ['bench', 95, 82, { turn: 1 }], ['flowers', 70, 62], ['flowers', 75, 62], ['stock', 76, 60, { kind: 2 }], ['flowers', 85, 56], ['stock', 80, 54, { kind: 1 }], ...[[100, 80], [102, 84], [98, 88], [104, 88], [101, 92], [107, 83], [95, 91]].map(([x, y]) => node('bone_tree', x, y, 'tree', 'Bone tree')), rock(94, 78), rock(97, 80, 2), rock(97, 78, 4), rock(86, 79, 1, 'meteor'), ['camp', 113, 60], ['stump', 114, 61], chest(112, 62),
+          ...all('crater', [76, 50, 0, 1], [72, 66], [88, 62, 0, 1], [44, 57], [32, 56, 0, 1], [18, 56], [76, 80, 0, 1], [92, 46]),
+        ],
+        spots: { 0: [[64, 62], [65, 70], [67, 63]], 6: [[64, 47], [71, 63], [75, 64]], 8: [[84, 58], [80, 60], [102, 63]] },
+        clear: [[34, 38, 70, 54], [46, 62, 76, 80], [62, 56, 88, 64], [82, 74, 98, 90], [96, 60, 112, 66], [40, 32, 50, 46], [20, 72, 34, 82], [46, 90, 60, 101], [70, 30, 82, 40]],
+        woods: [...grow(back(150, 128), 0.24), [1, 1, 38, 34, 0.05, WALL, 1.2], [58, 2, 147, 48, 0.03, ROCKS, 1.4], [2, 104, 147, 126, 0.05, TREES, 1.4], [98, 76, 124, 100, 0.12, ['bone_tree'], 1.4], [2, 2, 147, 126, 0.05, LOW, 0.4], [2, 40, 147, 126, ...PITS], [-15, -15, 164, 142, 0.02, LOW, 0.6]],
+      },
+      // The small crater: level inside, stones along its rim. Whoever has its deed can clear it, power it and build.
+      flat: {
+        name: 'The Small Crater', about: 'Level ground in a ring of rock. A sign stands by the way.', at: [150, 50], w: 46, h: 44, seed: 63, rim: 16, sight: [-10, -10, 56, 54], top: 1.4, crops: ['sprout', 'tuber', 'domeberry'],
+        rects: [['^', 0, 0, 25, 9]], stairs: [[18, 6, 20, 9]], streams: [[1.4, [44.6, -20], [44.2, 0], [43.6, 12], [44.4, 24], [43.4, 34], [44.6, 64]]],
+        paths: [['dirt', 1, [-16, 21], [8, 21], [19.5, 21], [27, 18], [34, 10], [34, -16]], ['dirt', 0.9, [19.5, 21], [19.5, 11]]],
+        ways: { west: { at: [0, 20, 0, 22], to: 'home', into: 'east', out: [3, 21] }, north: { at: [33, 0, 35, 0], to: 'wild_0_0', into: 'south', out: [34, 3] } },
+        sites: [{ piece: 'windmill', name: 'High rim', at: [11, 5] }, { piece: 'mill', name: 'Dust run', at: [39, 26] }, { piece: 'sun_house', name: 'Sun shelf', at: [9, 35] }],
+        things: [['sign', 7, 24, { find: { kind: 'sign', deed: 1, name: 'The Small Crater' } }]], clear: [[4, 22, 10, 28]],
+        woods: [[1, 11, 41, 42, 0.1, ['bone_tree', 'bone_tree', 'moon_crystal'], 1.2, 1], [1, 1, 24, 8, 0.08, ['moon_crystal', 'moon_crystal', 'bone_tree'], 0.8, 1], [1, 11, 41, 42, 0.0245, ['moonrock', 'boulder', 'meteor'], 1, 1], [20, 28, 33, 40, 0.06, ['moonrock', 'meteor'], 0.9, 1], [0, 0, 45, 43, 0.09, LOW, 0.4], ...grow(back(46, 44), 0.34), ...grow(front(46, 44), 0.24)],
+      },
+      // The way of the lamps: west, round the frost bowl, and up past the glasshouse. Between two lamps it is as dark as anywhere.
+      road: {
+        name: 'The Lamp Road', pave: [0], at: [-60, -8], w: 60, h: 64, seed: 54, rim: 16, sight: [-12, -14, 70, 74], top: 1.8, rects: [['^', 0, 0, 24, 22], ['^', 25, 18, 52, 21], ['^', 0, 23, 2, 36], ['^', 11, 39, 59, 42], ['^', 11, 43, 23, 51]], stairs: [],
+        peaks: [[4, -5, 3.4, 6], [15, -6, 4.4, 6], [-5, 5, 3.4, 6], [-6, 18, 4.4, 6], [-5, 31, 3, 6], [-8, -8, 6.5, 10], [8, -13, 7, 10], [-13, 26, 6, 9]], streams: [[1.2, [9.5, 49.6], [9.2, 44], [9.6, 38], [11, 36.8], [16, 37], [24, 37]]], ice: [[3.2, [32, 48.6], [37, 49]]],
+        paths: [['dirt', 1.1, [76, 58], [52, 57.4], [34, 58.6], [20.5, 56.4], [9, 55], [6, 48], [6, 38], [9.4, 34.4], [12, 34.2], [36, 34.6], [50, 33], [55.6, 27], [55.8, 19], [50, 14.6], [40, 13.4], [32, 12], [30, 5], [30, -16]], ['dirt', 0.9, [20.5, 56], [20, 64], [20, 80]], ['dirt', 0.8, [54.6, 28.6], [42, 28.6]], ['dirt', 0.6, [27, 57.6], [29, 53]]],
+        ways: { east: { at: [59, 57, 59, 59], to: 'home', into: 'west', out: [56, 58] }, north: { at: [29, 0, 31, 0], to: 'town', into: 'south', out: [30, 3] }, south: { at: [19, 63, 21, 63], to: 'grove', into: 'north', out: [20, 60] } },
+        wayside: [[49, 49, 0]], clear: [[45, 44, 54, 54], [24, 43, 44, 54], [34, 21, 49, 33]], lot: 5, kept: [['h4', 42, 26, { piece: 'cottage_1' }], ['relic_0', 55, 9]], spots: { 7: [[43, 29], [38, 29], [45, 30]] },
+        things: [
+          ...lamps([55, 55], [45, 60], [41, 55], [33, 61], [24, 58], [16, 59], [7, 52], [3, 49], [4, 42], [5, 35], [15, 32], [24, 37], [32, 32], [40, 37], [48, 35], [53, 30], [53, 24], [58, 21], [49, 12], [39, 15], [34, 10], [28, 10], [33, 5]), sign(17, 53, '↗ The domes   ↘ Home   ↙ Crystal grove'), sign(35, 14, '↗ The domes   ↙ Home'), ['bench', 26, 54], ['bench', 47, 31, { turn: 1 }], ['bench', 43, 11],
+          ...rocksRound(34.5, 48.8, 7.4, 4.8, [[1.7, 2.5], [-0.35, 0.3]]), ['flowers', 40, 28], ['flowers', 44, 28], ['stock', 46, 25, { kind: 2 }], ['sun_table', 37, 24], ['sun_table', 37, 22], ...[[35, 27], [35, 29], [37, 27], [37, 31], [39, 31], [41, 31]].map(([x, y], i) => ['bell_jar', x, y, i % 2 ? JAR : undefined]), ['orbs', 35, 31], ['orbs', 39, 24],
+          ore(28, 25), ore(57, 31, 1), crystal(26, 30), crystal(5, 57, 1), rock(55, 46, 3), rock(54, 48, 5), rock(3, 43, 1, 'meteor'), chest(56, 5), ...all('crater', [40, 10], [56, 52, 0, 1], [27, 29], [7, 60, 0, 1]), ['old_wreck', 57, 34],
+        ],
+        woods: [...grow(back(60, 64), 0.3), ...grow(front(60, 64), 0.22), [0, 0, 24, 22, 0.14, WALL, 1], [0, 23, 2, 36, 0.24, WALL, 0.8], [11, 39, 59, 42, 0.12, WALL, 1], [11, 43, 23, 51, 0.12, WALL, 1], [25, 18, 52, 21, 0.12, WALL, 1], [30, 0, 59, 12, 0.05, TREES, 1.4], [44, 40, 59, 56, 0.07, TREES, 1.4], [1, 42, 18, 63, 0.07, TREES, 1.4], [6, 1, 59, 62, 0.02, ROCKS, 1.2], [0, 0, 59, 63, 0.06, LOW, 0.4], [6, 1, 59, 62, ...PITS]],
+      },
+      // The base: domes and halls in a half ring, open to the south, with tubes of glass between them, so that nobody needs to go out.
+      town: {
+        name: 'The Domes', pave: [0, 5], at: [-66, -70], w: 62, h: 62, seed: 55, rim: 16, sight: [-12, -16, 72, 72], top: 1.9, outlook: [33, 7, 2.4, 0.7, 250], rects: [['^', 0, 0, 61, 12], ['^', 0, 13, 6, 26]], stairs: [[12, 9, 14, 12], [54, 9, 56, 12]],
+        peaks: [[4, -5, 3.4, 6], [14, -6, 4.6, 6], [25, -5, 3, 5.5], [36, -6, 4, 6], [47, -5, 3.4, 6], [58, -6, 4.4, 6.5], [-5, 4, 3.4, 6], [-6, 18, 4, 6], [-8, -8, 6.5, 10], [8, -13, 6, 9], [30, -13, 7, 10], [50, -13, 6.5, 10], [-13, 24, 6, 9]], falls: [[48, 50, 13, 0, 1.9]],
+        streams: [[1.3, [47.6, 9.6], [48.8, 9.9]], [1, [48.8, 9.9], [49, 13.4]], [1.9, [49, 14.6], [49, 15]]],
+        paths: [
+          ['stone', 1.15, [36, 78], [36, 62], [37, 50], [35, 40], [34, 33]], ['stone', 3.6, [31.6, 29], [35.4, 29]], ['stone', 1, [33.5, 26], [33.5, 23]], ['stone', 0.9, [30, 28], [25, 30], [24, 38]], ['stone', 0.9, [37, 27], [42.6, 24.6], [48.4, 28.6], [38, 30]], ['dirt', 1, [36, 36], [46, 38], [54, 41], [78, 41]],
+          ['dirt', 0.9, [28, 27], [20, 24.6], [13.5, 18], [13.5, 7]], ['stone', 1, [13, 7], [32, 6.6], [55, 6.6], [55.5, 8]], ['dirt', 0.9, [55.5, 7], [55.5, 18], [50, 27.6]], ['dirt', 0.7, [36.6, 48], [44, 47.6]],
+        ],
+        ways: { south: { at: [35, 61, 37, 61], to: 'road', into: 'north', out: [36, 58] }, east: { at: [61, 40, 61, 42], to: 'basin', into: 'west', out: [58, 41] } },
+        kept: [
+          ['hall', 33, 22], ['h6', 42, 22], ['cantina', 48, 26], ['guild', 23, 30, { turn: 1 }], ['h2', 23, 38, { piece: 'cottage_2', turn: 1 }], ['e35', 33, 30], ['town_stall', 39, 26],
+          ['town_lamps', 29, 33], ['town_lamps_1', 38, 33], ['town_lamps_2', 29, 25], ['town_lamps_3', 38, 24], ['town_lamps_4', 33, 41], ['town_lamps_5', 26, 35], ['town_lamps_6', 45, 25], ['town_lamps_7', 46, 40],
+        ],
+        spots: { 1: [[41, 24], [43, 25], [37, 27]], 2: [[25, 30], [26, 32]], 3: [[33, 24], [36, 25], [31, 27]], 4: [[30, 30], [28, 38], [34, 36], [20, 25], [38, 46]], 5: [[25, 38], [47, 28], [31, 32]] },
+        things: [
+          ['glass_dome', 25, 21], ...tube(28, 21, 30, 21), ...tube(36, 21, 40, 21), ...tube(22, 32, 22, 35), ...tube(44, 21, 45, 21), sign(39, 36, '↘ The quiet basin   ↙ The lamp road', 'Town sign'), sign(29, 24, '↙ Depot   ↗ Control Tower   ↘ Mess Hall   ↖ Up to the rim'),
+          ...lamps([38, 58], [34, 52], [39, 46], [16, 20], [11, 14], [11, 8], [22, 8], [44, 8], [53, 14], [53, 22], [57, 43], [51, 39]), ['bench', 30, 5], ['bench', 36, 5], ['bench', 30, 35], ['bench', 39, 29, { turn: 1 }], ['workbench', 44, 24], ['stock', 40, 24, { kind: 0 }], ['stock', 25, 33, { kind: 1 }], ['stock', 24, 27, { kind: 2 }], ['stock', 46, 28, { kind: 2 }], ['flowers', 31, 24], ['flowers', 36, 23], ['flowers', 25, 40], ['flowers', 51, 27], ['bell_jar', 28, 23], ['orbs', 21, 23], ['van', 40, 56], ['pickup', 52, 31], ['rover', 29, 44],
+          ...all('sun_table', [44, 44], [47, 44], [50, 44], [44, 47], [47, 47], [50, 47], [44, 50], [47, 50], [50, 50]), ['mast', 17, 4], ['mast', 58, 5], ['parapet', 26, 11, { kind: 0 }], ['parapet', 34, 11, { kind: 0 }], ['parapet', 40, 11, { kind: 0 }], ...all('crater', [12, 36], [16, 48, 0, 1], [54, 34], [28, 52], [55, 55, 0, 1]), chest(5, 56), ore(10, 28), crystal(58, 20, 1), rock(8, 40, 2), rock(9, 42, 5), rock(57, 27, 0, 'meteor'), ['old_wreck', 9, 54], ['camp', 20, 55],
+        ],
+        clear: [[18, 14, 52, 42], [24, 2, 42, 12], [42, 42, 53, 52], [10, 6, 18, 20], [50, 12, 58, 24]],
+        woods: [...grow(back(62, 62), 0.3), ...grow(front(62, 62), 0.22), [0, 0, 61, 4, 0.12, WALL, 1], [0, 13, 6, 26, 0.24, WALL, 0.8], [2, 28, 18, 60, 0.08, TREES, 1.4], [40, 52, 60, 60, 0.08, TREES, 1.4], [1, 14, 60, 60, 0.02, ROCKS, 1.2], [0, 0, 61, 61, 0.05, LOW, 0.4], [1, 28, 60, 60, ...PITS]],
+      },
+      // Behind the crater wall nothing is heard from the base. That is why the ear stands here.
+      basin: {
+        name: 'The Quiet Basin', about: 'No motor, no radio. You hear your own breath.', at: [-4, -66], w: 64, h: 66, seed: 56, rim: 16, sight: [-12, -16, 74, 76], top: 1.9, outlook: [35, 23, 2, 0.72, 160], rects: [['^', 0, 0, 63, 9], ['^', 0, 10, 8, 26]], stairs: [],
+        peaks: [[5, -5, 3.4, 6], [17, -6, 4.8, 6.5], [30, -5, 3.2, 6], [43, -6, 4.4, 6], [56, -5, 3.4, 6], [-5, 5, 3.4, 6], [-6, 18, 4.4, 6], [-8, -8, 6.5, 10], [10, -13, 7, 10], [36, -13, 6.5, 10], [58, -13, 6.5, 10], [-13, 26, 6, 9]], falls: [[52, 54, 10, 0, 1.9]],
+        streams: [[1, [53, -4], [53, 10.4]], [2, [53, 11.6], [53, 12]]], ice: [[2.6, [13, 15], [19, 13.6]], [1.6, [23, 12.6], [26, 12.4]]],
+        paths: [['dirt', 1, [-16, 37], [8, 37], [22, 33], [31, 28], [35, 24], [32.4, 20]], ['dirt', 1, [33, 26.4], [42, 37], [50, 43], [54, 52], [54, 82]], ['dirt', 0.9, [49.6, 43], [64, 45], [80, 45]], ['dirt', 0.6, [28, 29.4], [21, 21], [17, 18]], ['dirt', 0.6, [22, 33.4], [18, 44], [22, 52]]],
+        ways: { west: { at: [0, 36, 0, 38], to: 'town', into: 'east', out: [3, 37] }, south: { at: [53, 65, 55, 65], to: 'home', into: 'north', out: [54, 62] }, east: { at: [63, 44, 63, 46], to: 'landing', into: 'west', out: [60, 45] } },
+        kept: [['lm_selene_ear', 31, 18], ['relic_3', 42, 13], ['relic_7', 23, 54]],
+        things: [
+          ...lamps([5, 34], [14, 38], [24, 30], [36, 34], [46, 38], [52, 48], [56, 57], [58, 42]), sign(47, 45, '↙ Over the wall, home   ↘ First landing   ↖ The domes'), sign(26, 34, 'Please walk softly. She is listening.', 'Notice'), ['bench', 37, 25], ['bench', 27, 25, { turn: 1 }], ...all('small_ear', [22, 26], [25, 23, 1, 1], [38, 23], [41, 26, 1, 1], [44, 30], [20, 30, 1, 1], [36, 20], [46, 34, 1, 1]), ['stock', 35, 17, { kind: 1 }], ['mast', 24, 6], ['bench', 20, 17],
+          ...all('crater', [10, 46], [38, 46, 0, 1], [30, 58], [44, 56], [12, 56, 0, 1], [58, 22, 0, 1], [48, 20]), crystal(15, 11), crystal(25, 17, 1), crystal(11, 18), ore(50, 28), ore(60, 32, 1), rock(47, 24, 1), rock(49, 25, 4), rock(34, 50, 0, 'meteor'), chest(5, 61), ['prints', 8, 59, { kind: 1 }], ['prints', 10, 57, { kind: 1 }], ['prints', 7, 61, { kind: 1 }], ['camp', 25, 53], ['stump', 27, 54],
+        ],
+        clear: [[24, 10, 40, 28], [20, 50, 30, 57], [10, 11, 28, 20], [46, 11, 57, 17]],
+        woods: [...grow(back(64, 66), 0.3), ...grow(front(64, 66), 0.22), [0, 0, 63, 8, 0.14, WALL, 1], [0, 10, 8, 26, 0.2, WALL, 0.8], [9, 40, 62, 64, 0.05, TREES, 1.5], [44, 14, 62, 40, 0.05, ROCKS, 1.3], [9, 11, 62, 64, 0.02, ROCKS, 1.2], [0, 0, 63, 65, 0.05, LOW, 0.4], [9, 28, 62, 64, ...PITS]],
+      },
+      // Where eleven people came down, before there was a base. Nobody has moved a thing. Above it, on its shelf, the eye.
+      landing: {
+        name: 'First Landing', about: 'Old bootprints. Nothing here ever blows them away.', at: [60, -60], w: 70, h: 60, seed: 57, rim: 16, sight: [-12, -16, 80, 70], top: 1.9, outlook: [24, 13, 2, 0.72, 240], rects: [['^', 0, 0, 69, 15]], stairs: [[31, 12, 33, 15]],
+        peaks: [[5, -6, 4, 6], [18, -5, 3, 6], [32, -6, 4.4, 6], [46, -5, 3.2, 6], [60, -6, 4.8, 6.5], [-5, 6, 3.4, 6], [-8, -8, 6.5, 10], [12, -13, 6.5, 10], [40, -13, 7, 10], [64, -13, 6.5, 10]], streams: [],
+        paths: [['dirt', 1, [-16, 39], [10, 39], [24, 40], [34, 41], [46, 43], [52, 50], [52, 76]], ['dirt', 0.9, [42, 41.6], [43, 31], [38, 25], [33, 21], [32.5, 11], [28, 11.6], [23, 11.4]], ['dirt', 0.9, [32.4, 11.4], [44, 11.6], [51, 11.4]], ['dirt', 0.7, [51, 46.6], [58, 46]]],
+        ways: { west: { at: [0, 38, 0, 40], to: 'basin', into: 'east', out: [3, 39] }, south: { at: [51, 59, 53, 59], to: 'home', into: 'landing', out: [52, 56] } },
+        kept: [['lm_selene_rocket', 38, 33], ['lm_selene_eye', 22, 9], ['door_cave2', 51, 9], ['door_wreck1', 59, 44], ['relic_4', 63, 12]],
+        things: [
+          ...lamps([5, 41], [14, 37], [24, 42], [40, 43], [54, 52], [36, 22], [30, 18], [35, 18], [46, 13], [28, 14]), sign(47, 46, '↖ The basin   ↙ Home   ↗ The eye, up the stairs'), sign(34, 37, 'Eleven came down here. They stayed.', 'Plate'), ['tent', 26, 35, { kind: 0 }], ['tent', 22, 34, { kind: 1 }], ['drill', 30, 32], ['camp', 26, 38], ['stock', 20, 37, { kind: 1 }], ['stock', 32, 34, { kind: 0 }], ['bench', 26, 13], ['sun_table', 17, 36], ['rover', 46, 37], ['parapet', 19, 14, { kind: 0 }], ['parapet', 25, 14, { kind: 0 }],
+          ...all('prints', [36, 35], [35, 36, 1], [33, 36, 1], [31, 36, 1], [29, 37, 1], [40, 38], [40, 40], [39, 42], [38, 44], [37, 46], [36, 48], [35, 50]), ...all('crater', [12, 46], [42, 48, 0, 1], [16, 24, 0, 1], [54, 26], [62, 32, 0, 1], [28, 50], [46, 22]), chest(34, 53), ['stock', 62, 48, { kind: 2 }], ['stock', 56, 48, { kind: 0 }], ore(10, 20), ore(64, 24, 1), crystal(58, 20), rock(44, 27, 3), rock(12, 30, 0, 'meteor'), rock(64, 40, 5), ['old_wreck', 7, 52],
+        ],
+        clear: [[16, 6, 30, 15], [30, 8, 36, 24], [44, 7, 56, 14], [16, 30, 46, 42], [54, 40, 64, 50], [30, 48, 38, 56]],
+        woods: [...grow(back(70, 60), 0.3), ...grow(front(70, 60), 0.22), [0, 0, 69, 6, 0.12, WALL, 1], [58, 0, 69, 15, 0.12, WALL, 1], [2, 44, 48, 58, 0.05, TREES, 1.5], [46, 18, 68, 38, 0.06, ROCKS, 1.3], [2, 17, 68, 58, 0.02, ROCKS, 1.2], [0, 0, 69, 59, 0.05, LOW, 0.4], [2, 17, 68, 58, ...PITS]],
+      },
+      // Crystals as tall as trees and pale trees that never had a leaf. Someone cut a wall smooth here and drew the sky on it.
+      grove: {
+        name: 'The Crystal Grove', about: 'They ring, very softly, when you walk by.', at: [-56, 56], w: 56, h: 62, seed: 58, rim: 16, sight: [-12, -14, 66, 72], top: 1.7, rects: [['^', 24, 0, 55, 9], ['^', 0, 0, 5, 40], ['=', 22, 32, 26, 34]], stairs: [],
+        peaks: [[30, -6, 3.6, 6], [44, -5, 3, 6], [-5, 6, 3, 6], [-6, 22, 3.6, 6], [38, -13, 6, 9], [-13, 14, 6, 9]], streams: [[1.1, [24, 11], [23.6, 22], [24.4, 33], [22, 44], [23, 52]], [2.2, [23, 53], [26, 54]]],
+        paths: [['dirt', 0.9, [16.5, -16], [16.5, 8], [14, 20], [16, 33.5], [28, 33.5], [36, 40], [44, 45], [72, 45]], ['dirt', 0.8, [28, 33.4], [34, 26], [35.6, 18]], ['dirt', 0.7, [15.6, 34], [12, 44], [12, 50]], ['dirt', 0.6, [36, 40.4], [36, 50], [40, 54]]],
+        ways: { north: { at: [15, 0, 17, 0], to: 'road', into: 'south', out: [16, 3] }, east: { at: [55, 44, 55, 46], to: 'home', into: 'grove', out: [52, 45] } },
+        kept: [['lm_selene_wall', 36, 15], ['door_ruin1', 12, 47], ['relic_5', 48, 13]], clear: [[31, 12, 42, 22], [8, 42, 17, 53], [36, 51, 45, 58], [45, 11, 51, 17]],
+        things: [
+          ...lamps([18, 6], [12, 26], [31, 36], [47, 47], [33, 21], [14, 41]), sign(38, 43, '↘ Home   ↖ The lamp road   ↗ The star wall'), ['parapet', 24, 31], ['parapet', 24, 35, { kind: 1 }], ['bench', 39, 18], ['camp', 41, 54], ['stump', 43, 55], chest(43, 53), chest(8, 57), ['bench', 9, 50], ...all('crater', [46, 30, 0, 1], [32, 56]), crystal(20, 14), crystal(29, 24, 1), crystal(43, 36), crystal(10, 33, 1), ore(50, 24), ore(28, 45, 1), rock(47, 19, 1), rock(20, 54, 2), ['orbs', 26, 38], ['orbs', 19, 22], ['orbs', 41, 25],
+        ],
+        woods: [...grow([...back(56, 62), ...front(56, 62)], 0.36, ['moon_crystal', 'moonrock', 'bone_tree']), [0, 0, 5, 40, 0.3, WALL, 0.7], [24, 0, 55, 9, 0.24, WALL, 0.8], [6, 1, 55, 61, 0.2, ['moon_crystal', 'moon_crystal', 'moon_crystal', 'bone_tree', 'orbs'], 1.2], [6, 1, 55, 61, 0.12, ['lichen', 'pebbles', 'lichen', 'dimple'], 0.4]],
+      },
+      // The footings: straight halls the Wardens set the crater wall on, black as nothing else is. A plate in the floor wakes the lamps of its hall for as
+      // long as somebody is there; the door at the end sinks when both side halls are awake. No door ever shuts again, so nobody is caught.
+      footings: {
+        name: 'The footings', about: 'Straight walls, and no light at all.', ikind: 'cave', earth: 'selene_footings', walls: 'slabs', below: { name: 'The footings', enter: 'Black, and very straight. There are plates in the floor. Step on one.', tint: [6, 10, 20, 0.45], dark: ['rgba(1,2,6,0.93)', 92] }, cave: 1, fleeting: 1, at: [0, 0], top: 0, seed: 17, w: 30, h: 33, rim: 4, sight: [1, 1, 29, 33], stairs: [], streams: [], start: { x: 15, y: 28 },
+        rects: [['.', 10, 3, 19, 8], ['.', 13, 9, 16, 16], ['.', 13, 17, 16, 17], ['.', 4, 18, 25, 21], ['.', 4, 5, 7, 17], ['.', 22, 5, 25, 17], ['.', 13, 22, 16, 30], ['#', 0, 0, 29, 32]],
+        paths: [['stone', 2.2, [15, 31], [15, 4]], ['stone', 2.2, [4, 20], [26, 20]], ['stone', 2.2, [6, 20], [6, 5]], ['stone', 2.2, [24, 20], [24, 5]], ['stone', 3, [12, 6], [18, 6]]],
+        kept: [['relic_6', 15, 4]], woods: [], things: [['sill', 14, 30], chest(18, 4), ['camp', 12, 6], ['bench', 11, 4], ['stock', 11, 7, { kind: 1 }], crystal(4, 5), crystal(25, 5, 1), ['rubble', 4, 17], ['rubble', 25, 14, { kind: 1 }], ['prints', 15, 9, { kind: 1 }], ['prints', 15, 11, { kind: 1 }]],
+        ways: { out: { at: [14, 30, 15, 30], to: 'home', into: 'footings', out: [14, 28] } },
+        rule: {
+          halls: { near: { plate: [15, 25], lamps: [[13, 28], [16, 28], [13, 24]] }, cross: { plate: [15, 19], lamps: [[10, 18], [19, 18], [10, 21], [19, 21]] }, west: { plate: [6, 7], lamps: [[4, 14], [7, 11], [4, 8], [7, 16]] }, east: { plate: [23, 7], lamps: [[25, 11], [22, 9], [25, 17], [22, 14]] }, end: { plate: [15, 7], lamps: [[10, 3], [19, 3], [13, 12], [16, 14], [10, 8], [19, 8]] } },
+          gates: [{ row: [13, 16, 22], by: ['near'] }, { row: [13, 16, 17], by: ['west', 'east'], says: 'Far off, stone goes down into stone.' }],
+          tick({ R, x, y, stand, mem, say }) {
+            for (const h in R.halls) { const { plate: [a, b], lamps } = R.halls[h]; if (!mem[h] && Math.abs(x - a - 0.5) < 0.7 && Math.abs(y - b - 0.5) < 0.7) { mem[h] = 1; const g = R.gates.find(g => g.says && g.by.includes(h) && g.by.every(q => mem[q])); if (g) say(g.says); else if (h === 'near') say('The plate gives. One by one, the lamps wake.'); } stand['plate_' + h] = [mem[h] ? 'ward_plate_lit' : 'ward_plate', a, b, {}]; lamps.forEach(([p, q], i) => { stand['lamp_' + h + i] = [mem[h] ? 'ward_lamp_lit' : 'ward_lamp', p, q, {}]; }); }
+            R.gates.forEach(({ row: [a, b, y], by }, i) => { const open = by.every(q => mem[q]); for (let p = a; p <= b; p++) stand['gate_' + i + p] = [open ? 'ward_open' : 'ward_gate', p, y, {}]; });
+          },
+        },
+      },
+    },
+  };
+  // Stones in a ring round x, y, with gaps where a way goes in: [from, to] in radians.
+  function rocksRound(x, y, a, b, gaps) { const l = []; for (let i = 0; i < 22; i++) { const q = i / 22 * Math.PI * 2 - 0.6; if (!gaps.some(([u, v]) => q > u && q < v)) l.push([i % 5 === 3 ? 'boulder' : 'moonrock', Math.round(x + Math.cos(q) * a), Math.round(y + Math.sin(q) * b), { kind: i % 3 }]); } return l; }
+}
 /*=== HARNESS:ART ============================================================*/
 // External AI-generated PNG art layer (sprites/*.png, served over HTTP right
 // next to game.html — no base64). This is a SEPARATE system from the procedural
@@ -13168,11 +13425,8 @@ const SURFACE = new Map();
   const GROUND = ['grass_base', 'grass_pebbles', 'soil_tilled', 'crop_harvest', 'road_dirt', 'path_stone', 'water_stream', 'wildflowers'];
   const HOUSES = ['town_house', 'town_house_b', 'town_house_c', 'barn', 'traders_guild', 'city_hall', 'cantina', 'blacksmith'];
   // Worlds with a layout for the turned camera (content/<world>_land.js) have no pictures here.
-  // What differs by world: trees (the last one grows on hills), rocks and berries; the three native crops; the houses.
-  const WORLDS = {
-    selene: { node: ['tree_crystal_b', 'tree_lichen', 'tree_dead', 'tree_crystal_a', 'rock_moon_a', 'rock_moon_b', 'rock_meteor', 'berry_glow', 'berry_dome'], crop: ['sprout', 'tuber', 'domeberry'],
-      houses: ['shelter', 'apartment', 'barracks', 'hangar', 'cargo_bay', 'ctrl_tower', 'med_bay', 'power_station'] },   // the moon base
-  };
+  // They all have one now: this list is empty and goes with the straight drawing (SH-75).
+  const WORLDS = {};
   for (const [set, own] of Object.entries(WORLDS)) {
     for (const [kind, variants] of Object.entries({ ...KINDS, node: own.node }))
       for (const v of variants) reg(`${kind}_${set}_${v}`, set, `${set}/${kind}_${v}`);
@@ -57174,6 +57428,31 @@ const BldgRig = (() => {
       blocks: [{ x: 0, w: 2.16, h: 0.94, d: 1.6, wall: 'panel', rows: 2, base: 0, windows: [{ x: -0.82, y: 0.8, w: 0.24, h: 0.26 }, { x: 0.82, y: 0.8, w: 0.24, h: 0.26 }], roof: BARREL(1.02) }],
       door: { s: 'barn', w: 1.0, h: 1.26, c: M(0xd8dad6, 'metal', { g: 0.4 }), frame: M(0x86c79a, 'metal', { g: 0.5, wear: 0 }) }, props: [['strips', [0, 1.5, 0.09, 0.9]], ['tank', -0.92, 0.1, 0.13, 0.56], ['crate', 0.86, 0.14, 0.28], ['beacon', 0, 1.92, -0.1], ['dish', 0.5, 1.8, -1.0, 0.24, -0.4]] },
     selene_well: { world: 'selene', as: 'mira_well', name: 'Water Tank', dress: ORANGE, h: 78, fw: 1, fh: 1, left: 0, seed: 255, blocks: [], props: [['cistern']] },
+    // Power where no wind blows: a sail of panes that follows the sun, a wheel that falling dust turns, mirrors round a tower of salt.
+    selene_sail: { world: 'selene', as: 'mira_windmill', name: 'Sun sail', dress: ORANGE, w: 2.6, fw: 3, fh: 3, left: 1, seed: 256,
+      blocks: [{ x: 0, z: -0.3, w: 1.1, h: 1.38, d: 1.0, wall: 'panel', rows: 1, base: 0, windows: [], roof: { s: 'flat', rise: 0.14, c: WHITE, r: 0.05, len: 3, deck: M(0x9aa2a6, 'metal') } }], door: { s: 'iron', w: 0.56, h: 1.2, z: -0.3, c: M(0xd8dad6, 'metal', { g: 0.5 }) }, props: [['strips', [0, 1.29, -0.22, 0.5]], ['tank', 0.86, -0.1, 0.14, 0.6], ['crate', -0.8, 0.02, 0.24]],
+      draw(k, W) { k.lathe(WHITE[0], [0, 1.46, -0.8], [[0.24, 0], [0.24, 0.08], [0.11, 0.2], [0.08, 1.18], [0.13, 1.24], [0, 1.28]], { seg: 20 }); for (const h of [0.4, 0.8]) k.lathe(M(0xee8a40, 'metal', { g: 0.5, wear: 0 }), [0, 1.46 + h, -0.8], [[0.1, -0.05], [0.115, -0.03], [0.115, 0.03], [0.1, 0.05]], { seg: 18 }); k.tube(W.iron, [[0, 2.62, -0.8], [0, 2.7, -0.42]], 0.07); },
+      turn: { at: [0, 2.7, -0.36], side: 0, rate: 0.12, draw(k, W) { for (let i = 0; i < 6; i++) k.at([0, 0, 0], () => { k.tube(W.iron, [[0, 0.1, 0], [0, 1.16, 0]], 0.026, { seg: 7 }); k.box(WHITE[1], [0, 0.72, 0.02], [0.52, 0.84, 0.035], 0.016); range(6, j => k.box(M(0x2e5f9f, 'metal', { g: 0.95, wear: 0, j: 0.06 }), [(j % 2 - 0.5) * 0.24, 0.46 + (j / 2 | 0) * 0.26, 0.042], [0.21, 0.23, 0.012], 0.005)); }, [0, 0, i / 6 * TAU]); k.lathe(M(0xee8a40, 'metal', { g: 0.5, wear: 0 }), [0, 0, 0], [[0.17, -0.05], [0.17, 0.05], [0.07, 0.12], [0, 0.13]], { rot: [PI / 2, 0, 0], seg: 18 }); } } },
+    selene_dustwheel: { world: 'selene', as: 'land_mill', name: 'Dust wheel', dress: ORANGE, w: 2.6, fw: 3, fh: 2, left: 1, seed: 257,
+      blocks: [{ x: -0.12, w: 1.66, h: 0.96, d: 1.34, wall: 'panel', rows: 2, base: 0, windows: [{ x: 0.46, y: 0.78, w: 0.24, s: 'round', b: 0.05 }], roof: BARREL(0.72) }], door: { s: 'iron', x: -0.12, w: 0.58, h: 1.2, c: M(0xd8dad6, 'metal', { g: 0.5 }) }, props: [['steps', -0.12, 0.0, 0.7, 1, 0.06], ['strips', [-0.12, 1.4, 0.08, 0.4]], ['tank', -0.86, 0.1, 0.12, 0.5], ['drift', 0.62, 0.1, 0.4, 0.1]],
+      draw(k, W) { for (const z of [-1.3, -0.1]) k.tube(WHITE[0], [[1.18, -0.3, z], [1.18, 0.62, z]], 0.06); k.tube(W.iron, [[0.66, 0.62, -0.7], [1.3, 0.62, -0.7]], 0.07); k.tube(W.iron, [[1.18, 0.62, -1.36], [1.18, 0.62, -0.04]], 0.045); },
+      turn: { at: [1.24, 0.62, -0.7], side: 1, rate: -0.3, draw(k, W) { for (const r of [0.66, 0.36]) k.tube(WHITE[0], range2(25, i => [cos(i / 24 * TAU) * r, sin(i / 24 * TAU) * r, 0]), 0.034, { seg: 48 }); for (let i = 0; i < 10; i++) k.at([0, 0, 0], () => { k.tube(W.iron, [[0, 0.05, 0], [0, 0.66, 0]], 0.02); k.box(M(0xee8a40, 'metal', { g: 0.5, wear: 0 }), [0, 0.68, 0.02], [0.2, 0.16, 0.12], 0.03); k.box(M(0xe4e8f4, 'glow', { glow: 0.35, j: 0 }), [0, 0.74, 0.04], [0.15, 0.06, 0.09], 0.02); }, [0, 0, i / 10 * TAU]); k.lathe(W.iron, [0, 0, 0], [[0.1, -0.04], [0.1, 0.05], [0, 0.07]], { rot: [PI / 2, 0, 0], seg: 14 }); } } },
+    selene_mirrors: { world: 'selene', as: 'land_sun_house', name: 'Mirror house', dress: ORANGE, w: 2.6, fw: 3, fh: 2, left: 1, seed: 258,
+      blocks: [{ x: -0.4, w: 1.16, h: 1.38, d: 1.3, wall: 'panel', rows: 2, base: 0, windows: [], roof: { s: 'flat', rise: 0.14, c: WHITE, r: 0.05, len: 3, deck: M(0x9aa2a6, 'metal') } }], door: { s: 'iron', x: -0.42, w: 0.54, h: 1.2, c: M(0xd8dad6, 'metal', { g: 0.5 }) }, props: [['steps', -0.42, 0.0, 0.62, 1, 0.06], ['strips', [-0.42, 1.29, 0.07, 0.5]]],
+      draw(k, W) { k.lathe(WHITE[0], [0.66, 0, -0.72], [[0.32, -0.02], [0.3, 0.1], [0.14, 0.3], [0.11, 1.5], [0.2, 1.56], [0.2, 1.62]], { seg: 22 }); k.lathe(M(0xffe6b0, 'glow', { glow: 1, j: 0 }), [0.66, 1.62, -0.72], [[0.15, 0], [0.17, 0.08], [0.17, 0.34], [0.12, 0.42], [0, 0.44]], { seg: 20 }); k.lathe(M(0xee8a40, 'metal', { g: 0.5, wear: 0 }), [0.66, 2.04, -0.72], [[0.2, 0], [0.18, 0.05], [0, 0.1]], { seg: 20 }); k.light([0.66, 1.8, -0.3], [1, 0.9, 0.66], 0.9);
+        range(4, i => { const x = [0.24, 0.62, 1.0, 1.12][i], z = [0.02, 0.1, 0.0, -0.36][i]; k.tube(W.iron, [[x, -0.02, z], [x, 0.34, z]], 0.026); k.at([x, 0.44, z], () => { k.box(WHITE[1], [0, 0, 0], [0.34, 0.3, 0.03], 0.012); k.box(M(0xc4def4, 'ice', { g: 1, j: 0.03 }), [0, 0, 0.02], [0.29, 0.25, 0.012], 0.005); }, [-0.7, (x - 0.66) * -0.7, 0]); }); } },
+    // By the wayside: a tube of a guesthouse on legs, a hut under heaped dust, a drill that found nothing.
+    selene_way_inn: { world: 'selene', as: 'way_inn', name: 'Guest tube', dress: ORANGE, w: 2.8, fw: 3, fh: 2, left: 1, seed: 259, passing: 1,
+      blocks: [{ x: 0, w: 2.14, h: 1.0, d: 1.4, wall: 'panel', rows: 2, base: 0, windows: [{ x: -0.74, y: 0.84, w: 0.36, s: 'round', b: 0.06 }, { x: 0.74, y: 0.84, w: 0.36, s: 'round', b: 0.06 }, { x: -0.36, y: 1.5, w: 0.26, s: 'round', b: 0.05 }, { x: 0.36, y: 1.5, w: 0.26, s: 'round', b: 0.05 }], roof: BARREL(1.0) }],
+      door: { s: 'airlock', w: 0.68, h: 1.2, z: 0.02 }, props: [['tunnel', 0, 0.88, 1.32, -0.2, 0.1], ['steps', 0, 0.1, 0.86, 1, 0.05], ['mug', -1.04, 1.26, 0.12], ['festoon', 1.0, 1.24, 0.16], ['crate', 0.76, 0.16, 0.26], ['tank', -0.9, 0.12, 0.13, 0.5], ['beacon', 0, 1.94, -0.4]] },
+    selene_way_hut: { world: 'selene', as: 'way_hut', name: 'Dust hut', dress: ORANGE, w: 2.2, fw: 3, fh: 2, left: 1, seed: 260, passing: 1,
+      blocks: [{ x: 0, z: -0.12, w: 1.8, h: 1.12, d: 1.8, deep: 0.74, wall: 'dome', ring: 0.28, glass: [[1, -0.898], [1, 0.898]], windows: [] }],
+      door: { s: 'airlock', w: 0.6, h: 1.22, z: 0.06 }, props: [['tunnel', 0, 0.82, 1.34, -0.5, 0.12], ['steps', 0, 0.12, 0.72, 1, 0.05], ['drift', -0.86, 0.04, 0.7, 0.16], ['drift', 0.88, -0.02, 0.8, 0.18], ['drift', -0.52, 0.2, 0.5, 0.09], ['dish', 0.36, 1.26, -0.7, 0.16, 0.4], ['crate', 0.6, 0.2, 0.18]] },
+    selene_way_mill: { world: 'selene', as: 'way_mill', name: 'Old drill', dress: ORANGE, w: 2.6, fw: 3, fh: 2, left: 1, seed: 261, passing: 1,
+      blocks: [{ x: 0, w: 1.86, h: 1.38, d: 1.4, wall: 'panel', rows: 2, base: 0, windows: [{ x: -0.62, y: 0.9, w: 0.26, h: 0.3 }], roof: { s: 'flat', rise: 0.14, c: WHITE, r: 0.05, len: 3, deck: M(0x9aa2a6, 'metal') } }],
+      door: { s: 'iron', w: 0.58, h: 1.2, c: M(0xb8866a, 'metal', { g: 0.3, wear: 0.5 }) }, props: [['steps', 0, 0.0, 0.7, 1, 0.06], ['drift', 0.8, 0.08, 0.6, 0.12], ['drift', -0.86, 0.06, 0.4, 0.14], ['tank', -0.96, -0.02, 0.13, 0.7], ['crate', 0.66, 0.24, 0.24]],
+      draw(k, W) { const leg = q => [[q[0] * 0.56, 1.5, -0.66 + q[1] * 0.46], [q[0] * 0.12, 2.9, -0.66 + q[1] * 0.1]], Q = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (const q of Q) k.tube(M(0xd8864a, 'metal', { wear: 0.4 }), leg(q), 0.04); for (const h of [0.2, 0.5, 0.78]) Q.forEach((q, i) => { const [a, b] = [leg(q), leg(Q[(i + 1) % 4])].map(([p, r]) => p.map((v, j) => v + (r[j] - v) * h)); k.tube(W.iron, [a, b], 0.022); }); k.tube(W.iron, [[0, 1.3, -0.66], [0, 2.76, -0.66]], 0.05); k.box(WHITE[1], [0, 2.94, -0.62], [0.32, 0.2, 0.36], 0.04); },
+      turn: { id: 'selene_way_mill_turn', world: 'selene', seed: 261, air: true, passing: 1, at: [0, 2.94, -0.38], rate: 0.14, draw(k, W) { k.tube(W.iron, range2(25, i => [cos(i / 24 * TAU) * 0.3, sin(i / 24 * TAU) * 0.3, 0]), 0.032, { seg: 40 }); range(4, i => k.at([0, 0, 0], () => k.tube(W.iron, [[0, 0, 0], [0, 0.3, 0]], 0.022), [0, 0, i / 4 * TAU])); k.lathe(M(0xee8a40, 'metal'), [0, 0, 0], [[0.09, -0.04], [0.09, 0.05], [0, 0.07]], { rot: [PI / 2, 0, 0], seg: 12 }); } } },
     selene_dome: { world: 'selene', name: 'Base Dome', sprite: 'bldg_selene_shelter', w: 2.6, fw: 3, fh: 2, left: 1, seed: 77,
       blocks: [{ x: 0, z: -0.42, w: 2.2, h: 1.28, d: 2.2, wall: 'dome', ring: 0.26, glass: [[1, -0.898], [1, 0.898], [2, -0.314], [2, 0.314]], windows: [] }],
       door: { s: 'airlock', w: 0.66, h: 1.24, z: -0.06 }, props: [['tunnel', 0, 0.94, 1.4, -0.7, -0.05], ['tank', -0.96, -0.18, 0.15, 0.74], ['tank', -1.2, -0.42, 0.13, 0.6], ['dish', 0.62, 1.32, -0.95, 0.24, -0.4], ['beacon', 0, 1.62, -1.5], ['solar', 1.12, -0.05, 0.1], ['steps', 0, 0.0, 0.8, 1, 0.05], ['crate', 0.7, 0.1, 0.22], ['strip2']] },
@@ -60506,6 +60785,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HallRig;
     { id: 'way_osk', name: 'Glass fisher', build: 'slim', h: 0.92, head: 0.98, weathered: 1, skin: 0xd8a078, blush: 0xc8604a, hair: { s: 'sides', c: 0xe4ded2 }, beard: { s: 'short', c: 0xe4ded2 }, brow: { a: -0.4, w: 1.6, c: 0xd0c8ba }, hat: { s: 'goggles', c: 0xb8683c, strap: 0x3a2a24 }, top: { s: 'coat', c: 0x4a5a68, long: 0.56, flare: 0.03, shirt: 0xd8562c, collar: 0x36424e, lapel: 0x36424e, open: 0.04, cuff: 0x36424e, pat: soot(0x2a2a30, 0.6) }, belt: { c: 0x5a3a28 }, legs: { c: 0x4a3c38 }, boots: { c: 0x3a2c28 } },
     { id: 'way_samira', name: 'Innkeeper', build: 'stout', head: 0.96, skin: 0x9a6242, blush: 0xb8543c, hair: { s: 'braid', c: 0x2a1c18, tie: 0x4f9088 }, brow: { a: -0.2, w: 1.2, c: 0x2a1c18 }, hat: { s: 'wrap', c: 0xc8502e }, top: { s: 'shirt', c: 0x3f8a86, roll: 1, cuff: 0x5fb0a8, collar: 0xf0dcb0 }, apron: 0xe2b050, legs: { c: 0x6a3f2e }, boots: { c: 0x5a3a28 } },
     { id: 'way_idris', name: 'Hermit', build: 'slim', h: 0.95, head: 0.96, weathered: 1, skin: 0x7a4c34, blush: 0x9c4a38, hair: { s: 'swept', c: 0xe0dcd0 }, beard: { s: 'long', c: 0xe8e4d8 }, brow: { a: -0.3, w: 1.7, c: 0xd8d4c8 }, hat: { s: 'wrap', c: 0xe6d6b0 }, top: { s: 'robe', c: 0xb08a58, long: 0.72, wide: 1.3, flare: 0.036, cuff: 0x8f6c40, pat: soot(0x8f6c40, 0.5) }, belt: { c: 0x4f9088, h: 0.014, y: 0.32 }, legs: { c: 0x6b5236 }, boots: { c: 0x5a4430 } },
+    { id: 'way_marit', name: 'Innkeeper', build: 'stout', h: 0.98, head: 0.95, skin: 0xf0c8ac, blush: 0xe07a62, freckles: 0xc88a68, hair: { s: 'braid', c: 0xe0b070, tie: 0xee8a40 }, brow: { a: -0.25, w: 1.2, c: 0xb8864c }, top: { s: 'suit', c: 0xe8e6de, collar: 0xee8a40, cuff: 0xee8a40, stripe: 0xee8a40, stripes: [0.075], stripeW: 0.012 }, apron: 0x4f9ab8, legs: { c: 0xd8d6ce }, boots: { c: 0x6a6e78, tall: 1 } },
+    { id: 'way_oren', name: 'Star counter', build: 'slim', h: 1.03, head: 0.95, weathered: 1, skin: 0x6a4432, blush: 0x9c4a3a, hair: { s: 'swept', c: 0xd8dce4 }, beard: { s: 'short', c: 0xd8dce4 }, brow: { a: -0.35, w: 1.5, c: 0xc8ccd4 }, hat: { s: 'goggles', c: 0x8a94a4, strap: 0x2c3040 }, top: { s: 'coat', c: 0x2f3a5c, long: 0.6, flare: 0.03, shirt: 0xe8e6de, collar: 0x46548a, lapel: 0x46548a, open: 0.04, cuff: 0x46548a, pat: { s: 'spark', c: 0xc8d8f4, k: 0.4 } }, belt: { c: 0x8a94a4 }, legs: { c: 0x3a3e4c }, boots: { c: 0x50545f } },
     { id: 'way_marisol', name: 'Innkeeper', build: 'stout', head: 0.96, freckles: 1, skin: 0xb87a54, blush: 0xc8584a, hair: { s: 'braid', c: 0x3a2420, tie: 0xe65ab0 }, brow: { a: -0.2, w: 1.2, c: 0x3a2420 }, hat: { s: 'wrap', c: 0xb0508c }, top: { s: 'shirt', c: 0x3f8f6a, roll: 1, cuff: 0x6cba84, collar: 0xf0dcb0 }, apron: 0xe8b060, legs: { c: 0x4a4038 }, boots: { c: 0x4a3428 } },
     { id: 'way_bastian', name: 'Hermit', build: 'slim', h: 0.95, head: 0.96, weathered: 1, skin: 0xe0b08c, blush: 0xc8604a, hair: { s: 'swept', c: 0x9aa88c }, beard: { s: 'long', c: 0xb0bca0 }, brow: { a: -0.3, w: 1.7, c: 0x8c9a80 }, hat: { s: 'straw', c: 0x4f9a6a, band: 0xb0508c, w: 0.25 }, top: { s: 'robe', c: 0x2f7a72, long: 0.72, wide: 1.3, flare: 0.036, cuff: 0x24605a, pat: soot(0x1f544e, 0.5) }, belt: { c: 0xc8a06a, h: 0.014, y: 0.32 }, legs: { c: 0x5b4a36 }, boots: { c: 0x4a3828 } },
     // ── Dusk ──
@@ -61784,9 +62065,58 @@ const LandPieces = (() => {
   // A length of the walk between the domes: 0 along x, 1 along z. White hoops, a floor, two lines of light.
   const glassTube = (k, W, n) => k.at([0, 0, 0], () => { const l = U / 2 + 0.01; k.box(PANEL[1], [0, 0.05, 0], [l * 2, 0.12, U * 0.94], 0.02); for (const x of [-l + 0.05, 0, l - 0.05]) k.tube(x ? PANEL[0] : ALLOY, range(13, i => { const a = i / 12 * PI; return [x, 0.08 + sin(a) * 0.86, cos(a) * 0.31]; }), x ? 0.045 : 0.026, { n: 1, seg: 7 }); for (const a of [0.5, PI / 2, PI - 0.5]) k.tube(PANEL[1], [[-l, 0.08 + sin(a) * 0.86, cos(a) * 0.31], [l, 0.08 + sin(a) * 0.86, cos(a) * 0.31]], 0.026, { seg: 7, cap: 0 }); for (const s of [-1, 1]) { k.box(PANEL[0], [0, 0.18, s * 0.31], [l * 2, 0.2, 0.05], 0.015); k.box(COOL, [0, 0.2, s * 0.338], [l * 1.7, 0.035, 0.015], 0.005); } }, [0, n ? PI / 2 : 0, 0]);
   const dustLamp = k => { k.lathe(PANEL[0], [0, 0, 0], [[0.15, -0.02], [0.15, 0.05], [0.09, 0.09], [0.075, 0.1], [0.075, 0.66], [0.05, 0.7], [0, 0.7]], { seg: 16 }); k.box(AMBERED, [0, 0.4, 0.072], [0.05, 0.14, 0.02], 0.008); k.lathe(COOL, [0, 0.7, 0], [[0.05, 0], [0.12, 0.14], [0.12, 0.16]], { seg: 16 }); k.lathe(PANEL[1], [0, 0.84, 0], [[0.12, -0.02], [0.25, 0.02], [0.27, 0.06], [0.22, 0.1], [0.15, 0.1]], { seg: 22 }); k.lathe(COOL, [0, 0.92, 0], [[0.16, 0], [0, 0.025]], { seg: 18 }); k.light([0, 0.92, 0.3], [0.45, 0.9, 1], 0.9); };
-  function whiteFence(k, W, n) { k.box(PANEL[0], [0, 0.27, 0], [0.13, 0.6, 0.13], 0.03, null, 2); k.box(ALLOY, [0, 0.03, 0], [0.16, 0.1, 0.16], 0.02); for (const [x, z] of [[0, 0.066], [0.066, 0]]) { k.box(AMBERED, [x, 0.28, z], [x ? 0.014 : 0.05, 0.22, x ? 0.05 : 0.014], 0.005); k.box(COOL, [x, 0.47, z], [x ? 0.014 : 0.06, 0.03, x ? 0.06 : 0.014], 0.005); } [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b], i) => { if (n & 1 << i) for (const y of [0.15, 0.29, 0.43]) k.tube(ALLOY, [[a * 0.05, y, b * 0.05], [a * (U / 2 + 0.005), y, b * (U / 2 + 0.005)]], 0.024, { seg: 8, n: 1, cap: 0 }); }); }
+  function whiteFence(k, W, n) { k.box(PANEL[0], [0, 0.27, 0], [0.13, 0.6, 0.13], 0.03, null, 2); k.box(ALLOY, [0, 0.03, 0], [0.16, 0.1, 0.16], 0.02); for (const [x, z] of [[0, 0.066], [0.066, 0]]) { k.box(AMBERED, [x, 0.28, z], [x ? 0.014 : 0.05, 0.22, x ? 0.05 : 0.014], 0.005); k.box(COOL, [x, 0.47, z], [x ? 0.014 : 0.06, 0.03, x ? 0.06 : 0.014], 0.005); } [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b], i) => { if (n & 1 << i) for (const y of [0.15, 0.29, 0.43]) k.tube(ALLOY, [[a * 0.05, y, b * 0.05], [a * (U / 2 + 0.005), y - 0.008, b * (U / 2 + 0.005)]], 0.024, { seg: 8, n: 1, cap: 0 }); }); }
   const whiteBench = k => { k.box(PANEL[0], [0, 0.24, 0.02], [1.04, 0.1, 0.32], 0.04, null, 2); k.box(PANEL[0], [0, 0.48, -0.15], [1.04, 0.42, 0.09], 0.04, [-0.1, 0, 0], 2); k.box(AMBERED, [0, 0.5, -0.098], [0.98, 0.09, 0.02], 0.008, [-0.1, 0, 0]); for (const x of [-0.36, 0.36]) { k.box(PANEL[1], [x, 0.1, 0], [0.13, 0.22, 0.28], 0.03, null, 2); k.blob(COOL, [x * 1.2, 0.5, -0.09], [0.022, 0.022, 0.016], { u: 5, v: 7 }); } };
   const pots = k => each(3, i => { const [x, z] = [[-0.2, 0.08], [0.02, -0.12], [0.2, 0.12]][i]; k.lathe(PANEL[0], [x, 0, z], [[0.08, -0.01], [0.125, 0.06], [0.13, 0.13], [0.105, 0.18], [0, 0.16]], { seg: 16 }); k.box(i % 2 ? AMBERED : COOL, [x, 0.09, z + 0.125], [0.06, 0.035, 0.02], 0.006); sprout(k, [0x3f9a5a, 0x57b46a, 0x4fa88a], [x, 0.17, z], 6, 0.17, 0.05, 0.9); bloom(k, [0xf2a0b0, 0xf4f6fa, 0xf2a0b0][i], [x, 0.32, z], 0.055); });
+  // What Selene has in place of the shapes of Mira: a hole in the rock with crystals in it, a tank that ran dry, a gate with its arm up, a rail with a line of light.
+  const NOTHING = M(0x050406, 'cloth', { j: 0, wear: 0, g: 0 }), WARD = [0xc8cecc, 0xb4bab9, 0xd8dcda].map(c => M(c, 'stone', { g: 0.3, j: 0.03, wear: 0.15 })), WHISPER = M(0x9fd0ff, 'glow', { glow: 0.75, j: 0 }), DEAD = M(0x56606e, 'stone', { g: 0.3, j: 0 });
+  const icicle = (k, p, o, l, w, c) => along(k, p, o, rot => k.lathe(M([0x4a86d8, 0x8cc0f4, 0xb4d8f6][c % 3], 'ice', { g: 1, glow: 0.3, j: 0.04 }), [0, 0, 0], [[w * 0.7, 0], [w, l * 0.65], [0, l]], { seg: 6, rot }));
+  function rockMouth(k) {
+    k.plate(NOTHING, [[-0.42, 0], [0.42, 0], [0.46, 0.6], [0.26, 1.04], [-0.1, 1.12], [-0.4, 0.8]], -0.34, 0.05, 0.01); k.box(NOTHING, [0, 0.006, -0.12], [0.8, 0.012, 0.48], 0.002);
+    each(13, i => { const a = -0.1 + i / 12 * (PI + 0.2), s = 0.15 + 0.05 * (i * 0.618 % 1); pebble(k, STONE[i % 3], [cos(a) * 0.55, sin(a) * 1.14, -0.18 + k.jit(0.04)], [s, s * 1.05, 0.24], 0.9); }); each(6, i => pebble(k, STONE[(i + 1) % 3], [(i % 2 ? 1 : -1) * (0.53 + 0.02 * i), 0.05, -0.02 + 0.05 * i], [0.12, 0.12, 0.12]));
+    [[-0.42, 0.86, 0.05, -0.1, 0.4], [-0.4, 0.3, 0.08, 0.05, 0.3], [0.42, 1.0, 0.03, -0.3, 0.36], [0.5, 0.2, 0.1, 0.1, 0.34], [0.55, 0.16, 0.02, 0, 0.44], [-0.54, 0.12, 0.08, 0, 0.4]].forEach(([x, y, z, q, l], i) => icicle(k, [x, y, z], [q * 0.6, y > 0.5 ? 0.5 : 0.8, 0.35], l, 0.065, i)); k.light([0, 0.5, 0.35], [0.45, 0.75, 1], 0.7);
+  }
+  function dryTank(k) {
+    k.lathe(PANEL[0], [0, 0, 0], [[0.3, -0.03], [0.33, 0.02], [0.33, 0.08], [0.28, 0.1], [0.28, 0.5], [0.24, 0.5], [0.24, 0.14]], { seg: 26 }); k.lathe(NOTHING, [0, 0.15, 0], [[0.245, 0], [0, 0.004]], { seg: 18 }); for (const y of [0.18, 0.44]) k.lathe(AMBERED, [0, y, 0], [[0.28, -0.022], [0.3, -0.015], [0.3, 0.015], [0.28, 0.022]], { seg: 26 });
+    k.at([0.12, 0.2, 0.26], () => k.lathe(PANEL[1], [0, 0, 0], [[0.25, -0.02], [0.27, 0.02], [0.18, 0.09], [0.06, 0.12], [0, 0.12]], { seg: 22 }), [1.0, 0.1, 0]); k.tube(ALLOY, [[-0.2, 0.46, -0.1], [-0.22, 0.82, -0.12], [-0.02, 0.9, -0.04], [0.06, 0.76, 0]], 0.032, { n: 5, seg: 8 }); k.lathe(ALLOY, [0.06, 0.7, 0], [[0.05, 0], [0.05, 0.05], [0, 0.06]], { seg: 10 });
+    each(5, i => pebble(k, STONE[i % 3], [cos(i * 1.7 + 2) * 0.27, 0.0, sin(i * 1.7 + 2) * 0.27], [0.08, 0.05, 0.08]));
+  }
+  function whiteGate(k) {
+    for (const s of [-1, 1]) { k.box(PANEL[0], [s * 0.6, 0.42, 0], [0.17, 0.9, 0.2], 0.045, null, 2); k.box(ALLOY, [s * 0.6, 0.03, 0], [0.24, 0.1, 0.27], 0.025); k.box(AMBERED, [s * 0.6, 0.62, 0.102], [0.1, 0.2, 0.014], 0.006); k.box(COOL, [s * 0.6, 0.38, 0.102], [0.035, 0.2, 0.014], 0.005); }
+    k.tube(PANEL[1], range(13, i => { const a = i / 12 * PI; return [cos(a) * 0.6, 0.84 + sin(a) * 0.46, 0]; }), 0.05, { n: 1, seg: 9 }); k.box(COOL, [0, 1.3, 0.05], [0.26, 0.04, 0.02], 0.008); k.at([0.6, 0.74, 0.14], () => { k.box(PANEL[0], [-0.03, 0.36, 0], [0.07, 0.8, 0.05], 0.02); for (const y of [0.2, 0.42, 0.64]) k.box(AMBERED, [-0.03, y, 0.026], [0.072, 0.09, 0.008], 0.003); }, [0, 0, -0.32]);
+  }
+  function lightRail(k, W, n) { const z = n ? -0.27 : 0.27, L = U * 2.5 - 0.05; k.box(PANEL[1], [0, 0.0, z], [L * 2, 0.1, 0.14], 0.03); k.tube(PANEL[0], [[-L, 0.42, z], [L, 0.42, z]], 0.042, { seg: 9 }); k.tube(ALLOY, [[-L, 0.22, z], [L, 0.22, z]], 0.024, { seg: 7 }); k.box(COOL, [0, 0.375, z + 0.034], [L * 1.96, 0.022, 0.014], 0.004); each(7, i => { const x = lerp(-L, L, i / 6), end = i % 6 === 0; k.box(PANEL[0], [x, 0.2, z], end ? [0.15, 0.56, 0.15] : [0.06, 0.42, 0.06], end ? 0.04 : 0.018, null, 2); if (end) k.box(AMBERED, [x, 0.36, z + 0.077], [0.09, 0.09, 0.012], 0.004); }); }
+  // ── what lies about on Selene ──
+  // Where something fell: a low ring of dust, dark inside. r: how wide.
+  const crater = r => (k, W, n) => { const RIM = M(0xa4a7b4, 'clay', { g: 0.05, j: 0.03 }), IN = M(0x6b6e7b, 'clay', { g: 0.03, j: 0.03 }), DEEP = M(0x5a5d6a, 'clay', { g: 0.02, j: 0.03 }), q = n % 2 ? 0.92 : 1; k.lathe(RIM, [0, 0, 0], [[r * 1.3, -0.03], [r * 1.14, 0.02], [r, 0.05 + r * 0.05], [r * 0.9, 0.04 + r * 0.03], [r * 0.78, 0.004]], { seg: 34 }); k.lathe(IN, [0, 0, 0], [[r * 0.82, 0.006], [r * 0.5, 0.004]], { seg: 28 }); k.lathe(DEEP, [r * 0.06, 0, -r * 0.05], [[r * 0.55 * q, 0.006], [0, 0.005]], { seg: 22 }); each(r > 0.5 ? 9 : 3, i => { const a = i * 2.4 + n, d = r * (1.12 + 0.2 * (i * 0.618 % 1)), s = 0.03 + 0.05 * (i * 0.37 % 1); pebble(k, STONE[i % 3], [cos(a) * d, 0.02, sin(a) * d], [s * 1.2, s, s]); }); };
+  // Footprints, two steps a tile, the way z goes. 0: boots. 1: not yours: long and round, and in each a ring with a gap.
+  function prints(k, W, n) { const c = M(n ? 0x4e515e : 0x686b78, 'clay', { g: 0, j: 0 }); each(2, i => { const x = i ? 0.11 : -0.11, z = i ? 0.17 : -0.17; if (n) { k.lathe(c, [x, 0.004, z], [[0.1, 0], [0.095, 0.006], [0.062, 0.006]], { seg: 16 }); k.box(c, [x, 0.004, z + 0.13], [0.07, 0.008, 0.1], 0.002); k.lathe(COOL, [x, 0.008, z], [[0.03, 0], [0, 0.002]], { seg: 9 }); } else { k.box(c, [x, 0.004, z - 0.03], [0.085, 0.008, 0.13], 0.002); k.box(c, [x, 0.004, z + 0.08], [0.075, 0.008, 0.06], 0.002); } }); }
+  // The coolant pool: a white rim, light that comes from below, pipes that go in and out.
+  function coolant(k) {
+    const P = (rx, rz, y) => range(26, i => { const q = (i / 6 | 0) % 4, a = (q + i % 6 / 5) * PI / 2, r = rz * 0.8; return [(q === 0 || q === 3 ? 1 : -1) * (rx - r) + cos(a) * r, y, (q < 2 ? 1 : -1) * (rz - r) + sin(a) * r]; }), X = U * 2.8, Z = U * 1.75; for (const [w, d] of [[1.88, 1.2], [1.64, 1.6], [1.4, 1.82]]) k.box(M(0x55d8ec, 'glow', { glow: 0.55, j: 0 }), [0, 0.05, 0], [X * w, 0.04, Z * d], 0.004); each(5, i => k.lathe(M(0xc8f8ff, 'glow', { glow: 0.6, j: 0 }), [(i - 2) * 0.62 + 0.1, 0.075, (i % 2 ? 0.4 : -0.35)], [[0.17 + 0.03 * i, 0], [0.15 + 0.03 * i, 0.003]], { seg: 20 }));
+    k.tube(PANEL[0], P(X, Z, 0.08), 0.13, { n: 1, seg: 12 }); k.tube(AMBERED, P(X * 1.0, Z * 1.0, 0.205), 0.03, { n: 1, seg: 7 }); for (const s of [-1, 1]) { k.tube(ALLOY, [[s * X * 0.55, 0.0, -Z * 1.22], [s * X * 0.55, 0.5, -Z * 1.16], [s * X * 0.55, 0.52, -Z * 0.8], [s * X * 0.55, 0.12, -Z * 0.66]], 0.07, { n: 5, seg: 10 }); k.lathe(PANEL[1], [s * X * 0.55, 0.42, -Z * 1.17], [[0.1, -0.05], [0.12, -0.03], [0.12, 0.03], [0.1, 0.05]], { seg: 14 }); } k.light([0, 0.5, 0.4], [0.4, 0.95, 1], 0.9);
+  }
+  // A small ear on a post, beside the big one: `turn` it to its own world.
+  function listener(k, W, n) { k.lathe(PANEL[0], [0, 0, 0], [[0.2, -0.02], [0.2, 0.05], [0.08, 0.1], [0.06, 0.6], [0, 0.62]], { seg: 16 }); k.at([0, 0.72, 0.02], () => { k.lathe(PANEL[1], [0, 0, 0], [[0.04, -0.1], [0.16, -0.06], [0.28, 0.04], [0.3, 0.1], [0.27, 0.08], [0.14, -0.01], [0, -0.04]], { seg: 24, rot: [PI / 2 - 0.5, 0, 0] }); k.tube(ALLOY, [[0, 0.0, 0], [0, 0.1, 0.2]], 0.014, { seg: 5 }); k.blob([COOL, AMBERED][n % 2], [0, 0.11, 0.21], [0.036, 0.036, 0.036], { u: 6 }); }); }
+  // A table of dark blue panes, turned to the sun.
+  function sunTable(k) { for (const x of [-0.42, 0.42]) k.tube(ALLOY, [[x, -0.03, -0.02], [x, 0.36, -0.02]], 0.038, { seg: 8 }); k.at([0, 0.42, 0], () => { k.box(PANEL[0], [0, 0, 0], [1.24, 0.05, 0.62], 0.02); each(12, i => k.box(M(0x2e5f9f, 'metal', { g: 0.95, wear: 0, j: 0.06 }), [(i % 6 - 2.5) * 0.195, 0.028, ((i / 6 | 0) - 0.5) * 0.28], [0.175, 0.014, 0.25], 0.006)); k.box(AMBERED, [0, 0, 0.315], [1.2, 0.03, 0.012], 0.004); }, [0.5, 0, 0]); }
+  // A thin mast with a red light, so that nobody flies into the wall.
+  function mast(k) { const leg = i => { const a = i / 3 * TAU + 0.5; return [cos(a), sin(a)]; }; each(3, i => { const [a, b] = leg(i); k.tube(PANEL[1], [[a * 0.22, -0.04, b * 0.22], [a * 0.05, 1.9, b * 0.05]], 0.026, { seg: 7 }); for (const h of [0.3, 0.8, 1.3]) { const [c, d] = leg(i + 1), r = 0.22 - h * 0.09, q = 0.22 - (h + 0.3) * 0.09; k.tube(ALLOY, [[a * r, h, b * r], [c * q, h + 0.3, d * q]], 0.013, { seg: 5 }); } }); k.box(AMBERED, [0, 0.6, 0.14], [0.2, 0.12, 0.02], 0.008); k.lathe(M(0xff5a4a, 'glow', { glow: 0.95, j: 0 }), [0, 1.9, 0], [[0.06, 0], [0.065, 0.07], [0, 0.12]], { seg: 12 }); k.light([0, 1.95, 0.15], [1, 0.4, 0.35], 0.4); }
+  // Where eleven people slept at first: cloth over hoops, orange once; and the drill they had.
+  function tent(k, W, n) { const c = M([0xe08a4a, 0xd8d4c8][n % 2], 'cloth', { j: 0.03, wear: 0.4 }); k.grid(c, 12, 12, (u, v) => { const a = u * PI, z = (v - 0.5) * 1.16, r = 0.62 - 0.05 * sin(v * PI * 3) * sin(v * PI * 3); return [cos(a) * r, sin(a) * r * 0.98, z]; }, { flip: 1 }); k.plate(M(n ? 0xb8b4a8 : 0xb86a34, 'cloth', { wear: 0.4 }), range(13, i => { const a = i / 12 * PI; return [cos(a) * 0.6, sin(a) * 0.6]; }), 0.55, 0.03, 0.01); k.plate(NOTHING, [[-0.17, 0], [0.17, 0], [0.15, 0.36], [0, 0.45], [-0.15, 0.36]], 0.585, 0.02, 0.005); for (const z of [-0.58, 0, 0.58]) k.tube(PANEL[1], range(11, i => { const a = i / 10 * PI; return [cos(a) * 0.64, sin(a) * 0.63, z]; }), 0.022, { n: 1, seg: 6 }); crate(k, W, [0.5, 0.78], 0.24); each(5, i => pebble(k, STONE[i % 3], [i % 2 ? 0.7 : -0.7, 0.01, -0.5 + i * 0.25], [0.1, 0.07, 0.1])); }
+  function drill(k) { each(3, i => { const a = i / 3 * TAU + PI / 6; k.tube(AMBERED, [[cos(a) * 0.4, -0.04, sin(a) * 0.4], [cos(a) * 0.05, 1.3, sin(a) * 0.05]], 0.034, { seg: 7 }); }); k.tube(ALLOY, [[0, 0.0, 0], [0, 1.2, 0]], 0.05, { seg: 9 }); each(9, i => k.box(ALLOY, [cos(i * 1.1) * 0.05, 0.08 + i * 0.06, sin(i * 1.1) * 0.05], [0.1, 0.02, 0.05], 0.006, [0, -i * 1.1, 0.2])); k.box(PANEL[0], [0, 1.02, 0], [0.24, 0.26, 0.24], 0.05, null, 2); k.box(COOL, [0, 1.04, 0.122], [0.12, 0.03, 0.01], 0.004); each(8, i => pebble(k, STONE[i % 3], [cos(i * 0.8) * 0.2, 0.0, sin(i * 0.8) * 0.2], [0.09, 0.06, 0.08])); }
+  // ── the footings: what the Wardens built the base's ground on ──
+  // Their mark: a ring with a gap at the top, flat on a face that looks along z.
+  const ward = (k, m, [x, y, z], r, w = 0.03) => k.tube(m, range(15, i => { const a = PI / 2 + 0.42 + i / 14 * (TAU - 0.84); return [x + cos(a) * r, y + sin(a) * r, z]; }), w, { n: 1, seg: 6 });
+  // The way in: two square posts and a beam, and no light behind them at all.
+  function footing(k) { k.plate(NOTHING, [[-0.5, 0], [0.5, 0], [0.5, 1.12], [-0.5, 1.12]], -0.3, 0.05, 0.002); k.box(NOTHING, [0, 0.006, -0.1], [0.98, 0.012, 0.46], 0.002); for (const s of [-1, 1]) { k.box(WARD[0], [s * 0.6, 0.54, -0.06], [0.22, 1.14, 0.42], 0.02); k.box(WARD[1], [s * 0.6, 0.03, -0.02], [0.3, 0.12, 0.54], 0.02); } k.box(WARD[2], [0, 1.24, -0.06], [1.56, 0.26, 0.48], 0.025); ward(k, WHISPER, [0, 1.24, 0.19], 0.085, 0.014); k.box(WARD[1], [0, 0.0, 0.2], [1.2, 0.05, 0.2], 0.012); k.light([0, 1.1, 0.4], [0.5, 0.75, 1], 0.4); }
+  // A square post in their halls: dark, or woken.
+  const wardLamp = lit => k => { k.box(WARD[1], [0, 0.04, 0], [0.36, 0.12, 0.36], 0.02); k.box(WARD[0], [0, 0.56, 0], [0.24, 1.0, 0.24], 0.02); k.box(WARD[2], [0, 1.1, 0], [0.32, 0.1, 0.32], 0.02); const m = lit ? M(0xcfe8ff, 'glow', { glow: 1, j: 0 }) : DEAD; for (const [x, z, w, d] of [[0, 0.123, 0.07, 0.012], [0.123, 0, 0.012, 0.07]]) k.box(m, [x, 0.6, z], [w, 0.72, d], 0.004); if (lit) k.light([0.1, 0.7, 0.3], [0.7, 0.88, 1], 1); };
+  // A plate in the floor, a tile wide: up and dark, or down and lit.
+  const wardPlate = lit => k => { const h = U / 2 - 0.03, y = lit ? 0.0 : 0.035, m = lit ? M(0xbfe0ff, 'glow', { glow: 0.9, j: 0 }) : M(0x6f7c8c, 'stone', { j: 0 }); k.box(M(0x3a3f48, 'stone', { j: 0 }), [0, -0.02, 0], [h * 2, 0.05, h * 2], 0.01); k.box(WARD[lit ? 0 : 1], [0, y, 0], [h * 1.76, 0.06, h * 1.76], 0.02); k.tube(m, range(15, i => { const a = -PI / 2 + 0.42 + i / 14 * (TAU - 0.84); return [cos(a) * h * 0.52, y + 0.034, sin(a) * h * 0.52]; }), 0.022, { n: 1, seg: 6 }); };
+  // A slab from wall to wall, one tile of it; and where it went down into the floor.
+  const wardGate = k => { k.box(WARD[1], [0, 0.6, 0], [U * 1.0, 1.24, 0.3], 0.012); k.box(WARD[2], [0, 1.23, 0], [U * 1.0, 0.08, 0.34], 0.01); for (const z of [0.153, -0.153]) k.box(DEAD, [0, 0.62, z], [0.05, 0.8, 0.012], 0.004); };
+  const wardOpen = k => { k.box(WARD[2], [0, -0.02, 0], [U * 1.0, 0.06, 0.34], 0.008); k.box(WHISPER, [0, 0.012, 0], [U * 0.8, 0.012, 0.03], 0.003); };
   // The way into the hill: old beams round the dark, a lamp beside it.
   function mouth(k, W) { const dark = M(0x050406, 'cloth', { j: 0, wear: 0, g: 0 }); k.plate(dark, [[-0.42, 0], [0.42, 0], [0.42, 0.9], [0.28, 1.12], [-0.28, 1.12], [-0.42, 0.9]], -0.36, 0.05, 0.01); k.box(dark, [0, 0.006, -0.12], [0.8, 0.012, 0.5], 0.002); for (const x of [-0.47, 0.47]) { k.tube(RAIL[1], [[x, -0.05, 0.02], [x * 0.94, 1.0, 0]], 0.075, { sq: 1 }); k.tube(RAIL[0], [[x * 0.94, 0.9, 0], [x * 0.5, 1.2, 0]], 0.05, { sq: 1 }); } k.tube(RAIL[2], [[-0.68, 1.18, 0.01], [0.68, 1.2, 0.01]], 0.085, { sq: 1 }); each(16, i => { const s = i % 2 ? 1 : -1; pebble(k, STONE[i % 3], [s * (0.60 + k.jit(0.05)), 0.05 + (i >> 1) * 0.16, -0.16 + k.jit(0.04)], [0.17, 0.125, 0.18]); }); each(8, i => pebble(k, STONE[i % 3], [-0.62 + i * 0.18, 1.32 + k.jit(0.03), -0.16], [0.15, 0.13, 0.18])); lantern(k, W, [0.36, 1.1, 0.14], { s: 1.2 }); mass(k, LEAF[2][1], [-0.38, 1.40, -0.12], [0.38, 0.15, 0.22]); mass(k, LEAF[2][0], [0.34, 1.42, -0.12], [0.44, 0.13, 0.22]); mass(k, LEAF[2][2], [-0.62, 1.30, 0.02], [0.14, 0.2, 0.13]); }
   // The way out: daylight on the last stones.
@@ -62044,6 +62374,9 @@ const LandPieces = (() => {
     moon_crystal: { node: TREE, size: [1, 1], girth: 0.3, mid: 1, many: 2, crag: 1, high: 0.9, crown: [0.9, 0.4], worn: 0, dust: 0, glow: [0x4a90d8, 0.5, 2], draw: moonCrystal }, bone_tree: { node: TREE, size: [1, 1], girth: 0.2, mid: 1, high: 0.9, crown: [1.4, 0.5], dust: 0.6, draw: boneTree }, lichen: { node: TREE, size: [1, 1], girth: 0.22, mid: 1, high: 0.9, crown: [1.1, 0.55], dust: 0, glow: [0x5fc8b0, 0.6, 1.7], draw: lichen },
     moonrock: { node: { node: 'rock', name: 'Rock' }, size: [1, 1], girth: 0.36, mid: 1, many: 6, crag: 1, high: 0.4, worn: 0, dust: 0.3, draw: moonrock }, meteor: { node: { node: 'rock', name: 'Rock' }, size: [1, 1], girth: 0.34, mid: 1, many: 3, high: 0.4, worn: 0, dust: 0.3, glow: [0xd0602a, 0.2, 1.5], draw: meteor }, bell_jar: { size: [1, 1], girth: 0.34, mid: 1, many: 2, high: 0.5, worn: 0, dust: 0, draw: bellJar }, orbs: { size: [1, 1], girth: 0.34, mid: 1, many: 2, high: 0.4, worn: 0, dust: 0, glow: [0x3f80e0, 0.3, 1.6], draw: orbs },
     glass_dome: { size: [5, 5], left: 2, mid: 1, high: 1.8, worn: 0.5, dust: 0, glow: [0x7fc07a, 0.6, 3], draw: glassDome }, glass_tube: { size: [1, 1], mid: 1, many: 2, high: 0.9, worn: 0, dust: 0, draw: glassTube },
+    crater: { size: [3, 3], left: 1, mid: 1, many: 2, high: 0.1, worn: 0, walk: 1, dust: 0, draw: crater(0.92) }, dimple: { size: [1, 1], mid: 1, many: 2, high: 0.06, worn: 0, walk: 1, dust: 0, draw: crater(0.24) }, prints: { size: [1, 1], mid: 1, many: 2, high: 0.02, worn: 0, walk: 1, dust: 0, draw: prints }, coolant: { size: [6, 4], left: 2, mid: 1, high: 0.4, worn: 0, dust: 0, glow: [0x55d8ec, 0.3, 4], draw: coolant },
+    small_ear: { size: [1, 1], girth: 0.26, mid: 1, many: 2, high: 0.9, worn: 0.1, dust: 0, draw: listener }, sun_table: { size: [2, 1], mid: 1, high: 0.6, worn: 0, dust: 0, draw: sunTable }, mast: { size: [1, 1], girth: 0.26, mid: 1, high: 1.0, worn: 0.1, dust: 0, draw: mast }, tent: { size: [2, 2], mid: 1, many: 2, high: 0.7, worn: 0.3, dust: 0.5, draw: tent }, drill: { size: [1, 1], girth: 0.4, mid: 1, high: 1.2, worn: 0.3, dust: 0.2, draw: drill },
+    footing: { size: [2, 1], mid: 1, high: 1.3, worn: 0.8, walk: 1, dust: 0.3, draw: footing }, ward_lamp: { size: [1, 1], girth: 0.24, mid: 1, high: 1.1, worn: 0, dust: 0, draw: wardLamp(0) }, ward_lamp_lit: { size: [1, 1], girth: 0.24, mid: 1, high: 1.1, worn: 0, dust: 0, glow: [0x2f4f86, 0.7, 4], draw: wardLamp(1) }, ward_plate: { size: [1, 1], mid: 1, high: 0.06, worn: 0, walk: 1, dust: 0, glow: [0x6f9cc8, 0.1, 0.9], draw: wardPlate(0) }, ward_plate_lit: { size: [1, 1], mid: 1, high: 0.05, worn: 0, walk: 1, dust: 0, glow: [0x2f4f86, 0.1, 1.6], draw: wardPlate(1) }, ward_gate: { size: [1, 1], mid: 1, high: 1.25, worn: 0, dust: 0, draw: wardGate }, ward_open: { size: [1, 1], mid: 1, high: 0.05, worn: 0, walk: 1, dust: 0, glow: [0x9fd0ff, 0.1, 1.2], draw: wardOpen },
     // glow: colour, how high it sits in units, how far it reaches in tiles; beam: a shaft of light above it, in units
     pit: { dust: 0, size: [1, 1], girth: 0.42, mid: 1, high: 0.5, worn: 0.3, draw: pit }, glowcap_lit: { dust: 0, size: [1, 1], mid: 1, many: 2, high: 0.2, worn: 0, walk: 1, glow: [0x7fffc8, 0.25, 4], draw: glowcap },
     vault_track: { size: [10, 10], mid: 1, high: 0.05, walk: 1, worn: 0, part: 'track' }, vault_wall: { size: [12, 1], mid: 1, high: 2.8, worn: 0, part: 'wall' }, vault_plinth: { size: [2, 2], girth: 0.72, mid: 1, high: 0.75, worn: 0, part: 'plinth' }, vault_panel: { size: [6, 1], mid: 1, high: 3, worn: 0, part: 'panel' }, vault_panel_lit: { size: [6, 1], mid: 1, high: 3, worn: 0, part: 'panel_lit' },
@@ -62054,11 +62387,11 @@ const LandPieces = (() => {
     ...Object.fromEntries(Object.keys(COVERS).map(id => [id, { size: [1, 1], mid: 1, high: 0.05, walk: 1, draw: COVERS[id] }])), ...Object.fromEntries(Object.keys(VINES).map(id => [id, { size: [1, 1], mid: 1, high: 0.05, walk: 1, over: 1, draw: VINES[id] }])),   // over: over the crop, not under it
   };
   // What a world draws in its own way under the name it has everywhere: [draw, how much dust lies on it].
-  const SHAPES = { dusk: { pine: [snowPine, 0], lamp: [stoneLantern(0), 0], torch: [stoneLantern(1), 0], mouth: [snowMouth, 0.7], vault: [vault(-0.36), 0] }, cinder: { lamp: [cage, 0], torch: [cage, 0], parapet: [ironRail, 0], reeds: [spatter, 0], vault: [vault(-0.24), 0] }, sorn: { lamp: [sunLamp, 0], mouth: [sandMouth, 0], vault: [vault(-0.24), 0] }, vesper: { lamp: [caneLamp, 0], torch: [caneLamp, 0], fence: [caneFence, 0], mouth: [rootMouth, 0.6], vault: [vault(-0.24), 0] }, selene: { lamp: [dustLamp, 0], torch: [dustLamp, 0], fence: [whiteFence, 0], bench: [whiteBench, 0.4], flowers: [pots, 0], vault: [vault(-0.24), 0] } };
+  const SHAPES = { dusk: { pine: [snowPine, 0], lamp: [stoneLantern(0), 0], torch: [stoneLantern(1), 0], mouth: [snowMouth, 0.7], vault: [vault(-0.36), 0] }, cinder: { lamp: [cage, 0], torch: [cage, 0], parapet: [ironRail, 0], reeds: [spatter, 0], vault: [vault(-0.24), 0] }, sorn: { lamp: [sunLamp, 0], mouth: [sandMouth, 0], vault: [vault(-0.24), 0] }, vesper: { lamp: [caneLamp, 0], torch: [caneLamp, 0], fence: [caneFence, 0], mouth: [rootMouth, 0.6], vault: [vault(-0.24), 0] }, selene: { lamp: [dustLamp, 0], torch: [dustLamp, 0], fence: [whiteFence, 0], bench: [whiteBench, 0.4], flowers: [pots, 0], vault: [vault(-0.24), 0], mouth: [rockMouth, 0.5], dry_well: [dryTank, 0.6], gate: [whiteGate, 0], parapet: [lightRail, 0] } };
   const defs = {}, own = {}; for (const id in BldgRig.DEFS) { const D = BldgRig.DEFS[id]; if (D.as) own[D.as + D.world] = id; }
   const dressed = (world, much) => { const D = DRESS[world]; return D && { dye: D.dye, dust: much ? [...D.dust.slice(0, 3), D.dust[3] * much] : null }; };
   function modelOf(id, many, world) {
-    const P = PIECES[id], key = id + many + world; if (P.part) return LandmarkRig.VAULT[world + '_vault_' + P.part]; const M0 = P.model && (P.model.id ? P.model : BldgRig.DEFS[P.model]); if (M0) return M0.world === world ? P.model : own[M0.id + world] || (defs[key] = defs[key] || { ...M0, id: 'land_' + key, world, dress: dressed(world, 0.8) });
+    const P = PIECES[id], key = id + many + world; if (P.part) return LandmarkRig.VAULT[world + '_vault_' + P.part]; const M0 = P.model && (P.model.id ? P.model : BldgRig.DEFS[P.model]); if (M0) return M0.world === world || M0.world !== 'mira' ? P.model : own[M0.id + world] || (defs[key] = defs[key] || { ...M0, id: 'land_' + key, world, dress: dressed(world, 0.8) });
     if (defs[key]) return defs[key]; const [draw, much] = (SHAPES[world] || {})[id] || [P.draw, P.draw.bare ? 0 : P.dust === undefined ? 1 : P.dust]; return defs[key] = { id: 'land_' + key, world, dress: dressed(world, much), seed: 11 + many * 7, fw: P.size[0], fh: P.size[1], left: 0, passing: P.passing, draw: (k, W) => draw(k, W, many) };
   }
   return { PIECES, GROWS, crop, modelOf };
@@ -62073,7 +62406,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LandPieces
 //
 //   def   world, w, h     tiles; rows: one letter each, '^' the upper level, '#' solid rock, 'd' the same level laid with boards, a deck that stands on posts, '=' a bridge, 'p' boards one can walk on with the water still under them, 'f' a field, anything else open ground
 //         earth           a name in GROUNDS, where it is not the world's own; cave: under the earth, lit by lamps only
-//         walls           'stone' or 'plates': what is rock ('#') stands as a wall somebody built, of blocks or of metal; paving is laid the same way. 'wood': the inside of a tree
+//         walls           'stone', 'plates' or 'slabs': what is rock ('#') stands as a wall somebody built, of blocks, of metal or of large smooth stones; paving is laid the same way. 'wood': the inside of a tree
 //         peaks           [[x, y, height, radius, flat], ...]: mountains on the upper level past the edges x = 0 and y = 0; flat: cut off level at that height
 //         falls           [[x0, x1, y, from, to], ...]: water that drops at the line y, heights in units; low water is at 0
 //         top             how high the upper level lies, units; stairs: [[x0, y0, x1, y1]], rising to the back
@@ -62126,11 +62459,12 @@ const LandRig = (() => {
     vesper_decks: { grass: [0x43896a, 0x5da27a, 0x2f6a58], earth: [0x8f7a5c, 0x725f48], stone: [0x9a6439, 0x8c5a34, 0xb98150, 0x2e2018], rock: [0x80988f, 0x5a716c], soil: [0x4c3a2c], water: [0x52c0c4, 0x237c94], haze: 0x9ccac8 },
     vesper_hollow: { grass: [0x3f8a6c, 0x5aa884, 0x2f6a58], earth: [0x8c6a48, 0x735438], stone: [0x9a7650, 0x866442, 0xae8a60, 0x3a2818], rock: [0xa67c50, 0x6c4a2e], soil: [0x3a2818], water: [0x4fd0c8, 0x1f7f8c], haze: 0x080604 },
     vesper_cave: { grass: [0x2f7f74, 0x46a08e, 0x235e58], earth: [0x66706a, 0x4e5854], stone: [0x788a86, 0x657672, 0x8a9c98, 0x2f3e3c], rock: [0x6e827c, 0x475854], soil: [0x2a2a22], water: [0x3fb0b4, 0x1a6478], haze: 0x030607 },
-    selene: { grass: [0x868999, 0x999cab, 0x707383], earth: [0x74767f, 0x5e606b], stone: [0xaab0bc, 0x989eab, 0xbcc2cc, 0x5f636f], rock: [0xb0b2be, 0x8a8c9a], soil: [0x5a5c68], water: [0x62d4e4, 0x2a90b4], haze: 0x2c3040, foam: [0.9, 1.05, 1.1], snow: 99 },
+    selene: { grass: [0x868999, 0x999cab, 0x707383], earth: [0x74767f, 0x5e606b], stone: [0xaab0bc, 0x989eab, 0xbcc2cc, 0x5f636f], rock: [0xb0b2be, 0x8a8c9a], soil: [0x5a5c68], water: [0xc6cad8, 0x8c91a6], ice: [0xdceef8, 0x9cc8e4, 0x6a9cc8], haze: 0x2c3040, foam: [1.1, 1.12, 1.25], snow: 99 },
     selene_cave: { grass: [0x7a7e8c, 0x9296a4, 0x606472], earth: [0x74767f, 0x5a5c66], stone: [0x9498a4, 0x80848f, 0xa6aab4, 0x3e424c], rock: [0x858894, 0x595c68], soil: [0x3a3c46], water: [0x50c4d8, 0x1c7494], haze: 0x040508, foam: [0.9, 1.05, 1.1] },
+    selene_footings: { grass: [0x7a7e8c, 0x9296a4, 0x606472], earth: [0x74767f, 0x5a5c66], stone: [0x6c7488, 0x5e6578, 0x7a8296, 0x262a36], rock: [0x858894, 0x595c68], soil: [0x3a3c46], water: [0x50c4d8, 0x1c7494], haze: 0x040508, foam: [0.9, 1.05, 1.1] },
     freighter: { grass: [0x5f6a74, 0x707c86, 0x4c5660], earth: [0x5c666e, 0x485058], stone: [0x6c7782, 0x606b76, 0x7a8590, 0x20262c], rock: [0x7f8b97, 0x5a6672], soil: [0x2c3238], water: [0x3f8a9c, 0x1c4c5c], haze: 0x04060a },
   };
-  const WALLS = { stone: 1, plates: 2, wood: 3 };
+  const WALLS = { stone: 1, plates: 2, slabs: 2.2, wood: 3 };
 
   // ── plan: the land as numbers ───────────────────────────────────────────
   const K = 4;                                                        // dots of the ground's map per tile
@@ -62279,7 +62613,7 @@ const LandRig = (() => {
       vec4 s = lumps(p * 4.2 + 40.0); if (uWall < 2.5 && s.y > 0.88 && m.b < 0.42) { float d = 0.27 - length(p * 4.2 + 40.0 - heart(s)) * (0.7 + 0.5 * fract(s.y * 77.0)); if (d > 0.0) { c = mix(uC[6], uC[8], fract(s.y * 37.0)); h += 0.055 * lip(d, 0.22); } else c *= 1.0 - 0.28 * smoothstep(-0.12, 0.0, d); }   // a stone here and there
       float pave = raw(p).g; if (pave > 0.15 && uDeck > 0.5) {                                                                                           // boards, laid along x: each lies there whole or not at all
         vec2 z = vec2(1.7, 0.255), b = p / z; b.x += 0.37 * mod(floor(b.y), 5.0); vec3 v = slabs(b, z); float in_ = decked(p) && raw(p).a < 0.97 ? 1.0 : raw(vec2(p.x, (floor(b.y) + 0.5) * z.y)).g, grain = vn(vec2(p.x * 1.6 + v.y * 40.0, p.y * 26.0)); if (in_ + (v.y - 0.5) * 0.07 > 0.45) { float d = v.x - 0.008; turf = -0.2; gloss = 0.22; if (d > 0.0) { c = mix(uC[7], uC[8], v.y) * (0.86 + 0.22 * grain); h = 0.05 + 0.035 * lip(d, 0.035) + 0.008 * grain; vec2 k = abs(vec2(v.z - 0.09, abs(fract(b.y) - 0.5) * z.y - 0.06)); if (length(k) < 0.017) c *= 0.45; } else { c = uC[9]; h = 0.02; } } }
-      else if (pave > 0.15 && uWall > 1.5 && uWall < 2.5) { vec2 b = vec2(p.x / U * 0.5 + 0.5 * mod(floor(p.y / U), 2.0), p.y / U); vec3 v = slabs(b, vec2(2.0, 1.0) * U); float d = v.x - 0.014; turf = -0.2; gloss = 0.42; if (d > 0.0) { c = mix(uC[7], mix(uC[6], uC[8], v.y), 0.8) * (0.95 + 0.08 * low); h = 0.028 * lip(d, 0.03); vec2 t = abs(fract(p * 5.2) - 0.5); if (v.y > 0.45) h += 0.007 * step(max(t.x, t.y), 0.3) * step(0.09, v.x); } else { c = uC[9]; h = 0.0; } }   // deck plates, some with a tread
+      else if (pave > 0.15 && uWall > 1.5 && uWall < 2.5) { vec2 b = vec2(p.x / U * 0.5 + 0.5 * mod(floor(p.y / U), 2.0), p.y / U); vec3 v = slabs(b, vec2(2.0, 1.0) * U); float d = v.x - 0.014; turf = -0.2; gloss = 0.42; if (d > 0.0) { c = mix(uC[7], mix(uC[6], uC[8], v.y), 0.8) * (0.95 + 0.08 * low); h = 0.028 * lip(d, 0.03); vec2 t = abs(fract(p * 5.2) - 0.5); if (uWall < 2.1 && v.y > 0.45) h += 0.007 * step(max(t.x, t.y), 0.3) * step(0.09, v.x); } else { c = uC[9]; h = 0.0; } }   // deck plates, some with a tread
       else if (pave > 0.15) {                                                                           // paving: a stone lies there whole or not at all
         vec4 v = lumps(p * 2.7 + wave(p) * 0.8); vec2 o = (v.zw + 0.5) / 2.7; if (raw(o).g + (v.y - 0.5) * 0.26 > 0.5) { float d = v.x - 0.07, k = lip(d, 0.34); turf = -0.2; if (d > 0.0) { c = mix(mix(uC[6], uC[7], step(0.45, v.y)), uC[8], step(0.76, v.y)) * (0.92 + 0.16 * fract(v.y * 53.0)); h = 0.015 + 0.085 * k + (vn(p * 3.0) - 0.5) * 0.02; gloss = 0.2; } else { c = uC[9]; h = 0.0; } }
         else turf = min(turf, (v.x - 0.04) * 0.24); }
@@ -62328,7 +62662,7 @@ const LandRig = (() => {
       } else if (hit == 6) {
         const float e = 0.05; float k0 = crag(p), kx = crag(p + vec2(e, 0.0)), kz = crag(p + vec2(0.0, e)), far = (crag(p + vec2(0.25, 0.0)) + crag(p - vec2(0.25, 0.0)) + crag(p + vec2(0.0, 0.25)) + crag(p - vec2(0.0, 0.25))) * 0.25; n = normalize(vec3((k0 - kx) / e, 1.0, (k0 - kz) / e)); ao = clamp(1.0 - (far - k0) * 1.1, 0.42, 1.0);
         float broad = normalize(vec3(rock(p + vec2(0.16, 0.0)).r - rock(p - vec2(0.16, 0.0)).r, 0.32, rock(p + vec2(0.0, 0.16)).r - rock(p - vec2(0.0, 0.16)).r)).y, flatness = smoothstep(0.50, 0.70, n.y); vec2 a = vec2(p.x - p.y, q.y); float s0 = swell(a), sx = swell(a + vec2(0.03, 0.0)), sy = swell(a + vec2(0.0, 0.03)), steep = 1.0 - flatness; n = normalize(n + (vec3(1.0, 0.0, -1.0) * (s0 - sx) * 0.7 + vec3(0.0, s0 - sy, 0.0)) * 2.6 * steep); ao *= mix(1.0, 0.6 + 0.4 * s0, steep); vec4 v = lumps(vec2(a.x * 0.95 + vn(a * 1.3) * 0.5, a.y * 1.6 + vn(a * 0.9 + 4.0) * 0.5)); c = mix(uC[11], uC[10], 0.30 + 0.70 * mix(vn(p * 1.4), fract(v.y * 43.0), steep)); if (uWall > 2.5) { float g0 = vn(vec2(a.x * 6.5 + 1.2 * vn(a * 0.8), q.y * 0.55)), g1 = vn(vec2((a.x + 0.03) * 6.5 + 1.2 * vn((a + vec2(0.03, 0.0)) * 0.8), q.y * 0.55)); n = normalize(n + vec3(1.0, 0.0, -1.0) * (g0 - g1) * 3.2 * steep); c = mix(uC[11], uC[10], g0) * mix(1.0, 0.72 + 0.28 * smoothstep(0.25, 0.5, g0), steep); }
-        else if (uWall > 0.5) { vec2 z = uWall > 1.5 ? vec2(1.23, 0.92) : vec2(0.62, 0.345), o = a / z; if (uWall < 1.5) o.x += 0.5 * mod(floor(o.y), 2.0); vec3 k = slabs(o, z); n = normalize(vec3((k0 - kx) / e, 1.0, (k0 - kz) / e)); c = mix(uC[11], uC[10], mix(0.6, 0.15 + 0.85 * k.y, steep)); ao = mix(1.0, (0.6 + 0.4 * smoothstep(0.0, 0.5, q.y)) * (0.45 + 0.55 * smoothstep(0.004, 0.035, k.x)), steep); gloss = uWall > 1.5 ? 0.4 : 0.12; if (uWall > 1.5 && steep > 0.5) { c *= 0.92 + 0.16 * smoothstep(0.06, 0.08, k.x); if (q.y > 1.2 && q.y < 1.34) c = vec3(0.62, 0.26, 0.06); } }   // blocks in courses, or plates with a stripe along them
+        else if (uWall > 0.5) { vec2 z = uWall > 1.5 ? vec2(1.23, 0.92) : vec2(0.62, 0.345), o = a / z; if (uWall < 1.5) o.x += 0.5 * mod(floor(o.y), 2.0); vec3 k = slabs(o, z); n = normalize(vec3((k0 - kx) / e, 1.0, (k0 - kz) / e)); c = mix(uC[11], uC[10], mix(0.6, 0.15 + 0.85 * k.y, steep)); ao = mix(1.0, (0.6 + 0.4 * smoothstep(0.0, 0.5, q.y)) * (0.45 + 0.55 * smoothstep(0.004, 0.035, k.x)), steep); gloss = uWall > 1.5 ? 0.4 : 0.12; if (uWall > 1.5 && steep > 0.5) { c *= 0.92 + 0.16 * smoothstep(0.06, 0.08, k.x); if (uWall < 2.1 && q.y > 1.2 && q.y < 1.34) c = vec3(0.62, 0.26, 0.06); } }   // blocks in courses, or plates with a stripe along them
         if (uCave > 0.5) { c *= mix(1.0, 0.55, flatness); }
         else { float green = smoothstep(0.40, 0.44, vn(p * 0.9 + 12.0) * 0.6 + vn(p * 2.1) * 0.2 + 0.30 * (1.0 - (q.y - uTop) / 3.4)); c = mix(c, mix(uC[0], uC[2], vn(p * 0.8)), smoothstep(0.50, 0.55, broad) * green); float snow = smoothstep(uSnow, uSnow + 0.1, q.y - uTop + (vn(p * 1.1) - 0.5) * 1.2 + (vn(p * 3.0) - 0.5) * 0.3) * smoothstep(0.24, 0.32, broad); c = mix(c, vec3(0.80, 0.86, 0.92), snow); gloss = 0.1 + 0.15 * snow; for (int i = 1; i <= 12; i++) { vec3 o = q + SUN * (0.06 + 0.20 * float(i)); if (o.y - uTop < rock(o.xz).r) { sun = 0.0; break; } }
           float damp = smoothstep(0.10, 0.42, raw(p).b), pour = smoothstep(0.46, 0.50, raw(p).b); c = mix(c, c * 0.72, damp); if (pour > 0.0) { c = mix(c, mix(falling(a.x, q.y), mix(uC[14], uC[13], 0.25 + 0.5 * smoothstep(0.52, 0.60, vn(p * vec2(2.6, 0.9) + 5.0))), smoothstep(0.60, 0.80, broad)), pour); n = normalize(mix(n, vec3(0.1, 1.0, 0.4), pour)); sun = max(sun, 0.7 * pour); gloss = 0.4 * pour; } }
@@ -65613,6 +65947,7 @@ const OVERWORLD = (() => {
     for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats', 'plots', 'marks', 'sprinklers', 'lanterns', 'domes', 'chest', 'town', 'told']) if (!isObj(sv[k])) sv[k] = {};
     const L = sv.last; if (!isObj(L) || !(L.t >= 0) || !['seen', 'hold', 'often'].every(k => isObj(L[k])) || !Array.isArray(L.hulls)) delete sv.last; sv.news = Array.isArray(sv.news) ? sv.news.filter(q => isObj(q) && NEIGHBOURS.SHARED[q.k] && q.b > 0 && q.n > 0).slice(0, NEWS) : [];
     for (const k in sv.told) if (!Array.isArray(sv.told[k])) delete sv.told[k];
+    if (!isObj(sv.bond)) sv.bond = {}; for (const k in sv.bond) if (!isObj(sv.bond[k])) delete sv.bond[k];
     sv.house = clamp(sv.house | 0, 1, 3); for (const k of Object.keys(sv.chest)) if (!GD(k) || !(sv.chest[k] > 0)) delete sv.chest[k]; for (const k of Object.keys(sv.town)) if (!TOWN[k] || !(sv.town[k] > 0)) delete sv.town[k];
     sv.tilled = Array.isArray(sv.tilled) ? sv.tilled.filter(i => Number.isInteger(i) && i >= 0 && i < MW * MH) : [];
     sv.tilled = Array.from(new Set(sv.tilled));
@@ -66067,6 +66402,11 @@ const OVERWORLD = (() => {
   // Target may be solid: we then path to the nearest walkable neighbour.
   // `only` keeps the way to land it accepts: the path then ends at the accepted tile nearest the target.
   function findPath(world, fx, fy, tx, ty, sx, sy, only) {
+    // Between two round things he stands on a tile that is taken: the way begins on the side he can still get out to.
+    if (sx != null && hallOf(world) && !walkable(world, fx, fy)) {
+      const mid = ([x, y]) => [(x + 0.5) * T, (y + 0.5) * T], from = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, y]) => [fx + x, fy + y]).filter(q => { const [x, y] = mid(q), l = 14 / Math.hypot(x - sx, y - sy); return walkable(world, ...q) && lineClear(world, sx + (x - sx) * l, sy + (y - sy) * l, x, y); }).sort((a, b) => Math.hypot(a[0] - tx, a[1] - ty) - Math.hypot(b[0] - tx, b[1] - ty))[0];
+      const on = from && findTilePath(world, ...from, tx, ty, only); if (on) { const [x, y] = mid(from); return [{ x, y }, ...smoothPath(world, x, y, on)]; }
+    }
     const raw = findTilePath(world, fx, fy, tx, ty, only);
     return raw ? smoothPath(world, sx != null ? sx : (fx + 0.5) * T, sy != null ? sy : (fy + 0.5) * T, raw) : raw;
   }
@@ -66244,7 +66584,7 @@ const OVERWORLD = (() => {
       if (ripe(c)) delete c.over; else if (R && R.grime) c.over = by ? 0 : Math.min(3, (c.over | 0) + (sv.weather === 'ash' ? 2 : 1));
     } }
     milk(sv.barn, sv.day); const brought = lands.slice(1).reduce((n, { tract }) => n + harvestLand(tract, sv.day), 0); if (sv.orders) fillOrders(world);
-    const news = [buildTown(world), tickEvents(world), brought && brought + ' crops brought to your barn'].filter(Boolean).join('. '), due = (sv.orders || []).filter(o => o.until === sv.day).map(o => many(o.n, o.k)).join(', ');
+    const news = [buildTown(world), tickEvents(world), atTheDoor(world), brought && brought + ' crops brought to your barn'].filter(Boolean).join('. '), due = (sv.orders || []).filter(o => o.until === sv.day).map(o => many(o.n, o.k)).join(', ');
     if (sv.flags.mayor) { const levy = 15 * farmsOwned(world) + 20; s_credits(world, levy); sv.stats.levy = (sv.stats.levy | 0) + levy; }
     if (world.state) notice(world, world.state); rebuildSolid(world); clearSpots(world); settleFolk(world); freshModels(world); at.player.freeing = true;   // something new may stand where he does
     world.card = { text: 'Day ' + sv.day, sub: (R && !old ? R.card + (news ? '. ' + news : '') : news || (sv.weather !== 'clear' ? WD.sub : viaSleep ? 'You slept well' : 'A new morning')) + (due ? '. Last day for an order: ' + due : ''), t: 3.2 };
@@ -66548,7 +66888,7 @@ const OVERWORLD = (() => {
   // Fade out, go into ent, fade in. From inside a room it can be the same building again, grown a size. A room whose picture is there
   // already takes a short dark and the same step goes on inside, as between two areas.
   function enterInterior(world, s, ent, msg) {
-    const top = world.parent || world, room = hasRoom(top, ent), turned = room && !!top.areas, got = turned && !msg && rigged() && RoomRig.room(roomNow(top, ent), top.key, picScale()), pics = got ? { r: got } : room ? roomPics(top, s, ent) : null;
+    const top = world.parent || world, room = hasRoom(top, ent), turned = room && !!top.areas, got = turned && !msg && rigged() && RoomRig.room(roomNow(top, ent), top.key, picScale()), pics = room ? Object.assign(roomPics(top, s, ent), got && { r: got }) : null;
     Object.assign(world, { fade: 0, fadeDir: 1, swift: !!got, fadeMsg: got ? '' : msg || ent.name }); if (pics && !got) addJob(world, pics.job);
     world.afterFade = () => {
       const hold = turned && ptr, inner = buildInterior(top, ent); Object.assign(world, { fade: 0, fadeDir: 0, swift: false, models: (world.models || []).filter(j => !pics || j !== pics.job) }); switchWorld(inner); Object.assign(inner, { fade: 1, fadeDir: -1, swift: !!got, fadeMsg: world.fadeMsg }); if (hold) ptr = hold;
@@ -67463,13 +67803,14 @@ const OVERWORLD = (() => {
     });
   }
   const boardText = (world) => jobList(world).map(j => j.mark + j.text + ' — ' + j.pay + (j.state && ' (' + j.state + ')')).join('\n');
-  function openHall(world, s, tab) {
+  function openHall(world, s, tab, swap) {
     const sv = world.sv, el = mayorEligible(world), farms = farmsOwned(world), total = landOf(world).length, mayor = sv.flags.mayor;
     if (!sv.orders) fillOrders(world);
     const d = { name: world.byId.hall.name + ' (' + world.def.name + ')', shop: true, tabs: [['orders', 'Orders'], ['jobs', 'Town jobs'], ['standing', 'Standing'], ...(mayor ? [['projects', 'Projects']] : [])], slot: 3, foot: talkKey(world, 3), tab: tab || 'orders', open: t => openHall(world, s, t), rows: [] };
     if (d.tab === 'orders') {
-      d.text = 'Paid on delivery, from your bag and the ship\'s hold.';
-      for (const o of sv.orders) { const have = Math.min(o.n, stock(world, s, o.k)); d.rows.push({ order: o, mode: 'deliver', label: GD(o.k).em + ' ' + many(o.n, o.k) + (o.kind === 'haul' ? ' from ' + WORLD_DEFS[SEEDS[o.k].home].name : '') + ' · ' + o.pay + '◈', sub: (o.until === sv.day ? '⚠ ' : '') + o.who + ' · ' + daysLeft(sv, o) + ' · have ' + have + '/' + o.n, hot: o.until === sv.day, acts: [['deliver', 'Deliver', 76, have >= o.n ? GREEN : DIM]] }); }
+      d.text = swap ? 'Which one would you rather not see again?' : 'Paid on delivery, from your bag and the ship\'s hold.';
+      if (friendAt(world, 3) && sv.swapped !== sv.day) d.foot = [...d.foot, swap ? ['keep', 'Keep them', '#cfd6e0'] : ['choose', 'Swap one today', GREEN]];
+      for (const o of sv.orders) { const have = Math.min(o.n, stock(world, s, o.k)); d.rows.push({ order: o, mode: 'deliver', label: GD(o.k).em + ' ' + many(o.n, o.k) + (o.kind === 'haul' ? ' from ' + WORLD_DEFS[SEEDS[o.k].home].name : '') + ' · ' + o.pay + '◈', sub: (o.until === sv.day ? '⚠ ' : '') + o.who + ' · ' + daysLeft(sv, o) + ' · have ' + have + '/' + o.n, hot: o.until === sv.day, acts: [swap ? ['swap', 'Swap', 76, GOLD] : ['deliver', 'Deliver', 76, have >= o.n ? GREEN : DIM]] }); }
     } else if (d.tab === 'jobs') {
       d.text = 'Talk to the giver to take a job or hand it in.';
       for (const j of jobList(world)) d.rows.push({ label: j.mark + j.text, sub: j.pay + (j.state && ' · ' + j.state), acts: [] });
@@ -67494,11 +67835,12 @@ const OVERWORLD = (() => {
     const cost = c => { const no = lacks(world, s, c), of = (have, need, txt) => (no && have < need ? have + '/' : '') + need + txt; return (no ? '✕ have ' : '') + goodsOf(c).map(k => of(stock(world, s, k), c[k], ' ' + GOODS[k].name) + ' · ').join('') + of(s.credits | 0, c.credits, '◈'); };
     const hits = (node, l) => { const n = hitsOf(node, s, l), b = bonusOf(node, s, l); return n + (n > 1 ? ' hits' : ' hit') + ' a ' + node + (b ? ', +1 ' + NODES[node].yield : ''); };
     const does = { hoe: l => ['1 bed', '3 beds', '3×3 beds'][l - 1] + ' a swing', can: l => ['', 'waters 3, ', 'waters 3×3, '][l - 1] + 'holds ' + (CAN_HOLDS[l - 1] + (hasRing('sorn', s) ? 6 : 0)), axe: l => hits('tree', l), pick: l => hits('rock', l) };
-    const rows = TOOL_IDS.map(id => { const l = level(id, s), c = LEVELS[l + 1], name = id[0].toUpperCase() + id.slice(1);   // the dots under the icon are the level
+    const cut = forgeCut(world), off = c => c && { ...c, credits: Math.round(c.credits * cut) };
+    const rows = TOOL_IDS.map(id => { const l = level(id, s), c = off(LEVELS[l + 1]), name = id[0].toUpperCase() + id.slice(1);   // the dots under the icon are the level
       return c ? { id, mode: 'upgrade', cost: c, icon: [id, l + 1], label: name + ' ' + l + ' → ' + (l + 1) + ' · ' + does[id](l + 1), sub: cost(c), acts: [['upgrade', 'Upgrade', 76, lacks(world, s, c) ? DIM : GREEN]] } : { id, icon: [id, l], label: name + ' · ' + does[id](l), sub: 'the best there is', acts: [] }; });
-    const R = ruleOf(world), piece = (id, gives, late) => rows.push({ id, mode: 'piece', cost: PIECES[id].cost, late, em: GOODS[id].em, label: GOODS[id].name + ' · ' + gives, sub: late ? '✕ needs the level 3 can first' : cost(PIECES[id].cost), acts: [['piece', 'Buy', 76, late || lacks(world, s, PIECES[id].cost) ? DIM : GREEN]] });
+    const R = ruleOf(world), piece = (id, gives, late, price = off(PIECES[id].cost)) => rows.push({ id, mode: 'piece', cost: price, late, em: GOODS[id].em, label: GOODS[id].name + ' · ' + gives, sub: late ? '✕ needs the level 3 can first' : cost(price), acts: [['piece', 'Buy', 76, late || lacks(world, s, price) ? DIM : GREEN]] });
     if (R && R.piece) piece(R.piece, PIECES[R.piece].gives); piece('sprinkler', sprayText(world), level('can', s) < 3);
-    openDialog(world, { name: world.def.folk[1].name + '\'s ' + world.byId.h6.name, shop: true, slot: 1, foot: talkKey(world, 1), rows, text: 'Tools travel with you. Paid from your bag and the hold.' });
+    openDialog(world, { name: world.def.folk[1].name + '\'s ' + world.byId.h6.name, shop: true, slot: 1, foot: talkKey(world, 1), rows, text: 'Tools travel with you. Paid from your bag and the hold.' + (cut < 1 ? ' Friends pay ' + Math.round(100 - cut * 100) + '% less gold.' : '') });
   }
   // Where a dome over bed i can stand: on it, or beside it if another dome is in the way. -1: no room.
   const domeSpot = (world, i) => [i, i - 1, i + 1, i - MW, i + MW, ...around(i, MW)].find(j => !near(world.sv, 'dome', j, 2)) ?? -1;
@@ -67523,6 +67865,7 @@ const OVERWORLD = (() => {
   //   sv.last   { t: clock(), seen: { kind: a count, or a bit for each }, hulls: [key], hold: { good: n }, often: { kind: how often it was news }, calls: greetings so far }
   //   sv.news   [{ k: kind, v: what, n: the how manieth of its kind, b: it came with the b-th lot of news, by: who has said it, a bit a place }], newest first
   //   sv.told   { id: ['kind:what', ...] }: what was talked about with whom, a kind once, the latest first
+  //   sv.bond   { id: { up: the step they have spoken of, 4 once the keepsake is given, ans: what the hero told of himself, day: when } }
   const NEWS = 8, HARD = 0.5, rowOf = (world, def) => (NEIGHBOURS.WORLDS[world.key] || {})[NEIGHBOURS.PLACES[def.slot]] || {}, clockOf = s => (s.clock0 || 0) + (s.t || 0);
   const bits = (list, f) => list.reduce((m, x, i) => f(x) ? m | 1 << i : m, 0), abroadIn = (world, s) => Object.fromEntries(cargoKeys().filter(k => GD(k).home && GD(k).home !== world.key && held(s, k)).map(k => [k, held(s, k)])), hullOf = s => ((s.ships || []).find(q => q.id === s.activeShipId) || {}).hullKey;
   const seenNow = (world, s) => { const { sv } = world; return {
@@ -67542,16 +67885,81 @@ const OVERWORLD = (() => {
   }
   // The news somebody has not talked about yet, the latest first, then what matters most to them; nobody is told what was done for themselves.
   const cares = (world, def, q) => (rowOf(world, def).news || {})[q.k] && !(q.by & 1 << def.slot) && !(q.k === 'job' && q.v === def.id);
-  const hasNews = (world, def) => def.slot >= 0 && !world.host && world.sv.news.some(q => cares(world, def, q));
+  const hasNews = (world, def) => def.slot >= 0 && !world.host && (world.sv.news.some(q => cares(world, def, q)) || !!nextStep(world, def));
   function newsFor(world, def) { const order = Object.keys(rowOf(world, def).news || {}); return world.sv.news.filter(q => cares(world, def, q)).sort((a, b) => b.b - a.b || order.indexOf(a.k) - order.indexOf(b.k))[0]; }
   function inWords(world, text, k, v) {
-    const name = v == null ? '' : k === 'ship' ? CONFIG.hulls[v].name : k === 'station' ? ForgeWorld.getStations().find(q => q.id === v).name : k === 'job' ? world.def.folk.find(f => f.id === v).name : k === 'town' ? TOWN[v].name.toLowerCase() : k === 'ring' ? WORLD_DEFS[v].name : String(v), goods = GD(v) ? many(2, v).slice(2).toLowerCase() : '';
-    return text.replace(/\b(A|a) \{v\}/g, (all, a) => (/^[AEIOU]/.test(name) ? a + 'n ' : a + ' ') + name).replace(/\{v\}/g, name).replace(/\{goods\}/g, goods).replace(/\{Goods\}/g, goods && goods[0].toUpperCase() + goods.slice(1)).replace(/\{from\}/g, goods && WORLD_DEFS[GD(v).home].name);
+    const name = v == null ? '' : k === 'ship' ? CONFIG.hulls[v].name : k === 'station' ? ForgeWorld.getStations().find(q => String(q.id) === String(v)).name : k === 'job' ? world.def.folk.find(f => f.id === v).name : k === 'town' ? TOWN[v].name.toLowerCase() : k === 'ring' ? WORLD_DEFS[v].name : String(v), goods = GD(v) ? many(2, v).slice(2).toLowerCase() : '';
+    return text.replace(/\b(A|a) \{v\}/g, (all, a) => (/^[AEIOU]/.test(name) ? a + 'n ' : a + ' ') + name).replace(/\{v\}/g, name).replace(/\{goods\}/g, goods).replace(/\{Goods\}/g, goods && goods[0].toUpperCase() + goods.slice(1)).replace(/\{from\}/g, goods && GD(v).home ? WORLD_DEFS[GD(v).home].name : '');
   }
-  function share(world, def, k, v) { const was = world.sv.told[def.id] || []; world.sv.told[def.id] = [v == null ? k : k + ':' + v, ...was.filter(q => q.split(':')[0] !== k)]; }
+  // The first time something of a kind is shared they are closer for it.
+  function share(world, def, k, v) { const { told, friend } = world.sv, was = told[def.id] || []; if (!was.some(q => q.split(':')[0] === k)) friend[def.id] = (friend[def.id] | 0) + SHARE; told[def.id] = [v == null ? k : k + ':' + v, ...was.filter(q => q.split(':')[0] !== k)]; }
   // Somebody says their next piece of news: the words, or null.
   function tell(world, def) { const q = hasNews(world, def) && newsFor(world, def); if (!q) return null; const l = rowOf(world, def).news[q.k]; q.by |= 1 << def.slot; share(world, def, q.k, q.v); return inWords(world, l[(q.n - 1) % l.length], q.k, q.v); }
   const smallTalk = (world, def, i) => { const q = (rowOf(world, def).now || []).find(q => q[0] === i && world.sv.quests[q[1]] === 2); return q ? q[2] : def.chat[i]; };
+  const inShort = (world, told) => { const [k, ...v] = told.split(':'); return NEIGHBOURS.SHARED[k] ? inWords(world, NEIGHBOURS.SHARED[k], k, v.length ? v.join(':') : null) : ''; };
+
+  // ── growing closer: a heart at 5, 15 and 30 points; like family with 30 and five kinds of things shared ──
+  // What each place in life gives at the first and second heart holds on every world. Nothing here ever lowers a heart.
+  const SHARE = 4, FAMILY = 5, MORNINGS = 1 / 3, BEDS = 8;
+  const friendAt = (world, slot) => friendLvl(world.sv, world.def.folk[slot].id), forgeCut = world => 1 - 0.1 * Math.min(2, friendAt(world, 1));
+  // The next step somebody has still to speak of, or 0. A step at which nothing new is given has no words.
+  function nextStep(world, def) {
+    const lvl = friendLvl(world.sv, def.id); if (!lvl) return 0; const { up = 0 } = world.sv.bond[def.id] || {}, R = rowOf(world, def), G = NEIGHBOURS.GIVES[NEIGHBOURS.PLACES[def.slot]] || R.story || [];
+    for (let n = up + 1; n <= lvl; n++) if (G[n - 1]) return n; return up < 4 && lvl === 3 && R.keepsake && (world.sv.told[def.id] || []).length >= FAMILY ? 4 : 0;
+  }
+  // They speak of it: the words. What is given once is given here.
+  function takeStep(world, def, n) {
+    const sv = world.sv, R = rowOf(world, def); (sv.bond[def.id] = sv.bond[def.id] || {}).up = n;
+    if (n === 4) { say(def.name + ' gave you ' + R.keepsake[0] + '.', '#ffb3c6', 4); return R.keepsake.slice(1); }
+    if (def.slot === 4) return [showFind(world) ? NEIGHBOURS.GIVES.child[n - 1] : NEIGHBOURS.KNOWN];
+    if (def.slot === 5) { const name = showPlace(world, n).replace(/^The /, 'the '); say('Your map opens round ' + name + '.', '#ffd98a', 4); return R.story[n - 1].map(l => l.replace(/\{v\}/g, name)); }
+    return [NEIGHBOURS.GIVES[NEIGHBOURS.PLACES[def.slot]][n - 1]];
+  }
+  // f(the land e lies on), with the grid set to its size
+  function onLandOf(top, e, f) { if (top.areas) return inArea(top, e.area || top.areas.L.home, f); const size = [MW, MH]; [MW, MH] = top.plan.size; try { return f(top); } finally { [MW, MH] = size; } }
+  // The child: a wreck nobody has seen yet is on the map.
+  function showFind(world) {
+    const top = topOf(world), e = [...top.E, ...Object.values((top.areas || {}).away || {}).flat()].find(e => e.kind === 'site' && !e.event && !isGone(top, e) && !onLandOf(top, e, there => foundOut(there, e))); if (e) top.sv.marks[e.id] = 1; return !!e;
+  }
+  // The elder: the map opens round a landmark, one not yet found if there is one. It is still there to be found. Its name.
+  function showPlace(world, n) {
+    const top = topOf(world), e = top.marks.find(e => !top.sv.flags[e.id] && !onLandOf(top, e, there => known(there, e.tx, e.ty))) || top.marks[n - 1]; onLandOf(top, e, there => see(there, e.tx, e.ty, VISTA)); return e.name;
+  }
+  // Left at the door on some mornings. What the card says of it.
+  function atTheDoor(world) {
+    const { sv, def: { folk } } = world, out = [], put = (f, goods) => { for (const [k, n] of goods) inv(sv, k, n); out.push(folk[f].name + ' left ' + goods.map(([k, n]) => n + ' ' + GD(k).name).join(' and ') + ' at your door'); }, far = friendAt(world, 8);
+    if (friendAt(world, 0) && Math.random() < MORNINGS) put(0, [['fertilizer', 1]]);
+    if (far && Math.random() < MORNINGS) put(8, [[['berry', 'wood', 'stone'][Math.floor(Math.random() * 3)], 2], ...(far > 1 ? [['ore', 1]] : [])]);
+    return out.join('. ');
+  }
+  // When he lands: dry beds are watered, a hot cup waits.
+  function welcomeHelp(world) {
+    const { sv, def: { folk } } = world, dry = friendAt(world, 0) > 1 ? Object.values(sv.crops).filter(c => !c.wet && !ripe(c)).slice(0, BEDS) : [];
+    for (const c of dry) c.wet = 1; if (dry.length) say(folk[0].name + ' has watered ' + (dry.length > 1 ? dry.length + ' beds' : 'a bed') + ' for you.', '#9fd0ff', 4);
+    if (friendAt(world, 6) > 1 && sv.flags.fed !== sv.day) { sv.flags.fed = sv.day; say(folk[6].name + ' has a hot cup for you: you walk faster today.', '#ffd98a', 4); }
+  }
+  // At the second heart they ask something, once. The answer comes back on another day.
+  function askHim(world, npc) {
+    const { def, menu = null } = npc, sv = world.sv, q = NEIGHBOURS.ASKS[NEIGHBOURS.PLACES[def.slot]], b = sv.bond[def.id];
+    openDialog(world, { name: def.name, npc, text: q.ask, choices: q.answers.map(([mine, theirs], i) => [mine, () => { b.ans = i; b.day = sv.day; openDialog(world, { name: def.name, npc, lines: [theirs], li: 0, text: theirs, then: menu }); }]) });
+  }
+  // Small talk, the i-th: every third has the town's regard before it, every third something shared; in place of every sixth, what the hero told of himself.
+  function chatOf(world, def, i) {
+    const { bond: { [def.id]: b = {} }, told: { [def.id]: told = [] }, day } = world.sv, l = smallTalk(world, def, i % def.chat.length), about = told.find(q => q.split(':')[0] !== 'lost');
+    if (i % 6 === 3 && b.ans != null && b.day < day) return NEIGHBOURS.ASKS[NEIGHBOURS.PLACES[def.slot]].answers[b.ans][2];
+    return (i % 3 === 1 ? GREET[standing(world)] || '' : i % 3 === 2 && about && friendLvl(world.sv, def.id) ? NEIGHBOURS.RECALLS.replace('{v}', inShort(world, about)) : '') + l;
+  }
+  // What the hero could give today: what they like, and of the crops of other worlds the one he has most of.
+  function giftsFor(world, s, def) {
+    const like = LIKES[def.slot].indexOf('crop') === 0 ? world.def.crops[+LIKES[def.slot][4]] : LIKES[def.slot], far = Object.keys(SEEDS).filter(k => SEEDS[k].home !== world.key && stock(world, s, k)).sort((a, b) => stock(world, s, b) - stock(world, s, a))[0];
+    return world.sv.gifted[def.id] === world.sv.day ? [] : [...((world.sv.inv[like] | 0) > 0 ? [like] : []), ...(far ? [far] : [])];
+  }
+  function giveTo(world, s, npc, k) {
+    const { def, menu = null } = npc, sv = world.sv, taste = !!SEEDS[k] && SEEDS[k].home !== world.key, l = NEIGHBOURS.THANKS[+taste], text = inWords(world, l[sv.day % l.length], 'taste', k);
+    spend(world, s, k, 1); sv.gifted[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 3; share(world, def, taste ? 'taste' : 'gift', taste ? k : null); floatText(npc.x, npc.y - 30, '♥ ' + def.name, '#ff8fb0'); sfx('ow_harvest');
+    openDialog(world, { name: def.name, npc, lines: [text], li: 0, text, then: menu });
+  }
+
   // The dock hand is at the pad when somebody lands, whatever the hour: looks up, takes two steps towards him and says a line about this flight. No tap, nothing to close.
   // world.hail: { n, first, t: s since the picture came, text, till }. Whoever walks off before has not heard it, and is told in a talk.
   const HAIL = { from: 4.2, to: 2.6, wait: 0.4, lasts: 5, far: 7 };   // tiles from the hero, seconds
@@ -67572,25 +67980,24 @@ const OVERWORLD = (() => {
   // ── dialog ───────────────────────────────────────────────────────────────
   function openDialog(world, d) { if (d.npc) world.player.talk = 1.9; world.player.carry = null; d.shown = 0; world.dlg = d; world.player.path = null; world.player.act = null; world.player.work = null; world.player.queue = null; sfx('ow_talk'); }
   const untold = (world, def) => def.slot === 0 && !!ruleOf(world) && !world.sv.flags.rule_told;   // the farmer explains the world's rule, once
-  function openTalk(world, s, npc) {
+  function openTalk(world, s, npc, told) {
     const { menu = null } = npc; if (world.host) { npc.talkT = 3; return world.host.talk(npc); } if (npc.met) { npc.talkT = 3; return openMet(world, s, npc.met); }
     const def = npc.def, sv = world.sv, q = def.quest && world.def.quests[def.quest], st = def.quest ? (sv.quests[def.quest] | 0) : 2;
     npc.talkT = 3; npc.path = null;
     const lines = (arr, then) => openDialog(world, { name: def.name, npc, lines: arr, li: 0, text: arr[0], then });
     if (untold(world, def)) { sv.flags.rule_told = 1; lines(ruleOf(world).tell, null); return; }
     // friendship: first chat of the day is worth a point; growers hand a friend a seed
-    if (sv.talked[def.id] !== sv.day) { sv.talked[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 1; if (def.gift && friendLvl(sv, def.id) >= 1) { s.seedBag[def.gift] = (s.seedBag[def.gift] | 0) + 1; say(def.name + ' slips you a ' + SEEDS[def.gift].name.toLowerCase() + ' seed.', '#9fd36a'); } }
+    if (sv.talked[def.id] !== sv.day) { sv.talked[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 1; if (def.gift && friendLvl(sv, def.id) >= 1) { const n = Math.min(2, friendLvl(sv, def.id)); s.seedBag[def.gift] = (s.seedBag[def.gift] | 0) + n; say(def.name + ' slips you ' + (n > 1 ? 'two ' : 'a ') + SEEDS[def.gift].name.toLowerCase() + (n > 1 ? ' seeds.' : ' seed.'), '#9fd36a'); } }
     if (def.gift && !sv.flags['gift_' + def.id]) { sv.flags['gift_' + def.id] = 1; s.seedBag[def.gift] = (s.seedBag[def.gift] | 0) + 3; lines(['New neighbour! Here, take some ' + SEEDS[def.gift].name.toLowerCase() + ' seeds. They like this soil.'], null); say('+3 ' + SEEDS[def.gift].name + ' seeds', '#9fd36a'); return; }
+    const step = told ? 0 : nextStep(world, def); if (step) { floatText(npc.x, npc.y - 30, '♥'.repeat(step), '#ff8fb0'); lines(takeStep(world, def, step), () => openTalk(world, s, npc, true)); return; }   // one a talk, then whatever else there is to say
     if (q && st === 0 && questOpen(world, def.quest)) { lines(q.intro, () => openDialog(world, { name: def.name, npc, text: 'Take the job?', choices: [['Accept', () => { sv.quests[def.quest] = 1; sfx('ow_quest'); say('Quest accepted: ' + Object.keys(q.need).map(k => q.need[k] + ' ' + GD(k).name.toLowerCase()).join(', '), '#ffd98a', 3); }], ['Later', menu]] })); return; }
     if (q && st === 1) {
       if (inHand(world, q)) { const rw = Math.round(q.reward * (def.slot === 3 && friendLvl(sv, def.id) >= 2 ? 1.5 : 1)); for (const k of Object.keys(q.need)) inv(sv, k, -q.need[k]); sv.quests[def.quest] = 2; s.credits = (s.credits | 0) + rw; sv.stats.earned = (sv.stats.earned | 0) + rw; lines(q.done, null); floatText(npc.x, npc.y - 30, '+' + rw + '◈', '#ffd24a'); sfx('ow_quest'); if (sealReady(world)) say('Every job is done. A sealed door out there has begun to hum: it is on your map.', '#ffd24a', 5); return; }
       const heard = tell(world, def); lines(heard ? [heard, ...q.remind] : q.remind, menu); return;
     }
-    const heard = tell(world, def), ci = sv.chat[def.id] | 0; if (!heard) sv.chat[def.id] = ci + 1;
-    const likeKey = LIKES[def.slot].indexOf('crop') === 0 ? world.def.crops[+LIKES[def.slot][4]] : LIKES[def.slot];
-    const canGift = sv.gifted[def.id] !== sv.day && (sv.inv[likeKey] | 0) > 0;
-    const greet = GREET[standing(world)] && sv.chat[def.id] % 3 === 1 ? GREET[standing(world)] : '';
-    lines([heard || greet + smallTalk(world, def, ci % def.chat.length)], canGift ? () => openDialog(world, { name: def.name, npc, text: 'Give ' + def.name + ' a ' + GD(likeKey).name.toLowerCase() + '?', choices: [['Give ' + GD(likeKey).em, () => { inv(sv, likeKey, -1); sv.gifted[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 3; floatText(npc.x, npc.y - 30, '♥ ' + def.name, '#ff8fb0'); sfx('ow_harvest'); if (menu) menu(); }], ['Not today', menu]] }) : menu);
+    const heard = tell(world, def), { up, ans } = sv.bond[def.id] || {}; if (!heard && !told && up >= 2 && ans == null) { askHim(world, npc); return; }
+    const ci = sv.chat[def.id] | 0, gifts = giftsFor(world, s, def), one = GD(gifts[0]) || {}; if (!heard) sv.chat[def.id] = ci + 1;
+    lines([heard || chatOf(world, def, ci)], gifts.length ? () => openDialog(world, { name: def.name, npc, text: gifts.length > 1 ? 'Give ' + def.name + ' something?' : 'Give ' + def.name + (one.home && one.home !== world.key ? ' a taste of ' + WORLD_DEFS[one.home].name + '?' : ' a ' + one.name.toLowerCase() + '?'), choices: [...gifts.map(k => ['Give ' + GD(k).em + ' ' + GD(k).name, () => giveTo(world, s, npc, k)]), ['Not today', menu]] }) : menu);
   }
   function advanceDialog(world, s) {
     const d = world.dlg; if (!d) return;
@@ -67656,6 +68063,8 @@ const OVERWORLD = (() => {
     if (world.hush > world.dayT) return;   // a double tap must not deliver the order that took this one's place, or buy two levels
     const done = (open) => { world.hush = world.dayT + 0.6; sfx('ow_quest'); reopen(world, open); };
     if (mode === 'talk') { openTalk(world, s, world.npcs.find(n => n.def.slot === world.dlg.slot)); return; }
+    if (mode === 'choose' || mode === 'keep') { sfx('ow_ui'); reopen(world, () => openHall(world, s, 'orders', mode === 'choose')); return; }
+    if (mode === 'swap') { if (!sv.orders.includes(row.order) || sv.swapped === sv.day) return no(); sv.swapped = sv.day; fillOrders(world, row.order); done(() => openHall(world, s, 'orders')); return; }
     if (mode === 'deliver') {
       const o = row.order; if (!sv.orders.includes(o)) return no(); if (stock(world, s, o.k) < o.n) return no('You need ' + many(o.n, o.k) + '.');
       spend(world, s, o.k, o.n); s.credits = (s.credits | 0) + o.pay; sv.stats.earned = (sv.stats.earned | 0) + o.pay; sv.stats.orders = (sv.stats.orders | 0) + 1; say('Delivered ' + many(o.n, o.k) + ': +' + o.pay + '◈', '#ffd24a', 3);
@@ -68023,7 +68432,7 @@ const OVERWORLD = (() => {
   let revived = 0;
   function repaint() {
     chunks = null; pats = {}; _shadow = _glow = _dark = lamps = mm = null; RoomRig.forget(); LandRig.forget(); Ambient.forget();
-    if (w.vault) buildPics(w, vaultJobs); else if (areaOf(w)) { w.room.pics.r = null; paintLand(w); } else if (!w.interior) buildPics(w, surfaceJobs);
+    if (areaOf(w)) { w.room.pics.r = null; paintLand(w); } else if (w.vault) buildPics(w, vaultJobs); else if (!w.interior) buildPics(w, surfaceJobs);
     else { dropPics(w); w.models = []; if (w.room) { w.room.pics.r = null; addJob(w, w.room.pics.job); } }
   }
   // The pictures of what we leave go before the next ones are built, one job a tick, last job first.
@@ -68273,6 +68682,7 @@ const OVERWORLD = (() => {
     }
     if (lit) lit.drawNight(g, room.x, room.y, dusk, now); if (lit && lit.tend) for (const k in fieldOf(w).crops) { const c = fieldOf(w).crops[k], state = ripe(c) ? 'ripe' : waits(w, +k) ? 'waits' : dim(w, +k) ? 'dim' : 'dry'; if (R && c.over > 0 && !ripe(c)) w.messy++; if (!takes(w, +k, TOOLS[tool]) && (state === 'ripe' || state === 'dry')) continue; const at = drawnAt({ x: (k % MW + 0.5) * T, y: (((k / MW) | 0) + 0.5) * T }); if (at.x > vx0 - 20 && at.x < vx1 + 20 && at.y > vy0 && at.y < vy1 + 40) bedBadge(g, at.x, at.y - 34, state); }   // what the tool in hand can do
     if (w.build && lit) drawPlan(g);
+    if (!w.interior && !w.host && isHere(w, w.byId.ship) && friendAt(w, 6)) { const n = now / 1.7 | 0, k = Math.sin(Math.min(1, now % 1.7 / 0.6) * Math.PI) * 13, b = w.byId.ship.box, at = drawnAt(b ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } : w.byId.ship), x = at.x + [-52, 46, 6, -20][n % 4], y = at.y - [26, 54, 46, 34][n % 4]; if (k > 0.5) { g.fillStyle = '#fff8dc'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? k * 0.22 : k; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); } }   // polished by the dock hand
     for (const n of w.npcs) { const b = n.in && w.byId[n.in], q = b && isHere(w, b) && (business(w, n.def) || (hasNews(w, n.def) ? '♪' : null)); if (q) { const at = hall ? overIt(hall, b) : { x: b.x, y: b.y - 92 }; bubble(g, at.x, at.y, q, HUE[q]); } }   // whoever is in has something for you
     if (w.life) w.life.above(g);
     // pickup text
@@ -68772,9 +69182,12 @@ const OVERWORLD = (() => {
       y += 6; line(done + ' / ' + Object.keys(w.def.quests).length + ' complete', '#9aa7b8');
       if (sv.orders) { y += 6; line('Orders at the ' + w.byId.hall.name, '#ffd98a'); for (const o of sv.orders) line(GD(o.k).em + ' ' + many(o.n, o.k) + ' — ' + o.pay + '◈ · ' + daysLeft(sv, o), o.until === sv.day ? '#ffb45e' : null); }
     } else if (J.tab === 1) {
-      line('Talk daily, bring what they like', '#ffd98a');
-      w.def.folk.forEach((f, si) => { const l = friendLvl(sv, f.id), p = sv.friend[f.id] | 0; const lk = LIKES[si].indexOf('crop') === 0 ? w.def.crops[+LIKES[si][4]] : LIKES[si]; line(f.name + '  ' + ('♥'.repeat(l) || '·') + '  ' + p + ' pts   likes ' + GD(lk).em, l ? '#ffb3c6' : '#f0eadb'); });
-      y += 6; line('Trader ♥ = better prices · Grower ♥ = a seed a day · Leader ♥♥ = bigger rewards', '#9aa7b8');
+      line('Share your news, bring what they like', '#ffd98a'); const x0 = bx + 18, wide = bw - 36, put = (txt, x, col, al) => { g.fillStyle = col; g.textAlign = al || 'left'; g.fillText(txt, x, y); }; y += 6;
+      w.def.folk.forEach((f, si) => {
+        const told = sv.told[f.id] || [], family = (sv.bond[f.id] || {}).up === 4, lvl = friendLvl(sv, f.id), lk = LIKES[si].indexOf('crop') === 0 ? w.def.crops[+LIKES[si][4]] : LIKES[si], news = hasNews(w, w.npcs.find(n => n.def.id === f.id)?.def || { ...f, slot: si });
+        put(f.name, x0, lvl ? '#ffb3c6' : '#f0eadb'); put('♥'.repeat(lvl + family) || '·', x0 + 118, '#ff8fb0'); put('likes ' + GD(lk).em, x0 + 184, '#9aa7b8'); if (family || news) put(news ? '♪ has news' : 'like family', x0 + wide, news ? HUE['♪'] : '#ffd98a', 'right');
+        const last = told.slice(0, 2).map(q => inShort(w, q)); if (family) last.splice(0, 2, (['five', 'six', 'seven', 'eight', 'nine', 'ten'][told.length - FAMILY] || told.length) + ' things', 'gave you: ' + rowOf(w, { slot: si }).keepsake[0]); g.font = '12px sans-serif'; while (last.length > 1 && g.measureText(last.join(' · ')).width > wide - 10) last.pop(); y += 17; put(last.join(' · '), x0 + 10, '#9aa7b8'); g.font = '13px sans-serif'; y += 25;
+      });
     } else if (J.tab === 3) {
       const pack = CAVES.LORE[w.key] || CAVES.LORE.mira, got = sv.lore || [];
       line('Warden rings', '#ffd98a'); drawRings(g, bx + 18, y - 14, bw - 36); y += 48;
@@ -69198,7 +69611,7 @@ const OVERWORLD = (() => {
     if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); if (!LandAreas.WORLDS[key]) buildPics(w, surfaceJobs); }   // the last world's people go
     openAreas(w);
     sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && clearEvent(w, ev)) : [];
-    for (const ev of sv.events) spawnEvent(w, ev); if (areaOf(w) && sv.events.length) rebuildSolid(w); notice(w, s, worn); comeOver(w, first);
+    for (const ev of sv.events) spawnEvent(w, ev); if (areaOf(w) && sv.events.length) rebuildSolid(w); welcomeHelp(w); notice(w, s, worn); comeOver(w, first);
     if (areaOf(w)) paintLand(w); else if (rigged() && LandAreas.WORLDS[key]) buildPics(w, surfaceJobs);
     s.onPlanet = true; s.currentPlanetName = key;   // only once the world exists
     // Space flight (tap-fly / hold-to-aim) leaves its last thrust vector in the
@@ -69220,7 +69633,6 @@ const OVERWORLD = (() => {
     const { W, H, EDGE } = CONFIG, bare = typeof document === 'undefined', q = { onPlanet: false, credits: 9999, seedBag: {}, planetCargo: {} }, near_ = (a, b) => Math.abs(a - b) < 0.01;
     const recorder = m => { let st = []; const calls = [], o = { calls, canvas: { width: 0, height: 0 }, save: () => st.push([...m]), restore: () => { m = st.pop() || m; }, translate: (x, y) => { m[2] += x * m[0]; m[3] += y * m[1]; }, scale: (x, y) => { m[0] *= x; m[1] *= y; }, setTransform: (a, b, c, d, e, f) => { m = [a, d, e, f]; }, getTransform: () => ({ a: m[0], d: m[1], e: m[2], f: m[3] }), measureText: t => ({ width: String(t).length * 7 }), createRadialGradient: () => ({ addColorStop() {} }), createLinearGradient: () => ({ addColorStop() {} }) };
       return new Proxy(o, { get: (o, k) => k in o ? o[k] : (...a) => { calls.push([k, m[0], m[1], m[2], m[3], ...a]); }, set: (o, k, v) => { if (k !== 'canvas') o[k] = v; return true; } }); };
-    if (bare) globalThis.Path2D = function () { return recorder([1, 1, 0, 0]); };   // the only world still straight is Selene, whose domes are painted with it
     if (bare) globalThis.document = { createElement: () => { const cv = { width: 0, height: 0 }, g = recorder([1, 1, 0, 0]); g.createImageData = (a, b) => ({ data: new Uint8ClampedArray(a * b * 4) }); cv.getContext = () => g; return cv; }, getElementById: () => ({ width: 780 }) };
     try {
       Object.assign(CONFIG, { W: 390, H: 762, EDGE: { l: 7, r: 11, t: 55, b: 30 } }); land(q, 'mira'); w.fade = w.fadeDir = 0; const p = w.player, K = [2.2, 2.3, 7 * 2.2, 55 * 2.3], big = [408 * 2.2, 847 * 2.3];   // the canvas, device px
@@ -69245,17 +69657,18 @@ const OVERWORLD = (() => {
       Object.assign(CONFIG, { W: 773, H: 390 }); for (const tab of ['sell', 'buy']) { w.sv.inv = { wood: 3, stone: 3, ore: 3, crystal: 3, berry: 3 }; openShop(w, q, tab); ui = { rects: [{ x: 700, y: 60, w: 60, h: 60, id: 'mmap' }, { x: 12, y: 320, w: 60, h: 44, id: 'tool' }] }; drawDialog(recorder([...K]), q); ck(ui.list.h >= 3 * ROW && ui.panel.y >= 42 && ui.panel.y + ui.panel.h <= 390, tab + ': three rows with the phone held sideways (' + ui.list.h + ')'); ck(!ui.rects.some(r => r.id === 'mmap' || r.id === 'tool'), 'nothing under the list takes its taps'); } w.dlg = null; ui = null;
       Object.assign(CONFIG, { W: 390, H: 762 });
       // the graphics process ends and comes back
-      const was = revived; let back = was; const swapBack = swapIn([[CharRig, { available: () => true, keep() {}, revived: () => back, render: () => true, ready: () => false, prepareStep: () => 0 }], [BldgRig, { picture: id => ({ id: (id.id ? id : BldgRig.DEFS[id]).id, run: back, box: { x: 0, y: 0, w: 9, h: 9 }, day: {}, glow: {}, smoke: [], lights: [], draw() {}, drawGlow() {} }), release() {}, forget() {} }], [RoomRig, { available: () => true, prepareStep: () => 0, room: () => ({ run: back, things: [], views: [], draw() {}, drawNight() {} }) }]]);
+      const was = revived, made = new Map(); let back = was; const swapBack = swapIn([[CharRig, { available: () => true, keep() {}, revived: () => back, render: () => true, ready: () => false, prepareStep: () => 0 }], [BldgRig, { picture: id => ({ id: (id.id ? id : BldgRig.DEFS[id]).id, run: back, box: { x: 0, y: 0, w: 9, h: 9 }, day: {}, glow: {}, smoke: [], lights: [], draw() {}, drawGlow() {} }), release() {}, forget() {} }], [RoomRig, { available: () => true, prepareStep: () => 0, room: () => ({ run: back, things: [], views: [], draw() {}, drawNight() {} }) }], [LandRig, { prepareStep: plan => (made.has(plan) || made.set(plan, new Proxy({ run: back, things: [], fog: '' }, { get: (o, k) => k in o ? o[k] : () => 0 })), 0), ready: plan => made.get(plan) || null, picture: () => null, forget: (...kept) => { for (const k of [...made.keys()]) if (!kept.includes(k)) made.delete(k); } }]]);
       try {
-        const run = n => { for (let k = 0; k < n; k++) tick(0.05, q); }, houses = x => x.E.filter(e => e.model); land(q, Object.keys(WORLD_DEFS).find(k => !LandAreas.WORLDS[k])); newDay(w, true); run(200); const top = w, ok = n => houses(top).length > 3 && houses(top).every(e => e.pic && e.pic.run === n) && !!top.rig; ck(ok(was), 'the surface has its pictures, also when the first day ends before they are painted'); draw(recorder([...K]), q);
+        const run = n => { for (let k = 0; k < n; k++) tick(0.05, q); }; land(q, 'mira'); newDay(w, true); run(200); const top = w, ok = n => !!areaOf(top) && !!top.room.pics.r && top.room.pics.r.run === n; ck(ok(was), 'the surface has its pictures, also when the first day ends before they are painted'); draw(recorder([...K]), q);
         const life = Ambient.start('vesper', { seed: 1, ground: () => 'soft', lamps: [] }), glows = () => { const g = recorder([...K]); life.step(0.1, 0, 0, 800, 800, [{ x: 0, y: 0, dir: 0 }], 1); life.glow(g); return g.calls.filter(c => c[0] === 'drawImage').map(c => c[5]); }, lit = glows();
-        const c0 = chunks; back++; run(200); ck(ok(back) && chunks !== c0, 'they are painted again after a loss, the ground too'); { const now = glows(); ck(lit.length > 5 && now.length > 5 && !now.some(c => lit.includes(c)), 'and so are the small glows of the night'); }
+        back++; run(200); ck(ok(back), 'they are painted again after a loss'); { const now = glows(); ck(lit.length > 5 && now.length > 5 && !now.some(c => lit.includes(c)), 'and so are the small glows of the night'); }
         const enter = id => { enterInterior(w, q, w.byId[id]); run(200); }, leave = () => { leaveInterior(w); run(200); };
         enter('farmhouse'); ck(w.room.pics.r.run === back, 'a room has its picture'); back++; run(200); ck(w.room.pics.r.run === back, 'and gets it back'); leave(); ck(w === top && ok(back), 'the surface follows on the way out of a room');
-        enter('cave1' in w.byId ? 'cave1' : 'door_cave1'); back++; run(5); leave(); ck(w === top && ok(back), 'and out of a cave');
-        enter('door_cave2'); const v = w.vault; ck(v.pics.floor.run === back, 'the vault has its pictures'); back++; run(200); ck(v.pics.floor.run === back && v.pics.small.every(x => x), 'and gets them back'); leave(); ck(ok(back), 'and out of the vault');
+        const under = id => { goArea(id, 7, 13); run(200); return w.room.pics; }, up = () => { goArea('home', 62, 82); run(200); };
+        ck(under('door_cave1').r.run === back, 'a cave has its pictures'); back++; run(200); ck(w.room.pics.r.run === back, 'and gets them back'); up(); ck(w === top && ok(back), 'and out of a cave');
+        ck(under('door_cave2').r.run === back && w.vault, 'the vault has its pictures'); back++; run(200); ck(w.room.pics.r.run === back, 'and gets them back'); up(); ck(w === top && ok(back), 'and out of the vault');
       } finally { swapBack(); revived = CharRig.revived(); }
-    } finally { Object.assign(CONFIG, { W, H, EDGE }); if (bare) { delete globalThis.document; delete globalThis.Path2D; } _shadow = _glow = _dark = lamps = mm = ui = null; }
+    } finally { Object.assign(CONFIG, { W, H, EDGE }); if (bare) delete globalThis.document; _shadow = _glow = _dark = lamps = mm = ui = null; }
   }
   // selfTest: the farming rule of one world, from an older save with crops in every field.
   // selfTest: a full save of this world moved into a layout of bare areas, home and town, saved and loaded again. No bed, piece, plot,
@@ -69388,8 +69801,8 @@ const OVERWORLD = (() => {
         tool = 'can'; sv.can = 0; a = actionFor(w, s, (19.5 + OX) * T, (33.5 + OY) * T); ck(a.type === 'water', 'dry crop → water'); doAction(w, s, a); ck(!sv.crops[i].wet, 'empty can refuses');
         doAction(w, s, { type: 'refill', x: 0, y: 0 }); ck(sv.can === CAN_HOLDS[0], 'refill fills can');
         // friendship: daily talk point, liked gift, hearts on the nameplate
-        const smith = w.byId.bram; sv.inv.stone = 2; openTalk(w, s, smith); ck((sv.friend.bram | 0) === 1 && w.dlg && w.dlg.then, 'first chat = 1 point + gift offer'); w.dlg.then(); ck(w.dlg && w.dlg.choices, 'gift prompt'); w.dlg.choices[0][1](); w.dlg = null;
-        ck(sv.friend.bram === 4 && sv.inv.stone === 1 && sv.gifted.bram === sv.day, 'liked gift = +3, one per day');
+        const smith = w.byId.bram; sv.inv.stone = 2; sv.news = []; openTalk(w, s, smith); ck((sv.friend.bram | 0) === 1 && w.dlg && w.dlg.then, 'first chat = 1 point + gift offer'); w.dlg.then(); ck(w.dlg && w.dlg.choices, 'gift prompt'); w.dlg.choices[0][1](); w.dlg = null;
+        ck(sv.friend.bram === 8 && sv.inv.stone === 1 && sv.gifted.bram === sv.day, 'liked gift = +3, one per day, and 4 for the first ever');
         sv.friend.bram = 15; ck(plateText(w, smith).indexOf('♥♥') > 0, 'hearts on nameplate');
         s.credits = 100;
         w.journal = { tab: 0 }; ck(!!w.journal, 'journal opens'); tick(0.1, s); ck(w.journal, 'journal pauses without closing'); w.journal = null;
@@ -69418,7 +69831,7 @@ const OVERWORLD = (() => {
         sv.inv.carrot = 4; const c0 = s.credits; openTalk(w, s, mara); w.dlg = null;
         ck(sv.quests.q_carrots === 2 && s.credits === c0 + 60 && sv.inv.carrot === 0, 'quest turned in');
         // chain: stone quest opens only after the carrot quest
-        const bramE = w.byId.bram; sv.quests.q_carrots = 0; openTalk(w, s, bramE); ck(w.dlg && w.dlg.lines !== CONTENT.mira.quests.q_stone.intro, 'locked quest stays chatter'); w.dlg = null;
+        const bramE = w.byId.bram; sv.quests.q_carrots = 0; sv.bond.bram = { up: 2, ans: 0 }; openTalk(w, s, bramE); ck(w.dlg && w.dlg.lines !== CONTENT.mira.quests.q_stone.intro, 'locked quest stays chatter'); w.dlg = null;
         sv.quests.q_carrots = 2; openTalk(w, s, bramE); ck(w.dlg && w.dlg.lines === CONTENT.mira.quests.q_stone.intro, 'chain unlocks next quest'); w.dlg = null;
         // shop
         openShop(w, s); const buy = w.dlg.rows.find(r => r.mode === 'buy' && r.k === 'grain'); const cr = s.credits, g0 = s.seedBag.grain | 0; shopTap(w, s, buy);

@@ -168,11 +168,8 @@ const SURFACE = new Map();
   const GROUND = ['grass_base', 'grass_pebbles', 'soil_tilled', 'crop_harvest', 'road_dirt', 'path_stone', 'water_stream', 'wildflowers'];
   const HOUSES = ['town_house', 'town_house_b', 'town_house_c', 'barn', 'traders_guild', 'city_hall', 'cantina', 'blacksmith'];
   // Worlds with a layout for the turned camera (content/<world>_land.js) have no pictures here.
-  // What differs by world: trees (the last one grows on hills), rocks and berries; the three native crops; the houses.
-  const WORLDS = {
-    selene: { node: ['tree_crystal_b', 'tree_lichen', 'tree_dead', 'tree_crystal_a', 'rock_moon_a', 'rock_moon_b', 'rock_meteor', 'berry_glow', 'berry_dome'], crop: ['sprout', 'tuber', 'domeberry'],
-      houses: ['shelter', 'apartment', 'barracks', 'hangar', 'cargo_bay', 'ctrl_tower', 'med_bay', 'power_station'] },   // the moon base
-  };
+  // They all have one now: this list is empty and goes with the straight drawing (SH-75).
+  const WORLDS = {};
   for (const [set, own] of Object.entries(WORLDS)) {
     for (const [kind, variants] of Object.entries({ ...KINDS, node: own.node }))
       for (const v of variants) reg(`${kind}_${set}_${v}`, set, `${set}/${kind}_${v}`);
