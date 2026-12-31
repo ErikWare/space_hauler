@@ -115,12 +115,18 @@ const HallLight = (() => {
     function sheet(nu, nv, f, mt, o = {}) { use(mt); const P = range((nu + 1) * (nv + 1), i => f((i % (nu + 1)) / nu, floor(i / (nu + 1)) / nv)), e = 1e-3; const ids = P.map((p, i) => { const u = (i % (nu + 1)) / nu, w = floor(i / (nu + 1)) / nv, a = sub(f(min(1, u + e), w), f(max(0, u - e), w)), b = sub(f(u, min(1, w + e)), f(u, max(0, w - e))); let nn = norm(cross(a, b)); if (dot(nn, o.up || [0, 0.5, 1]) < 0) nn = mul(nn, -1); return v(p, nn); }); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const q = j * (nu + 1) + i; quad(ids[q], ids[q + 1], ids[q + nu + 2], ids[q + nu + 1]); } }
     const flat = (p4, nn, mt) => { use(mt); face(p4, nn); };
     // What a kit of bldg_rig.js holds, set down here. A room of such parts is drawn in clay, see `sun` below.
-    function clay(q) { const b = pos.length / 3; for (let i = 0; i < q.pos.length; i += 3) { const P = wp([q.pos[i], q.pos[i + 1], q.pos[i + 2]]), N = wn([q.nrm[i], q.nrm[i + 1], q.nrm[i + 2]]); pos.push(...P); nrm.push(round(N[0] * 127), round(N[1] * 127), round(N[2] * 127)); loc.push(q.loc[i], q.loc[i + 1], q.loc[i + 2], P[1] - foot); } for (const v of q.col) col.push(v); for (const v of q.mat) mat.push(v); for (const i of q.idx) idx.push(b + i); }
+    function* laying(q) {
+      const b = pos.length / 3, [x, y, z] = [q.pos, q.nrm, q.loc]; for (let i = 0; i < x.length; i += 3) {
+        const P = wp([x[i], x[i + 1], x[i + 2]]), N = wn([y[i], y[i + 1], y[i + 2]]); pos.push(P[0], P[1], P[2]); nrm.push(round(N[0] * 127), round(N[1] * 127), round(N[2] * 127)); loc.push(z[i], z[i + 1], z[i + 2], P[1] - foot); if (i % 4500 === 4497) yield;
+      }
+      for (const v of q.col) col.push(v); for (const v of q.mat) mat.push(v); for (const i of q.idx) idx.push(b + i);
+    }
+    const atOnce = j => { for (;;) { const r = j.next(); if (r.done) return r.value; } }, clay = q => atOnce(laying(q));
     // What moves or shines is only noted here, in the room's space.
     const spot = p => wp(p);
     function put(p, q, f) { const o0 = O, q0 = Q; O = wp(p); Q = q === ID ? Q : Q === ID ? q : qm(Q, q); f(); O = o0; Q = q0; }
     const api = {
-      put, box, lathe, can, ball, pipe, rod, ring, rivet, rivets, chain, gear, sheet, flat, clay, turn, out, spot,
+      put, box, lathe, can, ball, pipe, rod, ring, rivet, rivets, chain, gear, sheet, flat, clay, laying, turn, out, spot,
       foot: y => { foot = y; }, at: () => idx.length, use, v, face, tri,
       lamp: (p, o) => out.lamps.push({ p: spot(p), r: 4, c: [1, 0.62, 0.3], k: 3, halo: 1, ...o, ...(look.lamp && !(o && o.own) && { c: look.lamp }) }),
       steam: (p, o) => out.steams.push({ p: spot(p), rate: 0.35, n: 5, size: 0.5, rise: 1.3, drift: 0.1, a: 0.3, ...o }),
@@ -131,10 +137,10 @@ const HallLight = (() => {
       spin: (p, o, f) => { const from = idx.length; put(p, ID, f); out.spins.push({ p: spot(p), r: wn([1, 0, 0]), u: wn([0, 1, 0]), from, to: idx.length, speed: 0.5, ...o }); },
       // What follows belongs to this part of the piece: where one can stand between its parts, each is sorted by itself.
       part: name => out.parts.push({ name, at: idx.length }),
-      done: () => ({ pos: new Float32Array(pos), nrm: new Int8Array(nrm), col: new Uint8Array(col), mat: new Uint8Array(mat), loc: new Float32Array(loc), idx: new Uint32Array(idx) }),
+      done: () => atOnce(api.packing()), *packing() { const out = {}; for (const [k, A, l] of [['pos', Float32Array, pos], ['nrm', Int8Array, nrm], ['col', Uint8Array, col], ['mat', Uint8Array, mat], ['loc', Float32Array, loc], ['idx', Uint32Array, idx]]) { const q = out[k] = new A(l.length); for (let i = 0; i < l.length; i++) { q[i] = l[i]; if (i % 150000 === 149999) yield; } yield; } return out; },   // the parts as arrays, at once or a little at a time
       size: () => pos.length / 3, bounds(from, to) { const b = [99, 99, 99, -99, -99, -99]; for (let i = from; i < to; i++) { const q = idx[i] * 3; for (let a = 0; a < 3; a++) { b[a] = min(b[a], pos[q + a]); b[a + 3] = max(b[a + 3], pos[q + a]); } } return b; },
       // The ground a part of the room stands on: [x, z, x, z] of what is lower than y, or of all of it.
-      footing(ranges, y) { const b = [99, 99, -99, -99], far = [99, 99, -99, -99]; for (const [from, to] of ranges) for (let i = from; i < to; i++) { const q = idx[i] * 3; for (const c of pos[q + 1] < y ? [b, far] : [far]) { c[0] = min(c[0], pos[q]); c[1] = min(c[1], pos[q + 2]); c[2] = max(c[2], pos[q]); c[3] = max(c[3], pos[q + 2]); } } return b[0] < 99 ? b : far; },
+      footing(ranges, y) { const b = [99, 99, -99, -99], far = [99, 99, -99, -99], grow = (c, x, z) => { if (x < c[0]) c[0] = x; if (z < c[1]) c[1] = z; if (x > c[2]) c[2] = x; if (z > c[3]) c[3] = z; }; for (const [from, to] of ranges) for (let i = from; i < to; i++) { const q = idx[i] * 3; grow(far, pos[q], pos[q + 2]); if (pos[q + 1] < y) grow(b, pos[q], pos[q + 2]); } return b[0] < 99 ? b : far; },
       frame(from, to) { let x0 = 99, y0 = 99, x1 = -99, y1 = -99; for (let i = from; i < to; i++) { const q = idx[i] * 3, x = pos[q] * RI[0] + pos[q + 2] * RI[2], y = pos[q] * UP[0] + pos[q + 1] * UP[1] + pos[q + 2] * UP[2]; x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); } return [x0 - 0.02, y0 - 0.02, x1 - x0 + 0.04, y1 - y0 + 0.04]; },   // where it is on the picture: left, bottom, width, height in units
     };
     return api;
@@ -298,7 +304,7 @@ const HallLight = (() => {
     if (inks && inks.life === CharRig.revived()) return inks; const u = {}; for (const k of ['Shadow', 'Depth', 'View', 'Rect', 'N', 'LP', 'LC', 'StN', 'St', 'Amb', 'AO', 'Lift', 'Cut', 'From', 'Face', 'Sun', 'Day', 'Top', 'Mid', 'Plot', 'Ways', 'Way', 'Wide', 'SunC', 'Soil', 'Dirt', 'Haze', 'Cast', 'Bounce', 'Vein', 'Grime']) u['u' + k] = { value: null }; for (const k of ['SUN', 'S1', 'S2']) u[k] = { value: null };
     const mk = (vertexShader, fragmentShader) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u, side: THREE.DoubleSide, blending: THREE.NoBlending }); return inks = { life: CharRig.revived(), u, lit: mk(VERT, FRAG), far: mk(VERT, flat), cube: mk(DEEP, flat), day: mk(DAY(FIXED), flat), clay: { lit: mk(VERT, CLAY), day: mk(DAY(OWN), flat) }, above: mk(ABOVE, LOW) };
   }
-  // Lights and pictures of one hall. mesh: a kit's done(); solid: how many of its indices throw shadows and are in the way
+  // Lights and pictures of one hall. mesh: what a kit's done() returns; solid: how many of its indices throw shadows and are in the way
   // of the light; view: the rectangle of the whole hall on the picture, in units.
   // ground: { plot: [x, z, wide, deep] of the floor, ways: [[x, z, x, z, wide], ...], casters: ranges of the index that stand in the daylight }.
   // sun: where the daylight comes from; with it the room is drawn in clay. look: what differs from DAYLOOK.
@@ -317,6 +323,7 @@ const HallLight = (() => {
     const T = 1024;                                                  // the shared canvas is not made larger than this for us
     return {
       *prepare() {
+        r.setRenderTarget(atlas); draw(cube, [[0, 3]]); r.setRenderTarget(null); yield;   // the parts go to the graphics card by themselves
         for (let i = 0; i < lights.length; i++) { own.uFrom = lights[i].p; r.setRenderTarget(atlas); for (let f = 0; f < 6; f++) { const c = i * 6 + f, x = (c % COLS) * CELL, y = floor(c / COLS) * CELL; atlas.viewport.set(x, y, CELL, CELL); atlas.scissor.set(x, y, CELL, CELL); atlas.scissorTest = true; r.setRenderTarget(atlas); r.clear(); own.uFace = f; draw(cube, [[0, solid]]); } r.setRenderTarget(null); yield; }
         own.uRect = view; r.setRenderTarget(room); r.clear(); draw(far, [[0, solid]]); r.setRenderTarget(null); yield;
         for (const [t, m, ranges] of [[day, dayInk, ground.casters], [above, M.above, [[0, solid]]]]) { r.setRenderTarget(t); r.clear(); draw(m, ranges); } r.setRenderTarget(null); yield;
