@@ -63,7 +63,7 @@ Object.assign(GAME, {
       box.innerHTML = "<h3>" + (r.won ? "★ VICTORY" : "✖ DEFEAT") + "</h3>"
         + "<p>" + (r.summary || "") + "</p>"
         + "<p class='btMeta'>" + (r.winner ? ("Winner " + r.winner + " · ") : "")
-        + (r.hullKey ? r.hullKey + " · " : "")
+        + (r.hullKey ? CONFIG.hulls[r.hullKey].name + " · " : "")
         + (diff ? "AI " + diff + " · " : "")
         + "EHP " + (r.p1Ehp || 0) + " vs " + (r.p2Ehp || 0) + "</p>";
       dm.body.appendChild(box);
