@@ -8,7 +8,7 @@
 //   gate(world, b, piece, turn)    the model with its door open, by its name in LandPieces.PIECES
 //   door(b, turn)                  the doorway seen from outside, as plan().doors has them; its middle is in the building's wall
 //   spots(plan, n)                 n places for people in a room, [{ x, y, turn }] in tiles: at its tables or by the fire first; whatever is
-//                                  used and the way out stay within reach with all of them standing there
+//                                  used, the way out and each of them stay within reach with all of them standing there
 const TownRooms = (() => {
   'use strict';
   const made = {}, rows = (world, b) => { if (b.met) { const { room } = WAYSIDE[b.met.id]; return room ? [[room, b.met.seed]] : null; } const own = { ...TOWN_ROOMS.every, ...TOWN_ROOMS[world] }; return own[b.id] || (b.use === 'bed' && own.bed) || null; };
@@ -24,7 +24,7 @@ const TownRooms = (() => {
 
   function spots(plan, n) {
     const { w, h, start } = plan, held = new Set(), key = (x, y) => x + y * w, free = (x, y) => x >= 0 && y >= 0 && x < w && y < h && !plan.solid(x, y) && !held.has(key(x, y)), used = [...new Set(plan.uses.map(u => u.thing))].map(i => plan.uses.filter(u => u.thing === i));
-    const sound = () => { const seen = new Set([key(start.x, start.y)]), todo = [[start.x, start.y]]; for (const [x, y] of todo) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (free(x + a, y + b) && !seen.has(key(x + a, y + b))) { seen.add(key(x + a, y + b)); todo.push([x + a, y + b]); } return used.every(l => l.some(u => seen.has(key(u.x, u.y)))); };
+    const sound = () => { const seen = new Set([key(start.x, start.y)]), todo = [[start.x, start.y]]; for (const [x, y] of todo) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (free(x + a, y + b) && !seen.has(key(x + a, y + b))) { seen.add(key(x + a, y + b)); todo.push([x + a, y + b]); } const by = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => x + a >= 0 && x + a < w && seen.has(key(x + a, y + b))); return used.every(l => l.some(u => seen.has(key(u.x, u.y)))) && [...held].every(k => by(k % w, Math.floor(k / w))); };
     const all = [], add = (x, y, rank, cx, cy) => { if (free(x, y) && Math.hypot(x - start.x, y - start.y) >= 1.5) all.push({ x, y, rank: rank + ((x * 7 + y * 13) % 5) / 10, turn: Math.atan2(cy - y - 0.5, cx - x - 0.5) }); };
     RoomRig.ROOMS[plan.id].things.forEach(([name], i) => { const by = plan.pieces[name].by; if (!by) return; const b = plan.boxes[i], [x0, y0, x1, y1] = [b.x0, b.y0, b.x1, b.y1].map(v => v / HallView.TILE), at = [(x0 + x1) / 2, (y0 + y1) / 2]; let k = 0; for (let x = x0; x < x1; x++) for (const y of [y0 - 1, y1]) add(x, y, by + k++, ...at); for (let y = y0; y < y1; y++) for (const x of [x0 - 1, x1]) add(x, y, by + k++, ...at); });
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) add(x, y, 20 + Math.hypot(x + 0.5 - w / 2, y + 0.5 - h / 2), start.x + 0.5, start.y + 0.5);

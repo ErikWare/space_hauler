@@ -11,7 +11,7 @@
 //   curtains   1: at the windows · stripes: the awning, inside and out · front: props of BldgRig that stand before the building
 //   folk       who is there: { id, name, look, lines, keeper: 1 (behind the counter) }
 //   air        [colour of the light that fills the room, how strong], where it is not the common one
-//   worlds     { world: what is otherwise in this row where the building is that world's }
+//   worlds     { world: what is otherwise in this row where the building is that world's }. What holds for all rooms of a world: ROOMS_OF
 const INTERIORS = {
   // ── a town: which building is which of these says TOWN_ROOMS, what each act does game/overworld.js ──
   farmhouse: {
@@ -61,27 +61,26 @@ const INTERIORS = {
     stands: [['hearth', 'fire', { act: 'cook' }], ['bar', 'back', { act: 'talk' }], ['round', 'mid'], ['round', 'mid'], ['round', 'near']],
     some: [1, 3, ['barrels', 'wall'], ['barrels', 'near'], ['potplant', 'wall'], ['cat', 'near'], ['basket', 'near'], ['crates', 'wall'], ['stool', 'near'], ['logs', 'wall'], ['potplant', 'near'], ['stool', 'mid']],
     hung: [2, 4, 'pans', 'garland', 'garland', 'picture', 'clock', 'herbs'],
+    worlds: { selene: { stands: [['bar', 'back', { act: 'talk' }], ['stove', 'wall', { act: 'cook' }], ['round', 'mid'], ['round', 'mid'], ['round', 'near']] } },   // no chimney says where
   },
   forge: {
     name: 'Forge', building: 'mira_forge', floor: ['slabs', 0x8d8178, 0x80756c, 0x998c82], air: [[0.56, 0.47, 0.43], 0.85],
     stands: [['forge', 'fire', { act: 'smelt' }], ['anvil', 'heart', { act: 'forge' }], ['desk', 'wall', { act: 'talk' }], ['quench', 'wall'], ['coal', 'wall']],
     some: [2, 4, ['workbench', 'wall'], ['rack', 'wall'], ['ingots', 'near'], ['grind', 'near'], ['bellows', 'wall'], ['barrels', 'near'], ['crates', 'near'], ['ingots', 'wall']],
     hung: [2, 4, 'tools', 'chains', 'shields', 'tools', 'chains'],
-    worlds: { cinder: { floor: ['slabs', 0x5a5054, 0x4c4448, 0x676062], air: [[0.50, 0.40, 0.38], 0.75] } },
+    worlds: { cinder: { air: [[0.50, 0.40, 0.38], 0.75] } },
   },
   cottage: {
     name: 'Cottage', building: 'mira_cottage_1', floor: ['boards', 0xb07c4a, 0xa16e3e, 0xbd8a58], curtains: 1, rug: 'rug',
     stands: [['hearth', 'fire'], ['bed', 'wall'], ['round', 'mid', { act: 'home' }]],
     some: [4, 6, ['armchair', 'wall'], ['shelf', 'wall'], ['stool', 'mid'], ['chair', 'mid'], ['chest', 'wall'], ['logs', 'near'], ['basket', 'near'], ['barrels', 'wall'], ['cat', 'near'], ['wash', 'wall'], ['potplant', 'wall'], ['potplant', 'near'], ['dresser', 'wall']],
     hung: [2, 4, 'picture', 'herbs', 'garland', 'coats', 'pans', 'clock'],
-    worlds: { dusk: { floor: ['boards', 0x7c5436, 0x6d4a30, 0x8a6040], rug: 'fur', hung: [2, 3, 'skis', 'wreath', 'antlers', 'garland', 'coats'] } },
   },
   shared: {
     name: 'Cottage for two', building: 'mira_cottage_2', floor: ['boards', 0x9f7044, 0x906238, 0xad7e52], curtains: 1, rug: 'rug',
     stands: [['hearth', 'fire'], ['bed', 'wall'], ['bed', 'wall'], ['round', 'mid', { act: 'home' }]],
     some: [3, 5, ['shelf', 'wall'], ['stool', 'mid'], ['chair', 'mid'], ['chest', 'wall'], ['logs', 'near'], ['basket', 'near'], ['cat', 'near'], ['wash', 'wall'], ['potplant', 'near'], ['stool', 'near']],
     hung: [2, 3, 'picture', 'herbs', 'garland', 'coats', 'pans'],
-    worlds: { dusk: { floor: ['boards', 0x7c5436, 0x6d4a30, 0x8a6040], rug: 'fur', hung: [2, 3, 'skis', 'wreath', 'antlers', 'garland', 'coats'] } },
   },
   shop: {
     name: 'Shop', building: 'mira_house_2', floor: ['tiles', 0xc8764a, 0xe2c394], stripes: [0xd8672f, 0xf4e3bd], front: [['awning', 0.77, 1.3, 0.05, 0.78, 0.3], ['awning', -0.77, 1.3, 0.05, 0.78, 0.3], ['crate', -0.92, 0.2, 0.26], ['crate', 1.18, 0.16, 0.24]],
@@ -116,6 +115,32 @@ const INTERIORS = {
     hung: [0, 0],
   },
 };
+// What is otherwise in every room of a world, of the rows above:
+//   floors   { boards, tiles, slabs, earth: how it is laid there instead, and its colours }
+//   swap     { piece: the piece that stands there instead }, hung: the same for what hangs on the walls
+//   stripes, curtains and, for a row without its own, air: as in a row, for all of them
+const ROOMS_OF = {
+  dusk: {
+    floors: { boards: ['boards', 0x7c5436, 0x6d4a30, 0x8a6040], tiles: ['boards', 0x8a5c3a, 0x7a5032, 0x986845], slabs: ['slabs', 0x7d8391, 0x707684, 0x8c92a0] },
+    swap: { rug: 'fur' }, hung: { herbs: 'skis', picture: 'antlers', garland: 'wreath' }, stripes: [0x3f7084, 0xe9eef2],
+  },
+  cinder: {
+    floors: { boards: ['slabs', 0x5a5054, 0x4c4448, 0x676062], tiles: ['tiles', 0x4a4449, 0x7a4a34], slabs: ['slabs', 0x5a5054, 0x4c4448, 0x676062], earth: ['earth', 0x4a4142, 0xa88a4e] },
+    swap: { potplant: 'crates', logs: 'coal', greens: 'crates' }, hung: { herbs: 'chains', garland: 'shields', pans: 'tools' }, stripes: [0xb5502e, 0x4a434a],
+  },
+  sorn: {
+    floors: { boards: ['tiles', 0xc27a4a, 0xd49460], tiles: ['tiles', 0xc9824e, 0x4f9088], slabs: ['slabs', 0xd2aa7c, 0xc49a6c, 0xdeb98c], earth: ['earth', 0xc79a66, 0xe0bd74] },
+    swap: { logs: 'basket' }, hung: { coats: 'garland' }, stripes: [0x4f9088, 0xf4e3bd],
+  },
+  vesper: {
+    floors: { boards: ['boards', 0x8f5a35, 0x7f4e2d, 0x9f6840], tiles: ['boards', 0x9a6439, 0x8a5832, 0xaa7244], slabs: ['slabs', 0x4c5a5e, 0x414e52, 0x58686c], earth: ['earth', 0x4f4a34, 0x8fa04e] },
+    swap: { logs: 'potplant', barrels: 'potplant' }, hung: { coats: 'herbs', picture: 'herbs' }, stripes: [0x3f9a4a, 0xeaf0dc],
+  },
+  selene: {
+    floors: { boards: ['tiles', 0xb9c0c0, 0xcfd4d2], tiles: ['tiles', 0xc4cac9, 0x86b99a], slabs: ['slabs', 0xb3bab9, 0xa6aead, 0xc0c6c4], earth: ['tiles', 0x9aa3a4, 0xaab2b2] },
+    swap: { hearth: 'stove', bed: 'pod', logs: 'tanks', barrels: 'tanks', sacks: 'crates', wardrobe: 'locker', basket: 'crates', wash: 'suit', bales: 'crates' }, hung: { garland: 'notices', herbs: 'clock', coats: 'banner', forks: 'tools', ladder: 'tools' }, air: [[0.6, 0.61, 0.65], 0.75], stripes: [0xe9833a, 0xf2f0ea], curtains: 0,
+  },
+};
 // Which room is behind which door of a town, and the number its chance starts from: by the building's name in game/overworld.js, for the
 // player's house one for each size; `bed`: any other house of one's own. A world that is otherwise in a door says so in a row of its own.
 const TOWN_ROOMS = {
@@ -123,5 +148,6 @@ const TOWN_ROOMS = {
     farmhouse: [['farmhouse', 1], ['homely', 1], ['manor', 1]], barn: [['barn', 1]], guild: [['guild', 1]], hall: [['hall', 1]], cantina: [['cantina', 1]], h6: [['forge', 1]],
     h1: [['cottage', 1]], h2: [['shared', 2]], h3: [['cottage', 3]], h4: [['cottage', 4]], h5: [['cottage', 5]], bed: [['homestead', 1]],
   },
+  sorn: { cantina: [['cantina', 3]] }, vesper: { cantina: [['cantina', 9]] }, selene: { cantina: [['cantina', 1]] },   // where seven find a seat
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = INTERIORS;
