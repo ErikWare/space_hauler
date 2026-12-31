@@ -1,5 +1,5 @@
 // A world with land of its own played in the game itself with real taps on a phone's screen, from the title: LOAD GAME, the slot, LAND.
-//   PLAYWRIGHT=<module> node tools/world_demo/touch_land.js [folder for pictures] [mira|sorn|dusk] [act ...]     0 = all finished. An act takes about a
+//   PLAYWRIGHT=<module> node tools/world_demo/touch_land.js [folder for pictures] [mira|sorn|dusk|cinder] [act ...]     0 = all finished. An act takes about a
 // minute: ask for two or three at a time. Every act starts from a save of tests/saves. What only takes patience is given, and said so here: a walk to
 // the planet through space (the ship is put beside it), days that pass, what a person asks for and what a purchase costs.
 const { play } = require('./touch.js'), CAVES = require('./touch_caves.js'), fs = require('fs'), path = require('path');
@@ -9,6 +9,7 @@ const PLACE = {
   mira: { giver: ['mara', 'Mara', 'q_carrots'], finds: ['f_home_58_87', 's_58_90'], ruin: 'wood', vault: 'lake', wreck: 'lake', deed: ['north', 'North Wood · for sale', [34, 0], 'wild_0_0'] },
   dusk: { giver: ['ingrid', 'Ingrid', 'd_grain'], finds: ['f_home_75_125', 's_117_113'], ruin: 'still', vault: 'pines', wreck: 'still', deed: ['moor', 'The moor · for sale', [34, 0], 'wild_0_0'] },
   sorn: { giver: ['nadia', 'Nadia', 's_tomato'], finds: ['f_home_100_92', 's_88_94'], ruin: 'mesas', vault: 'flats', wreck: 'dunes', deed: ['shelf', 'Acacia Shelf · for sale', [32, 0], 'wild_0_0'] },
+  cinder: { giver: ['sable', 'Sable', 'c_grain'], finds: ['f_home_45_101', 's_35_86'], ruin: 'wood', vault: 'shore', wreck: 'shore', deed: ['flow', 'The Cooled Flow · for sale', [12, 0], 'wild_0_0'] },
 }[KEY];
 const land = async p => {
   await p.evaluate(k => { const s = GAME.state, m = s.planets.find(q => q.name.toLowerCase() === k); s.docked = false; s.x = m.x + m.r * 1.6; s.y = m.y; s.vx = s.vy = 0; }, KEY); await p.waitForFunction(k => GAME.state.nearLandKey === k && GAME.landButton(), KEY, { timeout: 15000 }); await p.waitForTimeout(500);
@@ -79,6 +80,10 @@ const PLAY = {
   },
 };
 // What only one world has.
+// What stands out there, and the thing to do at each.
+const marks = async (g, list) => { for (const [area, id] of list) { await walk(g, area); await mark(g, id); } };
+// A way that is not always there: a tap for the next piece of it whenever it can be walked.
+const over = async (g, list) => { for (const at of list) { const near = () => get(g, ([x, y]) => { const p = OVERWORLD._world().player; return Math.hypot(p.x / 48 - x - 0.5, p.y / 48 - y - 0.5) < 1.2; }, at); for (let n = 0; n < 40 && !await near(); n++) { await g.go(at, near); await g.p.waitForTimeout(300); } if (!g.say(await near(), 'did not get to ' + at)) return; } };
 const OWN = {
   mira: {
     async falls(g) { await walk(g, 'falls'); await g.shot('falls'); await CAVES.falls(g); },
@@ -100,13 +105,20 @@ const OWN = {
     async hold(g) {   // the buried ship: in through the hull, sand dug out of her doors, the chest, the lost thing in the bow
       await walk(g, 'dunes'); await g.shot('dunes'); await walk(g, 'hold'); await g.shot('inside'); await g.get('x_sorn_hold_0'); await g.shot('chest'); await g.get('relic_6', 'relic_relic_6'); await g.shot('bow'); await g.get('x_sorn_hold_1'); await walk(g, 'dunes'); await g.shot('out');
     },
-    async marks(g, list = [['dunes', 'lm_sorn_ship'], ['flats', 'lm_sorn_bones'], ['flats', 'lm_sorn_arch']]) {   // what stands out there, and the thing to do at each
-      for (const [area, id] of list) { await walk(g, area); await g.go(id, async () => await g.flag(id) === 2); g.say(await g.flag(id) === 2, id + ' did not pay'); await g.shot(id); await away(g); }
-    },
-    valve: g => OWN.marks(g, [['mesas', 'lm_sorn_valve']]),
+    marks: g => marks(g, [['dunes', 'lm_sorn_ship'], ['flats', 'lm_sorn_bones'], ['flats', 'lm_sorn_arch']]),
+    valve: g => marks(g, [['mesas', 'lm_sorn_valve']]),
     async town(g) { await walk(g, 'town'); await g.get('f_town_slab'); await g.shot('slab'); await g.get('relic_4', 'relic_relic_4'); await g.shot('outlook'); },
   },
-}[KEY], OLD = { dusk: 1 }[KEY] && require('./old_' + KEY + '.json')[KEY];
+  cinder: {
+    async tubes(g) {   // over the plates to the stone at the far end, the chest beside the vent once it is night, and out
+      await walk(g, 'kilns'); await marks(g, [['kilns', 'lm_cinder_kiln']]); await g.go([18, 16], async () => await g.area() === 'tubes'); g.say(await g.area() === 'tubes', 'no way into the tubes'); await g.calm(); await g.shot('inside');
+      await over(g, [[8, 19]]); await g.shot('plates'); await over(g, [[8, 13], [14, 11], [20, 11]]); await g.shot('middle'); await over(g, [[19, 8], [19, 4]]); await g.get('relic_2', 'relic_relic_2'); await g.shot('stone');
+      await over(g, [[19, 4], [19, 8], [20, 12]]); await get(g, () => { OVERWORLD._world().sv.time = 21; }); await g.p.waitForTimeout(1200); await g.shot('vent'); await g.get('x_cinder_tubes_0'); await g.shot('chest'); await over(g, [[20, 11], [14, 11], [8, 13], [8, 19], [7, 24]]); await g.leave('kilns'); await g.shot('out');
+    },
+    marks: g => marks(g, [['wood', 'lm_cinder_statue'], ['shore', 'lm_cinder_organ'], ['shore', 'lm_cinder_peak']]),
+    async rooms(g) { await walk(g, 'town'); for (const id of ['h6', 'guild', 'cantina']) await CAVES.inside(g, id); },
+  },
+}[KEY], OLD = { cinder: 1, dusk: 1 }[KEY] && require('./old_' + KEY + '.json')[KEY];
 if (OLD) PLAY.kept = async g => {   // a save in which the build before had all of this world opened: everything as it was, and still there after a night and a flight
   const now = await get(g, () => { const w = OVERWORLD._world(), { sv } = w.top || w; return [sv.quests, sv.flags, sv.inv, sv.gone, sv.crops, sv.plots]; }), was = [OLD.quests, OLD.flags, OLD.inv, OLD.gone, OLD.crops, OLD.plots]; was.forEach((o, i) => { for (const k in o) g.say(JSON.stringify(now[i][k]) === JSON.stringify(o[k]), 'the old save had ' + k + ' ' + JSON.stringify(o[k]) + ', now ' + JSON.stringify(now[i][k])); }); await g.shot('landed'); await PLAY.sleep(g);
 };

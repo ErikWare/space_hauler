@@ -170,7 +170,6 @@ const SURFACE = new Map();
   // Worlds with a layout for the turned camera (content/<world>_land.js) have no pictures here.
   // What differs by world: trees (the last one grows on hills), rocks and berries; the three native crops; the houses.
   const WORLDS = {
-    cinder: { node: ['tree_ember_a', 'tree_ember_b', 'tree_thorn', 'tree_charspire', 'rock_basalt_a', 'rock_basalt_b', 'rock_obsidian', 'berry_cactus', 'berry_firepod'], crop: ['pepper', 'gourd', 'root'] },
     vesper: { node: ['tree_jungle_a', 'tree_jungle_b', 'tree_fern', 'tree_crystal', 'rock_a', 'rock_crystal', 'rock_b', 'berry_glow', 'berry_vine'], crop: ['glowfruit', 'grape', 'corn'] },
     selene: { node: ['tree_crystal_b', 'tree_lichen', 'tree_dead', 'tree_crystal_a', 'rock_moon_a', 'rock_moon_b', 'rock_meteor', 'berry_glow', 'berry_dome'], crop: ['sprout', 'tuber', 'domeberry'],
       houses: ['shelter', 'apartment', 'barracks', 'hangar', 'cargo_bay', 'ctrl_tower', 'med_bay', 'power_station'] },   // the moon base

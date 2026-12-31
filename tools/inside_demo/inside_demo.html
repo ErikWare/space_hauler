@@ -1839,6 +1839,12 @@ const WILDS = {
   heath:  { first: ['Windy', 'Lark', 'Pebble', 'Hare'], last: ['Heath', 'Downs', 'Stones'], trees: ['bush', 'bush', 'birch'], thick: 0.024, groves: [2, 0.24, ['boulder', 'boulder', 'bush']], rocks: 0.036, low: ['sedge', 'sedge', 'wild'], lush: 0.2, water: null, hill: 0.9, stands: ['glyph', 1, 'camp', 1], way: 'dirt' },
   lake:   { first: ['Heron', 'Mirror', 'Reed', 'Otter'], last: ['Water', 'Mere', 'Lake'], trees: ['birch', 'oak', 'bush'], thick: 0.03, groves: [2, 0.17, ['birch', 'bush', 'oak']], rocks: 0.01, low: ['sedge', 'wild', 'sedge'], lush: 0.15, water: 'lake', hill: 0.2, stands: ['bench', 2], way: 'dirt' },
   garden: { first: ['Lost', 'Warden', 'Ivy', 'Bramble'], last: ['Garden', 'Orchard', 'Steps'], trees: ['bush', 'oak', 'birch'], thick: 0.036, groves: [3, 0.16, ['bush', 'bush', 'oak']], rocks: 0.018, low: ['wild', 'wild', 'fern'], lush: 0.18, water: 'lake', hill: 0.4, stands: ['glyph', 1, 'bench', 1, 'stump', 1], way: 'stone' },
+  embers: { on: 'cinder', first: ['Red', 'Glowing', 'Old', 'Whispering'], last: ['Embers', 'Wood', 'Crowns'], trees: ['ember_tree', 'ember_tree', 'bush'], thick: 0.04, groves: [3, 0.18, ['ember_tree', 'ember_tree', 'thorn', 'bush']], rocks: 0.01, rock: 'columns', low: ['fern', 'wild', 'sedge'], lush: 0.13, water: 'stream', hill: 0.4, stands: ['bench', 1, 'stump', 2], way: 'dirt', edge: ['thorn', 'char_spire'], saplings: ['ember_tree', 'thorn', 'ember_tree'] },
+  spires: { on: 'cinder', first: ['Black', 'Tall', 'Smoking', 'Quiet'], last: ['Chimneys', 'Spires', 'Candles'], trees: ['char_spire', 'char_spire', 'thorn'], thick: 0.045, groves: [4, 0.17, ['char_spire', 'char_spire', 'fern']], rocks: 0.016, rock: 'fire_rock', low: ['pebbles', 'fern', 'sedge'], lush: 0.1, water: 'either', hill: 0.8, stands: ['torch', 2, 'stump', 1], way: 'dirt', edge: ['thorn', 'char_spire'], saplings: ['ember_tree', 'thorn', 'ember_tree'] },
+  columns: { on: 'cinder', first: ['Broken', 'Giant’s', 'Ringing', 'Long'], last: ['Stairs', 'Columns', 'Pipes'], trees: ['thorn', 'columns', 'bush'], thick: 0.024, groves: [4, 0.24, ['columns', 'columns', 'obsidian']], rocks: 0.03, rock: 'columns', low: ['pebbles', 'pebbles', 'fern'], lush: 0.13, water: null, hill: 0.9, stands: ['glyph', 1, 'camp', 1], way: 'dirt', edge: ['thorn', 'char_spire'], saplings: ['ember_tree', 'thorn', 'ember_tree'] },
+  glass: { on: 'cinder', first: ['Mirror', 'Night', 'Sharp', 'Still'], last: ['Glass', 'Shore', 'Lake'], trees: ['thorn', 'obsidian', 'bush'], thick: 0.026, groves: [3, 0.16, ['obsidian', 'obsidian', 'thorn']], rocks: 0.022, rock: 'obsidian', low: ['glass_sheet', 'pebbles', 'sedge', 'wild'], lush: 0.12, water: 'lake', hill: 0.3, stands: ['bench', 2, 'torch', 1], way: 'dirt', edge: ['thorn', 'char_spire'], saplings: ['ember_tree', 'thorn', 'ember_tree'] },
+  kitchen: { on: 'cinder', first: ['Warm', 'Pepper', 'Kettle', 'Sweet'], last: ['Beds', 'Kitchen', 'Hollow'], trees: ['bush', 'ember_tree', 'fire_cactus'], thick: 0.034, groves: [3, 0.18, ['bush', 'fire_cactus', 'ember_tree']], rocks: 0.01, rock: 'boulder', low: ['wild', 'wild', 'fern', 'sedge'], lush: 0.2, water: 'stream', hill: 0.3, stands: ['bench', 1, 'camp', 1], way: 'dirt', edge: ['ember_tree', 'char_spire'], saplings: ['ember_tree', 'thorn', 'ember_tree'] },
+  wardens: { on: 'cinder', first: ['Lost', 'Warden', 'Ring', 'Cold'], last: ['Causeway', 'Terrace', 'Channels'], trees: ['ember_tree', 'char_spire', 'thorn'], thick: 0.03, groves: [3, 0.16, ['thorn', 'columns', 'ember_tree']], rocks: 0.018, rock: 'fire_rock', low: ['fern', 'pebbles', 'wild'], lush: 0.12, water: 'either', hill: 0.6, stands: ['glyph', 1, 'torch', 2, 'bench', 1], way: 'stone', edge: ['thorn', 'char_spire'], saplings: ['ember_tree', 'thorn', 'ember_tree'] },
   // Dusk
   firs:    { on: 'dusk', first: ['Long Night', 'Hush', 'Tallow', 'Raven'], last: ['Pines', 'Wood', 'Ridge'], trees: ['pine', 'pine', 'spire'], thick: 0.055, groves: [4, 0.2, ['pine', 'spire', 'pine', 'frost_bush']], rocks: 0.012, low: ['fern', 'sedge', 'sedge'], lush: 0.1, water: 'stream', hill: 0.8, stands: ['stump', 3, 'snow_light', 2], way: 'dirt', edge: ['pine', 'spire'], rock: 'boulder', saplings: ['pine', 'spire', 'pine'] },
   frost:   { on: 'dusk', first: ['Pale', 'Hoar', 'Moth', 'First Snow'], last: ['Oaks', 'Grove', 'Hollow'], trees: ['frost_oak', 'frost_oak', 'frost_bush', 'pine'], thick: 0.038, groves: [3, 0.17, ['frost_oak', 'frost_oak', 'frost_bush']], rocks: 0.008, low: ['wild', 'wild', 'fern'], lush: 0.16, water: 'stream', hill: 0.3, stands: ['bench', 1, 'stump', 2], way: 'dirt', edge: ['pine', 'frost_oak'], rock: 'boulder', saplings: ['frost_oak', 'pine', 'frost_oak'] },
@@ -1910,6 +1916,40 @@ const WAYSIDE = {
   },
 };
 const WAYSIDE_OF = {
+  cinder: {
+    inn: {
+      name: 'The Snoring Vent', who: { name: 'Berit', look: 'way_berit', keeper: 1 },
+      looks: { rest: ['Guest bed', 'It stands on the warm side of the wall. Nobody has ever asked for a second blanket.'] },
+      tales: [[['Boots off, the floor is heated! A bowl costs one story here. What did you see out there?', [['A kiln that burns by itself', 'And has for longer than anybody remembers. My aunt bakes her bread in it, do not tell. Here, eat.'], ['Stone pipes that hum', 'Low, like a cat that is pleased? That means good weather. Take the big spoon.'], ['Smoke, mostly', 'Ha! You looked properly, then. That is what most of it is. Double helping.']]]]],
+      after: 'One bowl a day, that is the rule of the house. The pot goes back on the vent for tomorrow.',
+    },
+    hut: {
+      name: 'A glass fisher’s hut', who: { name: 'Osk', look: 'way_osk' },
+      looks: { read: ['Shelf', 'Drops of black glass in a row, each with the date it was caught.'], rest: ['Cot', 'A plank, a blanket, and a warm rock at the foot of it.'] },
+      tales: [
+        [['A visitor! Then you get a riddle. I run all day down the mountain, and when I stop I am the mountain.', [['Lava', 'Lava! You have watched it, then, and not just run from it. Take these, they like it warm.'], ['A goat', 'A goat never stops. Try again.', { no: 1 }], ['The road', 'It would be nice if it ran by itself. Try again, there is no hurry here.', { no: 1 }]]]],
+        [['Sit, the rock is warm. My riddle: feed me and I live, give me a drink and I am gone.', [['A pepper plant', 'The other way round! It drinks like a miner. Try again.', { no: 1 }], ['A fire', 'A fire. Around here one has to know that one. Take these for your beds.'], ['Your cooking pot', 'It has survived worse than water. Try again.', { no: 1 }]]]],
+        [['Quiet, they bite when it is quiet. While we wait: I am black as night, and still you see your face in me.', [['A cave', 'There you see nothing at all. Again.', { no: 1 }], ['Coffee', 'Hm! Nearly. But mine does not get cold, it is cold. Again.', { no: 1 }], ['Glass from the lava', 'My catch! I knew you were a good one. Take these with you.']]]],
+      ],
+      gift: { seeds: { pepper: 3 } }, after: 'That was my riddle for today. Now hush, I think I felt a tug.',
+    },
+    mill: {
+      name: 'The old stamp mill', thing: 'Millstone',
+      looks: { pet: ['The mill cat', 'Grey with ash, black underneath. She sleeps on the one stone that is always warm.'] },
+      tales: [[['Dried gourd still lies on the stone. It would take three turns to grind the seeds out.', [['Lean on the bar']]], ['Rust and ash trickle down. It groans, sticks, and gives way. The cat opens one eye.', [['Once more']]], ['The warm wind has caught the fan outside. Now it runs by itself.', [['The last turn', 'Three good turns. In the bin under the stone lie gourd seeds, clean and dry, enough for a few beds. The cat sneezes, and goes back to sleep.']]]]],
+      gift: { seeds: { gourd: 4 } }, after: 'The stone is still warm, but then everything is, here. There is nothing left to grind today.',
+    },
+    camp: {
+      tales: [[['Everything on this cart was swapped for something else. One swap a day, that keeps it fun! What have you got?', [['6 wood for a crystal', 'Wood that is not on fire! You have no idea how rare that is. Here, it shines better by the coals.', { need: { wood: 6 }, give: { crystal: 1 } }], ['5 stone for 2 ore', 'Black ones too, they ring so nicely. I need them for the wheels. Mind your toes, ore is heavy.', { need: { stone: 5 }, give: { ore: 2 } }], ['Just a cup of tea', 'I never had to light a fire for it here. Take these firepods as well, nobody leaves with empty hands.', { give: { berry: 2 } }]]]]],
+      after: 'One swap a day, or I would have nothing left by noon. The kettle is on the vent, help yourself.',
+    },
+    tower: {
+      tales: [[['Half of the stairs still hold. From a hole in the wall an owl looks at you. Its feathers are grey with ash, and it does not mind.', [['Climb up', 'From the top you see all of this land: every path, and every thread of fire.']]]]],
+    },
+    shrine: {
+      tales: [[['Ash lies on the stones, thick as a blanket, and three small lamps stand cold.', [['Brush off the ash']]], ['Under it a ring is cut, with a gap at the top. It is warmer than the ground.', [['Light the lamps']]], ['One, two, three. The mountain holds its breath, as if somebody listened.', [['Sit for a while', 'When you get up your feet feel light. In the bowl lies a crystal that was not there before.']]]]],
+    },
+  },
   sorn: {
     inn: {
       name: 'The Last Kettle', who: { name: 'Samira', look: 'way_samira', keeper: 1 },
@@ -2590,6 +2630,183 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         sites: [{ piece: 'windmill', name: 'Hill', at: [13, 7] }, { piece: 'sun_house', name: 'Sunny shelf', at: [30, 27] }, { piece: 'mill', name: 'Stream', at: [37, 20] }],
         things: [['sign', 25, 37, { find: { kind: 'sign', deed: 1, name: 'Acacia Shelf' } }]], clear: [[24, 34, 30, 41]],
         woods: [[1, 14, 38, 41, 0.06, ['acacia', 'cactus', 'joshua', 'acacia'], 1.3, 1], [1, 1, 25, 11, 0.07, ['cactus', 'joshua'], 0.9, 1], [1, 14, 38, 41, 0.035, ROCK, 1, 1], [25, 9, 38, 19, 0.14, ROCK, 0.9, 1], [1, 1, 25, 11, 0.05, ROCK, 0.8, 1], [35, 26, 43, 38, 0.2, ['palm', 'palm', 'bush'], 0.9, 1], [34, -10, 45, 40, 0.4, ['reeds']], [0, 0, 45, 43, 0.06, LOW, 0.3], ...around(46, 44, 0.15)],
+      },
+    },
+  };
+}
+
+</script>
+<script>/* content/cinder_land.js */
+// cinder_land.js: Cinder as it is walked: the stairs beside the lava. Areas made by hand, each a step farther up the mountain, joined at their
+// edges, and wild land without end behind them. Data only; what the fields mean: content/mira_land.js and the heads of game/land_areas.js and land_rig.js.
+//
+//   The journey: home between the lava river and the lava sea (today's map, today's tile numbers) · north over the iron bridge · the slag stair, up one
+//   cliff beside a lava fall · Foundry Steps, two streets one above the other with the forge over its spring of lava, 45 to 60 s from the pad · above
+//   it the kiln flats, with the lava tubes under the last kiln · from there down through the ember wood and home, or from the stair east to the glass
+//   shore. Every ring closes. West of home lies a cooled flow one can buy and build on, and behind it the wilds.
+{
+  const TREES = ['ember_tree', 'ember_tree', 'thorn', 'char_spire', 'bush'], SPIRES = ['char_spire', 'char_spire', 'thorn', 'columns'], SLAG = ['columns', 'fire_rock', 'obsidian', 'boulder'], LOW = ['fern', 'sedge', 'pebbles', 'fern', 'wild'];
+  const fruit = name => ({ kind: 1, find: { kind: 'node', node: 'berry', name } }), CACTUS = fruit('Fire cactus'), POD = fruit('Firepod');
+  const chest = (x, y, turn) => ['chest', x, y, { turn, find: { kind: 'chest', name: 'Chest' } }], node = (piece, x, y, node, name, kind = 0) => [piece, x, y, { kind, find: { kind: 'node', node, name } }], ore = (x, y, kind) => node('ore', x, y, 'ore', 'Ore', kind), crystal = (x, y, kind) => node('crystals', x, y, 'crystal', 'Crystal', kind), rock = (piece, x, y, kind) => node(piece, x, y, 'rock', 'Rock', kind);
+  const sign = (x, y, text, name = 'Signpost') => ['sign', x, y, { find: { kind: 'sign', name, text } }], lamps = (...l) => l.map(([x, y]) => ['lamp', x, y]), CRUST = [0.12, ['reeds']], CRACKS = [0.016, ['fissure'], 1.4];
+  const back = (w, h) => [[-15, -15, w + 14, -1], [-15, 0, -1, h - 1]], front = (w, h) => [[-15, h, w + 14, h + 14], [w, 0, w + 14, h - 1]], grow = (rows, thick, trees = TREES, room = 1.1) => rows.map(r => [...r, thick, trees, room]);   // past the edges: the two far ones and the two near ones
+  LANDS.cinder = {
+    lay: 1, home: 'home', wilds: { seed: 6607, at: [-66, 60], from: { area: 'flow', way: 'north', x: 34 }, shut: [[1, 0, 3, 3]] },
+    shots: {
+      square: [['home', 62, 82, 'farmhouse', 'your house'], ['home', 61, 67, 'parapet', 'the iron bridge'], ['road', 12, 30, 'fall', 'the lava fall'], ['town', 29, 24, 'fall', 'the spring of the forge'], ['town', 30, 14, 'h6', 'the forge']],
+      find: [['home', 62, 82, 'ship', 'your ship'], ['home', 48, 77, 'door_cave1', 'a cave'], ['kilns', 26, 13, 'lm_cinder_kiln', 'the last kiln'], ['kilns', 24, 21, 'tube', 'the open tube'], ['kilns', 12, 30, 'camp', 'a cold camp']],
+    },
+    areas: {
+      // Today's map between two fires. The river is crossed by the iron bridge; the old village's ground is slag and thorns now.
+      home: {
+        name: 'Home', at: [0, 0], w: 168, h: 128, seed: 23, rim: 16, sight: [-12, -14, 174, 136], start: { x: 62, y: 82 },
+        rects: [['^', 38, 67, 50, 70], ['=', 60, 61, 62, 67], ['=', 68, 63, 69, 68], ['=', 90, 49, 94, 51]], stairs: [],
+        streams: [
+          [1.9, [-20, 64.5], [10, 63.6], [28, 64.4], [46, 63.2], [58, 64], [66, 64], [84, 65.4], [104, 63], [124, 65], [146, 63.4], [190, 64.6]], [1.2, [84.5, -20], [84.5, 0], [87, 14], [91.6, 27], [93, 40], [92.4, 52], [95, 63]],
+          [5.4, [104, 80], [114, 80]], [1.3, [114, 76], [118, 70], [120, 65]], [7, [-20, 131.6], [40, 130.4], [90, 132], [150, 130.6], [190, 131]], [7, [180, -20], [177.6, 40], [178.6, 90], [177, 140]],
+        ],
+        paths: [
+          ['stone', 3.1, [58.6, 82], [60.6, 82]], ['stone', 1.05, [61.5, 80], [61.5, 60]], ['dirt', 1.1, [61.5, 61], [60, 50], [54, 36], [51, 22], [48.5, 8], [48.5, -16]], ['dirt', 0.8, [57.5, 77.6], [61.5, 77.4]], ['dirt', 0.8, [57.4, 69.5], [61.5, 70]], ['dirt', 0.7, [58.6, 55.5], [61, 55.6]],
+          ['dirt', 0.9, [61.5, 79.6], [73, 79.6], [79.5, 78.4], [92.5, 81.8], [97, 89.6], [110, 90], [124, 85], [138, 89.6], [150, 91], [157, 94.6]], ['dirt', 1, [57, 83.4], [50, 84.6], [43, 88.8], [30, 88.8], [14, 84], [0, 82.5], [-16, 82.5]], ['dirt', 0.8, [50, 84.4], [46, 78], [45, 72]],
+          ['dirt', 0.8, [58, 85.4], [55, 95], [54, 107], [55, 116]], ['dirt', 0.8, [54.4, 107.4], [64.5, 107.4], [78, 106.6]], ['dirt', 0.9, [60.9, 51], [78, 49], [90, 50.5], [97, 50.5], [112, 52.6], [124, 50], [136, 44.6], [146, 39], [150, 23]], ['dirt', 0.9, [54.4, 37], [44, 27], [33, 19], [24, 10], [22.5, 0], [22.5, -16]], ['dirt', 0.7, [81.5, 49], [82, 45]],
+        ],
+        ways: { north: { at: [47, 0, 49, 0], to: 'road', into: 'south', out: [48, 3] }, west: { at: [0, 81, 0, 83], to: 'flow', into: 'east', out: [3, 82] }, wood: { at: [21, 0, 23, 0], to: 'wood', into: 'south', out: [22, 3] } },
+        bare: [[36, 59, 62, 72], [63, 59, 126, 72], [44, 73, 62, 80], [48, 81, 54, 96], [48, 86, 63, 96], [64, 87, 72, 90], [0, 76, 6, 88], [73, 73, 78, 77], [84, 46, 119, 62], [44, 0, 64, 50], [52, 51, 64, 58], [18, 0, 26, 10], [44, 81, 47, 90], [88, 48, 96, 52], [63, 85, 66, 86]],
+        kept: [['farmhouse', 57, 76], ['h1', 57, 55, { piece: 'cottage_2', turn: 1 }], ['h5', 56, 69, { piece: 'cottage_3', turn: 1 }], ['h3', 50, 89, { piece: 'cottage_1', turn: 1 }], ['door_cave1', 44, 71], ['s_19_8', 15, 8], ['e47', 74, 78]],
+        things: [
+          ['bench', 59, 77], ['flowers', 55, 77], ['stock', 53, 75, { kind: 1 }], ['stock', 56, 86, { kind: 0 }], ['stock', 57, 87, { kind: 2 }], ['well', 73, 72], sign(63, 71, '↗ Iron bridge, Foundry Steps   ↙ Your pad   ↖ The cooled flow'),
+          ...lamps([59, 79], [63, 68], [59, 60], [63, 57], [58, 49], [58, 40], [51, 32], [53, 23], [47, 14], [51, 6], [52, 83], [40, 90], [26, 87], [12, 82], [74, 81], [88, 82]), ['parapet', 59, 66, { turn: 1 }], ['parapet', 63, 66, { turn: 1, kind: 1 }], ['parapet', 90, 48], ['parapet', 90, 52, { kind: 1 }],
+          ['stock', 67, 70, { kind: 2 }], ['lamp', 70, 69], ['bench', 66, 69], ['fence', 55, 59], ['fence', 54, 59], ['fence', 53, 59], ['fence', 53, 58], ['fence', 53, 57], ['flowers', 58, 57], ['bench', 54, 119], ['lamp', 56, 118], ['camp', 47, 100], chest(45, 101), ['stump', 48, 102], ['stock', 44, 103, { kind: 2 }], ['bench', 98, 88], rock('columns', 69, 59, 0), rock('columns', 71, 58, 1), rock('columns', 72, 60, 2), rock('obsidian', 74, 58, 0), rock('columns', 76, 60, 0), rock('columns', 77, 58, 1),
+        ],
+        spots: { 0: [[59, 56], [62, 71], [60, 59]], 6: [[60, 79], [57, 85], [52, 88]], 8: [[69, 64], [58, 70], [67, 71]] },
+        clear: [[64, 73, 71, 78], [59, 98, 68, 104], [31, 76, 40, 82], [77, 37, 86, 43], [46, 74, 62, 81], [54, 72, 62, 80], [53, 54, 60, 60], [54, 67, 60, 72], [48, 86, 58, 92], [43, 97, 50, 104], [50, 114, 58, 121], [64, 68, 74, 72], [38, 71, 50, 76]],
+        woods: [
+          ...grow(back(168, 128), 0.34, SPIRES), [4, 4, 56, 56, 0.05, TREES, 1.2], [64, 2, 165, 58, 0.045, TREES, 1.2], [6, 90, 52, 121, 0.06, TREES, 1.2], [76, 86, 165, 121, 0.05, TREES, 1.2], [0, 0, 167, 121, 0.012, SLAG, 1], [38, 67, 50, 70, 0.4, ['thorn', 'pebbles'], 0.4], [2, 2, 165, 121, 0.05, LOW, 0.3], [-15, -15, 182, 142, ...CRUST], [0, 0, 167, 121, ...CRACKS],
+        ],
+      },
+      // A flow that ran out and went cold, columns standing in it. Whoever has its deed can clear it, power it from the fire below and build.
+      flow: {
+        name: 'The Cooled Flow', about: 'The ground is warm and black. A sign stands by the way.', at: [-44, 60], w: 44, h: 44, seed: 33, rim: 16, sight: [-10, -10, 54, 54], top: 1.3, crops: ['pepper', 'gourd', 'root'],
+        rects: [['^', 17, 0, 43, 9]], stairs: [[31, 6, 33, 9]], streams: [[1.4, [5, -20], [4.6, 0], [5.6, 12], [4.2, 24], [6, 34], [5, 64]]],
+        paths: [['dirt', 1, [60, 22.5], [40, 22.5], [33, 20.6], [24, 22], [14.6, 16], [12.5, 4], [12.5, -16]], ['dirt', 0.9, [32.5, 20.6], [32.5, 11]]],
+        ways: { east: { at: [43, 21, 43, 23], to: 'home', into: 'west', out: [40, 22] }, north: { at: [11, 0, 13, 0], to: 'wild_0_0', into: 'south', out: [12, 3] } },
+        sites: [{ piece: 'windmill', name: 'High slab', at: [25, 6] }, { piece: 'mill', name: 'Lava run', at: [9, 27] }, { piece: 'sun_house', name: 'Old vent', at: [36, 35] }],
+        things: [['sign', 37, 25, { find: { kind: 'sign', deed: 1, name: 'The Cooled Flow' } }]], clear: [[34, 23, 40, 29]],
+        woods: [[8, 11, 42, 42, 0.102, ['ember_tree', 'thorn', 'char_spire'], 1.2, 1], [18, 1, 42, 8, 0.1, ['char_spire', 'thorn'], 0.8, 1], [8, 11, 42, 42, 0.026, ['columns', 'fire_rock', 'boulder'], 1, 1], [20, 28, 33, 40, 0.09, ['columns', 'columns', 'obsidian'], 0.9, 1], [18, 1, 42, 8, 0.025, ['columns', 'obsidian'], 0.8, 1], [0, 0, 43, 43, 0.09, LOW, 0.3], [-10, -10, 54, 54, ...CRUST], ...grow(back(44, 44), 0.4, SPIRES), ...grow(front(44, 44), 0.3)],
+      },
+      // Up one cliff: past Ila's glasshouses, along the near bank of a lava brook to the bridge, back along the far one, and by the stair beside the fall.
+      road: {
+        name: 'The Slag Stair', pave: [0], at: [28, -76], w: 56, h: 76, seed: 24, rim: 16, sight: [-12, -14, 66, 86], top: 1.8,
+        rects: [['^', 0, 0, 55, 25], ['=', 47, 45, 49, 53]], stairs: [[10, 22, 12, 25]],
+        peaks: [[-5, 6, 3.2, 6], [-6, 17, 3.6, 6], [6, -5, 3.4, 6], [15, -6, 4, 6], [25, -5.5, 2.6, 5], [45, -6, 4.4, 6.5], [54, -5, 3.2, 6], [-9, -8, 6.5, 10], [12, -13, 6.5, 9], [48, -13, 7, 10], [-12, 22, 5.5, 8]], falls: [[4, 6, 26, 0, 1.8], [4.2, 5.8, -1.2, 1.8, 4]],
+        streams: [[1, [5, -7], [5.4, 10], [5, 26.4]], [2, [5, 27.6], [5, 28.2]], [1.2, [5, 28], [7, 34], [14, 39], [27, 42], [42, 47.5], [56, 50], [72, 53]]],
+        paths: [
+          ['dirt', 1.1, [20.5, 92], [20.5, 65], [22, 58], [31, 54.6], [40, 54], [48.5, 56.4], [48.5, 43], [36, 38.4], [22, 34], [13, 30.4], [11.5, 29.4]], ['stone', 1.1, [11.5, 30], [11.5, 21]], ['dirt', 1.1, [11.5, 21.4], [18, 14], [32, 11], [40.5, 5], [40.5, -16]],
+          ['dirt', 0.8, [21.6, 57], [10, 46.6], [-16, 46.5]], ['dirt', 0.9, [47.6, 42.6], [51, 37], [55, 35.5], [72, 35.5]], ['dirt', 0.7, [15.6, 57], [21.6, 57.6]], ['dirt', 0.7, [20.6, 62], [30.5, 62]], ['dirt', 0.6, [25, 11.6], [36, 15], [45, 16]],
+        ],
+        ways: { south: { at: [19, 75, 21, 75], to: 'home', into: 'north', out: [20, 72] }, north: { at: [39, 0, 41, 0], to: 'town', into: 'south', out: [40, 3] }, west: { at: [0, 45, 0, 47], to: 'wood', into: 'east', out: [3, 46] }, east: { at: [55, 34, 55, 36], to: 'shore', into: 'road', out: [52, 35] } },
+        wayside: [[30, 59, 0]], clear: [[26, 55, 33, 62], [6, 51, 18, 62], [2, 26, 24, 36], [40, 40, 52, 59], [42, 11, 49, 18]], lot: 5, kept: [['relic_6', 47, 13], ['h4', 14, 57, { piece: 'cottage_1', turn: 1 }]], spots: { 7: [[16, 59], [11, 55], [18, 55]] },
+        things: [
+          ...lamps([23, 71], [18, 66], [24, 59], [29, 52], [37, 56], [46, 58], [51, 44], [40, 37], [29, 33], [18, 30], [9, 28], [14, 28], [9, 20], [14, 20], [24, 10], [35, 12], [43, 5], [8, 45], [53, 33]), sign(24, 60, '↗ Foundry Steps, over the bridge   ↖ Ember wood   ↙ Home'), sign(52, 42, '↖ Foundry Steps   ↘ Glass shore'), ['bench', 42, 43], ['bench', 20, 31],
+          ['parapet', 46, 49, { turn: 1 }], ['parapet', 50, 49, { turn: 1, kind: 1 }], ['flowers', 16, 60], ['stock', 12, 60, { kind: 2 }], ['well', 17, 53],
+          ...[[8, 54], [8, 58]].flatMap(([x, y]) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b], kind) => ['dome', x + a, y + b, { kind }])), ['fire_cactus', 8, 54, CACTUS], ['fire_cactus', 8, 58, CACTUS], ['fire_cactus', 9, 62, CACTUS], ['fire_cactus', 11, 62, CACTUS], ['bench', 44, 14], ore(27, 16), ore(39, 9, 1), crystal(50, 9), chest(51, 60), ['stump', 50, 61], rock('obsidian', 52, 56), rock('columns', 32, 30, 0), rock('columns', 33, 32, 1), rock('columns', 31, 32, 2),
+        ],
+        woods: [...grow(back(56, 76), 0.34, SPIRES), ...grow(front(56, 76), 0.3), [8, 0, 28, 25, 0.14, SPIRES, 0.9], [36, 0, 55, 25, 0.16, SPIRES, 0.9], [24, 27, 40, 34, 0.16, TREES, 1.1], [26, 57, 55, 75, 0.18, TREES, 1], [0, 49, 18, 75, 0.12, TREES, 1.1], [0, 0, 55, 75, 0.08, LOW, 0.3], [42, 27, 55, 33, 0.3, SLAG, 0.8], [0, 40, 44, 75, 0.02, SLAG, 0.8], [-15, -15, 70, 90, ...CRUST], [0, 0, 55, 75, ...CRACKS]],
+      },
+      // Two streets, one above the other, each with its houses against the rock. The forge sits over the spring; what it does not need runs over the edge.
+      town: {
+        name: 'Foundry Steps', pave: [0], at: [30, -138], w: 60, h: 62, seed: 25, rim: 16, sight: [-12, -16, 70, 72], top: 1.8, outlook: [46, 13.5, 2.2, 0.72, 260],
+        rects: [['^', 0, 0, 59, 17], ['^', 0, 18, 6, 27], ['=', 37, 33, 39, 38], ['=', 22, 23, 27, 25]], stairs: [[12, 14, 14, 17], [38, 14, 40, 17]],
+        peaks: [[4, -4.5, 3.4, 6], [12, -6, 4, 6], [20, -5, 3.2, 5.5], [28, -6, 4.6, 6.5], [37, -5, 3.2, 6], [46, -6, 4, 7], [56, -5, 3.4, 6], [-5, 1, 3.4, 6], [-6, 22, 3, 5], [-8, -8, 6.5, 10], [6, -12, 6, 9], [22, -12.5, 7, 10], [40, -12, 6.5, 10], [56, -12, 6, 9], [-12, 24, 5, 8]], falls: [[24, 26, 18, 0, 1.8]],
+        streams: [[1, [25, 14.4], [25, 18.4]], [2, [25, 19.6], [25, 20.2]], [1.2, [24.8, 20], [24.4, 25], [28, 32], [38, 35.4], [46, 39], [48.5, 50], [47, 60], [48, 78]]],
+        paths: [
+          ['dirt', 1.1, [38.5, 78], [38.5, 62], [37, 50], [38.5, 38]], ['stone', 1.15, [38.5, 39], [38.5, 32.6], [35.4, 29]], ['stone', 3.5, [32.6, 27], [34.6, 27]], ['stone', 1.05, [8, 23.8], [21, 24.4], [28, 24.4], [46, 23.6]], ['stone', 1, [39.5, 24], [39.5, 13]], ['stone', 1, [13.5, 24], [13.5, 13]], ['stone', 1.1, [13, 12.4], [48, 12.4]], ['dirt', 1, [13.4, 12.4], [6, 12.4], [-16, 12.4]],
+          ['dirt', 0.9, [45, 23.8], [51, 28], [52.6, 36], [57, 42.5], [76, 42.5]], ['dirt', 0.7, [38, 45], [26, 43], [14, 41]],
+        ],
+        ways: { south: { at: [37, 61, 39, 61], to: 'road', into: 'north', out: [38, 58] }, west: { at: [0, 11, 0, 13], to: 'kilns', into: 'east', out: [3, 12] }, east: { at: [59, 41, 59, 43], to: 'shore', into: 'town', out: [56, 42] } },
+        kept: [
+          ['h6', 25, 10], ['hall', 33, 9], ['h2', 18, 10, { piece: 'cottage_1' }], ['guild', 31, 21], ['cantina', 44, 21], ['town_stall', 35, 22],
+          ['town_lamps', 30, 30], ['town_lamps_1', 37, 30], ['town_lamps_2', 41, 26], ['town_lamps_3', 20, 22], ['town_lamps_4', 29, 14], ['town_lamps_5', 21, 14], ['town_lamps_6', 36, 14], ['town_lamps_7', 47, 26],
+        ],
+        spots: { 1: [[24, 12], [27, 12], [30, 24]], 2: [[31, 23], [33, 24]], 3: [[33, 11], [36, 12], [34, 28]], 4: [[34, 26], [28, 22], [41, 24], [16, 13], [36, 40]], 5: [[18, 12], [43, 23], [32, 28]] },
+        things: [
+          ['parapet', 36, 37, { turn: 1 }], ['parapet', 40, 37, { turn: 1, kind: 1 }], ['parapet', 22, 22], ['parapet', 22, 26, { kind: 1 }], ...lamps([36, 58], [40, 53], [40, 47], [40, 40], [41, 18], [37, 18], [11, 18], [16, 18], [5, 14], [9, 26], [53, 41]), sign(41, 45, '↗ Foundry Steps   ↙ The slag stair', 'Town sign'), sign(36, 32, '↗ Guild   ↘ Cantina   Forge and Town Hall: up the stairs   ↖ Kiln flats   ↘ Glass shore'),
+          ['well', 29, 28, { find: { kind: 'well', name: 'Plaza Well' } }], ['bench', 45, 12], ['bench', 46, 14, { turn: 1 }], ['bench', 31, 31], ['workbench', 28, 10], ['stock', 22, 10, { kind: 2 }], ['stock', 29, 9, { kind: 0 }], ['stock', 33, 20, { kind: 1 }], ['stock', 47, 22, { kind: 2 }], ['flowers', 30, 10], ['flowers', 36, 10], ['flowers', 16, 11], ['pickup', 50, 25], ['stock', 48, 27, { kind: 0 }],
+          ['house_1', 10, 21], ['cottage_3', 17, 21], ['cottage_2', 41, 9], ['pipes', 31, 18], ['pipes', 34, 18, { kind: 1 }], ['pipes', 44, 18], ['pipes', 47, 18, { kind: 1 }], ['pipes', 50, 18], ['pipes', 21, 8, { kind: 1 }], ['old_wreck', 14, 40], chest(13, 42), ['stump', 16, 43], ore(54, 33), ore(55, 35, 1), rock('columns', 53, 36, 0), rock('obsidian', 9, 34), ['bush', 20, 28, POD], ['bush', 11, 29, POD],
+        ],
+        clear: [[28, 22, 41, 32], [18, 11, 40, 17], [42, 10, 49, 16], [11, 38, 18, 44], [22, 18, 28, 27]],
+        woods: [...grow(back(60, 62), 0.34, SPIRES), ...grow(front(60, 62), 0.3), [0, 0, 59, 7, 0.22, SPIRES, 0.7], [46, 0, 59, 17, 0.18, SPIRES, 0.9], [0, 18, 6, 27, 0.3, SPIRES, 0.6], [49, 22, 59, 61, 0.14, TREES, 1.2], [1, 29, 35, 61, 0.13, TREES, 1.2], [36, 50, 59, 61, 0.16, TREES, 1.2], [0, 18, 59, 61, 0.02, SLAG, 1], [0, 0, 59, 61, 0.07, LOW, 0.3], [-15, 18, 74, 76, ...CRUST], [0, 0, 59, 61, ...CRACKS]],
+      },
+      // The third step: the kiln that never went out, a bench from which all of it is seen, and the tubes that run under it.
+      kilns: {
+        name: 'Kiln Flats', about: 'The ground hums. Something under it still burns.', at: [-16, -134], w: 46, h: 52, seed: 26, rim: 16, sight: [-12, -16, 52, 60], top: 1.8, outlook: [26.5, 13.4, 2, 0.7, 280],
+        rects: [['^', 0, 0, 45, 15], ['^', 0, 16, 6, 20]], stairs: [[33, 12, 35, 15]],
+        peaks: [[4, -5, 3.4, 6], [13, -6, 4.4, 6], [23, -5, 3.2, 5.5], [32, -6, 4, 6.5], [42, -5, 3.4, 6], [-5, 5, 3.4, 6], [-6, 14, 4, 6], [-5, 22, 2.6, 5], [-8, -9, 6.5, 10], [8, -13, 7, 10], [28, -12, 6.5, 10], [44, -12, 6, 9], [-12, 14, 6, 9]], falls: [[11, 13, 16, 0, 1.8], [11.2, 12.8, -1.2, 1.8, 4]],
+        streams: [[1, [12, -7], [12.2, 8], [12, 16.4]], [1.9, [12, 17.6], [12, 18]], [1.2, [12, 18], [11.4, 24], [6, 30], [2, 37], [-18, 41]], [2, [30, 33], [31.4, 32.6]], [1.5, [37, 40], [37.4, 40.6]]],
+        paths: [['dirt', 1, [62, 12.4], [40, 12.4], [34.5, 9.6], [28, 11.4], [23.4, 11.6]], ['stone', 1, [34.5, 10.6], [34.5, 18]], ['dirt', 0.9, [34.5, 17.6], [32, 22], [22, 20.6], [19.5, 18.6]], ['dirt', 0.9, [27, 21.4], [24, 30], [18, 38], [16.5, 48], [16.5, 68]], ['dirt', 0.7, [21.6, 33.4], [13.4, 30.6]], ['dirt', 0.6, [24.4, 28.6], [34, 28.4], [40, 33]]],
+        ways: { east: { at: [45, 11, 45, 13], to: 'town', into: 'west', out: [42, 12] }, south: { at: [15, 51, 17, 51], to: 'wood', into: 'north', out: [16, 48] }, tubes: { at: [18, 16, 19, 16], to: 'tubes', into: 'out', out: [18, 18] } },
+        kept: [['lm_cinder_kiln', 19, 10], ['relic_4', 39, 5]], clear: [[14, 4, 30, 15], [16, 16, 24, 22], [10, 26, 17, 32]],
+        things: [
+          ['tube', 18, 16], ['bench', 26, 14], ...lamps([41, 14], [32, 9], [31, 17], [37, 17], [22, 18], [29, 24], [14, 45]), sign(30, 20, '↘ Foundry Steps, up the stairs   ↖ The tubes   ↙ Ember wood'), ['camp', 12, 28], ['stump', 11, 30], ['stock', 14, 27, { kind: 1 }], chest(41, 35), rock('fire_rock', 39, 36), rock('obsidian', 42, 37, 1), ore(41, 8), ore(23, 24), ore(40, 24, 1), crystal(43, 27), crystal(16, 13, 1), rock('columns', 27, 37, 0), rock('columns', 28, 39, 1), rock('columns', 26, 40, 2), ['fire_cactus', 18, 44, CACTUS], ['old_wreck', 35, 45],
+        ],
+        woods: [...grow(back(46, 52), 0.34, SPIRES), ...grow(front(46, 52), 0.3), [0, 0, 45, 5, 0.24, SPIRES, 0.7], [0, 6, 10, 22, 0.24, SPIRES, 0.6], [36, 0, 45, 9, 0.2, SPIRES, 0.8], [0, 36, 14, 51, 0.16, TREES, 1.1], [20, 42, 45, 51, 0.16, TREES, 1.1], [36, 18, 45, 32, 0.14, SLAG, 1], [8, 18, 45, 51, 0.03, SLAG, 1], [0, 0, 45, 51, 0.07, LOW, 0.3], [-15, 17, 60, 66, ...CRUST], [0, 0, 45, 51, ...CRACKS]],
+      },
+      // The cave under the kiln. Its rule: plates lie over the flow, sink into it and come up again, so one waits for the way; and a side vent burns by
+      // day and is cool at night. Nobody is ever caught on a plate: it stays up until they are over.
+      tubes: {
+        name: 'The lava tubes', about: 'Red light from below. The floor moves: wait for it.', ikind: 'cave', below: { name: 'The lava tubes', enter: 'The plates sink into the lava and come up again. One that glows is about to go.', tint: [16, 6, 6, 0.42] }, earth: 'cinder_cave', cave: 1, fleeting: 1, at: [0, 0], top: 0, seed: 12, w: 31, h: 29, rim: 4, sight: [1, 1, 30, 29], stairs: [], paths: [], start: { x: 7.5, y: 24 },
+        rows: [
+          '###############################', '###############################', '###############......##########', '#############............######', '#############.............#####', '##############............#####', '##################==.==..######', '##################==.==..######', '#################......########',
+          '######......#####.......#######', '#####........####........######', '#####............==.......#####', '#####............==.......#####', '#####........####.........#####', '######......#####........######', '#######....########...#########', '#######.==.#########..#########', '#######.==.#########..#########', '#######....########....########',
+          '######......######.....########', '#####........#####.....########', '#####.........#####...#########', '#####.........#################', '#####........##################', '######.....####################', '######.....####################', '#######..######################', '###############################', '###############################',
+        ],
+        streams: [[0.95, [3, 17], [15, 17]], [0.95, [18, 9.4], [18, 14.6]], [0.95, [12, 7], [27, 7]]], kept: [['relic_2', 15, 3]], woods: [],
+        things: [
+          ['sill', 7, 26], ['torch', 5, 23], ['torch', 12, 21], ['fang', 13, 22, { kind: 0 }], ore(5, 20), ore(12, 19, 1), ['fang', 5, 10, { kind: 1 }], ore(6, 14), crystal(11, 9), ['stock', 7, 9, { kind: 1 }], ['torch', 12, 13], ['fang', 24, 10, { kind: 0 }], ore(25, 12, 1), crystal(24, 14, 1), ['torch', 17, 10], ['camp', 21, 10],
+          chest(19, 20), crystal(22, 18), ['torch', 20, 3], ['fang', 25, 4, { kind: 1 }], chest(24, 3), ore(14, 5), crystal(17, 5), crystal(18, 5, 1),
+        ],
+        ways: { out: { at: [7, 26, 8, 26], to: 'kilns', into: 'tubes', out: [7, 24] } },
+        // Each crossing: its tiles, and when in its round of `turn` seconds it begins to lie; `lies` seconds long, the last `soon` of them it already glows.
+        rule: {
+          turn: 7, lies: 4.2, soon: 1.1, vent: [[20, 16], [21, 16]],
+          plates: [[0, [[8, 16], [9, 16], [8, 17], [9, 17]]], [2, [[17, 11], [18, 11], [17, 12], [18, 12]]], [0.5, [[18, 6], [19, 6], [18, 7], [19, 7]]], [4, [[21, 6], [22, 6], [21, 7], [22, 7]]]],
+          tick({ R, t, hour, stand, mem, say, x, y }) {
+            for (const [from, tiles] of R.plates) { const at = (t + R.turn - from) % R.turn, now = at > R.lies ? ['plate_sunk'] : ['plate', at > R.lies - R.soon ? 1 : 0]; for (const [a, b] of tiles) stand['plate' + a + '_' + b] = [now[0], a, b, { kind: now[1] || 0 }]; }
+            const cool = hour >= 20 || hour < 6; R.vent.forEach(([a, b]) => { stand['vent' + a] = [cool ? 'vent' : 'vent_fire', a, b, {}]; });
+            if (!cool && !mem.told && Math.hypot(x - 21, y - 14.5) < 2) { mem.told = 1; say('Too hot by day. At night it may cool.'); }
+          },
+        },
+      },
+      // Burnt trunks with the fire still in them, close together: those who stayed, walking into their pool, and the hall the ash came down on.
+      wood: {
+        name: 'The Ember Wood', about: 'It crackles, very quietly, on all sides.', at: [-22, -80], w: 50, h: 60, seed: 48, rim: 16, sight: [-12, -12, 60, 70], top: 1.4,
+        rects: [['^', 22, 0, 49, 7], ['^', 0, 0, 5, 34], ['=', 19, 25, 23, 27]], stairs: [],
+        streams: [[1.1, [21, 8.4], [20.6, 18], [21, 30], [20, 38], [18.6, 42]], [2.7, [12.6, 43.2], [16.4, 43.8]]], paths: [
+          ['dirt', 0.9, [16.5, -16], [16.5, 8], [14, 18], [15, 26.5], [26, 26.5], [31, 34], [33, 46], [32.5, 76]], ['dirt', 0.9, [32, 43], [40, 44.5], [66, 44.5]], ['dirt', 0.8, [27, 27.6], [36, 21], [40.5, 13]], ['dirt', 0.8, [32.8, 47], [24, 48], [17, 47.6]], ['dirt', 0.6, [36, 21.4], [43, 27], [44, 32]],
+        ],
+        ways: { north: { at: [15, 0, 17, 0], to: 'kilns', into: 'south', out: [16, 3] }, east: { at: [49, 43, 49, 45], to: 'road', into: 'west', out: [46, 44] }, south: { at: [31, 59, 33, 59], to: 'home', into: 'wood', out: [32, 56] } },
+        kept: [['lm_cinder_statue', 15, 37], ['door_ruin1', 40, 11], ['relic_7', 9, 22]], clear: [[10, 32, 20, 48], [37, 8, 44, 15], [40, 30, 47, 37], [7, 19, 11, 24]],
+        things: [
+          ...lamps([18, 6], [30, 54], [35, 42], [18, 24], [46, 42], [38, 14]), sign(35, 48, '↗ Kiln flats   ↘ The slag stair   ↙ Home'), ['parapet', 19, 24], ['parapet', 19, 28, { kind: 1 }], ['bench', 20, 46], ['camp', 43, 33], chest(45, 34), ['stump', 42, 35], ['stump', 26, 40], ['fire_cactus', 26, 18, CACTUS], ['bush', 11, 27, POD], ['bush', 12, 29, POD], ore(9, 12), ore(47, 11, 1), rock('columns', 10, 9, 0), rock('columns', 11, 11, 2), chest(6, 53), ['stock', 8, 54, { kind: 2 }], chest(8, 45), ['torch', 12, 39], ['torch', 19, 39],
+        ],
+        woods: [...grow([...back(50, 60), ...front(50, 60)], 0.44), [0, 0, 5, 34, 0.4, SPIRES, 0.6], [22, 0, 49, 7, 0.36, SPIRES, 0.6], [6, 1, 49, 59, 0.24, ['ember_tree', 'ember_tree', 'ember_tree', 'thorn', 'char_spire'], 1.1], [6, 1, 49, 59, 0.16, ['fern', 'fern', 'sedge', 'wild'], 0.3], [6, 8, 26, 50, ...CRUST]],
+      },
+      // The lake that cooled to glass at its edges. The organ keeps the low note of its fall; the hauler lies where it came down, and at the far side,
+      // between the smoking peak and the rock, the vault.
+      shore: {
+        name: 'The Glass Shore', about: 'Black glass, and a low note that never stops.', at: [90, -106], w: 60, h: 64, seed: 42, rim: 16, sight: [-12, -14, 70, 74], top: 1.7, outlook: [27, 47, 1.6, 0.75, 120],
+        rects: [['^', 0, 0, 59, 5], ['^', 14, 6, 59, 8], ['=', 28, 16, 33, 18], ['=', 52, 40, 56, 45]], stairs: [],
+        peaks: [[5, -5, 3.4, 6], [16, -6, 4, 6], [27, -5, 3.2, 5.5], [38, -6, 4.8, 6.5], [50, -5, 3.6, 6], [-5, 3, 3, 5], [-8, -9, 6.5, 10], [10, -12, 6, 9], [30, -12, 6.5, 10], [48, -12, 7.5, 11]], falls: [[29, 31, 9, 0, 1.7], [29.2, 30.8, -1.2, 1.7, 4]],
+        streams: [[1, [30, -7], [30.2, 4], [30, 9.4]], [1.9, [30, 10.6], [30, 11]], [1.2, [30, 11], [31, 17], [30, 24]], [5.6, [26, 32], [36, 30]], [3.4, [38, 33], [43, 36]], [1.3, [43, 36], [48, 41], [58, 43.4], [74, 46]]],
+        paths: [
+          ['dirt', 0.9, [-16, 56.5], [8, 56.5], [18, 50], [27, 45], [38, 45.4], [40, 55]], ['dirt', 0.9, [-16, 12.5], [6, 12.6], [14, 17], [17, 25], [16, 36], [19, 49]], ['dirt', 0.8, [14, 17], [23.5, 14.4], [26.6, 14]], ['dirt', 0.8, [38, 45.4], [46, 50], [54, 48], [54.5, 37], [52, 26], [44, 19.6], [37.5, 17.5], [27, 17.5], [15.6, 19]], ['dirt', 0.8, [37.5, 17.5], [37.6, 12.6]], ['dirt', 0.6, [46.6, 20.6], [49.4, 18.4]],
+        ],
+        ways: { town: { at: [0, 11, 0, 13], to: 'town', into: 'east', out: [3, 12] }, road: { at: [0, 55, 0, 57], to: 'road', into: 'east', out: [3, 56] } },
+        kept: [['lm_cinder_organ', 21, 11], ['lm_cinder_peak', 49, 16], ['door_wreck1', 40, 52], ['door_cave2', 37, 10], ['relic_5', 18, 15]], clear: [[16, 8, 28, 15], [34, 8, 41, 14], [44, 9, 54, 20], [36, 48, 44, 56], [24, 43, 30, 49]],
+        things: [
+          ...lamps([4, 10], [4, 54], [16, 47], [12, 14], [36, 47], [41, 16]), sign(20, 52, '↖ The slag stair   ↗ Foundry Steps   ↘ The wreck'), ['parapet', 30, 15], ['parapet', 30, 19, { kind: 1 }], ['parapet', 51, 42, { turn: 1 }], ['parapet', 57, 42, { turn: 1, kind: 1 }], ...[[7, 14], [9, 17], [12, 20, 1], [5, 9, 2], [19, 26], [20, 34, 1], [18, 30, 2], [24, 38], [31, 38, 1], [35, 38, 2], [36, 23], [40, 29, 1], [44, 31], [46, 35, 2], [5, 52, 1], [10, 53], [13, 48, 2], [33, 21, 2], [48, 24], [6, 20, 2]].map(([x, y, kind]) => ['glass_sheet', x, y, { kind }]), ['bench', 26, 48], ['stock', 36, 53, { kind: 2 }], ['stock', 44, 54, { kind: 0 }], crystal(10, 28), crystal(11, 30, 1), crystal(18, 40, 1), crystal(50, 34), rock('obsidian', 19, 22, 0), rock('obsidian', 20, 24, 1), rock('obsidian', 15, 42, 2), rock('obsidian', 46, 29, 0), rock('obsidian', 45, 27, 1), ore(56, 14), ore(56, 27, 1), chest(6, 33), chest(56, 60), chest(55, 19), ['fire_cactus', 53, 21, CACTUS], ['fire_cactus', 55, 21, CACTUS], ['bench', 24, 17], ['old_wreck', 5, 36],
+        ],
+        woods: [...grow(back(60, 64), 0.34, SPIRES), ...grow(front(60, 64), 0.24), [0, 0, 59, 8, 0.3, SPIRES, 0.6], [1, 18, 13, 52, 0.14, TREES, 1.2], [8, 58, 36, 63, 0.24, TREES, 1.1], [44, 56, 59, 63, 0.2, TREES, 1.1], [6, 14, 59, 62, 0.05, ['obsidian', 'columns', 'boulder'], 1], [0, 6, 59, 63, 0.06, LOW, 0.3], [-15, 9, 74, 78, ...CRUST], [0, 0, 59, 63, ...CRACKS]],
       },
     },
   };
@@ -8473,7 +8690,7 @@ const BldgRig = (() => {
   // ── buildings ───────────────────────────────────────────────────────────
   // Units are hero heights. x is measured from the door, z = 0 is the front edge of the
   // footprint, walls stand a little behind it. fw, fh: footprint in tiles; left: tiles left of the door.
-  // as: the building of Mira whose place it takes on its own world (land_pieces.js, modelOf); what turns on that one turns on it as well.
+  // as: the building of Mira whose place it takes on its own world (land_pieces.js, modelOf); what turns on that one turns on it as well, unless it has its own.
   const clays = (...l) => l.map(c => M(c, 'clay', { g: 0.3, wear: 0.6, j: 0.055 })), MUSTARD = clays(0xd9a441, 0xcf9838, 0xe3b255), PLUM = clays(0xa8485a, 0x9b3f52, 0xb45566), SLATE = clays(0x6d6a72, 0x625f68, 0x7a777e), MOSS = clays(0x8f9a4c, 0x7f8c42, 0xa3a858), NIGHT = clays(0x4c5f8c, 0x43557f, 0x586c9a), BERRY = clays(0x9a4458, 0x8c3a4e, 0xa85266), FIR = clays(0x3f7070, 0x376464, 0x4a7e7c), EMBER = clays(0xa8573a, 0x9a4c32, 0xb56445);
   const metal = (g, ...l) => l.map(c => M(c, 'metal', { g, wear: 0.35, j: 0.05 })), COPPER = metal(0.55, 0xb8683c, 0xa65a33, 0xc67c50), BLOCK = M(0x4a434b, 'stone', { j: 0.06 }), RUSTED = metal(0.35, 0x8c4a34, 0x7a3f2d, 0x9c5a40), PLATE = metal(0.5, 0x4a454e, 0x3d3942, 0x58525c), DECK = { deck: M(0x2a262b, 'stone'), r: 0.05 }, STEEL = M(0x9299a2, 'metal', { g: 0.7, wear: 0.3 });
   const SILVER = [0xa9b4ba, 0x98a4ab, 0xb6c0c5].map(c => M(c, 'metal', { g: 0.75, wear: 0.15 })), FOLIAGE = [0x5cab5c, 0x74bb60, 0x4a9a5e, 0x90c968].map(c => M(c, 'leaf'));
@@ -8641,6 +8858,30 @@ const BldgRig = (() => {
         roof: { axis: 'z', s: 'gambrel', rise: 0.84, prof: q => gambrel(q) * 1.08, parts: [[0, 0.555], [0.555, 1]], over: 0.13, front: 0.13, sag: 0.02, trim: STEEL, vw: 0.07, rw: 0.055, c: COPPER } }],
       door: { s: 'barn', w: 1.0, h: 1.24, c: M(0x7a3f2d, 'metal', { j: 0.08, g: 0.3 }), frame: STEEL },
       props: [['loft', 0, 1.74], ['corner', 1.08, 1.38], ['hay', 0.92, 0.16, 0.34], ['pile', -0.94, 0.16, 0.16, 'coal'], ['lantern', 0, 1.56, 0.18, 0.14], ['strips', [-0.8, 1.24, 0.05, 0.36], [0.8, 1.24, 0.05, 0.36]]] },
+    // Power from the mountain: a fan in the hot wind, a wheel in the lava, a house over a vent.
+    cinder_fan: { world: 'cinder', as: 'mira_windmill', name: 'Heat fan', w: 2.6, fw: 3, fh: 3, left: 1, seed: 195,
+      blocks: [{ x: 0, z: -0.3, w: 1.0, h: 0.86, d: 1.0, wall: 'block', c: BLOCK, holes: [[-0.28, 0.28, -1, 0.74]], roof: { s: 'flat', rise: 0.16, c: PLATE, ...DECK } }], door: { s: 'iron', w: 0.5, h: 0.7, z: -0.3 }, props: [['lantern', 0.42, 0.72, -0.14, 0.12], ['barrel', 0.8, -0.1, 0.8, 'coal']],
+      draw(k, W) { const leg = q => [[q[0] * 0.44, 0.86, -0.8 + q[1] * 0.44], [q[0] * 0.13, 2.9, -0.8 + q[1] * 0.13]], Q = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (const q of Q) k.tube(STEEL, leg(q), 0.045, { sq: 1 }); for (const h of [0.12, 0.42, 0.72]) Q.forEach((q, i) => { const [a, b] = [leg(q), leg(Q[(i + 1) % 4])].map(([p, r]) => p.map((v, j) => v + (r[j] - v) * h)); k.tube(W.iron, [a, b], 0.026, { sq: 1 }); }); k.box(COPPER[0], [0, 3.0, -0.76], [0.34, 0.3, 0.62], 0.08, null, 3); },
+      turn: { at: [0, 3.0, -0.4], side: 0, rate: 0.9, draw(k, W) { for (let i = 0; i < 6; i++) k.at([0, 0, 0], () => k.box(COPPER[i % COPPER.length], [0, 0.6, 0], [0.26, 0.92, 0.04], 0.018, [0, 0.45, 0], 2), [0, 0, i / 6 * TAU]); k.lathe(STEEL, [0, 0, 0], [[0.15, -0.05], [0.15, 0.05], [0.06, 0.13], [0, 0.14]], { rot: [PI / 2, 0, 0], seg: 14 }); } } },
+    cinder_wheel: { world: 'cinder', as: 'land_mill', name: 'Lava wheel', w: 2.6, fw: 3, fh: 2, left: 1, seed: 196,
+      blocks: [{ x: -0.12, w: 1.7, h: 1.3, d: 1.36, wall: 'block', c: BLOCK, windows: [{ x: 0.5, y: 0.9, w: 0.3, h: 0.2, s: 'slit' }], roof: { axis: 'x', s: 'seam', rise: 0.62, c: RUSTED, trim: STEEL }, chimney: { x: -0.6, z: -0.9, y0: 1.4, y1: 2.5, w: 0.3, c: M(0x857a74, 'stone', { j: 0.1 }) } }], door: { s: 'iron', x: -0.12, w: 0.6, h: 1.1 }, props: [['steps', -0.12, 0.0, 0.66, 1, 0.07], ['lantern', 0.33, 1.2, 0.12, 0.12], ['barrel', -0.86, 0.1, 0.85, 'coal']],
+      draw(k) { for (const z of [-1.3, -0.1]) k.tube(STEEL, [[1.18, -0.3, z], [1.18, 0.62, z]], 0.06, { sq: 1 }); k.tube(STEEL, [[0.7, 0.62, -0.7], [1.3, 0.62, -0.7]], 0.07); k.tube(STEEL, [[1.18, 0.62, -1.36], [1.18, 0.62, -0.04]], 0.05, { sq: 1 }); },
+      turn: { at: [1.24, 0.62, -0.7], side: 1, rate: -0.35, draw(k, W) { for (const r of [0.66, 0.4]) k.tube(W.iron, range2(25, i => [cos(i / 24 * TAU) * r, sin(i / 24 * TAU) * r, 0]), 0.04, { sq: 1, seg: 48 }); for (let i = 0; i < 9; i++) k.at([0, 0, 0], () => { k.tube(STEEL, [[0, 0.05, 0], [0, 0.68, 0]], 0.028, { sq: 1 }); k.box(W.iron, [0, 0.68, 0.02], [0.24, 0.18, 0.08], 0.02); k.box(M(0xff6a1e, 'glow', { glow: 0.9, j: 0 }), [0, 0.74, 0.05], [0.18, 0.06, 0.06], 0.02); }, [0, 0, i / 9 * TAU]); k.lathe(STEEL, [0, 0, 0], [[0.1, -0.04], [0.1, 0.05], [0, 0.07]], { rot: [PI / 2, 0, 0], seg: 12 }); } } },
+    cinder_vent: { world: 'cinder', as: 'land_sun_house', name: 'Vent house', w: 2.6, fw: 3, fh: 2, left: 1, seed: 197,
+      blocks: [{ x: -0.34, w: 1.24, h: 1.16, d: 1.3, wall: 'block', c: BLOCK, windows: [{ x: 0.36, y: 0.8, w: 0.24, s: 'round', b: 0.05 }], roof: { s: 'flat', rise: 0.18, c: PLATE, ...DECK } }], door: { s: 'iron', x: -0.5, w: 0.54, h: 1.0 }, props: [['steps', -0.5, 0.0, 0.6, 1, 0.07], ['lantern', -0.06, 1.06, 0.14, 0.12]],
+      draw(k, W) { k.lathe(COPPER[0], [0.74, 0, -0.62], [[0.44, -0.02], [0.46, 0.5], [0.44, 0.8], [0.34, 1.04], [0.16, 1.2], [0.13, 1.24], [0.13, 1.9], [0.17, 1.94], [0.12, 1.96], [0, 1.9]], { seg: 24 }); for (const y of [0.2, 0.62]) k.lathe(STEEL, [0.74, y, -0.62], [[0.46, -0.035], [0.485, -0.02], [0.485, 0.02], [0.46, 0.035]], { seg: 24 }); k.tube(STEEL, [[0.4, 0.96, -0.5], [0.2, 1.42, -0.46], [-0.2, 1.42, -0.46], [-0.3, 1.2, -0.46]], 0.06, { seg: 10 }); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; k.box(M(0xff6a1e, 'glow', { glow: 0.95, j: 0 }), [0.74 + sin(a) * 0.45, 0.07, -0.62 + cos(a) * 0.45], [0.12, 0.07, 0.05], 0.02, [0, a, 0]); } k.light([0.74, 0.14, -0.1], W.hotLight, 0.5); k.vent([0.74, 1.95, -0.62]); } },
+    // Its own by the wayside: an inn under two smoking pots, a hut half in the slag, a mill whose fan has stopped.
+    cinder_way_inn: { world: 'cinder', as: 'way_inn', name: 'Inn', w: 2.8, fw: 3, fh: 2, left: 1, seed: 198, passing: 1,
+      blocks: [{ x: 0, w: 2.06, h: 1.5, d: 1.4, wall: 'block', c: BLOCK, holes: [[-0.36, 0.36, -1, 1.24]], windows: [{ x: -0.72, y: 0.9, w: 0.34, h: 0.34 }, { x: 0.72, y: 0.9, w: 0.34, h: 0.34 }, { x: 0, y: 1.96, w: 0.3, s: 'round', b: 0.06 }], roof: { axis: 'z', s: 'seam', rise: 1.06, over: 0.2, front: 0.18, c: RUSTED, trim: STEEL }, chimney: { x: 0.62, z: -0.9, y0: 1.5, y1: 2.8, w: 0.34, c: M(0x857a74, 'stone', { j: 0.1 }), hot: M(0xff5a1c, 'glow', { glow: 1 }) } }],
+      door: { s: 'arch', w: 0.66, h: 1.2, c: M(0xa04a2c, 'wood') }, props: [['steps', 0, 0.0, 0.8, 1, 0.07], ['mug', -0.98, 1.4, 0.14], ['festoon', 0.96, 1.36, 0.2], ['barrel', -0.8, 0.16, 1.0], ['barrel', 0.78, 0.14, 0.85], ['pile', 1.06, 0.14, 0.14, 'coal'], ['lantern', 0.46, 1.16, 0.18, 0.14]] },
+    cinder_way_hut: { world: 'cinder', as: 'way_hut', name: 'Hut', w: 2.2, fw: 3, fh: 2, left: 1, seed: 199, passing: 1,
+      blocks: [{ x: 0, w: 1.6, h: 1.16, d: 1.3, wall: 'block', c: BLOCK, windows: [{ x: 0.55, y: 0.76, w: 0.26, s: 'round', b: 0.05 }], roof: { axis: 'z', s: 'patch', rise: 0.9, over: 0.18, front: 0.18, sag: 0.08, trim: STEEL, c: [...RUSTED, ...PLATE] }, chimney: { x: 0.5, z: -0.9, y0: 1.4, y1: 2.4, w: 0.26, c: M(0x857a74, 'stone', { j: 0.1 }) } }],
+      door: { s: 'plank', w: 0.56, h: 1.06, c: M(0xb8683c, 'wood') }, props: [['steps', 0, 0.02, 0.66, 1, 0.06], ['basalt', [-0.96, -0.1, 0.9, 0.13], [-0.82, 0.08, 0.56, 0.12], [-1.04, 0.12, 0.34, 0.1], [0.98, -0.06, 0.7, 0.12], [0.94, 0.12, 0.3, 0.1]], ['pile', 0.7, 0.2, 0.14, 'coal'], ['lantern', -0.42, 1.12, 0.18]] },
+    cinder_way_mill: { world: 'cinder', as: 'way_mill', name: 'Old stamp mill', w: 2.6, fw: 3, fh: 2, left: 1, seed: 200, passing: 1,
+      blocks: [{ x: 0, w: 1.8, h: 1.76, d: 1.5, wall: 'block', c: BLOCK, windows: [{ x: 0.66, y: 0.94, w: 0.24, h: 0.32 }, { x: -0.62, y: 1.4, w: 0.22, h: 0.24 }], roof: { axis: 'z', s: 'seam', rise: 1.0, over: 0.14, front: 0.12, sag: 0.05, c: RUSTED, trim: STEEL } }],
+      door: { s: 'plank', c: M(0x7d5a44, 'wood') }, props: [['steps', 0, 0.0, 0.7, 1, 0.07], ['basalt', [-1.0, 0.0, 0.5, 0.12], [-0.86, 0.14, 0.3, 0.1]], ['barrel', 0.86, 0.12, 0.85], ['lantern', -0.44, 1.3, 0.12, 0.12]],
+      draw(k, W) { k.tube(STEEL, [[0, 2.2, -0.3], [0, 2.24, 0.26]], 0.09, { sq: 1, up: [0, 1, 0] }); },
+      turn: { id: 'cinder_way_mill_turn', world: 'cinder', seed: 200, air: true, passing: 1, at: [0, 2.24, 0.34], rate: 0.12, draw(k, W) { k.lathe(W.iron, [0, 0, 0], [[0.13, -0.05], [0.13, 0.04], [0.07, 0.1], [0, 0.12]], { rot: [PI / 2, 0, 0], seg: 14 }); range(5, i => k.at([0, 0, 0], () => { const l = [1.2, 1.16, 0.6, 1.2, 1.14][i]; k.box(RUSTED[i % 3], [0, l * 0.55, 0], [0.24, l * 0.86, 0.035], 0.016, [0, 0.4, 0], 2); }, [0, 0, i / 5 * TAU + 0.3])); } } },
     // Sorn's town, for the turned camera: soft clay walls with the beams showing, flat roofs under stretched cloth, scrap metal where a roof must shed; the
     // town hall has a glazed dome.
     sorn_hall: { world: 'sorn', as: 'mira_hall', name: 'Town Hall', w: 3.4, fw: 5, fh: 2, left: 2, seed: 201,
@@ -12135,6 +12376,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HallRig;
     // ── by the wayside (content/wayside.js) ──
     { id: 'way_odda', name: 'Innkeeper', build: 'stout', head: 0.96, freckles: 1, skin: 0xf0b48e, blush: 0xe8664c, hair: { s: 'braid', c: 0xc8622c, tie: 0xe6b542 }, brow: { a: -0.2, w: 1.2, c: 0xa04c22 }, hat: { s: 'wrap', c: 0x4f8f6a }, top: { s: 'shirt', c: 0xe2a63e, roll: 1, cuff: 0xf0c468, collar: 0xf0dcb0 }, apron: 0x3f6f58, legs: { c: 0x6a3f2e }, boots: { c: 0x5a3a28 } },
     { id: 'way_fenn', name: 'Hermit', build: 'slim', h: 0.95, head: 0.96, weathered: 1, skin: 0xc98a62, blush: 0xc8604a, hair: { s: 'swept', c: 0xb8b0a4 }, beard: { s: 'long', c: 0xc8c0b2 }, brow: { a: -0.3, w: 1.7, c: 0xa8a094 }, hat: { s: 'straw', c: 0xb89a58, band: 0x5f7a3c, w: 0.25 }, top: { s: 'robe', c: 0x6a7a44, long: 0.72, wide: 1.3, flare: 0.036, cuff: 0x56643a, pat: soot(0x4c5a30, 0.5) }, belt: { c: 0xb8976a, h: 0.014, y: 0.32 }, legs: { c: 0x6b5236 }, boots: { c: 0x5a4030 }, prop: 'cane', propC: [0x8a5c36] },
+    { id: 'way_berit', name: 'Innkeeper', build: 'stout', h: 1.02, head: 0.94, freckles: 1, skin: 0x8a5a3e, blush: 0xc8583c, hair: { s: 'bun', c: 0x2a201c }, brow: { a: -0.25, w: 1.4, c: 0x2a201c }, hat: { s: 'wrap', c: 0xd8562c }, top: { s: 'shirt', c: 0xe8d2b4, roll: 1, cuff: 0xd8bc98, collar: 0xb8432a }, apron: 0x7a3f2d, legs: { c: 0x3a343c }, boots: { c: 0x4a322a } },
+    { id: 'way_osk', name: 'Glass fisher', build: 'slim', h: 0.92, head: 0.98, weathered: 1, skin: 0xd8a078, blush: 0xc8604a, hair: { s: 'sides', c: 0xe4ded2 }, beard: { s: 'short', c: 0xe4ded2 }, brow: { a: -0.4, w: 1.6, c: 0xd0c8ba }, hat: { s: 'goggles', c: 0xb8683c, strap: 0x3a2a24 }, top: { s: 'coat', c: 0x4a5a68, long: 0.56, flare: 0.03, shirt: 0xd8562c, collar: 0x36424e, lapel: 0x36424e, open: 0.04, cuff: 0x36424e, pat: soot(0x2a2a30, 0.6) }, belt: { c: 0x5a3a28 }, legs: { c: 0x4a3c38 }, boots: { c: 0x3a2c28 } },
     { id: 'way_samira', name: 'Innkeeper', build: 'stout', head: 0.96, skin: 0x9a6242, blush: 0xb8543c, hair: { s: 'braid', c: 0x2a1c18, tie: 0x4f9088 }, brow: { a: -0.2, w: 1.2, c: 0x2a1c18 }, hat: { s: 'wrap', c: 0xc8502e }, top: { s: 'shirt', c: 0x3f8a86, roll: 1, cuff: 0x5fb0a8, collar: 0xf0dcb0 }, apron: 0xe2b050, legs: { c: 0x6a3f2e }, boots: { c: 0x5a3a28 } },
     { id: 'way_idris', name: 'Hermit', build: 'slim', h: 0.95, head: 0.96, weathered: 1, skin: 0x7a4c34, blush: 0x9c4a38, hair: { s: 'swept', c: 0xe0dcd0 }, beard: { s: 'long', c: 0xe8e4d8 }, brow: { a: -0.3, w: 1.7, c: 0xd8d4c8 }, hat: { s: 'wrap', c: 0xe6d6b0 }, top: { s: 'robe', c: 0xb08a58, long: 0.72, wide: 1.3, flare: 0.036, cuff: 0x8f6c40, pat: soot(0x8f6c40, 0.5) }, belt: { c: 0x4f9088, h: 0.014, y: 0.32 }, legs: { c: 0x6b5236 }, boots: { c: 0x5a4430 } },
     // ── Dusk ──
@@ -13202,6 +13445,24 @@ const LandPieces = (() => {
   function fireCactus(k, W, n) { const g = 0x4d7a4c, sty = M((p, u, v) => sin(v * TAU * 9) > 0.35 ? 0x5f8f58 : g, 'clay'), arm = (l, r) => k.tube(sty, l, t => r * (t > 0.85 ? sqrt(max(0.05, 1 - pow((t - 0.85) / 0.16, 2))) : 1), { n: 9, seg: 18 }); arm([[0, -0.03, 0], [0, 0.35, 0], [0, 0.66, 0]], 0.13); for (const [s, y, h] of [[-1, 0.2, 0.46], [1, 0.27, 0.54]]) arm([[s * 0.06, y, 0], [s * 0.21, y + 0.02, 0.01], [s * 0.24, y + 0.11, 0.01], [s * 0.24, h, 0.01]], 0.07); if (n) for (const [x, y, z] of [[0, 0.7, 0], [-0.24, 0.5, 0], [0.24, 0.58, 0], [0.06, 0.5, 0.125], [-0.07, 0.34, 0.125], [0.125, 0.38, 0.05], [-0.12, 0.5, -0.05], [0.03, 0.2, 0.135], [0.1, 0.55, -0.1]]) ember(k, [x, y, z], 0.038, 1); }
   // The lamp of the terraces: an iron post, a cage, a coal that does not go out.
   const cage = (k, W) => { k.box(STONE[1], [0, 0.06, 0], [0.3, 0.16, 0.3], 0.04, null, 2); k.tube(W.iron, [[0, 0.1, 0], [0, 0.92, 0]], t => 0.05 - 0.015 * t, { seg: 8 }); k.lathe(W.steel, [0, 0.9, 0], [[0.05, -0.04], [0.15, 0.02], [0.15, 0.06], [0, 0.06]], { seg: 12 }); k.blob(M(0xff7a24, 'glow', { glow: 0.95, j: 0 }), [0, 1.08, 0], [0.1, 0.12, 0.1], { n: 0.25, u: 8, v: 10 }); each(6, i => { const a = i / 6 * TAU, x = cos(a), z = sin(a); k.tube(W.iron, [[x * 0.13, 0.94, z * 0.13], [x * 0.16, 1.1, z * 0.16], [x * 0.11, 1.26, z * 0.11]], 0.016, { seg: 5 }); }); k.lathe(M(0xb8683c, 'metal', { g: 0.5 }), [0, 1.25, 0], [[0.18, 0], [0.18, 0.03], [0.08, 0.11], [0.03, 0.16], [0, 0.17]], { seg: 14 }); k.light([0, 1.08, 0.2], W.lamp, 0.9); };
+  // The rail of a bridge over lava: iron posts and two bars; as parapet.
+  function ironRail(k, W, n) { const z = n ? -0.27 : 0.27, L = U * 2.5 - 0.04; for (const h of [0.2, 0.4]) k.tube(W.iron, [[-L, h, z], [L, h, z]], h > 0.3 ? 0.04 : 0.024, { sq: 1 }); each(7, i => { const x = lerp(-L, L, i / 6), end = i % 6 ? 0 : 1; k.tube(W.steel, [[x, -0.24, z], [x, 0.42 + end * 0.12, z]], end ? 0.06 : 0.034, { sq: 1 }); if (end) k.blob(M(0xb8683c, 'metal', { g: 0.6 }), [x, 0.6, z], [0.065, 0.065, 0.065]); }); k.box(W.iron, [0, 0.02, z], [L * 2, 0.09, 0.1], 0.02); }
+  // What stands at the edge of lava: crusts it threw up, glowing underneath; as reeds.
+  function spatter(k, W, n) { each(4, i => { const a = i * 2.2 + n, r = 0.08 + 0.05 * i, s = 0.13 - 0.018 * i; ember(k, [cos(a) * r, 0.0, sin(a) * r], s * 0.8, i); pebble(k, CHAR, [cos(a) * r, 0.05, sin(a) * r], [s, s * 0.6, s * 0.9]); }); }
+  // A floor plate of the lava tubes, a tile wide. n 0: it lies cool, 1: it glows at the rim, it is about to go.
+  function plate(k, W, n) { const h = U / 2 - 0.02, c = M(n ? 0x7a4a3c : 0x6a6064, 'stone', { j: 0.05 }); k.box(n ? GLOWS[1] : M(0x3a3136, 'stone'), [0, -0.05, 0], [h * 2, 0.08, h * 2], 0.02); k.box(c, [0, 0.0, 0], [h * 1.84, 0.1, h * 1.84], 0.03, null, 2); for (const s of [-1, 1]) k.tube(n ? GLOWS[0] : W.iron, [[-h * 0.6, 0.055, s * h * 0.42], [h * 0.6, 0.055, s * h * 0.42]], 0.016, { sq: 1 }); }
+  // The same, under the flow: only a dark corner of it shows.
+  function plateSunk(k) { const h = U / 2; k.box(M(0xe0481a, 'glow', { glow: 0.5, j: 0 }), [0, -0.05, 0], [h * 2.02, 0.05, h * 2.02], 0.004); k.box(M(0x6a2c1e, 'stone', { j: 0 }), [0, -0.045, 0], [h * 1.5, 0.05, h * 1.5], 0.03); each(2, i => k.blob(M(0xff9a3a, 'glow', { glow: 0.8, j: 0 }), [0.16 - i * 0.3, -0.02, 0.12 - i * 0.22], [0.06, 0.015, 0.045])); }
+  // A crack in the floor that burns, or is out.
+  const vent = lit => k => { each(8, i => { const a = i / 8 * TAU; pebble(k, STONE[i % 3], [cos(a) * 0.27, 0.0, sin(a) * 0.27], [0.1, lit ? 0.08 : 0.05, 0.09]); }); k.lathe(lit ? GLOWS[1] : CHAR, [0, 0, 0], [[0.24, 0.0], [0, 0.03]], { seg: 14 }); if (lit) each(6, i => { const a = i * 2.4, r = i ? 0.12 : 0, h = 0.75 - 0.08 * i; k.tube(M([0xff6a1e, 0xffa52e, 0xffd070][i % 3], 'glow', { glow: 1, j: 0 }), [[cos(a) * r, 0, sin(a) * r], [cos(a) * r * 1.4, h * 0.5, sin(a) * r * 1.2], [cos(a) * r * 0.6, h, sin(a) * r * 0.6]], t => 0.085 * (1 - t * 0.92), { seg: 8, n: 4 }); }); };
+  // A sheet of black glass as the lava left it: broken panes that lie on each other, light at the rims, one or two standing up. Walked over.
+  function glassSheet(k, W, n) { const g = [0x232839, 0x1a1d2b, 0x2e3550, 0x262c44].map(c => M(c, 'ice', { g: 1, j: 0.02 })), rim = M(0x5d6b96, 'ice', { g: 1, j: 0.02 }), shine = M(0xa8b8e0, 'ice', { g: 1, j: 0 }); each(6 - n, i => { const a = i * 2.4 + n, d = i ? 0.24 + 0.075 * i : 0, r = 0.42 - 0.035 * i, at = [cos(a) * d * 1.25, 0.012 + 0.014 * (i % 3), sin(a) * d]; k.at(at, () => { k.lathe(rim, [0, 0, 0], [[r, -0.02], [r, 0.012], [0, 0.012]], { seg: 5 }); k.lathe(g[i % 4], [0, 0.004, 0], [[r * 0.965, 0], [r * 0.95, 0.016], [0, 0.016]], { seg: 5 }); if (i % 2 === 0) for (const q of [0, 1]) k.tube(shine, [[-r * (0.5 - q * 0.2), 0.018, r * (0.1 + q * 0.2)], [r * (0.2 - q * 0.1), 0.018, -r * (0.45 - q * 0.25)]], 0.012 - q * 0.004, { seg: 4 }); }, [0.03 * sin(a), i * 1.3, 0.03 * cos(a)]); }); if (n < 2) each(2 - n, i => k.at([0.42 - i * 0.8, 0, -0.26 + i * 0.1], () => k.lathe(g[2 + i], [0, 0, 0], [[0.11, -0.04], [0.12, 0.2], [0.06, 0.4], [0, 0.5]], { seg: 5 }), [0.2, i, i ? 0.35 : -0.3])); }
+  // A crack in the ground with the fire a long way down in it.
+  function fissure(k, W, n) { const main = [[-0.62, 0.1], [-0.36, -0.06], [-0.12, 0.08], [0.14, -0.04], [0.36, 0.1], [0.62, -0.02]].map(([x, z]) => [x, n % 2 ? -z * 1.4 : z]), [a, b] = main[2 + n % 2], side = [[a, b], [a + 0.14, b - 0.2], [a + 0.1, b - 0.38]], band = (sty, l, y, w) => k.grid(sty, (l.length - 1) * 3, 1, (u, v) => { const t = u * (l.length - 1), i = min(l.length - 2, floor(t)), f = t - i, r = w * (0.12 + sin(PI * min(1, u * 0.94 + 0.03))) * (1 - 2 * v); return [lerp(l[i][0], l[i + 1][0], f), y, lerp(l[i][1], l[i + 1][1], f) + r]; }); for (const l of n < 2 ? [main, side] : [main]) { band(CHAR, l, 0.006, 0.085); band(GLOWS[1], l, 0.014, 0.036); } }
+  // Pipes that carry the mountain's heat from house to house: two of copper on iron feet, a wheel to shut them, a gauge.
+  function pipes(k, W, n) { const c = [0xb8683c, 0x9a5230].map(c => M(c, 'metal', { g: 0.55, wear: 0.4 })), L = U * 1.5; for (const x of [-L * 0.62, L * 0.62]) { k.box(W.iron, [x, 0.13, 0], [0.09, 0.3, 0.42], 0.015); k.box(STONE[1], [x, 0.0, 0], [0.22, 0.08, 0.5], 0.03); } each(2, i => { const y = 0.33 + i * 0.03, z = i ? -0.13 : 0.11, r = i ? 0.075 : 0.1; k.tube(c[i], [[-L, y, z], [L, y, z]], r, { seg: 14 }); for (const x of [-L, -0.36, 0.42, L]) k.lathe(W.steel, [x, y, z], [[r, -0.035], [r * 1.35, -0.03], [r * 1.35, 0.03], [r, 0.035]], { rot: [0, 0, PI / 2], seg: 14 }); }); if (n) { k.tube(W.iron, [[0, 0.4, 0.11], [0, 0.62, 0.11]], 0.025); k.tube(M(0xc8402c, 'clay'), range(13, i => [cos(i / 12 * TAU) * 0.13, 0.63, 0.11 + sin(i / 12 * TAU) * 0.13]), 0.02, { seg: 6 }); each(3, i => k.tube(M(0xc8402c, 'clay'), [[0, 0.63, 0.11], [cos(i * 2.1) * 0.13, 0.63, 0.11 + sin(i * 2.1) * 0.13]], 0.013, { seg: 5 })); } else { k.tube(c[0], [[0.1, 0.4, 0.11], [0.1, 0.8, 0.11]], 0.045, { seg: 10 }); k.lathe(W.steel, [0.1, 0.8, 0.11], [[0.045, 0], [0.075, 0.02], [0.07, 0.07], [0.03, 0.09], [0, 0.05]], { seg: 12 }); } }
+  // Where a lava tube opens: a round throat in ropes of cold lava, red far inside.
+  function tubeMouth(k, W) { const dark = M(0x120a0a, 'cloth', { j: 0, wear: 0, g: 0 }), arc = (r, y, z) => range(15, i => { const a = PI * i / 14; return [cos(a) * r, y + sin(a) * r * 1.15, z]; }); k.plate(dark, [[-0.52, 0], [0.52, 0], ...arc(0.52, 0.3, 0).slice(1, -1).map(p => [p[0], p[1]])], -0.36, 0.05, 0.01); k.plate(M(0xd8481a, 'glow', { glow: 0.55, j: 0 }), [[-0.26, 0], [0.26, 0], ...arc(0.26, 0.14, 0).slice(1, -1).map(p => [p[0], p[1]])], -0.32, 0.03, 0.01); k.box(dark, [0, 0.006, -0.12], [0.96, 0.012, 0.5], 0.002); each(4, i => k.tube(M([0x4a4045, 0x3a3136, 0x57494c, 0x3f353a][i], 'clay', { j: 0.05 }), [[0.56 + i * 0.07, -0.06, -0.3 + i * 0.05 * (i % 2 ? -1 : 1)], ...arc(0.55 + i * 0.075, 0.3 + i * 0.01, -0.28 + (i % 2) * 0.08), [-0.56 - i * 0.07, -0.06, -0.24]], 0.085 + 0.01 * (i % 2), { seg: 9 })); each(10, i => { const s = i % 2 ? 1 : -1; pebble(k, i % 3 ? CHAR : STONE[1], [s * (0.72 + k.jit(0.08)), 0.04 + (i >> 2) * 0.13, 0.02 + k.jit(0.08)], [0.15, 0.1, 0.14]); }); each(3, i => ember(k, [-0.3 + i * 0.3, 0.02, -0.2], 0.03, i)); }
   // ── Sorn's own: what lives on little water, and stone laid down in bands ──
   const HUSK = M(0xa9794c, 'clay', { j: 0.05 }), SAGE = [0x7d8f42, 0x93a44e, 0xa6b45c], CACT = [0x4f8a4c, 0x63a05a];
   // Flat as a table: the shade is all it gives.
@@ -13631,6 +13892,8 @@ const LandPieces = (() => {
     kiln: { size: [4, 4], left: 1, high: 3.0, worn: 0.4, glow: [0xff6a1e, 0.5, 3.4], model: back('cinder_kiln', 0.2) }, ember_peak: { size: [7, 6], left: 3, high: 3.0, worn: 0, glow: [0xff6a1e, 0.3, 4], model: back('cinder_peak', 0.4, -0.35) }, stayers: { size: [3, 3], left: 1, high: 3.6, worn: 0.4, model: back('cinder_statue', 0.2) }, stone_organ: { size: [7, 3], left: 3, high: 3.0, worn: 0, glow: [0xff6418, 0.3, 3.6], model: back('cinder_organ', 0.3, -0.35) },
     ember_tree: { node: TREE, size: [1, 1], girth: 0.24, mid: 1, many: 2, high: 0.9, crown: [1.8, 0.8], dust: 0, draw: emberTree }, thorn: { node: TREE, size: [1, 1], girth: 0.22, mid: 1, high: 0.9, crown: [1.4, 0.7], dust: 0, draw: thorn }, char_spire: { node: TREE, size: [1, 1], girth: 0.2, mid: 1, crag: 1, high: 0.8, crown: [1.2, 0.4], dust: 0, draw: charSpire },
     columns: { node: { node: 'rock', name: 'Rock' }, size: [1, 1], girth: 0.34, mid: 1, many: 3, high: 0.5, worn: 0, draw: columns }, fire_rock: { node: { node: 'rock', name: 'Rock' }, size: [1, 1], girth: 0.34, mid: 1, many: 3, high: 0.4, worn: 0, dust: 0.6, draw: fireRock }, obsidian: { node: { node: 'rock', name: 'Rock' }, size: [1, 1], girth: 0.32, mid: 1, many: 3, high: 0.5, worn: 0, dust: 0, draw: obsidian }, fire_cactus: { size: [1, 1], girth: 0.3, mid: 1, many: 2, high: 0.5, worn: 0.3, dust: 0, draw: fireCactus },
+    glass_sheet: { size: [3, 2], mid: 1, many: 3, high: 0.3, worn: 0, walk: 1, dust: 0, draw: glassSheet }, fissure: { size: [2, 1], mid: 1, many: 3, high: 0.05, worn: 0, walk: 1, dust: 0, draw: fissure }, pipes: { size: [3, 1], mid: 1, many: 2, high: 0.5, worn: 0.3, dust: 0, draw: pipes },
+    plate: { size: [1, 1], mid: 1, many: 2, high: 0.05, worn: 0, walk: 1, dust: 0, draw: plate }, plate_sunk: { size: [1, 1], mid: 1, high: 0.05, worn: 0, dust: 0, glow: [0xff6a1e, 0.1, 1.5], draw: plateSunk }, vent: { size: [1, 1], mid: 1, high: 0.1, worn: 0, walk: 1, dust: 0, draw: vent(0) }, vent_fire: { size: [1, 1], mid: 1, high: 0.8, worn: 0, dust: 0, glow: [0xff7a24, 0.5, 3], draw: vent(1) }, tube: { size: [2, 1], mid: 1, high: 1.2, worn: 0.8, walk: 1, dust: 0, glow: [0xff6a1e, 0.4, 2.2], draw: tubeMouth },
     // Sorn
     waiting_ship: { size: [5, 3], left: 2, high: 2.2, worn: 0, model: back('sorn_ship', 0.1, -0.14) }, great_valve: { size: [5, 3], left: 2, high: 2.4, worn: 0.3, glow: [0x6fd0dc, 0.2, 2.4], model: back('sorn_valve', 0.2) }, windgate: { size: [7, 2], left: 3, open: [3], high: 3.0, worn: 0.4, model: back('sorn_arch', 0, 0.3) }, long_bones: { size: [6, 6], left: 2, high: 2.0, worn: 0.3, model: back('sorn_bones', 0.4, 0.33) },
     acacia: { node: TREE, size: [1, 1], girth: 0.2, mid: 1, high: 1.0, crown: [1.6, 1.0], dust: 0, draw: acacia }, cactus: { node: TREE, size: [1, 1], girth: 0.34, mid: 1, many: 2, crag: 1, high: 0.8, crown: [1.0, 0.4], worn: 0, dust: 0, draw: cactus }, joshua: { node: TREE, size: [1, 1], girth: 0.22, mid: 1, high: 0.9, crown: [1.6, 0.6], dust: 0, draw: joshua }, palm: { node: TREE, size: [1, 1], girth: 0.2, mid: 1, many: 2, high: 1.0, crown: [1.9, 0.7], dust: 0, draw: palm },
@@ -13658,7 +13921,7 @@ const LandPieces = (() => {
     ...Object.fromEntries(Object.keys(COVERS).map(id => [id, { size: [1, 1], mid: 1, high: 0.05, walk: 1, draw: COVERS[id] }])), ...Object.fromEntries(Object.keys(VINES).map(id => [id, { size: [1, 1], mid: 1, high: 0.05, walk: 1, over: 1, draw: VINES[id] }])),   // over: over the crop, not under it
   };
   // What a world draws in its own way under the name it has everywhere: [draw, how much dust lies on it].
-  const SHAPES = { dusk: { pine: [snowPine, 0], lamp: [stoneLantern(0), 0], torch: [stoneLantern(1), 0], mouth: [snowMouth, 0.7], vault: [vault(-0.36), 0] }, cinder: { lamp: [cage, 0], torch: [cage, 0], vault: [vault(-0.24), 0] }, sorn: { lamp: [sunLamp, 0], mouth: [sandMouth, 0], vault: [vault(-0.24), 0] }, vesper: { lamp: [caneLamp, 0], torch: [caneLamp, 0], fence: [caneFence, 0], mouth: [rootMouth, 0.6], vault: [vault(-0.24), 0] }, selene: { lamp: [dustLamp, 0], torch: [dustLamp, 0], fence: [whiteFence, 0], bench: [whiteBench, 0.4], flowers: [pots, 0], vault: [vault(-0.24), 0] } };
+  const SHAPES = { dusk: { pine: [snowPine, 0], lamp: [stoneLantern(0), 0], torch: [stoneLantern(1), 0], mouth: [snowMouth, 0.7], vault: [vault(-0.36), 0] }, cinder: { lamp: [cage, 0], torch: [cage, 0], parapet: [ironRail, 0], reeds: [spatter, 0], vault: [vault(-0.24), 0] }, sorn: { lamp: [sunLamp, 0], mouth: [sandMouth, 0], vault: [vault(-0.24), 0] }, vesper: { lamp: [caneLamp, 0], torch: [caneLamp, 0], fence: [caneFence, 0], mouth: [rootMouth, 0.6], vault: [vault(-0.24), 0] }, selene: { lamp: [dustLamp, 0], torch: [dustLamp, 0], fence: [whiteFence, 0], bench: [whiteBench, 0.4], flowers: [pots, 0], vault: [vault(-0.24), 0] } };
   const defs = {}, own = {}; for (const id in BldgRig.DEFS) { const D = BldgRig.DEFS[id]; if (D.as) own[D.as + D.world] = id; }
   const dressed = (world, much) => { const D = DRESS[world]; return D && { dye: D.dye, dust: much ? [...D.dust.slice(0, 3), D.dust[3] * much] : null }; };
   function modelOf(id, many, world) {
@@ -13718,11 +13981,11 @@ const LandRig = (() => {
   const turn = (v, q) => q ? [-v[2], v[1], v[0]] : v, VIEWS = [0, 1].map(q => ({ id: 'land' + q, right: turn(V.right, q), up: turn(V.up, q), eye: turn(V.eye, q), sun: turn(SUN, q), soft: 0.07 }));
 
   // ── the ground's colours ────────────────────────────────────────────────
-  // grass: the body of it, where the sun has bleached it, in the hollows · earth: light, dark · stone: three of the paving, its joints · rock: light, dark · soil · water: by the bank, deep · ice: by the bank, two of its middle · the haze it fades into · foam: the light on its water, times this · snow: from how high the mountains carry it, units
+  // grass: the body of it, where the sun has bleached it, in the hollows · earth: light, dark · stone: three of the paving, its joints · rock: light, dark · soil · water: by the bank, deep · ice: by the bank, two of its middle · the haze it fades into · foam: the light on its water, times this · hot: its water is fire, and lights the night in this colour · snow: from how high the mountains carry it, units
   const GROUNDS = {
     mira: { grass: [0x769448, 0x8da854, 0x5f8044], earth: [0xb98d5e, 0x9f7449], stone: [0xb4a792, 0xa0927e, 0xc6b9a2, 0x7a6a4e], rock: [0xb7a68c, 0x94826a], soil: [0x7a4c30], water: [0x5fb0a8, 0x2f7f8c], haze: 0xb4c6c6 },
     mira_cave: { grass: [0x3f8a6c, 0x58ab84, 0x2f6f58], earth: [0x7d7062, 0x63574c], stone: [0x8d8274, 0x776c60, 0x9d9284, 0x40372f], rock: [0x8a7c6e, 0x5e5247], soil: [0x3a2c22], water: [0x3fa4a4, 0x1c5f72], haze: 0x050408 },
-    cinder: { grass: [0x51474a, 0x685b5b, 0x37302f], earth: [0x7a5546, 0x604135], stone: [0x655a5c, 0x544a4d, 0x786b6b, 0xd8561e], rock: [0x5e5054, 0x3e3439], soil: [0x3a2826], water: [0xff9a3c, 0xc03a16], haze: 0x7c5e54, foam: [1.35, 0.95, 0.5], snow: 99 },
+    cinder: { grass: [0x51474a, 0x685b5b, 0x37302f], earth: [0x7a5546, 0x604135], stone: [0x655a5c, 0x544a4d, 0x786b6b, 0xd8561e], rock: [0x5e5054, 0x3e3439], soil: [0x3a2826], water: [0xff9a3c, 0xc03a16], haze: 0x7c5e54, foam: [1.35, 0.95, 0.5], snow: 99, hot: [1, 0.42, 0.14] },
     cinder_cave: { grass: [0x5c4440, 0x76544c, 0x45332f], earth: [0x74564a, 0x594038], stone: [0x80706c, 0x6a5c59, 0x948480, 0x382b29], rock: [0x7a6058, 0x4e3c38], soil: [0x33201c], water: [0xff8a30, 0xa82f12], haze: 0x080303, foam: [1.35, 0.95, 0.5] },
     sorn: { grass: [0xcaa574, 0xd8b686, 0xb8946a], earth: [0xbe8c60, 0xa3724a], stone: [0xcdbda0, 0xb8a78a, 0xdccdb2, 0x8a785a], rock: [0xcf8a5c, 0xa3603e], soil: [0x94623c], water: [0x5fb8b8, 0x2f8a9c], haze: 0xdcc6a2, snow: 99 },
     sorn_cave: { grass: [0x9c7c54, 0xb09064, 0x7c6142], earth: [0x927454, 0x735a40], stone: [0x9c8a70, 0x867559, 0xaf9e82, 0x4c3f2e], rock: [0x9a7650, 0x6a4f36], soil: [0x4a3220], water: [0x3fa4a4, 0x1c5f72], haze: 0x080502 },
@@ -13970,8 +14233,10 @@ const LandRig = (() => {
     }
     // a thing with its picture: foot, the floor it takes; at, dark: what its picture and its shadow cover
     const stand = (pic, x, y, lift, foot) => { const p = V.to(x, y, lift), X = near(p.x), Y = near(p.y), on = b => b && { x: X + b.x, y: Y + b.y, w: b.w, h: b.h }; return { pic, x: X, y: Y, foot, at: on(pic.box), dark: on(pic.shadeBox) }; };
+    // Water that burns lights its banks after dark: a lamp every few tiles of it.
+    function embers() { const out = [], n = def.rim || 0; for (let y = -n; y < P.h + n; y += 3) for (let x = -n + (y / 3 & 1) * 2; x < P.w + n; x += 4) if (P.ground(x, y) === 'water') { const p = V.to((x + 0.5) * T, (y + 0.5) * T, P.rise(x + 0.5, y + 0.5)); out.push({ x: p.x, y: p.y, r: 120, c: G.hot }); } return out; }
     // What reaches into each square of the picture. up() takes a thing in, down() takes it out; false without a graphics card.
-    const things = new Map(), sails = new Set(), smoke = new Set(), glows = new Set(), lamps = new Set(), heap = new Map(), cell = (i, j) => i * 4096 + j, none = [], cells = (q, f) => { const b = q.at, d = q.dark || b, k = v => floor(v / CH); for (let j = k(min(b.y, d.y)); j <= k(max(b.y + b.h, d.y + d.h)); j++) for (let i = k(min(b.x, d.x)); i <= k(max(b.x + b.w, d.x + d.w)); i++) f(cell(i, j)); };
+    const things = new Map(), sails = new Set(), smoke = new Set(), glows = new Set(), lamps = new Set(G.hot && !def.cave ? embers() : []), heap = new Map(), cell = (i, j) => i * 4096 + j, none = [], cells = (q, f) => { const b = q.at, d = q.dark || b, k = v => floor(v / CH); for (let j = k(min(b.y, d.y)); j <= k(max(b.y + b.h, d.y + d.h)); j++) for (let i = k(min(b.x, d.x)); i <= k(max(b.x + b.w, d.x + d.w)); i++) f(cell(i, j)); };
     // Where a light is seen a second time: in the first open water below it on the screen, not far off, the deeper the higher it hangs. Null: nowhere.
     const doubled = (x, y, foot) => { for (let d = 8; d < 330; d += 12) { const p = V.from(x, foot + d, -WET), u = floor(p.x / T), v = floor(p.y / T); if (P.ground(u, v) === 'water' && !P.upper(u, v)) return { y: foot + d + 16 + min(60, (foot - y) * 0.5), k: 1 - d / 420 }; } return null; };
     function up(t) {
