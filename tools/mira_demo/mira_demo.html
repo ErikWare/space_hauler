@@ -2750,7 +2750,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
       // The cave under the kiln. Its rule: plates lie over the flow, sink into it and come up again, so one waits for the way; and a side vent burns by
       // day and is cool at night. Nobody is ever caught on a plate: it stays up until they are over.
       tubes: {
-        name: 'The lava tubes', about: 'Red light from below. The floor moves: wait for it.', ikind: 'cave', earth: 'cinder_cave', cave: 1, fleeting: 1, at: [0, 0], top: 0, seed: 12, w: 31, h: 29, rim: 4, sight: [1, 1, 30, 29], stairs: [], paths: [], start: { x: 7.5, y: 24 },
+        name: 'The lava tubes', about: 'Red light from below. The floor moves: wait for it.', ikind: 'cave', below: { name: 'The lava tubes', enter: 'The plates sink into the lava and come up again. One that glows is about to go.', tint: [16, 6, 6, 0.42] }, earth: 'cinder_cave', cave: 1, fleeting: 1, at: [0, 0], top: 0, seed: 12, w: 31, h: 29, rim: 4, sight: [1, 1, 30, 29], stairs: [], paths: [], start: { x: 7.5, y: 24 },
         rows: [
           '###############################', '###############################', '###############......##########', '#############............######', '#############.............#####', '##############............#####', '##################==.==..######', '##################==.==..######', '#################......########',
           '######......#####.......#######', '#####........####........######', '#####............==.......#####', '#####............==.......#####', '#####........####.........#####', '######......#####........######', '#######....########...#########', '#######.==.#########..#########', '#######.==.#########..#########', '#######....########....########',
