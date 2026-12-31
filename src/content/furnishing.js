@@ -22,7 +22,7 @@ const FURNISHING = (() => {
     PRICE: { floor: 150, rug: 150, curtains: 150, door: 200, roof: 200 },
     THINGS: {
       stool: small('Stool', '🪑', 40), chair: small('Chair', '🪑', 60), potplant: small('Plant', '🪴', 60), basket: small('Basket', '🧺', 40), cat: small('Cat', '🐈', 120), wash: small('Washstand', '🫧', 80), barrels: small('Barrels', '🛢', 60), logs: small('Firewood', '🪵', 40),
-      sacks: small('Sacks', '🌾', 40), crates: small('Crates', '📦', 40), coal: small('Coal', '⚫', 40), tanks: small('Air', '🧪', 60), round: small('Little table', '☕', 100), ingots: small('Ingots', '🧱', 90), emberbowl: small('Ember bowl', '🔥', 110), sled: small('Sled', '🛷', 100), candles: small('Candles', '🕯', 90),
+      sacks: small('Sacks', '🌾', 40), crates: small('Crates', '📦', 40), coal: small('Coal', '⚫', 40), tanks: small('Air tanks', '🧪', 60), round: small('Little table', '☕', 100), ingots: small('Ingots', '🧱', 90), emberbowl: small('Ember bowl', '🔥', 110), sled: small('Sled', '🛷', 100), candles: small('Candles', '🕯', 90),
       jars: small('Tall jars', '🏺', 80), shrooms: small('Glow caps', '🍄', 90), fern: small('Fern', '🌿', 70), globe: small('Star globe', '🌐', 120), bell: small('Bell jar', '🔔', 100),
       armchair: large('Armchair', '🛋', 400, 4), shelf: large('Shelves', '📚', 300, 6), stove: large('Stove', '♨️', 600, 4), wardrobe: large('Wardrobe', '🚪', 500, 8), dresser: large('Dresser', '🗄', 700, 10, { piece: 'cupboard' }), scope: large('Telescope', '🔭', 900, 4),
       workbench: large('Workbench', '🛠', 450, 8), rack: large('Tool rack', '⚒', 400, 5), divan: large('Divan', '🛋', 650, 6), planter: large('Planter', '🌱', 600, 5), console: large('Console', '🖥', 800, 4), suit: large('Suit stand', '🧑‍🚀', 500, 4), locker: large('Locker', '🗄', 350, 4),
