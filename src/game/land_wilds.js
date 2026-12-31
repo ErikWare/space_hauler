@@ -29,7 +29,7 @@ const LandWilds = (() => {
       if (there(i, j + 1)) put('north', back(i, j), 0, name(i, j + 1), 'south'); if (there(i, j - 1)) put('south', back(i, j - 1), H - 1, name(i, j - 1), 'north'); else if (!i && !j) put('south', o.from.x, H - 1, o.from.area, o.from.way);
       if (beside(i)) put('east', W - 1, aside(i, j), name(i + 1, j), 'west'); if (beside(i - 1)) put('west', 0, aside(i - 1, j), name(i - 1, j), 'east'); return out;
     }
-    const home = ([i, j]) => { const u = i, v = j + 1, far = ['', 'Close to ', 'Not far from ', 'A good walk from ', 'A long way from '][min(4, max(1, Math.abs(u) + v >> 1))], to = (v ? 'south' : '') + (u && Math.abs(u) * 2 > v ? (v ? '-' : '') + (u > 0 ? 'west' : 'east') : ''); return far + 'home, which lies to the ' + to + '.'; };
+    const home = ([i, j]) => ['', 'Close to ', 'Not far from ', 'A good walk from ', 'A long way from '][min(4, max(1, Math.abs(i) + j + 1 >> 1))] + 'home, which lies to the ' + HallView.bearing(-i, j + 1) + '.';
     function seeded(id, seed) {
       const at = spot(id); if (!at || !there(...at)) return null; const [i, j] = at, own = seed === undefined ? mix(o.seed, i, j) : seed, k = dice(o.seed, i, floor(j / KINDS.length), 4).mixed(KINDS)[j % KINDS.length];
       return { ...lay(WILDS[k], ways(i, j), own), id, world: o.world, kind: k, about: home(at), at: [o.at[0] + i * W, o.at[1] - (j + 1) * H], seed: own, lot: ((i + j) % GUESTS.length + GUESTS.length) % GUESTS.length };

@@ -22,6 +22,7 @@
 //     kept         [[id, x, y, { turn, piece }], ...]: things of today's map that stand in this area, by the name they have in the save; their
 //                  tile is the one of their door. In the home area: only those that do not stay where they are
 //     bare         [[x0, y0, x1, y1], ...], home only: where nothing of today's map stands any more but what the kept lists name
+//     pave         [i, ...]: the paths that are laid with stone once the town has built its road
 //     fleeting     1: what is discovered there is not saved until somebody owns it
 //     spots        { slot: [[x, y], ...] }: where the people with these places in the town's list go about; they live in this area
 //
@@ -33,10 +34,11 @@ const LandAreas = (() => {
   'use strict';
   const flat = d => d.rows ? d : { ...d, rows: Array.from({ length: d.h }, (_, y) => Array.from({ length: d.w }, (_, x) => (d.rects.find(([, a, b, c, e]) => x >= a && y >= b && x <= c && y <= e) || '.')[0]).join('')) };
   const world = (key, L) => ({ ...L, ...(L.wilds && LandWilds.of({ world: key, ...L.wilds })), areas: Object.fromEntries(Object.entries(L.areas).map(([id, d]) => [id, { id, world: key, stairs: [], streams: [], ...flat(d) }])) });
-  const WORLDS = Object.fromEntries(Object.entries(LANDS).map(([key, L]) => [key, world(key, L)])), KEEP = 9, made = [];   // made: the seeded ones asked for last
+  const paved = d => ({ ...d, paths: d.paths.map((q, i) => d.pave.includes(i) ? ['stone', ...q.slice(1)] : q) });   // once the town has its road
+  const WORLDS = Object.fromEntries(Object.entries(LANDS).map(([key, L]) => [key, world(key, L)])), KEEP = 9, roads = new WeakMap(), made = [];   // made: the seeded ones asked for last
 
   function area(L, id, sv) {
-    if (L.areas[id] || !L.seeded) return L.areas[id] || null; const seed = sv && sv.areas && sv.areas[id] ? sv.areas[id].seed : undefined;
+    const own = L.areas[id]; if (own && own.pave && sv && sv.town && sv.town.road <= sv.day) return roads.get(own) || (roads.set(own, paved(own)), roads.get(own)); if (own || !L.seeded) return own || null; const seed = sv && sv.areas && sv.areas[id] ? sv.areas[id].seed : undefined;
     let k = made.findIndex(q => q.L === L && q.id === id && q.seed === seed); if (k < 0) { made.push({ L, id, seed, def: L.seeded(id, seed) }); k = made.length - 1; }
     const [q] = made.splice(k, 1); made.push(q); if (made.length > KEEP) made.shift(); return q.def;
   }

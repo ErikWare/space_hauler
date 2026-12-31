@@ -20,7 +20,7 @@ const LANDS = {};
     areas: {
       // Today's map. The old village's ground is Mara's meadow now; the street goes on over the bridge.
       home: {
-        name: 'Home', at: [0, 0], w: 150, h: 120, seed: 21, rim: 16, sight: [-12, -14, 155, 126], start: { x: 59, y: 75 },
+        name: 'Home', pave: [1, 2], at: [0, 0], w: 150, h: 120, seed: 21, rim: 16, sight: [-12, -14, 155, 126], start: { x: 59, y: 75 },
         rects: [['^', 62, 89, 70, 91], ['=', 84, 58, 90, 61]], stairs: [],
         streams: [[1.6, [1, -20], [2.4, 5], [1.6, 20], [1.2, 35], [2.4, 50], [1.2, 60], [2, 80], [1.2, 98], [2, 115], [1, 140]], [1.25, [87, -20], [87.6, 0], [88.6, 6], [87.6, 15], [88.8, 22], [86.8, 30], [86.6, 47], [86.9, 60], [86.4, 65], [87.8, 72], [88.4, 79], [87, 86], [87.3, 95], [85.8, 102], [87.8, 111], [88, 140]], [1.7, [44.5, 78.5], [46.8, 79.6], [47.4, 82]]],
         paths: [
@@ -30,9 +30,9 @@ const LANDS = {};
         ],
         ways: { east: { at: [149, 63, 149, 65], to: 'road', into: 'west', out: [146, 64] }, north: { at: [56, 0, 58, 0], to: 'north', into: 'south', out: [57, 3] }, falls: { at: [111, 0, 113, 0], to: 'falls', into: 'south', out: [112, 3] } },
         bare: [[62, 44, 90, 65], [91, 62, 149, 66], [54, 58, 61, 62], [55, 0, 60, 57], [48, 61, 60, 67], [55, 68, 59, 72], [41, 75, 51, 83], [48, 76, 60, 96], [61, 88, 71, 96], [91, 48, 97, 60], [98, 34, 104, 42], [107, 0, 115, 24]],
-        kept: [['farmhouse', 57, 70, { turn: 1 }], ['relic_0', 60, 8], ['relic_3', 78, 47], ['s_58_90', 58, 90], ['door_cave1', 65, 92], ['h1', 70, 57, { piece: 'cottage_2' }], ['h3', 50, 78, { piece: 'cottage_1', turn: 1 }]],
+        kept: [['farmhouse', 57, 70, { turn: 1 }], ['relic_0', 60, 8], ['relic_3', 78, 47], ['s_58_90', 58, 90], ['e25', 74, 74], ['door_cave1', 65, 92], ['h1', 70, 57, { piece: 'cottage_2' }], ['h3', 50, 78, { piece: 'cottage_1', turn: 1 }]],
         things: [
-          ['bench', 58, 67, { turn: 1 }], ['flowers', 58, 72], ['lamp', 61, 62], sign(61, 58, '← Your pad and farm   ↑ North Wood   Mira Town →'), ['stock', 49, 74, { kind: 1 }], ['lamp', 52, 76], ['workbench', 51, 80],
+          ['bench', 58, 67, { turn: 1 }], ['flowers', 58, 72], ['lamp', 61, 62], sign(61, 58, '← Your pad and farm   ↑ North Wood   Mira Town →'), ['stock', 49, 74, { kind: 1 }], ['lamp', 52, 76], ['stock', 51, 80, { kind: 1 }],
           ['lamp', 74, 58], ['fence', 66, 57], ['fence', 66, 56], ['fence', 66, 55], ['fence', 66, 54], ['fence', 67, 54], ['fence', 73, 57], ['fence', 73, 56], ['fence', 73, 55], ['fence', 73, 54], ['flowers', 67, 57], ['flowers', 72, 57], ['hay', 72, 55], ['bench', 77, 57], ['well', 76, 54],
           ['parapet', 85, 57], ['parapet', 85, 62], ['lamp', 83, 57], ['lamp', 92, 58], ['lamp', 100, 63], ['lamp', 112, 66], ['lamp', 124, 63], ['lamp', 136, 66], ['lamp', 147, 62],
           ['camp', 57, 85], ['stump', 59, 84], chest(58, 87), ['stock', 60, 86, { kind: 2 }], ['lamp', 63, 93], ['bench', 47, 76],
@@ -52,7 +52,7 @@ const LANDS = {};
       },
       // Up through Lina's orchard, over the brook and round the tarn, between home and town.
       road: {
-        name: 'The orchard road', at: [150, 1], w: 64, h: 72, seed: 22, rim: 16, sight: [-12, -12, 74, 82], top: 1.4,
+        name: 'The orchard road', pave: [0], at: [150, 1], w: 64, h: 72, seed: 22, rim: 16, sight: [-12, -12, 74, 82], top: 1.4,
         rects: [['^', 0, 0, 12, 27], ['^', 13, 0, 17, 18], ['^', 0, 28, 7, 38], ['=', 54, 43, 57, 48]], stairs: [],
         streams: [[1.1, [-20, 41], [6, 45.5], [18, 42.6], [30, 45], [44, 44.6], [57, 45.8], [62, 51], [64, 64], [68, 92]], [3.8, [28.6, 23.6], [40, 21.4], [50, 23], [60, 21.4], [84, 23]]],
         paths: [['dirt', 1.1, [-16, 62.5], [8, 62.5], [20, 59.6], [34, 56.4], [48, 53], [55.8, 48], [55.8, 43], [51, 37.4], [39, 34.6], [26, 34], [18, 29.4], [17.6, 23], [20.6, 14], [24.5, 8], [24.5, -16]], ['dirt', 0.8, [54.6, 41], [60, 42.2], [80, 42.5]], ['dirt', 0.7, [27, 57.8], [22.5, 49]], ['dirt', 0.7, [34.5, 34.4], [34.5, 32]]],
@@ -67,7 +67,7 @@ const LANDS = {};
       },
       // The market town under the bluff: over the brook, up the street to the well; stairs climb beside the fall, and the Town Hall closes the view.
       town: {
-        name: 'Mira Town', at: [132, -57], w: 58, h: 58, seed: 23, rim: 16, sight: [-12, -16, 68, 68], top: 1.7, outlook: [34.5, 18.5, 1.9, 0.72, 300],
+        name: 'Mira Town', pave: [0], at: [132, -57], w: 58, h: 58, seed: 23, rim: 16, sight: [-12, -16, 68, 68], top: 1.7, outlook: [34.5, 18.5, 1.9, 0.72, 300],
         rects: [['^', 0, 0, 57, 8], ['^', 0, 9, 44, 13], ['^', 0, 14, 37, 19], ['^', 0, 20, 31, 25], ['^', 0, 26, 13, 31], ['^', 0, 32, 8, 38], ['^', 0, 39, 4, 43], ['=', 38, 44, 40, 48]], stairs: [[28, 22, 30, 25]],
         peaks: [[5, -4.5, 3.2, 6], [12, -6, 3.7, 5.5], [20, -5, 3, 5.5], [28, -6, 4.2, 6.5], [37, -4.5, 3, 6], [46, -6, 3.6, 7], [55, -5, 3, 6], [-5, 5, 3.2, 6], [-6, 14, 3.6, 6], [-5, 24, 2.8, 5], [-5, 34, 2.4, 5], [-8, -8, 6.5, 10], [2, -12, 6, 9], [18, -12, 6.5, 10], [34, -12, 7, 10], [52, -12, 6, 9], [-12, 9, 6, 9], [-12, 22, 5, 8]],
         falls: [[18, 20, 26, 0, 1.7], [18.2, 19.8, -1.2, 1.7, 4]],
@@ -79,11 +79,11 @@ const LANDS = {};
         ways: { south: { at: [41, 57, 43, 57], to: 'road', into: 'north', out: [42, 54] }, west: { at: [0, 47, 0, 49], to: 'falls', into: 'east', out: [3, 48] }, east: { at: [57, 38, 57, 40], to: 'lake', into: 'west', out: [54, 39] } },
         kept: [
           ['hall', 23, 23], ['lm_mira_windmill', 32, 16], ['guild', 26, 33, { turn: 1 }], ['cantina', 35, 26], ['h6', 40, 35], ['h2', 31, 41, { piece: 'cottage_3', turn: 1 }], ['h5', 35, 54, { piece: 'cottage_1', turn: 1 }], ['town_stall', 39, 30],
-          ['town_lamps', 43, 51], ['town_lamps_1', 37, 42], ['town_lamps_2', 35, 37], ['town_lamps_3', 27, 28], ['town_lamps_4', 36, 34], ['town_lamps_5', 45, 32], ['town_lamps_6', 53, 38],
+          ['town_lamps', 43, 51], ['town_lamps_1', 37, 42], ['town_lamps_2', 35, 37], ['town_lamps_3', 27, 28], ['town_lamps_4', 36, 34],
         ],
         spots: { 1: [[41, 37], [38, 38]], 2: [[28, 34], [30, 33]], 3: [[24, 25], [29, 30]], 4: [[31, 32], [34, 30], [28, 29], [37, 40]], 5: [[33, 41], [35, 28], [30, 36]], 8: [[41, 50], [36, 49], [38, 54]] },
         things: [
-          ['parapet', 37, 48, { turn: 1 }], ['parapet', 41, 48, { turn: 1 }], ['lamp', 40, 56], ['lamp', 42, 49], ['lamp', 33, 27], ['lamp', 28, 35], ['lamp', 31, 20], sign(45, 54, '↑ Mira Town   ↙ Home', 'Town sign'),
+          ['parapet', 37, 48, { turn: 1 }], ['parapet', 41, 48, { turn: 1 }], ['lamp', 40, 56], ['lamp', 42, 49], ['lamp', 45, 31], ['lamp', 53, 37], ['lamp', 33, 27], ['lamp', 28, 35], ['lamp', 31, 20], sign(45, 54, '↑ Mira Town   ↙ Home', 'Town sign'),
           ['well', 30, 35, { find: { kind: 'well', name: 'Plaza Well' } }], ['oak', 38, 27, { kind: 0 }], ['bench', 36, 29], ['bench', 34, 17], ['flowers', 21, 25], ['flowers', 26, 20], ['stock', 24, 34, { kind: 1 }], ['stock', 37, 25, { kind: 2 }], ['workbench', 43, 36], ['stock', 42, 34, { kind: 0 }],
           ['van', 44, 41], ['pickup', 46, 36], ['flowers', 32, 43], ['hay', 50, 34], ['hay', 51, 35], ['stock', 34, 57, { kind: 0 }], ['bush', 23, 30], sign(37, 36, 'Guild ←   Town Hall ↑   Cantina →   ↘ Long Lake'),
         ],

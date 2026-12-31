@@ -261,15 +261,15 @@ const OVERWORLD = (() => {
     mira: {
       quests: {
         q_carrots: Q('mara', { carrot: 4 }, 60, null, ['The soil here is the best in the belt, but my back is not what it was.', 'Grow me four carrots and I will pay you well. The plot by your house is fine ground.'], ['Four carrots. Water them every morning and they will come in fast.'], ['Look at those! Sweet as the day I landed here.', 'Here, take this. Come by any time.']),
-        q_stone: Q('bram', { stone: 6 }, 80, 'q_carrots', ['Mara says you can be trusted with real work. Forge is cold and I am out of stone.', 'The boulders past the stream split easy. Bring me six stone.'], ['Six stone. Hit the rocks east of the bridge until they crack.'], ['Good stone. Heavy stone.', 'Here is your cut. Forge will be warm tonight.']),
-        q_wood: Q('holt', { wood: 8 }, 100, 'q_stone', ['Bram vouches for you, and the bridge planks are rotting through.', 'Eight wood from the east grove and the town pays for the repair.'], ['Eight wood. The oaks across the bridge are the closest.'], ['That is good timber. I will have the planks laid by morning.', 'The town owes you. Take this.']),
+        q_stone: Q('bram', { stone: 6 }, 80, 'q_carrots', ['Mara says you can be trusted with real work. Forge is cold and I am out of stone.', 'The boulders below your landing pad split easy. Bring me six stone.'], ['Six stone. Hit the rocks below your pad until they crack.'], ['Good stone. Heavy stone.', 'Here is your cut. Forge will be warm tonight.']),
+        q_wood: Q('holt', { wood: 8 }, 100, 'q_stone', ['Bram vouches for you, and the props under the bridge are rotting through.', 'Eight wood and the town pays for the repair.'], ['Eight wood. The oaks across the bridge are the closest.'], ['That is good timber. I will have the props in by morning.', 'The town owes you. Take this.']),
       },
       folk: [
         { id: 'mara', name: 'Mara', quest: 'q_carrots', chat: ['Morning. Your beds look thirsty.', 'Tomatoes want five days. Worth every one.', 'The well never runs dry. Never has.'] },
         { id: 'bram', name: 'Bram', quest: 'q_stone', chat: ['Forge is warm now. Sit if you like.', 'Rocks regrow slow out here. Mind your take.', 'Ship of yours makes a racket landing.'] },
         { id: 'tessa', name: 'Tessa', chat: ['Buying and selling. Seeds are fresh.', 'Carrots sell best off-world.'] },
         { id: 'holt', name: 'Mayor Holt', quest: 'q_wood', chat: ['Small town. Good people. Stay a while.', 'The plaza well is the oldest thing here.'] },
-        { id: 'pip', name: 'Pip', chat: ['Did you fly here? Really? Can I see the ship?', 'I saw a butterfly the size of my hand!', 'Race you to the well!'] },
+        { id: 'pip', name: 'Pip', chat: ['Did you fly here? Really? Can I see the ship?', 'I saw a butterfly the size of my hand!', 'Race you to the well!', 'There is a whole ship lying at the far end of the long lake! I am not allowed to climb it.'] },
         { id: 'wen', name: 'Old Wen', chat: ['The first haulers landed right where your pad is.', 'Stream runs cold from the north hills. Always has.', 'A hot meal in the cantina and the belt feels far away.'] },
         { id: 'rook', name: 'Rook', chat: ['Pad is clear whenever you want to lift.', 'Tap your ship when you are ready to go. I will keep the apron swept.', 'Refueled and patched. Crew works fast.'] },
         { id: 'lina', name: 'Lina', gift: 'grain', chat: ['The berry rows are mine, but pick what you need.', 'Orchard is quiet in the mornings. I like it that way.'] },
@@ -1053,7 +1053,13 @@ const OVERWORLD = (() => {
   }
   // A night indoors is a night outside too: everything happens to the surface, and what stands inside grows back round the hero.
   function newDay(world, viaSleep) {
-    onTop(world, top => dawn(top, world, viaSleep)); const top = topOf(world); if (top !== world) { rebuildSolid(world); if (world.top) settleFolk(world); world.card = top.card; top.card = null; }
+    onTop(world, top => dawn(top, world, viaSleep)); const top = topOf(world); if (top.areas && top.sv.town.road === top.sv.day) repave(top, world); if (top !== world) { rebuildSolid(world); if (world.top) settleFolk(world); world.card = top.card; top.card = null; }
+  }
+  // The road is paved: the land is laid out once more, where the hero is and at home; every other area is when it is next walked into.
+  function repave(top, world) {
+    const A = top.areas, size = [MW, MH]; A.next = null; for (const [id, x] of A.worlds) if (x !== world) A.worlds.delete(id);
+    for (const x of new Set([top, world])) { const id = areaOf(x); if (!id || !(A.L.areas[id] || {}).pave) continue; const { size: [mw, mh] } = x.plan; [MW, MH] = [mw, mh]; const plan = LandRig.plan(defOf(top, id), onLand(x)); Object.assign(x.room, { plan, pics: landPics(plan) }); rebuildSolid(x); if (x === w) addJob(x, x.room.pics.job); }
+    [MW, MH] = size;
   }
   // fn(surface), with the grid set to the surface's size and everything of its map in the place it has there
   function onTop(world, fn) {
@@ -1507,7 +1513,7 @@ const OVERWORLD = (() => {
   function scatter(top) {
     const { L, away, aside } = top.areas, home = L.areas[L.home], bare = e => { const x = e.tx != null ? e.tx : Math.floor(e.x / T), y = e.ty != null ? e.ty : Math.floor(e.y / T); return (home.bare || []).some(r => inRect(r, x, y)); }, gone = new Set();
     for (const id in L.areas) for (const [name, x, y, o] of L.areas[id].kept || []) { const e = top.byId[name]; if (!e || e.here) continue; e.here = [e.tx, e.ty, e.x, e.y]; Object.assign(e, { area: id, tx: x, ty: y, x: (x + 0.5) * T, y: (y + 1) * T, turned: o || null }); if (id !== L.home) { (away[id] = away[id] || []).push(e); gone.add(e); } }
-    for (const e of top.E) if (!e.here && !e.look && !MOVERS[e.kind] && !e.pen && bare(e)) { aside.push(e); gone.add(e); }
+    for (const e of top.E) if (!e.here && !e.look && !e.event && !MOVERS[e.kind] && !e.pen && bare(e)) { aside.push(e); gone.add(e); }
     if (gone.size) top.E = top.E.filter(e => !gone.has(e));
   }
   // And back, for as long as something is decided on the whole of today's map.
@@ -1545,7 +1551,7 @@ const OVERWORLD = (() => {
     const L = LandAreas.WORLDS[top.key]; if (!L || !RoomRig.available()) return; const { sv } = top, home = L.areas[L.home], A = top.areas = { L, away: {}, aside: [], maps: {}, tracts: {}, worlds: new Map(), next: null };
     const fresh = sv.lay !== L.lay, met = fresh ? top.E.filter(e => e.tx != null && foundOut(top, e)) : []; if (!sv.areas || typeof sv.areas !== 'object' || Array.isArray(sv.areas)) sv.areas = {};
     scatter(top); A.L = LandCaves.join(L, top.key, [...top.E, ...Object.values(A.away).flat()].filter(e => e.kind === 'door' && e.ikind).map(e => { const [q] = LandAreas.stand(e, top.def.set, { ...e.turned }), [x, y] = e.here || [e.tx, e.ty]; return { id: e.id, ikind: e.ikind, area: e.area || L.home, x: q.x, y: q.y, piece: q.id, turn: q.o.turn, seed: digSeed(top.def, x, y) }; }), mulberry); A.maps[L.home] = top; for (const id in L.areas) if (id !== L.home) mapOf(top, id);
-    const plan = LandRig.plan(A.L.areas[L.home], onLand(top)); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const i = idx(x, y), wet = plan.ground(x, y) === 'water'; if (wet !== (top.ground[i] === G.WATER)) top.ground[i] = wet ? G.WATER : G.GRASS; }
+    const plan = LandRig.plan(defOf(top, L.home), onLand(top)); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const i = idx(x, y), wet = plan.ground(x, y) === 'water'; if (wet !== (top.ground[i] === G.WATER)) top.ground[i] = wet ? G.WATER : G.GRASS; }
     Object.assign(top, { room: { b: null, area: L.home, plan, x: 0, y: 0, pics: landPics(plan) }, fill: '#0b0c09', life: null }); layFinds(top, L.home, plan, top.ground, top.E, top.byId); rebuildSolid(top);
     for (const n of top.npcs.slice()) for (const id in L.areas) if (id !== L.home && L.areas[id].spots && L.areas[id].spots[n.def.slot]) { n.area = id; n.def = Object.assign({}, n.def, { spots: L.areas[id].spots[n.def.slot] }); const [x, y] = n.def.spots[0]; Object.assign(n, { x: (x + 0.5) * T, y: (y + 0.9) * T, in: null }); top.npcs.splice(top.npcs.indexOf(n), 1); top.E.splice(top.E.indexOf(n), 1); (A.folk = A.folk || []).push(n); }
     if (fresh) { for (const e of met) for (const id in A.away) if (A.away[id].includes(e)) lightUp(top, id, e.tx, e.ty); sv.lay = L.lay; }
@@ -1987,7 +1993,7 @@ const OVERWORLD = (() => {
         if (!ok) continue;
         const ev = { id: 'ev_' + sv.day + '_' + n + '_' + x + '_' + y, type, tx: x, ty: y, until: sv.day + EVENT_DAYS };
         sv.events.push(ev); spawnEvent(world, ev);
-        if (fh) { const dx = x - fh.tx, dy = y - fh.ty; const dir = (Math.abs(dy) > Math.abs(dx) * 0.4 ? (dy < 0 ? 'north' : 'south') : '') + (Math.abs(dx) > Math.abs(dy) * 0.4 ? (dx < 0 ? 'west' : 'east') : ''); news = (type === 'cache' ? 'A supply capsule came down to the ' : 'Something crashed to the ') + dir + '. Your map shows where to look, for ' + EVENT_DAYS + ' days'; }
+        if (fh) { const dir = HallView.bearing(x - fh.tx, y - fh.ty, !world.areas); news = (type === 'cache' ? 'A supply capsule came down to the ' : 'Something crashed to the ') + dir + '. Your map shows where to look, for ' + EVENT_DAYS + ' days'; }
         break;
       }
     }
@@ -2182,7 +2188,7 @@ const OVERWORLD = (() => {
       let hint = '';
       const par = topOf(world), fh = par.byId.farmhouse, hid = x => x.event ? lostCrashes(par).some(ev => ev.id === x.id) : !sv.marks[x.id] && !par.seen[Math.floor(x.ty / CELL) * par.cw + Math.floor(x.tx / CELL)];
       const target = par.E.filter(x => x.kind === 'site' && !isGone(par, x)).sort((a1, b1) => hid(b1) - hid(a1) || Math.hypot(a1.x - fh.x, a1.y - fh.y) - Math.hypot(b1.x - fh.x, b1.y - fh.y))[0];   // something new first
-      if (target) { if (target.event) for (const ev of sv.events) { if (ev.id === target.id) ev.found = 1; } else sv.marks[target.id] = 1; const dx = target.tx - fh.tx, dy = target.ty - fh.ty; hint = ' Your map now marks ' + (target.event ? 'a fresh crash' : 'a wreck') + ' to the ' + (Math.abs(dy) > Math.abs(dx) * 0.4 ? (dy < 0 ? 'north' : 'south') : '') + (Math.abs(dx) > Math.abs(dy) * 0.4 ? (dx < 0 ? 'west' : 'east') : '') + ' of your farm.'; }
+      if (target) { if (target.event) for (const ev of sv.events) { if (ev.id === target.id) ev.found = 1; } else sv.marks[target.id] = 1; hint = ' Your map now marks ' + (target.event ? 'a fresh crash' : 'a wreck') + ' to the ' + HallView.bearing(target.tx - fh.tx, target.ty - fh.ty, !par.areas) + ' of your farm.'; }
       if (!seen) { const c = world.def.crops[0]; s.seedBag[c] = (s.seedBag[c] | 0) + 3; hint += ' Tucked behind the slab: 3 ' + SEEDS[c].name + ' seeds.'; }
       sv.flags[e.id] = seen + 1; sfx('ow_talk');
       openDialog(world, { name: 'Records', text: text + hint, choices: [['Close', null]] }); return;
@@ -3911,9 +3917,10 @@ const OVERWORLD = (() => {
     if (s.fuelMax) s.fuel = s.fuelMax;
     dropCast(); w = buildWorld(key, sv); w.state = s; openMap(w);
     if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); if (!LandAreas.WORLDS[key]) buildPics(w, surfaceJobs); }   // the last world's people go
+    openAreas(w);
     sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && clearEvent(w, ev)) : [];
-    for (const ev of sv.events) spawnEvent(w, ev);
-    openAreas(w); if (areaOf(w)) paintLand(w); else if (rigged() && LandAreas.WORLDS[key]) buildPics(w, surfaceJobs);
+    for (const ev of sv.events) spawnEvent(w, ev); if (areaOf(w) && sv.events.length) rebuildSolid(w);
+    if (areaOf(w)) paintLand(w); else if (rigged() && LandAreas.WORLDS[key]) buildPics(w, surfaceJobs);
     s.onPlanet = true; s.currentPlanetName = key;   // only once the world exists
     // Space flight (tap-fly / hold-to-aim) leaves its last thrust vector in the
     // shared input axes; on the surface that read as "manual steering" and
