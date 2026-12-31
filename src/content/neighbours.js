@@ -7,10 +7,10 @@
 //     greet   [line, ...], dock hand only: called over on landing when there is nothing new
 //     first   the same on the very first landing
 //     keepsake [what it is, line, ...]: given once somebody is like family; only one of a kind, and no use but to be looked at
+//     gives   [at ♥, at ♥♥, at ♥♥♥]: what they say when they begin to give it; what it does is the same on every world, in overworld.js. The elder's: story
 //     story   [[line, ...], ...], elder only: the first at ♥, the second at ♥♥; {v}: the place the map opens round
 //     now     [[n, job, line], ...]: line n of their small talk (CONTENT in overworld.js) once that job is done
 //   } } }
-//   GIVES     { place: [at ♥, at ♥♥, at ♥♥♥] }: what they say when they begin to give it; what it does is in overworld.js. The elder's: story
 //   KNOWN     the child's words when nothing is left to be shown
 //   RECALLS   before small talk now and then, at ♥: {v}, something shared (SHARED)
 //   THANKS    [for what they like, for a crop from another world]
@@ -25,16 +25,6 @@ const NEIGHBOURS = {
     lost: 'the ship you lost', hurt: 'the day you came in full of holes', ship: 'your {v}', level: 'pilot level {v}', sector: 'the sector you cleared', outpost: 'the outpost you won',
     station: 'your trip to {v}', deep: 'how far out you have been', cargo: 'the {goods} from {from}', away: 'your long flight', order: 'the order you filled', job: 'what you did for {v}',
     harvest: 'your first harvest', house: 'your bigger house', animal: '{v} in your barn', town: 'the {v}', ring: 'the ring from {v}', gift: 'what you brought', taste: 'a taste of {from}',
-  },
-  GIVES: {
-    farmer: ['I make more Fertilizer than I need. Some mornings there will be one at your door.', 'When you land, I will have watered for you. Eight beds, no more. My back has opinions.'],
-    smith: ['Friends pay 10% less gold at this forge. Do not argue.', '20% less gold from now on. I said do not argue.'],
-    trader: ['You get the friend price now. 10% better, buying and selling.', 'Make that 20%. I am going to regret this.', '30%. Nobody else gets that. Nobody.'],
-    leader: ['If an order on the board does not suit you, swap it. Once a day. I will look the other way.', 'Good work should pay. My jobs pay you half as much again from now on.'],
-    child: ['I want to show you something! I found it and did not touch it. I put it on your map. It is a secret, so shh.', 'I found another one! It is on your map. I walked round it four times.'],
-    dock: ['I gave your ship a polish. No reason. She looked like she wanted one.', 'Come down any time, there is a hot cup waiting. You will walk faster for it, all day.'],
-    grower: ['I kept a seed back for you. There is one every day you come by.', 'Two seeds a day now. I grew too many. On purpose.'],
-    wanderer: ['I find more than I can carry. Some mornings I will leave two of something at your door.', 'There was ore up there too. I will put one with the rest for you.'],
   },
   THANKS: [['For me? You remembered.', 'My favourite. How did you know? I must have said it a hundred times.', 'I will make it last. No, I will not. Thank you.'], ['{Goods}, from {from}! I have never held one. Thank you.', 'All the way from {from}? I am going to smell it for a while first.', 'So this is {from}. It tastes like somewhere I would like to go.']],
   KNOWN: 'I wanted to show you something, but you have found them all! You are the best finder.',
@@ -65,6 +55,7 @@ const NEIGHBOURS = {
     mira: {
       dock: {
         keepsake: ['the scorched bolt', 'I pulled this out of your ship, the first bad night. I put a frame on it.', 'It belongs in your house, not in my drawer. You are family now. That is how it is.'],
+        gives: ['I gave your ship a polish. No reason. She looked like she wanted one.', 'Come down any time, there is a hot cup waiting. You will walk faster for it, all day.'],
         first: 'First time down? Watch the third plate, it wobbles.',
         greet: ['There she is. And there you are. Good.', 'Smooth as butter. Pad is yours.', 'Plates are swept. Mind the third one.', 'I heard you before I saw you. Good engine, that.', 'Welcome down. Kettle is on, if you want it.'],
         news: {
@@ -80,6 +71,7 @@ const NEIGHBOURS = {
       },
       farmer: {
         keepsake: ['Mara\'s quilt', 'I had some evenings, and some wool. It has carrots on it. Do not laugh.', 'It is for cold nights. You are one of ours, and ours do not get cold.'],
+        gives: ['I make more Fertilizer than I need. Some mornings there will be one at your door.', 'When you land, I will have watered for you. Eight beds, no more. My back has opinions.'],
         news: {
           away: ['Beds are fine. Beds are patient. Look at the tomatoes.', 'Nothing here minds waiting. I went by your fence now and then, just to look.'],
           harvest: ['Your first harvest! Hold on to one of them. I still have mine, in a jar.', 'That came out of your own ground. Good, isn\'t it?'],
@@ -93,6 +85,7 @@ const NEIGHBOURS = {
       },
       smith: {
         keepsake: ['Bram\'s iron rose', 'Made this. Took nine tries. The other eight are doorstops.', 'Hang it somewhere. Family gets the good one.'],
+        gives: ['Friends pay 10% less gold at this forge. Do not argue.', '20% less gold from now on. I said do not argue.'],
         now: [[0, 'q_stone', 'Forge is warm now. Sit if you like.']],
         news: {
           hurt: ['Saw your hull. Honest dents, those. You brought her home on it.', 'Rook gave me a plate of yours to flatten. I kept the bolt. Nice bolt.'],
@@ -107,6 +100,7 @@ const NEIGHBOURS = {
       },
       trader: {
         keepsake: ['Tessa\'s first coin', 'The first coin I ever earned. I have been offered silly money for it.', 'It is not for sale. So I am giving it to you. Do not tell anyone I did that.'],
+        gives: ['You get the friend price now. 10% better, buying and selling.', 'Make that 20%. I am going to regret this.', '30%. Nobody else gets that. Nobody.'],
         news: {
           cargo: ['{Goods}! Nobody here has had those in months. Double, and I am still smiling.', '{Goods} from {from}? Put the crate down gently. I pay double.'],
           order: ['You filled that order before I could. I am impressed, and a little annoyed.', 'Orders out on time. You are giving this town ideas.'],
@@ -120,6 +114,7 @@ const NEIGHBOURS = {
       },
       leader: {
         keepsake: ['the old key to the town', 'It opens nothing. We never had a gate. My mother was mayor, and she gave it to me.', 'It goes to somebody the town could not do without. Hold out your hand.'],
+        gives: ['If an order on the board does not suit you, swap it. Once a day. I will look the other way.', 'Good work should pay. My jobs pay you half as much again from now on.'],
         news: {
           sector: ['I read it out in the square. A whole sector. People clapped, and then they had soup.', 'Another sector clear. I had a speech ready. It is mostly thank you.'],
           job: ['{v} has not stopped talking about what you did.', 'I wrote it in the town book: "Helped {v}." It is a good page.'],
@@ -133,6 +128,7 @@ const NEIGHBOURS = {
       },
       child: {
         keepsake: ['Pip\'s drawing of you', 'It is you and me and your ship! The big one is the ship. The very big one is me.', 'You have to hang it up. It is a rule for families.'],
+        gives: ['I want to show you something! I found it and did not touch it. I put it on your map. It is a secret, so shh.', 'I found another one! It is on your map. I walked round it four times.'],
         now: [[3, 'q_core_mira', 'You were INSIDE the big ship by the lake! I would not have been scared either.']],
         news: {
           ship: ['It is BIGGER! Does it have a name? Can I choose it?', 'A {v}! I drew it already. The wings are a bit wrong.'],
@@ -161,6 +157,7 @@ const NEIGHBOURS = {
       },
       grower: {
         keepsake: ['Lina\'s pressed flower', 'The first flower that ever opened in my orchard. I pressed it the day it fell.', 'I always wondered who I was saving it for. It was you.'],
+        gives: ['I kept a seed back for you. There is one every day you come by.', 'Two seeds a day now. I grew too many. On purpose.'],
         news: {
           cargo: ['{Goods}! Look at the colour of them. {from} must smell wonderful.', 'Could I keep one seed from the {goods}? Just to look at.'],
           harvest: ['I saw your first harvest go by. You carried it like glass.', 'Your first ones are in! The second lot always tastes braver.'],
@@ -174,6 +171,7 @@ const NEIGHBOURS = {
       },
       wanderer: {
         keepsake: ['Juno\'s spoon', 'You remember the spoon. I found it on the longest walk I ever took.', 'I would like it to stay in one place now. Your place. I can visit it.'],
+        gives: ['I find more than I can carry. Some mornings I will leave two of something at your door.', 'There was ore up there too. I will put one with the rest for you.'],
         now: [[1, 'q_wood', 'Bridge does not creak any more. I will have to find something new to complain about.']],
         news: {
           job: ['So you helped {v}. Now I am the only one round here with nothing done.', 'I watched you work for {v}. Very tiring. I had to sit down.'],
@@ -187,71 +185,215 @@ const NEIGHBOURS = {
         },
       },
     },
-    // The other worlds so far: their dock hand, a line a thing, and small talk that a job has changed.
     cinder: {
       dock: {
         keepsake: ['the glass boot nail', 'It came out of my boot, melted into a drop. Look, there is a bubble in it.', 'A pad hand gives that away once. You are family. Take it.'],
-        first: 'First time on Cinder? Boots on, and walk like you mean it.', greet: ['Plates are hot. You are welcome all the same.', 'Good landing. The ash hardly moved.', 'Down safe. The forge heard you, I think.'],
+        first: 'First time on Cinder? Boots on, and walk like you mean it.',
+        greet: ['Plates are hot. You are welcome all the same.', 'Good landing. The ash hardly moved.', 'Down safe. The forge heard you, I think.'],
+        gives: ['I scrubbed the soot off your ship. It took all night, and she glows like a coal.', 'There is a hot cup on the plates when you land. They keep it hot by themselves. You will walk faster all day.'],
         news: {
-          lost: ['You are standing on my pad. That is all I wanted to see today.'], hurt: ['Seen worse go into the forge and come out singing. Leave her here.'], ship: ['A {v}. She will look good in this light.'], cargo: ['{Goods}, uncooked! Quick, before the plates get them.'],
-          away: ['Your spot is still warm. Everything is, here, but yours I looked after.'], sector: ['The foundry blew the whistle for you. A whole sector. They never blow it.'], deep: ['That soot is not ours. You have been a long way out.'], station: ['{v}! They get our beams there. Did you see any? Were they straight?'],
+          lost: ['You are standing on my pad. That is all I wanted to see today.'],
+          hurt: ['Seen worse go into the forge and come out singing. Leave her here.'],
+          ship: ['A {v}. She will look good in this light.'],
+          cargo: ['{Goods}, uncooked! Quick, before the plates get them.'],
+          away: ['Your spot is still warm. Everything is, here, but yours I looked after.'],
+          sector: ['The foundry blew the whistle for you. A whole sector. They never blow it.'],
+          deep: ['That soot is not ours. You have been a long way out.'],
+          station: ['{v}! They get our beams there. Did you see any? Were they straight?'],
         },
       },
-      wanderer: { now: [[1, 'c_beams', 'New beams under the bridge. Ashra stands on it now and looks pleased.']] },
+      farmer: {
+        gives: ['Ash, berries and a secret: my Fertilizer. Some mornings there will be one at your door.', 'Before you land I go down your dry beds with the can. Eight of them. Then the stew needs me.'],
+      },
+      smith: {
+        gives: ['You get 10% off the gold here. I would say why, but the fire is loud.', 'Make it 20%. You listen when a thing rings. Not many do.'],
+      },
+      trader: {
+        gives: ['A friend gets 10% better, both ways. It is on the board. Small letters, but honest.', 'Now 20%. I did the sum three times, and it still comes out that I like you.', '30%. The scale says I am mad. The scale is not invited to dinner.'],
+      },
+      leader: {
+        gives: ['If an order does not suit you, exchange it. One a day. I have drawn up a form for it.', 'From today my jobs pay you half as much again. I had it cast in iron, over the door.'],
+      },
+      child: {
+        gives: ['I know where something is! I held it in like a breath, but now I have to tell. It is on your map!', 'I found one more! I did not touch it, it was too hot! Or I was. It is on your map!'],
+      },
       elder: {
         story: [['When the cone was still warm we slept in shifts, so that somebody could always hear it breathe.', 'I was the one who walked out and saw {v} first. I thought it was a dream. It is still there. Give me your map.'], ['My brother tamed a fire once. He fed it one stick a day and it followed him about.', 'It went to sleep beside {v}. I never had the heart to look. You might.']],
+      },
+      grower: {
+        gives: ['I put a gourd seed aside for you every day. It is no trouble. They make so many.', 'Two seeds a day from now on. One to plant, and one to have in your pocket.'],
+      },
+      wanderer: {
+        gives: ['The river throws me more than I can carry. Some mornings I will leave two of something at your door.', 'Pulled up some ore as well. Real ore, ask anybody. One goes with the rest, for you.'],
+        now: [[1, 'c_beams', 'New beams under the bridge. Ashra stands on it now and looks pleased.']],
       },
     },
     sorn: {
       dock: {
         keepsake: ['Tarq\'s jar of first sand', 'The sand of the very first day I swept this pad. I kept it, so I would know when I was done.', 'I am never going to be done. So it is yours. Family looks after that sort of thing.'],
-        first: 'Welcome to Sorn. The sand gets in everything. You will like it.', greet: ['Set down like a feather. The dunes did not even look up.', 'Pad is swept. That is the third time today.', 'Good wind for landing. Come into the shade.'],
+        first: 'Welcome to Sorn. The sand gets in everything. You will like it.',
+        greet: ['Set down like a feather. The dunes did not even look up.', 'Pad is swept. That is the third time today.', 'Good wind for landing. Come into the shade.'],
+        gives: ['I swept your ship. All of her. There was a whole small dune in the left wing.', 'Mint tea, in the shade, whenever you land. You will go faster for it all day. I have seen it.'],
         news: {
-          lost: ['Sit in the shade. Drink something. You are here, and that is the good news.'], hurt: ['Half of Sorn is built out of ships like that. Yours I will mend.'], ship: ['A {v}! No sand in her yet. Let me enjoy that for a moment.'], cargo: ['{Goods} from {from}! Zafira will hear of it before you reach the gate.'],
-          away: ['The dunes moved. Your place did not. I saw to it.'], sector: ['The caravans have a new song. You are in the second verse.'], deep: ['There is dust on you older than our sea. Where does one find that?'], station: ['{v}. The caravans talk about it at night. Now I know somebody who was there.'],
+          lost: ['Sit in the shade. Drink something. You are here, and that is the good news.'],
+          hurt: ['Half of Sorn is built out of ships like that. Yours I will mend.'],
+          ship: ['A {v}! No sand in her yet. Let me enjoy that for a moment.'],
+          cargo: ['{Goods} from {from}! Zafira will hear of it before you reach the gate.'],
+          away: ['The dunes moved. Your place did not. I saw to it.'],
+          sector: ['The caravans have a new song. You are in the second verse.'],
+          deep: ['There is dust on you older than our sea. Where does one find that?'],
+          station: ['{v}. The caravans talk about it at night. Now I know somebody who was there.'],
         },
+      },
+      farmer: {
+        gives: ['I mix Fertilizer in the cool of the evening, and I mix too much. Some mornings one will be at your door.', 'Dry beds bother me. When you land, up to eight of yours will have had their water.'],
+      },
+      smith: {
+        gives: ['10% less gold for you at the forge. Shake on it. Other hand. That one pinches.', '20% off now. I would give you an arm as well, but you have seen what they are like.'],
+      },
+      trader: {
+        gives: ['For you, 10% better, and no haggling. I will miss the haggling. We can pretend.', '20%! My grandmother is turning in her grave. She is also smiling.', '30%! There. Now take it and go, before I weep on the merchandise.'],
+      },
+      leader: {
+        gives: ['An order is an order. But you may trade one in, once a day. Marshal\'s word.', 'My jobs pay you half as much again from here on. I pay for quiet, and you bring it.'],
+      },
+      child: {
+        gives: ['My kite saw something! Kites see a lot! It told me where, and I put it on your map!', 'My kite found ANOTHER one! We have a system now! Look at your map!'],
       },
       elder: {
         story: [['My grandmother remembered the sea. She said it left politely, a step a year.', 'The last of it was seen near {v}. I will mark it for you. Take a shell, if there is one.'], ['A caravan got lost here for a whole summer, and nobody in it was sorry.', 'They made their camp at {v}. They say the kettle is still warm. It is not. But go and look.']],
+      },
+      grower: {
+        gives: ['I found one dune bean too many in my pocket. It seems to happen every day. It is yours.', 'It is two beans too many now. I have stopped pretending. They are for you.'],
+      },
+      wanderer: {
+        gives: ['The dunes give me things, and I have no pockets. Some mornings two of something will be at your door.', 'A dune moved over, and there was ore. I will put one with the rest, for you.'],
       },
     },
     dusk: {
       dock: {
         keepsake: ['the first pad lamp', 'The lamp I had out for you the first time you landed. I changed the wick. Nothing else.', 'Put it in your window. Then I can see from here that my family is home.'],
-        first: 'First time on Dusk? Small steps. The plates are friendlier than they look.', greet: ['Lamps saw you first, then I did. Welcome.', 'Clean landing. Not a crack in the ice.', 'Come in out of the dark. The stove is lit.'],
+        first: 'First time on Dusk? Small steps. The plates are friendlier than they look.',
+        greet: ['Lamps saw you first, then I did. Welcome.', 'Clean landing. Not a crack in the ice.', 'Come in out of the dark. The stove is lit.'],
+        gives: ['I rubbed the frost off your ship and then I kept rubbing. You can see the lamps in her now.', 'Tea with too much sugar, each time you land. You will walk faster, and it keeps till bedtime.'],
         news: {
-          lost: ['You are cold, and you are here. The second one matters. There is tea.'], hurt: ['She came in sparking. Pretty, over the snow. I will close her up tonight.'], ship: ['A {v}. I will warm her lines myself, the first night.'], cargo: ['{Goods}! Something from {from}, out here. Rurik will want to hold them.'],
-          away: ['I left the pad lamps on. No reason. They look nice.'], sector: ['A whole sector gone quiet. Warden Vale read it out twice.'], deep: ['You have been where it is darker than here. I did not know there was such a place.'], station: ['You saw {v}? I hear they have daylight there. What do they do with it all?'],
+          lost: ['You are cold, and you are here. The second one matters. There is tea.'],
+          hurt: ['She came in sparking. Pretty, over the snow. I will close her up tonight.'],
+          ship: ['A {v}. I will warm her lines myself, the first night.'],
+          cargo: ['{Goods}! Something from {from}, out here. Rurik will want to hold them.'],
+          away: ['I left the pad lamps on. No reason. They look nice.'],
+          sector: ['A whole sector gone quiet. Warden Vale read it out twice.'],
+          deep: ['You have been where it is darker than here. I did not know there was such a place.'],
+          station: ['You saw {v}? I hear they have daylight there. What do they do with it all?'],
         },
+      },
+      farmer: {
+        gives: ['When I cannot sleep I make Fertilizer. The nights are long. Some mornings one will be at your door.', 'When you land, I will have watered your dry beds. Up to eight. Then I lie down again.'],
+      },
+      smith: {
+        gives: ['My forge takes 10% less gold from you. And come closer to the fire. The fire is for everybody.', '20% less. Thirty years, and I never said that to anybody. Did it sound right?'],
+      },
+      trader: {
+        gives: ['10% better, for you. It will not last. I say that about everything. It will last.', '20% now. I have a soft spot, somewhere under the furs. You found it.', '30%. If the stove hears of this, it will want a discount too.'],
+      },
+      leader: {
+        gives: ['If an order does not suit you, I give you another for it. One a day. The night is long enough.', 'My jobs pay you half as much again now. You do them as if the lamps were yours. They are.'],
+      },
+      child: {
+        gives: ['The motes showed me something! I went right up to it and did NOT dig! It is on your map!', 'My sled went too far, and there was ANOTHER one! It is on your map! Do not tell Vale!'],
       },
       elder: {
         story: [['We were nine lanterns in the snow, that first winter. We counted them every evening, out loud.', 'One stood by {v}, all by itself, and it never went out. Here, I will put it on your map.'], ['There was a man who taught the wind a tune. It only learned the first half.', 'You can hear it by {v} on a still night. He would be pleased if you hummed the rest.']],
+      },
+      grower: {
+        gives: ['Every day one turnip seed jumps out of the tray. I think it wants to go with you.', 'Two of them a day now. The seeds have been talking. They all want to live at yours.'],
+      },
+      wanderer: {
+        gives: ['At night one finds things, more than one can carry. Some mornings I will leave two of them at your door.', 'There was ore under the snow, still warm. I will leave one with the rest.'],
       },
     },
     vesper: {
       dock: {
         keepsake: ['Cal\'s braided vine', 'It grew round your landing leg one night. I did not cut it. I braided it.', 'It still flowers, once a year. It has chosen its family, and so have I.'],
-        first: 'Welcome to Vesper. If something green holds on to your boot, just ask it nicely.', greet: ['Pad is clear. The vines and I had words.', 'Good landing. The canopy closed right behind you.', 'Down in one piece, and dry. That is rare here.'],
+        first: 'Welcome to Vesper. If something green holds on to your boot, just ask it nicely.',
+        greet: ['Pad is clear. The vines and I had words.', 'Good landing. The canopy closed right behind you.', 'Down in one piece, and dry. That is rare here.'],
+        gives: ['I polished your ship. I also had to peel her. She had started to flower.', 'Hot leaf tea when you land. I do not know which leaf, but you will walk faster all day.'],
         news: {
-          lost: ['You walked off that pad on your own feet. Best thing I saw all week.'], hurt: ['A vine has started on that hole already. I will be quicker than the vine.'], ship: ['A {v}! The whole garrison found a reason to walk past.'], cargo: ['{Goods} from {from}! Mirela is already on her way. I can hear the coins.'],
-          away: ['The jungle tried to have your pad. I said it was taken.'], sector: ['The garrison stood up for you. A whole sector. Even the captain smiled, nearly.'], deep: ['Nothing grows on that hull. You have been very far out.'], station: ['{v}! Do they have trees there? No? What do they listen to at night?'],
+          lost: ['You walked off that pad on your own feet. Best thing I saw all week.'],
+          hurt: ['A vine has started on that hole already. I will be quicker than the vine.'],
+          ship: ['A {v}! The whole garrison found a reason to walk past.'],
+          cargo: ['{Goods} from {from}! Mirela is already on her way. I can hear the coins.'],
+          away: ['The jungle tried to have your pad. I said it was taken.'],
+          sector: ['The garrison stood up for you. A whole sector. Even the captain smiled, nearly.'],
+          deep: ['Nothing grows on that hull. You have been very far out.'],
+          station: ['{v}! Do they have trees there? No? What do they listen to at night?'],
         },
+      },
+      farmer: {
+        gives: ['Everything rots so nicely here. I have Fertilizer for ten. Some mornings one will be at your door.', 'When you land I will have looked for dry beds, up to eight. There never are any. I look anyway.'],
+      },
+      smith: {
+        gives: ['Took 10% of the gold off, for you. Clean cut. You will not feel a thing.', '20% off. Same blade, deeper cut. I measured twice for you.'],
+      },
+      trader: {
+        gives: ['For you, 10% better. The fortress does not know. I am the fortress.', '20%. I took a wall down for that. A small one. An inner one.', '30%. There are no walls left. Buy something, I feel a draught.'],
+      },
+      leader: {
+        gives: ['You may exchange one order a day. I shall be facing the jungle while you do it.', 'Half as much again for every job you do for me. That is an order. My favourite so far.'],
+      },
+      child: {
+        gives: ['I followed a vine to its end, and there was something there! I measured how far! It is on your map!', 'Another secret! Forty nine hands from the last tree! It is on your map, very exactly!'],
       },
       elder: {
         story: [['The crystals hummed before we came. We thought it was the ship. We took the ship apart. It was not the ship.', 'It was loudest by {v}. I will draw it on your map. Stand still when you get there.'], ['A tree here let me sleep in it once, for a week. I never learned its name, and it never asked for mine.', 'It showed me the way to {v}. I will show you.']],
+      },
+      grower: {
+        gives: ['A grape seed for you, every day you pass. I would only spit it out otherwise.', 'Two seeds a day now. One from the left vine, one from the right. It keeps the peace.'],
+      },
+      wanderer: {
+        gives: ['I pick things up on patrol, more than I need. Some mornings there will be two of a thing at your door.', 'There is ore on the far bank. Nobody there wants it. One goes with the rest, for you.'],
       },
     },
     selene: {
       dock: {
         keepsake: ['a footprint in glass', 'Your first step on my pad. I poured glass into it before the dust could move.', 'They keep for ever, up here. So does family. Here.'],
-        first: 'First time on Selene? Take small steps. The big ones go further than you think.', greet: ['Soft landing. Hardly any dust. Thank you for that.', 'Seals are green. Welcome in.', 'Dust is down, lights are up. Come on in.'],
+        first: 'First time on Selene? Take small steps. The big ones go further than you think.',
+        greet: ['Soft landing. Hardly any dust. Thank you for that.', 'Seals are green. Welcome in.', 'Dust is down, lights are up. Come on in.'],
+        gives: ['I vacuumed your ship. Then I buffed her. There was time. There is always time up here.', 'There is cocoa in the lock when you land. In a real cup. You will walk faster all day, so hold on.'],
         news: {
-          lost: ['Vitals good. Pilot good. That is the whole list. Welcome in.'], hurt: ['I count eleven holes, and one pilot. The pilot is the part we cannot print.'], ship: ['A {v}. I have cleaned my visor to look at her.'], cargo: ['{Goods} from {from}! Fresh! Okoro is going to need to sit down.'],
-          away: ['Your footprints are still by the pad. They keep, up here.'], sector: ['We watched the sector go quiet on the big screen. Somebody cheered. It was me.'], deep: ['Your log goes off the end of our chart. We are printing a longer one.'], station: ['{v}! We can see it from the dome on a good night. Now I will wave.'],
+          lost: ['Vitals good. Pilot good. That is the whole list. Welcome in.'],
+          hurt: ['I count eleven holes, and one pilot. The pilot is the part we cannot print.'],
+          ship: ['A {v}. I have cleaned my visor to look at her.'],
+          cargo: ['{Goods} from {from}! Fresh! Okoro is going to need to sit down.'],
+          away: ['Your footprints are still by the pad. They keep, up here.'],
+          sector: ['We watched the sector go quiet on the big screen. Somebody cheered. It was me.'],
+          deep: ['Your log goes off the end of our chart. We are printing a longer one.'],
+          station: ['{v}! We can see it from the dome on a good night. Now I will wave.'],
         },
+      },
+      farmer: {
+        gives: ['Nothing is wasted up here, so there is Fertilizer. Some mornings one will be at your door.', 'I set up a pump. When you land, up to eight of your dry beds are wet. It is a small pump.'],
+      },
+      smith: {
+        gives: ['10% off the gold. I drilled a small hole in the price. Some ran out.', '20%. Went deeper. There was still something there. With friends there usually is.'],
+      },
+      trader: {
+        gives: ['10% better, for friends. I moved a comma. Nobody reads the commas.', '20%. The freighter has sent me a question about it. I have sent a question back.', '30%. It comes out of my own pocket. My suit has eleven. I had to look for it.'],
+      },
+      leader: {
+        gives: ['One order a day may be exchanged. There was a vote. I was the vote.', 'From now on my jobs pay you half as much again. I checked twice. The dome still holds.'],
+      },
+      child: {
+        gives: ['I jumped really high and saw something behind a rock! It is on your map! Nobody else knows!', 'I jumped even HIGHER and there was one more! It is on your map! My knees are fine!'],
       },
       elder: {
         story: [['Three tents and a drill, and the first thing we built was a table. You need somewhere to put your elbows.', 'The evening it was done we walked out to {v} and sat down in the dust, all three of us. I will mark it for you.'], ['We had one record and no player. So one of us sang it. Every evening, scratches and all.', 'He sang best out by {v}. No air, no sound. We clapped anyway. Go and see it.']],
+      },
+      grower: {
+        gives: ['I dropped a dome berry seed. It is still falling. Catch it, it is yours. One every day.', 'I drop two now. On purpose. I like to watch you catch them.'],
+      },
+      wanderer: {
+        gives: ['I bring home samples and run out of shelf. Some mornings there will be two of a kind at your door.', 'The far crater has ore. I logged it all, and pocketed one. It goes with the rest, for you.'],
       },
     },
   },
