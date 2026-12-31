@@ -23,7 +23,8 @@ function uses(world, { OVERWORLD: O, BldgRig } = game()) {
   for (const time of HOURS) {
     const list = (() => { const S = save(world, { time }); O.land(S, world); return O._world().E.filter(e => e.kind === 'bldg' && e.use && e.use !== 'craft').map(e => e.id); })();
     for (const id of list) {
-      const S = save(world, { time }); O.land(S, world); const top = O._world(); top.dlg = top.card = null; const e = top.byId[id], q = out[id] = out[id] || { name: e.name, uses: {}, folk: {}, model: MODEL[id] ? own(MODEL[id]) : id.startsWith('hh_') ? own(MODEL.homestead) : null };
+      const S = save(world, { time }); O.land(S, world); const top = O._world(); top.dlg = top.card = null; if (id === 'h3') { const dock = top.npcs.find(n => n.def.slot === 6), t = top.sv.time; for (let n = 0; n < 4000 && (top.hail || (t >= 20 || t < 6.5) && !dock.in); n++) { O.tick(0.05, S); top.sv.time = t; } }   // the dock hand comes to the pad for whoever lands, then goes home
+      const e = top.byId[id], q = out[id] = out[id] || { name: e.name, uses: {}, folk: {}, model: MODEL[id] ? own(MODEL[id]) : id.startsWith('hh_') ? own(MODEL.homestead) : null };
       const use = (w, e, as) => { w.dlg = w.journal = null; for (const n of w.npcs) n.later = 1; O._doAction(w, S, { type: 'use', ent: e }); const m = menuOf(O._world()); w.dlg = w.journal = null; if (!(as in q.uses) || time === 19) q.uses[as] = m; };
       O._doAction(top, S, { type: 'use', ent: e }); if (top.fadeDir > 0 && settled(O, S) && O._world().room) { const w = O._world(); q.inside = 1; q.folk[time] = w.npcs.map(n => n.name); for (const t of w.E.filter(t => t.kind === 'thing')) use(w, t, t.counter ? 'counter' : t.act); if (w.npcs.length) q.uses.talk = { name: 'each by name' }; }
       else { top.dlg = null; top.fade = top.fadeDir = 0; use(top, e, 'at the door'); q.folk[time] = top.npcs.filter(n => n.in === id).map(n => n.name); }
