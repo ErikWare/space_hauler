@@ -167,9 +167,9 @@ const SURFACE = new Map();
   };
   const GROUND = ['grass_base', 'grass_pebbles', 'soil_tilled', 'crop_harvest', 'road_dirt', 'path_stone', 'water_stream', 'wildflowers'];
   const HOUSES = ['town_house', 'town_house_b', 'town_house_c', 'barn', 'traders_guild', 'city_hall', 'cantina', 'blacksmith'];
+  // Worlds with a layout for the turned camera (content/mira_land.js) have no pictures here.
   // What differs by world: trees (the last one grows on hills), rocks and berries; the three native crops; the houses.
   const WORLDS = {
-    mira:   { node: ['tree_oak_a', 'tree_oak_b', 'tree_birch', 'tree_pine', 'rock_a', 'rock_b', 'rock_mossy', 'berry_bush', 'berry_bramble'], crop: ['carrot', 'grain', 'tomato'] },
     cinder: { node: ['tree_ember_a', 'tree_ember_b', 'tree_thorn', 'tree_charspire', 'rock_basalt_a', 'rock_basalt_b', 'rock_obsidian', 'berry_cactus', 'berry_firepod'], crop: ['pepper', 'gourd', 'root'] },
     sorn:   { node: ['tree_cactus_a', 'tree_cactus_b', 'tree_acacia', 'tree_joshua', 'rock_sand_a', 'rock_sand_b', 'rock_scrap', 'berry_cactus', 'berry_desertfig'], crop: ['melon', 'bean', 'pear'] },
     dusk:   { node: ['tree_pine_a', 'tree_pine_b', 'tree_frostoak', 'tree_darkspire', 'rock_ice', 'rock_a', 'rock_snowcap', 'berry_frost', 'berry_night'], crop: ['leek', 'turnip', 'frostberry'] },
@@ -182,7 +182,7 @@ const SURFACE = new Map();
       for (const v of variants) reg(`${kind}_${set}_${v}`, set, `${set}/${kind}_${v}`);
     for (const v of GROUND) reg(`${set}_flat_${v}`, set, `${set}/${set}_flat_${v}`);
     for (const c of own.crop) for (const st of [1, 2, 3]) reg(`crop_${set}_${c}_${st}`, set, `${set}/crop_${c}_${st}`);
-    for (const h of own.houses || HOUSES) { const k = set === 'mira' ? `bldg_${h}` : `bldg_${set}_${h}`; reg(k, set, `${set}/${k}`); }
+    for (const h of own.houses || HOUSES) reg(`bldg_${set}_${h}`, set, `${set}/bldg_${set}_${h}`);
   }
   // The hero without WebGL, one sheet per facing: idle + 8 poses of the walk; west is east mirrored.
   for (const d of ['s', 'n', 'e']) for (let f = 0; f < 9; f++) reg(`hero_${d}_${f}`, 'all', `mira/hero_${d}_${f}`);
