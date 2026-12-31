@@ -988,7 +988,7 @@ Object.assign(GAME, {
   },
   _loTurn(lo) {
     const page = lo._page; if (!page) return;
-    if (SHOWROOM.tick(lo.canvas, page.drone || page.ship, this._loModel(page), page.drone ? page.drone.loadout : null, lo._near))
+    if (SHOWROOM.tick(lo.canvas, page.drone || page.ship, this._loModel(page), page.drone ? page.drone.loadout : page.ship && page.ship.slots, lo._near))
       this._loDrawPortrait(page);
   },
   _loDrawPortrait(page) {

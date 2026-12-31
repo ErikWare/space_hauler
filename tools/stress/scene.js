@@ -11,7 +11,7 @@
 // Numbers: STRESS.stats() since the last STRESS.reset().
 const STRESS = (() => {
   const q = new URLSearchParams(location.search), OLD = q.get("art") === "old", SHOW = q.get("panel") !== "0", FORCE = q.get("level"), CRAFT = Math.min(40, +(q.get("craft") || 40));
-  const HULL = "nox_eclipse", FACTIONS = ["vex", "krag", "nox", "pirate"], CLASSES = ["fighter", "raider", "gunship", "carrier"], BEAT = 0.5;
+  const HULL = "nox_eclipse", FACTIONS = ["vex", "krag", "nox", "pirate"], CLASSES = ["fighter", "raider", "gunship", "carrier"], BEAT = 0.5, GUNS = ["laser", "cannon", "missile", "laser"];
   const home = new Map(), beat = new Map(); let garrison = [], foes = [], loads = [], outpost = null, t = 0, ready = false, at = { x: 0, y: 0 };
   const jobs = new Map(), job = DroneMend.job; DroneMend.job = d => jobs.get(d) || job(d);   // a garrison never mends others in the game; here it does
 
@@ -21,7 +21,7 @@ const STRESS = (() => {
   function build() {
     const s = GAME.state; Object.assign(s, { titleOpen: false, docked: false, galaxyMapOpen: false, victoryOpen: false, tutorialActive: false, newRun: false }); GAME._hideTitle();
     outpost = s.outposts.slice().sort((a, b) => Math.hypot(b.x, b.y) - Math.hypot(a.x, a.y))[0]; at.x = outpost.x; at.y = outpost.y + CONFIG.outpostDockR + 60;   // not so near that it takes the loads
-    s.ships = [{ ...s.ships[0], hullKey: HULL }]; s.activeShipId = s.ships[0].id; s.towsCap = 3; s.x = s.cam.x = at.x; s.y = s.cam.y = at.y; s.vx = s.vy = 0; s.quests = []; s.sites = []; s.npcTraders = []; s.mode = "constant";
+    s.ships = [{ ...s.ships[0], hullKey: HULL, slots: GUNS.map(type => ({ weapon: { type } })) }]; s.activeShipId = s.ships[0].id; s.towsCap = 3; s.x = s.cam.x = at.x; s.y = s.cam.y = at.y; s.vx = s.vy = 0; s.quests = []; s.sites = []; s.npcTraders = []; s.mode = "constant";
     Object.assign(outpost, { owner: "player", discovered: true, provoked: false, streamed: true, _ships: [], stationedDrones: [], droneGuards: [] });
     for (let i = 0; i < 6 && 1 + i < CRAFT; i++) s.playerFleet.push(drone(9000 + i, i % 3, { role: "escort" })); GAME.reindexFormation(s);
     for (let i = 0; i < 6 && 7 + i < CRAFT; i++) (i < 3 ? outpost.stationedDrones : outpost.droneGuards).push(drone(9100 + i, i % 3, { role: i < 3 ? "stationed" : "guard", state: "stationed", outpostId: outpost.id, x: outpost.x + (i - 2.5) * 40, y: outpost.y - 40 }));
@@ -52,7 +52,7 @@ const STRESS = (() => {
     wing.forEach((d, i) => { let j = jobs.get(d); if (!j) jobs.set(d, j = { to: null, hull: true, shield: true, rate: 1, ship: false }); j.to = i < 2 ? s : wing[(i + 1) % wing.length]; j.ship = i < 2; const h = Math.hypot(d.x - s.x, d.y - s.y); if (h > 150) { d.x = s.x + (d.x - s.x) * 150 / h; d.y = s.y + (d.y - s.y) * 150 / h; } });
     const h = s.hp; h.hull = h.hullMax * 0.6; h.armor = h.armorMax; h.shield = due(s, 0) ? h.shieldMax * 0.4 : Math.min(h.shieldMax * 0.9, h.shield + h.shieldMax * 0.6 * dt); s.fuel = s.fuelMax; s.fuelOut = false; s.invuln = 0; s._empT = s._webT = 0; s.flash = 0;
     if (foes.length && !ForgeCombat.isLocked()) ForgeCombat.lockOn(foes[0], s);
-    if (beat.get("gun") !== Math.floor(t / BEAT)) { beat.set("gun", Math.floor(t / BEAT)); s.fireAnimT = 1; s.fireAnimType = ["laser", "cannon", "missile"][Math.floor(t / BEAT) % 3]; }
+    if (beat.get("gun") !== Math.floor(t / BEAT)) { beat.set("gun", Math.floor(t / BEAT)); s.weaponCds = GUNS.map(() => 1e6 + t); }   // every gun on the hull has just fired
     // the player circles on the spot, loads swinging behind
     const a = t * 1.2, c = Math.cos(a) * 20, d = Math.sin(a) * 20; s.heading = a + Math.PI / 2; s.vx = -d * 1.2; s.vy = c * 1.2; s.x = at.x + c; s.y = at.y + d; s.thrusting = true; s.flare = 1; if (s.tows.length !== loads.length) s.tows = loads.slice();
     s.outposts.forEach(o => { if (o === outpost) { o.hull = o.hullMax; o.shield = o.shieldMax; o.armor = o.armorMax; } });
@@ -66,7 +66,7 @@ const STRESS = (() => {
   let gl = null, ext = null, open = [], wrapped = false, calls = 0;
   function gpuTimer() {
     if (wrapped || OLD || !CharRig.available()) return; wrapped = true; gl = CharRig.renderer().getContext(); const de = gl.drawElements.bind(gl); gl.drawElements = (a, b, c, d) => { calls++; de(a, b, c, d); }; ext = gl.getExtension("EXT_disjoint_timer_query_webgl2"); if (!ext) return;
-    const render = ShipRig.render; ShipRig.render = (...a) => { for (const c of a[0]) { if (c.shot) busy.fired.add(c); if (c.shield > 0.5) busy.hit.add(c); if (c.beam && c.beamOn > 0.9) busy.beams.add(c); } const x = open.length < 8 && gl.createQuery(); if (x) gl.beginQuery(ext.TIME_ELAPSED_EXT, x); const r = render(...a); if (x) { gl.endQuery(ext.TIME_ELAPSED_EXT); open.push(x); } return r; };
+    const render = ShipRig.render; ShipRig.render = (...a) => { for (const c of a[0]) { if (c.shot || c.fits.some(f => f.age < 1)) busy.fired.add(c); if (c.shield > 0.5) busy.hit.add(c); if (c.beam && c.beamOn > 0.9) busy.beams.add(c); } const x = open.length < 8 && gl.createQuery(); if (x) gl.beginQuery(ext.TIME_ELAPSED_EXT, x); const r = render(...a); if (x) { gl.endQuery(ext.TIME_ELAPSED_EXT); open.push(x); } return r; };
   }
   function poll() { while (open.length && gl.getQueryParameter(open[0], gl.QUERY_RESULT_AVAILABLE)) { const x = open.shift(); if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) { log.gpu[g % N] = gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6; g++; } gl.deleteQuery(x); } }
   const dot = document.createElement("canvas").getContext("2d", { willReadFrequently: false }), screen = document.getElementById("game");

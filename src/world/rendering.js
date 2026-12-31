@@ -143,7 +143,7 @@ SPRITES.define("station", { w: 240, h: 300, brief: "twin-torus station: stacked 
 //   id      ShipRig id           width, heading     as handed to ART.draw(): screen px, and the game's angle
 //   shield, hull   points, and what is left of the hull 0..1       shot, fired   weapon type, and a timer that jumps up with each shot
 //   thrust, boost  0..1; left alone, thrust comes from the speed of t against cruise
-//   loadout, tows           drones' modules and loads on the line, as ShipRig takes them
+//   loadout, tows           a drone's modules or a ship's slots, and loads on the line, as ShipRig takes them
 //   bank                    if t's own flight gives it: then its heading is smooth too, and both are taken as they are
 //   hitFrom                 where a hit came from, if no shot is found that landed there
 //   friend, mends, charges  whom t helps (another ship a source has given), and with which beams: hull, shield
@@ -161,17 +161,19 @@ const FLIGHT = (() => {
   const BUILD = 2;               // ms a frame for building meshes that are about to be needed
   const GRIP = ["claw", "claw_open"], kept = new WeakMap(), sources = [], seen = [], show = [], rigs = [], soon = [], fine = [], parkedShip = {};
   const one = [];
-  let ahead = false, tick = 0, drawn = -9, last = 0, shot = 0, dt = 0, G = null, open = false, reach = 0;
+  let ahead = false, tick = 0, drawn = -9, last = 0, dt = 0, G = null, open = false, reach = 0;
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), want = (list, id) => { if (!list.includes(id)) list.push(id); };
 
   // Anything further off than reach cannot be on screen soon.
   function see(o, at = o) {
     const c = G.state.cam; if (Math.abs(at.x - c.x) > reach || Math.abs(at.y - c.y) > reach) return null;
-    let k = kept.get(o); if (!k) kept.set(o, k = { o, rig: null, at: -9, shield: 0, fired: 0, turn: 0, live: -9, drew: false, fit: null, id: "", x: 0.5, y: 0.5, width: 0.5, heading: 0.5, thrust: undefined, boost: 0, cruise: 100, hull: 1, loadout: null, tows: null, shot: "laser", bank: undefined, hitFrom: undefined, side: "none", friend: null, mends: false, charges: false, seen: -9, aim: null, patient: null, repair: 0, shieldUp: 0, wasShield: 0.5, wasFired: 0.5 });
+    let k = kept.get(o); if (!k) kept.set(o, k = { o, rig: null, at: -9, shield: 0, fired: 0, cds: [], volley: [], turn: 0, live: -9, drew: false, fit: null, id: "", x: 0.5, y: 0.5, width: 0.5, heading: 0.5, thrust: undefined, boost: 0, cruise: 100, hull: 1, loadout: null, tows: null, shot: "laser", bank: undefined, hitFrom: undefined, side: "none", friend: null, mends: false, charges: false, seen: -9, aim: null, patient: null, repair: 0, shieldUp: 0, wasShield: 0.5, wasFired: 0.5 });
     k.wasShield = k.shield; k.wasFired = k.fired; k.x = (at.x - c.x) * c.zoom + CONFIG.W / 2; k.y = (at.y - c.y) * c.zoom + CONFIG.H / 2; k.seen = tick; seen.push(k); return k;
   }
   function pose(k) {
-    want(soon, k.id); if (k.loadout) for (const f of k.loadout) { const part = ShipRig.fitting(f); if (part) want(soon, part); }
+    // What sits on the mounts: a drone's modules, a ship's guns, which are its first slots.
+    const mounts = ShipRig.SHIPS[k.id].mounts, kit = mounts && (k.loadout || k.o.slots) || BARE, n = mounts ? Math.min(mounts.length, kit.length) : 0; k.volley.length = 0;
+    want(soon, k.id); for (let i = 0; i < n; i++) { const part = ShipRig.fitting(kit[i]); if (part) want(soon, part); }
     const aim = k.friend && k.mends + k.charges ? aimAt(k) : null, m = Math.max(k.width * 0.8, aim ? Math.hypot(aim.x, aim.y) : 0); if (k.x < -m || k.x > CONFIG.W + m || k.y < -m || k.y > CONFIG.H + m) return;
     const o = k.o; if (!k.rig || k.rig.def.id !== k.id) { k.rig = ShipRig.create(k.id); k.at = -9; k.fit = null; }
     const r = k.rig, fresh = k.at !== tick - 1; k.at = tick; k.drew = false; r.width = k.width;
@@ -183,11 +185,13 @@ const FLIGHT = (() => {
       const top = clamp(900 * G.state.cam.zoom / k.width, 6, 10);
       k.turn += (clamp(wrap(k.heading - r.heading) * 14, -top, top) - k.turn) * (1 - Math.exp(-30 * dt)); r.heading += k.turn * dt;
     }
-    if (!fresh && k.fired > k.wasFired) r.fire(k.shot || "laser");
+    let same = k.fit && k.fit.length === n; for (let i = 0; same && i < n; i++) same = k.fit[i] === kit[i]; if (!same) { k.fit = kit.slice(0, n); r.fit(k.fit); }
+    const cds = mounts && k.o.weaponCds;          // a gun that has just fired has a new wait: it flashes, and the shot is its own
+    if (cds) for (let i = 0; i < n; i++) { const now = cds[i] || 0; if (now > (k.cds[i] || 0) && !fresh) { r.fire(null, i); k.volley.push(i); } k.cds[i] = now; }
+    else if (!fresh && k.fired > k.wasFired) r.fire(k.shot || "laser");
     if (!fresh && k.shield < k.wasShield - 0.5) r.hit(struckFrom(k));
     r.thrust = k.thrust !== undefined ? k.thrust : clamp(Math.hypot(o.vx || 0, o.vy || 0) / k.cruise, 0, 1);
     r.first = o === G.state; r.boost = k.boost; r.damage = clamp(1 - k.hull, 0, 1);
-    if (k.loadout) { let same = k.fit && k.fit.length === k.loadout.length; for (let i = 0; same && i < k.fit.length; i++) same = k.fit[i] === k.loadout[i]; if (!same) { k.fit = k.loadout.slice(); r.fit(k.fit); } }
     if (k.tows) r.towing(k.tows); r.beam = aim; r.side = k.side; r.advance(dt); show.push(k);
   }
   // The beam from k to its friend, both as they stand in this frame.
@@ -201,24 +205,41 @@ const FLIGHT = (() => {
     const s = G.state, o = k.o, a = hitFrom(o, o.r || CONFIG.shipR); if (a !== undefined) return a;
     return k.hitFrom !== undefined || o === s ? k.hitFrom : Math.atan2(s.y - o.y, s.x - o.x);
   }
-  // New tracers start at the middle of the ship that fired: move their tail to its guns. A picture only: these shots have
-  // already hit or missed, and missiles, which have not, are left alone.
+  // New shots start at the middle of the ship that fired: move their tail to the gun that fired, or to all its guns when
+  // that is not known. A picture only: these shots have already hit or missed. Missiles have not: see missiles().
   function muzzles() {
     const c = G.state.cam, z = c.zoom, W = CONFIG.W / 2, H = CONFIG.H / 2;
     for (const p of shots) {
-      if (p.id <= shot) continue; shot = p.id; if (p.type === "missile") continue;
+      if (placed.has(p)) continue; placed.add(p);
       let best = null, bd = 40;
       for (const k of show) { const d = Math.hypot((k.x - W) / z + c.x - p.from.x, (k.y - H) / z + c.y - p.from.y); if (d < bd) { bd = d; best = k; } }
       if (!best || !ShipRig.ready(best.id)) continue;
-      const guns = best.rig.points("gun"); if (!guns.length) continue;
+      const fits = best.rig.fits, at = best.volley.findIndex(i => fits.some(f => f.i === i && f.kind === p.type)), own = at < 0 ? undefined : best.volley.splice(at, 1)[0];
+      if (p.type === "missile" && own === undefined) continue;
+      const guns = best.rig.points("gun", own); if (!guns.length) continue;
       let x = 0, y = 0; for (const v of guns) { x += v.x / guns.length; y += v.y / guns.length; }
       x = (best.x + x - W) / z + c.x; y = (best.y + y - H) / z + c.y;
+      if (p.type === "missile") { tubes.set(p, { dx: x - p.from.x, dy: y - p.from.y, far: Math.hypot(p.tx - p.from.x, p.ty - p.from.y) || 1, x: 0, y: 0 }); continue; }
       if ((p.tx - x) * (p.tx - p.from.x) + (p.ty - y) * (p.ty - p.from.y) <= 0) continue;   // the target is nearer than the guns
       p.from.x = p.x = x; p.from.y = p.y = y;
     }
   }
   let shots = [];
+  const BARE = [], tubes = new WeakMap(), placed = new WeakSet();
   return {
+    // Where on the map the gun lies that o has fired in this step; null when o was not drawn as a model with mounts.
+    muzzle(o) {
+      const k = kept.get(o), cds = o.weaponCds; if (!k || k.live !== tick || drawn !== tick) return null;
+      let i = cds.length; while (i-- > 0 && cds[i] <= (k.cds[i] || 0)); const f = i < 0 ? null : k.rig.fits.find(f => f.i === i); if (!f) return null;
+      const p = k.rig.points("gun", i)[0], z = G.state.cam.zoom; return { x: o.x + p.x / z, y: o.y + p.y / z };
+    },
+    // A missile flies from the middle of the ship, and its way decides when it lands. Only while draw() runs it lies on the
+    // line from its tube to the target.
+    missiles(draw) {
+      const moved = shots.filter(p => tubes.has(p) && !p.blast);
+      for (const p of moved) { const o = tubes.get(p), part = Math.min(1, Math.hypot(p.tx - p.x, p.ty - p.y) / o.far); o.x = p.x; o.y = p.y; p.x += o.dx * part; p.y += o.dy * part; }
+      draw(); for (const p of moved) { const o = tubes.get(p); p.x = o.x; p.y = o.y; }
+    },
     from(fn) { sources.push(fn); },
     // Once per frame, before anything is drawn.
     frame(game, g) {
@@ -262,7 +283,7 @@ const FLIGHT = (() => {
     // A parked ship, nose right, engines cold: drawn once, then only copied. draw(g, x, y) puts its middle there.
     parked(id, width, scale) {
       if (HEADLESS || typeof ShipRig === "undefined" || !ShipRig.SHIPS[id] || !ShipRig.available()) return null;
-      const px = Math.ceil(scale * 2) / 2, key = [id, Math.round(width), px, CharRig.revived()].join();
+      const px = Math.ceil(scale * 2) / 2, key = [id, Math.round(width), px, CharRig.revived(), gunsOn(id)].join();
       if (parkedShip.key !== key) {
         const r = ShipRig.create(id, { width, auto: false, cold: true }), c = document.createElement("canvas"), side = Math.ceil(width * 1.1);
         if (!ShipRig.render([r], px)) return null;
@@ -1046,7 +1067,7 @@ Object.assign(GAME, {
     }
     // Pass live lock target so P2 / drones / bases get a reticle even when not in s.aliens
     const lockT = lockId != null ? this.findCombatTarget(lockId) : null;
-    ForgeCombat.drawCombat(g, cam, { targets: s.aliens, lockTarget: lockT && lockT.takeDamage ? null : lockT });
+    FLIGHT.missiles(() => ForgeCombat.drawCombat(g, cam, { targets: s.aliens, lockTarget: lockT && lockT.takeDamage ? null : lockT }));
     // Player skill warheads (EMP / torpedo / cluster) — trail + head
     if (s.skillShots && s.skillShots.length) {
       for (const p of s.skillShots) {
@@ -1230,7 +1251,7 @@ FLIGHT.from((G, see) => {
   const z = s.cam.zoom, p = G.S(s.x, s.y), burn = s.buffs && s.buffs.burn;
   q.id = G.hullKeyNow(); q.x = p.x; q.y = p.y; q.width = CONFIG.shipR * G.hullWidth(q.id) * z; q.heading = s.heading;
   q.side = "friend"; q.thrust = s.thrusting || (s.mode !== "constant" && s.flare > 0.1) ? 1 : 0; q.boost = burn && burn.t > 0 ? 1 : 0;
-  q.shield = s.hp.shield; q.hull = s.hp.hull / (s.hp.hullMax || 1); q.fired = s.fireAnimT || 0; q.shot = s.fireAnimType;
+  q.shield = s.hp.shield; q.hull = s.hp.hull / (s.hp.hullMax || 1); q.loadout = wornBy(q.id);
   LOADS.length = 0; q.tows = LOADS;
   for (let k = 0; k < s.tows.length; k++) {
     const t = s.tows[k], b = G.towBody(t), a = k ? G.towBody(s.tows[k - 1]) : s, at = G.S(b.x, b.y), r = G.towRadius(t), dx = b.x - a.x, dy = b.y - a.y, l = TOWED[k] || (TOWED[k] = {});
