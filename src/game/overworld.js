@@ -1447,16 +1447,16 @@ const OVERWORLD = (() => {
   const DOES = { rest: 'sleep', cook: 'cook', store: 'open', rings: 'look', read: 'read', plan: 'plans', smelt: 'tools', forge: 'tools', stall: 'animals', home: 'look' }, SELLS = { shop: 'trade', board: 'orders', forge: 'tools', cantina: 'eat' };
   const RX = 1, RY = 3;   // the tile of a room's map where its floor begins
   const cookOf = key => CharRig.LOOKS[key === 'mira' ? 'dusk_keeper' : 'mira_cook'];
-  const looksIn = (world, b) => [...whoIs(world, b).map(n => n.look), ...(b.id === 'cantina' ? [cookOf(world.key)] : []), ...(b.met && WAYSIDE[b.met.id].who ? [CharRig.LOOKS[WAYSIDE[b.met.id].who.look]] : [])];   // of everybody one will meet there
+  const looksIn = (world, b) => [...whoIs(world, b).map(n => n.look), ...(b.id === 'cantina' ? [cookOf(world.key)] : []), ...(b.met && b.met.row.who ? [CharRig.LOOKS[b.met.row.who.look]] : [])];   // of everybody one will meet there
   function buildRoom(parent, b) {
     const turned = !!topOf(parent).areas, plan = RoomRig.plan(roomNow(parent, b)), x = RX * T, y = RY * T, key = parent.key, npcs = whoIs(parent, b).map(n => Object.assign({}, n, { in: null, fig: null, talkT: 0, path: null, wait: 0 }));
     if (b.id === 'cantina') { const look = cookOf(key); npcs.push({ id: 'cook', kind: 'npc', def: { id: 'cook', name: 'The cook', slot: -1 }, look, key: '', name: 'The cook', h: HERO_H * (look.h || 1), keeper: true }); }
-    if (b.met && WAYSIDE[b.met.id].who) npcs.push(metFolk(b.met, [0, 0])); const works = n => n.def.slot < 4 && n.def.slot !== 0;
+    if (b.met && b.met.row.who) npcs.push(metFolk(b.met, [0, 0])); const works = n => n.def.slot < 4 && n.def.slot !== 0;
     if (turned) { const free = npcs.filter(n => !(n.keeper = !!plan.stand && works(n))), at = TownRooms.spots(plan, free.length); for (const n of npcs) { const q = at[free.indexOf(n)], face = q ? q.turn : Math.PI / 2; Object.assign(n, q ? { x: x + (q.x + 0.5) * T, y: y + (q.y + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }, { face, heading: face, still: !!q }); } }
     else for (const n of npcs) {
       const at = SEATS[n.def.slot]; if (!at) n.keeper = true; Object.assign(n, { face: at ? Math.PI / 2 + (at[0] < 4 ? -0.7 : 0.7) : Math.PI / 2 }, at ? { x: x + (at[0] + 0.5) * T, y: y + (at[1] + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }); n.heading = n.face;
     }
-    const does = b.met && WAYSIDE[b.met.id].does, world = furnish(parent, b, plan, npcs, (act, who) => ({ does: act === 'out' ? 'leave' : does ? does[act] || 'look' : who || (b.id === 'cantina' && act === 'cook') || (b.id === 'guild' && act === 'store') ? SELLS[b.use] : DOES[act] }));
+    const does = b.met && b.met.row.does, world = furnish(parent, b, plan, npcs, (act, who) => ({ does: act === 'out' ? 'leave' : does ? does[act] || 'look' : who || (b.id === 'cantina' && act === 'cook') || (b.id === 'guild' && act === 'store') ? SELLS[b.use] : DOES[act] }));
     if (b.use === 'barn') { world.animals = []; stable(world); } return world;
   }
   // The animals in their stalls: those of the pen outside, for as long as the hero is in here.
@@ -1786,12 +1786,12 @@ const OVERWORLD = (() => {
   const MET = id => 'way_' + id;
   function standMet(world) {
     const q = world.met, was = world.E.find(e => e.met && e.kind === 'bldg'); if (was ? was.met === q : !q) return; if (was) delete world.byId[was.id]; world.E = world.E.filter(e => !e.met); world.npcs = world.npcs.filter(n => !n.met); world.staticSorted = null; if (!q) return;
-    const R = WAYSIDE[q.id], [x, y, turn] = q.at, id = MET(q.id), e = world.byId[id] = { id, kind: 'bldg', use: 'met', met: q, name: R.name, tx: x, ty: y, x: (x + 0.5) * T, y: (y + 1) * T, solid: true, turned: { piece: world.sv.talked[id] === world.sv.day && LandPieces.PIECES[id + '_lit'] ? id + '_lit' : id, turn } }; world.E.push(e);
+    const R = q.row, [x, y, turn] = q.at, id = MET(q.id), e = world.byId[id] = { id, kind: 'bldg', use: 'met', met: q, name: R.name, tx: x, ty: y, x: (x + 0.5) * T, y: (y + 1) * T, solid: true, turned: { piece: world.sv.talked[id] === world.sv.day && LandPieces.PIECES[id + '_lit'] ? id + '_lit' : id, turn } }; world.E.push(e);
     if (R.who && !R.room) { const n = metFolk(q, turn ? [x + 2, y + 1] : [x + 1, y + 2]); world.E.push(n); world.npcs.push(n); }
   }
-  function metFolk(q, at) { const { name, look, keeper } = WAYSIDE[q.id].who, L = CharRig.LOOKS[look], id = 'who_' + q.id; return { id, kind: 'npc', met: q, def: { id, name, slot: -1, spots: [at] }, look: L, key: '', name, keeper, h: HERO_H * (L.h || 1), x: (at[0] + 0.5) * T, y: (at[1] + 0.8) * T, face: Math.PI / 4, heading: Math.PI / 4, path: null, wait: 6, walking: false, talkT: 0 }; }
+  function metFolk(q, at) { const { name, look, keeper } = q.row.who, L = CharRig.LOOKS[look], id = 'who_' + q.id; return { id, kind: 'npc', met: q, def: { id, name, slot: -1, spots: [at] }, look: L, key: '', name, keeper, h: HERO_H * (L.h || 1), x: (at[0] + 0.5) * T, y: (at[1] + 0.8) * T, face: Math.PI / 4, heading: Math.PI / 4, path: null, wait: 6, walking: false, talkT: 0 }; }
   function openMet(world, s, q, act) {
-    const sv = world.sv, R = WAYSIDE[q.id], key = MET(q.id), npc = R.who && world.npcs.find(n => n.met), name = R.who ? R.who.name : R.thing, box = (text, choices) => { if (npc) npc.talkT = 3; openDialog(world, { name, npc: npc || undefined, text, choices }); }, leave = ['Leave', null];
+    const sv = world.sv, R = q.row, key = MET(q.id), npc = R.who && world.npcs.find(n => n.met), name = R.who ? R.who.name : R.thing, box = (text, choices) => { if (npc) npc.talkT = 3; openDialog(world, { name, npc: npc || undefined, text, choices }); }, leave = ['Leave', null];
     if (R.looks && R.looks[act]) return openDialog(world, { name: R.looks[act][0], text: R.looks[act][1], choices: [['Close', null]] }); if (sv.talked[key] === sv.day) return box(R.after, [leave]);
     const steps = R.tales[q.seed % R.tales.length], { gift } = R, short = need => Object.keys(need || {}).filter(k => (sv.inv[k] | 0) < need[k]);
     const end = (text, give) => { sv.talked[key] = sv.day; if (LandPieces.PIECES[key + '_lit']) { world.byId[key].turned.piece = key + '_lit'; rebuildSolid(world); } const got = { ...gift.inv, ...give }, l = Object.keys(got).map(k => '+' + got[k] + ' ' + GD(k).name); for (const k in got) inv(sv, k, got[k]); for (const k in gift.seeds) { s.seedBag[k] = (s.seedBag[k] | 0) + gift.seeds[k]; l.push('+' + gift.seeds[k] + ' ' + SEEDS[k].name + ' seeds'); }
@@ -1800,7 +1800,7 @@ const OVERWORLD = (() => {
   }
   // From up there: all of this area, and what lies beyond its ways.
   function overLook(world) {
-    see(world, MW >> 1, MH >> 1, MW + MH); const { ways, name } = world.room.plan.def, top = topOf(world); return Object.keys(ways).map(k => { const { to } = ways[k], d = defOf(top, to), q = LandWilds.met(d, world.sv.day, world.sv.areas[to]); return (k[0].toUpperCase() + k.slice(1)) + ': ' + d.name + (q ? ', and there ' + WAYSIDE[q.id].name.replace(/^(The|A) /, m => m.toLowerCase()) : '') + '.'; }).join(' ');
+    see(world, MW >> 1, MH >> 1, MW + MH); const { ways, name } = world.room.plan.def, top = topOf(world); return Object.keys(ways).map(k => { const { to } = ways[k], d = defOf(top, to), q = LandWilds.met(d, world.sv.day, world.sv.areas[to]); return (k[0].toUpperCase() + k.slice(1)) + ': ' + d.name + (q ? ', and there ' + q.row.name.replace(/^(The|A) /, m => m.toLowerCase()) : '') + '.'; }).join(' ');
   }
 
   // ── how often open land is drawn ──
@@ -3170,7 +3170,7 @@ const OVERWORLD = (() => {
     if (e.kind === 'site') { const left = world.sv.hits && world.sv.hits[e.id]; return e.name + ' · salvage' + (left ? ' (' + left + ')' : ''); }
     if (e.kind === 'door') return e.name + (e.exit ? ' · leave' : e.asks ? ' · look' : !e.sealed || world.sv.flags.vault_open ? ' · enter' : sealReady(world) ? ' · open' : ' · sealed');
     if (e.kind === 'thing') return e.name + ' · ' + e.does;
-    if (canEnter(world, e)) return e.name + ' · enter'; if (e.met) return e.name + ' · ' + WAYSIDE[e.met.id].does.met;
+    if (canEnter(world, e)) return e.name + ' · enter'; if (e.met) return e.name + ' · ' + e.met.row.does.met;
     if (e.kind === 'ring') return e.name + (hasRing(world.key) ? ' · look' : ' · take');
     if (e.kind === 'chest') return 'Chest · ' + (e.opened ? 'empty' : 'open');
     if (e.kind === 'shrine') return 'Records · read';

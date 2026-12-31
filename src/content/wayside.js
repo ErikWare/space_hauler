@@ -10,6 +10,7 @@
 //              an answer goes on at once; one with { no: 1 } is answered and asked again. What it needs is taken, what it gives is given
 //   gift       at the end: { inv: { good: n }, seeds: { crop: n }, fed: 1 (walks faster for the day, as after a meal), look: 1 (sees the whole area) }
 //   after      for the rest of the day
+// WAYSIDE_OF[world][id]: what of that row is otherwise on a world: who is there, what they say, what they give.
 const WAYSIDE = {
   inn: {
     name: 'The Two Kettles', room: 'inn', who: { name: 'Odda', look: 'way_odda', keeper: 1 }, does: { talk: 'talk' },
@@ -48,5 +49,7 @@ const WAYSIDE = {
     tales: [[['Moss has grown over the stones, and three small lamps stand cold.', [['Brush off the moss']]], ['Under it a ring is cut, with a gap at the top. It is still warm from the sun.', [['Light the lamps']]], ['One, two, three. The leaves go quiet, as if somebody listened.', [['Sit for a while', 'When you get up your feet feel light. In the bowl lies a crystal that was not there before.']]]]],
     gift: { inv: { crystal: 1 }, fed: 1 }, after: 'The three lamps burn. It is good to know them here.',
   },
+};
+const WAYSIDE_OF = {
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = WAYSIDE;

@@ -1826,6 +1826,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = CAVES;
 //   water          'stream', 'lake', 'either' or none · hill: how often a corner of it lies on the upper level, 0..1
 //   stands         [piece, how many at most, ...]: things by the wayside
 //   way            what its ways are made of
+//   on             the world this kind belongs to; a world with none of its own has those that say nothing. edge, rock: what else grows past its edges in
+//                  place of oak and pine, and what lies about in place of boulders; saplings: what a seedling set there becomes, one of three
 const WILDS = {
   birch:  { first: ['Silver', 'Whisper', 'Lantern', 'Morning'], last: ['Grove', 'Birches', 'Copse'], trees: ['birch', 'birch', 'bush', 'birch'], thick: 0.035, groves: [3, 0.16, ['birch', 'birch', 'bush']], rocks: 0.006, low: ['wild', 'wild', 'sedge', 'fern'], lush: 0.13, water: 'stream', hill: 0.2, stands: ['bench', 1, 'stump', 2], way: 'dirt' },
   pine:   { first: ['Tall', 'Quiet', 'Resin', 'Owl'], last: ['Pines', 'Wood', 'Ridge'], trees: ['pine', 'pine', 'oak'], thick: 0.05, groves: [4, 0.2, ['pine', 'pine', 'pine', 'fern']], rocks: 0.014, low: ['fern', 'fern', 'sedge'], lush: 0.12, water: 'either', hill: 0.8, stands: ['stump', 3], way: 'dirt' },
@@ -1850,6 +1852,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = WILDS;
 //              an answer goes on at once; one with { no: 1 } is answered and asked again. What it needs is taken, what it gives is given
 //   gift       at the end: { inv: { good: n }, seeds: { crop: n }, fed: 1 (walks faster for the day, as after a meal), look: 1 (sees the whole area) }
 //   after      for the rest of the day
+// WAYSIDE_OF[world][id]: what of that row is otherwise on a world: who is there, what they say, what they give.
 const WAYSIDE = {
   inn: {
     name: 'The Two Kettles', room: 'inn', who: { name: 'Odda', look: 'way_odda', keeper: 1 }, does: { talk: 'talk' },
@@ -1888,6 +1891,8 @@ const WAYSIDE = {
     tales: [[['Moss has grown over the stones, and three small lamps stand cold.', [['Brush off the moss']]], ['Under it a ring is cut, with a gap at the top. It is still warm from the sun.', [['Light the lamps']]], ['One, two, three. The leaves go quiet, as if somebody listened.', [['Sit for a while', 'When you get up your feet feel light. In the bowl lies a crystal that was not there before.']]]]],
     gift: { inv: { crystal: 1 }, fed: 1 }, after: 'The three lamps burn. It is good to know them here.',
   },
+};
+const WAYSIDE_OF = {
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = WAYSIDE;
 
@@ -13548,16 +13553,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LandRig;
 //     salt      sets its woods apart from those of every other area · airy: no tree shuts in a spot of ground · clear: where nothing grows (land_rig.js)
 //     wayside   [[x, y, turn], ...]: where a building met by chance can stand, by the tile of its door as in the things of land_rig.js
 //     lot       which of the day's buildings comes here, so that neighbours never have the same one
-//   met(def, day, rec)   the building that stands there on a day: { id: a row of content/wayside.js, at, seed }, or null. Never on land somebody owns
+//   met(def, day, rec)   the building that stands there on a day: { id: a row of content/wayside.js, at, seed, row: that row as it is on this world }, or null. Never on land somebody owns
 const LandWilds = (() => {
   'use strict';
-  const { floor, max, min, hypot, imul } = Math, W = 56, H = 46, KINDS = Object.keys(WILDS), GUESTS = Object.keys(WAYSIDE), OFTEN = 0.75, RIM = 16;   // OFTEN: how often one stands there
+  const { floor, max, min, hypot, imul } = Math, W = 56, H = 46, GUESTS = Object.keys(WAYSIDE), OFTEN = 0.75, RIM = 16;   // OFTEN: how often one stands there
   const mix = (...n) => { let t = 0x811c9dc5; for (const v of n) { t = imul(t ^ v, 0x01000193); t = imul(t ^ t >>> 15, 0x2c1b3c6d); t = imul(t ^ t >>> 12, 0x297a2d39); t ^= t >>> 15; } return t >>> 0; };
   const dice = (...n) => { let s = mix(...n); const f = () => { s = s + 0x6d2b79f5 >>> 0; let t = imul(s ^ s >>> 15, 1 | s); t ^= t + imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return { f, up: (a, b) => a + f() * (b - a), int: (a, b) => a + floor(f() * (b - a + 1)), of: l => l[floor(f() * l.length)], mixed: l => { l = l.slice(); for (let i = l.length - 1; i > 0; i--) { const j = floor(f() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; } }; };
   const away = (pts, x, y) => { let d = 1e9; for (let i = 0; i + 1 < pts.length; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], u = bx - ax, v = by - ay, t = max(0, min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); d = min(d, hypot(x - ax - u * t, y - ay - v * t)); } return d; };   // from a line
 
+  // Its own kinds of land, or the ones of no world in particular; and a building by the wayside, with what is otherwise about it there.
+  const kindsOf = world => { const all = Object.keys(WILDS), own = all.filter(k => WILDS[k].on === world); return own.length ? own : all.filter(k => !WILDS[k].on); }, rows = {}, rowOf = (world, id) => rows[world + id] = rows[world + id] || { ...WAYSIDE[id], ...(WAYSIDE_OF[world] || {})[id] };
+
   function of(o) {
-    const name = (i, j) => 'wild_' + i + '_' + j, spot = id => { const m = /^wild_(-?\d+)_(\d+)$/.exec(id); return m && [+m[1], +m[2]]; }, there = (i, j) => j >= 0 && !o.shut.some(([a, b, c, d]) => i >= a && j >= b && i <= c && j <= d);
+    const KINDS = kindsOf(o.world), name = (i, j) => 'wild_' + i + '_' + j, spot = id => { const m = /^wild_(-?\d+)_(\d+)$/.exec(id); return m && [+m[1], +m[2]]; }, there = (i, j) => j >= 0 && !o.shut.some(([a, b, c, d]) => i >= a && j >= b && i <= c && j <= d);
     const known = new Map();
     // The ways of the area i, j. To the back there always is one; to a side by chance, or where there is no other way in from the front.
     function ways(i, j) {
@@ -13608,13 +13616,13 @@ const LandWilds = (() => {
     const title = d.of(K.first) + ' ' + d.of(K.last); beside('sign', { find: { kind: 'sign', deed: 1, name: title } }); for (let n = 0; n < K.stands.length; n += 2) for (let m = d.int(0, K.stands[n + 1]); m > 0; m--) beside(K.stands[n], null, LandPieces.PIECES[K.stands[n]].size[0]);
     if (d.f() < 0.35) for (let n = 0; n < 200; n++) { const x = d.int(3, W - 4), y = d.int(3, H - 4); if (!free(x - 1, y - 1, x + 1, y + 1, 2.5)) continue; things.push(['chest', x, y, { find: { kind: 'chest', name: 'Chest' } }]); held.push([x - 1, y - 1, x + 1, y + 1]); break; }
     // ── what grows
-    const [n, close, patch] = K.groves, all = [0, 0, W - 1, H - 1], woods = [[...all, K.thick, K.trees, 1.1, 1], [...all, K.rocks, ['boulder'], 0.9, 1], [...all, K.lush, K.low, 0.3]]; for (let m = 0; m < n; m++) { const x = d.int(3, W - 18), y = d.int(3, H - 15); woods.push([x, y, x + d.int(9, 15), y + d.int(7, 12), close, patch, 1.1, 1]); }
-    if (streams.length) woods.push([-10, -10, W + 9, H + 9, 0.4, ['reeds']]); for (const q of [[-15, -15, W + 14, -1], [-15, H, W + 14, H + 14], [-15, 0, -1, H - 1], [W, 0, W + 14, H - 1]]) woods.push([...q, 0.48, [...K.trees, 'oak', 'pine'], 1.2]);
-    return { name: title, w: W, h: H, rim: RIM, sight: [-10, -10, W + 10, H + 10], top: 1.2, start: { x: floor(hub[0]), y: floor(hub[1]) }, fleeting: 1, salt: 100 + seed % 99991 * 100, airy: 1, rows: rows.map(r => r.join('')), stairs, streams, paths, ways, sites, things, clear, wayside, woods };
+    const [n, close, patch] = K.groves, all = [0, 0, W - 1, H - 1], woods = [[...all, K.thick, K.trees, 1.1, 1], [...all, K.rocks, [K.rock || 'boulder'], 0.9, 1], [...all, K.lush, K.low, 0.3]]; for (let m = 0; m < n; m++) { const x = d.int(3, W - 18), y = d.int(3, H - 15); woods.push([x, y, x + d.int(9, 15), y + d.int(7, 12), close, patch, 1.1, 1]); }
+    if (streams.length) woods.push([-10, -10, W + 9, H + 9, 0.4, ['reeds']]); for (const q of [[-15, -15, W + 14, -1], [-15, H, W + 14, H + 14], [-15, 0, -1, H - 1], [W, 0, W + 14, H - 1]]) woods.push([...q, 0.48, [...K.trees, ...(K.edge || ['oak', 'pine'])], 1.2]);
+    return { name: title, w: W, h: H, rim: RIM, sight: [-10, -10, W + 10, H + 10], top: 1.2, start: { x: floor(hub[0]), y: floor(hub[1]) }, fleeting: 1, salt: 100 + seed % 99991 * 100, airy: 1, rows: rows.map(r => r.join('')), stairs, streams, paths, ways, sites, things, clear, wayside, woods, saplings: K.saplings };
   }
 
   function met(def, day, rec) {
-    const l = def.wayside; if (!l || !l.length || rec && rec.claimed) return null; const d = dice(def.seed, day, 5); if (d.f() > OFTEN) return null; const at = d.of(l), order = dice(day, 6).mixed(GUESTS); return { id: order[def.lot % order.length], at, seed: mix(def.seed, day) };
+    const l = def.wayside; if (!l || !l.length || rec && rec.claimed) return null; const d = dice(def.seed, day, 5); if (d.f() > OFTEN) return null; const at = d.of(l), order = dice(day, 6).mixed(GUESTS); return { id: order[def.lot % order.length], at, seed: mix(def.seed, day), row: rowOf(def.world, order[def.lot % order.length]) };
   }
   return { of, met };
 })();
@@ -13703,6 +13711,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LandAreas;
 //     store     { crop: how many }: what the collectors brought to the barn
 //   the def of land that can be claimed also has
 //     deed      where its sign stands: the tile of a thing with find { kind: 'sign', deed: 1 }
+//     saplings  [piece, piece, piece]: what a seedling grows into there, where it is no oak, birch or pine
 //     sites     [{ piece, name, at: [x, y], turn }, ...]: where a power station can stand
 //
 //   open(def, rec, days)   the land at work, a tract: { def, rec, mw, mh, tilled, crops, sprinklers, lanterns, domes, wild, gone, version }; the fields
@@ -13748,7 +13757,7 @@ const LandBuild = (() => {
   // ── what stands there ───────────────────────────────────────────────────
   const known = t => list(t.rec.built).filter(q => THINGS[q[0]] && THINGS[q[0]].piece), grown = (q, day) => THINGS[q[0]].grows && day - (q[4] | 0) >= THINGS[q[0]].grows;
   function rows(t, day) {
-    const out = known(t).map(q => { const [id, x, y, turn] = q, tree = grown(q, day); return { key: x + '_' + y, id, row: q, piece: tree ? TREES[(x * 7 + y * 13) % 3] : THINGS[id].piece, x, y, turn, tree }; });
+    const out = known(t).map(q => { const [id, x, y, turn] = q, tree = grown(q, day); return { key: x + '_' + y, id, row: q, piece: tree ? (t.def.saplings || TREES)[(x * 7 + y * 13) % 3] : THINGS[id].piece, x, y, turn, tree }; });
     for (const n of list(t.rec.stations)) { const s = (t.def.sites || [])[n]; if (s) out.push({ key: 'station_' + n, site: n, piece: s.piece, x: s.at[0], y: s.at[1], turn: s.turn || 0 }); } return out;
   }
   const each = (t, q, f) => { for (let y = q.y0; y < q.y1; y++) for (let x = q.x0; x < q.x1; x++) if (x >= 0 && y >= 0 && x < t.mw && y < t.mh) f(y * t.mw + x); }, tilesOf = (t, q) => { const out = []; each(t, q, i => out.push(i)); return out; };
@@ -15646,16 +15655,16 @@ const OVERWORLD = (() => {
   const DOES = { rest: 'sleep', cook: 'cook', store: 'open', rings: 'look', read: 'read', plan: 'plans', smelt: 'tools', forge: 'tools', stall: 'animals', home: 'look' }, SELLS = { shop: 'trade', board: 'orders', forge: 'tools', cantina: 'eat' };
   const RX = 1, RY = 3;   // the tile of a room's map where its floor begins
   const cookOf = key => CharRig.LOOKS[key === 'mira' ? 'dusk_keeper' : 'mira_cook'];
-  const looksIn = (world, b) => [...whoIs(world, b).map(n => n.look), ...(b.id === 'cantina' ? [cookOf(world.key)] : []), ...(b.met && WAYSIDE[b.met.id].who ? [CharRig.LOOKS[WAYSIDE[b.met.id].who.look]] : [])];   // of everybody one will meet there
+  const looksIn = (world, b) => [...whoIs(world, b).map(n => n.look), ...(b.id === 'cantina' ? [cookOf(world.key)] : []), ...(b.met && b.met.row.who ? [CharRig.LOOKS[b.met.row.who.look]] : [])];   // of everybody one will meet there
   function buildRoom(parent, b) {
     const turned = !!topOf(parent).areas, plan = RoomRig.plan(roomNow(parent, b)), x = RX * T, y = RY * T, key = parent.key, npcs = whoIs(parent, b).map(n => Object.assign({}, n, { in: null, fig: null, talkT: 0, path: null, wait: 0 }));
     if (b.id === 'cantina') { const look = cookOf(key); npcs.push({ id: 'cook', kind: 'npc', def: { id: 'cook', name: 'The cook', slot: -1 }, look, key: '', name: 'The cook', h: HERO_H * (look.h || 1), keeper: true }); }
-    if (b.met && WAYSIDE[b.met.id].who) npcs.push(metFolk(b.met, [0, 0])); const works = n => n.def.slot < 4 && n.def.slot !== 0;
+    if (b.met && b.met.row.who) npcs.push(metFolk(b.met, [0, 0])); const works = n => n.def.slot < 4 && n.def.slot !== 0;
     if (turned) { const free = npcs.filter(n => !(n.keeper = !!plan.stand && works(n))), at = TownRooms.spots(plan, free.length); for (const n of npcs) { const q = at[free.indexOf(n)], face = q ? q.turn : Math.PI / 2; Object.assign(n, q ? { x: x + (q.x + 0.5) * T, y: y + (q.y + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }, { face, heading: face, still: !!q }); } }
     else for (const n of npcs) {
       const at = SEATS[n.def.slot]; if (!at) n.keeper = true; Object.assign(n, { face: at ? Math.PI / 2 + (at[0] < 4 ? -0.7 : 0.7) : Math.PI / 2 }, at ? { x: x + (at[0] + 0.5) * T, y: y + (at[1] + 0.8) * T } : { x: x + plan.stand.x, y: y + plan.stand.y }); n.heading = n.face;
     }
-    const does = b.met && WAYSIDE[b.met.id].does, world = furnish(parent, b, plan, npcs, (act, who) => ({ does: act === 'out' ? 'leave' : does ? does[act] || 'look' : who || (b.id === 'cantina' && act === 'cook') || (b.id === 'guild' && act === 'store') ? SELLS[b.use] : DOES[act] }));
+    const does = b.met && b.met.row.does, world = furnish(parent, b, plan, npcs, (act, who) => ({ does: act === 'out' ? 'leave' : does ? does[act] || 'look' : who || (b.id === 'cantina' && act === 'cook') || (b.id === 'guild' && act === 'store') ? SELLS[b.use] : DOES[act] }));
     if (b.use === 'barn') { world.animals = []; stable(world); } return world;
   }
   // The animals in their stalls: those of the pen outside, for as long as the hero is in here.
@@ -15985,12 +15994,12 @@ const OVERWORLD = (() => {
   const MET = id => 'way_' + id;
   function standMet(world) {
     const q = world.met, was = world.E.find(e => e.met && e.kind === 'bldg'); if (was ? was.met === q : !q) return; if (was) delete world.byId[was.id]; world.E = world.E.filter(e => !e.met); world.npcs = world.npcs.filter(n => !n.met); world.staticSorted = null; if (!q) return;
-    const R = WAYSIDE[q.id], [x, y, turn] = q.at, id = MET(q.id), e = world.byId[id] = { id, kind: 'bldg', use: 'met', met: q, name: R.name, tx: x, ty: y, x: (x + 0.5) * T, y: (y + 1) * T, solid: true, turned: { piece: world.sv.talked[id] === world.sv.day && LandPieces.PIECES[id + '_lit'] ? id + '_lit' : id, turn } }; world.E.push(e);
+    const R = q.row, [x, y, turn] = q.at, id = MET(q.id), e = world.byId[id] = { id, kind: 'bldg', use: 'met', met: q, name: R.name, tx: x, ty: y, x: (x + 0.5) * T, y: (y + 1) * T, solid: true, turned: { piece: world.sv.talked[id] === world.sv.day && LandPieces.PIECES[id + '_lit'] ? id + '_lit' : id, turn } }; world.E.push(e);
     if (R.who && !R.room) { const n = metFolk(q, turn ? [x + 2, y + 1] : [x + 1, y + 2]); world.E.push(n); world.npcs.push(n); }
   }
-  function metFolk(q, at) { const { name, look, keeper } = WAYSIDE[q.id].who, L = CharRig.LOOKS[look], id = 'who_' + q.id; return { id, kind: 'npc', met: q, def: { id, name, slot: -1, spots: [at] }, look: L, key: '', name, keeper, h: HERO_H * (L.h || 1), x: (at[0] + 0.5) * T, y: (at[1] + 0.8) * T, face: Math.PI / 4, heading: Math.PI / 4, path: null, wait: 6, walking: false, talkT: 0 }; }
+  function metFolk(q, at) { const { name, look, keeper } = q.row.who, L = CharRig.LOOKS[look], id = 'who_' + q.id; return { id, kind: 'npc', met: q, def: { id, name, slot: -1, spots: [at] }, look: L, key: '', name, keeper, h: HERO_H * (L.h || 1), x: (at[0] + 0.5) * T, y: (at[1] + 0.8) * T, face: Math.PI / 4, heading: Math.PI / 4, path: null, wait: 6, walking: false, talkT: 0 }; }
   function openMet(world, s, q, act) {
-    const sv = world.sv, R = WAYSIDE[q.id], key = MET(q.id), npc = R.who && world.npcs.find(n => n.met), name = R.who ? R.who.name : R.thing, box = (text, choices) => { if (npc) npc.talkT = 3; openDialog(world, { name, npc: npc || undefined, text, choices }); }, leave = ['Leave', null];
+    const sv = world.sv, R = q.row, key = MET(q.id), npc = R.who && world.npcs.find(n => n.met), name = R.who ? R.who.name : R.thing, box = (text, choices) => { if (npc) npc.talkT = 3; openDialog(world, { name, npc: npc || undefined, text, choices }); }, leave = ['Leave', null];
     if (R.looks && R.looks[act]) return openDialog(world, { name: R.looks[act][0], text: R.looks[act][1], choices: [['Close', null]] }); if (sv.talked[key] === sv.day) return box(R.after, [leave]);
     const steps = R.tales[q.seed % R.tales.length], { gift } = R, short = need => Object.keys(need || {}).filter(k => (sv.inv[k] | 0) < need[k]);
     const end = (text, give) => { sv.talked[key] = sv.day; if (LandPieces.PIECES[key + '_lit']) { world.byId[key].turned.piece = key + '_lit'; rebuildSolid(world); } const got = { ...gift.inv, ...give }, l = Object.keys(got).map(k => '+' + got[k] + ' ' + GD(k).name); for (const k in got) inv(sv, k, got[k]); for (const k in gift.seeds) { s.seedBag[k] = (s.seedBag[k] | 0) + gift.seeds[k]; l.push('+' + gift.seeds[k] + ' ' + SEEDS[k].name + ' seeds'); }
@@ -15999,7 +16008,7 @@ const OVERWORLD = (() => {
   }
   // From up there: all of this area, and what lies beyond its ways.
   function overLook(world) {
-    see(world, MW >> 1, MH >> 1, MW + MH); const { ways, name } = world.room.plan.def, top = topOf(world); return Object.keys(ways).map(k => { const { to } = ways[k], d = defOf(top, to), q = LandWilds.met(d, world.sv.day, world.sv.areas[to]); return (k[0].toUpperCase() + k.slice(1)) + ': ' + d.name + (q ? ', and there ' + WAYSIDE[q.id].name.replace(/^(The|A) /, m => m.toLowerCase()) : '') + '.'; }).join(' ');
+    see(world, MW >> 1, MH >> 1, MW + MH); const { ways, name } = world.room.plan.def, top = topOf(world); return Object.keys(ways).map(k => { const { to } = ways[k], d = defOf(top, to), q = LandWilds.met(d, world.sv.day, world.sv.areas[to]); return (k[0].toUpperCase() + k.slice(1)) + ': ' + d.name + (q ? ', and there ' + q.row.name.replace(/^(The|A) /, m => m.toLowerCase()) : '') + '.'; }).join(' ');
   }
 
   // ── how often open land is drawn ──
@@ -17369,7 +17378,7 @@ const OVERWORLD = (() => {
     if (e.kind === 'site') { const left = world.sv.hits && world.sv.hits[e.id]; return e.name + ' · salvage' + (left ? ' (' + left + ')' : ''); }
     if (e.kind === 'door') return e.name + (e.exit ? ' · leave' : e.asks ? ' · look' : !e.sealed || world.sv.flags.vault_open ? ' · enter' : sealReady(world) ? ' · open' : ' · sealed');
     if (e.kind === 'thing') return e.name + ' · ' + e.does;
-    if (canEnter(world, e)) return e.name + ' · enter'; if (e.met) return e.name + ' · ' + WAYSIDE[e.met.id].does.met;
+    if (canEnter(world, e)) return e.name + ' · enter'; if (e.met) return e.name + ' · ' + e.met.row.does.met;
     if (e.kind === 'ring') return e.name + (hasRing(world.key) ? ' · look' : ' · take');
     if (e.kind === 'chest') return 'Chest · ' + (e.opened ? 'empty' : 'open');
     if (e.kind === 'shrine') return 'Records · read';
