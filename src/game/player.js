@@ -1076,18 +1076,9 @@ Object.assign(GAME, {
       if (s.battle._seenDead && al.id != null) s.battle._seenDead.add(al.id);
     }
     burst(al.x, al.y, al.color, 22); burst(al.x, al.y, "#ffd27a", 14); AUDIO.play("explosion");
-    // ForgeFaction.getDrops decides WHICH items drop; the danger table decides
-    // their tier — kill in null-sec, loot rolls toward Unique/Elite
-    const dl = al._dangerLevel || getDangerLevel(al.x, al.y);
-    for (const it of ForgeFaction.getDrops(al)) {
-      const item = ForgeItemSystem.generateItem(it.base, rollDangerTier(dl, rnd), { ilvl: al.ilvl || 1, rng: rnd });
-      s.loot.push({ x: al.x + (rnd() - 0.5) * 24, y: al.y + (rnd() - 0.5) * 24, vx: (rnd() - 0.5) * 24, vy: (rnd() - 0.5) * 24, item, t: 0 });
-    }
-    // credit bounty orb — base by ship tier × the wedge's reward multiplier
-    const rw = al._rewardMult != null ? al._rewardMult : dangerEnemyMult(dl).reward;
-    const bounty = Math.round((DANGER.bounty[al.tier] || DANGER.bounty.normal) * rw);
-    if (bounty > 0)
-      s.loot.push({ x: al.x + (rnd() - 0.5) * 24, y: al.y + (rnd() - 0.5) * 24, vx: (rnd() - 0.5) * 24, vy: (rnd() - 0.5) * 24, credits: bounty, t: 0 });
+    const { gold, finds } = this.shipLoot(al);
+    for (const what of [...finds.map(item => ({ item })), { credits: gold }])
+      s.loot.push({ x: al.x + (rnd() - 0.5) * 24, y: al.y + (rnd() - 0.5) * 24, vx: (rnd() - 0.5) * 24, vy: (rnd() - 0.5) * 24, ...what, t: 0 });
     toast(al.isLeader ? "ELITE DOWN" : "alien down", al.isLeader ? "#ffb020" : "#e8edf4");
     if (ForgeCombat.getLock().targetId === al.id) ForgeCombat.clearLock();
     if (s.scanActiveId === al.id) s.scanActiveId = null;
@@ -1100,21 +1091,21 @@ Object.assign(GAME, {
     if (this.pruneScanList) this.pruneScanList();
     if (this.activeWeaponItem() && this.advanceScanTarget) this.advanceScanTarget();
   },
-  // A dropped module near the ship drifts to it as if it fell, faster the closer it is, and goes along with a ship that
-  // flies past. With a full hold it waits where it is, and does not run out while the ship is near.
+  // A dropped module, or gold, near the ship drifts to it as if it fell, faster the closer it is, and goes along with a ship that
+  // flies past. With a full hold a module waits where it is, and does not run out while the ship is near.
   updateLoot(dt) {
     const s = this.state, R = CONFIG.lootDriftR; let waits = false;
     for (let i = s.loot.length - 1; i >= 0; i--) {
       const L = s.loot[i]; L.x += L.vx * dt; L.y += L.vy * dt; L.vx *= 0.95; L.vy *= 0.95; L.t += dt;
       const d = this.dist(s.x, s.y, L.x, L.y);
-      if (L.item && d < R) {
-        if (s.inventory.length >= s.inventoryMax) { waits = true; L.t -= dt; continue; }
+      if ((L.item || L.credits) && d < R) {
+        if (L.item && s.inventory.length >= s.inventoryMax) { waits = true; L.t -= dt; continue; }
         const v = 0.7 * R * R / Math.max(d, CONFIG.lootPickR) / (d || 1), near = 1 - d / R, ease = 1 - Math.exp(-10 * dt);
         L.vx = lerp(L.vx, (s.x - L.x) * v + s.vx * near, ease); L.vy = lerp(L.vy, (s.y - L.y) * v + s.vy * near, ease);
       }
       if (d < CONFIG.lootPickR) {
         // Phase 6 trader spills: credit orbs bank directly, ore orbs stack in the hold
-        if (L.credits) { s.credits += L.credits; sfx("sell"); toast(`+${L.credits}cr salvaged`, "#ffd24a"); this.checkWin(); }
+        if (L.credits) { s.credits += L.credits; if (s.playMode !== "battle") this.addXpFromCredits(L.credits); sfx("sell"); toast(`+${L.credits}cr salvaged`, "#ffd24a"); this.checkWin(); }
         else if (L.ore) {
           const slot = s.ore[L.ore] || (s.ore[L.ore] = { count: 0, bonus: false }); slot.count += 1;
           sfx("grab"); toast("+ " + (CONFIG.oreNames[L.ore] || L.ore), (CONFIG.rings.find(r => r.type === L.ore) || {}).col);

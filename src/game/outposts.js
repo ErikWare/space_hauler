@@ -217,18 +217,15 @@ Object.assign(GAME, {
     this.recomputeOutpostDefense(o);
     o.shield = o.shieldMax; o.armor = o.armorMax; o.hull = o.hullMax;
     if (region) region.owner = "player";
-    // capture spoils: the garrison's strongbox + 2 salvage items, both scaled
-    // by the wedge's sec rating (danger tier table + credit multiplier)
+    // capture spoils: the garrison's strongbox, gold and a find by the danger (CONFIG.loot)
     const dl = o.dangerLevel || getDangerLevel(o.x, o.y);
-    const spoils = Math.round(120 * dangerLootMult(dl).credits);
+    const box = CONFIG.loot.outpost, spoils = Math.round(box.gold * dangerLootMult(dl).credits);
     s.credits += spoils;
     GAME.addXpFromCredits(spoils); GAME.addXp(SKILLS.captureFlat);   // XP: taking an outpost (spoils + flat milestone)
-    for (let k = 0; k < 2; k++) {
-      const roll = ForgeItemSystem.rollTier("junk_crate", { rng: rnd });
-      if (!roll.baseType) continue;
+    for (let k = 0; k < box.finds; k++) {
       s.loot.push({ x: o.x + (rnd() - 0.5) * 160, y: o.y + (rnd() - 0.5) * 160,
         vx: (rnd() - 0.5) * 20, vy: (rnd() - 0.5) * 20,
-        item: ForgeItemSystem.generateItem(roll.baseType, rollDangerTier(dl, rnd), { ilvl: dl, rng: rnd }), t: 0 });
+        item: this.rollFind(dl, { good: true, ilvl: dl }), t: 0 });
     }
     toast("★ OUTPOST " + this.regionLabel(region) + " CAPTURED  +" + spoils + "cr", "#22cccc"); AUDIO.play("capture");
     toast("tap outpost to station a guard drone", "#9aa7b8");

@@ -1,21 +1,9 @@
-// Loot (SH-103, backlog/v1.1.0-loot.md): what the game drops today and what is proposed, side by side, on the game's own ships, places, items and prices.
-// What the game does not have yet is here and only here, in PLAN and KNACKS; once it is built it is read from the game and leaves this file.
-//   run.js loot [runs=300] [seed=0]    finds and gold of a run by kind of place and danger, gold an hour, time to the next ship, runs to a better ship's gear
+// Loot (backlog/v1.1.0-loot.md): what the game leaves behind, by its own functions and numbers (CONFIG.loot), and what the document wants on top.
+// What the game does not have yet is here and only here, in KNACKS; once it is built it is read from the game and leaves this file.
+//   run.js loot [runs=300] [seed=0]    finds and gold of a run by kind of place and danger, gold an hour, time to the next ship, runs to a better ship's gear; exit 1 if they left the document
 //   run.js finds [runs=300]            fights with and without the named finds (scenarios.js): what they give the hand, and that they give an idle ship nothing
 const LOOT = (() => {
-  const TIERS = ['normal', 'rare', 'unique', 'elite'], I = ForgeItemSystem, B = I.DB.bases, SELL = 0.7, pick = (a, r) => a[(r() * a.length) | 0];
-  const PLAN = {
-    // An enemy ship leaves at most one module: a leader always, a ship with a trick of its own (web, bomb, repair) now and then, the others seldom.
-    chance: { leader: 1, trick: 0.2, crew: 0.1 },
-    // In % by danger 1 to 9. Plain gear ends at danger 5.
-    tiers: [[60, 35, 5, 0], [50, 40, 10, 0], [38, 46, 14, 2], [25, 51, 20, 4], [10, 52, 30, 8], [0, 50, 37, 13], [0, 38, 42, 20], [0, 28, 44, 28], [0, 20, 44, 36]],
-    gold: [1.7, 1.5, 2, 2.4, 2.8, 2.8, 3, 2.8, 2.7],   // so many times today's bounty for a ship of that danger
-    box: 1,                                             // finds in the strongbox of an outpost, never plain
-    crate: [90, 110, 200],                              // gold for each find fewer in a crate or a wreck, danger 1-3, 4-6, 7-9
-    named: { squad: 0, outpost: 0.002, OPEN: 0.02, HELD: 0.05, STRONGHOLD: 0.12, CITADEL: 0.3, site: 0.03, fortress: 0.15, quiet: 0.01 },   // chance of a named find at the end of a place
-    luck: 0.5, steps: 4,                                // so much more chance of a named find for each place taken since the last docking, at most so many
-    price: 60,                                          // of a named find, times the price of its plain module (elite: 6)
-  };
+  const TIERS = ['normal', 'rare', 'unique', 'elite'], I = ForgeItemSystem, B = I.DB.bases, SELL = 0.7, pick = a => a[(rnd() * a.length) | 0];
   // The named finds: modules as they are, elite, with a knack: what happens if they are tapped at the right moment. s: the game's state, ship: what the skill works on.
   const foes = s => s.aliens.filter(a => a.state === 'COMBAT' && a.hp.hull > 0 && a.weapon && Math.hypot(a.x - s.x, a.y - s.y) < a.weapon.weapon.range);
   const KNACKS = {
@@ -34,41 +22,24 @@ const LOOT = (() => {
   };
   const mark = it => { if (KNACKS[it.base]) it.knack = true; return it; };
 
-  // ── what a place leaves behind: { gold, finds: [item] } ──
-  const price = it => SELL * (it.named ? B[it.base].base_value * PLAN.price : I.getItemValue(it)), make = (base, tier, ilvl, r) => I.generateItem(base, tier, { ilvl, rng: r });
-  const planTier = (d, r, plain) => { const w = PLAN.tiers[d - 1].slice(); if (!plain) w[0] = 0; let x = r() * w.reduce((a, b) => a + b); for (let i = 0; i < 4; i++) if ((x -= w[i]) < 0) return TIERS[i]; return 'elite'; };
-  const bounty = (a, d) => Math.round((DANGER.bounty[a.tier] || DANGER.bounty.normal) * dangerEnemyMult(d).reward);
-  const crate = r => I.rollTier('junk_crate', { rng: r }).baseType, any = r => pick(Object.keys(B), r);
-  const named = (kind, luck, r, out) => { if (r() < PLAN.named[kind] * (1 + PLAN.luck * Math.min(PLAN.steps, luck))) out.finds.push({ ...make(pick(Object.keys(KNACKS), r), 'elite', 9, r), named: true }); };
-  function ship(a, d, r, plan, out) {
-    if (!plan) { out.gold += bounty(a, d); for (const f of ForgeFaction.getDrops(a, { rng: r })) out.finds.push(make(f.base, rollDangerTier(d, r), a.ilvl || 1, r)); return; }
-    out.gold += bounty(a, d) * PLAN.gold[d - 1]; const its = a.items.filter(Boolean); if (its.length && r() < PLAN.chance[a.isLeader ? 'leader' : a.signatureBase ? 'trick' : 'crew']) out.finds.push(make(!a.isLeader && a.signatureBase || pick(its, r).base, planTier(d, r, true), a.ilvl || 1, r));
-  }
-  function squad(d, r, plan, out, n = CONFIG.spawn.ships[d - 1], faction = pick(['pirate', 'vex', 'krag', 'nox'], r)) { const g = ForgeFaction.generateGroup(faction, { x: 0, y: 0 }, { rng: r, followerCount: n - 1, danger: d }); for (const a of [g.leader, ...g.followers].slice(0, n)) ship(a, d, r, plan, out); }
-  const box = (d, r, plan, out) => { out.gold += Math.round(120 * dangerLootMult(d).credits); for (let k = plan ? PLAN.box : 2; k > 0; k--) out.finds.push(make(crate(r), plan ? planTier(d, r) : rollDangerTier(d, r), d, r)); };
-  // By kind of place, d: its danger, docks: how often the pilot was home on the way.
+  // ── what a place leaves behind: { gold, finds: [item] }; dice: the game's own ──
+  const price = it => SELL * I.getItemValue(it), any = () => pick(Object.keys(B)), add = (out, l) => { out.gold += l.gold; out.finds.push(...l.finds); };
+  const cache = (C, d, more) => ({ gold: Math.round(C.gold * dangerLootMult(d).credits), finds: Array.from({ length: C.finds }, () => GAME.rollFind(d, { good: true, ...more() })) });
+  const box = (d, out) => add(out, cache(CONFIG.loot.outpost, d, () => ({ ilvl: d })));
+  function squad(d, out, n = CONFIG.spawn.ships[d - 1]) { const g = ForgeFaction.generateGroup(pick(['pirate', 'vex', 'krag', 'nox']), { x: 0, y: 0 }, { rng: rnd, followerCount: n - 1, danger: d }); for (const a of [g.leader, ...g.followers].slice(0, n)) add(out, GAME.shipLoot(applyDangerToShip(a, d))); }
+  // By kind of place, d: its danger.
   const PLACES = {
-    squad: (d, r, plan, out) => squad(d, r, plan, out),
-    outpost: (d, r, plan, out) => { squad(d, r, plan, out, 3 + (d >= 4) + (d >= 7)); box(d, r, plan, out); if (plan) named('outpost', 0, r, out); },
-    site: (d, r, plan, out) => { squad(d, r, plan, out); out.gold += 600 * dangerLootMult(d).credits; for (let k = plan ? 1 : 2 + (r() * 2 | 0); k > 0; k--) out.finds.push(make(any(r), plan ? planTier(d, r) : rollDangerTier(d, r), 1, r)); if (plan) named(d >= 7 ? 'fortress' : 'site', 0, r, out); },
-    quiet: (d, r, plan, out) => { squad(d, r, plan, out); out.gold += 230 * dangerLootMult(d).credits; out.finds.push(make(any(r), plan ? planTier(d, r) : rollDangerTier(d, r), 1, r)); if (plan) named('quiet', 0, r, out); },
+    squad, crate: (d, out) => add(out, GAME.crateLoot('crate', d)), wreck: (d, out) => add(out, GAME.crateLoot('wreck', d, GAME._encSkillBase())),
+    outpost: (d, out) => { squad(d, out, 3 + (d >= 4) + (d >= 7)); box(d, out); },
+    site: (d, out) => { squad(d, out); add(out, cache(CONFIG.loot.site, d, () => ({ base: any() }))); },
+    quiet: (d, out) => { squad(d, out); add(out, cache({ gold: SITE_PAY.find + SITE_PAY.thing, finds: 1 }, d, () => ({ base: any() }))); },
   };
-  // A crate towed home from a site, and a wreck met on the way: only rare and better today; in the plan two finds and gold.
-  const crated = (d, tier, n, r, plan, out, ilvl) => { for (let k = plan ? 2 : n; k > 0; k--) out.finds.push(make(crate(r), tier(), ilvl, r)); if (plan) out.gold += (n - 2) * PLAN.crate[d <= 3 ? 0 : d <= 6 ? 1 : 2]; };
-  PLACES.crate = (d, r, plan, out) => { const c = GAME._siteChestRollSpec(d); crated(d, () => r() < c.eliteP ? 'elite' : r() < c.uniqueP ? 'unique' : 'rare', c.nMin + (r() * (c.nMax - c.nMin + 1) | 0), r, plan, out, c.ilvl); };
-  PLACES.wreck = (d, r, plan, out) => crated(d, () => r() < 0.35 ? 'unique' : 'rare', 4 + (r() * 4 | 0), r, plan, out, 6);
-  function sector(kind, seed, r, plan, out, docks) {
-    const list = GAME.state.sectors.filter(q => q.kind.name === kind), sec = list[seed % list.length], places = [...sec.outer, sec.main]; let luck = 0;
-    places.forEach((o, i) => {
-      for (const a of GAME._guardShips(o)) ship(a, GAME.guardDanger(o), r, plan, out); box(o.dangerLevel, r, plan, out);
-      if (Math.floor((i + 1) * docks / places.length) > Math.floor(i * docks / places.length)) luck = 0; else luck++;
-    });
-    out.gold += sec.kind.credits; const d = sec.main.dangerLevel;
-    // Cleared: today a set of finds; in the plan one of three to choose, the others are paid out.
-    if (!plan) for (const [tier] of sec.kind.finds) out.finds.push(make(crate(r), tier, d, r));
-    else { const best = sec.kind.finds[sec.kind.finds.length - 1][0], three = [0, 1, 2].map(() => make(any(r), best, d, r)).sort((a, b) => price(b) - price(a)); out.finds.push(three[0]); out.gold += price(three[1]) + price(three[2]); named(kind, luck, r, out); }
+  function sector(kind, seed, out) {
+    const list = GAME.state.sectors.filter(q => q.kind.name === kind), sec = list[seed % list.length];
+    for (const o of [...sec.outer, sec.main]) { for (const a of GAME._guardShips(o)) add(out, GAME.shipLoot(a)); box(o.dangerLevel, out); }
+    out.gold += sec.kind.credits; const d = sec.main.dangerLevel; for (const [tier] of sec.kind.finds) out.finds.push(GAME.rollFind(d, { tier, ilvl: d }));
   }
-  function run(kind, d, seed, plan, docks = 0) { const r = I.seedRng(seed * 7919 + d * 101 + kind.length * 13 + 7), out = { gold: 0, finds: [] }; setSeed(seed * 31 + d); if (PLACES[kind]) PLACES[kind](d, r, plan, out); else sector(kind, seed, r, plan, out, docks); return out; }
-  return { PLAN, KNACKS, TIERS, run, price, mark, get knacked() { return knacked; } };
+  function run(kind, d, seed) { const out = { gold: 0, finds: [] }; setSeed(seed * 7919 + d * 101 + kind.length * 13 + 7); if (PLACES[kind]) PLACES[kind](d, out); else sector(kind, seed, out); return out; }
+  return { KNACKS, TIERS, run, price, mark, get knacked() { return knacked; } };
 })();
 globalThis.LOOT = LOOT;

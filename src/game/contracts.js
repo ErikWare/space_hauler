@@ -1,7 +1,7 @@
 /*=== HARNESS:CONTRACTS ======================================================*/
-// Phase 4 — mercenary contracts. Station boards generate 3–4 jobs per dock
-// (difficulty scales with station distance); the player holds ONE contract at
-// a time, tracked through the existing kill / loot hooks. Forge modules are
+// Phase 4 — mercenary contracts. Station boards generate 3–4 jobs per dock,
+// each for one, two or three squads by chance (c.difficulty); the player holds
+// ONE contract at a time, tracked through the existing kill / loot hooks. Forge modules are
 // called by API only: ForgeFaction spawns bounty targets + raid waves,
 // ForgeCombat.applyDamage hurts the escort freighter, ForgeNPC.drawNPCShip
 // renders it. UI is a DOM overlay (#contractsPanel) matching the gear tab,
@@ -16,12 +16,9 @@ const CONTRACTS = {
     { type: "bounty",         w: 0.07 },
     { type: "defense",        w: 0.03 },
   ],
-  diffNear: 1500, diffFar: 3500,           // station distance → difficulty band
-  rewards: { 1: [200, 500], 2: [500, 1200], 3: [1200, 3000] },
-  strikeKills: [3, 5, 7], clearKills: [4, 6, 8],   // killsNeeded by difficulty
+  squads: 3, hunt: 1.3,                    // so many at most; each pays the middle of the board for its danger, times hunt
   escortSpeed: 55, escortArriveR: 90,      // slower than miners (90); arrive = dockR
   escortHarassR: 300, escortHarassDps: 6,  // hostiles near the freighter chip it
-  defenseWavesMin: 2, defenseWavesMax: 3,
   defenseHp: 400, defenseRaidR: 500, defenseRaidDps: 5,   // contract-local station HP
   defenseWaveDist: 700,
   bountySpawnMin: 1200, bountySpawnMax: 2400,
@@ -37,22 +34,18 @@ Object.assign(GAME, {
   },
 
   // ---- generation (fresh board every dock) ----
-  stationDifficulty(station) {
-    const d = Math.hypot(station.pos.x, station.pos.y);
-    return d < CONTRACTS.diffNear ? 1 : d <= CONTRACTS.diffFar ? 2 : 3;
-  },
+  contractPay(danger, squads) { return Math.round(this._middlePay(danger) * CONTRACTS.hunt * squads / 5) * 5; },
   rollContractType() {
     let roll = rnd(), spec = CONTRACTS.types[0];
     for (const t of CONTRACTS.types) { roll -= t.w; if (roll < 0) { spec = t; break; } }
     return spec.type;
   },
-  _newContract(station, diff) {
-    const [lo, hi] = CONTRACTS.rewards[diff];
+  _newContract(station, squads, danger) {
     return {
       id: this._nextContractId++,
       type: "", title: "", description: "",
-      reward: Math.round((lo + rnd() * (hi - lo)) / 5) * 5,
-      stationId: station.id, difficulty: diff,
+      reward: this.contractPay(danger, squads),
+      stationId: station.id, difficulty: squads,
       targetFaction: null, killsNeeded: null, killsDone: null,
       targetStationId: null, escortNpcId: null,
       amountNeeded: null, amountDone: null,
@@ -62,30 +55,32 @@ Object.assign(GAME, {
     };
   },
   generateStationContracts(station, state) {
-    const s = state || this.state, diff = this.stationDifficulty(station);
+    const s = state || this.state, far = p => this.dist(p.x, p.y, station.pos.x, station.pos.y);
+    // The enemy near this station: whoever holds the nearest outpost, and what flies out there. Bounties and raids come to its door.
+    const foes = s.outposts.filter(o => o.owner !== "player"), near = (foes.length ? foes : s.outposts).reduce((a, b) => far(b) < far(a) ? b : a), there = getDangerLevel(near.x, near.y), here = getDangerLevel(station.pos.x, station.pos.y), ships = CONFIG.spawn.ships[there - 1];
+    const others = ForgeWorld.getStations().filter(x => x.id !== station.id).sort((a, b) => far(a.pos) - far(b.pos));
     const n = CONTRACTS.perStationMin + ((rnd() * (CONTRACTS.perStationMax - CONTRACTS.perStationMin + 1)) | 0);
     const list = [];
     for (let i = 0; i < n; i++) {
-      const c = this._newContract(station, diff), t = this.rollContractType();
+      const t = this.rollContractType(), squads = 1 + ((rnd() * CONTRACTS.squads) | 0), c = this._newContract(station, squads, t === "bounty" || t === "defense" ? here : there);
       c.type = t;
       if (t === "faction_strike") {
-        c.targetFaction = CONFIG.factions[(rnd() * CONFIG.factions.length) | 0];
-        c.killsNeeded = CONTRACTS.strikeKills[diff - 1]; c.killsDone = 0;
+        c.targetFaction = near.faction;
+        c.killsNeeded = squads * ships; c.killsDone = 0;
         const F = ForgeFaction.FACTIONS[c.targetFaction];
         c.title = "STRIKE: " + F.name.toUpperCase();
-        c.description = `Destroy ${c.killsNeeded} ${F.name} ships. Their raids are choking our supply lanes.`;
+        c.description = `Destroy ${c.killsNeeded} ${F.name} ships. Their raids from ${this.regionLabel(this.regionGet(near.regionId))} are choking our supply lanes.`;
       } else if (t === "pirate_clear") {
-        c.targetFaction = "nox";                       // Nox are the pirate faction (Phase 2)
-        c.killsNeeded = CONTRACTS.clearKills[diff - 1]; c.killsDone = 0;
+        c.targetFaction = "pirate";
+        c.killsNeeded = squads * ships; c.killsDone = 0;
         c.title = "PIRATE CLEAR";
-        c.description = `Clear ${c.killsNeeded} Nox pirates from the space lanes around this station.`;
+        c.description = `Clear ${c.killsNeeded} pirates from the space lanes around this station.`;
       } else if (t === "salvage") {
-        c.amountNeeded = diff * 2; c.amountDone = 0;
+        c.amountNeeded = squads * 2; c.amountDone = 0;
         c.title = "SALVAGE RUN";
         c.description = `Recover ${c.amountNeeded} high-value (Rare or better) salvage items and hold onto them.`;
       } else if (t === "escort") {
-        const others = ForgeWorld.getStations().filter(x => x.id !== station.id);
-        const tgt = others[(rnd() * others.length) | 0];
+        const n = others.length / CONTRACTS.squads, tgt = others[((squads - 1 + rnd()) * n) | 0];   // the further, the better paid
         c.targetStationId = tgt.id;
         c.title = "ESCORT: " + tgt.name.toUpperCase();
         c.description = `Guard our freighter until it docks at ${tgt.name}. If it dies en route, no pay.`;
@@ -95,11 +90,11 @@ Object.assign(GAME, {
           CONTRACTS.bountyNames[(rnd() * CONTRACTS.bountyNames.length) | 0];
         c.targetKilled = false;
         c.title = "BOUNTY: " + c.targetName;
-        c.description = diff >= 3 ? `${c.targetName} commands a flagship with a guard fleet. Eliminate the target.`
-          : diff === 2 ? `${c.targetName} travels with an armed escort. Eliminate the target.`
+        c.description = squads >= 3 ? `${c.targetName} commands a flagship with a guard fleet. Eliminate the target.`
+          : squads === 2 ? `${c.targetName} travels with an armed escort. Eliminate the target.`
           : `${c.targetName} flies alone near this station. Eliminate the target.`;
       } else if (t === "defense") {
-        c.raidNeeded = CONTRACTS.defenseWavesMin + ((rnd() * (CONTRACTS.defenseWavesMax - CONTRACTS.defenseWavesMin + 1)) | 0);
+        c.raidNeeded = squads;
         c.raidWave = 0; c.raidDone = 0;
         c.title = "STATION DEFENSE";
         c.description = `A ${c.raidNeeded}-wave raid is inbound. Kill every raider — don't let the station fall.`;
@@ -207,19 +202,11 @@ Object.assign(GAME, {
     const st = this._contractStation(c), s = this.state;
     c.raidWave += 1;
     const fac = CONFIG.factions[(rnd() * CONFIG.factions.length) | 0];
-    for (let gI = 0; gI < c.difficulty; gI++) {      // difficulty × 3 ships (1 leader + 2 each)
-      const a = rnd() * TAU, d = CONTRACTS.defenseWaveDist + rnd() * 200;
-      const wx = st.pos.x + Math.cos(a) * d, wy = st.pos.y + Math.sin(a) * d;
-      const dl = getDangerLevel(wx, wy);
-      const grp = ForgeFaction.generateGroup(fac, { x: wx, y: wy },
-        { rng: rnd, followerCount: 2, danger: dl });
-      const squad = [grp.leader, ...grp.followers];
-      for (const al of squad) {
-        applyDangerToShip(al, dl);
-        al._contractId = c.id; s.aliens.push(al);
-      }
-      ForgeFaction.activateGroup(grp.leader, squad);
-    }
+    // one squad a wave: a leader and two more
+    const a = rnd() * TAU, d = CONTRACTS.defenseWaveDist + rnd() * 200, pos = { x: st.pos.x + Math.cos(a) * d, y: st.pos.y + Math.sin(a) * d }, dl = getDangerLevel(pos.x, pos.y);
+    const grp = ForgeFaction.generateGroup(fac, pos, { rng: rnd, followerCount: 2, danger: dl }), squad = [grp.leader, ...grp.followers];
+    for (const al of squad) { applyDangerToShip(al, dl); al._contractId = c.id; s.aliens.push(al); }
+    ForgeFaction.activateGroup(grp.leader, squad);
     toast(`RAID WAVE ${c.raidWave}/${c.raidNeeded} INBOUND`, "#ff8a3c"); sfx("warn");
   },
 

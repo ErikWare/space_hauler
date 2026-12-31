@@ -16,7 +16,7 @@ const ASSUME = {
   landing: 60,       // s: a flyer comes down and leaves again for that, once an hour
   desk: 90,          // s a job: take it, hand it in, sell the finds, dock and leave
   search: 60,        // s a job: find the spot, hold it, turn round
-  sold: 0.5,         // of the finds; the rest is fitted, or left behind
+  sold: 0.75,        // of the finds; the rest is fitted, or left behind
   area: 1600,        // tiles in a wild area, as the patch of SH-62; its trees and rocks as thick as in Mira's wilds today
 };
 // The ships a flyer goes through: the danger up to which it takes jobs, seconds a fight, jobs lost, prices from the game.

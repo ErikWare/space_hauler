@@ -6459,7 +6459,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
  *   generateGroup(faction, pos, opts?)              → { leader, followers, groupId }
  *   activateGroup(alienOrGroupId, allAliens)        → mark a squad ALERT (call on player lock-on)
  *   updateAlienAI(alien, playerState, allAliens, delta) → mutate alien; returns {state,fired,shot}
- *   getDrops(alien, opts?)                          → rolled loot items[] on death
+ *   getDrop(alien, opts?)                           → base of the module it leaves on death, or null
  *   drawAlienShip(ctx, alien, camera)               → world-space ship sprite (no HUD)
  *   FACTIONS, getState(), selfTest()
  */
@@ -6474,7 +6474,6 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   var TIER_ORDER = ["normal", "rare", "unique", "elite"], CLASS_ORDER = ["fighter", "raider", "gunship", "carrier"];
   var ILVL_BY_TIER = { normal: 3, rare: 8, unique: 11, elite: 15 };
   var WEAPON_DMG = { normal: 8, rare: 11, unique: 13, elite: 15 };
-  var DROP_CHANCE = { normal: 0.30, rare: 0.40, unique: 0.45, elite: 0.50 };
   // Ship CLASS + hull radius by tier — capability reads as size/shape. A leader
   // is the group's flagship (bumped a class up + bigger), so a squad reads as a
   // big carrier/cruiser escorted by little fighters. (drawn by rendering.js)
@@ -7661,33 +7660,12 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
 
   /* ── loot ────────────────────────────────────────────────────────────────── */
 
-  // Equipped items roll for drops; signature module is much more likely
-  // (killing a bomber teaches bombs).
-  function getDrops(alien, opts) {
-    opts = opts || {};
-    var Items = IS();
-    if (!Items || !alien || !alien.items) return [];
-    var rng = opts.rng || Math.random;
-    var chance = DROP_CHANCE[alien.tier] != null ? DROP_CHANCE[alien.tier] : 0.30;
-    var shipIdx = TIER_ORDER.indexOf(alien.tier); if (shipIdx < 0) shipIdx = 0;
-    var sig = alien.signatureBase;
-    var out = [];
-    alien.items.forEach(function (it) {
-      if (!it) return;
-      var c = chance;
-      if (sig && it.base === sig) c = Math.min(0.92, chance + 0.55); // signature bias
-      else if (it.weapon) c = chance * 0.85;
-      if (rng() >= c) return;
-      var idx = rng() < 0.5 ? shipIdx : Math.max(0, shipIdx - 1);
-      // Signature often drops at full ship tier.
-      if (sig && it.base === sig && rng() < 0.65) idx = shipIdx;
-      out.push(Items.generateItem(it.base, TIER_ORDER[idx], { ilvl: alien.ilvl, rng: rng, faction: alien.faction }));
-    });
-    // If nothing dropped but this was a specialist, still roll a chance at the signature.
-    if (!out.length && sig && rng() < 0.40) {
-      out.push(Items.generateItem(sig, TIER_ORDER[shipIdx], { ilvl: alien.ilvl, rng: rng, faction: alien.faction }));
-    }
-    return out;
+  // The base of the one module a killed ship leaves, or null: a leader always, the others by CONFIG.loot.chance. One with a
+  // trick leaves that (killing a bomber teaches bombs). How good it is, the game says (GAME.shipLoot).
+  function getDrop(alien, opts) {
+    var rng = opts && opts.rng || Math.random, its = (alien.items || []).filter(Boolean), sig = alien.signatureBase, C = CONFIG.loot.chance;
+    if (!its.length || rng() >= (alien.isLeader ? C.leader : sig ? C.trick : C.crew)) return null;
+    return !alien.isLeader && sig || its[(rng() * its.length) | 0].base;
   }
 
   /* ── drawing (world-space ship only — never HUD) ─────────────────────────── */
@@ -7897,13 +7875,11 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       for (var s = 0; s < 40; s++) updateAlienAI(fol, { x: 0, y: 0 }, squad2, 0.1); // 4s
       check(fol._scatterT === 0, "scatter should end after ~3s");
 
-      // 10. getDrops: forced drops re-roll from the ship's own item bases at valid tiers.
-      var dropAll = getDrops(krag, { rng: function () { return 0; } }); // rng 0 → always drop, same tier
-      check(dropAll.length === krag.items.length, "rng<chance should drop every item, got " + dropAll.length);
-      check(dropAll.every(function (d) { return krag.items.some(function (it) { return it.base === d.base; }) && TIER_ORDER.indexOf(d.tier) !== -1; }),
-        "drops must come from the ship's bases at valid tiers");
-      var dropNone = getDrops(krag, { rng: function () { return 0.99; } });
-      check(dropNone.length === 0, "rng>chance should drop nothing");
+      // 10. getDrop: at most one, from the ship's own modules; a leader's for sure, a trick before anything else.
+      var never = { rng: function () { return 0.99; } }, always = { rng: function () { return 0; } }, own = { items: [null, { base: "a" }, { base: "b" }] };
+      var has = function (more) { return Object.assign({}, own, more); };
+      check(getDrop(has({ isLeader: true }), never) === "b" && getDrop(has({ isLeader: true, signatureBase: "a" }), never) === "b", "a leader always leaves a module of its own");
+      check(getDrop(own, never) === null && getDrop(own, always) === "a" && getDrop(has({ signatureBase: "b" }), always) === "b" && getDrop({ items: [] }, always) === null, "the others now and then, a trick first, an empty ship nothing");
 
       // 11. dead ship: AI returns DEAD, halts.
       var dead = generateAlienShip("vex", "normal", { rng: seedRng(1) });
@@ -7959,7 +7935,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     pickPackKind: pickPackKind,
     activateGroup: activateGroup,
     updateAlienAI: updateAlienAI,
-    getDrops: getDrops,
+    getDrop: getDrop,
     drawAlienShip: drawAlienShip,
     attachSubsystems: attachSubsystems,
     syncSubsystems: syncSubsystems,
@@ -10180,6 +10156,18 @@ const CONFIG = {
     tricks: [0, 0, 1, 2, 3, 4, 4, 5, 6],     // ships with web, neuter or EMP in a squad
     siege:  [0, 0, 0, 0, 1, 1, 2, 2, 3],     // bombers and torpedo boats in a squad
     kinds:  { swarm: 1, escort: 1, logi: 4, tackle: 4, peer: 5, carrier: 8 },   // first danger of each kind of pack; below it a swarm comes
+  },
+  // ---- what is found in space (game/economy.js), backlog/v1.1.0-loot.md: few finds, good ones, and gold ----
+  // Lists of nine are by danger 1 to 9. tiers: normal, rare, unique, elite in %; what a ship itself carries is DANGER.tiers.
+  loot: {
+    chance: { leader: 1, trick: 0.2, crew: 0.1 },   // that a destroyed ship leaves its one find; trick: it has web, neuter, bomb or the like
+    bounty: { normal: 15, rare: 40, unique: 70, elite: 120 }, times: [1.7, 1.8, 3, 4.3, 6.2, 7.8, 10.5, 12.6, 16.2],   // gold for a ship by its tier, times this
+    tiers: [[60, 35, 5, 0], [50, 40, 10, 0], [38, 46, 14, 2], [25, 51, 20, 4], [10, 52, 30, 8], [0, 50, 37, 13], [0, 38, 42, 20], [0, 28, 44, 28], [0, 20, 44, 36]],
+    outpost: { gold: 120, finds: 1 }, site: { gold: 600, finds: 1 },   // the strongbox of an outpost taken, the cache of an armed site; gold times dangerLootMult; never a normal find
+    // A crate towed home from a site, a wreck met on the way: up to danger `to`; gold from, to; chance of elite, else of unique, else rare; ilvl at least, or the danger.
+    crate: { finds: 2, rows: [{ to: 3, gold: [180, 270], unique: 0.22, elite: 0, ilvl: 5 }, { to: 6, gold: [220, 550], unique: 0.35, elite: 0, ilvl: 6 }, { to: 9, gold: [800, 1200], unique: 0.55, elite: 0.18, ilvl: 7 }] },
+    wreck: { finds: 2, rows: [{ to: 3, gold: [180, 450], unique: 0.35, elite: 0, ilvl: 6 }, { to: 6, gold: [220, 550], unique: 0.35, elite: 0, ilvl: 6 }, { to: 9, gold: [400, 1000], unique: 0.35, elite: 0, ilvl: 6 }] },
+    voidGold: 1.3,                                  // times the gold of a wreck in pirate space
   },
   // ---- where enemies belong (updateAlienAI): units from home, seconds of play ----
   // limit: that far they follow, then they break off and fly home. wake: a player this close to their home is attacked again.
@@ -17569,18 +17557,9 @@ Object.assign(GAME, {
       if (s.battle._seenDead && al.id != null) s.battle._seenDead.add(al.id);
     }
     burst(al.x, al.y, al.color, 22); burst(al.x, al.y, "#ffd27a", 14); AUDIO.play("explosion");
-    // ForgeFaction.getDrops decides WHICH items drop; the danger table decides
-    // their tier — kill in null-sec, loot rolls toward Unique/Elite
-    const dl = al._dangerLevel || getDangerLevel(al.x, al.y);
-    for (const it of ForgeFaction.getDrops(al)) {
-      const item = ForgeItemSystem.generateItem(it.base, rollDangerTier(dl, rnd), { ilvl: al.ilvl || 1, rng: rnd });
-      s.loot.push({ x: al.x + (rnd() - 0.5) * 24, y: al.y + (rnd() - 0.5) * 24, vx: (rnd() - 0.5) * 24, vy: (rnd() - 0.5) * 24, item, t: 0 });
-    }
-    // credit bounty orb — base by ship tier × the wedge's reward multiplier
-    const rw = al._rewardMult != null ? al._rewardMult : dangerEnemyMult(dl).reward;
-    const bounty = Math.round((DANGER.bounty[al.tier] || DANGER.bounty.normal) * rw);
-    if (bounty > 0)
-      s.loot.push({ x: al.x + (rnd() - 0.5) * 24, y: al.y + (rnd() - 0.5) * 24, vx: (rnd() - 0.5) * 24, vy: (rnd() - 0.5) * 24, credits: bounty, t: 0 });
+    const { gold, finds } = this.shipLoot(al);
+    for (const what of [...finds.map(item => ({ item })), { credits: gold }])
+      s.loot.push({ x: al.x + (rnd() - 0.5) * 24, y: al.y + (rnd() - 0.5) * 24, vx: (rnd() - 0.5) * 24, vy: (rnd() - 0.5) * 24, ...what, t: 0 });
     toast(al.isLeader ? "ELITE DOWN" : "alien down", al.isLeader ? "#ffb020" : "#e8edf4");
     if (ForgeCombat.getLock().targetId === al.id) ForgeCombat.clearLock();
     if (s.scanActiveId === al.id) s.scanActiveId = null;
@@ -17593,21 +17572,21 @@ Object.assign(GAME, {
     if (this.pruneScanList) this.pruneScanList();
     if (this.activeWeaponItem() && this.advanceScanTarget) this.advanceScanTarget();
   },
-  // A dropped module near the ship drifts to it as if it fell, faster the closer it is, and goes along with a ship that
-  // flies past. With a full hold it waits where it is, and does not run out while the ship is near.
+  // A dropped module, or gold, near the ship drifts to it as if it fell, faster the closer it is, and goes along with a ship that
+  // flies past. With a full hold a module waits where it is, and does not run out while the ship is near.
   updateLoot(dt) {
     const s = this.state, R = CONFIG.lootDriftR; let waits = false;
     for (let i = s.loot.length - 1; i >= 0; i--) {
       const L = s.loot[i]; L.x += L.vx * dt; L.y += L.vy * dt; L.vx *= 0.95; L.vy *= 0.95; L.t += dt;
       const d = this.dist(s.x, s.y, L.x, L.y);
-      if (L.item && d < R) {
-        if (s.inventory.length >= s.inventoryMax) { waits = true; L.t -= dt; continue; }
+      if ((L.item || L.credits) && d < R) {
+        if (L.item && s.inventory.length >= s.inventoryMax) { waits = true; L.t -= dt; continue; }
         const v = 0.7 * R * R / Math.max(d, CONFIG.lootPickR) / (d || 1), near = 1 - d / R, ease = 1 - Math.exp(-10 * dt);
         L.vx = lerp(L.vx, (s.x - L.x) * v + s.vx * near, ease); L.vy = lerp(L.vy, (s.y - L.y) * v + s.vy * near, ease);
       }
       if (d < CONFIG.lootPickR) {
         // Phase 6 trader spills: credit orbs bank directly, ore orbs stack in the hold
-        if (L.credits) { s.credits += L.credits; sfx("sell"); toast(`+${L.credits}cr salvaged`, "#ffd24a"); this.checkWin(); }
+        if (L.credits) { s.credits += L.credits; if (s.playMode !== "battle") this.addXpFromCredits(L.credits); sfx("sell"); toast(`+${L.credits}cr salvaged`, "#ffd24a"); this.checkWin(); }
         else if (L.ore) {
           const slot = s.ore[L.ore] || (s.ore[L.ore] = { count: 0, bonus: false }); slot.count += 1;
           sfx("grab"); toast("+ " + (CONFIG.oreNames[L.ore] || L.ore), (CONFIG.rings.find(r => r.type === L.ore) || {}).col);
@@ -17779,7 +17758,7 @@ Object.assign(GAME, {
             if (qq.kind === "tutor" && qq.action === "home_crate") qq.collected = true;
         }
         if (j && j.coreOf != null) this.coreHome(j.coreOf);   // game/site_quests.js
-        else if (j && j.siteChest && this.openSiteChest) {
+        else if (j && j.siteChest) {
           mods += this.openSiteChest(j);
         } else {
           const drop = this.rollJunkDrop(j && j.key, t.dangerLevel);
@@ -17802,8 +17781,26 @@ Object.assign(GAME, {
     }
     return { ore, mods, fuel };
   },
-  // roll a Forge salvage item from a junk floater type: base from the floater's
-  // drop pool, TIER from the danger table (where the junk was grabbed).
+  // ---- finds: how many, how good and how much gold is CONFIG.loot ----
+  // A module of that danger. base: which one, else any that junk crates hold; tier: else by the danger; good: never a normal one.
+  rollFind(danger, { base, tier, good, ilvl } = {}) {
+    if (!tier) {
+      const odds = CONFIG.loot.tiers[clamp(Math.round(danger) || 1, 1, 9) - 1].map((n, i) => good && !i ? 0 : n); let x = rnd() * odds.reduce((a, b) => a + b);
+      tier = ["normal", "rare", "unique", "elite"][odds.findIndex(n => (x -= n) < 0)];
+    }
+    return ForgeItemSystem.generateItem(base || ForgeItemSystem.rollTier("junk_crate", { rng: rnd }).baseType, tier, { ilvl, rng: rnd });
+  },
+  // What a destroyed ship leaves: gold by its tier and danger, and one find or none.
+  shipLoot(al) {
+    const L = CONFIG.loot, d = al._dangerLevel || getDangerLevel(al.x, al.y), base = ForgeFaction.getDrop(al, { rng: rnd });
+    return { gold: Math.round((L.bounty[al.tier] || L.bounty.normal) * L.times[d - 1]), finds: base ? [this.rollFind(d, { base, ilvl: al.ilvl || 1 })] : [] };
+  },
+  // kind: "crate" or "wreck"; first: the module its first find is.
+  crateLoot(kind, danger, first) {
+    const C = CONFIG.loot[kind], d = clamp(Math.round(danger) || 1, 1, 9), R = C.rows.find(r => d <= r.to), [lo, hi] = R.gold;
+    return { gold: Math.round(lo + rnd() * (hi - lo)), finds: Array.from({ length: C.finds }, (_, i) => this.rollFind(d, { base: i ? null : first, tier: rnd() < R.elite ? "elite" : rnd() < R.unique ? "unique" : "rare", ilvl: Math.max(R.ilvl, d) })) };
+  },
+  // A piece of junk: its kind says which module, the danger where it was grabbed how good it is.
   rollJunkDrop(junkKey, dangerLevel) {
     const s = this.state;
     const mods = ForgeWorld.getNebulaModifiers({ x: s.x, y: s.y });
@@ -17812,7 +17809,7 @@ Object.assign(GAME, {
     const ilvl = 1 + (mods.tierBoost || 0) + Math.max(0, (dl | 0) - 2) + (voided ? 2 : 0);
     const r = ForgeItemSystem.rollTier(junkKey, { ilvl, rng: rnd });
     if (!r.baseType) return null;
-    return ForgeItemSystem.generateItem(r.baseType, rollDangerTier(dl, rnd), { ilvl, rng: rnd });
+    return this.rollFind(dl, { base: r.baseType, ilvl });
   },
   // NOTE: weapons no longer mine rocks or bust junk for loot. Rocks and junk are
   // collected ONLY by towing them to a station (see depositTows). Shooting a rock
@@ -21052,35 +21049,19 @@ Object.assign(GAME, {
     if (civ) this._hydrateNpc(civ, true);
     return civ;
   },
-  // scatter a rolled salvage item near (x,y) as a loot orb (player.js updateLoot)
-  _encLoot(s, x, y, item) {
-    if (!item) return;
+  // scatter a find ({ item }) or gold ({ credits }) near (x,y) as a loot orb (player.js updateLoot)
+  _encLoot(s, x, y, what) {
     s.loot.push({ x: x + (rnd() - 0.5) * 220, y: y + (rnd() - 0.5) * 220,
-      vx: (rnd() - 0.5) * 16, vy: (rnd() - 0.5) * 16, item, t: 0 });
+      vx: (rnd() - 0.5) * 16, vy: (rnd() - 0.5) * 16, ...what, t: 0 });
   },
-  // derelict salvage: junk_crate pool base at a forced Rare/Unique tier
-  // (rollDrop always tier-rolls by weight, so base and tier are picked apart)
-  _encRareDrop() {
-    const r = ForgeItemSystem.rollTier("junk_crate", { rng: rnd });
-    return ForgeItemSystem.generateItem(r.baseType, rnd() < 0.65 ? "rare" : "unique", { ilvl: 6, rng: rnd });
-  },
-
-  // Combat-skill biased loot so fights teach the new hotbar kit.
-  _encSkillDrop(pool, tier, ilvl) {
+  // Mostly a module with a skill, so fights teach the hotbar kit; null: any that junk holds.
+  _encSkillBase() {
     const SKILL_BIAS = [
       "emp_bomb", "stasis_web", "burn_drive", "evade_boost", "combat_hardener",
       "shield_regen_module", "armor_repair_module", "cluster_bomb", "target_painter",
       "overload_pulse", "energy_neut", "heavy_torpedo"
     ];
-    const prefer = SKILL_BIAS.filter(b => ForgeItemSystem.DB && ForgeItemSystem.DB.bases[b]);
-    let baseType = null;
-    if (prefer.length && rnd() < 0.72) baseType = prefer[(rnd() * prefer.length) | 0];
-    else {
-      const r = ForgeItemSystem.rollTier(pool || "junk_crate", { rng: rnd });
-      baseType = r.baseType;
-    }
-    if (!baseType) return null;
-    return ForgeItemSystem.generateItem(baseType, tier, { ilvl: ilvl || 4, rng: rnd });
+    return rnd() < 0.72 ? SKILL_BIAS[(rnd() * SKILL_BIAS.length) | 0] : null;
   },
 
   _encTeachTip(type, s) {
@@ -21116,14 +21097,9 @@ Object.assign(GAME, {
       this._encGroup(s, other, e.x + 200, e.y);
       toast("⚔ FACTION BATTLE", "#b06cff"); sfx("warn");
       this._encTeachTip(e.type, s);
-    } else if (e.type === "derelict") {        // 4–7 high-tier salvage, no fight
-      const n = 4 + (rnd() * 4 | 0) + (voided ? 1 : 0);
-      for (let i = 0; i < n; i++) {
-        const it = (i === 0)
-          ? this._encSkillDrop("junk_crate", rnd() < 0.5 ? "unique" : "rare", Math.max(6, dl + 2))
-          : this._encRareDrop();
-        if (it) this._encLoot(s, e.x, e.y, it);
-      }
+    } else if (e.type === "derelict") {        // a wreck: finds and gold, no fight
+      const { gold, finds } = this.crateLoot("wreck", dl, this._encSkillBase());
+      for (const what of [...finds.map(item => ({ item })), { credits: Math.round(gold * (voided ? CONFIG.loot.voidGold : 1)) }]) this._encLoot(s, e.x, e.y, what);
       toast(voided ? "◈ DERELICT — void salvage" : "◈ DERELICT — salvage adrift", "#ffd24a"); sfx("grab");
     } else if (e.type === "distress_signal") {
       const civ = this._encSpawnPrey(s, e, rnd() < 0.55 ? "tug" : "hauler");
@@ -21756,18 +21732,15 @@ Object.assign(GAME, {
     this.recomputeOutpostDefense(o);
     o.shield = o.shieldMax; o.armor = o.armorMax; o.hull = o.hullMax;
     if (region) region.owner = "player";
-    // capture spoils: the garrison's strongbox + 2 salvage items, both scaled
-    // by the wedge's sec rating (danger tier table + credit multiplier)
+    // capture spoils: the garrison's strongbox, gold and a find by the danger (CONFIG.loot)
     const dl = o.dangerLevel || getDangerLevel(o.x, o.y);
-    const spoils = Math.round(120 * dangerLootMult(dl).credits);
+    const box = CONFIG.loot.outpost, spoils = Math.round(box.gold * dangerLootMult(dl).credits);
     s.credits += spoils;
     GAME.addXpFromCredits(spoils); GAME.addXp(SKILLS.captureFlat);   // XP: taking an outpost (spoils + flat milestone)
-    for (let k = 0; k < 2; k++) {
-      const roll = ForgeItemSystem.rollTier("junk_crate", { rng: rnd });
-      if (!roll.baseType) continue;
+    for (let k = 0; k < box.finds; k++) {
       s.loot.push({ x: o.x + (rnd() - 0.5) * 160, y: o.y + (rnd() - 0.5) * 160,
         vx: (rnd() - 0.5) * 20, vy: (rnd() - 0.5) * 20,
-        item: ForgeItemSystem.generateItem(roll.baseType, rollDangerTier(dl, rnd), { ilvl: dl, rng: rnd }), t: 0 });
+        item: this.rollFind(dl, { good: true, ilvl: dl }), t: 0 });
     }
     toast("★ OUTPOST " + this.regionLabel(region) + " CAPTURED  +" + spoils + "cr", "#22cccc"); AUDIO.play("capture");
     toast("tap outpost to station a guard drone", "#9aa7b8");
@@ -23143,13 +23116,13 @@ function rebuildPoliticalNeighbors(gridRegions, byColRow) {
 }
 
 // ---- DANGER SYSTEM (EVE-style sec rating) -----------------------------------
-// One table drives everything danger touches: item-tier odds on any drop,
-// ore/credit yield multipliers, enemy hp/damage/reward scaling, and encounter
-// squad sizes. getDangerLevel(x,y) is distance-to-nearest-station (bands in
-// CONFIG.dangerDistBands); every consumer (drops, spawns, turrets, HUD) goes
+// One table drives everything danger touches: the tiers of what enemy ships
+// carry, ore/credit yield multipliers, enemy hp/damage scaling, and encounter
+// squad sizes; what is found there is CONFIG.loot. getDangerLevel(x,y) is distance-to-nearest-station (bands in
+// CONFIG.dangerDistBands); every consumer (finds, spawns, turrets, HUD) goes
 // through it so danger is always a property of WHERE, never of what.
 const DANGER = {
-  // item tier odds (percent) per danger level
+  // tier odds (percent) of an enemy ship and its modules per danger level
   tiers: {
     1: { normal: 80, rare: 18, unique:  2, elite:  0 },
     2: { normal: 70, rare: 25, unique:  5, elite:  0 },
@@ -23161,23 +23134,21 @@ const DANGER = {
     8: { normal: 10, rare: 25, unique: 35, elite: 30 },
     9: { normal:  5, rare: 20, unique: 35, elite: 40 },
   },
-  // enemy stat scaling per danger level (hp × / damage × / credit bounty ×)
+  // enemy stat scaling per danger level (hp × / damage ×)
   // Steep high end: starter hulls should not casually tank SEC 7–9 packs.
   enemy: {
-    1: { hp: 0.55, dmg: 0.55, reward: 1.0 },
-    2: { hp: 0.70, dmg: 0.70, reward: 1.2 },
-    3: { hp: 0.90, dmg: 0.85, reward: 1.5 },
-    4: { hp: 1.10, dmg: 1.05, reward: 1.8 },
-    5: { hp: 1.45, dmg: 1.30, reward: 2.2 },
-    6: { hp: 1.90, dmg: 1.65, reward: 2.8 },
-    7: { hp: 2.50, dmg: 2.15, reward: 3.5 },
-    8: { hp: 3.30, dmg: 2.70, reward: 4.5 },
-    9: { hp: 4.40, dmg: 3.50, reward: 6.0 },
+    1: { hp: 0.55, dmg: 0.55 },
+    2: { hp: 0.70, dmg: 0.70 },
+    3: { hp: 0.90, dmg: 0.85 },
+    4: { hp: 1.10, dmg: 1.05 },
+    5: { hp: 1.45, dmg: 1.30 },
+    6: { hp: 1.90, dmg: 1.65 },
+    7: { hp: 2.50, dmg: 2.15 },
+    8: { hp: 3.30, dmg: 2.70 },
+    9: { hp: 4.40, dmg: 3.50 },
   },
   // Extra item level on NPC modules at this SEC (stacked on tier baseline).
   ilvlBonus: { 1: 0, 2: 0, 3: 1, 4: 2, 5: 3, 6: 5, 7: 7, 8: 9, 9: 11 },
-  // base credit bounty an enemy kill spills (× the reward mult above)
-  bounty: { normal: 15, rare: 40, unique: 70, elite: 120 },
 };
 function dangerColor(level) {   // 1-2 green · 3-4 yellow · 5-6 orange · 7-8 red · 9 crimson
   return level <= 2 ? "#22cc44" : level <= 4 ? "#cccc22" : level <= 6 ? "#cc7722"
@@ -23236,7 +23207,7 @@ function dangerGroupSize(level, rng) {
   return b[0] + ((((rng || rnd)()) * (b[1] - b[0] + 1)) | 0);
 }
 // scale a freshly generated ship (hp layers + weapon damage) to its spawn
-// danger and stamp the level/reward so kill rewards read the SPAWN danger.
+// danger and stamp the level so its loot reads the SPAWN danger.
 // Applies to ALL NPCs (including hullKey ships) — high SEC must out-tank starters.
 function applyDangerToShip(ship, level) {
   const m = dangerEnemyMult(level), hp = ship.hp;
@@ -23257,7 +23228,6 @@ function applyDangerToShip(ship, level) {
     }
   }
   ship._dangerLevel = level;
-  ship._rewardMult = m.reward;
   return ship;
 }
 function dangerIlvlBonus(level) {
@@ -23894,19 +23864,6 @@ Object.assign(GAME, {
       }
     }
   },
-  // Derelict encounter is 4–7 Rare/Unique at ilvl 6. Site chests match that
-  // in mid-sec and scale: high-sec a bit below, null-sec a bit above.
-  _siteChestRollSpec(dangerLevel) {
-    const dl = clamp(Math.round(dangerLevel || 1), 1, 9);
-    return {
-      nMin: dl <= 3 ? 4 : dl <= 6 ? 4 : 6,
-      nMax: dl <= 3 ? 5 : dl <= 6 ? 7 : 8,
-      uniqueP: dl <= 3 ? 0.22 : dl <= 6 ? 0.35 : 0.55,
-      eliteP: dl >= 7 ? 0.18 : 0,
-      ilvl: dl <= 3 ? 5 : dl <= 6 ? 6 : Math.min(9, 7 + (dl - 7)),
-      dl,
-    };
-  },
   _spawnSiteChest(t, pos) {
     const s = this.state;
     if (!t || !s) return null;
@@ -23941,27 +23898,15 @@ Object.assign(GAME, {
     if (this.radioSay)
       this.radioSay("local", "Local net — cache crate off the " + (def.label || "body") + ". Tow it home.", "#ffd24a");
   },
-  // Banked at a station/outpost: derelict-grade salvage into inventory.
+  // Banked at a station/outpost: its finds into the hold, its gold into the purse. Answers how many finds.
   openSiteChest(j) {
-    const s = this.state;
-    if (!s || !j) return 0;
-    const spec = this._siteChestRollSpec(j.dangerLevel);
-    const n = spec.nMin + ((rnd() * (spec.nMax - spec.nMin + 1)) | 0);
-    let pushed = 0;
-    for (let i = 0; i < n; i++) {
-      const r = ForgeItemSystem.rollTier("junk_crate", { rng: rnd });
-      if (!r.baseType) continue;
-      const tier = rnd() < spec.eliteP ? "elite" : rnd() < spec.uniqueP ? "unique" : "rare";
-      const item = ForgeItemSystem.generateItem(r.baseType, tier, { ilvl: spec.ilvl, rng: rnd });
-      s.inventory.push(item);
-      if (this.onContractItem) this.onContractItem(item);
-      pushed++;
-    }
+    const s = this.state, { gold, finds } = this.crateLoot("crate", j.dangerLevel);
+    for (const item of finds) { s.inventory.push(item); this.onContractItem(item); }
+    s.credits += gold; this.addXpFromCredits(gold);
     const site = this.siteById(j.siteId);
     if (site) site.chestClaimed = true;
-    if (typeof toast === "function")
-      toast("★ CACHE OPENED — " + pushed + " salvage pieces", "#ffd24a", 2.8);
-    return pushed;
+    toast("★ CACHE OPENED — " + finds.length + " salvage pieces  +" + gold + "cr", "#ffd24a", 2.8);
+    return finds.length;
   },
   // World draw: glowing crate until the player tows it off
   drawSiteLoot(g) {
@@ -24139,7 +24084,7 @@ const strong = armed.filter(t => t.dangerLevel >= 7); check(strong.length > 15 &
         check(end.dead, by + ": the last turret must fall"); check(!this.siteGarrisonClear(t), by + ": not cleared while it still blows up");
         s.x = t.x + 3000; step(60 * 12);
         check(f.phase === "cleared" && this.siteGarrisonClear(t), by + ": the cache must open");
-        check(s.loot.filter(L => L.credits === Math.round(600 * dangerLootMult(t.dangerLevel).credits)).length === 1 && s.loot.filter(L => L.item).length >= 2, by + ": its reward, once");
+        check(s.loot.filter(L => L.credits === Math.round(CONFIG.loot.site.gold * dangerLootMult(t.dangerLevel).credits)).length === 1 && s.loot.filter(L => L.item && L.item.tier !== "normal").length >= CONFIG.loot.site.finds, by + ": its reward, once");
       }
       ForgeCombat.initCombat();
 
@@ -24287,17 +24232,12 @@ const strong = armed.filter(t => t.dangerLevel >= 7); check(strong.length > 15 &
       const chest = chs.junk.find(j => j && j.active && j.siteChest && j.siteId === ast.id);
       check(!!chest, "cleared SCAN must pop a towable cache chest");
       check(!(chs.loot || []).some(L => L._siteLoot === ast.id), "cache must not dump free orbs");
-      const specMid = this._siteChestRollSpec(5);
-      check(specMid.nMin === 4 && specMid.nMax === 7 && specMid.ilvl === 6,
-        "mid-sec chest must match derelict 4–7 / ilvl 6");
-      const specLo = this._siteChestRollSpec(2), specHi = this._siteChestRollSpec(8);
-      check(specLo.nMax < specHi.nMin || specLo.uniqueP < specHi.uniqueP,
-        "null-sec chests must scale above high-sec");
       const ji = chs.junk.indexOf(chest);
       chs.tows = [{ arr: "junk", i: ji, dangerLevel: ast.dangerLevel || 5 }];
-      chs.inventory = [];
+      chs.inventory = []; const purse = chs.credits, R = CONFIG.loot.crate.rows.find(r => ast.dangerLevel <= r.to);
       const got = this.depositTows();
-      check(got.mods >= 4, "chest deposit must roll a derelict-sized haul, got " + got.mods);
+      check(got.mods === CONFIG.loot.crate.finds, "a crate holds its number of finds, got " + got.mods);
+      check(chs.credits - purse >= R.gold[0] && chs.credits - purse <= R.gold[1], "and gold, got " + (chs.credits - purse));
       check(chs.inventory.length === got.mods, "chest items land in inventory");
       check(chs.inventory.every(it => it.tier === "rare" || it.tier === "unique" || it.tier === "elite"),
         "chest rolls rare+ (derelict floor)");
@@ -24486,12 +24426,12 @@ Object.assign(GAME, {
     if (e.what !== "gun") { this.damageShip(e.dmg); return; }
     ForgeCombat.applyDamage(s, e.dmg, e.dmg, e.dmg); s.shieldFlash = Math.max(s.shieldFlash || 0, 0.2); s.flash = Math.max(s.flash || 0, CONFIG.flashT * 0.25); burst(s.x, s.y, s.hp.shield > 0 ? "#7df9ff" : "#ffb020", 3);
   },
-  // The turrets are down: a bounty and a couple of good drops, the reward for clearing a defended site.
+  // The turrets are down: gold and a find, the reward for clearing a defended site (CONFIG.loot).
   _siteFallen(t, x, y) {
-    const s = this.state, dl = t.dangerLevel || getDangerLevel(x, y), near = r => ({ x: x + (rnd() - 0.5) * r, y: y + (rnd() - 0.5) * r, vx: (rnd() - 0.5) * 24, vy: (rnd() - 0.5) * 24, t: 0 }), pool = Object.keys(ForgeItemSystem.DB.bases), n = 2 + ((rnd() * 2) | 0);
+    const s = this.state, dl = t.dangerLevel || getDangerLevel(x, y), near = r => ({ x: x + (rnd() - 0.5) * r, y: y + (rnd() - 0.5) * r, vx: (rnd() - 0.5) * 24, vy: (rnd() - 0.5) * 24, t: 0 }), pool = Object.keys(ForgeItemSystem.DB.bases), cache = CONFIG.loot.site;
     AUDIO.play("explosion"); toast("★ SITE DEFENCES DESTROYED", "#ffb020");
-    s.loot.push({ ...near(40), credits: Math.round(600 * dangerLootMult(dl).credits) });
-    for (let k = 0; k < n; k++) s.loot.push({ ...near(60), item: ForgeItemSystem.generateItem(pool[(rnd() * pool.length) | 0], rollDangerTier(dl, rnd), { rng: rnd }) });
+    s.loot.push({ ...near(40), credits: Math.round(cache.gold * dangerLootMult(dl).credits) });
+    for (let k = 0; k < cache.finds; k++) s.loot.push({ ...near(60), item: this.rollFind(dl, { base: pool[(rnd() * pool.length) | 0], good: true }) });
     this._provokeSite(t);
   },
   // A hive sends a guard: the first of the garrison that has died flies again.
@@ -24598,7 +24538,7 @@ Object.assign(GAME, {
     if (to) { to.marked = true; if (!s.navWaypoint) s.navWaypoint = { x: to.x, y: to.y }; toast("⌖ " + to.name + " is on your map", "#7fdfff", 2.6); return; }
     if (q.kind === "vein") { for (let k = 0; k < T.rocks; k++) { const at = this.siteFreePoint(t, q.x + Math.cos(k * 2.1) * 60, q.y + 60 + Math.sin(k * 2.1) * 40), i = this._spawnRock({ ...this.makeFieldRock({ id: null, kind: "rich", x: at.x, y: at.y, r: 0 }) }); if (s.tows.length < s.towsCap) this.grabTow("rocks", i); } return; }
     const at = this.siteFreePoint(t, q.x, q.y + 50), pay = this._sitePay(t, SITE_PAY.thing), pool = Object.keys(ForgeItemSystem.DB.bases); s.loot.push({ ...at, vx: 0, vy: 0, t: 0, credits: pay });
-    if (q.kind === "hatch") s.loot.push({ x: at.x + 26, y: at.y, vx: 0, vy: 0, t: 0, item: ForgeItemSystem.generateItem(pool[(rnd() * pool.length) | 0], rollDangerTier(t.dangerLevel, rnd), { rng: rnd }) });
+    if (q.kind === "hatch") s.loot.push({ x: at.x + 26, y: at.y, vx: 0, vy: 0, t: 0, item: this.rollFind(t.dangerLevel, { base: pool[(rnd() * pool.length) | 0], good: true }) });
   },
   // The nearest site nobody has found, at most one step more dangerous than this one; one that is not marked yet goes first.
   _siteToPointAt(t) { const far = q => this.dist(t.x, t.y, q.x, q.y) + (q.marked ? 1e9 : 0); return this.state.sites.reduce((best, q) => q !== t && !q.discovered && q.dangerLevel <= t.dangerLevel + 1 && (!best || far(q) < far(best)) ? q : best, null); },
@@ -27723,9 +27663,9 @@ Object.assign(GAME, {
   drawShipBadge(g) { /* ship name chip is part of drawControls */ },
 });
 /*=== HARNESS:CONTRACTS ======================================================*/
-// Phase 4 — mercenary contracts. Station boards generate 3–4 jobs per dock
-// (difficulty scales with station distance); the player holds ONE contract at
-// a time, tracked through the existing kill / loot hooks. Forge modules are
+// Phase 4 — mercenary contracts. Station boards generate 3–4 jobs per dock,
+// each for one, two or three squads by chance (c.difficulty); the player holds
+// ONE contract at a time, tracked through the existing kill / loot hooks. Forge modules are
 // called by API only: ForgeFaction spawns bounty targets + raid waves,
 // ForgeCombat.applyDamage hurts the escort freighter, ForgeNPC.drawNPCShip
 // renders it. UI is a DOM overlay (#contractsPanel) matching the gear tab,
@@ -27740,12 +27680,9 @@ const CONTRACTS = {
     { type: "bounty",         w: 0.07 },
     { type: "defense",        w: 0.03 },
   ],
-  diffNear: 1500, diffFar: 3500,           // station distance → difficulty band
-  rewards: { 1: [200, 500], 2: [500, 1200], 3: [1200, 3000] },
-  strikeKills: [3, 5, 7], clearKills: [4, 6, 8],   // killsNeeded by difficulty
+  squads: 3, hunt: 1.3,                    // so many at most; each pays the middle of the board for its danger, times hunt
   escortSpeed: 55, escortArriveR: 90,      // slower than miners (90); arrive = dockR
   escortHarassR: 300, escortHarassDps: 6,  // hostiles near the freighter chip it
-  defenseWavesMin: 2, defenseWavesMax: 3,
   defenseHp: 400, defenseRaidR: 500, defenseRaidDps: 5,   // contract-local station HP
   defenseWaveDist: 700,
   bountySpawnMin: 1200, bountySpawnMax: 2400,
@@ -27761,22 +27698,18 @@ Object.assign(GAME, {
   },
 
   // ---- generation (fresh board every dock) ----
-  stationDifficulty(station) {
-    const d = Math.hypot(station.pos.x, station.pos.y);
-    return d < CONTRACTS.diffNear ? 1 : d <= CONTRACTS.diffFar ? 2 : 3;
-  },
+  contractPay(danger, squads) { return Math.round(this._middlePay(danger) * CONTRACTS.hunt * squads / 5) * 5; },
   rollContractType() {
     let roll = rnd(), spec = CONTRACTS.types[0];
     for (const t of CONTRACTS.types) { roll -= t.w; if (roll < 0) { spec = t; break; } }
     return spec.type;
   },
-  _newContract(station, diff) {
-    const [lo, hi] = CONTRACTS.rewards[diff];
+  _newContract(station, squads, danger) {
     return {
       id: this._nextContractId++,
       type: "", title: "", description: "",
-      reward: Math.round((lo + rnd() * (hi - lo)) / 5) * 5,
-      stationId: station.id, difficulty: diff,
+      reward: this.contractPay(danger, squads),
+      stationId: station.id, difficulty: squads,
       targetFaction: null, killsNeeded: null, killsDone: null,
       targetStationId: null, escortNpcId: null,
       amountNeeded: null, amountDone: null,
@@ -27786,30 +27719,32 @@ Object.assign(GAME, {
     };
   },
   generateStationContracts(station, state) {
-    const s = state || this.state, diff = this.stationDifficulty(station);
+    const s = state || this.state, far = p => this.dist(p.x, p.y, station.pos.x, station.pos.y);
+    // The enemy near this station: whoever holds the nearest outpost, and what flies out there. Bounties and raids come to its door.
+    const foes = s.outposts.filter(o => o.owner !== "player"), near = (foes.length ? foes : s.outposts).reduce((a, b) => far(b) < far(a) ? b : a), there = getDangerLevel(near.x, near.y), here = getDangerLevel(station.pos.x, station.pos.y), ships = CONFIG.spawn.ships[there - 1];
+    const others = ForgeWorld.getStations().filter(x => x.id !== station.id).sort((a, b) => far(a.pos) - far(b.pos));
     const n = CONTRACTS.perStationMin + ((rnd() * (CONTRACTS.perStationMax - CONTRACTS.perStationMin + 1)) | 0);
     const list = [];
     for (let i = 0; i < n; i++) {
-      const c = this._newContract(station, diff), t = this.rollContractType();
+      const t = this.rollContractType(), squads = 1 + ((rnd() * CONTRACTS.squads) | 0), c = this._newContract(station, squads, t === "bounty" || t === "defense" ? here : there);
       c.type = t;
       if (t === "faction_strike") {
-        c.targetFaction = CONFIG.factions[(rnd() * CONFIG.factions.length) | 0];
-        c.killsNeeded = CONTRACTS.strikeKills[diff - 1]; c.killsDone = 0;
+        c.targetFaction = near.faction;
+        c.killsNeeded = squads * ships; c.killsDone = 0;
         const F = ForgeFaction.FACTIONS[c.targetFaction];
         c.title = "STRIKE: " + F.name.toUpperCase();
-        c.description = `Destroy ${c.killsNeeded} ${F.name} ships. Their raids are choking our supply lanes.`;
+        c.description = `Destroy ${c.killsNeeded} ${F.name} ships. Their raids from ${this.regionLabel(this.regionGet(near.regionId))} are choking our supply lanes.`;
       } else if (t === "pirate_clear") {
-        c.targetFaction = "nox";                       // Nox are the pirate faction (Phase 2)
-        c.killsNeeded = CONTRACTS.clearKills[diff - 1]; c.killsDone = 0;
+        c.targetFaction = "pirate";
+        c.killsNeeded = squads * ships; c.killsDone = 0;
         c.title = "PIRATE CLEAR";
-        c.description = `Clear ${c.killsNeeded} Nox pirates from the space lanes around this station.`;
+        c.description = `Clear ${c.killsNeeded} pirates from the space lanes around this station.`;
       } else if (t === "salvage") {
-        c.amountNeeded = diff * 2; c.amountDone = 0;
+        c.amountNeeded = squads * 2; c.amountDone = 0;
         c.title = "SALVAGE RUN";
         c.description = `Recover ${c.amountNeeded} high-value (Rare or better) salvage items and hold onto them.`;
       } else if (t === "escort") {
-        const others = ForgeWorld.getStations().filter(x => x.id !== station.id);
-        const tgt = others[(rnd() * others.length) | 0];
+        const n = others.length / CONTRACTS.squads, tgt = others[((squads - 1 + rnd()) * n) | 0];   // the further, the better paid
         c.targetStationId = tgt.id;
         c.title = "ESCORT: " + tgt.name.toUpperCase();
         c.description = `Guard our freighter until it docks at ${tgt.name}. If it dies en route, no pay.`;
@@ -27819,11 +27754,11 @@ Object.assign(GAME, {
           CONTRACTS.bountyNames[(rnd() * CONTRACTS.bountyNames.length) | 0];
         c.targetKilled = false;
         c.title = "BOUNTY: " + c.targetName;
-        c.description = diff >= 3 ? `${c.targetName} commands a flagship with a guard fleet. Eliminate the target.`
-          : diff === 2 ? `${c.targetName} travels with an armed escort. Eliminate the target.`
+        c.description = squads >= 3 ? `${c.targetName} commands a flagship with a guard fleet. Eliminate the target.`
+          : squads === 2 ? `${c.targetName} travels with an armed escort. Eliminate the target.`
           : `${c.targetName} flies alone near this station. Eliminate the target.`;
       } else if (t === "defense") {
-        c.raidNeeded = CONTRACTS.defenseWavesMin + ((rnd() * (CONTRACTS.defenseWavesMax - CONTRACTS.defenseWavesMin + 1)) | 0);
+        c.raidNeeded = squads;
         c.raidWave = 0; c.raidDone = 0;
         c.title = "STATION DEFENSE";
         c.description = `A ${c.raidNeeded}-wave raid is inbound. Kill every raider — don't let the station fall.`;
@@ -27931,19 +27866,11 @@ Object.assign(GAME, {
     const st = this._contractStation(c), s = this.state;
     c.raidWave += 1;
     const fac = CONFIG.factions[(rnd() * CONFIG.factions.length) | 0];
-    for (let gI = 0; gI < c.difficulty; gI++) {      // difficulty × 3 ships (1 leader + 2 each)
-      const a = rnd() * TAU, d = CONTRACTS.defenseWaveDist + rnd() * 200;
-      const wx = st.pos.x + Math.cos(a) * d, wy = st.pos.y + Math.sin(a) * d;
-      const dl = getDangerLevel(wx, wy);
-      const grp = ForgeFaction.generateGroup(fac, { x: wx, y: wy },
-        { rng: rnd, followerCount: 2, danger: dl });
-      const squad = [grp.leader, ...grp.followers];
-      for (const al of squad) {
-        applyDangerToShip(al, dl);
-        al._contractId = c.id; s.aliens.push(al);
-      }
-      ForgeFaction.activateGroup(grp.leader, squad);
-    }
+    // one squad a wave: a leader and two more
+    const a = rnd() * TAU, d = CONTRACTS.defenseWaveDist + rnd() * 200, pos = { x: st.pos.x + Math.cos(a) * d, y: st.pos.y + Math.sin(a) * d }, dl = getDangerLevel(pos.x, pos.y);
+    const grp = ForgeFaction.generateGroup(fac, pos, { rng: rnd, followerCount: 2, danger: dl }), squad = [grp.leader, ...grp.followers];
+    for (const al of squad) { applyDangerToShip(al, dl); al._contractId = c.id; s.aliens.push(al); }
+    ForgeFaction.activateGroup(grp.leader, squad);
     toast(`RAID WAVE ${c.raidWave}/${c.raidNeeded} INBOUND`, "#ff8a3c"); sfx("warn");
   },
 
@@ -28691,6 +28618,7 @@ Object.assign(GAME, {
     return Math.max(...at.map(p => getDangerLevel(p.x, p.y)));
   },
   _dangerStars(danger) { return Math.min(3, 1 + ((danger / 3) | 0)); },
+  _middlePay(danger) { const [lo, hi] = QUESTS.rewards[danger]; return (lo + hi) / 2; },   // what fixers and combat contracts go by
   // Pay and stars of a new offer, once its target is known. What was taken keeps the pay written on it.
   _priceQuest(q) {
     const danger = this._questDanger(q), [lo, hi] = QUESTS.rewards[danger];
@@ -30762,6 +30690,22 @@ Object.assign(GAME, {
         let q = null; for (let k = 0; k < 200 && !q; k++) q = this.generateStationQuests(stations[0], s).find(q => q.action === "collect");
         q.reward = 3215; q.difficulty = 3; check(this.acceptQuest(q), "accept of the old job"); check(this._serializeQuest(q).reward === 3215, "a job taken before keeps its pay in the save");
         this.generateStationQuests(stations[0], s); q.collected = true; q.status = "ready"; s.docked = true; s.dockStationId = q.stationId; const purse = s.credits; check(this.turnInQuest(q) && s.credits === purse + 3215, "and is paid what was promised: " + (s.credits - purse)); s.docked = false; }
+      // 1c. fixers and combat contracts go by the same table: each kind in its band at every danger, contracts of all three sizes at one station
+      { const mid = d => (QUESTS.rewards[d][0] + QUESTS.rewards[d][1]) / 2, near = (a, b) => Math.abs(a - b) <= 2.5, seen = new Set(), roam = new Set(), vn = this._vnSave().seen, onb = vn.onb_done;
+        for (let d = 1; d <= 9; d++) {
+          for (let r = 1; r <= 10; r++) { const pay = this._stationMercPay(d, r); check(pay >= mid(d) - 3 && pay <= 2 * mid(d) + 3 && (r === 1 || pay > this._stationMercPay(d, r - 1)), "a station fixer pays " + pay + " at danger " + d + ", rank " + r); }
+          for (let n = 1; n <= 3; n++) check(near(this.contractPay(d, n), 1.3 * n * mid(d)), "a contract for " + n + " squads pays " + this.contractPay(d, n) + " at danger " + d);
+        }
+        vn.onb_done = true;
+        for (let k = 0; k < 400; k++) {
+          const st = stations[k % stations.length], rank = 1 + k % 10; s.mercCompleted = Array.from({ length: rank - 1 }, (_, i) => "st" + st.id + "_r" + (i + 1));
+          for (const q of this.generateStationQuests(st, s).filter(q => q.kind === "merc")) { const d = this._questDanger(q), [lo, hi] = QUESTS.rewards[d], pay = q.reward / (QUEST_RMULT[q.action] || 1); check(q.difficulty === this._dangerStars(d), q.title + " stars");
+            if (q.mercStationId != null) { seen.add(d); check(q.mercRank === rank && q.reward === this._stationMercPay(d, rank), q.title + " pays " + q.reward + " at danger " + d); } else { roam.add(d); check(pay > lo - 5 && pay < hi + 5, q.title + " of a roaming fixer pays " + q.reward + " at danger " + d); } }
+        }
+        check(seen.size >= 5 && roam.size >= 5, "fixers must send to many dangers: " + [...seen] + " / " + [...roam]);
+        for (const st of stations) { const sizes = new Set(); for (let k = 0; k < 40; k++) for (const c of this.generateStationContracts(st, s)) { sizes.add(c.difficulty); const d = [1, 2].find(d => c.reward === this.contractPay(d, c.difficulty)); check(d, st.name + ": " + c.title + " pays " + c.reward); if (c.killsNeeded) check(c.killsNeeded === c.difficulty * CONFIG.spawn.ships[d - 1], c.title + " wants " + c.killsNeeded + " ships at danger " + d); }
+          check(sizes.size === 3, st.name + " must offer contracts for one, two and three squads: " + [...sizes]); }
+        s.mercCompleted = []; vn.onb_done = onb; }
       // both shapes + every original godo action appear over enough boards (the
       // wider archetype pool dilutes each, so loop until the four are all present)
       const wantBase = ["chain", "scan", "defeat", "collect"];
@@ -33523,14 +33467,10 @@ Object.assign(GAME, {
   _spillKindLoot(t) {
     const s = this.state, kind = t.kind || "trader";
     const drop = (item) => {
-      if (!item) return;
       s.loot.push({ x: t.x + (rnd() - 0.5) * 80, y: t.y + (rnd() - 0.5) * 80,
         vx: (rnd() - 0.5) * 18, vy: (rnd() - 0.5) * 18, item, t: 0 });
     };
-    const mk = (tier, ilvl) => {
-      if (typeof this._encSkillDrop === "function") return this._encSkillDrop("junk_crate", tier, ilvl);
-      return null;
-    };
+    const mk = (tier, ilvl) => this.rollFind(1, { base: this._encSkillBase(), tier, ilvl });
     if (kind === "miner") {
       drop(mk("normal", 4)); drop(mk("rare", 5));
     } else if (kind === "hauler") {
@@ -47955,7 +47895,6 @@ const MERC_SITE_LORE = {
    id         — stable key for the completion tracker (s.mercCompleted[]).
    action     — primary _storyMakeSynthQuest action; see QUEST_GODO + scan/defeat/collect.
    fallback   — used if the primary can't find a target in this territory.
-   reward     — preset credits; overrides the territory difficulty band.
    title      — ALL-CAPS HUD label.
    npc        — key of a roaming fixer (content/residents.js); drives the briefing voice/portrait.
    siteType   — one of shipwreck|outpost|heavy_body|debris_field; selects lore pool.
@@ -47965,262 +47904,262 @@ const MERC_SITE_LORE = {
 const MERC_QUEST_POOL = [
 
   /* ==== SALVAGE (5) ======================================================= */
-  { id: "ms01", action: "salvage", fallback: "collect", reward: 550,
+  { id: "ms01", action: "salvage", fallback: "collect",
     title: "SALVAGE: VX-MIRA",
     npc: "harlan", siteType: "shipwreck",
     briefLine2: "The VX-Mira went dark two years back. Insurance settled before recovery teams mobilised — someone wanted it on their schedule. Manifest was never recovered. I want to know what's still in that hold." },
 
-  { id: "ms02", action: "salvage", fallback: "collect", reward: 650,
+  { id: "ms02", action: "salvage", fallback: "collect",
     title: "SALVAGE: MINING BARGE ORE-7",
     npc: "harlan", siteType: "shipwreck",
     briefLine2: "Crew got out. Cargo didn't. Owner wants confirmation before he writes off the whole run — if the ore's still in the hold, we file for recovery. Go find out." },
 
-  { id: "ms03", action: "salvage", fallback: "collect", reward: 700,
+  { id: "ms03", action: "salvage", fallback: "collect",
     title: "SALVAGE: VD-44 CONVOY",
     npc: "harlan", siteType: "shipwreck",
     briefLine2: "Two hulls made it through. The third didn't. It was running VD-77-adjacent drone hardware — same class that caused the cascade failure in Year 17. Pull what survived and don't touch the drone units." },
 
-  { id: "ms04", action: "salvage", fallback: "collect", reward: 800,
+  { id: "ms04", action: "salvage", fallback: "collect",
     title: "SALVAGE: CALYX DRIFT",
     npc: "harlan", siteType: "shipwreck",
     briefLine2: "The Ardent Claim was stripped here — the frame's still there, and so is whatever they left behind when Krag pulled the crew after the Meridian Incident. Retrieve whatever is recoverable before the factions get interested." },
 
-  { id: "ms05", action: "salvage", fallback: "collect", reward: 450,
+  { id: "ms05", action: "salvage", fallback: "collect",
     title: "SALVAGE: UNCLAIMED HAUL",
     npc: "harlan", siteType: "debris_field",
     briefLine2: "Recovery filing expires in forty-eight hours. First ship in takes the claim. There's Picket Field material in that corridor — Krag and Vex both lost ships there. Neither faction filed for disposal. That's you." },
 
   /* ==== BLACK BOX (4) ===================================================== */
-  { id: "mb01", action: "blackbox", fallback: "salvage", reward: 900,
+  { id: "mb01", action: "blackbox", fallback: "salvage",
     title: "RECOVER: TK-RUNO RECORDER",
     npc: "zera", siteType: "shipwreck",
     briefLine2: "My clients want the black box before the inquiry team does. If this is Hendricks Array hardware — Vex mobile data station, Picket Field — those drives have been sitting in debris orbit since Year 11. Pull the recorder. Don't open it." },
 
-  { id: "mb02", action: "blackbox", fallback: "salvage", reward: 1100,
+  { id: "mb02", action: "blackbox", fallback: "salvage",
     title: "RECOVER: INTERDICTION LOG",
     npc: "zera", siteType: "shipwreck",
     briefLine2: "The official filing says navigation error. My models suggest otherwise — the same anomaly pattern preceded the VX-Mira disappearance. The recorder will tell us which story is accurate. I have clients who prefer accuracy." },
 
-  { id: "mb03", action: "blackbox", fallback: "salvage", reward: 1200,
+  { id: "mb03", action: "blackbox", fallback: "salvage",
     title: "RECOVER: HULL ORIGIN",
     npc: "zera", siteType: "shipwreck",
     briefLine2: "Hull number was ground off before she was scuttled. Flight recorder will establish who owned her. My data suggests Deep Meridian — Krag survey vessel, pulled from the Meridian Incident site before the investigation. I have clients who want to know if I'm right." },
 
-  { id: "mb04", action: "blackbox", fallback: "salvage", reward: 850,
+  { id: "mb04", action: "blackbox", fallback: "salvage",
     title: "RECOVER: CALYX LOG",
     npc: "zera", siteType: "shipwreck",
     briefLine2: "Recovery team found the wreck but the recorder was absent — moved deliberately, data suggests, not lost in the damage. That is consistent with how the Patient Ledger's manifest disappeared. Someone is cleaning up a record. Go find what they left." },
 
   /* ==== RESCUE (4) ======================================================== */
-  { id: "mr01", action: "rescue", fallback: "scan", reward: 1000,
+  { id: "mr01", action: "rescue", fallback: "scan",
     title: "RESCUE: MIRA'S HOPE",
     npc: "oryn", siteType: "shipwreck",
     briefLine2: "Beacon's been transmitting fourteen hours. Objective is live extraction — clear hostiles, make contact, get them out." },
 
-  { id: "mr02", action: "rescue", fallback: "scan", reward: 950,
+  { id: "mr02", action: "rescue", fallback: "scan",
     title: "RESCUE: EJECTED CAPSULE",
     npc: "oryn", siteType: "shipwreck",
     briefLine2: "Capsule oxygen runs forty-eight hours. Clock started twenty-two hours ago. Low threat, no margin." },
 
-  { id: "mr03", action: "rescue", fallback: "scan", reward: 1100,
+  { id: "mr03", action: "rescue", fallback: "scan",
     title: "RESCUE: OLD FREQUENCY",
     npc: "oryn", siteType: "shipwreck",
     briefLine2: "Beacon's transmitting on a pre-Accord frequency — same band Survey 7 used, if you know what that means. Someone who knows the old codes is still out there. Objective is live recovery. Find out who before anybody else does." },
 
-  { id: "mr04", action: "rescue", fallback: "scan", reward: 900,
+  { id: "mr04", action: "rescue", fallback: "scan",
     title: "RESCUE: COVENANT SCOUT",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Last telemetry places them at an outer-reach post — Nox infrastructure, Covenant doesn't confirm what kind. They want a live recovery, no questions asked. Threat level unknown. Last contact was cold and that was thirty-six hours ago." },
 
   /* ==== COLLECT / CACHE (5) =============================================== */
-  { id: "mc01", action: "collect", fallback: null, reward: 400,
+  { id: "mc01", action: "collect", fallback: null,
     title: "RECOVER: ABANDONED SUPPLY",
     npc: "harlan", siteType: "debris_field",
     briefLine2: "It's been adrift three weeks. Recover it before the independent salvagers close in." },
 
-  { id: "mc02", action: "collect", fallback: null, reward: 500,
+  { id: "mc02", action: "collect", fallback: null,
     title: "RECOVER: PLATINUM PODS",
     npc: "harlan", siteType: "debris_field",
     briefLine2: "Crew got out, cargo didn't. First party to file a completed recovery earns the freight value." },
 
-  { id: "mc03", action: "collect", fallback: null, reward: 450,
+  { id: "mc03", action: "collect", fallback: null,
     title: "RECOVER: MANIFEST PACKAGE",
     npc: "zera", siteType: "debris_field",
     briefLine2: "The owner wants it back before someone with fewer obligations finds it. Sensitive manifest — don't read it." },
 
-  { id: "mc04", action: "collect", fallback: null, reward: 350,
+  { id: "mc04", action: "collect", fallback: null,
     title: "RECOVER: RELAY MODULE",
     npc: "zera", siteType: "debris_field",
     briefLine2: "Retrieve it and return it to me. The contents are not your concern." },
 
-  { id: "mc05", action: "collect", fallback: null, reward: 600,
+  { id: "mc05", action: "collect", fallback: null,
     title: "RECOVER: BURIAL PROBE",
     npc: "pell", siteType: "debris_field",
     briefLine2: "Return it to the Covenant waypoint — outer Nox infrastructure, same network as the Year 7 expansion observatories. The Pale Reckoning's last known position was near this sector. Don't let whoever's been watching that site find the probe first." },
 
   /* ==== SCAN / SURVEY (5) ================================================= */
-  { id: "mv01", action: "scan", fallback: null, reward: 300,
+  { id: "mv01", action: "scan", fallback: null,
     title: "INVESTIGATE: LONG BEACON",
     npc: "zera", siteType: "outpost",
     briefLine2: "Fly out, get close enough to sweep it, and report. My models need the raw data." },
 
-  { id: "mv02", action: "scan", fallback: null, reward: 350,
+  { id: "mv02", action: "scan", fallback: null,
     title: "SURVEY: OLD CLAIM",
     npc: "zera", siteType: "heavy_body",
     briefLine2: "Something's still transmitting on a pre-Accord claim frequency — same band as Survey 7. My models flag it as a pre-Accord filing. Confirm the source and bring me the raw sweep. My clients will know what they're looking at." },
 
-  { id: "mv03", action: "scan", fallback: null, reward: 400,
+  { id: "mv03", action: "scan", fallback: null,
     title: "INVESTIGATE: CORRUPTED SWEEP",
     npc: "zera", siteType: "heavy_body",
     briefLine2: "Three separate probes returned corrupted data at the same depth. My models need a crewed scan to fill the gap." },
 
-  { id: "mv04", action: "scan", fallback: null, reward: 280,
+  { id: "mv04", action: "scan", fallback: null,
     title: "SURVEY: OUT-OF-SCHEDULE",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Either it's malfunctioning or it's reporting something. Threat level is undefined — that's the problem. Sweep the area." },
 
-  { id: "mv05", action: "scan", fallback: null, reward: 320,
+  { id: "mv05", action: "scan", fallback: null,
     title: "INVESTIGATE: GHOST SIGNAL",
     npc: "pell", siteType: "outpost",
     briefLine2: "No registered origin. Someone is paying for an answer and they're not telling me why. Go get me that answer." },
 
   /* ==== DEFEAT (3) ======================================================== */
-  { id: "md01", action: "defeat", fallback: "scan", reward: 550,
+  { id: "md01", action: "defeat", fallback: "scan",
     title: "CLEAR: APPROACH TOLL",
     npc: "oryn", siteType: "outpost",
     briefLine2: "They are not authorized. Objective is removal. Three shipping operators split the fee." },
 
-  { id: "md02", action: "defeat", fallback: "scan", reward: 700,
+  { id: "md02", action: "defeat", fallback: "scan",
     title: "CLEAR: UNAUTHORIZED OCCUPANTS",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Resolve it without creating paperwork. That's the exact phrasing I was given." },
 
-  { id: "md03", action: "defeat", fallback: "scan", reward: 600,
+  { id: "md03", action: "defeat", fallback: "scan",
     title: "CLEAR: TERRITORIAL INTRUSION",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Remove them before the affected party has to file a formal complaint. After that, it gets complicated." },
 
   /* ==== ASSAULT (8) ======================================================= */
-  { id: "ma01", action: "assault", fallback: "scan", reward: 900,
+  { id: "ma01", action: "assault", fallback: "scan",
     title: "ASSAULT: MINING PLATFORM",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Objective is to clear and hold the platform for the hand-off. They stopped responding day three — expect resistance." },
 
-  { id: "ma02", action: "assault", fallback: "scan", reward: 1000,
+  { id: "ma02", action: "assault", fallback: "scan",
     title: "ASSAULT: HARROW POSITION",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Dislodge them. Hold for twelve hours after the last defender is down. Client wants confirmation on docking." },
 
-  { id: "ma03", action: "assault", fallback: "scan", reward: 1100,
+  { id: "ma03", action: "assault", fallback: "scan",
     title: "ASSAULT: UNAUTHORIZED POST",
     npc: "oryn", siteType: "outpost",
     briefLine2: "No filing, no clearance, no response to any hail. Plausible deniability was mentioned. Read it how you like." },
 
-  { id: "ma04", action: "assault", fallback: "scan", reward: 1200,
+  { id: "ma04", action: "assault", fallback: "scan",
     title: "ASSAULT: INTERNAL OVERREACH",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Outside their authorized zone. Correct this. Client wants confirmation before the next reporting cycle." },
 
-  { id: "ma05", action: "assault", fallback: "scan", reward: 950,
+  { id: "ma05", action: "assault", fallback: "scan",
     title: "ASSAULT: COVENANT TERRITORY",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Covenant considers it an administrative error. I call it a job. Threat level is entrenched — plan accordingly." },
 
-  { id: "ma06", action: "assault", fallback: "scan", reward: 800,
+  { id: "ma06", action: "assault", fallback: "scan",
     title: "ASSAULT: WAYPOINT SQUATTERS",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Covenant issued one notice. No second notice coming. Clear the platform and hold until the relief crew arrives." },
 
-  { id: "ma07", action: "assault", fallback: "scan", reward: 850,
+  { id: "ma07", action: "assault", fallback: "scan",
     title: "ASSAULT: NEUTRAL CORRIDOR",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Three shipping operators pooled the fee. Clear it and hold long enough to confirm the corridor is open." },
 
-  { id: "ma08", action: "assault", fallback: "scan", reward: 750,
+  { id: "ma08", action: "assault", fallback: "scan",
     title: "ASSAULT: OLD WAR POSITION",
     npc: "pell", siteType: "outpost",
     briefLine2: "Nobody credible knows why they're there. Someone is paying to end the arrangement. I'm not asking why." },
 
   /* ==== BOUNTY (5) ======================================================== */
-  { id: "mn01", action: "bounty", fallback: "assault", reward: 1200,
+  { id: "mn01", action: "bounty", fallback: "assault",
     title: "BOUNTY: PRIVATE ENFORCER",
     npc: "pell", siteType: "outpost",
     briefLine2: "Active warrant, four months outstanding. I know where they are. The client doesn't need to know I told you." },
 
-  { id: "mn02", action: "bounty", fallback: "assault", reward: 1400,
+  { id: "mn02", action: "bounty", fallback: "assault",
     title: "BOUNTY: VD-77 COMMANDER",
     npc: "pell", siteType: "outpost",
     briefLine2: "Tribunal warrant, active before the current administration. Connected to the VD-77 cascade failure in Year 17 — thirty-four drones, classified report, 'autonomy drift.' DREN says the warrant predates anything he was asked to do. I believe about half of that." },
 
-  { id: "mn03", action: "bounty", fallback: "assault", reward: 1300,
+  { id: "mn03", action: "bounty", fallback: "assault",
     title: "BOUNTY: OFF-RESERVATION HANDLER",
     npc: "pell", siteType: "outpost",
     briefLine2: "Bounty comes from a third party with reasons of their own. The Covenant doesn't comment on that. I do — quietly." },
 
-  { id: "mn04", action: "bounty", fallback: "assault", reward: 1500,
+  { id: "mn04", action: "bounty", fallback: "assault",
     title: "BOUNTY: ROUTE COMMANDER",
     npc: "pell", siteType: "outpost",
     briefLine2: "Two separate parties posted it, each thinking they posted it exclusively. Collect once. Don't tell either of them about the other." },
 
-  { id: "mn05", action: "bounty", fallback: "assault", reward: 1100,
+  { id: "mn05", action: "bounty", fallback: "assault",
     title: "BOUNTY: REREGISTERED RAIDER",
     npc: "pell", siteType: "outpost",
     briefLine2: "Operating under a new registry name since the last sweep. Open warrant under either identity. I know both." },
 
   /* ==== SABOTAGE (4) ====================================================== */
-  { id: "mk01", action: "sabotage", fallback: "collect", reward: 700,
+  { id: "mk01", action: "sabotage", fallback: "collect",
     title: "SABOTAGE: RIGGED GENERATOR",
     npc: "pell", siteType: "outpost",
     briefLine2: "Infiltrate, neutralize the charge, and clear out before the garrison notices. Timing matters more than force." },
 
-  { id: "mk02", action: "sabotage", fallback: "collect", reward: 800,
+  { id: "mk02", action: "sabotage", fallback: "collect",
     title: "SABOTAGE: OUT-OF-SPEC",
     npc: "pell", siteType: "outpost",
     briefLine2: "Plant a charge, arm it, clear the sector before the next inspection cycle. The client will know if you waited too long." },
 
-  { id: "mk03", action: "sabotage", fallback: "collect", reward: 900,
+  { id: "mk03", action: "sabotage", fallback: "collect",
     title: "SABOTAGE: FORTIFIED APPROACH",
     npc: "pell", siteType: "outpost",
     briefLine2: "Covenant wants the tactical advantage removed. Subtly, if the situation allows. Less subtly if it doesn't." },
 
-  { id: "mk04", action: "sabotage", fallback: "collect", reward: 1000,
+  { id: "mk04", action: "sabotage", fallback: "collect",
     title: "SABOTAGE: POINT DEFENSE",
     npc: "pell", siteType: "outpost",
     briefLine2: "Convoy crew doesn't know this job is happening. Keep it that way — they file incident reports." },
 
   /* ==== SENSOR / ANOMALY (4) ============================================== */
-  { id: "mz01", action: "sensor", fallback: "scan", reward: 750,
+  { id: "mz01", action: "sensor", fallback: "scan",
     title: "DEPLOY: SENSOR — DARK ARRAY",
     npc: "zera", siteType: "outpost",
     briefLine2: "Hold station for the diagnostic alignment window so the output can be relayed. My clients want to know why it went dark." },
 
-  { id: "mz02", action: "sensor", fallback: "scan", reward: 700,
+  { id: "mz02", action: "sensor", fallback: "scan",
     title: "DEPLOY: SENSOR — ANOMALY COVER",
     npc: "zera", siteType: "heavy_body",
     briefLine2: "Hold station until they signal completion. My data on what they're surveying is incomplete — that's intentional on their part." },
 
-  { id: "mz03", action: "sensor", fallback: "scan", reward: 800,
+  { id: "mz03", action: "sensor", fallback: "scan",
     title: "DEPLOY: SENSOR — DEAD CHANNEL",
     npc: "zera", siteType: "outpost",
     briefLine2: "Hold station for the full sensor pass and relay the output. This is a Quorum-14 adjacent node — same network as the relay that went dark in Year 14. The Covenant says the content is not relevant. My data suggests otherwise, and my data has been correct about this network before." },
 
-  { id: "mz04", action: "sensor", fallback: "scan", reward: 650,
+  { id: "mz04", action: "sensor", fallback: "scan",
     title: "DEPLOY: SENSOR — DATA PURCHASE",
     npc: "zera", siteType: "heavy_body",
     briefLine2: "Raw sensor data, full sweep, deliver on docking. The client isn't explaining what they're looking for. My models have a theory." },
 
   /* ==== ESCORT (3) ======================================================== */
-  { id: "me01", action: "escort", fallback: "scan", reward: 500,
+  { id: "me01", action: "escort", fallback: "scan",
     title: "ESCORT: MINING COVER",
     npc: "oryn", siteType: "debris_field",
     briefLine2: "Operator filed a cover request after a raider contact last month. Hold station until the extraction run completes." },
 
-  { id: "me02", action: "escort", fallback: "scan", reward: 600,
+  { id: "me02", action: "escort", fallback: "scan",
     title: "ESCORT: VEX EXTRACTION",
     npc: "oryn", siteType: "debris_field",
     briefLine2: "Site's been contested twice this quarter. Hold station until the haul is complete and the rig clears the area." },
 
-  { id: "me03", action: "escort", fallback: "scan", reward: 550,
+  { id: "me03", action: "escort", fallback: "scan",
     title: "ESCORT: INDEPENDENT SWEEP",
     npc: "oryn", siteType: "debris_field",
     briefLine2: "They were robbed at the last one. They're paying for a deterrent. I'm not expecting a fight — but I'm not counting it out." },
@@ -48342,7 +48281,7 @@ Object.assign(GAME, {
       q.mercBriefSceneId = "merc_brief_" + spec.id;
       q.title = spec.title;
       q.description = spec.briefLine2;
-      q.reward = spec.reward;
+      this._priceQuest(q);   // as the board pays for the same kind of job
       // Boost by live SEC at the board station (distance-to-dock), not lore wedge index.
       const d = (typeof getDangerLevel === "function" && st.pos)
         ? getDangerLevel(st.pos.x, st.pos.y)
@@ -48381,9 +48320,8 @@ Object.assign(GAME, {
     if (q.mercSpecId && !s.mercCompleted.includes(q.mercSpecId)) {
       s.mercCompleted.push(q.mercSpecId);
     }
-    // High-rank station loot / hazard bonus
-    if (q.mercLootTier && typeof this._mercGrantLoot === "function") {
-      this._mercGrantLoot(q.mercLootTier);
+    if (q.mercLootTier) {
+      this._mercGrantLoot(q);
     }
     // Crown toast: finished all 10 ranks at this berth
     if (q.mercStationId != null && q.mercRank === 10) {
@@ -48426,8 +48364,6 @@ Object.assign(GAME, {
           "spec " + sp.id + " missing id");
         check(typeof sp.title === "string" && sp.title.length > 0,
           "spec " + sp.id + " missing title");
-        check(typeof sp.reward === "number" && sp.reward > 0,
-          "spec " + sp.id + " invalid reward");
         check(!!RESIDENTS[sp.npc] && RESIDENTS[sp.npc].role === "roaming",
           "spec " + sp.id + " invalid npc: " + sp.npc);
         check(typeof sp.siteType === "string" && !!(MERC_SITE_LORE[sp.siteType]),
@@ -48561,32 +48497,27 @@ const STATION_FIXERS = STATION_TABLE.map(row => RESIDENT_TABLE.find(r => r.role 
 //   R9   ≥4 (Aegis / Dread / Executor / Umbra+)
 //   R10  ≥6 (Eclipse only — crown)
 const STATION_RANK_LADDER = [
-  { rank: 1,  action: "scan",     fallback: "collect",  boost: [1, 1], minEscort: 0, rewardK: 1.0,  loot: null,
+  { rank: 1,  action: "scan",     fallback: "collect",  boost: [1, 1], minEscort: 0, loot: null,
     tag: "SWEEP",   ask: "Fly the approach, hold a clean scan, and report back." },
-  { rank: 2,  action: "collect",  fallback: "scan",     boost: [1, 1], minEscort: 0, rewardK: 1.1,  loot: null,
+  { rank: 2,  action: "collect",  fallback: "scan",     boost: [1, 1], minEscort: 0, loot: null,
     tag: "CACHE",   ask: "A package went adrift in our wedge. Recover it before freelancers do." },
-  { rank: 3,  action: "salvage",  fallback: "collect",  boost: [1, 2], minEscort: 0, rewardK: 1.2,  loot: null,
+  { rank: 3,  action: "salvage",  fallback: "collect",  boost: [1, 2], minEscort: 0, loot: null,
     tag: "SALVAGE", ask: "There's recoverable cargo on a wreck under our watch. Pull it home." },
-  { rank: 4,  action: "escort",   fallback: "scan",     boost: [1, 2], minEscort: 1, rewardK: 1.35, loot: null,
+  { rank: 4,  action: "escort",   fallback: "scan",     boost: [1, 2], minEscort: 1, loot: null,
     tag: "COVER",   ask: "Hold cover on a working site until the run finishes. Expect company." },
-  { rank: 5,  action: "blackbox", fallback: "salvage",  boost: [2, 2], minEscort: 2, rewardK: 1.5,  loot: "rare",
+  { rank: 5,  action: "blackbox", fallback: "salvage",  boost: [2, 2], minEscort: 2, loot: "rare",
     tag: "RECORDER", ask: "Pull the flight recorder. Clear scavengers first. Do not open it. [wing ≥ 2]" },
-  { rank: 6,  action: "rescue",   fallback: "scan",     boost: [2, 3], minEscort: 2, rewardK: 1.7,  loot: "rare",
+  { rank: 6,  action: "rescue",   fallback: "scan",     boost: [2, 3], minEscort: 2, loot: "rare",
     tag: "EXTRACT", ask: "Live beacon. Clear hostiles, hold for extract. [wing ≥ 2]" },
-  { rank: 7,  action: "bounty",   fallback: "assault",  boost: [2, 3], minEscort: 3, rewardK: 2.0,  loot: "unique",
+  { rank: 7,  action: "bounty",   fallback: "assault",  boost: [2, 3], minEscort: 3, loot: "unique",
     tag: "HUNT",    ask: "Garrison commander bounty. Bring a real wing. [wing ≥ 3]" },
-  { rank: 8,  action: "assault",  fallback: "sabotage", boost: [3, 4], minEscort: 3, rewardK: 2.4,  loot: "unique",
+  { rank: 8,  action: "assault",  fallback: "sabotage", boost: [3, 4], minEscort: 3, loot: "unique",
     tag: "BREACH",  ask: "Hard target. Clear defenders, hold the platform. [wing ≥ 3]" },
-  { rank: 9,  action: "assault",  fallback: "bounty",   boost: [4, 5], minEscort: 4, rewardK: 3.0,  loot: "elite",
+  { rank: 9,  action: "assault",  fallback: "bounty",   boost: [4, 5], minEscort: 4, loot: "elite",
     tag: "SIEGE",   ask: "Fortified siege. Aegis / Dread / Executor / Umbra class. [wing ≥ 4]" },
-  { rank: 10, action: "assault",  fallback: "assault",  boost: [5, 6], minEscort: 6, rewardK: 4.0,  loot: "elite",
+  { rank: 10, action: "assault",  fallback: "assault",  boost: [5, 6], minEscort: 6, loot: "elite",
     tag: "CROWN",   ask: "Station crown. Only a full six-drone deck clears this. [wing ≥ 6 · Eclipse]" },
 ];
-
-// Base reward by the danger (1–9) of the target. Rank multiplies via rewardK.
-const STATION_MERC_BASE_REWARD = {
-  1: 280, 2: 360, 3: 480, 4: 650, 5: 900, 6: 1200, 7: 1600, 8: 2200, 9: 3000,
-};
 
 // Build the 100-spec pool once at load.
 const STATION_MERC_POOL = [];
@@ -48601,7 +48532,7 @@ const STATION_MERC_POOL = [];
         action: step.action, fallback: step.fallback,
         minEscortCap: step.minEscort,
         boostMin: step.boost[0], boostMax: step.boost[1],
-        rewardK: step.rewardK, lootTier: step.loot,
+        lootTier: step.loot,
         tag: step.tag, ask: step.ask,
         siteType: step.rank <= 3 ? "debris_field"
           : step.rank <= 5 ? "shipwreck"
@@ -48690,6 +48621,8 @@ Object.assign(GAME, {
     return this._stationMercSpec(sid, next);
   },
 
+  // The middle of the board's pay for the danger of the target, up to twice that at rank 10.
+  _stationMercPay(danger, rank) { return Math.round(this._middlePay(danger) * (1 + (rank - 1) / 9) / 5) * 5; },
   // Build a board offer from a station-merc spec.
   _stationMercMakeOffer(spec, st) {
     if (!spec || !st) return null;
@@ -48702,7 +48635,7 @@ Object.assign(GAME, {
     if (!q) return null;
     delete q._storyWhere;
 
-    const reward = Math.round(STATION_MERC_BASE_REWARD[this._questDanger(q)] * spec.rewardK / 5) * 5;
+    const danger = this._questDanger(q);
     const f = STATION_FIXERS[spec.stationId];
     const stName = (st.name || ("Station " + spec.stationId)).toUpperCase();
 
@@ -48722,7 +48655,7 @@ Object.assign(GAME, {
       (spec.minEscortCap
         ? ` [requires escort wing ≥ ${spec.minEscortCap}]`
         : "");
-    q.reward = reward;
+    q.reward = this._stationMercPay(danger, spec.rank); q.difficulty = this._dangerStars(danger);
 
     // Refresh brief dialogue with live danger flavour
     const sc = VN_SCENES["merc_brief_" + spec.id];
@@ -48754,25 +48687,10 @@ Object.assign(GAME, {
     return m[siteType] || "onboard_dock_crowd";
   },
 
-  // Elite loot roll for high-rank station merc turn-ins.
-  _mercGrantLoot(tier) {
-    if (!tier || HEADLESS) return;
-    const s = this.state;
-    if (!s.inventory) s.inventory = [];
-    // Prefer ForgeItemSystem if present; else credit bonus.
-    try {
-      if (typeof ForgeItemSystem !== "undefined" && ForgeItemSystem.roll) {
-        const item = ForgeItemSystem.roll({ tier: tier === "elite" ? "elite" : tier === "unique" ? "unique" : "rare" });
-        if (item) {
-          s.inventory.push(item);
-          if (typeof toast === "function") toast("loot secured: " + (item.name || tier), "#ffd24a");
-          return;
-        }
-      }
-    } catch (e) { /* soft */ }
-    const bonus = tier === "elite" ? 2500 : tier === "unique" ? 1200 : 500;
-    s.credits = (s.credits || 0) + bonus;
-    if (typeof toast === "function") toast("hazard bonus +" + bonus + "cr", "#ffd24a");
+  // The module a job from rank 5 on pays on top.
+  _mercGrantLoot(q) {
+    const s = this.state, item = this.rollFind(1, { tier: q.mercLootTier, ilvl: this._questDanger(q) });
+    s.inventory.push(item); toast("loot secured: " + item.name, "#ffd24a");
   },
 
   // Progress: stations fully cleared (all 10 ranks).
@@ -48849,6 +48767,10 @@ Object.assign(GAME, {
       s.mercCompleted = [];
       for (const { id: sid } of STATION_TABLE) s.mercCompleted.push("st" + sid + "_r10");
       check(this.stationMercCrowns() === STATION_TABLE.length, "a crown for every station");
+      // a fixer's job taken before keeps its pay and its module over a load
+      { s.mercCompleted = Array.from({ length: 8 }, (_, i) => "st0_r" + (i + 1)); const q = this.generateStationQuests(sts[0], s).find(q => q.mercRank === 9); q.reward = 7215; q.status = "held"; s.quests = [q];
+        const kept = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); this.applySaveData(kept); const z = this.state, job = z.quests.find(x => x.mercSpecId === "st0_r9"); check(job && job.reward === 7215 && job.mercLootTier === "elite", "a fixer's job in a save keeps what it promised");
+        Object.assign(job, { status: "ready", needClear: false, collected: true, holdT: 1e3 }); z.docked = true; z.dockStationId = job.stationId; const purse = z.credits, hold = z.inventory.length; check(this.turnInQuest(job) && z.credits === purse + 7215 && z.inventory.length === hold + 1 && z.inventory[hold].tier === "elite", "and pays it: " + (z.credits - purse) + ", " + (z.inventory.length - hold) + " modules"); }
       this.init();
     } catch (e) {
       fails.push("FAIL: stationMercSelfTest threw: " + (e && e.message));
@@ -69254,8 +69176,18 @@ Object.assign(GAME, {
     encT = mkEnc("derelict"); const l0 = s.loot.length;
     this.triggerEncounter(encT, s);
     const salvage = s.loot.slice(l0);
-    if (salvage.length < 4 || salvage.length > 8) throw new Error("derelict loot count: " + salvage.length);
-    if (!salvage.every(L => L.item && (L.item.tier === "rare" || L.item.tier === "unique"))) throw new Error("derelict loot must be Rare/Unique");
+    const wreck = CONFIG.loot.wreck, finds = salvage.filter(L => L.item), gold = salvage.filter(L => L.credits > 0);
+    if (finds.length !== wreck.finds || gold.length !== 1 || salvage.length !== finds.length + 1) throw new Error("a wreck leaves " + wreck.finds + " finds and gold: " + salvage.length);
+    if (!finds.every(L => L.item.tier === "rare" || L.item.tier === "unique")) throw new Error("derelict loot must be Rare/Unique");
+    // what is found (CONFIG.loot): a ship leaves gold and one find at most, a leader's for sure; an outpost's box its number, none of them normal
+    { const was = s.loot, L = CONFIG.loot; for (let d = 1; d <= 9; d++) {
+        if (L.tiers[d - 1].reduce((n, x) => n + x) !== 100) throw new Error("tiers at danger " + d + " are not 100 %");
+        const g = ForgeFaction.generateGroup("krag", { x: s.x, y: s.y }, { rng: rnd, followerCount: 3, danger: d });
+        for (const al of [g.leader, ...g.followers]) { s.loot = []; applyDangerToShip(al, d); s.aliens.push(al); al.hp.hull = 0; this.onAlienKilled(al);
+          const items = s.loot.filter(q => q.item), gold = s.loot.filter(q => q.credits); if (items.length > 1 || al.isLeader && !items.length || gold.length !== 1 || gold[0].credits !== Math.round(L.bounty[al.tier] * L.times[d - 1])) throw new Error("loot of a ship at danger " + d + ": " + items.length + " finds, " + JSON.stringify(gold.map(q => q.credits))); }
+        for (let k = 0; k < 40; k++) if (this.rollFind(d, { good: true }).tier === "normal" || d > 5 && this.rollFind(d).tier === "normal") throw new Error("a normal find at danger " + d); }
+      const o = s.outposts.find(o => o.owner !== "player"); s.loot = []; this.captureOutpost(o); if (s.loot.length !== L.outpost.finds || s.loot.some(q => q.item.tier === "normal")) throw new Error("the box of an outpost: " + s.loot.length);
+      s.loot = was; }
     encT = mkEnc("distress_signal"); a0 = s.aliens.length; const l1 = s.loot.length;
     const civ0 = (s.npcTraders || []).length;
     this.triggerEncounter(encT, s);
@@ -69368,7 +69300,7 @@ Object.assign(GAME, {
     this.init(); s = this.state;
     if (!Array.isArray(s.contracts) || s.contracts.length || s.escorts.length) throw new Error("contracts not empty on init");
     if (!s.stationContracts || Object.keys(s.stationContracts).length) throw new Error("station boards not empty on init");
-    // generation: 3 distance bands → difficulty 1/2/3, reward ranges, rough type weights
+    // generation: one to three squads and their pay, rough type weights
     const bandSt = [{ id: 101, name: "Near", pos: { x: 800, y: 0 } },
                     { id: 102, name: "Mid", pos: { x: 2500, y: 0 } },
                     { id: 103, name: "Far", pos: { x: 4800, y: 0 } }];
@@ -69379,15 +69311,14 @@ Object.assign(GAME, {
       if (s.stationContracts[bandSt[bi].id] !== list) throw new Error("board not stored by stationId");
       for (const c of list) {
         totalC++; typeCount[c.type] = (typeCount[c.type] || 0) + 1;
-        if (c.difficulty !== bi + 1) throw new Error("difficulty band: " + c.difficulty + " at dist " + bandSt[bi].pos.x);
-        const rr = CONTRACTS.rewards[c.difficulty];
-        if (c.reward < rr[0] || c.reward > rr[1]) throw new Error("reward range: " + c.reward + " at diff " + c.difficulty);
+        if (!(c.difficulty >= 1 && c.difficulty <= CONTRACTS.squads)) throw new Error("a contract is for one to three squads: " + c.difficulty);
+        if (![1, 2, 3, 4, 5, 6, 7, 8, 9].some(d => c.reward === this.contractPay(d, c.difficulty))) throw new Error("reward: " + c.reward + " for " + c.difficulty + " squads");
         if (c.status !== "available" || c.stationId !== bandSt[bi].id) throw new Error("new contract state");
         if (c.type === "salvage" && c.amountNeeded !== c.difficulty * 2) throw new Error("salvage amount: " + c.amountNeeded);
         if ((c.type === "faction_strike" || c.type === "pirate_clear") && !(c.killsNeeded > 0 && c.killsDone === 0)) throw new Error("kill fields missing");
-        if (c.type === "pirate_clear" && c.targetFaction !== "nox") throw new Error("pirates must be nox");
+        if (c.type === "pirate_clear" && c.targetFaction !== "pirate") throw new Error("a pirate clear is after pirates");
         if (c.type === "escort" && (c.targetStationId == null || c.targetStationId === bandSt[bi].id)) throw new Error("escort target station");
-        if (c.type === "defense" && (c.raidNeeded < 2 || c.raidNeeded > 3)) throw new Error("defense waves: " + c.raidNeeded);
+        if (c.type === "defense" && c.raidNeeded !== c.difficulty) throw new Error("defense waves: " + c.raidNeeded);
       }
     }
     for (const tp of CONTRACTS.types) {
@@ -69466,13 +69397,13 @@ Object.assign(GAME, {
     this.onContractKill(lead);
     if (!bty.targetKilled || bty.status !== "complete") throw new Error("bounty kill should complete");
     s.contracts.length = 0; s.aliens = [];
-    // defense: wave 1 on accept (difficulty×3 ships) → clear → wave 2 → clear → complete
+    // defense: wave 1 on accept (3 ships) → clear → wave 2 → clear → complete
     const def = mkC({ type: "defense", title: "STATION DEFENSE", raidNeeded: 2, raidWave: 0, raidDone: 0 });
     s.stationContracts[0] = [def];
     if (!this.acceptContract(def)) throw new Error("defense accept failed");
     if (def.raidWave !== 1 || def.raidHp !== CONTRACTS.defenseHp) throw new Error("wave 1 should spawn on accept");
     let raiders = s.aliens.filter(a => a._contractId === def.id);
-    if (raiders.length !== 3) throw new Error("wave size should be difficulty×3: " + raiders.length);
+    if (raiders.length !== 3) throw new Error("a wave should be 3 ships: " + raiders.length);
     for (const r of raiders) { r.hp.hull = 0; this.onAlienKilled(r); }
     this.updateContracts(1 / 60);
     if (def.raidWave !== 2 || def.raidDone !== 1) throw new Error("wave 2 should spawn after a clear: " + def.raidWave + "/" + def.raidDone);
@@ -69642,8 +69573,9 @@ Object.assign(GAME, {
       const still = pass({ item }, 0, R - 5); if (!still.got || s.inventory.length !== 1) throw new Error("a drop near the ship must come aboard");
       if (still.v[still.v.length - 1] < still.v[20] * 1.5) throw new Error("a drop must come faster the closer it is: " + still.v.map(Math.round));
       if (!pass({ item }, 60, 200).got || !pass({ item }, 400, 150).got) throw new Error("a drop must reach a slow and a passing ship");
+      if (!pass({ credits: 5 }, 0, R - 5, s.inventoryMax).got) throw new Error("gold must come aboard too, also with a full hold");
       if (pass({ item }, 0, R + 5).moved) throw new Error("a drop out of reach must stay put");
-      if (pass({ credits: 5 }, 0, R / 2).moved || pass({ ore: "gold" }, 0, R / 2).moved) throw new Error("only modules drift");
+      if (pass({ ore: "gold" }, 0, R / 2).moved) throw new Error("ore does not drift");
       const kept = pass({ item }, 0, 30, s.inventoryMax); if (kept.got || kept.moved || kept.t > 1e-6 || s.inventory.length !== s.inventoryMax || !s.holdTold) throw new Error("a full hold must leave the drop where it is and say so");
       if (pass({ item }, 200, 100, s.inventoryMax).moved || s.holdTold) throw new Error("a full hold must not drag a drop along");
       s.inventory = hold; [s.x, s.y, s.vx, s.vy] = at; s.loot = []; }

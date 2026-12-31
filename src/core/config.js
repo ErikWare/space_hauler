@@ -634,6 +634,18 @@ const CONFIG = {
     siege:  [0, 0, 0, 0, 1, 1, 2, 2, 3],     // bombers and torpedo boats in a squad
     kinds:  { swarm: 1, escort: 1, logi: 4, tackle: 4, peer: 5, carrier: 8 },   // first danger of each kind of pack; below it a swarm comes
   },
+  // ---- what is found in space (game/economy.js), backlog/v1.1.0-loot.md: few finds, good ones, and gold ----
+  // Lists of nine are by danger 1 to 9. tiers: normal, rare, unique, elite in %; what a ship itself carries is DANGER.tiers.
+  loot: {
+    chance: { leader: 1, trick: 0.2, crew: 0.1 },   // that a destroyed ship leaves its one find; trick: it has web, neuter, bomb or the like
+    bounty: { normal: 15, rare: 40, unique: 70, elite: 120 }, times: [1.7, 1.8, 3, 4.3, 6.2, 7.8, 10.5, 12.6, 16.2],   // gold for a ship by its tier, times this
+    tiers: [[60, 35, 5, 0], [50, 40, 10, 0], [38, 46, 14, 2], [25, 51, 20, 4], [10, 52, 30, 8], [0, 50, 37, 13], [0, 38, 42, 20], [0, 28, 44, 28], [0, 20, 44, 36]],
+    outpost: { gold: 120, finds: 1 }, site: { gold: 600, finds: 1 },   // the strongbox of an outpost taken, the cache of an armed site; gold times dangerLootMult; never a normal find
+    // A crate towed home from a site, a wreck met on the way: up to danger `to`; gold from, to; chance of elite, else of unique, else rare; ilvl at least, or the danger.
+    crate: { finds: 2, rows: [{ to: 3, gold: [180, 270], unique: 0.22, elite: 0, ilvl: 5 }, { to: 6, gold: [220, 550], unique: 0.35, elite: 0, ilvl: 6 }, { to: 9, gold: [800, 1200], unique: 0.55, elite: 0.18, ilvl: 7 }] },
+    wreck: { finds: 2, rows: [{ to: 3, gold: [180, 450], unique: 0.35, elite: 0, ilvl: 6 }, { to: 6, gold: [220, 550], unique: 0.35, elite: 0, ilvl: 6 }, { to: 9, gold: [400, 1000], unique: 0.35, elite: 0, ilvl: 6 }] },
+    voidGold: 1.3,                                  // times the gold of a wreck in pirate space
+  },
   // ---- where enemies belong (updateAlienAI): units from home, seconds of play ----
   // limit: that far they follow, then they break off and fly home. wake: a player this close to their home is attacked again.
   // dead: a killed ship is missing that long, saved with the game.
