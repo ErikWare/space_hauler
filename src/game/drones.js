@@ -530,7 +530,7 @@ Object.assign(GAME, {
     if (cap) {
       const wing = typeof this.escortCap === "function" ? this.escortCap() : FLEET.max;
       let txt = `owned ${s.playerFleet.length}/${DRONES.ownedMax} · wing ${this.escorts(s).length}/${wing}`;
-      txt += ` · reinforce ${netQ}q/${netFly}fly`;
+      if (netQ || netFly) txt += ` · reinforcements ${netQ} waiting, ${netFly} flying`;
       cap.textContent = txt;
     }
 

@@ -16,7 +16,7 @@ const TESTER = (() => {
   };
   const CSS = '#testerPage{width:min(340px,84vw);gap:8px}#testerPage .teRow{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #2a3a52;border-radius:12px;background:rgba(10,16,26,.85)}' +
     '#testerPage b{font-size:14px;letter-spacing:1.5px;color:#8fd0ff}#testerPage p{margin:3px 0 7px;font-size:12px;line-height:1.35;color:#9aa7b8}#testerPage .teRow div{display:flex;gap:8px}#testerPage .ghBtn{flex:1;min-height:44px;font-size:13px}' +
-    '#titlePanel.tester{align-items:flex-start}#titlePanel.tester :is(#titleLogo,#titleSub,#titleLegal){display:none}#titlePanel.tester #titleBox{margin:auto;padding:12px 14px}';
+    '#titlePanel.tester :is(#titleLogo,#titleSub,#titleLegal){display:none}#titlePanel.tester #titleBox{padding:12px 14px}';
   // The same page with another address; what else stands in it (v=) stays.
   const open = want => { const q = new URLSearchParams(location.search); for (const k of ['tester', 'qa_land', 'farm']) q.delete(k); for (const k in want) q.set(k, want[k]); location.search = q.toString(); };
   const button = (text, run, go) => { const b = document.createElement('button'); b.className = 'ghBtn' + (go ? ' go' : ''); b.textContent = text; b.addEventListener('click', run); return b; };

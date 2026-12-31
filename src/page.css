@@ -1,4 +1,4 @@
-  html,body{margin:0;height:100%;background:#05070d;overflow:hidden;
+  html,body{margin:0;height:100%;background:#05070d;overflow:hidden;font-family:ui-monospace,Menlo,Consolas,monospace;
     user-select:none;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;
     -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
   #stage{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;
@@ -94,8 +94,8 @@
     padding:6px 4px;touch-action:none;position:relative}
   .ghTile:hover{background:#132033}
   .ghTile .ghBadge{width:30px;height:30px;font-size:12px;border-radius:8px}
-  .ghTileName{font-size:8px;line-height:1.15;text-align:center;color:#c7d2e0;max-height:20px;overflow:hidden;
-    word-break:break-all}
+  .ghTileName{font-size:8px;line-height:1.15;text-align:center;color:#c7d2e0;max-height:28px;overflow:hidden;
+    overflow-wrap:anywhere}
   .ghRow{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid #223047;border-radius:9px;
     background:#0e1626;cursor:pointer;touch-action:none}
   .ghRow:hover{background:#132033}
@@ -144,7 +144,7 @@
   .ghSlot.filled{border-style:solid;border-color:#2c4a6a}
   .ghSlot.hot{border-color:#57d1c9;background:#123028;box-shadow:inset 0 0 18px rgba(87,209,201,.3)}
   .ghSlot .ghBadge{width:30px;height:30px;font-size:12px;border-radius:8px}
-  .ghSlotName{font-size:9px;line-height:1.15;text-align:center;color:#c7d2e0;max-height:24px;overflow:hidden}
+  .ghSlotName{font-size:9px;line-height:1.15;text-align:center;color:#c7d2e0;max-height:32px;overflow:hidden}
   .ghEmpty{color:#3a4a60;font-size:10px;letter-spacing:1px}
   .ghNote{color:#5a6a82;font-size:12px;padding:10px 2px}
 
@@ -487,13 +487,9 @@
     background:#0e1626;font-size:12px}
   .wpRow:hover{background:#132033}
   .wpRow.current{border-color:#2c8b82;background:#0f2028}
-  .wpStName{flex:1;font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wpStName{flex:1;font-size:12px;font-weight:700}
   .wpPlanet{font-size:10px;color:#7f8ea6;flex:none}
   .wpDist{font-size:10px;color:#9aa7b8;flex:none}
-  .wpGateBadge{padding:3px 8px;border-radius:6px;font-size:9px;font-weight:700;letter-spacing:.5px;flex:none}
-  .wpGateBadge.built{background:#1a3a2a;border:1px solid #2a5a34;color:#7bd88f}
-  .wpGateBadge.none{background:#1c2430;border:1px solid #2a3a52;color:#7f8ea6}
-  .wpGateBadge.marked{background:#2a2418;border:1px solid #5a4a2a;color:#ffd27a}
   .wpSubHead{font-size:9px;font-weight:700;letter-spacing:1px;color:#7f8ea6;padding:8px 2px 2px;text-transform:uppercase}
   .wpRow.uncharted{border-style:dashed;border-color:#2a3346}
   .wpRow.uncharted .wpStName{color:#9aa7b8}
@@ -689,12 +685,12 @@
 
   /* ---- TITLE screen (boot landing: NEW GAME / LOAD GAME · faction pick ·
      save-slot cards; game/title.js drives the pages) ---- */
-  #titlePanel{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:55;
+  #titlePanel{position:fixed;inset:0;display:none;z-index:55;
     background:linear-gradient(rgba(4,7,14,.5),rgba(3,5,10,.82)),url(sprites/opening_scene.png) center/cover no-repeat,#05070d;
     color:#e8edf4;font-family:ui-monospace,Menlo,Consolas,monospace;
     user-select:none;-webkit-user-select:none;overflow-y:auto}
   #titlePanel.show{display:flex}
-  #titleBox{display:flex;flex-direction:column;align-items:center;gap:18px;padding:30px 40px;max-width:94vw;margin:16px 0;
+  #titleBox{display:flex;flex-direction:column;align-items:center;gap:18px;padding:30px 40px;max-width:94vw;margin:auto;
     border:1px solid #1c3a52;border-radius:16px;background:rgba(6,10,18,.7);
     box-shadow:0 0 60px rgba(87,155,209,.16)}
   #titleLogo{font-size:30px;font-weight:700;letter-spacing:8px;color:#8fd0ff;text-align:center;
@@ -820,9 +816,10 @@
   /* ---- MOBILE: scrollable tab header so tabs don't wrap and push content off-screen ---- */
   @media(max-width:600px){
     #loHead,#stHead,#drHead,#ftHead,#ctHead,#wpHead,#spHead,#foHead{
-      flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:6px;padding-right:10px}
+      flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:6px;padding-right:10px}
+    :is(#loHead,#stHead,#drHead,#ftHead,#ctHead,#wpHead,#spHead,#foHead)>*{flex:none}
     #loHead .ghSp,#stHead .ghSp,#drHead .ghSp,#ftHead .ghSp,#ctHead .ghSp,#wpHead .ghSp,#spHead .ghSp{display:none}
-    #loHead h1,#stHead h1,#drHead h1,#ftHead h1,#ctHead h1,#wpHead h1,#spHead h1{font-size:12px;white-space:nowrap}
+    #loHead h1,#stHead h1,#drHead h1,#ftHead h1,#ctHead h1,#wpHead h1,#spHead h1{font-size:12px;letter-spacing:1px}
     /* Compact portrait on small phones — slots are in the grid below so no width constraint needed */
     #loPortrait{min-width:94px;max-width:120px}
     #loShipCanvas{width:90px !important;height:90px !important}

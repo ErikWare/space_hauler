@@ -188,6 +188,25 @@ A build goes to review as it was uploaded, so never pick a test build for a stor
 3. In the 1.0 version page → **Build** → select the new build.  
 4. Complete missing listing fields above → **Add for Review** or **Save** for TestFlight-only.
 
+**What to Test**, build 11 (paste into TestFlight):
+
+```
+NEW SINCE BUILD 10
+All six worlds are rebuilt in 3D: home, a road, a town and wild land beyond, with a cave of its own on each.
+Every door opens into a room. Clear, power and build on the land beside your home.
+People notice when you land, grow closer to you, and give keepsakes. Furnish your house at its chest.
+Evenings last longer: sit on the bench at your door before you sleep.
+In space: clear a sector and choose one of three finds. Docking shows what you brought.
+PLEASE TRY
+Start a new game and play the first hour. Then load an old game: nothing you had should be gone.
+Land on every world, talk to people, go into a house and into the cave, stay for an evening.
+Fit a second gun at a station, then take the outposts of one sector.
+TESTER on the title screen opens any world at once. It will not be in the store version.
+Tell us where you got stuck, what you could not read, and where it stuttered or got warm. Name your phone.
+NOT IN YET
+A yard with visitors, small events, cave collections, and farms that work while you are away.
+```
+
 TestFlight: enable the build for internal/external testers once processed. External may need a brief Beta App Review the first time.
 
 ---

@@ -666,7 +666,7 @@ Object.assign(GAME, {
     STATION_ROOM.approach(s, near.station, near.dist);
     if (s.atStation) {
       s.dockStationId = near.station.id;
-      if (s.tows.length) { const got = this.depositTows(); if (got.ore || got.mods) { toast(`stored +${got.ore} ore, +${got.mods} salvage`); sfx("sell"); } }
+      if (s.tows.length) { const got = this.depositTows(); if (got.ore || got.mods) { toast("stored " + [got.ore && `+${got.ore} ore`, got.mods && `+${got.mods} salvage`].filter(Boolean).join(", ")); sfx("sell"); } }
       s.hp.hull = Math.min(s.hp.hullMax, s.hp.hull + CONFIG.dockHeal * dt);
       s.hp.armor = Math.min(s.hp.armorMax, s.hp.armor + CONFIG.dockHeal * 0.5 * dt);
       if (s.fuel < 20 && s.credits < 5 && !s.rationsGiven) { s.fuel = Math.min(s.fuelMax, s.fuel + CONFIG.rationFuel); s.fuelOut = false; s.rationsGiven = true; toast("station charity: rations"); sfx("buy"); }
@@ -1281,6 +1281,10 @@ Object.assign(GAME, {
     const kind = this.resolveTap(lockScreen.x, lockScreen.y);   // tap alien in scan range → lock
     if (kind !== "lock") throw new Error("tap did not lock alien: " + kind);
     if (ForgeCombat.getLock().targetId !== foe.id) throw new Error("lock target not set");
+    // the same with a load in tow
+    ForgeCombat.clearLock(); s.rocks[0].x = s.x; s.rocks[0].y = s.y - 200; this.grabTow("rocks", 0);
+    if (s.tows.length !== 1 || this.resolveTap(lockScreen.x, lockScreen.y) !== "lock" || ForgeCombat.getLock().targetId !== foe.id) throw new Error("a towing ship cannot lock an alien");
+    this.dropAllTows();
     // ForgeCombat.lockOn direct contract
     if (ForgeCombat.lockOn(foe, { x: s.x, y: s.y, scanRange: s.derived.scanRange, targets: s.aliens }) !== true) throw new Error("ForgeCombat.lockOn should return true in range");
     if (ForgeCombat.lockOn(foe, { x: s.x, y: s.y, scanRange: 10, targets: s.aliens }) !== false) throw new Error("lockOn should return false out of range");
@@ -2724,7 +2728,7 @@ Object.assign(GAME, {
     if (cap.owner !== "player") throw new Error("hull 0 must flip the outpost to the player");
     if (cap.shield !== cap.shieldMax || cap.armor !== cap.armorMax || cap.hull !== cap.hullMax) throw new Error("captured outpost must restore to full");
     if (cap.shieldMax !== 300 || cap.armorMax !== 200 || cap.hullMax !== 150) throw new Error("captured outpost pools must be 300/200/150");
-    if (!s.politicsEvents.length || s.politicsEvents[0].msg.indexOf("captured by player") < 0) throw new Error("capture must push the politics headline");
+    if (!s.politicsEvents.length || s.politicsEvents[0].msg.indexOf("captured by you") < 0) throw new Error("capture must push the politics headline");
     if (capRegion.contestFrom !== capPrevOwner) throw new Error("capture must touch the region controller recalc");
     if (this.outpostFactionCol(cap) !== "#22cccc") throw new Error("player outpost must render cyan #22cccc");
     if (this.findCombatTarget(cap.id)) throw new Error("a player outpost must not stay a combat target");
