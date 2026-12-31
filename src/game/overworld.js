@@ -2268,7 +2268,7 @@ const OVERWORLD = (() => {
       else if (e.kind === 'door') {
         if (e.sealed && !sealReady(world)) openDialog(world, { name: e.name, text: 'A round stone door, shut tight. A ring is cut into it, and the ring has a gap. The town knows this place: finish the job board and it will open for you.', choices: [['Close', null]] });
         else if (e.sealed && !sv.flags.vault_open) openSeal(world, s, e);
-        else if (e.asks) openDialog(world, { name: e.name, text: 'It goes on down, and it is darker there. Whoever dug here went on. Nothing below will hurt you, and nothing here is lost if you stay up.', choices: [['Go down', () => goThrough(e.id)], ['Not now', null]] });
+        else if (e.asks) openDialog(world, { name: e.name, text: e.tells || 'It goes on down, and it is darker there. Whoever dug here went on. Nothing below will hurt you, and nothing here is lost if you stay up.', choices: [['Go down', () => goThrough(e.id)], ['Not now', null]] });
         else if (wayOf(world, e)) goThrough(e.id);
         else enterInterior(world, s, e);
       }
