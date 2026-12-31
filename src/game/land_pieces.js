@@ -7,6 +7,7 @@
 //                  node: what the game takes it for where it can be taken away (land_rig.js, woods)
 //                  door: people go in or work at the tile before it, as they do at whatever has a model
 //                  passing: stands somewhere for a day (content/wayside.js): its picture goes once no land in use shows it
+//                  part: the vault's own part of that name, from landmark_rig.js
 //                  bank: stands in water · crag: grows on ledges · glow: colour, how high it sits in units, how far it reaches in tiles · beam: a shaft of light, units
 //   crop(sp, t)    what grows on one bed: 0 young, 1 half grown, 2 ripe
 //   modelOf(id, many, world)   the definition BldgRig.picture takes
@@ -87,6 +88,7 @@ const LandPieces = (() => {
   // The way into the hill: old beams round the dark, a lamp beside it.
   function mouth(k, W) { const dark = M(0x050406, 'cloth', { j: 0, wear: 0, g: 0 }); k.plate(dark, [[-0.42, 0], [0.42, 0], [0.42, 0.9], [0.28, 1.12], [-0.28, 1.12], [-0.42, 0.9]], -0.36, 0.05, 0.01); k.box(dark, [0, 0.006, -0.12], [0.8, 0.012, 0.5], 0.002); for (const x of [-0.47, 0.47]) { k.tube(RAIL[1], [[x, -0.05, 0.02], [x * 0.94, 1.0, 0]], 0.075, { sq: 1 }); k.tube(RAIL[0], [[x * 0.94, 0.9, 0], [x * 0.5, 1.2, 0]], 0.05, { sq: 1 }); } k.tube(RAIL[2], [[-0.68, 1.18, 0.01], [0.68, 1.2, 0.01]], 0.085, { sq: 1 }); each(16, i => { const s = i % 2 ? 1 : -1; pebble(k, STONE[i % 3], [s * (0.60 + k.jit(0.05)), 0.05 + (i >> 1) * 0.16, -0.16 + k.jit(0.04)], [0.17, 0.125, 0.18]); }); each(8, i => pebble(k, STONE[i % 3], [-0.62 + i * 0.18, 1.32 + k.jit(0.03), -0.16], [0.15, 0.13, 0.18])); lantern(k, W, [0.36, 1.1, 0.14], { s: 1.2 }); mass(k, LEAF[2][1], [-0.38, 1.40, -0.12], [0.38, 0.15, 0.22]); mass(k, LEAF[2][0], [0.34, 1.42, -0.12], [0.44, 0.13, 0.22]); mass(k, LEAF[2][2], [-0.62, 1.30, 0.02], [0.14, 0.2, 0.13]); }
   // The way out: daylight on the last stones.
+  function pit(k) { const dark = M(0x050406, 'cloth', { j: 0, wear: 0, g: 0 }); k.lathe(dark, [0, 0, 0], [[0.25, 0.012], [0, 0.014]], { seg: 20 }); each(9, i => { const a = i / 9 * TAU + 0.2; k.box(STONE[i % 3], [cos(a) * 0.28, 0.045, sin(a) * 0.28], [0.15, 0.11, 0.12], 0.035, [0, -a, 0], 2); }); for (const x of [-0.1, 0.1]) k.tube(RAIL[1], [[x, -0.02, 0.02], [x, 0.5, -0.2]], 0.024, { sq: 1 }); each(3, i => k.tube(RAIL[0], [[-0.1, 0.13 + i * 0.13, -0.045 - i * 0.055], [0.1, 0.13 + i * 0.13, -0.045 - i * 0.055]], 0.018, { sq: 1 })); }
   function sill(k) { each(7, i => pebble(k, STONE[i % 3], [-0.6 + i * 0.2, 0.0, k.jit(0.14)], [0.13, 0.05, 0.11])); each(3, i => sprout(k, GRASS, [-0.5 + i * 0.5, 0, 0.2], 4, 0.14, 0.034)); }
 
   // What is left of a felled tree: low enough to step over.
@@ -287,6 +289,8 @@ const LandPieces = (() => {
     torch: { size: [1, 1], girth: 0.12, mid: 1, high: 0.4, worn: 0.1, glow: [0xe08a3c, 1.2, 3], draw: lamp }, stock: { size: [1, 1], girth: 0.38, mid: 1, many: 3, high: 0.6, draw: stock }, bench: { size: [2, 1], mid: 1, high: 0.5, draw: bench }, parapet: { size: [5, 1], mid: 1, many: 2, high: 0.35, worn: 0, draw: parapet }, reeds: { size: [1, 1], mid: 1, many: 2, high: 0.4, worn: 0, walk: 1, bank: 1, draw: reeds }, wild: { size: [1, 1], mid: 1, many: 3, high: 0.2, worn: 0, walk: 1, draw: wild },
     fern: { size: [1, 1], mid: 1, many: 2, high: 0.2, worn: 0, walk: 1, draw: fern }, sedge: { size: [1, 1], mid: 1, many: 3, high: 0.2, worn: 0, walk: 1, draw: sedge }, stump: { size: [1, 1], girth: 0.3, mid: 1, high: 0.3, draw: stump }, camp: { size: [1, 1], mid: 1, high: 0.3, worn: 1.2, draw: camp },
     // glow: colour, how high it sits in units, how far it reaches in tiles; beam: a shaft of light above it, in units
+    pit: { size: [1, 1], girth: 0.42, mid: 1, high: 0.5, worn: 0.3, draw: pit }, glowcap_lit: { size: [1, 1], mid: 1, many: 2, high: 0.2, worn: 0, walk: 1, glow: [0x7fffc8, 0.25, 4], draw: glowcap },
+    vault_track: { size: [10, 10], mid: 1, high: 0.05, walk: 1, worn: 0, part: 'track' }, vault_wall: { size: [12, 1], mid: 1, high: 2.8, worn: 0, part: 'wall' }, vault_plinth: { size: [2, 2], girth: 0.72, mid: 1, high: 0.75, worn: 0, part: 'plinth' }, vault_panel: { size: [6, 1], mid: 1, high: 3, worn: 0, part: 'panel' }, vault_panel_lit: { size: [6, 1], mid: 1, high: 3, worn: 0, part: 'panel_lit' },
     chest: { size: [1, 1], mid: 1, many: 2, high: 0.5, worn: 0.1, draw: chest }, glyph: { size: [1, 1], girth: 0.32, mid: 1, high: 1.0, glow: [0x7fd4f0, 0.7, 2], beam: 4.5, draw: glyph }, ore: { size: [1, 1], girth: 0.38, mid: 1, many: 2, high: 0.45, draw: ore }, crystals: { size: [1, 1], girth: 0.34, mid: 1, many: 2, high: 0.7, glow: [0x3fa8d0, 0.3, 2.4], draw: crystals }, glowcap: { size: [1, 1], mid: 1, many: 2, high: 0.2, worn: 0, walk: 1, glow: [0x3fc89a, 0.2, 1.9], draw: glowcap }, fang: { size: [1, 1], girth: 0.3, mid: 1, many: 2, high: 0.7, worn: 0, draw: fang },
     mouth: { size: [2, 1], mid: 1, high: 1.2, worn: 0.8, walk: 1, draw: mouth }, sill: { size: [2, 1], mid: 1, high: 0.1, worn: 0, walk: 1, glow: [0xe8fff4, 0.3, 4], beam: 3, draw: sill },
     hay: { size: [1, 1], girth: 0.44, mid: 1, high: 0.8, draw: hay }, trough: { size: [2, 1], mid: 1, high: 0.3, draw: trough }, ship: { size: [3, 3], mid: 1, high: 0.9, worn: 0.8 },
@@ -294,7 +298,7 @@ const LandPieces = (() => {
     ...Object.fromEntries(Object.keys(COVERS).map(id => [id, { size: [1, 1], mid: 1, high: 0.05, walk: 1, draw: COVERS[id] }])), ...Object.fromEntries(Object.keys(VINES).map(id => [id, { size: [1, 1], mid: 1, high: 0.05, walk: 1, over: 1, draw: VINES[id] }])),   // over: over the crop, not under it
   };
   const defs = {};
-  function modelOf(id, many, world) { const P = PIECES[id], key = id + many + world; return P.model || (defs[key] = defs[key] || { id: 'land_' + key, world, seed: 11 + many * 7, fw: P.size[0], fh: P.size[1], left: 0, passing: P.passing, draw: (k, W) => P.draw(k, W, many) }); }
+  function modelOf(id, many, world) { const P = PIECES[id], key = id + many + world; return P.part ? LandmarkRig.VAULT[world + '_vault_' + P.part] : P.model || (defs[key] = defs[key] || { id: 'land_' + key, world, seed: 11 + many * 7, fw: P.size[0], fh: P.size[1], left: 0, passing: P.passing, draw: (k, W) => P.draw(k, W, many) }); }
   return { PIECES, GROWS, crop, modelOf };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = LandPieces;

@@ -7,6 +7,7 @@
 //
 //   def   world, w, h     tiles; rows: one letter each, '^' the upper level, '#' solid rock, '=' a bridge, 'f' a field, anything else open ground
 //         earth           a name in GROUNDS, where it is not the world's own; cave: under the earth, lit by lamps only
+//         walls           'stone' or 'plates': what is rock ('#') stands as a wall somebody built, of blocks or of metal; paving is laid the same way
 //         peaks           [[x, y, height, radius], ...]: mountains on the upper level past the edges x = 0 and y = 0
 //         falls           [[x0, x1, y, from, to], ...]: water that drops at the line y, heights in units; low water is at 0
 //         top             how high the upper level lies, units; stairs: [[x0, y0, x1, y1]], rising to the back
@@ -26,6 +27,7 @@
 //         things, finds   what stands there for good, each with its box; and what has a `find`, which stands only once place() says so
 //         place([{ key, id, x, y, o }], bare)    all that stands there now and may change; returns the same as things, by key. What only
 //                         covers the ground (walk) is gone from under it, and from the tiles [x, y] of bare
+//         kept            pictures somebody else draws here (land_vault.js), held as long as the land's own
 //         thing(id, x, y, o)   where a piece would stand: its tiles x0 y0 x1 y1, box, door, and at, where its picture is drawn
 //   What turns on a model (its `turn`) turns in the plane of its front; side: 1 in that of its right side.
 //   planning(def, placed)   the same a little at a time: a generator that returns the plan. prepareStep, ready, forget, bytes: the pictures
@@ -54,7 +56,9 @@ const LandRig = (() => {
     vesper_cave: { grass: [0x2f7f74, 0x46a08e, 0x235e58], earth: [0x66706a, 0x4e5854], stone: [0x788a86, 0x657672, 0x8a9c98, 0x2f3e3c], rock: [0x6e827c, 0x475854], soil: [0x2a2a22], water: [0x3fb0b4, 0x1a6478], haze: 0x030607 },
     selene: { grass: [0xa8acb8, 0xbec2cc, 0x8c909e], earth: [0x9a9ca8, 0x80828e], stone: [0xc2c6d0, 0xaeb2be, 0xd4d8e0, 0x747884], rock: [0xb0b2be, 0x8a8c9a], soil: [0x5a5c68], water: [0x62d4e4, 0x2a90b4], haze: 0x2c3040, foam: [0.9, 1.05, 1.1], snow: 99 },
     selene_cave: { grass: [0x7a7e8c, 0x9296a4, 0x606472], earth: [0x74767f, 0x5a5c66], stone: [0x9498a4, 0x80848f, 0xa6aab4, 0x3e424c], rock: [0x858894, 0x595c68], soil: [0x3a3c46], water: [0x50c4d8, 0x1c7494], haze: 0x040508, foam: [0.9, 1.05, 1.1] },
+    freighter: { grass: [0x5f6a74, 0x707c86, 0x4c5660], earth: [0x5c666e, 0x485058], stone: [0x6c7782, 0x606b76, 0x7a8590, 0x20262c], rock: [0x7f8b97, 0x5a6672], soil: [0x2c3238], water: [0x3f8a9c, 0x1c4c5c], haze: 0x04060a },
   };
+  const WALLS = { stone: 1, plates: 2 };
 
   // ── plan: the land as numbers ───────────────────────────────────────────
   const K = 4;                                                        // dots of the ground's map per tile
@@ -70,8 +74,8 @@ const LandRig = (() => {
   // How high the rock stands above its level, units: the mountains past the upper level, in ledges; or the walls of a cave, which
   // are cut down to a sill wherever they would hide a floor behind them.
   function crags(def, upper, rock) {
-    const { peaks = [], falls = [], top = 0 } = def; return (x, y) => {
-      if (rock(floor(x), floor(y))) { const open = (way, far) => { for (let k = 0.3; k < far; k += 0.45) for (const m of [-0.8, 0, 0.8]) if (!rock(floor(x + way * k + m), floor(y + way * k - m))) return true; return false; }; return open(-1, 7.5) || !open(1, 4) ? 0.07 + 0.08 * lump(x * 1.3, y * 1.3, 64) : 2.1 + 0.7 * lump(x * 0.6, y * 0.6, 65); }
+    const { peaks = [], falls = [], top = 0, walls } = def; return (x, y) => {
+      if (rock(floor(x), floor(y))) { const open = (way, far) => { for (let k = 0.3; k < far; k += 0.45) for (const m of [-0.8, 0, 0.8]) if (!rock(floor(x + way * k + m), floor(y + way * k - m))) return true; return false; }; const low = open(-1, 7.5) || !open(1, 4); if (walls) return low ? 0.12 : 2.3; return low ? 0.07 + 0.08 * lump(x * 1.3, y * 1.3, 64) : 2.1 + 0.7 * lump(x * 0.6, y * 0.6, 65); }
       const out = max(-x, -y); if (!peaks.length || out < -0.4 || !upper(floor(x), floor(y))) return 0; let h = 0;
       const rough = 0.76 + 0.5 * lump(x * 0.5, y * 0.5, 61); for (const [px, py, high, wide] of peaks) { if (abs(x - px) > wide * 1.4 || abs(y - py) > wide * 1.4) continue; const d = hypot(x - px, y - py) / wide * rough; if (d < 1) h = max(h, high * pow(1 - d, 0.72)); }
       h *= 0.80 + 0.40 * (1 - abs(2 * lump(x * 0.75 + 9, y * 0.75, 62) - 1)); const step = 0.8, k = floor(h / step), f = h / step - k; h = step * (k + (f < 0.6 ? f * 0.3 : 0.18 + (f - 0.6) * 2.05)) * clamp((out + 0.4) / 1.1, 0, 1);
@@ -129,7 +133,7 @@ const LandRig = (() => {
       solid: (x, y) => !inside(x, y) || !!solid[i(x, y)] || !!now[i(x, y)], shapes: (x, y) => inside(x, y) ? held_.get(i(x, y)) || stands.get(i(x, y)) : null, bare: (x, y) => inside(x, y) && !solid[i(x, y)], pace: 1.2, ground: (x, y) => inside(x, y) ? kind[i(x, y)] : 'cliff', zoom: 1.25, start: def.start, drift, sight: { x0: min(...xs), x1: max(...xs), y0: min(...ys), y1: max(...ys) }, bounds: { x0: V.to(-rim * T, (h + rim) * T).x, x1: V.to((w + rim) * T, -rim * T).x, y0: V.to(-rim * T, -rim * T, top).y, y1: V.to((w + rim) * T, (h + rim) * T).y },
       // What comes and goes: place([{ key, id, x, y, o }]) says all that stands there now, on top of the land's own things, and returns
       // each as a thing by its key. What did not change stays the very same object.
-      placed: new Map(), bared: new Set(), laid: '', version: 0, thing: thingOf, place(list, bare = []) {
+      placed: new Map(), bared: new Set(), kept: [], laid: '', version: 0, thing: thingOf, place(list, bare = []) {
         const was = P.placed, next = new Map(), row = new Set(list.filter(q => PIECES[q.id].joins).map(q => q.id + spot(q.x, q.y))); let change = false;
         for (const { key, id, x, y, o = {} } of list) { const J = PIECES[id].joins, many = J ? [[1, 0], [-1, 0], [0, 1], [0, -1]].reduce((m, [a, b], k) => m + (row.has(id + spot(x + a, y + b)) << k), 0) : o.kind !== undefined ? o.kind : floor(rand(spot(x, y), 7) * (PIECES[id].many || 1)), old = was.get(key); if (old && old.id === id && old.X === x && old.Y === y && old.many === many && old.q === (o.turn ? 1 : 0)) { next.set(key, old); continue; } next.set(key, Object.assign(thingOf(id, x, y, o, many), { X: x, Y: y, key })); change = true; }
         const open = bare.join(' '); if (open !== P.laid) { P.laid = open; change = true; } if (!change && next.size === was.size) return was; P.placed = next; P.version++; { const off = new Set(bare.map(q => spot(...q))); for (const t of next.values()) if (!t.P.walk) for (let v = t.y0; v < t.y1; v++) for (let u = t.x0; u < t.x1; u++) off.add(spot(u, v)); P.bared = new Set(off.size ? things.filter(t => t.P.walk && off.has(spot(t.x0, t.y0))) : []); } now.fill(0); held_.clear(); tall.clear(); things.forEach(post); for (const t of next.values()) { post(t); if (!t.P.walk) { const s = shapeOf(t); each(t, k => { now[k] = 1; held_.set(k, s); }); } } return next;
@@ -166,7 +170,7 @@ const LandRig = (() => {
   const VERT = 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const FRAG = `
     precision highp float; precision highp int;
-    uniform sampler2D uMap, uBeds, uHigh; uniform vec2 uSize; uniform vec4 uRect; uniform float uTop, uRim, uPeak, uCave, uSnow; uniform vec3 uHaze, uFoam; uniform vec4 uFall[4]; uniform vec4 uStair[4]; uniform vec3 uC[16];
+    uniform sampler2D uMap, uBeds, uHigh; uniform vec2 uSize; uniform vec4 uRect; uniform float uTop, uRim, uPeak, uCave, uWall, uSnow; uniform vec3 uHaze, uFoam; uniform vec4 uFall[4]; uniform vec4 uStair[4]; uniform vec3 uC[16];
     const vec3 SUN = vec3(${SUN.map(f).join(', ')}), EYE = vec3(${V.eye.map(f).join(', ')}); const float U = ${f(U)}, WET = -0.2;
     float h1(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); vec3 q = vec3(p.xyx) * vec3(1.0, 1.0, 0.973); q = fract(q); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     vec2 h2(vec2 p) { return vec2(h1(p), h1(p + 71.7)); }
@@ -181,7 +185,7 @@ const LandRig = (() => {
     vec4 lumps(vec2 p) { vec2 i = floor(p), f = fract(p), best = vec2(0.0); float a = 9.0, b = 9.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = g + 0.5 + (h2(i + g) - 0.5) * 0.72 - f; float d = dot(o, o); if (d < a) { b = a; a = d; best = i + g; } else if (d < b) b = d; } return vec4(sqrt(b) - sqrt(a), h1(best + 3.1), best); }
     vec2 heart(vec4 v) { return v.zw + 0.5 + (h2(v.zw) - 0.5) * 0.72; }                                                    // the middle of a lump
     float swell(vec2 a) { return lip(lumps(vec2(a.x * 0.95 + vn(a * 1.3) * 0.5, a.y * 1.6 + vn(a * 0.9 + 4.0) * 0.5)).x, 0.6); }   // a face of rock: a along it and up
-    float crag(vec2 p) { float h = rock(p).r; if (h < 0.02) return 0.0; float k = min(h, 1.0) * (1.0 - 0.85 * smoothstep(0.35, 0.6, raw(p).b)); return max(0.0, h + ((vn(p * 1.5) - 0.5) * 0.30 + (lip(lumps(p * 1.05 + wave(p)).x, 0.6) - 0.6) * 0.24) * k); }
+    float crag(vec2 p) { float h = rock(p).r; if (h < 0.02) return 0.0; if (uWall > 0.5) return h; float k = min(h, 1.0) * (1.0 - 0.85 * smoothstep(0.35, 0.6, raw(p).b)); return max(0.0, h + ((vn(p * 1.5) - 0.5) * 0.30 + (lip(lumps(p * 1.05 + wave(p)).x, 0.6) - 0.6) * 0.24) * k); }
     float upper(vec2 p) { return raw(p).a; }
     float bed(vec4 m) { return -0.62 * smoothstep(0.45, 0.78, m.b); }                                                      // how far the ground sinks to the water's bed
     float stair(vec2 p, out float n) { n = -1.0; for (int i = 0; i < 4; i++) { vec4 q = uStair[i] * U; if (q.z > q.x && p.x > q.x && p.x < q.z && p.y > q.y && p.y < q.w) { float k = floor((q.w - q.y) / 0.24 + 0.5), t = (q.w - p.y) / (q.w - q.y) * k; n = fract(t); return uTop * (floor(t) + lip(n, 0.22)) / k; } } return -9.0; }
@@ -189,11 +193,13 @@ const LandRig = (() => {
     float cliff(vec2 p, float h) { float a = p.x - p.y, over = smoothstep(-0.02, 0.03, h - hang(a)), r = clamp((uTop - h) / 0.12, 0.0, 1.0); return upper(p + wave(p) * 0.6) - 0.5 - h * 0.03 + mix(swell(vec2(a, h)) * 0.24 - 0.14 + 0.10 * smoothstep(0.35, 0.0, h), 0.15, over) - 0.24 * (1.0 - sqrt(r * (2.0 - r))); }
     bool within(vec3 q) { float n, s = stair(q.xz, n); return s > -1.0 ? q.y < s : q.y <= uTop && cliff(q.xz, q.y) > 0.0; }
     // Open ground: slabs laid on earth. Colour, and in w how high it stands. turf: how far one is on the grass (below 0: beside it), units
+    vec3 slabs(vec2 b, vec2 s) { vec2 g = (0.5 - abs(fract(b) - 0.5)) * s; return vec3(min(g.x, g.y), h1(floor(b) + 5.0), g.x); }   // courses of one size: distance to the joint, the slab's own number
     vec4 open(vec2 p, out float turf, out float gloss) {
       gloss = 0.12; vec4 m = map(p); float big = vn(p * 0.50 + 3.0) * 0.66 + vn(p * 1.15 + 9.0) * 0.34, mid = vn(p * 2.2 + 4.0), low = vn(p * 5.2);
       vec3 c = mix(uC[4], uC[5], smoothstep(0.30, 0.72, mid * 0.6 + big * 0.4)); float h = (mid - 0.5) * 0.055 + (low - 0.5) * 0.016; turf = min(0.5 - m.r, 0.40 - m.b) * 2.0 * U;
       vec4 s = lumps(p * 4.2 + 40.0); if (s.y > 0.88 && m.b < 0.42) { float d = 0.27 - length(p * 4.2 + 40.0 - heart(s)) * (0.7 + 0.5 * fract(s.y * 77.0)); if (d > 0.0) { c = mix(uC[6], uC[8], fract(s.y * 37.0)); h += 0.055 * lip(d, 0.22); } else c *= 1.0 - 0.28 * smoothstep(-0.12, 0.0, d); }   // a stone here and there
-      float pave = raw(p).g; if (pave > 0.15) {                                                                           // paving: a stone lies there whole or not at all
+      float pave = raw(p).g; if (pave > 0.15 && uWall > 1.5) { vec2 b = vec2(p.x / U * 0.5 + 0.5 * mod(floor(p.y / U), 2.0), p.y / U); vec3 v = slabs(b, vec2(2.0, 1.0) * U); float d = v.x - 0.014; turf = -0.2; gloss = 0.42; if (d > 0.0) { c = mix(uC[7], mix(uC[6], uC[8], v.y), 0.8) * (0.95 + 0.08 * low); h = 0.028 * lip(d, 0.03); vec2 t = abs(fract(p * 5.2) - 0.5); if (v.y > 0.45) h += 0.007 * step(max(t.x, t.y), 0.3) * step(0.09, v.x); } else { c = uC[9]; h = 0.0; } }   // deck plates, some with a tread
+      else if (pave > 0.15) {                                                                           // paving: a stone lies there whole or not at all
         vec4 v = lumps(p * 2.7 + wave(p) * 0.8); vec2 o = (v.zw + 0.5) / 2.7; if (raw(o).g + (v.y - 0.5) * 0.26 > 0.5) { float d = v.x - 0.07, k = lip(d, 0.34); turf = -0.2; if (d > 0.0) { c = mix(mix(uC[6], uC[7], step(0.45, v.y)), uC[8], step(0.76, v.y)) * (0.92 + 0.16 * fract(v.y * 53.0)); h = 0.015 + 0.085 * k + (vn(p * 3.0) - 0.5) * 0.02; gloss = 0.2; } else { c = uC[9]; h = 0.0; } }
         else turf = min(turf, (v.x - 0.04) * 0.24); }
       vec2 tile = floor(p / U), q = (fract(p / U) - 0.5) * U; vec4 b = texture2D(uBeds, (tile + 0.5) / uSize);
@@ -234,7 +240,7 @@ const LandRig = (() => {
         float damp = smoothstep(0.10, 0.42, raw(p).b), pour = smoothstep(0.46, 0.50, raw(p).b); c = mix(c, c * 0.72, damp); gloss = 0.1 + 0.4 * damp; if (pour > 0.0) { c = mix(c, falling(a, h), pour); n = normalize(mix(n, vec3(0.0, 0.5, 1.0), pour)); ao = mix(ao, 0.95, pour); sun = max(sun, pour * 0.8); }
       } else if (hit == 6) {
         const float e = 0.05; float k0 = crag(p), kx = crag(p + vec2(e, 0.0)), kz = crag(p + vec2(0.0, e)), far = (crag(p + vec2(0.25, 0.0)) + crag(p - vec2(0.25, 0.0)) + crag(p + vec2(0.0, 0.25)) + crag(p - vec2(0.0, 0.25))) * 0.25; n = normalize(vec3((k0 - kx) / e, 1.0, (k0 - kz) / e)); ao = clamp(1.0 - (far - k0) * 1.1, 0.42, 1.0);
-        float broad = normalize(vec3(rock(p + vec2(0.16, 0.0)).r - rock(p - vec2(0.16, 0.0)).r, 0.32, rock(p + vec2(0.0, 0.16)).r - rock(p - vec2(0.0, 0.16)).r)).y, flatness = smoothstep(0.50, 0.70, n.y); vec2 a = vec2(p.x - p.y, q.y); float s0 = swell(a), sx = swell(a + vec2(0.03, 0.0)), sy = swell(a + vec2(0.0, 0.03)), steep = 1.0 - flatness; n = normalize(n + (vec3(1.0, 0.0, -1.0) * (s0 - sx) * 0.7 + vec3(0.0, s0 - sy, 0.0)) * 2.6 * steep); ao *= mix(1.0, 0.6 + 0.4 * s0, steep); vec4 v = lumps(vec2(a.x * 0.95 + vn(a * 1.3) * 0.5, a.y * 1.6 + vn(a * 0.9 + 4.0) * 0.5)); c = mix(uC[11], uC[10], 0.30 + 0.70 * mix(vn(p * 1.4), fract(v.y * 43.0), steep));
+        float broad = normalize(vec3(rock(p + vec2(0.16, 0.0)).r - rock(p - vec2(0.16, 0.0)).r, 0.32, rock(p + vec2(0.0, 0.16)).r - rock(p - vec2(0.0, 0.16)).r)).y, flatness = smoothstep(0.50, 0.70, n.y); vec2 a = vec2(p.x - p.y, q.y); float s0 = swell(a), sx = swell(a + vec2(0.03, 0.0)), sy = swell(a + vec2(0.0, 0.03)), steep = 1.0 - flatness; n = normalize(n + (vec3(1.0, 0.0, -1.0) * (s0 - sx) * 0.7 + vec3(0.0, s0 - sy, 0.0)) * 2.6 * steep); ao *= mix(1.0, 0.6 + 0.4 * s0, steep); vec4 v = lumps(vec2(a.x * 0.95 + vn(a * 1.3) * 0.5, a.y * 1.6 + vn(a * 0.9 + 4.0) * 0.5)); c = mix(uC[11], uC[10], 0.30 + 0.70 * mix(vn(p * 1.4), fract(v.y * 43.0), steep)); if (uWall > 0.5) { vec2 z = uWall > 1.5 ? vec2(1.23, 0.92) : vec2(0.62, 0.345), o = a / z; if (uWall < 1.5) o.x += 0.5 * mod(floor(o.y), 2.0); vec3 k = slabs(o, z); n = normalize(vec3((k0 - kx) / e, 1.0, (k0 - kz) / e)); c = mix(uC[11], uC[10], mix(0.6, 0.15 + 0.85 * k.y, steep)); ao = mix(1.0, (0.6 + 0.4 * smoothstep(0.0, 0.5, q.y)) * (0.45 + 0.55 * smoothstep(0.004, 0.035, k.x)), steep); gloss = uWall > 1.5 ? 0.4 : 0.12; if (uWall > 1.5 && steep > 0.5) { c *= 0.92 + 0.16 * smoothstep(0.06, 0.08, k.x); if (q.y > 1.2 && q.y < 1.34) c = vec3(0.62, 0.26, 0.06); } }   // blocks in courses, or plates with a stripe along them
         if (uCave > 0.5) { c *= mix(1.0, 0.55, flatness); }
         else { float green = smoothstep(0.40, 0.44, vn(p * 0.9 + 12.0) * 0.6 + vn(p * 2.1) * 0.2 + 0.30 * (1.0 - (q.y - uTop) / 3.4)); c = mix(c, mix(uC[0], uC[2], vn(p * 0.8)), smoothstep(0.50, 0.55, broad) * green); float snow = smoothstep(uSnow, uSnow + 0.1, q.y - uTop + (vn(p * 1.1) - 0.5) * 1.2 + (vn(p * 3.0) - 0.5) * 0.3) * smoothstep(0.24, 0.32, broad); c = mix(c, vec3(0.80, 0.86, 0.92), snow); gloss = 0.1 + 0.15 * snow; for (int i = 1; i <= 12; i++) { vec3 o = q + SUN * (0.06 + 0.20 * float(i)); if (o.y - uTop < rock(o.xz).r) { sun = 0.0; break; } }
           float damp = smoothstep(0.10, 0.42, raw(p).b), pour = smoothstep(0.46, 0.50, raw(p).b); c = mix(c, c * 0.72, damp); if (pour > 0.0) { c = mix(c, mix(falling(a.x, q.y), mix(uC[14], uC[13], 0.25 + 0.5 * smoothstep(0.52, 0.60, vn(p * vec2(2.6, 0.9) + 5.0))), smoothstep(0.60, 0.80, broad)), pour); n = normalize(mix(n, vec3(0.1, 1.0, 0.4), pour)); sun = max(sun, 0.7 * pour); gloss = 0.4 * pour; } }
@@ -251,7 +257,7 @@ const LandRig = (() => {
   let gpu = null;
   function open() {
     const r = CharRig.renderer(); if (!r) return null; if (gpu) return gpu;
-    const u = { uMap: { value: null }, uBeds: { value: null }, uSize: { value: [1, 1] }, uRect: { value: [0, 0, 1, 1] }, uTop: { value: 1 }, uRim: { value: 0 }, uHigh: { value: null }, uPeak: { value: 0 }, uCave: { value: 0 }, uHaze: { value: [0, 0, 0] }, uFoam: { value: [1, 1, 1] }, uSnow: { value: 2.9 }, uFall: { value: new Float32Array(16) }, uStair: { value: new Float32Array(16) }, uC: { value: new Float32Array(48) } };
+    const u = { uMap: { value: null }, uBeds: { value: null }, uSize: { value: [1, 1] }, uRect: { value: [0, 0, 1, 1] }, uTop: { value: 1 }, uRim: { value: 0 }, uHigh: { value: null }, uPeak: { value: 0 }, uCave: { value: 0 }, uWall: { value: 0 }, uHaze: { value: [0, 0, 0] }, uFoam: { value: [1, 1, 1] }, uSnow: { value: 2.9 }, uFall: { value: new Float32Array(16) }, uStair: { value: new Float32Array(16) }, uC: { value: new Float32Array(48) } };
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, depthTest: false, depthWrite: false, blending: THREE.NoBlending })); mesh.frustumCulled = false; const scene = new THREE.Scene(); scene.add(mesh);
     return gpu = { r, u, scene, cam: new THREE.OrthographicCamera(), mesh };
   }
@@ -273,7 +279,7 @@ const LandRig = (() => {
     // whether rock may stand in this part of the picture: only there the shader looks for it
     const aloft = (x, y, w, h) => { for (let v = y; v <= y + h + 20; v += 20) for (let u = x; u <= x + w + 20; u += 20) for (let k = 0; k <= M.peak; k += 0.3) { const p = V.from(u, v, P.top + k); if (P.crag(p.x / T, p.y / T) > 0) return true; } return false; };
     function ground(cv, X, Y, [a, b, w, h], S) {                      // the bare ground of the part a, b, w, h of a canvas whose corner is X, Y, at S canvas px for each px
-      const g = open(); if (!g) return false; const { r, u } = g, C = r.domElement; u.uMap.value = map; u.uBeds.value = beds; u.uHigh.value = high; u.uPeak.value = M.peak && aloft(X + a / S, Y + b / S, w / S, h / S) ? M.peak : 0; u.uCave.value = def.cave ? 1 : 0; u.uHaze.value = haze; u.uFoam.value = foam; u.uSnow.value = G.snow === undefined ? 2.9 : G.snow; u.uFall.value.fill(0); P.falls.forEach((q, i) => u.uFall.value.set([q.x0, q.x1, q.y, q.low], i * 4)); u.uSize.value = [P.w, P.h]; u.uRect.value = [X + a / S, Y + b / S, 1 / S, h]; u.uTop.value = P.top; u.uRim.value = def.rim || 0; u.uStair.value.fill(0); P.stairs.forEach((q, i) => u.uStair.value.set([q[0], q[1], q[2] + 1, q[3] + 1], i * 4)); u.uC.value.set(colours);
+      const g = open(); if (!g) return false; const { r, u } = g, C = r.domElement; u.uMap.value = map; u.uBeds.value = beds; u.uHigh.value = high; u.uPeak.value = M.peak && aloft(X + a / S, Y + b / S, w / S, h / S) ? M.peak : 0; u.uCave.value = def.cave ? 1 : 0; u.uWall.value = WALLS[def.walls] || 0; u.uHaze.value = haze; u.uFoam.value = foam; u.uSnow.value = G.snow === undefined ? 2.9 : G.snow; u.uFall.value.fill(0); P.falls.forEach((q, i) => u.uFall.value.set([q.x0, q.x1, q.y, q.low], i * 4)); u.uSize.value = [P.w, P.h]; u.uRect.value = [X + a / S, Y + b / S, 1 / S, h]; u.uTop.value = P.top; u.uRim.value = def.rim || 0; u.uStair.value.fill(0); P.stairs.forEach((q, i) => u.uStair.value.set([q[0], q[1], q[2] + 1, q[3] + 1], i * 4)); u.uC.value.set(colours);
       if (C.width < w || C.height < h) r.setSize(max(w, C.width), max(h, C.height), false); r.setRenderTarget(null); r.setScissorTest(false); r.setViewport(0, 0, w, h); r.clear(); r.render(g.scene, g.cam); cv.getContext('2d').drawImage(C, 0, C.height - h, w, h, a, b, w, h); return CharRig.available();
     }
     // a thing with its picture: foot, the floor it takes; at, dark: what its picture and its shadow cover
@@ -347,7 +353,7 @@ const LandRig = (() => {
     return {
       plan: P, views: [], things: [], square, squares, bake, fog, shrink, loose, sync, fit, get grain() { return grain; }, get late() { return !!old; }, free() { for (const t of [map, high, beds]) t.dispose(); },
       get bytes() { let n = 0; for (const c of [...squares.values(), ...old || none]) n += c.cv.width * c.cv.height * 4; return n + data; },   // its own squares and maps; the pictures of things are shared: LandRig.bytes()
-      get pics() { return [...[...things.values(), ...plants.values()].map(q => q.pic), ...[...sails].map(q => q.flat)]; },
+      get pics() { return [...[...things.values(), ...plants.values()].map(q => q.pic), ...[...sails].map(q => q.flat), ...P.kept]; },
       // The beds as they are: [[x, y, { wet, crop: its name and how far it is 0..2, or null, cover: what lies on it, or none }], ...], all that are dug
       tend(list) {
         let change = false; const left = new Set(told.keys()), put = (x, y, b, v, key) => { change = true; if (b) told.set(key, v); else told.delete(key); dug.set([b ? 255 : 0, b && b.wet ? 255 : 0, 0, 255], key * 4); plants.delete(key); plants.delete(-1 - key);
