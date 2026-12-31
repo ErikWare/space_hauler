@@ -1,17 +1,18 @@
-// Land without end and what is met on it, checked: node tools/world_demo/check_wilds.js [seeds]   (0 = all green)
+// Land without end and what is met on it, checked: node tools/world_demo/check_wilds.js [seeds] [world]   (0 = all green)
+// Of a world other than Mira only the land is checked, laid out from its own kinds; the rest is played on hers.
 // SEEDS wilds, each area of which has every way, door, find and building met by chance in reach and nothing walled off; the same seed and
 // day, the same land and building; ten areas in a row that weigh no more than three; each of the six buildings entered and its thing done;
 // a day that turns with the hero inside; the deed, after which none stands there any more; and a save from before there was such land.
 // Plays the page's own code, without drawing; what the pictures weigh is measured by measure_wilds.js.
-const { load } = require('./areas_page.js'), fails = [], ck = (c, m) => { if (!c && fails.length < 40) fails.push(m); return c; }, SEEDS = +process.argv[2] || 500, copy = o => JSON.parse(JSON.stringify(o)), took = t => ((Date.now() - t) / 1000).toFixed(1) + ' s';
-const { LandWilds, LandRig, LandAreas, WAYSIDE, WILDS, MIRA_AREAS } = load(), GUESTS = Object.keys(WAYSIDE), NEXT = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const { load } = require('./areas_page.js'), fails = [], ck = (c, m) => { if (!c && fails.length < 40) fails.push(m); return c; }, SEEDS = +process.argv[2] || 500, WORLD = process.argv[3] || 'mira', copy = o => JSON.parse(JSON.stringify(o)), took = t => ((Date.now() - t) / 1000).toFixed(1) + ' s';
+const { LandWilds, LandRig, LandAreas, WAYSIDE, WILDS, MIRA_AREAS } = load(), GUESTS = Object.keys(WAYSIDE), OWN = Object.keys(WILDS).filter(k => WILDS[k].on === WORLD), KINDS = OWN.length ? OWN : Object.keys(WILDS).filter(k => !WILDS[k].on), NEXT = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 // Everywhere one can walk to in an area of w x h tiles.
 const flood = (w, h, shut, [x, y]) => { const seen = new Uint8Array(w * h), q = [y * w + x]; seen[q[0]] = 1; for (const i of q) for (const [a, b] of NEXT) { const u = i % w + a, v = ((i / w) | 0) + b, j = v * w + u; if (u >= 0 && v >= 0 && u < w && v < h && !seen[j] && !shut[j]) { seen[j] = 1; q.push(j); } } return seen; };
 
 // ── the land, seed by seed ──
 { const t0 = Date.now(), kinds = {}, guests = {}, shapes = new Set(), days = 6; let least = 1, none = 0, tries = 0, sites = 0;
   for (let s = 0; s < SEEDS; s++) {
-    const make = () => LandWilds.of({ seed: s * 7919 + 1, world: 'mira', at: [150, 44], from: { area: 'road', way: 'north', x: 36 }, shut: [[-1e9, 0, -1, 0], [1, 0, 1e9, 0], [-1e9, 1, -2, 1]] }), L = make(), i = s % 5 - 2, j = s % 5 === 2 ? s % 7 : 2 + s % 7, id = 'wild_' + i + '_' + j, def = L.seeded(id), who = 'seed ' + s + ' ' + id + ': ';
+    const make = () => LandWilds.of({ seed: s * 7919 + 1, world: WORLD, at: [150, 44], from: { area: 'road', way: 'north', x: 36 }, shut: [[-1e9, 0, -1, 0], [1, 0, 1e9, 0], [-1e9, 1, -2, 1]] }), L = make(), i = s % 5 - 2, j = s % 5 === 2 ? s % 7 : 2 + s % 7, id = 'wild_' + i + '_' + j, def = L.seeded(id), who = 'seed ' + s + ' ' + id + ': ';
     if (!ck(def, who + 'there is an area')) continue; ck(JSON.stringify(make().seeded(id)) === JSON.stringify(def), who + 'the same seed is the same land'); ck(JSON.stringify(L.seeded(id, def.seed)) === JSON.stringify(def), who + 'and so under the seed it is kept by'); shapes.add(JSON.stringify(def.paths)); kinds[def.kind] = (kinds[def.kind] | 0) + 1;
     ck(JSON.stringify(L.ways(id)) === JSON.stringify(def.ways) && Object.keys(def.ways).length > 1, who + 'a way in and one out');
     for (const k in def.ways) { const q = def.ways[k], back = q.to === 'road' ? null : L.ways(q.to)[q.into], n = k === 'north' || k === 'south'; if (q.to === 'road') { ck(q.into === 'north' && q.at[0] === 35, who + 'it meets the road'); continue; } ck(back && back.to === id && back.into === k && (n ? back.at[0] === q.at[0] : back.at[1] === q.at[1]), who + 'the way ' + k + ' goes on beyond the edge'); }
@@ -25,7 +26,9 @@ const flood = (w, h, shut, [x, y]) => { const seen = new Uint8Array(w * h), q = 
       const t = plan.thing('way_' + q.id, q.at[0], q.at[1], { turn: q.at[2] }), full = shut.slice(); lay([t], (k, u, v) => { ck(!shut[k], who + q.id + ' stands in something at ' + u + ',' + v); ck(plan.ground(u, v) === 'grass', who + q.id + ' stands on ' + plan.ground(u, v)); full[k] = 1; }); for (const r of def.sites) { const a = plan.thing(r.piece, ...r.at, {}); ck(a.x0 >= t.x1 || t.x0 >= a.x1 || a.y0 >= t.y1 || t.y0 >= a.y1, who + q.id + ' stands on the place of a station'); }
       const r = whole('with ' + q.id + ' ', full); ck(r.at(...t.door), who + 'the door of ' + q.id + ' is out of reach'); }
   }
-  console.log(SEEDS + ' seeds: ' + JSON.stringify(kinds) + ', no spot for a building in ' + none + '; in ' + tries + ' days ' + JSON.stringify(guests) + '; at least ' + Math.round(least * 100) + ' % open ground; ' + took(t0)); ck(shapes.size === SEEDS, 'no two are alike: ' + shapes.size); ck(Object.keys(kinds).length === Object.keys(WILDS).length && GUESTS.every(k => guests[k]), 'every kind and every building comes'); ck(none < SEEDS / 25, 'nearly every area has a spot for a building'); }
+  console.log(SEEDS + ' seeds: ' + JSON.stringify(kinds) + ', no spot for a building in ' + none + '; in ' + tries + ' days ' + JSON.stringify(guests) + '; at least ' + Math.round(least * 100) + ' % open ground; ' + took(t0)); ck(shapes.size === SEEDS, 'no two are alike: ' + shapes.size); ck(Object.keys(kinds).length === KINDS.length && GUESTS.every(k => guests[k]), 'every kind and every building comes'); ck(none < SEEDS / 25, 'nearly every area has a spot for a building'); }
+
+if (WORLD !== 'mira') { console.log(fails.length ? fails.map(f => 'FAIL  ' + f).join('\n') + '\nWILDS TEST FAILED' : 'WILDS TEST ALL GREEN'); process.exit(fails.length ? 1 : 0); }
 
 // ── the road, and the made areas ──
 for (const id in MIRA_AREAS.areas) { const def = MIRA_AREAS.areas[id], plan = LandRig.plan(def, []), { w, h } = plan, shut = Uint8Array.from({ length: w * h }, (_, k) => +plan.solid(k % w, (k / w) | 0)); if (id !== 'road') { ck(!def.wayside && !LandWilds.met(def, 1), 'none stands on ' + id); continue; }

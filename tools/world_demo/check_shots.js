@@ -2,7 +2,7 @@
 // At every stop of `shots` in the world's row of LANDS the thing named there lies on a phone's screen as the game itself frames it, clear of the
 // bars above and below, and no more than a third of what is seen of it is hidden behind something else or behind the land.
 // A row is [area, x, y of the hero, a thing, what it is to the player]; a thing is an id of the world, a piece of the land, or 'fall'.
-const { load } = require('./areas_page.js'), { OVERWORLD, LandAreas, HallView, run, world, W, H, T } = load(), fails = [], [key = 'mira'] = process.argv.slice(2), V = HallView.turned, U = HallView.UNIT, { shots } = LandAreas.WORLDS[key];
+const { load } = require('./areas_page.js'), { OVERWORLD, LandAreas, HallView, S, run, world, W, H, T } = load(), fails = [], [key = 'mira'] = process.argv.slice(2), V = HallView.turned, U = HallView.UNIT, { shots } = LandAreas.WORLDS[key];
 const BAR = [46, 90], SEEN = 0.5, HIDDEN = 1 / 3;   // px above and below that belong to the bars; how much of a thing must be on the screen; how much of that may be hidden
 
 // What stands in the way of a look, in units of the scene: boxes and round crowns.
@@ -23,5 +23,5 @@ function look([area, x, y, name, what]) {
   const seen = on / pts.length, covered = on ? hid / on : 1; console.log((area + ' ' + x + ',' + y).padEnd(13), what.padEnd(16), Math.round(seen * 100) + ' % on the screen,', Math.round(covered * 100) + ' % of it hidden', JSON.stringify(by));
   if (seen < SEEN) fails.push(who + ': only ' + Math.round(seen * 100) + ' % on the screen'); if (covered > HIDDEN) fails.push(who + ': ' + Math.round(covered * 100) + ' % hidden');
 }
-run(() => !world().fadeDir, 5); for (const row in shots) { console.log(row); if (shots[row].length !== 5) fails.push(row + ' has not five stops'); shots[row].forEach(look); }
+if (key !== 'mira') { S.overworld = {}; OVERWORLD.land(S, key); } run(() => !world().fadeDir, 5); for (const row in shots) { console.log(row); if (shots[row].length !== 5) fails.push(row + ' has not five stops'); shots[row].forEach(look); }
 console.log(fails.length ? fails.map(f => 'FAIL  ' + f).join('\n') + '\nSHOTS TEST FAILED' : 'SHOTS TEST ALL GREEN'); if (fails.length) process.exitCode = 1;
