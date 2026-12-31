@@ -31,6 +31,7 @@ const some = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v
 const held = o => ({ modules: names(o.modules), drones: drones(o.stationedDrones), guards: drones(o.droneGuards), shield: o.shield, armor: o.armor, hull: o.hull });
 const ore = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v.count).map(([k, v]) => [k, v.count]));
 const job = q => pick(q, ["id", "kind", "action", "stationId", "title", "reward", "status", "regionId", "siteId", "outpostId", "need", "have", "scanT", "holdT", "collected", "tiers", "nodes"]);
+const combat = c => ({ ...pick(c, ["type", "title", "reward", "stationId", "difficulty", "killsNeeded", "killsDone", "amountNeeded", "amountDone", "targetKilled", "raidWave", "raidDone", "raidNeeded", "status"]), ships: c.left });
 const farm = f => ({ day: f.day, tilled: [...new Set(f.tilled)].sort(), crops: Object.fromEntries(Object.entries(f.crops).map(([k, c]) => [k, [c.sp, c.prog]])),
   store: some(f.inv), jobs: some(f.quests), friends: some(f.friend), plots: some(f.plots), felled: Object.keys(f.gone).sort() });
 const each = (o, f) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, f(v)]));
@@ -56,6 +57,7 @@ function view(x, live, ids) {
     "outposts held, by id": Object.fromEntries(mine.filter(o => ids.kept.has(o.id)).map(o => [o.id, held(o)])),
     "other outposts": Object.fromEntries(x.outposts.filter(o => ids.others.has(o.id)).map(o => [o.id, [o.owner, o.faction, !!o.discovered, o.shield, o.armor, o.hull]])),
     "running quests": (x.quests || []).map(job), "tracked quest": x.activeQuestId == null ? null : x.activeQuestId,
+    "running contract": live ? G.serializeContracts().map(combat) : x.contracts && x.contracts.map(combat),
     "finished contracts": x.mercCompleted || [], "story seen": some((x.vn || {}).seen), "story flags": some((x.vn || {}).flags),
     "city hall jobs": x.questState || null, "July farms": x.planetProgress || {},
     farms: each(x.overworld, farm), "ship's hold": some(x.planetCargo), "land zoom": x.landZoom || (live ? "missing" : 1), "seed bag": some(x.seedBag),
