@@ -2724,7 +2724,7 @@ Object.assign(GAME, {
     if (cap.owner !== "player") throw new Error("hull 0 must flip the outpost to the player");
     if (cap.shield !== cap.shieldMax || cap.armor !== cap.armorMax || cap.hull !== cap.hullMax) throw new Error("captured outpost must restore to full");
     if (cap.shieldMax !== 300 || cap.armorMax !== 200 || cap.hullMax !== 150) throw new Error("captured outpost pools must be 300/200/150");
-    if (!s.politicsEvents.length || s.politicsEvents[0].msg.indexOf("captured by player") < 0) throw new Error("capture must push the politics headline");
+    if (!s.politicsEvents.length || s.politicsEvents[0].msg.indexOf("captured by you") < 0) throw new Error("capture must push the politics headline");
     if (capRegion.contestFrom !== capPrevOwner) throw new Error("capture must touch the region controller recalc");
     if (this.outpostFactionCol(cap) !== "#22cccc") throw new Error("player outpost must render cyan #22cccc");
     if (this.findCombatTarget(cap.id)) throw new Error("a player outpost must not stay a combat target");

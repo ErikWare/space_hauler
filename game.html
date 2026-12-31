@@ -198,7 +198,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   .ghSlot.filled{border-style:solid;border-color:#2c4a6a}
   .ghSlot.hot{border-color:#57d1c9;background:#123028;box-shadow:inset 0 0 18px rgba(87,209,201,.3)}
   .ghSlot .ghBadge{width:30px;height:30px;font-size:12px;border-radius:8px}
-  .ghSlotName{font-size:9px;line-height:1.15;text-align:center;color:#c7d2e0;max-height:24px;overflow:hidden}
+  .ghSlotName{font-size:9px;line-height:1.15;text-align:center;color:#c7d2e0;max-height:32px;overflow:hidden}
   .ghEmpty{color:#3a4a60;font-size:10px;letter-spacing:1px}
   .ghNote{color:#5a6a82;font-size:12px;padding:10px 2px}
 
@@ -19645,10 +19645,8 @@ Object.assign(GAME, {
       else { d.shield = live.hp.shield; d.hp = live.hp.hull; }
       if (res.hit && !res.deferred) {
         AUDIO.play(preShield > 0 ? "hit_shield" : "hit_armor");
-        const dealt = Math.max(0, (preShield + preHull) - ((d.shield || 0) + (d.hp || 0)));
-        const tag = res.crit ? "CRIT " + (res.damage || Math.round(dealt))
-          : res.glancing ? "graze " + (res.damage || Math.round(dealt))
-          : "-" + (res.damage || Math.round(dealt));
+        const hurt = Math.round(res.damage || Math.max(0, (preShield + preHull) - ((d.shield || 0) + (d.hp || 0))));
+        const tag = res.crit ? "CRIT " + hurt : res.glancing ? "graze " + hurt : "-" + hurt;
         toast(tag, res.crit ? "#ffd27a" : res.glancing ? "#9aa7b8" : "#ff8f6b");
       }
       if ((d.hp || 0) <= 0) {
@@ -19851,7 +19849,7 @@ Object.assign(GAME, {
       if (res.hit) {
         AUDIO.play(o.shield > 0 ? "hit_shield" : "hit_armor");
         o.shield = wrapper.hp.shield; o.armor = wrapper.hp.armor; o.hull = wrapper.hp.hull;
-        const tag = res.crit ? "CRIT " + res.damage : res.glancing ? "graze " + res.damage : "-" + res.damage;
+        const hurt = Math.round(res.damage), tag = res.crit ? "CRIT " + hurt : res.glancing ? "graze " + hurt : "-" + hurt;
         toast(tag, res.crit ? "#ffd27a" : res.glancing ? "#9aa7b8" : "#ff8f6b");
       }
       if (o.hull <= 0) this._captureOutpostByForce(o);
@@ -21169,7 +21167,7 @@ Object.assign(GAME, {
         const r = document.createElement("span"); r.className = "ghMStatVal";
         const diff = Math.round((dl.to - dl.from) * 10) / 10;
         r.textContent = dl.from + " → " + dl.to + "  (" + (diff > 0 ? "+" : "") + diff + ")";
-        r.style.color = diff > 0 ? "#7bd88f" : "#ff8a8a";
+        r.style.color = diff > 0 !== !!dl.less ? "#7bd88f" : "#ff8a8a";
         row.appendChild(l); row.appendChild(r); box.appendChild(row);
       }
     }
@@ -21419,7 +21417,7 @@ Object.assign(GAME, {
                   ["Fuel Use", "fuelCostK"], ["Wpn Dmg", "weaponDmg"], ["Fire Rate", "fireRate"]];
     for (const [label, key] of KEYS) {
       const a = r1(cur[key] || 0), b = r1(nxt[key] || 0);
-      if (a !== b) rows.push({ label, from: a, to: b });
+      if (a !== b) rows.push({ label, from: a, to: b, less: key === "fuelCostK" });   // less: the less the better
     }
     for (const rk of ["shield", "armor"]) {
       const a = Math.round((cur.res[rk] || 0) * 100), b = Math.round((nxt.res[rk] || 0) * 100);
@@ -24303,7 +24301,7 @@ Object.assign(GAME, {
     if (o.owner === "player") return;
     if (this.isStrong(o) && this.guardsAt(o).length) { o.hull = 1; return; }
     this.captureOutpost(o);
-    this.pushEvent(s, this._polOutpostName(o) + " captured by player!", "#22cccc");
+    this.pushEvent(s, this._polOutpostName(o) + " captured by you!", "#22cccc");
     if (ForgeCombat.getLock().targetId === o.id) ForgeCombat.clearLock();
   },
 
@@ -36002,7 +36000,7 @@ Object.assign(GAME, {
       this._provokeTrader(t);
       if (res.hit && !res.deferred) {
         AUDIO.play(preShield > 0 ? "hit_shield" : "hit_armor");
-        const tag = res.crit ? "CRIT " + res.damage : res.glancing ? "graze " + res.damage : "-" + res.damage;
+        const hurt = Math.round(res.damage), tag = res.crit ? "CRIT " + hurt : res.glancing ? "graze " + hurt : "-" + hurt;
         toast(tag, res.crit ? "#ffd27a" : res.glancing ? "#9aa7b8" : "#ff8f6b");
         burst(t.x, t.y, preShield > 0 ? "#7df9ff" : "#ffb020", 6);
       }
@@ -74693,7 +74691,7 @@ Object.assign(GAME, {
     if (cap.owner !== "player") throw new Error("hull 0 must flip the outpost to the player");
     if (cap.shield !== cap.shieldMax || cap.armor !== cap.armorMax || cap.hull !== cap.hullMax) throw new Error("captured outpost must restore to full");
     if (cap.shieldMax !== 300 || cap.armorMax !== 200 || cap.hullMax !== 150) throw new Error("captured outpost pools must be 300/200/150");
-    if (!s.politicsEvents.length || s.politicsEvents[0].msg.indexOf("captured by player") < 0) throw new Error("capture must push the politics headline");
+    if (!s.politicsEvents.length || s.politicsEvents[0].msg.indexOf("captured by you") < 0) throw new Error("capture must push the politics headline");
     if (capRegion.contestFrom !== capPrevOwner) throw new Error("capture must touch the region controller recalc");
     if (this.outpostFactionCol(cap) !== "#22cccc") throw new Error("player outpost must render cyan #22cccc");
     if (this.findCombatTarget(cap.id)) throw new Error("a player outpost must not stay a combat target");
