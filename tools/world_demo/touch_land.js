@@ -54,7 +54,7 @@ const PLAY = {
     const [chest, pod] = PLACE.finds, t = Date.now(); await g.get(chest); console.log('  first find ' + ((Date.now() - t) / 1000).toFixed(0) + ' s after the landing'); await g.shot('chest'); await g.go(pod, g.asked); await g.shot('pod'); await close(g); await CAVES.cave(g, KEY);
   },
   async ruin(g) { await walk(g, PLACE.ruin); await g.shot(PLACE.ruin); await CAVES.ruin(g, KEY, PLACE.ruin); },
-  async wreck(g) { await walk(g, PLACE.wreck); await CAVES.freighter(g, KEY, PLACE.wreck); },
+  async wreck(g) { await get(g, k => { const { sv, def } = OVERWORLD._world(); for (const q in def.quests) sv.quests[q] = q === 'q_core_' + k ? 1 : 2; }, KEY); await walk(g, PLACE.wreck); await CAVES.freighter(g, KEY, PLACE.wreck); },
   async vault(g) { await get(g, () => { const { sv, def } = OVERWORLD._world(); for (const q in def.quests) sv.quests[q] = 2; }); await walk(g, PLACE.vault); await g.shot(PLACE.vault); await CAVES.vault(g, KEY, PLACE.vault); },
   async deed(g) {   // the land beside home: its deed, a power station, a barn; and into the wilds behind it
     const [own, title, edge, wild] = PLACE.deed; await rich(g); await walk(g, own); await g.shot(own); await get(g, own => { const w = OVERWORLD._world(), m = topAreas().maps[own]; m.seen.fill(1); w.seenN = m.seenN = m.seen.length; }, own);
@@ -77,9 +77,10 @@ const OWN = {
     async hold(g) {   // the buried ship: in through the hull, sand dug out of her doors, the chest, the lost thing in the bow
       await walk(g, 'dunes'); await g.shot('dunes'); await walk(g, 'hold'); await g.shot('inside'); await g.get('x_sorn_hold_0'); await g.shot('chest'); await g.get('relic_6', 'relic_relic_6'); await g.shot('bow'); await g.get('x_sorn_hold_1'); await walk(g, 'dunes'); await g.shot('out');
     },
-    async marks(g) {   // what stands out there, and the thing to do at each
-      for (const [area, id] of [['flats', 'lm_sorn_bones'], ['flats', 'lm_sorn_arch'], ['dunes', 'lm_sorn_ship']]) { await walk(g, area); await g.go(id, async () => await g.flag(id) === 2); g.say(await g.flag(id) === 2, id + ' did not pay'); await g.shot(id); await away(g); }
+    async marks(g, list = [['dunes', 'lm_sorn_ship'], ['flats', 'lm_sorn_bones'], ['flats', 'lm_sorn_arch']]) {   // what stands out there, and the thing to do at each
+      for (const [area, id] of list) { await walk(g, area); await g.go(id, async () => await g.flag(id) === 2); g.say(await g.flag(id) === 2, id + ' did not pay'); await g.shot(id); await away(g); }
     },
+    valve: g => OWN.marks(g, [['mesas', 'lm_sorn_valve']]),
     async town(g) { await walk(g, 'town'); await g.get('f_town_slab'); await g.shot('slab'); await g.get('relic_4', 'relic_relic_4'); await g.shot('outlook'); },
   },
 }[KEY];
