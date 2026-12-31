@@ -1,0 +1,13 @@
+// Fills the wild area to its limits: everything cleared but a few trees, three stations, 60 power used, 80 small things, beds. Runs in the page
+// as it is (check_build.js) and in a browser (its text, for measuring). `want`: { things: { id: count }, small, clear }; by default a full area.
+module.exports = function fill({ OVERWORLD, LandBuild, BUILDINGS, MIRA_AREAS }, want = {}) {
+  const { things = { barn: 3, collector: 2, cottage: 4, sprinkler: 10 }, small = BUILDINGS.LAND.small, beds = 150, clear = 0.8 } = want, w = OVERWORLD._world(), t = w.tract, D = MIRA_AREAS.areas.north, N = LandBuild.survey(t, w.room.plan, w.sv.day), hero = [Math.floor(w.player.x / 48), Math.floor(w.player.y / 48)];
+  LandBuild.claim(t, w.sv.areas.north = w.sv.areas.north || {}); N.nodes.forEach((q, i) => { const site = D.sites.some((s, k) => { const b = t.bare.sites[k]; return q.x0 >= b.x0 - 1 && q.x0 <= b.x1 && q.y0 >= b.y0 - 1 && q.y0 <= b.y1 + 1; }); if (site || i % 100 < clear * 100) LandBuild.fell(t, q.o.find.node, q.x0, q.y0); });
+  for (let k = 0; k < 3; k++) LandBuild.put(t, w.room.plan, w.sv.day, k, 0, 0, 0);
+  const put = (id, n, near) => { const spots = []; for (let y = 0; y < t.mh; y++) for (let x = 0; x < t.mw; x++) spots.push([x, y]); spots.sort((a, b) => Math.hypot(a[0] - near[0], a[1] - near[1]) - Math.hypot(b[0] - near[0], b[1] - near[1])); for (const [x, y] of spots) { if (n <= 0) return; if (LandBuild.lacks(t, id)) return; const f = LandBuild.fits(t, w.room.plan, w.sv.day, id, x, y, 0, hero); if (f.why || id === 'beds' && f.tiles.length < 9) continue; LandBuild.put(t, w.room.plan, w.sv.day, id, x, y, 0, id === 'barn' ? ['A', 'B', 'C', 'D'].map(name => ({ name, fed: 0, due: 0, ready: 0, love: 0 })) : undefined); n -= id === 'beds' ? 9 : 1; } };
+  put('barn', things.barn || 0, [28, 30]); put('collector', things.collector || 0, [28, 24]); put('cottage', things.cottage || 0, [12, 28]); put('beds', beds, [30, 22]);
+  for (let n = things.sprinkler || 0; n > 0; n--) { const free = t.tilled.filter(i => !t.sprinklers[i]); if (!free.length || LandBuild.lacks(t, 'sprinkler')) break; const i = free[Math.floor(free.length / (n + 1))]; LandBuild.put(t, w.room.plan, w.sv.day, 'sprinkler', i % t.mw, (i / t.mw) | 0, 0); }
+  t.tilled.forEach((i, n) => { if (!t.sprinklers[i]) t.crops[i] = { sp: ['carrot', 'grain', 'tomato'][n % 3], prog: 1 + n % 3, wet: 1 }; });
+  const kinds = Object.keys(BUILDINGS.THINGS).filter(k => BUILDINGS.THINGS[k].small); for (let n = 0; n < small; n++) put(kinds[n % kinds.length], 1, [6 + (n * 7) % 30, 14 + (n * 5) % 22]); LandBuild.keep(t);
+  return { ...LandBuild.power(t), small: LandBuild.small(t), beds: t.tilled.length, record: JSON.stringify(t.rec).length };
+};

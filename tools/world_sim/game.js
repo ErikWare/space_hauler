@@ -1,6 +1,6 @@
 // The game's own numbers, read from its running source; what overworld.js keeps to itself is handed out here, in memory only.
 const fs = require('fs'), vm = require('vm'), read = fs.readFileSync;
-const INNER = ['NODES', 'ANIMALS', 'ANIMAL_PRICE', 'STALLS', 'PIECES', 'LEVELS', 'CAN_HOLDS', 'LUCK', 'feedOf', 'WORK_GAP'];
+const INNER = ['NODES', 'ANIMALS', 'ANIMAL_PRICE', 'STALLS', 'LEVELS', 'CAN_HOLDS', 'LUCK', 'feedOf', 'WORK_GAP'];
 fs.readFileSync = (p, o) => {
   const t = read(p, o); if (!String(p).endsWith('overworld.js')) return t;
   const at = /\n  return \{\n    T, G, SEEDS,/; if (!at.test(t)) throw new Error('overworld.js hands out its parts in another way: mend tools/world_sim/game.js');
@@ -41,5 +41,5 @@ module.exports = vm.runInThisContext(`(dice => {
     beds.plots = info.map(p => { st.onPlanet = false; st.overworld = { mira: { ...JSON.parse(JSON.stringify(w0.sv)), plots: { [p.id]: p.homestead ? 2 : 1 } } }; O.land(st, 'mira'); return { ...p, beds: sum(O._world()) - beds.home }; }).filter(p => p.beds > 0); }
   { st.onPlanet = false; st.overworld = {}; O.land(st, 'mira'); } const w = O._world(), [W, H] = O.size(), wild = k => w.E.filter(e => e.kind === 'node' && e.node === k).length / (W * H);
   Math.random = luck;
-  return { ...I, jobs, bands, spoils, flight, hand, beds, wild: { tree: wild('tree'), rock: wild('rock') }, SEEDS: O.SEEDS, GOODS: O.GOODS, RECIPES: O.RECIPES, CROPS: O.WORLD_DEFS.mira.crops, EXPORT: O.EXPORT_MULT, HULLS: CONFIG.hulls };
+  return { ...I, ...BUILDINGS, jobs, bands, spoils, flight, hand, beds, wild: { tree: wild('tree'), rock: wild('rock') }, SEEDS: O.SEEDS, GOODS: O.GOODS, RECIPES: O.RECIPES, CROPS: O.WORLD_DEFS.mira.crops, EXPORT: O.EXPORT_MULT, HULLS: CONFIG.hulls };
 })`)(dice);
