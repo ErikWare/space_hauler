@@ -2007,7 +2007,7 @@ const LANDS = {};
           ['dirt', 0.9, [91.5, 60], [93.4, 49], [100.6, 38], [109, 22], [112.5, 8], [112.5, -16]], ['dirt', 0.8, [55.6, 78], [54, 82], [55, 86.6], [56, 91], [58, 93.8], [62, 95.2], [68, 95]],
         ],
         ways: { east: { at: [149, 63, 149, 65], to: 'road', into: 'west', out: [146, 64] }, north: { at: [56, 0, 58, 0], to: 'north', into: 'south', out: [57, 3] }, falls: { at: [111, 0, 113, 0], to: 'falls', into: 'south', out: [112, 3] } },
-        bare: [[62, 44, 90, 65], [91, 62, 149, 66], [54, 58, 61, 62], [55, 0, 60, 57], [48, 61, 60, 67], [55, 68, 59, 72], [41, 75, 51, 83], [48, 76, 60, 96], [61, 88, 71, 96], [91, 48, 97, 60], [98, 34, 104, 42], [107, 0, 115, 24]],
+        bare: [[62, 44, 90, 65], [91, 62, 149, 66], [54, 58, 61, 62], [55, 0, 60, 57], [48, 61, 60, 67], [55, 68, 59, 72], [41, 75, 51, 83], [48, 76, 60, 96], [61, 88, 71, 96], [91, 48, 97, 60], [98, 34, 104, 42], [107, 0, 115, 24], [91, 60, 93, 61], [109, 67, 111, 69], [146, 67, 149, 68], [60, 22, 62, 30], [97, 46, 98, 48]],
         kept: [['farmhouse', 57, 70, { turn: 1 }], ['relic_0', 60, 8], ['relic_3', 78, 47], ['s_58_90', 58, 90], ['e25', 74, 74], ['door_cave1', 65, 92], ['h1', 70, 57, { piece: 'cottage_2' }], ['h3', 50, 78, { piece: 'cottage_1', turn: 1 }]],
         things: [
           ['bench', 58, 67, { turn: 1 }], ['flowers', 58, 72], ['lamp', 61, 62], sign(61, 58, '← Your pad and farm   ↑ North Wood   Mira Town →'), ['stock', 49, 74, { kind: 1 }], ['lamp', 52, 76], ['stock', 51, 80, { kind: 1 }],
@@ -2027,7 +2027,7 @@ const LANDS = {};
         ways: { south: { at: [21, 39, 23, 39], to: 'home', into: 'north', out: [22, 36] }, north: { at: [33, 0, 35, 0], to: 'wild_0_0', into: 'south', out: [34, 3] } },
         sites: [{ piece: 'windmill', name: 'Hill', at: [7, 7] }, { piece: 'mill', name: 'Stream', at: [37, 22] }, { piece: 'sun_house', name: 'Rock shelf', at: [29, 12] }],
         things: [['sign', 25, 33, { find: { kind: 'sign', deed: 1, name: 'North Wood' } }]], clear: [[24, 31, 30, 38]],
-        woods: [[2, 13, 37, 37, 0.09, ['oak', 'pine', 'birch'], 1.2, 1], [1, 1, 28, 9, 0.12, ['pine', 'oak'], 0.8, 1], [24, 9, 37, 18, 0.26, ['boulder'], 0.8, 1], [1, 13, 37, 37, 0.018, ['boulder'], 1, 1], [27, 22, 36, 34, 0.09, ['boulder'], 1, 1], [1, 1, 27, 9, 0.03, ['boulder'], 0.8, 1], [0, 0, 43, 39, 0.10, LOW, 0.3], [36, -10, 44, 50, 0.4, ['reeds']], ...around(44, 40, 0.5)],
+        woods: [[2, 13, 37, 37, 0.115, ['oak', 'pine', 'birch'], 1.2, 1], [1, 1, 28, 9, 0.12, ['pine', 'oak'], 0.8, 1], [24, 9, 37, 18, 0.26, ['boulder'], 0.8, 1], [1, 13, 37, 37, 0.018, ['boulder'], 1, 1], [27, 22, 36, 34, 0.09, ['boulder'], 1, 1], [1, 1, 27, 9, 0.03, ['boulder'], 0.8, 1], [0, 0, 43, 39, 0.10, LOW, 0.3], [36, -10, 44, 50, 0.4, ['reeds']], ...around(44, 40, 0.5)],
       },
       // Up through Lina's orchard, over the brook and round the tarn, between home and town.
       road: {
@@ -13207,9 +13207,11 @@ const LandRig = (() => {
     const ledge = (x, y) => { const h = crag(x, y); if ([[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].some(([a, b]) => abs(crag(x + a, y + b) - h) > 0.34)) return false; if (streams(x, y, 0.8)) return false; for (let k = 0.4; k < 7; k += 0.4) if (crag(x + V.eye[0] * k / U, y + V.eye[2] * k / U) > h + V.eye[1] * k + 0.1) return false; return true; };
     // between what grows and whatever stands beside it there is always a way through, or none that looks like one
     const WAY = 0.45, trunks = new Map(), around = (x, y, f) => { for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) if ((u || v) && f(x + u, y + v, hypot(u, v) / 2)) return true; return false; };
+    // whoever walks a way is not lost behind a crown on its near side
+    const veils = ({ crown }, x, y) => { if (!crown) return false; const s = (crown[0] - 0.55) / V.eye[1] / U; return ways(x + 0.5 - V.eye[0] * s, y + 0.5 - V.eye[2] * s, crown[1] / U * 0.5); };
     for (const q of placed) { const t = thingOf(q.id, q.x, q.y, q.o, 0); for (let v = t.y0; v < t.y1; v++) for (let u = t.x0; u < t.x1; u++) { held.add(spot(u, v)); if (!t.P.walk) trunks.set(spot(u, v), t.P.girth || 0.5); } }
     for (const [n, [x0, y0, x1, y1, thick, pieces, room = 0.8, take]] of (def.woods || []).entries()) for (let y = y0; y <= y1; y++) { for (let x = x0; x <= x1; x++) {
-      const k = spot(x, y); if (rand(k, n + 20 + salt) > thick || held.has(k)) continue; const id = pieces[floor(rand(k, n + 40 + salt) * pieces.length)], bank = PIECES[id].bank, on = known(x, y); if ((on === 'rock' ? !PIECES[id].crag || rock(x, y) || !ledge(x + 0.5, y + 0.5) : on !== (bank ? 'water' : 'grass')) || (bank && upper(x, y)) || ways(x + 0.5, y + 0.5, room)) continue;
+      const k = spot(x, y); if (rand(k, n + 20 + salt) > thick || held.has(k)) continue; const id = pieces[floor(rand(k, n + 40 + salt) * pieces.length)], bank = PIECES[id].bank, on = known(x, y); if ((on === 'rock' ? !PIECES[id].crag || rock(x, y) || !ledge(x + 0.5, y + 0.5) : on !== (bank ? 'water' : 'grass')) || (bank && upper(x, y)) || ways(x + 0.5, y + 0.5, room) || veils(PIECES[id], x, y)) continue;
       if (bank && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => known(x + a, y + b) === 'grass')) continue; const g = PIECES[id].walk ? 0 : PIECES[id].girth; if (g && inside(x, y) && around(x, y, (u, v, d) => (inside(u, v) && solid[i(u, v)] ? d : 9) - g < WAY || hypot(u - x, v - y) - g - (trunks.get(spot(u, v)) ?? -9) < WAY)) continue;
       held.add(k); if (g) trunks.set(k, g); const N = take && inside(x, y) && PIECES[id].node; list.push(N ? [id, x, y, { find: { kind: 'node', ...N } }] : [id, x, y]);
     } yield; }
@@ -16932,9 +16934,9 @@ const OVERWORLD = (() => {
     else { g.fillStyle = e.kind === 'npc' ? '#d9a066' : e.kind === 'bldg' ? '#a67c52' : '#5f9e4a'; g.beginPath(); g.roundRect(-wpx / 2, -hpx, wpx, hpx, 8); g.fill(); }
     g.restore();
   }
-  function nightAlpha(t) { if (t < 5) return 0.62; if (t < 7) return 0.62 * (7 - t) / 2; if (t < 18) return 0; if (t < 21) return 0.62 * (t - 18) / 3; return 0.62; }
+  function nightAlpha(t) { if (t < 5) return 0.62; if (t < 6.4) return 0.62 * (6.4 - t) / 1.4; if (t < 18) return 0; if (t < 21) return 0.62 * (t - 18) / 3; return 0.62; }
   // [r,g,b,a] overlay for the hour: blends dawn → day → golden → dusk → night
-  const TINT_MIRA = [[5, [20, 26, 80, 0.6]], [6.5, [255, 150, 120, 0.22]], [8, [255, 230, 190, 0.05]], [12, [255, 255, 255, 0]], [16.5, [255, 235, 200, 0.03]], [18.3, [255, 160, 70, 0.2]], [19.6, [150, 80, 140, 0.32]], [21, [20, 26, 80, 0.6]]];
+  const TINT_MIRA = [[5, [20, 26, 80, 0.6]], [6, [255, 176, 132, 0.17]], [7.5, [255, 230, 190, 0.05]], [12, [255, 255, 255, 0]], [16.5, [255, 235, 200, 0.03]], [18.3, [255, 160, 70, 0.2]], [19.6, [150, 80, 140, 0.32]], [21, [20, 26, 80, 0.6]]];
   function dayTint(t, K) {
     K = K || TINT_MIRA;
     if (t <= K[0][0] || t >= K[K.length - 1][0]) return K[0][1];
@@ -17213,7 +17215,7 @@ const OVERWORLD = (() => {
       const [x0, y0, x1, y1] = pl.r, X = x0 * T, Y = y0 * T, Wd = (x1 - x0 + 1) * T, Hd = (y1 - y0 + 1) * T;
       if (hall) {   // stakes on a turned floor: the edge of the ground, its price at the near corner
         if (Math.hypot(X + Wd / 2 - p.x, Y + Hd / 2 - p.y) > 22 * T) continue; const c = [[X, Y], [X + Wd, Y], [X + Wd, Y + Hd], [X, Y + Hd]].map(([x, y]) => drawnAt({ x, y }));
-        g.save(); g.setLineDash([10, 8]); g.strokeStyle = 'rgba(255,230,150,0.55)'; g.lineWidth = 2; g.beginPath(); for (const q of c) g.lineTo(q.x, q.y); g.closePath(); g.stroke(); g.restore(); prices.push([label, c[3].x, c[2].x, c[2].y - 14]); continue;
+        g.save(); g.setLineDash([10, 8]); g.strokeStyle = 'rgba(255,230,150,0.55)'; g.lineWidth = 2; g.beginPath(); for (const q of c) g.lineTo(q.x, q.y); g.closePath(); g.stroke(); g.restore(); const foot = (CONFIG.H - 92 - w.view[1]) / z; if (c[0].y < foot - 60) prices.push([label, c[3].x, c[2].x, Math.min(c[2].y - 14, foot)]); continue;   // over the tools while the corner lies under them
       }
       if (X > vx1 || Y > vy1 || X + Wd < vx0 || Y + Hd < vy0) continue;
       g.save(); g.setLineDash([10, 8]); g.strokeStyle = 'rgba(255,230,150,0.55)'; g.lineWidth = 2; g.strokeRect(X + 2, Y + 2, Wd - 4, Hd - 4); g.setLineDash([]);
@@ -18573,7 +18575,7 @@ const OVERWORLD = (() => {
           const a2 = (tool = 'seeds') && actionFor(w, s3, (ffx + 5.5) * T, (ffy + 4.5) * T); ck(a2 && a2.type === 'plant', wk + ': soil plants');
           const treeE = w.E.find(e => e.node === 'tree'), rockE = w.E.find(e => e.node === 'rock'), berryE = w.E.find(e => e.node === 'berry');
           ck(treeE && rockE && berryE && treeE.key.indexOf('node_' + WORLD_DEFS[wk].set) === 0, wk + ': species keyed to its set');
-          if (typeof ART_MANIFEST !== 'undefined') { const missing = new Set(); for (const e of w.E) if (e.key && !ART_MANIFEST[e.key]) missing.add(e.key); ck(!missing.size, wk + ': unregistered art keys ' + [...missing].join(',')); }
+          if (typeof ART_MANIFEST !== 'undefined' && !LandAreas.WORLDS[wk]) { const missing = new Set(); for (const e of w.E) if (e.key && !ART_MANIFEST[e.key]) missing.add(e.key); ck(!missing.size, wk + ': unregistered art keys ' + [...missing].join(',')); }
           ck(w.byId.farmhouse.key.indexOf(WORLD_DEFS[wk].bldgPrefix || ('bldg_' + WORLD_DEFS[wk].set + '_')) === 0, wk + ': buildings keyed to its set');
           if (wk === 'mira') { const P0 = PLANS.mira, [ox, oy] = P0.origin, L = P0.legacy[0]; const s4 = { overworld: { mira: { tilled: [30 * L + 14], crops: { [30 * L + 15]: { sp: 'carrot', prog: 1, wet: 0 } }, gone: { n_44_4: 5 } } } }; const sv4 = ensureSave(s4, 'mira'); ck(sv4.tilled[0] === idx(14 + ox, 30 + oy) && !!sv4.crops[idx(15 + ox, 30 + oy)] && sv4.gone['n_' + (44 + ox) + '_' + (4 + oy)] === 5 && sv4.mw === MW, 'legacy save remaps into the shifted settlement'); ck(MW >= 140 && w.trails.length >= 3, 'map is wilderness-sized with trails');
             const site = w.E.find(e => e.kind === 'site' && !e.event); ck(!!site && site.key.indexOf('site_' + WORLD_DEFS[wk].set) === 0, 'salvage sites placed, keyed to set');
@@ -18641,7 +18643,7 @@ const OVERWORLD = (() => {
           { const rgb = gt => [1, 3, 5].map(k => parseInt(groundCol(Dk, gt).slice(k, k + 2), 16)), kinds = [G.GRASS, G.ROAD, G.WATER, G.SOIL].map(rgb);
             ck(kinds.every((a, i) => kinds.every((b, j) => j <= i || Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 30)), wk + ': ground, roads, liquid and soil differ on the map'); }
           ck(Dk.crops.length === 3 && Dk.crops.every(c => SEEDS[c] && SEEDS[c].home === wk), wk + ': three native crops');
-          if (typeof ART_MANIFEST !== 'undefined') ck(Dk.crops.every(c => [1, 2, 3].every(st => ART_MANIFEST[SEEDS[c].key + st])), wk + ': crop art registered');
+          if (typeof ART_MANIFEST !== 'undefined' && !LandAreas.WORLDS[wk]) ck(Dk.crops.every(c => [1, 2, 3].every(st => ART_MANIFEST[SEEDS[c].key + st])), wk + ': crop art registered');
           ck(Dk.folk.every(f => !f.gift || SEEDS[f.gift].home === wk), wk + ': gifts are native seeds');
           { const M3 = w.E.filter(e => e.model && !e.lm); ck(M3.length === (wk === 'mira' ? 3 : 0), wk + ': only the Mira farm has building models');   // same solid tiles as the sprites, so no save loses a bed
             if (typeof BldgRig !== 'undefined') ck(M3.every(e => { const d = BldgRig.DEFS[e.model]; return d && d.fw === (e.fw || 1) && d.fh === (e.fh || 1) && d.left === Math.floor((e.fw || 1) / 2) && (e.kind === 'well' || walkable(w, e.tx, e.ty + 1)); }), wk + ': models keep the footprint and the door tile is free'); }

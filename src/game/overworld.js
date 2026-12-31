@@ -2728,9 +2728,9 @@ const OVERWORLD = (() => {
     else { g.fillStyle = e.kind === 'npc' ? '#d9a066' : e.kind === 'bldg' ? '#a67c52' : '#5f9e4a'; g.beginPath(); g.roundRect(-wpx / 2, -hpx, wpx, hpx, 8); g.fill(); }
     g.restore();
   }
-  function nightAlpha(t) { if (t < 5) return 0.62; if (t < 7) return 0.62 * (7 - t) / 2; if (t < 18) return 0; if (t < 21) return 0.62 * (t - 18) / 3; return 0.62; }
+  function nightAlpha(t) { if (t < 5) return 0.62; if (t < 6.4) return 0.62 * (6.4 - t) / 1.4; if (t < 18) return 0; if (t < 21) return 0.62 * (t - 18) / 3; return 0.62; }
   // [r,g,b,a] overlay for the hour: blends dawn → day → golden → dusk → night
-  const TINT_MIRA = [[5, [20, 26, 80, 0.6]], [6.5, [255, 150, 120, 0.22]], [8, [255, 230, 190, 0.05]], [12, [255, 255, 255, 0]], [16.5, [255, 235, 200, 0.03]], [18.3, [255, 160, 70, 0.2]], [19.6, [150, 80, 140, 0.32]], [21, [20, 26, 80, 0.6]]];
+  const TINT_MIRA = [[5, [20, 26, 80, 0.6]], [6, [255, 176, 132, 0.17]], [7.5, [255, 230, 190, 0.05]], [12, [255, 255, 255, 0]], [16.5, [255, 235, 200, 0.03]], [18.3, [255, 160, 70, 0.2]], [19.6, [150, 80, 140, 0.32]], [21, [20, 26, 80, 0.6]]];
   function dayTint(t, K) {
     K = K || TINT_MIRA;
     if (t <= K[0][0] || t >= K[K.length - 1][0]) return K[0][1];
@@ -3009,7 +3009,7 @@ const OVERWORLD = (() => {
       const [x0, y0, x1, y1] = pl.r, X = x0 * T, Y = y0 * T, Wd = (x1 - x0 + 1) * T, Hd = (y1 - y0 + 1) * T;
       if (hall) {   // stakes on a turned floor: the edge of the ground, its price at the near corner
         if (Math.hypot(X + Wd / 2 - p.x, Y + Hd / 2 - p.y) > 22 * T) continue; const c = [[X, Y], [X + Wd, Y], [X + Wd, Y + Hd], [X, Y + Hd]].map(([x, y]) => drawnAt({ x, y }));
-        g.save(); g.setLineDash([10, 8]); g.strokeStyle = 'rgba(255,230,150,0.55)'; g.lineWidth = 2; g.beginPath(); for (const q of c) g.lineTo(q.x, q.y); g.closePath(); g.stroke(); g.restore(); prices.push([label, c[3].x, c[2].x, c[2].y - 14]); continue;
+        g.save(); g.setLineDash([10, 8]); g.strokeStyle = 'rgba(255,230,150,0.55)'; g.lineWidth = 2; g.beginPath(); for (const q of c) g.lineTo(q.x, q.y); g.closePath(); g.stroke(); g.restore(); const foot = (CONFIG.H - 92 - w.view[1]) / z; if (c[0].y < foot - 60) prices.push([label, c[3].x, c[2].x, Math.min(c[2].y - 14, foot)]); continue;   // over the tools while the corner lies under them
       }
       if (X > vx1 || Y > vy1 || X + Wd < vx0 || Y + Hd < vy0) continue;
       g.save(); g.setLineDash([10, 8]); g.strokeStyle = 'rgba(255,230,150,0.55)'; g.lineWidth = 2; g.strokeRect(X + 2, Y + 2, Wd - 4, Hd - 4); g.setLineDash([]);
