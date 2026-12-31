@@ -2081,7 +2081,7 @@ Object.assign(GAME, {
     const vn = this._vnSave ? this._vnSave() : null;
     if (provider === "side" || provider === "station") {
       if (!(vn && vn.seen && vn.seen.onb_done))
-        return { state: "idle", held: null, offer: null, note: "Unlocks after the onboarding ladder." };
+        return { state: "idle", held: null, offer: null, note: "Finish your first jobs on the main thread, then there is work here." };
     }
     return { state: "idle", held: null, offer: null, note: provider === "station" ? "No rank job right now." : "No free-lane job right now." };
   },
