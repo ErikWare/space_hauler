@@ -694,10 +694,8 @@ Object.assign(GAME, {
       else { d.shield = live.hp.shield; d.hp = live.hp.hull; }
       if (res.hit && !res.deferred) {
         AUDIO.play(preShield > 0 ? "hit_shield" : "hit_armor");
-        const dealt = Math.max(0, (preShield + preHull) - ((d.shield || 0) + (d.hp || 0)));
-        const tag = res.crit ? "CRIT " + (res.damage || Math.round(dealt))
-          : res.glancing ? "graze " + (res.damage || Math.round(dealt))
-          : "-" + (res.damage || Math.round(dealt));
+        const hurt = Math.round(res.damage || Math.max(0, (preShield + preHull) - ((d.shield || 0) + (d.hp || 0))));
+        const tag = res.crit ? "CRIT " + hurt : res.glancing ? "graze " + hurt : "-" + hurt;
         toast(tag, res.crit ? "#ffd27a" : res.glancing ? "#9aa7b8" : "#ff8f6b");
       }
       if ((d.hp || 0) <= 0) {
@@ -900,7 +898,7 @@ Object.assign(GAME, {
       if (res.hit) {
         AUDIO.play(o.shield > 0 ? "hit_shield" : "hit_armor");
         o.shield = wrapper.hp.shield; o.armor = wrapper.hp.armor; o.hull = wrapper.hp.hull;
-        const tag = res.crit ? "CRIT " + res.damage : res.glancing ? "graze " + res.damage : "-" + res.damage;
+        const hurt = Math.round(res.damage), tag = res.crit ? "CRIT " + hurt : res.glancing ? "graze " + hurt : "-" + hurt;
         toast(tag, res.crit ? "#ffd27a" : res.glancing ? "#9aa7b8" : "#ff8f6b");
       }
       if (o.hull <= 0) this._captureOutpostByForce(o);
