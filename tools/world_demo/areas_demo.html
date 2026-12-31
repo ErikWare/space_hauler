@@ -10184,7 +10184,7 @@ const LandmarkRig = (() => {
     // Mira
     mira_windmill: { world: 'mira', region: 'Longacre Rise', name: 'The Old Windmill', about: 'It ground the first grain on Mira, and still turns when nobody is watching.', fw: 3, fh: 2, left: 1, seed: 3,
       draw(k, W) {
-        const z = -0.88, wall = M(0xf3dfb6, 'plaster'), R = y => lerp(0.86, 0.56, y / 2.75); k.lathe(wall, [0, 0, z], range2(9, i => [R(i / 8 * 2.75), i / 8 * 2.75]), { seg: 30 }); blockRing(k, W.towers, [0, 0, z], 0.9, 0, 0.42, 3, { r1: 0.87, w: 0.24, skip: a => abs(a) < 0.42 });
+        const z = -0.88, wall = M(0xf3dfb6, 'plaster'), R = y => lerp(0.86, 0.56, y / 2.75); k.lathe(wall, [0, 0, z], range2(9, i => [R(i / 8 * 2.75), i / 8 * 2.75]), { seg: 30 }); blockRing(k, W.towers || W.blocks2, [0, 0, z], 0.9, 0, 0.42, 3, { r1: 0.87, w: 0.24, skip: a => abs(a) < 0.42 });
         for (const y of [1.45, 2.6]) k.lathe(W.beam, [0, y, z], [[R(y) - 0.01, -0.05], [R(y) + 0.05, -0.04], [R(y) + 0.05, 0.04], [R(y) - 0.01, 0.05]], { seg: 30 }); for (const a of [-0.95, 0.95]) k.tube(W.beam, range2(6, i => { const y = 0.42 + i / 5 * 2.15; return [sin(a) * (R(y) + 0.02), y, z + cos(a) * (R(y) + 0.02)]; }), 0.045, { sq: 1, n: 1 });
         coneRoof(k, W.roof, [0, 2.72, z], 0.82, 0.95, 6); k.lathe(W.brass, [0, 3.62, z], [[0.05, -0.02], [0.05, 0.03], [0.02, 0.06], [0.035, 0.1], [0, 0.18]]); door(k, W, { s: 'arch', w: 0.56, h: 1.12, z: 0.0, c: M(0x3f8680, 'wood') });
         windowAt(k, W, { x: 0, y: 1.86, w: 0.3, h: 0.36, s: 'arch' }, z + R(1.86) - 0.02); k.tube(W.beam, [[0, 2.72, z + 0.3], [0, 2.78, 0.16]], 0.09, { sq: 1, up: [0, 1, 0] });
