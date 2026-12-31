@@ -15172,7 +15172,7 @@ const OVERWORLD = (() => {
   // Fade out, go into ent, fade in. From inside a room it can be the same building again, grown a size. A room whose picture is there
   // already takes a short dark and the same step goes on inside, as between two areas.
   function enterInterior(world, s, ent, msg) {
-    const top = world.parent || world, room = hasRoom(top, ent), turned = room && !!top.areas, got = turned && !msg && RoomRig.room(roomNow(top, ent), top.key, picScale()), pics = got ? { r: got } : room ? roomPics(top, s, ent) : null;
+    const top = world.parent || world, room = hasRoom(top, ent), turned = room && !!top.areas, got = turned && !msg && rigged() && RoomRig.room(roomNow(top, ent), top.key, picScale()), pics = got ? { r: got } : room ? roomPics(top, s, ent) : null;
     Object.assign(world, { fade: 0, fadeDir: 1, swift: !!got, fadeMsg: got ? '' : msg || ent.name }); if (pics && !got) addJob(world, pics.job);
     world.afterFade = () => {
       const hold = turned && ptr, inner = buildInterior(top, ent); Object.assign(world, { fade: 0, fadeDir: 0, swift: false, models: (world.models || []).filter(j => !pics || j !== pics.job) }); switchWorld(inner); Object.assign(inner, { fade: 1, fadeDir: -1, swift: !!got, fadeMsg: world.fadeMsg }); if (hold) ptr = hold;
@@ -15279,7 +15279,7 @@ const OVERWORLD = (() => {
   // It gets dark, or light again, while the hero is inside: the same room in another light, once its picture is there.
   function relight(world) {
     const { room } = world, id = roomNow(world, room.b), { r } = room.pics; room.dark = isDark(world); if (id === room.plan.id) return;
-    room.pics = picsOf(id, world.key, () => { room.plan = RoomRig.plan(id); }); room.pics.r = r; addJob(world, room.pics.job);
+    room.pics = picsOf(id, world.key, () => { room.plan = RoomRig.plan(id); HallRig.keep([id]); }); room.pics.r = r; addJob(world, room.pics.job);
   }
   function picsOf(id, key, done) {
     const pics = { r: null }; let left = 600;
@@ -16287,8 +16287,13 @@ const OVERWORLD = (() => {
   const spotOf = (x, y, q = hallOf(w)) => { if (!q) return { x, y }; const p = q.plan.spot(x - q.x, y - q.y); return { x: p.x + q.x, y: p.y + q.y, seen: { x, y } }; };   // seen: the spot of the picture itself, which in front of a cliff no floor gives back
   const screenToWorld = (sx, sy) => spotOf((sx - CONFIG.W / 2) / cam.z + cam.x, (sy - CONFIG.H / 2) / cam.z + cam.y);
   const boxOf = (q, e) => e.way ? e.way.box : e.box || (q.plan.boxes && e.i != null ? q.plan.boxes[e.i] : null);   // what it takes of a turned floor, null for people
+  const wayOut = (q, e, n) => { const { out, mid } = e.way, p = q.plan.view.to((mid.x + out[0] * n) * T, (mid.y + out[1] * n) * T); return { x: p.x + q.x, y: p.y + q.y }; };   // n tiles out of a doorway, in the picture
   // How far from the middle of someone or something a spot of a turned hall's picture is, 1 at the rim. People come before what they stand at.
   function pickTurned(q, e, at) {
+    if (e.way && !w.host) {   // the way out of a room: its sign, its floor and the step before it come before all that stands near, the open door above them after it
+      const { out, mid, wide } = e.way, s = wayOut(q, e, 1); if (Math.abs(at.x - s.x) < 52 * far() && Math.abs(at.y - s.y - 26 * far()) < 22 * far()) return 0;
+      for (let h = 0; h <= 1.4; h += 0.1) { const p = q.plan.view.from(at.x - q.x, at.y - q.y, h), a = p.x / T - mid.x, b = p.y / T - mid.y, deep = a * out[0] + b * out[1]; if (deep > -0.5 && deep < (h ? 0.5 : 1.6) && Math.abs(a * out[1] - b * out[0]) < wide / 2) return h ? 1.02 : 0.5; } return 9;
+    }
     const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42) / far(); }
     const h0 = e.way ? 0 : q.plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T);
     for (let i = 0; i <= 24; i++) { const p = q.plan.view.from(at.x - q.x, at.y - q.y, h0 + b.high * i / 24); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return 1; } return 9;
@@ -16912,7 +16917,7 @@ const OVERWORLD = (() => {
   }
   // Before the door of a room, on its step: the way out, with the arrow that points there.
   function drawWayOut(g, e) {
-    const { out, mid } = e.way, on = n => { const p = w.room.plan.view.to((mid.x + out[0] * n) * T, (mid.y + out[1] * n) * T); return { x: w.room.x + p.x, y: w.room.y + p.y }; }, at = on(1), to = on(2), a = Math.atan2(to.y - at.y, to.x - at.x), s = Math.sin(w.dayT * 3) * 2;
+    const at = wayOut(w.room, e, 1), to = wayOut(w.room, e, 2), a = Math.atan2(to.y - at.y, to.x - at.x), s = Math.sin(w.dayT * 3) * 2;
     atSize(g, at.x, at.y, () => { g.font = 'bold 12px sans-serif'; const m = g.measureText(e.name).width + 34, x = at.x, y = at.y + 26; g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(x - m / 2, y - 12, m, 24, 12); g.fill(); g.fillStyle = '#ffe9c4'; g.textBaseline = 'middle'; g.fillText(e.name, x + 8, y + 1); g.textBaseline = 'alphabetic';
       g.save(); g.translate(x - m / 2 + 14 + Math.cos(a) * s, y + Math.sin(a) * s); g.rotate(a); g.beginPath(); g.moveTo(6, 0); g.lineTo(-3, -5); g.lineTo(-3, 5); g.closePath(); g.fill(); g.restore(); });
   }
