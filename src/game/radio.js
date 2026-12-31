@@ -522,7 +522,7 @@ Object.assign(GAME, {
       g.fillStyle = c;
       for (let li = 0; li < wrapped.length; li++) {
         const ly = ty + 9 + li * lineH;
-        if (ly < logTop - 2 || ly > logBottom + 4) continue;
+        if (ly < logTop + 7 || ly > logBottom + 4) continue;   // whole lines only
         g.fillText(wrapped[li], logX, ly);
       }
     }
