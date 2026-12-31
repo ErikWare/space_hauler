@@ -2,13 +2,8 @@
 // At every stop of `shots` in the world's row of LANDS the thing named there lies on a phone's screen as the game itself frames it, clear of the
 // bars above and below and of the small map, and no more than a third of what is seen of it is hidden behind something else or behind the land.
 // A row is [area, x, y of the hero, a thing, what it is to the player]; a thing is an id of the world, a piece of the land, or 'fall'.
-<<<<<<< HEAD
 const { load } = require('./areas_page.js'), { OVERWORLD, LandAreas, HallView, S, run, world, W, H, T } = load(), fails = [], [key = 'mira'] = process.argv.slice(2), V = HallView.turned, U = HallView.UNIT, { shots } = LandAreas.WORLDS[key];
-const BAR = [46, 90], SEEN = 0.5, HIDDEN = 1 / 3;   // px above and below that belong to the bars; how much of a thing must be on the screen; how much of that may be hidden
-=======
-const { load } = require('./areas_page.js'), { OVERWORLD, LandAreas, HallView, run, world, W, H, T } = load(), fails = [], [key = 'mira'] = process.argv.slice(2), V = HallView.turned, U = HallView.UNIT, { shots } = LandAreas.WORLDS[key];
 const BAR = [46, 90], MAP = [W - 108, 142], SEEN = 0.5, HIDDEN = 1 / 3, LOST = 4;   // px above and below that belong to the bars, and the corner of the small map; how much of a thing must be on the screen; how much of that may be hidden; tiles of the ways one thing may hide
->>>>>>> main
 
 // What stands in the way of a look, in units of the scene: boxes and round crowns.
 function blocks(plan) {
@@ -28,15 +23,11 @@ function look([area, x, y, name, what]) {
   const seen = on / pts.length, covered = on ? hid / on : 1; console.log((area + ' ' + x + ',' + y).padEnd(13), what.padEnd(16), Math.round(seen * 100) + ' % on the screen,', Math.round(covered * 100) + ' % of it hidden', JSON.stringify(by));
   if (seen < SEEN) fails.push(who + ': only ' + Math.round(seen * 100) + ' % on the screen'); if (covered > HIDDEN) fails.push(who + ': ' + Math.round(covered * 100) + ' % hidden');
 }
-<<<<<<< HEAD
 if (key !== 'mira') { S.overworld = {}; OVERWORLD.land(S, key); } run(() => !world().fadeDir, 5); for (const row in shots) { console.log(row); if (shots[row].length !== 5) fails.push(row + ' has not five stops'); shots[row].forEach(look); }
-=======
-run(() => !world().fadeDir, 5); for (const row in shots) { console.log(row); if (shots[row].length !== 5) fails.push(row + ' has not five stops'); shots[row].forEach(look); }
 // ── nobody is lost on a way ──
 // Tiles of the ways on which a building or the like hides whoever walks there, knees to head; crowns, which the woods keep off by themselves, are only counted.
 console.log('ways, by what hides them'); for (const [id, d] of Object.entries(LandAreas.WORLDS[key].areas)) { if (d.cave || !d.paths.length) continue; OVERWORLD._goArea(id, ...Object.values(d.ways)[0].out); run(() => false, 0.3); const { plan } = world().room, all = blocks(plan), by = {}; let crowns = 0, tiles = 0;
   for (let y = 1; y < d.h - 1; y++) for (let x = 1; x < d.w - 1; x++) { if (!['dirt', 'stone'].includes(plan.ground(x, y)) || plan.solid(x, y) || world().solid[y * d.w + x]) continue; tiles++; const at = h => V.place((x + 0.5) * T, (y + 0.5) * T, plan.rise(x + 0.5, y + 0.5) + h), low = at(0.35), top = at(1.1), q = all.find(q => !q.open && hitBox(low, q) && hitBox(top, q)); if (q) { const n = q.t.key || q.t.id; by[n] = (by[n] || 0) + 1; } else if (hitLand(low, plan) && hitLand(top, plan)) by['the land'] = (by['the land'] || 0) + 1; else if (all.some(q => q.crown && hitBall(top, q.crown) && hitBall(low, q.crown))) crowns++; }
   console.log(id.padEnd(9) + tiles + ' tiles, crowns ' + crowns, JSON.stringify(by)); for (const n in by) if (by[n] > LOST) fails.push(id + ': ' + n + ' hides ' + by[n] + ' tiles of the ways'); }
 
->>>>>>> main
 console.log(fails.length ? fails.map(f => 'FAIL  ' + f).join('\n') + '\nSHOTS TEST FAILED' : 'SHOTS TEST ALL GREEN'); if (fails.length) process.exitCode = 1;
