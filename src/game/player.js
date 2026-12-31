@@ -1082,7 +1082,7 @@ Object.assign(GAME, {
     const { gold, finds } = this.shipLoot(al);
     for (const what of [...finds.map(item => ({ item })), { credits: gold }])
       s.loot.push({ x: al.x + (rnd() - 0.5) * 24, y: al.y + (rnd() - 0.5) * 24, vx: (rnd() - 0.5) * 24, vy: (rnd() - 0.5) * 24, ...what, t: 0 });
-    toast(al.isLeader ? "ELITE DOWN" : "alien down", al.isLeader ? "#ffb020" : "#e8edf4");
+    toast(al.isLeader ? "ELITE DOWN" : "ship down", al.isLeader ? "#ffb020" : "#e8edf4");
     if (ForgeCombat.getLock().targetId === al.id) ForgeCombat.clearLock();
     if (s.scanActiveId === al.id) s.scanActiveId = null;
     const i = s.aliens.indexOf(al); if (i >= 0) s.aliens.splice(i, 1);

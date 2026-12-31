@@ -52,7 +52,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
 =============================================================================
 -->
 <style>
-  html,body{margin:0;height:100%;background:#05070d;overflow:hidden;
+  html,body{margin:0;height:100%;background:#05070d;overflow:hidden;font-family:ui-monospace,Menlo,Consolas,monospace;
     user-select:none;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;
     -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
   #stage{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;
@@ -148,8 +148,8 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     padding:6px 4px;touch-action:none;position:relative}
   .ghTile:hover{background:#132033}
   .ghTile .ghBadge{width:30px;height:30px;font-size:12px;border-radius:8px}
-  .ghTileName{font-size:8px;line-height:1.15;text-align:center;color:#c7d2e0;max-height:20px;overflow:hidden;
-    word-break:break-all}
+  .ghTileName{font-size:8px;line-height:1.15;text-align:center;color:#c7d2e0;max-height:28px;overflow:hidden;
+    overflow-wrap:anywhere}
   .ghRow{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid #223047;border-radius:9px;
     background:#0e1626;cursor:pointer;touch-action:none}
   .ghRow:hover{background:#132033}
@@ -541,13 +541,9 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     background:#0e1626;font-size:12px}
   .wpRow:hover{background:#132033}
   .wpRow.current{border-color:#2c8b82;background:#0f2028}
-  .wpStName{flex:1;font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wpStName{flex:1;font-size:12px;font-weight:700}
   .wpPlanet{font-size:10px;color:#7f8ea6;flex:none}
   .wpDist{font-size:10px;color:#9aa7b8;flex:none}
-  .wpGateBadge{padding:3px 8px;border-radius:6px;font-size:9px;font-weight:700;letter-spacing:.5px;flex:none}
-  .wpGateBadge.built{background:#1a3a2a;border:1px solid #2a5a34;color:#7bd88f}
-  .wpGateBadge.none{background:#1c2430;border:1px solid #2a3a52;color:#7f8ea6}
-  .wpGateBadge.marked{background:#2a2418;border:1px solid #5a4a2a;color:#ffd27a}
   .wpSubHead{font-size:9px;font-weight:700;letter-spacing:1px;color:#7f8ea6;padding:8px 2px 2px;text-transform:uppercase}
   .wpRow.uncharted{border-style:dashed;border-color:#2a3346}
   .wpRow.uncharted .wpStName{color:#9aa7b8}
@@ -743,12 +739,12 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
 
   /* ---- TITLE screen (boot landing: NEW GAME / LOAD GAME · faction pick ·
      save-slot cards; game/title.js drives the pages) ---- */
-  #titlePanel{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:55;
+  #titlePanel{position:fixed;inset:0;display:none;z-index:55;
     background:linear-gradient(rgba(4,7,14,.5),rgba(3,5,10,.82)),url(sprites/opening_scene.png) center/cover no-repeat,#05070d;
     color:#e8edf4;font-family:ui-monospace,Menlo,Consolas,monospace;
     user-select:none;-webkit-user-select:none;overflow-y:auto}
   #titlePanel.show{display:flex}
-  #titleBox{display:flex;flex-direction:column;align-items:center;gap:18px;padding:30px 40px;max-width:94vw;margin:16px 0;
+  #titleBox{display:flex;flex-direction:column;align-items:center;gap:18px;padding:30px 40px;max-width:94vw;margin:auto;
     border:1px solid #1c3a52;border-radius:16px;background:rgba(6,10,18,.7);
     box-shadow:0 0 60px rgba(87,155,209,.16)}
   #titleLogo{font-size:30px;font-weight:700;letter-spacing:8px;color:#8fd0ff;text-align:center;
@@ -874,9 +870,10 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   /* ---- MOBILE: scrollable tab header so tabs don't wrap and push content off-screen ---- */
   @media(max-width:600px){
     #loHead,#stHead,#drHead,#ftHead,#ctHead,#wpHead,#spHead,#foHead{
-      flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:6px;padding-right:10px}
+      flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:6px;padding-right:10px}
+    :is(#loHead,#stHead,#drHead,#ftHead,#ctHead,#wpHead,#spHead,#foHead)>*{flex:none}
     #loHead .ghSp,#stHead .ghSp,#drHead .ghSp,#ftHead .ghSp,#ctHead .ghSp,#wpHead .ghSp,#spHead .ghSp{display:none}
-    #loHead h1,#stHead h1,#drHead h1,#ftHead h1,#ctHead h1,#wpHead h1,#spHead h1{font-size:12px;white-space:nowrap}
+    #loHead h1,#stHead h1,#drHead h1,#ftHead h1,#ctHead h1,#wpHead h1,#spHead h1{font-size:12px;letter-spacing:1px}
     /* Compact portrait on small phones — slots are in the grid below so no width constraint needed */
     #loPortrait{min-width:94px;max-width:120px}
     #loShipCanvas{width:90px !important;height:90px !important}
@@ -1071,7 +1068,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
       <div id="ftSummary">—</div>
     </div>
     <div class="ghCol" id="ftListWrap">
-      <h2>Drones — drag between wing and hangar · buttons still work</h2>
+      <h2>Drones — drag between wing and hangar, or use the buttons</h2>
       <div id="ftSections">
         <div class="ftSection" id="ftWingSec" data-drop="escort">
           <div class="ftSecHead">Wing · <span id="ftWingCount">0/1</span></div>
@@ -3203,7 +3200,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   // Weapon-type indicator badge, upper-right (below the mini-map disc).
   function weaponBadgeRect() {
     var w = 42 * k, h = 18 * k;
-    return { x: W - 12 * k - w, y: 168 * k, w: w, h: h };
+    return { x: W - 12 * k - w, y: 174 * k, w: w, h: h };
   }
 
   // Warp-gate button — station action row (top-left), sits next to DOCK/FUEL.
@@ -3646,7 +3643,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
 
     // centered category badge
     ctx.globalAlpha = active ? 1 : 0.85;
-    drawBadge(item, cx, cy + 1 * k, r.w * 0.26);
+    drawBadge(item, cx, cy + 4 * k, r.w * 0.23);
     ctx.globalAlpha = 1;
 
     // radial cooldown sweep (active + cooling only)
@@ -20035,7 +20032,7 @@ Object.assign(GAME, {
     const { gold, finds } = this.shipLoot(al);
     for (const what of [...finds.map(item => ({ item })), { credits: gold }])
       s.loot.push({ x: al.x + (rnd() - 0.5) * 24, y: al.y + (rnd() - 0.5) * 24, vx: (rnd() - 0.5) * 24, vy: (rnd() - 0.5) * 24, ...what, t: 0 });
-    toast(al.isLeader ? "ELITE DOWN" : "alien down", al.isLeader ? "#ffb020" : "#e8edf4");
+    toast(al.isLeader ? "ELITE DOWN" : "ship down", al.isLeader ? "#ffb020" : "#e8edf4");
     if (ForgeCombat.getLock().targetId === al.id) ForgeCombat.clearLock();
     if (s.scanActiveId === al.id) s.scanActiveId = null;
     const i = s.aliens.indexOf(al); if (i >= 0) s.aliens.splice(i, 1);
@@ -22631,11 +22628,10 @@ Object.assign(GAME, {
       const planet = s.planets.find(p => p.stationIdx === st.id);
       const planetEl = document.createElement("span"); planetEl.className = "wpPlanet"; planetEl.textContent = planet ? planet.name : "";
       const distEl = document.createElement("span"); distEl.className = "wpDist"; distEl.textContent = distTo(st) + "u";
-      const badge = document.createElement("span"); badge.className = "wpGateBadge built"; badge.textContent = "⌘ READY";
       const jumpBtn = document.createElement("button"); jumpBtn.className = "wpJumpBtn";
       jumpBtn.textContent = "JUMP →"; jumpBtn.dataset.act = "jump"; jumpBtn.dataset.sid = String(st.id);
       if (s.fuel < 50) { jumpBtn.disabled = true; jumpBtn.title = "need 50 fuel to warp"; }
-      row.appendChild(nm); row.appendChild(planetEl); row.appendChild(distEl); row.appendChild(badge); row.appendChild(jumpBtn);
+      row.appendChild(nm); row.appendChild(planetEl); row.appendChild(distEl); row.appendChild(jumpBtn);
       wp.list.appendChild(row);
     }
 
@@ -22649,14 +22645,12 @@ Object.assign(GAME, {
     for (const st of uncharted) {
       const marked = s.markedStations.indexOf(st.id) >= 0;
       const row = document.createElement("div"); row.className = "wpRow uncharted";
-      const nm = document.createElement("span"); nm.className = "wpStName"; nm.textContent = "◌ Uncharted Station";
+      const nm = document.createElement("span"); nm.className = "wpStName"; nm.textContent = "◌ Uncharted";
       const distEl = document.createElement("span"); distEl.className = "wpDist";
       distEl.textContent = distTo(st) + "u · " + bearing(st.pos.x - originX, st.pos.y - originY);
-      const badge = document.createElement("span"); badge.className = "wpGateBadge" + (marked ? " marked" : " none");
-      badge.textContent = marked ? "◎ MARKED" : "UNKNOWN";
       const markBtn = document.createElement("button"); markBtn.className = "wpMarkBtn" + (marked ? " marked" : "");
       markBtn.textContent = marked ? "✓ ON MAP" : "MARK ON MAP"; markBtn.dataset.act = "mark"; markBtn.dataset.sid = String(st.id);
-      row.appendChild(nm); row.appendChild(distEl); row.appendChild(badge); row.appendChild(markBtn);
+      row.appendChild(nm); row.appendChild(distEl); row.appendChild(markBtn);
       wp.list.appendChild(row);
     }
 
@@ -29819,7 +29813,7 @@ Object.assign(GAME, {
     if (cap) {
       const wing = typeof this.escortCap === "function" ? this.escortCap() : FLEET.max;
       let txt = `owned ${s.playerFleet.length}/${DRONES.ownedMax} · wing ${this.escorts(s).length}/${wing}`;
-      txt += ` · reinforce ${netQ}q/${netFly}fly`;
+      if (netQ || netFly) txt += ` · reinforcements ${netQ} waiting, ${netFly} flying`;
       cap.textContent = txt;
     }
 
@@ -32884,9 +32878,14 @@ Object.assign(GAME, {
   _jobProviderLabel(p) {
     return ({ main: "MAIN", station: "STATION", side: "SIDE", open: "OPEN" })[p] || p;
   },
-  _jobPortraitSrc(key) {
-    const e = this._vnAssetEntry(key + "_neutral");
-    return e ? e.src : "";
+  // The face of who gives work, as a square picture. Where the scenes show only a part of a wide painting (pos, zoom), that part.
+  _jobPortrait(key) {
+    const e = this._vnAssetEntry(key + "_neutral"), img = new Image(); if (!e) return img;
+    if (e.zoom) img.onload = () => {
+      img.onload = null; const [px, py] = e.pos.replace("center", "50%").split(" ").map(v => parseFloat(v) / 100), a = img.naturalHeight * 100 / parseFloat(e.zoom.split(" ")[1]);
+      const c = document.createElement("canvas"); c.width = c.height = 192; c.getContext("2d").drawImage(img, (img.naturalWidth - a) * px, (img.naturalHeight - a) * py, a, a, 0, 0, 192, 192); img.src = c.toDataURL("image/jpeg", 0.9);
+    };
+    img.src = e.src; return img;
   },
   _mainContactInfo(s) {
     const fac = (s || this.state).playerFaction || "krag";
@@ -32979,7 +32978,7 @@ Object.assign(GAME, {
     const vn = this._vnSave ? this._vnSave() : null;
     if (provider === "side" || provider === "station") {
       if (!(vn && vn.seen && vn.seen.onb_done))
-        return { state: "idle", held: null, offer: null, note: "Unlocks after the onboarding ladder." };
+        return { state: "idle", held: null, offer: null, note: "Finish your first jobs on the main thread, then there is work here." };
     }
     return { state: "idle", held: null, offer: null, note: provider === "station" ? "No rank job right now." : "No free-lane job right now." };
   },
@@ -33031,9 +33030,8 @@ Object.assign(GAME, {
         card.style.borderColor = ui.sel === c.provider ? c.color : "";
         const face = document.createElement("div"); face.className = "ctFace";
         face.style.boxShadow = "inset 0 0 0 2px " + c.color;
-        const img = document.createElement("img");
+        const img = this._jobPortrait(c.portraitKey);
         img.alt = c.name;
-        img.src = this._jobPortraitSrc(c.portraitKey);
         img.onerror = function () { this.style.display = "none"; };
         face.appendChild(img);
         const nm = document.createElement("div"); nm.className = "ctContactName";
@@ -33588,7 +33586,7 @@ Object.assign(GAME, {
 
       // Portraits resolve
       for (const key of [...Object.keys(RESIDENTS), "station_clerk"]) {
-        const src = this._jobPortraitSrc(key);
+        const { src } = this._vnAssetEntry(key + "_neutral");
         check(!!src && src.indexOf("sprites/") === 0, "portrait path for " + key + ": " + src);
       }
 
@@ -34288,7 +34286,7 @@ Object.assign(GAME, {
       g.fillStyle = c;
       for (let li = 0; li < wrapped.length; li++) {
         const ly = ty + 9 + li * lineH;
-        if (ly < logTop - 2 || ly > logBottom + 4) continue;
+        if (ly < logTop + 7 || ly > logBottom + 4) continue;   // whole lines only
         g.fillText(wrapped[li], logX, ly);
       }
     }
@@ -39269,8 +39267,9 @@ Object.assign(GAME, {
       g.fillText(label, pt.x, pt.y - 14); g.textAlign = "left";
     } else {
       const cx = W / 2, cy = H / 2, a = Math.atan2(pt.y - cy, pt.x - cx);
-      const ex = clamp(cx + Math.cos(a) * W, inset, W - inset);
-      const ey = clamp(cy + Math.sin(a) * H, inset, H - inset);
+      // where the line to it leaves the picture between the instruments above and below
+      const k = Math.min(W / 390, H / 700), top = Math.min(258 * k, H * 0.32), low = H - Math.min(232 * k, H * 0.32), c = Math.cos(a), n = Math.sin(a);
+      const far = Math.min(c ? (cx - inset) / Math.abs(c) : 1e9, n ? (n < 0 ? cy - top : low - cy) / Math.abs(n) : 1e9), ex = cx + c * far, ey = cy + n * far;
       g.globalAlpha = 0.30; g.lineWidth = 1.5;   // faint guide line from just ahead of the ship toward the edge
       g.beginPath(); g.moveTo(cx + Math.cos(a) * 46, cy + Math.sin(a) * 46); g.lineTo(ex - Math.cos(a) * 13, ey - Math.sin(a) * 13); g.stroke();
       g.globalAlpha = 0.9;
@@ -39278,7 +39277,7 @@ Object.assign(GAME, {
       g.beginPath(); g.moveTo(10, 0); g.lineTo(-7, -6); g.lineTo(-7, 6); g.closePath(); g.fill();
       g.restore();
       g.globalAlpha = 0.78; g.font = "bold 9px monospace"; g.textAlign = "center";
-      g.fillText(label, clamp(ex, 30, W - 30), ey < inset + 14 ? ey + 18 : ey - 12);
+      g.fillText(label, clamp(ex, 30, W - 30), ey - 12);
       g.textAlign = "left";
     }
     g.restore();
@@ -71416,8 +71415,7 @@ const STATION_ROOM = (() => {
   // ── the people ──
   function portrait(key) {
     if (!key || HEADLESS) return null;
-    if (!faces[key]) { faces[key] = new Image(); faces[key].src = GAME._jobPortraitSrc(key); }
-    return faces[key];
+    return faces[key] = faces[key] || GAME._jobPortrait(key);
   }
   const deals = f => f.job && (!f.faction || f.faction === (GAME.state.playerFaction || 'krag'));
   const status = f => GAME._providerStatus(f.job, GAME.state.dockStationId);
@@ -71893,7 +71891,7 @@ const TESTER = (() => {
   };
   const CSS = '#testerPage{width:min(340px,84vw);gap:8px}#testerPage .teRow{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #2a3a52;border-radius:12px;background:rgba(10,16,26,.85)}' +
     '#testerPage b{font-size:14px;letter-spacing:1.5px;color:#8fd0ff}#testerPage p{margin:3px 0 7px;font-size:12px;line-height:1.35;color:#9aa7b8}#testerPage .teRow div{display:flex;gap:8px}#testerPage .ghBtn{flex:1;min-height:44px;font-size:13px}' +
-    '#titlePanel.tester{align-items:flex-start}#titlePanel.tester :is(#titleLogo,#titleSub,#titleLegal){display:none}#titlePanel.tester #titleBox{margin:auto;padding:12px 14px}';
+    '#titlePanel.tester :is(#titleLogo,#titleSub,#titleLegal){display:none}#titlePanel.tester #titleBox{padding:12px 14px}';
   // The same page with another address; what else stands in it (v=) stays.
   const open = want => { const q = new URLSearchParams(location.search); for (const k of ['tester', 'qa_land', 'farm']) q.delete(k); for (const k in want) q.set(k, want[k]); location.search = q.toString(); };
   const button = (text, run, go) => { const b = document.createElement('button'); b.className = 'ghBtn' + (go ? ' go' : ''); b.textContent = text; b.addEventListener('click', run); return b; };
@@ -72636,7 +72634,7 @@ Object.assign(GAME, {
     STATION_ROOM.approach(s, near.station, near.dist);
     if (s.atStation) {
       s.dockStationId = near.station.id;
-      if (s.tows.length) { const got = this.depositTows(); if (got.ore || got.mods) { toast(`stored +${got.ore} ore, +${got.mods} salvage`); sfx("sell"); } }
+      if (s.tows.length) { const got = this.depositTows(); if (got.ore || got.mods) { toast("stored " + [got.ore && `+${got.ore} ore`, got.mods && `+${got.mods} salvage`].filter(Boolean).join(", ")); sfx("sell"); } }
       s.hp.hull = Math.min(s.hp.hullMax, s.hp.hull + CONFIG.dockHeal * dt);
       s.hp.armor = Math.min(s.hp.armorMax, s.hp.armor + CONFIG.dockHeal * 0.5 * dt);
       if (s.fuel < 20 && s.credits < 5 && !s.rationsGiven) { s.fuel = Math.min(s.fuelMax, s.fuel + CONFIG.rationFuel); s.fuelOut = false; s.rationsGiven = true; toast("station charity: rations"); sfx("buy"); }

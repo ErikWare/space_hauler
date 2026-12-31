@@ -666,7 +666,7 @@ Object.assign(GAME, {
     STATION_ROOM.approach(s, near.station, near.dist);
     if (s.atStation) {
       s.dockStationId = near.station.id;
-      if (s.tows.length) { const got = this.depositTows(); if (got.ore || got.mods) { toast(`stored +${got.ore} ore, +${got.mods} salvage`); sfx("sell"); } }
+      if (s.tows.length) { const got = this.depositTows(); if (got.ore || got.mods) { toast("stored " + [got.ore && `+${got.ore} ore`, got.mods && `+${got.mods} salvage`].filter(Boolean).join(", ")); sfx("sell"); } }
       s.hp.hull = Math.min(s.hp.hullMax, s.hp.hull + CONFIG.dockHeal * dt);
       s.hp.armor = Math.min(s.hp.armorMax, s.hp.armor + CONFIG.dockHeal * 0.5 * dt);
       if (s.fuel < 20 && s.credits < 5 && !s.rationsGiven) { s.fuel = Math.min(s.fuelMax, s.fuel + CONFIG.rationFuel); s.fuelOut = false; s.rationsGiven = true; toast("station charity: rations"); sfx("buy"); }
