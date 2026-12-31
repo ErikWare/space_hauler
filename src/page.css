@@ -94,8 +94,8 @@
     padding:6px 4px;touch-action:none;position:relative}
   .ghTile:hover{background:#132033}
   .ghTile .ghBadge{width:30px;height:30px;font-size:12px;border-radius:8px}
-  .ghTileName{font-size:8px;line-height:1.15;text-align:center;color:#c7d2e0;max-height:20px;overflow:hidden;
-    word-break:break-all}
+  .ghTileName{font-size:8px;line-height:1.15;text-align:center;color:#c7d2e0;max-height:28px;overflow:hidden;
+    overflow-wrap:anywhere}
   .ghRow{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid #223047;border-radius:9px;
     background:#0e1626;cursor:pointer;touch-action:none}
   .ghRow:hover{background:#132033}
