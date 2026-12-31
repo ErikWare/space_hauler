@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Mira Station</title>
+<title>Stations</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0705; }
@@ -13,7 +13,7 @@
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Mira Station. Tap to walk, tap doors, things and people. Arrow keys or W A S D walk, E uses what is near, M opens the list."></canvas>
+<canvas id="game" aria-label="A station. Tap to walk, tap doors, things and people. Arrow keys or W A S D walk, E uses what is near, M opens the list."></canvas>
 <div id="safe"></div>
 <div id="plain">This page needs WebGL 2, which this browser has not switched on.</div>
 <script>
@@ -24,15 +24,16 @@ const GAME = { state: { credits: 1000, seedBag: {}, planetCargo: {} } }, WRIST =
 <!--SOURCES-->
 <script>
 const FACES = { /*FACES*/ }, faces = {}, said = {}, canvas = document.getElementById('game'), ctx = canvas.getContext('2d', { alpha: false }), S = GAME.state;
+const ASKED = new URLSearchParams(location.search), STATION = STATION_HALLS[ASKED.get('station') || 0], ZOOM = +ASKED.get('zoom');   // zoom: for pictures of whole halls
+if (ZOOM) for (const id in STATION.parts) STATION.parts[id].zoom = ZOOM;
 const line = f => { said[f.id] = (said[f.id] === undefined ? 0 : said[f.id] + 1) % f.lines.length; return f.lines[said[f.id]]; };
 const card = (name, text, choices = [['Close', null]]) => OVERWORLD.say(null, { name, text, choices });
-const OFFERS = { fixer_brek: 'In the game: ten jobs, one after the other.', krag_voss: 'In the game: your main jobs.', mira_hobb: 'In the game: rumours, some marked on your map.', mira_tolva: 'In the game: explains routes and opens the warp map.', mira_jory: 'In the game: drone tips, and opens drones and fleet.' };
-const open = (act, p = MIRA_STATION.places[act], keeper) => { card(p.name.toUpperCase(), (act === 'store' && keeper ? '“' + line(keeper) + '”\n' : '') + 'In the game this opens: ' + p.opens + '.'); };
-const WALK = STATION_WALK.create(MIRA_STATION, {
+const open = (act, p = STATION.places[act], keeper) => { card(p.name.toUpperCase(), (act === 'store' && keeper ? '“' + line(keeper) + '”\n' : '') + 'In the game this opens: ' + p.opens + '.'); };
+const WALK = STATION_WALK.create(STATION, {
   hull: () => 'vulture', mark: () => '!', use: open,
   portrait(key) { if (!key || !FACES[key]) return null; if (!faces[key]) { faces[key] = new Image(); faces[key].src = FACES[key]; } return faces[key]; },
-  talk(n, f) { OVERWORLD.say(n, { name: f.name + (f.sub ? ' · ' + f.sub : ''), text: line(f) + (OFFERS[f.id] ? '\n' + OFFERS[f.id] : ''), choices: [['Leave', null]] }); },
-  button: ['☰ Quick menu', () => card('QUICK MENU', 'In the game this opens the station menus from anywhere. Here:', ['shipbay', 'store', 'jobs', 'warp'].map(a => [MIRA_STATION.places[a].name, () => open(a)]).concat([['Close', null]]))],
+  talk(n, f) { OVERWORLD.say(n, { name: f.name + (f.sub ? ' · ' + f.sub : ''), text: line(f) + (f.job || f.offers ? '\nIn the game: ' + (f.job ? 'jobs' : STATION.places[f.offers].opens) + '.' : ''), choices: [['Leave', null]] }); },
+  button: ['☰ Quick menu', () => card('QUICK MENU', 'In the game this opens the station menus from anywhere. Here:', Object.keys(STATION.places).filter(a => STATION.places[a].tab).slice(0, 4).map(a => [STATION.places[a].name, () => open(a)]).concat([['Close', null]]))],
 });
 
 let sx = 1, sy = 1, ox = 0, oy = 0;
@@ -56,7 +57,7 @@ function frame(t) {
   const t0 = performance.now(); DEMO.step(dt); DEMO.paint(); DEMO.frames.push(performance.now() - t0); if (DEMO.frames.length > 600) DEMO.frames.shift();
 }
 if (!RoomRig.available()) document.getElementById('plain').style.display = 'grid';
-else { addEventListener('resize', fit); fit(); WALK.enter(S, new URLSearchParams(location.search).get('part') || MIRA_STATION.start); requestAnimationFrame(frame); }
+else { addEventListener('resize', fit); fit(); WALK.enter(S, ASKED.get('part') || STATION.start); requestAnimationFrame(frame); }
 </script>
 </body>
 </html>

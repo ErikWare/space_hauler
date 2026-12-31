@@ -30,6 +30,7 @@
   const rail = (k, w, o = {}) => { const n = max(1, round(w / 0.7)); for (let i = 0; i <= n; i++) { const x = (i / n - 0.5) * w; k.rod([x, 0, -0.05], [x, 0.5, -0.05], 0.02, M.black); k.ball(x, 0.52, -0.05, 0.034, M.old); } k.pipe([[-w / 2, 0.49, -0.05], [w / 2, 0.49, -0.05]], 0.024, M.old); k.pipe([[-w / 2, 0.27, -0.05], [w / 2, 0.27, -0.05]], 0.014, M.black); if (o.board) k.box(0, 0, -0.03, w, 0.12, 0.03, M.timber); };
   const hook = (k, x, y, z, s = 1) => { k.box(x, y, z + 0.05 * s, 0.16 * s, 0.16 * s, 0.1 * s, M.hazard, { b: 0.02 }); k.ring([x, y - 0.13 * s, z], 0.1 * s, 0.026 * s, M.steel, { q: qz(-2.2), part: 0.7 }); k.rod([x, y - 0.04 * s, z], [x, y + 0.02, z], 0.03 * s, M.steel); };
 
+  Object.assign(HallRig.BITS, { hanging, sconce, gauge, valve, bottle, mug, crate, barrel, drum, sack, spanner, bench, stool, drone, rail, hook });
   HallRig.piece({
     // ── the hangar ──
     planbench: { name: 'Ship bay', size: [3, 1], tall: 1.4, use: [[0, 1], [1, 1], [2, 1]], make: k => {

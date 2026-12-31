@@ -1,22 +1,23 @@
-// Mira Station's demo, checked: node tools/mira_demo/check_mira.js   (0 = all green)
+// The stations of the demo page, checked: node tools/mira_demo/check_mira.js [station ids; without one all of them, three at a time]   (0 = all green)
 // In every hall: the way from the screen to the floor and back, a cube on a tile, who is drawn over whom round every large thing,
 // and everything by a tap on its picture. Every doorway lies opposite its other side on the plan of the station and is walked
 // through by a tap and with the stick, without coming back by itself. Nothing in the data is missing, every place and person
 // answers, and every walk from the ship takes 8 seconds at most. Plays the page's own code with the real clock steps, without drawing.
-const fs = require('fs'), path = require('path'), vm = require('vm');
+const fs = require('fs'), path = require('path'), vm = require('vm'), { spawn } = require('child_process');
+const asked = process.argv.slice(2).filter(a => /^\d+$/.test(a)); if (asked.length !== 1) return all();
 const HERE = __dirname, MOST = 8, page = fs.readFileSync(path.join(HERE, 'mira_demo.html'), 'utf8');
 const fails = [], ck = (c, m) => { if (!c) fails.push(m); };
 ck(!/<script[^>]+src=|<link|https?:\/\/[^\s"'<>)]+\.(js|css|png|woff)/.test(page), 'the page asks for nothing from outside');
 
 const noop = () => {}, ctx2d = () => new Proxy({}, { get: (o, k) => k in o ? o[k] : k === 'measureText' ? s => ({ width: s.length * 7 }) : k === 'getTransform' ? () => ({ a: 2, d: 2, e: 0, f: 0 }) : k.startsWith('create') ? () => ({ addColorStop: noop }) : noop, set: (o, k, v) => (o[k] = v, true) });
 const canvas = () => ({ width: 780, height: 1688, style: {}, getContext: k => k === '2d' ? ctx2d() : null, addEventListener: noop, getBoundingClientRect: () => ({ width: 390, height: 844 }) });
-const box = { console, performance, URLSearchParams, setTimeout, Image: class {}, innerWidth: 390, innerHeight: 844, devicePixelRatio: 2, location: { search: '' }, getComputedStyle: () => ({}), addEventListener: noop, requestAnimationFrame: noop, document: { createElement: canvas, getElementById: canvas, addEventListener: noop } };
+const box = { console, performance, URLSearchParams, setTimeout, Image: class {}, innerWidth: 390, innerHeight: 844, devicePixelRatio: 2, location: { search: '?station=' + asked[0] }, getComputedStyle: () => ({}), addEventListener: noop, requestAnimationFrame: noop, document: { createElement: canvas, getElementById: canvas, addEventListener: noop } };
 box.window = box.globalThis = box; vm.createContext(box);
 const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).filter(s => !s.startsWith('/* vendor/')), last = scripts.length - 1;
 scripts[last] = 'RoomRig.available = () => true; HallRig.prepareStep = () => 0; HallRig.room = () => null;' + scripts[last];   // the page, without a graphics card
-vm.runInContext(scripts.join('\n;\n') + '\n;globalThis.OUT = { WALK, OVERWORLD, HallRig, HallView, RoomRig, CharRig, RESIDENTS, MIRA_STATION, S, DEMO, input };', box, { timeout: 60000 });
-const { WALK, OVERWORLD, HallRig, HallView, RoomRig, CharRig, RESIDENTS, MIRA_STATION, S, DEMO, input } = box.OUT, { parts, places } = MIRA_STATION, T = 48, DT = 1 / 60, V = HallView.turned;
-const world = () => OVERWORLD._world(), run = (until, most = 30) => { let t = 0; while (t < most && !until()) { DEMO.step(DT); t += DT; } return t; }, still = () => run(() => !world().fadeDir && !WALK.busy(), 5);
+vm.runInContext(scripts.join('\n;\n') + '\n;globalThis.OUT = { WALK, OVERWORLD, HallRig, HallView, RoomRig, CharRig, RESIDENTS, STATION, S, DEMO, input };', box, { timeout: 60000 });
+const { WALK, OVERWORLD, HallRig, HallView, RoomRig, CharRig, RESIDENTS, STATION, S, DEMO, input } = box.OUT, { parts, places } = STATION, T = 48, DT = 1 / 60, V = HallView.turned;
+console.log('── ' + STATION.name); const world = () => OVERWORLD._world(), run = (until, most = 30) => { let t = 0; while (t < most && !until()) { DEMO.step(DT); t += DT; } return t; }, still = () => run(() => !world().fadeDir && !WALK.busy(), 5);
 const enter = (part, what) => { OVERWORLD.release(); input.ax = input.ay = 0; WALK.enter(S, part, what); still(); }, planOf = id => RoomRig.plan(WALK.roomOf(id));
 const stand = (x, y) => { const w = world(); w.player.x = w.room.x + x * T; w.player.y = w.room.y + y * T; w.player.path = null; };   // in tiles
 const pixel = p => { const c = OVERWORLD._cam(); return [(p.x - c.x) * c.z + 195, (p.y - c.y) * c.z + 422]; }, inRoom = p => ({ x: p.x + world().room.x, y: p.y + world().room.y });   // of the picture, on a screen of 390 x 844
@@ -29,8 +30,10 @@ for (const id in parts) {
   for (const t of R.things) { const act = t[3] && t[3].act; if (act && act !== 'talk') ck(places[act], on + 'no place ' + act); if (act) ck(plan.uses.some(u => u.act === act), on + act + ' has no free tile to use it from'); }
   for (const f of R.folk) { const who = f.id ? RESIDENTS[f.id] : f; ck(who && who.name && CharRig.LOOKS[who.look], on + (f.id || f.look) + ' has a name and a look'); ck(who && who.lines && who.lines.length, on + (who && who.name) + ' has something to say'); ck(!f.offers || places[f.offers], on + 'no place ' + f.offers); for (const [x, y] of [...(f.at ? [f.at] : []), ...(f.rounds || [])]) ck(!plan.solid(x, y), on + (f.id || f.name) + ' stands in something at ' + x + ',' + y); }
 }
-ck(['fixer_brek', 'mira_hobb', 'mira_tolva', 'mira_jory', 'krag_voss'].every(id => WALK.targets().some(t => t.id === id)), 'the five named people are there');
-ck(Object.keys(places).every(act => WALK.targets().some(t => t.act === act)), 'every place stands somewhere');
+const folk = Object.values(parts).flatMap(p => p.folk), named = folk.filter(f => f.id).map(f => f.id);
+ck(new Set(named).size === named.length && Object.values(RESIDENTS).filter(r => r.station === +asked[0]).every(r => named.includes(r.key)) && ['station', 'main'].every(job => folk.filter(f => f.job === job).length === 1), 'everybody who lives here is there once, and one foreman: ' + named);
+ck(Object.keys(places).every(act => WALK.targets().some(t => t.act === act) || folk.some(f => f.offers === act)), 'every place stands somewhere, or somebody takes one there');
+ck(folk.some(f => f.keeper && f.id) && parts[STATION.start].ship, 'there is a barkeep, and the ship hangs where one starts');
 
 // ── one plan: no hall over another, and doorways face each other across a short way ──
 const doors = Object.keys(parts).flatMap(id => planOf(id).doors.map(d => ({ from: id, d }))), size = id => [parts[id].map[0].length, parts[id].map.length], onPlan = (id, d) => [parts[id].at[0] + d.mid.x - d.out[0] * 0.5, parts[id].at[1] + d.mid.y - d.out[1] * 0.5];
@@ -70,9 +73,9 @@ ck(off < 0.5, 'screen to floor and back: ' + off.toFixed(3) + ' px'); ck(CharRig
 console.log('there and back: ' + spots + ' spots, at most ' + off.toFixed(4) + ' px; taps: ' + taps + ', the longest way ' + longest.toFixed(1) + ' s; order: ' + round + ' spots round ' + large + ' large things');
 
 // ── walking: where the stick points on the screen, and at one speed over the floor whatever the way ──
-{ let worst = 0, slow = 1e9, fast = 0; for (let i = 0; i < 16; i++) { const a = i / 16 * 2 * Math.PI; enter('cantina'); stand(12, 12); const w = world(), p = w.player; w.npcs.forEach(n => { n.rounds = null; n.path = null; }); w.solid.fill(0); input.ax = Math.cos(a); input.ay = Math.sin(a); for (let k = 0; k < 40; k++) DEMO.step(DT); const s0 = OVERWORLD.drawnAt(p), x0 = p.x, y0 = p.y; for (let k = 0; k < 20; k++) DEMO.step(DT); const s1 = OVERWORLD.drawnAt(p), v = Math.hypot(p.x - x0, p.y - y0) * 3; worst = Math.max(worst, Math.abs(Math.sin(Math.atan2(s1.y - s0.y, s1.x - s0.x) - a))); slow = Math.min(slow, v); fast = Math.max(fast, v); }
+{ let worst = 0, slow = 1e9, fast = 0; for (let i = 0; i < 16; i++) { const a = i / 16 * 2 * Math.PI; enter(STATION.start); stand(parts[STATION.start].start.x, parts[STATION.start].start.y); const w = world(), p = w.player; w.npcs.forEach(n => { n.rounds = null; n.path = null; }); w.solid.fill(0); input.ax = Math.cos(a); input.ay = Math.sin(a); for (let k = 0; k < 40; k++) DEMO.step(DT); const s0 = OVERWORLD.drawnAt(p), x0 = p.x, y0 = p.y; for (let k = 0; k < 20; k++) DEMO.step(DT); const s1 = OVERWORLD.drawnAt(p), v = Math.hypot(p.x - x0, p.y - y0) * 3; worst = Math.max(worst, Math.abs(Math.sin(Math.atan2(s1.y - s0.y, s1.x - s0.x) - a))); slow = Math.min(slow, v); fast = Math.max(fast, v); }
   ck(worst < 0.02, 'the stick points where one goes'); ck(fast - slow < 1.5 && Math.abs(fast - 150) < 2, 'one speed every way: ' + slow.toFixed(1) + ' to ' + fast.toFixed(1)); console.log('walking: 16 ways, ' + slow.toFixed(1) + ' to ' + fast.toFixed(1) + ' px/s, off by ' + (worst * 57.3).toFixed(2) + ' degrees at most');
-  enter('cantina'); OVERWORLD.tap(200, 500, S); OVERWORLD.drag(60, 0); const p = world().player, a = OVERWORLD.drawnAt(p); for (let k = 0; k < 20; k++) DEMO.step(DT); const b = OVERWORLD.drawnAt(p); OVERWORLD.release(); ck(b.x > a.x + 15 && Math.abs(b.y - a.y) < 3, 'a drag to the right walks to the right'); }
+  enter(STATION.start); OVERWORLD.tap(200, 500, S); OVERWORLD.drag(60, 0); const p = world().player, a = OVERWORLD.drawnAt(p); for (let k = 0; k < 20; k++) DEMO.step(DT); const b = OVERWORLD.drawnAt(p); OVERWORLD.release(); ck(b.x > a.x + 15 && Math.abs(b.y - a.y) < 3, 'a drag to the right walks to the right'); }
 
 // ── every doorway of every hall, by a tap on it, with the stick and with a finger that is never lifted ──
 let ways = 0; for (const { from, d } of doors) {
@@ -91,10 +94,16 @@ console.log('doorways: ' + doors.length + ', walked through ' + ways + ' times')
 
 // ── every walk from the ship ──
 const rows = []; for (const t of WALK.targets()) {
-  enter(MIRA_STATION.start); ck(WALK.goTo(t), 'there is a way to ' + t.name); const there = () => t.kind === 'part' ? WALK.part() === t.part && !world().fadeDir : !!world().dlg;
+  enter(STATION.start); ck(WALK.goTo(t), 'there is a way to ' + t.name); const there = () => t.kind === 'part' ? WALK.part() === t.part && !world().fadeDir : !!world().dlg;
   const secs = run(there, 30), d = world().dlg; ck(there(), t.name + ' can be reached'); if (t.kind !== 'part' && d) ck(t.id ? d.npc && d.npc.id === t.id : d.name === t.name.toUpperCase(), t.name + ' is the one who answers'); ck(secs <= MOST, t.name + ' takes ' + secs.toFixed(1) + ' s'); rows.push([t.name, parts[t.part].name, secs]);
   OVERWORLD.hush(); WALK.jump(t); run(() => !WALK.busy() && !world().fadeDir, 3); const e = t.act ? world().E.find(e => e.act === t.act) : t.id ? world().npcs.find(n => n.id === t.id) : null, p = world().player; ck(WALK.part() === t.part && (!e || Math.hypot(e.x - p.x, e.y - p.y) < 48 * 3.6), t.name + ': the list puts one beside it');
 }
 if (process.argv.includes('--table')) for (const [n, part, s] of rows) console.log('| ' + n + ' | ' + part + ' | ' + s.toFixed(1) + ' |');
 console.log('walks from the ship: ' + rows.length + ', longest ' + Math.max(...rows.map(r => r[2])).toFixed(1) + ' s');
-console.log(fails.length ? fails.map(f => 'FAIL  ' + f).join('\n') + '\nMIRA DEMO FAILED (' + fails.length + ')' : 'MIRA DEMO ALL GREEN'); process.exit(fails.length ? 1 : 0);
+console.log(fails.length ? fails.map(f => 'FAIL  ' + f).join('\n') + '\nFAILED (' + fails.length + ')' : 'ALL GREEN'); process.exit(fails.length ? 1 : 0);
+
+async function all() {
+  const ids = asked.length ? asked : Object.keys(vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../src/content/station_halls.js'), 'utf8').replace(/: \w+/g, ': 1') + ';STATION_HALLS')); let bad = 0;
+  await Promise.all([0, 1, 2].map(async () => { for (let id; (id = ids.shift());) await new Promise(done => { const p = spawn(process.execPath, [__filename, id, ...process.argv.slice(2).filter(a => a.startsWith('--'))]); let out = ''; p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d); p.on('close', code => { if (code) bad++; console.log(out.trimEnd()); done(); }); }); }));
+  console.log(bad ? bad + ' STATIONS FAILED' : 'EVERY STATION GREEN'); process.exit(bad ? 1 : 0);
+}

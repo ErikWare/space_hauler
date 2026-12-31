@@ -13,8 +13,9 @@ rigs, `src/game/*_rig.js` | data in, picture out | rigs earlier in the load orde
 `src/game/` | features on GAME | everything above, and each other by name
 `src/main.js` | init, update, draw, boot | everything
 
-- `overworld.js`: planets, walking, rooms on planets. `station_room.js`: which stations have halls, and what a place or person in them opens. `wrist.js`: the wrist console; it only reads state, never changes it. `save.js`: the only reader and writer of save slots.
-- `station_walk.js`: a station of several halls, from data in the form of `mira_station.js`: the way between them, the list, building the next hall ahead. `hall_rig.js`: a hall from its data: floor, walls, doorways (`doors`: side, tile, where to), what is drawn over whom, the picture; `hall_pieces.js`: what stands in it; `hall_light.js`: materials, lamps, shadows.
+- `overworld.js`: planets, walking, rooms on planets. `station_room.js`: what a place or person in a station's halls opens; `content/station_halls.js`: which stations have halls. `wrist.js`: the wrist console; it only reads state, never changes it. `save.js`: the only reader and writer of save slots.
+- `station_walk.js`: a station of several halls, from data in the form of `mira_station.js`: the way between them, the list, building the next hall ahead. `hall_rig.js`: a hall from its data: floor, walls, doorways (`doors`: side, tile, where to), what is drawn over whom, the picture; `hall_pieces.js`: what stands in it; `hall_light.js`: materials, lamps, shadows. `hall_krag.js`: the walls, the outside, the light and the furniture of the Krag stations beside Mira, as rows in `HallRig.WALLS`, `OUTSIDES`, `LIGHTS` and pieces; `hall_folk.js`: how the people there look.
+- A new station: a data file in `content/` like `dusk_station.js`, a line in `station_halls.js`, its people in `residents.js` and `hall_folk.js`, then `tools/mira_demo/check_mira.js <id>`; `tools/mira_demo/portraits.js` takes their portraits.
 - `hall_view.js` alone knows how a turned floor lies on the screen: draw, tap, sort and steer through it. It serves the halls and the open land.
 - `land_rig.js`: open land under the same turned camera: ground, plants, rock, falls, caves.
 - `land_pieces.js`: everything that stands on open land, one row each.
