@@ -568,7 +568,6 @@ const CONFIG = {
   obstacleRamSpeedK: 0.05,     // extra ram damage per u/s of impact speed
   obstacleRamMax: 34,          // ram damage ceiling
   obstacleRamMinSpeed: 90,     // impacts slower than this do no damage (just a bump)
-  siteCollK: 0.4,              // site piece solid-core radius as a fraction of its draw width
   siteMass: 4000,             // pieces collide as effectively immovable walls (ship bounces off)
   // ---- garrison avoidance steering (faction.js reads alien._avoid, sites.js fills it) ----
   // Enemies pursuing the player blend a perpendicular repulsion away from nearby

@@ -94,6 +94,9 @@ function checkSave(file) {
     for (const f of ["field stock", "field salvage"]) if (expected[f] && s.fields.some(q => !q.active && f === "field stock" && q.stock < q.cap)) fail(when, f + ": must start full");
     // a site taken before it had guns never gets them
     for (const t of old.sites || []) if (!t.emp && ids.sites.has(t.id) && G.siteById(t.id).fight.armed && (t.lootScanned || t.chestClaimed || t.clearWave > 0 || !t.guardRecs.some(r => r.alive))) fail(when, "site " + t.id + ": it was cleared, now it has guns");
+    // danger 7 and up holds fortresses since 1.1, but where a player had hurt the two turrets that stood there, those stay
+    for (const t of old.sites || []) { const now = t.emp && t.emp.broken && G.siteById(t.id); if (!now || now.dangerLevel < 7) continue; const touched = t.clearWave > 0 || t.emp.destroyed || Object.keys(t.emp.hurt).length > 0 || t.emp.broken.some(id => !id.startsWith("ruin"));
+      if (!touched && !G.siteIsFortress(now)) fail(when, "site " + t.id + ": nobody had touched it, it should be a fortress"); }
     const seen = old.exploredTiles.filter(t => !s.exploredTiles.has(t)).length;
     if (seen) fail(when, "explored map: " + seen + " tiles lost");
     // the ship starts at the berth it was saved at, wherever that berth is in today's world

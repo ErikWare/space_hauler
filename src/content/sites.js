@@ -20,6 +20,9 @@ const SITE_FIGHT = {
   pair: 20, pairNear: 900,   // the second twin must fall within pair seconds; the clock stands while the ship is further off than pairNear
   crew: 2, brood: 9,         // a hive sends a guard every brood seconds while fewer than crew live
   early: { upTo: 3, guards: [0, 2, 2], hp: 0.8 },   // where a run begins, an armed site has so many guards at danger 1, 2, 3, with so many times the points of a ship there, and not what its type has
+  // Guards have the roles of the player's drones and their outline: the one with number `at` in the garrison, from danger `from` on; all others attack.
+  // shield: gives its shield to the others (faction.js, logi); repair: gives a hurt turret so many points a second within reach, times the strength of the danger, and shoots while there is none
+  roles: { shield: { at: 1, from: 4, pack: 'logi', look: { model: 'drone_tank_t2', width: 74, tag: 'SHIELD', col: '#ffb45e' } }, repair: { at: 2, from: 6, rate: 22, reach: 300, look: { model: 'drone_repair_t2', width: 74, tag: 'REPAIR', col: '#7bd88f' } } },
   sight: 34, memory: 4, sweep: 0.55, dim: 0.5, chain: 0.3,   // sight: half angle of the sweep light; dim: what is left of range and turn without a mast
 };
 
@@ -70,29 +73,33 @@ const SITE_GROUNDS = {
   large: {   // 0 the core, 1 turret and 2 its store side by side, 3 and 4 twins, 5 mast, 6 hive, 7 second turret
     asteroid_cluster: [
       { bodies: [['rock_table', 0, -40, 0.6, 1.35], ['rock_long', 0, -470, 0.1, 0.95], ['rock_table', 226, 256, 0.2, 0.84], ['rock_table', -224, 250, 2.2, 0.84], ['rock_tall', -226, -290, 0.4, 0.95], ['rock_table', 222, -270, 1.3, 0.92], ['rock_ball', 0, 330, 1.7, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 0, 6], [6]] },
+      { bodies: [['rock_table', -110, 110, 2, 1.35], ['rock_long', 100, -280, 2.9, 0.95], ['rock_table', 236, 60, 0.9, 0.84], ['rock_table', -190, 430, 2.7, 0.84], ['rock_tall', -240, -190, 0.9, 0.95], ['rock_table', 160, 330, 0.4, 0.92], ['rock_ball', -60, -470, 0.3, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 0, 6], [6]] },
+      { bodies: [['rock_table', 70, 190, 0.2, 1.35], ['rock_long', -100, -120, 0.3, 0.95], ['rock_table', 238, -90, 2.2, 0.84], ['rock_table', -224, 330, 1.2, 0.84], ['rock_tall', 190, -330, 2.1, 0.95], ['rock_table', -110, -420, 0.5, 0.92], ['rock_ball', 60, 470, 2.6, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 0, 6], [6]] },
     ],
     shipwreck: [
       { bodies: [['rock_table', 0, -30, 0.6, 1.35], ['wreck_mid', 0, -440, 0.1, 1.05], ['rock_table', 226, 250, 0.2, 0.84], ['rock_table', -224, 256, 2.2, 0.84], ['wreck_bow', -232, -250, -0.8, 1], ['wreck_stern', 232, -240, 0.5, 1.02], ['rock_ball', 0, 340, 1.7, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 10, 4], [6]] },
       { bodies: [['rock_table', 30, 60, 1.9, 1.35], ['wreck_mid', -170, -220, 0.25, 1.05], ['rock_table', 236, -170, 0.9, 0.84], ['rock_table', -216, 310, 2.9, 0.84], ['wreck_bow', 70, -410, 0.5, 0.95], ['wreck_stern', 220, 350, -0.4, 1], ['rock_ball', 0, 400, 0.6, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 10, 4], [6]] },
+      { bodies: [['rock_table', 0, 190, 1.1, 1.35], ['wreck_mid', 60, -170, -0.2, 1.05], ['rock_table', -238, -40, 0.3, 0.84], ['rock_table', 238, 20, 2.4, 0.84], ['wreck_bow', -170, -390, 0.6, 1], ['wreck_stern', -190, 430, 0.4, 1.02], ['rock_ball', 200, 400, 1.2, 0.8]], mounts: [[0], [1, -62, 0], [1, 62, 0], [2], [3], [4], [5, 10, 4], [6]] },
     ],
     alien_derelict: [
       { bodies: [['rock_table', 0, -10, 1.2, 1.3], ['temple', 0, -440, 0, 0.95], ['rock_table', 230, 260, 0.2, 0.84], ['rock_table', -228, 250, 2.2, 0.84], ['rock_tall', -236, -230, 0.4, 0.95], ['rock_table', 236, -230, 1.3, 0.9], ['rock_ball', 0, 340, 1.7, 0.8]], mounts: [[0], [1, -64, 92], [1, 64, 92], [2], [3], [4], [5, 0, 6], [6]] },
       { bodies: [['rock_table', -20, 90, 2.1, 1.3], ['temple', -140, -330, 0, 0.95], ['rock_table', 240, -70, 0.7, 0.84], ['rock_table', -230, 340, 2.6, 0.84], ['rock_tall', 180, -360, 1.1, 0.95], ['rock_table', 226, 330, 0.3, 0.9], ['rock_ball', 0, 390, 1.4, 0.8], ['gate', -262, -60, 0, 0.9]], mounts: [[0], [1, -64, 92], [1, 64, 92], [2], [3], [4], [5, 0, 6], [6]] },
+      { bodies: [['rock_table', 0, 160, 0.4, 1.3], ['temple', 40, -250, 0, 0.95], ['rock_table', 238, -40, 2.8, 0.84], ['rock_table', -238, 0, 1.5, 0.84], ['rock_tall', -230, -330, 1.7, 0.95], ['rock_table', 210, 420, 0.9, 0.9], ['rock_ball', -190, 390, 0.5, 0.8]], mounts: [[0], [1, -64, 92], [1, 64, 92], [2], [3], [4], [5, 0, 6], [6]] },
     ],
   },
 };
 
 // Strength by danger. parts: a kind for each mount of the ground, null leaves its rock bare. links: [from, to], numbers of parts; what a
-// link does is set by the kind it starts from (site_fight.js, FEEDS).
+// link does is set by the kind it starts from (site_fight.js, FEEDS). tough: times the points of its parts; fierce: times their damage; gun: that of the light gun once more.
 const SITE_ARMS = [
-  { upTo: 2, ground: 'small', arms: [{ parts: ['launcher'], links: [] }, { parts: ['ion'], links: [] }, { parts: ['flak'], links: [] }] },
-  { upTo: 4, ground: 'small', arms: [{ parts: ['launcher', 'generator'], links: [[1, 0]] }, { parts: ['ion', 'generator'], links: [[1, 0]] }] },
-  { upTo: 6, ground: 'mid', arms: [
+  { upTo: 2, ground: 'small', tough: 1, fierce: 1, gun: 1, arms: [{ parts: ['launcher'], links: [] }, { parts: ['ion'], links: [] }, { parts: ['flak'], links: [] }] },
+  { upTo: 4, ground: 'small', tough: 1, fierce: 1, gun: 1, arms: [{ parts: ['launcher', 'generator'], links: [[1, 0]] }, { parts: ['ion', 'generator'], links: [[1, 0]] }] },
+  { upTo: 6, ground: 'mid', tough: 1, fierce: 1, gun: 1, arms: [
     { parts: ['launcher', 'mast', 'flak', null], links: [[1, 0], [1, 2]] },
     { parts: ['ion', 'twin', 'flak', 'twin'], links: [[1, 0], [3, 0]] },
     { parts: ['launcher', 'generator', 'flak', 'mast'], links: [[1, 0], [3, 2]] },
     { parts: ['ion', 'generator', 'launcher', 'silo'], links: [[1, 0], [3, 2]] }] },
-  { upTo: 9, ground: 'large', arms: [
+  { upTo: 9, ground: 'large', tough: 8, fierce: 7, gun: 5, arms: [
     { parts: ['core', 'launcher', 'silo', 'twin', 'twin', 'mast', 'hive', 'ion'], links: [[3, 1], [4, 1], [5, 1], [5, 7], [2, 1], [0, 3], [0, 4], [0, 5], [0, 6], [0, 2]] },
     { parts: ['core', 'launcher', 'silo', 'twin', 'twin', 'mast', 'hive', 'flak'], links: [[3, 1], [4, 1], [5, 1], [5, 7], [2, 1], [0, 3], [0, 4], [0, 5], [0, 6], [0, 2]] }] },
 ];
@@ -142,6 +149,16 @@ const SITE_THINGS = {
   vein: { name: 'VEIN', reach: 420, sign: 'TAP TO MINE', line: 'There is ore in the rock: tap the vein', rocks: 3, says: ['The vein breaks open. Tow the ore home.'] },
 };
 
+// Jobs at these sites, offered at stations (game/site_quests.js). share: how often a board has one. suits: the highest danger offered is one above the
+// highest the player has been to, and at most base + the ship's points (shield, armour, hull) / points.
+// spare: so far below that, for all its places, because a site without guns has more guards. pay: credits, times the loot factor of the danger. near: one of so many nearest. %name: the site.
+const SITE_QUESTS = {
+  share: 0.45, suits: { base: 1.7, points: 1250 },
+  raze: { near: 3, pay: 2400, title: 'FORTRESS: %name', text: 'Something has made a fortress of %name (danger %danger). It opens its core only when everything else there is down. Bring it down, then come back for your pay.' },
+  core: { near: 3, pay: 3200, chase: { n: 3, speed: 1.25 }, title: 'STEAL THE CORE: %name', text: 'We want the core of %name (danger %danger). Bring the fortress down, take what is left of the core in tow and bring it to any station. What is left of the hive will come after you: it turns back at its limit.' },
+  beacons: { n: 3, spare: 1, pay: 500, title: 'THREE BEACONS', text: 'Three old beacons sleep out here (danger %danger at most). Wake all three and their bearings cross at a place that is on no chart. Go and see what it is.' },
+};
+
 // Names: every pair of first and second is one, no site shares it (game/site_log.js). No list may have a multiple of 7 entries.
 const SITE_NAMES = {
   asteroid_cluster: { say: 'The %1 %2',
@@ -169,4 +186,4 @@ const SITE_LORE = {
     quiet: ['The lamps beside it are lit fresh every day.', 'It is warm to the touch.', 'Something in it breathes, very slowly.', 'Radios go quiet near it.', 'It has turned a little since last year.', 'There is one more lamp than there was.', 'Nothing grows on it and nothing rots in it.', 'Sit still long enough and it looks back.', 'The bones are polished. Somebody does that.', 'It only opens for those who ask.'],
     armed: ['It does not like to be looked at.', 'Its eye is open, and it is armed.', 'What guards it has never slept.', 'It lets dust in, and nothing else.', 'Come in peace or not, it is the same to the guns.', 'The last ones who knocked are still out there.', 'It was built to keep something. It still does.', 'It counts to three before it fires.'] },
 };
-if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_SPAN, SITE_SHIPS, SITE_GROUNDS, SITE_ARMS, SITE_QUIET, SITE_ARMED, SITE_NAMES, SITE_LORE, SITE_PAY, SITE_THINGS };
+if (typeof module !== 'undefined' && module.exports) module.exports = { SITE_FIGHT, SITE_SPAN, SITE_SHIPS, SITE_GROUNDS, SITE_ARMS, SITE_QUIET, SITE_ARMED, SITE_NAMES, SITE_LORE, SITE_PAY, SITE_THINGS, SITE_QUESTS };
