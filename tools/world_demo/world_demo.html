@@ -2784,13 +2784,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
       wood: {
         name: 'The Ember Wood', about: 'It crackles, very quietly, on all sides.', at: [-22, -80], w: 50, h: 60, seed: 48, rim: 16, sight: [-12, -12, 60, 70], top: 1.4,
         rects: [['^', 22, 0, 49, 7], ['^', 0, 0, 5, 34], ['=', 19, 25, 23, 27]], stairs: [],
-        streams: [[1.1, [21, 8.4], [20.6, 18], [21, 30], [18, 38]], [3, [13, 41], [17, 42]]], paths: [
+        streams: [[1.1, [21, 8.4], [20.6, 18], [21, 30], [20, 38], [18.6, 42]], [2.7, [12.6, 43.2], [16.4, 43.8]]], paths: [
           ['dirt', 0.9, [16.5, -16], [16.5, 8], [14, 18], [15, 26.5], [26, 26.5], [31, 34], [33, 46], [32.5, 76]], ['dirt', 0.9, [32, 43], [40, 44.5], [66, 44.5]], ['dirt', 0.8, [27, 27.6], [36, 21], [40.5, 13]], ['dirt', 0.8, [32.8, 47], [24, 48], [17, 47.6]], ['dirt', 0.6, [36, 21.4], [43, 27], [44, 32]],
         ],
         ways: { north: { at: [15, 0, 17, 0], to: 'kilns', into: 'south', out: [16, 3] }, east: { at: [49, 43, 49, 45], to: 'road', into: 'west', out: [46, 44] }, south: { at: [31, 59, 33, 59], to: 'home', into: 'wood', out: [32, 56] } },
         kept: [['lm_cinder_statue', 15, 37], ['door_ruin1', 40, 11], ['relic_7', 9, 22]], clear: [[10, 32, 20, 48], [37, 8, 44, 15], [40, 30, 47, 37], [7, 19, 11, 24]],
         things: [
-          ...lamps([18, 6], [30, 54], [35, 42], [18, 24], [46, 42], [38, 14]), sign(35, 48, '↗ Kiln flats   ↘ The slag stair   ↙ Home'), ['parapet', 19, 24], ['parapet', 19, 28, { kind: 1 }], ['bench', 20, 46], ['camp', 43, 33], chest(45, 34), ['stump', 42, 35], ['stump', 26, 40], ['fire_cactus', 26, 18, CACTUS], ['bush', 11, 27, POD], ['bush', 12, 29, POD], ore(9, 12), ore(47, 11, 1), rock('columns', 10, 9, 0), rock('columns', 11, 11, 2), chest(6, 53), ['stock', 8, 54, { kind: 2 }], chest(11, 44), ['torch', 12, 39], ['torch', 19, 39],
+          ...lamps([18, 6], [30, 54], [35, 42], [18, 24], [46, 42], [38, 14]), sign(35, 48, '↗ Kiln flats   ↘ The slag stair   ↙ Home'), ['parapet', 19, 24], ['parapet', 19, 28, { kind: 1 }], ['bench', 20, 46], ['camp', 43, 33], chest(45, 34), ['stump', 42, 35], ['stump', 26, 40], ['fire_cactus', 26, 18, CACTUS], ['bush', 11, 27, POD], ['bush', 12, 29, POD], ore(9, 12), ore(47, 11, 1), rock('columns', 10, 9, 0), rock('columns', 11, 11, 2), chest(6, 53), ['stock', 8, 54, { kind: 2 }], chest(8, 45), ['torch', 12, 39], ['torch', 19, 39],
         ],
         woods: [...grow([...back(50, 60), ...front(50, 60)], 0.44), [0, 0, 5, 34, 0.4, SPIRES, 0.6], [22, 0, 49, 7, 0.36, SPIRES, 0.6], [6, 1, 49, 59, 0.24, ['ember_tree', 'ember_tree', 'ember_tree', 'thorn', 'char_spire'], 1.1], [6, 1, 49, 59, 0.16, ['fern', 'fern', 'sedge', 'wild'], 0.3], [6, 8, 26, 50, ...CRUST]],
       },
