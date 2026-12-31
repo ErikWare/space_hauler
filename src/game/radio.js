@@ -515,7 +515,7 @@ Object.assign(GAME, {
       const wrapped = this._radioWrap(g, ln.text, maxTextW);
       const blockH = wrapped.length * lineH + 2;
       ty -= blockH;
-      if (ty + blockH < logTop) break;
+      if (ty < logTop && i < entries.length - 1) break;   // an older one whole or not at all
       g.globalAlpha = fade;
       let c = ln.col || "#f0f4fa";
       if (c === "#c8d0dc" || c === "#9aa7b8" || c === "#5a6578" || c === "#7f8ea6") c = "#f0f4fa";
