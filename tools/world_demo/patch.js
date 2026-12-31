@@ -95,7 +95,7 @@ const MIRA_CAVE = {
   things: [
     ['sill', 7, 23, { act: 'out' }], ['torch', 5, 20], ['stock', 10, 20, { kind: 1 }], ['fang', 10, 21, { kind: 0 }], ['ore', 6, 19, { kind: 0, find: { kind: 'node', node: 'ore', name: 'Ore' } }],
     ['fang', 7, 12, { kind: 1 }], ['fang', 22, 16, { kind: 0 }], ['fang', 12, 16, { kind: 1 }], ['ore', 8, 11, { kind: 0, find: { kind: 'node', node: 'ore', name: 'Ore' } }], ['ore', 21, 12, { kind: 1, find: { kind: 'node', node: 'ore', name: 'Ore' } }],
-    ['crystals', 7, 16, { kind: 0, find: { kind: 'node', node: 'crystal', name: 'Crystal' } }], ['crystals', 23, 14, { kind: 1, find: { kind: 'node', node: 'crystal', name: 'Crystal' } }], ['torch', 15, 12],
+    ['crystals', 7, 16, { kind: 0, find: { kind: 'node', node: 'crystal', name: 'Crystal' } }], ['crystals', 23, 14, { kind: 1, find: { kind: 'node', node: 'crystal', name: 'Crystal' } }], ['torch', 15, 11],
     ['ore', 17, 9, { kind: 0, find: { kind: 'node', node: 'ore', name: 'Ore' } }], ['ore', 18, 9, { kind: 1, find: { kind: 'node', node: 'ore', name: 'Ore' } }],
     ['chest', 18, 3, { find: { kind: 'chest', name: 'Chest' } }], ['glyph', 21, 4, { find: { kind: 'relic', name: 'Glyph Stone' } }], ['crystals', 16, 3, { kind: 1, find: { kind: 'node', node: 'crystal', name: 'Crystal' } }], ['crystals', 15, 5, { kind: 0, find: { kind: 'node', node: 'crystal', name: 'Crystal' } }], ['fang', 22, 6, { kind: 1 }],
   ],

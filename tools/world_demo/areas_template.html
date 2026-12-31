@@ -12,7 +12,9 @@
   #safe { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   #numbers { position: fixed; left: calc(12px + env(safe-area-inset-left)); top: calc(100px + env(safe-area-inset-top)); margin: 0; padding: 8px 12px; border-radius: 10px; background: rgba(12,12,16,.82); color: #f0dfbb; font: 600 13px/1.5 -apple-system, sans-serif; white-space: pre; pointer-events: none; }
   #again { position: fixed; left: calc(12px + env(safe-area-inset-left)); top: calc(226px + env(safe-area-inset-top)); min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: rgba(12,12,16,.82); color: #ffb09a; font: 600 13px -apple-system, sans-serif; }
-  #numbers[hidden], #again[hidden] { display: none; }
+  #places { position: fixed; left: calc(12px + env(safe-area-inset-left)); right: 12px; top: calc(280px + env(safe-area-inset-top)); }
+  #places a { display: inline-block; margin: 0 4px 8px 0; padding: 14px 14px; border-radius: 10px; background: rgba(12,12,16,.82); color: #ffd98a; font: 600 13px/16px -apple-system, sans-serif; text-decoration: none; }
+  #numbers[hidden], #again[hidden], #places[hidden] { display: none; }
   #plain { position: fixed; inset: 0; display: none; place-items: center; padding: 24px; text-align: center; color: #f0dfbb; font: 500 16px/1.4 -apple-system, sans-serif; }
 </style>
 </head>
@@ -20,13 +22,14 @@
 <canvas id="game" aria-label="The planet Mira in areas: home, the road, the town, a wild wood to build on, and wild land without end north of the road. Tap to walk, tap people, doors and things, tap the small map for the whole land. Arrow keys or W A S D walk, E uses what is near."></canvas>
 <div id="safe"></div>
 <pre id="numbers" hidden></pre>
+<div id="places" hidden></div>
 <button id="again" hidden>Start all over</button>
 <div id="plain">This page needs WebGL 2, which this browser has not switched on.</div>
 <script>
 // What the walking code asks of the game around it, in its smallest form.
 const HEADLESS = false, CONFIG = { W: 390, H: 700, EDGE: { l: 0, r: 0, t: 0, b: 0 } }, input = { ax: 0, ay: 0, dock: false };
 // What was done here before, or a new start with enough to try the wood: gold, and ore and crystal for sprinklers.
-const KEPT = 'mira-areas', SAVED = (() => { try { return JSON.parse(localStorage.getItem(KEPT)); } catch (e) { return null; } })();
+const KEPT = 'mira-areas', PLACE = new URLSearchParams(location.search).get('at'), SAVED = PLACE ? null : (() => { try { return JSON.parse(localStorage.getItem(KEPT)); } catch (e) { return null; } })();
 const GAME = { state: SAVED ? SAVED.state : { credits: 60000, seedBag: { carrot: 60, grain: 60, tomato: 60 }, planetCargo: { ore: 120, crystal: 60 } } }, WRIST = { isOpen: () => false, close() {}, toggle() { card('CONSOLE', 'In the game: the wrist console, with ship, quests, hold, fleet and map.'); } };
 </script>
 <!--SOURCES-->
@@ -35,7 +38,8 @@ const GAME = { state: SAVED ? SAVED.state : { credits: 60000, seedBag: { carrot:
 </script>
 <script>
 LandAreas.WORLDS.mira = MIRA_AREAS;
-const FACES = { /*FACES*/ }, canvas = document.getElementById('game'), ctx = canvas.getContext('2d', { alpha: false }), S = GAME.state, numbers = document.getElementById('numbers'), again = document.getElementById('again');
+const FACES = { /*FACES*/ }, canvas = document.getElementById('game'), ctx = canvas.getContext('2d', { alpha: false }), S = GAME.state, numbers = document.getElementById('numbers'), again = document.getElementById('again'), places = document.getElementById('places');
+places.innerHTML = Object.keys(PLACES).map(k => '<a href="?at=' + k + '">' + PLACES[k][0] + '</a>').join(' ');
 let over = false; again.onclick = () => { over = true; localStorage.removeItem(KEPT); location.reload(); };
 
 let sx = 1, sy = 1, ox = 0, oy = 0;
@@ -45,7 +49,7 @@ function fit() {                                                     // as the g
   sx = w * dpr / CONFIG.W; sy = h * dpr / CONFIG.H; ox = l * dpr; oy = t * dpr; CONFIG.EDGE = { l: ox / sx, r: r * dpr / sx, t: oy / sy, b: b * dpr / sy };
 }
 const at = e => { const dpr = Math.min(2, devicePixelRatio || 1); return [(e.clientX * dpr - ox) / sx, (e.clientY * dpr - oy) / sy]; };
-canvas.addEventListener('pointerdown', e => { const [x, y] = at(e); if (x < 180 && y < 44) numbers.hidden = again.hidden = !numbers.hidden; else OVERWORLD.tap(x, y, S); });
+canvas.addEventListener('pointerdown', e => { const [x, y] = at(e); if (x < 180 && y < 44) numbers.hidden = again.hidden = places.hidden = !numbers.hidden; else OVERWORLD.tap(x, y, S); });
 canvas.addEventListener('wheel', e => { e.preventDefault(); input.zoomEdge = e.deltaY < 0 ? 1 : -1; }, { passive: false });
 const down = {}, KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
 const steer = () => { input.ax = input.ay = 0; for (const k in down) if (down[k] && KEYS[k]) { input.ax += KEYS[k][0]; input.ay += KEYS[k][1]; } };
@@ -54,10 +58,11 @@ addEventListener('keyup', e => { delete down[e.code]; steer(); }); addEventListe
 
 const DEMO = window.DEMO = { frames: [], held: false, last: 0,
   // the game's own save holds S.overworld as it is; here it goes where this page finds it again, with the spot the hero is on
-  keep() { const w = OVERWORLD._world(); if (over || !w || !w.room || !w.room.area || w.fadeDir) return; try { localStorage.setItem(KEPT, JSON.stringify({ state: S, at: [w.room.area, w.player.x / 48 - 0.5, w.player.y / 48 - 0.5] })); } catch (e) { /* no room or not allowed: the page plays on */ } },
+  keep() { const w = OVERWORLD._world(); if (over || PLACE || !w || !w.room || !w.room.area || w.fadeDir) return; try { localStorage.setItem(KEPT, JSON.stringify({ state: S, at: [w.room.area, w.player.x / 48 - 0.5, w.player.y / 48 - 0.5] })); } catch (e) { /* no room or not allowed: the page plays on */ } },
   step(dt) { OVERWORLD.tick(dt, S); },
   paint() { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0b0c09'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.setTransform(sx, 0, 0, sy, ox, oy); OVERWORLD.draw(ctx, S); } };
 // A tap on the clock shows what the page costs, measured over two seconds at a time.
+const visit = ([, id, x, y, jobs]) => { const { sv, def } = OVERWORLD._world(); if (jobs === 'done') for (const q in def.quests) sv.quests[q] = 2; if (jobs === 'core') sv.quests.q_core_mira = 1; OVERWORLD._goArea(id, x, y); };   // a place of the address: a new start, and nothing of it is kept
 let spent = { t: 0, work: 0, drawn: [] }, first = 0;
 function count(t, ms, drew) {
   if (!first && drew && OVERWORLD._world().room.pics.r) first = t; spent.work += ms; if (drew) spent.drawn.push(ms); if (t - spent.t < 2000) return; const sec = (t - spent.t) / 1000, q = spent.drawn.sort((a, b) => a - b), pics = OVERWORLD._world().room.pics.r, at = k => (q[Math.floor(q.length * k)] || 0).toFixed(1);
@@ -69,7 +74,7 @@ function frame(t) {
   const t0 = performance.now(), due = OVERWORLD.due(t); DEMO.step(dt); if (due) DEMO.paint(); const ms = performance.now() - t0; DEMO.frames.push(ms); if (DEMO.frames.length > 600) DEMO.frames.shift(); count(t, ms, due);
 }
 if (!RoomRig.available()) document.getElementById('plain').style.display = 'grid';
-else { addEventListener('resize', fit); fit(); OVERWORLD.land(S, 'mira'); if (SAVED) OVERWORLD._goArea(...SAVED.at); requestAnimationFrame(frame); setInterval(DEMO.keep, 3000); addEventListener('pagehide', DEMO.keep); }
+else { addEventListener('resize', fit); fit(); OVERWORLD.land(S, 'mira'); if (PLACES[PLACE]) visit(PLACES[PLACE]); if (SAVED) OVERWORLD._goArea(...SAVED.at); requestAnimationFrame(frame); setInterval(DEMO.keep, 3000); addEventListener('pagehide', DEMO.keep); }
 </script>
 </body>
 </html>

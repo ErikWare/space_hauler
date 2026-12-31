@@ -1,5 +1,6 @@
-// areas.js — Mira as bare areas, to walk through and to measure: her home land with today's tile numbers, the road, the town, a wild
-// wood to claim and build on, and north of the road wild land without end (src/game/land_wilds.js).
+// areas.js — Mira as bare areas, to walk through and to measure: her home land with today's tile numbers, the road, the town, the falls with
+// everything there is to explore, a wild wood to claim and build on, and north of the road wild land without end (src/game/land_wilds.js).
+// The page of areas goes straight to a place of PLACES: areas_demo.html?at=vault.
 // Nothing of it is in the game. The layout: src/game/land_areas.js.
 const bare = (w, h, set = []) => Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (set.find(([, a, b, c, d]) => x >= a && y >= b && x <= c && y <= d) || '.')[0]).join(''));
 const TREES = ['oak', 'pine', 'birch', 'bush', 'fern'];
@@ -41,12 +42,48 @@ const MIRA_AREAS = {
     // The town round its square, everything under the name it has today.
     town: {
       id: 'town', name: 'Mira Town', world: 'mira', at: [262, 36], w: 64, h: 56, seed: 23, rim: 16, sight: [-12, -12, 70, 62], rows: bare(64, 56), stairs: [],
-      streams: [], paths: [['dirt', 1.1, [-16, 28.5], [20, 28.5]], ['stone', 4.2, [27, 28.5], [38, 28.5]], ['stone', 1, [32.5, 28], [32.5, 20]], ['dirt', 0.8, [38, 28.5], [52, 28.5]], ['dirt', 0.8, [32.5, 30], [32.5, 41]], ['dirt', 0.8, [24, 41], [42, 41]], ['dirt', 0.8, [14, 28.5], [14, 23]]],
-      ways: { west: { at: [0, 27, 0, 29], to: 'road', into: 'east', out: [3, 28] } },
+      streams: [], paths: [['dirt', 1.1, [-16, 28.5], [20, 28.5]], ['stone', 4.2, [27, 28.5], [38, 28.5]], ['stone', 1, [32.5, 28], [32.5, 20]], ['dirt', 0.8, [38, 28.5], [80, 28.5]], ['dirt', 0.8, [32.5, 30], [32.5, 41]], ['dirt', 0.8, [24, 41], [42, 41]], ['dirt', 0.8, [14, 28.5], [14, 23]]],
+      ways: { west: { at: [0, 27, 0, 29], to: 'road', into: 'east', out: [3, 28] }, east: { at: [63, 27, 63, 29], to: 'falls', into: 'west', out: [60, 28] } },
       kept: [['hall', 32, 19, { piece: 'hall' }], ['guild', 24, 22, { piece: 'guild' }], ['cantina', 41, 22, { piece: 'cantina' }], ['h6', 48, 26, { piece: 'forge' }], ['h1', 14, 21, { piece: 'cottage_1' }], ['h2', 52, 26, { piece: 'cottage_2' }], ['h3', 24, 39, { piece: 'cottage_3' }], ['h4', 32, 43, { piece: 'cottage_1' }], ['h5', 41, 39, { piece: 'cottage_2' }], ['town_stall', 37, 30, { piece: 'stall' }]],
       spots: { 1: [[48, 28], [44, 28]], 2: [[24, 25], [28, 29]], 3: [[32, 22], [34, 28]], 4: [[30, 30], [36, 27], [32, 34]], 5: [[41, 25], [38, 31]], 8: [[42, 42], [26, 41], [20, 28]] },
       things: [['lamp', 28, 24], ['lamp', 37, 24], ['lamp', 28, 33], ['lamp', 37, 33], ['well', 27, 31], ['bench', 36, 33], ['oak', 30, 25], ['stock', 44, 21], ['lamp', 12, 30], ['stock', 50, 24], ['flowers', 29, 21], ['flowers', 35, 21], ['flowers', 30, 32], ['flowers', 35, 32], ['workbench', 46, 28], ['pickup', 26, 26], ['van', 40, 25], ['rover', 45, 24], ['tractor', 21, 41], ['stall', 29, 35, { turn: 1 }], ['sign', 21, 30], ['great_oak', 18, 35], ['scarecrow', 27, 44], ['dry_well', 46, 36], ['gate', 14, 25], ['fence', 12, 25], ['fence', 11, 25], ['fence', 16, 25], ['fence', 17, 25], ['ruin', 50, 35], ['relay', 54, 18], ['workbench', 20, 21]],
       woods: [[-15, -15, 79, 9, 0.45, TREES], [-15, 46, 79, 71, 0.45, TREES], [-15, 10, 8, 45, 0.35, TREES, 1], [58, 10, 79, 45, 0.45, TREES], [0, 0, 63, 55, 0.08, ['wild', 'sedge', 'fern'], 0.3]],
     },
+    // The patch's bluff and falls (patch.js) as a place to explore: the digging behind the water and today's four doors under the cliff,
+    // a landmark and an outlook on top, and three chests off every path: at a camp, by the pool, in the thicket past the wreck.
+    falls: {
+      id: 'falls', name: 'The falls', about: 'Old ways lead under the hill.', world: 'mira', at: [326, 33], seed: 5, w: 40, h: 40, top: 1.7, rim: 16, sight: [-12, -16, 44, 43], outlook: [16.5, 7, 1.9, 0.72, 300],
+      rows: MIRA_PATCH.rows.map(q => q.replace(/f/g, '.')), stairs: MIRA_PATCH.stairs, peaks: MIRA_PATCH.peaks, falls: MIRA_PATCH.falls, streams: MIRA_PATCH.streams, start: { x: 4, y: 31 },
+      paths: [
+        ['dirt', 0.8, [-16, 31.5], [6, 31.5], [12, 30], [13.4, 26], [15.4, 22.6], [18.4, 21.7], [20.5, 21]], ['stone', 1, [20.5, 21], [20.5, 9]], ['stone', 0.7, [20.5, 6], [20.5, 3.4]], ['dirt', 0.6, [20.5, 4], [25.5, 4.4]], ['dirt', 0.55, [20, 4], [17.4, 5.6]],
+        ['dirt', 0.6, [13.4, 23.6], [11.4, 21.6], [9.4, 19], [8.7, 16.4], [9.8, 13], [11, 10.6]], ['dirt', 0.7, [20.5, 12.6], [27, 11], [31, 8.4], [36.5, 9]], ['dirt', 0.6, [27, 11], [31.5, 14.6]], ['dirt', 0.6, [12, 30], [17, 33.4], [24, 33]],
+      ],
+      ways: { west: { at: [0, 30, 0, 32], to: 'town', into: 'east', out: [3, 31] }, digging: { at: [10, 9, 11, 9], to: 'digging', into: 'out', out: [10, 10] } },
+      kept: [['door_cave1', 30, 6], ['door_cave2', 36, 7], ['door_ruin1', 31, 13], ['door_wreck1', 25, 32], ['lm_mira_ring', 26, 3], ['relic_4', 17, 5], ['relic_6', 37, 19]],
+      things: [
+        ['lamp', 17, 4], ['bush', 23, 3], ['bench', 16, 7, { turn: 1 }], ['lamp', 22, 11], ['sign', 18, 22], ['parapet', 18, 20, { turn: 1, kind: 0 }], ['parapet', 22, 20, { turn: 1, kind: 1 }], ['lamp', 22, 22], ['mouth', 10, 9], ['boulder', 13, 12, { kind: 0 }], ['lamp', 28, 8],
+        ['camp', 7, 15], ['chest', 6, 17, { turn: 1, find: { kind: 'chest', name: 'Chest' } }], ['chest', 17, 10, { find: { kind: 'chest', name: 'Chest' } }], ['chest', 36, 36, { find: { kind: 'chest', name: 'Chest' } }], ['stump', 10, 17], ['stump', 34, 36],
+        ['bush', 11, 14, { kind: 1, find: { kind: 'node', node: 'berry', name: 'Berry bush' } }], ['boulder', 9, 11, { kind: 2, find: { kind: 'node', node: 'rock', name: 'Rock' } }], ['boulder', 28, 35, { kind: 1, find: { kind: 'node', node: 'rock', name: 'Rock' } }],
+      ],
+      woods: [
+        [-15, -15, 55, 0, 0.42, ['pine', 'pine', 'pine', 'bush', 'oak']], [-15, 1, -1, 23, 0.42, ['pine', 'pine', 'bush']], [-15, 24, -1, 55, 0.5, ['pine', 'oak', 'oak', 'bush'], 1], [40, 1, 55, 55, 0.5, ['pine', 'oak', 'oak', 'birch', 'bush'], 0.4], [0, 41, 39, 55, 0.45, ['oak', 'pine', 'bush']],
+        [0, 1, 11, 7, 0.4, ['pine', 'oak', 'bush', 'fern'], 0.5], [28, 1, 39, 4, 0.5, ['pine', 'oak', 'bush'], 1], [3, 10, 8, 13, 0.5, ['oak', 'pine', 'birch', 'fern'], 0.7], [3, 14, 5, 19, 0.6, ['oak', 'pine', 'birch', 'fern'], 0.5], [3, 20, 9, 23, 0.34, ['oak', 'birch', 'bush', 'fern'], 0.7], [6, 13, 12, 19, 0.36, ['wild', 'sedge', 'fern', 'wild'], 0.2],
+        [24, 15, 39, 19, 0.3, ['oak', 'birch', 'pine', 'bush', 'fern'], 1], [1, 24, 11, 28, 0.3, ['oak', 'pine', 'birch', 'bush'], 1], [30, 25, 39, 39, 0.34, ['oak', 'pine', 'bush', 'fern'], 1], [2, 34, 22, 39, 0.3, ['oak', 'pine', 'birch', 'bush'], 1], [16, 24, 30, 30, 0.1, ['bush', 'boulder', 'birch'], 1],
+        [0, 10, 55, 24, 0.5, ['reeds']], [11, 9, 17, 18, 0.34, ['fern', 'sedge', 'wild'], 0.1], [0, 5, 39, 39, 0.13, ['wild', 'sedge', 'fern', 'sedge'], 0.3],
+      ],
+    },
+    // The cave behind the falls, made by hand. Its rule: mushrooms wake where somebody walks and stay awake, so it gets lighter the more of it is seen.
+    digging: {
+      ...MIRA_CAVE, id: 'digging', ikind: 'cave', name: 'The old digging', about: 'Something glows further in.', fleeting: 1, at: [0, 0], woods: [], things: MIRA_CAVE.things.filter(([piece]) => piece !== 'glyph'), kept: [['relic_5', 21, 4]],
+      ways: { out: { at: [7, 23, 8, 23], to: 'falls', into: 'digging', out: [7, 21] } },
+      rule: {
+        near: 3.2, caps: [[8, 19], [9, 17], [6, 15], [8, 12], [10, 11], [12, 12], [13, 16], [15, 15], [19, 12], [20, 16], [16, 12], [23, 15], [18, 11], [16, 10], [18, 8], [19, 6], [16, 6], [20, 3], [17, 4], [21, 6]],
+        tick({ R, x, y, stand, mem }) { R.caps.forEach(([a, b], i) => { if (Math.hypot(a + 0.5 - x, b + 0.5 - y) < R.near) mem[i] = 1; stand[i] = [mem[i] ? 'glowcap_lit' : 'glowcap', a, b, { kind: i % 2 }]; }); },
+      },
+    },
   },
+};
+// Where the page can go at once, and what has to be so there: jobs: 'core' the core is looked for, 'done' the job board is finished.
+const PLACES = {
+  falls: ['The falls', 'falls', 4, 31], outlook: ['The outlook', 'falls', 18, 6], digging: ['The digging', 'falls', 10, 12], cave: ['A cave', 'falls', 30, 9], ruin: ['The old hall', 'falls', 30, 15], freighter: ['The freighter', 'falls', 25, 34, 'core'], vault: ['The vault', 'falls', 36, 10, 'done'],
 };
