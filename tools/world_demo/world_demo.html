@@ -2244,7 +2244,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
       // The long wadi: a dry river as wide as a street, a trickle left in the middle of it, and the bridge over both.
       wadi: {
         name: 'The long wadi', about: 'A river sleeps here. Mind the bridge.', at: [30, -90], w: 66, h: 90, seed: 22, rim: 16, sight: [-12, -14, 76, 100], top: 2,
-        rects: [['^', 0, 0, 18, 20], ['^', 19, 0, 30, 9], ['^', 0, 31, 5, 35], ['^', 31, 0, 50, 4], ['=', 11, 35, 14, 41]], stairs: [], peaks: mesas(-4, 50, 22),
+        rects: [['^', 0, 0, 18, 20], ['^', 19, 0, 30, 9], ['^', 31, 0, 50, 4], ['=', 11, 35, 14, 41]], stairs: [], peaks: mesas(-4, 50, 22),
         streams: [[0.75, [7, 38], [13, 38.4], [24, 37], [38, 39.6], [52, 38], [66, 41], [82, 42]]],
         paths: [
           ['dirt', 1.1, [7.5, 106], [7.5, 86], [10, 72], [8, 58], [12.8, 45], [12.8, 34], [20, 30], [32, 24.6], [45, 12.4], [57, 5], [58.5, 2], [58.5, -16]], ['dirt', 3.2, [16.4, 38], [24, 37.2], [38, 39.6], [52, 38.2], [66, 41.2], [82, 42.2]], ['dirt', 0.9, [-16, 27.5], [4, 27.5], [10, 29.6], [13, 33]],
@@ -2308,7 +2308,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
       // Sand, and out of it fins. The hull whose stern stands open can be walked into.
       dunes: {
         name: 'The shipgrave', about: 'Every dune here has a ship in it.', at: [-28, -98], w: 58, h: 58, seed: 47, rim: 16, sight: [-12, -14, 68, 68], top: 1.6, outlook: [12.5, 4, 1.9, 0.72, 300],
-        rects: [['^', 0, 0, 18, 7], ['^', 0, 8, 8, 16], ['^', 42, 0, 57, 4]], stairs: [[11, 4, 13, 7]], peaks: mesas(-3, 18, 18).concat(mesas(44, 58, 0)), streams: [],
+        rects: [['^', 0, 0, 18, 7], ['^', 0, 8, 8, 16], ['^', 47, 0, 57, 4]], stairs: [[11, 4, 13, 7]], peaks: mesas(-3, 18, 18).concat(mesas(48, 58, 0)), streams: [],
         paths: [['dirt', 0.9, [74, 35.5], [54, 35.5], [44, 39], [33, 38], [22, 45], [17.5, 52], [17.5, 74]], ['dirt', 0.9, [39.5, -16], [39.5, 6], [37, 14], [37, 27], [33, 38]], ['dirt', 0.8, [37, 27], [44.8, 26.6], [44.8, 24]], ['dirt', 0.7, [38.6, 10], [22, 12], [12.5, 11], [12.5, 7]], ['dirt', 0.7, [26, 42], [17, 37], [16, 33]], ['dirt', 0.7, [36.6, 22], [30, 22.6]]],
         ways: { east: { at: [57, 34, 57, 36], to: 'wadi', into: 'west', out: [54, 35] }, north: { at: [38, 0, 40, 0], to: 'mesas', into: 'south', out: [39, 3] }, south: { at: [16, 57, 18, 57], to: 'flats', into: 'north', out: [17, 54] }, hold: { at: [44, 23, 45, 23], to: 'hold', into: 'out', out: [44, 24] } },
         kept: [['lm_sorn_ship', 28, 20], ['door_wreck1', 15, 32], ['relic_5', 48, 52]],
