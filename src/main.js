@@ -1725,7 +1725,7 @@ Object.assign(GAME, {
     this.init(); s = this.state;
     if (!Array.isArray(s.contracts) || s.contracts.length || s.escorts.length) throw new Error("contracts not empty on init");
     if (!s.stationContracts || Object.keys(s.stationContracts).length) throw new Error("station boards not empty on init");
-    // generation: 3 distance bands → difficulty 1/2/3, reward ranges, rough type weights
+    // generation: one to three squads and their pay, rough type weights
     const bandSt = [{ id: 101, name: "Near", pos: { x: 800, y: 0 } },
                     { id: 102, name: "Mid", pos: { x: 2500, y: 0 } },
                     { id: 103, name: "Far", pos: { x: 4800, y: 0 } }];
@@ -1736,15 +1736,14 @@ Object.assign(GAME, {
       if (s.stationContracts[bandSt[bi].id] !== list) throw new Error("board not stored by stationId");
       for (const c of list) {
         totalC++; typeCount[c.type] = (typeCount[c.type] || 0) + 1;
-        if (c.difficulty !== bi + 1) throw new Error("difficulty band: " + c.difficulty + " at dist " + bandSt[bi].pos.x);
-        const rr = CONTRACTS.rewards[c.difficulty];
-        if (c.reward < rr[0] || c.reward > rr[1]) throw new Error("reward range: " + c.reward + " at diff " + c.difficulty);
+        if (!(c.difficulty >= 1 && c.difficulty <= CONTRACTS.squads)) throw new Error("a contract is for one to three squads: " + c.difficulty);
+        if (![1, 2, 3, 4, 5, 6, 7, 8, 9].some(d => c.reward === this.contractPay(d, c.difficulty))) throw new Error("reward: " + c.reward + " for " + c.difficulty + " squads");
         if (c.status !== "available" || c.stationId !== bandSt[bi].id) throw new Error("new contract state");
         if (c.type === "salvage" && c.amountNeeded !== c.difficulty * 2) throw new Error("salvage amount: " + c.amountNeeded);
         if ((c.type === "faction_strike" || c.type === "pirate_clear") && !(c.killsNeeded > 0 && c.killsDone === 0)) throw new Error("kill fields missing");
-        if (c.type === "pirate_clear" && c.targetFaction !== "nox") throw new Error("pirates must be nox");
+        if (c.type === "pirate_clear" && c.targetFaction !== "pirate") throw new Error("a pirate clear is after pirates");
         if (c.type === "escort" && (c.targetStationId == null || c.targetStationId === bandSt[bi].id)) throw new Error("escort target station");
-        if (c.type === "defense" && (c.raidNeeded < 2 || c.raidNeeded > 3)) throw new Error("defense waves: " + c.raidNeeded);
+        if (c.type === "defense" && c.raidNeeded !== c.difficulty) throw new Error("defense waves: " + c.raidNeeded);
       }
     }
     for (const tp of CONTRACTS.types) {
@@ -1823,13 +1822,13 @@ Object.assign(GAME, {
     this.onContractKill(lead);
     if (!bty.targetKilled || bty.status !== "complete") throw new Error("bounty kill should complete");
     s.contracts.length = 0; s.aliens = [];
-    // defense: wave 1 on accept (difficulty×3 ships) → clear → wave 2 → clear → complete
+    // defense: wave 1 on accept (3 ships) → clear → wave 2 → clear → complete
     const def = mkC({ type: "defense", title: "STATION DEFENSE", raidNeeded: 2, raidWave: 0, raidDone: 0 });
     s.stationContracts[0] = [def];
     if (!this.acceptContract(def)) throw new Error("defense accept failed");
     if (def.raidWave !== 1 || def.raidHp !== CONTRACTS.defenseHp) throw new Error("wave 1 should spawn on accept");
     let raiders = s.aliens.filter(a => a._contractId === def.id);
-    if (raiders.length !== 3) throw new Error("wave size should be difficulty×3: " + raiders.length);
+    if (raiders.length !== 3) throw new Error("a wave should be 3 ships: " + raiders.length);
     for (const r of raiders) { r.hp.hull = 0; this.onAlienKilled(r); }
     this.updateContracts(1 / 60);
     if (def.raidWave !== 2 || def.raidDone !== 1) throw new Error("wave 2 should spawn after a clear: " + def.raidWave + "/" + def.raidDone);

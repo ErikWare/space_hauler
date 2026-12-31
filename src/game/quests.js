@@ -336,6 +336,7 @@ Object.assign(GAME, {
     return Math.max(...at.map(p => getDangerLevel(p.x, p.y)));
   },
   _dangerStars(danger) { return Math.min(3, 1 + ((danger / 3) | 0)); },
+  _middlePay(danger) { const [lo, hi] = QUESTS.rewards[danger]; return (lo + hi) / 2; },   // what fixers and combat contracts go by
   // Pay and stars of a new offer, once its target is known. What was taken keeps the pay written on it.
   _priceQuest(q) {
     const danger = this._questDanger(q), [lo, hi] = QUESTS.rewards[danger];
@@ -2407,6 +2408,22 @@ Object.assign(GAME, {
         let q = null; for (let k = 0; k < 200 && !q; k++) q = this.generateStationQuests(stations[0], s).find(q => q.action === "collect");
         q.reward = 3215; q.difficulty = 3; check(this.acceptQuest(q), "accept of the old job"); check(this._serializeQuest(q).reward === 3215, "a job taken before keeps its pay in the save");
         this.generateStationQuests(stations[0], s); q.collected = true; q.status = "ready"; s.docked = true; s.dockStationId = q.stationId; const purse = s.credits; check(this.turnInQuest(q) && s.credits === purse + 3215, "and is paid what was promised: " + (s.credits - purse)); s.docked = false; }
+      // 1c. fixers and combat contracts go by the same table: each kind in its band at every danger, contracts of all three sizes at one station
+      { const mid = d => (QUESTS.rewards[d][0] + QUESTS.rewards[d][1]) / 2, near = (a, b) => Math.abs(a - b) <= 2.5, seen = new Set(), roam = new Set(), vn = this._vnSave().seen, onb = vn.onb_done;
+        for (let d = 1; d <= 9; d++) {
+          for (let r = 1; r <= 10; r++) { const pay = this._stationMercPay(d, r); check(pay >= mid(d) - 3 && pay <= 2 * mid(d) + 3 && (r === 1 || pay > this._stationMercPay(d, r - 1)), "a station fixer pays " + pay + " at danger " + d + ", rank " + r); }
+          for (let n = 1; n <= 3; n++) check(near(this.contractPay(d, n), 1.3 * n * mid(d)), "a contract for " + n + " squads pays " + this.contractPay(d, n) + " at danger " + d);
+        }
+        vn.onb_done = true;
+        for (let k = 0; k < 400; k++) {
+          const st = stations[k % stations.length], rank = 1 + k % 10; s.mercCompleted = Array.from({ length: rank - 1 }, (_, i) => "st" + st.id + "_r" + (i + 1));
+          for (const q of this.generateStationQuests(st, s).filter(q => q.kind === "merc")) { const d = this._questDanger(q), [lo, hi] = QUESTS.rewards[d], pay = q.reward / (QUEST_RMULT[q.action] || 1); check(q.difficulty === this._dangerStars(d), q.title + " stars");
+            if (q.mercStationId != null) { seen.add(d); check(q.mercRank === rank && q.reward === this._stationMercPay(d, rank), q.title + " pays " + q.reward + " at danger " + d); } else { roam.add(d); check(pay > lo - 5 && pay < hi + 5, q.title + " of a roaming fixer pays " + q.reward + " at danger " + d); } }
+        }
+        check(seen.size >= 5 && roam.size >= 5, "fixers must send to many dangers: " + [...seen] + " / " + [...roam]);
+        for (const st of stations) { const sizes = new Set(); for (let k = 0; k < 40; k++) for (const c of this.generateStationContracts(st, s)) { sizes.add(c.difficulty); const d = [1, 2].find(d => c.reward === this.contractPay(d, c.difficulty)); check(d, st.name + ": " + c.title + " pays " + c.reward); if (c.killsNeeded) check(c.killsNeeded === c.difficulty * CONFIG.spawn.ships[d - 1], c.title + " wants " + c.killsNeeded + " ships at danger " + d); }
+          check(sizes.size === 3, st.name + " must offer contracts for one, two and three squads: " + [...sizes]); }
+        s.mercCompleted = []; vn.onb_done = onb; }
       // both shapes + every original godo action appear over enough boards (the
       // wider archetype pool dilutes each, so loop until the four are all present)
       const wantBase = ["chain", "scan", "defeat", "collect"];

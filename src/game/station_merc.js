@@ -22,32 +22,27 @@ const STATION_FIXERS = STATION_TABLE.map(row => RESIDENT_TABLE.find(r => r.role 
 //   R9   ≥4 (Aegis / Dread / Executor / Umbra+)
 //   R10  ≥6 (Eclipse only — crown)
 const STATION_RANK_LADDER = [
-  { rank: 1,  action: "scan",     fallback: "collect",  boost: [1, 1], minEscort: 0, rewardK: 1.0,  loot: null,
+  { rank: 1,  action: "scan",     fallback: "collect",  boost: [1, 1], minEscort: 0, loot: null,
     tag: "SWEEP",   ask: "Fly the approach, hold a clean scan, and report back." },
-  { rank: 2,  action: "collect",  fallback: "scan",     boost: [1, 1], minEscort: 0, rewardK: 1.1,  loot: null,
+  { rank: 2,  action: "collect",  fallback: "scan",     boost: [1, 1], minEscort: 0, loot: null,
     tag: "CACHE",   ask: "A package went adrift in our wedge. Recover it before freelancers do." },
-  { rank: 3,  action: "salvage",  fallback: "collect",  boost: [1, 2], minEscort: 0, rewardK: 1.2,  loot: null,
+  { rank: 3,  action: "salvage",  fallback: "collect",  boost: [1, 2], minEscort: 0, loot: null,
     tag: "SALVAGE", ask: "There's recoverable cargo on a wreck under our watch. Pull it home." },
-  { rank: 4,  action: "escort",   fallback: "scan",     boost: [1, 2], minEscort: 1, rewardK: 1.35, loot: null,
+  { rank: 4,  action: "escort",   fallback: "scan",     boost: [1, 2], minEscort: 1, loot: null,
     tag: "COVER",   ask: "Hold cover on a working site until the run finishes. Expect company." },
-  { rank: 5,  action: "blackbox", fallback: "salvage",  boost: [2, 2], minEscort: 2, rewardK: 1.5,  loot: "rare",
+  { rank: 5,  action: "blackbox", fallback: "salvage",  boost: [2, 2], minEscort: 2, loot: "rare",
     tag: "RECORDER", ask: "Pull the flight recorder. Clear scavengers first. Do not open it. [wing ≥ 2]" },
-  { rank: 6,  action: "rescue",   fallback: "scan",     boost: [2, 3], minEscort: 2, rewardK: 1.7,  loot: "rare",
+  { rank: 6,  action: "rescue",   fallback: "scan",     boost: [2, 3], minEscort: 2, loot: "rare",
     tag: "EXTRACT", ask: "Live beacon. Clear hostiles, hold for extract. [wing ≥ 2]" },
-  { rank: 7,  action: "bounty",   fallback: "assault",  boost: [2, 3], minEscort: 3, rewardK: 2.0,  loot: "unique",
+  { rank: 7,  action: "bounty",   fallback: "assault",  boost: [2, 3], minEscort: 3, loot: "unique",
     tag: "HUNT",    ask: "Garrison commander bounty. Bring a real wing. [wing ≥ 3]" },
-  { rank: 8,  action: "assault",  fallback: "sabotage", boost: [3, 4], minEscort: 3, rewardK: 2.4,  loot: "unique",
+  { rank: 8,  action: "assault",  fallback: "sabotage", boost: [3, 4], minEscort: 3, loot: "unique",
     tag: "BREACH",  ask: "Hard target. Clear defenders, hold the platform. [wing ≥ 3]" },
-  { rank: 9,  action: "assault",  fallback: "bounty",   boost: [4, 5], minEscort: 4, rewardK: 3.0,  loot: "elite",
+  { rank: 9,  action: "assault",  fallback: "bounty",   boost: [4, 5], minEscort: 4, loot: "elite",
     tag: "SIEGE",   ask: "Fortified siege. Aegis / Dread / Executor / Umbra class. [wing ≥ 4]" },
-  { rank: 10, action: "assault",  fallback: "assault",  boost: [5, 6], minEscort: 6, rewardK: 4.0,  loot: "elite",
+  { rank: 10, action: "assault",  fallback: "assault",  boost: [5, 6], minEscort: 6, loot: "elite",
     tag: "CROWN",   ask: "Station crown. Only a full six-drone deck clears this. [wing ≥ 6 · Eclipse]" },
 ];
-
-// Base reward by the danger (1–9) of the target. Rank multiplies via rewardK.
-const STATION_MERC_BASE_REWARD = {
-  1: 280, 2: 360, 3: 480, 4: 650, 5: 900, 6: 1200, 7: 1600, 8: 2200, 9: 3000,
-};
 
 // Build the 100-spec pool once at load.
 const STATION_MERC_POOL = [];
@@ -62,7 +57,7 @@ const STATION_MERC_POOL = [];
         action: step.action, fallback: step.fallback,
         minEscortCap: step.minEscort,
         boostMin: step.boost[0], boostMax: step.boost[1],
-        rewardK: step.rewardK, lootTier: step.loot,
+        lootTier: step.loot,
         tag: step.tag, ask: step.ask,
         siteType: step.rank <= 3 ? "debris_field"
           : step.rank <= 5 ? "shipwreck"
@@ -151,6 +146,8 @@ Object.assign(GAME, {
     return this._stationMercSpec(sid, next);
   },
 
+  // The middle of the board's pay for the danger of the target, up to twice that at rank 10.
+  _stationMercPay(danger, rank) { return Math.round(this._middlePay(danger) * (1 + (rank - 1) / 9) / 5) * 5; },
   // Build a board offer from a station-merc spec.
   _stationMercMakeOffer(spec, st) {
     if (!spec || !st) return null;
@@ -163,7 +160,7 @@ Object.assign(GAME, {
     if (!q) return null;
     delete q._storyWhere;
 
-    const reward = Math.round(STATION_MERC_BASE_REWARD[this._questDanger(q)] * spec.rewardK / 5) * 5;
+    const danger = this._questDanger(q);
     const f = STATION_FIXERS[spec.stationId];
     const stName = (st.name || ("Station " + spec.stationId)).toUpperCase();
 
@@ -183,7 +180,7 @@ Object.assign(GAME, {
       (spec.minEscortCap
         ? ` [requires escort wing ≥ ${spec.minEscortCap}]`
         : "");
-    q.reward = reward;
+    q.reward = this._stationMercPay(danger, spec.rank); q.difficulty = this._dangerStars(danger);
 
     // Refresh brief dialogue with live danger flavour
     const sc = VN_SCENES["merc_brief_" + spec.id];
@@ -215,25 +212,10 @@ Object.assign(GAME, {
     return m[siteType] || "onboard_dock_crowd";
   },
 
-  // Elite loot roll for high-rank station merc turn-ins.
-  _mercGrantLoot(tier) {
-    if (!tier || HEADLESS) return;
-    const s = this.state;
-    if (!s.inventory) s.inventory = [];
-    // Prefer ForgeItemSystem if present; else credit bonus.
-    try {
-      if (typeof ForgeItemSystem !== "undefined" && ForgeItemSystem.roll) {
-        const item = ForgeItemSystem.roll({ tier: tier === "elite" ? "elite" : tier === "unique" ? "unique" : "rare" });
-        if (item) {
-          s.inventory.push(item);
-          if (typeof toast === "function") toast("loot secured: " + (item.name || tier), "#ffd24a");
-          return;
-        }
-      }
-    } catch (e) { /* soft */ }
-    const bonus = tier === "elite" ? 2500 : tier === "unique" ? 1200 : 500;
-    s.credits = (s.credits || 0) + bonus;
-    if (typeof toast === "function") toast("hazard bonus +" + bonus + "cr", "#ffd24a");
+  // The module a job from rank 5 on pays on top.
+  _mercGrantLoot(q) {
+    const s = this.state, item = this.rollFind(1, { tier: q.mercLootTier, ilvl: this._questDanger(q) });
+    s.inventory.push(item); toast("loot secured: " + item.name, "#ffd24a");
   },
 
   // Progress: stations fully cleared (all 10 ranks).
@@ -310,6 +292,10 @@ Object.assign(GAME, {
       s.mercCompleted = [];
       for (const { id: sid } of STATION_TABLE) s.mercCompleted.push("st" + sid + "_r10");
       check(this.stationMercCrowns() === STATION_TABLE.length, "a crown for every station");
+      // a fixer's job taken before keeps its pay and its module over a load
+      { s.mercCompleted = Array.from({ length: 8 }, (_, i) => "st0_r" + (i + 1)); const q = this.generateStationQuests(sts[0], s).find(q => q.mercRank === 9); q.reward = 7215; q.status = "held"; s.quests = [q];
+        const kept = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); this.applySaveData(kept); const z = this.state, job = z.quests.find(x => x.mercSpecId === "st0_r9"); check(job && job.reward === 7215 && job.mercLootTier === "elite", "a fixer's job in a save keeps what it promised");
+        Object.assign(job, { status: "ready", needClear: false, collected: true, holdT: 1e3 }); z.docked = true; z.dockStationId = job.stationId; const purse = z.credits, hold = z.inventory.length; check(this.turnInQuest(job) && z.credits === purse + 7215 && z.inventory.length === hold + 1 && z.inventory[hold].tier === "elite", "and pays it: " + (z.credits - purse) + ", " + (z.inventory.length - hold) + " modules"); }
       this.init();
     } catch (e) {
       fails.push("FAIL: stationMercSelfTest threw: " + (e && e.message));

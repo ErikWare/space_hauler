@@ -27579,9 +27579,9 @@ Object.assign(GAME, {
   drawShipBadge(g) { /* ship name chip is part of drawControls */ },
 });
 /*=== HARNESS:CONTRACTS ======================================================*/
-// Phase 4 — mercenary contracts. Station boards generate 3–4 jobs per dock
-// (difficulty scales with station distance); the player holds ONE contract at
-// a time, tracked through the existing kill / loot hooks. Forge modules are
+// Phase 4 — mercenary contracts. Station boards generate 3–4 jobs per dock,
+// each for one, two or three squads by chance (c.difficulty); the player holds
+// ONE contract at a time, tracked through the existing kill / loot hooks. Forge modules are
 // called by API only: ForgeFaction spawns bounty targets + raid waves,
 // ForgeCombat.applyDamage hurts the escort freighter, ForgeNPC.drawNPCShip
 // renders it. UI is a DOM overlay (#contractsPanel) matching the gear tab,
@@ -27596,12 +27596,9 @@ const CONTRACTS = {
     { type: "bounty",         w: 0.07 },
     { type: "defense",        w: 0.03 },
   ],
-  diffNear: 1500, diffFar: 3500,           // station distance → difficulty band
-  rewards: { 1: [200, 500], 2: [500, 1200], 3: [1200, 3000] },
-  strikeKills: [3, 5, 7], clearKills: [4, 6, 8],   // killsNeeded by difficulty
+  squads: 3, hunt: 1.3,                    // so many at most; each pays the middle of the board for its danger, times hunt
   escortSpeed: 55, escortArriveR: 90,      // slower than miners (90); arrive = dockR
   escortHarassR: 300, escortHarassDps: 6,  // hostiles near the freighter chip it
-  defenseWavesMin: 2, defenseWavesMax: 3,
   defenseHp: 400, defenseRaidR: 500, defenseRaidDps: 5,   // contract-local station HP
   defenseWaveDist: 700,
   bountySpawnMin: 1200, bountySpawnMax: 2400,
@@ -27617,22 +27614,18 @@ Object.assign(GAME, {
   },
 
   // ---- generation (fresh board every dock) ----
-  stationDifficulty(station) {
-    const d = Math.hypot(station.pos.x, station.pos.y);
-    return d < CONTRACTS.diffNear ? 1 : d <= CONTRACTS.diffFar ? 2 : 3;
-  },
+  contractPay(danger, squads) { return Math.round(this._middlePay(danger) * CONTRACTS.hunt * squads / 5) * 5; },
   rollContractType() {
     let roll = rnd(), spec = CONTRACTS.types[0];
     for (const t of CONTRACTS.types) { roll -= t.w; if (roll < 0) { spec = t; break; } }
     return spec.type;
   },
-  _newContract(station, diff) {
-    const [lo, hi] = CONTRACTS.rewards[diff];
+  _newContract(station, squads, danger) {
     return {
       id: this._nextContractId++,
       type: "", title: "", description: "",
-      reward: Math.round((lo + rnd() * (hi - lo)) / 5) * 5,
-      stationId: station.id, difficulty: diff,
+      reward: this.contractPay(danger, squads),
+      stationId: station.id, difficulty: squads,
       targetFaction: null, killsNeeded: null, killsDone: null,
       targetStationId: null, escortNpcId: null,
       amountNeeded: null, amountDone: null,
@@ -27642,30 +27635,32 @@ Object.assign(GAME, {
     };
   },
   generateStationContracts(station, state) {
-    const s = state || this.state, diff = this.stationDifficulty(station);
+    const s = state || this.state, far = p => this.dist(p.x, p.y, station.pos.x, station.pos.y);
+    // The enemy near this station: whoever holds the nearest outpost, and what flies out there. Bounties and raids come to its door.
+    const foes = s.outposts.filter(o => o.owner !== "player"), near = (foes.length ? foes : s.outposts).reduce((a, b) => far(b) < far(a) ? b : a), there = getDangerLevel(near.x, near.y), here = getDangerLevel(station.pos.x, station.pos.y), ships = CONFIG.spawn.ships[there - 1];
+    const others = ForgeWorld.getStations().filter(x => x.id !== station.id).sort((a, b) => far(a.pos) - far(b.pos));
     const n = CONTRACTS.perStationMin + ((rnd() * (CONTRACTS.perStationMax - CONTRACTS.perStationMin + 1)) | 0);
     const list = [];
     for (let i = 0; i < n; i++) {
-      const c = this._newContract(station, diff), t = this.rollContractType();
+      const t = this.rollContractType(), squads = 1 + ((rnd() * CONTRACTS.squads) | 0), c = this._newContract(station, squads, t === "bounty" || t === "defense" ? here : there);
       c.type = t;
       if (t === "faction_strike") {
-        c.targetFaction = CONFIG.factions[(rnd() * CONFIG.factions.length) | 0];
-        c.killsNeeded = CONTRACTS.strikeKills[diff - 1]; c.killsDone = 0;
+        c.targetFaction = near.faction;
+        c.killsNeeded = squads * ships; c.killsDone = 0;
         const F = ForgeFaction.FACTIONS[c.targetFaction];
         c.title = "STRIKE: " + F.name.toUpperCase();
-        c.description = `Destroy ${c.killsNeeded} ${F.name} ships. Their raids are choking our supply lanes.`;
+        c.description = `Destroy ${c.killsNeeded} ${F.name} ships. Their raids from ${this.regionLabel(this.regionGet(near.regionId))} are choking our supply lanes.`;
       } else if (t === "pirate_clear") {
-        c.targetFaction = "nox";                       // Nox are the pirate faction (Phase 2)
-        c.killsNeeded = CONTRACTS.clearKills[diff - 1]; c.killsDone = 0;
+        c.targetFaction = "pirate";
+        c.killsNeeded = squads * ships; c.killsDone = 0;
         c.title = "PIRATE CLEAR";
-        c.description = `Clear ${c.killsNeeded} Nox pirates from the space lanes around this station.`;
+        c.description = `Clear ${c.killsNeeded} pirates from the space lanes around this station.`;
       } else if (t === "salvage") {
-        c.amountNeeded = diff * 2; c.amountDone = 0;
+        c.amountNeeded = squads * 2; c.amountDone = 0;
         c.title = "SALVAGE RUN";
         c.description = `Recover ${c.amountNeeded} high-value (Rare or better) salvage items and hold onto them.`;
       } else if (t === "escort") {
-        const others = ForgeWorld.getStations().filter(x => x.id !== station.id);
-        const tgt = others[(rnd() * others.length) | 0];
+        const n = others.length / CONTRACTS.squads, tgt = others[((squads - 1 + rnd()) * n) | 0];   // the further, the better paid
         c.targetStationId = tgt.id;
         c.title = "ESCORT: " + tgt.name.toUpperCase();
         c.description = `Guard our freighter until it docks at ${tgt.name}. If it dies en route, no pay.`;
@@ -27675,11 +27670,11 @@ Object.assign(GAME, {
           CONTRACTS.bountyNames[(rnd() * CONTRACTS.bountyNames.length) | 0];
         c.targetKilled = false;
         c.title = "BOUNTY: " + c.targetName;
-        c.description = diff >= 3 ? `${c.targetName} commands a flagship with a guard fleet. Eliminate the target.`
-          : diff === 2 ? `${c.targetName} travels with an armed escort. Eliminate the target.`
+        c.description = squads >= 3 ? `${c.targetName} commands a flagship with a guard fleet. Eliminate the target.`
+          : squads === 2 ? `${c.targetName} travels with an armed escort. Eliminate the target.`
           : `${c.targetName} flies alone near this station. Eliminate the target.`;
       } else if (t === "defense") {
-        c.raidNeeded = CONTRACTS.defenseWavesMin + ((rnd() * (CONTRACTS.defenseWavesMax - CONTRACTS.defenseWavesMin + 1)) | 0);
+        c.raidNeeded = squads;
         c.raidWave = 0; c.raidDone = 0;
         c.title = "STATION DEFENSE";
         c.description = `A ${c.raidNeeded}-wave raid is inbound. Kill every raider — don't let the station fall.`;
@@ -27787,19 +27782,11 @@ Object.assign(GAME, {
     const st = this._contractStation(c), s = this.state;
     c.raidWave += 1;
     const fac = CONFIG.factions[(rnd() * CONFIG.factions.length) | 0];
-    for (let gI = 0; gI < c.difficulty; gI++) {      // difficulty × 3 ships (1 leader + 2 each)
-      const a = rnd() * TAU, d = CONTRACTS.defenseWaveDist + rnd() * 200;
-      const wx = st.pos.x + Math.cos(a) * d, wy = st.pos.y + Math.sin(a) * d;
-      const dl = getDangerLevel(wx, wy);
-      const grp = ForgeFaction.generateGroup(fac, { x: wx, y: wy },
-        { rng: rnd, followerCount: 2, danger: dl });
-      const squad = [grp.leader, ...grp.followers];
-      for (const al of squad) {
-        applyDangerToShip(al, dl);
-        al._contractId = c.id; s.aliens.push(al);
-      }
-      ForgeFaction.activateGroup(grp.leader, squad);
-    }
+    // one squad a wave: a leader and two more
+    const a = rnd() * TAU, d = CONTRACTS.defenseWaveDist + rnd() * 200, pos = { x: st.pos.x + Math.cos(a) * d, y: st.pos.y + Math.sin(a) * d }, dl = getDangerLevel(pos.x, pos.y);
+    const grp = ForgeFaction.generateGroup(fac, pos, { rng: rnd, followerCount: 2, danger: dl }), squad = [grp.leader, ...grp.followers];
+    for (const al of squad) { applyDangerToShip(al, dl); al._contractId = c.id; s.aliens.push(al); }
+    ForgeFaction.activateGroup(grp.leader, squad);
     toast(`RAID WAVE ${c.raidWave}/${c.raidNeeded} INBOUND`, "#ff8a3c"); sfx("warn");
   },
 
@@ -28547,6 +28534,7 @@ Object.assign(GAME, {
     return Math.max(...at.map(p => getDangerLevel(p.x, p.y)));
   },
   _dangerStars(danger) { return Math.min(3, 1 + ((danger / 3) | 0)); },
+  _middlePay(danger) { const [lo, hi] = QUESTS.rewards[danger]; return (lo + hi) / 2; },   // what fixers and combat contracts go by
   // Pay and stars of a new offer, once its target is known. What was taken keeps the pay written on it.
   _priceQuest(q) {
     const danger = this._questDanger(q), [lo, hi] = QUESTS.rewards[danger];
@@ -30618,6 +30606,22 @@ Object.assign(GAME, {
         let q = null; for (let k = 0; k < 200 && !q; k++) q = this.generateStationQuests(stations[0], s).find(q => q.action === "collect");
         q.reward = 3215; q.difficulty = 3; check(this.acceptQuest(q), "accept of the old job"); check(this._serializeQuest(q).reward === 3215, "a job taken before keeps its pay in the save");
         this.generateStationQuests(stations[0], s); q.collected = true; q.status = "ready"; s.docked = true; s.dockStationId = q.stationId; const purse = s.credits; check(this.turnInQuest(q) && s.credits === purse + 3215, "and is paid what was promised: " + (s.credits - purse)); s.docked = false; }
+      // 1c. fixers and combat contracts go by the same table: each kind in its band at every danger, contracts of all three sizes at one station
+      { const mid = d => (QUESTS.rewards[d][0] + QUESTS.rewards[d][1]) / 2, near = (a, b) => Math.abs(a - b) <= 2.5, seen = new Set(), roam = new Set(), vn = this._vnSave().seen, onb = vn.onb_done;
+        for (let d = 1; d <= 9; d++) {
+          for (let r = 1; r <= 10; r++) { const pay = this._stationMercPay(d, r); check(pay >= mid(d) - 3 && pay <= 2 * mid(d) + 3 && (r === 1 || pay > this._stationMercPay(d, r - 1)), "a station fixer pays " + pay + " at danger " + d + ", rank " + r); }
+          for (let n = 1; n <= 3; n++) check(near(this.contractPay(d, n), 1.3 * n * mid(d)), "a contract for " + n + " squads pays " + this.contractPay(d, n) + " at danger " + d);
+        }
+        vn.onb_done = true;
+        for (let k = 0; k < 400; k++) {
+          const st = stations[k % stations.length], rank = 1 + k % 10; s.mercCompleted = Array.from({ length: rank - 1 }, (_, i) => "st" + st.id + "_r" + (i + 1));
+          for (const q of this.generateStationQuests(st, s).filter(q => q.kind === "merc")) { const d = this._questDanger(q), [lo, hi] = QUESTS.rewards[d], pay = q.reward / (QUEST_RMULT[q.action] || 1); check(q.difficulty === this._dangerStars(d), q.title + " stars");
+            if (q.mercStationId != null) { seen.add(d); check(q.mercRank === rank && q.reward === this._stationMercPay(d, rank), q.title + " pays " + q.reward + " at danger " + d); } else { roam.add(d); check(pay > lo - 5 && pay < hi + 5, q.title + " of a roaming fixer pays " + q.reward + " at danger " + d); } }
+        }
+        check(seen.size >= 5 && roam.size >= 5, "fixers must send to many dangers: " + [...seen] + " / " + [...roam]);
+        for (const st of stations) { const sizes = new Set(); for (let k = 0; k < 40; k++) for (const c of this.generateStationContracts(st, s)) { sizes.add(c.difficulty); const d = [1, 2].find(d => c.reward === this.contractPay(d, c.difficulty)); check(d, st.name + ": " + c.title + " pays " + c.reward); if (c.killsNeeded) check(c.killsNeeded === c.difficulty * CONFIG.spawn.ships[d - 1], c.title + " wants " + c.killsNeeded + " ships at danger " + d); }
+          check(sizes.size === 3, st.name + " must offer contracts for one, two and three squads: " + [...sizes]); }
+        s.mercCompleted = []; vn.onb_done = onb; }
       // both shapes + every original godo action appear over enough boards (the
       // wider archetype pool dilutes each, so loop until the four are all present)
       const wantBase = ["chain", "scan", "defeat", "collect"];
@@ -47807,7 +47811,6 @@ const MERC_SITE_LORE = {
    id         — stable key for the completion tracker (s.mercCompleted[]).
    action     — primary _storyMakeSynthQuest action; see QUEST_GODO + scan/defeat/collect.
    fallback   — used if the primary can't find a target in this territory.
-   reward     — preset credits; overrides the territory difficulty band.
    title      — ALL-CAPS HUD label.
    npc        — key of a roaming fixer (content/residents.js); drives the briefing voice/portrait.
    siteType   — one of shipwreck|outpost|heavy_body|debris_field; selects lore pool.
@@ -47817,262 +47820,262 @@ const MERC_SITE_LORE = {
 const MERC_QUEST_POOL = [
 
   /* ==== SALVAGE (5) ======================================================= */
-  { id: "ms01", action: "salvage", fallback: "collect", reward: 550,
+  { id: "ms01", action: "salvage", fallback: "collect",
     title: "SALVAGE: VX-MIRA",
     npc: "harlan", siteType: "shipwreck",
     briefLine2: "The VX-Mira went dark two years back. Insurance settled before recovery teams mobilised — someone wanted it on their schedule. Manifest was never recovered. I want to know what's still in that hold." },
 
-  { id: "ms02", action: "salvage", fallback: "collect", reward: 650,
+  { id: "ms02", action: "salvage", fallback: "collect",
     title: "SALVAGE: MINING BARGE ORE-7",
     npc: "harlan", siteType: "shipwreck",
     briefLine2: "Crew got out. Cargo didn't. Owner wants confirmation before he writes off the whole run — if the ore's still in the hold, we file for recovery. Go find out." },
 
-  { id: "ms03", action: "salvage", fallback: "collect", reward: 700,
+  { id: "ms03", action: "salvage", fallback: "collect",
     title: "SALVAGE: VD-44 CONVOY",
     npc: "harlan", siteType: "shipwreck",
     briefLine2: "Two hulls made it through. The third didn't. It was running VD-77-adjacent drone hardware — same class that caused the cascade failure in Year 17. Pull what survived and don't touch the drone units." },
 
-  { id: "ms04", action: "salvage", fallback: "collect", reward: 800,
+  { id: "ms04", action: "salvage", fallback: "collect",
     title: "SALVAGE: CALYX DRIFT",
     npc: "harlan", siteType: "shipwreck",
     briefLine2: "The Ardent Claim was stripped here — the frame's still there, and so is whatever they left behind when Krag pulled the crew after the Meridian Incident. Retrieve whatever is recoverable before the factions get interested." },
 
-  { id: "ms05", action: "salvage", fallback: "collect", reward: 450,
+  { id: "ms05", action: "salvage", fallback: "collect",
     title: "SALVAGE: UNCLAIMED HAUL",
     npc: "harlan", siteType: "debris_field",
     briefLine2: "Recovery filing expires in forty-eight hours. First ship in takes the claim. There's Picket Field material in that corridor — Krag and Vex both lost ships there. Neither faction filed for disposal. That's you." },
 
   /* ==== BLACK BOX (4) ===================================================== */
-  { id: "mb01", action: "blackbox", fallback: "salvage", reward: 900,
+  { id: "mb01", action: "blackbox", fallback: "salvage",
     title: "RECOVER: TK-RUNO RECORDER",
     npc: "zera", siteType: "shipwreck",
     briefLine2: "My clients want the black box before the inquiry team does. If this is Hendricks Array hardware — Vex mobile data station, Picket Field — those drives have been sitting in debris orbit since Year 11. Pull the recorder. Don't open it." },
 
-  { id: "mb02", action: "blackbox", fallback: "salvage", reward: 1100,
+  { id: "mb02", action: "blackbox", fallback: "salvage",
     title: "RECOVER: INTERDICTION LOG",
     npc: "zera", siteType: "shipwreck",
     briefLine2: "The official filing says navigation error. My models suggest otherwise — the same anomaly pattern preceded the VX-Mira disappearance. The recorder will tell us which story is accurate. I have clients who prefer accuracy." },
 
-  { id: "mb03", action: "blackbox", fallback: "salvage", reward: 1200,
+  { id: "mb03", action: "blackbox", fallback: "salvage",
     title: "RECOVER: HULL ORIGIN",
     npc: "zera", siteType: "shipwreck",
     briefLine2: "Hull number was ground off before she was scuttled. Flight recorder will establish who owned her. My data suggests Deep Meridian — Krag survey vessel, pulled from the Meridian Incident site before the investigation. I have clients who want to know if I'm right." },
 
-  { id: "mb04", action: "blackbox", fallback: "salvage", reward: 850,
+  { id: "mb04", action: "blackbox", fallback: "salvage",
     title: "RECOVER: CALYX LOG",
     npc: "zera", siteType: "shipwreck",
     briefLine2: "Recovery team found the wreck but the recorder was absent — moved deliberately, data suggests, not lost in the damage. That is consistent with how the Patient Ledger's manifest disappeared. Someone is cleaning up a record. Go find what they left." },
 
   /* ==== RESCUE (4) ======================================================== */
-  { id: "mr01", action: "rescue", fallback: "scan", reward: 1000,
+  { id: "mr01", action: "rescue", fallback: "scan",
     title: "RESCUE: MIRA'S HOPE",
     npc: "oryn", siteType: "shipwreck",
     briefLine2: "Beacon's been transmitting fourteen hours. Objective is live extraction — clear hostiles, make contact, get them out." },
 
-  { id: "mr02", action: "rescue", fallback: "scan", reward: 950,
+  { id: "mr02", action: "rescue", fallback: "scan",
     title: "RESCUE: EJECTED CAPSULE",
     npc: "oryn", siteType: "shipwreck",
     briefLine2: "Capsule oxygen runs forty-eight hours. Clock started twenty-two hours ago. Low threat, no margin." },
 
-  { id: "mr03", action: "rescue", fallback: "scan", reward: 1100,
+  { id: "mr03", action: "rescue", fallback: "scan",
     title: "RESCUE: OLD FREQUENCY",
     npc: "oryn", siteType: "shipwreck",
     briefLine2: "Beacon's transmitting on a pre-Accord frequency — same band Survey 7 used, if you know what that means. Someone who knows the old codes is still out there. Objective is live recovery. Find out who before anybody else does." },
 
-  { id: "mr04", action: "rescue", fallback: "scan", reward: 900,
+  { id: "mr04", action: "rescue", fallback: "scan",
     title: "RESCUE: COVENANT SCOUT",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Last telemetry places them at an outer-reach post — Nox infrastructure, Covenant doesn't confirm what kind. They want a live recovery, no questions asked. Threat level unknown. Last contact was cold and that was thirty-six hours ago." },
 
   /* ==== COLLECT / CACHE (5) =============================================== */
-  { id: "mc01", action: "collect", fallback: null, reward: 400,
+  { id: "mc01", action: "collect", fallback: null,
     title: "RECOVER: ABANDONED SUPPLY",
     npc: "harlan", siteType: "debris_field",
     briefLine2: "It's been adrift three weeks. Recover it before the independent salvagers close in." },
 
-  { id: "mc02", action: "collect", fallback: null, reward: 500,
+  { id: "mc02", action: "collect", fallback: null,
     title: "RECOVER: PLATINUM PODS",
     npc: "harlan", siteType: "debris_field",
     briefLine2: "Crew got out, cargo didn't. First party to file a completed recovery earns the freight value." },
 
-  { id: "mc03", action: "collect", fallback: null, reward: 450,
+  { id: "mc03", action: "collect", fallback: null,
     title: "RECOVER: MANIFEST PACKAGE",
     npc: "zera", siteType: "debris_field",
     briefLine2: "The owner wants it back before someone with fewer obligations finds it. Sensitive manifest — don't read it." },
 
-  { id: "mc04", action: "collect", fallback: null, reward: 350,
+  { id: "mc04", action: "collect", fallback: null,
     title: "RECOVER: RELAY MODULE",
     npc: "zera", siteType: "debris_field",
     briefLine2: "Retrieve it and return it to me. The contents are not your concern." },
 
-  { id: "mc05", action: "collect", fallback: null, reward: 600,
+  { id: "mc05", action: "collect", fallback: null,
     title: "RECOVER: BURIAL PROBE",
     npc: "pell", siteType: "debris_field",
     briefLine2: "Return it to the Covenant waypoint — outer Nox infrastructure, same network as the Year 7 expansion observatories. The Pale Reckoning's last known position was near this sector. Don't let whoever's been watching that site find the probe first." },
 
   /* ==== SCAN / SURVEY (5) ================================================= */
-  { id: "mv01", action: "scan", fallback: null, reward: 300,
+  { id: "mv01", action: "scan", fallback: null,
     title: "INVESTIGATE: LONG BEACON",
     npc: "zera", siteType: "outpost",
     briefLine2: "Fly out, get close enough to sweep it, and report. My models need the raw data." },
 
-  { id: "mv02", action: "scan", fallback: null, reward: 350,
+  { id: "mv02", action: "scan", fallback: null,
     title: "SURVEY: OLD CLAIM",
     npc: "zera", siteType: "heavy_body",
     briefLine2: "Something's still transmitting on a pre-Accord claim frequency — same band as Survey 7. My models flag it as a pre-Accord filing. Confirm the source and bring me the raw sweep. My clients will know what they're looking at." },
 
-  { id: "mv03", action: "scan", fallback: null, reward: 400,
+  { id: "mv03", action: "scan", fallback: null,
     title: "INVESTIGATE: CORRUPTED SWEEP",
     npc: "zera", siteType: "heavy_body",
     briefLine2: "Three separate probes returned corrupted data at the same depth. My models need a crewed scan to fill the gap." },
 
-  { id: "mv04", action: "scan", fallback: null, reward: 280,
+  { id: "mv04", action: "scan", fallback: null,
     title: "SURVEY: OUT-OF-SCHEDULE",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Either it's malfunctioning or it's reporting something. Threat level is undefined — that's the problem. Sweep the area." },
 
-  { id: "mv05", action: "scan", fallback: null, reward: 320,
+  { id: "mv05", action: "scan", fallback: null,
     title: "INVESTIGATE: GHOST SIGNAL",
     npc: "pell", siteType: "outpost",
     briefLine2: "No registered origin. Someone is paying for an answer and they're not telling me why. Go get me that answer." },
 
   /* ==== DEFEAT (3) ======================================================== */
-  { id: "md01", action: "defeat", fallback: "scan", reward: 550,
+  { id: "md01", action: "defeat", fallback: "scan",
     title: "CLEAR: APPROACH TOLL",
     npc: "oryn", siteType: "outpost",
     briefLine2: "They are not authorized. Objective is removal. Three shipping operators split the fee." },
 
-  { id: "md02", action: "defeat", fallback: "scan", reward: 700,
+  { id: "md02", action: "defeat", fallback: "scan",
     title: "CLEAR: UNAUTHORIZED OCCUPANTS",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Resolve it without creating paperwork. That's the exact phrasing I was given." },
 
-  { id: "md03", action: "defeat", fallback: "scan", reward: 600,
+  { id: "md03", action: "defeat", fallback: "scan",
     title: "CLEAR: TERRITORIAL INTRUSION",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Remove them before the affected party has to file a formal complaint. After that, it gets complicated." },
 
   /* ==== ASSAULT (8) ======================================================= */
-  { id: "ma01", action: "assault", fallback: "scan", reward: 900,
+  { id: "ma01", action: "assault", fallback: "scan",
     title: "ASSAULT: MINING PLATFORM",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Objective is to clear and hold the platform for the hand-off. They stopped responding day three — expect resistance." },
 
-  { id: "ma02", action: "assault", fallback: "scan", reward: 1000,
+  { id: "ma02", action: "assault", fallback: "scan",
     title: "ASSAULT: HARROW POSITION",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Dislodge them. Hold for twelve hours after the last defender is down. Client wants confirmation on docking." },
 
-  { id: "ma03", action: "assault", fallback: "scan", reward: 1100,
+  { id: "ma03", action: "assault", fallback: "scan",
     title: "ASSAULT: UNAUTHORIZED POST",
     npc: "oryn", siteType: "outpost",
     briefLine2: "No filing, no clearance, no response to any hail. Plausible deniability was mentioned. Read it how you like." },
 
-  { id: "ma04", action: "assault", fallback: "scan", reward: 1200,
+  { id: "ma04", action: "assault", fallback: "scan",
     title: "ASSAULT: INTERNAL OVERREACH",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Outside their authorized zone. Correct this. Client wants confirmation before the next reporting cycle." },
 
-  { id: "ma05", action: "assault", fallback: "scan", reward: 950,
+  { id: "ma05", action: "assault", fallback: "scan",
     title: "ASSAULT: COVENANT TERRITORY",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Covenant considers it an administrative error. I call it a job. Threat level is entrenched — plan accordingly." },
 
-  { id: "ma06", action: "assault", fallback: "scan", reward: 800,
+  { id: "ma06", action: "assault", fallback: "scan",
     title: "ASSAULT: WAYPOINT SQUATTERS",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Covenant issued one notice. No second notice coming. Clear the platform and hold until the relief crew arrives." },
 
-  { id: "ma07", action: "assault", fallback: "scan", reward: 850,
+  { id: "ma07", action: "assault", fallback: "scan",
     title: "ASSAULT: NEUTRAL CORRIDOR",
     npc: "oryn", siteType: "outpost",
     briefLine2: "Three shipping operators pooled the fee. Clear it and hold long enough to confirm the corridor is open." },
 
-  { id: "ma08", action: "assault", fallback: "scan", reward: 750,
+  { id: "ma08", action: "assault", fallback: "scan",
     title: "ASSAULT: OLD WAR POSITION",
     npc: "pell", siteType: "outpost",
     briefLine2: "Nobody credible knows why they're there. Someone is paying to end the arrangement. I'm not asking why." },
 
   /* ==== BOUNTY (5) ======================================================== */
-  { id: "mn01", action: "bounty", fallback: "assault", reward: 1200,
+  { id: "mn01", action: "bounty", fallback: "assault",
     title: "BOUNTY: PRIVATE ENFORCER",
     npc: "pell", siteType: "outpost",
     briefLine2: "Active warrant, four months outstanding. I know where they are. The client doesn't need to know I told you." },
 
-  { id: "mn02", action: "bounty", fallback: "assault", reward: 1400,
+  { id: "mn02", action: "bounty", fallback: "assault",
     title: "BOUNTY: VD-77 COMMANDER",
     npc: "pell", siteType: "outpost",
     briefLine2: "Tribunal warrant, active before the current administration. Connected to the VD-77 cascade failure in Year 17 — thirty-four drones, classified report, 'autonomy drift.' DREN says the warrant predates anything he was asked to do. I believe about half of that." },
 
-  { id: "mn03", action: "bounty", fallback: "assault", reward: 1300,
+  { id: "mn03", action: "bounty", fallback: "assault",
     title: "BOUNTY: OFF-RESERVATION HANDLER",
     npc: "pell", siteType: "outpost",
     briefLine2: "Bounty comes from a third party with reasons of their own. The Covenant doesn't comment on that. I do — quietly." },
 
-  { id: "mn04", action: "bounty", fallback: "assault", reward: 1500,
+  { id: "mn04", action: "bounty", fallback: "assault",
     title: "BOUNTY: ROUTE COMMANDER",
     npc: "pell", siteType: "outpost",
     briefLine2: "Two separate parties posted it, each thinking they posted it exclusively. Collect once. Don't tell either of them about the other." },
 
-  { id: "mn05", action: "bounty", fallback: "assault", reward: 1100,
+  { id: "mn05", action: "bounty", fallback: "assault",
     title: "BOUNTY: REREGISTERED RAIDER",
     npc: "pell", siteType: "outpost",
     briefLine2: "Operating under a new registry name since the last sweep. Open warrant under either identity. I know both." },
 
   /* ==== SABOTAGE (4) ====================================================== */
-  { id: "mk01", action: "sabotage", fallback: "collect", reward: 700,
+  { id: "mk01", action: "sabotage", fallback: "collect",
     title: "SABOTAGE: RIGGED GENERATOR",
     npc: "pell", siteType: "outpost",
     briefLine2: "Infiltrate, neutralize the charge, and clear out before the garrison notices. Timing matters more than force." },
 
-  { id: "mk02", action: "sabotage", fallback: "collect", reward: 800,
+  { id: "mk02", action: "sabotage", fallback: "collect",
     title: "SABOTAGE: OUT-OF-SPEC",
     npc: "pell", siteType: "outpost",
     briefLine2: "Plant a charge, arm it, clear the sector before the next inspection cycle. The client will know if you waited too long." },
 
-  { id: "mk03", action: "sabotage", fallback: "collect", reward: 900,
+  { id: "mk03", action: "sabotage", fallback: "collect",
     title: "SABOTAGE: FORTIFIED APPROACH",
     npc: "pell", siteType: "outpost",
     briefLine2: "Covenant wants the tactical advantage removed. Subtly, if the situation allows. Less subtly if it doesn't." },
 
-  { id: "mk04", action: "sabotage", fallback: "collect", reward: 1000,
+  { id: "mk04", action: "sabotage", fallback: "collect",
     title: "SABOTAGE: POINT DEFENSE",
     npc: "pell", siteType: "outpost",
     briefLine2: "Convoy crew doesn't know this job is happening. Keep it that way — they file incident reports." },
 
   /* ==== SENSOR / ANOMALY (4) ============================================== */
-  { id: "mz01", action: "sensor", fallback: "scan", reward: 750,
+  { id: "mz01", action: "sensor", fallback: "scan",
     title: "DEPLOY: SENSOR — DARK ARRAY",
     npc: "zera", siteType: "outpost",
     briefLine2: "Hold station for the diagnostic alignment window so the output can be relayed. My clients want to know why it went dark." },
 
-  { id: "mz02", action: "sensor", fallback: "scan", reward: 700,
+  { id: "mz02", action: "sensor", fallback: "scan",
     title: "DEPLOY: SENSOR — ANOMALY COVER",
     npc: "zera", siteType: "heavy_body",
     briefLine2: "Hold station until they signal completion. My data on what they're surveying is incomplete — that's intentional on their part." },
 
-  { id: "mz03", action: "sensor", fallback: "scan", reward: 800,
+  { id: "mz03", action: "sensor", fallback: "scan",
     title: "DEPLOY: SENSOR — DEAD CHANNEL",
     npc: "zera", siteType: "outpost",
     briefLine2: "Hold station for the full sensor pass and relay the output. This is a Quorum-14 adjacent node — same network as the relay that went dark in Year 14. The Covenant says the content is not relevant. My data suggests otherwise, and my data has been correct about this network before." },
 
-  { id: "mz04", action: "sensor", fallback: "scan", reward: 650,
+  { id: "mz04", action: "sensor", fallback: "scan",
     title: "DEPLOY: SENSOR — DATA PURCHASE",
     npc: "zera", siteType: "heavy_body",
     briefLine2: "Raw sensor data, full sweep, deliver on docking. The client isn't explaining what they're looking for. My models have a theory." },
 
   /* ==== ESCORT (3) ======================================================== */
-  { id: "me01", action: "escort", fallback: "scan", reward: 500,
+  { id: "me01", action: "escort", fallback: "scan",
     title: "ESCORT: MINING COVER",
     npc: "oryn", siteType: "debris_field",
     briefLine2: "Operator filed a cover request after a raider contact last month. Hold station until the extraction run completes." },
 
-  { id: "me02", action: "escort", fallback: "scan", reward: 600,
+  { id: "me02", action: "escort", fallback: "scan",
     title: "ESCORT: VEX EXTRACTION",
     npc: "oryn", siteType: "debris_field",
     briefLine2: "Site's been contested twice this quarter. Hold station until the haul is complete and the rig clears the area." },
 
-  { id: "me03", action: "escort", fallback: "scan", reward: 550,
+  { id: "me03", action: "escort", fallback: "scan",
     title: "ESCORT: INDEPENDENT SWEEP",
     npc: "oryn", siteType: "debris_field",
     briefLine2: "They were robbed at the last one. They're paying for a deterrent. I'm not expecting a fight — but I'm not counting it out." },
@@ -48194,7 +48197,7 @@ Object.assign(GAME, {
       q.mercBriefSceneId = "merc_brief_" + spec.id;
       q.title = spec.title;
       q.description = spec.briefLine2;
-      q.reward = spec.reward;
+      this._priceQuest(q);   // as the board pays for the same kind of job
       // Boost by live SEC at the board station (distance-to-dock), not lore wedge index.
       const d = (typeof getDangerLevel === "function" && st.pos)
         ? getDangerLevel(st.pos.x, st.pos.y)
@@ -48233,9 +48236,8 @@ Object.assign(GAME, {
     if (q.mercSpecId && !s.mercCompleted.includes(q.mercSpecId)) {
       s.mercCompleted.push(q.mercSpecId);
     }
-    // High-rank station loot / hazard bonus
-    if (q.mercLootTier && typeof this._mercGrantLoot === "function") {
-      this._mercGrantLoot(q.mercLootTier);
+    if (q.mercLootTier) {
+      this._mercGrantLoot(q);
     }
     // Crown toast: finished all 10 ranks at this berth
     if (q.mercStationId != null && q.mercRank === 10) {
@@ -48278,8 +48280,6 @@ Object.assign(GAME, {
           "spec " + sp.id + " missing id");
         check(typeof sp.title === "string" && sp.title.length > 0,
           "spec " + sp.id + " missing title");
-        check(typeof sp.reward === "number" && sp.reward > 0,
-          "spec " + sp.id + " invalid reward");
         check(!!RESIDENTS[sp.npc] && RESIDENTS[sp.npc].role === "roaming",
           "spec " + sp.id + " invalid npc: " + sp.npc);
         check(typeof sp.siteType === "string" && !!(MERC_SITE_LORE[sp.siteType]),
@@ -48413,32 +48413,27 @@ const STATION_FIXERS = STATION_TABLE.map(row => RESIDENT_TABLE.find(r => r.role 
 //   R9   ≥4 (Aegis / Dread / Executor / Umbra+)
 //   R10  ≥6 (Eclipse only — crown)
 const STATION_RANK_LADDER = [
-  { rank: 1,  action: "scan",     fallback: "collect",  boost: [1, 1], minEscort: 0, rewardK: 1.0,  loot: null,
+  { rank: 1,  action: "scan",     fallback: "collect",  boost: [1, 1], minEscort: 0, loot: null,
     tag: "SWEEP",   ask: "Fly the approach, hold a clean scan, and report back." },
-  { rank: 2,  action: "collect",  fallback: "scan",     boost: [1, 1], minEscort: 0, rewardK: 1.1,  loot: null,
+  { rank: 2,  action: "collect",  fallback: "scan",     boost: [1, 1], minEscort: 0, loot: null,
     tag: "CACHE",   ask: "A package went adrift in our wedge. Recover it before freelancers do." },
-  { rank: 3,  action: "salvage",  fallback: "collect",  boost: [1, 2], minEscort: 0, rewardK: 1.2,  loot: null,
+  { rank: 3,  action: "salvage",  fallback: "collect",  boost: [1, 2], minEscort: 0, loot: null,
     tag: "SALVAGE", ask: "There's recoverable cargo on a wreck under our watch. Pull it home." },
-  { rank: 4,  action: "escort",   fallback: "scan",     boost: [1, 2], minEscort: 1, rewardK: 1.35, loot: null,
+  { rank: 4,  action: "escort",   fallback: "scan",     boost: [1, 2], minEscort: 1, loot: null,
     tag: "COVER",   ask: "Hold cover on a working site until the run finishes. Expect company." },
-  { rank: 5,  action: "blackbox", fallback: "salvage",  boost: [2, 2], minEscort: 2, rewardK: 1.5,  loot: "rare",
+  { rank: 5,  action: "blackbox", fallback: "salvage",  boost: [2, 2], minEscort: 2, loot: "rare",
     tag: "RECORDER", ask: "Pull the flight recorder. Clear scavengers first. Do not open it. [wing ≥ 2]" },
-  { rank: 6,  action: "rescue",   fallback: "scan",     boost: [2, 3], minEscort: 2, rewardK: 1.7,  loot: "rare",
+  { rank: 6,  action: "rescue",   fallback: "scan",     boost: [2, 3], minEscort: 2, loot: "rare",
     tag: "EXTRACT", ask: "Live beacon. Clear hostiles, hold for extract. [wing ≥ 2]" },
-  { rank: 7,  action: "bounty",   fallback: "assault",  boost: [2, 3], minEscort: 3, rewardK: 2.0,  loot: "unique",
+  { rank: 7,  action: "bounty",   fallback: "assault",  boost: [2, 3], minEscort: 3, loot: "unique",
     tag: "HUNT",    ask: "Garrison commander bounty. Bring a real wing. [wing ≥ 3]" },
-  { rank: 8,  action: "assault",  fallback: "sabotage", boost: [3, 4], minEscort: 3, rewardK: 2.4,  loot: "unique",
+  { rank: 8,  action: "assault",  fallback: "sabotage", boost: [3, 4], minEscort: 3, loot: "unique",
     tag: "BREACH",  ask: "Hard target. Clear defenders, hold the platform. [wing ≥ 3]" },
-  { rank: 9,  action: "assault",  fallback: "bounty",   boost: [4, 5], minEscort: 4, rewardK: 3.0,  loot: "elite",
+  { rank: 9,  action: "assault",  fallback: "bounty",   boost: [4, 5], minEscort: 4, loot: "elite",
     tag: "SIEGE",   ask: "Fortified siege. Aegis / Dread / Executor / Umbra class. [wing ≥ 4]" },
-  { rank: 10, action: "assault",  fallback: "assault",  boost: [5, 6], minEscort: 6, rewardK: 4.0,  loot: "elite",
+  { rank: 10, action: "assault",  fallback: "assault",  boost: [5, 6], minEscort: 6, loot: "elite",
     tag: "CROWN",   ask: "Station crown. Only a full six-drone deck clears this. [wing ≥ 6 · Eclipse]" },
 ];
-
-// Base reward by the danger (1–9) of the target. Rank multiplies via rewardK.
-const STATION_MERC_BASE_REWARD = {
-  1: 280, 2: 360, 3: 480, 4: 650, 5: 900, 6: 1200, 7: 1600, 8: 2200, 9: 3000,
-};
 
 // Build the 100-spec pool once at load.
 const STATION_MERC_POOL = [];
@@ -48453,7 +48448,7 @@ const STATION_MERC_POOL = [];
         action: step.action, fallback: step.fallback,
         minEscortCap: step.minEscort,
         boostMin: step.boost[0], boostMax: step.boost[1],
-        rewardK: step.rewardK, lootTier: step.loot,
+        lootTier: step.loot,
         tag: step.tag, ask: step.ask,
         siteType: step.rank <= 3 ? "debris_field"
           : step.rank <= 5 ? "shipwreck"
@@ -48542,6 +48537,8 @@ Object.assign(GAME, {
     return this._stationMercSpec(sid, next);
   },
 
+  // The middle of the board's pay for the danger of the target, up to twice that at rank 10.
+  _stationMercPay(danger, rank) { return Math.round(this._middlePay(danger) * (1 + (rank - 1) / 9) / 5) * 5; },
   // Build a board offer from a station-merc spec.
   _stationMercMakeOffer(spec, st) {
     if (!spec || !st) return null;
@@ -48554,7 +48551,7 @@ Object.assign(GAME, {
     if (!q) return null;
     delete q._storyWhere;
 
-    const reward = Math.round(STATION_MERC_BASE_REWARD[this._questDanger(q)] * spec.rewardK / 5) * 5;
+    const danger = this._questDanger(q);
     const f = STATION_FIXERS[spec.stationId];
     const stName = (st.name || ("Station " + spec.stationId)).toUpperCase();
 
@@ -48574,7 +48571,7 @@ Object.assign(GAME, {
       (spec.minEscortCap
         ? ` [requires escort wing ≥ ${spec.minEscortCap}]`
         : "");
-    q.reward = reward;
+    q.reward = this._stationMercPay(danger, spec.rank); q.difficulty = this._dangerStars(danger);
 
     // Refresh brief dialogue with live danger flavour
     const sc = VN_SCENES["merc_brief_" + spec.id];
@@ -48606,25 +48603,10 @@ Object.assign(GAME, {
     return m[siteType] || "onboard_dock_crowd";
   },
 
-  // Elite loot roll for high-rank station merc turn-ins.
-  _mercGrantLoot(tier) {
-    if (!tier || HEADLESS) return;
-    const s = this.state;
-    if (!s.inventory) s.inventory = [];
-    // Prefer ForgeItemSystem if present; else credit bonus.
-    try {
-      if (typeof ForgeItemSystem !== "undefined" && ForgeItemSystem.roll) {
-        const item = ForgeItemSystem.roll({ tier: tier === "elite" ? "elite" : tier === "unique" ? "unique" : "rare" });
-        if (item) {
-          s.inventory.push(item);
-          if (typeof toast === "function") toast("loot secured: " + (item.name || tier), "#ffd24a");
-          return;
-        }
-      }
-    } catch (e) { /* soft */ }
-    const bonus = tier === "elite" ? 2500 : tier === "unique" ? 1200 : 500;
-    s.credits = (s.credits || 0) + bonus;
-    if (typeof toast === "function") toast("hazard bonus +" + bonus + "cr", "#ffd24a");
+  // The module a job from rank 5 on pays on top.
+  _mercGrantLoot(q) {
+    const s = this.state, item = this.rollFind(1, { tier: q.mercLootTier, ilvl: this._questDanger(q) });
+    s.inventory.push(item); toast("loot secured: " + item.name, "#ffd24a");
   },
 
   // Progress: stations fully cleared (all 10 ranks).
@@ -48701,6 +48683,10 @@ Object.assign(GAME, {
       s.mercCompleted = [];
       for (const { id: sid } of STATION_TABLE) s.mercCompleted.push("st" + sid + "_r10");
       check(this.stationMercCrowns() === STATION_TABLE.length, "a crown for every station");
+      // a fixer's job taken before keeps its pay and its module over a load
+      { s.mercCompleted = Array.from({ length: 8 }, (_, i) => "st0_r" + (i + 1)); const q = this.generateStationQuests(sts[0], s).find(q => q.mercRank === 9); q.reward = 7215; q.status = "held"; s.quests = [q];
+        const kept = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); this.applySaveData(kept); const z = this.state, job = z.quests.find(x => x.mercSpecId === "st0_r9"); check(job && job.reward === 7215 && job.mercLootTier === "elite", "a fixer's job in a save keeps what it promised");
+        Object.assign(job, { status: "ready", needClear: false, collected: true, holdT: 1e3 }); z.docked = true; z.dockStationId = job.stationId; const purse = z.credits, hold = z.inventory.length; check(this.turnInQuest(job) && z.credits === purse + 7215 && z.inventory.length === hold + 1 && z.inventory[hold].tier === "elite", "and pays it: " + (z.credits - purse) + ", " + (z.inventory.length - hold) + " modules"); }
       this.init();
     } catch (e) {
       fails.push("FAIL: stationMercSelfTest threw: " + (e && e.message));
@@ -69006,7 +68992,7 @@ Object.assign(GAME, {
     this.init(); s = this.state;
     if (!Array.isArray(s.contracts) || s.contracts.length || s.escorts.length) throw new Error("contracts not empty on init");
     if (!s.stationContracts || Object.keys(s.stationContracts).length) throw new Error("station boards not empty on init");
-    // generation: 3 distance bands → difficulty 1/2/3, reward ranges, rough type weights
+    // generation: one to three squads and their pay, rough type weights
     const bandSt = [{ id: 101, name: "Near", pos: { x: 800, y: 0 } },
                     { id: 102, name: "Mid", pos: { x: 2500, y: 0 } },
                     { id: 103, name: "Far", pos: { x: 4800, y: 0 } }];
@@ -69017,15 +69003,14 @@ Object.assign(GAME, {
       if (s.stationContracts[bandSt[bi].id] !== list) throw new Error("board not stored by stationId");
       for (const c of list) {
         totalC++; typeCount[c.type] = (typeCount[c.type] || 0) + 1;
-        if (c.difficulty !== bi + 1) throw new Error("difficulty band: " + c.difficulty + " at dist " + bandSt[bi].pos.x);
-        const rr = CONTRACTS.rewards[c.difficulty];
-        if (c.reward < rr[0] || c.reward > rr[1]) throw new Error("reward range: " + c.reward + " at diff " + c.difficulty);
+        if (!(c.difficulty >= 1 && c.difficulty <= CONTRACTS.squads)) throw new Error("a contract is for one to three squads: " + c.difficulty);
+        if (![1, 2, 3, 4, 5, 6, 7, 8, 9].some(d => c.reward === this.contractPay(d, c.difficulty))) throw new Error("reward: " + c.reward + " for " + c.difficulty + " squads");
         if (c.status !== "available" || c.stationId !== bandSt[bi].id) throw new Error("new contract state");
         if (c.type === "salvage" && c.amountNeeded !== c.difficulty * 2) throw new Error("salvage amount: " + c.amountNeeded);
         if ((c.type === "faction_strike" || c.type === "pirate_clear") && !(c.killsNeeded > 0 && c.killsDone === 0)) throw new Error("kill fields missing");
-        if (c.type === "pirate_clear" && c.targetFaction !== "nox") throw new Error("pirates must be nox");
+        if (c.type === "pirate_clear" && c.targetFaction !== "pirate") throw new Error("a pirate clear is after pirates");
         if (c.type === "escort" && (c.targetStationId == null || c.targetStationId === bandSt[bi].id)) throw new Error("escort target station");
-        if (c.type === "defense" && (c.raidNeeded < 2 || c.raidNeeded > 3)) throw new Error("defense waves: " + c.raidNeeded);
+        if (c.type === "defense" && c.raidNeeded !== c.difficulty) throw new Error("defense waves: " + c.raidNeeded);
       }
     }
     for (const tp of CONTRACTS.types) {
@@ -69104,13 +69089,13 @@ Object.assign(GAME, {
     this.onContractKill(lead);
     if (!bty.targetKilled || bty.status !== "complete") throw new Error("bounty kill should complete");
     s.contracts.length = 0; s.aliens = [];
-    // defense: wave 1 on accept (difficulty×3 ships) → clear → wave 2 → clear → complete
+    // defense: wave 1 on accept (3 ships) → clear → wave 2 → clear → complete
     const def = mkC({ type: "defense", title: "STATION DEFENSE", raidNeeded: 2, raidWave: 0, raidDone: 0 });
     s.stationContracts[0] = [def];
     if (!this.acceptContract(def)) throw new Error("defense accept failed");
     if (def.raidWave !== 1 || def.raidHp !== CONTRACTS.defenseHp) throw new Error("wave 1 should spawn on accept");
     let raiders = s.aliens.filter(a => a._contractId === def.id);
-    if (raiders.length !== 3) throw new Error("wave size should be difficulty×3: " + raiders.length);
+    if (raiders.length !== 3) throw new Error("a wave should be 3 ships: " + raiders.length);
     for (const r of raiders) { r.hp.hull = 0; this.onAlienKilled(r); }
     this.updateContracts(1 / 60);
     if (def.raidWave !== 2 || def.raidDone !== 1) throw new Error("wave 2 should spawn after a clear: " + def.raidWave + "/" + def.raidDone);
