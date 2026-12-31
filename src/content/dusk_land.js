@@ -59,7 +59,7 @@
         ways: { south: { at: [21, 39, 23, 39], to: 'home', into: 'north', out: [22, 36] }, north: { at: [33, 0, 35, 0], to: 'wild_0_0', into: 'south', out: [34, 3] } },
         sites: [{ piece: 'windmill', name: 'Hill top', at: [6, 5] }, { piece: 'mill', name: 'Black brook', at: [37, 22] }, { piece: 'sun_house', name: 'High ledge', at: [27, 9] }],
         things: [['sign', 26, 33, { find: { kind: 'sign', deed: 1, name: 'The moor' } }]], clear: [[25, 30, 31, 37]],
-        woods: [[2, 11, 36, 37, 0.1, ['pine', 'frost_oak', 'spire', 'pine'], 1.2, 1], [1, 1, 16, 8, 0.12, ['pine', 'spire'], 0.8, 1], [22, 6, 35, 15, 0.24, ['ice_rock', 'boulder'], 0.8, 1], [1, 11, 36, 37, 0.02, ['ice_rock'], 1, 1], [1, 22, 14, 36, 0.09, ['boulder', 'ice_rock'], 1, 1], [0, 0, 43, 39, 0.1, LOW, 0.3], [33, -10, 44, 50, 0.4, ['reeds']], ...around(44, 40, 0.5)],
+        woods: [[2, 11, 36, 37, 0.14, ['pine', 'frost_oak', 'spire', 'pine'], 1.2, 1], [1, 1, 16, 8, 0.12, ['pine', 'spire'], 0.8, 1], [22, 6, 35, 15, 0.2, ['ice_rock', 'boulder'], 0.8, 1], [1, 11, 36, 37, 0.02, ['ice_rock'], 1, 1], [1, 22, 14, 36, 0.18, ['boulder', 'ice_rock'], 1, 1], [0, 0, 43, 39, 0.1, LOW, 0.3], [33, -10, 44, 50, 0.4, ['reeds']], ...around(44, 40, 0.5)],
       },
       // One lantern to the next along the shore. One of them has gone out.
       shore: {
@@ -87,7 +87,7 @@
         ],
         ways: { west: { at: [0, 35, 0, 37], to: 'shore', into: 'east', out: [3, 36] }, east: { at: [63, 14, 63, 16], to: 'falls', into: 'west', out: [60, 15] }, south: { at: [31, 51, 33, 51], to: 'pines', into: 'north', out: [32, 48] } },
         kept: [
-          ['hall', 29, 6], ['lm_dusk_lantern', 7, 13], ['guild', 23, 13], ['cantina', 38, 13], ['h6', 45, 13], ['h2', 16, 13, { piece: 'cottage_3' }], ['h5', 52, 13, { piece: 'cottage_1' }], ['town_stall', 35, 17],
+          ['hall', 29, 6], ['lm_dusk_lantern', 7, 13], ['guild', 23, 13], ['cantina', 38, 13], ['h6', 45, 13], ['h2', 16, 13, { piece: 'cottage_3' }], ['h5', 52, 13, { piece: 'cottage_1' }], ['town_stall', 35, 17], ['relic_4', 56, 13],
           ['town_lamps', 27, 9], ['town_lamps_1', 34, 9], ['town_lamps_2', 20, 14], ['town_lamps_3', 42, 14], ['town_lamps_4', 60, 13],
         ],
         spots: { 1: [[45, 15], [40, 15]], 2: [[24, 15], [26, 17]], 3: [[30, 8], [31, 12]], 4: [[29, 14], [33, 16], [20, 16], [42, 17]], 5: [[17, 15], [18, 18], [13, 16]], 8: [[52, 15], [49, 17], [54, 14]] },

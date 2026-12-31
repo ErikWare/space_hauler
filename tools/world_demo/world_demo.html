@@ -2259,7 +2259,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         ways: { south: { at: [21, 39, 23, 39], to: 'home', into: 'north', out: [22, 36] }, north: { at: [33, 0, 35, 0], to: 'wild_0_0', into: 'south', out: [34, 3] } },
         sites: [{ piece: 'windmill', name: 'Hill top', at: [6, 5] }, { piece: 'mill', name: 'Black brook', at: [37, 22] }, { piece: 'sun_house', name: 'High ledge', at: [27, 9] }],
         things: [['sign', 26, 33, { find: { kind: 'sign', deed: 1, name: 'The moor' } }]], clear: [[25, 30, 31, 37]],
-        woods: [[2, 11, 36, 37, 0.1, ['pine', 'frost_oak', 'spire', 'pine'], 1.2, 1], [1, 1, 16, 8, 0.12, ['pine', 'spire'], 0.8, 1], [22, 6, 35, 15, 0.24, ['ice_rock', 'boulder'], 0.8, 1], [1, 11, 36, 37, 0.02, ['ice_rock'], 1, 1], [1, 22, 14, 36, 0.09, ['boulder', 'ice_rock'], 1, 1], [0, 0, 43, 39, 0.1, LOW, 0.3], [33, -10, 44, 50, 0.4, ['reeds']], ...around(44, 40, 0.5)],
+        woods: [[2, 11, 36, 37, 0.14, ['pine', 'frost_oak', 'spire', 'pine'], 1.2, 1], [1, 1, 16, 8, 0.12, ['pine', 'spire'], 0.8, 1], [22, 6, 35, 15, 0.2, ['ice_rock', 'boulder'], 0.8, 1], [1, 11, 36, 37, 0.02, ['ice_rock'], 1, 1], [1, 22, 14, 36, 0.18, ['boulder', 'ice_rock'], 1, 1], [0, 0, 43, 39, 0.1, LOW, 0.3], [33, -10, 44, 50, 0.4, ['reeds']], ...around(44, 40, 0.5)],
       },
       // One lantern to the next along the shore. One of them has gone out.
       shore: {
@@ -2287,7 +2287,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         ],
         ways: { west: { at: [0, 35, 0, 37], to: 'shore', into: 'east', out: [3, 36] }, east: { at: [63, 14, 63, 16], to: 'falls', into: 'west', out: [60, 15] }, south: { at: [31, 51, 33, 51], to: 'pines', into: 'north', out: [32, 48] } },
         kept: [
-          ['hall', 29, 6], ['lm_dusk_lantern', 7, 13], ['guild', 23, 13], ['cantina', 38, 13], ['h6', 45, 13], ['h2', 16, 13, { piece: 'cottage_3' }], ['h5', 52, 13, { piece: 'cottage_1' }], ['town_stall', 35, 17],
+          ['hall', 29, 6], ['lm_dusk_lantern', 7, 13], ['guild', 23, 13], ['cantina', 38, 13], ['h6', 45, 13], ['h2', 16, 13, { piece: 'cottage_3' }], ['h5', 52, 13, { piece: 'cottage_1' }], ['town_stall', 35, 17], ['relic_4', 56, 13],
           ['town_lamps', 27, 9], ['town_lamps_1', 34, 9], ['town_lamps_2', 20, 14], ['town_lamps_3', 42, 14], ['town_lamps_4', 60, 13],
         ],
         spots: { 1: [[45, 15], [40, 15]], 2: [[24, 15], [26, 17]], 3: [[30, 8], [31, 12]], 4: [[29, 14], [33, 16], [20, 16], [42, 17]], 5: [[17, 15], [18, 18], [13, 16]], 8: [[52, 15], [49, 17], [54, 14]] },
@@ -8255,7 +8255,7 @@ const BldgRig = (() => {
   // ── buildings ───────────────────────────────────────────────────────────
   // Units are hero heights. x is measured from the door, z = 0 is the front edge of the
   // footprint, walls stand a little behind it. fw, fh: footprint in tiles; left: tiles left of the door.
-  // as: the building of Mira whose place it takes on its own world (land_pieces.js, modelOf).
+  // as: the building of Mira whose place it takes on its own world (land_pieces.js, modelOf); what turns on that one turns on it as well.
   const clays = (...l) => l.map(c => M(c, 'clay', { g: 0.3, wear: 0.6, j: 0.055 })), MUSTARD = clays(0xd9a441, 0xcf9838, 0xe3b255), PLUM = clays(0xa8485a, 0x9b3f52, 0xb45566), SLATE = clays(0x6d6a72, 0x625f68, 0x7a777e), MOSS = clays(0x8f9a4c, 0x7f8c42, 0xa3a858), NIGHT = clays(0x4c5f8c, 0x43557f, 0x586c9a), BERRY = clays(0x9a4458, 0x8c3a4e, 0xa85266), FIR = clays(0x3f7070, 0x376464, 0x4a7e7c), EMBER = clays(0xa8573a, 0x9a4c32, 0xb56445);
   const metal = (g, ...l) => l.map(c => M(c, 'metal', { g, wear: 0.35, j: 0.05 })), COPPER = metal(0.55, 0xb8683c, 0xa65a33, 0xc67c50), BLOCK = M(0x4a434b, 'stone', { j: 0.06 }), RUSTED = metal(0.35, 0x8c4a34, 0x7a3f2d, 0x9c5a40), PLATE = metal(0.5, 0x4a454e, 0x3d3942, 0x58525c), DECK = { deck: M(0x2a262b, 'stone'), r: 0.05 }, STEEL = M(0x9299a2, 'metal', { g: 0.7, wear: 0.3 });
   const SILVER = [0xa9b4ba, 0x98a4ab, 0xb6c0c5].map(c => M(c, 'metal', { g: 0.75, wear: 0.15 })), FOLIAGE = [0x5cab5c, 0x74bb60, 0x4a9a5e, 0x90c968].map(c => M(c, 'leaf'));
@@ -8315,7 +8315,7 @@ const BldgRig = (() => {
       door: { s: 'arch', w: 0.68, h: 1.26, c: M(0xc8542c, 'wood') }, props: [['steps', 0, 0.02, 0.86, 1, 0.08], ['lantern', -0.5, 1.34, 0.16, 0.16], ['lantern', 0.5, 1.34, 0.16, 0.16], ['hangsign', 1.14, 1.62, 0.14, 0.74, 'INN'], ['barrel', -0.98, 0.16, 0.9], ['barrel', -0.68, 0.2, 0.75], ['bloom', 0.74, 0.12, 0.15], ['crate', 1.06, 0.14, 0.24]] },
     way_hut: { world: 'mira', name: 'Hermit’s hut', w: 2.0, fw: 3, fh: 2, left: 1, seed: 87, passing: 1,
       blocks: [{ x: 0, w: 1.62, h: 1.24, d: 1.3, wall: 'board', c: M(0x9a7a54, 'wood', { j: 0.12, wear: 1 }), windows: [{ x: 0.55, y: 0.8, w: 0.26, s: 'round', frame: M(0x7c5a3a, 'wood') }], roof: { axis: 'z', s: 'shingle', rise: 1.12, over: 0.2, front: 0.22, sag: 0.09, trim: M(0x7c5a3a, 'wood'), c: [0x8f9a4c, 0x7f8c42, 0xa3a858, 0x957f48].map(c => M(c, 'clay', { g: 0.1, wear: 0.8, j: 0.08 })) }, chimney: { x: 0.5, z: -0.9, y0: 1.5, y1: 2.5, w: 0.26 } }],
-      door: { s: 'arch', w: 0.58, h: 1.12, c: M(0x5d7a45, 'wood') }, props: [['steps', 0, 0.02, 0.66, 1, 0.06], ['ivy', -0.78, 0.1, 1.2, -0.02, 0.1], ['logs', -0.72, 0.16, 3, 1], ['lantern', -0.42, 1.2, 0.18], ['bush', 0.98, 0.0, 0.18], ['tuft', -1.02, 0.1, 0.14], ['tuft', 0.82, 0.18, 0.12]] },
+      door: { s: 'arch', w: 0.58, h: 1.2, c: M(0x5d7a45, 'wood') }, props: [['steps', 0, 0.02, 0.66, 1, 0.06], ['ivy', -0.78, 0.1, 1.2, -0.02, 0.1], ['logs', -0.72, 0.16, 3, 1], ['lantern', -0.42, 1.2, 0.18], ['bush', 0.98, 0.0, 0.18], ['tuft', -1.02, 0.1, 0.14], ['tuft', 0.82, 0.18, 0.12]] },
     way_mill: { world: 'mira', name: 'Old mill', w: 2.6, fw: 3, fh: 2, left: 1, seed: 91, passing: 1,
       blocks: [{ x: 0, w: 1.8, h: 1.86, d: 1.5, wall: 'timber', posts: [-0.46, 0.46], rails: [1.3], windows: [{ x: 0.66, y: 0.94, w: 0.24, h: 0.32 }, { x: -0.62, y: 1.56, w: 0.22, h: 0.26 }], roof: { axis: 'z', s: 'shingle', rise: 1.1, over: 0.14, front: 0.12, sag: 0.05, c: [0xa3553a, 0x94492f, 0xb1654a].map(c => M(c, 'clay', { g: 0.2, wear: 0.9, j: 0.07 })) } }],
       door: { s: 'plank', c: M(0x7d6248, 'wood') }, props: [['steps', 0, 0.0, 0.7, 1, 0.07], ['ivy', 0.86, 0.1, 1.5, -0.02, 0.1], ['hay', -0.98, 0.12, 0.3], ['tuft', 0.6, 0.1, 0.16], ['tuft', -0.62, 0.12, 0.13], ['rock', 1.06, 0.12, 0.12], ['lantern', -0.44, 1.3, 0.12, 0.12]],
@@ -8326,7 +8326,7 @@ const BldgRig = (() => {
       door: { s: 'arch', w: 0.68, h: 1.26, c: M(0x3f7084, 'wood') }, props: [['porch', 0, 1.06, 1.4, 0.22, { snow: 1, wall: M(0x986139, 'wood') }], ['steps', 0, 0.02, 0.86, 1, 0.08], ['lantern', -0.5, 1.28, 0.28, 0.16], ['lantern', 0.5, 1.28, 0.28, 0.16], ['hangsign', 1.14, 1.56, 0.14, 0.74, 'INN'], ['barrel', -0.98, 0.16, 0.9, 'snow'], ['logs', 0.9, 0.14, 3, 1], ['drift', -0.66, 0.06, 0.6, 0.14], ['drift', 1.1, 0.02, 0.5, 0.12], ['eaveice']] },
     dusk_hut: { world: 'dusk', as: 'way_hut', name: 'Ice fisher’s hut', w: 2.0, fw: 3, fh: 2, left: 1, seed: 187, passing: 1,
       blocks: [{ x: 0, w: 1.62, h: 1.2, d: 1.3, wall: 'board', c: M(0x7a8fa0, 'wood', { j: 0.1, wear: 1 }), windows: [{ x: 0.55, y: 0.8, w: 0.26, s: 'round', frame: M(0xf0e2c4, 'wood') }], roof: { axis: 'z', s: 'shingle', rise: 1.24, over: 0.2, front: 0.2, sag: 0.09, c: NIGHT, snow: { ...HEAVY, to: 0.74 } }, chimney: { x: 0.5, z: -0.9, y0: 1.4, y1: 2.5, w: 0.26, snow: 1 } }],
-      door: { s: 'arch', w: 0.58, h: 1.12, c: M(0xc8783a, 'wood') }, props: [['steps', 0, 0.02, 0.66, 1, 0.06], ['logs', -0.72, 0.16, 3, 1], ['lantern', -0.42, 1.2, 0.18], ['barrel', 0.8, 0.14, 0.7, 'snow'], ['drift', -0.96, 0.02, 0.5, 0.12], ['drift', 0.5, 0.06, 0.4, 0.08], ['ice', -0.86, 0.86, 1.14, 0.06, 9]] },
+      door: { s: 'arch', w: 0.58, h: 1.2, c: M(0xc8783a, 'wood') }, props: [['steps', 0, 0.02, 0.66, 1, 0.06], ['logs', -0.72, 0.16, 3, 1], ['lantern', -0.42, 1.2, 0.18], ['barrel', 0.8, 0.14, 0.7, 'snow'], ['drift', -0.96, 0.02, 0.5, 0.12], ['drift', 0.5, 0.06, 0.4, 0.08], ['ice', -0.86, 0.86, 1.14, 0.06, 9]] },
     dusk_mill: { world: 'dusk', as: 'way_mill', name: 'Snowed-in mill', w: 2.6, fw: 3, fh: 2, left: 1, seed: 191, passing: 1,
       blocks: [{ x: 0, w: 1.8, h: 1.8, d: 1.5, wall: 'log', windows: [{ x: 0.66, y: 0.94, w: 0.24, h: 0.32 }, { x: -0.62, y: 1.5, w: 0.22, h: 0.26 }], roof: { axis: 'z', s: 'shingle', rise: 1.16, over: 0.14, front: 0.12, sag: 0.05, c: EMBER, snow: { ...HEAVY, to: 0.66 } } }],
       door: { s: 'plank', c: M(0x6b4329, 'wood') }, props: [['steps', 0, 0.0, 0.7, 1, 0.07], ['hay', -0.98, 0.12, 0.3], ['barrel', 0.84, 0.14, 0.8, 'snow'], ['drift', -0.6, 0.06, 0.6, 0.2], ['drift', 1.0, 0.02, 0.6, 0.16], ['ice', -0.94, 0.94, 1.72, 0.06, 11], ['lantern', -0.44, 1.3, 0.12, 0.12]],
@@ -8710,7 +8710,7 @@ const BldgRig = (() => {
     return cache[key] = { id: def.id, def, bytes: stats[key].bytes, day, glow, scale, box, top: d.top * UNIT, fw: def.fw, fh: def.fh, left: def.left, door: { x: def.left, y: def.fh }, lights: d.lights.map(q => Object.assign(px(q.p), { r: q.r * UNIT, c: q.c })), smoke: d.smoke.map(px), draw: put(day), ...(dark ? { shade: dark, shadeBox: boxOf(d.shade, dark, scale / 2), drawShade: put(dark, boxOf(d.shade, dark, scale / 2)) } : apart ? {} : { drawGlow: put(glow) }) };
   }
   const forget = (gone = () => true) => { for (const k in cache) { if (!gone(cache[k])) continue; for (const c of [cache[k].day, cache[k].glow, cache[k].shade]) if (c) c.width = 0; delete cache[k]; } };
-  for (const id in DEFS) DEFS[id].id = id; for (const w in WORLDS) WORLDS[w].id = w;
+  for (const id in DEFS) { const D = DEFS[id]; D.id = id; if (D.as && DEFS[D.as].turn) D.turn = DEFS[D.as].turn; } for (const w in WORLDS) WORLDS[w].id = w;
   const parts = { kit, M, SNOW, ICE, tint, noise, range, range2, arch, rocks, planks, foliage, flowers, leaf, sprig, tuft, lantern, barrel, crate, windowAt, door, roof, walls, holeOf, OUT, frag: FRAG, prop: (k, W, n, ...a) => PROPS[n](k, W, a) };
   return { available, picture, release, forget, sculpt, parts, DEFS, WORLDS, TILE, UNIT, CP, stats };
 })();
@@ -17020,7 +17020,7 @@ const OVERWORLD = (() => {
     }
     const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42) / far(); }
     const h0 = e.way ? 0 : q.plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T);
-    for (let i = 24; i >= 0; i--) { const h = h0 + b.high * i / 24, p = q.plan.view.from(at.x - q.x, at.y - q.y, h); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return 1 - h * 0.01; } return 9;   // of two the finger goes through, the one before the other
+    for (let i = 24; i >= 0; i--) { const h = h0 + b.high * i / 24, p = q.plan.view.from(at.x - q.x, at.y - q.y, h); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return (e.kind === 'node' ? 1.02 : 1) - h * 0.01; } return 9;   // of two the finger goes through, the one before the other, and a tree or a rock last
   }
   function spriteBox(e) { if (e.pic) { const q = e.pic, x0 = (e.tx - q.left) * T, y1 = (e.ty + 1) * T; return { x0, x1: x0 + q.fw * T, y0: y1 - q.top, y1, w: q.fw * T, h: q.top }; } const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
   function entH(e) { return e.h || 64; }

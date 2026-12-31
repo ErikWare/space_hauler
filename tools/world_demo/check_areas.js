@@ -5,7 +5,7 @@ const { page, load } = require('./areas_page.js'), fails = [], ck = (c, m) => { 
 ck(!/<script[^>]+src=|<link|https?:\/\/[^\s"'<>)]+\.(js|css|png|woff)/.test(page), 'the page asks for nothing from outside');
 ck(/<title>Mira areas test<\/title>\s*<meta name="claude:search" content="[^"]+\.">/.test(page), 'title and description');
 const [key = 'mira'] = process.argv.slice(2), SQUARE = { mira: [32, 32], dusk: [30, 12] }[key];   // where one stands in the middle of its town
-const { OVERWORLD, LandAreas, S: S0, run, world, T } = load(), L = LandAreas.WORLDS[key], A = L.areas, { x: X0, y: Y0 } = A.home.start, area = () => world().room.area, S = key === 'mira' ? S0 : { ...S0, overworld: {} }; if (key !== 'mira') OVERWORLD.land(S, key);
+const { OVERWORLD, LandAreas, S, run, world, T } = load({}, '', key), L = LandAreas.WORLDS[key], A = L.areas, { x: X0, y: Y0 } = A.home.start, area = () => world().room.area;
 run(() => !world().fadeDir, 5);
 
 // ── the data, and what can be reached on foot ──
