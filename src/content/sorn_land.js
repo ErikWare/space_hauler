@@ -163,13 +163,13 @@
       },
       // A shelf of dry land beside home, with a thread of water at its side: whoever has its deed can clear it, power it and build.
       shelf: {
-        name: 'Acacia Shelf', about: 'Dry land, and a good wind. A sign stands by the path.', at: [122, -44], w: 46, h: 44, seed: 31, rim: 16, sight: [-10, -10, 56, 54], top: 1.4, crops: ['bean', 'melon', 'pear'],
+        name: 'Acacia Shelf', about: 'Dry land, and a good wind. A sign stands by the path.', at: [122, -44], w: 46, h: 44, seed: 31, rim: 16, sight: [-10, -10, 56, 54], top: 1.4, crops: ['melon', 'bean', 'pear'],
         rects: [['^', 0, 0, 19, 12], ['^', 20, 0, 26, 8]], stairs: [[8, 9, 10, 12]], streams: [[1.2, [41.6, -20], [41.8, 0], [40.6, 12], [41.4, 24], [40, 30], [37.6, 33]]],
         paths: [['dirt', 1, [22.5, 60], [22.5, 40], [21, 32], [23, 25], [16, 19], [9.5, 15]], ['dirt', 0.9, [23, 25], [30, 18], [32.5, 8], [32.5, -16]]],
         ways: { south: { at: [21, 43, 23, 43], to: 'home', into: 'shelf', out: [22, 40] }, north: { at: [31, 0, 33, 0], to: 'wild_0_0', into: 'south', out: [32, 3] } },
         sites: [{ piece: 'windmill', name: 'Hill', at: [13, 7] }, { piece: 'sun_house', name: 'Sunny shelf', at: [30, 27] }, { piece: 'mill', name: 'Stream', at: [37, 20] }],
         things: [['sign', 25, 37, { find: { kind: 'sign', deed: 1, name: 'Acacia Shelf' } }]], clear: [[24, 34, 30, 41]],
-        woods: [[1, 14, 38, 41, 0.06, ['acacia', 'cactus', 'joshua', 'acacia'], 1.3, 1], [1, 1, 25, 11, 0.07, ['cactus', 'joshua'], 0.9, 1], [1, 14, 38, 41, 0.035, ROCK, 1, 1], [25, 9, 38, 19, 0.14, ROCK, 0.9, 1], [1, 1, 25, 11, 0.05, ROCK, 0.8, 1], [35, 26, 43, 38, 0.2, ['palm', 'palm', 'bush'], 0.9, 1], [34, -10, 45, 40, 0.4, ['reeds']], [0, 0, 45, 43, 0.06, LOW, 0.3], ...around(46, 44, 0.15)],
+        woods: [[1, 14, 38, 41, 0.1, ['acacia', 'cactus', 'joshua', 'acacia'], 1.3, 1], [1, 1, 25, 11, 0.11, ['cactus', 'joshua'], 0.9, 1], [1, 14, 38, 41, 0.024, ROCK, 1, 1], [25, 9, 38, 19, 0.09, ROCK, 0.9, 1], [1, 1, 25, 11, 0.03, ROCK, 0.8, 1], [35, 26, 43, 38, 0.2, ['palm', 'palm', 'bush'], 0.9, 1], [34, -10, 45, 40, 0.4, ['reeds']], [0, 0, 45, 43, 0.06, LOW, 0.3], ...around(46, 44, 0.15)],
       },
     },
   };

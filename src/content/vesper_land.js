@@ -170,7 +170,7 @@
         ways: { south: { at: [21, 43, 23, 43], to: 'home', into: 'terrace', out: [22, 40] }, north: { at: [31, 0, 33, 0], to: 'wild_0_0', into: 'south', out: [32, 3] } },
         sites: [{ piece: 'windmill', name: 'Hill', at: [13, 7] }, { piece: 'sun_house', name: 'Clearing', at: [30, 27] }, { piece: 'mill', name: 'Stream', at: [37, 20] }],
         things: [['sign', 25, 37, { find: { kind: 'sign', deed: 1, name: 'Fern Terrace' } }]], clear: [[24, 34, 30, 41]],
-        woods: [[1, 14, 38, 41, 0.1, ['jungle', 'tree_fern', 'jungle', 'crystal_tree'], 1.2, 1], [1, 1, 25, 11, 0.11, ['jungle', 'tree_fern'], 0.8, 1], [1, 14, 38, 41, 0.029, ['mossrock'], 1, 1], [25, 9, 38, 19, 0.13, ['mossrock', 'gemrock'], 0.9, 1], [1, 1, 25, 11, 0.04, ['mossrock'], 0.8, 1], [36, -10, 45, 50, 0.4, ['reeds']], [0, 0, 45, 43, 0.12, LOW, 0.3], ...around(46, 44, 0.5)],
+        woods: [[1, 14, 38, 41, 0.1, ['jungle', 'tree_fern', 'jungle', 'crystal_tree'], 1.2, 1], [1, 1, 25, 11, 0.11, ['jungle', 'tree_fern'], 0.8, 1], [1, 14, 38, 41, 0.036, ['mossrock'], 1, 1], [25, 9, 38, 19, 0.13, ['mossrock', 'gemrock'], 0.9, 1], [1, 1, 25, 11, 0.04, ['mossrock'], 0.8, 1], [36, -10, 45, 50, 0.4, ['reeds']], [0, 0, 45, 43, 0.12, LOW, 0.3], ...around(46, 44, 0.5)],
       },
       // The oldest tree, from inside: three floors, warm and never quite dark.
       roots: {

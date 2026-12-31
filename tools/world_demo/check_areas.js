@@ -4,7 +4,7 @@
 const { page, load } = require('./areas_page.js'), fails = [], ck = (c, m) => { if (!c) fails.push(m); };
 ck(!/<script[^>]+src=|<link|https?:\/\/[^\s"'<>)]+\.(js|css|png|woff)/.test(page), 'the page asks for nothing from outside');
 ck(/<title>Mira areas test<\/title>\s*<meta name="claude:search" content="[^"]+\.">/.test(page), 'title and description');
-const [key = 'mira'] = process.argv.slice(2), SQUARE = { mira: [32, 32], dusk: [30, 12], cinder: [33, 27], vesper: [47, 30] }[key];   // where one stands in the middle of its town
+const [key = 'mira'] = process.argv.slice(2), SQUARE = { mira: [32, 32], dusk: [30, 12], cinder: [33, 27], vesper: [47, 30], sorn: [32, 37] }[key];   // where one stands in the middle of its town
 const { OVERWORLD, LandAreas, S, run, world, T } = load({}, '', key), L = LandAreas.WORLDS[key], A = L.areas, { x: X0, y: Y0 } = A.home.start, area = () => world().room.area;
 run(() => !world().fadeDir, 5);
 
