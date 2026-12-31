@@ -21,7 +21,9 @@ const QUESTS = {
   chainRewardMult: 1.6,                    // chains pay more (3 stops + the flight home)
   multiW: 0.18,                            // single-site multi-tier "relic dig" weight (alien sites only)
   relicRewardMult: 1.9,                    // relic digs pay most (clear + breach + extract + the flight home)
-  rewards: { 1: [250, 600], 2: [600, 1400], 3: [1400, 3200] },   // by contract distance band
+  // By the danger (1 to 9) of the most dangerous place the job leads to; how far away it is does not count. A starter ship takes jobs up
+  // to 3, a second one up to 4 (tools/world_sim/run.js holds what an hour of them brings).
+  rewards: { 1: [800, 1200], 2: [1200, 1800], 3: [1850, 2650], 4: [2150, 3050], 5: [2400, 3400], 6: [2800, 4000], 7: [3400, 4800], 8: [4000, 5600], 9: [4700, 6500] },
   scanR: 700, scanHold: 3,                 // survey: hold inside scanR for scanHold seconds
   collectR: 180,                           // cache pickup radius
   sensorR: 450,                            // sensor placement radius around the tier entity
@@ -292,15 +294,12 @@ Object.assign(GAME, {
     const rids = regionsOfTerritory(terr.name);
     const byType = {};                                   // sites grouped by archetype
     for (const e of siteCells) (byType[e.entity.type] = byType[e.entity.type] || []).push(e);
-    const diff = this.stationDifficulty(station);
-    const [lo, hi] = QUESTS.rewards[diff];
     const n = QUESTS.perStationMin + ((rnd() * (QUESTS.perStationMax - QUESTS.perStationMin + 1)) | 0);
     const list = [];
     for (let i = 0; i < n; i++) {
       const q = { id: s.nextQuestId++, kind: "godo", action: null,
         stationId: station.id, territory: terr.name,
-        title: "", description: "", difficulty: diff,
-        reward: Math.round((lo + rnd() * (hi - lo)) / 5) * 5,
+        title: "", description: "", difficulty: 1, reward: 0,
         regionId: null, siteId: null, outpostId: null, tiers: null, nodes: null,
         scanT: 0, collected: false, holdT: 0, holdR: null, holdDur: null, needClear: false,
         boosts: {}, status: "offer" };
@@ -316,18 +315,32 @@ Object.assign(GAME, {
           const e = pool.splice((rnd() * pool.length) | 0, 1)[0];
           q.tiers.push({ regionId: e.regionId, type: e.type, refId: e.entity.id, done: false });
         }
-        q.reward = Math.round(q.reward * QUESTS.chainRewardMult / 5) * 5;
         q.title = "SENSOR NET: " + terr.name.toUpperCase();
         q.description = `Place survey sensors at 3 marked locations across ${terr.name} — any order — then report back.`;
       } else {
         this._genGodo(q, { siteCells, byType, outpostCells, rids });
       }
+      this._priceQuest(q);
       list.push(q);
     }
-    if (rnd() < SITE_QUESTS.share) { const q = { ...list[0], id: s.nextQuestId++, kind: "godo", siteId: null, outpostId: null, tiers: null, nodes: null, holdR: null, holdDur: null, needClear: false, boosts: {} }; if (this.offerSiteQuest(q, station)) { list.pop(); list.unshift(q); } }   // first: the bay shows one job (game/site_quests.js)
+    if (rnd() < SITE_QUESTS.share) { const q = { ...list[0], id: s.nextQuestId++, kind: "godo", siteId: null, outpostId: null, tiers: null, nodes: null, holdR: null, holdDur: null, needClear: false, boosts: {} }; if (this.offerSiteQuest(q, station)) { q.difficulty = this._dangerStars(this._questDanger(q)); list.pop(); list.unshift(q); } }   // first: the bay shows one job (game/site_quests.js)
     s.stationQuests[station.id] = list;
     this._mercMaybeOffer(station, s);   // adds the fixers' jobs to the same list (game/merc_quests.js)
     return list;
+  },
+
+  // The danger of the most dangerous place a job leads to.
+  _questDanger(q) {
+    const at = (q.tiers || []).map(t => this._questTierPos(t));
+    if (q.kind !== "chain") at.push(q.action === "collect" ? this._questCachePos(q) : this._questActionPos(q));
+    return Math.max(...at.map(p => getDangerLevel(p.x, p.y)));
+  },
+  _dangerStars(danger) { return Math.min(3, 1 + ((danger / 3) | 0)); },
+  // Pay and stars of a new offer, once its target is known. What was taken keeps the pay written on it.
+  _priceQuest(q) {
+    const danger = this._questDanger(q), [lo, hi] = QUESTS.rewards[danger];
+    const k = q.kind === "chain" ? QUESTS.chainRewardMult : q.kind === "multi" ? QUESTS.relicRewardMult : QUEST_RMULT[q.action] || 1;
+    q.difficulty = this._dangerStars(danger); q.reward = Math.round((lo + rnd() * (hi - lo)) * k / 5) * 5;
   },
 
   // Build a single-objective (go-do-return) quest. The action pool is whatever
@@ -381,7 +394,6 @@ Object.assign(GAME, {
     if (spec.mech === "collect") q.collected = false;
     q.needClear = !!spec.need;
     this._questFlavor(q, action, spec);
-    q.reward = Math.round(q.reward * (QUEST_RMULT[action] || 1) / 5) * 5;
   },
 
   // Multi-tier excavation at one alien derelict: clear the outer sentinels,
@@ -400,7 +412,6 @@ Object.assign(GAME, {
       { action: "hold",    dx: Math.cos(a) * br, dy: Math.sin(a) * br, r: 340, dur: 4, done: false, t: 0, label: "inner seal breached" },
       { action: "collect", dx: 0, dy: 0, r: QUESTS.collectR, dur: 0, done: false, t: 0, label: "relic extracted" },
     ];
-    q.reward = Math.round(q.reward * QUESTS.relicRewardMult / 5) * 5;
     q.title = "EXCAVATION: ALIEN DERELICT " + lbl;
     q.description = `A sealed vault waits at the alien derelict in ${lbl}. Clear the outer sentinels, breach the inner seal, and extract the relic — in any order — then return.`;
   },
@@ -2386,6 +2397,16 @@ Object.assign(GAME, {
           }
         }
       }
+      // 1b. pay goes by the danger of the target: every job within its band, a harder one better paid, and a job already taken keeps its pay
+      { const seen = {}, rm = q => q.kind === "chain" ? QUESTS.chainRewardMult : q.kind === "multi" ? QUESTS.relicRewardMult : QUEST_RMULT[q.action] || 1;
+        for (let k = 0; k < 300; k++) for (const q of this.generateStationQuests(stations[k % stations.length], s)) {
+          const danger = this._questDanger(q), pay = q.reward / rm(q), [lo, hi] = QUESTS.rewards[danger]; check(q.difficulty === this._dangerStars(danger), q.title + " stars " + q.difficulty + " at danger " + danger);
+          if (SITE_JOBS[q.action]) continue; check(pay > lo - 5 && pay < hi + 5, q.title + " pays " + q.reward + " at danger " + danger); (seen[danger] = seen[danger] || []).push(pay);
+        }
+        const mean = Object.keys(seen).map(d => seen[d].reduce((a, b) => a + b, 0) / seen[d].length); check(mean.length >= 5 && mean.every((m, i) => !i || m > mean[i - 1]), "harder jobs must pay more: " + mean.map(Math.round));
+        let q = null; for (let k = 0; k < 200 && !q; k++) q = this.generateStationQuests(stations[0], s).find(q => q.action === "collect");
+        q.reward = 3215; q.difficulty = 3; check(this.acceptQuest(q), "accept of the old job"); check(this._serializeQuest(q).reward === 3215, "a job taken before keeps its pay in the save");
+        this.generateStationQuests(stations[0], s); q.collected = true; q.status = "ready"; s.docked = true; s.dockStationId = q.stationId; const purse = s.credits; check(this.turnInQuest(q) && s.credits === purse + 3215, "and is paid what was promised: " + (s.credits - purse)); s.docked = false; }
       // both shapes + every original godo action appear over enough boards (the
       // wider archetype pool dilutes each, so loop until the four are all present)
       const wantBase = ["chain", "scan", "defeat", "collect"];

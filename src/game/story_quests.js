@@ -262,7 +262,7 @@ const STORY_QUEST_SPECS = {
     desc: (w) => `Hold station near ${w} for the full sensor window. Do not examine the far berth. This is a direct request, not a suggestion.` },
   nox_a3q2: { phase: "a3", idx: 2, action: "collect",  fallback: "scan",
     brief: "nox_a3q2_splash", title: "NOX PRIME",
-    desc: (w) => `Sive has coordinates at ${w}. The charts call it a ruin — she would like you to see it before you read anything else about what it is.` },
+    desc: (w) => `Sive has coordinates at ${w}. The charts call it a ruin — they would like you to see it before you read anything else about what it is.` },
 };
 
 Object.assign(GAME, {
@@ -277,9 +277,6 @@ Object.assign(GAME, {
     const own = ownablesOfTerritory(terr.name);
     const rids = regionsOfTerritory(terr.name);
     const spec = QUEST_GODO[action];
-    const diff = this.stationDifficulty(st);
-    const [lo, hi] = QUESTS.rewards[diff];
-    const baseReward = Math.round((lo + rnd() * (hi - lo)) / 5) * 5;
 
     let regionId = null, siteId = null, outpostId = null;
     let holdR = null, holdDur = null, needClear = false, collected = false;
@@ -321,11 +318,10 @@ Object.assign(GAME, {
       where = site ? `the ${SITE_DEFS[site.type].label} in ${lbl}` : `the site in ${lbl}`;
     } else           where = `sector ${lbl}`;
 
-    const reward = Math.round(baseReward * (QUEST_RMULT[action] || 1) / 5) * 5;
-    return {
+    const q = {
       id: s.nextQuestId++, kind: "story", action,
       stationId: st.id, territory: terr.name,
-      title: "", description: "", difficulty: diff, reward,
+      title: "", description: "", difficulty: 1, reward: 0,
       regionId, siteId, outpostId, tiers: null, nodes: null,
       scanT: 0, collected,
       holdT: 0, holdR, holdDur, needClear,
@@ -333,6 +329,8 @@ Object.assign(GAME, {
       boosts: {}, status: "held",
       _storyWhere: where,   // ephemeral helper, not persisted
     };
+    this._priceQuest(q);
+    return q;
   },
 
   // Grant a story quest by key (e.g. "krag_a2q1"). Picks a synthetic target

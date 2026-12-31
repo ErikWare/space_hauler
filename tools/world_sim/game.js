@@ -1,6 +1,6 @@
 // The game's own numbers, read from its running source; what overworld.js keeps to itself is handed out here, in memory only.
 const fs = require('fs'), vm = require('vm'), read = fs.readFileSync;
-const INNER = ['NODES', 'ANIMALS', 'ANIMAL_PRICE', 'STALLS', 'LEVELS', 'CAN_HOLDS', 'LUCK', 'feedOf', 'WORK_GAP'];
+const INNER = ['NODES', 'ANIMALS', 'ANIMAL_PRICE', 'STALLS', 'LEVELS', 'CAN_HOLDS', 'LUCK', 'feedOf', 'WORK_GAP', 'HOUR', 'DAY_START', 'BEDTIME'];
 fs.readFileSync = (p, o) => {
   const t = read(p, o); if (!String(p).endsWith('overworld.js')) return t;
   const at = /\n  return \{\n    T, G, SEEDS,/; if (!at.test(t)) throw new Error('overworld.js hands out its parts in another way: mend tools/world_sim/game.js');
@@ -13,13 +13,13 @@ const dice = seed => { let a = seed; return () => (a = a * 16807 % 2147483647) /
 module.exports = vm.runInThisContext(`(dice => {
   const O = OVERWORLD, I = O._inner, T = O.T, luck = Math.random; Math.random = dice(7); GAME.init(); GAME.update(1 / 60); setSeed(5);
 
-  // Jobs as the stations offer them: pay, way there and back, danger, whether there is a fight.
+  // Jobs as the stations offer them (stars: how many of each on the board): pay, way there and back, danger, whether there is a fight.
   const s = GAME.state, jobs = [], bands = {}, FIGHTS = ['defeat', 'blackbox', 'rescue', 'bounty', 'assault', 'relic'];
   for (const st of ForgeWorld.getStations()) for (let k = 0; k < 40; k++) for (const q of GAME.generateStationQuests(st, s)) {
     const spot = (type, id) => type === 'outpost' ? s.outposts.find(o => o.id === id) : GAME.siteById(id), cell = r => { const R = GAME.regionGet(r); return R.center || R; };
     const stops = q.tiers ? q.tiers.map(t => spot(t.type, t.refId)) : [q.outpostId ? spot('outpost', q.outpostId) : q.siteId ? spot('site', q.siteId) : cell(q.regionId)];
     if (stops.some(p => !p || !isFinite(p.x))) continue; bands[q.difficulty] = (bands[q.difficulty] | 0) + 1;
-    const way = [st.pos, ...stops, st.pos]; jobs.push({ pay: q.reward, danger: Math.max(...stops.map(p => getDangerLevel(p.x, p.y))), way: way.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - way[i].x, p.y - way[i].y), 0), fight: FIGHTS.includes(q.action) ? 1 : 0 });
+    const way = [st.pos, ...stops, st.pos]; jobs.push({ pay: q.reward, danger: GAME._questDanger(q), way: way.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - way[i].x, p.y - way[i].y), 0), fight: FIGHTS.includes(q.action) ? 1 : 0 });
   }
   // What a squad leaves behind, a ship: bounty, and its finds at the price a station gives.
   const spoils = {}; for (let d = 1; d <= 9; d++) { let n = 0, bounty = 0, finds = 0; for (let k = 0; k < 150; k++) { const g = ForgeFaction.generateGroup('pirate', { x: 0, y: 0 }, { rng: rnd, followerCount: CONFIG.spawn.ships[d - 1] - 1, danger: d }); for (const a of [g.leader, ...g.followers]) { n++; bounty += (DANGER.bounty[a.tier] || DANGER.bounty.normal) * dangerEnemyMult(d).reward; for (const f of ForgeFaction.getDrops(a)) finds += 0.7 * ForgeItemSystem.getItemValue(ForgeItemSystem.generateItem(f.base, rollDangerTier(d, rnd), { ilvl: a.ilvl || 1, rng: rnd })); } } spoils[d] = { ships: CONFIG.spawn.ships[d - 1], bounty: bounty / n, finds: finds / n }; }
@@ -41,5 +41,5 @@ module.exports = vm.runInThisContext(`(dice => {
     beds.plots = info.map(p => { st.onPlanet = false; st.overworld = { mira: { ...JSON.parse(JSON.stringify(w0.sv)), plots: { [p.id]: p.homestead ? 2 : 1 } } }; O.land(st, 'mira'); return { ...p, beds: sum(O._world()) - beds.home }; }).filter(p => p.beds > 0); }
   { st.onPlanet = false; st.overworld = {}; O.land(st, 'mira'); } const w = O._world(), [W, H] = O.size(), wild = k => w.E.filter(e => e.kind === 'node' && e.node === k).length / (W * H);
   Math.random = luck;
-  return { ...I, ...BUILDINGS, jobs, bands, spoils, flight, hand, beds, wild: { tree: wild('tree'), rock: wild('rock') }, SEEDS: O.SEEDS, GOODS: O.GOODS, RECIPES: O.RECIPES, CROPS: O.WORLD_DEFS.mira.crops, EXPORT: O.EXPORT_MULT, HULLS: CONFIG.hulls };
+  return { ...I, ...BUILDINGS, bands: QUESTS.rewards, daylight: (I.BEDTIME - I.DAY_START) * I.HOUR, jobs, stars: bands, spoils, flight, hand, beds, wild: { tree: wild('tree'), rock: wild('rock') }, SEEDS: O.SEEDS, GOODS: O.GOODS, RECIPES: O.RECIPES, CROPS: O.WORLD_DEFS.mira.crops, EXPORT: O.EXPORT_MULT, HULLS: CONFIG.hulls };
 })`)(dice);

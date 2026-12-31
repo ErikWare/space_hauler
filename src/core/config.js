@@ -578,14 +578,7 @@ const CONFIG = {
   guardLoseSightT: 3,         // s a garrison guard may lose sight of the player before giving up
   guardLoseSightDist: 800,    // ...and only past this range, so hugging a chunk never shakes them
   // ---- site base emplacements (game/sites.js) ---------------------------------
-  // A fixed high-damage weapon platform bolted to the centrepiece of the two
-  // guarded site themes: alien_derelict → charged laser cannon, shipwreck →
-  // missile barrage. Both also launch homing torpedo drones. Resource clusters
-  // stay unarmed. The emplacement has its own hull pool (danger-scaled), is
-  // lockable + destroyable, and every projectile respects line-of-sight so the
-  // site's own heavy chunks are cover. Speeds are world u/s; a thrusting player
-  // tops out ~2300 u/s, so the torpedo (~40% of that) is escapable by a committed
-  // sprint but runs down a maneuvering ship — break it on a chunk instead.
+  // Which weapon an armed heavy body has, by theme; resource clusters stay unarmed. Its strength: content/sites.js.
   empThemeWeapon: { alien_derelict: "laser", shipwreck: "missile" },
   // Rarity gate. MOST guarded sites are just a garrison fleet — a base emplacement
   // is a depth layer, not the default, so meeting one has to feel like walking
@@ -593,31 +586,6 @@ const CONFIG = {
   // home wedges never fortify, null-sec often does. Rolled deterministically per
   // region, so a site's fortification is stable across inits and saves.
   empChanceByDanger: [0, 0, 0.02, 0.06, 0.12, 0.20, 0.30, 0.44, 0.58, 0.72],
-  empHpBase: 560,             // hull pool before danger scaling (×dangerEnemyMult.hp); armor pool = ×0.55
-  empRange: 1500,             // player must be within this for the platform to engage
-  empRegen: 0,                // no self-repair — damage sticks between visits
-  // missile barrage: a cone of dumb-fire missiles, area denial (dodge the gaps)
-  empMissileCdMin: 8000, empMissileCdMax: 12000,   // ms between barrages
-  empMissileCount: [3, 5],    // missiles per barrage (inclusive range)
-  empMissileSpreadDeg: 18,    // half-angle of the firing cone — tight enough to threaten, gapped enough to weave
-  empMissileSpeed: 560,       // medium, clearly dodgeable
-  empMissileDmg: 16,          // per hit before danger scaling — moderate
-  empMissileLife: 6000,       // ms before a missile fizzles
-  empMissileR: 8,             // hit radius vs the ship
-  // charged laser cannon: 3s telegraphed lock, then a near-instant heavy beam
-  empLaserCdMs: 20000,        // ms between shots (the engage window)
-  empLaserLockMs: 3000,       // lock-on charge time — break LoS or leave range to dodge
-  empLaserArmorFrac: 0.5,     // beam deals 50% of max armor as damage (after dropping shields)
-  empLaserBeamMs: 380,        // beam flash duration
-  empLaserR: 26,              // beam impact tolerance around the locked point
-  // homing torpedo drone: slow relentless hunter, one-shots weak ships
-  empTorpedoCdMin: 30000, empTorpedoCdMax: 45000, // ms between launches
-  empTorpedoSpeed: 900,       // ~40% of player sprint — outrun it or break it on terrain
-  empTorpedoTurn: 2.2,        // rad/s tracking — nimble enough to juke
-  empTorpedoDmg: 68,          // massive; danger-scaled
-  empTorpedoR: 14,            // hit radius vs the ship
-  empTorpedoHp: 14,           // shootable — a few laser hits kill it
-  empTorpedoLife: 22000,      // ms before it self-destructs (safety valve)
   // ---- static sector grid + region content (world/regions.js) -----------------
   // The disc is tiled by a fixed square grid; every in-disc cell is a numbered
   // REGION guaranteed at least one resource field. Anchors (belt / planet ring /

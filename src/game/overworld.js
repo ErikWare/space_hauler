@@ -151,7 +151,9 @@ const OVERWORLD = (() => {
   const friendLvl = (sv, id) => { const p = sv.friend[id] | 0; return p >= 30 ? 3 : p >= 15 ? 2 : p >= 5 ? 1 : 0; };
   // The ship's hold (s.planetCargo) travels; the bag (sv.inv) stays on its world. Older saves
   // may hold goods this engine does not know: they are left alone and take no room.
-  const CARGO = 40, SELL_ASK = 500;   // hold size; Sell all asks first above this many credits
+  const CARGO = 40, SELL_ASK = 500;   // hold size without modules; Sell all asks first above this many credits
+  // With the fitted modules (Cargo Expander). What is over it after taking one off stays aboard. The test pages have no ship to fit.
+  const holdMax = () => GAME._sumAttr ? Math.round(CARGO * (1 + GAME._sumAttr(ForgeEquipment.getEquipped().slots.filter(Boolean), 'cargo_cap_pct') / 100)) : CARGO;
   const sellable = (k) => !!GD(k) && GD(k).sell > 0;
   const held = (s, k) => Math.max(0, s.planetCargo[k] | 0);
   const holdUsed = (s) => Object.keys(s.planetCargo).reduce((n, k) => n + (sellable(k) ? held(s, k) : 0), 0);
@@ -222,7 +224,7 @@ const OVERWORLD = (() => {
   // The best find of a region lies at its landmark, once.
   const landmarkLoot = (world, e) => { const d = farOut(world, e); return { rolls: [4, 5], rich: 2 + Math.floor(d / 30), credits: [Math.round(100 + d * 2), Math.round(140 + d * 3)] }; };
   const HOUR = 20;              // real seconds per game hour
-  const DAY_START = 6, DAY_END = 24;
+  const DAY_START = 6, DAY_END = 24, BEDTIME = 18;   // BEDTIME: a bed takes you from then on; at DAY_END the next day comes by itself, wherever you are
   const WALK = 150, NPC_WALK = 55;
   const RUN = 250 / 180, RUN_IN = 0.8, RUN_WAY = 6;   // over open land: how much faster than its walk; after so many seconds of a full push, or with so many tiles of a way ahead
   const HOLD = 0.3, DRAG = 14;   // a press acts on release (tap) or after resting HOLD seconds; moving DRAG px first makes it a steer
@@ -1920,6 +1922,7 @@ const OVERWORLD = (() => {
   }
   function openBed(world, s, away) {
     const more = indoors(world) || away ? [] : [['Open the chest', () => openChest(world, s)], ['A bigger house', () => openHouse(world, s)]];
+    if (world.sv.time < BEDTIME) return openDialog(world, { name: world.byId.farmhouse.name, text: 'Too much daylight to sleep! The bed will be warm for you from 6 pm.', choices: [...more, ['Close', null]] });
     openDialog(world, { name: world.byId.farmhouse.name, text: 'Rest until morning? Crops grow overnight.', choices: [['Sleep', () => { world.fade = 0; world.fadeDir = 1; world.fadeMsg = 'Sleeping…'; world.afterFade = () => { newDay(world, true); autosave(); world.fadeDir = -1; }; }], ...more, ['Not yet', null]] });
   }
 
@@ -2205,7 +2208,7 @@ const OVERWORLD = (() => {
       const e = a.ent, nd = NODES[e.node]; if (notYours(world)) { say('This wood is not yours yet. The deed is at the sign.', '#ffb45e'); return; }
       sv.hits = sv.hits || {};
       const left = Math.min(sv.hits[e.id] == null ? 9 : sv.hits[e.id], hitsOf(e.node, s)) - 1;
-      hitFx[e.id] = 0.3; cam.shake = e.node === 'berry' ? 1 : 3;
+      hitFx[e.id] = 0.3; cam.shake = e.node === 'berry' ? 0.5 : 1.2;
       sfx(MINEY[e.node] ? 'ow_mine' : e.node === 'berry' ? 'ow_pick' : 'ow_chop');
       burst(e.x, e.y - 10, e.node === 'crystal' ? '#9fe8ff' : MINEY[e.node] ? '#c8c8d0' : e.node === 'berry' ? '#7a4cff' : '#a86a3a', 6);
       if (left > 0) { sv.hits[e.id] = left; p.work = { a, t: WORK_GAP, on: ownLand(world) }; return; }
@@ -2220,7 +2223,7 @@ const OVERWORLD = (() => {
       const e = a.ent, def = SITES[e.site];
       sv.hits = sv.hits || {};
       const left = (sv.hits[e.id] == null ? def.hits : sv.hits[e.id]) - 1;
-      hitFx[e.id] = 0.3; cam.shake = 3; sfx('ow_mine'); burst(e.x, e.y - 20, '#c8b48a', 7);
+      hitFx[e.id] = 0.3; cam.shake = 1.2; sfx('ow_mine'); burst(e.x, e.y - 20, '#c8b48a', 7);
       if (left > 0) { sv.hits[e.id] = left; p.work = { a, t: WORK_GAP }; return; }
       delete sv.hits[e.id]; p.work = null;
       const got = rollLoot(world, s, lootFor(world, e));
@@ -2434,18 +2437,18 @@ const OVERWORLD = (() => {
     s.credits = (s.credits | 0) + row.price * n; world.sv.stats.earned = (world.sv.stats.earned | 0) + row.price * n;
   }
   function openShip(world, s) {
-    const sv = world.sv, used = holdUsed(s), rows = [];
+    const sv = world.sv, used = holdUsed(s), cap = holdMax(), rows = [];
     for (const k of cargoKeys()) {
       const here = sv.inv[k] | 0, aboard = held(s, k); if (here + aboard <= 0) continue;
-      rows.push({ k, mode: 'load', label: GD(k).em + ' ' + GD(k).name, cols: [here, aboard], acts: [['load', 'Load', 58, here && used < CARGO ? GREEN : DIM], ['unload', 'Unload', 64, aboard ? GOLD : DIM]] });
+      rows.push({ k, mode: 'load', label: GD(k).em + ' ' + GD(k).name, cols: [here, aboard], acts: [['load', 'Load', 58, here && used < cap ? GREEN : DIM], ['unload', 'Unload', 64, aboard ? GOLD : DIM]] });
     }
     const crops = rows.some(r => SEEDS[r.k] && r.cols[0]);
-    openDialog(world, { name: 'Your Ship', shop: true, ship: true, cap: CARGO, used, rows, text: '', heads: ['On ' + world.def.name, 'In hold'], empty: 'Nothing to load yet. Harvest, gather or craft something first.',
-      note: used < CARGO ? '⚠ Room for ' + (CARGO - used) + ' more · hold a button to move many' : '⚠ Hold full', foot: [['loadCrops', 'Load all crops', crops && used < CARGO ? GREEN : DIM], ['launch', 'Launch', '#ffd98a']] });
+    openDialog(world, { name: 'Your Ship', shop: true, ship: true, cap, used, rows, text: '', heads: ['On ' + world.def.name, 'In hold'], empty: 'Nothing to load yet. Harvest, gather or craft something first.',
+      note: used < cap ? '⚠ Room for ' + (cap - used) + ' more · hold a button to move many' : '⚠ Hold full', foot: [['loadCrops', 'Load all crops', crops && used < cap ? GREEN : DIM], ['launch', 'Launch', '#ffd98a']] });
   }
   // Move n of good k from this world's bag to the hold (n < 0: back), as far as stock and room allow.
   function stow(world, s, k, n) {
-    n = n > 0 ? Math.min(n, world.sv.inv[k] | 0, Math.max(0, CARGO - holdUsed(s))) : -Math.min(-n, held(s, k));
+    n = n > 0 ? Math.min(n, world.sv.inv[k] | 0, Math.max(0, holdMax() - holdUsed(s))) : -Math.min(-n, held(s, k));
     if (n) { inv(world.sv, k, -n); s.planetCargo[k] = held(s, k) + n; }
     return n;
   }
@@ -2506,7 +2509,7 @@ const OVERWORLD = (() => {
       say(name + ' the ' + A.name + ' has moved in' + (guild ? '. Feed at the ' + world.byId.barn.name + '.' : '.'), '#ffd24a', 4); done(() => guild ? openShop(world, s, 'buy') : openBarn(world, s)); return;
     }
     if (mode === 'load' || mode === 'unload') { if (!stow(world, s, row.k, mode === 'load' ? 1 : -1)) return no(); sfx('ow_ui'); reopen(world, () => openShip(world, s)); return; }
-    if (mode === 'loadCrops') { let n = 0; for (const k of Object.keys(SEEDS).sort((a, b) => SEEDS[b].sell - SEEDS[a].sell)) n += stow(world, s, k, CARGO); if (!n) return no(); sfx('ow_harvest'); reopen(world, () => openShip(world, s)); return; }   // the dearest first when room is short
+    if (mode === 'loadCrops') { let n = 0; for (const k of Object.keys(SEEDS).sort((a, b) => SEEDS[b].sell - SEEDS[a].sell)) n += stow(world, s, k, Infinity); if (!n) return no(); sfx('ow_harvest'); reopen(world, () => openShip(world, s)); return; }   // the dearest first when room is short
     if (mode === 'craft') { const r = row.recipe; if (!canMake(sv, r)) return no(); for (const k of Object.keys(r.need)) inv(sv, k, -r.need[k]); inv(sv, r.id, 1); sv.stats.crafted = (sv.stats.crafted | 0) + 1; floatText(world.player.x, world.player.y, '+1 ' + r.name, '#ffd24a'); sfx('ow_harvest'); reopen(world, () => openCraft(world, s)); return; }
     if (mode === 'eat') { inv(sv, row.k, -1); sv.flags.fed = sv.day; floatText(world.player.x, world.player.y, 'Fed for the day', '#ffd98a'); sfx('ow_coin'); reopen(world, () => openCraft(world, s)); return; }
     const d = world.dlg, keep = new Set((d && d.rows || []).map(r => r.id)), back = () => { const n = world.dlg; world.dlg = n || d; reopen(world, () => openShop(world, s, row.src ? 'sell' : 'buy', keep)); };
@@ -4212,6 +4215,9 @@ const OVERWORLD = (() => {
           tapRow('loadCrops'); ck(h.planetCargo.carrot === n && !w.sv.inv.carrot && !h.planetCargo.wood, 'Load all crops takes crops only');
           for (let k = 0; k < 45; k++) tapRow('load', 'wood'); ck(holdUsed(h) === CARGO && h.planetCargo.wood === CARGO - n && w.sv.inv.wood === 50 - CARGO + n, 'the hold stops at ' + CARGO + ' and nothing is lost');
           ck(h.planetCargo.glowcap === 60 && h.planetCargo.old === 'junk', 'unknown cargo is left alone');
+          { const had = ForgeEquipment.equip(0, ForgeItemSystem.generateItem('cargo_expander', 'normal', { ilvl: 1, rng: () => 0.5 })).swapped, more = holdMax(), wood = h.planetCargo.wood; w.sv.inv.wood = 50; openShip(w, h); ck(more >= CARGO * 1.25 && w.dlg.cap === more && w.dlg.note.includes('Room for ' + (more - CARGO)), 'a Cargo Expander makes room on foot: ' + more);
+            for (let k = 0; k < 30; k++) tapRow('load', 'wood'); ck(holdUsed(h) === more, 'and it can be filled'); ForgeEquipment.unequip(0); if (had) ForgeEquipment.equip(0, had); openShip(w, h); tapRow('load', 'wood'); ck(holdUsed(h) === more && w.dlg.cap === CARGO && /full/.test(w.dlg.note), 'taken off, nothing is lost and nothing more fits');
+            h.planetCargo.wood = wood; w.sv.inv.wood = 50 - wood; openShip(w, h); }
           tapRow('launch'); w.fade = 0.99; tick(0.1, h); ck(!h.onPlanet, 'Launch lifts off');
           h = JSON.parse(JSON.stringify(h)); land(h, 'cinder'); ck(holdUsed(h) === CARGO && !w.sv.inv.carrot, 'the hold survives a save; bags stay home');
           openShop(w, h); let c = w.dlg.rows.find(r => r.k === 'carrot'); ck(w.dlg.tab === 'sell' && w.dlg.rows[0] === c && c.src === 'hold' && c.have === n && c.price === SEEDS.carrot.sell * EXPORT_MULT, 'the Guild opens on Sell, foreign goods first, from the hold at 2×');
@@ -4489,6 +4495,10 @@ const OVERWORLD = (() => {
             openChest(w, s8); for (let i = 0; i < 35; i++) press('store'); ck(sv.chest.carrot === 30 && sv.inv.carrot === 10, wk + ': the first chest holds 30'); press('take'); ck(sv.chest.carrot === 29 && sv.inv.carrot === 11, wk + ': and gives back');
             w.dlg = null; sv.inv.plank = 5; openHouse(w, s8); press('build'); ck(sv.house === 1 && s8.credits === 9000 && /^⚠ 15 more planks needed/.test(w.dlg.rows[0].label), wk + ': no house without the planks'); sv.inv.plank = 45; sv.chest.plank = 5;
             for (const l of [2, 3]) { openHouse(w, s8); press('build'); ck(sv.house === l, wk + ': house level ' + l); w.fade = w.fadeDir = 0; w.afterFade = null; } openHouse(w, s8); ck(!w.dlg.rows.length && s8.credits === 6100 && !sv.inv.plank && !sv.chest.plank && sv.inv.brick === 10, wk + ': paid from the bag, then the chest'); w.dlg = null;
+            { const has = l => w.dlg.choices.find(c => c[0] === l), at = t => { sv.time = t; w.dlg = null; openBed(w, s8); return has('Sleep'); };
+              for (const t of [DAY_START, 12, BEDTIME - 0.01]) { const d = sv.day; ck(!at(t) && /from 6 pm/.test(w.dlg.text) && has('Close') && sv.day === d && !w.fadeDir, wk + ': no sleep by day, and the bed says when (' + t + ')'); }
+              for (const t of [BEDTIME, 21, DAY_END - 0.06]) { const d = sv.day, bed = at(t); ck(!!bed, wk + ': the bed takes you at ' + t); bed[1](); w.afterFade(); w.afterFade = null; w.fade = w.fadeDir = 0; w.dlg = null; ck(sv.day === d + 1 && sv.time === DAY_START, wk + ': and the next morning comes'); }
+              for (const t of [3, 11, 19, 23.99]) { const q = JSON.parse(JSON.stringify({ ...s8, onPlanet: false })); q.overworld[wk].time = t; const keep = w, size = [MW, MH]; land(q, wk); const d = w.sv.day; w.dlg = w.card = null; w.sv.time = Math.max(w.sv.time, DAY_END - 0.05); for (let n = 0; n < 400 && w.sv.day === d; n++) tick(0.05, q); ck(w.sv.day === d + 1 && w.sv.time < 7, wk + ': a game saved at ' + t + ' and staying up both end in a morning'); w = keep; [MW, MH] = size; } }
             const night = sv.day; newDay(w, true); ck(sv.day === night + 1 && w === inner && !!w.card && MW === inner.plan.size[0], wk + ': a night in your own bed'); back(); ck(outer.npcs.every(n => n.in), wk + ': everybody is in at six');
             if (wk === 'mira') ck(home.model === 'mira_house_3' && !walkable(outer, home.tx + 2, home.ty) && walkable(outer, home.tx, home.ty + 1), 'the farmhouse has grown outside');
             sv.flags.mayor = 1; deputise(outer); ck(outer.npcs[3].name === 'Deputy ' + WORLD_DEFS[wk].folk[3].name.split(' ').pop() && WORLD_DEFS[wk].folk[3].name.indexOf('Deputy') < 0, wk + ': the old leader is deputy');
