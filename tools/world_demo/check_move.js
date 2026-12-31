@@ -27,10 +27,12 @@ ck(JSON.stringify(top.plots.map(q => [q.id, q.r])) === plots, 'the plots lie whe
 
 // ── and is in reach, from the pad on ──
 const NEXT = [[1, 0], [-1, 0], [0, 1], [0, -1]], BEDS = new Set(), count = { area: 0, things: 0, nodes: 0, far: 0, shut: 0 }, made = Object.keys(A.L.areas).filter(id => !A.L.areas[id].ikind), hero = [Math.floor(top.player.x / T), Math.floor(top.player.y / T)];
-const todo = [[A.L.home, hero]], done = new Set(); while (todo.length) {
-  const [id, from] = todo.pop(); if (done.has(id)) continue; done.add(id); O._goArea(id, ...from); run(() => false, 0.1); const w = world(), { plan } = w.room, { w: W, h: H, def } = plan, seen = new Uint8Array(W * H), q = [from[1] * W + from[0]]; seen[q[0]] = 1; ck(!w.solid[q[0]], id + ': one arrives in something');
-  for (const i of q) for (const [a, b] of NEXT) { const x = i % W + a, y = ((i / W) | 0) + b, j = y * W + x; if (x >= 0 && y >= 0 && x < W && y < H && !seen[j] && !w.solid[j]) { seen[j] = 1; q.push(j); } } count.area++;
-  if (def.ikind) continue;   // underground: check_caves.js
+const todo = [[A.L.home, hero]], done = new Set(), known = {}, enter = (id, from) => { O._goArea(id, ...from); run(() => false, 0.1); const w = world(), { plan } = w.room, { w: W, h: H, def } = plan, seen = known[id] = known[id] || new Uint8Array(W * H), q = [from[1] * W + from[0]]; seen[q[0]] = 1; ck(!w.solid[q[0]], id + ': one arrives in something');
+  for (const i of q) for (const [a, b] of NEXT) { const x = i % W + a, y = ((i / W) | 0) + b, j = y * W + x; if (x >= 0 && y >= 0 && x < W && y < H && !seen[j] && !w.solid[j]) { seen[j] = 1; q.push(j); } } return { w, plan, W, H, def, seen }; };
+// First everywhere one can get to, a part of an area that is only reached through a cave as well; then what stands there.
+while (todo.length) { const [id, from] = todo.pop(), d = A.L.areas[id]; if (known[id] && known[id][from[1] * d.w + from[0]]) continue; const { def, seen, W } = enter(id, from); for (const k in def.ways || {}) { const { out, to, into } = def.ways[k], next = A.L.areas[to]; if (next && seen[out[1] * W + out[0]]) todo.push([to, next.ways[into].out]); } }
+for (const id in known) {
+  const d = A.L.areas[id]; if (d.ikind) continue; done.add(id); const { w, plan, W, H, def, seen } = enter(id, id === A.L.home ? hero : Object.values(d.ways).map(q => q.out).find(q => known[id][q[1] * d.w + q[0]])); count.area++;   // underground: check_caves.js
   const by = (x, y) => [[0, 0], ...NEXT, [1, 1], [-1, 1], [1, -1], [-1, -1]].some(([a, b]) => x + a >= 0 && y + b >= 0 && x + a < W && y + b < H && seen[(y + b) * W + x + a]), beside = e => { const b = e.box; if (!b) return by(...at(e)); for (let y = Math.floor(b.y0 / T); y * T < b.y1; y++) for (let x = Math.floor(b.x0 / T); x * T < b.x1; x++) if (NEXT.some(([a, c]) => x + a >= 0 && y + c >= 0 && x + a < W && y + c < H && seen[(y + c) * W + x + a])) return true; return false; };
   for (const e of w.E) { if (w.sv.gone[e.id] || e.kind === 'deco' || e.kind === 'player' || !e.id || e.pen && e.kind !== 'animal') continue; if (e.kind === 'node') { count.nodes++; if (!beside(e)) { count.far++; if (e.look) ck(false, id + ': ' + e.id + ' is out of reach'); } continue; }
     const door = e.door && e.kind === 'bldg', use = ['bldg', 'door', 'site', 'landmark', 'relic', 'ship', 'chest', 'npc', 'well', 'sign'].includes(e.kind); if (!use) continue; count.things++; ck(door ? seen[e.door[1] * W + e.door[0]] : beside(e), id + ': ' + e.kind + ' ' + e.id + ' at ' + at(e) + ' is out of reach'); }
@@ -38,7 +40,7 @@ const todo = [[A.L.home, hero]], done = new Set(); while (todo.length) {
   if (w.top === undefined && !w.top) for (const i of w.sv.tilled) if (w === top && !BEDS.has(i)) { BEDS.add(i); ck(by(i % W, (i / W) | 0), 'a bed is out of reach at ' + [i % W, (i / W) | 0]); }
   let patch = 0; const left = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) { if (seen[i] || w.solid[i] || left[i] || plan.upper(i % W, (i / W) | 0)) continue; const l = [i];   // on top of a cliff without stairs nobody is meant to be
     left[i] = 1; for (const k of l) for (const [a, b] of NEXT) { const x = k % W + a, y = ((k / W) | 0) + b, j = y * W + x; if (x >= 0 && y >= 0 && x < W && y < H && !left[j] && !seen[j] && !w.solid[j]) { left[j] = 1; l.push(j); } } count.shut += l.length; if (l.length > patch) { patch = l.length; if (l.length > 24) console.log(id + ': ' + l.length + ' tiles shut in at ' + [i % W, (i / W) | 0]); } }
-  for (const k in def.ways || {}) { const { at: b, out, to } = def.ways[k]; ck(seen[out[1] * W + out[0]], id + ': the way ' + k + ' is out of reach'); const next = A.L.areas[to]; if (next && !next.ikind && !done.has(to)) todo.push([to, next.ways[def.ways[k].into].out]); }
+  for (const k in def.ways || {}) { const { out } = def.ways[k]; ck(seen[out[1] * W + out[0]], id + ': the way ' + k + ' is out of reach'); }
 }
 ck(made.every(id => done.has(id)), 'areas nobody can walk to: ' + made.filter(id => !done.has(id)));
 
