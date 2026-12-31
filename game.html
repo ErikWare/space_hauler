@@ -69073,7 +69073,7 @@ const OVERWORLD = (() => {
       rows.push({ k, mode: 'load', label: GD(k).em + ' ' + GD(k).name, cols: [here, aboard], acts: [['load', 'Load', 58, here && used < cap ? GREEN : DIM], ['unload', 'Unload', 64, aboard ? GOLD : DIM]] });
     }
     const crops = rows.some(r => SEEDS[r.k] && r.cols[0]);
-    openDialog(world, { name: 'Your Ship', shop: true, ship: true, cap, used, rows, text: '', heads: ['On ' + world.def.name, 'In hold'], empty: 'Nothing to load yet. Harvest, gather or craft something first.',
+    openDialog(world, { name: 'Your Ship', shop: true, ship: true, cap, used, rows, text: '', heads: ['On ' + world.def.name, 'In hold'], empty: 'Nothing to load yet. Harvest or gather first.',
       note: used < cap ? '⚠ Room for ' + (cap - used) + ' more · hold a button to move many' : '⚠ Hold full', foot: [['loadCrops', 'Load all crops', crops && used < cap ? GREEN : DIM], ['launch', 'Launch', '#ffd98a']] });
   }
   // Move n of good k from this world's bag to the hold (n < 0: back), as far as stock and room allow.
@@ -69838,7 +69838,8 @@ const OVERWORLD = (() => {
   // Before the door of a room, on its step: the way out, with the arrow that points there.
   function drawWayOut(g, e) {
     const at = wayOut(w.room, e, 1), to = wayOut(w.room, e, 2), a = Math.atan2(to.y - at.y, to.x - at.x), s = Math.sin(w.dayT * 3) * 2;
-    atSize(g, at.x, at.y, () => { g.font = 'bold 12px sans-serif'; const m = g.measureText(e.name).width + 34, x = at.x, y = at.y + 26; g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(x - m / 2, y - 12, m, 24, 12); g.fill(); g.fillStyle = '#ffe9c4'; g.textBaseline = 'middle'; g.fillText(e.name, x + 8, y + 1); g.textBaseline = 'alphabetic';
+    atSize(g, at.x, at.y, () => { g.font = 'bold 12px sans-serif'; const m = g.measureText(e.name).width + 34, k = far(), side = CONFIG.W / 2 / cam.z, room = m / 2 + 6, x = at.x + Math.min(Math.max(0, room + (cam.x - side - at.x) / k), 60) - Math.min(Math.max(0, room + (at.x - cam.x - side) / k), 60), y = at.y + 26;   // whole, at the edge of a narrow screen too
+      g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(x - m / 2, y - 12, m, 24, 12); g.fill(); g.fillStyle = '#ffe9c4'; g.textBaseline = 'middle'; g.fillText(e.name, x + 8, y + 1); g.textBaseline = 'alphabetic';
       g.save(); g.translate(x - m / 2 + 14 + Math.cos(a) * s, y + Math.sin(a) * s); g.rotate(a); g.beginPath(); g.moveTo(6, 0); g.lineTo(-3, -5); g.lineTo(-3, 5); g.closePath(); g.fill(); g.restore(); });
   }
   // A hall has its own painted signs, so only people carry their names, close by.
@@ -70674,7 +70675,7 @@ const OVERWORLD = (() => {
     if (s.credits == null) s.credits = 0;
     const sv = ensureSave(s, key);
     const worn = s.hp && s.hp.hullMax ? (s.hp.hull + s.hp.armor) / (s.hp.hullMax + s.hp.armorMax) : 1, first = !sv.flags.welcomed;   // before the crew has mended her
-    if (first) { sv.flags.welcomed = 1; for (const k of D.crops.slice(0, 2)) s.seedBag[k] = Math.max(s.seedBag[k] | 0, 3); say('Touchdown on ' + D.name + '. Your farmhouse is up the lane.', '#9fd36a', 3.5); }
+    if (first) { sv.flags.welcomed = 1; for (const k of D.crops.slice(0, 2)) s.seedBag[k] = Math.max(s.seedBag[k] | 0, 3); say('Touchdown on ' + D.name + '. Your home is up the lane.', '#9fd36a', 3.5); }
     if (s.hp) { s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax; }
     if (s.fuelMax) s.fuel = s.fuelMax;
     dropCast(); w = buildWorld(key, sv); w.state = s; openMap(w);
