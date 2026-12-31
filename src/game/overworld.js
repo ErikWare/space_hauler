@@ -377,7 +377,7 @@ const OVERWORLD = (() => {
     const giver = D.folk.find(f => !f.quest) || D.folk[3]; const qid = 'q_core_' + k; giver.quest = qid;
     D.quests[qid] = Q(giver.id, { power_core: 1 }, 220, last,
       ['Years back our supply freighter came down out in the wild. The crew walked home; the power core did not.', 'The hatch is still open. Go in, find the core in her belly and bring it back — the town could light every street with it.'],
-      ['Any sign of the core? Follow the trails out past the tree line; the hatch faces the path.'],
+      ['Any sign of the core? Follow the trails out into the wild; the hatch faces the path.'],
       ['That is the core! You just lit ' + D.name + ' for a decade. The council will remember who did that.']);
   }
 
