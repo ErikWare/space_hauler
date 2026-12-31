@@ -4,7 +4,8 @@ module.exports = world => {
   const OWN = {
     dusk: { oak: 'pine', birch: 'frost_oak', fern: 'frost_bush', reeds: 'sedge' },
     cinder: { oak: 'ember_tree', birch: 'thorn', pine: 'char_spire', reeds: 'sedge' },
-  }[world], swap = id => OWN[id] || id, T = MIRA_AREAS.areas.town, id = 'town_' + world, extra = { dusk: [['great_lantern', 33, 33], ['spire', 21, 33], ['ice_rock', 42, 31], ['spire', 45, 33]], cinder: [['kiln', 33, 33], ['columns', 42, 31], ['obsidian', 44, 32], ['fire_rock', 21, 33], ['fire_cactus', 45, 33]] }[world];
+    sorn: { oak: 'palm', birch: 'acacia', pine: 'joshua' },
+  }[world], swap = id => OWN[id] || id, T = MIRA_AREAS.areas.town, id = 'town_' + world, extra = { dusk: [['great_lantern', 33, 33], ['spire', 21, 33], ['ice_rock', 42, 31], ['spire', 45, 33]], cinder: [['kiln', 33, 33], ['columns', 42, 31], ['obsidian', 44, 32], ['fire_rock', 21, 33], ['fire_cactus', 45, 33]], sorn: [['great_valve', 33, 33], ['cactus', 42, 31], ['banded', 44, 32], ['scrap', 21, 33], ['prickly', 45, 33]] }[world];
   const w = OVERWORLD._world(); (w.top || w).areas.L.areas[id] = { ...T, id, world, at: [2000, 2000], ways: {}, kept: [], things: [...T.kept.map(([, x, y, o]) => [o.piece, x, y]), ...T.things.map(([p, ...r]) => [swap(p), ...r]), ...extra], woods: T.woods.map(([a, b, c, d, q, l, ...r]) => [a, b, c, d, q, l.map(swap), ...r]) };
   return id;
 };
