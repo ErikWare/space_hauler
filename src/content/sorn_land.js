@@ -18,6 +18,12 @@
       square: [['home', 110, 78, 'farmhouse', 'your house'], ['wadi', 12, 41, 'parapet', 'the bridge'], ['town', 32, 47, 'town_gate', 'the town gate'], ['town', 32, 38, 'palm', 'the oasis'], ['town', 36, 23, 'hall', 'the Town Hall']],
       find: [['home', 113, 79, 'ship', 'your ship'], ['home', 112, 87, 'camp', 'an old camp'], ['home', 103, 94, 'f_home_100_92', 'the chest there'], ['home', 92, 95, 's_88_94', 'a capsule'], ['home', 88, 94, 'door_cave1', 'a cave']],
     },
+    pastimes: {   // one thing more to do at each landmark: game/land_marks.js
+      lm_sorn_ship: { do: 'climb', ask: 'Climb the rope to the engines', verb: 'climb', hint: 'Tap to come down', done: 'From up here the dunes have rows. Every one of them is a ship.', gives: { ore: 3 }, view: [0.6, 40], way: [[46, -8], [62, -26], [80, -94], [84, -150], [94, -166]] },
+      lm_sorn_valve: { do: 'light', ask: 'Turn the great wheel', verb: 'turn', hint: 'Tap: every turn lets out more water', done: 'It runs over, cold and clear, and will until morning. The palms get a rinse.', gives: { melon: 3 }, voice: 'stone', look: 'jet', turn: 1.4, col: '#bff0f8', lamps: [[18, -44, 0.6, -20], [-2, -76, 0.7, -46], [116, -14, 0.8, 34], [54, -132, 1.5]] },
+      lm_sorn_arch: { do: 'pass', ask: 'Pass under it, for luck', verb: 'pass under', hint: '', done: 'The wind takes hold of the flags and lets go again. That is the luck, they say.', gives: { credits: 50 }, voice: 'bone', gate: [33, 34], to: [33, 32], wind: [30, -90], col: ['#f4e3bd', '#d8672f', '#4f9088', '#e8b83c'], lamps: [[-28, -30], [-40, -90], [-50, -150], [-30, -205], [30, -215], [90, -190], [100, -120], [98, -60], [92, 0]] },
+      lm_sorn_bones: { do: 'play', ask: 'Knock on the ribs', verb: 'play', hint: 'Tap the ribs', done: 'Each rib has its own note. Whatever it was, it must have hummed when it walked.', gives: { stone: 4 }, n: 6, voice: 'bone', col: '#fff0cc', notes: [[19, -100], [72, -131], [122, -83], [44, -168], [104, -176], [154, -107]] },
+    },
     areas: {
       // Today's map. Of the old village only the farm is left here, and Tarq by his pad; the road goes north, to the wadi.
       home: {

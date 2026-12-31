@@ -1302,6 +1302,35 @@ const OVERWORLD = (() => {
     return inside(parent, ent, def, { ground: Uint8Array.from(d.open, v => v ? G.PATH : G.WALL), reserved: new Uint8Array(MW * MH), farmable: new Uint8Array(MW * MH), E, player, byId: Object.fromEntries(E.filter(e => e.id).map(e => [e.id, e])), grove: [d.ex, d.ey], rooms: d.rooms });
   }
   const coreOf = world => ({ id: 'core_' + world.key, kind: 'pickup', key: 'dng_' + world.def.set + '_core', h: 44, name: 'Power Core', good: 'power_core', solid: true, light: true });
+  // ── one thing more to do at a landmark (land_marks.js) ──
+  // Its row is in the world's land. sv.flags['did_' + id]: the day it was last done; what it gives comes with the first time.
+  const pastimeOf = (world, e) => { const { areas } = topOf(world); return areas && areas.L.pastimes && areas.L.pastimes[e.id]; };
+  const footOf = e => { const q = w.room, p = q.plan.view.to(e.x - q.x, e.y - q.y, (e.box && e.box.lift) || 0); return { x: p.x + q.x, y: p.y + q.y }; };   // its front step, in the picture
+  function startPlay(world, s, e, row) {
+    const p = world.player; if (row.do === 'pass') { const [tx, ty] = p.y > (row.gate[1] + 0.5) * T ? row.to : [e.tx, e.ty + 1]; orderAction(world, s, { type: 'walk', x: (tx + 0.5) * T, y: (ty + 0.5) * T, goal: { tx, ty } }); return; }
+    Object.assign(p, { path: null, act: null, queue: null, swing: null, carry: null, vx: 0, vy: 0 }); ptr = null; if (world.ruled && world.ruled.glide) world.ruled = null; faceToward(p, e.x, e.y - T); world.play = Object.assign(LandMarks.begin(row, footOf(e), drawnAt(p), w.room.plan.view), { e }); p.off = world.play.off;
+  }
+  // A finger, or a push of the stick, while it runs. True: that was all it meant.
+  function touchPlay(x, y) { const q = w.play; if (!q || q.free) return false; return (x == null ? LandMarks.next(q) : LandMarks.tap(q, x, y)) || LandMarks.stop(q); }
+  function dropPlay(world) { world.play = null; world.player.off = null; if (world.room.pics.r) world.room.pics.r.by = 0; }
+  function tickPlay(dt, s) {
+    const p = w.player, by = Math.floor(p.x / T), ty = Math.floor(p.y / T); if (w.play && w.fadeDir) { dropPlay(w); return; }
+    if (!w.play && p.walking && !w.fadeDir) for (const e of w.marks) { const row = pastimeOf(w, e); if (row && row.do === 'pass' && isHere(w, e) && by === row.gate[0] && ty === row.gate[1]) w.play = Object.assign(LandMarks.begin(row, footOf(e), drawnAt(p), w.room.plan.view), { e }); }
+    const q = w.play; if (!q) return; const { sv } = w, { row, e } = q, id = 'did_' + e.id; LandMarks.tick(q, dt, sfx); if (w.room.pics.r) w.room.pics.r.by = q.by;
+    if (q.face) { const [ax, ay] = w.room.plan.view.steer(...q.face); p.headTo = Math.atan2(ay, ax); } if (q.eye) see(w, Math.floor(q.eye[0]), Math.floor(q.eye[1]), SIGHT);
+    if (q.done === 1) {
+      q.done = 2; if (row.do === 'climb') see(w, e.tx, e.ty, VISTA * 1.4); const first = !sv.flags[id], got = []; sv.flags[id] = sv.day; if (row.do === 'leave' && first) rebuildSolid(w);
+      if (first) { for (const k in row.gives) { const n = row.gives[k]; if (k === 'credits') { s_credits(w, n); got.push(n + '◈'); } else if (SEEDS[k]) { s.seedBag[k] = (s.seedBag[k] | 0) + n; got.push(n + ' ' + SEEDS[k].name + ' seeds'); } else { inv(sv, k, n); got.push(n + ' ' + GOODS[k].name); } } sfx('ow_harvest'); }
+      say(row.done + (got.length ? ' You found ' + got.join(', ') + '.' : ''), '#ffe3a0', 5);
+    }
+    if (q.over) dropPlay(w);
+  }
+  // Drawn with the world: layer 'below' under the people, 'above' over the night. What was lit today is lit until morning.
+  function drawPlay(g, layer, now) {
+    if (!areaOf(w) || w.interior) return; if (w.play) LandMarks[layer](g, w.play, now); if (layer !== 'above') return;
+    for (const e of w.marks) if (w.sv.flags['did_' + e.id] === w.sv.day && !(w.play && w.play.e === e) && isHere(w, e) && inView(e)) { const row = pastimeOf(w, e); if (row) LandMarks.stay(g, row, footOf(e), now); }
+  }
+
   // The Warden vault: one hall, the same on every world, drawn by landmark_rig.js. A ring of stones turns round the plinth;
   // its gap is the only way in, and stones that meet the hero carry him along. world.vault: x, y the middle of the hall, flat how far a step to the front is on this floor,
   // turn the ring's angle, pics its pictures, end the seconds since Selene's panel began to light (null: not playing).
@@ -1580,6 +1609,7 @@ const OVERWORLD = (() => {
     });
     if (world.vault && world.vault.panel) out.push({ key: 'panel', id: panelLit(world) ? 'vault_panel_lit' : 'vault_panel', x: world.vault.panel[0], y: world.vault.panel[1] });
     for (const [k, [id, x, y, o]] of Object.entries((world.ruled || {}).stands || {})) out.push({ key: 'rule/' + k, id, x, y, o });
+    if (world.top) for (const e of world.E) if (e.kind === 'landmark') { const row = pastimeOf(world, e); if (row && row.do === 'leave' && sv.flags['did_' + e.id]) out.push({ key: 'left/' + e.id, id: row.piece, x: row.to[0], y: row.to[1] }); }
     if (home || world.tract) for (const [piece, p] of Object.entries(home ? PIECES : { dome: PIECES.dome })) for (const i in (home ? sv : fieldOf(world))[p.at]) { const x = i % MW, y = (i / MW) | 0, key = p.at + i; if (p.at === 'domes') for (let n = 0; n < 4; n++) out.push({ key: key + '/' + n, id: 'dome', x: x + (n & 1 ? 1 : -1), y: y + (n & 2 ? 1 : -1), o: { kind: n } }); else out.push({ key, id: piece, x, y }); }
     return out;
   }
@@ -1831,7 +1861,7 @@ const OVERWORLD = (() => {
   }
   const inView = e => { const p = drawnAt(e), z = cam.z; return Math.abs(p.x - cam.x) < CONFIG.W / 2 / z + 60 && Math.abs(p.y - cam.y) < CONFIG.H / 2 / z + 90; };
   const strolls = l => !l.length || (far() > 1.2 || l.every(n => n.pen)) && 'stroll';
-  const isCalm = (p, dx, dy) => !p.walking && !p.path && !p.swing && !p.carry && !w.dlg && !w.card && !floats.length && !parts.length && !tapMark && Math.abs(dx) + Math.abs(dy) < 0.5 && Math.abs(zoomTgt - cam.z) < 0.002 && strolls([...w.npcs, ...(w.animals || [])].filter(n => (n.walking || n.to) && inView(n)));
+  const isCalm = (p, dx, dy) => !w.play && !p.walking && !p.path && !p.swing && !p.carry && !w.dlg && !w.card && !floats.length && !parts.length && !tapMark && Math.abs(dx) + Math.abs(dy) < 0.5 && Math.abs(zoomTgt - cam.z) < 0.002 && strolls([...w.npcs, ...(w.animals || [])].filter(n => (n.walking || n.to) && inView(n)));
 
   // ── a hall on no planet ──
   // visit(s, host) puts the hero in a hall of HallRig with nothing around it: the same floor, people, walking, taps and
@@ -1871,7 +1901,7 @@ const OVERWORLD = (() => {
   function fadeTo(run) { if (!w || w.fadeDir > 0) return; w.fade = 0; w.fadeDir = 1; w.fadeMsg = ''; w.afterFade = run; w.player.path = w.player.act = null; }
   function quit() { if (!w || !w.host) return; dropCast(); w = chunks = ptr = ui = null; parts = []; floats = []; }
   function roomCamX(ahead) { const q = hallOf(w); if (q) return hallCam(q, ahead, 0).x; const { x, plan } = w.room, all = plan.w * T + 28, half = CONFIG.W / 2 / cam.z, at = w.player.x + ahead - x + 14; return x - 14 + (all < half * 2 ? all / 2 : clamp(at, half, all - half)); }
-  const gazeOf = q => q.plan.gaze((w.player.x - q.x) / T, (w.player.y - q.y) / T);
+  const gazeOf = q => w.play && w.play.gaze || q.plan.gaze((w.player.x - q.x) / T, (w.player.y - q.y) / T);
   // On open land the player sets how close the view is: 1 as it was made, kept in the save. Halls, rooms and caves have their own.
   const NEARBY = [0.6, 1.25], NOTCH = [0.6, 0.7, 0.8, 0.9, 1, 1.12, 1.25], fingers = new Map(); let pinch = null, notched = 0;   // NOTCH: what a button or a turn of the wheel goes through
   const closer = plan => w.build ? w.build.zoom : plan && plan.open && topOf(w).state && topOf(w).state.landZoom || 1;
@@ -1886,7 +1916,7 @@ const OVERWORLD = (() => {
   function hallCam(q, ahead, down) {
     if (w.build) { const p = drawnAt(w.build.look), foot = ui && ui.panel ? ui.panel.y : CONFIG.H * 0.65; return { x: p.x, y: p.y + (CONFIG.H / 2 - (76 + foot) / 2) / cam.z }; }   // in the middle of what the build screen leaves free
     if (w.dlg && w.dlg.look) { const p = drawnAt(w.dlg.look); return { x: p.x, y: p.y + (CONFIG.H / 2 - (108 + CONFIG.H * HALF) / 2) / cam.z }; }   // his house while he furnishes it: above the list
-    const { sight } = q.plan, W2 = CONFIG.W / 2 / cam.z, H2 = CONFIG.H / 2 / cam.z, p = drawnAt(w.player), hold = (v, lo, hi) => hi < lo ? (lo + hi) / 2 : clamp(v, lo, hi), d = w.dlg, x = hold(p.x + ahead, q.x + sight.x0 + W2, q.x + sight.x1 - W2), y = hold(p.y - 34 + down - (q.plan.gaze ? gazeOf(q).up : 0), q.y + sight.y0 + H2 - HEAD / cam.z, q.y + sight.y1 - H2);
+    const { sight } = q.plan, W2 = CONFIG.W / 2 / cam.z, H2 = CONFIG.H / 2 / cam.z, p = w.play && w.play.eye ? drawnAt({ x: w.play.eye[0] * T, y: w.play.eye[1] * T }) : drawnAt(w.player), hold = (v, lo, hi) => hi < lo ? (lo + hi) / 2 : clamp(v, lo, hi), d = w.dlg, x = hold(p.x + ahead, q.x + sight.x0 + W2, q.x + sight.x1 - W2), y = hold(p.y - 34 + down - (q.plan.gaze ? gazeOf(q).up : 0), q.y + sight.y0 + H2 - HEAD / cam.z, q.y + sight.y1 - H2);
     return { x, y: d && ui && ui.panel ? Math.max(y, drawnAt(d.npc || w.player).y + 34 - (ui.panel.y - CONFIG.H / 2) / cam.z) : y };
   }
 
@@ -2332,7 +2362,7 @@ const OVERWORLD = (() => {
         const got = rollLoot(world, s, landmarkLoot(world, e)), n = 2 + Math.floor(farOut(world, e) / 30); inv(sv, 'crystal', n); got.push(n + ' Crystal');
         sv.flags[e.id] = 2; p.carry = { t: CARRY }; burst(e.x, e.y - 20, '#ffd24a', 14); sfx('ow_harvest'); text += '\n\nSomeone left a store here: ' + got.join(', ') + '.';
       }
-      const carry = p.carry; openDialog(world, { name: e.name, text, choices: [['Close', null]] }); p.carry = carry; return;
+      const row = pastimeOf(world, e), carry = p.carry; openDialog(world, { name: e.name, text, choices: [...(row ? [[row.ask, () => startPlay(world, s, e, row)]] : []), ['Close', null]] }); p.carry = carry; return;
     }
     if (a.type === 'pickup') {
       const e = a.ent; p.carry = { t: CARRY, item: e.key }; inv(sv, e.good, 1); sv.flags['core_' + world.key] = 1; removeEntity(world, e); rebuildSolid(world);
@@ -2731,7 +2761,7 @@ const OVERWORLD = (() => {
   // the camera follows; spotOf() is the way back. Everywhere else the ground is the picture.
   const inCave = world => { const { room } = world; return !!(room && room.plan.gaze && room.plan.def && room.plan.def.cave); };   // under the ground of open land: its own light, and the dark
   const hallOf = world => { const q = world && world.room; return q && q.plan.turned ? q : null; };
-  const drawnAt = (e, q = hallOf(w)) => { if (!q) return e; const p = q.plan.see(e.x - q.x, e.y - q.y); return { x: p.x + q.x, y: p.y + q.y }; };
+  const drawnAt = (e, q = hallOf(w)) => { if (!q) return e; const p = q.plan.see(e.x - q.x, e.y - q.y), { off } = e; return off ? { x: p.x + q.x + off.x, y: p.y + q.y + off.y } : { x: p.x + q.x, y: p.y + q.y }; };   // off: he is up on something, or on a swing (w.play)
   const spotOf = (x, y, q = hallOf(w)) => { if (!q) return { x, y }; const p = q.plan.spot(x - q.x, y - q.y); return { x: p.x + q.x, y: p.y + q.y, seen: { x, y } }; };   // seen: the spot of the picture itself, which in front of a cliff no floor gives back
   const screenToWorld = (sx, sy) => spotOf((sx - CONFIG.W / 2) / cam.z + cam.x, (sy - CONFIG.H / 2) / cam.z + cam.y);
   const boxOf = (q, e) => e.way ? e.way.box : e.box || (q.plan.boxes && e.i != null ? q.plan.boxes[e.i] : null);   // what it takes of a turned floor, null for people
@@ -3001,7 +3031,7 @@ const OVERWORLD = (() => {
   }
   const CAN_SIDE = 1.4, CAN_BIG = 1.5;   // watering away from us he turns his side to it, or his body hides the can; at its true size the hands cover it
   function poseHero(p) {
-    const q = p.swing, clip = q ? q.m.clip : p.talk > 0 ? 'talk' : p.carry ? 'carry' : null, t0 = p.fig ? p.fig.t : w.dayT;
+    const q = p.swing, clip = q ? q.m.clip : p.talk > 0 || w.play && w.play.busy > 0 ? 'talk' : p.carry ? 'carry' : null, t0 = p.fig ? p.fig.t : w.dayT;
     const V = hallOf(w) && w.room.plan.view, a = V ? V.facing(p.headTo) : p.headTo;   // the way he turns on the screen
     const c = poseFigure(p, CharRig.LOOKS.hero, HERO_H, clip === 'water' && Math.sin(a) < -0.5 ? p.headTo - a - Math.PI / 2 + (Math.cos(a) < -0.3 ? -CAN_SIDE : CAN_SIDE) : p.headTo, clip, q ? swingPhase(p) : null, q ? Math.min(1, q.u * 1.8) : 0), tip = c.toolTip();
     if (c.tool === 'water') { for (let i = 0; i < 12; i++) c.toolM[i] *= CAN_BIG; if (tip) { const hand = c.screen(c.tc); tip.x += (tip.x - hand.x) * (CAN_BIG - 1); tip.y += (tip.y - hand.y) * (CAN_BIG - 1); } }
@@ -3117,7 +3147,7 @@ const OVERWORLD = (() => {
   }
   function paintFigure(g, e) {
     const k = e.fig.c.height / HERO_H, q = e.kind === 'animal' && e.fig.c.look.shadow, c = Math.abs(Math.cos(e.heading)) * HERO_H, n = Math.abs(Math.sin(e.heading)) * HERO_H;
-    const lit = w.room && w.room.pics.r, at = drawnAt(e); if (e.fig.c.light && lit) lit.cast(g, at.x, at.y, HERO_H * k, e.fig.c.light, e.fig.c); else if (q) drawShadow(g, e.x, e.y - 3, q[0] * n + q[1] * c, (q[0] * c + q[1] * n) * 0.5, 0.9); else drawShadow(g, e.x, e.y - 3, 18 * k, 6 * k, 0.9);
+    const lit = w.room && w.room.pics.r, at = drawnAt(e); if (e.off) { /* no ground under him */ } else if (e.fig.c.light && lit) lit.cast(g, at.x, at.y, HERO_H * k, e.fig.c.light, e.fig.c); else if (q) drawShadow(g, e.x, e.y - 3, q[0] * n + q[1] * c, (q[0] * c + q[1] * n) * 0.5, 0.9); else drawShadow(g, e.x, e.y - 3, 18 * k, 6 * k, 0.9);
     return e.fig.c.draw(g, at.x, at.y);
   }
   // Give the GPU its buffers back; the sculpted meshes stay in memory and upload again on the next draw.
@@ -3231,6 +3261,7 @@ const OVERWORLD = (() => {
       }
     }
     if (w.life) w.life.below(g);   // under every label, ring and mark
+    drawPlay(g, 'below', now);
     const prices = []; if (!w.interior) for (const pl of w.plots) {
       const st = sv.plots[pl.id] | 0; if (pl.kind === 'homestead' ? st >= 2 : st) continue;
       const label = pl.kind !== 'homestead' ? 'For sale · ' + pl.price + '◈' : st === 0 ? pl.name + ' · deed ' + pl.price + '◈' : pl.name + ' · repair ' + needText(pl.repair);
@@ -3276,7 +3307,7 @@ const OVERWORLD = (() => {
     w.behind = new Set();   // beds whose mark is already drawn, behind the hero
     for (const e of list) {
       if (e.kind === 'player') for (const c of list) if (c.kind === 'crop' && c.y > e.y && Math.abs(c.x - e.x) < 44 && Math.abs(c.y - 0.92 * T + 10 - e.y + HERO_H / 2) < HERO_H / 2 + 8) { bedMarks(g, c.i); w.behind.add(c.i); }
-      paintEntity(g, e, now); if (hall && lit && !e.pic && !(e.still && e.kept && e.hidden)) hide(g, e, e === p); if (e.kind === 'animal' && !w.host) drawWants(g, e);
+      paintEntity(g, e, now); if (hall && lit && !e.pic && !e.off && !(e.still && e.kept && e.hidden)) hide(g, e, e === p); if (e.kind === 'animal' && !w.host) drawWants(g, e);
     }
     if (lit) lit.drawNight(g, room.x, room.y, dusk, now); if (lit && lit.tend) for (const k in fieldOf(w).crops) { const c = fieldOf(w).crops[k], state = ripe(c) ? 'ripe' : waits(w, +k) ? 'waits' : dim(w, +k) ? 'dim' : 'dry'; if (R && c.over > 0 && !ripe(c)) w.messy++; if (!takes(w, +k, TOOLS[tool]) && (state === 'ripe' || state === 'dry')) continue; const at = drawnAt({ x: (k % MW + 0.5) * T, y: (((k / MW) | 0) + 0.5) * T }); if (at.x > vx0 - 20 && at.x < vx1 + 20 && at.y > vy0 && at.y < vy1 + 40) bedBadge(g, at.x, at.y - 34, state); }   // what the tool in hand can do
     if (w.build && lit) drawPlan(g);
@@ -3315,7 +3346,7 @@ const OVERWORLD = (() => {
     if (!w._vig || w._vig.w !== F.w || w._vig.h !== F.h || w._vig.x !== F.x) { const cx = F.x + F.w / 2, cy = F.y + F.h / 2, vg = g.createRadialGradient(cx, cy, Math.min(F.w, F.h) * 0.45, cx, cy, Math.max(F.w, F.h) * 0.78); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)'); w._vig = { ...F, vg }; }
     flood(w._vig.vg);
     if (na > 0.01 && hall && lit) { g.save(); g.translate(...w.view); g.scale(z, z); lit.drawLamps(g, room.x, room.y, na / 0.62, now, { x: vx0 - room.x, y: vy0 - room.y, w: vx1 - vx0, h: vy1 - vy0 }); g.restore(); } else if (na > 0.01) drawLamps(g, list, now, na);
-    if (w.life) { g.save(); g.translate(...w.view); g.scale(z, z); w.life.glow(g); g.restore(); }
+    g.save(); g.translate(...w.view); g.scale(z, z); if (w.life) w.life.glow(g); drawPlay(g, 'above', now); g.restore(); if (w.play) LandMarks.lens(g, w.play, F);
     if (na > 0.2) {
       g.save(); g.globalCompositeOperation = 'lighter'; g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-cam.x, -cam.y);
       if (!_glow) { _glow = document.createElement('canvas'); _glow.width = _glow.height = 64; const c = _glow.getContext('2d'), gr = c.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,190,90,0.55)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); }
@@ -3405,7 +3436,7 @@ const OVERWORLD = (() => {
     if (e.kind === 'pickup') return e.name + ' · take';
     if (e.kind === 'relic') return 'Glyph Stone · ' + (world.sv.flags['relic_' + e.id] ? 'analyzed' : 'analyze');
     if (e.kind === 'well') return e.name + ' · refill can';
-    if (e.kind === 'landmark') return e.name + ' · ' + (world.sv.flags[e.id] === 2 ? 'look' : 'search');
+    if (e.kind === 'landmark') return e.name + ' · ' + (world.sv.flags[e.id] === 2 ? (pastimeOf(world, e) || { verb: 'look' }).verb : 'search');
     if (e.kind === 'animal') return e.name + ' · ' + (e.a.ready ? ANIMALS[world.key].gives[0] + ' ready' : e.a.fed === world.sv.day ? 'fed' : 'hungry');
     if (e.use === 'craft') return 'Craft Bench · craft';
     if (e.kind === 'ship') return 'Your Ship · hold and launch';
@@ -3458,6 +3489,7 @@ const OVERWORLD = (() => {
   function drawPlayer(g, p) {
     const it = p.held, im0 = it && art(it.key), held = () => { const wd = it.h * im0.naturalWidth / im0.naturalHeight, at = drawnAt(p); g.drawImage(im0, at.x + it.x - wd / 2, at.y + it.y - it.h * 0.8, wd, it.h); };
     if (im0 && Math.sin(p.headTo) < -0.3 && rigged()) held();   // facing away: the body hides it
+    const { off } = p; if (off && off.hidden) return; if (off && off.a) { const at = drawnAt(p); g.save(); g.translate(at.x, at.y); g.rotate(off.a); g.translate(-at.x, -at.y); const drawn = drawFigure(g, p); g.restore(); if (drawn) return; }
     if (drawFigure(g, p)) { if (im0 && Math.sin(p.headTo) >= -0.3) held(); return; }
     const cyc = PFRAMES[p.dir]; const key = p.walking ? cyc.walk[Math.floor(p.gait / STRIDE * cyc.walk.length) % cyc.walk.length] : cyc.idle;
     const im = art(key), h = HERO_H, wpx = im ? h * im.naturalWidth / im.naturalHeight : 40;
@@ -3936,7 +3968,7 @@ const OVERWORLD = (() => {
     if (hitUI(s, sx, sy)) return;
     if (w.build) { if (!ui || !ui.panel || !within(ui.panel, sx, sy)) ptr = { pid: null, x: sx, y: sy, wx: at.x, wy: at.y, s, moved: false, fired: false, hand: grip(tx, ty) }; return; }
     if (w.dlg) { advanceDialog(w, s); return; }   // dialog open but no HUD geometry yet (first frame / headless)
-    if (w.journal || w.fade > 0.5) return;
+    if (w.journal || w.fade > 0.5 || touchPlay(at.seen ? at.seen.x : at.x, at.seen ? at.seen.y : at.y)) return;
     ptr = { pid: null, bed, x: sx, y: sy, wx: at.x, wy: at.y, seen: at.seen, s, dx: 0, dy: 0, restX: 0, restY: 0, still: 0, moved: false, fired: false };
   }
   function drag(dx, dy) {   // finger offset from the press, logical px
@@ -3998,10 +4030,11 @@ const OVERWORLD = (() => {
     } else if (ptr && !ptr.hand && !ptr.moved && !ptr.fired && (ptr.still += dt) >= HOLD) firePress(ptr);
     // typewriter runs on the clock, not on draw frames (120 Hz phones were 2× faster)
     if (w.dlg && w.dlg.text) w.dlg.shown = Math.min(w.dlg.text.length, (w.dlg.shown || 0) + dt * 48);
-    w.near = w.dlg || w.build || w.scene || (w.vault && w.vault.end != null) ? null : nearest(w, s);
+    if (w.play && w.play.free === false && (input.ax || input.ay) && !w.dlg) LandMarks.stop(w.play);
+    w.near = w.dlg || w.build || w.scene || w.play && !w.play.free || (w.vault && w.vault.end != null) ? null : nearest(w, s);
     if (typeof input !== 'undefined') {
       if (input.closeMenu) { input.closeMenu = false; if (w.build) w.build = null; else if (w.dlg) w.dlg = null; else if (w.journal) w.journal = null; else if (w.bigMap) w.bigMap = false; }
-      if (input.dock) { input.dock = false; if (w.build) { /* its own buttons */ } else if (w.scene) endScene(); else if (w.vault && w.vault.end != null) { /* the ending plays */ } else if (w.dlg) { if (w.dlg.choices) { const d = w.dlg; if (d.shown >= (d.text || '').length) { w.dlg = null; const fn = d.choices[0][1]; if (fn) fn(); } } else if (w.dlg.ship) liftOff(w); else advanceDialog(w, s); } else { landWork(w); const ne = w.near; if (ne && !isGone(w, ne)) orderAction(w, s, actionFor(w, s, ne.x, ne.y - 10)); } }
+      if (input.dock) { input.dock = false; if (w.build) { /* its own buttons */ } else if (w.scene) endScene(); else if (w.vault && w.vault.end != null) { /* the ending plays */ } else if (w.dlg) { if (w.dlg.choices) { const d = w.dlg; if (d.shown >= (d.text || '').length) { w.dlg = null; const fn = d.choices[0][1]; if (fn) fn(); } } else if (w.dlg.ship) liftOff(w); else advanceDialog(w, s); } else if (w.play && !w.play.free) touchPlay(); else { landWork(w); const ne = w.near; if (ne && !isGone(w, ne)) orderAction(w, s, actionFor(w, s, ne.x, ne.y - 10)); } }
       if (input.zoomEdge && isOpen()) { if (pinch || !topOf(w).state) input.zoomEdge = 0; else if (w.dayT - notched > 0.05 || w.dayT < notched) { notch(input.zoomEdge); notched = w.dayT; input.zoomEdge = 0; } }
       else if (input.zoomEdge) { zoomTgt = clamp(zoomTgt * (input.zoomEdge > 0 ? 1.15 : 1 / 1.15), 0.75, 1.6); input.zoomEdge = 0; }
       input.mapToggle = false; input.landEdge = false;
@@ -4015,7 +4048,8 @@ const OVERWORLD = (() => {
     // player movement
     let ax = 0, ay = 0, steered = false; const hall = hallOf(w);
     if (w.vault) tickVault(dt); if (w.scene) tickScene(dt);
-    const show = w.scene || (w.vault && w.vault.end != null);   // something to watch: the hero stands still and the clock waits
+    if (areaOf(w) && !w.interior && !w.dlg) tickPlay(dt, s);
+    const show = w.scene || w.play && !w.play.free || (w.vault && w.vault.end != null);   // something to watch: the hero stands still and the clock waits
     if (!w.dlg && !w.build && !w.journal && w.fade < 0.6 && !show) {
       if (p.queue && !p.path && !p.act && !(p.swing && (p.swing.due || (p.swing.hit && p.swing.t < p.swing.m.row)))) nextBed(w, s);
       if (steering()) { ax = ptr.dx; ay = ptr.dy; steered = true; }
@@ -4090,7 +4124,7 @@ const OVERWORLD = (() => {
     if (p.swing && (job || p.swing.u > 0.4)) faceToward(p, p.swing.a.x, p.swing.a.y);
     if (dt > 0) p.speed += ((w.ruled && w.ruled.glide ? 0 : moved) / dt - p.speed) * Math.min(1, dt * 20);
     p.heading += Math.atan2(Math.sin(p.headTo - p.heading), Math.cos(p.headTo - p.heading)) * Math.min(1, dt * 16);
-    p.walking = p.speed > 8;
+    if (w.play && w.play.moving) p.speed = 80; p.walking = p.speed > 8;
     if (!p.walking) { p.gait = 0; p.foot = null; if (!moved) p.speed = 0; }
     else {
       p.gait += moved;
@@ -4143,7 +4177,7 @@ const OVERWORLD = (() => {
       w.life.weather = w.sv.weather; w.life.step(dt, ...inSight(), w.folk, nightAlpha(w.sv.time) / 0.62);
     }
     // contextual hint
-    const ne = w.near; w.hint = ne ? plateText(w, ne).replace(' · ', ': ') + (TOUCH && TOUCH.matches ? '  (tap)' : '  (tap or E)') : null;
+    const ne = w.near; w.hint = w.play && !w.play.free ? w.play.row.hint : ne ? plateText(w, ne).replace(' · ', ': ') + (TOUCH && TOUCH.matches ? '  (tap)' : '  (tap or E)') : null;
   }
   let _amb = { bird: 1.5, cricket: 2, wind: 3, rain: 0 };
   function tickAmbient(dt) {

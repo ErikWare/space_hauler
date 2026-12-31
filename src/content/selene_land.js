@@ -18,6 +18,12 @@
       square: [['home', 62, 48, 'ship', 'your ship'], ['home', 58, 43, 'fall', 'the dust fall'], ['road', 46, 57, 'lamp', 'the lamp road'], ['road', 48, 29, 'h4', 'the glasshouse'], ['town', 37, 27, 'hall', 'the control tower']],
       find: [['home', 62, 48, 'prints', 'tracks that are not yours'], ['home', 37, 43, 'footing', 'a door in the wall'], ['basin', 35, 23, 'lm_selene_ear', 'the far ear'], ['landing', 42, 37, 'lm_selene_rocket', 'the first rocket'], ['landing', 28, 40, 'tent', 'the first camp']],
     },
+    pastimes: {   // one thing more to do at each landmark: game/land_marks.js
+      lm_selene_ear: { do: 'call', ask: 'Listen in to the six worlds', verb: 'listen', hint: 'Tap the dish: one world after another', done: 'Six voices, one song. It has been on the air all this time.', gives: { credits: 60 }, n: 6, voice: 'star', look: 'song', col: ['#8fe06a', '#ff8a3c', '#ffd98a', '#9fc4ff', '#c08aff', '#e8f0ff'], at: [30, -140, 140, 96], notes: [[24, -148]] },
+      lm_selene_rocket: { do: 'climb', ask: 'Climb the ladder to the hatch', verb: 'climb', hint: 'Tap to come down', done: 'Eleven people came down this ladder. From here you see what they saw first.', gives: { tuber: 3 }, view: [0.6, 40], way: [[26, 0], [33, -8], [39, -88]] },
+      lm_selene_wall: { do: 'light', ask: 'Set a few stars of your own', verb: 'chart', hint: 'Tap the wall, star by star', done: 'A ring with a gap. It shines on the wall until morning.', gives: { crystal: 2 }, voice: 'star', look: 'star', col: '#a8dcff', lamps: [[-6, -128], [-20, -132], [-33, -122], [-35, -106], [-24, -94], [-9, -97]] },
+      lm_selene_eye: { do: 'look', ask: 'Look through the eye', verb: 'look through', hint: 'Tap for the next', done: 'It blinks. Just once, and only for you.', gives: { domeberry: 2 }, voice: 'stone', from: [22, 10], spots: [[38, 33, 'The First Lander'], [24, 35, 'The first camp'], [59, 43, 'The freighter'], [10, 51, 'An old wreck, still blinking']] },
+    },
     areas: {
       // Today's map under the crater wall. Dust comes over the rim beside the pad; the old village's ground is a field of small craters now.
       home: {
