@@ -2275,7 +2275,7 @@ const OVERWORLD = (() => {
       else if (e.kind === 'door') {
         if (e.sealed && !sealReady(world)) openDialog(world, { name: e.name, text: 'A round stone door, shut tight. A ring is cut into it, and the ring has a gap. The town knows this place: finish the job board and it will open for you.', choices: [['Close', null]] });
         else if (e.sealed && !sv.flags.vault_open) openSeal(world, s, e);
-        else if (e.asks) openDialog(world, { name: e.name, text: 'It goes on down, and it is darker there. Whoever dug here went on. Nothing below will hurt you, and nothing here is lost if you stay up.', choices: [['Go down', () => goThrough(e.id)], ['Not now', null]] });
+        else if (e.asks) openDialog(world, { name: e.name, text: e.tells || 'It goes on down, and it is darker there. Whoever dug here went on. Nothing below will hurt you, and nothing here is lost if you stay up.', choices: [['Go down', () => goThrough(e.id)], ['Not now', null]] });
         else if (wayOf(world, e)) goThrough(e.id);
         else enterInterior(world, s, e);
       }
@@ -3424,7 +3424,7 @@ const OVERWORLD = (() => {
     if (!m.chart || m.chartOf !== key) { m.chartOf = key; m.chart = make(d.w * 2, d.h * 2, g => {
       const C = LandRig.GROUNDS[d.earth || d.world], line = (col, r, pts) => { g.strokeStyle = hex(col); g.lineWidth = Math.max(1, r * 2); g.beginPath(); for (const [x, y] of pts) g.lineTo(x, y); g.stroke(); }; g.scale(2, 2); g.lineCap = g.lineJoin = 'round'; g.fillStyle = hex(C.grass[0]); g.fillRect(0, 0, d.w, d.h);
       for (const [x0, y0, x1, y1, thick, list] of d.woods || []) if (list.some(k => LandPieces.PIECES[k].crown)) { g.fillStyle = 'rgba(24,52,30,' + Math.min(0.55, thick * 1.4) + ')'; g.fillRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1); }
-      d.rows.forEach((r, y) => { for (let x = 0; x < d.w; x++) if (r[x] === '#' || r[x] === '^') { g.fillStyle = r[x] === '#' ? hex(C.rock[1]) : hex(C.grass[1]); g.fillRect(x, y, 1, 1); } }); for (const [r, ...pts] of d.streams) line(C.water[0], r, pts); for (const [kind, r, ...pts] of d.paths) line(kind === 'stone' ? C.stone[0] : C.earth[0], r, pts);
+      d.rows.forEach((r, y) => { for (let x = 0; x < d.w; x++) if ('#^d'.includes(r[x])) { g.fillStyle = hex(r[x] === '#' ? C.rock[1] : r[x] === 'd' ? C.stone[0] : C.grass[1]); g.fillRect(x, y, 1, 1); } }); for (const [r, ...pts] of d.streams) line(C.water[0], r, pts); for (const [kind, r, ...pts] of d.paths) line(kind === 'stone' ? C.stone[0] : C.earth[0], r, pts);
       if (home || own) { g.fillStyle = hex(C.soil[0]); for (const i of (own || sv).tilled) g.fillRect(i % d.w, (i / d.w) | 0, 1, 1); }
     }); }
     if (m.maskOf !== m.seenN) { m.maskOf = m.seenN; m.mask = make(m.cw, m.ch, g => { g.fillStyle = 'rgb(' + DARK[0] + ')'; for (let i = 0; i < m.seen.length; i++) if (!m.seen[i]) g.fillRect(i % m.cw, (i / m.cw) | 0, 1, 1); }); }
@@ -4073,6 +4073,7 @@ const OVERWORLD = (() => {
     const { W, H, EDGE } = CONFIG, bare = typeof document === 'undefined', q = { onPlanet: false, credits: 9999, seedBag: {}, planetCargo: {} }, near_ = (a, b) => Math.abs(a - b) < 0.01;
     const recorder = m => { let st = []; const calls = [], o = { calls, canvas: { width: 0, height: 0 }, save: () => st.push([...m]), restore: () => { m = st.pop() || m; }, translate: (x, y) => { m[2] += x * m[0]; m[3] += y * m[1]; }, scale: (x, y) => { m[0] *= x; m[1] *= y; }, setTransform: (a, b, c, d, e, f) => { m = [a, d, e, f]; }, getTransform: () => ({ a: m[0], d: m[1], e: m[2], f: m[3] }), measureText: t => ({ width: String(t).length * 7 }), createRadialGradient: () => ({ addColorStop() {} }), createLinearGradient: () => ({ addColorStop() {} }) };
       return new Proxy(o, { get: (o, k) => k in o ? o[k] : (...a) => { calls.push([k, m[0], m[1], m[2], m[3], ...a]); }, set: (o, k, v) => { if (k !== 'canvas') o[k] = v; return true; } }); };
+    if (bare) globalThis.Path2D = function () { return recorder([1, 1, 0, 0]); };   // the only world still straight is Selene, whose domes are painted with it
     if (bare) globalThis.document = { createElement: () => { const cv = { width: 0, height: 0 }, g = recorder([1, 1, 0, 0]); g.createImageData = (a, b) => ({ data: new Uint8ClampedArray(a * b * 4) }); cv.getContext = () => g; return cv; }, getElementById: () => ({ width: 780 }) };
     try {
       Object.assign(CONFIG, { W: 390, H: 762, EDGE: { l: 7, r: 11, t: 55, b: 30 } }); land(q, 'mira'); w.fade = w.fadeDir = 0; const p = w.player, K = [2.2, 2.3, 7 * 2.2, 55 * 2.3], big = [408 * 2.2, 847 * 2.3];   // the canvas, device px
@@ -4107,7 +4108,7 @@ const OVERWORLD = (() => {
         enter('cave1' in w.byId ? 'cave1' : 'door_cave1'); back++; run(5); leave(); ck(w === top && ok(back), 'and out of a cave');
         enter('door_cave2'); const v = w.vault; ck(v.pics.floor.run === back, 'the vault has its pictures'); back++; run(200); ck(v.pics.floor.run === back && v.pics.small.every(x => x), 'and gets them back'); leave(); ck(ok(back), 'and out of the vault');
       } finally { swapBack(); revived = CharRig.revived(); }
-    } finally { Object.assign(CONFIG, { W, H, EDGE }); if (bare) delete globalThis.document; _shadow = _glow = _dark = lamps = mm = ui = null; }
+    } finally { Object.assign(CONFIG, { W, H, EDGE }); if (bare) { delete globalThis.document; delete globalThis.Path2D; } _shadow = _glow = _dark = lamps = mm = ui = null; }
   }
   // selfTest: the farming rule of one world, from an older save with crops in every field.
   // selfTest: a full save of this world moved into a layout of bare areas, home and town, saved and loaded again. No bed, piece, plot,

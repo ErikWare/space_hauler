@@ -157,5 +157,34 @@ const WAYSIDE_OF = {
       after: 'Three lights in the snow. Whoever comes by tonight will not feel alone.',
     },
   },
+  // On Vesper everything grows overnight, the houses along the way too, or so they say.
+  vesper: {
+    inn: {
+      name: 'The Leaf and Kettle', who: { name: 'Marisol', look: 'way_marisol', keeper: 1 }, looks: { rest: ['Guest bed', 'A hammock, and a leaf over it as wide as a sail. When it rains it sounds like applause.'] },
+      tales: [[['Shake yourself off at the door, please, all of it. A bowl costs one story. What did you see out there?', [['A tree one can walk into', 'And did you climb it? All the way? Then sit by the stove, your knees will want it.'], ['Crystals that hum', 'They do that before rain. They do that after rain as well. So mostly they hum. Here, corn soup.'], ['Rain', 'Ha! No, really? Where? Two bowls for whoever makes me laugh before noon.']]]]],
+      after: 'One bowl a day. If the vines have taken the door by tomorrow, use the window.',
+    },
+    hut: {
+      name: 'A hermit’s seed pod', who: { name: 'Bastian', look: 'way_bastian' }, looks: { read: ['Shelf', 'Pressed leaves, hundreds. Under each a date, and the word “taller”.'], rest: ['Cot', 'Woven out of living root. It has grown a pillow by itself.'] },
+      tales: [
+        [['Quiet, it is listening. A riddle, then you may speak. I fall all day and never hurt myself.', [['The rain', 'The rain! It is falling right now, you might say it helped. Take these.'], ['A leaf', 'A leaf falls once. Try again.', { no: 1 }], ['The night', 'It falls once a day, and softly. Try again, there is no hurry here.', { no: 1 }]]]],
+        [['A guest, how nice. My riddle: I have a ring for every birthday and never wear one.', [['A jeweller', 'Out here? Who would buy? Try again.', { no: 1 }], ['A tree', 'A tree. You have been inside one, have you not? I can smell it. Take these.'], ['The Wardens', 'Theirs have a gap in them. Clever, but no.', { no: 1 }]]]],
+        [['Sit on the root, not that one, it is ticklish. What sings without a mouth and stops when you sing along?', [['A kettle', 'Mine does not stop for anybody. Again.', { no: 1 }], ['The crystals', 'You noticed! Most people never sing along, they are too shy. Take these.'], ['A frog', 'A frog has a great deal of mouth. Again.', { no: 1 }]]]],
+      ],
+      gift: { seeds: { glowfruit: 3 } }, after: 'That was the riddle for today. The next one is still growing.',
+    },
+    mill: {
+      name: 'The old leaf mill', looks: { pet: ['The miller’s cat', 'Green at the paws, from sleeping in moss. She lets you scratch one ear, then the other.'] },
+      tales: [[['A few cobs of crystal corn still lie on the stone. It would take three turns to grind them.', [['Lean on the bar']]], ['Vines tear, softly. Somewhere above you a leaf begins to turn. The cat opens one eye.', [['Once more']]], ['Now the leaves have found the wind, and it runs by itself.', [['The last turn', 'Three good turns. In the bin under the stone lies seed corn, dry as ever, enough for a few beds. The cat gets the crumbs.']]]]],
+      gift: { seeds: { corn: 4 } }, after: 'The stone is still warm, and swept clean. There is nothing left to grind today.',
+    },
+    camp: {
+      name: 'A gatherer’s camp', who: { name: 'Teo', look: 'vesper_hand1' },
+      tales: [[['Everything rots here but the smile of a trader! One swap a day. What have you got?', [['6 wood for a crystal', 'Dry! Actually dry! How did you do that? Here, this one hums a little.', { need: { wood: 6 }, give: { crystal: 1 } }], ['5 stone for 2 ore', 'Something heavy, so the tent stays when the moss moves. Mind your toes.', { need: { stone: 5 }, give: { ore: 2 } }], ['Just a dry spot', 'Under the big leaf, there. And have some berries, they glow in the dark. So will you.', { give: { berry: 2 } }]]]]],
+      after: 'One swap a day. The dry spot is free, for as long as it lasts.',
+    },
+    tower: { tales: [[['Roots hold up what is left of this tower. From a hole in the wall an owl looks at you, not at all surprised.', [['Climb up', 'From the top you see over the leaves: every path, every pool, and mist where the ways are wet.']]]]] },
+    shrine: { tales: [[['Vines have grown over the stones, and three small lamps stand cold.', [['Lift the vines aside']]], ['Under them a ring is cut, with a gap at the top, and beside it an ear.', [['Light the lamps']]], ['One, two, three. All over the wood the crystals stop humming, as if to hear better.', [['Sit for a while', 'When you get up your feet feel light. In the bowl lies a crystal that was not there before.']]]]] },
+  },
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = WAYSIDE;
