@@ -1741,7 +1741,7 @@ const OVERWORLD = (() => {
   // ── from one area into the next ──
   // One walks through a way: a short dark, and the same step goes on in the other area at the same place across the way. The way one came
   // by stays shut until one has left it or let go of the stick, so nobody is thrown back.
-  const SWIFT = 12, NEARER = 6, SOON = 18;                             // fades a second; tiles a second way must be nearer before it is made ready instead; how near a way must be for the ground behind it to be painted
+  const SWIFT = 12, NEARER = 6, SOON = 18, ROUGH = 0.6;                // fades a second; tiles a second way must be nearer before it is made ready instead; how near a way must be for the ground behind it to be painted, and how finely: it gets sharp as one walks in
   const beyond = ([x0, y0, x1, y1], x, y) => Math.hypot(Math.max(x0 - x, x - x1 - 1, 0), Math.max(y0 - y, y - y1 - 1, 0));   // tiles from a way
   function tickWays(steered) {
     const p = w.player, { ways = {} } = w.room.plan.def, x = p.x / T, y = p.y / T, id = Object.keys(ways).find(k => beyond(ways[k].at, x, y) <= 0);
@@ -1756,7 +1756,7 @@ const OVERWORLD = (() => {
     const N = A.next, soon = far(best) < SOON + (N.soon ? 5 : 0); if (N.soon !== soon) { N.soon = soon; N.ready = false; const r = !soon && N.plan && LandRig.ready(N.plan); if (r) r.shrink(0, 0, 0, 0); } if (N.ready) return; const t0 = performance.now(), late = () => performance.now() - t0 > ms;
     if (!N.plan) { N.run = N.run || LandRig.planning(defOf(top, N.id), standingAway(top, N.id)); do { const r = N.run.next(); if (r.done) { N.plan = r.value; N.run = null; } } while (!N.plan && !late()); if (!N.plan || late()) return; }
     if (N.id !== A.L.home && !A.worlds.has(N.id)) { A.worlds.set(N.id, areaWorld(top, N.id, N.plan)); return; }
-    const k = Math.min(1, closer(N.plan)), z = N.plan.zoom * k, [ax, ay] = N.plan.def.ways[ways[N.way].into].out; if (!rigged() || !LandRig.prepareStep(N.plan, picScale() * N.plan.zoom, ms, soon ? CONFIG.W / z : 0, CONFIG.H / z, { x: ax, y: ay }, k)) N.ready = true;
+    const k = Math.min(1, closer(N.plan)), z = N.plan.zoom * k, [ax, ay] = N.plan.def.ways[ways[N.way].into].out; if (!rigged() || !LandRig.prepareStep(N.plan, picScale() * N.plan.zoom, ms, soon ? CONFIG.W / z : 0, CONFIG.H / z, { x: ax, y: ay }, k * ROUGH)) N.ready = true;
   }
   const visited = (top, id) => id === top.areas.L.home || mapOf(top, id).seenN > 0;
   const standingAway = (top, id) => { const d = defOf(top, id), size = [MW, MH]; [MW, MH] = [d.w, d.h]; const out = onLand({ top, E: top.areas.away[id] || [], def: top.def, sv: top.sv }); [MW, MH] = size; return out; };
@@ -1771,7 +1771,7 @@ const OVERWORLD = (() => {
     Object.assign(p, { path: null, act: null, queue: null, freeing: false }); from.fade = from.fadeDir = 0; from.swift = false; from.trip = null; const { dayT, seedSel, lookX, lookY } = from;
     switchWorld(next); Object.assign(next, { dayT, seedSel, lookX, lookY, fade: 1, fadeDir: -1, fadeMsg: '', swift: true, shut: way ? way.into : null, trip, near: null }); ptr = hold; if (next.top) tool = 'hand';
     rebuildSolid(next); settleFolk(next); const r = LandRig.ready(plan), was = LandRig.ready(from.room.plan); if (r) next.room.pics.r = r; else { next.room.pics = landPics(plan); addJob(next, next.room.pics.job); }
-    LandRig.forget(plan, ...(way ? [from.room.plan] : [])); if (was && way) was.shrink((way.out[0] + 0.5) * T, (way.out[1] + 0.5) * T, CONFIG.W / z, CONFIG.H / z); if (from !== top) A.worlds.set(from.room.area, from); A.next = way && was ? { id: from.room.area, way: way.into, plan: from.room.plan, ready: true, soon: true } : null;
+    LandRig.forget(plan, ...(way ? [from.room.plan] : [])); if (was && way) was.shrink(0, 0, 0, 0); if (from !== top) A.worlds.set(from.room.area, from); A.next = way && was ? { id: from.room.area, way: way.into, plan: from.room.plan, ready: false, soon: true } : null;
     cam.z = zoomTgt = zoomOf(next.room); cam.x = roomCamX(0); cam.y = roomCam(); if (first && plan.def.name) next.card = { text: plan.def.name, sub: plan.def.about || '', t: 3.2 }; if (trip) nextLeg(next);
   }
   // Puts the hero on a tile of an area at once (harness only).
