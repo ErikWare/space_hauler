@@ -855,6 +855,10 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     color:#e8edf4;font-family:ui-monospace,Menlo,Consolas,monospace;
     box-shadow:0 0 24px rgba(87,209,201,.25);user-select:none;-webkit-user-select:none;touch-action:manipulation}
   #tutPanel.show{display:block}
+  #noLandPanel{position:fixed;display:none;z-index:15;left:50%;top:40%;transform:translate(-50%,-50%);width:min(300px,calc(100vw - 48px));box-sizing:border-box;
+    background:rgba(11,18,28,.97);border:1px solid #57d1c9;border-radius:12px;padding:16px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#c7d2e0}
+  #noLandPanel.show{display:grid;gap:10px}
+  #noLandPanel .ghBtn{min-height:44px}
   #tutTag{font-size:10px;font-weight:700;letter-spacing:1.5px;color:#57d1c9;margin-bottom:6px}
   #tutText{font-size:11px;line-height:1.55;color:#c7d2e0}
   #tutBtns{display:flex;justify-content:space-between;gap:10px;margin-top:9px}
@@ -1306,6 +1310,13 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <button class="ghBtn" id="tutSkip">SKIP</button>
     <button class="ghBtn go" id="tutNext">NEXT ▸</button>
   </div>
+</div>
+
+<!-- ===== Shown in place of a landing where the land cannot be drawn (OVERWORLD.land) ===== -->
+<div id="noLandPanel">
+  <div>The surface needs WebGL 2, which this device or browser has switched off.</div>
+  <div>Flying, trading and the stations work without it, and what you own down there is safe.</div>
+  <button class="ghBtn go" onclick="this.parentNode.classList.remove('show')">BACK TO SPACE</button>
 </div>
 
 <!-- ===== OPENING scene (intro cutscene; GAME.showOpeningScene on a brand-new game) ===== -->
@@ -11615,7 +11626,7 @@ const LANDS = {};
         paths: [['dirt', 1, [22.5, 56], [22.5, 39], [21.6, 31], [22.4, 24], [18, 17.5], [13.5, 13.5]], ['dirt', 0.9, [22.4, 24], [30, 19], [34.5, 9], [34.5, -16]]],
         ways: { south: { at: [21, 39, 23, 39], to: 'home', into: 'north', out: [22, 36] }, north: { at: [33, 0, 35, 0], to: 'wild_0_0', into: 'south', out: [34, 3] } },
         sites: [{ piece: 'windmill', name: 'Hill', at: [7, 7] }, { piece: 'mill', name: 'Stream', at: [37, 22] }, { piece: 'sun_house', name: 'Rock shelf', at: [29, 12] }],
-        things: [['sign', 25, 33, { find: { kind: 'sign', deed: 1, name: 'North Wood' } }]],
+        things: [['sign', 25, 33, { find: { kind: 'sign', deed: 1, name: 'North Wood' } }]], clear: [[24, 31, 30, 38]],
         woods: [[2, 13, 37, 37, 0.09, ['oak', 'pine', 'birch'], 1.2, 1], [1, 1, 28, 9, 0.12, ['pine', 'oak'], 0.8, 1], [24, 9, 37, 18, 0.26, ['boulder'], 0.8, 1], [1, 13, 37, 37, 0.018, ['boulder'], 1, 1], [27, 22, 36, 34, 0.09, ['boulder'], 1, 1], [1, 1, 27, 9, 0.03, ['boulder'], 0.8, 1], [0, 0, 43, 39, 0.10, LOW, 0.3], [36, -10, 44, 50, 0.4, ['reeds']], ...around(44, 40, 0.5)],
       },
       // Up through Lina's orchard, over the brook and round the tarn, between home and town.
@@ -66864,7 +66875,7 @@ const OVERWORLD = (() => {
     return out;
   }
   // A 44 px touch target drawn as a slimmer pill.
-  function button(g, r, text, col) { ui.rects.push(r); key(g, r.x, r.y + 4, r.w, r.h - 8, text, col); }
+  function button(g, r, text, col) { r.text = text; ui.rects.push(r); key(g, r.x, r.y + 4, r.w, r.h - 8, text, col); }
   function key(g, x, y, wd, h, text, col) { g.globalAlpha = 0.13; g.fillStyle = col; g.beginPath(); g.roundRect(x, y, wd, h, 10); g.fill(); g.globalAlpha = 1; g.fillStyle = col; g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x + wd / 2, y + h / 2 + 1); g.textBaseline = 'alphabetic'; }
   const ROW = 48;   // the panel's top stays below three rows of the bag strip (136), its foot above the tool bar (80); on a phone held sideways only the credits stay free
   function drawList(g, d) {
@@ -67248,7 +67259,7 @@ const OVERWORLD = (() => {
   // ── entry points ─────────────────────────────────────────────────────────
   function land(s, key) {
     key = normKey(key); if (!WORLD_DEFS[key]) key = 'mira';
-    const D = WORLD_DEFS[key];
+    const D = WORLD_DEFS[key]; if (LandAreas.WORLDS[key] && !HEADLESS && !RoomRig.available()) { document.getElementById('noLandPanel').classList.add('show'); return; }   // open land has no other pictures
     MW = (PLANS[key] || PLANS.mira).size[0]; MH = (PLANS[key] || PLANS.mira).size[1];   // ensureSave validates tile indices against this world's grid
     if (typeof ART !== 'undefined' && ART.loadPack) ART.loadPack(D.set);
     s.seedBag = s.seedBag || {}; s.planetCargo = s.planetCargo || {};

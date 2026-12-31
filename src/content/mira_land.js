@@ -48,7 +48,7 @@ const LANDS = {};
         paths: [['dirt', 1, [22.5, 56], [22.5, 39], [21.6, 31], [22.4, 24], [18, 17.5], [13.5, 13.5]], ['dirt', 0.9, [22.4, 24], [30, 19], [34.5, 9], [34.5, -16]]],
         ways: { south: { at: [21, 39, 23, 39], to: 'home', into: 'north', out: [22, 36] }, north: { at: [33, 0, 35, 0], to: 'wild_0_0', into: 'south', out: [34, 3] } },
         sites: [{ piece: 'windmill', name: 'Hill', at: [7, 7] }, { piece: 'mill', name: 'Stream', at: [37, 22] }, { piece: 'sun_house', name: 'Rock shelf', at: [29, 12] }],
-        things: [['sign', 25, 33, { find: { kind: 'sign', deed: 1, name: 'North Wood' } }]],
+        things: [['sign', 25, 33, { find: { kind: 'sign', deed: 1, name: 'North Wood' } }]], clear: [[24, 31, 30, 38]],
         woods: [[2, 13, 37, 37, 0.09, ['oak', 'pine', 'birch'], 1.2, 1], [1, 1, 28, 9, 0.12, ['pine', 'oak'], 0.8, 1], [24, 9, 37, 18, 0.26, ['boulder'], 0.8, 1], [1, 13, 37, 37, 0.018, ['boulder'], 1, 1], [27, 22, 36, 34, 0.09, ['boulder'], 1, 1], [1, 1, 27, 9, 0.03, ['boulder'], 0.8, 1], [0, 0, 43, 39, 0.10, LOW, 0.3], [36, -10, 44, 50, 0.4, ['reeds']], ...around(44, 40, 0.5)],
       },
       // Up through Lina's orchard, over the brook and round the tarn, between home and town.

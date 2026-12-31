@@ -14,4 +14,4 @@ const PLAY = {
   },
   falls: async g => { for (const id of ['f_falls_6_17', 'f_falls_17_10', 'f_falls_36_36']) { await g.get(id); await g.shot(id.slice(8)); } await g.get('relic_4', 'relic_relic_4'); await g.go([16, 6], () => false); await g.p.waitForTimeout(2500); await g.shot('outlook'); await g.go('lm_mira_relay', async () => await g.flag('lm_mira_relay') === 2); g.say(await g.flag('lm_mira_relay') === 2, 'the landmark did not pay'); await g.shot('landmark'); },
 };
-play(PLAY, place => ['tools/world_demo/areas_demo.html?at=' + place], process.argv.slice(3)).catch(e => { console.error(e); process.exit(1); });
+module.exports = PLAY; if (require.main === module) play(PLAY, place => ['tools/world_demo/areas_demo.html?at=' + place], process.argv.slice(3)).catch(e => { console.error(e); process.exit(1); });

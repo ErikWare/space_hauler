@@ -3534,7 +3534,7 @@ const OVERWORLD = (() => {
     return out;
   }
   // A 44 px touch target drawn as a slimmer pill.
-  function button(g, r, text, col) { ui.rects.push(r); key(g, r.x, r.y + 4, r.w, r.h - 8, text, col); }
+  function button(g, r, text, col) { r.text = text; ui.rects.push(r); key(g, r.x, r.y + 4, r.w, r.h - 8, text, col); }
   function key(g, x, y, wd, h, text, col) { g.globalAlpha = 0.13; g.fillStyle = col; g.beginPath(); g.roundRect(x, y, wd, h, 10); g.fill(); g.globalAlpha = 1; g.fillStyle = col; g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x + wd / 2, y + h / 2 + 1); g.textBaseline = 'alphabetic'; }
   const ROW = 48;   // the panel's top stays below three rows of the bag strip (136), its foot above the tool bar (80); on a phone held sideways only the credits stay free
   function drawList(g, d) {
@@ -3918,7 +3918,7 @@ const OVERWORLD = (() => {
   // ── entry points ─────────────────────────────────────────────────────────
   function land(s, key) {
     key = normKey(key); if (!WORLD_DEFS[key]) key = 'mira';
-    const D = WORLD_DEFS[key];
+    const D = WORLD_DEFS[key]; if (LandAreas.WORLDS[key] && !HEADLESS && !RoomRig.available()) { document.getElementById('noLandPanel').classList.add('show'); return; }   // open land has no other pictures
     MW = (PLANS[key] || PLANS.mira).size[0]; MH = (PLANS[key] || PLANS.mira).size[1];   // ensureSave validates tile indices against this world's grid
     if (typeof ART !== 'undefined' && ART.loadPack) ART.loadPack(D.set);
     s.seedBag = s.seedBag || {}; s.planetCargo = s.planetCargo || {};
