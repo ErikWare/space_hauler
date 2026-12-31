@@ -2173,11 +2173,10 @@ Object.assign(GAME, {
       const planet = s.planets.find(p => p.stationIdx === st.id);
       const planetEl = document.createElement("span"); planetEl.className = "wpPlanet"; planetEl.textContent = planet ? planet.name : "";
       const distEl = document.createElement("span"); distEl.className = "wpDist"; distEl.textContent = distTo(st) + "u";
-      const badge = document.createElement("span"); badge.className = "wpGateBadge built"; badge.textContent = "⌘ READY";
       const jumpBtn = document.createElement("button"); jumpBtn.className = "wpJumpBtn";
       jumpBtn.textContent = "JUMP →"; jumpBtn.dataset.act = "jump"; jumpBtn.dataset.sid = String(st.id);
       if (s.fuel < 50) { jumpBtn.disabled = true; jumpBtn.title = "need 50 fuel to warp"; }
-      row.appendChild(nm); row.appendChild(planetEl); row.appendChild(distEl); row.appendChild(badge); row.appendChild(jumpBtn);
+      row.appendChild(nm); row.appendChild(planetEl); row.appendChild(distEl); row.appendChild(jumpBtn);
       wp.list.appendChild(row);
     }
 
@@ -2191,14 +2190,12 @@ Object.assign(GAME, {
     for (const st of uncharted) {
       const marked = s.markedStations.indexOf(st.id) >= 0;
       const row = document.createElement("div"); row.className = "wpRow uncharted";
-      const nm = document.createElement("span"); nm.className = "wpStName"; nm.textContent = "◌ Uncharted Station";
+      const nm = document.createElement("span"); nm.className = "wpStName"; nm.textContent = "◌ Uncharted";
       const distEl = document.createElement("span"); distEl.className = "wpDist";
       distEl.textContent = distTo(st) + "u · " + bearing(st.pos.x - originX, st.pos.y - originY);
-      const badge = document.createElement("span"); badge.className = "wpGateBadge" + (marked ? " marked" : " none");
-      badge.textContent = marked ? "◎ MARKED" : "UNKNOWN";
       const markBtn = document.createElement("button"); markBtn.className = "wpMarkBtn" + (marked ? " marked" : "");
       markBtn.textContent = marked ? "✓ ON MAP" : "MARK ON MAP"; markBtn.dataset.act = "mark"; markBtn.dataset.sid = String(st.id);
-      row.appendChild(nm); row.appendChild(distEl); row.appendChild(badge); row.appendChild(markBtn);
+      row.appendChild(nm); row.appendChild(distEl); row.appendChild(markBtn);
       wp.list.appendChild(row);
     }
 

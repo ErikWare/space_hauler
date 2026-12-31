@@ -487,13 +487,9 @@
     background:#0e1626;font-size:12px}
   .wpRow:hover{background:#132033}
   .wpRow.current{border-color:#2c8b82;background:#0f2028}
-  .wpStName{flex:1;font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wpStName{flex:1;font-size:12px;font-weight:700}
   .wpPlanet{font-size:10px;color:#7f8ea6;flex:none}
   .wpDist{font-size:10px;color:#9aa7b8;flex:none}
-  .wpGateBadge{padding:3px 8px;border-radius:6px;font-size:9px;font-weight:700;letter-spacing:.5px;flex:none}
-  .wpGateBadge.built{background:#1a3a2a;border:1px solid #2a5a34;color:#7bd88f}
-  .wpGateBadge.none{background:#1c2430;border:1px solid #2a3a52;color:#7f8ea6}
-  .wpGateBadge.marked{background:#2a2418;border:1px solid #5a4a2a;color:#ffd27a}
   .wpSubHead{font-size:9px;font-weight:700;letter-spacing:1px;color:#7f8ea6;padding:8px 2px 2px;text-transform:uppercase}
   .wpRow.uncharted{border-style:dashed;border-color:#2a3346}
   .wpRow.uncharted .wpStName{color:#9aa7b8}
