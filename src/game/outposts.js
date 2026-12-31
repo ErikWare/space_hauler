@@ -118,7 +118,7 @@ Object.assign(GAME, {
         turretDmg: Math.round(9 * dangerEnemyMult(dl).dmg * 10) / 10,
         turretRange: 720 + (dl - 1) * 60,
         guardRecs: Array.from({ length: 3 + (dl >= 4 ? 1 : 0) + (dl >= 7 ? 1 : 0) },
-          () => ({ frac: 1, alive: true, at: 0 })),   // share of armour and hull, and life, at that time of clock()
+          () => ({ frac: 1, alive: true, at: 0 })),   // share of armour and hull, and life, at that time of clock(); a main outpost gets more (seedSectors)
         _ships: [], droneGuards: [], underAttack: null,
         modules: [], stationedDrones: [] };
       // fortify recompute rebuilds from this pristine block (modules stack on top)
@@ -139,32 +139,31 @@ Object.assign(GAME, {
     o.streamed = true; o._ships = [];
     if (o.owner === "player") return;                     // player outposts use drone guards
     this.settleGuards(o.guardRecs, CONFIG.home.outpost.dead);
-    const alive = o.guardRecs.filter(r => r.alive);
-    if (!alive.length) { o.capturable = true; return; }
-    o.capturable = false;
-    const s = this.state, dl = o.dangerLevel || getDangerLevel(o.x, o.y);
-    const n = o.guardRecs.length;
-    const lead = dl >= 6 ? "elite" : "unique";
-    const grp = ForgeFaction.generateGroup(o.faction, { x: o.x, y: o.y },
-      { rng: rnd, followerCount: Math.max(0, n - 1), leaderTier: lead, danger: dl });
-    const ships = [grp.leader].concat(grp.followers || []);
-    for (let i = 0; i < n; i++) {
-      const rec = o.guardRecs[i], ship = ships[i];
-      if (!rec || !rec.alive || !ship) continue;
-      applyDangerToShip(ship, dl);   // scale full pools first, then the saved frac
-      const a = i / Math.max(1, n) * TAU + 0.7;
-      ship.x = o.x + Math.cos(a) * 170; ship.y = o.y + Math.sin(a) * 170;
-      ship.hp.shield *= rec.frac; ship.hp.armor *= rec.frac; ship.hp.hull *= rec.frac;
-      ship._outpostId = o.id; ship._guardIdx = i;
-      ship.home = { kind: "outpost", x: ship.x, y: ship.y };
-      ship.retreatHull = 0.16;
-      s.aliens.push(ship); o._ships.push(ship);
+    o.capturable = !this.guardsAt(o).length; if (o.capturable) return;
+    const s = this.state;
+    for (const ship of this._guardShips(o)) { s.aliens.push(ship); o._ships.push(ship); }
+  },
+  // Records of the guards that are alive and at their post, not out to help another place (game/sectors.js).
+  guardsAt(o) { const out = this.state.help; return o.guardRecs.filter(r => r.alive && !out.some(h => h.rec === r)); },
+  // Those guards as ships. The first squad stands round the platform, each further one of a main outpost on another side of it, with its own sight.
+  _guardShips(o) {
+    const here = new Set(this.guardsAt(o)), dl = this.guardDanger(o), size = Math.min(o.guardRecs.length, CONFIG.spawn.ships[dl - 1]), out = [];
+    for (let k = 0; k * size < o.guardRecs.length; k++) {
+      const recs = o.guardRecs.slice(k * size, (k + 1) * size); if (!recs.some(r => here.has(r))) continue;
+      const side = k * TAU / 3 + 0.7, post = { x: o.x + (k && Math.cos(side) * 600), y: o.y + (k && Math.sin(side) * 600) };
+      const grp = ForgeFaction.generateGroup(o.faction, post, { rng: rnd, followerCount: recs.length - 1, leaderTier: dl >= 6 ? "elite" : "unique", danger: dl });
+      [grp.leader, ...grp.followers].forEach((ship, i) => {
+        if (!here.has(recs[i])) return;
+        const a = i / recs.length * TAU + 0.7;
+        out.push(this._postGuard(o, ship, k * size + i, post.x + Math.cos(a) * 170, post.y + Math.sin(a) * 170)); ship._squad = k;
+      });
     }
-    const near = this.dist(s.x, s.y, o.x, o.y) < (o.turretRange || 800);
-    if (near) {
-      o.provoked = true;
-      if (o._ships[0]) ForgeFaction.activateGroup(o._ships[0], s.aliens);
-    }
+    return out;
+  },
+  _postGuard(o, ship, i, x, y) {
+    const rec = o.guardRecs[i]; applyDangerToShip(ship, this.guardDanger(o));   // scale full pools first, then the saved frac
+    for (const l of ["shield", "armor", "hull"]) ship.hp[l] *= rec.frac;
+    return Object.assign(ship, { x, y, _outpostId: o.id, _guardIdx: i, home: { kind: "outpost", x, y }, retreatHull: 0.16 });
   },
   _streamGuardsOut(o) {
     if (!o.streamed) return;
@@ -208,7 +207,7 @@ Object.assign(GAME, {
 
   captureOutpost(o) {
     const s = this.state, region = this.regionGet(o.regionId);
-    o.owner = "player"; o.capturable = false; o.provoked = false;
+    o.owner = "player"; o.capturable = false; o.provoked = false; if (o.sector) o.sector.busy = this.clock();
     o.droneGuards = []; o.underAttack = null;
     if (!o.modules) o.modules = [];
     if (!o.stationedDrones) o.stationedDrones = [];
@@ -248,6 +247,7 @@ Object.assign(GAME, {
   _captureOutpostByForce(o) {
     const s = this.state;
     if (o.owner === "player") return;
+    if (this.isStrong(o) && this.guardsAt(o).length) { o.hull = 1; return; }
     this.captureOutpost(o);
     this.pushEvent(s, this._polOutpostName(o) + " captured by player!", "#22cccc");
     if (ForgeCombat.getLock().targetId === o.id) ForgeCombat.clearLock();
@@ -473,7 +473,7 @@ Object.assign(GAME, {
   // ---- faction reconquest: hold few, fly free; hold many, defend them ----
   _ownedOutposts() { return this.state.outposts.filter(o => o.owner === "player"); },
   _scheduleReclaim(dt) {
-    const s = this.state, C = CONFIG, owned = this._ownedOutposts();
+    const s = this.state, C = CONFIG, owned = this._ownedOutposts().filter(o => !this.sectorSpared(o));
     // Battle arenas: no faction reconquest waves — P2 is the threat
     if (s.playMode === "battle") { s._reclaimT = null; return; }
     if (owned.length <= C.reclaimFreeHolds) { s._reclaimT = null; return; }
@@ -562,6 +562,7 @@ Object.assign(GAME, {
   updateOutposts(dt) {
     const s = this.state;
     if (!s.outposts || s.dead) return;
+    this.updateSectors(dt);
     const C = CONFIG, streamR = C.outpostGuardStreamR;
     this._scheduleReclaim(dt);
     s.atOutpost = null;   // refreshed below: owned outpost in dock range → DOCK button
@@ -578,9 +579,9 @@ Object.assign(GAME, {
       if (o.streamed && o.owner !== "player" && o._ships && o._ships.length) {
         this._noteGuards(o);
         const engageR = Math.max(o.turretRange || 720, 800);
-        if (d < engageR && o._ships.some(sh => sh.state === "IDLE" && !sh._woken)) {
-          o.provoked = true;
-          ForgeFaction.activateGroup(o._ships[0], s.aliens);
+        for (const sh of o._ships) if (sh.state === "IDLE" && !sh._woken && (sh._squad ? this.dist(s.x, s.y, sh.home.x, sh.home.y) : d) < engageR) {
+          const lock = this.isStrong(o) ? o.sector.kind.lock : 0; o.provoked = true;
+          ForgeFaction.activateGroup(sh, s.aliens); if (lock) for (const a of o._ships) if (a.groupId === sh.groupId) { a._fireCd = lock * 1000; a._specCd = lock; }
         }
         if (!o.provoked) {
           for (const ship of o._ships)
@@ -751,7 +752,7 @@ Object.assign(GAME, {
         ? (docked ? "DOCK · gear/store/fortify · guards " + best.droneGuards.length + "/" + CONFIG.outpostDroneMax : "your territory")
       : best.capturable ? "DEFENSES DOWN — dock to capture"
       : docked ? "turn-in active — drop tows to sell"
-      : "dock to trade · attack to contest";
+      : this.sectorLine(best) || "dock to trade · attack to contest";
     g.font = "bold 12px monospace"; g.textAlign = "center";
     g.fillStyle = col; g.fillText("◆ " + label, CONFIG.W / 2, 196 * bk);
     g.font = "10px monospace"; g.fillStyle = "#9aa7b8"; g.fillText(sub, CONFIG.W / 2, 210 * bk);

@@ -9,14 +9,15 @@ const SCENARIOS = (() => {
     freighter: { ship: 'atlas', tier: 'rare', ilvl: 5, guns: ['laser', 'cannon'], systems: ['shield_regen_module', 'armor_repair_module', 'combat_hardener', 'overload_pulse', 'energy_neut'] },
     destroyer: { ship: 'vex_executor', tier: 'unique', ilvl: 12, guns: ['laser', 'cannon', 'cannon', 'missile'], systems: ['shield_regen_module', 'armor_repair_module', 'combat_hardener', 'overload_pulse', 'emp_bomb'] },
   };
-  // The rules sectors.js tries out, by kind of sector (backlog/v1.1.0-sectors.md); each sector five ways.
-  const KINDS = { open: { help: true }, held: { help: true, yard: 90 }, strong: { help: true, yard: 45, squads: 1 }, citadel: { help: true, yard: 15, squads: 2, grade: 2 } };
-  const ways = {}, sector = (name, fit, danger, outer, kind) => {
-    for (const [way, o] of Object.entries({ head: { plan: ['main'] }, cut: { plan: ['main'], cut: outer }, outer: { plan: [...Array(outer).keys(), 'main'], lure: true }, lure: { plan: ['main'], lure: true }, feint: { plan: ['main'], feint: 0 } }))
-      ways[name + '_' + way] = SECTORS.scene({ sector: true, pilots: ['raid'], note: name + ' ' + way, ...fits[fit], danger, outer, try: KINDS[kind], ...o });
+  // Whole sectors (sectors.js), each five ways.
+  const ways = {}, sector = (name, fit, kind) => {
+    for (const [way, o] of Object.entries({ head: { plan: ['main'] }, cut: { plan: ['main'], cut: true }, outer: { plan: ['outer', 'main'], lure: true }, lure: { plan: ['main'], lure: true }, feint: { plan: ['main'], feint: 0 } }))
+      ways[name + '_' + way] = SECTORS.scene({ sector: true, note: name + ' ' + way, ...fits[fit], kind, ...o });
   };
-  sector('weak', 'starter', 2, 2, 'open'); sector('early', 'starter', 3, 2, 'held'); sector('strong', 'freighter', 5, 3, 'strong'); sector('deep', 'destroyer', 7, 3, 'citadel');
-  sector('strong_by_starter', 'starter', 5, 3, 'strong'); sector('strong_by_destroyer', 'destroyer', 5, 3, 'strong'); sector('deep_by_freighter', 'freighter', 7, 3, 'citadel');
+  sector('open', 'starter', 'OPEN'); sector('held', 'starter', 'HELD'); sector('strong', 'freighter', 'STRONGHOLD'); sector('citadel', 'destroyer', 'CITADEL');
+  // A ship far too weak that turns back, and one that shoots at the platform and lets the guards be.
+  ways.citadel_turn = SECTORS.scene({ sector: true, note: 'a freighter at a citadel turns back at the first hit', ...fits.freighter, kind: 'CITADEL', plan: ['main'], pilots: ['turn'], limit: 240 });
+  for (const [name, fit, kind] of [['strong', 'freighter', 'STRONGHOLD'], ['citadel', 'destroyer', 'CITADEL']]) ways[name + '_siege'] = SECTORS.scene({ sector: true, note: 'the platform of the main outpost shot down among its guards', ...fits[fit], kind, plan: ['main'], pilots: ['siege'], limit: 300 });
   // Armed heavy body sites with their guards (sites.js). new: what a new game starts with, nothing bought.
   const sites = {}; for (const danger of [2, 3]) sites['site' + danger] = SITES.scene({ note: 'an armed site of danger ' + danger + ' with its guards, the ship of a new game', ship: 'vulture', tier: 'normal', guns: ['laser'], systems: ['shield_regen_module', 'burn_drive'], danger });
   for (const danger of [2, 3]) sites['site' + danger + ' bare'] = { ...sites['site' + danger], ...SITES.scene({ ...sites['site' + danger], bare: true }) };
@@ -35,7 +36,7 @@ const SCENARIOS = (() => {
   };
 })();
 globalThis.SCENARIOS = SCENARIOS;
-// run.js --check: forty battles each, [least, most]. won, away, died are shares; fuel is a share of the tank.
+// run.js --check: forty battles each or `runs`, [least, most]. won, away, died are shares; fuel is a share of the tank.
 globalThis.SCENARIO_CHECKS = [
   ...['early', 'middle', 'late'].flatMap(sc => [   // module and power management decides an even fight
     { sc, pilot: 'none', want: { won: [0.2, 0.8], fuel: [0.08, 0.35] } }, { sc, pilot: 'all', want: { won: [0, 0.75], fuel: [0.75, 1.15] } }, { sc, pilot: 'managed', want: { won: [0.8, 1], fuel: [0.15, 0.4], secs: [40, 100] } }]),
@@ -45,4 +46,6 @@ globalThis.SCENARIO_CHECKS = [
   ...[2, 3].flatMap(d => [{ sc: 'calm' + d, pilot: 'careful', want: { won: [0.85, 1], safe: [0.95, 1], fuel: [0.2, 0.6] } }, { sc: 'calm' + d, pilot: 'leave', want: { safe: [0.95, 1] } }]),   // 200 fights each: 100 and 99 % won, all got away
   // A fortress is lost by a ship two classes too small and won by the one that fits in most fights, never unhurt: 100 fights each, 80 and 71 % won, by the small one none.
   ...[7, 8].flatMap(d => [{ sc: 'fort' + d, pilot: 'careful', want: { won: [0.5, 0.93], fuel: [0.3, 0.7], secs: [120, 260], hurt: [1, 1] } }, { sc: 'fort' + d + ' small', pilot: 'careful', want: { won: [0, 0.05] } }]),
+  // The plan decides: a stronghold falls to the ship that fits when its outer places go first, and not head on (100 runs each, all numbers in backlog/v1.1.0-sectors.md).
+  { sc: 'strong_head', pilot: 'raid', runs: 20, want: { won: [0, 0.3] } }, { sc: 'strong_outer', pilot: 'raid', runs: 20, want: { won: [0.7, 1] } }, { sc: 'citadel_turn', pilot: 'turn', runs: 100, want: { safe: [0.93, 1] } },
 ];

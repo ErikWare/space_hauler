@@ -886,7 +886,7 @@ Object.assign(GAME, {
         throw new Error("outpost owner " + o.owner + " != cell faction " + region.faction);
       }
       if (region.event && region.event.type === "station") throw new Error("outpost in a station region");
-      if (o.guardRecs.length < 3 || o.guardRecs.length > 5) throw new Error("outpost must start with 3–5 guards, got " + o.guardRecs.length);
+      if (o.guardRecs.length < 3 || o.guardRecs.length > 5 && !(o.sector && o.sector.main === o && o.sector.kind.squads)) throw new Error("outpost must start with 3–5 guards, got " + o.guardRecs.length);
       if (o.shieldMax <= 0 || o.turretRange <= 0) throw new Error("outpost missing health/turret fields");
       for (let j = i + 1; j < s.outposts.length; j++)
         if (this.dist(o.x, o.y, s.outposts[j].x, s.outposts[j].y) < CONFIG.outpostMinDist - 1) throw new Error("outposts too close");
@@ -2553,10 +2553,10 @@ Object.assign(GAME, {
     for (let i = 0; i < 12; i++) this.pushEvent(s, "evt " + i);
     if (s.politicsEvents.length !== 8 || s.politicsEvents[0].msg !== "evt 11") throw new Error("politicsEvents ring buffer");
     s.politicsEvents.length = 0;
-    // forced skirmish win: exactly ONE enemy outpost inside a contested border flips
+    // forced skirmish win: ONE enemy outpost inside a contested border flips, or the sector it belongs to
     const polOwners = () => s.outposts.map(o => o.owner);
     const ownBefore = polOwners();
-    const skm = this.resolveBorderSkirmish(s, { forceWin: true });
+    const skm = this.resolveBorderSkirmish(s, { forceWin: true }), fell = skm && skm.outpost ? this.warPlaces(skm.outpost) : [];
     if (!skm || !skm.win || !skm.outpost) throw new Error("forced skirmish did not resolve");
     if (skm.outpost.owner !== skm.attacker || skm.outpost.faction !== skm.attacker) throw new Error("skirmish did not flip the outpost");
     {
@@ -2566,7 +2566,7 @@ Object.assign(GAME, {
     const ownAfter = polOwners();
     let polDiff = 0;
     for (let i = 0; i < ownAfter.length; i++) if (ownAfter[i] !== ownBefore[i]) polDiff++;
-    if (polDiff !== 1) throw new Error("skirmish must flip exactly one outpost: " + polDiff);
+    if (polDiff < 1 || polDiff > fell.length || fell.some(o => o.owner !== skm.attacker)) throw new Error("skirmish must flip one outpost or one sector: " + polDiff);
     if (!s.politicsEvents.length || typeof s.politicsEvents[0].msg !== "string") throw new Error("skirmish pushed no event");
     if (s.politicsEvents[0].msg.indexOf("{") >= 0) throw new Error("event tokens not substituted: " + s.politicsEvents[0].msg);
     if (skm.region.lastContestT !== s.t) throw new Error("contest pulse timestamp not set");

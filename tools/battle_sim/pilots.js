@@ -4,6 +4,8 @@
 //                                                stick    the same with the course held by hand
 //   careful  managed, and from under half of armour and hull or a quarter of the tank on as flee
 //   leave    managed, and from under 40 % of the shield on as flee
+//   turn     to the main outpost of a sector, and from the first hit on as flee
+//   siege    there too, and shoots at the platform, whatever its guards do
 //   raid     a whole sector (sectors.js): the places of the plan in turn, each fight as managed; home to the berth when fuel or hull run low, then back
 const PILOTS = (() => {
   const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), sum = hp => hp.shield + hp.armor + hp.hull;
@@ -42,6 +44,7 @@ const PILOTS = (() => {
 
   // Which enemy: the one it has, until it is gone or out of reach; else the nearest, the soft ones first.
   function pick(run, c) {
+    if (run.pilotKind === 'siege') { const o = SECTORS.at(run.sc.plan[0]); if (near(o, c.s) > c.s.derived.scanRange) return null; if (ForgeCombat.getLock().targetId !== o.id) GAME.lockAlien(o); return { ...o, vx: 0, vy: 0, hp: { shield: o.shield, armor: o.armor, hull: o.hull } }; }
     const part = SITES.pick(c); if (part) { if (ForgeCombat.getLock().targetId !== part.id) GAME.selectScanTarget(part.id, { quiet: true }); return part; }
     const lock = ForgeCombat.getLock().targetId, now = lock != null && GAME.findCombatTarget(lock), scan = c.s.derived.scanRange;
     if (now && !now.part && near(now, c.s) < scan) return now;
@@ -51,10 +54,10 @@ const PILOTS = (() => {
   const thrust = (s, x, y) => { const d = Math.hypot(x - s.x, y - s.y) || 1; input.ax = (x - s.x) / d; input.ay = (y - s.y) / d; };
 
   function make(kind, run) {
-    let wait = 0, go = null; const raid = kind === 'raid' && raider(run), manage = kind === 'managed' || kind === 'careful' || kind === 'leave' || !!raid; let away = kind === 'flee' || kind === 'stick';
+    let wait = 0, go = null; const raid = (kind === 'raid' || kind === 'turn' || kind === 'siege') && raider(run), manage = kind === 'managed' || kind === 'careful' || kind === 'leave' || !!raid; let away = kind === 'flee' || kind === 'stick';
     return dt => {
       const s = GAME.state; wait -= dt; if (raid && raid(dt)) return;
-      if (!away && (kind === 'careful' && (s.fuel < s.fuelMax * 0.25 || s.hp.armor + s.hp.hull < 0.5 * (s.hp.armorMax + s.hp.hullMax)) || kind === 'leave' && s.hp.shield < 0.4 * s.hp.shieldMax)) { away = run.flee = true; if (SITES.now === s.sites[0]) SITES.wayOut(run); for (const k of slots()) if (k.active) GAME.toggleSkill(k.i); }
+      if (!away && (kind === 'careful' && (s.fuel < s.fuelMax * 0.25 || s.hp.armor + s.hp.hull < 0.5 * (s.hp.armorMax + s.hp.hullMax)) || kind === 'leave' && s.hp.shield < 0.4 * s.hp.shieldMax || kind === 'turn' && run.taken.some(v => v > 0))) { away = run.flee = true; if (SITES.now === s.sites[0]) SITES.wayOut(run); for (const k of slots()) if (k.active) GAME.toggleSkill(k.i); }
       if (away) { if (wait <= 0 && SITES.shut(run)) { SITES.wayOut(run); s.tapFlyDest = null; } if (kind === 'stick') thrust(s, run.home.x, run.home.y); else { s.tapFly = true; if (wait <= 0 && !(s.tapFlyDest && near(s.tapFlyDest, s) > 200)) tap(s, run.home.x, run.home.y); } if (wait <= 0) { wait = 0.3; getAway(run); } return; } if (go) { if (near(go, s) > go.r) thrust(s, go.x, go.y); }
       if (wait > 0) return; wait = 0.3; go = null;
       const c = look(run), t = c.tgt = pick(run, c), all = slots(), guns = all.filter(k => k.item.weapon), reach = Math.min(...guns.map(k => t && t.part ? GAME.gunReach(k.item, t) : k.item.weapon.range), s.derived.scanRange);
@@ -70,7 +73,7 @@ const PILOTS = (() => {
   }
   // The raid. Returns true while it flies by itself (home, at the berth); raid.go: where to be in a fight.
   function raider(run) {
-    const s = GAME.state, { at, done, unit } = SECTORS, plan = run.sc.plan, lure = run.sc.lure, trick = run.sc.feint; let home = false, dock = 0, feint = trick != null, wait = 0;
+    const s = GAME.state, { at, done, unit } = SECTORS, plan = SECTORS.plan(run.sc), lure = run.sc.lure, trick = run.sc.feint; let home = false, dock = 0, feint = trick != null, wait = 0;
     const next = () => plan.find(p => !done(p)), low = () => s.fuel < s.fuelMax * 0.2 || s.hp.hull < s.hp.hullMax * 0.55 || s.hp.shield < 1 && s.hp.armor < s.hp.armorMax * 0.15;
     const raid = dt => {
       if (dock > 0) { dock -= dt; Object.assign(s, { x: run.home.x, y: run.home.y, vx: 0, vy: 0, invuln: 1 }); if (dock <= 0) { for (const l of ['shield', 'armor', 'hull']) s.hp[l] = s.hp[l + 'Max']; s.fuel = s.fuelMax; s.fuelOut = false; run.trips++; feint = trick != null; wait = 0; const c = look(run); run.mark = { t: run.t, took: c.took, dealt: c.dealt }; } return true; }
@@ -79,14 +82,15 @@ const PILOTS = (() => {
     };
     raid.go = (c, go) => {
       if (feint) {   // wake an outer place until it calls, give the helpers time to leave the main one, then go there
-        const p = at(trick); if (done(trick)) feint = false; else if (SECTORS.now.called.has(p) && (wait += 0.3) > 8) { feint = false; ForgeCombat.clearLock(); } else return { x: p.x, y: p.y, r: 700 };
+        const p = at(trick); if (done(trick)) feint = false; else if (p.called && (wait += 0.3) > 8) { feint = false; ForgeCombat.clearLock(); } else return { x: p.x, y: p.y, r: 700 };
       }
       const o = at(next()); if (!o) return go; const seen = c.awake.filter(a => near(a, s) < 2500), left = o._ships.some(a => a.hp.hull > 0) || !o.streamed;
-      if (!left && !seen.length) return { x: o.x, y: o.y, r: 40 };                                   // nobody left: take it
+      if (!left && (!seen.length || o !== SECTORS.now.main)) return { x: o.x, y: o.y, r: 40 };       // nobody left of its own: take it, so it calls no more
       const u = unit(o, run.home), edge = { x: o.x + u.x * (o.turretRange + 450), y: o.y + u.y * (o.turretRange + 450), r: 150 };
       if (!seen.length) return { x: o.x, y: o.y, r: 700 };                                             // in, until they wake
-      if (lure && near(s, o) < o.turretRange + 150) return edge;                                       // out again, they follow
-      return lure && go && near(go, o) < o.turretRange + 150 ? edge : go;
+      const out = lure && seen.length > 3;                                                             // a few it fights where they are
+      if (out && near(s, o) < o.turretRange + 150) return edge;                                        // out again, they follow
+      return out && go && near(go, o) < o.turretRange + 150 ? edge : go;
     };
     return raid;
   }

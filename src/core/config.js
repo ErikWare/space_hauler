@@ -674,6 +674,7 @@ const CONFIG = {
     patrol:  { limit: 3000, wake: 500, dead: 600 },    // its outpost; dead: until that outpost sends the next one
     outpost: { limit: 2500, wake: 800, dead: 1800 },
     base:    { limit: 4000, wake: 1000, dead: 1800 },
+    help:    { limit: 3000, wake: 2000 },              // on the way to a place of its sector that is in a fight: at home there (game/sectors.js)
     site:    { limit: 2600, wake: 1100 },              // its dead come back with the site's own waves (SITE_RESPAWN)
   },
   homePost: 450, homeHide: 900,   // u: this near counts as at home; a badly hurt ship keeps this far behind its home
@@ -682,8 +683,16 @@ const CONFIG = {
   sector: {
     outer: [2, 4], reach: 13000,   // so many outer places, at most so far from the main one
     near: 10000,                   // space belongs to the sector of the nearest outpost, if that is nearer than this
-    // from: the lowest danger at the main outpost
-    kinds: [{ from: 1, name: "OPEN" }, { from: 3, name: "HELD" }, { from: 5, name: "STRONGHOLD" }, { from: 7, name: "CITADEL" }],
+    help: 14000, calm: 30,         // a place in a fight calls those that near, each sends half of its ships; after so many seconds without a fight they go home
+    // from: the lowest danger at the main outpost. squads of the usual size at it (spawn, below), of ships so many dangers stronger (grade).
+    // lock: seconds its guards need to aim when they first see the ship, time to turn back; their platform does not fall while one of them lives
+    // yard: seconds until an outer place that stands sends the main one a new ship, while that has less than one squad; none: never
+    kinds: [
+      { from: 1, name: "OPEN", squads: 0 },   // the garrison of any outpost
+      { from: 3, name: "HELD", squads: 0, yard: 240 },
+      { from: 5, name: "STRONGHOLD", squads: 2, yard: 45, lock: 3 },
+      { from: 7, name: "CITADEL", squads: 3, grade: 2, yard: 15, lock: 6 },
+    ],
   },
   outpostMinDist: 7200,       // organic spacing (≈1-in-5 of the 1425 regions)
   outpostDockR: 110,          // turn-in / capture radius

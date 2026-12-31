@@ -7542,7 +7542,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
         alien._homeT = (alien._homeT || 0) + delta;
         if (dist(alien, alien.home) < rule.limit * 0.7 && (near || alien._homeT > 4 && alien.hp._sinceHit < 0.5 && dist(player, alien.home) < rule.limit)) { wake(alien); break; }
         if (dist(alien, alien.home) < 150) { alien.state = "IDLE"; alien.vx = alien.vy = 0; break; }
-        steerTo(alien, alien.home.x, alien.home.y, cruise, delta);
+        steerTo(alien, alien.home.x, alien.home.y, Math.min(cruise, 30 + dist(alien, alien.home) * fs.turn * 0.45), delta);   // slower near it: a fast one would circle it for ever
         break;
       case "ALERT":
         alien.state = "APPROACH";
@@ -10221,6 +10221,7 @@ const CONFIG = {
     patrol:  { limit: 3000, wake: 500, dead: 600 },    // its outpost; dead: until that outpost sends the next one
     outpost: { limit: 2500, wake: 800, dead: 1800 },
     base:    { limit: 4000, wake: 1000, dead: 1800 },
+    help:    { limit: 3000, wake: 2000 },              // on the way to a place of its sector that is in a fight: at home there (game/sectors.js)
     site:    { limit: 2600, wake: 1100 },              // its dead come back with the site's own waves (SITE_RESPAWN)
   },
   homePost: 450, homeHide: 900,   // u: this near counts as at home; a badly hurt ship keeps this far behind its home
@@ -10229,8 +10230,16 @@ const CONFIG = {
   sector: {
     outer: [2, 4], reach: 13000,   // so many outer places, at most so far from the main one
     near: 10000,                   // space belongs to the sector of the nearest outpost, if that is nearer than this
-    // from: the lowest danger at the main outpost
-    kinds: [{ from: 1, name: "OPEN" }, { from: 3, name: "HELD" }, { from: 5, name: "STRONGHOLD" }, { from: 7, name: "CITADEL" }],
+    help: 14000, calm: 30,         // a place in a fight calls those that near, each sends half of its ships; after so many seconds without a fight they go home
+    // from: the lowest danger at the main outpost. squads of the usual size at it (spawn, below), of ships so many dangers stronger (grade).
+    // lock: seconds its guards need to aim when they first see the ship, time to turn back; their platform does not fall while one of them lives
+    // yard: seconds until an outer place that stands sends the main one a new ship, while that has less than one squad; none: never
+    kinds: [
+      { from: 1, name: "OPEN", squads: 0 },   // the garrison of any outpost
+      { from: 3, name: "HELD", squads: 0, yard: 240 },
+      { from: 5, name: "STRONGHOLD", squads: 2, yard: 45, lock: 3 },
+      { from: 7, name: "CITADEL", squads: 3, grade: 2, yard: 15, lock: 6 },
+    ],
   },
   outpostMinDist: 7200,       // organic spacing (≈1-in-5 of the 1425 regions)
   outpostDockR: 110,          // turn-in / capture radius
@@ -21485,7 +21494,7 @@ Object.assign(GAME, {
         turretDmg: Math.round(9 * dangerEnemyMult(dl).dmg * 10) / 10,
         turretRange: 720 + (dl - 1) * 60,
         guardRecs: Array.from({ length: 3 + (dl >= 4 ? 1 : 0) + (dl >= 7 ? 1 : 0) },
-          () => ({ frac: 1, alive: true, at: 0 })),   // share of armour and hull, and life, at that time of clock()
+          () => ({ frac: 1, alive: true, at: 0 })),   // share of armour and hull, and life, at that time of clock(); a main outpost gets more (seedSectors)
         _ships: [], droneGuards: [], underAttack: null,
         modules: [], stationedDrones: [] };
       // fortify recompute rebuilds from this pristine block (modules stack on top)
@@ -21506,32 +21515,31 @@ Object.assign(GAME, {
     o.streamed = true; o._ships = [];
     if (o.owner === "player") return;                     // player outposts use drone guards
     this.settleGuards(o.guardRecs, CONFIG.home.outpost.dead);
-    const alive = o.guardRecs.filter(r => r.alive);
-    if (!alive.length) { o.capturable = true; return; }
-    o.capturable = false;
-    const s = this.state, dl = o.dangerLevel || getDangerLevel(o.x, o.y);
-    const n = o.guardRecs.length;
-    const lead = dl >= 6 ? "elite" : "unique";
-    const grp = ForgeFaction.generateGroup(o.faction, { x: o.x, y: o.y },
-      { rng: rnd, followerCount: Math.max(0, n - 1), leaderTier: lead, danger: dl });
-    const ships = [grp.leader].concat(grp.followers || []);
-    for (let i = 0; i < n; i++) {
-      const rec = o.guardRecs[i], ship = ships[i];
-      if (!rec || !rec.alive || !ship) continue;
-      applyDangerToShip(ship, dl);   // scale full pools first, then the saved frac
-      const a = i / Math.max(1, n) * TAU + 0.7;
-      ship.x = o.x + Math.cos(a) * 170; ship.y = o.y + Math.sin(a) * 170;
-      ship.hp.shield *= rec.frac; ship.hp.armor *= rec.frac; ship.hp.hull *= rec.frac;
-      ship._outpostId = o.id; ship._guardIdx = i;
-      ship.home = { kind: "outpost", x: ship.x, y: ship.y };
-      ship.retreatHull = 0.16;
-      s.aliens.push(ship); o._ships.push(ship);
+    o.capturable = !this.guardsAt(o).length; if (o.capturable) return;
+    const s = this.state;
+    for (const ship of this._guardShips(o)) { s.aliens.push(ship); o._ships.push(ship); }
+  },
+  // Records of the guards that are alive and at their post, not out to help another place (game/sectors.js).
+  guardsAt(o) { const out = this.state.help; return o.guardRecs.filter(r => r.alive && !out.some(h => h.rec === r)); },
+  // Those guards as ships. The first squad stands round the platform, each further one of a main outpost on another side of it, with its own sight.
+  _guardShips(o) {
+    const here = new Set(this.guardsAt(o)), dl = this.guardDanger(o), size = Math.min(o.guardRecs.length, CONFIG.spawn.ships[dl - 1]), out = [];
+    for (let k = 0; k * size < o.guardRecs.length; k++) {
+      const recs = o.guardRecs.slice(k * size, (k + 1) * size); if (!recs.some(r => here.has(r))) continue;
+      const side = k * TAU / 3 + 0.7, post = { x: o.x + (k && Math.cos(side) * 600), y: o.y + (k && Math.sin(side) * 600) };
+      const grp = ForgeFaction.generateGroup(o.faction, post, { rng: rnd, followerCount: recs.length - 1, leaderTier: dl >= 6 ? "elite" : "unique", danger: dl });
+      [grp.leader, ...grp.followers].forEach((ship, i) => {
+        if (!here.has(recs[i])) return;
+        const a = i / recs.length * TAU + 0.7;
+        out.push(this._postGuard(o, ship, k * size + i, post.x + Math.cos(a) * 170, post.y + Math.sin(a) * 170)); ship._squad = k;
+      });
     }
-    const near = this.dist(s.x, s.y, o.x, o.y) < (o.turretRange || 800);
-    if (near) {
-      o.provoked = true;
-      if (o._ships[0]) ForgeFaction.activateGroup(o._ships[0], s.aliens);
-    }
+    return out;
+  },
+  _postGuard(o, ship, i, x, y) {
+    const rec = o.guardRecs[i]; applyDangerToShip(ship, this.guardDanger(o));   // scale full pools first, then the saved frac
+    for (const l of ["shield", "armor", "hull"]) ship.hp[l] *= rec.frac;
+    return Object.assign(ship, { x, y, _outpostId: o.id, _guardIdx: i, home: { kind: "outpost", x, y }, retreatHull: 0.16 });
   },
   _streamGuardsOut(o) {
     if (!o.streamed) return;
@@ -21575,7 +21583,7 @@ Object.assign(GAME, {
 
   captureOutpost(o) {
     const s = this.state, region = this.regionGet(o.regionId);
-    o.owner = "player"; o.capturable = false; o.provoked = false;
+    o.owner = "player"; o.capturable = false; o.provoked = false; if (o.sector) o.sector.busy = this.clock();
     o.droneGuards = []; o.underAttack = null;
     if (!o.modules) o.modules = [];
     if (!o.stationedDrones) o.stationedDrones = [];
@@ -21615,6 +21623,7 @@ Object.assign(GAME, {
   _captureOutpostByForce(o) {
     const s = this.state;
     if (o.owner === "player") return;
+    if (this.isStrong(o) && this.guardsAt(o).length) { o.hull = 1; return; }
     this.captureOutpost(o);
     this.pushEvent(s, this._polOutpostName(o) + " captured by player!", "#22cccc");
     if (ForgeCombat.getLock().targetId === o.id) ForgeCombat.clearLock();
@@ -21840,7 +21849,7 @@ Object.assign(GAME, {
   // ---- faction reconquest: hold few, fly free; hold many, defend them ----
   _ownedOutposts() { return this.state.outposts.filter(o => o.owner === "player"); },
   _scheduleReclaim(dt) {
-    const s = this.state, C = CONFIG, owned = this._ownedOutposts();
+    const s = this.state, C = CONFIG, owned = this._ownedOutposts().filter(o => !this.sectorSpared(o));
     // Battle arenas: no faction reconquest waves — P2 is the threat
     if (s.playMode === "battle") { s._reclaimT = null; return; }
     if (owned.length <= C.reclaimFreeHolds) { s._reclaimT = null; return; }
@@ -21929,6 +21938,7 @@ Object.assign(GAME, {
   updateOutposts(dt) {
     const s = this.state;
     if (!s.outposts || s.dead) return;
+    this.updateSectors(dt);
     const C = CONFIG, streamR = C.outpostGuardStreamR;
     this._scheduleReclaim(dt);
     s.atOutpost = null;   // refreshed below: owned outpost in dock range → DOCK button
@@ -21945,9 +21955,9 @@ Object.assign(GAME, {
       if (o.streamed && o.owner !== "player" && o._ships && o._ships.length) {
         this._noteGuards(o);
         const engageR = Math.max(o.turretRange || 720, 800);
-        if (d < engageR && o._ships.some(sh => sh.state === "IDLE" && !sh._woken)) {
-          o.provoked = true;
-          ForgeFaction.activateGroup(o._ships[0], s.aliens);
+        for (const sh of o._ships) if (sh.state === "IDLE" && !sh._woken && (sh._squad ? this.dist(s.x, s.y, sh.home.x, sh.home.y) : d) < engageR) {
+          const lock = this.isStrong(o) ? o.sector.kind.lock : 0; o.provoked = true;
+          ForgeFaction.activateGroup(sh, s.aliens); if (lock) for (const a of o._ships) if (a.groupId === sh.groupId) { a._fireCd = lock * 1000; a._specCd = lock; }
         }
         if (!o.provoked) {
           for (const ship of o._ships)
@@ -22118,7 +22128,7 @@ Object.assign(GAME, {
         ? (docked ? "DOCK · gear/store/fortify · guards " + best.droneGuards.length + "/" + CONFIG.outpostDroneMax : "your territory")
       : best.capturable ? "DEFENSES DOWN — dock to capture"
       : docked ? "turn-in active — drop tows to sell"
-      : "dock to trade · attack to contest";
+      : this.sectorLine(best) || "dock to trade · attack to contest";
     g.font = "bold 12px monospace"; g.textAlign = "center";
     g.fillStyle = col; g.fillText("◆ " + label, CONFIG.W / 2, 196 * bk);
     g.font = "10px monospace"; g.fillStyle = "#9aa7b8"; g.fillText(sub, CONFIG.W / 2, 210 * bk);
@@ -22158,10 +22168,14 @@ Object.assign(GAME, {
 //   o.sector              // the sector of outpost o; none: it stands alone
 //   sectorState(sec)      // 'held' all by enemies, 'contested', 'cleared' all by the player
 //   sectorAt(x, y)        // whose space this is: the sector of the nearest outpost
+//   sectorLine(o)         // what outpost o does for its sector, in a line
+// Its places help each other as long as they have the same owner. One in a fight calls the others, once: each sends half of its ships there, and what
+// falls is missing at home. And while the main outpost lacks ships, the outer places send new ones. All of them fly the whole way.
+//   s.help                // the helpers under way: [{ ship, rec: its record at home, from, to, back: going home }]
 Object.assign(GAME, {
   // As many outer places as can be had first, then those that lie closest together: so the main outpost is the one in the middle.
   seedSectors() {
-    const s = this.state, C = CONFIG.sector, free = new Set(s.outposts); s.sectors = [];
+    const s = this.state, C = CONFIG.sector, free = new Set(s.outposts); s.sectors = []; s.help = [];
     const rows = s.outposts.map(o => ({ o, near: s.outposts.filter(p => p !== o && p.owner === o.owner).map(p => ({ p, d: this.dist(o.x, o.y, p.x, p.y) })).filter(q => q.d <= C.reach).sort((a, b) => a.d - b.d) }));
     for (let n = C.outer[1]; n >= C.outer[0]; n--) for (;;) {
       let best = null, least = Infinity;
@@ -22169,13 +22183,72 @@ Object.assign(GAME, {
       if (!best) break;
       const { main, outer } = best, sec = { id: main.id, main, outer, places: [main, ...outer], kind: C.kinds.findLast(k => main.dangerLevel >= k.from) };
       for (const o of sec.places) { o.sector = sec; free.delete(o); } s.sectors.push(sec);
+      for (let n = sec.kind.squads * CONFIG.spawn.ships[this.guardDanger(main) - 1] - main.guardRecs.length; n > 0; n--) main.guardRecs.push({ frac: 1, alive: true, at: 0 });
     }
   },
+  guardDanger(o) { const sec = o.sector; return Math.min(9, o.dangerLevel + (sec && sec.main === o && sec.kind.grade || 0)); },
   sectorState(sec) { const n = sec.places.filter(o => o.owner === "player").length; return !n ? "held" : n < sec.places.length ? "contested" : "cleared"; },
+  // The raids of outposts.js leave a cleared sector alone, and one the player is at work on: so long as the ships killed there stay away. sec.busy: clock() at the last fight or capture.
+  sectorSpared(o) { const sec = o.sector; return !!sec && (this.sectorState(sec) === "cleared" || this.clock() - sec.busy < CONFIG.home.outpost.dead); },
+  // What changes hands in the factions' own war when o falls (politics.js): all of its sector, and nothing where the player holds a place or is at work.
+  warPlaces(o) { const sec = o.sector; return !sec ? [o] : this.sectorState(sec) === "held" && !this.sectorSpared(o) ? sec.places : []; },
   sectorAt(x, y) {
     let best = null, least = CONFIG.sector.near ** 2;
     for (const o of this.state.outposts) { const dx = o.x - x, dy = o.y - y, d = dx * dx + dy * dy; if (d < least) { least = d; best = o; } }
     return best && best.sector || null;
+  },
+
+  isStrong(o) { return !!o.sector && o.sector.main === o && o.sector.kind.squads > 0; },   // the main outpost of a stronghold or citadel
+  // The places that help o: of its sector, of its owner, near enough. The main one of those left is what the outer ones send new ships to.
+  helpersOf(o) { return !o.sector || o.owner === "player" ? [] : o.sector.places.filter(p => p !== o && p.owner === o.owner && this.dist(p.x, p.y, o.x, o.y) < CONFIG.sector.help); },
+  yardsOf(sec) { return sec.kind.yard && sec.main.owner !== "player" ? sec.outer.filter(o => o.owner === sec.main.owner) : []; },
+  sectorLine(o) {
+    const sec = o.sector; if (!sec) return ""; const main = this.regionLabel(this.regionGet(sec.main.regionId));
+    if (o !== sec.main) return sec.main.owner === o.owner ? "sends ships to " + main : ""; const n = this.yardsOf(sec).length;
+    return n ? "new ships come from " + n + " outer place" + (n > 1 ? "s" : "") : "";
+  },
+  updateSectors(dt) {
+    const s = this.state; if (s.playMode === "battle" || !s.outposts.length) return;
+    for (const sec of s.sectors) {
+      let fight = false;
+      for (const o of sec.places) if (o.streamed && o.owner !== "player" && o._ships.some(a => a.state === "COMBAT")) { fight = true; if (!o.called) this._callHelp(o); }
+      if (fight || s.help.some(h => h.ship.state === "COMBAT" && h.from.sector === sec)) { sec.calm = 0; sec.busy = this.clock(); }
+      else if (sec.calm != null && (sec.calm += dt) > CONFIG.sector.calm) { sec.calm = null; for (const o of sec.places) o.called = false; for (const h of s.help) if (h.from.sector === sec) this._sendHome(h); }
+      this._supply(sec, dt);
+    }
+    if (s.help.length) s.help = s.help.filter(h => this._tickHelper(h));
+  },
+  _callHelp(o) {
+    const s = this.state, from = []; let n = 0; o.called = true;
+    for (const h of s.help) if (h.from === o) this._sendHome(h);   // its own ships turn round
+    for (const p of this.helpersOf(o)) {
+      if (!p.streamed) this.settleGuards(p.guardRecs, CONFIG.home.outpost.dead);
+      const all = p.streamed ? p._ships.filter(a => a.hp.hull > 0) : this._guardShips(p), go = all.filter(a => a.state === "IDLE").slice(-Math.ceil(all.length / 2)); if (!go.length) continue;   // the leader stays
+      for (const ship of go) { s.help.push({ ship, rec: p.guardRecs[ship._guardIdx], from: p, to: o, back: false }); if (!p.streamed) s.aliens.push(ship); this._sendOff(ship, o, "help_" + p.id); delete ship._outpostId; }
+      p._ships = p._ships.filter(a => !go.includes(a)); from.push(this.regionLabel(this.regionGet(p.regionId))); n += go.length;
+    }
+    if (n) { toast("⚠ " + from.join(", ") + (from.length > 1 ? " send " : " sends ") + n + (n > 1 ? " ships" : " ship") + " to help", "#ff9a3c", 3, { crit: true }); sfx("warn"); }
+  },
+  // Off to outpost o: they fly there, and there they are at home.
+  _sendOff(ship, o, group) { Object.assign(ship, { home: { kind: "help", x: o.x, y: o.y }, groupId: group, state: "HOME", _homeT: 0, _woken: true, _leaderDeadHandled: true }); },
+  _sendHome(h) { if (h.back) return; h.back = true; Object.assign(h.ship, { home: { kind: "outpost", x: h.from.x, y: h.from.y }, state: "HOME", aggro: false, _homeT: 0 }); },
+  _tickHelper(h) {   // false: no longer under way
+    const s = this.state, { ship, rec, from } = h, alive = ship.hp.hull > 0 && ship.state !== "DEAD";
+    if (from.owner === "player") { ship._stray = true; return false; }   // it has no home any more
+    Object.assign(rec, { alive, frac: Math.max(0, (ship.hp.armor + ship.hp.hull) / (ship.hp.armorMax + ship.hp.hullMax)), at: this.clock() }); if (!alive) return false;
+    if (!h.back) return true;
+    if (from.streamed && this.dist(ship.x, ship.y, from.x, from.y) < CONFIG.homePost) { ship._outpostId = from.id; from._ships.push(ship); from.capturable = false; return false; }
+    if (from.streamed || this.dist(ship.x, ship.y, s.x, s.y) < CONFIG.outpostGuardStreamR) return true;
+    s.aliens = s.aliens.filter(a => a !== ship); return false;   // out of sight: it is home
+  },
+  // A new ship for the main outpost, one at a time, from the nearest outer place, until there is one squad again: more squads, once drawn out and beaten, stay away.
+  _supply(sec, dt) {
+    const s = this.state, o = sec.main; if (o.owner === "player" || !sec.kind.yard) return; const i = o.guardRecs.findIndex(r => !r.alive), yards = i < 0 ? [] : this.yardsOf(sec);
+    if (!yards.length || o.guardRecs.filter(r => r.alive).length >= CONFIG.spawn.ships[this.guardDanger(o) - 1]) { sec.due = 0; return; } sec.due = (sec.due || 0) + yards.length * dt / sec.kind.yard; if (sec.due < 1) return; sec.due = 0;
+    Object.assign(o.guardRecs[i], { alive: true, frac: 1, at: this.clock() }); if (!o.streamed) return;
+    const y = yards.reduce((m, p) => this.dist(p.x, p.y, o.x, o.y) < this.dist(m.x, m.y, o.x, o.y) ? p : m);
+    const ship = this._postGuard(o, ForgeFaction.generateGroup(o.faction, y, { rng: rnd, followerCount: 1, danger: this.guardDanger(o) }).followers[0], i, y.x, y.y);
+    this._sendOff(ship, o, "yard_" + ship.id); o._ships = o._ships.filter(a => a._guardIdx !== i); o._ships.push(ship); s.aliens.push(ship); o.capturable = false;
   },
 
   sectorsSelfTest() {
@@ -22193,6 +22266,26 @@ Object.assign(GAME, {
       const q = list[0]; q.outer.forEach(o => { o.owner = "player"; }); check(this.sectorState(q) === "contested", "with its main outpost standing it is contested");
       q.main.owner = "player"; check(this.sectorState(q) === "cleared", "all places the player's: cleared");
       this.init(); check(look(this.state.sectors) === first, "the same sectors in every game");
+
+      // Help and new ships, at a stronghold.
+      const s = this.state, sec = s.sectors.find(q => q.kind.name === "STRONGHOLD" && this.helpersOf(q.main).length === q.outer.length), o = sec.main, near = p => { s.x = p.x + 1500; s.y = p.y; }, alive = p => p.guardRecs.filter(r => r.alive).length;
+      const wait = t => { for (let i = 0; i < t; i++) { s.t += 1; this.updateSectors(1); } };
+      s.titleOpen = false; s.docked = false; s.aliens = []; near(o); this._streamGuardsIn(o);
+      check(alive(o) === 2 * CONFIG.spawn.ships[o.dangerLevel - 1] && o._ships.length === alive(o) && new Set(o._ships.map(a => a.groupId)).size === 2, "two squads at a stronghold: " + o._ships.length);
+      o._ships[0].state = "COMBAT"; this.updateSectors(0.1); const want = sec.outer.reduce((n, p) => n + Math.ceil(p.guardRecs.length / 2), 0), p0 = s.help[0] && s.help[0].from;
+      check(s.help.length === want && s.help.every(h => s.aliens.includes(h.ship) && h.ship.home.kind === "help" && this.dist(h.ship.x, h.ship.y, h.from.x, h.from.y) < 1000), "half of every outer place sets out from there: " + s.help.length + " of " + want);
+      check(this.guardsAt(p0).length === p0.guardRecs.length - s.help.filter(h => h.from === p0).length, "who helps is missing at home");
+      this.updateSectors(0.1); check(s.help.length === want, "they are called once in a fight");
+      const dead = s.help[0]; dead.ship.hp.hull = 0; this.updateSectors(0.1); check(!dead.rec.alive && !s.help.includes(dead), "a helper that falls is dead at home too");
+      this._captureOutpostByForce(o); check(o.owner !== "player" && o.hull === 1, "the platform of a stronghold holds while its guards live");
+      const lost = s.help[0], from = lost.from; from.owner = "player"; this.updateSectors(0.1); check(lost.ship._stray && !s.help.some(h => h.from === from), "helpers whose own place was taken are strays"); from.owner = o.owner;
+      o._ships.forEach(a => { a.state = "IDLE"; }); s.help.forEach(h => { h.ship.state = "IDLE"; }); wait(CONFIG.sector.calm + 2);
+      check(!o.called && s.help.every(h => h.back && h.ship.home.kind === "outpost"), "when it is quiet they go home");
+      s.help.forEach(h => { h.ship.x = h.from.x; h.ship.y = h.from.y; h.from.streamed = false; }); s.x += 60000; this.updateSectors(0.1); check(!s.help.length && !s.aliens.some(a => a.home.kind === "outpost" && a._squad == null && !a._outpostId), "and are gone when home and out of sight");
+      near(o); const size = CONFIG.spawn.ships[o.dangerLevel - 1]; o.guardRecs.forEach((r, i) => { r.alive = i < size - 1; }); wait(sec.kind.yard + 2);
+      const made = o._ships.find(a => (a.groupId || "").startsWith("yard_")); check(alive(o) === size && made && Math.min(...sec.outer.map(p => this.dist(made.x, made.y, p.x, p.y))) < 1, "a new ship sets out from an outer place");
+      wait(sec.kind.yard * 3); check(alive(o) === size, "no more than one squad is made again");
+      o.guardRecs[0].alive = false; sec.outer.forEach(p => { p.owner = "player"; }); wait(sec.kind.yard * 3); check(alive(o) === size - 1 && !this.sectorLine(o), "no new ships without outer places");
     } catch (e) { fails.push("FAIL: sectorsSelfTest threw: " + (e && e.stack || e).slice(0, 400)); }
     finally { this.state = real; }
     return fails;
@@ -25439,7 +25532,9 @@ Object.assign(GAME, {
 // Faction politics driver — the living-world layer over game/regions.js.
 // ALL ~150–400 organic outposts are the battlefield: every 90–150s two
 // factions skirmish across a contested border — 60% the attacker flips ONE
-// random enemy outpost inside the target region, 40% the defender holds. A
+// random enemy outpost inside the target region, 40% the defender holds.
+// An outpost of a sector (game/sectors.js) falls with all of it, that much more
+// seldom; where the player holds or fights for a place of it, never. A
 // region's controller is whichever side owns the most outposts inside its
 // geometric bounds (getOutpostsInRegion), so each skirmish nudges a tally of
 // dozens and the front line drifts slowly over a long session — a region only
@@ -25636,7 +25731,7 @@ Object.assign(GAME, {
   // ---- border skirmish resolution ---------------------------------------------
   // Fronts are (attacker, region) pairs from getContestableRegions where the
   // defending controller is an NPC faction and the region still holds enemy
-  // outposts the attacker can take. One skirmish = one outpost — the regional
+  // outposts the attacker can take. One skirmish = one outpost or one sector — the regional
   // majority shifts slowly across many resolutions. Player-held regions are
   // never auto-skirmished (outpost reclaim waves already contest those), and
   // player-owned outposts are never political currency.
@@ -25647,21 +25742,21 @@ Object.assign(GAME, {
       for (const r of getContestableRegions(atk)) {
         if (!CONFIG.factions.includes(r.controller)) continue;
         const targets = getOutpostsInRegion(r.id, s.outposts)
-          .filter(o => CONFIG.factions.includes(o.owner) && o.owner !== atk);
+          .filter(o => CONFIG.factions.includes(o.owner) && o.owner !== atk && this.warPlaces(o).length);
         if (targets.length) fronts.push({ region: r, attacker: atk, defender: r.controller, targets });
       }
     }
     if (!fronts.length) return null;
     const f = fronts[(rnd() * fronts.length) | 0];
-    const win = opts.forceWin != null ? opts.forceWin : rnd() < POLITICS.attackerWinChance;
+    const o = f.targets[(rnd() * f.targets.length) | 0], places = this.warPlaces(o).filter(p => p.owner !== f.attacker);
+    const win = opts.forceWin != null ? opts.forceWin : rnd() < POLITICS.attackerWinChance / places.length;   // a whole sector falls more seldom, so as many outposts change hands as ever
     if (!win) {
       this.pushEvent(s, this._polMsg(POLITICS.msgs["hold:" + f.defender] || POLITICS.msgs["hold:krag"],
-        f.targets[0], f.region, f.attacker), POLITICS.factionCol[f.defender]);
+        o, f.region, f.attacker), POLITICS.factionCol[f.defender]);
       return { region: f.region, attacker: f.attacker, defender: f.defender, win: false, outpost: null };
     }
-    const o = f.targets[(rnd() * f.targets.length) | 0];
     const prevOwner = o.owner;
-    this._politicsFlipOutpost(o, f.attacker);
+    for (const p of places) this._politicsFlipOutpost(p, f.attacker);
     if (this.rebuildPoliticalGeometry) this.rebuildPoliticalGeometry();
     f.region.lastContestT = s.t;
     f.region.contestFrom = prevOwner;
@@ -67686,7 +67781,7 @@ Object.assign(GAME, {
         throw new Error("outpost owner " + o.owner + " != cell faction " + region.faction);
       }
       if (region.event && region.event.type === "station") throw new Error("outpost in a station region");
-      if (o.guardRecs.length < 3 || o.guardRecs.length > 5) throw new Error("outpost must start with 3–5 guards, got " + o.guardRecs.length);
+      if (o.guardRecs.length < 3 || o.guardRecs.length > 5 && !(o.sector && o.sector.main === o && o.sector.kind.squads)) throw new Error("outpost must start with 3–5 guards, got " + o.guardRecs.length);
       if (o.shieldMax <= 0 || o.turretRange <= 0) throw new Error("outpost missing health/turret fields");
       for (let j = i + 1; j < s.outposts.length; j++)
         if (this.dist(o.x, o.y, s.outposts[j].x, s.outposts[j].y) < CONFIG.outpostMinDist - 1) throw new Error("outposts too close");
@@ -69353,10 +69448,10 @@ Object.assign(GAME, {
     for (let i = 0; i < 12; i++) this.pushEvent(s, "evt " + i);
     if (s.politicsEvents.length !== 8 || s.politicsEvents[0].msg !== "evt 11") throw new Error("politicsEvents ring buffer");
     s.politicsEvents.length = 0;
-    // forced skirmish win: exactly ONE enemy outpost inside a contested border flips
+    // forced skirmish win: ONE enemy outpost inside a contested border flips, or the sector it belongs to
     const polOwners = () => s.outposts.map(o => o.owner);
     const ownBefore = polOwners();
-    const skm = this.resolveBorderSkirmish(s, { forceWin: true });
+    const skm = this.resolveBorderSkirmish(s, { forceWin: true }), fell = skm && skm.outpost ? this.warPlaces(skm.outpost) : [];
     if (!skm || !skm.win || !skm.outpost) throw new Error("forced skirmish did not resolve");
     if (skm.outpost.owner !== skm.attacker || skm.outpost.faction !== skm.attacker) throw new Error("skirmish did not flip the outpost");
     {
@@ -69366,7 +69461,7 @@ Object.assign(GAME, {
     const ownAfter = polOwners();
     let polDiff = 0;
     for (let i = 0; i < ownAfter.length; i++) if (ownAfter[i] !== ownBefore[i]) polDiff++;
-    if (polDiff !== 1) throw new Error("skirmish must flip exactly one outpost: " + polDiff);
+    if (polDiff < 1 || polDiff > fell.length || fell.some(o => o.owner !== skm.attacker)) throw new Error("skirmish must flip one outpost or one sector: " + polDiff);
     if (!s.politicsEvents.length || typeof s.politicsEvents[0].msg !== "string") throw new Error("skirmish pushed no event");
     if (s.politicsEvents[0].msg.indexOf("{") >= 0) throw new Error("event tokens not substituted: " + s.politicsEvents[0].msg);
     if (skm.region.lastContestT !== s.t) throw new Error("contest pulse timestamp not set");
