@@ -65717,8 +65717,9 @@ const OVERWORLD = (() => {
   const lootFor = (world, e) => { const def = SITES[e.site], d = farOut(world, e); return Object.assign({}, def, { rich: (def.rich | 0) + Math.floor(d / 30), credits: def.credits && def.credits.map(c => Math.round(c * (1 + d / 60))) }); };
   // The best find of a region lies at its landmark, once.
   const landmarkLoot = (world, e) => { const d = farOut(world, e); return { rolls: [4, 5], rich: 2 + Math.floor(d / 30), credits: [Math.round(100 + d * 2), Math.round(140 + d * 3)] }; };
-  const HOUR = 20;              // real seconds per game hour
+  const HOUR = 20, LATE_HOUR = 40;   // real seconds per game hour: by day, and from BEDTIME on, so the evening is as long as the day
   const DAY_START = 6, DAY_END = 24, BEDTIME = 18;   // BEDTIME: a bed takes you from then on; at DAY_END the next day comes by itself, wherever you are
+  const hourAt = t => t < BEDTIME ? HOUR : LATE_HOUR;
   const WALK = 150, NPC_WALK = 55;
   const RUN = 250 / 180, RUN_IN = 0.8, RUN_WAY = 6;   // over open land: how much faster than its walk; after so many seconds of a full push, or with so many tiles of a way ahead
   const HOLD = 0.3, DRAG = 14;   // a press acts on release (tap) or after resting HOLD seconds; moving DRAG px first makes it a steer
@@ -68440,6 +68441,8 @@ const OVERWORLD = (() => {
     g.restore();
   }
   function nightAlpha(t) { if (t < 5) return 0.62; if (t < 6.4) return 0.62 * (6.4 - t) / 1.4; if (t < 18) return 0; if (t < 21) return 0.62 * (t - 18) / 3; return 0.62; }
+  // How bright lamps and windows are, 0 to 1: lit a little before 6 pm, while there is light to see by.
+  const lampsAt = t => Math.max(nightAlpha(t) / 0.62, t < 12 ? 0 : 0.55 * clamp((t - 17.7) / 0.3, 0, 1));
   // [r,g,b,a] overlay for the hour: blends dawn → day → golden → dusk → night
   const TINT_MIRA = [[5, [20, 26, 80, 0.6]], [6, [255, 176, 132, 0.17]], [7.5, [255, 230, 190, 0.05]], [12, [255, 255, 255, 0]], [16.5, [255, 235, 200, 0.03]], [18.3, [255, 160, 70, 0.2]], [19.6, [150, 80, 140, 0.32]], [21, [20, 26, 80, 0.6]]];
   function dayTint(t, K) {
@@ -68808,7 +68811,7 @@ const OVERWORLD = (() => {
     // vignette
     if (!w._vig || w._vig.w !== F.w || w._vig.h !== F.h || w._vig.x !== F.x) { const cx = F.x + F.w / 2, cy = F.y + F.h / 2, vg = g.createRadialGradient(cx, cy, Math.min(F.w, F.h) * 0.45, cx, cy, Math.max(F.w, F.h) * 0.78); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)'); w._vig = { ...F, vg }; }
     flood(w._vig.vg);
-    if (na > 0.01 && hall && lit) { g.save(); g.translate(...w.view); g.scale(z, z); lit.drawLamps(g, room.x, room.y, na / 0.62, now, { x: vx0 - room.x, y: vy0 - room.y, w: vx1 - vx0, h: vy1 - vy0 }); g.restore(); } else if (na > 0.01) drawLamps(g, list, now, na);
+    const bright = w.vault ? 1 : w.interior ? 0 : lampsAt(sv.time); if (bright > 0.01 && hall && lit) { g.save(); g.translate(...w.view); g.scale(z, z); lit.drawLamps(g, room.x, room.y, bright, now, { x: vx0 - room.x, y: vy0 - room.y, w: vx1 - vx0, h: vy1 - vy0 }); g.restore(); } else if (na > 0.01) drawLamps(g, list, now, na);
     if (w.life) { g.save(); g.translate(...w.view); g.scale(z, z); w.life.glow(g); g.restore(); }
     if (na > 0.2) {
       g.save(); g.globalCompositeOperation = 'lighter'; g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-cam.x, -cam.y);
@@ -69504,7 +69507,7 @@ const OVERWORLD = (() => {
     if (wide && isOpen() && land.pics.r && idle) land.pics.r.ahead(2 * idle);
     cam.z += (zoomTgt - cam.z) * Math.min(1, dt * (wide && !cam.quick ? 3 : 8)); if (Math.abs(zoomTgt - cam.z) < 0.002) { cam.z = zoomTgt; cam.quick = false; }
     // time
-    if (!w.host && !w.build && !w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { const t0 = sv.time, R = ruleOf(w); sv.time += dt / HOUR; if (R && t0 < R.noon && sv.time >= R.noon) noonDry(w); if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
+    if (!w.host && !w.build && !w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { const t0 = sv.time, R = ruleOf(w); sv.time += dt / hourAt(t0); if (R && t0 < R.noon && sv.time >= R.noon) noonDry(w); if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } }
     (w.interior && !w.top ? mmSee : look)(w, Math.floor(p.x / T), Math.floor(p.y / T));
     // player movement
     let ax = 0, ay = 0, steered = false; const hall = hallOf(w);
