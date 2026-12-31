@@ -50,6 +50,7 @@ Object.assign(GAME, {
       let type = base; while (!type) type = ForgeItemSystem.rollTier("junk_crate", { rng: rnd }).baseType;
       s.loot.push({ x: s.x + (rnd() - 0.5) * 200, y: s.y + (rnd() - 0.5) * 200, vx: 0, vy: 0, item: ForgeItemSystem.generateItem(type, tier, { ilvl: sec.main.dangerLevel, rng: rnd }), t: 0 });
     }
+    this._dropNamed(K.named, s.x, s.y);
     s.encounters = s.encounters.filter(e => e.type === "derelict" || !this.quiet({ x: e.x, y: e.y }));
     toast("★ SECTOR CLEARED  +" + K.credits + "cr", "#22cccc", 5, { crit: true }); AUDIO.play("capture");
   },
@@ -156,7 +157,7 @@ Object.assign(GAME, {
       const own = id => { this.init(); const q = this.state.sectors.find(q => q.id === id); this.state.docked = false; for (const p of q.places) this.captureOutpost(p); this.state.loot = []; return q; };
       const pass = t => { this.state.t += t; this.updateOutposts(1); }, raided = q => q.places.filter(p => p.underAttack), B = C.back;
       for (const k of C.kinds) {
-        const q = own(list.find(q => q.kind === k && q !== this.homeSector()).id), z = this.state; let cr = z.credits; z.x = q.main.x; z.y = q.main.y; pass(1);
+        const q = own(list.find(q => q.kind === k && q !== this.homeSector()).id), z = this.state; let cr = z.credits; z.x = q.main.x; z.y = q.main.y; pass(1); z.loot = z.loot.filter(l => !l.item.named);
         check(z.credits - cr === k.credits && z.loot.map(l => l.item.tier || l.item.rarity).join() === k.finds.map(f => f[0]).join(), k.name + " pays " + (z.credits - cr) + " and " + z.loot.map(l => l.item.tier || l.item.rarity)); cr = z.credits; pass(1);
         check(z.credits === cr && z.loot.length === k.finds.length, k.name + ": paid once"); check(this.quiet({ x: q.main.x + 500, y: q.main.y }) && !this._siteSees({ sector: q }), k.name + ": its space is quiet");
       }
@@ -170,6 +171,21 @@ Object.assign(GAME, {
       q2 = own(list.find(q => q.kind.name === "CITADEL").id); z = this.state; z.x = z.y = 1e6; pass(1); pass(B.after + 1); const gone = raided(q2)[0]; pass(1); gone.underAttack.t = 0.5; pass(1); pass(1);
       check(gone.owner === "pirate" && this.sectorState(q2) === "contested" && q2.hitAt === null, "nobody defends it: that one place goes back to its old owner, " + gone.owner); this.captureOutpost(gone); const now = z.credits; pass(1); check(z.credits === now && !raided(q2).length, "taken again it pays nothing more");
       q2 = own(this.homeSector().id); this.state.x = this.state.y = 1e6; pass(1); pass(B.after + 1); pass(1); check(q2.paid && !raided(q2).length && q2.hitAt === null, "never next to the home station");
+
+      // Lamps: one for each place taken, at most four, out at the dock and with the ship; and the named finds they make likelier.
+      this.init(); z = this.state; z.docked = false; const N = CONFIG.loot.named, free = z.outposts.filter(o => o.owner !== "player" && !o.sector), take = n => { while (n--) this.captureOutpost(free.pop()); };
+      const share = c => { let n = 0; for (let i = 0; i < 4000; i++) if (this.rollNamed(c)) n++; return n / 4000; }, dark = share(0.1);
+      check(!this.lampLine() && z.lamps === 0, "no lamps at the start"); take(1); check(z.lamps === 1 && this.lampLine() === "lamps ◆◇◇◇", "one lamp for one place: " + this.lampLine()); take(5); check(z.lamps === 4, "four at most");
+      const lit = share(0.1); check(Math.abs(dark - 0.1) < 0.02 && Math.abs(lit - 0.3) < 0.03, "four lamps make three times the chance: " + dark + ", " + lit);
+      const site = z.sites.find(t => t.fight.thing && t.fight.thing.kind === "hatch"); z.lamps = 1; this._doSiteThing(site); check(z.lamps === 2, "a hatch lights one"); this._siteFallen(z.sites.find(t => t.fight.armed), 0, 0); check(z.lamps === 3, "an armed site too");
+      const find = ForgeItemSystem.namedItem("combat_hardener", { ilvl: N.ilvl, rng: rnd }); z.inventory.push(find); const kept = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); this.applySaveData(kept); z = this.state;
+      const back = z.inventory.find(i => i.named); check(z.lamps === 3 && JSON.stringify(back) === JSON.stringify(find), "lamps and a named find are kept over a reload: " + z.lamps);
+      check(find.name === "The Door" && find.tier === "elite" && find.value === 60 * ForgeItemSystem.DB.bases.combat_hardener.base_value && ForgeItemSystem.describeItem(back).some(l => l.text.includes(N.finds.combat_hardener.says)), "a named find: name, price and what it says");
+      ForgeEquipment.equip(1, back); check(ForgeEquipment.getEquipped().slots[1].named && back.name === "The Door", "and keeps both in the rack");
+      z.docked = false; this.openDock(z.homeStationId); check(z.lamps === 0, "docking puts them out"); this.closeDock(); take(2); z.docked = false; this.openOutpostDock(z.outposts.find(o => o.owner === "player").id); check(z.lamps === 0, "at an outpost too"); this.closeDock();
+      take(1); const n0 = z.inventory.length; this.onShipDestroyed(); check(z.lamps === 0 && z.inventory.length === n0, "a lost ship loses the lamps, not the finds");
+      z.dead = false; z.respawn = null; z.inventory = []; z.loot = [{ x: z.x, y: z.y + 900, vx: 0, vy: 0, item: back, t: 200 }]; this.updateLoot(0.1); check(z.loot.length === 1, "a named find does not vanish"); z.loot[0].y = z.y; this.updateLoot(0.01); check(z.inventory[0] === back && /THE DOOR/.test(z._critChat.text), "and is told of once it is aboard");
+      delete kept.lamps; this.init(); check(this.applySaveData(kept) && this.state.lamps === 0, "an older save has no lamps lit");
     } catch (e) { fails.push("FAIL: sectorsSelfTest threw: " + (e && e.stack || e).slice(0, 400)); }
     finally { this.state = real; }
     return fails;

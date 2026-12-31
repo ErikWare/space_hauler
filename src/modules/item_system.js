@@ -16,6 +16,7 @@
  *   generateItem(baseType, tier?, opts?)  → item instance (tier omitted = weighted roll)
  *   rollTier(sourceType, opts?)           → { baseType, tier } from drop_map + tier weights
  *   rollDrop(sourceType, opts?)           → full rolled item from a junk-sprite source
+ *   namedItem(baseType, opts?)            → one of the named finds, CONFIG.loot.named
  *   getItemValue(item)                    → credits (spec §1.6 value formula)
  *   describeItem(item)                    → [{text, color}] tooltip lines (spec §4.5)
  *   loadDB(json), rarityColor(tier), TIERS, PATHS, DROP_MAP, ORE, uid, seedRng,
@@ -381,10 +382,16 @@
     return r.baseType ? generateItem(r.baseType, r.tier, opts) : null;
   }
 
+  // One of the named finds (CONFIG.loot.named): an elite module with a name and a knack of its own; the item keeps both by `named`.
+  function namedItem(baseType, opts) {
+    var item = generateItem(baseType, "elite", opts); item.named = true; item.name = CONFIG.loot.named.finds[baseType].name; item.value = getItemValue(item); return item;
+  }
+
   function getItemValue(item) {
     if (!item) return 0;
     var base = DB.bases[item.base];
     if (!base) return item.value || 0;
+    if (item.named) return base.base_value * CONFIG.loot.named.price;
     return priceOf(base, item.tier, item.specials, item.ilvl == null ? 1 : item.ilvl, item.quality);
   }
 
@@ -453,7 +460,8 @@
   // Sections: header → BASE (catalog + quality) → AFFIXES (magic) → value.
   function describeItem(item) {
     var lines = [];
-    lines.push({ text: item.name, color: rarityColor(item.tier) });
+    var N = CONFIG.loot.named; lines.push({ text: item.name, color: item.named ? N.col : rarityColor(item.tier) });
+    if (item.named) lines.push({ text: "\u2605 " + DB.bases[item.base].name + ". " + N.finds[item.base].says, color: N.col });
     var meta = capitalize(item.cat);
     if (item.slot) meta += " · " + capitalize(item.slot) + " slot";
     meta += " · ilvl " + item.ilvl;
@@ -669,6 +677,7 @@
     generateItem: generateItem,
     rollTier: rollTier,
     rollDrop: rollDrop,
+    namedItem: namedItem,
     rollAttr: rollAttr,
     applyQualityToPayload: applyQualityToPayload,
     getItemValue: getItemValue,

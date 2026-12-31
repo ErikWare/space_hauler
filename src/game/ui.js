@@ -49,6 +49,7 @@
 
 // Rarity + category palette shared by the DOM gear panel (canvas HUD keeps its own).
 const GH_RARITY = { normal: "#8a8f98", rare: "#57d1c9", unique: "#ffd24a", elite: "#9b70ff" };
+const ghCol = item => item.named ? CONFIG.loot.named.col : GH_RARITY[item.tier];
 const GH_RARITY_LABEL = { normal: "Normal", rare: "Rare", unique: "Unique", elite: "Elite" };
 const GH_CAT_COL = { weapon: "#ff5060", shield: "#57d1c9", armor: "#ffd24a", hull: "#7bd88f", skill: "#9b70ff", misc: "#8a8f98" };
 // Scrollable body of every dock panel (build.py <body>) — see _resetDockScroll.
@@ -85,7 +86,7 @@ Object.assign(GAME, {
   openDock(stationId) {
     const s = this.state;
     if (s.docked) return;
-    s.docked = true; s.dockKind = "station"; s.outpostDockId = null;
+    s.docked = true; s.dockKind = "station"; s.outpostDockId = null; s.lamps = 0;
     s.dockTab = "loadout"; s.dockStationId = stationId;
     s.vx = s.vy = 0; s.holdT = 0; s.charge = 0; s.thrusting = false; input.ax = input.ay = 0;
     // docking fee / reputation (ForgeNPC)
@@ -119,7 +120,7 @@ Object.assign(GAME, {
     if (s.docked) return;
     const o = this.outpostById(outpostId);
     if (!o || o.owner !== "player") return;
-    s.docked = true; s.dockKind = "outpost"; s.outpostDockId = outpostId;
+    s.docked = true; s.dockKind = "outpost"; s.outpostDockId = outpostId; s.lamps = 0;
     s.dockTab = "loadout";
     s.vx = s.vy = 0; s.holdT = 0; s.charge = 0; s.thrusting = false; input.ax = input.ay = 0;
     ForgeEquipment.restockAmmo();
@@ -571,6 +572,7 @@ Object.assign(GAME, {
 
   // BASE (catalog + 1–15% quality) then AFFIXES (magic rolls) — never mixed.
   _ghAppendItemStats(box, item) {
+    if (item.named) this._ghSectionHead(box, "★ " + ForgeItemSystem.DB.bases[item.base].name + ". " + CONFIG.loot.named.finds[item.base].says, CONFIG.loot.named.col);
     const qByKey = {};
     for (const q of (item.quality || [])) qByKey[q.key] = q;
     const bs = item.base_stats || {};
@@ -632,10 +634,10 @@ Object.assign(GAME, {
     badge.style.width = "36px"; badge.style.height = "36px"; badge.style.fontSize = "14px"; badge.style.borderRadius = "10px";
     box.appendChild(badge);
     const nm = document.createElement("div"); nm.className = "ghMName";
-    nm.style.color = GH_RARITY[item.tier] || "#e8edf4"; nm.textContent = item.name;
+    nm.style.color = ghCol(item) || "#e8edf4"; nm.textContent = item.name;
     box.appendChild(nm);
     const rar = document.createElement("div"); rar.className = "ghMRar";
-    rar.style.color = GH_RARITY[item.tier] || GH_RARITY.normal;
+    rar.style.color = ghCol(item) || GH_RARITY.normal;
     let rarTxt = (GH_RARITY_LABEL[item.tier] || item.tier) + " · " + (item.cat || "misc");
     const grade = (typeof ForgeItemSystem !== "undefined" && ForgeItemSystem.qualityGradeLabel)
       ? ForgeItemSystem.qualityGradeLabel(item.quality) : null;
@@ -880,10 +882,10 @@ Object.assign(GAME, {
     badge.style.width = "36px"; badge.style.height = "36px"; badge.style.fontSize = "14px"; badge.style.borderRadius = "10px";
     box.appendChild(badge);
     const nm = document.createElement("div"); nm.className = "ghMName";
-    nm.style.color = GH_RARITY[item.tier] || "#e8edf4"; nm.textContent = item.name;
+    nm.style.color = ghCol(item) || "#e8edf4"; nm.textContent = item.name;
     box.appendChild(nm);
     const rar = document.createElement("div"); rar.className = "ghMRar";
-    rar.style.color = GH_RARITY[item.tier] || GH_RARITY.normal;
+    rar.style.color = ghCol(item) || GH_RARITY.normal;
     let rarTxt = (GH_RARITY_LABEL[item.tier] || item.tier) + " · " + (item.cat || "misc");
     const grade = (typeof ForgeItemSystem !== "undefined" && ForgeItemSystem.qualityGradeLabel)
       ? ForgeItemSystem.qualityGradeLabel(item.quality) : null;
@@ -1023,13 +1025,13 @@ Object.assign(GAME, {
     el.classList.toggle("filled", !!item);
     if (item) {
       const badge = this._ghBadgeEl(item);
-      badge.style.borderColor = GH_RARITY[item.tier] || GH_RARITY.normal;
-      badge.style.boxShadow = "0 0 6px " + (GH_RARITY[item.tier] || GH_RARITY.normal);
+      badge.style.borderColor = ghCol(item) || GH_RARITY.normal;
+      badge.style.boxShadow = "0 0 6px " + (ghCol(item) || GH_RARITY.normal);
       el.appendChild(badge);
       const nm = document.createElement("span"); nm.className = "ghSlotName"; nm.textContent = item.name;
-      nm.style.color = GH_RARITY[item.tier] || "#c7d2e0";
+      nm.style.color = ghCol(item) || "#c7d2e0";
       el.appendChild(nm);
-      el.style.borderColor = GH_RARITY[item.tier] || "#2c4a6a";
+      el.style.borderColor = ghCol(item) || "#2c4a6a";
     } else {
       const e = document.createElement("span"); e.className = "ghEmpty"; e.textContent = emptyLabel || "— empty —";
       el.appendChild(e);
@@ -1188,13 +1190,13 @@ Object.assign(GAME, {
       const tile = document.createElement("div"); tile.className = "ghTile"; tile.dataset.inv = String(idx);
       const badge = this._ghBadgeEl(item);
       badge.style.width = "30px"; badge.style.height = "30px"; badge.style.fontSize = "12px"; badge.style.borderRadius = "8px";
-      badge.style.boxShadow = "0 0 6px " + (GH_RARITY[item.tier] || GH_RARITY.normal);
+      badge.style.boxShadow = "0 0 6px " + (ghCol(item) || GH_RARITY.normal);
       tile.appendChild(badge);
       const nm = document.createElement("span"); nm.className = "ghTileName";
-      nm.style.color = GH_RARITY[item.tier] || "#c7d2e0";
+      nm.style.color = ghCol(item) || "#c7d2e0";
       nm.textContent = item.name;
       tile.appendChild(nm);
-      tile.style.borderColor = GH_RARITY[item.tier] || "#223047";
+      tile.style.borderColor = ghCol(item) || "#223047";
       lo.inv.appendChild(tile);
     });
   },
@@ -1839,7 +1841,7 @@ Object.assign(GAME, {
       const tile = document.createElement("div"); tile.className = "ghTile"; tile.dataset.storeIdx = String(idx);
       const badge = this._ghBadgeEl(item);
       badge.style.width = "30px"; badge.style.height = "30px"; badge.style.fontSize = "12px"; badge.style.borderRadius = "8px";
-      badge.style.boxShadow = "0 0 6px " + (GH_RARITY[item.tier] || GH_RARITY.normal);
+      badge.style.boxShadow = "0 0 6px " + (ghCol(item) || GH_RARITY.normal);
       tile.appendChild(badge);
       // Qty stack pip (×N) when the shelf collapses identical modules
       const qty = item._qty || 1;
@@ -1852,14 +1854,14 @@ Object.assign(GAME, {
         tile.appendChild(q);
       }
       const nm = document.createElement("span"); nm.className = "ghTileName";
-      nm.style.color = GH_RARITY[item.tier] || "#c7d2e0";
+      nm.style.color = ghCol(item) || "#c7d2e0";
       nm.textContent = item.name;
       tile.appendChild(nm);
       const price = document.createElement("span"); price.className = "ghTileName";
       price.style.color = "#ffd27a"; price.style.fontSize = "9px";
       price.textContent = ForgeStore.buyPrice(item) + "cr" + (qty > 1 ? " · ×" + qty : "");
       tile.appendChild(price);
-      tile.style.borderColor = GH_RARITY[item.tier] || "#223047";
+      tile.style.borderColor = ghCol(item) || "#223047";
       sd.stock.appendChild(tile);
     });
 
@@ -1920,17 +1922,17 @@ Object.assign(GAME, {
       const tile = document.createElement("div"); tile.className = "ghTile"; tile.dataset.cargoIdx = String(idx);
       const badge = this._ghBadgeEl(item);
       badge.style.width = "30px"; badge.style.height = "30px"; badge.style.fontSize = "12px"; badge.style.borderRadius = "8px";
-      badge.style.boxShadow = "0 0 6px " + (GH_RARITY[item.tier] || GH_RARITY.normal);
+      badge.style.boxShadow = "0 0 6px " + (ghCol(item) || GH_RARITY.normal);
       tile.appendChild(badge);
       const nm = document.createElement("span"); nm.className = "ghTileName";
-      nm.style.color = GH_RARITY[item.tier] || "#c7d2e0";
+      nm.style.color = ghCol(item) || "#c7d2e0";
       nm.textContent = item.name;
       tile.appendChild(nm);
       const sellVal = Math.round(ForgeItemSystem.getItemValue(item) * 0.7);
       const sp = document.createElement("span"); sp.className = "ghTileSell";
       sp.textContent = sellVal + "cr";
       tile.appendChild(sp);
-      tile.style.borderColor = GH_RARITY[item.tier] || "#223047";
+      tile.style.borderColor = ghCol(item) || "#223047";
       sd.cargo.appendChild(tile);
     });
   },
@@ -2390,13 +2392,13 @@ Object.assign(GAME, {
       const tile = document.createElement("div"); tile.className = "ghTile"; tile.dataset.inv = String(idx);
       const badge = this._ghBadgeEl(item);
       badge.style.width = "30px"; badge.style.height = "30px"; badge.style.fontSize = "12px"; badge.style.borderRadius = "8px";
-      badge.style.boxShadow = "0 0 6px " + (GH_RARITY[item.tier] || GH_RARITY.normal);
+      badge.style.boxShadow = "0 0 6px " + (ghCol(item) || GH_RARITY.normal);
       tile.appendChild(badge);
       const nm = document.createElement("span"); nm.className = "ghTileName";
-      nm.style.color = GH_RARITY[item.tier] || "#c7d2e0";
+      nm.style.color = ghCol(item) || "#c7d2e0";
       nm.textContent = item.name;
       tile.appendChild(nm);
-      tile.style.borderColor = GH_RARITY[item.tier] || "#223047";
+      tile.style.borderColor = ghCol(item) || "#223047";
       fo.inv.appendChild(tile);
     });
   },

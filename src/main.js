@@ -100,7 +100,7 @@ Object.assign(GAME, {
       titleOpen: false,      // world idles under the title screen (session-only; set by showTitleScreen)
       playMode: "campaign",  // "campaign" | "battle" — battle never writes campaign saves
       battle: null,          // battle session blob (game/battle_mode.js); null in campaign
-      tows: [], rocks: [], rockFree: [], junk: [], junkFree: [], planets: planets, loot: [], miners: [], aliens: [],
+      lamps: 0, tows: [], rocks: [], rockFree: [], junk: [], junkFree: [], planets: planets, loot: [], miners: [], aliens: [],
       fields: [], nextFieldId: 1,
       onPlanet: false, nearPlanetName: null, currentPlanetName: null, planetProgress: {},
       regions: [], regionById: null, regionGrid: null, currentRegionId: null,

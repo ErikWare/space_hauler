@@ -645,6 +645,19 @@ const CONFIG = {
     crate: { finds: 2, rows: [{ to: 3, gold: [180, 270], unique: 0.22, elite: 0, ilvl: 5 }, { to: 6, gold: [220, 550], unique: 0.35, elite: 0, ilvl: 6 }, { to: 9, gold: [800, 1200], unique: 0.55, elite: 0.18, ilvl: 7 }] },
     wreck: { finds: 2, rows: [{ to: 3, gold: [180, 450], unique: 0.35, elite: 0, ilvl: 6 }, { to: 6, gold: [220, 550], unique: 0.35, elite: 0, ilvl: 6 }, { to: 9, gold: [400, 1000], unique: 0.35, elite: 0, ilvl: 6 }] },
     voidGold: 1.3,                                  // times the gold of a wreck in pirate space
+    // Named finds: elite modules with a knack, one thing more that they do when tapped at the right moment (KNACKS, src/modules/equipment_system.js).
+    // chance: that one lies where a place was taken, on top of what else is there (of a sector: its kind, below); each lamp lit, that is each place
+    // taken since the last docking, adds `more` of it, up to so many lamps. price: times that of the plain module.
+    named: {
+      chance: { outpost: 0.002, quiet: 0.01, site: 0.03, fortress: 0.15 }, lamps: 4, more: 0.5, price: 60, ilvl: 9, col: "#57f0ff",
+      finds: {   // by the module; tag: on its button; the numbers are those of the knack
+        shield_regen_module: { name: "Last Candle", tag: "LAST", says: "Tapped under 25 % shield: a third more", under: 0.25, more: 1 / 3 },
+        combat_hardener: { name: "The Door", tag: "DOOR", says: "Three or more firing at you: free, and 2 s longer", foes: 3, secs: 2 },
+        emp_bomb: { name: "Quiet Bell", tag: "BELL", says: "Thrown at three or more close together: keeps its charge", foes: 3, reach: 260 },
+        overload_pulse: { name: "Harvest Song", tag: "SONG", says: "On a ship under half its strength: free, and 2 s longer", under: 0.5, secs: 2 },
+        energy_neut: { name: "Old Debt", tag: "DEBT", says: "On a ship that is firing at you: gives back twice its fuel", back: 2 },
+      },
+    },
   },
   // ---- where enemies belong (updateAlienAI): units from home, seconds of play ----
   // limit: that far they follow, then they break off and fly home. wake: a player this close to their home is attacked again.
@@ -668,12 +681,12 @@ const CONFIG = {
     // grade: its ships are of so many dangers more than the place itself; outer: the same for the outer places
     // lock: seconds its guards need to aim when they first see the ship, time to turn back; their platform does not fall while one of them lives
     // yard: seconds until an outer place that stands sends the main one a new ship, while that has less than one squad; none: never
-    // credits, finds: earned once, when all of it is the player's. finds: [tier, base]; no base: any that junk holds
+    // credits, finds: earned once, when all of it is the player's. finds: [tier, base]; no base: any that junk holds. named: chance of a named find on top
     kinds: [
-      { from: 1, name: "OPEN", squads: 0, credits: 500, finds: [["rare"]] },   // the garrison of any outpost
-      { from: 3, name: "HELD", squads: 0, grade: -1, outer: -1, yard: 200, credits: 1500, finds: [["rare"], ["unique"]] },
-      { from: 5, name: "STRONGHOLD", squads: 2, yard: 45, lock: 3, credits: 4000, finds: [["unique"], ["unique"]] },
-      { from: 7, name: "CITADEL", squads: 3, grade: 2, yard: 60, lock: 6, credits: 12000, finds: [["elite"]] },
+      { from: 1, name: "OPEN", squads: 0, credits: 500, named: 0.02, finds: [["rare"]] },   // the garrison of any outpost
+      { from: 3, name: "HELD", squads: 0, grade: -1, outer: -1, yard: 200, credits: 1500, named: 0.05, finds: [["rare"], ["unique"]] },
+      { from: 5, name: "STRONGHOLD", squads: 2, yard: 45, lock: 3, credits: 4000, named: 0.12, finds: [["unique"], ["unique"]] },
+      { from: 7, name: "CITADEL", squads: 3, grade: 2, yard: 60, lock: 6, credits: 12000, named: 0.3, finds: [["elite"]] },
     ],
     back: { after: 3600, warn: 240 },   // s of play: so long after it was cleared its old owner attacks one outer place, once; and how long before they are there the player hears of it
   },

@@ -71,6 +71,20 @@ Object.assign(GAME, {
     const L = CONFIG.loot, d = al._dangerLevel || getDangerLevel(al.x, al.y), base = ForgeFaction.getDrop(al, { rng: rnd });
     return { gold: Math.round((L.bounty[al.tier] || L.bounty.normal) * L.times[d - 1]), finds: base ? [this.rollFind(d, { base, ilvl: al.ilvl || 1 })] : [] };
   },
+  // A named find or none; chance: before the lamps (CONFIG.loot.named).
+  rollNamed(chance) {
+    const N = CONFIG.loot.named, bases = Object.keys(N.finds);
+    return rnd() < chance * (1 + N.more * this.state.lamps) ? ForgeItemSystem.namedItem(bases[(rnd() * bases.length) | 0], { ilvl: N.ilvl, rng: rnd }) : null;
+  },
+  _dropNamed(chance, x, y) { const item = this.rollNamed(chance); if (item) this.state.loot.push({ x, y: y - 70, vx: 0, vy: 0, item, t: 0 }); },
+  // A place is taken: perhaps a named find lies there, and one lamp more is lit. Docking and a lost ship put them out.
+  placeTaken(kind, x, y) {
+    const s = this.state, N = CONFIG.loot.named; if (s.playMode === "battle") return;
+    this._dropNamed(N.chance[kind], x, y);
+    if (s.lamps < N.lamps) { s.lamps++; toast(this.lampLine() + "  better finds until you dock", N.col); }
+  },
+  lampLine() { const n = this.state.lamps; return n ? "lamps " + "◆".repeat(n) + "◇".repeat(CONFIG.loot.named.lamps - n) : ""; },
+  sayNamed(item) { this.critNotify("★ " + item.name.toUpperCase() + " — " + ForgeItemSystem.DB.bases[item.base].name + ". " + CONFIG.loot.named.finds[item.base].says, CONFIG.loot.named.col, "local"); },
   // kind: "crate" or "wreck"; first: the module its first find is.
   crateLoot(kind, danger, first) {
     const C = CONFIG.loot[kind], d = clamp(Math.round(danger) || 1, 1, 9), R = C.rows.find(r => d <= r.to), [lo, hi] = R.gold;
