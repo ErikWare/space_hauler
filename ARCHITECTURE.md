@@ -21,7 +21,7 @@ rigs, `src/game/*_rig.js` | data in, picture out | rigs earlier in the load orde
 - `economy.js`: what is found in space (`rollFind`, `shipLoot`, `crateLoot`) by the numbers of `CONFIG.loot`; which module a ship leaves says `ForgeFaction.getDrop`. `QUESTS.rewards` is the only table of pay; fixers and contracts go by `_middlePay`.
 - `ship_rig.js`: a hull's `mounts` (x, y, z, size) are its gun slots in slot order; FITTINGS holds the guns by catalog base, else by weapon type; the game says what a hull wears with `fit(slots)`, or once with `ShipRig.wears(fn)` for ships made without a loadout.
 - `land_rig.js`: open land under the same turned camera: ground, plants, rock, falls, caves.
-- `land_pieces.js`: everything that stands on open land, one row each.
+- `land_pieces.js`: everything that stands on open land. A new thing is a row in `PIECES` and an entry in `MODELS` (`tools/world_demo/mira_kinds.js`); `check_pieces.js` holds it to its tiles, its door and both street sides.
 - `land_areas.js`: a world of several joined areas: ways between them, the neighbour made ready ahead, discovery and changes kept per area.
 - `land_build.js`: what one builds on land one owns: a row in `content/buildings.js` (price, draw, limits, piece), the area's record in `sv.areas[id]`; draws nothing. `build_screen.js` only draws. Overworld pays, asks `fits` and `lacks`, then `put`. Beds of an area come from `fieldOf(world)`, never from `sv.tilled`.
 - `land_wilds.js`: wild areas without end from a seed (`content/wilds.js`) and which building stands there on a day (`content/wayside.js`); own dice, no state; a world takes it with `...LandWilds.of({...})` in its `LandAreas.WORLDS` row.
