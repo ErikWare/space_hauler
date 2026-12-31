@@ -1846,6 +1846,27 @@ Object.assign(GAME, {
     if (def2.status !== "failed") throw new Error("overrun station should fail the contract");
     if (s.contracts.length) throw new Error("failed defense should free the slot");
     s.aliens = []; s.escorts.length = 0;
+    // each kind half done, saved and loaded: it goes on where it was and pays what it promised
+    const mine = c => this.state.aliens.filter(a => a._contractId === c.id && a.state !== "DEAD"), kill = l => l.forEach(a => { a.hp.hull = 0; this.onAlienKilled(a); });
+    const half = {
+      faction_strike: [{ targetFaction: "vex", killsNeeded: 4, killsDone: 0 }, () => [1, 2].forEach(i => this.onContractKill({ id: "k" + i, faction: "vex" })), c => c.killsDone === 2],
+      pirate_clear: [{ targetFaction: "pirate", killsNeeded: 3, killsDone: 0 }, () => this.onContractKill({ id: "k", faction: "pirate" }), c => c.killsDone === 1],
+      salvage: [{ amountNeeded: 4, amountDone: 0 }, () => this.onContractItem({ tier: "rare" }), c => c.amountDone === 1],
+      escort: [{ targetStationId: 1 }, () => { const e = this.state.escorts[0]; e.x += 900; e.hp.hull = 31; }, (c, was) => { const e = this.state.escorts[0]; return e.x === was.escorts[0].x && e.hp.hull === 31 && e.id === c.escortNpcId; }],
+      bounty: [{ difficulty: 3, targetFaction: "krag", targetName: "Krag Warchief Dorn", targetKilled: false }, c => { const l = mine(c); kill(l.slice(1, 2)); l[0].hp.hull *= 0.4; l[0].x += 300; }, c => { const t = this.state.aliens.find(a => a.id === c.targetId); return t && t._flagship && t.name === c.targetName; }],
+      defense: [{ raidNeeded: 3, raidWave: 0, raidDone: 0 }, c => { kill(mine(c)); this.updateContracts(1 / 60); kill(mine(c).slice(0, 1)); c.raidHp = 222; }, c => c.raidWave === 2 && c.raidDone === 1 && c.raidHp === 222 && mine(c).length === 2],
+    };
+    const ships = c => mine(c).map(a => [a.name, a.faction, a._contractShip, a.x | 0, a.y | 0, a.hp.hull.toFixed(3), a.hp.hullMax.toFixed(3), a.weapon && a.weapon.name]).join("|");
+    for (const type in half) {
+      this.init(); this.state.aliens = []; const [over, play, holds] = half[type], c0 = mkC({ type, title: type, reward: 4321, ...over });
+      if (!this.acceptContract(c0)) throw new Error(type + ": accept failed"); play(c0);
+      const was = this.state, fleet = ships(c0), blob = JSON.parse(JSON.stringify(this.serializeGame())); this.init(); if (!this.applySaveData(blob)) throw new Error("save refused");
+      s = this.state; const c = s.contracts[0]; if (!c || c.status !== "active" || !holds(c, was) || ships(c) !== fleet) throw new Error(type + " after a reload: " + JSON.stringify(c) + " " + fleet + " > " + (c && ships(c)));
+      if (this.openSlotBusy(s) !== true || this._newContract({ id: 0 }, 1, 1).id <= c.id) throw new Error(type + ": the slot is taken, and numbers go on");
+      for (let k = 0; k < 9 && c.status === "active"; k++) { kill(mine(c)); this.onContractKill({ id: "x", faction: c.targetFaction }); this.onContractItem({ tier: "rare" }); if (s.escorts[0]) { const at = ForgeWorld.getStations()[1].pos; s.escorts[0].x = at.x; s.escorts[0].y = at.y; } this.updateContracts(1 / 60); }
+      s.docked = true; s.dockStationId = 0; const purse = s.credits; if (!this.turnInContract(c) || s.credits !== purse + 4321) throw new Error(type + ": did not pay what it promised after a reload: " + c.status);
+    }
+    { const z = JSON.parse(JSON.stringify(this.serializeGame())); delete z.contracts; this.init(); if (!this.applySaveData(z) || this.state.contracts.length) throw new Error("an older save has no contract running"); }
 
     // ===== 17f) PHASE 6: NPC traders spawn/travel/flip · piracy loot + rep · galaxy map =====
     this.init(); s = this.state;

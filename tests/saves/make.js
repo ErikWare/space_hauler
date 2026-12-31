@@ -157,6 +157,12 @@ const P = {
   },
   // the guards of outposts, n of each shot down while the player is 3000 off, and left like that
   guards(want) { for (const [id, n] of Object.entries(want)) { const o = G.outpostById(id); go(o.x + 3000, o.y, 5); o._ships.slice(0, n).forEach(a => { a.hp.hull = 0; }); tick(3); did(n + " guards of " + id + " shot down", o.guardRecs.filter(r => !r.alive).length === n); go(o.x + 9000, o.y, 2); } },
+  // a bounty from the board of a station: one guard shot down, the target hurt and moved, and left like that
+  bounty(id) {
+    let c = null; for (let k = 0; k < 400 && !c; k++) { if (s.docked) G.closeDock(); dock(id); c = s.stationContracts[id].find(c => c.type === "bounty" && c.difficulty === 3); }
+    const n = s.aliens.length; did("acceptContract " + (c || {}).title, !!c && G.acceptContract(c)); const [lead, guard] = s.aliens.slice(n);
+    go(guard.x + 900, guard.y, 1); guard.hp.hull = 0; tick(1); lead.hp.shield = 0; lead.hp.armor *= 0.5; did("a guard shot down, the target hurt", lead.hp.hull > 0 && c.status === "active");
+  },
   // what saveGame does, minus the browser store it needs: berth, then snapshot
   save(at) {
     if (typeof at === "string") { const o = G.outpostById(at); go(o.x, o.y + 40, 2); G.openOutpostDock(o.id); } else dock(at);
@@ -210,5 +216,7 @@ const RECIPES = {
     P.begin("krag"); P.visit([4, 8]); P.capture(["op152", "op193", "op244", "op53", "op120", "op81", "op57", "op202", "op104", "op211", "op199", "op77", "op157", "op85", "op88", "op172", "op212", "op36"]);
     P.guards({ op215: 2, op64: 4, op56: 1 }); P.hit("op30"); P.sites({ found: ["site267", "site4"], cleared: ["site247", "site8", "site1"], scanned: [], towed: [], hurt: [], won: [] }); P.save("op53");
   },
+  // 2026-12-30, the first build that saves a running combat contract
+  "b55c803": () => { P.begin("krag"); P.visit([4, 8]); P.capture(["op19"]); P.bounty(4); P.save(8); },
 };
 RECIPES[commit]();

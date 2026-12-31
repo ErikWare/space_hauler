@@ -6,7 +6,9 @@ const SPAWNS = (() => {
   const like = (list, at) => ({ ...list.find(o => o.dangerLevel === getDangerLevel(at.x, at.y)), id: 'sim', x: at.x, y: at.y, streamed: false, provoked: false, _ships: [] });
   const outpost = at => { const o = like(all.outposts, at); o.owner = o.faction; o.guardRecs = o.guardRecs.map(() => ({ frac: 1, alive: true, at: 0 })); return o; };
   const enc = type => (s, at) => GAME.triggerEncounter({ id: 1, type, x: at.x, y: at.y, vx: 0, vy: 0, data: {} }, s);
-  const bounty = difficulty => (s, at) => { const C = ForgeWorld.getStations().find(q => q.id === st(at)), was = C.pos; C.pos = { x: at.x, y: at.y }; try { GAME._spawnBountyTarget({ id: 1, stationId: C.id, difficulty, targetFaction: 'vex', targetName: 'Bounty' }); } finally { C.pos = was; } };
+  // The ships of a combat contract, its station put where the player is.
+  const contract = (how, c) => (s, at) => { const C = ForgeWorld.getStations().find(q => q.id === st(at)), was = C.pos; C.pos = { x: at.x, y: at.y }; try { GAME[how]({ id: 1, stationId: C.id, seed: (rnd() * 1e9) | 0, ...c }); } finally { C.pos = was; } };
+  const bounty = difficulty => contract('_sendContractSquad', { type: 'bounty', difficulty, targetFaction: 'vex', targetName: 'Bounty' });
   const quest = n => ({ id: 9000 + n, wpIndex: n, boosts: {} });
   const ways = {
     pack: (s, at) => { const q = { k: (rnd() * 1e6) | 0, x: at.x, y: at.y, faction: ['vex', 'krag', 'nox'][(rnd() * 3) | 0], lost: {}, ships: [] }; GAME._fillSquad(q); },
@@ -16,7 +18,7 @@ const SPAWNS = (() => {
     site: (s, at) => GAME._streamSiteGuardsIn(like(all.sites, at)),
     base: (s, at) => GAME.spawnBasePatrol({ id: 'base_sim', x: at.x, y: at.y, faction: 'nox', _ships: [], lost: [] }),
     'bounty 1': bounty(1), 'bounty 2': bounty(2), 'bounty 3': bounty(3),
-    'station raid': (s, at) => { const C = ForgeWorld.getStations().find(q => q.id === st(at)), was = C.pos; C.pos = { x: at.x, y: at.y }; try { GAME._spawnDefenseWave({ id: 1, stationId: C.id, difficulty: 1, raidWave: 0, raidNeeded: 3 }); } finally { C.pos = was; } },
+    'station raid': contract('_spawnDefenseWave', { type: 'defense', difficulty: 1, raidWave: 0, raidNeeded: 3 }),
     'navy response': s => GAME._spawnPiracyResponse(s, 3),
     'survey skirmish': (s, at) => GAME._spawnMarkSkirmish(quest(1), { x: at.x, y: at.y }),
     'story ambush': s => GAME._spawnNoWinAmbush(quest(2)),
