@@ -8,7 +8,7 @@ const NEW = '2026-12-30-69ae39e', HALF = '2026-09-09-d9f9b92', FULL = '2026-12-2
 const PLACE = {
   mira: { giver: ['mara', 'Mara', 'q_carrots'], finds: ['f_home_58_87', 's_58_90'], ruin: 'wood', vault: 'lake', wreck: 'lake', deed: ['north', 'North Wood · for sale', [34, 0], 'wild_0_0'] },
   sorn: { giver: ['nadia', 'Nadia', 's_tomato'], finds: ['f_home_100_92', 's_88_94'], ruin: 'mesas', vault: 'flats', wreck: 'dunes', deed: ['shelf', 'Acacia Shelf · for sale', [32, 0], 'wild_0_0'] },
-  cinder: { giver: ['sable', 'Sable', 'c_grain'], finds: ['f_home_45_101', 's_58_90'], ruin: 'wood', vault: 'shore', wreck: 'shore', deed: ['flow', 'The Cooled Flow · for sale', [12, 0], 'wild_0_0'] },
+  cinder: { giver: ['sable', 'Sable', 'c_grain'], finds: ['f_home_45_101', 's_35_86'], ruin: 'wood', vault: 'shore', wreck: 'shore', deed: ['flow', 'The Cooled Flow · for sale', [12, 0], 'wild_0_0'] },
 }[KEY];
 const land = async p => {
   await p.evaluate(k => { const s = GAME.state, m = s.planets.find(q => q.name.toLowerCase() === k); s.docked = false; s.x = m.x + m.r * 1.6; s.y = m.y; s.vx = s.vy = 0; }, KEY); await p.waitForFunction(k => GAME.state.nearLandKey === k && GAME.landButton(), KEY, { timeout: 15000 }); await p.waitForTimeout(500);

@@ -26,8 +26,10 @@ function shows(plan, t, rockOnly) {
   }
   return on / n;
 }
+// Where a rule sometimes lets one pass: every tile it lays something to walk on, at some time of some hour.
+const opens = ({ rule: R }) => { const at = new Set(); if (R) for (const hour of [12, 23]) for (let t = 0, mem = {}; t < 20; t += 0.25) { const stand = {}; R.tick({ R, t, dt: 0.25, hour, x: -99, y: -99, go: [0, 0], stand, mem, say() {}, ground: () => '', free: () => false }); for (const k in stand) if (LandPieces.PIECES[stand[k][0]].walk) at.add(stand[k][1] + ',' + stand[k][2]); } return at; };
 function look(def, plan, name) {
-  const by = new Map(plan.finds.map(t => [t.x0 + ',' + t.y0, t])), node = (x, y) => { const t = by.get(x + ',' + y); return !!t && t.o.find.kind === 'node'; }, from = Object.values(def.ways)[0].out, seen = flood(plan, from, node), beside = t => { for (let y = t.y0 - 1; y <= t.y1; y++) for (let x = t.x0 - 1; x <= t.x1; x++) if ((x >= t.x0 && x < t.x1) !== (y >= t.y0 && y < t.y1) && seen(x, y)) return true; return false; };
+  const way = opens(def), by = new Map(plan.finds.map(t => [t.x0 + ',' + t.y0, t])), node = (x, y) => { const t = by.get(x + ',' + y); return !!t && t.o.find.kind === 'node' || way.has(x + ',' + y); }, from = Object.values(def.ways)[0].out, seen = flood(plan, from, node), beside = t => { for (let y = t.y0 - 1; y <= t.y1; y++) for (let x = t.x0 - 1; x <= t.x1; x++) if ((x >= t.x0 && x < t.x1) !== (y >= t.y0 && y < t.y1) && seen(x, y)) return true; return false; };
   for (const t of plan.finds) { ck(beside(t), name + ': ' + t.id + ' at ' + [t.x0, t.y0] + ' is out of reach'); const rock = shows(plan, t, true), all = shows(plan, t); ck(rock >= 0.6, name + ': rock hides ' + t.id + ' at ' + [t.x0, t.y0] + ' (' + rock.toFixed(2) + ' of it shows)'); ck(all >= (t.o.find.kind === 'node' ? 0.1 : 0.33), name + ': ' + t.id + ' at ' + [t.x0, t.y0] + ' is hidden (' + all.toFixed(2) + ' of it shows)'); }
   for (const k in def.ways) { const { at, out } = def.ways[k]; ck(!plan.solid(...out) && seen(...out), name + ': one cannot stand before the way ' + k); if (!def.ways[k].asks) for (let y = at[1]; y <= at[3]; y++) for (let x = at[0]; x <= at[2]; x++) ck(seen(x, y), name + ': the way ' + k + ' is shut at ' + [x, y]); }
   if (def.core) ck(seen(...def.core), name + ': the core is out of reach'); return seen;
