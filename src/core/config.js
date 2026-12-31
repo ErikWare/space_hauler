@@ -678,6 +678,13 @@ const CONFIG = {
   },
   homePost: 450, homeHide: 900,   // u: this near counts as at home; a badly hurt ship keeps this far behind its home
   homeMend: 300,                  // s at home without a hit, from wreck to whole
+  // ---- sectors: a main outpost and the outer places round it (game/sectors.js), backlog/v1.1.0-sectors.md ----
+  sector: {
+    outer: [2, 4], reach: 13000,   // so many outer places, at most so far from the main one
+    near: 10000,                   // space belongs to the sector of the nearest outpost, if that is nearer than this
+    // from: the lowest danger at the main outpost
+    kinds: [{ from: 1, name: "OPEN" }, { from: 3, name: "HELD" }, { from: 5, name: "STRONGHOLD" }, { from: 7, name: "CITADEL" }],
+  },
   outpostMinDist: 7200,       // organic spacing (≈1-in-5 of the 1425 regions)
   outpostDockR: 110,          // turn-in / capture radius
   outpostGuardStreamR: 5200,  // materialize guards inside this ship distance

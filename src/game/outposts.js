@@ -128,6 +128,7 @@ Object.assign(GAME, {
       region.outpostId = o.id;
       region.event = region.event || { type: "outpost", id: o.id };
     }
+    this.seedSectors();               // which of them belong together (game/sectors.js)
     this.computeOutpostNeighbors();   // local-neighbor graph for trade routes (game/trade_routes.js)
   },
 
