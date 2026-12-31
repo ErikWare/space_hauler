@@ -34278,7 +34278,7 @@ Object.assign(GAME, {
       const wrapped = this._radioWrap(g, ln.text, maxTextW);
       const blockH = wrapped.length * lineH + 2;
       ty -= blockH;
-      if (ty + blockH < logTop) break;
+      if (ty < logTop && i < entries.length - 1) break;   // an older one whole or not at all
       g.globalAlpha = fade;
       let c = ln.col || "#f0f4fa";
       if (c === "#c8d0dc" || c === "#9aa7b8" || c === "#5a6578" || c === "#7f8ea6") c = "#f0f4fa";
@@ -66637,7 +66637,7 @@ const OVERWORLD = (() => {
         q_wood: Q('holt', { wood: 8 }, 100, 'q_stone', ['Bram vouches for you, and the props under the bridge are rotting through.', 'Eight wood and the town pays for the repair.'], ['Eight wood. The oaks across the bridge are the closest.'], ['That is good timber. I will have the props in by morning.', 'The town owes you. Take this.']),
       },
       folk: [
-        { id: 'mara', name: 'Mara', quest: 'q_carrots', chat: ['Morning. Your beds look thirsty.', 'Tomatoes want five days. Worth every one.', 'The well never runs dry. Never has.'] },
+        { id: 'mara', name: 'Mara', quest: 'q_carrots', chat: ['Do your beds look thirsty? Mine always do.', 'Tomatoes want five days. Worth every one.', 'The well never runs dry. Never has.'] },
         { id: 'bram', name: 'Bram', quest: 'q_stone', chat: ['Forge is cold. Sit anyway, if you like.', 'Rocks regrow slow out here. Mind your take.', 'Ship of yours makes a racket landing.'] },
         { id: 'tessa', name: 'Tessa', chat: ['Buying and selling. Seeds are fresh.', 'Carrots sell best off-world.'] },
         { id: 'holt', name: 'Mayor Holt', quest: 'q_wood', chat: ['Small town. Good people. Stay a while.', 'The plaza well is the oldest thing here.'] },
@@ -67179,7 +67179,7 @@ const OVERWORLD = (() => {
     const player = heroAt((px + 6.5) * T, (py + 2.4) * T);
     E.push(player);
 
-    const world = { key, def: D, plan: P, sv, ground, reserved, farmable, E, npcs, player, trails, marks, loot: lootPool(D, key), street: [sx0, sx1, streetY], solid: null, byId: {}, dlg: null, fade: 1, fadeDir: -1, fadeMsg: D.name + ' Surface', launching: false, seedSel: 0, dayT: 0, farm: [fx, fy], grove: P.zones[0] ? [(P.zones[0].r[0] + P.zones[0].r[2]) >> 1, (P.zones[0].r[1] + P.zones[0].r[3]) >> 1] : [vx, vy] };
+    const world = { key, def: D, plan: P, sv, ground, reserved, farmable, E, npcs, player, trails, marks, loot: lootPool(D, key), street: [sx0, sx1, streetY], solid: null, byId: {}, dlg: null, fade: 1, fadeDir: -1, fadeMsg: '', launching: false, seedSel: 0, dayT: 0, farm: [fx, fy], grove: P.zones[0] ? [(P.zones[0].r[0] + P.zones[0].r[2]) >> 1, (P.zones[0].r[1] + P.zones[0].r[3]) >> 1] : [vx, vy] };
     for (const e of E) if (e.id) world.byId[e.id] = e;
     for (const k of Object.keys(sv.gone)) if (/^[ns]_/.test(k) && !world.byId[k]) delete sv.gone[k];   // interior ids (i_…) keep their state
     if (sv.hits) for (const k of Object.keys(sv.hits)) if (/^[ns]_/.test(k) && !world.byId[k]) delete sv.hits[k];
@@ -68832,7 +68832,7 @@ const OVERWORLD = (() => {
     const sv = world.sv, QS = world.def.quests;
     return Object.keys(QS).map(q => {
       const st = sv.quests[q] | 0, Qd = QS[q], open = questOpen(world, q);
-      return { mark: st === 2 ? '✓ ' : st === 1 ? '▸ ' : open ? '• ' : '🔒 ', text: (world.def.folk.find(n => n.id === Qd.giver) || {}).name + ': ' + Object.keys(Qd.need).map(k => Qd.need[k] + ' ' + GD(k).name.toLowerCase()).join(', '), pay: Qd.reward + '◈', state: st === 2 ? 'done' : st === 1 ? 'active' : open ? '' : 'later' };
+      return { mark: st === 2 ? '✓ ' : st === 1 ? '▸ ' : open ? '• ' : '🔒 ', text: (world.def.folk.find(n => n.id === Qd.giver) || {}).name + ': ' + Object.keys(Qd.need).map(k => many(Qd.need[k], k).toLowerCase()).join(', '), pay: Qd.reward + '◈', state: st === 2 ? 'done' : st === 1 ? 'active' : open ? '' : 'later' };
     });
   }
   const boardText = (world) => jobList(world).map(j => j.mark + j.text + ' — ' + j.pay + (j.state && ' (' + j.state + ')')).join('\n');
@@ -69023,7 +69023,7 @@ const OVERWORLD = (() => {
     if (sv.talked[def.id] !== sv.day) { sv.talked[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 1; if (def.gift && friendLvl(sv, def.id) >= 1) { const n = Math.min(2, friendLvl(sv, def.id)); s.seedBag[def.gift] = (s.seedBag[def.gift] | 0) + n; say(def.name + ' slips you ' + (n > 1 ? 'two ' : 'a ') + SEEDS[def.gift].name.toLowerCase() + (n > 1 ? ' seeds.' : ' seed.'), '#9fd36a'); } }
     if (def.gift && !sv.flags['gift_' + def.id]) { sv.flags['gift_' + def.id] = 1; s.seedBag[def.gift] = (s.seedBag[def.gift] | 0) + 3; lines(['New neighbour! Here, take some ' + SEEDS[def.gift].name.toLowerCase() + ' seeds. They like this soil.'], null); say('+3 ' + SEEDS[def.gift].name + ' seeds', '#9fd36a'); return; }
     const step = told ? 0 : nextStep(world, def); if (step) { floatText(npc.x, npc.y - 30, '♥'.repeat(step), '#ff8fb0'); lines(takeStep(world, def, step), () => openTalk(world, s, npc, true)); return; }   // one a talk, then whatever else there is to say
-    if (q && st === 0 && questOpen(world, def.quest)) { lines(q.intro, () => openDialog(world, { name: def.name, npc, text: 'Take the job?', choices: [['Accept', () => { sv.quests[def.quest] = 1; sfx('ow_quest'); say('Quest accepted: ' + Object.keys(q.need).map(k => q.need[k] + ' ' + GD(k).name.toLowerCase()).join(', '), '#ffd98a', 3); }], ['Later', menu]] })); return; }
+    if (q && st === 0 && questOpen(world, def.quest)) { lines(q.intro, () => openDialog(world, { name: def.name, npc, text: 'Take the job?', choices: [['Accept', () => { sv.quests[def.quest] = 1; sfx('ow_quest'); say('Quest accepted: ' + Object.keys(q.need).map(k => many(q.need[k], k).toLowerCase()).join(', '), '#ffd98a', 3); }], ['Later', menu]] })); return; }
     if (q && st === 1) {
       if (inHand(world, q)) { const rw = Math.round(q.reward * (def.slot === 3 && friendLvl(sv, def.id) >= 2 ? 1.5 : 1)); for (const k of Object.keys(q.need)) inv(sv, k, -q.need[k]); sv.quests[def.quest] = 2; s.credits = (s.credits | 0) + rw; sv.stats.earned = (sv.stats.earned | 0) + rw; lines(q.done, null); floatText(npc.x, npc.y - 30, '+' + rw + '◈', '#ffd24a'); sfx('ow_quest'); if (sealReady(world)) say('Every job is done. A sealed door out there has begun to hum: it is on your map.', '#ffd24a', 5); return; }
       const heard = tell(world, def); lines(heard ? [heard, ...q.remind] : q.remind, menu); return;
@@ -70692,7 +70692,7 @@ const OVERWORLD = (() => {
     chunks = null; pats = {}; parts = []; floats = []; rain = null; hitFx = {}; tapMark = null; tool = 'hand'; ptr = null; ui = null; cam.shake = 0; w.staticSorted = null;
     w.card = { text: D.name, sub: sv.weather !== 'clear' ? D.weather.sub : 'Day ' + sv.day, t: 3.2 };
     cam.z = zoomTgt = 1; cam.x = w.player.x; cam.y = w.player.y - 20; if (areaOf(w)) { cam.z = zoomTgt = zoomOf(w.room); cam.x = roomCamX(0); cam.y = roomCam(); }
-    w.fade = 1; w.fadeDir = -1; w.fadeMsg = D.name + ' Surface';
+    w.fade = 1; w.fadeDir = -1; w.fadeMsg = '';
     wireListeners();
   }
 
