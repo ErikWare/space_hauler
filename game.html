@@ -64048,7 +64048,7 @@ const OVERWORLD = (() => {
       const e = a.ent, nd = NODES[e.node]; if (notYours(world)) { say('This wood is not yours yet. The deed is at the sign.', '#ffb45e'); return; }
       sv.hits = sv.hits || {};
       const left = Math.min(sv.hits[e.id] == null ? 9 : sv.hits[e.id], hitsOf(e.node, s)) - 1;
-      hitFx[e.id] = 0.3; cam.shake = e.node === 'berry' ? 1 : 3;
+      hitFx[e.id] = 0.3; cam.shake = e.node === 'berry' ? 0.5 : 1.2;
       sfx(MINEY[e.node] ? 'ow_mine' : e.node === 'berry' ? 'ow_pick' : 'ow_chop');
       burst(e.x, e.y - 10, e.node === 'crystal' ? '#9fe8ff' : MINEY[e.node] ? '#c8c8d0' : e.node === 'berry' ? '#7a4cff' : '#a86a3a', 6);
       if (left > 0) { sv.hits[e.id] = left; p.work = { a, t: WORK_GAP, on: ownLand(world) }; return; }
@@ -64063,7 +64063,7 @@ const OVERWORLD = (() => {
       const e = a.ent, def = SITES[e.site];
       sv.hits = sv.hits || {};
       const left = (sv.hits[e.id] == null ? def.hits : sv.hits[e.id]) - 1;
-      hitFx[e.id] = 0.3; cam.shake = 3; sfx('ow_mine'); burst(e.x, e.y - 20, '#c8b48a', 7);
+      hitFx[e.id] = 0.3; cam.shake = 1.2; sfx('ow_mine'); burst(e.x, e.y - 20, '#c8b48a', 7);
       if (left > 0) { sv.hits[e.id] = left; p.work = { a, t: WORK_GAP }; return; }
       delete sv.hits[e.id]; p.work = null;
       const got = rollLoot(world, s, lootFor(world, e));
