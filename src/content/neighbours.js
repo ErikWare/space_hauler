@@ -5,6 +5,7 @@
 //   WORLDS    { world: { place: {
 //     news    { kind: [line, ...] }: what this person notices, the first kind before the second. Told the first time it is the first line, then the next
 //     greet   [line, ...], dock hand only: called over on landing when there is nothing new
+//     late    [line, ...], the same after 8 pm, when they come with a lantern
 //     first   the same on the very first landing
 //     keepsake [what it is, line, ...]: given once somebody is like family; only one of a kind, and no use but to be looked at
 //     gives   [at ♥, at ♥♥, at ♥♥♥]: what they say when they begin to give it; what it does is the same on every world, in overworld.js. The elder's: story
@@ -57,7 +58,7 @@ const NEIGHBOURS = {
         keepsake: ['the scorched bolt', 'I pulled this out of your ship, the first bad night. I put a frame on it.', 'It belongs in your house, not in my drawer. You are family now. That is how it is.'],
         gives: ['I gave your ship a polish. No reason. She looked like she wanted one.', 'Come down any time, there is a hot cup waiting. You will walk faster for it, all day.'],
         first: 'First time down? Watch the third plate, it wobbles.',
-        greet: ['There she is. And there you are. Good.', 'Smooth as butter. Pad is yours.', 'Plates are swept. Mind the third one.', 'I heard you before I saw you. Good engine, that.', 'Welcome down. Kettle is on, if you want it.'],
+        late: ['You came down with the stars. Mind the plates, I have the light.', 'A late one. The kettle and I stayed up.'], greet: ['There she is. And there you are. Good.', 'Smooth as butter. Pad is yours.', 'Plates are swept. Mind the third one.', 'I heard you before I saw you. Good engine, that.', 'Welcome down. Kettle is on, if you want it.'],
         news: {
           lost: ['You are down, and you are walking. That is the part I check first.', 'Ships I can get. Pilots are harder. Good to see you.', 'I swept the pad for you. It felt like the thing to do.'],
           hurt: ['That is a lot of new holes. Leave her with me. Go and eat something.', 'Whatever that was, it knew your name. I will have her whole again.', 'I can see daylight through that wing. Pretty, in a way. I have her now.'],
@@ -189,6 +190,7 @@ const NEIGHBOURS = {
       dock: {
         keepsake: ['the glass boot nail', 'It came out of my boot, melted into a drop. Look, there is a bubble in it.', 'A pad hand gives that away once. You are family. Take it.'],
         first: 'First time on Cinder? Boots on, and walk like you mean it.',
+        late: ['I saw your lights before the forge did. This way, I have a lamp.', 'Down in the dark, and straight as a rail. Sleep well.'],
         greet: ['Plates are hot. You are welcome all the same.', 'Good landing. The ash hardly moved.', 'Down safe. The forge heard you, I think.'],
         gives: ['I scrubbed the soot off your ship. It took all night, and she glows like a coal.', 'There is a hot cup on the plates when you land. They keep it hot by themselves. You will walk faster all day.'],
         news: {
@@ -320,6 +322,7 @@ const NEIGHBOURS = {
       dock: {
         keepsake: ['Tarq\'s jar of first sand', 'The sand of the very first day I swept this pad. I kept it, so I would know when I was done.', 'I am never going to be done. So it is yours. Family looks after that sort of thing.'],
         first: 'Welcome to Sorn. The sand gets in everything. You will like it.',
+        late: ['The sand is cool at this hour. Walk behind my lantern.', 'A night landing. Only the dunes and I were awake.'],
         greet: ['Set down like a feather. The dunes did not even look up.', 'Pad is swept. That is the third time today.', 'Good wind for landing. Come into the shade.'],
         gives: ['I swept your ship. All of her. There was a whole small dune in the left wing.', 'Mint tea, in the shade, whenever you land. You will go faster for it all day. I have seen it.'],
         news: {
@@ -450,6 +453,7 @@ const NEIGHBOURS = {
       dock: {
         keepsake: ['the first pad lamp', 'The lamp I had out for you the first time you landed. I changed the wick. Nothing else.', 'Put it in your window. Then I can see from here that my family is home.'],
         first: 'First time on Dusk? Small steps. The plates are friendlier than they look.',
+        late: ['I brought the big lantern. The snow is kinder when you can see it.', 'Late and safe. I will walk home easier now.'],
         greet: ['Lamps saw you first, then I did. Welcome.', 'Clean landing. Not a crack in the ice.', 'Come in out of the dark. The stove is lit.'],
         gives: ['I rubbed the frost off your ship and then I kept rubbing. You can see the lamps in her now.', 'Tea with too much sugar, each time you land. You will walk faster, and it keeps till bedtime.'],
         news: {
@@ -581,6 +585,7 @@ const NEIGHBOURS = {
       dock: {
         keepsake: ['Cal\'s braided vine', 'It grew round your landing leg one night. I did not cut it. I braided it.', 'It still flowers, once a year. It has chosen its family, and so have I.'],
         first: 'Welcome to Vesper. If something green holds on to your boot, just ask it nicely.',
+        late: ['The glowcaps and I kept you a light. Watch the roots.', 'The jungle is asleep. Nearly all of it. Come.'],
         greet: ['Pad is clear. The vines and I had words.', 'Good landing. The canopy closed right behind you.', 'Down in one piece, and dry. That is rare here.'],
         gives: ['I polished your ship. I also had to peel her. She had started to flower.', 'Hot leaf tea when you land. I do not know which leaf, but you will walk faster all day.'],
         news: {
@@ -712,6 +717,7 @@ const NEIGHBOURS = {
       dock: {
         keepsake: ['a footprint in glass', 'Your first step on my pad. I poured glass into it before the dust could move.', 'They keep for ever, up here. So does family. This one is yours.'],
         first: 'First time on Selene? Take small steps. The big ones go further than you think.',
+        late: ['Night lamp on, dust down. Follow the light in.', 'The base is asleep. I said I would wait for you.'],
         greet: ['Soft landing. Hardly any dust. Thank you for that.', 'Seals are green. Welcome in.', 'Dust is down, lights are up. Come on in.'],
         gives: ['I vacuumed your ship. Then I buffed her. There was time. There is always time up here.', 'There is cocoa in the lock when you land. In a real cup. You will walk faster all day, so hold on.'],
         news: {
