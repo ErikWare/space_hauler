@@ -178,8 +178,8 @@ Object.assign(GAME, {
     s.tapFly = !s.tapFly;
     s.tapFlyDest = null;
     s.holdT = 0; s.charge = 0; s.thrusting = false;
-    if (!HEADLESS && typeof localStorage !== "undefined")
-      localStorage.setItem("sh_tapFly", s.tapFly ? "1" : "0");
+    const store = HEADLESS ? null : this._saveStore();
+    if (store) store.setItem("sh_tapFly", s.tapFly ? "1" : "0");
     if (typeof toast === "function")
       toast(s.tapFly ? "🚀 TAP FLY — tap space to set course" : "🚀 HOLD THRUST — hold to steer",
         s.tapFly ? "#57d1c9" : "#7fdfff", 2.2);

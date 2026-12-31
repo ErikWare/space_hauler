@@ -425,9 +425,10 @@ Object.assign(GAME, {
 
   // ---- slot plumbing (fail-soft everywhere) ----
   _activeSlot: 1,   // the slot saveGame/clearSave target; set by loadGame / the title's new-game flow
-  // storage handle: real localStorage, or _storeOverride (a mock the selfTest injects)
+  // storage handle for saves and settings: real localStorage, _ownStore (a page that keeps its run to itself), or
+  // _storeOverride (a mock the selfTest injects)
   _saveStore() {
-    if (this._storeOverride) return this._storeOverride;
+    if (this._storeOverride || this._ownStore) return this._storeOverride || this._ownStore;
     try { return typeof localStorage !== "undefined" ? localStorage : null; }
     catch (e) { return null; }
   },
