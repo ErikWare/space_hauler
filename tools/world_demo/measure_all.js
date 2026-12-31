@@ -1,0 +1,5 @@
+// What all six worlds cost, one after the other: CHROME=<path> PLAYWRIGHT=<module> node tools/world_demo/measure_all.js [runs]     about 20 minutes
+// Home, the road and the town of each: arriving, standing, walking, and going into a room; the median of 3 runs, and how busy the computer was beside every row.
+// 95 % has to be under 5 ms. Only a quiet computer tells: a load well under its number of cores. What is measured, and how: measure_land.js.
+const { spawnSync } = require('child_process'), path = require('path'), os = require('os'), runs = process.argv[2] || '3', ROAD = { mira: 'road', cinder: 'road', sorn: 'wadi', dusk: 'shore', vesper: 'path', selene: 'road' }; let bad = 0;
+console.log(os.cpus().length + ' cores, load ' + os.loadavg()[0].toFixed(1)); for (const key in ROAD) { console.log('\n' + key); const r = spawnSync(process.execPath, [path.join(__dirname, 'measure_land.js'), key, runs, 'home', ROAD[key], 'town'], { stdio: 'inherit', timeout: 590000 }); if (r.status !== 0) bad++; } process.exitCode = bad ? 1 : 0;

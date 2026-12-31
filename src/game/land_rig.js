@@ -419,6 +419,11 @@ const LandRig = (() => {
         const w = 40 * h / HERO; g.save(); g.globalAlpha = 0.8; g.drawImage(foot, X - w / 2, Y - w / 4, w, w / 2); g.restore();
       },
       // Whoever stands behind something is drawn first, so what hides them is laid over them again: see-through for the hero.
+      // Whether something of the thing with this box is drawn at a spot of the picture, or a finger's width from it. Its picture is looked through once.
+      paints(box, X, Y) {
+        let q; for (const [t, on] of things) if (t.box === box) q = on; const k = 0.25; if (!q || !q.pic.day) return true; const { pic } = q, b = pic.box, w = ceil(b.w * k), h = ceil(b.h * k); if (!pic.mask) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(pic.day, 0, 0, w, h); pic.mask = g.getImageData(0, 0, w, h).data; }
+        const u = floor((X - q.x - b.x) * k), v = floor((Y - q.y - b.y) * k); for (let j = v - 2; j <= v + 2; j++) for (let i = u - 2; i <= u + 2; i++) if (i >= 0 && j >= 0 && i < w && j < h && pic.mask[(j * w + i) * 4 + 3] > 90) return true; return false;
+      },
       over(g, x, y, fx, fy, own) {
         const p = P.see(fx, fy); stone.x = near(p.x - 34); stone.y = near(p.y - 88); covers.clear(); let any = false; const look = q => { if (meet(q.at, stone)) { covers.add(q); if (hides(q.foot, fx, fy)) any = true; } };
         for (let j = floor(stone.y / CH); j <= floor((stone.y + stone.h) / CH); j++) for (let i = floor(stone.x / CH); i <= floor((stone.x + stone.w) / CH); i++) (heap.get(cell(i, j)) || none).forEach(look);

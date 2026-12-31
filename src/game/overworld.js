@@ -942,12 +942,14 @@ const OVERWORLD = (() => {
   }
   // Greedy string-pull: from each kept point jump to the farthest waypoint reachable
   // in a straight line, so the tile staircase becomes a few diagonal legs.
+  // A way that keeps off smooth ice stays off it when it is pulled straight.
   function smoothPath(world, sx, sy, pts) {
-    if (pts.length < 2) return pts;
+    if (pts.length < 2) return pts; const P = world.room && world.room.plan, slick = P && P.def && P.def.ice && P.def.ice.length ? (x, y) => P.ground(Math.floor(x / T), Math.floor(y / T)) === 'ice' : null, wet = slick && pts.map(q => slick(q.x, q.y));
+    const dry = (a, b, x, y) => { const n = Math.ceil(Math.hypot(x - a, y - b) / 6), [u, v] = [(y - b) / n, (a - x) / n]; for (let i = 0; i <= n; i++) for (const s of [-1, 0, 1]) if (slick(a + (x - a) * i / n + u * s, b + (y - b) * i / n + v * s)) return false; return true; };   // 6 px to either side of it as well
     const out = []; let cx = sx, cy = sy, i = -1;
     while (i < pts.length - 1) {
       let j = pts.length - 1;
-      while (j > i + 1 && !lineClear(world, cx, cy, pts[j].x, pts[j].y)) j--;
+      while (j > i + 1 && !(lineClear(world, cx, cy, pts[j].x, pts[j].y) && (!slick || wet.slice(i + 1, j + 1).some(v => v) || dry(cx, cy, pts[j].x, pts[j].y)))) j--;
       out.push(pts[j]); cx = pts[j].x; cy = pts[j].y; i = j;
     }
     return out;
@@ -2786,8 +2788,15 @@ const OVERWORLD = (() => {
   const drawnAt = (e, q = hallOf(w)) => { if (!q) return e; const p = q.plan.see(e.x - q.x, e.y - q.y), { off } = e; return off ? { x: p.x + q.x + off.x, y: p.y + q.y + off.y } : { x: p.x + q.x, y: p.y + q.y }; };   // off: he is up on something, or on a swing (w.play)
   const spotOf = (x, y, q = hallOf(w)) => { if (!q) return { x, y }; const p = q.plan.spot(x - q.x, y - q.y); return { x: p.x + q.x, y: p.y + q.y, seen: { x, y } }; };   // seen: the spot of the picture itself, which in front of a cliff no floor gives back
   const screenToWorld = (sx, sy) => spotOf((sx - CONFIG.W / 2) / cam.z + cam.x, (sy - CONFIG.H / 2) / cam.z + cam.y);
+  const LARGE = 1.5, OVERHEAD = 1.3;   // heights in heroes
   const boxOf = (q, e) => e.way ? e.way.box : e.box || (q.plan.boxes && e.i != null ? q.plan.boxes[e.i] : null);   // what it takes of a turned floor, null for people
   const wayOut = (q, e, n) => { const { out, mid } = e.way, p = q.plan.view.to((mid.x + out[0] * n) * T, (mid.y + out[1] * n) * T); return { x: p.x + q.x, y: p.y + q.y }; };   // n tiles out of a doorway, in the picture
+  // Whether a finger on the box of something large means the land beyond it: where nothing of it is drawn, beside a gable or through an arch; and for
+  // whoever stands under something one walks through, above his head, if one can walk to what lies there.
+  function past(q, e, b, at, h) {
+    if (b.high < LARGE) return false; const { r } = q.pics; if (r && r.paints && !r.paints(b, at.x - q.x, at.y - q.y)) return true; if (!e.open || h < OVERHEAD) return false;
+    const p = w.player, X = p.x - q.x, Y = p.y - q.y, g = q.plan.spot(at.x - q.x, at.y - q.y); return X > b.x0 && X < b.x1 && Y > b.y0 - T && Y < b.y1 + T / 4 && walkable(w, Math.floor((g.x + q.x) / T), Math.floor((g.y + q.y) / T));
+  }
   // How far from the middle of someone or something a spot of a turned hall's picture is, 1 at the rim. People come before what they stand at.
   function pickTurned(q, e, at) {
     if (e.way && !w.host) {   // the way out of a room: its sign, its floor and the step before it come before all that stands near, the open door above them after it
@@ -2796,15 +2805,15 @@ const OVERWORLD = (() => {
     }
     const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42) / far(); }
     const h0 = e.way ? 0 : q.plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T);
-    for (let i = 24; i >= 0; i--) { const h = h0 + b.high * i / 24, p = q.plan.view.from(at.x - q.x, at.y - q.y, h); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return (e.kind === 'node' ? 1.02 : 1) - h * 0.01; } return 9;   // of two the finger goes through, the one before the other, and a tree or a rock last
+    for (let i = 24; i >= 0; i--) { const h = h0 + b.high * i / 24, p = q.plan.view.from(at.x - q.x, at.y - q.y, h); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return past(q, e, b, at, h - h0) ? 9 : (e.kind === 'node' ? 1.02 : 1) - h * 0.01; } return 9;   // of two the finger goes through, the one before the other, and a tree or a rock last
   }
   function spriteBox(e) { if (e.pic) { const q = e.pic, x0 = (e.tx - q.left) * T, y1 = (e.ty + 1) * T; return { x0, x1: x0 + q.fw * T, y0: y1 - q.top, y1, w: q.fw * T, h: q.top }; } const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
   function entH(e) { return e.h || 64; }
+  const TOUCHED = new Set(['npc', 'node', 'site', 'well', 'sign', 'ship', 'door', 'chest', 'shrine', 'pickup', 'relic', 'landmark', 'ring', 'animal', 'thing']), touchable = e => TOUCHED.has(e.kind) || e.kind === 'bldg' && !!e.use;
   function pickEntity(world, wx, wy, seen) {
     const q = hallOf(world), at = q && (seen || drawnAt({ x: wx, y: wy }, q)); let best = null, bd = 1.05;
     for (const e of world.E) {
-      if (e.kind === 'deco' || e.kind === 'player' || isGone(world, e)) continue;
-      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || e.kind === 'ring' || e.kind === 'animal' || e.kind === 'thing' || (e.kind === 'bldg' && e.use))) continue; if (world.host && e.kind === 'animal') continue;
+      if (!touchable(e) || isGone(world, e)) continue; if (world.host && e.kind === 'animal') continue;
       const b = spriteBox(e);
       const nd = q ? pickTurned(q, e, at) : Math.hypot((wx - (b.x0 + b.x1) / 2) / (b.w / 2), (wy - (b.y0 + b.y1) / 2) / (b.h / 2));
       if (nd < bd) { bd = nd; best = e; }
@@ -2857,12 +2866,21 @@ const OVERWORLD = (() => {
     if (typeof input !== 'undefined') { p.axIgn = input.ax; p.ayIgn = input.ay; }   // whatever the stick reads now is not a new command
     tapMark = { x: a.x, y: a.y, t: 0.8, col: MARK[a.type] || '#ffd24a' };
   }
+  // What the hero could turn to, in the order of world.E. Trees and rocks, nearly all there is, never move: of them only those in the squares round him.
+  // Sorted out once for a list: a thing that comes, goes or takes another's place gives it another end, another length or another list.
+  const PATCH = 6 * T;
+  function closeBy(world, p) {
+    const { E } = world, last = E[E.length - 1]; let C = world.close;
+    if (!C || C.E !== E || C.n !== E.length || C.last !== last) { C = world.close = { E, n: E.length, last, rest: [], near: new Map(), at: null, list: null }; E.forEach((e, i) => { if (!touchable(e)) return; if (e.kind !== 'node' || e.seats) { C.rest.push([i, e]); return; } const k = Math.floor(e.x / PATCH) + ',' + Math.floor(e.y / PATCH); if (!C.near.has(k)) C.near.set(k, []); C.near.get(k).push([i, e]); }); }
+    const u = Math.floor(p.x / PATCH), v = Math.floor(p.y / PATCH), at = u + ',' + v; if (C.at === at) return C.list; const l = C.rest.slice(); for (let y = v - 1; y <= v + 1; y++) for (let x = u - 1; x <= u + 1; x++) l.push(...C.near.get(x + ',' + y) || []);
+    C.at = at; return C.list = l.sort((a, b) => a[0] - b[0]).map(q => q[1]);
+  }
   function nearest(world, s) {
     const p = world.player; let best = null, bd = 1e9;
-    for (const e of world.E) {
+    for (const e of closeBy(world, p)) {
       if (!e.seats && (Math.abs(e.x - p.x) > 6 * T || Math.abs(e.y - p.y) > 6 * T)) continue;
-      if (e.kind === 'deco' || e.kind === 'player' || e.keeper || e.way || isGone(world, e)) continue;   // a doorway needs no asking: one walks through
-      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || e.kind === 'ring' || e.kind === 'animal' || e.kind === 'thing' || (e.kind === 'bldg' && e.use))) continue; if (world.host && e.kind === 'animal') continue;
+      if (e.keeper || e.way || isGone(world, e)) continue;   // a doorway needs no asking: one walks through
+      if (world.host && e.kind === 'animal') continue;
       const D = e.kind === 'bldg' && doorOf(e), ax = D ? (D[0] + 0.5) * T : e.x, ay = D ? (D[1] + 1) * T : e.y;
       const d = e.seats ? Math.min(...e.seats.map(q => Math.hypot((q[0] + 0.5) * T - p.x, (q[1] + 0.5) * T - p.y))) : Math.hypot(p.x - ax, p.y - ay) - (e.kind === 'ship' ? T : 0);
       if (d < bd) { bd = d; best = e; }
@@ -4440,7 +4458,7 @@ const OVERWORLD = (() => {
     // tap = the press; the window listeners feed drag/release.
     tap(sx, sy, s) { press(sx, sy, s); return true; }, drag, release,
     launch(s) { if (w) liftOff(w); },
-    due, drawnAt, _goArea: goArea, _trip: (s, area, tx, ty) => setOut(w, s, area, tx, ty), _world: () => w, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _order: orderAction, _explored: explored, _onMap: onMap, _rects: () => ui ? ui.rects : [], _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
+    due, drawnAt, _goArea: goArea, _trip: (s, area, tx, ty) => setOut(w, s, area, tx, ty), _world: () => w, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _nearest: nearest, _pick: pickEntity, _order: orderAction, _explored: explored, _onMap: onMap, _rects: () => ui ? ui.rects : [], _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
 
     selfTest() {
       const fails = [];

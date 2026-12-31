@@ -2779,7 +2779,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         ways: { west: { at: [0, 27, 0, 29], to: 'pines', into: 'east', out: [3, 28] }, north: { at: [21, 0, 23, 0], to: 'falls', into: 'south', out: [22, 3] } },
         kept: [['door_wreck1', 42, 44], ['lm_dusk_coil', 31, 29], ['door_ruin1', 42, 8], ['relic_2', 50, 16]],
         things: [
-          ...row('lamp', [[20, 5], [24, 7], [14, 20], [9, 26], [14, 33], [23, 47], [38, 48], [34, 12], [46, 13], [51, 27]]), sign(14, 26, '↑ The falls   ← The pines   The coil →'), ['bench', 13, 24, { turn: 1 }], ['ice_hole', 21, 25], ['ice_hole', 26, 36], chest(36, 22), ['snow_light', 35, 21], ['boulder', 40, 21, { kind: 2 }], ['stock', 39, 47, { kind: 2 }], ['camp', 45, 48], ['stump', 46, 46], node('ore', 53, 9, 'ore', 'Ore'), node('ore', 52, 7, 'ore', 'Ore', 1), node('crystals', 53, 44, 'crystal', 'Crystal'), chest(53, 47), ...row('ice_rock', [[19, 28], [40, 25], [25, 22], [33, 35], [42, 31], [22, 37]]),
+          ...row('lamp', [[20, 5], [24, 7], [14, 20], [9, 26], [14, 33], [23, 47], [38, 48], [34, 12], [46, 13], [51, 27]]), sign(14, 26, '↑ The falls   ← The pines   The coil →'), ['bench', 13, 24, { turn: 1 }], ['ice_hole', 21, 25], ['ice_hole', 26, 36], chest(36, 22), ['snow_light', 35, 21], ['stock', 39, 47, { kind: 2 }], ['camp', 45, 48], ['stump', 46, 46], node('ore', 53, 9, 'ore', 'Ore'), node('ore', 52, 7, 'ore', 'Ore', 1), node('crystals', 53, 44, 'crystal', 'Crystal'), chest(53, 47), ...row('ice_rock', [[19, 28], [40, 25], [25, 22], [33, 35], [42, 31], [22, 37]]),
         ],
         clear: [[39, 6, 46, 12], [38, 41, 46, 50], [27, 26, 35, 33], [48, 14, 52, 18]], glade: [[-4, 30, 12, 42], [42, 47, 53, 55]], rule: SLIDE,
         woods: [[-15, -15, 70, 0, 0.42, DARK], ...around(56, 56, 0.5, DARK).slice(1), [0, 1, 14, 13, 0.36, DARK, 0.8], [31, 1, 55, 4, 0.36, DARK, 0.8], [1, 32, 10, 55, 0.3, TREES, 1.2], [10, 46, 36, 55, 0.28, TREES, 1.2], [47, 34, 55, 55, 0.26, TREES, 1.2], [44, 16, 55, 34, 0.12, PALE, 1.2], [24, 12, 44, 18, 0.14, PALE, 1.2], [0, 0, 55, 55, 0.1, LOW, 0.3]],
@@ -3411,6 +3411,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
 //   build in, and behind it the wilds. What runs and falls here is dust, fine as water.
 {
   const TREES = ['bone_tree', 'bone_tree', 'moon_crystal', 'bush'], ROCKS = ['moonrock', 'moonrock', 'boulder', 'meteor'], WALL = ['moonrock', 'moonrock', 'boulder', 'moon_crystal'], LOW = ['lichen', 'pebbles', 'dimple', 'dimple', 'lichen'], PITS = [0.014, ['crater'], 1.6];
+  const SLIDE = LANDS.dusk.wilds.ice;   // ice is ice: Dusk's rule
   const JAR = { kind: 1, find: { kind: 'node', node: 'berry', name: 'Bell jar' } };
   const chest = (x, y, turn) => ['chest', x, y, { turn, find: { kind: 'chest', name: 'Chest' } }], node = (piece, x, y, node, name, kind = 0) => [piece, x, y, { kind, find: { kind: 'node', node, name } }], ore = (x, y, kind) => node('ore', x, y, 'ore', 'Ore', kind), crystal = (x, y, kind) => node('crystals', x, y, 'crystal', 'Crystal', kind), rock = (x, y, kind, piece = 'moonrock') => node(piece, x, y, 'rock', 'Rock', kind);
   const sign = (x, y, text, name = 'Signpost') => ['sign', x, y, { find: { kind: 'sign', name, text } }], all = (piece, ...l) => l.map(([x, y, turn, kind]) => [piece, x, y, { turn, kind }]), lamps = (...l) => l.map(([x, y]) => ['lamp', x, y]), tube = (x0, y0, x1, y1) => Array.from({ length: x1 - x0 + y1 - y0 + 1 }, (_, i) => ['glass_tube', y0 === y1 ? x0 + i : x0, y0 === y1 ? y0 : y0 + i, { kind: y0 === y1 ? 0 : 1 }]);
@@ -3465,7 +3466,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
       // The way of the lamps: west, round the frost bowl, and up past the glasshouse. Between two lamps it is as dark as anywhere.
       road: {
         name: 'The Lamp Road', pave: [0], at: [-60, -8], w: 60, h: 64, seed: 54, rim: 16, sight: [-12, -14, 70, 74], top: 1.8, rects: [['^', 0, 0, 24, 22], ['^', 25, 18, 52, 21], ['^', 0, 23, 2, 36], ['^', 11, 39, 59, 42], ['^', 11, 43, 23, 51]], stairs: [],
-        peaks: [[4, -5, 3.4, 6], [15, -6, 4.4, 6], [-5, 5, 3.4, 6], [-6, 18, 4.4, 6], [-5, 31, 3, 6], [-8, -8, 6.5, 10], [8, -13, 7, 10], [-13, 26, 6, 9]], streams: [[1.2, [9.5, 49.6], [9.2, 44], [9.6, 38], [11, 36.8], [16, 37], [24, 37]]], ice: [[3.2, [32, 48.6], [37, 49]]],
+        peaks: [[4, -5, 3.4, 6], [15, -6, 4.4, 6], [-5, 5, 3.4, 6], [-6, 18, 4.4, 6], [-5, 31, 3, 6], [-8, -8, 6.5, 10], [8, -13, 7, 10], [-13, 26, 6, 9]], streams: [[1.2, [9.5, 49.6], [9.2, 44], [9.6, 38], [11, 36.8], [16, 37], [24, 37]]], ice: [[3.2, [32, 48.6], [37, 49]]], rule: SLIDE,
         paths: [['dirt', 1.1, [76, 58], [52, 57.4], [34, 58.6], [20.5, 56.4], [9, 55], [6, 48], [6, 38], [9.4, 34.4], [12, 34.2], [36, 34.6], [50, 33], [55.6, 27], [55.8, 19], [50, 14.6], [40, 13.4], [32, 12], [30, 5], [30, -16]], ['dirt', 0.9, [20.5, 56], [20, 64], [20, 80]], ['dirt', 0.8, [54.6, 28.6], [42, 28.6]], ['dirt', 0.6, [27, 57.6], [29, 53]]],
         ways: { east: { at: [59, 57, 59, 59], to: 'home', into: 'west', out: [56, 58] }, north: { at: [29, 0, 31, 0], to: 'town', into: 'south', out: [30, 3] }, south: { at: [19, 63, 21, 63], to: 'grove', into: 'north', out: [20, 60] } },
         wayside: [[49, 49, 0]], clear: [[45, 44, 54, 54], [24, 43, 44, 54], [34, 21, 49, 33]], lot: 5, kept: [['h4', 42, 26, { piece: 'cottage_1' }], ['relic_0', 55, 9]], spots: { 7: [[43, 29], [38, 29], [45, 30]] },
@@ -3493,7 +3494,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
         spots: { 1: [[41, 24], [43, 25], [37, 27]], 2: [[25, 30], [26, 32]], 3: [[33, 24], [36, 25], [31, 27]], 4: [[30, 30], [28, 38], [34, 36], [20, 25], [38, 46]], 5: [[25, 38], [47, 28], [31, 32]] },
         things: [
           ['glass_dome', 25, 21], ...tube(28, 21, 30, 21), ...tube(36, 21, 40, 21), ...tube(22, 32, 22, 35), ...tube(44, 21, 45, 21), sign(39, 36, '↘ The quiet basin   ↙ The lamp road', 'Town sign'), sign(29, 24, '↙ Depot   ↗ Control Tower   ↘ Mess Hall   ↖ Up to the rim'),
-          ...lamps([38, 58], [34, 52], [39, 46], [16, 20], [11, 14], [11, 8], [22, 8], [44, 8], [53, 14], [53, 22], [57, 43], [51, 39]), ['bench', 30, 5], ['bench', 36, 5], ['bench', 30, 35], ['bench', 39, 29, { turn: 1 }], ['workbench', 44, 24], ['stock', 40, 24, { kind: 0 }], ['stock', 25, 33, { kind: 1 }], ['stock', 24, 27, { kind: 2 }], ['stock', 46, 28, { kind: 2 }], ['flowers', 31, 24], ['flowers', 36, 23], ['flowers', 25, 40], ['flowers', 51, 27], ['bell_jar', 28, 23], ['orbs', 21, 23], ['van', 40, 56], ['pickup', 52, 31], ['rover', 29, 44],
+          ...lamps([29, 29], [37, 30], [33, 33], [38, 58], [34, 52], [39, 46], [16, 20], [11, 14], [11, 8], [22, 8], [44, 8], [53, 14], [53, 22], [57, 43], [51, 39]), ['bench', 30, 5], ['bench', 36, 5], ['bench', 30, 35], ['bench', 39, 29, { turn: 1 }], ['workbench', 44, 24], ['stock', 40, 24, { kind: 0 }], ['stock', 25, 33, { kind: 1 }], ['stock', 24, 27, { kind: 2 }], ['stock', 46, 28, { kind: 2 }], ['flowers', 31, 24], ['flowers', 36, 23], ['flowers', 25, 40], ['flowers', 51, 27], ['bell_jar', 28, 23], ['orbs', 21, 23], ['van', 40, 56], ['pickup', 52, 31], ['rover', 29, 44],
           ...all('sun_table', [44, 44], [47, 44], [50, 44], [44, 47], [47, 47], [50, 47], [44, 50], [47, 50], [50, 50]), ['mast', 17, 4], ['mast', 58, 5], ['parapet', 26, 11, { kind: 0 }], ['parapet', 34, 11, { kind: 0 }], ['parapet', 40, 11, { kind: 0 }], ...all('crater', [12, 36], [16, 48, 0, 1], [54, 34], [28, 52], [55, 55, 0, 1]), chest(5, 56), ore(10, 28), crystal(58, 20, 1), rock(8, 40, 2), rock(9, 42, 5), rock(57, 27, 0, 'meteor'), ['old_wreck', 9, 54], ['camp', 20, 55],
         ],
         clear: [[18, 14, 52, 42], [24, 2, 42, 12], [42, 42, 53, 52], [10, 6, 18, 20], [50, 12, 58, 24]],
@@ -3503,7 +3504,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
       basin: {
         name: 'The Quiet Basin', about: 'No motor, no radio. You hear your own breath.', at: [-4, -66], w: 64, h: 66, seed: 56, rim: 16, sight: [-12, -16, 74, 76], top: 1.9, outlook: [35, 23, 2, 0.72, 160], rects: [['^', 0, 0, 63, 9], ['^', 0, 10, 8, 26]], stairs: [],
         peaks: [[5, -5, 3.4, 6], [17, -6, 4.8, 6.5], [30, -5, 3.2, 6], [43, -6, 4.4, 6], [56, -5, 3.4, 6], [-5, 5, 3.4, 6], [-6, 18, 4.4, 6], [-8, -8, 6.5, 10], [10, -13, 7, 10], [36, -13, 6.5, 10], [58, -13, 6.5, 10], [-13, 26, 6, 9]], falls: [[52, 54, 10, 0, 1.9]],
-        streams: [[1, [53, -4], [53, 10.4]], [2, [53, 11.6], [53, 12]]], ice: [[2.6, [13, 15], [19, 13.6]], [1.6, [23, 12.6], [26, 12.4]]],
+        streams: [[1, [53, -4], [53, 10.4]], [2, [53, 11.6], [53, 12]]], ice: [[2.6, [13, 15], [19, 13.6]], [1.6, [23, 12.6], [26, 12.4]]], rule: SLIDE,
         paths: [['dirt', 1, [-16, 37], [8, 37], [22, 33], [31, 28], [35, 24], [32.4, 20]], ['dirt', 1, [33, 26.4], [42, 37], [50, 43], [54, 52], [54, 82]], ['dirt', 0.9, [49.6, 43], [64, 45], [80, 45]], ['dirt', 0.6, [28, 29.4], [21, 21], [17, 18]], ['dirt', 0.6, [22, 33.4], [18, 44], [22, 52]]],
         ways: { west: { at: [0, 36, 0, 38], to: 'town', into: 'east', out: [3, 37] }, south: { at: [53, 65, 55, 65], to: 'home', into: 'north', out: [54, 62] }, east: { at: [63, 44, 63, 46], to: 'landing', into: 'west', out: [60, 45] } },
         kept: [['lm_selene_ear', 31, 18], ['relic_3', 42, 13], ['relic_7', 23, 54]],
@@ -15257,6 +15258,11 @@ const LandRig = (() => {
         const w = 40 * h / HERO; g.save(); g.globalAlpha = 0.8; g.drawImage(foot, X - w / 2, Y - w / 4, w, w / 2); g.restore();
       },
       // Whoever stands behind something is drawn first, so what hides them is laid over them again: see-through for the hero.
+      // Whether something of the thing with this box is drawn at a spot of the picture, or a finger's width from it. Its picture is looked through once.
+      paints(box, X, Y) {
+        let q; for (const [t, on] of things) if (t.box === box) q = on; const k = 0.25; if (!q || !q.pic.day) return true; const { pic } = q, b = pic.box, w = ceil(b.w * k), h = ceil(b.h * k); if (!pic.mask) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(pic.day, 0, 0, w, h); pic.mask = g.getImageData(0, 0, w, h).data; }
+        const u = floor((X - q.x - b.x) * k), v = floor((Y - q.y - b.y) * k); for (let j = v - 2; j <= v + 2; j++) for (let i = u - 2; i <= u + 2; i++) if (i >= 0 && j >= 0 && i < w && j < h && pic.mask[(j * w + i) * 4 + 3] > 90) return true; return false;
+      },
       over(g, x, y, fx, fy, own) {
         const p = P.see(fx, fy); stone.x = near(p.x - 34); stone.y = near(p.y - 88); covers.clear(); let any = false; const look = q => { if (meet(q.at, stone)) { covers.add(q); if (hides(q.foot, fx, fy)) any = true; } };
         for (let j = floor(stone.y / CH); j <= floor((stone.y + stone.h) / CH); j++) for (let i = floor(stone.x / CH); i <= floor((stone.x + stone.w) / CH); i++) (heap.get(cell(i, j)) || none).forEach(look);
@@ -17045,12 +17051,14 @@ const OVERWORLD = (() => {
   }
   // Greedy string-pull: from each kept point jump to the farthest waypoint reachable
   // in a straight line, so the tile staircase becomes a few diagonal legs.
+  // A way that keeps off smooth ice stays off it when it is pulled straight.
   function smoothPath(world, sx, sy, pts) {
-    if (pts.length < 2) return pts;
+    if (pts.length < 2) return pts; const P = world.room && world.room.plan, slick = P && P.def && P.def.ice && P.def.ice.length ? (x, y) => P.ground(Math.floor(x / T), Math.floor(y / T)) === 'ice' : null, wet = slick && pts.map(q => slick(q.x, q.y));
+    const dry = (a, b, x, y) => { const n = Math.ceil(Math.hypot(x - a, y - b) / 6), [u, v] = [(y - b) / n, (a - x) / n]; for (let i = 0; i <= n; i++) for (const s of [-1, 0, 1]) if (slick(a + (x - a) * i / n + u * s, b + (y - b) * i / n + v * s)) return false; return true; };   // 6 px to either side of it as well
     const out = []; let cx = sx, cy = sy, i = -1;
     while (i < pts.length - 1) {
       let j = pts.length - 1;
-      while (j > i + 1 && !lineClear(world, cx, cy, pts[j].x, pts[j].y)) j--;
+      while (j > i + 1 && !(lineClear(world, cx, cy, pts[j].x, pts[j].y) && (!slick || wet.slice(i + 1, j + 1).some(v => v) || dry(cx, cy, pts[j].x, pts[j].y)))) j--;
       out.push(pts[j]); cx = pts[j].x; cy = pts[j].y; i = j;
     }
     return out;
@@ -18889,8 +18897,15 @@ const OVERWORLD = (() => {
   const drawnAt = (e, q = hallOf(w)) => { if (!q) return e; const p = q.plan.see(e.x - q.x, e.y - q.y), { off } = e; return off ? { x: p.x + q.x + off.x, y: p.y + q.y + off.y } : { x: p.x + q.x, y: p.y + q.y }; };   // off: he is up on something, or on a swing (w.play)
   const spotOf = (x, y, q = hallOf(w)) => { if (!q) return { x, y }; const p = q.plan.spot(x - q.x, y - q.y); return { x: p.x + q.x, y: p.y + q.y, seen: { x, y } }; };   // seen: the spot of the picture itself, which in front of a cliff no floor gives back
   const screenToWorld = (sx, sy) => spotOf((sx - CONFIG.W / 2) / cam.z + cam.x, (sy - CONFIG.H / 2) / cam.z + cam.y);
+  const LARGE = 1.5, OVERHEAD = 1.3;   // heights in heroes
   const boxOf = (q, e) => e.way ? e.way.box : e.box || (q.plan.boxes && e.i != null ? q.plan.boxes[e.i] : null);   // what it takes of a turned floor, null for people
   const wayOut = (q, e, n) => { const { out, mid } = e.way, p = q.plan.view.to((mid.x + out[0] * n) * T, (mid.y + out[1] * n) * T); return { x: p.x + q.x, y: p.y + q.y }; };   // n tiles out of a doorway, in the picture
+  // Whether a finger on the box of something large means the land beyond it: where nothing of it is drawn, beside a gable or through an arch; and for
+  // whoever stands under something one walks through, above his head, if one can walk to what lies there.
+  function past(q, e, b, at, h) {
+    if (b.high < LARGE) return false; const { r } = q.pics; if (r && r.paints && !r.paints(b, at.x - q.x, at.y - q.y)) return true; if (!e.open || h < OVERHEAD) return false;
+    const p = w.player, X = p.x - q.x, Y = p.y - q.y, g = q.plan.spot(at.x - q.x, at.y - q.y); return X > b.x0 && X < b.x1 && Y > b.y0 - T && Y < b.y1 + T / 4 && walkable(w, Math.floor((g.x + q.x) / T), Math.floor((g.y + q.y) / T));
+  }
   // How far from the middle of someone or something a spot of a turned hall's picture is, 1 at the rim. People come before what they stand at.
   function pickTurned(q, e, at) {
     if (e.way && !w.host) {   // the way out of a room: its sign, its floor and the step before it come before all that stands near, the open door above them after it
@@ -18899,15 +18914,15 @@ const OVERWORLD = (() => {
     }
     const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42) / far(); }
     const h0 = e.way ? 0 : q.plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T);
-    for (let i = 24; i >= 0; i--) { const h = h0 + b.high * i / 24, p = q.plan.view.from(at.x - q.x, at.y - q.y, h); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return (e.kind === 'node' ? 1.02 : 1) - h * 0.01; } return 9;   // of two the finger goes through, the one before the other, and a tree or a rock last
+    for (let i = 24; i >= 0; i--) { const h = h0 + b.high * i / 24, p = q.plan.view.from(at.x - q.x, at.y - q.y, h); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return past(q, e, b, at, h - h0) ? 9 : (e.kind === 'node' ? 1.02 : 1) - h * 0.01; } return 9;   // of two the finger goes through, the one before the other, and a tree or a rock last
   }
   function spriteBox(e) { if (e.pic) { const q = e.pic, x0 = (e.tx - q.left) * T, y1 = (e.ty + 1) * T; return { x0, x1: x0 + q.fw * T, y0: y1 - q.top, y1, w: q.fw * T, h: q.top }; } const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
   function entH(e) { return e.h || 64; }
+  const TOUCHED = new Set(['npc', 'node', 'site', 'well', 'sign', 'ship', 'door', 'chest', 'shrine', 'pickup', 'relic', 'landmark', 'ring', 'animal', 'thing']), touchable = e => TOUCHED.has(e.kind) || e.kind === 'bldg' && !!e.use;
   function pickEntity(world, wx, wy, seen) {
     const q = hallOf(world), at = q && (seen || drawnAt({ x: wx, y: wy }, q)); let best = null, bd = 1.05;
     for (const e of world.E) {
-      if (e.kind === 'deco' || e.kind === 'player' || isGone(world, e)) continue;
-      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || e.kind === 'ring' || e.kind === 'animal' || e.kind === 'thing' || (e.kind === 'bldg' && e.use))) continue; if (world.host && e.kind === 'animal') continue;
+      if (!touchable(e) || isGone(world, e)) continue; if (world.host && e.kind === 'animal') continue;
       const b = spriteBox(e);
       const nd = q ? pickTurned(q, e, at) : Math.hypot((wx - (b.x0 + b.x1) / 2) / (b.w / 2), (wy - (b.y0 + b.y1) / 2) / (b.h / 2));
       if (nd < bd) { bd = nd; best = e; }
@@ -18960,12 +18975,21 @@ const OVERWORLD = (() => {
     if (typeof input !== 'undefined') { p.axIgn = input.ax; p.ayIgn = input.ay; }   // whatever the stick reads now is not a new command
     tapMark = { x: a.x, y: a.y, t: 0.8, col: MARK[a.type] || '#ffd24a' };
   }
+  // What the hero could turn to, in the order of world.E. Trees and rocks, nearly all there is, never move: of them only those in the squares round him.
+  // Sorted out once for a list: a thing that comes, goes or takes another's place gives it another end, another length or another list.
+  const PATCH = 6 * T;
+  function closeBy(world, p) {
+    const { E } = world, last = E[E.length - 1]; let C = world.close;
+    if (!C || C.E !== E || C.n !== E.length || C.last !== last) { C = world.close = { E, n: E.length, last, rest: [], near: new Map(), at: null, list: null }; E.forEach((e, i) => { if (!touchable(e)) return; if (e.kind !== 'node' || e.seats) { C.rest.push([i, e]); return; } const k = Math.floor(e.x / PATCH) + ',' + Math.floor(e.y / PATCH); if (!C.near.has(k)) C.near.set(k, []); C.near.get(k).push([i, e]); }); }
+    const u = Math.floor(p.x / PATCH), v = Math.floor(p.y / PATCH), at = u + ',' + v; if (C.at === at) return C.list; const l = C.rest.slice(); for (let y = v - 1; y <= v + 1; y++) for (let x = u - 1; x <= u + 1; x++) l.push(...C.near.get(x + ',' + y) || []);
+    C.at = at; return C.list = l.sort((a, b) => a[0] - b[0]).map(q => q[1]);
+  }
   function nearest(world, s) {
     const p = world.player; let best = null, bd = 1e9;
-    for (const e of world.E) {
+    for (const e of closeBy(world, p)) {
       if (!e.seats && (Math.abs(e.x - p.x) > 6 * T || Math.abs(e.y - p.y) > 6 * T)) continue;
-      if (e.kind === 'deco' || e.kind === 'player' || e.keeper || e.way || isGone(world, e)) continue;   // a doorway needs no asking: one walks through
-      if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || e.kind === 'ring' || e.kind === 'animal' || e.kind === 'thing' || (e.kind === 'bldg' && e.use))) continue; if (world.host && e.kind === 'animal') continue;
+      if (e.keeper || e.way || isGone(world, e)) continue;   // a doorway needs no asking: one walks through
+      if (world.host && e.kind === 'animal') continue;
       const D = e.kind === 'bldg' && doorOf(e), ax = D ? (D[0] + 0.5) * T : e.x, ay = D ? (D[1] + 1) * T : e.y;
       const d = e.seats ? Math.min(...e.seats.map(q => Math.hypot((q[0] + 0.5) * T - p.x, (q[1] + 0.5) * T - p.y))) : Math.hypot(p.x - ax, p.y - ay) - (e.kind === 'ship' ? T : 0);
       if (d < bd) { bd = d; best = e; }
@@ -20543,7 +20567,7 @@ const OVERWORLD = (() => {
     // tap = the press; the window listeners feed drag/release.
     tap(sx, sy, s) { press(sx, sy, s); return true; }, drag, release,
     launch(s) { if (w) liftOff(w); },
-    due, drawnAt, _goArea: goArea, _trip: (s, area, tx, ty) => setOut(w, s, area, tx, ty), _world: () => w, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _order: orderAction, _explored: explored, _onMap: onMap, _rects: () => ui ? ui.rects : [], _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
+    due, drawnAt, _goArea: goArea, _trip: (s, area, tx, ty) => setOut(w, s, area, tx, ty), _world: () => w, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _nearest: nearest, _pick: pickEntity, _order: orderAction, _explored: explored, _onMap: onMap, _rects: () => ui ? ui.rects : [], _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
 
     selfTest() {
       const fails = [];
