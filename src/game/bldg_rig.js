@@ -66,10 +66,10 @@ const BldgRig = (() => {
       const base = pos.length / 3, m = MAT[sty.m], P = G.p, n = P.length / 3, lo = [9, 9, 9], hi = [-9, -9, -9];
       for (let i = 0; i < P.length; i++) { const k = i % 3; if (P[i] < lo[k]) lo[k] = P[i]; if (P[i] > hi[k]) hi[k] = P[i]; }
       const size = [0, 1, 2].map(k => hi[k] - lo[k]), ax = [0, 1, 2].sort((a, b) => size[b] - size[a]), C = typeof sty.c === 'number' ? hex(sty.c) : null, g = sty.g === undefined ? m[1] : sty.g, wear = sty.wear === undefined ? m[2] : sty.wear;
-      for (let i = 0; i < n; i++) {
-        const v = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], q = pt(f, v), r = norm(vec(f, [G.n[i * 3], G.n[i * 3 + 1], G.n[i * 3 + 2]])), c = C || hex(sty.c(v, G.uv ? G.uv[i * 2] : 0, G.uv ? G.uv[i * 2 + 1] : 0));
-        pos.push(q[0], q[1], q[2]); nrm.push(r[0], r[1], r[2]); col.push(clamp(c[0] * (j + w), 0, 255), clamp(c[1] * j, 0, 255), clamp(c[2] * (j - w), 0, 255), 255 * (G.e ? G.e[i] : 0)); mat.push(255 * g, m[0] * 16, 255 * wear, 255 * (sty.glow || 0));
-        if (m[0] === 6) loc.push((v[0] - lo[0]) / size[0] * 2 - 1, (v[1] - lo[1]) / size[1] * 2 - 1, of[2]); else loc.push(v[ax[0]] + of[0], v[ax[1]] + of[1], v[ax[2]] + of[2]);
+      const [O, X, Y, Z] = f, N = G.n; for (let i = 0; i < n; i++) {       // without a list for every point: most of the time goes here
+        const v0 = P[i * 3], v1 = P[i * 3 + 1], v2 = P[i * 3 + 2], a = N[i * 3], b = N[i * 3 + 1], d = N[i * 3 + 2], r0 = X[0] * a + Y[0] * b + Z[0] * d, r1 = X[1] * a + Y[1] * b + Z[1] * d, r2 = X[2] * a + Y[2] * b + Z[2] * d, l = hypot(r0, r1, r2) || 1, c = C || hex(sty.c([v0, v1, v2], G.uv ? G.uv[i * 2] : 0, G.uv ? G.uv[i * 2 + 1] : 0));
+        pos.push(O[0] + (X[0] * v0 + Y[0] * v1 + Z[0] * v2), O[1] + (X[1] * v0 + Y[1] * v1 + Z[1] * v2), O[2] + (X[2] * v0 + Y[2] * v1 + Z[2] * v2)); nrm.push(r0 / l, r1 / l, r2 / l); col.push(clamp(c[0] * (j + w), 0, 255), clamp(c[1] * j, 0, 255), clamp(c[2] * (j - w), 0, 255), 255 * (G.e ? G.e[i] : 0)); mat.push(255 * g, m[0] * 16, 255 * wear, 255 * (sty.glow || 0));
+        if (m[0] === 6) loc.push((v0 - lo[0]) / size[0] * 2 - 1, (v1 - lo[1]) / size[1] * 2 - 1, of[2]); else loc.push(P[i * 3 + ax[0]] + of[0], P[i * 3 + ax[1]] + of[1], P[i * 3 + ax[2]] + of[2]);
       }
       for (const i of G.i) idx.push(base + i);
     }
@@ -914,36 +914,44 @@ const BldgRig = (() => {
   function release() { if (!gpu) return; gpu.rt.dispose(); gpu.rt.depthTexture.dispose(); gpu.lit.dispose(); gpu.first.dispose(); gpu.deep.dispose(); gpu.r.setSize(...gpu.back, false); gpu = null; }
 
   const atOnce = job => { for (;;) { const r = job.next(); if (r.done) return r.value; } }, STEP = 6000;
-  function* packed(A, l, f) { const out = new A(l.length); for (let i = 0; i < l.length; i++) { out[i] = f ? f(l[i]) : l[i]; if (i % STEP === STEP - 1) yield; } return out; }
+  function* packed(A, l) { const out = new A(l.length); for (let i = 0; i < l.length; i += STEP) { out.set(l.slice(i, i + STEP), i); yield; } return out; }
   const sculpt = (def, view) => atOnce(sculpting(def, view));
   function* sculpting(def, view = FRONT) {                           // typed arrays, bounds and screen rectangle; runs without a DOM
     const k = yield* building(def, view === FRONT ? 0 : view.eye[0] > 0 ? 1 : -1), P = k.pos, lo = [99, 99, 99], hi = [-99, -99, -99]; let y0 = 99, y1 = -99, x0 = 99, x1 = -99; const apart = view !== FRONT, { right: Q, up: S, sun } = view, far = [99, -99, 99, -99];
     for (let i = 0; i < P.length; i += 3) { if (i % STEP === STEP - 3) yield; for (let a = 0; a < 3; a++) { lo[a] = min(lo[a], P[i + a]); hi[a] = max(hi[a], P[i + a]); } const s = P[i] * S[0] + P[i + 1] * S[1] + P[i + 2] * S[2], q = P[i] * Q[0] + P[i + 2] * Q[2]; y0 = min(y0, s); y1 = max(y1, s); x0 = min(x0, q); x1 = max(x1, q); if (apart) { const t = max(P[i + 1], 0) / sun[1], a = P[i] - sun[0] * t, b = P[i + 2] - sun[2] * t; far[0] = min(far[0], a); far[1] = max(far[1], a); far[2] = min(far[2], b); far[3] = max(far[3], b); } }
     const c = mul(add(lo, hi), 0.5); yield; let R = 0; for (let i = 0; i < P.length; i += 3) R = max(R, hypot(P[i] - c[0], P[i + 1] - c[1], P[i + 2] - c[2])); yield;
+    const N = k.nrm; for (let i = 0; i < N.length; i++) N[i] = round(N[i] * 127); yield;
     const solid = k.idx.length; let g = [(lo[0] + hi[0]) / 2 + 0.12, (min(lo[2], -0.3) + 0.35 + max(hi[2], 0)) / 2, (hi[0] - lo[0]) / 2 + 0.42, (max(hi[2], 0) - min(lo[2], -0.3)) / 2 + 0.35]; const b = P.length / 3; if (def.air) g = [c[0], c[2], 0, 0]; else if (apart) { const m = 0.4, a = min(lo[0], far[0]) - m, b = max(hi[0], far[1]) + m, d = min(lo[2], far[2]) - m, e = max(hi[2], far[3]) + m; g = [(a + b) / 2, (d + e) / 2, (b - a) / 2, (e - d) / 2]; }
-    if (!def.air) for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(g[0] + x * g[2], 0, g[1] + z * g[3]); k.nrm.push(0, 1, 0); k.col.push(0, 0, 0, 0); k.mat.push(0, 240, 0, 0); k.loc.push(0, 0, 0); } if (!def.air) k.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    if (!def.air) for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(g[0] + x * g[2], 0, g[1] + z * g[3]); N.push(0, 127, 0); k.col.push(0, 0, 0, 0); k.mat.push(0, 240, 0, 0); k.loc.push(0, 0, 0); } if (!def.air) k.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
     let shade = null; if (apart && !def.air) { const X = abs(Q[0]) * g[2] + abs(Q[2]) * g[3], Y = abs(S[0]) * g[2] + abs(S[2]) * g[3], cx = g[0] * Q[0] + g[1] * Q[2], cy = g[0] * S[0] + g[1] * S[2]; shade = [cx - X, cy - Y, X * 2, Y * 2]; }
     if (apart) { x0 -= 0.03; x1 += 0.03; } else { x0 = min(lo[0] - 0.03, g[0] - g[2]); x1 = max(hi[0] + 0.03, g[0] + g[2]); } const s0 = def.air || apart ? y0 - 0.03 : min(y0 - 0.03, -(g[1] + g[3]) * SP), s1 = y1 + 0.03;
-    return { pos: yield* packed(Float32Array, P), nrm: yield* packed(Int8Array, k.nrm, v => round(v * 127)), col: yield* packed(Uint8Array, k.col), mat: yield* packed(Uint8Array, k.mat), loc: yield* packed(Float32Array, k.loc), idx: yield* packed(Uint32Array, k.idx), solid, ball: [c[0], c[1], c[2], R * 1.03], ground: g, shade, rect: [x0, s0, x1 - x0, s1 - s0], top: y1, lights: k.lights, smoke: k.smoke };
+    return { pos: yield* packed(Float32Array, P), nrm: yield* packed(Int8Array, k.nrm), col: yield* packed(Uint8Array, k.col), mat: yield* packed(Uint8Array, k.mat), loc: yield* packed(Float32Array, k.loc), idx: yield* packed(Uint32Array, k.idx), solid, ball: [c[0], c[1], c[2], R * 1.03], ground: g, shade, rect: [x0, s0, x1 - x0, s1 - s0], top: y1, lights: k.lights, smoke: k.smoke };
   }
 
   const picture = (id, scale, view) => atOnce(picturing(id, scale, view));
   // The same a little at a time: yields between its steps and returns the picture. Others may draw in between, and even make it first.
   function* picturing(id, scale = 2, view = FRONT) {
     const def = typeof id === 'string' ? DEFS[id] : id, apart = view !== FRONT, key = def.id + '@' + scale + view.id; if (cache[key]) return cache[key]; if (!open()) return null;
-    const d = yield* sculpting(def, view); if (cache[key]) return cache[key]; const geo = new THREE.BufferGeometry(), A = (a, n, q) => new THREE.BufferAttribute(a, n, q);
+    const d = yield* sculpting(def, view); if (cache[key]) return cache[key]; if (!open()) return null; const geo = new THREE.BufferGeometry(), A = (a, n, q) => new THREE.BufferAttribute(a, n, q);
     geo.setAttribute('position', A(d.pos, 3)); geo.setAttribute('normal', A(d.nrm, 3, true)); geo.setAttribute('aCol', A(d.col, 4, true)); geo.setAttribute('aMat', A(d.mat, 4, true)); geo.setAttribute('aLoc', A(d.loc, 3)); geo.setIndex(A(d.idx, 1));
     const scene = new THREE.Scene(), mesh = new THREE.Mesh(geo), dirs = dirsOf(view).map(v => new THREE.Vector3(...v)), six = v => v.map(q => +q.toFixed(6)), L = d.lights.slice().sort((a, b) => b.r - a.r).slice(0, 16), all = apart ? d.solid : Infinity; mesh.frustumCulled = false; scene.add(mesh);
-    const shot = (night, rect, scale, from, n) => { const { r, u, canvas: C } = gpu, W = ceil(rect[2] * UNIT * scale), H = ceil(rect[3] * UNIT * scale), ss = min(2, 2048 / max(W, H)), w = round(W * ss), h = round(H * ss); u.uRect.value = rect; geo.setDrawRange(from, n); if (C.width < w || C.height < h) r.setSize(max(w, C.width), max(h, C.height), false); r.setViewport(0, 0, w, h); u.uNight.value = night; r.clear(); for (const m of [gpu.first, gpu.lit]) { mesh.material = m; r.render(scene, gpu.cam); }   // depth first, so hidden faces are never lit
-      const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(C, 0, C.height - h, w, h, 0, 0, W, H); return c; };
-    let day, glow = null, dark = null, i = 0, begun = 0; const shots = [() => { day = shot(0, d.rect, scale, 0, all); }, ...(apart ? [] : [() => { glow = shot(1, d.rect, scale, 0, all); }]), ...(d.shade ? [() => { dark = shot(0, d.shade, scale / 2, d.solid, d.idx.length - d.solid); }] : [])];
+    // One view of it, twice as fine as it is kept: a canvas, and what is still to do for it. What the shared canvas does not hold is drawn in parts, as to enlarge that takes 30 ms;
+    // only what is drawn less fine, being very large, needs it whole, for the parts would show.
+    const shots = [], shot = (night, rect, scale, from, n) => {
+      const W = ceil(rect[2] * UNIT * scale), H = ceil(rect[3] * UNIT * scale), ss = min(2, 2048 / max(W, H)), w = round(W * ss), h = round(H * ss), C = gpu.canvas, most = (l, c) => ss < 2 ? l : min(l, max(c, 640) & ~1), tw = most(w, C.width), th = most(h, C.height), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+      for (let v = 0; v < h; v += th) for (let l = 0; l < w; l += tw) shots.push(() => {
+        const { r, u, canvas: C } = gpu, a = min(tw, w - l), b = min(th, h - v); u.uRect.value = [rect[0] + l / w * rect[2], rect[1] + (h - v - b) / h * rect[3], a / w * rect[2], b / h * rect[3]]; geo.setDrawRange(from, n); if (C.width < a || C.height < b) r.setSize(max(a, C.width), max(b, C.height), false); r.setViewport(0, 0, a, b); u.uNight.value = night; r.clear(); for (const m of [gpu.first, gpu.lit]) { mesh.material = m; r.render(scene, gpu.cam); }   // depth first, so hidden faces are never lit
+        x.drawImage(C, 0, C.height - b, a, b, l / w * W, v / h * H, a / w * W, b / h * H);
+      }); return c;
+    };
+    const day = shot(0, d.rect, scale, 0, all), glow = apart ? null : shot(1, d.rect, scale, 0, all), dark = d.shade && shot(0, d.shade, scale / 2, d.solid, d.idx.length - d.solid); let i = 0, begun = 0;
     try {
       while (shots.length) {
         const g = open(); if (!g) return null; const { r, u } = g;
         if (g.on !== geo) {                                          // the first step, or somebody else's shadows lie there now: then all the rest at once, so that no two keep each other waiting
           g.on = geo; i = 0; begun++; u.uBall.value = d.ball; u.uGround.value = d.ground; u.uDirs.value = dirs; u.uRight.value.set(...six(view.right)); u.uUp.value.set(...six(view.up)); u.uEye.value.set(...six(view.eye)); u.uSun.value.set(...view.sun.map(q => +q.toFixed(5))); u.uApart.value = +apart; u.uLN.value = L.length; L.forEach((q, i) => { u.uLP.value.set([...q.p, q.r], i * 4); u.uLC.value.set(q.c, i * 3); });
         }
-        if (i < dirs.length) { mesh.material = g.deep; geo.setDrawRange(0, d.solid); for (const to = i + 8; i < to; i++) { const [x, y, s] = cell(i); u.uDir.value.copy(dirs[i]); g.rt.viewport.set(x, y, s, s); g.rt.scissor.set(x, y, s, s); g.rt.scissorTest = true; r.setRenderTarget(g.rt); r.clear(); r.render(scene, g.cam); } r.setRenderTarget(null); r.setScissorTest(false); } else shots.shift()();
+        if (i < dirs.length) { mesh.material = g.deep; geo.setDrawRange(0, d.solid); for (const to = i ? i + 8 : 1; i < to && i < dirs.length; i++) { const [x, y, s] = cell(i); u.uDir.value.copy(dirs[i]); g.rt.viewport.set(x, y, s, s); g.rt.scissor.set(x, y, s, s); g.rt.scissorTest = true; r.setRenderTarget(g.rt); r.clear(); r.render(scene, g.cam); } r.setRenderTarget(null); r.setScissorTest(false); } else shots.shift()();
         if (shots.length && begun < 2) yield;
       }
     } finally { geo.dispose(); }

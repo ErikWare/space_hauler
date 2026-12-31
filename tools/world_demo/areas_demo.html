@@ -9979,10 +9979,10 @@ const BldgRig = (() => {
       const base = pos.length / 3, m = MAT[sty.m], P = G.p, n = P.length / 3, lo = [9, 9, 9], hi = [-9, -9, -9];
       for (let i = 0; i < P.length; i++) { const k = i % 3; if (P[i] < lo[k]) lo[k] = P[i]; if (P[i] > hi[k]) hi[k] = P[i]; }
       const size = [0, 1, 2].map(k => hi[k] - lo[k]), ax = [0, 1, 2].sort((a, b) => size[b] - size[a]), C = typeof sty.c === 'number' ? hex(sty.c) : null, g = sty.g === undefined ? m[1] : sty.g, wear = sty.wear === undefined ? m[2] : sty.wear;
-      for (let i = 0; i < n; i++) {
-        const v = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], q = pt(f, v), r = norm(vec(f, [G.n[i * 3], G.n[i * 3 + 1], G.n[i * 3 + 2]])), c = C || hex(sty.c(v, G.uv ? G.uv[i * 2] : 0, G.uv ? G.uv[i * 2 + 1] : 0));
-        pos.push(q[0], q[1], q[2]); nrm.push(r[0], r[1], r[2]); col.push(clamp(c[0] * (j + w), 0, 255), clamp(c[1] * j, 0, 255), clamp(c[2] * (j - w), 0, 255), 255 * (G.e ? G.e[i] : 0)); mat.push(255 * g, m[0] * 16, 255 * wear, 255 * (sty.glow || 0));
-        if (m[0] === 6) loc.push((v[0] - lo[0]) / size[0] * 2 - 1, (v[1] - lo[1]) / size[1] * 2 - 1, of[2]); else loc.push(v[ax[0]] + of[0], v[ax[1]] + of[1], v[ax[2]] + of[2]);
+      const [O, X, Y, Z] = f, N = G.n; for (let i = 0; i < n; i++) {       // without a list for every point: most of the time goes here
+        const v0 = P[i * 3], v1 = P[i * 3 + 1], v2 = P[i * 3 + 2], a = N[i * 3], b = N[i * 3 + 1], d = N[i * 3 + 2], r0 = X[0] * a + Y[0] * b + Z[0] * d, r1 = X[1] * a + Y[1] * b + Z[1] * d, r2 = X[2] * a + Y[2] * b + Z[2] * d, l = hypot(r0, r1, r2) || 1, c = C || hex(sty.c([v0, v1, v2], G.uv ? G.uv[i * 2] : 0, G.uv ? G.uv[i * 2 + 1] : 0));
+        pos.push(O[0] + (X[0] * v0 + Y[0] * v1 + Z[0] * v2), O[1] + (X[1] * v0 + Y[1] * v1 + Z[1] * v2), O[2] + (X[2] * v0 + Y[2] * v1 + Z[2] * v2)); nrm.push(r0 / l, r1 / l, r2 / l); col.push(clamp(c[0] * (j + w), 0, 255), clamp(c[1] * j, 0, 255), clamp(c[2] * (j - w), 0, 255), 255 * (G.e ? G.e[i] : 0)); mat.push(255 * g, m[0] * 16, 255 * wear, 255 * (sty.glow || 0));
+        if (m[0] === 6) loc.push((v0 - lo[0]) / size[0] * 2 - 1, (v1 - lo[1]) / size[1] * 2 - 1, of[2]); else loc.push(P[i * 3 + ax[0]] + of[0], P[i * 3 + ax[1]] + of[1], P[i * 3 + ax[2]] + of[2]);
       }
       for (const i of G.i) idx.push(base + i);
     }
@@ -10827,36 +10827,44 @@ const BldgRig = (() => {
   function release() { if (!gpu) return; gpu.rt.dispose(); gpu.rt.depthTexture.dispose(); gpu.lit.dispose(); gpu.first.dispose(); gpu.deep.dispose(); gpu.r.setSize(...gpu.back, false); gpu = null; }
 
   const atOnce = job => { for (;;) { const r = job.next(); if (r.done) return r.value; } }, STEP = 6000;
-  function* packed(A, l, f) { const out = new A(l.length); for (let i = 0; i < l.length; i++) { out[i] = f ? f(l[i]) : l[i]; if (i % STEP === STEP - 1) yield; } return out; }
+  function* packed(A, l) { const out = new A(l.length); for (let i = 0; i < l.length; i += STEP) { out.set(l.slice(i, i + STEP), i); yield; } return out; }
   const sculpt = (def, view) => atOnce(sculpting(def, view));
   function* sculpting(def, view = FRONT) {                           // typed arrays, bounds and screen rectangle; runs without a DOM
     const k = yield* building(def, view === FRONT ? 0 : view.eye[0] > 0 ? 1 : -1), P = k.pos, lo = [99, 99, 99], hi = [-99, -99, -99]; let y0 = 99, y1 = -99, x0 = 99, x1 = -99; const apart = view !== FRONT, { right: Q, up: S, sun } = view, far = [99, -99, 99, -99];
     for (let i = 0; i < P.length; i += 3) { if (i % STEP === STEP - 3) yield; for (let a = 0; a < 3; a++) { lo[a] = min(lo[a], P[i + a]); hi[a] = max(hi[a], P[i + a]); } const s = P[i] * S[0] + P[i + 1] * S[1] + P[i + 2] * S[2], q = P[i] * Q[0] + P[i + 2] * Q[2]; y0 = min(y0, s); y1 = max(y1, s); x0 = min(x0, q); x1 = max(x1, q); if (apart) { const t = max(P[i + 1], 0) / sun[1], a = P[i] - sun[0] * t, b = P[i + 2] - sun[2] * t; far[0] = min(far[0], a); far[1] = max(far[1], a); far[2] = min(far[2], b); far[3] = max(far[3], b); } }
     const c = mul(add(lo, hi), 0.5); yield; let R = 0; for (let i = 0; i < P.length; i += 3) R = max(R, hypot(P[i] - c[0], P[i + 1] - c[1], P[i + 2] - c[2])); yield;
+    const N = k.nrm; for (let i = 0; i < N.length; i++) N[i] = round(N[i] * 127); yield;
     const solid = k.idx.length; let g = [(lo[0] + hi[0]) / 2 + 0.12, (min(lo[2], -0.3) + 0.35 + max(hi[2], 0)) / 2, (hi[0] - lo[0]) / 2 + 0.42, (max(hi[2], 0) - min(lo[2], -0.3)) / 2 + 0.35]; const b = P.length / 3; if (def.air) g = [c[0], c[2], 0, 0]; else if (apart) { const m = 0.4, a = min(lo[0], far[0]) - m, b = max(hi[0], far[1]) + m, d = min(lo[2], far[2]) - m, e = max(hi[2], far[3]) + m; g = [(a + b) / 2, (d + e) / 2, (b - a) / 2, (e - d) / 2]; }
-    if (!def.air) for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(g[0] + x * g[2], 0, g[1] + z * g[3]); k.nrm.push(0, 1, 0); k.col.push(0, 0, 0, 0); k.mat.push(0, 240, 0, 0); k.loc.push(0, 0, 0); } if (!def.air) k.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    if (!def.air) for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(g[0] + x * g[2], 0, g[1] + z * g[3]); N.push(0, 127, 0); k.col.push(0, 0, 0, 0); k.mat.push(0, 240, 0, 0); k.loc.push(0, 0, 0); } if (!def.air) k.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
     let shade = null; if (apart && !def.air) { const X = abs(Q[0]) * g[2] + abs(Q[2]) * g[3], Y = abs(S[0]) * g[2] + abs(S[2]) * g[3], cx = g[0] * Q[0] + g[1] * Q[2], cy = g[0] * S[0] + g[1] * S[2]; shade = [cx - X, cy - Y, X * 2, Y * 2]; }
     if (apart) { x0 -= 0.03; x1 += 0.03; } else { x0 = min(lo[0] - 0.03, g[0] - g[2]); x1 = max(hi[0] + 0.03, g[0] + g[2]); } const s0 = def.air || apart ? y0 - 0.03 : min(y0 - 0.03, -(g[1] + g[3]) * SP), s1 = y1 + 0.03;
-    return { pos: yield* packed(Float32Array, P), nrm: yield* packed(Int8Array, k.nrm, v => round(v * 127)), col: yield* packed(Uint8Array, k.col), mat: yield* packed(Uint8Array, k.mat), loc: yield* packed(Float32Array, k.loc), idx: yield* packed(Uint32Array, k.idx), solid, ball: [c[0], c[1], c[2], R * 1.03], ground: g, shade, rect: [x0, s0, x1 - x0, s1 - s0], top: y1, lights: k.lights, smoke: k.smoke };
+    return { pos: yield* packed(Float32Array, P), nrm: yield* packed(Int8Array, k.nrm), col: yield* packed(Uint8Array, k.col), mat: yield* packed(Uint8Array, k.mat), loc: yield* packed(Float32Array, k.loc), idx: yield* packed(Uint32Array, k.idx), solid, ball: [c[0], c[1], c[2], R * 1.03], ground: g, shade, rect: [x0, s0, x1 - x0, s1 - s0], top: y1, lights: k.lights, smoke: k.smoke };
   }
 
   const picture = (id, scale, view) => atOnce(picturing(id, scale, view));
   // The same a little at a time: yields between its steps and returns the picture. Others may draw in between, and even make it first.
   function* picturing(id, scale = 2, view = FRONT) {
     const def = typeof id === 'string' ? DEFS[id] : id, apart = view !== FRONT, key = def.id + '@' + scale + view.id; if (cache[key]) return cache[key]; if (!open()) return null;
-    const d = yield* sculpting(def, view); if (cache[key]) return cache[key]; const geo = new THREE.BufferGeometry(), A = (a, n, q) => new THREE.BufferAttribute(a, n, q);
+    const d = yield* sculpting(def, view); if (cache[key]) return cache[key]; if (!open()) return null; const geo = new THREE.BufferGeometry(), A = (a, n, q) => new THREE.BufferAttribute(a, n, q);
     geo.setAttribute('position', A(d.pos, 3)); geo.setAttribute('normal', A(d.nrm, 3, true)); geo.setAttribute('aCol', A(d.col, 4, true)); geo.setAttribute('aMat', A(d.mat, 4, true)); geo.setAttribute('aLoc', A(d.loc, 3)); geo.setIndex(A(d.idx, 1));
     const scene = new THREE.Scene(), mesh = new THREE.Mesh(geo), dirs = dirsOf(view).map(v => new THREE.Vector3(...v)), six = v => v.map(q => +q.toFixed(6)), L = d.lights.slice().sort((a, b) => b.r - a.r).slice(0, 16), all = apart ? d.solid : Infinity; mesh.frustumCulled = false; scene.add(mesh);
-    const shot = (night, rect, scale, from, n) => { const { r, u, canvas: C } = gpu, W = ceil(rect[2] * UNIT * scale), H = ceil(rect[3] * UNIT * scale), ss = min(2, 2048 / max(W, H)), w = round(W * ss), h = round(H * ss); u.uRect.value = rect; geo.setDrawRange(from, n); if (C.width < w || C.height < h) r.setSize(max(w, C.width), max(h, C.height), false); r.setViewport(0, 0, w, h); u.uNight.value = night; r.clear(); for (const m of [gpu.first, gpu.lit]) { mesh.material = m; r.render(scene, gpu.cam); }   // depth first, so hidden faces are never lit
-      const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(C, 0, C.height - h, w, h, 0, 0, W, H); return c; };
-    let day, glow = null, dark = null, i = 0, begun = 0; const shots = [() => { day = shot(0, d.rect, scale, 0, all); }, ...(apart ? [] : [() => { glow = shot(1, d.rect, scale, 0, all); }]), ...(d.shade ? [() => { dark = shot(0, d.shade, scale / 2, d.solid, d.idx.length - d.solid); }] : [])];
+    // One view of it, twice as fine as it is kept: a canvas, and what is still to do for it. What the shared canvas does not hold is drawn in parts, as to enlarge that takes 30 ms;
+    // only what is drawn less fine, being very large, needs it whole, for the parts would show.
+    const shots = [], shot = (night, rect, scale, from, n) => {
+      const W = ceil(rect[2] * UNIT * scale), H = ceil(rect[3] * UNIT * scale), ss = min(2, 2048 / max(W, H)), w = round(W * ss), h = round(H * ss), C = gpu.canvas, most = (l, c) => ss < 2 ? l : min(l, max(c, 640) & ~1), tw = most(w, C.width), th = most(h, C.height), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+      for (let v = 0; v < h; v += th) for (let l = 0; l < w; l += tw) shots.push(() => {
+        const { r, u, canvas: C } = gpu, a = min(tw, w - l), b = min(th, h - v); u.uRect.value = [rect[0] + l / w * rect[2], rect[1] + (h - v - b) / h * rect[3], a / w * rect[2], b / h * rect[3]]; geo.setDrawRange(from, n); if (C.width < a || C.height < b) r.setSize(max(a, C.width), max(b, C.height), false); r.setViewport(0, 0, a, b); u.uNight.value = night; r.clear(); for (const m of [gpu.first, gpu.lit]) { mesh.material = m; r.render(scene, gpu.cam); }   // depth first, so hidden faces are never lit
+        x.drawImage(C, 0, C.height - b, a, b, l / w * W, v / h * H, a / w * W, b / h * H);
+      }); return c;
+    };
+    const day = shot(0, d.rect, scale, 0, all), glow = apart ? null : shot(1, d.rect, scale, 0, all), dark = d.shade && shot(0, d.shade, scale / 2, d.solid, d.idx.length - d.solid); let i = 0, begun = 0;
     try {
       while (shots.length) {
         const g = open(); if (!g) return null; const { r, u } = g;
         if (g.on !== geo) {                                          // the first step, or somebody else's shadows lie there now: then all the rest at once, so that no two keep each other waiting
           g.on = geo; i = 0; begun++; u.uBall.value = d.ball; u.uGround.value = d.ground; u.uDirs.value = dirs; u.uRight.value.set(...six(view.right)); u.uUp.value.set(...six(view.up)); u.uEye.value.set(...six(view.eye)); u.uSun.value.set(...view.sun.map(q => +q.toFixed(5))); u.uApart.value = +apart; u.uLN.value = L.length; L.forEach((q, i) => { u.uLP.value.set([...q.p, q.r], i * 4); u.uLC.value.set(q.c, i * 3); });
         }
-        if (i < dirs.length) { mesh.material = g.deep; geo.setDrawRange(0, d.solid); for (const to = i + 8; i < to; i++) { const [x, y, s] = cell(i); u.uDir.value.copy(dirs[i]); g.rt.viewport.set(x, y, s, s); g.rt.scissor.set(x, y, s, s); g.rt.scissorTest = true; r.setRenderTarget(g.rt); r.clear(); r.render(scene, g.cam); } r.setRenderTarget(null); r.setScissorTest(false); } else shots.shift()();
+        if (i < dirs.length) { mesh.material = g.deep; geo.setDrawRange(0, d.solid); for (const to = i ? i + 8 : 1; i < to && i < dirs.length; i++) { const [x, y, s] = cell(i); u.uDir.value.copy(dirs[i]); g.rt.viewport.set(x, y, s, s); g.rt.scissor.set(x, y, s, s); g.rt.scissorTest = true; r.setRenderTarget(g.rt); r.clear(); r.render(scene, g.cam); } r.setRenderTarget(null); r.setScissorTest(false); } else shots.shift()();
         if (shots.length && begun < 2) yield;
       }
     } finally { geo.dispose(); }
@@ -16043,11 +16051,16 @@ const LandRig = (() => {
     // Seen from farther off, a square of the same size holds more land: CH / grain px of it. old: the squares of the grain before, shown until the new ones are there.
     const drop = () => { if (old) for (const c of old) reuse(c.cv); old = null; };
     function fit(k) {                                                  // k: how large the land is shown, 1 as it was painted for
-      if (old) return; const least = f => GRAINS.filter(v => v >= k * f).pop() || 1; let v = grain; if (k >= 1) v = 1; else if (v < k * 0.9) v = least(0.9); else v = min(v, least(0.94)); if (v === grain) return; grain = v; ring = null; if (squares.size) old = [...squares.values()]; squares.clear();
+      if (old) return; const least = f => GRAINS.filter(v => v >= k * f).pop() || 1; let v = grain; if (k >= 1) v = 1; else if (v < k * 0.9) v = least(0.9); else v = min(v, least(0.94)); if (v === grain) return; grain = v; ring = null; if (squares.size) { old = [...squares.values()]; coming = none; } squares.clear();
     }
-    // The shade of the trees lies as one, with spots of sun let through. veiled: a picture as it looks through the haze, as much of it as lies in this part.
+    // The shade of the trees lies as one, with spots of sun let through. hazed: pictures as they look through the haze, as much of each as lies in this part.
     const shades = soft(SIDE, ceil(SIDE / 4) + 1, () => {}), hatch = shades.getContext('2d'), spots = soft(256, 256, g => { for (let i = 0; i < 90; i++) { const x = rand(i, 1) * 256, y = rand(i, 2) * 256, n = 3 + 9 * rand(i, 3) ** 2; for (const a of [-256, 0, 256]) for (const b of [-256, 0, 256]) { if (x + a < -40 || x + a > 296 || y + b < -40 || y + b > 296) continue; g.save(); g.translate(x + a, y + b); g.scale(1, 0.5); const q = g.createRadialGradient(0, 0, 0, 0, 0, n * 1.6); q.addColorStop(0, 'rgba(0,0,0,' + (0.55 + 0.45 * rand(i, 4)) + ')'); q.addColorStop(0.55, 'rgba(0,0,0,.45)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(-n * 2, -n * 2, n * 4, n * 4); g.restore(); } } });
-    const clear = q => q.mist ? 1 - q.mist * (1.6 - 0.6 * q.mist) : 1; let mistCv = null; const veiled = (g, q, part) => { const { day, box: b } = q.pic, k = day.width / b.w, X = q.x + b.x, Y = q.y + b.y, u = max(0, floor((part.x - X) * k) - 2), v = max(0, floor((part.y - Y) * k) - 2), w = min(day.width, ceil((part.x + part.w - X) * k) + 2) - u, h = min(day.height, ceil((part.y + part.h - Y) * k) + 2) - v; if (w <= 0 || h <= 0) return; mistCv = mistCv || soft(16, 16, () => {}); if (mistCv.width < w || mistCv.height < h) { mistCv.width = max(w, mistCv.width); mistCv.height = max(h, mistCv.height); } const c = mistCv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, w, h); c.drawImage(day, u, v, w, h, 0, 0, w, h); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = 1 - clear(q); c.fillStyle = fog; c.fillRect(0, 0, w, h); g.drawImage(mistCv, 0, 0, w, h, X + u / k, Y + v / k, w / k, h / k); };
+    const clear = q => q.mist ? 1 - q.mist * (1.6 - 0.6 * q.mist) : 1; let mistCv = null;
+    function hazed(list, part) {                                     // all of them side by side on one canvas, two empty px between them, then painted from there: to paint from a canvas between two changes of it is slow
+      const all = new Map(); let x = 0, y = 0, low = 0, wide = 0; for (const q of list) { const { day, box: b } = q.pic, k = q.pic.scale || day.width / b.w, X = q.x + b.x, Y = q.y + b.y, u = max(0, floor((part.x - X) * k) - 2), v = max(0, floor((part.y - Y) * k) - 2), w = min(day.width, ceil((part.x + part.w - X) * k) + 2) - u, h = min(day.height, ceil((part.y + part.h - Y) * k) + 2) - v; if (w <= 0 || h <= 0) continue; if (x && x + w + 2 > 1024) { x = 0; y = low; } all.set(q, { k, u, v, w, h, x, y, X: X + u / k, Y: Y + v / k }); x += w + 2; low = max(low, y + h + 2); wide = max(wide, x); } if (!all.size) return all;
+      mistCv = mistCv || soft(1024, 256, () => {}); if (mistCv.width < wide || mistCv.height < low) { mistCv.width = max(wide, mistCv.width); mistCv.height = max(low, mistCv.height); } const c = mistCv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, wide, low); for (const [q, o] of all) c.drawImage(q.pic.day, o.u, o.v, o.w, o.h, o.x, o.y, o.w, o.h);
+      c.globalCompositeOperation = 'source-atop'; c.fillStyle = fog; for (const [q, o] of all) { c.globalAlpha = 1 - clear(q); c.fillRect(o.x, o.y, o.w, o.h); } return all;
+    }
     const square = (i, j) => squares.get(cell(i, j)), out = c => c.i < ring[0] || c.j < ring[1] || c.i > ring[2] || c.j > ring[3];   // ring: the squares worth keeping
     const loose = () => { if (ring) for (const [k, q] of squares) if (out(q)) { squares.delete(k); return q.cv; } return null; };   // a canvas nobody here needs
     // Works at one square: the next part of what is left to paint of it, or all. False without a graphics card.
@@ -16057,7 +16070,7 @@ const LandRig = (() => {
         const b = c.todo[0]; g.setTransform(1, 0, 0, 1, 0, 0); if (!ground(c.cv, c.x, c.y, b, S)) return false; g.save(); g.beginPath(); g.rect(...b); g.clip(); g.setTransform(S, 0, 0, S, -c.x * S, -c.y * S); const here = { x: c.x + b[0] / S, y: c.y + b[1] / S, w: b[2] / S, h: b[3] / S }, list = held.slice(); for (const q of plants.values()) if (meet(q.at, here) || q.dark && meet(q.dark, here)) list.push(q);
         const dark = list.filter(q => q.dark && q.mist !== 1 && meet(q.dark, here)), leafy = q => q.t && q.t.P.crown; for (const q of dark) if (!leafy(q)) { g.globalAlpha = clear(q) ** 2; q.pic.drawShade(g, q.x, q.y); } g.globalAlpha = 1;
         if (dark.some(leafy)) { const h = hatch; h.setTransform(1, 0, 0, 1, 0, 0); h.globalCompositeOperation = 'source-over'; h.clearRect(0, 0, shades.width, shades.height); h.setTransform(S, 0, 0, S, -c.x * S - b[0], -c.y * S - b[1]); for (const q of dark) if (leafy(q)) { h.globalAlpha = clear(q) ** 2; q.pic.drawShade(h, q.x, q.y); } h.globalAlpha = 1; h.globalCompositeOperation = 'destination-out'; h.fillStyle = h.createPattern(spots, 'repeat'); h.fillRect(here.x, here.y, here.w, here.h); g.globalAlpha = 0.86; g.drawImage(shades, 0, 0, b[2], b[3], here.x, here.y, here.w, here.h); g.globalAlpha = 1; }
-        for (const q of sorted(list.filter(q => q.mist !== 1 && meet(q.at, here)))) if (q.mist) veiled(g, q, here); else q.pic.draw(g, q.x, q.y); g.restore(); c.todo.shift();
+        const row = sorted(list.filter(q => q.mist !== 1 && meet(q.at, here))), far = hazed(row.filter(q => q.mist), here); for (const q of row) { const o = far.get(q); if (o) g.drawImage(mistCv, o.x, o.y, o.w, o.h, o.X, o.Y, o.w / o.k, o.h / o.k); else if (!q.mist) q.pic.draw(g, q.x, q.y); } g.restore(); c.todo.shift();
       } while (all && c.todo.length); return true;
     }
     // Another grain: works for up to ms at the squares in view, those first that show nothing yet. How many are left.
@@ -16119,7 +16132,7 @@ const LandRig = (() => {
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) here.push([i, j]);
         if (old) {                                                     // another grain: what shows nothing yet comes first, a little to a picture
           old = old.filter(c => { const on = meet({ x: c.x, y: c.y, w: SIDE / c.s, h: SIDE / c.s }, view); if (!on) reuse(c.cv); return on; }); old.forEach(put); const held = ([i, j]) => [[0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9], [0.5, 0.5]].every(([a, b]) => old.some(c => { const u = clamp((i + a) * N, view.x, view.x + view.w), v = clamp((j + b) * N, view.y, view.y + view.h); return u >= c.x && u <= c.x + SIDE / c.s && v >= c.y && v <= c.y + SIDE / c.s; })) ? 1 : 0;
-          coming = here.map(q => [q, held(q)]).sort((a, b) => a[1] - b[1]).map(q => q[0]); const left = sharpen(TURN); for (const q of coming) { const c = square(...q); if (c && !c.todo.length) put(c); } if (!left) drop();
+          const first = !coming.length, bare = here.map(q => [q, held(q)]).sort((a, b) => a[1] - b[1]); coming = bare.map(q => q[0]); const left = first && bare.every(q => q[1]) || sharpen(TURN); for (const q of coming) { const c = square(...q); if (c && !c.todo.length) put(c); } if (!left) drop();
         } else for (const [i, j] of here) { let c = square(i, j); if (!c || c.todo.length) { if (!bake(i, j, true)) continue; c = square(i, j); } put(c); }
         if (def.cave && hero) { const p = P.see(hero.x - x, hero.y - y); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.30 + 0.02 * sin(t * 9) * sin(t * 5.3); g.drawImage(halo(0xd8924c), x + p.x - 190, y + p.y - 120, 380, 240); g.restore(); }   // the lamp the hero carries
         falling(g, x, y, t, view); if (loop) below(g, x, y, t, view);
@@ -16904,7 +16917,7 @@ const InsideRig = (() => {
   // ── a room ──────────────────────────────────────────────────────────────
   function room(kind, { seed = 1, turn = 0, building, to, night = false, state = null } = {}) {
     const { row: plain, def } = whose(kind, building), B = read(def, turn), W = night ? { ...dressed(def.world), sky: DUSK } : dressed(def.world), SUN = LandRig.SUN, { D, H } = B, lie = lieOf(B), { w, h, F, sides, of, side, at, gone } = lie, home = state && state.home, row = home ? chosen(plain, def.world, home, F) : plain, peak = F ? F.y0 + F.H * sin(0.74) : max(...['n', 'w'].map(id => { const s = sides.find(q => q.id === id); return topOf(B, s).at(0); })) + 0.3;
-    const base = furnish(plain, B, lie, chance(seed)), plan = home ? theirs(schemeOf(plain, B, lie, base, seed), base, home, def.world) : base, air = row.air || [[0.66, 0.60, 0.56], 1];
+    const plan = home ? theirs(schemeOf(plain, B, lie, seed), home, def.world) : furnish(plain, B, lie, chance(seed)), air = row.air || [[0.66, 0.60, 0.56], 1];
     // every window lets the day in: the holes the sun falls through, a soft light at those of the tall walls
     const holes = F ? [] : sides.flatMap(s => of(s).map(q => ({ s, q }))), mid = [w * U / 2, 0, h * U / 2], key = [0, 1, 2].map(i => mid[i] + SUN[i] * 5), px = p => [p[0] / U, p[2] / U, p[1]];
     const lights = [[...px(key), night ? { r: 11, c: [1, 0.72, 0.46], k: 6 * air[1], halo: 0 } : { r: 11, c: [1, 0.95, 0.87], k: 17 * air[1], halo: 0 }], ...holes.filter(({ s, q }) => q.seen && (s.id === 'n' || s.id === 'w')).map(({ s, q }) => [...px(world(s, [q.x, q.y, 0.5])), night ? { r: 2.4, c: [0.4, 0.55, 1], k: 0.35, halo: 0 } : { r: 3, c: [0.82, 0.92, 1], k: 0.55, halo: 0 }]), ...(F ? [[w / 2, h / 2, 1.9, { r: 4, c: W.lamp, k: 1.6, halo: 0 }]] : [])];
@@ -16996,8 +17009,9 @@ const InsideRig = (() => {
   // wherever one can stand; behind others an empty place may be a corner nobody gets to. A place: { id, kind: 'small' | 'large', x, y, turn, wide: tiles along the wall, rest: which of them a narrow thing takes,
   // top: how high it may be, hides: the places on the wall behind it that a tall thing would cover } or { id, kind: 'wall', side: 'n' | 'w', along, out, up: off the wall, before a chimney }.
   const schemes = {};
-  function schemeOf(row, B, lie, base, seed) {
-    const key = [B.def.as || B.def.id.split('|')[0], B.def.world, row.size, B.turn, seed].join(); if (schemes[key]) return schemes[key];
+  const schemeOf = (...a) => { const job = scheming(...a); for (;;) { const r = job.next(); if (r.done) return r.value; } };
+  function* scheming(row, B, lie, seed) {                            // yields between its tries and returns the scheme
+    const key = [B.def.as || B.def.id.split('|')[0], B.def.world, row.size, B.turn, seed].join(); if (schemes[key]) return schemes[key]; yield; const base = furnish(row, B, lie, chance(seed)); yield;
     const { w, h, gone, side, at, sides, of } = lie, S = id => sides.find(s => s.id === id), G = ground(B, { w, h, side, at, S, of }), [many, big] = FURNISHING.SIZES[row.size - 1], n = row.stands.length, fixed = base.things.slice(0, n).map(([name, x, y, o]) => ({ P: PIECES[name], name, at: [x, y, o.turn], act: o.act })), loose = base.things.slice(n).filter(t => !PIECES[t[0]].flat), num = (x, y) => x + y * w;
     const own = new Set(fixed.flatMap(t => G.cells(t.P, t.at).map(q => num(...q)))), HIGH = 1.45, NEAR = 1.05, cellsOf = q => range2(q.wide, i => q.turn ? [q.x, q.y + i] : [q.x + i, q.y]), before = (id, cells, v) => cells.some(([x, y]) => id === 'n' ? !y && v > x - 0.35 && v < x + 1.35 : !x && v > y - 0.35 && v < y + 1.35), towers = fixed.filter(t => t.P.high > TALL).map(t => G.cells(t.P, t.at));
     const attempt = rnd => {
@@ -17019,16 +17033,18 @@ const InsideRig = (() => {
       hang(() => many - floor_.length + large(), 0.32, []);           // where there is no other room: behind a large thing, if that is not tall
       const small = floor_.length - large() + walls_.length; return { floor_, walls_, score: small * 10 + large() * 10 + 2 * walls_.length + 8 * min(2, floor_.filter(q => q.top >= HIGH && q.kind === 'large').length) + 14 * floor_.some(q => q.wide > 1), full: small >= many && large() >= big, fine: small >= many && large() >= big && floor_.some(q => q.wide > 1) && floor_.some(q => q.kind === 'large' && q.top >= HIGH) };
     };
-    let best = null; for (let i = 0; i < 60 && !(best && best.fine); i++) { const q = attempt(chance(seed * 131 + i)); if (!best || q.score > best.score) best = q; }
+    let best = null; for (let i = 0; i < 60 && !(best && best.fine); i++) { const q = attempt(chance(seed * 131 + i)); if (!best || q.score > best.score) best = q; yield; }
     const places = {}, starts = {}, all = [...best.floor_, ...best.walls_], count = { small: 0, large: 0, wall: 0 }; for (const q of all) { const { from, least, ...rest } = q, id = q.kind[0] + count[q.kind]++; places[id] = { id, ...rest }; if (from) starts[id] = [from, 0, 0]; }
     for (const p of Object.values(places)) if (p.kind === 'large') p.hides = Object.values(places).filter(q => q.kind === 'wall' && !q.out && before(q.side, cellsOf(p), q.along)).map(q => q.id);
-    return schemes[key] = { places, starts, full: best.full, size: [w, h], fixed: base.things.slice(0, n), lamp: base.hung.slice(0, 1), dome: B.dome,
+    return schemes[key] = { places, starts, full: best.full, size: [w, h], flat: base.things.slice(n).filter(t => PIECES[t[0]].flat), fixed: base.things.slice(0, n), lamp: base.hung.slice(0, 1), dome: B.dome,
       rug(name) { const P = PIECES[name], was = base.things.slice(n).find(t => PIECES[t[0]].flat); if (was && PIECES[was[0]].size + '' === P.size + '') return was.slice(1, 3).concat(was[3].turn); const c = was ? [was[1] + PIECES[was[0]].size[was[3].turn ? 1 : 0] / 2, was[2] + PIECES[was[0]].size[was[3].turn ? 0 : 1] / 2] : [w / 2, h / 2]; let top = null;
         for (const t of [0, 1]) { const [a, b] = t ? [P.size[1], P.size[0]] : P.size; for (let y = 0; y <= h - b; y++) for (let x = 0; x <= w - a; x++) { const bad = G.cells(P, [x, y, t]).filter(q => own.has(num(...q)) || gone(...q)).length, v = bad * 9 + hypot(x + a / 2 - c[0], y + b / 2 - c[1]); if (!top || v < top[0]) top = [v, x, y, t]; } } return top.slice(1); } };
   }
   // The places of a house, what stood in them when nobody had chosen yet, and whether there is a wall for curtains and pictures:
   // { places: { id: place }, starts: { id: [thing, 0, 0] }, full: as many as FURNISHING.SIZES says, dome }.
-  function places(kind, { seed = 1, turn = 0, building } = {}) { const { row, def } = whose(kind, building), B = read(def, turn), lie = lieOf(B); return schemeOf(row, B, lie, furnish(row, B, lie, chance(seed)), seed); }
+  const asked = (kind, { seed = 1, turn = 0, building } = {}) => { const { row, def } = whose(kind, building), B = read(def, turn); return [row, B, lieOf(B), seed]; }, places = (...a) => schemeOf(...asked(...a));
+  // The same looked for a little at a time, before anybody asks for them.
+  const scout = (...a) => scheming(...asked(...a));
   const pieceOf = id => PIECES[FURNISHING.THINGS[id].piece || id];
   const TALL = 0.95, isTall = q => !!q && !!FURNISHING.THINGS[q[0]] && (pieceOf(q[0]).high || 0) > TALL;
   // Can the thing stand or hang at that place of the scheme, with what is at the others?
@@ -17050,17 +17066,17 @@ const InsideRig = (() => {
     const { at } = home, floor_ = at.floor && FURNISHING.FLOORS[world][at.floor[0]], cur = at.curtains && FURNISHING.CURTAINS[world][at.curtains[0]]; return { ...row, ...(floor_ ? { floor: [F ? 'plates' : floor_[1], ...floor_.slice(2)] } : null), ...(cur ? { curtains: cur.slice(1) } : null) };
   }
   // The things of the row that never move, and the player's own.
-  function theirs(scheme, base, home, world) {
+  function theirs(scheme, home, world) {
     const LIT = HallLight.MAXL - 8, things = scheme.fixed.slice(), hung = scheme.lamp.slice(), rug = home.at.rug && FURNISHING.RUGS[world][home.at.rug[0]];
     for (const id in scheme.places) { const q = home.at[id], p = scheme.places[id]; if (!q || !fits(scheme, home.at, id, q[0])) continue; const name = FURNISHING.THINGS[q[0]].piece || q[0], o = { mine: LIT, of: q[3] }; if (p.kind === 'wall') { hung.push([name, p.along, p.side, { ...o, out: p.out, up: p.up }]); continue; } const i = pieceOf(q[0]).size[0] < p.wide ? p.rest : 0; things.push([name, p.x + (p.turn ? 0 : i), p.y + (p.turn ? i : 0), { ...o, turn: p.turn }]); }
-    if (rug) { const [x, y, t] = scheme.rug(rug[1]); things.push([rug[1], x, y, { turn: t, c: rug.slice(2) }]); } else things.push(...base.things.slice(scheme.fixed.length).filter(t => PIECES[t[0]].flat)); return { things, hung };
+    if (rug) { const [x, y, t] = scheme.rug(rug[1]); things.push([rug[1], x, y, { turn: t, c: rug.slice(2) }]); } else things.push(...scheme.flat); return { things, hung };
   }
   // On the walls: a lamp, and what else the row hangs there, clear of windows, corners and whatever tall stands below.
   function hang(row, B, { w, h, S, panes, things, cells }, rnd, mix) {
     if (B.dome) return []; const out = [], tallAt = (id, v) => things.some(t => t.P.high > 0.95 && cells(t.P, t.at).some(([x, y]) => id === 'n' ? !y && v > x - 0.35 && v < x + 1.35 : !x && v > y - 0.35 && v < y + 1.35)), room = (id, v) => v > 0.6 && v < (id === 'n' ? w : h) - 0.6 && !panes.some(q => q.id === id && v > q.a - 0.75 && v < q.b + 0.75) && !tallAt(id, v) && !out.some(q => q[2] === id && abs(q[1] - v) < 1.15);
     const spots = mix(['n', 'w'].flatMap(id => range2((id === 'n' ? w : h) * 2 - 1, i => [id, (i + 1) / 2]))), [least, most, ...pool] = row.hung, want = least + floor(rnd() * (most - least + 1)); for (const name of ['lampwall', ...mix(pool)]) { if (out.length > want) break; const s = spots.find(([id, v]) => room(id, v)); if (s) out.push([name, s[1], s[0]]); } return out;
   }
-  return { room, outside, places, fits, settle, KINDS: Object.keys(INTERIORS) };
+  return { room, outside, places, scout, fits, settle, KINDS: Object.keys(INTERIORS) };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = InsideRig;
 
@@ -19394,13 +19410,13 @@ const OVERWORLD = (() => {
     const p = w.player; let near = null; for (const [b, d] of w.doors || []) { const q = HallRig.before(d, p.x / T, p.y / T, p.vx, p.vy); if (q.far < (near ? near.far : p.act && p.act.ent === b ? NEXT : BY)) near = { b, ...q }; }
     if (!near || w.fadeDir || w.dlg || w.scene) { w.pushed = 0; if (!near && w.ahead && !w.fadeDir) { w.ahead = null; RoomRig.forget(); } return false; }
     w.pushed = steered && near.into ? (w.pushed || 0) + dt : 0; if (w.pushed > PUSH) { w.pushed = 0; enterInterior(w, w.state, near.b); return true; }
-    if (w.sculpt || !rigged()) return false; if (!idle) return true; const id = roomNow(w, near.b); if (w.ahead !== id) HallRig.keep([w.ahead = id]);
+    if (w.sculpt || !rigged()) return false; if (!idle || near.b.id === 'farmhouse' && !scouted(w, spare(ROOMY * idle) - 4)) return true; const id = roomNow(w, near.b); if (w.ahead !== id) { HallRig.keep([w.ahead = id]); return true; }   // to say what is in it is enough for one tick
     return !!(RoomRig.prepareStep(id, w.key, picScale(), spare(ROOMY * idle)) || CharRig.prepareStep(looksIn(w, near.b), spare(ROOMY * idle)));
   }
   function tickWays(steered, busy) {
     const p = w.player, { ways = {} } = w.room.plan.def, x = p.x / T, y = p.y / T, id = Object.keys(ways).find(k => !ways[k].asks && beyond(ways[k].at, x, y) <= 0);
     if (w.shut && (!ways[w.shut] || beyond(ways[w.shut].at, x, y) > 1.5 || !(steered || p.path))) w.shut = null;
-    if (id && id !== w.shut && !w.fadeDir && !w.dlg && !w.scene) goThrough(id); else if (!id && !w.fadeDir && !busy && idle && !HallLight.warm() && ((topOf(w).areas.next || {}).soon || !tickFolk(spare(3 * idle)))) tickAhead(spare(3 * idle));
+    if (id && id !== w.shut && !w.fadeDir && !w.dlg && !w.scene) goThrough(id); else if (!id && !w.fadeDir && !busy && idle && !HallLight.warm() && ((topOf(w).areas.next || {}).soon || !tickFolk(spare(3 * idle)))) tickAhead(spare(5 * idle));
   }
   const wayOf = (world, e) => areaOf(world) && (world.room.plan.def.ways || {})[e.id];
   function goThrough(id) { const from = w; Object.assign(w, { fade: 0, fadeDir: 1, swift: true, fadeMsg: '', afterFade: () => pass(from, from.room.plan.def.ways[id]) }); }
@@ -19412,8 +19428,8 @@ const OVERWORLD = (() => {
     const now = A.next && ways[A.next.way] ? A.next.way : null; let best = w.trip ? LandAreas.way(A.L, q.area, w.trip.area, id => visited(top, id), top.sv) : ids.reduce((a, b) => far(b) < far(a) ? b : a); if (!best) return; if (now && !w.trip && far(best) > far(now) - NEARER) best = now;
     if (best !== now || A.next.id !== ways[best].to) { const id = ways[best].to, old = id === A.L.home ? top : A.worlds.get(id); A.next = { id, way: best, plan: old && old.room.plan }; for (const k of [...A.worlds.keys()]) if (k !== id && k !== q.area && k !== A.L.home) leaveBehind(A, k); LandRig.forget(q.plan, ...(A.next.plan ? [A.next.plan] : [])); }
     const N = A.next, soon = far(best) < SOON + (N.soon ? 5 : 0); if (N.soon !== soon) { N.soon = soon; N.ready = false; const r = !soon && N.plan && LandRig.ready(N.plan); if (r) r.shrink(0, 0, 0, 0); } if (N.ready) return; const t0 = performance.now(), late = () => performance.now() - t0 > ms;
-    if (!N.plan) { N.run = N.run || LandRig.planning(defOf(top, N.id), standingAway(top, N.id)); do { const r = N.run.next(); if (r.done) { N.plan = r.value; N.run = null; } } while (!N.plan && !late()); if (!N.plan || late()) return; }
-    if (N.id !== A.L.home && !A.worlds.has(N.id)) { A.worlds.set(N.id, areaWorld(top, N.id, N.plan)); return; }
+    if (!N.plan) { N.run = N.run || LandRig.planning(defOf(top, N.id), standingAway(top, N.id)); do { const r = N.run.next(); if (r.done) { N.plan = r.value; N.run = null; } } while (!N.plan && !late()); return; }
+    if (N.id !== A.L.home && !A.worlds.has(N.id)) { if (ms < 4 * idle && (N.wait = (N.wait || 0) + 1) < 20) return; A.worlds.set(N.id, areaWorld(top, N.id, N.plan)); return; }
     const k = Math.min(1, closer(N.plan)), z = N.plan.zoom * k, [ax, ay] = N.plan.def.ways[ways[N.way].into].out; if (!rigged() || !LandRig.prepareStep(N.plan, picScale() * N.plan.zoom, ms, soon ? CONFIG.W / z : 0, CONFIG.H / z, { x: ax, y: ay }, k * ROUGH)) N.ready = true;
   }
   // Out of reach: what can be made again goes, so that a long walk weighs no more than a short one.
@@ -19475,7 +19491,7 @@ const OVERWORLD = (() => {
   // ── how often open land is drawn ──
   // tick() runs with every frame of the screen, a picture is drawn when it is due: 30 a second while anybody walks or anything
   // happens, 12 while only water, smoke and breath move, 15 while others walk and it is seen from far off. Whoever owns the canvas asks before wiping it. Elsewhere always.
-  const LIVELY = 1000 / 30, QUIET = 1000 / 12, STROLL = 1000 / 15, EARLY = 5, FULL = 9; let drawnLast = -1e9, idle = 1, began = 0; const spare = ms => Math.min(ms, FULL - (performance.now() - began));   // ms; EARLY: a frame of the screen this much too soon will do; FULL: once a tick has taken this long what can wait does wait (spare)
+  const LIVELY = 1000 / 30, QUIET = 1000 / 12, STROLL = 1000 / 15, EARLY = 5, FULL = 11; let drawnLast = -1e9, idle = 1, began = 0; const spare = ms => Math.min(ms, FULL - (performance.now() - began));   // ms; EARLY: a frame of the screen this much too soon will do; FULL: once a tick has taken this long what can wait does wait (spare)
   // idle: how much of what can wait (people, rooms, ground and areas to come) is done with this frame: 0 in one that is drawn, twice as much in one that is not, 1 where every one is drawn.
   function due(t) {
     if (w && w.room && w.fade >= 1 && w.sculpt) { if (w.dark) { idle = 2.5; return false; } w.dark = true; idle = 0; return true; }   // the dark is drawn once, then all time goes to what comes after it
@@ -19634,12 +19650,18 @@ const OVERWORLD = (() => {
     const at = b.id === 'farmhouse' && world.sv.home && world.sv.home.at; if (!at || !at.door && !at.roof) return id; const { PIECES } = LandPieces, [door, roof] = ['door', 'roof'].map(k => at[k] && FURNISHING.COLOURS[at[k][0]][1]), name = [id, world.key, door || '', roof || ''].join('|');
     if (!PIECES[name]) PIECES[name] = { ...PIECES[id], model: BldgRig.painted(LandPieces.modelOf(id, 0, world.key), door, roof, FURNISHING.ALSO[world.key]) }; return name;
   }
-  function placesOf(world, more) {
-    const top = topOf(world), b = { ...top.byId.farmhouse, ...more }, [q] = LandAreas.stand(b, top.def.set, { ...b.turned }), [kind, seed] = TOWN_ROOMS.every.farmhouse[top.sv.house - 1]; return InsideRig.places(kind, { seed, turn: turnOf(b), building: LandPieces.modelOf(q.id, 0, top.key) });
+  function houseOf(world, more) {
+    const top = topOf(world), b = { ...top.byId.farmhouse, ...more }, [q] = LandAreas.stand(b, top.def.set, { ...b.turned }), [kind, seed] = TOWN_ROOMS.every.farmhouse[top.sv.house - 1]; return [kind, { seed, turn: turnOf(b), building: LandPieces.modelOf(q.id, 0, top.key) }];
+  }
+  const placesOf = (world, more) => InsideRig.places(...houseOf(world, more)), SMALL = { model: null }, movesOver = world => { const { sv } = world, H = sv.home; return !!H && !H.grown && sv.house > 1 && topOf(world).byId.farmhouse.small; };
+  // Its places take up to 80 ms to look for: done a little at a time while he comes to the door, in steps of up to 7 ms at a slow phone's pace. True once they are known.
+  function scouted(world, ms) {
+    const { sv } = world, t0 = performance.now(); if (!sv.home || world.scouted === sv.house) return true; const run = world.scout = world.scout || (function* () { const { house } = sv; if (movesOver(world)) yield* InsideRig.scout(...houseOf(world, SMALL)); yield* InsideRig.scout(...houseOf(world)); return house; })();
+    do { const r = run.next(); if (r.done) { world.scout = null; world.scouted = r.value; } } while (world.scout && performance.now() - t0 < ms); return !world.scout;
   }
   // His home as it is now. One furnished while the house outside stayed small (no `grown`) moves over the first time he comes to its door.
   function homeNow(world) {
-    const { sv } = world, H = sv.home; if (H && !H.grown && sv.house > 1 && topOf(world).byId.farmhouse.small) { const by = moveHome(world, placesOf(world, { model: null })); if (by) say(by, '#ffd24a', 4); } return H;
+    const H = world.sv.home; if (movesOver(world)) { const by = moveHome(world, placesOf(world, SMALL)); if (by) say(by, '#ffd24a', 4); } return H;
   }
   // All he has at home into the house as it stands now, out of the one with the places `was`. Says what found no place there.
   function moveHome(world, was) {
