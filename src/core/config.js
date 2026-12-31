@@ -652,15 +652,16 @@ const CONFIG = {
     outer: [2, 4], reach: 13000,   // so many outer places, at most so far from the main one
     near: 10000,                   // space belongs to the sector of the nearest outpost, if that is nearer than this
     help: 14000, calm: 30,         // a place in a fight calls those that near, each sends half of its ships; after so many seconds without a fight they go home
-    // from: the lowest danger at the main outpost. squads of the usual size at it (spawn, below), of ships so many dangers stronger (grade).
+    // from: the lowest danger at the main outpost. squads of the usual size at it (spawn, below)
+    // grade: its ships are of so many dangers more than the place itself; outer: the same for the outer places
     // lock: seconds its guards need to aim when they first see the ship, time to turn back; their platform does not fall while one of them lives
     // yard: seconds until an outer place that stands sends the main one a new ship, while that has less than one squad; none: never
     // credits, finds: earned once, when all of it is the player's. finds: [tier, base]; no base: any that junk holds
     kinds: [
       { from: 1, name: "OPEN", squads: 0, credits: 500, finds: [["rare"]] },   // the garrison of any outpost
-      { from: 3, name: "HELD", squads: 0, yard: 240, credits: 1500, finds: [["rare"], ["unique"]] },
+      { from: 3, name: "HELD", squads: 0, grade: -1, outer: -1, yard: 200, credits: 1500, finds: [["rare"], ["unique"]] },
       { from: 5, name: "STRONGHOLD", squads: 2, yard: 45, lock: 3, credits: 4000, finds: [["unique"], ["unique"]] },
-      { from: 7, name: "CITADEL", squads: 3, grade: 2, yard: 15, lock: 6, credits: 12000, finds: [["elite"]] },
+      { from: 7, name: "CITADEL", squads: 3, grade: 2, yard: 60, lock: 6, credits: 12000, finds: [["elite"]] },
     ],
     back: { after: 3600, warn: 240 },   // s of play: so long after it was cleared its old owner attacks one outer place, once; and how long before they are there the player hears of it
   },
