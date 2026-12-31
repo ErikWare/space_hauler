@@ -32,17 +32,25 @@ const avg = (a, f) => a.reduce((n, x) => n + f(x), 0) / (a.length || 1), mid = (
 const N = (s, k) => sum(s.areas.map(a => a.n[k] || 0));   // so many of a thing in all areas
 const used = a => sum(Object.keys(a.n).map(k => a.n[k] * THINGS[k].draw));
 
+const PRICE = id => G.RECIPES.find(r => r.id === id).sell;
 // ── what people earn themselves, gold an hour ──
-function flying(ship) {
-  const S = SHIPS[ship], jobs = G.jobs.filter(j => j.danger <= S.danger), one = j => { const q = G.spoils[j.danger]; return j.pay * (1 - S.lost) - j.way * G.flight.gold + j.fight * q.ships * (q.bounty + q.finds * ASSUME.sold); };
+// flat: as it was before SH-116, when every job paid 1,400 to 3,200 whatever its danger.
+function flying(ship, flat) {
+  const S = SHIPS[ship], jobs = G.jobs.filter(j => j.danger <= S.danger).map(j => flat ? { ...j, pay: j.pay * 2300 / mid(G.bands[j.danger]) } : j), one = j => { const q = G.spoils[j.danger]; return j.pay * (1 - S.lost) - j.way * G.flight.gold + j.fight * q.ships * (q.bounty + q.finds * ASSUME.sold); };
   const secs = j => ASSUME.desk + ASSUME.search + j.way / G.flight.speed + j.fight * S.fight;
   return { hour: 3600 * avg(jobs, one) / avg(jobs, secs), job: avg(jobs, one), mins: avg(jobs, secs) / 60 };
+}
+// Hours a flyer who only saves up needs to the second ship, and what he earns in ten hours, buying each ship as soon as he can.
+function career(flat) {
+  let left = 10, all = 0, first = 0; SHIPS.forEach((S, i) => { const next = SHIPS[i + 1], hour = flying(i, flat).hour, t = Math.min(left, next ? G.HULLS[next.hull].cost.credits / hour : left); if (!i) first = t; left -= t; all += t * hour; }); return { first, all };
 }
 // One harvest after the other on every bed by hand, nights slept through; the crop that pays best. dry: beds without a sprinkler or irrigation.
 function handwork(s) {
   const L = s.tools, h = G.hand[L], far = s.plots.filter(p => p.homestead), beds = G.beds.home + sum(s.plots.map(p => p.beds)), dry = Math.max(0, beds - s.home.sprinkler * 8 );
   return Math.max(...G.CROPS.map(k => { const c = G.SEEDS[k], work = beds * (h.plant + h.harvest) + dry * c.days * (h.water + ASSUME.refill / G.CAN_HOLDS[L - 1]);
-    const secs = work / ASSUME.hands + c.days * ASSUME.night + ASSUME.trade + far.length * ASSUME.away * (c.days + 1); return 3600 * beds * ((c.n + 1 + G.LUCK) * c.sell - c.cost) / secs; }));
+    // A day lasts until the bed takes you; what the beds leave of it goes on trees or rocks, sold as planks or bricks: what pays more. There are enough of both on Mira (1,140 and 369, back in 3 and 4 nights).
+    const busy = work / ASSUME.hands + ASSUME.trade + far.length * ASSUME.away * (c.days + 1), idle = Math.max(0, c.days * G.daylight - busy);
+    return 3600 * (beds * ((c.n + 1 + G.LUCK) * c.sell - c.cost) + idle * Math.max(PRICE('plank') / unitSecs('wood', L), PRICE('brick') / unitSecs('stone', L)) / 2) / (busy + idle + c.days * ASSUME.night); }));
 }
 const nodeSecs = (node, L) => (Math.max(1, G.NODES[node].hits - L + 1) * G.WORK_GAP + ASSUME.step) / ASSUME.hands;
 const unitSecs = (k, L) => { const node = { wood: 'tree', stone: 'rock', ore: 'ore', crystal: 'crystal' }[k]; return nodeSecs(node, L) / mid(G.NODES[node].n) + (k === 'ore' || k === 'crystal' ? ASSUME.cave : 0); };
@@ -50,7 +58,7 @@ const unitSecs = (k, L) => { const node = { wood: 'tree', stone: 'rock', ore: 'o
 // ── what an area works, gold a day of work ──
 const CROP = G.CROPS.map(k => { const c = G.SEEDS[k]; return { k, day: LAND.field * (c.n * c.sell - c.cost) / c.days, gross: LAND.field * c.n * c.sell / c.days, more: LAND.field * c.sell / c.days }; }).sort((a, b) => b.day - a.day)[0];
 const DISH = G.RECIPES.filter(r => r.home === 'mira' && r.id.startsWith('stew')).map(r => r.sell / sum(Object.keys(r.need).map(k => r.need[k] * G.SEEDS[k].sell)))[0];
-const PET = G.GOODS[G.ANIMALS.mira.good].sell - G.SEEDS[G.feedOf('mira')[0]].sell, CUT = LAND.makes.wood / 2 * G.RECIPES.find(r => r.id === 'plank').sell + LAND.makes.stone / 2 * G.RECIPES.find(r => r.id === 'brick').sell;
+const PET = G.GOODS[G.ANIMALS.mira.good].sell - G.SEEDS[G.feedOf('mira')[0]].sell, CUT = LAND.makes.wood / 2 * PRICE('plank') + LAND.makes.stone / 2 * PRICE('brick');
 function works(s) {
   const n = k => N(s, k), fields = Math.min(n('irrigation'), n('collector')), homes = 2 * n('cottage') + 6 * n('townhouse'); let hands = homes; const manned = k => { const m = Math.min(n(k), Math.floor(hands / THINGS[k].staff)); hands -= m * THINGS[k].staff; return m; };
   const market = manned('market'), inn = manned('inn'), shop = manned('shop'), workshop = manned('workshop'), v = LAND.guests;
@@ -123,7 +131,7 @@ const k0 = v => Math.round(v).toLocaleString('en-US'), h = v => v.toFixed(1), ro
 const runs = PLAYERS.map(play), [fly, half, farm] = runs, claimed = r => r.marks[1].t;
 title('Assumptions'); console.log(JSON.stringify(ASSUME).replace(/[{}"]/g, '').replace(/,/g, '  '));
 console.log('A day of work: ' + LAND.workDay + ' min of play; stores hold ' + LAND.store + ' days = ' + LAND.store * LAND.workDay + ' min. Crop of the machines: ' + CROP.k + '. No luck, no rain, no friends\' prices; orders, finds in the wild and story pay are left out.');
-console.log('Job bands offered by the ten stations: ' + JSON.stringify(G.bands) + ' (1 and 2 are never offered). Seconds a bed: planting ' + G.hand[1].plant.toFixed(2) + ', watering ' + G.hand[1].water.toFixed(2) + ', harvest ' + G.hand[1].harvest.toFixed(2) + ', measured in the game.');
+console.log('Jobs offered by the ten stations, by stars: ' + JSON.stringify(G.stars) + '. Seconds a bed: planting ' + G.hand[1].plant.toFixed(2) + ', watering ' + G.hand[1].water.toFixed(2) + ', harvest ' + G.hand[1].harvest.toFixed(2) + ', measured in the game.');
 row('A ship', 'price', 'danger', 'min a job', 'gold a job', 'an hour'); SHIPS.forEach((S, i) => { const f = flying(i); row(S.hull, k0((G.HULLS[S.hull].cost || {}).credits || 0), 'to ' + S.danger, h(f.mins), k0(f.job), k0(f.hour)); });
 row('By hand on the farm', 'beds', 'tools', 'an hour'); { const s = empty(); for (const [n, t] of [[0, 1], [1, 1], [2, 2], [4, 3]]) { s.plots = G.beds.plots.slice(0, n); s.tools = t; row('', G.beds.home + sum(s.plots.map(q => q.beds)), t, k0(handwork(s))); } }
 title('Income at each stage (gold an hour of play = own work + land; a day of work; the stores when full; the workshops\' wood and stone not counted)'); row('', 'own work', 'land', 'together', 'a day away', '3 days away');
@@ -168,6 +176,8 @@ STAGES.forEach((g, i) => { const a = fly.marks[i + 1], b = farm.marks[i + 1]; if
   go({ st: 0, n: {} }, { gold: 0, wood: 0, stone: 0, ore: 0, crystal: 0 }, 6); ck(worst <= 0, 'building and tearing down never makes gold or materials (every order of 6 steps)');
   ck(G.STALLS * G.ANIMAL_PRICE < THINGS.barn.gold, 'a barn costs more than its animals alone'); }
 ck(G.CROPS.every(k => G.SEEDS[k].cost < G.SEEDS[k].n * G.SEEDS[k].sell), 'every crop pays for its seed'); ck(!Object.values(THINGS).some(t => t.gold != null && !(t.gold > 0)), 'nothing is free');
+{ const now = career(), was = career(true), late = now.first / was.first, sum10 = now.all / was.all; ck(late <= 1.2, 'the first better ship comes at most a fifth later than with one pay for all jobs (' + now.first.toFixed(2) + ' h, was ' + was.first.toFixed(2) + ')'); ck(Math.abs(sum10 - 1) <= 0.15, 'ten hours of jobs bring what they did, give or take 15 % (' + k0(now.all) + ', was ' + k0(was.all) + ')');
+  const by = Object.keys(G.bands).map(d => mid(G.bands[d])); ck(by.every((m, i) => !i || m > by[i - 1]), 'a more dangerous job pays more'); }
 const all = new Set(runs.flatMap(r => [...r.bought])); ck(Object.keys(THINGS).every(k => all.has(k)), 'every thing is bought by somebody' + Object.keys(THINGS).filter(k => !all.has(k)).map(k => ', not: ' + k).join(''));
 for (const k in less) { const most = THINGS[k].luxury ? 40 : 10; ck(less[k].back > 0 && less[k].back <= most, THINGS[k].name + ' is worth its power: back within ' + most + ' h (' + h(less[k].back) + ')'); }
 { const most = Math.max(...alone), best = Math.max(...mixes); ck(best >= most, 'no area of one kind alone beats a mixed one (' + k0(most) + ' against ' + k0(best) + ')'); ck(trade > five && trade < 1.5 * five, 'a town beside farms earns more than farms alone, and not half as much again (' + k0(trade) + ' against ' + k0(five) + ')'); }
