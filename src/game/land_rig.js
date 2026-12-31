@@ -17,6 +17,8 @@
 //         woods           [[x0, y0, x1, y1, how thick 0..1, [pieces], room], ...]: grown by chance on free grass, `room` tiles off
 //                         every way; pieces of the bank (reeds) grow in the water along it. A 7th value of 1: what grows can be taken away, as a
 //                         thing with a `find` of the kind its piece names (node)
+//         clear           [[x0, y0, x1, y1], ...]: where none of it grows · salt: a number that makes it fall otherwise than elsewhere
+//         airy            1: none of it shuts in a spot of open ground; `ways` (land_areas.js) say where one comes in
 //         outlook         [x, y, radius, zoom, up]: a spot from which the view widens, and lifts by `up` px
 //   plan  gaze(x, y)      { up, zoom } of the view there: near the mountains it lifts, so that they show
 //         open            under the sky, so the player may look from nearer and farther
@@ -80,24 +82,32 @@ const LandRig = (() => {
   function* planning(def, placed = []) {
     const { w, h, rows, top = 1.2, stairs = [], rim = 0 } = def, code = (x, y) => rows[clamp(y, 0, h - 1)][clamp(x, 0, w - 1)], stair = (x, y) => stairs.find(q => x >= q[0] && y >= q[1] && x <= q[2] && y <= q[3]);
     const upper = (x, y) => code(x, y) === '^' && !stair(x, y), bridge = (x, y) => code(x, y) === '=', rock = (x, y) => code(x, y) === '#', crag = crags(def, upper, rock), streams = reaches(def.streams, 1), ways = reaches(def.paths.map(q => q.slice(1)), 2), wet = (x, y) => !bridge(x, y) && !rock(x, y) && streams(x + 0.5, y + 0.5, 0.1);
-    const kind = new Array(w * h), solid = new Uint8Array(w * h), i = (x, y) => y * w + x, inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
+    const kind = new Array(w * h), solid = new Uint8Array(w * h), i = (x, y) => y * w + x, inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h, each = (t, f) => { for (let v = t.y0; v < t.y1; v++) for (let u = t.x0; u < t.x1; u++) if (inside(u, v)) f(i(u, v)); };
     const kindAt = (x, y) => {
       if (rock(x, y) || crag(x + 0.5, y + 0.5) > 0.12) return 'rock'; const up = upper(x, y), edge = up && [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1]].some(([a, b]) => !upper(x + a, y + b) && !stair(x + a, y + b)), way = [0, 0]; ways(x + 0.5, y + 0.5, 0, n => { way[+(def.paths[n][0] === 'stone')] = 1; });
       return edge ? 'cliff' : wet(x, y) ? 'water' : bridge(x, y) || stair(x, y) || way[1] ? 'stone' : way[0] ? 'dirt' : code(x, y) === 'f' ? 'field' : 'grass';
     };
     for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) { const k = kind[i(x, y)] = kindAt(x, y); solid[i(x, y)] = +(k === 'cliff' || k === 'water' || k === 'rock'); } yield; }
-    const known = (x, y) => inside(x, y) ? kind[i(x, y)] : kindAt(x, y), list = def.things.slice(), held = new Set(); for (const [id, x, y] of list) { const P = PIECES[id], [a, b] = P.size, r = max(a, b); for (let v = y - r; v <= y + r; v++) for (let u = x - r; u <= x + r; u++) held.add(spot(u, v)); }
+    const known = (x, y) => inside(x, y) ? kind[i(x, y)] : kindAt(x, y), list = def.things.slice(), held = new Set(), salt = def.salt || 0; for (const [x0, y0, x1, y1] of def.clear || []) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) held.add(spot(x, y)); for (const [id, x, y] of list) { const P = PIECES[id], [a, b] = P.size, r = max(a, b); for (let v = y - r; v <= y + r; v++) for (let u = x - r; u <= x + r; u++) held.add(spot(u, v)); }
     // a ledge a tree can stand on, and be seen on
     const ledge = (x, y) => { const h = crag(x, y); if ([[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].some(([a, b]) => abs(crag(x + a, y + b) - h) > 0.34)) return false; if (streams(x, y, 0.8)) return false; for (let k = 0.4; k < 7; k += 0.4) if (crag(x + V.eye[0] * k / U, y + V.eye[2] * k / U) > h + V.eye[1] * k + 0.1) return false; return true; };
     // between what grows and whatever stands beside it there is always a way through, or none that looks like one
     const WAY = 0.45, trunks = new Map(), around = (x, y, f) => { for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) if ((u || v) && f(x + u, y + v, hypot(u, v) / 2)) return true; return false; };
     for (const q of placed) { const t = thingOf(q.id, q.x, q.y, q.o, 0); for (let v = t.y0; v < t.y1; v++) for (let u = t.x0; u < t.x1; u++) { held.add(spot(u, v)); if (!t.P.walk) trunks.set(spot(u, v), t.P.girth || 0.5); } }
     for (const [n, [x0, y0, x1, y1, thick, pieces, room = 0.8, take]] of (def.woods || []).entries()) for (let y = y0; y <= y1; y++) { for (let x = x0; x <= x1; x++) {
-      const k = spot(x, y); if (rand(k, n + 20) > thick || held.has(k)) continue; const id = pieces[floor(rand(k, n + 40) * pieces.length)], bank = PIECES[id].bank, on = known(x, y); if ((on === 'rock' ? !PIECES[id].crag || rock(x, y) || !ledge(x + 0.5, y + 0.5) : on !== (bank ? 'water' : 'grass')) || (bank && upper(x, y)) || ways(x + 0.5, y + 0.5, room)) continue;
+      const k = spot(x, y); if (rand(k, n + 20 + salt) > thick || held.has(k)) continue; const id = pieces[floor(rand(k, n + 40 + salt) * pieces.length)], bank = PIECES[id].bank, on = known(x, y); if ((on === 'rock' ? !PIECES[id].crag || rock(x, y) || !ledge(x + 0.5, y + 0.5) : on !== (bank ? 'water' : 'grass')) || (bank && upper(x, y)) || ways(x + 0.5, y + 0.5, room)) continue;
       if (bank && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => known(x + a, y + b) === 'grass')) continue; const g = PIECES[id].walk ? 0 : PIECES[id].girth; if (g && inside(x, y) && around(x, y, (u, v, d) => (inside(u, v) && solid[i(u, v)] ? d : 9) - g < WAY || hypot(u - x, v - y) - g - (trunks.get(spot(u, v)) ?? -9) < WAY)) continue;
       held.add(k); if (g) trunks.set(k, g); const N = take && inside(x, y) && PIECES[id].node; list.push(N ? [id, x, y, { find: { kind: 'node', ...N } }] : [id, x, y]);
     } yield; }
+    if (def.airy) yield* air(list, def.things.length);
     const joined = new Set(list.filter(q => PIECES[q[0]].joins).map(q => q[0] + spot(q[1], q[2]))), beside = (id, x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].reduce((m, [a, b], k) => m + (joined.has(id + spot(x + a, y + b)) << k), 0);
+    // Takes away whatever grew (from list[n] on) between open ground and a way in: tile by tile, until all of it can be walked to.
+    function* air(list, n) {
+      const shut = solid.slice(), grew = new Map(), near = k => [k % w && k - 1, k % w < w - 1 && k + 1, k >= w && k - w, k < w * (h - 1) && k + w].filter(q => q !== false); list.forEach(([id, x, y, o], m) => { if (!PIECES[id].walk) each(thingOf(id, x, y, o, 0), k => { shut[k] = 1; if (m >= n) grew.set(k, m); }); });
+      const seen = new Uint8Array(w * h), todo = Object.values(def.ways).map(q => i(...q.out)), gone = new Set(); todo.forEach(k => { seen[k] = 1; }); const flood = () => { while (todo.length) for (const k of near(todo.pop())) if (!seen[k] && !shut[k]) { seen[k] = 1; todo.push(k); } }; flood(); yield;
+      for (let more = true; more;) { more = false; let deep = null; for (const [k, m] of grew) { if (gone.has(m)) continue; const l = near(k); if (!l.some(q => !shut[q] && !seen[q])) continue; if (!l.some(q => seen[q])) { deep = [k, m]; continue; } gone.add(m); shut[k] = 0; seen[k] = 1; todo.push(k); flood(); more = true; } if (!more && deep) { gone.add(deep[1]); shut[deep[0]] = 0; more = true; } yield; }   // deep: behind more than one tree
+      if (gone.size) { const keep = list.filter((q, m) => !gone.has(m)); list.length = 0; list.push(...keep); }
+    }
     // One thing where it stands: its tiles, its box in px and its kind; what it is on lifts it.
     function thingOf(id, x, y, o = {}, many) {
       const P = PIECES[id], [a, b] = P.size, left = P.left || 0, q = o.turn ? 1 : 0, x0 = q ? x - b + 1 : x - left, x1 = q ? x + 1 : x - left + a, y0 = q ? y - (a - left - 1) : y - b + 1, y1 = q ? y + left + 1 : y + 1, in_ = P.in || 0, F = P.foot || [0, b];   // foot: the rows it really takes, from its back
@@ -105,7 +115,6 @@ const LandRig = (() => {
       const at = P.mid ? { x: (x0 + x1) / 2 * T, y: (y0 + y1) / 2 * T } : q ? { x: (x + 1) * T, y: (y + 0.5) * T } : { x: (x + 0.5) * T, y: (y + 1) * T };   // where the model's own middle lies
       return { id, o, P, q, at, box, many: o.kind === undefined ? many : o.kind, x0, y0, x1, y1, door: P.walk ? [x, y] : q ? [x + 1, y] : [x, y + 1] };
     }
-    const each = (t, f) => { for (let v = t.y0; v < t.y1; v++) for (let u = t.x0; u < t.x1; u++) if (inside(u, v)) f(i(u, v)); };
     // What the walker bumps into, in px: small round things by their girth, a fence by its rails, houses whole.
     const shapeOf = t => { const g = t.P.girth, b = t.box, m = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; return g && !t.P.joins ? [[m.x, m.y, m.x, m.y, g * T]] : t.P.joins ? [[m.x, m.y, m.x, m.y, g * T], ...[[1, 0], [-1, 0], [0, 1], [0, -1]].filter((_, k) => t.many >> k & 1).map(([a, c]) => [min(m.x, m.x + a * T / 2), min(m.y, m.y + c * T / 2), max(m.x, m.x + a * T / 2), max(m.y, m.y + c * T / 2), g * T])] : [[b.x0, b.y0, b.x1, b.y1, 0]]; };
     const stands = new Map(), all = []; for (const [n, [id, x, y, o]] of list.entries()) { const P = PIECES[id], t = Object.assign(thingOf(id, x, y, o, P.joins ? beside(id, x, y) : floor(rand(n + 7, def.seed || 1) * (P.many || 1))), { n, X: x, Y: y }); all.push(t); if (!P.walk && !t.o.find) { const s = shapeOf(t); each(t, k => { solid[k] = 1; stands.set(k, s); }); } if (n % 64 === 63) yield; }
@@ -251,7 +260,7 @@ const LandRig = (() => {
   const { PIECES, crop, modelOf } = LandPieces, picture = (id, many, q, world, S) => BldgRig.picture(modelOf(id, many, world), S, VIEWS[q]);
 
   // ── on the screen ───────────────────────────────────────────────────────
-  const CH = 160, GRAINS = [1, 0.9, 0.8, 0.7, 0.6], TURN = 9, NEAR = 0.6, WET = 0.2, HERO = 68, E = 1e-3;          // side of a square of the picture, px; how fine it may be painted; ms a picture spends on another grain; how much of one beyond the screen is kept ready, less while a neighbour is painted too; how far the water lies below the banks
+  const CH = 160, GRAINS = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.36], TURN = 9, NEAR = 0.6, WET = 0.2, HERO = 68, E = 1e-3;          // side of a square of the picture, px; how fine it may be painted; ms a picture spends on another grain; how much of one beyond the screen is kept ready, less while a neighbour is painted too; how far the water lies below the banks
   const soft = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; }, radial = (g, w, h, stops) => { g.setTransform(w / 2, 0, 0, h / 2, w / 2, h / 2); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (const [t, c] of stops) q.addColorStop(t, c); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); };
   // Whoever takes less floor than a wall or a thing lies wholly behind it, or beside it: 1 a first, -1 b first, 0 either.
   const order = (a, b) => { const ab = a.x1 <= b.x0 + E || a.y1 <= b.y0 + E, ba = b.x1 <= a.x0 + E || b.y1 <= a.y0 + E; return ab === ba ? 0 : ab ? 1 : -1; }, meet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -405,7 +414,7 @@ const LandRig = (() => {
     for (let j = i0(p.y, -H * 0.6); j <= i0(p.y, H * 0.6); j++) for (let i = i0(p.x, -W * 0.6); i <= i0(p.x, W * 0.6); i++) if (!r.square(i, j)) { r.bake(i, j, true); if (late()) return 1; } work.all = name; return 0;
   }
   const ready = P => { const w = works.get(P); return w ? w.r : null; };
-  function forget(...keep) { for (const [P, w] of works) if (!keep.includes(P)) { works.delete(P); if (w.r) { for (const c of w.r.squares.values()) reuse(c.cv); w.r.squares.clear(); w.r.free(); } } if (!keep.length) { for (const c of pool) c.width = 0; pool.length = 0; gpu = null; } }
+  function forget(...keep) { for (const [P, w] of works) if (!keep.includes(P)) { works.delete(P); if (w.r) { for (const c of w.r.squares.values()) reuse(c.cv); w.r.squares.clear(); w.r.free(); } } if (keep.length && [...works.values()].every(w => w.r)) { const used = new Set([...works.values()].flatMap(w => w.r.pics)); BldgRig.forget(p => p.def.passing && !used.has(p)); } if (!keep.length) { for (const c of pool) c.width = 0; pool.length = 0; gpu = null; } }
   // All the pictures there are: of every land worked at, and those of the things on them, which they share.
   function bytes() { let n = 0; const pics = new Set(); for (const { r } of works.values()) if (r) { n += r.bytes; for (const p of r.pics) pics.add(p); } for (const p of pics) n += p.bytes; for (const c of pool) n += c.width * c.height * 4; return n; }
   return { plan: (def, placed) => !placed && [...works.keys()].find(P => P.def === def) || plan(def, placed), planning, bytes, picture, sorted, turn, prepareStep, ready, forget, GROUNDS, VIEWS, SUN, CH };
