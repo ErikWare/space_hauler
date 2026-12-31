@@ -11,7 +11,7 @@
 //                                  used, the way out and each of them stay within reach with all of them standing there
 const TownRooms = (() => {
   'use strict';
-  const made = {}, rows = (world, b) => { if (b.met) { const { room } = WAYSIDE[b.met.id]; return room ? [[room, b.met.seed]] : null; } const own = { ...TOWN_ROOMS.every, ...TOWN_ROOMS[world] }; return own[b.id] || (b.use === 'bed' && own.bed) || null; };
+  const made = {}, rows = (world, b) => { if (b.met) { const { room } = b.met.row; return room ? [[room, b.met.seed]] : null; } const own = { ...TOWN_ROOMS.every, ...TOWN_ROOMS[world] }; return own[b.id] || (b.use === 'bed' && own.bed) || null; };
   const rowOf = (world, b, level = 1) => { const l = rows(world, b); return l[Math.min(l.length, level) - 1]; };
   function make(world, b, piece, { turn = 0, level = 1, night = false, state = null }) {
     const [kind, seed] = rowOf(world, b, level), id = 'in_' + b.id + '_' + kind + (night ? '_night' : ''), is = JSON.stringify([world, piece, seed, turn, state]);

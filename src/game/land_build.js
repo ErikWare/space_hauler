@@ -11,6 +11,7 @@
 //     store     { crop: how many }: what the collectors brought to the barn
 //   the def of land that can be claimed also has
 //     deed      where its sign stands: the tile of a thing with find { kind: 'sign', deed: 1 }
+//     saplings  [piece, piece, piece]: what a seedling grows into there, where it is no oak, birch or pine
 //     sites     [{ piece, name, at: [x, y], turn }, ...]: where a power station can stand
 //
 //   open(def, rec, days)   the land at work, a tract: { def, rec, mw, mh, tilled, crops, sprinklers, lanterns, domes, wild, gone, version }; the fields
@@ -56,7 +57,7 @@ const LandBuild = (() => {
   // ── what stands there ───────────────────────────────────────────────────
   const known = t => list(t.rec.built).filter(q => THINGS[q[0]] && THINGS[q[0]].piece), grown = (q, day) => THINGS[q[0]].grows && day - (q[4] | 0) >= THINGS[q[0]].grows;
   function rows(t, day) {
-    const out = known(t).map(q => { const [id, x, y, turn] = q, tree = grown(q, day); return { key: x + '_' + y, id, row: q, piece: tree ? TREES[(x * 7 + y * 13) % 3] : THINGS[id].piece, x, y, turn, tree }; });
+    const out = known(t).map(q => { const [id, x, y, turn] = q, tree = grown(q, day); return { key: x + '_' + y, id, row: q, piece: tree ? (t.def.saplings || TREES)[(x * 7 + y * 13) % 3] : THINGS[id].piece, x, y, turn, tree }; });
     for (const n of list(t.rec.stations)) { const s = (t.def.sites || [])[n]; if (s) out.push({ key: 'station_' + n, site: n, piece: s.piece, x: s.at[0], y: s.at[1], turn: s.turn || 0 }); } return out;
   }
   const each = (t, q, f) => { for (let y = q.y0; y < q.y1; y++) for (let x = q.x0; x < q.x1; x++) if (x >= 0 && y >= 0 && x < t.mw && y < t.mh) f(y * t.mw + x); }, tilesOf = (t, q) => { const out = []; each(t, q, i => out.push(i)); return out; };
