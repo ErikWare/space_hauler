@@ -118,6 +118,7 @@ Object.assign(GAME, {
       // ---- stats (unlock conditions) ----
       capturedOutpostCount: s.capturedOutpostCount || 0,
       maxDangerReached: s.maxDangerReached || 1,
+      shipsLost: s.shipsLost | 0,
       // ---- skills / XP (game/skills.js) ----
       xp: s.xp || 0, level: s.level || 1, skillPoints: s.skillPoints || 0, skills: s.skills || {},
       // ---- outpost trade lanes (game/trade_routes.js) ----
@@ -406,6 +407,7 @@ Object.assign(GAME, {
     // ---- stats (unlock conditions) ----
     s.capturedOutpostCount = data.capturedOutpostCount || 0;
     s.maxDangerReached = clamp(data.maxDangerReached || 1, 1, 9);
+    s.shipsLost = data.shipsLost | 0;
     if (typeof data.tradeRouteEarnings === "number") s.tradeRouteEarnings = data.tradeRouteEarnings;
     s._tutorConvoyClaimed = !!data._tutorConvoyClaimed;
     s._tutorConvoySent = !!data._tutorConvoySent;

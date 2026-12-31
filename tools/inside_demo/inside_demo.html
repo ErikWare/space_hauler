@@ -2179,6 +2179,194 @@ const LOOKS = (() => {
 if (typeof module !== 'undefined' && module.exports) module.exports = LOOKS;
 
 </script>
+<script>/* content/neighbours.js */
+// neighbours.js — what the people of the worlds say about the player: data only. overworld.js finds out what is new (notice) and who says it.
+//
+//   PLACES    the nine places in life, in the order of a world's people
+//   SHARED    { kind: what stands in the Friends tab once it was talked about }. The kinds of news: overworld.js, notice()
+//   WORLDS    { world: { place: {
+//     news    { kind: [line, ...] }: what this person notices, the first kind before the second. Told the first time it is the first line, then the next
+//     greet   [line, ...], dock hand only: called over on landing when there is nothing new
+//     first   the same on the very first landing
+//     now     [[n, job, line], ...]: line n of their small talk (CONTENT in overworld.js) once that job is done
+//   } } }
+// In a line: {v} the name of what is new (the ship, the station, the animal, the building, who the job was for), and of goods from another
+// world {goods}, {Goods} and the world they are {from}.
+// How they talk: they are glad, or they are busy. Nobody asks where the player was, blames, warns, hurries, or speaks of money after a lost ship.
+const NEIGHBOURS = {
+  PLACES: ['farmer', 'smith', 'trader', 'leader', 'child', 'elder', 'dock', 'grower', 'wanderer'],
+  SHARED: {
+    lost: 'the ship you lost', hurt: 'the day you came in full of holes', ship: 'your {v}', level: 'pilot level {v}', sector: 'the sector you cleared', outpost: 'the outpost you won',
+    station: 'your trip to {v}', deep: 'how far out you have been', cargo: 'the {goods} from {from}', away: 'your long flight', order: 'the order you filled', job: 'what you did for {v}',
+    harvest: 'your first harvest', house: 'your bigger house', animal: '{v} in your barn', town: 'the {v}', ring: 'the ring from {v}',
+  },
+  WORLDS: {
+    mira: {
+      dock: {
+        first: 'First time down? Watch the third plate, it wobbles.',
+        greet: ['There she is. And there you are. Good.', 'Smooth as butter. Pad is yours.', 'Plates are swept. Mind the third one.', 'I heard you before I saw you. Good engine, that.', 'Welcome down. Kettle is on, if you want it.'],
+        news: {
+          lost: ['You are down, and you are walking. That is the part I check first.', 'Ships I can get. Pilots are harder. Good to see you.', 'I swept the pad for you. It felt like the thing to do.'],
+          hurt: ['That is a lot of new holes. Leave her with me. Go and eat something.', 'Whatever that was, it knew your name. I will have her whole again.', 'I can see daylight through that wing. Pretty, in a way. I have her now.'],
+          ship: ['Well, look at that. A {v}, on my pad.', 'A {v}! Give me a minute, I just want to walk round her.', 'New ship, same pilot. I moved the cones for you.'],
+          cargo: ['{Goods}! Tessa pays double.', 'I can smell {goods} from here. Tessa will come running.', '{Goods}, all the way from {from}. The whole pad smells of it.'],
+          away: ['There you are. I kept your spot clear.', 'Long flight? The pad is where you left it. So is the kettle.', 'Your lamp has been on every night. Pip insisted.'],
+          sector: ['A whole sector quiet. I had it on the radio, and I turned it up.', 'Haulers came through singing. That was your doing, they say.', 'Another sector clear. I am running out of flags to put up.'],
+          deep: ['There is dust on her I have never seen before. How far out does that lie?', 'Star charts stop where you have been. I looked.', 'That paint has been somewhere cold and far. Suits her.'],
+          station: ['You have been to {v}? I only know it from the crates.', 'Is it true you can see the rings from {v}? Tell me later.', 'A stamp from {v} on the papers. That one goes on my wall.'],
+        },
+      },
+      farmer: {
+        news: {
+          away: ['Beds are fine. Beds are patient. Look at the tomatoes.', 'Nothing here minds waiting. I went by your fence now and then, just to look.'],
+          harvest: ['Your first harvest! Hold on to one of them. I still have mine, in a jar.', 'That came out of your own ground. Good, isn\'t it?'],
+          hurt: ['Rook told me about your ship. Sit in the sun a while. It works on carrots.', 'You came in smoking and still walked over to say hello. I like that.'],
+          animal: ['I met {v} over the fence. Good eyes. Likes having the ears rubbed.', 'So {v} is yours! We have already had a talk, over the gate.'],
+          order: ['I heard you filled an order. Somebody is eating well tonight.', 'Another order out of your beds. The soil is showing off for you.'],
+          house: ['More house! Now you need something on the windowsill. Herbs, I would say.', 'I can see your new roof from my kitchen. It suits the hill.'],
+          lost: ['Come here. You are in one piece, and there is bread.', 'Ships come and go. I put an extra plate out, just in case.'],
+          cargo: ['{Goods} from {from}! I tried to grow those once. They laughed at me.', 'Let me hold one. So that is what grows on {from}.'],
+        },
+      },
+      smith: {
+        now: [[0, 'q_stone', 'Forge is warm now. Sit if you like.']],
+        news: {
+          hurt: ['Saw your hull. Honest dents, those. You brought her home on it.', 'Rook gave me a plate of yours to flatten. I kept the bolt. Nice bolt.'],
+          ship: ['A {v}. I went down to look at the welds. Somebody cared.', 'Heard the new engine. Lower note. Better note.'],
+          lost: ['Metal is only metal. Glad it was not you.', 'Sat by the forge until Rook said you were down safe. Forge needed it anyway.'],
+          house: ['Hung a door that size once. Yours hangs better.', 'Walked past your house. Knocked on a beam. Good beam.'],
+          deep: ['There is iron out there that rings different. Bring me a pebble some day.', 'That far out? Hm. I have never been past the bridge.'],
+          outpost: ['An outpost of your own. Who does the hinges?', 'They told me you hold another outpost. That is a lot of doors to oil.'],
+          ring: ['Let me see that ring from {v}. No seam. No hammer mark. I will be up all night.', 'Another ring. Whoever made those did not use a forge. I have questions.'],
+          job: ['{v} told me what you did. Good work gets round.', 'You helped {v} out. People here remember that. I do.'],
+        },
+      },
+      trader: {
+        news: {
+          cargo: ['{Goods}! Nobody here has had those in months. Double, and I am still smiling.', '{Goods} from {from}? Put the crate down gently. I pay double.'],
+          order: ['You filled that order before I could. I am impressed, and a little annoyed.', 'Orders out on time. You are giving this town ideas.'],
+          ship: ['How much fits into a {v}? Purely out of interest.', 'I saw the {v} come in and started clearing shelves.'],
+          station: ['You were at {v}? What do they charge for seeds? No, do not tell me. Yes, tell me.', 'I buy crates from {v}, and I have never seen it. What is it like?'],
+          away: ['I kept the good seeds under the counter for you.', 'Prices went up, prices came down. You missed nothing at all.'],
+          outpost: ['Your own outpost! That is a shop with a view, if you ask me.', 'Another outpost with your flag on it. My suppliers sleep better.'],
+          level: ['They say you fly like level {v} now. I say you always did.', 'Pilot level {v}? I am putting that in my window. "They shop here."'],
+          sector: ['A quiet sector means fresh crates by the week\'s end. Thank you for the crates.', 'My haulers took the short way home. They said to say hello.'],
+        },
+      },
+      leader: {
+        news: {
+          sector: ['I read it out in the square. A whole sector. People clapped, and then they had soup.', 'Another sector clear. I had a speech ready. It is mostly thank you.'],
+          job: ['{v} has not stopped talking about what you did.', 'I wrote it in the town book: "Helped {v}." It is a good page.'],
+          town: ['I walked past the {v} four times this morning, pretending to be busy.', 'People keep stopping to look at the {v}. You did that.'],
+          outpost: ['An outpost with a Mira flag on it. The oldest haulers would not have believed me.', 'You hold another outpost. If you ever need a bad speech for it, call me.'],
+          order: ['An order filled, and not one letter of complaint. I framed the silence.', 'That order went out with our name on it. Yours too.'],
+          house: ['That is a proper house now. The hill looks lived in.', 'I signed the papers for your new rooms. Best part of my day.'],
+          lost: ['We lit the lamp by the bridge until you were down. Welcome home.', 'You are here. The rest is paper, and paper is my job.'],
+          level: ['Pilot level {v}, I hear. I was sick on the only flight I ever took.', 'Level {v}! The school wants you to come and talk. No hurry at all.'],
+        },
+      },
+      child: {
+        now: [[3, 'q_core_mira', 'You were INSIDE the big ship by the lake! I would not have been scared either.']],
+        news: {
+          ship: ['It is BIGGER! Does it have a name? Can I choose it?', 'A {v}! I drew it already. The wings are a bit wrong.'],
+          hurt: ['There is a HOLE in your ship! Can I put my hand through?', 'Your ship has more scars than Bram. Bram says so too.'],
+          animal: ['{v} let me say hello! I think we are best friends now.', 'I told {v} a secret. {v} did not tell anyone.'],
+          station: ['You went to {v}? Do they have wells? Do they have anybody my size?', '{v}! I am going there when I am eight. I have a list.'],
+          ring: ['A magic ring! From {v}! It is not magic? Are you sure?', 'You have a new ring! Does this one do anything if I say please?'],
+          deep: ['How dark is it out there? Darker than under my bed?', 'I looked for you with Wen\'s telescope. I saw a dot. I waved at it.'],
+          sector: ['You chased them ALL away? The whole sector? I am telling everybody.', 'I am playing sector today. I am you. Bram is the bad ones.'],
+          cargo: ['What is that? {Goods}? Can I have one? Can I have half of one?', '{Goods} from {from}! They look like something with a face.'],
+        },
+      },
+      elder: {
+        news: {
+          lost: ['I lost two. You sit down, you have soup, you get another.', 'My first one is still up there somewhere. I say good night to her. You will, too.'],
+          ring: ['The ring of {v}. My grandmother had a song about it. I only know the end.', 'Another one found. They waited a long time for somebody with your patience.'],
+          away: ['Time runs differently up there. Down here the soup is still warm.', 'I told your story while you flew. It got a little better each night.'],
+          hurt: ['I have come in like that. Hands shake for an hour, and then you are hungry.', 'She held together for you. They do that when they like you.'],
+          harvest: ['Your first harvest. The first haulers danced on theirs. Bad for the carrots, good for the haulers.', 'So it grows for you. I thought it would.'],
+          station: ['{v}. When I was there it was one lamp and a man named Otto.', 'You have seen {v} now. It sits with you afterwards, doesn\'t it?'],
+          house: ['A house grows round a person like a shell. Yours is coming along.', 'More rooms. Leave one empty for a while. It is good for thinking.'],
+          level: ['Level {v}. We had no levels. We had back or not back. I like yours better.', 'They have a number for how you fly now. {v}, is it? I would have said "well".'],
+        },
+      },
+      grower: {
+        news: {
+          cargo: ['{Goods}! Look at the colour of them. {from} must smell wonderful.', 'Could I keep one seed from the {goods}? Just to look at.'],
+          harvest: ['I saw your first harvest go by. You carried it like glass.', 'Your first ones are in! The second lot always tastes braver.'],
+          away: ['The orchard was quiet. It is a good sort of quiet when somebody comes back into it.', 'Everything grew a little while you flew. You can catch up on it slowly.'],
+          animal: ['{v} looked at my berry rows for a long time. We came to an understanding.', 'I put some clippings by your fence. {v} has manners.'],
+          town: ['The {v}. I plant a little something beside whatever is new.', 'I went the long way round today, just to pass the {v}.'],
+          ship: ['Your {v} blew all the petals off the third row. It looked like snow.', 'The bees went to look at your {v}. They are back. They approve.'],
+          order: ['Your order went past my gate. It smelled of rain.', 'Somebody far away is unpacking your crate about now. I like to think of that.'],
+          lost: ['I left some berries at your door. That is all. Just berries.', 'I was glad to hear your steps on the path.'],
+        },
+      },
+      wanderer: {
+        now: [[1, 'q_wood', 'Bridge does not creak any more. I will have to find something new to complain about.']],
+        news: {
+          job: ['So you helped {v}. Now I am the only one round here with nothing done.', 'I watched you work for {v}. Very tiring. I had to sit down.'],
+          station: ['{v}? I walked there once. No, I did not. But I could have.', 'What do they fish for at {v}? Nothing? I would fit right in.'],
+          deep: ['You go out further than I walk. And I walk a lot.', 'Is there an edge out there? Do not tell me. I like not knowing.'],
+          away: ['I sat on your fence for a bit. It is a good fence. Take your time.', 'You and me both. Going away is easy. This bit is the nice bit.'],
+          hurt: ['Saw the smoke, thought it was a cloud. Good cloud. Glad it was you.', 'Your ship looks like my boots. I trust my boots.'],
+          ring: ['They found that ring at the end of a very long walk, I bet. {v}, was it?', 'I looked for a ring once. Found a spoon. Still have the spoon.'],
+          cargo: ['{Goods} from {from}. I would trade you a fish. If I had a fish.', 'You brought {from} home in a box. That is one way to travel.'],
+          town: ['I inspected the {v}. Leaning is a kind of inspecting.', 'I had a complaint ready about the {v}. Then I had a look. Never mind.'],
+        },
+      },
+    },
+    // The other worlds so far: their dock hand, a line a thing, and small talk that a job has changed.
+    cinder: {
+      dock: {
+        first: 'First time on Cinder? Boots on, and walk like you mean it.', greet: ['Plates are hot. You are welcome all the same.', 'Good landing. The ash hardly moved.', 'Down safe. The forge heard you, I think.'],
+        news: {
+          lost: ['You are standing on my pad. That is all I wanted to see today.'], hurt: ['Seen worse go into the forge and come out singing. Leave her here.'], ship: ['A {v}. She will look good in this light.'], cargo: ['{Goods}, uncooked! Quick, before the plates get them.'],
+          away: ['Your spot is still warm. Everything is, here, but yours I looked after.'], sector: ['The foundry blew the whistle for you. A whole sector. They never blow it.'], deep: ['That soot is not ours. You have been a long way out.'], station: ['{v}! They get our beams there. Did you see any? Were they straight?'],
+        },
+      },
+      wanderer: { now: [[1, 'c_beams', 'New beams under the bridge. Ashra stands on it now and looks pleased.']] },
+    },
+    sorn: {
+      dock: {
+        first: 'Welcome to Sorn. The sand gets in everything. You will like it.', greet: ['Set down like a feather. The dunes did not even look up.', 'Pad is swept. That is the third time today.', 'Good wind for landing. Come into the shade.'],
+        news: {
+          lost: ['Sit in the shade. Drink something. You are here, and that is the good news.'], hurt: ['Half of Sorn is built out of ships like that. Yours I will mend.'], ship: ['A {v}! No sand in her yet. Let me enjoy that for a moment.'], cargo: ['{Goods} from {from}! Zafira will hear of it before you reach the gate.'],
+          away: ['The dunes moved. Your place did not. I saw to it.'], sector: ['The caravans have a new song. You are in the second verse.'], deep: ['There is dust on you older than our sea. Where does one find that?'], station: ['{v}. The caravans talk about it at night. Now I know somebody who was there.'],
+        },
+      },
+    },
+    dusk: {
+      dock: {
+        first: 'First time on Dusk? Small steps. The plates are friendlier than they look.', greet: ['Lamps saw you first, then I did. Welcome.', 'Clean landing. Not a crack in the ice.', 'Come in out of the dark. The stove is lit.'],
+        news: {
+          lost: ['You are cold, and you are here. The second one matters. There is tea.'], hurt: ['She came in sparking. Pretty, over the snow. I will close her up tonight.'], ship: ['A {v}. I will warm her lines myself, the first night.'], cargo: ['{Goods}! Something from {from}, out here. Rurik will want to hold them.'],
+          away: ['I left the pad lamps on. No reason. They look nice.'], sector: ['A whole sector gone quiet. Warden Vale read it out twice.'], deep: ['You have been where it is darker than here. I did not know there was such a place.'], station: ['You saw {v}? I hear they have daylight there. What do they do with it all?'],
+        },
+      },
+    },
+    vesper: {
+      dock: {
+        first: 'Welcome to Vesper. If something green holds on to your boot, just ask it nicely.', greet: ['Pad is clear. The vines and I had words.', 'Good landing. The canopy closed right behind you.', 'Down in one piece, and dry. That is rare here.'],
+        news: {
+          lost: ['You walked off that pad on your own feet. Best thing I saw all week.'], hurt: ['A vine has started on that hole already. I will be quicker than the vine.'], ship: ['A {v}! The whole garrison found a reason to walk past.'], cargo: ['{Goods} from {from}! Mirela is already on her way. I can hear the coins.'],
+          away: ['The jungle tried to have your pad. I said it was taken.'], sector: ['The garrison stood up for you. A whole sector. Even the captain smiled, nearly.'], deep: ['Nothing grows on that hull. You have been very far out.'], station: ['{v}! Do they have trees there? No? What do they listen to at night?'],
+        },
+      },
+    },
+    selene: {
+      dock: {
+        first: 'First time on Selene? Take small steps. The big ones go further than you think.', greet: ['Soft landing. Hardly any dust. Thank you for that.', 'Seals are green. Welcome in.', 'Dust is down, lights are up. Come on in.'],
+        news: {
+          lost: ['Vitals good. Pilot good. That is the whole list. Welcome in.'], hurt: ['I count eleven holes, and one pilot. The pilot is the part we cannot print.'], ship: ['A {v}. I have cleaned my visor to look at her.'], cargo: ['{Goods} from {from}! Fresh! Okoro is going to need to sit down.'],
+          away: ['Your footprints are still by the pad. They keep, up here.'], sector: ['We watched the sector go quiet on the big screen. Somebody cheered. It was me.'], deep: ['Your log goes off the end of our chart. We are printing a longer one.'], station: ['{v}! We can see it from the dome on a good night. Now I will wave.'],
+        },
+      },
+    },
+  },
+};
+
+</script>
 <script>/* content/mira_land.js */
 // mira_land.js: Mira as she is walked: seven areas made by hand, joined at their edges, and wild land without end behind them. Data only.
 // What the fields mean: the heads of game/land_areas.js and game/land_rig.js. The next world is a file like this one with its own row in LANDS.
@@ -3119,9 +3307,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
       // Today's map under the crater wall. Dust comes over the rim beside the pad; the old village's ground is a field of small craters now.
       home: {
         name: 'Home', at: [0, 0], w: 150, h: 128, seed: 53, rim: 16, sight: [-12, -14, 156, 136], start: { x: 62, y: 47 }, top: 1.8,
-        rects: [['^', 0, 0, 56, 38], ['^', 98, 54, 110, 59]], stairs: [[43, 35, 45, 38]],
+        rects: [['^', 0, 0, 56, 38], ['^', 98, 54, 110, 59], ['^', 98, 60, 101, 62], ['^', 108, 60, 110, 61]], stairs: [[43, 35, 45, 38]],
         peaks: [[8, -5, 3.4, 6], [20, -6, 4, 6], [33, -5, 3.2, 6], [-5, 8, 3.4, 6], [-6, 22, 4, 6], [-8, -9, 6.5, 10], [26, -13, 6.5, 10], [-12, 34, 6, 8]], falls: [[52, 54, 39, 0, 1.8]],
-        streams: [[1.6, [52, 27], [53, 29]], [1, [53, 29], [52.6, 33], [53, 39.4]], [2, [53, 40.6], [53, 41]]],
+        streams: [[1.6, [52, 27], [53, 29]], [1, [53, 29], [52.6, 33], [53, 39.4]], [2, [53, 40.6], [53, 41]], [1.4, [97, 52.7], [103, 52.6], [110, 52.7]]],
         paths: [
           ['stone', 2.6, [58.6, 48.6], [62.4, 48.6]], ['dirt', 1.1, [58, 49], [50, 50], [36, 51.4], [20, 50], [0, 50], [-16, 50]], ['dirt', 1, [48, 50], [44.6, 45], [44.5, 33], [46, 20], [50, 9], [50, -16]], ['dirt', 0.6, [44, 45.6], [36, 44.6], [35, 41]],
           ['dirt', 1.1, [61, 50], [64.6, 56], [64.6, 67.6], [66, 71], [80, 71.6], [92, 71], [118, 72], [134, 71], [150, 71], [166, 71]], ['dirt', 0.8, [64.6, 67.4], [59, 67.6], [50, 67.4]], ['dirt', 0.8, [64.6, 62.6], [73, 62.6]],
@@ -3136,7 +3324,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
           ['coolant', 90, 82], ['bench', 87, 84], ['bench', 95, 82, { turn: 1 }], ['flowers', 70, 62], ['flowers', 75, 62], ['stock', 76, 60, { kind: 2 }], ['flowers', 85, 56], ['stock', 80, 54, { kind: 1 }], ...[[100, 80], [102, 84], [98, 88], [104, 88], [101, 92], [107, 83], [95, 91]].map(([x, y]) => node('bone_tree', x, y, 'tree', 'Bone tree')), rock(94, 78), rock(97, 80, 2), rock(97, 78, 4), rock(86, 79, 1, 'meteor'), ['camp', 113, 60], ['stump', 114, 61], chest(112, 62),
           ...all('crater', [76, 50, 0, 1], [72, 66], [88, 62, 0, 1], [44, 57], [32, 56, 0, 1], [18, 56], [76, 80, 0, 1], [92, 46]),
         ],
-        spots: { 0: [[64, 62], [62, 70], [67, 63]], 6: [[64, 47], [71, 63], [75, 64]], 8: [[84, 58], [80, 60], [102, 63]] },
+        spots: { 0: [[64, 62], [65, 70], [67, 63]], 6: [[64, 47], [71, 63], [75, 64]], 8: [[84, 58], [80, 60], [102, 63]] },
         clear: [[34, 38, 70, 54], [46, 62, 76, 80], [62, 56, 88, 64], [82, 74, 98, 90], [96, 60, 112, 66], [40, 32, 50, 46], [20, 72, 34, 82], [46, 90, 60, 101], [70, 30, 82, 40]],
         woods: [...grow(back(150, 128), 0.24), [1, 1, 38, 34, 0.05, WALL, 1.2], [58, 2, 147, 48, 0.03, ROCKS, 1.4], [2, 104, 147, 126, 0.05, TREES, 1.4], [98, 76, 124, 100, 0.12, ['bone_tree'], 1.4], [2, 2, 147, 126, 0.05, LOW, 0.4], [2, 40, 147, 126, ...PITS], [-15, -15, 164, 142, 0.02, LOW, 0.6]],
       },
@@ -3153,12 +3341,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
       // The way of the lamps: west, round the frost bowl, and up past the glasshouse. Between two lamps it is as dark as anywhere.
       road: {
         name: 'The Lamp Road', pave: [0], at: [-60, -8], w: 60, h: 64, seed: 54, rim: 16, sight: [-12, -14, 70, 74], top: 1.8, rects: [['^', 0, 0, 24, 22], ['^', 25, 18, 52, 21], ['^', 0, 23, 2, 36], ['^', 11, 39, 59, 42], ['^', 11, 43, 23, 51]], stairs: [],
-        peaks: [[4, -5, 3.4, 6], [15, -6, 4.4, 6], [-5, 5, 3.4, 6], [-6, 18, 4.4, 6], [-5, 31, 3, 6], [-8, -8, 6.5, 10], [8, -13, 7, 10], [-13, 26, 6, 9]], streams: [], ice: [[3.2, [32, 48.6], [37, 49]]],
-        paths: [['dirt', 1.1, [76, 58], [52, 57.4], [34, 58.6], [20.5, 56.4], [9, 55], [6, 48], [6, 40], [12, 34.6], [36, 34.6], [50, 33], [55.6, 27], [55.8, 19], [50, 14.6], [40, 13.4], [32, 12], [30, 5], [30, -16]], ['dirt', 0.9, [20.5, 56], [20, 64], [20, 80]], ['dirt', 0.8, [54.6, 28.6], [42, 28.6]], ['dirt', 0.6, [27, 57.6], [29, 53]]],
+        peaks: [[4, -5, 3.4, 6], [15, -6, 4.4, 6], [-5, 5, 3.4, 6], [-6, 18, 4.4, 6], [-5, 31, 3, 6], [-8, -8, 6.5, 10], [8, -13, 7, 10], [-13, 26, 6, 9]], streams: [[1.2, [9.5, 49.6], [9.2, 44], [9.6, 38], [11, 36.8], [16, 37], [24, 37]]], ice: [[3.2, [32, 48.6], [37, 49]]],
+        paths: [['dirt', 1.1, [76, 58], [52, 57.4], [34, 58.6], [20.5, 56.4], [9, 55], [6, 48], [6, 38], [9.4, 34.4], [12, 34.2], [36, 34.6], [50, 33], [55.6, 27], [55.8, 19], [50, 14.6], [40, 13.4], [32, 12], [30, 5], [30, -16]], ['dirt', 0.9, [20.5, 56], [20, 64], [20, 80]], ['dirt', 0.8, [54.6, 28.6], [42, 28.6]], ['dirt', 0.6, [27, 57.6], [29, 53]]],
         ways: { east: { at: [59, 57, 59, 59], to: 'home', into: 'west', out: [56, 58] }, north: { at: [29, 0, 31, 0], to: 'town', into: 'south', out: [30, 3] }, south: { at: [19, 63, 21, 63], to: 'grove', into: 'north', out: [20, 60] } },
         wayside: [[49, 49, 0]], clear: [[45, 44, 54, 54], [24, 43, 44, 54], [34, 21, 49, 33]], lot: 5, kept: [['h4', 42, 26, { piece: 'cottage_1' }], ['relic_0', 55, 9]], spots: { 7: [[43, 29], [38, 29], [45, 30]] },
         things: [
-          ...lamps([55, 55], [45, 60], [41, 55], [33, 61], [24, 58], [16, 59], [9, 51], [3, 49], [8, 43], [5, 35], [15, 32], [24, 37], [32, 32], [40, 37], [48, 35], [53, 30], [53, 24], [58, 21], [49, 12], [39, 15], [34, 10], [28, 10], [33, 5]), sign(17, 53, '↗ The domes   ↘ Home   ↙ Crystal grove'), sign(35, 14, '↗ The domes   ↙ Home'), ['bench', 26, 54], ['bench', 47, 31, { turn: 1 }], ['bench', 43, 11],
+          ...lamps([55, 55], [45, 60], [41, 55], [33, 61], [24, 58], [16, 59], [7, 52], [3, 49], [4, 42], [5, 35], [15, 32], [24, 37], [32, 32], [40, 37], [48, 35], [53, 30], [53, 24], [58, 21], [49, 12], [39, 15], [34, 10], [28, 10], [33, 5]), sign(17, 53, '↗ The domes   ↘ Home   ↙ Crystal grove'), sign(35, 14, '↗ The domes   ↙ Home'), ['bench', 26, 54], ['bench', 47, 31, { turn: 1 }], ['bench', 43, 11],
           ...rocksRound(34.5, 48.8, 7.4, 4.8, [[1.7, 2.5], [-0.35, 0.3]]), ['flowers', 40, 28], ['flowers', 44, 28], ['stock', 46, 25, { kind: 2 }], ['sun_table', 37, 24], ['sun_table', 37, 22], ...[[35, 27], [35, 29], [37, 27], [37, 31], [39, 31], [41, 31]].map(([x, y], i) => ['bell_jar', x, y, i % 2 ? JAR : undefined]), ['orbs', 35, 31], ['orbs', 39, 24],
           ore(28, 25), ore(57, 31, 1), crystal(26, 30), crystal(5, 57, 1), rock(55, 46, 3), rock(54, 48, 5), rock(3, 43, 1, 'meteor'), chest(56, 5), ...all('crater', [40, 10], [56, 52, 0, 1], [27, 29], [7, 60, 0, 1]), ['old_wreck', 57, 34],
         ],
@@ -16458,7 +16646,7 @@ const OVERWORLD = (() => {
       },
       folk: [
         { id: 'mara', name: 'Mara', quest: 'q_carrots', chat: ['Morning. Your beds look thirsty.', 'Tomatoes want five days. Worth every one.', 'The well never runs dry. Never has.'] },
-        { id: 'bram', name: 'Bram', quest: 'q_stone', chat: ['Forge is warm now. Sit if you like.', 'Rocks regrow slow out here. Mind your take.', 'Ship of yours makes a racket landing.'] },
+        { id: 'bram', name: 'Bram', quest: 'q_stone', chat: ['Forge is cold. Sit anyway, if you like.', 'Rocks regrow slow out here. Mind your take.', 'Ship of yours makes a racket landing.'] },
         { id: 'tessa', name: 'Tessa', chat: ['Buying and selling. Seeds are fresh.', 'Carrots sell best off-world.'] },
         { id: 'holt', name: 'Mayor Holt', quest: 'q_wood', chat: ['Small town. Good people. Stay a while.', 'The plaza well is the oldest thing here.'] },
         { id: 'pip', name: 'Pip', chat: ['Did you fly here? Really? Can I see the ship?', 'I saw a butterfly the size of my hand!', 'Race you to the well!', 'There is a whole ship lying at the far end of the long lake! I am not allowed to climb it.'] },
@@ -16655,7 +16843,9 @@ const OVERWORLD = (() => {
       sv.mw = MW; sv.mh = MH; sv.ox = ox; sv.oy = oy; }
     const def = { day: 1, time: DAY_START + 2, can: CAN_HOLDS[0], weather: 'clear' };
     for (const k of Object.keys(def)) if (typeof sv[k] !== typeof def[k] || (typeof sv[k] === 'number' && !isFinite(sv[k]))) sv[k] = def[k];
-    for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats', 'plots', 'marks', 'sprinklers', 'lanterns', 'domes', 'chest', 'town']) if (!isObj(sv[k])) sv[k] = {};
+    for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats', 'plots', 'marks', 'sprinklers', 'lanterns', 'domes', 'chest', 'town', 'told']) if (!isObj(sv[k])) sv[k] = {};
+    const L = sv.last; if (!isObj(L) || !(L.t >= 0) || !['seen', 'hold', 'often'].every(k => isObj(L[k])) || !Array.isArray(L.hulls)) delete sv.last; sv.news = Array.isArray(sv.news) ? sv.news.filter(q => isObj(q) && NEIGHBOURS.SHARED[q.k] && q.b > 0 && q.n > 0).slice(0, NEWS) : [];
+    for (const k in sv.told) if (!Array.isArray(sv.told[k])) delete sv.told[k];
     sv.house = clamp(sv.house | 0, 1, 3); for (const k of Object.keys(sv.chest)) if (!GD(k) || !(sv.chest[k] > 0)) delete sv.chest[k]; for (const k of Object.keys(sv.town)) if (!TOWN[k] || !(sv.town[k] > 0)) delete sv.town[k];
     sv.tilled = Array.isArray(sv.tilled) ? sv.tilled.filter(i => Number.isInteger(i) && i >= 0 && i < MW * MH) : [];
     sv.tilled = Array.from(new Set(sv.tilled));
@@ -17110,6 +17300,11 @@ const OVERWORLD = (() => {
   // Target may be solid: we then path to the nearest walkable neighbour.
   // `only` keeps the way to land it accepts: the path then ends at the accepted tile nearest the target.
   function findPath(world, fx, fy, tx, ty, sx, sy, only) {
+    // Between two round things he stands on a tile that is taken: the way begins on the side he can still get out to.
+    if (sx != null && hallOf(world) && !walkable(world, fx, fy)) {
+      const mid = ([x, y]) => [(x + 0.5) * T, (y + 0.5) * T], from = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, y]) => [fx + x, fy + y]).filter(q => { const [x, y] = mid(q), l = 14 / Math.hypot(x - sx, y - sy); return walkable(world, ...q) && lineClear(world, sx + (x - sx) * l, sy + (y - sy) * l, x, y); }).sort((a, b) => Math.hypot(a[0] - tx, a[1] - ty) - Math.hypot(b[0] - tx, b[1] - ty))[0];
+      const on = from && findTilePath(world, ...from, tx, ty, only); if (on) { const [x, y] = mid(from); return [{ x, y }, ...smoothPath(world, x, y, on)]; }
+    }
     const raw = findTilePath(world, fx, fy, tx, ty, only);
     return raw ? smoothPath(world, sx != null ? sx : (fx + 0.5) * T, sy != null ? sy : (fy + 0.5) * T, raw) : raw;
   }
@@ -17289,7 +17484,7 @@ const OVERWORLD = (() => {
     milk(sv.barn, sv.day); const brought = lands.slice(1).reduce((n, { tract }) => n + harvestLand(tract, sv.day), 0); if (sv.orders) fillOrders(world);
     const news = [buildTown(world), tickEvents(world), brought && brought + ' crops brought to your barn'].filter(Boolean).join('. '), due = (sv.orders || []).filter(o => o.until === sv.day).map(o => many(o.n, o.k)).join(', ');
     if (sv.flags.mayor) { const levy = 15 * farmsOwned(world) + 20; s_credits(world, levy); sv.stats.levy = (sv.stats.levy | 0) + levy; }
-    rebuildSolid(world); clearSpots(world); settleFolk(world); freshModels(world); at.player.freeing = true;   // something new may stand where he does
+    if (world.state) notice(world, world.state); rebuildSolid(world); clearSpots(world); settleFolk(world); freshModels(world); at.player.freeing = true;   // something new may stand where he does
     world.card = { text: 'Day ' + sv.day, sub: (R && !old ? R.card + (news ? '. ' + news : '') : news || (sv.weather !== 'clear' ? WD.sub : viaSleep ? 'You slept well' : 'A new morning')) + (due ? '. Last day for an order: ' + due : ''), t: 3.2 };
     sfx('ow_morning');
   }
@@ -18080,11 +18275,11 @@ const OVERWORLD = (() => {
     const sv = world.sv, q = def.quest && world.def.quests[def.quest], st = q ? sv.quests[def.quest] | 0 : -1;
     return untold(world, def) || (st === 0 && questOpen(world, def.quest)) ? '!' : st === 1 && inHand(world, q) ? '✓' : def.gift && !sv.flags['gift_' + def.id] ? '!' : null;
   }
-  // Asked over the counter, or at the door without WebGL: news of a job first, then the trade. Whoever puts a job off gets the trade at once.
+  // Asked over the counter, or at the door without WebGL: a job or news first, then the trade. Whoever puts a job off gets the trade at once.
   const MENU = { shop: (world, s) => openShop(world, s), board: (world, s) => openHall(world, s), forge: (world, s) => openForge(world, s), cantina: openMeal, bed: openBed };
   function serve(world, s, b) {
     const n = world.npcs.find(n => LIVES[n.def.slot] === b.id), menu = () => MENU[b.use](world, s);
-    if (n && !n.later && business(world, n.def)) { n.menu = () => { n.later = true; menu(); }; openTalk(world, s, n); } else menu();
+    if (n) n.menu = () => { n.later = true; menu(); }; if (n && (!n.later && business(world, n.def) || hasNews(world, n.def))) openTalk(world, s, n); else menu();
   }
   const talkKey = (world, slot) => { const n = world.npcs.find(n => n.def.slot === slot); return n && (indoors(world) || !RoomRig.available()) ? [['talk', 'Talk to ' + n.name.split(' ').pop(), '#cfd6e0']] : []; };
   function useThing(world, s, e) {
@@ -18561,11 +18756,62 @@ const OVERWORLD = (() => {
       choices: [...up.map(k => ['Take up the ' + nm(k), put(k, i, false)]), ...set.map(k => ['Set the ' + nm(k) + ' here', put(k, k === 'dome' ? domeSpot(world, i) : i, true)]), ['Leave it', null]] });
   }
 
+  // ── what the people know of the player: content/neighbours.js ────────────
+  // On landing, each morning and on lifting off a world compares the player with how it last saw him. What has changed is news, and waits for somebody who cares about it.
+  //   sv.last   { t: clock(), seen: { kind: a count, or a bit for each }, hulls: [key], hold: { good: n }, often: { kind: how often it was news }, calls: greetings so far }
+  //   sv.news   [{ k: kind, v: what, n: the how manieth of its kind, b: it came with the b-th lot of news, by: who has said it, a bit a place }], newest first
+  //   sv.told   { id: ['kind:what', ...] }: what was talked about with whom, a kind once, the latest first
+  const NEWS = 8, HARD = 0.5, rowOf = (world, def) => (NEIGHBOURS.WORLDS[world.key] || {})[NEIGHBOURS.PLACES[def.slot]] || {}, clockOf = s => (s.clock0 || 0) + (s.t || 0);
+  const bits = (list, f) => list.reduce((m, x, i) => f(x) ? m | 1 << i : m, 0), abroadIn = (world, s) => Object.fromEntries(cargoKeys().filter(k => GD(k).home && GD(k).home !== world.key && held(s, k)).map(k => [k, held(s, k)])), hullOf = s => ((s.ships || []).find(q => q.id === s.activeShipId) || {}).hullKey;
+  const seenNow = (world, s) => { const { sv } = world; return {
+    lost: s.shipsLost | 0, level: s.level | 0, sector: (s.sectors || []).filter(q => q.paid).length, outpost: s.capturedOutpostCount | 0, deep: s.maxDangerReached | 0, station: s.ships ? bits(ForgeWorld.getStations(), q => q.discovered) : 0,
+    order: sv.stats.orders | 0, harvest: sv.stats.harvest ? 1 : 0, house: sv.house, animal: sv.barn.length, job: bits(world.def.folk, f => f.quest && sv.quests[f.quest] === 2), town: bits(Object.keys(TOWN), id => sv.town[id] <= sv.day), ring: bits(Object.keys(RINGS), k => hasRing(k, s)) }; };
+  // What of it has a name: the last of those that are new.
+  const WHICH = { level: (w, s) => s.level, deep: (w, s) => s.maxDangerReached, animal: ({ sv }) => sv.barn[sv.barn.length - 1].name, station: (w, s, i) => ForgeWorld.getStations()[i].id, job: (w, s, i) => w.def.folk[i].id, town: (w, s, i) => Object.keys(TOWN)[i], ring: (w, s, i) => Object.keys(RINGS)[i] };
+  // worn: what is left of hull and armour, 0 to 1, when he has just landed; else he was here all the time, and only what he did here is news.
+  function notice(world, s, worn) {
+    const { sv } = world, L = sv.last, now = seenNow(world, s), hull = hullOf(s), hold = abroadIn(world, s), fresh = [], landed = worn != null;
+    if (L) for (const k in now) { const more = now[k] - (L.seen[k] === undefined ? now[k] : L.seen[k]); if (more > 0) fresh.push([k, WHICH[k] && WHICH[k](world, s, 31 - Math.clz32(now[k] & ~L.seen[k]))]); }
+    if (L && hull && !L.hulls.includes(hull)) fresh.push(['ship', hull]); if (L && landed && clockOf(s) - L.t >= LAND.workDay * 60) fresh.push(['away']);
+    if (landed) { if (worn < HARD) fresh.push(['hurt']); const more = Object.keys(hold).filter(k => hold[k] > ((L && L.hold[k]) | 0)).sort((a, b) => !!SEEDS[b] - !!SEEDS[a] || hold[b] - hold[a]); if (more.length) fresh.push(['cargo', more[0]]); }
+    const often = L ? L.often : {}, b = sv.news.length ? sv.news[0].b + 1 : 1;
+    if (fresh.length) sv.news = [...fresh.map(([k, v]) => ({ k, v, n: often[k] = (often[k] | 0) + 1, b, by: 0 })), ...sv.news.filter(q => !fresh.some(f => f[0] === q.k))].slice(0, NEWS);
+    sv.last = { t: clockOf(s), seen: now, hulls: [...new Set([...(L ? L.hulls : []), ...(hull ? [hull] : [])])], hold, often, calls: L ? L.calls : 0 };
+  }
+  // The news somebody has not talked about yet, the latest first, then what matters most to them; nobody is told what was done for themselves.
+  const cares = (world, def, q) => (rowOf(world, def).news || {})[q.k] && !(q.by & 1 << def.slot) && !(q.k === 'job' && q.v === def.id);
+  const hasNews = (world, def) => def.slot >= 0 && !world.host && world.sv.news.some(q => cares(world, def, q));
+  function newsFor(world, def) { const order = Object.keys(rowOf(world, def).news || {}); return world.sv.news.filter(q => cares(world, def, q)).sort((a, b) => b.b - a.b || order.indexOf(a.k) - order.indexOf(b.k))[0]; }
+  function inWords(world, text, k, v) {
+    const name = v == null ? '' : k === 'ship' ? CONFIG.hulls[v].name : k === 'station' ? ForgeWorld.getStations().find(q => q.id === v).name : k === 'job' ? world.def.folk.find(f => f.id === v).name : k === 'town' ? TOWN[v].name.toLowerCase() : k === 'ring' ? WORLD_DEFS[v].name : String(v), goods = GD(v) ? many(2, v).slice(2).toLowerCase() : '';
+    return text.replace(/\b(A|a) \{v\}/g, (all, a) => (/^[AEIOU]/.test(name) ? a + 'n ' : a + ' ') + name).replace(/\{v\}/g, name).replace(/\{goods\}/g, goods).replace(/\{Goods\}/g, goods && goods[0].toUpperCase() + goods.slice(1)).replace(/\{from\}/g, goods && WORLD_DEFS[GD(v).home].name);
+  }
+  function share(world, def, k, v) { const was = world.sv.told[def.id] || []; world.sv.told[def.id] = [v == null ? k : k + ':' + v, ...was.filter(q => q.split(':')[0] !== k)]; }
+  // Somebody says their next piece of news: the words, or null.
+  function tell(world, def) { const q = hasNews(world, def) && newsFor(world, def); if (!q) return null; const l = rowOf(world, def).news[q.k]; q.by |= 1 << def.slot; share(world, def, q.k, q.v); return inWords(world, l[(q.n - 1) % l.length], q.k, q.v); }
+  const smallTalk = (world, def, i) => { const q = (rowOf(world, def).now || []).find(q => q[0] === i && world.sv.quests[q[1]] === 2); return q ? q[2] : def.chat[i]; };
+  // The dock hand is at the pad when somebody lands, whatever the hour: looks up, takes two steps towards him and says a line about this flight. No tap, nothing to close.
+  // world.hail: { n, first, t: s since the picture came, text, till }. Whoever walks off before has not heard it, and is told in a talk.
+  const HAIL = { from: 4.2, to: 2.6, wait: 0.4, lasts: 5, far: 7 };   // tiles from the hero, seconds
+  function comeOver(world, first) {
+    const n = world.npcs.find(n => n.def.slot === 6), p = world.player, t = v => Math.floor(v / T); if (!n) return; const way = findPath(world, t(p.x), t(p.y), t(n.x), t(n.y), p.x, p.y) || []; let from = p, left = HAIL.from * T;
+    for (const q of [...way, null]) { const d = q && Math.hypot(q.x - from.x, q.y - from.y); if (!q || d >= left) { if (q) Object.assign(n, { x: from.x + (q.x - from.x) * left / d, y: from.y + (q.y - from.y) * left / d }); break; } left -= d; from = q; }
+    Object.assign(n, { in: null, path: null, walking: false, wait: 9 }); world.hail = { n, first, t: 0 };
+  }
+  function tickHail(world, dt) {
+    const h = world.hail, { n } = h, p = world.player, d = Math.hypot(n.x - p.x, n.y - p.y) / T, t = v => Math.floor(v / T); if (world.fadeDir) return;
+    if (!world.npcs.includes(n) || d > HAIL.far || world.dlg) { topOf(world).hail = null; return; } h.t += dt; n.wait = 2;
+    if (h.text) { n.talkT = 0.1; if (h.t > h.till) topOf(world).hail = null; return; }
+    if (h.t < HAIL.wait) return; if (!h.came) { h.came = true; if (d > HAIL.to) { const way = findPath(world, t(n.x), t(n.y), t(p.x), t(p.y), n.x, n.y); if (way && way.length) n.path = way; } }
+    if (d <= HAIL.to) n.path = null; if (n.path && h.t < 2.5 || world.card) return;
+    const { sv } = world, R = rowOf(world, n.def); h.text = h.first ? R.first : tell(world, n.def) || R.greet[sv.last.calls++ % R.greet.length]; h.till = h.t + HAIL.lasts; n.path = null; sfx('ow_talk');
+  }
+
   // ── dialog ───────────────────────────────────────────────────────────────
   function openDialog(world, d) { if (d.npc) world.player.talk = 1.9; world.player.carry = null; d.shown = 0; world.dlg = d; world.player.path = null; world.player.act = null; world.player.work = null; world.player.queue = null; sfx('ow_talk'); }
   const untold = (world, def) => def.slot === 0 && !!ruleOf(world) && !world.sv.flags.rule_told;   // the farmer explains the world's rule, once
   function openTalk(world, s, npc) {
-    if (world.host) { npc.talkT = 3; return world.host.talk(npc); } if (npc.met) { npc.talkT = 3; return openMet(world, s, npc.met); }
+    const { menu = null } = npc; if (world.host) { npc.talkT = 3; return world.host.talk(npc); } if (npc.met) { npc.talkT = 3; return openMet(world, s, npc.met); }
     const def = npc.def, sv = world.sv, q = def.quest && world.def.quests[def.quest], st = def.quest ? (sv.quests[def.quest] | 0) : 2;
     npc.talkT = 3; npc.path = null;
     const lines = (arr, then) => openDialog(world, { name: def.name, npc, lines: arr, li: 0, text: arr[0], then });
@@ -18573,16 +18819,16 @@ const OVERWORLD = (() => {
     // friendship: first chat of the day is worth a point; growers hand a friend a seed
     if (sv.talked[def.id] !== sv.day) { sv.talked[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 1; if (def.gift && friendLvl(sv, def.id) >= 1) { s.seedBag[def.gift] = (s.seedBag[def.gift] | 0) + 1; say(def.name + ' slips you a ' + SEEDS[def.gift].name.toLowerCase() + ' seed.', '#9fd36a'); } }
     if (def.gift && !sv.flags['gift_' + def.id]) { sv.flags['gift_' + def.id] = 1; s.seedBag[def.gift] = (s.seedBag[def.gift] | 0) + 3; lines(['New neighbour! Here, take some ' + SEEDS[def.gift].name.toLowerCase() + ' seeds. They like this soil.'], null); say('+3 ' + SEEDS[def.gift].name + ' seeds', '#9fd36a'); return; }
-    if (q && st === 0 && questOpen(world, def.quest)) { lines(q.intro, () => openDialog(world, { name: def.name, npc, text: 'Take the job?', choices: [['Accept', () => { sv.quests[def.quest] = 1; sfx('ow_quest'); say('Quest accepted: ' + Object.keys(q.need).map(k => q.need[k] + ' ' + GD(k).name.toLowerCase()).join(', '), '#ffd98a', 3); }], ['Later', npc.menu || null]] })); return; }
+    if (q && st === 0 && questOpen(world, def.quest)) { lines(q.intro, () => openDialog(world, { name: def.name, npc, text: 'Take the job?', choices: [['Accept', () => { sv.quests[def.quest] = 1; sfx('ow_quest'); say('Quest accepted: ' + Object.keys(q.need).map(k => q.need[k] + ' ' + GD(k).name.toLowerCase()).join(', '), '#ffd98a', 3); }], ['Later', menu]] })); return; }
     if (q && st === 1) {
       if (inHand(world, q)) { const rw = Math.round(q.reward * (def.slot === 3 && friendLvl(sv, def.id) >= 2 ? 1.5 : 1)); for (const k of Object.keys(q.need)) inv(sv, k, -q.need[k]); sv.quests[def.quest] = 2; s.credits = (s.credits | 0) + rw; sv.stats.earned = (sv.stats.earned | 0) + rw; lines(q.done, null); floatText(npc.x, npc.y - 30, '+' + rw + '◈', '#ffd24a'); sfx('ow_quest'); if (sealReady(world)) say('Every job is done. A sealed door out there has begun to hum: it is on your map.', '#ffd24a', 5); return; }
-      lines(q.remind, null); return;
+      const heard = tell(world, def); lines(heard ? [heard, ...q.remind] : q.remind, menu); return;
     }
-    sv.chat = sv.chat || {}; const ci = (sv.chat[def.id] | 0); sv.chat[def.id] = ci + 1;
+    const heard = tell(world, def), ci = sv.chat[def.id] | 0; if (!heard) sv.chat[def.id] = ci + 1;
     const likeKey = LIKES[def.slot].indexOf('crop') === 0 ? world.def.crops[+LIKES[def.slot][4]] : LIKES[def.slot];
     const canGift = sv.gifted[def.id] !== sv.day && (sv.inv[likeKey] | 0) > 0;
     const greet = GREET[standing(world)] && sv.chat[def.id] % 3 === 1 ? GREET[standing(world)] : '';
-    lines([greet + def.chat[ci % def.chat.length]], canGift ? () => openDialog(world, { name: def.name, npc, text: 'Give ' + def.name + ' a ' + GD(likeKey).name.toLowerCase() + '?', choices: [['Give ' + GD(likeKey).em, () => { inv(sv, likeKey, -1); sv.gifted[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 3; floatText(npc.x, npc.y - 30, '♥ ' + def.name, '#ff8fb0'); sfx('ow_harvest'); }], ['Not today', null]] }) : null);
+    lines([heard || greet + smallTalk(world, def, ci % def.chat.length)], canGift ? () => openDialog(world, { name: def.name, npc, text: 'Give ' + def.name + ' a ' + GD(likeKey).name.toLowerCase() + '?', choices: [['Give ' + GD(likeKey).em, () => { inv(sv, likeKey, -1); sv.gifted[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 3; floatText(npc.x, npc.y - 30, '♥ ' + def.name, '#ff8fb0'); sfx('ow_harvest'); if (menu) menu(); }], ['Not today', menu]] }) : menu);
   }
   function advanceDialog(world, s) {
     const d = world.dlg; if (!d) return;
@@ -19002,8 +19248,9 @@ const OVERWORLD = (() => {
   }
   // Talking is a gesture for as long as the conversation is open; a keeper's is the list on the counter.
   const talksTo = (n) => { const d = w.dlg; return !!d && (d.npc === n || (!!n.keeper && !!d.shop)); };
+  const saying = n => !!w.hail && w.hail.n === n && !!w.hail.text;
   // In a hall they work, and take turns when they talk among themselves.
-  const poseNPC = (n) => poseFigure(n, n.look, HERO_H, n.heading, talksTo(n) ? 'talk' : n.walking || (n.act === 'talk' && Math.sin(w.dayT * 0.9 + n.x) < 0) ? null : n.act);
+  const poseNPC = (n) => poseFigure(n, n.look, HERO_H, n.heading, talksTo(n) || saying(n) ? 'talk' : n.walking || (n.act === 'talk' && Math.sin(w.dayT * 0.9 + n.x) < 0) ? null : n.act);
   // Sculpting a world's people takes about a second in all, so it runs a slice per frame: the landing fade waits
   // for it (HOLD_FADE seconds at most), then whoever is left keeps a sprite until their turn. Nearest people first.
   const HOLD_FADE = 2.5, picScale = () => document.getElementById('game').width / full().w;
@@ -19113,16 +19360,26 @@ const OVERWORLD = (() => {
   function drawNPC(g, e) {
     if (!e.fig && !e.key) return;   // a room's people have no sprite: nothing of them shows until the figure is built
     if (!drawFigure(g, e) && e.key) drawSprite(g, e, e.x, e.y, e.h + (e.walking ? Math.abs(Math.sin(e.anim * 9)) * 3 : Math.sin(w.dayT * 2 + e.x) * 0.8), Math.cos(e.heading) < -0.05);
-    // bubbles: quest available (!) / ready to turn in (✓) / passing thought
-    const glyph = business(w, e.def) || (e.mood > 0 ? e.def.kid ? '♪' : '…' : null);
-    if (glyph) { const at = drawnAt(e); bubble(g, at.x, at.y - e.h - 16, glyph, HUE[glyph] || '#e8e2c8'); }
+    // bubbles: quest available (!) / ready to turn in (✓) / something to tell (♪) / passing thought
+    const glyph = business(w, e.def) || (hasNews(w, e.def) && !talksTo(e) ? '♪' : e.mood > 0 ? '…' : null);
+    if (glyph && !saying(e)) { const at = drawnAt(e); bubble(g, at.x, at.y - e.h - 16, glyph, HUE[glyph] || '#e8e2c8'); }
   }
 
-  const HUE = { '!': '#ffd24a', '✓': '#9fd36a' };
+  const HUE = { '!': '#ffd24a', '✓': '#9fd36a', '♪': '#ffb3c6' };
   const bubble = (g, x, y, glyph, col) => atSize(g, x, y, () => {
     y += Math.sin(w.dayT * 3) * 2; g.fillStyle = 'rgba(20,24,30,0.8)'; g.beginPath(); g.roundRect(x - 10, y - 10, 20, 20, 7); g.fill();
     g.fillStyle = col; g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(glyph, x, y + 1); g.textBaseline = 'alphabetic';
   });
+  // A line somebody says, over their head and whole on the screen.
+  function drawSaid(g, h) {
+    const at = drawnAt(h.n), k = far(), font = '14px sans-serif', half = CONFIG.W / 2 / cam.z; g.save(); g.font = font;
+    if (!h.lines) { let wide = 224; const n = wrapText(g, h.text, wide).length; while (wrapText(g, h.text, wide - 12).length === n) wide -= 12; h.lines = wrapText(g, h.text, wide); h.wide = Math.max(...h.lines.map(l => g.measureText(l).width)) + 24; }
+    const wd = h.wide * k, x = clamp(at.x, cam.x - half + wd / 2 + 8, cam.x + half - wd / 2 - 8); g.globalAlpha = clamp(Math.min((h.t - h.till + HAIL.lasts) * 5, (h.till - h.t) * 3), 0, 1);
+    atSize(g, x, at.y - h.n.h - 10, () => {
+      const y = at.y - h.n.h - 10, high = h.lines.length * 19 + 16, tail = clamp((at.x - x) / k, 20 - h.wide / 2, h.wide / 2 - 20); g.fillStyle = 'rgba(250,244,228,0.96)'; g.beginPath(); g.roundRect(x - h.wide / 2, y - high - 8, h.wide, high, 12); g.fill();
+      g.beginPath(); g.moveTo(x + tail - 8, y - 9); g.lineTo(x + tail + 8, y - 9); g.lineTo(x + tail, y); g.fill(); g.fillStyle = '#2b2430'; g.textAlign = 'center'; h.lines.forEach((l, i) => g.fillText(l, x, y - high + 13 + i * 19));
+    }); g.restore();
+  }
   function drawAnimal(g, e) {
     const A = ANIMALS[w.key];
     if (!drawFigure(g, e)) { drawShadow(g, e.x, e.y - 3, 22, 8, 0.9); g.fillStyle = '#fff'; g.font = '40px sans-serif'; g.textAlign = 'center'; g.fillText(A.em, e.x, e.y - 4); }   // no WebGL: there is no sprite for them
@@ -19254,7 +19511,7 @@ const OVERWORLD = (() => {
     }
     if (lit) lit.drawNight(g, room.x, room.y, dusk, now); if (lit && lit.tend) for (const k in fieldOf(w).crops) { const c = fieldOf(w).crops[k], state = ripe(c) ? 'ripe' : waits(w, +k) ? 'waits' : dim(w, +k) ? 'dim' : 'dry'; if (R && c.over > 0 && !ripe(c)) w.messy++; if (!takes(w, +k, TOOLS[tool]) && (state === 'ripe' || state === 'dry')) continue; const at = drawnAt({ x: (k % MW + 0.5) * T, y: (((k / MW) | 0) + 0.5) * T }); if (at.x > vx0 - 20 && at.x < vx1 + 20 && at.y > vy0 && at.y < vy1 + 40) bedBadge(g, at.x, at.y - 34, state); }   // what the tool in hand can do
     if (w.build && lit) drawPlan(g);
-    for (const n of w.npcs) { const b = n.in && w.byId[n.in], q = b && isHere(w, b) && business(w, n.def); if (q) { const at = hall ? overIt(hall, b) : { x: b.x, y: b.y - 92 }; bubble(g, at.x, at.y, q, HUE[q]); } }   // whoever is in has something for you
+    for (const n of w.npcs) { const b = n.in && w.byId[n.in], q = b && isHere(w, b) && (business(w, n.def) || (hasNews(w, n.def) ? '♪' : null)); if (q) { const at = hall ? overIt(hall, b) : { x: b.x, y: b.y - 92 }; bubble(g, at.x, at.y, q, HUE[q]); } }   // whoever is in has something for you
     if (w.life) w.life.above(g);
     // pickup text
     for (const f of floats) { g.globalAlpha = Math.min(1, f.life * 1.5); g.font = 'bold ' + 13 * far() + 'px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.55)'; g.strokeText(f.text, f.x, f.y); g.fillStyle = f.col; g.fillText(f.text, f.x, f.y); }
@@ -19266,7 +19523,7 @@ const OVERWORLD = (() => {
     g.font = 'bold ' + 13 * far() + 'px sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.fillStyle = 'rgba(255,230,150,0.95)';
     for (const [label, X, mid, y] of prices) { const half = g.measureText(label).width / 2 + 6, x = y - 14 < (MM.y + MM.s - w.view[1]) / z ? Math.min(mid, Math.max(X + half, (MM.x() - w.view[0]) / z - half)) : mid; g.strokeText(label, x, y); g.fillText(label, x, y); }
     // nameplate for the nearest interactable
-    const ne = w.near; if (hall && !w.host && !w.dlg && indoors(w)) for (const e of w.E) if (e.way) drawWayOut(g, e);
+    const ne = w.near && saying(w.near) ? null : w.near; if (hall && !w.host && !w.dlg && indoors(w)) for (const e of w.E) if (e.way) drawWayOut(g, e);
     if (w.host) drawSigns(g);
     else if (ne && hall) { const at = overIt(hall, ne), label = plateText(w, ne); atSize(g, at.x, at.y, () => { g.font = 'bold 11px sans-serif'; const tw = g.measureText(label).width + 16; g.fillStyle = 'rgba(20,24,30,0.78)'; g.beginPath(); g.roundRect(at.x - tw / 2, at.y - 20, tw, 18, 9); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(label, at.x, at.y - 7); }); }
     else if (ne) {
@@ -19300,6 +19557,7 @@ const OVERWORLD = (() => {
       g.globalAlpha = 1;
       g.restore();
     }
+    if (w.hail && w.hail.text) { g.save(); g.translate(...w.view); g.scale(z, z); drawSaid(g, w.hail); g.restore(); }   // over rain and night: it is there to be read
     drawHUD(g, s);
     if (w.fade > 0.001) { flood('rgba(0,0,0,' + w.fade + ')'); if (w.fade > 0.4) { g.fillStyle = '#e8e2c8'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText(w.fadeMsg, W / 2, H / 2); } }
   }
@@ -19681,7 +19939,7 @@ const OVERWORLD = (() => {
       g.font = 'bold 13px sans-serif'; const pw = Math.min(W - 132, Math.ceil(g.measureText(label).width) + 26);   // stops short of the minimap
       pill(g, 12, 46, pw, 24, label, qReady ? '#9fd36a' : '#ffd98a', 'left');
     }
-    const coreQ = w.sv.quests['q_core_' + w.key] | 0; let fh = w.interior ? null : (qReady && aq.npc && (w.byId[aq.npc.in] || aq.npc)) || (coreQ === 1 && !w.sv.flags['core_' + w.key] && w.byId.door_wreck1) || w.byId.farmhouse;
+    const coreQ = w.sv.quests['q_core_' + w.key] | 0; let fh = w.interior || w.hail && w.hail.text ? null : (qReady && aq.npc && (w.byId[aq.npc.in] || aq.npc)) || (coreQ === 1 && !w.sv.flags['core_' + w.key] && w.byId.door_wreck1) || w.byId.farmhouse;
     if (fh) {   // on open land: the thing itself, or the way that leads to its area
       const target = fh; { const id = areaOf(w) && !isHere(w, target) && leadsTo(w, target.area || w.areas.L.home); if (id) { const [x0, y0, x1, y1] = w.room.plan.def.ways[id].at; fh = { kind: target.kind, x: (x0 + x1 + 1) / 2 * T, y: (y0 + y1 + 1) / 2 * T }; } if (areaOf(w)) fh = Object.assign({ kind: fh.kind }, drawnAt(fh)); }
         // home compass (or the freighter while the core quest is active): edge marker pointing back to the farmhouse once it is off screen
@@ -19951,7 +20209,7 @@ const OVERWORLD = (() => {
     // fades
     if (w.sculpt && rigged()) sculptCast(); else w.sculpt = false;
     if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < (w.host ? 0.15 : HOLD_FADE) && !(w.areas && w.room.pics.r)) { /* still black */ }
-    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * (w.swift ? SWIFT : w.host ? 6 : 1.6), 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) { w.fadeDir = 0; w.swift = false; } }
+    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * dt * (w.swift ? SWIFT : w.host ? 6 : 1.6), 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; notice(topOf(w), s); autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) { w.fadeDir = 0; w.swift = false; } }
     // inputs
     if (ptr && !_testing && typeof GAME !== 'undefined' && GAME.uiPointerHeld && !GAME.uiPointerHeld()) ptr = null;   // the up never reached us (the self-test's finger is not a real one)
     if (ptr && ptr.list != null) {
@@ -20073,7 +20331,7 @@ const OVERWORLD = (() => {
     if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 14);
     if (!w.host) tickAmbient(dt);
     // NPCs
-    for (const n of w.npcs) tickNPC(n, dt);
+    if (w.hail) tickHail(w, dt); for (const n of w.npcs) tickNPC(n, dt);
     if (w.animals) for (const n of w.animals) tickAnimal(n, dt);
     veilModels(dt);
     for (const f of floats) { f.life -= dt; f.y -= 28 * dt; }
@@ -20124,7 +20382,7 @@ const OVERWORLD = (() => {
     n.path = findPath(w, Math.floor(n.x / T), Math.floor(n.y / T), x + RX, y + RY, n.x, n.y);
   }
   function tickNPC(n, dt) {
-    const p = w.player, near = Math.hypot(p.x - n.x, p.y - n.y) < T * 2.2, home = w.host || indoors(w) ? null : goesIn(w, n);
+    const p = w.player, near = Math.hypot(p.x - n.x, p.y - n.y) < T * 2.2, home = w.host || indoors(w) || (w.hail && w.hail.n === n) ? null : goesIn(w, n);
     if (n.in) { if (n.in !== home && (n.wait -= dt) <= 0) n.in = null; return; }   // steps out of the door he stands at
     n.mood = (n.mood || 0) - dt;
     if (n.mood < -8 - Math.random() * 10 && !near) n.mood = 2.2;   // a passing thought
@@ -20170,14 +20428,15 @@ const OVERWORLD = (() => {
     s.seedBag = s.seedBag || {}; s.planetCargo = s.planetCargo || {};
     if (s.credits == null) s.credits = 0;
     const sv = ensureSave(s, key);
-    if (!sv.flags.welcomed) { sv.flags.welcomed = 1; for (const k of D.crops.slice(0, 2)) s.seedBag[k] = Math.max(s.seedBag[k] | 0, 3); say('Touchdown on ' + D.name + '. Your farmhouse is up the lane.', '#9fd36a', 3.5); }
+    const worn = s.hp && s.hp.hullMax ? (s.hp.hull + s.hp.armor) / (s.hp.hullMax + s.hp.armorMax) : 1, first = !sv.flags.welcomed;   // before the crew has mended her
+    if (first) { sv.flags.welcomed = 1; for (const k of D.crops.slice(0, 2)) s.seedBag[k] = Math.max(s.seedBag[k] | 0, 3); say('Touchdown on ' + D.name + '. Your farmhouse is up the lane.', '#9fd36a', 3.5); }
     if (s.hp) { s.hp.shield = s.hp.shieldMax; s.hp.armor = s.hp.armorMax; s.hp.hull = s.hp.hullMax; }
     if (s.fuelMax) s.fuel = s.fuelMax;
     dropCast(); w = buildWorld(key, sv); w.state = s; openMap(w);
     if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); if (!LandAreas.WORLDS[key]) buildPics(w, surfaceJobs); }   // the last world's people go
     openAreas(w);
     sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && clearEvent(w, ev)) : [];
-    for (const ev of sv.events) spawnEvent(w, ev); if (areaOf(w) && sv.events.length) rebuildSolid(w);
+    for (const ev of sv.events) spawnEvent(w, ev); if (areaOf(w) && sv.events.length) rebuildSolid(w); notice(w, s, worn); comeOver(w, first);
     if (areaOf(w)) paintLand(w); else if (rigged() && LandAreas.WORLDS[key]) buildPics(w, surfaceJobs);
     s.onPlanet = true; s.currentPlanetName = key;   // only once the world exists
     // Space flight (tap-fly / hold-to-aim) leaves its last thrust vector in the
@@ -20592,7 +20851,7 @@ const OVERWORLD = (() => {
               let farmTiles = 0; for (let y = pl.r[1]; y <= pl.r[3]; y++) for (let x = pl.r[0]; x <= pl.r[2]; x++) farmTiles += w.farmable[idx(x, y)];
               ck(w.sv.plots[pl.id] === 1 && s6.credits === 0 && farmTiles > 20 && w.E.some(e => e.id && e.id.indexOf('pf_') === 0) && !w.byId['plot_' + pl.id] && plotBlockers(w, pl, true).length === 0, 'bought plot is farmable, fenced, cleared'); }
             { const hs = w.plots.filter(p => p.kind === 'homestead'); ck(hs.length === 3 && hs.every(h => w.byId['hh_' + h.id + '_house'] && w.byId['plot_' + h.id]), 'three derelict homesteads placed'); ck(new Set(hs.map(h => Math.round(Math.atan2(h.cy - w.farm[1], h.cx - w.farm[0]) / (Math.PI * 2 / 3)))).size >= 2, 'homesteads spread around the town');
-              const h = hs[0], s7 = { credits: 5000, seedBag: {} }; openPlotDialog(w, s7, h.id); ck(w.dlg && w.dlg.choices.length === 1 && /job first/.test(w.dlg.text), 'homestead deed gated on the quest line'); w.dlg = null;
+              const h = hs[0], s7 = { credits: 5000, seedBag: {}, planetCargo: {} }; openPlotDialog(w, s7, h.id); ck(w.dlg && w.dlg.choices.length === 1 && /job first/.test(w.dlg.text), 'homestead deed gated on the quest line'); w.dlg = null;
               for (const q of questChain(w.def)) w.sv.quests[q] = 2; openPlotDialog(w, s7, h.id); ck(w.dlg && w.dlg.choices.length === 2, 'deed offered after quests'); w.dlg.choices[0][1](); w.dlg = null;
               ck(w.sv.plots[h.id] === 1 && s7.credits === 5000 - h.price, 'deed bought');
               openPlotDialog(w, s7, h.id); ck(w.dlg && /choke|Clear/.test(w.dlg.text), 'repair blocked by overgrowth'); w.dlg = null;
