@@ -193,7 +193,7 @@ const LandRig = (() => {
     vec4 lumps(vec2 p) { vec2 i = floor(p), f = fract(p), best = vec2(0.0); float a = 9.0, b = 9.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = g + 0.5 + (h2(i + g) - 0.5) * 0.72 - f; float d = dot(o, o); if (d < a) { b = a; a = d; best = i + g; } else if (d < b) b = d; } return vec4(sqrt(b) - sqrt(a), h1(best + 3.1), best); }
     vec2 heart(vec4 v) { return v.zw + 0.5 + (h2(v.zw) - 0.5) * 0.72; }                                                    // the middle of a lump
     float swell(vec2 a) { return lip(lumps(vec2(a.x * 0.95 + vn(a * 1.3) * 0.5, a.y * 1.6 + vn(a * 0.9 + 4.0) * 0.5)).x, 0.6); }   // a face of rock: a along it and up
-    float crag(vec2 p) { float h = rock(p).r; if (h < 0.02) return 0.0; if (uWall > 0.5 && uWall < 2.5) return h; float k = min(h, 1.0) * (1.0 - 0.85 * smoothstep(0.35, 0.6, raw(p).b)); return max(0.0, h + ((vn(p * 1.5) - 0.5) * 0.30 + (lip(lumps(p * 1.05 + wave(p)).x, 0.6) - 0.6) * 0.24) * k); }
+    float crag(vec2 p) { float h = rock(p).r; if (h < 0.02) return 0.0; if (uWall > 2.5) return h < 0.3 ? h : h + 0.45 * (vn(p * 2.4) - 0.5); if (uWall > 0.5) return h; float k = min(h, 1.0) * (1.0 - 0.85 * smoothstep(0.35, 0.6, raw(p).b)); return max(0.0, h + ((vn(p * 1.5) - 0.5) * 0.30 + (lip(lumps(p * 1.05 + wave(p)).x, 0.6) - 0.6) * 0.24) * k); }
     float upper(vec2 p) { return raw(p).a; }
     float bedAt(vec2 i) { return texture2D(uBeds, (i + 0.5) / uSize).b; }
     float iced(vec2 p) { vec2 q = (p + wave(p) * 1.3) / U - 0.5, i = floor(q), f = fract(q); return mix(mix(bedAt(i), bedAt(i + vec2(1, 0)), f.x), mix(bedAt(i + vec2(0, 1)), bedAt(i + vec2(1, 1)), f.x), f.y); }   // how far one is on the ice, 1/2 at its edge
