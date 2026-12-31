@@ -12,7 +12,7 @@ const [first] = land(), full = copy(first.sv); {
   first.E.filter(e => e.kind === 'node').forEach((e, n) => { if (n % 7 === 0) full.gone[e.id] = 9 + n % 30; }); full.barn = [0, 1, 2, 3].map(i => ({ name: 'A' + i, fed: 12, due: 1, ready: 0, love: 3 })); const [w] = land(full, false); let n = 0; for (let i = 0; i < w.farmable.length; i++) if (w.farmable[i] && !w.solid[i] && n++ % 3) { full.tilled.push(i); if (n % 2) full.crops[i] = { sp: w.def.crops[n % 3], prog: n % 4, wet: n & 1 }; } full.sprinklers = Object.fromEntries(full.tilled.filter((i, k) => !full.crops[i] && k % 5 === 0).map(i => [i, 1]));
 }
 const saves = [['full', full], ...fs.readdirSync(path.join(__dirname, '../../tests/saves')).filter(f => f.endsWith('.json')).map(f => { const o = JSON.parse(fs.readFileSync(path.join(__dirname, '../../tests/saves', f))).save, s = typeof o === 'string' ? JSON.parse(o) : o, ow = s.overworld || (s.state && s.state.overworld) || {}; return [f, ow[key]]; }).filter(q => q[1])];
-if (key === 'mira') saves.push(['old_mira.json', JSON.parse(fs.readFileSync(path.join(__dirname, 'old_mira.json'))).mira]);
+{ const old = path.join(__dirname, 'old_' + key + '.json'); if (fs.existsSync(old)) saves.push(['old_' + key + '.json', JSON.parse(fs.readFileSync(old))[key]]); }   // check_caves.js --old
 
 // ── nothing of a save is lost ──
 const bare = o => { const v = copy(o); delete v.lay; delete v.areas; delete v.seen; delete v.time; return JSON.stringify(v); }, seenOf = o => [...(o.seen || '')].reduce((n, c) => n + (parseInt(c, 16).toString(2).match(/1/g) || []).length, 0);
