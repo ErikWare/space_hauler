@@ -220,13 +220,13 @@ function rebuildPoliticalNeighbors(gridRegions, byColRow) {
 }
 
 // ---- DANGER SYSTEM (EVE-style sec rating) -----------------------------------
-// One table drives everything danger touches: item-tier odds on any drop,
-// ore/credit yield multipliers, enemy hp/damage/reward scaling, and encounter
-// squad sizes. getDangerLevel(x,y) is distance-to-nearest-station (bands in
-// CONFIG.dangerDistBands); every consumer (drops, spawns, turrets, HUD) goes
+// One table drives everything danger touches: the tiers of what enemy ships
+// carry, ore/credit yield multipliers, enemy hp/damage scaling, and encounter
+// squad sizes; what is found there is CONFIG.loot. getDangerLevel(x,y) is distance-to-nearest-station (bands in
+// CONFIG.dangerDistBands); every consumer (finds, spawns, turrets, HUD) goes
 // through it so danger is always a property of WHERE, never of what.
 const DANGER = {
-  // item tier odds (percent) per danger level
+  // tier odds (percent) of an enemy ship and its modules per danger level
   tiers: {
     1: { normal: 80, rare: 18, unique:  2, elite:  0 },
     2: { normal: 70, rare: 25, unique:  5, elite:  0 },
@@ -238,23 +238,21 @@ const DANGER = {
     8: { normal: 10, rare: 25, unique: 35, elite: 30 },
     9: { normal:  5, rare: 20, unique: 35, elite: 40 },
   },
-  // enemy stat scaling per danger level (hp × / damage × / credit bounty ×)
+  // enemy stat scaling per danger level (hp × / damage ×)
   // Steep high end: starter hulls should not casually tank SEC 7–9 packs.
   enemy: {
-    1: { hp: 0.55, dmg: 0.55, reward: 1.0 },
-    2: { hp: 0.70, dmg: 0.70, reward: 1.2 },
-    3: { hp: 0.90, dmg: 0.85, reward: 1.5 },
-    4: { hp: 1.10, dmg: 1.05, reward: 1.8 },
-    5: { hp: 1.45, dmg: 1.30, reward: 2.2 },
-    6: { hp: 1.90, dmg: 1.65, reward: 2.8 },
-    7: { hp: 2.50, dmg: 2.15, reward: 3.5 },
-    8: { hp: 3.30, dmg: 2.70, reward: 4.5 },
-    9: { hp: 4.40, dmg: 3.50, reward: 6.0 },
+    1: { hp: 0.55, dmg: 0.55 },
+    2: { hp: 0.70, dmg: 0.70 },
+    3: { hp: 0.90, dmg: 0.85 },
+    4: { hp: 1.10, dmg: 1.05 },
+    5: { hp: 1.45, dmg: 1.30 },
+    6: { hp: 1.90, dmg: 1.65 },
+    7: { hp: 2.50, dmg: 2.15 },
+    8: { hp: 3.30, dmg: 2.70 },
+    9: { hp: 4.40, dmg: 3.50 },
   },
   // Extra item level on NPC modules at this SEC (stacked on tier baseline).
   ilvlBonus: { 1: 0, 2: 0, 3: 1, 4: 2, 5: 3, 6: 5, 7: 7, 8: 9, 9: 11 },
-  // base credit bounty an enemy kill spills (× the reward mult above)
-  bounty: { normal: 15, rare: 40, unique: 70, elite: 120 },
 };
 function dangerColor(level) {   // 1-2 green · 3-4 yellow · 5-6 orange · 7-8 red · 9 crimson
   return level <= 2 ? "#22cc44" : level <= 4 ? "#cccc22" : level <= 6 ? "#cc7722"
@@ -313,7 +311,7 @@ function dangerGroupSize(level, rng) {
   return b[0] + ((((rng || rnd)()) * (b[1] - b[0] + 1)) | 0);
 }
 // scale a freshly generated ship (hp layers + weapon damage) to its spawn
-// danger and stamp the level/reward so kill rewards read the SPAWN danger.
+// danger and stamp the level so its loot reads the SPAWN danger.
 // Applies to ALL NPCs (including hullKey ships) — high SEC must out-tank starters.
 function applyDangerToShip(ship, level) {
   const m = dangerEnemyMult(level), hp = ship.hp;
@@ -334,7 +332,6 @@ function applyDangerToShip(ship, level) {
     }
   }
   ship._dangerLevel = level;
-  ship._rewardMult = m.reward;
   return ship;
 }
 function dangerIlvlBonus(level) {

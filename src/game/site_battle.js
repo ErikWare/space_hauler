@@ -127,12 +127,12 @@ Object.assign(GAME, {
     if (e.what !== "gun") { this.damageShip(e.dmg); return; }
     ForgeCombat.applyDamage(s, e.dmg, e.dmg, e.dmg); s.shieldFlash = Math.max(s.shieldFlash || 0, 0.2); s.flash = Math.max(s.flash || 0, CONFIG.flashT * 0.25); burst(s.x, s.y, s.hp.shield > 0 ? "#7df9ff" : "#ffb020", 3);
   },
-  // The turrets are down: a bounty and a couple of good drops, the reward for clearing a defended site.
+  // The turrets are down: gold and a find, the reward for clearing a defended site (CONFIG.loot).
   _siteFallen(t, x, y) {
-    const s = this.state, dl = t.dangerLevel || getDangerLevel(x, y), near = r => ({ x: x + (rnd() - 0.5) * r, y: y + (rnd() - 0.5) * r, vx: (rnd() - 0.5) * 24, vy: (rnd() - 0.5) * 24, t: 0 }), pool = Object.keys(ForgeItemSystem.DB.bases), n = 2 + ((rnd() * 2) | 0);
+    const s = this.state, dl = t.dangerLevel || getDangerLevel(x, y), near = r => ({ x: x + (rnd() - 0.5) * r, y: y + (rnd() - 0.5) * r, vx: (rnd() - 0.5) * 24, vy: (rnd() - 0.5) * 24, t: 0 }), pool = Object.keys(ForgeItemSystem.DB.bases), cache = CONFIG.loot.site;
     AUDIO.play("explosion"); toast("★ SITE DEFENCES DESTROYED", "#ffb020");
-    s.loot.push({ ...near(40), credits: Math.round(600 * dangerLootMult(dl).credits) });
-    for (let k = 0; k < n; k++) s.loot.push({ ...near(60), item: ForgeItemSystem.generateItem(pool[(rnd() * pool.length) | 0], rollDangerTier(dl, rnd), { rng: rnd }) });
+    s.loot.push({ ...near(40), credits: Math.round(cache.gold * dangerLootMult(dl).credits) });
+    for (let k = 0; k < cache.finds; k++) s.loot.push({ ...near(60), item: this.rollFind(dl, { base: pool[(rnd() * pool.length) | 0], good: true }) });
     this._provokeSite(t);
   },
   // A hive sends a guard: the first of the garrison that has died flies again.

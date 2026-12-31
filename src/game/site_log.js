@@ -48,7 +48,7 @@ Object.assign(GAME, {
     if (to) { to.marked = true; if (!s.navWaypoint) s.navWaypoint = { x: to.x, y: to.y }; toast("⌖ " + to.name + " is on your map", "#7fdfff", 2.6); return; }
     if (q.kind === "vein") { for (let k = 0; k < T.rocks; k++) { const at = this.siteFreePoint(t, q.x + Math.cos(k * 2.1) * 60, q.y + 60 + Math.sin(k * 2.1) * 40), i = this._spawnRock({ ...this.makeFieldRock({ id: null, kind: "rich", x: at.x, y: at.y, r: 0 }) }); if (s.tows.length < s.towsCap) this.grabTow("rocks", i); } return; }
     const at = this.siteFreePoint(t, q.x, q.y + 50), pay = this._sitePay(t, SITE_PAY.thing), pool = Object.keys(ForgeItemSystem.DB.bases); s.loot.push({ ...at, vx: 0, vy: 0, t: 0, credits: pay });
-    if (q.kind === "hatch") s.loot.push({ x: at.x + 26, y: at.y, vx: 0, vy: 0, t: 0, item: ForgeItemSystem.generateItem(pool[(rnd() * pool.length) | 0], rollDangerTier(t.dangerLevel, rnd), { rng: rnd }) });
+    if (q.kind === "hatch") s.loot.push({ x: at.x + 26, y: at.y, vx: 0, vy: 0, t: 0, item: this.rollFind(t.dangerLevel, { base: pool[(rnd() * pool.length) | 0], good: true }) });
   },
   // The nearest site nobody has found, at most one step more dangerous than this one; one that is not marked yet goes first.
   _siteToPointAt(t) { const far = q => this.dist(t.x, t.y, q.x, q.y) + (q.marked ? 1e9 : 0); return this.state.sites.reduce((best, q) => q !== t && !q.discovered && q.dangerLevel <= t.dangerLevel + 1 && (!best || far(q) < far(best)) ? q : best, null); },
