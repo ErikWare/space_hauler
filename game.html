@@ -70707,13 +70707,13 @@ const TESTER = (() => {
       }
     sv.seen = seenAll(w.seen.length);
   }
-  // The land beside home, with its three stations, a barn, a collector, a cottage and two fields; every made area and the first of the wilds on the map.
+  // The land beside home, with two power stations and a site left for the third, a barn, a collector, a cottage and two fields; every made area and the first of the wilds on the map.
   function ownLand(w) {
     const { sv, def, areas: { L } } = w, all = Object.values(L.areas), { id } = all.find(d => d.sites), d = LandAreas.area(L, id, sv), plan = LandRig.plan(d, []), mid = [d.w >> 1, d.h >> 1];
     for (const q of [...all.filter(q => !q.cave), LandAreas.area(L, 'wild_0_0', sv)]) (sv.areas[q.id] = sv.areas[q.id] || {}).seen = seenAll(cellsOf(q));
     const rec = sv.areas[id], t = LandBuild.open(d, rec, sp => OVERWORLD.SEEDS[sp].days); LandBuild.claim(t, rec);
     const { nodes } = LandBuild.survey(t, plan, DAY); for (const q of nodes) if (Math.hypot(q.x0 - mid[0], q.y0 - mid[1]) < 11 || t.bare.sites.some(b => q.x0 >= b.x0 - 1 && q.x0 <= b.x1 && q.y0 >= b.y0 - 1 && q.y0 <= b.y1 + 1)) LandBuild.fell(t, q.o.find.node, q.x0, q.y0);
-    d.sites.forEach((q, n) => LandBuild.put(t, plan, DAY, n, 0, 0, 0)); const spots = []; for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) spots.push([x, y]); spots.sort((a, b) => Math.hypot(a[0] - mid[0], a[1] - mid[1]) - Math.hypot(b[0] - mid[0], b[1] - mid[1]));
+    for (const n of [1, 2]) LandBuild.put(t, plan, DAY, n, 0, 0, 0); const spots = []; for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) spots.push([x, y]); spots.sort((a, b) => Math.hypot(a[0] - mid[0], a[1] - mid[1]) - Math.hypot(b[0] - mid[0], b[1] - mid[1]));
     for (const what of ['beds', 'beds', 'collector', 'barn', 'cottage', 'bench', 'lamp', 'flowers', 'seedling']) {
       const at = spots.find(([x, y]) => { const f = LandBuild.fits(t, plan, DAY, what, x, y, 0, d.ways.home); return !f.why && (what !== 'beds' || f.tiles.length === 9); }); if (!at) continue;
       LandBuild.put(t, plan, DAY, what, ...at, 0, what === 'barn' ? herd(w) : what === 'seedling' ? DAY : null); if (what === 'beds' && w.key !== 'selene') LandBuild.put(t, plan, DAY, 'sprinkler', ...at, 0);
