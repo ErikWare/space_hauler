@@ -2469,24 +2469,24 @@ const OVERWORLD = (() => {
   const inCave = world => { const { room } = world; return !!(room && room.plan.gaze && room.plan.def.cave); };   // under the ground of open land: its own light, and the dark
   const hallOf = world => { const q = world && world.room; return q && q.plan.turned ? q : null; };
   const drawnAt = (e, q = hallOf(w)) => { if (!q) return e; const p = q.plan.see(e.x - q.x, e.y - q.y); return { x: p.x + q.x, y: p.y + q.y }; };
-  const spotOf = (x, y, q = hallOf(w)) => { if (!q) return { x, y }; const p = q.plan.spot(x - q.x, y - q.y); return { x: p.x + q.x, y: p.y + q.y }; };
+  const spotOf = (x, y, q = hallOf(w)) => { if (!q) return { x, y }; const p = q.plan.spot(x - q.x, y - q.y); return { x: p.x + q.x, y: p.y + q.y, seen: { x, y } }; };   // seen: the spot of the picture itself, which in front of a cliff no floor gives back
   const screenToWorld = (sx, sy) => spotOf((sx - CONFIG.W / 2) / cam.z + cam.x, (sy - CONFIG.H / 2) / cam.z + cam.y);
   const boxOf = (q, e) => e.way ? e.way.box : e.box || (q.plan.boxes && e.i != null ? q.plan.boxes[e.i] : null);   // what it takes of a turned floor, null for people
   // How far from the middle of someone or something a spot of a turned hall's picture is, 1 at the rim. People come before what they stand at.
-  function pickTurned(q, e, wx, wy) {
-    const at = drawnAt({ x: wx, y: wy }, q); const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42) / far(); }
+  function pickTurned(q, e, at) {
+    const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42) / far(); }
     const h0 = e.way ? 0 : q.plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T);
     for (let i = 0; i <= 24; i++) { const p = q.plan.view.from(at.x - q.x, at.y - q.y, h0 + b.high * i / 24); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return 1; } return 9;
   }
   function spriteBox(e) { if (e.pic) { const q = e.pic, x0 = (e.tx - q.left) * T, y1 = (e.ty + 1) * T; return { x0, x1: x0 + q.fw * T, y0: y1 - q.top, y1, w: q.fw * T, h: q.top }; } const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
   function entH(e) { return e.h || 64; }
-  function pickEntity(world, wx, wy) {
-    let best = null, bd = 1.05;
+  function pickEntity(world, wx, wy, seen) {
+    const q = hallOf(world), at = q && (seen || drawnAt({ x: wx, y: wy }, q)); let best = null, bd = 1.05;
     for (const e of world.E) {
       if (e.kind === 'deco' || e.kind === 'player' || isGone(world, e)) continue;
       if (!(e.kind === 'npc' || e.kind === 'node' || e.kind === 'site' || e.kind === 'well' || e.kind === 'sign' || e.kind === 'ship' || e.kind === 'door' || e.kind === 'chest' || e.kind === 'shrine' || e.kind === 'pickup' || e.kind === 'relic' || e.kind === 'landmark' || e.kind === 'ring' || e.kind === 'animal' || e.kind === 'thing' || (e.kind === 'bldg' && e.use))) continue; if (world.host && e.kind === 'animal') continue;
-      const b = spriteBox(e), q = hallOf(world);
-      const nd = q ? pickTurned(q, e, wx, wy) : Math.hypot((wx - (b.x0 + b.x1) / 2) / (b.w / 2), (wy - (b.y0 + b.y1) / 2) / (b.h / 2));
+      const b = spriteBox(e);
+      const nd = q ? pickTurned(q, e, at) : Math.hypot((wx - (b.x0 + b.x1) / 2) / (b.w / 2), (wy - (b.y0 + b.y1) / 2) / (b.h / 2));
       if (nd < bd) { bd = nd; best = e; }
     }
     return best;
@@ -3636,7 +3636,7 @@ const OVERWORLD = (() => {
     if (w.build) { if (!ui || !ui.panel || !within(ui.panel, sx, sy)) ptr = { pid: null, x: sx, y: sy, wx: at.x, wy: at.y, s, moved: false, fired: false, hand: grip(tx, ty) }; return; }
     if (w.dlg) { advanceDialog(w, s); return; }   // dialog open but no HUD geometry yet (first frame / headless)
     if (w.journal || w.fade > 0.5) return;
-    ptr = { pid: null, bed, x: sx, y: sy, wx: at.x, wy: at.y, s, dx: 0, dy: 0, restX: 0, restY: 0, still: 0, moved: false, fired: false };
+    ptr = { pid: null, bed, x: sx, y: sy, wx: at.x, wy: at.y, seen: at.seen, s, dx: 0, dy: 0, restX: 0, restY: 0, still: 0, moved: false, fired: false };
   }
   function drag(dx, dy) {   // finger offset from the press, logical px
     if (!ptr) return;
@@ -3657,7 +3657,7 @@ const OVERWORLD = (() => {
   function release() { const q = ptr; ptr = null; if (q && !q.moved && !q.fired) { if (q.list != null) hitUI(q.s, q.x, q.y); else firePress(q); } }
   function firePress(q) {
     q.fired = true; if (q.hand) return point(q.wx, q.wy); landWork(w);
-    if (!w.dlg && !w.journal && !w.bigMap && w.fade <= 0.5) orderAction(w, q.s, actionFor(w, q.s, q.wx, q.wy));
+    if (!w.dlg && !w.journal && !w.bigMap && w.fade <= 0.5) orderAction(w, q.s, actionFor(w, q.s, q.wx, q.wy, pickEntity(w, q.wx, q.wy, q.seen)));
   }
   function tapAt(sx, sy, s) { press(sx, sy, s); release(); }
   function wireListeners() {
@@ -4063,7 +4063,7 @@ const OVERWORLD = (() => {
     // tap = the press; the window listeners feed drag/release.
     tap(sx, sy, s) { press(sx, sy, s); return true; }, drag, release,
     launch(s) { if (w) liftOff(w); },
-    due, drawnAt, _goArea: goArea, _trip: (s, area, tx, ty) => setOut(w, s, area, tx, ty), _world: () => w, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _order: orderAction, _explored: explored, _onMap: onMap, _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
+    due, drawnAt, _goArea: goArea, _trip: (s, area, tx, ty) => setOut(w, s, area, tx, ty), _world: () => w, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _order: orderAction, _explored: explored, _onMap: onMap, _rects: () => ui ? ui.rects : [], _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
 
     selfTest() {
       const fails = [];
