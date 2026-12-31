@@ -155,6 +155,8 @@ const P = {
     for (const id of hurt) { const t = at(id), [a, b] = t.fight.parts.filter(q => !q.guarded); t.fight.hurt(a.id, 1e6); t.fight.hurt(b.id, b.armourMax + 50); tick(1); did(id + ": " + a.id + " broken, " + b.id + " hurt", a.dead && !b.dead); }
     for (const id of won) { const t = at(id); shoot(t); for (let k = 0; k < 3; k++) for (const q of t.fight.parts) t.fight.hurt(q.id, 1e6); tick(200); did(id + " won", !G.siteStands(t)); }
   },
+  // the guards of outposts, n of each shot down while the player is 3000 off, and left like that
+  guards(want) { for (const [id, n] of Object.entries(want)) { const o = G.outpostById(id); go(o.x + 3000, o.y, 5); o._ships.slice(0, n).forEach(a => { a.hp.hull = 0; }); tick(3); did(n + " guards of " + id + " shot down", o.guardRecs.filter(r => !r.alive).length === n); go(o.x + 9000, o.y, 2); } },
   // what saveGame does, minus the browser store it needs: berth, then snapshot
   save(at) {
     if (typeof at === "string") { const o = G.outpostById(at); go(o.x, o.y + 40, 2); G.openOutpostDock(o.id); } else dock(at);
@@ -202,5 +204,11 @@ const RECIPES = {
   "69ae39e": () => { P.begin("krag"); P.visit([4]); P.sites({ found: ["site267"], cleared: ["site247"], scanned: ["site252"], towed: ["site203"], hurt: ["site282", "site292"], won: ["site255"] }); P.save(0); },
   // 2026-12-30, the last build in which only the first armed sites of danger 7 and up are fortresses; the rest there has two turrets
   "ed8c94d": () => { P.begin("vex"); P.visit([1]); P.sites({ found: ["site22", "site263"], cleared: ["site253"], scanned: ["site61"], towed: ["site285"], hurt: ["site44", "site32", "site249"], won: ["site289", "site43"], again: ["site262"] }); P.save(0); },
+  // 2026-12-30, the last build without sectors: all outposts of two of today's sectors held (op53 and op120 with their outer places), one but for
+  // its main base (op56), one but for an outer place (op85, a citadel), a single one (op36); guards missing at a main base and at an outer place
+  "d294b7d": () => {
+    P.begin("krag"); P.visit([4, 8]); P.capture(["op152", "op193", "op244", "op53", "op120", "op81", "op57", "op202", "op104", "op211", "op199", "op77", "op157", "op85", "op88", "op172", "op212", "op36"]);
+    P.guards({ op215: 2, op64: 4, op56: 1 }); P.hit("op30"); P.sites({ found: ["site267", "site4"], cleared: ["site247", "site8", "site1"], scanned: [], towed: [], hurt: [], won: [] }); P.save("op53");
+  },
 };
 RECIPES[commit]();

@@ -1,5 +1,5 @@
 // Armed heavy body sites: the game's own sites with their guards, one after the other by the seed, and how a sensible player flies there.
-//   SITES.scene({ ship, ..., danger, bare, only })   a scenario at the armed sites of that danger; bare: without their guards; only(site): which of them
+//   SITES.scene({ ship, ..., danger, bare, only, calm })   a scenario at the armed sites of that danger; bare: without their guards; only(site): which of them; calm: at those without guns, guards only
 // The pilot: the guards first, outside the reach of the turrets, for they follow; then the part that can be hurt, circling, with clear sight of it; away from the site when it leaves.
 const SITES = (() => {
   const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y); let now = null;
@@ -8,7 +8,7 @@ const SITES = (() => {
   function scene(o) {
     const sc = { limit: 400, home: 5000, pilots: ['careful', 'leave'], ...o };
     sc.place = (s, seed) => {
-      const list = s.sites.filter(t => t.fight.armed && t.dangerLevel === sc.danger && (!sc.only || sc.only(t))); now = list[seed % list.length]; now.discovered = true; if (sc.bare) now.guardRecs.forEach(r => { r.alive = false; }); rest = false; stay = null;
+      const list = s.sites.filter(t => t.fight.armed === !sc.calm && t.dangerLevel === sc.danger && (!sc.only || sc.only(t))); now = list[seed % list.length]; now.discovered = true; if (sc.bare) now.guardRecs.forEach(r => { r.alive = false; }); rest = false; stay = null;
       const a = (seed * 0.618034 % 1) * TAU; return { x: now.x + Math.cos(a) * (now.r + 1100), y: now.y + Math.sin(a) * (now.r + 1100) };   // from every side
     };
     sc.sites = () => [now]; sc.won = () => GAME.siteGarrisonClear(now); return sc;

@@ -49,7 +49,7 @@ const SITE_JOBS = (() => {
     beacons: {
       end() {},
       make(G, q, station) {
-        const own = ownablesOfTerritory(q.territory).filter(e => e.type === 'site' && G.dangerSuits(e.entity.dangerLevel + row(q).spare)).map(e => e.entity).sort(near(G, station.pos)), three = own.filter(t => t.fight.thing && t.fight.thing.kind === 'beacon' && !t.secret).slice(0, row(q).n); if (three.length < row(q).n) return false;
+        const own = ownablesOfTerritory(q.territory).filter(e => e.type === 'site' && G.dangerSuits(e.entity.dangerLevel)).map(e => e.entity).sort(near(G, station.pos)), three = own.filter(t => t.fight.thing && t.fight.thing.kind === 'beacon' && !t.secret).slice(0, row(q).n); if (three.length < row(q).n) return false;
         const mid = { x: three.reduce((n, t) => n + t.x, 0) / three.length, y: three.reduce((n, t) => n + t.y, 0) / three.length }, hidden = own.filter(t => !t.discovered && !t.marked && !three.includes(t)).sort(near(G, mid))[0]; if (!hidden) return false;
         q.siteId = hidden.id; q.regionId = hidden.regionId; q.tiers = three.map(t => ({ regionId: t.regionId, type: 'site', refId: t.id, done: false })); q.reward = G._sitePay(hidden, row(q).pay); say(q, hidden, Math.max(hidden.dangerLevel, ...three.map(t => t.dangerLevel))); return true;
       },

@@ -192,7 +192,7 @@ Object.assign(GAME, {
     site.baseGuardN = site.guardRecs.length;
   },
 
-  _siteEarly(t) { const E = SITE_FIGHT.early; return t.fight.armed && t.dangerLevel <= E.upTo ? E : null; },
+  _siteEarly(t) { const E = SITE_FIGHT.early[t.fight.armed ? "arms" : "calm"]; return t.dangerLevel <= E.guards.length ? E : null; },
   // How strong the guards of this wave are.
   _siteWave(t) { const w = t.clearWave | 0, e = this._siteEarly(t); t.guardHpMult = (e ? e.hp : SITE_DEFS[t.type].hpMult) * (1 + w * SITE_RESPAWN.hpStep); t.guardDmgMult = 1 + w * SITE_RESPAWN.dmgStep; },
 
