@@ -17,6 +17,12 @@ const LANDS = {};
       square: [['home', 59, 75, 'farmhouse', 'your house'], ['home', 85, 61, 'parapet', 'the bridge'], ['town', 36, 41, 'well', 'the well'], ['town', 27, 30, 'fall', 'the fall'], ['town', 28, 26, 'hall', 'the Town Hall']],
       find: [['home', 57, 76, 'ship', 'your ship'], ['home', 54, 82, 'camp', 'an old camp'], ['home', 55, 86, 'f_home_58_87', 'the chest there'], ['home', 56, 88, 's_58_90', 'an escape pod'], ['home', 66, 95, 'door_cave1', 'a cave']],
     },
+    pastimes: {   // one thing more to do at each landmark: game/land_marks.js
+      lm_mira_windmill: { do: 'climb', ask: 'Climb up to the gallery', verb: 'climb', hint: 'Tap to come down', done: 'The town, the brook, your own field behind the trees: all of it at once.', gives: { grain: 3 }, view: [0.62, 60], way: [[4, -8], [66, -100, 0], [96, -92]] },
+      lm_mira_relay: { do: 'light', ask: 'Wake it up, lamp by lamp', verb: 'light', hint: 'Tap the rings, from the box to the beacon', done: 'The beacon burns red over the whole valley until morning.', gives: { credits: 60 }, voice: 'star', col: ['#7dffb0', '#ffd98a', '#ffd98a', '#ffb070', '#ff5a48'], lamps: [[42, -24, 0.8], [42, -120, 0.9], [-10, -196, 1.1], [50, -240, 1], [50, -278, 2]] },
+      lm_mira_ring: { do: 'pass', ask: 'Step through the ring', verb: 'step through', hint: '', done: 'One after another the old stones hum, and are still again.', gives: { crystal: 2 }, voice: 'stone', gate: [32, 10], to: [32, 8], wind: [30, -90], col: ['#8ff0d8', '#ffd0e0', '#c8f0a0'], lamps: [[45, 5], [0, -30], [-38, -70], [-60, -110], [-60, -150], [-42, -185], [-16, -205], [18, -210], [50, -195], [106, -110], [110, -55], [98, -10]] },
+      lm_mira_oak: { do: 'swing', ask: 'Get on the swing', verb: 'swing', hint: 'Tap to push off · tap far away to get down', done: 'High enough to see over the ferns. An acorn cup falls out of the branches.', gives: { berry: 6 }, n: 3, piece: 'great_oak' },
+    },
     areas: {
       // Today's map. The old village's ground is Mara's meadow now; the street goes on over the bridge.
       home: {

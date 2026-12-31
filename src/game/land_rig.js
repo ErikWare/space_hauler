@@ -32,7 +32,7 @@
 //                         covers the ground (walk) is gone from under it, and from the tiles [x, y] of bare
 //         kept            pictures somebody else draws here (land_vault.js), held as long as the land's own
 //         thing(id, x, y, o)   where a piece would stand: its tiles x0 y0 x1 y1, box, door, and at, where its picture is drawn
-//   What turns on a model (its `turn`) turns in the plane of its front; side: 1 in that of its right side.
+//   What turns on a model (its `turn`) turns in the plane of its front; side: 1 in that of its right side; hand: 1: by the angle `by` of the picture, which the game sets.
 //   planning(def, placed)   the same a little at a time: a generator that returns the plan. prepareStep, ready, forget, bytes: the pictures
 // What can stand on it: land_pieces.js. GROUNDS[world]: the colours of its earth.
 const LandRig = (() => {
@@ -317,7 +317,7 @@ const LandRig = (() => {
     function up(t) {
       const pic = t.id === 'ship' ? parked(t, S) : picture(t.id, t.many, t.q, def.world, S); if (!pic) return false; const q = stand(pic, t.at.x, t.at.y, t.box.lift, t.box); q.t = t; q.mist = P.mist((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2); q.own = []; const own = (set, v) => { set.add(v); q.own.push([set, v]); };
       if (t.P.glow) own(glows, { x: q.x, y: q.y - t.P.glow[1] * UNIT * V.up[1], r: t.P.glow[2], col: t.P.glow[0], beam: t.P.beam }); for (const m of pic.smoke) own(smoke, { x: q.x + m.x, y: q.y + m.y }); for (const m of pic.lights || none) own(lamps, { x: q.x + m.x, y: q.y + m.y, r: m.r, c: m.c, deep: doubled(q.x + m.x, q.y + m.y, q.y) });
-      const d = t.P.model && t.P.model.turn; if (d) { const W = VIEWS[t.q], [a, b, c] = d.at, flat = BldgRig.picture(d, S, { id: 'flat' + t.q, right: [1, 0, 0], up: [0, 1, 0], eye: [0, 0, 1], sun: W.sun, soft: 0.07 }); if (!flat) return false; own(sails, { flat, rate: d.rate, x: q.x + (a * W.right[0] + c * W.right[2]) * UNIT, y: q.y - (a * W.up[0] + b * W.up[1] + c * W.up[2]) * UNIT, m: d.side ? [-W.right[2], W.up[2], 0, W.up[1]] : [W.right[0], -W.up[0], 0, W.up[1]] }); }
+      const d = t.P.model && t.P.model.turn; if (d) { const W = VIEWS[t.q], [a, b, c] = d.at, flat = BldgRig.picture(d, S, { id: 'flat' + t.q, right: [1, 0, 0], up: [0, 1, 0], eye: [0, 0, 1], sun: W.sun, soft: 0.07 }); if (!flat) return false; own(sails, { flat, rate: d.rate, hand: d.hand, x: q.x + (a * W.right[0] + c * W.right[2]) * UNIT, y: q.y - (a * W.up[0] + b * W.up[1] + c * W.up[2]) * UNIT, m: d.side ? [-W.right[2], W.up[2], 0, W.up[1]] : [W.right[0], -W.up[0], 0, W.up[1]] }); }
       things.set(t, q); cells(q, K => { if (!heap.has(K)) heap.set(K, []); heap.get(K).push(q); }); return true;
     }
     function down(t) { const q = things.get(t); if (!q) return; things.delete(t); for (const [set, v] of q.own) set.delete(v); cells(q, K => { const l = heap.get(K), k = l.indexOf(q); if (k >= 0) l.splice(k, 1); }); touch(q.at); if (q.dark) touch(q.dark); }
@@ -386,7 +386,7 @@ const LandRig = (() => {
       }
     }
     return {
-      plan: P, views: [], things: [], square, squares, bake, fog, shrink, loose, sync, fit, get grain() { return grain; }, get late() { return !!old; }, free() { for (const t of [map, high, beds]) t.dispose(); },
+      plan: P, views: [], things: [], by: 0, square, squares, bake, fog, shrink, loose, sync, fit, get grain() { return grain; }, get late() { return !!old; }, free() { for (const t of [map, high, beds]) t.dispose(); },
       get bytes() { let n = 0; for (const c of [...squares.values(), ...old || none]) n += c.cv.width * c.cv.height * 4; return n + data; },   // its own squares and maps; the pictures of things are shared: LandRig.bytes()
       get pics() { return [...[...things.values(), ...plants.values()].map(q => q.pic), ...[...sails].map(q => q.flat), ...P.kept]; },
       // The beds as they are: [[x, y, { wet, crop: its name and how far it is 0..2, or null, cover: what lies on it, or none }], ...], all that are dug
@@ -410,7 +410,7 @@ const LandRig = (() => {
         } else for (const [i, j] of here) { let c = square(i, j); if (!c || c.todo.length) { if (!bake(i, j, true)) continue; c = square(i, j); } put(c); }
         if (def.cave && hero) { const p = P.see(hero.x - x, hero.y - y); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.30 + 0.02 * sin(t * 9) * sin(t * 5.3); g.drawImage(halo(0xd8924c), x + p.x - 190, y + p.y - 120, 380, 240); g.restore(); }   // the lamp the hero carries
         falling(g, x, y, t, view); if (loop) below(g, x, y, t, view);
-        for (const q of sails) { g.save(); g.translate(x + q.x, y + q.y); g.transform(...q.m, 0, 0); g.rotate(t * q.rate); q.flat.draw(g, 0, 0); g.restore(); }
+        for (const q of sails) { g.save(); g.translate(x + q.x, y + q.y); g.transform(...q.m, 0, 0); g.rotate(q.hand ? this.by : t * q.rate); q.flat.draw(g, 0, 0); g.restore(); }
         if (grain > 0.7) { g.save(); g.globalCompositeOperation = 'lighter'; for (const [u, v, w, dx, dy] of drift) { const f = (t * 0.16 * (0.7 + w * 0.6) + w) % 1, p = V.to((u + dx * (f - 0.5) * 1.6) * T, (v + dy * (f - 0.5) * 1.6) * T, -WET); if (p.x < x0 - 30 || p.x > x0 + g.canvas.width / m.a + 30 || p.y < y0 - 30 || p.y > y0 + g.canvas.height / m.d + 30) continue; g.globalAlpha = 0.34 * sin(f * PI) ** 2; const a = Math.atan2((dx + dy) * B1, (dx - dy) * A1), n = 13 + 12 * w; g.save(); g.translate(x + p.x, y + p.y); g.rotate(a); g.drawImage(glint, -n, -1.6, n * 2, 3.2); g.restore(); } g.restore(); }   // from far off the small things rest
         clouds = null; if (sky && k0 < 1) { const p = g.createPattern(sky, 'repeat'), k = 3.4, u = t * 9, v = t * 4.5; clouds = (g, x, y, b) => { g.save(); g.globalAlpha = 1 - k0; g.translate(x + u, y + v); g.scale(k, k * 0.6); g.fillStyle = p; g.fillRect((b.x - u) / k, (b.y - v) / k / 0.6, b.w / k, b.h / k / 0.6); g.restore(); }; clouds(g, x, y, view); }   // the shadows of clouds
       },

@@ -2460,6 +2460,12 @@ const LANDS = {};
       square: [['home', 59, 75, 'farmhouse', 'your house'], ['home', 85, 61, 'parapet', 'the bridge'], ['town', 36, 41, 'well', 'the well'], ['town', 27, 30, 'fall', 'the fall'], ['town', 28, 26, 'hall', 'the Town Hall']],
       find: [['home', 57, 76, 'ship', 'your ship'], ['home', 54, 82, 'camp', 'an old camp'], ['home', 55, 86, 'f_home_58_87', 'the chest there'], ['home', 56, 88, 's_58_90', 'an escape pod'], ['home', 66, 95, 'door_cave1', 'a cave']],
     },
+    pastimes: {   // one thing more to do at each landmark: game/land_marks.js
+      lm_mira_windmill: { do: 'climb', ask: 'Climb up to the gallery', verb: 'climb', hint: 'Tap to come down', done: 'The town, the brook, your own field behind the trees: all of it at once.', gives: { grain: 3 }, view: [0.62, 60], way: [[4, -8], [66, -100, 0], [96, -92]] },
+      lm_mira_relay: { do: 'light', ask: 'Wake it up, lamp by lamp', verb: 'light', hint: 'Tap the rings, from the box to the beacon', done: 'The beacon burns red over the whole valley until morning.', gives: { credits: 60 }, voice: 'star', col: ['#7dffb0', '#ffd98a', '#ffd98a', '#ffb070', '#ff5a48'], lamps: [[42, -24, 0.8], [42, -120, 0.9], [-10, -196, 1.1], [50, -240, 1], [50, -278, 2]] },
+      lm_mira_ring: { do: 'pass', ask: 'Step through the ring', verb: 'step through', hint: '', done: 'One after another the old stones hum, and are still again.', gives: { crystal: 2 }, voice: 'stone', gate: [32, 10], to: [32, 8], wind: [30, -90], col: ['#8ff0d8', '#ffd0e0', '#c8f0a0'], lamps: [[45, 5], [0, -30], [-38, -70], [-60, -110], [-60, -150], [-42, -185], [-16, -205], [18, -210], [50, -195], [106, -110], [110, -55], [98, -10]] },
+      lm_mira_oak: { do: 'swing', ask: 'Get on the swing', verb: 'swing', hint: 'Tap to push off · tap far away to get down', done: 'High enough to see over the ferns. An acorn cup falls out of the branches.', gives: { berry: 6 }, n: 3, piece: 'great_oak' },
+    },
     areas: {
       // Today's map. The old village's ground is Mara's meadow now; the street goes on over the bridge.
       home: {
@@ -2645,6 +2651,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
       square: [['home', 98, 88, 'farmhouse', 'your house'], ['home', 105, 95, 'parapet', 'the bridge'], ['town', 42, 35, 'guild', 'the lights over the water'], ['town', 56, 24, 'parapet', 'the quay'], ['town', 35, 12, 'hall', 'the Town Hall']],
       find: [['home', 103, 89, 'ship', 'your ship'], ['home', 102, 107, 'relic_7', 'a glyph stone'], ['home', 96, 112, 's_117_113', 'a crashed hauler'], ['home', 87, 119, 'door_cave1', 'a cave'], ['home', 78, 128, 'f_home_75_125', 'the chest there']],
     },
+    pastimes: {   // one thing more to do at each landmark: game/land_marks.js
+      lm_dusk_lantern: { do: 'light', ask: 'Trim the wicks and light it', verb: 'light', hint: 'Tap the rings, one lamp after the other', done: 'Two long beams go out over the black water. They will turn until morning.', gives: { frostberry: 2 }, voice: 'lamp', col: '#ffc864', beam: [68, -126], lamps: [[-22, -110, 0.6], [80, -58, 0.6], [36, -122, 1.1], [100, -124, 1.1], [68, -122, 1.7]] },
+      lm_dusk_falls: { do: 'play', ask: 'Tap the icicles', verb: 'play', hint: 'Tap the ice', done: 'It rings like glass, and far behind it something rings back.', gives: { crystal: 2 }, n: 6, voice: 'ice', col: '#a8e4ff', notes: [[14, -110], [30, -150], [46, -104], [60, -162], [76, -120], [92, -150]] },
+      lm_dusk_coil: { do: 'call', ask: 'Knock on the ice, softly', verb: 'knock', hint: 'Tap the ice: three knocks', done: 'It comes up to look, takes one slow turn under your feet, and is not angry at all.', gives: { crystal: 2 }, n: 3, voice: 'stone', look: 'eel', col: '#9fe0ff', at: [80, 112, 118, 48], notes: [[20, 80], [58, 108], [92, 140]] },
+      lm_dusk_bell: { do: 'climb', ask: 'Climb up to the bell', verb: 'climb', hint: 'Tap the bell to ring it · tap elsewhere to come down', done: 'One stroke for the evening. Down in the row somebody looks up and waves.', gives: { credits: 60 }, view: [0.62, 40], voice: 'bell', col: '#ffd98a', way: [[-14, -14], [-6, -168], [16, -152]], notes: [[36, -196]] },
+    },
     areas: {
       // Today's map. Where the village stood is Ingrid's acre now; the road goes the other way, down to the shore.
       home: {
@@ -2815,6 +2827,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
     shots: {
       square: [['home', 110, 78, 'farmhouse', 'your house'], ['wadi', 12, 41, 'parapet', 'the bridge'], ['town', 32, 47, 'town_gate', 'the town gate'], ['town', 32, 38, 'palm', 'the oasis'], ['town', 36, 23, 'hall', 'the Town Hall']],
       find: [['home', 113, 79, 'ship', 'your ship'], ['home', 112, 87, 'camp', 'an old camp'], ['home', 103, 94, 'f_home_100_92', 'the chest there'], ['home', 92, 95, 's_88_94', 'a capsule'], ['home', 88, 94, 'door_cave1', 'a cave']],
+    },
+    pastimes: {   // one thing more to do at each landmark: game/land_marks.js
+      lm_sorn_ship: { do: 'climb', ask: 'Climb the rope to the engines', verb: 'climb', hint: 'Tap to come down', done: 'From up here the dunes have rows. Every one of them is a ship.', gives: { ore: 3 }, view: [0.6, 40], way: [[46, -8], [62, -26], [80, -94], [84, -150], [94, -166]] },
+      lm_sorn_valve: { do: 'light', ask: 'Turn the great wheel', verb: 'turn', hint: 'Tap: every turn lets out more water', done: 'It runs over, cold and clear, and will until morning. The palms get a rinse.', gives: { melon: 3 }, voice: 'stone', look: 'jet', turn: 1.4, col: '#bff0f8', lamps: [[18, -44, 0.6, -20], [-2, -76, 0.7, -46], [116, -14, 0.8, 34], [54, -132, 1.5]] },
+      lm_sorn_arch: { do: 'pass', ask: 'Pass under it, for luck', verb: 'pass under', hint: '', done: 'The wind takes hold of the flags and lets go again. That is the luck, they say.', gives: { credits: 50 }, voice: 'bone', gate: [33, 34], to: [33, 32], wind: [30, -90], col: ['#f4e3bd', '#d8672f', '#4f9088', '#e8b83c'], lamps: [[-28, -30], [-40, -90], [-50, -150], [-30, -205], [30, -215], [90, -190], [100, -120], [98, -60], [92, 0]] },
+      lm_sorn_bones: { do: 'play', ask: 'Knock on the ribs', verb: 'play', hint: 'Tap the ribs', done: 'Each rib has its own note. Whatever it was, it must have hummed when it walked.', gives: { stone: 4 }, n: 6, voice: 'bone', col: '#fff0cc', notes: [[19, -100], [72, -131], [122, -83], [44, -168], [104, -176], [154, -107]] },
     },
     areas: {
       // Today's map. Of the old village only the farm is left here, and Tarq by his pad; the road goes north, to the wadi.
@@ -2997,6 +3015,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
     shots: {
       square: [['home', 62, 82, 'farmhouse', 'your house'], ['home', 61, 67, 'parapet', 'the iron bridge'], ['road', 12, 30, 'fall', 'the lava fall'], ['town', 29, 24, 'fall', 'the spring of the forge'], ['town', 30, 14, 'h6', 'the forge']],
       find: [['home', 62, 82, 'ship', 'your ship'], ['home', 48, 77, 'door_cave1', 'a cave'], ['kilns', 26, 13, 'lm_cinder_kiln', 'the last kiln'], ['kilns', 24, 21, 'tube', 'the open tube'], ['kilns', 12, 30, 'camp', 'a cold camp']],
+    },
+    pastimes: {   // one thing more to do at each landmark: game/land_marks.js
+      lm_cinder_kiln: { do: 'light', ask: 'Work the bellows', verb: 'stoke', hint: 'Tap the rings: every push wakes more fire', done: 'It roars as it did when somebody baked here. It will glow until morning.', gives: { ore: 3 }, voice: 'fire', look: 'flame', col: '#ff7a24', lamps: [[24, -14, 1.2], [30, -104, 0.9], [-14, -110, 0.6], [86, -206, 1.7]] },
+      lm_cinder_peak: { do: 'climb', ask: 'Climb the old path beside the lava', verb: 'climb', hint: 'Tap to come down', done: 'Warm stone under your boots, and the glass shore all the way to the sea of fire.', gives: { crystal: 2 }, view: [0.6, 40], way: [[-18, -20], [-2, -75], [16, -118], [36, -165], [56, -214], [62, -234]] },
+      lm_cinder_statue: { do: 'leave', ask: 'Set down a bowl of embers', verb: 'remember', hint: '', done: 'The ring glows for them. Your bowl stays where you put it.', gives: { ore: 2 }, voice: 'stone', piece: 'ember_bowl', to: [16, 38], rise: [40, 14], col: ['#ff8a2e', '#ffc04a'], lamps: [[28, -200], [14, -232], [28, -262], [54, -268], [70, -236], [56, -202]] },
+      lm_cinder_organ: { do: 'play', ask: 'Play the pipes', verb: 'play', hint: 'Tap the pipes', done: 'The lavafall holds the low note, and the whole cliff answers.', gives: { gourd: 3 }, n: 6, voice: 'organ', tune: [5, 3, 1, 0, 2, 4, 6], col: '#ff9a3c', notes: [[-38, -92], [-22, -134], [-4, -166], [26, -204], [86, -186], [134, -156], [68, -66]] },
     },
     areas: {
       // Today's map between two fires. The river is crossed by the iron bridge; the old village's ground is slag and thorns now.
@@ -3197,6 +3221,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
       square: [['home', 84, 87, 'farmhouse', 'your house'], ['path', 33, 30, 'parapet', 'the old bridge'], ['town', 48, 65, 'leaf_gate', 'the town gate'], ['town', 47, 30, 'well', 'the well'], ['town', 52, 22, 'hall', 'the Town Hall']],
       find: [['home', 62, 93, 'ship', 'your ship'], ['home', 58, 97, 'camp', 'an old camp'], ['home', 57, 101, 'f_home_56_103', 'the chest there'], ['home', 54, 92, 's_49_88', 'an old hauler'], ['home', 53, 89, 'door_cave1', 'a cave']],
     },
+    pastimes: {   // one thing more to do at each landmark: game/land_marks.js
+      lm_vesper_choir: { do: 'play', ask: 'Sing with the crystals', verb: 'sing', hint: 'Tap the crystals', done: 'They have kept your tune. You hear it once more as you turn away.', gives: { crystal: 2 }, n: 6, voice: 'choir', tune: [3, 0, 1, 2, 5, 4], col: ['#6ff0f0', '#b98aff', '#ff8af0', '#6ff0f0', '#b98aff', '#ff8af0'], notes: [[-34, -92], [2, -146], [48, -150], [106, -84], [48, -40], [126, -34]] },
+      lm_vesper_steps: { do: 'climb', ask: 'Go up the stair', verb: 'climb', hint: 'Tap to come down', done: 'Mist, leaves, and the ring humming at your back. The stair does lead somewhere.', gives: { corn: 3 }, view: [0.6, 40], voice: 'choir', way: [[24, -6], [82, -186]] },
+      lm_vesper_caps: { do: 'call', ask: 'Shake the caps a little', verb: 'call', hint: 'Tap the three caps', done: 'Out of every cap they come. For a while you are what they steer by.', gives: { glowfruit: 2 }, n: 3, per: 6, voice: 'lamp', look: 'moth', col: ['#d9c8ff', '#a8fff0', '#ffd0ea', '#fff0b0'], at: [10, -70, 150, 90], notes: [[-30, -140], [54, -170], [96, -48]] },
+      lm_vesper_listener: { do: 'light', ask: 'Stand still and listen', verb: 'listen', hint: 'Tap the glyphs as they answer', done: 'The glyph says it over and over, and now you hear it as well. It glows until morning.', gives: { grape: 3 }, voice: 'choir', col: '#6ff4ea', lamps: [[38, -42, 0.9], [-2, -14, 0.6], [40, 12, 0.6], [26, -150, 0.7], [64, -104, 0.7], [62, -146, 1.5]] },
+    },
     areas: {
       // Today's map. Of the old village only the farm is left, with Tamsin and Cal; the road goes north, up into the trees.
       home: {
@@ -3393,6 +3423,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
     shots: {
       square: [['home', 62, 48, 'ship', 'your ship'], ['home', 58, 43, 'fall', 'the dust fall'], ['road', 46, 57, 'lamp', 'the lamp road'], ['road', 48, 29, 'h4', 'the glasshouse'], ['town', 37, 27, 'hall', 'the control tower']],
       find: [['home', 62, 48, 'prints', 'tracks that are not yours'], ['home', 37, 43, 'footing', 'a door in the wall'], ['basin', 35, 23, 'lm_selene_ear', 'the far ear'], ['landing', 42, 37, 'lm_selene_rocket', 'the first rocket'], ['landing', 28, 40, 'tent', 'the first camp']],
+    },
+    pastimes: {   // one thing more to do at each landmark: game/land_marks.js
+      lm_selene_ear: { do: 'call', ask: 'Listen in to the six worlds', verb: 'listen', hint: 'Tap the dish: one world after another', done: 'Six voices, one song. It has been on the air all this time.', gives: { credits: 60 }, n: 6, voice: 'star', look: 'song', col: ['#8fe06a', '#ff8a3c', '#ffd98a', '#9fc4ff', '#c08aff', '#e8f0ff'], at: [30, -140, 140, 96], notes: [[24, -148]] },
+      lm_selene_rocket: { do: 'climb', ask: 'Climb the ladder to the hatch', verb: 'climb', hint: 'Tap to come down', done: 'Eleven people came down this ladder. From here you see what they saw first.', gives: { tuber: 3 }, view: [0.6, 40], way: [[26, 0], [33, -8], [39, -88]] },
+      lm_selene_wall: { do: 'light', ask: 'Set a few stars of your own', verb: 'chart', hint: 'Tap the wall, star by star', done: 'A ring with a gap. It shines on the wall until morning.', gives: { crystal: 2 }, voice: 'star', look: 'star', col: '#a8dcff', lamps: [[-6, -128], [-20, -132], [-33, -122], [-35, -106], [-24, -94], [-9, -97]] },
+      lm_selene_eye: { do: 'look', ask: 'Look through the eye', verb: 'look through', hint: 'Tap for the next', done: 'It blinks. Just once, and only for you.', gives: { domeberry: 2 }, voice: 'stone', from: [22, 10], spots: [[38, 33, 'The First Lander'], [24, 35, 'The first camp'], [59, 43, 'The freighter'], [10, 51, 'An old wreck, still blinking']] },
     },
     areas: {
       // Today's map under the crater wall. Dust comes over the rim beside the pad; the old village's ground is a field of small craters now.
@@ -10045,6 +10081,8 @@ const LandmarkRig = (() => {
         windowAt(k, W, { x: 0, y: 1.86, w: 0.3, h: 0.36, s: 'arch' }, z + R(1.86) - 0.02); k.tube(W.beam, [[0, 2.72, z + 0.3], [0, 2.78, 0.16]], 0.09, { sq: 1, up: [0, 1, 0] });
         rocks(k, W.stone, -0.45, 0.45, 0, 0.07, 0.12, 0.22); lantern(k, W, [0.44, 1.28, 0.02], { arm: 0.2 }); prop(k, W, 'hay', 0.78, -0.05, 0.36); prop(k, W, 'hay', 1.0, 0.12, 0.28); for (const [x, z2, s] of [[-0.64, 0.06, 1], [-0.86, -0.06, 0.85]]) { k.blob(M(0xe6d0a0, 'cloth'), [x, 0.17 * s, z2], [0.15 * s, 0.19 * s, 0.13 * s], { q: 0.8, n: 0.12 }); k.tube(W.rope, range2(7, i => [x + cos(i / 6 * TAU) * 0.06, 0.34 * s, z2 + sin(i / 6 * TAU) * 0.05]), 0.014, { n: 1, seg: 5, up: [0, 1, 0] }); }
         prop(k, W, 'bloom', -0.95, 0.12, 0.13); tuft(k, W.leaf, [0.55, 0, 0.14], 0.13);
+        const Y = 1.38, R1 = R(Y); range(11, i => { const a = 0.86 + i * 0.17, r = R1 + 0.19; k.box(k.pick([W.beam, W.trim]), [sin(a) * r, Y, z + cos(a) * r], [0.2, 0.055, 0.46], 0.014, [0, a, 0]); });   // a gallery clear of the sails, and the door onto it
+        for (const a of [0.95, 1.45, 1.95, 2.45]) k.tube(W.beam, [[sin(a) * (R(0.95) + 0.01), 0.95, z + cos(a) * (R(0.95) + 0.01)], [sin(a) * (R1 + 0.36), Y - 0.03, z + cos(a) * (R1 + 0.36)]], 0.036, { sq: 1 }); k.at([sin(1.2) * (R(1.8) - 0.03), Y, z + cos(1.2) * (R(1.8) - 0.03)], () => { k.box(M(0x3f8680, 'wood'), [0, 0.42, 0.03], [0.36, 0.78, 0.05], 0.03, null, 2); k.box(W.beam, [0, 0.84, 0.04], [0.48, 0.07, 0.09], 0.015); }, [0, 1.2, 0]);
       },
       turn: { at: [0, 2.78, 0.2], rate: 0.35, draw(k, W) { k.lathe(W.brass, [0, 0, 0], [[0.13, -0.05], [0.14, 0.03], [0.08, 0.08], [0, 0.1]], { rot: [PI / 2, 0, 0], seg: 14 }); range(4, i => k.at([0, 0, 0], () => { k.tube(W.beam, [[0, 0.05, 0], [0, 1.62, 0]], 0.036, { sq: 1 }); const c = M(0xf6ead0, 'cloth', { j: 0.03 }); k.grid(c, 8, 4, (u, v) => [0.03 + v * 0.36, 0.38 + u * 1.18, -0.015 + 0.03 * sin(u * PI) * sin(v * PI)]); k.tube(W.trim, [[0.39, 0.36, 0], [0.39, 1.58, 0]], 0.02, { sq: 1 }); range(6, j => k.box(W.trim, [0.2, 0.38 + j * 0.236, 0.018], [0.4, 0.03, 0.03], 0.008)); }, [0, 0, i * PI / 2 + 0.4])); } } },
     mira_relay: { world: 'mira', region: 'Relay Hill', name: 'The Old Relay', about: 'Colony steel on a Warden footing. The beacon was dark for years; now it blinks.', fw: 3, fh: 2, left: 1, seed: 8,
@@ -10129,10 +10167,11 @@ const LandmarkRig = (() => {
         const br = M(0xc8873a, 'metal', { wear: 0.7, g: 0.6 }), pipe = M(0x5f9a92, 'metal', { wear: 0.8 }), red = M(0xc9502f, 'metal', { wear: 0.6, g: 0.5 }), z = -0.95, y = 2.32;
         k.lathe(pipe, [0, 0, z], [[0.52, 0], [0.52, 0.1], [0.4, 0.16], [0.38, 1.1], [0.46, 1.16], [0.46, 1.3], [0.3, 1.36], [0.22, 1.7]], { seg: 24 }); range(9, i => { const a = (i / 9 - 0.5) * PI * 1.1; k.blob(br, [sin(a) * 0.46, 1.23, z + cos(a) * 0.46], [0.035, 0.05, 0.03], { u: 5, v: 7 }); }); k.tube(pipe, [[0, 0.72, z + 0.25], [0, 0.74, z + 0.58], [0, 0.6, z + 0.72]], 0.16, { n: 6, seg: 14, cap: 0 }); k.lathe(br, [0, 0.64, z + 0.7], [[0.15, -0.05], [0.21, -0.04], [0.21, 0.04], [0.15, 0.05]], { seg: 18 });
         for (const s of [-1, 1]) { k.tube(pipe, [[s * 0.3, 0.45, z], [s * 0.95, 0.45, z], [s * 1.12, 0.3, z], [s * 1.12, -0.05, z]], 0.17, { n: 6, seg: 14 }); k.lathe(br, [s * 0.72, 0.45, z], [[0.16, -0.05], [0.22, -0.04], [0.22, 0.04], [0.16, 0.05]], { seg: 18, rot: [0, 0, PI / 2] }); }
-        k.at([0, y, z + 0.3], () => { k.tube(br, [[0, 0, -0.35], [0, 0, 0.1]], 0.13, { up: [0, 1, 0], seg: 12 }); k.tube(red, range2(33, i => { const a = PI / 2 + 0.24 + i / 32 * (TAU - 0.48); return [cos(a) * 0.98, sin(a) * 0.98, 0]; }), 0.12, { n: 1, seg: 12, cap: 0.9 }); range(5, i => { const a = PI / 2 + PI / 5 + i / 5 * TAU; k.tube(red, [[cos(a) * 0.1, sin(a) * 0.1, 0], [cos(a) * 0.5, sin(a) * 0.5, 0.05], [cos(a) * 0.96, sin(a) * 0.96, 0]], 0.07, { n: 4, seg: 9 }); }); k.lathe(br, [0, 0, 0.06], [[0.24, -0.06], [0.25, 0.04], [0.12, 0.1], [0, 0.11]], { rot: [PI / 2, 0, 0], seg: 18 }); ring(k, [M(0x7a4a24, 'metal')], [0, 0, 0.17], 0.12, 0.05, 0.02, { n: 10, open: 2 }); }, [0, 0, 0.16]);
+        
         const water = M(0x3fb3cf, 'ice', { g: 0.95, glow: 0.12, j: 0 }); lump(k, water, [0, 0.0, -0.12], [1.12, 0.045, 0.42], { n: 0.08, f: 1.4, u: 8, v: 30 }); k.tube(M(0xa8e6f0, 'ice', { g: 0.9, glow: 0.2 }), [[0, 0.62, z + 0.72], [0, 0.45, z + 0.8], [0, 0.03, z + 0.84]], t => 0.105 + 0.02 * t, { n: 5 }); for (const r of [0.2, 0.32]) k.tube(M(0xd4f4f8, 'ice', { glow: 0.3 }), range2(17, i => [cos(i / 16 * TAU) * r, 0.05, z + 0.86 + sin(i / 16 * TAU) * r * 0.7]), 0.014, { n: 1, seg: 5, up: [0, 1, 0], cap: 0 });
         range(17, i => { const a = lerp(-2.0, 2.0, i / 16); boulder(k, W.stone, [sin(a) * 1.18, 0.05, -0.14 + cos(a) * 0.46], [0.12 + k.jit(0.03), 0.09, 0.1], { u: 6, v: 9 }); }); palm(k, W, -1.42, -0.7, 2.0, -0.22); palm(k, W, 1.5, -0.85, 2.4, 0.14); palm(k, W, 1.2, -1.2, 1.7, -0.18); tuft(k, W.leaf, [-1.25, 0, 0.12], 0.24, 7); tuft(k, W.leaf, [1.2, 0, 0.14], 0.2, 6); tuft(k, W.leaf, [-0.95, 0, 0.26], 0.15); k.light([0, 0.4, 0.1], [0.25, 0.8, 1], 1.0); lantern(k, W, [0.52, 1.18, z + 0.42]);
-      } },
+      },
+      turn: { at: [0, 2.32, -0.65], rate: 0, hand: 1, draw(k) { const br = M(0xc8873a, 'metal', { wear: 0.7, g: 0.6 }), red = M(0xc9502f, 'metal', { wear: 0.6, g: 0.5 }); k.at([0, 0, 0], () => { k.tube(br, [[0, 0, -0.35], [0, 0, 0.1]], 0.13, { up: [0, 1, 0], seg: 12 }); k.tube(red, range2(33, i => { const a = PI / 2 + 0.24 + i / 32 * (TAU - 0.48); return [cos(a) * 0.98, sin(a) * 0.98, 0]; }), 0.12, { n: 1, seg: 12, cap: 0.9 }); range(5, i => { const a = PI / 2 + PI / 5 + i / 5 * TAU; k.tube(red, [[cos(a) * 0.1, sin(a) * 0.1, 0], [cos(a) * 0.5, sin(a) * 0.5, 0.05], [cos(a) * 0.96, sin(a) * 0.96, 0]], 0.07, { n: 4, seg: 9 }); }); k.lathe(br, [0, 0, 0.06], [[0.24, -0.06], [0.25, 0.04], [0.12, 0.1], [0, 0.11]], { rot: [PI / 2, 0, 0], seg: 18 }); ring(k, [M(0x7a4a24, 'metal')], [0, 0, 0.17], 0.12, 0.05, 0.02, { n: 10, open: 2 }); }, [0, 0, 0.16]); } } },
     sorn_arch: { world: 'sorn', region: 'The Windgate', name: 'The Windgate', about: 'Every caravan passes under it once, for luck.', fw: 6, fh: 2, left: 3, open: [2, 3], seed: 47,
       draw(k, W) {
         const cs = [0xd98a52, 0xe8b27a, 0xc87342, 0xefc793, 0xd9995e], z = -0.7, slab = (x, y, w, h, d, i, r) => boulder(k, M(cs[i % 5], 'stone', { j: 0.04 }), [x, y, z + k.jit(0.04)], [w, h, d], { q: 0.62, n: 0.17, f: 1.6, v: 34, rot: r }); const cx = 0.34 - 0.686;
@@ -14583,10 +14622,17 @@ const LandPieces = (() => {
     const x = 0.34, z = -0.74, c = LEAF[0], arm = (p, r) => k.tube(BARK, p, t => r * (1 - t * 0.55), { n: 5, seg: 11 }); k.tube(BARK, [[x, -0.08, z], [x - 0.05, 0.7, z], [x + 0.04, 1.5, z], [x, 2.2, z]], t => 0.40 - 0.16 * t + 0.16 * pow(1 - t, 6), { n: 7, seg: 16 }); each(6, i => { const a = i / 6 * TAU + 0.4, l = 0.62 + 0.1 * (i % 2); k.tube(BARK, [[x + cos(a) * 0.2, 0.42, z + sin(a) * 0.2], [x + cos(a) * 0.46, 0.14, z + sin(a) * 0.4], [x + cos(a) * l, -0.04, z + sin(a) * l * 0.9]], t => 0.15 * (1 - t * 0.7), { n: 5 }); });
     arm([[x, 1.45, z], [x - 0.6, 2.0, z + 0.06], [x - 1.25, 2.3, z + 0.1]], 0.17); arm([[x, 1.6, z], [x + 0.55, 2.1, z], [x + 1.1, 2.5, z]], 0.16); mass(k, 0x3a261c, [x - 0.02, 0.98, z + 0.36], [0.11, 0.16, 0.05]); k.tube(BARK, range(13, i => [x - 0.02 + cos(i / 12 * TAU) * 0.13, 0.98 + sin(i / 12 * TAU) * 0.18, z + 0.365]), 0.034, { n: 1 });
     mass(k, c[1], [x, 3.0, z], [1.15, 0.85, 0.95], { u: 14, v: 20 }); each(8, i => { const a = i / 8 * TAU + 0.2, s = 0.56 + k.jit(0.05); mass(k, c[i % 2], [x + cos(a) * 1.0, 2.62 + k.jit(0.12), z + sin(a) * 0.78], [s, s * 0.8, s * 0.9]); }); each(6, i => { const a = i / 6 * TAU + 0.6; mass(k, c[1 + i % 2], [x + cos(a) * 0.62, 3.42 + k.jit(0.06), z + sin(a) * 0.5], [0.52, 0.42, 0.48]); }); mass(k, c[2], [x + 0.05, 3.78, z], [0.55, 0.38, 0.5]);
-    for (const s of [-0.17, 0.17]) k.tube(W.rope, [[x - 0.92 + s, 2.2, z + 0.12], [x - 0.92 + s, 0.44, z + 0.12]], 0.016, { seg: 5 }); k.box(RAIL[2], [x - 0.92, 0.43, z + 0.12], [0.44, 0.05, 0.18], 0.015); each(3, i => sprout(k, GRASS, [x - 0.7 + i * 0.72, 0, z + 0.6], 5, 0.17, 0.038)); bloom(k, 0xf2e8d0, [x + 0.62, 0.12, z + 0.56], 0.06); bloom(k, 0xe6b542, [x + 0.46, 0.1, z + 0.62], 0.05);
+    each(3, i => sprout(k, GRASS, [x - 0.7 + i * 0.72, 0, z + 0.6], 5, 0.17, 0.038)); bloom(k, 0xf2e8d0, [x + 0.62, 0.12, z + 0.56], 0.06); bloom(k, 0xe6b542, [x + 0.46, 0.1, z + 0.62], 0.05);
   }
+  // A bowl of live embers with a fire lily beside it: what is laid down for Those Who Stayed.
+  function emberBowl(k) {
+    k.lathe(STONE[0], [0, 0, 0], [[0, 0], [0.12, 0], [0.1, 0.05], [0.2, 0.17], [0.17, 0.17], [0.08, 0.09], [0, 0.08]], { seg: 14 }); each(7, i => { const a = i * 2.4, r = 0.03 + 0.014 * i; k.blob(M(i % 3 ? 0xff7a24 : 0xffc04a, 'glow', { glow: 1, j: 0 }), [cos(a) * r, 0.14 + 0.02 * (i % 2), sin(a) * r], [0.045, 0.035, 0.045], { u: 6 }); });
+    k.tube(clay(0x55633c), [[0.2, 0, 0.12], [0.24, 0.16, 0.14], [0.21, 0.27, 0.15]], 0.014, { seg: 6 }); each(6, i => { const a = i / 6 * TAU; k.tube(clay(0xe0452a), [[0.21, 0.26, 0.15], [0.21 + cos(a) * 0.06, 0.33, 0.15 + sin(a) * 0.06], [0.21 + cos(a) * 0.12, 0.32, 0.15 + sin(a) * 0.12]], t => 0.024 * (1 - t * 0.6), { n: 4, seg: 6 }); }); k.blob(M(0xffd060, 'glow', { glow: 0.7, j: 0 }), [0.21, 0.31, 0.15], [0.025, 0.025, 0.025], { u: 5 });
+  }
+  // Her swing moves by hand. len: from the arm to the seat; the crown hides the ends of the ropes.
+  const OAK_SWING = { id: 'mira_oak_swing', world: 'mira', seed: 19, air: true, at: [-0.58, 2.2, -0.62], hand: 1, len: 1.77, draw(k, W) { for (const s of [-0.17, 0.17]) k.tube(W.rope, [[s, -0.34, 0], [s, -1.76, 0]], 0.016, { seg: 5 }); k.box(RAIL[2], [0, -1.77, 0], [0.44, 0.05, 0.18], 0.015); } };
   // A landmark of landmark_rig.js, set back so far that its foot lies on its own tiles.
-  const back = (id, z, x = 0) => { const d = LandmarkRig.DEFS[id]; return { ...d, draw: (k, W) => k.at([x, 0, -z], () => d.draw(k, W)) }; };
+  const back = (id, z, x = 0) => { const d = LandmarkRig.DEFS[id]; return { ...d, draw: (k, W) => k.at([x, 0, -z], () => d.draw(k, W)), ...(d.turn && { turn: { ...d.turn, at: [d.turn.at[0] + x, d.turn.at[1], d.turn.at[2] - z] } }) }; };
   // ── the town's street and the farmyard ──
   function stall(k, W) {
     prop(k, W, 'awning', 0, 1.5, -0.3, 1.96, 0.6, [0xc4513b, 0xf6e4c2]); for (const x of [-0.92, 0.92]) { k.tube(RAIL[1], [[x, -0.05, -0.27], [x, 1.5, -0.27]], 0.042, { sq: 1 }); k.tube(RAIL[1], [[x, -0.05, 0.27], [x, 1.18, 0.27]], 0.038, { sq: 1 }); } k.box(RAIL[2], [0, 0.5, 0.1], [1.86, 0.06, 0.4], 0.02); k.box(RAIL[0], [0, 0.25, 0.26], [1.78, 0.42, 0.05], 0.015);
@@ -14699,7 +14745,7 @@ const LandPieces = (() => {
     house_1: { size: [3, 2], left: 1, high: 2.2, model: 'mira_house_1' }, house_2: { size: [3, 2], left: 1, high: 2.2, model: 'mira_house_2' }, house_3: { size: [3, 2], left: 1, high: 2.4, model: 'mira_house_3' }, barn: { size: [3, 2], left: 1, high: 2.2, model: 'mira_barn' }, well: { size: [1, 1], girth: 0.5, high: 1.2, model: 'mira_well' },
     windmill: { size: [3, 3], left: 1, high: 3.4, model: LandmarkRig.DEFS.mira_windmill }, mill: { size: [3, 2], left: 1, high: 2.0, model: MILL }, sun_house: { size: [3, 2], left: 1, high: 1.9, model: SUN_HOUSE },
     hall: { size: [5, 2], left: 2, high: 2.6, model: 'mira_hall' }, guild: { size: [3, 2], left: 1, high: 2.3, model: 'mira_guild' }, cantina: { size: [3, 2], left: 1, high: 2.1, model: 'mira_cantina' }, forge: { size: [3, 2], left: 1, high: 1.9, model: 'mira_forge' }, ...Object.fromEntries([1, 2, 3].map(n => ['cottage_' + n, { size: [3, 2], left: 1, high: 2.0, model: 'mira_cottage_' + n }])),
-    relay: { size: [3, 3], left: 1, high: 3.4, model: back('mira_relay', 0.18) }, ring: { size: [5, 2], left: 2, open: LandmarkRig.DEFS.mira_ring.open, high: 2.8, worn: 0.3, model: back('mira_ring', 0.2, -0.07) }, great_oak: { size: [4, 2], left: 1, high: 1.6, worn: 0.4, crown: [2.9, 1.7], model: { ...LandmarkRig.DEFS.mira_oak, draw: greatOak } },
+    relay: { size: [3, 3], left: 1, high: 3.4, model: back('mira_relay', 0.18) }, ring: { size: [5, 2], left: 2, open: LandmarkRig.DEFS.mira_ring.open, high: 2.8, worn: 0.3, model: back('mira_ring', 0.2, -0.07) }, great_oak: { size: [4, 2], left: 1, high: 1.6, worn: 0.4, crown: [2.9, 1.7], model: { ...LandmarkRig.DEFS.mira_oak, draw: greatOak, turn: OAK_SWING } },
     stall: { size: [3, 1], mid: 1, high: 1.3, door: 1, draw: stall }, workbench: { size: [1, 1], mid: 1, high: 0.6, draw: workbench }, flowers: { size: [1, 1], mid: 1, high: 0.3, worn: 0, walk: 1, draw: flowers }, gate: { size: [2, 1], mid: 1, high: 1.4, worn: 0.4, walk: 1, draw: gate }, scarecrow: { size: [1, 1], girth: 0.16, mid: 1, high: 1.0, worn: 0, draw: scarecrow }, dry_well: { size: [1, 1], girth: 0.46, mid: 1, high: 0.8, worn: 0, draw: dryWell },
     ...Object.fromEntries(Object.entries({ tractor, rover, pickup, van }).map(([id, draw]) => [id, { size: [2, 1], mid: 1, high: 0.8, draw }])), ruin: { size: [3, 2], left: 1, high: 1.4, worn: 0, draw: ruin },
     hauler: { size: [3, 2], mid: 1, high: 0.9, worn: 0.6, draw: hauler }, pod: { size: [2, 1], mid: 1, high: 0.6, worn: 0.4, draw: pod }, wrecked_truck: { size: [2, 1], mid: 1, high: 0.6, worn: 0.4, draw: wreckedTruck }, fallen_relay: { size: [2, 1], mid: 1, high: 0.5, worn: 0.3, draw: fallenRelay }, capsule: { size: [1, 1], girth: 0.36, mid: 1, high: 0.8, worn: 0.3, glow: [0xff9a5a, 0.8, 1.6], draw: capsule }, old_wreck: { size: [1, 1], girth: 0.42, mid: 1, high: 0.5, worn: 0, draw: oldWreck },
@@ -14711,6 +14757,7 @@ const LandPieces = (() => {
     way_camp: { size: [3, 2], left: 1, high: 0.9, worn: 0.8, passing: 1, draw: traderCamp }, way_tower: { size: [3, 3], left: 1, high: 2.2, worn: 0.5, passing: 1, draw: watchtower }, way_shrine: { size: [3, 2], left: 1, high: 1.4, worn: 0.4, passing: 1, draw: oldShrine(0) }, way_shrine_lit: { size: [3, 2], left: 1, high: 1.4, worn: 0.4, passing: 1, glow: [0xffc88a, 0.6, 2.6], draw: oldShrine(1) },
     oak: { node: TREE, size: [1, 1], girth: 0.24, mid: 1, many: 3, crag: 1, high: 1.0, crown: [1.95, 0.85], draw: oak }, birch: { node: TREE, size: [1, 1], girth: 0.17, mid: 1, many: 2, high: 1.0, crown: [1.6, 0.5], draw: birch }, pine: { node: TREE, size: [1, 1], girth: 0.22, mid: 1, many: 2, crag: 1, high: 0.8, crown: [1.5, 0.6], draw: pine },
     bush: { size: [1, 1], girth: 0.34, mid: 1, many: 3, crag: 1, high: 0.4, worn: 0, draw: bush }, boulder: { node: { node: 'rock', name: 'Rock' }, size: [1, 1], girth: 0.34, mid: 1, many: 3, high: 0.4, worn: 0, draw: boulder }, fence: { size: [1, 1], girth: 0.09, mid: 1, joins: 1, high: 0.5, worn: 0, draw: fence }, lamp: { size: [1, 1], girth: 0.14, mid: 1, high: 0.4, worn: 0.1, draw: lamp }, sign: { size: [1, 1], girth: 0.12, mid: 1, high: 0.9, worn: 0.1, draw: sign },
+    ember_bowl: { size: [1, 1], girth: 0.18, mid: 1, high: 0.3, worn: 0, dust: 0, glow: [0xff8a2e, 0.6, 2], draw: emberBowl },
     torch: { size: [1, 1], girth: 0.12, mid: 1, high: 0.4, worn: 0.1, glow: [0xe08a3c, 1.2, 3], draw: lamp }, stock: { size: [1, 1], girth: 0.38, mid: 1, many: 3, high: 0.6, draw: stock }, bench: { size: [2, 1], mid: 1, high: 0.5, draw: bench }, parapet: { size: [5, 1], mid: 1, many: 2, high: 0.35, worn: 0, draw: parapet }, reeds: { size: [1, 1], mid: 1, many: 2, high: 0.4, worn: 0, walk: 1, bank: 1, draw: reeds }, wild: { size: [1, 1], mid: 1, many: 3, high: 0.2, worn: 0, walk: 1, draw: wild },
     fern: { size: [1, 1], mid: 1, many: 2, high: 0.2, worn: 0, walk: 1, draw: fern }, sedge: { size: [1, 1], mid: 1, many: 3, high: 0.2, worn: 0, walk: 1, draw: sedge }, stump: { size: [1, 1], girth: 0.3, mid: 1, high: 0.3, draw: stump }, camp: { size: [1, 1], mid: 1, high: 0.3, worn: 1.2, draw: camp },
     // Dusk
@@ -14802,7 +14849,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LandPieces
 //                         covers the ground (walk) is gone from under it, and from the tiles [x, y] of bare
 //         kept            pictures somebody else draws here (land_vault.js), held as long as the land's own
 //         thing(id, x, y, o)   where a piece would stand: its tiles x0 y0 x1 y1, box, door, and at, where its picture is drawn
-//   What turns on a model (its `turn`) turns in the plane of its front; side: 1 in that of its right side.
+//   What turns on a model (its `turn`) turns in the plane of its front; side: 1 in that of its right side; hand: 1: by the angle `by` of the picture, which the game sets.
 //   planning(def, placed)   the same a little at a time: a generator that returns the plan. prepareStep, ready, forget, bytes: the pictures
 // What can stand on it: land_pieces.js. GROUNDS[world]: the colours of its earth.
 const LandRig = (() => {
@@ -15087,7 +15134,7 @@ const LandRig = (() => {
     function up(t) {
       const pic = t.id === 'ship' ? parked(t, S) : picture(t.id, t.many, t.q, def.world, S); if (!pic) return false; const q = stand(pic, t.at.x, t.at.y, t.box.lift, t.box); q.t = t; q.mist = P.mist((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2); q.own = []; const own = (set, v) => { set.add(v); q.own.push([set, v]); };
       if (t.P.glow) own(glows, { x: q.x, y: q.y - t.P.glow[1] * UNIT * V.up[1], r: t.P.glow[2], col: t.P.glow[0], beam: t.P.beam }); for (const m of pic.smoke) own(smoke, { x: q.x + m.x, y: q.y + m.y }); for (const m of pic.lights || none) own(lamps, { x: q.x + m.x, y: q.y + m.y, r: m.r, c: m.c, deep: doubled(q.x + m.x, q.y + m.y, q.y) });
-      const d = t.P.model && t.P.model.turn; if (d) { const W = VIEWS[t.q], [a, b, c] = d.at, flat = BldgRig.picture(d, S, { id: 'flat' + t.q, right: [1, 0, 0], up: [0, 1, 0], eye: [0, 0, 1], sun: W.sun, soft: 0.07 }); if (!flat) return false; own(sails, { flat, rate: d.rate, x: q.x + (a * W.right[0] + c * W.right[2]) * UNIT, y: q.y - (a * W.up[0] + b * W.up[1] + c * W.up[2]) * UNIT, m: d.side ? [-W.right[2], W.up[2], 0, W.up[1]] : [W.right[0], -W.up[0], 0, W.up[1]] }); }
+      const d = t.P.model && t.P.model.turn; if (d) { const W = VIEWS[t.q], [a, b, c] = d.at, flat = BldgRig.picture(d, S, { id: 'flat' + t.q, right: [1, 0, 0], up: [0, 1, 0], eye: [0, 0, 1], sun: W.sun, soft: 0.07 }); if (!flat) return false; own(sails, { flat, rate: d.rate, hand: d.hand, x: q.x + (a * W.right[0] + c * W.right[2]) * UNIT, y: q.y - (a * W.up[0] + b * W.up[1] + c * W.up[2]) * UNIT, m: d.side ? [-W.right[2], W.up[2], 0, W.up[1]] : [W.right[0], -W.up[0], 0, W.up[1]] }); }
       things.set(t, q); cells(q, K => { if (!heap.has(K)) heap.set(K, []); heap.get(K).push(q); }); return true;
     }
     function down(t) { const q = things.get(t); if (!q) return; things.delete(t); for (const [set, v] of q.own) set.delete(v); cells(q, K => { const l = heap.get(K), k = l.indexOf(q); if (k >= 0) l.splice(k, 1); }); touch(q.at); if (q.dark) touch(q.dark); }
@@ -15156,7 +15203,7 @@ const LandRig = (() => {
       }
     }
     return {
-      plan: P, views: [], things: [], square, squares, bake, fog, shrink, loose, sync, fit, get grain() { return grain; }, get late() { return !!old; }, free() { for (const t of [map, high, beds]) t.dispose(); },
+      plan: P, views: [], things: [], by: 0, square, squares, bake, fog, shrink, loose, sync, fit, get grain() { return grain; }, get late() { return !!old; }, free() { for (const t of [map, high, beds]) t.dispose(); },
       get bytes() { let n = 0; for (const c of [...squares.values(), ...old || none]) n += c.cv.width * c.cv.height * 4; return n + data; },   // its own squares and maps; the pictures of things are shared: LandRig.bytes()
       get pics() { return [...[...things.values(), ...plants.values()].map(q => q.pic), ...[...sails].map(q => q.flat), ...P.kept]; },
       // The beds as they are: [[x, y, { wet, crop: its name and how far it is 0..2, or null, cover: what lies on it, or none }], ...], all that are dug
@@ -15180,7 +15227,7 @@ const LandRig = (() => {
         } else for (const [i, j] of here) { let c = square(i, j); if (!c || c.todo.length) { if (!bake(i, j, true)) continue; c = square(i, j); } put(c); }
         if (def.cave && hero) { const p = P.see(hero.x - x, hero.y - y); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.30 + 0.02 * sin(t * 9) * sin(t * 5.3); g.drawImage(halo(0xd8924c), x + p.x - 190, y + p.y - 120, 380, 240); g.restore(); }   // the lamp the hero carries
         falling(g, x, y, t, view); if (loop) below(g, x, y, t, view);
-        for (const q of sails) { g.save(); g.translate(x + q.x, y + q.y); g.transform(...q.m, 0, 0); g.rotate(t * q.rate); q.flat.draw(g, 0, 0); g.restore(); }
+        for (const q of sails) { g.save(); g.translate(x + q.x, y + q.y); g.transform(...q.m, 0, 0); g.rotate(q.hand ? this.by : t * q.rate); q.flat.draw(g, 0, 0); g.restore(); }
         if (grain > 0.7) { g.save(); g.globalCompositeOperation = 'lighter'; for (const [u, v, w, dx, dy] of drift) { const f = (t * 0.16 * (0.7 + w * 0.6) + w) % 1, p = V.to((u + dx * (f - 0.5) * 1.6) * T, (v + dy * (f - 0.5) * 1.6) * T, -WET); if (p.x < x0 - 30 || p.x > x0 + g.canvas.width / m.a + 30 || p.y < y0 - 30 || p.y > y0 + g.canvas.height / m.d + 30) continue; g.globalAlpha = 0.34 * sin(f * PI) ** 2; const a = Math.atan2((dx + dy) * B1, (dx - dy) * A1), n = 13 + 12 * w; g.save(); g.translate(x + p.x, y + p.y); g.rotate(a); g.drawImage(glint, -n, -1.6, n * 2, 3.2); g.restore(); } g.restore(); }   // from far off the small things rest
         clouds = null; if (sky && k0 < 1) { const p = g.createPattern(sky, 'repeat'), k = 3.4, u = t * 9, v = t * 4.5; clouds = (g, x, y, b) => { g.save(); g.globalAlpha = 1 - k0; g.translate(x + u, y + v); g.scale(k, k * 0.6); g.fillStyle = p; g.fillRect((b.x - u) / k, (b.y - v) / k / 0.6, b.w / k, b.h / k / 0.6); g.restore(); }; clouds(g, x, y, view); }   // the shadows of clouds
       },
@@ -16316,6 +16363,135 @@ const LandVault = (() => {
   return { area, parts, jobs, MID };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = LandVault;
+
+</script>
+<script>/* game/land_marks.js */
+// land_marks.js — what there is to do at a landmark besides looking at it: a few kinds, each run by a row of data. Data in, picture and sound
+// out; it knows no game state. overworld.js says when it starts, what it gives, and keeps the hero still while it runs.
+//
+// The rows are `pastimes` in LANDS (content/<world>_land.js), by the landmark's name in the save. Spots [x, y] are px of the picture off the
+// landmark's front step, y down, as it stands with turn 0; tiles are said to be tiles.
+//   do      climb   the hero goes up along `way`, and the view widens to view: [zoom, up]; a tap brings him down
+//           light   every tap lights the next of `lamps`, nearest first; what is lit stays lit until morning. beam: [x, y]: two beams go round from there
+//           play    `notes` sound and shine where the finger falls; n of them and it is a tune
+//           call    every tap at `notes`, or anywhere near, brings some of what lives there; n taps bring them all. at: [x, y, half width, half height] of their round
+//           pass    walking through from `gate` to `to` (tiles) wakes the stones of `lamps`; it runs by itself whenever he goes through
+//           swing   he stands on the swing of `piece`; every tap is a push, n of them take him high
+//           leave   he lays down `piece` at the tile `to`, where it stays for good; the stones of `lamps` answer
+//           look    through the eye: the view goes to every one of `spots` [x, y, name], tiles of the same area
+//   ask     the choice in the talk · verb: what the sign over it says · hint: how it is done · done: said when it is done
+//   gives   { credits, a good or a seed: how many }, once
+//   way     [[x, y, 0 if unseen on the way there], ...] · look: what a lamp is ('lamp', 'flame', 'jet', 'star'), or who comes ('moth', 'song', 'eel')
+//   voice   what it sounds like (VOICES in this file) · col: its colour, or one for each · turn: how far a tap turns its wheel
+//
+//   begin(row, at, from, view)   at: the front step, from: the hero, both in the picture; view: hall_view's. Returns the play q:
+//     q.off     { x, y, a, hidden }: how far the hero is from where he stands, for the kinds that carry him · q.free: he may walk meanwhile
+//     q.gaze    { zoom, up } or null · q.eye: [x, y] tiles the view is on, or null · q.by: the angle of what turns by hand
+//     q.face    [x, y]: the way he looks, in the picture · q.moving · q.busy: he is using his hands · q.done: 1 once · q.over: it has ended
+//   tap(q, x, y)     a finger on the picture: true if it was meant for this · next(q): the same without a finger
+//   stop(q)          it ends; true if he needs a moment to come back
+//   tick(q, dt, play)   play(name): a sound
+//   below, above, lens   what is drawn under the people, over everything, and over the whole screen · stay(g, row, at, t): what is still lit today
+const LandMarks = (() => {
+  'use strict';
+  const { sin, cos, min, max, hypot, abs, PI } = Math, TAU = PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, rand = (i, k) => { const v = sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const NEAR = 64, CLIMB = 74, STOP = 3.4, GLIDE = 1.7, HOLDS = { climb: 1, swing: 1 };
+  const VOICES = { organ: ['triangle', 98, 1.6, 0.11], ice: ['sine', 784, 0.7, 0.07], bone: ['triangle', 262, 0.22, 0.13], choir: ['sine', 330, 1.7, 0.08], bell: ['sine', 196, 2.6, 0.13], lamp: ['sine', 523, 0.4, 0.06], fire: ['triangle', 131, 0.5, 0.1], star: ['sine', 659, 1.1, 0.06], stone: ['sine', 165, 1.4, 0.09] };
+  const SCALE = [0, 2, 4, 7, 9, 12, 14, 16], note = (voice, i) => 'mark_' + voice + '_' + i % SCALE.length;
+  const colOf = (row, i) => Array.isArray(row.col) ? row.col[i % row.col.length] : row.col || '#ffd98a', swingOf = row => LandPieces.PIECES[row.piece].model.turn;
+
+  function begin(row, at, from, view) {
+    const q = { row, at, view, t: 0, lit: [], hits: [], came: 0, off: HOLDS[row.do] ? { x: 0, y: 0, a: 0, hidden: false } : null, free: row.do === 'pass', gaze: null, eye: null, by: 0, face: null, moving: false, busy: 0, done: 0, over: false, leg: 0, back: false, amp: 0.05, start: [from.x - at.x, from.y - at.y] };
+    if (row.do === 'climb') { q.path = [q.start, ...row.way]; q.pos = q.start.slice(); q.leg = 1; }
+    if (row.do === 'leave') q.busy = 1.1; return q;
+  }
+  const finish = q => { if (!q.done) q.done = 1; };
+  function strike(q, i, play) { q.hits.push({ i, t: 0 }); q.busy = 0.7; q.count = (q.count || 0) + 1; q.want = [...(q.want || []), i]; }
+  function tap(q, x, y) {
+    const { row } = q, u = x - q.at.x, v = y - q.at.y, spots = row.lamps || row.notes || [], far = p => hypot(p[0] - u, p[1] - v), all = q.off ? [[q.off.x + q.start[0], q.off.y + q.start[1] - 40]] : [...spots, [0, -40]];
+    if (q.free || q.back) return false; if (row.do === 'look' || row.do === 'leave') return next(q);
+    if (row.do === 'climb') { if (q.leg < q.path.length) return true; const i = (row.notes || []).findIndex(p => far(p) < 44); if (i < 0) return false; strike(q, i); return true; }
+    if (row.do === 'swing' ? far([q.off.x + q.start[0], q.off.y + q.start[1] - 40]) > 150 : min(...all.map(far)) > NEAR) return false;
+    if (row.do === 'light') { const left = spots.map((p, i) => i).filter(i => !q.lit.includes(i)); if (left.length) { const i = left.sort((a, b) => far(spots[a]) - far(spots[b]))[0]; q.lit.push(i); strike(q, i); } else strike(q, spots.indexOf(spots.slice().sort((a, b) => far(a) - far(b))[0])); return true; }
+    if (row.do === 'swing') { push(q); return true; } strike(q, row.notes ? row.notes.map((p, i) => i).sort((a, b) => far(row.notes[a]) - far(row.notes[b]))[0] : q.came); return true;
+  }
+  function next(q) {
+    const { row } = q; if (q.free || q.back) return false; if (row.do === 'look') { if (q.leg >= row.spots.length) return false; q.t = max(q.t, (q.leg + 1) * STOP - GLIDE); return true; }
+    if (row.do === 'swing') { push(q); return true; } if (row.do === 'leave') return true; if (row.do === 'climb') return q.leg < q.path.length; const l = row.lamps || row.notes || [[0, 0]], i = row.do === 'light' ? l.findIndex((p, i) => !q.lit.includes(i)) : (q.count || 0) % l.length; return i >= 0 && tap(q, q.at.x + l[i][0], q.at.y + l[i][1]);
+  }
+  function push(q) { q.amp = min(0.62, q.amp + 0.17); q.count = (q.count || 0) + 1; q.want = [2]; if (q.count >= q.row.n) finish(q); }
+  function stop(q) {
+    if (q.row.do === 'climb' || q.row.do === 'look') { if (!q.back) { q.back = true; q.moving = false; if (q.row.do === 'climb') q.leg = min(q.leg, q.path.length) - 1; else q.t = 0; q.gaze = null; } return true; }
+    if (q.off) q.over = true; q.free = true; q.back = true; q.t = 0; return false;
+  }
+  function tick(q, dt, play) {
+    const { row } = q; q.t += dt; q.busy = max(0, q.busy - dt); for (const h of q.hits) h.t += dt; q.hits = q.hits.filter(h => h.t < 2.4); const voice = row.voice || 'lamp'; for (const i of q.want || []) play(row.do === 'swing' ? 'ow_wind' : note(voice, row.tune ? row.tune[i] : i)); q.want = null;
+    if (row.turn) q.by += ((q.count || 0) * row.turn - q.by) * min(1, dt * 3);
+    if (row.do === 'climb') {
+      const to = q.back ? q.path[q.leg] : q.path[min(q.leg, q.path.length - 1)], d = [to[0] - q.pos[0], to[1] - q.pos[1]], l = hypot(...d), go = CLIMB * (q.back ? 1.7 : 1) * dt; q.moving = l > 0.5;
+      if (l <= go) { q.pos = [to[0], to[1]]; if (q.back) { if (--q.leg < 0) q.over = true; } else if (q.leg < q.path.length) { q.leg++; if (q.leg === q.path.length) { finish(q); q.gaze = { zoom: row.view[0], up: row.view[1] }; q.t = 0; if (row.notes) strike(q, 0); } } } else { q.pos[0] += d[0] / l * go; q.pos[1] += d[1] / l * go; q.face = d; }
+      Object.assign(q.off, { x: q.pos[0] - q.start[0], y: q.pos[1] - q.start[1], hidden: q.moving && (q.back ? q.path[q.leg + 1] || to : to)[2] === 0 }); if (!q.moving && !q.back) q.face = [0, 1]; return;
+    }
+    if (row.do === 'swing') {
+      const S = swingOf(row), p = q.view.px(S.at), W = q.view, U = HallView.UNIT, a = q.by = q.amp * sin(q.t * 2.3), vx = -sin(a) * S.len * U, vy = cos(a) * S.len * U; if (q.over) return;
+      q.amp = max(0.05, q.amp - dt * 0.012); Object.assign(q.off, { x: p.x + W.right[0] * vx - q.start[0], y: p.y - W.up[0] * vx + W.up[1] * vy - q.start[1], a: a * 0.8 }); q.face = [-0.4, 1]; return;
+    }
+    if (row.do === 'look') { const { spots } = row, i = Math.floor(q.t / STOP); if (q.back) { q.over = q.t > 0.5; return; } if (i !== q.leg && i < spots.length) play(note(voice, i)); q.leg = i; q.gaze = { zoom: 0.8, up: 0 }; if (i >= spots.length) { finish(q); stop(q); return; } const b = spots[i], a = spots[i - 1] || row.from, k = ease((q.t - i * STOP) / GLIDE); q.eye = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; return; }
+    if (row.do === 'leave') { if (q.t > 0.8 && !q.done) { finish(q); row.lamps.forEach((p, i) => q.hits.push({ i, t: -0.12 * i })); play(note(voice, 0)); play(note(voice, 4)); } q.over = q.t > 3; return; }
+    if (row.do === 'pass') { const n = Math.floor(q.t / 0.16); if (n !== q.leg && n <= row.lamps.length) { q.leg = n; q.hits.push({ i: n - 1, t: 0 }); if (n % 2) play(note(voice, n >> 1)); } if (n >= row.lamps.length) finish(q); q.over = q.t > 5; return; }
+    if (row.do === 'call') q.came = min(row.n, q.count || 0); if (!q.back && (row.do === 'light' ? q.lit.length >= row.lamps.length : (q.count || 0) >= row.n)) { if (!q.done) q.won = q.t; finish(q); } if (q.back) q.over = q.t > 1.6;
+  }
+
+  // ── the picture ──
+  const pics = new Map();
+  function gleam(col) { let c = pics.get(col); if (c) return c; c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, '#ffffff'); r.addColorStop(0.16, col); r.addColorStop(0.45, col + '66'); r.addColorStop(1, col + '00'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); pics.set(col, c); return c; }
+  const shine = (g, col, x, y, r, a) => { if (a <= 0.01) return; g.globalAlpha = min(1, a); g.drawImage(gleam(col), x - r, y - r, r * 2, r * 2); }, glowing = (g, run) => { g.save(); g.globalCompositeOperation = 'lighter'; run(); g.restore(); };
+  const LAMPS = {
+    lamp(g, x, y, s, c, t, i) { shine(g, c, x, y, 34 * s, 0.75 + 0.08 * sin(t * 3 + i)); shine(g, '#fff3cf', x, y, 12 * s, 0.9); },
+    flame(g, x, y, s, c, t, i) { shine(g, c, x, y, 46 * s, 0.6 + 0.1 * sin(t * 9 + i * 2)); for (let k = 0; k < 7; k++) { const f = (t * (0.9 + 0.3 * rand(k, i)) + rand(k, 7 + i)) % 1; shine(g, f < 0.45 ? '#ffe08a' : c, x + (rand(k, 3) - 0.5) * 16 * s + sin(t * 5 + k) * 3, y - f * 46 * s, (11 - 7 * f) * s * 1.4, 1 - f); } },
+    star(g, x, y, s, c, t, i) { const k = 0.8 + 0.2 * sin(t * 2.4 + i * 1.7); shine(g, c, x, y, 13 * s, 0.9 * k); g.globalAlpha = 0.9 * k; g.strokeStyle = '#ffffff'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - 6 * k, y); g.lineTo(x + 6 * k, y); g.moveTo(x, y - 6 * k); g.lineTo(x, y + 6 * k); g.stroke(); },
+  };
+  // Water flung up out of a pipe, over the picture as it is: [x, y, size, how far to the side].
+  function jet(g, [x, y, s = 1, side = 0], t, i) { g.save(); for (let k = 0; k < 30; k++) { const f = (t * 0.9 + k / 30 + rand(k, i) * 0.03) % 1, u = (rand(k, 5 + i) - 0.5) * 34 * s + side, r = (2.4 + 2.4 * f) * s; g.globalAlpha = 0.85 * (1 - f * f); g.fillStyle = k % 3 ? '#bff0f8' : '#ffffff'; g.beginPath(); g.arc(x + u * f, y - 4 * 58 * s * f * (1 - f) + 26 * s * f * f, r, 0, TAU); g.fill(); } g.restore(); }
+  const lampAt = (g, row, at, i, t) => { const [x, y, s = 1] = row.lamps[i]; if (row.look === 'jet') jet(g, [at.x + x, at.y + y, s, row.lamps[i][3]], t, i); else glowing(g, () => LAMPS[row.look || 'lamp'](g, at.x + x, at.y + y, s, colOf(row, i), t, i)); };
+  function joined(g, row, at, lit, a) { if (row.look !== 'star' || lit.length < 2) return; g.save(); g.globalAlpha = a; g.strokeStyle = '#a8dcff'; g.lineWidth = 1.4; g.beginPath(); lit.forEach((i, k) => g[k ? 'lineTo' : 'moveTo'](at.x + row.lamps[i][0], at.y + row.lamps[i][1])); g.stroke(); g.restore(); }
+  function beams(g, row, at, t, a) { if (!row.beam) return; const [x, y] = row.beam; glowing(g, () => { for (let n = 0; n < 12; n++) { const d = t * 0.6 + (n % 2) * PI, c = cos(d), s = sin(d) * 0.5, L = 330, w = 0.03 + 0.028 * (n >> 1), G = g.createRadialGradient(at.x + x, at.y + y, 8, at.x + x, at.y + y, L); G.addColorStop(0, 'rgba(255,224,150,' + 0.13 * a + ')'); G.addColorStop(1, 'rgba(255,224,150,0)'); g.fillStyle = G; g.beginPath(); g.moveTo(at.x + x, at.y + y); g.lineTo(at.x + x + (c - s * w * 2) * L, at.y + y + (s + c * w) * L); g.lineTo(at.x + x + (c + s * w * 2) * L, at.y + y + (s - c * w) * L); g.closePath(); g.fill(); } }); }
+  function stay(g, row, at, t) { if (row.do !== 'light') return; const all = row.lamps.map((p, i) => i); joined(g, row, at, all, 0.7); for (const i of all) lampAt(g, row, at, i, t); beams(g, row, at, t, 1); }
+  function ringOut(g, x, y, t, col, big = 1) { const f = t / 0.9; if (t < 0 || f > 1) return; g.save(); g.globalAlpha = (1 - f) * 0.9; g.strokeStyle = col; g.lineWidth = 3 * (1 - f) + 0.6; g.beginPath(); g.ellipse(x, y, (8 + 46 * f) * big, (8 + 46 * f) * big * 0.62, 0, 0, TAU); g.stroke(); g.restore(); }
+  // Those who are called, k from 0 to 1: how much of them is there.
+  function moth(g, x, y, s, col, t) { const f = 0.25 + 0.75 * abs(sin(t * 11)); g.save(); g.translate(x, y); g.rotate(sin(t * 1.3) * 0.5); g.fillStyle = col; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * 4.6 * f * s, -1.5 * s, 4.8 * f * s, 5.4 * s, d * 0.5, 0, TAU); g.ellipse(d * 3.4 * f * s, 4 * s, 3.2 * f * s, 3.6 * s, 0, 0, TAU); g.fill(); } g.fillStyle = '#3b2f4a'; g.fillRect(-0.8 * s, -4 * s, 1.6 * s, 9 * s); g.restore(); }
+  function comers(g, q, t) {
+    const { row, at } = q, [cx, cy, rx, ry] = row.at, per = row.per || 1; for (let i = 0; i < row.n * per; i++) {
+      const at0 = (q.calls || [])[Math.floor(i / per)]; if (at0 == null) continue; const k = ease((t - at0 - (i % per) * 0.12) / 1.8) * (q.back ? max(0, 1 - q.t / 1.5) : 1), a = t * (0.5 + 0.35 * rand(i, 2)) + i * 2.4, far = 1 + (1 - k) * 1.6, wide = 0.45 + 0.55 * rand(i, 4), x = at.x + cx + cos(a) * rx * far * (row.look === 'song' ? 1 : wide), y = at.y + cy + sin(a) * ry * far * (row.look === 'song' ? 1 : wide) + sin(t * 2.6 + i) * 5; if (k <= 0) continue; const c = colOf(row, i);
+      if (row.look === 'moth') { glowing(g, () => shine(g, c, x, y, 20, 0.5 * k)); g.save(); g.globalAlpha = k; moth(g, x, y, 1 + 0.5 * rand(i, 6), c, t + i); g.restore(); } else { g.save(); for (let n = 9; n >= 0; n--) { const b = a - n * 0.09; shine(g, c, at.x + cx + cos(b) * rx * far, at.y + cy + sin(b) * ry * far + sin((t - n * 0.05) * 2.6 + i) * 5, n ? 16 - n : 26, (n ? 0.8 - n * 0.07 : 1) * k); } g.restore(); }
+    }
+  }
+  function eel(g, q, t) {   // long and dark, under the ice; with every knock it is nearer
+    const { row, at } = q, [cx, cy, rx, ry] = row.at, k = ease((q.near || 0)) * (q.back ? max(0, 1 - q.t / 1.5) : 1); if (k <= 0.01) return; const on = n => { const a = t * 0.62 - n * 0.085; return [at.x + cx + cos(a) * rx * (1 + 0.06 * sin(a * 5)), at.y + cy + sin(a) * ry * (1 + 0.08 * sin(a * 4)), a]; };
+    g.save(); g.fillStyle = '#0d1c46'; for (const [fat, dark] of [[1.35, 0.2], [1.15, 0.25], [0.9, 0.35]]) { g.globalAlpha = dark * k; g.beginPath(); for (let n = 0; n <= 50; n++) { const [x, y] = on(n / 2), r = (n < 6 ? 13 + n : 19 * (1 - n / 54)) * (0.7 + 0.3 * k) * fat; g.moveTo(x + r * 1.25, y); g.ellipse(x, y, r * 1.25, r * 0.72, 0, 0, TAU); } g.fill(); } g.restore();
+    glowing(g, () => { for (let n = 2; n < 24; n += 3) { const [x, y] = on(n); shine(g, '#58d8ff', x, y, 7, 0.8 * k * (0.6 + 0.4 * sin(t * 4 - n))); } const [x, y, a] = on(0); for (const d of [-1, 1]) shine(g, '#fff0a8', x + cos(a + PI / 2) * 4 + d * 5, y + 2, 8, k); });
+  }
+  function below(g, q, t) { if (q.row.look !== 'eel') return; q.near = min((q.count || 0) / q.row.n, (q.near || 0) + 0.012); eel(g, q, t); }
+  function above(g, q, t) {
+    const { row, at } = q, spots = row.lamps || row.notes; if (row.do === 'call') { q.calls = q.calls || []; while (q.calls.length < min(row.n, q.count || 0)) q.calls.push(t); }
+    if (row.do === 'light') { joined(g, row, at, q.lit, 0.9); for (const i of q.lit) lampAt(g, row, at, i, t); if (q.done) beams(g, row, at, t, ease(q.t - q.won)); }
+    if (row.do === 'call' && row.look !== 'eel') comers(g, q, t);
+    if (row.do === 'light' || row.do === 'play' || row.do === 'call' && row.notes) if (!q.back && !q.done) spots.forEach(([x, y], i) => { if (q.lit.includes(i)) return; const k = 0.5 + 0.5 * sin(t * 3 + i); g.save(); g.globalAlpha = 0.35 + 0.35 * k; g.strokeStyle = '#fff6dc'; g.lineWidth = 2; g.beginPath(); g.arc(at.x + x, at.y + y, 7 + 3 * k, 0, TAU); g.stroke(); g.restore(); });   // where a finger may go
+    for (const h of q.hits) { const p = spots && spots[h.i] || [q.at && row.at ? row.at[0] : 0, row.at ? row.at[1] : 0], x = at.x + p[0], y = at.y + p[1], c = colOf(row, h.i), long = row.do === 'pass' || row.do === 'leave'; ringOut(g, x, y, h.t, c, row.do === 'pass' ? 0.6 : 1.1); if (row.do === 'climb' || row.look === 'eel') { ringOut(g, x, y, h.t - 0.3, c, 2.2); ringOut(g, x, y, h.t - 0.6, c, 3.4); }
+      if (h.t >= 0 && row.do !== 'light') glowing(g, () => shine(g, c, x, y, long ? 34 : 44, long ? 1 - h.t / 2.4 : 1 - h.t / 1.1)); if ((row.do === 'play' || row.look === 'song' || row.do === 'climb') && h.t >= 0 && h.t < 1.5) { g.save(); g.globalAlpha = 1 - h.t / 1.5; g.fillStyle = c; g.strokeStyle = 'rgba(20,16,30,0.6)'; g.lineWidth = 3; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; const s = h.i % 2 ? '♪' : '♫', u = x + sin(h.t * 5) * 6, v = y - 18 - h.t * 40; g.strokeText(s, u, v); g.fillText(s, u, v); g.restore(); } }
+    if (row.do === 'pass') { const k = min(1, q.t) * clamp(5 - q.t, 0, 1), [x0, y0] = row.wind || [0, -80]; g.save(); for (let i = 0; i < 26; i++) { const f = (t * (0.35 + 0.25 * rand(i, 1)) + rand(i, 2)) % 1, x = at.x + x0 - 190 + 380 * f, y = at.y + y0 + (rand(i, 3) - 0.5) * 190 + sin(f * 9 + i) * 14; g.globalAlpha = k * sin(f * PI) * 0.9; g.fillStyle = colOf(row, i); g.translate(x, y); g.rotate(f * 9 + i); g.beginPath(); g.ellipse(0, 0, 5.5, 2.6, 0, 0, TAU); g.fill(); g.rotate(-f * 9 - i); g.translate(-x, -y); } g.restore(); }
+    if (row.do === 'leave') glowing(g, () => { for (let i = 0; i < 18; i++) { const f = (q.t * 0.5 + rand(i, 1)) % 1; if (q.t < 0.8) return; shine(g, colOf(row, i), at.x + row.rise[0] + (rand(i, 2) - 0.5) * 60 + sin(f * 7 + i) * 6, at.y + row.rise[1] - f * 190, 6 * (1 - f * 0.5), sin(f * PI) * min(1, (3 - q.t) * 2)); } });
+  }
+  // What one sees through the eye: a round of the land, the iris about it, and the name of what lies there.
+  function lens(g, q, { x, y, w, h }) {
+    if (q.row.do !== 'look') return; const k = q.back ? 1 - ease(q.t / 0.5) : ease(q.t / 0.7), cx = x + w / 2, cy = y + h * 0.45, R = max(w, h) * 0.75 + (min(w, h) * 0.43 - max(w, h) * 0.75) * k; g.save(); g.fillStyle = 'rgba(8,12,24,' + 0.96 * min(1, k * 2) + ')'; g.beginPath(); g.rect(x, y, w, h); g.arc(cx, cy, R, 0, TAU, true); g.fill();
+    g.strokeStyle = '#7fdcf6'; g.lineWidth = 9; g.beginPath(); g.arc(cx, cy, R + 5, 0, TAU); g.stroke(); g.lineWidth = 2; g.strokeStyle = 'rgba(127,220,246,0.7)'; g.beginPath(); for (let i = 0; i < 48; i++) { const a = i / 48 * TAU + q.t * 0.12, n = i % 4 ? 18 : 30; g.moveTo(cx + cos(a) * (R + 12), cy + sin(a) * (R + 12)); g.lineTo(cx + cos(a) * (R + 12 + n), cy + sin(a) * (R + 12 + n)); } g.stroke();
+    const s = q.row.spots[min(q.leg, q.row.spots.length - 1)]; if (s && !q.back) { g.globalAlpha = ease((q.t % STOP - GLIDE * 0.7) / 0.4); g.fillStyle = '#dff6ff'; g.font = 'bold 17px sans-serif'; g.textAlign = 'center'; g.fillText(s[2], cx, cy + R + 74); } g.restore();
+  }
+  return { begin, tap, next, stop, tick, below, above, lens, stay, VOICES, SCALE, note };
+})();
+if (typeof AUDIO !== 'undefined' && AUDIO.SOUNDS) for (const [voice, [type, f, dur, vol]] of Object.entries(LandMarks.VOICES)) LandMarks.SCALE.forEach((n, i) => { const f0 = f * 2 ** (n / 12); AUDIO.SOUNDS[LandMarks.note(voice, i)] = (a, t0) => { a._tone(t0, { type, f0, dur, vol }); a._tone(t0, { type: 'sine', f0: f0 * 2.01, dur: dur * 0.6, vol: vol * 0.35 }); }; });
+if (typeof module !== 'undefined' && module.exports) module.exports = LandMarks;
 
 </script>
 <script>/* game/land_caves.js */
@@ -17971,6 +18147,35 @@ const OVERWORLD = (() => {
     return inside(parent, ent, def, { ground: Uint8Array.from(d.open, v => v ? G.PATH : G.WALL), reserved: new Uint8Array(MW * MH), farmable: new Uint8Array(MW * MH), E, player, byId: Object.fromEntries(E.filter(e => e.id).map(e => [e.id, e])), grove: [d.ex, d.ey], rooms: d.rooms });
   }
   const coreOf = world => ({ id: 'core_' + world.key, kind: 'pickup', key: 'dng_' + world.def.set + '_core', h: 44, name: 'Power Core', good: 'power_core', solid: true, light: true });
+  // ── one thing more to do at a landmark (land_marks.js) ──
+  // Its row is in the world's land. sv.flags['did_' + id]: the day it was last done; what it gives comes with the first time.
+  const pastimeOf = (world, e) => { const { areas } = topOf(world); return areas && areas.L.pastimes && areas.L.pastimes[e.id]; };
+  const footOf = e => { const q = w.room, p = q.plan.view.to(e.x - q.x, e.y - q.y, (e.box && e.box.lift) || 0); return { x: p.x + q.x, y: p.y + q.y }; };   // its front step, in the picture
+  function startPlay(world, s, e, row) {
+    const p = world.player; if (row.do === 'pass') { const [tx, ty] = p.y > (row.gate[1] + 0.5) * T ? row.to : [e.tx, e.ty + 1]; orderAction(world, s, { type: 'walk', x: (tx + 0.5) * T, y: (ty + 0.5) * T, goal: { tx, ty } }); return; }
+    Object.assign(p, { path: null, act: null, queue: null, swing: null, carry: null, vx: 0, vy: 0 }); ptr = null; if (world.ruled && world.ruled.glide) world.ruled = null; faceToward(p, e.x, e.y - T); world.play = Object.assign(LandMarks.begin(row, footOf(e), drawnAt(p), w.room.plan.view), { e }); p.off = world.play.off;
+  }
+  // A finger, or a push of the stick, while it runs. True: that was all it meant.
+  function touchPlay(x, y) { const q = w.play; if (!q || q.free) return false; return (x == null ? LandMarks.next(q) : LandMarks.tap(q, x, y)) || LandMarks.stop(q); }
+  function dropPlay(world) { world.play = null; world.player.off = null; if (world.room.pics.r) world.room.pics.r.by = 0; }
+  function tickPlay(dt, s) {
+    const p = w.player, by = Math.floor(p.x / T), ty = Math.floor(p.y / T); if (w.play && w.fadeDir) { dropPlay(w); return; }
+    if (!w.play && p.walking && !w.fadeDir) for (const e of w.marks) { const row = pastimeOf(w, e); if (row && row.do === 'pass' && isHere(w, e) && by === row.gate[0] && ty === row.gate[1]) w.play = Object.assign(LandMarks.begin(row, footOf(e), drawnAt(p), w.room.plan.view), { e }); }
+    const q = w.play; if (!q) return; const { sv } = w, { row, e } = q, id = 'did_' + e.id; LandMarks.tick(q, dt, sfx); if (w.room.pics.r) w.room.pics.r.by = q.by;
+    if (q.face) { const [ax, ay] = w.room.plan.view.steer(...q.face); p.headTo = Math.atan2(ay, ax); } if (q.eye) see(w, Math.floor(q.eye[0]), Math.floor(q.eye[1]), SIGHT);
+    if (q.done === 1) {
+      q.done = 2; if (row.do === 'climb') see(w, e.tx, e.ty, VISTA * 1.4); const first = !sv.flags[id], got = []; sv.flags[id] = sv.day; if (row.do === 'leave' && first) rebuildSolid(w);
+      if (first) { for (const k in row.gives) { const n = row.gives[k]; if (k === 'credits') { s_credits(w, n); got.push(n + '◈'); } else if (SEEDS[k]) { s.seedBag[k] = (s.seedBag[k] | 0) + n; got.push(n + ' ' + SEEDS[k].name + ' seeds'); } else { inv(sv, k, n); got.push(n + ' ' + GOODS[k].name); } } sfx('ow_harvest'); }
+      say(row.done + (got.length ? ' You found ' + got.join(', ') + '.' : ''), '#ffe3a0', 5);
+    }
+    if (q.over) dropPlay(w);
+  }
+  // Drawn with the world: layer 'below' under the people, 'above' over the night. What was lit today is lit until morning.
+  function drawPlay(g, layer, now) {
+    if (!areaOf(w) || w.interior) return; if (w.play) LandMarks[layer](g, w.play, now); if (layer !== 'above') return;
+    for (const e of w.marks) if (w.sv.flags['did_' + e.id] === w.sv.day && !(w.play && w.play.e === e) && isHere(w, e) && inView(e)) { const row = pastimeOf(w, e); if (row) LandMarks.stay(g, row, footOf(e), now); }
+  }
+
   // The Warden vault: one hall, the same on every world, drawn by landmark_rig.js. A ring of stones turns round the plinth;
   // its gap is the only way in, and stones that meet the hero carry him along. world.vault: x, y the middle of the hall, flat how far a step to the front is on this floor,
   // turn the ring's angle, pics its pictures, end the seconds since Selene's panel began to light (null: not playing).
@@ -18249,6 +18454,7 @@ const OVERWORLD = (() => {
     });
     if (world.vault && world.vault.panel) out.push({ key: 'panel', id: panelLit(world) ? 'vault_panel_lit' : 'vault_panel', x: world.vault.panel[0], y: world.vault.panel[1] });
     for (const [k, [id, x, y, o]] of Object.entries((world.ruled || {}).stands || {})) out.push({ key: 'rule/' + k, id, x, y, o });
+    if (world.top) for (const e of world.E) if (e.kind === 'landmark') { const row = pastimeOf(world, e); if (row && row.do === 'leave' && sv.flags['did_' + e.id]) out.push({ key: 'left/' + e.id, id: row.piece, x: row.to[0], y: row.to[1] }); }
     if (home || world.tract) for (const [piece, p] of Object.entries(home ? PIECES : { dome: PIECES.dome })) for (const i in (home ? sv : fieldOf(world))[p.at]) { const x = i % MW, y = (i / MW) | 0, key = p.at + i; if (p.at === 'domes') for (let n = 0; n < 4; n++) out.push({ key: key + '/' + n, id: 'dome', x: x + (n & 1 ? 1 : -1), y: y + (n & 2 ? 1 : -1), o: { kind: n } }); else out.push({ key, id: piece, x, y }); }
     return out;
   }
@@ -18500,7 +18706,7 @@ const OVERWORLD = (() => {
   }
   const inView = e => { const p = drawnAt(e), z = cam.z; return Math.abs(p.x - cam.x) < CONFIG.W / 2 / z + 60 && Math.abs(p.y - cam.y) < CONFIG.H / 2 / z + 90; };
   const strolls = l => !l.length || (far() > 1.2 || l.every(n => n.pen)) && 'stroll';
-  const isCalm = (p, dx, dy) => !p.walking && !p.path && !p.swing && !p.carry && !w.dlg && !w.card && !floats.length && !parts.length && !tapMark && Math.abs(dx) + Math.abs(dy) < 0.5 && Math.abs(zoomTgt - cam.z) < 0.002 && strolls([...w.npcs, ...(w.animals || [])].filter(n => (n.walking || n.to) && inView(n)));
+  const isCalm = (p, dx, dy) => !w.play && !p.walking && !p.path && !p.swing && !p.carry && !w.dlg && !w.card && !floats.length && !parts.length && !tapMark && Math.abs(dx) + Math.abs(dy) < 0.5 && Math.abs(zoomTgt - cam.z) < 0.002 && strolls([...w.npcs, ...(w.animals || [])].filter(n => (n.walking || n.to) && inView(n)));
 
   // ── a hall on no planet ──
   // visit(s, host) puts the hero in a hall of HallRig with nothing around it: the same floor, people, walking, taps and
@@ -18540,7 +18746,7 @@ const OVERWORLD = (() => {
   function fadeTo(run) { if (!w || w.fadeDir > 0) return; w.fade = 0; w.fadeDir = 1; w.fadeMsg = ''; w.afterFade = run; w.player.path = w.player.act = null; }
   function quit() { if (!w || !w.host) return; dropCast(); w = chunks = ptr = ui = null; parts = []; floats = []; }
   function roomCamX(ahead) { const q = hallOf(w); if (q) return hallCam(q, ahead, 0).x; const { x, plan } = w.room, all = plan.w * T + 28, half = CONFIG.W / 2 / cam.z, at = w.player.x + ahead - x + 14; return x - 14 + (all < half * 2 ? all / 2 : clamp(at, half, all - half)); }
-  const gazeOf = q => q.plan.gaze((w.player.x - q.x) / T, (w.player.y - q.y) / T);
+  const gazeOf = q => w.play && w.play.gaze || q.plan.gaze((w.player.x - q.x) / T, (w.player.y - q.y) / T);
   // On open land the player sets how close the view is: 1 as it was made, kept in the save. Halls, rooms and caves have their own.
   const NEARBY = [0.6, 1.25], NOTCH = [0.6, 0.7, 0.8, 0.9, 1, 1.12, 1.25], fingers = new Map(); let pinch = null, notched = 0;   // NOTCH: what a button or a turn of the wheel goes through
   const closer = plan => w.build ? w.build.zoom : plan && plan.open && topOf(w).state && topOf(w).state.landZoom || 1;
@@ -18555,7 +18761,7 @@ const OVERWORLD = (() => {
   function hallCam(q, ahead, down) {
     if (w.build) { const p = drawnAt(w.build.look), foot = ui && ui.panel ? ui.panel.y : CONFIG.H * 0.65; return { x: p.x, y: p.y + (CONFIG.H / 2 - (76 + foot) / 2) / cam.z }; }   // in the middle of what the build screen leaves free
     if (w.dlg && w.dlg.look) { const p = drawnAt(w.dlg.look); return { x: p.x, y: p.y + (CONFIG.H / 2 - (108 + CONFIG.H * HALF) / 2) / cam.z }; }   // his house while he furnishes it: above the list
-    const { sight } = q.plan, W2 = CONFIG.W / 2 / cam.z, H2 = CONFIG.H / 2 / cam.z, p = drawnAt(w.player), hold = (v, lo, hi) => hi < lo ? (lo + hi) / 2 : clamp(v, lo, hi), d = w.dlg, x = hold(p.x + ahead, q.x + sight.x0 + W2, q.x + sight.x1 - W2), y = hold(p.y - 34 + down - (q.plan.gaze ? gazeOf(q).up : 0), q.y + sight.y0 + H2 - HEAD / cam.z, q.y + sight.y1 - H2);
+    const { sight } = q.plan, W2 = CONFIG.W / 2 / cam.z, H2 = CONFIG.H / 2 / cam.z, p = w.play && w.play.eye ? drawnAt({ x: w.play.eye[0] * T, y: w.play.eye[1] * T }) : drawnAt(w.player), hold = (v, lo, hi) => hi < lo ? (lo + hi) / 2 : clamp(v, lo, hi), d = w.dlg, x = hold(p.x + ahead, q.x + sight.x0 + W2, q.x + sight.x1 - W2), y = hold(p.y - 34 + down - (q.plan.gaze ? gazeOf(q).up : 0), q.y + sight.y0 + H2 - HEAD / cam.z, q.y + sight.y1 - H2);
     return { x, y: d && ui && ui.panel ? Math.max(y, drawnAt(d.npc || w.player).y + 34 - (ui.panel.y - CONFIG.H / 2) / cam.z) : y };
   }
 
@@ -19001,7 +19207,7 @@ const OVERWORLD = (() => {
         const got = rollLoot(world, s, landmarkLoot(world, e)), n = 2 + Math.floor(farOut(world, e) / 30); inv(sv, 'crystal', n); got.push(n + ' Crystal');
         sv.flags[e.id] = 2; p.carry = { t: CARRY }; burst(e.x, e.y - 20, '#ffd24a', 14); sfx('ow_harvest'); text += '\n\nSomeone left a store here: ' + got.join(', ') + '.';
       }
-      const carry = p.carry; openDialog(world, { name: e.name, text, choices: [['Close', null]] }); p.carry = carry; return;
+      const row = pastimeOf(world, e), carry = p.carry; openDialog(world, { name: e.name, text, choices: [...(row ? [[row.ask, () => startPlay(world, s, e, row)]] : []), ['Close', null]] }); p.carry = carry; return;
     }
     if (a.type === 'pickup') {
       const e = a.ent; p.carry = { t: CARRY, item: e.key }; inv(sv, e.good, 1); sv.flags['core_' + world.key] = 1; removeEntity(world, e); rebuildSolid(world);
@@ -19400,7 +19606,7 @@ const OVERWORLD = (() => {
   // the camera follows; spotOf() is the way back. Everywhere else the ground is the picture.
   const inCave = world => { const { room } = world; return !!(room && room.plan.gaze && room.plan.def && room.plan.def.cave); };   // under the ground of open land: its own light, and the dark
   const hallOf = world => { const q = world && world.room; return q && q.plan.turned ? q : null; };
-  const drawnAt = (e, q = hallOf(w)) => { if (!q) return e; const p = q.plan.see(e.x - q.x, e.y - q.y); return { x: p.x + q.x, y: p.y + q.y }; };
+  const drawnAt = (e, q = hallOf(w)) => { if (!q) return e; const p = q.plan.see(e.x - q.x, e.y - q.y), { off } = e; return off ? { x: p.x + q.x + off.x, y: p.y + q.y + off.y } : { x: p.x + q.x, y: p.y + q.y }; };   // off: he is up on something, or on a swing (w.play)
   const spotOf = (x, y, q = hallOf(w)) => { if (!q) return { x, y }; const p = q.plan.spot(x - q.x, y - q.y); return { x: p.x + q.x, y: p.y + q.y, seen: { x, y } }; };   // seen: the spot of the picture itself, which in front of a cliff no floor gives back
   const screenToWorld = (sx, sy) => spotOf((sx - CONFIG.W / 2) / cam.z + cam.x, (sy - CONFIG.H / 2) / cam.z + cam.y);
   const boxOf = (q, e) => e.way ? e.way.box : e.box || (q.plan.boxes && e.i != null ? q.plan.boxes[e.i] : null);   // what it takes of a turned floor, null for people
@@ -19670,7 +19876,7 @@ const OVERWORLD = (() => {
   }
   const CAN_SIDE = 1.4, CAN_BIG = 1.5;   // watering away from us he turns his side to it, or his body hides the can; at its true size the hands cover it
   function poseHero(p) {
-    const q = p.swing, clip = q ? q.m.clip : p.talk > 0 ? 'talk' : p.carry ? 'carry' : null, t0 = p.fig ? p.fig.t : w.dayT;
+    const q = p.swing, clip = q ? q.m.clip : p.talk > 0 || w.play && w.play.busy > 0 ? 'talk' : p.carry ? 'carry' : null, t0 = p.fig ? p.fig.t : w.dayT;
     const V = hallOf(w) && w.room.plan.view, a = V ? V.facing(p.headTo) : p.headTo;   // the way he turns on the screen
     const c = poseFigure(p, CharRig.LOOKS.hero, HERO_H, clip === 'water' && Math.sin(a) < -0.5 ? p.headTo - a - Math.PI / 2 + (Math.cos(a) < -0.3 ? -CAN_SIDE : CAN_SIDE) : p.headTo, clip, q ? swingPhase(p) : null, q ? Math.min(1, q.u * 1.8) : 0), tip = c.toolTip();
     if (c.tool === 'water') { for (let i = 0; i < 12; i++) c.toolM[i] *= CAN_BIG; if (tip) { const hand = c.screen(c.tc); tip.x += (tip.x - hand.x) * (CAN_BIG - 1); tip.y += (tip.y - hand.y) * (CAN_BIG - 1); } }
@@ -19786,7 +19992,7 @@ const OVERWORLD = (() => {
   }
   function paintFigure(g, e) {
     const k = e.fig.c.height / HERO_H, q = e.kind === 'animal' && e.fig.c.look.shadow, c = Math.abs(Math.cos(e.heading)) * HERO_H, n = Math.abs(Math.sin(e.heading)) * HERO_H;
-    const lit = w.room && w.room.pics.r, at = drawnAt(e); if (e.fig.c.light && lit) lit.cast(g, at.x, at.y, HERO_H * k, e.fig.c.light, e.fig.c); else if (q) drawShadow(g, e.x, e.y - 3, q[0] * n + q[1] * c, (q[0] * c + q[1] * n) * 0.5, 0.9); else drawShadow(g, e.x, e.y - 3, 18 * k, 6 * k, 0.9);
+    const lit = w.room && w.room.pics.r, at = drawnAt(e); if (e.off) { /* no ground under him */ } else if (e.fig.c.light && lit) lit.cast(g, at.x, at.y, HERO_H * k, e.fig.c.light, e.fig.c); else if (q) drawShadow(g, e.x, e.y - 3, q[0] * n + q[1] * c, (q[0] * c + q[1] * n) * 0.5, 0.9); else drawShadow(g, e.x, e.y - 3, 18 * k, 6 * k, 0.9);
     return e.fig.c.draw(g, at.x, at.y);
   }
   // Give the GPU its buffers back; the sculpted meshes stay in memory and upload again on the next draw.
@@ -19900,6 +20106,7 @@ const OVERWORLD = (() => {
       }
     }
     if (w.life) w.life.below(g);   // under every label, ring and mark
+    drawPlay(g, 'below', now);
     const prices = []; if (!w.interior) for (const pl of w.plots) {
       const st = sv.plots[pl.id] | 0; if (pl.kind === 'homestead' ? st >= 2 : st) continue;
       const label = pl.kind !== 'homestead' ? 'For sale · ' + pl.price + '◈' : st === 0 ? pl.name + ' · deed ' + pl.price + '◈' : pl.name + ' · repair ' + needText(pl.repair);
@@ -19945,7 +20152,7 @@ const OVERWORLD = (() => {
     w.behind = new Set();   // beds whose mark is already drawn, behind the hero
     for (const e of list) {
       if (e.kind === 'player') for (const c of list) if (c.kind === 'crop' && c.y > e.y && Math.abs(c.x - e.x) < 44 && Math.abs(c.y - 0.92 * T + 10 - e.y + HERO_H / 2) < HERO_H / 2 + 8) { bedMarks(g, c.i); w.behind.add(c.i); }
-      paintEntity(g, e, now); if (hall && lit && !e.pic && !(e.still && e.kept && e.hidden)) hide(g, e, e === p); if (e.kind === 'animal' && !w.host) drawWants(g, e);
+      paintEntity(g, e, now); if (hall && lit && !e.pic && !e.off && !(e.still && e.kept && e.hidden)) hide(g, e, e === p); if (e.kind === 'animal' && !w.host) drawWants(g, e);
     }
     if (lit) lit.drawNight(g, room.x, room.y, dusk, now); if (lit && lit.tend) for (const k in fieldOf(w).crops) { const c = fieldOf(w).crops[k], state = ripe(c) ? 'ripe' : waits(w, +k) ? 'waits' : dim(w, +k) ? 'dim' : 'dry'; if (R && c.over > 0 && !ripe(c)) w.messy++; if (!takes(w, +k, TOOLS[tool]) && (state === 'ripe' || state === 'dry')) continue; const at = drawnAt({ x: (k % MW + 0.5) * T, y: (((k / MW) | 0) + 0.5) * T }); if (at.x > vx0 - 20 && at.x < vx1 + 20 && at.y > vy0 && at.y < vy1 + 40) bedBadge(g, at.x, at.y - 34, state); }   // what the tool in hand can do
     if (w.build && lit) drawPlan(g);
@@ -19984,7 +20191,7 @@ const OVERWORLD = (() => {
     if (!w._vig || w._vig.w !== F.w || w._vig.h !== F.h || w._vig.x !== F.x) { const cx = F.x + F.w / 2, cy = F.y + F.h / 2, vg = g.createRadialGradient(cx, cy, Math.min(F.w, F.h) * 0.45, cx, cy, Math.max(F.w, F.h) * 0.78); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)'); w._vig = { ...F, vg }; }
     flood(w._vig.vg);
     if (na > 0.01 && hall && lit) { g.save(); g.translate(...w.view); g.scale(z, z); lit.drawLamps(g, room.x, room.y, na / 0.62, now, { x: vx0 - room.x, y: vy0 - room.y, w: vx1 - vx0, h: vy1 - vy0 }); g.restore(); } else if (na > 0.01) drawLamps(g, list, now, na);
-    if (w.life) { g.save(); g.translate(...w.view); g.scale(z, z); w.life.glow(g); g.restore(); }
+    g.save(); g.translate(...w.view); g.scale(z, z); if (w.life) w.life.glow(g); drawPlay(g, 'above', now); g.restore(); if (w.play) LandMarks.lens(g, w.play, F);
     if (na > 0.2) {
       g.save(); g.globalCompositeOperation = 'lighter'; g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-cam.x, -cam.y);
       if (!_glow) { _glow = document.createElement('canvas'); _glow.width = _glow.height = 64; const c = _glow.getContext('2d'), gr = c.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,190,90,0.55)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); }
@@ -20074,7 +20281,7 @@ const OVERWORLD = (() => {
     if (e.kind === 'pickup') return e.name + ' · take';
     if (e.kind === 'relic') return 'Glyph Stone · ' + (world.sv.flags['relic_' + e.id] ? 'analyzed' : 'analyze');
     if (e.kind === 'well') return e.name + ' · refill can';
-    if (e.kind === 'landmark') return e.name + ' · ' + (world.sv.flags[e.id] === 2 ? 'look' : 'search');
+    if (e.kind === 'landmark') return e.name + ' · ' + (world.sv.flags[e.id] === 2 ? (pastimeOf(world, e) || { verb: 'look' }).verb : 'search');
     if (e.kind === 'animal') return e.name + ' · ' + (e.a.ready ? ANIMALS[world.key].gives[0] + ' ready' : e.a.fed === world.sv.day ? 'fed' : 'hungry');
     if (e.use === 'craft') return 'Craft Bench · craft';
     if (e.kind === 'ship') return 'Your Ship · hold and launch';
@@ -20127,6 +20334,7 @@ const OVERWORLD = (() => {
   function drawPlayer(g, p) {
     const it = p.held, im0 = it && art(it.key), held = () => { const wd = it.h * im0.naturalWidth / im0.naturalHeight, at = drawnAt(p); g.drawImage(im0, at.x + it.x - wd / 2, at.y + it.y - it.h * 0.8, wd, it.h); };
     if (im0 && Math.sin(p.headTo) < -0.3 && rigged()) held();   // facing away: the body hides it
+    const { off } = p; if (off && off.hidden) return; if (off && off.a) { const at = drawnAt(p); g.save(); g.translate(at.x, at.y); g.rotate(off.a); g.translate(-at.x, -at.y); const drawn = drawFigure(g, p); g.restore(); if (drawn) return; }
     if (drawFigure(g, p)) { if (im0 && Math.sin(p.headTo) >= -0.3) held(); return; }
     const cyc = PFRAMES[p.dir]; const key = p.walking ? cyc.walk[Math.floor(p.gait / STRIDE * cyc.walk.length) % cyc.walk.length] : cyc.idle;
     const im = art(key), h = HERO_H, wpx = im ? h * im.naturalWidth / im.naturalHeight : 40;
@@ -20605,7 +20813,7 @@ const OVERWORLD = (() => {
     if (hitUI(s, sx, sy)) return;
     if (w.build) { if (!ui || !ui.panel || !within(ui.panel, sx, sy)) ptr = { pid: null, x: sx, y: sy, wx: at.x, wy: at.y, s, moved: false, fired: false, hand: grip(tx, ty) }; return; }
     if (w.dlg) { advanceDialog(w, s); return; }   // dialog open but no HUD geometry yet (first frame / headless)
-    if (w.journal || w.fade > 0.5) return;
+    if (w.journal || w.fade > 0.5 || touchPlay(at.seen ? at.seen.x : at.x, at.seen ? at.seen.y : at.y)) return;
     ptr = { pid: null, bed, x: sx, y: sy, wx: at.x, wy: at.y, seen: at.seen, s, dx: 0, dy: 0, restX: 0, restY: 0, still: 0, moved: false, fired: false };
   }
   function drag(dx, dy) {   // finger offset from the press, logical px
@@ -20667,10 +20875,11 @@ const OVERWORLD = (() => {
     } else if (ptr && !ptr.hand && !ptr.moved && !ptr.fired && (ptr.still += dt) >= HOLD) firePress(ptr);
     // typewriter runs on the clock, not on draw frames (120 Hz phones were 2× faster)
     if (w.dlg && w.dlg.text) w.dlg.shown = Math.min(w.dlg.text.length, (w.dlg.shown || 0) + dt * 48);
-    w.near = w.dlg || w.build || w.scene || (w.vault && w.vault.end != null) ? null : nearest(w, s);
+    if (w.play && w.play.free === false && (input.ax || input.ay) && !w.dlg) LandMarks.stop(w.play);
+    w.near = w.dlg || w.build || w.scene || w.play && !w.play.free || (w.vault && w.vault.end != null) ? null : nearest(w, s);
     if (typeof input !== 'undefined') {
       if (input.closeMenu) { input.closeMenu = false; if (w.build) w.build = null; else if (w.dlg) w.dlg = null; else if (w.journal) w.journal = null; else if (w.bigMap) w.bigMap = false; }
-      if (input.dock) { input.dock = false; if (w.build) { /* its own buttons */ } else if (w.scene) endScene(); else if (w.vault && w.vault.end != null) { /* the ending plays */ } else if (w.dlg) { if (w.dlg.choices) { const d = w.dlg; if (d.shown >= (d.text || '').length) { w.dlg = null; const fn = d.choices[0][1]; if (fn) fn(); } } else if (w.dlg.ship) liftOff(w); else advanceDialog(w, s); } else { landWork(w); const ne = w.near; if (ne && !isGone(w, ne)) orderAction(w, s, actionFor(w, s, ne.x, ne.y - 10)); } }
+      if (input.dock) { input.dock = false; if (w.build) { /* its own buttons */ } else if (w.scene) endScene(); else if (w.vault && w.vault.end != null) { /* the ending plays */ } else if (w.dlg) { if (w.dlg.choices) { const d = w.dlg; if (d.shown >= (d.text || '').length) { w.dlg = null; const fn = d.choices[0][1]; if (fn) fn(); } } else if (w.dlg.ship) liftOff(w); else advanceDialog(w, s); } else if (w.play && !w.play.free) touchPlay(); else { landWork(w); const ne = w.near; if (ne && !isGone(w, ne)) orderAction(w, s, actionFor(w, s, ne.x, ne.y - 10)); } }
       if (input.zoomEdge && isOpen()) { if (pinch || !topOf(w).state) input.zoomEdge = 0; else if (w.dayT - notched > 0.05 || w.dayT < notched) { notch(input.zoomEdge); notched = w.dayT; input.zoomEdge = 0; } }
       else if (input.zoomEdge) { zoomTgt = clamp(zoomTgt * (input.zoomEdge > 0 ? 1.15 : 1 / 1.15), 0.75, 1.6); input.zoomEdge = 0; }
       input.mapToggle = false; input.landEdge = false;
@@ -20684,7 +20893,8 @@ const OVERWORLD = (() => {
     // player movement
     let ax = 0, ay = 0, steered = false; const hall = hallOf(w);
     if (w.vault) tickVault(dt); if (w.scene) tickScene(dt);
-    const show = w.scene || (w.vault && w.vault.end != null);   // something to watch: the hero stands still and the clock waits
+    if (areaOf(w) && !w.interior && !w.dlg) tickPlay(dt, s);
+    const show = w.scene || w.play && !w.play.free || (w.vault && w.vault.end != null);   // something to watch: the hero stands still and the clock waits
     if (!w.dlg && !w.build && !w.journal && w.fade < 0.6 && !show) {
       if (p.queue && !p.path && !p.act && !(p.swing && (p.swing.due || (p.swing.hit && p.swing.t < p.swing.m.row)))) nextBed(w, s);
       if (steering()) { ax = ptr.dx; ay = ptr.dy; steered = true; }
@@ -20759,7 +20969,7 @@ const OVERWORLD = (() => {
     if (p.swing && (job || p.swing.u > 0.4)) faceToward(p, p.swing.a.x, p.swing.a.y);
     if (dt > 0) p.speed += ((w.ruled && w.ruled.glide ? 0 : moved) / dt - p.speed) * Math.min(1, dt * 20);
     p.heading += Math.atan2(Math.sin(p.headTo - p.heading), Math.cos(p.headTo - p.heading)) * Math.min(1, dt * 16);
-    p.walking = p.speed > 8;
+    if (w.play && w.play.moving) p.speed = 80; p.walking = p.speed > 8;
     if (!p.walking) { p.gait = 0; p.foot = null; if (!moved) p.speed = 0; }
     else {
       p.gait += moved;
@@ -20812,7 +21022,7 @@ const OVERWORLD = (() => {
       w.life.weather = w.sv.weather; w.life.step(dt, ...inSight(), w.folk, nightAlpha(w.sv.time) / 0.62);
     }
     // contextual hint
-    const ne = w.near; w.hint = ne ? plateText(w, ne).replace(' · ', ': ') + (TOUCH && TOUCH.matches ? '  (tap)' : '  (tap or E)') : null;
+    const ne = w.near; w.hint = w.play && !w.play.free ? w.play.row.hint : ne ? plateText(w, ne).replace(' · ', ': ') + (TOUCH && TOUCH.matches ? '  (tap)' : '  (tap or E)') : null;
   }
   let _amb = { bird: 1.5, cricket: 2, wind: 3, rain: 0 };
   function tickAmbient(dt) {
