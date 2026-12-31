@@ -35,7 +35,7 @@
         things: [
           ['bench', 105, 72], ['flowers', 105, 70], ['jars', 101, 70], ['lamp', 108, 74], ['lamp', 105, 67], ['stock', 109, 70, { kind: 1 }], ['stock', 117, 77, { kind: 2 }], ['stock', 109, 81, { kind: 0 }], sign(105, 61, '↖ The long wadi, Sorn Town   ↗ The shelf   ↓ Old road'), ['lamp', 97, 62], ['lamp', 91, 47], ['lamp', 80, 50], ['lamp', 69, 40], ['lamp', 61, 27], ['lamp', 47, 20], ['lamp', 40, 5], ['bench', 66, 34, { turn: 1 }], ['jars', 56, 21], ['camp', 50, 27], ['palm', 40, 14, { kind: 0 }], ['palm', 43, 9, { kind: 1 }],
           ['palm', 83, 64, { kind: 0 }], ['palm', 87, 62, { kind: 1 }], ['palm', 92, 66, { kind: 0 }], ['palm', 82, 68, { kind: 1 }], ['bush', 85, 63], ['fern', 88, 69], ['wild', 84, 69], ['bench', 91, 68], ['jars', 94, 60], ['flowers', 94, 59], ['hay', 92, 57],
-          ['camp', 114, 85], ['stump', 116, 86], chest(100, 92), scrap(97, 97), ['lamp', 89, 92], rock(84, 91, 1), low(118, 90, 1), dune(98, 88, 0), low(73, 88, 0), dune(126, 72, 1), dune(121, 58, 0), low(135, 32, 1), dune(150, 14, 0), dune(74, 26, 0), dune(96, 38, 1), low(58, 40, 1), dune(40, 34, 0), dune(20, 28, 1), low(28, 14, 0), dune(56, 12, 1), low(82, 56, 1), dune(134, 84, 0), dune(60, 74, 1), low(100, 110, 1), dune(120, 114, 0),
+          ['camp', 114, 85], ['stump', 116, 86], chest(100, 92), scrap(97, 97), ['lamp', 89, 92], rock(84, 91, 1), low(118, 90, 1), dune(98, 88, 0), low(73, 88, 0), dune(126, 72, 1), dune(121, 50, 0), low(135, 36, 1), dune(150, 14, 0), dune(74, 26, 0), dune(96, 38, 1), low(58, 40, 1), dune(40, 34, 0), dune(20, 28, 1), low(28, 14, 0), dune(56, 12, 1), low(82, 56, 1), dune(134, 84, 0), dune(60, 74, 1), low(100, 110, 1), dune(120, 114, 0),
           sign(54, 25, '← The bone flats   ↑ The long wadi, Sorn Town   Home and pad ↘'),
         ],
         spots: { 6: [[116, 81], [113, 74], [108, 80]] },
@@ -60,7 +60,7 @@
           rock(54, 21, 0), rock(56, 24, 1), rock(53, 27, 0), ore(58, 21), ore(59, 25, 1), rock(60, 29, 1), chest(61, 23), ['palm', 9, 36, { kind: 0 }], ['palm', 18, 33, { kind: 1 }], ['palm', 27, 33, { kind: 1 }], ['palm', 44, 35, { kind: 0 }], ['palm', 20, 43, { kind: 0 }], ['palm', 34, 44, { kind: 1 }], ['palm', 5, 42, { kind: 1 }], ['stump', 40, 45], scrap(24, 41), scrap(47, 42),
           ['pit', 27, 65], ['camp', 25, 68], ['jars', 30, 67], chest(56, 80), dune(24, 54, 0), low(18, 78, 1), dune(40, 60, 1), low(17, 50, 0), dune(52, 52, 0), low(56, 14, 1), dune(38, 80, 0), low(32, 72, 1), dune(54, 70, 1), low(3, 74, 0),
         ],
-        woods: [...around(66, 90, 0.16), [0, 0, 18, 20, 0.14, STONES, 0.8], [19, 0, 50, 9, 0.14, STONES, 0.8], [50, 18, 62, 31, 0.12, ['banded', 'banded', 'prickly'], 0.9], [16, 44, 65, 89, 0.04, DRY, 1.5], [0, 42, 16, 89, 0.03, DRY, 1.8], [5, 32, 65, 44, 0.35, ['reeds']], [5, 32, 65, 44, 0.12, LUSH, 0.3], [0, 5, 65, 89, 0.05, LOW, 0.4]],
+        woods: [...around(66, 90, 0.16), [0, 0, 18, 20, 0.14, STONES, 0.8], [19, 0, 50, 9, 0.14, STONES, 0.8], [50, 18, 62, 31, 0.12, ['banded', 'banded', 'prickly'], 0.9], [16, 44, 65, 89, 0.04, DRY, 1.5], [0, 42, 16, 89, 0.03, DRY, 1.8], [5, 32, 65, 44, 0.35, ['reeds']], [5, 32, 65, 44, 0.12, LUSH, 0.3], [0, 5, 65, 89, 0.09, LOW, 0.4]],
       },
       // A ring round the only deep water for a day's ride, and everybody who lives by it. The spring falls out of the mesa and runs under the street.
       town: {
@@ -114,16 +114,16 @@
         ways: { east: { at: [57, 34, 57, 36], to: 'wadi', into: 'west', out: [54, 35] }, north: { at: [38, 0, 40, 0], to: 'mesas', into: 'south', out: [39, 3] }, south: { at: [16, 57, 18, 57], to: 'flats', into: 'north', out: [17, 54] }, hold: { at: [44, 23, 45, 23], to: 'hold', into: 'out', out: [44, 24] } },
         kept: [['lm_sorn_ship', 28, 20], ['door_wreck1', 15, 32], ['relic_5', 48, 52]],
         things: [
-          ['hull_mouth', 44, 23], ['ship_fin', 22, 31, { kind: 0 }], ['ship_fin', 51, 44, { kind: 1 }], ['ship_fin', 9, 24, { kind: 1 }], ['ship_fin', 41, 52, { kind: 0 }], ['ship_fin', 50, 11, { kind: 0, turn: 1 }], dune(20, 17, 0), dune(43, 33, 1), dune(28, 54, 0), dune(9, 44, 1), dune(50, 31, 0), dune(50, 17, 1), dune(8, 30, 0), dune(33, 49, 1), low(26, 26, 0), low(34, 31, 1), low(27, 32, 0), low(10, 53, 1), low(26, 9, 1), low(46, 9, 0),
+          ['hull_mouth', 44, 23], ['ship_fin', 22, 31, { kind: 0 }], ['ship_fin', 51, 44, { kind: 1 }], ['ship_fin', 9, 24, { kind: 1 }], ['ship_fin', 41, 52, { kind: 0 }], ['ship_fin', 50, 11, { kind: 0, turn: 1 }], dune(20, 17, 0), dune(43, 33, 1), dune(28, 54, 0), dune(9, 44, 1), dune(50, 31, 0), dune(50, 17, 1), dune(8, 30, 0), dune(33, 49, 1), low(26, 26, 0), ['ship_fin', 32, 45, { kind: 0 }], ['ship_fin', 26, 38, { kind: 1 }], ['ship_fin', 52, 23, { kind: 1 }], ['ship_fin', 14, 48, { kind: 0 }], ['ship_fin', 29, 5, { kind: 1 }], ['old_wreck', 40, 45], ['old_wreck', 21, 23], ['hull_rib', 33, 16, { kind: 1 }], ['hull_rib', 35, 18, { kind: 0 }], ['hull_rib', 41, 36, { kind: 1 }], ['hull_rib', 24, 49, { kind: 0 }], ['hull_rib', 48, 38, { kind: 0 }], ['hull_rib', 12, 40, { kind: 1 }], ['camp', 47, 41], ['stock', 40, 42, { kind: 1 }], low(10, 53, 1), low(26, 9, 1), low(46, 9, 0),
           ['lamp', 39, 29], ['lamp', 47, 26], ['lamp', 41, 11], ['lamp', 52, 38], ['lamp', 20, 52], ['lamp', 14, 9], ['bench', 10, 2, { turn: 1 }], sign(36, 41, '↑ The waiting ship   ↗ The open hull   ↙ The bone flats   The wadi →'), scrap(41, 26), scrap(49, 25), scrap(30, 28), scrap(13, 35), scrap(27, 49), chest(53, 11), ['stock', 42, 25, { kind: 2 }],
         ],
         clear: [[24, 17, 34, 23], [39, 20, 49, 28], [11, 28, 19, 36], [45, 50, 51, 54]],
-        woods: [...around(58, 58, 0.1, ['banded', 'cactus', 'joshua']), [0, 0, 18, 7, 0.12, STONES, 0.8], [0, 8, 8, 16, 0.14, STONES, 0.8], [42, 0, 57, 4, 0.14, STONES, 0.8], [1, 9, 56, 56, 0.02, ['cactus', 'joshua', 'banded', 'prickly'], 1.4], [1, 9, 56, 56, 0.04, LOW, 0.4]],
+        woods: [...around(58, 58, 0.1, ['banded', 'cactus', 'joshua']), [0, 0, 18, 7, 0.12, STONES, 0.8], [0, 8, 8, 16, 0.14, STONES, 0.8], [42, 0, 57, 4, 0.14, STONES, 0.8], [1, 9, 56, 56, 0.02, ['cactus', 'joshua', 'banded', 'prickly'], 1.4], [1, 9, 56, 56, 0.08, LOW, 0.4]],
       },
       // The hold of a Warden ship that lies on her side and nose down. Its rule: the deck slopes to the bow, sand has to be dug out of every
       // door, and the sun wanders over the holes above: only where it stands is it bright.
       hold: {
-        name: 'The buried ship', about: 'She lies aslant. Light comes in where her deck is broken.', ikind: 'cave', earth: 'sorn_cave', walls: 'plates', cave: 1, fleeting: 1, at: [0, 0], top: 0, seed: 9, w: 44, h: 25, rim: 4, sight: [1, 1, 43, 25], stairs: [], start: { x: 9.5, y: 21 },
+        name: 'The buried ship', about: 'She lies aslant. Light comes in where her deck is broken.', ikind: 'cave', below: { name: 'The buried ship', enter: 'The deck slopes down to the bow. Dig the sand out of her doors, and follow the light.', tint: [12, 8, 16, 0.42] }, earth: 'sorn_cave', walls: 'plates', cave: 1, fleeting: 1, at: [0, 0], top: 0, seed: 9, w: 44, h: 25, rim: 4, sight: [1, 1, 43, 25], stairs: [], start: { x: 9.5, y: 21 },
         rows: [
           '############################################', '############################################', '############################################', '############################################',
           '############################################', '#####################.......##......########', '##########........##.......##......##.....##', '##########........##.......##......##.....##',
@@ -155,11 +155,11 @@
         ways: { north: { at: [44, 0, 46, 0], to: 'dunes', into: 'south', out: [45, 3] }, home: { at: [55, 54, 55, 56], to: 'home', into: 'west', out: [52, 55] } },
         kept: [['lm_sorn_arch', 33, 34], ['lm_sorn_bones', 23, 34], ['door_cave2', 13, 12], ['relic_7', 48, 24]],
         things: [
-          ['lamp', 48, 4], ['lamp', 37, 26], ['lamp', 31, 45], ['lamp', 16, 16], ['lamp', 47, 58], ['camp', 18, 56], chest(21, 57), ['stump', 16, 57], sign(36, 46, '↑ The windgate, the shipgrave   ↘ The old road home   ← The long bones'), ['bench', 27, 41],
-          rock(44, 22, 0), rock(47, 19, 1), ore(51, 19), ore(52, 22, 1), scrap(8, 46), scrap(44, 60), node('crystals', 9, 30, 'crystal', 'Crystal'), chest(53, 12), low(46, 34, 0), dune(10, 54, 1), low(30, 54, 1), dune(48, 46, 0), low(31, 18, 1), low(22, 50, 0), dune(22, 20, 0),
+          ['lamp', 48, 4], ['lamp', 37, 26], ['lamp', 31, 45], ['lamp', 16, 16], ['lamp', 47, 58], ['camp', 18, 56], chest(21, 57), ['stump', 16, 57], sign(33, 47, '↑ The windgate, the shipgrave   ↘ The old road home   ← The long bones'), ['bench', 27, 41],
+          rock(44, 22, 0), rock(47, 19, 1), ore(51, 19), ore(52, 22, 1), scrap(8, 46), scrap(44, 60), node('crystals', 9, 30, 'crystal', 'Crystal'), chest(53, 12), ['bones', 39, 25, { kind: 1 }], ['bones', 29, 45, { kind: 0 }], ['bones', 37, 38, { kind: 1 }], ['bones', 19, 24, { kind: 0 }], ['bones', 43, 56, { kind: 0 }], ['bones', 49, 10, { kind: 0 }], ['bones', 21, 47, { kind: 1 }], ['bones', 11, 22, { kind: 1 }], ['bones', 49, 36, { kind: 0 }], ['bones', 35, 58, { kind: 1 }], ['cactus', 38, 45, { kind: 0 }], ['joshua', 43, 49], ['prickly', 31, 41], ['cactus', 29, 22, { kind: 1 }], low(46, 34, 0), dune(10, 54, 1), low(30, 54, 1), dune(48, 46, 0), low(31, 18, 1), low(22, 50, 0), dune(22, 20, 0),
         ],
         clear: [[17, 26, 28, 37], [9, 10, 17, 18], [15, 52, 23, 60], [45, 21, 51, 27], [29, 30, 38, 39]],
-        woods: [...around(56, 64, 0.14), [0, 0, 38, 8, 0.14, STONES, 0.8], [0, 9, 6, 26, 0.16, STONES, 0.8], [2, 9, 54, 62, 0.022, ['joshua', 'cactus', 'banded', 'prickly'], 1.5], [0, 6, 55, 63, 0.05, ['pebbles', 'pebbles', 'sedge'], 0.4]],
+        woods: [...around(56, 64, 0.14), [0, 0, 38, 8, 0.14, STONES, 0.8], [0, 9, 6, 26, 0.16, STONES, 0.8], [2, 9, 54, 62, 0.034, ['joshua', 'cactus', 'banded', 'prickly'], 1.3], [0, 6, 55, 63, 0.09, ['pebbles', 'sedge', 'sedge'], 0.4]],
       },
       // A shelf of dry land beside home, with a thread of water at its side: whoever has its deed can clear it, power it and build.
       shelf: {
