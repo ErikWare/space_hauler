@@ -1375,7 +1375,8 @@ Object.assign(GAME, {
     // short title makes room for the first tab to show beside it.
     for (const head of document.querySelectorAll("#loHead,#stHead,#drHead,#ftHead,#ctHead,#wpHead,#spHead,#foHead")) {
       if (innerWidth <= 600) { const h1 = head.querySelector("h1"); h1.textContent = h1.textContent.split(" · ").pop(); }
-      Object.assign(head.querySelector(".ghBtn.go").style, { position: "sticky", right: "0", flex: "none",
+      const go = head.querySelector(".ghBtn.go");   // the battle hub has none: its matches launch
+      if (go) Object.assign(go.style, { position: "sticky", right: "0", flex: "none",
         alignSelf: "stretch", boxShadow: "-4px 0 8px 8px #0a1120, 12px 0 0 #0a1120" });
     }
 

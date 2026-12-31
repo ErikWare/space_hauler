@@ -245,16 +245,6 @@ Object.assign(GAME, {
     dm.panel.querySelectorAll(".ghTab").forEach(btn => {
       btn.addEventListener("click", () => this.setDockTab(btn.dataset.tab));
     });
-    const undock = document.getElementById("btUndock");
-    if (undock) undock.addEventListener("click", () => {
-      if (this.isBattleHub() || (this.state.battle && this.state.battle.phase === "result")) {
-        // Stay in hub menu — "Close" just keeps you docked on Matches
-        this.state.dockTab = "battle";
-        this.renderBattlePanel();
-      } else {
-        input.closeMenu = true;
-      }
-    });
     const exit = document.getElementById("btExit");
     if (exit) exit.addEventListener("click", () => this.exitBattleToTitle());
   },
