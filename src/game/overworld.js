@@ -920,6 +920,11 @@ const OVERWORLD = (() => {
   // Target may be solid: we then path to the nearest walkable neighbour.
   // `only` keeps the way to land it accepts: the path then ends at the accepted tile nearest the target.
   function findPath(world, fx, fy, tx, ty, sx, sy, only) {
+    // Between two round things he stands on a tile that is taken: the way begins on the side he can still get out to.
+    if (sx != null && hallOf(world) && !walkable(world, fx, fy)) {
+      const mid = ([x, y]) => [(x + 0.5) * T, (y + 0.5) * T], from = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([x, y]) => [fx + x, fy + y]).filter(q => { const [x, y] = mid(q), l = 14 / Math.hypot(x - sx, y - sy); return walkable(world, ...q) && lineClear(world, sx + (x - sx) * l, sy + (y - sy) * l, x, y); }).sort((a, b) => Math.hypot(a[0] - tx, a[1] - ty) - Math.hypot(b[0] - tx, b[1] - ty))[0];
+      const on = from && findTilePath(world, ...from, tx, ty, only); if (on) { const [x, y] = mid(from); return [{ x, y }, ...smoothPath(world, x, y, on)]; }
+    }
     const raw = findTilePath(world, fx, fy, tx, ty, only);
     return raw ? smoothPath(world, sx != null ? sx : (fx + 0.5) * T, sy != null ? sy : (fy + 0.5) * T, raw) : raw;
   }
@@ -1401,7 +1406,7 @@ const OVERWORLD = (() => {
   // Fade out, go into ent, fade in. From inside a room it can be the same building again, grown a size. A room whose picture is there
   // already takes a short dark and the same step goes on inside, as between two areas.
   function enterInterior(world, s, ent, msg) {
-    const top = world.parent || world, room = hasRoom(top, ent), turned = room && !!top.areas, got = turned && !msg && rigged() && RoomRig.room(roomNow(top, ent), top.key, picScale()), pics = got ? { r: got } : room ? roomPics(top, s, ent) : null;
+    const top = world.parent || world, room = hasRoom(top, ent), turned = room && !!top.areas, got = turned && !msg && rigged() && RoomRig.room(roomNow(top, ent), top.key, picScale()), pics = room ? Object.assign(roomPics(top, s, ent), got && { r: got }) : null;
     Object.assign(world, { fade: 0, fadeDir: 1, swift: !!got, fadeMsg: got ? '' : msg || ent.name }); if (pics && !got) addJob(world, pics.job);
     world.afterFade = () => {
       const hold = turned && ptr, inner = buildInterior(top, ent); Object.assign(world, { fade: 0, fadeDir: 0, swift: false, models: (world.models || []).filter(j => !pics || j !== pics.job) }); switchWorld(inner); Object.assign(inner, { fade: 1, fadeDir: -1, swift: !!got, fadeMsg: world.fadeMsg }); if (hold) ptr = hold;
@@ -2876,7 +2881,7 @@ const OVERWORLD = (() => {
   let revived = 0;
   function repaint() {
     chunks = null; pats = {}; _shadow = _glow = _dark = lamps = mm = null; RoomRig.forget(); LandRig.forget(); Ambient.forget();
-    if (w.vault) buildPics(w, vaultJobs); else if (areaOf(w)) { w.room.pics.r = null; paintLand(w); } else if (!w.interior) buildPics(w, surfaceJobs);
+    if (areaOf(w)) { w.room.pics.r = null; paintLand(w); } else if (w.vault) buildPics(w, vaultJobs); else if (!w.interior) buildPics(w, surfaceJobs);
     else { dropPics(w); w.models = []; if (w.room) { w.room.pics.r = null; addJob(w, w.room.pics.job); } }
   }
   // The pictures of what we leave go before the next ones are built, one job a tick, last job first.
@@ -4073,7 +4078,6 @@ const OVERWORLD = (() => {
     const { W, H, EDGE } = CONFIG, bare = typeof document === 'undefined', q = { onPlanet: false, credits: 9999, seedBag: {}, planetCargo: {} }, near_ = (a, b) => Math.abs(a - b) < 0.01;
     const recorder = m => { let st = []; const calls = [], o = { calls, canvas: { width: 0, height: 0 }, save: () => st.push([...m]), restore: () => { m = st.pop() || m; }, translate: (x, y) => { m[2] += x * m[0]; m[3] += y * m[1]; }, scale: (x, y) => { m[0] *= x; m[1] *= y; }, setTransform: (a, b, c, d, e, f) => { m = [a, d, e, f]; }, getTransform: () => ({ a: m[0], d: m[1], e: m[2], f: m[3] }), measureText: t => ({ width: String(t).length * 7 }), createRadialGradient: () => ({ addColorStop() {} }), createLinearGradient: () => ({ addColorStop() {} }) };
       return new Proxy(o, { get: (o, k) => k in o ? o[k] : (...a) => { calls.push([k, m[0], m[1], m[2], m[3], ...a]); }, set: (o, k, v) => { if (k !== 'canvas') o[k] = v; return true; } }); };
-    if (bare) globalThis.Path2D = function () { return recorder([1, 1, 0, 0]); };   // the only world still straight is Selene, whose domes are painted with it
     if (bare) globalThis.document = { createElement: () => { const cv = { width: 0, height: 0 }, g = recorder([1, 1, 0, 0]); g.createImageData = (a, b) => ({ data: new Uint8ClampedArray(a * b * 4) }); cv.getContext = () => g; return cv; }, getElementById: () => ({ width: 780 }) };
     try {
       Object.assign(CONFIG, { W: 390, H: 762, EDGE: { l: 7, r: 11, t: 55, b: 30 } }); land(q, 'mira'); w.fade = w.fadeDir = 0; const p = w.player, K = [2.2, 2.3, 7 * 2.2, 55 * 2.3], big = [408 * 2.2, 847 * 2.3];   // the canvas, device px
@@ -4098,17 +4102,18 @@ const OVERWORLD = (() => {
       Object.assign(CONFIG, { W: 773, H: 390 }); for (const tab of ['sell', 'buy']) { w.sv.inv = { wood: 3, stone: 3, ore: 3, crystal: 3, berry: 3 }; openShop(w, q, tab); ui = { rects: [{ x: 700, y: 60, w: 60, h: 60, id: 'mmap' }, { x: 12, y: 320, w: 60, h: 44, id: 'tool' }] }; drawDialog(recorder([...K]), q); ck(ui.list.h >= 3 * ROW && ui.panel.y >= 42 && ui.panel.y + ui.panel.h <= 390, tab + ': three rows with the phone held sideways (' + ui.list.h + ')'); ck(!ui.rects.some(r => r.id === 'mmap' || r.id === 'tool'), 'nothing under the list takes its taps'); } w.dlg = null; ui = null;
       Object.assign(CONFIG, { W: 390, H: 762 });
       // the graphics process ends and comes back
-      const was = revived; let back = was; const swapBack = swapIn([[CharRig, { available: () => true, keep() {}, revived: () => back, render: () => true, ready: () => false, prepareStep: () => 0 }], [BldgRig, { picture: id => ({ id: (id.id ? id : BldgRig.DEFS[id]).id, run: back, box: { x: 0, y: 0, w: 9, h: 9 }, day: {}, glow: {}, smoke: [], lights: [], draw() {}, drawGlow() {} }), release() {}, forget() {} }], [RoomRig, { available: () => true, prepareStep: () => 0, room: () => ({ run: back, things: [], views: [], draw() {}, drawNight() {} }) }]]);
+      const was = revived, made = new Map(); let back = was; const swapBack = swapIn([[CharRig, { available: () => true, keep() {}, revived: () => back, render: () => true, ready: () => false, prepareStep: () => 0 }], [BldgRig, { picture: id => ({ id: (id.id ? id : BldgRig.DEFS[id]).id, run: back, box: { x: 0, y: 0, w: 9, h: 9 }, day: {}, glow: {}, smoke: [], lights: [], draw() {}, drawGlow() {} }), release() {}, forget() {} }], [RoomRig, { available: () => true, prepareStep: () => 0, room: () => ({ run: back, things: [], views: [], draw() {}, drawNight() {} }) }], [LandRig, { prepareStep: plan => (made.has(plan) || made.set(plan, new Proxy({ run: back, things: [], fog: '' }, { get: (o, k) => k in o ? o[k] : () => 0 })), 0), ready: plan => made.get(plan) || null, picture: () => null, forget: (...kept) => { for (const k of [...made.keys()]) if (!kept.includes(k)) made.delete(k); } }]]);
       try {
-        const run = n => { for (let k = 0; k < n; k++) tick(0.05, q); }, houses = x => x.E.filter(e => e.model); land(q, Object.keys(WORLD_DEFS).find(k => !LandAreas.WORLDS[k])); newDay(w, true); run(200); const top = w, ok = n => houses(top).length > 3 && houses(top).every(e => e.pic && e.pic.run === n) && !!top.rig; ck(ok(was), 'the surface has its pictures, also when the first day ends before they are painted'); draw(recorder([...K]), q);
+        const run = n => { for (let k = 0; k < n; k++) tick(0.05, q); }; land(q, 'mira'); newDay(w, true); run(200); const top = w, ok = n => !!areaOf(top) && !!top.room.pics.r && top.room.pics.r.run === n; ck(ok(was), 'the surface has its pictures, also when the first day ends before they are painted'); draw(recorder([...K]), q);
         const life = Ambient.start('vesper', { seed: 1, ground: () => 'soft', lamps: [] }), glows = () => { const g = recorder([...K]); life.step(0.1, 0, 0, 800, 800, [{ x: 0, y: 0, dir: 0 }], 1); life.glow(g); return g.calls.filter(c => c[0] === 'drawImage').map(c => c[5]); }, lit = glows();
-        const c0 = chunks; back++; run(200); ck(ok(back) && chunks !== c0, 'they are painted again after a loss, the ground too'); { const now = glows(); ck(lit.length > 5 && now.length > 5 && !now.some(c => lit.includes(c)), 'and so are the small glows of the night'); }
+        back++; run(200); ck(ok(back), 'they are painted again after a loss'); { const now = glows(); ck(lit.length > 5 && now.length > 5 && !now.some(c => lit.includes(c)), 'and so are the small glows of the night'); }
         const enter = id => { enterInterior(w, q, w.byId[id]); run(200); }, leave = () => { leaveInterior(w); run(200); };
         enter('farmhouse'); ck(w.room.pics.r.run === back, 'a room has its picture'); back++; run(200); ck(w.room.pics.r.run === back, 'and gets it back'); leave(); ck(w === top && ok(back), 'the surface follows on the way out of a room');
-        enter('cave1' in w.byId ? 'cave1' : 'door_cave1'); back++; run(5); leave(); ck(w === top && ok(back), 'and out of a cave');
-        enter('door_cave2'); const v = w.vault; ck(v.pics.floor.run === back, 'the vault has its pictures'); back++; run(200); ck(v.pics.floor.run === back && v.pics.small.every(x => x), 'and gets them back'); leave(); ck(ok(back), 'and out of the vault');
+        const under = id => { goArea(id, 7, 13); run(200); return w.room.pics; }, up = () => { goArea('home', 62, 82); run(200); };
+        ck(under('door_cave1').r.run === back, 'a cave has its pictures'); back++; run(200); ck(w.room.pics.r.run === back, 'and gets them back'); up(); ck(w === top && ok(back), 'and out of a cave');
+        ck(under('door_cave2').r.run === back && w.vault, 'the vault has its pictures'); back++; run(200); ck(w.room.pics.r.run === back, 'and gets them back'); up(); ck(w === top && ok(back), 'and out of the vault');
       } finally { swapBack(); revived = CharRig.revived(); }
-    } finally { Object.assign(CONFIG, { W, H, EDGE }); if (bare) { delete globalThis.document; delete globalThis.Path2D; } _shadow = _glow = _dark = lamps = mm = ui = null; }
+    } finally { Object.assign(CONFIG, { W, H, EDGE }); if (bare) delete globalThis.document; _shadow = _glow = _dark = lamps = mm = ui = null; }
   }
   // selfTest: the farming rule of one world, from an older save with crops in every field.
   // selfTest: a full save of this world moved into a layout of bare areas, home and town, saved and loaded again. No bed, piece, plot,

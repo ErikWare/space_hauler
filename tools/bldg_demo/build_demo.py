@@ -10,10 +10,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 MOON = ["tree_crystal_a", "tree_lichen", "rock_moon_a"]
-WORLDS = ["mira", "cinder", "sorn", "dusk", "vesper", "selene"]
-FROM = dict.fromkeys(WORLDS, "selene")   # the others' own pictures are gone, as they are drawn by land_rig.js: the ground and trees round their houses are Selene's
-NODES = dict.fromkeys(WORLDS, MOON)
-OLD = {"selene": ["bldg_selene_shelter"]}
+WORLDS = ["mira", "cinder", "sorn", "dusk", "vesper", "selene"]   # none has pictures in the game any more: the ground and trees round the houses are the few in tools/moon_art
 
 
 def read(*p):
@@ -21,21 +18,18 @@ def read(*p):
         return f.read()
 
 
-def webp(world, name):
+def webp(*at):
     b = io.BytesIO()
-    Image.open(os.path.join(ROOT, "sprites", world, name + ".png")).save(b, "WEBP", quality=90, method=6)
+    Image.open(os.path.join(ROOT, *at) + ".png").save(b, "WEBP", quality=90, method=6)
     return "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
 
 
-art = {"hero": webp("mira", "hero_s_0")}
-for w in NODES:
-    f = FROM.get(w, w)
-    art[w + "/ground"] = webp(f, f + "_flat_grass_base")
-    art[w + "/path"] = webp(f, f + "_flat_path_stone")
-    for i, n in enumerate(NODES[w]):
-        art[w + "/node" + str(i)] = webp(f, "node_" + n)
-    for n in OLD.get(w, []):
-        art[n] = webp(w, n)
+art = {"hero": webp("sprites", "mira", "hero_s_0"), "bldg_selene_shelter": webp("tools", "moon_art", "bldg_selene_shelter")}
+for w in WORLDS:
+    art[w + "/ground"] = webp("tools", "moon_art", "selene_flat_grass_base")
+    art[w + "/path"] = webp("tools", "moon_art", "selene_flat_path_stone")
+    for i, n in enumerate(MOON):
+        art[w + "/node" + str(i)] = webp("tools", "moon_art", "node_" + n)
 page = read(HERE, "template.html")
 for mark, body in (("/*THREE*/", read(ROOT, "src/vendor/three.bundle.js")), ("/*RIG*/", read(ROOT, "src/game/char_rig.js")), ("/*BLDG*/", read(ROOT, "src/game/bldg_rig.js")), ("/*ART*/{}", json.dumps(art))):
     assert page.count(mark) == 1 and "</script" not in body, mark

@@ -1,5 +1,5 @@
 // A world with land of its own played in the game itself with real taps on a phone's screen, from the title: LOAD GAME, the slot, LAND.
-//   PLAYWRIGHT=<module> node tools/world_demo/touch_land.js [folder for pictures] [mira|sorn|dusk|cinder|vesper] [act ...]     0 = all finished. An act takes about a
+//   PLAYWRIGHT=<module> node tools/world_demo/touch_land.js [folder for pictures] [mira|sorn|dusk|cinder|vesper|selene] [act ...]     0 = all finished. An act takes about a
 // minute: ask for two or three at a time. Every act starts from a save of tests/saves. What only takes patience is given, and said so here: a walk to
 // the planet through space (the ship is put beside it), days that pass, what a person asks for and what a purchase costs.
 const { play } = require('./touch.js'), CAVES = require('./touch_caves.js'), fs = require('fs'), path = require('path');
@@ -11,9 +11,10 @@ const PLACE = {
   sorn: { giver: ['nadia', 'Nadia', 's_tomato'], finds: ['f_home_100_92', 's_88_94'], ruin: 'mesas', vault: 'flats', wreck: 'dunes', deed: ['shelf', 'Acacia Shelf · for sale', [32, 0], 'wild_0_0'] },
   cinder: { giver: ['sable', 'Sable', 'c_grain'], finds: ['f_home_45_101', 's_35_86'], ruin: 'wood', vault: 'shore', wreck: 'shore', deed: ['flow', 'The Cooled Flow · for sale', [12, 0], 'wild_0_0'] },
   vesper: { giver: ['tamsin', 'Tamsin', 'v_berry'], finds: ['f_home_56_103', 's_49_88'], ruin: 'grove', vault: 'listen', wreck: 'caps', deed: ['terrace', 'Fern Terrace · for sale', [32, 0], 'wild_0_0'] },
+  selene: { giver: ['okoro', 'Okoro', 'l_carrot'], finds: ['f_home_112_62', 's_50_35'], ruin: 'grove', vault: 'landing', wreck: 'landing', deed: ['flat', 'The Small Crater · for sale', [34, 0], 'wild_0_0'] },
 }[KEY];
 const land = async p => {
-  await p.evaluate(k => { const s = GAME.state, m = s.planets.find(q => q.name.toLowerCase() === k); s.docked = false; s.x = m.x + m.r * 1.6; s.y = m.y; s.vx = s.vy = 0; }, KEY); await p.waitForFunction(k => GAME.state.nearLandKey === k && GAME.landButton(), KEY, { timeout: 15000 }); await p.waitForTimeout(500);
+  await p.evaluate(k => { const s = GAME.state, m = s.planets.find(q => q.name.toLowerCase() === k) || s.planets.flatMap(q => q.moons || []).find(q => q.landKey === k); s.docked = false; s.x = m.x + m.r * 1.6; s.y = m.y; s.vx = s.vy = 0; }, KEY); await p.waitForFunction(k => GAME.state.nearLandKey === k && GAME.landButton(), KEY, { timeout: 15000 }); await p.waitForTimeout(500);
   const at = await p.evaluate(() => { const b = GAME.landButton(), F = document.getElementById('game').getBoundingClientRect(); return [F.x + (b.x + b.w / 2) * F.width / CONFIG.W, F.y + (b.y + b.h / 2) * F.height / CONFIG.H]; }); await p.touchscreen.tap(...at); await p.waitForFunction(() => GAME.state.onPlanet, null, { timeout: 8000 });
 };
 const first = async p => { await p.locator('#titleLoad').tap({ timeout: 20000 }); await p.locator('[data-slot="1"]').tap(); await p.waitForTimeout(400); const skip = p.getByText('SKIP', { exact: true }); if (await skip.isVisible()) await skip.tap(); await land(p); };
@@ -46,7 +47,7 @@ const slide = async (g, id) => { for (let n = 0; n < 60; n++) {
 
 const PLAY = {
   async farm(g) {   // a farm day
-    await g.shot('landed'); const free = await get(g, () => { const w = OVERWORLD._world(), [W] = w.plan.size, out = []; for (let i = 0; i < w.farmable.length; i++) if (w.farmable[i] && !w.solid[i] && !w.sv.tilled.includes(i)) out.push([i % W, (i / W) | 0]); const { x, y } = w.room.plan.def.start; return out.sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y)).slice(0, 3); });
+    await g.shot('landed'); const free = await get(g, () => { const w = OVERWORLD._world(), [W] = w.plan.size, domes = Object.keys(w.sv.domes || {}), out = []; for (let i = 0; i < w.farmable.length; i++) if (w.farmable[i] && !w.solid[i] && (domes.length ? !w.sv.crops[i] && domes.some(d => Math.abs(d % W - i % W) < 2 && Math.abs((d / W | 0) - (i / W | 0)) < 2) : !w.sv.tilled.includes(i))) out.push([i % W, (i / W) | 0]); const { x, y } = w.room.plan.def.start; return out.sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y)).slice(0, 3); });
     await beds(g, 'hoe', free, 'sv.tilled.includes(i)'); await beds(g, 'seeds', free, '!!sv.crops[i]'); await beds(g, 'can', free, '(sv.crops[i] || {}).wet > 0'); await g.shot('watered'); await button(g, { id: 'tool', tool: 'hand' });
     await get(g, () => { const { sv } = OVERWORLD._world(); for (const k in sv.crops) Object.assign(sv.crops[k], { prog: 9, wet: 1 }); }); const had = await get(g, () => OVERWORLD._world().sv.stats.crops | 0); for (const b of free) await g.go(b, () => g.p.evaluate(([x, y]) => { const w = OVERWORLD._world(); return !w.sv.crops[y * w.plan.size[0] + x]; }, b)); g.say(await get(g, () => Object.keys(OVERWORLD._world().sv.inv).length) > 0, 'nothing harvested'); await g.shot('harvest');
   },
@@ -75,7 +76,7 @@ const PLAY = {
     await walk(g, 'town'); await g.shot('town'); await into(g, 'hall'); await g.shot('hall'); const board = async () => g.say(await g.go(await thing(g, 'read'), g.asked), 'no board'); await board(); await g.shot('board'); await close(g); await get(g, () => { const { sv } = OVERWORLD._world(); for (const o of sv.orders) sv.inv[o.k] = Math.max(sv.inv[o.k] | 0, o.n); }); const was = await get(g, () => GAME.state.credits); await board(); await button(g, { id: 'tab', tab: 'orders' }); await button(g, { mode: 'deliver' }); await g.shot('paid'); g.say(await get(g, () => GAME.state.credits) > was, 'the job did not pay'); await close(g); await out(g); await g.shot('square');
   },
   async finds(g) {   // what lies nearest to the pad, the first of it within five minutes
-    const [chest, pod] = PLACE.finds, t = Date.now(); await g.get(chest); console.log('  first find ' + ((Date.now() - t) / 1000).toFixed(0) + ' s after the landing'); await g.shot('chest'); await g.go(pod, g.asked); await g.shot('pod'); await close(g); await CAVES.cave(g, KEY);
+    const [chest, pod] = PLACE.finds, t = Date.now(), near = async id => stand(g, await get(g, id => { const e = OVERWORLD._world().byId[id]; return [e.tx, e.ty + 1]; }, id)); await near(chest); await g.get(chest); console.log('  first find ' + ((Date.now() - t) / 1000).toFixed(0) + ' s after the landing'); await g.shot('chest'); await g.go(pod, g.asked); await g.shot('pod'); await close(g); await near('door_cave1'); await CAVES.cave(g, KEY);
   },
   async ruin(g) { await walk(g, PLACE.ruin); await g.shot(PLACE.ruin); await CAVES.ruin(g, KEY, PLACE.ruin); },
   async wreck(g) { await get(g, k => { const { sv, def } = OVERWORLD._world(); for (const q in def.quests) sv.quests[q] = q === 'q_core_' + k ? 1 : 2; }, KEY); await walk(g, PLACE.wreck); await CAVES.freighter(g, KEY, PLACE.wreck); },
@@ -139,7 +140,17 @@ const OWN = {
     marks: g => marks(g, [['wood', 'lm_cinder_statue'], ['shore', 'lm_cinder_organ'], ['shore', 'lm_cinder_peak']]),
     async rooms(g) { await walk(g, 'town'); for (const id of ['h6', 'guild', 'cantina']) await CAVES.inside(g, id); },
   },
-}[KEY], OLD = { cinder: 1, dusk: 1, vesper: 1 }[KEY] && require('./old_' + KEY + '.json')[KEY];
+  selene: {
+    async footings(g) {   // a plate for every hall, the door at the end, its chest and its stone, and back out
+      await over(g, [[36, 43]]); await g.shot('door'); await g.go([34, 39], async () => await g.area() === 'footings'); g.say(await g.area() === 'footings', 'no way into the footings'); await g.calm(); await g.shot('inside');
+      await over(g, [[15, 25]]); await g.shot('awake'); await over(g, [[15, 19], [6, 7]]); await g.shot('west'); await over(g, [[23, 7]]); await g.shot('east'); await over(g, [[15, 19], [15, 7]]); await g.shot('end'); await g.get('relic_6', 'relic_relic_6'); await g.get('x_selene_footings_0'); await g.shot('chest'); await over(g, [[14, 27]]); await g.leave('home'); await g.shot('out');
+    },
+    marks: g => marks(g, [['basin', 'lm_selene_ear'], ['landing', 'lm_selene_rocket'], ['landing', 'lm_selene_eye']]),
+    wall: g => marks(g, [['grove', 'lm_selene_wall']]),
+    async rooms(g) { await walk(g, 'road'); await CAVES.inside(g, 'h4'); await walk(g, 'town'); await CAVES.inside(g, 'h6'); },
+    async rooms2(g) { await walk(g, 'town'); for (const id of ['guild', 'cantina']) await CAVES.inside(g, id); },
+  },
+}[KEY], OLD = { cinder: 1, dusk: 1, vesper: 1, selene: 1 }[KEY] && require('./old_' + KEY + '.json')[KEY];
 if (OLD) PLAY.kept = async g => {   // a save in which the build before had all of this world opened: everything as it was, and still there after a night and a flight
   const now = await get(g, () => { const w = OVERWORLD._world(), { sv } = w.top || w; return [sv.quests, sv.flags, sv.inv, sv.gone, sv.crops, sv.plots]; }), was = [OLD.quests, OLD.flags, OLD.inv, OLD.gone, OLD.crops, OLD.plots]; was.forEach((o, i) => { for (const k in o) g.say(JSON.stringify(now[i][k]) === JSON.stringify(o[k]), 'the old save had ' + k + ' ' + JSON.stringify(o[k]) + ', now ' + JSON.stringify(now[i][k])); }); await g.shot('landed'); await PLAY.sleep(g);
 };
