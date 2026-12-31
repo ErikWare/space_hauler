@@ -176,6 +176,8 @@ Capture from a device or Simulator running **build 8+**. Store files under somet
 
 ## 7. Build upload
 
+Test builds (TestFlight, since 1.1.0 build 9): count `CURRENT_PROJECT_VERSION` up, `npm run sync`, `xcodebuild archive`, then `xcodebuild -exportArchive` with `ExportOptions.plist` whose `destination` is `upload`, both with `-allowProvisioningUpdates` (signs with the account in Xcode).
+
 1. Upload `ios/space_hauler/build/ipa-release/space_hauler.ipa` with **Transporter** or Xcode Organizer.  
 2. Wait for processing (minutes).  
 3. In the 1.0 version page → **Build** → select the new build.  

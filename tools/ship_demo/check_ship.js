@@ -20,13 +20,40 @@ for (const id in Rig.SHIPS) {
       const face = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; if (face[0] * s.nrm[a] + face[1] * s.nrm[a + 1] + face[2] * s.nrm[a + 2] < -1e-7) wrong++;
     }
     ck(wrong / t < 0.01, what + 'faces point outward (' + wrong + ' of ' + t + ' do not)');
-    ck(s.jets.length > 0 && s.hurt.length > 0 && (d.mounts ? d.mounts.length === 3 && !s.muz.length : d.unarmed ? !s.muz.length : s.muz.length > 0), what + s.jets.length + ' engines, ' + s.muz.length + ' muzzles, ' + s.hurt.length + ' damage spots');
+    ck(s.jets.length > 0 && s.hurt.length > 0 && (d.mounts ? !s.muz.length && (!d.cls || d.mounts.length === 3) : d.unarmed ? !s.muz.length : s.muz.length > 0), what + s.jets.length + ' engines, ' + s.muz.length + ' muzzles, ' + s.hurt.length + ' damage spots');
   }
 }
 // fitted modules: meshes of their own, chosen by the game's loadout
-for (const id in Rig.FITTINGS) { const f = Rig.FITTINGS[id], s = Rig.sculpt(id), t = s.idx.length / 3; ck(s.pos.every(Number.isFinite) && t < 1500, 'fitting ' + id + ': clean mesh, ' + t + ' triangles'); ck(!f.muz === !['laser', 'cannon', 'missile'].includes(id) && !f.tip === !['repair', 'remote'].includes(id), 'fitting ' + id + ': weapons have a muzzle, helpers a beam tip'); }
+for (const id in Rig.FITTINGS) { const f = Rig.FITTINGS[id], s = Rig.sculpt(id), t = s.idx.length / 3; ck(s.pos.every(Number.isFinite) && t < 1500, 'fitting ' + id + ': clean mesh, ' + t + ' triangles'); ck(!f.muz === !['laser', 'cannon', 'missile'].includes(f.kind || id) && !f.tip === !['repair', 'remote'].includes(id), 'fitting ' + id + ': weapons have a muzzle, helpers a beam tip'); }
 const load = [{ type: 'weapon', name: 'Light Laser' }, { type: 'weapon', name: 'Drone Cannon' }, { type: 'weapon', name: 'x', srcItem: { weapon: { type: 'missile' } } }, { type: 'repair' }, { type: 'remote' }, { type: 'utility' }, undefined].map(Rig.fitting);
 ck(load.join() === 'laser,cannon,missile,repair,remote,utility,', 'loadout to parts: ' + load);
+// the player's hulls: a mount for each gun slot, every gun of the catalog on every mount, shots from its muzzle
+{ const { hulls } = require('vm').runInNewContext(fs.readFileSync(path.join(root, 'src/core/config.js'), 'utf8') + ';CONFIG'), { bases } = require(path.join(root, 'src/content/catalog.js'));
+  const guns = Object.keys(bases).filter(b => bases[b].weapon).map(b => ({ base: b, weapon: bases[b].weapon })), flown = Object.keys(hulls).filter(h => !hulls[h].npc); let heavy = 0;
+  ck(guns.length === 9 && new Set(guns.map(Rig.fitting)).size === 9, 'every gun of the catalog has a look of its own: ' + guns.map(Rig.fitting));
+  for (const w of guns) {                                              // the muzzles are where the barrels end
+    const F = Rig.FITTINGS[Rig.fitting(w)], m = Rig.sculpt(Rig.fitting(w)); heavy = Math.max(heavy, m.idx.length / 3); let off = 0;
+    for (const q of F.muz) { let front = -9; for (let i = 0; i < m.pos.length; i += 3) if (Math.hypot(m.pos[i + 1] - q[1], m.pos[i + 2] - q[2]) < 0.1) front = Math.max(front, m.pos[i]); off = Math.max(off, Math.abs(front - q[0])); }
+    ck((F.kind || Rig.fitting(w)) === w.weapon.type && off < 0.06, w.base + ': fires as a ' + w.weapon.type + ', its muzzle ' + off.toFixed(3) + ' from the end of the barrel');
+  }
+  ck(flown.length === 12, 'twelve hulls to fly');
+  for (const id of flown) {
+    const d = Rig.SHIPS[id], s = Rig.sculpt(id), n = d.mounts.length, W = 16 * 9; ck(n === hulls[id].weaponSlots, id + ': ' + n + ' mounts for ' + hulls[id].weaponSlots + ' gun slots');
+    ck(s.idx.length / 3 + n * heavy < 14000, id + ': with the heaviest guns at most ' + (s.idx.length / 3 + n * heavy) + ' triangles in flight');
+    let deep = 0; for (const [x, y, z, k] of d.mounts) { let top = -9; for (let i = 0; i < s.pos.length; i += 3) if (Math.hypot(s.pos[i] - x, s.pos[i + 2] - z) < 0.115 * k) top = Math.max(top, s.pos[i + 1]); deep = Math.max(deep, Math.abs(top - y)); }
+    ck(deep < 0.05, id + ': an empty mount is a ring on the hull, ' + deep.toFixed(3) + ' off at most');
+    const bare = Rig.create(id, { width: W }); bare.fit([]); bare.fire('laser'); bare.fire(null, 0); ck(!bare.fits.length && !bare.shot, id + ': bare mounts fire nothing');
+    let worst = 0, shots = 0, alone = true; for (const w of guns) for (let slot = 0; slot < n; slot++) {
+      const c = Rig.create(id, { width: W, auto: false }), kit = Array(n).fill(null); kit[slot] = w; c.fit(kit); if (c.fits.length !== 1 || c.fits[0].i !== slot || c.fits[0].id !== Rig.fitting(w)) alone = false;
+      const [x, y, z, k] = d.mounts[slot], F = Rig.FITTINGS[Rig.fitting(w)];
+      for (let turn = 0; turn < 16; turn++) for (const bank of [-0.5, 0, 0.5]) {
+        c.heading = turn * Math.PI / 8; c.bank = bank; c.nose = 0.06; c.fire(null, slot); const from = c.points('gun', slot); shots++; if (from.length !== 1) alone = false;
+        const near = Math.min(...F.muz.map(q => { const X = x + k * q[0], Y = y + k * q[1], Z = z + k * q[2], y1 = Y * Math.cos(bank) - Z * Math.sin(bank), z1 = Y * Math.sin(bank) + Z * Math.cos(bank), x2 = X * Math.cos(c.nose) - y1 * Math.sin(c.nose), up = X * Math.sin(c.nose) + y1 * Math.cos(c.nose), h = c.heading; return Math.hypot(from[0].x - (x2 * Math.cos(h) - z1 * Math.sin(h)) * W / 2, from[0].y - (x2 * Math.sin(h) + z1 * Math.cos(h) - 0.32 * up) * W / 2); })); worst = Math.max(worst, near);
+      }
+    }
+    ck(alone && worst < 2, id + ': 9 guns on ' + n + ' mounts, ' + shots + ' shots at 16 headings and 3 banks start ' + worst.toFixed(3) + ' px from the muzzle at most');
+    const all = Rig.create(id, { width: W, auto: false }); all.fit(guns); const last = n - 1; all.fire(null, last); all.advance(0.01); ck(all.fits.length === n && all.fits.every(f => f.age < 1 === (f.i === last)), id + ': only the gun that fires flashes');
+  } }
 const d9 = Object.values(Rig.SHIPS).filter(d => d.cls); ck(d9.length === 9 && new Set(d9.map(d => d.cls + d.tier)).size === 9, 'nine drones: three classes in three tiers');
 
 // towing: the game's loads go in, only a picture comes out

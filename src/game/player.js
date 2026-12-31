@@ -600,8 +600,7 @@ Object.assign(GAME, {
     s.fireAnimType = type;
     s.fireAnimT = type === "cannon" ? 0.4 : type === "missile" ? 0.34 : 0.3;
     s.camKick = Math.max(s.camKick || 0, type === "cannon" ? 0.62 : type === "missile" ? 0.48 : 0.42);
-    const mx = s.x + hx * (CONFIG.shipR || 16) * 1.2;
-    const my = s.y + hy * (CONFIG.shipR || 16) * 1.2;
+    const { x: mx, y: my } = FLIGHT.muzzle(s) || { x: s.x + hx * (CONFIG.shipR || 16) * 1.2, y: s.y + hy * (CONFIG.shipR || 16) * 1.2 };
     const col = type === "laser" ? "#4ad2ff" : type === "cannon" ? "#ffb040" : "#57d1c9";
     if (typeof burst === "function") {
       burst(mx, my, col, type === "cannon" ? 12 : 8);

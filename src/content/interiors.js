@@ -49,6 +49,25 @@ const INTERIORS = {
     some: [3, 5, ['shelf', 'wall'], ['stool', 'mid'], ['stool', 'near'], ['logs', 'near'], ['basket', 'near'], ['barrels', 'wall'], ['cat', 'near'], ['wash', 'wall'], ['sacks', 'near']],
     hung: [2, 3, 'skis', 'wreath', 'antlers', 'garland', 'coats'],
   },
+  // The three met by chance that have a room (content/wayside.js); their acts are answered there.
+  inn: {
+    name: 'Wayside inn', building: 'way_inn', floor: ['boards', 0xa8733f, 0x976536, 0xb88049], curtains: 1, stripes: [0x4f7f86, 0xf4e3bd], rug: 'rug',
+    stands: [['hearth', 'fire'], ['counter', 'back', { act: 'talk' }], ['bed', 'wall', { act: 'rest' }], ['round', 'mid']],
+    some: [2, 4, ['stool', 'mid'], ['stool', 'near'], ['barrels', 'wall'], ['cat', 'near'], ['basket', 'near'], ['shelf', 'wall'], ['potplant', 'wall'], ['chair', 'mid']],
+    hung: [2, 3, 'pans', 'clock', 'picture', 'garland', 'herbs'],
+  },
+  hut: {
+    name: 'Hermit’s hut', building: 'way_hut', floor: ['boards', 0x8a6a48, 0x7a5c3c, 0x977552], rug: 'fur',
+    stands: [['hearth', 'fire'], ['bed', 'wall', { act: 'rest' }], ['shelf', 'wall', { act: 'read' }], ['round', 'mid']],
+    some: [3, 5, ['shelf', 'wall'], ['stool', 'mid'], ['potplant', 'wall'], ['logs', 'near'], ['basket', 'near'], ['potplant', 'near'], ['wash', 'wall']],
+    hung: [2, 3, 'herbs', 'garland', 'herbs', 'picture'],
+  },
+  mill: {
+    name: 'Old mill', building: 'way_mill', floor: ['boards', 0x94714a, 0x84623e, 0xa27e54],
+    stands: [['millstone', 'heart', { act: 'grind' }], ['cat', 'near', { act: 'pet' }], ['sacks', 'wall']],
+    some: [3, 5, ['sacks', 'near'], ['sacks', 'wall'], ['barrels', 'wall'], ['crates', 'wall'], ['basket', 'near'], ['feed', 'wall'], ['barrels', 'near']],
+    hung: [1, 2, 'ladder', 'forks', 'tack'],
+  },
   dome: {
     name: 'Base dome', building: 'selene_dome', floor: ['plates', 0x98a3a2, 0x879493, 0xa9b2ae], air: [[0.58, 0.58, 0.62], 0.62],
     stands: [['planter', 'wall', { act: 'planter' }], ['console', 'wall', { act: 'console' }], ['pod', 'wall', { act: 'bed' }], ['suit', 'wall'], ['round', 'mid']],
