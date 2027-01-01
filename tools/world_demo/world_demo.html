@@ -12966,7 +12966,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = HallLight;
 // floor lies on the screen in hall_view.js. A hall is data:
 //
 //   name, high     its name; how tall the walls are, in units (a grown-up is 1)
-//   zoom           how close the camera stands
+//   zoom           how close the camera stands; in a station's hall the player goes nearer and farther from there (overworld.js, VIEWS)
 //   map            rows of tiles: ' ' none (so a hall can have its corners cut), '.' floor, '1' floor one level up, 'F' the edge of that level, where nobody walks; stairs, one tile
 //                  long: '=' up to the north (towards y = 0), '|' up to the west (towards x = 0)
 //   ground         rows as `map`: 'b' boards along x, 'v' along y, 'p' plates, 'e' trodden earth, 's' flagstones, 'g' grating, or a letter of FLATS
@@ -13018,7 +13018,7 @@ const HallRig = (() => {
       const d = way(x, y); return !d ? 0 : d.near ? -(R.shell ? 0 : SINK) * clamp(max(tx - w, ty - h), 0, 1) : rise(max(tx, 0), max(ty, 0));
     };
     const gaze = () => ({ up: 0, zoom: R.zoom });
-    return plans[id] = { id, name: R.name, w, h, get gaze() { return R.still && pictured(id) ? gaze : null; }, zoom: R.zoom || 1.25, solid, uses, doors, way, start: R.start, keeper, stand, at, rise, pieces: book, fill: R.fill || '#0a0705', view: V, turned: true, boxes, sight: sightOf(w, h, R.high, R.rim), ...HallView.floor(V, (x, y) => rise(x / TILE, y / TILE), R.map.some(r => r.includes('1')) ? STEP : 0) };
+    return plans[id] = { id, name: R.name, w, h, get gaze() { return R.still && pictured(id) ? gaze : null; }, zoom: R.zoom || 1.25, hall: !R.shell, solid, uses, doors, way, start: R.start, keeper, stand, at, rise, pieces: book, fill: R.fill || '#0a0705', view: V, turned: true, boxes, sight: sightOf(w, h, R.high, R.rim), ...HallView.floor(V, (x, y) => rise(x / TILE, y / TILE), R.map.some(r => r.includes('1')) ? STEP : 0) };
   }
 
   // A doorway met from the other side, from land: where somebody at tile x, y is before it, and whether they walk in, going vx, vy.
@@ -13245,23 +13245,23 @@ const HallRig = (() => {
   const assemble = id => { const j = assembling(id); for (;;) { const r = j.next(); if (r.done) return r.value; } };
 
   // ── the picture ─────────────────────────────────────────────────────────
-  const KEEP = 0.7, FAR = 0.32, THIN = 0.5, STRIP = 112, sheet = (w, h) => { const c = document.createElement('canvas'); c.width = max(1, w); c.height = max(1, h); return c; };   // KEEP: what a restless lamp never goes below, only the rest is a layer of its own; FAR, THIN: how fine the station outside and the outlines of things are, 1 = as the hall; STRIP: px
+  const KEEP = 0.7, FAR = 0.32, THIN = 0.5, STRIP = 112, LAP = 3, sheet = (w, h) => { const c = document.createElement('canvas'); c.width = max(1, w); c.height = max(1, h); return c; };   // KEEP: what a restless lamp never goes below, only the rest is a layer of its own; FAR, THIN: how fine the station outside and the outlines of things are, 1 = as the hall; STRIP: px; LAP: how far a strip reaches into the next, px of the picture, so that no seam shows from nearer or farther
   const overKeep = kind => t => lampLevel[kind](t) - KEEP;            // made out here: a function made inside compose() would hold on to the whole mesh
   function* compose(id, scale, hull) {
-    const A = yield* assembling(id); yield; const { k, P, R, lights, solid, view, still } = A, { sight, w, h } = P, S = scale * P.zoom, SU = S * UNIT, mesh = yield* k.packing(); const L = studio(mesh, solid, lights, A.stains, view, A.ground); if (!L) return null;
+    const A = yield* assembling(id); yield; const { k, P, R, lights, solid, view, still } = A, { sight, w, h } = P, S = scale * P.zoom, SU = S * UNIT, mesh = yield* k.packing(); const L = studio(mesh, solid, lights, A.stains, view, A.ground); if (!L) return null; try {
     const all = lights.map((l, i) => i), light = lightIn(R), lit = { on: all, keep: KEEP, amb: ambOf(R), sun: sunOf(R) }; yield* L.prepare();
     // boxes on whole pixels of the screen, so that what is laid over the hall again falls on itself
     const grid = (x0, y0, x1, y1, s = S) => { x0 = floor(x0 * s) / s; y0 = floor(y0 * s) / s; return { x: x0, y: y0, w: ceil((x1 - x0) * s) / s, h: ceil((y1 - y0) * s) / s }; }, rect = b => [b.x / UNIT, -(b.y + b.h) / UNIT, b.w / UNIT, b.h / UNIT], around = q => { const b = boxOf(q); return grid(b.x, b.y, b.x + b.w, b.y + b.h); };
     const draw = (c, b, s = S) => { const g = c.getContext('2d'); g.setTransform(s, 0, 0, s, -b.x * s, -b.y * s); return g; }, frame = q => { const f = q.map(([a, b]) => k.frame(a, b)), x = min(...f.map(r => r[0])), y = min(...f.map(r => r[1])); return [x, y, max(...f.map(r => r[0] + r[2])) - x, max(...f.map(r => r[1] + r[3])) - y]; };
     const wheels = k.out.spins, gaps = []; let a = 0; for (const s of wheels) { gaps.push([a, s.from]); a = s.to; } gaps.push([a, solid]);
     // the station outside, small and soft: it lies far below and gets darker with every yard
-    let far = null; if (!R.shell) { const fs = S * FAR, fb = grid(sight.x0, sight.y0, sight.x1, sight.y1, fs), rough = yield* L.shoot([[solid, k.at()]], rect(fb), fs * UNIT, { on: [], amb: light.far.amb, ao: 0, sun: light.far.sun }); if (!rough) return L.close(), null; const c = sheet(rough.width, rough.height), f = draw(c, fb, fs); f.fillStyle = light.far.bg; f.fillRect(fb.x, fb.y, fb.w, fb.h); f.drawImage(rough, fb.x, fb.y, fb.w, fb.h); f.globalCompositeOperation = 'lighter'; f.globalAlpha = 0.4; for (const q of A.glows) { const p = V.px(q); f.drawImage(halo(light.halo), p.x - 45, p.y - 45, 90, 90); } f.globalCompositeOperation = 'source-over'; f.globalAlpha = 1;
+    let far = null; if (!R.shell) { const fs = S * FAR, fb = grid(sight.x0, sight.y0, sight.x1, sight.y1, fs), rough = yield* L.shoot([[solid, k.at()]], rect(fb), fs * UNIT, { on: [], amb: light.far.amb, ao: 0, sun: light.far.sun }); if (!rough) return null; const c = sheet(rough.width, rough.height), f = draw(c, fb, fs); f.fillStyle = light.far.bg; f.fillRect(fb.x, fb.y, fb.w, fb.h); f.drawImage(rough, fb.x, fb.y, fb.w, fb.h); f.globalCompositeOperation = 'lighter'; f.globalAlpha = 0.4; for (const q of A.glows) { const p = V.px(q); f.drawImage(halo(light.halo), p.x - 45, p.y - 45, 90, 90); } f.globalCompositeOperation = 'source-over'; f.globalAlpha = 1;
     { const m = V.to(w * TILE / 2, h * TILE / 2), q = f.createRadialGradient(0, 0, 0.42, 0, 0, 1); q.addColorStop(0, `rgba(${light.far.fog},0)`); q.addColorStop(1, `rgba(${light.far.fog},.9)`); f.save(); f.transform(fb.w * 0.72, 0, 0, fb.h * 0.62, m.x, m.y); f.fillStyle = q; f.fillRect(-2, -2, 4, 4); f.restore(); } far = { canvas: c, box: fb }; yield; }
     // the hall, in upright strips that end where it ends
     const base = [], X0 = view[0] * UNIT, X1 = (view[0] + view[2]) * UNIT, wells = P.doors.filter(d => d.near).map(d => { const D = (R.shell ? 1.1 : 1.95) * TILE, e = TILE * (d.wide / 2 + 0.3), [ox, oy] = d.out, x = d.side === 'e' ? w * TILE : d.mid.x * TILE, y = d.side === 'e' ? d.mid.y * TILE : h * TILE, c = [-e, e].flatMap(t => [0, D].map(o => V.to(x + ox * o + oy * t, y + oy * o + ox * t, -1.5))); return { x0: min(...c.map(p => p.x)), x1: max(...c.map(p => p.x)), y1: max(...c.map(p => p.y)) }; });
     for (let x = X0; x < X1; x += STRIP) {
-      const e = min(X1, x + STRIP), k0 = V.right[0], low = V.to(w * TILE, h * TILE), ends = [x, e].map(X => { const d = X / k0, t = max(d, -d, 0), b = min(2 * w * TILE - d, 2 * h * TILE + d, (w + h) * TILE); return [t, b].map(v => v * -V.up[0]); }), y0 = x < 0 && e > 0 ? 0 : min(ends[0][0], ends[1][0]), y1 = max(ends[0][1], ends[1][1], x < low.x && e > low.x ? low.y : -1e9);
-      const b = grid(x, y0 - (R.high + 0.35) * V.up[1] * UNIT - 14, e, max(max(y1, y0) + 100, ...wells.filter(q => q.x0 < e && q.x1 > x).map(q => q.y1 + 8))), c = yield* L.shoot(gaps, rect(b), SU, lit); if (!c) return L.close(), null; base.push({ canvas: c, box: b });
+      const e = min(X1, x + STRIP + LAP / S), k0 = V.right[0], low = V.to(w * TILE, h * TILE), ends = [x, e].map(X => { const d = X / k0, t = max(d, -d, 0), b = min(2 * w * TILE - d, 2 * h * TILE + d, (w + h) * TILE); return [t, b].map(v => v * -V.up[0]); }), y0 = x < 0 && e > 0 ? 0 : min(ends[0][0], ends[1][0]), y1 = max(ends[0][1], ends[1][1], x < low.x && e > low.x ? low.y : -1e9);
+      const b = grid(x, y0 - (R.high + 0.35) * V.up[1] * UNIT - 14, e, max(max(y1, y0) + 100, ...wells.filter(q => q.x0 < e && q.x1 > x).map(q => q.y1 + 8))), c = yield* L.shoot(gaps, rect(b), SU, lit); if (!c) return null; base.push({ canvas: c, box: b });
     }
     const each = (b, f) => { for (const { canvas, box } of base) if (b.x < box.x + box.w && b.x + b.w > box.x) f(draw(canvas, box)); }, things = [], mine = (s, q) => q.ranges.some(([a, b]) => s.at > a && s.at <= b);
     for (const s of k.out.signs) if (s.at <= still || !A.things.some(q => mine(s, q))) each({ x: V.px(s.p).x - 150, w: 300 }, g => letter(g, s, S));
@@ -13269,16 +13269,17 @@ const HallRig = (() => {
     // the mesh: it is laid over what stands behind it, and what stands before it over the ship.
     const ship = R.ship ? yield* parked(R.ship, hull, S, light) : null, keep = (q, c, b, more) => { const m = sheet(ceil(b.w * S * THIN), ceil(b.h * S * THIN)); m.getContext('2d').drawImage(c, 0, 0, m.width, m.height); things.push({ id: q.id, mask: m, box: b, foot: q.foot, low: q.low, ...more }); };
     const hangs = ship && (() => { const [x, y] = R.ship.at.map(v => floor(v) * TILE), i = P.boxes.findIndex(b => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1); return P.boxes[i]; })(), before = q => q.over || !hides(hangs, (q.foot.x0 + q.foot.x1) / 2, (q.foot.y0 + q.foot.y1) / 2) && (q.foot.x0 + q.foot.x1 > hangs.x0 + hangs.x1 || q.foot.y0 + q.foot.y1 > hangs.y0 + hangs.y1), later = [];
-    for (const q of A.things) { let b = around(frame(q.ranges)); if (q.crop) { const [x0, y0, x1, y1] = q.crop; b = grid(max(b.x, x0), max(b.y, y0), min(b.x + b.w, x1), min(b.y + b.h, y1)); } const c = yield* L.shoot(q.ranges, rect(b), SU, { ...lit, cut: 1 }); if (!c) return L.close(), null; const g = draw(c, b), said = k.out.signs.filter(s => mine(s, q)); g.globalCompositeOperation = 'source-atop'; for (const s of said) letter(g, s, S); const lay = () => each(b, g => g.drawImage(c, b.x, b.y, b.w, b.h)); if (ship && before(q)) later.push(lay); else if (said.length) lay(); keep(q, c, b); yield; }
+    for (const q of A.things) { let b = around(frame(q.ranges)); if (q.crop) { const [x0, y0, x1, y1] = q.crop; b = grid(max(b.x, x0), max(b.y, y0), min(b.x + b.w, x1), min(b.y + b.h, y1)); } const c = yield* L.shoot(q.ranges, rect(b), SU, { ...lit, cut: 1 }); if (!c) return null; const g = draw(c, b), said = k.out.signs.filter(s => mine(s, q)); g.globalCompositeOperation = 'source-atop'; for (const s of said) letter(g, s, S); const lay = () => each(b, g => g.drawImage(c, b.x, b.y, b.w, b.h)); if (ship && before(q)) later.push(lay); else if (said.length) lay(); keep(q, c, b); yield; }
     if (ship) {
       const D = HallLight.SUN, n = ship.side, at = V.to(R.ship.at[0] * TILE - D[0] / D[1] * R.ship.up * UNIT * 0.6, R.ship.at[1] * TILE - D[2] / D[1] * R.ship.up * UNIT * 0.6), [i, j] = [V.right[0], -V.up[0]], b = { x: ship.x, y: ship.y, w: n, h: n };
       each({ x: at.x - n * 0.7, w: n * 1.4 }, g => { g.save(); g.imageSmoothingQuality = 'high'; g.globalAlpha = 0.2; g.translate(at.x, at.y); g.transform(i, j, -i, j, 0, 0); for (let t = 0; t < 7; t++) { const o = 11 * (t > 0), x = o * cos(t * PI / 3), y = o * sin(t * PI / 3); g.drawImage(ship.dark, x - n / 2, y - n / 2, n, n); } g.restore(); }); yield;
       each(b, g => g.drawImage(ship.canvas, b.x, b.y, n, n)); yield; for (const lay of later) lay(); keep({ id: 'ship', foot: hangs }, ship.canvas, b);
     }
-    const live = []; for (const i of all.filter(i => lights[i].live)) { const l = lights[i], p = V.px(l.p), r = min(l.r, 4) * UNIT * 0.92, b = grid(max(X0, p.x - r), p.y - r, min(X1, p.x + r), p.y + r, S / 3), c = yield* L.shoot(gaps, rect(b), SU / 3, { on: [i], lift: 0, ao: 0 }); if (!c) return L.close(), null; if (ship) { const g = draw(c, b, S / 3); g.globalCompositeOperation = 'destination-out'; g.drawImage(ship.canvas, ship.x, ship.y, ship.side, ship.side); } live.push({ canvas: c, box: b, i, level: overKeep(l.live) }); }
-    const spins = []; for (const s of wheels) { const at = V.px(s.p), b = around(k.frame(s.from, s.to)), c = yield* L.shoot([[s.from, s.to]], rect(b), SU, { ...lit, ao: 0 }); if (!c) return L.close(), null; spins.push({ ...at, box: { ...b, x: b.x - at.x, y: b.y - at.y }, face: faceOf(s), canvas: c, speed: s.speed, teeth: s.teeth }); }
-    yield; halo(light.halo); puff(light.mist); yield; dark(); L.close(); const pictures = [...(far ? [far.canvas] : []), ...things.map(q => q.mask), ...[base, live, spins].flatMap(l => l.map(q => q.canvas))];
+    const live = []; for (const i of all.filter(i => lights[i].live)) { const l = lights[i], p = V.px(l.p), r = min(l.r, 4) * UNIT * 0.92, b = grid(max(X0, p.x - r), p.y - r, min(X1, p.x + r), p.y + r, S / 3), c = yield* L.shoot(gaps, rect(b), SU / 3, { on: [i], lift: 0, ao: 0 }); if (!c) return null; if (ship) { const g = draw(c, b, S / 3); g.globalCompositeOperation = 'destination-out'; g.drawImage(ship.canvas, ship.x, ship.y, ship.side, ship.side); } live.push({ canvas: c, box: b, i, level: overKeep(l.live) }); }
+    const spins = []; for (const s of wheels) { const at = V.px(s.p), b = around(k.frame(s.from, s.to)), c = yield* L.shoot([[s.from, s.to]], rect(b), SU, { ...lit, ao: 0 }); if (!c) return null; spins.push({ ...at, box: { ...b, x: b.x - at.x, y: b.y - at.y }, face: faceOf(s), canvas: c, speed: s.speed, teeth: s.teeth }); }
+    yield; halo(light.halo); puff(light.mist); yield; dark(); const pictures = [...(far ? [far.canvas] : []), ...things.map(q => q.mask), ...[base, live, spins].flatMap(l => l.map(q => q.canvas))];
     return { id, plan: P, things: [], bytes: pictures.reduce((n, c) => n + c.width * c.height * 4, 0), verts: k.size(), shine: shiner({ P, lights, R, things: A.things }), ...player({ P, R, light, lights, moves: k.out, base, far, things, live, spins, S }) };
+    } finally { L.close(); }   // one that is given up half way too
   }
 
   // The lamplight at a spot of the floor: the two strongest lamps and what is left of the rest.
@@ -13354,12 +13355,13 @@ const HallRig = (() => {
   // A hall is kept with the scale, and with the ship if one hangs in it. keep(ids): lets go of all others.
   const cache = {}, running = {}, keyOf = (id, scale) => id + '@' + scale + '@' + (ROOMS[id].ship ? hull : ''); let hull = null, sketch = null;
   function prepareStep(id, scale, ms) {
-    const key = keyOf(id, scale); if (cache[key]) return 0; const t0 = performance.now(), j = running[key] || (running[key] = compose(id, scale, hull)); do { const r = j.next(); if (r.done) { delete running[key]; if (!r.value) return 1; for (const k in cache) if (cache[k].id === id) delete cache[k]; cache[key] = r.value; if (sketch && sketch.id === id) sketch = null; return 0; } } while (performance.now() - t0 < ms); return 1;
+    const key = keyOf(id, scale); for (const k in running) if (k !== key && k.startsWith(id + '@')) drop(k); if (cache[key]) return 0; const t0 = performance.now(), j = running[key] || (running[key] = compose(id, scale, hull)); do { const r = j.next(); if (r.done) { delete running[key]; if (!r.value) return 1; for (const k in cache) if (cache[k].id === id) delete cache[k]; cache[key] = r.value; if (sketch && sketch.id === id) sketch = null; return 0; } } while (performance.now() - t0 < ms); return 1;
   }
+  const drop = k => { running[k].return(); delete running[k]; };
   const room = (id, scale) => cache[keyOf(id, scale)] || null, pictured = id => Object.values(cache).some(r => r.id === id);
   // A room given anew under its old name is another room: what was made of the old one goes.
   function add(id, r) { ROOMS[id] = r; if (!plans[id]) return; delete plans[id]; if (sketch && sketch.id === id) sketch = null; keep([...Object.values(cache).map(q => q.id), ...Object.keys(running).map(k => k.split('@')[0])].filter(q => q !== id)); }
-  function keep(ids) { for (const k in cache) if (!ids.includes(cache[k].id)) delete cache[k]; for (const k in running) if (!ids.includes(k.split('@')[0])) delete running[k]; }
+  function keep(ids) { for (const k in cache) if (!ids.includes(cache[k].id)) delete cache[k]; for (const k in running) if (!ids.includes(k.split('@')[0])) drop(k); }
   function forget() { for (const o of [cache, running, shared]) for (const k in o) delete o[k]; sketch = null; }
   return { PIECES, BITS, ROOMS, WALLS, OUTSIDES, LIGHTS, hides, add, before, piece: list => Object.assign(PIECES, list), plan, plain, prepareStep, room, keep, forget, assemble, flies: id => { hull = id; }, bytes: () => Object.values(cache).reduce((n, r) => n + r.bytes, 0), UNIT, U };
 })();
@@ -18792,7 +18794,7 @@ const OVERWORLD = (() => {
   }
   function picsOf(id, key, done) {
     const pics = { r: null }; let left = 600;
-    pics.job = q => { if (RoomRig.prepareStep(id, key, q, w.host ? 8 : ROOMY * idle)) { if (left--) w.models.push(pics.job); } else { pics.r = RoomRig.room(id, key, q); if (done) done(); } };
+    pics.job = q => { if (w.host && w.room.plan.hall) q = sharp(topOf(w).state); if (RoomRig.prepareStep(id, key, q, w.host ? 8 : ROOMY * idle)) { if (left--) w.models.push(pics.job); } else { pics.r = RoomRig.room(id, key, q); if (done) done(); } };
     return pics;
   }
   function landPics(plan) {
@@ -18950,7 +18952,7 @@ const OVERWORLD = (() => {
   // view, zoom, scroll }. It has a zoom of its own, so the player's own is as it was when it closes. The hero and the clock wait.
   function openBuild(world, s) {
     const p = world.player; landWork(world); Object.assign(p, { path: null, act: null, queue: null, work: null, vx: 0, vy: 0 }); world.dlg = null; world.near = null; ui = null; cam.quick = true; sfx('ow_ui');
-    world.build = { s, tab: (world.tract.rec.stations || []).length ? 'farm' : 'power', pick: null, at: null, turn: 0, sel: null, look: { x: p.x, y: p.y }, zoom: NEARBY[0], scroll: 0 };
+    world.build = { s, tab: (world.tract.rec.stations || []).length ? 'farm' : 'power', pick: null, at: null, turn: 0, sel: null, look: { x: p.x, y: p.y }, zoom: endsOf(VIEWS.land)[0], scroll: 0 };
   }
   const heroTile = world => [Math.floor(world.player.x / T), Math.floor(world.player.y / T)];
   // Whether the thing in hand may stand where it is, and why not: power first, then the place, then what is in the bag.
@@ -19099,7 +19101,7 @@ const OVERWORLD = (() => {
   // ── how often open land is drawn ──
   // tick() runs with every frame of the screen, a picture is drawn when it is due: 30 a second while anybody walks or anything
   // happens, 12 while only water, smoke and breath move, 15 while others walk and it is seen from far off. Whoever owns the canvas asks before wiping it. Elsewhere always.
-  const LIVELY = 1000 / 30, QUIET = 1000 / 12, STROLL = 1000 / 15, EARLY = 5, FULL = 11; let drawnLast = -1e9, idle = 1, began = 0; const spare = ms => Math.min(ms, FULL - (performance.now() - began));   // ms; EARLY: a frame of the screen this much too soon will do; FULL: once a tick has taken this long what can wait does wait (spare)
+  const LIVELY = 1000 / 30, QUIET = 1000 / 12, STROLL = 1000 / 15, EARLY = 5, FULL = 11, AWAY = 500; let drawnLast = -1e9, idle = 1, began = 0; const spare = ms => Math.min(ms, FULL - (performance.now() - began));   // ms; EARLY: a frame of the screen this much too soon will do; FULL: once a tick has taken this long what can wait does wait (spare); AWAY: no tick for so long, and something else is on the screen
   // idle: how much of what can wait (people, rooms, ground and areas to come) is done with this frame: 0 in one that is drawn, twice as much in one that is not, 1 where every one is drawn.
   function due(t) {
     if (w && w.room && w.fade >= 1 && w.sculpt) { if (w.dark) { idle = 2.5; return false; } w.dark = true; idle = 0; return true; }   // the dark is drawn once, then all time goes to what comes after it
@@ -19132,7 +19134,7 @@ const OVERWORLD = (() => {
   //   beds                  [[x, y, crop or null, days grown, watered], ...] dug before the visit
   //   save                  the farm as a former visit left it (its world's sv): nothing is dug anew
   //   herd                  { box: [x0, y0, x1, y1] in tiles, n, gap }: animals of the world, on their own
-  // ready(host, ms) works ahead for up to ms, until it returns true: then visit() opens at once. quit() ends the visit.
+  // ready(s, host, ms) works ahead for up to ms, until it returns true: then visit() opens at once. quit() ends the visit.
   function visit(s, host) {
     dropCast(); const plan = host.land ? LandRig.plan(host.land) : RoomRig.plan(host.room), b = { id: 'host', ikind: host.land && host.land.cave && 'cave', name: [].concat(host.title)[0] }, x = RX * T, y = RY * T, sv = host.save || ensureSave({}, 'mira'); sv.time = 12;   // the farm of nobody, at noon
     const top = { key: 'mira', def: WORLD_DEFS.mira, sv, state: s, seedSel: 0, E: [], byId: {}, loot: lootPool(WORLD_DEFS.mira, 'mira') };
@@ -19140,31 +19142,37 @@ const OVERWORLD = (() => {
     const next = host.land ? afield(top, b, plan, npcs, host) : furnish(top, b, plan, npcs, (act, who) => who ? { sub: who.sub } : host.places[act]); if (host.start) { const q = next.player, S = host.start; q.x = x + (S.x + 0.5) * T; q.y = y + (S.y + 0.75) * T; q.heading = q.headTo = S.turn; }
     for (const f of host.folk) if (f.at && !f.rounds) next.ground[idx(f.at[0] + RX, f.at[1] + RY)] = G.WALL;   // nobody walks through them
     next.host = host; rebuildSolid(next); w = next; if (host.land) LandRig.forget(plan); w.room.pics = host.land ? landPics(plan) : picsOf(host.room); w.models = [...(host.herd ? [() => AnimalRig.prepare(top.key)] : []), w.room.pics.job]; w.sculpt = true; w.calm = false;
-    chunks = null; parts = []; floats = []; hitFx = {}; tapMark = ui = null; tool = 'hand'; cam.shake = 0; cam.z = zoomTgt = host.land ? zoomOf(w.room) : plan.zoom; cam.x = roomCamX(0); cam.y = roomCam(); const on = host.going && steering(); if (!on) ptr = null;
+    chunks = null; parts = []; floats = []; hitFx = {}; tapMark = ui = null; tool = 'hand'; cam.shake = 0; cam.z = zoomTgt = zoomOf(w.room); cam.x = roomCamX(0); cam.y = roomCam(); const on = host.going && steering(); if (!on) ptr = null;
     if (typeof input !== 'undefined') { if (!host.going) input.ax = input.ay = 0; input.dock = false; } wireListeners(); return w;
   }
-  const ready = (host, ms) => rigged() && !HallRig.prepareStep(host.room, picScale(), ms) && !CharRig.prepareStep([CharRig.LOOKS.hero, ...host.folk.map(f => CharRig.LOOKS[f.look]), ...toolsOf(host.folk)], ms);
+  const ready = (s, host, ms) => rigged() && !(w && (pinch || cam.z !== zoomTgt)) && !HallRig.prepareStep(host.room, RoomRig.plan(host.room).hall ? sharp(s) : picScale(), ms) && !CharRig.prepareStep([CharRig.LOOKS.hero, ...host.folk.map(f => CharRig.LOOKS[f.look]), ...toolsOf(host.folk)], ms);
   const toolsOf = folk => [...new Set(folk.flatMap(f => [f.act, ...(f.rounds || []).map(r => r[2])]).filter(a => a && a !== 'talk'))];
   // Behind the dark screen: run() opens what comes next.
   function fadeTo(run) { if (!w || w.fadeDir > 0) return; w.fade = 0; w.fadeDir = 1; w.fadeMsg = ''; w.afterFade = run; w.player.path = w.player.act = null; }
   function quit() { if (!w || !w.host) return; dropCast(); w = chunks = ptr = ui = null; parts = []; floats = []; }
   function roomCamX(ahead) { const q = hallOf(w); if (q) return hallCam(q, ahead, 0).x; const { x, plan } = w.room, all = plan.w * T + 28, half = CONFIG.W / 2 / cam.z, at = w.player.x + ahead - x + 14; return x - 14 + (all < half * 2 ? all / 2 : clamp(at, half, all - half)); }
   const gazeOf = q => w.play && w.play.gaze || q.plan.gaze((w.player.x - q.x) / T, (w.player.y - q.y) / T);
-  // On open land the player sets how close the view is: 1 as it was made, kept in the save. Halls, rooms and caves have their own.
-  const NEARBY = [0.6, 1.25], NOTCH = [0.6, 0.7, 0.8, 0.9, 1, 1.12, 1.25], fingers = new Map(); let pinch = null, notched = 0;   // NOTCH: what a button or a turn of the wheel goes through
-  const closer = plan => w.build ? w.build.zoom : plan && plan.open && topOf(w).state && topOf(w).state.landZoom || 1;
-  const zoomOf = q => { const z = gazeOf(q).zoom, c = closer(q.plan); return c < 1 ? Math.min(z, Math.max(q.plan.zoom * NEARBY[0], z * c)) : z * c; };
-  const far = () => w.room ? Math.max(1, 1 / closer(w.room.plan)) : 1;   // names, marks and fingers keep their size from far off
+  // On open land and in the halls of a station the player sets how close the view is: 1 as it was made, each kept in the save under its key. Rooms and caves have their own.
+  const VIEWS = { land: { key: 'landZoom', notch: [0.6, 0.7, 0.8, 0.9, 1, 1.12, 1.25] }, hall: { key: 'hallZoom', notch: [0.75, 0.82, 0.9, 1, 1.07, 1.15] } }, fingers = new Map(); let pinch = null, notched = 0;   // notch: what a button or a turn of the wheel goes through, from the farthest to the nearest
+  const viewOf = plan => plan.open ? VIEWS.land : plan.hall ? VIEWS.hall : null, endsOf = ({ notch }) => [notch[0], notch[notch.length - 1]];
+  const zooms = () => w && w.room && topOf(w).state ? viewOf(w.room.plan) : null;   // what two fingers, the wheel and the buttons change here
+  const closer = plan => { const V = plan && viewOf(plan), s = topOf(w).state; return w.build ? w.build.zoom : V && s && s[V.key] || 1; };
+  const zoomOf = q => { const V = viewOf(q.plan), z = q.plan.gaze ? gazeOf(q).zoom : q.plan.zoom, c = closer(q.plan); return c < 1 ? Math.min(z, Math.max(q.plan.zoom * endsOf(V)[0], z * c)) : z * c; };
+  const far = () => w.room ? Math.max(w.room.plan.hall ? 0 : 1, 1 / closer(w.room.plan)) : 1;   // names, marks and fingers keep their size from far off, in a hall from near too
+  const sharp = s => picScale() * (s[VIEWS.hall.key] > 1 ? endsOf(VIEWS.hall)[1] : 1);   // how fine a hall is made: seen from nearer than it was made for, as fine as the nearest view needs
   const isOpen = () => !!w.room && !!w.room.plan.open;
-  function setCloser(v) { v = clamp(v, ...NEARBY); if (w.build) w.build.zoom = v; else topOf(w).state.landZoom = Math.abs(v - 1) < 0.03 ? 1 : Math.round(v * 100) / 100; cam.quick = true; }
-  function notch(d) { const c = closer(w.room.plan), v = d > 0 ? NOTCH.find(n => n > c + 0.01) : NOTCH.filter(n => n < c - 0.01).pop(); if (v) setCloser(v); }
+  function setCloser(v) { const V = zooms(); v = clamp(v, ...endsOf(V)); if (w.build) w.build.zoom = v; else topOf(w).state[V.key] = Math.abs(v - 1) < 0.03 ? 1 : Math.round(v * 100) / 100; cam.quick = true; }
+  function notch(d) { const { notch } = zooms(), c = closer(w.room.plan), v = d > 0 ? notch.find(n => n > c + 0.01) : notch.filter(n => n < c - 0.01).pop(); if (v) setCloser(v); }
   function atSize(g, x, y, run) { const k = far(); if (k === 1) return run(); g.save(); g.translate(x, y); g.scale(k, k); g.translate(-x, -y); run(); g.restore(); }
   const HEAD = 48;   // what the names above take, px
+  // A middle of the view from which nothing past the picture of a hall is seen; one smaller than the screen stands in the middle. Under the names above, and the
+  // phone's own bars, its end may show; not in a station seen from farther off, where the end would come into view far more often.
+  function heldIn(q, x, y) { const { sight, hall, zoom } = q.plan, { t, b } = CONFIG.EDGE, whole = hall ? clamp((1 - cam.z / zoom) * 10, 0, 1) : 0, head = HEAD - (HEAD + t) * whole, foot = b * whole, W2 = CONFIG.W / 2 / cam.z, H2 = CONFIG.H / 2 / cam.z, hold = (v, lo, hi) => hi < lo ? (lo + hi) / 2 : clamp(v, lo, hi); return { x: hold(x, q.x + sight.x0 + W2, q.x + sight.x1 - W2), y: hold(y, q.y + sight.y0 + H2 - head / cam.z, q.y + sight.y1 - H2 - foot / cam.z) }; }
   // In a hall the view is on the hero, as far as there is something to see.
   function hallCam(q, ahead, down) {
     if (w.build) { const p = drawnAt(w.build.look), foot = ui && ui.panel ? ui.panel.y : CONFIG.H * 0.65; return { x: p.x, y: p.y + (CONFIG.H / 2 - (76 + foot) / 2) / cam.z }; }   // in the middle of what the build screen leaves free
     if (w.dlg && w.dlg.look) { const p = drawnAt(w.dlg.look); return { x: p.x, y: p.y + (CONFIG.H / 2 - (108 + CONFIG.H * HALF) / 2) / cam.z }; }   // his house while he furnishes it: above the list
-    const { sight } = q.plan, W2 = CONFIG.W / 2 / cam.z, H2 = CONFIG.H / 2 / cam.z, p = w.play && w.play.eye ? drawnAt({ x: w.play.eye[0] * T, y: w.play.eye[1] * T }) : drawnAt(w.player), hold = (v, lo, hi) => hi < lo ? (lo + hi) / 2 : clamp(v, lo, hi), d = w.dlg, x = hold(p.x + ahead, q.x + sight.x0 + W2, q.x + sight.x1 - W2), y = hold(p.y - 34 + down - (q.plan.gaze ? gazeOf(q).up : 0), q.y + sight.y0 + H2 - HEAD / cam.z, q.y + sight.y1 - H2);
+    const p = w.play && w.play.eye ? drawnAt({ x: w.play.eye[0] * T, y: w.play.eye[1] * T }) : drawnAt(w.player), d = w.dlg, { x, y } = heldIn(q, p.x + ahead, p.y - 34 + down - (q.plan.gaze ? gazeOf(q).up : 0));
     return { x, y: d && ui && ui.panel ? Math.max(y, drawnAt(d.npc || w.player).y + 34 - (ui.panel.y - CONFIG.H / 2) / cam.z) : y };
   }
 
@@ -20683,7 +20691,7 @@ const OVERWORLD = (() => {
     if (w.vault) dyn.push(...vaultPieces()); if (lit) for (const q of lit.things) dyn.push({ kind: 'part', thing: q, y: room.y + q.y });
     dyn.sort(hall ? (a, b) => hall.plan.view.depth(a.x, a.y) - hall.plan.view.depth(b.x, b.y) : (a, b) => a.y - b.y);
     if (lit && lit.shine) for (const e of dyn) if (e.fig) e.fig.c.light = lit.shine(e.x - room.x, e.y - room.y, now, dusk);
-    if (lit && room.plan.gaze) { woken = 0; for (const e of dyn) if (e.kind === 'npc' || e.kind === 'animal') rest(e, now); }
+    const rests = lit && (room.plan.gaze || room.plan.hall && far() > 1); woken = 0; for (const e of dyn) if (e.kind === 'npc' || e.kind === 'animal') { if (rests) rest(e, now); else e.still = e.asleep = false; }   // in a station's hall only from farther off, where more of them are in view
     if (rigged()) CharRig.render(dyn.map(e => e.asleep ? null : e.kind === 'player' ? CharRig.ready(CharRig.LOOKS.hero) && poseHero(p) : e.kind === 'npc' && CharRig.ready(e.look) && poseNPC(e) || e.kind === 'animal' && poseAnimal(e)), g.getTransform().a);
     const list = []; let di = 0;
     if (!hall) for (const e of w.staticSorted) {   // a turned hall has its things in the picture
@@ -21101,13 +21109,13 @@ const OVERWORLD = (() => {
     const [title, menu] = [].concat(w.host.title), W = CONFIG.W, H = CONFIG.H, purse = '◈ ' + (s.credits | 0), bw = Math.min(W - 24, 220); ui = { rects: [] };
     g.font = 'bold 13px sans-serif'; const pw = Math.ceil(g.measureText(purse).width) + 24; const tw = Math.ceil(g.measureText(title).width) + 24; pill(g, 12, 12, tw, 28, title, null, 'left'); if (menu) ui.rects.push({ x: 0, y: 0, w: tw + 24, h: 48, run: menu }); pill(g, W - 12 - pw, 12, pw, 28, purse, '#ffd24a'); wristButton(g, W - 12 - pw);
     if (w.host.land && w.farmable.includes(1)) drawTools(g, s, H - 70); if (w.host.button) { const r = w.host.land ? { x: 12, y: 44, w: 120, h: 44, id: 'host' } : { x: W / 2 - bw / 2, y: H - 66, w: bw, h: 44, id: 'host' }; g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(r.x, r.y + 4, r.w, r.h - 8, 10); g.fill(); button(g, r, w.host.button[0], '#ffd98a'); }
-    drawHint(g, (w.tip && w.tip.text) || w.hint || (w.host.land && { hoe: 'Tap grass inside the fence to dig · drag from a bed to dig a row', seeds: 'Tap an empty bed, or drag from one to plant a row', can: 'Tap a dry bed, or drag from one to water a row' }[tool]), 'Tap to walk · tap things to use them · drag to steer'); drawZoom(g); drawStick(g); if (w.dlg) drawDialog(g, s); else if (w.host.hud) { const mine = []; w.host.hud(g, (r, run) => mine.push({ ...r, run })); ui.rects.unshift(...mine); }
+    drawHint(g, (w.tip && w.tip.text) || w.hint || (w.host.land && { hoe: 'Tap grass inside the fence to dig · drag from a bed to dig a row', seeds: 'Tap an empty bed, or drag from one to plant a row', can: 'Tap a dry bed, or drag from one to water a row' }[tool]), 'Tap to walk · tap things to use them · drag to steer'); drawZoom(g); drawStick(g); if (w.dlg) drawDialog(g, s); else if (w.host.hud) { const mine = []; w.host.hud(g, (r, run) => mine.push({ ...r, run }), zooms() && ZOOMS()); ui.rects.unshift(...mine); }
   }
   // Nearer and farther, over the tools at the right edge; the one that can go no further is dim.
   const ZOOMS = () => ({ x: CONFIG.W - 56, y: w.build && ui.panel ? ui.panel.y - 98 : CONFIG.H - 206, w: 44, h: 92 });
   function drawZoom(g) {
-    if (!isOpen() || !topOf(w).state || w.dlg || w.journal || w.bigMap || w.scene) return; const { x, y } = ZOOMS(), c = closer(w.room.plan);
-    [[1, y, c < NEARBY[1]], [-1, y + 48, c > NEARBY[0]]].forEach(([d, v, on]) => { ui.rects.push({ x: x - 4, y: v - 2, w: 60, h: 48, run: () => notch(d) }); g.fillStyle = 'rgba(16,20,28,0.6)'; g.beginPath(); g.roundRect(x + 4, v + 4, 36, 36, 12); g.fill(); g.strokeStyle = on ? '#f0eadb' : 'rgba(240,234,219,0.3)'; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + 15, v + 22); g.lineTo(x + 29, v + 22); if (d > 0) { g.moveTo(x + 22, v + 15); g.lineTo(x + 22, v + 29); } g.stroke(); g.lineCap = 'butt'; });
+    const V = zooms(); if (!V || w.dlg || w.journal || w.bigMap || w.scene) return; const { x, y } = ZOOMS(), c = closer(w.room.plan), [least, most] = endsOf(V);
+    [[1, y, c < most], [-1, y + 48, c > least]].forEach(([d, v, on]) => { ui.rects.push({ x: x - 4, y: v - 2, w: 60, h: 48, run: () => notch(d) }); g.fillStyle = 'rgba(16,20,28,0.6)'; g.beginPath(); g.roundRect(x + 4, v + 4, 36, 36, 12); g.fill(); g.strokeStyle = on ? '#f0eadb' : 'rgba(240,234,219,0.3)'; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + 15, v + 22); g.lineTo(x + 29, v + 22); if (d > 0) { g.moveTo(x + 22, v + 15); g.lineTo(x + 22, v + 29); } g.stroke(); g.lineCap = 'butt'; });
   }
   function drawWayBack(g) {
     const { wayBack } = topOf(w); if (!wayBack || w.dlg || w.journal || w.bigMap || w.scene) return; const y = CONFIG.H - 174;
@@ -21395,10 +21403,10 @@ const OVERWORLD = (() => {
   function wireListeners() {
     if (listeners || typeof window === 'undefined') return; listeners = true;
     const scale = () => { const c = document.getElementById('game'); const r = c ? c.getBoundingClientRect() : null; return r && r.width ? full().w / r.width : 1; };
-    // Two fingers on open land set how close it is seen. They are counted before the press comes in, so the second one never taps.
-    const between = () => { const [a, b] = fingers.values(); return Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])); }, lift = e => { fingers.delete(e.pointerId); pinch = null; };
-    window.addEventListener('pointerdown', e => { if (e.isPrimary) fingers.clear(); fingers.set(e.pointerId, [e.clientX, e.clientY]); pinch = w && fingers.size === 2 && isOpen() && topOf(w).state && !w.dlg && !w.journal && !w.bigMap ? { from: between(), was: closer(w.room.plan) } : null; }, true);
-    window.addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (pinch && w && isOpen()) setCloser(pinch.was * between() / pinch.from); }, { passive: true });
+    // Two fingers on open land and in a hall set how close it is seen, while it is played: not under a tab of the station. They are counted before the press comes in, so the second one never taps.
+    const between = () => { const [a, b] = fingers.values(); return Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])); }, lift = e => { fingers.delete(e.pointerId); if (pinch) input.zoomEdge = 0; pinch = null; };
+    window.addEventListener('pointerdown', e => { if (e.isPrimary) fingers.clear(); fingers.set(e.pointerId, [e.clientX, e.clientY]); pinch = fingers.size === 2 && zooms() && performance.now() - began < AWAY && !w.dlg && !w.journal && !w.bigMap ? { from: between(), was: closer(w.room.plan) } : null; }, true);
+    window.addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (pinch && zooms()) setCloser(pinch.was * between() / pinch.from); }, { passive: true });
     window.addEventListener('pointerup', lift, true); window.addEventListener('pointercancel', lift, true);
     window.addEventListener('pointermove', e => { if (ptr && w && ptr.pid === e.pointerId) { const k = scale(); drag((e.clientX - ptr.cx) * k, (e.clientY - ptr.cy) * k); } }, { passive: true });
     window.addEventListener('pointerup', e => { if (ptr && w && ptr.pid === e.pointerId) release(); });
@@ -21412,7 +21420,7 @@ const OVERWORLD = (() => {
 
   // ── tick ─────────────────────────────────────────────────────────────────
   function tick(dt, s) {
-    if (!w) return; began = performance.now();
+    if (!w) return; const t0 = performance.now(); if (t0 - began > AWAY && typeof input !== 'undefined') input.zoomEdge = 0; began = t0;   // the wheel turned elsewhere meanwhile
     dt = Math.min(dt, 0.05);
     const sv = w.sv, p = w.player;
     w.dayT += dt; tickWork(w, dt);
@@ -21435,11 +21443,12 @@ const OVERWORLD = (() => {
     if (typeof input !== 'undefined') {
       if (input.closeMenu) { input.closeMenu = false; if (w.build) w.build = null; else if (w.dlg) w.dlg = null; else if (w.journal) w.journal = null; else if (w.bigMap) w.bigMap = false; }
       if (input.dock) { input.dock = false; if (w.build) { /* its own buttons */ } else if (w.scene) endScene(); else if (w.vault && w.vault.end != null) { /* the ending plays */ } else if (w.dlg) { if (w.dlg.choices) { const d = w.dlg; if (d.shown >= (d.text || '').length) { w.dlg = null; const fn = d.choices[0][1]; if (fn) fn(); } } else if (w.dlg.ship) liftOff(w); else advanceDialog(w, s); } else if (w.play && !w.play.free) touchPlay(); else { landWork(w); const ne = w.near; if (ne && !isGone(w, ne)) orderAction(w, s, actionFor(w, s, ne.x, ne.y - 10)); } }
-      if (input.zoomEdge && isOpen()) { if (pinch || !topOf(w).state) input.zoomEdge = 0; else if (w.dayT - notched > 0.05 || w.dayT < notched) { notch(input.zoomEdge); notched = w.dayT; input.zoomEdge = 0; } }
+      if (input.zoomEdge && zooms()) { if (pinch) input.zoomEdge = 0; else if (w.dayT - notched > 0.05 || w.dayT < notched) { notch(input.zoomEdge); notched = w.dayT; input.zoomEdge = 0; } }
       else if (input.zoomEdge) { zoomTgt = clamp(zoomTgt * (input.zoomEdge > 0 ? 1.15 : 1 / 1.15), 0.75, 1.6); input.zoomEdge = 0; }
       input.mapToggle = false; input.landEdge = false;
     }
-    const land = hallOf(w), wide = !!land && !!land.plan.gaze; if (wide) { zoomTgt = zoomOf(land); if (isOpen() && land.pics.r) land.pics.r.fit(closer(land.plan) < 1 ? zoomTgt / land.plan.zoom : 1); }
+    const land = hallOf(w), wide = !!land && !!land.plan.gaze; if (wide || zooms()) { zoomTgt = zoomOf(land); if (isOpen() && land.pics.r) land.pics.r.fit(closer(land.plan) < 1 ? zoomTgt / land.plan.zoom : 1); }
+    if (land && land.plan.hall && land.pics.r) land.pics.r = HallRig.room(land.plan.id, sharp(topOf(w).state)) || land.pics.r;   // made anew as fine as this view needs (station_walk.js)
     if (wide && isOpen() && land.pics.r && idle) land.pics.r.ahead(spare(2 * idle));
     cam.z += (zoomTgt - cam.z) * Math.min(1, dt * (wide && !cam.quick ? 3 : 8)); if (Math.abs(zoomTgt - cam.z) < 0.002) { cam.z = zoomTgt; cam.quick = false; }
     // time
@@ -21570,7 +21579,7 @@ const OVERWORLD = (() => {
       cam.x = clamp(clamp(cam.x + slide(fx, ptr.ox, 48, W - 48) * WALK * dt, q.x - mx + 40, q.x + mx - 40), lim[0], lim[1]);
       cam.y = clamp(clamp(cam.y + slide(fy, ptr.oy, 150, H - 130) * WALK * dt, q.y - my + 100, q.y + my - 100), lim[2], lim[3]);
       if (p.queue) { const at = screenToWorld(fx, fy); crossBeds(w, at.x, at.y); }
-    } else { const k = Math.min(1, dt * 6); cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k; }
+    } else { const k = Math.min(1, dt * 6); cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k; if (hall && hall.plan.hall && z !== zoomTgt) Object.assign(cam, heldIn(hall, cam.x, cam.y)); }   // going farther off never shows what lies past a hall
     w.calm = !!hall && isCalm(p, cx - cam.x, cy - cam.y);
     if (w.life) {
       const lit = hall && w.room.pics.r; if (lit && w.life.lit !== lit) { w.life.lit = lit; w.life.lamps.length = 0; lit.pools({ x: -1e6, y: -1e6, w: 2e6, h: 2e6 }, (x, y) => w.life.lamps.push({ x, y, h: 0 })); }
@@ -22310,10 +22319,10 @@ if (typeof globalThis !== "undefined") globalThis.OVERWORLD = OVERWORLD;   // he
 //   const W = STATION_WALK.create(station, host);
 //   host: { button, title (what a tap on the name does; else it opens the list), hull(), portrait(key), mark(person), use(act, place, whoever stands behind a counter there), talk(npc, person) }
 //   W.enter(s, part, beside)   beside: a place's act, a person's id, or nothing for the part's start
-//   W.ready(part, ms)          works ahead on a part for up to ms; true: it opens at once
+//   W.ready(part, ms, s)       works ahead on a part for up to ms; true: it opens at once. s: the game's state, before the first enter()
 //   W.goTo(target)             walks to { part, act } or { part, id }, through as many doorways as it takes
 //   W.jump(target)             stands beside it at once
-//   W.tick(dt, s)              after OVERWORLD.tick: the doorways one walks into, the way on, the next halls built ahead
+//   W.tick(dt, s)              after OVERWORLD.tick: the doorways one walks into, the way on, the next halls built ahead, and this one anew when it is seen from nearer
 //   W.hush()                   closes the list or a talk; false when nothing was open
 //   W.refit(part, room)       another room in place of that part; who is in it stands at its door again
 //   W.targets()                every part, place and person: [{ part, act or id, name, kind }]
@@ -22349,7 +22358,7 @@ const STATION_WALK = (() => {
     function open(id, start, going) { const w = OVERWORLD._world(); if (part && isLand(part) && w && w.host) farms[part] = w.sv; if (wide && !isLand(id)) hold(id); part = id; list = busy = false; stood = 0; HallRig.flies(hull = host.hull()); OVERWORLD.visit(S, visit(id, start, going)); }
     function enter(s, id, what) { S = s; way = null; open(id, beside(id, what)); }
     const hold = id => { if (held !== id) HallRig.keep([roomOf(held = id)]); };
-    const ready = (id, ms) => { if (isLand(id)) return true; HallRig.flies(host.hull()); return OVERWORLD.ready(visit(id), ms); };
+    const ready = (id, ms, s = S) => { if (isLand(id)) return true; HallRig.flies(host.hull()); return OVERWORLD.ready(s, visit(id), ms); };
     const move = run => { if (busy) return; busy = true; OVERWORLD.fadeTo(run); };
     // Through a doorway: out of the one that leads back, walking on into the hall.
     const through = to => arrive(to, part), arrive = (to, from) => move(() => {
@@ -22377,7 +22386,7 @@ const STATION_WALK = (() => {
       if (isLand(part)) return outside(dt, w, p, at);
       const { x, y } = at, { plan } = w.room, d = plan.way(Math.floor(x), Math.floor(y)), deep = d ? Math.max(-x, -y, x - plan.w, y - plan.h) : 0;
       if (!d) stood = MEANT; else if (deep > IN && (stood += OVERWORLD.steered() ? dt : 0) >= MEANT) return through(d.to);
-      if (!w.fadeDir && !w.sculpt) for (const a of nextTo(part).sort((a, b) => far(a, p, w) - far(b, p, w))) if (!ready(a, AHEAD)) break;
+      if (!w.fadeDir && !w.sculpt) for (const a of [part, ...nextTo(part).sort((a, b) => far(a, p, w) - far(b, p, w))]) if (!ready(a, AHEAD)) break;
     }
     // On land: whoever pushes on against an open door is through; the room behind the nearest one is built ahead.
     function outside(dt, w, p, at) {
@@ -22389,10 +22398,10 @@ const STATION_WALK = (() => {
 
     // ── on the screen: the doors that are out of sight, and the list behind the station's name ──
     function plate(g, x, y, w, h, on) { g.fillStyle = on ? 'rgba(74,46,24,.95)' : 'rgba(24,17,12,.9)'; g.beginPath(); g.roundRect(x, y, w, h, 5); g.fill(); g.strokeStyle = on ? BRASS : 'rgba(180,132,70,.55)'; g.lineWidth = 1.2; g.stroke(); }
-    function hud(g, hit) {
+    function hud(g, hit, keep) {                                     // keep: what no sign may cover, the buttons of the zoom
       const W = CONFIG.W, H = CONFIG.H, w = OVERWORLD._world(), c = OVERWORLD._cam(); g.textBaseline = 'middle'; g.textAlign = 'center';
       if (list) return menu(g, hit, W, H);
-      const px = (e, up = 0) => { const p = OVERWORLD.drawnAt(e); return [(p.x - c.x) * c.z + W / 2, (p.y - up - c.y) * c.z + H / 2]; }, used = [w.player, ...w.npcs].map(e => { const [x, y] = px(e); return e.sub ? [x, y - 6, 110, 140] : [x, y - 26, 84, 100]; }); g.font = 'bold 12px sans-serif'; for (const e of w.E) if (e.way || isPart(e.act) || e.act === 'launch' || (e.def && e.def.job)) {
+      const px = (e, up = 0) => { const p = OVERWORLD.drawnAt(e); return [(p.x - c.x) * c.z + W / 2, (p.y - up - c.y) * c.z + H / 2]; }, used = [w.player, ...w.npcs].map(e => { const [x, y] = px(e); return e.sub ? [x, y - 6, 110, 140] : [x, y - 26, 84, 100]; }); if (keep) used.push([keep.x + keep.w / 2, keep.y + keep.h / 2, keep.w, keep.h]); g.font = 'bold 12px sans-serif'; for (const e of w.E) if (e.way || isPart(e.act) || e.act === 'launch' || (e.def && e.def.job)) {
         const d = e.way, [x, y] = d ? px({ x: e.x - d.out[0] * T / 2, y: e.y - d.out[1] * T / 2 }, 50) : px(e, 40); if (x > 16 && x < W - 16 && y > 60 && y < H - 80) continue;
         const name = isPart(e.act) ? parts[e.act].name : e.name, wd = g.measureText(name).width + 34, a = Math.atan2(y - H / 2, x - W / 2), X = Math.max(8 + wd / 2, Math.min(W - 8 - wd / 2, x)); const want = Math.max(78, Math.min(H - 104, y)), free = Y => Y > 70 && Y < H - 90 && !used.some(q => Math.abs(q[0] - X) < (q[2] + wd) / 2 + 2 && Math.abs(q[1] - Y) < (q[3] + 30) / 2 + 2); let Y = want; for (let i = 0; i < 40 && !free(Y); i++) Y = want + (i % 2 ? -1 : 1) * 12 * (i >> 1); used.push([X, Y, wd, 34]);
         plate(g, X - wd / 2, Y - 15, wd, 30); g.fillStyle = INK; g.fillText(name, X + 9, Y + 1); g.save(); g.translate(X - wd / 2 + 14, Y); g.rotate(a); g.fillStyle = BRASS; g.beginPath(); g.moveTo(8, 0); g.lineTo(-6, -5); g.lineTo(-3, 0); g.lineTo(-6, 5); g.fill(); g.restore(); hit({ x: X - wd / 2 - 4, y: Y - 20, w: wd + 8, h: 40 }, () => { way = null; OVERWORLD.order(e); });

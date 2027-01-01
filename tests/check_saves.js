@@ -60,7 +60,7 @@ function view(x, live, ids) {
     "running contract": live ? G.serializeContracts().map(combat) : x.contracts && x.contracts.map(combat),
     "finished contracts": x.mercCompleted || [], "story seen": some((x.vn || {}).seen), "story flags": some((x.vn || {}).flags),
     "city hall jobs": x.questState || null, "July farms": x.planetProgress || {},
-    farms: each(x.overworld, farm), "ship's hold": some(x.planetCargo), "land zoom": x.landZoom || (live ? "missing" : 1), "seed bag": some(x.seedBag), "fruits picked": some(x.picked),
+    farms: each(x.overworld, farm), "ship's hold": some(x.planetCargo), "land zoom": x.landZoom || (live ? "missing" : 1), "hall zoom": x.hallZoom || (live ? "missing" : 1), "seed bag": some(x.seedBag), "fruits picked": some(x.picked),
     sites: Object.fromEntries((x.sites || []).filter(t => ids.sites.has(t.id)).map(t => [t.id, site(t, live, ids.sites.get(t.id))])),
     "field stock": live ? x.fields.map(f => Math.round(f.stock)) : x.fieldStock,
     "field salvage": live ? x.fields.map(f => Math.round(f.junkStock || 0)) : x.fieldJunk,
@@ -127,7 +127,7 @@ function checkSave(file) {
   for (const k of Object.keys(old)) if (!(k in kept)) fail("save again", k + ": no longer written to the save");
   load();
   compare("second load");
-  G.state.landZoom = 0.7; if (!G.applySaveData(JSON.parse(JSON.stringify(G.serializeGame()))) || G.state.landZoom !== 0.7) fail("a set land zoom", "is not kept");
+  Object.assign(G.state, { landZoom: 0.7, hallZoom: 0.9 }); if (!G.applySaveData(JSON.parse(JSON.stringify(G.serializeGame()))) || G.state.landZoom !== 0.7 || G.state.hallZoom !== 0.9) fail("a set zoom of land and halls", "is not kept");
   delete G._storeOverride;
   return bad;
 }

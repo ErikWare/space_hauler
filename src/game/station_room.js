@@ -88,7 +88,7 @@ const STATION_ROOM = (() => {
     leave() { const s = GAME.state, id = s.dockStationId; sign(false); OVERWORLD.quit(); if (held === id) HallRig.keep([walks[id].roomOf(STATIONS[id].start)]); },
     // Every frame in flight: the first hall of the station ahead is built before anyone docks, and let go of when it is far behind.
     approach(s, station, dist) {
-      if (station && dist < AHEAD && has(s)) { hold(station.id); walks[station.id].ready(STATIONS[station.id].start, BUILD); }
+      if (station && dist < AHEAD && has(s)) { hold(station.id); walks[station.id].ready(STATIONS[station.id].start, BUILD, s); }
       else if (held !== null && dist > AHEAD * 1.5) hold(null);
     },
     // Escape: closes the list or a talk, or leads from a tab back into the room. false: nothing to go back from.
