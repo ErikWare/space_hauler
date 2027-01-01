@@ -3,6 +3,7 @@
 import base64
 import importlib.util
 import os
+import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("mira", os.path.join(os.path.dirname(HERE), "mira_demo", "build_demo.py"))
@@ -22,7 +23,8 @@ if __name__ == "__main__":
     at = mira.SOURCES.index("game/land_build.js") + 1   # what the rooms met by chance need on top
     more = ["content/interiors.js", "content/furnishing.js", *mira.SOURCES[:at], "game/inside_pieces.js", "game/inside_rig.js", "game/town_rooms.js", *mira.SOURCES[at:]]
     path, text = mira.build(HERE, "areas_demo.html", {}, sources=more, template="areas_template.html")
-    assert text.count("/*PLACES*/") == 1
+    assert text.count("/*PLACES*/") == 1 and text.count("/*GATES*/") == 1
+    text = text.replace("/*GATES*/", re.search(r"jumpGates: \{.*?\}", mira.read(mira.ROOT, "src/core/config.js")).group(0))   # the one list of prices
     with open(path, "w", encoding="utf-8") as f:
         f.write(text.replace("/*PLACES*/", mira.read(HERE, "places.js")))
     print(path, len(text) // 1024, "KB")
