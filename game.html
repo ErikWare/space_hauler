@@ -12357,6 +12357,70 @@ const BUILDINGS = {
   },
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = BUILDINGS;
+// orchard.js: the fruit trees a player can plant, three for each world: an early one, a steady one and a rare one. Data only; a new
+// tree is a new row. Models: game/orchard_rig.js. The plan: backlog/v1.1.0-farm-ground.md, "Orchard"; tools/world_sim tries the numbers.
+//   id, name, line   the tree, and what is said about it · fruit: [id of the good, its name]
+//   sapling          gold · days: nights until the first fruit · every: nights from one harvest to the next · n: fruits a harvest, no luck in it · sell: gold for one
+//   thirsty          it must be watered while it grows; once grown, never
+//   look             crown: a shape in CROWNS of orchard_rig.js · tall: the trunk, wide: the crown, units (a hero is 1) · leaf: dark, middle, light · bark · bloom
+//                    fruit: { shape: in FRUITS there, c: its colour, c2: cap, seeds or stalk, r: size, n: how many hang there, glow }
+// One number is kept for a tree, as for a crop: `prog`, the nights it has grown. Full of fruit at `days`; picked, it goes back to days - every.
+const ORCHARD = (() => {
+  // What the three have in common wherever they grow.
+  const early = { use: 'early', days: 5, every: 2, thirsty: true }, steady = { use: 'steady', days: 8, every: 3, thirsty: true }, rare = { use: 'rare', days: 14, every: 5, thirsty: true };
+  const TREES = [
+    // Mira
+    { id: 'sky_plum', world: 'mira', name: 'Sky Plum', fruit: ['skyplum', 'Sky Plums'], ...early, sapling: 550, n: 8, sell: 22, line: 'First to fruit and first to boast about it. Blue as noon, gone by evening.',
+      look: { crown: 'oval', tall: 0.86, wide: 0.52, leaf: [0x8fa53a, 0xaabf4a, 0xc6d566], bark: 0x8b6a58, bloom: 0xffffff, fruit: { shape: 'plum', c: 0x5a5fd0, c2: 0x8f9af0, r: 0.1, n: 16 } } },
+    { id: 'hearth_apple', world: 'mira', name: 'Hearth Apple', fruit: ['hearthapple', 'Hearth Apples'], ...steady, sapling: 1100, n: 6, sell: 52, line: 'Every kitchen on Mira has an opinion about these. All of them involve butter.',
+      look: { crown: 'round', tall: 0.92, wide: 0.74, leaf: [0x2f6b3a, 0x3f8246, 0x569a54], bark: 0x6d4c38, bloom: 0xffc6d6, fruit: { shape: 'apple', c: 0xe0362c, c2: 0x6a4630, r: 0.125, n: 13 } } },
+    { id: 'honey_quince', world: 'mira', name: 'Honey Quince', fruit: ['honeyquince', 'Honey Quinces'], ...rare, sapling: 2400, n: 5, sell: 125, line: 'Takes its time, leans on nobody, and smells of a whole summer at once.',
+      look: { crown: 'weeping', tall: 1.3, wide: 0.7, leaf: [0x7f9f5c, 0x98b56c, 0xb6cb84], bark: 0x9a8064, bloom: 0xfff0a8, fruit: { shape: 'pear', c: 0xffc02a, c2: 0x7a5a30, r: 0.14, n: 12, glow: 0.15 } } },
+    // Dusk
+    { id: 'snap_cherry', world: 'dusk', name: 'Snap Cherry', fruit: ['snapcherry', 'Snap Cherries'], ...early, sapling: 550, n: 6, sell: 30, line: 'Frozen on the branch, they crack between your teeth. Children count the snaps.',
+      look: { crown: 'cone', tall: 0.72, wide: 0.66, leaf: [0x2c5f5c, 0x3a7670, 0x549088], bark: 0x5c4658, bloom: 0xffe2ee, fruit: { shape: 'pair', c: 0xe8304a, c2: 0x8a5a4a, r: 0.085, n: 14 } } },
+    { id: 'lantern_pear', world: 'dusk', name: 'Lantern Pear', fruit: ['lanternpear', 'Lantern Pears'], ...steady, sapling: 1150, n: 5, sell: 66, line: 'They glow when they are ready, so the dark half of the year picks them too.',
+      look: { crown: 'pads', tall: 0.96, wide: 0.78, leaf: [0x466290, 0x5a7aa8, 0x7c9ac2], bark: 0x4e3e54, bloom: 0xf4f0ff, fruit: { shape: 'pear', c: 0xffc24a, c2: 0x6a4a44, r: 0.115, n: 13, glow: 0.45 } } },
+    { id: 'veil_plum', world: 'dusk', name: 'Veil Plum', fruit: ['veilplum', 'Veil Plums'], ...rare, sapling: 2500, n: 3, sell: 210, line: 'On a clear night the sky and the tree are the same green, and neither will say who began it.',
+      look: { crown: 'weeping', tall: 1.3, wide: 0.72, leaf: [0x8f7cc8, 0xaa98dc, 0xcabcf0], bark: 0x6c5a78, bloom: 0xffffff, fruit: { shape: 'plum', c: 0x2fd09a, c2: 0xa8f8d8, r: 0.13, n: 12, glow: 0.2 } } },
+    // Cinder
+    { id: 'spark_currant', world: 'cinder', name: 'Spark Currant', fruit: ['sparkcurrant', 'Spark Currants'], ...early, sapling: 550, n: 10, sell: 18, line: 'Small, sour and hot. Smiths eat them by the fistful and deny it.',
+      look: { crown: 'umbrella', tall: 0.92, wide: 0.72, leaf: [0x8a7a2e, 0xa39338, 0xbfae4c], bark: 0x3c3034, bloom: 0xffb47a, fruit: { shape: 'berries', c: 0xff5a1e, c2: 0xffa03c, r: 0.115, n: 12, glow: 0.35 } } },
+    { id: 'kiln_peach', world: 'cinder', name: 'Kiln Peach', fruit: ['kilnpeach', 'Kiln Peaches'], ...steady, sapling: 1200, n: 6, sell: 56, line: 'Ripens from below, where the ground is warm. Best eaten standing up.',
+      look: { crown: 'round', tall: 0.9, wide: 0.74, leaf: [0x6e2a3c, 0x883848, 0xa44e58], bark: 0x4a3a3c, bloom: 0xffd2b0, fruit: { shape: 'apple', c: 0xffa456, c2: 0x3c2c2c, r: 0.13, n: 13 } } },
+    { id: 'heartcoal_fig', world: 'cinder', name: 'Heartcoal Fig', fruit: ['heartcoalfig', 'Heartcoal Figs'], ...rare, sapling: 2500, n: 4, sell: 157, line: 'Looks burnt. Is not. Break one open and you can read by it.',
+      look: { crown: 'poms', tall: 0.96, wide: 0.78, leaf: [0x9a938c, 0xb4ada4, 0xd0c9be], bark: 0x2e2629, bloom: 0xff7a4a, fruit: { shape: 'ember', c: 0xff6a1c, c2: 0x3a2228, r: 0.135, n: 12, glow: 0.8 } } },
+    // Sorn
+    { id: 'dune_lemon', world: 'sorn', name: 'Dune Lemon', fruit: ['dunelemon', 'Dune Lemons'], ...early, sapling: 500, n: 7, sell: 24, line: 'One in the water bottle and the road is half as long.',
+      look: { crown: 'oval', tall: 0.8, wide: 0.54, leaf: [0x4f7f44, 0x669654, 0x86b06a], bark: 0x8e6848, bloom: 0xffffff, fruit: { shape: 'lemon', c: 0xffe03a, c2: 0x7a6a3a, r: 0.1, n: 15 } } },
+    { id: 'amber_date', world: 'sorn', name: 'Amber Date', fruit: ['amberdate', 'Amber Dates'], ...steady, sapling: 1050, n: 12, sell: 25, line: 'Whoever plants one plants it for the caravans. They always leave something back.',
+      look: { crown: 'palm', tall: 1.62, wide: 0.78, leaf: [0x6f8f3a, 0x88a848, 0xa2be5c], bark: 0xa67c54, bloom: 0xfff4cc, fruit: { shape: 'bunch', c: 0xffa02e, c2: 0xe0701e, r: 0.14, n: 6, glow: 0.2 } } },
+    { id: 'mirage_pomegranate', world: 'sorn', name: 'Mirage Pomegranate', fruit: ['miragepomegranate', 'Mirage Pomegranates'], ...rare, sapling: 2400, n: 4, sell: 152, line: 'From afar you think it is water. Close by you think it is treasure. It is better than both.',
+      look: { crown: 'umbrella', tall: 1.12, wide: 0.86, leaf: [0x2c8a8c, 0x3fa6a2, 0x6cc4ba], bark: 0x7c4c38, bloom: 0xff9a7a, fruit: { shape: 'crowned', c: 0xd8203e, c2: 0xffb060, r: 0.135, n: 11, glow: 0.12 } } },
+    // Vesper
+    { id: 'pip_lychee', world: 'vesper', name: 'Pip Lychee', fruit: ['piplychee', 'Pip Lychees'], ...early, sapling: 550, n: 9, sell: 20, line: 'The frogs know first. When they go quiet, bring a basket.',
+      look: { crown: 'poms', tall: 0.84, wide: 0.7, leaf: [0x5f9c34, 0x7ab544, 0x9ccc60], bark: 0x7c6a58, bloom: 0xfff6e0, fruit: { shape: 'crowned', c: 0xf0508a, c2: 0xffd0dc, r: 0.095, n: 16 } } },
+    { id: 'chime_mango', world: 'vesper', name: 'Chime Mango', fruit: ['chimemango', 'Chime Mangoes'], ...steady, sapling: 1150, n: 4, sell: 82, line: 'They knock together in the wind, and the whole terrace knows it is time.',
+      look: { crown: 'fan', tall: 1.2, wide: 0.84, leaf: [0x23705c, 0x2f8c6c, 0x4aa87e], bark: 0x6a7c5c, bloom: 0xffb8e0, fruit: { shape: 'drop', c: 0xff9a2a, c2: 0xf0524a, r: 0.13, n: 7 } } },
+    { id: 'choir_starfruit', world: 'vesper', name: 'Choir Starfruit', fruit: ['choirstarfruit', 'Choir Starfruit'], ...rare, sapling: 2500, n: 6, sell: 105, line: 'Hum to it while it grows. It does nothing for the fruit, but it is good manners.',
+      look: { crown: 'tiers', tall: 0.9, wide: 0.82, leaf: [0x6a4aa0, 0x8460ba, 0xa684d4], bark: 0x4c5a5c, bloom: 0xb8fff4, fruit: { shape: 'star', c: 0x6ff4e0, c2: 0xe8fff8, r: 0.13, n: 15, glow: 0.45 } } },
+    // Selene
+    { id: 'pocket_apricot', world: 'selene', name: 'Pocket Apricot', fruit: ['pocketapricot', 'Pocket Apricots'], ...early, sapling: 500, n: 6, sell: 27, line: 'Bred to fit the pocket of a pressure suit. Nobody has thought of a better reason.',
+      look: { crown: 'round', tall: 0.78, wide: 0.6, leaf: [0x6fb09a, 0x8ac8b0, 0xaee0ca], bark: 0xb4aca8, bloom: 0xffffff, fruit: { shape: 'plum', c: 0xff8a2c, c2: 0xffb868, r: 0.105, n: 14 } } },
+    { id: 'comet_cherry', world: 'selene', name: 'Comet Cherry', fruit: ['cometcherry', 'Comet Cherries'], ...steady, sapling: 1050, n: 10, sell: 29, line: 'Always two on a stalk. In low gravity they fall slowly enough to catch both.',
+      look: { crown: 'pads', tall: 0.98, wide: 0.8, leaf: [0xc8a8cc, 0xdcc0de, 0xf0dcf0], bark: 0x7c7480, bloom: 0xff9ac4, fruit: { shape: 'pair', c: 0xd81c40, c2: 0x6a5a60, r: 0.1, n: 14 } } },
+    { id: 'eclipse_orange', world: 'selene', name: 'Eclipse Orange', fruit: ['eclipseorange', 'Eclipse Oranges'], ...rare, sapling: 2400, n: 2, sell: 295, line: 'Dark for thirteen days. On the fourteenth, everybody comes out to look.',
+      look: { crown: 'spiral', tall: 0.72, wide: 0.86, leaf: [0x2c3a78, 0x3c4e94, 0x5a70b8], bark: 0xd4ccc8, bloom: 0xe0e8ff, fruit: { shape: 'plum', c: 0xffb02a, c2: 0xffe08a, r: 0.13, n: 13, glow: 0.2 } } },
+  ];
+  return {
+    TREES, size: 2,                                     // stands on so many beds each way, its trunk in the middle
+    most: 24,                                           // trees at one home, whatever beds are left: more would beat flying
+    away: 0.5,                                          // how much of a night it grows in, off its own world
+    move: 0.2,                                          // of the sapling's price, to set a grown tree elsewhere; it goes back to days - every
+    wood: { grown: 12, young: 2 },                      // from a tree that is felled
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = ORCHARD;
 // wilds.js: the kinds of wild land that lie beyond a world's made areas. Data only; game/land_wilds.js lays an area out from a row and a seed,
 // out of the pieces of game/land_pieces.js.
 //   first, last    the two halves of its name
@@ -63127,6 +63191,123 @@ const LandPieces = (() => {
   return { PIECES, GROWS, crop, modelOf };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = LandPieces;
+// orchard_rig.js: the fruit trees of content/orchard.js in clay, each in five states. Load it after land_pieces.js and before land_rig.js.
+//
+// A tree is put together from its row: a trunk, a crown (CROWNS), what hangs in it (FRUITS). Each state is a row in LandPieces.PIECES, so
+// the land draws, sorts, shades and walks round it as round any other tree: on 2 by 2 tiles, its trunk in the middle, and only that solid.
+//   OrchardRig.STATES              'sapling', 'young', 'grown', 'blossom', 'fruit'
+//   OrchardRig.stateOf(row, prog)  which of them a tree is in that has grown `prog` nights
+//   OrchardRig.pieceOf(id, state)  the name of its piece: LandRig.plan's things, P.place() and LandRig.picture take it
+// A new shape of crown is a function in CROWNS(k, L, c, bark, add): it builds with the kit and calls add(colour, place, radii) for a lump of
+// leaves; fruit and blossom sit on the lumps, where they can be seen. What bears them elsewhere returns the places. Without add: fronds, which keep their green in blossom.
+const OrchardRig = (() => {
+  'use strict';
+  const { sin, cos, min, max, PI, pow, sqrt, hypot } = Math, TAU = PI * 2, each = (n, f) => { for (let i = 0; i < n; i++) f(i); }, range = (n, f) => Array.from({ length: n }, (_, i) => f(i)), lerp = (a, b, t) => a + (b - a) * t;
+  const { M } = BldgRig.parts, clay = (c, g = 0.2, glow = 0) => M(c, 'clay', { g, j: 0.035, wear: 0.2, glow }), EYE = HallView.turned.eye, FRONT = PI / 4;   // the side of a tree that is seen
+  const mix = (a, b, t) => [16, 8, 0].reduce((n, s) => n | Math.round(lerp(a >> s & 255, b >> s & 255, t)) << s, 0);
+  const STATES = ['sapling', 'young', 'grown', 'blossom', 'fruit'];
+
+  // ── trunks and crowns; L is the tree's look, c its three leaf colours ───
+  const trunk = (k, bark, pts, r) => { k.tube(bark, pts, t => r * (1 - 0.35 * t) + r * 0.7 * pow(1 - t, 6), { n: 6, seg: 12 }); each(5, i => { const a = i / 5 * TAU + 0.4; k.tube(bark, [[cos(a) * r * 0.3, r * 1.2, sin(a) * r * 0.3], [cos(a) * r, r * 0.34, sin(a) * r], [cos(a) * r * 2, -0.05, sin(a) * r * 2]], t => r * 0.5 * (1 - t * 0.5), { n: 4, seg: 7 }); }); };
+  const arm = (k, bark, a, b, r = 0.055) => k.tube(bark, [a, [lerp(a[0], b[0], 0.6), lerp(a[1], b[1], 0.35), lerp(a[2], b[2], 0.6)], b], t => r * (1 - t * 0.45), { n: 4, seg: 8 });
+  const umbrella = (k, c, bark, add, y, R, n = 7) => { each(5, i => { const a = i / 5 * TAU + 0.5; arm(k, bark, [0, y - 0.42, 0], [cos(a) * R * 0.66, y - 0.03, sin(a) * R * 0.66], 0.045); }); add(c[1], [0, y + 0.06, 0], [R * 0.72, 0.15, R * 0.72]); each(n, i => { const a = i / n * TAU; add(c[i % 2], [cos(a) * R * 0.66, y + 0.02 * (i % 2), sin(a) * R * 0.66], [R * 0.38, 0.13, R * 0.38]); }); each(4, i => { const a = i * 1.6 + 0.3; add(c[1 + i % 2], [cos(a) * R * 0.28, y + 0.16 + i * 0.018, sin(a) * R * 0.28], [R * 0.37, 0.1, R * 0.35]); }); };
+  const CROWNS = {
+    round(k, L, c, bark, add) {
+      const H = L.tall, R = L.wide; trunk(k, bark, [[0, -0.05, 0], [0.03, H * 0.5, 0.01], [0, H + 0.3, 0]], 0.115); add(c[1], [0, H + R * 0.66, 0], [R * 0.84, R * 0.74, R * 0.84]);
+      each(6, i => { const a = i / 6 * TAU + 0.3; add(c[i % 2], [cos(a) * R * 0.62, H + R * (0.42 + 0.14 * (i % 2)), sin(a) * R * 0.62], [R * 0.5, R * 0.43, R * 0.5]); }); each(3, i => { const a = i / 3 * TAU + 1; add(c[1 + i % 2], [cos(a) * R * 0.34, H + R * 1.12, sin(a) * R * 0.34], [R * 0.46, R * 0.38, R * 0.46]); });
+    },
+    oval(k, L, c, bark, add) {
+      const H = L.tall, R = L.wide; trunk(k, bark, [[-0.02, -0.05, 0], [0.03, H * 0.5, 0], [0, H + 0.5, 0]], 0.09); add(c[1], [0, H + R * 1.15, 0], [R * 0.86, R * 1.3, R * 0.86]);
+      each(8, i => { const a = i * 2.4, t = i / 7; add(c[i % 3 === 2 ? 2 : i % 2], [cos(a) * R * 0.55 * (1 - t * 0.35), H + R * (0.35 + 1.45 * t), sin(a) * R * 0.55 * (1 - t * 0.35)], [R * 0.5, R * 0.48, R * 0.5]); }); add(c[2], [0.03, H + R * 2.2, 0.02], [R * 0.4, R * 0.42, R * 0.4]);
+    },
+    cone(k, L, c, bark, add) {
+      const H = L.tall, R = L.wide; trunk(k, bark, [[0, -0.05, 0], [0.02, H * 0.5, 0], [0, H + 0.6, 0]], 0.1);
+      each(4, i => { const r = R * (1 - i * 0.23), y = H + i * 0.34; each(7 - i, j => { const a = j / (7 - i) * TAU + i * 0.5; add(c[min(2, (i + j % 2) >> 1)], [cos(a) * r * 0.62, y, sin(a) * r * 0.62], [r * 0.4, 0.17, r * 0.4]); }); add(c[min(2, i)], [0, y + 0.1, 0], [r * 0.66, 0.24, r * 0.66]); }); add(c[2], [0, H + 1.4, 0], [0.13, 0.22, 0.13]);
+    },
+    // A dome from which long boughs hang nearly to the ground.
+    weeping(k, L, c, bark, add) {
+      const H = L.tall, R = L.wide; trunk(k, bark, [[0.05, -0.05, 0], [-0.07, H * 0.4, 0.03], [0.02, H + 0.2, 0]], 0.11); add(c[1], [0, H + 0.34, 0], [R * 0.72, 0.34, R * 0.72]); add(c[2], [0.04, H + 0.56, 0.03], [R * 0.44, 0.2, R * 0.44]);
+      each(26, i => { const a = i * 2.4, q = i % 3, r = R * (0.84 + 0.2 * (i % 4) / 3), low = H * (0.3 + 0.1 * (i * 2 % 5)), x = cos(a), z = sin(a), o = k.rnd() * 6, pts = [[x * R * 0.25, H + 0.4, z * R * 0.25], [x * r * 0.78, H + 0.34, z * r * 0.78], [x * r * 1.04, H - 0.06, z * r * 1.04], [x * r * 1.06, low, z * r * 1.06]]; k.tube(clay(c[q]), pts, t => (0.125 - 0.05 * t) * (0.78 + 0.3 * Math.abs(sin(o + t * 11))), { n: 7, seg: 8 }); });
+      return range(24, i => { const a = FRONT + (i - 11.5) * 0.17, t = [0, 2, 1][(i >> 1) % 3], r = R * [0.98, 1.1, 1.12][t] + 0.07; return [cos(a) * r, H + [0.24, -0.1, -0.46][t], sin(a) * r]; });
+    },
+    // Flat cushions on bent arms, as a gardener with much time would clip them.
+    pads(k, L, c, bark, add) {
+      const H = L.tall, R = L.wide; trunk(k, bark, [[0.08, -0.05, 0.02], [-0.1, H * 0.36, 0], [0.09, H * 0.75, 0.02], [0, H + 0.66, 0]], 0.115);
+      [[0.8, 0.42, 0.4], [3.2, 0.66, 0.42], [5.1, 0.34, 0.4], [1.9, 0.16, 0.36], [4.1, 0.02, 0.34]].forEach(([a, y, s], i) => { const x = cos(a) * R * 0.72, z = sin(a) * R * 0.72; arm(k, bark, [0, H * 0.72 + y * 0.5, 0], [x, H + y, z], 0.06); add(c[i % 2], [x, H + y + 0.07, z], [s * R * 1.35, 0.17, s * R * 1.35]); add(c[1 + i % 2], [x + 0.02, H + y + 0.19, z + 0.02], [s * R * 0.85, 0.12, s * R * 0.85]); }); add(c[1], [0, H + 0.82, 0], [R * 0.58, 0.19, R * 0.58]); add(c[2], [0.02, H + 0.96, 0.02], [R * 0.36, 0.13, R * 0.36]);
+    },
+    umbrella(k, L, c, bark, add) { const H = L.tall; trunk(k, bark, [[-0.07, -0.05, 0], [0.08, H * 0.45, 0.02], [0, H + 0.1, 0]], 0.095); umbrella(k, c, bark, add, H + 0.42, L.wide, 8); },
+    tiers(k, L, c, bark, add) { const H = L.tall, R = L.wide; trunk(k, bark, [[0.05, -0.05, 0], [-0.05, H * 0.6, 0], [0.02, H + 1.15, 0]], 0.1); umbrella(k, c, bark, add, H + 0.22, R, 8); umbrella(k, c, bark, add, H + 0.78, R * 0.74, 6); umbrella(k, c, bark, add, H + 1.26, R * 0.44, 5); },
+    // Balls of leaves on a candlestick of arms.
+    poms(k, L, c, bark, add) {
+      const H = L.tall, R = L.wide; trunk(k, bark, [[0.03, -0.05, 0], [-0.03, H * 0.5, 0], [0, H + 0.45, 0]], 0.11); [[0.785, 0.16, 0.36], [2.05, 0.48, 0.34], [3.3, 0.26, 0.36], [4.5, 0.56, 0.33], [5.7, 0.34, 0.35]].forEach(([a, y, s], i) => { const x = cos(a) * R * 0.74, z = sin(a) * R * 0.74; arm(k, bark, [0, H * 0.62 + y * 0.3, 0], [x, H + y, z], 0.065); add(c[i % 2], [x, H + y + 0.1, z], [s, s * 0.92, s]); add(c[1 + i % 2], [x + 0.03, H + y + 0.27, z + 0.03], [s * 0.6, s * 0.5, s * 0.6]); }); add(c[1], [0, H + 0.86, 0], [0.4, 0.37, 0.4]); add(c[2], [0.03, H + 1.06, 0.03], [0.25, 0.2, 0.25]);
+    },
+    // Fronds from one point, and the fruit in bunches under them.
+    palm(k, L, c, bark) {
+      const H = L.tall, R = L.wide; k.tube(bark, [[-0.07, -0.05, 0], [0.05, H * 0.5, 0], [0, H, 0]], t => 0.115 - 0.03 * t + 0.016 * Math.abs(sin(t * 24)) + 0.06 * pow(1 - t, 7), { n: 13, seg: 12 }); k.blob(bark, [0, H, 0], [0.15, 0.13, 0.15]);
+      each(11, i => { const a = i / 11 * TAU + 0.2, l = R * (1 + 0.12 * (i % 2)), up = 0.16 + 0.2 * (i % 2), x = cos(a), z = sin(a); k.tube(clay(c[i % 3]), [[x * 0.04, H + 0.04, z * 0.04], [x * l * 0.45, H + up, z * l * 0.45], [x * l * 0.88, H + up * 0.5, z * l * 0.88], [x * l * 1.1, H - 0.22, z * l * 1.1]], t => 0.15 * sin(0.25 + t * 2.75), { n: 5, seg: 9, b: 0.28, up: [0, 1, 0] }); });
+      return [0, 1, -1, 2, -2, 3].map((q, i) => { const a = 0.2 + (q + 0.5) / 11 * TAU, r = R * (i % 2 ? 0.66 : 0.78); return [cos(a) * r, H + (i % 2 ? 0.06 : -0.04), sin(a) * r]; });   // in the gaps between the fronds, out in the light
+    },
+    // Broad paddles standing up and falling outward; the fruit hangs out between them on long stalks.
+    fan(k, L, c, bark) {
+      const H = L.tall, R = L.wide, out = []; trunk(k, bark, [[0.03, -0.05, 0], [-0.04, H * 0.5, 0], [0, H, 0]], 0.13);
+      const ring = (n, l, up, fall, w, q, off) => each(n, i => { const a = i / n * TAU + off, x = cos(a), z = sin(a); k.tube(clay(c[(i % 2 + q) % 3]), [[x * 0.05, H - 0.04, z * 0.05], [x * l * 0.4, H + up, z * l * 0.4], [x * l * 0.8, H + up * 0.9, z * l * 0.8], [x * l * 1.06, H + up * 0.9 - fall, z * l * 1.06]], t => w * sin(0.3 + t * 2.6), { n: 5, seg: 9, b: 0.3, up: [0, 1, 0] }); });
+      ring(8, R * 1.05, 0.24, 0.42, 0.23, 0, 0); ring(7, R * 0.82, 0.5, 0.26, 0.21, 1, 0.4); ring(5, R * 0.5, 0.78, 0.1, 0.16, 1, 0.1);
+      each(8, i => { const a = FRONT + (i - 3.5) * 0.5, r = R * (i % 2 ? 0.82 : 1.08), y = H + (i % 2 ? 0.44 : 0.06), x = cos(a) * r, z = sin(a) * r; k.tube(bark, [[0, H, 0], [x * 0.7, y + 0.24, z * 0.7], [x, y + 0.14, z]], 0.022, { n: 4, seg: 6 }); out.push([x, y, z]); }); return out;
+    },
+    // One long cushion that winds down round the trunk.
+    spiral(k, L, c, bark, add) { const H = L.tall, R = L.wide; trunk(k, bark, [[0, -0.05, 0], [0.02, H, 0], [0, H + 1.3, 0]], 0.1); each(19, i => { const t = i / 18, a = FRONT - 0.5 + t * 13.4, r = R * 0.72 * (1 - t * 0.82), s = R * (0.4 - 0.16 * t); add(c[t > 0.75 ? 2 : i % 2], [cos(a) * r, H + 0.02 + t * 1.3, sin(a) * r], [s, s * 0.52, s]); }); add(c[2], [0, H + 1.46, 0], [0.13, 0.17, 0.13]); },
+  };
+
+  // ── fruit, its middle at 0, 0, 0, hanging down; r: how large ────────────
+  const ball = (k, s, p, r, o) => k.blob(s, p, typeof r === 'number' ? [r, r, r] : r, { u: 7, v: 10, ...o }), stalk = (k, F, y, r = 0.3) => k.tube(clay(F.c2), [[0, y, 0], [F.r * 0.12, y + F.r * 0.6, 0]], F.r * r * 0.5, { seg: 5 });
+  const FRUITS = {
+    plum(k, F, s) { ball(k, s, [0, 0, 0], [F.r * 0.92, F.r * 1.08, F.r * 0.92]); ball(k, clay(F.c2), [F.r * 0.1, F.r * 0.64, F.r * 0.5], F.r * 0.36, { u: 5, v: 8 }); },
+    apple(k, F, s) { const r = F.r; k.lathe(s, [0, 0, 0], [[0, -r * 0.8], [r * 0.5, -r * 0.9], [r * 0.92, -r * 0.35], [r, r * 0.2], [r * 0.72, r * 0.74], [r * 0.3, r * 0.8], [0, r * 0.58]], { seg: 12 }); stalk(k, F, r * 0.6); },
+    pear(k, F, s) { const r = F.r; k.lathe(s, [0, 0, 0], [[0, -r], [r * 0.6, -r * 0.92], [r * 0.95, -r * 0.4], [r * 0.86, r * 0.1], [r * 0.5, r * 0.62], [r * 0.36, r * 1.05], [0, r * 1.25]], { seg: 12 }); stalk(k, F, r * 1.2); },
+    lemon(k, F, s) { const r = F.r; k.lathe(s, [0, 0, 0], [[0, -r * 1.3], [r * 0.24, -r * 1.12], [r * 0.78, -r * 0.6], [r * 0.92, 0], [r * 0.78, r * 0.6], [r * 0.24, r * 1.1], [0, r * 1.2]], { seg: 12 }); },
+    drop(k, F, s) { const r = F.r; k.lathe(s, [0, 0, 0], [[0, -r * 1.5], [r * 0.62, -r * 1.32], [r * 0.94, -r * 0.7], [r * 0.8, 0.05 * r], [r * 0.5, r * 0.7], [0, r]], { seg: 12 }); ball(k, clay(F.c2), [r * 0.06, r * 0.1, r * 0.42], [r * 0.44, r * 0.66, r * 0.44], { u: 5, v: 8 }); },
+    // small ones side by side; a bunch is the same, longer
+    berries(k, F, s) { each(6, i => { const a = i * 2.4, q = i ? F.r * 0.62 : 0; ball(k, i % 3 === 2 ? clay(F.c2, 0.3, F.glow) : s, [cos(a) * q, -F.r * 0.22 * i + F.r * 0.4, sin(a) * q], F.r * 0.56, { u: 5, v: 8 }); }); },
+    bunch(k, F, s) { k.tube(clay(F.c2), [[0, F.r * 2, 0], [0, 0, 0]], F.r * 0.2, { seg: 6 }); each(17, i => { const t = i / 16, a = i * 2.4, q = F.r * (0.35 + 0.72 * sin(0.4 + t * 2.4)); ball(k, i % 4 ? s : clay(F.c2), [cos(a) * q, F.r * (1.3 - 3.1 * t), sin(a) * q], [F.r * 0.4, F.r * 0.52, F.r * 0.4], { u: 5, v: 7 }); }); },
+    pair(k, F, s) { const r = F.r; for (const q of [-1, 1]) { ball(k, s, [q * r * 0.85, -r * 0.3 * q, -q * r * 0.85], r * 0.86); k.tube(clay(F.c2), [[q * r * 0.85, r * 0.5, -q * r * 0.85], [0, r * 2, 0]], r * 0.13, { seg: 5 }); } },
+    crowned(k, F, s) { const r = F.r; ball(k, s, [0, 0, 0], r, { u: 8, v: 12 }); each(5, i => { const a = i / 5 * TAU; k.tube(clay(F.c2), [[cos(a) * r * 0.2, -r * 0.85, sin(a) * r * 0.2], [cos(a) * r * 0.46, -r * 1.42, sin(a) * r * 0.46]], t => r * 0.2 * (1 - t * 0.6), { seg: 5 }); }); },
+    star(k, F, s) { const r = F.r, [a, b] = [[0.7071, 0, -0.7071], [0, 1, 0]]; each(5, i => { const t = i / 5 * TAU + PI / 2, d = [a[0] * cos(t), b[1] * sin(t), a[2] * cos(t)]; k.tube(s, [[0, 0, 0], d.map(v => v * r * 1.3)], q => r * 0.52 * (1 - q * 0.62), { seg: 7 }); }); ball(k, clay(F.c2, 0.3, F.glow), [r * 0.3, r * 0.1, r * 0.3], r * 0.36, { u: 5, v: 7 }); },
+    // a dark skin that has burst, and what glows in it
+    ember(k, F, s) { const r = F.r; k.lathe(clay(F.c2, 0.35), [0, 0, 0], [[0, -r], [r * 0.7, -r * 0.8], [r, -r * 0.2], [r * 0.82, r * 0.42], [r * 0.34, r * 0.9], [0, r * 1.25]], { seg: 12 }); each(5, i => { const a = FRONT + (i - 2) * 0.72; k.tube(s, range(5, j => { const t = j / 4, q = sin(0.5 + t * 2) * r * 0.99; return [cos(a + 0.12 * sin(j * 2)) * q, lerp(-r * 0.72, r * 0.62, t), sin(a + 0.12 * sin(j * 2)) * q]; }), r * 0.13, { n: 2, seg: 5 }); }); },
+  };
+
+  // Places on the lumps where something can be seen from the front, as far from each other as they can be.
+  function places(lumps, n) {
+    const all = []; lumps.forEach(([p, r], m) => each(26, i => {
+      const y = 0.72 - 1.3 * (i + 0.5) / 26, a = i * 2.4 + m, q = sqrt(1 - y * y), d = [cos(a) * q, y, sin(a) * q]; if (d[0] * EYE[0] + d[1] * EYE[1] + d[2] * EYE[2] < 0.05) return; const at = d.map((v, j) => p[j] + v * r[j] * 1.04);
+      if (!lumps.some(([o, s]) => o !== p && hypot(...at.map((v, j) => (v - o[j]) / s[j])) < 1.02)) all.push(at);
+    }));
+    const out = []; let far = all.map(p => 9 - p[0] * EYE[0] - p[2] * EYE[2]); while (out.length < n && all.length) { let b = 0; far.forEach((d, i) => { if (d > far[b]) b = i; }); if (out.length && far[b] < 0.02) break; const p = all[b]; out.push(p); far = all.map((q, i) => min(out.length > 1 ? far[i] : 99, hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]))); } return out;
+  }
+  const bloom = (k, c, [x, y, z], r) => { each(5, i => { const a = i / 5 * TAU; k.blob(clay(c), [x + cos(a) * r * 0.66, y + 0.02, z + sin(a) * r * 0.66], [r * 0.5, r * 0.36, r * 0.5], { u: 4, v: 7 }); }); k.blob(clay(0xf0b43c), [x, y + r * 0.3, z], [r * 0.36, r * 0.3, r * 0.36], { u: 4, v: 7 }); };
+
+  const sapling = (k, L, bark) => {
+    k.blob(clay(0x6a4634), [0, 0, 0], [0.24, 0.07, 0.24], { n: 0.2 }); k.tube(clay(0xc49a64), [[-0.12, -0.05, -0.1], [-0.1, 0.66, -0.09]], 0.026, { seg: 6 }); k.tube(bark, [[0, -0.05, 0], [0.03, 0.3, 0.01], [0, 0.56, 0]], t => 0.042 * (1 - t * 0.4), { n: 4, seg: 7 }); k.tube(clay(0xe8dcc0), [[-0.13, 0.4, -0.1], [0.03, 0.42, 0.04]], 0.02, { seg: 5 });
+    each(7, i => { const a = i * 2.4 + 0.5, y = 0.3 + i * 0.05, l = 0.25 - i * 0.012; k.tube(clay(L.leaf[i % 3]), [[0, y, 0], [cos(a) * l * 0.6, y + 0.11, sin(a) * l * 0.6], [cos(a) * l, y + 0.07, sin(a) * l]], t => 0.075 * sin(0.35 + t * 2.5), { n: 4, seg: 7, b: 0.45, up: [0, 1, 0] }); });
+  };
+  function draw(k, L, state) {
+    const bark = clay(L.bark, 0.15), F = L.fruit; if (state === 'sapling') return sapling(k, L, bark);
+    const fronds = CROWNS[L.crown].length < 5, c = state === 'blossom' && !fronds ? L.leaf.map((v, i) => mix(v, L.bloom, [0, 0.12, 0.8][i])) : L.leaf, s = state === 'young' ? 0.6 : 1;
+    k.within([[0, 0, 0], [s, 0, 0], [0, s, 0], [0, 0, s]], () => {
+      const lumps = [], add = (col, p, r) => { lumps.push([p, r]); k.blob(clay(col), p, r, { n: 0.12, f: 1.5, u: 10, v: 15 }); }, own = CROWNS[L.crown](k, L, c, bark, add); if (state !== 'fruit' && state !== 'blossom') return;
+      if (state === 'blossom') { const at = fronds ? own.flatMap(([x, y, z]) => range(3, i => [x + 0.09 * cos(i * 2.1), y + 0.1 - 0.1 * i, z + 0.09 * sin(i * 2.1)])) : own ? own.concat(places(lumps, 10)) : places(lumps, 30); return at.forEach(p => bloom(k, L.bloom, p, 0.105)); }
+      const at = own || places(lumps, F.n), skin = clay(F.c, 0.55, F.glow || 0), seen = at.filter(p => p[0] * EYE[0] + p[2] * EYE[2] > -0.35); (own && seen.length > F.n ? range(F.n, i => seen[Math.floor(i * seen.length / F.n)]) : seen).forEach(p => k.at(p, () => FRUITS[F.shape](k, F, skin)));
+    });
+  }
+
+  const pieceOf = (id, state) => id + '_' + state, stateOf = ({ days, every }, prog) => prog >= days ? 'fruit' : prog < (days - every) * 0.45 ? 'sapling' : prog < days - every ? 'young' : prog >= days - 1 ? 'blossom' : 'grown';
+  for (const { id, world, look: L } of ORCHARD.TREES) for (const state of STATES) {
+    const s = { sapling: 0, young: 0.6 }[state] ?? 1;
+    LandPieces.PIECES[pieceOf(id, state)] = { size: [2, 2], mid: 1, girth: s ? 0.2 : 0.1, high: max(0.5, s), worn: 0, dust: world === 'dusk' ? 0.75 : 0, ...(s && { crown: [(L.tall + L.wide) * s, L.wide * s] }), draw: k => draw(k, L, state) };
+  }
+  return { STATES, CROWNS, FRUITS, stateOf, pieceOf };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = OrchardRig;
 // land_rig.js — open land under the turned camera of hall_view.js: its ground, and everything that stands on it, built in code.
 //
 // A stretch of land is plain data (tools/world_demo/patch.js shows one). plan(def) turns it into what walking, taps and the
