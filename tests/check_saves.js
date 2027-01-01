@@ -172,7 +172,38 @@ function world() {
   };
 }
 
+// Docking saves by itself: dock at a station and at a held outpost, reload without SAVE, and the run is as docked.
+// (Headless saveGame refuses, so a stand-in writes; the gates of the real one are held by the selfTest.)
+function docking() {
+  const bad = [], box = new Map(), real = G.saveGame;
+  G._storeOverride = { getItem: k => box.has(k) ? box.get(k) : null, setItem: (k, v) => box.set(k, String(v)), removeItem: k => box.delete(k) };
+  G.saveGame = () => { const at = G.saveBerth(); if (!at) return false; G.state.savePoint = at; return G.writeSlot(1, G.serializeGame()); };
+  G.init(); G.state.titleOpen = false;
+  const outpost = G.state.outposts.find(o => o.owner !== "player");
+  G.captureOutpost(outpost);
+  const dock = (what, open) => {
+    box.clear(); G.state.docked = false; G.state.credits = 6500; G.state.ore = { iron: { count: 7 } }; open();
+    const s = G.state, as = [s.credits, JSON.stringify(s.ore), s.ships.length, s.outposts.filter(o => o.owner === "player").length];
+    const data = G.readSlot(1);
+    if (!data) return bad.push(what + ": nothing saved");
+    G.init(); G.applySaveData(data);
+    const now = [G.state.credits, JSON.stringify(G.state.ore), G.state.ships.length, G.state.outposts.filter(o => o.owner === "player").length];
+    if (JSON.stringify(now) !== JSON.stringify(as)) bad.push(what + ": docked with " + as + ", loaded " + now);
+    G.state.titleOpen = false;
+  };
+  dock("station", () => G.openDock(G.state.homeStationId));
+  dock("outpost", () => G.openOutpostDock(outpost.id));
+  G.saveGame = real; delete G._storeOverride;
+  return bad;
+}
+
 let failed = 0;
+{
+  const bad = docking();
+  console.log((bad.length ? "FAIL   " : "GREEN  ") + "docking saves");
+  for (const b of bad) console.log("       " + b);
+  failed += bad.length;
+}
 {
   const now = world(), bad = [...new Set([...Object.keys(WORLD), ...Object.keys(now)])].filter(k => WORLD[k] !== now[k]);
   console.log((bad.length ? "FAIL   " : "GREEN  ") + "world of a new game");

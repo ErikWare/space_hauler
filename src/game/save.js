@@ -567,6 +567,11 @@ Object.assign(GAME, {
     if (this._leaving || this._vn) return false;
     return this.saveGame();
   },
+  // Docking banks the run by itself, the same way as hiding the app. `said`: the last message from before
+  // the docking; if docking raised one (a fee, a pay) it stays, as only the latest shows while docked.
+  saveOnDock(said) {
+    if (this.saveOnHide() && toasts[toasts.length - 1] === said) toast("SAVED — " + this.state.savePoint.name, "#7bd88f", 2);
+  },
   // The SAVE button action (dock header + planet HUD chip): bank the run at the
   // current berth and tell the player where their respawn now is.
   saveAtBerth() {

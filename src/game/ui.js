@@ -86,6 +86,7 @@ Object.assign(GAME, {
   openDock(stationId) {
     const s = this.state;
     if (s.docked) return;
+    const said = toasts[toasts.length - 1];
     s.docked = true; s.dockKind = "station"; s.outpostDockId = null; s.lamps = 0; this.countCredits(); s.trip.home = s.timePlayed;
     s.dockTab = "loadout"; s.dockStationId = stationId;
     s.vx = s.vy = 0; s.holdT = 0; s.charge = 0; s.thrusting = false; input.ax = input.ay = 0;
@@ -108,6 +109,7 @@ Object.assign(GAME, {
     if (this.checkTutorSpecialDock) this.checkTutorSpecialDock();
     if (!STATION_ROOM.enter(s)) this._openTab("loadout");
     AUDIO.play("dock");
+    this.saveOnDock(said);   // before a homecoming scene: none saves while it is open
     if (stationId === s.homeStationId) {
       this._vnMaybeAct2();         // the homecoming of a mercenary
       this._storyMaybePending();   // safety net: a story quest still owed after a reload
@@ -121,6 +123,7 @@ Object.assign(GAME, {
     if (s.docked) return;
     const o = this.outpostById(outpostId);
     if (!o || o.owner !== "player") return;
+    const said = toasts[toasts.length - 1];
     s.docked = true; s.dockKind = "outpost"; s.outpostDockId = outpostId; s.lamps = 0; this.countCredits(); s.trip.home = s.timePlayed;
     s.dockTab = "loadout";
     s.vx = s.vy = 0; s.holdT = 0; s.charge = 0; s.thrusting = false; input.ax = input.ay = 0;
@@ -133,6 +136,7 @@ Object.assign(GAME, {
     if (this.settlePiracyDock) this.settlePiracyDock("outpost", o.x, o.y);
     this._openTab("loadout");
     AUDIO.play("dock");
+    this.saveOnDock(said);
   },
   dockedOutpost() {
     const s = this.state;
