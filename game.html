@@ -44448,6 +44448,7 @@ Object.assign(GAME, {
       seedBag: s.seedBag || {},                 // seeds travel with the ship
       questState: s.questState || null,         // City Hall jobs (active + offers)
       overworld: s.overworld || {},             // walkable surface diffs (game/overworld.js)
+      picked: s.picked || {},                   // fruits picked at least once: orders ask for them (game/overworld.js)
       gates: s.gates || {},                     // jump gates that are fixed, by world (game/overworld.js)
       tools: s.tools || null,                   // farm tool levels, shared by all worlds (game/overworld.js)
       landZoom: s.landZoom || 1,                // how close open land is seen, 0.6 to 1.25 (game/overworld.js)
@@ -44720,6 +44721,7 @@ Object.assign(GAME, {
     if (data.seedBag && typeof data.seedBag === "object") s.seedBag = data.seedBag;
     if (data.questState && typeof data.questState === "object") s.questState = data.questState;
     if (data.overworld && typeof data.overworld === "object") s.overworld = data.overworld;
+    s.picked = data.picked && typeof data.picked === "object" ? data.picked : {};   // absent in older saves: none
     s.gates = data.gates && typeof data.gates === "object" ? data.gates : {};   // absent in older saves: all broken
     s.tools = data.tools || null;   // absent in older saves: overworld.js works them out on landing
     s.landZoom = data.landZoom || 1;   // absent in older saves
@@ -63398,7 +63400,7 @@ const OrchardRig = (() => {
   const pieceOf = (id, state) => id + '_' + state, stateOf = ({ days, every }, prog) => prog >= days ? 'fruit' : prog < (days - every) * 0.45 ? 'sapling' : prog < days - every ? 'young' : prog >= days - 1 ? 'blossom' : 'grown';
   for (const { id, world, look: L } of ORCHARD.TREES) for (const state of STATES) {
     const s = { sapling: 0, young: 0.6 }[state] ?? 1;
-    LandPieces.PIECES[pieceOf(id, state)] = { size: [2, 2], mid: 1, girth: s ? 0.2 : 0.1, high: max(0.5, s), worn: 0, dust: world === 'dusk' ? 0.75 : 0, ...(s && { crown: [(L.tall + L.wide) * s, L.wide * s] }), draw: k => draw(k, L, state) };
+    LandPieces.PIECES[pieceOf(id, state)] = { size: [2, 2], mid: 1, in: 38, stem: 1, girth: s ? 0.2 : 0.1, high: max(0.5, s), worn: 0, dust: world === 'dusk' ? 0.75 : 0, ...(s && { crown: [(L.tall + L.wide) * s, L.wide * s] }), draw: k => draw(k, L, state) };
   }
   return { STATES, CROWNS, FRUITS, stateOf, pieceOf };
 })();
@@ -63437,6 +63439,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = OrchardRig
 //         place([{ key, id, x, y, o }], bare)    all that stands there now and may change; returns the same as things, by key. What only
 //                         covers the ground (walk) is gone from under it, and from the tiles [x, y] of bare
 //         road(x, y)      whether a road lies there, rather than a small path
+//         stem(x, y)      a tile one may walk over with a trunk at its corner (a piece with `stem`): open to the way finder, its shape is not
 //         kept            pictures somebody else draws here (land_vault.js), held as long as the land's own
 //         thing(id, x, y, o)   where a piece would stand: its tiles x0 y0 x1 y1, box, door, and at, where its picture is drawn
 //   What turns on a model (its `turn`) turns in the plane of its front; side: 1 in that of its right side; hand: 1: by the angle `by` of the picture, which the game sets.
@@ -63546,13 +63549,13 @@ const LandRig = (() => {
     const tall = new Map(), post = t => { if (t.P.walk || !(t.P.crown || t.box.high >= 0.7)) return; const k = spot(floor((t.x0 + t.x1) / 2), floor((t.y0 + t.y1) / 2)); if (!tall.has(k)) tall.set(k, []); tall.get(k).push(t); }; things.forEach(post);
     const now = new Uint8Array(w * h), held_ = new Map(), P = {
       def, open: !def.cave, w, h, top, stairs, crag, rock, mist: (x, y) => def.cave ? 0 : clamp((max(-x, -y, x - w, y - h) - 4) / (rim - 4), 0, 1), gaze: (x, y) => { const o = def.outlook, k = o && hypot(x - o[0], y - o[1]) < o[2]; return { up: k ? o[4] : def.peaks ? 160 * clamp((17 - min(y, x + 8)) / 14, 0, 1) : 0, zoom: k ? o[3] : 1.25 }; }, falls: (def.falls || []).map(([x0, x1, y, low, high]) => ({ x0, x1, y, low, high })), view: V, turned: true, x: 0, y: 0, see: floor_.see, spot: floor_.spot, rise, upper, wet, bridge, deck, planks: (x, y) => code(x, y) === 'p', things, finds,
-      solid: (x, y) => !inside(x, y) || !!solid[i(x, y)] || !!now[i(x, y)], shapes: (x, y) => inside(x, y) ? held_.get(i(x, y)) || stands.get(i(x, y)) : null, bare: (x, y) => inside(x, y) && !solid[i(x, y)], pace: 1.2, ground: (x, y) => inside(x, y) ? kind[i(x, y)] : 'cliff', road: (x, y) => roads(x + 0.5, y + 0.5, 0), zoom: 1.25, start: def.start, drift, sight: { x0: min(...xs), x1: max(...xs), y0: min(...ys), y1: max(...ys) }, bounds: { x0: V.to(-rim * T, (h + rim) * T).x, x1: V.to((w + rim) * T, -rim * T).x, y0: V.to(-rim * T, -rim * T, top).y, y1: V.to((w + rim) * T, (h + rim) * T).y },
+      solid: (x, y) => !inside(x, y) || !!solid[i(x, y)] || !!now[i(x, y)], stem: (x, y) => inside(x, y) && !now[i(x, y)] && held_.has(i(x, y)), shapes: (x, y) => inside(x, y) ? held_.get(i(x, y)) || stands.get(i(x, y)) : null, bare: (x, y) => inside(x, y) && !solid[i(x, y)], pace: 1.2, ground: (x, y) => inside(x, y) ? kind[i(x, y)] : 'cliff', road: (x, y) => roads(x + 0.5, y + 0.5, 0), zoom: 1.25, start: def.start, drift, sight: { x0: min(...xs), x1: max(...xs), y0: min(...ys), y1: max(...ys) }, bounds: { x0: V.to(-rim * T, (h + rim) * T).x, x1: V.to((w + rim) * T, -rim * T).x, y0: V.to(-rim * T, -rim * T, top).y, y1: V.to((w + rim) * T, (h + rim) * T).y },
       // What comes and goes: place([{ key, id, x, y, o }]) says all that stands there now, on top of the land's own things, and returns
       // each as a thing by its key. What did not change stays the very same object.
       placed: new Map(), bared: new Set(), kept: [], laid: '', version: 0, thing: thingOf, place(list, bare = []) {
         const was = P.placed, next = new Map(), row = new Set(list.filter(q => PIECES[q.id].joins).map(q => q.id + spot(q.x, q.y))); let change = false;
         for (const { key, id, x, y, o = {} } of list) { const J = PIECES[id].joins, many = J ? [[1, 0], [-1, 0], [0, 1], [0, -1]].reduce((m, [a, b], k) => m + (row.has(id + spot(x + a, y + b)) << k), 0) : o.kind !== undefined ? o.kind : floor(rand(spot(x, y), 7) * (PIECES[id].many || 1)), old = was.get(key); if (old && old.id === id && old.X === x && old.Y === y && old.many === many && old.q === (o.turn ? 1 : 0)) { next.set(key, old); continue; } next.set(key, Object.assign(thingOf(id, x, y, o, many), { X: x, Y: y, key })); change = true; }
-        const open = bare.join(' '); if (open !== P.laid) { P.laid = open; change = true; } if (!change && next.size === was.size) return was; P.placed = next; P.version++; { const off = new Set(bare.map(q => spot(...q))); for (const t of next.values()) if (!t.P.walk) for (let v = t.y0; v < t.y1; v++) for (let u = t.x0; u < t.x1; u++) off.add(spot(u, v)); P.bared = new Set(off.size ? things.filter(t => t.P.walk && off.has(spot(t.x0, t.y0))) : []); } now.fill(0); held_.clear(); tall.clear(); things.forEach(post); for (const t of next.values()) { post(t); if (!t.P.walk) { const s = shapeOf(t); each(t, k => { now[k] = 1; held_.set(k, s); }); } } return next;
+        const open = bare.join(' '); if (open !== P.laid) { P.laid = open; change = true; } if (!change && next.size === was.size) return was; P.placed = next; P.version++; { const off = new Set(bare.map(q => spot(...q))); for (const t of next.values()) if (!t.P.walk) for (let v = t.y0; v < t.y1; v++) for (let u = t.x0; u < t.x1; u++) off.add(spot(u, v)); P.bared = new Set(off.size ? things.filter(t => t.P.walk && off.has(spot(t.x0, t.y0))) : []); } now.fill(0); held_.clear(); tall.clear(); things.forEach(post); for (const t of next.values()) { post(t); if (!t.P.walk) { const s = shapeOf(t); each(t, k => { now[k] = t.P.stem ? 0 : 1; held_.set(k, s); }); } } return next;
       },
       // f for whatever may throw its shadow on this tile, until f says true
       shades(x, y, f) { for (let v = y - 5; v <= y + 5; v++) for (let u = x - 5; u <= x + 5; u++) { const q = tall.get(spot(u, v)); if (q) for (const t of q) if (f(t)) return true; } return false; },
@@ -63731,8 +63734,15 @@ const LandRig = (() => {
     }
     function down(t) { const q = things.get(t); if (!q) return; things.delete(t); for (const [set, v] of q.own) set.delete(v); cells(q, K => { const l = heap.get(K), k = l.indexOf(q); if (k >= 0) l.splice(k, 1); }); touch(q.at); if (q.dark) touch(q.dark); }
     let version = P.version, shown_ = P.placed; for (const t of [...P.things, ...P.placed.values()]) { yield; if (!P.bared.has(t) && !(yield* rising(t))) return null; }
+    // A fruit tree in a new state: its picture is made a little at a time, and until it is there the old one stays. By key: { t, job, was }.
+    const turning = new Map(), show = t => { const q = things.get(t); touch(q.at); if (q.dark) touch(q.dark); };
+    function ripen(ms) { const t0 = performance.now(); for (const [key, { t, job, was }] of turning) for (;;) { const r = job.next(); if (r.done) { turning.delete(key); if (was) down(was); if (r.value) show(t); } if (performance.now() - t0 >= ms) return; if (r.done) break; } }
     // What came or went since the last picture.
-    function sync() { if (version === P.version) return; version = P.version; const now = new Set(P.placed.values()); for (const t of shown_.values()) if (!now.has(t)) down(t); for (const t of P.things) if (P.bared.has(t)) down(t); else if (t.P.walk) now.add(t); for (const t of now) if (!things.has(t) && up(t)) { const q = things.get(t); touch(q.at); if (q.dark) touch(q.dark); } shown_ = P.placed; dots.fill(-1); }
+    function sync() {
+      if (version === P.version) return void (turning.size && ripen(1.5)); version = P.version; const now = new Set(P.placed.values()), was = new Map(), left = [...shown_.values()]; for (const [key, q] of turning) if (!now.has(q.t)) { turning.delete(key); if (q.was) left.push(q.was); }
+      for (const t of left) if (!now.has(t)) { const n = P.placed.get(t.key); if (n && n.P.stem && things.has(t)) was.set(t.key, t); else down(t); }
+      for (const t of P.things) if (P.bared.has(t)) down(t); else if (t.P.walk) now.add(t); for (const t of now) if (!things.has(t)) { if (!t.P.stem) { if (up(t)) show(t); } else if (!turning.has(t.key)) turning.set(t.key, { t, job: rising(t), was: was.get(t.key) }); } shown_ = P.placed; dots.fill(-1); if (turning.size) ripen(1.5);
+    }
     const drift = P.drift.filter(([u, v]) => { const p = V.to(u * T, v * T, -WET), b = { x: p.x - 20, y: p.y - 4, w: 40, h: 8 }; return !(heap.get(cell(floor(p.x / CH), floor(p.y / CH))) || none).some(q => !q.t.P.walk && meet(q.at, b)); });   // light on the water, where nothing stands before it
     // the beds of the fields, as tend() last heard of them
     const plants = new Map(), told = new Map(), growing = name => { const id = 'crop_' + name; PIECES[id] = PIECES[id] || { size: [1, 1], mid: 1, draw: crop(name.slice(0, -1), +name.slice(-1)) }; return picturing(id, 0, 0, def.world, S); }, grown = name => atOnce(growing(name));
@@ -63814,7 +63824,7 @@ const LandRig = (() => {
         if (change) beds.needsUpdate = true;
       },
       // For the next steps: quarters of the squares round what was drawn last, for up to ms.
-      ahead(ms) { if (!ring || ms <= 0) return; if (old) return void sharpen(ms); const t0 = performance.now(); for (let j = ring[1]; j <= ring[3]; j++) for (let i = ring[0]; i <= ring[2]; i++) for (let c = square(i, j); !c || c.todo.length; c = square(i, j)) if (!bake(i, j) || performance.now() - t0 >= ms) return; },
+      ahead(ms) { if (!ring || ms <= 0) return; if (turning.size) return void ripen(ms); if (old) return void sharpen(ms); const t0 = performance.now(); for (let j = ring[1]; j <= ring[3]; j++) for (let i = ring[0]; i <= ring[2]; i++) for (let c = square(i, j); !c || c.todo.length; c = square(i, j)) if (!bake(i, j) || performance.now() - t0 >= ms) return; },
       draw(g, x, y, k0, t = 0, [hero] = []) {
         const m = g.getTransform(), N = CH / grain, x0 = -m.e / m.a - x, y0 = -m.f / m.d - y, view = { x: x0, y: y0, w: g.canvas.width / m.a, h: g.canvas.height / m.d }, I0 = floor((B.x0 - 40) / N), J0 = floor((B.y0 - 40) / N), I1 = floor((B.x1 + 40) / N), J1 = floor((B.y1 + 40) / N), i0 = max(I0, floor(x0 / N)), i1 = min(I1, floor((x0 + view.w) / N)), j0 = max(J0, floor(y0 / N)), j1 = min(J1, floor((y0 + view.h) / N));
         const slim = [...works.values()].some(({ r }) => r && r.plan !== P && r.squares.size) ? 0.4 : 1, e = (v, o) => floor(v / N + o * NEAR * slim), put = c => g.drawImage(c.cv, x + c.x, y + c.y, SIDE / c.s, SIDE / c.s), here = [];
@@ -63829,6 +63839,11 @@ const LandRig = (() => {
         for (const q of sails) { g.save(); g.translate(x + q.x, y + q.y); g.transform(...q.m, 0, 0); g.rotate(q.hand ? this.by : t * q.rate); q.flat.draw(g, 0, 0); g.restore(); }
         if (grain > 0.7) { g.save(); g.globalCompositeOperation = 'lighter'; for (const [u, v, w, dx, dy] of drift) { const f = (t * 0.16 * (0.7 + w * 0.6) + w) % 1, p = V.to((u + dx * (f - 0.5) * 1.6) * T, (v + dy * (f - 0.5) * 1.6) * T, -WET); if (p.x < x0 - 30 || p.x > x0 + g.canvas.width / m.a + 30 || p.y < y0 - 30 || p.y > y0 + g.canvas.height / m.d + 30) continue; g.globalAlpha = 0.34 * sin(f * PI) ** 2; const a = Math.atan2((dx + dy) * B1, (dx - dy) * A1), n = 13 + 12 * w; g.save(); g.translate(x + p.x, y + p.y); g.rotate(a); g.drawImage(glint, -n, -1.6, n * 2, 3.2); g.restore(); } g.restore(); }   // from far off the small things rest
         clouds = null; if (sky && k0 < 1) { const p = g.createPattern(sky, 'repeat'), k = 3.4, u = t * 9, v = t * 4.5; clouds = (g, x, y, b) => { g.save(); g.globalAlpha = 1 - k0; g.translate(x + u, y + v); g.scale(k, k * 0.6); g.fillStyle = p; g.fillRect((b.x - u) / k, (b.y - v) / k / 0.6, b.w / k, b.h / k / 0.6); g.restore(); }; clouds(g, x, y, view); }   // the shadows of clouds
+      },
+      // The thing with this box once more, dx px to the side: it was shaken. What stands before it is laid over it again.
+      shake(g, x, y, box, dx) {
+        let q; for (const [t, on] of things) if (t.box === box) q = on; if (!q) return; const front = new Set(), look = o => { if (o !== q && meet(o.at, q.at) && order(q.foot, o.foot) > 0) front.add(o); }; cells(q, K => (heap.get(K) || none).forEach(look)); plants.forEach(look);
+        q.pic.draw(g, x + q.x + dx, y + q.y); for (const o of sorted([...front])) o.pic.draw(g, x + o.x, y + o.y);
       },
       cast(g, X, Y, h, L, c) {                                        // their own outline laid on the ground away from the sun, and the dark right under the feet
         const sun = L.sun; if (sun > 0.05) { ink.setTransform(Q, 0, 0, Q, 0, 0); ink.globalCompositeOperation = 'source-over'; ink.clearRect(0, 0, 118, 118); if (c.draw(ink, 59, 96)) { ink.globalCompositeOperation = 'source-in'; ink.fillStyle = '#0b0d1c'; ink.fillRect(0, 0, 118, 118); g.save(); g.globalAlpha = 0.52 * sun; g.translate(X, Y); g.transform(...fall, 0, 0); g.drawImage(slip, -59, -96, 118, 118); g.restore(); } }
@@ -66813,6 +66828,7 @@ const OVERWORLD = (() => {
     selene: { name: 'Moonlop',     top: 82, em: '🐇', good: 'cream',  gives: ['Moon Cream', '🍦'],      dish: ['Moon Trifle', '🍨'],   names: ['Puff', 'Comet', 'Nib', 'Halo'] },
   };
   for (const k of Object.keys(ANIMALS)) { const A = ANIMALS[k]; GOODS[A.good] = { name: A.gives[0], em: A.gives[1], sell: Math.max(...WORLD_DEFS[k].crops.map(c => SEEDS[c].sell)) + 6, home: k }; }
+  Object.assign(GOODS, ORCHARD.GOODS);
   // what each roster slot likes as a gift (crop indexes refer to the world's native crops)
   const LIKES = ['crop0', 'stone', 'crop1', 'wood', 'berry', 'crop2', 'wood', 'berry', 'stone'];
   const LUCK = 0.3;   // chance of one crop more
@@ -66840,6 +66856,11 @@ const OVERWORLD = (() => {
     selene: { piece: 'dome', wait: 'No dome over this bed, so the crop waits. The forge sells domes',
       card: 'Crops grow under domes from now on. Yours are up already. Ask Okoro about it', tell: ['Nothing grows in the open here. A crop needs a dome, and one dome covers three beds by three.', 'What you had planted is covered, free of charge. For more, buy a dome at the forge and tap an open bed with the Hand.'] },
   };
+  // Fruit trees (content/orchard.js), only on the home field: each on 2 by 2 beds, known by the front left one. A sapling lies with the seeds (s.seedBag) and travels with them.
+  //   sv.trees   { bed: { id, prog: nights it has grown, wet } }, absent: none · s.picked   { fruit: 1 } once one was picked anywhere, absent: none
+  const TREE = Object.fromEntries(ORCHARD.TREES.map(t => [t.id, t])), laden = t => t.prog >= TREE[t.id].days, young = t => t.prog < TREE[t.id].days - TREE[t.id].every, thirsts = t => TREE[t.id].thirsty && young(t) && !t.wet;
+  const four = (i, mw) => [i, i + 1, i - mw, i - mw + 1], treeOn = (F, j) => F.trees && [j, j - 1, j + F.mw, j + F.mw - 1].find(i => F.trees[i]);   // the beds of tree i; the tree that stands on bed j, or undefined
+  const moveFee = t => Math.round(TREE[t.id].sapling * ORCHARD.move / 5) * 5, sapName = k => TREE[k].name + ' sapling', lying = (k, s) => TREE[k] ? (s.seedBag || {})[k] | 0 : 0;
   const CAN_HOLDS = [8, 14, 20], TOOL_IDS = ['hoe', 'can', 'axe', 'pick'];
   const level = (id, s) => ((s || (w && w.state) || {}).tools || {})[id] || 1;
   const friendLvl = (sv, id) => { const p = sv.friend[id] | 0; return p >= 30 ? 3 : p >= 15 ? 2 : p >= 5 ? 1 : 0; };
@@ -66848,6 +66869,8 @@ const OVERWORLD = (() => {
   const CARGO = 40, SELL_ASK = 500;   // hold size without modules; Sell all asks first above this many credits
   // With the fitted modules (Cargo Expander). What is over it after taking one off stays aboard. The test pages have no ship to fit.
   const holdMax = () => GAME._sumAttr ? Math.round(CARGO * (1 + GAME._sumAttr(ForgeEquipment.getEquipped().slots.filter(Boolean), 'cargo_cap_pct') / 100)) : CARGO;
+  const shown = (k, more = '') => GD(k).fruit ? { pic: k, em: GD(k).em, label: GD(k).name + more } : { label: GD(k).em + ' ' + GD(k).name + more };   // in a list: a fruit has its own picture
+  const picOf = k => { if (typeof Image === 'undefined') return null; const im = itemIconImage(k); return im.complete && im.naturalWidth ? im : null; };   // null until it is there: the sign stands in for it
   const sellable = (k) => !!GD(k) && GD(k).sell > 0;
   const held = (s, k) => Math.max(0, s.planetCargo[k] | 0);
   const holdUsed = (s) => Object.keys(s.planetCargo).reduce((n, k) => n + (sellable(k) ? held(s, k) : 0), 0);
@@ -67094,7 +67117,7 @@ const OVERWORLD = (() => {
     const A = ANIMALS[wk]; RECIPES.push({ id: 'dish_' + wk, name: A.dish[0], em: A.dish[1], need: { [A.good]: 1, [feedOf(wk)[0]]: 1 }, sell: Math.round((GOODS[A.good].sell + SEEDS[feedOf(wk)[0]].sell) * 1.6), home: wk, use: 'meal' });
   }
   for (const r of RECIPES) GOODS[r.id] = { name: r.name, em: r.em, sell: r.sell, home: r.home, use: r.use };
-  const many = (n, k) => { const q = GD(k).name; return n + ' ' + (n === 1 || !SEEDS[k] || /(Grain|Corn|Fruit)$/.test(q) ? q : /y$/.test(q) ? q.slice(0, -1) + 'ies' : q + (/o$/.test(q) ? 'es' : 's')); };
+  const many = (n, k) => { const { name: q, plural } = GD(k); return n + ' ' + (plural && n !== 1 ? plural : n === 1 || !SEEDS[k] || /(Grain|Corn|Fruit)$/.test(q) ? q : /y$/.test(q) ? q.slice(0, -1) + 'ies' : q + (/o$/.test(q) ? 'es' : 's')); };
   const needText = (need) => Object.keys(need).map(k => GD(k).em + need[k]).join(' ');
   const canMake = (sv, r) => Object.keys(r.need).every(k => (sv.inv[k] | 0) >= r.need[k]);
 
@@ -67151,20 +67174,21 @@ const OVERWORLD = (() => {
         const dx = ox - oox, dy = oy - ooy;
         const mapI = i => { const x = i % omw + dx, y = Math.floor(i / omw) + dy; return inMap(x, y) ? idx(x, y) : -1; };
         if (Array.isArray(sv.tilled)) sv.tilled = sv.tilled.filter(Number.isInteger).map(mapI).filter(i => i >= 0);
-        for (const f of ['crops', 'sprinklers', 'bigsprinklers', 'lanterns', 'domes']) if (isObj(sv[f])) { const nc = {}; for (const k of Object.keys(sv[f])) { const ni = mapI(+k); if (ni >= 0) nc[ni] = sv[f][k]; } sv[f] = nc; }
+        for (const f of ['crops', 'sprinklers', 'bigsprinklers', 'lanterns', 'domes', 'trees']) if (isObj(sv[f])) { const nc = {}; for (const k of Object.keys(sv[f])) { const ni = mapI(+k); if (ni >= 0) nc[ni] = sv[f][k]; } sv[f] = nc; }
         const mapId = id => { const m = /^n_(\d+)_(\d+)$/.exec(id); return m ? 'n_' + (+m[1] + dx) + '_' + (+m[2] + dy) : id; };
         for (const f of ['gone', 'hits']) if (isObj(sv[f])) { const o = {}; for (const k of Object.keys(sv[f])) o[mapId(k)] = sv[f][k]; sv[f] = o; }
       }
       sv.mw = MW; sv.mh = MH; sv.ox = ox; sv.oy = oy; }
     const def = { day: 1, time: DAY_START + 2, can: CAN_HOLDS[0], weather: 'clear' };
     for (const k of Object.keys(def)) if (typeof sv[k] !== typeof def[k] || (typeof sv[k] === 'number' && !isFinite(sv[k]))) sv[k] = def[k];
-    for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats', 'plots', 'marks', 'sprinklers', 'bigsprinklers', 'lanterns', 'domes', 'chest', 'town', 'told']) if (!isObj(sv[k])) sv[k] = {};
+    for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats', 'plots', 'marks', 'sprinklers', 'bigsprinklers', 'lanterns', 'domes', 'trees', 'chest', 'town', 'told']) if (!isObj(sv[k])) sv[k] = {};
     const L = sv.last; if (!isObj(L) || !(L.t >= 0) || !['seen', 'hold', 'often'].every(k => isObj(L[k])) || !Array.isArray(L.hulls)) delete sv.last; sv.news = Array.isArray(sv.news) ? sv.news.filter(q => isObj(q) && NEIGHBOURS.SHARED[q.k] && q.b > 0 && q.n > 0).slice(0, NEWS) : [];
     for (const k in sv.told) if (!Array.isArray(sv.told[k])) delete sv.told[k];
     if (!isObj(sv.bond)) sv.bond = {}; for (const k in sv.bond) if (!isObj(sv.bond[k])) delete sv.bond[k];
     if (sv.home !== undefined) { const H = sv.home, ok = (q, k) => Array.isArray(q) && (FURNISHING.PRICE[k] ? Number.isInteger(q[0]) && q[0] >= 0 && q[0] < stuffs(k, key).length : !!FURNISHING.THINGS[q[0]]) && q[1] >= 0 && q[2] >= 0; if (!isObj(H) || !isObj(H.at)) delete sv.home; else { for (const k in H.at) if (!ok(H.at[k], k)) delete H.at[k]; H.box = Array.isArray(H.box) ? H.box.filter(q => ok(q)) : []; if (!isObj(H.said)) H.said = {}; H.n = Math.max(H.n | 0, ...Object.values(H.at).map(q => q[2])); } }
     sv.house = clamp(sv.house | 0, 1, 3); for (const k of Object.keys(sv.chest)) if (!GD(k) || !(sv.chest[k] > 0)) delete sv.chest[k]; for (const k of Object.keys(sv.town)) if (!TOWN[k] || !(sv.town[k] > 0)) delete sv.town[k];
     sv.tilled = Array.isArray(sv.tilled) ? sv.tilled.filter(i => Number.isInteger(i) && i >= 0 && i < MW * MH) : [];
+    for (const k of Object.keys(sv.trees)) { const t = sv.trees[k], row = isObj(t) && TREE[t.id], i = +k; if (!row || !(i >= MW && i < MW * MH) || i % MW === MW - 1) { delete sv.trees[k]; continue; } t.prog = clamp(+t.prog || 0, 0, row.days); t.wet = t.wet ? 1 : 0; sv.tilled.push(...four(i, MW)); }
     sv.tilled = Array.from(new Set(sv.tilled));
     for (const k of Object.keys(sv.crops)) { const c = sv.crops[k]; if (!isObj(c) || !SEEDS[c.sp] || !(+k >= 0 && +k < MW * MH)) delete sv.crops[k]; else { c.prog = +c.prog || 0; c.wet = c.wet ? 1 : 0; if (c.over != null) c.over = clamp(c.over | 0, 0, 3); } }
     sv.day = Math.max(1, sv.day | 0); if (sv.time >= DAY_END - 0.05) { sv.day++; sv.time = DAY_START; } else if (sv.time < DAY_START) sv.time = DAY_START; sv.can = clamp(sv.can | 0, 0, canMax(s));
@@ -67368,7 +67392,7 @@ const OVERWORLD = (() => {
     const tree = (x, y, kind) => prop(kind, x, y, /pine|spire|crystal|joshua|jungle_b/.test(kind) ? 104 : /cactus|fern|lichen/.test(kind) ? 80 : 96, 'Tree', 'node', { node: 'tree', solid: true });
     // ── old homesteads: two overgrown, broken-fenced farms out in the wilderness ──
     // Bought as a deed once the planet quest line has progressed, then repaired with
-    // materials (see openPlotDialog). Overgrowth is seeded here so it is there to clear.
+    // materials (see openHomesteadDialog). Overgrowth is seeded here so it is there to clear.
     const homesteads = [];
     const HOMES = [{ name: 'Harrow Farm', price: 700, repair: { wood: 8, stone: 6 } }, { name: 'Ridge Steading', price: 1300, repair: { wood: 10, stone: 8, plank: 2 } }, { name: 'Far Acre', price: 2200, repair: { wood: 12, stone: 10, plank: 4, brick: 2 } }];
     for (let n = 0, tries = 0; n < 3 && tries < 600; tries++) {
@@ -67507,8 +67531,8 @@ const OVERWORLD = (() => {
     for (const k of Object.keys(sv.gone)) if (/^[ns]_/.test(k) && !world.byId[k]) delete sv.gone[k];   // interior ids (i_…) keep their state
     if (sv.hits) for (const k of Object.keys(sv.hits)) if (/^[ns]_/.test(k) && !world.byId[k]) delete sv.hits[k];
     for (const i of sv.tilled) ground[i] = G.SOIL;
-    world.plots = definePlots(world, fx, fy).concat(homesteads);
-    for (const pl of world.plots) { if (pl.kind === 'homestead') setHomestead(world, pl, sv.plots[pl.id] | 0, true); else if (sv.plots[pl.id]) applyPlot(world, pl, true); else addPlotSign(world, pl); }
+    world.lots = definePlots(world, fx, fy).concat(homesteads); world.plots = world.lots.filter(pl => pl.kind === 'homestead' || sv.plots[pl.id]);   // lots: kept free by what is built later, so that it stands where it always stood
+    for (const pl of world.plots) { if (pl.kind === 'homestead') setHomestead(world, pl, sv.plots[pl.id] | 0, true); else applyPlot(world, pl); }
     if (!sv.flags.seeded) {
       sv.flags.seeded = true;
       for (let y = fy + 1; y <= fy + 2; y++) for (let x = fx + 1; x <= fx + 4; x++) { ground[idx(x, y)] = G.SOIL; sv.tilled.push(idx(x, y)); }
@@ -67532,7 +67556,14 @@ const OVERWORLD = (() => {
     for (let y = e.ty - fh + 1; y <= e.ty; y++) for (let k = 0; k < fw; k++) if (inMap(x0 + k, y) && !(e.open && e.open.includes(k))) f(idx(x0 + k, y));
   }
   const LIFE_GROUND = { [G.GRASS]: 'soft', [G.PEBBLE]: 'soft', [G.FLOWER]: 'soft', [G.PATH]: 'dust', [G.ROAD]: 'dust', [G.WATER]: 'wet', [G.SOIL]: 'bed', [G.HARVEST]: 'bed' };   // for ambient.js
+  // Each fruit tree as a thing of the world that can be tapped; the land draws it. Only its trunk is in the way (`stem` in orchard_rig.js).
+  function standTrees(world) {
+    const { trees } = world.sv, was = new Map(); for (const e of world.E) if (e.kind === 'fruit') was.set(e.tree, e); if (!was.size && !Object.keys(trees).length) return;
+    world.E = world.E.filter(e => e.kind !== 'fruit'); for (const e of was.values()) delete world.byId[e.id]; world.staticSorted = null;
+    for (const k in trees) { const i = +k, t = trees[k], row = TREE[t.id], tx = i % MW, ty = (i / MW) | 0, e = Object.assign(was.get(i) || {}, { id: 'tree_' + i, kind: 'fruit', tree: i, t, name: row.name, tx, ty, left: 0, fw: 2, fh: 2, x: (tx + 1) * T, y: ty * T, look: { id: OrchardRig.pieceOf(t.id, OrchardRig.stateOf(row, t.prog)), X: tx, Y: ty, o: {}, many: 0 } }); world.E.push(e); world.byId[e.id] = e; }
+  }
   function rebuildSolid(world) {
+    if (!world.interior && !world.top) standTrees(world);
     const own = !(world.areas && world.areas.whole) && world.tract && world.tract.wild; if (own) standTract(world); if (areaOf(world)) { standMet(world); standCore(world); }
     world.dig = null; const sol = new Uint8Array(MW * MH), stands = new Uint8Array(MW * MH);   // stands: anything at all, walked through or not
     for (let i = 0; i < sol.length; i++) if (GSOLID[world.ground[i]]) sol[i] = 1;
@@ -67666,7 +67697,7 @@ const OVERWORLD = (() => {
       const cx = c % MW, cy = (c / MW) | 0, gone = cost[c]; if (gone + left(cx, cy) !== at) continue; if (goal.has(c)) { found = c; break; }
       for (const [dx, dy] of steps) {
         const nx = cx + dx, ny = cy + dy, n = idx(nx, ny), far = gone + (dx && dy ? 7 : 5); if (!walkable(world, nx, ny) || cost[n] <= far || (only && !only(nx, ny))) continue;
-        if (dx && dy && !(walkable(world, nx, cy) && walkable(world, cx, ny)) && !lineClear(world, ...mid(c), ...mid(n))) continue;
+        if (dx && dy && (stemAt(world, cx, cy) || !(walkable(world, nx, cy) && walkable(world, cx, ny))) && !lineClear(world, ...mid(c), ...mid(n))) continue;
         prev[n] = c; cost[n] = far; const f = far + left(nx, ny); (rings[f] = rings[f] || []).push(n);
       }
     }
@@ -67684,8 +67715,9 @@ const OVERWORLD = (() => {
 
   // ── movement / collision ─────────────────────────────────────────────────
   // What stands on a tile of a turned floor, as rounded boxes in world px: [x0, y0, x1, y1, r]. A floor that says nothing fills its tiles.
+  const stemAt = ({ room }, tx, ty) => !!room && !!room.plan.stem && room.plan.stem(tx, ty);   // open, but for a trunk at its corner
   function shapesAt(world, tx, ty) {
-    if (walkable(world, tx, ty)) return []; const { x, y, plan } = world.room, own = plan.shapes && plan.shapes(tx - x / T, ty - y / T);
+    if (walkable(world, tx, ty) && !stemAt(world, tx, ty)) return []; const { x, y, plan } = world.room, own = plan.shapes && plan.shapes(tx - x / T, ty - y / T);
     if (own) return own.map(q => [x + q[0], y + q[1], x + q[2], y + q[3], q[4]]); const px = (tx + 0.5) * T, py = (ty + 0.7) * T;
     return plan.solid(tx - x / T, ty - y / T) ? [[tx * T, ty * T, (tx + 1) * T, (ty + 1) * T, 0]] : [[px, py, px, py, 0.22 * T]];   // else someone stands there
   }
@@ -67788,6 +67820,9 @@ const OVERWORLD = (() => {
       if (!ripe(c) && (old && old.moist ? still : !still && !(old && old.noon ? c.wet && c.sip : wet))) c.dry = 1;   // a day of care missed; a day the crop only waited is none
       if (!still) c.prog += wet && !slow ? 1 : 0.5; c.wet = 0; delete c.sip;
     }
+    for (const t of Object.values(sv.trees)) {   // only a young one asks for water; the rules of the world are for crops
+      const row = TREE[t.id], dry = row.thirsty && young(t) && !t.wet && !wasWet && !(old && old.moist); t.prog = Math.min(row.days, t.prog + (dry ? 0.5 : 1) * (row.world === world.key ? 1 : ORCHARD.away)); t.wet = 0;
+    }
     if (!sv.flags.rules) startRules(world); const R = ruleOf(world);
     for (const id of Object.keys(sv.gone)) {
       if (sv.gone[id] > sv.day) continue;
@@ -67801,6 +67836,7 @@ const OVERWORLD = (() => {
       const by = spray.has(+k); if (by || sv.weather === 'rain' || (R && R.moist)) c.wet = 1;
       if (ripe(c)) delete c.over; else if (R && R.grime) c.over = by ? 0 : Math.min(3, (c.over | 0) + (sv.weather === 'ash' ? 2 : 1));
     } }
+    { const spray = sprayed(sv); for (const k in sv.trees) if (sv.weather === 'rain' || (R && R.moist) || four(+k, sv.mw).some(j => spray.has(j))) sv.trees[k].wet = 1; }
     milk(sv.barn, sv.day); const brought = lands.slice(1).reduce((n, { tract }) => n + harvestLand(tract, sv.day), 0); if (sv.orders) fillOrders(world);
     const news = [buildTown(world), tickEvents(world), atTheDoor(world), brought && brought + ' crops brought to your barn'].filter(Boolean).join('. '), due = (sv.orders || []).filter(o => o.until === sv.day).map(o => many(o.n, o.k)).join(', ');
     if (sv.flags.mayor) { const levy = 15 * farmsOwned(world) + 20; s_credits(world, levy); sv.stats.levy = (sv.stats.levy | 0) + levy; }
@@ -67816,7 +67852,7 @@ const OVERWORLD = (() => {
   // A tree or rock felled there is gone for good, and so is a bush pulled with the Hoe; one that is only picked bears again.
   const FOREVER = 1e9;
   const atHome = world => !!world.areas && areaOf(world) === world.areas.L.home, homeLand = ({ farm: [fx, fy] }) => [fx - 24, fy - 16, fx + 31, fy + 21], onOwn = (world, e) => atHome(world) && inRect(homeLand(world), e.tx, e.ty);
-  const posted = (F, i) => Object.values(PIECES).some(P => P.solid && F[P.at] && F[P.at][i]);   // a post takes up its bed
+  const postOn = (F, i) => Object.values(PIECES).some(P => P.solid && F[P.at] && F[P.at][i]), posted = (F, i) => postOn(F, i) || treeOn(F, i) !== undefined;   // a post takes up its bed, a tree its four
   // What each tile is to the hoe: 0 closed, 1 open, 2 open once it is cleared. Worked out when it is asked for, again after every change of what stands there.
   function groundOf(world) {
     if (Object.hasOwn(world, 'dig') && world.dig) return world.dig; const out = world.dig = Uint8Array.from(world.farmable); if (!atHome(world)) return out;
@@ -67859,11 +67895,9 @@ const OVERWORLD = (() => {
       choices: [...(q && lacks <= 0 ? [['Buy the ground', () => { s.credits -= q.gold; world.sv.ground = (world.sv.ground | 0) + q.beds; onTop(world, dropFence); rebuildSolid(world); tool = 'hoe'; say(mostBeds(world) + ' beds are yours to dig. Anywhere on your land, as soon as it is cleared.', '#ffd24a', 4); sfx('ow_quest'); }]] : []), ['Close', null]] });
   }
   // ── farm expansion plots ─────────────────────────────────────────────────
-  // Four staked rectangles around the home farm. A plot can be bought at its sign once
-  // nothing minable is left inside the stakes; buying fences it, clears it for good and
-  // makes it tillable. sv.plots[id] = 1 marks ownership (re-applied at build).
+  // Fields beside the first one, sold until build 11; since then the sign at the fence sells all ground.
+  // Who bought one keeps it: sv.plots[id] = 1, fenced, cleared for good and tillable (re-applied at build).
   const BASE = { town_house: ['shelter', 'Your Quarters'], barn: ['hangar', 'Hangar'], traders_guild: ['cargo_bay', 'Supply Depot'], city_hall: ['ctrl_tower', 'Control Tower'], cantina: ['med_bay', 'Mess Hall'], town_house_b: ['apartment', 'Crew Block'], town_house_c: ['barracks', 'Barracks'], blacksmith: ['power_station', 'Power Station'] };
-  const PLOT_PRICES = [350, 700, 1200, 1800];
   const inRect = (r, x, y) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
   function definePlots(world, fx, fy) {
     // candidates in preference order; the first four that are ≥85% open grass (no pad,
@@ -67872,27 +67906,21 @@ const OVERWORLD = (() => {
       ['southwest', fx - 10, fy + 8, fx - 3, fy + 13, ''], ['southeast', fx + 9, fy + 8, fx + 16, fy + 13, ''], ['northwest', fx - 10, fy - 7, fx - 3, fy - 3, ''], ['far west', fx - 19, fy, fx - 12, fy + 5, ''], ['far south', fx, fy + 15, fx + 7, fy + 20, '']];
     const out = [];
     for (const [id, x0, y0, x1, y1, open] of defs) {
-      const mine = world.sv.plots[id]; if (out.length >= 1 && !mine) continue;   // one starter expansion; growth after that is the homesteads
+      const mine = world.sv.plots[id]; if (out.length >= 1 && !mine) continue;   // the first that fits was for sale, and its ground is still kept free
       let usable = 0, total = 0;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { total++; if (inMap(x, y) && world.reserved[idx(x, y)] !== 2 && (GFAM[world.ground[idx(x, y)]] === 0 || world.ground[idx(x, y)] === G.SOIL)) usable++; }   // nodes inside are fine (they are what you clear)
-      if (mine || usable / total >= 0.85) out.push({ id, r: [x0, y0, x1, y1], open, price: PLOT_PRICES[out.length] || 1800 });
+      if (mine || usable / total >= 0.85) out.push({ id, r: [x0, y0, x1, y1], open });
     }
     return out;
   }
   const plotBlockers = (world, pl, all) => world.E.filter(e => (e.kind === 'node' || e.kind === 'site' || (e.kind === 'deco' && e.solid)) && e.tx != null && inRect(pl.r, e.tx, e.ty) && (all || !isGone(world, e)));
-  function addPlotSign(world, pl) {
-    const [x0, y0, x1] = pl.r, tx = (x0 + x1) >> 1, ty = y0 + 1;
-    const e = { id: 'plot_' + pl.id, kind: 'sign', key: 'way_' + world.def.set + '_signpost', x: (tx + 0.5) * T, y: (ty + 0.95) * T, h: 64, name: 'Plot stakes', plot: pl.id, tx, ty };
-    world.E.push(e); world.byId[e.id] = e;
-  }
-  function applyPlot(world, pl, atBuild) {
+  function applyPlot(world, pl) {
     const [x0, y0, x1, y1] = pl.r, sv = world.sv;
     for (const e of plotBlockers(world, pl, true)) { removeEntity(world, e); delete sv.gone[e.id]; }
     for (const e of world.E.filter(e => e.kind === 'deco' && inRect(pl.r, Math.floor(e.x / T), Math.floor(e.y / T)))) removeEntity(world, e);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (!inMap(x, y)) continue; const i = idx(x, y); if (world.reserved[i] !== 2 && (GFAM[world.ground[i]] === 0 || world.ground[i] === G.SOIL)) { world.farmable[i] = 1; world.reserved[i] = 1; } }
     const sign = world.byId['plot_' + pl.id]; if (sign) removeEntity(world, sign);
     if (pl.kind === 'homestead' || !(world.sv.ground > 0)) addFence(world, pl.r, pl.open);
-    if (!atBuild) rebuildSolid(world);
     world.staticSorted = null;
   }
   // Post-and-rail ring around a rect: 2-tile straight runs top and bottom (with a 2-tile
@@ -67918,7 +67946,7 @@ const OVERWORLD = (() => {
   function addPen(world) {
     const [fx, fy] = world.farm, full = new Set(), bx = fx + 15, by = fy + 4, spots = [];
     for (const e of world.E) if (e.tx != null) footprint(e, i => full.add(i));
-    const free = (x, y) => inMap(x, y) && !full.has(idx(x, y)) && !world.reserved[idx(x, y)] && !world.farmable[idx(x, y)] && GFAM[world.ground[idx(x, y)]] === 0 && !world.plots.some(q => x >= q.r[0] - 2 && x <= q.r[2] + 2 && y >= q.r[1] - 2 && y <= q.r[3] + 2);
+    const free = (x, y) => inMap(x, y) && !full.has(idx(x, y)) && !world.reserved[idx(x, y)] && !world.farmable[idx(x, y)] && GFAM[world.ground[idx(x, y)]] === 0 && !world.lots.some(q => x >= q.r[0] - 2 && x <= q.r[2] + 2 && y >= q.r[1] - 2 && y <= q.r[3] + 2);
     const hides = world.E.filter(e => e.kind === 'bldg' || e.node === 'tree');
     const walk = () => { const seen = new Uint8Array(MW * MH), q = [idx(bx, by)]; seen[q[0]] = 1; for (const i of q) for (const j of [i + 1, i - 1, i + MW, i - MW]) if (!seen[j] && !world.solid[j]) { seen[j] = 1; q.push(j); } return seen; };
     for (const [pw, ph] of PENS) for (let y0 = by - 14; y0 < by + 16; y0++) for (let x0 = bx - 20; x0 < bx + 16; x0++) {
@@ -68005,7 +68033,7 @@ const OVERWORLD = (() => {
       addFence(world, h.r, '', (x, y) => ((x * 7 + y * 3) % 10) < 4);   // broken run: ~40% of segments missing
       if (!world.byId['plot_' + h.id]) push({ id: 'plot_' + h.id, kind: 'sign', key: 'way_' + set + '_signpost', x: (x0 + 1.5) * T, y: (y1 + 0.95) * T, h: 64, name: 'Deed', plot: h.id, tx: x0 + 1, ty: y1 });
     } else {
-      applyPlot(world, h, true);
+      applyPlot(world, h);
       const bkey = D.base && BASE.town_house ? BASE.town_house[0] : 'town_house';
       const hs = push({ id: 'hh_' + h.id + '_house', kind: 'bldg', key: (D.bldgPrefix || ('bldg_' + set + '_')) + bkey, x: (cx + 0.5) * T, y: (y0 + 2) * T, w: 2.6 * T, fw: 3, fh: 2, name: h.name, use: 'bed', solid: true, tx: cx, ty: y0 + 1, sink: T * 0.22 });
       for (let y = y0; y <= y0 + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) { world.reserved[idx(x, y)] = 2; world.farmable[idx(x, y)] = 0; }
@@ -68787,7 +68815,7 @@ const OVERWORLD = (() => {
   // The chest at home, one a world. The list works like the ship's.
   function openChest(world, s) {
     const sv = world.sv, cap = CHEST[sv.house], used = Object.values(sv.chest).reduce((a, b) => a + b, 0), rows = [];
-    for (const k of [...Object.keys(SEEDS), ...Object.keys(GOODS)]) { const bag = sv.inv[k] | 0, put = sv.chest[k] | 0; if (k !== 'power_core' && bag + put) rows.push({ k, label: GD(k).em + ' ' + GD(k).name, cols: [bag, put], acts: [['store', 'Store', 58, bag && used < cap ? GREEN : DIM], ['take', 'Take', 64, put ? GOLD : DIM]] }); }
+    for (const k of [...Object.keys(SEEDS), ...Object.keys(GOODS)]) { const bag = sv.inv[k] | 0, put = sv.chest[k] | 0; if (k !== 'power_core' && bag + put) rows.push({ k, ...shown(k), cols: [bag, put], acts: [['store', 'Store', 58, bag && used < cap ? GREEN : DIM], ['take', 'Take', 64, put ? GOLD : DIM]] }); }
     openDialog(world, { name: 'Chest', shop: true, cap, used, rows, text: '', heads: ['In bag', 'In chest'], empty: 'Nothing to put away yet.', foot: indoors(world) && topOf(world).areas ? [['h_open', 'Furnish the house', '#ffd98a'], ['h_house', 'A bigger house', '#f0eadb']] : [], note: used < cap ? 'Stays on ' + world.def.name + ' · hold a button to move many' : '⚠ Chest full' });
   }
 
@@ -68887,7 +68915,7 @@ const OVERWORLD = (() => {
     const sv = world.sv, [x0, x1, sy] = world.street, hall = world.byId.hall, set = world.def.set, road0 = world.road0 = world.road0 || world.ground.slice(), [fx, fy] = world.farm, [px, py] = world.plan.pad;
     // Judged by what the map always has, felled trees and yesterday's wrecks aside, and in the order things were built: so everything stands in the same place after every landing.
     const full = new Set(), doors = new Set(); for (const e of world.E) if (e.tx != null && !e.event && !MOVERS[e.kind]) { footprint(e, i => full.add(i)); if (e.kind === 'bldg') doors.add(idx(e.tx, e.ty + 1)); }
-    const open = (tx, ty, fw) => { for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + fw; x++) { const i = idx(x, y); if (!inMap(x, y) || full.has(i) || GSOLID[road0[i]] || world.farmable[i] || doors.has(i) || (y === ty && x >= tx && x < tx + fw && road0[i] === G.ROAD)) return false; } return !world.plots.some(q => tx + fw > q.r[0] - 2 && tx < q.r[2] + 2 && ty > q.r[1] - 2 && ty < q.r[3] + 2); };
+    const open = (tx, ty, fw) => { for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + fw; x++) { const i = idx(x, y); if (!inMap(x, y) || full.has(i) || GSOLID[road0[i]] || world.farmable[i] || doors.has(i) || (y === ty && x >= tx && x < tx + fw && road0[i] === G.ROAD)) return false; } return !world.lots.some(q => tx + fw > q.r[0] - 2 && tx < q.r[2] + 2 && ty > q.r[1] - 2 && ty < q.r[3] + 2); };
     const put = e => { world.E.push(e); world.byId[e.id] = e; footprint(e, i => { world.reserved[i] = 2; full.add(i); }); world.staticSorted = null; };
     const build = {
       lamps() { for (let x = x0 + 1, n = 0; x <= x1; x++) for (const y of [sy + 1, sy - 1]) if (open(x, y, 1)) { put({ id: n ? 'town_lamps_' + n : 'town_lamps', kind: 'prop', key: 'way_' + set + '_lamp', x: (x + 0.5) * T, y: (y + 0.95) * T, h: 60, tx: x, ty: y, solid: true }); n++; x += 5; break; } },
@@ -68912,11 +68940,12 @@ const OVERWORLD = (() => {
   // Once the hero is mayor, the old leader stays on as deputy.
   function deputise(world) { const name = 'Deputy ' + world.def.folk[3].name.split(' ').pop(), n = world.npcs.find(n => n.def.slot === 3); world.def = Object.assign({}, world.def, { folk: world.def.folk.map((f, i) => i === 3 ? Object.assign({}, f, { name }) : f) }); if (!n) return; for (const e of world.E) if (e.counter && e.name === n.name) e.name = name; n.def = Object.assign({}, n.def, { name }); n.name = name; }
 
-  // Standing: how many working farms you hold (starter plot + repaired homesteads).
+  // Standing: how many working farms you hold (more ground at home, once any is bought, + repaired homesteads).
   // Townsfolk greet by rank, the Guild sharpens its prices, and at the top rank the
   // Town Hall lets you stand for mayor.
   const RANKS = ['Newcomer', 'Settler', 'Landholder', 'Notable', 'Pillar of the Town'];
-  const landOf = world => topOf(world).plots || [], farmsOwned = world => landOf(world).filter(p => (world.sv.plots[p.id] | 0) >= (p.kind === 'homestead' ? 2 : 1)).length;
+  const landOf = world => topOf(world).plots || [], fieldBought = world => landOf(world).some(p => p.kind !== 'homestead') || !(topOf(world).sv.ground > 0) ? 0 : 1;
+  const farmsOwned = world => landOf(world).filter(p => (world.sv.plots[p.id] | 0) >= (p.kind === 'homestead' ? 2 : 1)).length + fieldBought(world), farmsIn = world => landOf(world).length + +!landOf(world).some(p => p.kind !== 'homestead');
   const standing = world => world.sv.flags.mayor ? RANKS.length : Math.min(RANKS.length - 1, farmsOwned(world));
   const rankName = world => world.sv.flags.mayor ? 'Mayor' : RANKS[standing(world)];
   const GREET = [null, 'Settling in, then. ', 'Landholder — good to see you. ', 'Half the fields round here are yours now. ', 'The town would be lost without you. ', 'Mayor! '];
@@ -68945,14 +68974,6 @@ const OVERWORLD = (() => {
       return openDialog(world, { name, text: 'Cleared and you have the materials. Repair the fence, roof and well?', choices: [['Repair (' + needText(h.repair) + ')', () => { for (const k of Object.keys(h.repair)) inv(sv, k, -h.repair[k]); sv.plots[h.id] = 2; setHomestead(world, h, 2, false); say('Homestead repaired — sleep here, refill at the well, and get planting.', '#ffd24a', 4); sfx('ow_quest'); }], ['Not now', null]] });
     }
     openDialog(world, { name, text: h.name + ' is yours and working. The house sleeps you and the well is sweet again.', choices: [['Close', null]] });
-  }
-  function openPlotDialog(world, s, id) {
-    { const h = (world.plots || []).find(p => p.id === id && p.kind === 'homestead'); if (h) return openHomesteadDialog(world, s, h); }
-    const pl = (world.plots || []).find(p => p.id === id), sv = world.sv; if (!pl) return;
-    const bl = plotBlockers(world, pl), nn = bl.filter(e => e.kind !== 'site').length, ns = bl.length - nn, name = 'Expansion plot · ' + pl.id;
-    if (bl.length) return openDialog(world, { name, text: 'Staked for sale at ' + pl.price + '◈. Clear it first — ' + (nn ? nn + ' trees, rocks or bushes' : '') + (nn && ns ? ' and ' : '') + (ns ? ns + ' derelict' + (ns > 1 ? 's' : '') : '') + ' still inside the stakes.', choices: [['Close', null]] });
-    if ((s.credits | 0) < pl.price) return openDialog(world, { name, text: 'Cleared and ready. ' + pl.price + '◈ to buy — you have ' + (s.credits | 0) + '◈. Sell crops or salvage at the ' + world.byId.guild.name + '.', choices: [['Close', null]] });
-    openDialog(world, { name, text: 'Cleared and ready. Buy this plot for ' + pl.price + '◈? Its 48 beds come on top of those you may dig.', choices: [['Buy (' + pl.price + '◈)', () => { s.credits -= pl.price; sv.plots[pl.id] = 1; applyPlot(world, pl, false); sv.stats.plots = (sv.stats.plots | 0) + 1; say('Plot bought. Get tilling.', '#ffd24a', 3); sfx('ow_quest'); }], ['Not now', null]] });
   }
   const nearestOpen = (world, tx, ty) => { for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (walkable(world, tx + dx, ty + dy)) return [tx + dx, ty + dy]; return [tx, ty]; };
   const clearSpots = (world) => { for (const n of world.npcs) n.def.spots = n.def.spots.map(q => nearestOpen(world, ...q)); };
@@ -69019,13 +69040,13 @@ const OVERWORLD = (() => {
     pull:  { clip: 'pick',  from: 0,    top: 0.2,  hit: 0.36, end: 0.9,  tail: 0.95, reach: [19, 12], row: 0.3 },
   };
   const BESIDE = { reach: [36, 30] };
-  const JOB = { till: 'hoe', fill: 'hoe', plant: 'reach', water: 'water', refill: 'water', harvest: 'pull', brush: 'reach', cut: 'reach', salvage: 'mine', chest: 'reach', pickup: 'reach' };
+  const JOB = { till: 'hoe', fill: 'hoe', plant: 'reach', water: 'water', refill: 'water', harvest: 'pull', brush: 'reach', cut: 'reach', salvage: 'mine', chest: 'reach', pickup: 'reach', fruit: 'reach', fell: 'chop' };
   const moveOf = a => MOVES[a.type === 'node' ? (MINEY[a.ent.node] ? 'mine' : a.ent.node === 'berry' ? 'reach' : 'chop') : JOB[a.type]] || null;
   // What each tool does to a bed, and whether tile i can take it now.
   const TOOLS = { hand: 'harvest', hoe: 'till', seeds: 'plant', can: 'water' };
   const ripe = c => c.prog >= SEEDS[c.sp].days;
   function takes(world, i, job) {
-    const F = fieldOf(world), c = F.crops[i], g = world.ground[i], R = ruleOf(world); if (posted(F, i)) return false;
+    const F = fieldOf(world), c = F.crops[i], g = world.ground[i], R = ruleOf(world), k = treeOn(F, i); if (k !== undefined) return job === 'water' && thirsts(F.trees[k]); if (postOn(F, i)) return false;
     if (job === 'brush' || job === 'cut') return !!R && R.job === job && !!c && !ripe(c) && c.over > 0;
     return job === 'till' ? g !== G.SOIL && GFAM[g] < 2 && digs(world, i) && !world.solid[i] : job === 'fill' ? g === G.SOIL && !(c && ripe(c)) : job === 'plant' ? !c && g === G.SOIL : job === 'water' ? !!c && !ripe(c) && !c.wet && !waits(world, i) : !!c && ripe(c);
   }
@@ -69123,7 +69144,7 @@ const OVERWORLD = (() => {
     if (a.type === 'water') {
       const beds = swingBeds(s, a); if (!beds.length) return;
       if (sv.can <= 0) { say('Watering can is empty. Refill at a well or the stream.', '#6fb7ff'); return; }
-      for (const i of beds) { if (sv.can <= 0) break; sv.can--; F.crops[i].wet = 1; burst((i % MW + 0.5) * T, (((i / MW) | 0) + 0.5) * T, '#6fb7ff', 8); } sfx('ow_water'); return;
+      for (const i of beds) { if (sv.can <= 0) break; const k = treeOn(F, i), c = k === undefined ? F.crops[i] : F.trees[k]; if (c.wet) continue; sv.can--; c.wet = 1; burst((i % MW + 0.5) * T, (((i / MW) | 0) + 0.5) * T, '#6fb7ff', 8); } sfx('ow_water'); return;
     }
     if (a.type === 'brush' || a.type === 'cut') {
       const beds = swingBeds(s, a); for (const i of beds) { F.crops[i].over = 0; for (const col of a.type === 'cut' ? ['#3f9a70', '#ff8fc0'] : ['#a9a2a2', '#8a8484']) burst((i % MW + 0.5) * T, (((i / MW) | 0) + 0.7) * T, col, 5); } if (beds.length) sfx('ow_pick'); return;
@@ -69135,6 +69156,15 @@ const OVERWORLD = (() => {
       floatText(a.x, a.y, '+' + n + ' ' + SEEDS[c.sp].name + (c.dry ? '' : ' · full care') + (seed ? ' +1 seed' : ''), '#ffd24a'); burst(a.x, a.y, '#ffd24a', 10); sfx('ow_harvest'); return;
     }
     if (a.type === 'piece') { openPiece(world, a.i); return; }
+    if (a.type === 'tree') { openTree(world, a.ent); return; }
+    if (a.type === 'fruit') {
+      const { ent: e, ent: { t } } = a, row = TREE[t.id], [k, many_] = row.fruit; if (!laden(t) || sv.trees[e.tree] !== t) return;
+      t.prog = row.days - row.every; inv(sv, k, row.n); sv.stats.harvest = (sv.stats.harvest | 0) + row.n; (s.picked = s.picked || {})[k] = 1; hitFx[e.id] = 0.45; cam.shake = 1;
+      floatText(e.x, e.y - 40, '+' + row.n + ' ' + (row.n > 1 ? many_ : row.name), '#ffd24a'); for (const c of [row.look.fruit.c, row.look.leaf[1]]) burst(e.x, e.y - 30, '#' + c.toString(16).padStart(6, '0'), 9); sfx('ow_harvest'); rebuildSolid(world); return;
+    }
+    if (a.type === 'fell') {
+      const e = a.ent; if (sv.trees[e.tree] !== e.t) return; const n = ORCHARD.wood[young(e.t) ? 'young' : 'grown']; delete sv.trees[e.tree]; inv(sv, 'wood', n); cam.shake = 2; sfx('ow_fall'); burst(e.x, e.y - 30, '#a86a3a', 12); floatText(e.x, e.y - 20, '+' + n + ' Wood', '#ffd24a'); rebuildSolid(world); return;
+    }
     if (a.type === 'refill') { sv.can = canMax(s); floatText(p.x, p.y, 'Can filled', '#9fd0ff'); burst(a.x, a.y, '#6fb7ff', 6); sfx('ow_water'); return; }
     if (a.type === 'node') {
       const e = a.ent, nd = NODES[e.node]; if (notYours(world)) { say('This wood is not yours yet. The deed is at the sign.', '#ffb45e'); return; }
@@ -69224,7 +69254,7 @@ const OVERWORLD = (() => {
         else if (wayOf(world, e)) goThrough(e.id);
         else enterInterior(world, s, e);
       }
-      else if (e.kind === 'sign' && e.plot) openPlotDialog(world, s, e.plot);
+      else if (e.kind === 'sign' && e.plot) openHomesteadDialog(world, s, world.plots.find(p => p.id === e.plot));
       else if (e.kind === 'sign') openDialog(world, { name: 'Signpost', text: e.text, choices: [['Close', null]] });
       return;
     }
@@ -69241,8 +69271,8 @@ const OVERWORLD = (() => {
     for (const kind of ORDERS) {
       if (sv.orders.some(o => o.kind === kind)) continue;
       const away = one(Object.keys(WORLD_DEFS).filter(k => k !== world.key)), A = WORLD_DEFS[away];
-      const k = one((kind === 'crop' ? D.crops : kind === 'haul' ? A.crops : ['stew_' + world.key, 'preserve_' + world.key, ...(sv.barn.length ? ['dish_' + world.key, ANIMALS[world.key].good] : [])]).filter(k => !filled || k !== filled.k));
-      const n = kind === 'crop' ? some(4, 8) : kind === 'haul' ? some(5, 10) : some(2, 3), v = n * GD(k).sell, grow = SEEDS[k] ? SEEDS[k].days : 5;
+      const k = one((kind === 'crop' ? [...D.crops, ...Object.keys(ORCHARD.GOODS).filter(k => GOODS[k].home === world.key && (!GOODS[k].afterPick || (world.state.picked || {})[k]))] : kind === 'haul' ? A.crops : ['stew_' + world.key, 'preserve_' + world.key, ...(sv.barn.length ? ['dish_' + world.key, ANIMALS[world.key].good] : [])]).filter(k => !filled || k !== filled.k));
+      const n = GD(k).fruit ? GD(k).n : kind === 'crop' ? some(4, 8) : kind === 'haul' ? some(5, 10) : some(2, 3), v = n * GD(k).sell, grow = GD(k).days || 5;
       const pay = clamp(Math.round(v * (kind === 'haul' ? 2.8 + Math.random() * 0.2 : 1.5 + Math.random() * 0.9) / 5) * 5, Math.ceil(v * 1.5), v * 3);   // a haul beats the Guild's 2x and its best friend price
       const who = kind === 'cook' ? (D.base ? BASE.cantina[1] : 'Cantina') : kind === 'crop' && Math.random() < 0.5 ? one(A.folk).name + ', ' + A.name : one(D.folk).name;
       sv.orders.push({ kind, who, k, n, pay, until: sv.day + clamp(grow + some(1, 3), 3, 8) });
@@ -69262,13 +69292,13 @@ const OVERWORLD = (() => {
   }
   const boardText = (world) => jobList(world).map(j => j.mark + j.text + ' — ' + j.pay + (j.state && ' (' + j.state + ')')).join('\n');
   function openHall(world, s, tab, swap) {
-    const sv = world.sv, el = mayorEligible(world), farms = farmsOwned(world), total = landOf(world).length, mayor = sv.flags.mayor;
+    const sv = world.sv, el = mayorEligible(world), farms = farmsOwned(world), total = farmsIn(world), mayor = sv.flags.mayor;
     if (!sv.orders) fillOrders(world);
     const d = { name: world.byId.hall.name + ' (' + world.def.name + ')', shop: true, tabs: [['orders', 'Orders'], ['jobs', 'Town jobs'], ['standing', 'Standing'], ...(mayor ? [['projects', 'Projects']] : [])], slot: 3, foot: talkKey(world, 3), tab: tab || 'orders', open: t => openHall(world, s, t), rows: [] };
     if (d.tab === 'orders') {
       d.text = swap ? 'Which one would you rather not see again?' : 'Paid on delivery, from your bag and the ship\'s hold.';
       if (friendAt(world, 3) && sv.swapped !== sv.day) d.foot = [...d.foot, swap ? ['keep', 'Keep them', '#cfd6e0'] : ['choose', 'Swap one today', GREEN]];
-      for (const o of sv.orders) { const have = Math.min(o.n, stock(world, s, o.k)); d.rows.push({ order: o, mode: 'deliver', label: GD(o.k).em + ' ' + many(o.n, o.k) + (o.kind === 'haul' ? ' from ' + WORLD_DEFS[SEEDS[o.k].home].name : '') + ' · ' + o.pay + '◈', sub: (o.until === sv.day ? '⚠ ' : '') + o.who + ' · ' + daysLeft(sv, o) + ' · have ' + have + '/' + o.n, hot: o.until === sv.day, acts: [swap ? ['swap', 'Swap', 76, GOLD] : ['deliver', 'Deliver', 76, have >= o.n ? GREEN : DIM]] }); }
+      for (const o of sv.orders) { const have = Math.min(o.n, stock(world, s, o.k)); d.rows.push({ order: o, mode: 'deliver', ...(GD(o.k).fruit ? { pic: o.k, em: GD(o.k).em } : null), label: (GD(o.k).fruit ? '' : GD(o.k).em + ' ') + many(o.n, o.k) + (o.kind === 'haul' ? ' from ' + WORLD_DEFS[SEEDS[o.k].home].name : '') + ' · ' + o.pay + '◈', sub: (o.until === sv.day ? '⚠ ' : '') + o.who + ' · ' + daysLeft(sv, o) + ' · have ' + have + '/' + o.n, hot: o.until === sv.day, acts: [swap ? ['swap', 'Swap', 76, GOLD] : ['deliver', 'Deliver', 76, have >= o.n ? GREEN : DIM]] }); }
     } else if (d.tab === 'jobs') {
       d.text = 'Talk to the giver to take a job or hand it in.';
       for (const j of jobList(world)) d.rows.push({ label: j.mark + j.text, sub: j.pay + (j.state && ' · ' + j.state), acts: [] });
@@ -69278,7 +69308,7 @@ const OVERWORLD = (() => {
     } else {
       const jobs = questChain(world.def), done = jobs.filter(q => (sv.quests[q] | 0) === 2).length, row = (ok, label, sub) => d.rows.push({ label: (ok ? '✓ ' : '○ ') + label, sub, acts: [] });
       d.text = 'Standing: ' + rankName(world) + '. ' + (mayor ? 'Your hall now. The levy comes in each morning.' : 'Meet all four and the council will back you for mayor.');
-      row(el.rank, 'Working farms ' + farms + '/' + total, 'the plot and homesteads round the town');
+      row(el.rank, 'Working farms ' + farms + '/' + total, 'more ground at home, and the three homesteads');
       row(el.quests, 'Town jobs ' + done + '/' + jobs.length, 'see the Town jobs tab');
       row(el.friends >= MAYOR_FRIENDS, 'Friends ' + el.friends + '/' + MAYOR_FRIENDS, 'townsfolk at ♥');
       if (!mayor) { const rich = (s.credits | 0) >= MAYOR_FEE; row(rich, 'Campaign fund ' + MAYOR_FEE + '◈', 'you have ' + (s.credits | 0) + '◈'); d.foot = [...d.foot, ['mayor', 'Run for mayor (' + MAYOR_FEE + '◈)', rich && el.rank && el.quests && el.friends >= MAYOR_FRIENDS ? GREEN : DIM]]; }
@@ -69301,9 +69331,34 @@ const OVERWORLD = (() => {
     openDialog(world, { name: world.def.folk[1].name + '\'s ' + world.byId.h6.name, shop: true, slot: 1, foot: talkKey(world, 1), rows, text: 'Tools travel with you. Paid from your bag and the hold.' + (cut < 1 ? ' Friends pay ' + Math.round(100 - cut * 100) + '% less gold.' : '') });
   }
   // Where a dome over bed i can stand: on it, or beside it if another dome is in the way. -1: no room.
-  const domeSpot = (world, i) => [i, i - 1, i + 1, i - MW, i + MW, ...around(i, MW)].find(j => !near(world.sv, 'dome', j, 2)) ?? -1;
+  const domeSpot = (world, i) => [i, i - 1, i + 1, i - MW, i + MW, ...around(i, MW)].find(j => !near(world.sv, 'dome', j, 2) && !square(j, MW, 1).some(k => treeOn(world.sv, k) !== undefined)) ?? -1;
   // What the Hand can set on bed i from the bag, and what it can take up there.
-  const settable = (world, i) => world.tract ? [] : Object.keys(PIECES).filter(k => world.sv.inv[k] > 0 && (k === 'dome' ? world.ground[i] === G.SOIL && !near(world.sv, 'dome', i) && domeSpot(world, i) >= 0 : takes(world, i, 'plant') && !wallsOff(world, i)));
+  const settable = (world, i) => world.tract || world.top ? [] : [...Object.keys(PIECES).filter(k => world.sv.inv[k] > 0 && (k === 'dome' ? world.ground[i] === G.SOIL && !near(world.sv, 'dome', i) && domeSpot(world, i) >= 0 : takes(world, i, 'plant') && !wallsOff(world, i))), ...saplings(world).filter(() => !weighTree(world, squareAt(world, i)))];
+  const saplings = world => Object.keys(TREE).filter(k => lying(k, topOf(world).state || {}) > 0), treesOf = world => Object.keys(world.sv.trees).length, crowded = world => treesOf(world) + ' of ' + ORCHARD.most + ' trees stand here';
+  // Why a tree can not stand with its front left bed on i, or null. from: where it stands now, if it is moved.
+  function weighTree(world, i, from) {
+    const F = world.sv, beds = four(i, MW); if (i === from) return 'It stands here now'; if (beds.some(j => world.ground[j] !== G.SOIL)) return 'It takes 2 by 2 beds, dug side by side'; if (beds.some(j => postOn(F, j) || ![undefined, from].includes(treeOn(F, j)))) return 'Something stands on these beds';
+    return beds.some(j => F.crops[j]) ? 'Something grows on these beds' : beds.some(j => near(F, 'dome', j)) ? 'A dome is in the way' : from === undefined && treesOf(world) >= ORCHARD.most ? crowded(world) + ': no room for more' : null;
+  }
+  // The square of a tree that is meant with bed i: one that fits and has i in it, else with i at its front left.
+  const squareAt = (world, i, from) => [i, i - 1, i + MW, i + MW - 1].find(j => !weighTree(world, j, from)) ?? i;
+  function putTree(world, k, i, from) {
+    const { sv } = world, s = topOf(world).state, row = TREE[k], R = ruleOf(world); if (from === undefined) s.seedBag[k]--; else { s.credits -= moveFee(sv.trees[from]); delete sv.trees[from]; }
+    sv.trees[i] = { id: k, prog: from === undefined ? 0 : row.days - row.every, wet: sv.weather === 'rain' || (R && R.moist) ? 1 : 0 }; rebuildSolid(world); sfx('ow_plant'); burst((i % MW + 1) * T, ((i / MW) | 0) * T, '#9fd36a', 10);
+    if (from === undefined && treesOf(world) === 1) world.tip = { text: R && R.moist ? 'It grows night by night. Beds here never dry' : 'Water it every day until it has grown, then never again', t: 6 };
+  }
+  // What is known of a tree that has nothing to pick: how long it takes, and what can be done with it.
+  function openTree(world, e) {
+    const { t } = e, row = TREE[t.id], fee = moveFee(t), s = topOf(world).state, rate = row.world === world.key ? 1 : ORCHARD.away, n = Math.ceil((row.days - t.prog) / rate), nights = n + (n === 1 ? ' night' : ' nights'), R = ruleOf(world);
+    openDialog(world, { name: row.name, text: row.line + '\n' + (young(t) ? 'First fruit in ' + nights + (row.thirsty && !(R && R.moist) ? ', if it is watered every day. ' + (t.wet ? 'It has had its water today.' : 'It is dry today.') : '.') : 'Fruit again in ' + nights + '. It needs no more water.') + (rate < 1 ? ' Away from ' + WORLD_DEFS[row.world].name + ' it grows at half speed.' : ''), choices: [
+      ...(young(t) ? [] : [(s.credits | 0) < fee ? ['To move it takes ' + goldOf(fee), null] : ['Move it · ' + goldOf(fee), () => { world.hold = { k: t.id, i: e.tree, from: e.tree }; }]]),
+      ['Fell it', () => openDialog(world, { name: row.name, text: 'Fell this tree? It gives ' + ORCHARD.wood[young(t) ? 'young' : 'grown'] + ' wood, and its four beds are free again. The sapling is lost.', choices: [['Leave it', null], ['Fell it', () => orderAction(world, s, treeJob(world, e, 'fell'))]] })], ['Leave it', null]] });
+  }
+  // What the hero does at a tree with what is in hand, from the nearest of its beds; null: nothing. type: that, whatever is in hand.
+  function treeJob(world, e, type) {
+    const p = world.player, far = j => Math.hypot((j % MW + 0.5) * T - p.x, (((j / MW) | 0) + 0.5) * T - p.y), [i] = four(e.tree, MW).sort((a, b) => far(a) - far(b)), { t } = e; type = type || (laden(t) ? 'fruit' : tool === 'can' && thirsts(t) ? 'water' : tool === 'hand' ? 'tree' : null);
+    return !type ? null : type === 'water' ? bedJob(world, i, type) : { type, ent: e, x: e.x, y: e.y, goal: { tx: i % MW, ty: (i / MW) | 0 }, range: T * 1.3 };
+  }
   const pieceAt = (world, i) => world.tract ? [] : Object.keys(PIECES).filter(k => world.sv[PIECES[k].at][i]);
   // A post set where the hero stands: he steps to the nearest free tile beside it.
   function stepOff(world, i) {
@@ -69311,16 +69366,16 @@ const OVERWORLD = (() => {
     const to = [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([x, y]) => [tx + x, ty + y]).filter(q => walkable(world, ...q)).map(([x, y]) => ({ x: (x + 0.5) * T, y: (y + 0.5) * T })).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
     if (to) { p.freeing = true; p.path = [to]; p.wpT = 0; p.wpD = null; }
   }
-  const nameOfPiece = k => GOODS[k].name.toLowerCase();
+  const nameOfPiece = k => TREE[k] ? sapName(k) : GOODS[k].name.toLowerCase();
   function putPiece(world, k, i, on) { const { sv } = world; if (on) sv[PIECES[k].at][i] = 1; else delete sv[PIECES[k].at][i]; inv(sv, k, on ? -1 : 1); rebuildSolid(world); if (on) stepOff(world, i); sfx(on ? 'ow_plant' : 'ow_pick'); }
   function openPiece(world, i) {
-    const up = pieceAt(world, i), set = settable(world, i); if (!up.length && !set.length) return; const at = k => k === 'dome' ? domeSpot(world, i) : i, first = [...up, ...set][0];
-    openDialog(world, { name: GOODS[first].name, reach: { k: first, i: up.length ? i : at(first) }, text: [...up, ...set].map(k => PIECES[k].about || 'The ' + nameOfPiece(k) + ' ' + sprayText(world, k) + '.').join(' '),
-      choices: [...up.flatMap(k => [['Take up the ' + nameOfPiece(k), () => putPiece(world, k, i, false)], ['Move it', () => { putPiece(world, k, i, false); world.hold = { k, i }; }]]), ...set.map(k => ['Set the ' + nameOfPiece(k) + ' here', () => putPiece(world, k, at(k), true)]), ...(set.length ? [['Try it in other places', () => { world.hold = { k: set[0], i: at(set[0]) }; }]] : []), ['Leave it', null]] });
+    const up = pieceAt(world, i), set = settable(world, i); if (!up.length && !set.length) return; const at = k => k === 'dome' ? domeSpot(world, i) : i, first = [...up, ...set][0], saps = set.filter(k => TREE[k]), far = saps.filter(k => TREE[k].world !== world.key);
+    openDialog(world, { name: TREE[first] ? sapName(first) : GOODS[first].name, reach: { k: first, i: up.length ? i : at(first) }, text: [...up, ...set.filter(k => !TREE[k])].map(k => PIECES[k].about || 'The ' + nameOfPiece(k) + ' ' + sprayText(world, k) + '.').concat(!saps.length ? [] : [(set.length > 1 ? '' : TREE[first].line + ' ') + 'A tree takes the 4 beds of its square. ' + crowded(world) + '.' + (far.length ? ' ' + far.map(k => TREE[k].name).join(', ') + ': so far from home at half speed.' : '')]).join(' '),
+      choices: [...up.flatMap(k => [['Take up the ' + nameOfPiece(k), () => putPiece(world, k, i, false)], ['Move it', () => { putPiece(world, k, i, false); world.hold = { k, i }; }]]), ...set.map(k => ['Set the ' + nameOfPiece(k) + ' here', () => TREE[k] ? putTree(world, k, squareAt(world, i)) : putPiece(world, k, at(k), true)]), ...(set.length ? [['Try it in other places', () => { world.hold = { k: set[0], i: at(set[0]) }; }]] : []), ['Leave it', null]] });
   }
   // A piece in hand, world.hold: { k, i: the bed it would stand on }. Taps move it over the field, its reach shows, and it is set from where the hero is; the next of its kind follows.
   function weighHold(world) {
-    const { k, i } = world.hold, P = PIECES[k], F = world.sv; if (world.ground[i] !== G.SOIL) return 'Only on a bed'; if (k === 'dome') return near(F, 'dome', i, 2) ? 'Another dome is in the way' : null;
+    const { k, i, from } = world.hold, F = world.sv; if (TREE[k]) return weighTree(world, squareAt(world, i, from), from); if (world.ground[i] !== G.SOIL) return 'Only on a bed'; if (k === 'dome') return near(F, 'dome', i, 2) ? 'Another dome is in the way' : square(i, MW, 1).some(j => treeOn(F, j) !== undefined) ? 'A tree is in the way' : null;
     if (posted(F, i)) return 'Something stands on this bed'; if (F.crops[i]) return 'Something grows on this bed'; return wallsOff(world, i) ? 'This would close the only way' : null;
   }
   // Whether a post on tile i would cut off ground one can walk to now.
@@ -69329,11 +69384,11 @@ const OVERWORLD = (() => {
     for (const j of q) { if (q.length > 900 || open.every(k => seen.has(k))) break; for (const k of [j - 1, j + 1, j - MW, j + MW]) if (!seen.has(k) && !world.solid[k]) { seen.add(k); q.push(k); } } return !open.every(k => seen.has(k));
   }
   function drawHold(g, by) {
-    const h = w.hold, W = CONFIG.W, n = w.sv.inv[h.k] | 0, no = weighHold(w), kinds = Object.keys(PIECES).filter(k => w.sv.inv[k] > 0), y = by - 78; if (!n) { w.hold = null; return; }
-    const own = square(h.i, MW, PIECES[h.k].reach).filter(i => w.ground[i] === G.SOIL && !posted(w.sv, i) && i !== h.i), had = reached(w, h.k), twice = own.filter(i => had.has(i)).length;
-    g.fillStyle = 'rgba(14,18,26,0.92)'; g.beginPath(); g.roundRect(12, y, W - 24, 116, 14); g.fill(); ui.rects.push({ x: 12, y, w: W - 24, h: 116, id: 'bigpanel' }); g.textAlign = 'left'; g.fillStyle = '#ffd98a'; g.font = 'bold 14px sans-serif'; g.fillText(GOODS[h.k].name + ' · ' + n + ' in the bag', 26, y + 24);
-    g.font = '13px sans-serif'; g.fillStyle = no ? '#ff9a7a' : '#f0eadb'; g.fillText(no || 'Reaches ' + own.length + ' beds' + (twice ? ', ' + twice + ' of them already reached' : '') + '. Tap a bed to move it.', 26, y + 46);
-    const keys = [['Set it here', no ? '#6b7280' : '#9fd36a', () => { if (weighHold(w)) return; putPiece(w, h.k, h.i, true); if (!(w.sv.inv[h.k] > 0)) w.hold = null; }], ...(kinds.length > 1 ? [['Other', '#cfd6e0', () => { h.k = kinds[(kinds.indexOf(h.k) + 1) % kinds.length]; }]] : []), ['Done', '#ffd98a', () => { w.hold = null; }]], wd = (W - 48 - (keys.length - 1) * 8) / keys.length;
+    const h = w.hold, W = CONFIG.W, row = TREE[h.k], moved = h.from !== undefined, n = moved ? 1 : row ? lying(h.k, w.state) : w.sv.inv[h.k] | 0, no = weighHold(w), kinds = moved ? [] : [...Object.keys(PIECES).filter(k => w.sv.inv[k] > 0), ...saplings(w)], y = by - 78; if (!n) { w.hold = null; return; }
+    const own = row ? [] : square(h.i, MW, PIECES[h.k].reach).filter(i => w.ground[i] === G.SOIL && !posted(w.sv, i) && i !== h.i), had = row ? null : reached(w, h.k), twice = own.filter(i => had.has(i)).length;
+    g.fillStyle = 'rgba(14,18,26,0.92)'; g.beginPath(); g.roundRect(12, y, W - 24, 116, 14); g.fill(); ui.rects.push({ x: 12, y, w: W - 24, h: 116, id: 'bigpanel' }); g.textAlign = 'left'; g.fillStyle = '#ffd98a'; g.font = 'bold 14px sans-serif'; g.fillText(moved ? row.name + ' · ' + goldOf(moveFee(w.sv.trees[h.from])) + ' to move' : (row ? sapName(h.k) : GOODS[h.k].name) + ' · ' + n + ' in the bag', 26, y + 24);
+    g.font = '13px sans-serif'; g.fillStyle = no ? '#ff9a7a' : '#f0eadb'; g.fillText(no || (row ? moved ? 'It starts anew on its next fruit. Tap a bed to choose.' : 'Takes 4 beds · ' + crowded(w) : null) || 'Reaches ' + own.length + ' beds' + (twice ? ', ' + twice + ' of them already reached' : '') + (row ? '' : '. Tap a bed to move it.'), 26, y + 46);
+    const keys = [['Set it here', no ? '#6b7280' : '#9fd36a', () => { if (weighHold(w)) return; if (row) putTree(w, h.k, squareAt(w, h.i, h.from), h.from); else putPiece(w, h.k, h.i, true); if (moved || !(row ? lying(h.k, w.state) : w.sv.inv[h.k] > 0)) w.hold = null; }], ...(kinds.length > 1 ? [['Other', '#cfd6e0', () => { h.k = kinds[(kinds.indexOf(h.k) + 1) % kinds.length]; }]] : []), ['Done', '#ffd98a', () => { w.hold = null; }]], wd = (W - 48 - (keys.length - 1) * 8) / keys.length;
     const rects = ui.rects; ui.rects = []; keys.forEach(([text, col, run], k) => button(g, { x: 24 + k * (wd + 8), y: y + 60, w: wd, h: 44, run }, text, col)); ui.rects = [...ui.rects, ...rects];   // before the panel under them
   }
   // The beds pieces that do the same as k reach already.
@@ -69341,16 +69396,18 @@ const OVERWORLD = (() => {
   // Marks on the field, for what is in hand: with the Hoe a faint grid on open ground, with the Can or a sprinkler the beds no sprinkler reaches, with a piece its reach. Only round the hero, and drawn anew only when something changed.
   const ROUND = 13;
   function fieldMarks(world) {
-    const p = world.player, tx = Math.floor(p.x / T), ty = Math.floor(p.y / T), F = fieldOf(world), h = world.hold || world.dlg && world.dlg.reach, R = ruleOf(world), grid = tool === 'hoe' && !h, dry = !(R && R.moist) && (h ? PIECES[h.k].waters : tool === 'can'); if (!grid && !dry && !h) return null;
+    const p = world.player, tx = Math.floor(p.x / T), ty = Math.floor(p.y / T), F = fieldOf(world), h = world.hold || world.dlg && world.dlg.reach, R = ruleOf(world), grid = tool === 'hoe' && !h, sap = h && !!TREE[h.k], dry = !(R && R.moist) && (h ? !sap && PIECES[h.k].waters : tool === 'can'); if (!grid && !dry && !h) return null;
     const key = [tx, ty, tool, h ? h.k + h.i : '', F.tilled.length, WATERS.map(k => Object.keys(F[PIECES[k].at] || {})).join('/')].join(); const M = world.marked; if (Object.hasOwn(world, 'marked') && M && M.key === key && M.dig === groundOf(world)) return M;
     const out = world.marked = { key, dig: groundOf(world), grid: null, dry: null, own: null, had: null }, path = (list, m) => { if (!list.length) return null; const g = new Path2D(); for (const i of list) tilePath(g, i, m); return g; }, here = []; for (let y = Math.max(0, ty - ROUND); y <= Math.min(MH - 1, ty + ROUND); y++) for (let x = Math.max(0, tx - ROUND); x <= Math.min(MW - 1, tx + ROUND); x++) here.push(idx(x, y));
     const beds = here.filter(i => world.ground[i] === G.SOIL && !posted(F, i)); if (grid) out.grid = path(here.filter(i => world.ground[i] !== G.SOIL && groundOf(world)[i] === 1 && !world.solid[i]), 0);
-    if (h) { const had = reached(world, h.k), own = new Set(square(h.i, MW, PIECES[h.k].reach)); out.had = path(beds.filter(i => had.has(i) && !own.has(i)), 3); out.both = path(beds.filter(i => had.has(i) && own.has(i)), 3); out.own = path([...own].filter(i => !had.has(i) || !beds.includes(i)), 3); out.at = path([h.i], 1); if (dry) out.dry = path(beds.filter(i => !had.has(i) && !own.has(i)), 6); }
-    else if (dry) { const wet = sprayed(F); out.dry = path(beds.filter(i => !wet.has(i)), 6); } return out;
+    const thirsty = wet => { for (const k in F.trees) { const l = four(+k, MW); if (TREE[F.trees[k].id].thirsty && young(F.trees[k]) && !l.some(j => wet.has(j))) beds.push(...l); } };   // a sapling is marked as a dry bed is
+    if (sap) { const at = squareAt(world, h.i, h.from), l = four(at, MW), no = weighTree(world, at, h.from), wet = sprayed(F); out.had = path(beds.filter(i => wet.has(i) && !l.includes(i)), 3); out[no ? 'no' : 'own'] = path(l, 3); out.at = path(l, 1); }
+    else if (h) { const had = reached(world, h.k), own = new Set(square(h.i, MW, PIECES[h.k].reach)); out.had = path(beds.filter(i => had.has(i) && !own.has(i)), 3); out.both = path(beds.filter(i => had.has(i) && own.has(i)), 3); out.own = path([...own].filter(i => !had.has(i) || !beds.includes(i)), 3); out.at = path([h.i], 1); if (dry) { thirsty({ has: i => had.has(i) || own.has(i) }); out.dry = path(beds.filter(i => !had.has(i) && !own.has(i)), 6); } }
+    else if (dry) { const wet = sprayed(F); thirsty(wet); out.dry = path(beds.filter(i => !wet.has(i)), 6); } return out;
   }
   function drawMarks(g) {
     const M = fieldMarks(w); if (!M) return; const fill = (q, col) => { if (q) { g.fillStyle = col; g.fill(q); } }, line = (q, col, wd) => { if (q) { g.strokeStyle = col; g.lineWidth = wd; g.stroke(q); } }; g.save();
-    line(M.grid, 'rgba(255,255,255,0.2)', 1); fill(M.had, 'rgba(90,120,190,0.26)'); fill(M.both, 'rgba(190,130,240,0.34)'); fill(M.own, 'rgba(110,210,255,0.36)'); line(M.own, 'rgba(190,240,255,0.7)', 1.5); g.setLineDash([5, 5]); line(M.dry, 'rgba(255,190,90,0.75)', 2); g.setLineDash([]); line(M.at, '#ffffff', 3); g.restore();
+    line(M.grid, 'rgba(255,255,255,0.2)', 1); fill(M.had, 'rgba(90,120,190,0.26)'); fill(M.both, 'rgba(190,130,240,0.34)'); fill(M.own, 'rgba(110,210,255,0.36)'); fill(M.no, 'rgba(255,110,80,0.34)'); line(M.own, 'rgba(190,240,255,0.7)', 1.5); g.setLineDash([5, 5]); line(M.dry, 'rgba(255,190,90,0.75)', 2); g.setLineDash([]); line(M.at, '#ffffff', 3); g.restore();
   }
 
   // ── what the people know of the player: content/neighbours.js ────────────
@@ -69360,7 +69417,7 @@ const OVERWORLD = (() => {
   //   sv.told   { id: ['kind:what', ...] }: what was talked about with whom, a kind once, the latest first
   //   sv.bond   { id: { up: the step they have spoken of, 4 once the keepsake is given, ans: what the hero told of himself, day: when } }
   const NEWS = 8, HARD = 0.5, rowOf = (world, def) => (NEIGHBOURS.WORLDS[world.key] || {})[NEIGHBOURS.PLACES[def.slot]] || {}, clockOf = s => (s.clock0 || 0) + (s.t || 0);
-  const bits = (list, f) => list.reduce((m, x, i) => f(x) ? m | 1 << i : m, 0), abroadIn = (world, s) => Object.fromEntries(cargoKeys().filter(k => GD(k).home && GD(k).home !== world.key && held(s, k)).map(k => [k, held(s, k)])), hullOf = s => ((s.ships || []).find(q => q.id === s.activeShipId) || {}).hullKey;
+  const bits = (list, f) => list.reduce((m, x, i) => f(x) ? m | 1 << i : m, 0), abroadIn = (world, s) => Object.fromEntries(cargoKeys().filter(k => GD(k).home && GD(k).home !== world.key && !GD(k).onePrice && held(s, k)).map(k => [k, held(s, k)])), hullOf = s => ((s.ships || []).find(q => q.id === s.activeShipId) || {}).hullKey;
   const seenNow = (world, s) => { const { sv } = world; return {
     lost: s.shipsLost | 0, level: s.level | 0, sector: (s.sectors || []).filter(q => q.paid).length, outpost: s.capturedOutpostCount | 0, deep: s.maxDangerReached | 0, station: s.ships ? bits(ForgeWorld.getStations(), q => q.discovered) : 0,
     order: sv.stats.orders | 0, harvest: sv.stats.harvest ? 1 : 0, house: sv.house, animal: sv.barn.length, job: bits(world.def.folk, f => f.quest && sv.quests[f.quest] === 2), town: bits(Object.keys(TOWN), id => sv.town[id] <= sv.day), ring: bits(Object.keys(RINGS), k => hasRing(k, s)) }; };
@@ -69445,10 +69502,11 @@ const OVERWORLD = (() => {
   // What the hero could give today: what they like, and of the crops of other worlds the one he has most of.
   function giftsFor(world, s, def) {
     const like = LIKES[def.slot].indexOf('crop') === 0 ? world.def.crops[+LIKES[def.slot][4]] : LIKES[def.slot], far = Object.keys(SEEDS).filter(k => SEEDS[k].home !== world.key && stock(world, s, k)).sort((a, b) => stock(world, s, b) - stock(world, s, a))[0];
-    return world.sv.gifted[def.id] === world.sv.day ? [] : [...((world.sv.inv[like] | 0) > 0 ? [like] : []), ...(far ? [far] : [])];
+    const fruit = NEIGHBOURS.FRUIT[NEIGHBOURS.PLACES[def.slot]] && Object.keys(ORCHARD.GOODS).filter(k => stock(world, s, k)).sort((a, b) => stock(world, s, b) - stock(world, s, a))[0];
+    return world.sv.gifted[def.id] === world.sv.day ? [] : [...((world.sv.inv[like] | 0) > 0 ? [like] : []), ...(far ? [far] : []), ...(fruit ? [fruit] : [])];
   }
   function giveTo(world, s, npc, k) {
-    const { def, menu = null } = npc, sv = world.sv, taste = !!SEEDS[k] && SEEDS[k].home !== world.key, l = NEIGHBOURS.THANKS[+taste], text = inWords(world, l[sv.day % l.length], 'taste', k);
+    const { def, menu = null } = npc, sv = world.sv, { fruit } = GD(k), taste = (!!SEEDS[k] || !!fruit) && GD(k).home !== world.key, l = fruit ? [NEIGHBOURS.FRUIT[NEIGHBOURS.PLACES[def.slot]][taste ? 'away' : fruit]] : NEIGHBOURS.THANKS[+taste], text = inWords(world, l[sv.day % l.length], 'taste', k);
     spend(world, s, k, 1); sv.gifted[def.id] = sv.day; sv.friend[def.id] = (sv.friend[def.id] | 0) + 3; share(world, def, taste ? 'taste' : 'gift', taste ? k : null); floatText(npc.x, npc.y - 30, '♥ ' + def.name, '#ff8fb0'); sfx('ow_harvest');
     openDialog(world, { name: def.name, npc, lines: [text], li: 0, text, then: menu });
   }
@@ -69492,7 +69550,7 @@ const OVERWORLD = (() => {
     }
     const heard = tell(world, def), { up, ans } = sv.bond[def.id] || {}; if (!heard && !told && up >= 2 && ans == null) { askHim(world, npc); return; }
     const ci = sv.chat[def.id] | 0, gifts = giftsFor(world, s, def), one = GD(gifts[0]) || {}, seen = heard ? null : homeWords(world, def); if (!heard && !seen) sv.chat[def.id] = ci + 1;
-    lines([heard || seen || chatOf(world, def, ci)], gifts.length ? () => openDialog(world, { name: def.name, npc, text: gifts.length > 1 ? 'Give ' + def.name + ' something?' : 'Give ' + def.name + (one.home && one.home !== world.key ? ' a taste of ' + WORLD_DEFS[one.home].name + '?' : ' a ' + one.name.toLowerCase() + '?'), choices: [...gifts.map(k => ['Give ' + GD(k).em + ' ' + GD(k).name, () => giveTo(world, s, npc, k)]), ['Not today', menu]] }) : menu);
+    lines([heard || seen || chatOf(world, def, ci)], gifts.length ? () => openDialog(world, { name: def.name, npc, text: gifts.length > 1 ? 'Give ' + def.name + ' something?' : 'Give ' + def.name + (one.home && one.home !== world.key ? ' a taste of ' + WORLD_DEFS[one.home].name + '?' : (/^[AEIOU]/.test(one.name) ? ' an ' : ' a ') + one.name.toLowerCase() + '?'), choices: [...gifts.map(k => ['Give ' + GD(k).em + ' ' + GD(k).name, () => giveTo(world, s, npc, k)]), ['Not today', menu]] }) : menu);
   }
   function advanceDialog(world, s) {
     const d = world.dlg; if (!d) return;
@@ -69506,23 +69564,24 @@ const OVERWORLD = (() => {
   function reopen(world, open) { const d = world.dlg; open(); if (d) { world.dlg.scroll = d.scroll; world.dlg.shown = (world.dlg.text || '').length; } }
   function openShop(world, s, tab, keep) {
     const sv = world.sv, trader = world.def.folk[2], lvl = friendLvl(sv, trader.id), rk = standing(world), disc = 1 - 0.1 * lvl - 0.02 * rk, bonus = 1 + 0.1 * lvl + 0.02 * rk;
-    const abroad = k => !!GD(k).home && GD(k).home !== world.key, rows = [];
+    const abroad = k => !!GD(k).home && GD(k).home !== world.key && !GD(k).onePrice, rows = [];
     if (!tab) tab = cargoKeys().some(k => abroad(k) && held(s, k) + (sv.inv[k] | 0) > 0) ? 'sell' : 'buy';   // a hauler came to sell
     if (tab === 'buy') {
       const buy = (o) => rows.push(Object.assign(o, { acts: [[o.mode, 'Buy ' + o.price + '◈', 82, (s.credits | 0) >= o.price ? GREEN : DIM]] }));
       for (const k of world.def.crops) buy({ k, label: SEEDS[k].em + ' ' + SEEDS[k].name + ' seed', sub: 'have ' + (s.seedBag[k] | 0) + ' · ' + SEEDS[k].days + ' days · ' + SEEDS[k].n + ' a bed', price: Math.max(1, Math.round(SEEDS[k].cost * disc)), mode: 'buy' });
+      for (const t of ORCHARD.TREES) if (t.world === world.key) buy({ k: t.id, pic: t.id, em: t.fruit[2], label: sapName(t.id), sub: '4 beds · ' + t.days + ' days, then ' + t.every + ' · have ' + lying(t.id, s), price: Math.round(t.sapling * disc), mode: 'buy' });
       const A = ANIMALS[world.key]; rows.push(buyRow(world, s, A.em + ' ' + A.name, sv.barn.length + '/' + STALLS + ' stalls · 1 crop a day gives 1 ' + A.gives[0]));
     } else {
       for (const k of cargoKeys()) for (const src of ['hold', 'bag']) {
         const have = src === 'hold' ? held(s, k) : sv.inv[k] | 0, id = src + ':' + k; if (have <= 0 && !(keep && keep.has(id))) continue;   // sold out: the row stays, so the next tap cannot hit another one
         const price = Math.round(GD(k).sell * (abroad(k) ? EXPORT_MULT : 1) * bonus);
-        rows.push({ k, id, src, have, price, abroad: abroad(k), mode: 'sell', label: GD(k).em + ' ' + GD(k).name + ' ×' + have, sub: src + ' · ' + price + '◈ each' + (abroad(k) ? ' · ' + EXPORT_MULT + '×' : ''),
+        rows.push({ k, id, src, have, price, abroad: abroad(k), mode: 'sell', ...shown(k, ' ×' + have), sub: src + ' · ' + price + '◈ each' + (abroad(k) ? ' · ' + EXPORT_MULT + '×' : ''),
           acts: [['sell', 'Sell 1', 60, have ? GOLD : DIM], ['sellAll', 'All ' + price * have + '◈', 86, have ? GOLD : DIM]] });
       }
       rows.sort((a, b) => b.abroad - a.abroad || b.price - a.price);
     }
     openDialog(world, { name: trader.name + ' · ' + world.byId.guild.name + ' (' + world.def.name + ')', shop: true, slot: 2, foot: talkKey(world, 2), tabs: [['buy', 'Buy'], ['sell', 'Sell']], tab, open: t => openShop(world, s, t), rows, empty: 'Nothing to sell. Harvest, gather or haul something in.',
-      text: (tab === 'sell' ? 'Foreign goods sell for double here.' : 'Seeds grow on their own world only. ' + ((ruleOf(world) || {}).guild || 'Watered every day, a bed gives 1 more.')) + (lvl ? ' ' + '♥'.repeat(lvl) + ' friend prices.' : '') + (rk ? ' ' + rankName(world) + ' rates.' : '') });
+      text: (tab === 'sell' ? 'Foreign goods sell for double here.' : 'Seeds grow on their own world only. ' + ((ruleOf(world) || {}).guild || 'Watered every day, a bed gives 1 more.') + ' Trees at home: ' + treesOf(world) + ' of ' + ORCHARD.most + '.') + (lvl ? ' ' + '♥'.repeat(lvl) + ' friend prices.' : '') + (rk ? ' ' + rankName(world) + ' rates.' : '') });
   }
   function sell(world, s, row, n) {
     if (row.src === 'hold') s.planetCargo[row.k] = held(s, row.k) - n; else inv(world.sv, row.k, -n);
@@ -69532,7 +69591,7 @@ const OVERWORLD = (() => {
     const sv = world.sv, used = holdUsed(s), cap = holdMax(), rows = [];
     for (const k of cargoKeys()) {
       const here = sv.inv[k] | 0, aboard = held(s, k); if (here + aboard <= 0) continue;
-      rows.push({ k, mode: 'load', label: GD(k).em + ' ' + GD(k).name, cols: [here, aboard], acts: [['load', 'Load', 58, here && used < cap ? GREEN : DIM], ['unload', 'Unload', 64, aboard ? GOLD : DIM]] });
+      rows.push({ k, mode: 'load', ...shown(k), cols: [here, aboard], acts: [['load', 'Load', 58, here && used < cap ? GREEN : DIM], ['unload', 'Unload', 64, aboard ? GOLD : DIM]] });
     }
     const crops = rows.some(r => SEEDS[r.k] && r.cols[0]);
     openDialog(world, { name: 'Your Ship', shop: true, ship: true, cap, used, rows, text: '', heads: ['On ' + world.def.name, 'In hold'], empty: 'Nothing to load yet. Harvest or gather first.',
@@ -69622,7 +69681,7 @@ const OVERWORLD = (() => {
     }
     if ((s.credits | 0) < row.price) return no('Not enough credits.');
     s.credits -= row.price;
-    s.seedBag[row.k] = (s.seedBag[row.k] | 0) + 1;
+    s.seedBag[row.k] = (s.seedBag[row.k] | 0) + 1; if (TREE[row.k]) say('At home, with the Hand, tap an empty bed: you see the square it takes.', '#9fd36a', 4);
     sfx('ow_coin'); back();
   }
 
@@ -69653,13 +69712,16 @@ const OVERWORLD = (() => {
       const { out, mid, wide } = e.way, s = wayOut(q, e, 1); if (Math.abs(at.x - s.x) < 52 * far() && Math.abs(at.y - s.y - 26 * far()) < 22 * far()) return 0;
       for (let h = 0; h <= 1.4; h += 0.1) { const p = q.plan.view.from(at.x - q.x, at.y - q.y, h), a = p.x / T - mid.x, b = p.y / T - mid.y, deep = a * out[0] + b * out[1]; if (deep > -0.5 && deep < (h ? 0.5 : 1.6) && Math.abs(a * out[1] - b * out[0]) < wide / 2) return h ? 1.02 : 0.5; } return 9;
     }
+    if (e.kind === 'fruit' && e.box) {   // whatever is drawn of it; of two the one in front
+      const { crown: [up, wide] = [0.35, 0.35] } = LandPieces.PIECES[e.look.id], U = BldgRig.UNIT, p = drawnAt(e, q), { r } = q.pics; return Math.abs(at.x - p.x) < wide * U * 1.3 && at.y < p.y + 8 && at.y > p.y - (up + wide * 1.3) * U && (!r || !r.paints || r.paints(e.box, at.x - q.x, at.y - q.y)) ? 1.01 - (e.x + e.y) * 1e-7 : 9;
+    }
     const b = boxOf(q, e); if (!b) { const p = drawnAt(e, q); return Math.hypot((at.x - p.x) / 22, (at.y - p.y + 34) / 42) / far(); }
     const h0 = e.way ? 0 : q.plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T);
     for (let i = 24; i >= 0; i--) { const h = h0 + b.high * i / 24, p = q.plan.view.from(at.x - q.x, at.y - q.y, h); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return past(q, e, b, at, h - h0) ? 9 : (e.kind === 'node' ? 1.02 : 1) - h * 0.01; } return 9;   // of two the finger goes through, the one before the other, and a tree or a rock last
   }
   function spriteBox(e) { if (e.pic) { const q = e.pic, x0 = (e.tx - q.left) * T, y1 = (e.ty + 1) * T; return { x0, x1: x0 + q.fw * T, y0: y1 - q.top, y1, w: q.fw * T, h: q.top }; } const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
   function entH(e) { return e.h || 64; }
-  const TOUCHED = new Set(['npc', 'node', 'site', 'well', 'sign', 'ship', 'door', 'chest', 'shrine', 'pickup', 'relic', 'landmark', 'ring', 'animal', 'thing', 'gate']), touchable = e => TOUCHED.has(e.kind) || e.kind === 'bldg' && !!e.use;
+  const TOUCHED = new Set(['npc', 'node', 'site', 'well', 'sign', 'ship', 'door', 'chest', 'shrine', 'pickup', 'relic', 'landmark', 'ring', 'animal', 'thing', 'gate', 'fruit']), touchable = e => TOUCHED.has(e.kind) || e.kind === 'bldg' && !!e.use;
   function pickEntity(world, wx, wy, seen) {
     const q = hallOf(world), at = q && (seen || drawnAt({ x: wx, y: wy }, q)); let best = null, bd = 1.05;
     for (const e of world.E) {
@@ -69673,6 +69735,7 @@ const OVERWORLD = (() => {
   function actionFor(world, s, wx, wy, e = pickEntity(world, wx, wy)) {
     if (e && e.keeper) e = world.E.find(q => q.counter || q.keeps);   // over the counter
     const on = e && inMap(Math.floor(wx / T), Math.floor(wy / T)) ? idx(Math.floor(wx / T), Math.floor(wy / T)) : -1, wants = on >= 0 && e.built && world.ground[on] === G.SOIL && [tool === 'hand' ? handJob(world, on) : TOOLS[tool], 'harvest'].some(job => takes(world, on, job));
+    if (e && e.kind === 'fruit') { const bed = on >= 0 && !laden(e.t) && [tool === 'hand' ? handJob(world, on) : TOOLS[tool], 'harvest'].some(job => takes(world, on, job)), a = bed ? null : treeJob(world, e); if (a) return a; e = null; }   // a bed behind the leaves that wants work comes first
     const under = wants || e && e.open && walkable(world, Math.floor(wx / T), Math.floor(wy / T)) && wy > e.y - e.fh * T;   // a bed that wants work behind what was built, or the way through an arch
     if (e && !under) {
       const tx = e.tx != null ? e.tx : Math.floor(e.x / T), ty = e.ty != null ? e.ty : Math.floor(e.y / T);
@@ -69694,13 +69757,14 @@ const OVERWORLD = (() => {
     if (!inMap(tx, ty)) return null;
     const i = idx(tx, ty), g = world.ground[i], cx = (tx + 0.5) * T, cy = (ty + 0.5) * T;
     if (g === G.WATER) return world.def.liquid === 'water' ? { type: 'refill', x: cx, y: cy, goal: { tx, ty }, range: T * 1.6 } : { type: 'walk', x: wx, y: wy, goal: { tx, ty } };
+    const tree = !world.interior && !world.top && g === G.SOIL ? treeOn(world.sv, i) : undefined, job_ = tree !== undefined && treeJob(world, world.byId['tree_' + tree]); if (job_) return job_;
     const up = world.interior ? [] : pieceAt(world, i); if (up.some(k => PIECES[k].solid)) return bedJob(world, i, 'piece');
     for (const job of [tool === 'hand' ? handJob(world, i) : TOOLS[tool], 'harvest']) if (takes(world, i, job)) return bedJob(world, i, job);   // a ripe bed is picked whatever is in hand
     if (tool === 'hoe' && !world.interior && takes(world, i, 'fill')) return bedJob(world, i, 'fill');
     if (tool === 'hand' && !world.interior && (up.length || settable(world, i).length)) return bedJob(world, i, 'piece');
     return { type: 'walk', x: wx, y: wy, goal: { tx, ty } };
   }
-  const MARK = { walk: '#ffffff', till: '#e0a45e', fill: '#b8c890', plant: '#9fd36a', water: '#6fb7ff', refill: '#6fb7ff', harvest: '#ffd24a', brush: '#d8d2d2', cut: '#8fe0b0' };
+  const MARK = { walk: '#ffffff', till: '#e0a45e', fill: '#b8c890', plant: '#9fd36a', water: '#6fb7ff', refill: '#6fb7ff', harvest: '#ffd24a', fruit: '#ffd24a', tree: '#cfe8b0', brush: '#d8d2d2', cut: '#8fe0b0' };
   function orderAction(world, s, a) {
     const p = world.player;
     if (!a) return;
@@ -70100,7 +70164,7 @@ const OVERWORLD = (() => {
     if (e.pic) { drawModel(g, e); return; }
     if (e.plain) { drawPlainVault(g); return; }
     if (e.thing) { e.thing.draw(g, w.room.x, w.room.y, now); return; }
-    if (e.kind === 'ring' || e.kind === 'thing' || (w.fill && e.kind === 'door')) return;   // drawn with the hall or the room
+    if (e.kind === 'ring' || e.kind === 'thing' || e.kind === 'fruit' || (w.fill && e.kind === 'door')) return;   // drawn with the hall or the room
     if (e.kind === 'fencev') { drawFenceV(g, e); return; }
     if (e.flat) { const im = art(e.key); if (im) g.drawImage(im, e.x - T / 2, e.y, T, T); return; }   // lies on the floor
     // wind: trees, bushes and reeds sway about their base
@@ -70137,6 +70201,7 @@ const OVERWORLD = (() => {
     if (lit && lit.tend) lit.sync(); if (lit && lit.tend && (p.swing || p.work || w.dlg || w.build || !(w.dayT - lit.tended < 0.2 && w.dayT >= lit.tended))) { lit.tended = w.dayT;   // looked over five times a second, and with every picture while anybody works
       lit.tend(fieldOf(w).tilled.map(i => [i % MW - room.x / T, ((i / MW) | 0) - room.y / T, bedLook(i)]).filter(q => q[2])); }
     if (lit) lit.draw(g, room.x, room.y, dusk, w.dayT, [p, ...w.npcs]); else if (room) drawPlainRoom(g);
+    if (lit && lit.shake) for (const id in hitFx) { const e = w.byId[id]; if (e && e.kind === 'fruit' && e.box && hitFx[id] > 0) lit.shake(g, room.x, room.y, e.box, Math.sin(hitFx[id] * 42) * hitFx[id] * 9); }
     // wet soil + water shimmer + farm plot outline
     const tx0 = Math.max(0, Math.floor(vx0 / T)), ty0 = Math.max(0, Math.floor(vy0 / T)), tx1 = Math.min(MW - 1, Math.ceil(vx1 / T)), ty1 = Math.min(MH - 1, Math.ceil(vy1 / T));
     const now = w.dayT, R = w.interior || w.top ? null : ruleOf(w); w.messy = 0;
@@ -70159,8 +70224,8 @@ const OVERWORLD = (() => {
     if (lit && lit.tend && !w.interior && !w.build) drawMarks(g);
     drawPlay(g, 'below', now);
     const prices = []; if (!w.interior) for (const pl of w.plots) {
-      const st = sv.plots[pl.id] | 0; if (pl.kind === 'homestead' ? st >= 2 : st) continue;
-      const label = pl.kind !== 'homestead' ? 'For sale · ' + pl.price + '◈' : st === 0 ? pl.name + ' · deed ' + pl.price + '◈' : pl.name + ' · repair ' + needText(pl.repair);
+      const st = sv.plots[pl.id] | 0; if (pl.kind !== 'homestead' || st >= 2) continue;
+      const label = st === 0 ? pl.name + ' · deed ' + pl.price + '◈' : pl.name + ' · repair ' + needText(pl.repair);
       const [x0, y0, x1, y1] = pl.r, X = x0 * T, Y = y0 * T, Wd = (x1 - x0 + 1) * T, Hd = (y1 - y0 + 1) * T;
       if (hall) {   // stakes on a turned floor: the edge of the ground, its price at the near corner
         if (Math.hypot(X + Wd / 2 - p.x, Y + Hd / 2 - p.y) > 22 * T) continue; const c = [[X, Y], [X + Wd, Y], [X + Wd, Y + Hd], [X, Y + Hd]].map(([x, y]) => drawnAt({ x, y }));
@@ -70208,7 +70273,7 @@ const OVERWORLD = (() => {
     if (lit) lit.drawNight(g, room.x, room.y, dusk, now); if (lit && lit.tend) { const F = fieldOf(w).crops; for (const k in F) {   // only what is on the screen is looked at any closer
       const c = F[k]; if (R && c.over > 0 && !ripe(c)) w.messy++; const at = drawnAt({ x: (k % MW + 0.5) * T, y: (((k / MW) | 0) + 0.5) * T }); if (!(at.x > vx0 - 20 && at.x < vx1 + 20 && at.y > vy0 && at.y < vy1 + 40)) continue;
       const state = ripe(c) ? 'ripe' : waits(w, +k) ? 'waits' : dim(w, +k) ? 'dim' : 'dry'; if (takes(w, +k, TOOLS[tool]) || state !== 'ripe' && state !== 'dry') bedBadge(g, at.x, at.y - 34, state);
-    } }   // what the tool in hand can do
+    } if (tool === 'can') for (const e of w.E) if (e.kind === 'fruit' && thirsts(e.t)) { const at = drawnAt(e); if (at.x > vx0 - 20 && at.x < vx1 + 20 && at.y > vy0 && at.y < vy1 + 90) bedBadge(g, at.x, at.y - 52, 'dry'); } }   // what the tool in hand can do
     if (w.build && lit) drawPlan(g);
     if (!w.interior && !w.host && isHere(w, w.byId.ship) && !w.scar && friendAt(w, 6)) { const n = now / 1.7 | 0, k = Math.sin(Math.min(1, now % 1.7 / 0.6) * Math.PI) * 13, b = w.byId.ship.box, at = drawnAt(b ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } : w.byId.ship), x = at.x + [-52, 46, 6, -20][n % 4], y = at.y - [26, 54, 46, 34][n % 4]; if (k > 0.5) { g.fillStyle = '#fff8dc'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? k * 0.22 : k; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); } }   // polished by the dock hand
     for (const n of w.npcs) { const b = n.in && w.byId[n.in], q = b && isHere(w, b) && (business(w, n.def) || (hasNews(w, n.def) ? '♪' : null)); if (q) { const at = hall ? overIt(hall, b) : { x: b.x, y: b.y - 92 }; bubble(g, at.x, at.y, q, HUE[q]); } }   // whoever is in has something for you
@@ -70262,7 +70327,7 @@ const OVERWORLD = (() => {
     drawHUD(g, s);
     if (w.fade > 0.001) dim_();
   }
-  const bedLook = i => { const c = fieldOf(w).crops[i]; return w.ground[i] !== G.SOIL ? null : { wet: !!c && !!c.wet, cover: c && c.over > 0 && !ripe(c) && ruleOf(w).grime === 'vine' ? 'vine' + c.over : coverOf(w, i), crop: c ? c.sp + (ripe(c) ? 2 : c.prog >= SEEDS[c.sp].days / 2 ? 1 : 0) : null }; };
+  const bedLook = i => { const F = fieldOf(w), c = F.crops[i], k = treeOn(F, i); return w.ground[i] !== G.SOIL ? null : { wet: !!c && !!c.wet || k !== undefined && !!F.trees[k].wet, cover: c && c.over > 0 && !ripe(c) && ruleOf(w).grime === 'vine' ? 'vine' + c.over : coverOf(w, i), crop: c ? c.sp + (ripe(c) ? 2 : c.prog >= SEEDS[c.sp].days / 2 ? 1 : 0) : null }; };
   function tilePath(g, i, m) { const x = i % MW * T, y = ((i / MW) | 0) * T; [[m, m], [T - m, m], [T - m, T - m], [m, T - m]].forEach(([a, b], k) => { const p = drawnAt({ x: x + a, y: y + b }); if (k) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); }); g.closePath(); }   // a tile of a turned floor
   // What lies on bed i under its world's rule: a name from FarmRig.BEDS, or null.
   function coverOf(world, i) {
@@ -70330,6 +70395,7 @@ const OVERWORLD = (() => {
     if (e.kind === 'site') { const left = world.sv.hits && world.sv.hits[e.id]; return e.name + ' · salvage' + (left ? ' (' + left + ')' : ''); }
     if (e.kind === 'door') return e.name + (e.exit ? ' · leave' : e.asks ? ' · look' : !e.sealed || world.sv.flags.vault_open ? ' · enter' : sealReady(world) ? ' · open' : ' · sealed');
     if (e.kind === 'thing') return e.name + ' · ' + e.does;
+    if (e.kind === 'fruit') { const row = TREE[e.t.id], n = Math.ceil((row.days - e.t.prog) / (row.world === world.key ? 1 : ORCHARD.away)); return e.name + ' · ' + (!n ? 'pick' : thirsts(e.t) && !(ruleOf(world) || {}).moist ? 'needs water' : 'fruit in ' + n + (n === 1 ? ' night' : ' nights')); }
     if (canEnter(world, e)) return e.name + ' · enter'; if (e.met) return e.name + ' · ' + e.met.row.does.met;
     if (e.kind === 'ring') return e.name + (hasRing(world.key) ? ' · look' : ' · take');
     if (e.kind === 'gate') return e.name + ' · ' + (gateFixed(topOf(world).state, world.key) ? 'jump' : 'broken');
@@ -70345,7 +70411,7 @@ const OVERWORLD = (() => {
     if (e.field) return e.name + ' · ' + w.sv.tilled.length + ' of ' + mostBeds(w) + ' beds';
     if (e.deed) return e.name + (ownLand(world) ? ' · your land' : ' · read');
     if (e.built) return e.name + ' · ' + (e.built.site != null ? 'power' : BUILDINGS.THINGS[e.built.id].herd ? 'animals' : 'look');
-    if (e.kind === 'sign') return e.plot ? (e.name === 'Deed' ? 'Old farm · deed' : 'Plot stakes · buy') : 'Signpost · read';
+    if (e.kind === 'sign') return e.plot ? 'Old farm · deed' : 'Signpost · read';
     return e.name + ' · ' + ({ bed: 'sleep', shop: 'trade', board: 'orders', cantina: 'enter', forge: 'tools', barn: 'animals', cottage: 'locked', stall: 'trade' }[e.use] || 'use');
   }
   // Side fence (N-S run): one end-on strip per tile, drawn tall enough to overlap
@@ -70669,13 +70735,14 @@ const OVERWORLD = (() => {
     const jr = { x: W - 110, y: 12, w: 98, h: 28, id: 'journal' }; ui.rects.push({ ...jr, y: 2, h: 44 });   // down to the edge of the minimap
     pill(g, jr.x, jr.y, jr.w, jr.h, '◈ ' + (s.credits | 0) + '  📖', '#ffd24a');
     // inventory strip
-    const items = Object.keys(sv.inv).filter(k => (sv.inv[k] | 0) > 0 && GD(k)).map(k => GD(k).em + (sv.inv[k] | 0));
+    const pics = [], sign = (k, em, n) => { const im = picOf(k); if (!im) return em + n; const t = '     ' + n; pics.push([t, im]); return t; };   // room for a picture of 16 px
+    const items = [...Object.keys(sv.inv).filter(k => (sv.inv[k] | 0) > 0 && GD(k)).map(k => GD(k).fruit ? sign(k, GD(k).em, sv.inv[k] | 0) : GD(k).em + (sv.inv[k] | 0)), ...saplings(w).map(k => sign(k, '🌱', lying(k, s)))];
     if (items.length) {   // below the quest tracker when one is up; wraps short of the minimap, and above the toasts
       g.font = 'bold 13px sans-serif';
       const wide = a => Math.ceil(g.measureText(a.join('  ')).width) + 24, room = W - 132, most = aq ? 2 : 3, rows = [[]];
       for (const t of items) { const r = rows[rows.length - 1]; if (r.length && wide(r.concat(t)) > room) rows.push([t]); else r.push(t); }
       if (rows.length > most) { const r = rows[most - 1]; let more = rows.slice(most).reduce((n, q) => n + q.length, 0); while (wide(r.concat('+' + more)) > room) { r.pop(); more++; } r.push('+' + more); rows.length = most; }
-      rows.forEach((r, i) => pill(g, 12, (aq ? 76 : 46) + i * 28, wide(r), 26, r.join('  '), null, 'left'));
+      rows.forEach((r, i) => { const y = (aq ? 76 : 46) + i * 28; pill(g, 12, y, wide(r), 26, r.join('  '), null, 'left'); g.font = 'bold 13px sans-serif'; r.forEach((t, n) => { if (pics.length && pics[0][0] === t) { const x = 24 + g.measureText(r.slice(0, n).join('  ') + (n ? '  ' : '')).width; g.drawImage(pics.shift()[1], x, y + 5, 16, 16); } }); });
     }
     const by = H - 70, sp = seedOf(w), bag = s.seedBag[sp] | 0, dry = sv.can <= 0;
     if (w.hold) drawHold(g, by); else if (!indoors(w)) { if (!w.top || ownLand(w)) drawTools(g, s, by); if (ownLand(w)) { g.fillStyle = 'rgba(16,20,28,0.78)'; g.beginPath(); g.roundRect(12, by - 46, 84, 36, 10); g.fill(); button(g, { x: 12, y: by - 50, w: 84, h: 44, run: () => openBuild(w, s) }, 'Build', '#ffd98a'); } } else if (w.room.b.id === 'farmhouse' && !(w.dlg && w.dlg.look)) button(g, { x: W / 2 - 110, y: by, w: 220, h: 44, id: 'house' }, w.room.b.name + ' · level ' + sv.house, '#ffd98a');
@@ -70683,7 +70750,7 @@ const OVERWORLD = (() => {
     if (low) { g.font = 'bold 13px sans-serif'; const tw = g.measureText(low).width + 24; pill(g, W / 2 - tw / 2, by - 34, tw, 26, low, '#ffb45e'); }
     // hint (the generic one fades out after the first minute on the surface)
     const how = w.vault ? vaultHint() : w.interior || w.hold ? null : { hoe: atHome(w) ? 'Tap open ground to dig · drag from a bed for a row or block' : 'Tap grass to dig · drag from a bed for a row or block', seeds: 'Tap an empty bed, or drag from one to plant a row', can: 'Tap a dry bed, or drag from one to water a row', hand: w.messy ? ruleOf(w).clear : null }[tool];
-    drawHint(g, (w.tip && w.tip.text) || w.hint || (w.hold ? 'Tap a bed to see what it reaches there · drag to walk' : how), 'Tap to walk · tap things to use them · drag to steer');
+    drawHint(g, (w.tip && w.tip.text) || w.hint || (w.hold ? TREE[w.hold.k] ? 'Tap a bed to see the square there · drag to walk' : 'Tap a bed to see what it reaches there · drag to walk' : how), 'Tap to walk · tap things to use them · drag to steer');
     // morning card
     if (w.card) { const a = Math.min(1, w.card.t * 1.5, (3.2 - w.card.t) * 2); g.globalAlpha = Math.max(0, a); g.font = '13px sans-serif'; const sub = wrapText(g, w.card.sub, W - 32); g.fillStyle = 'rgba(14,18,26,0.55)'; const cy = H * (w.card.at || 0.3); g.fillRect(0, cy, W, 60 + sub.length * 18); g.fillStyle = '#ffd98a'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText(w.card.text, W / 2, cy + 34); g.fillStyle = '#f0eadb'; g.font = '13px sans-serif'; sub.forEach((l, i) => g.fillText(l, W / 2, cy + 58 + i * 18)); g.globalAlpha = 1; }
     if (!w.hold) drawZoom(g); drawWayBack(g); drawStick(g);
@@ -70781,9 +70848,9 @@ const OVERWORLD = (() => {
       const ry = y + i * ROW - d.scroll; if (ry + ROW <= y || ry >= y + lh) return;
       if (i) { g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(x0, ry, bw - 32, 1); }
       let bxr = x1 - r.acts.reduce((n, a) => n + a[2] + 6, -6), xt = x0;
-      if (r.icon || r.em) { xt += 44; if (r.icon && w.icons) FarmRig.icon(...r.icon, w.icons).draw(g, x0 + 18, ry + 24, 40); else put(r.em || '🛠', x0 + 18, ry + 32, '#f0eadb', '22px sans-serif', 'center'); }
+      if (r.icon || r.em) { xt += 44; const im = r.pic && picOf(r.pic); if (im) g.drawImage(im, x0 + 2, ry + 8, 32, 32); else if (r.icon && w.icons) FarmRig.icon(...r.icon, w.icons).draw(g, x0 + 18, ry + 24, 40); else put(r.em || '🛠', x0 + 18, ry + 32, '#f0eadb', '22px sans-serif', 'center'); }
       if (r.dyes) { xt += 44; r.dyes.forEach((c, i) => { g.fillStyle = '#' + c.toString(16).padStart(6, '0'); g.fillRect(x0 + 2 + i * 32 / r.dyes.length, ry + 9, 32 / r.dyes.length, 30); }); }
-      const dim = r.have === 0, tw = (r.cols ? colX(0) - 24 : bxr - 8) - x0; g.font = font;
+      const dim = r.have === 0, tw = (r.cols ? colX(0) - 24 : bxr - 8) - (r.cols ? xt : x0); g.font = font;
       const lab = r.cols ? wrapText(g, r.label, tw) : [r.label];
       if (r.sub) lab.push(r.sub);
       lab.slice(0, 2).forEach((l, k) => put(l, xt, ry + (lab.length > 1 ? 21 + k * 16 : 29), r.sub && k ? r.hot ? '#ffb45e' : '#9aa7b8' : dim ? '#8b93a0' : '#f0eadb', r.sub && k ? '12px sans-serif' : font));
@@ -71192,9 +71259,8 @@ const OVERWORLD = (() => {
       { const e = w.byId.farmhouse, was = e.pic, seen = {}, spot = g => { const m = g.getTransform(); return [m.a, m.d, m.e, m.f]; }; e.veil = 1; e.pic = { box: { x: -90, y: -170, w: 180, h: 175 }, fh: 2, smoke: [], draw: g => { seen.day = seen.day || spot(g); }, drawGlow: g => { seen.glow = spot(g); } };
         cam.x = e.x; cam.y = e.y; w.sv.time = 23; frame(); ck(seen.glow && seen.day.every((v, i) => near_(v, seen.glow[i])), 'lit windows sit on their house (' + seen.day + ' / ' + seen.glow + ')'); e.pic = was; }
       // the plot price over what grows there and clear of the minimap; a bed's mark behind the hero; the clue in the vault; the journal's target
-      w.sv.time = 12; w.sv.weather = 'clear'; { const pl = w.plots.find(q => q.kind !== 'homestead'), [x0, y0, x1, y1] = pl.r, z = cam.z, price = () => { const c = frame(), i = c.findIndex(q => q[0] === 'fillText' && /^For sale/.test(q[5])); return [c, i, at(c[i], c[i][6], c[i][7], 0, 0)]; };
-        cam.x = (x0 + x1 + 1) / 2 * T; cam.y = y1 * T; { p.x = cam.x; p.y = cam.y; const [c, i] = price(); ck(i > c.findLastIndex(q => q[0] === 'roundRect' && q[5] === -14), 'the plot price is drawn over what stands on the plot'); }
-        cam.x -= 130 / z; cam.y += 300 / z; { const [, , r] = price(), half = pl.price.toString().length * 3.5 + 45; ck(r[0] / K[0] - 7 + half * z <= MM.x() + 1, 'and beside the minimap (' + Math.round(r[0] / K[0]) + ')'); } }
+      w.sv.time = 12; w.sv.weather = 'clear'; { const pl = w.plots.find(q => q.kind === 'homestead'), [x0, y0, x1, y1] = pl.r, z = cam.z, price = () => { const c = frame(), i = c.findIndex(q => q[0] === 'fillText' && / · deed /.test(q[5])); return [c, i, at(c[i], c[i][6], c[i][7], 0, 0)]; };
+        cam.x = (x0 + x1 + 1) / 2 * T; cam.y = y1 * T; { p.x = cam.x; p.y = cam.y; const [c, i] = price(); ck(i > c.findLastIndex(q => q[0] === 'roundRect' && q[5] === -14), 'the price of a deed is drawn over what stands on its land'); } }
       { const i = +Object.keys(w.sv.crops).find(k => ripe(w.sv.crops[k])), order = () => { const c = frame(); return [c.findIndex(q => q[0] === 'arc' && q[7] === 8 && q[5] === (i % MW + 0.5) * T + 15), c.findIndex(q => q[0] === 'roundRect' && q[5] === -14)]; };
         p.x = (i % MW + 0.5) * T; p.y = (((i / MW) | 0) + 0.8) * T; cam.x = p.x; cam.y = p.y; p.path = null; const [mark, hero] = order(); ck(mark >= 0 && hero > mark, 'a bed\'s mark is behind the hero (' + mark + ', ' + hero + ')'); }
       frame(); { const j = ui.rects.find(r => r.id === 'journal'); ck(j.h >= 44 && j.y >= 0 && j.y + j.h <= MM.y, 'a full touch target for the journal, off the minimap'); }
@@ -71423,7 +71489,7 @@ const OVERWORLD = (() => {
           tapRow('sellAll', 'carrot'); ck(h.credits === c.price * n && h.planetCargo.carrot === 0, 'and sells nothing more');
           w.sv.inv.crystal = 20; openShop(w, h, 'sell'); const c1 = h.credits; tapRow('sellAll', 'crystal'); ck(h.credits === c1 && w.dlg.choices, 'above ' + SELL_ASK + '◈ Sell all asks'); w.dlg.choices[1][1](); ck(w.sv.inv.crystal === 20 && w.dlg.tab === 'sell', 'Keep them returns to the list');
           tapRow('sellAll', 'crystal'); w.dlg.choices[0][1](); ck(h.credits === c1 + 600 && !w.sv.inv.crystal && w.dlg.shop, 'yes sells the lot');
-          openShop(w, h, 'buy'); ck(w.dlg.rows.length === 4 && w.dlg.rows.every(r => !r.src), 'Buy lists seeds and the animal'); w.dlg = null;
+          openShop(w, h, 'buy'); ck(w.dlg.rows.length === 7 && w.dlg.rows.every(r => !r.src), 'Buy lists seeds, saplings and the animal'); w.dlg = null;
           // a long list drawn and driven by finger: every row can be reached, dragging never presses, resting repeats
           const rec = new Proxy({}, { get: (o, k) => k in o ? o[k] : k === 'measureText' ? s => ({ width: String(s).length * 7 }) : () => {} }), show = () => { ui = { rects: [] }; drawDialog(rec, h); };
           const bag = w.sv.inv; for (const k of cargoKeys()) bag[k] = 2; openShop(w, h, 'sell'); const all = w.dlg.rows.length, seen = new Set(); let guard = 0;
@@ -71453,6 +71519,15 @@ const OVERWORLD = (() => {
           // old saves: levels start at 1, a big can on any world is a level 2 can, a growing crop goes on
           const old = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {}, overworld: { mira: { canMax: 8, can: 8, day: 4 }, dusk: { canMax: 14, can: 14, day: 9 } } }; land(old, 'mira'); ck(JSON.stringify(old.tools) === '{"hoe":1,"can":2,"axe":1,"pick":1}' && canMax(old) === 14 && !w.sv.orders, 'an old save has level 1 tools and keeps its big can'); }
         // barn: buy, feed, sleep, collect, cook, order, skip a day; nothing is ever lost
+        // fruit trees: bought, set on four beds, grown with and without water, picked twice, moved, felled; what a save can not mean is dropped
+        for (const wk of Object.keys(WORLD_DEFS)) for (const row of ORCHARD.TREES.filter(t => t.world === wk)) {
+          const q = { onPlanet: false, credits: 9000, seedBag: {}, planetCargo: {} }, W0 = WORLD_DEFS[wk].weather; WORLD_DEFS[wk].weather = { ...W0, p: 0 }; land(q, wk); let sv = w.sv; const [fx, fy] = w.farm, at = idx(fx + 4, fy + 4), to = idx(fx + 1, fy + 5), k = row.fruit[0], name = wk + ', ' + row.name + ': ';
+          for (const i of [...four(at, MW), ...four(to, MW)]) { w.ground[i] = G.SOIL; if (!sv.tilled.includes(i)) sv.tilled.push(i); } openShop(w, q, 'buy'); shopTap(w, q, w.dlg.rows.find(r => r.k === row.id)); ck(q.seedBag[row.id] === 1 && q.credits === 9000 - row.sapling, name + 'the sapling is bought'); w.dlg = null; tool = 'hand';
+          ck(settable(w, at).includes(row.id) && squareAt(w, at) === at, name + 'it may be set'); sv.crops[at + 1] = { sp: w.def.crops[0], prog: 0, wet: 0 }; ck(weighTree(w, at), name + 'not where something grows'); delete sv.crops[at + 1]; putTree(w, row.id, at); ck(sv.trees[at] && !q.seedBag[row.id] && !takes(w, at - MW, 'plant') && !takes(w, at, 'fill'), name + 'it has its four beds');
+          sv.flags.rules = 1; let n = 0; const moist = !!(RULES[wk] || {}).moist, t = () => sv.trees[at], e = () => w.byId['tree_' + at]; while (!laden(t()) && n < 30) { if (!moist && young(t())) { sv.can = 9; doAction(w, q, { type: 'water', i: at + 1 }); ck(t().wet && sv.can === 8, name + 'one can for the whole tree'); } newDay(w, true); n++; } ck(n === row.days, name + 'fruit after ' + n + ' nights');
+          const pick = () => doAction(w, q, actionFor(w, q, e().x + 9, e().y + 9)); pick(); n = 0; while (!laden(t()) && n < 30) { newDay(w, true); n++; } pick(); ck(n === row.every && sv.inv[k] === 2 * row.n && q.picked[k] === 1, name + 'picked twice, ' + n + ' nights between'); const gold = q.credits; putTree(w, row.id, to, at); ck(!sv.trees[at] && sv.trees[to] && q.credits === gold - Math.round(row.sapling * ORCHARD.move / 5) * 5, name + 'moved for its fee');
+          Object.assign(sv.trees, { 7: { id: 'nothing', prog: 1 }, [MW * 9 - 1]: { id: row.id, prog: 1 }, x: 5 }); const s2 = JSON.parse(JSON.stringify(q)); land(s2, wk); sv = w.sv; ck(Object.keys(sv.trees).join() === String(to) && sv.trees[to].prog === row.days - row.every, name + 'saved, and nonsense dropped'); doAction(w, s2, { type: 'fell', ent: w.byId['tree_' + to] }); ck(!Object.keys(sv.trees).length && sv.inv.wood >= ORCHARD.wood.grown && takes(w, to, 'plant'), name + 'felled'); WORLD_DEFS[wk].weather = W0;
+        }
         { const b = { onPlanet: false, credits: 700, seedBag: {}, planetCargo: { carrot: 1 }, overworld: { mira: { day: 5, inv: { grain: 1 } } } }; land(b, 'mira'); const sv = w.sv, row = n => w.dlg.rows[n], tap = (n, mode) => { w.dayT += 1; shopTap(w, b, row(n), mode); }, barn = w.byId.barn;
           ck(sv.barn.length === 0 && sv.day === 5 && sv.inv.grain === 1, 'an old save starts with an empty barn');
           doAction(w, b, actionFor(w, b, barn.x, barn.y - 40)); ck(w.dlg && w.dlg.rows.length === STALLS && !w.dlg.foot, 'the barn opens on empty stalls'); tap(0, 'buyAnimal'); openShop(w, b, 'buy'); tap(3, 'buyAnimal'); ck(b.credits === 100 && sv.barn.length === 2 && w.dlg.tab === 'buy', 'animals are bought in the barn and at the Guild'); shopTap(w, b, row(3), 'buyAnimal'); tap(3, 'buyAnimal'); ck(b.credits === 100 && sv.barn.length === 2, 'not without credits');
@@ -71573,20 +71648,16 @@ const OVERWORLD = (() => {
             const site = w.E.find(e => e.kind === 'site' && !e.event); ck(!!site && site.key.indexOf('site_' + WORLD_DEFS[wk].set) === 0, 'salvage sites placed, keyed to set');
             if (site) { const s5 = { credits: 0, seedBag: {} }, inv0 = JSON.stringify(w.sv.inv); for (let k = 0; k < SITES[site.site].hits; k++) doAction(w, s5, { type: 'salvage', ent: site, x: site.x, y: site.y }); ck(JSON.stringify(w.sv.inv) !== inv0 || Object.keys(s5.seedBag).length > 0, 'salvage yields loot'); ck(w.sv.gone[site.id] === w.sv.day + SITE_RESET && isGone(w, site), 'stripped site resets later'); }
             const n0 = w.E.length; let spawned = 0; for (let k = 0; k < 6 && !spawned; k++) { tickEvents(w); spawned = w.sv.events.length; } ck(spawned > 0 && w.E.length > n0 && w.byId[w.sv.events[0].id], 'crash events spawn as site entities'); w.sv.day += EVENT_DAYS; tickEvents(w); ck(w.sv.events.every(ev => ev.until > w.sv.day), 'expired events are dropped');
-            ck(w.plots && w.plots.length >= 2 && w.byId['plot_' + w.plots[0].id], 'expansion plots staked with signs');
-            { const pl = w.plots[0], s6 = { credits: 0, seedBag: {} }; for (const e of plotBlockers(w, pl)) w.sv.gone[e.id] = w.sv.day + 5;
-              ck(plotBlockers(w, pl).length === 0, 'gone entities do not block a plot');
-              openPlotDialog(w, s6, pl.id); ck(w.dlg && w.dlg.choices.length === 1, 'plot refuses without credits'); w.dlg = null;
-              s6.credits = pl.price; openPlotDialog(w, s6, pl.id); ck(w.dlg && w.dlg.choices.length === 2, 'plot offers buy'); w.dlg.choices[0][1](); w.dlg = null;
-              let farmTiles = 0; for (let y = pl.r[1]; y <= pl.r[3]; y++) for (let x = pl.r[0]; x <= pl.r[2]; x++) farmTiles += w.farmable[idx(x, y)];
-              ck(w.sv.plots[pl.id] === 1 && s6.credits === 0 && farmTiles > 20 && w.E.some(e => e.id && e.id.indexOf('pf_') === 0) && !w.byId['plot_' + pl.id] && plotBlockers(w, pl, true).length === 0, 'bought plot is farmable, fenced, cleared'); }
+            ck(w.plots.length === 3 && !w.byId.plot_west && farmsOwned(w) === 0, 'no single field is for sale any more');
+            { const pl = w.lots.find(q => q.kind !== 'homestead'), sv = w.sv; sv.plots[pl.id] = 1; const own = buildWorld(wk, sv), n = own.farmable.reduce((a, b) => a + b, 0) - w.farmable.reduce((a, b) => a + b, 0); delete sv.plots[pl.id];
+              ck(n > 20 && own.plots.length === 4 && own.E.some(e => e.id && e.id.indexOf('pf_') === 0) && plotBlockers(own, pl, true).length === 0, 'who bought a field keeps it: farmable, fenced, cleared'); sv.ground = 48; ck(farmsOwned(w) === 1, 'bought ground counts as a farm'); }
             { const hs = w.plots.filter(p => p.kind === 'homestead'); ck(hs.length === 3 && hs.every(h => w.byId['hh_' + h.id + '_house'] && w.byId['plot_' + h.id]), 'three derelict homesteads placed'); ck(new Set(hs.map(h => Math.round(Math.atan2(h.cy - w.farm[1], h.cx - w.farm[0]) / (Math.PI * 2 / 3)))).size >= 2, 'homesteads spread around the town');
-              const h = hs[0], s7 = { credits: 5000, seedBag: {}, planetCargo: {} }; openPlotDialog(w, s7, h.id); ck(w.dlg && w.dlg.choices.length === 1 && /job first/.test(w.dlg.text), 'homestead deed gated on the quest line'); w.dlg = null;
-              for (const q of questChain(w.def)) w.sv.quests[q] = 2; openPlotDialog(w, s7, h.id); ck(w.dlg && w.dlg.choices.length === 2, 'deed offered after quests'); w.dlg.choices[0][1](); w.dlg = null;
+              const h = hs[0], s7 = { credits: 5000, seedBag: {}, planetCargo: {} }; openHomesteadDialog(w, s7, h); ck(w.dlg && w.dlg.choices.length === 1 && /job first/.test(w.dlg.text), 'homestead deed gated on the quest line'); w.dlg = null;
+              for (const q of questChain(w.def)) w.sv.quests[q] = 2; openHomesteadDialog(w, s7, h); ck(w.dlg && w.dlg.choices.length === 2, 'deed offered after quests'); w.dlg.choices[0][1](); w.dlg = null;
               ck(w.sv.plots[h.id] === 1 && s7.credits === 5000 - h.price, 'deed bought');
-              openPlotDialog(w, s7, h.id); ck(w.dlg && /choke|Clear/.test(w.dlg.text), 'repair blocked by overgrowth'); w.dlg = null;
+              openHomesteadDialog(w, s7, h); ck(w.dlg && /choke|Clear/.test(w.dlg.text), 'repair blocked by overgrowth'); w.dlg = null;
               for (const e of plotBlockers(w, h)) w.sv.gone[e.id] = w.sv.day + 5; for (const k of Object.keys(h.repair)) w.sv.inv[k] = h.repair[k];
-              openPlotDialog(w, s7, h.id); ck(w.dlg && w.dlg.choices.length === 2 && /Repair/.test(w.dlg.choices[0][0]), 'repair offered with materials'); w.dlg.choices[0][1](); w.dlg = null;
+              openHomesteadDialog(w, s7, h); ck(w.dlg && w.dlg.choices.length === 2 && /Repair/.test(w.dlg.choices[0][0]), 'repair offered with materials'); w.dlg.choices[0][1](); w.dlg = null;
               const house = w.byId['hh_' + h.id + '_house'], well = w.byId['hh_' + h.id + '_well']; let ft = 0; for (let y = h.r[1]; y <= h.r[3]; y++) for (let x = h.r[0]; x <= h.r[2]; x++) ft += w.farmable[idx(x, y)];
               ck(w.sv.plots[h.id] === 2 && house && house.use === 'bed' && well && well.kind === 'well' && ft > 40 && (w.sv.inv.wood | 0) === 0 && !w.byId['plot_' + h.id], 'repaired homestead: bed, well, farmable, materials spent');
               ck(farmsOwned(w) === 2 && standing(w) === 2 && rankName(w) === 'Landholder', 'standing counts working farms');
@@ -71620,11 +71691,11 @@ const OVERWORLD = (() => {
               w = outer; MW = OM[0]; MH = OM[1]; const inner2 = buildInterior(outer, wd); ck(!inner2.byId['core_' + w.key] && inner2.byId[chest.id].opened, 'interior state persists (core gone, chest open)'); w = outer; MW = OM[0]; MH = OM[1]; w.state = s7; const c0 = s7.credits; newDay(w, false); ck(s7.credits > c0, 'mayor collects the morning levy'); w.state = null; } }
           const Dk = WORLD_DEFS[wk], qids = Object.keys(Dk.quests);
           land({ onPlanet: false, credits: 50, seedBag: {}, planetCargo: {} }, wk);
-          // four farms = the mayor's rank; every deed can be walked to
+          // three homesteads and a step of ground = the mayor's rank; every deed can be walked to
           { const near = (tx, ty) => { const q = findPath(w, Math.floor(w.player.x / T), Math.floor(w.player.y / T), tx, ty), e = q && q[q.length - 1]; return !!e && Math.hypot(e.x / T - tx - 0.5, e.y / T - ty - 0.5) < 1.5; };
-            ck(w.plots.length === 4 && w.plots.filter(h => h.kind === 'homestead').every(h => w.byId['hh_' + h.id + '_house']) && w.plots.every(h => w.byId['plot_' + h.id] && near(w.byId['plot_' + h.id].tx, w.byId['plot_' + h.id].ty)), wk + ': four farms for sale, all reachable');
-            for (const h of w.plots) { w.sv.plots[h.id] = h.kind === 'homestead' ? 2 : 1; if (h.kind === 'homestead') setHomestead(w, h, 2, false); else applyPlot(w, h, false); } ck(mayorEligible(w).rank, wk + ': four farms reach the mayor rank');
-            for (const e of w.E) if (e.kind === 'node') w.sv.gone[e.id] = 99; rebuildSolid(w); ck(w.plots.every(h => near((h.r[0] + h.r[2]) >> 1, h.r[1] + 3)), wk + ': all four farms can be walked into once the way is cleared'); }
+            ck(w.plots.length === 3 && w.plots.filter(h => h.kind === 'homestead').every(h => w.byId['hh_' + h.id + '_house']) && w.plots.every(h => w.byId['plot_' + h.id] && near(w.byId['plot_' + h.id].tx, w.byId['plot_' + h.id].ty)), wk + ': three homesteads for sale, all reachable');
+            for (const h of w.plots) { w.sv.plots[h.id] = 2; setHomestead(w, h, 2, false); } w.sv.ground = 48; ck(mayorEligible(w).rank, wk + ': they and more ground at home reach the mayor rank');
+            for (const e of w.E) if (e.kind === 'node') w.sv.gone[e.id] = 99; rebuildSolid(w); ck(w.plots.every(h => near((h.r[0] + h.r[2]) >> 1, h.r[1] + 3)), wk + ': all three farms can be walked into once the way is cleared'); }
           { const bl = w.E.filter(e => e.kind === 'bldg' && e.fh), fg = w.byId.h6;
             ck(bl.every(b => b === fg || Math.abs(b.ty - fg.ty) > 3 || Math.abs(b.x - fg.x) >= (b.w + fg.w) / 2), wk + ': forge clear of its neighbours');
             ck(w.E.every(e => !e.rail || (w.ground[idx(e.tx, e.ty)] === G.WATER && !bl.some(b => { const x0 = b.tx - Math.floor(b.fw / 2); return e.ty <= b.ty && e.ty > b.ty - b.fh && e.tx >= x0 && e.tx < x0 + b.fw; }))), wk + ': no bridge rail inside a building'); }
@@ -71639,9 +71710,9 @@ const OVERWORLD = (() => {
           ck(Dk.folk.every(f => !f.gift || SEEDS[f.gift].home === wk), wk + ': gifts are native seeds');
           { const M3 = w.E.filter(e => e.model && !e.lm); ck(M3.length === (wk === 'mira' ? 3 : 0), wk + ': only the Mira farm has building models');   // same solid tiles as the sprites, so no save loses a bed
             if (typeof BldgRig !== 'undefined') ck(M3.every(e => { const d = BldgRig.DEFS[e.model]; return d && d.fw === (e.fw || 1) && d.fh === (e.fh || 1) && d.left === Math.floor((e.fw || 1) / 2) && (e.kind === 'well' || walkable(w, e.tx, e.ty + 1)); }), wk + ': models keep the footprint and the door tile is free'); }
-          // landmarks: added to a finished map. PLACED is every tree, rock, wreck, door, stone and homestead as the build before them placed it.
+          // landmarks: added to a finished map. PLACED is every tree, rock, wreck, door, stone and homestead as the build before them placed it, with the stakes of the field that was for sale then.
           { const PLACED = { mira: 1145621577, cinder: 2561745244, sorn: 1429275631, dusk: 3031593430, vesper: 1617927748, selene: 103084848 }, s4 = { onPlanet: false, credits: 0, seedBag: {}, planetCargo: {} }; land(s4, wk);
-            const all = w.E.filter(e => e.tx != null && e.kind !== 'npc' && e.kind !== 'landmark' && !e.pen).map(e => [e.kind, e.key, Math.round(e.x), Math.round(e.y)].join()).sort().join('|'); let h = 2166136261; for (let i = 0; i < all.length; i++) h = Math.imul(h ^ all.charCodeAt(i), 16777619) >>> 0;
+            const all = w.E.filter(e => e.tx != null && e.kind !== 'npc' && e.kind !== 'landmark' && !e.pen).map(e => [e.kind, e.key, Math.round(e.x), Math.round(e.y)].join()).concat(['sign', 'way_' + w.def.set + '_signpost', ((w.lots[0].r[0] + w.lots[0].r[2] >> 1) + 0.5) * T, Math.round((w.lots[0].r[1] + 1.95) * T)].join()).sort().join('|'); let h = 2166136261; for (let i = 0; i < all.length; i++) h = Math.imul(h ^ all.charCodeAt(i), 16777619) >>> 0;
             ck(h === PLACED[wk], wk + ': nothing on the map has moved (' + h + ')');
             const pt = [Math.floor(w.player.x / T), Math.floor(w.player.y / T)], reach = () => { const seen = new Set([idx(...pt)]), q = [...seen]; for (const i of q) for (const j of [i + 1, i - 1, i + MW, i - MW]) if (!seen.has(j) && !w.solid[j]) { seen.add(j); q.push(j); } return seen; }, on = reach();
             ck(w.marks.length === 4 && new Set(w.marks.map(e => e.lm.region)).size === 4 && w.marks.every(e => LandmarkRig.DEFS[e.model].world === wk), wk + ': four landmarks in four regions');
@@ -71666,8 +71737,8 @@ const OVERWORLD = (() => {
               ck(w.seenN > S0 && explored(w) === 100 && pay.join() === '200,600', wk + ': all of it can be explored on foot, and 50% and 100% pay once (' + explored(w) + '%, ' + pay + ')'); }
             const kept = w.sv.seen; land(s4, wk); ck(w.sv.seen === kept && explored(w) === 100, wk + ': the map is saved'); }
           // a save from before the dark map: beds, crops and farms stay, what was found stays on the map, nothing else shows
-          { const M = MW, [fx, fy] = w.farm, hs = w.plots.filter(h => h.kind === 'homestead'), site = w.E.filter(e => e.kind === 'site')[5], tree = w.E.filter(e => e.node === 'tree').pop(), stone = w.byId.relic_1, beds = [fy * M + fx + 5, (w.plots[0].r[1] + 1) * M + w.plots[0].r[0] + 1, (hs[0].r[1] + 4) * M + hs[0].r[0] + 1, (hs[1].r[1] + 4) * M + hs[1].r[0] + 6], lm = w.marks[2];
-            const old = { v: 1, day: 9, time: 9, mw: MW, mh: MH, ox: PLANS[wk].origin[0], oy: PLANS[wk].origin[1], tilled: beds.slice(), crops: { [beds[1]]: { sp: Dk.crops[0], prog: 2, wet: 1 }, [beds[3]]: { sp: Dk.crops[1], prog: 1, wet: 0 } }, plots: { [w.plots[0].id]: 1, homestead1: 2, homestead2: 2 }, gone: { [site.id]: 12, [tree.id]: 11, i_cave1_5_5: 30 }, hits: {}, flags: { seeded: true, welcomed: 1, relic_relic_1: 1 }, lore: [0], inv: { wood: 7 }, quests: {}, events: [{ id: 'ev_8_0_9_9', type: 'cache', tx: lm.tx, ty: lm.ty, until: 11 }] };
+          { const M = MW, W0 = w.lots[0], [fx, fy] = w.farm, hs = w.plots.filter(h => h.kind === 'homestead'), site = w.E.filter(e => e.kind === 'site')[5], tree = w.E.filter(e => e.node === 'tree').pop(), stone = w.byId.relic_1, beds = [fy * M + fx + 5, (W0.r[1] + 1) * M + W0.r[0] + 1, (hs[0].r[1] + 4) * M + hs[0].r[0] + 1, (hs[1].r[1] + 4) * M + hs[1].r[0] + 6], lm = w.marks[2];
+            const old = { v: 1, day: 9, time: 9, mw: MW, mh: MH, ox: PLANS[wk].origin[0], oy: PLANS[wk].origin[1], tilled: beds.slice(), crops: { [beds[1]]: { sp: Dk.crops[0], prog: 2, wet: 1 }, [beds[3]]: { sp: Dk.crops[1], prog: 1, wet: 0 } }, plots: { [W0.id]: 1, homestead1: 2, homestead2: 2 }, gone: { [site.id]: 12, [tree.id]: 11, i_cave1_5_5: 30 }, hits: {}, flags: { seeded: true, welcomed: 1, relic_relic_1: 1 }, lore: [0], inv: { wood: 7 }, quests: {}, events: [{ id: 'ev_8_0_9_9', type: 'cache', tx: lm.tx, ty: lm.ty, until: 11 }] };
             const s5 = { onPlanet: false, credits: 77, seedBag: {}, planetCargo: {}, overworld: { [wk]: JSON.parse(JSON.stringify(old)) } }; land(s5, wk); const sv = w.sv;
             ck(sv.tilled.join() === beds.join() && JSON.stringify(sv.crops) === JSON.stringify(old.crops) && beds.every(i => w.ground[i] === G.SOIL) && JSON.stringify([sv.gone, sv.plots, sv.inv, sv.lore]) === JSON.stringify([old.gone, old.plots, old.inv, old.lore]), wk + ': an old save keeps its beds, crops, farms and finds');
             ck(w.marks.every(e => { const x0 = e.tx - e.left; return w.plots.every(p => p.r[2] < x0 - 1 || p.r[0] > x0 + e.fw || p.r[3] < e.ty - e.fh || p.r[1] > e.ty + 1); }), wk + ': no landmark on farm land');
@@ -72433,7 +72504,7 @@ const TESTER = (() => {
     // The jobs of the town are done but for the lost core, so the freighter and the vault are still to be found.
     const sv = (s.overworld = {})[key] = { day: DAY, time: 8, can: 20, house: 3, town: { lamps: 4, stall: 6, road: 9 }, inv: { ...GOODS, ...Object.fromEntries(crops.map(k => [k, 15])) }, chest: { wood: 40, stone: 40 },
       flags: { welcomed: 1, seeded: true, rules: 1, map_50: 1, map_100: 1 }, friend: Object.fromEntries(folk.map(f => [f.id, 15])), quests: Object.fromEntries(Object.keys(quests).filter(q => q !== 'q_core_' + key).map(q => [q, 2])) };
-    let w = land(); for (const p of w.plots) sv.plots[p.id] = p.kind === 'homestead' ? 2 : 1; sv.barn = herd(w);
+    let w = land(); for (const p of w.plots) sv.plots[p.id] = 2; sv.ground = CONFIG.homeGround.beds; sv.barn = herd(w);
     w = land(); plantHome(w); if (w.areas) ownLand(w); land();
   }
   // The animals of a barn; they have eaten, and one has something ready.

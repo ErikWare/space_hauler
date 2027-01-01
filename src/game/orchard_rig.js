@@ -110,7 +110,7 @@ const OrchardRig = (() => {
   const pieceOf = (id, state) => id + '_' + state, stateOf = ({ days, every }, prog) => prog >= days ? 'fruit' : prog < (days - every) * 0.45 ? 'sapling' : prog < days - every ? 'young' : prog >= days - 1 ? 'blossom' : 'grown';
   for (const { id, world, look: L } of ORCHARD.TREES) for (const state of STATES) {
     const s = { sapling: 0, young: 0.6 }[state] ?? 1;
-    LandPieces.PIECES[pieceOf(id, state)] = { size: [2, 2], mid: 1, girth: s ? 0.2 : 0.1, high: max(0.5, s), worn: 0, dust: world === 'dusk' ? 0.75 : 0, ...(s && { crown: [(L.tall + L.wide) * s, L.wide * s] }), draw: k => draw(k, L, state) };
+    LandPieces.PIECES[pieceOf(id, state)] = { size: [2, 2], mid: 1, in: 38, stem: 1, girth: s ? 0.2 : 0.1, high: max(0.5, s), worn: 0, dust: world === 'dusk' ? 0.75 : 0, ...(s && { crown: [(L.tall + L.wide) * s, L.wide * s] }), draw: k => draw(k, L, state) };
   }
   return { STATES, CROWNS, FRUITS, stateOf, pieceOf };
 })();

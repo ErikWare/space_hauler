@@ -9,6 +9,5 @@ mira = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mira)
 
 if __name__ == "__main__":
-    at = mira.SOURCES.index("game/land_pieces.js") + 1
-    path, text = mira.build(HERE, "orchard_demo.html", {}, sources=["content/orchard.js", *mira.SOURCES[:at], "game/orchard_rig.js", *mira.SOURCES[at:]])
+    path, text = mira.build(HERE, "orchard_demo.html", {})
     print(path, len(text) // 1024, "KB")

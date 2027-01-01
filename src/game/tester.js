@@ -41,7 +41,7 @@ const TESTER = (() => {
     // The jobs of the town are done but for the lost core, so the freighter and the vault are still to be found.
     const sv = (s.overworld = {})[key] = { day: DAY, time: 8, can: 20, house: 3, town: { lamps: 4, stall: 6, road: 9 }, inv: { ...GOODS, ...Object.fromEntries(crops.map(k => [k, 15])) }, chest: { wood: 40, stone: 40 },
       flags: { welcomed: 1, seeded: true, rules: 1, map_50: 1, map_100: 1 }, friend: Object.fromEntries(folk.map(f => [f.id, 15])), quests: Object.fromEntries(Object.keys(quests).filter(q => q !== 'q_core_' + key).map(q => [q, 2])) };
-    let w = land(); for (const p of w.plots) sv.plots[p.id] = p.kind === 'homestead' ? 2 : 1; sv.barn = herd(w);
+    let w = land(); for (const p of w.plots) sv.plots[p.id] = 2; sv.ground = CONFIG.homeGround.beds; sv.barn = herd(w);
     w = land(); plantHome(w); if (w.areas) ownLand(w); land();
   }
   // The animals of a barn; they have eaten, and one has something ready.

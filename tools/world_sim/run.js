@@ -17,7 +17,6 @@ const ASSUME = {
   desk: 90,          // s a job: take it, hand it in, sell the finds, dock and leave
   search: 60,        // s a job: find the spot, hold it, turn round
   sold: 0.75,        // of the finds; the rest is fitted, or left behind
-  pick: 1.6,         // s: from one fruit tree to the next, 2 tiles on, and shake it (estimate: not in the game yet)
   area: 1600,        // tiles in a wild area, as the patch of SH-62; its trees and rocks as thick as in Mira's wilds today
 };
 // The ships a flyer goes through: the danger up to which it takes jobs, seconds a fight, jobs lost, prices from the game.
@@ -54,7 +53,7 @@ function career(flat) {
 // field: { beds, dry, trees: [[row of ORCHARD.TREES, how many], ...] } in place of the land of s; trees are grown, and picked on their day.
 function handwork(s, field = {}) {
   const L = s.tools, h = G.hand[L], far = s.plots.filter(p => p.homestead), { beds = G.beds.home + sum(s.plots.map(p => p.beds)), dry = Math.max(0, beds - s.home.sprinkler * 8 - HELP.beds), trees = [] } = field, fruit = sum(trees.map(([t, n]) => n * dayOf(t))), picks = sum(trees.map(([t, n]) => n / t.every)), sells = HELP.sell;
-  return Math.max(...G.CROPS.map(k => { const c = G.SEEDS[k], work = beds * (h.plant + h.harvest) + dry * c.days * (h.water + ASSUME.refill / G.CAN_HOLDS[L - 1]) + c.days * picks * ASSUME.pick;
+  return Math.max(...G.CROPS.map(k => { const c = G.SEEDS[k], work = beds * (h.plant + h.harvest) + dry * c.days * (h.water + ASSUME.refill / G.CAN_HOLDS[L - 1]) + c.days * picks * h.pick;
     // A day lasts until the bed takes you; what the beds leave of it goes on trees or rocks, sold as planks or bricks: what pays more. There are enough of both on Mira (1,140 and 369, back in 3 and 4 nights).
     const busy = work / ASSUME.hands + ASSUME.trade + far.length * ASSUME.away * (c.days + 1), idle = Math.max(0, c.days * G.daylight - busy);
     const a = c.days * (HELP.seeds * c.cost * HELP.seed + HELP.fert * c.n * c.sell / c.days + HELP.finds * (2 * Math.max(PRICE('plank'), PRICE('brick')) / 2 + G.GOODS.ore.sell) * sells);   // a Fertilizer: a crop a day sooner
@@ -139,7 +138,7 @@ const k0 = v => Math.round(v).toLocaleString('en-US'), h = v => v.toFixed(1), ro
 const runs = PLAYERS.map(play), [fly, half, farm] = runs, claimed = r => r.marks[1].t;
 title('Assumptions'); console.log(JSON.stringify(ASSUME).replace(/[{}"]/g, '').replace(/,/g, '  '));
 console.log('A day of work: ' + LAND.workDay + ' min of play; stores hold ' + LAND.store + ' days = ' + LAND.store * LAND.workDay + ' min. Crop of the machines: ' + CROP.k + '. No luck, no rain; friends only where it says so; orders, finds in the wild and story pay are left out.');
-console.log('Jobs offered by the ten stations, by stars: ' + JSON.stringify(G.stars) + '. Seconds a bed: planting ' + G.hand[1].plant.toFixed(2) + ', watering ' + G.hand[1].water.toFixed(2) + ', harvest ' + G.hand[1].harvest.toFixed(2) + ', measured in the game.');
+console.log('Jobs offered by the ten stations, by stars: ' + JSON.stringify(G.stars) + '. Seconds a bed: planting ' + G.hand[1].plant.toFixed(2) + ', watering ' + G.hand[1].water.toFixed(2) + ', harvest ' + G.hand[1].harvest.toFixed(2) + ', a fruit tree: ' + G.hand[1].pick.toFixed(2) + ', measured in the game.');
 row('A ship', 'price', 'danger', 'min a job', 'gold a job', 'an hour'); SHIPS.forEach((S, i) => { const f = flying(i); row(S.hull, k0((G.HULLS[S.hull].cost || {}).credits || 0), 'to ' + S.danger, h(f.mins), k0(f.job), k0(f.hour)); });
 row('By hand on the farm', 'beds', 'tools', 'an hour'); { const s = empty(); for (const [n, t] of [[0, 1], [1, 1], [2, 2], [4, 3]]) { s.plots = G.beds.plots.slice(0, n); s.tools = t; row('', G.beds.home + sum(s.plots.map(q => q.beds)), t, k0(handwork(s))); } }
 // One large field at home: ground bought in steps, worked by hand, without and with sprinklers over every bed.
