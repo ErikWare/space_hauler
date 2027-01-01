@@ -185,7 +185,7 @@ A build goes to review as it was uploaded, so never pick a test build for a stor
 
 1. Upload `ios/space_hauler/build/ipa-release/space_hauler.ipa` with **Transporter** or Xcode Organizer.  
 2. Wait for processing (minutes).  
-3. In the 1.0 version page → **Build** → select the new build.  
+3. In the page of that version → **Build** → select the new build.  
 4. Complete missing listing fields above → **Add for Review** or **Save** for TestFlight-only.
 
 **What to Test**, build 11 (paste into TestFlight):
@@ -194,6 +194,9 @@ A build goes to review as it was uploaded, so never pick a test build for a stor
 NEW SINCE BUILD 10
 All six worlds are rebuilt in 3D: home, a road, a town and wild land beyond, with a cave of its own on each.
 Every door opens into a room. Clear, power and build on the land beside your home.
+Your farm is one open field: clear it, dig where you like, and buy more ground at the sign, up to 336 beds. A sprinkler shows its reach before you set it, and moves for free.
+Fruit trees, three kinds on each world: buy a sapling at the trader, set it on four beds, water it, pick it again and again.
+A broken jump gate stands near your home on every world. Fix two, and you walk from one world to the other, ship and all.
 People notice when you land, grow closer to you, and give keepsakes. Furnish your house at its chest.
 Evenings last longer: sit on the bench at your door before you sleep.
 In space: clear a sector and choose one of three finds. Docking shows what you brought, and saves your game.
@@ -201,7 +204,9 @@ PLEASE TRY
 Start a new game and play the first hour. Then load an old game: nothing you had should be gone.
 Land on every world, talk to people, go into a house and into the cave, stay for an evening.
 Fit a second gun at a station, then take the outposts of one sector.
-TESTER on the title screen opens any world at once. It will not be in the store version.
+Dig a new block of beds with one drag, set a sprinkler, plant a tree and pick it. Is anything hard to hit with a finger?
+If you have the gold (Mira's gate costs 10,000, Selene's 20,000), fix two gates and jump there and back.
+TESTER on the title screen opens any world at once, also with a full farm. Nothing you do there is kept, and your own saves are safe. It will not be in the store version.
 Tell us where you got stuck, what you could not read, and where it stuttered or got warm. Name your phone.
 NOT IN YET
 A yard with visitors, small events, cave collections, and farms that work while you are away.
