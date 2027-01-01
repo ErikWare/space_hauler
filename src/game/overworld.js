@@ -1330,8 +1330,46 @@ const OVERWORLD = (() => {
   }
   // Drawn with the world: layer 'below' under the people, 'above' over the night. What was lit today is lit until morning.
   function drawPlay(g, layer, now) {
-    if (!areaOf(w) || w.interior) return; if (w.play) LandMarks[layer](g, w.play, now); if (layer !== 'above') return;
+    if (!areaOf(w) || w.interior) return; if (layer === 'below') drawGate(g, now); if (w.play) LandMarks[layer](g, w.play, now); if (layer !== 'above') return;
     for (const e of w.marks) if (w.sv.flags['did_' + e.id] === w.sv.day && !(w.play && w.play.e === e) && isHere(w, e) && inView(e)) { const row = pastimeOf(w, e); if (row) LandMarks.stay(g, row, footOf(e), now); }
+  }
+
+  // ── the jump gates ──
+  // One stands on every world (a row of its land, find.kind 'gate'), broken until it is paid for. s.gates: { world: 1 }, those that are fixed, one list for the whole save.
+  const gateFixed = (s, key) => !!(s && s.gates && s.gates[key]), goldOf = n => Math.floor(n).toLocaleString('en-US') + ' gold', worldName = key => WORLD_DEFS[key].name, gateHere = world => { const e = world.byId.jump_gate; return e && areaOf(world) && isHere(world, e) ? e : null; };
+  // Why no gate opens now, or null: what the ship drags, guards or flies with would stay behind.
+  function gateShut(s) {
+    if (s.tows && s.tows.length) return 'You have a load in tow. It does not fit through: bring it in first.';
+    const c = (s.contracts || []).find(c => c.status === 'active' && (c.type === 'escort' || c.type === 'defense')); if (c) return c.type === 'escort' ? 'A freighter flies under your guard. See it home first.' : 'A station counts on your guns. See its contract through first.';
+    return s.tutorWing ? 'Your wing waits for you up there. Fly this one with them.' : null;
+  }
+  function openGate(world, s, e) {
+    const all = CONFIG.jumpGates, price = all[world.key], gold = s.credits | 0;
+    if (!gateFixed(s, world.key)) return openDialog(world, { name: e.name, shop: true, text: e.about + ' Two of its stones have fallen out. Whole again, it leads to every other gate that is fixed.', rows: [{ em: '🪨', label: 'To fix it: ' + goldOf(price), sub: 'You have ' + goldOf(gold), hot: gold < price, acts: [] }], foot: [['gateFix', 'FIX THE GATE', gold < price ? DIM : GOLD]] });
+    const shut = gateShut(s), others = Object.keys(all).filter(k => k !== world.key), some = others.some(k => gateFixed(s, k));
+    openDialog(world, { name: e.name, shop: true, text: !some ? 'It hums, and has nowhere to go yet: a second gate is needed. Every world has one.' : shut ? 'The gate stays shut. ' + shut : 'Where to? Your ship comes along, and jumping costs nothing.',
+      rows: others.map(k => gateFixed(s, k) ? { k, label: worldName(k), sub: 'its gate is lit', acts: [['gateJump', 'JUMP', 82, shut ? DIM : GREEN]] } : { k, have: 0, label: worldName(k), sub: 'gate is broken · ' + goldOf(all[k]), acts: [] }) });
+  }
+  // A spot of its ring in the picture: the angle a, k times as far from the middle as the stones.
+  function ringSpot(e, a, k = 1) { const q = w.room, { r, y } = LandPieces.GATE, p = q.plan.view.to(e.x - q.x + Math.cos(a) * r * k * HallView.UNIT, e.y - q.y, ((e.box && e.box.lift) || 0) + y + Math.sin(a) * r * k); return { x: p.x + q.x, y: p.y + q.y }; }
+  const gateCol = key => '#' + LandPieces.hue(key, LandPieces.GATE.hue).toString(16).padStart(6, '0');
+  function fixGate(world, s, e) {
+    s.credits -= CONFIG.jumpGates[world.key]; (s.gates = s.gates || {})[world.key] = 1; world.dlg = null; rebuildSolid(world); faceToward(world.player, e.x, e.y); cam.shake = 3; sfx('ow_quest'); burst(e.x, e.y - 20, gateCol(world.key), 26);
+    const at = footOf(e), lamps = Array.from({ length: 15 }, (_, i) => { const p = ringSpot(e, Math.PI * (1.5 - i / 7)); return [p.x - at.x, p.y - at.y]; });   // stone by stone, once round
+    world.play = Object.assign(LandMarks.begin({ do: 'pass', lamps, voice: 'bell', col: gateCol(world.key), done: 'The gate is whole again. It hums, very low, like something glad to be awake.' }, at, drawnAt(world.player), w.room.plan.view), { e }); autosave();
+  }
+  // Behind the light: this world is left as by a launch and the other is landed on, but the hero comes out of its gate and the ship stands on its pad.
+  function jump(s, key) {
+    const top = topOf(w), { wayBack } = top, body = (s.planets || []).flatMap(p => [{ key: p.name.toLowerCase(), r: p.r, x: p.x, y: p.y, p }, ...p.moons.map(m => ({ key: m.landKey, r: m.r, x: m.x, y: m.y, p }))]).find(q => q.key === key);
+    notice(top, s); ptr = null; unloadWorld();
+    if (body) { const st = ForgeWorld.getStations().find(q => q.id === body.p.stationIdx).pos, a = Math.atan2(st.y - body.y, st.x - body.x), d = body.r * 1.6; s.x = s.cam.x = body.x + Math.cos(a) * d; s.y = s.cam.y = body.y + Math.sin(a) * d; s.vx = s.vy = 0; ForgeCombat.clearLock(); }   // over the new world, on the side of its station
+    land(s, key, true); if (wayBack) w.wayBack = wayBack; autosave();
+  }
+  // The light that stands in the ring of a gate that is whole, under the people.
+  function drawGate(g, now) {
+    const e = gateHere(w); if (!e || !gateFixed(topOf(w).state, w.key) || !inView(e)) return; const col = gateCol(w.key), m = ringSpot(e, 0, 0), n = 28; g.save(); g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) { const k = 0.84 * (1 - (now * 0.22 + i / 4) % 1); g.globalAlpha = 0.34 * Math.min(1, (0.84 - k) * 5) * (0.4 + k); g.strokeStyle = g.fillStyle = col; g.lineWidth = 2; g.beginPath(); for (let j = 0; j <= n; j++) { const p = ringSpot(e, j / n * Math.PI * 2, k * (1 + 0.03 * Math.sin(j * 1.35 + now * 2 + i))); g[j ? 'lineTo' : 'moveTo'](p.x, p.y); } g.stroke(); g.globalAlpha *= 0.4; g.fill(); }
+    g.globalAlpha = 0.5 + 0.12 * Math.sin(now * 2.1); g.drawImage(LandMarks.gleam(col), m.x - 46, m.y - 46, 92, 92); g.restore();
   }
 
   // The Warden vault: one hall, the same on every world, drawn by landmark_rig.js. A ring of stones turns round the plinth;
@@ -1609,7 +1647,7 @@ const OVERWORLD = (() => {
     world.E.forEach((e, n) => {
       if (MOVERS[e.kind] || e.kind === 'deco' && e.light) return; const key = (e.id || e.key + e.x + ',' + e.y) + (e.kind === 'ship' && world.scar ? '/scarred' : ''); if (isGone(world, e)) { const left = LandAreas.left(e, world.key); if (left) out.push({ key: key + '/', id: left[0], x: e.tx, y: e.ty, o: { kind: left[1] } }); return; }
       const put = (e, key, q) => out.push({ e, key, ...(e && e.kind === 'node' ? cutAway(q, sv.hits && sv.hits[e.id], hitsOf(e.node, topOf(world).state)) : q) });
-      if (e.look) { put(e, key, { id: e.look.id, x: e.look.X, y: e.look.Y, o: { ...e.look.o, kind: e.kind === 'chest' ? +e.opened : e.look.many } }); return; }
+      if (e.look) { put(e, key, { id: e.look.id + (e.kind === 'gate' && gateFixed(topOf(world).state, world.key) ? '_lit' : ''), x: e.look.X, y: e.look.Y, o: { ...e.look.o, kind: e.kind === 'chest' ? +e.opened : e.look.many } }); return; }
       (LandAreas.stand(e, set, { ...e.turned, ...(e.kind === 'ship' && hull ? { hull, ...(world.scar ? { damage: world.scar } : null) } : null), ...(e.sealed ? { kind: +!!(sv.flags.vault_open && !(world.scene && world.scene.t < 2.5)) } : null) }) || []).forEach((q, k) => { if (e.solid || e.kind === 'door' || LandPieces.PIECES[q.id].walk) put(k ? null : e, key + (k ? '/' + k : ''), e.kind === 'bldg' && hasRoom(world, e) ? { ...q, id: TownRooms.gate(world.key, e, painted(world, e, q.id), turnOf(e)) } : q); });
     });
     if (world.vault && world.vault.panel) out.push({ key: 'panel', id: panelLit(world) ? 'vault_panel_lit' : 'vault_panel', x: world.vault.panel[0], y: world.vault.panel[1] });
@@ -2406,6 +2444,7 @@ const OVERWORLD = (() => {
       }
       const row = pastimeOf(world, e), carry = p.carry; openDialog(world, { name: e.name, text, choices: [...(row ? [[row.ask, () => startPlay(world, s, e, row)]] : []), ['Close', null]] }); p.carry = carry; return;
     }
+    if (a.type === 'jump') { if (gateShut(s)) return; world.jumping = a.to; world.fade = 0; world.fadeDir = 1; world.fadeMsg = ''; world.light = gateCol(a.to); burst(p.x, p.y - 20, gateCol(world.key), 22); sfx('mark_bell_4'); return; }
     if (a.type === 'pickup') {
       const e = a.ent; p.carry = { t: CARRY, item: e.key }; inv(sv, e.good, 1); sv.flags['core_' + world.key] = 1; removeEntity(world, e); rebuildSolid(world);
       const q = world.def.quests['q_core_' + world.key], giver = q && world.def.folk.find(f => f.id === q.giver);
@@ -2415,6 +2454,7 @@ const OVERWORLD = (() => {
     if (a.type === 'use') {
       const e = a.ent;
       if (e.deed) openDeed(world, s);
+      else if (e.kind === 'gate') openGate(world, s, e);
       else if (e.built) useBuilt(world, s, e);
       else if (e.met && !canEnter(world, e)) openMet(world, s, e.met);
       else if (e.kind === 'thing') useThing(world, s, e);
@@ -2636,13 +2676,15 @@ const OVERWORLD = (() => {
     for (const q of [...way, null]) { const d = q && Math.hypot(q.x - from.x, q.y - from.y); if (!q || d >= left) { if (q) Object.assign(n, { x: from.x + (q.x - from.x) * left / d, y: from.y + (q.y - from.y) * left / d }); break; } left -= d; from = q; }
     Object.assign(n, { in: null, path: null, walking: false, wait: 9, late: world.sv.time >= LATE ? world.sv.day : 0 }); world.hail = { n, first, t: 0 };
   }
+  // Of the gate he speaks once, on whichever world he first gets to it.
+  function gateNews(world) { const { state, sv } = topOf(world); if (!gateHere(world) || state.gates && Object.keys(state.gates).length || Object.values(state.overworld).some(q => q.flags && q.flags.gate_told)) return null; sv.flags.gate_told = 1; return NEIGHBOURS.GATE; }
   function tickHail(world, dt) {
     const h = world.hail, { n } = h, p = world.player, d = Math.hypot(n.x - p.x, n.y - p.y) / T, t = v => Math.floor(v / T); if (world.fadeDir) return;
     if (!world.npcs.includes(n) || d > HAIL.far || world.dlg) { topOf(world).hail = null; return; } h.t += dt; n.wait = 2;
     if (h.text) { n.talkT = 0.1; if (h.t > h.till) topOf(world).hail = null; return; }
     if (h.t < HAIL.wait) return; if (!h.came) { h.came = true; if (d > HAIL.to) { const way = findPath(world, t(n.x), t(n.y), t(p.x), t(p.y), n.x, n.y); if (way && way.length) n.path = way; } }
     if (d <= HAIL.to) n.path = null; if (n.path && h.t < 2.5 || world.card) return;
-    const { sv } = world, R = rowOf(world, n.def); h.text = h.first ? R.first : tell(world, n.def) || (l => l[sv.last.calls++ % l.length])(isLate(world, n) ? R.late : R.greet); h.till = h.t + HAIL.lasts; n.path = null; sfx('ow_talk');
+    const { sv } = world, R = rowOf(world, n.def); h.text = h.first ? R.first : gateNews(world) || tell(world, n.def) || (l => l[sv.last.calls++ % l.length])(isLate(world, n) ? R.late : R.greet); h.till = h.t + HAIL.lasts; n.path = null; sfx('ow_talk');
   }
 
   // ── dialog ───────────────────────────────────────────────────────────────
@@ -2732,6 +2774,11 @@ const OVERWORLD = (() => {
     if (mode.startsWith('h_')) { homeTap(world, s, row, mode); return; }
     if (world.hush > world.dayT) return;   // a double tap must not deliver the order that took this one's place, or buy two levels
     const done = (open) => { world.hush = world.dayT + 0.6; sfx('ow_quest'); reopen(world, open); };
+    if (mode === 'gateFix') { const n = CONFIG.jumpGates[world.key] - (s.credits | 0); if (n > 0) return no('It takes ' + goldOf(n) + ' more.'); fixGate(world, s, world.byId.jump_gate); return; }
+    if (mode === 'gateJump') {   // he walks into the ring; whoever steers him elsewhere has thought better of it
+      const shut = gateShut(s), e = world.byId.jump_gate; if (shut) return no(shut); const [tx, y] = doorOf(e), ty = y - 1; world.dlg = null; world.play = null;
+      orderAction(world, s, { type: 'jump', ent: e, to: row.k, x: (tx + 0.5) * T, y: (ty + 0.5) * T, goal: { tx, ty }, range: T * 0.4 }); return;
+    }
     if (mode === 'talk') { openTalk(world, s, world.npcs.find(n => n.def.slot === world.dlg.slot)); return; }
     if (mode === 'choose' || mode === 'keep') { sfx('ow_ui'); reopen(world, () => openHall(world, s, 'orders', mode === 'choose')); return; }
     if (mode === 'swap') { if (!sv.orders.includes(row.order) || sv.swapped === sv.day) return no(); sv.swapped = sv.day; fillOrders(world, row.order); done(() => openHall(world, s, 'orders')); return; }
@@ -2827,7 +2874,7 @@ const OVERWORLD = (() => {
   }
   function spriteBox(e) { if (e.pic) { const q = e.pic, x0 = (e.tx - q.left) * T, y1 = (e.ty + 1) * T; return { x0, x1: x0 + q.fw * T, y0: y1 - q.top, y1, w: q.fw * T, h: q.top }; } const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
   function entH(e) { return e.h || 64; }
-  const TOUCHED = new Set(['npc', 'node', 'site', 'well', 'sign', 'ship', 'door', 'chest', 'shrine', 'pickup', 'relic', 'landmark', 'ring', 'animal', 'thing']), touchable = e => TOUCHED.has(e.kind) || e.kind === 'bldg' && !!e.use;
+  const TOUCHED = new Set(['npc', 'node', 'site', 'well', 'sign', 'ship', 'door', 'chest', 'shrine', 'pickup', 'relic', 'landmark', 'ring', 'animal', 'thing', 'gate']), touchable = e => TOUCHED.has(e.kind) || e.kind === 'bldg' && !!e.use;
   function pickEntity(world, wx, wy, seen) {
     const q = hallOf(world), at = q && (seen || drawnAt({ x: wx, y: wy }, q)); let best = null, bd = 1.05;
     for (const e of world.E) {
@@ -2845,7 +2892,7 @@ const OVERWORLD = (() => {
     if (e && !under) {
       const tx = e.tx != null ? e.tx : Math.floor(e.x / T), ty = e.ty != null ? e.ty : Math.floor(e.y / T);
       // reach the door tile for buildings, an adjacent tile for everything else
-      const goal = e.kind === 'bldg' || e.kind === 'landmark' ? { tx: doorOf(e)[0], ty: doorOf(e)[1] } : { tx, ty };
+      const goal = e.kind === 'bldg' || e.kind === 'landmark' || e.kind === 'gate' ? { tx: doorOf(e)[0], ty: doorOf(e)[1] } : { tx, ty };
       if (e.kind === 'thing') { const p = world.player, far = q => Math.hypot((q[0] + 0.5) * T - p.x, (q[1] + 0.5) * T - p.y), q = e.seats.slice().sort((a, b) => far(a) - far(b))[0]; return { type: 'use', ent: e, x: e.x, y: e.y, goal: { tx: q[0], ty: q[1] }, range: T * 2.2 }; }
       if (e.kind === 'npc') return { type: 'talk', ent: e, x: e.x, y: e.y, goal, range: T * 1.7 };
       if (e.kind === 'node') return { type: 'node', ent: e, x: e.x, y: e.y, goal, range: T * 1.5 };
@@ -2899,7 +2946,7 @@ const OVERWORLD = (() => {
       if (!e.seats && (Math.abs(e.x - p.x) > 6 * T || Math.abs(e.y - p.y) > 6 * T)) continue;
       if (e.keeper || e.way || isGone(world, e)) continue;   // a doorway needs no asking: one walks through
       if (world.host && e.kind === 'animal') continue;
-      const D = e.kind === 'bldg' && doorOf(e), ax = D ? (D[0] + 0.5) * T : e.x, ay = D ? (D[1] + 1) * T : e.y;
+      const D = (e.kind === 'bldg' || e.kind === 'gate') && doorOf(e), ax = D ? (D[0] + 0.5) * T : e.x, ay = D ? (D[1] + 1) * T : e.y;
       const d = e.seats ? Math.min(...e.seats.map(q => Math.hypot((q[0] + 0.5) * T - p.x, (q[1] + 0.5) * T - p.y))) : Math.hypot(p.x - ax, p.y - ay) - (e.kind === 'ship' ? T : 0);
       if (d < bd) { bd = d; best = e; }
     }
@@ -3282,7 +3329,7 @@ const OVERWORLD = (() => {
   const MOVERS = { npc: 1, animal: 1, player: 1 };
   function draw(g, s) {
     if (!w) return;
-    const W = CONFIG.W, H = CONFIG.H, F = full(), flood = col => { g.fillStyle = col; g.fillRect(F.x, F.y, F.w, F.h); }, sv = w.sv, p = w.player, z = cam.z, dim_ = () => { flood('rgba(0,0,0,' + w.fade + ')'); if (w.fade > 0.4) { g.fillStyle = '#e8e2c8'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText(w.fadeMsg, W / 2, H / 2); } };
+    const W = CONFIG.W, H = CONFIG.H, F = full(), flood = col => { g.fillStyle = col; g.fillRect(F.x, F.y, F.w, F.h); }, sv = w.sv, p = w.player, z = cam.z, dim_ = () => { if (w.light) { g.save(); g.globalAlpha = w.fade; flood('#eef6ff'); g.globalAlpha = w.fade * 0.35; flood(w.light); g.restore(); return; } flood('rgba(0,0,0,' + w.fade + ')'); if (w.fade > 0.4) { g.fillStyle = '#e8e2c8'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText(w.fadeMsg, W / 2, H / 2); } };
     if (w.fade >= 1) { ui = { rects: [] }; dim_(); return; }           // nothing shows through
     ensureChunks(w);
     g.save();
@@ -3495,6 +3542,7 @@ const OVERWORLD = (() => {
     if (e.kind === 'thing') return e.name + ' · ' + e.does;
     if (canEnter(world, e)) return e.name + ' · enter'; if (e.met) return e.name + ' · ' + e.met.row.does.met;
     if (e.kind === 'ring') return e.name + (hasRing(world.key) ? ' · look' : ' · take');
+    if (e.kind === 'gate') return e.name + ' · ' + (gateFixed(topOf(world).state, world.key) ? 'jump' : 'broken');
     if (e.kind === 'chest') return 'Chest · ' + (e.opened ? 'empty' : 'open');
     if (e.kind === 'shrine') return 'Records · read';
     if (e.kind === 'pickup') return e.name + ' · take';
@@ -3628,6 +3676,7 @@ const OVERWORLD = (() => {
       g.save(); g.setLineDash([4, 3]); g.strokeStyle = '#ff8a7a'; g.lineWidth = 1.5; g.stroke(); g.restore(); mapText(g, '?', x, y + 5, '#ffb0a0', 14);
     }
     for (const e of w.E) {
+      if (e.kind === 'gate') { const [x, y] = P(e.tx + 1, e.ty), lit = gateFixed(topOf(w).state, w.key); for (const [wd, c] of [[5, 'rgba(16,20,24,0.85)'], [2.4, lit ? gateCol(w.key) : '#b9c0cc']]) { g.lineWidth = wd; g.strokeStyle = c; g.beginPath(); g.arc(x, y, big ? 6 : 5, 0, Math.PI * 2); g.stroke(); } if (big) mapText(g, e.name, x, y - 11, '#fff6dc', 11); continue; }   // known from the first day
       if (e.kind === 'node' || e.kind === 'prop' || e.tx == null || isGone(w, e) || !seen(e)) continue;   // trees, rocks and fences have no mark
       if (e.kind === 'bldg' && turned) { const n = Math.max(3, sc * (e.fw || 2) * 0.7), [x, y] = P(e.tx, e.ty - 0.5); g.beginPath(); for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) g.lineTo(x + a * n, y + b * n); g.closePath(); g.strokeStyle = rim; g.lineWidth = 1.6; g.stroke(); g.fillStyle = e.id === 'farmhouse' ? '#ffd24a' : '#e6d3aa'; g.fill(); }
       else if (e.kind === 'bldg') { const fw = e.fw || 2, fh = e.fh || 2, bx = ox + (e.tx - (e.left != null ? e.left : Math.floor(fw / 2)) - x0) * sc, by = oy + (e.ty - fh + 1 - y0) * sc; g.fillStyle = rim; g.fillRect(bx - 0.8, by - 0.8, fw * sc + 1.6, fh * sc + 1.6); g.fillStyle = e.id === 'farmhouse' ? '#ffd24a' : '#e6d3aa'; g.fillRect(bx, by, fw * sc, fh * sc); }
@@ -4086,7 +4135,7 @@ const OVERWORLD = (() => {
     const pace = dt * (w.swift ? SWIFT : w.host ? 6 : 1.6), turns = w.fadeDir > 0 && w.fade + pace >= 1;   // the tick in which one goes in does nothing else
     if (w.sculpt && rigged()) { if (!turns) sculptCast(); } else w.sculpt = false;
     if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < (w.host ? 0.15 : HOLD_FADE) && !(w.room && w.room.pics.r && (w.areas || w.room.b && !w.host && [...w.npcs.map(n => n.look), 'stool', 'lantern'].every(q => CharRig.ready(q))))) { /* still black */ }
-    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * pace, 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; notice(topOf(w), s); autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) { w.fadeDir = 0; w.swift = false; } }
+    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * pace, 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; notice(topOf(w), s); autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.jumping) { jump(s, w.jumping); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) { w.fadeDir = 0; w.swift = false; w.light = null; } }
     // inputs
     if (ptr && !_testing && typeof GAME !== 'undefined' && GAME.uiPointerHeld && !GAME.uiPointerHeld()) ptr = null;   // the up never reached us (the self-test's finger is not a real one)
     if (ptr && ptr.list != null) {
@@ -4301,7 +4350,8 @@ const OVERWORLD = (() => {
   // Landing as the game asks for it. Open land has no other pictures than those of the rig: where it cannot draw, a card says so.
   function landOrSay(s, key) { if (LandAreas.WORLDS[normKey(key)] && !HEADLESS && !RoomRig.available()) document.getElementById('noLandPanel').classList.add('show'); else land(s, key); }
   const SCAR = 0.1;   // damage that still shows on the pad until morning (world.scar), though hull and tank are full at once
-  function land(s, key) {
+  // gate: he comes out of the jump gate there, not out of the ship.
+  function land(s, key, gate) {
     key = normKey(key); if (!WORLD_DEFS[key]) key = 'mira';
     const D = WORLD_DEFS[key];
     MW = (PLANS[key] || PLANS.mira).size[0]; MH = (PLANS[key] || PLANS.mira).size[1];   // ensureSave validates tile indices against this world's grid
@@ -4317,7 +4367,8 @@ const OVERWORLD = (() => {
     if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); if (!LandAreas.WORLDS[key]) buildPics(w, surfaceJobs); else HallLight.unroll(); }   // the last world's people go
     w.scar = worn < 1 - SCAR ? 1 - worn : 0; openAreas(w);
     sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && clearEvent(w, ev)) : [];
-    for (const ev of sv.events) spawnEvent(w, ev); if (areaOf(w) && sv.events.length) rebuildSolid(w); welcomeHelp(w); notice(w, s, worn); comeOver(w, first);
+    for (const ev of sv.events) spawnEvent(w, ev); if (areaOf(w) && sv.events.length) rebuildSolid(w); welcomeHelp(w); notice(w, s, worn); const ring = gate && gateHere(w);
+    if (ring) { const [x, y] = doorOf(ring), p = w.player; Object.assign(p, { x: (x + 0.5) * T, y: (y + 0.5) * T }); p.heading = p.headTo = Math.PI / 2; see(w, x, y, SIGHT); w.light = gateCol(key); } else comeOver(w, first);   // the dock hand is at the pad
     if (areaOf(w)) paintLand(w); else if (rigged() && LandAreas.WORLDS[key]) buildPics(w, surfaceJobs);
     s.onPlanet = true; s.currentPlanetName = key;   // only once the world exists
     // Space flight (tap-fly / hold-to-aim) leaves its last thrust vector in the
