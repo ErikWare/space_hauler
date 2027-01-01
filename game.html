@@ -118,7 +118,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   /* slots now live in a 3-col grid below the portrait, not flanking it */
   #loSlotsGrid{display:flex;flex-direction:column;gap:8px;margin-top:10px}
   #loSlotsGrid .ghSlot{aspect-ratio:auto}
-  .loSlotBandLbl{font:700 9px/1 monospace;color:#7a8aa0;letter-spacing:.08em;margin-bottom:4px}
+  .loSlotBandLbl{font-size:9px;line-height:1;font-weight:700;color:#7a8aa0;letter-spacing:.08em;margin-bottom:4px}
   .loSlotRow{display:grid;grid-template-columns:repeat(4,minmax(56px,1fr));gap:6px}
   #loPortrait{flex:none;display:flex;flex-direction:column;align-items:center;gap:5px;padding:2px 4px;min-width:140px;max-width:160px}
   #loShipCanvas{width:132px;height:132px}
@@ -177,6 +177,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   .ghMActions{display:flex;gap:8px;margin-top:4px}
   .ghMActions button{flex:1;padding:10px;border-radius:9px;border:1px solid #2a3a52;background:#16202f;
     color:#e8edf4;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.5px}
+  .ghMActions button:disabled{opacity:.45;cursor:default}
   .ghMActions .eq{background:#1c5a54;border-color:#2c8b82;color:#dffdf8}
   .ghMActions .sl{background:#4a2030;border-color:#8b2c42;color:#ffdce4}
   .ghMQty{display:flex;flex-direction:column;gap:8px;padding:8px 0 2px}
@@ -253,7 +254,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   .drPip.sh{margin-top:0}
   .drEta{flex:none;width:38px;text-align:right;color:#ffd27a;font-weight:700}
   .drStatus{flex:none;width:96px;text-align:right;font-size:9.5px;font-weight:700;letter-spacing:.5px}
-  @media (max-width:720px){ #drTiers{flex-direction:column} .drStatus{width:auto} }
+  @media (max-width:720px){ #drTiers{flex-direction:column} .drStatus{width:auto} .drDrone{flex-wrap:wrap} .drDrone .drRoute{flex-basis:140px} }   /* bar and buttons go into a second line */
 
   /* ---- STATION BAY · contracts tab (DOM overlay; shown only while docked on CONTRACTS) ---- */
   #contractsPanel{position:fixed;inset:0;display:none;flex-direction:column;z-index:20;touch-action:none;
@@ -278,7 +279,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   .ctDesc{font-size:11px;line-height:1.4;color:#9aa7b8}
   .ctMeta{font-size:11px;font-weight:700;color:#ffd27a}
   .ctBtnRow{display:flex;gap:8px;margin-top:2px;flex-wrap:wrap}
-  .ctBtnRow .ghBtn:disabled{opacity:.45;cursor:default}
+  .ghBtn:disabled{opacity:.45;cursor:default}
   .ctAbandon{border-color:#5a2a34;color:#ff8a8a}
   #qsHeld,#qsList{display:flex;flex-direction:column;gap:8px}
   .ctCard.qActive{border-color:#57e6ff;box-shadow:inset 0 0 14px rgba(87,230,255,.14)}
@@ -649,7 +650,8 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   #foStats{display:flex;flex-direction:column;gap:2px;margin-top:8px}
   #foDrones{display:flex;flex-direction:column;gap:8px}
   .foBerth{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid #1c4744;border-radius:9px;background:#0e1a1a}
-  .foBerthTop{display:flex;align-items:center;gap:9px}
+  .foBerthTop{display:flex;flex-wrap:wrap;align-items:center;gap:9px;font-size:11px}
+  .foBerthTop .drRoute{flex-basis:140px}
   .foBerthStats{font-size:10px;color:#7f8ea6;letter-spacing:.3px}
   .foBerthSlots{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
   #foInv{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;
@@ -759,7 +761,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
   #titleLegal a:hover{color:#8fd0ff;text-decoration:underline}
   /* ---- battle mode panels ---- */
   #battlePanel{position:fixed;inset:0;display:none;flex-direction:column;z-index:20;touch-action:none;
-    background:linear-gradient(180deg,#0a101c 0%,#0d1524 100%);color:#e8edf4;font-family:ui-monospace,monospace}
+    background:linear-gradient(180deg,#0a101c 0%,#0d1524 100%);color:#e8edf4}
   #battlePanel.show{display:flex}
   #btBody{flex:1;overflow:auto;padding:12px 14px 20px;display:flex;flex-direction:column;gap:10px;min-height:0}
   .btMatchCard{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:10px;
@@ -1057,6 +1059,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <button class="ghTab" data-tab="ships">⛭ Ships</button>
     <button class="ghTab" data-tab="drones">◈ Hangar</button>
     <button class="ghTab on" data-tab="fleet">▲ Fleet</button>
+    <button class="ghTab" data-tab="fortify" style="display:none">⛨ Fortify</button>
     <button class="ghTab" data-tab="battle" style="display:none">⚔ Matches</button>
     <button class="ghTab" data-tab="contracts">✦ Jobs</button>
     <button class="ghTab" data-tab="skills">◆ Skills</button>
@@ -1101,7 +1104,6 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <button class="ghTab" data-tab="fleet">▲ Fleet</button>
     <button class="ghTab on" data-tab="battle">⚔ Matches</button>
     <button class="ghBtn" id="btExit">TITLE</button>
-    <button class="ghBtn go" id="btUndock">Close ▸</button>
   </div>
   <div id="btBody"></div>
 </div>
@@ -1272,6 +1274,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     <button class="ghTab" data-tab="store">☰ Store</button>
     <button class="ghTab on" data-tab="fortify">⛨ Fortify</button>
     <button class="ghTab" data-tab="drones">◈ Hangar</button>
+    <button class="ghTab" data-tab="fleet" style="display:none">▲ Fleet</button>
     <button class="ghBtn go" id="foLaunch">Launch ▸</button>
   </div>
   <div id="foBody">
@@ -3425,7 +3428,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     // base distance · region · coordinates
     ctx.textBaseline = "alphabetic"; ctx.textAlign = "right";
     ctx.fillStyle = COL.dim; ctx.font = font(9.5, false);
-    ctx.fillText("base " + (s.dist != null ? Math.round(s.dist) : 0) + "m", rx, 39 * k);
+    if (!s.arena) ctx.fillText("base " + (s.dist != null ? Math.round(s.dist) : 0) + "m", rx, 39 * k);
     if (s.region != null) { ctx.fillStyle = COL.accent || "#57d1c9"; ctx.font = font(10, true);
       ctx.fillText("R-" + s.region, rx, 53 * k); }
     if (s.coord) { ctx.fillStyle = COL.dim; ctx.font = font(8.5, false);
@@ -3588,6 +3591,7 @@ renderer-free and runs headless — selfTest plays the whole loop in Node.
     }
     ctx.globalAlpha = 1;
 
+    if (s.arena) return;   // no galaxy map there
     // MAP affordance: the whole dish is the galaxy-map button (see
     // gameButtons().map in game/ui.js), so it carries a small badge on the
     // lower-right rim instead of costing a separate button in the tool row.
@@ -21178,7 +21182,7 @@ Object.assign(GAME, {
         const ship = this.state.ships.find(sh => sh.id === opts.equipShip);
         const emptySlot = ship ? this.firstFitSlot(ship.slots, item, CONFIG.hulls[ship.hullKey]) : -1;
         if (emptySlot >= 0) { this.loadoutEquip(opts.equipShip, opts.invIdx, emptySlot); this._ghCloseModal(); this.renderLoadoutPanel(); }
-        else { toast("all slots full — unequip one first"); sfx("warn"); }
+        else { toast("no free slot for it — unequip one first"); sfx("warn"); }
       });
       acts.appendChild(b);
     }
@@ -21829,7 +21833,8 @@ Object.assign(GAME, {
     // short title makes room for the first tab to show beside it.
     for (const head of document.querySelectorAll("#loHead,#stHead,#drHead,#ftHead,#ctHead,#wpHead,#spHead,#foHead")) {
       if (innerWidth <= 600) { const h1 = head.querySelector("h1"); h1.textContent = h1.textContent.split(" · ").pop(); }
-      Object.assign(head.querySelector(".ghBtn.go").style, { position: "sticky", right: "0", flex: "none",
+      const go = head.querySelector(".ghBtn.go");   // the battle hub has none: its matches launch
+      if (go) Object.assign(go.style, { position: "sticky", right: "0", flex: "none",
         alignSelf: "stretch", boxShadow: "-4px 0 8px 8px #0a1120, 12px 0 0 #0a1120" });
     }
 
@@ -22515,7 +22520,7 @@ Object.assign(GAME, {
     const sells = h.finds.some(i => !i.named && (i.tier === "normal" || i.tier === "rare"));
     const keep = () => card.close(), sell = () => { card.close(); this.sellHaul(h.finds); };
     const card = this._openCard("<h3><span>WHAT YOU BROUGHT</span><span>" + h.minutes + " min</span></h3><p>" + n(h.places, "place", "places") + ", " + n(h.ships, "ship", "ships") + ' down</p><div class="fcList">' +
-      h.finds.map(i => row("◆ " + i.name, ForgeStore.sellPrice(i), this.findColour(i))).join("") + (h.bounties ? row("bounties", h.bounties) : "") + (h.other ? row("other gold", h.other) : "") + "</div>" +
+      h.finds.map(i => row("◆ " + i.name, ForgeStore.sellPrice(i), this.findColour(i))).join("") + (h.bounties ? row("gold picked up", h.bounties) : "") + (h.other ? row("other gold", h.other) : "") + "</div>" +
       '<div class="fcRow">' + (sells ? '<button class="fcEnd fcSell">SELL ALL BUT GOLD</button>' : "") + '<button class="fcEnd">KEEP</button></div>', { Enter: keep, Escape: keep, ...(sells ? { s: sell, S: sell } : {}) });
     card.box.addEventListener("click", e => { const b = e.target.closest("button"); if (b) b.classList.contains("fcSell") ? sell() : keep(); });
   },
@@ -23135,6 +23140,7 @@ Object.assign(GAME, {
                cooldownRemaining: x.cooldownRemaining, cooldownTotal: x.cooldownTotal };
     });
     return {
+      arena: s.playMode === "battle",   // neither a base nor a galaxy map
       hp: { shield: h.shield, shieldMax: h.shieldMax, armor: h.armor, armorMax: h.armorMax, hull: h.hull, hullMax: h.hullMax },
       fuel: s.fuel, fuelMax: s.fuelMax, solar: s.fuelOut,
       credits: s.credits, dist: Math.hypot(s.x - (GAME._oreCenter ? GAME._oreCenter.x : 0), s.y - (GAME._oreCenter ? GAME._oreCenter.y : 0)),
@@ -28912,7 +28918,7 @@ Object.assign(GAME, {
     // Every tip is about flying the ship (thrust, tractor beam, docking). On a
     // planet surface they are wrong instructions over a farming HUD — hold them
     // until the player launches back to space.
-    const show = !!(s.tutorialActive || s.planetHint) && !s.onPlanet && !s.docked && !s.warpOverlay && !s.galaxyMapOpen && !s.victoryOpen && !s.dead;
+    const show = !!(s.tutorialActive || s.planetHint) && !s.onPlanet && !s.docked && !s.warpOverlay && !s.galaxyMapOpen && !s.victoryOpen && !s.asking && !s.dead;
     els.panel.classList.toggle("show", show);
     // re-render when the tip, the steering setting, the keyboard or the viewport changes
     const key = show && [s.planetHint, s.tutorialStep, s.tapFly, this.namesKeys(), innerWidth, innerHeight].join();
@@ -30599,7 +30605,7 @@ Object.assign(GAME, {
     const s = this.state, c = s.contracts[0];
     if (!c) return;
     const k = Math.min(CONFIG.W / 390, CONFIG.H / 700);
-    const w = 158 * k, h = 34 * k, x = CONFIG.W - 12 * k - w, y = 192 * k;
+    const w = 158 * k, h = 34 * k, x = CONFIG.W - 12 * k - w, y = 252 * k;   // under the three buttons
     const done = c.status === "complete";
     g.fillStyle = "rgba(13,16,23,0.85)";
     g.strokeStyle = done ? "#ffd24a" : "#57d1c9"; g.lineWidth = 1;
@@ -35154,8 +35160,10 @@ Object.assign(GAME, {
       const rfb = this._drEl("btn:ghBtn flToEscort", "→ QUEUE", actRow);
       rfb.dataset.act = "reinforce"; rfb.dataset.fi = String(fi);
     }
-    const tr = this._drEl("btn:ghBtn flTrade", ui.pick === fi ? "▾ CHOOSE DESTINATION" : "SEND ON TRADE RUN", actRow);
-    tr.dataset.act = "trade"; tr.dataset.fi = String(fi);
+    if (s.playMode !== "battle") {   // an arena has no stations to trade with
+      const tr = this._drEl("btn:ghBtn flTrade", ui.pick === fi ? "▾ CHOOSE DESTINATION" : "SEND ON TRADE RUN", actRow);
+      tr.dataset.act = "trade"; tr.dataset.fi = String(fi);
+    }
     const rm = this._drEl("btn:ghBtn flRemove", "DISMISS", actRow);
     rm.dataset.act = "remove"; rm.dataset.fi = String(fi);
 
@@ -35285,7 +35293,9 @@ Object.assign(GAME, {
   },
   renderConvoyCard() {
     const fl = this._flDOM(); if (!fl || !fl.convoy) return;
-    const s = this.state, cv = this._convoyUI();
+    const s = this.state, cv = this._convoyUI(), battle = s.playMode === "battle";
+    fl.convoy.parentNode.style.display = battle ? "none" : "";
+    if (battle) return;
     fl.convoy.innerHTML = "";
     const eligible = s.playerFleet.filter(d => d.role === "hangar")
       .slice()
@@ -40235,7 +40245,7 @@ Object.assign(GAME, {
 // _activeSlot, never calls saveGame with campaign writes. Exit re-inits the
 // full solar world so NEW/LOAD resume cleanly from the title screen.
 const BATTLE = {
-  timerDefault: 600,          // 10 minutes (deathmatch + quick control)
+  timerDefault: 600,          // 10 minutes
   timerControlLong: 1200,     // 20 minutes (3×3 strategy)
   defaultAiDifficulty: "normal",
   kinds: {
@@ -40891,7 +40901,7 @@ Object.assign(GAME, {
     // Content density by map size
     s.outposts = []; s.sites = []; s.nextSiteId = 1; s.obstacles = []; s.nextObstacleId = 1;
     this._battlePlaceOutposts(cols, rows, def);
-    this._battlePlaceSites(cols, rows, def);
+    this._battlePlaceSites(cols, rows, def); this.nameSites();
     this._battlePlaceObstacles(bounds, cols * rows);
     if (def.control) this._battlePlaceTerrainClutter(bounds);
     this._battleAmbientDebris();
@@ -41315,7 +41325,7 @@ Object.assign(GAME, {
       this._battleRevealAround(r.p2Mark.x, r.p2Mark.y, 500);
     else if (r.p2Mark && typeof this._exploreTilesAround === "function")
       this._exploreTilesAround(r.p2Mark.x, r.p2Mark.y);
-    toast("◎ RADAR PING — enemy pilot marked on map (" + Math.round(r.pulseDur) + "s)", "#ff9a3c", 2.2);
+    toast("◎ RADAR PING — enemy pilot marked (" + Math.round(r.pulseDur) + "s)", "#ff9a3c", 2.2);
     if (typeof sfx === "function") sfx("grab");
     if (b.alerts) b.alerts.push({ t: s.t, msg: "radar_ping" });
   },
@@ -41489,7 +41499,7 @@ Object.assign(GAME, {
       g.fillStyle = "#ff6a5e";
       g.fillText("RIV " + (c.outpostsRival || 0), x + 104 * k, y + 30 * k);
       g.fillStyle = "#9ab8e0";
-      g.fillText("·" + (c.outpostsNeutral || 0), x + 146 * k, y + 30 * k);
+      g.textAlign = "right"; g.fillText("·" + (c.outpostsNeutral || 0), x + w - 7 * k, y + 30 * k); g.textAlign = "left";
       const rf = b.reinforce;
       if (rf) {
         const y2 = lay.stripY;
@@ -41533,7 +41543,7 @@ Object.assign(GAME, {
     // Radar ping mark — screen-space diamond toward last-known P2
     if (b.radar && b.radar.pulseT > 0 && b.radar.p2Mark && typeof this.SF === "function") {
       const m = b.radar.p2Mark;
-      const p = this.SF(m.x, m.y);
+      const q = this.SF(m.x, m.y), p = { x: clamp(q.x, 30 * k, CONFIG.W - 30 * k), y: clamp(q.y, 210 * k, CONFIG.H * 0.7) };   // out of view: at the edge, on the side they are
       const pulse = 0.55 + 0.45 * Math.sin(s.t * 8);
       g.globalAlpha = pulse;
       g.strokeStyle = "#ff9a3c";
@@ -43999,7 +44009,7 @@ Object.assign(GAME, {
       box.innerHTML = "<h3>" + (r.won ? "★ VICTORY" : "✖ DEFEAT") + "</h3>"
         + "<p>" + (r.summary || "") + "</p>"
         + "<p class='btMeta'>" + (r.winner ? ("Winner " + r.winner + " · ") : "")
-        + (r.hullKey ? r.hullKey + " · " : "")
+        + (r.hullKey ? CONFIG.hulls[r.hullKey].name + " · " : "")
         + (diff ? "AI " + diff + " · " : "")
         + "EHP " + (r.p1Ehp || 0) + " vs " + (r.p2Ehp || 0) + "</p>";
       dm.body.appendChild(box);
@@ -44151,7 +44161,7 @@ Object.assign(GAME, {
       card.className = "btMatchCard";
       card.type = "button";
       card.innerHTML = "<div class='btMatchName'>" + label + "</div>"
-        + "<div class='btMatchBlurb'>" + blurb + "</div>";
+        + "<div class='btMatchBlurb'>" + blurb + " · " + BATTLE.kinds[kind].timer / 60 + " min</div>";
       card.addEventListener("click", () => {
         this.startBattleMatch(kind, {
           economy: "session",
@@ -44161,9 +44171,9 @@ Object.assign(GAME, {
       });
       dm.body.appendChild(card);
     };
-    mk("dm_1x1", "DEATHMATCH 1×1", "Pure duel · arm skills · radar pings · kill P2 · 10 min");
-    mk("ctrl_2x2", "CONTROL 2×2 · QUICK", "Capture · fortify · hunting drones · vision · 10 min");
-    mk("ctrl_3x3", "CONTROL 3×3 · LONG", "Big DOTA map · more outposts · strategy · 20 min");
+    mk("dm_1x1", "DEATHMATCH 1×1", "Pure duel · arm skills · radar pings · kill P2");
+    mk("ctrl_2x2", "CONTROL 2×2 · QUICK", "Capture · fortify · hunting drones · vision");
+    mk("ctrl_3x3", "CONTROL 3×3 · LONG", "Big DOTA map · more outposts · strategy");
 
     const row = document.createElement("div");
     row.className = "btRow";
@@ -44180,16 +44190,6 @@ Object.assign(GAME, {
     const dm = this._battleDOM(); if (!dm) return;
     dm.panel.querySelectorAll(".ghTab").forEach(btn => {
       btn.addEventListener("click", () => this.setDockTab(btn.dataset.tab));
-    });
-    const undock = document.getElementById("btUndock");
-    if (undock) undock.addEventListener("click", () => {
-      if (this.isBattleHub() || (this.state.battle && this.state.battle.phase === "result")) {
-        // Stay in hub menu — "Close" just keeps you docked on Matches
-        this.state.dockTab = "battle";
-        this.renderBattlePanel();
-      } else {
-        input.closeMenu = true;
-      }
     });
     const exit = document.getElementById("btExit");
     if (exit) exit.addEventListener("click", () => this.exitBattleToTitle());
@@ -45013,7 +45013,7 @@ Object.assign(GAME, {
             '<div class="tcBlurb">100,000 cr · all ships owned<br>store · hangar · free-build</div></div>';
           continue;
         }
-        const hull = m && m.hullKey ? String(m.hullKey).toUpperCase() : "SHIP";
+        const hull = m && CONFIG.hulls[m.hullKey] ? CONFIG.hulls[m.hullKey].name : "SHIP";
         html += '<div class="titleCard" data-sb-slot="' + n + '">' +
           '<button type="button" class="tsTrash" data-del-sb="' + n + '" title="Delete sandbox profile">🗑</button>' +
           '<div class="tsSlotLbl">SLOT ' + n + '</div>' +
@@ -75212,6 +75212,7 @@ Object.assign(GAME, {
     this.startBattleMatch("ctrl_2x2", { seed: 99, economy: "free", noiseGroups: 0, aiDifficulty: "easy" });
     if (this.state.regions.length !== 4) throw new Error("2×2 must be 4 regions: " + this.state.regions.length);
     if (!this.state.battle.rules.surveyAllowed) throw new Error("control map should allow survey");
+    if (!this.state.sites.length || !this.state.sites.every(t => t.name && this.siteLore(t).length === 2)) throw new Error("every site of an arena has its name and history");
     // exit restores campaign world under title flag path
     this.exitBattleToTitle();
     s = this.state;
