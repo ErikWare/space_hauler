@@ -1,5 +1,5 @@
 // The people who notice (content/neighbours.js), played in the built game without a screen:  node tools/world_demo/check_neighbours.js     exit 1 names what is wrong
-globalThis.__HARNESS_HEADLESS__ = true; const fs = require('fs'), path = require('path'), html = fs.readFileSync(path.join(__dirname, '../../game.html'), 'utf8'); (0, eval)(html.match(/<script>([\s\S]*?)<\/script>/)[1] + ';globalThis.N = NEIGHBOURS; globalThis.CONFIG = CONFIG;');
+globalThis.__HARNESS_HEADLESS__ = true; const fs = require('fs'), path = require('path'), html = fs.readFileSync(path.join(__dirname, '../../game.html'), 'utf8'); (0, eval)(html.match(/<script>([\s\S]*?)<\/script>/)[1] + ';globalThis.N = NEIGHBOURS; globalThis.ORCHARD = ORCHARD; globalThis.ICONS = [ITEM_ICON_GLYPH, ITEM_ICON_LABEL]; globalThis.CONFIG = CONFIG;');
 const fails = [], ck = (c, m) => { if (!c) fails.push(m); }, O = OVERWORLD, copy = o => JSON.parse(JSON.stringify(o)), KEYS = Object.keys(O.WORLD_DEFS), { PLACES, WORLDS, SHARED } = N; Math.random = (a => () => (a = a * 16807 % 2147483647) / 2147483647)(7);
 
 // ── the lines ──
@@ -19,6 +19,18 @@ const inBubble = text => { let wide = 224; const n = wrap(text, 14, wide).length
   for (const [k, p, l, bubble] of said) { ck(html.split(l.replace(/'/g, "\\'")).length === 2, k + ' ' + p + ': stands in the game twice: ' + l); const text = l.replace(/\{v\}|\{goods\}|\{Goods\}|\{from\}/g, q => q === '{v}' ? 'Dusk Station' : q === '{from}' ? 'Vesper' : 'Snow turnips'), rows = bubble ? inBubble(text) : wrap(text, 13, 280); ck(rows.length <= (bubble ? 3 : 4), k + ' ' + p + ': ' + rows.length + ' rows: ' + l); if (!l.includes('{') && k !== 'mira') ck(rows.length === 1 || rows[rows.length - 1].includes(' '), k + ' ' + p + ': one word alone in the last row: ' + l); }
 }
 for (const k in WORLDS) for (const [p, R] of Object.entries(WORLDS[k])) for (const [n, job] of R.now || []) ck(O.WORLD_DEFS[k].quests[job] && O.WORLD_DEFS[k].folk[PLACES.indexOf(p)].chat[n], k + ' ' + p + ': no such job or line');
+
+// ── the fruit of content/orchard.js: a good, two icons and the words of everybody who likes it, for each of the 18 ──
+{
+  const { TREES, GOODS } = ORCHARD, [GLYPH, LABEL] = ICONS, KINDS = ['early', 'steady', 'rare', 'away'], marks = new Set(), lines = Object.entries(N.FRUIT).flatMap(([p, F]) => { ck(PLACES.includes(p) && Object.keys(F).join() === KINDS.join(), 'fruit, ' + p + ': a line for each of ' + KINDS); return Object.values(F); });
+  ck(TREES.length === 18 && Object.keys(GOODS).length === 18 && lines.length > 0 && new Set(lines).size === lines.length, 'eighteen fruits, and no line about them twice');
+  for (const l of lines) ck(/\{[Gg]oods\}/.test(l) && !/—|where (have|were) you|too late|careful|forgot/i.test(l) && html.split(l.replace(/'/g, "\\'")).length === 2, 'fruit: ' + l);
+  for (const t of TREES) {
+    const id = t.fruit[0], g = GOODS[id]; ck(g && g.name === t.name && g.plural && g.em && g.sell === t.sell && g.home === t.world && g.onePrice === true && g.afterPick === true && !O.SEEDS[id], id + ': its good');
+    for (const k of [id, t.id]) { ck(GLYPH[k] && LABEL[k] && !/undefined|NaN/.test(GLYPH[k]) && !marks.has(GLYPH[k]), k + ': no icon of its own'); marks.add(GLYPH[k]); }
+    for (const [p, F] of Object.entries(N.FRUIT)) for (const kind of [g.fruit, 'away']) { const text = F[kind].replace(/\{goods\}/g, g.plural.toLowerCase()).replace(/\{Goods\}/g, g.plural[0] + g.plural.slice(1).toLowerCase()).replace(/\{from\}/g, O.WORLD_DEFS[g.home].name); ck(!/[{}]|undefined/.test(text) && wrap(text, 13, 280).length <= 4, id + ', ' + p + ': ' + text); }
+  }
+}
 
 // ── the game ──
 const S = () => { GAME.init(); const s = GAME.state; Object.assign(s, { onPlanet: false, docked: false }); return s; }, w = () => O._world(), run = (s, secs) => { for (let i = 0; i < secs * 20; i++) O.tick(0.05, s); };
