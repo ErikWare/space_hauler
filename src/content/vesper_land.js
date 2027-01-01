@@ -59,6 +59,7 @@
           ['parapet', 116, 64], ['parapet', 116, 69], ['lamp', 111, 64], ['lamp', 121, 70], ['lamp', 134, 66], ['lamp', 146, 69], ['lamp', 160, 70], ['lamp', 58, 48], ['lamp', 46, 28], ['lamp', 39, 6],
           ['camp', 58, 99], ['stump', 60, 100], chest(56, 103), ['lamp', 54, 88], ['tangle', 47, 91, GRAPE], ['glowbush', 60, 103, BERRY], ['glowbush', 50, 101, BERRY], rock(45, 86, 0), gem(59, 86), ['great_tree', 68, 77], ['great_tree', 110, 38], ['great_tree', 144, 84], ['great_tree', 40, 60], ['great_tree', 92, 124], ['great_tree', 26, 96], ['leaf_gate', 97, 9],
           ...row('mossy', [[43, 88], [72, 78], [109, 61], [124, 64], [61, 58]]), ['bench', 110, 69],
+          ['jump_gate', 63, 88, { find: { kind: 'gate', id: 'jump_gate', name: 'Jump gate', about: 'Vines climb everything here but this.' } }],   // last: the dice of a thing hang on its place in the list
         ],
         spots: { 0: [[90, 66], [81, 85], [87, 68]], 6: [[66, 92], [70, 90], [58, 91]] },
         clear: [[54, 86, 78, 94], [76, 74, 90, 90], [82, 58, 94, 68], [44, 84, 58, 94], [54, 94, 62, 106]],
