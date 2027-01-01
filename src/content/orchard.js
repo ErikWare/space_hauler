@@ -53,9 +53,9 @@ const ORCHARD = (() => {
     { id: 'eclipse_orange', world: 'selene', name: 'Eclipse Orange', fruit: ['eclipseorange', 'Eclipse Oranges', '🍊'], ...rare, sapling: 2400, n: 2, sell: 295, line: 'Dark for thirteen days. On the fourteenth, everybody comes out to look.',
       look: { crown: 'spiral', tall: 0.72, wide: 0.86, leaf: [0x2c3a78, 0x3c4e94, 0x5a70b8], bark: 0xd4ccc8, bloom: 0xe0e8ff, fruit: { shape: 'plum', icon: 'orange', c: 0xffb02a, c2: 0xffe08a, r: 0.13, n: 13, glow: 0.2 } } },
   ];
-  // The fruits as goods, in the form of GOODS in overworld.js. fruit: what its tree is for · onePrice: sells for the same on every world, or hauling it would beat
-  // flying · afterPick: orders ask for it only once the player has picked one.
-  const GOODS = Object.fromEntries(TREES.map(({ name, world, use, sell, fruit: [id, plural, em] }) => [id, { name, plural, em, sell, home: world, fruit: use, onePrice: true, afterPick: true }]));
+  // The fruits as goods, in the form of GOODS in overworld.js. n, days: what one tree gives, and how often · fruit: what its tree is for
+  // onePrice: sells for the same on every world, or hauling it would beat flying · afterPick: orders ask for it only once the player has picked one.
+  const GOODS = Object.fromEntries(TREES.map(({ name, world, use, sell, n, every, fruit: [id, plural, em] }) => [id, { name, plural, em, sell, n, days: every, home: world, fruit: use, onePrice: true, afterPick: true }]));
   return {
     TREES, GOODS, size: 2,                                     // stands on so many beds each way, its trunk in the middle
     most: 24,                                           // trees at one home, whatever beds are left: more would beat flying
