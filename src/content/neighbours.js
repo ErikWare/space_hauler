@@ -15,6 +15,8 @@
 //   KNOWN     the child's words when nothing is left to be shown
 //   RECALLS   before small talk now and then, at ♥: {v}, something shared (SHARED)
 //   THANKS    [for what they like, for a crop from another world]
+//   FRUIT     { place: { early, steady, rare: for a fruit of their own world, by what its tree is for (orchard.js); away: for one of another world } }, instead of
+//             THANKS. Who is not in it does not care for fruit
 //   HOME      { place: [of the newest thing in the player's house, the same if it is one they love to see there, if it is what they gave] }, once for each, at ♥♥♥
 //   ASKS      { place: { ask, answers: [[choice, what they say to it, what they say of it on another day], ...] } }, once, at ♥♥
 // In a line: {v} the name of what is new (the ship, the station, the animal, the building, who the job was for), and of goods from another
@@ -28,6 +30,18 @@ const NEIGHBOURS = {
     harvest: 'your first harvest', house: 'your bigger house', animal: '{v} in your barn', town: 'the {v}', ring: 'the ring from {v}', gift: 'what you brought', taste: 'a taste of {from}',
   },
   THANKS: [['For me? You remembered.', 'My favourite. How did you know? I must have said it a hundred times.', 'I will make it last. No, I will not. Thank you.'], ['{Goods}, from {from}! I have never held one. Thank you.', 'All the way from {from}? I am going to smell it for a while first.', 'So this is {from}. It tastes like somewhere I would like to go.']],
+  FRUIT: {
+    farmer: { early: '{Goods}! First off the branch. They will not live to see my kitchen.', steady: '{Goods}, and a proper weight to them. That tree is happy where you put it.',
+      rare: '{Goods}. I have talked to trees like that for years, and not one ever gave me any.', away: '{Goods}, from {from}! I will tell my own trees about these. Gently.' },
+    trader: { early: '{Goods}! I could sell these. I will not. Do not look so surprised.', steady: '{Goods}, for me, and no bill? I am writing that down as a profit.',
+      rare: '{Goods}. I know to the coin what those are worth. So I know what this means. Thank you.', away: '{Goods}, all the way from {from}, and not for the shelf. I hardly know what to do.' },
+    child: { early: '{Goods}! I can fit a whole one in my mouth! Look! Mmf.', steady: '{Goods}! When I am bigger I will climb your tree. Only to say thank you.',
+      rare: 'REAL {goods}! First I show everybody. Then I eat. That is the hard way round.', away: '{Goods} from {from}! If I plant the pips, do I get a bit of {from} in the garden?' },
+    elder: { early: '{Goods}. The early ones always taste of being in a hurry. I like that, at my age.', steady: '{Goods}. Somebody waited for these. You can taste the waiting. It is the best part.',
+      rare: '{Goods}. I thought I had eaten my last of those. It is good to be wrong.', away: '{Goods}, from {from}. I do not travel much now. It is kind of {from} to come to me.' },
+    grower: { early: '{Goods}, still warm from the branch! You picked them on the very day.', steady: '{Goods}! Look at that skin. You gave that tree a good start, and it remembers.',
+      rare: '{Goods}. You grew these? Let me sit down. And then let me see that tree.', away: '{Goods}, from {from}! I only knew them from a drawing. The drawing was too modest.' },
+  },
   KNOWN: 'I wanted to show you something, but you have found them all! You are the best finder.',
   GATE: 'That old stone ring by the path? A jump gate. There is one on every world, all broken. Gold could fix it.',   // the dock hand, once
   RECALLS: 'Somebody asked me about {v} today. ',
