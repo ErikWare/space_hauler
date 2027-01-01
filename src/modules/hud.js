@@ -443,7 +443,7 @@
     // base distance · region · coordinates
     ctx.textBaseline = "alphabetic"; ctx.textAlign = "right";
     ctx.fillStyle = COL.dim; ctx.font = font(9.5, false);
-    ctx.fillText("base " + (s.dist != null ? Math.round(s.dist) : 0) + "m", rx, 39 * k);
+    if (!s.arena) ctx.fillText("base " + (s.dist != null ? Math.round(s.dist) : 0) + "m", rx, 39 * k);
     if (s.region != null) { ctx.fillStyle = COL.accent || "#57d1c9"; ctx.font = font(10, true);
       ctx.fillText("R-" + s.region, rx, 53 * k); }
     if (s.coord) { ctx.fillStyle = COL.dim; ctx.font = font(8.5, false);
@@ -606,6 +606,7 @@
     }
     ctx.globalAlpha = 1;
 
+    if (s.arena) return;   // no galaxy map there
     // MAP affordance: the whole dish is the galaxy-map button (see
     // gameButtons().map in game/ui.js), so it carries a small badge on the
     // lower-right rim instead of costing a separate button in the tool row.

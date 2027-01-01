@@ -789,8 +789,10 @@ Object.assign(GAME, {
       const rfb = this._drEl("btn:ghBtn flToEscort", "→ QUEUE", actRow);
       rfb.dataset.act = "reinforce"; rfb.dataset.fi = String(fi);
     }
-    const tr = this._drEl("btn:ghBtn flTrade", ui.pick === fi ? "▾ CHOOSE DESTINATION" : "SEND ON TRADE RUN", actRow);
-    tr.dataset.act = "trade"; tr.dataset.fi = String(fi);
+    if (s.playMode !== "battle") {   // an arena has no stations to trade with
+      const tr = this._drEl("btn:ghBtn flTrade", ui.pick === fi ? "▾ CHOOSE DESTINATION" : "SEND ON TRADE RUN", actRow);
+      tr.dataset.act = "trade"; tr.dataset.fi = String(fi);
+    }
     const rm = this._drEl("btn:ghBtn flRemove", "DISMISS", actRow);
     rm.dataset.act = "remove"; rm.dataset.fi = String(fi);
 
@@ -920,7 +922,9 @@ Object.assign(GAME, {
   },
   renderConvoyCard() {
     const fl = this._flDOM(); if (!fl || !fl.convoy) return;
-    const s = this.state, cv = this._convoyUI();
+    const s = this.state, cv = this._convoyUI(), battle = s.playMode === "battle";
+    fl.convoy.parentNode.style.display = battle ? "none" : "";
+    if (battle) return;
     fl.convoy.innerHTML = "";
     const eligible = s.playerFleet.filter(d => d.role === "hangar")
       .slice()

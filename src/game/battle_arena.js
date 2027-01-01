@@ -117,7 +117,7 @@ Object.assign(GAME, {
     // Content density by map size
     s.outposts = []; s.sites = []; s.nextSiteId = 1; s.obstacles = []; s.nextObstacleId = 1;
     this._battlePlaceOutposts(cols, rows, def);
-    this._battlePlaceSites(cols, rows, def);
+    this._battlePlaceSites(cols, rows, def); this.nameSites();
     this._battlePlaceObstacles(bounds, cols * rows);
     if (def.control) this._battlePlaceTerrainClutter(bounds);
     this._battleAmbientDebris();

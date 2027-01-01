@@ -326,7 +326,7 @@ Object.assign(GAME, {
     const s = this.state, c = s.contracts[0];
     if (!c) return;
     const k = Math.min(CONFIG.W / 390, CONFIG.H / 700);
-    const w = 158 * k, h = 34 * k, x = CONFIG.W - 12 * k - w, y = 192 * k;
+    const w = 158 * k, h = 34 * k, x = CONFIG.W - 12 * k - w, y = 252 * k;   // under the three buttons
     const done = c.status === "complete";
     g.fillStyle = "rgba(13,16,23,0.85)";
     g.strokeStyle = done ? "#ffd24a" : "#57d1c9"; g.lineWidth = 1;

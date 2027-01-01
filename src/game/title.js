@@ -194,7 +194,7 @@ Object.assign(GAME, {
             '<div class="tcBlurb">100,000 cr · all ships owned<br>store · hangar · free-build</div></div>';
           continue;
         }
-        const hull = m && m.hullKey ? String(m.hullKey).toUpperCase() : "SHIP";
+        const hull = m && CONFIG.hulls[m.hullKey] ? CONFIG.hulls[m.hullKey].name : "SHIP";
         html += '<div class="titleCard" data-sb-slot="' + n + '">' +
           '<button type="button" class="tsTrash" data-del-sb="' + n + '" title="Delete sandbox profile">🗑</button>' +
           '<div class="tsSlotLbl">SLOT ' + n + '</div>' +

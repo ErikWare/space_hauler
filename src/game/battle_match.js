@@ -60,7 +60,7 @@ Object.assign(GAME, {
       this._battleRevealAround(r.p2Mark.x, r.p2Mark.y, 500);
     else if (r.p2Mark && typeof this._exploreTilesAround === "function")
       this._exploreTilesAround(r.p2Mark.x, r.p2Mark.y);
-    toast("◎ RADAR PING — enemy pilot marked on map (" + Math.round(r.pulseDur) + "s)", "#ff9a3c", 2.2);
+    toast("◎ RADAR PING — enemy pilot marked (" + Math.round(r.pulseDur) + "s)", "#ff9a3c", 2.2);
     if (typeof sfx === "function") sfx("grab");
     if (b.alerts) b.alerts.push({ t: s.t, msg: "radar_ping" });
   },
@@ -234,7 +234,7 @@ Object.assign(GAME, {
       g.fillStyle = "#ff6a5e";
       g.fillText("RIV " + (c.outpostsRival || 0), x + 104 * k, y + 30 * k);
       g.fillStyle = "#9ab8e0";
-      g.fillText("·" + (c.outpostsNeutral || 0), x + 146 * k, y + 30 * k);
+      g.textAlign = "right"; g.fillText("·" + (c.outpostsNeutral || 0), x + w - 7 * k, y + 30 * k); g.textAlign = "left";
       const rf = b.reinforce;
       if (rf) {
         const y2 = lay.stripY;
@@ -278,7 +278,7 @@ Object.assign(GAME, {
     // Radar ping mark — screen-space diamond toward last-known P2
     if (b.radar && b.radar.pulseT > 0 && b.radar.p2Mark && typeof this.SF === "function") {
       const m = b.radar.p2Mark;
-      const p = this.SF(m.x, m.y);
+      const q = this.SF(m.x, m.y), p = { x: clamp(q.x, 30 * k, CONFIG.W - 30 * k), y: clamp(q.y, 210 * k, CONFIG.H * 0.7) };   // out of view: at the edge, on the side they are
       const pulse = 0.55 + 0.45 * Math.sin(s.t * 8);
       g.globalAlpha = pulse;
       g.strokeStyle = "#ff9a3c";
