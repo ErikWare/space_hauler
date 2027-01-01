@@ -34,33 +34,33 @@ const LandPieces = (() => {
       0x4f7d2e: 0x3f6468, 0x6a9a38: 0x547c80, 0x8bb548: 0x86a9b0, 0x5f8030: 0x456a72, 0x7f9d3a: 0x5d8088, 0xa5b94c: 0x93b0ba, 0x3f7440: 0x3c5a74, 0x55904a: 0x4d728a, 0x74ab58: 0x7ea0b4, 0x8a7a2c: 0x8296b4, 0xb09a38: 0xa4b6d0, 0xd0b750: 0xc8d6e8,
       0x2f6a48: 0x2a565c, 0x3b7a50: 0x35686c, 0x4d8f5c: 0x48807f, 0x47743c: 0x2d4c66, 0x578843: 0x3a5e7a, 0x6fa050: 0x507a94,
       0xd2c4ae: 0xb4bace, 0x8d8176: 0x70768e, 0x7a4c30: 0x5a4860, 0x9a6a42: 0x74627c, 0x7a5a3e: 0x6a5a6c, 0xd9b65e: 0xcdb584, 0xc9a44c: 0xb9a070, 0xe2cfa6: 0xb58a64,   // earth, straw, plaster
-      0xf2e8d0: 0xf4f4ff, 0xe6b542: 0xa6d2ee, 0xa98fd0: 0xc49ae6, 0xe88aa8: 0xc49ae6, 0xe2cf8a: 0xd8e4f2, 0xc893cc: 0xb9a0e6, 0xc8653c: 0x8f7ed2, 0x4a2a6e: { c: 0x6f7cf0, m: 'glow', glow: 0.2 }, 0x6a3a8a: { c: 0x9aa4ff, m: 'glow', glow: 0.3 }, 0x7c4a3c: 0x4a3c58,   // flowers, caps, berries
+      0xf2e8d0: 0xf4f4ff, 0xe6b542: 0xa6d2ee, 0xa98fd0: 0xc49ae6, 0xe88aa8: 0xc49ae6, 0xe2cf8a: 0xd8e4f2, 0xc893cc: 0xb9a0e6, 0xc8653c: 0x8f7ed2, 0x4a2a6e: { c: 0x6f7cf0, m: 'glow', glow: 0.2 }, 0x6a3a8a: { c: 0x9aa4ff, m: 'glow', glow: 0.3 }, 0x7c4a3c: 0x4a3c58, 0x5fd9f1: 0xb08cff,   // flowers, caps, berries; the jump gate's light
     } },
   };
   DRESS.cinder = { dust: [0x9c908c, 0.8, 0.96, 0.62], dye: {
     0xa79a88: 0x584c50, 0x978a79: 0x463c42, 0xb8ab97: 0x6c5f60, 0x7d6248: 0x80503a, 0x6c533c: 0x69402e, 0x8a6f53: 0x96644a, 0x7a5842: 0x332b30, 0x6ea73a: 0x4a3a40, 0x88bf4a: 0x7a4438,   // block, sawn wood, char
     0x4f7d2e: 0x2f272c, 0x6a9a38: 0x43363a, 0x8bb548: 0x8c4430, 0x5f8030: 0x352a30, 0x7f9d3a: 0x4a3a40, 0xa5b94c: 0x6a4a48, 0x3f7440: 0x4e2628, 0x55904a: 0x70322c, 0x74ab58: 0x984430, 0x8a7a2c: 0x8a3a24, 0xb09a38: 0xb8522c, 0xd0b750: 0xe4803c,
     0x2f6a48: 0x2c262b, 0x3b7a50: 0x3a3238, 0x4d8f5c: 0x4a4046, 0x47743c: 0x30282d, 0x578843: 0x40353a, 0x6fa050: 0x54464a, 0x7a4c30: 0x4a3633, 0x9a6a42: 0x6a4c42, 0x7a5a3e: 0x54403c, 0xd9b65e: 0xb88c58, 0xc9a44c: 0xa67a4a, 0xe2cfa6: 0x74645e,   // earth, straw, plaster
-    0xd2c4ae: 0x8c7c78, 0x8d8176: 0x5a4d50, 0xd0a86e: { c: 0xff7a2c, m: 'glow', glow: 0.55 }, 0xf2e8d0: 0xf4dcc8, 0xe6b542: 0xff9a3c, 0xa98fd0: 0xe8482e, 0xe88aa8: 0xe8482e, 0xe2cf8a: 0xffa450, 0xc893cc: 0xd84a38, 0xc8653c: 0xf06030, 0x4a2a6e: { c: 0xff7a24, m: 'glow', glow: 0.4 }, 0x6a3a8a: { c: 0xffa040, m: 'glow', glow: 0.5 }, 0x7c4a3c: 0x3a3034,
+    0xd2c4ae: 0x8c7c78, 0x8d8176: 0x5a4d50, 0xd0a86e: { c: 0xff7a2c, m: 'glow', glow: 0.55 }, 0xf2e8d0: 0xf4dcc8, 0xe6b542: 0xff9a3c, 0xa98fd0: 0xe8482e, 0xe88aa8: 0xe8482e, 0xe2cf8a: 0xffa450, 0xc893cc: 0xd84a38, 0xc8653c: 0xf06030, 0x4a2a6e: { c: 0xff7a24, m: 'glow', glow: 0.4 }, 0x6a3a8a: { c: 0xffa040, m: 'glow', glow: 0.5 }, 0x7c4a3c: 0x3a3034, 0x5fd9f1: 0xff7a2c,
   } };
   DRESS.sorn = { dust: [0xe6c690, 0.8, 0.97, 0.5], dye: {
     0xa79a88: 0xc9986c, 0x978a79: 0xb48056, 0xb8ab97: 0xdeb488, 0x7d6248: 0xa07a54, 0x6c533c: 0x8a6542, 0x8a6f53: 0xb8926a, 0x7a5842: 0x94704c, 0x6ea73a: 0x9aa04a, 0x88bf4a: 0xb4b45a,   // sandstone, bleached wood, bark
     0x4f7d2e: 0x7f8a48, 0x6a9a38: 0x9aa25a, 0x8bb548: 0xbcb872, 0x5f8030: 0xa88c48, 0x7f9d3a: 0xc2a458, 0xa5b94c: 0xdcc27a, 0x3f7440: 0x5f7f52, 0x55904a: 0x789464, 0x74ab58: 0x96ac7a, 0x8a7a2c: 0x9a7a3a, 0xb09a38: 0xb8964a, 0xd0b750: 0xd8b862,
     0xd2c4ae: 0xeccca0, 0x8d8176: 0xb08a68, 0x7a4c30: 0xa0683e, 0x9a6a42: 0xcc9a66, 0x7a5a3e: 0xa87a52, 0xe2cfa6: 0xe4b680, 0xd0a86e: 0xe0bc84,   // earth, plaster
-    0xf2e8d0: 0xfff2da, 0xe88aa8: 0xf2c14a, 0xa98fd0: 0xf0a23c, 0xe2cf8a: 0xead6a0, 0xc893cc: 0xe87aa4, 0xc8453a: 0xe8862e, 0x74883c: 0x8f9a4c, 0x8a9a48: 0xa8ac5a, 0x62763a: 0x7c8644,   // flowers, figs, reeds
+    0xf2e8d0: 0xfff2da, 0xe88aa8: 0xf2c14a, 0xa98fd0: 0xf0a23c, 0xe2cf8a: 0xead6a0, 0xc893cc: 0xe87aa4, 0xc8453a: 0xe8862e, 0x74883c: 0x8f9a4c, 0x8a9a48: 0xa8ac5a, 0x62763a: 0x7c8644, 0x5fd9f1: 0xffc24a,   // flowers, figs, reeds
   } };
   DRESS.vesper = { dust: [0x79b45e, 0.84, 0.99, 0.5], dye: {
     0xa79a88: 0x74878a, 0x978a79: 0x5f7074, 0xb8ab97: 0x92a6a4, 0x7d6248: 0x9a6c44, 0x6c533c: 0x85582f, 0x8a6f53: 0xb07f50, 0x7a5842: 0x6a5a48, 0x6ea73a: 0x4ba05c, 0x88bf4a: 0x74bd68,   // wet slate, warm wood, bark
     0x4f7d2e: 0x2f7a5a, 0x6a9a38: 0x459870, 0x8bb548: 0x76ba80, 0x5f8030: 0x3f8a4a, 0x7f9d3a: 0x62a858, 0xa5b94c: 0x93c870, 0x3f7440: 0x2a6a68, 0x55904a: 0x3c8686, 0x74ab58: 0x62ab9e, 0x8a7a2c: 0x7a4a8a, 0xb09a38: 0x9a62ac, 0xd0b750: 0xbc86cc,
     0x2f6a48: 0x24605a, 0x3b7a50: 0x32766a, 0x4d8f5c: 0x4a9078, 0xd2c4ae: 0xb0c0b4, 0x8d8176: 0x56666a, 0x7a4c30: 0x5a4636, 0x9a6a42: 0x7a6048, 0x7a5a3e: 0x5f4c3c, 0xe2cfa6: 0x3f525a, 0xd0a86e: 0xc8a06a,   // earth, walls of black metal
-    0xf2e8d0: 0xf6f0f6, 0xe6b542: 0xf07ab4, 0xe88aa8: 0xe65ab0, 0xa98fd0: 0xd65ac8, 0xe2cf8a: 0xe8b8e4, 0xc893cc: 0xd65ac8, 0xc8653c: { c: 0x4fe3d0, m: 'glow', glow: 0.35 }, 0xc8453a: 0xf07ab4, 0x74883c: 0x3f8a62, 0x8a9a48: 0x5fa878, 0x62763a: 0x2f7458, 0x7a4a2a: 0x8a4a7a,   // orchids, fungus, reeds
+    0xf2e8d0: 0xf6f0f6, 0xe6b542: 0xf07ab4, 0xe88aa8: 0xe65ab0, 0xa98fd0: 0xd65ac8, 0xe2cf8a: 0xe8b8e4, 0xc893cc: 0xd65ac8, 0xc8653c: { c: 0x4fe3d0, m: 'glow', glow: 0.35 }, 0xc8453a: 0xf07ab4, 0x74883c: 0x3f8a62, 0x8a9a48: 0x5fa878, 0x62763a: 0x2f7458, 0x7a4a2a: 0x8a4a7a, 0x5fd9f1: 0xff6ac4,   // orchids, fungus, reeds
   } };
   const metal = c => ({ c, m: 'metal', g: 0.45, wear: 0.1 });
   DRESS.selene = { dust: [0xa9acb9, 0.82, 0.98, 0.45], dye: {
     0xa79a88: 0x8a8c98, 0x978a79: 0x747682, 0xb8ab97: 0xa6a8b4, 0x7d6248: metal(0xd6d8d6), 0x6c533c: metal(0x9aa2a8), 0x8a6f53: metal(0xe6e6e0), 0x7a5842: 0x8f8e94, 0x6ea73a: 0x7fa89c, 0x88bf4a: 0xa6c8b8,   // moon rock, white metal for wood, dead wood
     0x4f7d2e: 0x6f918c, 0x6a9a38: 0x8bada4, 0x8bb548: 0xb2cec0, 0x5f8030: 0x7f8fa8, 0x7f9d3a: 0x98a8c0, 0xa5b94c: 0xbcc8da, 0x3f7440: 0x5f7f98, 0x55904a: 0x7a9ab0, 0x74ab58: 0xa0bccc, 0x8a7a2c: 0xa88898, 0xb09a38: 0xc4a2b0, 0xd0b750: 0xdcc0cc,
     0x2f6a48: 0x5f7f8c, 0x3b7a50: 0x7494a0, 0x4d8f5c: 0x94b2ba, 0xd2c4ae: 0xc2c4ce, 0x8d8176: 0x6c6e7a, 0x7a4c30: 0x62646e, 0x9a6a42: 0x84868f, 0x7a5a3e: 0x6e707a, 0xe2cfa6: metal(0xdcdad3), 0xd0a86e: 0xb4b2b8, 0xd9b65e: 0xc8ccc0, 0xc9a44c: 0xb0b6ac,   // dust, walls of white panel, cut stems
-    0xf2e8d0: 0xf4f6fa, 0xe6b542: 0xf2a0b0, 0xe88aa8: 0xf2a0b0, 0xa98fd0: 0xf2a0b0, 0xe2cf8a: 0xe4ecf4, 0xc893cc: 0xa8d8ec, 0xc8653c: { c: 0x8fe6f4, m: 'glow', glow: 0.3 }, 0xc8453a: { c: 0x6fc8f4, m: 'glow', glow: 0.3 }, 0x74883c: 0x7f9aa0, 0x8a9a48: 0x9ab4b8, 0x62763a: 0x6c868e, 0x7a4a2a: 0xd8dce0,
+    0xf2e8d0: 0xf4f6fa, 0xe6b542: 0xf2a0b0, 0xe88aa8: 0xf2a0b0, 0xa98fd0: 0xf2a0b0, 0xe2cf8a: 0xe4ecf4, 0xc893cc: 0xa8d8ec, 0xc8653c: { c: 0x8fe6f4, m: 'glow', glow: 0.3 }, 0xc8453a: { c: 0x6fc8f4, m: 'glow', glow: 0.3 }, 0x74883c: 0x7f9aa0, 0x8a9a48: 0x9ab4b8, 0x62763a: 0x6c868e, 0x7a4a2a: 0xd8dce0, 0x5fd9f1: 0x8fb4ff,
   } };
   // greens: in the shade, the body of it, in the sun
   const LEAF = [[0x4f7d2e, 0x6a9a38, 0x8bb548], [0x5f8030, 0x7f9d3a, 0xa5b94c], [0x3f7440, 0x55904a, 0x74ab58], [0x8a7a2c, 0xb09a38, 0xd0b750]], GRASS = LEAF[0], BARK = M(0x7a5842, 'clay', { g: 0.12, j: 0.04 });
@@ -116,6 +116,17 @@ const LandPieces = (() => {
     k.at([0, 0.262, -d / 2], () => { bow(wood[0], 0, w, d / 2); for (const x of [-0.21, 0.21]) bow(iron, x, 0.05, d / 2 + 0.012); if (!n) k.box(gold, [0, -0.01, d + 0.012], [0.1, 0.11, 0.03], 0.012); }, n ? [-1.15, 0, 0] : null);
     if (n) { k.box(M(0x140e0a, 'cloth'), [0, 0.257, 0], [w - 0.07, 0.012, d - 0.07], 0.002); each(5, i => k.blob(gold, [-0.14 + i * 0.07, 0.262, k.jit(0.08)], [0.03, 0.014, 0.03], { u: 5, v: 7 })); }
   }
+  // A jump gate, as its builders left it on every world: a ring of stones one walks into, on a low step. 0: dark, two stones of it fallen out; 1: whole, its groove and its three eyes alight.
+  const GATE = { hue: 0x5fd9f1, r: 0.93, y: 0.86 }, jumpGate = lit => (k, W) => {
+    const { r, y } = GATE, n = 14, gone = lit ? [] : [2, 3], stone = (i, p, rot) => k.box(STONE[i % 3], p, [0.3, TAU * r / n * 0.95, 0.4], 0.05, rot, 2), eye = lit ? M(GATE.hue, 'glow', { glow: 1, j: 0 }) : M(0x3a3634, 'glass', { g: 0.8 }), groove = lit ? eye : M(0x3a3634, 'clay'), ringed = (a0, a1, z) => range(25, i => { const a = lerp(a0, a1, i / 24); return [cos(a) * r, y + sin(a) * r, z]; });
+    k.box(STONE[1], [0, 0.02, 0], [2.16, 0.12, 0.7], 0.04, null, 2); for (const x of [-0.9, 0.9]) { k.box(STONE[2], [x, 0.16, 0], [0.4, 0.36, 0.62], 0.05, null, 2); k.box(STONE[0], [x, 0.38, 0], [0.3, 0.12, 0.52], 0.04, null, 2); }
+    each(n, i => { if (gone.includes(i)) return; const a = (i + 0.5) / n * TAU, q = lit ? 0 : 0.035; stone(i, [cos(a) * (r + k.jit(q)), y + sin(a) * (r + k.jit(q)), k.jit(q)], [0, 0, a + k.jit(q * 1.5)]); });
+    for (const z of [0.2, -0.2]) k.tube(groove, lit ? ringed(0, TAU, z) : ringed(TAU * 4.3 / n, TAU * 15.7 / n, z), lit ? 0.035 : 0.022, { n: 1, seg: 6 });
+    for (const a of [PI * 7 / 6, PI * 11 / 6, ...(lit ? [PI / 2] : [])]) k.blob(eye, [cos(a) * r, y + sin(a) * r, 0.2], [0.1, 0.1, 0.06], { u: 7, v: 10 });
+    if (lit) { const c = hue(W.id, GATE.hue), rgb = [c >> 16, c >> 8 & 255, c & 255].map(v => v / 255); k.light([0, y, 0.3], rgb, 1.7); k.light([0, y + r, 0.3], rgb, 0.8); }
+    else { stone(2, [0.56, 0.14, 0.24], [0.1, 0.5, 1.4]); stone(3, [-0.62, 0.12, 0.27], [0, -0.4, 1.57]); each(5, i => pebble(k, STONE[i % 3], [0.3 + k.jit(0.5), 0.1, 0.28 + k.jit(0.06)], [0.06, 0.045, 0.05])); }
+    sprout(k, GRASS, [-1.0, 0, 0.3], 5, 0.17, 0.036); sprout(k, GRASS, [0.98, 0, 0.3], 4, 0.14, 0.034);
+  };
   // A glyph stone, older than the town: its cut ring still gives light.
   function glyph(k) { const shine = M(0x9fe8ff, 'glow', { glow: 1, j: 0 }); k.box(STONE[1], [0, 0.05, 0], [0.62, 0.14, 0.5], 0.05, null, 2); k.at([0, 0.1, 0], () => { k.box(STONE[0], [0, 0.46, 0], [0.36, 0.95, 0.2], 0.09, null, 3); k.tube(shine, range(15, i => { const a = -1.2 + i / 14 * 5.5; return [cos(a) * 0.1, 0.62 + sin(a) * 0.1, 0.105]; }), 0.012, { n: 14, seg: 5 }); k.box(shine, [0, 0.36, 0.104], [0.02, 0.2, 0.012], 0.004); each(3, i => k.box(shine, [0, 0.28 + i * 0.07, 0.104], [0.09 - i * 0.02, 0.014, 0.012], 0.003)); }, [0.03, 0.1, -0.05]); sprout(k, GRASS, [-0.3, 0, 0.26], 5, 0.16, 0.036); sprout(k, GRASS, [0.27, 0, 0.27], 4, 0.13, 0.034); }
   function ore(k, W, n) { const v = M([0xf0933c, 0xdfe9f0][n], 'clay', { g: 0.75, j: 0.04 }); each(3, i => pebble(k, STONE[1], [[0, 0.2, -0.18][i], [0.15, 0.09, 0.08][i], [0, 0.12, 0.14][i]], [[0.28, 0.17, 0.16][i], [0.26, 0.15, 0.13][i], [0.25, 0.15, 0.15][i]])); each(9, i => { const o = ball(k, i * 2.4, 0.2 + 0.09 * i); pebble(k, v, [o[0] * 0.26, 0.15 + o[1] * 0.25, o[2] * 0.24], [0.068, 0.056, 0.06], 0.7); }); }
@@ -728,6 +739,7 @@ const LandPieces = (() => {
     // glow: colour, how high it sits in units, how far it reaches in tiles; beam: a shaft of light above it, in units
     pit: { dust: 0, size: [1, 1], girth: 0.42, mid: 1, high: 0.5, worn: 0.3, draw: pit }, glowcap_lit: { dust: 0, size: [1, 1], mid: 1, many: 2, high: 0.2, worn: 0, walk: 1, glow: [0x7fffc8, 0.25, 4], draw: glowcap },
     vault_track: { size: [10, 10], mid: 1, high: 0.05, walk: 1, worn: 0, part: 'track' }, vault_wall: { size: [12, 1], mid: 1, high: 2.8, worn: 0, part: 'wall' }, vault_plinth: { size: [2, 2], girth: 0.72, mid: 1, high: 0.75, worn: 0, part: 'plinth' }, vault_panel: { size: [6, 1], mid: 1, high: 3, worn: 0, part: 'panel' }, vault_panel_lit: { size: [6, 1], mid: 1, high: 3, worn: 0, part: 'panel_lit' },
+    jump_gate: { size: [3, 1], left: 1, mid: 1, open: [1], high: 1.95, worn: 0.5, dust: 0.5, draw: jumpGate(0) }, jump_gate_lit: { size: [3, 1], left: 1, mid: 1, open: [1], high: 1.95, worn: 0.5, dust: 0.3, draw: jumpGate(1) },
     chest: { size: [1, 1], mid: 1, many: 2, high: 0.5, worn: 0.1, draw: chest }, glyph: { size: [1, 1], girth: 0.32, mid: 1, high: 1.0, glow: [0x7fd4f0, 0.7, 2], beam: 4.5, draw: glyph }, ore: { size: [1, 1], girth: 0.38, mid: 1, many: 2, high: 0.45, draw: ore }, crystals: { size: [1, 1], girth: 0.34, mid: 1, many: 2, high: 0.7, glow: [0x3fa8d0, 0.3, 2.4], draw: crystals }, glowcap: { dust: 0, size: [1, 1], mid: 1, many: 2, high: 0.2, worn: 0, walk: 1, glow: [0x3fc89a, 0.2, 1.9], draw: glowcap }, fang: { dust: 0, size: [1, 1], girth: 0.3, mid: 1, many: 2, high: 0.7, worn: 0, draw: fang },
     mouth: { size: [2, 1], mid: 1, high: 1.2, worn: 0.8, walk: 1, draw: mouth }, sill: { size: [2, 1], mid: 1, high: 0.1, worn: 0, walk: 1, glow: [0xe8fff4, 0.3, 4], beam: 3, draw: sill },
     hay: { size: [1, 1], girth: 0.44, mid: 1, high: 0.8, draw: hay }, trough: { size: [2, 1], mid: 1, high: 0.3, draw: trough }, ship: { size: [3, 3], mid: 1, high: 0.9, worn: 0.8 },
@@ -742,12 +754,13 @@ const LandPieces = (() => {
   const clayBench = k => { k.box(LOAM, [0, 0.1, 0], [1.08, 0.26, 0.36], 0.06, null, 3); k.box(LOAM, [0, 0.38, -0.16], [1.08, 0.36, 0.1], 0.05, [-0.08, 0, 0], 3); for (const [x, c] of [[-0.26, 0x3f8a92], [0.26, 0xc8653c]]) k.box(WOOL(c), [x, 0.25, 0.03], [0.44, 0.06, 0.3], 0.03, [0, k.jit(0.05), 0], 3); };
   const caneBench = k => { for (const x of [-0.44, 0.44]) { for (const z of [-0.14, 0.14]) cane(k, BAMBOO[0], [[x, -0.05, z], [x, z < 0 ? 0.62 : 0.24, z - (z < 0 ? 0.04 : 0)]], 0.036); } each(4, i => cane(k, BAMBOO[i % 3], [[-0.52, 0.232, -0.12 + i * 0.083], [0.52, 0.232, -0.12 + i * 0.083]], 0.042)); for (const y of [0.42, 0.56]) cane(k, BAMBOO[y > 0.5 ? 2 : 1], [[-0.52, y, -0.17], [0.52, y, -0.17]], 0.034); k.tube(clay(0x3f7f42), range(9, i => [-0.44 + cos(i * 0.9) * 0.05, 0.08 + i * 0.05, -0.15 + sin(i * 0.9) * 0.05]), 0.014, { n: 2, seg: 5 }); };
   const SHAPES = { dusk: { bench: [furBench, 0.35], pine: [snowPine, 0], lamp: [stoneLantern(0), 0], torch: [stoneLantern(1), 0], mouth: [snowMouth, 0.7], vault: [vault(-0.36), 0] }, cinder: { bench: [ironBench, 0.4], lamp: [cage, 0], torch: [cage, 0], parapet: [ironRail, 0], reeds: [spatter, 0], vault: [vault(-0.24), 0] }, sorn: { bench: [clayBench, 0.3], lamp: [sunLamp, 0], mouth: [sandMouth, 0], vault: [vault(-0.24), 0] }, vesper: { bench: [caneBench, 0], lamp: [caneLamp, 0], torch: [caneLamp, 0], fence: [caneFence, 0], mouth: [rootMouth, 0.6], vault: [vault(-0.24), 0] }, selene: { lamp: [dustLamp, 0], torch: [dustLamp, 0], fence: [whiteFence, 0], bench: [whiteBench, 0.4], flowers: [pots, 0], vault: [vault(-0.24), 0], mouth: [rockMouth, 0.5], dry_well: [dryTank, 0.6], gate: [whiteGate, 0], parapet: [lightRail, 0] } };
+  const hue = (world, c) => { const q = DRESS[world] && DRESS[world].dye[c]; return q === undefined ? c : q.c || q; };   // a colour of Mira's as it is on a world
   const defs = {}, own = {}; for (const id in BldgRig.DEFS) { const D = BldgRig.DEFS[id]; if (D.as) own[D.as + D.world] = id; }
   const dressed = (world, much) => { const D = DRESS[world]; return D && { dye: D.dye, dust: much ? [...D.dust.slice(0, 3), D.dust[3] * much] : null }; };
   function modelOf(id, many, world) {
     const P = PIECES[id], key = id + many + world; if (P.part) return LandmarkRig.VAULT[world + '_vault_' + P.part]; const M0 = P.model && (P.model.id ? P.model : BldgRig.DEFS[P.model]); if (M0) return M0.world === world || M0.world !== 'mira' ? P.model : own[M0.id + world] || (defs[key] = defs[key] || { ...M0, id: 'land_' + key, world, dress: dressed(world, 0.8) });
     if (defs[key]) return defs[key]; const [draw, much] = (SHAPES[world] || {})[id] || [P.draw, P.draw.bare ? 0 : P.dust === undefined ? 1 : P.dust]; return defs[key] = { id: 'land_' + key, world, dress: dressed(world, much), seed: 11 + many * 7, fw: P.size[0], fh: P.size[1], left: 0, passing: P.passing, draw: (k, W) => draw(k, W, many) };
   }
-  return { PIECES, GROWS, crop, modelOf };
+  return { PIECES, GROWS, GATE, crop, modelOf, hue };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = LandPieces;

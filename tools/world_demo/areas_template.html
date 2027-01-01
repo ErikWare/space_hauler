@@ -27,7 +27,7 @@
 <div id="plain">This page needs WebGL 2, which this browser has not switched on.</div>
 <script>
 // What the walking code asks of the game around it, in its smallest form.
-const HEADLESS = false, CONFIG = { W: 390, H: 700, EDGE: { l: 0, r: 0, t: 0, b: 0 } }, input = { ax: 0, ay: 0, dock: false };
+const HEADLESS = false, CONFIG = { W: 390, H: 700, EDGE: { l: 0, r: 0, t: 0, b: 0 }, /*GATES*/ }, input = { ax: 0, ay: 0, dock: false };
 // What was done here before, or a new start with enough to try the wood: gold, and ore and crystal for sprinklers.
 // ?world=dusk: the same page on that world's land.
 const ASKED = new URLSearchParams(location.search), WORLD = ASKED.get('world') || 'mira', KEPT = WORLD + '-areas', PLACE = ASKED.get('at'), SAVED = PLACE ? null : (() => { try { return JSON.parse(localStorage.getItem(KEPT)); } catch (e) { return null; } })();

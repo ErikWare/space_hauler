@@ -29,6 +29,7 @@ const NEIGHBOURS = {
   },
   THANKS: [['For me? You remembered.', 'My favourite. How did you know? I must have said it a hundred times.', 'I will make it last. No, I will not. Thank you.'], ['{Goods}, from {from}! I have never held one. Thank you.', 'All the way from {from}? I am going to smell it for a while first.', 'So this is {from}. It tastes like somewhere I would like to go.']],
   KNOWN: 'I wanted to show you something, but you have found them all! You are the best finder.',
+  GATE: 'That old stone ring by the path? A jump gate. There is one on every world, all broken. Gold could fix it.',   // the dock hand, once
   RECALLS: 'Somebody asked me about {v} today. ',
   HOME: {
     farmer: ['I went past with the cart and saw {v} through your window. It looks like somebody lives there now.', 'You have {v}! That is my favourite corner of any house. Yours is a proper home now.', 'I saw where you put {v}. I walked home a little slower after that.'],
