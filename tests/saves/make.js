@@ -118,6 +118,14 @@ const P = {
     beds.forEach((b, k) => { if (k % 5 && !sv.sprinklers[b.i]) { w.seedSel = k % 3; act({ type: 'plant', ...b }); } }); for (let d = 0; d < 2; d++) O._newDay(w, true);
     did(world + ": " + sv.tilled.length + " beds dug, " + Object.keys(sv.crops).length + " sown, " + n + " sprinklers set", sv.tilled.length > 80); s.onPlanet = false; w.launching = false;
   },
+  // An orchard at home: the three saplings of the world bought and set, the two quick ones picked, the steady one moved, the rare one still growing.
+  orchard(world) {
+    const O = api.OW; if (s.docked) G.closeDock(); globalThis.__s = s; O.land(s, world); const w = globalThis.__w = O._world(), sv = w.sv, run = c => O._in("(() => { const w = globalThis.__w, s = globalThis.__s; " + c + " })()"), W = O.size()[0], [fx, fy] = w.farm; s.credits += 9000; s.tools.can = 3;
+    for (let y = 0; y < 6; y++) for (let x = 0; x < 8; x++) O._doAction(w, s, { type: 'till', i: (fy + y) * W + fx + x, x: (fx + x + 0.5) * O.T, y: (fy + y + 0.5) * O.T }); sv.crops = {};
+    run("openShop(w, s, 'buy'); for (const r of w.dlg.rows.filter(r => r.pic)) { w.hush = 0; shopTap(w, s, r, 'buy'); } w.dlg = null;"); const ids = Object.keys(s.seedBag).filter(k => /_/.test(k) && s.seedBag[k] > 0), at = [0, 2, 4].map(x => (fy + 2) * W + fx + x); ids.forEach((k, n) => run("putTree(w, '" + k + "', " + at[n] + ")"));
+    for (let d = 0; d < 9; d++) { sv.can = 20; for (const i of at) O._doAction(w, s, { type: 'water', i }); O._newDay(w, true); w.dlg = null; for (const i of at) { const e = w.byId['tree_' + i], a = O._actionFor(w, s, e.x + 9, e.y + 9); if (a && a.type === 'fruit') O._doAction(w, s, a); } } run("putTree(w, '" + ids[1] + "', " + (fy * W * 1 + 4 * W + fx + 1) + ", " + at[1] + ")");
+    did(world + ": trees " + Object.values(sv.trees).map(t => t.id + " " + t.prog) + "; picked " + Object.keys(s.picked), ids.length === 3 && Object.keys(sv.trees).length === 3); s.onPlanet = false; w.launching = false;
+  },
   // the walkable planets: till, plant, water, chop, harvest, buy a plot, town job, all by doAction
   farm(world, days, extra) {
     const O = api.OW; if (s.docked) G.closeDock();
@@ -270,5 +278,7 @@ const RECIPES = {
   "1102ce8": () => { P.begin("krag"); P.visit([4, 8]); P.housed("sorn", 3); P.housed("selene", 3); P.housed("cinder", 3); P.housed("vesper", 3); P.housed("dusk", 2); P.save(8); },
   // 2026-12-31, the last build with fenced fields: every field bought, dug and sown, on all six worlds
   "3746672": () => { P.begin("krag"); P.visit([4, 8]); for (const world of ["mira", "cinder", "sorn", "dusk", "vesper", "selene"]) P.bigFarm(world); P.save(8); },
+  // 2026-12-31, the first build with fruit trees (sv.trees, picked): three on each world
+  "55d41df": () => { P.begin("krag"); P.visit([4, 8]); for (const world of ["mira", "cinder", "sorn", "dusk", "vesper", "selene"]) P.orchard(world); P.save(8); },
 };
 RECIPES[commit]();
