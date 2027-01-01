@@ -197,7 +197,35 @@ function docking() {
   return bad;
 }
 
+// A jump saves once, on arrival: loaded again, the ship is over the new world, the gates are fixed, nothing else has changed. Old saves have no gate fixed.
+function gates() {
+  const bad = [], box = new Map(), real = G.saveGame; let writes = 0;
+  G._storeOverride = { getItem: k => box.has(k) ? box.get(k) : null, setItem: (k, v) => box.set(k, String(v)), removeItem: k => box.delete(k) };
+  G.saveGame = () => { const at = G.saveBerth(); if (!at) return false; writes++; G.state.savePoint = at; return G.writeSlot(1, G.serializeGame()); };
+  G.init(); G.state.titleOpen = false; if (JSON.stringify(G.state.gates) !== "{}") bad.push("a new game starts with gates " + JSON.stringify(G.state.gates));
+  const bodies = Object.fromEntries(G.state.planets.flatMap(p => [[p.name.toLowerCase(), p], ...p.moons.map(m => [m.landKey, m])]));
+  OW.land(G.state, "mira");
+  for (const to of ["selene", "dusk", "sorn", "cinder", "vesper", "mira"]) {
+    const s = G.state; s.gates[to] = 1; s.credits = 4321; writes = 0; box.clear();
+    Object.assign(OW._world(), { jumping: to, fade: 0, fadeDir: 1 }); for (let i = 0; i < 60 && OW._world().key !== to; i++) OW.tick(1 / 20, s);
+    if (OW._world().key !== to || !s.onPlanet || writes !== 1) { bad.push("jump to " + to + ": on " + OW._world().key + ", saved " + writes + " times"); continue; }
+    const held = JSON.stringify(s.gates), data = G.readSlot(1); G.init(); G.applySaveData(data); G.state.titleOpen = false;
+    const n = G.state, b = bodies[to], d = Math.hypot(n.x - b.x, n.y - b.y);
+    if (d > b.r * 2.2) bad.push("jump to " + to + ": loaded, the ship is " + Math.round(d) + " units from it"); if (JSON.stringify(n.gates) !== held || n.credits !== 4321) bad.push("jump to " + to + ": loaded with gates " + JSON.stringify(n.gates) + ", " + n.credits + " gold");
+    OW.land(n, to);
+  }
+  const old = G.serializeGame(); delete old.gates; G.applySaveData(JSON.parse(JSON.stringify(old))); if (JSON.stringify(G.state.gates) !== "{}") bad.push("a save without gates loads with " + JSON.stringify(G.state.gates));
+  G.state.onPlanet = false; G.saveGame = real; delete G._storeOverride;
+  return bad;
+}
+
 let failed = 0;
+{
+  const bad = gates();
+  console.log((bad.length ? "FAIL   " : "GREEN  ") + "jump gates");
+  for (const b of bad) console.log("       " + b);
+  failed += bad.length;
+}
 {
   const bad = docking();
   console.log((bad.length ? "FAIL   " : "GREEN  ") + "docking saves");

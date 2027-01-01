@@ -102,7 +102,7 @@ Object.assign(GAME, {
       battle: null,          // battle session blob (game/battle_mode.js); null in campaign
       lamps: 0, asking: null, tows: [], rocks: [], rockFree: [], junk: [], junkFree: [], planets: planets, loot: [], miners: [], aliens: [],
       fields: [], nextFieldId: 1,
-      onPlanet: false, nearPlanetName: null, currentPlanetName: null, planetProgress: {},
+      onPlanet: false, nearPlanetName: null, currentPlanetName: null, planetProgress: {}, gates: {},
       regions: [], regionById: null, regionGrid: null, currentRegionId: null,
       outposts: [], outpostShots: [], _reclaimT: null,
       atOutpost: null, dockKind: "station", outpostDockId: null,

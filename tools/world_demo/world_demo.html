@@ -2214,6 +2214,7 @@ const NEIGHBOURS = {
   },
   THANKS: [['For me? You remembered.', 'My favourite. How did you know? I must have said it a hundred times.', 'I will make it last. No, I will not. Thank you.'], ['{Goods}, from {from}! I have never held one. Thank you.', 'All the way from {from}? I am going to smell it for a while first.', 'So this is {from}. It tastes like somewhere I would like to go.']],
   KNOWN: 'I wanted to show you something, but you have found them all! You are the best finder.',
+  GATE: 'That old stone ring by the path? A jump gate. There is one on every world, all broken. Gold could fix it.',   // the dock hand, once
   RECALLS: 'Somebody asked me about {v} today. ',
   HOME: {
     farmer: ['I went past with the cart and saw {v} through your window. It looks like somebody lives there now.', 'You have {v}! That is my favourite corner of any house. Yours is a proper home now.', 'I saw where you put {v}. I walked home a little slower after that.'],
@@ -3078,6 +3079,7 @@ const LANDS = {};
           ['lamp', 74, 58], ['fence', 66, 57], ['fence', 66, 56], ['fence', 66, 55], ['fence', 66, 54], ['fence', 67, 54], ['fence', 73, 57], ['fence', 73, 56], ['fence', 73, 55], ['fence', 73, 54], ['flowers', 67, 57], ['flowers', 72, 57], ['hay', 72, 55], ['bench', 77, 57], ['well', 76, 54],
           ['parapet', 85, 57], ['parapet', 85, 62], ['lamp', 83, 57], ['lamp', 92, 58], ['lamp', 100, 63], ['lamp', 112, 66], ['lamp', 124, 63], ['lamp', 136, 66], ['lamp', 147, 62],
           ['camp', 57, 85], ['stump', 59, 84], chest(58, 87), ['stock', 60, 86, { kind: 2 }], ['lamp', 63, 93], ['bench', 47, 76],
+          ['jump_gate', 56, 63, { find: { kind: 'gate', id: 'jump_gate', name: 'Jump gate', about: 'Older than the town, and cold for longer than anyone remembers.' } }],   // last: the dice of a thing hang on its place in the list
         ],
         spots: { 6: [[58, 77], [56, 79], [59, 73]] },
         clear: [[48, 61, 58, 66], [54, 72, 61, 79], [56, 92, 68, 97], [53, 80, 60, 91]],
@@ -3268,6 +3270,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
           ...row('lamp', [[96, 88], [102, 93], [108, 94], [107, 104], [104, 109], [94, 111], [92, 119], [81, 121], [82, 129], [70, 131], [103, 80], [99, 71]]), ['parapet', 102, 100, { turn: 1 }], ['parapet', 107, 100, { turn: 1, kind: 1 }],
           ...row('fence', [[85, 60], [86, 60], [87, 60], [85, 61], [85, 62], [85, 63], [95, 60], [94, 60], [95, 61]]), ['hay', 87, 62], ['hay', 88, 61], ['well', 95, 64], ['bench', 87, 67], ['flowers', 93, 66], ['snow_light', 90, 66], ['snow_light', 92, 66], ['snow_light', 108, 83],
           ['camp', 77, 122], chest(75, 125), ['stump', 74, 122], ['bench', 72, 68, { turn: 1 }],
+          ['jump_gate', 108, 88, { find: { kind: 'gate', id: 'jump_gate', name: 'Jump gate', about: 'Snow never settles inside the ring. Nobody knows why.' } }],   // last: the dice of a thing hang on its place in the list
         ],
         spots: { 6: [[98, 91], [104, 85], [108, 84]] },
         clear: [[89, 85, 109, 94], [88, 84, 96, 88], [96, 102, 106, 111], [82, 113, 90, 122], [72, 119, 80, 130], [94, 112, 103, 120]], glade: [[75, 128, 81, 141], [92, 110, 108, 123]],
@@ -3446,6 +3449,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
           ['palm', 83, 64, { kind: 0 }], ['palm', 87, 62, { kind: 1 }], ['palm', 92, 66, { kind: 0 }], ['palm', 82, 68, { kind: 1 }], ['bush', 85, 63], ['fern', 88, 69], ['wild', 84, 69], ['bench', 91, 68], ['jars', 94, 60], ['flowers', 94, 59], ['hay', 92, 57],
           ['camp', 114, 85], ['stump', 116, 86], chest(100, 92), scrap(97, 97), ['lamp', 89, 92], rock(84, 91, 1), low(118, 90, 1), dune(98, 88, 0), low(73, 88, 0), dune(126, 72, 1), dune(121, 50, 0), low(135, 36, 1), dune(150, 14, 0), dune(74, 26, 0), dune(96, 38, 1), low(58, 40, 1), dune(40, 34, 0), dune(20, 28, 1), low(28, 14, 0), dune(56, 12, 1), low(82, 56, 1), dune(134, 84, 0), dune(60, 74, 1), low(100, 110, 1), dune(120, 114, 0),
           sign(54, 25, '← The bone flats   ↑ The long wadi, Sorn Town   Home and pad ↘'),
+          ['jump_gate', 103, 58, { find: { kind: 'gate', id: 'jump_gate', name: 'Jump gate', about: 'The sand has buried it nine times. The wind digs it out again.' } }],   // last: the dice of a thing hang on its place in the list
         ],
         spots: { 6: [[116, 81], [113, 74], [108, 80]] },
         clear: [[100, 62, 118, 84], [91, 71, 100, 78], [94, 55, 98, 64], [80, 61, 95, 71], [82, 90, 96, 98], [109, 82, 118, 91], [48, 18, 60, 30]],
@@ -3637,6 +3641,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
           ['bench', 59, 77, { find: { kind: 'thing', act: 'sit', name: 'The iron bench by your door', does: 'sit', text: 'The seat is warm, as everything is here.' } }], ['flowers', 55, 77], ['stock', 53, 75, { kind: 1 }], ['stock', 56, 86, { kind: 0 }], ['stock', 57, 87, { kind: 2 }], ['well', 73, 72], sign(63, 71, '↗ Iron bridge, Foundry Steps   ↙ Your pad   ↖ The cooled flow'),
           ...lamps([59, 79], [63, 68], [59, 60], [63, 57], [58, 49], [58, 40], [51, 32], [53, 23], [47, 14], [51, 6], [52, 83], [40, 90], [26, 87], [12, 82], [74, 81], [88, 82]), ['parapet', 59, 66, { turn: 1 }], ['parapet', 63, 66, { turn: 1, kind: 1 }], ['parapet', 90, 48], ['parapet', 90, 52, { kind: 1 }],
           ['stock', 67, 70, { kind: 2 }], ['lamp', 70, 69], ['bench', 66, 69], ['fence', 55, 59], ['fence', 54, 59], ['fence', 53, 59], ['fence', 53, 58], ['fence', 53, 57], ['flowers', 58, 57], ['bench', 54, 119], ['lamp', 56, 118], ['camp', 47, 100], chest(45, 101), ['stump', 48, 102], ['stock', 44, 103, { kind: 2 }], ['bench', 98, 88], rock('columns', 69, 59, 2), rock('columns', 71, 58, 2), rock('columns', 72, 60, 2), rock('obsidian', 74, 58, 0), rock('columns', 76, 60, 0), rock('columns', 77, 58, 1),
+          ['jump_gate', 63, 48, { find: { kind: 'gate', id: 'jump_gate', name: 'Jump gate', about: 'The lava went round it, both times.' } }],   // last: the dice of a thing hang on its place in the list
         ],
         spots: { 0: [[59, 56], [62, 71], [60, 59]], 6: [[60, 79], [57, 85], [52, 88]], 8: [[69, 64], [58, 70], [67, 71]] },
         clear: [[63, 55, 80, 61], [64, 73, 71, 78], [59, 98, 68, 104], [31, 76, 40, 82], [77, 37, 86, 43], [46, 74, 62, 81], [54, 72, 62, 80], [53, 54, 60, 60], [54, 67, 60, 72], [48, 86, 58, 92], [43, 97, 50, 104], [50, 114, 58, 121], [64, 68, 74, 72], [38, 71, 50, 76]],
@@ -3840,6 +3845,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
           ['parapet', 116, 64], ['parapet', 116, 69], ['lamp', 111, 64], ['lamp', 121, 70], ['lamp', 134, 66], ['lamp', 146, 69], ['lamp', 160, 70], ['lamp', 58, 48], ['lamp', 46, 28], ['lamp', 39, 6],
           ['camp', 58, 99], ['stump', 60, 100], chest(56, 103), ['lamp', 54, 88], ['tangle', 47, 91, GRAPE], ['glowbush', 60, 103, BERRY], ['glowbush', 50, 101, BERRY], rock(45, 86, 0), gem(59, 86), ['great_tree', 68, 77], ['great_tree', 110, 38], ['great_tree', 144, 84], ['great_tree', 40, 60], ['great_tree', 92, 124], ['great_tree', 26, 96], ['leaf_gate', 97, 9],
           ...row('mossy', [[43, 88], [72, 78], [109, 61], [124, 64], [61, 58]]), ['bench', 110, 69],
+          ['jump_gate', 63, 88, { find: { kind: 'gate', id: 'jump_gate', name: 'Jump gate', about: 'Vines climb everything here but this.' } }],   // last: the dice of a thing hang on its place in the list
         ],
         spots: { 0: [[90, 66], [81, 85], [87, 68]], 6: [[66, 92], [70, 90], [58, 91]] },
         clear: [[54, 86, 78, 94], [76, 74, 90, 90], [82, 58, 94, 68], [44, 84, 58, 94], [54, 94, 62, 106]],
@@ -4044,6 +4050,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
           sign(56, 53, '↖ The lamp road, to the domes   ↙ Your quarters   ↗ Up the wall: the basin'), sign(67, 50, '↗ First landing   ↙ Your quarters'), sign(68, 73, '↘ The small crater   ↙ The coolant pool'), ...lamps([57, 48], [50, 48], [41, 53], [32, 50], [23, 52], [14, 48], [5, 52], [66, 54], [62, 58], [66, 66], [47, 42], [42, 34], [48, 22], [52, 10], [52, 68], [78, 73], [92, 73], [110, 73], [128, 73], [142, 73], [70, 86], [48, 78], [40, 92], [24, 98], [8, 98], [78, 41], [92, 30], [106, 13]),
           ['coolant', 90, 82], ['bench', 87, 84], ['bench', 95, 82, { turn: 1 }], ['flowers', 70, 62], ['flowers', 75, 62], ['stock', 76, 60, { kind: 2 }], ['flowers', 85, 56], ['stock', 80, 54, { kind: 1 }], ...[[100, 80], [102, 84], [98, 88], [104, 88], [101, 92], [107, 83], [95, 91]].map(([x, y]) => node('bone_tree', x, y, 'tree', 'Bone tree')), rock(94, 78), rock(97, 80, 2), rock(97, 78, 4), rock(86, 79, 1, 'meteor'), ['camp', 113, 60], ['stump', 114, 61], chest(112, 62),
           ...all('crater', [76, 50, 0, 1], [72, 66], [88, 62, 0, 1], [44, 57], [32, 56, 0, 1], [18, 56], [76, 80, 0, 1], [92, 46]),
+          ['jump_gate', 43, 47, { find: { kind: 'gate', id: 'jump_gate', name: 'Jump gate', about: 'It stood here before the first dome did.' } }],   // last: the dice of a thing hang on its place in the list
         ],
         spots: { 0: [[64, 62], [65, 70], [67, 63]], 6: [[64, 47], [71, 63], [75, 64]], 8: [[84, 58], [80, 60], [102, 63]] },
         clear: [[34, 38, 70, 54], [46, 62, 76, 80], [62, 56, 88, 64], [82, 74, 98, 90], [96, 60, 112, 66], [40, 32, 50, 46], [20, 72, 34, 82], [46, 90, 60, 101], [70, 30, 82, 40]],
@@ -14756,33 +14763,33 @@ const LandPieces = (() => {
       0x4f7d2e: 0x3f6468, 0x6a9a38: 0x547c80, 0x8bb548: 0x86a9b0, 0x5f8030: 0x456a72, 0x7f9d3a: 0x5d8088, 0xa5b94c: 0x93b0ba, 0x3f7440: 0x3c5a74, 0x55904a: 0x4d728a, 0x74ab58: 0x7ea0b4, 0x8a7a2c: 0x8296b4, 0xb09a38: 0xa4b6d0, 0xd0b750: 0xc8d6e8,
       0x2f6a48: 0x2a565c, 0x3b7a50: 0x35686c, 0x4d8f5c: 0x48807f, 0x47743c: 0x2d4c66, 0x578843: 0x3a5e7a, 0x6fa050: 0x507a94,
       0xd2c4ae: 0xb4bace, 0x8d8176: 0x70768e, 0x7a4c30: 0x5a4860, 0x9a6a42: 0x74627c, 0x7a5a3e: 0x6a5a6c, 0xd9b65e: 0xcdb584, 0xc9a44c: 0xb9a070, 0xe2cfa6: 0xb58a64,   // earth, straw, plaster
-      0xf2e8d0: 0xf4f4ff, 0xe6b542: 0xa6d2ee, 0xa98fd0: 0xc49ae6, 0xe88aa8: 0xc49ae6, 0xe2cf8a: 0xd8e4f2, 0xc893cc: 0xb9a0e6, 0xc8653c: 0x8f7ed2, 0x4a2a6e: { c: 0x6f7cf0, m: 'glow', glow: 0.2 }, 0x6a3a8a: { c: 0x9aa4ff, m: 'glow', glow: 0.3 }, 0x7c4a3c: 0x4a3c58,   // flowers, caps, berries
+      0xf2e8d0: 0xf4f4ff, 0xe6b542: 0xa6d2ee, 0xa98fd0: 0xc49ae6, 0xe88aa8: 0xc49ae6, 0xe2cf8a: 0xd8e4f2, 0xc893cc: 0xb9a0e6, 0xc8653c: 0x8f7ed2, 0x4a2a6e: { c: 0x6f7cf0, m: 'glow', glow: 0.2 }, 0x6a3a8a: { c: 0x9aa4ff, m: 'glow', glow: 0.3 }, 0x7c4a3c: 0x4a3c58, 0x5fd9f1: 0xb08cff,   // flowers, caps, berries; the jump gate's light
     } },
   };
   DRESS.cinder = { dust: [0x9c908c, 0.8, 0.96, 0.62], dye: {
     0xa79a88: 0x584c50, 0x978a79: 0x463c42, 0xb8ab97: 0x6c5f60, 0x7d6248: 0x80503a, 0x6c533c: 0x69402e, 0x8a6f53: 0x96644a, 0x7a5842: 0x332b30, 0x6ea73a: 0x4a3a40, 0x88bf4a: 0x7a4438,   // block, sawn wood, char
     0x4f7d2e: 0x2f272c, 0x6a9a38: 0x43363a, 0x8bb548: 0x8c4430, 0x5f8030: 0x352a30, 0x7f9d3a: 0x4a3a40, 0xa5b94c: 0x6a4a48, 0x3f7440: 0x4e2628, 0x55904a: 0x70322c, 0x74ab58: 0x984430, 0x8a7a2c: 0x8a3a24, 0xb09a38: 0xb8522c, 0xd0b750: 0xe4803c,
     0x2f6a48: 0x2c262b, 0x3b7a50: 0x3a3238, 0x4d8f5c: 0x4a4046, 0x47743c: 0x30282d, 0x578843: 0x40353a, 0x6fa050: 0x54464a, 0x7a4c30: 0x4a3633, 0x9a6a42: 0x6a4c42, 0x7a5a3e: 0x54403c, 0xd9b65e: 0xb88c58, 0xc9a44c: 0xa67a4a, 0xe2cfa6: 0x74645e,   // earth, straw, plaster
-    0xd2c4ae: 0x8c7c78, 0x8d8176: 0x5a4d50, 0xd0a86e: { c: 0xff7a2c, m: 'glow', glow: 0.55 }, 0xf2e8d0: 0xf4dcc8, 0xe6b542: 0xff9a3c, 0xa98fd0: 0xe8482e, 0xe88aa8: 0xe8482e, 0xe2cf8a: 0xffa450, 0xc893cc: 0xd84a38, 0xc8653c: 0xf06030, 0x4a2a6e: { c: 0xff7a24, m: 'glow', glow: 0.4 }, 0x6a3a8a: { c: 0xffa040, m: 'glow', glow: 0.5 }, 0x7c4a3c: 0x3a3034,
+    0xd2c4ae: 0x8c7c78, 0x8d8176: 0x5a4d50, 0xd0a86e: { c: 0xff7a2c, m: 'glow', glow: 0.55 }, 0xf2e8d0: 0xf4dcc8, 0xe6b542: 0xff9a3c, 0xa98fd0: 0xe8482e, 0xe88aa8: 0xe8482e, 0xe2cf8a: 0xffa450, 0xc893cc: 0xd84a38, 0xc8653c: 0xf06030, 0x4a2a6e: { c: 0xff7a24, m: 'glow', glow: 0.4 }, 0x6a3a8a: { c: 0xffa040, m: 'glow', glow: 0.5 }, 0x7c4a3c: 0x3a3034, 0x5fd9f1: 0xff7a2c,
   } };
   DRESS.sorn = { dust: [0xe6c690, 0.8, 0.97, 0.5], dye: {
     0xa79a88: 0xc9986c, 0x978a79: 0xb48056, 0xb8ab97: 0xdeb488, 0x7d6248: 0xa07a54, 0x6c533c: 0x8a6542, 0x8a6f53: 0xb8926a, 0x7a5842: 0x94704c, 0x6ea73a: 0x9aa04a, 0x88bf4a: 0xb4b45a,   // sandstone, bleached wood, bark
     0x4f7d2e: 0x7f8a48, 0x6a9a38: 0x9aa25a, 0x8bb548: 0xbcb872, 0x5f8030: 0xa88c48, 0x7f9d3a: 0xc2a458, 0xa5b94c: 0xdcc27a, 0x3f7440: 0x5f7f52, 0x55904a: 0x789464, 0x74ab58: 0x96ac7a, 0x8a7a2c: 0x9a7a3a, 0xb09a38: 0xb8964a, 0xd0b750: 0xd8b862,
     0xd2c4ae: 0xeccca0, 0x8d8176: 0xb08a68, 0x7a4c30: 0xa0683e, 0x9a6a42: 0xcc9a66, 0x7a5a3e: 0xa87a52, 0xe2cfa6: 0xe4b680, 0xd0a86e: 0xe0bc84,   // earth, plaster
-    0xf2e8d0: 0xfff2da, 0xe88aa8: 0xf2c14a, 0xa98fd0: 0xf0a23c, 0xe2cf8a: 0xead6a0, 0xc893cc: 0xe87aa4, 0xc8453a: 0xe8862e, 0x74883c: 0x8f9a4c, 0x8a9a48: 0xa8ac5a, 0x62763a: 0x7c8644,   // flowers, figs, reeds
+    0xf2e8d0: 0xfff2da, 0xe88aa8: 0xf2c14a, 0xa98fd0: 0xf0a23c, 0xe2cf8a: 0xead6a0, 0xc893cc: 0xe87aa4, 0xc8453a: 0xe8862e, 0x74883c: 0x8f9a4c, 0x8a9a48: 0xa8ac5a, 0x62763a: 0x7c8644, 0x5fd9f1: 0xffc24a,   // flowers, figs, reeds
   } };
   DRESS.vesper = { dust: [0x79b45e, 0.84, 0.99, 0.5], dye: {
     0xa79a88: 0x74878a, 0x978a79: 0x5f7074, 0xb8ab97: 0x92a6a4, 0x7d6248: 0x9a6c44, 0x6c533c: 0x85582f, 0x8a6f53: 0xb07f50, 0x7a5842: 0x6a5a48, 0x6ea73a: 0x4ba05c, 0x88bf4a: 0x74bd68,   // wet slate, warm wood, bark
     0x4f7d2e: 0x2f7a5a, 0x6a9a38: 0x459870, 0x8bb548: 0x76ba80, 0x5f8030: 0x3f8a4a, 0x7f9d3a: 0x62a858, 0xa5b94c: 0x93c870, 0x3f7440: 0x2a6a68, 0x55904a: 0x3c8686, 0x74ab58: 0x62ab9e, 0x8a7a2c: 0x7a4a8a, 0xb09a38: 0x9a62ac, 0xd0b750: 0xbc86cc,
     0x2f6a48: 0x24605a, 0x3b7a50: 0x32766a, 0x4d8f5c: 0x4a9078, 0xd2c4ae: 0xb0c0b4, 0x8d8176: 0x56666a, 0x7a4c30: 0x5a4636, 0x9a6a42: 0x7a6048, 0x7a5a3e: 0x5f4c3c, 0xe2cfa6: 0x3f525a, 0xd0a86e: 0xc8a06a,   // earth, walls of black metal
-    0xf2e8d0: 0xf6f0f6, 0xe6b542: 0xf07ab4, 0xe88aa8: 0xe65ab0, 0xa98fd0: 0xd65ac8, 0xe2cf8a: 0xe8b8e4, 0xc893cc: 0xd65ac8, 0xc8653c: { c: 0x4fe3d0, m: 'glow', glow: 0.35 }, 0xc8453a: 0xf07ab4, 0x74883c: 0x3f8a62, 0x8a9a48: 0x5fa878, 0x62763a: 0x2f7458, 0x7a4a2a: 0x8a4a7a,   // orchids, fungus, reeds
+    0xf2e8d0: 0xf6f0f6, 0xe6b542: 0xf07ab4, 0xe88aa8: 0xe65ab0, 0xa98fd0: 0xd65ac8, 0xe2cf8a: 0xe8b8e4, 0xc893cc: 0xd65ac8, 0xc8653c: { c: 0x4fe3d0, m: 'glow', glow: 0.35 }, 0xc8453a: 0xf07ab4, 0x74883c: 0x3f8a62, 0x8a9a48: 0x5fa878, 0x62763a: 0x2f7458, 0x7a4a2a: 0x8a4a7a, 0x5fd9f1: 0xff6ac4,   // orchids, fungus, reeds
   } };
   const metal = c => ({ c, m: 'metal', g: 0.45, wear: 0.1 });
   DRESS.selene = { dust: [0xa9acb9, 0.82, 0.98, 0.45], dye: {
     0xa79a88: 0x8a8c98, 0x978a79: 0x747682, 0xb8ab97: 0xa6a8b4, 0x7d6248: metal(0xd6d8d6), 0x6c533c: metal(0x9aa2a8), 0x8a6f53: metal(0xe6e6e0), 0x7a5842: 0x8f8e94, 0x6ea73a: 0x7fa89c, 0x88bf4a: 0xa6c8b8,   // moon rock, white metal for wood, dead wood
     0x4f7d2e: 0x6f918c, 0x6a9a38: 0x8bada4, 0x8bb548: 0xb2cec0, 0x5f8030: 0x7f8fa8, 0x7f9d3a: 0x98a8c0, 0xa5b94c: 0xbcc8da, 0x3f7440: 0x5f7f98, 0x55904a: 0x7a9ab0, 0x74ab58: 0xa0bccc, 0x8a7a2c: 0xa88898, 0xb09a38: 0xc4a2b0, 0xd0b750: 0xdcc0cc,
     0x2f6a48: 0x5f7f8c, 0x3b7a50: 0x7494a0, 0x4d8f5c: 0x94b2ba, 0xd2c4ae: 0xc2c4ce, 0x8d8176: 0x6c6e7a, 0x7a4c30: 0x62646e, 0x9a6a42: 0x84868f, 0x7a5a3e: 0x6e707a, 0xe2cfa6: metal(0xdcdad3), 0xd0a86e: 0xb4b2b8, 0xd9b65e: 0xc8ccc0, 0xc9a44c: 0xb0b6ac,   // dust, walls of white panel, cut stems
-    0xf2e8d0: 0xf4f6fa, 0xe6b542: 0xf2a0b0, 0xe88aa8: 0xf2a0b0, 0xa98fd0: 0xf2a0b0, 0xe2cf8a: 0xe4ecf4, 0xc893cc: 0xa8d8ec, 0xc8653c: { c: 0x8fe6f4, m: 'glow', glow: 0.3 }, 0xc8453a: { c: 0x6fc8f4, m: 'glow', glow: 0.3 }, 0x74883c: 0x7f9aa0, 0x8a9a48: 0x9ab4b8, 0x62763a: 0x6c868e, 0x7a4a2a: 0xd8dce0,
+    0xf2e8d0: 0xf4f6fa, 0xe6b542: 0xf2a0b0, 0xe88aa8: 0xf2a0b0, 0xa98fd0: 0xf2a0b0, 0xe2cf8a: 0xe4ecf4, 0xc893cc: 0xa8d8ec, 0xc8653c: { c: 0x8fe6f4, m: 'glow', glow: 0.3 }, 0xc8453a: { c: 0x6fc8f4, m: 'glow', glow: 0.3 }, 0x74883c: 0x7f9aa0, 0x8a9a48: 0x9ab4b8, 0x62763a: 0x6c868e, 0x7a4a2a: 0xd8dce0, 0x5fd9f1: 0x8fb4ff,
   } };
   // greens: in the shade, the body of it, in the sun
   const LEAF = [[0x4f7d2e, 0x6a9a38, 0x8bb548], [0x5f8030, 0x7f9d3a, 0xa5b94c], [0x3f7440, 0x55904a, 0x74ab58], [0x8a7a2c, 0xb09a38, 0xd0b750]], GRASS = LEAF[0], BARK = M(0x7a5842, 'clay', { g: 0.12, j: 0.04 });
@@ -14838,6 +14845,17 @@ const LandPieces = (() => {
     k.at([0, 0.262, -d / 2], () => { bow(wood[0], 0, w, d / 2); for (const x of [-0.21, 0.21]) bow(iron, x, 0.05, d / 2 + 0.012); if (!n) k.box(gold, [0, -0.01, d + 0.012], [0.1, 0.11, 0.03], 0.012); }, n ? [-1.15, 0, 0] : null);
     if (n) { k.box(M(0x140e0a, 'cloth'), [0, 0.257, 0], [w - 0.07, 0.012, d - 0.07], 0.002); each(5, i => k.blob(gold, [-0.14 + i * 0.07, 0.262, k.jit(0.08)], [0.03, 0.014, 0.03], { u: 5, v: 7 })); }
   }
+  // A jump gate, as its builders left it on every world: a ring of stones one walks into, on a low step. 0: dark, two stones of it fallen out; 1: whole, its groove and its three eyes alight.
+  const GATE = { hue: 0x5fd9f1, r: 0.93, y: 0.86 }, jumpGate = lit => (k, W) => {
+    const { r, y } = GATE, n = 14, gone = lit ? [] : [2, 3], stone = (i, p, rot) => k.box(STONE[i % 3], p, [0.3, TAU * r / n * 0.95, 0.4], 0.05, rot, 2), eye = lit ? M(GATE.hue, 'glow', { glow: 1, j: 0 }) : M(0x3a3634, 'glass', { g: 0.8 }), groove = lit ? eye : M(0x3a3634, 'clay'), ringed = (a0, a1, z) => range(25, i => { const a = lerp(a0, a1, i / 24); return [cos(a) * r, y + sin(a) * r, z]; });
+    k.box(STONE[1], [0, 0.02, 0], [2.16, 0.12, 0.7], 0.04, null, 2); for (const x of [-0.9, 0.9]) { k.box(STONE[2], [x, 0.16, 0], [0.4, 0.36, 0.62], 0.05, null, 2); k.box(STONE[0], [x, 0.38, 0], [0.3, 0.12, 0.52], 0.04, null, 2); }
+    each(n, i => { if (gone.includes(i)) return; const a = (i + 0.5) / n * TAU, q = lit ? 0 : 0.035; stone(i, [cos(a) * (r + k.jit(q)), y + sin(a) * (r + k.jit(q)), k.jit(q)], [0, 0, a + k.jit(q * 1.5)]); });
+    for (const z of [0.2, -0.2]) k.tube(groove, lit ? ringed(0, TAU, z) : ringed(TAU * 4.3 / n, TAU * 15.7 / n, z), lit ? 0.035 : 0.022, { n: 1, seg: 6 });
+    for (const a of [PI * 7 / 6, PI * 11 / 6, ...(lit ? [PI / 2] : [])]) k.blob(eye, [cos(a) * r, y + sin(a) * r, 0.2], [0.1, 0.1, 0.06], { u: 7, v: 10 });
+    if (lit) { const c = hue(W.id, GATE.hue), rgb = [c >> 16, c >> 8 & 255, c & 255].map(v => v / 255); k.light([0, y, 0.3], rgb, 1.7); k.light([0, y + r, 0.3], rgb, 0.8); }
+    else { stone(2, [0.56, 0.14, 0.24], [0.1, 0.5, 1.4]); stone(3, [-0.62, 0.12, 0.27], [0, -0.4, 1.57]); each(5, i => pebble(k, STONE[i % 3], [0.3 + k.jit(0.5), 0.1, 0.28 + k.jit(0.06)], [0.06, 0.045, 0.05])); }
+    sprout(k, GRASS, [-1.0, 0, 0.3], 5, 0.17, 0.036); sprout(k, GRASS, [0.98, 0, 0.3], 4, 0.14, 0.034);
+  };
   // A glyph stone, older than the town: its cut ring still gives light.
   function glyph(k) { const shine = M(0x9fe8ff, 'glow', { glow: 1, j: 0 }); k.box(STONE[1], [0, 0.05, 0], [0.62, 0.14, 0.5], 0.05, null, 2); k.at([0, 0.1, 0], () => { k.box(STONE[0], [0, 0.46, 0], [0.36, 0.95, 0.2], 0.09, null, 3); k.tube(shine, range(15, i => { const a = -1.2 + i / 14 * 5.5; return [cos(a) * 0.1, 0.62 + sin(a) * 0.1, 0.105]; }), 0.012, { n: 14, seg: 5 }); k.box(shine, [0, 0.36, 0.104], [0.02, 0.2, 0.012], 0.004); each(3, i => k.box(shine, [0, 0.28 + i * 0.07, 0.104], [0.09 - i * 0.02, 0.014, 0.012], 0.003)); }, [0.03, 0.1, -0.05]); sprout(k, GRASS, [-0.3, 0, 0.26], 5, 0.16, 0.036); sprout(k, GRASS, [0.27, 0, 0.27], 4, 0.13, 0.034); }
   function ore(k, W, n) { const v = M([0xf0933c, 0xdfe9f0][n], 'clay', { g: 0.75, j: 0.04 }); each(3, i => pebble(k, STONE[1], [[0, 0.2, -0.18][i], [0.15, 0.09, 0.08][i], [0, 0.12, 0.14][i]], [[0.28, 0.17, 0.16][i], [0.26, 0.15, 0.13][i], [0.25, 0.15, 0.15][i]])); each(9, i => { const o = ball(k, i * 2.4, 0.2 + 0.09 * i); pebble(k, v, [o[0] * 0.26, 0.15 + o[1] * 0.25, o[2] * 0.24], [0.068, 0.056, 0.06], 0.7); }); }
@@ -15450,6 +15468,7 @@ const LandPieces = (() => {
     // glow: colour, how high it sits in units, how far it reaches in tiles; beam: a shaft of light above it, in units
     pit: { dust: 0, size: [1, 1], girth: 0.42, mid: 1, high: 0.5, worn: 0.3, draw: pit }, glowcap_lit: { dust: 0, size: [1, 1], mid: 1, many: 2, high: 0.2, worn: 0, walk: 1, glow: [0x7fffc8, 0.25, 4], draw: glowcap },
     vault_track: { size: [10, 10], mid: 1, high: 0.05, walk: 1, worn: 0, part: 'track' }, vault_wall: { size: [12, 1], mid: 1, high: 2.8, worn: 0, part: 'wall' }, vault_plinth: { size: [2, 2], girth: 0.72, mid: 1, high: 0.75, worn: 0, part: 'plinth' }, vault_panel: { size: [6, 1], mid: 1, high: 3, worn: 0, part: 'panel' }, vault_panel_lit: { size: [6, 1], mid: 1, high: 3, worn: 0, part: 'panel_lit' },
+    jump_gate: { size: [3, 1], left: 1, mid: 1, open: [1], high: 1.95, worn: 0.5, dust: 0.5, draw: jumpGate(0) }, jump_gate_lit: { size: [3, 1], left: 1, mid: 1, open: [1], high: 1.95, worn: 0.5, dust: 0.3, draw: jumpGate(1) },
     chest: { size: [1, 1], mid: 1, many: 2, high: 0.5, worn: 0.1, draw: chest }, glyph: { size: [1, 1], girth: 0.32, mid: 1, high: 1.0, glow: [0x7fd4f0, 0.7, 2], beam: 4.5, draw: glyph }, ore: { size: [1, 1], girth: 0.38, mid: 1, many: 2, high: 0.45, draw: ore }, crystals: { size: [1, 1], girth: 0.34, mid: 1, many: 2, high: 0.7, glow: [0x3fa8d0, 0.3, 2.4], draw: crystals }, glowcap: { dust: 0, size: [1, 1], mid: 1, many: 2, high: 0.2, worn: 0, walk: 1, glow: [0x3fc89a, 0.2, 1.9], draw: glowcap }, fang: { dust: 0, size: [1, 1], girth: 0.3, mid: 1, many: 2, high: 0.7, worn: 0, draw: fang },
     mouth: { size: [2, 1], mid: 1, high: 1.2, worn: 0.8, walk: 1, draw: mouth }, sill: { size: [2, 1], mid: 1, high: 0.1, worn: 0, walk: 1, glow: [0xe8fff4, 0.3, 4], beam: 3, draw: sill },
     hay: { size: [1, 1], girth: 0.44, mid: 1, high: 0.8, draw: hay }, trough: { size: [2, 1], mid: 1, high: 0.3, draw: trough }, ship: { size: [3, 3], mid: 1, high: 0.9, worn: 0.8 },
@@ -15464,13 +15483,14 @@ const LandPieces = (() => {
   const clayBench = k => { k.box(LOAM, [0, 0.1, 0], [1.08, 0.26, 0.36], 0.06, null, 3); k.box(LOAM, [0, 0.38, -0.16], [1.08, 0.36, 0.1], 0.05, [-0.08, 0, 0], 3); for (const [x, c] of [[-0.26, 0x3f8a92], [0.26, 0xc8653c]]) k.box(WOOL(c), [x, 0.25, 0.03], [0.44, 0.06, 0.3], 0.03, [0, k.jit(0.05), 0], 3); };
   const caneBench = k => { for (const x of [-0.44, 0.44]) { for (const z of [-0.14, 0.14]) cane(k, BAMBOO[0], [[x, -0.05, z], [x, z < 0 ? 0.62 : 0.24, z - (z < 0 ? 0.04 : 0)]], 0.036); } each(4, i => cane(k, BAMBOO[i % 3], [[-0.52, 0.232, -0.12 + i * 0.083], [0.52, 0.232, -0.12 + i * 0.083]], 0.042)); for (const y of [0.42, 0.56]) cane(k, BAMBOO[y > 0.5 ? 2 : 1], [[-0.52, y, -0.17], [0.52, y, -0.17]], 0.034); k.tube(clay(0x3f7f42), range(9, i => [-0.44 + cos(i * 0.9) * 0.05, 0.08 + i * 0.05, -0.15 + sin(i * 0.9) * 0.05]), 0.014, { n: 2, seg: 5 }); };
   const SHAPES = { dusk: { bench: [furBench, 0.35], pine: [snowPine, 0], lamp: [stoneLantern(0), 0], torch: [stoneLantern(1), 0], mouth: [snowMouth, 0.7], vault: [vault(-0.36), 0] }, cinder: { bench: [ironBench, 0.4], lamp: [cage, 0], torch: [cage, 0], parapet: [ironRail, 0], reeds: [spatter, 0], vault: [vault(-0.24), 0] }, sorn: { bench: [clayBench, 0.3], lamp: [sunLamp, 0], mouth: [sandMouth, 0], vault: [vault(-0.24), 0] }, vesper: { bench: [caneBench, 0], lamp: [caneLamp, 0], torch: [caneLamp, 0], fence: [caneFence, 0], mouth: [rootMouth, 0.6], vault: [vault(-0.24), 0] }, selene: { lamp: [dustLamp, 0], torch: [dustLamp, 0], fence: [whiteFence, 0], bench: [whiteBench, 0.4], flowers: [pots, 0], vault: [vault(-0.24), 0], mouth: [rockMouth, 0.5], dry_well: [dryTank, 0.6], gate: [whiteGate, 0], parapet: [lightRail, 0] } };
+  const hue = (world, c) => { const q = DRESS[world] && DRESS[world].dye[c]; return q === undefined ? c : q.c || q; };   // a colour of Mira's as it is on a world
   const defs = {}, own = {}; for (const id in BldgRig.DEFS) { const D = BldgRig.DEFS[id]; if (D.as) own[D.as + D.world] = id; }
   const dressed = (world, much) => { const D = DRESS[world]; return D && { dye: D.dye, dust: much ? [...D.dust.slice(0, 3), D.dust[3] * much] : null }; };
   function modelOf(id, many, world) {
     const P = PIECES[id], key = id + many + world; if (P.part) return LandmarkRig.VAULT[world + '_vault_' + P.part]; const M0 = P.model && (P.model.id ? P.model : BldgRig.DEFS[P.model]); if (M0) return M0.world === world || M0.world !== 'mira' ? P.model : own[M0.id + world] || (defs[key] = defs[key] || { ...M0, id: 'land_' + key, world, dress: dressed(world, 0.8) });
     if (defs[key]) return defs[key]; const [draw, much] = (SHAPES[world] || {})[id] || [P.draw, P.draw.bare ? 0 : P.dust === undefined ? 1 : P.dust]; return defs[key] = { id: 'land_' + key, world, dress: dressed(world, much), seed: 11 + many * 7, fw: P.size[0], fh: P.size[1], left: 0, passing: P.passing, draw: (k, W) => draw(k, W, many) };
   }
-  return { PIECES, GROWS, crop, modelOf };
+  return { PIECES, GROWS, GATE, crop, modelOf, hue };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = LandPieces;
 
@@ -16304,6 +16324,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LandVault;
 //   tap(q, x, y)     a finger on the picture: true if it was meant for this · next(q): the same without a finger
 //   stop(q)          it ends; true if he needs a moment to come back
 //   tick(q, dt, play)   play(name): a sound
+//   gleam(col)       a soft spot of light in that colour, 64 px
 //   below, above, lens   what is drawn under the people, over everything, and over the whole screen · stay(g, row, at, t): what is still lit today
 const LandMarks = (() => {
   'use strict';
@@ -16401,7 +16422,7 @@ const LandMarks = (() => {
     g.strokeStyle = '#7fdcf6'; g.lineWidth = 9; g.beginPath(); g.arc(cx, cy, R + 5, 0, TAU); g.stroke(); g.lineWidth = 2; g.strokeStyle = 'rgba(127,220,246,0.7)'; g.beginPath(); for (let i = 0; i < 48; i++) { const a = i / 48 * TAU + q.t * 0.12, n = i % 4 ? 18 : 30; g.moveTo(cx + cos(a) * (R + 12), cy + sin(a) * (R + 12)); g.lineTo(cx + cos(a) * (R + 12 + n), cy + sin(a) * (R + 12 + n)); } g.stroke();
     const s = q.row.spots[min(q.leg, q.row.spots.length - 1)]; if (s && !q.back) { g.globalAlpha = ease((q.t % STOP - GLIDE * 0.7) / 0.4); g.fillStyle = '#dff6ff'; g.font = 'bold 17px sans-serif'; g.textAlign = 'center'; g.fillText(s[2], cx, cy + R + 74); } g.restore();
   }
-  return { begin, tap, next, stop, tick, below, above, lens, stay, VOICES, SCALE, note };
+  return { begin, tap, next, stop, tick, below, above, lens, stay, gleam, VOICES, SCALE, note };
 })();
 if (typeof AUDIO !== 'undefined' && AUDIO.SOUNDS) for (const [voice, [type, f, dur, vol]] of Object.entries(LandMarks.VOICES)) LandMarks.SCALE.forEach((n, i) => { const f0 = f * 2 ** (n / 12); AUDIO.SOUNDS[LandMarks.note(voice, i)] = (a, t0) => { a._tone(t0, { type, f0, dur, vol }); a._tone(t0, { type: 'sine', f0: f0 * 2.01, dur: dur * 0.6, vol: vol * 0.35 }); }; });
 if (typeof module !== 'undefined' && module.exports) module.exports = LandMarks;
@@ -18088,8 +18109,46 @@ const OVERWORLD = (() => {
   }
   // Drawn with the world: layer 'below' under the people, 'above' over the night. What was lit today is lit until morning.
   function drawPlay(g, layer, now) {
-    if (!areaOf(w) || w.interior) return; if (w.play) LandMarks[layer](g, w.play, now); if (layer !== 'above') return;
+    if (!areaOf(w) || w.interior) return; if (layer === 'below') drawGate(g, now); if (w.play) LandMarks[layer](g, w.play, now); if (layer !== 'above') return;
     for (const e of w.marks) if (w.sv.flags['did_' + e.id] === w.sv.day && !(w.play && w.play.e === e) && isHere(w, e) && inView(e)) { const row = pastimeOf(w, e); if (row) LandMarks.stay(g, row, footOf(e), now); }
+  }
+
+  // ── the jump gates ──
+  // One stands on every world (a row of its land, find.kind 'gate'), broken until it is paid for. s.gates: { world: 1 }, those that are fixed, one list for the whole save.
+  const gateFixed = (s, key) => !!(s && s.gates && s.gates[key]), goldOf = n => Math.floor(n).toLocaleString('en-US') + ' gold', worldName = key => WORLD_DEFS[key].name, gateHere = world => { const e = world.byId.jump_gate; return e && areaOf(world) && isHere(world, e) ? e : null; };
+  // Why no gate opens now, or null: what the ship drags, guards or flies with would stay behind.
+  function gateShut(s) {
+    if (s.tows && s.tows.length) return 'You have a load in tow. It does not fit through: bring it in first.';
+    const c = (s.contracts || []).find(c => c.status === 'active' && (c.type === 'escort' || c.type === 'defense')); if (c) return c.type === 'escort' ? 'A freighter flies under your guard. See it home first.' : 'A station counts on your guns. See its contract through first.';
+    return s.tutorWing ? 'Your wing waits for you up there. Fly this one with them.' : null;
+  }
+  function openGate(world, s, e) {
+    const all = CONFIG.jumpGates, price = all[world.key], gold = s.credits | 0;
+    if (!gateFixed(s, world.key)) return openDialog(world, { name: e.name, shop: true, text: e.about + ' Two of its stones have fallen out. Whole again, it leads to every other gate that is fixed.', rows: [{ em: '🪨', label: 'To fix it: ' + goldOf(price), sub: 'You have ' + goldOf(gold), hot: gold < price, acts: [] }], foot: [['gateFix', 'FIX THE GATE', gold < price ? DIM : GOLD]] });
+    const shut = gateShut(s), others = Object.keys(all).filter(k => k !== world.key), some = others.some(k => gateFixed(s, k));
+    openDialog(world, { name: e.name, shop: true, text: !some ? 'It hums, and has nowhere to go yet: a second gate is needed. Every world has one.' : shut ? 'The gate stays shut. ' + shut : 'Where to? Your ship comes along, and jumping costs nothing.',
+      rows: others.map(k => gateFixed(s, k) ? { k, label: worldName(k), sub: 'its gate is lit', acts: [['gateJump', 'JUMP', 82, shut ? DIM : GREEN]] } : { k, have: 0, label: worldName(k), sub: 'gate is broken · ' + goldOf(all[k]), acts: [] }) });
+  }
+  // A spot of its ring in the picture: the angle a, k times as far from the middle as the stones.
+  function ringSpot(e, a, k = 1) { const q = w.room, { r, y } = LandPieces.GATE, p = q.plan.view.to(e.x - q.x + Math.cos(a) * r * k * HallView.UNIT, e.y - q.y, ((e.box && e.box.lift) || 0) + y + Math.sin(a) * r * k); return { x: p.x + q.x, y: p.y + q.y }; }
+  const gateCol = key => '#' + LandPieces.hue(key, LandPieces.GATE.hue).toString(16).padStart(6, '0');
+  function fixGate(world, s, e) {
+    s.credits -= CONFIG.jumpGates[world.key]; (s.gates = s.gates || {})[world.key] = 1; world.dlg = null; rebuildSolid(world); faceToward(world.player, e.x, e.y); cam.shake = 3; sfx('ow_quest'); burst(e.x, e.y - 20, gateCol(world.key), 26);
+    const at = footOf(e), lamps = Array.from({ length: 15 }, (_, i) => { const p = ringSpot(e, Math.PI * (1.5 - i / 7)); return [p.x - at.x, p.y - at.y]; });   // stone by stone, once round
+    world.play = Object.assign(LandMarks.begin({ do: 'pass', lamps, voice: 'bell', col: gateCol(world.key), done: 'The gate is whole again. It hums, very low, like something glad to be awake.' }, at, drawnAt(world.player), w.room.plan.view), { e }); autosave();
+  }
+  // Behind the light: this world is left as by a launch and the other is landed on, but the hero comes out of its gate and the ship stands on its pad.
+  function jump(s, key) {
+    const top = topOf(w), { wayBack } = top, body = (s.planets || []).flatMap(p => [{ key: p.name.toLowerCase(), r: p.r, x: p.x, y: p.y, p }, ...p.moons.map(m => ({ key: m.landKey, r: m.r, x: m.x, y: m.y, p }))]).find(q => q.key === key);
+    notice(top, s); ptr = null; unloadWorld();
+    if (body) { const st = ForgeWorld.getStations().find(q => q.id === body.p.stationIdx).pos, a = Math.atan2(st.y - body.y, st.x - body.x), d = body.r * 1.6; s.x = s.cam.x = body.x + Math.cos(a) * d; s.y = s.cam.y = body.y + Math.sin(a) * d; s.vx = s.vy = 0; ForgeCombat.clearLock(); }   // over the new world, on the side of its station
+    land(s, key, true); if (wayBack) w.wayBack = wayBack; autosave();
+  }
+  // The light that stands in the ring of a gate that is whole, under the people.
+  function drawGate(g, now) {
+    const e = gateHere(w); if (!e || !gateFixed(topOf(w).state, w.key) || !inView(e)) return; const col = gateCol(w.key), m = ringSpot(e, 0, 0), n = 28; g.save(); g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) { const k = 0.84 * (1 - (now * 0.22 + i / 4) % 1); g.globalAlpha = 0.34 * Math.min(1, (0.84 - k) * 5) * (0.4 + k); g.strokeStyle = g.fillStyle = col; g.lineWidth = 2; g.beginPath(); for (let j = 0; j <= n; j++) { const p = ringSpot(e, j / n * Math.PI * 2, k * (1 + 0.03 * Math.sin(j * 1.35 + now * 2 + i))); g[j ? 'lineTo' : 'moveTo'](p.x, p.y); } g.stroke(); g.globalAlpha *= 0.4; g.fill(); }
+    g.globalAlpha = 0.5 + 0.12 * Math.sin(now * 2.1); g.drawImage(LandMarks.gleam(col), m.x - 46, m.y - 46, 92, 92); g.restore();
   }
 
   // The Warden vault: one hall, the same on every world, drawn by landmark_rig.js. A ring of stones turns round the plinth;
@@ -18367,7 +18426,7 @@ const OVERWORLD = (() => {
     world.E.forEach((e, n) => {
       if (MOVERS[e.kind] || e.kind === 'deco' && e.light) return; const key = (e.id || e.key + e.x + ',' + e.y) + (e.kind === 'ship' && world.scar ? '/scarred' : ''); if (isGone(world, e)) { const left = LandAreas.left(e, world.key); if (left) out.push({ key: key + '/', id: left[0], x: e.tx, y: e.ty, o: { kind: left[1] } }); return; }
       const put = (e, key, q) => out.push({ e, key, ...(e && e.kind === 'node' ? cutAway(q, sv.hits && sv.hits[e.id], hitsOf(e.node, topOf(world).state)) : q) });
-      if (e.look) { put(e, key, { id: e.look.id, x: e.look.X, y: e.look.Y, o: { ...e.look.o, kind: e.kind === 'chest' ? +e.opened : e.look.many } }); return; }
+      if (e.look) { put(e, key, { id: e.look.id + (e.kind === 'gate' && gateFixed(topOf(world).state, world.key) ? '_lit' : ''), x: e.look.X, y: e.look.Y, o: { ...e.look.o, kind: e.kind === 'chest' ? +e.opened : e.look.many } }); return; }
       (LandAreas.stand(e, set, { ...e.turned, ...(e.kind === 'ship' && hull ? { hull, ...(world.scar ? { damage: world.scar } : null) } : null), ...(e.sealed ? { kind: +!!(sv.flags.vault_open && !(world.scene && world.scene.t < 2.5)) } : null) }) || []).forEach((q, k) => { if (e.solid || e.kind === 'door' || LandPieces.PIECES[q.id].walk) put(k ? null : e, key + (k ? '/' + k : ''), e.kind === 'bldg' && hasRoom(world, e) ? { ...q, id: TownRooms.gate(world.key, e, painted(world, e, q.id), turnOf(e)) } : q); });
     });
     if (world.vault && world.vault.panel) out.push({ key: 'panel', id: panelLit(world) ? 'vault_panel_lit' : 'vault_panel', x: world.vault.panel[0], y: world.vault.panel[1] });
@@ -19164,6 +19223,7 @@ const OVERWORLD = (() => {
       }
       const row = pastimeOf(world, e), carry = p.carry; openDialog(world, { name: e.name, text, choices: [...(row ? [[row.ask, () => startPlay(world, s, e, row)]] : []), ['Close', null]] }); p.carry = carry; return;
     }
+    if (a.type === 'jump') { if (gateShut(s)) return; world.jumping = a.to; world.fade = 0; world.fadeDir = 1; world.fadeMsg = ''; world.light = gateCol(a.to); burst(p.x, p.y - 20, gateCol(world.key), 22); sfx('mark_bell_4'); return; }
     if (a.type === 'pickup') {
       const e = a.ent; p.carry = { t: CARRY, item: e.key }; inv(sv, e.good, 1); sv.flags['core_' + world.key] = 1; removeEntity(world, e); rebuildSolid(world);
       const q = world.def.quests['q_core_' + world.key], giver = q && world.def.folk.find(f => f.id === q.giver);
@@ -19173,6 +19233,7 @@ const OVERWORLD = (() => {
     if (a.type === 'use') {
       const e = a.ent;
       if (e.deed) openDeed(world, s);
+      else if (e.kind === 'gate') openGate(world, s, e);
       else if (e.built) useBuilt(world, s, e);
       else if (e.met && !canEnter(world, e)) openMet(world, s, e.met);
       else if (e.kind === 'thing') useThing(world, s, e);
@@ -19394,13 +19455,15 @@ const OVERWORLD = (() => {
     for (const q of [...way, null]) { const d = q && Math.hypot(q.x - from.x, q.y - from.y); if (!q || d >= left) { if (q) Object.assign(n, { x: from.x + (q.x - from.x) * left / d, y: from.y + (q.y - from.y) * left / d }); break; } left -= d; from = q; }
     Object.assign(n, { in: null, path: null, walking: false, wait: 9, late: world.sv.time >= LATE ? world.sv.day : 0 }); world.hail = { n, first, t: 0 };
   }
+  // Of the gate he speaks once, on whichever world he first gets to it.
+  function gateNews(world) { const { state, sv } = topOf(world); if (!gateHere(world) || state.gates && Object.keys(state.gates).length || Object.values(state.overworld).some(q => q.flags && q.flags.gate_told)) return null; sv.flags.gate_told = 1; return NEIGHBOURS.GATE; }
   function tickHail(world, dt) {
     const h = world.hail, { n } = h, p = world.player, d = Math.hypot(n.x - p.x, n.y - p.y) / T, t = v => Math.floor(v / T); if (world.fadeDir) return;
     if (!world.npcs.includes(n) || d > HAIL.far || world.dlg) { topOf(world).hail = null; return; } h.t += dt; n.wait = 2;
     if (h.text) { n.talkT = 0.1; if (h.t > h.till) topOf(world).hail = null; return; }
     if (h.t < HAIL.wait) return; if (!h.came) { h.came = true; if (d > HAIL.to) { const way = findPath(world, t(n.x), t(n.y), t(p.x), t(p.y), n.x, n.y); if (way && way.length) n.path = way; } }
     if (d <= HAIL.to) n.path = null; if (n.path && h.t < 2.5 || world.card) return;
-    const { sv } = world, R = rowOf(world, n.def); h.text = h.first ? R.first : tell(world, n.def) || (l => l[sv.last.calls++ % l.length])(isLate(world, n) ? R.late : R.greet); h.till = h.t + HAIL.lasts; n.path = null; sfx('ow_talk');
+    const { sv } = world, R = rowOf(world, n.def); h.text = h.first ? R.first : gateNews(world) || tell(world, n.def) || (l => l[sv.last.calls++ % l.length])(isLate(world, n) ? R.late : R.greet); h.till = h.t + HAIL.lasts; n.path = null; sfx('ow_talk');
   }
 
   // ── dialog ───────────────────────────────────────────────────────────────
@@ -19490,6 +19553,11 @@ const OVERWORLD = (() => {
     if (mode.startsWith('h_')) { homeTap(world, s, row, mode); return; }
     if (world.hush > world.dayT) return;   // a double tap must not deliver the order that took this one's place, or buy two levels
     const done = (open) => { world.hush = world.dayT + 0.6; sfx('ow_quest'); reopen(world, open); };
+    if (mode === 'gateFix') { const n = CONFIG.jumpGates[world.key] - (s.credits | 0); if (n > 0) return no('It takes ' + goldOf(n) + ' more.'); fixGate(world, s, world.byId.jump_gate); return; }
+    if (mode === 'gateJump') {   // he walks into the ring; whoever steers him elsewhere has thought better of it
+      const shut = gateShut(s), e = world.byId.jump_gate; if (shut) return no(shut); const [tx, y] = doorOf(e), ty = y - 1; world.dlg = null; world.play = null;
+      orderAction(world, s, { type: 'jump', ent: e, to: row.k, x: (tx + 0.5) * T, y: (ty + 0.5) * T, goal: { tx, ty }, range: T * 0.4 }); return;
+    }
     if (mode === 'talk') { openTalk(world, s, world.npcs.find(n => n.def.slot === world.dlg.slot)); return; }
     if (mode === 'choose' || mode === 'keep') { sfx('ow_ui'); reopen(world, () => openHall(world, s, 'orders', mode === 'choose')); return; }
     if (mode === 'swap') { if (!sv.orders.includes(row.order) || sv.swapped === sv.day) return no(); sv.swapped = sv.day; fillOrders(world, row.order); done(() => openHall(world, s, 'orders')); return; }
@@ -19570,7 +19638,7 @@ const OVERWORLD = (() => {
   // Whether a finger on the box of something large means the land beyond it: where nothing of it is drawn, beside a gable or through an arch; and for
   // whoever stands under something one walks through, above his head, if one can walk to what lies there.
   function past(q, e, b, at, h) {
-    if (b.high < LARGE) return false; const { r } = q.pics; if (r && r.paints && !r.paints(b, at.x - q.x, at.y - q.y)) return true; if (!e.open || h < OVERHEAD) return false;
+    if (b.high < LARGE || e.kind === 'gate') return false; const { r } = q.pics;   // in the ring of a jump gate the finger means the gate if (r && r.paints && !r.paints(b, at.x - q.x, at.y - q.y)) return true; if (!e.open || h < OVERHEAD) return false;
     const p = w.player, X = p.x - q.x, Y = p.y - q.y, g = q.plan.spot(at.x - q.x, at.y - q.y); return X > b.x0 && X < b.x1 && Y > b.y0 - T && Y < b.y1 + T / 4 && walkable(w, Math.floor((g.x + q.x) / T), Math.floor((g.y + q.y) / T));
   }
   // How far from the middle of someone or something a spot of a turned hall's picture is, 1 at the rim. People come before what they stand at.
@@ -19585,7 +19653,7 @@ const OVERWORLD = (() => {
   }
   function spriteBox(e) { if (e.pic) { const q = e.pic, x0 = (e.tx - q.left) * T, y1 = (e.ty + 1) * T; return { x0, x1: x0 + q.fw * T, y0: y1 - q.top, y1, w: q.fw * T, h: q.top }; } const h = entH(e), im = art(e.key); const wpx = e.w || (im ? h * im.naturalWidth / im.naturalHeight : h * 0.7); const hpx = e.w && im ? e.w * im.naturalHeight / im.naturalWidth : h; return { x0: e.x - wpx / 2, x1: e.x + wpx / 2, y0: e.y - hpx, y1: e.y, w: wpx, h: hpx }; }
   function entH(e) { return e.h || 64; }
-  const TOUCHED = new Set(['npc', 'node', 'site', 'well', 'sign', 'ship', 'door', 'chest', 'shrine', 'pickup', 'relic', 'landmark', 'ring', 'animal', 'thing']), touchable = e => TOUCHED.has(e.kind) || e.kind === 'bldg' && !!e.use;
+  const TOUCHED = new Set(['npc', 'node', 'site', 'well', 'sign', 'ship', 'door', 'chest', 'shrine', 'pickup', 'relic', 'landmark', 'ring', 'animal', 'thing', 'gate']), touchable = e => TOUCHED.has(e.kind) || e.kind === 'bldg' && !!e.use;
   function pickEntity(world, wx, wy, seen) {
     const q = hallOf(world), at = q && (seen || drawnAt({ x: wx, y: wy }, q)); let best = null, bd = 1.05;
     for (const e of world.E) {
@@ -19603,7 +19671,7 @@ const OVERWORLD = (() => {
     if (e && !under) {
       const tx = e.tx != null ? e.tx : Math.floor(e.x / T), ty = e.ty != null ? e.ty : Math.floor(e.y / T);
       // reach the door tile for buildings, an adjacent tile for everything else
-      const goal = e.kind === 'bldg' || e.kind === 'landmark' ? { tx: doorOf(e)[0], ty: doorOf(e)[1] } : { tx, ty };
+      const goal = e.kind === 'bldg' || e.kind === 'landmark' || e.kind === 'gate' ? { tx: doorOf(e)[0], ty: doorOf(e)[1] } : { tx, ty };
       if (e.kind === 'thing') { const p = world.player, far = q => Math.hypot((q[0] + 0.5) * T - p.x, (q[1] + 0.5) * T - p.y), q = e.seats.slice().sort((a, b) => far(a) - far(b))[0]; return { type: 'use', ent: e, x: e.x, y: e.y, goal: { tx: q[0], ty: q[1] }, range: T * 2.2 }; }
       if (e.kind === 'npc') return { type: 'talk', ent: e, x: e.x, y: e.y, goal, range: T * 1.7 };
       if (e.kind === 'node') return { type: 'node', ent: e, x: e.x, y: e.y, goal, range: T * 1.5 };
@@ -19657,7 +19725,7 @@ const OVERWORLD = (() => {
       if (!e.seats && (Math.abs(e.x - p.x) > 6 * T || Math.abs(e.y - p.y) > 6 * T)) continue;
       if (e.keeper || e.way || isGone(world, e)) continue;   // a doorway needs no asking: one walks through
       if (world.host && e.kind === 'animal') continue;
-      const D = e.kind === 'bldg' && doorOf(e), ax = D ? (D[0] + 0.5) * T : e.x, ay = D ? (D[1] + 1) * T : e.y;
+      const D = (e.kind === 'bldg' || e.kind === 'gate') && doorOf(e), ax = D ? (D[0] + 0.5) * T : e.x, ay = D ? (D[1] + 1) * T : e.y;
       const d = e.seats ? Math.min(...e.seats.map(q => Math.hypot((q[0] + 0.5) * T - p.x, (q[1] + 0.5) * T - p.y))) : Math.hypot(p.x - ax, p.y - ay) - (e.kind === 'ship' ? T : 0);
       if (d < bd) { bd = d; best = e; }
     }
@@ -20040,7 +20108,7 @@ const OVERWORLD = (() => {
   const MOVERS = { npc: 1, animal: 1, player: 1 };
   function draw(g, s) {
     if (!w) return;
-    const W = CONFIG.W, H = CONFIG.H, F = full(), flood = col => { g.fillStyle = col; g.fillRect(F.x, F.y, F.w, F.h); }, sv = w.sv, p = w.player, z = cam.z, dim_ = () => { flood('rgba(0,0,0,' + w.fade + ')'); if (w.fade > 0.4) { g.fillStyle = '#e8e2c8'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText(w.fadeMsg, W / 2, H / 2); } };
+    const W = CONFIG.W, H = CONFIG.H, F = full(), flood = col => { g.fillStyle = col; g.fillRect(F.x, F.y, F.w, F.h); }, sv = w.sv, p = w.player, z = cam.z, dim_ = () => { if (w.light) { g.save(); g.globalAlpha = w.fade; flood('#eef6ff'); g.globalAlpha = w.fade * 0.35; flood(w.light); g.restore(); return; } flood('rgba(0,0,0,' + w.fade + ')'); if (w.fade > 0.4) { g.fillStyle = '#e8e2c8'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText(w.fadeMsg, W / 2, H / 2); } };
     if (w.fade >= 1) { ui = { rects: [] }; dim_(); return; }           // nothing shows through
     ensureChunks(w);
     g.save();
@@ -20253,6 +20321,7 @@ const OVERWORLD = (() => {
     if (e.kind === 'thing') return e.name + ' · ' + e.does;
     if (canEnter(world, e)) return e.name + ' · enter'; if (e.met) return e.name + ' · ' + e.met.row.does.met;
     if (e.kind === 'ring') return e.name + (hasRing(world.key) ? ' · look' : ' · take');
+    if (e.kind === 'gate') return e.name + ' · ' + (gateFixed(topOf(world).state, world.key) ? 'jump' : 'broken');
     if (e.kind === 'chest') return 'Chest · ' + (e.opened ? 'empty' : 'open');
     if (e.kind === 'shrine') return 'Records · read';
     if (e.kind === 'pickup') return e.name + ' · take';
@@ -20386,6 +20455,7 @@ const OVERWORLD = (() => {
       g.save(); g.setLineDash([4, 3]); g.strokeStyle = '#ff8a7a'; g.lineWidth = 1.5; g.stroke(); g.restore(); mapText(g, '?', x, y + 5, '#ffb0a0', 14);
     }
     for (const e of w.E) {
+      if (e.kind === 'gate') { const [x, y] = P(e.tx + 1, e.ty), lit = gateFixed(topOf(w).state, w.key); for (const [wd, c] of [[5, 'rgba(16,20,24,0.85)'], [2.4, lit ? gateCol(w.key) : '#b9c0cc']]) { g.lineWidth = wd; g.strokeStyle = c; g.beginPath(); g.arc(x, y, big ? 6 : 5, 0, Math.PI * 2); g.stroke(); } if (big) mapText(g, e.name, x, y - 11, '#fff6dc', 11); continue; }   // known from the first day
       if (e.kind === 'node' || e.kind === 'prop' || e.tx == null || isGone(w, e) || !seen(e)) continue;   // trees, rocks and fences have no mark
       if (e.kind === 'bldg' && turned) { const n = Math.max(3, sc * (e.fw || 2) * 0.7), [x, y] = P(e.tx, e.ty - 0.5); g.beginPath(); for (const [a, b] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) g.lineTo(x + a * n, y + b * n); g.closePath(); g.strokeStyle = rim; g.lineWidth = 1.6; g.stroke(); g.fillStyle = e.id === 'farmhouse' ? '#ffd24a' : '#e6d3aa'; g.fill(); }
       else if (e.kind === 'bldg') { const fw = e.fw || 2, fh = e.fh || 2, bx = ox + (e.tx - (e.left != null ? e.left : Math.floor(fw / 2)) - x0) * sc, by = oy + (e.ty - fh + 1 - y0) * sc; g.fillStyle = rim; g.fillRect(bx - 0.8, by - 0.8, fw * sc + 1.6, fh * sc + 1.6); g.fillStyle = e.id === 'farmhouse' ? '#ffd24a' : '#e6d3aa'; g.fillRect(bx, by, fw * sc, fh * sc); }
@@ -20844,7 +20914,7 @@ const OVERWORLD = (() => {
     const pace = dt * (w.swift ? SWIFT : w.host ? 6 : 1.6), turns = w.fadeDir > 0 && w.fade + pace >= 1;   // the tick in which one goes in does nothing else
     if (w.sculpt && rigged()) { if (!turns) sculptCast(); } else w.sculpt = false;
     if (w.sculpt && w.fadeDir < 0 && w.fade >= 1 && (w.held = (w.held || 0) + dt) < (w.host ? 0.15 : HOLD_FADE) && !(w.room && w.room.pics.r && (w.areas || w.room.b && !w.host && [...w.npcs.map(n => n.look), 'stool', 'lantern'].every(q => CharRig.ready(q))))) { /* still black */ }
-    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * pace, 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; notice(topOf(w), s); autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) { w.fadeDir = 0; w.swift = false; } }
+    else if (w.fadeDir) { w.fade = clamp(w.fade + w.fadeDir * pace, 0, 1); if (w.fadeDir > 0 && w.fade >= 1) { w.fadeDir = 0; if (w.launching) { w.launching = false; notice(topOf(w), s); autosave(); s.onPlanet = false; s.docked = false; ptr = null; unloadWorld(); return; } if (w.jumping) { jump(s, w.jumping); return; } if (w.afterFade) { const f = w.afterFade; w.afterFade = null; f(); } } if (w.fadeDir < 0 && w.fade <= 0) { w.fadeDir = 0; w.swift = false; w.light = null; } }
     // inputs
     if (ptr && !_testing && typeof GAME !== 'undefined' && GAME.uiPointerHeld && !GAME.uiPointerHeld()) ptr = null;   // the up never reached us (the self-test's finger is not a real one)
     if (ptr && ptr.list != null) {
@@ -21059,7 +21129,8 @@ const OVERWORLD = (() => {
   // Landing as the game asks for it. Open land has no other pictures than those of the rig: where it cannot draw, a card says so.
   function landOrSay(s, key) { if (LandAreas.WORLDS[normKey(key)] && !HEADLESS && !RoomRig.available()) document.getElementById('noLandPanel').classList.add('show'); else land(s, key); }
   const SCAR = 0.1;   // damage that still shows on the pad until morning (world.scar), though hull and tank are full at once
-  function land(s, key) {
+  // gate: he comes out of the jump gate there, not out of the ship.
+  function land(s, key, gate) {
     key = normKey(key); if (!WORLD_DEFS[key]) key = 'mira';
     const D = WORLD_DEFS[key];
     MW = (PLANS[key] || PLANS.mira).size[0]; MH = (PLANS[key] || PLANS.mira).size[1];   // ensureSave validates tile indices against this world's grid
@@ -21075,7 +21146,8 @@ const OVERWORLD = (() => {
     if (rigged()) { CharRig.keep([CharRig.LOOKS.hero, ...w.npcs.map(n => n.look)]); if (!LandAreas.WORLDS[key]) buildPics(w, surfaceJobs); else HallLight.unroll(); }   // the last world's people go
     w.scar = worn < 1 - SCAR ? 1 - worn : 0; openAreas(w);
     sv.events = Array.isArray(sv.events) ? sv.events.filter(ev => ev && SITES[ev.type] && inMap(ev.tx, ev.ty) && ev.until > sv.day && clearEvent(w, ev)) : [];
-    for (const ev of sv.events) spawnEvent(w, ev); if (areaOf(w) && sv.events.length) rebuildSolid(w); welcomeHelp(w); notice(w, s, worn); comeOver(w, first);
+    for (const ev of sv.events) spawnEvent(w, ev); if (areaOf(w) && sv.events.length) rebuildSolid(w); welcomeHelp(w); notice(w, s, worn); const ring = gate && gateHere(w);
+    if (ring) { const [x, y] = doorOf(ring), p = w.player; Object.assign(p, { x: (x + 0.5) * T, y: (y + 0.5) * T }); p.heading = p.headTo = Math.PI / 2; see(w, x, y, SIGHT); w.light = gateCol(key); } else comeOver(w, first);   // the dock hand is at the pad
     if (areaOf(w)) paintLand(w); else if (rigged() && LandAreas.WORLDS[key]) buildPics(w, surfaceJobs);
     s.onPlanet = true; s.currentPlanetName = key;   // only once the world exists
     // Space flight (tap-fly / hold-to-aim) leaves its last thrust vector in the
