@@ -20685,7 +20685,7 @@ const OVERWORLD = (() => {
     if (w.vault) dyn.push(...vaultPieces()); if (lit) for (const q of lit.things) dyn.push({ kind: 'part', thing: q, y: room.y + q.y });
     dyn.sort(hall ? (a, b) => hall.plan.view.depth(a.x, a.y) - hall.plan.view.depth(b.x, b.y) : (a, b) => a.y - b.y);
     if (lit && lit.shine) for (const e of dyn) if (e.fig) e.fig.c.light = lit.shine(e.x - room.x, e.y - room.y, now, dusk);
-    if (lit && room.plan.gaze) { woken = 0; for (const e of dyn) if (e.kind === 'npc' || e.kind === 'animal') rest(e, now); }
+    const rests = lit && (room.plan.gaze || room.plan.hall && far() > 1); woken = 0; for (const e of dyn) if (e.kind === 'npc' || e.kind === 'animal') { if (rests) rest(e, now); else e.still = e.asleep = false; }   // in a station's hall only from farther off, where more of them are in view
     if (rigged()) CharRig.render(dyn.map(e => e.asleep ? null : e.kind === 'player' ? CharRig.ready(CharRig.LOOKS.hero) && poseHero(p) : e.kind === 'npc' && CharRig.ready(e.look) && poseNPC(e) || e.kind === 'animal' && poseAnimal(e)), g.getTransform().a);
     const list = []; let di = 0;
     if (!hall) for (const e of w.staticSorted) {   // a turned hall has its things in the picture
