@@ -196,7 +196,7 @@ All six worlds are rebuilt in 3D: home, a road, a town and wild land beyond, wit
 Every door opens into a room. Clear, power and build on the land beside your home.
 People notice when you land, grow closer to you, and give keepsakes. Furnish your house at its chest.
 Evenings last longer: sit on the bench at your door before you sleep.
-In space: clear a sector and choose one of three finds. Docking shows what you brought.
+In space: clear a sector and choose one of three finds. Docking shows what you brought, and saves your game.
 PLEASE TRY
 Start a new game and play the first hour. Then load an old game: nothing you had should be gone.
 Land on every world, talk to people, go into a house and into the cave, stay for an evening.

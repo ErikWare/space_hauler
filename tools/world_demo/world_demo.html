@@ -17742,17 +17742,17 @@ const OVERWORLD = (() => {
     else for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (walkable(world, tx + dx, ty + dy)) goal.add(idx(tx + dx, ty + dy));
     const start = idx(fx, fy);
     if (goal.has(start)) return [];   // (an empty goal set falls through to the nearest-reachable search)
-    const prev = new Int32Array(MW * MH).fill(-1), cost = new Int32Array(MW * MH).fill(1e9), rings = [[start]], mid = i => [(i % MW + 0.5) * T, (((i / MW) | 0) + 0.5) * T];   // rings[c]: tiles c away, 5 a step and 7 a diagonal one
+    const prev = new Int32Array(MW * MH).fill(-1), cost = new Int32Array(MW * MH).fill(1e9), rings = [], mid = i => [(i % MW + 0.5) * T, (((i / MW) | 0) + 0.5) * T];   // 5 a step and 7 a diagonal one; rings[c]: tiles over which the way is at least c long, so those towards the goal come first
+    const left = (x, y) => { const a = Math.abs(x - tx), b = Math.abs(y - ty); return Math.max(0, 5 * Math.max(a, b) + 2 * Math.min(a, b) - 7); };   // the least that is still to go, to a tile beside the goal
     const steps = hallOf(world) ? [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]] : [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    prev[start] = start; cost[start] = 0;
+    prev[start] = start; cost[start] = 0; const first = left(fx, fy); rings[first] = [start];
     let found = -1;
-    for (let at = 0; at < rings.length && found < 0; at++) for (const c of rings[at] || []) {
-      if (cost[c] !== at) continue; if (goal.has(c)) { found = c; break; }
-      const cx = c % MW, cy = (c / MW) | 0;
+    for (let at = first; at < rings.length && found < 0; at++) for (const c of rings[at] || []) {
+      const cx = c % MW, cy = (c / MW) | 0, gone = cost[c]; if (gone + left(cx, cy) !== at) continue; if (goal.has(c)) { found = c; break; }
       for (const [dx, dy] of steps) {
-        const nx = cx + dx, ny = cy + dy, n = idx(nx, ny), far = at + (dx && dy ? 7 : 5); if (!walkable(world, nx, ny) || cost[n] <= far || (only && !only(nx, ny))) continue;
+        const nx = cx + dx, ny = cy + dy, n = idx(nx, ny), far = gone + (dx && dy ? 7 : 5); if (!walkable(world, nx, ny) || cost[n] <= far || (only && !only(nx, ny))) continue;
         if (dx && dy && !(walkable(world, nx, cy) && walkable(world, cx, ny)) && !lineClear(world, ...mid(c), ...mid(n))) continue;
-        prev[n] = c; cost[n] = far; (rings[far] = rings[far] || []).push(n);
+        prev[n] = c; cost[n] = far; const f = far + left(nx, ny); (rings[f] = rings[f] || []).push(n);
       }
     }
     if (found < 0) {
@@ -19638,7 +19638,7 @@ const OVERWORLD = (() => {
   // Whether a finger on the box of something large means the land beyond it: where nothing of it is drawn, beside a gable or through an arch; and for
   // whoever stands under something one walks through, above his head, if one can walk to what lies there.
   function past(q, e, b, at, h) {
-    if (b.high < LARGE || e.kind === 'gate') return false; const { r } = q.pics;   // in the ring of a jump gate the finger means the gate if (r && r.paints && !r.paints(b, at.x - q.x, at.y - q.y)) return true; if (!e.open || h < OVERHEAD) return false;
+    if (b.high < LARGE || e.kind === 'gate') return false; const { r } = q.pics; if (r && r.paints && !r.paints(b, at.x - q.x, at.y - q.y)) return true; if (!e.open || h < OVERHEAD) return false;   // in the ring of a jump gate the finger means the gate
     const p = w.player, X = p.x - q.x, Y = p.y - q.y, g = q.plan.spot(at.x - q.x, at.y - q.y); return X > b.x0 && X < b.x1 && Y > b.y0 - T && Y < b.y1 + T / 4 && walkable(w, Math.floor((g.x + q.x) / T), Math.floor((g.y + q.y) / T));
   }
   // How far from the middle of someone or something a spot of a turned hall's picture is, 1 at the rim. People come before what they stand at.
