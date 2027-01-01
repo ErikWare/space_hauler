@@ -8,8 +8,8 @@ const press = f => { DEMO.paint(); const r = O._rects().find(f); if (!r) return 
 // Walks to the gate as a tap on it would, and reads its card.
 const card = () => { const w = world(), e = gate(); w.dlg = null; w.play = null; w.hail = null; O._order(w, S, O._actionFor(w, S, e.x, e.y, e)); run(() => world().dlg, 40); return ck(w.dlg && w.dlg.name === 'Jump gate', w.key + ': the gate does not answer') ? w.dlg : { rows: [], text: '' }; };
 S.gates = {};
-// The dock hand speaks of it once: not on the very first landing, then on the next one, then never again.
-const hail = () => { O.land(S, 'mira'); still(); let l = ''; run(() => (l = (world().hail || {}).text || ''), 12); return l; }, said = [hail(), hail(), hail()].map(l => /jump gate/i.test(l)); ck(said.join() === 'false,true,false', 'the dock hand speaks of the gate: ' + said);
+// The dock hand speaks of it on one landing, and never again. (The page itself has landed once before, when he says who he is.)
+const hail = () => { O.land(S, 'mira'); still(); let l = ''; run(() => (l = (world().hail || {}).text || ''), 12); return l; }, said = [hail(), hail(), hail()].map(l => /jump gate/i.test(l)); ck(said.join() === 'true,false,false', 'the dock hand speaks of the gate: ' + said);
 for (const key of ALL) {
   O.land(S, key); still(); const w = world(), e = gate(), { plan } = w.room, L = LandAreas.WORLDS[key].areas.home, s = L.start; if (!ck(e && w.E.includes(e), key + ' has no gate')) continue;
   const [x, y] = e.door, at = [x, y - 1], way = (a, b) => O._findPath(w, ...a, ...b), long = (q, a) => q.reduce(([n, u, v], p) => [n + Math.hypot(p.x - u, p.y - v), p.x, p.y], [0, (a[0] + 0.5) * T, (a[1] + 0.5) * T])[0] / T, q = way([s.x, s.y], [x, y]);
