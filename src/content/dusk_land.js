@@ -52,6 +52,7 @@
           ...row('lamp', [[96, 88], [102, 93], [108, 94], [107, 104], [104, 109], [94, 111], [92, 119], [81, 121], [82, 129], [70, 131], [103, 80], [99, 71]]), ['parapet', 102, 100, { turn: 1 }], ['parapet', 107, 100, { turn: 1, kind: 1 }],
           ...row('fence', [[85, 60], [86, 60], [87, 60], [85, 61], [85, 62], [85, 63], [95, 60], [94, 60], [95, 61]]), ['hay', 87, 62], ['hay', 88, 61], ['well', 95, 64], ['bench', 87, 67], ['flowers', 93, 66], ['snow_light', 90, 66], ['snow_light', 92, 66], ['snow_light', 108, 83],
           ['camp', 77, 122], chest(75, 125), ['stump', 74, 122], ['bench', 72, 68, { turn: 1 }],
+          ['jump_gate', 108, 88, { find: { kind: 'gate', id: 'jump_gate', name: 'Jump gate', about: 'Snow never settles inside the ring. Nobody knows why.' } }],   // last: the dice of a thing hang on its place in the list
         ],
         spots: { 6: [[98, 91], [104, 85], [108, 84]] },
         clear: [[89, 85, 109, 94], [88, 84, 96, 88], [96, 102, 106, 111], [82, 113, 90, 122], [72, 119, 80, 130], [94, 112, 103, 120]], glade: [[75, 128, 81, 141], [92, 110, 108, 123]],

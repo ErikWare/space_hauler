@@ -23,6 +23,7 @@
 //   tap(q, x, y)     a finger on the picture: true if it was meant for this · next(q): the same without a finger
 //   stop(q)          it ends; true if he needs a moment to come back
 //   tick(q, dt, play)   play(name): a sound
+//   gleam(col)       a soft spot of light in that colour, 64 px
 //   below, above, lens   what is drawn under the people, over everything, and over the whole screen · stay(g, row, at, t): what is still lit today
 const LandMarks = (() => {
   'use strict';
@@ -120,7 +121,7 @@ const LandMarks = (() => {
     g.strokeStyle = '#7fdcf6'; g.lineWidth = 9; g.beginPath(); g.arc(cx, cy, R + 5, 0, TAU); g.stroke(); g.lineWidth = 2; g.strokeStyle = 'rgba(127,220,246,0.7)'; g.beginPath(); for (let i = 0; i < 48; i++) { const a = i / 48 * TAU + q.t * 0.12, n = i % 4 ? 18 : 30; g.moveTo(cx + cos(a) * (R + 12), cy + sin(a) * (R + 12)); g.lineTo(cx + cos(a) * (R + 12 + n), cy + sin(a) * (R + 12 + n)); } g.stroke();
     const s = q.row.spots[min(q.leg, q.row.spots.length - 1)]; if (s && !q.back) { g.globalAlpha = ease((q.t % STOP - GLIDE * 0.7) / 0.4); g.fillStyle = '#dff6ff'; g.font = 'bold 17px sans-serif'; g.textAlign = 'center'; g.fillText(s[2], cx, cy + R + 74); } g.restore();
   }
-  return { begin, tap, next, stop, tick, below, above, lens, stay, VOICES, SCALE, note };
+  return { begin, tap, next, stop, tick, below, above, lens, stay, gleam, VOICES, SCALE, note };
 })();
 if (typeof AUDIO !== 'undefined' && AUDIO.SOUNDS) for (const [voice, [type, f, dur, vol]] of Object.entries(LandMarks.VOICES)) LandMarks.SCALE.forEach((n, i) => { const f0 = f * 2 ** (n / 12); AUDIO.SOUNDS[LandMarks.note(voice, i)] = (a, t0) => { a._tone(t0, { type, f0, dur, vol }); a._tone(t0, { type: 'sine', f0: f0 * 2.01, dur: dur * 0.6, vol: vol * 0.35 }); }; });
 if (typeof module !== 'undefined' && module.exports) module.exports = LandMarks;

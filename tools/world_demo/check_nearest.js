@@ -1,7 +1,7 @@
 // What the hero could turn to, checked: node tools/world_demo/check_nearest.js [world ...]   (0 = all green)
 // nearest() looks only at what is close by (closeBy); here the same question is asked of every thing of the area, one after the other as it used to be, and
 // both have to name the same: from every other tile of every area of every world, and after things went, came and changed places.
-const { load } = require('./areas_page.js'), fails = [], ck = (c, m) => { if (!c && fails.length < 30) fails.push(m); return c; }, all = process.argv.slice(2), KINDS = ['npc', 'node', 'site', 'well', 'sign', 'ship', 'door', 'chest', 'shrine', 'pickup', 'relic', 'landmark', 'ring', 'animal', 'thing']; let n = 0, found = 0; const took = [0, 0];
+const { load } = require('./areas_page.js'), fails = [], ck = (c, m) => { if (!c && fails.length < 30) fails.push(m); return c; }, all = process.argv.slice(2), KINDS = ['npc', 'node', 'site', 'well', 'sign', 'ship', 'door', 'chest', 'shrine', 'pickup', 'relic', 'landmark', 'ring', 'animal', 'thing', 'gate']; let n = 0, found = 0; const took = [0, 0];
 for (const key of all.length ? all : ['mira', 'cinder', 'sorn', 'dusk', 'vesper', 'selene']) {
   const g = load({}, '', key), { OVERWORLD: O, LandAreas, T, S, world, run } = g, L = LandAreas.WORLDS[key]; run(() => !world().fadeDir, 5);
   const same = where => { const w = world(), { E } = w, p = w.player; const old = Object.create(w); old.close = { E, n: E.length, last: E[E.length - 1], at: Math.floor(p.x / (6 * T)) + ',' + Math.floor(p.y / (6 * T)), list: E.filter(e => KINDS.includes(e.kind) || e.kind === 'bldg' && e.use) };
