@@ -44,6 +44,7 @@
           ['camp', 114, 85], ['stump', 116, 86], chest(100, 92), scrap(97, 97), ['lamp', 89, 92], rock(84, 91, 1), low(118, 90, 1), dune(98, 88, 0), low(73, 88, 0), dune(126, 72, 1), dune(121, 50, 0), low(135, 36, 1), dune(150, 14, 0), dune(74, 26, 0), dune(96, 38, 1), low(58, 40, 1), dune(40, 34, 0), dune(20, 28, 1), low(28, 14, 0), dune(56, 12, 1), low(82, 56, 1), dune(134, 84, 0), dune(60, 74, 1), low(100, 110, 1), dune(120, 114, 0),
           sign(54, 25, '← The bone flats   ↑ The long wadi, Sorn Town   Home and pad ↘'),
           ['jump_gate', 103, 58, { find: { kind: 'gate', id: 'jump_gate', name: 'Jump gate', about: 'The sand has buried it nine times. The wind digs it out again.' } }],   // last: the dice of a thing hang on its place in the list
+          ['sign', 95, 70, { find: { kind: 'sign', id: 'field_sign', field: 1, name: 'Your land' } }],
         ],
         spots: { 6: [[116, 81], [113, 74], [108, 80]] },
         clear: [[100, 62, 118, 84], [91, 71, 100, 78], [94, 55, 98, 64], [80, 61, 95, 71], [82, 90, 96, 98], [109, 82, 118, 91], [48, 18, 60, 30]],
