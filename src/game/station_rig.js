@@ -508,7 +508,8 @@ const StationRig = (() => {
   // The shield: one round dome over everything, in the station's own units. low: how far it goes round below, 1 a whole ball.
   function dome(g, id, R, H, low = 1) { if (g.domes[id]) return g.domes[id]; const geo = new THREE.BufferGeometry(), p = [], n = [], ix = [], A = 48, B = 14; for (let j = 0; j <= B; j++) for (let i = 0; i < A; i++) { const u = j * PI * low / B, v = i * TAU / A, s = sin(u); p.push(R * s * cos(v), 0.1 + H * cos(u), R * s * sin(v)); n.push(...norm([s * cos(v) / R, cos(u) / H, s * sin(v) / R])); if (j < B) { const a = j * A + i, b = j * A + (i + 1) % A; ix.push(a, b, a + A, b, b + A, a + A); } } geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3)); geo.setIndex(ix); return g.domes[id] = geo; }
   // Frees the shadow map and the shared canvas; whoever draws next makes them again, as large as it needs. Meshes, shaders and pictures stay.
-  function release() { if (!gpu || gpu.life !== CharRig.revived()) return; gpu.rt.depthTexture.dispose(); gpu.rt.dispose(); gpu.r.setSize(64, 64, false); }
+  // The ground asks for it in every frame: once given back, nothing is done until something has been painted again, or the people's canvas would be made small and large in each of them.
+  function release() { if (!gpu || gpu.life !== CharRig.revived() || gpu.freed === gpu.painted) return; gpu.freed = gpu.painted; gpu.rt.depthTexture.dispose(); gpu.rt.dispose(); gpu.r.setSize(64, 64, false); }
 
   // ── a station ───────────────────────────────────────────────────────────
   const SHOT = 0.22, BLAST = 2.6, SWEEP = 1.7, HOME = { vex: 0xff3548, krag: 0xffb040, nox: 0xb06cff }; let born = 0;

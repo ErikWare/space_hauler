@@ -988,9 +988,9 @@ const OVERWORLD = (() => {
     for (let at = first; at < rings.length && found < 0; at++) for (const c of rings[at] || []) {
       const cx = c % MW, cy = (c / MW) | 0, gone = cost[c]; if (gone + left(cx, cy) !== at) continue; if (goal.has(c)) { found = c; break; }
       for (const [dx, dy] of steps) {
-        const nx = cx + dx, ny = cy + dy, n = idx(nx, ny), far = gone + (dx && dy ? 7 : 5); if (!walkable(world, nx, ny) || cost[n] <= far || (only && !only(nx, ny))) continue;
+        const nx = cx + dx, ny = cy + dy, n = idx(nx, ny), far = gone + (dx && dy ? 7 : 5); if (!walkable(world, nx, ny) || cost[n] < far || (cost[n] === far && cost[prev[n]] <= gone) || (only && !only(nx, ny))) continue;   // of two ways as long as each other the one that goes straight first
         if (dx && dy && (stemAt(world, cx, cy) || !(walkable(world, nx, cy) && walkable(world, cx, ny))) && !lineClear(world, ...mid(c), ...mid(n))) continue;
-        prev[n] = c; cost[n] = far; const f = far + left(nx, ny); (rings[f] = rings[f] || []).push(n);
+        prev[n] = c; if (cost[n] === far) continue; cost[n] = far; const f = far + left(nx, ny); (rings[f] = rings[f] || []).push(n);
       }
     }
     if (found < 0) {

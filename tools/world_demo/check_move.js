@@ -1,6 +1,6 @@
 // What a world offers today and where it is in the new land, checked: node tools/world_demo/check_move.js [world] [--list]   (0 = all green)
 // Lands on the straight map and on the areas with the same saves. Every building, door, wreck, stone, landmark, plot, animal and person of today has a
-// place, in reach on foot from the pad through the ways; nothing of a save is changed by the move; what falls from the sky lands where one can walk to.
+// place, in reach on foot from the pad through the ways; nothing of a save is changed by the move, but that a wreck from the sky is laid beside what stands on its spot; what falls from the sky lands where one can walk to.
 // --list prints each thing with its two places. Saves: every file of tests/saves with that world, and a full one made here.
 const fs = require('fs'), path = require('path'), { load } = require('./areas_page.js'), copy = o => JSON.parse(JSON.stringify(o)), args = process.argv.slice(2), key = args.find(a => !a.startsWith('-')) || 'mira', list = args.includes('--list');
 const g = load(), { OVERWORLD: O, LandAreas, LandCaves, S, run, world, T } = g, WAS = LandAreas.WORLDS[key], fails = [], ck = (c, m) => { if (!c && fails.length < 60) fails.push(m); return c; };
@@ -15,8 +15,8 @@ const saves = [['full', full], ...fs.readdirSync(path.join(__dirname, '../../tes
 { const old = path.join(__dirname, 'old_' + key + '.json'); if (fs.existsSync(old)) saves.push(['old_' + key + '.json', JSON.parse(fs.readFileSync(old))[key]]); }   // check_caves.js --old
 
 // ── nothing of a save is lost ──
-const bare = o => { const v = copy(o); delete v.lay; delete v.areas; delete v.seen; delete v.time; return JSON.stringify(v); }, seenOf = o => [...(o.seen || '')].reduce((n, c) => n + (parseInt(c, 16).toString(2).match(/1/g) || []).length, 0);
-for (const [name, sv] of saves) { const [, a] = land(sv, false), [w, b] = land(sv, true), before = a.overworld[key], after = b.overworld[key]; ck(w.areas, name + ' opens on the new land'); ck(bare(before) === bare(after), name + ': the move changed the save'); ck(seenOf(after) >= seenOf(before), name + ': the map knows less'); const [, c] = land(after, true); ck(bare(c.overworld[key]) === bare(after), name + ': saved and loaded again it is another'); }
+const bare = o => { const v = copy(o); delete v.lay; delete v.areas; delete v.seen; delete v.time; for (const e of v.events || []) { delete e.tx; delete e.ty; } return JSON.stringify(v); }, seenOf = o => [...(o.seen || '')].reduce((n, c) => n + (parseInt(c, 16).toString(2).match(/1/g) || []).length, 0);
+for (const [name, sv] of saves) { const [, a] = land(sv, false), [w, b] = land(sv, true), before = a.overworld[key], after = b.overworld[key]; ck(w.areas, name + ' opens on the new land'); ck(bare(before) === bare(after), name + ': the move changed the save'); (after.events || []).forEach((e, n) => { const q = before.events[n]; ck(q && Math.max(Math.abs(e.tx - q.tx), Math.abs(e.ty - q.ty)) < 9, name + ': ' + e.id + ' lies far from where it fell'); }); ck(seenOf(after) >= seenOf(before), name + ': the map knows less'); const [, c] = land(after, true); ck(bare(c.overworld[key]) === bare(after), name + ': saved and loaded again it is another'); }
 
 // ── everything of today has a place ──
 const MUST = new Set(['bldg', 'door', 'site', 'landmark', 'relic', 'ship', 'chest', 'npc', 'animal']), named = e => MUST.has(e.kind) || /^(town_|hh_|plot_)/.test(e.id || ''), [today] = land(full, false), at = e => [e.tx != null ? e.tx : Math.floor(e.x / T), e.ty != null ? e.ty : Math.floor(e.y / T)];
