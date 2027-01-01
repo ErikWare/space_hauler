@@ -104,6 +104,7 @@ Object.assign(GAME, {
       seedBag: s.seedBag || {},                 // seeds travel with the ship
       questState: s.questState || null,         // City Hall jobs (active + offers)
       overworld: s.overworld || {},             // walkable surface diffs (game/overworld.js)
+      picked: s.picked || {},                   // fruits picked at least once: orders ask for them (game/overworld.js)
       gates: s.gates || {},                     // jump gates that are fixed, by world (game/overworld.js)
       tools: s.tools || null,                   // farm tool levels, shared by all worlds (game/overworld.js)
       landZoom: s.landZoom || 1,                // how close open land is seen, 0.6 to 1.25 (game/overworld.js)
@@ -376,6 +377,7 @@ Object.assign(GAME, {
     if (data.seedBag && typeof data.seedBag === "object") s.seedBag = data.seedBag;
     if (data.questState && typeof data.questState === "object") s.questState = data.questState;
     if (data.overworld && typeof data.overworld === "object") s.overworld = data.overworld;
+    s.picked = data.picked && typeof data.picked === "object" ? data.picked : {};   // absent in older saves: none
     s.gates = data.gates && typeof data.gates === "object" ? data.gates : {};   // absent in older saves: all broken
     s.tools = data.tools || null;   // absent in older saves: overworld.js works them out on landing
     s.landZoom = data.landZoom || 1;   // absent in older saves
