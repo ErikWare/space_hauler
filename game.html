@@ -69296,7 +69296,7 @@ const OVERWORLD = (() => {
   // Whether a finger on the box of something large means the land beyond it: where nothing of it is drawn, beside a gable or through an arch; and for
   // whoever stands under something one walks through, above his head, if one can walk to what lies there.
   function past(q, e, b, at, h) {
-    if (b.high < LARGE || e.kind === 'gate') return false; const { r } = q.pics;   // in the ring of a jump gate the finger means the gate if (r && r.paints && !r.paints(b, at.x - q.x, at.y - q.y)) return true; if (!e.open || h < OVERHEAD) return false;
+    if (b.high < LARGE || e.kind === 'gate') return false; const { r } = q.pics; if (r && r.paints && !r.paints(b, at.x - q.x, at.y - q.y)) return true; if (!e.open || h < OVERHEAD) return false;   // in the ring of a jump gate the finger means the gate
     const p = w.player, X = p.x - q.x, Y = p.y - q.y, g = q.plan.spot(at.x - q.x, at.y - q.y); return X > b.x0 && X < b.x1 && Y > b.y0 - T && Y < b.y1 + T / 4 && walkable(w, Math.floor((g.x + q.x) / T), Math.floor((g.y + q.y) / T));
   }
   // How far from the middle of someone or something a spot of a turned hall's picture is, 1 at the rim. People come before what they stand at.
