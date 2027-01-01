@@ -2,7 +2,7 @@
 // The world builder's economy, played by numbers:  node tools/world_sim/run.js
 // Three players (only flies, only farms, half and half) buy what pays back soonest, and what the next stage asks for. Exit 1 if a rule at the end is broken.
 // game.js: the game's own numbers, read from its source; what can be built is src/content/buildings.js. Here: what a person does with them.
-const G = require('./game.js'), { LAND } = G, THINGS = Object.fromEntries(Object.entries(G.THINGS).filter(([, t]) => t.draw));   // what takes no power earns nothing
+const ORCHARD = require('../../src/content/orchard.js'), G = require('./game.js'), { LAND } = G, THINGS = Object.fromEntries(Object.entries(G.THINGS).filter(([, t]) => t.draw));   // what takes no power earns nothing
 
 const ASSUME = {
   hands: 0.5,        // of the time on the beds and in the wood the hero really works; the rest goes on drawing strokes, changing tools, looking
@@ -17,6 +17,7 @@ const ASSUME = {
   desk: 90,          // s a job: take it, hand it in, sell the finds, dock and leave
   search: 60,        // s a job: find the spot, hold it, turn round
   sold: 0.75,        // of the finds; the rest is fitted, or left behind
+  pick: 1.6,         // s: from one fruit tree to the next, 2 tiles on, and shake it (estimate: not in the game yet)
   area: 1600,        // tiles in a wild area, as the patch of SH-62; its trees and rocks as thick as in Mira's wilds today
 };
 // The ships a flyer goes through: the danger up to which it takes jobs, seconds a fight, jobs lost, prices from the game.
@@ -37,6 +38,7 @@ const PRICE = id => G.RECIPES.find(r => r.id === id).sell;
 // A swapped order, the leader's jobs, a hot cup and what is shown on the map are left out, as orders and story pay are.
 const NOBODY = { sell: 1, seed: 1, forge: 1, beds: 0, seeds: 0, fert: 0, finds: 0 }, GIFTS = { ...NOBODY, forge: 0.8, beds: G.BEDS, seeds: 2, fert: G.MORNINGS, finds: G.MORNINGS }, ALL = { ...GIFTS, sell: 1.3, seed: 0.7 };   // GIFTS: all but the trader's prices, which are older than the gifts
 let HELP = NOBODY;
+const dayOf = t => t.n * t.sell / t.every;   // what a grown tree gives, gold a day
 // ── what people earn themselves, gold an hour ──
 // flat: as it was before SH-116, when every job paid 1,400 to 3,200 whatever its danger.
 function flying(ship, flat) {
@@ -49,13 +51,14 @@ function career(flat) {
   let left = 10, all = 0, first = 0; SHIPS.forEach((S, i) => { const next = SHIPS[i + 1], hour = flying(i, flat).hour, t = Math.min(left, next ? G.HULLS[next.hull].cost.credits / hour : left); if (!i) first = t; left -= t; all += t * hour; }); return { first, all };
 }
 // One harvest after the other on every bed by hand, nights slept through; the crop that pays best. dry: beds without a sprinkler or irrigation.
-function handwork(s) {
-  const L = s.tools, h = G.hand[L], far = s.plots.filter(p => p.homestead), beds = G.beds.home + sum(s.plots.map(p => p.beds)), dry = Math.max(0, beds - s.home.sprinkler * 8 - HELP.beds), sells = HELP.sell;
-  return Math.max(...G.CROPS.map(k => { const c = G.SEEDS[k], work = beds * (h.plant + h.harvest) + dry * c.days * (h.water + ASSUME.refill / G.CAN_HOLDS[L - 1]);
+// field: { beds, dry, trees: [[row of ORCHARD.TREES, how many], ...] } in place of the land of s; trees are grown, and picked on their day.
+function handwork(s, field = {}) {
+  const L = s.tools, h = G.hand[L], far = s.plots.filter(p => p.homestead), { beds = G.beds.home + sum(s.plots.map(p => p.beds)), dry = Math.max(0, beds - s.home.sprinkler * 8 - HELP.beds), trees = [] } = field, fruit = sum(trees.map(([t, n]) => n * dayOf(t))), picks = sum(trees.map(([t, n]) => n / t.every)), sells = HELP.sell;
+  return Math.max(...G.CROPS.map(k => { const c = G.SEEDS[k], work = beds * (h.plant + h.harvest) + dry * c.days * (h.water + ASSUME.refill / G.CAN_HOLDS[L - 1]) + c.days * picks * ASSUME.pick;
     // A day lasts until the bed takes you; what the beds leave of it goes on trees or rocks, sold as planks or bricks: what pays more. There are enough of both on Mira (1,140 and 369, back in 3 and 4 nights).
     const busy = work / ASSUME.hands + ASSUME.trade + far.length * ASSUME.away * (c.days + 1), idle = Math.max(0, c.days * G.daylight - busy);
     const a = c.days * (HELP.seeds * c.cost * HELP.seed + HELP.fert * c.n * c.sell / c.days + HELP.finds * (2 * Math.max(PRICE('plank'), PRICE('brick')) / 2 + G.GOODS.ore.sell) * sells);   // a Fertilizer: a crop a day sooner
-    return 3600 * (a + beds * ((c.n + 1 + G.LUCK) * c.sell * sells - c.cost * HELP.seed) + sells * idle * Math.max(PRICE('plank') / unitSecs('wood', L), PRICE('brick') / unitSecs('stone', L)) / 2) / (busy + idle + c.days * ASSUME.night); }));
+    return 3600 * (a + c.days * fruit * sells + beds * ((c.n + 1 + G.LUCK) * c.sell * sells - c.cost * HELP.seed) + sells * idle * Math.max(PRICE('plank') / unitSecs('wood', L), PRICE('brick') / unitSecs('stone', L)) / 2) / (busy + idle + c.days * ASSUME.night); }));
 }
 const nodeSecs = (node, L) => (Math.max(1, G.NODES[node].hits - L + 1) * G.WORK_GAP + ASSUME.step) / ASSUME.hands;
 const unitSecs = (k, L) => { const node = { wood: 'tree', stone: 'rock', ore: 'ore', crystal: 'crystal' }[k]; return nodeSecs(node, L) / mid(G.NODES[node].n) + (k === 'ore' || k === 'crystal' ? ASSUME.cave : 0); };
@@ -169,6 +172,15 @@ const over = (name, change) => { const keep = { ...ASSUME }, fights = SHIPS.map(
 const pace = f => () => { ASSUME.desk *= f; ASSUME.search *= f; SHIPS.forEach(S => { S.fight *= f; }); };
 over('as assumed', () => {}); over('jobs take a quarter longer', pace(1.25)); over('jobs take a quarter less', pace(0.75)); over('hands work 40 % of the time', () => { ASSUME.hands = 0.4; }); over('hands work 60 % of the time', () => { ASSUME.hands = 0.6; }); over('all finds are sold', () => { ASSUME.sold = 1; });
 
+// ── the orchard ──
+// A tree beside the 4 beds it takes, and a whole field of each. bedDay: the best crop of that world by hand, gold a bed and day, its seed paid.
+const TOOLS = { ...empty(), tools: 3 }, BEDS = 336, bedDay = world => Math.max(...Object.values(G.SEEDS).filter(c => c.home === world).map(c => ((c.n + 1 + G.LUCK) * c.sell - c.cost) / c.days)), TREES = ORCHARD.TREES, beside = t => dayOf(t) / 4 / bedDay(t.world), flies = Math.max(...SHIPS.map((S, i) => flying(i).hour));
+title('Fruit trees: gold a day, against the 4 beds they take; the sapling is back so many days after the first fruit'); row('', 'sapling', 'first fruit', 'every', 'a harvest', 'a day', 'of 4 beds', 'back in'); for (const t of TREES) row(t.name + ', ' + t.world + ', ' + t.use, k0(t.sapling), t.days + ' d', t.every + ' d', k0(t.n * t.sell), k0(dayOf(t)), beside(t).toFixed(2), h(t.sapling / dayOf(t)) + ' d');
+title('An orchard beside beds, by hand, best tools, gold an hour with the wood cut in what is left of the day (Mira; best ship ' + k0(flies) + ')'); row('', 'trees only', 'their beds', 'beds to ' + BEDS, 'and watered');
+const mira = TREES.filter(t => t.world === 'mira'), of = (list, n) => list.map(t => [t, n / list.length]), full = ORCHARD.most, hands = (trees, beds, dry) => handwork(TOOLS, { beds, dry, trees });
+for (const [name, list, n] of [['no tree', mira, 0], ...mira.map(t => [full + ' ' + t.name, [t], full]), [full + ' trees, of each a third', mira, full], ['40 trees, of each a third', mira, 40], [BEDS / 4 + ' trees, of each a third', mira, BEDS / 4]]) row(name, k0(hands(of(list, n), 0, 0)), k0(hands([], 4 * n, 4 * n)), k0(hands(of(list, n), BEDS - 4 * n, BEDS - 4 * n)), k0(hands(of(list, n), BEDS - 4 * n, 0)));
+const dearest = TREES.reduce((a, t) => dayOf(t) > dayOf(a) ? t : a), whole_ = hands([[dearest, full]], 0, 0);
+
 // ── the rules ──
 const befriended = help => { HELP = help; const l = PLAYERS.map(play); HELP = NOBODY; return l; }, helped = befriended(GIFTS), slower = (l, i) => (l[0].marks[i + 2].t - claimed(l[0])) / (l[2].marks[i + 2].t - claimed(l[2]));
 for (const [name, l] of [['every friend\'s gifts, without the trader\'s prices', helped], ['every friend there is, the trader\'s prices with them', befriended(ALL)]]) { title('With ' + name + ': own work an hour, hours from the first claim to each stage'); l.forEach((r, i) => row(r.p.id, k0(r.marks[0].i.own), 'was ' + k0(runs[i].marks[0].i.own), ...r.marks.slice(2).map(m => h(m.t - claimed(r))))); row('a flyer\'s hours for one', '', '', ...STAGES.slice(1).map((g, i) => slower(l, i).toFixed(2))); }
@@ -187,6 +199,14 @@ STAGES.forEach((g, i) => { const a = fly.marks[i + 1], b = farm.marks[i + 1]; if
 ck(G.CROPS.every(k => G.SEEDS[k].cost < G.SEEDS[k].n * G.SEEDS[k].sell), 'every crop pays for its seed'); ck(!Object.values(THINGS).some(t => t.gold != null && !(t.gold > 0)), 'nothing is free');
 { const now = career(), was = career(true), late = now.first / was.first, sum10 = now.all / was.all; ck(late <= 1.2, 'the first better ship comes at most a fifth later than with one pay for all jobs (' + now.first.toFixed(2) + ' h, was ' + was.first.toFixed(2) + ')'); ck(Math.abs(sum10 - 1) <= 0.15, 'ten hours of jobs bring what they did, give or take 15 % (' + k0(now.all) + ', was ' + k0(was.all) + ')');
   const by = Object.keys(G.bands).map(d => mid(G.bands[d])); ck(by.every((m, i) => !i || m > by[i - 1]), 'a more dangerous job pays more'); }
+// every world has its three, every field is there, no id or fruit twice; then what the plan asks of the numbers
+{ const WORLDS = ['mira', 'dusk', 'cinder', 'sorn', 'vesper', 'selene'], AIM = { early: [1.25, 5, 2], steady: [1.5, 8, 3], rare: [1.8, 14, 5] }, whole = v => Number.isInteger(v) && v > 0, colour = v => Number.isInteger(v) && v >= 0 && v <= 0xffffff;
+  ck(TREES.length === 18 && WORLDS.every(w => TREES.filter(t => t.world === w).map(t => t.use).join() === 'early,steady,rare'), 'every world has an early, a steady and a rare fruit tree');
+  const lacks = TREES.filter(({ id, name, fruit, line, sapling, days, every, n, sell, thirsty, look: L }) => !(id && name && line && fruit.length === 2 && fruit.every(Boolean) && [sapling, days, every, n, sell, L.fruit.n].every(whole) && typeof thirsty === 'boolean' && L.crown && L.tall > 0 && L.wide > 0 && L.fruit.r > 0 && L.fruit.shape && L.leaf.length === 3 && [...L.leaf, L.bark, L.bloom, L.fruit.c, L.fruit.c2].every(colour)));
+  ck(!lacks.length, 'every field of every fruit tree is there' + lacks.map(t => ', not: ' + t.id).join('')); const fruits = TREES.map(t => t.fruit[0]); ck(new Set(TREES.map(t => t.id)).size === 18 && new Set([...fruits, ...Object.keys(G.SEEDS), ...Object.keys(G.GOODS)]).size === 18 + Object.keys(G.SEEDS).length + Object.keys(G.GOODS).length, 'no fruit tree and no fruit has the name of another good');
+  ck(WORLDS.every(w => new Set(TREES.filter(t => t.world === w).map(t => t.look.crown)).size === 3), 'the three of a world have three outlines');
+  for (const use in AIM) { const l = TREES.filter(t => t.use === use), q = l.map(beside), [aim, days, every] = AIM[use]; ck(l.every(t => t.days === days && t.every === every) && q.every(v => Math.abs(v / aim - 1) <= 0.15), use + ' fruit trees give about ' + aim + ' times their 4 beds (' + Math.min(...q).toFixed(2) + ' to ' + Math.max(...q).toFixed(2) + ')'); }
+  ck(whole_ <= flies, 'a whole orchard by hand, ' + full + ' of the dearest tree, earns no more than the best ship (' + k0(whole_) + ' against ' + k0(flies) + ')'); }
 const all = new Set(runs.flatMap(r => [...r.bought])); ck(Object.keys(THINGS).every(k => all.has(k)), 'every thing is bought by somebody' + Object.keys(THINGS).filter(k => !all.has(k)).map(k => ', not: ' + k).join(''));
 for (const k in less) { const most = THINGS[k].luxury ? 40 : 10; ck(less[k].back > 0 && less[k].back <= most, THINGS[k].name + ' is worth its power: back within ' + most + ' h (' + h(less[k].back) + ')'); }
 { const most = Math.max(...alone), best = Math.max(...mixes); ck(best >= most, 'no area of one kind alone beats a mixed one (' + k0(most) + ' against ' + k0(best) + ')'); ck(trade > five && trade < 1.5 * five, 'a town beside farms earns more than farms alone, and not half as much again (' + k0(trade) + ' against ' + k0(five) + ')'); }
