@@ -4536,12 +4536,12 @@ const CharRig = (() => {
     const nx = ceil((b[3] - x0) / c) + 2, ny = ceil((b[4] - y0) / c) + 2, nz = ceil((b[5] - z0) / c) + 2, sx = 1, sy = nx, sz = nx * ny;
     const D = new Float32Array(nx * ny * nz), V = new Int32Array(nx * ny * nz).fill(-1);
     // sample in 4-cell blocks; a block whose centre is far from the surface needs no detail
-    for (let k = 0; k < nz; k += 4, yield) for (let j = 0; j < ny; j += 4) for (let l = 0; l < nx; l += 4) {
+    for (let k = 0; k < nz; k += 4) for (let j = 0; j < ny; j += 4, yield) for (let l = 0; l < nx; l += 4) {
       const m = f(x0 + (l + 1.5) * c, y0 + (j + 1.5) * c, z0 + (k + 1.5) * c), far = abs(m) > c * 5.5, k1 = min(nz, k + 4), j1 = min(ny, j + 4), l1 = min(nx, l + 4);
       for (let a = k; a < k1; a++) for (let b1 = j; b1 < j1; b1++) for (let d = l, i = l + b1 * sy + a * sz; d < l1; d++, i++) D[i] = far ? m : f(x0 + d * c, y0 + b1 * c, z0 + a * c);
     }
     const base = out.pos.length / 3, e = c * 0.08;
-    for (let k = 0; k < nz - 1; k++, k % 3 || (yield)) for (let j = 0; j < ny - 1; j++) for (let l = 0; l < nx - 1; l++) {
+    let snaps = 0; for (let k = 0; k < nz - 1; k++, k % 3 || (yield)) for (let j = 0; j < ny - 1; j++) for (let l = 0; l < nx - 1; l++) {
       const i = l + j * sy + k * sz; let m = 0, n = 0, px = 0, py = 0, pz = 0;
       for (let q = 0; q < 8; q++) if (D[i + (q & 1) * sx + (q >> 1 & 1) * sy + (q >> 2) * sz] < 0) m |= 1 << q;
       if (m === 0 || m === 255) continue;
@@ -4549,7 +4549,7 @@ const CharRig = (() => {
         const A = D[i + (q & 1) * sx + (q >> 1 & 1) * sy + (q >> 2) * sz], w = q | a, B = D[i + (w & 1) * sx + (w >> 1 & 1) * sy + (w >> 2) * sz], t = A / (A - B);
         px += (q & 1) + (a === 1 ? t : 0); py += (q >> 1 & 1) + (a === 2 ? t : 0); pz += (q >> 2) + (a === 4 ? t : 0); n++;
       }
-      let X = x0 + (l + px / n) * c, Y = y0 + (j + py / n) * c, Z = z0 + (k + pz / n) * c, gx = 0, gy = 1, gz = 0;
+      if (++snaps % 60 === 0) yield; let X = x0 + (l + px / n) * c, Y = y0 + (j + py / n) * c, Z = z0 + (k + pz / n) * c, gx = 0, gy = 1, gz = 0;
       for (let it = 0; it < 3; it++) {                             // tetrahedral gradient, two snaps, then the normal
         const A = f(X + e, Y - e, Z - e), B1 = f(X - e, Y - e, Z + e), C1 = f(X - e, Y + e, Z - e), D1 = f(X + e, Y + e, Z + e);
         gx = (A - B1 - C1 + D1) / (4 * e); gy = (C1 + D1 - A - B1) / (4 * e); gz = (B1 + D1 - A - C1) / (4 * e);
@@ -4559,7 +4559,7 @@ const CharRig = (() => {
       const gl = hypot(gx, gy, gz) || 1; V[i] = out.pos.length / 3; out.pos.push(X, Y, Z); out.nrm.push(gx / gl, gy / gl, gz / gl);
     }
     const quad = (a, b2, c2, d, flip) => { if (a < 0 || b2 < 0 || c2 < 0 || d < 0) return; flip ? out.idx.push(a, c2, b2, a, d, c2) : out.idx.push(a, b2, c2, a, c2, d); };
-    for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let l = 1; l < nx - 1; l++) {
+    for (let k = 1; k < nz - 1; k++, k % 8 || (yield)) for (let j = 1; j < ny - 1; j++) for (let l = 1; l < nx - 1; l++) {
       const i = l + j * sy + k * sz, s = D[i] < 0;
       if (s !== D[i + sx] < 0) quad(V[i - sy - sz], V[i - sz], V[i], V[i - sy], !s);
       if (s !== D[i + sy] < 0) quad(V[i - sx - sz], V[i - sx], V[i], V[i - sz], !s);
@@ -4577,7 +4577,7 @@ const CharRig = (() => {
       const base = yield* meshPart(p, (p.cell || 0.016) / detail, out), n = out.pos.length / 3, flat = typeof p.c === 'number' ? hex(p.c) : null, pb = p.s.b;
       S = solid.filter(e => e[0].every((v, i) => i < 3 ? v < pb[i + 3] + 0.13 : v > pb[i - 3] - 0.13)); yield;
       for (let i = base; i < n; i++) {
-        if ((i - base) % 200 === 199) yield;
+        if ((i - base) % 60 === 59) yield;
         const x = out.pos[i * 3], y = out.pos[i * 3 + 1], z = out.pos[i * 3 + 2], a = out.nrm[i * 3], b = out.nrm[i * 3 + 1], c = out.nrm[i * 3 + 2];
         let o = 0; for (const [d, w] of [[0.012, 0.3], [0.03, 0.3], [0.065, 0.24], [0.12, 0.16]]) o += w * clamp(1 - near(x + a * d, y + b * d, z + c * d, d) / d, 0, 1);
         const C = flat || p.c(x, y, z); col.push(C[0] * 255, C[1] * 255, C[2] * 255, 255 * clamp(1 - o * 1.05, p.ao || 0.12, 1));

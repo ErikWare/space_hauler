@@ -1779,13 +1779,13 @@ const OVERWORLD = (() => {
     const p = w.player; let near = null; for (const [b, d] of w.doors || []) { const q = HallRig.before(d, p.x / T, p.y / T, p.vx, p.vy); if (q.far < (near ? near.far : p.act && p.act.ent === b ? NEXT : BY)) near = { b, ...q }; }
     if (!near || w.fadeDir || w.dlg || w.scene) { w.pushed = 0; if (!near && w.ahead && !w.fadeDir) { w.ahead = null; RoomRig.forget(); } return false; }
     w.pushed = steered && near.into ? (w.pushed || 0) + dt : 0; if (w.pushed > PUSH) { w.pushed = 0; enterInterior(w, w.state, near.b); return true; }
-    if (w.sculpt || !rigged()) return false; if (!idle) return true; const id = roomNow(w, near.b); if (w.ahead !== id) HallRig.keep([w.ahead = id]);
-    return !!(RoomRig.prepareStep(id, w.key, picScale(), ROOMY * idle) || CharRig.prepareStep(looksIn(w, near.b), ROOMY * idle));
+    if (w.sculpt || !rigged()) return false; if (!idle || near.b.id === 'farmhouse' && !scouted(w, spare(ROOMY * idle) - 4)) return true; const id = roomNow(w, near.b); if (w.ahead !== id) { HallRig.keep([w.ahead = id]); return true; }   // to say what is in it is enough for one tick
+    return !!(RoomRig.prepareStep(id, w.key, picScale(), spare(ROOMY * idle)) || CharRig.prepareStep(looksIn(w, near.b), spare(ROOMY * idle)));
   }
   function tickWays(steered, busy) {
     const p = w.player, { ways = {} } = w.room.plan.def, x = p.x / T, y = p.y / T, id = Object.keys(ways).find(k => !ways[k].asks && beyond(ways[k].at, x, y) <= 0);
     if (w.shut && (!ways[w.shut] || beyond(ways[w.shut].at, x, y) > 1.5 || !(steered || p.path))) w.shut = null;
-    if (id && id !== w.shut && !w.fadeDir && !w.dlg && !w.scene) goThrough(id); else if (!id && !w.fadeDir && !busy && idle && !HallLight.warm() && ((topOf(w).areas.next || {}).soon || !tickFolk(3 * idle))) tickAhead(3 * idle);
+    if (id && id !== w.shut && !w.fadeDir && !w.dlg && !w.scene) goThrough(id); else if (!id && !w.fadeDir && !busy && idle && !HallLight.warm() && ((topOf(w).areas.next || {}).soon || !tickFolk(spare(3 * idle)))) tickAhead(spare(5 * idle));
   }
   const wayOf = (world, e) => areaOf(world) && (world.room.plan.def.ways || {})[e.id];
   function goThrough(id) { const from = w; Object.assign(w, { fade: 0, fadeDir: 1, swift: true, fadeMsg: '', afterFade: () => pass(from, from.room.plan.def.ways[id]) }); }
@@ -1797,8 +1797,8 @@ const OVERWORLD = (() => {
     const now = A.next && ways[A.next.way] ? A.next.way : null; let best = w.trip ? LandAreas.way(A.L, q.area, w.trip.area, id => visited(top, id), top.sv) : ids.reduce((a, b) => far(b) < far(a) ? b : a); if (!best) return; if (now && !w.trip && far(best) > far(now) - NEARER) best = now;
     if (best !== now || A.next.id !== ways[best].to) { const id = ways[best].to, old = id === A.L.home ? top : A.worlds.get(id); A.next = { id, way: best, plan: old && old.room.plan }; for (const k of [...A.worlds.keys()]) if (k !== id && k !== q.area && k !== A.L.home) leaveBehind(A, k); LandRig.forget(q.plan, ...(A.next.plan ? [A.next.plan] : [])); }
     const N = A.next, soon = far(best) < SOON + (N.soon ? 5 : 0); if (N.soon !== soon) { N.soon = soon; N.ready = false; const r = !soon && N.plan && LandRig.ready(N.plan); if (r) r.shrink(0, 0, 0, 0); } if (N.ready) return; const t0 = performance.now(), late = () => performance.now() - t0 > ms;
-    if (!N.plan) { N.run = N.run || LandRig.planning(defOf(top, N.id), standingAway(top, N.id)); do { const r = N.run.next(); if (r.done) { N.plan = r.value; N.run = null; } } while (!N.plan && !late()); if (!N.plan || late()) return; }
-    if (N.id !== A.L.home && !A.worlds.has(N.id)) { A.worlds.set(N.id, areaWorld(top, N.id, N.plan)); return; }
+    if (!N.plan) { N.run = N.run || LandRig.planning(defOf(top, N.id), standingAway(top, N.id)); do { const r = N.run.next(); if (r.done) { N.plan = r.value; N.run = null; } } while (!N.plan && !late()); return; }
+    if (N.id !== A.L.home && !A.worlds.has(N.id)) { if (ms < 4 * idle && (N.wait = (N.wait || 0) + 1) < 20) return; A.worlds.set(N.id, areaWorld(top, N.id, N.plan)); return; }
     const k = Math.min(1, closer(N.plan)), z = N.plan.zoom * k, [ax, ay] = N.plan.def.ways[ways[N.way].into].out; if (!rigged() || !LandRig.prepareStep(N.plan, picScale() * N.plan.zoom, ms, soon ? CONFIG.W / z : 0, CONFIG.H / z, { x: ax, y: ay }, k * ROUGH)) N.ready = true;
   }
   // Out of reach: what can be made again goes, so that a long walk weighs no more than a short one.
@@ -1860,7 +1860,7 @@ const OVERWORLD = (() => {
   // ── how often open land is drawn ──
   // tick() runs with every frame of the screen, a picture is drawn when it is due: 30 a second while anybody walks or anything
   // happens, 12 while only water, smoke and breath move, 15 while others walk and it is seen from far off. Whoever owns the canvas asks before wiping it. Elsewhere always.
-  const LIVELY = 1000 / 30, QUIET = 1000 / 12, STROLL = 1000 / 15, EARLY = 5; let drawnLast = -1e9, idle = 1;   // ms; EARLY: a frame of the screen this much too soon will do
+  const LIVELY = 1000 / 30, QUIET = 1000 / 12, STROLL = 1000 / 15, EARLY = 5, FULL = 11; let drawnLast = -1e9, idle = 1, began = 0; const spare = ms => Math.min(ms, FULL - (performance.now() - began));   // ms; EARLY: a frame of the screen this much too soon will do; FULL: once a tick has taken this long what can wait does wait (spare)
   // idle: how much of what can wait (people, rooms, ground and areas to come) is done with this frame: 0 in one that is drawn, twice as much in one that is not, 1 where every one is drawn.
   function due(t) {
     if (w && w.room && w.fade >= 1 && w.sculpt) { if (w.dark) { idle = 2.5; return false; } w.dark = true; idle = 0; return true; }   // the dark is drawn once, then all time goes to what comes after it
@@ -2019,12 +2019,18 @@ const OVERWORLD = (() => {
     const at = b.id === 'farmhouse' && world.sv.home && world.sv.home.at; if (!at || !at.door && !at.roof) return id; const { PIECES } = LandPieces, [door, roof] = ['door', 'roof'].map(k => at[k] && FURNISHING.COLOURS[at[k][0]][1]), name = [id, world.key, door || '', roof || ''].join('|');
     if (!PIECES[name]) PIECES[name] = { ...PIECES[id], model: BldgRig.painted(LandPieces.modelOf(id, 0, world.key), door, roof, FURNISHING.ALSO[world.key]) }; return name;
   }
-  function placesOf(world, more) {
-    const top = topOf(world), b = { ...top.byId.farmhouse, ...more }, [q] = LandAreas.stand(b, top.def.set, { ...b.turned }), [kind, seed] = TOWN_ROOMS.every.farmhouse[top.sv.house - 1]; return InsideRig.places(kind, { seed, turn: turnOf(b), building: LandPieces.modelOf(q.id, 0, top.key) });
+  function houseOf(world, more) {
+    const top = topOf(world), b = { ...top.byId.farmhouse, ...more }, [q] = LandAreas.stand(b, top.def.set, { ...b.turned }), [kind, seed] = TOWN_ROOMS.every.farmhouse[top.sv.house - 1]; return [kind, { seed, turn: turnOf(b), building: LandPieces.modelOf(q.id, 0, top.key) }];
+  }
+  const placesOf = (world, more) => InsideRig.places(...houseOf(world, more)), SMALL = { model: null }, movesOver = world => { const { sv } = world, H = sv.home; return !!H && !H.grown && sv.house > 1 && topOf(world).byId.farmhouse.small; };
+  // Its places take up to 80 ms to look for: done a little at a time while he comes to the door, in steps of up to 7 ms at a slow phone's pace. True once they are known.
+  function scouted(world, ms) {
+    const { sv } = world, t0 = performance.now(); if (!sv.home || world.scouted === sv.house) return true; const run = world.scout = world.scout || (function* () { const { house } = sv; if (movesOver(world)) yield* InsideRig.scout(...houseOf(world, SMALL)); yield* InsideRig.scout(...houseOf(world)); return house; })();
+    do { const r = run.next(); if (r.done) { world.scout = null; world.scouted = r.value; } } while (world.scout && performance.now() - t0 < ms); return !world.scout;
   }
   // His home as it is now. One furnished while the house outside stayed small (no `grown`) moves over the first time he comes to its door.
   function homeNow(world) {
-    const { sv } = world, H = sv.home; if (H && !H.grown && sv.house > 1 && topOf(world).byId.farmhouse.small) { const by = moveHome(world, placesOf(world, { model: null })); if (by) say(by, '#ffd24a', 4); } return H;
+    const H = world.sv.home; if (movesOver(world)) { const by = moveHome(world, placesOf(world, SMALL)); if (by) say(by, '#ffd24a', 4); } return H;
   }
   // All he has at home into the house as it stands now, out of the one with the places `was`. Says what found no place there.
   function moveHome(world, was) {
@@ -3138,7 +3144,7 @@ const OVERWORLD = (() => {
     }
     const p = w.player, far = (n) => Math.hypot(n.x - p.x, n.y - p.y), black = w.fadeDir < 0 && w.fade >= 1;
     const list = [CharRig.LOOKS.hero, ...w.npcs.slice().sort((a, b) => far(a) - far(b)).map(n => n.look), ...(w.host && !w.host.land ? toolsOf(w.host.folk) : ['stool', 'lantern', 'hoe', 'chop', 'mine', 'water', 'pick', 'carry'])];   // first what those who sit or carry a light are seen with
-    const ms = room ? ROOMY * idle : black || w.host || w.areas && !CharRig.ready(CharRig.LOOKS.hero) ? 8 : 3 * idle; if (ms && !CharRig.prepareStep(list, ms)) w.sculpt = false;
+    const ms = room ? ROOMY * idle : black || w.host || w.areas && !CharRig.ready(CharRig.LOOKS.hero) ? 8 * Math.min(1, idle) : 3 * idle; if (ms && !CharRig.prepareStep(list, ms)) w.sculpt = false;
   }
   // Buildings with a `model` are pictures from bldg_rig.js, anchored on the front edge of the door tile; the
   // sprite is the fallback. Their lit windows go on a layer of their own, painted in the same order as the
@@ -4071,7 +4077,7 @@ const OVERWORLD = (() => {
 
   // ── tick ─────────────────────────────────────────────────────────────────
   function tick(dt, s) {
-    if (!w) return;
+    if (!w) return; began = performance.now();
     dt = Math.min(dt, 0.05);
     const sv = w.sv, p = w.player;
     w.dayT += dt; tickWork(w, dt);
@@ -4099,7 +4105,7 @@ const OVERWORLD = (() => {
       input.mapToggle = false; input.landEdge = false;
     }
     const land = hallOf(w), wide = !!land && !!land.plan.gaze; if (wide) { zoomTgt = zoomOf(land); if (isOpen() && land.pics.r) land.pics.r.fit(closer(land.plan) < 1 ? zoomTgt / land.plan.zoom : 1); }
-    if (wide && isOpen() && land.pics.r && idle) land.pics.r.ahead(2 * idle);
+    if (wide && isOpen() && land.pics.r && idle) land.pics.r.ahead(spare(2 * idle));
     cam.z += (zoomTgt - cam.z) * Math.min(1, dt * (wide && !cam.quick ? 3 : 8)); if (Math.abs(zoomTgt - cam.z) < 0.002) { cam.z = zoomTgt; cam.quick = false; }
     // time
     if (!w.host && !w.build && !w.dlg && !w.journal && !w.bigMap && !w.fadeDir && !w.scene && !(w.vault && w.vault.end != null)) { const t0 = sv.time, R = ruleOf(w); sv.time += w.lapse ? Math.min(LAPSE * dt, BEDTIME - t0) : dt / hourAt(t0); if (w.lapse && sv.time >= BEDTIME) { w.lapse = false; say('The lamps are lit.', '#ffd98a'); } if (R && t0 < R.noon && sv.time >= R.noon) noonDry(w); if (sv.time >= DAY_END) { sv.time = DAY_END - 0.01; if (!w.hail) { w.fade = 0; w.fadeDir = 1; w.fadeMsg = 'Midnight…'; w.afterFade = () => { newDay(w, false); w.fadeDir = -1; }; } } }
