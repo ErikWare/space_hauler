@@ -106,7 +106,7 @@ const OVERWORLD = (() => {
     berry: { name: 'Berries', sell: 4, em: '🫐' },
     ore: { name: 'Ore', sell: 16, em: '⛏️' }, crystal: { name: 'Crystal', sell: 30, em: '💎' },
     power_core: { name: 'Power Core', sell: 0, em: '🔋' },   // quest item, not for sale
-    sprinkler: { name: 'Sprinkler', sell: 0, em: '💦' }, lantern: { name: 'Bed Lantern', sell: 0, em: '🏮' }, dome: { name: 'Dome', sell: 0, em: '🫧' },   // PIECES: set among the beds, not for sale
+    sprinkler: { name: 'Sprinkler', sell: 0, em: '💦' }, sprinkler_big: { name: 'Large Sprinkler', sell: 0, em: '⛲' }, lantern: { name: 'Bed Lantern', sell: 0, em: '🏮' }, dome: { name: 'Dome', sell: 0, em: '🫧' },   // PIECES: set among the beds, not for sale
   };
   // Barn animals, one species a world, drawn by animal_rig.js. top: px from feet to the bubble; lamp: px its own light reaches at night. One native crop a day gives one product the next morning.
   // The product sells for a little more than the dearest native crop, so feeding always beats selling the feed (selfTest "barn").
@@ -127,7 +127,8 @@ const OVERWORLD = (() => {
   const LEVELS = { 2: { ore: 6, crystal: 2, credits: 150 }, 3: { ore: 8, crystal: 4, credits: 400 } };
   // What is bought at the forge and set among the beds with the Hand: sv[at] = {tile: 1}, the tile being the middle one. reach: beds each way; solid: takes up its bed and blocks the way.
   const PIECES = {
-    sprinkler: { at: 'sprinklers', reach: 1, solid: true, cost: (({ gold, ore, crystal }) => ({ ore, crystal, credits: gold }))(BUILDINGS.THINGS.sprinkler) },
+    sprinkler: { at: 'sprinklers', reach: 1, solid: true, waters: 1, cost: (({ gold, ore, crystal }) => ({ ore, crystal, credits: gold }))(BUILDINGS.THINGS.sprinkler) },
+    sprinkler_big: { at: 'bigsprinklers', reach: 2, solid: true, waters: 1, cost: { ore: 24, crystal: 12, credits: 1200 } },   // dearer for each bed than the small one, which stays the better at an edge
     lantern:   { at: 'lanterns',   reach: 2, solid: true, cost: { wood: 4, credits: 80 },   gives: 'lights 24 beds',  about: 'It lights the beds up to two away, and lit crops grow at full speed.' },
     dome:      { at: 'domes',      reach: 1,              cost: { stone: 6, credits: 120 }, gives: 'covers 3×3 beds',        about: 'It covers 3×3 beds, and crops grow under it.' },
   };
@@ -457,14 +458,14 @@ const OVERWORLD = (() => {
         const dx = ox - oox, dy = oy - ooy;
         const mapI = i => { const x = i % omw + dx, y = Math.floor(i / omw) + dy; return inMap(x, y) ? idx(x, y) : -1; };
         if (Array.isArray(sv.tilled)) sv.tilled = sv.tilled.filter(Number.isInteger).map(mapI).filter(i => i >= 0);
-        for (const f of ['crops', 'sprinklers', 'lanterns', 'domes']) if (isObj(sv[f])) { const nc = {}; for (const k of Object.keys(sv[f])) { const ni = mapI(+k); if (ni >= 0) nc[ni] = sv[f][k]; } sv[f] = nc; }
+        for (const f of ['crops', 'sprinklers', 'bigsprinklers', 'lanterns', 'domes']) if (isObj(sv[f])) { const nc = {}; for (const k of Object.keys(sv[f])) { const ni = mapI(+k); if (ni >= 0) nc[ni] = sv[f][k]; } sv[f] = nc; }
         const mapId = id => { const m = /^n_(\d+)_(\d+)$/.exec(id); return m ? 'n_' + (+m[1] + dx) + '_' + (+m[2] + dy) : id; };
         for (const f of ['gone', 'hits']) if (isObj(sv[f])) { const o = {}; for (const k of Object.keys(sv[f])) o[mapId(k)] = sv[f][k]; sv[f] = o; }
       }
       sv.mw = MW; sv.mh = MH; sv.ox = ox; sv.oy = oy; }
     const def = { day: 1, time: DAY_START + 2, can: CAN_HOLDS[0], weather: 'clear' };
     for (const k of Object.keys(def)) if (typeof sv[k] !== typeof def[k] || (typeof sv[k] === 'number' && !isFinite(sv[k]))) sv[k] = def[k];
-    for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats', 'plots', 'marks', 'sprinklers', 'lanterns', 'domes', 'chest', 'town', 'told']) if (!isObj(sv[k])) sv[k] = {};
+    for (const k of ['crops', 'gone', 'quests', 'inv', 'flags', 'hits', 'chat', 'friend', 'talked', 'gifted', 'stats', 'plots', 'marks', 'sprinklers', 'bigsprinklers', 'lanterns', 'domes', 'chest', 'town', 'told']) if (!isObj(sv[k])) sv[k] = {};
     const L = sv.last; if (!isObj(L) || !(L.t >= 0) || !['seen', 'hold', 'often'].every(k => isObj(L[k])) || !Array.isArray(L.hulls)) delete sv.last; sv.news = Array.isArray(sv.news) ? sv.news.filter(q => isObj(q) && NEIGHBOURS.SHARED[q.k] && q.b > 0 && q.n > 0).slice(0, NEWS) : [];
     for (const k in sv.told) if (!Array.isArray(sv.told[k])) delete sv.told[k];
     if (!isObj(sv.bond)) sv.bond = {}; for (const k in sv.bond) if (!isObj(sv.bond[k])) delete sv.bond[k];

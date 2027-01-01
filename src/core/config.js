@@ -435,6 +435,7 @@ const CONFIG = {
     krag: { innerR: 27000, outerR: 65000 },
     nox:  { innerR: 65000, outerR: 85000 },
   },
+  homeGround: { beds: 48, most: 336, gold: [1500, 4000, 10000, 20000, 35000, 50000] },   // the field at home: every step lets so many beds more be dug, for so much gold (game/overworld.js)
   jumpGates: { mira: 10000, selene: 20000, dusk: 35000, sorn: 50000, cinder: 60000, vesper: 75000 },   // gold to fix the gate of each world, by the flight from Mira (game/overworld.js)
   tradeNetworkBonus: 10000,
   // ---- planets (rendering; gravity in gravZone×r; ring ore = +50%) ----
