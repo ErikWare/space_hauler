@@ -183,7 +183,7 @@ Both kinds: count `CURRENT_PROJECT_VERSION` up, make the web part (below), `xcod
 
 A build goes to review as it was uploaded, so never pick a test build for a store version.
 
-1. Upload `ios/space_hauler/build/ipa-release/space_hauler.ipa` with **Transporter** or Xcode Organizer.  
+1. Upload: `xcodebuild -exportArchive` as above, with `ios/space_hauler/build/ExportOptions-upload.plist`. Last sent: 1.1.0 build 11, 2026-12-31 21:39.  
 2. Wait for processing (minutes).  
 3. In the page of that version → **Build** → select the new build.  
 4. Complete missing listing fields above → **Add for Review** or **Save** for TestFlight-only.
