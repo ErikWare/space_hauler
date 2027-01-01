@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Orchard test</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0705; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  nav { position: fixed; left: 0; right: 0; top: env(safe-area-inset-top); display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; }
+  nav button { flex: 1 0 28%; height: 44px; border: 0; border-radius: 10px; background: rgba(12,12,16,.82); color: #f0dfbb; font: 600 14px -apple-system, sans-serif; }
+  nav button.on { background: #ffd98a; color: #1a1f28; }
+  #plain { position: fixed; inset: 0; display: none; place-items: center; padding: 24px; text-align: center; color: #f0dfbb; font: 500 16px/1.4 -apple-system, sans-serif; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Rows of fruit trees to walk among"></canvas>
+<nav></nav>
+<div id="plain">This page needs WebGL 2, which this browser has not switched on.</div>
+<script>
+const HEADLESS = false, CONFIG = { W: 390, H: 700, EDGE: { l: 0, r: 0, t: 0, b: 0 } }, input = { ax: 0, ay: 0, dock: false }, FACES = { /*FACES*/ };
+const GAME = { state: { credits: 1000, seedBag: {}, planetCargo: {} } }, WRIST = { isOpen: () => false, close() {}, toggle() {} };
+</script>
+<!--SOURCES-->
+<script>
+// Three rows, a kind each, from sapling to fruit; before them 40 trees in rows, and for the size two trees of the land and the hero.
+const S = GAME.state, canvas = document.getElementById('game'), ctx = canvas.getContext('2d', { alpha: false }), nav = document.querySelector('nav'), ROWS = ['early', 'steady', 'rare'];
+const WILD = { mira: ['oak', 'birch'], dusk: ['frost_oak', 'pine'], cinder: ['ember_tree', 'thorn'], sorn: ['acacia', 'palm'], vesper: ['jungle', 'crystal_tree'], selene: ['bone_tree', 'lichen'] };
+function land(world, bare) {
+  const w = 34, h = 40, things = [], kinds = ROWS.map(use => ORCHARD.TREES.find(t => t.world === world && t.use === use)), put = (t, state, x, y) => t && things.push([OrchardRig.pieceOf(t.id, state), x, y]);
+  if (!bare) { kinds.forEach((t, j) => OrchardRig.STATES.forEach((state, i) => put(t, state, 8 + i * 3, 6 + j * 3))); for (let j = 0; j < 8; j++) for (let i = 0; i < 5; i++) put(kinds[j % 3], i === 4 ? 'blossom' : 'fruit', 9 + i * 2, 18 + j * 2); WILD[world].forEach((id, i) => things.push([id, 5, 5 + i * 3])); }
+  const rows = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => x > 8 && x < 19 && y > 16 && y < 33 ? 'f' : '.').join(''));
+  return { id: 'orchard_' + world + (bare ? '_bare' : ''), world, seed: 3, w, h, rim: 8, sight: [-6, -6, w + 6, h + 6], rows, streams: [], paths: [], things, woods: [], ways: {}, start: { x: 14, y: 15, turn: 0.8 } };
+}
+let world = new URLSearchParams(location.search).get('world') || 'mira';
+const host = (bare, start = { x: 14, y: 15, turn: 0.8 }) => ({ land: land(world, bare), title: ['Orchard test', () => {}], folk: [], places: {}, beds: [], mark: () => null, use() {}, talk() {}, leave() {}, start });
+function show(id) { world = id; OVERWORLD.visit(S, host()); for (const b of nav.children) b.className = b.id === id ? 'on' : ''; }
+for (const id of Object.keys(WILD)) { const b = document.createElement('button'); b.id = id; b.textContent = id[0].toUpperCase() + id.slice(1); b.onclick = () => show(id); nav.append(b); }
+
+let sx = 1, sy = 1;
+function fit() { const dpr = Math.min(2, devicePixelRatio || 1), k = Math.min(innerWidth, innerHeight) / 390; CONFIG.W = Math.round(innerWidth / k); CONFIG.H = Math.round(innerHeight / k); canvas.width = Math.round(innerWidth * dpr); canvas.height = Math.round(innerHeight * dpr); sx = canvas.width / CONFIG.W; sy = canvas.height / CONFIG.H; }
+canvas.addEventListener('pointerdown', e => OVERWORLD.tap(e.clientX / innerWidth * CONFIG.W, e.clientY / innerHeight * CONFIG.H, S));
+const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, down = new Set(), steer = () => { input.ax = input.ay = 0; for (const k of down) { input.ax += KEYS[k][0]; input.ay += KEYS[k][1]; } };
+addEventListener('keydown', e => { if (KEYS[e.code]) { down.add(e.code); steer(); e.preventDefault(); } }); addEventListener('keyup', e => { down.delete(e.code); steer(); });
+const DEMO = window.DEMO = { held: false, last: 0, show, bare(start) { OVERWORLD.visit(S, host(true, start)); }, at(start) { OVERWORLD.visit(S, host(false, start)); }, step: dt => OVERWORLD.tick(dt, S),
+  paint() { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0b0c09'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.setTransform(sx, 0, 0, sy, 0, 0); OVERWORLD.draw(ctx, S); } };
+function frame(t) { requestAnimationFrame(frame); const dt = Math.min(0.05, (t - DEMO.last) / 1000 || 0.016); DEMO.last = t; if (DEMO.held) return; const due = OVERWORLD.due(t); DEMO.step(dt); if (due) DEMO.paint(); }
+if (!RoomRig.available()) document.getElementById('plain').style.display = 'grid'; else { addEventListener('resize', fit); fit(); show(world); requestAnimationFrame(frame); }
+</script>
+</body>
+</html>
