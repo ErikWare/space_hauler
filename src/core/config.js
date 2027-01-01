@@ -435,7 +435,6 @@ const CONFIG = {
     krag: { innerR: 27000, outerR: 65000 },
     nox:  { innerR: 65000, outerR: 85000 },
   },
-  warpGateCosts: [500, 800, 1200, 2000, 4000, 8000, 14000, 20000],
   jumpGates: { mira: 10000, selene: 20000, dusk: 35000, sorn: 50000, cinder: 60000, vesper: 75000 },   // gold to fix the gate of each world, by the flight from Mira (game/overworld.js)
   tradeNetworkBonus: 10000,
   // ---- planets (rendering; gravity in gravZone×r; ring ore = +50%) ----
