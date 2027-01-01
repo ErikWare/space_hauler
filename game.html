@@ -13676,7 +13676,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = LANDS;
           ['camp', 58, 99], ['stump', 60, 100], chest(56, 103), ['lamp', 54, 88], ['tangle', 47, 91, GRAPE], ['glowbush', 60, 103, BERRY], ['glowbush', 50, 101, BERRY], rock(45, 86, 0), gem(59, 86), ['great_tree', 68, 77], ['great_tree', 110, 38], ['great_tree', 144, 84], ['great_tree', 40, 60], ['great_tree', 92, 124], ['great_tree', 26, 96], ['leaf_gate', 97, 9],
           ...row('mossy', [[43, 88], [72, 78], [109, 61], [124, 64], [61, 58]]), ['bench', 110, 69],
           ['jump_gate', 63, 88, { find: { kind: 'gate', id: 'jump_gate', name: 'Jump gate', about: 'Vines climb everything here but this.' } }],   // last: the dice of a thing hang on its place in the list
-          ['sign', 95, 81, { find: { kind: 'sign', id: 'field_sign', field: 1, name: 'Your land' } }],
+          ['sign', 89, 82, { find: { kind: 'sign', id: 'field_sign', field: 1, name: 'Your land' } }],
         ],
         spots: { 0: [[90, 66], [81, 85], [87, 68]], 6: [[66, 92], [70, 90], [58, 91]] },
         clear: [[54, 86, 78, 94], [76, 74, 90, 90], [82, 58, 94, 68], [44, 84, 58, 94], [54, 94, 62, 106]],
@@ -67696,9 +67696,9 @@ const OVERWORLD = (() => {
     for (let at = first; at < rings.length && found < 0; at++) for (const c of rings[at] || []) {
       const cx = c % MW, cy = (c / MW) | 0, gone = cost[c]; if (gone + left(cx, cy) !== at) continue; if (goal.has(c)) { found = c; break; }
       for (const [dx, dy] of steps) {
-        const nx = cx + dx, ny = cy + dy, n = idx(nx, ny), far = gone + (dx && dy ? 7 : 5); if (!walkable(world, nx, ny) || cost[n] <= far || (only && !only(nx, ny))) continue;
+        const nx = cx + dx, ny = cy + dy, n = idx(nx, ny), far = gone + (dx && dy ? 7 : 5); if (!walkable(world, nx, ny) || cost[n] < far || (cost[n] === far && cost[prev[n]] <= gone) || (only && !only(nx, ny))) continue;   // of two ways as long as each other the one that goes straight first
         if (dx && dy && (stemAt(world, cx, cy) || !(walkable(world, nx, cy) && walkable(world, cx, ny))) && !lineClear(world, ...mid(c), ...mid(n))) continue;
-        prev[n] = c; cost[n] = far; const f = far + left(nx, ny); (rings[f] = rings[f] || []).push(n);
+        prev[n] = c; if (cost[n] === far) continue; cost[n] = far; const f = far + left(nx, ny); (rings[f] = rings[f] || []).push(n);
       }
     }
     if (found < 0) {
