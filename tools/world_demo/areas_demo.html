@@ -18788,7 +18788,7 @@ const OVERWORLD = (() => {
   // What each tile is to the hoe: 0 closed, 1 open, 2 open once it is cleared. Worked out when it is asked for, again after every change of what stands there.
   function groundOf(world) {
     if (Object.hasOwn(world, 'dig') && world.dig) return world.dig; const out = world.dig = Uint8Array.from(world.farmable); if (!atHome(world)) return out;
-    const { plan } = world.room, [x0, y0, x1, y1] = homeLand(world), set = (a, b, c, d, v = 0) => { for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) if (inMap(x, y) && !world.farmable[idx(x, y)]) out[idx(x, y)] = Math.min(out[idx(x, y)], v); };
+    const { plan } = world.room, [x0, y0, x1, y1] = homeLand(world), shut = new Uint8Array(out.length), set = (a, b, c, d) => { for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) if (inMap(x, y) && !world.farmable[idx(x, y)]) { out[idx(x, y)] = 0; shut[idx(x, y)] = 1; } };
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inMap(x, y)) { const k = plan.ground(x, y); out[idx(x, y)] = +((k === 'grass' || k === 'dirt') && !plan.road(x, y) && plan.bare(x, y)); }
     const trees = []; for (const e of world.E) {
       if (MOVERS[e.kind] || e.tx == null) continue; const [dx, dy] = doorOf(e); if (e.kind === 'node') { if (!isGone(world, e)) trees.push(idx(e.tx, e.ty)); continue; }
@@ -18797,7 +18797,7 @@ const OVERWORLD = (() => {
     }
     if (world.pen) { const [a, b, c, d] = world.pen.r; set(a - 1, b - 1, c + 1, d + 2); } for (const n of world.npcs) for (const [x, y] of n.def.spots) set(x, y, x, y); for (const { out: [x, y] } of Object.values(plan.def.ways || {})) set(x - 1, y - 1, x + 1, y + 1);
     { const e = world.byId.farmhouse, model = world.def.set + '_house_3', [q] = LandAreas.stand({ ...e, model, ...BldgRig.DEFS[model] }, world.def.set, { ...e.turned }), t = plan.thing(q.id, q.x, q.y, q.o, 0); set(t.x0 - 1, t.y0 - 1, t.x1, t.y1); }   // the house as it is once it has grown
-    for (let i = 0; i < out.length; i++) if (out[i] && plan.solid(i % MW, (i / MW) | 0)) out[i] = 0; for (const i of trees) if (plan.bare(i % MW, (i / MW) | 0) && (world.farmable[i] || inRect([x0, y0, x1, y1], i % MW, (i / MW) | 0) && !plan.road(i % MW, (i / MW) | 0) && ['grass', 'dirt'].includes(plan.ground(i % MW, (i / MW) | 0)))) out[i] = 2;
+    for (let i = 0; i < out.length; i++) if (out[i] && plan.solid(i % MW, (i / MW) | 0)) out[i] = 0; for (const i of trees) if (!shut[i] && plan.bare(i % MW, (i / MW) | 0) && (world.farmable[i] || inRect([x0, y0, x1, y1], i % MW, (i / MW) | 0) && !plan.road(i % MW, (i / MW) | 0) && ['grass', 'dirt'].includes(plan.ground(i % MW, (i / MW) | 0)))) out[i] = 2;
     return out;
   }
   // Whether n by n beds may lie with their first one, back left, on tile i: open ground or beds already.
@@ -19392,7 +19392,8 @@ const OVERWORLD = (() => {
   function lightUp(top, id, tx, ty) { const d = defOf(top, id), size = [MW, MH], m = mapOf(top, id); [MW, MH] = [d.w, d.h]; see(Object.assign(Object.create(top), m, { room: { area: id }, top }), tx, ty, SIGHT); m.seenN = m.seen.reduce((a, b) => a + b, 0); [MW, MH] = size; }
   // What an area's own data lays out to be found, read or worked at: each is a thing of the world like any other.
   function layFinds(top, id, plan, ground, E, byId) {
-    for (const t of plan.finds) { const name = t.o.find.id || 'f_' + id + '_' + t.x0 + '_' + t.y0, e = { id: name, look: t, tx: t.x0, ty: t.y0, solid: true, opened: !!top.sv.flags[name], ...t.o.find, x: t.at.x, y: t.at.y }; if (e.kind === 'thing') e.seats = [0, 1].map(i => t.o.turn ? [t.x0 + 1, t.y0 + i] : [t.x0 + i, t.y0 + 1]);   // the tiles before a bench
+    for (const t of plan.finds) { if (plan.def.own && t.o.find.kind === 'node' && top.farmable[idx(t.x0, t.y0)]) continue;   // the old fields and bought plots are cleared
+      const name = t.o.find.id || 'f_' + id + '_' + t.x0 + '_' + t.y0, e = { id: name, look: t, tx: t.x0, ty: t.y0, solid: true, opened: !!top.sv.flags[name], ...t.o.find, x: t.at.x, y: t.at.y }; if (e.kind === 'thing') e.seats = [0, 1].map(i => t.o.turn ? [t.x0 + 1, t.y0 + i] : [t.x0 + i, t.y0 + 1]);   // the tiles before a bench
       if (t.o.find.kind !== 'node' || !plan.def.sites && !plan.def.own) ground[idx(t.x0, t.y0)] = G.PATH; E.push(e); byId[name] = e; }
   }
   // Small life over an area, in the picture's own px. It settles where nothing stands, nor stands in front: a crown four tiles nearer still covers the spot.
@@ -21650,10 +21651,10 @@ const OVERWORLD = (() => {
     if (low) { g.font = 'bold 13px sans-serif'; const tw = g.measureText(low).width + 24; pill(g, W / 2 - tw / 2, by - 34, tw, 26, low, '#ffb45e'); }
     // hint (the generic one fades out after the first minute on the surface)
     const how = w.vault ? vaultHint() : w.interior || w.hold ? null : { hoe: atHome(w) ? 'Tap open ground to dig · drag from a bed for a row or block' : 'Tap grass to dig · drag from a bed for a row or block', seeds: 'Tap an empty bed, or drag from one to plant a row', can: 'Tap a dry bed, or drag from one to water a row', hand: w.messy ? ruleOf(w).clear : null }[tool];
-    drawHint(g, (w.tip && w.tip.text) || w.hint || how, 'Tap to walk · tap things to use them · drag to steer');
+    drawHint(g, (w.tip && w.tip.text) || w.hint || (w.hold ? 'Tap a bed to see what it reaches there · drag to walk' : how), 'Tap to walk · tap things to use them · drag to steer');
     // morning card
     if (w.card) { const a = Math.min(1, w.card.t * 1.5, (3.2 - w.card.t) * 2); g.globalAlpha = Math.max(0, a); g.font = '13px sans-serif'; const sub = wrapText(g, w.card.sub, W - 32); g.fillStyle = 'rgba(14,18,26,0.55)'; const cy = H * (w.card.at || 0.3); g.fillRect(0, cy, W, 60 + sub.length * 18); g.fillStyle = '#ffd98a'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText(w.card.text, W / 2, cy + 34); g.fillStyle = '#f0eadb'; g.font = '13px sans-serif'; sub.forEach((l, i) => g.fillText(l, W / 2, cy + 58 + i * 18)); g.globalAlpha = 1; }
-    drawZoom(g); drawWayBack(g); drawStick(g);
+    if (!w.hold) drawZoom(g); drawWayBack(g); drawStick(g);
     // toasts (planet draws its own; ForgeHUD is space-only)
     if (typeof toasts !== 'undefined') {
       let ty = MM.y + MM.s + 8;   // below the minimap, so a message can use the full width
@@ -22289,7 +22290,7 @@ const OVERWORLD = (() => {
     // tap = the press; the window listeners feed drag/release.
     tap(sx, sy, s) { press(sx, sy, s); return true; }, drag, release,
     launch(s) { if (w) liftOff(w); },
-    due, drawnAt, _goArea: goArea, _trip: (s, area, tx, ty) => setOut(w, s, area, tx, ty), _world: () => w, _groundOf: groundOf, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _nearest: nearest, _pick: pickEntity, _order: orderAction, _explored: explored, _onMap: onMap, _rects: () => ui ? ui.rects : [], _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
+    due, drawnAt, _goArea: goArea, _trip: (s, area, tx, ty) => setOut(w, s, area, tx, ty), _world: () => w, _groundOf: groundOf, _mostBeds: mostBeds, _rebuild: rebuildSolid, _cam: () => cam, _spot: screenToWorld, _tapAt: tapAt, _findPath: findPath, _nearest: nearest, _pick: pickEntity, _order: orderAction, _explored: explored, _onMap: onMap, _rects: () => ui ? ui.rects : [], _doAction: doAction, _actionFor: actionFor, _newDay: newDay,
 
     selfTest() {
       const fails = [];
