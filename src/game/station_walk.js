@@ -9,10 +9,10 @@
 //   const W = STATION_WALK.create(station, host);
 //   host: { button, title (what a tap on the name does; else it opens the list), hull(), portrait(key), mark(person), use(act, place, whoever stands behind a counter there), talk(npc, person) }
 //   W.enter(s, part, beside)   beside: a place's act, a person's id, or nothing for the part's start
-//   W.ready(part, ms)          works ahead on a part for up to ms; true: it opens at once
+//   W.ready(part, ms, s)       works ahead on a part for up to ms; true: it opens at once. s: the game's state, before the first enter()
 //   W.goTo(target)             walks to { part, act } or { part, id }, through as many doorways as it takes
 //   W.jump(target)             stands beside it at once
-//   W.tick(dt, s)              after OVERWORLD.tick: the doorways one walks into, the way on, the next halls built ahead
+//   W.tick(dt, s)              after OVERWORLD.tick: the doorways one walks into, the way on, the next halls built ahead, and this one anew when it is seen from nearer
 //   W.hush()                   closes the list or a talk; false when nothing was open
 //   W.refit(part, room)       another room in place of that part; who is in it stands at its door again
 //   W.targets()                every part, place and person: [{ part, act or id, name, kind }]
@@ -48,7 +48,7 @@ const STATION_WALK = (() => {
     function open(id, start, going) { const w = OVERWORLD._world(); if (part && isLand(part) && w && w.host) farms[part] = w.sv; if (wide && !isLand(id)) hold(id); part = id; list = busy = false; stood = 0; HallRig.flies(hull = host.hull()); OVERWORLD.visit(S, visit(id, start, going)); }
     function enter(s, id, what) { S = s; way = null; open(id, beside(id, what)); }
     const hold = id => { if (held !== id) HallRig.keep([roomOf(held = id)]); };
-    const ready = (id, ms) => { if (isLand(id)) return true; HallRig.flies(host.hull()); return OVERWORLD.ready(visit(id), ms); };
+    const ready = (id, ms, s = S) => { if (isLand(id)) return true; HallRig.flies(host.hull()); return OVERWORLD.ready(s, visit(id), ms); };
     const move = run => { if (busy) return; busy = true; OVERWORLD.fadeTo(run); };
     // Through a doorway: out of the one that leads back, walking on into the hall.
     const through = to => arrive(to, part), arrive = (to, from) => move(() => {
@@ -76,7 +76,7 @@ const STATION_WALK = (() => {
       if (isLand(part)) return outside(dt, w, p, at);
       const { x, y } = at, { plan } = w.room, d = plan.way(Math.floor(x), Math.floor(y)), deep = d ? Math.max(-x, -y, x - plan.w, y - plan.h) : 0;
       if (!d) stood = MEANT; else if (deep > IN && (stood += OVERWORLD.steered() ? dt : 0) >= MEANT) return through(d.to);
-      if (!w.fadeDir && !w.sculpt) for (const a of nextTo(part).sort((a, b) => far(a, p, w) - far(b, p, w))) if (!ready(a, AHEAD)) break;
+      if (!w.fadeDir && !w.sculpt) for (const a of [part, ...nextTo(part).sort((a, b) => far(a, p, w) - far(b, p, w))]) if (!ready(a, AHEAD)) break;
     }
     // On land: whoever pushes on against an open door is through; the room behind the nearest one is built ahead.
     function outside(dt, w, p, at) {
@@ -88,10 +88,10 @@ const STATION_WALK = (() => {
 
     // ── on the screen: the doors that are out of sight, and the list behind the station's name ──
     function plate(g, x, y, w, h, on) { g.fillStyle = on ? 'rgba(74,46,24,.95)' : 'rgba(24,17,12,.9)'; g.beginPath(); g.roundRect(x, y, w, h, 5); g.fill(); g.strokeStyle = on ? BRASS : 'rgba(180,132,70,.55)'; g.lineWidth = 1.2; g.stroke(); }
-    function hud(g, hit) {
+    function hud(g, hit, keep) {                                     // keep: what no sign may cover, the buttons of the zoom
       const W = CONFIG.W, H = CONFIG.H, w = OVERWORLD._world(), c = OVERWORLD._cam(); g.textBaseline = 'middle'; g.textAlign = 'center';
       if (list) return menu(g, hit, W, H);
-      const px = (e, up = 0) => { const p = OVERWORLD.drawnAt(e); return [(p.x - c.x) * c.z + W / 2, (p.y - up - c.y) * c.z + H / 2]; }, used = [w.player, ...w.npcs].map(e => { const [x, y] = px(e); return e.sub ? [x, y - 6, 110, 140] : [x, y - 26, 84, 100]; }); g.font = 'bold 12px sans-serif'; for (const e of w.E) if (e.way || isPart(e.act) || e.act === 'launch' || (e.def && e.def.job)) {
+      const px = (e, up = 0) => { const p = OVERWORLD.drawnAt(e); return [(p.x - c.x) * c.z + W / 2, (p.y - up - c.y) * c.z + H / 2]; }, used = [w.player, ...w.npcs].map(e => { const [x, y] = px(e); return e.sub ? [x, y - 6, 110, 140] : [x, y - 26, 84, 100]; }); if (keep) used.push([keep.x + keep.w / 2, keep.y + keep.h / 2, keep.w, keep.h]); g.font = 'bold 12px sans-serif'; for (const e of w.E) if (e.way || isPart(e.act) || e.act === 'launch' || (e.def && e.def.job)) {
         const d = e.way, [x, y] = d ? px({ x: e.x - d.out[0] * T / 2, y: e.y - d.out[1] * T / 2 }, 50) : px(e, 40); if (x > 16 && x < W - 16 && y > 60 && y < H - 80) continue;
         const name = isPart(e.act) ? parts[e.act].name : e.name, wd = g.measureText(name).width + 34, a = Math.atan2(y - H / 2, x - W / 2), X = Math.max(8 + wd / 2, Math.min(W - 8 - wd / 2, x)); const want = Math.max(78, Math.min(H - 104, y)), free = Y => Y > 70 && Y < H - 90 && !used.some(q => Math.abs(q[0] - X) < (q[2] + wd) / 2 + 2 && Math.abs(q[1] - Y) < (q[3] + 30) / 2 + 2); let Y = want; for (let i = 0; i < 40 && !free(Y); i++) Y = want + (i % 2 ? -1 : 1) * 12 * (i >> 1); used.push([X, Y, wd, 34]);
         plate(g, X - wd / 2, Y - 15, wd, 30); g.fillStyle = INK; g.fillText(name, X + 9, Y + 1); g.save(); g.translate(X - wd / 2 + 14, Y); g.rotate(a); g.fillStyle = BRASS; g.beginPath(); g.moveTo(8, 0); g.lineTo(-6, -5); g.lineTo(-3, 0); g.lineTo(-6, 5); g.fill(); g.restore(); hit({ x: X - wd / 2 - 4, y: Y - 20, w: wd + 8, h: 40 }, () => { way = null; OVERWORLD.order(e); });

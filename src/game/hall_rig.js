@@ -4,7 +4,7 @@
 // floor lies on the screen in hall_view.js. A hall is data:
 //
 //   name, high     its name; how tall the walls are, in units (a grown-up is 1)
-//   zoom           how close the camera stands
+//   zoom           how close the camera stands; in a station's hall the player goes nearer and farther from there (overworld.js, VIEWS)
 //   map            rows of tiles: ' ' none (so a hall can have its corners cut), '.' floor, '1' floor one level up, 'F' the edge of that level, where nobody walks; stairs, one tile
 //                  long: '=' up to the north (towards y = 0), '|' up to the west (towards x = 0)
 //   ground         rows as `map`: 'b' boards along x, 'v' along y, 'p' plates, 'e' trodden earth, 's' flagstones, 'g' grating, or a letter of FLATS
@@ -56,7 +56,7 @@ const HallRig = (() => {
       const d = way(x, y); return !d ? 0 : d.near ? -(R.shell ? 0 : SINK) * clamp(max(tx - w, ty - h), 0, 1) : rise(max(tx, 0), max(ty, 0));
     };
     const gaze = () => ({ up: 0, zoom: R.zoom });
-    return plans[id] = { id, name: R.name, w, h, get gaze() { return R.still && pictured(id) ? gaze : null; }, zoom: R.zoom || 1.25, solid, uses, doors, way, start: R.start, keeper, stand, at, rise, pieces: book, fill: R.fill || '#0a0705', view: V, turned: true, boxes, sight: sightOf(w, h, R.high, R.rim), ...HallView.floor(V, (x, y) => rise(x / TILE, y / TILE), R.map.some(r => r.includes('1')) ? STEP : 0) };
+    return plans[id] = { id, name: R.name, w, h, get gaze() { return R.still && pictured(id) ? gaze : null; }, zoom: R.zoom || 1.25, hall: !R.shell, solid, uses, doors, way, start: R.start, keeper, stand, at, rise, pieces: book, fill: R.fill || '#0a0705', view: V, turned: true, boxes, sight: sightOf(w, h, R.high, R.rim), ...HallView.floor(V, (x, y) => rise(x / TILE, y / TILE), R.map.some(r => r.includes('1')) ? STEP : 0) };
   }
 
   // A doorway met from the other side, from land: where somebody at tile x, y is before it, and whether they walk in, going vx, vy.
@@ -283,23 +283,23 @@ const HallRig = (() => {
   const assemble = id => { const j = assembling(id); for (;;) { const r = j.next(); if (r.done) return r.value; } };
 
   // ── the picture ─────────────────────────────────────────────────────────
-  const KEEP = 0.7, FAR = 0.32, THIN = 0.5, STRIP = 112, sheet = (w, h) => { const c = document.createElement('canvas'); c.width = max(1, w); c.height = max(1, h); return c; };   // KEEP: what a restless lamp never goes below, only the rest is a layer of its own; FAR, THIN: how fine the station outside and the outlines of things are, 1 = as the hall; STRIP: px
+  const KEEP = 0.7, FAR = 0.32, THIN = 0.5, STRIP = 112, LAP = 3, sheet = (w, h) => { const c = document.createElement('canvas'); c.width = max(1, w); c.height = max(1, h); return c; };   // KEEP: what a restless lamp never goes below, only the rest is a layer of its own; FAR, THIN: how fine the station outside and the outlines of things are, 1 = as the hall; STRIP: px; LAP: how far a strip reaches into the next, px of the picture, so that no seam shows from nearer or farther
   const overKeep = kind => t => lampLevel[kind](t) - KEEP;            // made out here: a function made inside compose() would hold on to the whole mesh
   function* compose(id, scale, hull) {
-    const A = yield* assembling(id); yield; const { k, P, R, lights, solid, view, still } = A, { sight, w, h } = P, S = scale * P.zoom, SU = S * UNIT, mesh = yield* k.packing(); const L = studio(mesh, solid, lights, A.stains, view, A.ground); if (!L) return null;
+    const A = yield* assembling(id); yield; const { k, P, R, lights, solid, view, still } = A, { sight, w, h } = P, S = scale * P.zoom, SU = S * UNIT, mesh = yield* k.packing(); const L = studio(mesh, solid, lights, A.stains, view, A.ground); if (!L) return null; try {
     const all = lights.map((l, i) => i), light = lightIn(R), lit = { on: all, keep: KEEP, amb: ambOf(R), sun: sunOf(R) }; yield* L.prepare();
     // boxes on whole pixels of the screen, so that what is laid over the hall again falls on itself
     const grid = (x0, y0, x1, y1, s = S) => { x0 = floor(x0 * s) / s; y0 = floor(y0 * s) / s; return { x: x0, y: y0, w: ceil((x1 - x0) * s) / s, h: ceil((y1 - y0) * s) / s }; }, rect = b => [b.x / UNIT, -(b.y + b.h) / UNIT, b.w / UNIT, b.h / UNIT], around = q => { const b = boxOf(q); return grid(b.x, b.y, b.x + b.w, b.y + b.h); };
     const draw = (c, b, s = S) => { const g = c.getContext('2d'); g.setTransform(s, 0, 0, s, -b.x * s, -b.y * s); return g; }, frame = q => { const f = q.map(([a, b]) => k.frame(a, b)), x = min(...f.map(r => r[0])), y = min(...f.map(r => r[1])); return [x, y, max(...f.map(r => r[0] + r[2])) - x, max(...f.map(r => r[1] + r[3])) - y]; };
     const wheels = k.out.spins, gaps = []; let a = 0; for (const s of wheels) { gaps.push([a, s.from]); a = s.to; } gaps.push([a, solid]);
     // the station outside, small and soft: it lies far below and gets darker with every yard
-    let far = null; if (!R.shell) { const fs = S * FAR, fb = grid(sight.x0, sight.y0, sight.x1, sight.y1, fs), rough = yield* L.shoot([[solid, k.at()]], rect(fb), fs * UNIT, { on: [], amb: light.far.amb, ao: 0, sun: light.far.sun }); if (!rough) return L.close(), null; const c = sheet(rough.width, rough.height), f = draw(c, fb, fs); f.fillStyle = light.far.bg; f.fillRect(fb.x, fb.y, fb.w, fb.h); f.drawImage(rough, fb.x, fb.y, fb.w, fb.h); f.globalCompositeOperation = 'lighter'; f.globalAlpha = 0.4; for (const q of A.glows) { const p = V.px(q); f.drawImage(halo(light.halo), p.x - 45, p.y - 45, 90, 90); } f.globalCompositeOperation = 'source-over'; f.globalAlpha = 1;
+    let far = null; if (!R.shell) { const fs = S * FAR, fb = grid(sight.x0, sight.y0, sight.x1, sight.y1, fs), rough = yield* L.shoot([[solid, k.at()]], rect(fb), fs * UNIT, { on: [], amb: light.far.amb, ao: 0, sun: light.far.sun }); if (!rough) return null; const c = sheet(rough.width, rough.height), f = draw(c, fb, fs); f.fillStyle = light.far.bg; f.fillRect(fb.x, fb.y, fb.w, fb.h); f.drawImage(rough, fb.x, fb.y, fb.w, fb.h); f.globalCompositeOperation = 'lighter'; f.globalAlpha = 0.4; for (const q of A.glows) { const p = V.px(q); f.drawImage(halo(light.halo), p.x - 45, p.y - 45, 90, 90); } f.globalCompositeOperation = 'source-over'; f.globalAlpha = 1;
     { const m = V.to(w * TILE / 2, h * TILE / 2), q = f.createRadialGradient(0, 0, 0.42, 0, 0, 1); q.addColorStop(0, `rgba(${light.far.fog},0)`); q.addColorStop(1, `rgba(${light.far.fog},.9)`); f.save(); f.transform(fb.w * 0.72, 0, 0, fb.h * 0.62, m.x, m.y); f.fillStyle = q; f.fillRect(-2, -2, 4, 4); f.restore(); } far = { canvas: c, box: fb }; yield; }
     // the hall, in upright strips that end where it ends
     const base = [], X0 = view[0] * UNIT, X1 = (view[0] + view[2]) * UNIT, wells = P.doors.filter(d => d.near).map(d => { const D = (R.shell ? 1.1 : 1.95) * TILE, e = TILE * (d.wide / 2 + 0.3), [ox, oy] = d.out, x = d.side === 'e' ? w * TILE : d.mid.x * TILE, y = d.side === 'e' ? d.mid.y * TILE : h * TILE, c = [-e, e].flatMap(t => [0, D].map(o => V.to(x + ox * o + oy * t, y + oy * o + ox * t, -1.5))); return { x0: min(...c.map(p => p.x)), x1: max(...c.map(p => p.x)), y1: max(...c.map(p => p.y)) }; });
     for (let x = X0; x < X1; x += STRIP) {
-      const e = min(X1, x + STRIP), k0 = V.right[0], low = V.to(w * TILE, h * TILE), ends = [x, e].map(X => { const d = X / k0, t = max(d, -d, 0), b = min(2 * w * TILE - d, 2 * h * TILE + d, (w + h) * TILE); return [t, b].map(v => v * -V.up[0]); }), y0 = x < 0 && e > 0 ? 0 : min(ends[0][0], ends[1][0]), y1 = max(ends[0][1], ends[1][1], x < low.x && e > low.x ? low.y : -1e9);
-      const b = grid(x, y0 - (R.high + 0.35) * V.up[1] * UNIT - 14, e, max(max(y1, y0) + 100, ...wells.filter(q => q.x0 < e && q.x1 > x).map(q => q.y1 + 8))), c = yield* L.shoot(gaps, rect(b), SU, lit); if (!c) return L.close(), null; base.push({ canvas: c, box: b });
+      const e = min(X1, x + STRIP + LAP / S), k0 = V.right[0], low = V.to(w * TILE, h * TILE), ends = [x, e].map(X => { const d = X / k0, t = max(d, -d, 0), b = min(2 * w * TILE - d, 2 * h * TILE + d, (w + h) * TILE); return [t, b].map(v => v * -V.up[0]); }), y0 = x < 0 && e > 0 ? 0 : min(ends[0][0], ends[1][0]), y1 = max(ends[0][1], ends[1][1], x < low.x && e > low.x ? low.y : -1e9);
+      const b = grid(x, y0 - (R.high + 0.35) * V.up[1] * UNIT - 14, e, max(max(y1, y0) + 100, ...wells.filter(q => q.x0 < e && q.x1 > x).map(q => q.y1 + 8))), c = yield* L.shoot(gaps, rect(b), SU, lit); if (!c) return null; base.push({ canvas: c, box: b });
     }
     const each = (b, f) => { for (const { canvas, box } of base) if (b.x < box.x + box.w && b.x + b.w > box.x) f(draw(canvas, box)); }, things = [], mine = (s, q) => q.ranges.some(([a, b]) => s.at > a && s.at <= b);
     for (const s of k.out.signs) if (s.at <= still || !A.things.some(q => mine(s, q))) each({ x: V.px(s.p).x - 150, w: 300 }, g => letter(g, s, S));
@@ -307,16 +307,17 @@ const HallRig = (() => {
     // the mesh: it is laid over what stands behind it, and what stands before it over the ship.
     const ship = R.ship ? yield* parked(R.ship, hull, S, light) : null, keep = (q, c, b, more) => { const m = sheet(ceil(b.w * S * THIN), ceil(b.h * S * THIN)); m.getContext('2d').drawImage(c, 0, 0, m.width, m.height); things.push({ id: q.id, mask: m, box: b, foot: q.foot, low: q.low, ...more }); };
     const hangs = ship && (() => { const [x, y] = R.ship.at.map(v => floor(v) * TILE), i = P.boxes.findIndex(b => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1); return P.boxes[i]; })(), before = q => q.over || !hides(hangs, (q.foot.x0 + q.foot.x1) / 2, (q.foot.y0 + q.foot.y1) / 2) && (q.foot.x0 + q.foot.x1 > hangs.x0 + hangs.x1 || q.foot.y0 + q.foot.y1 > hangs.y0 + hangs.y1), later = [];
-    for (const q of A.things) { let b = around(frame(q.ranges)); if (q.crop) { const [x0, y0, x1, y1] = q.crop; b = grid(max(b.x, x0), max(b.y, y0), min(b.x + b.w, x1), min(b.y + b.h, y1)); } const c = yield* L.shoot(q.ranges, rect(b), SU, { ...lit, cut: 1 }); if (!c) return L.close(), null; const g = draw(c, b), said = k.out.signs.filter(s => mine(s, q)); g.globalCompositeOperation = 'source-atop'; for (const s of said) letter(g, s, S); const lay = () => each(b, g => g.drawImage(c, b.x, b.y, b.w, b.h)); if (ship && before(q)) later.push(lay); else if (said.length) lay(); keep(q, c, b); yield; }
+    for (const q of A.things) { let b = around(frame(q.ranges)); if (q.crop) { const [x0, y0, x1, y1] = q.crop; b = grid(max(b.x, x0), max(b.y, y0), min(b.x + b.w, x1), min(b.y + b.h, y1)); } const c = yield* L.shoot(q.ranges, rect(b), SU, { ...lit, cut: 1 }); if (!c) return null; const g = draw(c, b), said = k.out.signs.filter(s => mine(s, q)); g.globalCompositeOperation = 'source-atop'; for (const s of said) letter(g, s, S); const lay = () => each(b, g => g.drawImage(c, b.x, b.y, b.w, b.h)); if (ship && before(q)) later.push(lay); else if (said.length) lay(); keep(q, c, b); yield; }
     if (ship) {
       const D = HallLight.SUN, n = ship.side, at = V.to(R.ship.at[0] * TILE - D[0] / D[1] * R.ship.up * UNIT * 0.6, R.ship.at[1] * TILE - D[2] / D[1] * R.ship.up * UNIT * 0.6), [i, j] = [V.right[0], -V.up[0]], b = { x: ship.x, y: ship.y, w: n, h: n };
       each({ x: at.x - n * 0.7, w: n * 1.4 }, g => { g.save(); g.imageSmoothingQuality = 'high'; g.globalAlpha = 0.2; g.translate(at.x, at.y); g.transform(i, j, -i, j, 0, 0); for (let t = 0; t < 7; t++) { const o = 11 * (t > 0), x = o * cos(t * PI / 3), y = o * sin(t * PI / 3); g.drawImage(ship.dark, x - n / 2, y - n / 2, n, n); } g.restore(); }); yield;
       each(b, g => g.drawImage(ship.canvas, b.x, b.y, n, n)); yield; for (const lay of later) lay(); keep({ id: 'ship', foot: hangs }, ship.canvas, b);
     }
-    const live = []; for (const i of all.filter(i => lights[i].live)) { const l = lights[i], p = V.px(l.p), r = min(l.r, 4) * UNIT * 0.92, b = grid(max(X0, p.x - r), p.y - r, min(X1, p.x + r), p.y + r, S / 3), c = yield* L.shoot(gaps, rect(b), SU / 3, { on: [i], lift: 0, ao: 0 }); if (!c) return L.close(), null; if (ship) { const g = draw(c, b, S / 3); g.globalCompositeOperation = 'destination-out'; g.drawImage(ship.canvas, ship.x, ship.y, ship.side, ship.side); } live.push({ canvas: c, box: b, i, level: overKeep(l.live) }); }
-    const spins = []; for (const s of wheels) { const at = V.px(s.p), b = around(k.frame(s.from, s.to)), c = yield* L.shoot([[s.from, s.to]], rect(b), SU, { ...lit, ao: 0 }); if (!c) return L.close(), null; spins.push({ ...at, box: { ...b, x: b.x - at.x, y: b.y - at.y }, face: faceOf(s), canvas: c, speed: s.speed, teeth: s.teeth }); }
-    yield; halo(light.halo); puff(light.mist); yield; dark(); L.close(); const pictures = [...(far ? [far.canvas] : []), ...things.map(q => q.mask), ...[base, live, spins].flatMap(l => l.map(q => q.canvas))];
+    const live = []; for (const i of all.filter(i => lights[i].live)) { const l = lights[i], p = V.px(l.p), r = min(l.r, 4) * UNIT * 0.92, b = grid(max(X0, p.x - r), p.y - r, min(X1, p.x + r), p.y + r, S / 3), c = yield* L.shoot(gaps, rect(b), SU / 3, { on: [i], lift: 0, ao: 0 }); if (!c) return null; if (ship) { const g = draw(c, b, S / 3); g.globalCompositeOperation = 'destination-out'; g.drawImage(ship.canvas, ship.x, ship.y, ship.side, ship.side); } live.push({ canvas: c, box: b, i, level: overKeep(l.live) }); }
+    const spins = []; for (const s of wheels) { const at = V.px(s.p), b = around(k.frame(s.from, s.to)), c = yield* L.shoot([[s.from, s.to]], rect(b), SU, { ...lit, ao: 0 }); if (!c) return null; spins.push({ ...at, box: { ...b, x: b.x - at.x, y: b.y - at.y }, face: faceOf(s), canvas: c, speed: s.speed, teeth: s.teeth }); }
+    yield; halo(light.halo); puff(light.mist); yield; dark(); const pictures = [...(far ? [far.canvas] : []), ...things.map(q => q.mask), ...[base, live, spins].flatMap(l => l.map(q => q.canvas))];
     return { id, plan: P, things: [], bytes: pictures.reduce((n, c) => n + c.width * c.height * 4, 0), verts: k.size(), shine: shiner({ P, lights, R, things: A.things }), ...player({ P, R, light, lights, moves: k.out, base, far, things, live, spins, S }) };
+    } finally { L.close(); }   // one that is given up half way too
   }
 
   // The lamplight at a spot of the floor: the two strongest lamps and what is left of the rest.
@@ -392,12 +393,13 @@ const HallRig = (() => {
   // A hall is kept with the scale, and with the ship if one hangs in it. keep(ids): lets go of all others.
   const cache = {}, running = {}, keyOf = (id, scale) => id + '@' + scale + '@' + (ROOMS[id].ship ? hull : ''); let hull = null, sketch = null;
   function prepareStep(id, scale, ms) {
-    const key = keyOf(id, scale); if (cache[key]) return 0; const t0 = performance.now(), j = running[key] || (running[key] = compose(id, scale, hull)); do { const r = j.next(); if (r.done) { delete running[key]; if (!r.value) return 1; for (const k in cache) if (cache[k].id === id) delete cache[k]; cache[key] = r.value; if (sketch && sketch.id === id) sketch = null; return 0; } } while (performance.now() - t0 < ms); return 1;
+    const key = keyOf(id, scale); for (const k in running) if (k !== key && k.startsWith(id + '@')) drop(k); if (cache[key]) return 0; const t0 = performance.now(), j = running[key] || (running[key] = compose(id, scale, hull)); do { const r = j.next(); if (r.done) { delete running[key]; if (!r.value) return 1; for (const k in cache) if (cache[k].id === id) delete cache[k]; cache[key] = r.value; if (sketch && sketch.id === id) sketch = null; return 0; } } while (performance.now() - t0 < ms); return 1;
   }
+  const drop = k => { running[k].return(); delete running[k]; };
   const room = (id, scale) => cache[keyOf(id, scale)] || null, pictured = id => Object.values(cache).some(r => r.id === id);
   // A room given anew under its old name is another room: what was made of the old one goes.
   function add(id, r) { ROOMS[id] = r; if (!plans[id]) return; delete plans[id]; if (sketch && sketch.id === id) sketch = null; keep([...Object.values(cache).map(q => q.id), ...Object.keys(running).map(k => k.split('@')[0])].filter(q => q !== id)); }
-  function keep(ids) { for (const k in cache) if (!ids.includes(cache[k].id)) delete cache[k]; for (const k in running) if (!ids.includes(k.split('@')[0])) delete running[k]; }
+  function keep(ids) { for (const k in cache) if (!ids.includes(cache[k].id)) delete cache[k]; for (const k in running) if (!ids.includes(k.split('@')[0])) drop(k); }
   function forget() { for (const o of [cache, running, shared]) for (const k in o) delete o[k]; sketch = null; }
   return { PIECES, BITS, ROOMS, WALLS, OUTSIDES, LIGHTS, hides, add, before, piece: list => Object.assign(PIECES, list), plan, plain, prepareStep, room, keep, forget, assemble, flies: id => { hull = id; }, bytes: () => Object.values(cache).reduce((n, r) => n + r.bytes, 0), UNIT, U };
 })();

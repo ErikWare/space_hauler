@@ -2,7 +2,7 @@
 // In every hall: the way from the screen to the floor and back, a cube on a tile, who is drawn over whom round every large thing,
 // and everything by a tap on its picture. Every doorway lies opposite its other side on the plan of the station and is walked
 // through by a tap and with the stick, without coming back by itself. Nothing in the data is missing, every place and person
-// answers, and every walk from the ship takes 8 seconds at most. Plays the page's own code with the real clock steps, without drawing.
+// answers, and every walk from the ship takes 8 seconds at most. Taps and doorways are tried from the farthest and the nearest view too, and no view shows what lies past a hall. Plays the page's own code with the real clock steps, without drawing.
 const fs = require('fs'), path = require('path'), vm = require('vm'), { spawn } = require('child_process');
 const asked = process.argv.slice(2).filter(a => /^\d+$/.test(a)); if (asked.length !== 1) return all();
 const HERE = __dirname, MOST = 8, page = fs.readFileSync(path.join(HERE, 'mira_demo.html'), 'utf8');
@@ -15,8 +15,8 @@ const box = { console, performance, URLSearchParams, setTimeout, Image: class {}
 box.window = box.globalThis = box; vm.createContext(box);
 const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).filter(s => !s.startsWith('/* vendor/')), last = scripts.length - 1;
 scripts[last] = 'RoomRig.available = () => true; HallRig.prepareStep = () => 0; HallRig.room = () => null;' + scripts[last];   // the page, without a graphics card
-vm.runInContext(scripts.join('\n;\n') + '\n;globalThis.OUT = { WALK, OVERWORLD, HallRig, HallView, RoomRig, CharRig, RESIDENTS, STATION, S, DEMO, input };', box, { timeout: 60000 });
-const { WALK, OVERWORLD, HallRig, HallView, RoomRig, CharRig, RESIDENTS, STATION, S, DEMO, input } = box.OUT, { parts, places } = STATION, T = 48, DT = 1 / 60, V = HallView.turned;
+vm.runInContext(scripts.join('\n;\n') + '\n;globalThis.OUT = { WALK, OVERWORLD, HallRig, HallView, RoomRig, CharRig, RESIDENTS, STATION, S, DEMO, input, CONFIG };', box, { timeout: 60000 });
+const { WALK, OVERWORLD, HallRig, HallView, RoomRig, CharRig, RESIDENTS, STATION, S, DEMO, input, CONFIG } = box.OUT, { parts, places } = STATION, T = 48, DT = 1 / 60, VIEWS = [1, 0.75, 1.15], V = HallView.turned;
 console.log('── ' + STATION.name); const world = () => OVERWORLD._world(), run = (until, most = 30) => { let t = 0; while (t < most && !until()) { DEMO.step(DT); t += DT; } return t; }, still = () => run(() => !world().fadeDir && !WALK.busy(), 5);
 const enter = (part, what) => { OVERWORLD.release(); input.ax = input.ay = 0; WALK.enter(S, part, what); still(); }, planOf = id => RoomRig.plan(WALK.roomOf(id));
 const stand = (x, y) => { const w = world(); w.player.x = w.room.x + x * T; w.player.y = w.room.y + y * T; w.player.path = null; };   // in tiles
@@ -56,10 +56,15 @@ for (const id in parts) {
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; for (const q of [foot, top]) ck(Math.abs(Math.sin(way(q[i], q[j]) - way(tile[i], tile[j]))) < 1e-6, on + 'cube on ' + tx + ',' + ty + ': edge ' + i + ' runs along the tile'); ck(Math.hypot(foot[i].x - tile[i].x, foot[i].y - tile[i].y) < 1e-6, on + 'and stands on it'); ck(Math.abs(foot[i].x - top[i].x) < 1e-6 && top[i].y < foot[i].y, on + 'its uprights are upright'); }
     ck(Math.abs((tile[1].x - tile[3].x) / (tile[2].y - tile[0].y) - 2) < 1e-6, on + 'a tile is twice as wide as high');
   }
-  // everyone and everything, by one tap on its picture from the hall's start
+  // from the farthest view to the nearest: wherever one stands nothing past the hall is seen, a finger finds the floor it is on, and what is set stays
+  for (const [d, want] of [[-1, 0.75], [1, 1.15]]) {
+    enter(id); for (let i = 0; i < 9; i++) { input.zoomEdge = d; run(() => false, 0.1); } run(() => false, 1); const c = OVERWORLD._cam(), w = world(); ck(S.hallZoom === want && !S.landZoom && Math.abs(c.z - plan.zoom * want) < 1e-6, on + 'as far as ' + want + ': ' + S.hallZoom + ', ' + c.z);
+    for (const [x, y] of [[0.5, 0.5], [plan.w - 0.5, 0.5], [0.5, plan.h - 0.5], [plan.w - 0.5, plan.h - 0.5]]) { stand(x, y); run(() => false, 2); const { x0, x1, y0, y1 } = plan.sight, X = c.x - w.room.x, Y = c.y - w.room.y, a = 195 / c.z, b = CONFIG.H / 2 / c.z; ck(X - a > x0 - 1 && X + a < x1 + 1 && Y - b > y0 - (want > 1 ? 48 / c.z : 0) - 1 && Y + b < y1 + 1, on + 'nothing past the hall is seen from ' + x + ',' + y + ' at ' + want); const q = OVERWORLD._spot(195, 300), [u, v] = pixel(OVERWORLD.drawnAt(q)); ck(Math.hypot(u - 195, v - 300) < 0.5 || plan.way(Math.floor((q.x - w.room.x) / T), Math.floor((q.y - w.room.y) / T)), on + 'a finger finds its floor at ' + want); }
+  }
+  // everyone and everything, by one tap on its picture from the hall's start, from every view
   const names = [...world().npcs.filter(n => !n.keeper).map(n => n.id), ...world().E.filter(e => e.kind === 'thing' && !e.way).map(e => e.id)];
-  for (const name of names) { enter(id); const e = world().E.find(q => q.id === name), at = OVERWORLD.drawnAt(e), b = plan.boxes[e.i], mid = e.kind === 'npc' ? { x: at.x, y: at.y - 34 } : inRoom(V.to(b.x1 - 20, b.y1 - 20, plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T) + 0.6)), place = places[e.act]; OVERWORLD._tapAt(...pixel(mid), S); const t = run(() => !!world().dlg, 14), d = world().dlg, who = e.counter ? world().npcs.find(n => n.keeper).id : e.id; taps++; longest = Math.max(longest, t);
-    ck(d && (place ? d.name === place.name.toUpperCase() : d.npc && d.npc.id === who), on + 'a tap on ' + (e.name || name) + ' gets there and opens it: ' + (d ? d.name : 'nothing')); OVERWORLD.hush(); }
+  for (const zoom of VIEWS) for (const name of names) { S.hallZoom = zoom; enter(id); const e = world().E.find(q => q.id === name), at = OVERWORLD.drawnAt(e), b = plan.boxes[e.i], mid = e.kind === 'npc' ? { x: at.x, y: at.y - 34 } : inRoom(V.to(b.x1 - 20, b.y1 - 20, plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T) + 0.6)), place = places[e.act]; OVERWORLD._tapAt(...pixel(mid), S); const t = run(() => !!world().dlg, 14), d = world().dlg, who = e.counter ? world().npcs.find(n => n.keeper).id : e.id; taps++; longest = Math.max(longest, t);
+    ck(d && (place ? d.name === place.name.toUpperCase() : d.npc && d.npc.id === who), on + 'a tap on ' + (e.name || name) + ' at ' + zoom + ' gets there and opens it: ' + (d ? d.name : 'nothing')); OVERWORLD.hush(); } S.hallZoom = 1;
   { enter(id); const n = world().npcs.find(n => n.keeper), at = n && OVERWORLD.drawnAt(n); if (n) { OVERWORLD._tapAt(...pixel({ x: at.x, y: at.y - 40 }), S); run(() => !!world().dlg, 14); ck(world().dlg, on + 'a tap on ' + n.name + ' reaches over the counter'); OVERWORLD.hush(); taps++; } }
   R.things.forEach(([what, x, y, o], i) => { if (o && o.act || HallRig.PIECES[what].open) return; enter(id); const b = plan.boxes[i], w = world(); OVERWORLD._tapAt(...pixel(inRoom(V.to((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, plan.rise((b.x0 + b.x1) / 2 / T, (b.y0 + b.y1) / 2 / T)))), S); const other = w.player.act && w.player.act.ent; const t = run(() => !w.player.path && !w.player.act, 14); taps++; longest = Math.max(longest, t); ck(other || far(b, { x: w.player.x - w.room.x, y: w.player.y - w.room.y }) < T * 2, on + 'a tap on ' + what + ' at ' + x + ',' + y + ' walks up to it, or to what stands before it'); OVERWORLD.hush(); });
   // who is drawn over whom: the rule the picture uses against the real shapes, by rays to the viewer
@@ -84,11 +89,11 @@ let ways = 0; for (const { from, d } of doors) {
     ck(WALK.part() === d.to, on + ': ' + how + ' leads through'); if (WALK.part() !== d.to) return; const w = world(), b = back(), into = Math.atan2(-b.out[1], -b.out[0]), deep = () => { const p = world().player, x = (p.x - w.room.x) / T, y = (p.y - w.room.y) / T; return (x - spot(b, 0)[0]) * -b.out[0] + (y - spot(b, 0)[1]) * -b.out[1]; };
     ck(rad(w.player.heading, into) < 0.3, on + ': ' + how + ', one faces into the hall'); return { w, deep, into }; };
   const calm = (how, a) => { run(() => false, 3); ck(WALK.part() === d.to, on + ': ' + how + ', and one stays there'); ck(a.deep() > 0.5, on + ': ' + how + ', one stands in the hall, not in its doorway (' + a.deep().toFixed(1) + ')'); ck(!world().dlg, on + ': ' + how + ', and nothing asks'); };
-  { enter(from); stand(...spot(d, 2.2)); for (let k = 0; k < 90; k++) DEMO.step(DT); const b = d.box, e = world().E.find(e => e.way && e.act === d.to), p = d.near ? V.to(b.x1 - 20, b.y1 - 20, 0) : V.to((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0.8); ck(!!e, on + ': no doorway'); OVERWORLD._tapAt(...pixel(inRoom(p)), S); run(() => WALK.part() === d.to, 6); const a = arrived('a tap'); if (a) calm('a tap', a); }
+  for (const zoom of VIEWS) { S.hallZoom = zoom; enter(from); stand(...spot(d, 2.2)); for (let k = 0; k < 90; k++) DEMO.step(DT); const b = d.box, e = world().E.find(e => e.way && e.act === d.to), p = d.near ? V.to(b.x1 - 20, b.y1 - 20, 0) : V.to((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0.8); ck(!!e, on + ': no doorway'); OVERWORLD._tapAt(...pixel(inRoom(p)), S); run(() => WALK.part() === d.to, 6); const a = arrived('a tap at ' + zoom); if (a) calm('a tap at ' + zoom, a); } S.hallZoom = 1;
   { enter(from); stand(...spot(d, 2)); input.ax = dir[0]; input.ay = dir[1]; run(() => WALK.part() === d.to, 4); const a = arrived('the stick'); run(() => false, 1); if (a) ck(a.deep() > 1.5 && WALK.part() === d.to, on + ': the stick held on walks on into the hall (' + a.deep().toFixed(1) + ')'); input.ax = input.ay = 0; if (a) calm('the stick', a); }
   { enter(from); stand(...spot(d, 2)); OVERWORLD.tap(195, 500, S); OVERWORLD.drag(dir[0] * 60, dir[1] * 60); run(() => WALK.part() === d.to, 4); const a = arrived('a drag'); run(() => false, 1); if (a) ck(a.deep() > 1.5 && WALK.part() === d.to, on + ': the finger goes on steering'); OVERWORLD.release(); if (a) calm('a drag', a); }
   { enter(from); stand(...spot(d, 2)); input.ax = dir[0]; input.ay = dir[1]; run(() => WALK.part() === d.to, 4); input.ax = input.ay = 0; run(() => world().player.path == null && !world().fadeDir, 4); input.ax = -dir[0]; input.ay = -dir[1]; run(() => WALK.part() === from, 5); input.ax = input.ay = 0; ck(WALK.part() === from, on + ': turning round leads back'); }
-  ways += 4;
+  ways += 3 + VIEWS.length;
 }
 console.log('doorways: ' + doors.length + ', walked through ' + ways + ' times');
 
