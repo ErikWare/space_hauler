@@ -4,7 +4,7 @@
 // _activeSlot, never calls saveGame with campaign writes. Exit re-inits the
 // full solar world so NEW/LOAD resume cleanly from the title screen.
 const BATTLE = {
-  timerDefault: 600,          // 10 minutes (deathmatch + quick control)
+  timerDefault: 600,          // 10 minutes
   timerControlLong: 1200,     // 20 minutes (3×3 strategy)
   defaultAiDifficulty: "normal",
   kinds: {

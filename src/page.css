@@ -64,7 +64,7 @@
   /* slots now live in a 3-col grid below the portrait, not flanking it */
   #loSlotsGrid{display:flex;flex-direction:column;gap:8px;margin-top:10px}
   #loSlotsGrid .ghSlot{aspect-ratio:auto}
-  .loSlotBandLbl{font:700 9px/1 monospace;color:#7a8aa0;letter-spacing:.08em;margin-bottom:4px}
+  .loSlotBandLbl{font-size:9px;line-height:1;font-weight:700;color:#7a8aa0;letter-spacing:.08em;margin-bottom:4px}
   .loSlotRow{display:grid;grid-template-columns:repeat(4,minmax(56px,1fr));gap:6px}
   #loPortrait{flex:none;display:flex;flex-direction:column;align-items:center;gap:5px;padding:2px 4px;min-width:140px;max-width:160px}
   #loShipCanvas{width:132px;height:132px}
@@ -123,6 +123,7 @@
   .ghMActions{display:flex;gap:8px;margin-top:4px}
   .ghMActions button{flex:1;padding:10px;border-radius:9px;border:1px solid #2a3a52;background:#16202f;
     color:#e8edf4;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.5px}
+  .ghMActions button:disabled{opacity:.45;cursor:default}
   .ghMActions .eq{background:#1c5a54;border-color:#2c8b82;color:#dffdf8}
   .ghMActions .sl{background:#4a2030;border-color:#8b2c42;color:#ffdce4}
   .ghMQty{display:flex;flex-direction:column;gap:8px;padding:8px 0 2px}
@@ -199,7 +200,7 @@
   .drPip.sh{margin-top:0}
   .drEta{flex:none;width:38px;text-align:right;color:#ffd27a;font-weight:700}
   .drStatus{flex:none;width:96px;text-align:right;font-size:9.5px;font-weight:700;letter-spacing:.5px}
-  @media (max-width:720px){ #drTiers{flex-direction:column} .drStatus{width:auto} }
+  @media (max-width:720px){ #drTiers{flex-direction:column} .drStatus{width:auto} .drDrone{flex-wrap:wrap} .drDrone .drRoute{flex-basis:140px} }   /* bar and buttons go into a second line */
 
   /* ---- STATION BAY · contracts tab (DOM overlay; shown only while docked on CONTRACTS) ---- */
   #contractsPanel{position:fixed;inset:0;display:none;flex-direction:column;z-index:20;touch-action:none;
@@ -224,7 +225,7 @@
   .ctDesc{font-size:11px;line-height:1.4;color:#9aa7b8}
   .ctMeta{font-size:11px;font-weight:700;color:#ffd27a}
   .ctBtnRow{display:flex;gap:8px;margin-top:2px;flex-wrap:wrap}
-  .ctBtnRow .ghBtn:disabled{opacity:.45;cursor:default}
+  .ghBtn:disabled{opacity:.45;cursor:default}
   .ctAbandon{border-color:#5a2a34;color:#ff8a8a}
   #qsHeld,#qsList{display:flex;flex-direction:column;gap:8px}
   .ctCard.qActive{border-color:#57e6ff;box-shadow:inset 0 0 14px rgba(87,230,255,.14)}
@@ -595,7 +596,8 @@
   #foStats{display:flex;flex-direction:column;gap:2px;margin-top:8px}
   #foDrones{display:flex;flex-direction:column;gap:8px}
   .foBerth{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid #1c4744;border-radius:9px;background:#0e1a1a}
-  .foBerthTop{display:flex;align-items:center;gap:9px}
+  .foBerthTop{display:flex;flex-wrap:wrap;align-items:center;gap:9px;font-size:11px}
+  .foBerthTop .drRoute{flex-basis:140px}
   .foBerthStats{font-size:10px;color:#7f8ea6;letter-spacing:.3px}
   .foBerthSlots{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
   #foInv{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;
@@ -705,7 +707,7 @@
   #titleLegal a:hover{color:#8fd0ff;text-decoration:underline}
   /* ---- battle mode panels ---- */
   #battlePanel{position:fixed;inset:0;display:none;flex-direction:column;z-index:20;touch-action:none;
-    background:linear-gradient(180deg,#0a101c 0%,#0d1524 100%);color:#e8edf4;font-family:ui-monospace,monospace}
+    background:linear-gradient(180deg,#0a101c 0%,#0d1524 100%);color:#e8edf4}
   #battlePanel.show{display:flex}
   #btBody{flex:1;overflow:auto;padding:12px 14px 20px;display:flex;flex-direction:column;gap:10px;min-height:0}
   .btMatchCard{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:10px;

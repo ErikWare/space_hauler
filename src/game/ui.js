@@ -724,7 +724,7 @@ Object.assign(GAME, {
         const ship = this.state.ships.find(sh => sh.id === opts.equipShip);
         const emptySlot = ship ? this.firstFitSlot(ship.slots, item, CONFIG.hulls[ship.hullKey]) : -1;
         if (emptySlot >= 0) { this.loadoutEquip(opts.equipShip, opts.invIdx, emptySlot); this._ghCloseModal(); this.renderLoadoutPanel(); }
-        else { toast("all slots full — unequip one first"); sfx("warn"); }
+        else { toast("no free slot for it — unequip one first"); sfx("warn"); }
       });
       acts.appendChild(b);
     }
@@ -1375,7 +1375,8 @@ Object.assign(GAME, {
     // short title makes room for the first tab to show beside it.
     for (const head of document.querySelectorAll("#loHead,#stHead,#drHead,#ftHead,#ctHead,#wpHead,#spHead,#foHead")) {
       if (innerWidth <= 600) { const h1 = head.querySelector("h1"); h1.textContent = h1.textContent.split(" · ").pop(); }
-      Object.assign(head.querySelector(".ghBtn.go").style, { position: "sticky", right: "0", flex: "none",
+      const go = head.querySelector(".ghBtn.go");   // the battle hub has none: its matches launch
+      if (go) Object.assign(go.style, { position: "sticky", right: "0", flex: "none",
         alignSelf: "stretch", boxShadow: "-4px 0 8px 8px #0a1120, 12px 0 0 #0a1120" });
     }
 
@@ -2061,7 +2062,7 @@ Object.assign(GAME, {
     const sells = h.finds.some(i => !i.named && (i.tier === "normal" || i.tier === "rare"));
     const keep = () => card.close(), sell = () => { card.close(); this.sellHaul(h.finds); };
     const card = this._openCard("<h3><span>WHAT YOU BROUGHT</span><span>" + h.minutes + " min</span></h3><p>" + n(h.places, "place", "places") + ", " + n(h.ships, "ship", "ships") + ' down</p><div class="fcList">' +
-      h.finds.map(i => row("◆ " + i.name, ForgeStore.sellPrice(i), this.findColour(i))).join("") + (h.bounties ? row("bounties", h.bounties) : "") + (h.other ? row("other gold", h.other) : "") + "</div>" +
+      h.finds.map(i => row("◆ " + i.name, ForgeStore.sellPrice(i), this.findColour(i))).join("") + (h.bounties ? row("gold picked up", h.bounties) : "") + (h.other ? row("other gold", h.other) : "") + "</div>" +
       '<div class="fcRow">' + (sells ? '<button class="fcEnd fcSell">SELL ALL BUT GOLD</button>' : "") + '<button class="fcEnd">KEEP</button></div>', { Enter: keep, Escape: keep, ...(sells ? { s: sell, S: sell } : {}) });
     card.box.addEventListener("click", e => { const b = e.target.closest("button"); if (b) b.classList.contains("fcSell") ? sell() : keep(); });
   },
@@ -2681,6 +2682,7 @@ Object.assign(GAME, {
                cooldownRemaining: x.cooldownRemaining, cooldownTotal: x.cooldownTotal };
     });
     return {
+      arena: s.playMode === "battle",   // neither a base nor a galaxy map
       hp: { shield: h.shield, shieldMax: h.shieldMax, armor: h.armor, armorMax: h.armorMax, hull: h.hull, hullMax: h.hullMax },
       fuel: s.fuel, fuelMax: s.fuelMax, solar: s.fuelOut,
       credits: s.credits, dist: Math.hypot(s.x - (GAME._oreCenter ? GAME._oreCenter.x : 0), s.y - (GAME._oreCenter ? GAME._oreCenter.y : 0)),
