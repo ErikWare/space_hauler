@@ -108,6 +108,16 @@ const P = {
     did("PLANET: marketTransact, doToolAction till/plant/water x3, advanceSleep, harvest, shelterTransact, hallTransact " + JSON.stringify(r), r.got > 0 && r.crops === 2 && r.hold > 0 && r.jobs === 1);
     s.onPlanet = false;
   },
+  // A large farm on turned land: every field plot cleared and bought, every bed dug, four of five sown, a sprinkler in every block of nine.
+  bigFarm(world) {
+    const O = api.OW; if (s.docked) G.closeDock(); globalThis.__s = s; O._in("Object.assign(RoomRig, { available: () => true }); Object.assign(LandRig, { prepareStep: () => 0, ready: () => null, forget() {} })"); O.land(s, world); const w = globalThis.__w = O._world(), sv = w.sv, act = a => O._doAction(w, s, a), run = c => O._in("(() => { const w = globalThis.__w, s = globalThis.__s; " + c + " })()"), MW = O.size()[0], T = O.T; s.credits += 90000; s.tools = { hoe: 3, can: 3, axe: 3, pick: 3 }; for (const k of w.def.crops) s.seedBag[k] = 200;
+    const plots = w.plots.filter(p => p.kind !== 'homestead'); for (const pl of plots) { globalThis.__p = pl; for (let n = 0; n < 200; n++) { const e = run("return plotBlockers(w, globalThis.__p)[0]"); if (!e) break; if (e.kind !== 'node') { sv.flags[e.id] = 1; O._in("removeEntity(globalThis.__w, globalThis.__w.byId['" + e.id + "'])"); continue; } act({ type: 'node', ent: e, x: e.x, y: e.y }); } run("openPlotDialog(w, s, globalThis.__p.id); const c = w.dlg.choices[0]; w.dlg = null; if (c[1]) c[1]();"); }
+    did(world + ": field plots cleared and bought: " + plots.map(p => p.id), plots.every(p => sv.plots[p.id]));
+    const beds = []; w.farmable.forEach((v, i) => { if (v && !w.solid[i]) beds.push({ i, x: (i % MW + 0.5) * T, y: (Math.floor(i / MW) + 0.5) * T }); }); beds.forEach((b, k) => { act({ type: 'till', ...b }); });
+    sv.inv.sprinkler = 99; let n = 0; for (const b of beds) { const x = b.i % MW, y = Math.floor(b.i / MW); if (x % 3 === 1 && y % 3 === 1 && sv.tilled.includes(b.i) && !sv.crops[b.i]) { sv.sprinklers[b.i] = 1; sv.inv.sprinkler--; n++; } } run("rebuildSolid(w)");
+    beds.forEach((b, k) => { if (k % 5 && !sv.sprinklers[b.i]) { w.seedSel = k % 3; act({ type: 'plant', ...b }); } }); for (let d = 0; d < 2; d++) O._newDay(w, true);
+    did(world + ": " + sv.tilled.length + " beds dug, " + Object.keys(sv.crops).length + " sown, " + n + " sprinklers set", sv.tilled.length > 80); s.onPlanet = false; w.launching = false;
+  },
   // the walkable planets: till, plant, water, chop, harvest, buy a plot, town job, all by doAction
   farm(world, days, extra) {
     const O = api.OW; if (s.docked) G.closeDock();
@@ -258,5 +268,7 @@ const RECIPES = {
   "70b0081": () => { P.begin("krag"); P.visit([4, 8]); P.farm("mira", 3, 3); P.furnished("mira"); P.farm("cinder", 1, 3); P.save(8); },
   // 2026-12-31, the last build in which the house outside grew on Mira only: full houses of levels 2 and 3 on the other worlds
   "1102ce8": () => { P.begin("krag"); P.visit([4, 8]); P.housed("sorn", 3); P.housed("selene", 3); P.housed("cinder", 3); P.housed("vesper", 3); P.housed("dusk", 2); P.save(8); },
+  // 2026-12-31, the last build with fenced fields: every field bought, dug and sown, on all six worlds
+  "3746672": () => { P.begin("krag"); P.visit([4, 8]); for (const world of ["mira", "cinder", "sorn", "dusk", "vesper", "selene"]) P.bigFarm(world); P.save(8); },
 };
 RECIPES[commit]();

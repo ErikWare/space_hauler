@@ -24,7 +24,7 @@ const LOOKS = (() => {
     'prop:flowers': any('flowers'), 'prop:lamp': any('lamp'), 'prop:scarecrow': any('scarecrow'), 'prop:trough': any('trough'), 'sign:signpost': any('sign'),
     'chest:chest': stages(['chest', 0], ['chest', 1]), 'chest:chest_open': any('chest', 1), 'relic:shrine': any('glyph'), 'shrine:shrine': any('records'), 'pickup:core': any('core'), 'deco:lantern': any('torch'), 'deco:freighter_light': any('deck_light'),
     'deco:bush_round': any('bush', 0), 'deco:flower_pink': any('wild', 2), 'deco:flower_white': any('wild', 0), 'deco:grass_tuft_a': any('sedge', 0), 'deco:grass_tuft_b': any('sedge', 1), 'deco:pebble_cluster': any('pebbles'), 'deco:reed_clump': any('reeds', 0, 1), 'deco:stone_mossy': any('mossy'), 'deco:stump_small': any('stump'),
-    'bed:sprinkler': any('sprinkler'), 'bed:lantern': any('lantern'), 'bed:dome': any('dome', 0, 1, 2, 3),
+    'bed:sprinkler': any('sprinkler'), 'bed:sprinkler_big': any('sprinkler_big'), 'bed:lantern': any('lantern'), 'bed:dome': any('dome', 0, 1, 2, 3),
   };
   // What is a world's own: its trees, rocks, berries, crops and landmarks; lacks: what of the list above does not stand there.
   const OWN = {

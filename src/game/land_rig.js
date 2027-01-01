@@ -22,6 +22,7 @@
 //                         every way; pieces of the bank (reeds) grow in the water along it. A 7th value of 1: what grows can be taken away, as a
 //                         thing with a `find` of the kind its piece names (node)
 //         clear           [[x0, y0, x1, y1], ...]: where none of it grows · glade: the same for what has a crown · salt: a number that makes it fall otherwise than elsewhere
+//         own             [x0, y0, x1, y1]: here everything that grew and has a `node` can be taken away · pave, and paths of half width 1 and more: the roads
 //         airy            1: none of it shuts in a spot of open ground; `ways` (land_areas.js) say where one comes in
 //         outlook         [x, y, radius, zoom, up]: a spot from which the view widens, and lifts by `up` px
 //   plan  gaze(x, y)      { up, zoom } of the view there: near the mountains it lifts, so that they show
@@ -30,6 +31,7 @@
 //         things, finds   what stands there for good, each with its box; and what has a `find`, which stands only once place() says so
 //         place([{ key, id, x, y, o }], bare)    all that stands there now and may change; returns the same as things, by key. What only
 //                         covers the ground (walk) is gone from under it, and from the tiles [x, y] of bare
+//         road(x, y)      whether a road lies there, rather than a small path
 //         kept            pictures somebody else draws here (land_vault.js), held as long as the land's own
 //         thing(id, x, y, o)   where a piece would stand: its tiles x0 y0 x1 y1, box, door, and at, where its picture is drawn
 //   What turns on a model (its `turn`) turns in the plane of its front; side: 1 in that of its right side; hand: 1: by the angle `by` of the picture, which the game sets.
@@ -92,7 +94,7 @@ const LandRig = (() => {
   // Lays the land out, a little at a time: yields between its steps and returns the plan. placed: what stands there today (place()).
   function* planning(def, placed = []) {
     const { w, h, rows, top = 1.2, stairs = [], rim = 0 } = def, code = (x, y) => rows[clamp(y, 0, h - 1)][clamp(x, 0, w - 1)], stair = (x, y) => stairs.find(q => x >= q[0] && y >= q[1] && x <= q[2] && y <= q[3]);
-    const deck = (x, y) => code(x, y) === 'd' && !stair(x, y), upper = (x, y) => (code(x, y) === '^' || code(x, y) === 'd') && !stair(x, y), bridge = (x, y) => code(x, y) === '=' || code(x, y) === 'p', rock = (x, y) => code(x, y) === '#', crag = crags(def, upper, rock), streams = reaches(def.streams, 1), icy = def.ice ? reaches(def.ice, 1) : () => false, ways = reaches(def.paths.map(q => q.slice(1)), 2), wet = (x, y) => !bridge(x, y) && !rock(x, y) && !deck(x, y) && streams(x + 0.5, y + 0.5, 0.1);
+    const deck = (x, y) => code(x, y) === 'd' && !stair(x, y), upper = (x, y) => (code(x, y) === '^' || code(x, y) === 'd') && !stair(x, y), bridge = (x, y) => code(x, y) === '=' || code(x, y) === 'p', rock = (x, y) => code(x, y) === '#', crag = crags(def, upper, rock), streams = reaches(def.streams, 1), icy = def.ice ? reaches(def.ice, 1) : () => false, ways = reaches(def.paths.map(q => q.slice(1)), 2), roads = reaches(def.paths.filter((q, n) => q[0] === 'stone' || q[1] >= 1 || (def.pave || []).includes(n)).map(q => q.slice(1)), 0), wet = (x, y) => !bridge(x, y) && !rock(x, y) && !deck(x, y) && streams(x + 0.5, y + 0.5, 0.1);
     const kind = new Array(w * h), solid = new Uint8Array(w * h), i = (x, y) => y * w + x, inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h, gap = (t, u, v) => !!t.P.open && t.P.open.includes(t.q ? t.y1 - 1 - v : u - t.x0), each = (t, f) => { for (let v = t.y0; v < t.y1; v++) for (let u = t.x0; u < t.x1; u++) if (inside(u, v) && !gap(t, u, v)) f(i(u, v)); };
     const kindAt = (x, y) => {
       if (rock(x, y) || crag(x + 0.5, y + 0.5) > 0.12) return 'rock'; const up = upper(x, y), edge = up && [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1]].some(([a, b]) => !upper(x + a, y + b) && !stair(x + a, y + b)), way = [0, 0]; ways(x + 0.5, y + 0.5, 0, n => { way[+(def.paths[n][0] === 'stone')] = 1; });
@@ -110,7 +112,7 @@ const LandRig = (() => {
     for (const [n, [x0, y0, x1, y1, thick, pieces, room = 0.8, take]] of (def.woods || []).entries()) for (let y = y0; y <= y1; y++) { for (let x = x0; x <= x1; x++) {
       const k = spot(x, y); if (rand(k, n + 20 + salt) > thick || held.has(k)) continue; const id = pieces[floor(rand(k, n + 40 + salt) * pieces.length)]; if (PIECES[id].crown && glade.has(k)) continue; const bank = PIECES[id].bank, on = known(x, y); if ((on === 'rock' ? !PIECES[id].crag || rock(x, y) || !ledge(x + 0.5, y + 0.5) : on !== (bank ? 'water' : 'grass')) || (bank && upper(x, y)) || ways(x + 0.5, y + 0.5, room) || veils(PIECES[id], x, y)) continue;
       if (bank && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => known(x + a, y + b) === 'grass')) continue; const g = PIECES[id].walk ? 0 : PIECES[id].girth; if (g && inside(x, y) && around(x, y, (u, v, d) => (inside(u, v) && solid[i(u, v)] ? d : 9) - g < WAY || hypot(u - x, v - y) - g - (trunks.get(spot(u, v)) ?? -9) < WAY)) continue;
-      held.add(k); if (g) trunks.set(k, g); const N = take && inside(x, y) && PIECES[id].node; list.push(N ? [id, x, y, { find: { kind: 'node', ...N } }] : [id, x, y]);
+      held.add(k); if (g) trunks.set(k, g); const N = (take || def.own && x >= def.own[0] && y >= def.own[1] && x <= def.own[2] && y <= def.own[3]) && inside(x, y) && PIECES[id].node; list.push(N ? [id, x, y, { find: { kind: 'node', ...N } }] : [id, x, y]);
     } yield; }
     if (def.airy) yield* air(list, def.things.length);
     const joined = new Set(list.filter(q => PIECES[q[0]].joins).map(q => q[0] + spot(q[1], q[2]))), beside = (id, x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].reduce((m, [a, b], k) => m + (joined.has(id + spot(x + a, y + b)) << k), 0);
@@ -139,7 +141,7 @@ const LandRig = (() => {
     const tall = new Map(), post = t => { if (t.P.walk || !(t.P.crown || t.box.high >= 0.7)) return; const k = spot(floor((t.x0 + t.x1) / 2), floor((t.y0 + t.y1) / 2)); if (!tall.has(k)) tall.set(k, []); tall.get(k).push(t); }; things.forEach(post);
     const now = new Uint8Array(w * h), held_ = new Map(), P = {
       def, open: !def.cave, w, h, top, stairs, crag, rock, mist: (x, y) => def.cave ? 0 : clamp((max(-x, -y, x - w, y - h) - 4) / (rim - 4), 0, 1), gaze: (x, y) => { const o = def.outlook, k = o && hypot(x - o[0], y - o[1]) < o[2]; return { up: k ? o[4] : def.peaks ? 160 * clamp((17 - min(y, x + 8)) / 14, 0, 1) : 0, zoom: k ? o[3] : 1.25 }; }, falls: (def.falls || []).map(([x0, x1, y, low, high]) => ({ x0, x1, y, low, high })), view: V, turned: true, x: 0, y: 0, see: floor_.see, spot: floor_.spot, rise, upper, wet, bridge, deck, planks: (x, y) => code(x, y) === 'p', things, finds,
-      solid: (x, y) => !inside(x, y) || !!solid[i(x, y)] || !!now[i(x, y)], shapes: (x, y) => inside(x, y) ? held_.get(i(x, y)) || stands.get(i(x, y)) : null, bare: (x, y) => inside(x, y) && !solid[i(x, y)], pace: 1.2, ground: (x, y) => inside(x, y) ? kind[i(x, y)] : 'cliff', zoom: 1.25, start: def.start, drift, sight: { x0: min(...xs), x1: max(...xs), y0: min(...ys), y1: max(...ys) }, bounds: { x0: V.to(-rim * T, (h + rim) * T).x, x1: V.to((w + rim) * T, -rim * T).x, y0: V.to(-rim * T, -rim * T, top).y, y1: V.to((w + rim) * T, (h + rim) * T).y },
+      solid: (x, y) => !inside(x, y) || !!solid[i(x, y)] || !!now[i(x, y)], shapes: (x, y) => inside(x, y) ? held_.get(i(x, y)) || stands.get(i(x, y)) : null, bare: (x, y) => inside(x, y) && !solid[i(x, y)], pace: 1.2, ground: (x, y) => inside(x, y) ? kind[i(x, y)] : 'cliff', road: (x, y) => roads(x + 0.5, y + 0.5, 0), zoom: 1.25, start: def.start, drift, sight: { x0: min(...xs), x1: max(...xs), y0: min(...ys), y1: max(...ys) }, bounds: { x0: V.to(-rim * T, (h + rim) * T).x, x1: V.to((w + rim) * T, -rim * T).x, y0: V.to(-rim * T, -rim * T, top).y, y1: V.to((w + rim) * T, (h + rim) * T).y },
       // What comes and goes: place([{ key, id, x, y, o }]) says all that stands there now, on top of the land's own things, and returns
       // each as a thing by its key. What did not change stays the very same object.
       placed: new Map(), bared: new Set(), kept: [], laid: '', version: 0, thing: thingOf, place(list, bare = []) {

@@ -9,7 +9,7 @@ const { WORLDS, modelsOf } = require('../../src/content/looks.js');
 // The sheets of sheet.js: piece, or piece:kind,kind. A house of the patch leads each for the size.
 const SHEETS = {   // of what every world has
   buildings: ['house_1', 'hall', 'guild', 'cantina', 'forge', 'cottage_1', 'cottage_2', 'cottage_3', 'ruin'],
-  town: ['house_1', 'stall', 'workbench', 'bench', 'lamp', 'lantern', 'sprinkler', 'sign', 'flowers', 'stock', 'well', 'dry_well', 'gate', 'fence', 'parapet', 'scarecrow', 'hay', 'trough', 'tractor', 'rover', 'pickup', 'van'],
+  town: ['house_1', 'stall', 'workbench', 'bench', 'lamp', 'lantern', 'sprinkler', 'sprinkler_big', 'sign', 'flowers', 'stock', 'well', 'dry_well', 'gate', 'fence', 'parapet', 'scarecrow', 'hay', 'trough', 'tractor', 'rover', 'pickup', 'van'],
   land: ['house_1', 'hauler', 'pod', 'wrecked_truck', 'fallen_relay', 'capsule', 'old_wreck', 'glyph', 'mossy', 'pebbles', 'stump', 'felled', 'bush', 'bramble'],
   below: ['house_1', 'mouth', 'hatch', 'old_hall', 'vault', 'records', 'core', 'deck_light', 'torch', 'sill', 'chest', 'rubble'],
   work: ['house_1', 'boulder', 'boulder_cut', 'ore', 'ore_cut', 'crystals', 'crystals_cut', 'chips', 'way_shrine', 'way_shrine_lit'],
@@ -38,9 +38,9 @@ function kinds(world) {
   for (const e of w.E.filter(e => e.ikind)) { w.sv.quests['q_core_' + world] = 1; list(O._buildInterior(w, e), 'inside: ' + e.name); }
   const events = ['wreck_pod', 'cache', 'wreck_ship', 'wreck_truck'].map((type, i) => ({ id: 'ev_1_' + i, type, tx: 20 + i * 5, ty: 40, until: 99 }));
   for (const [house, deed] of [[2, 1], [3, 2]]) {
-    w = land('house level ' + house + ', homesteads ' + (deed === 1 ? 'bought' : 'repaired') + ', projects done', { day: 9, mw, mh, ox, oy, house, town: { lamps: 1, stall: 1, road: 1 }, plots: Object.fromEntries(wide.map(id => [id, /homestead/.test(id) ? deed : 1])), events: events.slice(), flags: { seeded: true, ['x_' + world + '_door_cave1_0']: 1 }, barn: [{ name: 'Clover' }], tilled: [], sprinklers: { [bed(4, 4)]: 1 }, lanterns: { [bed(5, 4)]: 1 }, domes: { [bed(2, 2)]: 1 } });
+    w = land('house level ' + house + ', homesteads ' + (deed === 1 ? 'bought' : 'repaired') + ', projects done', { day: 9, mw, mh, ox, oy, house, town: { lamps: 1, stall: 1, road: 1 }, plots: Object.fromEntries(wide.map(id => [id, /homestead/.test(id) ? deed : 1])), events: events.slice(), flags: { seeded: true, ['x_' + world + '_door_cave1_0']: 1 }, barn: [{ name: 'Clover' }], tilled: [], sprinklers: { [bed(4, 4)]: 1 }, bigsprinklers: { [bed(6, 4)]: 1 }, lanterns: { [bed(5, 4)]: 1 }, domes: { [bed(2, 2)]: 1 } });
     for (const e of w.E.filter(e => e.ikind && e.ikind !== 'vault')) list(O._buildInterior(w, e), 'inside: ' + e.name);
-    for (const [piece, at] of [['sprinkler', 'sprinklers'], ['lantern', 'lanterns'], ['dome', 'domes']]) if (Object.keys(w.sv[at]).length) note('bed:' + piece, { name: piece }, 'among the beds');
+    for (const [piece, at] of [['sprinkler', 'sprinklers'], ['sprinkler_big', 'bigsprinklers'], ['lantern', 'lanterns'], ['dome', 'domes']]) if (Object.keys(w.sv[at]).length) note('bed:' + piece, { name: piece }, 'among the beds');
   }
   for (const sp of O.WORLD_DEFS[world].crops) note('crop:' + sp, { name: O.SEEDS[sp].name }, 'on the beds');
   return { list: Object.values(seen).sort((a, b) => a.kind < b.kind ? -1 : 1), PIECES: LandPieces.PIECES, GROWS: LandPieces.GROWS };
